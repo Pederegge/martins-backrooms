@@ -1,0 +1,84 @@
+// Regner ut lyset én gang når banen åpnes. Da slipper brillene å gjøre det mens man spiller.
+import { CELL, HEIGHT, LAMP_COLOURS } from './bane.js';
+
+// Farger lyset som spretter tilbake fra gulv og vegger i hver romtype.
+const BOUNCE = [null, [1, 0.8, 0.46], [0.86, 1, 0.98], [1, 0.97, 0.92], [1, 0.84, 0.72]];
+const REACH = 11; // så langt når en lampe, i meter
+const CORNERS = [[-0.4, -0.2], [0.4, -0.2], [-0.4, 0.2], [0.4, 0.2]]; // fire punkter på lampen gir myke skygger
+
+// Lamper som flimrer, er delt i to grupper, så de ikke blinker i takt.
+export const STEADY = 0;
+export const FLICKER_A = 1;
+export const FLICKER_B = 2;
+export const FIRE = 3;
+
+export function lampGroup(lamp) {
+  if (lamp.mode !== 'flimrer') return STEADY;
+  return (lamp.x * 7 + lamp.y * 13) % 2 ? FLICKER_A : FLICKER_B;
+}
+
+export class Light {
+  constructor(bane) {
+    this.bane = bane;
+    this.sources = [];
+    for (const t of bane.things) {
+      if (!bane.floorAt(t.x, t.y)) continue;
+      const x = (t.x + 0.5) * CELL;
+      const z = (t.y + 0.5) * CELL;
+      if (t.type === 'lampe' && t.mode !== 'odelagt') {
+        const rgb = LAMP_COLOURS[t.colour].rgb;
+        const tint = BOUNCE[bane.floorAt(t.x, t.y)];
+        const group = lampGroup(t);
+        this.sources.push({ x, z: z - 0.25, y: HEIGHT - 0.03, rgb, group, power: 7, down: true, corners: CORNERS });
+        // Lyset spretter i gulvet og treffer taket og veggene nedenfra.
+        this.sources.push({ x, z, y: 0.25, rgb: rgb.map((c, i) => c * tint[i]), group, power: 2.4, down: false, corners: [[0, 0]] });
+      }
+      if (t.type === 'ild') {
+        this.sources.push({ x, z, y: 1.35, rgb: [1, 1, 1], group: FIRE, power: 4.2, down: null, corners: [[-0.15, 0], [0.15, 0]] });
+      }
+    }
+    // Hver rute husker hvilke lyskilder som er nære nok.
+    this.near = new Map();
+  }
+
+  nearby(x, z) {
+    const key = Math.floor(x / CELL) * 1000 + Math.floor(z / CELL);
+    let list = this.near.get(key);
+    if (!list) {
+      const cx = (Math.floor(x / CELL) + 0.5) * CELL;
+      const cz = (Math.floor(z / CELL) + 0.5) * CELL;
+      list = this.sources.filter((s) => Math.hypot(s.x - cx, s.z - cz) < REACH + CELL);
+      this.near.set(key, list);
+    }
+    return list;
+  }
+
+  // Lyset i ett punkt på en flate. Svaret er [fast rgb, gruppe A rgb, gruppe B rgb, ild].
+  at(x, y, z, nx, ny, nz) {
+    const out = new Float32Array(10);
+    for (const s of this.nearby(x, z)) {
+      const dx = s.x - x;
+      const dy = s.y - y;
+      const dz = s.z - z;
+      const squared = dx * dx + dy * dy + dz * dz;
+      if (squared > REACH * REACH) continue;
+      const distance = Math.sqrt(squared);
+      // Uten retning (nx, ny og nz er 0) får punktet lys fra alle kanter, som røyk og vann.
+      const facing = nx || ny || nz ? (dx * nx + dy * ny + dz * nz) / distance : 0.5;
+      if (facing <= 0) continue;
+      let sent = 1;
+      if (s.down === true) sent = Math.max(0, dy / distance) * 0.8 + 0.2;
+      if (s.down === false) sent = Math.max(0, -dy / distance) * 0.7 + 0.3;
+      let seen = 0;
+      for (const [ox, oz] of s.corners) {
+        if (!this.bane.wallsBetween(x, z, s.x + ox, s.z + oz)) seen++;
+      }
+      if (!seen) continue;
+      const fade = (1 - distance / REACH) ** 2 * (seen / s.corners.length);
+      const amount = (s.power * facing * sent * fade) / (squared + 1.3);
+      if (s.group === FIRE) out[9] += amount;
+      else for (let c = 0; c < 3; c++) out[s.group * 3 + c] += amount * s.rgb[c];
+    }
+    return out;
+  }
+}
