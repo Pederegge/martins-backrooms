@@ -2,8 +2,6 @@
 import * as THREE from 'three';
 
 // Tall det er lett å endre på.
-const ROOM = 6;            // rommets bredde og lengde i meter
-const HEIGHT = 2.7;        // takhøyde i meter
 const SOUND_DISTANCE = 2.3; // hvor langt unna lyden er
 const HIT_ANGLE = 35;      // hvor mange grader man kan bomme og likevel få riktig
 const ROUNDS = 5;
@@ -35,6 +33,59 @@ resize();
 
 // --- Rommet ---
 
+// Formen, teksturene og lyset er laget ferdig på forhånd (se mappen tools).
+// Brillene trenger bare å vise bildene, og da går det fort selv om det ser ekte ut.
+const BRIGHTNESS = 1.25; // høyere tall gir lysere rom
+
+const textureLoader = new THREE.TextureLoader();
+
+async function loadTexture(name, repeat = true) {
+  const texture = await textureLoader.loadAsync(`room/${name}.webp`);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = repeat ? 8 : 1;
+  return texture;
+}
+
+async function buildRoom() {
+  const [parts, wallpaper, carpet, ceiling, lamp, lightMap] = await Promise.all([
+    fetch('room/room.json').then((r) => {
+      if (!r.ok) throw new Error('fant ikke room.json');
+      return r.json();
+    }),
+    loadTexture('wallpaper'),
+    loadTexture('carpet'),
+    loadTexture('ceiling'),
+    loadTexture('lamp'),
+    loadTexture('lightmap', false),
+  ]);
+  lightMap.channel = 1;
+  // Three.js deler lysbildet på pi. Derfor ganger vi med pi her.
+  const lit = { lightMap, lightMapIntensity: BRIGHTNESS * Math.PI };
+  const materials = {
+    wallpaper: new THREE.MeshBasicMaterial({ map: wallpaper, ...lit }),
+    carpet: new THREE.MeshBasicMaterial({ map: carpet, ...lit }),
+    ceiling: new THREE.MeshBasicMaterial({ map: ceiling, ...lit }),
+    trim: new THREE.MeshBasicMaterial({ color: 0xb09a5c, ...lit }),
+    lamp: new THREE.MeshBasicMaterial({ map: lamp, vertexColors: true }),
+  };
+  for (const [name, part] of Object.entries(parts)) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(part.position, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(part.uv, 2));
+    geometry.setAttribute('uv1', new THREE.Float32BufferAttribute(part.uv1, 2));
+    geometry.setIndex(part.index);
+    if (part.power) {
+      // Svake lamper skal også se svakere ut. Hver lampe har fire hjørner.
+      const colours = part.power.flatMap((power) => Array(12).fill(0.75 + 0.35 * power));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    }
+    scene.add(new THREE.Mesh(geometry, materials[name]));
+  }
+}
+
+// --- Skiltet på veggen ---
+
 function paint(width, height, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -45,108 +96,73 @@ function paint(width, height, draw) {
   return texture;
 }
 
-function tiled(texture, x, y) {
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(x, y);
-  texture.anisotropy = 4;
-  return texture;
-}
-
-const wallpaper = tiled(paint(128, 128, (g, w, h) => {
-  g.fillStyle = '#d2b955';
-  g.fillRect(0, 0, w, h);
-  g.fillStyle = '#c4aa48';
-  for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 12, h);
-  g.strokeStyle = '#ab9139';
-  g.lineWidth = 3;
-  for (let x = 22; x < w; x += 32) {
-    for (let y = 8; y < h; y += 32) {
-      g.beginPath();
-      g.moveTo(x - 5, y + 6);
-      g.lineTo(x, y);
-      g.lineTo(x + 5, y + 6);
-      g.stroke();
-    }
-  }
-}), ROOM, HEIGHT);
-
-const carpet = tiled(paint(128, 128, (g, w, h) => {
-  g.fillStyle = '#9a8748';
-  g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 2500; i++) {
-    g.fillStyle = Math.random() < 0.5 ? '#8b7940' : '#a89453';
-    g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-  }
-}), ROOM, ROOM);
-
-const ceilingTiles = tiled(paint(128, 128, (g, w, h) => {
-  g.fillStyle = '#d9d0a4';
-  g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#a89f78';
-  g.lineWidth = 5;
-  g.strokeRect(0, 0, w, h);
-}), ROOM, ROOM);
-
-function plane(width, height, texture, position, rotation) {
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(width, height, 12, 12),
-    new THREE.MeshLambertMaterial({ map: texture }),
-  );
-  mesh.position.set(...position);
-  mesh.rotation.set(...rotation);
-  scene.add(mesh);
-}
-
-const half = ROOM / 2;
-const quarter = Math.PI / 2;
-plane(ROOM, ROOM, carpet, [0, 0, 0], [-quarter, 0, 0]);
-plane(ROOM, ROOM, ceilingTiles, [0, HEIGHT, 0], [quarter, 0, 0]);
-plane(ROOM, HEIGHT, wallpaper, [0, HEIGHT / 2, -half], [0, 0, 0]);
-plane(ROOM, HEIGHT, wallpaper, [0, HEIGHT / 2, half], [0, Math.PI, 0]);
-plane(ROOM, HEIGHT, wallpaper, [-half, HEIGHT / 2, 0], [0, quarter, 0]);
-plane(ROOM, HEIGHT, wallpaper, [half, HEIGHT / 2, 0], [0, -quarter, 0]);
-
-const lamp = new THREE.Mesh(
-  new THREE.BoxGeometry(1.2, 0.04, 0.6),
-  new THREE.MeshBasicMaterial({ color: 0xfffbe0 }),
-);
-lamp.position.set(0, HEIGHT - 0.03, 0);
-scene.add(lamp);
-const light = new THREE.PointLight(0xfff0b8, 14, 0, 1.6);
-light.position.set(0, HEIGHT - 0.4, 0);
-scene.add(light, new THREE.HemisphereLight(0xfff3c4, 0x6b5c2c, 0.9));
-
-// --- Tavla på veggen ---
-
 const boardCanvas = document.createElement('canvas');
 boardCanvas.width = 1024;
 boardCanvas.height = 512;
 const boardTexture = new THREE.CanvasTexture(boardCanvas);
 boardTexture.colorSpace = THREE.SRGBColorSpace;
-const board = new THREE.Mesh(
-  new THREE.PlaneGeometry(2.4, 1.2),
-  new THREE.MeshBasicMaterial({ map: boardTexture }),
-);
-board.position.set(0, 1.5, -half + 0.03);
+boardTexture.anisotropy = 8;
+// Skiltet er en tynn plate. Kantene er mørkere enn forsiden, så den ser ut som en ting på veggen.
+const edge = new THREE.MeshBasicMaterial({ color: 0x4a4226 });
+const face = new THREE.MeshBasicMaterial({ map: boardTexture });
+const board = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 0.03), [edge, edge, edge, edge, face, edge]);
+board.position.set(0, 1.5, -2.98);
 scene.add(board);
+
+// Myk skygge på tapetet bak skiltet.
+const shadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(2.1, 1.2),
+  new THREE.MeshBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+    map: paint(256, 146, (g, w, h) => {
+      g.filter = 'blur(9px)';
+      g.fillStyle = 'rgba(20, 14, 2, 0.75)';
+      g.fillRect(20, 20, w - 40, h - 40);
+    }),
+  }),
+);
+shadow.position.set(0, 1.46, -2.996);
+scene.add(shadow);
 
 let boardLines = ['', ''];
 let fpsText = '';
 
+const wornSign = paint(1024, 512, (g, w, h) => {
+  g.fillStyle = '#b9ad84';
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9000; i++) {
+    g.fillStyle = Math.random() < 0.6 ? 'rgba(70, 52, 14, 0.07)' : 'rgba(255, 246, 208, 0.06)';
+    g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 4, 1 + Math.random() * 3);
+  }
+  const grime = g.createRadialGradient(w / 2, h * 0.45, 160, w / 2, h * 0.5, 620);
+  grime.addColorStop(0, 'rgba(60, 42, 8, 0)');
+  grime.addColorStop(1, 'rgba(60, 42, 8, 0.6)');
+  g.fillStyle = grime;
+  g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(38, 30, 12, 0.75)';
+  g.lineWidth = 5;
+  g.strokeRect(28, 28, w - 56, h - 56);
+  for (const [x, y] of [[52, 52], [w - 52, 52], [52, h - 52], [w - 52, h - 52]]) {
+    g.fillStyle = '#5d5436';
+    g.beginPath();
+    g.arc(x, y, 9, 0, Math.PI * 2);
+    g.fill();
+  }
+}).image;
+
 function drawBoard() {
   const g = boardCanvas.getContext('2d');
-  g.fillStyle = '#24200f';
-  g.fillRect(0, 0, 1024, 512);
+  g.drawImage(wornSign, 0, 0);
   g.textAlign = 'center';
-  g.fillStyle = '#ffe98a';
-  g.font = 'bold 84px sans-serif';
-  g.fillText(boardLines[0], 512, 170);
-  g.fillStyle = '#ffffff';
-  g.font = '50px sans-serif';
+  g.fillStyle = '#2a2210';
+  g.font = 'bold 92px "Arial Narrow", "Roboto Condensed", sans-serif';
+  g.fillText(boardLines[0], 512, 190);
+  g.font = '46px "Arial Narrow", "Roboto Condensed", sans-serif';
   g.fillText(boardLines[1], 512, 290);
-  g.fillStyle = '#b8ad7c';
-  g.font = '38px sans-serif';
-  g.fillText(fpsText, 512, 440);
+  g.fillStyle = '#5a4c26';
+  g.font = '34px "Arial Narrow", "Roboto Condensed", sans-serif';
+  g.fillText(fpsText, 512, 425);
   boardTexture.needsUpdate = true;
 }
 
@@ -292,6 +308,9 @@ addEventListener('pointercancel', () => { drag = null; });
 
 // --- Start ---
 
+let roomError = null;
+await buildRoom().catch((error) => { roomError = error; });
+
 const vrReady = await (navigator.xr?.isSessionSupported('immersive-vr') ?? Promise.resolve(false)).catch(() => false);
 
 async function startVR() {
@@ -320,14 +339,17 @@ startButton.addEventListener('click', async () => {
   }
 });
 
-if (vrReady) {
+if (roomError) {
+  say('Rommet ble ikke lastet.', 'Last siden på nytt.');
+  console.error(roomError);
+} else if (vrReady) {
   say('VR er klart.', 'Ta på hodetelefoner hvis du har.');
   startButton.textContent = 'Gå inn i VR';
 } else {
   say('Fant ingen VR-briller her.', 'Du kan prøve rommet på skjermen.');
   startButton.textContent = 'Prøv på skjermen';
 }
-startButton.disabled = false;
+startButton.disabled = roomError !== null;
 
 let frames = 0;
 let since = performance.now();
