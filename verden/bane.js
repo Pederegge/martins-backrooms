@@ -109,7 +109,8 @@ export class Bane {
   edge(vertical, x, y) {
     const a = this.openAt(x, y, vertical ? 'west' : 'north');
     const b = vertical ? this.openAt(x - 1, y, 'east') : this.openAt(x, y - 1, 'south');
-    if (!a && !b) return 0;
+    // Lukket på begge sider er også en vegg, for eksempel to skrå hjørner rygg mot rygg.
+    if (!a && !b) return this.floorAt(x, y) || (vertical ? this.floorAt(x - 1, y) : this.floorAt(x, y - 1)) ? 3 : 0;
     if (!a || !b) return 3;
     return (vertical ? this.wallV : this.wallH)[edgeIndex(x, y)];
   }

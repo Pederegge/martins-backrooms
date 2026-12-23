@@ -124,8 +124,9 @@ export class Kart {
 
     for (let y = 0; y <= SIZE; y++) {
       for (let x = 0; x <= SIZE; x++) {
-        this.wall(bane.edge(true, x, y), x, y, x, y + 1);
-        this.wall(bane.edge(false, x, y), x, y, x + 1, y);
+        // Bak en skråvegg er det ingenting å tegne.
+        if (bane.openAt(x, y, 'west') || bane.openAt(x - 1, y, 'east')) this.wall(bane.edge(true, x, y), x, y, x, y + 1);
+        if (bane.openAt(x, y, 'north') || bane.openAt(x, y - 1, 'south')) this.wall(bane.edge(false, x, y), x, y, x + 1, y);
         const corner = bane.cornerAt(x, y);
         if (corner) this.wall(3, x, y + (corner % 2), x + 1, y + 1 - (corner % 2));
       }
