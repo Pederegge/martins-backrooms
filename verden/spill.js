@@ -160,6 +160,8 @@ export class Game {
       session.end();
       throw error;
     }
+    // Null betyr at brillene ikke har meldt fra hvor hodet er ennå. step() venter på det.
+    this.camera.position.set(0, 0, 0);
     this.placed = false;
     await this.renderer.xr.setSession(session);
     // Quest 2 holder 72 bilder i sekundet. Da får den mest tid på hvert bilde.
