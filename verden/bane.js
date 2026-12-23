@@ -44,6 +44,9 @@ export const FOG_COLOURS = {
 };
 export const THINGS = ['start', 'lampe', 'ild', 'take', 'lyd', 'musikk', 'portal', 'monster'];
 
+// Kart en portal kan føre til, og hvor de ligger.
+export const MAPS = { 'martins-kart': './rom/martins-kart.json' };
+
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;
 export const edgeIndex = (x, y) => y * EDGES + x;
@@ -116,6 +119,8 @@ export class Bane {
   }
 
   start() {
+    // Kom man hit gjennom en portal fra et annet kart, begynner man der.
+    if (this.arrival) return this.arrival;
     const thing = this.things.find((t) => t.type === 'start' && this.floorAt(t.x, t.y));
     if (thing) return thing;
     // Ingen start er satt ut. Velg den mest åpne ruta, og se den veien det er lengst fri sikt.
@@ -132,7 +137,7 @@ export class Bane {
 
   // Portaler med samme farge henger sammen. Er det flere enn to, går man videre til neste.
   portalFrom(portal) {
-    const ring = this.things.filter((t) => t.type === 'portal' && t.colour === portal.colour && this.floorAt(t.x, t.y));
+    const ring = this.things.filter((t) => t.type === 'portal' && !t.to && t.colour === portal.colour && this.floorAt(t.x, t.y));
     return ring.length > 1 ? ring[(ring.indexOf(portal) + 1) % ring.length] : null;
   }
 
@@ -215,6 +220,8 @@ export class Bane {
       if (t.type === 'lyd') thing.sound = pick(t.sound, SOUNDS, 'drypp');
       if (t.type === 'musikk') thing.music = pick(t.music, MUSIC, 'radio');
       if (t.type === 'portal') thing.colour = pick(t.colour, LAMP_COLOURS, 'lilla');
+      if (t.type === 'portal' && t.locked === true) thing.locked = true;       // stengt til gåten er løst
+      if (t.type === 'portal' && Object.hasOwn(MAPS, t.to)) thing.to = t.to; // fører til et annet kart
       if (t.type === 'start' || t.type === 'portal') thing.turn = [0, 1, 2, 3].includes(t.turn) ? t.turn : 0;
       bane.things.push(thing);
     }
@@ -248,10 +255,14 @@ export async function fromCode(code) {
 }
 
 // Kartet Martin tegnet på ark, gjort om til ruter.
-export async function martinsKart() {
-  const answer = await fetch(new URL('./rom/martins-kart.json', import.meta.url));
-  if (!answer.ok) throw new Error('Fant ikke Martins kart.');
-  return Bane.from(await answer.json());
+export const martinsKart = () => loadMap('martins-kart');
+
+export async function loadMap(key) {
+  const answer = await fetch(new URL(MAPS[key], import.meta.url));
+  if (!answer.ok) throw new Error(`Fant ikke kartet ${key}.`);
+  const bane = Bane.from(await answer.json());
+  bane.key = key;
+  return bane;
 }
 
 // --- Eksempelet som ligger der første gang ---

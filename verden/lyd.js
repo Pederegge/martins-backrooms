@@ -79,7 +79,7 @@ export class Soundscape {
       if (t.type === 'lyd') this.add(t.sound, at);
       if (t.type === 'musikk') this.add(`musikk-${t.music}`, at);
       if (t.type === 'ild') this.add('ild', at);
-      if (t.type === 'portal') this.add('portal', at);
+      if (t.type === 'portal' && !t.locked) this.add('portal', at);
       if (t.type === 'lampe' && t.mode === 'flimrer') this.add('summing', [at[0], 2.6, at[2]]);
     }
     this.addWater();

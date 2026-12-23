@@ -311,7 +311,7 @@ function buildLamps(bane, set) {
       quad([[x - 0.5, h, z - 0.5], [x + 0.5, h, z - 0.5], [x + 0.5, h, z], [x - 0.5, h, z]], softened(rgb), groupLevel(t));
       if (t.mode !== 'odelagt') halos.push({ place: [x, HEIGHT - 0.25, z - 0.25, 0], size: [3.4, 2.6], tint: [...rgb, lampGroup(t)] });
     }
-    if (t.type === 'portal') halos.push({ place: [x, 1.25, z, 0], size: [3.6, 4], tint: [...LAMP_COLOURS[t.colour].rgb, 0] });
+    if (t.type === 'portal' && !t.locked) halos.push(portalHalo(t));
     if (t.type === 'ild') {
       const h = -bane.depthAt(t.x, t.y) + 0.8;
       const r = 0.2;
@@ -331,6 +331,8 @@ function buildLamps(bane, set) {
   if (halos.length) out.push(look.billboards(halos, set.halo));
   return out;
 }
+
+const portalHalo = (t) => ({ place: [(t.x + 0.5) * CELL, 1.25, (t.y + 0.5) * CELL, 0], size: [3.6, 4], tint: [...LAMP_COLOURS[t.colour].rgb, 0] });
 
 // Et kart over lampene i taket. Vannet bruker det til å speile dem.
 function lampMap(bane) {
@@ -373,12 +375,20 @@ export async function buildWorld(bane, renderer) {
   const sparks = [];
   const clouds = [];
   const portals = [];
+  const locked = new Map(); // stengte portaler, og hvor stengt hver av dem er
   for (const t of bane.things) {
     if (!bane.floorAt(t.x, t.y)) continue;
     const x = (t.x + 0.5) * CELL;
     const z = (t.y + 0.5) * CELL;
     const low = -bane.depthAt(t.x, t.y);
-    if (t.type === 'portal') portals.push({ place: [x, low + 1.22, z, Math.random()], size: [1.7, 2.4], tint: [...LAMP_COLOURS[t.colour].rgb, 0] });
+    if (t.type === 'portal') {
+      const item = { place: [x, low + 1.22, z, Math.random()], size: [1.7, 2.4], tint: [...LAMP_COLOURS[t.colour].rgb, t.locked ? 1 : 0] };
+      if (t.locked) {
+        const mesh = look.billboards([item], set.portal);
+        locked.set(t, { mesh, shut: 1, opening: false });
+        group.add(mesh);
+      } else portals.push(item);
+    }
     if (t.type === 'ild') {
       buildBarrel(parts, t.x, t.y, low);
       flames.push({ place: [x, low + 1.32, z, Math.random()], size: [0.95, 1.2] });
@@ -411,12 +421,26 @@ export async function buildWorld(bane, renderer) {
     group,
     // Lysknappen og nødstoppen: alt lys på, ingen tåke.
     setSafe(on) { safe = on; },
+    // Portalen våkner i løpet av et par sekunder.
+    openPortal(t) {
+      const lock = locked.get(t);
+      if (!lock || lock.opening) return;
+      lock.opening = true;
+      group.add(look.billboards([portalHalo(t)], set.halo));
+    },
     use() {
       look.shared.uLamps.value = lamps;
       look.shared.uFogColour.value.setRGB(...FOG_COLOURS[fogColour].rgb);
     },
     update(time, delta) {
       look.shared.uTime.value = time;
+      for (const lock of locked.values()) {
+        if (!lock.opening || lock.shut === 0) continue;
+        lock.shut = Math.max(0, lock.shut - delta / 2);
+        const { tint } = lock.mesh.geometry.attributes;
+        tint.setW(0, lock.shut);
+        tint.needsUpdate = true;
+      }
       look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar(safe ? 0.75 : normal.ambient);
       look.shared.uGain.value = safe ? 0.5 : normal.gain;
       look.shared.uFog.value = safe ? 0 : normal.fog;

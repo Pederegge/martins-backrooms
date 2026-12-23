@@ -1,6 +1,6 @@
 // Lar deg gå rundt i en bane, både på skjermen og i VR.
 import * as THREE from 'three';
-import { CELL, POOL } from './bane.js';
+import { CELL, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
 
@@ -55,6 +55,8 @@ export class Game {
     Object.assign(this, makeVeil());
     this.camera.add(this.veil, this.words);
     this.trip = null; // på vei gjennom en portal eller ned i et hull
+    this.travelling = null; // turen til et annet kart, mens det bygges
+    this.opened = new Set(); // låste portaler som er åpnet, også i kart man har gått ut av
     this.scene.add(this.body);
     this.keys = new Set();
     this.head = new THREE.Vector3();
@@ -141,8 +143,17 @@ export class Game {
   async open(bane) {
     const start = bane.start();
     if (!start) throw new Error('Rommet har ikke noe gulv ennå.');
-    this.close();
+    const { travelling } = this;
+    // Spillet går videre i det gamle kartet til det nye er ferdig bygget.
+    if (!travelling) this.close();
     const world = await buildWorld(bane, this.renderer);
+    if (travelling) {
+      if (this.trip !== travelling) {
+        world.dispose();
+        throw new Error('Spillet ble avsluttet på veien.');
+      }
+      this.close();
+    } else this.opened.clear();
     this.bane = bane;
     this.world = world;
     world.use();
@@ -151,6 +162,7 @@ export class Game {
     this.context ??= new AudioContext();
     this.context.resume();
     this.sound = new Soundscape(this.context, bane);
+    for (const t of bane.things) if (this.opened.has(this.nameOf(t))) this.showOpen(t);
     this.endTrip();
     this.place(start);
     this.setSafe(false);
@@ -190,6 +202,7 @@ export class Game {
   close() {
     this.renderer.setAnimationLoop(null);
     this.running = false;
+    this.endTrip();
     this.keys.clear();
     this.sound?.stop();
     this.sound = null;
@@ -198,7 +211,8 @@ export class Game {
       this.world.dispose();
       this.world = null;
     }
-    if (document.pointerLockElement) document.exitPointerLock();
+    if (document.pointerLockElement && !this.travelling) document.exitPointerLock();
+    this.travelling = null;
   }
 
   // --- VR ---
@@ -283,6 +297,49 @@ export class Game {
     this.renderer.render(this.scene, this.camera);
   }
 
+  // --- Låste portaler og andre kart ---
+
+  nameOf(portal) { return `${this.bane.key ?? ''}:${portal.x},${portal.y}`; }
+
+  isShut(portal) { return Boolean(portal.locked) && !this.opened.has(this.nameOf(portal)); }
+
+  // Kalles når gåten er løst. Åpner alle de låste portalene i kartet, eller bare dem med en bestemt farge.
+  unlock(colour) {
+    for (const t of this.bane.things) {
+      if (t.type !== 'portal' || !this.isShut(t) || (colour && t.colour !== colour)) continue;
+      this.opened.add(this.nameOf(t));
+      this.showOpen(t);
+    }
+  }
+
+  showOpen(portal) {
+    this.world.openPortal(portal);
+    this.sound.add('portal', [(portal.x + 0.5) * CELL, 1.4, (portal.y + 0.5) * CELL]);
+  }
+
+  // Bytter kart mens det er mørkt. VR-økten fortsetter.
+  async travel(trip) {
+    const portal = trip.target;
+    this.travelling = trip;
+    try {
+      const next = await loadMap(portal.to);
+      // Fører en portal der tilbake hit, kommer man ut av den. Ellers begynner man på start.
+      const back = this.bane.key && next.things.find((t) => t.type === 'portal' && t.to === this.bane.key && next.floorAt(t.x, t.y));
+      if (back) next.arrival = this.front(back, next);
+      if (this.trip !== trip) return;
+      await this.open(next);
+    } catch (error) {
+      if (this.trip !== trip) return;
+      console.error(error);
+      this.place(this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
+    } finally {
+      if (this.travelling === trip) this.travelling = null;
+    }
+    this.trip = { kind: 'portal', target: null, time: 0.4, moved: true, speed: 0 }; // bare det siste: det blir lyst
+    this.veil.visible = true;
+    this.veil.material.opacity = 1;
+  }
+
   // Bildet blir mørkt, du flyttes, og så blir det lyst igjen. I et hull faller du først.
   startTrip(kind, target) {
     this.trip = { kind, target, time: 0, moved: false, speed: 0 };
@@ -305,8 +362,10 @@ export class Game {
     }
     if (trip.time > shut && !trip.moved) {
       trip.moved = true;
-      this.place(trip.target);
+      if (trip.kind === 'kart') this.travel(trip);
+      else this.place(trip.target);
     }
+    if (trip.kind === 'kart') trip.time = Math.min(trip.time, open); // mørkt til det nye kartet er klart
     const dark = trip.time < open ? trip.time / shut : 1 - (trip.time - open) / (done - open);
     this.veil.visible = true;
     this.veil.material.opacity = THREE.MathUtils.clamp(dark, 0, 1);
@@ -322,20 +381,28 @@ export class Game {
       return;
     }
     for (const t of this.bane.things) {
-      if (t.type !== 'portal' || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > 0.7) continue;
+      if (t.type !== 'portal' || this.isShut(t) || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > 0.7) continue;
+      if (t.to) {
+        this.startTrip('kart', t);
+        return;
+      }
       const other = this.bane.portalFrom(t);
       if (!other) continue;
-      // Du kommer ut i ruta foran den andre portalen, med ryggen til den.
-      const turn = this.wayOut(other);
-      const [dx, dy] = SIDES[turn];
-      this.startTrip('portal', { x: other.x + dx, y: other.y + dy, turn });
+      this.startTrip('portal', this.front(other));
       return;
     }
   }
 
+  // Ruta foran portalen, med ryggen til den. Der kommer du ut.
+  front(portal, bane = this.bane) {
+    const turn = this.wayOut(portal, bane);
+    const [dx, dy] = SIDES[turn];
+    return { x: portal.x + dx, y: portal.y + dy, turn };
+  }
+
   // Den valgte retningen hvis den er åpen, ellers den veien det er best plass.
-  wayOut(portal) {
-    const views = SIDES.map(([dx, dy]) => this.bane.steps(portal.x, portal.y, dx, dy));
+  wayOut(portal, bane) {
+    const views = SIDES.map(([dx, dy]) => bane.steps(portal.x, portal.y, dx, dy));
     return views[portal.turn] ? portal.turn : views.indexOf(Math.max(...views));
   }
 
