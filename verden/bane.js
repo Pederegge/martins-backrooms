@@ -17,7 +17,13 @@ export const STYLES = [
   { name: 'Fliser', colour: '#a9c4c0' },
   { name: 'Betong', colour: '#8b8984' },
   { name: 'Rust', colour: '#8d5637' },
+  { name: 'Romskip', colour: '#3f5a55' },
+  { name: 'Gress', colour: '#3d5a2c', special: true }, // ute, uten tak
+  { name: 'Hus', colour: '#7a5a48', special: true },   // inne i et hus som står ute
 ];
+export const SHIP = 5;
+export const GRASS = 6;
+export const HOUSE = 7;
 
 export const LAMP_COLOURS = {
   varm: { name: 'Varm', rgb: [1, 0.86, 0.56], css: '#ffe0a0' },
@@ -42,10 +48,18 @@ export const FOG_COLOURS = {
   rod: { name: 'Rød', rgb: [0.55, 0.13, 0.1], css: '#a5392f' },
   bla: { name: 'Blå', rgb: [0.17, 0.29, 0.55], css: '#45659f' },
 };
-export const THINGS = ['start', 'lampe', 'ild', 'take', 'lyd', 'musikk', 'portal', 'monster'];
+export const THINGS = [
+  'start', 'lampe', 'ild', 'take', 'lyd', 'musikk', 'portal', 'monster',
+  'oyne',   // et hull i taket med øyne som følger deg
+  'base',   // midten av den trygge basen, med kraftfelt rundt og bordet der nøkkelen settes sammen
+  'bit',    // en av bitene til nøkkelen
+  'evne',   // noe som gir deg en evne
+  'hus',    // taket og fasaden til et hus på bum-kartet
+  'pod',    // nødpoden
+];
 
 // Kart en portal kan føre til, og hvor de ligger.
-export const MAPS = { 'martins-kart': './rom/martins-kart.json' };
+export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', bum: './rom/bum.json' };
 
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;
@@ -60,6 +74,8 @@ export class Bane {
     this.wallV = new Uint8Array(EDGES * EDGES); // vegg på venstre side av ruta: 1 vanlig, 2 hemmelig
     this.wallH = new Uint8Array(EDGES * EDGES); // vegg på oversiden av ruta
     this.things = [];
+    this.hills = [];    // bakker ute, i meter: { x, z, h, top, foot, ghost }
+    this.shield = null; // rutene kraftfeltet beskytter, så lenge det er på
     this.settings = { darkness: 0.5, fog: 0.25, fogColour: 'gul', music: '', surprises: 1 };
   }
 
@@ -81,9 +97,39 @@ export class Bane {
     return this.holeAt(x, y) ? HOLE : [0, POOL, DEEP][this.waterAt(x, y)];
   }
 
-  // Ruter monsteret holder seg unna: hull og portaler. Det kan svømme.
+  // Hvor høyt ligger bakken her, i meter? Alltid 0 innendørs. Vann og hull regnes ikke med, se depthAt.
+  // En spøkelsesbakke ser ut som en bakke, men man går rett gjennom den.
+  groundAt(x, z) {
+    let high = 0;
+    for (const b of this.hills) {
+      if (b.ghost) continue;
+      const t = Math.min(1, Math.max(0, (b.foot - Math.hypot(x - b.x, z - b.z)) / (b.foot - b.top)));
+      high = Math.max(high, b.h * t * t * (3 - 2 * t));
+    }
+    return high;
+  }
+
+  outdoorsAt(x, y) { return this.floorAt(x, y) === GRASS; }
+
+  // Hvor høyt er det til taket her? Ute er det ikke noe tak.
+  ceilingAt(x, z) {
+    return this.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? Infinity : this.groundAt(x, z) + HEIGHT;
+  }
+
+  // Rutene i den trygge basen: tre ganger tre rundt bordet.
+  baseCells() {
+    const base = this.things.find((t) => t.type === 'base');
+    const cells = new Set();
+    if (base) for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) if (this.floorAt(base.x + dx, base.y + dy)) cells.add(cellIndex(base.x + dx, base.y + dy));
+    return cells;
+  }
+
+  // Er du trygg i denne ruta?
+  sheltered(x, y) { return Boolean(this.shield?.has(cellIndex(x, y))); }
+
+  // Ruter monstrene holder seg unna: hull, portaler og basen mens kraftfeltet er på. I dypt vann svømmer de.
   blocked(x, y) {
-    return this.holeAt(x, y) || this.things.some((t) => t.type === 'portal' && t.x === x && t.y === y);
+    return this.holeAt(x, y) || this.sheltered(x, y) || this.things.some((t) => t.type === 'portal' && t.x === x && t.y === y);
   }
 
   cornerAt(x, y) {
@@ -187,6 +233,7 @@ export class Bane {
     return {
       v: 1, name: this.name, floor: text(this.floor), water: text(this.water), corner: text(this.corner),
       wallV: text(this.wallV), wallH: text(this.wallH), things: this.things, settings: this.settings,
+      ...(this.hills.length && { hills: this.hills }),
     };
   }
 
@@ -207,6 +254,8 @@ export class Bane {
     fill(bane.corner, data.corner, 4);
     fill(bane.wallV, data.wallV, 2);
     fill(bane.wallH, data.wallH, 2);
+    const part = (n, fallback) => (typeof n === 'number' && n >= 0 && n <= 1 ? n : fallback);
+    const whole = (n, low, high) => Math.min(high, Math.max(low, Math.round(n) || low));
     const pick = (value, options, fallback) => (Object.hasOwn(options, value) ? value : fallback);
     for (const t of Array.isArray(data.things) ? data.things.slice(0, 600) : []) {
       if (!t || !THINGS.includes(t.type)) continue;
@@ -224,10 +273,16 @@ export class Bane {
       if (t.type === 'portal' && Object.hasOwn(MAPS, t.to)) thing.to = t.to; // fører til et annet kart
       if (t.type === 'monster' && ['vanlig', 'liten', 'stor'].includes(t.kind)) thing.kind = t.kind;
       if (t.type === 'start' || t.type === 'portal') thing.turn = [0, 1, 2, 3].includes(t.turn) ? t.turn : 0;
+      if (t.type === 'monster' && typeof t.kind === 'string') thing.kind = t.kind.slice(0, 20);
+      if (t.type === 'evne' && typeof t.skill === 'string') thing.skill = t.skill.slice(0, 20);
+      if (t.type === 'hus') Object.assign(thing, { w: whole(t.w, 1, 8), h: whole(t.h, 1, 8), floors: whole(t.floors, 1, 3), lean: part(t.lean, 0) });
       bane.things.push(thing);
     }
+    for (const b of Array.isArray(data.hills) ? data.hills.slice(0, 40) : []) {
+      if (![b?.x, b?.z, b?.h, b?.top, b?.foot].every((n) => typeof n === 'number' && n >= 0 && n <= SIZE * CELL) || b.foot <= b.top) continue;
+      bane.hills.push({ x: b.x, z: b.z, h: Math.min(b.h, 12), top: b.top, foot: b.foot, ...(b.ghost === true && { ghost: true }) });
+    }
     const s = data.settings || {};
-    const part = (n, fallback) => (typeof n === 'number' && n >= 0 && n <= 1 ? n : fallback);
     bane.settings = {
       darkness: part(s.darkness, 0.5),
       fog: part(s.fog, 0.25),
