@@ -419,7 +419,7 @@ export async function buildWorld(bane, renderer) {
 
   return {
     group,
-    // Trygg-knappen: alt lys på, ingen tåke.
+    // Lysknappen og nødstoppen: alt lys på, ingen tåke.
     setSafe(on) { safe = on; },
     // Portalen våkner i løpet av et par sekunder.
     openPortal(t) {

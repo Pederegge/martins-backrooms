@@ -1,5 +1,5 @@
 // Lydene til monsteret. De kommer fra der det står, og dempes bak vegger.
-const FILES = { pust: '../verden/lyd/pust.mp3', jakt: '../verden/lyd/musikk-jakt.mp3', hyl: './lyd/hyl.mp3', tramp: './lyd/tramp.mp3' };
+const FILES = { pust: '../verden/lyd/pust.mp3', jakt: '../verden/lyd/musikk-jakt.mp3', hyl: './lyd/hyl.mp3', tramp: './lyd/tramp.mp3', plask: './lyd/plask.mp3' };
 const PAD = 0.2; // sløyfene har litt ekstra lyd i hver ende, se verden/lyd.js
 
 const buffers = new Map();
@@ -16,7 +16,7 @@ function load(context, name) {
 }
 
 export class Voice {
-  // output er hovedlyden til rommet. Den blir stille når trygg-knappen trykkes, og da blir dette det også.
+  // output er hovedlyden til rommet. Den blir stille når nødstoppen trykkes, og da blir dette det også.
   constructor(context, bane, output) {
     this.context = context;
     this.bane = bane;
@@ -32,6 +32,7 @@ export class Voice {
     this.loop('jakt', this.music);
     load(context, 'hyl').catch(() => {});
     load(context, 'tramp').catch(() => {});
+    load(context, 'plask').catch(() => {});
   }
 
   async loop(name, output) {

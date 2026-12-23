@@ -11,6 +11,7 @@ const BODY = 0.28;            // så nær en vegg man kommer
 const TURN = Math.PI / 6;     // hvor mye man snur seg per dytt på høyre styrespak
 const AFLOAT = 0.22;          // så høyt over gulvkanten er øynene når man svømmer
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // opp, høyre, ned og venstre på kartet
+const CALM = 400;              // millisekunder mellom hvert lysskifte, så knappene ikke kan lage blinking
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 
 // Et svart slør foran øynene, til portaler og hull. Teksten vises bare når det er helt mørkt.
@@ -61,7 +62,9 @@ export class Game {
     this.head = new THREE.Vector3();
     this.forward = new THREE.Vector3();
     this.low = 0;
-    this.safe = false;
+    this.safe = false;  // nødstoppen er på
+    this.light = false; // lysknappen er på
+    this.shifted = 0;   // når lyset sist ble skrudd av eller på
     this.fps = 0;
     this.onSafe = () => {};
     this.onLock = () => {};
@@ -87,7 +90,8 @@ export class Game {
     addEventListener('keydown', (e) => {
       if (!this.running || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select')) return;
       this.keys.add(e.code);
-      if (e.code === 'KeyL' && !e.repeat) this.setSafe(!this.safe);
+      if (e.code === 'KeyL' && !e.repeat) this.pressLight();
+      if (e.code === 'KeyX' && !e.repeat) this.pressStop();
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -109,8 +113,28 @@ export class Game {
     try { this.renderer.domElement.requestPointerLock()?.catch?.(() => {}); } catch { /* prøv igjen ved neste klikk */ }
   }
 
+  pressLight() {
+    if (this.safe || performance.now() - this.shifted < CALM) return;
+    this.setLight(!this.light);
+  }
+
+  // Å stoppe virker alltid med en gang. Bare å starte igjen kan måtte vente et øyeblikk.
+  pressStop() {
+    if (this.safe && performance.now() - this.shifted < CALM) return;
+    this.setSafe(!this.safe);
+  }
+
+  setLight(on) {
+    this.light = on;
+    this.shifted = performance.now();
+    this.world?.setSafe(on || this.safe);
+  }
+
+  // Nødstoppen: lyset på og all lyd av.
   setSafe(on) {
     this.safe = on;
+    this.light = false;
+    this.shifted = performance.now();
     this.world?.setSafe(on);
     this.sound?.setSafe(on);
     this.onSafe(on);
@@ -236,11 +260,13 @@ export class Game {
         }
         if (Math.abs(x) < 0.3) this.turned = false;
       }
-      // B og Y er trygg-knapper.
-      const pressed = Boolean(pad.buttons[5]?.pressed);
-      const key = `safe-${source.handedness}`;
-      if (pressed && !this[key]) this.setSafe(!this.safe);
-      this[key] = pressed;
+      // A og X er nødstopp. B og Y er lyset.
+      for (const [button, press] of [[4, 'pressStop'], [5, 'pressLight']]) {
+        const pressed = Boolean(pad.buttons[button]?.pressed);
+        const key = `${press}-${source.handedness}`;
+        if (pressed && !this[key]) this[press]();
+        this[key] = pressed;
+      }
     }
   }
 

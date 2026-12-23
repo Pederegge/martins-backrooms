@@ -10,7 +10,7 @@ import { Voice } from './stemme.js';
 
 const MONSTER = './figurer/monster.glb';
 const PLAYER = './figurer/spiller.glb';
-const STRIDE = { Gå: 1.2, Løp: 3.0 }; // farten bevegelsene er laget for
+const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
 
 // Jumpscaren, i sekunder. Bildet blir mørkt én gang og lyst én gang, så det blir aldri blinking.
 const RUSH = 0.25;      // monsteret er helt oppe i ansiktet ditt
@@ -112,7 +112,15 @@ export class HuntGame extends Game {
     this.onState(this.hunter.state);
   }
 
-  // Trygg-knappen stopper alt med en gang, også midt i jumpscaren.
+  // Lysknappen har en pris: hver gang lyset kommer på, står monsteret én meter nærmere.
+  setLight(on) {
+    if (this.scare) return; // midt i angrepet er det bare nødstoppen som virker
+    super.setLight(on);
+    if (!on || this.safe || this.trip || !this.hunter) return;
+    if (this.hunter.approach({ x: this.head.x, z: this.head.z })) this.showMonster();
+  }
+
+  // Nødstoppen stopper alt med en gang, også midt i jumpscaren.
   setSafe(on) {
     super.setSafe(on);
     if (!this.hunter) return;
@@ -154,7 +162,7 @@ export class HuntGame extends Game {
     const scare = this.scare;
     if (!scare) super.step(delta);
     else {
-      // Du kan ikke gå mens det skjer, men knappene leses fortsatt, så trygg-knappen virker.
+      // Du kan ikke gå mens det skjer, men knappene leses fortsatt, så nødstoppen virker.
       const position = this.body.position.clone();
       const turn = this.body.rotation.y;
       const { low } = this;
@@ -182,20 +190,33 @@ export class HuntGame extends Game {
     const caught = hunter.update(delta, { x: this.head.x, z: this.head.z, running });
     if (hunter.state !== before) this.onState(hunter.state);
     if (hunter.state === 'borte') { this.monster.root.visible = false; return; }
-    this.monster.root.position.set(hunter.x, hunter.y, hunter.z);
-    this.monster.root.rotation.y = hunter.turn;
-    if (hunter.speed < 0.2) this.monster.play('Stå');
+    this.showMonster();
+    if (hunter.swimming) {
+      // En .blend-fil uten Svøm virker fortsatt. Da går det gjennom vannet.
+      this.monster.play(this.monster.actions['Svøm'] ? 'Svøm' : 'Gå', { speed: Math.max(0.6, hunter.speed / STRIDE.Svøm), fade: 0.4 });
+      this.beat('plask', hunter.state === 'jager' ? 0.8 : 0.4);
+    } else if (hunter.speed < 0.2) this.monster.play('Stå');
     else {
       const name = hunter.state === 'jager' ? 'Løp' : 'Gå';
       this.monster.play(name, { speed: hunter.speed / STRIDE[name] });
-      // Ett tramp hver gang en fot treffer gulvet: to ganger per runde i bevegelsen.
-      const action = this.monster.now;
-      const foot = Math.floor((action.time / action.getClip().duration) * 2);
-      if (foot !== this.foot) this.voice.once('tramp', name === 'Løp' ? 0.9 : 0.5);
-      this.foot = foot;
+      this.beat('tramp', name === 'Løp' ? 0.9 : 0.5);
     }
     this.monster.update(delta, this.head);
     if (caught) this.startScare();
+  }
+
+  showMonster() {
+    const { hunter, monster } = this;
+    monster.root.position.set(hunter.x, hunter.y, hunter.z);
+    monster.root.rotation.y = hunter.turn;
+  }
+
+  // Én lyd hver gang en hånd treffer gulvet eller vannet: to ganger per runde i bevegelsen.
+  beat(sound, volume) {
+    const action = this.monster.now;
+    const foot = Math.floor((action.time / action.getClip().duration) * 2);
+    if (foot !== this.foot) this.voice.once(sound, volume);
+    this.foot = foot;
   }
 
   playScare(delta) {

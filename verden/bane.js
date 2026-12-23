@@ -81,9 +81,9 @@ export class Bane {
     return this.holeAt(x, y) ? HOLE : [0, POOL, DEEP][this.waterAt(x, y)];
   }
 
-  // Ruter monsteret holder seg unna: hull, dypt vann og portaler.
+  // Ruter monsteret holder seg unna: hull og portaler. Det kan svømme.
   blocked(x, y) {
-    return this.depthAt(x, y) > POOL || this.things.some((t) => t.type === 'portal' && t.x === x && t.y === y);
+    return this.holeAt(x, y) || this.things.some((t) => t.type === 'portal' && t.x === x && t.y === y);
   }
 
   cornerAt(x, y) {

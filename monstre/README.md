@@ -11,17 +11,21 @@
 
 ## Hvor monsteret er
 
-Det starter på en av plassene som er merket «monster» på kartet. Kart uten en slik plass har ikke noe monster, bortsett fra på prøvesiden, som bruker `unmarked: true`. Det går ikke i dypt vann, hull eller portaler. Kommer du til en del av kartet det ikke når, dukker det opp på plassen sin der etter noen sekunder.
+Det starter på en av plassene som er merket «monster» på kartet. Kart uten en slik plass har ikke noe monster, bortsett fra på prøvesiden, som bruker `unmarked: true`. Det svømmer i dypt vann, med bare øynene over vannet, men går ikke i hull eller portaler. Kommer du til en del av kartet det ikke når, dukker det opp på plassen sin der etter noen sekunder.
+
+## Lysknappen
+
+B, Y eller L skrur på lyset. Hver gang det kommer på, står monsteret én meter nærmere, målt langs veien det må gå. Avstanden heter `closer` i `jeger.js`. Lyset står på til knappen trykkes igjen.
 
 ## Regler for jumpscaren
 
 - Bildet blir mørkt én gang og lyst én gang. Det skal aldri blinke mer enn tre ganger i sekundet.
-- Trygg-knappen (B, Y eller L) stopper alt med en gang, også midt i angrepet.
+- Nødstoppen (A eller X, og X på Macen) stopper alt med en gang, også midt i angrepet.
 - Kameraet flyttes eller ristes aldri i VR. Det er monsteret som beveger seg.
 
 ## Fra Blender til spillet
 
-Figurene lages i Blender 5.3. Hver fil har ett skjelett og bevegelsene `Stå`, `Gå` og `Løp`. Monsteret har også `Angrep`. Navnene på knoklene og bevegelsene må ikke endres.
+Figurene lages i Blender 5.3. Hver fil har ett skjelett og bevegelsene `Stå`, `Gå` og `Løp`. Monsteret har også `Angrep` og `Svøm`. Navnene på knoklene og bevegelsene må ikke endres.
 
 ```
 python3.13 -m pip install bpy==5.3.1 numpy scipy scikit-image opencv-python-headless

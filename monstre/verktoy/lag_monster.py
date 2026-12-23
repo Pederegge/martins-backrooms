@@ -396,6 +396,23 @@ def run(length, reach):
     return out
 
 
+def swim(length):
+    """Ligger på skrå i vannet og tar tak med én arm om gangen. Vannflaten er 1,13 meter over rota."""
+    out = {}
+    for i in range(0, 17):
+        t = i / 16
+        w = 2 * pi * t
+        pose = {'Hofte': (46 + 2 * sin(2 * w), 0, 7 * sin(w)), 'Rygg': (4, 5 * sin(w), 0), 'Bryst': (0, 8 * sin(w), 0),
+                'Hode': (-46 + 2 * sin(2 * w), -9 * sin(w), -4 * sin(w)), 'Kjeve': (4 + 5 * sin(w), 0, 0), 'flat': False,
+                'flytt': (0, 0.35, 0.04 + 0.025 * sin(2 * w))}
+        for side, phase in (('L', 0), ('R', pi)):
+            a = w + phase
+            m = 1 if side == 'L' else -1
+            pose[f'hånd.{side}'] = (m * (0.5 + 0.12 * cos(a)), -0.35 - 0.62 * sin(a), 0.85 + 0.5 * cos(a))
+        out[length * t] = pose
+    return out
+
+
 def stand(length):
     out = {}
     for i in range(9):
@@ -423,7 +440,7 @@ def attack():
 
 HELP = """Slik endrer dere monsteret
 
-Bevegelsene heter Stå, Gå, Løp og Angrep. Klikk på skjelettet, åpne fanen Animation og velg
+Bevegelsene heter Stå, Gå, Løp, Svøm og Angrep. Klikk på skjelettet, åpne fanen Animation og velg
 bevegelse i Action Editor. Mellomrom spiller av.
 
 Se angrepet med spillerens øyne: velg Angrep og trykk 0 på talltastaturet,
@@ -469,6 +486,7 @@ def main():
     action(rig, 'Stå', stand(72))
     action(rig, 'Gå', walk(24, 0.30))
     action(rig, 'Løp', run(14, 0.44))
+    action(rig, 'Svøm', swim(28))
     action(rig, 'Angrep', attack())
 
     # Kameraet er der øynene til spilleren er mens det angriper.

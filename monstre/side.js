@@ -10,8 +10,8 @@ globalThis.spill = game; // så spillet kan styres fra konsollen under testing
 const vr = await HuntGame.canVR();
 
 $('help').textContent = vr
-  ? 'Venstre styrespak går, trykk den inn for å løpe. Høyre styrespak snur. Trykk B eller Y når som helst for å stoppe monsteret og få på lyset.'
-  : 'Gå med W, A, S og D, løp med Shift og se deg rundt med musa. Trykk L når som helst for å stoppe monsteret og få på lyset. Trykk J for å se jumpscaren med en gang.';
+  ? 'Venstre styrespak går, trykk den inn for å løpe. Høyre styrespak snur. B eller Y skrur på lyset, men da kommer monsteret én meter nærmere. A eller X stopper alt når som helst.'
+  : 'Gå med W, A, S og D, løp med Shift og se deg rundt med musa. L skrur på lyset, men da kommer monsteret én meter nærmere. X stopper alt når som helst. Trykk J for å se jumpscaren med en gang.';
 
 let mine = null;
 try {

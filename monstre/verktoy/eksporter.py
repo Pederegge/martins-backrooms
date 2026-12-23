@@ -10,7 +10,7 @@ import bpy
 
 SOURCE, TARGET = (os.path.abspath(p) for p in sys.argv[1:3])
 NEEDED = {'Stå', 'Gå', 'Løp'}
-KNOWN = NEEDED | {'Angrep'}
+KNOWN = NEEDED | {'Angrep', 'Svøm'}
 TRIANGLES = 20000  # mer enn dette kan bli tungt for Quest 2 sammen med rommet
 
 bpy.ops.wm.open_mainfile(filepath=SOURCE, use_scripts=False)
