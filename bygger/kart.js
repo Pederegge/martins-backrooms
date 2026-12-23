@@ -1,0 +1,218 @@
+// Tegner kartet sett ovenfra.
+import { SIZE, STYLES, LAMP_COLOURS, FOG_COLOURS } from '../verden/bane.js';
+
+// Tegningene brukes både på knappene og på kartet. Alle er 24 x 24.
+export const ICONS = {
+  flytt: 'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',
+  visk: 'M8 20h12M4.5 15.5l9-9a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 20H8l-3.5-3.5a.7.7 0 0 1 0-1zM9 11l6 6',
+  vegg: 'M3 5h18v14H3zM3 9.7h18M3 14.3h18M9 5v4.7M15 9.7v4.6M9 14.3V19',
+  hemmelig: 'M3 5h4M11 5h2M17 5h4v3M21 12v2M21 18v1h-3M14 19h-2M8 19H3v-3M3 12V9M10 10a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.4M12 15.6v.1',
+  vann: 'M3 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
+  start: 'M12 3l7 17-7-4-7 4z',
+  lampe: 'M5 9h14v5H5zM12 5V3M12 20v-2M5.5 6L4 4.5M18.5 6L20 4.5M5.5 17L4 18.5M18.5 17l1.5 1.5',
+  ild: 'M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 1.5-2 .5-6 1-9.5z',
+  take: 'M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1A4.5 4.5 0 0 1 17 17zM6 21h9M18 21h1',
+  lyd: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
+  musikk: 'M9 18V5l11-2v13M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
+};
+const shapes = Object.fromEntries(Object.entries(ICONS).map(([k, d]) => [k, new Path2D(d)]));
+
+export class Kart {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.g = canvas.getContext('2d');
+    this.preview = null;
+    this.selected = null;
+    this.hover = null;
+  }
+
+  resize() {
+    const { width, height } = this.canvas.getBoundingClientRect();
+    const sharp = devicePixelRatio || 1;
+    this.canvas.width = width * sharp;
+    this.canvas.height = height * sharp;
+    this.sharp = sharp;
+    this.cell = Math.max(8, Math.floor((Math.min(width, height) - 24) / SIZE));
+    this.left = Math.round((width - this.cell * SIZE) / 2);
+    this.top = Math.round((height - this.cell * SIZE) / 2);
+  }
+
+  // Fra musa til ruter. Svaret kan ha desimaler, så vi vet hvor i ruta den er.
+  where(event) {
+    const box = this.canvas.getBoundingClientRect();
+    return { x: (event.clientX - box.left - this.left) / this.cell, y: (event.clientY - box.top - this.top) / this.cell };
+  }
+
+  icon(name, x, y, size, colour, turn = 0) {
+    const { g } = this;
+    g.save();
+    g.translate(x, y);
+    g.rotate(turn);
+    g.scale(size / 24, size / 24);
+    g.translate(-12, -12);
+    g.lineCap = g.lineJoin = 'round';
+    g.strokeStyle = '#1b190f';
+    g.lineWidth = 5.5;
+    g.stroke(shapes[name]);
+    g.strokeStyle = colour;
+    g.lineWidth = 2.4;
+    g.stroke(shapes[name]);
+    g.restore();
+  }
+
+  draw(bane) {
+    const { g, cell } = this;
+    g.setTransform(this.sharp, 0, 0, this.sharp, 0, 0);
+    g.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    g.translate(this.left, this.top);
+    const all = cell * SIZE;
+    g.fillStyle = '#211f14';
+    g.fillRect(0, 0, all, all);
+
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        const style = bane.floorAt(x, y);
+        if (!style) continue;
+        g.fillStyle = STYLES[style].colour;
+        g.fillRect(x * cell, y * cell, cell, cell);
+        g.fillStyle = 'rgba(20, 16, 4, .5)';
+        g.fillRect(x * cell, y * cell, cell, cell);
+        if (bane.waterAt(x, y)) {
+          g.fillStyle = 'rgba(45, 130, 170, .75)';
+          g.fillRect(x * cell, y * cell, cell, cell);
+        }
+      }
+    }
+
+    // Lyset, bare inne i rommene.
+    g.save();
+    g.beginPath();
+    bane.floor.forEach((f, i) => { if (f) g.rect((i % SIZE) * cell, Math.floor(i / SIZE) * cell, cell, cell); });
+    g.clip();
+    g.globalCompositeOperation = 'lighter';
+    const strength = 0.75 - 0.4 * bane.settings.darkness;
+    for (const t of bane.things) {
+      const css = t.type === 'ild' ? '#ff7a1e' : t.type === 'lampe' && t.mode !== 'odelagt' ? LAMP_COLOURS[t.colour].css : null;
+      if (!css) continue;
+      const [x, y, r] = [(t.x + 0.5) * cell, (t.y + 0.5) * cell, cell * (t.type === 'ild' ? 2.6 : 3.2)];
+      const glow = g.createRadialGradient(x, y, 0, x, y, r);
+      glow.addColorStop(0, css);
+      glow.addColorStop(1, 'transparent');
+      g.globalAlpha = strength * (t.mode === 'flimrer' ? 0.6 : 1);
+      g.fillStyle = glow;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    g.restore();
+
+    g.strokeStyle = 'rgba(255, 246, 200, .075)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let i = 0; i <= SIZE; i++) {
+      g.moveTo(i * cell + 0.5, 0);
+      g.lineTo(i * cell + 0.5, all);
+      g.moveTo(0, i * cell + 0.5);
+      g.lineTo(all, i * cell + 0.5);
+    }
+    g.stroke();
+
+    for (let y = 0; y <= SIZE; y++) {
+      for (let x = 0; x <= SIZE; x++) {
+        this.wall(bane.edge(true, x, y), x, y, x, y + 1);
+        this.wall(bane.edge(false, x, y), x, y, x + 1, y);
+      }
+    }
+    for (const t of bane.things) this.thing(bane, t);
+    if (this.selected) {
+      g.strokeStyle = '#fff';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.roundRect(this.selected.x * cell - 1, this.selected.y * cell - 1, cell + 2, cell + 2, 5);
+      g.stroke();
+    }
+    this.drawPreview();
+  }
+
+  wall(type, x1, y1, x2, y2) {
+    if (!type) return;
+    const { g, cell } = this;
+    g.lineCap = 'round';
+    g.setLineDash(type === 2 ? [cell * 0.16, cell * 0.24] : []);
+    g.strokeStyle = type === 2 ? '#ff9bd2' : '#fff6d2';
+    g.lineWidth = type === 3 ? 2.5 : Math.max(3, cell * 0.17);
+    g.beginPath();
+    g.moveTo(x1 * cell, y1 * cell);
+    g.lineTo(x2 * cell, y2 * cell);
+    g.stroke();
+    g.setLineDash([]);
+  }
+
+  thing(bane, t) {
+    const { g, cell } = this;
+    const faded = !bane.floorAt(t.x, t.y);
+    g.globalAlpha = faded ? 0.3 : 1;
+    const x = (t.x + 0.5) * cell;
+    const y = (t.y + 0.5) * cell;
+    const colour = {
+      start: '#8dff9d', ild: '#ffa24a', lyd: '#ffffff', musikk: '#ffd9f4',
+      lampe: t.type === 'lampe' ? (t.mode === 'odelagt' ? '#8a8672' : LAMP_COLOURS[t.colour].css) : '',
+      take: FOG_COLOURS[bane.settings.fogColour].css,
+    }[t.type];
+    this.icon(t.type, x, y, cell * 0.86, colour, t.type === 'start' ? t.turn * (Math.PI / 2) : 0);
+    if (t.mode === 'flimrer') {
+      g.fillStyle = '#1b190f';
+      g.beginPath();
+      g.arc(x + cell * 0.34, y - cell * 0.32, cell * 0.2, 0, 7);
+      g.fill();
+      g.strokeStyle = colour;
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(x + cell * 0.38, y - cell * 0.46);
+      g.lineTo(x + cell * 0.28, y - cell * 0.3);
+      g.lineTo(x + cell * 0.4, y - cell * 0.32);
+      g.lineTo(x + cell * 0.31, y - cell * 0.17);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+
+  // Viser hva som kommer til å skje, før museknappen slippes.
+  drawPreview() {
+    const { g, cell, preview: p } = this;
+    if (!p) return;
+    if (p.kind === 'area') {
+      g.fillStyle = p.colour;
+      g.globalAlpha = 0.55;
+      g.fillRect(p.x * cell, p.y * cell, p.w * cell, p.h * cell);
+      g.globalAlpha = 1;
+      g.strokeStyle = '#fff';
+      g.lineWidth = 2;
+      g.strokeRect(p.x * cell, p.y * cell, p.w * cell, p.h * cell);
+      if (p.w > 1 || p.h > 1) {
+        const text = `${p.w * 2} × ${p.h * 2} meter`;
+        g.font = '600 15px ui-rounded, system-ui, sans-serif';
+        const width = g.measureText(text).width + 16;
+        const x = Math.min(p.x * cell, SIZE * cell - width);
+        const y = p.y * cell > 32 ? p.y * cell - 30 : (p.y + p.h) * cell + 6;
+        g.fillStyle = '#1b190f';
+        g.beginPath();
+        g.roundRect(x, y, width, 24, 7);
+        g.fill();
+        g.fillStyle = '#fff';
+        g.fillText(text, x + 8, y + 17);
+      }
+    }
+    if (p.kind === 'line') for (const e of p.edges) this.wall(p.type, e.x, e.y, e.x + (e.vertical ? 0 : 1), e.y + (e.vertical ? 1 : 0));
+    if (p.kind === 'dot') {
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.arc(p.x * cell, p.y * cell, 5, 0, 7);
+      g.fill();
+    }
+    if (p.kind === 'icon') {
+      g.globalAlpha = 0.6;
+      this.icon(p.name, (p.x + 0.5) * cell, (p.y + 0.5) * cell, cell * 0.86, '#fff');
+      g.globalAlpha = 1;
+    }
+  }
+}
+

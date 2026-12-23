@@ -1,0 +1,238 @@
+// En bane er kartet Martin tegner. Denne filen vet hvordan den lagres, leses og deles.
+// Kartet består av ruter på 2 x 2 meter. Vegger står på strekene mellom rutene.
+
+export const SIZE = 32;      // antall ruter i hver retning
+export const CELL = 2;       // meter per rute
+export const HEIGHT = 2.7;   // meter fra gulv til tak
+export const POOL = 0.38;    // hvor dypt vannet er, i meter
+
+export const STYLES = [
+  null,
+  { name: 'Gult', colour: '#c9b25c' },
+  { name: 'Fliser', colour: '#a9c4c0' },
+  { name: 'Betong', colour: '#8b8984' },
+  { name: 'Rust', colour: '#8d5637' },
+];
+
+export const LAMP_COLOURS = {
+  varm: { name: 'Varm', rgb: [1, 0.86, 0.56], css: '#ffe0a0' },
+  hvit: { name: 'Hvit', rgb: [0.86, 0.95, 1], css: '#e8f4ff' },
+  rod: { name: 'Rød', rgb: [1, 0.1, 0.05], css: '#ff4a38' },
+  gronn: { name: 'Grønn', rgb: [0.2, 1, 0.3], css: '#5dff7a' },
+  bla: { name: 'Blå', rgb: [0.15, 0.35, 1], css: '#5a8cff' },
+  lilla: { name: 'Lilla', rgb: [0.62, 0.2, 1], css: '#b56cff' },
+};
+export const LAMP_MODES = { lyser: 'Lyser', flimrer: 'Flimrer', odelagt: 'Ødelagt' };
+
+export const SOUNDS = {
+  drypp: 'Drypp', skritt: 'Skritt', metall: 'Metallslag', piping: 'Piping', banking: 'Banking på vegg',
+  hvisking: 'Hvisking', knirk: 'Knirk', torden: 'Buldring', pust: 'Pust', summing: 'Summing', vind: 'Vind',
+};
+export const LOOPING = new Set(['pust', 'summing', 'vind']); // disse går hele tiden
+export const MUSIC = { morke: 'Mørke', spilledase: 'Spilledåse', radio: 'Gammel radio', jakt: 'Jakt' };
+export const FOG_COLOURS = {
+  gul: { name: 'Gul', rgb: [0.62, 0.52, 0.27], css: '#b9a35c' },
+  gra: { name: 'Grå', rgb: [0.5, 0.53, 0.55], css: '#9aa0a3' },
+  gronn: { name: 'Grønn', rgb: [0.25, 0.5, 0.27], css: '#5f9a63' },
+  rod: { name: 'Rød', rgb: [0.55, 0.13, 0.1], css: '#a5392f' },
+  bla: { name: 'Blå', rgb: [0.17, 0.29, 0.55], css: '#45659f' },
+};
+export const THINGS = ['start', 'lampe', 'ild', 'take', 'lyd', 'musikk'];
+
+export const cellIndex = (x, y) => y * SIZE + x;
+const EDGES = SIZE + 1;
+export const edgeIndex = (x, y) => y * EDGES + x;
+
+export class Bane {
+  constructor() {
+    this.name = 'Nytt rom';
+    this.floor = new Uint8Array(SIZE * SIZE);   // 0 er tomt, ellers et nummer fra STYLES
+    this.water = new Uint8Array(SIZE * SIZE);
+    this.wallV = new Uint8Array(EDGES * EDGES); // vegg på venstre side av ruta: 1 vanlig, 2 hemmelig
+    this.wallH = new Uint8Array(EDGES * EDGES); // vegg på oversiden av ruta
+    this.things = [];
+    this.settings = { darkness: 0.5, fog: 0.25, fogColour: 'gul', music: '', surprises: 1 };
+  }
+
+  floorAt(x, y) {
+    return x < 0 || y < 0 || x >= SIZE || y >= SIZE ? 0 : this.floor[cellIndex(x, y)];
+  }
+
+  waterAt(x, y) {
+    return this.floorAt(x, y) ? this.water[cellIndex(x, y)] : 0;
+  }
+
+  // Hva står på streken? 0 er åpent, 1 vegg, 2 hemmelig vegg, 3 enden av rommet.
+  edge(vertical, x, y) {
+    const a = this.floorAt(x, y);
+    const b = vertical ? this.floorAt(x - 1, y) : this.floorAt(x, y - 1);
+    if (!a && !b) return 0;
+    if (!a || !b) return 3;
+    return (vertical ? this.wallV : this.wallH)[edgeIndex(x, y)];
+  }
+
+  start() {
+    const thing = this.things.find((t) => t.type === 'start' && this.floorAt(t.x, t.y));
+    if (thing) return thing;
+    // Ingen start er satt ut. Velg den mest åpne ruta, og se den veien det er lengst fri sikt.
+    let best = null;
+    for (let i = 0; i < this.floor.length; i++) {
+      if (!this.floor[i]) continue;
+      const [x, y] = [i % SIZE, Math.floor(i / SIZE)];
+      const views = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => this.steps(x, y, dx, dy));
+      const open = views.reduce((sum, n) => sum + Math.min(n, 3), 0);
+      if (!best || open > best.open) best = { x, y, open, turn: views.indexOf(Math.max(...views)) };
+    }
+    return best;
+  }
+
+  // Hvor mange ruter kan man gå rett fram før det kommer en vegg?
+  steps(x, y, dx, dy) {
+    let n = 0;
+    while (n < SIZE && !(dx ? this.edge(true, x + (dx > 0), y) : this.edge(false, x, y + (dy > 0)))) {
+      x += dx;
+      y += dy;
+      n++;
+    }
+    return n;
+  }
+
+  // Er det fri sikt mellom to punkter (i meter)? Brukes til både lys og lyd. Teller også veggene.
+  wallsBetween(ax, az, bx, bz, stopAt = 1) {
+    let x = Math.floor(ax / CELL);
+    let y = Math.floor(az / CELL);
+    const endX = Math.floor(bx / CELL);
+    const endY = Math.floor(bz / CELL);
+    const dx = bx - ax;
+    const dz = bz - az;
+    const stepX = dx > 0 ? 1 : -1;
+    const stepY = dz > 0 ? 1 : -1;
+    const deltaX = dx ? CELL / Math.abs(dx) : Infinity;
+    const deltaY = dz ? CELL / Math.abs(dz) : Infinity;
+    let nextX = dx ? ((x + (dx > 0 ? 1 : 0)) * CELL - ax) / dx : Infinity;
+    let nextY = dz ? ((y + (dz > 0 ? 1 : 0)) * CELL - az) / dz : Infinity;
+    let walls = 0;
+    for (let guard = 0; guard < SIZE * 3 && (x !== endX || y !== endY); guard++) {
+      if (nextX < nextY) {
+        if (this.edge(true, stepX > 0 ? x + 1 : x, y)) walls++;
+        x += stepX;
+        nextX += deltaX;
+      } else {
+        if (this.edge(false, x, stepY > 0 ? y + 1 : y)) walls++;
+        y += stepY;
+        nextY += deltaY;
+      }
+      if (walls >= stopAt) break;
+    }
+    return walls;
+  }
+
+  toJSON() {
+    const text = (array) => Array.from(array).join('').replace(/0+$/, '');
+    return {
+      v: 1, name: this.name, floor: text(this.floor), water: text(this.water),
+      wallV: text(this.wallV), wallH: text(this.wallH), things: this.things, settings: this.settings,
+    };
+  }
+
+  // Leser en bane og hopper over alt som ikke hører hjemme der. Filen kan komme fra hvem som helst.
+  static from(data) {
+    if (!data || typeof data !== 'object' || data.v !== 1) throw new Error('Dette er ikke et rom fra rombyggeren.');
+    const bane = new Bane();
+    const fill = (array, text, highest) => {
+      if (typeof text !== 'string') return;
+      for (let i = 0; i < Math.min(array.length, text.length); i++) {
+        const value = text.charCodeAt(i) - 48;
+        if (value >= 0 && value <= highest) array[i] = value;
+      }
+    };
+    bane.name = String(data.name || 'Rom').slice(0, 40);
+    fill(bane.floor, data.floor, STYLES.length - 1);
+    fill(bane.water, data.water, 1);
+    fill(bane.wallV, data.wallV, 2);
+    fill(bane.wallH, data.wallH, 2);
+    const pick = (value, options, fallback) => (Object.hasOwn(options, value) ? value : fallback);
+    for (const t of Array.isArray(data.things) ? data.things.slice(0, 600) : []) {
+      if (!t || !THINGS.includes(t.type)) continue;
+      const inside = (n) => Number.isInteger(n) && n >= 0 && n < SIZE;
+      if (!inside(t.x) || !inside(t.y)) continue;
+      const thing = { type: t.type, x: t.x, y: t.y };
+      if (t.type === 'lampe') {
+        thing.colour = pick(t.colour, LAMP_COLOURS, 'varm');
+        thing.mode = pick(t.mode, LAMP_MODES, 'lyser');
+      }
+      if (t.type === 'lyd') thing.sound = pick(t.sound, SOUNDS, 'drypp');
+      if (t.type === 'musikk') thing.music = pick(t.music, MUSIC, 'radio');
+      if (t.type === 'start') thing.turn = [0, 1, 2, 3].includes(t.turn) ? t.turn : 0;
+      bane.things.push(thing);
+    }
+    const s = data.settings || {};
+    const part = (n, fallback) => (typeof n === 'number' && n >= 0 && n <= 1 ? n : fallback);
+    bane.settings = {
+      darkness: part(s.darkness, 0.5),
+      fog: part(s.fog, 0.25),
+      fogColour: pick(s.fogColour, FOG_COLOURS, 'gul'),
+      music: pick(s.music, MUSIC, ''),
+      surprises: [0, 1, 2].includes(s.surprises) ? s.surprises : 1,
+    };
+    return bane;
+  }
+}
+
+// --- Banen som en lenke ---
+
+async function squeeze(bytes, stream) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+}
+
+export async function toCode(bane) {
+  const bytes = await squeeze(new TextEncoder().encode(JSON.stringify(bane)), new CompressionStream('deflate-raw'));
+  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+export async function fromCode(code) {
+  const bytes = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+  return Bane.from(JSON.parse(new TextDecoder().decode(await squeeze(bytes, new DecompressionStream('deflate-raw')))));
+}
+
+// --- Eksempelet som ligger der første gang ---
+
+export function example() {
+  const bane = new Bane();
+  bane.name = 'Eksempel';
+  const room = (x, y, w, h, style) => {
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) bane.floor[cellIndex(i, j)] = style;
+  };
+  room(4, 12, 7, 6, 1);
+  room(11, 14, 6, 1, 1);
+  room(17, 11, 7, 7, 2);
+  room(20, 18, 1, 5, 3);
+  room(16, 23, 9, 5, 3);
+  room(6, 18, 1, 5, 1);
+  room(3, 23, 8, 5, 4);
+  for (let y = 13; y < 16; y++) for (let x = 19; x < 23; x++) bane.water[cellIndex(x, y)] = 1;
+  for (const [x, y] of [[7, 12], [7, 13], [9, 16], [9, 17]]) bane.wallV[edgeIndex(x, y)] = 1;
+  for (const [x, y] of [[4, 15], [5, 15], [8, 14]]) bane.wallH[edgeIndex(x, y)] = 1;
+  bane.wallH[edgeIndex(6, 18)] = 2; // den hemmelige veggen
+  bane.things = [
+    { type: 'start', x: 9, y: 14, turn: 1 },
+    { type: 'lampe', x: 5, y: 13, colour: 'varm', mode: 'lyser' },
+    { type: 'lampe', x: 9, y: 13, colour: 'varm', mode: 'lyser' },
+    { type: 'lampe', x: 6, y: 16, colour: 'varm', mode: 'flimrer' },
+    { type: 'lampe', x: 13, y: 14, colour: 'varm', mode: 'flimrer' },
+    { type: 'lampe', x: 18, y: 12, colour: 'hvit', mode: 'lyser' },
+    { type: 'lampe', x: 21, y: 14, colour: 'bla', mode: 'lyser' },
+    { type: 'lampe', x: 22, y: 17, colour: 'hvit', mode: 'odelagt' },
+    { type: 'lampe', x: 20, y: 20, colour: 'rod', mode: 'flimrer' },
+    { type: 'ild', x: 18, y: 25 },
+    { type: 'ild', x: 23, y: 26 },
+    { type: 'take', x: 21, y: 25 },
+    { type: 'take', x: 7, y: 25 },
+    { type: 'lampe', x: 6, y: 25, colour: 'gronn', mode: 'lyser' },
+    { type: 'lyd', x: 22, y: 12, sound: 'drypp' },
+    { type: 'lyd', x: 4, y: 24, sound: 'pust' },
+    { type: 'musikk', x: 9, y: 26, music: 'spilledase' },
+  ];
+  bane.settings.music = 'morke';
+  return bane;
+}
