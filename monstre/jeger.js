@@ -5,6 +5,8 @@ import { CELL, POOL, SIZE, cellIndex } from '../verden/bane.js';
 export const CHOICES = {
   walk: 1.2,        // fart når det lusker
   chase: 2.8,       // fart når det jager
+  swim: 0.45,       // så mye av farten har det igjen i dypt vann. Det er det samme som for deg
+  closer: 1,        // så mange meter nærmere kommer det hver gang du skrur på lyset
   sight: 14,        // hvor langt det ser, i meter
   hearing: 5,       // løper du så nær, hører det deg gjennom veggen
   memory: 5,        // sekunder det leter etter at det mistet deg av syne
@@ -15,6 +17,7 @@ export const CHOICES = {
 };
 
 const WIDTH = 0.42;
+const FLOAT = -1.2; // så langt under gulvet er rota på figuren når det svømmer. Da er bare øynene over vannet
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
 export class Hunter {
@@ -26,7 +29,7 @@ export class Hunter {
     this.state = 'borte';
   }
 
-  // Kan monsteret stå i denne ruta? Det går ikke i dypt vann, hull, portaler, eller der det brenner.
+  // Kan monsteret stå i denne ruta? Det går ikke i hull og portaler, eller der det brenner.
   walkable(x, y) {
     return Boolean(this.bane.floorAt(x, y)) && !this.fires.has(cellIndex(x, y)) && !this.bane.blocked?.(x, y);
   }
@@ -75,7 +78,8 @@ export class Hunter {
     let places = marked.filter((i) => from[i] > 5);
     if (!places.length) {
       if (far < 3) return false;
-      places = [...from.keys()].filter((i) => from[i] >= Math.max(3, far * 0.6));
+      places = [...from.keys()].filter((i) => from[i] >= Math.max(3, far * 0.6) && this.bane.waterAt(i % SIZE, Math.floor(i / SIZE)) < 2);
+      if (!places.length) return false;
     }
     const unseen = places.filter((i) => this.bane.wallsBetween(((i % SIZE) + 0.5) * CELL, (Math.floor(i / SIZE) + 0.5) * CELL, px, pz));
     if (unseen.length) places = unseen;
@@ -101,7 +105,7 @@ export class Hunter {
     const sz = (dx / length) * width;
     const blocked = (ax, az) => this.bane.wallsBetween(ax, az, x, z) > 0;
     if (blocked(this.x, this.z) || blocked(this.x + sx, this.z + sz) || blocked(this.x - sx, this.z - sz)) return false;
-    // Ingen snarveier over dypt vann og hull, eller tvers gjennom et skrått hjørne.
+    // Ingen snarveier over hull og portaler, eller tvers gjennom et skrått hjørne.
     for (let d = 0.1; this.bane.blocked && d < length; d += 0.1) {
       const ax = this.x + (dx * d) / length;
       const az = this.z + (dz * d) / length;
@@ -136,7 +140,7 @@ export class Hunter {
       const left = ([dx, dy]) => steps[cellIndex(x + dx, y + dy)];
       const [step] = SIDES.filter(([dx, dy]) => this.bane.floorAt(x + dx, y + dy) && left([dx, dy]) >= 0
         && (dx ? this.open(true, Math.max(x, x + dx), y) : this.open(false, x, Math.max(y, y + dy)))).sort((a, b) => left(a) - left(b));
-      // Er du i dypt vann, stopper det på kanten og venter.
+      // Står du i en portal, stopper det foran og venter.
       if (!step || this.bane.blocked?.(x + step[0], y + step[1])) break;
       x += step[0];
       y += step[1];
@@ -185,8 +189,9 @@ export class Hunter {
     let wanted = this.state === 'jager' ? chase : walk;
     const cell = [Math.floor(this.x / CELL), Math.floor(this.z / CELL)];
     const wet = this.bane.waterAt(...cell);
-    if (wet) wanted *= 0.7;
-    this.y += ((wet ? -POOL : 0) - this.y) * Math.min(1, delta * 7);
+    this.swimming = wet === 2;
+    if (wet) wanted *= this.swimming ? this.choices.swim : 0.7;
+    this.y += ([0, -POOL, FLOAT][wet] - this.y) * Math.min(1, delta * (this.swimming ? 4 : 7));
     if (!spot) { wanted = 0; this.goal = null; }
     this.speed += (wanted - this.speed) * Math.min(1, delta * 4);
     if (spot) {
@@ -201,12 +206,12 @@ export class Hunter {
         this.turn += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, delta * 7);
       }
     }
-    return !calm && this.state === 'jager' && Math.hypot(player.x - this.x, player.z - this.z) < reach
+    return !calm && this.state === 'jager' && Math.hypot(player.x - this.x, player.z - this.z) < reach + (this.swimming ? 0.4 : 0)
       && !this.bane.wallsBetween(this.x, this.z, player.x, player.z);
   }
 
-  // Har du kommet til en del av kartet det ikke kan gå til, for eksempel gjennom en portal eller over dypt vann?
-  // Da dukker det opp på plassen sin i den delen. I selve vannet er du trygg så lenge du er der.
+  // Har du kommet til en del av kartet det ikke kan gå til, for eksempel gjennom en portal?
+  // Da dukker det opp på plassen sin i den delen.
   cutOff(delta, player) {
     this.look = (this.look ?? 0) - delta;
     if (this.look > 0) return false;
@@ -216,6 +221,32 @@ export class Hunter {
     const apart = !this.bane.blocked?.(x, y) && this.distances(x, y)[cellIndex(Math.floor(this.x / CELL), Math.floor(this.z / CELL))] < 0;
     this.apart = apart ? (this.apart ?? 0) + 1 : 0;
     return this.apart > 4;
+  }
+
+  // Du skrudde på lyset. Da står det plutselig nærmere, målt langs veien det må gå for å nå deg.
+  // Svarer med hvor mange meter det flyttet seg.
+  approach(player) {
+    if (this.state === 'borte') return 0;
+    let left = this.choices.closer;
+    for (let i = 0; i < 12 && left > 0.001; i++) {
+      const spot = this.next({ x: player.x, z: player.z });
+      if (!spot) break;
+      const dx = spot.x - this.x;
+      const dz = spot.z - this.z;
+      const away = Math.hypot(dx, dz);
+      // Det havner aldri inni deg.
+      const go = Math.min(left, spot.x === player.x && spot.z === player.z ? away - 0.6 : away);
+      if (go < 0.001) break;
+      this.x += (dx / away) * go;
+      this.z += (dz / away) * go;
+      this.turn = Math.atan2(dx, dz);
+      left -= go;
+    }
+    const wet = this.bane.waterAt(Math.floor(this.x / CELL), Math.floor(this.z / CELL));
+    this.swimming = wet === 2;
+    this.y = [0, -POOL, FLOAT][wet];
+    this.speed = 0;
+    return this.choices.closer - left;
   }
 
   // Et sted å luske til. Det trekker mot den delen av rommet der du er.

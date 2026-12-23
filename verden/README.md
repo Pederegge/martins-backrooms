@@ -9,7 +9,7 @@ Viktige filer i `verden/`:
 - `lys.js`: regner ut lyset én gang når rommet åpnes.
 - `verden.js` og `flater.js`: bygger rommet og bestemmer hvordan vegger, vann, ild og tåke ser ut.
 - `lyd.js`: musikk og lyder, med retning og demping bak vegger.
-- `spill.js`: gange, kollisjon, styrespaker og trygg-knappen (B, Y eller L).
+- `spill.js`: gange, kollisjon, styrespaker og lyset (B, Y eller L) og nødstoppen (A eller X).
 - `rom/martins-kart.json`: kartet Martin tegnet på ark, gjort om til ruter. I rombyggeren ligger det under «Mine rom».
 - `oppstart.js` og `nyeste.js`: sørger for at samme lenke alltid gir siste utgave. GitHub lar ellers nettleseren bruke lagrede filer i ti minutter.
 - `overfor.js`: sender rommet til brillene med en kode på fire tall, via PeerJS.

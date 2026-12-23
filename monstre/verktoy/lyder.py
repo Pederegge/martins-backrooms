@@ -1,4 +1,4 @@
-"""Lager lydene til monsteret: et hyl til jumpscaren og ett tungt skritt. Ingen opptak er brukt.
+"""Lager lydene til monsteret: et hyl til jumpscaren, ett tungt skritt og ett svømmetak. Ingen opptak er brukt.
 
 Trenger numpy og ffmpeg. Kjør: python lyder.py ../lyd
 """
@@ -50,5 +50,19 @@ def step(seconds=0.35):
     return (thud + 0.35 * scrape) * np.minimum(1, t / 0.004)
 
 
+def splash(seconds=0.7):
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    rush = band(rng.standard_normal(n), 250, 2600) * np.minimum(1, t / 0.03) * np.exp(-t * 7)
+    # Små bobler etterpå: korte toner som stiger.
+    for _ in range(14):
+        at = int(rng.uniform(0.05, 0.45) * RATE)
+        s = np.arange(int(0.05 * RATE)) / RATE
+        low = rng.uniform(260, 800)
+        rush[at:at + len(s)] += 0.12 * np.sin(2 * np.pi * (low * s + low * 5 * s * s)) * np.sin(np.pi * s / 0.05)
+    return rush * np.minimum(1, (seconds - t) / 0.1)
+
+
 save('hyl', scream(), 0.7)
 save('tramp', step(), 0.8)
+save('plask', splash(), 0.6)
