@@ -1,6 +1,6 @@
 # Monsteret og spillerens kropp
 
-[Prøvesiden](https://pederegge.github.io/martins-backrooms/monstre/) har et monster som jager deg, en jumpscare og en egen kropp. Begge figurene er bygget etter tegninger. Hovedspillet i `verden/` er ikke endret.
+[Prøvesiden](https://pederegge.github.io/martins-backrooms/monstre/) har et monster som jager deg, en jumpscare og en egen kropp. Begge figurene er bygget etter tegninger. Hovedspillet i `verden/` og rombyggeren bruker det samme monsteret, men bare i rom der det er satt ut en monsterplass.
 
 - `jeger.js`: hva monsteret gjør. Fart, syn og hvor lenge det leter, står øverst i `CHOICES`.
 - `jaktspill.js`: setter monsteret inn i spillet og styrer jumpscaren.

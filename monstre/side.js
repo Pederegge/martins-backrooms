@@ -1,4 +1,4 @@
-// Prøvesiden for monsteret. Hovedspillet i verden/ er ikke endret.
+// Prøvesiden for monsteret. Her kommer det også i rom uten monsterplass.
 import * as rom from '../verden/bane.js';
 import { HuntGame } from './jaktspill.js';
 
