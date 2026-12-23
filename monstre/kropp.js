@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { Figure } from './figur.js';
 
 const HIDDEN = 'Hodet';       // delen man ellers ville sett innsiden av
-const EYES = 0.925;           // øynene sitter så langt opp på figuren
-const STRIDE = { Gå: 1.2, Løp: 3 }; // farten bevegelsene er laget for
+const STRIDE = { Gå: 1.05, Løp: 2.1 }; // farten bevegelsene er laget for
 
 const up = new THREE.Vector3(0, 1, 0);
 const [a, b, c, d, e] = Array.from({ length: 5 }, () => new THREE.Vector3());
@@ -23,8 +22,9 @@ export class PlayerBody {
   constructor(file, light) {
     this.figure = new Figure(file, light);
     this.root = this.figure.root;
-    for (const m of this.figure.meshes) if (m.name === HIDDEN) m.visible = false;
-    this.height = new THREE.Box3().setFromObject(this.root).max.y * EYES;
+    for (const m of this.figure.meshes) if (m.name.startsWith(HIDDEN)) m.visible = false;
+    this.root.updateWorldMatrix(true, true);
+    this.height = this.figure.bones.Øyne.getWorldPosition(a).y; // knokkelen Øyne sitter i øyehøyde
     this.reset();
   }
 

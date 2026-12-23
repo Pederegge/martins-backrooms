@@ -1,5 +1,5 @@
 // Prøvesiden for monsteret. Hovedspillet i verden/ er ikke endret.
-import { Bane, example } from '../verden/bane.js';
+import * as rom from '../verden/bane.js';
 import { HuntGame } from './jaktspill.js';
 
 const LAST_ROOM = 'martins-backrooms.siste'; // rommet som sist ble hentet til verden/
@@ -15,7 +15,7 @@ $('help').textContent = vr
 
 let mine = null;
 try {
-  mine = Bane.from(JSON.parse(localStorage.getItem(LAST_ROOM)));
+  mine = rom.Bane.from(JSON.parse(localStorage.getItem(LAST_ROOM)));
   $('mine').hidden = false;
   $('mine').querySelector('span').textContent = mine.name;
 } catch { /* ingen har hentet et rom her ennå */ }
@@ -31,12 +31,23 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyJ' && game.running && !e.repeat) game.startScare();
 });
 
+// Kartet fra tegningen er med når det er lagt inn i verden/.
+const map = await rom.martinsKart?.().catch(() => null);
+if (map) {
+  $('map').hidden = false;
+  $('map').querySelector('input').checked = true;
+}
+const choice = () => {
+  const value = document.querySelector('[name=room]:checked').value;
+  return { mine, map }[value] ?? rom.example();
+};
+
 $('play').disabled = false;
 $('play').textContent = vr ? 'Gå inn i VR' : 'Gå inn';
 $('play').addEventListener('click', async () => {
   $('problem').textContent = '';
   $('play').disabled = true;
-  const bane = mine && document.querySelector('[name=room]:checked').value === 'mine' ? mine : example();
+  const bane = choice();
   try {
     if (vr) await game.enterVR(bane);
     else {

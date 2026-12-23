@@ -11,7 +11,7 @@ import bpy
 SOURCE, TARGET = (os.path.abspath(p) for p in sys.argv[1:3])
 NEEDED = {'Stå', 'Gå', 'Løp'}
 KNOWN = NEEDED | {'Angrep'}
-TRIANGLES = 15000  # mer enn dette kan bli tungt for Quest 2 sammen med rommet
+TRIANGLES = 20000  # mer enn dette kan bli tungt for Quest 2 sammen med rommet
 
 bpy.ops.wm.open_mainfile(filepath=SOURCE, use_scripts=False)
 rigs = [o for o in bpy.context.scene.objects if o.type == 'ARMATURE']
@@ -22,7 +22,7 @@ for a in bpy.data.actions:
 names = {a.name for a in bpy.data.actions}
 if NEEDED - names:
     sys.exit(f'Disse bevegelsene mangler: {", ".join(sorted(NEEDED - names))}. Filen har {", ".join(sorted(names))}.')
-for name in names - KNOWN:
+for name in names - KNOWN - {'Kamera'}:
     print(f'Obs: bevegelsen «{name}» brukes ikke av spillet.')
 
 meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.hide_render]
@@ -45,6 +45,6 @@ for o in [*rigs, *meshes]:
 bpy.ops.export_scene.gltf(
     filepath=TARGET, export_format='GLB', use_selection=True, export_apply=True,
     export_animation_mode='ACTIONS', export_yup=True, export_cameras=False, export_lights=False,
-    export_image_format='WEBP', export_force_sampling=True, export_anim_slide_to_zero=True,
+    export_image_format='WEBP', export_image_quality=82, export_force_sampling=True, export_anim_slide_to_zero=True,
 )
 print(f'Lagret {TARGET}, {os.path.getsize(TARGET) // 1024} kB')

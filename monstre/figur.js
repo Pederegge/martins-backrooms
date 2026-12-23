@@ -17,7 +17,9 @@ export function loadFigure(path) {
 }
 
 // Rommet har ingen vanlige lamper å lyse på figuren med. Den får i stedet lyset fra seks kanter.
-function litMaterial(from, uniforms) {
+function litMaterial(from, common) {
+  // Pupillene lyser litt av seg selv, også i mørket.
+  const uniforms = { ...common, uGlow: { value: (from.emissive ?? new THREE.Color(0)).clone().multiplyScalar(from.emissiveIntensity ?? 1) } };
   const m = new THREE.MeshBasicMaterial({ color: from.color, map: from.map, vertexColors: from.vertexColors, side: from.side, alphaTest: from.alphaTest });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -30,9 +32,9 @@ function litMaterial(from, uniforms) {
         // Med uFront på 1 tegnes figuren foran alt annet, men skygger fortsatt riktig for seg selv.
         gl_Position.z = mix(gl_Position.z, gl_Position.z * 0.05 - gl_Position.w * 0.95, uFront);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uHaze;\nuniform float uHazeMix;\nvarying vec3 vSix;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nvarying vec3 vSix;')
       .replace('#include <opaque_fragment>', `
-        outgoingLight = mix(outgoingLight * vSix, uHaze * (0.02 + vSix * 0.55), uHazeMix);
+        outgoingLight = mix(outgoingLight * vSix + uGlow, uHaze * (0.02 + vSix * 0.55), uHazeMix);
         outgoingLight /= 1.0 + 0.3 * outgoingLight;
         #include <opaque_fragment>`);
   };

@@ -25,8 +25,21 @@ export class Hunter {
     this.state = 'borte';
   }
 
+  // Kan monsteret stå i denne ruta? Det går ikke i dypt vann, hull, portaler, eller der det brenner.
+  walkable(x, y) {
+    return Boolean(this.bane.floorAt(x, y)) && !this.fires.has(cellIndex(x, y)) && !this.bane.blocked?.(x, y);
+  }
+
+  // Midten av ruta. I skrå ruter ligger midten på veggen, så da brukes et punkt lenger inn.
+  spot(x, y) {
+    const [dx, dy] = [[0, 0], [1, 1], [-1, 1], [-1, -1], [1, -1]][this.bane.cornerAt?.(x, y) ?? 0];
+    return { x: (x + 0.5 + dx * 0.17) * CELL, z: (y + 0.5 + dy * 0.17) * CELL };
+  }
+
   open(vertical, x, y) {
     const e = this.bane.edge(vertical, x, y);
+    // To skrå hjørner rygg mot rygg har ingen vegg på streken mellom seg, men der er det likevel tett.
+    if (this.bane.openAt && !this.bane.openAt(x, y, vertical ? 'west' : 'north')) return false;
     return e === 0 || (e === 2 && this.choices.secretWalls);
   }
 
@@ -41,7 +54,7 @@ export class Hunter {
       for (const [dx, dy] of SIDES) {
         const nx = cx + dx;
         const ny = cy + dy;
-        if (!this.bane.floorAt(nx, ny) || out[cellIndex(nx, ny)] >= 0 || this.fires.has(cellIndex(nx, ny))) continue;
+        if (!this.walkable(nx, ny) || out[cellIndex(nx, ny)] >= 0) continue;
         if (!(dx ? this.open(true, Math.max(cx, nx), cy) : this.open(false, cx, Math.max(cy, ny)))) continue;
         out[cellIndex(nx, ny)] = out[cellIndex(cx, cy)] + 1;
         queue.push([nx, ny]);
@@ -50,35 +63,49 @@ export class Hunter {
     return out;
   }
 
-  // Setter monsteret langt unna spilleren, helst der det ikke synes. Svarer nei hvis rommet er for lite.
+  // Setter monsteret på en av plassene som er merket på kartet. Er ingen merket, velger det et sted langt unna,
+  // helst der det ikke synes. Svarer nei hvis rommet er for lite.
   hide(px, pz) {
     const from = this.distances(Math.floor(px / CELL), Math.floor(pz / CELL));
     const far = Math.max(...from);
     this.state = 'borte';
-    if (far < 3) return false;
-    let places = [...from.keys()].filter((i) => from[i] >= Math.max(3, far * 0.6));
+    const marked = this.bane.things.filter((t) => t.type === 'monster' && this.walkable(t.x, t.y)).map((t) => cellIndex(t.x, t.y));
+    let places = marked.filter((i) => from[i] > 5);
+    if (!places.length) {
+      if (far < 3) return false;
+      places = [...from.keys()].filter((i) => from[i] >= Math.max(3, far * 0.6));
+    }
     const unseen = places.filter((i) => this.bane.wallsBetween(((i % SIZE) + 0.5) * CELL, (Math.floor(i / SIZE) + 0.5) * CELL, px, pz));
     if (unseen.length) places = unseen;
     const spot = places[Math.floor(Math.random() * places.length)];
-    this.x = ((spot % SIZE) + 0.5) * CELL;
-    this.z = (Math.floor(spot / SIZE) + 0.5) * CELL;
+    const at = this.spot(spot % SIZE, Math.floor(spot / SIZE));
+    this.x = at.x;
+    this.z = at.z;
     this.wait = this.choices.calm;
     this.state = 'lusker';
     this.goal = null;
     this.speed = 0;
     this.lost = 0;
+    this.apart = 0;
     return true;
   }
 
   // Er det plass til kroppen hele veien rett bort til (x, z)?
-  clear(x, z) {
+  clear(x, z, width = WIDTH) {
     const dx = x - this.x;
     const dz = z - this.z;
     const length = Math.hypot(dx, dz) || 1;
-    const sx = (-dz / length) * WIDTH;
-    const sz = (dx / length) * WIDTH;
+    const sx = (-dz / length) * width;
+    const sz = (dx / length) * width;
     const blocked = (ax, az) => this.bane.wallsBetween(ax, az, x, z) > 0;
     if (blocked(this.x, this.z) || blocked(this.x + sx, this.z + sz) || blocked(this.x - sx, this.z - sz)) return false;
+    // Ingen snarveier over dypt vann og hull, eller tvers gjennom et skrått hjørne.
+    for (let d = 0.1; this.bane.blocked && d < length; d += 0.1) {
+      const ax = this.x + (dx * d) / length;
+      const az = this.z + (dz * d) / length;
+      if (this.bane.blocked(Math.floor(ax / CELL), Math.floor(az / CELL)) || !this.bane.isInside(ax, az)) return false;
+    }
+    if (this.bane.blocked?.(Math.floor(x / CELL), Math.floor(z / CELL))) return false;
     for (const f of this.fires) {
       const fx = ((f % SIZE) + 0.5) * CELL;
       const fz = (Math.floor(f / SIZE) + 0.5) * CELL;
@@ -95,7 +122,7 @@ export class Hunter {
     const gx = Math.floor(goal.x / CELL);
     const gy = Math.floor(goal.z / CELL);
     const same = gx === Math.floor(this.x / CELL) && gy === Math.floor(this.z / CELL);
-    if (same || this.clear(goal.x, goal.z)) return goal;
+    if ((same && !this.bane.blocked?.(gx, gy)) || this.clear(goal.x, goal.z)) return goal;
     if (!this.map || this.map.gx !== gx || this.map.gy !== gy) this.map = { gx, gy, steps: this.distances(gx, gy) };
     const { steps } = this.map;
     let x = Math.floor(this.x / CELL);
@@ -107,16 +134,19 @@ export class Hunter {
       const left = ([dx, dy]) => steps[cellIndex(x + dx, y + dy)];
       const [step] = SIDES.filter(([dx, dy]) => this.bane.floorAt(x + dx, y + dy) && left([dx, dy]) >= 0
         && (dx ? this.open(true, Math.max(x, x + dx), y) : this.open(false, x, Math.max(y, y + dy)))).sort((a, b) => left(a) - left(b));
-      if (!step) break;
+      // Er du i dypt vann, stopper det på kanten og venter.
+      if (!step || this.bane.blocked?.(x + step[0], y + step[1])) break;
       x += step[0];
       y += step[1];
-      const spot = { x: (x + 0.5) * CELL, z: (y + 0.5) * CELL };
+      const spot = this.spot(x, y);
       if (best && !this.clear(spot.x, spot.z)) break;
       best = spot;
     }
-    // Står det litt skjevt i ruta, går det innom midten først.
-    const centre = { x: (Math.floor(this.x / CELL) + 0.5) * CELL, z: (Math.floor(this.z / CELL) + 0.5) * CELL };
-    if (best && !this.clear(best.x, best.z) && !this.fires.has(cellIndex(Math.floor(this.x / CELL), Math.floor(this.z / CELL))) && Math.hypot(centre.x - this.x, centre.z - this.z) > 0.1) return centre;
+    // Står det for skjevt til å komme rett til neste rute, går det innom midten av sin egen først.
+    if (best && !this.clear(best.x, best.z, 0.05)) {
+      const own = this.spot(Math.floor(this.x / CELL), Math.floor(this.z / CELL));
+      if (Math.hypot(own.x - this.x, own.z - this.z) > 0.05 && !this.fires.has(cellIndex(Math.floor(this.x / CELL), Math.floor(this.z / CELL)))) return own;
+    }
     return best;
   }
 
@@ -134,6 +164,8 @@ export class Hunter {
     if (this.state === 'borte') return false;
     const { walk, chase, memory, reach } = this.choices;
     this.wait -= delta;
+    if (this.cutOff(delta, player)) this.hide(player.x, player.z);
+    if (this.state === 'borte') return false;
     const calm = this.wait > 0;
     if (!calm && this.sees(player)) {
       this.state = 'jager';
@@ -171,6 +203,19 @@ export class Hunter {
       && !this.bane.wallsBetween(this.x, this.z, player.x, player.z);
   }
 
+  // Har du kommet til en del av kartet det ikke kan gå til, for eksempel gjennom en portal eller over dypt vann?
+  // Da dukker det opp på plassen sin i den delen. I selve vannet er du trygg så lenge du er der.
+  cutOff(delta, player) {
+    this.look = (this.look ?? 0) - delta;
+    if (this.look > 0) return false;
+    this.look = 1;
+    const x = Math.floor(player.x / CELL);
+    const y = Math.floor(player.z / CELL);
+    const apart = !this.bane.blocked?.(x, y) && this.distances(x, y)[cellIndex(Math.floor(this.x / CELL), Math.floor(this.z / CELL))] < 0;
+    this.apart = apart ? (this.apart ?? 0) + 1 : 0;
+    return this.apart > 4;
+  }
+
   // Et sted å luske til. Det trekker mot den delen av rommet der du er.
   somewhere(player) {
     const steps = this.distances(Math.floor(this.x / CELL), Math.floor(this.z / CELL));
@@ -178,7 +223,7 @@ export class Hunter {
     const places = [...steps.keys()].filter((i) => steps[i] > 1);
     for (let i = 0; i < 6 && places.length; i++) {
       const spot = places[Math.floor(Math.random() * places.length)];
-      const at = { x: ((spot % SIZE) + 0.5) * CELL, z: (Math.floor(spot / SIZE) + 0.5) * CELL };
+      const at = this.spot(spot % SIZE, Math.floor(spot / SIZE));
       at.away = Math.hypot(at.x - player.x, at.z - player.z) + Math.random() * 14;
       if (!best || at.away < best.away) best = at;
     }
