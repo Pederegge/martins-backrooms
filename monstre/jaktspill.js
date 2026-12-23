@@ -61,8 +61,10 @@ function makeCurtain() {
 }
 
 export class HuntGame extends Game {
-  constructor(container) {
+  // Med unmarked: true kommer monsteret også på kart der ingen har satt det ut.
+  constructor(container, { unmarked = false } = {}) {
     super(container);
+    this.choices = { ...CHOICES, unmarked };
     Object.assign(this, makeCurtain());
     this.camera.add(this.curtain, this.text);
     this.scare = null;
@@ -73,7 +75,7 @@ export class HuntGame extends Game {
     const [monster, player] = await Promise.all([loadFigure(MONSTER), loadFigure(PLAYER)]);
     await super.open(bane);
     const light = new Light(bane);
-    this.hunter = new Hunter(bane, CHOICES);
+    this.hunter = new Hunter(bane, this.choices);
     this.monster = new Figure(monster, light);
     this.me = new PlayerBody(player, light);
     this.voice = new Voice(this.context, bane, this.sound.master);

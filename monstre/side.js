@@ -5,7 +5,7 @@ import { HuntGame } from './jaktspill.js';
 const LAST_ROOM = 'martins-backrooms.siste'; // rommet som sist ble hentet til verden/
 const $ = (id) => document.getElementById(id);
 
-const game = new HuntGame($('view'));
+const game = new HuntGame($('view'), { unmarked: true });
 globalThis.spill = game; // så spillet kan styres fra konsollen under testing
 const vr = await HuntGame.canVR();
 

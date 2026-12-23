@@ -11,7 +11,7 @@
 
 ## Hvor monsteret er
 
-Det starter på en av plassene som er merket «monster» på kartet. Det går ikke i dypt vann, hull eller portaler. Kommer du til en del av kartet det ikke når, dukker det opp på plassen sin der etter noen sekunder.
+Det starter på en av plassene som er merket «monster» på kartet. Kart uten en slik plass har ikke noe monster, bortsett fra på prøvesiden, som bruker `unmarked: true`. Det går ikke i dypt vann, hull eller portaler. Kommer du til en del av kartet det ikke når, dukker det opp på plassen sin der etter noen sekunder.
 
 ## Regler for jumpscaren
 

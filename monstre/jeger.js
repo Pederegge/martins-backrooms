@@ -10,6 +10,7 @@ export const CHOICES = {
   memory: 5,        // sekunder det leter etter at det mistet deg av syne
   reach: 0.9,       // så nær må det være for å ta deg
   calm: 8,          // sekunder fred når du begynner, og etter at det har tatt deg
+  unmarked: false,  // skal det være monster også på kart uten en «monster»-plass?
   secretWalls: false, // kan det gå gjennom hemmelige vegger?
 };
 
@@ -70,6 +71,7 @@ export class Hunter {
     const far = Math.max(...from);
     this.state = 'borte';
     const marked = this.bane.things.filter((t) => t.type === 'monster' && this.walkable(t.x, t.y)).map((t) => cellIndex(t.x, t.y));
+    if (!marked.length && !this.choices.unmarked) return false;
     let places = marked.filter((i) => from[i] > 5);
     if (!places.length) {
       if (far < 3) return false;
