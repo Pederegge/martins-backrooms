@@ -222,6 +222,7 @@ export class Bane {
       if (t.type === 'portal') thing.colour = pick(t.colour, LAMP_COLOURS, 'lilla');
       if (t.type === 'portal' && t.locked === true) thing.locked = true;       // stengt til gåten er løst
       if (t.type === 'portal' && Object.hasOwn(MAPS, t.to)) thing.to = t.to; // fører til et annet kart
+      if (t.type === 'monster' && ['vanlig', 'liten', 'stor'].includes(t.kind)) thing.kind = t.kind;
       if (t.type === 'start' || t.type === 'portal') thing.turn = [0, 1, 2, 3].includes(t.turn) ? t.turn : 0;
       bane.things.push(thing);
     }

@@ -1,27 +1,23 @@
-// Spillet med et monster som jager deg, og en egen kropp. Bygger på Game i verden/spill.js.
+// Spillet med monstre som jager deg, evner og en egen kropp. Bygger på Game i verden/spill.js.
 import * as THREE from 'three';
-import { CELL, POOL } from '../verden/bane.js';
+import { CELL } from '../verden/bane.js';
 import { Game } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
-import { Figure, loadFigure } from './figur.js';
-import { CHOICES, Hunter } from './jeger.js';
+import { loadFigure } from './figur.js';
+import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
-import { Voice } from './stemme.js';
+import { Monster } from './monster.js';
+import { SCARES, pick } from './skremsel.js';
 
 const MONSTER = './figurer/monster.glb';
 const PLAYER = './figurer/spiller.glb';
-const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
+const MOST = 3; // så mange monstre kan være i rommet samtidig, ellers hakker det i brillene
 
-// Jumpscaren, i sekunder. Bildet blir mørkt én gang og lyst én gang, så det blir aldri blinking.
-const RUSH = 0.25;      // monsteret er helt oppe i ansiktet ditt
-const GRAB = 0.5;       // det har tak i hodet ditt
-const BITE = 1.08;      // tennene møtes, på bilde 26 i bevegelsen Angrep
+// Etter at det har bitt, i sekunder. Bildet blir mørkt og lyst igjen én gang.
 const DARKEN = 1.04;    // det begynner å bli mørkt
-const DARK = 1.45;      // helt svart
-const BACK = 3.2;       // du står på start igjen
+const DARK = 1.4;       // helt svart
+const BACK = 3.2;       // du våkner i basen
 const LIT = 4.1;        // lyset er tilbake
-// Så langt er det fra øynene dine til munnen: når det er framme, når det griper, og når det biter.
-const GAPS = [0.75, 0.42, 0.11];
 
 const smooth = THREE.MathUtils.smoothstep;
 const v = new THREE.Vector3();
@@ -61,35 +57,51 @@ function makeCurtain() {
 }
 
 export class HuntGame extends Game {
-  // Med unmarked: true kommer monsteret også på kart der ingen har satt det ut.
+  // Med unmarked: true kommer det et monster også på kart der ingen har satt det ut.
   constructor(container, { unmarked = false } = {}) {
     super(container);
-    this.choices = { ...CHOICES, unmarked };
+    this.unmarked = unmarked;
     Object.assign(this, makeCurtain());
     this.camera.add(this.curtain, this.text);
     this.scare = null;
+    this.monsters = [];
+    this.skills = new Skills();
+    this.scene.add(this.skills.panel);
     this.onState = () => {};
+    this.onDeath = () => {};
   }
+
+  // Monstrene slik musikken og resten av spillet ser dem: x, z og state.
+  get hunters() { return this.monsters.map((m) => m.hunter).filter((h) => h.state !== 'borte'); }
 
   async open(bane) {
     const [monster, player] = await Promise.all([loadFigure(MONSTER), loadFigure(PLAYER)]);
+    const fresh = !this.travelling;
     await super.open(bane);
+    if (fresh) this.skills.clear();
     const light = new Light(bane);
-    this.hunter = new Hunter(bane, this.choices);
-    this.monster = new Figure(monster, light);
+    const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y)).slice(0, MOST);
+    const kinds = ['vanlig', 'liten', 'stor'];
+    const make = (more) => new Monster(monster, light, bane, this.sound.master, this.context, more);
+    this.monsters = homes.map((t, i) => make({ home: t, kind: t.kind ?? kinds[i % 3] }));
+    // Denne brukes når ingen har satt ut noe monster, og til prank-husene der.
+    if (!this.monsters.length) this.monsters = [make({ unmarked: this.unmarked })];
     this.me = new PlayerBody(player, light);
-    this.voice = new Voice(this.context, bane, this.sound.master);
-    this.scene.add(this.monster.root, this.me.root);
+    this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
+    this.heart = 0;
+    this.big = 1;
+    this.fists = {};
     const start = bane.start();
     this.restart((start.x + 0.5) * CELL, (start.y + 0.5) * CELL);
   }
 
   close() {
     this.endScare();
-    this.voice?.stop();
-    this.monster?.dispose();
+    for (const m of this.monsters) m.dispose();
     this.me?.dispose();
-    this.voice = this.monster = this.me = this.hunter = null;
+    this.monsters = [];
+    this.me = null;
+    this.skills.panel.visible = false;
     super.close();
   }
 
@@ -97,189 +109,272 @@ export class HuntGame extends Game {
     super.place(start);
     this.me?.reset();
     // Falt du i et hull, begynner jakten på nytt.
-    if (this.trip?.kind === 'hull' && this.hunter && !this.safe) this.restart((start.x + 0.5) * CELL, (start.y + 0.5) * CELL);
+    if (this.trip?.kind === 'hull') this.restart((start.x + 0.5) * CELL, (start.y + 0.5) * CELL);
   }
 
-  // Portaler og hull virker ikke mens monsteret har tak i deg.
+  // Portaler og hull virker ikke mens et monster har tak i deg.
   startTrip(kind, target) {
     if (!this.scare) super.startTrip(kind, target);
   }
 
-  // Monsteret gjemmer seg langt unna, og du får litt fred.
+  // Monstrene går tilbake til plassene sine, og du får litt fred.
   restart(x, z) {
-    this.monster.root.visible = this.hunter.hide(x, z);
-    this.foot = 0;
-    this.onState(this.hunter.state);
+    for (const m of this.monsters) m.restart(x, z);
   }
 
-  // Lysknappen har en pris: hver gang lyset kommer på, står monsteret én meter nærmere.
+  // Lyset er pause, men det har en pris: hver gang det kommer på, står monstrene én meter nærmere.
   setLight(on) {
-    if (this.scare) return; // midt i angrepet er det bare nødstoppen som virker
+    if (this.scare && on) return;
     super.setLight(on);
-    if (!on || this.safe || this.trip || !this.hunter) return;
-    if (this.hunter.approach({ x: this.head.x, z: this.head.z })) this.showMonster();
+    if (!on || this.trip) return;
+    for (const m of this.monsters) {
+      if (m.root.visible && m.hunter.approach({ x: this.head.x, z: this.head.z })) m.show();
+    }
   }
 
-  // Nødstoppen stopper alt med en gang, også midt i jumpscaren.
-  setSafe(on) {
-    super.setSafe(on);
-    if (!this.hunter) return;
-    this.endScare();
-    if (on) {
-      this.hunter.state = 'borte';
-      this.monster.root.visible = false;
-      this.onState('trygg');
-    } else this.restart(this.head.x, this.head.z);
+  // --- Evnene ---
+
+  // Spilleren fant en evne. Uten navn blir det den neste i rekka.
+  gainSkill(id) {
+    const got = this.skills.earn(id);
+    this.flat('evne', 0.7);
+    this.say?.(got ? `${SKILLS[got].name}! ${SKILLS[got].about}` : 'Alle evnene er klare igjen!', 5);
+    return got;
+  }
+
+  loseSkills() { this.skills.clear(); }
+
+  pressNext() { this.skills.next(); }
+
+  pressUse() {
+    if (this.light || this.scare || this.trip) return;
+    const id = this.skills.use();
+    if (!id) return;
+    this.flat('evne', 0.5);
+    const near = this.monsters.filter((m) => m.root.visible && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < 12);
+    if (id === 'brol') {
+      this.flat('hyl2', 0.8);
+      for (const m of near) m.hunter.fear = 7;
+    }
+    if (id === 'frys') for (const m of this.monsters) m.hunter.stun = Math.max(m.hunter.stun, SKILLS.frys.time);
+    if (id === 'usynlig') for (const m of this.monsters) { m.hunter.state = m.hunter.state === 'borte' ? 'borte' : 'lusker'; m.hunter.goal = null; }
+  }
+
+  // En lyd midt i hodet, uten retning.
+  flat(name, volume) { this.monsters[0]?.voice.flat(name, volume); }
+
+  // Kjempearmene: treffer en neve et monster, flyr det bakover. På skjermen slår du det som er rett foran deg.
+  punch(delta, hands) {
+    const hit = (m, x, z) => {
+      if (m.hunter.stun > 1) return;
+      m.hunter.knock(x, z, 4);
+      m.hunter.stun = 4;
+      m.shaking = false;
+      m.hunter.state = 'lusker';
+      m.voice.once('slag', 1);
+    };
+    for (const m of this.monsters) {
+      if (!m.root.visible) continue;
+      const { x, z } = m.hunter;
+      const high = m.root.position.y + 2 * m.kind.size;
+      if (this.inVR) {
+        for (const [side, h] of Object.entries(hands)) {
+          const before = this.fists[side];
+          const reach = h.position.clone().addScaledVector(h.direction, 0.35);
+          const speed = before ? reach.distanceTo(before) / delta : 0;
+          if (speed > 1.3 && reach.y < high && Math.hypot(reach.x - x, reach.z - z) < 0.75 * m.kind.size) hit(m, this.head.x, this.head.z);
+        }
+      } else if (Math.hypot(x - this.head.x, z - this.head.z) < 1.9 && (x - this.head.x) * this.forward.x + (z - this.head.z) * this.forward.z > 0) hit(m, this.head.x, this.head.z);
+    }
+  }
+
+  // --- Jumpscarene ---
+
+  // Prank-huset: noe er der inne, og du blir spist.
+  ambush(x = this.head.x, z = this.head.z) {
+    const m = this.monsters.find((o) => o.root.visible) ?? this.monsters[0];
+    if (!m || this.scare) return;
+    m.hunter.x = x;
+    m.hunter.z = z;
+    m.show();
+    this.startScare(m, Math.random() < 0.7 ? 'slukt' : pick(this.lastScare));
   }
 
   endScare() {
-    if (!this.scare) return;
-    this.scare = null;
-    this.voice?.hush();
+    this.world?.setDim(0);
     this.curtain.visible = this.text.visible = false;
-    this.monster.uniforms.uFront.value = 0;
+    if (!this.scare) return;
+    const { monster } = this.scare;
+    this.scare = null;
+    this.stuck = false;
+    monster.voice.hush();
+    monster.shape();
+    monster.root.rotation.set(0, 0, 0);
+    monster.figure.uniforms.uFront.value = 0;
   }
 
-  startScare() {
-    if (this.scare || this.safe || this.trip || !this.hunter) return;
-    const from = this.monster.root.position.clone();
+  startScare(monster = this.monsters[0], name = pick(this.lastScare)) {
+    if (this.scare || this.trip || this.light || !monster) return;
+    this.lastScare = name;
+    const from = monster.root.position.clone();
     const flat = v.copy(this.forward).setY(0);
-    if (flat.lengthSq() < 0.05) flat.set(from.x - this.head.x, 0, from.z - this.head.z);
     // På skjermen snus blikket mot monsteret. I VR snur vi aldri hodet for deg. Da kommer monsteret dit du ser.
-    if (!this.inVR) flat.set(from.x - this.head.x, 0, from.z - this.head.z);
+    if (!this.inVR || flat.lengthSq() < 0.05) flat.set(from.x - this.head.x, 0, from.z - this.head.z);
     if (flat.lengthSq() < 0.001) flat.set(0, 0, 1);
     flat.normalize();
-    this.scare = { time: 0, from, dir: flat.clone(), yaw: this.camera.rotation.y, pitch: this.camera.rotation.x, moved: false };
+    this.scare = { ...SCARES[name], name, monster, time: 0, from, dir: flat.clone(), yaw: this.camera.rotation.y, pitch: this.camera.rotation.x, moved: false, cue: 0 };
+    this.stuck = true;
+    this.arms.letGo();
     // Under angrepet tegnes monsteret foran veggene, så det aldri forsvinner inn i en vegg du står inntil.
-    this.monster.uniforms.uFront.value = 1;
-    this.monster.root.visible = true;
-    this.monster.play('Angrep', { once: true, fade: 0.1 });
-    this.voice.scream();
+    monster.figure.uniforms.uFront.value = 1;
+    monster.figure.uniforms.uAura.value.set(0, 0, 0);
+    if (this.scare.strike > 0) monster.figure.play('Stå', { fade: 0.05 });
+    // De andre blir borte så lenge.
+    for (const m of this.monsters) if (m !== monster) m.root.visible = false;
     this.onState('jumpscare');
   }
 
   step(delta) {
-    const scare = this.scare;
-    if (!scare) super.step(delta);
-    else {
-      // Du kan ikke gå mens det skjer, men knappene leses fortsatt, så nødstoppen virker.
-      const position = this.body.position.clone();
-      const turn = this.body.rotation.y;
-      const { low } = this;
-      super.step(delta);
-      this.low = low;
-      this.body.position.copy(position);
-      this.body.rotation.y = turn;
-      this.body.updateMatrixWorld(true);
-      this.head.setFromMatrixPosition(this.camera.matrixWorld);
+    super.step(delta);
+    if (!this.me) return;
+    const { trip, scare } = this;
+    if (trip?.kind === 'slutt') for (const m of this.monsters) m.root.visible = false;
+    const hands = this.hands();
+    if (scare) this.playScare(delta);
+    else if (this.light || trip) for (const m of this.monsters) m.figure.update(0, this.head); // står som statuer
+    else this.hunt(delta, hands);
+    if (!this.light) this.skills.update(delta);
+
+    const speed = this.skills.active('fart') ? 1.7 : 1;
+    this.arms.boost = speed;
+    this.big += ((this.skills.active('armer') ? 2.1 : 1) - this.big) * Math.min(1, delta * 6);
+    this.me.root.visible = !this.skills.active('usynlig') && trip?.kind !== 'slutt';
+    this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, inVR: this.inVR, hands, big: this.big });
+    this.showPanel(hands);
+    if (this.arms.hit) this.flat('klask', this.arms.hit * 0.5);
+    for (const [side, h] of Object.entries(hands)) this.fists[side] = h.position.clone().addScaledVector(h.direction, 0.35);
+    for (const m of this.monsters) {
+      m.voice.update(m.root.position, this.head, { present: m.root.visible && !this.light && !(scare && scare.time > scare.strike + DARKEN), chasing: m.hunter.state === 'jager' });
     }
-    if (!this.hunter) return;
-    if (this.scare) this.playScare(delta);
-    else this.hunt(delta);
-    this.me.update(delta, { head: this.head, forward: this.forward, floor: this.low, inVR: this.inVR, hands: this.inVR ? this.hands() : {} });
-    this.voice.update(this.monster.root.position, this.head, {
-      present: this.monster.root.visible && !(this.scare?.time > DARKEN), chasing: this.hunter.state === 'jager',
-    });
   }
 
-  hunt(delta) {
-    if (!this.monster.root.visible || this.trip) return;
-    const { hunter } = this;
-    const before = hunter.state;
-    const running = this.inVR ? Boolean(this.sprint) : this.me.speed > 2.7;
-    const caught = hunter.update(delta, { x: this.head.x, z: this.head.z, running });
-    if (hunter.state !== before) this.onState(hunter.state);
-    if (hunter.state === 'borte') { this.monster.root.visible = false; return; }
-    this.showMonster();
-    if (hunter.swimming) {
-      // En .blend-fil uten Svøm virker fortsatt. Da går det gjennom vannet.
-      this.monster.play(this.monster.actions['Svøm'] ? 'Svøm' : 'Gå', { speed: Math.max(0.6, hunter.speed / STRIDE.Svøm), fade: 0.4 });
-      this.beat('plask', hunter.state === 'jager' ? 0.8 : 0.4);
-    } else if (hunter.speed < 0.2) this.monster.play('Stå');
-    else {
-      const name = hunter.state === 'jager' ? 'Løp' : 'Gå';
-      this.monster.play(name, { speed: hunter.speed / STRIDE[name] });
-      this.beat('tramp', name === 'Løp' ? 0.9 : 0.5);
+  hunt(delta, hands) {
+    const cell = [Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL)];
+    const player = {
+      x: this.head.x, z: this.head.z, running: this.me.speed > 2.7,
+      hidden: this.skills.active('usynlig'), sheltered: Boolean(this.bane.sheltered?.(...cell)),
+    };
+    if (this.skills.active('armer')) this.punch(delta, hands);
+    let near = Infinity;
+    for (const m of this.monsters) {
+      const before = m.hunter.state;
+      const caught = m.hunt(delta, player, this.head);
+      if (m.hunter.state !== before) this.onState(m.hunter.state);
+      // Skjæret rundt monsteret viser hvilken evne som virker på det.
+      const see = this.skills.active('radar');
+      const { uFront, uAura } = m.figure.uniforms;
+      uFront.value = see ? 1 : 0;
+      if (m.hunter.stun > 0 && m.shaking) uAura.value.set(0.02, 0.1, 0.22);
+      else if (see) uAura.value.set(0.28, 0.02, 0.02);
+      else uAura.value.set(0, 0, 0);
+      if (m.hunter.stun <= 0) m.shaking = false;
+      if (m.hunter.state === 'jager') near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
+      if (!caught) continue;
+      if (this.skills.use('sjokk')) {
+        m.hunter.knock(player.x, player.z, 2);
+        m.hunter.stun = 6;
+        m.shaking = true;
+        m.voice.once('sjokk', 1);
+        this.say?.('Det fikk støt! Kom deg vekk!', 2.5);
+        continue;
+      }
+      this.startScare(m);
+      return;
     }
-    this.monster.update(delta, this.head);
-    if (caught) this.startScare();
-  }
-
-  showMonster() {
-    const { hunter, monster } = this;
-    monster.root.position.set(hunter.x, hunter.y, hunter.z);
-    monster.root.rotation.y = hunter.turn;
-  }
-
-  // Én lyd hver gang en hånd treffer gulvet eller vannet: to ganger per runde i bevegelsen.
-  beat(sound, volume) {
-    const action = this.monster.now;
-    const foot = Math.floor((action.time / action.getClip().duration) * 2);
-    if (foot !== this.foot) this.voice.once(sound, volume);
-    this.foot = foot;
+    // Hjertet slår fortere jo nærmere det som jager deg er.
+    this.heart -= delta;
+    if (near < 9 && this.heart <= 0) {
+      this.heart = THREE.MathUtils.mapLinear(near, 0, 9, 0.42, 1);
+      this.flat('hjerte', THREE.MathUtils.mapLinear(near, 0, 9, 0.75, 0.25));
+    }
   }
 
   playScare(delta) {
     const s = this.scare;
+    const { monster } = s;
+    const { root, figure } = monster;
     s.time += delta;
     const t = s.time;
-    if (t < BACK) {
-      const root = this.monster.root;
-      const near = smooth(t, 0, RUSH);
-      root.rotation.y = Math.atan2(-s.dir.x, -s.dir.z);
-      this.monster.update(delta, this.head);
-      // Uansett hvor høy du er, kommer munnen rett mot øynene dine.
-      const gap = THREE.MathUtils.lerp(THREE.MathUtils.lerp(GAPS[0], GAPS[1], smooth(t, RUSH, GRAB)), GAPS[2], smooth(t, BITE - 0.2, BITE));
+    const u = t - s.strike; // tiden siden det grep tak
+    while (s.before?.[s.cue] && t >= s.before[s.cue][0]) monster.voice.near(s.before[s.cue++][1]);
+    if (u >= 0 && !s.struck) {
+      s.struck = true;
+      figure.play('Angrep', { once: true, fade: 0.1 });
+      monster.voice.scream(s.scream);
+    }
+    if (u < BACK) {
+      const p = s.path(t, u);
+      const { gap, up = 0, around = 0, roll = 0, size = 1, rush = 1, dim = 0 } = p;
+      this.world.setDim(dim);
+      root.visible = !p.hidden;
+      root.scale.setScalar(monster.kind.size * size);
+      const angle = Math.atan2(s.dir.x, s.dir.z) + around * Math.PI;
+      const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
+      root.rotation.set(0, angle + Math.PI, roll * Math.PI);
+      monster.time += delta;
+      monster.figure.update(delta, this.head);
+      // Uansett hvor høyt du er, kommer munnen rett mot øynene dine.
       root.updateWorldMatrix(true, true);
-      (this.monster.bones.Munn ?? this.monster.bones.Hode).getWorldPosition(v).sub(root.position);
-      const x = this.head.x + s.dir.x * gap - v.x;
-      const z = this.head.z + s.dir.z * gap - v.z;
-      root.position.set(THREE.MathUtils.lerp(s.from.x, x, near), THREE.MathUtils.lerp(s.from.y, this.head.y - v.y, smooth(t, 0.1, GRAB)), THREE.MathUtils.lerp(s.from.z, z, near));
+      (figure.bones.Munn ?? figure.bones.Hode).getWorldPosition(v).sub(root.position);
+      const x = this.head.x + dx * gap - v.x;
+      const y = this.head.y + up - v.y;
+      const z = this.head.z + dz * gap - v.z;
+      root.position.set(THREE.MathUtils.lerp(s.from.x, x, rush), THREE.MathUtils.lerp(s.from.y, y, rush), THREE.MathUtils.lerp(s.from.z, z, rush));
       if (!this.inVR) {
         const want = Math.atan2(-s.dir.x, -s.dir.z);
         const off = Math.atan2(Math.sin(want - s.yaw), Math.cos(want - s.yaw));
+        const near = smooth(t, 0, 0.25);
         this.camera.rotation.y = s.yaw + off * near;
         this.camera.rotation.x = s.pitch * (1 - near);
       }
     } else if (!s.moved) {
       s.moved = true;
+      root.visible = false;
+      this.world.setDim(0);
+      // Du mister nøkkelbitene og evnene.
+      if (this.quest) this.quest.lose();
+      else this.loseSkills();
+      this.onDeath();
       this.place(this.bane.start());
-      const start = this.bane.start();
-      this.low = this.footing?.(start.x, start.y) ?? (this.bane.waterAt(start.x, start.y) ? -POOL : 0);
+      this.body.position.y = this.low;
       this.body.updateMatrixWorld(true);
       this.head.setFromMatrixPosition(this.camera.matrixWorld);
-      this.monster.root.visible = false;
     }
-    const shut = t < BACK ? smooth(t, DARKEN, DARK) : 1 - smooth(t, BACK, LIT);
+    const shut = u < BACK ? smooth(u, DARKEN, DARK) : 1 - smooth(u, BACK, LIT);
     this.curtain.visible = shut > 0;
     this.curtain.material.uniforms.uShut.value = shut;
-    this.text.visible = t > DARK && t < BACK;
-    this.text.material.opacity = smooth(t, DARK, DARK + 0.4) * (1 - smooth(t, BACK - 0.3, BACK));
-    if (t >= LIT) {
+    this.text.visible = u > DARK && u < BACK;
+    this.text.material.opacity = smooth(u, DARK, DARK + 0.4) * (1 - smooth(u, BACK - 0.3, BACK));
+    if (u >= LIT) {
       this.endScare();
       this.restart(this.head.x, this.head.z);
     }
   }
 
-  // Hvor kontrollerne er akkurat nå, og hvilken vei de peker.
-  hands() {
-    const out = {};
-    const { xr } = this.renderer;
-    const frame = xr.getFrame();
-    const space = xr.getReferenceSpace();
-    if (!frame || !space) return out;
-    for (const source of xr.getSession().inputSources) {
-      if (!source.gripSpace || source.handedness === 'none') continue;
-      const grip = frame.getPose(source.gripSpace, space);
-      const ray = frame.getPose(source.targetRaySpace, space);
-      if (!grip || !ray) continue;
-      const p = grip.transform.position;
-      const o = ray.transform.orientation;
-      out[source.handedness === 'left' ? 'L' : 'R'] = {
-        position: new THREE.Vector3(p.x, p.y, p.z).applyMatrix4(this.body.matrixWorld),
-        direction: new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(o.x, o.y, o.z, o.w)).transformDirection(this.body.matrixWorld),
-      };
+  // Skiltet med evnen din. I VR sitter det på venstre håndledd, og på skjermen nede til venstre.
+  showPanel(hands) {
+    const { panel } = this.skills;
+    if (this.scare || this.trip || !this.skills.owned.size) { panel.visible = false; return; }
+    if (this.inVR) {
+      if (!hands.L) { panel.visible = false; return; }
+      panel.scale.setScalar(1);
+      panel.position.copy(hands.L.position).addScaledVector(hands.L.direction, -0.06);
+      panel.position.y += 0.07;
+      panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
+    } else {
+      panel.scale.setScalar(4);
+      panel.position.set(-0.62 * Math.min(1.6, this.camera.aspect), -0.52, -1).applyMatrix4(this.camera.matrixWorld);
+      panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
     }
-    return out;
   }
 }

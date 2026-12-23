@@ -415,12 +415,15 @@ export async function buildWorld(bane, renderer) {
   const normal = { ambient: 0.16 * (1 - darkness) ** 2 + 0.004, gain: 1.7 - 0.9 * darkness, fog: fog ** 1.6 * 0.3 };
 
   let safe = false;
+  let dim = 0;
   const flicker = [1, 1].map(() => ({ level: 1, target: 1, wait: 0 }));
 
   return {
     group,
-    // Lysknappen og nødstoppen: alt lys på, ingen tåke.
+    // Lysknappen: alt lys på, ingen tåke.
     setSafe(on) { safe = on; },
+    // Slukker rommet, fra 0 til 1. Brukes av jumpscarene.
+    setDim(much) { dim = much; },
     // Portalen våkner i løpet av et par sekunder.
     openPortal(t) {
       const lock = locked.get(t);
@@ -441,8 +444,8 @@ export async function buildWorld(bane, renderer) {
         tint.setW(0, lock.shut);
         tint.needsUpdate = true;
       }
-      look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar(safe ? 0.75 : normal.ambient);
-      look.shared.uGain.value = safe ? 0.5 : normal.gain;
+      look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar((safe ? 0.75 : normal.ambient) * (1 - dim));
+      look.shared.uGain.value = (safe ? 0.5 : normal.gain) * (1 - dim);
       look.shared.uFog.value = safe ? 0 : normal.fog;
       for (const f of flicker) {
         f.wait -= delta;

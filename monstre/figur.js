@@ -1,6 +1,7 @@
 // Henter en figur fra Blender og gir den lys, tåke og bevegelser som passer inn i rommet.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
+import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { shared } from '../verden/flater.js';
 
 const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
@@ -17,10 +18,11 @@ export function loadFigure(path) {
 }
 
 // Rommet har ingen vanlige lamper å lyse på figuren med. Den får i stedet lyset fra seks kanter.
-function litMaterial(from, common) {
+function litMaterial(from, common, tint) {
   // Pupillene lyser litt av seg selv, også i mørket.
   const uniforms = { ...common, uGlow: { value: (from.emissive ?? new THREE.Color(0)).clone().multiplyScalar(from.emissiveIntensity ?? 1) } };
   const m = new THREE.MeshBasicMaterial({ color: from.color, map: from.map, vertexColors: from.vertexColors, side: from.side, alphaTest: from.alphaTest });
+  if (tint) m.color = m.color.clone().multiply(new THREE.Color(...tint));
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -32,23 +34,25 @@ function litMaterial(from, common) {
         // Med uFront på 1 tegnes figuren foran alt annet, men skygger fortsatt riktig for seg selv.
         gl_Position.z = mix(gl_Position.z, gl_Position.z * 0.05 - gl_Position.w * 0.95, uFront);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nvarying vec3 vSix;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nvarying vec3 vSix;')
       .replace('#include <opaque_fragment>', `
         outgoingLight = mix(outgoingLight * vSix + uGlow, uHaze * (0.02 + vSix * 0.55), uHazeMix);
         outgoingLight /= 1.0 + 0.3 * outgoingLight;
+        outgoingLight += uAura; // et svakt skjær når en evne virker på figuren
         #include <opaque_fragment>`);
   };
   return m;
 }
 
 export class Figure {
-  constructor(file, light) {
+  // Med own: true får figuren sin egen kopi, så det kan være flere av samme slag i rommet.
+  constructor(file, light, { own = false, tint = null } = {}) {
     this.light = light;
-    this.root = file.scene;
+    this.root = own ? clone(file.scene) : file.scene;
     this.root.position.set(0, 0, 0);
     this.root.rotation.set(0, 0, 0);
     this.root.scale.setScalar(1);
-    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uHazeMix: { value: 0 }, uFront: { value: 0 } };
+    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() } };
     this.samples = null;
     this.wait = 0;
     this.bones = {};
@@ -59,7 +63,7 @@ export class Figure {
       this.meshes.push(o);
       o.frustumCulled = false; // boksen rundt figuren følger ikke med når den bøyer seg
       o.userData.original ??= o.material;
-      o.material = litMaterial(o.userData.original, this.uniforms);
+      o.material = litMaterial(o.userData.original, this.uniforms, tint);
     });
     this.mixer = new THREE.AnimationMixer(this.root);
     this.actions = Object.fromEntries(file.animations.map((clip) => [clip.name.normalize('NFC'), this.mixer.clipAction(clip)]));
