@@ -5,6 +5,11 @@ export const SIZE = 32;      // antall ruter i hver retning
 export const CELL = 2;       // meter per rute
 export const HEIGHT = 2.7;   // meter fra gulv til tak
 export const POOL = 0.38;    // hvor dypt vannet er, i meter
+export const DEEP = 1.9;     // dypt vann, der man må svømme
+export const HOLE = 9;       // så langt ned ser man i et hull
+export const SQUARE = 0;     // vanlig rute
+// Skrå ruter mangler ett hjørne. Tallet sier hvilket: 1 oppe til venstre, 2 oppe til høyre, 3 nede til høyre, 4 nede til venstre.
+const CLOSED = { west: [1, 4], east: [2, 3], north: [1, 2], south: [3, 4] };
 
 export const STYLES = [
   null,
@@ -37,7 +42,7 @@ export const FOG_COLOURS = {
   rod: { name: 'Rød', rgb: [0.55, 0.13, 0.1], css: '#a5392f' },
   bla: { name: 'Blå', rgb: [0.17, 0.29, 0.55], css: '#45659f' },
 };
-export const THINGS = ['start', 'lampe', 'ild', 'take', 'lyd', 'musikk'];
+export const THINGS = ['start', 'lampe', 'ild', 'take', 'lyd', 'musikk', 'portal', 'monster'];
 
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;
@@ -47,7 +52,8 @@ export class Bane {
   constructor() {
     this.name = 'Nytt rom';
     this.floor = new Uint8Array(SIZE * SIZE);   // 0 er tomt, ellers et nummer fra STYLES
-    this.water = new Uint8Array(SIZE * SIZE);
+    this.water = new Uint8Array(SIZE * SIZE);   // 1 vann, 2 dypt vann, 3 hull
+    this.corner = new Uint8Array(SIZE * SIZE);  // hvilket hjørne som er skåret bort
     this.wallV = new Uint8Array(EDGES * EDGES); // vegg på venstre side av ruta: 1 vanlig, 2 hemmelig
     this.wallH = new Uint8Array(EDGES * EDGES); // vegg på oversiden av ruta
     this.things = [];
@@ -59,13 +65,50 @@ export class Bane {
   }
 
   waterAt(x, y) {
-    return this.floorAt(x, y) ? this.water[cellIndex(x, y)] : 0;
+    const wet = this.floorAt(x, y) ? this.water[cellIndex(x, y)] : 0;
+    return wet === 3 ? 0 : wet;
+  }
+
+  holeAt(x, y) {
+    return this.floorAt(x, y) > 0 && this.water[cellIndex(x, y)] === 3;
+  }
+
+  // Hvor langt under gulvet er bunnen her?
+  depthAt(x, y) {
+    return this.holeAt(x, y) ? HOLE : [0, POOL, DEEP][this.waterAt(x, y)];
+  }
+
+  // Ruter monsteret holder seg unna: hull, dypt vann og portaler.
+  blocked(x, y) {
+    return this.depthAt(x, y) > POOL || this.things.some((t) => t.type === 'portal' && t.x === x && t.y === y);
+  }
+
+  cornerAt(x, y) {
+    return this.floorAt(x, y) ? this.corner[cellIndex(x, y)] : SQUARE;
+  }
+
+  // Er det gulv helt inntil denne siden av ruta?
+  openAt(x, y, side) {
+    return this.floorAt(x, y) > 0 && !CLOSED[side].includes(this.corner[cellIndex(x, y)]);
+  }
+
+  // Avstanden fra skråveggen, målt i ei rute med hjørnet corner. Over null er inne i rommet.
+  static fromCorner(corner, u, v) {
+    if (!corner) return Infinity;
+    return [u + v - CELL, v - u, CELL - u - v, u - v][corner - 1] / Math.SQRT2;
+  }
+
+  // Står punktet (i meter) inne i et rom?
+  isInside(x, z) {
+    const cx = Math.floor(x / CELL);
+    const cy = Math.floor(z / CELL);
+    return this.floorAt(cx, cy) > 0 && Bane.fromCorner(this.cornerAt(cx, cy), x - cx * CELL, z - cy * CELL) > 0;
   }
 
   // Hva står på streken? 0 er åpent, 1 vegg, 2 hemmelig vegg, 3 enden av rommet.
   edge(vertical, x, y) {
-    const a = this.floorAt(x, y);
-    const b = vertical ? this.floorAt(x - 1, y) : this.floorAt(x, y - 1);
+    const a = this.openAt(x, y, vertical ? 'west' : 'north');
+    const b = vertical ? this.openAt(x - 1, y, 'east') : this.openAt(x, y - 1, 'south');
     if (!a && !b) return 0;
     if (!a || !b) return 3;
     return (vertical ? this.wallV : this.wallH)[edgeIndex(x, y)];
@@ -77,13 +120,19 @@ export class Bane {
     // Ingen start er satt ut. Velg den mest åpne ruta, og se den veien det er lengst fri sikt.
     let best = null;
     for (let i = 0; i < this.floor.length; i++) {
-      if (!this.floor[i]) continue;
+      if (!this.floor[i] || this.corner[i] || this.water[i]) continue;
       const [x, y] = [i % SIZE, Math.floor(i / SIZE)];
       const views = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => this.steps(x, y, dx, dy));
       const open = views.reduce((sum, n) => sum + Math.min(n, 3), 0);
       if (!best || open > best.open) best = { x, y, open, turn: views.indexOf(Math.max(...views)) };
     }
     return best;
+  }
+
+  // Portaler med samme farge henger sammen. Er det flere enn to, går man videre til neste.
+  portalFrom(portal) {
+    const ring = this.things.filter((t) => t.type === 'portal' && t.colour === portal.colour && this.floorAt(t.x, t.y));
+    return ring.length > 1 ? ring[(ring.indexOf(portal) + 1) % ring.length] : null;
   }
 
   // Hvor mange ruter kan man gå rett fram før det kommer en vegg?
@@ -130,7 +179,7 @@ export class Bane {
   toJSON() {
     const text = (array) => Array.from(array).join('').replace(/0+$/, '');
     return {
-      v: 1, name: this.name, floor: text(this.floor), water: text(this.water),
+      v: 1, name: this.name, floor: text(this.floor), water: text(this.water), corner: text(this.corner),
       wallV: text(this.wallV), wallH: text(this.wallH), things: this.things, settings: this.settings,
     };
   }
@@ -148,7 +197,8 @@ export class Bane {
     };
     bane.name = String(data.name || 'Rom').slice(0, 40);
     fill(bane.floor, data.floor, STYLES.length - 1);
-    fill(bane.water, data.water, 1);
+    fill(bane.water, data.water, 3);
+    fill(bane.corner, data.corner, 4);
     fill(bane.wallV, data.wallV, 2);
     fill(bane.wallH, data.wallH, 2);
     const pick = (value, options, fallback) => (Object.hasOwn(options, value) ? value : fallback);
@@ -163,7 +213,8 @@ export class Bane {
       }
       if (t.type === 'lyd') thing.sound = pick(t.sound, SOUNDS, 'drypp');
       if (t.type === 'musikk') thing.music = pick(t.music, MUSIC, 'radio');
-      if (t.type === 'start') thing.turn = [0, 1, 2, 3].includes(t.turn) ? t.turn : 0;
+      if (t.type === 'portal') thing.colour = pick(t.colour, LAMP_COLOURS, 'lilla');
+      if (t.type === 'start' || t.type === 'portal') thing.turn = [0, 1, 2, 3].includes(t.turn) ? t.turn : 0;
       bane.things.push(thing);
     }
     const s = data.settings || {};
@@ -193,6 +244,13 @@ export async function toCode(bane) {
 export async function fromCode(code) {
   const bytes = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
   return Bane.from(JSON.parse(new TextDecoder().decode(await squeeze(bytes, new DecompressionStream('deflate-raw')))));
+}
+
+// Kartet Martin tegnet på ark, gjort om til ruter.
+export async function martinsKart() {
+  const answer = await fetch(new URL('./rom/martins-kart.json', import.meta.url));
+  if (!answer.ok) throw new Error('Fant ikke Martins kart.');
+  return Bane.from(await answer.json());
 }
 
 // --- Eksempelet som ligger der første gang ---

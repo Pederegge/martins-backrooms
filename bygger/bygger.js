@@ -1,6 +1,6 @@
 // Rombyggeren: verktøyene, innstillingene og knappene rundt kartet.
 import {
-  Bane, SIZE, STYLES, LAMP_COLOURS, LAMP_MODES, SOUNDS, MUSIC, FOG_COLOURS, edgeIndex, cellIndex, toCode, example,
+  Bane, SIZE, STYLES, LAMP_COLOURS, LAMP_MODES, SOUNDS, MUSIC, FOG_COLOURS, edgeIndex, cellIndex, toCode, example, martinsKart,
 } from '../verden/bane.js';
 import { hear, hush } from '../verden/lyd.js';
 import { Sender } from '../verden/overfor.js';
@@ -30,15 +30,20 @@ const NEED_FLOOR = 'Her er det ikke noe gulv. Lag gulv først.';
 const TOOLS = [
   { title: 'Rom og ganger' },
   ...STYLES.map((s, i) => s && { id: `gulv${i}`, name: s.name, swatch: s.colour, style: i, hint: 'Dra for å lage et rom. En lang, smal stripe blir en gang.' }).filter(Boolean),
-  { id: 'vann', name: 'Vann', hint: 'Dra over gulvet for å fylle det med vann.' },
+  { id: 'vann', name: 'Vann', fill: 1, tint: '#3d9cc4', hint: 'Dra over gulvet for å fylle det med vann.' },
+  { id: 'dypt', name: 'Dypt', fill: 2, tint: '#1c4f9c', hint: 'Dypt vann. Her må du svømme.' },
+  { id: 'hull', name: 'Hull', fill: 3, tint: '#000', hint: 'Et dypt hull i gulvet. Faller du ned, dør du og begynner på start.' },
   { id: 'vegg', name: 'Vegg', wall: 1, hint: 'Dra langs strekene for å sette opp en vegg inne i rommet.' },
   { id: 'hemmelig', name: 'Hemmelig vegg', wall: 2, hint: 'Ser ut som en vanlig vegg, men du kan gå rett gjennom den.' },
+  { id: 'skra', name: 'Skrått hjørne', hint: 'Klikk i et hjørne av en rute for å få en skrå vegg der. Klikk en gang til for å ta den bort.' },
   { title: 'Ting og effekter' },
   { id: 'lampe', name: 'Lampe', thing: { colour: 'varm', mode: 'lyser' }, hint: 'Klikk der lampen skal henge. Farge og flimmer velger du til høyre.' },
   { id: 'ild', name: 'Ild', thing: {}, hint: 'Klikk for å sette ut en brennende tønne. Den lyser opp rommet rundt seg.' },
   { id: 'take', name: 'Tåkesky', thing: {}, hint: 'Klikk for å legge en sky av tåke på ett sted.' },
   { id: 'lyd', name: 'Lyd', thing: { sound: 'drypp' }, hint: 'Klikk der lyden skal komme fra. Hvilken lyd det er, velger du til høyre.' },
   { id: 'musikk', name: 'Musikk', thing: { music: 'radio' }, hint: 'Klikk der musikken skal komme fra. Den blir høyere når du går nærmere.' },
+  { id: 'portal', name: 'Portal', thing: { colour: 'lilla', turn: 0 }, hint: 'Sett ut to portaler med samme farge. Går du inn i den ene, kommer du ut av den andre.' },
+  { id: 'monster', name: 'Monster', thing: {}, hint: 'Et sted der monsteret kan dukke opp. Selve monsteret kommer i spillet når det er ferdig laget.' },
   { id: 'start', name: 'Start', thing: { turn: 0 }, hint: 'Klikk der spilleren skal begynne.' },
   { title: 'Endre' },
   { id: 'flytt', name: 'Flytt', hint: 'Dra en ting dit du vil ha den. Klikk på den for å endre den.' },
@@ -51,7 +56,7 @@ const latest = Object.fromEntries(TOOLS.filter((t) => t.thing).map((t) => [t.id,
 function drawTools() {
   $('tools').replaceChildren(...TOOLS.map((t) => {
     if (t.title) return make('h2', { textContent: t.title });
-    const button = make('button', { ariaPressed: String(t === tool), onclick: () => choose(t) });
+    const button = make('button', { class: t.name.length > 8 ? 'wide' : '', ariaPressed: String(t === tool), onclick: () => choose(t) });
     if (t.swatch) button.append(make('span', { class: 'swatch', style: `background:${t.swatch}` }));
     else button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[t.id]}"/></svg>`;
     button.append(t.name);
@@ -155,6 +160,8 @@ function nearestEdge(p) {
   ].sort((a, b) => a.d - b.d)[0];
 }
 
+// Hjørnene telles med klokka fra øverst til venstre, som i bane.js.
+const nearestCorner = (p) => [[1, 4], [2, 3]][Number(p.x % 1 > 0.5)][Number(p.y % 1 > 0.5)];
 const wallsOf = (e) => (e.vertical ? bane.wallV : bane.wallH);
 const wallType = (e) => { const t = bane.edge(e.vertical, e.x, e.y); return t === 1 || t === 2 ? t : 0; };
 
@@ -181,7 +188,7 @@ function erase(p, kind) {
 }
 
 function removeFloor(x, y) {
-  bane.floor[cellIndex(x, y)] = bane.water[cellIndex(x, y)] = 0;
+  bane.floor[cellIndex(x, y)] = bane.water[cellIndex(x, y)] = bane.corner[cellIndex(x, y)] = 0;
   for (const [walls, ex, ey] of [[bane.wallV, x, y], [bane.wallV, x + 1, y], [bane.wallH, x, y], [bane.wallH, x, y + 1]]) walls[edgeIndex(ex, ey)] = 0;
 }
 
@@ -213,6 +220,13 @@ $('map').addEventListener('pointerdown', (event) => {
     stroke.kind = eraseKind(p);
     erase(p, stroke.kind);
   }
+  if (tool.id === 'skra') {
+    if (bane.floorAt(c.x, c.y)) {
+      const i = cellIndex(c.x, c.y);
+      const corner = nearestCorner(p);
+      bane.corner[i] = bane.corner[i] === corner ? 0 : corner;
+    } else hint(NEED_FLOOR);
+  }
   drag(p);
 });
 
@@ -227,7 +241,8 @@ function preview(p) {
   kart.preview = null;
   $('map').style.cursor = 'default';
   if (inside(p)) {
-    if (tool.style || tool.id === 'vann') kart.preview = { kind: 'area', ...c, w: 1, h: 1, colour: tool.swatch ?? '#3d9cc4' };
+    if (tool.style || tool.fill) kart.preview = { kind: 'area', ...c, w: 1, h: 1, colour: tool.swatch ?? tool.tint };
+    else if (tool.id === 'skra' && bane.floorAt(c.x, c.y)) kart.preview = { kind: 'corner', ...c, corner: nearestCorner(p) };
     else if (tool.wall) kart.preview = { kind: 'dot', ...cross(p) };
     else if (tool.thing && !thingAt(c, tool.id) && bane.floorAt(c.x, c.y)) kart.preview = { kind: 'icon', name: tool.id, ...c };
     else if ((tool.thing || tool.id === 'flytt') && thingAt(c, tool.thing && tool.id)) $('map').style.cursor = 'grab';
@@ -237,8 +252,8 @@ function preview(p) {
 }
 
 function drag(p) {
-  if (tool.style || tool.id === 'vann') {
-    kart.preview = { kind: 'area', ...areaBetween(clampCell(stroke.from), clampCell(p)), colour: tool.swatch ?? '#3d9cc4' };
+  if (tool.style || tool.fill) {
+    kart.preview = { kind: 'area', ...areaBetween(clampCell(stroke.from), clampCell(p)), colour: tool.swatch ?? tool.tint };
   } else if (tool.wall) {
     kart.preview = { kind: 'line', type: tool.wall, edges: edgesBetween(cross(stroke.from), cross(p)) };
   } else if (stroke.moving) {
@@ -260,11 +275,11 @@ $('map').addEventListener('pointerup', () => {
     for (let y = p.y; y < p.y + p.h; y++) {
       for (let x = p.x; x < p.x + p.w; x++) {
         const i = cellIndex(x, y);
-        if (tool.style) bane.floor[i] = tool.style;
-        else if (bane.floor[i]) { bane.water[i] = 1; dry = false; }
+        if (tool.style) { bane.floor[i] = tool.style; bane.corner[i] = 0; }
+        else if (bane.floor[i]) { bane.water[i] = tool.fill; dry = false; }
       }
     }
-    if (tool.id === 'vann' && dry) hint(NEED_FLOOR);
+    if (tool.fill && dry) hint(NEED_FLOOR);
   }
   if (p?.kind === 'line') {
     let placed = 0;
@@ -323,10 +338,14 @@ function drawSelected() {
     parts.push(field('Farge', choices(LAMP_COLOURS, t.colour, (v) => set('colour', v))));
     parts.push(field('Hva gjør den?', choices(LAMP_MODES, t.mode, (v) => set('mode', v))));
   }
+  if (t.type === 'portal') {
+    parts.push(field('Farge', choices(LAMP_COLOURS, t.colour, (v) => set('colour', v))));
+    if (!bane.portalFrom(t)) parts.push(make('p', { textContent: 'Den trenger en portal til med samme farge.' }));
+  }
   if (t.type === 'lyd') parts.push(field('Hvilken lyd?', choices(SOUNDS, t.sound, (v) => { set('sound', v); listen(v); })));
   if (t.type === 'musikk') parts.push(field('Hvilken musikk?', choices(MUSIC, t.music, (v) => { set('music', v); listen(`musikk-${v}`); })));
   const row = make('div', { class: 'row' });
-  if (t.type === 'start') row.append(make('button', { textContent: 'Snu', onclick: () => set('turn', (t.turn + 1) % 4) }));
+  if (t.type === 'start' || t.type === 'portal') row.append(make('button', { textContent: 'Snu', onclick: () => set('turn', (t.turn + 1) % 4) }));
   row.append(make('button', { textContent: 'Fjern', onclick: removeSelected }));
   parts.push(row);
   box.replaceChildren(...parts);
@@ -435,6 +454,7 @@ function showRooms(asking) {
     make('div', { class: 'row' },
       make('button', { class: 'main', textContent: 'Nytt rom', onclick: start(new Bane(), 'Nytt rom') }),
       make('button', { textContent: 'Lag en kopi', onclick: () => start(Bane.from(bane.toJSON()), `${bane.name} kopi`.slice(0, 40))() }),
+      make('button', { textContent: 'Martins kart på nytt', onclick: () => martinsKart().then((room) => start(room, room.name)()).catch(noMap) }),
       make('button', { textContent: 'Nytt eksempel', onclick: start(example(), 'Eksempel') }),
       make('button', { textContent: 'Last ned', onclick: download }),
       make('button', { textContent: 'Åpne fil', onclick: () => file.click() }),
@@ -497,7 +517,14 @@ addEventListener('keydown', (e) => {
 });
 new ResizeObserver(() => { kart.resize(); redraw(); }).observe($('board'));
 
+const noMap = () => hint('Fikk ikke hentet Martins kart. Last siden på nytt for å prøve igjen.');
+
 drawTools();
 hint();
 kart.resize();
 refresh();
+// Kartet fra arket legges inn blant rommene første gang. De andre rommene er fortsatt under «Mine rom».
+martinsKart().then((room) => {
+  const added = store.addOnce('martins-kart', room);
+  if (added) load(added);
+}).catch(noMap);

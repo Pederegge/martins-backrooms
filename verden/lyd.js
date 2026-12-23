@@ -4,7 +4,7 @@ import { CELL, LOOPING, SOUNDS } from './bane.js';
 const PAD = 0.2;        // ekstra lyd i hver ende av en sløyfe. Samme tall står i verktoy/lyder.py.
 const HEARD = 20;       // så langt unna kan en lyd høres, i meter
 const AT_ONCE = 8;      // brillene får høyst så mange steder å regne på samtidig
-const LOUDNESS = { summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, pust: 0.8, drypp: 0.8, torden: 1.2 };
+const LOUDNESS = { summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2 };
 
 const buffers = new Map();
 
@@ -20,7 +20,7 @@ function load(context, name) {
   return buffers.get(name);
 }
 
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name === 'ild' || name === 'vann';
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || ['ild', 'vann', 'portal'].includes(name);
 
 function play(context, buffer, name, output) {
   const source = context.createBufferSource();
@@ -79,6 +79,7 @@ export class Soundscape {
       if (t.type === 'lyd') this.add(t.sound, at);
       if (t.type === 'musikk') this.add(`musikk-${t.music}`, at);
       if (t.type === 'ild') this.add('ild', at);
+      if (t.type === 'portal') this.add('portal', at);
       if (t.type === 'lampe' && t.mode === 'flimrer') this.add('summing', [at[0], 2.6, at[2]]);
     }
     this.addWater();
@@ -98,12 +99,19 @@ export class Soundscape {
     this.bane.water.forEach((wet, i) => {
       const x = i % 32;
       const y = Math.floor(i / 32);
-      if (!wet || !this.bane.floorAt(x, y)) return;
+      if (!wet || wet === 3 || !this.bane.floorAt(x, y)) return;
       const key = `${x >> 2},${y >> 2}`;
       const pool = pools.get(key) ?? [0, 0, 0];
       pools.set(key, [pool[0] + x, pool[1] + y, pool[2] + 1]);
     });
     for (const [x, y, n] of pools.values()) this.add('vann', [(x / n + 0.5) * CELL, 0, (y / n + 0.5) * CELL]);
+  }
+
+  // En lyd som bare spilles én gang, midt i hodet.
+  once(name) {
+    load(this.context, name).then((buffer) => {
+      if (!this.stopped) play(this.context, buffer, name, this.master);
+    }).catch(() => {});
   }
 
   add(name, at) {

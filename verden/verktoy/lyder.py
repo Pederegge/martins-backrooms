@@ -320,7 +320,27 @@ def torden():
     save('torden', room(out, 5, 0.4, 500), False, 0.9)
 
 
+def portal(seconds=8):
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    out = np.zeros(n)
+    for freq in (110, 164.8, 220.6, 331, 441.5):
+        for detune in (-0.5, 0.5):
+            tone = np.sin(2 * np.pi * whole(freq + detune, seconds) * t + 1.5 * np.sin(2 * np.pi * whole(0.5, seconds) * t))
+            out += tone * slow(n, int(rng.integers(2, 6)), 0.1, 1)
+    air = band(noise(n), 600, 2600) * slow(n, 4, 0.2, 1)
+    save('portal', room(out + 0.9 * air / air.std(), 2.5, 0.5, 5000), True, 0.6)
+
+
+def fall():
+    s = times(1.6)
+    air = band(noise(len(s)), 150, 1500)
+    drop = np.sin(2 * np.pi * (240 * s - 65 * s ** 2))
+    out = (air / air.std() + 0.5 * drop) * np.sin(np.pi * np.minimum(s / 1.6, 1)) ** 1.5
+    save('fall', room(np.concatenate([out, once(0.8)]), 1.8, 0.4, 2500), False, 0.7)
+
+
 for make in (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping,
-             banking, hvisking, knirk, torden):
+             banking, hvisking, knirk, torden, portal, fall):
     make()
     print(make.__name__)
