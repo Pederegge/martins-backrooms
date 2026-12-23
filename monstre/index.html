@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Prøv monsteret</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100vh; background: #1b190f; color: #f6eecb; font: 22px/1.45 ui-rounded, system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; }
+  #view canvas { display: block; }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 24px; }
+  h1 { margin: 0 0 12px; font-size: 40px; line-height: 1.1; }
+  p { margin: 0 0 22px; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 14px; background: #3a3524; color: inherit; cursor: pointer; padding: 16px 24px; }
+  button:hover { background: #4b4530; }
+  button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .main { background: #e9cb52; color: #1b190f; font-size: 28px; padding: 22px 36px; }
+  .main:hover { background: #f7dc6c; }
+  fieldset { border: 0; padding: 0; margin: 0 0 24px; }
+  label { display: inline-flex; gap: 10px; align-items: center; margin-right: 24px; }
+  input { width: 24px; height: 24px; accent-color: #e9cb52; }
+  .warning { border-left: 6px solid #e9cb52; padding-left: 16px; }
+  #out { position: fixed; top: 16px; left: 16px; font-size: 18px; }
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+</head>
+<body>
+<div id="view" hidden></div>
+<main id="menu">
+  <h1>Prøv monsteret</h1>
+  <p>Du er den blå. Monsteret er et sted der inne.</p>
+  <p class="warning">Her kommer det en jumpscare med et høyt hyl. En voksen bør prøve først, med lav lyd.</p>
+  <fieldset id="rooms">
+    <label id="map" hidden><input type="radio" name="room" value="map"> Martins kart</label>
+    <label><input type="radio" name="room" value="example" checked> Eksempelrommet</label>
+    <label id="mine" hidden><input type="radio" name="room" value="mine"> <span></span></label>
+  </fieldset>
+  <button class="main" id="play" disabled>Vent litt</button>
+  <p id="problem" role="alert"></p>
+  <p id="help"></p>
+</main>
+<button id="out" hidden>Tilbake</button>
+<script type="module" src="side.js"></script>
+</body>
+</html>
