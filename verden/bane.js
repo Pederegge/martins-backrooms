@@ -99,7 +99,7 @@ export class Bane {
 
   // Hvor høyt ligger bakken her, i meter? Alltid 0 innendørs. Vann og hull regnes ikke med, se depthAt.
   // En spøkelsesbakke ser ut som en bakke, men man går rett gjennom den.
-  heightAt(x, z) {
+  groundAt(x, z) {
     let high = 0;
     for (const b of this.hills) {
       if (b.ghost) continue;
@@ -113,7 +113,7 @@ export class Bane {
 
   // Hvor høyt er det til taket her? Ute er det ikke noe tak.
   ceilingAt(x, z) {
-    return this.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? Infinity : this.heightAt(x, z) + HEIGHT;
+    return this.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? Infinity : this.groundAt(x, z) + HEIGHT;
   }
 
   // Rutene i den trygge basen: tre ganger tre rundt bordet.
@@ -124,9 +124,12 @@ export class Bane {
     return cells;
   }
 
+  // Er du trygg i denne ruta?
+  sheltered(x, y) { return Boolean(this.shield?.has(cellIndex(x, y))); }
+
   // Ruter monstrene holder seg unna: hull, portaler og basen mens kraftfeltet er på. I dypt vann svømmer de.
   blocked(x, y) {
-    return this.holeAt(x, y) || Boolean(this.shield?.has(cellIndex(x, y))) || this.things.some((t) => t.type === 'portal' && t.x === x && t.y === y);
+    return this.holeAt(x, y) || this.sheltered(x, y) || this.things.some((t) => t.type === 'portal' && t.x === x && t.y === y);
   }
 
   cornerAt(x, y) {
