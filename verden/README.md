@@ -16,6 +16,8 @@ Viktige filer i `verden/`:
 
 Spillet og rombyggeren kjører `HuntGame` fra `monstre/`. Monsteret kommer bare i rom der det er satt ut minst én monsterplass.
 
+En portal kan ha `locked: true` og er da mørk og stengt til noe kaller `game.unlock()`. Med `to` fører den til et annet kart. Kartene står i `MAPS` i `bane.js`. Har det andre kartet en portal med `to` tilbake, kommer man ut av den. Ellers begynner man på start.
+
 Når `rom/martins-kart.json` endres, vises det nye kartet først neste gang siden åpnes. Rommet som sist ble hentet fra Macen, ligger bak knappen «Bytt til».
 
 Ruter kan ha skrått hjørne (`corner`), og `water` er 1 for vann, 2 for dypt vann og 3 for hull. Monsteret bruker `bane.blocked(x, y)` til å holde seg unna hull, dypt vann og portaler.

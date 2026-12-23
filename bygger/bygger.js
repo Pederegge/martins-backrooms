@@ -340,7 +340,7 @@ function drawSelected() {
   }
   if (t.type === 'portal') {
     parts.push(field('Farge', choices(LAMP_COLOURS, t.colour, (v) => set('colour', v))));
-    if (!bane.portalFrom(t)) parts.push(make('p', { textContent: 'Den trenger en portal til med samme farge.' }));
+    if (!t.to && !bane.portalFrom(t)) parts.push(make('p', { textContent: 'Den trenger en portal til med samme farge.' }));
   }
   if (t.type === 'lyd') parts.push(field('Hvilken lyd?', choices(SOUNDS, t.sound, (v) => { set('sound', v); listen(v); })));
   if (t.type === 'musikk') parts.push(field('Hvilken musikk?', choices(MUSIC, t.music, (v) => { set('music', v); listen(`musikk-${v}`); })));

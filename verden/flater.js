@@ -272,7 +272,9 @@ export function portal() {
         float body = smoothstep(edge, edge - 0.07, r);
         float rim = smoothstep(edge - 0.32, edge - 0.02, r) * body;
         float swirl = smoothstep(0.42, 0.72, a * 0.6 + b * 0.5) * smoothstep(0.05, 0.5, r);
-        vec3 c = vTint.rgb * (0.05 + 1.1 * swirl + 1.5 * rim) + vec3(0.6) * rim * swirl;
+        // vTint.a er hvor stengt portalen er. En stengt portal er nesten svart, med en svak ring.
+        float power = 1.0 - vTint.a;
+        vec3 c = vTint.rgb * (0.02 + power * (0.03 + 1.1 * swirl) + (0.12 + 1.38 * power) * rim) + vec3(0.6) * rim * swirl * power;
         c = mix(c, uFogColour * vTint.rgb * 0.4, 0.7 * fogAmount(vDist));
         gl_FragColor = vec4(finish(c), body * 0.97);
         #include <colorspace_fragment>
