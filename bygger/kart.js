@@ -11,6 +11,11 @@ export const ICONS = {
   start: 'M12 3l7 17-7-4-7 4z',
   lampe: 'M5 9h14v5H5zM12 5V3M12 20v-2M5.5 6L4 4.5M18.5 6L20 4.5M5.5 17L4 18.5M18.5 17l1.5 1.5',
   ild: 'M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 1.5-2 .5-6 1-9.5z',
+  dypt: 'M3 6c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 10v10M8 16l4 4 4-4',
+  hull: 'M12 5c5 0 9 2 9 5s-4 5-9 5-9-2-9-5 4-5 9-5zM5 13v4M12 15v5M19 13v4',
+  skra: 'M5 19V5h14zM19 5L5 19',
+  portal: 'M12 3c4 0 6 4 6 9s-2 9-6 9-6-4-6-9 2-9 6-9zM12 8c2 0 3 2 3 4s-1 4-3 4-2-1.5-2-3 1-2 2-2',
+  monster: 'M5 21v-9a7 7 0 0 1 14 0v9l-3-2.5-2 2.5-2-2.5-2 2.5-2-2.5zM9.5 11v1M14.5 11v1M10 16h4',
   take: 'M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1A4.5 4.5 0 0 1 17 17zM6 21h9M18 21h1',
   lyd: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
   musikk: 'M9 18V5l11-2v13M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
@@ -73,26 +78,28 @@ export class Kart {
       for (let x = 0; x < SIZE; x++) {
         const style = bane.floorAt(x, y);
         if (!style) continue;
-        g.fillStyle = STYLES[style].colour;
-        g.fillRect(x * cell, y * cell, cell, cell);
-        g.fillStyle = 'rgba(20, 16, 4, .5)';
-        g.fillRect(x * cell, y * cell, cell, cell);
-        if (bane.waterAt(x, y)) {
-          g.fillStyle = 'rgba(45, 130, 170, .75)';
-          g.fillRect(x * cell, y * cell, cell, cell);
-        }
+        const paint = (colour) => {
+          g.fillStyle = colour;
+          g.beginPath();
+          this.square(g, x, y, bane.cornerAt(x, y));
+          g.fill();
+        };
+        paint(STYLES[style].colour);
+        paint('rgba(20, 16, 4, .5)');
+        if (bane.waterAt(x, y)) paint(bane.waterAt(x, y) === 2 ? 'rgba(16, 58, 120, .9)' : 'rgba(45, 130, 170, .75)');
+        if (bane.holeAt(x, y)) paint('#000');
       }
     }
 
     // Lyset, bare inne i rommene.
     g.save();
     g.beginPath();
-    bane.floor.forEach((f, i) => { if (f) g.rect((i % SIZE) * cell, Math.floor(i / SIZE) * cell, cell, cell); });
+    bane.floor.forEach((f, i) => { if (f) this.square(g, i % SIZE, Math.floor(i / SIZE), bane.corner[i]); });
     g.clip();
     g.globalCompositeOperation = 'lighter';
     const strength = 0.75 - 0.4 * bane.settings.darkness;
     for (const t of bane.things) {
-      const css = t.type === 'ild' ? '#ff7a1e' : t.type === 'lampe' && t.mode !== 'odelagt' ? LAMP_COLOURS[t.colour].css : null;
+      const css = t.type === 'ild' ? '#ff7a1e' : t.type === 'portal' || (t.type === 'lampe' && t.mode !== 'odelagt') ? LAMP_COLOURS[t.colour].css : null;
       if (!css) continue;
       const [x, y, r] = [(t.x + 0.5) * cell, (t.y + 0.5) * cell, cell * (t.type === 'ild' ? 2.6 : 3.2)];
       const glow = g.createRadialGradient(x, y, 0, x, y, r);
@@ -117,8 +124,11 @@ export class Kart {
 
     for (let y = 0; y <= SIZE; y++) {
       for (let x = 0; x <= SIZE; x++) {
-        this.wall(bane.edge(true, x, y), x, y, x, y + 1);
-        this.wall(bane.edge(false, x, y), x, y, x + 1, y);
+        // Bak en skråvegg er det ingenting å tegne.
+        if (bane.openAt(x, y, 'west') || bane.openAt(x - 1, y, 'east')) this.wall(bane.edge(true, x, y), x, y, x, y + 1);
+        if (bane.openAt(x, y, 'north') || bane.openAt(x, y - 1, 'south')) this.wall(bane.edge(false, x, y), x, y, x + 1, y);
+        const corner = bane.cornerAt(x, y);
+        if (corner) this.wall(3, x, y + (corner % 2), x + 1, y + 1 - (corner % 2));
       }
     }
     for (const t of bane.things) this.thing(bane, t);
@@ -130,6 +140,13 @@ export class Kart {
       g.stroke();
     }
     this.drawPreview();
+  }
+
+  // En hel rute, eller en trekant hvis hjørnet er skåret bort.
+  square(g, x, y, corner) {
+    const points = [[0, 0], [1, 0], [1, 1], [0, 1]].filter((_, i) => i !== corner - 1);
+    points.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo']((x + a) * this.cell, (y + b) * this.cell));
+    g.closePath();
   }
 
   wall(type, x1, y1, x2, y2) {
@@ -153,7 +170,7 @@ export class Kart {
     const x = (t.x + 0.5) * cell;
     const y = (t.y + 0.5) * cell;
     const colour = {
-      start: '#8dff9d', ild: '#ffa24a', lyd: '#ffffff', musikk: '#ffd9f4',
+      start: '#8dff9d', ild: '#ffa24a', lyd: '#ffffff', musikk: '#ffd9f4', monster: '#ff5544', portal: LAMP_COLOURS[t.colour]?.css,
       lampe: t.type === 'lampe' ? (t.mode === 'odelagt' ? '#8a8672' : LAMP_COLOURS[t.colour].css) : '',
       take: FOG_COLOURS[bane.settings.fogColour].css,
     }[t.type];
@@ -202,6 +219,17 @@ export class Kart {
       }
     }
     if (p.kind === 'line') for (const e of p.edges) this.wall(p.type, e.x, e.y, e.x + (e.vertical ? 0 : 1), e.y + (e.vertical ? 1 : 0));
+    if (p.kind === 'corner') {
+      g.fillStyle = '#fff';
+      g.globalAlpha = 0.6;
+      const [a, b] = [[0, 0], [1, 0], [1, 1], [0, 1]][p.corner - 1];
+      g.beginPath();
+      g.moveTo((p.x + a) * cell, (p.y + b) * cell);
+      g.lineTo((p.x + 1 - a) * cell, (p.y + b) * cell);
+      g.lineTo((p.x + a) * cell, (p.y + 1 - b) * cell);
+      g.fill();
+      g.globalAlpha = 1;
+    }
     if (p.kind === 'dot') {
       g.fillStyle = '#fff';
       g.beginPath();

@@ -9,7 +9,32 @@ const RUN = 3.6;
 const EYES = 1.55;            // øyehøyde på skjermen
 const BODY = 0.28;            // så nær en vegg man kommer
 const TURN = Math.PI / 6;     // hvor mye man snur seg per dytt på høyre styrespak
+const AFLOAT = 0.22;          // så høyt over gulvkanten er øynene når man svømmer
+const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // opp, høyre, ned og venstre på kartet
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
+
+// Et svart slør foran øynene, til portaler og hull. Teksten vises bare når det er helt mørkt.
+function makeVeil() {
+  const dark = new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false });
+  const veil = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), dark);
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const pen = canvas.getContext('2d');
+  pen.font = '700 110px ui-rounded, system-ui, sans-serif';
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.fillStyle = '#c9b98a';
+  pen.fillText('Du falt i hullet', 512, 128);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const words = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.25), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false }));
+  words.position.z = -1.5;
+  veil.renderOrder = 990;
+  words.renderOrder = 991;
+  veil.visible = words.visible = false;
+  return { veil, words };
+}
 
 export class Game {
   constructor(container) {
@@ -26,6 +51,9 @@ export class Game {
     this.camera.rotation.order = 'YXZ';
     this.body = new THREE.Group();
     this.body.add(this.camera);
+    Object.assign(this, makeVeil());
+    this.camera.add(this.veil, this.words);
+    this.trip = null; // på vei gjennom en portal eller ned i et hull
     this.scene.add(this.body);
     this.keys = new Set();
     this.head = new THREE.Vector3();
@@ -99,8 +127,7 @@ export class Game {
     this.context ??= new AudioContext();
     this.context.resume();
     this.sound = new Soundscape(this.context, bane);
-    this.lastSafe = null;
-    this.low = bane.waterAt(start.x, start.y) ? -POOL : 0;
+    this.endTrip();
     this.place(start);
     this.setSafe(false);
     this.running = true;
@@ -109,7 +136,17 @@ export class Game {
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
+  // Hvor lavt står man her? I dypt vann flyter man med hodet over vannet.
+  footing(x, y) {
+    const water = this.bane.waterAt(x, y);
+    if (water < 2) return water ? -POOL : 0;
+    return Math.min(-POOL, AFLOAT - (this.standing ?? EYES));
+  }
+
   place(start) {
+    this.standing = this.inVR ? Math.max(0.9, this.camera.position.y) : EYES;
+    this.low = this.footing(start.x, start.y);
+    this.lastSafe = null;
     const x = (start.x + 0.5) * CELL;
     const z = (start.y + 0.5) * CELL;
     const turn = -(start.turn ?? 0) * (Math.PI / 2);
@@ -160,6 +197,8 @@ export class Game {
       session.end();
       throw error;
     }
+    // Null betyr at brillene ikke har meldt fra hvor hodet er ennå. step() venter på det.
+    this.camera.position.set(0, 0, 0);
     this.placed = false;
     await this.renderer.xr.setSession(session);
     // Quest 2 holder 72 bilder i sekundet. Da får den mest tid på hvert bilde.
@@ -218,6 +257,62 @@ export class Game {
     this.renderer.render(this.scene, this.camera);
   }
 
+  // Bildet blir mørkt, du flyttes, og så blir det lyst igjen. I et hull faller du først.
+  startTrip(kind, target) {
+    this.trip = { kind, target, time: 0, moved: false, speed: 0 };
+    this.sound?.once('fall');
+  }
+
+  endTrip() {
+    this.trip = null;
+    this.veil.visible = this.words.visible = false;
+  }
+
+  playTrip(delta) {
+    const trip = this.trip;
+    const fell = trip.kind === 'hull';
+    const [shut, open, done] = fell ? [0.65, 2.3, 3] : [0.3, 0.4, 0.8];
+    trip.time += delta;
+    if (fell && !trip.moved) {
+      trip.speed += 9 * delta;
+      this.low -= trip.speed * delta;
+    }
+    if (trip.time > shut && !trip.moved) {
+      trip.moved = true;
+      this.place(trip.target);
+    }
+    const dark = trip.time < open ? trip.time / shut : 1 - (trip.time - open) / (done - open);
+    this.veil.visible = true;
+    this.veil.material.opacity = THREE.MathUtils.clamp(dark, 0, 1);
+    this.words.visible = fell && trip.time > shut && trip.time < open;
+    if (trip.time >= done) this.endTrip();
+  }
+
+  // Har du gått inn i en portal eller ut over kanten på et hull?
+  lookForTrips(x, z) {
+    const over = [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([a, b]) => this.bane.holeAt(Math.floor((x + a * 0.15) / CELL), Math.floor((z + b * 0.15) / CELL)));
+    if (over) {
+      this.startTrip('hull', this.bane.start());
+      return;
+    }
+    for (const t of this.bane.things) {
+      if (t.type !== 'portal' || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > 0.7) continue;
+      const other = this.bane.portalFrom(t);
+      if (!other) continue;
+      // Du kommer ut i ruta foran den andre portalen, med ryggen til den.
+      const turn = this.wayOut(other);
+      const [dx, dy] = SIDES[turn];
+      this.startTrip('portal', { x: other.x + dx, y: other.y + dy, turn });
+      return;
+    }
+  }
+
+  // Den valgte retningen hvis den er åpen, ellers den veien det er best plass.
+  wayOut(portal) {
+    const views = SIDES.map(([dx, dy]) => this.bane.steps(portal.x, portal.y, dx, dy));
+    return views[portal.turn] ? portal.turn : views.indexOf(Math.max(...views));
+  }
+
   step(delta) {
     const move = new THREE.Vector2();
     let fast = false;
@@ -238,20 +333,30 @@ export class Game {
       fast = down('ShiftLeft', 'ShiftRight');
     }
 
+    if (this.trip) {
+      move.set(0, 0);
+      this.playTrip(delta);
+      this.body.position.y = this.low;
+    }
+
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
     this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
     const heading = Math.atan2(-this.forward.x, -this.forward.z);
     const wading = this.low < -0.1;
-    const speed = (fast ? RUN : WALK) * (wading ? 0.6 : 1) * delta;
+    const swimming = this.low < -0.6;
+    const speed = (fast ? RUN : WALK) * (swimming ? 0.45 : wading ? 0.6 : 1) * delta;
     const dx = (move.x * Math.cos(heading) + move.y * Math.sin(heading)) * speed;
     const dz = (move.y * Math.cos(heading) - move.x * Math.sin(heading)) * speed;
 
     const fixed = this.collide(this.head.x + dx, this.head.z + dz);
     this.body.position.x += fixed.x - this.head.x;
     this.body.position.z += fixed.z - this.head.z;
-    const bottom = this.bane.waterAt(Math.floor(fixed.x / CELL), Math.floor(fixed.z / CELL)) ? -POOL : 0;
-    this.low += (bottom - this.low) * Math.min(1, delta * 7);
+    if (!this.trip) {
+      const bottom = this.footing(Math.floor(fixed.x / CELL), Math.floor(fixed.z / CELL));
+      this.low += (bottom - this.low) * Math.min(1, delta * (swimming || bottom < -0.6 ? 3.5 : 7));
+      this.lookForTrips(fixed.x, fixed.z);
+    }
     this.body.position.y = this.low;
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
@@ -275,6 +380,11 @@ export class Game {
     for (let round = 0; round < 2; round++) {
       for (let j = cz - 1; j <= cz + 2; j++) {
         for (let i = cx - 1; i <= cx + 2; i++) {
+          const corner = this.bane.cornerAt(i, j);
+          if (corner) {
+            const [[ax, az], [bx, bz]] = corner % 2 ? [[0, 1], [1, 0]] : [[0, 0], [1, 1]];
+            push((i + ax) * CELL, (j + az) * CELL, (i + bx) * CELL, (j + bz) * CELL, BODY);
+          }
           const v = this.bane.edge(true, i, j);
           const h = this.bane.edge(false, i, j);
           if (v === 1 || v === 3) push(i * CELL, j * CELL, i * CELL, (j + 1) * CELL, BODY + (v === 1 ? 0.1 : 0));
@@ -288,7 +398,7 @@ export class Game {
       }
     }
     // Skulle man likevel havne utenfor (for eksempel ved å gå gjennom veggen i stua), flyttes man tilbake.
-    if (!this.bane.floorAt(Math.floor(x / CELL), Math.floor(z / CELL))) {
+    if (!this.bane.isInside(x, z)) {
       return this.lastSafe ?? { x: (this.bane.start().x + 0.5) * CELL, z: (this.bane.start().y + 0.5) * CELL };
     }
     this.lastSafe = { x, z };

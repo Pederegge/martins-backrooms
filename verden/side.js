@@ -1,5 +1,5 @@
 // Siden man åpner i brillene. Henter rom fra Macen og starter spillet.
-import { Bane, example, fromCode } from './bane.js';
+import { Bane, example, fromCode, martinsKart } from './bane.js';
 import { Game } from './spill.js';
 import { receive } from './overfor.js';
 
@@ -18,6 +18,7 @@ $('help').textContent = vr
 
 function show(next, about) {
   bane = next;
+  $('map').hidden = false;
   $('name').textContent = bane.name;
   $('about').textContent = about;
   $('play').disabled = false;
@@ -46,8 +47,16 @@ async function first() {
   }
   const saved = readSaved();
   if (saved) show(saved, 'Dette er rommet du hentet sist.');
-  else show(example(), 'Dette er et eksempel. Hent ditt eget rom med koden fra Macen.');
+  else await openMap();
 }
+
+const openMap = () => martinsKart()
+  .then((room) => {
+    show(room, 'Kartet Martin tegnet.');
+    $('map').hidden = true;
+  })
+  .catch(() => show(example(), 'Dette er et eksempel. Hent ditt eget rom med koden fra Macen.'));
+$('map').addEventListener('click', openMap);
 
 // --- Koden ---
 

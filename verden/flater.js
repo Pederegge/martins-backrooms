@@ -146,16 +146,17 @@ export function water() {
     transparent: true,
     vertexShader: /* glsl */`
       ${LIT_VERTEX}
-      varying vec3 vLight, vWorld;
+      varying vec3 vLight, vWorld; varying float vDeep;
       void main() {
         vLight = bakedLight();
+        vDeep = uv.x; // 1 der vannet er dypt
         vWorld = position;
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise, uLamps;
       uniform vec4 uLevels;
-      varying vec3 vLight, vWorld;
+      varying vec3 vLight, vWorld; varying float vDeep;
       ${FINISH}
       void main() {
         vec2 wave = texture2D(uNoise, vWorld.xz * 0.19 + uTime * vec2(0.012, 0.008)).rg
@@ -171,11 +172,11 @@ export function water() {
         float level = lamp.a > 0.9 ? uLevels.x : lamp.a > 0.6 ? uLevels.y : uLevels.z;
         vec3 mirror = lamp.rgb * level * 2.6 * exp(-far * 0.12) + vLight * 0.32;
         float fresnel = 0.07 + 0.93 * pow(1.0 - clamp(dot(-toPoint / d, n), 0.0, 1.0), 4.0);
-        vec3 deep = vec3(0.05, 0.16, 0.15) * vLight * (1.0 + 1.6 * wave.x);
+        vec3 deep = mix(vec3(0.05, 0.16, 0.15), vec3(0.012, 0.05, 0.075), vDeep) * vLight * (1.0 + 1.6 * wave.x);
         vec3 c = mix(deep, mirror, fresnel);
         float f = fogAmount(d);
         c = mix(c, uFogColour * (0.02 + vLight * 0.55), f);
-        gl_FragColor = vec4(finish(c), max(mix(0.5, 0.96, fresnel), f));
+        gl_FragColor = vec4(finish(c), max(mix(mix(0.5, 0.86, vDeep), 0.96, fresnel), f));
         #include <colorspace_fragment>
       }`,
   });
@@ -241,6 +242,39 @@ export function flame() {
         c = mix(c, vec3(1.0, 0.88, 0.5), smoothstep(0.6, 1.0, heat * (1.15 - p.y)));
         c *= heat * 1.7 * uLevels.w * (1.0 - 0.8 * fogAmount(vDist));
         gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// En oval virvel som man går inn i.
+export function portal() {
+  return new THREE.ShaderMaterial({
+    uniforms: shared, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`
+      ${BILLBOARD}
+      void main() {
+        vUv = uv; vSeed = place.w; vTint = tint;
+        gl_Position = projectionMatrix * viewMatrix * vec4(facing(place.xyz, position.xy * size, true), 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise;
+      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
+      ${FINISH}
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float r = length(p);
+        float turn = atan(p.y, p.x) / 6.2831853;
+        // To lag med støy som skrur seg innover i hver sin fart. Heltall rundt gir ingen skjøt.
+        float a = textureLod(uNoise, vec2(turn * 2.0 + r * 0.9 - uTime * 0.05, r * 0.45 + uTime * 0.12 + vSeed), 1.0).r;
+        float b = textureLod(uNoise, vec2(turn * 3.0 + r * 1.4 - uTime * 0.09, r * 0.8 + uTime * 0.2), 1.0).g;
+        float edge = 0.86 + 0.16 * (a - 0.5);
+        float body = smoothstep(edge, edge - 0.07, r);
+        float rim = smoothstep(edge - 0.32, edge - 0.02, r) * body;
+        float swirl = smoothstep(0.42, 0.72, a * 0.6 + b * 0.5) * smoothstep(0.05, 0.5, r);
+        vec3 c = vTint.rgb * (0.05 + 1.1 * swirl + 1.5 * rim) + vec3(0.6) * rim * swirl;
+        c = mix(c, uFogColour * vTint.rgb * 0.4, 0.7 * fogAmount(vDist));
+        gl_FragColor = vec4(finish(c), body * 0.97);
         #include <colorspace_fragment>
       }`,
   });

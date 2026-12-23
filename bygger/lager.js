@@ -47,6 +47,13 @@ export function add(bane) {
   return open(id);
 }
 
+// Legger til et ferdig rom første gang siden åpnes etter at det kom. Sletter Martin det, kommer det ikke tilbake.
+export function addOnce(key, bane) {
+  if (store.given?.includes(key)) return null;
+  store.given = [...(store.given ?? []), key];
+  return add(bane);
+}
+
 export function remove(id) {
   store.rooms = store.rooms.filter((r) => r.id !== id);
   if (!store.rooms.length) add(new Bane());

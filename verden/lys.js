@@ -33,6 +33,9 @@ export class Light {
         // Lyset spretter i gulvet og treffer taket og veggene nedenfra.
         this.sources.push({ x, z, y: 0.25, rgb: rgb.map((c, i) => c * tint[i]), group, power: 2.4, down: false, corners: [[0, 0]] });
       }
+      if (t.type === 'portal') {
+        this.sources.push({ x, z, y: 1.3, rgb: LAMP_COLOURS[t.colour].rgb, group: STEADY, power: 2.4, down: null, corners: [[0, 0]] });
+      }
       if (t.type === 'ild') {
         this.sources.push({ x, z, y: 1.35, rgb: [1, 1, 1], group: FIRE, power: 4.2, down: null, corners: [[-0.15, 0], [0.15, 0]] });
       }
