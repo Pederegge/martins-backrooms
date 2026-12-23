@@ -43,7 +43,7 @@ const TOOLS = [
   { id: 'lyd', name: 'Lyd', thing: { sound: 'drypp' }, hint: 'Klikk der lyden skal komme fra. Hvilken lyd det er, velger du til høyre.' },
   { id: 'musikk', name: 'Musikk', thing: { music: 'radio' }, hint: 'Klikk der musikken skal komme fra. Den blir høyere når du går nærmere.' },
   { id: 'portal', name: 'Portal', thing: { colour: 'lilla', turn: 0 }, hint: 'Sett ut to portaler med samme farge. Går du inn i den ene, kommer du ut av den andre.' },
-  { id: 'monster', name: 'Monster', thing: {}, hint: 'Et sted der monsteret kan dukke opp. Selve monsteret kommer i spillet når det er ferdig laget.' },
+  { id: 'monster', name: 'Monster', thing: {}, hint: 'Et sted der monsteret kan dukke opp. Sett ut flere, så vet du aldri hvor det er. Uten noen er rommet uten monster.' },
   { id: 'start', name: 'Start', thing: { turn: 0 }, hint: 'Klikk der spilleren skal begynne.' },
   { title: 'Endre' },
   { id: 'flytt', name: 'Flytt', hint: 'Dra en ting dit du vil ha den. Klikk på den for å endre den.' },
@@ -393,9 +393,9 @@ async function enter() {
   $('pause').hidden = true;
   try {
     // 3D-delen lastes først når den trengs, så kartet åpner fort.
-    const { Game } = await import('../verden/spill.js');
+    const { HuntGame } = await import('../monstre/jaktspill.js');
     if (!game) {
-      game = new Game($('view'));
+      game = new HuntGame($('view'));
       game.onLock = (locked) => { $('pause').hidden = locked || !game.running; };
       game.onSafe = (on) => { $('safe').hidden = !on; };
     }

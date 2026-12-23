@@ -11,7 +11,12 @@ Viktige filer i `verden/`:
 - `lyd.js`: musikk og lyder, med retning og demping bak vegger.
 - `spill.js`: gange, kollisjon, styrespaker og trygg-knappen (B, Y eller L).
 - `rom/martins-kart.json`: kartet Martin tegnet på ark, gjort om til ruter. I rombyggeren ligger det under «Mine rom».
+- `oppstart.js` og `nyeste.js`: sørger for at samme lenke alltid gir siste utgave. GitHub lar ellers nettleseren bruke lagrede filer i ti minutter.
 - `overfor.js`: sender rommet til brillene med en kode på fire tall, via PeerJS.
+
+Spillet og rombyggeren kjører `HuntGame` fra `monstre/`. Monsteret kommer bare i rom der det er satt ut minst én monsterplass.
+
+Når `rom/martins-kart.json` endres, vises det nye kartet først neste gang siden åpnes. Rommet som sist ble hentet fra Macen, ligger bak knappen «Bytt til».
 
 Ruter kan ha skrått hjørne (`corner`), og `water` er 1 for vann, 2 for dypt vann og 3 for hull. Monsteret bruker `bane.blocked(x, y)` til å holde seg unna hull, dypt vann og portaler.
 

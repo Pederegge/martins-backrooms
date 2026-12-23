@@ -1,24 +1,28 @@
 // Siden man åpner i brillene. Henter rom fra Macen og starter spillet.
 import { Bane, example, fromCode, martinsKart } from './bane.js';
-import { Game } from './spill.js';
+import { HuntGame } from '../monstre/jaktspill.js';
 import { receive } from './overfor.js';
 
 const LAST_ROOM = 'martins-backrooms.siste';
 const LAST_CODE = 'martins-backrooms.sistekode';
+const LAST_MAP = 'martins-backrooms.kartet'; // utgaven av Martins kart som sist ble vist her
+const CHOSEN = 'martins-backrooms.valgt'; // 'kart' eller 'eget', det som ble brukt sist
+const AWAY = 60_000;
 const $ = (id) => document.getElementById(id);
 
-const game = new Game($('view'));
-const vr = await Game.canVR();
+const game = new HuntGame($('view'));
+const vr = await HuntGame.canVR();
 let bane = null;
+let map = null; // Martins kart, slik det er nå
 let typed = '';
 
 $('help').textContent = vr
-  ? 'Venstre styrespak går, trykk den inn for å løpe. Høyre styrespak snur. Blir det for skummelt, trykker du B eller Y. Da kommer lyset på.'
-  : 'Her er det ingen VR-briller, men du kan gå rundt på skjermen. Gå med W, A, S og D, løp med Shift og se deg rundt med musa. Trykk L for å få på lyset.';
+  ? 'Venstre styrespak går, trykk den inn for å løpe. Høyre styrespak snur. Blir det for skummelt, trykker du B eller Y. Da kommer lyset på, og monsteret forsvinner.'
+  : 'Her er det ingen VR-briller, men du kan gå rundt på skjermen. Gå med W, A, S og D, løp med Shift og se deg rundt med musa. Trykk L for å få på lyset og bli kvitt monsteret.';
 
 function show(next, about) {
   bane = next;
-  $('map').hidden = false;
+  drawSwitch();
   $('name').textContent = bane.name;
   $('about').textContent = about;
   $('play').disabled = false;
@@ -33,30 +37,55 @@ function readSaved() {
   }
 }
 
+function keep(room) {
+  localStorage.setItem(LAST_ROOM, JSON.stringify(room));
+  localStorage.setItem(CHOSEN, 'eget');
+  if (map) localStorage.setItem(LAST_MAP, JSON.stringify(map));
+}
+
 async function first() {
+  map = await martinsKart().catch(() => null);
   const link = location.hash.slice(1);
   if (link) {
     try {
       const room = await fromCode(link);
       show(room, 'Rommet kom med lenken.');
-      localStorage.setItem(LAST_ROOM, JSON.stringify(room));
+      keep(room);
+      // Bort med rommet fra adressen, så et bokmerke herfra ikke låser seg til det.
+      history.replaceState(null, '', location.pathname);
       return;
     } catch {
       $('problem').textContent = 'Lenken er ødelagt. Be om en ny, eller bruk koden.';
     }
   }
+  // Er Martins kart endret siden sist, vises det først. Det hentede rommet ligger fortsatt bak knappen.
+  const changed = map && localStorage.getItem(LAST_MAP) !== JSON.stringify(map);
   const saved = readSaved();
-  if (saved) show(saved, 'Dette er rommet du hentet sist.');
-  else await openMap();
+  if (saved && !changed && localStorage.getItem(CHOSEN) !== 'kart') openSaved();
+  else if (map) openMap();
+  else if (saved) openSaved();
+  else show(example(), 'Dette er et eksempel. Hent ditt eget rom med koden fra Macen.');
 }
 
-const openMap = () => martinsKart()
-  .then((room) => {
-    show(room, 'Kartet Martin tegnet.');
-    $('map').hidden = true;
-  })
-  .catch(() => show(example(), 'Dette er et eksempel. Hent ditt eget rom med koden fra Macen.'));
-$('map').addEventListener('click', openMap);
+function openMap() {
+  localStorage.setItem(LAST_MAP, JSON.stringify(map));
+  localStorage.setItem(CHOSEN, 'kart');
+  show(map, 'Kartet Martin tegnet.');
+}
+
+function openSaved() {
+  localStorage.setItem(CHOSEN, 'eget');
+  show(readSaved(), 'Dette er rommet du hentet sist.');
+}
+
+// Knappen bytter mellom Martins kart og rommet som sist ble hentet fra Macen.
+function drawSwitch() {
+  const other = bane === map ? readSaved() : map;
+  $('map').hidden = !other;
+  if (!other) return;
+  $('map').textContent = other === map ? 'Bytt til Martins kart' : `Bytt til «${other.name}»`;
+  $('map').onclick = other === map ? openMap : openSaved;
+}
 
 // --- Koden ---
 
@@ -69,7 +98,7 @@ async function fetchRoom(code) {
   for (const b of $('keys').children) b.disabled = true;
   try {
     const room = await receive(code);
-    localStorage.setItem(LAST_ROOM, JSON.stringify(room));
+    keep(room);
     localStorage.setItem(LAST_CODE, code);
     show(room, 'Nettopp hentet fra Macen.');
     $('message').textContent = 'Rommet er her!';
@@ -137,6 +166,13 @@ $('play').addEventListener('click', async () => {
     $('problem').textContent = `Det virket ikke: ${error.message}`;
   }
   $('play').disabled = false;
+});
+
+// Ligger siden åpen i bakgrunnen, hentes siste utgave når man kommer tilbake til den.
+let left = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) left = Date.now();
+  else if (left && Date.now() - left > AWAY && !game.running && !$('play').disabled) location.reload();
 });
 
 drawKeys();
