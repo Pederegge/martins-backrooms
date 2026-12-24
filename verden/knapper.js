@@ -5,6 +5,7 @@ const REACH = 0.085;    // så nær må hånden være for å trykke
 
 export class Buttons {
   // Hver knapp har mesh, material, place og down. down er hvor langt inne den er, fra 0 til 1.
+  // Knapper med wall sitter på en vegg og trykkes innover i stedet for ned.
   constructor(game, list) {
     this.game = game;
     this.list = list;
@@ -43,7 +44,8 @@ export class Buttons {
   spring(delta) {
     for (const b of this.list) {
       b.down = Math.max(0, b.down - delta * 3);
-      b.mesh.position.y = b.place.y - 0.022 * Math.min(1, b.down * 1.5);
+      const along = b.wall ? 'z' : 'y';
+      b.mesh.position[along] = b.place[along] - 0.022 * Math.min(1, b.down * 1.5);
     }
   }
 

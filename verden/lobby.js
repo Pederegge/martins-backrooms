@@ -1,8 +1,11 @@
-// Lobbyen der du våkner: et bord med nøkkelen og økser, et speil, og et hemmelig kontrollrom bak speilet.
+// Lobbyen der du våkner, etter tegningen til Martin. Bak speilet er det en hemmelig gang med fire fløyer.
+//
+// Alt måles fra speilet: x er mot høyre når du ser i det, z er utover i lobbyen, og bak speilet er z under null.
 import * as THREE from 'three';
-import { CELL, HEIGHT, SIZE } from './bane.js';
+import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
+import { KINDS } from '../monstre/monster.js';
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
 const HALF = [CELL / 2, HEIGHT / 2]; // speilet dekker hele ruta
@@ -10,8 +13,17 @@ const NEAR = 9;                // så langt unna virker speilet
 const FAR = 22;                // lenger unna er det alltid vegger imellom
 const STARE = 7;               // sekunder foran speilet før du ikke er alene i det
 const GHOST = 2.4;             // og så lenge står det der
+const WIDE = [-3, 5];           // lobbyens to langvegger
+const DEEP = 12;               // og veggen i den andre enden
+const HALLWAY = -10;           // så langt går gangen bak speilet
+const WING = 5;                // og så langt ut går fløyene
 const LIGHT = [0.42, 0.44, 0.42];
 const RED = [0.3, 0.09, 0.08];
+const NAMES = { vanlig: 'DEN MAGRE', liten: 'KRYPET', stor: 'DEN STORE', kriger: 'KRIGEREN', kjempe: 'KJEMPEN' };
+const nameOf = (monster) => {
+  const kind = Object.keys(KINDS).find((k) => KINDS[k] === monster.kind);
+  return NAMES[kind] ?? kind.toUpperCase();
+};
 const BUTTONS = [['#46ff8c', 'KART'], ['#ffc23a', 'DE'], ['#3aa0ff', 'DU'], ['#ff2a1c', 'IKKE TRYKK']];
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -63,14 +75,16 @@ export function axeMesh() {
 
 // Et speil som virker. Rommet tegnes én gang til, sett fra den andre siden, til et lite bilde.
 class Mirror {
-  constructor(centre) {
-    this.centre = centre;
+  // room er gruppen alt i lobbyen ligger i. Speilet henger i veggen der z er null.
+  constructor(room) {
+    this.room = room;
+    this.centre = new THREE.Vector3(0, HALF[1], 0.1);
+    this.mask = null;     // monsteret du er i speilbildet, hvis du har valgt et på tavla
     this.target = new THREE.WebGLRenderTarget(512, 640, { samples: 4 });
     this.target.texture.colorSpace = THREE.SRGBColorSpace;
     this.target.texture.internalFormat = 'RGBA8';
     this.target.isXRRenderTarget = true; // samme fargeregning som ellers, så ingen programmer lages på nytt
     this.camera = new THREE.PerspectiveCamera();
-    this.camera.matrixAutoUpdate = true;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(HALF[0] * 2, HALF[1] * 2), new THREE.ShaderMaterial({
       uniforms: { ...look.shared, uMap: { value: this.target.texture } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -83,22 +97,30 @@ class Mirror {
           #include <colorspace_fragment>
         }`,
     }));
-    this.mesh.position.copy(centre);
+    this.mesh.position.copy(this.centre);
     this.turn = 0;
     this.stared = 0;
     this.ghost = 0;
   }
 
+  // Hodet og blikket, målt fra speilet.
+  look(game) {
+    const { room } = this;
+    const eye = room.worldToLocal(game.head.clone());
+    const gaze = game.forward.clone().applyQuaternion(room.quaternion.clone().invert());
+    return { eye, gaze, away: eye.z - this.centre.z };
+  }
+
   // Ser du mot speilet, og er du på riktig side av det?
   seen(game) {
-    const away = game.head.z - this.centre.z;
-    if (away < 0.06 || away > NEAR) return false;
-    return game.forward.z < 0.5 && Math.abs(game.head.x - this.centre.x) < 5.2;
+    const { eye, gaze, away } = this.look(game);
+    return away >= 0.06 && away <= NEAR && gaze.z < 0.5 && Math.abs(eye.x) < 5.5;
   }
 
   watch(delta, game) {
     if (this.ghost > 0) this.ghost -= delta;
-    const straight = this.seen(game) && game.forward.z < -0.75 && game.head.z - this.centre.z < 5;
+    const { gaze, away } = this.look(game);
+    const straight = this.seen(game) && gaze.z < -0.75 && away < 5;
     if (!straight || this.stared > STARE) return;
     this.stared += delta;
     if (this.stared > STARE) {
@@ -110,24 +132,30 @@ class Mirror {
   reflect(game) {
     this.turn++;
     if (!this.seen(game) || (game.inVR && this.turn % 2)) return; // annethvert bilde holder i brillene
-    const { centre, camera, target } = this;
+    const { centre, camera, target, room, mask } = this;
     const { renderer, scene, head } = game;
-    const away = head.z - centre.z;
-    camera.position.set(head.x, head.y, centre.z - away);
-    camera.rotation.set(0, Math.PI, 0);
+    const { eye, away } = this.look(game);
+    room.localToWorld(camera.position.set(eye.x, eye.y, centre.z - away));
+    camera.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.PI + room.rotation.y);
     camera.updateMatrixWorld(true);
     // Utsnittet er nøyaktig speilet, sett skrått fra der du står.
-    const side = head.x - centre.x;
-    const up = centre.y - head.y;
-    camera.projectionMatrix.makePerspective(side - HALF[0], side + HALF[0], up + HALF[1], up - HALF[1], away, away + 14);
+    const side = eye.x;
+    const up = centre.y - eye.y;
+    camera.projectionMatrix.makePerspective(side - HALF[0], side + HALF[0], up + HALF[1], up - HALF[1], away, away + 15);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     // Speilet viser hodet ditt, men ikke tekst og slør foran øynene.
     const faces = (game.me?.figure.meshes ?? []).filter((m) => m.name.startsWith('Hodet'));
     const off = [game.veil, game.words, game.note, game.curtain, game.text, game.quest.panel, game.skills?.panel, this.mesh].filter((o) => o?.visible);
     for (const o of off) o.visible = false;
     for (const m of faces) m.visible = true;
-    const visitor = this.ghost > 0 ? game.monsters?.[0] : null;
-    const back = visitor && this.stand(visitor, head);
+    const back = [];
+    if (mask) {
+      const mine = game.me.root;
+      mine.visible = false;
+      back.push(this.stand(mask, head, Math.atan2(game.forward.x, game.forward.z)), () => { mine.visible = true; });
+    }
+    const visitor = this.ghost > 0 && game.monsters?.find((m) => m !== mask);
+    if (visitor) back.push(this.stand(visitor, room.localToWorld(new THREE.Vector3(eye.x + 0.65, 0, eye.z + 1)), room.rotation.y + Math.PI - 0.3));
     const { enabled } = renderer.xr;
     const before = renderer.getRenderTarget();
     renderer.xr.enabled = false;
@@ -137,16 +165,16 @@ class Mirror {
     renderer.xr.enabled = enabled;
     for (const o of off) o.visible = true;
     for (const m of faces) m.visible = false;
-    back?.();
+    for (const restore of back) restore();
   }
 
-  // Stiller monsteret rett bak deg, men bare i speilbildet. Svarer med det som setter det tilbake.
-  stand({ root, figure }, head) {
+  // Stiller et monster et sted i speilbildet, og bare der. Svarer med det som setter det tilbake.
+  stand({ root, figure }, { x, z }, turn) {
     const { uHazeMix, uTorch } = figure.uniforms;
     const kept = [root.visible, root.position.clone(), root.rotation.clone(), uHazeMix.value, uTorch.value, figure.meshes.map((m) => m.visible)];
     root.visible = true;
-    root.position.set(head.x + 0.65, 0, head.z + 1);
-    root.rotation.set(0, Math.PI - 0.3, 0);
+    root.position.set(x, 0, z);
+    root.rotation.set(0, turn, 0);
     uHazeMix.value = 0;
     uTorch.value = 0.9;
     for (const m of figure.meshes) m.visible = true;
@@ -229,128 +257,267 @@ export class Lobby {
     this.position = position;
     this.time = 0;
     this.panic = 0;
-    const metal = look.prop('#6f7a7d', { light: LIGHT, shine: 0.7 });
-    const dark = look.prop('#2b3134', { light: LIGHT, shine: 0.5 });
+    this.told = {};
+    this.boards = [];
+    const { x, y, turn = 0 } = bane.things.find((t) => t.type === 'speil');
+    this.group.rotation.y = -turn * (Math.PI / 2);
+    this.group.position.set((x + 0.5) * CELL, 0, (y + 0.5) * CELL);
+    this.group.translateZ(-CELL / 2);
+    this.group.updateMatrixWorld(true);
+    this.metal = look.prop('#6f7a7d', { light: LIGHT, shine: 0.7 });
+    this.dark = look.prop('#2b3134', { light: LIGHT, shine: 0.5 });
+    this.redMetal = look.prop('#5a5f62', { light: RED, shine: 0.7 });
+    this.redDark = look.prop('#23272a', { light: RED, shine: 0.6 });
+    this.screens = monitors();
+    this.mirror = new Mirror(this.group);
+    this.group.add(this.mirror.mesh);
     const kit = new Kit();
-    this.furnish(kit, metal, dark);
-    const mirror = bane.things.find((t) => t.type === 'speil');
-    if (mirror) {
-      const centre = new THREE.Vector3((mirror.x + 0.5) * CELL, HALF[1], mirror.y * CELL + 0.1);
-      this.mirror = new Mirror(centre);
-      this.group.add(this.mirror.mesh);
-      this.frame(kit, metal, centre);
-      this.control(centre);
-    }
+    this.frame(kit);
+    this.makeTable(kit);
+    this.makePipes(kit);
     this.group.add(...kit.meshes());
-    this.makeClock();
+    this.makeDoor();
+    this.makeFarWall();
+    this.makeWalls();
+    // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
+    this.hidden = new THREE.Group();
+    this.group.add(this.hidden);
+    this.makeDesk();
+    this.makeWatch();
+    this.makeHammer();
+    this.makePlayers();
   }
 
-  // Bordet, øksene i boksen, skapene og døra.
-  furnish(kit, metal, dark) {
-    const { x, z } = this.position;
-    kit.box(metal, [2, 0.05, 1], [x, TOP - 0.025, z]);
-    kit.box(dark, [1.9, 0.08, 0.9], [x, TOP - 0.09, z]);
-    for (const a of [-0.88, 0.88]) for (const b of [-0.4, 0.4]) kit.box(dark, [0.07, TOP - 0.1, 0.07], [x + a, (TOP - 0.1) / 2, z + b]);
-    // Boksen er åpen, og øksene stikker opp av den.
-    const wood = look.prop('#7a5230', { light: LIGHT, shine: 0.15 });
-    const [bx, bz] = [x + 0.52, z];
-    kit.box(wood, [0.62, 0.02, 0.42], [bx, TOP + 0.01, bz]);
-    for (const s of [-1, 1]) for (const h of [0.055, 0.145]) {
-      kit.box(wood, [0.62, 0.075, 0.02], [bx, TOP + h, bz + s * 0.2]);
-      kit.box(wood, [0.02, 0.075, 0.38], [bx + s * 0.3, TOP + h, bz]);
+  // Et sted ved en vegg. Der er x bortover veggen og z ut fra den.
+  wall(parent, x, z, turn) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = turn;
+    parent.add(g);
+    return g;
+  }
+
+  // En tegning som henger et sted. draw får pennen.
+  board(parent, [w, h], [px, py], place, draw) {
+    const d = drawing(px, py);
+    draw(d.pen, px, py);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: d.map, transparent: true }));
+    mesh.position.set(...place);
+    parent.add(mesh);
+    this.boards.push(d.map);
+    return { ...d, mesh };
+  }
+
+  // --- Lobbyen ---
+
+  frame(kit) {
+    const { metal } = this;
+    for (const s of [-1, 1]) kit.box(metal, [0.16, HEIGHT, 0.27], [s, HEIGHT / 2, 0]);
+    for (const h of [0.05, HEIGHT - 0.08]) kit.box(metal, [2, h < 1 ? 0.1 : 0.16, 0.27], [0, h, 0]);
+    // Fra baksiden er speilet et vindu inn til lobbyen.
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(2, HEIGHT), new THREE.MeshBasicMaterial({ color: '#0c2a26', transparent: true, opacity: 0.45, depthWrite: false }));
+    glass.rotation.y = Math.PI;
+    glass.position.set(0, HEIGHT / 2, 0.05);
+    this.group.add(glass);
+  }
+
+  // Bordet står på langs, med en krakk på hver side. Boksen med øksene er i enden mot deg når du våkner.
+  makeTable(kit) {
+    const { metal, dark } = this;
+    const { z } = this.group.worldToLocal(this.position.clone());
+    kit.box(metal, [1, 0.05, 2], [0, TOP - 0.025, z]);
+    kit.box(dark, [0.9, 0.08, 1.9], [0, TOP - 0.09, z]);
+    for (const a of [-0.4, 0.4]) for (const b of [-0.88, 0.88]) kit.box(dark, [0.07, TOP - 0.1, 0.07], [a, (TOP - 0.1) / 2, z + b]);
+    for (const s of [-1, 1]) {
+      kit.box(dark, [0.3, 0.05, 1.9], [s * 0.78, 0.25, z]);
+      for (const b of [-0.75, 0.75]) kit.box(metal, [0.24, 0.23, 0.05], [s * 0.78, 0.115, z + b]);
     }
-    for (const a of [-1, 1]) for (const b of [-1, 1]) kit.box(metal, [0.05, 0.2, 0.05], [bx + a * 0.29, TOP + 0.1, bz + b * 0.19]);
-    this.axes = [[-0.17, 0.05, 0.3, 0.2], [0.02, -0.06, -0.12, -0.25], [0.18, 0.06, -0.36, 0.15]].map(([ax, az, lean, tip], i) => {
+    const wood = look.prop('#7a5230', { light: LIGHT, shine: 0.15 });
+    const bz = z + 0.52;
+    kit.box(wood, [0.42, 0.02, 0.62], [0, TOP + 0.01, bz]);
+    for (const s of [-1, 1]) for (const h of [0.055, 0.145]) {
+      kit.box(wood, [0.02, 0.075, 0.62], [s * 0.2, TOP + h, bz]);
+      kit.box(wood, [0.38, 0.075, 0.02], [0, TOP + h, bz + s * 0.3]);
+    }
+    for (const a of [-1, 1]) for (const b of [-1, 1]) kit.box(metal, [0.05, 0.2, 0.05], [a * 0.19, TOP + 0.1, bz + b * 0.29]);
+    this.axes = [[0.05, -0.17, 0.2, 0.3], [-0.06, 0.02, -0.25, -0.12], [0.06, 0.18, 0.15, -0.36]].map(([ax, az, tip, lean], i) => {
       const axe = axeMesh();
-      axe.position.set(bx + ax, TOP + 0.27, bz + az);
+      axe.position.set(ax, TOP + 0.27, bz + az);
       axe.rotation.set(tip, i * 2.1, lean);
       this.group.add(axe);
       return axe;
     });
-    // Skapene langs vestveggen, der andre har hatt tingene sine. Ett av dem står på gløtt.
-    const west = (this.edge('west') ?? 0) + 0.02;
-    const locker = look.prop('#4d6a66', { light: LIGHT, shine: 0.5 });
-    for (let i = 0; i < 5; i++) {
-      const lz = z - 1.7 + i * 0.62;
-      kit.box(dark, [0.5, 2, 0.58], [west + 0.25, 1, lz]);
-      const open = i === 3 ? 0.5 : 0;
-      kit.box(locker, [0.03, 1.9, 0.54], [west + 0.52 + Math.sin(open) * 0.27, 1, lz - 0.27 * (1 - Math.cos(open))], [0, open, 0]);
-      for (const h of [1.6, 1.66, 1.72]) kit.box(dark, [0.012, 0.018, 0.26], [west + 0.54 + Math.sin(open) * 0.27, h, lz], [0, open, 0]);
-    }
-    // En benk langs østveggen, og rør under taket.
-    const east = this.edge('east') ?? 0;
-    kit.box(metal, [0.45, 0.05, 2.6], [east - 0.3, 0.36, z + 0.4]);
-    for (const s of [-1, 1]) kit.box(dark, [0.35, 0.34, 0.06], [east - 0.3, 0.17, z + 0.4 + s * 1.1]);
-    for (const [px, r] of [[east - 0.18, 0.09], [east - 0.4, 0.05], [west + 0.14, 0.07]]) kit.add(metal, new THREE.CylinderGeometry(r, r, 9.7, 10), [px, HEIGHT - 0.16, z], [Math.PI / 2, 0, 0]);
-    this.box = new THREE.Vector3(bx, TOP + 0.35, bz);
-    // Døra ut. Kraftfeltet står i åpningen.
-    const south = this.edge('south');
-    for (const s of [-1, 1]) kit.box(dark, [0.14, HEIGHT, 0.34], [x + s * 0.95, HEIGHT / 2, south]);
-    kit.box(dark, [2, 0.62, 0.3], [x, HEIGHT - 0.31, south]);
-    this.door = new THREE.Vector3(x, HEIGHT - 0.32, south - 0.156);
+    this.box = this.group.localToWorld(new THREE.Vector3(0, TOP + 0.35, bz)); // midten av boksen i verden
   }
 
-  // Hvor veggen er, sett fra bordet.
-  edge(side) {
-    const [dx, dy] = { west: [-1, 0], east: [1, 0], south: [0, 1] }[side];
-    let [x, y] = [Math.floor(this.position.x / CELL), Math.floor(this.position.z / CELL)];
-    const style = this.bane.floorAt(x, y);
-    while (this.bane.floorAt(x + dx, y + dy) === style) { x += dx; y += dy; }
-    return dy ? (y + 1) * CELL : (x + (dx > 0 ? 1 : 0)) * CELL;
+  makePipes(kit) {
+    const from = 2.2; // forbi døra
+    for (const [x, r, start] of [[WIDE[1] - 0.18, 0.09, 0], [WIDE[1] - 0.4, 0.05, 0], [WIDE[0] + 0.14, 0.07, from]]) kit.add(this.metal, new THREE.CylinderGeometry(r, r, DEEP - start, 10), [x, HEIGHT - 0.16, (DEEP + start) / 2], [Math.PI / 2, 0, 0]);
   }
 
-  frame(kit, metal, { x, z }) {
-    for (const s of [-1, 1]) kit.box(metal, [0.16, HEIGHT, 0.27], [x + s, HEIGHT / 2, z - 0.1]);
-    for (const h of [0.05, HEIGHT - 0.08]) kit.box(metal, [2, h < 1 ? 0.1 : 0.16, 0.27], [x, h, z - 0.1]);
-    // Fra baksiden er speilet et vindu inn til lobbyen.
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(2, HEIGHT), new THREE.MeshBasicMaterial({ color: '#0c2a26', transparent: true, opacity: 0.45, depthWrite: false }));
-    glass.rotation.y = Math.PI;
-    glass.position.set(x, HEIGHT / 2, z - 0.05);
-    this.group.add(glass);
-  }
-
-  // --- Kontrollrommet ---
-
-  // Det tegnes bare når du er der, for fra lobbyen er speilet tett.
-  control({ x, z }) {
-    this.hidden = new THREE.Group();
-    this.group.add(this.hidden);
+  // Døra til usafe sone er rett til venstre for speilet. Kraftfeltet står i åpningen, og klokka over viser hvor lenge det holder.
+  makeDoor() {
+    const g = this.wall(this.group, WIDE[0], 1, Math.PI / 2);
     const kit = new Kit();
-    const back = z - 0.1 - 3 * CELL + 0.02; // rommet er tre ruter dypt
-    const metal = look.prop('#5a5f62', { light: RED, shine: 0.7 });
-    const dark = look.prop('#23272a', { light: RED, shine: 0.6 });
+    for (const s of [-1, 1]) kit.box(this.dark, [0.14, HEIGHT, 0.34], [s * 0.95, HEIGHT / 2, 0]);
+    kit.box(this.dark, [2, 0.86, 0.3], [0, HEIGHT - 0.43, 0]);
+    g.add(...kit.meshes());
+    this.clock = this.board(g, [1.6, 0.4], [512, 128], [0, HEIGHT - 0.25, 0.156], () => {});
+    this.board(g, [1.6, 0.27], [768, 128], [0, HEIGHT - 0.64, 0.156], (pen, w, h) => {
+      pen.fillStyle = '#d8a516';
+      pen.fillRect(0, 0, w, h);
+      pen.fillStyle = '#17150f';
+      for (let x = -h; x < w; x += 56) for (const y of [0, h - 20]) {
+        pen.beginPath();
+        pen.moveTo(x, y + 20); pen.lineTo(x + 20, y); pen.lineTo(x + 48, y); pen.lineTo(x + 28, y + 20);
+        pen.fill();
+      }
+      pen.font = '900 70px system-ui, sans-serif';
+      pen.textAlign = 'center';
+      pen.textBaseline = 'middle';
+      pen.fillText('USAFE SONE', w / 2, h / 2 + 3);
+    });
+    this.tick();
+  }
+
+  // Benken og det låste skapet står i den andre enden.
+  makeFarWall() {
+    const { metal, dark } = this;
+    const g = this.wall(this.group, 0, DEEP, Math.PI); // her er x motsatt vei
+    const kit = new Kit();
+    kit.box(metal, [3.8, 0.05, 0.45], [0.7, 0.36, 0.32]);
+    for (const x of [-0.9, 0.7, 2.3]) kit.box(dark, [0.06, 0.34, 0.35], [x, 0.17, 0.32]);
+    g.add(...kit.meshes());
+    const cabinet = new THREE.Group();
+    cabinet.position.set(-3, 0, 0);
+    g.add(cabinet);
+    const steel = look.prop('#5d5a4e', { light: LIGHT, shine: 0.6 });
+    const chain = look.prop('#a9a69c', { light: LIGHT, shine: 1.2 });
+    const lock = look.prop('#b98a2c', { light: LIGHT, shine: 1.2 });
+    const parts = new Kit();
+    parts.box(dark, [1.7, 2.15, 0.6], [0, 1.075, 0.32]);
+    for (const s of [-1, 1]) {
+      parts.box(steel, [0.8, 2.02, 0.04], [s * 0.41, 1.08, 0.63]);
+      parts.box(chain, [0.03, 0.3, 0.05], [s * 0.08, 0.95, 0.68]);
+      for (let i = 0; i < 4; i++) parts.box(dark, [0.34, 0.018, 0.012], [s * 0.41, 1.72 + i * 0.06, 0.652]);
+      // Lenkene går i kryss over dørene, ledd for ledd.
+      for (let i = 0; i < 17; i++) {
+        const t = i / 16 - 0.5;
+        parts.add(chain, new THREE.TorusGeometry(0.045, 0.011, 5, 10), [t * 1.5, 0.95 + s * t * 0.95, 0.69], [i % 2 ? Math.PI / 2 : 0, 0, s * 0.56]);
+      }
+    }
+    parts.box(lock, [0.17, 0.15, 0.07], [0, 0.92, 0.74]);
+    parts.add(chain, new THREE.TorusGeometry(0.055, 0.014, 6, 14, Math.PI), [0, 0.99, 0.74]);
+    parts.box(dark, [0.02, 0.05, 0.01], [0, 0.91, 0.78]);
+    cabinet.add(...parts.meshes());
+    this.board(cabinet, [0.6, 0.2], [384, 128], [0.41, 1.5, 0.656], (pen) => {
+      pen.fillStyle = '#d8d2bc';
+      pen.font = '900 104px system-ui, sans-serif';
+      pen.textAlign = 'center';
+      pen.textBaseline = 'middle';
+      pen.fillText('LÅST', 192, 68);
+    });
+    this.cabinet = cabinet;
+  }
+
+  // Noen har telt forsøkene på den ene veggen, og ripet inn en advarsel på den andre.
+  makeWalls() {
+    this.board(this.wall(this.group, WIDE[0], 6.6, Math.PI / 2), [3.4, 1.1], [1024, 332], [0, 1.85, 0.12], (pen) => {
+      pen.lineCap = 'round';
+      pen.lineJoin = 'round';
+      pen.font = '900 128px "Marker Felt", "Comic Sans MS", system-ui, sans-serif';
+      pen.textAlign = 'center';
+      pen.fillStyle = 'rgba(70, 6, 4, .9)';
+      ['IKKE SNU DEG', 'I SPEILET'].forEach((line, row) => [...line].forEach((c, i) => {
+        const n = row * 20 + i;
+        const x = 512 + (i - (line.length - 1) / 2) * 80;
+        const y = 126 + row * 140 + 14 * roll(n);
+        pen.save();
+        pen.translate(x, y);
+        pen.rotate(0.24 * (roll(n + 0.4) - 0.5));
+        pen.fillText(c, 0, 0);
+        pen.restore();
+        if (c !== ' ' && roll(n + 0.7) > 0.5) pen.fillRect(x - 20 + 40 * roll(n + 0.2), y - 20, 5, 30 + 60 * roll(n + 0.9)); // det har rent
+      }));
+    });
+    const g = this.wall(this.group, WIDE[1], 7.2, -Math.PI / 2);
+    this.board(g, [4.6, 1.5], [1536, 512], [0, 1.2, 0.03], (pen) => {
+      pen.lineCap = 'round';
+      for (let row = 0; row < 7; row++) for (let i = 0; i < 26; i++) {
+        const n = row * 26 + i;
+        if (row === 6 && i > 15) break;
+        const [x, y] = [30 + i * 57 + 8 * roll(n), 24 + row * 68 + 8 * roll(n + 0.5)];
+        pen.strokeStyle = `rgba(20, 16, 12, ${0.45 + 0.4 * roll(n + 0.3)})`;
+        pen.lineWidth = 3 + 2 * roll(n + 0.8);
+        pen.beginPath();
+        for (let k = 0; k < 4; k++) { pen.moveTo(x + k * 10 + 3 * roll(n + k), y); pen.lineTo(x + k * 10 + 4 * roll(n * 3 + k), y + 40); }
+        if (row < 6 || i < 15) { pen.moveTo(x - 6, y + 32); pen.lineTo(x + 38, y + 8); }
+        pen.stroke();
+      }
+    });
+  }
+
+  // --- Bak speilet ---
+
+  // Den nærmeste fløyen til høyre: pulten med de fire knappene og den store skjermen.
+  makeDesk() {
+    const g = this.wall(this.hidden, WING, -3, -Math.PI / 2);
+    const { redMetal: metal, redDark: dark } = this;
+    const kit = new Kit();
     const lamps = ['#ff3a24', '#ffb02e', '#35e07a', '#3a9cff'].map((c) => look.prop(c, { glow: 0.7, light: RED }));
-    this.screens = monitors();
-    // Skjermveggen.
-    kit.box(dark, [2.9, 1.6, 0.12], [x, 1.62, back + 0.06]);
-    for (const [i, [sx, sy]] of [[-2.05, 1.98], [-2.05, 1.26], [-3.2, 1.98], [-3.2, 1.26], [2.05, 1.98], [2.05, 1.26], [3.2, 1.98], [3.2, 1.26]].entries()) {
-      kit.box(dark, [1.08, 0.68, 0.1], [x + sx, sy, back + 0.05], [0, -Math.sign(sx) * 0.06, 0]);
-      kit.add(this.screens, monitor(0.98, 0.58, [2, 0, 1, 3, 0, 2, 3, 1][i]), [x + sx, sy, back + 0.14], [0, -Math.sign(sx) * 0.06, 0]);
+    kit.box(dark, [1.96, 1.05, 0.1], [0, 1.55, 0.05]);
+    this.main = this.board(g, [1.86, 0.93], [1024, 512], [0, 1.55, 0.11], () => {});
+    for (const s of [-1, 1]) for (const [i, z] of [1.5, 2.75].entries()) for (const y of [0.95, 1.65]) {
+      kit.box(dark, [0.1, 0.66, 1.06], [s * 0.96, y, z]);
+      kit.add(this.screens, monitor(0.98, 0.58, [2, 0, 1, 3, 0, 1, 3, 2][(s > 0) * 4 + i * 2 + (y > 1)]), [s * 0.905, y, z], [0, -s * Math.PI / 2, 0]);
     }
-    this.main = drawing(1024, 512);
-    const main = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.35), new THREE.MeshBasicMaterial({ map: this.main.map }));
-    main.position.set(x, 1.62, back + 0.13);
-    this.hidden.add(main);
-    // Pulten, med skrå plate full av brytere.
     const lean = 0.35;
-    kit.box(metal, [6.4, 0.42, 0.5], [x, 0.21, back + 0.42]);
-    kit.box(dark, [6.5, 0.05, 0.75], [x, 0.52, back + 0.52], [lean, 0, 0]);
-    const onDesk = (dx, along, up = 0.03) => [x + dx, 0.52 - Math.sin(lean) * along + Math.cos(lean) * up, back + 0.52 + Math.cos(lean) * along + Math.sin(lean) * up];
-    for (let i = 0; i < 190; i++) {
-      const dx = -3.1 + 6.2 * roll(i + 0.2);
-      const along = -0.3 + 0.055 * Math.floor(11 * roll(i + 0.7));
-      if (Math.abs(dx) < 0.95 && along > -0.12) continue; // her er de store knappene
+    kit.box(metal, [1.94, 0.42, 0.5], [0, 0.21, 0.42]);
+    kit.box(dark, [1.96, 0.05, 0.75], [0, 0.52, 0.52], [lean, 0, 0]);
+    const onDesk = (x, along, up = 0.03) => [x, 0.52 - Math.sin(lean) * along + Math.cos(lean) * up, 0.52 + Math.cos(lean) * along + Math.sin(lean) * up];
+    for (let i = 0; i < 70; i++) {
       const [w, h] = roll(i + 0.4) < 0.3 ? [0.02, 0.07] : [0.032, 0.02];
-      kit.box(roll(i + 0.9) < 0.45 ? metal : lamps[Math.floor(4 * roll(i))], [w, h, 0.03], onDesk(dx, along, 0.025 + h / 2), [lean, 0, 0]);
+      kit.box(roll(i + 0.9) < 0.45 ? metal : lamps[Math.floor(4 * roll(i))], [w, h, 0.03], onDesk(-0.92 + 1.84 * roll(i + 0.2), -0.32 + 0.055 * Math.floor(4 * roll(i + 0.7)), 0.025 + h / 2), [lean, 0, 0]);
     }
-    // Skapene med lamper langs sidene.
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
-      const at = [x + s * 4.7, 1.1, back + 1.35 + i * 1.02];
-      kit.box(dark, [0.5, 2.2, 0.96], at);
-      kit.add(this.screens, monitor(0.8, 1.9, 4), [at[0] - s * 0.256, at[1], at[2]], [0, -s * Math.PI / 2, 0]);
+    g.add(...kit.meshes());
+    this.buttons = new Buttons(this.game, BUTTONS.map(([colour], i) => {
+      const place = new THREE.Vector3(...onDesk((i - 1.5) * 0.4, 0.02, 0.04));
+      const button = this.button(g, colour, place);
+      button.mesh.rotation.x = lean;
+      return button;
+    }));
+    const strip = this.board(g, [1.6, 0.15], [1024, 96], onDesk(0, 0.2, 0.03), (pen) => {
+      pen.font = '700 34px system-ui, sans-serif';
+      pen.textAlign = 'center';
+      pen.fillStyle = '#e8e2c8';
+      BUTTONS.forEach(([, text], i) => pen.fillText(text, 128 + i * 256, 60));
+    });
+    strip.mesh.rotation.x = lean - Math.PI / 2;
+    this.show = 'KART';
+    this.wait = 0;
+    this.drawMain();
+  }
+
+  button(parent, colour, place) {
+    const material = look.prop(colour, { glow: 0.5, light: RED, shine: 1 });
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.066, 0.05, 24), material);
+    mesh.position.copy(place);
+    parent.add(mesh);
+    return { mesh, material, place, down: 0 };
+  }
+
+  // Den nærmeste fløyen til venstre: skap fulle av lamper, øyne på skjermene, og en stol som er tom. Den snur seg etter deg.
+  makeWatch() {
+    const g = this.wall(this.hidden, -WING, -3, Math.PI / 2);
+    const { redMetal: metal, redDark: dark } = this;
+    const kit = new Kit();
+    for (const s of [-1, 1]) {
+      kit.box(dark, [0.96, 2.2, 0.5], [s * 0.49, 1.1, 0.25]);
+      kit.add(this.screens, monitor(0.8, 1.9, 4), [s * 0.49, 1.1, 0.506]);
+      kit.box(dark, [0.1, 0.66, 1.06], [s * 0.96, 1.4, 2]);
+      kit.add(this.screens, monitor(0.98, 0.58, 1), [s * 0.905, 1.4, 2], [0, -s * Math.PI / 2, 0]);
     }
-    this.hidden.add(...kit.meshes());
-    // Stolen er tom. Den snur seg etter deg.
+    g.add(...kit.meshes());
     const seat = new Kit();
     seat.box(dark, [0.5, 0.08, 0.5], [0, 0.42, 0]);
     seat.box(dark, [0.5, 0.75, 0.08], [0, 0.85, -0.24], [-0.1, 0, 0]);
@@ -358,33 +525,122 @@ export class Lobby {
     seat.add(metal, new THREE.CylinderGeometry(0.26, 0.3, 0.05, 10), [0, 0.03, 0]);
     this.chair = new THREE.Group();
     this.chair.add(...seat.meshes());
-    this.chair.position.set(x + 1.7, 0, back + 1.75);
-    this.hidden.add(this.chair);
-    // De fire store knappene.
-    const label = drawing(1024, 96);
-    label.pen.font = '700 34px system-ui, sans-serif';
-    label.pen.textAlign = 'center';
-    label.pen.fillStyle = '#e8e2c8';
-    this.buttons = new Buttons(this.game, BUTTONS.map(([colour, text], i) => {
-      const place = new THREE.Vector3(...onDesk((i - 1.5) * 0.4, 0.02, 0.04));
-      const material = look.prop(colour, { glow: 0.5, light: RED, shine: 1 });
-      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.066, 0.05, 24), material);
-      mesh.position.copy(place);
-      mesh.rotation.x = lean;
-      this.hidden.add(mesh);
-      label.pen.fillText(text, 128 + i * 256, 60);
-      return { mesh, material, place, down: 0 };
+    this.chair.position.set(0, 0, 1.4);
+    this.chair.rotation.y = Math.PI;
+    this.chairTurn = this.group.rotation.y + g.rotation.y;
+    g.add(this.chair);
+  }
+
+  // Innerst i gangen henger bann-hammeren, med en lapp i en snor.
+  makeHammer() {
+    const g = this.wall(this.hidden, 0, HALLWAY, 0);
+    const kit = new Kit();
+    const steel = look.prop('#9aa3a8', { light: [0.6, 0.3, 0.27], shine: 1.5 });
+    const red = look.prop('#b01c10', { light: [0.7, 0.4, 0.36], shine: 1, glow: 0.12 });
+    const wood = look.prop('#6a4426', { light: [0.6, 0.4, 0.34], shine: 0.3 });
+    kit.box(this.redDark, [1.3, 1.75, 0.06], [0, 1.2, 0.03]);
+    for (const s of [-1, 1]) kit.box(this.redMetal, [0.05, 0.05, 0.3], [s * 0.1, 1.47, 0.18]);
+    kit.box(steel, [0.62, 0.28, 0.28], [0, 1.65, 0.24]);
+    for (const s of [-1, 1]) kit.box(red, [0.09, 0.32, 0.32], [s * 0.3, 1.65, 0.24]);
+    kit.add(wood, new THREE.CylinderGeometry(0.036, 0.044, 0.8, 10), [0, 1.13, 0.24]);
+    kit.add(red, new THREE.CylinderGeometry(0.052, 0.052, 0.26, 10), [0, 0.86, 0.24]);
+    const cord = new THREE.CatmullRomCurve3([[0, 0.74, 0.24], [0.07, 0.68, 0.25], [-0.03, 0.6, 0.25], [0.08, 0.52, 0.25]].map((p) => new THREE.Vector3(...p)));
+    kit.add(wood, new THREE.TubeGeometry(cord, 16, 0.007, 5), [0, 0, 0]);
+    g.add(...kit.meshes());
+    this.board(g, [0.36, 0.18], [256, 128], [0.08, 0.44, 0.26], (pen) => {
+      pen.fillStyle = '#d9cfae';
+      pen.beginPath();
+      pen.roundRect(2, 2, 252, 124, 22);
+      pen.fill();
+      pen.fillStyle = '#a3140a';
+      pen.font = '900 84px system-ui, sans-serif';
+      pen.textAlign = 'center';
+      pen.textBaseline = 'middle';
+      pen.fillText('BAN', 128, 68);
+    });
+  }
+
+  // Den innerste fløyen til høyre: lista over spillerne. Foreløpig er det bare du som er her.
+  makePlayers() {
+    const g = this.wall(this.hidden, WING, -7, -Math.PI / 2);
+    this.board(g, [1.5, 1.9], [768, 973], [0, 1.2, 0.05], (pen, w, h) => {
+      pen.fillStyle = '#04101c';
+      pen.fillRect(0, 0, w, h);
+      pen.strokeStyle = '#3a9cff';
+      pen.lineWidth = 8;
+      pen.strokeRect(12, 12, w - 24, h - 24);
+      pen.fillStyle = '#8cc6ff';
+      pen.textBaseline = 'middle';
+      pen.font = '800 84px ui-monospace, monospace';
+      pen.fillText('SPILLERE', 60, 100);
+      ['DU', 'LEDIG', 'LEDIG', 'LEDIG'].forEach((name, i) => {
+        const y = 250 + i * 160;
+        pen.globalAlpha = i ? 0.35 : 1;
+        pen.lineWidth = 4;
+        pen.strokeRect(50, y - 62, w - 100, 124);
+        pen.font = '700 62px ui-monospace, monospace';
+        pen.fillText(`${i + 1} ${name}`, 80, y + 4);
+      });
+      pen.globalAlpha = 0.8;
+      pen.font = '600 38px ui-monospace, monospace';
+      pen.fillText('VENTER PÅ ANDRE', 60, 898);
+    });
+  }
+
+  // Den innerste fløyen til venstre: tavla med monstrene. Velg ett, og se deg i speilet.
+  makeMonsterBoard() {
+    const { monsters } = this.game;
+    const kinds = [...new Map(monsters.map((m) => [m.kind, m])).values()].slice(0, 4);
+    this.choices = [...kinds, null];
+    const g = this.wall(this.hidden, -WING, -7, Math.PI / 2);
+    const tall = 0.3;
+    const top = 0.45 + this.choices.length * tall;
+    this.monsterBoard = this.board(g, [1.5, top - 0.1], [768, Math.round(512 * (top - 0.1))], [0, (top - 0.1) / 2 + 0.3, 0.05], () => {});
+    const red = '#ff3018';
+    this.masks = new Buttons(this.game, this.choices.map((m, i) => {
+      const button = this.button(g, m ? red : '#46ff8c', new THREE.Vector3(0.58, this.rowHeight(i), 0.08));
+      button.mesh.rotation.x = Math.PI / 2;
+      button.wall = true;
+      return button;
     }));
-    label.map.needsUpdate = true;
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.15), new THREE.MeshBasicMaterial({ map: label.map, transparent: true }));
-    strip.position.set(...onDesk(0, 0.2, 0.03));
-    strip.rotation.x = lean - Math.PI / 2;
-    this.hidden.add(strip);
-    this.back = back;
-    this.show = 'KART';
-    this.wait = 0;
-    this.labels = label.map;
-    this.drawMain();
+    this.drawMonsters();
+  }
+
+  rowHeight(i) { return 0.48 + (this.choices.length - 1 - i) * 0.3; }
+
+  drawMonsters() {
+    const { pen, map } = this.monsterBoard;
+    const { width: w, height: h } = map.image;
+    pen.fillStyle = '#140504';
+    pen.fillRect(0, 0, w, h);
+    pen.strokeStyle = '#ff4a30';
+    pen.lineWidth = 8;
+    pen.strokeRect(12, 12, w - 24, h - 24);
+    pen.fillStyle = '#ff7a62';
+    pen.textBaseline = 'middle';
+    pen.font = '800 64px ui-monospace, monospace';
+    pen.fillText('MONSTRENE', 50, 72);
+    this.choices.forEach((m, i) => {
+      const y = h - (this.rowHeight(i) - 0.3) * 512;
+      const on = this.mirror.mask === m;
+      pen.fillStyle = on ? 'rgba(255, 74, 48, .35)' : 'rgba(255, 74, 48, .08)';
+      pen.fillRect(40, y - 62, 590, 124);
+      pen.fillStyle = on ? '#ffd9d0' : '#ff7a62';
+      pen.font = '700 54px ui-monospace, monospace';
+      pen.fillText(m ? nameOf(m) : 'DEG SELV', 66, y + 4);
+    });
+    map.needsUpdate = true;
+  }
+
+  choose(i) {
+    const { game } = this;
+    const m = this.choices[i];
+    this.masks.list[i].down = 1;
+    this.mirror.mask = m;
+    game.sound.once('knapp');
+    if (m) game.sound.once('hvisking');
+    game.say(m ? 'Se deg i speilet.' : 'Du er deg selv igjen.', 4);
+    this.drawMonsters();
   }
 
   press(i) {
@@ -462,15 +718,6 @@ export class Lobby {
   }
 
   // Klokka over døra viser hvor lenge kraftfeltet holder.
-  makeClock() {
-    this.clock = drawing(512, 128);
-    this.sign = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshBasicMaterial({ map: this.clock.map }));
-    this.sign.position.copy(this.door);
-    this.sign.rotation.y = Math.PI;
-    this.group.add(this.sign);
-    this.tick();
-  }
-
   tick() {
     const { left } = this.quest;
     const s = Math.ceil(left);
@@ -489,24 +736,52 @@ export class Lobby {
     map.needsUpdate = true;
   }
 
+  // Sier noe når du er nær en ting, men ikke om og om igjen.
+  tell(name, near, words, sound) {
+    if (!near || this.time < (this.told[name] ?? 0)) return;
+    this.told[name] = this.time + 45;
+    this.game.say(words, 4);
+    if (sound) this.game.sound.once(sound);
+  }
+
+  // Er spilleren i lobbyen, bak speilet eller ute? Brukes av musikken.
+  where() {
+    const { head } = this.game;
+    if (this.bane.floorAt(Math.floor(head.x / CELL), Math.floor(head.z / CELL)) !== LOBBY) return 'ute';
+    return this.group.worldToLocal(head.clone()).z < 0 ? 'bak' : 'lobby';
+  }
+
   update(delta) {
     const { game } = this;
     this.time += delta;
     this.tick();
     this.group.visible = game.head.distanceTo(this.position) < FAR;
-    if (!this.mirror) return;
+    if (!this.group.visible) return;
+    if (!this.masks && game.monsters?.length) this.makeMonsterBoard();
     this.mirror.watch(delta, game);
-    const { head } = game;
-    this.hidden.visible = head.z < this.mirror.centre.z + 0.1;
-    const inside = head.z < this.mirror.centre.z && head.z > this.back - 0.1 && Math.abs(head.x - this.mirror.centre.x) < 5;
-    const i = inside ? this.buttons.read() : -1;
-    if (i >= 0) this.press(i);
-    this.buttons.spring(delta);
-    for (const b of this.buttons.list) b.material.uniforms.uGlow.value = 0.5 + b.down;
+    const { x, z } = this.group.worldToLocal(game.head.clone());
+    this.hidden.visible = z < 0.1;
+    this.knock = Math.max(0, (this.knock ?? 0) - delta);
+    const wasTold = this.told.cabinet;
+    this.tell('cabinet', this.where() === 'lobby' && Math.hypot(x - 3, z - DEEP) < 1.9, 'Skapet er låst.\nNoe rører seg der inne.', 'banking');
+    if (this.told.cabinet !== wasTold) this.knock = 1.6;
+    this.cabinet.rotation.z = this.knock > 0 ? 0.012 * Math.sin(this.time * 41) * (this.knock % 0.55 > 0.35) : 0;
     this.panic = Math.max(0, this.panic - delta);
     this.screens.uniforms.uPanic.value = Math.min(1, this.panic, (5 - this.panic) * 2);
-    if (!inside) return;
-    const want = Math.atan2(head.x - this.chair.position.x, head.z - this.chair.position.z);
+    if (z > 0 || this.where() !== 'bak') return;
+    const wing = Math.abs(x) < 0.7 ? '' : `${z > -5 ? 'nær' : 'langt'} ${x > 0 ? 'høyre' : 'venstre'}`;
+    for (const [buttons, place, act] of [[this.buttons, 'nær høyre', this.press], [this.masks, 'langt venstre', this.choose]]) {
+      if (!buttons) continue;
+      const i = wing === place ? buttons.read() : -1;
+      if (wing !== place) buttons.clicked = false;
+      if (i >= 0) act.call(this, i);
+      buttons.spring(delta);
+      for (const b of buttons.list) b.material.uniforms.uGlow.value = 0.5 + b.down;
+    }
+    this.tell('hammer', z < HALLWAY + 1.9 && Math.abs(x) < 1, 'Bann-hammeren.\nDen virker når andre kan bli med.');
+    this.tell('players', wing === 'langt høyre', 'Ingen andre er her ennå.\nTror du.');
+    const seat = this.chair.getWorldPosition(new THREE.Vector3());
+    const want = Math.atan2(game.head.x - seat.x, game.head.z - seat.z) - this.chairTurn;
     const off = Math.atan2(Math.sin(want - this.chair.rotation.y), Math.cos(want - this.chair.rotation.y));
     this.chair.rotation.y += off * Math.min(1, delta * 0.6);
     this.wait -= delta;
@@ -516,8 +791,9 @@ export class Lobby {
   }
 
   dispose() {
-    this.mirror?.dispose();
-    this.buttons?.dispose();
-    for (const d of [this.main?.map, this.clock.map, this.labels]) d?.dispose();
+    this.mirror.dispose();
+    this.buttons.dispose();
+    this.masks?.dispose();
+    for (const map of this.boards) map.dispose();
   }
 }

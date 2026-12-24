@@ -728,8 +728,8 @@ export class Game {
         }
       }
       for (const t of this.bane.things) {
-        // Bordet i lobbyen er to meter langt.
-        if (t.type === 'base' && this.bane.floorAt(t.x, t.y) === LOBBY) push((t.x + 0.5) * CELL - 0.55, (t.y + 0.5) * CELL, (t.x + 0.5) * CELL + 0.55, (t.y + 0.5) * CELL, BODY + 0.45);
+        // Bordet i lobbyen er to meter langt, med en krakk på hver side.
+        if (t.type === 'base' && this.bane.floorAt(t.x, t.y) === LOBBY) push((t.x + 0.5) * CELL - 0.3, (t.y + 0.5) * CELL, (t.x + 0.5) * CELL + 0.3, (t.y + 0.5) * CELL, BODY + 0.75);
         if (t.type === 'ild' && Math.abs(t.x - cx) < 2 && Math.abs(t.y - cz) < 2) {
           push((t.x + 0.5) * CELL, (t.y + 0.5) * CELL, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL, BODY + 0.35);
         }
