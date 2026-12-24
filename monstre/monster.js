@@ -19,6 +19,12 @@ export const KINDS = {
   kriger: { health: 3, size: 1.12, head: 0.95, pitch: 0.85, choices: { walk: 1.5, chase: 2.3, reach: 1.1 } },
   // Minibossen i arenaen: et stort monster 2 med blaster. Den er redd kulene sine når de kommer i retur.
   miniboss: { health: 18, size: 1.6, figure: 'sag', pitch: 0.55, saw: true, shoots: true, choices: { walk: 1.3, chase: 1.45, sight: 30, memory: 30, reach: 1.5 } },
+  // Lite og lavt, og det raskeste av dem. Ett slag er nok.
+  kryper: { health: 1, size: 0.85, low: 0.72, head: 1.1, pitch: 1.6, choices: { walk: 1.9, chase: 2.7, hearing: 9, reach: 0.8 } },
+  // Kledd i bein. armour er hvor mange slag panseret tåler før det ryker og du kommer til.
+  hornet: { health: 3, armour: 2, size: 1.2, head: 0.95, pitch: 0.6, choices: { walk: 1.2, chase: 2.0, reach: 1.2 } },
+  // Holder avstand og spytter. Slå spyttet tilbake, eller gå bort til det.
+  spytter: { health: 2, size: 1.0, pitch: 1.15, shoots: true, spits: true, choices: { walk: 1.2, chase: 1.6, sight: 20, reach: 1.0 } },
   kjempe: { health: 6, size: 1.75, head: 0.8, pitch: 0.5, choices: { walk: 1.2, chase: 1.7, sight: 20, memory: 12, reach: 1.6 } },
 };
 const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
@@ -39,6 +45,9 @@ export class Monster {
       const figure = new Figure(file, light, { own: true, wet: 1 });
       figure.spot = this.root.position;
       figure.uniforms.uTorch.value = TORCH;
+      // De som ikke vises, trenger ikke regnes ut.
+      const { updateMatrixWorld } = figure.root;
+      figure.root.updateMatrixWorld = function (force) { if (this.visible) updateMatrixWorld.call(this, force); };
       this.root.add(figure.root);
       return [name, figure];
     }));
@@ -60,9 +69,15 @@ export class Monster {
     for (const f of Object.values(this.figures)) f.root.visible = f === this.figure;
     this.reload = 3;
     this.figure.uniforms.uCut.value = 0;
-    this.health = this.kind.health;
+    this.heal();
     this.harden(this.danger);
     this.shape();
+  }
+
+  heal() {
+    this.health = this.kind.health;
+    this.armour = this.kind.armour ?? 0;
+    for (const m of this.figure.meshes) if (m.name === 'Panser') m.material.visible = this.armour > 0;
   }
 
   // Jo farligere det er her, fra 0 til 1, jo fortere, våknere og mer utholdende er de.
@@ -77,7 +92,22 @@ export class Monster {
   }
 
   // Et slag med sverdet. Svarer ja når det har fått nok.
-  strike(x, z, power, force = 1, dizzy = this.kind.shoots ? 0.45 : 1) {
+  strike(x, z, power, force = 1, dizzy = this.kind.shoots && !this.kind.spits ? 0.45 : 1) {
+    if (this.armour > 0) {
+      // Panseret tar støyten. Et stort skudd sprenger det med en gang.
+      this.armour -= force > 2 ? 9 : force < 1 ? 0.5 : 1;
+      this.shaking = true;
+      this.hunter.knock(x, z, this.armour > 0 ? 0.5 : 1.6);
+      if (this.armour > 0) {
+        this.hunter.stun = Math.max(this.hunter.stun, 0.25);
+        this.onArmour?.(this, false);
+        return false;
+      }
+      for (const m of this.figure.meshes) if (m.name === 'Panser') m.material.visible = false;
+      this.hunter.stun = Math.max(this.hunter.stun, 1.6);
+      this.onArmour?.(this, true);
+      return false;
+    }
     this.health -= (1 + power * 0.5) * force;
     this.hunter.knock(x, z, (1.4 + 0.5 * power) * dizzy);
     this.hunter.stun = Math.max(this.hunter.stun, (0.7 + 0.15 * power) * dizzy);
@@ -101,7 +131,7 @@ export class Monster {
       this.sunk = 1;
       return;
     }
-    const kind = this.figures.sag && Math.random() < 0.25 ? 'sag' : this.danger > 0.85 && Math.random() < 0.35 ? 'kjempe' : this.danger > 0.6 ? 'kriger' : 'vanlig';
+    const kind = this.figures.sag && Math.random() < 0.25 ? 'sag' : this.danger > 0.85 && Math.random() < 0.35 ? 'kjempe' : this.figures.hornet && Math.random() < 0.3 ? 'hornet' : this.danger > 0.6 ? 'kriger' : 'vanlig';
     this.rise(kind, this.hunter.near(eye, 4, 8) ?? this.hunter.lair);
   }
 
@@ -117,7 +147,8 @@ export class Monster {
   }
 
   shape() {
-    this.root.scale.setScalar(this.kind.size);
+    const { size, low = 1 } = this.kind;
+    this.root.scale.set(size, size * low, size);
   }
 
   // Tilbake til plassen sin, med litt fred til spilleren.
@@ -125,7 +156,7 @@ export class Monster {
     this.root.visible = this.hunter.hide(x, z);
     this.sunk = night < 0.5 ? 1 : 0;
     this.away = 0;
-    this.health = this.kind.health;
+    this.heal();
     this.figure.uniforms.uCut.value = 0;
     this.root.rotation.set(0, 0, 0);
     this.shape();

@@ -354,13 +354,15 @@ export class Blaster {
     return charge ? 'stor' : 'skudd';
   }
 
-  send(from, way, mine, speed = mine ? FAST : SLOW, size = mine ? 0.085 : 0.26, heavy = 0) {
+  // who er den som skjøt, og spit er spytt i stedet for plasma.
+  send(from, way, mine, speed = mine ? FAST : SLOW, size = mine ? 0.085 : 0.26, heavy = 0, { who = null, spit = false } = {}) {
     const bolt = this.bolts.find((o) => o.mine === mine && !o.live);
     if (!bolt) return;
-    Object.assign(bolt, { live: true, gone: 0, speed, size, back: false, heavy });
+    Object.assign(bolt, { live: true, gone: 0, speed, size, back: false, heavy, who, spit });
     bolt.at.copy(from);
     bolt.way.copy(way).normalize();
-    const { uTail, uSize } = bolt.mesh.material.uniforms;
+    const { uTail, uSize, uColour } = bolt.mesh.material.uniforms;
+    if (!mine) uColour.value.set(...(spit ? [0.42, 0.62, 0.04] : [1, 0.2, 0.06]));
     bolt.tail = mine ? (heavy ? 1.5 : 0.8) : 0.5;
     uTail.value.copy(bolt.way).multiplyScalar(-0.01);
     uSize.value = size;

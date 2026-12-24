@@ -2,6 +2,7 @@
 // Bare én angriper om gangen, og alltid fra den siden du ser. Kommer noen bakfra, knurrer de og går rundt deg først.
 
 const WAIT = 3.6;        // så langt fra deg går de som venter, i meter
+const SPIT = 6;          // og så langt unna holder den seg som spytter
 const BEHIND = 3.0;      // nærmere enn dette kommer ingen bakfra
 const SIGHT = 1.05;      // så langt til siden regnes som foran deg, i radianer
 const WINDUP = 0.75;     // sekunder fra det løfter armene til det slår
@@ -34,7 +35,7 @@ export class Crowd {
     this.pause -= delta;
     const facing = Math.atan2(look.x, look.z);
     const up = monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0);
-    const ready = (m) => m.hunter.state === 'jager' && m.hunter.stun <= 0 && !(m.rest > 0);
+    const ready = (m) => !m.kind.spits && m.hunter.state === 'jager' && m.hunter.stun <= 0 && !(m.rest > 0);
     const side = (m) => wrap(Math.atan2(m.hunter.x - player.x, m.hunter.z - player.z) - facing);
     const gap = (m) => Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z);
     for (const m of up) m.rest = Math.max(0, (m.rest ?? 0) - delta);
@@ -58,7 +59,8 @@ export class Crowd {
       const away = gap(m);
       const behind = Math.abs(at) > SIGHT + 0.35;
       const turn = m === this.one && this.clock > GROWL;
-      if (turn && !(behind && away < BEHIND + 0.6 && !m.windup)) hunter.ring = null;
+      if (m.kind.spits) this.keepAway(m, at, away, facing, player);
+      else if (turn && !(behind && away < BEHIND + 0.6 && !m.windup)) hunter.ring = null;
       else if (hunter.state === 'jager' && (away < WAIT + 2.5 || turn)) {
         // Et sted foran deg, litt til siden for de andre. Går dit i en bue, aldri tvers over deg.
         const place = (i - (up.length - 1) / 2) * 0.75;
@@ -82,7 +84,7 @@ export class Crowd {
         if (a.hunter.clear(x, z)) { a.hunter.x = x; a.hunter.z = z; }
       }
       // Den som venter, viker når du kommer mot den.
-      if (a !== this.one && a.hunter.ring) {
+      if (a !== this.one && a.hunter.ring && !a.kind.spits) {
         const [dx, dz] = [a.hunter.x - player.x, a.hunter.z - player.z];
         const d = Math.hypot(dx, dz) || 0.01;
         if (d < 1.9) {
@@ -91,6 +93,13 @@ export class Crowd {
         }
       }
     }
+  }
+
+  // Den som spytter, holder seg et stykke unna, foran deg. Den er treg, så du kan ta den igjen.
+  keepAway(m, at, away, facing, player) {
+    if (m.hunter.state !== 'jager' || away > SPIT + 2) { m.hunter.ring = null; return; }
+    const angle = facing + at + clamp(wrap(-at), -0.4, 0.4) * (Math.abs(at) > 0.7 ? 1 : 0);
+    m.hunter.ring = { x: player.x + Math.sin(angle) * SPIT, z: player.z + Math.cos(angle) * SPIT };
   }
 
   // Noen står bak deg. Det hører du, fra riktig side.

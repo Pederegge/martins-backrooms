@@ -19,11 +19,11 @@ import { CASTING } from '../verden/kamp.js';
 import { Crowd } from './flokk.js';
 import { Bears } from './bamser.js';
 
-const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb' };
+const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb' };
 const GIANT = './figurer/romvesen.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
-const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['liten', 'sag', 'vanlig'], romskip: ['sag', 'liten', 'stor'], andre: ['vanlig', 'liten', 'sag'] };
+const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['liten', 'sag', 'vanlig'], romskip: ['sag', 'kryper', 'hornet'], andre: ['vanlig', 'liten', 'sag'] };
 const PLAYER = './figurer/spiller.glb';
 const EEL = './figurer/aal.glb';
 const BEAR = './figurer/bamse.glb';
@@ -117,6 +117,7 @@ export class HuntGame extends Game {
     this.sparks = new Drops(this.scene, 90, [0.75, 0.3, 1], { lit: { value: 1.2 }, size: 0.018 });
     this.heads = [];    // hoder som er hugget av
     this.blood = new Drops(this.scene, 160, [0.26, 0.006, 0.005], { lit: { value: 0.8 }, size: 0.022 });
+    this.splinters = new Drops(this.scene, 70, [0.42, 0.33, 0.22], { lit: { value: 0.8 }, size: 0.045 });
     this.scene.add(this.skills.panel, this.bracelet.root, this.bracelet.loose, this.sword.root);
     this.onState = () => {};
     this.onDeath = () => {};
@@ -137,7 +138,7 @@ export class HuntGame extends Game {
     const kindOf = (t, i) => t.kind ?? cast[i % cast.length];
     const fighting = far || danger >= 0.5 || bane.things.some((t) => t.type === 'sverd');
     // Bare figurene som trengs på dette kartet, blir hentet.
-    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(bane.key === 'arena' ? CASTING : fighting ? ['kriger', 'kjempe', 'sag'] : [])])].filter((k) => FIGURES[k]);
+    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(bane.key === 'arena' ? CASTING : fighting ? ['kriger', 'kjempe', 'sag', 'hornet'] : [])])].filter((k) => FIGURES[k]);
     const eel = Eel.kindFor(bane);
     const bears = Bears.livesOn(bane);
     const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([PLAYER, ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL, bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
@@ -159,6 +160,7 @@ export class HuntGame extends Game {
     // Denne brukes når ingen har satt ut noe monster, og til prank-husene der.
     if (!this.monsters.length && !sea) this.monsters = [make({ unmarked: this.unmarked })];
     while (this.arena && this.monsters.length < MOST) this.monsters.push(make({ danger }));
+    for (const m of this.monsters) m.onArmour = (...how) => this.crack(...how);
     if (this.arena) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
@@ -182,6 +184,7 @@ export class HuntGame extends Game {
     this.endScare();
     for (const h of [...this.heads]) this.drop(h);
     this.blood.clear();
+    this.splinters.clear();
     for (const m of this.monsters) m.dispose();
     this.me?.dispose();
     this.giants?.dispose();
@@ -414,14 +417,31 @@ export class HuntGame extends Game {
       if (this.tremble < 0) { this.tremble = 0.09; this.shudder(0.12 + 0.35 * blaster.charge, 60); }
     }
     this.sparks.fly(delta);
+    this.splinters.fly(delta);
     for (const m of this.monsters) {
       if (!m.kind.shoots || !m.root.visible || m.sunk > 0 || m.away > 0 || m.hunter.stun > 0) continue;
       const gap = Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z);
+      const { spits } = m.kind;
+      // Spytteren venter mens en annen er i ferd med å slå, og mens du er svimmel.
+      if (spits && (this.dazed > 0 || this.monsters.some((o) => o.windup > 0))) continue;
+      const before = m.reload;
       m.reload -= delta;
+      if (spits) {
+        if (before > 0.7 && m.reload <= 0.7) m.voice.once('sug', 1, undefined, 1.5); // den trekker pusten først
+        m.full = THREE.MathUtils.clamp(1 - m.reload / 0.7, 0, 1);
+        if (m.full > 0) m.hunter.turn = Math.atan2(this.head.x - m.hunter.x, this.head.z - m.hunter.z);
+      }
       if (m.reload > 0 || gap < 2.5 || this.bane.wallsBetween(m.hunter.x, m.hunter.z, this.head.x, this.head.z)) continue;
-      m.reload = 2.6;
+      m.reload = spits ? 3.4 + Math.random() * 1.5 : 2.6;
+      if (spits) {
+        m.full = 0;
+        const mouth = (m.figure.bones.Munn ?? m.figure.bones.Hode).getWorldPosition(new THREE.Vector3());
+        blaster.send(mouth, this.head.clone().sub(mouth), false, 4.2, 0.17, 0, { who: m, spit: true });
+        m.voice.once('spytt', 1);
+        continue;
+      }
       const from = (m.figure.bones.HåndL ?? m.figure.bones.Hode).getWorldPosition(new THREE.Vector3());
-      blaster.send(from, this.head.clone().sub(from), false);
+      blaster.send(from, this.head.clone().sub(from), false, undefined, undefined, 0, { who: m });
       m.voice.once('plasma', 1, undefined, 0.55);
     }
     blaster.fly(delta, this.bane, (bolt, from, wall) => this.impact(bolt, from, wall));
@@ -449,7 +469,7 @@ export class HuntGame extends Game {
     } else {
       if (this.sword.swinging && this.sword.distance(at) < 0.4 + bolt.size) {
         // Slått tilbake med sverdet, rett mot den som skjøt.
-        const boss = this.monsters.find((m) => m.kind.shoots && m.away <= 0);
+        const boss = bolt.who?.away <= 0 ? bolt.who : null;
         bolt.back = true;
         bolt.speed = 11;
         if (boss) bolt.way.set(boss.hunter.x, boss.root.position.y + boss.kind.size, boss.hunter.z).sub(at).normalize();
@@ -462,9 +482,9 @@ export class HuntGame extends Game {
       if (passes(from, at, this.head) < 0.3) {
         // Du får støt. Det tar ikke liv, men sverdet og blasteren er døde et lite øyeblikk.
         this.spark(at, 40);
-        this.flat('sjokk', 0.9);
-        this.shudder(1, 400);
-        this.dazed = 1.6;
+        this.flat(bolt.spit ? 'spytt' : 'sjokk', 0.9);
+        this.shudder(1, bolt.spit ? 250 : 400);
+        this.dazed = bolt.spit ? 0.9 : 1.6;
         return true;
       }
     }
@@ -508,6 +528,18 @@ export class HuntGame extends Game {
   }
 
   // Monsteret er slått.
+  // Panseret til hornet får et slag. Når det ryker, spruter det bein til alle kanter.
+  crack(m, gone) {
+    const at = m.root.position.clone().setY(m.root.position.y + 1.1 * m.kind.size);
+    m.voice.once('knas', gone ? 1 : 0.5, undefined, gone ? 0.7 : 1.3);
+    if (gone) m.voice.once('hyl3', 0.6, undefined, 0.6);
+    this.shudder(1, gone ? 220 : 70);
+    this.splinters.burst(gone ? 60 : 12, this.bane.groundAt?.(at.x, at.z) ?? 0, (d) => {
+      d.at.copy(at).add(v.set(Math.random() - 0.5, Math.random() * 0.6 - 0.3, Math.random() - 0.5));
+      d.speed.set(Math.random() - 0.5, 0.3 + 0.7 * Math.random(), Math.random() - 0.5).multiplyScalar(gone ? 5 : 2.5);
+    });
+  }
+
   fell(m, way = null) {
     if (way) this.behead(m, way);
     m.voice.once('hyl3', 0.5);
@@ -861,7 +893,7 @@ export class HuntGame extends Game {
       uFront.value = see ? 1 : 0;
       if (m.hunter.stun > 0 && m.shaking) uAura.value.set(0.015, 0.045, 0.10);
       else if (see) uAura.value.set(0.28, 0.02, 0.02);
-      else uAura.value.set(0, 0, 0);
+      else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
       if (m.hunter.stun <= 0) m.shaking = false;
       if (m.hunter.state === 'jager') near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
       if (!caught) continue;
