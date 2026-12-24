@@ -986,7 +986,7 @@ export class HuntGame extends Game {
     this.me.root.visible = (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands));
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands, big: this.big, swimming: this.swims && !trip && !scare, under: this.under });
     this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands, on: !trip && !scare && ['lobby', 'bak'].includes(this.quest?.lobby?.where()) });
-    this.effects.update(this.light ? 0 : delta, { skills: this.skills, head: this.head, forward: this.forward, floor: this.bane.groundAt?.(this.head.x, this.head.z) ?? 0, inVR: this.inVR, calm: Boolean(scare || trip || this.light) });
+    this.effects.update(this.light ? 0 : delta, { skills: this.skills, head: this.head, forward: this.forward, floor: this.bane.groundAt?.(this.head.x, this.head.z) ?? 0, inVR: this.inVR, plunge: this.plunge, output: this.sound?.master, calm: Boolean(scare || trip || this.light) });
     this.wearBracelet(delta, hands);
     this.showPanel();
     const { dips } = this.me.strokes;

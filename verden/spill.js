@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CELL, LAMP_COLOURS, LOBBY, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
-import { AFLOAT, Arms, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
+import { AFLOAT, Arms, FALLS, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
 import { Water } from './vann.js';
 import { Quest } from './oppdrag.js';
 import { NameTag } from './eier.js';
@@ -838,6 +838,7 @@ export class Game {
       this.low += (lift * 2 * delta) - this.forward.y * move.y * speed * FLYING;
     }
 
+    const before = this.plunge;
     this.held = this.readHands();
     if (still || flying) this.arms.letGo();
     else if (this.inVR) {
@@ -845,7 +846,7 @@ export class Game {
       for (const [side, h] of Object.entries(this.held)) palms[side] = h.position.clone().addScaledVector(h.direction, PALM);
       const pull = this.arms.update(delta, this.bane, {
         palms, eyes: this.camera.position, matrix: this.body.matrixWorld, turn: this.body.rotation.y, head: this.head,
-        look: this.forward, low: this.low, standing: this.standing, surface: swimming ? surface : null, busy: move.lengthSq() > 0,
+        look: this.forward, low: this.low, standing: this.standing, surface: swimming ? surface : null, busy: move.lengthSq() > 0, base: this.baseAt(this.head.x, this.head.z),
         grounded: !swimming && this.low <= this.baseAt(this.head.x, this.head.z) + 0.04,
       });
       this.buzz();
@@ -862,6 +863,7 @@ export class Game {
     this.body.position.z += fixed.z - this.head.z;
     if (flying && !still) this.hover(delta, fixed);
     else if (!still) this.settle(delta, fixed, swimming);
+    this.falls(before, still || flying || swimming);
     this.body.position.y = this.low;
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
@@ -870,6 +872,20 @@ export class Game {
       this.water.feel(delta, this);
       if (!free) this.lookForTrips(fixed.x, fixed.z, flying && this.low > this.baseAt(fixed.x, fixed.z) + 0.3);
     }
+  }
+
+  // Hvor fort du faller, i meter i sekundet. Når det tar slutt, har du landet. Bildet ristes aldri av det.
+  falls(before, calm) {
+    const now = calm ? 0 : this.inVR ? Math.max(0, -this.arms.velocity.y) : this.drop ?? 0;
+    this.plunge = now > 1.5 ? now : 0;
+    if (!calm && before > 3 && now < 1 && !this.arms.climbing) this.landed(before);
+  }
+
+  // Et tungt dunk. Høyden koster ingenting.
+  landed(speed) {
+    const heavy = THREE.MathUtils.clamp((speed - 3) / 7, 0, 1);
+    this.sound?.from('kroppsfall', [this.head.x, this.head.y - 1.1, this.head.z], { level: 0.7 + 1.6 * heavy, rate: 1.05 - 0.25 * heavy, reach: 3 });
+    this.shudder?.(0.45 + 0.55 * heavy, 120 + 200 * heavy);
   }
 
   // Når du flyr, stopper bare gulvet og taket deg.
@@ -889,9 +905,15 @@ export class Game {
     if (!this.inVR) {
       // Hold V inntil en stamme for å klatre.
       const trunk = !swimming && this.keys.has('KeyV') && trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5);
+      const over = this.low - bottom;
+      const falling = !swimming && !trunk && over > (this.drop ? 0 : 0.35); // små kanter og bakker går du mykt ned
+      this.drop = falling ? Math.min(FALLS, (this.drop || 0) + GRAVITY * delta) : 0;
       if (swimming) this.float(delta, at, bottom);
       else if (trunk && !trunk.log) this.low += CLIMB * delta;
-      else this.low += (bottom - this.low) * Math.min(1, delta * 7);
+      else if (falling) {
+        this.low = Math.max(bottom, this.low - this.drop * delta);
+        if (this.low === bottom) this.drop = 0;
+      } else this.low += (bottom - this.low) * Math.min(1, delta * 7);
       // På skjerm dukker du med C og hopper med V. I brillene gjør du det selv.
       this.hop = this.keys.has('KeyV') && !this.hop ? 0.75 : Math.max(0, (this.hop ?? 0) - delta);
       const goal = EYES + (swimming ? 0 : this.hop ? 0.5 * Math.sin((this.hop / 0.75) * Math.PI) : this.keys.has('KeyC') ? -0.35 : 0);
@@ -905,6 +927,7 @@ export class Game {
     if (swimming) this.float(delta, at, bottom);
     else if (this.low <= bottom) {
       this.low += (bottom - this.low) * slow;
+      if (this.arms.velocity.y < -3) this.low = bottom; // lander du, stopper du på bakken og ikke under den
       this.arms.rest();
     }
     const roof = this.bane.headroomAt(at.x, at.z) - 0.15;
