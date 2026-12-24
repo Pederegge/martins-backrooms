@@ -293,16 +293,32 @@ export function swordMesh() {
     for (const m of [-1, 1]) k.add(rim(m, 0.0105, 0.0036), STEEL, { shade: (p) => 0.8 + 0.5 * Math.min(1, Math.max(0, Math.abs(p.x) - WIDE * 0.9) / 0.012) });
   }, [0, 0.35, 0]);
   const chip = part((k) => {
+    // En modul i svart keramikk med stållokk, kjøleribber, gullbein og små komponenter, skrudd fast i en ramme.
+    const octagon = (w, h, cut) => new THREE.Shape([[-w + cut, -h], [w - cut, -h], [w, -h + cut], [w, h - cut], [w - cut, h], [-w + cut, h], [-w, h - cut], [-w, -h + cut]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const block = (w, h, cut, deep, bevel) => new THREE.ExtrudeGeometry(octagon(w - bevel, h - bevel, cut), { depth: deep - 2 * bevel, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, steps: 1 });
     for (const z of [-1, 1]) {
-      k.add(new THREE.BoxGeometry(0.026, 0.040, 0.006), [0.03, 0.09, 0.07], { at: [0, 0.235, z * 0.011] });
-      k.add(new THREE.BoxGeometry(0.014, 0.018, 0.003), DARK, { at: [0, 0.235, z * 0.0152] });
-      for (const m of [-1, 1]) for (let i = 0; i < 5; i++) k.add(new THREE.BoxGeometry(0.008, 0.0032, 0.0022), [1, 0.68, 0.2], { at: [m * 0.0155, 0.220 + i * 0.0075, z * 0.0105] });
+      const turn = [0, z < 0 ? Math.PI : 0, 0];
+      const add = (g, tint, x, y, out) => k.add(g, tint, { at: [z * x, 0.235 + y, z * out], turn });
+      add(block(0.0150, 0.0250, 0.004, 0.0060, 0.0008), [0.030, 0.034, 0.040], 0, 0, 0.0082);
+      add(block(0.0100, 0.0145, 0.002, 0.0030, 0.0006), STEEL, 0, 0.002, 0.0138);
+      add(new THREE.BoxGeometry(0.0125, 0.0125, 0.0008), DARK, 0, 0.002, 0.0166);
+      for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.0190, 0.0009, 0.0030), [0.20, 0.21, 0.22], 0, -0.0215 + i * 0.0022, 0.0150);
+      for (const m of [-1, 1]) {
+        for (let i = 0; i < 11; i++) add(new THREE.BoxGeometry(0.0036, 0.0013, 0.0016), [0.95, 0.62, 0.20], m * 0.0160, -0.0165 + i * 0.0033, 0.0105);
+        for (const y of [-0.0205, 0.0215]) k.add(new THREE.CylinderGeometry(0.0015, 0.0015, 0.0014, 8), STEEL, { at: [m * 0.0115, 0.235 + y, z * 0.0146], turn: [Math.PI / 2, 0, 0] });
+        for (let i = 0; i < 2; i++) add(new THREE.BoxGeometry(0.0022, 0.0014, 0.0012), i ? COPPER : [0.45, 0.42, 0.36], m * (0.0035 + i * 0.0035), 0.0205, 0.0146);
+      }
     }
   }, [0, 0, 0.25]);
   const lights = new Kit();
   for (const z of [-1, 1]) {
-    for (const m of [-1, 1]) lights.add(new THREE.BoxGeometry(0.0022, 0.034, 0.001), [0, 0, 0], { at: [m * 0.0095, 0.235, z * 0.0142] });
-    lights.add(new THREE.BoxGeometry(0.0085, 0.0085, 0.001), [0, 0, 0], { at: [0, 0.235, z * 0.0168] });
+    // Lyset ligger i smale spor: en firkant rundt kjernen, selve kjernen og to baner ned mot kjøleribbene.
+    for (const m of [-1, 1]) {
+      lights.add(new THREE.BoxGeometry(0.0008, 0.0100, 0.0006), [0, 0, 0], { at: [m * 0.0050, 0.237, z * 0.0172] });
+      lights.add(new THREE.BoxGeometry(0.0100, 0.0008, 0.0006), [0, 0, 0], { at: [0, 0.237 + m * 0.0050, z * 0.0172] });
+      lights.add(new THREE.BoxGeometry(0.0007, 0.0300, 0.0005), [0, 0, 0], { at: [m * 0.0122, 0.236, z * 0.0143] });
+    }
+    lights.add(new THREE.BoxGeometry(0.0046, 0.0046, 0.0008), [0, 0, 0], { at: [0, 0.237, z * 0.0173] });
   }
   chip.add(lights.mesh(metal(uniforms, 0.9)));
   part((k) => { // kobberspoler rundt armene på hjaltet og opp langs bladet
