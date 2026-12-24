@@ -9,9 +9,9 @@ import unicodedata
 import bpy
 
 SOURCE, TARGET = (os.path.abspath(p) for p in sys.argv[1:3])
-KNOWN = {'Stå', 'Gå', 'Løp', 'Angrep', 'Svøm'}
-# Det kjempestore romvesenet går ikke, og armen dets beveges av spillet.
-NEEDED = {'romvesen': {'Stå', 'Angrep'}, 'romvesen-arm': set()}.get(os.path.splitext(os.path.basename(TARGET))[0], {'Stå', 'Gå', 'Løp'})
+KNOWN = {'Stå', 'Gå', 'Løp', 'Angrep', 'Svøm', 'Vink', 'Klem', 'Sitt'}
+# Det kjempestore romvesenet går ikke. Armen dets og ålen beveges av spillet.
+NEEDED = {'romvesen': {'Stå', 'Angrep'}, 'romvesen-arm': set(), 'aal': set(), 'bamse': {'Stå', 'Gå', 'Vink', 'Klem', 'Sitt'}}.get(os.path.splitext(os.path.basename(TARGET))[0], {'Stå', 'Gå', 'Løp'})
 TRIANGLES = 20000  # mer enn dette kan bli tungt for Quest 2 sammen med rommet
 
 bpy.ops.wm.open_mainfile(filepath=SOURCE, use_scripts=False)

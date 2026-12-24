@@ -133,8 +133,8 @@ export class Hunter {
   // Hvor høyt figuren skal stå her.
   depth() {
     const wet = this.bane.waterAt(Math.floor(this.x / CELL), Math.floor(this.z / CELL));
-    this.swimming = wet === 2;
-    return (this.bane.groundAt?.(this.x, this.z) ?? 0) + [0, -POOL, FLOAT][wet];
+    this.swimming = wet > 1;
+    return (this.bane.groundAt?.(this.x, this.z) ?? 0) + [0, -POOL, FLOAT, 0, FLOAT][wet];
   }
 
   // Er det plass til kroppen hele veien rett bort til (x, z)?

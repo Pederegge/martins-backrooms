@@ -1,6 +1,7 @@
 """Bygger den blå spilleren til Martin etter tegningene hans, forside og bakside.
 
-Tall for form og plassering er målt på tegningen. Romvesenene har tatt beina hans, så han har to stumper
+Han er en apekatt. Fargene, den grå magen, ørene og halen er fra tegningen. Snuten, pannen, skuldrene og
+hendene er bygget som på en ekte sjimpanse. Romvesenene har tatt beina hans, så han har to stumper
 med metall på og lange armer han drar seg fram med. Til slutt settes han ned på gulvet.
 Kjør: python lag_spiller.py <spiller.blend>
 """
@@ -25,20 +26,45 @@ EYES = 1.19  # øyehøyden. Spillet trenger den for å sette kroppen riktig unde
 LIMBS = {}
 THICK = {}
 for side, m in (('L', 1), ('R', -1)):
-    LIMBS['Arm', side] = [(m * 0.150, 0, 0.955), (m * 0.265, 0.01, 0.700), (m * 0.360, -0.01, 0.440)]
-    THICK['Arm', side] = (0.052, 0.046, 0.033)
+    LIMBS['Arm', side] = [(m * 0.172, 0.005, 0.940), (m * 0.275, 0.01, 0.700), (m * 0.360, -0.01, 0.440)]
+    THICK['Arm', side] = (0.064, 0.056, 0.034)
 TAIL = [(0, 0.13, 0.55), (0.07, 0.27, 0.50), (0.16, 0.33, 0.66), (0.20, 0.36, 0.82), (0.28, 0.38, 0.97)]
 NAMES = {'Arm': ('Overarm', 'Underarm', 'Hånd')}
 
 
+def fingers(side):
+    """Fire lange fingre og en kort tommel, som punkter fra knoken og ut."""
+    m = 1 if side == 'L' else -1
+    x, y, z = LIMBS['Arm', side][2]
+    out = []
+    for dy, long, spread in ((-0.036, 0.92, -0.010), (-0.012, 1.0, -0.003), (0.012, 0.97, 0.004), (0.035, 0.82, 0.012)):
+        out.append([(x + m * 0.012, y + dy, z - 0.066), (x + m * 0.030, y + dy + spread * 0.5, z - 0.066 - 0.040 * long),
+                    (x + m * 0.028, y + dy + spread, z - 0.066 - 0.076 * long), (x + m * 0.014, y + dy + spread, z - 0.066 - 0.104 * long)])
+    out.append([(x - m * 0.002, y - 0.030, z - 0.022), (x - m * 0.012, y - 0.060, z - 0.052), (x - m * 0.012, y - 0.068, z - 0.082)])
+    return out
+
+
 def ends(p, kind, side):
-    """Hender med få, tykke fingre, som på tegningen. De er store, for de skal bære hele kroppen."""
+    """Store hender med lange fingre, for de skal bære hele kroppen."""
     m = 1 if side == 'L' else -1
     x, y, z = LIMBS[kind, side][2]
-    d = ball(p, (x + m * 0.014, y, z - 0.035), (0.031, 0.043, 0.050))
-    for dx, dy in ((0.033, -0.031), (0.040, 0.0), (0.033, 0.031)):
-        d = join(d, tube(p, [(x + m * 0.014, y + dy, z - 0.054), (x + m * dx, y + dy * 1.25, z - 0.122)], (0.017, 0.013)), 0.009)
-    return join(d, tube(p, [(x, y - 0.024, z - 0.024), (x - m * 0.004, y - 0.066, z - 0.066)], (0.016, 0.012)), 0.012)
+    d = ball(p, (x + m * 0.010, y, z - 0.040), (0.024, 0.046, 0.050))
+    for line in fingers(side):
+        d = join(d, tube(p, line, (0.0150, 0.0135, 0.0125, 0.0095) if len(line) == 4 else (0.0165, 0.0140, 0.0105)), 0.006)
+        for q in line[1:-1]:  # knokene
+            d = join(d, ball(p, q, (0.0150, 0.0145, 0.0130)), 0.005)
+    return d
+
+
+def skin(p):
+    """1 der huden er bar: på hendene."""
+    out = np.zeros(len(p), np.float32)
+    for side in 'LR':
+        m = 1 if side == 'L' else -1
+        x, y, z = LIMBS['Arm', side][2]
+        edge = z - 0.030 - 0.022 * (m * (p[:, 0] - x) > 0.004) + 0.022 * (noise(p, 60, 2) - 0.5)
+        out = np.maximum(out, smooth(edge + 0.007, edge - 0.007, p[:, 2]) * (np.abs(p[:, 0] - x) < 0.09))
+    return out
 
 
 def stumps(p):
@@ -57,8 +83,11 @@ def limb(p, kind, side):
 def trunk(p):
     q = p.copy()
     q[:, 1] *= 1.22  # litt flatere enn den er bred
-    body = tube(q, [(0, 0, 0.625), (0, 0, 0.88)], (0.166, 0.148))
-    return join(body, tube(p, [(0, 0, 0.95), (0, 0, 1.03)], (0.075, 0.07)), 0.05)
+    body = tube(q, [(0, 0, 0.625), (0, 0, 0.76), (0, 0.01, 0.89)], (0.166, 0.158, 0.156))
+    for m in (-1, 1):  # brede skuldre og ryggmuskler
+        body = join(body, ball(p, (m * 0.120, 0.012, 0.925), (0.085, 0.080, 0.070)), 0.05)
+        body = join(body, ball(p, (m * 0.070, 0.070, 0.900), (0.080, 0.060, 0.100)), 0.05)
+    return join(body, tube(p, [(0, 0.015, 0.95), (0, 0.005, 1.04)], (0.100, 0.085)), 0.05)
 
 
 def tail(p):
@@ -70,7 +99,10 @@ def body_shape(p):
     d = join(d, stumps(p), 0.03)
     for (kind, side) in LIMBS:
         d = join(d, limb(p, kind, side), 0.035)
-    return d + 0.006 * (noise(p, 45, 2) - 0.5) * (1 - cap(p)) - 0.006 * cap(p)
+    bare = skin(p)
+    tufts = 0.016 * (noise(p, (44, 44, 13), 3) - 0.5) * (1 - bare)
+    wrinkles = 0.0035 * (noise(p, (60, 60, 230), 2) - 0.5) * bare
+    return d + (tufts + wrinkles) * (1 - cap(p)) - 0.006 * cap(p)
 
 
 def ear(p, m):
@@ -79,17 +111,49 @@ def ear(p, m):
     return f.cut(d, ball(q, (m * 0.004, -0.032, 0), (0.055, 0.028, 0.077)), 0.012)
 
 
+def face_parts(p):
+    """Snuten, leppene og nesen, som skal være bar hud."""
+    q = p.copy()
+    d = ball(q, (0, -0.128, 1.088), (0.072, 0.062, 0.050))         # overleppen
+    d = join(d, ball(q, (0, -0.120, 1.052), (0.056, 0.050, 0.030)), 0.018)  # underleppen og haken
+    return join(d, ball(q, (0, -0.146, 1.134), (0.030, 0.024, 0.018)), 0.016)
+
+
+def lips(p):
+    """Hvor langt et punkt er fra streken mellom leppene."""
+    return np.abs(p[:, 2] - (1.064 - 0.5 * p[:, 0] ** 2 / 0.12)) + 9 * ((np.abs(p[:, 0]) > 0.062) | (p[:, 1] > -0.10))
+
+
 def head_shape(p):
-    d = ball(p, (0, 0, 1.155), (0.150, 0.135, 0.142))
+    d = ball(p, (0, 0.010, 1.165), (0.142, 0.140, 0.140))
     for m in (-1, 1):
         d = join(d, ear(p, m), 0.02)
-    d = join(d, ball(p, (0, -0.118, 1.105), (0.050, 0.030, 0.030)), 0.03)  # liten snute
-    mouth = np.minimum(*(np.abs(np.hypot(p[:, 0] - m * 0.013, p[:, 2] - 1.108) - 0.013) + 9 * (p[:, 2] > 1.108) for m in (-1, 1)))
-    d = d + 0.005 * smooth(0.005, 0.001, mouth) * (p[:, 1] < -0.1)
-    return d + 0.005 * (noise(p, 50, 2) - 0.5)
+        d = join(d, ball(p, (m * 0.070, -0.088, 1.120), (0.045, 0.036, 0.042)), 0.03)   # kinn
+    d = join(d, face_parts(p), 0.030)
+    # Kraftig panne over øynene, og øyehuler under.
+    d = join(d, tube(p, [(-0.086, -0.098, 1.222), (-0.045, -0.128, 1.236), (0, -0.128, 1.226), (0.045, -0.128, 1.236), (0.086, -0.098, 1.222)], (0.014, 0.020, 0.016, 0.020, 0.014)), 0.022)
+    for m in (-1, 1):
+        d = f.cut(d, ball(p, (m * 0.047, -0.150, 1.190), (0.030, 0.034, 0.021)), 0.012)
+        d = f.cut(d, ball(p, (m * 0.013, -0.172, 1.129), (0.0065, 0.010, 0.0055)), 0.004)
+    d = d + 0.008 * smooth(0.0060, 0.0010, lips(p))
+    bare = face(p)
+    folds = 0.0035 * (noise(p, (50, 50, 190), 2) - 0.5) + 0.0025 * (noise(p, 170, 2) - 0.5)
+    return d + folds * bare + 0.014 * (noise(p, (46, 46, 20), 3) - 0.5) * (1 - bare)
 
 
-def fur(p, dark, light, way=(70, 70, 9)):
+def face(p):
+    r = np.hypot(p[:, 0] / 0.108, (p[:, 2] - 1.145) / 0.108) + 0.16 * (noise(p, 50, 2) - 0.5)
+    return smooth(1.04, 0.94, r) * (p[:, 1] < -0.03)
+
+
+def hide(p, tint=(0.40, 0.39, 0.40)):
+    """Mørk, litt skinnende hud med rynker og flekker."""
+    c = f.mix(vec(*tint) * 0.55, vec(*tint) * 1.15, noise(p, 26, 3))
+    c = f.mix(c, vec(*tint) * 0.45, 0.55 * smooth(0.58, 0.72, noise(p, (55, 55, 200), 2)))
+    return c
+
+
+def fur(p, dark, light, way=(60, 60, 11)):
     hair = noise(p, way, 3)
     fine = noise(p + 5, (190, 190, 24), 2)
     return f.mix(vec(*dark), vec(*light), smooth(0.25, 0.75, 0.6 * hair + 0.4 * fine))
@@ -103,13 +167,14 @@ def panel(p):
     return smooth(0.004, -0.006, d) * (p[:, 1] < -0.03)
 
 
-BLUE = ((0.10, 0.36, 0.68), (0.38, 0.70, 0.98))
+BLUE = ((0.035, 0.17, 0.42), (0.26, 0.58, 0.92))
 GREY = ((0.42, 0.42, 0.43), (0.70, 0.70, 0.69))
 
 
 def body_colour(p, n, open_):
     c = fur(p, *BLUE)
     c = f.mix(c, fur(p, *GREY), panel(p) * (trunk(p) < 0.02))
+    c = f.mix(c, hide(p), skin(p))
     # Metallet romvesenene har satt på, med en ring som lyser svakt grønt.
     worn = noise(p, 60, 3)
     metal = f.mix(vec(0.20, 0.22, 0.23), vec(0.46, 0.48, 0.48), worn)
@@ -121,15 +186,15 @@ def body_colour(p, n, open_):
 def head_colour(p, n, open_):
     c = fur(p, *BLUE)
     grey = fur(p, *GREY)
-    face = np.hypot(p[:, 0] / 0.118, (p[:, 2] - 1.150) / 0.112) + 0.10 * (noise(p, 60, 2) - 0.5)
-    c = f.mix(c, grey, smooth(1.03, 0.95, face) * (p[:, 1] < -0.03))
+    c = f.mix(c, hide(p, (0.56, 0.54, 0.53)), face(p))
+    c = f.mix(c, vec(0.17, 0.15, 0.16), 0.75 * smooth(0.010, 0.002, lips(p)))
     for m in (-1, 1):
         inner = np.hypot((p[:, 0] - m * 0.189) / 0.055, (p[:, 2] - 1.165) / 0.077)
-        c = f.mix(c, grey * 0.9, smooth(1.0, 0.85, inner) * (p[:, 1] < 0.012))
-        nose = np.hypot((p[:, 0] - m * 0.011) / 0.005, (p[:, 2] - 1.122) / 0.004)
-        c = f.mix(c, vec(0.08, 0.07, 0.07), 0.8 * smooth(1.2, 0.8, nose) * (p[:, 1] < -0.1))
-        line = np.abs(np.hypot(p[:, 0] - m * 0.013, p[:, 2] - 1.108) - 0.013) + 9 * (p[:, 2] > 1.108)
-        c = f.mix(c, vec(0.10, 0.09, 0.09), 0.8 * smooth(0.0045, 0.0015, line) * (p[:, 1] < -0.1))
+        c = f.mix(c, f.mix(grey * 0.8, hide(p), 0.6), smooth(1.0, 0.85, inner) * (p[:, 1] < 0.012))
+        socket = np.hypot((p[:, 0] - m * 0.047) / 0.040, (p[:, 2] - 1.190) / 0.032)
+        c = f.mix(c, vec(0.13, 0.11, 0.12), 0.75 * smooth(1.15, 0.6, socket) * (p[:, 1] < -0.08))
+        nose = np.hypot((p[:, 0] - m * 0.013) / 0.008, (p[:, 2] - 1.129) / 0.0065)
+        c = f.mix(c, vec(0.05, 0.04, 0.04), 0.9 * smooth(1.2, 0.7, nose) * (p[:, 1] < -0.13))
     return c * (open_ ** 0.6 * (0.86 + 0.14 * n[:, 2]))[:, None]
 
 
@@ -186,13 +251,13 @@ def hair(body, shape, count, keep, longest):
     root, spot = root[ok], spot[ok]
     n = f.normals_of(shape, root)
     down = vec(0, 0, -1) - n * (n @ vec(0, 0, -1))[:, None]
-    lean = n * 0.55 + down * 0.9 + 0.35 * rng.normal(size=n.shape)
+    lean = n * 0.30 + down * 1.0 + 0.22 * rng.normal(size=n.shape)
     lean /= np.linalg.norm(lean, axis=1, keepdims=True)
     side = np.cross(lean, n)
     side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-6)
     size = longest * rng.uniform(0.5, 1, (len(root), 1))
     root = root - n * 0.003
-    points = np.stack([root - side * 0.0022, root + side * 0.0022, root + lean * size], 1).reshape(-1, 3).astype(np.float32)
+    points = np.stack([root - side * 0.0024, root + side * 0.0024, root + lean * size], 1).reshape(-1, 3).astype(np.float32)
     faces = np.arange(len(points)).reshape(-1, 3)
     return points, faces, np.repeat(spot, 3, 0), np.repeat(root, 3, 0).astype(np.float32), np.repeat(n, 3, 0)
 
@@ -203,7 +268,7 @@ def furry(name, shape, colour, low, high, step, triangles, size, hairs, keep):
     image = f.picture(f'Pels {name}', f.paint(body, size, shape, colour))
     look = f.material(f'Pels {name}', image=image, rough=0.9)
     body.data.materials.append(look)
-    points, faces, spots, roots, normals = hair(body, shape, hairs, keep, 0.018)
+    points, faces, spots, roots, normals = hair(body, shape, hairs, keep, 0.030)
     mesh = bpy.data.meshes.new('Hår')
     mesh.from_pydata(points.tolist(), [], faces.tolist())
     mesh.uv_layers.new(name=body.data.uv_layers.active.name).data.foreach_set('uv', spots.ravel())
@@ -217,24 +282,22 @@ def furry(name, shape, colour, low, high, step, triangles, size, hairs, keep):
 
 
 def eyes():
-    """Store blanke øyne med to lysflekker, som på tegningen."""
+    """Levende øyne: to kuler med brun iris, mørk pupill og øyelokk som ligger tett rundt."""
     points, faces, spots = [], [], []
-
-    def disc(cx, cz, rx, rz, out, colour):
-        first = len(points)
-        points.append((cx, out - 0.012, cz))
-        for i in range(24):
-            a = i / 24 * 2 * pi
-            points.append((cx + cos(a) * rx, out, cz + sin(a) * rz))
-        faces.extend((first, first + 1 + i, first + 1 + (i + 1) % 24) for i in range(24))
-        spots.extend([colour] * 25)
-
+    rings, around = 12, 20
     for m in (-1, 1):
-        x = m * 0.052
-        disc(x, 1.183, 0.037, 0.043, -0.119, (0.72, 0.72, 0.72))
-        disc(x - 0.002, 1.182, 0.029, 0.036, -0.124, (0.02, 0.02, 0.025))
-        disc(x + 0.008, 1.194, 0.012, 0.015, -0.131, (0.97, 0.97, 0.97))
-        disc(x + 0.004, 1.163, 0.006, 0.006, -0.131, (0.80, 0.80, 0.80))
+        first = len(points)
+        middle = Vector((m * 0.047, -0.103, 1.190))
+        for i in range(rings + 1):
+            t = i / rings * pi * 0.55
+            for k in range(around):
+                a = k / around * 2 * pi
+                points.append((middle.x + 0.027 * sin(t) * cos(a), middle.y - 0.027 * cos(t), middle.z + 0.027 * sin(t) * sin(a)))
+                spots.append((0.015, 0.012, 0.012) if i <= 2 else (0.36, 0.17, 0.05) if i == 3 else (0.24, 0.10, 0.03) if i <= 5 else (0.10, 0.05, 0.03) if i == 6 else (0.20, 0.13, 0.10))
+        for i in range(rings):
+            for k in range(around):
+                a, b = first + i * around + k, first + i * around + (k + 1) % around
+                faces += [(a, a + around, b), (b, a + around, b + around)]
     return np.array(points), np.array(faces), np.array(spots)
 
 
@@ -328,15 +391,15 @@ def main():
     rig = skeleton()
     rig.show_in_front = False
 
-    body, strands, roots = furry('Kropp', body_shape, body_colour, (-0.46, -0.22, -0.02), (0.46, 0.46, 1.06), 0.0075, 8000, 1024, 2600,
-                                 lambda p: (panel(p) < 0.5) & (p[:, 2] > 0.09) & ~((np.abs(p[:, 0]) > 0.29) & (p[:, 2] < 0.53)))
+    body, strands, roots = furry('Kropp', body_shape, body_colour, (-0.46, -0.22, -0.02), (0.46, 0.46, 1.06), 0.0065, 8000, 1024, 3200,
+                                 lambda p: (panel(p) < 0.5) & (p[:, 2] > 0.09) & (skin(p) < 0.4) & ~((np.abs(p[:, 0]) > 0.29) & (p[:, 2] < 0.44)))
     f.bind(body, rig, body_weights(f.points_of(body.data)))
     f.bind(strands, rig, body_weights(roots))
 
     def outside_face(p):
-        return (np.hypot(p[:, 0] / 0.125, (p[:, 2] - 1.150) / 0.12) > 1) | (p[:, 1] > -0.03)
+        return (face(p) < 0.3) & (np.hypot((np.abs(p[:, 0]) - 0.189) / 0.058, (p[:, 2] - 1.165) / 0.08) > 1)
 
-    head, strands, roots = furry('Hodet', head_shape, head_colour, (-0.28, -0.20, 0.98), (0.28, 0.18, 1.34), 0.006, 4500, 1024, 1100, outside_face)
+    head, strands, roots = furry('Hodet', head_shape, head_colour, (-0.28, -0.24, 0.98), (0.28, 0.18, 1.34), 0.005, 5000, 1024, 1300, outside_face)
     points, faces, colours = eyes()
     look = f.make_mesh('Hodet øyne', points, faces)
     rgba = np.ones((len(points), 4), np.float32)
