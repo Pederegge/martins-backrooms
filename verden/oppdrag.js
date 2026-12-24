@@ -4,6 +4,7 @@ import { CELL, HEIGHT, cellIndex } from './bane.js';
 import { panes } from './ute.js';
 import * as look from './flater.js';
 import { Finale } from './flukt.js';
+import { podModel } from './skip.js';
 import { Fight } from './kamp.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 
@@ -262,23 +263,8 @@ export class Quest {
   // --- Nødpoden ---
 
   makePod(position) {
-    const light = [0.45, 0.6, 0.52];
-    const pod = new THREE.Group();
-    const add = (geometry, material, x, y, z) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); pod.add(m); return m; };
-    const hull = look.prop('#93a19c', { light, shine: 1 });
-    const dark = look.prop('#2c3634', { light });
-    const body = add(new THREE.SphereGeometry(0.92, 24, 16), hull, 0, 1.15, 0);
-    body.scale.set(1, 1.18, 1);
-    for (const y of [0.55, 1.15, 1.75]) {
-      const ring = add(new THREE.TorusGeometry(Math.sqrt(Math.max(0.05, 0.86 - ((y - 1.15) / 1.18) ** 2)), 0.035, 6, 32), dark, 0, y, 0);
-      ring.rotation.x = Math.PI / 2;
-    }
-    for (const a of [0.8, 2.4, 3.9, 5.5]) add(new THREE.CylinderGeometry(0.05, 0.09, 0.7, 6), dark, Math.cos(a) * 0.75, 0.3, Math.sin(a) * 0.75);
     this.podLight = look.prop('#ff3a2a', { glow: 1.2 });
-    const hatch = add(new THREE.TorusGeometry(0.42, 0.045, 8, 28), this.podLight, 0.86, 1.15, 0);
-    hatch.rotation.y = Math.PI / 2;
-    const window_ = add(new THREE.CircleGeometry(0.4, 28), look.prop('#07130f', { light, shine: 2 }), 0.9, 1.15, 0);
-    window_.rotation.y = Math.PI / 2;
+    const pod = podModel(this.podLight);
     pod.position.copy(position);
     this.pod = pod;
     this.group.add(pod);
@@ -457,7 +443,7 @@ export class Quest {
       }
     }
     if (this.table && this.carried.size && near(this.table.position.clone().setY(game.head.y), TABLE, 0.6)) this.assemble();
-    if (this.pod && near(this.pod.position.clone().setY(game.head.y), 1.7, 1.1)) this.board();
+    if (this.pod && near(this.pod.position.clone().setY(game.head.y), 2.2, 1.1)) this.board();
   }
 
   assemble() {

@@ -126,8 +126,10 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       ${FINISH}
       void main() {
         vec3 c = texture2D(uMap, vUv).rgb;
-        #ifdef LIT // grønne lysstriper i bildet lyser av seg selv
-          vec3 strip = c * uLit * smoothstep(0.2, 0.45, c.g - max(c.r, c.b)) * (0.75 + 0.25 * sin(uTime * 0.9 + vWorld.x * 0.4 + vWorld.z * 0.4));
+        #ifdef LIT // de sterke fargene i bildet lyser av seg selv, og lyset løper som pulser gjennom skipet
+          float vivid = smoothstep(0.22, 0.5, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)));
+          float beat = fract((vWorld.x + vWorld.z * 0.7 + vWorld.y * 0.5) * 0.09 - uTime * 0.16);
+          vec3 strip = c * uLit * vivid * (0.4 + 1.5 * pow(beat, 6.0));
         #endif
         #ifdef TRIM
           float board = 1.0 - smoothstep(0.094, 0.1, vWorld.y);
@@ -618,4 +620,21 @@ export function tufts() {
         #include <colorspace_fragment>
       }`,
   });
+}
+
+// Slår sammen mange små former til én, så de tegnes i én omgang.
+export function join(list) {
+  const out = new THREE.BufferGeometry();
+  const arrays = { position: [], normal: [], uv: [] };
+  const index = [];
+  let first = 0;
+  for (const g of list) {
+    for (const name of Object.keys(arrays)) arrays[name].push(...g.attributes[name].array);
+    index.push(...[...g.index.array].map((i) => i + first));
+    first += g.attributes.position.count;
+    g.dispose();
+  }
+  for (const [name, data] of Object.entries(arrays)) out.setAttribute(name, new THREE.Float32BufferAttribute(data, name === 'uv' ? 2 : 3));
+  out.setIndex(index);
+  return out;
 }

@@ -158,7 +158,7 @@ export class Arena {
       const [f, g] = [ring(-0.12)[i], ring(-0.12)[(i + 1) % 8]];
       for (const t of [0.27, 0.73]) push(cloth, new THREE.PlaneGeometry(1, 2.3, 1, 1), at(f[0] + (g[0] - f[0]) * t, 1.95, f[1] + (g[1] - f[1]) * t, inward));
     }
-    meshes.push(new THREE.Mesh(join(arches), black), new THREE.Mesh(join(cloth), banner()));
+    meshes.push(new THREE.Mesh(look.join(arches), black), new THREE.Mesh(look.join(cloth), banner()));
 
     // Søylene med ildfat.
     const pillars = [];
@@ -170,7 +170,7 @@ export class Arena {
       push(irons, new THREE.CylinderGeometry(0.5, 0.2, 0.35, 10), at(b.x, b.y - 0.18, b.z, inward));
       flames.push({ place: [b.x, b.y + 0.55, b.z, roll(b.x)], size: [1.35, 1.7] });
     }
-    meshes.push(new THREE.Mesh(join(pillars), look.prop('#8d7a5c', { light: [0.42, 0.3, 0.2], shine: 0.1 })), new THREE.Mesh(join(irons), look.prop('#2a2522', { light: [0.8, 0.45, 0.2], shine: 0.6 })));
+    meshes.push(new THREE.Mesh(look.join(pillars), look.prop('#8d7a5c', { light: [0.42, 0.3, 0.2], shine: 0.1 })), new THREE.Mesh(look.join(irons), look.prop('#2a2522', { light: [0.8, 0.45, 0.2], shine: 0.6 })));
 
     // Steinen sverdet står i, midt i vannet.
     const rock = new THREE.DodecahedronGeometry(0.62, 1);
@@ -244,21 +244,4 @@ function banner() {
         #include <colorspace_fragment>
       }`,
   });
-}
-
-// Slår sammen mange små former til én, så de tegnes i én omgang.
-function join(list) {
-  const out = new THREE.BufferGeometry();
-  const arrays = { position: [], normal: [], uv: [] };
-  const index = [];
-  let first = 0;
-  for (const g of list) {
-    for (const name of Object.keys(arrays)) arrays[name].push(...g.attributes[name].array);
-    index.push(...[...g.index.array].map((i) => i + first));
-    first += g.attributes.position.count;
-    g.dispose();
-  }
-  for (const [name, data] of Object.entries(arrays)) out.setAttribute(name, new THREE.Float32BufferAttribute(data, name === 'uv' ? 2 : 3));
-  out.setIndex(index);
-  return out;
 }

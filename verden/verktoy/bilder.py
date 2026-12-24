@@ -94,31 +94,87 @@ rust('metall-vegg')
 
 # --- Romskipet, gresset og husene ---
 
-def panels(name, base, lights, rows, cols, organic):
-    """Mørkt metall i felt. lights er høydene (0 til 1) der det går grønne lysstriper."""
-    s_y, s_x = SIZE / rows, SIZE / cols
-    row = np.floor(y / s_y)
-    shifted = (x + (row % 2) * s_x / 2) % SIZE
-    edge = np.minimum(np.minimum(shifted % s_x, s_x - shifted % s_x), np.minimum(y % s_y, s_y - y % s_y))
-    height = np.clip((edge - 3) / 9, 0, 1)
-    # Årer som buler ut av metallet, som om skipet er levende.
-    veins = np.exp(-(noise(38) / 0.09) ** 2) * organic
-    shade = relief(gaussian_filter(height * 2 + veins * 3, 1.5, mode='wrap'), 0.4) * (1 + 0.07 * noise(40) + 0.03 * noise(1.5))
-    shade *= 1 - 0.55 * np.exp(-(edge / 4) ** 2)
-    col = np.floor(shifted / s_x)
-    shade *= 1 + 0.12 * np.sin(row * 12.9 + col * 78.2)
-    for px, py in [(0.12, 0.12), (0.88, 0.12), (0.12, 0.88), (0.88, 0.88)]:
-        r = np.hypot((shifted % s_x) - px * s_x, (y % s_y) - py * s_y)
-        shade *= 1 - 0.5 * np.clip((7 - r) / 2, 0, 1)
-    rgb = np.array(base, np.float32) * shade[..., None]
-    slime = np.clip(noise(50) * 0.7 + noise(9) * 0.2 - 0.7, 0, 1)[..., None]
-    rgb = rgb * (1 - 0.5 * slime) + np.array([38, 62, 30], np.float32) * slime * 0.6
-    for h in lights:
-        d = np.abs(y - h * SIZE)
-        gap = np.minimum(x % 256, 256 - x % 256)
-        strip = np.clip((9 - d) / 2, 0, 1) * np.clip((gap - 14) / 3, 0, 1)
-        rgb = rgb * (1 - strip[..., None]) + np.array([60, 255, 130], np.float32) * strip[..., None]
+def cells(count, seed):
+    """Runde, organiske plater. Svarer med avstanden til nærmeste skjøt og nummeret på plata."""
+    r = np.random.default_rng(seed)
+    points = r.uniform(0, SIZE, (count, 2))
+    best = np.full((SIZE, SIZE), 1e9, np.float32)
+    second = best.copy()
+    who = np.zeros((SIZE, SIZE), np.int32)
+    wx, wy = x + 16 * noise(60), y + 16 * noise(60)
+    for i, (px, py) in enumerate(points):
+        dx = np.abs((wx - px + SIZE / 2) % SIZE - SIZE / 2)
+        dy = np.abs((wy - py + SIZE / 2) % SIZE - SIZE / 2)
+        d = np.hypot(dx, dy * 1.35)
+        closer = d < best
+        second = np.where(closer, best, np.minimum(second, d))
+        who = np.where(closer, i, who)
+        best = np.minimum(best, d)
+    return second - best, who
+
+
+def glow(rgb, mask, colour):
+    return rgb * (1 - mask[..., None]) + np.array(colour, np.float32) * mask[..., None]
+
+
+CYAN, VIOLET = [20, 240, 215], [190, 40, 255]
+
+
+def alien_wall(name):
+    edge, who = cells(26, 4)
+    v = 1 - y / SIZE  # 0 nederst, 1 øverst
+    plates = np.clip(edge / 26, 0, 1) ** 0.5
+    # Et belte med rør nederst og et i midten.
+    pipes = np.zeros((SIZE, SIZE), np.float32)
+    belt = np.zeros((SIZE, SIZE), np.float32)
+    for low, high, n in [(0.04, 0.2, 4), (0.56, 0.66, 3)]:
+        t = (v - low) / (high - low)
+        inside = (t > 0) & (t < 1)
+        belt = np.where(inside, 1, belt)
+        ring = 1 - 0.3 * (np.abs((x % 64) - 32) < 5)
+        pipes = np.where(inside, np.sqrt(np.clip(1 - ((t * n) % 1 * 2 - 1) ** 2, 0, 1)) * ring, pipes)
+    height = np.where(belt > 0, 0.4 + 1.6 * pipes, 2.2 * plates + 0.25 * np.sin(edge / 5) * (edge > 40)) + 0.2 * noise(5)
+    shade = relief(gaussian_filter(height, 1.6, mode='wrap'), 0.55) * (1 + 0.05 * noise(40)) * (0.55 + 0.45 * np.where(belt > 0, pipes, plates))
+    shade *= 1 + 0.13 * np.sin(who * 12.9)
+    rgb = np.array([66, 74, 90], np.float32) * shade[..., None]
+    rgb *= 1 + np.where(belt > 0, 0.25, 0)[..., None] * np.array([0.3, -0.1, -0.4], np.float32)
+    seam = np.clip((4.5 - edge) / 2, 0, 1) * (belt == 0) * (np.sin(who * 5.1) > 0.35)
+    rgb = glow(rgb, seam.astype(np.float32), CYAN)
+    # Skrift ingen av oss kan lese.
+    signs = np.zeros((SIZE, SIZE), np.uint8)
+    r = np.random.default_rng(9)
+    for i in range(16):
+        c = (32 + i * 64, int(SIZE * (1 - 0.735)))
+        a = int(r.integers(0, 360))
+        cv2.ellipse(signs, c, (19, 19), a, 0, int(r.integers(120, 300)), 255, 5, cv2.LINE_AA)
+        if r.random() < .7: cv2.circle(signs, (c[0] + int(r.integers(-8, 9)), c[1] + int(r.integers(-8, 9))), 5, 255, -1, cv2.LINE_AA)
+        if r.random() < .6: cv2.line(signs, (c[0], c[1] - 30), (c[0] + int(r.integers(-16, 17)), c[1] + 30), 255, 4, cv2.LINE_AA)
+    rgb = glow(rgb * (1 - 0.6 * (np.abs(v - 0.735) < 0.045))[..., None], signs.astype(np.float32) / 255, VIOLET)
     save(name, rgb)
+
+
+def alien_floor(name):
+    """Sekskantede plater med lysende årer i noen av skjøtene."""
+    cols, rows = 6, 6
+    w, h = SIZE / cols, SIZE / rows
+    best = np.full((SIZE, SIZE), 1e9, np.float32)
+    second = best.copy()
+    who = np.zeros((SIZE, SIZE), np.int32)
+    for j in range(-1, rows + 1):
+        for i in range(-1, cols + 1):
+            d = np.hypot(x - (i + 0.5 * (j % 2)) * w, (y - j * h) * 1.0)
+            closer = d < best
+            second = np.where(closer, best, np.minimum(second, d))
+            who = np.where(closer, (j % rows) * cols + i % cols, who)
+            best = np.minimum(best, d)
+    edge = second - best
+    height = np.clip(edge / 14, 0, 1) * 2 + 0.7 * (np.abs(edge - 60) < 6) + 0.25 * noise(4)
+    shade = relief(gaussian_filter(height, 1.5, mode='wrap'), 0.4) * (1 + 0.16 * np.sin(who * 7.7) + 0.05 * noise(30)) * (0.6 + 0.4 * np.clip(edge / 20, 0, 1))
+    grate = (np.sin(who * 3.3) > 0.75) & (edge > 66)
+    shade = np.where(grate, shade * (0.35 + 0.65 * ((x + y) % 24 > 9)), shade)
+    rgb = np.array([58, 64, 78], np.float32) * shade[..., None]
+    seam = np.clip((4 - edge) / 2, 0, 1) * (np.sin(who * 9.1) > 0.45)
+    save(name, glow(rgb, seam.astype(np.float32), CYAN))
 
 
 def grass(name):
@@ -185,8 +241,8 @@ def blocks(name, colour, rows=4, cols=3):
 
 sand('sand')
 blocks('stein-vegg', [138, 122, 98])
-panels('romskip-vegg', [74, 88, 90], [0.27], 3, 2, 1)
-panels('romskip-gulv', [58, 66, 70], [], 4, 4, 0.4)
+alien_wall('romskip-vegg')
+alien_floor('romskip-gulv')
 grass('gress')
 siding('hus-utside', [150, 146, 128])
 boards('hus-inne', [128, 98, 72])
