@@ -34,7 +34,7 @@ const tools = (bane) => ({
     put('bit', 15, 28);
     put('bit', 20, 22);
     // Hemmelige rom bak vegger med feil tekstur.
-    room(11, 4, 3, 2, 1); room(10, 5, 1, 2, 1); across(10, 7, 1, 2);
+    room(11, 4, 3, 2, 1); room(11, 6, 1, 2, 1); across(11, 8, 1, 2); down(11, 4, 4);
     put('evne', 13, 4); put('lampe', 12, 4, { colour: 'gronn', mode: 'flimrer' }); put('oyne', 11, 5);
     room(24, 29, 3, 2, 4); across(25, 29, 1, 2);
     put('evne', 26, 30); put('lampe', 24, 30, { colour: 'gronn', mode: 'flimrer' });
@@ -50,15 +50,15 @@ const tools = (bane) => ({
     Object.assign(bane.settings, { darkness: 0.6, fog: 0.33, music: 'morke', surprises: 2 });
   }
   if (!bane.things.some((t) => t.type === 'speil')) {
-    // Lobbyen rundt bordet, med kontrollrommet bak speilet. Døra ut er i ruta sør for start.
-    room(4, 3, 5, 5, LOBBY); room(4, 0, 5, 3, LOBBY);
-    across(4, 3, 5); across(6, 3, 1, 2); across(5, 8, 4); across(6, 8, 1, 0);
-    bane.things.find((t) => t.type === 'base').y = 5;
-    Object.assign(bane.things.find((t) => t.type === 'start'), { x: 6, y: 7, turn: 0 });
-    put('speil', 6, 3);
-    put('lampe', 5, 4, { colour: 'varm', mode: 'lyser' }); put('lampe', 7, 6, { colour: 'varm', mode: 'lyser' });
-    put('lampe', 5, 6, { colour: 'hvit', mode: 'lyser' }); put('lampe', 7, 4, { colour: 'hvit', mode: 'lyser' });
-    put('lampe', 6, 1, { colour: 'rod', mode: 'lyser' });
+    // Lobbyen etter tegningen til Martin, lagt på siden så den får plass. Det som er opp på arket, er mot vest her.
+    // Døra ut er til venstre for speilet. Bak speilet er en gang med to fløyer på hver side.
+    room(5, 4, 6, 4, LOBBY); room(0, 6, 5, 1, LOBBY);
+    for (const x of [1, 3]) { room(x, 4, 1, 2, LOBBY); room(x, 7, 1, 2, LOBBY); }
+    across(3, 9, 1); down(5, 4, 4); down(5, 6, 1, 2); across(5, 8, 6); across(5, 8, 1, 0);
+    Object.assign(bane.things.find((t) => t.type === 'base'), { x: 7, y: 6 });
+    Object.assign(bane.things.find((t) => t.type === 'start'), { x: 9, y: 6, turn: 3 });
+    put('speil', 5, 6, { turn: 3 });
+    for (const [x, y, colour] of [[6, 5, 'hvit'], [7, 6, 'varm'], [9, 5, 'varm'], [10, 7, 'hvit'], [0, 6, 'rod'], [2, 6, 'rod'], [3, 8, 'rod'], [1, 8, 'gronn'], [1, 4, 'bla'], [3, 4, 'rod']]) put('lampe', x, y, { colour, mode: 'lyser' });
   }
   save('martins-kart', bane);
 }

@@ -55,6 +55,7 @@ export class Score {
       this.fade(only, 0.6, 4);
       return false;
     }
+    for (const name of this.voices.keys()) if (![...this.themes, ...HUNTS, 'sol', 'puls'].includes(name)) this.fade(name, 0, 3);
     // Den glade sangen går saktere og blir surere mens sola synker.
     if (this.bright) {
       this.fade('sol', day > 0.05 ? 0.5 * Math.round(day * 5) / 5 : 0, 3);

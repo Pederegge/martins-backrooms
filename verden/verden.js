@@ -243,7 +243,7 @@ function wallFace(parts, bane, { vertical, x, y, into, style, cell, offset, rows
 
 function buildWall(parts, bane, vertical, x, y) {
   const type = bane.edge(vertical, x, y);
-  if (!type || (!vertical && bane.things.some((t) => t.type === 'speil' && t.x === x && t.y === y))) return; // speilet lages i lobby.js
+  if (!type || bane.things.some((t) => t.type === 'speil' && t.x === x && t.y === y && vertical === (t.turn === 3))) return; // speilet lages i lobby.js
   const sides = vertical ? [[x, y, 1], [x - 1, y, -1]] : [[x, y, 1], [x, y - 1, -1]];
   // Husveggene følger bakken inne i huset. Ytterst på gresset er det et kraftfelt i stedet for vegg, se ute.js.
   const home = sides.find(([cx, cy]) => bane.floorAt(cx, cy) && !bane.outdoorsAt(cx, cy));

@@ -218,7 +218,7 @@ export class Quest {
 
   makeTable(position) {
     const cell = [Math.floor(position.x / CELL), Math.floor(position.z / CELL)];
-    if (this.bane.floorAt(...cell) === LOBBY) {
+    if (this.bane.floorAt(...cell) === LOBBY && this.bane.things.some((t) => t.type === 'speil')) {
       this.lobby = new Lobby(this, position, this.bane);
       this.group.add(this.lobby.group);
     }
@@ -553,6 +553,9 @@ export class Quest {
       tension = Math.max(tension, 1 - Math.hypot(m.x - game.head.x, m.z - game.head.z) / 16);
     }
     if (game.light) return { tension: 0, hunted: false };
+    // Lobbyen har sin egen musikk så lenge kraftfeltet holder. Bak speilet er den uhyggelig.
+    const where = this.left > 0 ? this.lobby?.where() : null;
+    if (where === 'lobby' || where === 'bak') return { only: where === 'bak' ? 'uro' : 'lobby' };
     return { tension: Math.min(1, tension), hunted };
   }
 }

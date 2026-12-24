@@ -37,7 +37,7 @@ Rekkefølgen er Martins kart, bum-kartet, arenaen, romskipet og nødpoden.
 - `kamp.js`: bølgene i arenaen. Hvor mange fiender og hva slags står øverst i fila.
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.
 - `skip.js`: ribbene, tankene og hologrammene i romskipet, og nødpoden slik den ser ut utenfra.
-- `lobby.js`: lobbyen der du våkner, med øksene, speilet og kontrollrommet bak det.
+- `lobby.js`: lobbyen der du våkner, etter tegningen til Martin: bordet med øksene, speilet, benken og det låste skapet. Bak speilet er en hemmelig gang med kontrollpult, monstertavle, bann-hammer og spillerliste. Hammeren og lista gjør ingenting før flere kan spille sammen.
 - `intro.js`: turen i skogen og UFO-en. `film.js` er felles for den og slutten i `flukt.js`.
 - `knapper.js`: knapper man trykker på med hånden, i kontrollrommet og i nødpoden.
 - `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.

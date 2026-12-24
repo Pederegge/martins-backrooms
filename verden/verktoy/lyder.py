@@ -660,6 +660,46 @@ def skog(seconds=24):
     save('musikk-skog', room(out, 3, .3, 3500), True, .6, 96)
 
 
+def lobby(seconds=51.2):
+    """Sakte og koselig, som i en hotellheis midt på natta. Et par steder er akkorden helt feil."""
+    n = int(seconds * RATE)
+    out = np.zeros(n)
+    beat = .8
+    pitch = lambda note: 440 * 2 ** ((note - 69) / 12)
+    chords = [(38, 65, 69, 72, 76), (43, 65, 69, 71, 76), (36, 64, 67, 71, 74), (45, 61, 67, 70, 76),
+              (38, 65, 69, 72, 76), (43, 65, 68, 71, 76), (36, 64, 67, 71, 74), (42, 60, 64, 66, 70)]
+    tune = {0: [(0, 81), (1.5, 79), (2, 76)], 1: [(.5, 77), (2, 74)], 2: [(0, 76), (2.5, 71), (3, 74)], 3: [(1, 73)],
+            4: [(0, 81), (1.5, 84), (2.5, 83)], 5: [(0, 80), (2, 76)], 6: [(0, 79), (1.5, 76), (2, 74)], 7: [(1, 78), (3, 72)]}
+
+    def bell(note, length, bite):  # et mykt elektrisk piano
+        s = times(length)
+        f = pitch(note)
+        return np.sin(2 * np.pi * f * s + bite * np.exp(-s * 5) * np.sin(2 * np.pi * f * s) + .12 * np.sin(2 * np.pi * f * 14 * s) * np.exp(-s * 22)) * np.exp(-s * 1.5) * np.clip(s / .008, 0, 1) * np.clip((length - s) / .1, 0, 1)
+
+    for bar in range(16):
+        chord = chords[bar % 8]
+        for at in (0, 1.5, 2.5) if bar % 2 else (0, 2.5):
+            for k, note in enumerate(chord[1:]):
+                add(out, (bar * 4 + at) * beat + .014 * k, .2 * bell(note, 2.4, 1.1))
+        for at, up in [(0, 0), (1.5, 7), (2, 0), (3, 12)]:
+            s = times(.9)
+            f = pitch(chord[0] + up)
+            add(out, (bar * 4 + at) * beat, .5 * (np.sin(2 * np.pi * f * s) + .3 * np.sin(4 * np.pi * f * s)) * np.exp(-s * 3.4) * np.clip(s / .01, 0, 1))
+        for k in range(8):
+            s = times(.16)
+            brush = band(noise(len(s)), 3500, 9000) * np.exp(-s * (18 if k % 4 == 2 else 40))
+            add(out, (bar * 4 + k / 2 + (.08 if k % 2 else 0)) * beat, (.05 if k % 4 == 2 else .025) * brush / brush.std() * .5)
+        for at, note in tune[bar % 8] if bar >= 4 else []:
+            add(out, (bar * 4 + at) * beat, .34 * bell(note, 2.6, 1.8))
+    # Båndet er slitt, så tonen siger litt.
+    t = np.arange(n)
+    position = t + 90 * np.sin(2 * np.pi * 34 * t / n) + 420 * np.sin(2 * np.pi * 3 * t / n)
+    base = np.floor(position).astype(int)
+    out = out[base % n] * (1 - position + base) + out[(base + 1) % n] * (position - base)
+    hiss = band(noise(n), 1500, 6000)
+    save('musikk-lobby', room(out + .012 * hiss / hiss.std(), 2.2, .28, 3800), True, .6, 112)
+
+
 def steg():
     out = once(.6)
     for at, gain in [(.02, 1), (.13, .6)]:
@@ -691,7 +731,7 @@ def straale():
 
 
 ALL = (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
-       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, steg, ufo, straale)
+       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale)
 # Skriv navn etter mappen for å lage bare noen av dem.
 for make in ALL:
     if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:
