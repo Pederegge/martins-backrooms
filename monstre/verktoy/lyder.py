@@ -1,4 +1,4 @@
-"""Lager lydene til monsteret: et hyl til jumpscaren, ett tungt skritt og ett svømmetak. Ingen opptak er brukt.
+"""Lager lydene til monsteret: hylene til jumpscarene, skrittene og lydene til evnene. Ingen opptak er brukt.
 
 Trenger numpy og ffmpeg. Kjør: python lyder.py ../lyd
 """
@@ -63,6 +63,102 @@ def splash(seconds=0.7):
     return rush * np.minimum(1, (seconds - t) / 0.1)
 
 
+def times(seconds):
+    return np.arange(int(seconds * RATE)) / RATE
+
+
+def roar(seconds=2.0):
+    """Et dypt brøl med mange struper i."""
+    t = times(seconds)
+    n = len(t)
+    wobble = band(np.cumsum(rng.standard_normal(n)), 4, 40)
+    wobble /= np.abs(wobble).max()
+    out = np.zeros(n)
+    for pitch, weight in ((41, 1), (63, 1), (88, 0.9), (131, 0.7), (207, 0.5)):
+        glide = pitch * (1.5 - 0.7 * t / seconds + 0.2 * wobble)
+        out += weight * (2 * ((np.cumsum(glide) / RATE) % 1) - 1)
+    rattle = 0.6 + 0.4 * np.sign(np.sin(2 * np.pi * np.cumsum(27 + 12 * wobble) / RATE))
+    out = np.tanh(2.6 * band(out * rattle, 45, 2600)) + 0.45 * band(rng.standard_normal(n), 300, 3800) * rattle
+    return out * np.minimum(1, t / 0.05) * np.minimum(1, (seconds - t) / 0.8)
+
+
+def shriek(seconds=1.7):
+    """Et skjærende hvin som sprekker opp."""
+    t = times(seconds)
+    n = len(t)
+    wobble = band(np.cumsum(rng.standard_normal(n)), 6, 60)
+    wobble /= np.abs(wobble).max()
+    out = np.zeros(n)
+    for pitch, weight in ((520, 1), (553, 0.9), (781, 0.7), (1170, 0.45), (118, 0.8)):
+        glide = pitch * (0.7 + 0.6 * np.minimum(1, t / 0.25) + 0.16 * wobble + 0.03 * np.sin(2 * np.pi * 31 * t))
+        out += weight * np.sin(2 * np.pi * np.cumsum(glide) / RATE + 1.6 * np.sin(2 * np.pi * np.cumsum(glide * 0.503) / RATE))
+    out = np.tanh(2.2 * out) + 0.6 * band(rng.standard_normal(n), 1200, 6500)
+    return band(out, 90, 6000) * np.minimum(1, t / 0.05) * np.minimum(1, (seconds - t) / 0.6)
+
+
+def boom(seconds=1.4):
+    t = times(seconds)
+    low = np.sin(2 * np.pi * (34 * t + 60 * (1 - np.exp(-t * 14)) / 14)) * np.exp(-t * 3.2)
+    return (low + 0.25 * band(rng.standard_normal(len(t)), 60, 500) * np.exp(-t * 9)) * np.minimum(1, t / 0.01) * np.minimum(1, (seconds - t) / 0.2)
+
+
+def growl(seconds=1.6):
+    t = times(seconds)
+    clicks = np.sin(2 * np.pi * np.cumsum(24 + 8 * np.sin(2 * np.pi * 0.9 * t)) / RATE) > 0.75
+    throat = band(clicks * rng.standard_normal(len(t)) + 0.8 * clicks, 60, 900)
+    return throat * np.sin(np.pi * t / seconds) ** 0.7
+
+
+def breath(seconds=0.75):
+    """Et pust helt inntil øret."""
+    t = times(seconds)
+    air = band(rng.standard_normal(len(t)), 350, 3000) + 0.5 * band(rng.standard_normal(len(t)), 90, 260)
+    return air * np.sin(np.pi * t / seconds) ** 1.5
+
+
+def heart(seconds=0.42):
+    t = times(seconds)
+    beat = lambda at, pitch: np.where(t > at, np.sin(2 * np.pi * pitch * (t - at)) * np.exp(-(t - at) * 26), 0)
+    return beat(0, 52) + 0.7 * beat(0.16, 44)
+
+
+def thump(seconds=0.45):
+    t = times(seconds)
+    return np.sin(2 * np.pi * (60 * t + 120 * (1 - np.exp(-t * 40)) / 40)) * np.exp(-t * 12) + 0.8 * band(rng.standard_normal(len(t)), 300, 3000) * np.exp(-t * 35)
+
+
+def zap(seconds=1.1):
+    t = times(seconds)
+    spark = (rng.random(len(t)) < 0.004) * rng.standard_normal(len(t)) * 14
+    hum = np.sign(np.sin(2 * np.pi * 100 * t)) * (0.5 + 0.5 * np.sin(2 * np.pi * 17 * t))
+    return (band(spark, 900, 7000) + 0.3 * band(hum, 80, 2500)) * np.exp(-t * 2.2) * np.minimum(1, (seconds - t) / 0.2)
+
+
+def chime(seconds=1.4):
+    """Fremmed teknologi som våkner."""
+    t = times(seconds)
+    out = np.zeros(len(t))
+    for i, pitch in enumerate((311, 466, 698, 1109)):
+        s = np.maximum(0, t - i * 0.09)
+        out += np.sin(2 * np.pi * pitch * s + 1.5 * np.sin(2 * np.pi * pitch * 1.41 * s) * np.exp(-s * 5)) * np.exp(-s * 3.5) * (s > 0)
+    return out * np.minimum(1, (seconds - t) / 0.3)
+
+
+def slap(seconds=0.16):
+    t = times(seconds)
+    return (band(rng.standard_normal(len(t)), 250, 2200) * np.exp(-t * 45) + 0.6 * np.sin(2 * np.pi * 95 * t) * np.exp(-t * 40)) * np.minimum(1, t / 0.002)
+
+
 save('hyl', scream(), 0.7)
 save('tramp', step(), 0.8)
 save('plask', splash(), 0.6)
+save('hyl2', roar(), 0.75)
+save('hyl3', shriek(), 0.62)
+save('dunk', boom(), 0.8)
+save('knurr', growl(), 0.7)
+save('pustnaer', breath(), 0.7)
+save('hjerte', heart(), 0.8)
+save('slag', thump(), 0.75)
+save('sjokk', zap(), 0.6)
+save('evne', chime(), 0.5)
+save('klask', slap(), 0.6)

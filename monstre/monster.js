@@ -1,0 +1,97 @@
+// Ett monster i rommet: figuren, hjernen og stemmen hører sammen her.
+import * as THREE from 'three';
+import { Figure } from './figur.js';
+import { CHOICES, Hunter } from './jeger.js';
+import { Voice } from './stemme.js';
+
+// Slagene av monstre. De er bygget av samme figur, men er ulike å møte.
+export const KINDS = {
+  vanlig: { size: 1, pitch: 1, choices: {} },
+  // Fort og hører godt, men ser dårlig.
+  liten: { size: 0.72, head: 1.2, pitch: 1.4, tint: [1.0, 0.72, 0.66], choices: { walk: 1.7, chase: 3.0, sight: 9, hearing: 9, reach: 0.8 } },
+  // Tregt, men ser deg på langt hold og gir seg ikke.
+  stor: { size: 1.28, head: 0.92, pitch: 0.7, tint: [0.62, 0.74, 0.66], choices: { walk: 1.0, chase: 2.2, sight: 20, memory: 9, reach: 1.2 } },
+};
+const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
+const turn = new THREE.Quaternion();
+const axis = new THREE.Vector3();
+
+export class Monster {
+  constructor(file, light, bane, sound, context, { kind = 'vanlig', home = null, unmarked = false } = {}) {
+    this.kind = KINDS[kind] ?? KINDS.vanlig;
+    this.figure = new Figure(file, light, { own: true, tint: this.kind.tint });
+    this.root = this.figure.root;
+    this.hunter = new Hunter(bane, { ...CHOICES, ...this.kind.choices, unmarked }, home);
+    this.voice = new Voice(context, bane, sound, this.kind.pitch);
+    this.foot = 0;
+    this.time = Math.random() * 100;
+    this.shape();
+  }
+
+  shape() {
+    this.root.scale.setScalar(this.kind.size);
+  }
+
+  // Tilbake til plassen sin, med litt fred til spilleren.
+  restart(x, z) {
+    this.root.visible = this.hunter.hide(x, z);
+    this.root.rotation.set(0, 0, 0);
+    this.shape();
+    this.figure.uniforms.uFront.value = 0;
+    this.show();
+  }
+
+  show() {
+    const { hunter, root } = this;
+    root.position.set(hunter.x, hunter.y, hunter.z);
+    root.rotation.set(0, hunter.turn, 0);
+    // Får det støt, skjelver det.
+    if (hunter.stun > 0 && this.shaking) root.position.x += Math.sin(this.time * 70) * 0.018;
+  }
+
+  // Svarer ja når det har tatt deg.
+  hunt(delta, player, eye) {
+    if (!this.root.visible) return false;
+    const { hunter, figure } = this;
+    this.time += delta;
+    const caught = hunter.update(delta, player);
+    this.show();
+    if (hunter.stun > 0) figure.play('Stå', { speed: 0.3 });
+    else if (hunter.swimming) {
+      // En .blend-fil uten Svøm virker fortsatt. Da går det gjennom vannet.
+      figure.play(figure.actions['Svøm'] ? 'Svøm' : 'Gå', { speed: Math.max(0.6, hunter.speed / STRIDE.Svøm), fade: 0.4 });
+      this.beat('plask', hunter.state === 'jager' ? 0.8 : 0.4);
+    } else if (hunter.speed < 0.2) figure.play('Stå');
+    else {
+      const name = hunter.state === 'lusker' ? 'Gå' : 'Løp';
+      figure.play(name, { speed: hunter.speed / STRIDE[name] / this.kind.size });
+      this.beat('tramp', name === 'Løp' ? 0.9 : 0.5);
+    }
+    this.pose(delta, eye);
+    return caught;
+  }
+
+  // Bevegelsen, og rykkene i hodet som gjør at det aldri er helt til å stole på.
+  pose(delta, eye) {
+    const { Hode } = this.figure.bones;
+    this.figure.update(delta, eye);
+    if (!Hode) return;
+    if (this.kind.head) Hode.scale.setScalar(this.kind.head);
+    const t = this.time * 0.9;
+    const jerk = Math.max(0, Math.sin(t) + Math.sin(t * 2.3) - 1.25) * 1.4;
+    if (jerk > 0) Hode.quaternion.multiply(turn.setFromAxisAngle(axis.set(0, 0, 1), jerk * Math.sin(this.time * 19) * 0.35));
+  }
+
+  // Én lyd hver gang en hånd treffer gulvet eller vannet: to ganger per runde i bevegelsen.
+  beat(sound, volume) {
+    const action = this.figure.now;
+    const foot = Math.floor((action.time / action.getClip().duration) * 2);
+    if (foot !== this.foot) this.voice.once(sound, volume);
+    this.foot = foot;
+  }
+
+  dispose() {
+    this.voice.stop();
+    this.figure.dispose();
+  }
+}
