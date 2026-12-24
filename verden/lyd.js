@@ -21,9 +21,12 @@ export function load(context, name) {
   return buffers.get(name);
 }
 
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || ['ild', 'vann', 'portal', 'felt'].includes(name);
+export const forget = (name) => buffers.delete(name);
 
-export function play(context, buffer, name, output) {
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('soul-') || ['ild', 'vann', 'portal', 'felt'].includes(name);
+
+// at er hvor mange sekunder inn i sløyfa den begynner. Uten det begynner den et tilfeldig sted.
+export function play(context, buffer, name, output, at = null) {
   const source = context.createBufferSource();
   source.buffer = buffer;
   source.connect(output);
@@ -31,7 +34,8 @@ export function play(context, buffer, name, output) {
     source.loop = true;
     source.loopStart = PAD;
     source.loopEnd = PAD + Math.round((buffer.duration - PAD * 2) * 10) / 10;
-    source.start(0, PAD + Math.random() * (source.loopEnd - PAD));
+    const length = source.loopEnd - PAD;
+    source.start(0, PAD + (at === null ? Math.random() * length : at % length));
   } else {
     source.start();
   }

@@ -23,7 +23,7 @@ Når `rom/martins-kart.json` endres, vises det nye kartet først neste gang side
 
 Ruter kan ha skrått hjørne (`corner`), og `water` er 1 for vann, 2 for dypt vann og 3 for hull. Monsteret bruker `bane.blocked(x, y)` til å holde seg unna hull, dypt vann og portaler.
 
-Lydene og bildene er laget med skriptene i `verktoy/`. Ingen opptak er brukt.
+Lydene og bildene er laget med skriptene i `verktoy/`. Soulmusikken (`lyd/soul-*.mp3`) er skrevet i `verktoy/musikk.py` og spilt med instrumentene i lydbanken MuseScore General (MIT, deler er CC0). Ingen plater er samplet.
 Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to blink i sekundet. Hold det under tre.
 
 `bibliotek/peerjs.min.js` er [PeerJS](https://peerjs.com) 1.5.5 med MIT-lisens.
@@ -52,4 +52,4 @@ Spilleren har fem liv. Dør man, mistes ett liv, og banen begynner på nytt slik
 
 ## Dag og natt
 
-Der det er gress ute, bytter det mellom dag og natt (`dogn.js`): 35 sekunder dag, 18 sekunder solnedgang, 150 sekunder natt og 14 sekunder morgen. Tidene står øverst i fila. Om dagen er det sol, blomster og malte hus, og ingen tåke. Om natta kommer tåka, romvesenene og monstrene. `world.night` går fra 0 til 1, og er alltid 1 på kart uten gress. Lysknappen stopper også sola. Musikken om dagen (`musikk-sol`) er den samme sangen som om natta (`musikk-bum`), bare riktig stemt, og den går saktere mens sola synker.
+Der det er gress ute, bytter det mellom dag og natt (`dogn.js`): 35 sekunder dag, 18 sekunder solnedgang, 150 sekunder natt og 14 sekunder morgen. Tidene står øverst i fila. Om dagen er det sol, blomster og malte hus, og ingen tåke. Om natta kommer tåka, romvesenene og monstrene. `world.night` går fra 0 til 1, og er alltid 1 på kart uten gress. Lysknappen stopper også sola. Musikken om dagen (`soul-dag`) bygger på det samme motivet som om natta (`soul-natt`), og den går saktere mens sola synker.

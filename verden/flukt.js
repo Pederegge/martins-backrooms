@@ -182,6 +182,9 @@ export class Finale extends Film {
     this.game.sound.once(name);
   }
 
+  // Musikken er jaget til hyperfarten tar slutt. Så er du hjemme.
+  get music() { return this.part === 'hjem' || this.part === 'tekst' ? 'hjem' : 'flukt'; }
+
   update(delta) {
     const { game, cockpit } = this;
     this.time += delta;
