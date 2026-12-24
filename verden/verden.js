@@ -9,6 +9,8 @@ import { Arena, crowd } from './arena.js';
 import { buildShip, holo, tank } from './skip.js';
 import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
+import { buildDeep } from './dypet.js';
+import { guide } from './veiviser.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
@@ -29,7 +31,7 @@ const LOOKS = [
   { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', wallSize: [2, 2], floorSize: 2 },
   { wall: './bilder/betong-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4 },
   { wall: './bilder/metall-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.7 },
-  { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.35, bright: 2.1, lit: 1.5 },
+  { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [4, 4], floorSize: 2, dirt: 0.35, bright: 1.35 },
   { wall: './bilder/hus-utside.webp', floor: './bilder/gress.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, HEIGHT], floorSize: 2.6, dirt: 0.7, bright: 1.3 },
   { wall: './bilder/hus-inne.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.6 },
   { wall: './bilder/stein-vegg.webp', floor: './bilder/sand.webp', wallSize: [2.7, 2.7], floorSize: 3.2, dirt: 0.5 },
@@ -60,7 +62,7 @@ export function loadMaterials(renderer) {
       set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, outdoors, lit: style.lit });
       if (style.roof) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: outdoors ? 1.4 : 1, outdoors, paint: outdoors && 2 });
     }));
-    for (const part of ['vegg', 'gulv']) set[`hav${part}`] = look.surface(await load(`./bilder/flis-${part}.webp`), { dirt: 0.8, sea: true });
+    for (const part of ['vegg', 'gulv']) set[`hav${part}`] = look.surface(await load(part === 'vegg' ? './bilder/stein-vegg.webp' : './bilder/sand.webp'), { dirt: 0.8, sea: true });
     return set;
   })();
   return materials;
@@ -222,8 +224,9 @@ function slantedWall(parts, bane, x, y, cut) {
 }
 
 // Høydene der en vegg deles opp. Den går helt ned til bunnen av vann og hull.
-const STEPS = [-HOLE, -SEA, -6, -4, -2.6, -1.9, -1.3, -0.8, -0.38];
-const wallRows = (bane, x, y) => [...STEPS.filter((s) => s >= -bane.depthAt(x, y) && s < 0), ...(bane.airAt(x, y) ? UP : [LID]), ...(!bane.airAt(x, y) || [GRASS, HOUSE, SAND, LOBBY].includes(bane.floorAt(x, y)) ? [] : CROWN)];
+const STEPS = [-SEA, -12, -HOLE, -6, -4, -2.6, -1.9, -1.3, -0.8, -0.38];
+// Over havet er det ingen vegger, bare mørke.
+const wallRows = (bane, x, y) => (bane.depthAt(x, y) === SEA ? [...STEPS, 0] : [...STEPS.filter((s) => s >= -bane.depthAt(x, y) && s < 0), ...(bane.airAt(x, y) ? UP : [LID]), ...(!bane.airAt(x, y) || [GRASS, HOUSE, SAND, LOBBY].includes(bane.floorAt(x, y)) ? [] : CROWN)]);
 // Mørkere øverst: litt under et tak, og helt svart der det ikke er noe tak.
 const upwards = (v, rows) => (rows.at(-1) > HEIGHT ? 1 - smooth(1.7, CROWN[1], v) : 0.68 + 0.32 * smooth(0, 0.5, HEIGHT - v));
 // Nede i et hull blir det helt svart.
@@ -449,15 +452,26 @@ export async function buildWorld(bane, renderer) {
     if (t.type === 'take') {
       for (let i = 0; i < 4; i++) {
         const turn = (i / 4) * Math.PI * 2;
-        const spot = [x + Math.cos(turn) * 0.8, low + 0.35 + (i % 3) * 0.5, z + Math.sin(turn) * 0.8];
+        const spot = [x + Math.cos(turn) * 0.8, low + 0.62 + (i % 3) * 0.45, z + Math.sin(turn) * 0.8];
         const l = light.at(clamp(spot[0], x - 0.9, x + 0.9), low + 1, clamp(spot[2], z - 0.9, z + 0.9), 0, 0, 0);
         const tint = [0, 1, 2].map((c) => 0.1 + 1.7 * (l[c] + l[3 + c] + l[6 + c]) + [2.4, 1.1, 0.35][c] * l[9]);
         clouds.push({ place: [...spot, Math.random()], size: [2.6, 1.7], tint: [...tint, 0] });
       }
     }
   }
+  if (bane.key && !bane.sea && bane.key !== 'romskip') {
+    // Røyk som kryper langs gulvet. Den er tynn, og bare noen få skyer er nære nok til å bli tegnet samtidig.
+    const free = (x, y) => bane.floorAt(x, y) && !bane.holeAt(x, y) && !bane.cornerAt(x, y);
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+      if (!free(x, y) || (x * 7 + y * 13 + ((x * y) % 5)) % 9 || (Math.floor(x / 2) + y) % 2) continue;
+      const [cx, cz] = [(x + 0.5) * CELL, (y + 0.5) * CELL];
+      const low = bane.groundAt(cx, cz) - (bane.waterAt(x, y) ? 0.1 : 0);
+      const l = light.at(cx, low + 0.9, cz, 0, 0, 0);
+      clouds.push({ place: [cx, low + 0.42, cz, Math.random()], size: [3.8, 1.15], tint: [...[0, 1, 2].map((c) => 0.12 + 1.5 * (l[c] + l[3 + c] + l[6 + c]) + [2, 0.9, 0.3][c] * l[9]), 0] });
+    }
+  }
   if (bane.floor.includes(GRASS)) group.add(...buildOutdoors(parts, bane, set));
-  if (bane.water.includes(5)) group.add(...buildSea(bane, light));
+  if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane));
   if (bane.floor.includes(SHIP)) group.add(...buildShip(parts, bane, set));
   if (arena) group.add(...arena.build(parts, set, flames));
   const surfaces = parts.meshes(set);
@@ -473,7 +487,18 @@ export async function buildWorld(bane, renderer) {
   let lamps = null;
   if (bane.water.some((w) => w === 1 || w === 2 || w === 4)) lamps = lampMap(bane);
   const { darkness, fog, fogColour } = bane.settings;
-  const normal = { ambient: 0.16 * (1 - darkness) ** 2 + 0.004, gain: 1.7 - 0.9 * darkness, fog: fog ** 1.6 * 0.3 };
+  const normal = { ambient: bane.sea ? 0.012 : 0.16 * (1 - darkness) ** 2 + 0.004, gain: 1.7 - 0.9 * darkness, fog: fog ** 1.6 * 0.3 };
+  // Kartene i spillet er dystre: lampene når kortere, og det ligger tåke i alle rom. Rommene Martin bygger selv, er som han har satt dem.
+  // På skipet er illusjonen falt: alt lyset er på, alarmen går, og gulvet viser veien ut.
+  const exposed = bane.key === 'romskip';
+  const way = exposed || bane.key === 'arena' ? guide(bane) : null;
+  if (way) group.add(way.group);
+  const alarm = { level: exposed ? 1 : 0, goal: exposed ? 1 : 0 };
+  if (bane.key && !bane.sea && !exposed) {
+    normal.ambient *= 0.4;
+    normal.gain *= 0.62;
+    if (!outside) normal.fog = Math.max(normal.fog * 1.6, 0.045);
+  }
 
   const sun = new DayAndNight(outside);
 
@@ -486,11 +511,16 @@ export async function buildWorld(bane, renderer) {
   return {
     group,
     sun,
-    // Havet er klarere enn bassengene, så man ser det som kommer.
-    murk: bane.water.includes(5) ? { colour: [0.03, 0.3, 0.33], thick: 0.062 } : null,
+    // Dypet er nesten svart. Veggene er så langt borte at du ikke ser dem.
+    murk: bane.sea ? { colour: [0.006, 0.035, 0.05], thick: 0.062, veil: 0x04222c } : null,
     arena,
     // 0 når det er dag ute, og 1 når det er natt. Inne er det alltid natt.
     get night() { return sun.night; },
+    // Alarmen, med alt lyset på. I arenaen begynner den når illusjonen faller.
+    setAlarm(on) { alarm.goal = on ? 1 : 0; if (!on) alarm.level = 0; },
+    get alarm() { return alarm.level; },
+    // Den korteste veien til utgangen, som punkter { x, z }. Bare på kartene med veiviser.
+    path: way?.path ?? [],
     // Lysknappen: alt lys på, ingen tåke.
     setSafe(on) { safe = on; },
     // Slukker rommet, fra 0 til 1. Brukes av jumpscarene.
@@ -515,8 +545,9 @@ export async function buildWorld(bane, renderer) {
     },
     use() {
       look.shared.uLamps.value = lamps;
-      look.shared.uFogColour.value.setRGB(...FOG_COLOURS[fogColour].rgb);
+      look.shared.uFogColour.value.setRGB(...(bane.sea ? [0.03, 0.05, 0.065] : FOG_COLOURS[fogColour].rgb));
       sun.use();
+      look.shared.uMoon.value = bane.sea ? 1 : 0;
       const houses = bane.things.filter((t) => t.type === 'hus');
       look.shared.uHouses.value.forEach((v, i) => (houses[i] ? v.set((houses[i].x + houses[i].w / 2) * CELL, (houses[i].y + houses[i].h / 2) * CELL) : v.set(-1000, -1000)));
     },
@@ -534,10 +565,27 @@ export async function buildWorld(bane, renderer) {
         tint.setW(0, lock.shut);
         tint.needsUpdate = true;
       }
-      look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar((safe ? 0.75 : normal.ambient * (outside ? 0.35 + 0.65 * sun.day : 1) + 0.1 * sun.day) * (1 - dim));
+      look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar((safe ? 0.75 : normal.ambient * (outside ? 0.35 + 0.65 * sun.day : 1) + 0.045 * sun.day) * (1 - dim));
       look.shared.uGain.value = (safe ? 0.5 : normal.gain) * (1 - dim);
       const thick = sun.fog(normal.fog, FOG_COLOURS[fogColour].rgb);
       look.shared.uFog.value = safe ? 0 : thick;
+      alarm.level += (alarm.goal - alarm.level) * Math.min(1, delta * 0.9);
+      way?.set(safe ? 0 : alarm.level * Math.max(0, 1 - dim * 1.5)); // ingenting lyser gjennom når det blir svart
+      if (alarm.level > 0.01 && !safe) {
+        // Kaldt, hvitt lys over alt, og et rødt som går i bølger. Under ett blink i sekundet, og aldri brått.
+        const a = alarm.level * (1 - dim);
+        const red = (0.5 - 0.5 * Math.cos(time * 5.2)) ** 2;
+        const { uAmbient, uGain, uFog, uFogColour } = look.shared;
+        const white = 0.62 * (1 - 0.6 * red);
+        uAmbient.value.r += a * (white + 0.5 * red);
+        uAmbient.value.g += a * (white * 1.07 + 0.015 * red);
+        uAmbient.value.b += a * (white * 1.12 + 0.02 * red);
+        uGain.value *= 1 - 0.25 * a;
+        uFog.value *= 1 - 0.7 * a;
+        const base = FOG_COLOURS[fogColour].rgb;
+        const pale = [0.42 + 0.3 * red, 0.5 - 0.36 * red, 0.54 - 0.4 * red];
+        if (!sun.outdoors) uFogColour.value.setRGB(...base.map((c, i) => c + (pale[i] - c) * a));
+      }
       for (const f of flicker) {
         f.wait -= delta;
         if (f.wait <= 0) {
@@ -548,7 +596,7 @@ export async function buildWorld(bane, renderer) {
         }
         f.level += (f.target - f.level) * Math.min(1, delta * 18);
       }
-      if (bane.key) {
+      if (bane.key && alarm.level < 0.1) {
         power.wait -= delta * sun.night;
         if (power.wait <= 0) {
           power.out = 1.2 + Math.random() * 2.2;

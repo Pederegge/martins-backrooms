@@ -1,15 +1,18 @@
 // Kampen i arenaen: trekk sverdet opp av vannet, slå bølge etter bølge, og ta delen som ligger igjen etter hver av dem.
 // Mellom bølge 2 og 3 kommer en boss med en blaster. Til slutt skyter du i stykker konsollen som holder illusjonen oppe.
 
+// kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
 const WAVES = [
-  { count: 3, kinds: ['vanlig'], prize: 'sverddel' },
-  { count: 4, kinds: ['vanlig', 'kriger'], prize: 'sverddel' },
-  { count: 1, kinds: ['miniboss'], prize: 'blaster', boss: true },
-  { count: 5, kinds: ['kriger'], prize: 'sverddel' },
-  { count: 4, kinds: ['kriger', 'kjempe'] },
+  { kinds: ['vanlig', 'kryper'], most: 1, prize: 'sverddel' },
+  { kinds: ['kryper', 'liten', 'stor'], most: 2, prize: 'sverddel' },
+  { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true },
+  { kinds: ['spytter', 'kryper', 'sag', 'kriger'], most: 2, prize: 'sverddel' },
+  { kinds: ['hornet', 'kryper', 'spytter', 'kjempe'], most: 2 },
 ];
+// Alle slagene som trengs, så figurene er hentet før kampen begynner.
+export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');
 const MANY = WAVES.filter((w) => !w.boss).length;
-const REST = 4;      // sekunder mellom delen er tatt og neste bølge
+const REST = 7;      // sekunder mellom delen er tatt og neste bølge
 const SHOTS = 6;     // så mange treff tåler konsollen
 const NUDGE = 14;    // sekunder før du får et hint til
 
@@ -21,6 +24,7 @@ export class Fight {
     this.state = 'sverd';      // sverd, pause, slag, del, konsoll og ferdig
     this.wait = 0;
     quest.game.world.arena?.illusion.mend();
+    quest.game.world.setAlarm(false);
   }
 
   get done() { return this.state === 'ferdig'; }
@@ -43,12 +47,13 @@ export class Fight {
     this.wait -= delta;
     if (state === 'sverd' && game.sword?.owned) this.rest(6);
     if (state === 'pause' && this.wait <= 0) {
-      const { count, kinds, boss } = WAVES[this.wave];
+      const { kinds, most, boss } = WAVES[this.wave];
       this.wave++;
       this.state = 'slag';
       this.wait = 2;
       this.cheer(5);
-      game.wave(count, kinds);
+      game.sound.once('horn');
+      game.wave(kinds.length, kinds, most);
       game.say(boss ? 'Here comes the boss!\nHit his shots back with the sword.' : this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number} of ${MANY}`, boss ? 5 : 3);
     }
     if (state === 'slag' && this.wait <= 0 && game.foes === 0) {
@@ -63,7 +68,7 @@ export class Fight {
     if (state === 'del' && this.part.taken) this.rest(REST);
     if (state === 'konsoll' && this.wait <= 0) {
       this.wait = NUDGE;
-      game.say('Shoot the green orb\nabove the gate!', 4);
+      game.say('Shoot the green orb above the gate!\nHold to charge a big shot.', 5);
     }
   }
 
@@ -79,11 +84,11 @@ export class Fight {
     let hits = 0;
     const target = {
       ...arena.illusion.target,
-      hit: () => {
+      hit: (force = 1) => {
         if (this.state !== 'konsoll') return;
-        hits++;
+        hits += force; // et stort skudd teller som tre
         this.wait = NUDGE;
-        arena.illusion.hit(hits / SHOTS);
+        arena.illusion.hit(Math.min(1, hits / SHOTS));
         game.sound.once('metall');
         if (hits < SHOTS) return;
         game.targets.splice(game.targets.indexOf(target), 1);
@@ -100,8 +105,9 @@ export class Fight {
     const { game } = this.quest;
     this.state = 'ferdig';
     game.unlock();
+    game.world.setAlarm(true);
     game.sound.once('nokkel');
-    game.say(this.quest.game.world.arena?.illusion.time >= 0 ? 'It was all an illusion!\nRun for the green gate!' : 'You won!\nThe green gate is open.', 6);
+    game.say(this.quest.game.world.arena?.illusion.time >= 0 ? 'It was all an illusion!\nFollow the green lights to the gate!' : 'You won!\nThe green gate is open.', 6);
   }
 
   rest(seconds) {

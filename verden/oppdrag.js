@@ -4,10 +4,12 @@ import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
 import * as look from './flater.js';
 import { Finale } from './flukt.js';
+import { loadJungle } from './jungel.js';
 import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
 import { Lobby, TOP } from './lobby.js';
+import { loadCockpit } from './cockpit.js';
 import { podModel } from './skip.js';
 import { Dive } from './hav.js';
 import { newSpots } from './steder.js';
@@ -179,6 +181,9 @@ export class Quest {
     this.fresh = false;
     if (this.opening) {
       loadSpace(game.renderer);
+      // Introen venter på bildene til jungelen, men aldri mer enn ti sekunder.
+      this.ready = false;
+      Promise.race([loadJungle(game.renderer), new Promise((done) => { setTimeout(done, 10000); })]).then(() => { this.ready = true; });
       // Det er mørkt til brillene vet hvor du er, og så begynner introen.
       game.veil.visible = true;
       game.veil.material.opacity = 1;
@@ -225,7 +230,7 @@ export class Quest {
   greet() {
     this.game.say({
       'martins-kart': 'Find the 4 pieces of the key.\nPut it together at the base.',
-      romskip: 'You are in their spaceship.\nThe escape pod is on the far side.',
+      romskip: 'They know you are here!\nFollow the green lights to the pod.',
       arena: 'Everyone is watching you.\nPull the sword out of the water.',
       havet: 'Everything is under water.\nFind the 3 pearls. Come up for air!',
       bum: 'The power core for the escape pod\nis in one of the houses.',
@@ -371,9 +376,10 @@ export class Quest {
 
   makePod(position) {
     loadSpace(this.game.renderer); // så det er klart når du setter deg i den
+    loadCockpit(this.game.renderer);
     loadWindowAttack().catch(() => {});
     this.podLight = look.prop('#ff3a2a', { glow: 1.2 });
-    const pod = podModel(this.podLight);
+    const pod = podModel(this.podLight, this.game.renderer);
     pod.position.copy(position);
     this.pod = pod;
     this.group.add(pod);
@@ -476,7 +482,7 @@ export class Quest {
 
   update(delta) {
     const { game } = this;
-    if (this.opening && !game.entering && (!game.inVR || game.placed)) {
+    if (this.opening && this.ready && !game.entering && (!game.inVR || game.placed)) {
       this.opening = false;
       game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
       this.finale = new Intro(game);
@@ -639,7 +645,7 @@ export class Quest {
       if (m.state === 'jager') hunted = true;
       tension = Math.max(tension, 1 - Math.hypot(m.x - game.head.x, m.z - game.head.z) / 16);
     }
-    if (game.light) return { tension: 0, hunted: false };
+    if (game.light || this.bane.sea) return { tension: 0, hunted: false }; // i havet er det stille til ålen kommer
     // Lobbyen har sin egen musikk så lenge kraftfeltet holder. Bak speilet er den uhyggelig.
     const where = this.left > 0 ? this.lobby?.where() : null;
     if (where === 'lobby' || where === 'bak') return { only: where === 'bak' ? 'uro' : 'lobby' };

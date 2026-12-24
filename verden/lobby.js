@@ -3,6 +3,7 @@
 // Alt måles fra speilet: x er mot høyre når du ser i det, z er utover i lobbyen, og bak speilet er z under null.
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
+import { OwnerComputer } from './eier.js';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
 import { KINDS } from '../monstre/monster.js';
@@ -19,7 +20,7 @@ const HALLWAY = -10;           // så langt går gangen bak speilet
 const WING = 5;                // og så langt ut går fløyene
 const LIGHT = [0.42, 0.44, 0.42];
 const RED = [0.3, 0.09, 0.08];
-const NAMES = { vanlig: 'THE THIN ONE', liten: 'THE CREEP', stor: 'THE BIG ONE', sag: 'THE SAW', kriger: 'THE WARRIOR', kjempe: 'THE GIANT' };
+const NAMES = { vanlig: 'THE THIN ONE', liten: 'THE CREEP', stor: 'THE BIG ONE', sag: 'THE SAW', kriger: 'THE WARRIOR', kjempe: 'THE GIANT', kryper: 'THE CRAWLER', hornet: 'THE HORNED', spytter: 'THE SPITTER' };
 const nameOf = (monster) => {
   const kind = Object.keys(KINDS).find((k) => KINDS[k] === monster.kind);
   return NAMES[kind] ?? kind.toUpperCase();
@@ -156,6 +157,7 @@ class Mirror {
     }
     const visitor = this.ghost > 0 && game.monsters?.find((m) => m !== mask);
     if (visitor) back.push(this.stand(visitor, room.localToWorld(new THREE.Vector3(eye.x + 0.65, 0, eye.z + 1)), room.rotation.y + Math.PI - 0.3));
+    if (game.tag?.on) { game.tag.show(head, camera, true); back.push(() => game.tag.hide()); }
     const { enabled } = renderer.xr;
     const before = renderer.getRenderTarget();
     renderer.xr.enabled = false;
@@ -286,6 +288,7 @@ export class Lobby {
     this.makeWatch();
     this.makeHammer();
     this.makePlayers();
+    this.makeComputer();
   }
 
   // Et sted ved en vegg. Der er x bortover veggen og z ut fra den.
@@ -587,6 +590,15 @@ export class Lobby {
     });
   }
 
+  // Datamaskinen står ved siden av lista, langs veggen i samme fløy.
+  makeComputer() {
+    const g = this.wall(this.hidden, 2.7, -7.94, 0);
+    const kit = new Kit();
+    this.computer = new OwnerComputer(this.game, g, (look_, size, at) => kit.box(look_, size, at));
+    g.add(...kit.meshes());
+    this.computerAt = new THREE.Vector2(2.7, -7.3);
+  }
+
   // Den innerste fløyen til venstre: tavla med monstrene. Velg ett, og se deg i speilet.
   makeMonsterBoard() {
     const { monsters } = this.game;
@@ -778,8 +790,9 @@ export class Lobby {
       buttons.spring(delta);
       for (const b of buttons.list) b.material.uniforms.uGlow.value = 0.5 + b.down;
     }
+    this.computer.update(delta, Math.hypot(x - this.computerAt.x, z - this.computerAt.y) < 1.1);
     this.tell('hammer', z < HALLWAY + 1.9 && Math.abs(x) < 1, 'The ban hammer.\nIt works when others can join.');
-    this.tell('players', wing === 'langt høyre', 'Nobody else is here yet.\nYou think.');
+    this.tell('players', wing === 'langt høyre' && x > 3.6, 'Nobody else is here yet.\nYou think.');
     const seat = this.chair.getWorldPosition(new THREE.Vector3());
     const want = Math.atan2(game.head.x - seat.x, game.head.z - seat.z) - this.chairTurn;
     const off = Math.atan2(Math.sin(want - this.chair.rotation.y), Math.cos(want - this.chair.rotation.y));
@@ -793,6 +806,7 @@ export class Lobby {
   dispose() {
     this.mirror.dispose();
     this.buttons.dispose();
+    this.computer.dispose();
     this.masks?.dispose();
     for (const map of this.boards) map.dispose();
   }

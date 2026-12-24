@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { CELL, SEA, SIZE } from './bane.js';
 import * as look from './flater.js';
+import { beacon, glowOf } from './dypet.js';
 
 export const PEARLS = 3;
-const AIR = 34;          // sekunder du klarer deg under vann
+const AIR = 45;          // sekunder du klarer deg under vann
 const SHORT = 11;        // da begynner det å haste
 const BREATH = 1.1;      // så nær en boblestrøm må munnen være
 const roll = (n) => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -34,13 +35,13 @@ export function kelp() {
       ${lift}
       varying vec3 vTint, vWorld; varying vec2 vUv; varying float vSeed;
       void main() {
-        float s = fract(place.w), tall = 1.2 + 3.6 * fract(place.w * 7.31), up = uv.x;
+        float s = fract(place.w), tall = 1.6 + 6.5 * fract(place.w * 7.31), up = uv.x;
         float turn = s * 6.283;
         float wide = (0.05 + 0.07 * fract(place.w * 3.7)) * (1.0 - 0.8 * up * up) * (1.0 + 0.25 * sin(up * 30.0 + s * 20.0));
         vec2 sway = vec2(sin(uTime * 0.7 + up * 2.6 + place.x), cos(uTime * 0.55 + up * 2.1 + place.z)) * 0.45 * up * up * (0.4 + tall * 0.25);
         vec3 at = place.xyz + vec3(cos(turn), 0.0, sin(turn)) * position.x * wide * 2.0 + vec3(0.0, up * tall, 0.0) + vec3(sway.x, 0.0, sway.y);
         vTint = tint; vUv = uv; vWorld = at; vSeed = s;
-        gl_Position = distance(at, cameraPosition) < 26.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+        gl_Position = distance(at, cameraPosition) < 22.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
       varying vec3 vTint, vWorld; varying vec2 vUv; varying float vSeed;
@@ -78,7 +79,7 @@ export function jelly() {
         float squeeze = sin(t * 1.7 - max(0.0, -p.y) * 0.5);
         p.xz *= 1.0 + 0.16 * squeeze * smoothstep(0.9, 0.0, p.y);
         p.xz += max(0.0, -p.y) * 0.2 * vec2(sin(t * 0.9 + p.y * 1.4), cos(t * 0.7 + p.y * 1.2));
-        vec3 at = place.xyz + vec3(sin(t * 0.13) * 1.2, sin(t * 0.21) * 0.7 + 0.08 * squeeze, cos(t * 0.11) * 1.2) + p * (0.16 + 0.2 * fract(s * 11.0));
+        vec3 at = place.xyz + vec3(sin(t * 0.13) * 1.2, sin(t * 0.21) * 0.7 + 0.08 * squeeze, cos(t * 0.11) * 1.2) + p * (0.18 + 1.5 * pow(fract(s * 11.0), 3.0));
         vTint = tint; vWorld = at; vNormal2 = normal; vLocal = position;
         gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
       }`,
@@ -90,7 +91,7 @@ export function jelly() {
         float rim = 1.0 - abs(dot(normalize(vNormal2), (vWorld - cameraPosition) / d));
         float bell = step(-0.2, vLocal.y) * step(0.0, 1.05 - length(vLocal));
         float lines = 0.6 + 0.4 * cos(atan(vLocal.z, vLocal.x) * 8.0);
-        float light = bell * (0.12 + 0.75 * rim * rim + 0.3 * lines * smoothstep(0.9, 0.2, vLocal.y)) + (1.0 - bell) * 0.35 * smoothstep(-3.4, 0.0, vLocal.y);
+        float light = bell * (0.045 + 0.8 * rim * rim + 0.22 * lines * smoothstep(0.9, 0.2, vLocal.y)) + (1.0 - bell) * 0.35 * smoothstep(-3.4, 0.0, vLocal.y);
         gl_FragColor = vec4(vTint * light * 0.55 * (1.0 - 0.85 * fogAmount(d)) * smoothstep(0.3, 1.0, d), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -199,14 +200,14 @@ export function buildSea(bane, light) {
       if (bane.depthAt(x, y) !== SEA) continue;
       const [x0, z0] = [x * CELL, y * CELL];
       const walls = [bane.edge(true, x, y), bane.edge(true, x + 1, y), bane.edge(false, x, y), bane.edge(false, x, y + 1)].filter(Boolean).length;
-      const many = roll(n++) < (walls ? 0.42 : 0.1) && !bane.things.some((t) => t.type === 'portal' && Math.hypot(t.x - x, t.y - y) < 2) ? 3 + Math.floor(roll(n++) * 5) : 0;
+      const many = roll(n++) < (walls ? 0.42 : 0.1) && !bane.things.some((t) => ['portal', 'perle'].includes(t.type) && Math.hypot(t.x - x, t.y - y) < 2.6) ? 3 + Math.floor(roll(n++) * 5) : 0;
       const middle = [0.4 + 1.2 * roll(n++), 0.4 + 1.2 * roll(n++)];
       for (let i = 0; i < many; i++) {
         const at = [x0 + middle[0] + (roll(n++) - 0.5) * 0.7, z0 + middle[1] + (roll(n++) - 0.5) * 0.7];
         const l = light.at(at[0], -SEA + 1.5, at[1], 0, 0, 0);
         weed.push({ place: [at[0], -SEA, at[1], roll(n++) * 9], tint: [0, 1, 2].map((c) => l[c] + l[3 + c] + l[6 + c]) });
       }
-      if (roll(n++) < 0.05 && !walls) jellies.push({ place: [x0 + 1, -1.8 - 3.2 * roll(n++), z0 + 1, roll(n++)], tint: [[0.25, 0.75, 1], [0.95, 0.35, 0.8], [0.4, 1, 0.75]][Math.floor(roll(n++) * 3)] });
+      if (roll(n++) < 0.045 && !walls) jellies.push({ place: [x0 + 1, -2.5 - (SEA - 6) * roll(n++), z0 + 1, roll(n++)], tint: [[0.25, 0.75, 1], [0.95, 0.35, 0.8], [0.4, 1, 0.75]][Math.floor(roll(n++) * 3)] });
     }
   }
   for (const t of bane.things) {
@@ -246,6 +247,8 @@ export class Dive {
     this.edge.renderOrder = 910;
     this.edge.frustumCulled = false;
     quest.group.add(this.edge);
+    this.beacons = quest.bane.things.filter((t) => t.type === 'perle').map((t, i) => beacon((t.x + 0.5) * CELL, (t.y + 0.5) * CELL, glowOf(i)));
+    quest.group.add(...this.beacons);
     this.reset();
   }
 
@@ -255,6 +258,7 @@ export class Dive {
     this.beat = 0;
     this.puff = 3;
     this.told = false;
+    for (const b of this.beacons) b.visible = true;
     this.edge.material.uniforms.uShut.value = 0;
   }
 
@@ -262,6 +266,7 @@ export class Dive {
 
   take(id) {
     this.found.add(id);
+    if (this.beacons[id]) this.beacons[id].visible = false;
     const left = PEARLS - this.found.size;
     if (!left) this.game.unlock();
     this.game.say(left ? `A pearl!\n${left} left.` : 'You have all the pearls.\nThe green gate is open!', 4);
@@ -282,7 +287,7 @@ export class Dive {
       this.puff -= delta;
       if (this.puff <= 0) { this.puff = 5 + Math.random() * 4; sound.once('bobler'); }
       if (this.air < SHORT) {
-        if (!this.told) { this.told = true; game.say('Air! Swim up to the light!', 3); }
+        if (!this.told) { this.told = true; game.say('Air! Swim to the bubbles\nor up to the surface!', 3); }
         // Hjertet slår fortere og fortere.
         this.beat -= delta;
         if (this.beat <= 0) { this.beat = 0.42 + 0.06 * this.air; sound.once('hjerte'); }
