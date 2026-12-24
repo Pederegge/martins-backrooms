@@ -370,7 +370,7 @@ export class HuntGame extends Game {
     if (this.scare || this.trip || !this.skills.owned.size) { panel.visible = false; return; }
     if (this.inVR) {
       if (!hands.R) { panel.visible = false; return; }
-      panel.scale.setScalar(1);
+      panel.scale.setScalar(1.6);
       panel.position.copy(hands.R.position).addScaledVector(hands.R.direction, -0.06);
       panel.position.y += 0.07;
       panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
