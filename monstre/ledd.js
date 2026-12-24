@@ -8,6 +8,13 @@ const [dir, out, flat] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Ve
 // Hvert ledd får en vridning i forhold til hvilestillingen (turn), og stedet det havner (at).
 export class Joints {
   constructor(root) {
+    // Figuren brukes om igjen når banen åpnes på nytt. Da må den tilbake til hvilestillingen først.
+    root.traverse((o) => {
+      if (!o.isBone) return;
+      const rest = o.userData.rest ??= { at: o.position.clone(), turn: o.quaternion.clone() };
+      o.position.copy(rest.at);
+      o.quaternion.copy(rest.turn);
+    });
     root.updateMatrixWorld(true);
     const home = root.matrixWorld.clone().invert();
     this.list = [];

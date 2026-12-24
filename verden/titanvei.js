@@ -24,8 +24,8 @@ export function tallest(piles, wide, long) {
       const top = Math.max(p[a + 1], p[b + 1], p[c + 1]);
       if (top < 0.3) continue;
       const [x0, x1, z0, z1] = [Math.min(p[a], p[b], p[c]), Math.max(p[a], p[b], p[c]), Math.min(p[a + 2], p[b + 2], p[c + 2]), Math.max(p[a + 2], p[b + 2], p[c + 2])];
-      // En stor flate deles opp, ellers ville den fylt hele firkanten rundt seg.
-      if (Math.min(x1 - x0, z1 - z0) <= 1) {
+      // En stor flate deles opp, så den ikke fyller hele firkanten rundt seg.
+      if (Math.max(x1 - x0, z1 - z0) <= 1) {
         for (let z = Math.floor(z0); z <= z1; z++) for (let x = Math.floor(x0); x <= x1; x++) put(x, z, top);
         continue;
       }
@@ -151,14 +151,14 @@ export class Roads {
   }
 
   // Er det plass til en fot her? floor er høyden foten lander på.
-  sole(x, z, floor) { return this.most(x, z, SOLE) < floor + LOW; }
+  sole(x, z, floor, low = LOW) { return this.most(x, z, SOLE) < floor + low; }
 
   // Det nærmeste stedet en fot får plass, og null om det er for langt unna.
-  foothold(x, z, floorAt, far = 2.4, test = null) {
+  foothold(x, z, floorAt, far = 2.4, test = null, low = LOW) {
     for (let r = 0; r <= far; r += 0.4) for (let i = 0; i < (r ? 10 : 1); i++) {
       const [px, pz] = [x + Math.sin(i * 0.628) * r, z + Math.cos(i * 0.628) * r];
       const floor = floorAt(px, pz);
-      if (this.sole(px, pz, floor) && (!test || test(px, pz))) return new THREE.Vector3(px, floor, pz);
+      if (this.sole(px, pz, floor, low) && (!test || test(px, pz))) return new THREE.Vector3(px, floor, pz);
     }
     return null;
   }

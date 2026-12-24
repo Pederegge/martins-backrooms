@@ -375,7 +375,7 @@ export class Titan {
     const { head } = game;
     const hunting = this.state === 'jager' && !this.bow;
     const top = (x, z) => bane.topAt(x, z);
-    if (this.bow && flat(at, this.bow.pose) < 1.2) {
+    if (this.bow && flat(at, this.bow.pose) < 4) {
       // Framme der den skal kikke fra. Føttene stilles pent ved siden av hverandre først.
       const { pose } = this.bow;
       for (const side of ['L', 'R']) {
@@ -396,22 +396,24 @@ export class Titan {
       if (hunting && this.away === 0) this.stuck += 0.5; // den ser deg, men kommer ikke til
       return;
     }
-    // Foten settes litt til siden for veien, der den får plass.
-    for (const long of [6, 4.2, 2.6]) for (const side of [this.turn, this.turn === 'L' ? 'R' : 'L']) {
+    // Foten settes litt til siden for veien, der den får plass. Er det trangt, går den med føttene nesten på linje.
+    for (const wide of [1.6, 0.4]) for (const long of [6, 4.4, 3]) for (const side of [this.turn, this.turn === 'L' ? 'R' : 'L']) {
       const to = roads.along(path, at, Math.min(long, far + 0.5));
-      const stand = feet[side === 'L' ? 'R' : 'L'];
+      const [stand, own] = [feet[side === 'L' ? 'R' : 'L'], feet[side]];
       const s = side === 'L' ? 1 : -1;
-      const [cx, cz] = [Math.cos(to.way) * s, -Math.sin(to.way) * s];
-      const beside = (x, z) => (x - to.x) * cx + (z - to.z) * cz > 0.5;
-      const place = roads.foothold(to.x + cx * 1.6, to.z + cz * 1.6, top, 2.4, (x, z) => {
+      const [fx, fz] = [Math.sin(to.way), Math.cos(to.way)];
+      const place = roads.foothold(to.x + fz * s * wide, to.z - fx * s * wide, top, 2.2, (x, z) => {
         const l = Math.hypot(x - stand.x, z - stand.z);
-        return beside(x, z) && l > 2.4 && l < TITAN.stride && Math.hypot(x - head.x, z - head.z) > 4.5 && Math.hypot(x - feet[side].x, z - feet[side].z) > 1;
-      });
+        const beside = ((x - to.x) * fz - (z - to.z) * fx) * s;
+        const ahead = (x - own.x) * fx + (z - own.z) * fz;
+        return beside > (wide > 1 ? 0.5 : -0.8) && ahead > 1.2 && l > 2.2 && l < TITAN.stride && Math.hypot(x - head.x, z - head.z) > 4.5;
+      }, wide > 1 ? undefined : 1.5);
       if (!place) continue;
       this.facing = to.way;
       this.step(side, place);
       return;
     }
+    if (hunting && this.away === 0) this.stuck += 0.4;
     this.wait = 0.3;
     this.turn = this.turn === 'L' ? 'R' : 'L';
     if (this.bow) this.bow = null;
@@ -445,7 +447,7 @@ export class Titan {
   }
 
   // Så nær deg som en fot får plass.
-  landing(x, z) { return this.roads.foothold(x, z, (px, pz) => this.bane.topAt(px, pz), 1.7); }
+  landing(x, z) { return this.roads.foothold(x, z, (px, pz) => this.bane.topAt(px, pz), 1.7, null, 1.5); }
 
   move(delta) {
     const { swing: w, feet, bane, game } = this;
