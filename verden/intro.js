@@ -97,6 +97,7 @@ const crowns = (uniforms) => new THREE.ShaderMaterial({
       float reach = 0.94 * pow(1.0 - y, 0.85) * (0.62 + 0.38 * fract(sin(id * 57.3 + side * 11.0 + vSeed * 90.0) * 437.5));
       float needles = 0.45 * texture2D(uNoise, vec2(vUv.x * 5.0 + vSeed, y * 7.0)).r + 0.55 * smoothstep(0.3, 0.7, texture2D(uNoise, vec2(vUv.x * 13.0 + y * 5.0 * (side - 0.5), y * 31.0 + vSeed)).g);
       float edge = reach * (0.55 + 0.45 * (1.0 - inside)) - 0.2 * needles;
+      edge *= smoothstep(0.0, 0.1, y - 0.05 * needles);
       if (x > edge) discard;
       float depth = 0.35 + 0.65 * inside * smoothstep(0.0, 0.5, x / max(edge, 0.05));
       gl_FragColor = vec4(night(vec3(0.13, 0.24, 0.14) * (0.2 + 1.3 * needles) * depth, vP, 0.7 + 0.3 * y), 1.0);
@@ -236,7 +237,7 @@ export class Intro extends Film {
     for (let i = 0; i < TREES; i++) {
       const side = i % 2 ? 1 : -1;
       // Tett inntil stien, og åpnere rett over hodet ditt så du ser UFO-en.
-      const out = 2.3 + 34 * roll(i + 0.1) ** 1.7;
+      const out = 3.5 + 34 * roll(i + 0.1) ** 1.7;
       trees.set([side * out, (Math.floor(i / 2) / (TREES / 2)) * LONG + 2 * roll(i + 0.5), 8 + 7 * roll(i + 0.8), roll(i + 0.2)], i * 4);
     }
     const many = (base, material) => {
