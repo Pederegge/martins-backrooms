@@ -204,7 +204,7 @@ export class Game {
     this.cold = true;
     this.resize();
     this.last = performance.now();
-    this.renderer.setAnimationLoop(() => this.frame());
+    if (!travelling) this.renderer.setAnimationLoop(() => this.frame());
   }
 
   // Hvor høyt skal gulvet i stua ligge her, så øynene kommer rett over bakken? I dypt vann flyter du med hodet over vannet.
@@ -241,7 +241,8 @@ export class Game {
   }
 
   close() {
-    this.renderer.setAnimationLoop(null);
+    // På vei til et nytt kart går løkka videre. Startes den på nytt i brillene, går spillet dobbelt og mister hendene.
+    if (!this.travelling) this.renderer.setAnimationLoop(null);
     this.running = false;
     this.quest?.finale?.dispose();
     if (this.quest) this.quest.finale = null;

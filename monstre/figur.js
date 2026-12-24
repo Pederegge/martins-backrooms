@@ -92,14 +92,6 @@ export class Figure {
     this.now = null;
   }
 
-  // Farger hele figuren. Uten farge er den slik den er malt.
-  tint(colour) {
-    for (const m of this.meshes) {
-      m.material.color.copy(m.userData.original.color);
-      if (colour) m.material.color.multiply(new THREE.Color(...colour));
-    }
-  }
-
   // Går mykt over til en ny bevegelse. speed er tempoet den spilles i.
   play(name, { speed = 1, fade = 0.25, once = false } = {}) {
     const next = this.actions[name];

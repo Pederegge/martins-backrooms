@@ -12,7 +12,7 @@ import { Monster } from './monster.js';
 import { MOST_POWER, Sword } from './sverd.js';
 import { SCARES, pick } from './skremsel.js';
 
-const MONSTER = './figurer/monster.glb';
+const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb' };
 const GIANT = './figurer/romvesen.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 const PLAYER = './figurer/spiller.glb';
@@ -95,7 +95,14 @@ export class HuntGame extends Game {
 
   async open(bane) {
     const far = bane.things.some((t) => t.type === 'romvesen');
-    const [monster, player, giant, giantArm] = await Promise.all([MONSTER, PLAYER, ...(far ? [GIANT, GIANT_ARM] : [])].map(loadFigure));
+    const danger = bane.settings.danger ?? 0;
+    const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y)).slice(0, MOST);
+    const kindOf = (t, i) => t.kind ?? ['vanlig', 'liten', 'stor'][i % 3];
+    const fighting = far || danger >= 0.5 || bane.things.some((t) => t.type === 'sverd');
+    // Bare figurene som trengs på dette kartet, blir hentet.
+    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(fighting ? ['kriger', 'kjempe'] : [])])].filter((k) => FIGURES[k]);
+    const [player, giant, giantArm, ...figures] = await Promise.all([PLAYER, ...(far ? [GIANT, GIANT_ARM] : [null, null]), ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
+    const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
     const fresh = !this.travelling;
     await super.open(bane);
     if (fresh) {
@@ -105,12 +112,9 @@ export class HuntGame extends Game {
     this.queue.length = 0;
     this.arena = bane.things.some((t) => t.type === 'sverd');
     this.sword.open(bane);
-    const danger = bane.settings.danger ?? 0;
     const light = new Light(bane);
-    const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y)).slice(0, MOST);
-    const kinds = ['vanlig', 'liten', 'stor'];
-    const make = (more) => new Monster(monster, light, bane, this.sound.master, this.context, more);
-    this.monsters = homes.map((t, i) => make({ danger, home: t, kind: t.kind ?? kinds[i % 3] }));
+    const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, more);
+    this.monsters = homes.map((t, i) => make({ danger, home: t, kind: kindOf(t, i) }));
     // Denne brukes når ingen har satt ut noe monster, og til prank-husene der.
     if (!this.monsters.length) this.monsters = [make({ unmarked: this.unmarked })];
     while (this.arena && this.monsters.length < MOST) this.monsters.push(make({ danger }));

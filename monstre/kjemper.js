@@ -9,11 +9,13 @@ const SIZE = 3.3;         // hvor mange ganger større det er enn i Blender
 const NEAR = 11;          // så nær plassen dets må du være før det kommer
 const RISE = 2.8;         // sekunder det bruker på å reise seg
 const DOWN = 9;           // så langt ned det synker når det er borte
+const HANGS = 8.2;        // så høyt oppe det holder seg fast når det henger opp ned
+const STANDS = 1.9;       // og så høyt det står bak veggen, så ansiktet kommer over kanten
 const JOINTS = 10;
 const SHOULDER = [0.72, -0.18, 0.10]; // til siden, fram og opp. Armen kommer bakfra, så den går over veggen og ikke gjennom den
-const HAND = 0.55;        // hvor tykk hånden er, i meter
+const HAND = 0.85;        // hvor nær hånden bladet må komme, i meter. Litt snilt, for alt går fort
 const STEPS = 24;         // så mange biter er varselbåndet delt i
-const GRASP = 0.72;       // kommer hånden så nær hodet ditt, har den deg
+const GRASP = 0.62;       // kommer hånden så nær hodet ditt, har den deg
 
 // Hvor lenge hver del av angrepet varer, i sekunder. Du ser alltid hvor hånden kommer før den kommer.
 const TIMES = { sikte: 1.7, slag: 1.15, nappe: 0.42, hold: 0.5, tilbake: 1.3, vekk: 0.9 };
@@ -77,12 +79,15 @@ export class Giants {
     this.reset();
   }
 
-  // Det står bak den nærmeste veggen, så bare hodet og skuldrene stikker opp over den.
+  // Det står bak den nærmeste veggen og lener seg inn over den. Midt i store rom henger det ned fra mørket, opp ned.
   stand(t) {
     const x = (t.x + 0.5) * CELL;
     const z = (t.y + 0.5) * CELL;
-    const out = [[0, -1], [1, 0], [0, 1], [-1, 0]].find(([dx, dy]) => !this.bane.floorAt(t.x + dx, t.y + dy)) ?? [0, 0];
-    return { x, z, sx: x + out[0] * CELL * 1.25, sz: z + out[1] * CELL * 1.25 };
+    for (let far = 1; far <= 3; far++) {
+      const out = [[0, -1], [1, 0], [0, 1], [-1, 0]].find(([dx, dy]) => !this.bane.floorAt(t.x + dx * far, t.y + dy * far));
+      if (out) return { x, z, sx: x + out[0] * CELL * (far + 0.25), sz: z + out[1] * CELL * (far + 0.25) };
+    }
+    return { x, z, sx: x, sz: z, hangs: true };
   }
 
   shape() { this.root.scale.setScalar(SIZE); }
@@ -138,11 +143,11 @@ export class Giants {
       if (this.kindOf === 'nappe') this.hand.copy(this.target).setY(this.floor + mix(4.6, 0.55, k * k));
       else this.along(smooth(k, 0, 1), this.hand);
       this.curl = mix(this.curl, this.kindOf === 'nappe' ? 0.6 * k : 0.1, Math.min(1, delta * 8));
-      if (sword?.touches(this, this.hand, HAND)) return this.block();
+      if (this.struck(sword)) return this.block();
       if (this.catches(head)) return 'tatt';
       if (k >= 1) this.go('hold');
     } else if (this.state === 'hold') {
-      if (sword?.touches(this, this.hand, HAND)) return this.block();
+      if (this.struck(sword)) return this.block();
       if (this.kindOf === 'nappe' && this.clock < 0.12 && this.catches(head)) return 'tatt';
       this.curl = mix(this.curl, 0.9, Math.min(1, delta * 6));
       if (t > TIMES.hold) this.go('tilbake');
@@ -175,7 +180,7 @@ export class Giants {
       this.wait = 1.5;
       this.voice.once('uhyre', 1);
       const { sx, sz } = want;
-      this.hand.set(sx, 0, sz);
+      this.hand.set(sx, want.hangs ? 12 : 0, sz);
     }
     this.there = THREE.MathUtils.clamp(this.there + (this.leaving ? -delta : delta) / RISE, 0, 1);
     if (this.leaving && this.there === 0) {
@@ -250,6 +255,13 @@ export class Giants {
     return head.y - this.floor < 1.05;
   }
 
+  // Sverdet kan treffe hånden eller underarmen.
+  struck(sword) {
+    if (!sword) return false;
+    if (sword.touches(this, this.hand, HAND)) return true;
+    return [8, 7].some((i) => sword.touches(this, a.setFromMatrixPosition(this.joints[i].matrixWorld), HAND * 0.7));
+  }
+
   // Sverdet traff. Etter tre slag gir det seg en stund.
   block() {
     this.blocks++;
@@ -268,7 +280,7 @@ export class Giants {
   rest(delta, head, speed = 1.6) {
     const { sx, sz } = this.place;
     const flat = d.set(head.x - sx, 0, head.z - sz).normalize();
-    a.set(sx + flat.x * 2.4 - flat.z * 2.2, 4.4 + 0.4 * Math.sin(this.time * 0.9) - DOWN * (1 - smooth(this.there, 0, 1)), sz + flat.z * 2.4 + flat.x * 2.2);
+    a.set(sx + flat.x * 2.4 - flat.z * 2.2, 4.4 + 0.4 * Math.sin(this.time * 0.9) + (this.place.hangs ? 1 : -1) * DOWN * (1 - smooth(this.there, 0, 1)), sz + flat.z * 2.4 + flat.x * 2.2);
     this.reach(delta, a, speed);
     this.curl = mix(this.curl, 0.25 + 0.2 * Math.sin(this.time * 1.3), Math.min(1, delta * 2));
     this.bend();
@@ -282,8 +294,10 @@ export class Giants {
     this.lean = mix(this.lean ?? 0, lean, Math.min(1, delta * 2));
     const turn = Math.atan2(head.x - place.sx, head.z - place.sz);
     root.visible = this.arm.root.visible = true;
-    root.position.set(place.sx + Math.sin(turn) * this.lean, 0.9 - 0.5 * this.lean - DOWN * (1 - smooth(this.there, 0, 1)), place.sz + Math.cos(turn) * this.lean);
-    root.rotation.set(0.12 + 0.12 * this.lean, turn, 0, 'YXZ');
+    const gone = DOWN * (1 - smooth(this.there, 0, 1));
+    const y = place.hangs ? HANGS - 0.5 * this.lean + gone : STANDS - 0.4 * this.lean - gone;
+    root.position.set(place.sx + Math.sin(turn) * this.lean, y, place.sz + Math.cos(turn) * this.lean);
+    root.rotation.set(0.12 + 0.12 * this.lean, turn, place.hangs ? Math.PI : 0, 'YXZ');
     this.shape();
     figure.play('Stå', { speed: this.lean > 0.3 ? 2 : 1 });
     figure.uniforms.uTorch.value = 1.6;
@@ -303,7 +317,7 @@ export class Giants {
     this.side = mix(this.side ?? 0.5, b.distanceTo(this.hand) < from.distanceTo(this.hand) ? 1 : 0, 0.05);
     from.lerp(b, Math.round(this.side));
     const far = from.distanceTo(this.hand);
-    const one_ = b.copy(from).setY(Math.max(from.y + 1.2, 5.2 * smooth(this.there, 0, 1)) + far * 0.3);
+    const one_ = b.copy(from).setY(this.place?.hangs ? from.y - far * 0.1 : Math.max(from.y + 1.2, 5.8 * smooth(this.there, 0, 1)) + far * 0.3);
     const two = c.lerpVectors(this.hand, from, 0.22).setY(this.hand.y + 1.3 + far * 0.18);
     const at = (t, out) => {
       const s = 1 - t;
