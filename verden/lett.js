@@ -14,7 +14,7 @@ export const GLANCE = 1;       // hvor fort titanen oppdager deg. Halvparten er 
 export const RUNES = 3;        // så mange runesteiner mangler porten på øya
 export const GUARDS = 4;       // så mange vakter går patrulje på øya
 export const SEEN = 1;         // hvor fort du blir oppdaget på øya. Halvparten er dobbelt så snilt
-export const ROCKETS = 4;      // så mange raketter tåler blekkspruten i stormen
+export const ROCKETS = 9;      // så mange raketter tåler blekkspruten i stormen. Kampen har tre deler, og hver del er en tredel av dem
 export const HULL = 7;         // så mange støt tåler båten
 export const PRANKS = 1;       // så mange av husene har noe som venter på deg
 
