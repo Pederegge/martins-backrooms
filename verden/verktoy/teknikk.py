@@ -15,8 +15,8 @@ FAST = '--rask' in sys.argv
 ONLY = [a for a in sys.argv[2:] if not a.startswith('--')]
 PI = math.pi
 FRONT = (PI / 2, 0, 0)     # en sylinder som peker mot z
-CREAM, GREY, WARN = '#d8d6c8', '#a8a698', '#d98b2b'
-PAINT.update({'lys-g': ('#5fe0a0', 0, .5, 0), 'lys-r': ('#ff5a3a', 0, .5, 0), 'lys-a': ('#ffb04a', 0, .5, 0)})
+CREAM, GREY, WARN = '#d8d6c8', '#a8a698', '#b8a583'
+PAINT.update({'lys-g': ('#a98f64', 0, .5, 0), 'lys-r': ('#7a3022', 0, .5, 0), 'lys-a': ('#7a5c36', 0, .5, 0)})
 rnd = random.Random(11)
 
 
@@ -127,7 +127,7 @@ def maskin():
             k.box('black', (.36, .14, .03), (s * .49, .13, .072), bevel=.008)
             for i in range(6):
                 for j in range(2):
-                    look = rnd.choice(('lys-g', 'lys-g', 'lys-a', 'black', 'black', 'lys-r'))
+                    look = rnd.choice(('lys-g', 'lys-a', 'black', 'black', 'black', 'black'))
                     k.box(look, (.034, .03, .008), (s * .49 - .125 + i * .05, .1 + j * .055, .088), bevel=.002, glow=.9 if look != 'black' else 0)
             for i in range(5):
                 k.toggle((s * .49 - .14 + i * .07, -.03, .068), up=rnd.random() < .5, size=2.2)
@@ -205,7 +205,7 @@ def teknikk():
                 if i % 2 == 0:
                     k.box('mid', (.05, .03, .1), (0, .076, .245), bevel=.006, steps=2)
                     k.box('steel', (.032, .05, .03), (0, .098, .2), (.35, 0, 0), bevel=.005)
-                    k.box('orange', (.034, .01, .026), (0, .1, .245), bevel=.003)
+                    k.box('iron', (.034, .01, .026), (0, .1, .245), bevel=.003)
                     for s in (-1, 1):
                         k.screw((s * .017, .0915, .275), .005, (-PI / 2, 0, 0), spin=s + i)
     t.label('KEY ASSEMBLY', .013, (0, .462, .3245), CREAM)
@@ -294,7 +294,7 @@ def teknikk():
         k.lathe('panel', [(.1, .13), (.118, .136), (.118, .2), (.105, .214), (.05, .218), (0, .218)] if s > 0 else [(0, -.218), (.05, -.218), (.105, -.214), (.118, -.2), (.118, -.136), (.1, -.13)], sides=28)
         k.lathe('steel', [(.06, s * .13 - .01), (.108, s * .13 - .01), (.108, s * .13 + .01), (.06, s * .13 + .01)], sides=28)
         k.lathe('lamp', [(.1185, s * .185 - .004), (.1195, s * .185), (.1185, s * .185 + .004)], sides=36, glow=1.0)
-        k.tube('orange', [(-.075, s * .212, 0), (-.07, s * .262, 0), (0, s * .272, 0), (.07, s * .262, 0), (.075, s * .212, 0)], .0105, sides=8, steps=3)
+        k.tube('steel', [(-.075, s * .212, 0), (-.07, s * .262, 0), (0, s * .272, 0), (.07, s * .262, 0), (.075, s * .212, 0)], .0105, sides=8, steps=3)
         for i in range(8):
             a = i * PI / 4 + .39
             k.rod('steel', .009, .008, (.088 * math.cos(a), s * .216, .088 * math.sin(a)), sides=6, smooth=False)
@@ -318,7 +318,7 @@ def teknikk():
         k.lathe('panel', [(.0, -.12), (.035, -.12), (.046, -.112), (.046, -.078), (.036, -.07)] if s < 0 else [(.036, .07), (.046, .078), (.046, .102), (.036, .112), (.018, .114), (.018, .14), (.0, .142)], sides=20)
         k.box('steel', (.012, .15, .012), (s * .043, 0, 0), bevel=.003)
         k.lathe('steel', [(.03, s * .07 - .004), (.0475, s * .07 - .004), (.0475, s * .07 + .004), (.03, s * .07 + .004)], sides=20)
-    k.rod('orange', .024, .014, (0, .149, 0), sides=14, bevel=.003)
+    k.rod('iron', .024, .014, (0, .149, 0), sides=14, bevel=.003)
     t.label('1 LIFE', .014, (0, -.095, .0468))
     # Klokka på venstre hånd. Skjermen er 13 ganger 9 cm.
     t = p.new('klokke', 1.6)
@@ -391,7 +391,7 @@ def kontroll():
                 k.box('black', (.36, .085, .01), (x, .275, z + .003), bevel=.003)
                 for a in range(8):
                     for b in range(2):
-                        look = rnd.choice(('lys-g', 'lys-g', 'lys-a', 'lys-r', 'black', 'black'))
+                        look = rnd.choice(('lys-g', 'lys-a', 'black', 'black', 'black', 'black'))
                         k.box(look, (.034, .024, .006), (x - .147 + a * .042, .256 + b * .036, z + .009), bevel=.0015, glow=.85 if look != 'black' else 0)
                 for a in range(7):
                     k.toggle((x - .15 + a * .05, .175, z), up=rnd.random() < .6, size=1.3)
@@ -436,14 +436,19 @@ def kontroll():
             for d in (-.3, .3):
                 k.box('iron', (.03, 1.7, .05), (s * .985, 1.25, z + d), bevel=.006)
         for i in range(4):
-            k.tube(('rubber', 'black', 'rubber', 'red')[i], [(s * .95, 2.04, 1.2 + i * .06), (s * .93, 2.12, 1.6), (s * .94, 2.14 - i * .02, 2.1), (s * .93, 2.12, 2.7), (s * .95, 2.04, 3.0 + i * .06)], .014, sides=6, steps=3)
+            k.tube(('rubber', 'black', 'rubber', 'black')[i], [(s * .95, 2.04, 1.2 + i * .06), (s * .93, 2.12, 1.6), (s * .94, 2.14 - i * .02, 2.1), (s * .93, 2.12, 2.7), (s * .95, 2.04, 3.0 + i * .06)], .014, sides=6, steps=3)
             k.tube('rubber', [(s * .96, .6, 1.5 + i * .4), (s * .93, .4, 1.5 + i * .4), (s * .95, .1, 1.45 + i * .42), (s * .97, .0, 1.4 + i * .42)], .012, sides=6, steps=2)
     # Knappene ligger for seg selv, med lys i flaten.
     t = p.new('knapp', 1.6)
     t.kit.box('black', (.116, .034, .116), (0, 0, 0), bevel=.006, steps=2)
-    t.kit.box('tile', (.094, .008, .094), (0, .0175, 0), bevel=.0025, glow=1.0)
+    t.kit.box('dark', (.094, .012, .074), (0, .0195, .01), bevel=.004, steps=2)
+    for i in range(5):
+        t.kit.box('hole', (.066, .001, .004), (0, .0257, -.006 + i * .01), bevel=0)
+    t.kit.box('lamp', (.074, .004, .01), (0, .0175, -.041), bevel=0, glow=1.0)
     t = p.new('sopp', 1.6)
-    t.kit.lathe('red', [(.036, -.03), (.036, .002), (.062, .006), (.066, .014), (.062, .026), (.042, .035), (.016, .039), (0, .0395)], sides=32, glow=1.0)
+    t.kit.lathe('dark', [(.036, -.03), (.036, .002), (.062, .006), (.066, .014), (.062, .026), (.053, .031), (.05, .031)], sides=36)
+    t.kit.lathe('lamp', [(.0505, .0295), (.044, .0295)], sides=36, glow=1.0)
+    t.kit.lathe('steel', [(.045, .029), (.043, .033), (.028, .037), (.014, .039), (0, .0395)], sides=36)
 
     # Skap fulle av utstyr. To like står ved siden av hverandre.
     t = p.new('skap', .55)
@@ -469,7 +474,7 @@ def kontroll():
                 k.rod('steel', .013, .014, (-.28 + a * .05, m, .493), FRONT, sides=10)
             for a in range(4):
                 x = -.28 + a * .1
-                k.tube(('rubber', 'red', 'rubber', 'blue')[a], [(x, m, .495), (x + .01, m - .03, .55), (x + .06, m - .12 - a * .02, .56), (x + .1, m - .03, .55), (x + .05, m, .495)], .007, sides=6, steps=3)
+                k.tube(('rubber', 'black', 'rubber', 'iron')[a], [(x, m, .495), (x + .01, m - .03, .55), (x + .06, m - .12 - a * .02, .56), (x + .1, m - .03, .55), (x + .05, m, .495)], .007, sides=6, steps=3)
         elif kind == 'skjerm':
             k.box('black', (.4, h * .7, .02), (-.11, m, .488), bevel=.005)
             k.box('glass', (.36, h * .58, .006), (-.11, m, .5), bevel=.002)
@@ -502,7 +507,7 @@ def kontroll():
         k.box('steel', (.02, .12, .02), (s * .1, 1.16, -.31), (-.1, 0, 0), bevel=.004)
         k.box('iron', (.03, .22, .05), (s * .29, .52, .02), bevel=.006)
         k.box('leather', (.07, .035, .32), (s * .29, .645, .03), bevel=.013, steps=2)
-        k.box('orange', (.012, .02, .05), (s * .325, .63, .12), bevel=.003)
+        k.box('iron', (.012, .02, .05), (s * .325, .63, .12), bevel=.003)
         # Reimer til armene. Den er ikke laget for en som sitter der frivillig.
         k.box('rubber', (.085, .05, .035), (s * .29, .648, .1), bevel=.006)
         k.box('steel', (.03, .02, .04), (s * .29, .676, .1), bevel=.003)
@@ -538,7 +543,7 @@ def kontroll():
                     k.box('black', (.026, .024, .01), (-.202 + b * .0311, -.058 + a * .029, .014), bevel=.0025)
             if not a:
                 k.box('black', (.18, .024, .01), (0, -.058, .014), bevel=.0025)
-        k.box('orange', (.026, .024, .0105), (.2023, -.058, .014), bevel=.0025)
+        k.box('iron', (.026, .024, .0105), (.2023, -.058, .014), bevel=.0025)
     with t.inside((.3, .628, .51), (-PI / 2, 0, 0)):
         k.box('panel', (.5, .22, .03), (0, 0, 0), bevel=.007, steps=2)
         for i in range(2):
