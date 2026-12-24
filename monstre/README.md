@@ -59,7 +59,7 @@ B, Y eller L skrur på lyset. Mens det er på, står alt stille, også spilleren
 
 ## Fra Blender til spillet
 
-Figurene lages i Blender 5.3. Spilleren har ikke bein, men metall på stumpene og lange armer. Hver fil har ett skjelett og bevegelsene `Stå`, `Gå` og `Løp`. Monsteret har også `Angrep` og `Svøm`. Navnene på knoklene og bevegelsene må ikke endres.
+Figurene lages i Blender 5.3. Spilleren har lange armer, og to korte lår med bandasje etter at beina er tatt. `laar.js` henter de samme lårene til operasjonsbenken. Hver fil har ett skjelett og bevegelsene `Stå`, `Gå` og `Løp`. Monsteret har også `Angrep` og `Svøm`. Navnene på knoklene og bevegelsene må ikke endres.
 
 ```
 python3.13 -m pip install bpy==5.3.1 numpy scipy scikit-image opencv-python-headless
