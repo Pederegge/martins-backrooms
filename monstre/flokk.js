@@ -84,7 +84,7 @@ export class Crowd {
     for (const m of up) {
       const { attack, hunter } = m;
       if (!attack) continue;
-      if (pace.steady > 0 && attack.locked && attack.how.heavy && !attack.spent && hunter.stun > 0) {
+      if (pace.steady > 0 && attack.locked && attack.how.heavy && !attack.spent && !m.frozen && hunter.stun > 0) {
         hunter.stun = 0;
         [hunter.x, hunter.z] = attack.stood;
       }

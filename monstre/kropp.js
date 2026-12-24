@@ -90,6 +90,16 @@ export class PlayerBody {
     this.reset();
   }
 
+  // Usynlig: du ser bare så vidt dine egne armer.
+  ghost(on) {
+    if (this.faint === on) return;
+    this.faint = on;
+    for (const { material } of this.figure.meshes) {
+      Object.assign(material, { transparent: on, opacity: on ? 0.16 : 1 });
+      material.needsUpdate = true;
+    }
+  }
+
   // Husker hvordan hendene og fingrene står i Blender. Der peker fingrene ned og tommelen fram.
   learnHands() {
     const [rest, at] = [{}, {}];
@@ -137,9 +147,9 @@ export class PlayerBody {
 
   // big er hvor store armene er. 1 er vanlig.
   // swimming og under sier om du er i dypt vann, og om øynene er under flaten.
-  update(delta, { head, forward, inVR, hands, big = 1, swimming = false, under = false }) {
-    const heading = Math.atan2(forward.x, forward.z);
-    // Ser du rett ned, er retningen usikker. Da beholdes den gamle.
+  // upward er veien issen peker. Ser du rett ned på deg selv, er det den som sier hvor du er vendt.
+  update(delta, { head, forward, upward = up, inVR, hands, big = 1, swimming = false, under = false }) {
+    const heading = Math.atan2(forward.x - upward.x * forward.y, forward.z - upward.z * forward.y);
     if (this.turn === null) this.turn = heading;
     if (this.last) {
       const moved = Math.hypot(head.x - this.last.x, swimming ? head.y - this.last.y : 0, head.z - this.last.z) / Math.max(delta, 0.001);
@@ -147,7 +157,14 @@ export class PlayerBody {
     }
     this.last = { x: head.x, y: head.y, z: head.z };
     const off = Math.atan2(Math.sin(heading - this.turn), Math.cos(heading - this.turn));
-    if (Math.abs(forward.y) < 0.92 && (!inVR || this.speed > 0.5 || Math.abs(off) > 0.6)) this.turn += off * Math.min(1, delta * (inVR ? 5 : 20));
+    // I brillene kan du se deg litt til siden uten at kroppen blir med. Ser du ned på den, eller snur du deg mer, følger den helt etter,
+    // og den henger aldri så langt etter at du ser ryggen din eller ingenting når du snurrer rundt.
+    const slack = inVR && this.speed < 0.5 ? (forward.y < -0.5 ? 0.12 : 0.45) : 0;
+    if (Math.abs(off) > slack) this.turning = true;
+    else if (Math.abs(off) < 0.05) this.turning = false;
+    if (this.turning) this.turn += off * Math.min(1, delta * (inVR ? 9 : 20));
+    const lag = Math.atan2(Math.sin(heading - this.turn), Math.cos(heading - this.turn));
+    if (Math.abs(lag) > 0.5) this.turn += lag - Math.sign(lag) * 0.5;
 
     // Kroppen står litt bak øynene, og mer når du ser ned, slik en ekte kropp gjør.
     const back = 0.07 + 0.14 * Math.max(0, -forward.y);

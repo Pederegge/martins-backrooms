@@ -242,8 +242,8 @@ def face_parts(p):
 
 
 def lips(p):
-    """Hvor langt et punkt er fra streken mellom leppene."""
-    return np.abs(p[:, 2] - (1.064 - 0.5 * p[:, 0] ** 2 / 0.12)) + 9 * ((np.abs(p[:, 0]) > 0.062) | (p[:, 1] > -0.10))
+    """Hvor langt et punkt er fra streken mellom leppene. Munnvikene går opp i et lite smil."""
+    return np.abs(p[:, 2] - (1.058 + 0.62 * p[:, 0] ** 2 / 0.12)) + 9 * ((np.abs(p[:, 0]) > 0.066) | (p[:, 1] > -0.10))
 
 
 def head_shape(p):
@@ -252,10 +252,10 @@ def head_shape(p):
         d = join(d, ear(p, m), 0.02)
         d = join(d, ball(p, (m * 0.070, -0.088, 1.120), (0.045, 0.036, 0.042)), 0.03)   # kinn
     d = join(d, face_parts(p), 0.030)
-    # Kraftig panne over øynene, og øyehuler under.
-    d = join(d, tube(p, [(-0.086, -0.098, 1.222), (-0.045, -0.128, 1.236), (0, -0.128, 1.226), (0.045, -0.128, 1.236), (0.086, -0.098, 1.222)], (0.014, 0.020, 0.016, 0.020, 0.014)), 0.022)
+    # Myke, løftede øyebryn og store, runde øyehuler under.
+    d = join(d, tube(p, [(-0.098, -0.080, 1.222), (-0.054, -0.112, 1.247), (-0.012, -0.124, 1.236), (0.012, -0.124, 1.236), (0.054, -0.112, 1.247), (0.098, -0.080, 1.222)], (0.010, 0.015, 0.012, 0.012, 0.015, 0.010)), 0.022)
     for m in (-1, 1):
-        d = f.cut(d, ball(p, (m * 0.047, -0.150, 1.190), (0.030, 0.034, 0.021)), 0.012)
+        d = f.cut(d, ball(p, (m * 0.052, -0.136, 1.188), (0.0405, 0.040, 0.0405)), 0.008)
         d = f.cut(d, ball(p, (m * 0.013, -0.172, 1.129), (0.0065, 0.010, 0.0055)), 0.004)
     d = d + 0.008 * smooth(0.0060, 0.0010, lips(p))
     bare = face(p)
@@ -308,8 +308,8 @@ def head_colour(p, n, open_):
     for m in (-1, 1):
         inner = np.hypot((p[:, 0] - m * 0.189) / 0.055, (p[:, 2] - 1.165) / 0.077)
         c = f.mix(c, f.mix(grey * 0.8, hide(p), 0.6), smooth(1.0, 0.85, inner) * (p[:, 1] < 0.012))
-        socket = np.hypot((p[:, 0] - m * 0.047) / 0.040, (p[:, 2] - 1.190) / 0.032)
-        c = f.mix(c, vec(0.13, 0.11, 0.12), 0.75 * smooth(1.15, 0.6, socket) * (p[:, 1] < -0.08))
+        socket = np.hypot((p[:, 0] - m * 0.052) / 0.047, (p[:, 2] - 1.188) / 0.047)
+        c = f.mix(c, vec(0.20, 0.17, 0.16), 0.6 * smooth(1.12, 0.85, socket) * (p[:, 1] < -0.08))
         nose = np.hypot((p[:, 0] - m * 0.013) / 0.008, (p[:, 2] - 1.129) / 0.0065)
         c = f.mix(c, vec(0.05, 0.04, 0.04), 0.9 * smooth(1.2, 0.7, nose) * (p[:, 1] < -0.13))
     return c * (open_ ** 0.6 * (0.86 + 0.14 * n[:, 2]))[:, None]
@@ -407,18 +407,29 @@ def furry(name, shape, colour, low, high, step, triangles, size, hairs, keep):
 
 
 def eyes():
-    """Levende øyne: to kuler med brun iris, mørk pupill og øyelokk som ligger tett rundt."""
+    """Store, runde og snille øyne: hvitt ytterst, varm gyllenbrun iris, stor pupill og et lite lysglimt."""
     points, faces, spots = [], [], []
-    rings, around = 12, 20
+    rings, around, big = 24, 36, 0.0385
     for m in (-1, 1):
         first = len(points)
-        middle = Vector((m * 0.047, -0.103, 1.190))
+        middle = Vector((m * 0.052, -0.100, 1.188))
+        look = Vector((-m * 0.05, -1, 0.0)).normalized()   # ser så vidt innover, så blikket møter deg
+        side = look.cross(Vector((0, 0, 1))).normalized()
+        up = side.cross(look)
+        glints = [((side * 0.30 + up * 0.36 + look).normalized(), 0.150), ((side * -0.26 - up * 0.26 + look).normalized(), 0.075)]
         for i in range(rings + 1):
-            t = i / rings * pi * 0.55
+            t = i / rings * pi * 0.60
             for k in range(around):
-                a = k / around * 2 * pi
-                points.append((middle.x + 0.027 * sin(t) * cos(a), middle.y - 0.027 * cos(t), middle.z + 0.027 * sin(t) * sin(a)))
-                spots.append((0.015, 0.012, 0.012) if i <= 2 else (0.36, 0.17, 0.05) if i == 3 else (0.24, 0.10, 0.03) if i <= 5 else (0.10, 0.05, 0.03) if i == 6 else (0.20, 0.13, 0.10))
+                w = k / around * 2 * pi
+                way = look * cos(t) + (side * cos(w) + up * sin(w)) * sin(t)
+                points.append(tuple(middle + way * big))
+                stripe = 0.85 + 0.15 * sin(w * 11) * sin(w * 5 + 1)
+                c = (0.012, 0.010, 0.010) if t < 0.36 else tuple(v * stripe for v in (0.50, 0.34, 0.11)) if t < 0.62 else (0.23, 0.15, 0.06) if t < 0.72 else (0.86, 0.85, 0.80) if t < 1.25 else (0.55, 0.50, 0.46)
+                if any(way.angle(g) < r for g, r in glints):
+                    c = (1.0, 1.0, 1.0)
+                if way.z > 0.66 or way.z < -0.86:   # øyelokkene, som gjør blikket mykt
+                    c = (0.30, 0.28, 0.28) if way.z > 0.72 or way.z < 0 else (0.10, 0.08, 0.08)
+                spots.append(c)
         for i in range(rings):
             for k in range(around):
                 a, b = first + i * around + k, first + i * around + (k + 1) % around
