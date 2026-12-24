@@ -74,6 +74,7 @@ export const SONGS = {
 const SWING = 0.18; // annenhver sekstendel kommer litt sent
 const offset = (step, beat, swing) => ((step % 4) + (step % 2 ? swing : 0)) * beat / 4; // fra hjerteslaget til tonen
 
+let decoder;
 const files = new Map(); // det som er hentet, brukes om igjen på alle kartene
 
 function fetchSound(name, type) {
@@ -82,7 +83,7 @@ function fetchSound(name, type) {
     files.set(name, fetch(url).then((r) => {
       if (!r.ok) throw new Error(`Fant ikke lyden ${name}`);
       return r.arrayBuffer();
-    }).then((data) => new OfflineAudioContext(2, 1, 32000).decodeAudioData(data))); // 32 kHz sparer en tredjedel av minnet i brillene
+    }).then((data) => (decoder ??= new OfflineAudioContext(2, 1, 32000)).decodeAudioData(data))); // 32 kHz sparer en tredjedel av minnet i brillene
     files.get(name).catch(() => files.delete(name));
   }
   return files.get(name);
@@ -92,13 +93,24 @@ export async function loadPulse(song) {
   const takes = Object.entries(TAKES).flatMap(([name, count]) => Array.from({ length: count }, (_, i) => name + (i + 1)));
   const long = ['grunn', 'stot', ...SONGS[song].flatMap(({ rounds }) => rounds.flat().map(([name]) => name))];
   const list = [...takes.map((name) => [name, name.startsWith('metall') ? 'mp3' : 'wav']), ...[...new Set(long)].map((name) => [name, 'mp3'])];
-  return Object.fromEntries(await Promise.all(list.map(async ([name, type]) => [name, await fetchSound(name, type)])));
+  // Åtte om gangen, og tre forsøk på hver, så et dårlig nett ikke tar hele musikken.
+  const sounds = {};
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (let next = list.shift(); next; next = list.shift()) {
+      const [name, type] = next;
+      for (let tries = 1; !sounds[name]; tries++) {
+        sounds[name] = await fetchSound(name, type).catch((error) => { if (tries === 3) throw error; });
+        if (!sounds[name]) await new Promise((done) => { setTimeout(done, 700 * tries); });
+      }
+    }
+  }));
+  return sounds;
 }
 
 export class Pulse {
   // Faren settes i target, fra 0 til 1. rush er hvor mange sekunder som er gått av det siste minuttet på klokka, ellers null. Lobbyen er alltid rolig.
   constructor(context, buffers, output, song = 'spill') {
-    Object.assign(this, { context, buffers, song: SONGS[song], used: {}, rush: null, playing: new Set(), danger: 0, target: 0, step: 0, beat: 0, next: context.currentTime + 0.15, last: context.currentTime });
+    Object.assign(this, { context, buffers, song: SONGS[song], used: {}, rush: null, clock: true, playing: new Set(), danger: 0, target: 0, step: 0, beat: 0, next: context.currentTime + 0.15, last: context.currentTime });
     this.out = context.createGain();
     this.out.gain.value = LOUD[0];
     const press = context.createDynamicsCompressor(); // holder jakten samlet
@@ -179,10 +191,12 @@ export class Pulse {
     this.beat = step === RUSH ? 16 * Math.min(SONGS.spill[RUSH].rounds.length - 2, Math.floor(this.rush * STEPS[RUSH].tempo / 60 / 16)) : 0;
   }
 
-  // Tilbake til hvile med en gang.
-  calm() {
+  // Tilbake til hvile med en gang, gjerne et annet sted i låten.
+  calm(round = 0) {
     this.danger = 0;
     this.move(0, this.context.currentTime);
+    this.beat = 16 * round;
+    this.next = this.context.currentTime + 0.1;
   }
 
   // Kalles ofte. Legger ut alle slagene fram til until.
@@ -224,7 +238,7 @@ export class Pulse {
     this.heart.frequency.setTargetAtTime(700 + 3300 * near, at, 0.4);
     this.drone.gain.setTargetAtTime(calm || step >= HUNT ? 0 : 0.16 + 0.1 * near, at, 0.6);
     this.drum(at, beat, n, calm, near);
-    if (step === RUSH) this.tick(at, beat, n, round);
+    if (step === RUSH && this.clock) this.tick(at, beat, n, round);
 
     const tones = line[0][0] instanceof Array ? line[round % line.length] : line;
     const bass = [0.36, 0.5, 0.6, 0.62, 0.66][step];

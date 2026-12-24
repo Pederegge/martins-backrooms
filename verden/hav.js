@@ -329,6 +329,7 @@ export class Dive {
       this.game.say('The last one glows\non the giant fish.', 5);
       return;
     }
+    if (!left) this.game.sound.shine('rolig', 25);
     this.game.say(left ? `${left} left` : 'The gate is open!', 4);
   }
 

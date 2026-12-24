@@ -977,11 +977,12 @@ export class HuntGame extends Game {
 
   // Alt annet enn jumpscaren blir stille.
   silence(on) {
-    const { gain } = this.sound?.master ?? {};
-    if (!gain) return;
+    if (!this.sound) return;
     const { currentTime } = this.context;
-    gain.cancelScheduledValues(currentTime);
-    gain.setTargetAtTime(on ? 0 : 0.9, currentTime, on ? 0.015 : 0.5);
+    for (const { gain } of [this.sound.master, this.sound.music]) {
+      gain.cancelScheduledValues(currentTime);
+      gain.setTargetAtTime(on ? 0 : 0.9, currentTime, on ? 0.015 : 0.5);
+    }
   }
 
   inFront(monster, order) { monster.root.traverse((o) => { o.renderOrder = order; }); }

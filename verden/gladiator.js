@@ -271,6 +271,7 @@ export class Gladiator {
     // Monstre holder seg ellers unna portaler, og da kunne man stått trygt i den mens den er stengt.
     for (const m of game.monsters) m.hunter.free[cellIndex(GATE.x, GATE.y)] = 1;
     game.sound.once('horn');
+    game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
     this.cheer(5);
     game.crowd.pace = paceOf(this.wave);
     game.wave(kinds.length, kinds, CROWD[this.wave - 1] ?? CROWD.at(-1));

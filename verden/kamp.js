@@ -58,6 +58,7 @@ export class Fight {
       this.wait = 2;
       this.cheer(5);
       game.sound.once('horn');
+      game.sound.shine(boss ? 'stor' : 'jakt', boss ? 24 : 14);
       if (game.crowd) game.crowd.pace = { ...CALM, ...pace };
       game.wave(kinds.length, kinds, most);
       game.say(boss ? 'Hit his shots back\nwith the sword!' : this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number}`, boss ? 5 : 3);
@@ -113,6 +114,7 @@ export class Fight {
     game.unlock();
     game.world.setAlarm(true);
     game.sound.once('nokkel');
+    game.sound.shine('stor', 16);
     game.say(this.quest.game.world.arena?.illusion.time >= 0 ? 'Get out!' : 'The gate is open.', 6);
   }
 
