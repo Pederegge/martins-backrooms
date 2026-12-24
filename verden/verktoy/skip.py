@@ -1,10 +1,12 @@
-"""Lager cockpiten, nødpoden, UFO-en og veggene i romskipet. Kjøres med Python som har bpy, numpy og Pillow:
-python3 skip.py <mappa verden> [cockpit] [pod] [ufo] [vegger] [--rask]"""
+"""Lager cockpiten, romjageren, UFO-en og veggene i romskipet. Kjøres med Python som har bpy, numpy og Pillow:
+python3 skip.py <mappa verden> [cockpit] [jager] [ufo] [vegger] [--rask]"""
 import math
 import random
 import sys
 
+
 import bpy
+import bmesh  # finnes først når bpy er lastet
 import numpy as np
 from PIL import Image
 
@@ -69,11 +71,38 @@ def scale(pen, w, h):
         pen.text((w * .5, h * (.06 + .088 * i)), s, '#d8d6c8', font, 'lm')
 
 
+HINGE = (0, .3, .95)     # der kalesjen på jageren svinger
+
+
+def arch(a, out=0.0):
+    """Buen i kalesjen. a går fra 0 på høyre side til pi på venstre."""
+    c, n = math.cos(a), math.sin(a)
+    return math.copysign(abs(c) ** .8, c) * (.96 + out), -.13 + abs(n) ** .8 * (.95 + out)
+
+
+def hoop(k, look, z, thick, deep, inner=0.0):
+    """Et spant som følger buen, med tverrsnitt thick x deep."""
+    n = 28
+
+    def build(m):
+        rings = []
+        for i in range(n + 1):
+            a = PI * i / n
+            rings.append([m.verts.new((*arch(a, o - inner), z + d)) for o, d in ((-thick / 2, -deep / 2), (thick / 2, -deep / 2), (thick / 2, deep / 2), (-thick / 2, deep / 2))])
+        for p, q in zip(rings, rings[1:]):
+            for i in range(4):
+                j = (i + 1) % 4
+                m.faces.new([p[i], p[j], q[j], q[i]])
+        m.faces.new(rings[0])
+        m.faces.new(rings[-1][::-1])
+        bmesh.ops.recalc_face_normals(m, faces=m.faces[:])
+    k._add(build, (0, 0, 0), (0, 0, 0), look, smooth=True)
+
+
 def cockpit():
     clear()
     signs = Signs(1280, 1024)
     shell, text, lamps = Kit('skall'), Kit('skilt'), Kit('lamper')
-    outer = Kit('utenpaa')
     dials = []
     b = shell
 
@@ -267,70 +296,29 @@ def cockpit():
             stick(text, signs.draw('skala', 60, 230, scale), .25, (.058, .14, .0296))
             label('THRUST\nLEFT' if s < 0 else 'THRUST\nRIGHT', .0105, (-.053, .14, .0296))
 
-    # Frontruta i en tykk, boltet ramme.
+    # Frontruta sitter i en slank bue, og ruta over deg er en del av kalesjen som svinger opp.
     b.density = .7
-    w, h, wy, wz = 1.6, .8, .2, -1.2
     for s in (-1, 1):
-        b.box('warm', (.12, h + .24, .16), (s * (w / 2 + .055), wy, wz + .04), bevel=.012, steps=2)
-        b.box('warm', (w + .02, .12, .16), (0, wy + s * (h / 2 + .055), wz + .04), bevel=.012, steps=2)
-        b.box('rubber', (.03, h + .02, .05), (s * (w / 2 - .01), wy, wz + .05), bevel=.008, steps=2)
-        b.box('rubber', (w + .02, .03, .05), (0, wy + s * (h / 2 - .01), wz + .05), bevel=.008, steps=2)
-        b.box('panel', (.36, h + .5, .05), (s * (w / 2 + .24), wy, wz + .02), (0, s * -.5, 0))
-        for i in range(8):
-            b.rod('steel', .013, .012, (s * (w / 2 + .055), wy - .42 + i * .12, wz + .125), (PI / 2, 0, 0), sides=6, smooth=False)
-        for i in range(9):
-            b.rod('steel', .013, .012, (-.78 + i * .195, wy + s * (h / 2 + .055), wz + .125), (PI / 2, 0, 0), sides=6, smooth=False)
-        # Et håndtak å holde seg i på hver side av ruta.
-        b.tube('orange', [(s * .855, .02, -1.08), (s * .85, .03, -1.0), (s * .85, .2, -.985), (s * .85, .37, -1.0), (s * .855, .38, -1.08)], .013)
-    with Both((0, .655, -1.079)):
-        label('EMERGENCY EXIT ONLY   MAX 1 PERSON', .015, (0, -.04, .0025), '#231f1a', size=30)
+        b.box('panel', (.5, .3, .06), (s * .78, -.34, -1.19), (0, s * -.35, 0))
+        b.box('dark', (.09, .09, 2.2), (s * .985, -.16, -.15), bevel=.02, steps=2)
+        b.box('orange', (.012, .02, 1.9), (s * .938, -.13, -.15), bevel=.003)
+    b.box('dark', (1.96, .07, .12), (0, -.235, -1.2), bevel=.02, steps=2)
+    hoop(b, 'dark', -1.2, .035, .075)
+    hoop(b, 'rubber', -1.165, .022, .02, inner=.03)
+    for i in range(9):
+        a = PI * (i + 1) / 10
+        x, y = arch(a, .012)
+        b.rod('steel', .009, .01, (x, y, -1.155), (PI / 2, 0, 0), sides=6, smooth=False)
 
     # Sidene og taket: spanter med hull, kledning, rør og ledninger.
     for s in (-1, 1):
         b.density = .55
-        b.box('grey', (.55, .04, 2.1), (s * .73, .77, -.2), (0, 0, s * -.32))
-        b.box('warm', (.07, .08, 2.1), (s * .46, .84, -.2), bevel=.012, steps=2)
-        b.box('warm', (.08, .12, 2.1), (s * .975, .62, -.2), bevel=.012, steps=2)
-        b.box('warm', (.1, .1, 2.1), (s * .985, -.12, -.2), bevel=.012, steps=2)
-        for z in (-.98, -.02, .8):
-            b.box('warm', (.09, .78, .11), (s * .98, .25, z), bevel=.012, steps=2)
-            for i in range(4):
-                b.screw((s * .934, .02 + i * .155, z), .009, (0, -s * PI / 2, 0), spin=i)
         b.box('panel', (.07, .95, 2.1), (s * 1.0, -.62, -.2))
         for i in range(4):
             with b.inside((s * .96, -.31, -.86 + i * .46), (0, -s * PI / 2, 0)):
                 b.box('leather', (.42, .24, .035), bevel=.014, steps=2)
                 for x in (-.1, .1):
                     b.rod('black', .008, .006, (x, 0, .018), (PI / 2, 0, 0), sides=8)
-        # Håndlist langs vinduet.
-        b.tube('steel', [(s * .93, -.06, .7), (s * .885, -.06, .66), (s * .885, -.06, 0), (s * .885, -.06, -.72), (s * .93, -.06, -.76)], .011)
-        for z in (.3, -.36):
-            b.rod('iron', .008, .06, (s * .915, -.06, z), (0, 0, PI / 2), sides=8)
-        # Sikringene i taket.
-        b.density = .7
-        with Both((s * .7, .757, -.35), (PI / 2, 0, 0)):
-            pass
-        m = matrix((s * .715, .745, -.42), (0, 0, s * -.32)) @ matrix((0, 0, 0), (PI / 2, 0, 0))
-        for k in (shell, text, lamps):
-            k.stack.append(k.stack[-1] @ m)
-        b.plate('panel', .4, .62, (0, 0, .004), r=.006)
-        for i in range(8):
-            for j in range(5):
-                x, y = -.14 + j * .07, -.22 + i * .058
-                b.rod('black', .0095, .016, (x, y, .014), (PI / 2, 0, 0), sides=10, top=.008)
-                if rnd.random() < .2:
-                    b.rod('tile', .007, .012, (x, y, .026), (PI / 2, 0, 0), sides=8)
-        for i in range(4):
-            label(('MAIN BUS', 'LIFE SUPPORT', 'ENGINES', 'COMMS')[i], .011, (0, -.193 + i * .116, .0088), '#b8b5a4')
-        label('CIRCUIT BREAKERS', .015, (0, .275, .0088))
-        for k in (shell, text, lamps):
-            k.stack.pop()
-        b.density = .55
-        for i, (look, r) in enumerate((('rubber', .016), ('black', .011), ('red', .008), ('rubber', .009))):
-            o = i * .03
-            b.tube(look, [(s * (.93 - o * .3), -.2, .72 - o), (s * (.93 - o * .2), .15, .7 - o), (s * (.88 - o * .2), .5, .66 - o), (s * (.6 - o * .2), .75, .5 - o), (s * (.51 + .012 * i), .795, .1), (s * (.51 + .012 * i), .795, -.6), (s * (.52 + .02 * i), .77, -1.1)], r)
-        for z in (.05, -.45, -.9):
-            b.box('iron', (.09, .03, .02), (s * .53, .795, z))
         # Seteramme og belter.
         b.box('iron', (.05, .3, .06), (s * .31, -.62, .3))
         b.box('leather', (.08, .05, .34), (s * .33, -.42, .28), bevel=.016, steps=2)
@@ -345,27 +333,34 @@ def cockpit():
             b.box('iron', (.14, .022, .135), (s * .885, y, .56))
         label(words, .05, (s * .8085, -.25, .56), turn=(0, -s * PI / 2, 0), size=60)
     b.density = .5
-    for z in (-.98, -.3, .4):
-        b.box('warm', (1.0, .06, .08), (0, .85, z), bevel=.01, steps=2)
     b.box('iron', (2.1, .06, 2.2), (0, -1.08, -.15))
     for i in range(22):
         b.box('panel', (1.2, .012, .03), (0, -1.045, -.7 + i * .07), bevel=.002)
     b.box('seat', (.54, .82, .13), (0, -.48, .46), (-.15, 0, 0), bevel=.04, steps=3)
     b.box('seat', (.54, .12, .5), (0, -.71, .2), bevel=.04, steps=3)
     b.box('iron', (.4, .3, .4), (0, -.92, .24))
+    # Bak setet er det en tett vegg som følger buen i kalesjen, med hodestøtte, slanger og en lysende stripe.
+    rear = [(-1.03, -1.1), (1.03, -1.1), (1.03, -.16)] + [arch(PI * i / 16, -.03) for i in range(17)] + [(-1.03, -.16)]
+    for look, z, grow in (('panel', .92, 1), ('dark', .885, .9)):
+        def wall(m, z=z, grow=grow):
+            front, back = ([m.verts.new((x * grow, (y + .15) * grow - .15, d)) for x, y in rear] for d in (z, z + .06))
+            m.faces.new(front)
+            m.faces.new(back[::-1])
+            for i in range(len(rear)):
+                j = (i + 1) % len(rear)
+                m.faces.new([front[j], front[i], back[i], back[j]])
+            bmesh.ops.recalc_face_normals(m, faces=m.faces[:])
+        b._add(wall, (0, 0, 0), (0, 0, 0), look)
+    b.box('seat', (.36, .26, .12), (0, .08, .56), (-.12, 0, 0), bevel=.04, steps=3)
+    b.box('dark', (.44, .5, .1), (0, -.04, .64), (-.12, 0, 0), bevel=.03, steps=2)
     for s in (-1, 1):
-        b.box('warm', (.14, 2.0, .16), (s * .97, -.12, .9), bevel=.012, steps=2)
-    for y in (.86, -1.08):
-        b.box('warm', (2.04, .14, .16), (0, y, .9), bevel=.012, steps=2)
-    # Utenfor ruta: snuta, og motorene på hver side.
-    k = outer
-    k.density = .3
-    hull(k, [(-1.25, .62, -.95, -.32), (-1.9, .56, -.92, -.42), (-2.7, .38, -.86, -.56), (-3.1, .2, -.8, -.64)], -.0)
-    for s in (-1, 1):
-        k.box('steel', (.04, .02, 1.0), (s * .3, -.375, -1.75), (.13, 0, 0))
-        k.box('hole', (.16, .02, .1), (s * .3, -.44, -2.1), (.24, 0, 0), bevel=0)
-        k.box('grey', (1.5, .12, .5), (s * 1.75, -.42, .5), (0, 0, s * .08))
-        engine(k, (s * 2.6, -.4, .3))
+        b.box('grey', (.46, .52, .04), (s * .5, .1, .875), bevel=.02, steps=2)
+        for i in range(5):
+            b.box('hole', (.3, .018, .01), (s * .5, .0 + i * .05, .852), bevel=0)
+        b.tube('rubber', [(s * .3, .5, .87), (s * .36, .42, .78), (s * .3, .2, .74), (s * .2, .0, .7)], .02)
+        b.tube('orange', [(s * .12, .62, .87), (s * .16, .5, .8), (s * .12, .36, .76), (s * .1, .22, .7)], .011)
+    # Vifta i nesa under ruta og rammen kalesjen legger seg ned på.
+    b.box('dark', (1.96, .08, .1), (0, -.16, .86), bevel=.02, steps=2)
 
     # Delene som beveger seg. Hver av dem ligger med sitt eget nullpunkt.
     loose = []
@@ -399,20 +394,23 @@ def cockpit():
     k = part('knapp-red', (0, -.545 + .04 * -.33, -.66), (.32, 0, 0))
     k.density = 1.4
     k.lathe('red', [(.045, -.03), (.045, .0), (.074, .006), (.078, .014), (.074, .024), (.05, .033), (.02, .037), (0, .0375)], sides=32, glow=1.0)
-    for s in (-1, 1):
-        k = part('luke-v' if s < 0 else 'luke-h', (s * .46, -.11, .9))
-        k.density = .4
-        k.box('grey', (.93, 1.9, .08), bevel=.006)
-        for y in (-.62, 0, .62):
-            k.box('panel', (.74, .46, .11), (0, y, 0), bevel=.03, steps=2)
-            k.box('iron', (.8, .05, .13), (0, y + .28, 0))
-        k.box('yellow', (.05, 1.9, .1), (s * -.44, 0, 0))
-        k.rod('steel', .03, .5, (s * -.32, 0, -.08), sides=10)
+    # Kalesjen henger i bakkant. To buer, en smal rygg på hver side og låser. Glasset lages i spillet.
+    k = part('kalesje', HINGE)
+    with k.inside([-v for v in HINGE]):
+        k.density = .7
+        for z, wide in ((-1.1, .05), (-.12, .045), (.8, .08)):
+            hoop(k, 'dark', z, .03, wide)
+        for s in (-1, 1):
+            for a in (.0, .72):
+                x, y = arch(a, .0)
+                k.box('dark', (.05, .05, 1.95), (s * x, y + (.0 if a else .02), -.15), (0, 0, s * a), bevel=.012, steps=2)
+            k.box('orange', (.02, .05, .1), (s * .93, -.05, -.62), bevel=.005)
+            k.box('steel', (.03, .03, .14), (s * .93, -.05, .2), bevel=.006)
 
     if '--skilt' in sys.argv:  # bare teksten er endret
         signs.sheet.save(f'{OUT}/bilder/cockpit-skilt.webp', quality=92, method=5, exact=True)
         return
-    objects = [k.object() for k in (shell, outer)]
+    objects = [shell.object()]
     moving = []
     for kit, m in loose:
         o = kit.object()
@@ -469,116 +467,156 @@ def engine(k, at, size=1.0):
         k.box('foil', (.16, .1, .3), (0, .22, -.1), bevel=.02, steps=2)
 
 
-def pod():
-    """Nødpoden utenfra, med snuta mot +z. Den er like stor utenpå som cockpiten er inni."""
+def blade(k, look, root, tip, at=(0, 0, 0), turn=(0, 0, 0), lift=0.0, **more):
+    """En vinge eller finne. root og tip er (x, y, z foran, z bak, tykkelse). Spiss foran og bak, tykkest en tredel inn."""
+    def build(m):
+        rings = []
+        for x, y, fore, aft, thick in (root, tip):
+            long = aft - fore
+            rings.append([m.verts.new((x, y + h * thick / 2 + math.copysign(lift, h) * (h != 0), fore + t * long)) for t, h in ((0, 0), (.12, .7), (.38, 1), (.8, .55), (1, .08), (1, -.08), (.8, -.55), (.38, -1), (.12, -.7))])
+        n = len(rings[0])
+        for i in range(n):
+            j = (i + 1) % n
+            m.faces.new([rings[0][i], rings[0][j], rings[1][j], rings[1][i]])
+        m.faces.new(rings[0])
+        m.faces.new(rings[1][::-1])
+        bmesh.ops.recalc_face_normals(m, faces=m.faces[:])
+    return k._add(build, at, turn, look, **more)
+
+
+def thruster(k, lamp, s):
+    """Den store motoren på siden: luftinntak foran, ribber, og en dyse med kronblader bak."""
+    at = (s * 1.62, -.36, 0)
+    lying = (PI / 2, 0, 0)
+    # y i profilen er -z her, så inntaket ligger øverst i lista.
+    k.lathe('hull', [(.5, -3.2), (.6, -2.6), (.63, -1.6), (.63, .0), (.6, .5), (.57, .62), (.5, .62), (.47, .45), (.44, .1), (.0, .1)], at, (-PI / 2, 0, 0), sides=28)
+    k.lathe('orange', [(.632, -.32), (.644, -.3), (.644, -.12), (.632, -.1)], at, (-PI / 2, 0, 0), sides=28)
+    k.lathe('dark', [(.634, -1.95), (.655, -1.9), (.655, -1.35), (.634, -1.3)], at, (-PI / 2, 0, 0), sides=28)
+    with k.inside((at[0], at[1], -.12)):
+        k.lathe('steel', [(0, .34), (.05, .3), (.12, .1), (.14, 0)], (0, 0, 0), (-PI / 2, 0, 0), sides=16)
+        for i in range(12):
+            k.box('iron', (.33, .012, .1), (.27 * math.cos(i * PI / 6), .27 * math.sin(i * PI / 6), .02), (0, 0, i * PI / 6), bevel=.003)
+    lamp.lathe('lamp', [(.452, .0), (.462, .02), (.452, .04)], (at[0], at[1], -.36), lying, sides=24)
+    for i in range(14):
+        a = i * math.tau / 14
+        with k.inside((at[0], at[1], 3.2), (0, 0, a)):
+            k.box('dark', (.05, .2, .72), (.47, 0, .3), (0, -.16, 0), bevel=.012)
+    k.lathe('iron', [(.5, 0), (.52, .1), (.5, .2), (.42, .24), (.4, .1), (0, .1)], (at[0], at[1], 3.05), lying, sides=24)
+    lamp.rod('lamp', .37, .02, (at[0], at[1], 3.22), lying, sides=24)
+    # Panser oppå, med rister og nagler.
+    for i in range(4):
+        with k.inside((at[0], at[1], .85 + i * .62), (0, 0, -s * .35)):
+            k.box('grey' if i % 2 else 'mid', (.62, .05, .56), (0, .62, 0), bevel=.018)
+            for j in range(4):
+                k.box('hole' if i % 2 else 'iron', (.4, .012, .04), (0, .648, -.15 + j * .1), bevel=0)
+    for i, (look, r) in enumerate((('iron', .035), ('foil', .026), ('rubber', .022))):
+        a = -.9 - i * .22
+        x, y = math.cos(a) * .66, math.sin(a) * .66
+        k.tube(look, [(at[0] + s * x, at[1] + y, .4), (at[0] + s * x * 1.05, at[1] + y * 1.05, .8), (at[0] + s * x * 1.05, at[1] + y * 1.05, 2.2), (at[0] + s * x * .9, at[1] + y * .9, 2.9)], r, sides=6, steps=2)
+
+
+# Der vingene er hengslet. De står brettet opp til jageren er ute av hangaren.
+WING = (2.12, -.12, 1.3)
+
+
+def jager():
+    """Romjageren, i samme mål som cockpiten: øynene dine er i null, nesa peker mot -z og bakken er 1,75 meter under."""
     clear()
     signs = Signs(512, 256)
     b, text, lamp = Kit('skrog'), Kit('skilt'), Kit('lampe')
-    hull(b, [(-1.5, .9, .62, 2.3), (-1.3, 1.08, .5, 2.48), (.98, 1.1, .5, 2.5), (1.34, 1.04, .52, 1.62), (2.1, .82, .62, 1.42), (2.6, .5, .74, 1.2), (2.72, .3, .82, 1.1)], sides=32, power=3.4, look='dark')
-    # Snuta er kledd med svarte varmefliser under, og med skrudde plater og luker oppå.
-    for i in range(4):
-        for j in range(3):
-            z = 1.5 + i * .27
-            w = .9 - i * .13
-            b.box('black', (w * .58, .03, .25), ((j - 1) * w * .6, .555 + i * .045, z), (-.13, 0, 0), bevel=.012)
+    # Kroppen: en lang, flat nese, et kar rundt cockpiten og en rygg bakover.
+    hull(b, [(-1.24, 1.0, -1.02, -.235), (-1.9, .86, -.99, -.3), (-3.0, .62, -.96, -.42), (-4.3, .4, -.93, -.55), (-5.6, .23, -.9, -.68), (-6.5, .13, -.87, -.75), (-6.75, .05, -.84, -.79)], sides=28, power=2.7, look='hull')
     for s in (-1, 1):
-        with b.inside((s * .47, 1.545, 1.72), (-PI / 2 + .27, 0, 0)):
-            b.plate('grey', .8, .62, (0, 0, .012), deep=.03, inset=.06, r=.016, bevel=.01)
-            b.box('panel', (.4, .24, .02), (0, .06, .03), bevel=.008)
-            for i in range(4):
-                b.box('hole', (.3, .016, .008), (0, -.0 + i * .04, .041), bevel=0)
-        with b.inside((s * .3, 1.37, 2.33), (-PI / 2 + .42, 0, 0)):
-            b.plate('grey', .5, .44, (0, 0, .012), deep=.03, inset=.05, r=.014, bevel=.01)
-        b.tube('steel', [(s * .82, 1.52, 1.45), (s * .8, 1.62, 1.5), (s * .7, 1.52, 2.0), (s * .66, 1.42, 2.05)], .016, sides=6, steps=2)
-        with b.inside((s * .985, 1.0, 1.72), (0, s * (PI / 2 - .3), 0)):
-            b.plate('mid', .62, .5, (0, .06, .0), deep=.03, inset=.05, r=.014, bevel=.01)
-        b.rod('iron', .07, .09, (s * .34, .98, 2.68), (PI / 2, 0, 0), sides=14)
-        lamp.rod('lamp', .05, .012, (s * .34, .98, 2.73), (PI / 2, 0, 0), sides=14)
-    b.rod('iron', .02, .5, (0, .95, 2.9), (PI / 2, 0, 0), sides=8, top=.008)
-    # Frontruta og sideruter.
-    with b.inside((0, 2.07, 1.19), (-.39, 0, 0)):
-        b.box('glass', (1.5, .72, .03), bevel=.01)
-        for s in (-1, 1):
-            b.box('warm', (.1, .9, .07), (s * .79, 0, .01), bevel=.015)
-            b.box('warm', (1.66, .1, .07), (0, s * .4, .01), bevel=.015)
-        b.box('warm', (.05, .72, .05), (0, 0, .01), bevel=.01)
+        # Karet er to vegger og en bunn, så det ikke ligger noe inne i cockpiten.
+        blade(b, 'hull', (s * 1.045, -1.0, -1.32, 1.1, .02), (s * 1.045, -.2, -1.32, 1.1, .02))
+        b.box('hull', (.1, .82, 2.3), (s * 1.09, -.62, -.12), bevel=.03, steps=2)
+        b.box('dark', (.05, .16, 2.1), (s * 1.15, -.5, -.12), bevel=.02)
+        b.box('orange', (.03, .035, 2.1), (s * 1.16, -.28, -.12), bevel=.008)
+    b.box('dark', (2.1, .12, 2.4), (0, -1.12, -.12), bevel=.04)
+    hull(b, [(4.3, .3, -.55, -.1), (3.6, .46, -.75, .08), (2.4, .74, -.95, .38), (1.5, .92, -1.05, .62), (1.0, 1.02, -1.1, .72)], sides=28, power=2.5, look='hull')
+    # Nesa: mørkt felt mot blending foran ruta, striper, luker og følere.
+    for i, (z, w, y, tilt) in enumerate(((-1.75, .74, -.262, .1), (-2.55, .58, -.352, .115), (-3.45, .44, -.448, .1), (-4.35, .32, -.54, .1))):
+        b.box('black', (w, .02, .7), (0, y, z), (-tilt, 0, 0), bevel=.008)
+        if i in (0, 2):
+            b.box('dark', (w * .55, .02, .4), (0, y + .012, z), (-tilt, 0, 0), bevel=.006)
+            for j in range(4):
+                b.box('hole', (w * .42, .008, .03), (0, y + .024, z - .12 + j * .08), (-tilt, 0, 0), bevel=0)
     for s in (-1, 1):
-        for z in (.42, -.5):
-            b.box('glass', (.06, .28, .5), (s * 1.075, 1.92, z), bevel=.01)
-            for y in (-.18, .18):
-                b.box('mid', (.09, .09, .68), (s * 1.08, 1.92 + y, z), bevel=.02)
-            for d in (-.3, .3):
-                b.box('mid', (.09, .44, .09), (s * 1.08, 1.92, z + d), bevel=.02)
-            b.box('iron', (.03, .28, .03), (s * 1.115, 1.92, z), bevel=.004)
-            for y in (-.18, .18):
-                for d in (-.3, .3):
-                    b.rod('steel', .022, .02, (s * 1.13, 1.92 + y, z + d), (0, 0, PI / 2), sides=6, smooth=False)
-        with b.inside((s * 1.1, 1.1, -.25), (0, s * PI / 2, 0)):
-            for x, w, look in ((-.85, .6, 'grey'), (-.1, .8, 'mid'), (.7, .7, 'grey')):
-                b.plate(look, w, .66, (x, 0, .006), deep=.03, inset=.05, r=.016, bevel=.008)
-            b.box('hole', (.4, .2, .02), (-.1, .1, .016), bevel=0)
-            for i in range(6):
-                b.box('iron', (.4, .012, .04), (-.1, .02 + i * .032, .02), (.6, 0, 0), bevel=.002)
-            b.tube('steel', [(.45, .24, .02), (.46, .24, .08), (.7, .24, .08), (.94, .24, .08), (.95, .24, .02)], .013, sides=6, steps=2)
-            b.box('iron', (2.5, .07, .05), (0, .43, .01), bevel=.012)
-        with text.inside((s * 1.14, 1.1, -.25), (0, s * PI / 2, 0)):
-            stick(text, signs.text('RESCUE 03', '#c9c6b8', None, 60), .17, (.7 if s > 0 else -.1, .0 if s > 0 else -.12, .002))
-            stick(text, signs.draw('fare', 300, 24, hazard, 4), .05, (-.1, -.27, .002))
-            stick(text, signs.text('NO STEP', '#33332f', None, 30), .06, (-.85, -.2, .002))
-        # Tankene ligger i vogger oppe på siden, med rør ned til motoren.
-        b.lathe('hull', [(0, -.62), (.1, -.6), (.17, -.52), (.19, -.4), (.19, .4), (.17, .52), (.1, .6), (0, .62)], (s * .98, 2.42, -.55), (PI / 2, 0, 0), sides=18)
-        for z in (-.85, -.25):
-            b.lathe('iron', [(.195, -.03), (.21, -.025), (.21, .025), (.195, .03)], (s * .98, 2.42, z), (PI / 2, 0, 0), sides=18)
-            b.box('iron', (.3, .3, .06), (s * .9, 2.26, z), bevel=.012)
-        b.tube('steel', [(s * 1.0, 2.42, -1.15), (s * 1.12, 2.2, -1.36), (s * 1.24, 1.6, -1.3), (s * 1.5, 1.25, -1.0)], .028, sides=8)
-        b.tube('rubber', [(s * 1.05, 2.3, -1.1), (s * 1.2, 1.9, -1.25), (s * 1.28, 1.5, -1.1), (s * 1.55, 1.2, -.8)], .022, sides=8)
-        # Svarte varmefliser langs hele undersiden.
-        for i in range(9):
-            for y, x, lean in ((.86, 1.115, .06), (.62, 1.02, .45)):
-                b.box('black', (.04, .22, .27), (s * x, y, -1.15 + i * .28), (0, 0, -s * lean), bevel=.012)
-        # Motorene på korte armer.
-        b.box('grey', (.5, .16, .7), (s * 1.3, 1.02, -.75), bevel=.03)
-        with b.inside((s * 1.62, 1.02, -.75), (0, PI, 0)):
-            engine(b, (0, 0, 0))
-        lamp.rod('lamp', .13, .01, (s * 1.62, 1.02, -1.14), (PI / 2, 0, 0), sides=16)
-        # Beina har fjærer og store føtter.
-        for z in (1.15, -.95):
-            foot = (s * 1.22, .05, z + (.14 if z > 0 else -.14))
-            b.tube('steel', [(s * .78, .68, z), (s * 1.0, .36, z), foot], .042, sides=8, steps=2)
-            b.tube('iron', [(s * .98, .85, z), (s * 1.14, .42, z), (s * 1.18, .2, foot[2])], .062, sides=8, steps=2)
-            b.tube('steel', [(s * .8, .6, z - .3), foot], .02, sides=6, steps=1)
-            b.lathe('iron', [(.2, 0), (.21, .03), (.14, .06), (.06, .1), (.05, .16)], (foot[0], 0, foot[2]), sides=14)
-        # Små styredyser og et rør langs siden.
-        b.box('dark', (.14, .16, .2), (s * .84, 1.2, 1.95), bevel=.02)
-        for a, turn in (((.09, 0, 0), (0, 0, -PI / 2)), ((0, .1, 0), (0, 0, 0)), ((0, -.1, 0), (PI, 0, 0))):
-            b.lathe('iron', [(.025, 0), (.05, .07), (.042, .07), (.02, .01)], (s * (.84 + a[0]), 1.2 + a[1], 1.95), (turn[0], turn[1], s * turn[2]), sides=10)
-        b.tube('foil', [(s * .7, .52, 1.3), (s * .72, .46, .6), (s * .72, .46, -.8), (s * .6, .55, -1.4)], .035, sides=8, steps=3)
-        for z in (-.95, -.05, .85):
-            lamp.box('lamp', (.03, .03, .14), (s * 1.135, 1.53, z - .1), bevel=.006)
-    # Taket: luke, tanker, antenne og blinklys.
-    b.lathe('grey', [(.36, 0), (.36, .05), (.3, .08), (0, .09)], (0, 2.47, -.35), sides=24)
-    for i in range(8):
-        a = i * PI / 4
-        b.rod('steel', .02, .02, (.33 * math.cos(a), 2.54, -.35 + .33 * math.sin(a)), sides=6, smooth=False)
-    b.tube('steel', [(-.16, 2.55, -.35), (-.16, 2.62, -.35), (.16, 2.62, -.35), (.16, 2.55, -.35)], .014, sides=6, steps=2)
+        for z, x, y, w in ((-2.0, .73, -.42, .85), (-3.0, .53, -.52, .85), (-3.95, .4, -.6, .8)):
+            with b.inside((s * x, y, z), (.1, s * .2, -s * .75)):
+                b.box('orange' if z == -2.0 else 'tile2', (.2, .025, w), bevel=.01)
+        b.box('dark', (.05, .12, 2.6), (s * .69, -.7, -2.8), (0, s * .24, 0), bevel=.02)
+        # Små finner foran.
+        blade(b, 'grey', (s * .4, -.72, -4.6, -3.7, .07), (s * 1.15, -.8, -3.95, -3.55, .02))
+        b.tube('steel', [(s * .2, -.86, -5.4), (s * .2, -.9, -6.2), (s * .2, -.9, -7.0)], .03, sides=8, steps=2)
+        b.rod('iron', .045, .5, (s * .2, -.9, -6.5), (PI / 2, 0, 0), sides=10)
+        lamp.box('lamp', (.02, .03, .5), (s * .3, -.76, -5.3), (0, s * .13, 0), bevel=.005)
+    b.rod('steel', .012, .9, (0, -.82, -7.1), (-PI / 2, 0, 0), sides=6, top=.004)
+    # Ryggen: luftinntak bak kalesjen, kjøleribber og to finner.
+    b.box('dark', (.7, .16, .5), (0, .7, 1.25), (.12, 0, 0), bevel=.05, steps=2)
+    b.box('hole', (.56, .09, .02), (0, .72, 1.0), bevel=0)
+    for i in range(9):
+        b.box('iron', (.5 - i * .02, .05, .05), (0, .6 - i * .055, 1.7 + i * .2), (.26, 0, 0), bevel=.008)
     for s in (-1, 1):
-        b.box('panel', (.34, .1, .9), (s * .66, 2.48, -.4), bevel=.03)
+        blade(b, 'grey', (0, 0, 2.6, 4.3, .13), (1.25, 0, 3.7, 4.6, .04), (s * .42, .12, 0), (0, 0, PI / 2 - s * .42))
+        blade(b, 'orange', (.86, 0, 3.36, 4.48, .072), (1.262, 0, 3.7, 4.61, .045), (s * .42, .12, 0), (0, 0, PI / 2 - s * .42), lift=.004)
+        # Fra kroppen ut til motoren.
+        blade(b, 'dark', (s * .85, -.36, .35, 3.0, .34), (s * 1.3, -.36, .6, 2.9, .3))
+        thruster(b, lamp, s)
+        # Korte finner under.
+        blade(b, 'grey', (0, 0, 1.5, 2.9, .12), (1.0, 0, 2.3, 3.0, .04), (s * 1.95, -.72, 0), (0, 0, (-.95 if s > 0 else PI + .95)))
+        # Hengslet til vingen.
+        b.rod('steel', .09, 1.7, (s * WING[0], WING[1], WING[2] + .25), (PI / 2, 0, 0), sides=12)
+        for z in (.75, 1.5, 2.25):
+            b.box('dark', (.26, .2, .2), (s * (WING[0] - .06), WING[1] - .03, z), bevel=.03)
+        with text.inside((s * 1.148, -.74, -.1), (0, s * PI / 2, 0)):
+            stick(text, signs.text('CHIMP-03', '#2a2c2c', None, 60), .17, (0, 0, .002))
+            stick(text, signs.text('RESCUE', '#a8551c', None, 40), .06, (0, -.14, .002))
+        for z in (-.7, 0, .7):
+            lamp.box('lamp', (.02, .025, .16), (s * 1.18, -.42, z), bevel=.004)
+    # Understell og mørkt glass når den står i hangaren. Det er borte når du sitter i den.
+    gear, glass = Kit('understell'), Kit('glass')
+    for x, z in ((0, -3.0), (-.9, 1.7), (.9, 1.7)):
+        gear.tube('steel', [(x, -.85, z), (x * 1.1, -1.3, z + .05), (x * 1.15, -1.68, z)], .05, sides=8, steps=2)
+        gear.tube('iron', [(x, -.85, z + .35), (x * 1.12, -1.35, z + .06)], .032, sides=8, steps=1)
+        gear.box('iron', (.3, .07, .46), (x * 1.15, -1.715, z), bevel=.025, steps=2)
+
+    def dome(m):
+        rows = [[m.verts.new((*arch(PI * i / 16, -.012), z)) for i in range(17)] for z in (.8, -1.2)]
+        for i in range(16):
+            m.faces.new([rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]])
+        m.faces.new(rows[1])
+    glass._add(dome, (0, 0, 0), (0, 0, 0), 'glass', smooth=True)
+    # Vingene: framoverbøyd, med lang kanon ytterst og lys langs kanten.
+    wings = []
+    for s in (-1, 1):
+        k, light = Kit('vinge-v' if s < 0 else 'vinge-h'), Kit('vingelys-v' if s < 0 else 'vingelys-h')
+        blade(k, 'hull', (0, 0, -.95, 1.35, .2), (s * 3.3, .0, -2.5, -1.35, .07))
+        blade(k, 'orange', (s * 2.3, 0, -2.03, -.55, .112), (s * 2.75, 0, -2.24, -.93, .092), lift=.004)
+        blade(k, 'dark', (s * .25, 0, -.6, .7, .188), (s * 1.9, 0, -1.4, -.45, .12), lift=.012)
+        blade(k, 'grey', (s * .45, 0, .75, 1.2, .1), (s * 2.1, 0, -.35, .1, .07), lift=.012)
         for i in range(5):
-            b.box('hole', (.26, .012, .06), (s * .66, 2.532, -.72 + i * .16), bevel=0)
-    b.rod('iron', .012, .8, (.55, 2.85, -1.1), sides=6, top=.004)
-    lamp.rod('lamp', .04, .07, (-.55, 2.52, -1.15), sides=10)
-    # Bakluka som står inn mot rommet.
-    with b.inside((0, 1.42, -1.5), (0, PI, 0)):
-        b.box('grey', (1.4, 1.5, .08), bevel=.03, steps=2)
-        for s in (-1, 1):
-            b.box('panel', (.58, 1.26, .06), (s * .33, 0, .04), bevel=.03, steps=2)
-            b.tube('steel', [(s * .1, -.2, .06), (s * .1, -.18, .13), (s * .1, .18, .13), (s * .1, .2, .06)], .016, sides=6, steps=2)
-    objects = [b.object()]
-    print('trekanter', sum(len(p.vertices) - 2 for p in objects[0].data.polygons), flush=True)
-    unwrap(objects, .002)
-    bake(objects, metal(bevel=.012, dirt=.5, grain=.7), 'pod', 512 if FAST else 1024, f'{OUT}/bilder', small=1, samples=2 if FAST else 12)
-    signs.sheet.save(f'{OUT}/bilder/pod-skilt.webp', quality=92, method=5, exact=True)
-    export([*objects, text.object(), lamp.object()], f'{OUT}/modeller/pod.glb')
+            x = .5 + i * .28
+            for d in (-1, 1):
+                k.box('iron', (.05, .02, .5), (s * x, d * (.115 - i * .006), -.05 - i * .22), bevel=.004)
+        light.tube('lamp', [(s * .15, 0, -1.04), (s * 3.2, 0, -2.47)], .018, sides=5, steps=1)
+        with k.inside((s * 3.38, 0, -1.9)):
+            k.lathe('dark', [(0, -.9), (.09, -.85), (.14, -.6), (.14, .5), (.1, .7), (.05, .72)], (0, 0, 0), (-PI / 2, 0, 0), sides=14)
+            k.lathe('orange', [(.142, .1), (.15, .12), (.15, .24), (.142, .26)], (0, 0, 0), (-PI / 2, 0, 0), sides=14)
+            k.rod('steel', .034, 1.3, (0, 0, -1.3), (PI / 2, 0, 0), sides=10)
+            k.lathe('iron', [(.03, 0), (.06, .02), (.06, .2), (.04, .22), (.02, .1)], (0, 0, -1.8), (-PI / 2, 0, 0), sides=12)
+            light.rod('lamp', .07, .02, (0, 0, .91), (PI / 2, 0, 0), sides=10)
+        place = matrix((s * WING[0], WING[1], WING[2]))
+        for kit in (k, light):
+            o = kit.object()
+            o.matrix_world = place
+            wings.append(o)
+    solid = [b.object(), gear.object(), glass.object(), wings[0], wings[2]]
+    print('trekanter', {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in solid}, flush=True)
+    unwrap(solid, .0015)
+    bake(solid, metal(bevel=.012, dirt=.4, grain=.7, chips=.75), 'jager', 1024 if FAST else 2048, f'{OUT}/bilder', samples=2 if FAST else 8)
+    signs.sheet.save(f'{OUT}/bilder/jager-skilt.webp', quality=92, method=5, exact=True)
+    export([*solid, wings[1], wings[3], text.object(), lamp.object()], f'{OUT}/modeller/jager.glb')
 
 
 # UFO-en fra midten under, ut til kanten og opp til toppen: (radius, høyde).
@@ -782,5 +820,5 @@ def vegger():
 if __name__ == '__main__':
     import os
     os.makedirs(f'{OUT}/modeller', exist_ok=True)
-    for name in ONLY or ['cockpit', 'pod', 'ufo', 'vegger']:
+    for name in ONLY or ['cockpit', 'jager', 'ufo', 'vegger']:
         globals()[name]()
