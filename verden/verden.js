@@ -1,8 +1,9 @@
 // Gjør et kart om til en verden i 3D.
 import * as THREE from 'three';
-import { SIZE, CELL, HEIGHT, HOLE, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
+import { SIZE, CELL, HEIGHT, HOLE, GRASS, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
 import { Light, lampGroup, FIRE } from './lys.js';
 import * as look from './flater.js';
+import { buildOutdoors } from './ute.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
 const BLOCK = 8;        // så mange ruter i hver bit. Biter bak deg tegnes ikke.
@@ -19,7 +20,12 @@ const LOOKS = [
   { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', roof: './bilder/flis-vegg.webp', wallSize: [2, 2], floorSize: 2 },
   { wall: './bilder/betong-vegg.webp', floor: './bilder/betong-gulv.webp', roof: './bilder/betong-vegg.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4 },
   { wall: './bilder/metall-vegg.webp', floor: './bilder/betong-gulv.webp', roof: './bilder/betong-vegg.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.7 },
+  { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', roof: './bilder/romskip-tak.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.5, bright: 1.5, lit: 0.9 },
+  { wall: './bilder/hus-utside.webp', floor: './bilder/gress.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, HEIGHT], floorSize: 2.6, dirt: 0.7, bright: 1.3 },
+  { wall: './bilder/hus-inne.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.6 },
 ];
+// Hemmelige vegger har feil bilde. Det er slik man finner dem.
+const WRONG = [0, 3, 1, 1, 2, 1, 6, 3];
 
 let materials;
 
@@ -35,12 +41,12 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), mist: look.mist(), portal: look.portal() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), mist: look.mist(), portal: look.portal(), eyes: look.eyes(), tufts: look.tufts() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
-      set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright });
+      set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit });
       set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt });
-      set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt });
+      set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: i === GRASS ? 1.4 : 1, shadows: i < GRASS });
     }));
     return set;
   })();
@@ -48,9 +54,10 @@ export function loadMaterials(renderer) {
 }
 
 // Samler flater som bruker samme bilde, så de kan tegnes samlet.
-class Parts {
+export class Parts {
   constructor(light) {
     this.light = light;
+    this.base = 0; // hvor høyt bakken ligger der det bygges nå
     this.all = new Map();
   }
 
@@ -77,7 +84,9 @@ class Parts {
     for (const v of vs) {
       for (const u of us) {
         const at = sample(u, v);
-        this.point(part, place(u, v), uv(u, v), this.light.at(at[0], at[1], at[2], ...normal), shade(u, v));
+        const p = place(u, v);
+        p[1] += this.base;
+        this.point(part, p, uv(u, v), this.light.at(at[0], at[1] + this.base, at[2], ...normal), shade(u, v));
       }
     }
     const n = us.length;
@@ -128,6 +137,7 @@ function buildFloor(parts, bane, x, y) {
   const size = LOOKS[style].floorSize;
   const x0 = x * CELL;
   const z0 = y * CELL;
+  parts.base = bane.groundAt(x0 + 1, z0 + 1);
   const wet = bane.waterAt(x, y);
   const low = -bane.depthAt(x, y);
   const cut = bane.cornerAt(x, y);
@@ -155,7 +165,8 @@ function buildFloor(parts, bane, x, y) {
   if (!bane.holeAt(x, y)) parts.sheet(parts.get(`floor${style}`, x, y), ACROSS, ACROSS, true,
     (u, v) => [x0 + u, low, z0 + v], (u, v) => [(x0 + u) / size, (z0 + v) / size],
     sample(low), [0, 1, 0], shade, cut);
-  parts.sheet(parts.get(`roof${style}`, x, y), ACROSS, ACROSS, false,
+  if (bane.things.some((t) => t.type === 'oyne' && t.x === x && t.y === y)) buildShaft(parts, style, x, y);
+  else parts.sheet(parts.get(`roof${style}`, x, y), ACROSS, ACROSS, false,
     (u, v) => [x0 + u, HEIGHT, z0 + v], (u, v) => [(x0 + u) / 2, (z0 + v) / 2],
     sample(HEIGHT), [0, -1, 0], shade, cut);
 
@@ -170,6 +181,40 @@ function buildFloor(parts, bane, x, y) {
     const open = bane.openAt(x, y, vertical ? ['west', 'east'][side] : ['north', 'south'][side]);
     if (open && beside > low && !bane.edge(vertical, ex, ey)) wallFace(parts, bane, { vertical, x: ex, y: ey, into: side ? -1 : 1, style, cell: [x, y], offset: 0, rows: [...STEPS.filter((s) => s >= low && s < beside), beside] });
   }
+}
+
+// Et hull i taket der platene er borte. Det blir helt svart oppover.
+const SHAFT = [0, 0.2, 0.5, 1.1];
+function buildShaft(parts, style, x, y) {
+  const x0 = x * CELL;
+  const z0 = y * CELL;
+  const part = parts.get(`roof${style}`, x, y);
+  const us = [0, 0.5, 1, 1.5, 2];
+  for (const [vertical, side] of [[true, 0], [true, 1], [false, 0], [false, 1]]) {
+    const into = side ? -1 : 1;
+    const line = side * CELL;
+    const at = (u, v, out = 0) => (vertical ? [x0 + line + into * out, HEIGHT + v, z0 + u] : [x0 + u, HEIGHT + v, z0 + line + into * out]);
+    parts.sheet(part, us, SHAFT, vertical === into > 0, (u, v) => at(u, v), (u, v) => [(u + x0 + z0) / 2, v / 2],
+      (u) => at(clamp(u, 0.2, 1.8), -0.1, 0.2), [0, -1, 0], (u, v) => 0.8 * (1 - v / 1.1) ** 2);
+  }
+  parts.sheet(part, [0, 2], [0, 2], false, (u, v) => [x0 + u, HEIGHT + 1.1, z0 + v], () => [0, 0], () => [x0 + 1, HEIGHT, z0 + 1], [0, -1, 0], () => 0);
+}
+
+// Øynene i hullet, tre par i ulik størrelse. Plassene er de samme hver gang.
+function shaftEyes(t) {
+  const roll = (n) => { const v = Math.sin((t.x * 31 + t.y * 57 + n) * 12.9898) * 43758.5453; return v - Math.floor(v); };
+  const out = [];
+  for (let i = 0; i < 3; i++) {
+    const size = 0.17 + 0.2 * roll(i * 5);
+    const cx = (t.x + 0.25 + 0.5 * roll(i * 5 + 1)) * CELL;
+    const cz = (t.y + 0.25 + 0.5 * roll(i * 5 + 2)) * CELL;
+    const h = HEIGHT + 0.18 + 0.3 * roll(i * 5 + 3);
+    const turn = roll(i * 5 + 4) * Math.PI;
+    const tint = [[1, 0.5, 0.05, 0], [0.35, 1, 0.2, 0], [1, 0.12, 0.06, 0]][Math.floor(roll(i + 40) * 3)];
+    const seed = roll(i + 60); // paret blunker samtidig
+    for (const s of [-1, 1]) out.push({ place: [cx + Math.cos(turn) * s * size * 0.62, h, cz + Math.sin(turn) * s * size * 0.62, seed], size: [size, size], tint });
+  }
+  return out;
 }
 
 // Skråveggene går fra det første punktet til det andre. AWAY peker inn i rommet.
@@ -224,6 +269,10 @@ function buildWall(parts, bane, vertical, x, y) {
   const type = bane.edge(vertical, x, y);
   if (!type) return;
   const sides = vertical ? [[x, y, 1], [x - 1, y, -1]] : [[x, y, 1], [x, y - 1, -1]];
+  // Husveggene følger bakken inne i huset. Ytterst på gresset er det et kraftfelt i stedet for vegg, se ute.js.
+  const home = sides.find(([cx, cy]) => bane.floorAt(cx, cy) && !bane.outdoorsAt(cx, cy));
+  if (!home) return;
+  parts.base = bane.groundAt((home[0] + 0.5) * CELL, (home[1] + 0.5) * CELL);
   const rows = (cx, cy) => wallRows(bane, cx, cy);
   if (type === 3) {
     for (const [cx, cy, into] of sides) {
@@ -237,7 +286,8 @@ function buildWall(parts, bane, vertical, x, y) {
   const from = next(-1) === 0 ? -THICK : 0;
   const to = next(1) === 0 ? CELL + THICK : CELL;
   for (const [cx, cy, into] of sides) {
-    wallFace(parts, bane, { vertical, x, y, into, style: bane.floorAt(cx, cy), cell: [cx, cy], offset: THICK, rows: rows(cx, cy), from, to });
+    const style = bane.floorAt(cx, cy);
+    wallFace(parts, bane, { vertical, x, y, into, style: type === 2 ? WRONG[style] : style, cell: [cx, cy], offset: THICK, rows: rows(cx, cy), from, to });
   }
   // Enden av veggen, der den ikke fortsetter.
   const [cx, cy] = sides[0];
@@ -305,15 +355,16 @@ function buildLamps(bane, set) {
     if (!bane.floorAt(t.x, t.y)) continue;
     const x = (t.x + 0.5) * CELL;
     const z = (t.y + 0.5) * CELL;
+    const ground = bane.groundAt(x, z);
     if (t.type === 'lampe') {
       const rgb = LAMP_COLOURS[t.colour].rgb;
-      const h = HEIGHT - 0.012;
+      const h = ground + HEIGHT - 0.012;
       quad([[x - 0.5, h, z - 0.5], [x + 0.5, h, z - 0.5], [x + 0.5, h, z], [x - 0.5, h, z]], softened(rgb), groupLevel(t));
-      if (t.mode !== 'odelagt') halos.push({ place: [x, HEIGHT - 0.25, z - 0.25, 0], size: [3.4, 2.6], tint: [...rgb, lampGroup(t)] });
+      if (t.mode !== 'odelagt') halos.push({ place: [x, h - 0.24, z - 0.25, 0], size: [3.4, 2.6], tint: [...rgb, lampGroup(t)] });
     }
-    if (t.type === 'portal') halos.push({ place: [x, 1.25, z, 0], size: [3.6, 4], tint: [...LAMP_COLOURS[t.colour].rgb, 0] });
+    if (t.type === 'portal' && !t.locked) halos.push(portalHalo(bane, t));
     if (t.type === 'ild') {
-      const h = -bane.depthAt(t.x, t.y) + 0.8;
+      const h = ground - bane.depthAt(t.x, t.y) + 0.8;
       const r = 0.2;
       quad([[x - r, h, z + r], [x + r, h, z + r], [x + r, h, z - r], [x - r, h, z - r]], [1, 0.3, 0.05], FIRE);
       halos.push({ place: [x, h + 0.45, z, 0], size: [3.2, 3.2], tint: [1, 0.42, 0.1, FIRE] });
@@ -331,6 +382,8 @@ function buildLamps(bane, set) {
   if (halos.length) out.push(look.billboards(halos, set.halo));
   return out;
 }
+
+const portalHalo = (bane, t) => ({ place: [(t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 1.25, (t.y + 0.5) * CELL, 0], size: [3.6, 4], tint: [...LAMP_COLOURS[t.colour].rgb, 0] });
 
 // Et kart over lampene i taket. Vannet bruker det til å speile dem.
 function lampMap(bane) {
@@ -364,7 +417,7 @@ export async function buildWorld(bane, renderer) {
   const parts = new Parts(light);
   for (let y = 0; y <= SIZE; y++) {
     for (let x = 0; x <= SIZE; x++) {
-      if (bane.floorAt(x, y)) buildFloor(parts, bane, x, y);
+      if (bane.floorAt(x, y) && !bane.outdoorsAt(x, y)) buildFloor(parts, bane, x, y);
       buildWall(parts, bane, true, x, y);
       buildWall(parts, bane, false, x, y);
     }
@@ -372,13 +425,23 @@ export async function buildWorld(bane, renderer) {
   const flames = [];
   const sparks = [];
   const clouds = [];
+  const eyes = [];
   const portals = [];
+  const locked = new Map(); // stengte portaler, og hvor stengt hver av dem er
   for (const t of bane.things) {
     if (!bane.floorAt(t.x, t.y)) continue;
     const x = (t.x + 0.5) * CELL;
     const z = (t.y + 0.5) * CELL;
-    const low = -bane.depthAt(t.x, t.y);
-    if (t.type === 'portal') portals.push({ place: [x, low + 1.22, z, Math.random()], size: [1.7, 2.4], tint: [...LAMP_COLOURS[t.colour].rgb, 0] });
+    const low = bane.groundAt(x, z) - bane.depthAt(t.x, t.y);
+    if (t.type === 'oyne') eyes.push(...shaftEyes(t));
+    if (t.type === 'portal') {
+      const item = { place: [x, low + 1.22, z, Math.random()], size: [1.7, 2.4], tint: [...LAMP_COLOURS[t.colour].rgb, t.locked ? 1 : 0] };
+      if (t.locked) {
+        const mesh = look.billboards([item], set.portal);
+        locked.set(t, { mesh, shut: 1, opening: false });
+        group.add(mesh);
+      } else portals.push(item);
+    }
     if (t.type === 'ild') {
       buildBarrel(parts, t.x, t.y, low);
       flames.push({ place: [x, low + 1.32, z, Math.random()], size: [0.95, 1.2] });
@@ -388,15 +451,17 @@ export async function buildWorld(bane, renderer) {
       for (let i = 0; i < 6; i++) {
         const turn = (i / 6) * Math.PI * 2;
         const spot = [x + Math.cos(turn) * 0.8, low + 0.35 + (i % 3) * 0.5, z + Math.sin(turn) * 0.8];
-        const l = light.at(clamp(spot[0], x - 0.9, x + 0.9), 1, clamp(spot[2], z - 0.9, z + 0.9), 0, 0, 0);
+        const l = light.at(clamp(spot[0], x - 0.9, x + 0.9), low + 1, clamp(spot[2], z - 0.9, z + 0.9), 0, 0, 0);
         const tint = [0, 1, 2].map((c) => 0.1 + 1.7 * (l[c] + l[3 + c] + l[6 + c]) + [2.4, 1.1, 0.35][c] * l[9]);
         clouds.push({ place: [...spot, Math.random()], size: [2.6, 1.7], tint: [...tint, 0] });
       }
     }
   }
+  if (bane.floor.includes(GRASS)) group.add(...buildOutdoors(parts, bane, set));
   group.add(...parts.meshes(set), ...buildLamps(bane, set));
   if (flames.length) group.add(look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
   if (portals.length) group.add(look.billboards(portals, set.portal));
+  if (eyes.length) group.add(look.billboards(eyes, set.eyes));
   if (clouds.length) group.add(look.billboards(clouds, set.mist));
 
   let lamps = null;
@@ -405,20 +470,39 @@ export async function buildWorld(bane, renderer) {
   const normal = { ambient: 0.16 * (1 - darkness) ** 2 + 0.004, gain: 1.7 - 0.9 * darkness, fog: fog ** 1.6 * 0.3 };
 
   let safe = false;
+  let dim = 0;
+  // Strømmen går av og til helt. Da er det mørkt et lite øyeblikk, og så kommer lyset tilbake.
+  const power = { level: 1, wait: 25 + Math.random() * 40, out: 0 };
   const flicker = [1, 1].map(() => ({ level: 1, target: 1, wait: 0 }));
 
   return {
     group,
-    // Trygg-knappen: alt lys på, ingen tåke.
+    // Lysknappen: alt lys på, ingen tåke.
     setSafe(on) { safe = on; },
+    // Slukker rommet, fra 0 til 1. Brukes av jumpscarene.
+    setDim(much) { dim = much; },
+    // Portalen våkner i løpet av et par sekunder.
+    openPortal(t) {
+      const lock = locked.get(t);
+      if (!lock || lock.opening) return;
+      lock.opening = true;
+      group.add(look.billboards([portalHalo(bane, t)], set.halo));
+    },
     use() {
       look.shared.uLamps.value = lamps;
       look.shared.uFogColour.value.setRGB(...FOG_COLOURS[fogColour].rgb);
     },
     update(time, delta) {
       look.shared.uTime.value = time;
-      look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar(safe ? 0.75 : normal.ambient);
-      look.shared.uGain.value = safe ? 0.5 : normal.gain;
+      for (const lock of locked.values()) {
+        if (!lock.opening || lock.shut === 0) continue;
+        lock.shut = Math.max(0, lock.shut - delta / 2);
+        const { tint } = lock.mesh.geometry.attributes;
+        tint.setW(0, lock.shut);
+        tint.needsUpdate = true;
+      }
+      look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar((safe ? 0.75 : normal.ambient) * (1 - dim));
+      look.shared.uGain.value = (safe ? 0.5 : normal.gain) * (1 - dim);
       look.shared.uFog.value = safe ? 0 : normal.fog;
       for (const f of flicker) {
         f.wait -= delta;
@@ -430,8 +514,18 @@ export async function buildWorld(bane, renderer) {
         }
         f.level += (f.target - f.level) * Math.min(1, delta * 18);
       }
+      if (bane.key) {
+        power.wait -= delta;
+        if (power.wait <= 0) {
+          power.out = 1.2 + Math.random() * 2.2;
+          power.wait = 40 + Math.random() * 55;
+        }
+        power.out -= delta;
+        power.level += ((power.out > 0 ? 0.03 : 1) - power.level) * Math.min(1, delta * (power.out > 0 ? 9 : 3));
+      }
+      this.dark = power.level < 0.3 && !safe;
       const fire = 0.88 + 0.07 * Math.sin(time * 5.1) + 0.05 * Math.sin(time * 7.7 + 1);
-      look.shared.uLevels.value.set(1, safe ? 1 : flicker[0].level, safe ? 1 : flicker[1].level, fire);
+      look.shared.uLevels.value.set(...(safe ? [1, 1, 1] : [1, flicker[0].level, flicker[1].level].map((l) => l * power.level)), fire);
     },
     dispose() {
       group.traverse((o) => o.geometry?.dispose());

@@ -1,27 +1,36 @@
-# Monsteret og spillerens kropp
+# Monstrene og spillerens kropp
 
-[Prøvesiden](https://pederegge.github.io/martins-backrooms/monstre/) har et monster som jager deg, en jumpscare og en egen kropp. Begge figurene er bygget etter tegninger. Hovedspillet i `verden/` og rombyggeren bruker det samme monsteret, men bare i rom der det er satt ut en monsterplass.
+[Prøvesiden](https://pederegge.github.io/martins-backrooms/monstre/) viser det samme som hovedspillet i `verden/`, men der kan du trykke J for å se jumpscarene og K for å få en evne. Figurene er bygget etter tegninger.
 
-- `jeger.js`: hva monsteret gjør. Fart, syn og hvor lenge det leter, står øverst i `CHOICES`.
-- `jaktspill.js`: setter monsteret inn i spillet og styrer jumpscaren.
+- `jeger.js`: hva et monster gjør. Fart, syn og hvor lenge det leter, står øverst i `CHOICES`.
+- `monster.js`: slagene av monstre, `vanlig`, `liten` og `stor`, og hva som skiller dem.
+- `skremsel.js`: jumpscarene.
+- `evner.js`: evnene, hvor lenge de virker og hvor lenge de må hvile.
+- `jaktspill.js`: setter alt sammen i spillet.
 - `kropp.js`: kroppen din, med armer som følger kontrollerne.
 - `figur.js`: gir figurene lys og tåke fra rommet.
-- `stemme.js`: lydene til monsteret.
+- `stemme.js`: lydene.
 - `figurer/`: figurene slik spillet leser dem.
 
-## Hvor monsteret er
+Å dra seg fram med armene ligger i `verden/armer.js`.
 
-Det starter på en av plassene som er merket «monster» på kartet. Kart uten en slik plass har ikke noe monster, bortsett fra på prøvesiden, som bruker `unmarked: true`. Det går ikke i dypt vann, hull eller portaler. Kommer du til en del av kartet det ikke når, dukker det opp på plassen sin der etter noen sekunder.
+## Hvor monstrene er
 
-## Regler for jumpscaren
+Hver plass som er merket «monster» på kartet, har sitt eget monster, høyst tre per kart. De holder seg helst i sin del av kartet. De svømmer i dypt vann, med bare øynene over vannet, men går ikke gjennom hemmelige vegger, portaler, hull eller kraftfeltet rundt basen.
 
-- Bildet blir mørkt én gang og lyst én gang. Det skal aldri blinke mer enn tre ganger i sekundet.
-- Trygg-knappen (B, Y eller L) stopper alt med en gang, også midt i angrepet.
+## Lyset er pause
+
+B, Y eller L skrur på lyset. Mens det er på, står alt stille, også spilleren. Hver gang det kommer på, står hvert monster én meter nærmere, målt langs veien det må gå. Avstanden heter `closer` i `jeger.js`.
+
+## Regler for jumpscarene
+
+- Det skal aldri blinke mer enn tre ganger i sekundet. Rommet blir mørkt og lyst igjen høyst to ganger i en hel jumpscare.
 - Kameraet flyttes eller ristes aldri i VR. Det er monsteret som beveger seg.
+- Tar du av brillene eller åpner Meta-menyen, stopper spillet og lyden.
 
 ## Fra Blender til spillet
 
-Figurene lages i Blender 5.3. Hver fil har ett skjelett og bevegelsene `Stå`, `Gå` og `Løp`. Monsteret har også `Angrep`. Navnene på knoklene og bevegelsene må ikke endres.
+Figurene lages i Blender 5.3. Spilleren har ikke bein, men metall på stumpene og lange armer. Hver fil har ett skjelett og bevegelsene `Stå`, `Gå` og `Løp`. Monsteret har også `Angrep` og `Svøm`. Navnene på knoklene og bevegelsene må ikke endres.
 
 ```
 python3.13 -m pip install bpy==5.3.1 numpy scipy scikit-image opencv-python-headless

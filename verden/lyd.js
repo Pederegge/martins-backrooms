@@ -1,14 +1,15 @@
 // Spiller musikk og lyder. Hver lyd kommer fra et sted og blir dumpere når det er vegger imellom.
 import { CELL, LOOPING, SOUNDS } from './bane.js';
+import { Score } from './partitur.js';
 
 const PAD = 0.2;        // ekstra lyd i hver ende av en sløyfe. Samme tall står i verktoy/lyder.py.
 const HEARD = 20;       // så langt unna kan en lyd høres, i meter
 const AT_ONCE = 8;      // brillene får høyst så mange steder å regne på samtidig
-const LOUDNESS = { summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2 };
+const LOUDNESS = { summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
 
 const buffers = new Map();
 
-function load(context, name) {
+export function load(context, name) {
   if (!buffers.has(name)) {
     const url = new URL(`./lyd/${name}.mp3`, import.meta.url);
     buffers.set(name, fetch(url).then((r) => {
@@ -20,9 +21,9 @@ function load(context, name) {
   return buffers.get(name);
 }
 
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || ['ild', 'vann', 'portal'].includes(name);
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || ['ild', 'vann', 'portal', 'felt'].includes(name);
 
-function play(context, buffer, name, output) {
+export function play(context, buffer, name, output) {
   const source = context.createBufferSource();
   source.buffer = buffer;
   source.connect(output);
@@ -79,18 +80,11 @@ export class Soundscape {
       if (t.type === 'lyd') this.add(t.sound, at);
       if (t.type === 'musikk') this.add(`musikk-${t.music}`, at);
       if (t.type === 'ild') this.add('ild', at);
-      if (t.type === 'portal') this.add('portal', at);
+      if (t.type === 'portal' && !t.locked) this.add('portal', at);
       if (t.type === 'lampe' && t.mode === 'flimrer') this.add('summing', [at[0], 2.6, at[2]]);
     }
     this.addWater();
-    if (bane.settings.music) {
-      const gain = context.createGain();
-      gain.gain.value = 0.28;
-      gain.connect(this.master);
-      load(context, `musikk-${bane.settings.music}`).then((buffer) => {
-        if (!this.stopped) this.music = play(context, buffer, `musikk-${bane.settings.music}`, gain);
-      }).catch(() => {});
-    }
+    this.score = new Score(context, this.master, bane);
   }
 
   // Ett vannsted per 4 x 4 ruter, ellers blir det altfor mange lyder i et basseng.
@@ -115,8 +109,15 @@ export class Soundscape {
   }
 
   add(name, at) {
-    this.emitters.push({ name, at, wait: 1 + Math.random() * 9 });
+    const e = { name, at, wait: 1 + Math.random() * 9 };
+    this.emitters.push(e);
     load(this.context, name).catch(() => {});
+    return e;
+  }
+
+  remove(e) {
+    this.emitters = this.emitters.filter((x) => x !== e);
+    if (e.live) this.close(e);
   }
 
   // Lydveien: kilde, dumpere bak vegger, retning, ut.
@@ -176,7 +177,8 @@ export class Soundscape {
   }
 
   // position er hodet, forward er dit du ser.
-  update(delta, position, forward) {
+  update(delta, position, forward, mood) {
+    if (this.score.update(delta, mood)) this.once('stot');
     const ear = this.context.listener;
     if (ear.positionX) {
       ear.positionX.value = position.x;
@@ -214,7 +216,7 @@ export class Soundscape {
         this.start(e);
       }
     }
-    this.surprises(delta, position);
+    if (!mood?.only) this.surprises(delta, position);
   }
 
   // Lyder som dukker opp rundt deg uten at Martin har satt dem ut.
@@ -241,7 +243,7 @@ export class Soundscape {
 
   stop() {
     this.stopped = true;
-    this.music?.stop();
+    this.score.stop();
     for (const e of this.emitters) if (e.live) this.close(e);
     this.master.disconnect();
   }

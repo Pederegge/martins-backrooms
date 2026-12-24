@@ -1,9 +1,10 @@
-// Spillerens egen kropp. Den følger hodet, går når du går, og armene følger kontrollerne i VR.
+// Spillerens egen kropp. Den følger hodet, og armene følger kontrollerne i VR.
 import * as THREE from 'three';
 import { Figure } from './figur.js';
 
 const HIDDEN = 'Hodet';       // delen man ellers ville sett innsiden av
-const STRIDE = { Gå: 1.05, Løp: 2.1 }; // farten bevegelsene er laget for
+const LONGEST = 1.7;          // så mye kan armene strekke seg for å nå fram til kontrolleren
+const STRIDE = { Gå: 2.0, Løp: 3.6 }; // farten bevegelsene er laget for
 
 const up = new THREE.Vector3(0, 1, 0);
 const [a, b, c, d, e] = Array.from({ length: 5 }, () => new THREE.Vector3());
@@ -29,19 +30,13 @@ export class PlayerBody {
   }
 
   reset() {
-    this.eyes = 0;
-    this.age = 0;
     this.turn = null;
     this.last = null;
     this.speed = 0;
   }
 
-  update(delta, { head, forward, floor, inVR, hands }) {
-    const tall = head.y - floor;
-    // I VR måles høyden din det første sekundet. Etterpå kan den bare øke, så kroppen ikke krymper når du huker deg.
-    this.age += delta;
-    if (!inVR) this.eyes = tall;
-    else this.eyes = THREE.MathUtils.clamp(this.age < 1 ? tall : Math.max(this.eyes, tall), 0.9, 1.9);
+  // big er hvor store armene er. 1 er vanlig.
+  update(delta, { head, forward, inVR, hands, big = 1 }) {
     const heading = Math.atan2(forward.x, forward.z);
     // Ser du rett ned, er retningen usikker. Da beholdes den gamle.
     if (this.turn === null) this.turn = heading;
@@ -55,30 +50,38 @@ export class PlayerBody {
 
     // Kroppen står litt bak øynene, og mer når du ser ned, slik en ekte kropp gjør.
     const back = 0.07 + 0.14 * Math.max(0, -forward.y);
-    this.root.scale.setScalar(this.eyes / this.height);
     this.root.rotation.y = this.turn;
-    this.root.position.set(head.x - Math.sin(this.turn) * back, floor + Math.min(0, tall - this.eyes), head.z - Math.cos(this.turn) * back);
+    // Kroppen henger under hodet. Den er like høy som øynene er over bakken når du ligger i ro.
+    this.root.position.set(head.x - Math.sin(this.turn) * back, head.y - this.height, head.z - Math.cos(this.turn) * back);
 
-    if (this.speed < 0.25) this.figure.play('Stå');
+    if (inVR || this.speed < 0.25) this.figure.play('Stå');
     else {
       const name = this.speed > 2.7 ? 'Løp' : 'Gå';
       this.figure.play(name, { speed: this.speed / STRIDE[name] });
     }
     this.figure.update(delta, head);
+    for (const side of ['L', 'R']) this.figure.bones[`Overarm${side}`]?.scale.setScalar(big);
     this.root.updateWorldMatrix(true, true);
-    for (const side of ['L', 'R']) if (hands[side]) this.reach(side, hands[side]);
+    for (const side of ['L', 'R']) if (hands[side]) this.reach(side, hands[side], big);
   }
 
   // Bøyer armen så hånden havner der kontrolleren er.
-  reach(side, hand) {
+  reach(side, hand, big) {
     const upper = this.figure.bones[`Overarm${side}`];
     const lower = this.figure.bones[`Underarm${side}`];
     const palm = this.figure.bones[`Hånd${side}`];
     if (!upper || !lower || !palm) return;
     const shoulder = upper.getWorldPosition(a);
-    const l1 = shoulder.distanceTo(lower.getWorldPosition(b));
-    const l2 = b.distanceTo(palm.getWorldPosition(c));
+    let l1 = shoulder.distanceTo(lower.getWorldPosition(b));
+    let l2 = b.distanceTo(palm.getWorldPosition(c));
     const dir = c.copy(hand.position).sub(shoulder);
+    // Når ikke armen fram, blir den lengre. Da er hånden alltid der kontrolleren er.
+    const more = THREE.MathUtils.clamp(dir.length() / (l1 + l2 - 0.01), 1, LONGEST);
+    if (more > 1) {
+      upper.scale.setScalar(big * more);
+      l1 *= more;
+      l2 *= more;
+    }
     const away = THREE.MathUtils.clamp(dir.length(), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002);
     dir.normalize();
     // Albuen peker ned, litt ut og litt bakover.

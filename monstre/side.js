@@ -1,6 +1,7 @@
 // Prøvesiden for monsteret. Her kommer det også i rom uten monsterplass.
 import * as rom from '../verden/bane.js';
 import { HuntGame } from './jaktspill.js';
+import { SCARES } from './skremsel.js';
 
 const LAST_ROOM = 'martins-backrooms.siste'; // rommet som sist ble hentet til verden/
 const $ = (id) => document.getElementById(id);
@@ -10,8 +11,8 @@ globalThis.spill = game; // så spillet kan styres fra konsollen under testing
 const vr = await HuntGame.canVR();
 
 $('help').textContent = vr
-  ? 'Venstre styrespak går, trykk den inn for å løpe. Høyre styrespak snur. Trykk B eller Y når som helst for å stoppe monsteret og få på lyset.'
-  : 'Gå med W, A, S og D, løp med Shift og se deg rundt med musa. Trykk L når som helst for å stoppe monsteret og få på lyset. Trykk J for å se jumpscaren med en gang.';
+  ? 'Dra deg fram med armene: legg hendene på gulvet og dra dem mot deg. Du kan også dytte fra på vegger. Høyre styrespak snur deg, og venstre krabber sakte. B eller Y skrur på lyset. Da er det pause, men monstrene kommer én meter nærmere. A bruker en evne, og X bytter evne.'
+  : 'Dra deg fram med W, A, S og D, fortere med Shift, og se deg rundt med musa. L skrur på lyset. Da er det pause, men monstrene kommer én meter nærmere. F bruker en evne, og G bytter evne. På denne siden viser J jumpscarene, én etter én, og K gir deg en evne.';
 
 let mine = null;
 try {
@@ -27,8 +28,11 @@ function leave() {
 }
 game.onEnd = leave;
 $('out').addEventListener('click', leave);
+let shown = 0;
 addEventListener('keydown', (e) => {
-  if (e.code === 'KeyJ' && game.running && !e.repeat) game.startScare();
+  if (!game.running || e.repeat) return;
+  if (e.code === 'KeyJ' && !game.scare) game.startScare(undefined, Object.keys(SCARES)[shown++ % Object.keys(SCARES).length]);
+  if (e.code === 'KeyK') game.gainSkill();
 });
 
 // Kartet fra tegningen er med når det er lagt inn i verden/.

@@ -17,8 +17,8 @@ let map = null; // Martins kart, slik det er nå
 let typed = '';
 
 $('help').textContent = vr
-  ? 'Venstre styrespak går, trykk den inn for å løpe. Høyre styrespak snur. Blir det for skummelt, trykker du B eller Y. Da kommer lyset på, og monsteret forsvinner.'
-  : 'Her er det ingen VR-briller, men du kan gå rundt på skjermen. Gå med W, A, S og D, løp med Shift og se deg rundt med musa. Trykk L for å få på lyset og bli kvitt monsteret.';
+  ? 'Dra deg fram med armene: legg hendene på gulvet og dra dem mot deg. Du kan også dytte fra på vegger. Høyre styrespak snur deg, og venstre krabber sakte. B eller Y skrur på lyset. Da er det pause, men monstrene kommer én meter nærmere. A bruker en evne, og X bytter evne.'
+  : 'Her er det ingen VR-briller, men du kan spille på skjermen. Dra deg fram med W, A, S og D, fortere med Shift, og se deg rundt med musa. L skrur på lyset. Da er det pause, men monstrene kommer én meter nærmere. F bruker en evne, og G bytter evne.';
 
 function show(next, about) {
   bane = next;
