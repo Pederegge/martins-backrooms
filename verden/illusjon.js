@@ -2,13 +2,13 @@
 // og når den er ødelagt, løser murene seg opp i ruter og raser sammen. Bak dem er hangaren du egentlig er i.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { piece } from './teknikk.js';
+import { LAMP, WARN, piece } from './teknikk.js';
 
 const FALL = 5.5;       // sekunder til alt har falt
 const LOW = 0.75;       // så høye ruiner står igjen. De viser hvor man fortsatt ikke kan gå
 const BLOCKS = 170;
-const CALM = new THREE.Color('#4dffc0'); // lampene på konsollen, og fargen de får når den er skutt i stykker
-const HURT = new THREE.Color('#ff4a24');
+const CALM = new THREE.Color(LAMP); // lampene på konsollen, og fargen de får når den er skutt i stykker
+const HURT = new THREE.Color(WARN);
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 

@@ -89,9 +89,9 @@ export class Finale extends Film {
     this.credits();
     for (const e of game.sound.emitters) game.sound.remove(e);
     // Nøkkelen først og den store knappen sist. Spakene og de andre knappene kommer i ny rekkefølge hver gang.
-    const [key, left, right, blue, yellow, green, launch] = this.cockpit.list;
+    const [key, left, right, a, b, c, launch] = this.cockpit.list;
     const mixed = (list) => list.map((c) => [Math.random(), c]).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
-    this.steps = [key, ...mixed([left, right]), ...mixed([blue, yellow, green]), launch];
+    this.steps = [key, ...mixed([left, right]), ...mixed([a, b, c]), launch];
     this.launch = launch;
     this.cockpit.draw(['NO POWER'], { colour: '#ff5a3a' });
     game.say('Get in!', 4);
@@ -160,8 +160,8 @@ export class Finale extends Film {
   draw() {
     const c = this.wanted();
     const { cockpit } = this;
-    if (this.part === 'knapper') cockpit.draw(c.words, { icon: c.kind === 'button' ? `#${c.light.uniforms.uColour.value.getHexString()}` : c.kind, done: this.done, of: this.steps.length, colour: '#ff7a5a' });
-    else if (this.wait) cockpit.draw(['HYPERSPEED', 'BIG RED!'], { icon: '#ff3020' });
+    if (this.part === 'knapper') cockpit.draw(c.words, { icon: c.name ?? c.kind, done: this.done, of: this.steps.length, colour: '#ff7a5a' });
+    else if (this.wait) cockpit.draw(['HIT', 'LAUNCH'], { icon: 'start' });
     else cockpit.draw({ tunnel: ['HOLD ON!'], galakse: ['COURSE:', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'], tekst: ['HOME'] }[this.part] ?? ['']);
   }
 
@@ -296,7 +296,7 @@ export class Finale extends Film {
         this.wait = true;
         this.idle = 0;
         this.draw();
-        game.say('Hit the red button!', 5);
+        game.say('Hit LAUNCH!', 5);
       }
     }
     if (part === 'hyper') {
