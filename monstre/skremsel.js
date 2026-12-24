@@ -108,6 +108,12 @@ export const SCARES = {
     path: (t, u) => ({ gap: u < 0 ? mix(7, 2.0, smooth(t, 0.1, 1.6)) : mix(2.0, 0.2, smooth(u, 0.02, 0.16) * 0.55 + 0.45 * smooth(u, 0.7, 1.1)), up: u < 0 ? mix(-2.5, -0.5, smooth(t, 0.1, 1.5)) : mix(-0.5, 0, smooth(u, 0, 0.3)), dim: 0.9 * smooth(t, 0, 0.4) }),
   },
 
+  // Ålen stuper rett over deg med kjeften på vidt gap. Så blir det svart, for du er inni den.
+  svelget: {
+    strike: 0.5, hold: 0.3, scream: 'skrik2', before: [[0, 'sug', 1], [0.1, 'dyp', 1]], swallow: true,
+    path: (t, u) => ({ gap: u < 0 ? mix(3.4, 1.1, smooth(t, 0, 0.5)) : mix(1.1, 0.42, smooth(u, 0, 0.09)) - 0.95 * smooth(u, 1.02, 1.25), up: -0.04, roll: u < 0 ? 0 : 0.05 * Math.sin(u * 9), dim: 0.8 * smooth(t, 0, 0.1), rush: smooth(t, 0, 0.12), front: true }),
+  },
+
   // Bare monster 2: saga starter i mørket, og hodet kommer ned ovenfra på den lange tentakelen, på skakke.
   sag: {
     strike: 2.9, hold: 0.9, scream: 'skrik3', before: [[0.1, 'sag', 0.8, 1], [1.2, 'mumle', 0.6, -1], [1.7, 'sag', 1, 0.4]], only: 'sag',

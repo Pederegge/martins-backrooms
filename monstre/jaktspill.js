@@ -14,6 +14,8 @@ import { MOST_POWER, Sword } from './sverd.js';
 import { Blaster, blasterMesh, passes } from './blaster.js';
 import { BITES, SCARES, pick } from './skremsel.js';
 import { Fright } from './stemme.js';
+import { Eel } from './aal.js';
+import { Bears } from './bamser.js';
 
 const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb' };
 const GIANT = './figurer/romvesen.glb';
@@ -21,6 +23,8 @@ const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
 const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['liten', 'sag', 'vanlig'], romskip: ['sag', 'liten', 'stor'], andre: ['vanlig', 'liten', 'sag'] };
 const PLAYER = './figurer/spiller.glb';
+const EEL = './figurer/aal.glb';
+const BEAR = './figurer/bamse.glb';
 const MOST = 3; // så mange monstre kan være i rommet samtidig, ellers hakker det i brillene
 
 // Etter at det har bitt, i sekunder. Bildet blir mørkt og lyst igjen én gang.
@@ -121,13 +125,15 @@ export class HuntGame extends Game {
   async open(bane) {
     const far = bane.things.some((t) => t.type === 'romvesen');
     const danger = bane.settings.danger ?? 0;
-    const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y)).slice(0, MOST);
+    const homes = bane.things.filter((t) => t.type === 'monster' && t.kind !== 'aal' && bane.floorAt(t.x, t.y)).slice(0, MOST);
     const cast = CAST[bane.key] ?? CAST.andre;
     const kindOf = (t, i) => t.kind ?? cast[i % cast.length];
     const fighting = far || danger >= 0.5 || bane.things.some((t) => t.type === 'sverd');
     // Bare figurene som trengs på dette kartet, blir hentet.
     const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(fighting ? ['kriger', 'kjempe', 'sag'] : [])])].filter((k) => FIGURES[k]);
-    const [player, giant, giantArm, ...figures] = await Promise.all([PLAYER, ...(far ? [GIANT, GIANT_ARM] : [null, null]), ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
+    const eel = Eel.kindFor(bane);
+    const bears = Bears.livesOn(bane);
+    const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([PLAYER, ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL, bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
     const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
     const fresh = !this.travelling;
     await super.open(bane);
@@ -151,6 +157,9 @@ export class HuntGame extends Game {
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
     this.giants = far ? new Giants(giant, giantArm, light, bane, this.sound.master, this.context) : null;
     if (far) this.scene.add(this.giants.group);
+    this.eel = eel ? new Eel(eelFile, eel, light, bane, this.sound.master, this.context) : null;
+    if (eel) this.scene.add(this.eel.root);
+    this.bears = bears ? new Bears(bearFile, light, bane, this.scene, this.sound.master, this.context, (...how) => this.shudder(...how)) : null;
     this.heart = 0;
     this.big = 1;
     this.fists = {};
@@ -165,7 +174,9 @@ export class HuntGame extends Game {
     for (const m of this.monsters) m.dispose();
     this.me?.dispose();
     this.giants?.dispose();
-    this.giants = null;
+    this.eel?.dispose();
+    this.bears?.dispose();
+    this.giants = this.eel = this.bears = null;
     this.monsters = [];
     this.me = null;
     this.skills.panel.visible = this.bracelet.root.visible = this.bracelet.loose.visible = this.sword.root.visible = this.blaster.root.visible = false;
@@ -187,6 +198,8 @@ export class HuntGame extends Game {
 
   // Monstrene går tilbake til plassene sine, og du får litt fred.
   restart(x, z) {
+    this.eel?.reset({ x, z });
+    this.bears?.reset();
     if (!this.arena) {
       for (const m of this.monsters) m.restart(x, z, this.night);
       return;
@@ -283,8 +296,10 @@ export class HuntGame extends Game {
     if (id === 'brol') {
       this.flat('hyl2', 0.8);
       for (const m of near) m.hunter.fear = 7;
+      if (this.eel?.near < 14) this.eel.hurt();
     }
     if (id === 'frys') for (const m of this.monsters) m.hunter.stun = Math.max(m.hunter.stun, SKILLS.frys.time);
+    if (id === 'frys' && this.eel) this.eel.stun = SKILLS.frys.time;
     if (id === 'usynlig') for (const m of this.monsters) { m.hunter.state = m.hunter.state === 'borte' ? 'borte' : 'lusker'; m.hunter.goal = null; }
   }
 
@@ -383,6 +398,7 @@ export class HuntGame extends Game {
     const { at } = bolt;
     if (bolt.mine || bolt.back) {
       for (const t of this.targets) if (passes(from, at, t.position) < t.radius) { this.spark(at, 40); t.hit?.(); return true; }
+      if (this.eel?.root.visible && passes(from, at, this.eel.middle) < 0.75 * this.eel.kind.size + bolt.size) { this.spark(at, 30); this.eel.hurt(); return true; }
       for (const m of this.monsters) {
         if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
         const { x, z } = m.hunter;
@@ -465,6 +481,12 @@ export class HuntGame extends Game {
     if (!sword.owned || this.dazed > 0) return;
     if (sword.swinging && !this.whoosh) this.flat('sving', 0.35);
     this.whoosh = sword.swinging;
+    if (sword.swinging && this.eel?.root.visible && !this.eel.fear && Math.min(sword.distance(this.eel.middle), sword.distance(this.eel.snout)) < 0.7 * this.eel.kind.size) {
+      this.eel.hurt();
+      this.flat('slag', 0.9);
+      this.shudder(0.9, 120);
+      this.bleed(sword.end, 20);
+    }
     for (const m of this.monsters) {
       if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
       const { x, z } = m.hunter;
@@ -552,6 +574,17 @@ export class HuntGame extends Game {
     if (what === 'tatt') this.startScare(giants, 'fanget');
   }
 
+  // Ålen i vannet.
+  dive(delta) {
+    const { eel } = this;
+    if (!eel || this.scare || !eel.update(delta, { head: this.head, look: this.forward, hidden: this.skills.active('usynlig') })) return;
+    if (this.skills.use('sjokk')) {
+      this.flat('sjokk', 1);
+      this.say?.('It got a shock!\nGet away!', 2.5);
+      eel.hurt();
+    } else this.startScare(eel, 'svelget');
+  }
+
   // Hvor farlig det er her, fra 0 til 1.
   get danger() { return Math.max(this.bane.settings.danger ?? 0, this.quest?.nearExit ?? 0); }
 
@@ -576,16 +609,18 @@ export class HuntGame extends Game {
 
   // --- Jumpscarene ---
 
-  // Prank-huset: noe er der inne, og du blir spist.
+  // Prank-huset: noe er der inne, og du blir spist. Om dagen er det bare snille ting, så da skjer det ingenting.
   ambush(x = this.head.x, z = this.head.z) {
+    if (this.night < 0.5) return false;
     const m = this.monsters.find((o) => o.root.visible && !o.sunk) ?? this.monsters[0];
-    if (!m || this.scare) return;
+    if (!m || this.scare) return false;
     m.hunter.x = x;
     m.hunter.z = z;
     m.away = 0;
     m.sunk = 0;
     m.show();
     this.startScare(m, Math.random() < 0.7 ? 'slukt' : pick(this.lastScare));
+    return true;
   }
 
   endScare() {
@@ -605,6 +640,7 @@ export class HuntGame extends Game {
     monster.root.rotation.set(0, 0, 0);
     monster.figure.uniforms.uFront.value = 0;
     this.giants?.reset();
+    if (monster === this.eel) monster.reset(this.head);
   }
 
   // Alt annet enn jumpscaren blir stille.
@@ -635,7 +671,7 @@ export class HuntGame extends Game {
   startScare(monster = this.monsters[0], name = pick(this.lastScare, monster && Object.keys(KINDS).find((k) => KINDS[k] === monster.kind))) {
     if (this.scare || this.trip || this.light || !monster) return;
     this.lastScare = name;
-    const from = monster.root.position.clone();
+    const from = (monster.snout ?? monster.root.position).clone();
     const flat = v.copy(this.forward).setY(0);
     // På skjermen snus blikket mot monsteret. I VR snur vi aldri hodet for deg. Da kommer monsteret dit du ser.
     if (!this.inVR || flat.lengthSq() < 0.05) flat.set(from.x - this.head.x, 0, from.z - this.head.z);
@@ -657,6 +693,7 @@ export class HuntGame extends Game {
     // De andre blir borte så lenge.
     for (const m of this.monsters) if (m !== monster) m.root.visible = false;
     if (this.giants) for (const o of this.giants.group.children) o.visible = o === monster.root;
+    if (this.eel && this.eel !== monster) this.eel.root.visible = false;
     this.noteLeft = 0; // beskjeden skal ikke stå foran ansiktet dets
     this.onState('jumpscare');
   }
@@ -675,6 +712,8 @@ export class HuntGame extends Game {
       this.roll(delta);
       this.hunt(delta, hands);
       this.dodge(delta);
+      this.dive(delta);
+      this.bears?.update(delta, { head: this.head, forward: this.forward, night: this.night, calm: Boolean(this.scare) });
     }
     if (scare || trip) this.sword.root.visible = this.blaster.root.visible = false;
     if (!this.light) this.skills.update(delta);
@@ -726,6 +765,7 @@ export class HuntGame extends Game {
       this.startScare(m);
       return;
     }
+    if (this.eel && ['lurer', 'sikter', 'stuper'].includes(this.eel.state)) near = Math.min(near, this.eel.near);
     // Hjertet slår fortere jo nærmere det som jager deg er.
     this.heart -= delta;
     if (near < 9 && this.heart <= 0) {
@@ -766,13 +806,14 @@ export class HuntGame extends Game {
       figure.uniforms.uFront.value = u >= 0 || ((floor === null || lift > 0.5) && p.front !== false) ? 1 : 0;
       this.world.setDim(dim);
       root.visible = !p.hidden;
-      root.scale.setScalar(monster.kind.size * size);
+      root.scale.setScalar((monster.kind.loom ?? monster.kind.size) * size);
       const angle = Math.atan2(s.dir.x, s.dir.z) + around * Math.PI;
       const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
       root.rotation.set(0, angle + Math.PI, roll * Math.PI);
       monster.time += delta;
       monster.figure.update(delta, this.head);
       monster.saw?.(delta, true);
+      monster.bite?.(t, u);
       // Uansett hvor høyt du er, kommer munnen rett mot øynene dine.
       root.updateWorldMatrix(true, true);
       (figure.bones.Munn ?? figure.bones.Hode).getWorldPosition(v).sub(root.position);
