@@ -21,6 +21,7 @@ import { Fight } from './kamp.js';
 import { lobbySign } from './gladiator.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
+import { bowMesh } from '../monstre/bue.js';
 import { memoryCard } from '../monstre/armband.js';
 import { SKILLS } from '../monstre/evner.js';
 import { BAD, DIM, ON, blank, cells, ghost, heart, piece, plasma, write } from './teknikk.js';
@@ -28,6 +29,8 @@ import { BAD, DIM, ON, blank, cells, ghost, heart, piece, plasma, write } from '
 const PIECES = 4;
 const MOST_LIVES = 7;    // så mange kan du ha hvis du er heldig
 const LUCK = 0.25;       // sjansen for at et ekstra liv ligger på plassen sin
+const BOWS = ['martins-kart', 'bum', 'romskip']; // og på disse kan det ligge en bue
+const BOW = 0.12;    // så ofte på hver plass der det ikke ligger et liv, og høyst én på hvert kart
 const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
 const GRAB = 0.4;        // og så nær en hånd
 const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
@@ -132,7 +135,11 @@ export class Quest {
     for (const t of bane.things) {
       if (t.type === 'bit' && n < PIECES) this.addItem('bit', at(t, 0.55), n++);
       if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill);
-      if (t.type === 'liv' && (!bane.key || Math.random() < LUCK)) this.addItem('liv', at(t, 0.55));
+      if (t.type === 'liv') {
+        // Der det ikke ligger et liv, kan det av og til ligge en bue i stedet.
+        if (!bane.key || Math.random() < LUCK) this.addItem('liv', at(t, 0.55));
+        else if (BOWS.includes(bane.key) && !this.items.some((i) => i.kind === 'bue') && Math.random() < BOW) this.addItem('bue', at(t, 0.75));
+      }
       if (t.type === 'perle') this.addItem('perle', at(t, 0.7), pearls++);
       if (t.type === 'celle') this.addItem('celle', at(t, 0.55), cells++);
       if (t.type === 'sverddel') this.addItem('sverddel', at(t, 0.6));
@@ -251,6 +258,10 @@ export class Quest {
     } else if (kind === 'sverddel' || kind === 'blaster') {
       const part = kind === 'blaster' ? blasterMesh().root : swordPartMesh(this.game.swordPower ?? 0);
       mesh.add(part.root ?? part);
+    } else if (kind === 'bue') {
+      const bow = bowMesh().root;
+      bow.rotation.z = 0.5;
+      mesh.add(bow);
     } else if (kind === 'celle') {
       mesh.add(piece('teknikk', 'kjerne', { colour: '#ffa436', glow: 1.2, lit: 0, light: [0.5, 0.52, 0.54] }), plasma('#ffa436', 0.088, 0.25));
       mesh.scale.setScalar(1.25);
@@ -266,7 +277,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1], celle: [1, 0.55, 0.15], rune: [0.12, 0.4, 0.2] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1], celle: [1, 0.55, 0.15], rune: [0.12, 0.4, 0.2] }[kind] ?? [0.2, 1, 0.4];
     const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
@@ -621,6 +632,7 @@ export class Quest {
       else if (item.kind === 'evne') game.gainSkill?.(item.id);
       else if (item.kind === 'sverddel') game.gainSwordPart?.();
       else if (item.kind === 'blaster') game.gainBlaster();
+      else if (item.kind === 'bue') game.gainBow?.();
       else {
         this.core = true;
         game.unlock();

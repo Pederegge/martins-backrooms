@@ -1,5 +1,6 @@
 // Spillet med monstre som jager deg, evner og en egen kropp. Bygger på Game i verden/spill.js.
 import * as THREE from 'three';
+import { BANG, Bow, bowMesh } from './bue.js';
 import { CELL, HEIGHT, cellIndex } from '../verden/bane.js';
 import { EYES, Game } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
@@ -102,6 +103,9 @@ function makeCurtain() {
 // Blasteren som ligger og venter på bakken.
 export const blasterItem = () => blasterMesh().root;
 
+// Og buen, til banene som gjemmer den. Hent den med game.gainBow().
+export const bowItem = () => bowMesh().root;
+
 export class HuntGame extends Game {
   // Med unmarked: true kommer det et monster også på kart der ingen har satt det ut.
   constructor(container, { unmarked = false } = {}) {
@@ -118,6 +122,10 @@ export class HuntGame extends Game {
     this.arena = false; // på et kart med sverd kommer fiendene bare i bølger
     this.blaster = new Blaster(this.scene);
     this.blaster.onSound = (what) => this.blasterSound(what);
+    this.bow = new Bow(this.scene, {
+      onSound: (name, volume, pitch) => this.sound?.from(name, this.head.toArray(), { level: volume, rate: pitch }),
+      onBang: (at) => this.explode(at),
+    });
     this.effects = new Effects(this.scene, () => this.context);
     this.crowd = new Crowd(this.scene, (at) => {
       const near = Math.max(0, 1 - Math.hypot(at.x - this.head.x, at.z - this.head.z) / 7);
@@ -169,6 +177,7 @@ export class HuntGame extends Game {
       this.loseSword();
     }
     this.targets.length = 0;
+    this.bow.reset();
     this.blaster.reset();
     this.queue.length = 0;
     this.arena = bane.things.some((t) => t.type === 'sverd');
@@ -279,6 +288,7 @@ export class HuntGame extends Game {
 
   // Sverdet slik det var da du kom til banen. Var det ikke ditt ennå, står det i vannet igjen.
   resetSword({ owned, power, blaster = false }) {
+    this.bow.reset();
     this.blaster.owned = blaster;
     this.blaster.reset();
     this.sword.owned = owned;
@@ -424,6 +434,7 @@ export class HuntGame extends Game {
 
   loseSword() {
     this.sword.lose();
+    this.bow.reset();
     this.blaster.owned = false;
     this.blaster.reset();
   }
@@ -435,10 +446,71 @@ export class HuntGame extends Game {
     this.say?.(this.inVR ? 'Left trigger to shoot.\nHold to charge.' : 'Right click to shoot.\nHold to charge.', 5);
   }
 
+  // Buen med sprengpiler. Så lenge du har den, er sverdet og blasteren borte.
+  gainBow() {
+    this.bow.gain();
+    this.flat('evne', 0.8);
+    this.say?.(this.inVR ? 'Grab the string: right trigger.\nPull, aim, let go!' : 'Hold right click to pull.\nLet go to shoot!', 5);
+  }
+
+  // Avtrekkeren på høyre hånd.
+  get pinching() {
+    for (const s of this.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') return Boolean(s.gamepad?.buttons[0]?.pressed || s.gamepad?.buttons[1]?.pressed);
+    return false;
+  }
+
+  // Buen i hendene, og pilene i lufta.
+  archery(delta, hands) {
+    const { bow } = this;
+    if (bow.owned || bow.tossed > 0) {
+      const was = bow.gripped;
+      const before = bow.draw;
+      const shot = bow.carry(delta, this.inVR ? { hands, pulls: this.pinching, big: Math.sqrt(this.big), targets: this.aims() } : { camera: this.camera, targets: this.aims() });
+      if (shot?.empty) this.say?.('Empty!', 2);
+      else if (shot) this.shudder(1, 90);
+      else if (bow.gripped) {
+        // Strengen knirker i hendene mens du trekker.
+        this.creak = (this.creak ?? 0) + Math.abs(bow.draw - before);
+        if (!was || this.creak > 0.07) { this.creak = 0; this.shudder(0.2 + 0.5 * bow.draw, 30); }
+      }
+    }
+    bow.fly(delta, (from, to) => this.arrowHits(from, to));
+  }
+
+  arrowHits(from, to) {
+    for (const { position, radius } of this.aims()) if (passes(from, to, position) < radius + 0.12) return position.clone().lerp(to, 0.4);
+    const floor = this.bane.groundAt?.(to.x, to.z) ?? 0;
+    if (to.y < floor + 0.05) return to.clone().setY(floor + 0.15);
+    // Smale steg, så den ikke går gjennom vegger.
+    if (to.y < floor + HEIGHT && this.bane.wallsBetween(from.x, from.z, to.x, to.z)) return from.clone();
+    return null;
+  }
+
+  // Alle som står nær, får kjenne det. Du selv blir ikke skadet.
+  explode(at) {
+    this.sound?.from('eksplosjon', at.toArray(), { level: 2.4, reach: 7 });
+    const near = 1 - Math.min(1, at.distanceTo(this.head) / 14);
+    this.shudder(0.35 + 0.65 * near, 320);
+    this.spark(at, 40);
+    for (const t of [...this.targets]) if (t.position.distanceTo(at) < t.radius + 1) t.hit?.(3);
+    if (this.eel?.root.visible && this.eel.middle.distanceTo(at) < BANG + this.eel.kind.size) this.eel.hurt();
+    for (const m of this.monsters) {
+      if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
+      const gap = Math.max(0, Math.hypot(m.hunter.x - at.x, m.hunter.z - at.z) - 0.4 * m.kind.size);
+      if (gap > BANG) continue;
+      m.voice.once('sjokk', 0.5);
+      if (m.strike(at.x, at.z, 0, 5 * (1 - 0.6 * gap / BANG), 1.6)) this.fell(m, new THREE.Vector3(m.hunter.x - at.x, 0.4, m.hunter.z - at.z).normalize());
+    }
+  }
+
   // Avtrekkeren på venstre hånd, eller høyre museknapp. Et trykk skyter. Holder du inne, lader den til et stort skudd.
-  pressFire() { if (!(this.light || this.scare || this.trip || this.dazed > 0)) this.fired(this.blaster.fire(this.aim)); }
+  pressFire() {
+    if (this.bow.owned) { this.bow.holding = !this.inVR && !this.light && !this.scare && !this.trip; return; }
+    if (!(this.light || this.scare || this.trip || this.dazed > 0)) this.fired(this.blaster.fire(this.aim));
+  }
 
   releaseFire() {
+    if (this.bow.owned) { this.bow.holding = false; return; }
     this.chargeSound?.stop();
     this.chargeSound = null;
     if (this.light || this.scare || this.trip || this.dazed > 0) { this.blaster.holding = false; return; }
@@ -450,12 +522,14 @@ export class HuntGame extends Game {
 
   // Finner hva siktet ligger på, og flytter ringen dit.
   takeAim(delta) {
-    const { blaster } = this;
-    const on = blaster.root.visible && !this.scare && !this.trip && !this.light;
+    const { blaster, bow } = this;
+    // Med buen kommer siktet først når du har trukket strengen.
+    const drawn = bow.owned && bow.root.visible && bow.draw > 0.25;
+    const on = (drawn || blaster.root.visible) && !this.scare && !this.trip && !this.light;
     this.prey = null;
     if (!on) { blaster.sight.update(delta, { on }); return; }
     const [from, way] = [new THREE.Vector3(), new THREE.Vector3()];
-    blaster.barrel(from, way);
+    if (drawn) { bow.root.getWorldPosition(from); way.copy(bow.way); } else blaster.barrel(from, way);
     if (!this.inVR) way.copy(this.head).addScaledVector(this.forward, 14).sub(from).normalize();
     // Veien fram til første vegg eller gulvet.
     let far = 0;
@@ -481,7 +555,7 @@ export class HuntGame extends Game {
       far = from.distanceTo(this.prey);
       way.copy(this.prey).sub(from).normalize();
     }
-    blaster.sight.update(delta, { on, from, way, far: Math.max(0.6, far - 0.05), locked: Boolean(this.prey), eyes: this.head, charge: blaster.charge, hot: blaster.hot, beam: this.inVR });
+    blaster.sight.update(delta, { on, from, way, far: Math.max(0.6, far - 0.05), locked: Boolean(this.prey), eyes: this.head, charge: drawn ? bow.draw : blaster.charge, hot: drawn ? 0 : blaster.hot, beam: this.inVR });
   }
 
   // Alt det går an å sikte på: fiender, ålen og ting som kan ødelegges.
@@ -514,8 +588,9 @@ export class HuntGame extends Game {
   // Kulene som er i lufta, dine og minibossens.
   shoot(delta, hands) {
     const { blaster, sword } = this;
-    const hand = this.inVR ? hands.L : null;
-    blaster.carry(delta, hand, this.inVR ? null : this.camera, Math.sqrt(this.big));
+    const hand = this.inVR && !this.bow.owned ? hands.L : null;
+    this.archery(delta, hands);
+    blaster.carry(delta, hand, this.inVR || this.bow.owned ? null : this.camera, Math.sqrt(this.big));
     this.takeAim(delta);
     if (blaster.charge > 0.1) {
       this.tremble = (this.tremble ?? 0) - delta;
@@ -652,7 +727,7 @@ export class HuntGame extends Game {
   }
 
   // På skjermen slår du med museknappen eller mellomrom.
-  pressSwing() { if (!this.light && !this.scare && !this.trip) this.sword.slash(); }
+  pressSwing() { if (!this.bow.owned && !this.light && !this.scare && !this.trip) this.sword.slash(); }
 
   // Slipper fiender opp av bakken. kinds er slagene som er med, og de brukes etter tur. Høyst tre er oppe samtidig.
   // most er hvor mange som kan være oppe samtidig.
@@ -671,7 +746,7 @@ export class HuntGame extends Game {
     const { sword } = this;
     this.dazed = Math.max(0, (this.dazed ?? 0) - delta);
     this.shoot(delta, hands);
-    const hand = this.inVR ? hands.R : null;
+    const hand = this.inVR && !this.bow.owned ? hands.R : null;
     if (sword.pull(delta, this.inVR ? hands : null, this.head) === 'opp') {
       this.gainSword();
       this.flat('sjokk', 1);
@@ -680,9 +755,9 @@ export class HuntGame extends Game {
       this.say?.(this.inVR ? 'Swing it hard!' : 'Click to swing', 5);
     }
     if (sword.stone) return;
-    sword.carry(delta, hand, this.inVR && !hand ? null : this.camera, Math.sqrt(this.big));
+    sword.carry(delta, hand, (this.inVR && !hand) || this.bow.owned ? null : this.camera, Math.sqrt(this.big));
     this.quest?.chapter?.armed?.(delta, hands, this.camera);
-    if (!sword.owned || this.dazed > 0) return;
+    if (!sword.owned || this.bow.owned || this.dazed > 0) return;
     if (sword.swinging && !this.whoosh) this.flat('sving', 0.35);
     this.whoosh = sword.swinging;
     if (sword.swinging && this.eel?.root.visible && !this.eel.fear && Math.min(sword.distance(this.eel.middle), sword.distance(this.eel.snout)) < 0.7 * this.eel.kind.size) {
@@ -974,7 +1049,7 @@ export class HuntGame extends Game {
       this.bears?.update(delta, { head: this.head, forward: this.forward, night: this.night, calm: Boolean(this.scare) });
     }
     if (scare || trip) this.quest?.chapter?.sheathe?.();
-    if (scare || trip) this.sword.root.visible = this.blaster.root.visible = false;
+    if (scare || trip) this.sword.root.visible = this.blaster.root.visible = this.bow.root.visible = false;
     if (scare || trip || this.light) this.takeAim(delta);
     if (!this.light) this.skills.update(delta);
 

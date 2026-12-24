@@ -39,6 +39,7 @@ addEventListener('keydown', (e) => {
     game.startScare(own ?? undefined, name);
   }
   if (e.code === 'KeyK') game.gainSkill();
+  if (e.code === 'KeyB') game.gainBow();
 });
 
 // Kartet fra tegningen er med når det er lagt inn i verden/.
