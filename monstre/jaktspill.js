@@ -121,7 +121,8 @@ export class HuntGame extends Game {
   async open(bane) {
     const far = bane.things.some((t) => t.type === 'romvesen');
     const danger = bane.settings.danger ?? 0;
-    const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y)).slice(0, MOST);
+    const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y) && t.kind !== 'aal').slice(0, MOST);
+    const sea = bane.water.includes(5); // i havet er det bare ålen
     const cast = CAST[bane.key] ?? CAST.andre;
     const kindOf = (t, i) => t.kind ?? cast[i % cast.length];
     const fighting = far || danger >= 0.5 || bane.things.some((t) => t.type === 'sverd');
@@ -144,7 +145,7 @@ export class HuntGame extends Game {
     const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, more);
     this.monsters = homes.map((t, i) => make({ danger, home: t, kind: kindOf(t, i) }));
     // Denne brukes når ingen har satt ut noe monster, og til prank-husene der.
-    if (!this.monsters.length) this.monsters = [make({ unmarked: this.unmarked })];
+    if (!this.monsters.length && !sea) this.monsters = [make({ unmarked: this.unmarked })];
     while (this.arena && this.monsters.length < MOST) this.monsters.push(make({ danger }));
     if (this.arena) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);

@@ -179,7 +179,7 @@ export function shineAround(at, ground, rgb, set) {
     const size = dusty ? 0.02 + 0.02 * roll(i) : 0.035 + 0.05 * roll(i + 0.5);
     specks_.push({ place: [x, y, z, roll(i * 1.7 + seed)], size: [size, size], tint: [...rgb, dusty ? 1 : 0] });
   }
-  group.add(look.billboards([{ place: [x, y, z, seed], size: [7.5, 7.5], tint: [...rgb, 0] }], set.rays), look.billboards(specks_, set.specks),
+  group.add(look.billboards([{ place: [x, y, z, seed], size: [5.8, 5.8], tint: [...rgb, 0] }], set.rays), look.billboards(specks_, set.specks),
     look.billboards([{ place: [x, ground, z, seed], size: [5.6, 5.6], tint: [...rgb, 0] }], set.pool));
   return group;
 }
