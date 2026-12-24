@@ -1,5 +1,6 @@
 // Siden man åpner i brillene. Henter rom fra Macen og starter spillet.
-import { Bane, example, fromCode, martinsKart } from './bane.js';
+import { Bane, example, fromCode, loadMap, martinsKart } from './bane.js';
+import { clock, readRecord } from './gladiator.js';
 import { HuntGame } from '../monstre/jaktspill.js';
 import { receive } from './overfor.js';
 
@@ -14,6 +15,7 @@ const game = new HuntGame($('view'));
 const vr = await HuntGame.canVR();
 let bane = null;
 let map = null; // Martins kart, slik det er nå
+let arena = null; // Gladiator, som har sin egen knapp
 let typed = '';
 
 $('help').textContent = vr
@@ -140,6 +142,7 @@ addEventListener('keydown', (e) => {
 // --- Inn og ut av spillet ---
 
 function leave() {
+  drawGladiator();
   game.close();
   $('view').hidden = true;
   $('menu').hidden = false;
@@ -148,9 +151,9 @@ function leave() {
 game.onEnd = leave;
 $('out').addEventListener('click', leave);
 
-$('play').addEventListener('click', async () => {
+async function enter(bane) {
   $('problem').textContent = '';
-  $('play').disabled = true;
+  $('play').disabled = $('gladiator').disabled = true;
   try {
     if (vr) {
       await game.enterVR(bane);
@@ -165,8 +168,17 @@ $('play').addEventListener('click', async () => {
     leave();
     $('problem').textContent = `That did not work: ${error.message}`;
   }
-  $('play').disabled = false;
-});
+  $('play').disabled = $('gladiator').disabled = false;
+}
+$('play').addEventListener('click', () => enter(bane));
+$('gladiator').addEventListener('click', () => enter(arena));
+
+// Kartet må være hentet før man trykker, for brillene slipper bare inn rett etter et trykk.
+function drawGladiator() {
+  const { wave, time } = readRecord();
+  $('gladiator').hidden = !arena;
+  $('gladiator').textContent = wave ? `Gladiator (record: wave ${wave}, ${clock(time)})` : 'Gladiator';
+}
 
 // Ligger siden åpen i bakgrunnen, hentes siste utgave når man kommer tilbake til den.
 let left = 0;
@@ -177,3 +189,5 @@ document.addEventListener('visibilitychange', () => {
 
 drawKeys();
 await first();
+arena = await loadMap('gladiator').catch(() => null);
+drawGladiator();
