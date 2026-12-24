@@ -200,7 +200,8 @@ export class Surgery {
     // Venstre arm: saga løftes så du ser den, senkes sakte mot lårene, står der, og trekkes litt opp igjen.
     const raise = smooth(t, COUGH - 0.9, COUGH);
     this.arm('L', raise, () => {
-      const saw = route(t, [[0, 0, 0.42, -0.06, -0.72], [DEAD, DEAD + 0.8, 0.46, -0.16, -0.74], [START - 0.3, START + 0.6, 0.36, 0.02, -0.66], [START + 1.6, LOW, 0.06, -0.20, -0.55], [LOW + 0.9, BACK, 0.20, -0.08, -0.60], [CLOSE + 0.6, CUT, 0.14, -0.16, -0.76]]);
+      // Bladet er 0,23 i radius, og halsen står i en bue like bak. Derfor holdes saga alltid nærmere deg enn halsen.
+      const saw = route(t, [[0, 0, 0.42, -0.10, -0.46], [DEAD, DEAD + 0.8, 0.46, -0.20, -0.43], [START - 0.3, START + 0.6, 0.38, -0.14, -0.40], [START + 1.6, LOW, 0.06, -0.20, -0.52], [LOW + 0.9, BACK, 0.24, -0.25, -0.38], [CLOSE + 0.6, CUT, 0.34, -0.24, -0.38]]);
       saw.x += 0.004 * this.motor * Math.sin(t * 61);
       saw.y += 0.006 * this.motor * Math.sin(t * 47) + 0.05 * thud(t, COUGH + 0.05) + 0.06 * thud(t, COUGH + 0.85);
       const goal = group.localToWorld(saw);
