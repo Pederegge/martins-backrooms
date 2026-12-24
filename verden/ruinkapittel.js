@@ -9,9 +9,8 @@ import { Guard, loadGuards, outside } from './vakter.js';
 import { boatModel, canModel } from './baat.js';
 import { Ride } from './storm.js';
 import { boat, wild } from './sjo.js';
+import { LEVERS as NEEDED, TITAN as COMES } from './lett.js';
 
-const NEEDED = 3;            // så mange håndtak åpner muren
-const COMES = 7;             // sekunder til titanen kommer
 const FAR = 320;
 const GRIP = 0.34;           // så nær håndtaket må hånden være
 const [HIGH, LOW] = [1.18, 0.5]; // håndtaket oppe og nede, i meter over bakken
@@ -238,7 +237,7 @@ export class City {
 
   die(why) {
     const { game, bane } = this;
-    if (game.trip || game.scare || this.quest.over) return;
+    if (game.trip || game.scare) return;
     if (game.skills?.use?.('sjokk')) { game.say('Your shock saved you!\nRun!', 2.5); for (const g of this.guards) if (flat(g.x, g.z, game.head) < 3) g.hit({ x: 0, z: 1 }); this.aims(); return; }
     this.throwing.drop();
     game.shudder(1, 500);
@@ -249,7 +248,7 @@ export class City {
   // Livet er borte, og du begynner på nytt et stykke tilbake.
   reset() {
     this.titan.hide();
-    this.wait = this.stage === 'by' ? COMES + 2 : 14;
+    this.wait = this.stage === 'by' ? COMES : 20;
     this.throwing?.drop();
     this.guards.forEach((g, i) => { if (!this.levers[i]?.done) g.reset(); });
     this.aims();
@@ -311,7 +310,7 @@ export class City {
       this.bane.arrival = BEACH;
       // Titanen må over muren, så her får du litt tid.
       this.titan.hide();
-      this.wait = 26;
+      this.wait = 40;
       this.showCan();
       game.say('Find fuel for the boat!\nThe titan is still coming.', 5);
     }

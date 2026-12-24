@@ -4,7 +4,7 @@ import { CELL } from './bane.js';
 import { shared } from './flater.js';
 
 const DROPS = 170;
-const SURFACE = -0.07;   // vannflaten tegnes så langt under kanten
+export const SURFACE = -0.07;   // vannflaten tegnes så langt under kanten
 const FALL = 7;
 const MURK = [0.02, 0.2, 0.24];
 const THICK = 0.13;      // så tett er vannet å se gjennom

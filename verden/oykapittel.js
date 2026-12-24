@@ -4,7 +4,10 @@ import * as look from './flater.js';
 import { CELL } from './bane.js';
 import { GATEWAY, PALMS, POSTS, ground } from './oya.js';
 import { Throwing } from './kast.js';
+import { GUARDS } from './lett.js';
 import { Guard, loadGuards, outside } from './vakter.js';
+
+const WATCH = POSTS.slice(-GUARDS); // de som står nærmest portalen
 
 export class Island {
   constructor(quest) {
@@ -18,12 +21,12 @@ export class Island {
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     this.hello = 'Guards at the portal!\nClimb a palm tree and throw coconuts.';
-    this.again = 'All the guards are back.';
+    this.again = 'The guards you hit stay down.';
     this.usual = game.me?.figure.light;
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
     loadGuards().then((file) => {
       if (this.gone) return;
-      this.guards = POSTS.map(([x, z], i) => new Guard(file, game, bane, this.group, { x, y: ground.at(x, z), z }, { round: i === 4 ? 3.4 : 2.4 }));
+      this.guards = WATCH.map(([x, z], i) => new Guard(file, game, bane, this.group, { x, y: ground.at(x, z), z }, { round: i === WATCH.length - 1 ? 3.4 : 2.4 }));
       game.cold = true;
       this.aims();
     }).catch(console.error);
@@ -49,7 +52,7 @@ export class Island {
 
   aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
 
-  get lines() { return this.open ? ['The portal', 'is open'] : ['Guards', `${this.guards.length ? this.throwing.targets.length : POSTS.length} left`]; }
+  get lines() { return this.open ? ['The portal', 'is open'] : ['Guards', `${this.guards.length ? this.throwing.targets.length : WATCH.length} left`]; }
 
   get mood() {
     const hunted = this.guards.some((g) => ['jager', 'stikk'].includes(g.state));
@@ -96,8 +99,7 @@ export class Island {
 
   reset() {
     this.throwing.drop();
-    this.open = false;
-    for (const g of this.guards) g.reset();
+    for (const g of this.guards) if (g.up) g.reset();
     this.aims();
   }
 

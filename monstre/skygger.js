@@ -19,11 +19,11 @@ const MOVE = 3.8;         // sekunder det tar
 const JOINTS = 10;
 const ARM = 2.6;          // hvor tykk armen er
 const SHOULDER = [0.72, 0.25, 0.10];
-const GRASP = 1.0;        // er du så nær midten av hånden når den slår ned, har den deg
+const GRASP = 0.85;       // er du så nær midten av hånden når den slår ned, har den deg
 const HAND = 1.1;         // så nær må bladet komme
-const TIMES = { sikte: 1.6, slag: 0.32, ligger: 0.85, tilbake: 1.3, vekk: 0.8 };
-const REST = [1.0, 2.8];
-const APART = 0.9;        // sekunder mellom to nedslag, minst
+const TIMES = { sikte: 2.0, slag: 0.32, ligger: 0.85, tilbake: 1.3, vekk: 0.8 };
+const REST = [2.0, 3.8];
+const APART = 1.4;        // sekunder mellom to nedslag, minst
 const GONE = 9;           // så lenge lar de deg være når du har slått hendene vekk tre ganger
 
 const smooth = THREE.MathUtils.smoothstep;
