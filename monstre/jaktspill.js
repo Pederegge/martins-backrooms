@@ -4,7 +4,7 @@ import { CELL, cellIndex } from '../verden/bane.js';
 import { EYES, Game } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
 import { loadFigure, looseHead } from './figur.js';
-import { Drops } from '../verden/vann.js';
+import { Drops, SURFACE } from '../verden/vann.js';
 import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
@@ -434,7 +434,7 @@ export class HuntGame extends Game {
         if (m.full > 0) m.hunter.turn = Math.atan2(this.head.x - m.hunter.x, this.head.z - m.hunter.z);
       }
       if (m.reload > 0 || gap < 2.5 || this.bane.wallsBetween(m.hunter.x, m.hunter.z, this.head.x, this.head.z)) continue;
-      m.reload = spits ? 3.4 + Math.random() * 1.5 : 2.6;
+      m.reload = spits ? 4.6 + Math.random() * 2 : 3.4;
       if (spits) {
         m.full = 0;
         const mouth = (m.figure.bones.Munn ?? m.figure.bones.Hode).getWorldPosition(new THREE.Vector3());
@@ -862,9 +862,19 @@ export class HuntGame extends Game {
     this.arms.boost = speed;
     this.big += ((this.skills.active('armer') ? 2.1 : 1) - this.big) * Math.min(1, delta * 6);
     this.me.root.visible = !this.skills.active('usynlig') && (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands));
-    this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, inVR: this.inVR, hands, big: this.big });
+    this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, inVR: this.inVR, hands, big: this.big, swimming: this.swims && !trip && !scare, under: this.under });
     this.wearBracelet(delta, hands);
     this.showPanel();
+    const { dips } = this.me.strokes;
+    if (dips) {
+      const palm = this.me.figure.bones[`Hånd${dips}`].getWorldPosition(new THREE.Vector3());
+      this.water.splash(this, palm.x, (this.bane.groundAt?.(palm.x, palm.z) ?? 0) + SURFACE, palm.z, 0.15);
+    }
+    if (this.inVR && this.arms.paddling > 3.5 && (this.told ?? 0) < 3) {
+      this.told = (this.told ?? 0) + 1;
+      this.arms.paddling = -12; // så lenge går det før du får høre det igjen
+      this.say?.('Long strokes!\nReach far, then pull all the way back.', 4);
+    }
     if (this.arms.hit) this.flat('klask', this.arms.hit * 0.5);
     for (const [side, h] of Object.entries(hands)) this.fists[side] = h.position.clone().addScaledVector(h.direction, 0.35);
     for (const m of this.monsters) {

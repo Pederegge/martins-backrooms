@@ -7,13 +7,13 @@ import { HULL, SEAT } from './baat.js';
 import { Pile, Puffs, air, falling, setMood, tuftsOfPalm } from './ruinlys.js';
 import { LEVEL, boat, heightAt, wild } from './sjo.js';
 
-const SPEED = 9;                 // meter i sekundet
+const SPEED = 8;                 // meter i sekundet
 const [FIRST, LAST] = [-78, -740]; // der hindringene begynner, og der øya ligger
 const SIDE = 17;                 // så langt til sidene kan du styre
 const ARMS = 8;                  // armene til blekkspruten, se monstre/blekksprut.js
 const STEER = 7;                 // farten sideveis
 const LANES = [-13.5, -6.75, 0, 6.75, 13.5];
-const SAFE = 1.4;                // så lenge er båten trygg etter et støt
+const SAFE = 2.4;                // så lenge er båten trygg etter et støt
 const NIGHT = [-6, -85];         // der dagslyset i byen glir over i stormen
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -150,7 +150,7 @@ export class Ride {
     let row = 0;
     for (let z = FIRST; z > LAST + 60; z -= 27 - 3 * Math.min(1, row / 14)) {
       free = clamp(free + [-1, 0, 1][Math.floor(Math.random() * 3)], 0, LANES.length - 2);
-      const shut = LANES.map((_, i) => i).filter((i) => i !== free && i !== free + 1).sort(() => Math.random() - 0.5).slice(0, row < 3 ? 2 : 3);
+      const shut = LANES.map((_, i) => i).filter((i) => i !== free && i !== free + 1).sort(() => Math.random() - 0.5).slice(0, row < 6 ? 1 : 2);
       for (const i of shut) {
         const shape = this.shapes[Math.floor(Math.random() * this.shapes.length)];
         const mesh = new THREE.Mesh(shape.g, this.world.mats[shape.m]);
@@ -385,7 +385,7 @@ export class Ride {
     const { root } = kraken;
     if (!root.visible) {
       root.visible = true;
-      Object.assign(a, { side: -1, up: 0, wait: 4.5, kind: null });
+      Object.assign(a, { side: -1, up: 0, wait: 6, kind: null });
       this.sound.from('blekkbrol', [this.x - 20, 10, this.z - 30], { level: 3, reach: 26 });
       this.sound.from('armslag', [this.x - 20, 0, this.z - 30], { level: 2.4, reach: 20 });
       game.shudder(0.8, 700);
@@ -466,7 +466,7 @@ export class Ride {
     const X = this.home.x;
     const t = a.time;
     if (a.kind === 'slag') {
-      const [warn, hit, end] = [1.55, 1.8, 2.7];
+      const [warn, hit, end] = [2.1, 2.35, 3.3];
       const arm = this.arms[0];
       const x = X + a.x;
       const m = this.strip;
@@ -486,12 +486,12 @@ export class Ride {
         this.sound.from('armslag', [x, 0, this.z - 4], { level: 2.6, reach: 7 });
         this.game.shudder(0.7, 200);
         for (let i = 0; i < 16; i++) this.spray.puff(x + (Math.random() - 0.5) * 2, 0.3, this.z + 3 - i * 1.5, 2.8, 1.3, (Math.random() - 0.5) * 7, 5 + 3 * Math.random(), -this.speed * 0.5);
-        if (Math.abs(this.side - a.x) < 2.3) this.damage('skrogslag');
+        if (Math.abs(this.side - a.x) < 1.9) this.damage('skrogslag');
       }
       if (t > end) this.rest(a);
       return;
     }
-    const [spit, hit] = [0.65, 1.95];
+    const [spit, hit] = [0.8, 2.6];
     a.spots.forEach((s, i) => {
       const x = X + s;
       const arm = this.arms[i];
@@ -517,14 +517,14 @@ export class Ride {
     if (t >= hit && !a.done) {
       a.done = true;
       this.sound.from('syretreff', [X + a.spots[0], 0.5, this.z - 1], { level: 1.6, reach: 4 });
-      if (a.spots.some((s) => Math.abs(this.side - s) < 2.0)) this.damage('syretreff');
+      if (a.spots.some((s) => Math.abs(this.side - s) < 1.7)) this.damage('syretreff');
     }
     if (t > hit + 0.5) this.rest(a);
   }
 
   rest(a) {
     a.kind = null;
-    a.wait = mix(2.1, 1.1, this.progress);
+    a.wait = mix(3.6, 2.4, this.progress);
     if (this.monsterAt && Math.random() < 0.3) { this.roar = 1.6; this.sound.from('blekkbrol', [this.monsterAt.x, 12, this.monsterAt.z], { level: 2, rate: 1.1, reach: 18 }); }
     this.strip.visible = this.arrow.visible = false;
     for (const m of [...this.rings, ...this.globs]) m.visible = false;

@@ -21,11 +21,12 @@
 - `evner.js`: evnene, hvor lenge de virker og hvor lenge de må hvile.
 - `jaktspill.js`: setter alt sammen i spillet.
 - `kropp.js`: kroppen din, med armer som følger kontrollerne.
+- `svommetak.js`: crawl og brysttak for apen når du spiller på skjerm.
 - `figur.js`: gir figurene lys og tåke fra rommet.
 - `stemme.js`: lydene.
 - `figurer/`: figurene slik spillet leser dem.
 
-Å gå, svømme og klatre med armene ligger i `verden/armer.js`, og vannet i `verden/vann.js`.
+Å gå, svømme og klatre med armene ligger i `verden/armer.js`, og vannet i `verden/vann.js`. Lange svømmetak gir fart, og korte plask gir lite. Grensene heter `TAKE` øverst i `armer.js`.
 
 ## Hvor monstrene er
 
@@ -37,7 +38,7 @@ Der det er dag, ligger de nede i bakken. Når det blir natt, graver de seg opp.
 
 Sverdet trekkes opp av vannet der kartet har merket «sverd», og blir kraftigere for hver del. På skjerm slår du med museknappen eller mellomrom.
 
-Skyggene på romskipet slår hendene ned mot deg. En rød ring på gulvet viser hvor hånden kommer, i godt over et sekund. Gå ut av ringen, eller slå hånden vekk med sverdet. Tidene og avstandene står øverst i `skygger.js`.
+Skyggene på romskipet slår hendene ned mot deg. En rød ring på gulvet viser hvor hånden kommer, i rundt to sekunder. Gå ut av ringen, eller slå hånden vekk med sverdet. Tidene og avstandene står øverst i `skygger.js`.
 
 Hold inne avtrekkeren på blasteren i omtrent et sekund og slipp, så kommer det store skuddet. Panseret til `hornet` må slås av før det tar skade, og `spytter` holder avstand.
 
