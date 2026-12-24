@@ -118,8 +118,8 @@ export class Bracelet {
     const goal = b.copy(this.root.position);
     if (hand) {
       if (this.slide === 0) {
-        card.position.copy(hand.position).addScaledVector(hand.direction, 0.1);
-        card.position.y += 0.05;
+        card.position.copy(hand.position).addScaledVector(hand.direction, 0.16);
+        card.position.y += 0.16; // over klokka på håndleddet
         card.scale.setScalar(1.7);
         if (!arm || card.position.distanceTo(goal) > CLOSE) {
           card.quaternion.copy(camera.quaternion).premultiply(camera.parent.quaternion);

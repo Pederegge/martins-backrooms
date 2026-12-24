@@ -5,6 +5,7 @@
 - `jeger.js`: hva et monster gjør. Fart, syn og hvor lenge det leter, står øverst i `CHOICES`.
 - `monster.js`: slagene av monstre, `vanlig`, `liten` og `stor`, og hva som skiller dem.
 - `skremsel.js`: jumpscarene.
+- `armband.js`: tek-armbåndet på høyre arm, der evnene settes inn som minnekort.
 - `evner.js`: evnene, hvor lenge de virker og hvor lenge de må hvile.
 - `jaktspill.js`: setter alt sammen i spillet.
 - `kropp.js`: kroppen din, med armer som følger kontrollerne.
@@ -12,11 +13,13 @@
 - `stemme.js`: lydene.
 - `figurer/`: figurene slik spillet leser dem.
 
-Å dra seg fram med armene ligger i `verden/armer.js`.
+Å gå med armene ligger i `verden/armer.js`.
 
 ## Hvor monstrene er
 
 Hver plass som er merket «monster» på kartet, har sitt eget monster, høyst tre per kart. De holder seg helst i sin del av kartet. De svømmer i dypt vann, med bare øynene over vannet, men går ikke gjennom hemmelige vegger, portaler, hull eller kraftfeltet rundt basen.
+
+Der det er dag, ligger de nede i bakken. Når det blir natt, graver de seg opp.
 
 ## Lyset er pause
 

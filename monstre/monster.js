@@ -15,6 +15,7 @@ export const KINDS = {
 const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
 const DEEP = 2.3;  // så langt ned i bakken det ligger om dagen, i meter
 const DIG = 3.2;   // sekunder det bruker på å grave seg opp
+export const TORCH = 0.45; // så mye lyser du på det når det er nær
 const FAR = 30; // lenger unna enn dette ser du det ikke
 const turn = new THREE.Quaternion();
 const axis = new THREE.Vector3();
@@ -26,6 +27,7 @@ export class Monster {
     this.root = this.figure.root;
     this.hunter = new Hunter(bane, { ...CHOICES, ...this.kind.choices, unmarked }, home);
     this.voice = new Voice(context, bane, sound, this.kind.pitch);
+    this.figure.uniforms.uTorch.value = TORCH;
     this.foot = 0;
     this.sunk = 0; // 1 er nede i bakken, 0 er oppe
     this.time = Math.random() * 100;
@@ -43,6 +45,7 @@ export class Monster {
     this.root.rotation.set(0, 0, 0);
     this.shape();
     this.figure.uniforms.uFront.value = 0;
+    this.figure.uniforms.uTorch.value = TORCH;
     this.show();
   }
 

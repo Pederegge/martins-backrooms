@@ -281,6 +281,7 @@ export class HuntGame extends Game {
     if (this.scare.strike > 0) monster.figure.play('Stå', { fade: 0.05 });
     // De andre blir borte så lenge.
     for (const m of this.monsters) if (m !== monster) m.root.visible = false;
+    this.noteLeft = 0; // beskjeden skal ikke stå foran ansiktet dets
     this.onState('jumpscare');
   }
 
@@ -365,7 +366,8 @@ export class HuntGame extends Game {
     }
     if (u < BACK) {
       const p = s.path(t, u, s.room);
-      const { gap, up = 0, around = 0, roll = 0, size = 1, rush = 1, dim = 0, floor = null, lift = 0, move = 'Stå', speed = 1 } = p;
+      const { gap, up = 0, around = 0, roll = 0, size = 1, rush = 1, dim = 0, floor = null, lift = 0, move = 'Stå', speed = 1, lit = 1 } = p;
+      figure.uniforms.uTorch.value = lit * (u < 0 ? 1.1 : 1.8);
       if (u < 0) figure.play(move, { speed, fade: 0.1 });
       // Så lenge det står på gulvet, kan gulvet og veggene skjule det.
       figure.uniforms.uFront.value = floor === null || lift > 0.5 ? 1 : 0;

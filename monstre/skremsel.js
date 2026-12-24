@@ -3,6 +3,7 @@
 // strike er når det griper tak og biter. Før det er det bare uhygge.
 // path(t, u) sier hvor munnen er: gap foran øynene dine, up over dem, around rundt deg (1 er bak), roll opp ned (1 er helt),
 // Med floor står det på gulvet (minus er nede i det) til lift går fra 0 til 1. room er hvor langt det er til veggen foran deg.
+// lit er hvor godt du ser det, fra 0 til 1.
 // size er hvor stort det er, og dim er hvor mørkt rommet er. u er tiden etter strike, og er under null før det.
 // Rommet blir mørkt og lyst igjen høyst to ganger i løpet av fem sekunder. Det skal aldri blinke mer enn tre ganger i sekundet.
 import { MathUtils } from 'three';
@@ -23,7 +24,7 @@ export const SCARES = {
     path: (t, u) => ({
       gap: u < 0 ? mix(5, 1.5, smooth(t, 0.7, 2.2)) : bite(u, 1.5),
       up: u < 0 ? 0.25 : mix(0.25, 0, smooth(u, 0, 0.2)), roll: u < 0 ? 0.09 * Math.sin(t * 2.4) : 0,
-      dim: u < 0 ? smooth(t, 0, 0.12) : 1 - 0.75 * smooth(u, 0, 0.12), hidden: t < 0.7,
+      lit: u < 0 ? 0 : 1, dim: u < 0 ? smooth(t, 0, 0.12) : 1 - 0.75 * smooth(u, 0, 0.12), hidden: t < 0.7,
     }),
   },
 
@@ -31,7 +32,7 @@ export const SCARES = {
   taket: {
     strike: 2.1, scream: 'hyl3', before: [[0.1, 'knurr'], [0.75, 'dunk'], [1.2, 'pustnær']],
     path: (t, u) => ({
-      gap: u < 0 ? mix(0.95, 0.7, smooth(t, 1.1, 2.1)) : bite(u, 0.7), up: 6 * (1 - smooth(t, 0.3, 0.8)) + 0.12 * Math.sin(t * 9) * Math.exp(-3 * Math.max(0, t - 0.8)) * (t > 0.8),
+      gap: u < 0 ? mix(0.95, 0.7, smooth(t, 1.1, 2.1)) : bite(u, 0.7), up: 0.32 * (1 - smooth(u, 0.05, 0.4)) + 6 * (1 - smooth(t, 0.3, 0.8)) + 0.12 * Math.sin(t * 9) * Math.exp(-3 * Math.max(0, t - 0.8)) * (t > 0.8),
       roll: 1 - smooth(u, 0.05, 0.4) + (u < 0 ? 0.05 * Math.sin(t * 3) : 0), hidden: t < 0.3, dim: 0.35,
     }),
   },
@@ -39,7 +40,7 @@ export const SCARES = {
   // Det henger opp ned langt borte og kommer mot deg slik, med armene ut til sidene.
   opned: {
     strike: 1.9, scream: 'hyl', before: [[0, 'hvisk'], [0.9, 'knurr']],
-    path: (t, u, room) => ({ gap: u < 0 ? mix(Math.min(4.5, Math.max(1, room - 0.5)), 0.8, smooth(t, 0.7, 1.9) ** 2) : bite(u, 0.8), up: 0.15 * (1 - smooth(u, 0, 0.2)), roll: 1, move: 'Svøm', speed: 2.5, dim: 0.3 }),
+    path: (t, u, room) => ({ gap: u < 0 ? mix(Math.min(4.5, Math.max(1, room - 0.5)), 0.8, smooth(t, 0.7, 1.9) ** 2) : bite(u, 0.8), up: 0.34 * (1 - smooth(u, 0, 0.3)), roll: 1, move: 'Svøm', speed: 2.5, dim: 0.3 }),
   },
 
   // Det står langt borte. Så er det plutselig nærmere, uten at du ser det gå. Tre hopp, og så er det her.

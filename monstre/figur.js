@@ -38,9 +38,15 @@ function litMaterial(from, common, tint) {
         // Med uFront på 1 tegnes figuren foran alt annet, men skygger fortsatt riktig for seg selv.
         gl_Position.z = mix(gl_Position.z, gl_Position.z * 0.05 - gl_Position.w * 0.95, uFront);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform vec3 uSix[6];\nuniform float uWet;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
       .replace('#include <opaque_fragment>', `
         vec3 sheen = vec3(0.0);
+        vec3 torch = vec3(0.0);
+        if (uTorch > 0.0) {
+          // Et svakt lys fra deg selv, så du ser det når det er nær.
+          float facing = max(0.0, -dot(normalize(vView), normalize(vWn)));
+          torch = vec3(1.0, 0.94, 0.82) * uTorch * (0.12 + 0.88 * facing * facing) / (1.0 + 0.12 * dot(vView, vView));
+        }
         if (uWet > 0.0) {
           // Våt hud speiler lyset i rommet. Blodet er våtest, og ytterkantene skinner mest.
           vec3 n = normalize(vWn);
@@ -53,7 +59,7 @@ function litMaterial(from, common, tint) {
           float spot = pow(max(r.y * 0.85 + 0.15, 0.0), 14.0);
           sheen = uWet * (0.35 + 0.65 * red) * (room * (0.03 + 0.30 * rim) + uSix[2] * spot * 0.28);
         }
-        outgoingLight = mix(outgoingLight * vSix + sheen + uGlow, uHaze * (0.02 + vSix * 0.55), uHazeMix);
+        outgoingLight = mix(outgoingLight * (vSix + torch) + sheen + uGlow, uHaze * (0.02 + vSix * 0.55), uHazeMix);
         outgoingLight /= 1.0 + 0.3 * outgoingLight;
         outgoingLight += uAura; // et svakt skjær når en evne virker på figuren
         #include <opaque_fragment>`);
@@ -69,7 +75,7 @@ export class Figure {
     this.root.position.set(0, 0, 0);
     this.root.rotation.set(0, 0, 0);
     this.root.scale.setScalar(1);
-    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet } };
+    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uTorch: { value: 0 } };
     this.samples = null;
     this.wait = 0;
     this.bones = {};
