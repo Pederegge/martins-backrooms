@@ -509,6 +509,7 @@ export class Game {
   async travel(trip) {
     const portal = trip.target;
     this.travelling = trip;
+    this.world.group.visible = false; // det er mørkt likevel, og da går byggingen raskere
     try {
       const next = portal.again && !this.bane.key ? this.bane : await loadMap(portal.to);
       // Fører en portal der tilbake hit, kommer man ut av den. Ellers begynner man på start.
@@ -519,6 +520,7 @@ export class Game {
     } catch (error) {
       if (this.trip !== trip) return;
       console.error(error);
+      this.world.group.visible = true;
       this.place(portal.again ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
     } finally {
       if (this.travelling === trip) this.travelling = null;
