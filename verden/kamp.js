@@ -1,13 +1,15 @@
 // Kampen i arenaen: trekk sverdet opp av vannet, slå bølge etter bølge, og ta delen som ligger igjen etter hver av dem.
 // Mellom bølge 2 og 3 kommer en boss med en blaster. Til slutt skyter du i stykker konsollen som holder illusjonen oppe.
+import { CALM } from '../monstre/flokk.js';
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
+// pace er hvor hissige de er til å angripe, se monstre/flokk.js. Gladiator er hissigere enn dette, se gladiator.js.
 const WAVES = [
-  { kinds: ['vanlig'], most: 1, prize: 'sverddel' },
-  { kinds: ['kryper', 'liten'], most: 1, prize: 'sverddel' },
+  { kinds: ['vanlig', 'liten'], most: 2, prize: 'sverddel', pace: { pause: 0.8 } },
+  { kinds: ['kryper', 'sag', 'liten'], most: 2, prize: 'sverddel', pace: { pause: 0.65, windup: 0.95 } },
   { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true },
-  { kinds: ['spytter', 'kryper', 'stor'], most: 2, prize: 'sverddel' },
-  { kinds: ['hornet', 'kryper', 'kjempe'], most: 2 },
+  { kinds: ['spytter', 'kriger', 'kryper', 'stor'], most: 3, prize: 'sverddel', pace: { pause: 0.45, windup: 0.9, steady: 1, together: 2 } },
+  { kinds: ['hornet', 'sag', 'kryper', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.35, windup: 0.8, steady: 1, together: 2 } },
 ];
 // Alle slagene som trengs, så figurene er hentet før kampen begynner.
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');
@@ -47,12 +49,13 @@ export class Fight {
     this.wait -= delta;
     if (state === 'sverd' && game.sword?.owned) this.rest(6);
     if (state === 'pause' && this.wait <= 0) {
-      const { kinds, most, boss } = WAVES[this.wave];
+      const { kinds, most, boss, pace } = WAVES[this.wave];
       this.wave++;
       this.state = 'slag';
       this.wait = 2;
       this.cheer(5);
       game.sound.once('horn');
+      if (game.crowd) game.crowd.pace = { ...CALM, ...pace };
       game.wave(kinds.length, kinds, most);
       game.say(boss ? 'Here comes the boss!\nHit his shots back with the sword.' : this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number} of ${MANY}`, boss ? 5 : 3);
     }
