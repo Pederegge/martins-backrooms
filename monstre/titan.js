@@ -10,6 +10,7 @@ const ANKLE = 0.13;          // så høyt er ankelen over sålen
 const HIGH = 1.33;           // hoften når den står rett
 const NOSE = 0.52;           // så langt fra deg stopper ansiktet når den kikker, i figurens mål
 const LOW = 0.20;            // og så høyt over bakken er hodeleddet da
+const TUCK = 0.05;           // så langt trekkes skuldrene inn
 const SIDES = [['L', 1], ['R', -1]];
 
 const X = new THREE.Vector3(1, 0, 0);
@@ -160,20 +161,22 @@ export async function makeTitan(look = PLAIN) {
         // Når tærne henger, løftes hælen.
         target.set(0, ANKLE, SOLE).applyQuaternion(sole).add(foot.at);
         target.y += Math.max(0, Math.sin(foot.tilt)) * 0.10;
-        bend.set(m * (0.16 + 0.75 * squat), 0.12 + 0.9 * squat, 1).applyQuaternion(base);
+        bend.set(m * (0.10 + 0.12 * squat), 0.12 + 0.9 * squat, 1).applyQuaternion(base);
         joints.reach(`Lår${side}`, `Legg${side}`, `Fot${side}`, target, bend, base).turn.copy(sole);
         joints.place(`Tær${side}`).turn.copy(sole).multiply(q.setFromAxisAngle(X, foot.tilt * 0.5));
       }
 
-      // Armene er lange og henger, og svinger motsatt av bena, litt på etterskudd.
+      // Armene er lange og henger tett inntil kroppen, så den får plass mellom husene. De svinger motsatt av bena, litt på etterskudd.
       for (const [side, m] of SIDES) {
         const foot = feet[side];
         foot.swing = near(foot.swing, clamp(foot.at.z - hips.z, -0.6, 0.6) * 0.75, 2.2 * speed, delta);
         const wave = Math.sin(time * 0.8 + m) * 0.03;
-        const wide = m * (0.06 + 0.55 * lean.roar);
-        joints.place(`Overarm${side}`).turn.copy(by.Hofte.turn).multiply(q.setFromAxisAngle(Z, wide + wave)).multiply(q.setFromAxisAngle(X, foot.swing * 0.8 + 0.02 + 0.35 * lean.roar));
-        const bent = -0.09 - 0.30 * Math.max(0, -foot.swing) - 0.75 * lean.roar;
-        joints.place(`Underarm${side}`).turn.copy(by[`Overarm${side}`].turn).multiply(q.setFromAxisAngle(X, bent)).multiply(q.setFromAxisAngle(Z, m * 0.18 * lean.roar));
+        const wide = m * (-0.10 + 0.22 * lean.roar);
+        const upper = joints.place(`Overarm${side}`);
+        upper.at.addScaledVector(a.set(-m * TUCK, 0, 0.02).applyQuaternion(by.Bryst.turn), 1);
+        upper.turn.copy(by.Hofte.turn).multiply(q.setFromAxisAngle(Z, wide + wave)).multiply(q.setFromAxisAngle(X, foot.swing * 0.8 + 0.02 + 0.35 * lean.roar));
+        const bent = -0.42 - 0.30 * Math.max(0, -foot.swing) - 0.55 * lean.roar;
+        joints.place(`Underarm${side}`).turn.copy(by[`Overarm${side}`].turn).multiply(q.setFromAxisAngle(X, bent)).multiply(q.setFromAxisAngle(Z, m * (-0.16 + 0.22 * lean.roar)));
         joints.place(`Hånd${side}`).turn.copy(by[`Underarm${side}`].turn).multiply(q.setFromAxisAngle(X, -0.12 + wave * 3 + 0.5 * lean.roar));
         joints.place(`Fingre${side}`).turn.copy(by[`Hånd${side}`].turn).multiply(q.setFromAxisAngle(X, -0.18 + 0.05 * Math.sin(time * 1.7 + m * 2) - 0.45 * lean.roar));
       }
@@ -188,7 +191,7 @@ export async function makeTitan(look = PLAIN) {
         const much = Math.max(plant, own ? lean.grab : 0);
         if (much < 0.01) continue;
         const chest = by.Bryst.at;
-        target.set(chest.x + m * 0.52, 0.10, chest.z + (side === 'L' ? 0.62 : 0.34));
+        target.set(chest.x + m * 0.27, 0.10, chest.z + (side === 'L' ? 0.60 : 0.36));
         if (own) {
           // Håndleddet stopper et stykke unna, så det er fingrene som når fram.
           local(grab.at, palm);
@@ -198,10 +201,10 @@ export async function makeTitan(look = PLAIN) {
         }
         const goal = target.lerp(a.copy(rest), 1 - much).clone();
         const was = by[`Hånd${side}`].turn.clone();
-        bend.set(m * 1, 0.7, -0.5);
+        bend.set(m * mix(0.7, 0.22, down), mix(-0.6, 0.8, down), mix(-0.5, -0.8, down));
         joints.reach(`Overarm${side}`, `Underarm${side}`, `Hånd${side}`, goal, bend, by.Hofte.turn);
         // Flat hånd med sprikende fingre når den støtter seg, og rett fram når den griper.
-        base.setFromAxisAngle(Y, m * 0.35).multiply(q.setFromAxisAngle(X, -1.35));
+        base.setFromAxisAngle(Y, m * 0.12).multiply(q.setFromAxisAngle(X, -1.35));
         if (own) base.slerp(new THREE.Quaternion().setFromAxisAngle(Y, Math.atan2(grip.x, grip.z)).multiply(q.setFromAxisAngle(X, -1.8 + 0.35 * lean.hold)), lean.grab);
         by[`Hånd${side}`].turn.copy(was).slerp(base, much);
         joints.place(`Fingre${side}`).turn.copy(by[`Hånd${side}`].turn).multiply(q.setFromAxisAngle(X, own ? mix(-0.3, 1.5, lean.hold) * lean.grab : 0.12 * Math.max(0, Math.sin(time * 1.3 + m))));
