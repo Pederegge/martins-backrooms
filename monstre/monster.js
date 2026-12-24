@@ -13,6 +13,8 @@ export const KINDS = {
   stor: { size: 1.28, head: 0.92, pitch: 0.7, tint: [0.62, 0.74, 0.66], choices: { walk: 1.0, chase: 1.8, sight: 16, memory: 9, reach: 1.2 } },
 };
 const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
+const DEEP = 2.3;  // så langt ned i bakken det ligger om dagen, i meter
+const DIG = 3.2;   // sekunder det bruker på å grave seg opp
 const FAR = 30; // lenger unna enn dette ser du det ikke
 const turn = new THREE.Quaternion();
 const axis = new THREE.Vector3();
@@ -20,11 +22,12 @@ const axis = new THREE.Vector3();
 export class Monster {
   constructor(file, light, bane, sound, context, { kind = 'vanlig', home = null, unmarked = false } = {}) {
     this.kind = KINDS[kind] ?? KINDS.vanlig;
-    this.figure = new Figure(file, light, { own: true, tint: this.kind.tint });
+    this.figure = new Figure(file, light, { own: true, tint: this.kind.tint, wet: 1 });
     this.root = this.figure.root;
     this.hunter = new Hunter(bane, { ...CHOICES, ...this.kind.choices, unmarked }, home);
     this.voice = new Voice(context, bane, sound, this.kind.pitch);
     this.foot = 0;
+    this.sunk = 0; // 1 er nede i bakken, 0 er oppe
     this.time = Math.random() * 100;
     this.shape();
   }
@@ -34,8 +37,9 @@ export class Monster {
   }
 
   // Tilbake til plassen sin, med litt fred til spilleren.
-  restart(x, z) {
+  restart(x, z, night = 1) {
     this.root.visible = this.hunter.hide(x, z);
+    this.sunk = night < 0.5 ? 1 : 0;
     this.root.rotation.set(0, 0, 0);
     this.shape();
     this.figure.uniforms.uFront.value = 0;
@@ -44,15 +48,37 @@ export class Monster {
 
   show() {
     const { hunter, root } = this;
-    root.position.set(hunter.x, hunter.y, hunter.z);
+    root.position.set(hunter.x, hunter.y - DEEP * this.sunk, hunter.z);
     root.rotation.set(0, hunter.turn, 0);
     // Får det støt, skjelver det.
     if (hunter.stun > 0 && this.shaking) root.position.x += Math.sin(this.time * 70) * 0.018;
   }
 
+  // Om dagen ligger det nede i bakken. Når det blir natt, graver det seg opp. Svarer ja når det er oppe.
+  dig(delta, night, eye, look) {
+    const down = night < 0.5;
+    const before = this.sunk;
+    this.sunk = THREE.MathUtils.clamp(this.sunk + (down ? delta : -delta) / DIG, 0, 1);
+    if (this.sunk === 0) return true;
+    if (before === 1 && !down) this.voice.once('knurr', 1);
+    if (this.sunk === 1) {
+      for (const m of this.figure.meshes) m.visible = false;
+      return false;
+    }
+    this.time += delta;
+    this.show();
+    // Det rister seg løs, rykk for rykk.
+    this.root.position.x += Math.sin(this.time * 31) * 0.02;
+    this.root.rotation.z = Math.sin(this.time * 9) * 0.12 * this.sunk;
+    this.draw(eye, look);
+    this.figure.play('Stå', { speed: 2 });
+    this.pose(delta, eye);
+    return false;
+  }
+
   // Svarer ja når det har tatt deg.
-  hunt(delta, player, eye, look) {
-    if (!this.root.visible) return false;
+  hunt(delta, player, eye, look, night = 1) {
+    if (!this.root.visible || !this.dig(delta, night, eye, look)) return false;
     const { hunter, figure } = this;
     this.time += delta;
     const caught = hunter.update(delta, player);

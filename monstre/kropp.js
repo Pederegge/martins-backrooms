@@ -65,6 +65,13 @@ export class PlayerBody {
     for (const side of ['L', 'R']) if (hands[side]) this.reach(side, hands[side], big);
   }
 
+  // Hvor armbåndet skal sitte: fra albuen til håndleddet på høyre arm, og hvor tykk armen er nå.
+  forearm() {
+    const { UnderarmR: lower, HåndR: palm } = this.figure.bones;
+    if (!lower || !palm) return null;
+    return { from: lower.getWorldPosition(new THREE.Vector3()), to: palm.getWorldPosition(new THREE.Vector3()), size: lower.getWorldScale(e).x };
+  }
+
   // Bøyer armen så hånden havner der kontrolleren er.
   reach(side, hand, big) {
     const upper = this.figure.bones[`Overarm${side}`];
