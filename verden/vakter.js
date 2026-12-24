@@ -105,6 +105,7 @@ export class Guard {
 
   // Ser den deg? Den må være på samme høyde, og husene er i veien.
   sees(head) {
+    if (this.hungry) return Math.abs(head.y - 0.7 - this.y) <= 1.9; // tiden er ute, og den vet hvor du er
     const far = flat(this, head);
     if (far > GUARD.sees || Math.abs(head.y - 0.7 - this.y) > 1.9) return false;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(head.x - this.x, head.z - this.z) - this.heading), Math.cos(Math.atan2(head.x - this.x, head.z - this.z) - this.heading)));
@@ -153,7 +154,7 @@ export class Guard {
     } else if (this.state === 'jager') {
       show = 1;
       this.go(delta, head, GUARD.run);
-      if (blind || flat(this, this.home) > GUARD.leash || flat(this, head) > GUARD.sees * 1.5 || Math.abs(head.y - 0.7 - this.y) > 2.2) { this.state = 'hjem'; this.figure.play('Gå'); }
+      if (blind || (!this.hungry && (flat(this, this.home) > GUARD.leash || flat(this, head) > GUARD.sees * 1.5)) || Math.abs(head.y - 0.7 - this.y) > 2.2) { this.state = 'hjem'; this.figure.play('Gå'); }
       if (flat(this, head) < GUARD.stabs && Math.abs(head.y - 0.7 - this.y) < 1.5) { this.state = 'stikk'; this.time = 0; this.stuck = false; this.figure.play('Angrep', { once: true, fade: 0.08 }); this.voice.once('sving', 0.9); }
     } else if (this.state === 'stikk') {
       show = 1;
@@ -166,7 +167,7 @@ export class Guard {
       if (this.time > 1) { this.state = 'jager'; this.time = 1; this.figure.play('Jakt', { fade: 0.15 }); }
     } else if (this.state === 'hjem') {
       if (!this.go(delta, this.home, GUARD.walk * 1.4) || flat(this, this.home) < 0.3) { this.state = 'vakt'; this.wait = 1; this.goal = null; this.figure.play('Stå'); }
-      if (!blind && this.time > 1.5 && flat(this, this.home) < GUARD.leash * 0.6 && this.sees(head)) { this.state = 'brøl'; this.time = 0; }
+      if (!blind && this.time > 1.5 && (this.hungry || flat(this, this.home) < GUARD.leash * 0.6) && this.sees(head)) { this.state = 'brøl'; this.time = 0; }
     }
     uRed.value = ['jager', 'stikk'].includes(this.state) ? 1 : Math.min(1, this.time / GUARD.alarm) * show;
     uMuch.value += (show - uMuch.value) * Math.min(1, delta * 10);

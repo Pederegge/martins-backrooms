@@ -259,6 +259,9 @@ export class City {
     const { game, titan, world } = this;
     const { head } = game;
     this.time += delta;
+    // Er tiden ute, kommer titanen med en gang og hviler nesten ikke, og vaktene vet hvor du er. Under et tak er du fortsatt trygg for titanen.
+    const { late } = this.quest;
+    if (late) this.wait = Math.min(this.wait, 0);
     // Titanen kommer bakfra, over muren.
     if (titan.state === 'borte') {
       this.wait -= delta;
@@ -271,9 +274,11 @@ export class City {
         this.met = true;
       }
     } else titan.update(delta);
+    if (late) titan.fierce = 1;
     // Vaktene.
     const blind = Boolean(game.skills?.active('usynlig'));
     for (const g of this.guards) {
+      g.hungry = late;
       if (g.update(delta, head, { blind }) !== 'tatt') continue;
       this.die('The guard got you');
       return;
@@ -351,6 +356,7 @@ export class City {
     this.throwing.drop();
     this.canMesh.visible = this.canGlow.visible = this.boatGlow.visible = false;
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
+    quest.left = TIMES.storm;
     quest.finale = new Ride(game, this);
   }
 

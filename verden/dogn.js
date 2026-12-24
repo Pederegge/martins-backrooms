@@ -35,14 +35,20 @@ export class DayAndNight {
     this.day = 1 - this.night;
   }
 
+  // Sola går ned nå, og natta varer til kartet begynner igjen.
+  fall() { this.falling = true; }
+
   reset() {
+    this.falling = false;
     this.time = 0;
     this.work();
     this.use();
   }
 
   update(delta) {
-    this.time += delta;
+    const t = this.time % AROUND;
+    if (!this.falling) this.time += delta;
+    else if (t < DAY + SUNSET || t > DAY + SUNSET + NIGHT) this.time += delta * 12;
     this.work();
     this.use();
   }

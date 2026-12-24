@@ -65,6 +65,7 @@ export class Island {
     this.time += delta;
     const blind = Boolean(game.skills?.active('usynlig'));
     for (const g of this.guards) {
+      g.hungry = this.quest.late;
       if (g.update(delta, head, { blind }) !== 'tatt') continue;
       if (game.skills?.use?.('sjokk')) { g.hit({ x: g.x - head.x, z: g.z - head.z }); game.say('Your shock saved you!', 2.5); continue; }
       throwing.drop();

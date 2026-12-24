@@ -341,12 +341,12 @@ export class Dive {
   // Lufta og perlene på håndleddet.
   draw(pen) {
     const colour = this.air < SHORT ? BAD : '#8fe8ff';
-    write(pen, 'AIR', 28, 72, 46, colour, { weight: 700 });
-    cells(pen, 138, 46, 352, 52, 14, Math.ceil(14 * this.part), colour, '#17323a');
-    write(pen, 'PEARLS', 28, 184, 34, DIM, { weight: 700 });
+    write(pen, 'AIR', 28, 138, 40, colour, { weight: 700 });
+    cells(pen, 138, 116, 352, 44, 14, Math.ceil(14 * this.part), colour, '#17323a');
+    write(pen, 'PEARLS', 28, 206, 34, DIM, { weight: 700 });
     for (let i = 0; i < PEARLS; i++) {
       pen.beginPath();
-      pen.arc(226 + i * 92, 184, 30, 0, Math.PI * 2);
+      pen.arc(226 + i * 92, 206, 27, 0, Math.PI * 2);
       pen.lineWidth = 4;
       pen.strokeStyle = pen.fillStyle = '#e8f4ff';
       if (i < this.found.size) pen.fill();

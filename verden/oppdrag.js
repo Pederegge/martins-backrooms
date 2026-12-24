@@ -8,7 +8,7 @@ import { loadJungle } from './jungel.js';
 import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
-import { LEAST, LIVES, PRANKS, TIME } from './lett.js';
+import { HURRY, LEAST, LIVES, PRANKS, TIME, TIMES } from './lett.js';
 import { Trail } from './veiviser.js';
 import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
@@ -32,6 +32,11 @@ const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
 const FAR = 58;          // meter fra porten til nødpoden i romskipet
 const GREEN = '#46ff8c';
 
+// Det som sies når tiden er ute. Fra da av vet alt som jager på kartet hvor du er, til du mister et liv eller kommer deg videre.
+const TOO_LATE = {
+  havet: 'Time is up!\nIt is coming for you!', storm: 'Time is up!\nIt is getting angry!', ruinbyen: 'Time is up!\nThey know where you are. RUN!',
+  oya: 'Time is up!\nThe guards know where you are!', arena: 'Time is up!\nMore of them are coming!',
+};
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // En perle i et åpent skjell.
@@ -96,6 +101,7 @@ export class Quest {
   enter(bane) {
     this.wasDay = false;
     this.arrived = null;
+    this.ticking = false; // klokka går akkurat nå
     const { game } = this;
     this.bane = bane;
     this.time = 0;
@@ -137,6 +143,8 @@ export class Quest {
     this.group.add(this.panel);
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
     this.chapter = bane.chapter?.(this) ?? null;
+    this.timed = Boolean(this.table) || bane.key in TIMES;
+    if (this.timed && !this.table) this.left = TIMES[bane.key];
     this.refresh();
     this.opening = bane.key === 'martins-kart' && this.fresh;
     this.fresh = false;
@@ -164,7 +172,9 @@ export class Quest {
   // Du mistet et liv. Det du har funnet, er fortsatt ditt.
   retry() {
     const { game } = this;
-    Object.assign(this, { left: this.left && Math.max(LEAST, this.left), nearExit: 0, wasDay: false });
+    const fallen = this.table && !this.left;
+    Object.assign(this, { left: Math.max(LEAST, this.left), nearExit: 0, wasDay: false });
+    if (fallen) this.raiseField();
     this.dive?.breathe();
     this.chapter?.reset();
     if (this.fight) {
@@ -371,14 +381,20 @@ export class Quest {
   refresh() {
     const { pen } = this;
     const map = this.bane?.key;
-    const text = !this.table ? '' : this.left > 0 ? clock(Math.ceil(this.left)) : '0:00';
+    const text = this.timed ? clock(Math.ceil(this.left)) : '';
+    const short = this.left <= HURRY;
     const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}|${this.chapter?.lines}`;
     if (state === this.shown) return;
     this.shown = state;
     blank(pen, 512, 352);
+    if (text && !(this.table && !this.key)) {
+      write(pen, 'TIME', 28, 50, 34, short ? BAD : DIM, { weight: 700 });
+      write(pen, text, 486, 52, 84, short ? BAD : ON, { align: 'right', weight: 700 });
+      pen.fillStyle = DIM;
+      pen.fillRect(28, 98, 456, 2);
+    }
     if (this.dive) this.dive.draw(pen);
     else if (this.table && !this.key) {
-      const short = this.left <= 60;
       write(pen, 'FIELD', 28, 50, 30, short ? BAD : DIM, { weight: 700 });
       write(pen, text, 486, 82, 122, short ? BAD : ON, { align: 'right', weight: 700 });
       write(pen, 'KEY', 28, 188, 30, DIM, { weight: 700 });
@@ -395,8 +411,8 @@ export class Quest {
       }
     } else {
       const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.core ? ['Find', 'the pod'] : map === 'bum' ? ['Find', 'the core'] : ['Find', 'the gate'];
-      write(pen, lines[0].toUpperCase(), 28, 64, 46, DIM, { weight: 700 });
-      write(pen, lines[1].toUpperCase(), 28, 144, lines[1].length > 9 ? 66 : 78, ON, { weight: 700 });
+      write(pen, lines[0].toUpperCase(), 28, text ? 128 : 64, text ? 34 : 46, DIM, { weight: 700 });
+      write(pen, lines[1].toUpperCase(), 28, text ? 194 : 144, lines[1].length > 9 ? 66 : 78, ON, { weight: 700 });
     }
     // Ett felt for hvert liv. De du har mistet, er mørke.
     pen.fillStyle = DIM;
@@ -408,7 +424,7 @@ export class Quest {
 
   placePanel() {
     const { game, panel } = this;
-    panel.visible = !game.trip && !game.scare;
+    panel.visible = (!game.trip || Boolean(this.finale?.timed)) && !game.scare;
     if (!panel.visible) return;
     const grip = game.inVR ? game.hands?.().L : null;
     if (game.inVR) {
@@ -435,7 +451,14 @@ export class Quest {
     }
     if (this.opening) return;
     if (!this.arrived) this.remember();
-    if (game.trip?.kind === 'slutt') { this.finale?.update(delta); return; }
+    if (game.trip?.kind === 'slutt') {
+      this.finale?.update(delta);
+      if (!this.finale?.timed) return;
+      if (!game.light) this.spend(delta); // i stormen
+      this.placePanel();
+      this.refresh();
+      return;
+    }
     if (!game.running || !this.group) return;
     this.placePanel();
     if (game.light) return; // lyset er pause for alt
@@ -453,7 +476,7 @@ export class Quest {
     }
     if (game.trip || game.scare) return;
     const { night } = game.world;
-    if (this.wasDay && night > 0.02) game.say('The sun is going down.', 4);
+    if (this.wasDay && night > 0.02 && !this.late) game.say('The sun is going down.', 4);
     this.wasDay = night < 0.02;
     const cx = Math.floor(game.head.x / CELL);
     const cy = Math.floor(game.head.z / CELL);
@@ -469,20 +492,37 @@ export class Quest {
     this.refresh();
   }
 
-  // Klokka går bare når du er utenfor det trygge området.
+  // Tiden er ute, og du er fortsatt her.
+  get late() { return this.ticking && !this.left; }
+
+  // Klokka går på alle kartene i spillet, men bare når du er utenfor det trygge området og det er noe som jager deg.
   tick(delta, cx, cy) {
-    if (!this.table || this.left <= 0 || this.bane.sheltered(cx, cy)) return;
-    if (!this.started) {
+    const { game, fight } = this;
+    this.ticking = this.timed && !this.chapter?.open && !(fight && fight.state !== 'slag') && !this.bane.sheltered(cx, cy);
+    if (!fight) for (const m of game.hunters ?? []) m.hungry = this.late;
+    if (!this.ticking) return;
+    if (this.table && !this.started) {
       this.started = true;
       this.game.say(`${TIME / 60} minutes out here before\nthe force field runs out.`, 4);
     }
+    this.spend(delta);
+  }
+
+  // Teller ned. Alarmen går når det er ett minutt igjen.
+  spend(delta) {
+    const { game } = this;
+    if (!this.left) return;
     const before = this.left;
     this.left = Math.max(0, this.left - delta);
-    if (before > 60 && this.left <= 60) {
-      this.game.say('1 minute left!', 3);
-      this.game.sound.once('alarm');
+    if (before > HURRY && this.left <= HURRY) {
+      game.say('1 minute left!', 3);
+      game.sound.once('alarm');
     }
-    if (!this.left) this.dropField();
+    if (this.left) return;
+    if (this.table) { this.dropField(); return; }
+    game.sound.once('alarm');
+    game.say(TOO_LATE[this.finale ? 'storm' : this.bane.key] ?? 'Time is up!\nThey know where you are. RUN!', 5);
+    game.world.sun?.fall?.(); // monstrene ute kommer bare i mørket
   }
 
   // På den første banen viser lys i gulvet veien: til den nærmeste biten, hjem til basen, og så til porten.
@@ -581,12 +621,17 @@ export class Quest {
     this.refresh();
   }
 
-  // Hvor spent er det nå? Brukes av musikken.
+  // Hvor spent er det nå? Brukes av musikken. left er sekundene som er igjen på klokka, eller null når den står.
   mood() {
+    const going = this.game.trip?.kind === 'slutt' ? this.finale?.timed : this.ticking;
+    return { ...this.feel(), left: going && !this.game.light ? this.left : null };
+  }
+
+  feel() {
     const { game } = this;
     if (game.trip?.kind === 'slutt') return this.finale?.mood ?? { only: this.finale?.music ?? 'hjem' };
     if (this.chapter) return game.light ? { tension: 0, hunted: false } : this.chapter.mood;
-    let tension = this.table && this.started && !this.key ? 0.25 * (1 - this.left / TIME) + (this.left < 60 ? 0.35 : 0) : 0.15;
+    let tension = this.table && this.started && !this.key ? 0.25 * (1 - this.left / TIME) + (this.left < HURRY ? 0.35 : 0) : 0.15;
     if (this.core && this.pod) tension = 0.6;
     if (this.fight) tension = this.fight.state === 'slag' ? 0.6 : 0.2;
     let hunted = false;

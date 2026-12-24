@@ -169,6 +169,8 @@ export class Ride {
 
   get progress() { return clamp((this.z - FIRST) / (LAST - FIRST), 0, 1); }
 
+  get timed() { return this.stage === 'start' || this.stage === 'fart'; } // klokka går
+
   get mood() {
     if (this.stage !== 'fart') return { tension: 0.4, hunted: false };
     return { tension: this.kraken.root.visible ? 1 : 0.6, hunted: this.kraken.root.visible };
@@ -407,7 +409,7 @@ export class Ride {
     if (a.up < 0.95 && a.up > 0.05 && Math.random() < delta * 12) this.spray.puff(body.x + (Math.random() - 0.5) * 7, 0.6, body.z + 3, 4.5, 1.5, 0, 3, 0);
     this.roar = Math.max(0, (this.roar ?? 0) - delta);
 
-    a.wait -= delta;
+    a.wait -= delta * (game.quest.left ? 1 : 2); // er tiden ute, slår den oftere
     if (!a.kind && a.wait < 0 && a.up > 0.9 && !end) {
       if (a.count && a.count % 4 === 0 && !a.dived) { a.dive = 2.2; a.dived = true; a.moved = false; a.wait = 3.2; } else {
         a.dived = false;
