@@ -163,7 +163,7 @@ export class City {
     }
     const { mats } = this.world;
     this.throwing = new Throwing(game, this.group, {
-      make: () => new THREE.Mesh(shape(), mats.wall), spots, floor: (x, z, eyes) => bane.floorFor(x, z, eyes),
+      make: () => new THREE.Mesh(shape(), mats.concrete), spots, floor: (x, z, eyes) => bane.floorFor(x, z, eyes),
       onLand: (at) => this.world.puffs.puff(at.x, at.y, at.z, 0.5, 0.7, 0, 0.4, 0),
     });
     // Tre steiner i hver haug, og et svakt skinn så du finner dem.

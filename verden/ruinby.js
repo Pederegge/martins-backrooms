@@ -8,7 +8,9 @@ import * as ruinlys from './ruinlys.js';
 import { makeTitan } from '../monstre/titan.js';
 import { makeKraken } from '../monstre/blekksprut.js';
 import { Sea } from './sjo.js';
-import { Pile, Puffs, air, cards, falling, grit, gritMany, many, picture, setMood, skyDome } from './ruinlys.js';
+import { loadRoom, surface } from './ruinflate.js';
+import { car, column, drift, lump, roll, ruin, slab, smooth } from './ruinhus.js';
+import { Pile, Puffs, air, cards, falling, grit, many, picture, setMood, skyDome } from './ruinlys.js';
 
 export const [WIDE, LONG] = [64, 152];
 export const SHORE = 9;          // z der sjøen begynner
@@ -17,9 +19,6 @@ export const GATE = { x0: 28, x1: 36, high: 9 };
 export const JETTY = { x0: 30, x1: 34, z0: 0, z1: 10, h: 0.55 };
 export const START = { x: 16, y: 73, turn: 0 };
 export const BEACH = { x: 16, y: 12, turn: 0 };
-
-const roll = (n) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // Transformatoren som mangler deler, og bryteren ved porten. Transformatoren står under tak, så der er du trygg mens du reparerer.
 export const STATION = { x: 42, z: 91.2, roof: [39.5, 87.5, 46, 93], high: 2.9 };
@@ -138,73 +137,6 @@ Terrain.prototype.gate = function gate(shut) {
 
 // --- Alt du ser ---
 
-const SOOT = [0.62, 0.58, 0.55];
-const PALE = [1, 0.97, 0.93];
-
-// Et utbombet hus: dekker, søyler og veggplater med hull til vinduer. Jo høyere opp, jo mer mangler. Det er tomt inni.
-function ruin(pile, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0, worn = 1, open = [] } = {}) {
-  const nx = Math.max(1, Math.round((x1 - x0) / 4));
-  const nz = Math.max(1, Math.round((z1 - z0) / 4));
-  const [dx, dz] = [(x1 - x0) / nx, (z1 - z0) / nz];
-  // Hvor høyt hver søyle står. Ett hjørne har rast.
-  const [cx, cz] = [roll(seed) * nx, roll(seed + 1) * nz];
-  const tall = (i, j) => floors - worn * (3.4 * floors / 7) * Math.max(0, 1.25 - Math.hypot(i - cx, j - cz) / (0.55 * Math.max(nx, nz) + 0.8)) - 1.3 * roll(seed + i * 7.1 + j * 13.7);
-  const at = (i, j) => [x0 + i * dx, z0 + j * dz];
-  const shade = (y) => { const s = 0.55 + 0.45 * smooth(-1, 9, y) - 0.12 * roll(seed + y); return [s, s * 0.965, s * 0.92]; };
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const top = Math.max(0.35, tall(i, j)) * high + low;
-    if ((i && i < nx && j && j < nz) && top > low + 2 * high) continue; // søylene inne i huset ses nesten ikke
-    const [x, z] = at(i, j);
-    pile.box([x, (top + low) / 2, z], [0.55, top - low, 0.55], { tint: shade(top * 0.6), under: false, skew: 0.12, seed: seed + i + j });
-  }
-  for (let f = 1; f <= floors; f++) {
-    const y = low + f * high;
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const here = Math.min(tall(i, j), tall(i + 1, j), tall(i, j + 1), tall(i + 1, j + 1));
-      if (here < f - 0.6) continue;
-      const [x, z] = at(i, j);
-      const inner = i > 0 && j > 0 && i < nx - 1 && j < nz - 1;
-      if (inner && f < floors && roll(seed + f + i * 3 + j) > 0.4) continue;
-      const cut = here < f + 0.2 ? 0.25 + 0.4 * roll(seed + f * 3.3 + i * 5 + j * 11) : 0;
-      const tilt = cut > 0.45 ? new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((roll(i + f + seed) - 0.5) * 0.7, 0, (roll(j + f + seed) - 0.5) * 0.7)) : null;
-      pile.box([x + dx / 2, y - 0.15, z + dz / 2], [dx * (1 - cut * 0.6) + 0.3, 0.3, dz * (1 - cut * 0.5) + 0.3], { tint: shade(y).map((c) => c * 0.85), turn: tilt, skew: cut * 0.5, seed: seed + f + i + j });
-    }
-  }
-  const wall = (ax, az, bx, bz, f, k, i0, j0, i1, j1) => {
-    const h = Math.min(tall(i0, j0), tall(i1, j1));
-    if (h < f + 0.15) return;
-    const kind = roll(seed + k * 3.7 + f * 17.3);
-    if (f === 0 && open.some(([ox, oz]) => Math.hypot((ax + bx) / 2 - ox, (az + bz) / 2 - oz) < 3)) return;
-    if (kind > 0.86) return;
-    const y0 = low + f * high;
-    const y1 = Math.min(y0 + high - 0.3, low + h * high + (roll(k + f) - 0.3));
-    const tone = shade(y0).map((c, n) => c * (0.85 + 0.3 * roll(seed + k + f * 5)) * [1, 0.985, 0.96][n]);
-    const p = (t, y) => [ax + (bx - ax) * t, y, az + (bz - az) * t];
-    const part = (t0, a, t1, b, slope = 0) => pile.quad(p(t0, a), p(t1, a), p(t1, b - slope), p(t0, b + slope), tone);
-    if (kind > 0.72 || y1 - y0 < 1.8) { part(0, y0, 1, y0 + Math.min(y1 - y0, 1 + kind), 0.4 * (roll(k) - 0.5)); return; }
-    // To vinduer i hver plate.
-    const [s, t] = [y0 + 0.9, Math.min(y1, y0 + 2.45)];
-    part(0, y0, 1, s);
-    part(0, s, 0.13, t);
-    part(0.42, s, 0.58, t);
-    part(0.87, s, 1, t);
-    if (y1 > t + 0.1) part(0, t, 1, y1);
-  };
-  let k = 0;
-  for (let f = 0; f < floors; f++) {
-    for (let i = 0; i < nx; i++) {
-      const [ax, az] = at(i, 0);
-      wall(ax + dx, az, ax, az, f, k++, i + 1, 0, i, 0);
-      wall(ax, z1, ax + dx, z1, f, k++, i, nz, i + 1, nz);
-    }
-    for (let j = 0; j < nz; j++) {
-      const [ax, az] = at(0, j);
-      wall(ax, az, ax, az + dz, f, k++, 0, j, 0, j + 1);
-      wall(x1, az + dz, x1, az, f, k++, nx, j + 1, nx, j);
-    }
-  }
-}
-
 // Husene som står i kvartalene, innenfor det man kan gå på: x0, z0, x1, z1, etasjer.
 const HOUSES = [
   [13, 93.5, 25, 127, 3, { open: [[13, 106], [25, 114]], low: 3.3 }],
@@ -224,17 +156,24 @@ const chunk = (z) => Math.min(4, Math.max(0, Math.floor(z / 31)));
 
 export async function build(bane, renderer) {
   const rest = () => new Promise((done) => setTimeout(done));
-  const [, floorMap, wallMap, cardMap, sandMap] = await Promise.all([loadMaterials(renderer), picture('ruin-bunn', { renderer }), picture('ruin-vegg', { renderer }), picture('ruin-kort', { repeat: false, renderer }), picture('sand', { renderer })]);
+  const names = ['puss', 'betong', 'grus', 'asfalt', 'rust'].flatMap((n) => [`by-${n}`, `by-${n}-r`]);
+  const [, , woodMap, cardMap, sandMap, ...maps] = await Promise.all([loadMaterials(renderer), loadRoom(renderer), picture('ruin-vegg', { renderer }), picture('ruin-kort', { repeat: false, renderer }), picture('sand', { renderer }),
+    ...names.map((n) => picture(n, { renderer, colour: !n.endsWith('-r') }))]);
+  const [puss, pussR, betong, betongR, grus, grusR, asfalt, asfaltR, rust, rustR] = maps;
   const group = new THREE.Group();
   const mats = {
-    ground: grit(floorMap, { pale: 0.4, bright: 1.35, side: THREE.FrontSide }),
+    ground: surface({ map: asfalt, relief: asfaltR, over: grus, overRelief: grusR, bright: 1.9, deep: 1.1, dust: 0.25 }),
     sand: grit(sandMap, { pale: 0.35, bright: 1.25, side: THREE.FrontSide }),
-    wall: grit(wallMap, { pale: 0.35, bright: 2.1 }),
-    chips: gritMany(wallMap, { pale: 0.4, bright: 2.3, side: THREE.FrontSide }),
-    cards: cards(cardMap, { sway: 0.5, bright: 0.5 }),
-    iron: grit(wallMap, { pale: 0.9, bright: 0.75, wet: 0.35 }),
+    wall: surface({ map: puss, relief: pussR, bright: 1.55, streaks: 0.5, dust: 0.35, side: THREE.DoubleSide }),
+    concrete: surface({ map: betong, relief: betongR, bright: 1.9, streaks: 0.45, dust: 0.35, side: THREE.DoubleSide }),
+    edge: surface({ map: grus, relief: grusR, bright: 1.5, deep: 1.3, dust: 0.15, side: THREE.DoubleSide }),
+    chips: surface({ map: betong, relief: betongR, bright: 1.8, dust: 0.4, copies: true }),
+    cards: cards(cardMap, { sway: 0.5, bright: 0.42 }),
+    iron: surface({ map: rust, relief: rustR, bright: 1.7, dust: 0.25, wet: 0.25, side: THREE.DoubleSide }),
+    gear: surface({ map: rust, relief: rustR, bright: 2.1, dust: 0.2, wet: 0.4, lift: 0.55, side: THREE.DoubleSide }),
+    wood: grit(woodMap, { pale: 0.35, bright: 2.1 }),
   };
-  const piles = Array.from({ length: 5 }, () => ({ ground: new Pile(), wall: new Pile(), cards: new Pile(), iron: new Pile() }));
+  const piles = Array.from({ length: 5 }, () => ({ ground: new Pile(), wall: new Pile(), concrete: new Pile(), edge: new Pile(), cards: new Pile(), iron: new Pile(), wood: new Pile() }));
   const sand = new Pile();
 
   // Bakken. Der det er gravd ned eller ligger en rampe, tegnes den ikke.
@@ -246,28 +185,36 @@ export async function build(bane, renderer) {
     const shade = (a, b) => { let s = 1; for (const [x0, z0, x1, z1, f] of HOUSES) if (f) s = Math.min(s, 0.42 + 0.58 * smooth(-0.3, 3.4, Math.max(x0 - a, a - x1, z0 - b, b - z1))); return [s, s, s]; };
     const beach = z < WALL.z0;
     (beach ? sand : piles[chunk(z)].ground).quad([x, h(x, z + 2), z + 2], [x + 2, h(x + 2, z + 2), z + 2], [x + 2, h(x + 2, z), z], [x, h(x, z), z],
-      [[x, z + 2], [x + 2, z + 2], [x + 2, z], [x, z]].map(([a, b]) => (beach ? [1, 1, 1].map((c) => c * (0.45 + 0.55 * smooth(SHORE - 1, SHORE + 6, b))) : shade(a, b))), null, beach ? 1 / 2.8 : 1 / 6);
+      [[x, z + 2], [x + 2, z + 2], [x + 2, z], [x, z]].map(([a, b]) => (beach ? [1, 1, 1].map((c) => c * (0.45 + 0.55 * smooth(SHORE - 1, SHORE + 6, b))) : shade(a, b))), null, beach ? 1 / 2.8 : 1 / 3.4);
   }
   await rest();
   for (const [n, h] of HOUSES.entries()) {
     if (!h[4]) continue;
     const [x0, z0, x1, z1, floors, more = {}] = h;
-    ruin(piles[chunk((z0 + z1) / 2)].wall, x0, z0, x1, z1, floors, n * 31 + 3, more);
+    const pile = piles[chunk((z0 + z1) / 2)];
+    ruin(pile, x0, z0, x1, z1, floors, n * 31 + 3, more);
+    // Grus langs veggene, der man ikke går.
+    if (!more.open) for (const [ax, az, bx, bz] of [[x1, z0 - 0.3, x0, z0 - 0.3], [x0, z1 + 0.3, x1, z1 + 0.3], [x0 - 0.3, z0, x0 - 0.3, z1], [x1 + 0.3, z1, x1 + 0.3, z0]]) {
+      if (ax > 1 && ax < WIDE - 1) drift(pile.edge, ax, az, bx, bz, (x, z) => base.at(Math.min(WIDE, Math.max(0, x)), z), n * 7 + ax, 1.3, 0.55);
+    }
     if (n % 3 === 2) await rest();
   }
   parkedAndPaved(piles);
-  theWall(piles[0].wall, piles[0].iron);
-  sheds(piles[0].wall, piles[0].iron);
+  theWall(piles[0].concrete, piles[0].iron);
+  sheds(piles[0].wood, piles[0].iron);
   await rest();
   wrecks(bane, piles);
   wires(piles);
   weeds(bane, piles);
-  for (const p of piles) for (const [kind, pile] of Object.entries(p)) if (!pile.empty) group.add(pile.mesh(mats[kind]));
+  // Smått som ligger langt unna, forsvinner i tåka uansett. Da slipper brillene å tegne det.
+  const small = [];
+  const nearby = (m, c, reach) => { group.add(m); small.push({ m, z0: c * 31, z1: c < 4 ? c * 31 + 31 : LONG, reach }); };
+  for (const [c, p] of piles.entries()) for (const [kind, pile] of Object.entries(p)) if (!pile.empty) nearby(pile.mesh(mats[kind]), c, { iron: 48, cards: 48, edge: 48 }[kind] ?? 999);
   group.add(sand.mesh(mats.sand));
   const skyline = new Pile();
   for (const [n, [x, z, w, f]] of FAR.entries()) far(skyline, x, z, w, f, n * 17 + 5);
-  group.add(skyline.mesh(mats.wall));
-  rubble(bane, mats.chips).forEach((m) => group.add(m));
+  group.add(skyline.mesh(mats.wood));
+  rubble(bane, mats.chips).forEach(([m, c]) => nearby(m, c, 34));
   await rest();
   const [titan, kraken] = await Promise.all([makeTitan(ruinlys), makeKraken(ruinlys)]);
   const gate = theGate(mats);
@@ -279,6 +226,7 @@ export async function build(bane, renderer) {
   group.add(gate.group, sky, ash, puffs.mesh);
   return place(group, { gate, puffs, ash, sky, sea, mats, titan, kraken, mood: 'by', dispose: () => kraken.dispose(), update: (delta, head) => {
     gate.update(delta);
+    for (const { m, z0, z1, reach } of small) m.visible = Math.max(z0 - head.z, head.z - z1) < reach;
     // Sjøen ses bare fra porten og stranden.
     sea.mesh.visible = head.z < 60;
     sea.update(head.x, Math.min(head.z, 14));
@@ -318,44 +266,48 @@ export function place(group, { mood, update = () => {}, dispose = () => {}, ...m
 
 function parkedAndPaved(piles) {
   for (const [n, p] of PIECES.entries()) {
-    const { x0, x1, z0, z1, h0, h1, along, solid, kind } = p;
-    const pile = piles[chunk((z0 + z1) / 2)][['ras', 'vei'].includes(kind) ? 'ground' : 'wall'];
-    const tint = { vei: [0.6, 0.62, 0.66], ras: [0.95, 0.95, 0.95], plate: [0.72, 0.7, 0.67], kanal: [0.5, 0.5, 0.47], tak: [0.45, 0.43, 0.41], brygge: [0.42, 0.34, 0.27], skjul: [0.62, 0.55, 0.5] }[kind];
+    const { x0, x1, z0, z1, solid, kind } = p;
+    const pile = piles[chunk((z0 + z1) / 2)];
+    const tint = { vei: [0.9, 0.9, 0.92], ras: [0.4, 0.4, 0.4], plate: [0.95, 0.94, 0.92], kanal: [0.6, 0.61, 0.58], tak: [0.8, 0.79, 0.77], brygge: [0.42, 0.34, 0.27], skjul: [0.9, 0.87, 0.84] }[kind];
     const at = (x, z) => Terrain.heightOf(p, x, z);
-    const steps = 2;
-    // Oppsiden, delt i ruter så lyset blir ujevnt.
-    for (let x = x0; x < x1; x += steps) for (let z = z0; z < z1; z += steps) {
-      const t = (a, b) => tint.map((c) => c * (0.72 + 0.4 * roll(a * 1.3 + b * 2.7 + n)));
-      pile.quad([x, at(x, z + 2) + 0.01, z + 2], [x + 2, at(x + 2, z + 2) + 0.01, z + 2], [x + 2, at(x + 2, z) + 0.01, z], [x, at(x, z) + 0.01, z], [t(x, z + 2), t(x + 2, z + 2), t(x + 2, z), t(x, z)], null, ['ras', 'vei'].includes(kind) ? 1 / 6 : 0.25);
+    const top = kind === 'brygge' ? pile.wood : ['ras', 'vei'].includes(kind) ? pile.ground : pile.concrete;
+    if (!solid) {
+      // Der et annet dekke fortsetter, er kanten hel.
+      const meets = (x, z) => PIECES.some((q) => q !== p && x > q.x0 - 0.1 && x < q.x1 + 0.1 && z > q.z0 - 0.1 && z < q.z1 + 0.1 && Math.abs(Terrain.heightOf(q, x, z) - at(x, z)) < 0.3);
+      const [mx, mz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+      const broken = [[x0, mz], [x1, mz], [mx, z0], [mx, z1]].map(([x, z]) => !meets(x, z));
+      const small = kind === 'skjul';
+      slab({ top, edge: pile.concrete, iron: pile.iron }, [x0, x1, z0, z1], at, small ? 0.2 : 0.42, n * 19 + 5, { broken, tint, bars: small ? 1.1 : 0.4, joints: small ? 2 : 1, step: small ? 0.7 : 1.1, rough: small ? 0.5 : 0.4 });
+    } else {
+      for (let x = x0; x < x1; x += 2) for (let z = z0; z < z1; z += 2) {
+        top.quad([x, at(x, z + 2) + 0.01, z + 2], [x + 2, at(x + 2, z + 2) + 0.01, z + 2], [x + 2, at(x + 2, z) + 0.01, z], [x, at(x, z) + 0.01, z], tint, null, 1 / 3.4);
+      }
+      const under = (x, z) => (p.dug ? 0.02 + base.at(x, z) : Math.min(at(x, z), base.at(x, z)) - 0.4);
+      const wall = kind === 'brygge' ? pile.wood : kind === 'ras' ? pile.edge : pile.concrete;
+      const side = (ax, az, bx, bz) => {
+        const cut = (x, z) => (p.dug ? at(x, z) : at(x, z) + 0.01);
+        wall.quad([ax, under(ax, az), az], [bx, under(bx, bz), bz], [bx, cut(bx, bz), bz], [ax, cut(ax, az), az], kind === 'ras' ? [0.9, 0.9, 0.9] : tint, null, 0.3);
+      };
+      if (!p.dug) { side(x0, z1, x1, z1); side(x1, z0, x0, z0); }
+      side(x1, z1, x1, z0);
+      side(x0, z0, x0, z1);
     }
-    const thick = solid ? null : kind === 'skjul' ? 0.2 : 0.45;
-    const under = (x, z) => (p.dug ? 0.02 + base.at(x, z) : thick ? at(x, z) - thick : Math.min(at(x, z), base.at(x, z)) - 0.4);
-    const dark = tint.map((c) => c * 0.62);
-    const side = (ax, az, bx, bz) => {
-      const cut = (x, z) => (p.dug ? at(x, z) : at(x, z) + 0.01);
-      pile.quad([ax, under(ax, az), az], [bx, under(bx, bz), bz], [bx, cut(bx, bz), bz], [ax, cut(ax, az), az], [dark, dark, tint, tint].map((c) => (p.dug ? c.map((v) => v * 0.8) : c)));
-    };
-    if (!p.dug) { side(x0, z1, x1, z1); side(x1, z0, x0, z0); }
-    side(x1, z1, x1, z0);
-    side(x0, z0, x0, z1);
-    if (thick) pile.quad([x0, at(x0, z0) - thick, z0], [x1, at(x1, z0) - thick, z0], [x1, at(x1, z1) - thick, z1], [x0, at(x0, z1) - thick, z1], dark.map((c) => c * 0.55));
     if (kind === 'vei') {
       // Autovernet, med hull der det er revet av.
       for (const s of [x0, x1]) for (let z = z0; z < z1; z += 2) {
         if (roll(z * 3 + s) > 0.7) continue;
-        pile.box([s, at(s, z + 1) + 0.35, z + 1], [0.12, 0.3, 2.02], { tint: [0.6, 0.55, 0.5], turn: new THREE.Matrix4().makeRotationX(-Math.atan2(at(s, z + 2) - at(s, z), 2)) });
+        const lean = (roll(z + s * 3) - 0.5) * 0.5;
+        const a = [s + lean * 0.4, at(s, z) + 0.42, z];
+        const b = [s + (roll(z + 2 + s * 3) - 0.5) * 0.2, at(s, z + 2) + 0.42, z + 2.05];
+        for (const [low, high, out] of [[-0.14, -0.03, 0.04], [-0.03, 0.03, -0.03], [0.03, 0.14, 0.04]]) pile.iron.quad([a[0] + out, a[1] + low, a[2]], [b[0] + out, b[1] + low, b[2]], [b[0] + out, b[1] + high, b[2]], [a[0] + out, a[1] + high, a[2]], [0.9, 0.9, 0.9]);
+        pile.iron.rod([s, at(s, z + 1), z + 1], [s + lean * 0.3, at(s, z + 1) + 0.5, z + 1], 0.05, [0.7, 0.66, 0.62], 4);
       }
-    }
-    // Knuste kanter.
-    if (!['kanal', 'brygge', 'ras'].includes(kind)) for (let i = 0; i < 7; i++) {
-      const u = roll(n * 7 + i);
-      const [x, z] = i % 2 ? [x0 + (x1 - x0) * u, i % 4 > 1 ? z0 : z1] : [i % 4 ? x0 : x1, z0 + (z1 - z0) * u];
-      pile.box([x, at(x, z) - 0.25, z], [0.9 + u, 0.42, 0.9 + roll(i + n)], { tint: dark, skew: 0.8, seed: n + i, turn: new THREE.Matrix4().makeRotationY(u * 3) });
     }
   }
   for (const [n, [x, z, top, r = 0.36]] of PILLARS.entries()) {
     const low = PIECES.some((p) => p.kind === 'plate' && top > 5) ? 0 : base.at(x, z) - 0.3;
-    piles[chunk(z)].wall.box([x, (top + low) / 2, z], [r * 1.72, top - low + 0.1, r * 1.72], { tint: [0.6, 0.58, 0.55], under: false, skew: 0.08, seed: n });
+    const pile = piles[chunk(z)];
+    column({ wall: pile.concrete, iron: pile.iron }, x, z, low, top + 0.05, r * 0.92, n * 13, { tint: [0.92, 0.9, 0.87], parts: r > 0.2 ? 3 : 2, sides: r > 0.2 ? 8 : 4 });
   }
 }
 
@@ -367,7 +319,7 @@ function theWall(pile, iron) {
     const long = Math.hypot(bx - ax, bz - az);
     const n = Math.max(1, Math.round(long / 8));
     const across = Math.abs(bx - ax) > Math.abs(bz - az);
-    const box = (x, y, z, l, h, deep, tone, skew, seed) => pile.box([x, y, z], across ? [l, h, deep] : [deep, h, l], { tint: [tone, tone * 0.97, tone * 0.92], under: y > 10, skew, seed });
+    const box = (x, y, z, l, h, deep, tone, skew, seed) => pile.box([x, y, z], across ? [l, h, deep] : [deep, h, l], { tint: [tone, tone * 0.97, tone * 0.92], under: y > 10, skew, seed, scale: 0.1 });
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n;
       const [x, z] = [ax + (bx - ax) * t, az + (bz - az) * t];
@@ -411,7 +363,7 @@ function theGate(mats) {
     for (let i = 0; i < 5; i++) p.box([0, 1 + i * 1.8, 0.32], [3.9, 0.3, 0.22], { tint: [0.6, 0.46, 0.4] });
     for (const x of [-1.8, 1.8]) p.box([x, GATE.high / 2, 0.32], [0.3, GATE.high, 0.2], { tint: [0.6, 0.46, 0.4] });
     p.box([0, 4.4, 0.42], [3.6, 0.24, 0.16], { tint: [0.8, 0.5, 0.36], turn: new THREE.Matrix4().makeRotationZ(0.62 * s) });
-    const m = p.mesh(mats.iron);
+    const m = p.mesh(mats.gear);
     m.position.set(32 + s * 2, 0, WALL.z1 - 1.2);
     group.add(m);
     return m;
@@ -468,25 +420,13 @@ function sheds(pile, iron) {
 
 function wrecks(bane, piles) {
   for (const [n, [x, z, a]] of CARS.entries()) {
-    const y = base.at(x, z);
-    const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((roll(n) - 0.5) * 0.14, a, (roll(n + 5) - 0.5) * 0.18, 'YXZ'));
-    const { iron, wall } = piles[chunk(z)];
-    const colour = [[0.72, 0.42, 0.3], [0.5, 0.42, 0.36], [0.62, 0.5, 0.4]][n % 3];
-    const put = (at, size, tint, skew = 0.1) => { const v = new THREE.Vector3(...at).applyMatrix4(turn); iron.box([x + v.x, y + v.y, z + v.z], size, { turn, tint, skew, seed: n }); };
-    put([0, 0.5, 0], [4.1, 0.5, 1.65], colour, 0.05);
-    put([-0.25, 1.24, 0], [1.9, 0.07, 1.4], colour.map((c) => c * 0.8), 0.12);
-    for (const [u, w] of [[-1.25, 0.7], [-1.25, -0.7], [0.72, 0.7], [0.72, -0.7]]) {
-      const p = new THREE.Vector3(u, 0.75, w).applyMatrix4(turn);
-      const q = new THREE.Vector3(u * 0.8 - 0.1, 1.24, w * 0.9).applyMatrix4(turn);
-      iron.rod([x + p.x, y + p.y, z + p.z], [x + q.x, y + q.y, z + q.z], 0.05, colour, 4);
-    }
-    put([0, 0.78, 0], [1.7, 0.1, 1.3], [0.12, 0.11, 0.1]);
-    for (const [u, w] of [[-1.35, 0.8], [-1.35, -0.8], [1.3, 0.8], [1.3, -0.8]]) if (roll(n + u * w) > 0.25) put([u, 0.26, w], [0.6, 0.6, 0.2], [0.16, 0.15, 0.14], 0.2);
+    const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((roll(n) - 0.5) * 0.14, a, (roll(n + 5) - 0.5) * 0.18, 'YXZ')).setPosition(x, base.at(x, z) - 0.06, z);
+    const { iron } = piles[chunk(z)];
+    car(iron, iron, turn, n * 5 + 2);
   }
-  const rock = new THREE.DodecahedronGeometry(1, 0);
   for (const [n, [x, z, r, h]] of ROCKS.entries()) {
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, base.at(x, z) + h * 0.35, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(n, n * 2, n * 3)), new THREE.Vector3(r * 1.05, h * 0.75, r * 1.05));
-    piles[chunk(z)].wall.add(rock, m, [0.62, 0.6, 0.57], 0.35);
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, base.at(x, z) + h * 0.35, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(roll(n) * 0.6, n * 2, roll(n + 3) * 0.6)), new THREE.Vector3(r * 1.25, h * 0.9, r * 1.25));
+    piles[chunk(z)].concrete.add(lump(n * 9 + 1, 2), m, [0.95, 0.93, 0.9], 0.45);
   }
 }
 
@@ -522,6 +462,7 @@ function weeds(bane, piles) {
     const [x, z] = [2 + roll(i * 1.7) * 60, 11 + roll(i * 2.9 + 1) * 138];
     const inside = bane.isInside(x, z);
     if (z > WALL.z0 - 1 && z < WALL.z1 + 1) continue;
+    if (Math.hypot(x - 33, z - 147) < 3) continue; // ikke rett i ansiktet der du kommer inn
     if (PIECES.some((p) => x > p.x0 - 0.5 && x < p.x1 + 0.5 && z > p.z0 - 0.5 && z < p.z1 + 0.5)) continue;
     // Gresset vokser i flekker, og mest langs kantene.
     const patch = Math.sin(x * 0.35 + 1) + Math.sin(z * 0.27) + Math.sin((x + z) * 0.19);
@@ -549,7 +490,7 @@ function far(pile, x, z, w, floors, seed) {
     const [cx, cz] = [x + (i - 1) * w / n, z + (j - 1) * w / n];
     if (i === 1 && j === 1) continue;
     pile.box([cx, top / 2, cz], [w / n, top, w / n], { tint: [0.4, 0.38, 0.36], under: false, skew: 0.03, seed: seed + i });
-    for (let f = 3; f < top / high; f += 2) pile.box([cx, f * high, cz], [w / n + 0.8, 0.5, w / n + 0.8], { tint: [0.6, 0.57, 0.54], skew: 0.1, seed: f + i });
+    for (let f = 4; f < top / high; f += 4) pile.box([cx, f * high, cz], [w / n + 0.8, 0.5, w / n + 0.8], { tint: [0.6, 0.57, 0.54], skew: 0.1, seed: f + i });
   }
 }
 
@@ -558,14 +499,14 @@ function rubble(bane, material) {
   const out = [];
   const shapes = [0, 1, 2].map((s) => {
     const p = new Pile();
-    p.box([0, 0, 0], [[1.2, 0.35, 0.9], [0.7, 0.6, 0.8], [1.7, 0.16, 0.7]][s], { skew: 0.75, seed: s * 5 + 2, tint: [0.9, 0.88, 0.85] });
+    p.add(lump(s * 5 + 2, s === 1 ? 0 : -1), new THREE.Matrix4().makeScale(...[[0.75, 0.3, 0.6], [0.5, 0.42, 0.55], [0.95, 0.16, 0.5]][s]), [0.95, 0.93, 0.9], 0.6);
     return p.geometry();
   });
   const turn = new THREE.Euler();
   for (let c = 0; c < 5; c++) {
     const places = [[], [], []];
     let made = 0;
-    for (let i = 0; made < (c ? 330 : 70) && i < 9000; i++) {
+    for (let i = 0; made < (c ? 180 : 45) && i < 9000; i++) {
       const k = i + c * 9001;
       const [x, z] = [roll(k * 1.31) * 64, Math.max(10, c * 31 + roll(k * 2.17) * 31)];
       if (z > LONG || (z > WALL.z0 - 1 && z < WALL.z1)) continue;
@@ -582,8 +523,8 @@ function rubble(bane, material) {
       places[k % 3].push({ at: [x, y, z], size, turn: new THREE.Quaternion().setFromEuler(turn), tone: 0.45 + 0.55 * roll(k + 4) });
       made++;
     }
-    places.forEach((list, s) => { if (list.length) out.push(many(shapes[s], list, material)); });
+    places.forEach((list, s) => { if (list.length) out.push([many(shapes[s], list, material), c]); });
   }
   return out;
 }
-export { PALE, SOOT, base };
+export { base };
