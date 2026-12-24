@@ -188,7 +188,7 @@ export class Quest {
       const open = (x, y, ox, oy) => !inside(x, y) && bane.floorAt(x, y) && bane.edge(x !== ox, Math.max(x, ox), Math.max(y, oy)) === 0;
       const geometry = panes(bane, inside, open, HEIGHT, 0);
       if (!geometry) return;
-      this.field = new THREE.Mesh(geometry, look.field());
+      this.field = new THREE.Mesh(geometry, look.field([0.2, 1, 0.45], 0.55));
       this.group.add(this.field);
     }
     this.field.material.uniforms.uPower.value = 1;

@@ -22,7 +22,7 @@ export function buildOutdoors(parts, bane, set) {
   sky.renderOrder = -10;
   meshes.push(sky, look.billboards(skyEyes(), set.eyes), look.billboards(grassTufts(bane), set.tufts));
   const fence = panes(bane, (x, y) => bane.outdoorsAt(x, y), (x, y) => !bane.floorAt(x, y), FENCE);
-  if (fence) meshes.push(new THREE.Mesh(fence, look.field([0.12, 0.7, 0.35], 0.45)));
+  if (fence) meshes.push(new THREE.Mesh(fence, look.field([0.12, 0.7, 0.35], 0.16)));
   return meshes;
 }
 
