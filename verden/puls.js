@@ -96,9 +96,9 @@ export async function loadPulse(song) {
 }
 
 export class Pulse {
-  // Faren settes i target, fra 0 til 1. rush er sann det siste minuttet på klokka. Lobbyen er alltid rolig.
+  // Faren settes i target, fra 0 til 1. rush er hvor mange sekunder som er gått av det siste minuttet på klokka, ellers null. Lobbyen er alltid rolig.
   constructor(context, buffers, output, song = 'spill') {
-    Object.assign(this, { context, buffers, song: SONGS[song], used: {}, rush: false, playing: new Set(), danger: 0, target: 0, step: 0, beat: 0, next: context.currentTime + 0.15, last: context.currentTime });
+    Object.assign(this, { context, buffers, song: SONGS[song], used: {}, rush: null, playing: new Set(), danger: 0, target: 0, step: 0, beat: 0, next: context.currentTime + 0.15, last: context.currentTime });
     this.out = context.createGain();
     this.out.gain.value = LOUD[0];
     const press = context.createDynamicsCompressor(); // holder jakten samlet
@@ -175,7 +175,8 @@ export class Pulse {
     if (step > this.step) this.hit('stot', at, [0, 0.2, 0.34, 0.6, 0.7][step]);
     this.out.gain.setTargetAtTime(LOUD[step], at, 0.05);
     this.step = step;
-    this.beat = 0;
+    // Kommer du ut igjen fra et trygt sted midt i det siste minuttet, begynner musikken der klokka er.
+    this.beat = step === RUSH ? 16 * Math.min(SONGS.spill[RUSH].rounds.length - 2, Math.floor(this.rush * STEPS[RUSH].tempo / 60 / 16)) : 0;
   }
 
   // Tilbake til hvile med en gang.
@@ -205,10 +206,10 @@ export class Pulse {
     const target = calm ? 0 : this.target;
     // Opp går det fort, og aller fortest når noe jager deg. Ned går det sakte.
     this.danger += (target - this.danger) * (1 - Math.exp(-passed / (target >= 1 ? 0.45 : target > this.danger ? 1.3 : 6)));
-    if (this.step === RUSH && !this.rush) this.danger = target; // minuttet er over, så den slipper med en gang
+    if (this.step === RUSH && this.rush === null) this.danger = target; // minuttet er over, så den slipper med en gang
     const d = this.danger;
     const reached = STEPS.reduce((step, { up, down }, i) => (i && d > (i <= this.step ? down : up) ? i : step), 0);
-    const wanted = this.rush && !calm ? RUSH : reached;
+    const wanted = this.rush !== null && !calm ? RUSH : reached;
     // Opp skifter trinnene på taktstreken, og ned etter hver andre takt. Jakten og det siste minuttet venter ikke.
     if (wanted !== this.step && (wanted >= HUNT || this.step === RUSH || this.beat % (wanted > this.step ? 4 : 8) === 0)) this.move(wanted, at);
 
