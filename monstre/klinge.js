@@ -6,7 +6,7 @@
 //   4 et rolig, glatt blad med en lysende linje langs hele eggen, og full strøm
 import * as THREE from 'three';
 
-const NOISE = /* glsl */`
+export const NOISE = /* glsl */`
   float rand(float n) { return fract(sin(n * 91.7) * 43758.5); }
   float wave(float x, float seed) { float i = floor(x), f = fract(x); return mix(rand(i + seed), rand(i + 1.0 + seed), f * f * (3.0 - 2.0 * f)) * 2.0 - 1.0; }
   float rand2(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
@@ -14,7 +14,7 @@ const NOISE = /* glsl */`
     return mix(mix(rand2(i), rand2(i + vec2(1, 0)), f.x), mix(rand2(i + vec2(0, 1)), rand2(i + 1.0), f.x), f.y); }
 `;
 // Metallet speiler et tenkt rom: mørkt under, lys ovenfra og en kald stripe fra siden.
-const MIRROR = /* glsl */`
+export const MIRROR = /* glsl */`
   vec3 room(vec3 r) {
     vec3 c = mix(vec3(0.03, 0.035, 0.04), vec3(0.34, 0.37, 0.40), smoothstep(-0.25, 0.9, r.y));
     c += vec3(1.0, 0.93, 0.82) * 1.5 * pow(max(dot(r, normalize(vec3(0.35, 0.8, 0.45))), 0.0), 18.0);

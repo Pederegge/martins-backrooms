@@ -40,7 +40,7 @@ Sverdet trekkes opp av vannet der kartet har merket «sverd», og blir kraftiger
 
 Skyggene på romskipet slår hendene ned mot deg. En rød ring på gulvet viser hvor hånden kommer, i rundt to sekunder. Gå ut av ringen, eller slå hånden vekk med sverdet. Tidene og avstandene står øverst i `skygger.js`.
 
-Hold inne avtrekkeren på blasteren i omtrent et sekund og slipp, så kommer det store skuddet. Panseret til `hornet` må slås av før det tar skade, og `spytter` holder avstand.
+Blasteren er bygget i Blender av `verktoy/lag_blaster.py` og ligger i `figurer/blaster.glb`. Den har ikke skjelett. Delene `Lop`, `LukeL`, `LukeR` og `Avtrekker` flytter spillet på, og alt i delen `Plasma` males lyseblått av spillet. Hold inne avtrekkeren på blasteren i omtrent et sekund og slipp, så kommer det store skuddet. Panseret til `hornet` må slås av før det tar skade, og `spytter` holder avstand.
 
 ## Ålen og bamsene
 
