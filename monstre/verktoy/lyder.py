@@ -162,3 +162,36 @@ save('slag', thump(), 0.75)
 save('sjokk', zap(), 0.6)
 save('evne', chime(), 0.5)
 save('klask', slap(), 0.6)
+
+
+def swing(seconds=0.4):
+    """Bladet gjennom lufta, med litt strøm i."""
+    t = times(seconds)
+    shape = np.sin(np.pi * t / seconds) ** 2
+    hum = np.sin(2 * np.pi * (110 * t + 60 * np.sin(np.pi * t / seconds) / 6)) + 0.5 * np.sin(2 * np.pi * 223 * t)
+    return shape * (band(rng.standard_normal(len(t)), 500, 2600) + 0.6 * hum)
+
+
+def titan(seconds=4.2):
+    """Et kjempestort romvesen langt borte: dypt, vått og sakte."""
+    t = times(seconds)
+    wobble = band(rng.standard_normal(len(t)), 1, 7)
+    wobble /= np.abs(wobble).max()
+    out = np.zeros(len(t))
+    for pitch, weight in ((31, 1), (46.5, 0.9), (63, 0.6), (97, 0.45), (151, 0.25)):
+        phase = np.cumsum(pitch * (1 + 0.30 * np.sin(np.pi * t / seconds) + 0.10 * wobble)) / RATE
+        out += weight * np.sin(2 * np.pi * phase + 2.2 * np.sin(2 * np.pi * phase * 0.5))
+    wet = band(rng.standard_normal(len(t)), 150, 900) * np.maximum(0, wobble) ** 1.5
+    return (np.tanh(1.6 * out) + 0.9 * wet) * np.minimum(1, t / 0.7) * np.minimum(1, (seconds - t) / 1.4)
+
+
+def sweep(seconds=1.6):
+    """En arm så lang som et hus feier forbi."""
+    t = times(seconds)
+    shape = np.exp(-((t - 0.8) / 0.32) ** 2)
+    return shape * (band(rng.standard_normal(len(t)), 60, 700) + 0.7 * np.sin(2 * np.pi * (38 + 10 * shape) * t)) * np.minimum(1, (seconds - t) / 0.2)
+
+
+save('sving', swing(), 0.45)
+save('uhyre', titan(), 0.8)
+save('sveip', sweep(), 0.8)

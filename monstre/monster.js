@@ -6,11 +6,15 @@ import { Voice } from './stemme.js';
 
 // Slagene av monstre. De er bygget av samme figur, men er ulike å møte.
 export const KINDS = {
-  vanlig: { size: 1, pitch: 1, choices: {} },
+  // health er hvor mange slag med sverdet de tåler.
+  vanlig: { size: 1, pitch: 1, health: 2, choices: {} },
   // Fort og hører godt, men ser dårlig.
-  liten: { size: 0.72, head: 1.2, pitch: 1.4, tint: [1.0, 0.72, 0.66], choices: { walk: 1.7, chase: 2.4, sight: 9, hearing: 9, reach: 0.8 } },
+  liten: { health: 1, size: 0.72, head: 1.2, pitch: 1.4, tint: [1.0, 0.72, 0.66], choices: { walk: 1.7, chase: 2.4, sight: 9, hearing: 9, reach: 0.8 } },
   // Tregt, men ser deg på langt hold og gir seg ikke.
-  stor: { size: 1.28, head: 0.92, pitch: 0.7, tint: [0.62, 0.74, 0.66], choices: { walk: 1.0, chase: 1.8, sight: 16, memory: 9, reach: 1.2 } },
+  stor: { health: 3, size: 1.28, head: 0.92, pitch: 0.7, tint: [0.62, 0.74, 0.66], choices: { walk: 1.0, chase: 1.8, sight: 16, memory: 9, reach: 1.2 } },
+  // Disse kommer i arenaen og på romskipet.
+  kriger: { health: 3, size: 1.12, head: 0.95, pitch: 0.85, tint: [0.85, 0.42, 0.36], choices: { walk: 1.5, chase: 2.3, reach: 1.1 } },
+  kjempe: { health: 6, size: 1.75, head: 0.8, pitch: 0.5, tint: [0.42, 0.50, 0.62], choices: { walk: 1.2, chase: 1.7, sight: 20, memory: 12, reach: 1.6 } },
 };
 const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
 const DEEP = 2.3;  // så langt ned i bakken det ligger om dagen, i meter
@@ -21,17 +25,79 @@ const turn = new THREE.Quaternion();
 const axis = new THREE.Vector3();
 
 export class Monster {
-  constructor(file, light, bane, sound, context, { kind = 'vanlig', home = null, unmarked = false } = {}) {
-    this.kind = KINDS[kind] ?? KINDS.vanlig;
-    this.figure = new Figure(file, light, { own: true, tint: this.kind.tint, wet: 1 });
+  constructor(file, light, bane, sound, context, { kind = 'vanlig', home = null, unmarked = false, danger = 0 } = {}) {
+    this.danger = danger;
+    this.figure = new Figure(file, light, { own: true, wet: 1 });
     this.root = this.figure.root;
-    this.hunter = new Hunter(bane, { ...CHOICES, ...this.kind.choices, unmarked }, home);
-    this.voice = new Voice(context, bane, sound, this.kind.pitch);
+    this.hunter = new Hunter(bane, { ...CHOICES, unmarked }, home);
+    this.voice = new Voice(context, bane, sound);
+    this.become(kind);
     this.figure.uniforms.uTorch.value = TORCH;
     this.foot = 0;
     this.sunk = 0; // 1 er nede i bakken, 0 er oppe
+    this.away = 0; // sekunder det holder seg nede etter at du har slått det
     this.time = Math.random() * 100;
+  }
+
+  // Blir et annet slag monster. Da slipper spillet å lage en ny figur midt i kampen.
+  become(kind) {
+    this.kind = KINDS[kind] ?? KINDS.vanlig;
+    this.voice.pitch = this.kind.pitch;
+    this.figure.tint(this.kind.tint);
+    this.health = this.kind.health;
+    this.harden(this.danger);
     this.shape();
+  }
+
+  // Jo farligere det er her, fra 0 til 1, jo fortere, våknere og mer utholdende er de.
+  harden(more) {
+    this.danger = more;
+    const c = Object.assign(this.hunter.choices, CHOICES, this.kind.choices, { unmarked: this.hunter.choices.unmarked });
+    c.walk *= 1 + 0.4 * more;
+    c.chase *= 1 + 0.3 * more;
+    c.sight *= 1 + 0.6 * more;
+    c.stamina *= 1 + 2 * more;
+    c.breath /= 1 + 2 * more;
+  }
+
+  // Et slag med sverdet. Svarer ja når det har fått nok.
+  strike(x, z, power) {
+    this.health -= 1 + power * 0.5;
+    this.hunter.knock(x, z, 1.4 + 0.5 * power);
+    this.hunter.stun = Math.max(this.hunter.stun, 0.7 + 0.15 * power);
+    this.shaking = true;
+    return this.health <= 0;
+  }
+
+  // Det synker ned i bakken og er borte en stund. Uten seconds blir det der til noen henter det opp igjen.
+  banish(seconds = Infinity) {
+    this.away = seconds;
+    this.hunter.stun = 0;
+    this.shaking = false;
+    this.hunter.state = 'lusker';
+    this.hunter.goal = null;
+  }
+
+  // Tilbake etter et slag. Der det er farlig, kommer det opp like ved deg, og det er tøffere enn sist.
+  comeBack(eye) {
+    if (this.danger < 0.5) {
+      this.restart(eye.x, eye.z);
+      this.sunk = 1;
+      return;
+    }
+    const kind = this.danger > 0.85 && Math.random() < 0.35 ? 'kjempe' : this.danger > 0.6 ? 'kriger' : 'vanlig';
+    this.rise(kind, this.hunter.near(eye, 4, 8) ?? this.hunter.lair);
+  }
+
+  // Kommer opp av bakken i denne ruta.
+  rise(kind, spot, hungry = false) {
+    this.become(kind);
+    Object.assign(this.hunter, { x: spot.x, z: spot.z, lair: { x: spot.x, z: spot.z }, state: 'lusker', goal: null, speed: 0, wait: 0, stun: 0, fear: 0, tired: 0, chased: 0, hungry });
+    this.hunter.y = this.hunter.depth();
+    this.away = 0;
+    this.sunk = 1;
+    this.root.visible = true;
+    this.show();
   }
 
   shape() {
@@ -42,6 +108,8 @@ export class Monster {
   restart(x, z, night = 1) {
     this.root.visible = this.hunter.hide(x, z);
     this.sunk = night < 0.5 ? 1 : 0;
+    this.away = 0;
+    this.health = this.kind.health;
     this.root.rotation.set(0, 0, 0);
     this.shape();
     this.figure.uniforms.uFront.value = 0;
@@ -59,7 +127,11 @@ export class Monster {
 
   // Om dagen ligger det nede i bakken. Når det blir natt, graver det seg opp. Svarer ja når det er oppe.
   dig(delta, night, eye, look) {
-    const down = night < 0.5;
+    if (this.away > 0) {
+      this.away -= delta;
+      if (this.away <= 0) this.comeBack(eye);
+    }
+    const down = night < 0.5 || this.away > 0;
     const before = this.sunk;
     this.sunk = THREE.MathUtils.clamp(this.sunk + (down ? delta : -delta) / DIG, 0, 1);
     if (this.sunk === 0) return true;
