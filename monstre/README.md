@@ -52,6 +52,14 @@ Bamsene tar aldri liv. Når det blir natt, sitter de stille og følger deg med b
 
 B, Y eller L skrur på lyset. Mens det er på, står alt stille, også spilleren. Hver gang det kommer på, står hvert monster én meter nærmere, målt langs veien det må gå. Avstanden heter `closer` i `jeger.js`.
 
+## Buen
+
+`game.gainBow()` gir buen med fire piler. I VR ligger den i venstre hånd, og strengen tas med avtrekkeren på høyre. På skjerm trekker du med høyre museknapp, og på prøvesiden gir B deg buen. Mens du har den, er sverdet og blasteren borte. Fart, siktehjelp og sprengning står øverst i `bue.js`.
+
+## Titanen
+
+Banen gir `figure.update` stedene føttene står. `peek` får den ned på huk, og `reach` strekker en hånd fram. `Taken` i `grep.js` er scenen der den tar deg. Kroppen er 8,6 meter bred når den går og 10 meter på huk, så velg steder med plass.
+
 ## Regler for jumpscarene
 
 - Det skal aldri blinke mer enn tre ganger i sekundet. Rommet blir mørkt og lyst igjen høyst to ganger i en hel jumpscare.
@@ -73,6 +81,7 @@ python3.13 lag_spiller.py <mappe>/spiller.blend
 python3.13 lag_aal.py <mappe>/aal.blend
 python3.13 lag_bamse.py <mappe>/bamse.blend
 python3.13 lag_vakt.py <mappe>/vakt.blend
+python3.13 lag_bue.py <mappe>/bue.blend
 python3.13 lag_titan.py <mappe>/titan.blend
 python3.13 lag_blekksprut.py <mappe>/blekksprut.blend
 python3.13 eksporter.py <mappe>/monster.blend ../figurer/monster.glb
