@@ -4,13 +4,15 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { FENCES, GRASS, LAMPS, PALMS, ROUTES, ground } from './oya.js';
 import { Throwing } from './kast.js';
-import { GUARDS, SEEN } from './lett.js';
+import { GUARDS, RUNES, SEEN } from './lett.js';
 import { beat } from './ror.js';
 import { Eye, Lamp, Watch } from './snik.js';
 import { Lightning } from './uvaer.js';
 import { loadGuards, outside } from './vakter.js';
 
 const LOOSE = [[29.5, 49], [35, 46.5], [21, 40.6], [34, 36.8], [46, 36.6], [25, 31.6], [47, 28.6], [30, 25], [41.5, 21.4]]; // kokosnøtter på bakken
+// Runesteinene porten mangler ligger ett sted i hvert av disse områdene, alltid nær en vakt eller et lys.
+const HOLDS = [[[19, 37], [46, 37.5], [38, 36.5]], [[47, 28], [22, 26.5], [39, 27]], [[24, 14.5], [40, 14.5], [46, 18]]];
 const EARS = 9;                        // så langt unna hører en vakt noe som faller
 
 const clamp = THREE.MathUtils.clamp;
@@ -26,7 +28,7 @@ export class Island {
     bane.eyes = () => game.head.y;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
-    this.hello = 'Stay out of the light.';
+    this.hello = `Find the ${RUNES} rune stones.\nStay out of the light.`;
     this.usual = game.me?.figure.light;
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
     this.bolts = new Lightning(this.group, game.sound);
@@ -34,6 +36,7 @@ export class Island {
     this.hidden = (head) => head.y - ground.at(head.x, head.z) < 1.05 && GRASS.some(([x, z, r]) => Math.hypot(head.x - x, head.z - z) < r);
     this.lamps = LAMPS.map((l) => new Lamp(this.group, ground.at, l));
     this.nuts();
+    this.runes();
     loadGuards().then((file) => {
       if (this.gone) return;
       this.guards = ROUTES.slice(0, GUARDS).map((route) => new Watch(file, game, bane, this.group, route, { ground: ground.at, hidden: this.hidden, pass }));
@@ -69,6 +72,25 @@ export class Island {
     });
   }
 
+  // Porten åpner seg først når alle steinene er funnet, så det hjelper ikke å løpe rett dit.
+  runes() {
+    this.got = 0;
+    for (const [i, spots] of HOLDS.slice(0, RUNES).entries()) {
+      const [x, z] = spots[Math.floor(Math.random() * spots.length)];
+      this.quest.addItem('rune', new THREE.Vector3(x, ground.at(x, z) + 0.5, z), i);
+    }
+  }
+
+  take() {
+    this.got++;
+    const left = RUNES - this.got;
+    this.game.say(left ? `${left} left` : 'The gate is open!', 4);
+  }
+
+  get found() { return this.got >= RUNES; }
+
+  get done() { return this.got / RUNES; }
+
   // Noe bråker. Vaktene i nærheten går dit og ser etter.
   noise(at, far = EARS) { if (!this.alarm) for (const g of this.guards) if (g.up && Math.hypot(g.x - at.x, g.z - at.z) < far) g.hear(at); }
 
@@ -83,7 +105,7 @@ export class Island {
 
   aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
 
-  get lines() { return this.alarm ? ['They saw', 'you! RUN'] : ['Sneak to', 'the portal']; }
+  get lines() { return this.alarm ? ['They saw', 'you! RUN'] : this.found ? ['The gate', 'is open'] : ['Rune stones', `${this.got} of ${RUNES}`]; }
 
   get mood() { return { tension: this.alarm ? 1 : 0.35 + 0.6 * this.level, hunted: this.alarm }; }
 
@@ -92,7 +114,7 @@ export class Island {
     const { head } = game;
     this.time += delta;
     this.bolts.update(delta, { every: 14, strong: 0.26, at: head, ahead: 0 });
-    if (!this.unlocked) { this.unlocked = true; game.unlock(); }
+    if (!this.unlocked && this.found) { this.unlocked = true; game.unlock(); }
     if (this.quest.late && !this.alarm) this.raise(); // tiden er ute, og alle leter etter deg
     this.watch(delta, head);
     throwing.update(delta);
@@ -183,6 +205,7 @@ export class Island {
 
   // Banen begynner på nytt, for eksempel etter et fall.
   reset() {
+    this.got = this.quest.items.filter((i) => i.kind === 'rune' && i.taken).length;
     this.throwing.drop();
     this.restart();
     this.unlocked = false; // portalen åpnes igjen med en gang

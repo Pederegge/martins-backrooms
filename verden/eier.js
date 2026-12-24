@@ -1,7 +1,7 @@
 // Datamaskinen i rommet bak speilet. Den har to knapper: navneskiltet over Martin, og å fly.
 import * as THREE from 'three';
 import { Buttons } from './knapper.js';
-import { DIM, ON, blank, piece, write } from './teknikk.js';
+import { DIM, LAMP, ON, blank, piece, write } from './teknikk.js';
 
 const LIGHT = [0.38, 0.44, 0.52];
 const TAG = 'chimps.owner';
@@ -61,8 +61,8 @@ export class OwnerComputer {
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.434), new THREE.MeshBasicMaterial({ map: this.map }));
     screen.position.set(0, 0.98, 0.367);
     g.add(screen);
-    this.buttons = new Buttons(game, ['#e0a24a', '#7dffb8'].map((colour, i) => {
-      const mesh = piece('kontroll', 'knapp', { colour, glow: 0.4, lit: 0, tint: 1, light: LIGHT });
+    this.buttons = new Buttons(game, [0, 1].map((i) => {
+      const mesh = piece('kontroll', 'knapp', { colour: LAMP, glow: 0.4, lit: 0, light: LIGHT });
       const { material } = mesh;
       const place = new THREE.Vector3(0.18 + i * 0.24, 0.67, 0.51);
       mesh.position.copy(place);
