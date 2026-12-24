@@ -336,6 +336,7 @@ export class City {
       if (this.switch.update(delta, game)) {
         this.open = true;
         world.gate.goal = 1;
+        game.sound.shine('stor', 16);
         game.sound.from('spak', [SWITCH.x, 1, SWITCH.z], { level: 1.8, reach: 5 });
         game.shudder(1, 220);
         this.titan.call(2.6);

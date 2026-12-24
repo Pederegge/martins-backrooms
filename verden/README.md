@@ -59,7 +59,7 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og
 - `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
 - `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
 - `partitur.js`: musikken. På kartene i spillet er den hjertet i `puls.js`. Rom fra rombyggeren har musikken som er valgt der.
-- `puls.js`: hjertet. Tempoet går i fire trinn, fra 77 slag i hvile til 108 i jakt, og hvert trinn har sine egne instrumenter. Når det er 60 sekunder igjen på klokka (`left` i `mood()`), går den for fullt på 120 slag, på alle kart, også i havet. Lobbyen har en roligere utgave. Lydene ligger i `lyd/puls/`.
+- `puls.js`: hjertet. Musikken er stille eller lav det meste av tiden og skinner i korte høydepunkter, mens resten av lyden viker. Et nytt høydepunkt lages med `game.sound.shine(kind, sekunder)`, der kind er `rolig`, `jakt` eller `stor`. Tempoet går i fire trinn, fra 77 slag i hvile til 108 i jakt, og hvert trinn har sine egne instrumenter. Når det er 60 sekunder igjen på klokka (`left` i `mood()`), går den for fullt på 120 slag, på alle kart, også i havet. Lobbyen har en roligere utgave. Lydene ligger i `lyd/puls/`.
 
   Instrumentene er fra VSCO 2 CE, VCSL og Karoryfer (CC0). Fiolinen er klipp av innspillinger med John Garner, MinJi Kim og Ko Donghwi (Team DR) fra [Bach Violin Dataset](https://github.com/salu133445/bach-violin-dataset), brukt med lisensen [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). De er klippet, stemt og lagt i et felles rom. Navnene må bli stående i rulleteksten.
 - `verktoy/kart.mjs`: lager romskipet, bum-kartet og arenaen, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.
