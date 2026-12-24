@@ -722,7 +722,7 @@ export class HuntGame extends Game {
     const speed = this.skills.active('fart') ? 1.7 : 1;
     this.arms.boost = speed;
     this.big += ((this.skills.active('armer') ? 2.1 : 1) - this.big) * Math.min(1, delta * 6);
-    this.me.root.visible = !this.skills.active('usynlig') && (trip?.kind !== 'slutt' || Boolean(this.inVR && this.quest.finale?.hands));
+    this.me.root.visible = !this.skills.active('usynlig') && (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands));
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, inVR: this.inVR, hands, big: this.big });
     this.wearBracelet(delta, hands);
     this.showPanel(hands);

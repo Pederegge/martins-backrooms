@@ -210,7 +210,13 @@ export class Finale extends Film {
     if (busy && this.clock - (this.rang ?? -9) > 7) { this.rang = this.clock; game.sound.once('alarm'); }
     if (this.enemy) {
       this.enemy.update(delta, busy ? Math.min(1, 0.15 + this.done / this.steps.length + this.idle * 0.012) : 0.1, game.head);
-      if (part === 'tunnel' && time > 0.9) { this.enemy.stop(); this.enemy.glass.mesh.visible = false; this.enemy = null; // det ytterste glasset blåser av game.sound.once('hyper'); }
+      // I fart mister det taket, og det ytterste glasset blåser av.
+      if (part === 'tunnel' && time > 0.9) {
+        this.enemy.stop();
+        this.enemy.glass.mesh.visible = false;
+        this.enemy = null;
+        game.sound.once('hyper');
+      }
     }
     const outside = part === 'inn' || busy ? 0 : part === 'tunnel' ? smooth(time, 2, 4) : 1;
     const warp = part === 'hyper' ? smooth(time, 0.2, 2.6) * (1 - smooth(time, HYPER - 0.9, HYPER)) : 0;

@@ -787,7 +787,45 @@ def hjerte():
     save('hjerte', room(out, .5, .08, 700), False, .8)
 
 
-ALL = (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
+def jungel(seconds=28):
+    """Dag i jungelen: fugler nær og langt borte, innsekter og litt vind i bladene."""
+    n = int(seconds * RATE)
+    s = np.arange(n) / RATE
+    leaves = band(noise(n), 900, 4200)
+    out = .22 * leaves / leaves.std() * slow(n, 5, .2, 1) * slow(n, 3, .5, 1)
+    for f, rate, gain in [(5200, 31, .07), (6100, 24, .05), (4300, 13, .05)]:
+        out += gain * np.sin(2 * np.pi * whole(f, seconds) * s) * np.clip(np.sin(2 * np.pi * whole(rate, seconds) * s), 0, 1) * slow(n, 4, 0, 1)
+    def call(at, notes, length, gap, gain):
+        for i, (a, b) in enumerate(notes):
+            k = times(length)
+            f = a + (b - a) * k / length + 40 * np.sin(2 * np.pi * 26 * k)
+            add(out, at + i * gap, gain * np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.sin(np.pi * k / length) ** 1.2)
+    for at in (1.2, 9.6, 20.1):
+        call(at, [(2100, 2900), (2900, 2300), (2300, 3100)], .16, .2, .55)
+    for at in (4.5, 5.6, 16.2, 17.3, 18.4):
+        call(at, [(1250, 1650)], .42, .5, .4)
+    for at in (7.4, 13.2, 24.6):
+        call(at, [(3600, 3300)] * 7, .06, .09, .3)
+    # Aper som roper langt borte: hu, hu, hu, og høyere mot slutten.
+    for at in (11, 22):
+        call(at, [(330 + 26 * i, 430 + 40 * i) for i in range(7)], .24, .34 - .0, .5)
+    save('musikk-jungel', room(out, 1.8, .35, 5200), True, .55, 96)
+
+
+def sag(seconds=4.6):
+    """En motor som starter, får noe å gjøre, og stopper."""
+    s = times(seconds)
+    speed = np.interp(s, [0, .7, 1.1, 3.7, 4.1, seconds], [.25, 1, .8, .74, 1, .1])
+    phase = 2 * np.pi * np.cumsum(410 * speed) / RATE
+    whine = sum(np.sin(phase * h + .4 * np.sin(phase * .5)) / h for h in (1, 2, 3, 5, 7))
+    load_ = np.interp(s, [0, .9, 1.15, 3.6, 3.9, seconds], [0, 0, 1, 1, 0, 0])
+    grit = band(noise(len(s)), 1400, 6500)
+    grit = grit / grit.std() * (.6 + .4 * np.sin(phase * .25))
+    env = np.interp(s, [0, .3, 3.9, seconds], [0, 1, .9, 0])
+    save('sag', room((.55 * whine + .5 * load_ * grit) * env, 1.6, .35, 5200), False, .62)
+
+
+ALL = (jungel, sag, morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
        torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler, hjerte)
 # Skriv navn etter mappen for å lage bare noen av dem.
 for make in ALL:

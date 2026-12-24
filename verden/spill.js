@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CELL, LAMP_COLOURS, LOBBY, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
-import { AFLOAT, Arms, groundOf, nose, stopAt, stretch } from './armer.js';
+import { AFLOAT, Arms, groundOf, nose, stopAt, stretch, trunkAt } from './armer.js';
 import { Water } from './vann.js';
 import { Quest } from './oppdrag.js';
 import { Passage } from './portaler.js';
@@ -22,6 +22,7 @@ const CALM = 400;              // millisekunder mellom hvert lysskifte, så knap
 // Sekunder til det er helt dekket, til det begynner å åpne seg, og til du er framme.
 const DARKNESS = [0.3, 0.4, 0.8];
 const TUNNEL = [0.45, 1.6, 2.3];
+const CLIMB = 1.5;            // farten opp en stamme på skjerm
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 
 // Et svart slør foran øynene, til portaler og hull. Teksten vises bare når det er helt mørkt.
@@ -383,7 +384,7 @@ export class Game {
       const direction = h.direction.clone().transformDirection(this.body.matrixWorld);
       const palm = h.position.clone().addScaledVector(h.direction, PALM);
       const position = stretch(palm, this.camera.position).applyMatrix4(this.body.matrixWorld);
-      if (this.trip?.kind !== 'slutt') stopAt(this.bane, this.head, position); // nødpoden er utenfor kartet
+      if (this.trip?.kind !== 'slutt' || this.trip.free) stopAt(this.bane, this.head, position); // nødpoden er utenfor kartet
       position.addScaledVector(direction, -PALM);
       out[side] = { position, direction, up: h.up?.clone().transformDirection(this.body.matrixWorld) };
     }
@@ -679,7 +680,9 @@ export class Game {
       fast = down('ShiftLeft', 'ShiftRight');
     }
 
-    if (this.trip) {
+    // I jungelen i starten styrer du selv, selv om det er en film.
+    const free = Boolean(this.trip?.free);
+    if (this.trip && !free) {
       move.set(0, 0);
       if (!this.light) this.playTrip(delta);
       if (this.trip?.kind === 'slutt') { // du sitter i nødpoden
@@ -696,7 +699,7 @@ export class Game {
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
     this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
-    const still = this.light || this.trip || this.stuck;
+    const still = this.light || (this.trip && !free) || this.stuck;
     const heading = Math.atan2(-this.forward.x, -this.forward.z);
     const wading = this.bane.waterAt(Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL));
     const swimming = wading > 1;
@@ -744,7 +747,7 @@ export class Game {
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
     if (!still) {
       this.water.feel(delta, this);
-      this.lookForTrips(fixed.x, fixed.z);
+      if (!free) this.lookForTrips(fixed.x, fixed.z);
     }
   }
 
@@ -753,7 +756,10 @@ export class Game {
     const bottom = this.baseAt(at.x, at.z);
     const slow = Math.min(1, delta * 12);
     if (!this.inVR) {
+      // Hold V inntil en stamme for å klatre.
+      const trunk = !swimming && this.keys.has('KeyV') && trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5);
       if (swimming) this.float(delta, at, bottom);
+      else if (trunk && !trunk.log) this.low += CLIMB * delta;
       else this.low += (bottom - this.low) * Math.min(1, delta * 7);
       // På skjerm dukker du med C og hopper med V. I brillene gjør du det selv.
       this.hop = this.keys.has('KeyV') && !this.hop ? 0.75 : Math.max(0, (this.hop ?? 0) - delta);
@@ -836,6 +842,8 @@ export class Game {
           if (!h && step(i, j) !== step(i, j - 1)) push(i * CELL, j * CELL, (i + 1) * CELL, j * CELL, sides);
         }
       }
+      // Stammer stopper deg til du er oppe over kanten.
+      for (const t of this.bane.trunks ?? []) if (!this.bane.above?.(t)) push(t.x, t.z, t.x, t.z, t.r + BODY);
       for (const t of this.bane.things) {
         // Bordet i lobbyen er to meter langt, med en krakk på hver side.
         if (t.type === 'base' && this.bane.floorAt(t.x, t.y) === LOBBY) push((t.x + 0.5) * CELL - 0.3, (t.y + 0.5) * CELL, (t.x + 0.5) * CELL + 0.3, (t.y + 0.5) * CELL, BODY + 0.75);
