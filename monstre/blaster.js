@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { HEIGHT } from '../verden/bane.js';
 import { loadFigure } from './figur.js';
+import { fistAt } from './kropp.js';
 import { MIRROR } from './klinge.js';
 
 const AGAIN = 0.36;      // sekunder mellom skuddene. Tettere blir det mer enn tre glimt i sekundet
@@ -16,6 +17,7 @@ const FAST = 21;         // farten på kulene dine, i meter i sekundet
 const HEAVY = 15;        // og på den store
 const SLOW = 3.4;        // og på dem som kommer mot deg
 const FAR = 40;
+const LEAN = 0.3;        // så mye heller grepet, i radianer
 const MANY = 10;         // så mange kuler kan være i lufta
 export const BLAST = 2.2; // så langt ut den store kulen når når den sprenges
 
@@ -439,8 +441,13 @@ export class Blaster {
     if (!root.visible) return;
     const kick = this.kick * this.kick;
     if (hand) {
-      root.position.copy(hand.position).addScaledVector(hand.direction, -0.10 * kick);
       const up = hand.up ?? THREE.Object3D.DEFAULT_UP;
+      // Neven ligger rundt pistolgrepet, som heller litt bakover.
+      hand.thumb = up.clone().multiplyScalar(Math.cos(LEAN)).addScaledVector(hand.direction, Math.sin(LEAN));
+      hand.fingers = hand.direction.clone().multiplyScalar(Math.cos(LEAN)).addScaledVector(up, -Math.sin(LEAN));
+      hand.hold = 0.92;
+      hand.position.addScaledVector(hand.direction, -0.10 * kick);
+      fistAt('L', hand, hand.fingers, hand.thumb, big, root.position).addScaledVector(up, 0.042 * big).addScaledVector(hand.direction, 0.028 * big);
       root.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(a.set(0, 0, 0), hand.direction, up));
     } else {
       root.position.set(-0.23, -0.27, -0.46 + 0.17 * kick).applyMatrix4(camera.matrixWorld);

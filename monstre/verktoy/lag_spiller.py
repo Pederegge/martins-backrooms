@@ -330,7 +330,15 @@ def body_weights(p):
         a, b, c = NAMES[kind]
         out[f'{a}.{side}'] = w * (1 - lower)
         out[f'{b}.{side}'] = w * lower * (1 - last)
-        out[f'{c}.{side}'] = w * last
+        z = p[:, 2] - line[2][2]
+        lines = fingers(side)
+        far = [np.min([ball(p, q, (0.001,) * 3) for q in points], 0) for points in ([np.linspace(l[i], l[i + 1], 7)[j] for l in lines[:4] for i in range(3) for j in range(7)], [np.linspace(lines[4][i], lines[4][i + 1], 7)[j] for i in range(2) for j in range(7)])]
+        thumb = smooth(-0.004, 0.004, far[0] - far[1]) * smooth(-0.022, -0.040, z)
+        bent, tip = smooth(-0.056, -0.078, z) * (1 - thumb), smooth(-0.096, -0.116, z)
+        out[f'{c}.{side}'] = w * last * (1 - thumb - bent)
+        out[f'Fingre.{side}'] = w * last * bent * (1 - tip)
+        out[f'Tupper.{side}'] = w * last * bent * tip
+        out[f'Tommel.{side}'] = w * last * thumb
         used += w
     w = smooth(-0.03, 0.03, base - tail(p)) * (1 - np.clip(used, 0, 1))
     t = f.along(p, TAIL)
@@ -445,6 +453,12 @@ def skeleton():
         bone(f'{n1}.{side}', a, b, 'Bryst' if kind == 'Arm' else 'Hofte')
         bone(f'{n2}.{side}', b, c, f'{n1}.{side}')
         bone(f'{n3}.{side}', c, (c[0] + m * 0.03, c[1], c[2] - 0.1) if kind == 'Arm' else (c[0], c[1] - 0.13, 0.03), f'{n2}.{side}')
+        # Fingrene og tommelen, så hånden kan lukke seg rundt sverdet og blasteren.
+        lines = fingers(side)
+        k1, k2, k3 = (np.mean([line[i] for line in lines[:4]], 0) for i in (0, 1, 3))
+        bone(f'Fingre.{side}', k1, k2, f'{n3}.{side}')
+        bone(f'Tupper.{side}', k2, k3, f'Fingre.{side}')
+        bone(f'Tommel.{side}', lines[4][0], lines[4][2], f'{n3}.{side}')
     for side, (a, b, c) in LEGS.items():
         bone(f'Lår.{side}', a, b, 'Hofte')
         bone(f'Legg.{side}', b, c, f'Lår.{side}')

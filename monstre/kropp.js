@@ -52,6 +52,31 @@ export function bendArm(bones, side, hand, facing, big = 1) {
   aim(palm, hand.direction);
 }
 
+// Midten av neven, målt fra håndleddet: så langt ut langs fingrene og så langt inn i håndflaten, i meter.
+const [ALONG, INTO] = [0.072, 0.026];
+// Hvor mye fingrene, tuppene og tommelen bøyes når hånden er helt lukket, i radianer.
+const CURL = { Fingre: 1.45, Tupper: 1.75, Tommel: 0.75 };
+const LOOSE = 0.22;   // og så lukket er en hånd som ikke holder noe
+const TWIST = 0.55;   // så mye av vridningen i håndleddet tar underarmen
+
+// Retningen inn i håndflaten når fingers er dit fingrene peker, og thumb dit tommelen peker.
+const inward = (side, fingers, thumb, out) => (side === 'R' ? out.crossVectors(thumb, fingers) : out.crossVectors(fingers, thumb));
+
+// Flytter punktet fra håndleddet til midten av neven. Det er der et skaft skal ligge.
+export function fistAt(side, hand, fingers, thumb, big, out) {
+  inward(side, fingers, thumb, out);
+  return out.multiplyScalar(INTO * big).addScaledVector(fingers, ALONG * big).add(hand.position);
+}
+
+const [frame, turned] = [new THREE.Matrix4(), new THREE.Matrix4()];
+const basis = (fingers, thumb, out) => out.setFromRotationMatrix(turned.makeBasis(e.crossVectors(thumb, fingers).normalize(), a.crossVectors(fingers, e).normalize(), b.copy(fingers).normalize()));
+
+function setWorld(bone, turn) {
+  bone.parent.getWorldQuaternion(q);
+  bone.quaternion.copy(q.invert().multiply(turn));
+  bone.updateWorldMatrix(false, true);
+}
+
 export class PlayerBody {
   constructor(file, light) {
     this.figure = new Figure(file, light);
@@ -59,9 +84,39 @@ export class PlayerBody {
     for (const m of this.figure.meshes) if (m.name.startsWith(HIDDEN)) m.visible = false;
     this.root.updateWorldMatrix(true, true);
     this.height = this.figure.bones.Øyne.getWorldPosition(a).y; // knokkelen Øyne sitter i øyehøyde
+    this.learnHands();
     this.legs = false;
     this.strokes = new Strokes();
     this.reset();
+  }
+
+  // Husker hvordan hendene og fingrene står i Blender. Der peker fingrene ned og tommelen fram.
+  learnHands() {
+    const [rest, at] = [{}, {}];
+    for (const { skeleton } of this.figure.meshes) {
+      skeleton?.bones.forEach((bone, i) => {
+        if (rest[bone.name]) return;
+        rest[bone.name] = new THREE.Quaternion().setFromRotationMatrix(frame.copy(skeleton.boneInverses[i]).invert());
+        at[bone.name] = new THREE.Vector3().setFromMatrixPosition(frame);
+      });
+    }
+    const home = (way) => basis(way, new THREE.Vector3(0, 0, 1), new THREE.Quaternion()).invert();
+    this.rest = {};
+    this.curls = { L: [], R: [] };
+    this.closed = { L: LOOSE, R: LOOSE };
+    for (const side of ['L', 'R']) {
+      if (!rest[`Hånd${side}`]) continue;
+      this.rest[`Underarm${side}`] = home(at[`Hånd${side}`].clone().sub(at[`Underarm${side}`]).normalize()).multiply(rest[`Underarm${side}`]);
+      this.rest[`Hånd${side}`] = home(new THREE.Vector3(0, -1, 0)).multiply(rest[`Hånd${side}`]);
+      for (const [name, angle] of Object.entries(CURL)) {
+        const bone = this.figure.bones[name + side];
+        if (!bone) continue;
+        const above = rest[bone.parent.name].clone().invert();
+        // Fingrene bøyes rundt tommelens retning. Tommelen legger seg over dem.
+        const axis = new THREE.Vector3(0, name === 'Tommel' ? -1 : 0, name === 'Tommel' ? 0.35 : 1).normalize().multiplyScalar(side === 'R' ? 1 : -1).applyQuaternion(above);
+        this.curls[side].push({ bone, angle, axis, home: above.multiply(rest[bone.name]) });
+      }
+    }
   }
 
   // Med bein er det slik apen var før romvesenene tok ham. Uten er det to stubber med bandasje.
@@ -153,7 +208,32 @@ export class PlayerBody {
     return { from: lower.getWorldPosition(new THREE.Vector3()), to: palm.getWorldPosition(new THREE.Vector3()), size: lower.getWorldScale(e).x };
   }
 
-  reach(side, hand, big) { bendArm(this.figure.bones, side, hand, this.turn, big); }
+  // Armen når fram til kontrolleren, og hånden vrir seg med håndleddet ditt. hand.fingers og hand.thumb er satt når den holder noe.
+  reach(side, hand, big) {
+    const { bones } = this.figure;
+    const palm = bones[`Hånd${side}`];
+    if (palm) palm.scale.setScalar(1);
+    bendArm(bones, side, hand, this.turn, big);
+    if (!palm) return;
+    const lower = bones[`Underarm${side}`];
+    palm.scale.setScalar(big / lower.getWorldScale(e).x); // en strukket arm skal ikke gi større hender
+    if (!hand.up) return;
+    const [fingers, thumb] = [hand.fingers ?? hand.direction, hand.thumb ?? hand.up];
+    // Underarmen tar en del av vridningen. I ro peker tommelen bort fra albuen.
+    const along = palm.getWorldPosition(new THREE.Vector3()).sub(lower.getWorldPosition(c)).normalize();
+    const away = bones[`Overarm${side}`].getWorldPosition(d).sub(c).negate();
+    away.addScaledVector(along, -away.dot(along)).negate();
+    const want = thumb.clone().addScaledVector(along, -thumb.dot(along));
+    if (away.lengthSq() > 1e-4 && want.lengthSq() > 1e-3) {
+      away.normalize();
+      const twist = Math.atan2(e.crossVectors(away, want).dot(along), away.dot(want));
+      setWorld(lower, basis(along, away.applyAxisAngle(along, twist * TWIST), r).multiply(this.rest[`Underarm${side}`]));
+    }
+    setWorld(palm, basis(fingers, thumb, r).multiply(this.rest[`Hånd${side}`]));
+    this.closed[side] += ((hand.hold ?? LOOSE) - this.closed[side]) * 0.25;
+    for (const { bone, angle, axis, home } of this.curls[side]) bone.quaternion.setFromAxisAngle(axis, angle * this.closed[side]).multiply(home);
+    palm.updateWorldMatrix(false, true);
+  }
 
   dispose() { this.figure.dispose(); }
 }
