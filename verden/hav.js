@@ -2,6 +2,7 @@
 // bobler du kan puste i, og lufta du har igjen.
 import * as THREE from 'three';
 import { CELL, SEA, SIZE } from './bane.js';
+import { BAD, DIM, cells, write } from './teknikk.js';
 import * as look from './flater.js';
 import { beacon, glowOf } from './dypet.js';
 
@@ -309,17 +310,15 @@ export class Dive {
 
   // Lufta og perlene på håndleddet.
   draw(pen) {
-    pen.font = '700 34px ui-rounded, system-ui, sans-serif';
-    pen.fillStyle = this.air < SHORT ? '#ff7a5c' : '#8fe8ff';
-    pen.fillText('AIR', 48, 36);
-    pen.strokeStyle = pen.fillStyle;
-    pen.strokeRect(88, 20, 146, 30);
-    pen.fillRect(93, 25, 136 * this.part, 20);
+    const colour = this.air < SHORT ? BAD : '#8fe8ff';
+    write(pen, 'AIR', 28, 72, 46, colour, { weight: 700 });
+    cells(pen, 138, 46, 352, 52, 14, Math.ceil(14 * this.part), colour, '#17323a');
+    write(pen, 'PEARLS', 28, 184, 34, DIM, { weight: 700 });
     for (let i = 0; i < PEARLS; i++) {
       pen.beginPath();
-      pen.arc(80 + i * 48, 92, 16, 0, Math.PI * 2);
-      pen.strokeStyle = '#e8f4ff';
-      pen.fillStyle = '#e8f4ff';
+      pen.arc(226 + i * 92, 184, 30, 0, Math.PI * 2);
+      pen.lineWidth = 4;
+      pen.strokeStyle = pen.fillStyle = '#e8f4ff';
       if (i < this.found.size) pen.fill();
       pen.stroke();
     }

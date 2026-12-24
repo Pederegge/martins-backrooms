@@ -241,7 +241,7 @@ def stick(kit, sign, high, at, turn=(0, 0, 0), wide=None):
 
 # --- Malingen ---
 
-def metal(chips=1.0, bevel=.003, dirt=.25, grain=1.0):
+def metal(chips=1.0, bevel=.003, dirt=.25, grain=1.0, nicks=1.0):
     """Én blanding for alt: farge fra flatene, bart metall på kantene, riper, og skitt i krokene."""
     m = bpy.data.materials.new('metall')
     m.use_nodes = True
@@ -284,7 +284,7 @@ def metal(chips=1.0, bevel=.003, dirt=.25, grain=1.0):
     big, small, patch = noise(6), noise(55), noise(2.2)
     # Kanter som har mistet malingen, hakk her og der, og lange riper.
     edge = math_('MULTIPLY', ramp(math_('ADD', bend, math_('MULTIPLY', math_('SUBTRACT', small, .5), .55)), .06, .16), near)
-    nick = math_('MULTIPLY', ramp(small, .63, .66), ramp(big, .52, .6))
+    nick = math_('MULTIPLY', ramp(small, .63, .66), math_('MULTIPLY', ramp(big, .52, .6), nicks))
     line = math_('MAXIMUM', ramp(noise(9, (1, 22, 22), 2), .69, .72), ramp(noise(9, (24, 1.5, 24), 2), .70, .73))
     line = math_('MULTIPLY', line, ramp(patch, .45, .6))
     bare = math_('MINIMUM', math_('MULTIPLY', math_('ADD', math_('ADD', edge, nick), math_('MULTIPLY', line, .5)), math_('MULTIPLY', kind[2], chips)), 1.0)

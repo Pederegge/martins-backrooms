@@ -1,9 +1,9 @@
 // Datamaskinen i rommet bak speilet. Den har to knapper: navneskiltet over Martin, og å fly.
 import * as THREE from 'three';
-import * as look from './flater.js';
 import { Buttons } from './knapper.js';
+import { DIM, ON, blank, piece, write } from './teknikk.js';
 
-const RED = [0.55, 0.2, 0.16];
+const LIGHT = [0.38, 0.44, 0.52];
 const TAG = 'chimps.owner';
 const ABOVE = 0.42;   // så høyt over øynene henger skiltet
 
@@ -51,21 +51,9 @@ export class NameTag {
 
 export class OwnerComputer {
   // g er stedet ved veggen: x bortover veggen, y opp og z ut i rommet.
-  constructor(game, g, box) {
+  constructor(game, g) {
     this.game = game;
-    const metal = look.prop('#5a5f62', { light: RED, shine: 0.7 });
-    const dark = look.prop('#1c2023', { light: RED, shine: 0.6 });
-    // Pulten, skapet under, den tykke skjermen og et tastatur med slitte taster.
-    box(metal, [1.2, 0.05, 0.62], [0, 0.6, 0.34]);
-    box(dark, [0.34, 0.57, 0.5], [-0.4, 0.29, 0.3]);
-    for (const y of [0.16, 0.34, 0.5]) box(metal, [0.28, 0.13, 0.02], [-0.4, y, 0.56]);
-    for (const x of [0.2, 0.55]) box(dark, [0.05, 0.57, 0.5], [x, 0.29, 0.3]);
-    box(metal, [0.74, 0.56, 0.3], [0, 0.98, 0.19]);
-    box(dark, [0.68, 0.5, 0.04], [0, 0.98, 0.345]);
-    box(dark, [0.3, 0.08, 0.24], [0, 0.66, 0.2]);
-    box(dark, [0.46, 0.025, 0.15], [-0.28, 0.638, 0.52]);
-    for (let i = 0; i < 44; i++) box(metal, [0.03, 0.014, 0.024], [-0.478 + (i % 11) * 0.0395, 0.656, 0.467 + Math.floor(i / 11) * 0.034]);
-    box(dark, [0.5, 0.03, 0.19], [0.3, 0.64, 0.51]);
+    g.add(piece('kontroll', 'datamaskin', { light: LIGHT }));
     const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 448 });
     this.pen = canvas.getContext('2d');
     this.map = new THREE.CanvasTexture(canvas);
@@ -73,10 +61,10 @@ export class OwnerComputer {
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.434), new THREE.MeshBasicMaterial({ map: this.map }));
     screen.position.set(0, 0.98, 0.367);
     g.add(screen);
-    this.buttons = new Buttons(game, ['#ffb23a', '#3aa0ff'].map((colour, i) => {
-      const material = look.prop(colour, { glow: 0.4, light: RED, shine: 1 });
-      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.054, 0.045, 22), material);
-      const place = new THREE.Vector3(0.18 + i * 0.24, 0.672, 0.51);
+    this.buttons = new Buttons(game, ['#e0a24a', '#7dffb8'].map((colour, i) => {
+      const mesh = piece('kontroll', 'knapp', { colour, glow: 0.4, lit: 0, tint: 1, light: LIGHT });
+      const { material } = mesh;
+      const place = new THREE.Vector3(0.18 + i * 0.24, 0.67, 0.51);
       mesh.position.copy(place);
       g.add(mesh);
       return { mesh, material, place, down: 0 };
@@ -88,34 +76,25 @@ export class OwnerComputer {
 
   draw() {
     const { pen } = this;
-    pen.fillStyle = '#031008';
-    pen.fillRect(0, 0, 640, 448);
-    pen.textBaseline = 'middle';
-    pen.fillStyle = '#5dff9c';
-    pen.font = '700 40px ui-monospace, "Droid Sans Mono", monospace';
-    pen.fillText('STAFF ONLY', 34, 48);
-    pen.fillRect(30, 80, 580, 4);
+    blank(pen, 640, 448);
+    write(pen, 'STAFF ONLY', 34, 48, 36, ON, { weight: 700 });
+    write(pen, 'T-04', 606, 48, 26, DIM, { align: 'right' });
+    pen.fillStyle = DIM;
+    pen.fillRect(34, 80, 572, 2);
     ['NAME TAG', 'FLY'].forEach((name, i) => {
-      const y = 158 + i * 118;
+      const y = 158 + i * 112;
       const on = this.state[i];
-      pen.globalAlpha = 0.14;
-      pen.fillStyle = ['#ffb23a', '#3aa0ff'][i];
-      pen.fillRect(30, y - 48, 580, 96);
-      pen.globalAlpha = 1;
-      pen.beginPath();
-      pen.arc(78, y, 24, 0, 7);
-      pen.fill();
-      pen.fillStyle = '#d9ffe8';
-      pen.font = '700 50px ui-monospace, "Droid Sans Mono", monospace';
-      pen.fillText(name, 126, y + 2);
-      pen.fillStyle = on ? '#5dff9c' : '#6b7d72';
-      pen.textAlign = 'right';
-      pen.fillText(on ? 'ON' : 'OFF', 588, y + 2);
-      pen.textAlign = 'left';
+      pen.strokeStyle = on ? ON : DIM;
+      pen.lineWidth = 2;
+      pen.strokeRect(34, y - 44, 572, 88);
+      write(pen, `${i + 1}`, 60, y + 2, 30, DIM);
+      write(pen, name, 104, y + 2, 46, ON, { weight: 700 });
+      pen.fillStyle = on ? ON : '#0d1a14';
+      pen.fillRect(478, y - 28, 108, 56);
+      write(pen, on ? 'ON' : 'OFF', 532, y + 2, 36, on ? '#030605' : '#6b7d72', { align: 'center', weight: 700 });
     });
-    pen.fillStyle = '#5dff9c';
-    pen.font = '600 30px ui-monospace, "Droid Sans Mono", monospace';
-    pen.fillText('USER: MARTIN', 34, 404);
+    write(pen, 'USER: MARTIN', 34, 392, 28);
+    write(pen, 'ACCESS: OWNER', 606, 392, 28, DIM, { align: 'right' });
     this.map.needsUpdate = true;
   }
 
