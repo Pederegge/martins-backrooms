@@ -1,11 +1,12 @@
 // Gjør et kart om til en verden i 3D.
 import * as THREE from 'three';
-import { SIZE, CELL, HEIGHT, HOLE, GRASS, HOUSE, SAND, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
+import { SIZE, CELL, HEIGHT, HOLE, GRASS, HOUSE, SAND, SHIP, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
 import { Light, lampGroup, FIRE } from './lys.js';
 import * as look from './flater.js';
 import { buildOutdoors } from './ute.js';
 import { DayAndNight } from './dogn.js';
 import { Arena, crowd } from './arena.js';
+import { buildShip, holo, tank } from './skip.js';
 import { Watchers } from './romvesen.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
@@ -25,7 +26,7 @@ const LOOKS = [
   { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', wallSize: [2, 2], floorSize: 2 },
   { wall: './bilder/betong-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4 },
   { wall: './bilder/metall-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.7 },
-  { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.5, bright: 1.5, lit: 0.9 },
+  { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.35, bright: 2.1, lit: 1.5 },
   { wall: './bilder/hus-utside.webp', floor: './bilder/gress.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, HEIGHT], floorSize: 2.6, dirt: 0.7, bright: 1.3 },
   { wall: './bilder/hus-inne.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.6 },
   { wall: './bilder/stein-vegg.webp', floor: './bilder/sand.webp', wallSize: [2.7, 2.7], floorSize: 3.2, dirt: 0.5 },
@@ -47,12 +48,12 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), mist: look.mist(), portal: look.portal(), tufts: look.tufts(), flowers: look.flowers(), crowd: crowd() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), mist: look.mist(), portal: look.portal(), tufts: look.tufts(), flowers: look.flowers(), crowd: crowd(), tank: tank(), holo: holo() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
       const outdoors = i === GRASS;
       set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit, outdoors, paint: outdoors && 1 });
-      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, outdoors });
+      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, outdoors, lit: style.lit });
       if (style.roof) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: outdoors ? 1.4 : 1, outdoors, paint: outdoors && 2 });
     }));
     return set;
@@ -440,6 +441,7 @@ export async function buildWorld(bane, renderer) {
     }
   }
   if (bane.floor.includes(GRASS)) group.add(...buildOutdoors(parts, bane, set));
+  if (bane.floor.includes(SHIP)) group.add(...buildShip(parts, bane, set));
   if (arena) group.add(...arena.build(parts, set, flames));
   group.add(...parts.meshes(set), ...buildLamps(bane, set));
   if (flames.length) group.add(look.billboards(flames, set.flame), look.billboards(sparks, set.embers));

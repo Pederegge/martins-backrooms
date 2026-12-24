@@ -61,6 +61,8 @@ export const THINGS = [
   'pod',    // nødpoden
   'sverd',     // sverdet som står i vannet på arenaen
   'sverddel',  // en del som gjør sverdet sterkere
+  'tank',      // en tank med noe levende i
+  'hologram',
   'romvesen',  // et sted der et kjempestort romvesen lener seg inn
 ];
 

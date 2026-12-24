@@ -36,6 +36,7 @@ Rekkefølgen er Martins kart, bum-kartet, arenaen, romskipet og nødpoden.
 - `flukt.js`: turen hjem. Fire knapper i rekkefølge starter poden, så kommer hangaren, galaksen, hyperfart og rulleteksten. Teksten og tidene står øverst i fila.
 - `kamp.js`: bølgene i arenaen. Hvor mange fiender og hva slags står øverst i fila.
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.
+- `skip.js`: ribbene, tankene og hologrammene i romskipet, og nødpoden slik den ser ut utenfra.
 - `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
 - `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
 - `partitur.js`: musikken. Den skifter tema etter kartet og blir mer intens når et monster er nær eller tiden er knapp.

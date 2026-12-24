@@ -81,7 +81,7 @@ const tools = (bane) => ({
   put('sverddel', 17, 3);
   put('pod', 2, 23);
   for (const [x, y] of [[13, 3], [22, 27], [16, 19]]) put('monster', x, y);
-  for (const [x, y, colour, mode] of [[4, 14, 'gronn', 'lyser'], [6, 17, 'hvit', 'flimrer'], [10, 15, 'gronn', 'flimrer'], [14, 13, 'hvit', 'flimrer'], [19, 18, 'gronn', 'lyser'], [17, 9, 'rod', 'flimrer'],
+  for (const [x, y, colour, mode] of [[4, 14, 'bla', 'lyser'], [6, 17, 'hvit', 'flimrer'], [10, 15, 'gronn', 'flimrer'], [14, 13, 'hvit', 'flimrer'], [19, 18, 'gronn', 'lyser'], [17, 9, 'rod', 'flimrer'],
     [12, 4, 'hvit', 'flimrer'], [17, 3, 'gronn', 'lyser'], [21, 2, 'rod', 'flimrer'], [23, 16, 'gronn', 'flimrer'], [27, 13, 'gronn', 'lyser'], [29, 18, 'hvit', 'flimrer'], [17, 23, 'rod', 'flimrer'],
     [13, 25, 'hvit', 'flimrer'], [16, 28, 'rod', 'flimrer'], [19, 25, 'gronn', 'lyser'], [23, 28, 'rod', 'flimrer'], [7, 26, 'gronn', 'flimrer'], [2, 26, 'bla', 'lyser'], [3, 22, 'hvit', 'flimrer'], [28, 6, 'rod', 'flimrer'],
     [4, 10, 'gronn', 'flimrer'], [26, 28, 'gronn', 'flimrer'], [15, 20, 'hvit', 'odelagt']]) put('lampe', x, y, { colour, mode });
@@ -89,7 +89,12 @@ const tools = (bane) => ({
   for (const [x, y] of [[5, 16], [9, 16], [14, 15], [19, 14], [17, 8], [12, 2], [19, 4], [24, 15], [27, 17], [17, 22], [14, 28], [19, 27], [23, 26], [8, 27], [2, 25]]) put('take', x, y);
   for (const [x, y, sound] of [[17, 4, 'hvisking'], [12, 27, 'banking'], [22, 29, 'piping'], [20, 11, 'metall'], [28, 12, 'summing'], [4, 28, 'summing'], [25, 4, 'knirk'], [16, 17, 'drypp']]) put('lyd', x, y, { sound });
   for (const [x, y] of [[29, 3], [2, 29], [15, 29], [25, 28]]) put('liv', x, y);
-  bane.settings = { darkness: 0.25, fog: 0.26, fogColour: 'gronn', music: 'romskip', surprises: 2, danger: 0.35 };
+  for (const t of bane.things) if (t.type === 'lampe' && t.colour === 'hvit') t.colour = 'lilla';
+  for (const [x, y] of [[13, 1], [15, 1], [18, 1], [22, 2], [13, 13], [20, 14], [13, 18], [20, 17], [11, 29], [15, 29], [20, 29], [24, 25], [30, 12], [30, 19], [7, 13], [2, 18], [27, 28], [4, 9]]) put('tank', x, y);
+  for (const [x, y] of [[21, 4], [12, 26], [26, 18], [17, 13], [5, 17]]) put('hologram', x, y);
+  for (const [x, y] of [[16, 15], [17, 3], [18, 27], [27, 14]]) put('romvesen', x, y);
+  put('lampe', 16, 15, { colour: 'bla', mode: 'lyser' });
+  bane.settings = { darkness: 0.12, fog: 0.2, fogColour: 'bla', music: 'romskip', surprises: 2, danger: 0.35 };
   save('romskip', bane);
 }
 
