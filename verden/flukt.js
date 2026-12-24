@@ -8,12 +8,12 @@ const COLOURS = ['#ffc23a', '#3aa0ff', '#ff4638', '#3dff86'];
 const [TUNNEL, GALAXY, HYPER, HOME, CREDITS] = [7, 17, 10, 7, 46]; // sekunder i hver del av turen
 const PATIENCE = 45;    // trykker du ikke, gjør poden det selv til slutt
 const TEXT = [
-  ['Martins Backrooms', 96], ['', 60],
-  ['Idé, kart og monstre', 44], ['Martin', 84], ['', 40],
-  ['Laget sammen med', 44], ['Peder', 84], ['', 40],
-  ['Kode, bilder og lyd', 44], ['Claude', 84], ['', 90],
-  ['Du kom deg hjem.', 64], ['', 30],
-  ['Men de vet hvor du bor.', 64],
+  ['Chimps', 96], ['', 60],
+  ['Ideas, maps and monsters', 44], ['Martin', 84], ['', 40],
+  ['Made together with', 44], ['Peder', 84], ['', 40],
+  ['Code, pictures and sound', 44], ['Claude', 84], ['', 90],
+  ['You made it home.', 64], ['', 30],
+  ['But they know where you live.', 64],
 ];
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -197,7 +197,7 @@ export class Finale extends Film {
     this.credits();
     for (const e of game.sound.emitters) game.sound.remove(e);
     this.draw();
-    game.say('Trykk på knappene i den\nrekkefølgen skjermen viser.', 7);
+    game.say('Press the buttons in the\norder on the screen.', 7);
   }
 
   space() {
@@ -370,7 +370,7 @@ export class Finale extends Film {
     pen.textAlign = 'center';
     pen.fillStyle = '#7dffb8';
     pen.font = '700 40px system-ui, sans-serif';
-    const title = { knapper: 'START', tunnel: 'HOLD DEG FAST', galakse: this.wait ? 'TRYKK GRØNN' : 'KURS: JORDA', hyper: 'HYPERFART', hjem: 'JORDA', tekst: 'HJEMME' }[this.part];
+    const title = { knapper: 'START', tunnel: 'HOLD ON', galakse: this.wait ? 'PRESS GREEN' : 'COURSE: EARTH', hyper: 'HYPERSPEED', hjem: 'EARTH', tekst: 'HOME' }[this.part];
     pen.fillText(title, 256, 62);
     if (this.part === 'knapper') {
       this.order.forEach((c, i) => {
@@ -492,7 +492,7 @@ export class Finale extends Film {
         this.wait = true;
         this.idle = 0;
         this.draw();
-        game.say('Trykk på den grønne knappen\nfor hyperfart.', 5);
+        game.say('Press the green button\nfor hyperspeed.', 5);
       }
     }
     if (part === 'hyper') {

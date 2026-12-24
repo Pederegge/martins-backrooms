@@ -17,16 +17,16 @@ let map = null; // Martins kart, slik det er nå
 let typed = '';
 
 $('help').textContent = vr
-  ? 'Dra deg fram med armene: legg hendene på gulvet og dra dem mot deg. Du kan også dytte fra på vegger. Høyre styrespak snur deg, og venstre krabber sakte. B eller Y skrur på lyset. Da er det pause, men monstrene kommer én meter nærmere. A bruker en evne, og X bytter evne.'
-  : 'Her er det ingen VR-briller, men du kan spille på skjermen. Dra deg fram med W, A, S og D, fortere med Shift, og se deg rundt med musa. L skrur på lyset. Da er det pause, men monstrene kommer én meter nærmere. F bruker en evne, og G bytter evne.';
+  ? 'Pull yourself along with your arms: put your hands on the floor and drag them towards you. You can push off walls too. The right stick turns you, and the left one crawls slowly. B or Y turns on the light. That pauses the game, but the monsters come one metre closer. A uses a power, and X switches power.'
+  : 'No VR headset here, but you can play on the screen. Move with W, A, S and D, faster with Shift, and look around with the mouse. L turns on the light. That pauses the game, but the monsters come one metre closer. F uses a power, and G switches power.';
 
 function show(next, about) {
   bane = next;
   drawSwitch();
-  $('name').textContent = bane.name;
+  $('name').textContent = bane === map ? 'Chimps' : bane.name;
   $('about').textContent = about;
   $('play').disabled = false;
-  $('play').textContent = vr ? 'Gå inn i VR' : 'Gå inn';
+  $('play').textContent = vr ? 'Enter VR' : 'Play';
 }
 
 function readSaved() {
@@ -49,13 +49,13 @@ async function first() {
   if (link) {
     try {
       const room = await fromCode(link);
-      show(room, 'Rommet kom med lenken.');
+      show(room, 'The room came with the link.');
       keep(room);
       // Bort med rommet fra adressen, så et bokmerke herfra ikke låser seg til det.
       history.replaceState(null, '', location.pathname);
       return;
     } catch {
-      $('problem').textContent = 'Lenken er ødelagt. Be om en ny, eller bruk koden.';
+      $('problem').textContent = 'The link is broken. Ask for a new one, or use the code.';
     }
   }
   // Er Martins kart endret siden sist, vises det først. Det hentede rommet ligger fortsatt bak knappen.
@@ -64,18 +64,18 @@ async function first() {
   if (saved && !changed && localStorage.getItem(CHOSEN) !== 'kart') openSaved();
   else if (map) openMap();
   else if (saved) openSaved();
-  else show(example(), 'Dette er et eksempel. Hent ditt eget rom med koden fra Macen.');
+  else show(example(), 'This is an example. Get your own room with the code from the Mac.');
 }
 
 function openMap() {
   localStorage.setItem(LAST_MAP, JSON.stringify(map));
   localStorage.setItem(CHOSEN, 'kart');
-  show(map, 'Kartet Martin tegnet.');
+  show(map, 'The aliens took you. Get home.');
 }
 
 function openSaved() {
   localStorage.setItem(CHOSEN, 'eget');
-  show(readSaved(), 'Dette er rommet du hentet sist.');
+  show(readSaved(), 'This is the last room you fetched.');
 }
 
 // Knappen bytter mellom Martins kart og rommet som sist ble hentet fra Macen.
@@ -83,7 +83,7 @@ function drawSwitch() {
   const other = bane === map ? readSaved() : map;
   $('map').hidden = !other;
   if (!other) return;
-  $('map').textContent = other === map ? 'Bytt til Martins kart' : `Bytt til «${other.name}»`;
+  $('map').textContent = other === map ? 'Play Chimps' : `Switch to “${other.name}”`;
   $('map').onclick = other === map ? openMap : openSaved;
 }
 
@@ -94,14 +94,14 @@ function drawCode() {
 }
 
 async function fetchRoom(code) {
-  $('message').textContent = 'Henter rommet …';
+  $('message').textContent = 'Fetching the room …';
   for (const b of $('keys').children) b.disabled = true;
   try {
     const room = await receive(code);
     keep(room);
     localStorage.setItem(LAST_CODE, code);
-    show(room, 'Nettopp hentet fra Macen.');
-    $('message').textContent = 'Rommet er her!';
+    show(room, 'Just fetched from the Mac.');
+    $('message').textContent = 'The room is here!';
   } catch (error) {
     $('message').textContent = error.message;
   }
@@ -115,9 +115,9 @@ function drawKeys() {
     const button = document.createElement('button');
     const last = localStorage.getItem(LAST_CODE);
     button.textContent = key === 'visk' ? '⌫' : key === 'igjen' ? '↻' : key;
-    if (key === 'visk') button.ariaLabel = 'Visk ut';
+    if (key === 'visk') button.ariaLabel = 'Delete';
     if (key === 'igjen') {
-      button.ariaLabel = button.title = last ? `Hent på nytt med koden ${last}` : 'Hent på nytt';
+      button.ariaLabel = button.title = last ? `Fetch again with code ${last}` : 'Fetch again';
       button.disabled = !last;
     }
     button.addEventListener('click', () => {
@@ -163,7 +163,7 @@ $('play').addEventListener('click', async () => {
     }
   } catch (error) {
     leave();
-    $('problem').textContent = `Det virket ikke: ${error.message}`;
+    $('problem').textContent = `That did not work: ${error.message}`;
   }
   $('play').disabled = false;
 });

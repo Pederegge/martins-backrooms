@@ -19,12 +19,12 @@ const HALLWAY = -10;           // så langt går gangen bak speilet
 const WING = 5;                // og så langt ut går fløyene
 const LIGHT = [0.42, 0.44, 0.42];
 const RED = [0.3, 0.09, 0.08];
-const NAMES = { vanlig: 'DEN MAGRE', liten: 'KRYPET', stor: 'DEN STORE', sag: 'SAGA', kriger: 'KRIGEREN', kjempe: 'KJEMPEN' };
+const NAMES = { vanlig: 'THE THIN ONE', liten: 'THE CREEP', stor: 'THE BIG ONE', sag: 'THE SAW', kriger: 'THE WARRIOR', kjempe: 'THE GIANT' };
 const nameOf = (monster) => {
   const kind = Object.keys(KINDS).find((k) => KINDS[k] === monster.kind);
   return NAMES[kind] ?? kind.toUpperCase();
 };
-const BUTTONS = [['#46ff8c', 'KART'], ['#ffc23a', 'DE'], ['#3aa0ff', 'DU'], ['#ff2a1c', 'IKKE TRYKK']];
+const BUTTONS = [['#46ff8c', 'MAP'], ['#ffc23a', 'THEM'], ['#3aa0ff', 'YOU'], ['#ff2a1c', 'DO NOT PRESS']];
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
@@ -375,7 +375,7 @@ export class Lobby {
       pen.font = '900 70px system-ui, sans-serif';
       pen.textAlign = 'center';
       pen.textBaseline = 'middle';
-      pen.fillText('USAFE SONE', w / 2, h / 2 + 3);
+      pen.fillText('UNSAFE ZONE', w / 2, h / 2 + 3);
     });
     this.tick();
   }
@@ -415,7 +415,7 @@ export class Lobby {
       pen.font = '900 104px system-ui, sans-serif';
       pen.textAlign = 'center';
       pen.textBaseline = 'middle';
-      pen.fillText('LÅST', 192, 68);
+      pen.fillText('LOCKED', 192, 68);
     });
     this.cabinet = cabinet;
   }
@@ -428,7 +428,7 @@ export class Lobby {
       pen.font = '900 128px "Marker Felt", "Comic Sans MS", system-ui, sans-serif';
       pen.textAlign = 'center';
       pen.fillStyle = 'rgba(70, 6, 4, .9)';
-      ['IKKE SNU DEG', 'I SPEILET'].forEach((line, row) => [...line].forEach((c, i) => {
+      ['DO NOT TURN', 'AROUND'].forEach((line, row) => [...line].forEach((c, i) => {
         const n = row * 20 + i;
         const x = 512 + (i - (line.length - 1) / 2) * 80;
         const y = 126 + row * 140 + 14 * roll(n);
@@ -493,7 +493,7 @@ export class Lobby {
       BUTTONS.forEach(([, text], i) => pen.fillText(text, 128 + i * 256, 60));
     });
     strip.mesh.rotation.x = lean - Math.PI / 2;
-    this.show = 'KART';
+    this.show = 'MAP';
     this.wait = 0;
     this.drawMain();
   }
@@ -572,8 +572,8 @@ export class Lobby {
       pen.fillStyle = '#8cc6ff';
       pen.textBaseline = 'middle';
       pen.font = '800 84px ui-monospace, monospace';
-      pen.fillText('SPILLERE', 60, 100);
-      ['DU', 'LEDIG', 'LEDIG', 'LEDIG'].forEach((name, i) => {
+      pen.fillText('PLAYERS', 60, 100);
+      ['YOU', 'OPEN', 'OPEN', 'OPEN'].forEach((name, i) => {
         const y = 250 + i * 160;
         pen.globalAlpha = i ? 0.35 : 1;
         pen.lineWidth = 4;
@@ -583,7 +583,7 @@ export class Lobby {
       });
       pen.globalAlpha = 0.8;
       pen.font = '600 38px ui-monospace, monospace';
-      pen.fillText('VENTER PÅ ANDRE', 60, 898);
+      pen.fillText('WAITING FOR OTHERS', 60, 898);
     });
   }
 
@@ -619,7 +619,7 @@ export class Lobby {
     pen.fillStyle = '#ff7a62';
     pen.textBaseline = 'middle';
     pen.font = '800 64px ui-monospace, monospace';
-    pen.fillText('MONSTRENE', 50, 72);
+    pen.fillText('THE MONSTERS', 50, 72);
     this.choices.forEach((m, i) => {
       const y = h - (this.rowHeight(i) - 0.3) * 512;
       const on = this.mirror.mask === m;
@@ -627,7 +627,7 @@ export class Lobby {
       pen.fillRect(40, y - 62, 590, 124);
       pen.fillStyle = on ? '#ffd9d0' : '#ff7a62';
       pen.font = '700 54px ui-monospace, monospace';
-      pen.fillText(m ? nameOf(m) : 'DEG SELV', 66, y + 4);
+      pen.fillText(m ? nameOf(m) : 'YOURSELF', 66, y + 4);
     });
     map.needsUpdate = true;
   }
@@ -639,7 +639,7 @@ export class Lobby {
     this.mirror.mask = m;
     game.sound.once('knapp');
     if (m) game.sound.once('hvisking');
-    game.say(m ? 'Se deg i speilet.' : 'Du er deg selv igjen.', 4);
+    game.say(m ? 'Look in the mirror.' : 'You are yourself again.', 4);
     this.drawMonsters();
   }
 
@@ -653,7 +653,7 @@ export class Lobby {
       this.panic = 5;
       game.sound.once('alarm');
       game.sound.once('hvisking');
-      game.say('De vet hvor du er.', 4);
+      game.say('They know where you are.', 4);
     }
   }
 
@@ -668,7 +668,7 @@ export class Lobby {
     for (let i = 0; i < 1024; i += 32) { pen.beginPath(); pen.moveTo(i, 0); pen.lineTo(i, 512); pen.moveTo(0, i); pen.lineTo(1024, i); pen.stroke(); }
     pen.fillStyle = '#6dffb0';
     const beasts = (game.hunters ?? []).map((m) => ({ x: m.x, z: m.z, far: Math.hypot(m.x - game.head.x, m.z - game.head.z), state: m.state })).sort((a, b) => a.far - b.far);
-    if (this.show === 'KART') {
+    if (this.show === 'MAP') {
       const s = 15;
       const [ox, oy] = [16, 16];
       const mark = (px, pz, r, colour) => { pen.fillStyle = colour; pen.beginPath(); pen.arc(ox + (px / CELL) * s, oy + (pz / CELL) * s, r, 0, 7); pen.fill(); };
@@ -689,8 +689,8 @@ export class Lobby {
       for (const m of beasts) mark(m.x, m.z, 9, '#ff3b28');
       mark(game.head.x, game.head.z, 6, '#fff');
       pen.fillStyle = '#6dffb0';
-      text('OVERVÅKING', 540, 62, 40);
-      for (const [i, [colour, words]] of [['#fff', 'DU'], ['#c8ff4a', 'BITER AV NØKKELEN'], ['#ff3b28', 'DE SOM JAKTER']].entries()) {
+      text('SURVEILLANCE', 540, 62, 40);
+      for (const [i, [colour, words]] of [['#fff', 'YOU'], ['#c8ff4a', 'KEY PIECES'], ['#ff3b28', 'THE HUNTERS']].entries()) {
         pen.fillStyle = colour;
         pen.beginPath();
         pen.arc(556, 148 + i * 60, 10, 0, 7);
@@ -698,21 +698,21 @@ export class Lobby {
         pen.fillStyle = '#6dffb0';
         text(words, 584, 159 + i * 60, 30);
       }
-    } else if (this.show === 'DE') {
-      text('DE SOM JAKTER', 60, 80, 46);
+    } else if (this.show === 'THEM') {
+      text('THE HUNTERS', 60, 80, 46);
       beasts.forEach((m, i) => {
         pen.fillStyle = m.state === 'jager' ? '#ff5a3c' : '#6dffb0';
-        text(`NR. ${i + 1}`, 60, 180 + i * 80, 44);
-        text(`${Math.round(m.far)} METER`, 300, 180 + i * 80, 44);
-        text(m.state === 'jager' ? 'HAR SETT DEG' : 'LETER', 620, 180 + i * 80, 44);
+        text(`NO. ${i + 1}`, 60, 180 + i * 80, 44);
+        text(`${Math.round(m.far)} METRES`, 300, 180 + i * 80, 44);
+        text(m.state === 'jager' ? 'HAS SEEN YOU' : 'SEARCHING', 620, 180 + i * 80, 44);
       });
-      if (!beasts.length) text('INGEN ER VÅKNE', 60, 180, 44);
-    } else if (this.show === 'DU') {
-      text('FORSØK NR. 4 771', 60, 80, 46);
-      ['ART: MENNESKE', 'HENTET: SKOGEN', `LIV IGJEN: ${this.quest.lives}`, 'STATUS: VÅKEN', 'DE ANDRE 4 770: BORTE'].forEach((l, i) => text(l, 60, 170 + i * 66, 40));
+      if (!beasts.length) text('NONE ARE AWAKE', 60, 180, 44);
+    } else if (this.show === 'YOU') {
+      text('SUBJECT NO. 4,771', 60, 80, 46);
+      ['SPECIES: CHIMP', 'TAKEN FROM: THE JUNGLE', `LIVES LEFT: ${this.quest.lives}`, 'STATUS: AWAKE', 'THE OTHER 4,770: GONE'].forEach((l, i) => text(l, 60, 170 + i * 66, 40));
     } else {
       pen.fillStyle = '#ff3b28';
-      text('VI SER DEG', 512, 290, 120, 'center');
+      text('WE SEE YOU', 512, 290, 120, 'center');
     }
     map.needsUpdate = true;
   }
@@ -730,9 +730,9 @@ export class Lobby {
     pen.textBaseline = 'middle';
     pen.fillStyle = s > 60 ? '#5dffa0' : '#ff4a34';
     pen.font = '700 30px ui-monospace, monospace';
-    pen.fillText(s ? 'KRAFTFELT' : 'KRAFTFELTET ER', 256, 28);
+    pen.fillText(s ? 'FORCE FIELD' : 'THE FORCE FIELD IS', 256, 28);
     pen.font = '700 76px ui-monospace, monospace';
-    pen.fillText(s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'BORTE', 256, 84);
+    pen.fillText(s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'GONE', 256, 84);
     map.needsUpdate = true;
   }
 
@@ -763,7 +763,7 @@ export class Lobby {
     this.hidden.visible = z < 0.1;
     this.knock = Math.max(0, (this.knock ?? 0) - delta);
     const wasTold = this.told.cabinet;
-    this.tell('cabinet', this.where() === 'lobby' && Math.hypot(x - 3, z - DEEP) < 1.9, 'Skapet er låst.\nNoe rører seg der inne.', 'banking');
+    this.tell('cabinet', this.where() === 'lobby' && Math.hypot(x - 3, z - DEEP) < 1.9, 'The cabinet is locked.\nSomething is moving in there.', 'banking');
     if (this.told.cabinet !== wasTold) this.knock = 1.6;
     this.cabinet.rotation.z = this.knock > 0 ? 0.012 * Math.sin(this.time * 41) * (this.knock % 0.55 > 0.35) : 0;
     this.panic = Math.max(0, this.panic - delta);
@@ -778,8 +778,8 @@ export class Lobby {
       buttons.spring(delta);
       for (const b of buttons.list) b.material.uniforms.uGlow.value = 0.5 + b.down;
     }
-    this.tell('hammer', z < HALLWAY + 1.9 && Math.abs(x) < 1, 'Bann-hammeren.\nDen virker når andre kan bli med.');
-    this.tell('players', wing === 'langt høyre', 'Ingen andre er her ennå.\nTror du.');
+    this.tell('hammer', z < HALLWAY + 1.9 && Math.abs(x) < 1, 'The ban hammer.\nIt works when others can join.');
+    this.tell('players', wing === 'langt høyre', 'Nobody else is here yet.\nYou think.');
     const seat = this.chair.getWorldPosition(new THREE.Vector3());
     const want = Math.atan2(game.head.x - seat.x, game.head.z - seat.z) - this.chairTurn;
     const off = Math.atan2(Math.sin(want - this.chair.rotation.y), Math.cos(want - this.chair.rotation.y));

@@ -66,7 +66,7 @@ const tools = (bane) => ({
 // --- Nivå 2: romskipet ---
 {
   const bane = new Bane();
-  bane.name = 'Romskipet';
+  bane.name = 'The spaceship';
   const { room, wet, across, down, put } = tools(bane);
   room(2, 13, 6, 6, SHIP);        // der man kommer inn
   room(8, 15, 5, 2, SHIP);        // gang østover
@@ -112,7 +112,7 @@ const tools = (bane) => ({
 // --- Nivå 3: bum-kartet ---
 {
   const bane = new Bane();
-  bane.name = 'Bum';
+  bane.name = 'The suburb';
   const { room, put } = tools(bane);
   room(1, 1, 29, 29, GRASS);
   const hill = (x, z, h, top, foot, more = {}) => bane.hills.push({ x, z, h, top, foot, ...more });
@@ -153,7 +153,7 @@ const tools = (bane) => ({
 // --- Arenaen: en åttekant av sand, med vann i midten og en gang i hver ende ---
 {
   const bane = new Bane();
-  bane.name = 'Arenaen';
+  bane.name = 'The arena';
   const { room, put } = tools(bane);
   const middle = 16;
   for (let y = 0; y < 32; y++) {

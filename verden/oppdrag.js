@@ -104,6 +104,7 @@ export class Quest {
   // Kalles hver gang et kart åpnes.
   enter(bane) {
     this.wasDay = false;
+    this.arrived = null;
     const { game } = this;
     this.bane = bane;
     this.time = 0;
@@ -146,12 +147,47 @@ export class Quest {
     } else this.greet();
   }
 
+  // Det du hadde med deg da du kom til banen. Mister du et liv, begynner banen på nytt med akkurat dette.
+  remember() {
+    const { game } = this;
+    this.arrived = {
+      carried: new Set(this.carried), placed: new Set(this.placed), key: this.key, core: this.core, left: this.left, started: this.started,
+      opened: new Set(game.opened), skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])],
+      sword: game.sword && { owned: game.sword.owned, power: game.sword.power },
+    };
+  }
+
+  reset() {
+    const { game, arrived: a } = this;
+    if (!a) return;
+    this.carried = new Set(a.carried);
+    this.placed = new Set(a.placed);
+    Object.assign(this, { key: a.key, core: a.core, left: a.left, started: a.started, nearExit: 0, wasDay: false });
+    game.relock(a.opened);
+    game.keepSkills?.(a.skills, a.waiting);
+    if (a.sword) game.resetSword?.(a.sword);
+    // Ekstra liv kommer ikke tilbake, ellers kunne man hente det samme om og om igjen.
+    for (const item of this.items) if (item.kind !== 'liv') this.show(item);
+    for (const item of this.items) if (item.kind === 'bit' && (this.key || this.carried.has(item.id) || this.placed.has(item.id))) this.hide(item);
+    this.fillSlots();
+    this.lightPod();
+    this.hideCore();
+    if (this.table && this.left > 0) this.raiseField();
+    if (this.fight) {
+      for (const item of this.items.filter((i) => i.kind === 'sverddel')) this.group.remove(item.mesh, item.halo);
+      this.items = this.items.filter((i) => i.kind !== 'sverddel');
+      game.clearFoes?.();
+      this.fight = new Fight(this, this.fight.spot);
+    }
+    game.world.morning();
+  }
+
   greet() {
     this.game.say({
-      'martins-kart': 'Finn de 4 bitene til nøkkelen.\nSett den sammen i basen.',
-      romskip: 'Du er i romskipet deres.\nNødpoden er på den andre siden.',
-      arena: 'Alle ser på deg.\nTrekk sverdet opp av vannet.',
-      bum: 'Strømkjernen til nødpoden\nligger i et av husene.',
+      'martins-kart': 'Find the 4 pieces of the key.\nPut it together at the base.',
+      romskip: 'You are in their spaceship.\nThe escape pod is on the far side.',
+      arena: 'Everyone is watching you.\nPull the sword out of the water.',
+      bum: 'The power core for the escape pod\nis in one of the houses.',
     }[this.bane.key] ?? '', 6);
   }
 
@@ -285,7 +321,7 @@ export class Quest {
     this.game.sound.once('alarm');
     if (this.humming) this.game.sound.remove(this.humming);
     this.humming = null;
-    this.game.say('Kraftfeltet er borte!\nBasen er ikke trygg lenger.', 5);
+    this.game.say('The force field is gone!\nThe base is not safe any more.', 5);
   }
 
   // --- Nødpoden ---
@@ -351,7 +387,7 @@ export class Quest {
     } else {
       pen.fillStyle = '#7dffb0';
       pen.font = '700 38px ui-rounded, system-ui, sans-serif';
-      const lines = this.fight ? this.fight.lines : !this.table && !map ? ['Du har', 'liv igjen'] : this.table ? ['Porten', 'er åpen'] : this.core ? ['Finn', 'nødpoden'] : map === 'bum' ? ['Finn', 'kjernen'] : ['Finn', 'porten'];
+      const lines = this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.core ? ['Find', 'the pod'] : map === 'bum' ? ['Find', 'the core'] : ['Find', 'the gate'];
       lines.forEach((l, i) => pen.fillText(l, 128, 42 + i * 44));
     }
     // Ett hjerte for hvert liv. De du har mistet, er tomme.
@@ -401,6 +437,7 @@ export class Quest {
       game.cold = true; // skogen og UFO-en gjøres klare før de skal vises
     }
     if (this.opening) return;
+    if (!this.arrived) this.remember();
     if (game.trip?.kind === 'slutt') { this.finale?.update(delta); return; }
     if (!game.running || !this.group) return;
     this.placePanel();
@@ -419,7 +456,7 @@ export class Quest {
     }
     if (game.trip || game.scare) return;
     const { night } = game.world;
-    if (this.wasDay && night > 0.02) game.say('Sola går ned.', 4);
+    if (this.wasDay && night > 0.02) game.say('The sun is going down.', 4);
     this.wasDay = night < 0.02;
     if (this.over) {
       this.over -= delta;
@@ -437,18 +474,17 @@ export class Quest {
     this.refresh();
   }
 
-  // Klokka starter når du går ut av basen første gang.
+  // Klokka går bare når du er utenfor det trygge området.
   tick(delta, cx, cy) {
-    if (!this.table || this.left <= 0) return;
+    if (!this.table || this.left <= 0 || this.bane.sheltered(cx, cy)) return;
     if (!this.started) {
-      if (this.bane.sheltered(cx, cy)) return;
       this.started = true;
-      this.game.say('5 minutter til kraftfeltet\nrundt basen forsvinner.', 4);
+      this.game.say('5 minutes out here before\nthe force field runs out.', 4);
     }
     const before = this.left;
     this.left = Math.max(0, this.left - delta);
     if (before > 60 && this.left <= 60) {
-      this.game.say('1 minutt igjen!', 3);
+      this.game.say('1 minute left!', 3);
       this.game.sound.once('alarm');
     }
     if (!this.left) this.dropField();
@@ -466,16 +502,16 @@ export class Quest {
       if (item.kind === 'bit') {
         this.carried.add(item.id);
         const left = this.count - this.carried.size - this.placed.size;
-        game.say(left ? `Du fant en bit!\n${left} igjen.` : 'Du har alle bitene.\nSett dem sammen i basen!', 3.5);
+        game.say(left ? `You found a piece!\n${left} left.` : 'You have all the pieces.\nPut them together at the base!', 3.5);
       } else if (item.kind === 'liv') {
         this.lives++;
-        game.say(`Et ekstra liv!\nDu har ${this.lives} liv.`, 4);
+        game.say(`An extra life!\nYou have ${this.lives} lives.`, 4);
       } else if (item.kind === 'evne') game.gainSkill?.(item.id);
       else if (item.kind === 'sverddel') game.gainSwordPart?.();
       else {
         this.core = true;
         game.unlock();
-        game.say('Du har strømkjernen!\nPortalen i det lille huset er åpen.', 5);
+        game.say('You have the power core!\nThe portal in the small house is open.', 5);
       }
     }
     if (this.table && this.carried.size && near(this.table.position.clone().setY(game.head.y), TABLE, 0.6)) this.assemble();
@@ -489,10 +525,10 @@ export class Quest {
       this.key = true;
       this.game.sound.once('nokkel');
       this.game.unlock();
-      this.game.say('Nøkkelen er hel!\nDen grønne porten er åpen.', 5);
+      this.game.say('The key is whole!\nThe green gate is open.', 5);
     } else {
       this.game.sound.once('bit');
-      this.game.say(`Biten sitter. ${this.count - this.placed.size} igjen.`, 3);
+      this.game.say(`It fits. ${this.count - this.placed.size} left.`, 3);
     }
     this.fillSlots();
   }
@@ -500,7 +536,7 @@ export class Quest {
   board() {
     const { game } = this;
     if (!this.core) {
-      if (this.time - (this.told ?? -99) > 8) game.say('Nødpoden har ikke strøm.\nDen trenger en kjerne.', 4);
+      if (this.time - (this.told ?? -99) > 8) game.say('The escape pod has no power.\nIt needs a core.', 4);
       this.told = this.time;
       return;
     }
@@ -517,25 +553,26 @@ export class Quest {
     if (what === 'prank') {
       if (this.game.ambush) this.game.ambush(this.game.head.x, this.game.head.z);
       else this.lose();
-    } else if (what === 'tomt') this.game.say('Her var det ingenting.\nHeldigvis.', 3);
+    } else if (what === 'tomt') this.game.say('Nothing in here.\nLuckily.', 3);
   }
 
-  // Spilleren døde og mister et liv, men beholder bitene og evnene. Er alle livene brukt opp, er alt tapt.
+  // Spilleren døde og mister et liv, og banen begynner på nytt. Er alle livene brukt opp, er alt tapt.
   // Svarer ja når det var det siste.
   lose() {
     const { game } = this;
     if (this.over) return true;
     this.lives--;
-    this.visited?.clear();
-    this.refresh();
     if (this.lives > 0) {
-      game.say(`Du mistet et liv.\n${this.lives} igjen.`, 6);
+      this.reset();
+      game.say(`You lost a life. ${this.lives} left.\nThis map starts over.`, 6);
+      this.refresh();
       return false;
     }
     this.over = 2.5;
+    this.refresh();
     game.loseSkills?.();
     game.loseSword?.();
-    game.say('Alle livene er brukt opp.\nTilbake til start.', 7);
+    game.say('No lives left.\nBack to the start.', 7);
     return true;
   }
 
