@@ -323,7 +323,7 @@ export class Finale extends Film {
       const mesh = add(new THREE.CylinderGeometry(0.052, 0.056, 0.05, 24), m, place.toArray(), [0.3, 0, 0]);
       return { mesh, material: m, place, down: 0 };
     });
-    this.press = new Buttons(this.game, this.buttons);
+    this.press = new Buttons(this.game, this.buttons, 0.125);
     // Styrespaken, og snuta på poden foran vinduet.
     add(new THREE.CylinderGeometry(0.014, 0.02, 0.28, 10), dark, [0, -0.68, -0.38], [-0.2, 0, 0]);
     box(0.05, 0.11, 0.05, red, [0, -0.54, -0.41], [-0.2, 0, 0]);
@@ -441,8 +441,8 @@ export class Finale extends Film {
     else if (want >= 0 && this.idle > PATIENCE) this.push(want);
     this.press.spring(delta);
     this.buttons.forEach((b, n) => {
-      // Venter du litt, begynner den riktige knappen å lyse.
-      const hint = n === want && (this.idle > 6 || this.wait) ? 0.8 + 0.6 * Math.sin(this.clock * 4) : 0;
+      // Venter du litt, begynner den riktige knappen å blinke rolig.
+      const hint = n === want && (this.idle > 1.5 || this.wait) ? 0.8 + 0.6 * Math.sin(this.clock * 4) : 0;
       b.material.uniforms.uGlow.value = 0.12 + 0.35 * this.power + hint + b.down;
     });
 

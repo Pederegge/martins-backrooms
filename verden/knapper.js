@@ -3,13 +3,18 @@ import * as THREE from 'three';
 
 const REACH = 0.085;    // så nær må hånden være for å trykke
 
+const tip = new THREE.Vector3();
+
 export class Buttons {
   // Hver knapp har mesh, material, place og down. down er hvor langt inne den er, fra 0 til 1.
   // Knapper med wall sitter på en vegg og trykkes innover i stedet for ned.
-  constructor(game, list) {
+  // reach er hvor nær hånden må være. I cockpiten er den større, for der har man det travelt.
+  constructor(game, list, reach = REACH) {
     this.game = game;
+    this.reach = reach;
     this.list = list;
-    this.ready = {};    // en hånd må slippe knappen før den kan trykke igjen
+    this.ready = {};    // en hånd må slippe knappen før den kan trykke på den igjen
+    this.last = {};     // knappen hver hånd trykket sist
     this.clicked = false;
     this.click = () => { this.clicked = true; };
     addEventListener('mousedown', this.click);
@@ -17,14 +22,20 @@ export class Buttons {
 
   // Nummeret på knappen som trykkes akkurat nå, eller -1.
   read() {
-    const { game, list, ready, clicked } = this;
+    const { game, list, ready, last, clicked, reach } = this;
     this.clicked = false;
     const spots = list.map((b) => b.mesh.getWorldPosition(new THREE.Vector3()));
     for (const [side, h] of Object.entries(game.hands())) {
-      const gaps = spots.map((p) => p.distanceTo(h.position));
+      // Både håndflaten og fingertuppene kan trykke.
+      tip.copy(h.position).addScaledVector(h.direction, 0.09);
+      const gaps = spots.map((p) => Math.min(p.distanceTo(h.position), p.distanceTo(tip)));
       const best = gaps.indexOf(Math.min(...gaps));
-      if (gaps[best] > REACH * 1.3) ready[side] = true;
-      else if (gaps[best] < REACH && ready[side]) { ready[side] = false; return best; }
+      if (gaps[best] > reach * 1.3) ready[side] = true;
+      else if (gaps[best] < reach && (ready[side] || (last[side] !== undefined && last[side] !== best && gaps[best] < reach * 0.7))) {
+        ready[side] = false;
+        last[side] = best;
+        return best;
+      }
     }
     for (let i = 0; i < list.length; i++) {
       const held = game.keys.has(`Digit${i + 1}`);
