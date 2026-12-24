@@ -13,6 +13,8 @@ export const KINDS = {
   liten: { health: 1, size: 0.72, head: 1.2, pitch: 1.4, choices: { walk: 1.7, chase: 2.4, sight: 9, hearing: 9, reach: 0.8 } },
   // Tregt, men ser deg på langt hold og gir seg ikke.
   stor: { health: 3, size: 1.28, head: 0.92, pitch: 0.7, choices: { walk: 1.0, chase: 1.8, sight: 16, memory: 9, reach: 1.2 } },
+  // Martins monster 2: tentakel ut av halsen, løst hode og robotarm med sag. Du hører saga før du ser det.
+  sag: { size: 1.05, pitch: 0.8, health: 3, saw: true, choices: { walk: 1.3, chase: 2.15, hearing: 8, reach: 1.15 } },
   // Disse kommer i arenaen og på romskipet.
   kriger: { health: 3, size: 1.12, head: 0.95, pitch: 0.85, choices: { walk: 1.5, chase: 2.3, reach: 1.1 } },
   kjempe: { health: 6, size: 1.75, head: 0.8, pitch: 0.5, choices: { walk: 1.2, chase: 1.7, sight: 20, memory: 12, reach: 1.6 } },
@@ -94,7 +96,7 @@ export class Monster {
       this.sunk = 1;
       return;
     }
-    const kind = this.danger > 0.85 && Math.random() < 0.35 ? 'kjempe' : this.danger > 0.6 ? 'kriger' : 'vanlig';
+    const kind = this.figures.sag && Math.random() < 0.25 ? 'sag' : this.danger > 0.85 && Math.random() < 0.35 ? 'kjempe' : this.danger > 0.6 ? 'kriger' : 'vanlig';
     this.rise(kind, this.hunter.near(eye, 4, 8) ?? this.hunter.lair);
   }
 
@@ -197,10 +199,25 @@ export class Monster {
     const { Hode } = this.figure.bones;
     this.figure.update(delta, eye);
     if (!Hode) return;
+    this.saw(delta);
     if (this.kind.head) Hode.scale.setScalar(this.kind.head);
     const t = this.time * 0.9;
     const jerk = Math.max(0, Math.sin(t) + Math.sin(t * 2.3) - 1.25) * 1.4;
     if (jerk > 0) Hode.quaternion.multiply(turn.setFromAxisAngle(axis.set(0, 0, 1), jerk * Math.sin(this.time * 19) * 0.35));
+  }
+
+  // Saga går sakte rundt til monsteret har sett deg. Da får den full fart.
+  saw(delta, angry = false) {
+    const { Sag } = this.figure.bones;
+    if (!Sag) return;
+    const fast = angry || this.hunter.state === 'jager';
+    this.spin = (this.spin ?? 0) + ((fast ? 34 : 5) - (this.spin ?? 0)) * Math.min(1, delta * 3);
+    this.blade = ((this.blade ?? 0) + this.spin * delta) % (2 * Math.PI);
+    Sag.quaternion.multiply(turn.setFromAxisAngle(axis.set(0, 1, 0), this.blade));
+    this.whine = (this.whine ?? 0) - delta;
+    if (this.whine > 0 || !this.root.visible || this.sunk > 0) return;
+    this.whine = fast ? 1.5 : 4 + Math.random() * 5;
+    this.voice.once('sag', fast ? 0.7 : 0.25, undefined, fast ? 1 : 0.6);
   }
 
   // Én lyd hver gang en hånd treffer gulvet eller vannet: to ganger per runde i bevegelsen.

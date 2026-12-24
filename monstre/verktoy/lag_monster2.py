@@ -178,7 +178,7 @@ def skin(p, n, open_):
     # Tentakelen er lilla og våt, med mørke flekker og lyse sugekopper.
     t = f.along(p, NECK)
     on = smooth(0.006, -0.002, neck - np.minimum(body, face))
-    violet = f.mix(vec(0.10, 0.035, 0.20), vec(0.36, 0.17, 0.52), smooth(0.25, 0.75, 0.5 * noise(p + 40, 14, 3) + 0.5 * spots))
+    violet = f.mix(vec(0.085, 0.040, 0.15), vec(0.29, 0.16, 0.39), smooth(0.25, 0.75, 0.5 * noise(p + 40, 14, 3) + 0.5 * spots))
     violet = f.mix(violet, vec(0.04, 0.012, 0.07), 0.8 * smooth(0.58, 0.70, noise(p + 50, 19, 3)))
     cup = np.min([np.linalg.norm(p - q, axis=1) / r for q, r in SUCKERS], axis=0)
     violet = f.mix(violet, vec(0.52, 0.34, 0.50), 0.8 * smooth(1.25, 1.0, cup))
@@ -188,7 +188,7 @@ def skin(p, n, open_):
     # Hodet: sot øverst og rundt øynene, og helt svarte øyehuler.
     mine = smooth(0.006, -0.002, face - np.minimum(neck, body))
     q = p - HEAD
-    c = f.mix(c, f.mix(vec(0.36, 0.36, 0.35), vec(0.60, 0.59, 0.56), 0.6 * patch + 0.4 * spots), 0.75 * mine)
+    c = f.mix(c, f.mix(vec(0.26, 0.26, 0.255), vec(0.47, 0.46, 0.435), 0.6 * patch + 0.4 * spots), 0.75 * mine)
     c = f.mix(c, vec(0.035, 0.032, 0.035), mine * 0.9 * smooth(0.085, 0.150, q[:, 2] + 0.05 * (spots - 0.5) + 0.35 * np.abs(q[:, 0])))
     for ex, k in EYES:
         hole = tube(p, [(ex, HEAD[1] - 0.095, HEAD[2] + 0.125 * k), (ex, HEAD[1] - 0.125, HEAD[2] + 0.045), (ex, HEAD[1] - 0.130, HEAD[2] - 0.025)], (0.016, 0.026, 0.021))
@@ -266,7 +266,7 @@ def weights(p):
 
 # --- Metallet ---
 
-STEEL, DARK, RUST = vec(0.42, 0.43, 0.45), vec(0.10, 0.10, 0.11), vec(0.24, 0.12, 0.06)
+STEEL, DARK, RUST = vec(0.22, 0.225, 0.235), vec(0.10, 0.10, 0.11), vec(0.24, 0.12, 0.06)
 
 
 def frame_of(way):

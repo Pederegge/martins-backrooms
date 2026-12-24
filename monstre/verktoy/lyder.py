@@ -195,3 +195,20 @@ def sweep(seconds=1.6):
 save('sving', swing(), 0.45)
 save('uhyre', titan(), 0.8)
 save('sveip', sweep(), 0.8)
+
+
+def saw(seconds=1.7):
+    """En sirkelsag som får opp farten: motor, takker og blad som ringer."""
+    t = times(seconds)
+    speed = 1 - np.exp(-t * 5)
+    speed *= 1 - 0.55 * np.clip((t - seconds + 0.6) / 0.6, 0, 1) ** 2
+    turns = np.cumsum(speed) / RATE
+    out = np.zeros(len(t))
+    for pitch, weight in ((118, 1), (236, 0.6), (357, 0.5), (1180, 0.35), (1771, 0.22), (2630, 0.12)):
+        out += weight * (2 * ((pitch * turns) % 1) - 1)
+    grit = band(rng.standard_normal(len(t)), 1800, 7000) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 47 * turns)))
+    out = np.tanh(1.4 * band(out, 90, 6000)) + 0.5 * grit * speed
+    return out * np.minimum(1, t / 0.08) * np.minimum(1, (seconds - t) / 0.35)
+
+
+save('sag', saw(), 0.75)

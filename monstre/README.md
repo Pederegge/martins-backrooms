@@ -3,7 +3,7 @@
 [Prøvesiden](https://pederegge.github.io/martins-backrooms/monstre/) viser det samme som hovedspillet i `verden/`, men der kan du trykke J for å se jumpscarene og K for å få en evne. Figurene er bygget etter tegninger.
 
 - `jeger.js`: hva et monster gjør. Fart, syn og hvor lenge det leter, står øverst i `CHOICES`.
-- `monster.js`: slagene av monstre, `vanlig`, `liten`, `stor`, `kriger` og `kjempe`, og hva som skiller dem.
+- `monster.js`: slagene av monstre, `vanlig`, `liten`, `stor`, `sag`, `kriger` og `kjempe`, og hva som skiller dem.
 - `kjemper.js`: de kjempestore romvesenene som griper etter deg der kartet har merket «romvesen».
 - `sverd.js`: strømsverdet.
 - `skremsel.js`: jumpscarene.
@@ -48,6 +48,7 @@ python3.13 -m pip install bpy==5.3.1 numpy scipy scikit-image opencv-python-head
 cd monstre/verktoy
 python3.13 lag_monster.py <mappe>/monster.blend
 python3.13 lag_monster.py <mappe>/monster-liten.blend liten
+python3.13 lag_monster2.py <mappe>/monster-sag.blend
 python3.13 lag_romvesen.py <mappe>/romvesen.blend <mappe>/romvesen-arm.blend
 python3.13 lag_spiller.py <mappe>/spiller.blend
 python3.13 eksporter.py <mappe>/monster.blend ../figurer/monster.glb
@@ -57,7 +58,7 @@ python3.13 lyder.py ../lyd
 
 `liten` kan byttes med `stor`, `kriger` eller `kjempe`. Alle slagene har samme skjelett og bevegelser.
 
-`lag_monster.py`, `lag_romvesen.py` og `lag_spiller.py` bygger figurene fra bunnen av. Er en .blend-fil endret for hånd, skal bare `eksporter.py` kjøres, ellers forsvinner endringene.
+`lag_monster.py`, `lag_monster2.py`, `lag_romvesen.py` og `lag_spiller.py` bygger figurene fra bunnen av. Er en .blend-fil endret for hånd, skal bare `eksporter.py` kjøres, ellers forsvinner endringene.
 
 Knokkelen `Munn` på monsteret er stedet øynene dine havner når det biter. `Øyne` på spilleren er øyehøyden.
 

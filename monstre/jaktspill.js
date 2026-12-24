@@ -8,13 +8,15 @@ import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
 import { Giants } from './kjemper.js';
-import { Monster } from './monster.js';
+import { KINDS, Monster } from './monster.js';
 import { MOST_POWER, Sword } from './sverd.js';
 import { SCARES, pick } from './skremsel.js';
 
-const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb' };
+const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb' };
 const GIANT = './figurer/romvesen.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
+// Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
+const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['liten', 'sag', 'vanlig'], romskip: ['sag', 'liten', 'stor'], andre: ['vanlig', 'liten', 'sag'] };
 const PLAYER = './figurer/spiller.glb';
 const MOST = 3; // så mange monstre kan være i rommet samtidig, ellers hakker det i brillene
 
@@ -97,7 +99,8 @@ export class HuntGame extends Game {
     const far = bane.things.some((t) => t.type === 'romvesen');
     const danger = bane.settings.danger ?? 0;
     const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y)).slice(0, MOST);
-    const kindOf = (t, i) => t.kind ?? ['vanlig', 'liten', 'stor'][i % 3];
+    const cast = CAST[bane.key] ?? CAST.andre;
+    const kindOf = (t, i) => t.kind ?? cast[i % cast.length];
     const fighting = far || danger >= 0.5 || bane.things.some((t) => t.type === 'sverd');
     // Bare figurene som trengs på dette kartet, blir hentet.
     const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(fighting ? ['kriger', 'kjempe'] : [])])].filter((k) => FIGURES[k]);
@@ -390,7 +393,7 @@ export class HuntGame extends Game {
     return 6;
   }
 
-  startScare(monster = this.monsters[0], name = pick(this.lastScare)) {
+  startScare(monster = this.monsters[0], name = pick(this.lastScare, monster && Object.keys(KINDS).find((k) => KINDS[k] === monster.kind))) {
     if (this.scare || this.trip || this.light || !monster) return;
     this.lastScare = name;
     const from = monster.root.position.clone();
@@ -517,6 +520,7 @@ export class HuntGame extends Game {
       root.rotation.set(0, angle + Math.PI, roll * Math.PI);
       monster.time += delta;
       monster.figure.update(delta, this.head);
+      monster.saw?.(delta, true);
       // Uansett hvor høyt du er, kommer munnen rett mot øynene dine.
       root.updateWorldMatrix(true, true);
       (figure.bones.Munn ?? figure.bones.Hode).getWorldPosition(v).sub(root.position);
