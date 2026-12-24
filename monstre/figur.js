@@ -148,6 +148,9 @@ export class Figure {
   // Med own: true får figuren sin egen kopi, så det kan være flere av samme slag i rommet.
   constructor(file, light, { own = false, wet = 0 } = {}) {
     this.light = light;
+    // En kopi får ikke med seg materialet figuren kom med når den allerede er tatt i bruk et annet sted.
+    const first = [];
+    file.scene.traverse((o) => { if (o.isMesh) first.push(o.userData.original?.isMaterial ? o.userData.original : o.material); });
     this.root = own ? clone(file.scene) : file.scene;
     this.root.position.set(0, 0, 0);
     this.root.rotation.set(0, 0, 0);
@@ -163,7 +166,7 @@ export class Figure {
       this.meshes.push(o);
       if (o.isSkinnedMesh) markHead(o, this.uniforms.uNeck.value);
       o.frustumCulled = false; // boksen rundt figuren følger ikke med når den bøyer seg
-      o.userData.original ??= o.material;
+      o.userData.original = first[this.meshes.length - 1];
       o.material = litMaterial(o.userData.original, this.uniforms);
     });
     this.mixer = new THREE.AnimationMixer(this.root);

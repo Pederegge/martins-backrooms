@@ -4,6 +4,8 @@ import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
 import * as look from './flater.js';
 import { Finale } from './flukt.js';
+import { loadSpace } from './kosmos.js';
+import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
 import { Lobby, TOP } from './lobby.js';
 import { podModel } from './skip.js';
@@ -176,6 +178,7 @@ export class Quest {
     this.opening = bane.key === 'martins-kart' && this.fresh;
     this.fresh = false;
     if (this.opening) {
+      loadSpace(game.renderer);
       // Det er mørkt til brillene vet hvor du er, og så begynner introen.
       game.veil.visible = true;
       game.veil.material.opacity = 1;
@@ -367,6 +370,8 @@ export class Quest {
   // --- Nødpoden ---
 
   makePod(position) {
+    loadSpace(this.game.renderer); // så det er klart når du setter deg i den
+    loadWindowAttack().catch(() => {});
     this.podLight = look.prop('#ff3a2a', { glow: 1.2 });
     const pod = podModel(this.podLight);
     pod.position.copy(position);
@@ -595,7 +600,8 @@ export class Quest {
     this.visited.add(house);
     const what = this.secrets.get(house);
     if (what === 'prank') {
-      if (this.game.ambush) this.game.ambush(this.game.head.x, this.game.head.z);
+      // Om dagen er det ingen der ennå, og da er huset like farlig neste gang.
+      if (this.game.ambush) { if (this.game.ambush(this.game.head.x, this.game.head.z) === false) this.visited.delete(house); }
       else this.lose();
     } else if (what === 'tomt') this.game.say('Nothing in here.\nLuckily.', 3);
   }

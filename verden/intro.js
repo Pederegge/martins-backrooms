@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { Film } from './film.js';
-import { GLOWING, canvasTexture, planet, shader, solid, starfield } from './flukt.js';
+import { GLOWING, canvasTexture, planet, shader, solid, starfield } from './kosmos.js';
 
 const SEEN = 'martins-backrooms.intro'; // introen kan hoppes over når den er sett én gang
 const EYES = 1.55;      // ute i skogen har du fortsatt bein

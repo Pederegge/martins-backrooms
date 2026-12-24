@@ -85,7 +85,7 @@ export class WindowAttack {
     });
   }
 
-  pick(side) { return new THREE.Vector3(side * this.width * (0.08 + 0.3 * Math.random()), this.height * (Math.random() * 0.6 - 0.3), 0); }
+  pick(side) { return new THREE.Vector3(side * this.width * (0.08 + 0.3 * Math.random()), this.height * (Math.random() * 0.45 - 0.02), 0); }
 
   // anger går fra 0 til 1 og styrer hvor fort slagene kommer. head er øynene dine i rommet.
   update(delta, anger, head) {

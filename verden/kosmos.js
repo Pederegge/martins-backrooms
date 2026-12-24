@@ -1,12 +1,26 @@
 // Verdensrommet i filmene: jorda slik satellittene ser den, melkeveien, en spiralgalakse, sola og hyperfarten.
 // Bildene lages av verktoy/kosmos.py.
 import * as THREE from 'three';
-import { shared } from './flater.js';
+import { prop, shared } from './flater.js';
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 export const GLOWING = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 const PLAIN = 'varying vec2 vUv; varying vec3 vP; void main() { vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 export const shader = (uniforms, fragmentShader, more = {}) => new THREE.ShaderMaterial({ uniforms: { ...shared, ...uniforms }, vertexShader: PLAIN, fragmentShader: `uniform sampler2D uNoise; uniform float uTime; varying vec2 vUv; varying vec3 vP;\n${fragmentShader}`, ...more });
+
+export function canvasTexture(w, h) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return { pen: canvas.getContext('2d'), map };
+}
+
+// Løse ting i filmene. Tåka på kartet skal ikke synes der.
+export function solid(colour, more) {
+  const m = prop(colour, more);
+  m.uniforms.uFog = { value: 0 };
+  return m;
+}
 
 // Bildene er tomme til de er lastet, og fylles i samme plass etterpå.
 const maps = Object.fromEntries(['jorda', 'jorda-mer', 'galakse', 'himmel'].map((name) => [name, { value: null }]));
@@ -187,7 +201,7 @@ export function galaxy(size) {
         p = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
         if (dot(p, p) > 0.249) discard;
         vec3 c = texture2D(uDisk, p + 0.5).rgb;
-        gl_FragColor = vec4(c * (0.55 + 1.3 * dot(c, vec3(0.33))) * 1.5 * uPower * uShow, 1.0);
+        gl_FragColor = vec4(c * (0.4 + 0.9 * dot(c, vec3(0.33))) * 0.85 * uPower * uShow, 1.0);
         #include <colorspace_fragment>
       }`, { ...GLOWING, side: THREE.DoubleSide }));
     m.position.z = lift * size;
@@ -274,7 +288,7 @@ export const warpGlare = () => new THREE.Mesh(new THREE.CircleGeometry(70, 40), 
     vec2 p = vUv * 2.0 - 1.0;
     float r = length(p);
     float ray = 0.6 + 0.8 * texture2D(uNoise, vec2(atan(p.y, p.x) * 0.95, uTime * 0.05)).r;
-    float light = 1.9 * exp(-r * r * 26.0) + 0.8 * exp(-r * 5.0) * ray;
+    float light = 1.6 * exp(-r * r * 26.0) + 5.0 * exp(-r * r * 90.0) + 0.8 * exp(-r * 5.0) * ray;
     gl_FragColor = vec4(vec3(0.6, 0.82, 1.0) * light * smoothstep(1.0, 0.5, r) * uWarp, 1.0);
     #include <colorspace_fragment>
   }`, GLOWING));
