@@ -93,7 +93,7 @@ const STREETS = [
 const CARS = [[31, 134, 0.4], [36.4, 121, 1.9], [28.2, 90, 2.7], [35.5, 93.5, 0.2], [8, 112, 1.5], [57.6, 63, 1.4], [30, 52, 0.9], [47, 38, 2.2], [15, 37, 0.3], [9.6, 70, 1.2], [34.5, 66, 2.1]];
 const ROCKS = [[24.5, 131.5, 0.9, 1.1], [41, 136, 1.1, 1.3], [5.5, 100, 0.8, 0.9], [10.8, 92, 0.9, 1.1], [58.4, 108, 0.7, 1], [27.6, 60, 0.9, 1.2], [36.7, 46, 0.8, 0.9], [21, 39, 1, 1.3], [53, 40, 1.1, 1.2], [11, 25, 1.2, 1.4], [40, 20, 1, 1.1], [24, 16, 0.8, 0.8], [55, 25, 1.3, 1.6]];
 // Klipper på hver side av stranden, så du ser at den slutter der. x, z, bredde og høyde.
-const CLIFFS = [[-1, 10, 3, 4], [-1.4, 15, 3.4, 5.5], [-0.8, 20.5, 3, 4.4], [-1.2, 25.5, 3.4, 6], [65, 9.5, 3, 4.6], [65.4, 14.6, 3.4, 5], [64.8, 20, 3, 4], [65.2, 25.4, 3.4, 6.2]];
+const CLIFFS = [0, 1].flatMap((s) => Array.from({ length: 9 }, (_, i) => { const r = 2.1 + 0.7 * roll(i * 3 + s); return [(s ? WIDE : 0) + (s ? 1 : -1) * r * 0.55, 8.4 + i * 2.35, r, 3.2 + 2.6 * roll(i * 5 + s)]; }));
 const POSTS = [[25.2, 136], [40.6, 128.6], [38.6, 84.6], [25.6, 93], [38.7, 97.5], [5, 118], [5, 94], [5, 74], [5, 54], [49.4, 85], [25, 43], [40, 43]];
 // Søylene under motorveien og i parkeringshuset. De tåler vekten av en titan, så under der er du trygg.
 const PILLARS = [
@@ -125,7 +125,7 @@ export async function map() {
   }
   const trunks = [
     ...solid.posts,
-    ...CLIFFS.map(([x, z, r]) => ({ x, z, r: r * 0.85, top: 9 })),
+    ...CLIFFS.map(([x, z, r]) => ({ x, z, r: r * 0.9, top: 9 })),
     ...POSTS.map(([x, z]) => ({ x, z, r: 0.17, top: 9 })),
     ...PILLARS.map(([x, z, top, r = 0.36]) => ({ x, z, r, top })),
     ...[-0.8, 0, 0.8].map((s) => ({ x: STATION.x + s, z: STATION.z + 0.5, r: 0.62, top: 2.2 })),
@@ -344,7 +344,7 @@ function theWall(pile, iron) {
         box(x, top - 0.35, z, l + 0.1, 0.7, 4.1 - 0.25 * k, 0.5 + 0.08 * k, 0.02, i);
       }
       // Ribber som gjør den tyngre å se på.
-      if (!from) box(ax + (bx - ax) * (i / n), high * 0.46 - 0.5, az + (bz - az) * (i / n), 1.5, high * 0.92, 5, 0.46 + 0.1 * roll(i + ax), 0.02, i + 9);
+      if (!from) box(ax + (bx - ax) * (i / n), high * 0.46 - 0.5, az + (bz - az) * (i / n), 1.5, high * 0.92, 4.1, 0.46 + 0.1 * roll(i + ax), 0.02, i + 9);
       if (i % 2) for (let k = 0; k < 2; k++) {
         const o = (roll(i * 5 + k + ax) - 0.5) * 6;
         const at = across ? [x + o, high - 0.5, z] : [x, high - 0.5, z + o];
@@ -355,9 +355,9 @@ function theWall(pile, iron) {
   run(-2, mid, GATE.x0 - 1.2, mid);
   run(GATE.x1 + 1.2, mid, WIDE + 2, mid);
   run(GATE.x0 - 1.2, mid, GATE.x1 + 1.2, mid, GATE.high);
-  run(-2.4, mid, -2.4, LONG + 2.3);
-  run(WIDE + 2.4, mid, WIDE + 2.4, LONG + 2.3);
-  run(-2, LONG + 2.3, WIDE + 2, LONG + 2.3);
+  run(-1.9, mid, -1.9, LONG + 1.9);
+  run(WIDE + 1.9, mid, WIDE + 1.9, LONG + 1.9);
+  run(-2, LONG + 1.9, WIDE + 2, LONG + 1.9);
   // Tårnene på hver side av porten.
   for (const s of [-1, 1]) {
     const x = (GATE.x0 + GATE.x1) / 2 + s * 5.9;

@@ -51,12 +51,17 @@ const ground = bumps(WIDE, LONG, 2, (x, z) => {
   return (1.5 * smooth(46, 12, z) + 0.35 + wave) * smooth(1.02, 0.7, r) - 1.6 * smooth(0.86, 1.12, r) - 0.35 * smooth(50, 58, z);
 });
 
+// Palmene langs kanten: x, z og et frø.
+const EDGE = Array.from({ length: 200 }, (_, i) => [4 + 56 * roll(i * 1.3), 2 + 50 * roll(i * 2.7 + 1), i])
+  .filter(([x, z]) => away(x, z) >= 0.8 && away(x, z) <= 0.93 && !(z > 46 && Math.abs(x - 32) < 14)).slice(0, 26);
+
 export async function map() {
   const { Island } = await import('./oykapittel.js');
   const open = [];
-  for (let y = 0; y < LONG / CELL; y++) for (let x = 0; x < WIDE / CELL; x++) if (away(x * 2 + 1, y * 2 + 1) < 0.95) open.push([x * 2, y * 2, x * 2 + 2, y * 2 + 2]);
+  for (let y = 0; y < LONG / CELL; y++) for (let x = 0; x < WIDE / CELL; x++) if (ground.at(x * 2 + 1, y * 2 + 1) > -0.7) open.push([x * 2, y * 2, x * 2 + 2, y * 2 + 2]);
   const trunks = [
     ...PALMS.map(([x, z, h]) => ({ x, z, r: 0.3, top: ground.at(x, z) + h, stand: true, wide: 0.5 })),
+    ...EDGE.map(([x, z]) => ({ x, z, r: 0.24, top: ground.at(x, z) + 4 })),
     ...CRATES.map(([x, z]) => ({ x, z, r: 0.72, top: ground.at(x, z) + 1.12, stand: true })),
     ...LAMPS.map(({ at: [x, z] }) => ({ x, z, r: 0.45, top: ground.at(x, z) + 6 })),
     ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, top: ground.at(x, z) + h, stand: true })),
@@ -98,12 +103,8 @@ async function build(bane, renderer) {
   // Palmene. De du kan klatre i, er rette og har kokosnøtter. Resten står tett langs kanten.
   const trees = new Pile();
   for (const [n, [x, z, h]] of PALMS.entries()) tuftsOfPalm(trees, new THREE.Vector3(x, ground.at(x, z) - 0.1, z), h + 0.1, n * 3 + 1, { lean: 0, leaves: 10, sides: 8, bark: [1.1, 0.86, 0.62] });
-  for (let i = 0, n = 0; i < 200 && n < 26; i++) {
-    const [x, z] = [4 + 56 * roll(i * 1.3), 2 + 50 * roll(i * 2.7 + 1)];
-    const r = away(x, z);
-    if (r < 0.8 || r > 0.93 || (z > 46 && Math.abs(x - 32) < 14)) continue;
+  for (const [x, z, i] of EDGE) {
     tuftsOfPalm(trees, new THREE.Vector3(x, ground.at(x, z) - 0.2, z), 5 + 3 * roll(i + 4), i + 50, { lean: 2.2, leaves: 8, sides: 5 });
-    n++;
   }
   group.add(trees.mesh(mats.leaf));
   const stones = new Pile();

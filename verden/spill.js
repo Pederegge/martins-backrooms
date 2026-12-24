@@ -954,6 +954,7 @@ export class Game {
       x += (ox / d) * (reach - d);
       z += (oz / d) * (reach - d);
     };
+    const walls = this.bane.wallsAt?.(x, z, this.head.y) ?? [];
     for (let round = 0; round < 2; round++) {
       for (let j = cz - 1; j <= cz + 2; j++) {
         for (let i = cx - 1; i <= cx + 2; i++) {
@@ -974,7 +975,7 @@ export class Game {
         }
       }
       // Husveggene i ruinbyen. De er bare i veien nede på gata, og oppe er hele huset i veien.
-      for (const [ax, az, bx, bz] of this.bane.wallsAt?.(this.head.y) ?? []) push(ax, az, bx, bz, 0.15 + BODY);
+      for (const [ax, az, bx, bz] of walls) push(ax, az, bx, bz, 0.15 + BODY);
       // Stammer stopper deg til du er oppe over kanten.
       for (const t of this.bane.trunks ?? []) if (!this.bane.above?.(t)) push(t.x, t.z, t.x, t.z, t.r + BODY);
       for (const t of this.bane.things) {

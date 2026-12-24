@@ -67,7 +67,7 @@ export class Terrain extends Bane {
   }
 
   // Veggene i høyden til øynene dine. Over første etasje er husene tette hele veien rundt.
-  wallsAt(eyes) { return eyes < 3.2 ? this.walls : this.outside; }
+  wallsAt(x, z, eyes) { return (eyes < 3.2 ? this.walls : this.outside).filter(([ax, az, bx, bz]) => x > Math.min(ax, bx) - 1 && x < Math.max(ax, bx) + 1 && z > Math.min(az, bz) - 1 && z < Math.max(az, bz) + 1); }
 
   // Et sted der noe kan stå eller ligge.
   clearAt(x, z, near = 0.5) { return this.isInside(x, z) && !this.walled(x, z, near); }
