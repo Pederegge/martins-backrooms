@@ -107,7 +107,7 @@ export class Guard {
       push.setLength(THREE.MathUtils.clamp(push.length() * 0.3, 2.1, 3.4)).setY(0.5);
       const { bane } = this;
       this.limp = new Limp(this.figure, push, new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(running), {
-        at, floor: (x, z, y) => bane.floorFor(x, z, y), inside: (x, z) => bane.isInside(x, z), trunks: bane.trunks,
+        at, floor: (x, z, y) => bane.floorFor(x, z, y), inside: (x, z) => bane.clearAt(x, z, 0.15), trunks: bane.trunks,
         onLand: (p) => { this.game.sound?.from('kroppsfall', p.toArray(), { level: 1.5, reach: 4 }); this.game.world.puffs?.puff(p.x, p.y - 0.1, p.z, 0.9, 1.2, 0, 0.35, 0); },
       });
     } else this.figure.play('Fall', { once: true, fade: 0.08 });
@@ -123,7 +123,7 @@ export class Guard {
     if (far > GUARD.sees || Math.abs(head.y - 0.7 - this.y) > 1.9) return false;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(head.x - this.x, head.z - this.z) - this.heading), Math.cos(Math.atan2(head.x - this.x, head.z - this.z) - this.heading)));
     if (off > 1.25 && far > GUARD.behind) return false;
-    for (let t = 0.1; t < 1; t += Math.min(0.2, 0.7 / Math.max(far, 1))) if (!this.bane.isInside(this.x + (head.x - this.x) * t, this.z + (head.z - this.z) * t)) return false;
+    for (let t = 0.1; t < 1; t += Math.min(0.2, 0.7 / Math.max(far, 1))) if (!this.bane.clearAt(this.x + (head.x - this.x) * t, this.z + (head.z - this.z) * t, 0.2)) return false;
     return true;
   }
 
@@ -135,7 +135,7 @@ export class Guard {
       const [x, z] = [this.x + Math.sin(want + turn) * long, this.z + Math.cos(want + turn) * long];
       const [px, pz] = [x + Math.sin(want + turn) * 0.4, z + Math.cos(want + turn) * 0.4];
       const y = this.bane.floorFor(px, pz, this.y + 1.5);
-      if (!this.bane.isInside(px, pz) || Math.abs(y - this.y) > 0.7 || this.bane.trunks.some((t) => t.top > this.y + 0.5 && Math.hypot(t.x - x, t.z - z) < t.r + 0.32)) continue;
+      if (!this.bane.clearAt(px, pz, 0.3) || Math.abs(y - this.y) > 0.7 || this.bane.trunks.some((t) => t.top > this.y + 0.5 && Math.hypot(t.x - x, t.z - z) < t.r + 0.32)) continue;
       this.x = x;
       this.z = z;
       return true;

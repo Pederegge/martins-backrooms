@@ -76,22 +76,24 @@ const PIECES = [
   { x0: JETTY.x0, x1: JETTY.x1, z0: JETTY.z0, z1: JETTY.z1, h0: JETTY.h, h1: JETTY.h, along: 'z', solid: true, kind: 'brygge' },
 ];
 
-// Der man kan gå, i meter.
-const OPEN = [
+// Alt innenfor murene er åpent. Det som er i veien, er veggene, søylene og kantene du ser.
+const OPEN = [[0, 32, WIDE, LONG], [GATE.x0, WALL.z0, GATE.x1, WALL.z1], [0, 8, WIDE, 28], [JETTY.x0, 0, JETTY.x1, 10]];
+
+// Gatene, der titanen går og leter.
+const STREETS = [
   [22, 138, 42, 152], [4, 128, 60, 140],                 // plassen der du kommer inn, og gata på tvers
   [4, 36, 12, 140], [26, 32, 38, 140], [50, 44, 60, 140], // tre gater nordover
   [4, 84, 60, 92],                                      // tverrgata på midten
   [14, 96, 24, 124], [12, 104, 14, 108], [24, 112, 26, 116], // rommet i ruinen, med en dør på hver side
   [12, 46, 26, 84], [42, 44, 46, 84],                   // parkeringshuset og kanalen
   [4, 32, 60, 44],                                      // plassen foran muren
-  [GATE.x0, WALL.z0, GATE.x1, WALL.z1],
-  [2, 10, 62, 28], [JETTY.x0, 0, JETTY.x1, 10],         // stranden og brygga
 ];
-const CLOSED = [[16, 78, 26, 84]];
 
 // Bilvrak og store steiner man går over.
 const CARS = [[31, 134, 0.4], [36.4, 121, 1.9], [28.2, 90, 2.7], [35.5, 93.5, 0.2], [8, 112, 1.5], [57.6, 63, 1.4], [30, 52, 0.9], [47, 38, 2.2], [15, 37, 0.3], [9.6, 70, 1.2], [34.5, 66, 2.1]];
 const ROCKS = [[24.5, 131.5, 0.9, 1.1], [41, 136, 1.1, 1.3], [5.5, 100, 0.8, 0.9], [10.8, 92, 0.9, 1.1], [58.4, 108, 0.7, 1], [27.6, 60, 0.9, 1.2], [36.7, 46, 0.8, 0.9], [21, 39, 1, 1.3], [53, 40, 1.1, 1.2], [11, 25, 1.2, 1.4], [40, 20, 1, 1.1], [24, 16, 0.8, 0.8], [55, 25, 1.3, 1.6]];
+// Klipper på hver side av stranden, så du ser at den slutter der. x, z, bredde og høyde.
+const CLIFFS = [0, 1].flatMap((s) => Array.from({ length: 9 }, (_, i) => { const r = 2.1 + 0.7 * roll(i * 3 + s); return [(s ? WIDE : 0) + (s ? 1 : -1) * r * 0.55, 8.4 + i * 2.35, r, 3.2 + 2.6 * roll(i * 5 + s)]; }));
 const POSTS = [[25.2, 136], [40.6, 128.6], [38.6, 84.6], [25.6, 93], [38.7, 97.5], [5, 118], [5, 94], [5, 74], [5, 54], [49.4, 85], [25, 43], [40, 43]];
 // Søylene under motorveien og i parkeringshuset. De tåler vekten av en titan, så under der er du trygg.
 const PILLARS = [
@@ -99,6 +101,7 @@ const PILLARS = [
   ...[47, 54, 61, 69].flatMap((z) => [[13, z, 2.85], [19, z, 2.85], [25.2, z, 2.85]]),
   ...[63, 70, 77].flatMap((z) => [[12.6, z, 6], [21, z, 6]]),
   ...[100, 108, 116].map((z) => [19, z, 2.9]),
+  ...[96.6, 104.5, 112, 117, 123.4].flatMap((z) => [[14.5, z, 2.9], [23.5, z, 2.9]]),
   ...SHELTERS.flatMap(([x, z, h = 2.25]) => [[-1.8, -1.6], [1.8, -1.6], [-1.8, 1.6], [1.8, 1.6]].filter((_, i) => roll(x + z + i) > 0.22).map(([a, b]) => [x + a, z + b, h, 0.17])),
   ...[[39.8, 87.8], [45.7, 87.8]].map(([x, z]) => [x, z, STATION.high, 0.17]),
 ];
@@ -112,7 +115,17 @@ const base = bumps(WIDE, LONG, 2, (x, z) => {
 
 export async function map() {
   const { City } = await import('./ruinkapittel.js');
+  // Hva av husene som er i veien nede på gata. Regnes ut av det samme som tegner dem.
+  const solid = { walls: [], posts: [] };
+  const rooms = [];
+  for (const [n, [x0, z0, x1, z1, floors, more = {}]] of HOUSES.entries()) {
+    if (!floors || more.low) continue;
+    ruin({}, x0, z0, x1, z1, floors, n * 31 + 3, more, solid);
+    rooms.push({ x0, z0, x1, z1, high: 2.9 });
+  }
   const trunks = [
+    ...solid.posts,
+    ...CLIFFS.map(([x, z, r]) => ({ x, z, r: r * 0.9, top: 9 })),
     ...POSTS.map(([x, z]) => ({ x, z, r: 0.17, top: 9 })),
     ...PILLARS.map(([x, z, top, r = 0.36]) => ({ x, z, r, top })),
     ...[-0.8, 0, 0.8].map((s) => ({ x: STATION.x + s, z: STATION.z + 0.5, r: 0.62, top: 2.2 })),
@@ -122,7 +135,7 @@ export async function map() {
     ...CARS.flatMap(([x, z, a]) => [-1.4, 0, 1.4].map((s) => ({ x: x + Math.cos(a) * s, z: z - Math.sin(a) * s, r: 0.7, high: s ? 0.8 : 1.28 }))),
     ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, high: h })),
   ];
-  const bane = new Terrain({ name: 'The ruined city', key: 'ruinbyen', wide: WIDE / CELL, long: LONG / CELL, ground: base.at, open: OPEN, closed: CLOSED, pieces: PIECES, start: START, trunks, mounds });
+  const bane = new Terrain({ name: 'The ruined city', key: 'ruinbyen', wide: WIDE / CELL, long: LONG / CELL, ground: base.at, open: OPEN, pieces: PIECES, start: START, trunks, mounds, walls: solid.walls, rooms, streets: STREETS });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new City(quest);
   bane.gate(true);
@@ -142,7 +155,7 @@ const HOUSES = [
   [13, 93.5, 25, 127, 3, { open: [[13, 106], [25, 114]], low: 3.3 }],
   [39, 94, 49, 109, 8], [39, 113, 49, 127, 4],
   [27, 0, 0, 0, 0],
-  [47, 58, 50, 83, 3], [38.6, 46, 41.6, 82, 5],
+  [47, 58, 50, 83, 3, { firm: true, worn: 0.4 }], [38.6, 46, 41.6, 82, 5],
   [0.4, 104, 3.4, 134, 6], [0.4, 60, 3.4, 96, 4], [60.6, 96, 63.6, 134, 5], [60.6, 48, 63.6, 90, 7],
   [6, 141, 21, 151, 5], [43, 141, 58, 151, 7],
   [16.4, 78.6, 25.6, 83.6, 4],
@@ -331,7 +344,7 @@ function theWall(pile, iron) {
         box(x, top - 0.35, z, l + 0.1, 0.7, 4.1 - 0.25 * k, 0.5 + 0.08 * k, 0.02, i);
       }
       // Ribber som gjør den tyngre å se på.
-      if (!from) box(ax + (bx - ax) * (i / n), high * 0.46 - 0.5, az + (bz - az) * (i / n), 1.5, high * 0.92, 5, 0.46 + 0.1 * roll(i + ax), 0.02, i + 9);
+      if (!from) box(ax + (bx - ax) * (i / n), high * 0.46 - 0.5, az + (bz - az) * (i / n), 1.5, high * 0.92, 4.1, 0.46 + 0.1 * roll(i + ax), 0.02, i + 9);
       if (i % 2) for (let k = 0; k < 2; k++) {
         const o = (roll(i * 5 + k + ax) - 0.5) * 6;
         const at = across ? [x + o, high - 0.5, z] : [x, high - 0.5, z + o];
@@ -342,9 +355,9 @@ function theWall(pile, iron) {
   run(-2, mid, GATE.x0 - 1.2, mid);
   run(GATE.x1 + 1.2, mid, WIDE + 2, mid);
   run(GATE.x0 - 1.2, mid, GATE.x1 + 1.2, mid, GATE.high);
-  run(-2.4, mid, -2.4, LONG + 3);
-  run(WIDE + 2.4, mid, WIDE + 2.4, LONG + 3);
-  run(-2, LONG + 3, WIDE + 2, LONG + 3);
+  run(-1.9, mid, -1.9, LONG + 1.9);
+  run(WIDE + 1.9, mid, WIDE + 1.9, LONG + 1.9);
+  run(-2, LONG + 1.9, WIDE + 2, LONG + 1.9);
   // Tårnene på hver side av porten.
   for (const s of [-1, 1]) {
     const x = (GATE.x0 + GATE.x1) / 2 + s * 5.9;
@@ -424,6 +437,10 @@ function wrecks(bane, piles) {
     const { iron } = piles[chunk(z)];
     car(iron, iron, turn, n * 5 + 2);
   }
+  for (const [n, [x, z, r, h]] of CLIFFS.entries()) {
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, h * 0.25 - 0.4, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, n * 1.7, 0)), new THREE.Vector3(r * 1.3, h, r * 1.3));
+    piles[0].concrete.add(lump(n * 7 + 40, 2), m, [0.72, 0.7, 0.68], 0.25);
+  }
   for (const [n, [x, z, r, h]] of ROCKS.entries()) {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, base.at(x, z) + h * 0.35, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(roll(n) * 0.6, n * 2, roll(n + 3) * 0.6)), new THREE.Vector3(r * 1.25, h * 0.9, r * 1.25));
     piles[chunk(z)].concrete.add(lump(n * 9 + 1, 2), m, [0.95, 0.93, 0.9], 0.45);
@@ -460,7 +477,7 @@ function weeds(bane, piles) {
   let made = 0;
   for (let i = 0; made < 760 && i < 6000; i++) {
     const [x, z] = [2 + roll(i * 1.7) * 60, 11 + roll(i * 2.9 + 1) * 138];
-    const inside = bane.isInside(x, z);
+    const inside = bane.street(x, z);
     if (z > WALL.z0 - 1 && z < WALL.z1 + 1) continue;
     if (Math.hypot(x - 33, z - 147) < 3) continue; // ikke rett i ansiktet der du kommer inn
     if (PIECES.some((p) => x > p.x0 - 0.5 && x < p.x1 + 0.5 && z > p.z0 - 0.5 && z < p.z1 + 0.5)) continue;
@@ -510,14 +527,14 @@ function rubble(bane, material) {
       const k = i + c * 9001;
       const [x, z] = [roll(k * 1.31) * 64, Math.max(10, c * 31 + roll(k * 2.17) * 31)];
       if (z > LONG || (z > WALL.z0 - 1 && z < WALL.z1)) continue;
-      const cell = bane.isInside(x, z);
+      const cell = bane.street(x, z);
       // Avstanden til nærmeste hus.
       let gap = 9;
       for (const [x0, z0, x1, z1, f] of HOUSES) if (f) gap = Math.min(gap, Math.max(x0 - x, x - x1, z0 - z, z - z1));
       if (gap < -1.5 || roll(k * 3.7) > 0.12 + 0.88 * smooth(3.2, 0, gap)) continue;
       const over = PIECES.find((p) => x > p.x0 - 0.3 && x < p.x1 + 0.3 && z > p.z0 - 0.3 && z < p.z1 + 0.3);
       if (over && over.kind !== 'ras' && over.kind !== 'tak') continue;
-      const size = (cell ? 0.16 + 0.5 * roll(k + 0.5) ** 3 : 0.4 + 1.1 * roll(k + 0.5) ** 2);
+      const size = (cell ? 0.16 + 0.5 * roll(k + 0.5) ** 3 : 0.3 + 0.55 * roll(k + 0.5) ** 2);
       const y = (over && over.kind === 'ras' ? Terrain.heightOf(over, x, z) : base.at(x, z)) + size * 0.1 + (cell ? 0 : 0.7 * smooth(1, -1.5, gap) * roll(k));
       turn.set((roll(k + 1) - 0.5) * 1.3, roll(k + 2) * 6.3, (roll(k + 3) - 0.5) * 1.3);
       places[k % 3].push({ at: [x, y, z], size, turn: new THREE.Quaternion().setFromEuler(turn), tone: 0.45 + 0.55 * roll(k + 4) });
