@@ -243,7 +243,7 @@ const monitors = () => new THREE.ShaderMaterial({
         }
         v = mix(v, eye(p * vec2(1.0, 0.8), t), uPanic);
         v *= 0.75 + 0.25 * step(0.4, fract(vUv.y * 45.0)) + 0.15 * (n - 0.5);
-        c = mix(vKind > 0.5 && vKind < 1.5 ? vec3(1.0, 0.4, 0.12) : vec3(0.35, 1.0, 0.65), vec3(1.0, 0.1, 0.05), uPanic) * v * 0.9;
+        c = mix(vKind > 0.5 && vKind < 1.5 ? vec3(1.0, 0.4, 0.12) : vec3(0.26, 1.0, 0.6), vec3(1.0, 0.1, 0.05), uPanic) * v * 0.5;
         c *= smoothstep(1.02, 0.9, max(abs(p.x), abs(p.y)));
       }
       gl_FragColor = vec4(c, 1.0);
@@ -471,6 +471,7 @@ export class Lobby {
     for (const s of [-1, 1]) for (const [i, z] of [1.5, 2.75].entries()) for (const y of [0.95, 1.65]) {
       kit.add(this.screens, monitor(0.98, 0.58, [2, 0, 1, 3, 0, 1, 3, 2][(s > 0) * 4 + i * 2 + (y > 1)]), [s * 0.912, y, z], [0, -s * Math.PI / 2, 0]);
     }
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) kit.box(this.redDark, [0.04, 0.08, 0.05], [s * 0.96, 0.61, 1.5 + i * 0.4]); // pluggene til kablene
     g.add(...kit.meshes());
     const lean = 0.35;
     const onDesk = (x, along, up) => [x, 0.52 - Math.sin(lean) * along + Math.cos(lean) * up, 0.52 + Math.cos(lean) * along + Math.sin(lean) * up];
