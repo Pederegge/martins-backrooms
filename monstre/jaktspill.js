@@ -862,7 +862,7 @@ export class HuntGame extends Game {
     this.me.root.visible = !this.skills.active('usynlig') && (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands));
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, inVR: this.inVR, hands, big: this.big });
     this.wearBracelet(delta, hands);
-    this.showPanel(hands);
+    this.showPanel();
     if (this.arms.hit) this.flat('klask', this.arms.hit * 0.5);
     for (const [side, h] of Object.entries(hands)) this.fists[side] = h.position.clone().addScaledVector(h.direction, 0.35);
     for (const m of this.monsters) {
@@ -1010,21 +1010,13 @@ export class HuntGame extends Game {
     }
   }
 
-  // Skiltet med evnen din. I VR sitter det på høyre håndledd, og på skjermen nede til høyre. Klokka sitter på den andre siden.
-  showPanel(hands) {
+  // Skiltet med evnen din, nede til høyre på skjermen. I VR står det på skjermen i armbåndet i stedet.
+  showPanel() {
     const { panel } = this.skills;
-    if (this.scare || this.trip || !this.skills.owned.size) { panel.visible = false; return; }
-    if (this.inVR) {
-      if (!hands.R) { panel.visible = false; return; }
-      panel.scale.setScalar(1.6);
-      panel.position.copy(this.bracelet.root.position);
-      panel.position.y += 0.12 * this.big;
-      panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
-    } else {
-      panel.scale.setScalar(4);
-      const high = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-      panel.position.set(high * this.camera.aspect - 0.36, 0.17 - high, -1).applyMatrix4(this.camera.matrixWorld);
-      panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
-    }
+    if (this.inVR || this.scare || this.trip || !this.skills.owned.size) { panel.visible = false; return; }
+    panel.scale.setScalar(4);
+    const high = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    panel.position.set(high * this.camera.aspect - 0.36, 0.17 - high, -1).applyMatrix4(this.camera.matrixWorld);
+    panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
   }
 }

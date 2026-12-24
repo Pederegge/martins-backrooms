@@ -101,14 +101,20 @@ export class Skills {
     this.shown = text;
     const { pen } = this;
     pen.clearRect(0, 0, 512, 192);
-    pen.fillStyle = 'rgba(4, 16, 12, 0.78)';
-    pen.fillRect(0, 0, 512, lines.length * 96);
     lines.forEach(([name, about, on], i) => {
-      pen.fillStyle = on ? '#7dffb0' : '#6b8579';
-      pen.font = '700 42px ui-rounded, system-ui, sans-serif';
-      pen.fillText(name, 20, i * 96 + 44);
-      pen.font = '400 32px ui-rounded, system-ui, sans-serif';
-      pen.fillText(about, 20, i * 96 + 82);
+      const y = i * 96;
+      pen.fillStyle = 'rgba(3, 6, 5, 0.86)';
+      pen.fillRect(0, y, 512, 90);
+      pen.fillStyle = 'rgba(125, 255, 184, 0.04)';
+      for (let k = 0; k < 90; k += 4) pen.fillRect(0, y + k, 512, 1);
+      pen.fillStyle = on ? '#7dffb8' : '#ff7a5a';
+      pen.fillRect(0, y, 6, 90);
+      pen.font = '700 38px ui-monospace, "Roboto Mono", monospace';
+      pen.fillText(name.toUpperCase(), 24, y + 42);
+      pen.font = '500 26px ui-monospace, "Roboto Mono", monospace';
+      pen.globalAlpha = 0.75;
+      pen.fillText(about.toUpperCase(), 24, y + 76);
+      pen.globalAlpha = 1;
     });
     this.map.needsUpdate = true;
   }
