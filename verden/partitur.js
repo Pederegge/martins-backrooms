@@ -15,7 +15,7 @@ export class Score {
     this.context = context;
     this.output = output;
     const { music } = bane.settings;
-    this.pulsing = Boolean(bane.key && music);
+    this.pulsing = Boolean(bane.key) && !bane.sea; // under vann er det stille
     this.themes = !this.pulsing && music ? [music] : [];
     this.hearts = new Map();
     this.voices = new Map();
