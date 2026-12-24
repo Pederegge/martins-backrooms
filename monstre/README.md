@@ -3,7 +3,9 @@
 [Prøvesiden](https://pederegge.github.io/martins-backrooms/monstre/) viser det samme som hovedspillet i `verden/`, men der kan du trykke J for å se jumpscarene og K for å få en evne. Figurene er bygget etter tegninger.
 
 - `jeger.js`: hva et monster gjør. Fart, syn og hvor lenge det leter, står øverst i `CHOICES`.
-- `monster.js`: slagene av monstre, `vanlig`, `liten` og `stor`, og hva som skiller dem.
+- `monster.js`: slagene av monstre, `vanlig`, `liten`, `stor`, `kriger` og `kjempe`, og hva som skiller dem.
+- `kjemper.js`: de kjempestore romvesenene som griper etter deg der kartet har merket «romvesen».
+- `sverd.js`: strømsverdet.
 - `skremsel.js`: jumpscarene.
 - `armband.js`: tek-armbåndet på høyre arm, der evnene settes inn som minnekort.
 - `evner.js`: evnene, hvor lenge de virker og hvor lenge de må hvile.
@@ -20,6 +22,12 @@
 Hver plass som er merket «monster» på kartet, har sitt eget monster, høyst tre per kart. De holder seg helst i sin del av kartet. De svømmer i dypt vann, med bare øynene over vannet, men går ikke gjennom hemmelige vegger, portaler, hull eller kraftfeltet rundt basen.
 
 Der det er dag, ligger de nede i bakken. Når det blir natt, graver de seg opp.
+
+## Sverdet og romvesenene
+
+Sverdet trekkes opp av vannet der kartet har merket «sverd», og blir kraftigere for hver del. På skjerm slår du med museknappen eller mellomrom.
+
+Romvesenet viser med rødt skinn hvor hånden kommer. Er skinnet høyt, dukker du. Er det lavt, hopper du. Kommer det rundt deg, flytter du deg. På skjerm dukker du med C og hopper med V. Sverdet slår hånden vekk, og etter tre slag holder romvesenet seg borte en stund. Tidene og avstandene står øverst i `kjemper.js`.
 
 ## Lyset er pause
 
@@ -39,13 +47,17 @@ Figurene lages i Blender 5.3. Spilleren har ikke bein, men metall på stumpene o
 python3.13 -m pip install bpy==5.3.1 numpy scipy scikit-image opencv-python-headless
 cd monstre/verktoy
 python3.13 lag_monster.py <mappe>/monster.blend
+python3.13 lag_monster.py <mappe>/monster-liten.blend liten
+python3.13 lag_romvesen.py <mappe>/romvesen.blend <mappe>/romvesen-arm.blend
 python3.13 lag_spiller.py <mappe>/spiller.blend
 python3.13 eksporter.py <mappe>/monster.blend ../figurer/monster.glb
 python3.13 eksporter.py <mappe>/spiller.blend ../figurer/spiller.glb
 python3.13 lyder.py ../lyd
 ```
 
-`lag_monster.py` og `lag_spiller.py` bygger figurene fra bunnen av. Er en .blend-fil endret for hånd, skal bare `eksporter.py` kjøres, ellers forsvinner endringene.
+`liten` kan byttes med `stor`, `kriger` eller `kjempe`. Alle slagene har samme skjelett og bevegelser.
+
+`lag_monster.py`, `lag_romvesen.py` og `lag_spiller.py` bygger figurene fra bunnen av. Er en .blend-fil endret for hånd, skal bare `eksporter.py` kjøres, ellers forsvinner endringene.
 
 Knokkelen `Munn` på monsteret er stedet øynene dine havner når det biter. `Øyne` på spilleren er øyehøyden.
 
