@@ -9,6 +9,7 @@ import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
 import { Lobby, TOP } from './lobby.js';
+import { loadCockpit } from './cockpit.js';
 import { podModel } from './skip.js';
 import { Dive } from './hav.js';
 import { newSpots } from './steder.js';
@@ -375,9 +376,10 @@ export class Quest {
 
   makePod(position) {
     loadSpace(this.game.renderer); // så det er klart når du setter deg i den
+    loadCockpit(this.game.renderer);
     loadWindowAttack().catch(() => {});
     this.podLight = look.prop('#ff3a2a', { glow: 1.2 });
-    const pod = podModel(this.podLight);
+    const pod = podModel(this.podLight, this.game.renderer);
     pod.position.copy(position);
     this.pod = pod;
     this.group.add(pod);

@@ -471,7 +471,27 @@ def pod():
     clear()
     signs = Signs(512, 256)
     b, text, lamp = Kit('skrog'), Kit('skilt'), Kit('lampe')
-    hull(b, [(-1.5, .9, .62, 2.3), (-1.3, 1.08, .5, 2.48), (.98, 1.1, .5, 2.5), (1.34, 1.04, .52, 1.62), (2.1, .82, .62, 1.42), (2.6, .5, .74, 1.2), (2.72, .3, .82, 1.1)], sides=28, power=4.5)
+    hull(b, [(-1.5, .9, .62, 2.3), (-1.3, 1.08, .5, 2.48), (.98, 1.1, .5, 2.5), (1.34, 1.04, .52, 1.62), (2.1, .82, .62, 1.42), (2.6, .5, .74, 1.2), (2.72, .3, .82, 1.1)], sides=28, power=4.5, look='grey')
+    # Snuta er kledd med svarte varmefliser under, og med skrudde plater og luker oppå.
+    for i in range(4):
+        for j in range(3):
+            z = 1.5 + i * .27
+            w = .9 - i * .13
+            b.box('black', (w * .58, .03, .25), ((j - 1) * w * .6, .555 + i * .045, z), (-.13, 0, 0), bevel=.012)
+    for s in (-1, 1):
+        with b.inside((s * .47, 1.545, 1.72), (-PI / 2 + .27, 0, 0)):
+            b.plate('hull', .8, .62, (0, 0, .012), deep=.03, inset=.06, r=.016, bevel=.01)
+            b.box('panel', (.4, .24, .02), (0, .06, .03), bevel=.008)
+            for i in range(4):
+                b.box('hole', (.3, .016, .008), (0, -.0 + i * .04, .041), bevel=0)
+        with b.inside((s * .3, 1.37, 2.33), (-PI / 2 + .42, 0, 0)):
+            b.plate('grey', .5, .44, (0, 0, .012), deep=.03, inset=.05, r=.014, bevel=.01)
+        b.tube('steel', [(s * .82, 1.52, 1.45), (s * .8, 1.62, 1.5), (s * .7, 1.52, 2.0), (s * .66, 1.42, 2.05)], .016, sides=6, steps=2)
+        with b.inside((s * .985, 1.0, 1.72), (0, s * (PI / 2 - .3), 0)):
+            b.plate('hull', .62, .5, (0, .06, .0), deep=.03, inset=.05, r=.014, bevel=.01)
+        b.rod('iron', .07, .09, (s * .34, .98, 2.68), (PI / 2, 0, 0), sides=14)
+        lamp.rod('lamp', .05, .012, (s * .34, .98, 2.73), (PI / 2, 0, 0), sides=14)
+    b.rod('iron', .02, .5, (0, .95, 2.9), (PI / 2, 0, 0), sides=8, top=.008)
     # Frontruta og sideruter.
     with b.inside((0, 2.07, 1.19), (-.39, 0, 0)):
         b.box('glass', (1.5, .72, .03), bevel=.01)

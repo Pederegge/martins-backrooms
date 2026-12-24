@@ -31,7 +31,7 @@ const LOOKS = [
   { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', wallSize: [2, 2], floorSize: 2 },
   { wall: './bilder/betong-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4 },
   { wall: './bilder/metall-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.7 },
-  { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.35, bright: 2.1, lit: 1.5 },
+  { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [4, 4], floorSize: 2, dirt: 0.35, bright: 1.35 },
   { wall: './bilder/hus-utside.webp', floor: './bilder/gress.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, HEIGHT], floorSize: 2.6, dirt: 0.7, bright: 1.3 },
   { wall: './bilder/hus-inne.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.6 },
   { wall: './bilder/stein-vegg.webp', floor: './bilder/sand.webp', wallSize: [2.7, 2.7], floorSize: 3.2, dirt: 0.5 },

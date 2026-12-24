@@ -1,34 +1,28 @@
 // UFO-en over jungelen, strålen under den, og løvet som løfter seg i strålen.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { GLOWING, shader, solid } from './kosmos.js';
+import { GLOWING, shader } from './kosmos.js';
+import { baked, loadBaked } from './metall.js';
 
 export const HIGH = 29;   // så høyt henger den, rett over trekronene
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
-// Lysene rundt kanten på UFO-en går sakte rundt.
-const ringLight = () => shader({ uOn: { value: 1 } }, `uniform float uOn;
-  void main() {
-    float n = vUv.x * 28.0;
-    float lamp = smoothstep(0.42, 0.25, abs(fract(n) - 0.5) + 0.35 * abs(vUv.y - 0.5));
-    float run = 0.35 + 0.65 * pow(0.5 + 0.5 * cos((floor(n) / 28.0 * 3.0 - uTime * 0.22) * 6.2832), 3.0);
-    vec3 c = mix(vec3(0.4, 1.0, 0.75), vec3(1.0, 0.75, 0.4), step(0.5, fract(floor(n) * 0.25)));
-    gl_FragColor = vec4(c * lamp * run * 1.8 * uOn + vec3(0.01), 1.0);
-    #include <colorspace_fragment>
-  }`, { side: THREE.DoubleSide });
-
-const belly = () => shader({ uOn: { value: 1 } }, `uniform float uOn;
-  void main() {
-    float r = length(vP.xz);
-    float a = atan(vP.z, vP.x);
-    float plates = smoothstep(0.03, 0.0, abs(fract(a * 18.0 / 6.2832) - 0.5) * r * 0.35) + smoothstep(0.05, 0.0, abs(fract(r * 0.8) - 0.5));
-    float grime = texture2D(uNoise, vP.xz * 0.09).r;
-    vec3 c = vec3(0.05, 0.065, 0.07) * (0.4 + grime) * (1.0 - 0.6 * min(plates, 1.0));
-    c += vec3(0.3, 1.0, 0.7) * uOn * (0.7 * exp(-max(r - 1.7, 0.0) * 0.9) + 0.25 * smoothstep(0.02, 0.0, abs(fract(a * 6.0 / 6.2832) - 0.5) * r * 0.2) * smoothstep(8.0, 2.0, r));
-    gl_FragColor = vec4(c, 1.0);
-    #include <colorspace_fragment>
-  }`, { side: THREE.DoubleSide });
+// Skroget får et svakt lys fra himmelen, og et sterkt et nedenfra når strålen er på. Lampene i kanten går sakte rundt.
+const NIGHT = /* glsl */`
+  uniform float uOn;
+  vec3 light(vec3 at, vec3 n, vec3 v, vec3 base, vec3 f0, float rough) {
+    vec3 c = base * vec3(0.16, 0.2, 0.23) * (0.7 + 0.5 * n.y);
+    c += spill(vec3(30.0, 60.0, -40.0), vec3(0.5, 0.62, 0.7), 0.0, n, v, base, f0, rough);
+    vec3 below = vec3(uMiddle.x, uMiddle.y - 2.6, uMiddle.z) - at;
+    c += spill(below, vec3(4.6, 11.0, 7.6) * (0.12 + 0.88 * uOn), 0.12, n, v, base, f0, max(rough, 0.35));
+    return c;
+  }`;
+const RUNNING = /* glsl */`
+  vec3 from = vP - uMiddle;
+  float r = length(from.xz), turn = atan(from.z, from.x) / 6.2832;
+  float run = 0.12 + 0.88 * pow(0.5 + 0.5 * cos((turn * 3.0 - uTime * 0.22) * 6.2832), 4.0);
+  c += data.r * (r > 6.0 ? vec3(1.0, 0.8, 0.52) * 2.2 * run : vec3(0.4, 1.0, 0.75) * (0.25 + 1.4 * uOn));`;
 
 const ray = () => shader({ uBeam: { value: 0 } }, `uniform float uBeam;
   void main() {
@@ -76,20 +70,22 @@ export class Ufo {
   constructor(group) {
     const uniforms = this.uniforms = { uBeam: { value: 0 } };
     this.ufo = new THREE.Group();
-    const hull = solid('#59656a', { light: [0.12, 0.17, 0.19], shine: 1.6 });
-    const profile = [[0, 2.7], [1.6, 2.55], [2.7, 1.9], [3.1, 1.25], [5.6, 0.75], [7.6, 0.2], [7.9, 0]].map(([r, y]) => new THREE.Vector2(r, y));
-    const top = new THREE.Mesh(new THREE.LatheGeometry(profile, 48), hull);
-    hull.side = THREE.DoubleSide;
-    const under = [[7.9, 0], [7.3, -0.35], [4.6, -0.75], [2.1, -0.9], [1.7, -0.7]].map(([r, y]) => new THREE.Vector2(r, y));
-    this.belly = belly();
-    this.lamps = ringLight();
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(7.95, 7.95, 0.3, 56, 1, true), this.lamps);
+    this.on = { value: 1 };
+    this.middle = { value: new THREE.Vector3() };
+    loadBaked('ufo').then(({ parts, maps }) => {
+      const material = baked(maps, { uOn: this.on, uMiddle: this.middle }, `uniform vec3 uMiddle;${NIGHT}`, { glow: RUNNING });
+      const hull = new THREE.InstancedMesh(parts.del.geometry, material, 8);
+      const turn = new THREE.Matrix4();
+      for (let i = 0; i < 8; i++) hull.setMatrixAt(i, turn.makeRotationY((i * Math.PI) / 4));
+      hull.frustumCulled = false;
+      this.ufo.add(hull);
+    }).catch((error) => console.error(error));
     this.hole = new THREE.Mesh(new THREE.CircleGeometry(1.75, 32).rotateX(Math.PI / 2), shader({ uOn: { value: 1 } }, `uniform float uOn;
       void main() { float r = length(vP.xz) / 1.75; gl_FragColor = vec4(mix(vec3(0.9, 1.0, 0.95), vec3(0.3, 1.0, 0.7), r) * (0.25 + 0.75 * uOn), 1.0);
       #include <colorspace_fragment>
       }`));
     this.hole.position.y = -0.72;
-    this.ufo.add(top, new THREE.Mesh(new THREE.LatheGeometry(under, 48), this.belly), rim, this.hole);
+    this.ufo.add(this.hole);
     this.halo = new THREE.Mesh(new THREE.PlaneGeometry(64, 46), shader({}, `void main() {
       float r = length(vUv * 2.0 - 1.0);
       gl_FragColor = vec4(vec3(0.22, 0.75, 0.55) * pow(max(1.0 - r, 0.0), 2.2) * 0.55, 1.0);
@@ -125,7 +121,8 @@ export class Ufo {
     this.column.position.set(spot.x, ground, spot.y);
     this.column.visible = beam > 0;
     this.uniforms.uBeam.value = beam;
-    this.belly.uniforms.uOn.value = 0.25 + 0.75 * beam;
+    this.on.value = beam;
+    this.middle.value.copy(this.ufo.position);
     this.hole.material.uniforms.uOn.value = beam;
   }
 }
