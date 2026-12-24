@@ -587,6 +587,49 @@ def pod(seconds=26):
     save('pod', out, False, .85)
 
 
+def arena(seconds=32):
+    """Krigstrommer, dype horn og et kor av noe som ikke er mennesker."""
+    n = int(seconds * RATE)
+    out = np.zeros(n)
+    beat = .5
+    for i in range(int(seconds / beat * 2)):
+        step = i % 16
+        hard = {0: 1, 3: .6, 6: .8, 8: 1, 10: .5, 11: .5, 14: .75}.get(step, 0)
+        if (i // 16) % 4 == 3 and step >= 8:
+            hard = .55 + .05 * (step - 8)
+        if not hard:
+            continue
+        s = times(1.1)
+        skin = np.sin(2 * np.pi * (52 * s + 5 * (1 - np.exp(-s * 28)))) * np.exp(-s * 5.5)
+        slap = band(noise(len(s)), 150, 1500)
+        add(out, i * beat / 2 + rng.normal(0, .004), hard * (1.9 * skin + .35 * slap / slap.std() * np.exp(-s * 38)))
+    for bar, root in enumerate([36.7, 36.7, 34.6, 41.2, 36.7, 36.7, 43.7, 34.6]):
+        s = times(4.4)
+        shape = np.clip(s / 1.2, 0, 1) * np.clip((4.4 - s) / 1.4, 0, 1)
+        horn = sum(np.sin(2 * np.pi * root * k * h * s + .5 * h) / h ** 1.2 for k in (1, 1.5, 2) for h in range(1, 8))
+        add(out, bar * 4, .22 * horn * shape)
+        voice = band(noise(len(s)), root * 5.6, root * 6.4, .04)
+        add(out, bar * 4, .3 * voice / voice.std() * shape)
+    save('musikk-arena', room(out, 3.4, .35, 3000), True, .85, 96)
+
+
+def jubel(seconds=5):
+    """Tilskuerne på tribunen. Hundrevis av strupelyder oppå hverandre."""
+    s = times(seconds)
+    out = np.zeros(len(s))
+    for _ in range(70):
+        start, long = rng.uniform(0, 1.6), rng.uniform(1, 3.2)
+        k = times(long)
+        f = rng.uniform(85, 260) * (1 + .18 * np.sin(np.pi * k / long) + .02 * np.sin(2 * np.pi * rng.uniform(5, 11) * k))
+        phase = 2 * np.pi * np.cumsum(f) / RATE
+        voice = sum(np.sin(phase * h) / h ** .8 for h in range(1, 9)) * (1 + .5 * np.sin(2 * np.pi * rng.uniform(18, 34) * k))
+        i = int(start * RATE)
+        piece = (voice * np.sin(np.pi * k / long) ** .7 * rng.uniform(.3, 1))[: len(out) - i]
+        out[i: i + len(piece)] += piece
+    air = band(noise(len(s)), 300, 2500) * np.sin(np.pi * s / seconds)
+    save('jubel', room(band(out, 90, 2200) + 2.5 * air / air.std(), 2.2, .6, 2500), False, .7)
+
+
 def knapp():
     s = times(.35)
     out = np.sin(2 * np.pi * 190 * s) * np.exp(-s * 60) + .5 * np.sin(2 * np.pi * 880 * s) * np.exp(-s * 14) + .3 * np.sin(2 * np.pi * 1320 * s) * np.exp(-s * 18)
@@ -603,7 +646,7 @@ def hyper(seconds=11):
 
 
 ALL = (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
-       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper)
+       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel)
 # Skriv navn etter mappen for å lage bare noen av dem.
 for make in ALL:
     if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:

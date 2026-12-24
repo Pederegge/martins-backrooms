@@ -25,7 +25,7 @@ const tools = (bane) => ({
     // Portalen lengst fra start blir den låste porten til romskipet. Den andre mister makkeren sin og tas bort.
     bane.things = bane.things.filter((t) => !added.includes(t.type) && !(t.type === 'portal' && t.x === 10));
     const gate = bane.things.find((t) => t.type === 'portal');
-    Object.assign(gate, { locked: true, to: 'romskip', colour: 'gronn' });
+    Object.assign(gate, { locked: true, to: 'bum', colour: 'gronn' });
     bane.things.find((t) => t.type === 'start').turn = 2;
     put('base', 6, 6);
     // En bit i hver sin del av kartet, aldri rett ved plassen til et monster.
@@ -77,8 +77,8 @@ const tools = (bane) => ({
   // Hemmelige rom.
   room(4, 9, 3, 3, SHIP); room(5, 12, 1, 1, SHIP); across(5, 13, 1, 2); put('evne', 5, 9); put('oyne', 5, 10);
   room(25, 26, 3, 3, SHIP); down(25, 27, 1, 2); put('evne', 27, 27); put('oyne', 26, 27);
-  put('start', 4, 15, { turn: 1 });
-  put('portal', 29, 15, { colour: 'gronn', turn: 3, to: 'bum' });
+  put('start', 28, 15, { turn: 3 }); // man kommer fra arenaen, og nødpoden er i den andre enden
+  put('sverddel', 17, 3);
   put('pod', 2, 23);
   for (const [x, y] of [[13, 3], [22, 27], [16, 19]]) put('monster', x, y);
   for (const [x, y, colour, mode] of [[4, 14, 'gronn', 'lyser'], [6, 17, 'hvit', 'flimrer'], [10, 15, 'gronn', 'flimrer'], [14, 13, 'hvit', 'flimrer'], [19, 18, 'gronn', 'lyser'], [17, 9, 'rod', 'flimrer'],
@@ -89,7 +89,7 @@ const tools = (bane) => ({
   for (const [x, y] of [[5, 16], [9, 16], [14, 15], [19, 14], [17, 8], [12, 2], [19, 4], [24, 15], [27, 17], [17, 22], [14, 28], [19, 27], [23, 26], [8, 27], [2, 25]]) put('take', x, y);
   for (const [x, y, sound] of [[17, 4, 'hvisking'], [12, 27, 'banking'], [22, 29, 'piping'], [20, 11, 'metall'], [28, 12, 'summing'], [4, 28, 'summing'], [25, 4, 'knirk'], [16, 17, 'drypp']]) put('lyd', x, y, { sound });
   for (const [x, y] of [[29, 3], [2, 29], [15, 29], [25, 28]]) put('liv', x, y);
-  bane.settings = { darkness: 0.25, fog: 0.26, fogColour: 'gronn', music: 'romskip', surprises: 2 };
+  bane.settings = { darkness: 0.25, fog: 0.26, fogColour: 'gronn', music: 'romskip', surprises: 2, danger: 0.35 };
   save('romskip', bane);
 }
 
@@ -122,7 +122,7 @@ const tools = (bane) => ({
   hill(11, 34, 2.6, 3, 5, { ghost: true });
   hill(38, 34, 2.4, 3, 4.5, { ghost: true });
   put('start', 15, 2, { turn: 2 });
-  put('portal', 3, 5, { colour: 'gronn', turn: 2, to: 'romskip', locked: true });
+  put('portal', 3, 5, { colour: 'gronn', turn: 2, to: 'arena', locked: true });
   put('evne', 5, 17); put('evne', 18, 17);
   for (const [x, y] of [[28, 27], [7, 22]]) put('monster', x, y);
   for (const [x, y, colour, mode] of [[4, 6, 'gronn', 'flimrer'], [11, 11, 'varm', 'flimrer'], [12, 12, 'varm', 'lyser'], [20, 7, 'varm', 'flimrer'], [23, 8, 'rod', 'flimrer'], [27, 13, 'varm', 'flimrer'], [22, 23, 'varm', 'lyser'], [4, 27, 'varm', 'flimrer']]) put('lampe', x, y, { colour, mode });

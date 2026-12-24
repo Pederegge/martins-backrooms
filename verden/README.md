@@ -30,14 +30,16 @@ Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to
 
 ## Oppdraget
 
-Rekkefølgen er Martins kart, romskipet, bum-kartet, romskipet igjen og nødpoden.
+Rekkefølgen er Martins kart, bum-kartet, arenaen, romskipet og nødpoden.
 
 - `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og fem minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
 - `flukt.js`: turen hjem. Fire knapper i rekkefølge starter poden, så kommer hangaren, galaksen, hyperfart og rulleteksten. Teksten og tidene står øverst i fila.
+- `kamp.js`: bølgene i arenaen. Hvor mange fiender og hva slags står øverst i fila.
+- `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.
 - `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
 - `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
 - `partitur.js`: musikken. Den skifter tema etter kartet og blir mer intens når et monster er nær eller tiden er knapp.
-- `verktoy/kart.mjs`: lager romskipet og bum-kartet, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.
+- `verktoy/kart.mjs`: lager romskipet, bum-kartet og arenaen, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.
 
 Spilleren har fem liv. Dør man, mistes ett liv, men biter og evner beholdes. Er alle brukt opp, begynner alt på nytt på det første kartet. Ekstra liv (`liv`) ligger på faste plasser, men er bare av og til der. Husene på bum-kartet er de samme til spillet startes på nytt.
 
