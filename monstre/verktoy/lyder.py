@@ -476,3 +476,110 @@ save('jakt2', bow(49.0), 0.75)
 save('glefs', snap(), 0.75)
 save('spytt', spit(), 0.55)
 save('brus', rush(), 0.6)
+
+
+# --- Plasmablasteren ---
+
+def sizzle(n, low, high, grains):
+    """Plasma som freser: støy hakket opp i tilfeldige små utbrudd."""
+    t = np.arange(n) / RATE
+    gate = np.clip(shaky(n, grains, grains * 6) * 1.6, 0, None) ** 1.5
+    return band(rng.standard_normal(n), low, high) * gate * (0.7 + 0.3 * np.sin(2 * np.pi * 63 * t))
+
+
+def swept(t, top, bottom, fall, bend=0.0, rate=37):
+    """En tone som stuper, med litt vibrering, og fasen til den."""
+    pitch = bottom + (top - bottom) * np.exp(-t * fall)
+    return 2 * np.pi * np.cumsum(pitch * (1 + bend * np.sin(2 * np.pi * rate * t))) / RATE
+
+
+def plasma_shot(seconds=0.75, deep=1.0):
+    """Tre lag: et vått smell når kulen slipper, en metallisk tone som stuper, og fres som henger igjen i ørene."""
+    t = times(seconds)
+    n = len(t)
+    pop = np.sin(swept(t, 420 * deep, 48 * deep, 34)) * np.exp(-t * 13)
+    carrier = swept(t, 1900 * deep, 210 * deep, 15, 0.05)
+    ring = np.sin(carrier + 3.2 * np.exp(-t * 7) * np.sin(carrier * 1.414)) * np.exp(-t * 8.5)
+    second = np.sin(swept(t, 980 * deep, 150 * deep, 10, 0.09, 29)) * np.exp(-t * 7)
+    snap = band(rng.standard_normal(n), 1200, 9000) * np.exp(-t * 75)
+    tail = sizzle(n, 900, 6500, 45) * np.exp(-t * 6.5) * np.minimum(1, t / 0.03)
+    mono = np.tanh(1.7 * (1.15 * pop + 0.75 * ring + 0.45 * second + 0.7 * snap)) + 0.55 * tail
+    return mono * ends(t, seconds, 0.0015, 0.2)
+
+
+def plasma_heavy(seconds=1.7):
+    """Det store skuddet: et sug på et øyeblikk, så hele den dype versjonen med et rom rundt."""
+    t = times(seconds)
+    n = len(t)
+    shot = np.zeros(n)
+    low = plasma_shot(seconds, 0.52)
+    shot[:] = low
+    sub = np.sin(swept(t, 120, 31, 7)) * np.exp(-t * 3.6)
+    howl = np.sin(swept(t, 760, 88, 4.2, 0.12, 21)) * np.exp(-t * 3.4)
+    tail = sizzle(n, 500, 5000, 30) * np.exp(-t * 2.8)
+    x = np.tanh(1.5 * (shot + 1.1 * sub + 0.45 * howl)) + 0.5 * tail
+    for gap, much in ((0.083, 0.28), (0.171, 0.18), (0.293, 0.11)):  # ekko i hallen
+        k = int(gap * RATE)
+        x[k:] += much * band(x, 60, 2400)[:-k]
+    return x * ends(t, seconds, 0.0015, 0.5)
+
+
+def plasma_hit(seconds=0.8):
+    """Kulen treffer: et kort klask, og så brenner det seg inn."""
+    t = times(seconds)
+    n = len(t)
+    slap_ = band(rng.standard_normal(n), 250, 4500) * np.exp(-t * 38)
+    drop = np.sin(swept(t, 300, 60, 28)) * np.exp(-t * 14)
+    burn = sizzle(n, 1500, 8500, 70) * np.exp(-t * 5) * np.minimum(1, t / 0.02)
+    return (np.tanh(1.8 * (slap_ + drop)) + 0.8 * burn) * ends(t, seconds, 0.001, 0.25)
+
+
+def plasma_burst(seconds=2.0):
+    """Den store kulen sprenges: et dypt brak, et skrikende etterslep og glør som freser."""
+    t = times(seconds)
+    n = len(t)
+    crack = band(rng.standard_normal(n), 90, 5000) * (np.exp(-t * 20) + 0.22 * np.exp(-t * 3.5))
+    sub = np.sin(swept(t, 150, 29, 9)) * np.exp(-t * 3)
+    warp = np.sin(swept(t, 1300, 70, 6, 0.2, 17)) * np.exp(-t * 5)
+    embers = sizzle(n, 1200, 7500, 55) * np.exp(-t * 2.4)
+    return (np.tanh(1.8 * (crack + 1.2 * sub + 0.5 * warp)) + 0.45 * embers) * ends(t, seconds, 0.001, 0.6)
+
+
+def charge(seconds=6.0):
+    """Ladingen: en tone som stiger i ett sekund, og så synger og skjelver til du slipper."""
+    t = times(seconds)
+    n = len(t)
+    up = np.clip((t - 0.0) / 1.0, 0, 1)
+    pitch = 70 * 2 ** (2.6 * up ** 1.4) * (1 + (0.012 + 0.02 * up) * np.sin(2 * np.pi * (7 + 16 * up) * t))
+    phase = 2 * np.pi * np.cumsum(pitch) / RATE
+    hum = np.sin(phase) + 0.6 * np.sin(2.01 * phase + 1.4 * np.sin(phase * 0.5)) + 0.35 * np.sin(3.98 * phase)
+    crackle = sizzle(n, 1800, 8000, 40) * (0.15 + 0.85 * up)
+    return (np.tanh(1.2 * hum) * (0.25 + 0.75 * up) + 0.5 * crackle) * ends(t, seconds, 0.03, 0.8)
+
+
+def steam(seconds=1.6):
+    """Lukene spretter opp, og varm damp går ut."""
+    t = times(seconds)
+    n = len(t)
+    clunk = sum(np.sin(2 * np.pi * f * t) for f in (180, 437, 911)) / 3 * np.exp(-t * 32)
+    hiss = band(rng.standard_normal(n), 1500, 9000) * np.exp(-np.maximum(t - 0.12, 0) * 2.6) * np.minimum(1, np.maximum(t - 0.05, 0) / 0.05)
+    down = np.sin(swept(t, 420, 55, 2.2, 0.03)) * np.exp(-t * 2.5) * 0.4
+    return (1.1 * clunk + 0.6 * hiss + down) * ends(t, seconds, 0.002, 0.4)
+
+
+def click(seconds=0.4):
+    """Lukene smekker igjen, og en liten tone sier at den er klar."""
+    t = times(seconds)
+    late = np.maximum(t - 0.07, 0)
+    snap_ = band(rng.standard_normal(len(t)), 700, 5000) * (np.exp(-t * 130) + 0.8 * (t > 0.07) * np.exp(-late * 120))
+    tone = np.sin(2 * np.pi * 620 * t + 1.5 * np.sin(2 * np.pi * 930 * t)) * (t > 0.07) * np.exp(-late * 16)
+    return (snap_ + 0.45 * tone) * ends(t, seconds, 0.002, 0.1)
+
+
+save('plasma', plasma_shot(), 0.75)
+save('plasmastor', plasma_heavy(), 0.85)
+save('plasmatreff', plasma_hit(), 0.65)
+save('plasmasmell', plasma_burst(), 0.85)
+save('lad', charge(), 0.5)
+save('damp', steam(), 0.6)
+save('klikk', click(), 0.5)

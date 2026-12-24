@@ -135,17 +135,19 @@ export class Game {
       if (e.code === 'KeyG' && !e.repeat) this.pressNext?.();
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+      if (e.code === 'KeyR') this.releaseFire?.();
+    });
     addEventListener('blur', () => this.keys.clear());
     canvas.addEventListener('click', () => {
       if (!this.running || this.inVR) return;
       if (document.pointerLockElement !== canvas) this.lock();
       else this.pressSwing?.();
     });
-    canvas.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      if (this.running && !this.inVR) this.pressFire?.();
-    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && this.running && !this.inVR) this.pressFire?.(); });
+    addEventListener('mouseup', (e) => { if (e.button === 2 && this.running && !this.inVR) this.releaseFire?.(); });
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
     document.addEventListener('pointerlockchange', () => this.onLock(document.pointerLockElement === canvas));
     addEventListener('mousemove', (e) => {
@@ -342,6 +344,7 @@ export class Game {
         const pressed = Boolean(pad.buttons[button]?.pressed);
         const key = `${press}-${source.handedness}`;
         if (pressed && !this[key]) this[press]?.();
+        if (!pressed && this[key] && press === 'pressFire') this.releaseFire?.();
         this[key] = pressed;
       }
     }

@@ -11,7 +11,7 @@ import { PlayerBody } from './kropp.js';
 import { Giants } from './kjemper.js';
 import { Monster } from './monster.js';
 import { MOST_POWER, Sword } from './sverd.js';
-import { Blaster, blasterMesh, passes } from './blaster.js';
+import { BLAST, Blaster, blasterMesh, passes } from './blaster.js';
 import { BITES, SCARES, pick } from './skremsel.js';
 import { Fright } from './stemme.js';
 import { Eel } from './aal.js';
@@ -110,6 +110,7 @@ export class HuntGame extends Game {
     this.queue = [];    // fiendene i bølgen som ikke har kommet opp ennå
     this.arena = false; // på et kart med sverd kommer fiendene bare i bølger
     this.blaster = new Blaster(this.scene);
+    this.blaster.onSound = (what) => this.blasterSound(what);
     this.crowd = new Crowd();
     this.targets = [];  // ting blasteren kan ødelegge: { position, radius, hit() }
     this.sparks = new Drops(this.scene, 90, [0.75, 0.3, 1], { lit: { value: 1.2 }, size: 0.018 });
@@ -314,7 +315,7 @@ export class HuntGame extends Game {
   grips() { return Object.values(this.hands()); }
 
   // En lyd midt i hodet, uten retning.
-  flat(name, volume) { this.monsters[0]?.voice.flat(name, volume); }
+  flat(name, volume, pitch = 1) { const voice = this.monsters[0]?.voice; voice?.once(name, volume, voice.output, pitch); }
 
   // Kjempearmene: treffer en neve et monster, flyr det bakover. På skjermen slår du det som er rett foran deg.
   punch(delta, hands) {
@@ -369,17 +370,35 @@ export class HuntGame extends Game {
   gainBlaster() {
     this.blaster.owned = true;
     this.flat('evne', 0.8);
-    this.say?.(this.inVR ? 'You got the blaster!\nShoot with the left trigger' : 'You got the blaster!\nShoot with the right mouse button', 5);
+    this.say?.(this.inVR ? 'You got the blaster!\nLeft trigger to shoot. Hold it to charge!' : 'You got the blaster!\nRight mouse button to shoot. Hold it to charge!', 5);
   }
 
-  // Avtrekkeren på venstre hånd, eller høyre museknapp.
-  pressFire() {
-    if (this.light || this.scare || this.trip || this.dazed > 0) return;
-    // På skjermen går skuddet dit du ser.
-    const aim = this.inVR ? null : this.head.clone().addScaledVector(this.forward, 14);
-    if (!this.blaster.fire(aim)) return;
-    this.flat('skudd', 0.55);
-    this.shudder(0.6, 60);
+  // Avtrekkeren på venstre hånd, eller høyre museknapp. Et trykk skyter. Holder du inne, lader den til et stort skudd.
+  pressFire() { if (!(this.light || this.scare || this.trip || this.dazed > 0)) this.fired(this.blaster.fire(this.aim)); }
+
+  releaseFire() {
+    this.chargeSound?.stop();
+    this.chargeSound = null;
+    if (this.light || this.scare || this.trip || this.dazed > 0) { this.blaster.holding = false; return; }
+    this.fired(this.blaster.release(this.aim));
+  }
+
+  // På skjermen går skuddet dit du ser.
+  get aim() { return this.inVR ? null : this.head.clone().addScaledVector(this.forward, 14); }
+
+  fired(how) {
+    if (!how) return;
+    this.flat(how === 'stor' ? 'plasmastor' : 'plasma', how === 'stor' ? 0.9 : 0.6, 0.95 + 0.1 * Math.random());
+    this.shudder(how === 'stor' ? 1 : 0.7, how === 'stor' ? 260 : 80);
+  }
+
+  // Blasteren lader, blir varm eller er klar igjen.
+  async blasterSound(what) {
+    if (what !== 'lad') { this.flat(what === 'damp' ? 'damp' : 'klikk', what === 'damp' ? 0.7 : 0.5); return; }
+    this.chargeSound?.stop();
+    const sound = await this.monsters[0]?.voice.once('lad', 0.55, this.monsters[0].voice.output, 1);
+    if (this.blaster.holding) this.chargeSound = sound;
+    else sound?.stop();
   }
 
   // Kulene som er i lufta, dine og minibossens.
@@ -387,6 +406,10 @@ export class HuntGame extends Game {
     const { blaster, sword } = this;
     const hand = this.inVR ? hands.L : null;
     blaster.carry(delta, hand, this.inVR ? null : this.camera, Math.sqrt(this.big));
+    if (blaster.charge > 0.1) {
+      this.tremble = (this.tremble ?? 0) - delta;
+      if (this.tremble < 0) { this.tremble = 0.09; this.shudder(0.12 + 0.35 * blaster.charge, 60); }
+    }
     this.sparks.fly(delta);
     for (const m of this.monsters) {
       if (!m.kind.shoots || !m.root.visible || m.sunk > 0 || m.away > 0 || m.hunter.stun > 0) continue;
@@ -396,7 +419,7 @@ export class HuntGame extends Game {
       m.reload = 2.6;
       const from = (m.figure.bones.HåndL ?? m.figure.bones.Hode).getWorldPosition(new THREE.Vector3());
       blaster.send(from, this.head.clone().sub(from), false);
-      m.voice.once('skudd', 1, undefined, 0.5);
+      m.voice.once('plasma', 1, undefined, 0.55);
     }
     blaster.fly(delta, this.bane, (bolt, from, wall) => this.impact(bolt, from, wall));
   }
@@ -413,8 +436,11 @@ export class HuntGame extends Game {
         if (passes(from, at, middle) > 0.4 * m.kind.size + bolt.size) continue;
         this.spark(at, 25);
         m.voice.once('sjokk', 0.4);
-        // En kule du har slått tilbake, gjør mye mer enn et vanlig skudd.
-        if (m.strike(this.head.x, this.head.z, 0, bolt.back ? 3 : 0.8, bolt.back ? 1.5 : 0.35)) this.fell(m, bolt.way);
+        this.sizzle(m.voice, bolt);
+        // En kule du har slått tilbake, gjør mye mer enn et vanlig skudd. Den store gjør mest, og tar dem som står rundt også.
+        const force = bolt.back ? 3 : bolt.heavy ? 3.2 * bolt.heavy : 0.8;
+        if (m.strike(this.head.x, this.head.z, 0, force, bolt.back || bolt.heavy ? 1.5 : 0.35)) this.fell(m, bolt.way);
+        if (bolt.heavy) this.blastAround(at, m);
         return true;
       }
     } else {
@@ -425,7 +451,6 @@ export class HuntGame extends Game {
         bolt.speed = 11;
         if (boss) bolt.way.set(boss.hunter.x, boss.root.position.y + boss.kind.size, boss.hunter.z).sub(at).normalize();
         else bolt.way.negate();
-        bolt.mesh.material.uniforms.uTail.value.copy(bolt.way).multiplyScalar(-0.5);
         this.flat('sjokk', 0.8);
         this.shudder(1, 120);
         this.sword.flash = 1;
@@ -440,8 +465,36 @@ export class HuntGame extends Game {
         return true;
       }
     }
-    if (wall) this.spark(from, 14);
+    if (wall) {
+      this.spark(from, bolt.heavy ? 40 : 14);
+      if (bolt.mine) {
+        this.sizzle(this.hitVoice(from), bolt);
+        if (bolt.heavy) this.blastAround(from);
+      }
+    }
     return false;
+  }
+
+  sizzle(voice, bolt) { voice?.once(bolt.heavy ? 'plasmasmell' : 'plasmatreff', bolt.heavy ? 1 : 0.8, bolt.heavy ? voice.output : undefined, 1); }
+
+  // Lyden av et treff i en vegg kommer fra veggen. Er den langt unna, er den svakere.
+  hitVoice(at) {
+    const { context } = this;
+    this.strikeAt ??= new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 2.5 });
+    if (this.strikeOut !== this.sound.master) { this.strikeAt.disconnect(); this.strikeAt.connect(this.sound.master); this.strikeOut = this.sound.master; }
+    this.strikeAt.positionX.value = at.x; this.strikeAt.positionY.value = at.y; this.strikeAt.positionZ.value = at.z;
+    const { voice } = this.monsters[0] ?? {};
+    return voice && { output: voice.output, once: (name, volume, output, pitch) => voice.once(name, volume, output ?? this.strikeAt, pitch) };
+  }
+
+  // Den store kulen sprenges, og alle som står nær, får kjenne det.
+  blastAround(at, but = null) {
+    this.shudder(1, 200);
+    for (const m of this.monsters) {
+      if (m === but || !m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
+      const gap = Math.hypot(m.hunter.x - at.x, m.hunter.z - at.z);
+      if (gap < BLAST && m.strike(at.x, at.z, 0, 1.6 * (1 - 0.5 * gap / BLAST), 1)) this.fell(m, new THREE.Vector3(m.hunter.x - at.x, 0.2, m.hunter.z - at.z).normalize());
+    }
   }
 
   spark(at, count) {
@@ -786,7 +839,7 @@ export class HuntGame extends Game {
       const see = this.skills.active('radar');
       const { uFront, uAura } = m.figure.uniforms;
       uFront.value = see ? 1 : 0;
-      if (m.hunter.stun > 0 && m.shaking) uAura.value.set(0.02, 0.1, 0.22);
+      if (m.hunter.stun > 0 && m.shaking) uAura.value.set(0.015, 0.045, 0.10);
       else if (see) uAura.value.set(0.28, 0.02, 0.02);
       else uAura.value.set(0, 0, 0);
       if (m.hunter.stun <= 0) m.shaking = false;
