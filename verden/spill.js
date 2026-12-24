@@ -658,6 +658,10 @@ export class Game {
     const slow = Math.min(1, delta * (swimming ? 3.5 : 12));
     if (!this.inVR) {
       this.low += (bottom - this.low) * Math.min(1, delta * (swimming ? 3.5 : 7));
+      // På skjerm dukker du med C og hopper med V. I brillene gjør du det selv.
+      this.hop = this.keys.has('KeyV') && !this.hop ? 0.75 : Math.max(0, (this.hop ?? 0) - delta);
+      const goal = EYES + (this.hop ? 0.5 * Math.sin((this.hop / 0.75) * Math.PI) : this.keys.has('KeyC') ? -0.35 : 0);
+      this.camera.position.y += (goal - this.camera.position.y) * Math.min(1, delta * 14);
       return;
     }
     // Setter eller reiser du deg i stua, finner spillet rolig den nye høyden din.

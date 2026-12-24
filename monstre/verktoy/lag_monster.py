@@ -2,7 +2,9 @@
 
 Martin ville ha det mer realistisk og skumlere enn den første utgaven. Alt på tegningen er med: den store munnen,
 de gule tennene, pupillene i mørke huler, sømmen over hodet, hullet i siden, blodet, M-en og ingen bein.
-Kjør: python lag_monster.py <monster.blend>
+Kjør: python lag_monster.py <monster.blend> [liten | stor | kriger | kjempe]
+
+Uten slag blir det monsteret på tegningen. De andre er varianter av det i samme stil, med samme skjelett og bevegelser.
 """
 import os
 import sys
@@ -18,6 +20,7 @@ import skjelett as s
 from form import ball, cut, join, noise, smooth, tube, vec
 
 OUT = os.path.abspath(sys.argv[1])
+KIND = sys.argv[2] if len(sys.argv) > 2 else 'vanlig'
 rng = np.random.default_rng(3)
 
 # Armene er lange og magre. I ro er albuene bøyd, så det kan strekke seg langt.
@@ -28,7 +31,22 @@ ARMS = {
 TRIANGLES = 10000  # så mange kan kroppen ha uten at det hakker i brillene
 HINGE = (0, 0.05, 1.30)
 MOUTH = (0, -0.36, 1.25)
-EYES = [(0.080, -0.178, 1.600), (-0.077, -0.178, 1.607)]
+# Øynene: hvor de er, og hvor store.
+EYES = {
+    'vanlig': [(0.080, -0.178, 1.600, 1), (-0.077, -0.178, 1.607, 1)],
+    # Den lille har altfor store øyne.
+    'liten': [(0.086, -0.170, 1.600, 1.36), (-0.084, -0.170, 1.606, 1.42)],
+    # Den store har øyne over hele pannen, og ser deg på langt hold.
+    'stor': [(0.082, -0.178, 1.590, 0.95), (-0.079, -0.178, 1.597, 1.05), (0.050, -0.215, 1.690, 0.55), (-0.040, -0.218, 1.683, 0.62),
+             (0.120, -0.150, 1.690, 0.45), (-0.118, -0.152, 1.700, 0.50), (0.006, -0.172, 1.765, 0.50)],
+    'kriger': [(0.080, -0.178, 1.600, 0.8), (-0.077, -0.178, 1.607, 0.8)],
+    'kjempe': [(0.084, -0.178, 1.585, 0.9), (-0.081, -0.178, 1.592, 0.9)],
+}[KIND]
+# Tennene: hvor lange, hvor brede, hvor mange, og hvor mye de spriker ut av munnen.
+TEETH = {'vanlig': (1, 1, 1, 0), 'liten': (1.45, 0.55, 2, 0.10), 'stor': (2.0, 1.55, 1, 0.34), 'kriger': (1.6, 1.0, 1, 0.16), 'kjempe': (1.75, 1.45, 1, 0.24)}[KIND]
+THICK = {'vanlig': 1, 'liten': 0.80, 'stor': 1.12, 'kriger': 1.12, 'kjempe': 1.38}[KIND]  # armene
+HIGH = {'kriger': 2.04, 'kjempe': 2.12}.get(KIND, 1.92)
+MAW = (0, -0.17, 0.70)  # munnen kjempen har i brystet
 SPINE = [(0, 0.145, 0.98), (0, 0.165, 0.80), (0, 0.145, 0.60), (0, 0.125, 0.42), (0, 0.13, 0.26), (0.01, 0.15, 0.13), (0.03, 0.21, 0.035)]
 WOUND = [(0.058, -0.3, 0.375), (0.066, 0.3, 0.435)]
 
@@ -53,6 +71,53 @@ def fingers(side):
     k = (x - m * 0.03, y - 0.005, 0.05)
     out.append([k, (k[0] - m * 0.05, k[1] - 0.035, 0.062), (k[0] - m * 0.075, k[1] - 0.085, 0.035), (k[0] - m * 0.075, k[1] - 0.125, 0.010)])
     return out
+
+
+# --- Bein som stikker ut av huden på krigeren og kjempen ---
+
+def spikes(p):
+    """Pigger langs ryggen og skuldrene."""
+    d = np.full(len(p), 9, np.float32)
+    if KIND not in ('kriger', 'kjempe'):
+        return d
+    for i, (y, z, long) in enumerate(((0.13, 0.99, 0.13), (0.15, 0.90, 0.19), (0.165, 0.80, 0.21), (0.155, 0.70, 0.17), (0.145, 0.60, 0.13), (0.125, 0.48, 0.10))):
+        d = np.minimum(d, tube(p, [(0, y, z), (0.01 * (-1) ** i, y + long * 0.6, z + long * 0.35), (0, y + long, z + long * 0.95)], (0.026, 0.017, 0.003)))
+    for m in (-1, 1):
+        for x, y, long in ((0.20, 0.05, 0.11), (0.27, 0.03, 0.17), (0.31, 0.06, 0.10)):
+            d = np.minimum(d, tube(p, [(m * x, y, 0.98), (m * (x + 0.35 * long), y + 0.3 * long, 0.99 + 0.6 * long), (m * (x + 0.4 * long), y + 0.75 * long, 0.99 + long)], (0.026, 0.016, 0.003)))
+    return d
+
+
+def blade(p, side):
+    """Krigeren har beinpipa ut gjennom underarmen, slipt som et blad."""
+    if KIND != 'kriger':
+        return np.full(len(p), 9, np.float32)
+    b, c = (np.array(q) for q in ARMS[side][1:])
+    m = 1 if side == 'L' else -1
+    return tube(p, [b * 0.35 + c * 0.65, b * 0.85 + c * 0.15 + (m * 0.03, 0.05, 0.02), b + (m * 0.07, 0.17, 0.16)], (0.018, 0.026, 0.003))
+
+
+def crown(p):
+    """Horn og kammer på hodet."""
+    d = np.full(len(p), 9, np.float32)
+    if KIND == 'kriger':
+        for i, x in enumerate((-0.11, -0.055, 0.0, 0.055, 0.11)):
+            long = (0.10, 0.15, 0.19, 0.14, 0.11)[i]
+            d = np.minimum(d, tube(p, [(x, 0.0, 1.80), (x * 1.2, 0.05 + long * 0.4, 1.83 + long * 0.55), (x * 1.3, 0.06 + long, 1.83 + long * 0.9)], (0.030, 0.020, 0.003)))
+    elif KIND == 'kjempe':
+        for m, broken in ((1, False), (-1, True)):
+            horn = [(m * 0.13, 0.0, 1.79), (m * 0.25, 0.03, 1.88), (m * 0.31, -0.06, 1.98), (m * 0.27, -0.19, 2.07)]
+            d = np.minimum(d, tube(p, horn[:3] if broken else horn, (0.046, 0.036, 0.026) if broken else (0.046, 0.036, 0.023, 0.003)))
+    return d
+
+
+def bones(p):
+    return np.minimum.reduce([spikes(p), crown(p), blade(p, 'L'), blade(p, 'R')])
+
+
+def maw(p):
+    """Avstanden til gapet i brystet, der 1 er kanten."""
+    return np.linalg.norm((p - vec(*MAW)) / vec(0.085, 0.15, 0.225), axis=1)
 
 
 # --- Kroppen ---
@@ -81,7 +146,10 @@ def trunk(p):
     for i, c in enumerate(between(SPINE, 19)):
         r = 0.026 - 0.0006 * i
         d = join(d, ball(p, c, (r * 1.05, r * 1.15, r * 0.82)), 0.016)
-    return d
+    if KIND == 'kjempe':
+        d = join(d, ball(p, MAW, (0.112, 0.060, 0.255)) + 0.012, 0.03)
+        d = cut(d, ball(p, MAW, (0.078, 0.135, 0.215)), 0.02)
+    return join(d, spikes(p), 0.012)
 
 
 def neck(p):
@@ -100,19 +168,20 @@ def skull(p):
     d = join(d, ball(p, (0, -0.100, 1.640), (0.158, 0.172, 0.135)), 0.06)
     # Overkjeven med gommen.
     d = join(d, ball(p, (0, -0.165, 1.425), (0.128, 0.178, 0.065)), 0.05)
-    for m, (ex, ey, ez) in zip((1, -1), EYES):
+    for m, (_, _, ez, _) in zip((1, -1), EYES):
         d = join(d, tube(p, [(m * 0.018, -0.250, ez + 0.036), (m * 0.085, -0.240, ez + 0.060), (m * 0.152, -0.150, ez + 0.026)], (0.016, 0.022, 0.014)), 0.05)
         d = join(d, tube(p, [(m * 0.070, -0.240, ez - 0.090), (m * 0.138, -0.165, ez - 0.068), (m * 0.172, 0.0, ez - 0.060)], (0.014, 0.021, 0.012)), 0.05)
         d = cut(d, ball(p, (m * 0.185, -0.055, 1.685), (0.035, 0.09, 0.075)), 0.04)
         d = cut(d, ball(p, (m * 0.165, -0.11, 1.450), (0.050, 0.105, 0.058)), 0.035)
-        d = cut(d, ball(p, (ex, -0.275, ez), (0.050, 0.122, 0.044)), 0.022)
-        d = join(d, ball(p, (ex, ey - 0.012, ez), (0.033, 0.033, 0.033)), 0.004)
         d = cut(d, tube(p, [(m * 0.014, -0.33, 1.482), (m * 0.020, -0.21, 1.520)], (0.013, 0.012)), 0.010)
         d = join(d, ball(p, (m * 0.196, 0.05, 1.565), (0.014, 0.030, 0.040)), 0.012)
+    for ex, ey, ez, k in EYES:
+        d = cut(d, ball(p, (ex, ey - 0.097, ez), (0.050 * k, 0.122 * min(k, 1.1), 0.044 * k)), 0.022 * k)
+        d = join(d, ball(p, (ex, ey - 0.012, ez), (0.033 * k,) * 3), 0.004)
     d = join(d, tube(p, [(0, -0.268, 1.600), (0, -0.285, 1.545)], (0.014, 0.010)), 0.02)
     # Ganen.
     d = cut(d, ball(p, (0, -0.145, 1.350), (0.092, 0.205, 0.085)), 0.02)
-    return d
+    return join(d, crown(p), 0.014)
 
 
 def mandible(p):
@@ -142,11 +211,12 @@ def cheeks(p):
 def arm(p, side):
     a, b, c = (np.array(q) for q in ARMS[side])
     m = 1 if side == 'L' else -1
-    d = tube(p, ARMS[side], (0.050, 0.030, 0.023))
+    d = tube(p, ARMS[side], (0.050 * THICK, 0.030 * THICK, 0.023 * THICK))
     d = join(d, ball(p, a + (m * 0.012, 0, 0.004), (0.064, 0.058, 0.060)), 0.04)
-    d = join(d, tube(p, [a * 0.75 + b * 0.25 + (0, -0.012, 0), a * 0.4 + b * 0.6 + (0, -0.014, 0)], (0.043, 0.032)), 0.04)
+    d = join(d, tube(p, [a * 0.75 + b * 0.25 + (0, -0.012, 0), a * 0.4 + b * 0.6 + (0, -0.014, 0)], (0.043 * THICK ** 2, 0.032 * THICK ** 2)), 0.04)
     d = join(d, ball(p, b + (m * 0.004, 0.012, 0.004), (0.037, 0.040, 0.037)), 0.02)
-    d = join(d, tube(p, [b * 0.88 + c * 0.12, b * 0.62 + c * 0.38], (0.036, 0.029)), 0.04)
+    d = join(d, tube(p, [b * 0.88 + c * 0.12, b * 0.62 + c * 0.38], (0.036 * THICK ** 2, 0.029 * THICK ** 2)), 0.04)
+    d = join(d, blade(p, side), 0.010)
     for q in (-1, 1):
         d = join(d, tube(p, [b * 0.8 + c * 0.2 + (q * 0.016, -0.018, 0), c + (q * 0.013, -0.006, 0.012)], (0.012, 0.009)), 0.012)
     d = join(d, ball(p, c + (0, -0.032, -0.012), (0.043, 0.050, 0.022)), 0.022)
@@ -206,6 +276,22 @@ def bump(p, n, e=0.0022):
     return np.clip(1 + 1.0 * ((bent - n) @ lamp), 0.45, 1.6), h
 
 
+def kin(p, c, patch, spots):
+    """Hvert slag har sin egen døde hud."""
+    if KIND == 'liten':  # tynn og gjennomsiktig, med blåmerker
+        c = f.mix(c * vec(1.02, 0.90, 0.88), vec(0.36, 0.22, 0.36), 0.55 * smooth(0.50, 0.70, noise(p + 31, 9, 3)))
+    elif KIND == 'stor':  # grønn og råtten
+        c = f.mix(c * vec(0.68, 0.70, 0.58), vec(0.11, 0.115, 0.07), 0.75 * smooth(0.48, 0.70, noise(p + 31, 8, 3)))
+    elif KIND == 'kriger':  # flådd, med muskler og sener
+        fibre = noise(p, (90, 90, 9), 3)
+        meat = f.mix(vec(0.13, 0.025, 0.02), vec(0.38, 0.12, 0.09), fibre)
+        meat = f.mix(meat, vec(0.62, 0.48, 0.38), 0.7 * smooth(0.62, 0.74, fibre))
+        c = f.mix(c * 0.8, meat, smooth(0.36, 0.44, 0.75 * noise(p + 31, 5, 3) + 0.25 * spots))
+    elif KIND == 'kjempe':  # grå og kald som stein, med svarte sprekker
+        c = f.mix(c.mean(axis=1, keepdims=True) * vec(0.60, 0.63, 0.67), vec(0.05, 0.05, 0.07), 0.8 * smooth(0.035, 0.008, np.abs(noise(p + 31, 10, 3) - 0.5)))
+    return c
+
+
 def skin(p, n, open_):
     x, y, z = p.T
     light, height = bump(p, n)
@@ -217,6 +303,7 @@ def skin(p, n, open_):
     vein = np.abs(noise(p + 2, (13, 13, 8), 3) - 0.5)
     c = f.mix(c, vec(0.20, 0.13, 0.20), 0.60 * smooth(0.030, 0.004, vein) * smooth(0.40, 0.62, noise(p + 9, 7, 2)))
     c = f.mix(c, vec(0.16, 0.10, 0.08), 0.6 * smooth(0.70, 0.80, spots))
+    c = kin(p, c, patch, spots)
     # Armene er nesten svarte ytterst, som om de er døde. På tegningen er de mørkest der også.
     reach = np.zeros(len(p), np.float32)
     for side in ARMS:
@@ -231,11 +318,11 @@ def skin(p, n, open_):
     c = f.mix(c, vec(0.10, 0.09, 0.085), 0.9 * stitch)
 
     # Øynene: hovne kanter, mørke huler og matte øyeepler med sprengte årer.
-    for ex, ey, ez in EYES:
-        d = np.linalg.norm((p - vec(ex, -0.260, ez)) / vec(0.056, 0.110, 0.050), axis=1)
+    for ex, ey, ez, k in EYES:
+        d = np.linalg.norm((p - vec(ex, ey - 0.082, ez)) / vec(0.056 * k, 0.110, 0.050 * k), axis=1)
         c = f.mix(c, vec(0.22, 0.055, 0.05), 0.85 * smooth(1.65, 1.05, d + 0.35 * (spots - 0.5)) * (y < -0.05))
         c = f.mix(c, vec(0.020, 0.010, 0.012), smooth(1.12, 0.90, d) * (y < -0.05))
-        q = p - vec(ex, ey - 0.012, ez)
+        q = (p - vec(ex, ey - 0.012, ez)) / k
         orb = np.linalg.norm(q, axis=1)
         white = f.mix(vec(0.40, 0.36, 0.27), vec(0.42, 0.06, 0.04), smooth(0.05, 0.01, np.abs(noise(p, 60, 2) - 0.5)) * 0.8)
         iris = np.hypot(q[:, 0], q[:, 2])
@@ -244,7 +331,7 @@ def skin(p, n, open_):
         c = f.mix(c, white, smooth(0.0375, 0.0345, orb) * (y < ey))
 
         # Mørke tårer som har rent nedover og tørket.
-        run = np.abs(x - ex - 0.006 * np.sin(z * 70) - 0.05 * (noise(p, (3, 3, 26)) - 0.5))
+        run = np.abs(x - ex - 0.006 * np.sin(z * 70) - 0.05 * (noise(p, (3, 3, 26)) - 0.5)) / k
         c = f.mix(c, vec(0.10, 0.012, 0.012), 0.8 * smooth(0.013, 0.003, run) * smooth(ez - 0.02, ez - 0.05, z) * smooth(1.44, 1.50, z) * (y < -0.12))
 
     # Munnen: rått kjøtt, gommer og en mørk hals.
@@ -276,6 +363,17 @@ def skin(p, n, open_):
     c = f.mix(c, vec(0.035, 0.004, 0.004), smooth(0.016, 0.0, tube(p, WOUND, (0.030, 0.028))))
     bone = np.min([np.linalg.norm(p - q, axis=1) for q in between(SPINE, 19)[14:]], axis=0)
     c = f.mix(c, f.mix(vec(0.40, 0.33, 0.22), vec(0.58, 0.50, 0.36), spots), 0.85 * smooth(0.026, 0.021, bone) * (z < 0.24) * (1 - 0.5 * patch))
+
+    if KIND == 'kjempe':
+        hole = maw(p) + 0.25 * (spots - 0.5)
+        c = f.mix(c, raw, smooth(1.55, 1.10, hole) * (y < 0))
+        c = f.mix(c, vec(0.018, 0.003, 0.004), smooth(0.98, 0.80, hole) * (y > -0.16))
+        c = f.mix(c, red, 0.85 * (y < 0) * splash(p, (0, -0.15, 0.46), (0.10, 0.2, 0.07), 3.0))
+    # Beinet er gult, og blodig der det går gjennom huden.
+    spur = bones(p)
+    pale = f.mix(vec(0.36, 0.28, 0.17), vec(0.60, 0.53, 0.40), noise(p, (60, 60, 14), 2))
+    c = f.mix(c, vec(0.24, 0.02, 0.015), 0.8 * smooth(0.030, 0.004, spur))
+    c = f.mix(c, pale, smooth(0.0045, 0.001, spur))
 
     # Merket på ryggen: en M, skåret inn der den står på tegningen.
     points = [(-0.075, 0.70), (-0.090, 0.80), (-0.118, 0.735), (-0.146, 0.79), (-0.165, 0.675)]
@@ -358,22 +456,38 @@ def teeth():
     count = 0
     rows = [(True, a, h) for a, h in zip((-78, -60, -45, -29, -15, 3, 19, 34, 52, 72), (0.038, 0.052, 0.088, 0.060, 0.050, 0.064, 0.052, 0.094, 0.055, 0.040))]
     rows += [(False, a, h) for a, h in zip((-70, -50, -36, -20, -4, 13, 31, 47, 66), (0.036, 0.060, 0.086, 0.050, 0.058, 0.052, 0.080, 0.050, 0.038))]
+    longer, wider, many, flare = TEETH
+    if many > 1:  # dobbelt så mange, mellom de andre
+        rows += [(upper, a + 7, h * 0.8) for upper, a, h in rows]
     for i, (upper, degrees, h) in enumerate(rows):
         a = np.radians(degrees + 2.5 * rng.normal())
-        w = 0.0195 + 0.003 * rng.normal() + 0.07 * (h - 0.05)
-        p, t = tooth(w, h, 0.019, i)
+        w = (0.0195 + 0.003 * rng.normal() + 0.07 * (h - 0.05)) * wider
+        h *= longer if longer < 1.5 or h > 0.055 else 1.25  # de lengste blir til hoggtenner
+        p, t = tooth(w, h, 0.019 * wider, i)
         local = p.copy()
         if upper:
             z = 1.402 + 0.012 * abs(sin(a))
         else:
             z = 1.084 + 0.012 * abs(sin(a))
             p, t = p * vec(1, 1, -1), t[:, ::-1]
-        turn = Matrix.Rotation(a, 3, 'Z') @ Matrix.Rotation(0.13 * rng.normal(), 3, 'Y') @ Matrix.Rotation((-1 if upper else 1) * (0.10 + 0.08 * rng.normal()), 3, 'X')
+        turn = Matrix.Rotation(a, 3, 'Z') @ Matrix.Rotation(0.13 * rng.normal(), 3, 'Y') @ Matrix.Rotation((-1 if upper else 1) * (0.10 + 1.4 * flare + 0.08 * rng.normal()), 3, 'X')
         p = p @ np.array(turn, np.float32).T + vec(0.112 * sin(a), -0.155 - (0.170 if upper else 0.160) * cos(a), z)
         points.append(p)
         faces.append(t + count)
         count += len(p)
         info += [(upper, h, i, *q) for q in local]
+    if KIND == 'kjempe':  # tennene i brystet peker inn mot midten
+        for i in range(18):
+            m, u = (1 if i % 2 else -1), (i // 2 + 0.5) / 9 * 2 - 1 + 0.03 * rng.normal()
+            h = 0.050 + 0.045 * (1 - u * u) * rng.random() + 0.02 * (1 - u * u)
+            p, t = tooth(0.030, h, 0.026, 100 + i)
+            local = p.copy()
+            turn = Matrix.Rotation(m * (pi / 2 - 0.5 * u * m * m), 3, 'Y') @ Matrix.Rotation(0.1 * rng.normal(), 3, 'X')
+            p = p @ np.array(turn, np.float32).T + vec(m * 0.088 * (1 - u * u) ** 0.5, -0.165 + 0.03 * u * u, MAW[2] + 0.215 * u)
+            points.append(p)
+            faces.append(t + count)
+            count += len(p)
+            info += [(2, h, 50 + i, *q) for q in local]
     return np.concatenate(points), np.concatenate(faces), np.array(info, np.float32)
 
 
@@ -390,14 +504,14 @@ def tooth_colour(info):
 def eyes():
     """Små, lyse pupiller langt inne i mørket, hver med en tynn ring rundt, som på tegningen."""
     points, faces = [], []
-    for ex, ey, ez in EYES:
-        centre = vec(ex, ey - 0.0470, ez)
+    for ex, ey, ez, k in EYES:
+        centre = vec(ex, ey - 0.014 - 0.033 * k, ez)
         for inner, outer in ((0, 0.0040), (0.0092, 0.0102)):
             first = len(points)
             for i in range(12):
                 a = i / 12 * 2 * pi
                 for r in (inner, outer):
-                    points.append(centre + vec(cos(a) * r, 0, sin(a) * r))
+                    points.append(centre + vec(cos(a) * r, 0, sin(a) * r) * k ** 0.5)
             for i in range(12):
                 a, b = first + 2 * i, first + 2 * ((i + 1) % 12)
                 faces += [(a, a + 1, b + 1), (a, b + 1, b)]
@@ -553,9 +667,9 @@ def main():
     bpy.context.view_layer.update()
     rig = skeleton()
 
-    points, faces = f.surface(shape, (-0.82, -0.42, -0.02), (0.82, 0.34, 1.92), 0.0075)
+    points, faces = f.surface(shape, (-0.82, -0.42, -0.02), (0.82, 0.44 if HIGH > 1.92 else 0.34, HIGH), 0.0075)
     body = f.make_mesh('Kropp', points, faces, TRIANGLES)
-    image = f.paint(body, 2048, shape, skin)
+    image = f.paint(body, 2048 if KIND == 'vanlig' else 1024, shape, skin)
     body.data.materials.append(f.material('Hud', image=f.picture('Hud', image), rough=0.55))
     f.bind(body, rig, weights(f.points_of(body.data)))
 
@@ -570,7 +684,7 @@ def main():
     node.layer_name = 'Farge'
     m.node_tree.links.new(node.outputs['Color'], m.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
     mesh.data.materials.append(m)
-    f.bind(mesh, rig, {'Hode': info[:, 0], 'Kjeve': 1 - info[:, 0]})
+    f.bind(mesh, rig, {'Hode': info[:, 0] == 1, 'Kjeve': info[:, 0] == 0, 'Bryst': info[:, 0] == 2})
 
     points, faces = eyes()
     mesh = f.make_mesh('Pupiller', points, faces)

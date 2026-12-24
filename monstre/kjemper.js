@@ -10,8 +10,9 @@ const NEAR = 11;          // så nær plassen dets må du være før det kommer
 const RISE = 2.8;         // sekunder det bruker på å reise seg
 const DOWN = 9;           // så langt ned det synker når det er borte
 const JOINTS = 10;
-const SHOULDER = [0.72, 0.20, 0.10];
+const SHOULDER = [0.72, -0.18, 0.10]; // til siden, fram og opp. Armen kommer bakfra, så den går over veggen og ikke gjennom den
 const HAND = 0.55;        // hvor tykk hånden er, i meter
+const STEPS = 24;         // så mange biter er varselbåndet delt i
 const GRASP = 0.72;       // kommer hånden så nær hodet ditt, har den deg
 
 // Hvor lenge hver del av angrepet varer, i sekunder. Du ser alltid hvor hånden kommer før den kommer.
@@ -38,7 +39,7 @@ function warning(geometry) {
         float band = smoothstep(1.0, 0.6, abs(p.y)) * smoothstep(1.0, 0.85, abs(p.x)) * (0.45 + 0.55 * smoothstep(0.25, 0.0, abs(fract(vUv.x * 3.0 - uTime * 1.2) - 0.5)));
         float r = length(p);
         float disc = smoothstep(1.0, 0.92, r) * (0.35 + 0.9 * smoothstep(0.75, 0.98, r));
-        gl_FragColor = vec4(vec3(0.75, 0.07, 0.02) * mix(band, disc, uRound) * uShow, 1.0);
+        gl_FragColor = vec4(vec3(0.20, 0.010, 0.003) * mix(band, disc, uRound) * uShow, 1.0);
         #include <colorspace_fragment>
       }`,
   }));
@@ -58,12 +59,13 @@ export class Giants {
     this.arm = new Figure(armFile, light, { wet: 1.4 });
     this.arm.spot = new THREE.Vector3();
     this.voice = new Voice(context, bane, sound, 0.6);
-    this.band = warning(new THREE.PlaneGeometry(1, 1));
+    this.band = warning(new THREE.PlaneGeometry(1, 1, STEPS, 1));
     this.disc = warning(new THREE.PlaneGeometry(1, 1));
     this.disc.material.uniforms.uRound.value = 1;
     this.disc.rotation.x = -Math.PI / 2;
+    this.ring = warning(new THREE.CylinderGeometry(0.5, 0.5, 1, 24, 1, true)); // så du ser det uten å se ned
     this.group = new THREE.Group();
-    this.group.add(this.root, this.arm.root, this.band, this.disc);
+    this.group.add(this.root, this.arm.root, this.band, this.disc, this.ring);
     // Knoklene i armen plasseres rett i rommet. Klørne henger på den siste.
     this.joints = Array.from({ length: JOINTS }, (_, i) => this.arm.bones[`Ledd${i}`]);
     this.claws = Object.values(this.arm.bones).filter((o) => o.name.startsWith('Klo'));
@@ -94,7 +96,7 @@ export class Giants {
     this.wait = 3;
     this.gone = 0;
     this.blocks = 0;
-    this.root.visible = this.arm.root.visible = this.band.visible = this.disc.visible = false;
+    this.root.visible = this.arm.root.visible = this.band.visible = this.disc.visible = this.ring.visible = false;
     this.shape();
   }
 
@@ -124,7 +126,7 @@ export class Giants {
       const k = t / (TIMES.sikte * quick);
       if (this.kindOf === 'nappe' && k < 0.6) this.target.set(head.x, this.floor, head.z); // skyggen følger deg, og så stopper den
       this.warn(delta, smooth(k, 0, 0.35));
-      this.reach(delta, this.kindOf === 'nappe' ? a.copy(this.target).setY(this.floor + 4.6) : a.copy(this.from).setY(this.from.y + 1.5 * (1 - smooth(k, 0.6, 1))), 4);
+      this.reach(delta, this.kindOf === 'nappe' ? a.copy(this.target).setY(this.floor + 4.6) : this.along(0, a).setY(this.from.y + 1.5 * (1 - smooth(k, 0.6, 1))), 4);
       this.curl = mix(this.curl, -0.5, delta * 4);
       if (k >= 1) {
         this.voice.once('sveip', 1);
@@ -134,7 +136,7 @@ export class Giants {
       const k = Math.min(1, t / (TIMES[this.kindOf === 'nappe' ? 'nappe' : 'slag'] * quick));
       this.warn(delta, 1 - smooth(k, 0.3, 0.8));
       if (this.kindOf === 'nappe') this.hand.copy(this.target).setY(this.floor + mix(4.6, 0.55, k * k));
-      else this.hand.lerpVectors(this.from, this.to, smooth(k, 0, 1));
+      else this.along(smooth(k, 0, 1), this.hand);
       this.curl = mix(this.curl, this.kindOf === 'nappe' ? 0.6 * k : 0.1, Math.min(1, delta * 8));
       if (sword?.touches(this, this.hand, HAND)) return this.block();
       if (this.catches(head)) return 'tatt';
@@ -158,7 +160,7 @@ export class Giants {
   go(state) {
     this.state = state;
     this.clock = 0;
-    if (state !== 'sikte' && state !== 'slag') this.band.visible = this.disc.visible = false;
+    if (state !== 'sikte' && state !== 'slag') this.band.visible = this.disc.visible = this.ring.visible = false;
   }
 
   // Finner plassen nærmest deg. Bytter du del av kartet, synker det ned og kommer opp der du er.
@@ -198,29 +200,46 @@ export class Giants {
     // Sveipet stopper ved veggene.
     const end = (sign) => {
       let far = 0.6;
-      while (far < 3.4 && !this.bane.wallsBetween(head.x, head.z, head.x + across.x * sign * (far + 0.3), head.z + across.z * sign * (far + 0.3))) far += 0.2;
+      while (far < 2.5 && !this.bane.wallsBetween(head.x, head.z, head.x + across.x * sign * (far + 0.3), head.z + across.z * sign * (far + 0.3))) far += 0.2;
       return new THREE.Vector3(head.x + across.x * sign * far, y, head.z + across.z * sign * far);
     };
     this.from = end(-1);
     this.to = end(1);
+    this.middle = new THREE.Vector3(head.x, y, head.z);
+    // Det begynner og slutter lenger framme, så du ser hele buen komme.
+    for (const p of [this.from, this.to]) {
+      let ahead = 2.6;
+      while (ahead > 0 && this.bane.wallsBetween(p.x, p.z, p.x - a.x * (ahead + 0.3), p.z - a.z * (ahead + 0.3))) ahead -= 0.3;
+      p.addScaledVector(a, -Math.max(0, ahead));
+    }
+    // Båndet følger buen.
+    const { position } = this.band.geometry.attributes;
+    for (let i = 0; i <= STEPS; i++) {
+      this.along(i / STEPS, c);
+      position.setXYZ(i, c.x, c.y + 0.3, c.z);
+      position.setXYZ(i + STEPS + 1, c.x, c.y - 0.3, c.z);
+    }
+    position.needsUpdate = true;
+  }
+
+  // Stedet i sveipet. Midt i buen er det der du sto da det siktet.
+  along(t, out) {
+    const [f, g, h] = [(1 - t) * (1 - 2 * t), 4 * t * (1 - t), t * (2 * t - 1)];
+    return out.set(0, 0, 0).addScaledVector(this.from, f).addScaledVector(this.middle, g).addScaledVector(this.to, h);
   }
 
   warn(delta, show) {
-    const { band, disc } = this;
-    const mesh = this.kindOf === 'nappe' ? disc : band;
-    mesh.visible = show > 0.01;
-    mesh.material.uniforms.uShow.value = show;
-    mesh.material.uniforms.uTime.value += delta;
-    if (mesh === disc) {
-      disc.position.copy(this.target).setY(this.floor + 0.04);
-      disc.scale.setScalar(1.7);
-      return;
+    const { band, disc, ring } = this;
+    for (const mesh of this.kindOf === 'nappe' ? [disc, ring] : [band]) {
+      mesh.visible = show > 0.01;
+      mesh.material.uniforms.uShow.value = show;
+      mesh.material.uniforms.uTime.value += delta;
     }
-    // Båndet henger i lufta i samme høyde som hånden. Er det høyt, dukker du. Er det lavt, hopper du.
-    band.position.lerpVectors(this.from, this.to, 0.5);
-    a.subVectors(this.to, this.from);
-    band.scale.set(a.length() + 0.4, 0.6, 1);
-    band.rotation.y = Math.atan2(-a.z, a.x);
+    disc.position.copy(this.target).setY(this.floor + 0.04);
+    disc.scale.setScalar(2.2);
+    ring.position.copy(this.target).setY(this.floor + 0.35);
+    ring.scale.set(2.2, 0.7, 2.2);
+    // Båndet henger i lufta der hånden kommer. Er det høyt, dukker du. Er det lavt, hopper du.
   }
 
   // Hodet ditt er i hånden. Under et høyt sveip og over et lavt går du fri.
@@ -284,7 +303,7 @@ export class Giants {
     this.side = mix(this.side ?? 0.5, b.distanceTo(this.hand) < from.distanceTo(this.hand) ? 1 : 0, 0.05);
     from.lerp(b, Math.round(this.side));
     const far = from.distanceTo(this.hand);
-    const one_ = b.copy(from).setY(from.y + 1.2 + far * 0.35);
+    const one_ = b.copy(from).setY(Math.max(from.y + 1.2, 5.2 * smooth(this.there, 0, 1)) + far * 0.3);
     const two = c.lerpVectors(this.hand, from, 0.22).setY(this.hand.y + 1.3 + far * 0.18);
     const at = (t, out) => {
       const s = 1 - t;
@@ -320,7 +339,7 @@ export class Giants {
     this.voice.stop();
     this.figure.dispose();
     this.arm.dispose();
-    for (const o of [this.band, this.disc]) { o.geometry.dispose(); o.material.dispose(); }
+    for (const o of [this.band, this.disc, this.ring]) { o.geometry.dispose(); o.material.dispose(); }
     this.group.removeFromParent();
   }
 }
