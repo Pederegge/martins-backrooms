@@ -89,3 +89,7 @@ Titanen og blekkspruten er ti ganger så store i spillet som i Blender, og har i
 Knokkelen `Munn` på monsteret er stedet øynene dine havner når det biter. `Øyne` på spilleren er øyehøyden.
 
 `eksporter.py` sier fra hvis noe mangler eller figuren er for tung for Quest 2. Martins tegninger skal ikke legges i dette prosjektet.
+
+## Å være et monster
+
+På tavla bak speilet kan man velge å være et monster. Da følger armene til monsteret dine egne hender, både foran deg og i speilet, og hodet nikker når du nikker. Sagbladet går fortere når du svinger armen. Det gjelder i lobbyen og bak speilet, ute er du apen igjen. Koden er i `forkledning.js`, og hvilke man kan være står i `SPECIMENS` i `verden/lobby.js`.

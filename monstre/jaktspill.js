@@ -8,8 +8,9 @@ import { Drops, SURFACE } from '../verden/vann.js';
 import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
+import { Disguise } from './forkledning.js';
 import { Shadows } from './skygger.js';
-import { Monster } from './monster.js';
+import { KINDS, Monster } from './monster.js';
 import { MOST_POWER, Sword } from './sverd.js';
 import { BLAST, Blaster, blasterMesh, passes } from './blaster.js';
 import { BITES, SCARES, pick } from './skremsel.js';
@@ -163,6 +164,7 @@ export class HuntGame extends Game {
     for (const m of this.monsters) m.onArmour = (...how) => this.crack(...how);
     if (this.arena) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
+    this.figureLight = light;
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
     this.giants = far ? new Shadows(giant, giantArm, light, bane, this.sound.master, this.context, {
       path: () => this.world?.path ?? [], onHit: (near) => { if (near > 0.05) this.shudder(near, 120 + 250 * near); },
@@ -187,6 +189,7 @@ export class HuntGame extends Game {
     this.splinters.clear();
     for (const m of this.monsters) m.dispose();
     this.me?.dispose();
+    this.dress(null);
     this.giants?.dispose();
     this.eel?.dispose();
     this.bears?.dispose();
@@ -721,6 +724,19 @@ export class HuntGame extends Game {
     if (this.arena) this.sound?.from('kjetting', [spot.x, 0.6, spot.z], { level: 1.8, reach: 6 });
   }
 
+  // Gjør deg til et monster, eller til deg selv igjen når kind er null. Det gjelder bare i lobbyen og bak speilet.
+  async dress(kind) {
+    this.disguise?.dispose();
+    this.disguise = null;
+    this.dressing = kind;
+    if (!kind) return;
+    const { bane } = this;
+    const file = await loadFigure(FIGURES[KINDS[kind].figure ?? kind]);
+    if (this.dressing !== kind || this.bane !== bane || !this.me) return; // du valgte noe annet imens
+    this.disguise = new Disguise(file, KINDS[kind], this.figureLight);
+    this.scene.add(this.disguise.root);
+  }
+
   // --- Jumpscarene ---
 
   // Prank-huset: noe er der inne, og du blir spist. Om dagen er det bare snille ting, så da skjer det ingenting.
@@ -863,6 +879,7 @@ export class HuntGame extends Game {
     this.big += ((this.skills.active('armer') ? 2.1 : 1) - this.big) * Math.min(1, delta * 6);
     this.me.root.visible = !this.skills.active('usynlig') && (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands));
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, inVR: this.inVR, hands, big: this.big, swimming: this.swims && !trip && !scare, under: this.under });
+    this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands, on: !trip && !scare && ['lobby', 'bak'].includes(this.quest?.lobby?.where()) });
     this.wearBracelet(delta, hands);
     this.showPanel();
     const { dips } = this.me.strokes;
