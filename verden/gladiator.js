@@ -31,9 +31,10 @@ const FIRSTS = ['vanlig', 'liten', 'kryper'];
 const LATER = ['sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
 const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'sverddel'];
+const BOW = [4, 0.3]; // fra denne bølgen kan buen være premien, og så ofte
 const HINTS = {
   sverddel: 'Take the sword part.', evne: 'Take the power card.', liv: 'An extra life!',
-  blaster: 'Take his blaster.',
+  blaster: 'Take his blaster.', bue: 'Take the bow!',
 };
 
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -80,8 +81,10 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
   return mixed;
 }
 
-export function prizeAfter(wave, lives) {
+export function prizeAfter(wave, lives, random = Math.random) {
   const prize = PRIZES[wave - 1] ?? (wave % 2 ? 'liv' : 'evne');
+  // Buen med sprengpiler er sjelden, og kommer aldri i stedet for en del til sverdet.
+  if (wave >= BOW[0] && ['liv', 'evne'].includes(prize) && random() < BOW[1]) return 'bue';
   return prize === 'liv' && lives >= FULL ? 'evne' : prize;
 }
 
