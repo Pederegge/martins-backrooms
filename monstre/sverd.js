@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
 import { swordMesh } from './klinge.js';
+import { fistAt } from './kropp.js';
 
 export { swordMesh, swordPartMesh } from './klinge.js';
 
@@ -13,9 +14,11 @@ const ARM = 1.5;          // og så fort må selve hånden gå. Da holder det ik
 const SWEEP = 0.3;        // så langt må hånden ha gått i samme retning, i meter
 const AGAIN = 0.4;        // sekunder før den samme fienden kan treffes på nytt
 const TILT = 0.95;        // bladet peker opp fra hånden, så du kan gå med det
+const GRIP = 0.055;      // så langt under hjaltet er midten av grepet
 const STROKE = 0.42;      // sekunder et slag varer på skjermen
 
 const up = new THREE.Vector3(0, 1, 0);
+const turned = new THREE.Matrix4();
 const [a, b, c] = Array.from({ length: 3 }, () => new THREE.Vector3());
 
 // Hvor nær et linjestykke er en loddrett strek. Begge ender er med.
@@ -100,9 +103,13 @@ export class Sword {
     root.visible = this.owned && (Boolean(hand) || Boolean(camera));
     if (!root.visible) { this.tip = null; return; }
     if (hand) {
-      root.position.copy(hand.position).addScaledVector(hand.direction, 0.03);
-      a.copy(hand.direction).multiplyScalar(Math.cos(TILT)).addScaledVector(hand.up ?? up, Math.sin(TILT)).normalize();
-      root.quaternion.setFromUnitVectors(up, a);
+      // Skaftet ligger i neven langs tommelen, og eggen peker dit knokene peker. Da følger bladet håndleddet hele veien rundt.
+      const lift = hand.up ?? up;
+      hand.thumb = a.copy(hand.direction).multiplyScalar(Math.cos(TILT)).addScaledVector(lift, Math.sin(TILT)).normalize().clone();
+      hand.fingers = b.copy(hand.direction).addScaledVector(hand.thumb, -b.dot(hand.thumb)).normalize().clone();
+      hand.hold = 1;
+      root.quaternion.setFromRotationMatrix(turned.makeBasis(hand.fingers, hand.thumb, c.crossVectors(hand.fingers, hand.thumb)));
+      fistAt('R', hand, hand.fingers, hand.thumb, big, root.position).addScaledVector(hand.thumb, GRIP * big);
     } else {
       this.swing = Math.max(0, this.swing - delta);
       const t = this.swing > 0 ? 1 - this.swing / STROKE : 0;
