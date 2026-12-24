@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLANCE } from './lett.js';
 import { air } from './ruinlys.js';
-import { Beam, Glow } from './snik.js';
+import { shared } from './flater.js';
 
 // Alle tider er i sekunder, og avstander i meter.
 export const TITAN = {
@@ -26,6 +26,7 @@ export const TITAN = {
 const [PALE, RED] = [new THREE.Color(1, 0.82, 0.45), new THREE.Color(1, 0.09, 0.03)];
 const smooth = THREE.MathUtils.smoothstep;
 const way = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 const mix = THREE.MathUtils.lerp;
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -65,6 +66,60 @@ function warning() {
   };
 }
 
+// Strålen fra et øye. Lyset regnes ut der blikket ditt går nærmest midten av strålen, så kantene blir myke og ingen flater synes.
+class Ray {
+  constructor(scene) {
+    this.uniforms = { ...air, uNoise: shared.uNoise, uTint: { value: PALE.clone() }, uFrom: { value: new THREE.Vector3() }, uTo: { value: new THREE.Vector3() }, uWide: { value: new THREE.Vector2(0.2, 5) }, uMuch: { value: 0 } };
+    this.mesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.06, 1, 20, 1, false).translate(0, 0.5, 0), new THREE.ShaderMaterial({
+      uniforms: this.uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec3 vP; void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
+      fragmentShader: /* glsl */`
+        uniform sampler2D uNoise; uniform vec3 uTint, uFrom, uTo; uniform vec2 uWide; uniform float uMuch, uTime, uDim; varying vec3 vP;
+        void main() {
+          vec3 d = normalize(vP - cameraPosition), axis = uTo - uFrom, w = cameraPosition - uFrom;
+          float long_ = length(axis); axis /= long_;
+          float b = dot(d, axis), e = dot(axis, w), k = max(1.0 - b * b, 0.09);
+          float s = max((b * e - dot(d, w)) / k, 0.0);          // så langt fram langs blikket
+          float t = clamp(dot(w + d * s, axis), 0.0, long_);    // og så langt ut i strålen
+          vec3 near = uFrom + axis * t;
+          s = max(dot(near - cameraPosition, d), 0.0);
+          vec3 at = cameraPosition + d * s;
+          float wide = mix(uWide.x, uWide.y, t / long_);
+          float r = length(at - near) / wide;
+          float thick = exp(-r * r * 3.2) * smoothstep(1.0, 0.7, r);
+          // Støv som driver gjennom lyset.
+          float dust = texture2D(uNoise, at.xy * 0.045 + vec2(uTime * 0.012, -uTime * 0.02)).r * texture2D(uNoise, at.zy * 0.11 - uTime * 0.017).g;
+          float out_ = t / long_;
+          float glow = (0.5 / (0.25 + wide * 0.45)) * (0.55 + 0.45 / sqrt(k)) * smoothstep(1.0, 0.8, out_) * smoothstep(0.0, 0.09, out_) * (1.0 - 0.45 * out_);
+          gl_FragColor = vec4(uTint * thick * glow * (0.35 + 2.6 * dust) * uMuch * uDim * smoothstep(0.3, 5.0, s), 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 5;
+    scene.add(this.mesh);
+  }
+
+  aim(from, to, radius, eye) {
+    const long = way.subVectors(to, from).length();
+    this.uniforms.uFrom.value.copy(from);
+    this.uniforms.uTo.value.copy(to);
+    this.uniforms.uWide.value.y = radius;
+    this.mesh.position.copy(from);
+    way.normalize();
+    this.mesh.quaternion.setFromUnitVectors(UP, way);
+    this.mesh.scale.set(radius * 1.12, long, radius * 1.12);
+    // Står du inne i strålen, tegnes den fra innsiden.
+    const along = Math.max(0, Math.min(long, eye.clone().sub(from).dot(way)));
+    const inside = eye.distanceTo(from.clone().addScaledVector(way, along)) < 0.6 + radius * 1.2 * (along / long);
+    const { material } = this.mesh;
+    material.side = inside ? THREE.BackSide : THREE.FrontSide;
+    material.depthTest = !inside;
+  }
+
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+}
+
 export class Titan {
   // onStep(sted, tungt, traff) kalles hver gang en fot treffer bakken.
   // onSeen(sant eller usant) kalles når den oppdager deg, og når den mister deg.
@@ -72,8 +127,8 @@ export class Titan {
   constructor(game, bane, scene, { figure, houses = [], area, onStep = () => {}, onSeen = () => {} } = {}) {
     Object.assign(this, { game, bane, figure, houses, area, onStep, onSeen });
     this.shadow = warning();
-    this.pool = new Glow(scene, (x, z) => bane.topAt(x, z), 0.5, { low: -9, lift: 0.16 });
-    this.beams = [-1, 1].map(() => new Beam(scene, 0.075));
+    this.beams = [-1, 1].map(() => new Ray(scene));
+    this.tint = PALE.clone();
     this.spot = new THREE.Vector3();
     scene.add(figure.root, this.shadow.mesh);
     this.hide();
@@ -81,7 +136,8 @@ export class Titan {
 
   hide() {
     this.state = 'borte';
-    this.figure.root.visible = this.shadow.mesh.visible = this.pool.mesh.visible = false;
+    this.figure.root.visible = this.shadow.mesh.visible = false;
+    air.uGaze.value.set(0, 0, 0);
     for (const b of this.beams) b.mesh.visible = false;
     this.level = 0;
   }
@@ -110,7 +166,9 @@ export class Titan {
     this.speed = new THREE.Vector3();
     this.figure.root.visible = true;
     this.figure.update(0, { feet: this.feet, heading, look: this.game.head, roar: 0 });
-    this.figure.root.visible = this.pool.mesh.visible = true;
+    this.figure.root.visible = true;
+    this.drift = new THREE.Vector3();
+    this.lit = 0;
     for (const b of this.beams) b.mesh.visible = true;
   }
 
@@ -181,12 +239,12 @@ export class Titan {
     }
     this.warm = Math.max(0, this.warm - delta);
     const far = flat(spot, this.aim);
-    if (far > 0.05) {
-      const step = Math.min(1, (TITAN.sweep[hunting ? 1 : 0] * Math.min(1, 0.3 + far * 0.4) * delta) / far);
-      spot.x += (this.aim.x - spot.x) * step;
-      spot.z += (this.aim.z - spot.z) * step;
-    }
-    spot.y = this.bane.topAt(spot.x, spot.z);
+    // Blikket har tyngde: det skyter fart og bremser mykt i stedet for å hoppe.
+    const fast = TITAN.sweep[hunting ? 1 : 0] * Math.min(1, far * (hunting ? 0.5 : 0.28));
+    way.set(this.aim.x - spot.x, 0, this.aim.z - spot.z).multiplyScalar(far > 0.01 ? fast / far : 0);
+    this.drift.lerp(way, 1 - Math.exp(-delta * (hunting ? 7 : 3)));
+    spot.addScaledVector(this.drift, delta);
+    spot.y = mix(spot.y, this.bane.topAt(spot.x, spot.z), 1 - Math.exp(-delta * 4));
     if (!hunting) {
       const seen = open && (flat(spot, head) < TITAN.gaze * 0.9 || flat(this.at, head) < TITAN.close);
       this.seen = seen;
@@ -220,25 +278,31 @@ export class Titan {
     for (let i = 0; i < 20; i++) {
       const [a, r] = [Math.random() * 6.28, mix(least, most, Math.random())];
       at = { x: THREE.MathUtils.clamp(near.x + Math.sin(a) * r, area.x0, area.x1), z: THREE.MathUtils.clamp(near.z + Math.cos(a) * r, area.z0, area.z1) };
-      if (this.bane.isInside(at.x, at.z) && flat(at, near) >= least * 0.8) break;
+      if (this.bane.street(at.x, at.z) && flat(at, near) >= least * 0.8) break;
     }
     return at;
   }
 
   // Lyset fra øynene. Gult når den leter, og rødt når den har sett deg.
   shine(delta) {
-    const { spot, figure, pool, beams } = this;
-    pool.lay(spot.x, spot.z, TITAN.gaze);
-    const red = this.state === 'jager' || this.seen;
-    const to = spot.clone();
-    const side = way.set(Math.cos(this.heading), 0, -Math.sin(this.heading)).multiplyScalar(0.55).clone();
-    const ahead = to.clone().sub(figure.head).normalize();
+    const { spot, figure, beams, tint } = this;
+    tint.lerp(this.state === 'jager' || this.seen ? RED : PALE, 1 - Math.exp(-delta * 5));
+    this.lit = Math.min(1, this.lit + delta);
+    const ahead = spot.clone().sub(figure.head).normalize();
+    const side = new THREE.Vector3(-ahead.z, 0, ahead.x).normalize().multiplyScalar(0.55);
+    // Strålen går litt ned i bakken, så enden ikke synes.
+    const to = spot.clone().addScaledVector(ahead, 3);
     beams.forEach((b, i) => {
       const from = figure.head.clone().addScaledVector(side, i ? 1 : -1).addScaledVector(ahead, 1.3);
-      b.aim(from, to, TITAN.gaze * 0.8);
-      b.uniforms.uTint.value.lerp(red ? RED : PALE, Math.min(1, delta * 6));
+      b.aim(from, to, TITAN.gaze * 0.95, this.game.head);
+      b.uniforms.uTint.value.copy(tint);
+      b.uniforms.uMuch.value = 0.3 * this.lit;
     });
-    pool.uniforms.uTint.value.lerp(red ? RED : PALE, Math.min(1, delta * 6));
+    // Lysflekken er ikke noe eget. Den er lyset som treffer bakken, husene og bilene.
+    air.uGazeFrom.value.copy(figure.head);
+    air.uGazeWay.value.copy(ahead);
+    air.uGazeTight.value = Math.cos(Math.atan(TITAN.gaze * 1.1 / Math.max(6, spot.distanceTo(figure.head))));
+    air.uGaze.value.set(tint.r, tint.g, tint.b).multiplyScalar(1.7 * this.lit);
   }
 
   get stomping() { return this.swing?.kind === 'tramp'; }
@@ -267,7 +331,7 @@ export class Titan {
     for (const [turn, part] of [[0, 1], [0.35, 1], [-0.35, 1], [0, 0.6], [0.8, 0.8], [-0.8, 0.8]]) {
       const [x, z] = [stand.x + Math.sin(way_ + turn) * long * part + Math.cos(way_) * s, stand.z + Math.cos(way_ + turn) * long * part - Math.sin(way_) * s];
       to ??= new THREE.Vector3(x, 0, z);
-      if (bane.isInside(x, z)) { to.set(x, 0, z); break; }
+      if (bane.street(x, z)) { to.set(x, 0, z); break; }
     }
     // Murene er for høye til at den kommer over.
     to.x = THREE.MathUtils.clamp(to.x, area.x0, area.x1);
@@ -340,7 +404,7 @@ export class Titan {
 
   dispose() {
     this.figure.dispose();
-    this.pool.dispose();
+    air.uGaze.value.set(0, 0, 0);
     for (const b of this.beams) b.dispose();
     this.shadow.mesh.geometry.dispose();
     this.shadow.mesh.material.dispose();

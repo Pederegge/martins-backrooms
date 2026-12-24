@@ -10,7 +10,10 @@ const LONG = 1.65;        // armene i spillet er så mye lengre enn dine egne. D
 const SHOULDER = 0.2;     // så langt under øynene er skuldrene
 const TOUCH = 0.18;       // så nær gulvet må hånden være for å få tak
 const SLIP = 0.26;        // og så høyt må den løftes for å slippe
-const GRAVITY = 9.8;
+export const GRAVITY = 9.8;
+export const FALLS = 20;   // raskere enn dette faller du aldri, i meter i sekundet
+const HELD = 1.2;         // høyere opp enn dette senker ikke armene deg ned igjen
+const EDGE = 0.25;        // er bakken så mye lavere enn der du satte hendene, har du gått ut over en kant
 const PULL = 1.1;         // så mye lenger kroppen går enn hånden drar
 const BACK = 0.15;        // så lite dytter du deg bakover når hånden skal fram igjen
 const SIDE = 0.6;         // det samme til siden
@@ -160,6 +163,7 @@ export class Arms {
     this.hands = { L: { touch: false, speed: new THREE.Vector3() }, R: { touch: false, speed: new THREE.Vector3() } };
     this.facing = null; // veien kroppen vender, sett fra stuegulvet
     this.touching = false;
+    this.perch = 0;       // høyden du sto i sist
     this.propped = false; // kroppen hviler på armene
     this.climbing = false; // du henger i en stamme
     this.idle = 9;        // sekunder siden sist svømmetak
@@ -178,8 +182,8 @@ export class Arms {
 
   // palms er { L, R } med hendene sett fra stuegulvet, og eyes er øynene. matrix og turn sier hvor stuegulvet er i spillet.
   // look er veien du ser. low er høyden på stuegulvet i spillet, og standing er høyden øynene dine pleier å ha over det.
-  // surface er høyden på vannflaten når du svømmer, ellers null. Svarer med hvor langt kroppen skal flyttes.
-  update(delta, bane, { palms, eyes, matrix, turn, head, look, low, standing, surface = null, busy = false, grounded }) {
+  // base er der low er når du står på bakken rett under deg. surface er høyden på vannflaten når du svømmer, ellers null. Svarer med hvor langt kroppen skal flyttes.
+  update(delta, bane, { palms, eyes, matrix, turn, head, look, low, standing, surface = null, busy = false, grounded, base = low }) {
     const swimming = surface !== null;
     const above = low + standing - (surface ?? 0) - AFLOAT; // over 0 er du oppe av vannet
     nose(look, above > -0.3, course);
@@ -305,9 +309,12 @@ export class Arms {
       if (leap) {
         glide.y = Math.min(HIGHEST, down * 0.9) * Math.sqrt(this.boost);
         this.propped = false;
-      } else if (!grounded || glide.y > 0) glide.y = Math.max(-9, glide.y - GRAVITY * delta);
+      } else if (!grounded || glide.y > 0) glide.y = Math.max(-FALLS, glide.y - GRAVITY * delta);
     }
     this.move.copy(glide).multiplyScalar(delta);
+    // Armene senker deg bare rolig ned igjen dit de løftet deg fra. Ut over en kant er det ingenting som holder deg, og da faller du.
+    if (grounded) this.perch = base;
+    else if (this.propped && !prop && (base < this.perch - EDGE || low - base > HELD)) this.propped = false;
     if (prop) {
       glide.y = 0;
       this.propped = true;
@@ -365,7 +372,7 @@ export class Arms {
   swim(delta, stroke, lift, above, busy) {
     const glide = this.velocity;
     if (above > 0.05) { // du er i lufta på vei ned i vannet
-      glide.y = Math.max(-9, glide.y - GRAVITY * delta);
+      glide.y = Math.max(-FALLS, glide.y - GRAVITY * delta);
       return;
     }
     const top = SWIM * this.boost;
