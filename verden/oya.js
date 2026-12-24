@@ -14,11 +14,31 @@ import { Pile, Puffs, cards, falling, grit, gritMany, picture, skyDome, tuftsOfP
 const [WIDE, LONG] = [64, 72];
 export const START = { x: 16, y: 26, turn: 0 };
 export const GATEWAY = { x: 16, y: 6 }; // ruta med portalen
-// Der vaktene går. De står mellom deg og portalen.
-export const POSTS = [[27, 26], [37, 25], [24, 17], [40, 17], [32, 20]];
+// Rutene vaktene går, i meter. De snur når de er framme, og begynner forfra på det første stedet.
+export const ROUTES = [
+  [[23, 36.5], [43, 35.5]],
+  [[43, 24.6], [25, 24]],
+  [[26, 16.5], [38, 16.5]],
+  [[47, 23], [47, 34]],
+];
+// Lyskasterne: der tårnet står, og stedene lyset går mellom.
+export const LAMPS = [
+  { at: [32, 41.2], path: [[23, 46.5], [33, 48], [44, 46]] },
+  { at: [22.5, 29], path: [[17, 36], [28, 34], [40, 37.5]] },
+  { at: [41, 19], path: [[24, 24], [34, 25.5], [47, 25]] },
+];
+// Piggtråden går tvers over øya. gaps er åpningene, i meter.
+export const FENCES = [
+  { z: 42, gaps: [[18, 22], [42, 46]] },
+  { z: 30, gaps: [[30, 34], [46, 50]] },
+  { z: 20, gaps: [[20, 24], [44, 48]] },
+];
+// Høyt gress du kan gjemme deg i: x, z og radius. Og kasser det går an å stå bak.
+export const GRASS = [[27, 47, 2.1], [41, 44.6, 1.7], [20, 39, 2.1], [30, 38.5, 1.9], [45, 38.5, 1.9], [35, 32.6, 1.6], [24, 33, 1.8], [48, 27, 2], [31.5, 26.8, 1.9], [22, 23, 1.8], [40, 22.8, 1.7], [22.5, 17, 1.7], [43.5, 16, 1.7]];
+const CRATES = [[36, 39.5], [38.5, 33.5], [27, 22], [36.5, 27.8], [30, 18.6]];
 // Palmene man kan klatre i: x, z, høyde.
-export const PALMS = [[24, 45, 3.6], [38, 43, 3.9], [31, 36, 4.2], [18, 35, 4.0], [45, 33, 4.1], [20, 25, 4.3], [44, 24, 4.0], [32, 29, 3.8]];
-const ROCKS = [[14, 48, 1.3, 1.2], [50, 47, 1.5, 1.5], [27, 40.5, 0.9, 0.95], [41, 37, 1, 1], [24, 30.5, 0.95, 0.95], [38, 30, 1, 1], [15, 20, 1.4, 1.5], [49, 18, 1.5, 1.6], [27, 11, 1.1, 1.8], [37, 11, 1.1, 1.8]];
+export const PALMS = [[24, 45, 3.6], [38, 43, 3.9], [31, 36, 4.2], [18, 35, 4.0], [45, 33, 4.1], [20, 25, 4.3], [45, 24, 4.0], [37, 25, 3.8]];
+const ROCKS = [[14, 48, 1.3, 1.2], [50, 47, 1.5, 1.5], [27, 40.5, 0.9, 0.95], [41, 37, 1, 1], [27.5, 32.5, 0.95, 1], [42.5, 32.8, 1, 1.05], [15, 23, 1.4, 1.5], [50, 17.5, 1.5, 1.6], [27, 11, 1.1, 1.8], [37, 11, 1.1, 1.8]];
 
 const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -37,12 +57,16 @@ export async function map() {
   for (let y = 0; y < LONG / CELL; y++) for (let x = 0; x < WIDE / CELL; x++) if (away(x * 2 + 1, y * 2 + 1) < 0.86) open.push([x * 2, y * 2, x * 2 + 2, y * 2 + 2]);
   const trunks = [
     ...PALMS.map(([x, z, h]) => ({ x, z, r: 0.3, top: ground.at(x, z) + h, stand: true, wide: 0.5 })),
+    ...CRATES.map(([x, z]) => ({ x, z, r: 0.72, top: ground.at(x, z) + 1.12, stand: true })),
+    ...LAMPS.map(({ at: [x, z] }) => ({ x, z, r: 0.45, top: ground.at(x, z) + 6 })),
     ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, top: ground.at(x, z) + h, stand: true })),
   ];
   const bane = new Terrain({
     name: 'The island', key: 'oya', wide: WIDE / CELL, long: LONG / CELL, ground: ground.at, open, start: START, trunks,
     things: [{ type: 'portal', ...GATEWAY, turn: 2, colour: 'gronn', to: 'bum', locked: true }],
   });
+  // Piggtråden er vegg mellom rutene, unntatt i åpningene.
+  for (const f of FENCES) for (let x = 0; x < WIDE / CELL; x++) if (!f.gaps.some(([a, b]) => x * CELL >= a && x * CELL < b)) bane.shut.add(`h ${x} ${f.z / CELL}`);
   bane.air = 'oy';
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Island(quest);
@@ -87,6 +111,9 @@ async function build(bane, renderer) {
   for (const [n, [x, z, r, h]] of ROCKS.entries()) stones.add(rock, new THREE.Matrix4().compose(new THREE.Vector3(x, ground.at(x, z) + h * 0.3, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(n, n * 2, n)), new THREE.Vector3(r, h * 0.78, r)), [0.5, 0.5, 0.52], 0.3);
   gateway(stones);
   group.add(stones.mesh(mats.wall));
+  const camp = new Pile();
+  camps(camp);
+  group.add(camp.mesh(mats.iron));
   const plants = new Pile();
   for (let i = 0, n = 0; i < 900 && n < 170; i++) {
     const [x, z] = [6 + 52 * roll(i * 1.9), 3 + 46 * roll(i * 3.1 + 2)];
@@ -101,6 +128,17 @@ async function build(bane, renderer) {
     }
     n++;
   }
+  // Det høye gresset, tett nok til å gjemme seg i.
+  for (const [n, [cx, cz, wide]] of GRASS.entries()) for (let i = 0; i < 26; i++) {
+    const [a, r] = [roll(n * 31 + i) * 6.28, wide * Math.sqrt(roll(n * 17 + i * 1.7))];
+    const [x, z] = [cx + Math.sin(a) * r, cz + Math.cos(a) * r];
+    const y = ground.at(x, z) - 0.05;
+    const [s, h] = [0.55 + 0.2 * roll(i), 1.15 + 0.4 * roll(i + n)];
+    const [c, d] = [Math.cos(a * 3 + i) * s, Math.sin(a * 3 + i) * s];
+    const tone = [0.5, 0.78, 0.36].map((v) => v * (0.7 + 0.5 * roll(i + n * 3)));
+    const k = i % 2;
+    plants.quad([x - c, y, z - d], [x + c, y, z + d], [x + c, y + h, z + d], [x - c, y + h, z - d], tone, [[k / 4 + 0.004, 0], [(k + 1) / 4 - 0.004, 0], [(k + 1) / 4 - 0.004, 1], [k / 4 + 0.004, 1]]);
+  }
   group.add(plants.mesh(mats.cards));
   // Båten ligger på land der du kom inn.
   const wreck = boatModel(mats);
@@ -112,8 +150,8 @@ async function build(bane, renderer) {
   const sea = new Sea(shared.uNoise);
   const sky = skyDome(shared.uNoise);
   const puffs = new Puffs(shared.uNoise, 40, [0.75, 0.66, 0.55]);
-  const dust = falling(120, { speed: 0.12, tint: [0.9, 0.75, 0.5], alpha: 0.5, size: 0.016 });
-  group.add(sky, sea.mesh, puffs.mesh, dust);
+  const rain = falling(420, { speed: 11, wide: 17, size: 0.013, long: 26, tint: [0.7, 0.8, 0.86], alpha: 0.55, wind: [0.2, 0.25] });
+  group.add(sky, sea.mesh, puffs.mesh, rain);
 
   // Portalen, i samme drakt som de andre i spillet.
   const [t] = bane.things;
@@ -134,6 +172,46 @@ async function build(bane, renderer) {
   world.openPortal = () => { halo ??= shineAround(at, at[1] - 1.24, rgb, set); halo.children.forEach((m) => { m.renderOrder = 3; }); group.add(halo); };
   world.closePortal = () => { halo?.removeFromParent(); shut = 1; paint(); };
   return world;
+}
+
+// Leiren til vaktene: piggtråd, tårn med lyskastere og kasser.
+function camps(pile) {
+  const [wood, wire] = [[0.62, 0.5, 0.4], [1.5, 1.45, 1.4]];
+  const y = (x, z) => ground.at(x, z);
+  for (const f of FENCES) {
+    let last = null;
+    for (let x = 0; x <= WIDE; x += 2) {
+      const open = (a) => away(a, f.z) < 0.9 && !f.gaps.some(([p, q]) => a > p && a < q);
+      const post = open(x + 0.01) || open(x - 0.01);
+      if (!post) { last = null; continue; }
+      const lean = 0.08 * Math.sin(x * 3 + f.z);
+      pile.box([x, y(x, f.z) + 0.6, f.z], [0.1, 1.5, 0.1], { tint: wood, skew: 0.1, seed: x, turn: new THREE.Matrix4().makeRotationZ(lean) });
+      if (last !== null && open(x - 1)) {
+        for (const h of [0.35, 0.75, 1.15]) {
+          const [a, m, b] = [[last, y(last, f.z) + h, f.z], [x - 1, y(x - 1, f.z) + h - 0.05, f.z + 0.03], [x, y(x, f.z) + h, f.z]];
+          pile.rod(a, m, 0.012, wire, 3);
+          pile.rod(m, b, 0.012, wire, 3);
+          for (let k = 0; k < 4; k++) { const [px, py] = [last + 0.25 + k * 0.5, (k < 2 ? a[1] + (m[1] - a[1]) * (0.25 + 0.5 * k) : m[1] + (b[1] - m[1]) * (0.25 + 0.5 * (k - 2)))]; pile.rod([px - 0.05, py - 0.06, f.z - 0.05], [px + 0.05, py + 0.06, f.z + 0.05], 0.009, wire, 3); }
+        }
+        // En løs spiral på toppen.
+        let p = null;
+        for (let k = 0; k <= 14; k++) { const a = (k / 14) * Math.PI * 4; const q = [last + (k / 7), y(last + k / 7, f.z) + 1.42 + 0.17 * Math.cos(a), f.z + 0.17 * Math.sin(a)]; if (p) pile.rod(p, q, 0.01, wire, 3); p = q; }
+      }
+      last = x;
+    }
+  }
+  for (const { at: [x, z] } of LAMPS) {
+    const b = y(x, z);
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pile.rod([x + i * 0.5, b - 0.2, z + j * 0.5], [x + i * 0.28, b + 5.1, z + j * 0.28], 0.06, wood, 5);
+    for (let k = 0; k < 4; k++) for (const s of [-1, 1]) { const [w, v] = [0.48 - k * 0.05, b + 0.3 + k * 1.2]; pile.rod([x - w, v, z + s * w], [x + w, v + 1.1, z + s * w], 0.03, wood, 4); pile.rod([x + s * w, v, z - w], [x + s * w, v + 1.1, z + w], 0.03, wood, 4); }
+    pile.box([x, b + 5.12, z], [0.95, 0.1, 0.95], { tint: wood });
+    pile.rod([x, b + 5.4, z], [x, b + 5.75, z], 0.24, [0.5, 0.5, 0.52], 10);
+  }
+  for (const [n, [x, z]] of CRATES.entries()) {
+    const turn = new THREE.Matrix4().makeRotationY(n * 1.3);
+    pile.box([x, y(x, z) + 0.5, z], [1.05, 1.15, 1.05], { tint: [0.75, 0.6, 0.42], turn, skew: 0.03, seed: n });
+    for (const h of [0.08, 0.98]) pile.box([x, y(x, z) + h, z], [1.12, 0.12, 1.12], { tint: [0.55, 0.44, 0.32], turn });
+  }
 }
 
 // Steinporten rundt portalen, med hauger av skaller og spyd på hver side.

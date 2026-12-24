@@ -34,6 +34,26 @@ export function crumbling(material, uBreak) {
   return m;
 }
 
+// Sanden på gulvet. Den blir til det blanke, hvite gulvet romvesenene har, flis for flis fra konsollen og utover.
+export function clearing(material, tiles, uBreak, from) {
+  const m = material.clone();
+  m.uniforms = { ...material.uniforms, uBreak, uTiles: { value: tiles }, uFrom: { value: new THREE.Vector2(from.x, from.z) } };
+  m.fragmentShader = m.fragmentShader
+    .replace('void main() {', `uniform float uBreak; uniform sampler2D uTiles; uniform vec2 uFrom;
+      void main() {
+        vec2 cell = floor(vWorld.xz / 0.5);
+        float when = 0.75 * clamp(distance(cell * 0.5, uFrom) / 46.0, 0.0, 1.0) + 0.14 * fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        float turned = smoothstep(0.0, 0.03, uBreak - 0.02 - when);
+        float spark = turned * smoothstep(0.12, 0.03, uBreak - 0.02 - when);`)
+    .replace('c *= vLight;', `float glare = max(vLight.r, max(vLight.g, vLight.b));
+        vec3 clean = texture2D(uTiles, vWorld.xz * 0.5).rgb;
+        clean = mix(vec3(dot(clean, vec3(0.333))), clean, 0.6) * vec3(1.02, 1.12, 1.14);
+        c = mix(c * vLight, clean * (0.62 + 0.55 * glare), turned);`)
+    .replace('gl_FragColor = vec4(finish(c), 1.0);', `c = mix(c, vec3(0.35, 1.0, 0.9), 0.7 * spark);
+        gl_FragColor = vec4(finish(c), 1.0);`);
+  return m;
+}
+
 // Hangaren rundt: mørke plater, lysende striper og store vinduer der noen har sett på hele tiden.
 function hangar(uBreak) {
   return new THREE.ShaderMaterial({

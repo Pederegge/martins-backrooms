@@ -1,4 +1,4 @@
-// Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom romskipet og bum-kartet, og flykt i nødpoden.
+// Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom romskipet og bum-kartet, og flykt i romjageren.
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
@@ -8,11 +8,12 @@ import { loadJungle } from './jungel.js';
 import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
+import { Clues, note } from './spor.js';
 import { HURRY, LEAST, LIVES, PRANKS, TIME, TIMES } from './lett.js';
 import { Trail } from './veiviser.js';
 import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
-import { podModel } from './skip.js';
+import { fighterModel } from './jager.js';
 import { Dive } from './hav.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
@@ -29,7 +30,7 @@ const LUCK = 0.25;       // sjansen for at et ekstra liv ligger på plassen sin
 const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
 const GRAB = 0.4;        // og så nær en hånd
 const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
-const FAR = 58;          // meter fra porten til nødpoden i romskipet
+const FAR = 58;          // meter fra porten til romjageren i romskipet
 const GREEN = '#46ff8c';
 
 // Det som sies når tiden er ute. Fra da av vet alt som jager på kartet hvor du er, til du mister et liv eller kommer deg videre.
@@ -80,7 +81,7 @@ export class Quest {
     this.carried = new Set();
     this.placed = new Set();
     this.key = false;     // nøkkelen er satt sammen
-    this.core = false;    // strømkjernen til nødpoden
+    this.core = false;    // strømkjernen til romjageren
     this.lives = LIVES;
     this.left = TIME;
     this.started = false;
@@ -110,7 +111,7 @@ export class Quest {
     this.items = [];
     this.houses = [];
     this.field = this.table = this.pod = this.fight = this.lobby = this.dive = null;
-    this.nearExit = 0; // hvor nær nødpoden du er, fra 0 til 0,5. Monstrene blir sintere av det
+    this.nearExit = 0; // hvor nær romjageren du er, fra 0 til 0,5. Monstrene blir sintere av det
     this.humming = null;
     const at = (t, h = 0) => {
       const x = (t.x + 0.5) * CELL;
@@ -169,11 +170,15 @@ export class Quest {
     };
   }
 
+  // Du begynner et stykke tilbake, og da skal du ha litt tid.
+  extend() { this.left = Math.max(LEAST, this.left); }
+
   // Du mistet et liv. Det du har funnet, er fortsatt ditt.
   retry() {
     const { game } = this;
     const fallen = this.table && !this.left;
-    Object.assign(this, { left: Math.max(LEAST, this.left), nearExit: 0, wasDay: false });
+    this.extend();
+    Object.assign(this, { nearExit: 0, wasDay: false });
     if (fallen) this.raiseField();
     this.dive?.breathe();
     this.chapter?.reset();
@@ -215,15 +220,15 @@ export class Quest {
   greet() {
     this.game.say(this.chapter?.hello ?? {
       'martins-kart': 'Find the 4 pieces of the key.\nPut it together at the base.',
-      romskip: 'They know you are here!\nFollow the green lights to the pod.',
+      romskip: 'They know you are here!\nFollow the green lights to the star fighter.',
       arena: 'Everyone is watching you.\nPull the sword out of the water.',
       havet: 'Everything is under water.\nFind the 3 pearls. Come up for air!',
-      bum: 'The power core for the escape pod\nis in one of the houses.',
+      bum: 'The power core is in one of the houses.\nFind notes that tell you which. Look around\nwhile it is light!',
     }[this.bane.key] ?? '', 6);
   }
 
   addItem(kind, position, id) {
-    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#ff9a3a', liv: '#ff2438', perle: '#e6f2ff' }[kind] ?? GREEN;
+    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#38b8ff', liv: '#ff2438', perle: '#e6f2ff' }[kind] ?? GREEN;
     const material = look.prop(colour, { glow: 0.55 });
     const mesh = new THREE.Group();
     if (kind === 'bit') {
@@ -247,7 +252,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [1, 0.5, 0.15], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1] }[kind] ?? [0.2, 1, 0.4];
     const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
@@ -264,8 +269,7 @@ export class Quest {
   // Dør du, er husene de samme, så du kan huske hvor du ble spist.
   shuffle() {
     if (!this.houses.length) return;
-    const order = [...this.houses].sort(() => Math.random() - 0.5);
-    this.secrets = new Map(order.map((h, i) => [h, i === 0 ? 'kjerne' : i <= PRANKS ? 'prank' : 'tomt']));
+    this.clues = new Clues(this.bane, this.houses, PRANKS);
     this.hideCore();
   }
 
@@ -273,12 +277,15 @@ export class Quest {
     if (!this.houses.length) return;
     for (const item of this.items.filter((i) => i.kind === 'kjerne')) this.group.remove(item.mesh, item.halo);
     this.items = this.items.filter((i) => i.kind !== 'kjerne');
+    for (const sheet of this.notes ?? []) sheet.removeFromParent();
+    this.notes = [];
     this.visited = new Set();
-    if (this.core) return;
-    const [h] = [...this.secrets].find(([, what]) => what === 'kjerne');
-    const x = (h.x + h.w / 2) * CELL;
-    const z = (h.y + h.h / 2) * CELL;
-    this.addItem('kjerne', new THREE.Vector3(x, this.bane.groundAt(x, z) + 0.6, z));
+    this.clues.reset();
+  }
+
+  middle(h, up) {
+    const [x, z] = [(h.x + h.w / 2) * CELL, (h.y + h.h / 2) * CELL];
+    return new THREE.Vector3(x, this.bane.groundAt(x, z) + up, z);
   }
 
   // --- Basen ---
@@ -347,19 +354,22 @@ export class Quest {
     this.game.say('The force field is gone!\nThe base is not safe any more.', 5);
   }
 
-  // --- Nødpoden ---
+  // --- Romjageren ---
 
   makePod(position) {
     loadSpace(this.game.renderer); // så det er klart når du setter deg i den
     loadCockpit(this.game.renderer);
     loadWindowAttack().catch(() => {});
     this.podLight = look.prop('#ff3a2a', { glow: 1.2 });
-    const pod = podModel(this.podLight, this.game.renderer);
+    const pod = fighterModel(this.podLight, this.game.renderer);
     pod.position.copy(position);
     this.pod = pod;
     this.group.add(pod);
     this.lightPod();
   }
+
+  // Det stedet på jageren som er nærmest deg. Den er lang, med nesa mot +z.
+  beside({ x, y, z }) { return new THREE.Vector3(x, y, THREE.MathUtils.clamp(this.game.head.z, z - 3, z + 5)); }
 
   lightPod() { this.podLight?.uniforms.uColour.value.set(this.core ? GREEN : '#ff3a2a'); }
 
@@ -383,7 +393,7 @@ export class Quest {
     const map = this.bane?.key;
     const text = this.timed ? clock(Math.ceil(this.left)) : '';
     const short = this.left <= HURRY;
-    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}|${this.chapter?.lines}`;
+    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}|${this.chapter?.lines}|${this.clues?.known}`;
     if (state === this.shown) return;
     this.shown = state;
     blank(pen, 512, 352);
@@ -410,7 +420,7 @@ export class Quest {
         else if (carried) pen.fillRect(x + 8, 194, 62, 12);
       }
     } else {
-      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.core ? ['Find', 'the pod'] : map === 'bum' ? ['Find', 'the core'] : ['Find', 'the gate'];
+      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.core ? ['Find', 'the fighter'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
       write(pen, lines[0].toUpperCase(), 28, text ? 128 : 64, text ? 34 : 46, DIM, { weight: 700 });
       write(pen, lines[1].toUpperCase(), 28, text ? 194 : 144, lines[1].length > 9 ? 66 : 78, ON, { weight: 700 });
     }
@@ -498,7 +508,7 @@ export class Quest {
   // Klokka går på alle kartene i spillet, men bare når du er utenfor det trygge området og det er noe som jager deg.
   tick(delta, cx, cy) {
     const { game, fight } = this;
-    this.ticking = this.timed && !this.chapter?.open && !(fight && fight.state !== 'slag') && !this.bane.sheltered(cx, cy);
+    this.ticking = this.timed && !(fight && fight.state !== 'slag') && !this.bane.sheltered(cx, cy);
     if (!fight) for (const m of game.hunters ?? []) m.hungry = this.late;
     if (!this.ticking) return;
     if (this.table && !this.started) {
@@ -562,7 +572,7 @@ export class Quest {
       }
     }
     if (this.table && this.carried.size && near(this.table.position.clone().setY(game.head.y), TABLE, 0.6)) this.assemble();
-    if (this.pod && near(this.pod.position.clone().setY(game.head.y), 2.2, 1.1)) this.board();
+    if (this.pod && near(this.beside(this.pod.position).setY(game.head.y), 2.2, 1.1)) this.board();
   }
 
   assemble() {
@@ -583,7 +593,7 @@ export class Quest {
   board() {
     const { game } = this;
     if (!this.core) {
-      if (this.time - (this.told ?? -99) > 8) game.say('The escape pod has no power.\nIt needs a core.', 4);
+      if (this.time - (this.told ?? -99) > 8) game.say('The star fighter has no power.\nIt needs a core.', 4);
       this.told = this.time;
       return;
     }
@@ -595,13 +605,33 @@ export class Quest {
   lookAround(cx, cy) {
     const house = this.houses.find((h) => inHouse(h, cx, cy));
     if (!house || this.visited.has(house)) return;
+    const { clues, game } = this;
     this.visited.add(house);
-    const what = this.secrets.get(house);
+    if (this.core) return;
+    if (clues.secrets.get(house) === 'kjerne' && !clues.dodge(this.visited)) {
+      // Først nå ser du den. Utenfra er alle husene like mørke.
+      this.addItem('kjerne', this.middle(house, 0.6));
+      game.sound.once('ping');
+      return;
+    }
+    const what = clues.secrets.get(house);
     if (what === 'prank') {
       // Om dagen er det ingen der ennå, og da er huset like farlig neste gang.
-      if (this.game.ambush) { if (this.game.ambush(this.game.head.x, this.game.head.z) === false) this.visited.delete(house); }
-      else this.lose();
-    } else if (what === 'tomt') this.game.say('Nothing in here.\nLuckily.', 3);
+      if (!game.ambush) this.lose();
+      else if (game.ambush(game.head.x, game.head.z) === false) {
+        this.visited.delete(house);
+        if (!clues.warned.has(house)) { clues.warned.add(house); game.say('Something sleeps in here.\nDo not come back at night!', 5); }
+      }
+      return;
+    }
+    const text = clues.next();
+    if (!text) { game.say('Nothing in here.', 3); return; }
+    const sheet = note();
+    sheet.position.copy(this.middle(house, 0.03));
+    this.group.add(sheet);
+    this.notes.push(sheet);
+    game.sound.once('ping');
+    game.say(`A note about the core!\n${text}`, 7);
   }
 
   // Spilleren døde og mister et liv, men beholder det som er funnet. Er alle livene brukt opp, får du nye,

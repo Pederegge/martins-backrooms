@@ -478,7 +478,11 @@ export async function buildWorld(bane, renderer) {
   if (bane.floor.includes(SHIP)) group.add(...buildShip(parts, bane, set));
   if (arena) group.add(...arena.build(parts, set, flames));
   const surfaces = parts.meshes(set);
-  arena?.prepare(surfaces.filter((m) => m.material === set[`wall${SAND}`]), set[`wall${SAND}`]);
+  if (arena) {
+    const [stone, sand] = [set[`wall${SAND}`], set[`floor${SAND}`]];
+    const made = (material) => surfaces.filter((m) => m.material === material);
+    arena.prepare(made(stone), stone, made(sand), sand, set[`floor${SHIP}`].uniforms.uMap.value);
+  }
   group.add(...surfaces, ...buildLamps(bane, set));
   if (flames.length) group.add(look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
   if (portals.length) group.add(look.billboards(portals, set.portal));

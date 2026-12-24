@@ -1,15 +1,18 @@
-// Slutten: du klatrer inn i nødpoden, starter den mens et romvesen prøver å knuse ruta, flyr ut i galaksen og setter hyperfart hjem.
+// Slutten: du setter deg i romjageren, starter den mens et romvesen prøver å knuse ruta, flyr ut i galaksen og setter hyperfart hjem.
 import * as THREE from 'three';
 import { WindowAttack } from '../monstre/vindu.js';
 import { Cockpit } from './cockpit.js';
+import { Fighter } from './jager.js';
 import { Film } from './film.js';
 import { Space, canvasTexture, earth, planet, ringOf, shader } from './kosmos.js';
 
 const [CLIMB, TUNNEL, GALAXY, HYPER, HOME, CREDITS] = [7.5, 7, 20, 13, 13, 46]; // sekunder i hver del av turen
-const SHUT = [4.6, 5.0];  // når luka smeller igjen bak deg
-const AWAY = 5.2;         // så langt fra poden du begynner
+const RISES = [3.1, 4.7]; // når cockpiten løfter seg opp rundt deg
+const SHUT = [4.8, 5.7];  // når kalesjen legger seg over deg
+const START = [-2.4, -2.9, -10]; // der jageren er når du ser den først
+const LETGO = [0.5, 2.6]; // sekunder ut i tunnelen: når romvesenet mister taket, og når vingene begynner å slå seg ut
 const COMES = 1.2;        // sekunder fra du sitter der til romvesenet er ved ruta
-const PATIENCE = 22;      // gjør du ikke noe, tar poden det trinnet selv
+const PATIENCE = 22;      // gjør du ikke noe, tar jageren det trinnet selv
 const TEXT = [
   ['Chimps', 96], ['', 60],
   ['Ideas, maps and monsters', 44], ['Martin', 84], ['', 40],
@@ -26,23 +29,31 @@ const TEXT = [
 
 const smooth = THREE.MathUtils.smoothstep;
 
-// Hangaren du skytes ut av. uAlong er hvor langt du har kommet, uOpen hvor åpen luka er.
-const hangar = () => shader({ uAlong: { value: 0 }, uOn: { value: 0.15 }, uOpen: { value: 0 } }, `uniform float uAlong, uOn;
+// Hangaren du skytes ut av, kledd med de samme platene som romskipet. uAlong er hvor langt du har kommet.
+const plates = { value: null };
+const hangar = () => {
+  plates.value ??= Object.assign(new THREE.TextureLoader().load(new URL('./bilder/romskip-vegg.webp', import.meta.url).href), { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 });
+  return shader({ uAlong: { value: 0 }, uOn: { value: 0.15 }, uPlates: plates }, `uniform float uAlong, uOn; uniform sampler2D uPlates;
   void main() {
     float z = vP.z - uAlong;
-    float side = fract(vUv.x * 8.0);
-    float rib = smoothstep(0.06, 0.02, abs(fract(z / 4.0) - 0.5));
-    float groove = smoothstep(0.1, 0.05, abs(fract(z * 0.8 + sin(floor(vUv.x * 8.0)) * 3.0) - 0.5)) * 0.4;
-    float strip = smoothstep(0.045, 0.02, abs(side - 0.5));
-    float cell = texture2D(uNoise, vec2(vUv.x * 3.0, z * 0.07)).r;
-    vec3 c = vec3(0.028, 0.045, 0.042) * (0.4 + 1.2 * cell) * (1.0 - 0.6 * groove) + vec3(0.03, 0.05, 0.045) * rib;
-    float pulse = 0.55 + 0.45 * sin(z * 0.35 + uTime * 2.0);
-    c += vec3(0.1, 1.0, 0.5) * strip * pulse * uOn * (1.0 - rib);
-    c += vec3(0.03, 0.2, 0.11) * uOn * smoothstep(0.35, 0.0, abs(side - 0.5));
-    c *= mix(1.0, 0.25, smoothstep(10.0, 90.0, -vP.z));
+    float k = vUv.x * 8.0, side = fract(k), far = -vP.z;
+    float turn = floor(k);
+    vec3 c = texture2D(uPlates, vec2(z / 5.0 + turn * 0.37, side)).rgb;
+    c *= c * 0.5 + 0.35;
+    // Lamper i ring rundt tunnelen hver åttende meter. Mellom dem er det mørkere.
+    float ring = abs(fract(z / 8.0) - 0.5) * 8.0;
+    float lit = exp(-ring * 0.8);
+    c *= (0.2 + 0.85 * lit) * mix(vec3(0.5, 0.8, 0.75), vec3(0.75, 1.0, 0.95), lit) * (0.45 + 0.75 * uOn);
+    float rib = smoothstep(0.42, 0.36, ring);
+    c = mix(c, vec3(0.03, 0.035, 0.036), rib);
+    c += vec3(0.5, 0.95, 0.85) * smoothstep(0.09, 0.05, ring) * smoothstep(0.5, 0.42, abs(side - 0.5)) * uOn * 0.8;
+    // Kantene mellom sidene er mørke, og gulvet har to lysende spor.
+    c *= smoothstep(0.0, 0.06, min(side, 1.0 - side)) * 0.8 + 0.2;
+    c = mix(c, vec3(0.012, 0.022, 0.02), smoothstep(12.0, 95.0, far));
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`, { side: THREE.BackSide });
+};
 
 const hatch = () => shader({ uOpen: { value: 0 }, uOn: { value: 0.15 } }, `uniform float uOpen, uOn;
   void main() {
@@ -73,6 +84,7 @@ export class Finale extends Film {
     this.idle = 0;
     this.space();
     this.cockpit = new Cockpit(game, this.group);
+    this.fighter = new Fighter(game, this.cockpit.root);
     this.window = this.cockpit.window;
     this.credits();
     for (const e of game.sound.emitters) game.sound.remove(e);
@@ -82,7 +94,6 @@ export class Finale extends Film {
     this.steps = [key, ...mixed([left, right]), ...mixed([blue, yellow, green]), launch];
     this.launch = launch;
     this.cockpit.draw(['NO POWER'], { colour: '#ff5a3a' });
-    this.cockpit.root.position.set(0, 0, -AWAY);
     game.say('Get in! They are coming!', 4);
     game.sound.once('alarm');
   }
@@ -99,7 +110,11 @@ export class Finale extends Film {
     this.hangar = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, 130, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, -45), hangar());
     this.hatch = new THREE.Mesh(new THREE.CircleGeometry(6.6, 8), hatch());
     this.hatch.position.z = -60;
-    this.group.add(this.giant, this.moon, this.earth, this.hangar, this.hatch);
+    // Den lukkede porten bak deg, så tunnelen ikke er åpen bakover.
+    this.back = new THREE.Mesh(new THREE.CircleGeometry(6.6, 8), hatch());
+    this.back.position.z = 13;
+    this.back.rotation.set(0, Math.PI, 0);
+    this.group.add(this.giant, this.moon, this.earth, this.hangar, this.hatch, this.back);
     this.giant.visible = this.moon.visible = this.earth.visible = false;
     this.stars.galaxy.position.set(-150, 95, -330);
     this.stars.galaxy.rotation.set(-0.95, 0.42, 0.2);
@@ -198,42 +213,62 @@ export class Finale extends Film {
     const set = (mesh, name, value) => { mesh.material.uniforms[name].value = value; };
     const { part, time } = this; // leses etter trykket, for det kan ha startet en ny del
 
-    // Du går inn bakfra. Poden kommer rolig mot deg, så ingen blir kvalm.
+    // Jageren glir inn under deg og løfter seg opp til du sitter i den. Hodet ditt og rommet står stille, så ingen blir kvalme.
+    const glide = part === 'inn' ? 1 - smooth(time, 0.5, RISES[0] + 0.1) : 0;
+    const sunk = part === 'inn' ? 1 - smooth(time, ...RISES) : 0;
+    cockpit.root.position.set(START[0] * glide, START[1] * sunk, START[2] * glide);
+    cockpit.root.rotation.set(0, -0.8 * glide, 0);
     if (part === 'inn') {
-      cockpit.root.position.z = -AWAY * (1 - smooth(time, 0.6, 4.4));
-      this.once('metall', SHUT[0]);
-      this.once('torden', SHUT[0] + 0.1);
+      this.once('pod', 0.3);
+      this.once('metall', SHUT[1] - 0.15);
+      this.once('torden', SHUT[1] - 0.1);
       this.once('summing', 5.6);
-      if (time > SHUT[1] && !this.slammed) { this.slammed = true; game.shudder?.(1, 180); cockpit.hit(1); }
+      if (time > SHUT[1] - 0.1 && !this.slammed) { this.slammed = true; game.shudder?.(1, 180); cockpit.hit(1); }
       if (time > CLIMB - 1.4 && !this.enemy) this.attack();
       if (time > CLIMB) this.go('knapper');
-    } else cockpit.root.position.set(0, 0, 0);
-    // Poden rister når den skytes ut, og aller mest i superfarten.
+    }
+    // Jageren rister når den skytes ut, og aller mest i superfarten.
     const { shake } = game;
     shake.update(delta, part === 'tunnel' ? 0.6 * smooth(time, 0.6, 1.6) * (1 - 0.6 * smooth(time, TUNNEL - 1.5, TUNNEL)) : part === 'galakse' ? 0.24 * (1 - smooth(time, 0, 2)) : part === 'hyper' ? smooth(time, 0, 1.6) * (1 - smooth(time, HYPER - 0.7, HYPER)) : 0);
     if (part !== 'inn') shake.move(cockpit.root, 0.014, 0.006);
-    const doors = part === 'inn' ? 1 - smooth(time, ...SHUT) : 0;
+    const open = part === 'inn' ? 1 - smooth(time, ...SHUT) ** 2 : 0;
     const busy = part === 'knapper';
     const alarm = part === 'inn' ? smooth(time, 5.2, 6.5) : busy ? 1 : part === 'tunnel' ? 1 - smooth(time, 0.5, 3) : 0;
     if (busy && this.clock - (this.rang ?? -9) > 7) { this.rang = this.clock; game.sound.once('alarm'); }
     if (this.enemy) {
       this.enemy.update(delta, busy ? Math.min(1, 0.15 + this.done / this.steps.length + this.idle * 0.012) : 0.1, game.head);
-      // I fart mister det taket, og det ytterste glasset blåser av.
-      if (part === 'tunnel' && time > 0.9) {
+      // Når motorene tenner, mister det taket og blir slynget bakover, forbi kalesjen. Det ytterste glasset blåser av.
+      if (part === 'tunnel' && time > LETGO[0] && !this.loose) {
+        this.loose = true;
+        this.enemy.letGo();
+        game.sound.once('hyper');
+      }
+      if (part === 'tunnel' && time > LETGO[1]) this.enemy.glass.mesh.visible = false;
+      if (this.enemy.gone || (part !== 'tunnel' && this.loose)) {
         this.enemy.stop();
         this.enemy.glass.mesh.visible = false;
         this.enemy = null;
-        game.sound.once('hyper');
       }
     }
     const outside = part === 'inn' || busy ? 0 : part === 'tunnel' ? smooth(time, 2, 4) : 1;
     const warp = part === 'hyper' ? smooth(time, 0.2, 2.6) * (1 - smooth(time, HYPER - 0.9, HYPER)) : 0;
     const { uOutside } = cockpit.uniforms;
     uOutside.value.set(0.05, 0.1, 0.08).lerp(warp > 0.2 ? new THREE.Vector3(0.35, 0.6, 1.1) : new THREE.Vector3(0.42, 0.38, 0.36), outside);
-    cockpit.jets.uniforms.uGlow.value = busy || part === 'inn' ? 0.8 * this.power : 1.8;
-    cockpit.update(delta, { power: this.power, alarm, wanted: this.wanted(), waited: this.idle, doors });
+    const flying = part !== 'inn' && !busy;
+    cockpit.update(delta, { power: this.power, alarm, wanted: this.wanted(), waited: this.idle, open, sight: part !== 'tekst' && flying && !this.enemy ? 1 : 0, speed: warp + 0.1 });
+    // Vingene slår seg ut når romvesenet er borte, og mens du fortsatt er i tunnelen.
+    if (part === 'tunnel') this.once('metall', LETGO[1] + 0.4);
+    const space = outside > 0 && part !== 'tunnel' ? 1 : outside * 0.5;
+    const mixed = (a, b) => a.map((v, i) => v + (b[i] - v) * space);
+    const way = part === 'hjem' || part === 'tekst' ? this.sun.clone().applyQuaternion(this.group.quaternion.clone().invert()) : new THREE.Vector3(0.45, 0.75, space ? -0.4 : 0.3);
+    this.fighter.update(cockpit.uniforms.uCab.value, {
+      wings: part === 'tunnel' ? smooth(time, LETGO[1] + 0.3, LETGO[1] + 2.4) : flying ? 1 : 0,
+      thrust: part === 'inn' ? 0.35 : busy ? 0.2 + 0.3 * this.power : warp > 0.1 ? 1.6 : 1,
+      air: warp > 0.2 ? [0.12, 0.2, 0.34] : mixed([0.12, 0.17, 0.155], [0.07, 0.075, 0.095]), sun: mixed([0.6, 0.72, 0.68], [1.5, 1.36, 1.15]), way,
+    });
     set(this.hangar, 'uOn', 0.2 + 0.8 * this.power);
     set(this.hatch, 'uOn', 0.2 + 0.8 * this.power);
+    this.back.position.z = 13 + (part === 'tunnel' ? this.along : 0);
 
     const top = { inn: 0, knapper: 0, tunnel: 26, galakse: 7, hyper: 300, hjem: 4, tekst: 1 }[part];
     this.speed += (top - this.speed) * Math.min(1, delta * (part === 'tunnel' ? 0.6 : 1.4));
@@ -246,7 +281,7 @@ export class Finale extends Film {
       set(this.hatch, 'uOpen', smooth(time, 0.2, 2.6));
       this.hangar.position.z = Math.max(0, this.along - 45);
       this.hatch.position.z = -60 + this.along * 0.9;
-      if (time > TUNNEL) { this.hangar.visible = this.hatch.visible = false; this.go('galakse'); }
+      if (time > TUNNEL) { this.hangar.visible = this.hatch.visible = this.back.visible = false; this.go('galakse'); }
     }
     if (part === 'galakse') {
       const t = time;
@@ -302,6 +337,7 @@ export class Finale extends Film {
 
   dispose() {
     this.enemy?.stop();
+    this.fighter.dispose();
     this.cockpit.dispose();
     this.crawlMap.dispose();
     super.dispose();

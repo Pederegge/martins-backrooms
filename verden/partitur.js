@@ -7,6 +7,7 @@ import { Pulse, loadPulse } from './puls.js';
 const HUNTS = ['jakt', 'jakt2'];
 const SLOW = 0.62;      // så sakte går den glade sangen når sola er nede
 const HEARTS = { spill: 0.75, lobby: 1 }; // hvor høyt hver utgave av hjertet spilles
+const RUSH = 60;        // så mange sekunder er igjen på klokka når musikken går for fullt
 const UNSEEN = 0.6;     // så langt opp går faren før noe har sett deg. Selve jakten kommer først da.
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
 
@@ -15,7 +16,8 @@ export class Score {
     this.context = context;
     this.output = output;
     const { music } = bane.settings;
-    this.pulsing = Boolean(bane.key) && !bane.sea; // under vann er det stille
+    this.pulsing = Boolean(bane.key);
+    this.silent = Boolean(bane.sea); // under vann er det stille til det siste minuttet
     this.themes = !this.pulsing && music ? [music] : [];
     this.hearts = new Map();
     this.voices = new Map();
@@ -61,7 +63,7 @@ export class Score {
   }
 
   // Lar ett av hjertene slå, eller ingen. De andre tones ut og hviler når de ikke høres lenger.
-  beat(delta, song, danger = 0) {
+  beat(delta, song, danger = 0, rush = false) {
     if (song) this.heart(song);
     for (const [name, h] of this.hearts) {
       const level = name === song ? HEARTS[name] : 0;
@@ -73,6 +75,7 @@ export class Score {
       h.rest = level ? 0 : h.rest + delta;
       if (!h.pulse || h.rest > 4) continue;
       h.pulse.target = level ? danger : 0;
+      h.pulse.rush = Boolean(level) && rush;
       h.pulse.plan(this.context.currentTime + 0.25);
     }
   }
@@ -85,8 +88,14 @@ export class Score {
     v.gain.gain.setTargetAtTime(level, this.context.currentTime, seconds / 3);
   }
 
-  // tension er fra 0 til 1. hunted er sann når et monster jager deg. Svarer ja i det øyeblikket jakten begynner.
-  update(delta, { tension = 0, hunted = false, only = null, day = 0, low = 1 } = {}) {
+  // tension er fra 0 til 1. hunted er sann når et monster jager deg. left er sekunder igjen på klokka i banen, eller null. Svarer ja i det øyeblikket jakten begynner.
+  update(delta, { tension = 0, hunted = false, only = null, day = 0, low = 1, left = null } = {}) {
+    // Det siste minuttet går foran alt annet, til banen er klart eller du mister et liv. Er tiden ute, står left på 0.
+    if (this.pulsing && left !== null && left <= RUSH) {
+      for (const name of this.voices.keys()) this.fade(name, 0, 1);
+      this.beat(delta, 'spill', 1, true);
+      return false;
+    }
     if (only) {
       this.hunting = 0;
       const lobby = only === 'lobby' && this.pulsing;
@@ -107,7 +116,7 @@ export class Score {
       const began = hunted && this.hunting <= 0;
       this.hunting = hunted ? 3 : this.hunting - delta;
       const chasing = this.hunting > 0;
-      this.beat(delta, dark || chasing ? 'spill' : null, chasing ? 1 : Math.min(tension, UNSEEN));
+      this.beat(delta, !this.silent && (dark || chasing) ? 'spill' : null, chasing ? 1 : Math.min(tension, UNSEEN));
       return began && !this.hearts.get('spill').pulse; // hjertet har sitt eget slag når jakten begynner
     }
     this.wait -= delta;

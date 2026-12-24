@@ -9,14 +9,14 @@ import unicodedata
 import bpy
 
 SOURCE, TARGET = (os.path.abspath(p) for p in sys.argv[1:3])
-KNOWN = {'Jakt', 'Truffet', 'Fall', 'Stå', 'Gå', 'Løp', 'Angrep', 'Svøm', 'Vink', 'Klem', 'Sitt'}
+KNOWN = {'Grip', 'Sprang', 'Pil', 'Klor', 'Stikk', 'Stang', 'Smell', 'Sveip', 'Jakt', 'Truffet', 'Fall', 'Stå', 'Gå', 'Løp', 'Angrep', 'Svøm', 'Vink', 'Klem', 'Sitt'}
 # Det kjempestore romvesenet går ikke. Armen dets og ålen beveges av spillet.
-NEEDED = {'vakt': {'Stå', 'Gå', 'Jakt', 'Angrep', 'Truffet', 'Fall'}, 'romvesen': {'Stå', 'Angrep'}, 'romvesen-arm': set(), 'aal': set(), 'titan': set(), 'blekksprut': set(), 'bamse': {'Stå', 'Gå', 'Vink', 'Klem', 'Sitt'}}.get(os.path.splitext(os.path.basename(TARGET))[0], {'Stå', 'Gå', 'Løp'})
+NEEDED = {'angrep': {'Grip', 'Sprang', 'Pil', 'Klor', 'Stikk', 'Stang', 'Smell'}, 'angrep-sag': {'Sveip'}, 'vakt': {'Stå', 'Gå', 'Jakt', 'Angrep', 'Truffet', 'Fall'}, 'romvesen': {'Stå', 'Angrep'}, 'romvesen-arm': set(), 'aal': set(), 'titan': set(), 'blekksprut': set(), 'blaster': set(), 'bamse': {'Stå', 'Gå', 'Vink', 'Klem', 'Sitt'}}.get(os.path.splitext(os.path.basename(TARGET))[0], {'Stå', 'Gå', 'Løp'})
 TRIANGLES = 20000  # mer enn dette kan bli tungt for Quest 2 sammen med rommet
 
 bpy.ops.wm.open_mainfile(filepath=SOURCE, use_scripts=False)
 rigs = [o for o in bpy.context.scene.objects if o.type == 'ARMATURE']
-if len(rigs) != 1:
+if len(rigs) != (0 if os.path.basename(TARGET) == 'blaster.glb' else 1):  # våpenet har ikke skjelett
     sys.exit(f'Filen må ha nøyaktig ett skjelett, men har {len(rigs)}.')
 for a in bpy.data.actions:
     a.name = unicodedata.normalize('NFC', a.name)

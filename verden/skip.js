@@ -182,33 +182,3 @@ export function holo() {
       }`,
   });
 }
-
-// Lyset i rommet der poden står: det som er i lufta, lampene over den, og blanke flater som speiler dem.
-const HANGAR = /* glsl */`
-  uniform vec3 uAmbient;
-  vec3 light(vec3 at, vec3 n, vec3 v, vec3 base, vec3 f0, float rough) {
-    vec3 air = uAmbient + 0.05;
-    vec3 c = base * air * (0.6 + 0.45 * n.y);
-    c += spill(vec3(2.0, 3.6, 1.5), air * 1.7 * vec3(0.9, 1.0, 1.05), 0.03, n, v, base, f0, rough);
-    c += spill(vec3(-2.5, 2.4, -2.0), air * 1.2, 0.03, n, v, base, f0, rough);
-    vec3 r = reflect(-v, n);
-    c += f0 * (1.0 - 0.8 * rough) * air * (0.25 + 1.6 * smoothstep(0.3, 0.9, r.y) * (0.6 + 0.4 * step(0.4, fract(r.x * 2.0))));
-    return c;
-  }`;
-
-// Nødpoden slik den står i hangaren, slitt og tung på fire bein. Lampene blir grønne når den har strøm.
-export function podModel(lamp, renderer) {
-  const pod = new THREE.Group();
-  loadBaked('pod', renderer, true).then(({ parts, maps, text }) => {
-    pod.add(new THREE.Mesh(parts.skrog.geometry, baked(maps, {}, HANGAR)));
-    pod.add(new THREE.Mesh(parts.skilt.geometry, new THREE.ShaderMaterial({
-      uniforms: { ...look.shared, uSigns: { value: text } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform sampler2D uSigns; uniform vec3 uAmbient; varying vec2 vUv; void main() { vec4 c = texture2D(uSigns, vUv); gl_FragColor = vec4(c.rgb * (uAmbient * 1.6 + 0.05), c.a * 0.9);\n#include <colorspace_fragment>\n}',
-    })));
-    const lights = parts.lampe.geometry.clone();
-    lights.computeVertexNormals();
-    pod.add(new THREE.Mesh(lights, lamp));
-  }).catch((error) => console.error(error));
-  return pod;
-}

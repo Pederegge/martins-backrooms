@@ -1,116 +1,219 @@
-// Det som skjer på øya: klatre opp i palmene, ta kokosnøtter og kast dem på vaktene. Når alle ligger, åpner portalen seg.
+// Det som skjer på øya. Du må snike deg til portalen forbi lyskastere, piggtråd og vakter. Blir du oppdaget, kommer alle sammen.
+// Det koster ikke et liv å bli tatt. Du begynner på stranden igjen, og vaktene du har felt, blir liggende.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { CELL } from './bane.js';
-import { GATEWAY, PALMS, POSTS, ground } from './oya.js';
+import { FENCES, GRASS, LAMPS, PALMS, ROUTES, ground } from './oya.js';
 import { Throwing } from './kast.js';
-import { GUARDS } from './lett.js';
-import { Guard, loadGuards, outside } from './vakter.js';
+import { GUARDS, SEEN } from './lett.js';
+import { beat } from './ror.js';
+import { Eye, Lamp, Watch } from './snik.js';
+import { Lightning } from './uvaer.js';
+import { loadGuards, outside } from './vakter.js';
 
-const WATCH = POSTS.slice(-GUARDS); // de som står nærmest portalen
+const LOOSE = [[29.5, 49], [35, 46.5], [21, 40.6], [34, 36.8], [46, 36.6], [25, 31.6], [47, 28.6], [30, 25], [41.5, 21.4]]; // kokosnøtter på bakken
+const EARS = 9;                        // så langt unna hører en vakt noe som faller
+
+const clamp = THREE.MathUtils.clamp;
 
 export class Island {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, time: 0, open: false, guards: [], down: 0 });
+    Object.assign(this, { game, bane, world: game.world, time: 0, guards: [], level: 0, alarm: false, wire: 0 });
     this.far = game.camera.far;
     game.camera.far = 320;
     game.camera.updateProjectionMatrix();
     bane.eyes = () => game.head.y;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
-    this.hello = 'Guards at the portal!\nClimb a palm tree and throw coconuts.';
+    this.hello = 'Guards and searchlights!\nSneak to the portal. Stay out of the light.';
     this.again = 'The guards you hit stay down.';
     this.usual = game.me?.figure.light;
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
+    this.bolts = new Lightning(this.group, game.sound);
+    this.eye = new Eye(game);
+    this.hidden = (head) => head.y - ground.at(head.x, head.z) < 1.05 && GRASS.some(([x, z, r]) => Math.hypot(head.x - x, head.z - z) < r);
+    this.lamps = LAMPS.map((l) => new Lamp(this.group, ground.at, l));
+    this.nuts();
     loadGuards().then((file) => {
       if (this.gone) return;
-      this.guards = WATCH.map(([x, z], i) => new Guard(file, game, bane, this.group, { x, y: ground.at(x, z), z }, { round: i === WATCH.length - 1 ? 3.4 : 2.4 }));
+      this.guards = ROUTES.slice(0, GUARDS).map((route) => new Watch(file, game, bane, this.group, route, { ground: ground.at, hidden: this.hidden, pass }));
       game.cold = true;
       this.aims();
     }).catch(console.error);
-    // Kokosnøttene henger i en krans under bladene.
+  }
+
+  // Kokosnøttene henger i en krans under bladene, og noen har falt ned.
+  nuts() {
+    const { game, bane } = this;
     const shell = look.prop('#5b3a20', { light: [0.8, 0.62, 0.46], shine: 0.35, glow: 0.03 });
     const nut = new THREE.SphereGeometry(0.115, 14, 10).scale(1, 1.12, 1);
     const spots = [];
-    for (const [i, [x, z, h]] of PALMS.entries()) for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2 + i;
-      const at = new THREE.Vector3(x + Math.sin(a) * 0.36, ground.at(x, z) + h - 0.08, z + Math.cos(a) * 0.36);
+    const hang = (at) => {
       spots.push(at);
       const m = new THREE.Mesh(nut, shell);
       m.position.copy(at);
       this.group.add(m);
+    };
+    for (const [i, [x, z, h]] of PALMS.entries()) for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + i;
+      hang(new THREE.Vector3(x + Math.sin(a) * 0.36, ground.at(x, z) + h - 0.08, z + Math.cos(a) * 0.36));
     }
-    this.glow = look.billboards(PALMS.map(([x, z, h]) => ({ place: [x, ground.at(x, z) + h, z, 0], size: [1.9, 1.9], tint: [0.5, 0.36, 0.16, 0] })), look.halo());
-    this.group.add(this.glow);
+    for (const [x, z] of LOOSE) hang(new THREE.Vector3(x, ground.at(x, z) + 0.09, z));
+    this.group.add(look.billboards([
+      ...PALMS.map(([x, z, h]) => ({ place: [x, ground.at(x, z) + h, z, 0], size: [1.9, 1.9], tint: [0.5, 0.36, 0.16, 0] })),
+      ...LOOSE.map(([x, z]) => ({ place: [x, ground.at(x, z) + 0.15, z, 0], size: [0.9, 0.9], tint: [0.5, 0.36, 0.16, 0] })),
+    ], look.halo()));
     this.throwing = new Throwing(game, this.group, {
       make: () => new THREE.Mesh(nut, shell), spots, floor: (x, z, eyes) => bane.floorFor(x, z, eyes), sound: 'kokos',
-      onLand: (at) => game.world.puffs.puff(at.x, at.y + 0.05, at.z, 0.6, 0.8, 0, 0.6, 0),
+      onLand: (at) => { this.world.puffs.puff(at.x, at.y + 0.05, at.z, 0.6, 0.8, 0, 0.6, 0); this.noise(at); },
     });
+  }
+
+  // Noe bråker. Vaktene i nærheten går dit og ser etter.
+  noise(at, far = EARS) { if (!this.alarm) for (const g of this.guards) if (g.up && Math.hypot(g.x - at.x, g.z - at.z) < far) g.hear(at); }
+
+  // Har du sverdet med, virker det på vaktene her også.
+  armed() { if (this.game.sword?.owned && beat(this.game, this.game.sword, this.guards)) this.aims(); }
+
+  // Skjermen er mørk, eller noe annet tar over bildet.
+  sheathe() {
+    this.eye.mesh.visible = false;
+    if (this.back && this.game.trip?.moved) this.restart();
   }
 
   aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
 
-  get lines() { return this.open ? ['The portal', 'is open'] : ['Guards', `${this.guards.length ? this.throwing.targets.length : WATCH.length} left`]; }
+  get lines() { return this.alarm ? ['They saw', 'you! RUN'] : ['Sneak to', 'the portal']; }
 
-  get mood() {
-    const hunted = this.guards.some((g) => ['jager', 'stikk'].includes(g.state));
-    return { tension: this.open ? 0.1 : hunted ? 0.8 : 0.3, hunted };
-  }
+  get mood() { return { tension: this.alarm ? 1 : 0.35 + 0.6 * this.level, hunted: this.alarm }; }
 
   update(delta) {
     const { game, throwing } = this;
     const { head } = game;
     this.time += delta;
-    const blind = Boolean(game.skills?.active('usynlig'));
-    for (const g of this.guards) {
-      g.hungry = this.quest.late;
-      if (g.update(delta, head, { blind }) !== 'tatt') continue;
-      if (game.skills?.use?.('sjokk')) { g.hit({ x: g.x - head.x, z: g.z - head.z }); game.say('Your shock saved you!', 2.5); continue; }
-      throwing.drop();
-      game.shudder(1, 500);
-      game.flat('sjokk', 0.9);
-      game.startTrip('hull', this.bane.start(), 'The guard got you');
-      return;
-    }
-    if (this.guards.length && throwing.targets.some((g) => !g.up)) {
-      this.aims();
-      const left = throwing.targets.length;
-      if (left) game.say(`Bonk! ${left} left.`, 2);
-      else this.win();
-    }
-    // Første gang du er oppe, får du vite hvordan man kaster.
-    if (!this.told && throwing.spots.some((s) => s.distanceTo(head) < 0.9)) {
-      this.told = true;
-      game.say(game.inVR ? 'Grab a coconut, swing\nand let go to throw!' : 'Click to take a coconut.\nClick again to throw!', 5);
-    }
-    if (!this.hint && this.time > 9) { this.hint = true; if (!this.told) game.say(game.inVR ? 'Climb with your hands.\nCoconuts are at the top!' : 'Hold V next to a palm\nto climb up!', 5); }
+    this.bolts.update(delta, { every: 14, strong: 0.26, at: head, ahead: 0 });
+    if (!this.unlocked) { this.unlocked = true; game.unlock(); }
+    if (this.quest.late && !this.alarm) this.raise(); // tiden er ute, og alle leter etter deg
+    this.watch(delta, head);
     throwing.update(delta);
   }
 
-  win() {
-    const { game } = this;
-    this.open = true;
-    game.unlock();
-    game.sound.once('jubel');
-    game.sound.from('feltav', [(GATEWAY.x + 0.5) * CELL, 2, (GATEWAY.y + 0.5) * CELL], { level: 1.4, reach: 8 });
-    game.say('The portal is open!', 4);
+  watch(delta, head) {
+    const { game, throwing } = this;
+    const blind = Boolean(game.skills?.active('usynlig'));
+    const nowhere = { x: 0, y: 0, z: 999 };
+    const you = blind ? nowhere : head;
+    let much = 0;
+    for (const l of this.lamps) much = Math.max(much, l.update(delta, you, { bane: this.bane, hidden: this.hidden, alarm: this.alarm && !blind }));
+    for (const g of this.guards) {
+      if (g.update(delta, this.alarm ? head : you, { alarm: this.alarm }) === 'tatt') {
+        if (game.skills?.use?.('sjokk')) { g.hit({ x: g.x - head.x, z: g.z - head.z }); game.say('Your shock saved you!', 2.5); continue; }
+        this.taken('They got you.\nTry again!');
+        return;
+      }
+      much = Math.max(much, g.strength ?? 0);
+    }
+    if (throwing.targets.some((g) => !g.up)) {
+      this.aims();
+      const left = throwing.targets.length;
+      if (!left) { this.calm(); game.say('All guards are down!\nThe portal is yours.', 4); } else if (!this.alarm) game.say('Bonk! Nobody noticed.', 2);
+    }
+
+    // Piggtråden rasler når du kommer borti den.
+    this.wire = Math.max(0, this.wire - delta);
+    if (!this.wire && head.y - ground.at(head.x, head.z) < 1.6) for (const f of FENCES) {
+      if (Math.abs(head.z - f.z) > 0.42 || f.gaps.some(([a, b]) => head.x > a && head.x < b)) continue;
+      this.wire = 2.6;
+      game.sound.from('piggtraad', [head.x, ground.at(head.x, f.z) + 0.7, f.z], { level: 1.8, reach: 3 });
+      game.shudder(0.6, 160);
+      this.noise({ x: head.x, z: f.z }, 12);
+      if (!this.stung) { this.stung = true; game.say('Barbed wire! They heard that.\nFind the gap.', 3.5); }
+    }
+
+    if (!this.alarm) {
+      const before = this.level;
+      this.level = clamp(this.level + (much ? much * SEEN * 0.75 : -0.45) * delta, 0, 1);
+      if (before < 0.12 && this.level >= 0.12) { game.sound.once('ping'); game.shudder(0.35, 80); if (!this.spotted) { this.spotted = true; game.say('The eye fills up when they see you.\nHide in the tall grass!', 4); } }
+      if (this.level >= 1) this.raise();
+    }
+    this.eye.update(delta, this.level, this.alarm);
+    if (!this.told && this.time > 14 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw a coconut to lure them,\nor hit one to knock it out.' : 'Click to pick up a coconut.\nClick again to throw it!', 5); }
   }
 
+  // Oppdaget. Sirenen går, og alle kommer.
+  raise() {
+    const { game } = this;
+    this.alarm = true;
+    this.level = 1;
+    if (!this.guards.some((g) => g.up)) { this.calm(); return; }
+    this.siren = game.sound.hold('sirene', [32, 6, 30], { reach: 30 });
+    this.siren.set({ level: 0.5 });
+    game.sound.from('horn', [32, 6, 30], { level: 1.6, reach: 20 });
+    game.shudder(1, 400);
+    game.say('They saw you! RUN!', 3);
+  }
+
+  calm() {
+    this.alarm = false;
+    this.level = 0;
+    this.siren?.stop();
+    this.siren = null;
+  }
+
+  // Tatt. Det blir mørkt et øyeblikk, og så er du på stranden igjen.
+  taken(why) {
+    const { game } = this;
+    this.back = why;
+    this.throwing.drop();
+    game.shudder(1, 500);
+    game.flat('sjokk', 0.9);
+    game.startTrip('tatt', { ...this.bane.start(), again: true });
+  }
+
+  restart() {
+    const why = this.back;
+    this.back = null;
+    this.calm();
+    if (why) { this.game.say(why, 4); this.quest.extend(); }
+    this.wire = 1;
+    for (const g of this.guards) if (g.up) g.reset();
+    for (const l of this.lamps) l.reset();
+    this.aims();
+  }
+
+  // Banen begynner på nytt, for eksempel etter et fall.
   reset() {
     this.throwing.drop();
-    for (const g of this.guards) if (g.up) g.reset();
-    this.aims();
+    this.restart();
+    this.unlocked = false; // portalen åpnes igjen med en gang
   }
 
   leave() {
     const { game } = this;
     this.gone = true;
+    this.calm();
+    this.bolts.dispose();
+    this.eye.dispose();
     this.throwing.dispose();
+    for (const l of this.lamps) l.dispose();
     for (const g of this.guards) g.dispose();
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
     game.camera.far = this.far;
     game.camera.updateProjectionMatrix();
   }
 }
+
+// Vaktene går gjennom åpningene i piggtråden. Svarer med det neste stedet på veien.
+function pass(from, to) {
+  const way = Math.sign(to.z - from.z);
+  const between = FENCES.filter((f) => (f.z - from.z) * way > 0 && (to.z - f.z) * way > 0).sort((a, b) => (a.z - b.z) * way);
+  const f = between[0];
+  if (!f) return to;
+  const cost = ([a, b]) => { const x = clamp(from.x, a + 0.8, b - 0.8); return Math.abs(x - from.x) + Math.abs(to.x - x); };
+  const [a, b] = [...f.gaps].sort((p, q) => cost(p) - cost(q))[0];
+  if (from.x > a + 0.5 && from.x < b - 0.5) return { x: clamp(from.x, a + 0.8, b - 0.8), z: f.z + way };
+  // Ved siden av åpningen: gå langs tråden først, så den ikke går rett i den.
+  return { x: clamp(from.x, a + 0.9, b - 0.9), z: Math.abs(f.z - from.z) < 1.4 ? from.z : f.z - way * 1.2 };
+}
+

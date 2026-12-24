@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { shared } from './flater.js';
 
-const [DAY, SUNSET, NIGHT, DAWN] = [28, 16, 150, 14]; // sekunder
+const [DAY, SUNSET, NIGHT, DAWN] = [55, 18, 150, 14]; // sekunder
 const AROUND = DAY + SUNSET + NIGHT + DAWN;
 // Lyset ute er bakt som skumring. Dette er hva det ganges med når sola er oppe, når den går ned og om natta.
 const NOON = [1.3, 1.15, 1.25];
