@@ -78,7 +78,7 @@ export function boatModel(mats) {
 
   const metal = look.prop('#8b8178', { light: [0.6, 0.52, 0.48], shine: 0.9 });
   const make = (geometry, material, parent = body) => { const m = new THREE.Mesh(geometry, material); parent.add(m); return m; };
-  const lit = () => look.prop('#6b6050', { light: [0.6, 0.55, 0.5], glow: 0.05, shine: 0.5 });
+  const lit = () => look.prop('#3a352e', { light: [0.6, 0.55, 0.5], glow: 0.05, shine: 0.5 });
   const parts = {};
   const part = (name, at) => { const g = new THREE.Group(); g.position.set(...at); body.add(g); parts[name] = { root: g, home: g.position.clone(), light: lit() }; return g; };
   // Lokket på tanken.
