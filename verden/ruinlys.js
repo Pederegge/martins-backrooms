@@ -7,7 +7,7 @@ const colour = (...c) => new THREE.Vector3(...c);
 // low er lufta nær bakken bort fra lyset, glow er lufta mot lyset, og high er himmelen rett opp.
 // sun er lyset fra himmelen der det er lysest, soft er lyset fra alle kanter, og thick er hvor tett lufta er.
 export const MOODS = {
-  by: { low: [0.2, 0.145, 0.135], glow: [0.66, 0.46, 0.38], high: [0.24, 0.17, 0.165], sun: [1.25, 0.88, 0.7], soft: [0.24, 0.195, 0.185], way: [-0.42, 0.4, -0.82], thick: 0.0165 },
+  by: { low: [0.2, 0.145, 0.135], glow: [0.66, 0.46, 0.38], high: [0.24, 0.17, 0.165], sun: [1.25, 0.88, 0.7], soft: [0.24, 0.195, 0.185], way: [-0.72, 0.46, -0.55], thick: 0.0165 },
   storm: { low: [0.02, 0.028, 0.036], glow: [0.075, 0.105, 0.115], high: [0.013, 0.018, 0.026], sun: [0.3, 0.4, 0.44], soft: [0.075, 0.1, 0.12], way: [0.25, 0.42, -0.87], thick: 0.0135 },
   oy: { low: [0.02, 0.03, 0.045], glow: [0.07, 0.095, 0.12], high: [0.01, 0.016, 0.03], sun: [0.34, 0.44, 0.56], soft: [0.09, 0.115, 0.15], way: [-0.5, 0.5, -0.7], thick: 0.0115 },
 };
@@ -364,9 +364,9 @@ export function many(geometry, places, material) {
 
 const loader = new THREE.TextureLoader();
 const pictures = {};
-export function picture(name, { repeat = true, renderer = null } = {}) {
+export function picture(name, { repeat = true, renderer = null, colour = true } = {}) {
   pictures[name] ??= loader.loadAsync(new URL(`./bilder/${name}.webp`, import.meta.url).href).then((map) => {
-    map.colorSpace = THREE.SRGBColorSpace;
+    map.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     if (repeat) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 2; }
     renderer?.initTexture(map);
     return map;
