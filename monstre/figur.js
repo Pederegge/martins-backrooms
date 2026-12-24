@@ -16,7 +16,10 @@ const TRIES = 3; // nettet i brillene kan svikte et øyeblikk, så vi prøver fl
 async function fetchFigure(url) {
   for (let i = 1; ; i++) {
     try {
-      return await Promise.race([new GLTFLoader().loadAsync(url), new Promise((_, fail) => { setTimeout(fail, PATIENCE, new Error('The download stopped.')); })]);
+// Et forsøk som har stoppet, må avbrytes. Ellers venter det neste på det.
+      const answer = await fetch(url, { signal: AbortSignal.timeout(PATIENCE) });
+      if (!answer.ok) throw new Error(`The download failed (${answer.status}).`);
+      return await new GLTFLoader().parseAsync(await answer.arrayBuffer(), url.slice(0, url.lastIndexOf('/') + 1));
     } catch (error) {
       if (i >= TRIES) throw error;
       await new Promise((next) => { setTimeout(next, 700 * i); });
