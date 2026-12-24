@@ -1,10 +1,13 @@
-// Musikken. Den bytter stykke av seg selv, stiger når et monster er nær, og slår over i jakt når det har sett deg.
+// Musikken. På kartene i spillet er den et hjerte som stiger med faren (puls.js), og lobbyen har sin egen utgave.
+// Rom fra rombyggeren har musikken som er valgt der, og den stiger når et monster er nær og slår over i jakt når det har sett deg.
 import { GRASS } from './bane.js';
 import { load, play } from './lyd.js';
+import { Pulse, loadPulse } from './puls.js';
 
-const THEMES = { morke: ['morke', 'kor', 'uro'], romskip: ['romskip', 'uro', 'kor'], havet: ['uro', 'kor', 'morke'], bum: ['bum', 'morke', 'kor'], arena: ['arena'] };
 const HUNTS = ['jakt', 'jakt2'];
 const SLOW = 0.62;      // så sakte går den glade sangen når sola er nede
+const HEARTS = { spill: 0.75, lobby: 1 }; // hvor høyt hver utgave av hjertet spilles
+const UNSEEN = 0.6;     // så langt opp går faren før noe har sett deg. Selve jakten kommer først da.
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
 
 export class Score {
@@ -12,17 +15,19 @@ export class Score {
     this.context = context;
     this.output = output;
     const { music } = bane.settings;
-    // I rom fra rombyggeren spilles bare musikken som er valgt der. Kartene i spillet har flere stykker å bytte mellom.
-    this.themes = bane.key && THEMES[music] ? THEMES[music] : music ? [music] : [];
+    this.pulsing = Boolean(bane.key) && !bane.sea; // under vann er det stille
+    this.themes = !this.pulsing && music ? [music] : [];
+    this.hearts = new Map();
     this.voices = new Map();
     this.turn = 0;
     this.wait = 30 + Math.random() * 20;
     this.hunting = 0;
     this.tension = 0;
-    this.bright = this.themes.length > 0 && bane.floor.includes(GRASS);
+    this.bright = Boolean(music) && bane.floor.includes(GRASS);
     if (this.themes.length) this.voice(this.themes[0]);
     if (this.bright) this.voice('sol');
-    if (bane.things.some((t) => t.type === 'monster')) for (const name of ['puls', ...HUNTS]) load(context, `musikk-${name}`).catch(() => {});
+    if (this.pulsing) this.heart('spill');
+    else if (bane.things.some((t) => t.type === 'monster')) for (const name of ['puls', ...HUNTS]) load(context, `musikk-${name}`).catch(() => {});
   }
 
   // Et stykke som spilles i sløyfe. Det startes første gang det trengs.
@@ -40,6 +45,38 @@ export class Score {
     return v;
   }
 
+  // Hjertet i spillet eller i lobbyen. Det hentes første gang det trengs.
+  heart(song) {
+    let h = this.hearts.get(song);
+    if (!h) {
+      h = { gain: this.context.createGain(), target: 0, rest: 0 };
+      h.gain.gain.value = 0;
+      h.gain.connect(this.output);
+      this.hearts.set(song, h);
+      loadPulse(song).then((buffers) => {
+        if (!this.stopped) h.pulse = new Pulse(this.context, buffers, h.gain, song);
+      }).catch((error) => console.error(error));
+    }
+    return h;
+  }
+
+  // Lar ett av hjertene slå, eller ingen. De andre tones ut og hviler når de ikke høres lenger.
+  beat(delta, song, danger = 0) {
+    if (song) this.heart(song);
+    for (const [name, h] of this.hearts) {
+      const level = name === song ? HEARTS[name] : 0;
+      if (h.target !== level) {
+        h.target = level;
+        h.gain.gain.setTargetAtTime(level, this.context.currentTime, level ? 0.5 : 0.8);
+      }
+      if (level && h.rest > 4 && h.pulse) h.pulse.calm(); // den har hvilt og begynner rolig igjen
+      h.rest = level ? 0 : h.rest + delta;
+      if (!h.pulse || h.rest > 4) continue;
+      h.pulse.target = level ? danger : 0;
+      h.pulse.plan(this.context.currentTime + 0.25);
+    }
+  }
+
   fade(name, level, seconds) {
     if (!level && !this.voices.has(name)) return;
     const v = this.voice(name);
@@ -51,8 +88,11 @@ export class Score {
   // tension er fra 0 til 1. hunted er sann når et monster jager deg. Svarer ja i det øyeblikket jakten begynner.
   update(delta, { tension = 0, hunted = false, only = null, day = 0, low = 1 } = {}) {
     if (only) {
+      this.hunting = 0;
+      const lobby = only === 'lobby' && this.pulsing;
+      this.beat(delta, lobby ? 'lobby' : null);
       for (const name of this.voices.keys()) if (name !== only) this.fade(name, 0, 2);
-      this.fade(only, 0.6, 4);
+      if (!lobby) this.fade(only, 0.6, 4);
       return false;
     }
     for (const name of this.voices.keys()) if (![...this.themes, ...HUNTS, 'sol', 'puls'].includes(name)) this.fade(name, 0, 3);
@@ -63,6 +103,13 @@ export class Score {
       if (rate) rate.value = 1 - (1 - SLOW) * Math.min(1, low / 0.7) ** 2;
     }
     const dark = day > 0.5 ? 0 : 1;
+    if (this.pulsing) {
+      const began = hunted && this.hunting <= 0;
+      this.hunting = hunted ? 3 : this.hunting - delta;
+      const chasing = this.hunting > 0;
+      this.beat(delta, dark || chasing ? 'spill' : null, chasing ? 1 : Math.min(tension, UNSEEN));
+      return began && !this.hearts.get('spill').pulse; // hjertet har sitt eget slag når jakten begynner
+    }
     this.wait -= delta;
     if (this.wait <= 0) {
       this.wait = 35 + Math.random() * 30;
@@ -81,6 +128,10 @@ export class Score {
 
   stop() {
     this.stopped = true;
+    for (const h of this.hearts.values()) {
+      h.pulse?.stop();
+      h.gain.disconnect();
+    }
     for (const v of this.voices.values()) {
       v.source?.stop();
       v.gain.disconnect();

@@ -51,11 +51,14 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og
 - `knapper.js`: knapper man trykker på med hånden, i kontrollrommet og i nødpoden.
 - `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
 - `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
-- `partitur.js`: musikken. Den skifter tema etter kartet og blir mer intens når et monster er nær eller tiden er knapp.
+- `partitur.js`: musikken. På kartene i spillet er den hjertet i `puls.js`. Rom fra rombyggeren har musikken som er valgt der.
+- `puls.js`: hjertet. Tempoet går i fire trinn, fra 77 slag i hvile til 108 i jakt, og hvert trinn har sine egne instrumenter. Lobbyen har en roligere utgave. Lydene ligger i `lyd/puls/`.
+
+  Instrumentene er fra VSCO 2 CE, VCSL og Karoryfer (CC0). Fiolinen er klipp av innspillinger med John Garner, MinJi Kim og Ko Donghwi (Team DR) fra [Bach Violin Dataset](https://github.com/salu133445/bach-violin-dataset), brukt med lisensen [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). De er klippet, stemt og lagt i et felles rom. Navnene må bli stående i rulleteksten.
 - `verktoy/kart.mjs`: lager romskipet, bum-kartet og arenaen, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.
 
 Spilleren har fem liv. Dør man, mistes ett liv, og banen begynner på nytt slik den var da man kom dit. Er alle brukt opp, begynner alt på nytt på det første kartet. Ekstra liv (`liv`) ligger på faste plasser, men er bare av og til der. Husene på bum-kartet er de samme til spillet startes på nytt.
 
 ## Dag og natt
 
-Der det er gress ute, bytter det mellom dag og natt (`dogn.js`): 35 sekunder dag, 18 sekunder solnedgang, 150 sekunder natt og 14 sekunder morgen. Tidene står øverst i fila. Om dagen er det sol, blomster og malte hus, og ingen tåke. Om natta kommer tåka, romvesenene og monstrene. `world.night` går fra 0 til 1, og er alltid 1 på kart uten gress. Lysknappen stopper også sola. Musikken om dagen (`musikk-sol`) er den samme sangen som om natta (`musikk-bum`), bare riktig stemt, og den går saktere mens sola synker.
+Der det er gress ute, bytter det mellom dag og natt (`dogn.js`): 35 sekunder dag, 18 sekunder solnedgang, 150 sekunder natt og 14 sekunder morgen. Tidene står øverst i fila. Om dagen er det sol, blomster og malte hus, og ingen tåke. Om natta kommer tåka, romvesenene og monstrene. `world.night` går fra 0 til 1, og er alltid 1 på kart uten gress. Lysknappen stopper også sola. Om dagen spilles `musikk-sol`, som går saktere mens sola synker. Om natta er det hjertet som slår.

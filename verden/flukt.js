@@ -16,7 +16,9 @@ const TEXT = [
   ['Made together with', 44], ['Dad', 84], ['', 40],
   ['Code, pictures and sound', 44], ['Claude', 84], ['', 40],
   // Lisensen (CC BY 4.0) krever at de som tok opp sjimpansene, er nevnt.
-  ['Wild chimpanzee recordings (changed)', 34], ['Schel et al. 2013, PLoS ONE, CC BY 4.0', 34], ['', 70],
+  ['Wild chimpanzee recordings (changed)', 34], ['Schel et al. 2013, PLoS ONE, CC BY 4.0', 34], ['', 40],
+  // Lisensen krever at fiolinistene er nevnt.
+  ['Violin', 44], ['John Garner', 56], ['MinJi Kim', 56], ['Ko Donghwi (Team DR)', 56], ['Bach Violin Dataset, CC BY 3.0, edited', 32], ['', 90],
   ['You made it home.', 64], ['', 30],
   ['But they know where you live.', 64],
 ];
