@@ -9,7 +9,7 @@ const EYES = 1.55;      // ute i skogen har du fortsatt bein
 const PACE = 1.05;      // meter i sekundet på stien
 const LONG = 90;        // skogen går i ring, så stien aldri tar slutt
 // Når ting skjer, i sekunder.
-const [COMES, STOPS, OVER, BEAM, LIFT, INSIDE, SPACE, TITLE, END] = [13, 19, 23, 25, 27.5, 41, 43, 57, 62];
+const [COMES, STOPS, OVER, BEAM, LIFT, INSIDE, SPACE, TITLE, END] = [13, 19, 23, 25, 27.5, 41, 43, 52.5, 57];
 const HOVER = 17;       // så høyt over deg stopper den
 const TREES = 190;
 
@@ -223,7 +223,7 @@ export class Intro extends Film {
     this.title();
     this.key = (e) => { if (['Space', 'Enter'].includes(e.code)) this.skipped = true; };
     addEventListener('keydown', this.key);
-    if (this.skippable) game.say(game.inVR ? 'Trykk A for å hoppe over' : 'Trykk Enter for å hoppe over', 5);
+    if (this.skippable) game.say(game.inVR ? 'Press A to skip' : 'Press Enter to skip', 5);
   }
 
   outdoors() {
@@ -315,7 +315,7 @@ export class Intro extends Film {
     pen.textBaseline = 'middle';
     pen.fillStyle = '#d8c25e';
     pen.font = '800 104px ui-rounded, system-ui, sans-serif';
-    pen.fillText('Martins Backrooms', 512, 128, 980);
+    pen.fillText('Chimps', 512, 128, 980);
     this.words = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
     this.words.position.set(0, 0.05, -2.6);
     this.words.renderOrder = 995;
@@ -391,10 +391,10 @@ export class Intro extends Film {
       uAlong.value -= delta * (1.5 + s * 0.8); // stjernene går bort fra deg, for skipet rygger ut
       this.eyes.material.uniforms.uShow.value = smooth(t, SPACE + 7, SPACE + 10);
     }
-    const dark = Math.max(1 - smooth(t, 0, 2.5), smooth(t, INSIDE - 1.6, INSIDE) * (1 - smooth(t, SPACE - 0.6, SPACE + 1.2)), smooth(t, TITLE - 1.6, TITLE));
+    const dark = Math.max(1 - smooth(t, 0, 2.5), smooth(t, INSIDE - 1.6, INSIDE) * (1 - smooth(t, SPACE - 0.6, SPACE + 1.2)), smooth(t, END - 0.5, END));
     game.veil.visible = dark > 0;
     game.veil.material.opacity = dark;
-    this.words.material.opacity = smooth(t, TITLE, TITLE + 1) * (1 - smooth(t, END - 1.2, END - 0.2));
+    this.words.material.opacity = smooth(t, TITLE, TITLE + 1) * (1 - smooth(t, END - 0.7, END - 0.1)); // navnet står over stjernene, så det er mørkt bare et øyeblikk før du våkner
     this.words.visible = this.words.material.opacity > 0;
     if (t < END) return;
     localStorage.setItem(SEEN, '1');

@@ -6,6 +6,7 @@ export const CELL = 2;       // meter per rute
 export const HEIGHT = 2.7;   // meter fra gulv til tak
 export const POOL = 0.38;    // hvor dypt vannet er, i meter
 export const DEEP = 1.9;     // dypt vann, der man må svømme
+export const SEA = 7;        // havet: her dykker man
 export const HOLE = 9;       // så langt ned ser man i et hull
 export const SQUARE = 0;     // vanlig rute
 // Skrå ruter mangler ett hjørne. Tallet sier hvilket: 1 oppe til venstre, 2 oppe til høyre, 3 nede til høyre, 4 nede til venstre.
@@ -97,8 +98,11 @@ export class Bane {
 
   waterAt(x, y) {
     const wet = this.floorAt(x, y) ? this.water[cellIndex(x, y)] : 0;
-    return wet === 3 ? 0 : wet;
+    return wet === 3 ? 0 : Math.min(wet, 4);
   }
+
+  // Er det luft over vannet her? Under et lokk (5) er det ikke det, og da må man svømme videre.
+  airAt(x, y) { return !this.floorAt(x, y) || this.water[cellIndex(x, y)] !== 5; }
 
   holeAt(x, y) {
     return this.floorAt(x, y) > 0 && this.water[cellIndex(x, y)] === 3;
@@ -106,7 +110,7 @@ export class Bane {
 
   // Hvor langt under gulvet er bunnen her?
   depthAt(x, y) {
-    return this.holeAt(x, y) ? HOLE : [0, POOL, DEEP][this.waterAt(x, y)];
+    return this.holeAt(x, y) ? HOLE : [0, POOL, DEEP, 0, SEA][this.waterAt(x, y)];
   }
 
   // Hvor høyt ligger bakken her, i meter? Alltid 0 innendørs. Vann og hull regnes ikke med, se depthAt.
@@ -284,7 +288,7 @@ export class Bane {
     };
     bane.name = String(data.name || 'Rom').slice(0, 40);
     fill(bane.floor, data.floor, STYLES.length - 1);
-    fill(bane.water, data.water, 3);
+    fill(bane.water, data.water, 5);
     fill(bane.corner, data.corner, 4);
     fill(bane.wallV, data.wallV, 2);
     fill(bane.wallH, data.wallH, 2);
@@ -350,7 +354,7 @@ export const martinsKart = () => loadMap('martins-kart');
 
 export async function loadMap(key) {
   const answer = await fetch(new URL(MAPS[key], import.meta.url));
-  if (!answer.ok) throw new Error(`Fant ikke kartet ${key}.`);
+  if (!answer.ok) throw new Error(`Could not find the map ${key}.`);
   const bane = Bane.from(await answer.json());
   bane.key = key;
   return bane;

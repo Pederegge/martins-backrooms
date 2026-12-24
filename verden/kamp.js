@@ -21,7 +21,7 @@ export class Fight {
 
   // To korte linjer til klokka på håndleddet.
   get lines() {
-    return { sverd: ['Trekk', 'sverdet'], pause: ['Gjør deg', 'klar'], slag: ['Bølge', `${this.wave} av ${WAVES.length}`], del: ['Ta', 'delen'], ferdig: ['Porten', 'er åpen'] }[this.state];
+    return { sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], slag: ['Wave', `${this.wave} of ${WAVES.length}`], del: ['Take', 'the part'], ferdig: ['The gate', 'is open'] }[this.state];
   }
 
   update(delta) {
@@ -36,19 +36,19 @@ export class Fight {
       this.wait = 2;
       this.cheer(5);
       game.wave(count, kinds);
-      game.say(this.wave === WAVES.length ? 'Siste bølge!' : `Bølge ${this.wave} av ${WAVES.length}`, 3);
+      game.say(this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.wave} of ${WAVES.length}`, 3);
     }
     if (state === 'slag' && this.wait <= 0 && game.foes === 0) {
       this.cheer(7);
       if (this.wave < WAVES.length) {
         this.state = 'del';
         this.part = quest.addItem('sverddel', this.spot);
-        game.say('De er slått!\nTa delen til sverdet.', 4);
+        game.say('You beat them!\nTake the sword part.', 4);
       } else {
         this.state = 'ferdig';
         game.unlock();
         game.sound.once('nokkel');
-        game.say('Du vant!\nPorten til romskipet er åpen.', 6);
+        game.say('You won!\nThe gate to the spaceship is open.', 6);
       }
     }
     if (state === 'del' && this.part.taken) this.rest(REST);

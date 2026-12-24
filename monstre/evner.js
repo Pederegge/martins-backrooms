@@ -3,13 +3,13 @@ import * as THREE from 'three';
 
 // colour er fargen på minnekortet, time er hvor lenge evnen virker, og rest er hvor lenge den må hvile etterpå, i sekunder.
 export const SKILLS = {
-  fart: { colour: '#ffd23d', name: 'Superfart', about: 'Du er mye raskere i 15 sekunder.', time: 15, rest: 40 },
-  sjokk: { colour: '#4db8ff', name: 'Sjokkskinn', about: 'Biter et monster deg, får det støt.', passive: true, time: 0, rest: 75 },
-  armer: { colour: '#ff6a3d', name: 'Kjempearmer', about: 'Slå monstrene, så flyr de bakover.', time: 15, rest: 45 },
-  usynlig: { colour: '#d9e6ff', name: 'Usynlig', about: 'Monstrene ser deg ikke i 8 sekunder.', time: 8, rest: 45 },
-  brol: { colour: '#ff3d5a', name: 'Kjempebrøl', about: 'Monstre i nærheten blir redde.', time: 1, rest: 50 },
-  frys: { colour: '#5fffe6', name: 'Tidsfrys', about: 'Monstrene fryser i 6 sekunder.', time: 6, rest: 60 },
-  radar: { colour: '#b46bff', name: 'Romvesensyn', about: 'Du ser monstrene gjennom vegger.', time: 12, rest: 35 },
+  fart: { colour: '#ffd23d', name: 'Super Speed', about: 'You are much faster for 15 seconds.', time: 15, rest: 40 },
+  sjokk: { colour: '#4db8ff', name: 'Shock Skin', about: 'A monster that bites you gets a shock.', passive: true, time: 0, rest: 75 },
+  armer: { colour: '#ff6a3d', name: 'Giant Arms', about: 'Punch monsters and they fly backwards.', time: 15, rest: 45 },
+  usynlig: { colour: '#d9e6ff', name: 'Invisible', about: 'Monsters cannot see you for 8 seconds.', time: 8, rest: 45 },
+  brol: { colour: '#ff3d5a', name: 'Giant Roar', about: 'Monsters near you get scared.', time: 1, rest: 50 },
+  frys: { colour: '#5fffe6', name: 'Time Freeze', about: 'Monsters freeze for 6 seconds.', time: 6, rest: 60 },
+  radar: { colour: '#b46bff', name: 'Alien Sight', about: 'You see monsters through walls.', time: 12, rest: 35 },
 };
 
 export class Skills {
@@ -42,6 +42,13 @@ export class Skills {
   earn(id) {
     this.owned.set(id, { left: 0, rest: 0 });
     if (!SKILLS[id].passive) this.chosen = id;
+  }
+
+  // Bare disse er igjen, og de er klare.
+  keep(ids) {
+    for (const id of [...this.owned.keys()]) if (!ids.includes(id)) this.owned.delete(id);
+    this.refresh();
+    if (!this.owned.has(this.chosen)) { this.chosen = null; this.next(); }
   }
 
   clear() {
@@ -83,8 +90,8 @@ export class Skills {
     if (!this.panel.visible) return;
     const state = (id) => {
       const s = this.owned.get(id);
-      if (s.left > 0) return `virker, ${Math.ceil(s.left)} s`;
-      return s.rest > 0 ? `hviler, ${Math.ceil(s.rest)} s` : 'klar';
+      if (s.left > 0) return `active, ${Math.ceil(s.left)} s`;
+      return s.rest > 0 ? `resting, ${Math.ceil(s.rest)} s` : 'ready';
     };
     const lines = [];
     if (this.chosen) lines.push([SKILLS[this.chosen].name, state(this.chosen), this.ready(this.chosen) || this.active(this.chosen)]);

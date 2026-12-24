@@ -32,7 +32,7 @@ function makeVeil() {
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
   pen.fillStyle = '#c9b98a';
-  pen.fillText('Du falt i hullet', 512, 128);
+  pen.fillText('You fell into the hole', 512, 128);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const words = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.25), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false }));
@@ -173,7 +173,7 @@ export class Game {
 
   async open(bane) {
     const start = bane.start();
-    if (!start) throw new Error('Rommet har ikke noe gulv ennå.');
+    if (!start) throw new Error('The room has no floor yet.');
     const { travelling } = this;
     // Spillet går videre i det gamle kartet til det nye er ferdig bygget.
     if (!travelling) this.close();
@@ -181,7 +181,7 @@ export class Game {
     if (travelling) {
       if (this.trip !== travelling) {
         world.dispose();
-        throw new Error('Spillet ble avsluttet på veien.');
+        throw new Error('The game was closed on the way.');
       }
       this.close();
       bane.freeze(); // det kan være det samme rommet på nytt
@@ -198,6 +198,7 @@ export class Game {
     this.context ??= new AudioContext();
     this.context.resume();
     this.sound = new Soundscape(this.context, bane);
+    this.humming = new Map(); // lyden fra portalene som er åpnet her
     for (const t of bane.things) if (this.opened.has(this.nameOf(t))) this.showOpen(t);
     this.endTrip();
     this.quest.enter(bane);
@@ -508,7 +509,19 @@ export class Game {
 
   showOpen(portal) {
     this.world.openPortal(portal);
-    this.sound.add('portal', [(portal.x + 0.5) * CELL, 1.4, (portal.y + 0.5) * CELL]);
+    this.humming.set(portal, this.sound.add('portal', [(portal.x + 0.5) * CELL, 1.4, (portal.y + 0.5) * CELL]));
+  }
+
+  // Banen begynner på nytt. Portalene som ikke var åpne da du kom hit, stenges igjen.
+  relock(before) {
+    for (const t of this.bane.things) {
+      const name = this.nameOf(t);
+      if (t.type !== 'portal' || !this.opened.has(name) || before.has(name)) continue;
+      this.opened.delete(name);
+      this.world.closePortal(t);
+      this.sound.remove(this.humming.get(t));
+      this.humming.delete(t);
+    }
   }
 
   // Alle livene er brukt opp. Alt begynner på nytt på det første kartet, eller i det samme rommet hvis det er fra rombyggeren.

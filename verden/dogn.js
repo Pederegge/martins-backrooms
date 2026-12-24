@@ -33,6 +33,12 @@ export class DayAndNight {
     this.day = 1 - this.night;
   }
 
+  reset() {
+    this.time = 0;
+    this.work();
+    this.use();
+  }
+
   update(delta) {
     this.time += delta;
     this.work();

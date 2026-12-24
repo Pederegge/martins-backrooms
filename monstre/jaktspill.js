@@ -62,7 +62,7 @@ function makeCurtain() {
   const write = (below) => {
     pen.clearRect(0, 0, 1024, 256);
     pen.font = '700 130px ui-rounded, system-ui, sans-serif';
-    pen.fillText('Den tok deg', 512, below ? 88 : 128);
+    pen.fillText('It got you', 512, below ? 88 : 128);
     pen.font = '500 62px ui-rounded, system-ui, sans-serif';
     pen.fillText(below, 512, 205);
     map.needsUpdate = true;
@@ -209,9 +209,17 @@ export class HuntGame extends Game {
     if (got) this.bracelet.give(got);
     else this.skills.refresh();
     this.flat('evne', 0.4);
-    if (!got) this.say?.('Alle evnene er\nklare igjen!', 4);
-    else if (this.inVR) this.say?.(`Minnekort: ${SKILLS[got].name}\nSett det i armbåndet på høyre arm`, 5);
+    if (!got) this.say?.('All your powers\nare ready again!', 4);
+    else if (this.inVR) this.say?.(`Memory card: ${SKILLS[got].name}\nPut it in the bracelet on your right arm`, 5);
     return got;
+  }
+
+  // Evnene du hadde da du kom til banen. Kortene som ikke var satt inn, ligger i hånden igjen.
+  keepSkills(owned, waiting) {
+    for (const id of owned) if (!this.skills.owned.has(id)) this.skills.earn(id);
+    this.skills.keep(owned);
+    this.bracelet.clear();
+    for (const id of waiting) this.bracelet.give(id);
   }
 
   loseSkills() {
@@ -296,7 +304,7 @@ export class HuntGame extends Game {
     sword.power = Math.min(MOST_POWER, sword.power + 1);
     sword.flash = 1;
     this.flat('sjokk', 0.8);
-    this.say?.(sword.power < MOST_POWER ? `Sverdet ble sterkere!\n${sword.power} av ${MOST_POWER} deler` : 'Strømsverdet er helt ferdig!', 4);
+    this.say?.(sword.power < MOST_POWER ? `The sword got stronger!\n${sword.power} of ${MOST_POWER} parts` : 'The electric sword is complete!', 4);
   }
 
   loseSword() { this.sword.lose(); }
@@ -322,7 +330,7 @@ export class HuntGame extends Game {
       this.gainSword();
       this.flat('sjokk', 1);
       this.flat('evne', 0.8);
-      this.say?.(this.inVR ? 'Strømsverdet er ditt!\nSving det med høyre hånd' : 'Strømsverdet er ditt!\nSlå med museknappen', 5);
+      this.say?.(this.inVR ? 'The electric sword is yours!\nSwing it with your right hand' : 'The electric sword is yours!\nClick to swing it', 5);
     }
     if (sword.stone) return;
     sword.carry(delta, hand, this.inVR && !hand ? null : this.camera, Math.sqrt(this.big));
@@ -426,7 +434,7 @@ export class HuntGame extends Game {
     flat.normalize();
     this.scare = { ...SCARES[name], name, monster, time: 0, from, dir: flat.clone(), yaw: this.camera.rotation.y, pitch: this.camera.rotation.x, moved: false, cue: 0, room: this.roomAhead(flat) };
     const lives = this.quest?.lives;
-    this.write(lives === undefined ? '' : lives > 1 ? `${lives - 1} liv igjen` : 'Alle livene er brukt opp');
+    this.write(lives === undefined ? '' : lives > 1 ? `${lives - 1} ${lives > 2 ? 'lives' : 'life'} left` : 'No lives left');
     this.stuck = true;
     this.arms.letGo();
     for (const m of monster.figure.meshes) m.visible = true;
@@ -500,7 +508,7 @@ export class HuntGame extends Game {
         m.hunter.stun = 6;
         m.shaking = true;
         m.voice.once('sjokk', 1);
-        this.say?.('Det fikk støt!\nKom deg vekk!', 2.5);
+        this.say?.('It got a shock!\nGet away!', 2.5);
         continue;
       }
       this.startScare(m);
