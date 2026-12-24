@@ -119,6 +119,31 @@ def rorslag():
     return 1.3 * thump + ring + 0.9 * band(noise(len(t)), 250, 3500) * np.exp(-t * 55)
 
 
+@sound(level=0.95)
+def bazooka():
+    # Et hult dunk idet den går av, og så freser raketten av gårde.
+    t = times(1.5)
+    thump = np.sin(2 * np.pi * np.cumsum(60 + 160 * np.exp(-t * 22)) / RATE) * np.exp(-t * 11)
+    hiss = band(noise(len(t)), 500, 6500) * np.minimum(1, t * 14) * np.exp(-t * 3.2)
+    return room(1.4 * thump + 0.9 * band(noise(len(t)), 120, 2400) * np.exp(-t * 20) + 0.55 * hiss, 1.2, 0.2)
+
+
+@sound(level=0.97)
+def eksplosjon():
+    t = times(2.6)
+    low = np.sin(2 * np.pi * np.cumsum(28 + 75 * np.exp(-t * 7)) / RATE) * np.exp(-t * 2.6)
+    blast = band(noise(len(t)), 40, 1500) * np.exp(-t * 4.2) + 0.7 * band(noise(len(t)), 900, 9000) * np.exp(-t * 17)
+    return room(np.tanh(1.8 * (1.2 * low + 1.1 * blast)) + 0.2 * crumbs(len(t), 34, 0.2, 2.0, 400, 3000), 2.2, 0.3)
+
+
+@sound(level=0.8)
+def piggtraad():
+    # Stram ståltråd som blir rykket i, med små pigger som skrangler.
+    t = times(0.9)
+    wire = sum(np.sin(2 * np.pi * f * t * (1 + 0.004 * np.sin(2 * np.pi * 9 * t))) * np.exp(-t * d) * g for f, d, g in [(311, 5, 0.5), (787, 7, 0.45), (1433, 10, 0.3), (2719, 14, 0.2)])
+    return wire + 0.8 * crumbs(len(t), 26, 0.0, 0.55, 2000, 8000)
+
+
 @sound(level=0.85)
 def kroppsfall():
     t = times(0.9)
