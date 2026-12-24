@@ -30,9 +30,10 @@ export function clear(bane, from, to) {
 
 // Et lys på bakken som følger bakkene. Hel sirkel for lyskasterne, og en vifte for det vakten ser.
 const [RINGS, SIDES] = [5, 18];
-class Glow {
-  constructor(group, ground, strength) {
-    this.ground = ground;
+export class Glow {
+  // low er det laveste lyset legger seg, så det ikke havner under vannet.
+  constructor(group, ground, strength, { low = -0.2, lift = 0.07 } = {}) {
+    Object.assign(this, { ground, low, lift });
     const g = new THREE.BufferGeometry();
     const n = (RINGS + 1) * (SIDES + 1);
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -68,7 +69,7 @@ class Glow {
       const r = (j / RINGS) * radius;
       const a = heading + ((i / SIDES) * 2 - 1) * half;
       const [px, pz] = [x + Math.sin(a) * r, z + Math.cos(a) * r];
-      position.setXYZ(k++, px, Math.max(this.ground(px, pz), -0.2) + 0.07, pz);
+      position.setXYZ(k++, px, Math.max(this.ground(px, pz), this.low) + this.lift, pz);
     }
     position.needsUpdate = true;
   }
@@ -181,16 +182,11 @@ export class Watch extends Guard {
   dispose() { this.fan.dispose(); super.dispose(); }
 }
 
-// En lyskaster på et tårn. Lyset går rolig fra sted til sted og venter litt på hvert.
-export class Lamp {
-  constructor(group, ground, { at, high = 5.6, path, radius = 2.7, speed = 2.6 }) {
-    Object.assign(this, { path, radius, speed, next: 1, wait: 1 });
-    this.top = new THREE.Vector3(at[0], ground(...at) + high, at[1]);
-    this.spot = new THREE.Vector3(path[0][0], 0, path[0][1]);
-    this.pool = new Glow(group, ground, 0.55);
-    this.ground = ground;
-    this.uniforms = { uTint: { value: new THREE.Color(1, 0.92, 0.7) }, uMuch: { value: 0.2 }, uDim: air.uDim };
-    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.07, 1, 40, 1, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({
+// En kjegle av lys fra ett punkt til et annet.
+export class Beam {
+  constructor(group, strength) {
+    this.uniforms = { uTint: { value: new THREE.Color(1, 0.92, 0.7) }, uMuch: { value: strength }, uDim: air.uDim };
+    this.mesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.07, 1, 40, 1, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       vertexShader: 'varying float vY; varying vec3 vN, vV; void main() { vY = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
       fragmentShader: `uniform vec3 uTint; uniform float uMuch, uDim; varying float vY; varying vec3 vN, vV;
@@ -199,12 +195,34 @@ export class Lamp {
           #include <colorspace_fragment>
         }`,
     }));
-    this.beam.frustumCulled = false;
-    this.beam.renderOrder = 4;
-    this.beam.position.copy(this.top);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 4;
+    group.add(this.mesh);
+  }
+
+  aim(from, to, radius) {
+    const way = to.clone().sub(from);
+    const long = way.length();
+    this.mesh.position.copy(from);
+    this.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize());
+    this.mesh.scale.set(radius, long, radius);
+  }
+
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+}
+
+// En lyskaster på et tårn. Lyset går rolig fra sted til sted og venter litt på hvert.
+export class Lamp {
+  constructor(group, ground, { at, high = 5.6, path, radius = 2.7, speed = 2.6 }) {
+    Object.assign(this, { path, radius, speed, next: 1, wait: 1 });
+    this.top = new THREE.Vector3(at[0], ground(...at) + high, at[1]);
+    this.spot = new THREE.Vector3(path[0][0], 0, path[0][1]);
+    this.pool = new Glow(group, ground, 0.55);
+    this.ground = ground;
+    this.beam = new Beam(group, 0.2);
     this.head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff2cc, fog: false }));
     this.head.position.copy(this.top);
-    group.add(this.beam, this.head);
+    group.add(this.head);
   }
 
   reset() { this.next = 1; this.wait = 1; this.spot.set(this.path[0][0], 0, this.path[0][1]); }
@@ -217,22 +235,19 @@ export class Lamp {
     if (this.wait > 0 && !alarm) this.wait -= delta;
     else if (far > 0.1) { const s = Math.min(1, (this.speed * (alarm ? 5 : 1) * Math.min(1, 0.25 + far * 0.6) * delta) / far); spot.x += (x - spot.x) * s; spot.z += (z - spot.z) * s; } else if (!alarm) { this.next = (this.next + 1) % this.path.length; this.wait = 1.3; }
     spot.y = Math.max(0, this.ground(spot.x, spot.z));
-    this.beam.visible = this.pool.mesh.visible = this.head.visible = !off;
+    this.beam.mesh.visible = this.pool.mesh.visible = this.head.visible = !off;
     if (off) return 0;
     this.pool.lay(spot.x, spot.z, this.radius);
-    const way = spot.clone().sub(this.top);
-    const long = way.length();
-    this.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize());
-    this.beam.scale.set(this.radius * 0.8, long, this.radius * 0.8);
+    this.beam.aim(this.top, spot, this.radius * 0.8);
     const inside = Math.hypot(head.x - spot.x, head.z - spot.z) < this.radius * 0.92;
     const lit = inside && !hidden(head) && clear(bane, this.top, head);
     const tint = alarm || lit ? RED : null;
     this.pool.uniforms.uTint.value.lerp(tint ?? new THREE.Color(1, 0.9, 0.62), Math.min(1, delta * 8));
-    this.uniforms.uTint.value.lerp(tint ?? new THREE.Color(1, 0.92, 0.7), Math.min(1, delta * 8));
+    this.beam.uniforms.uTint.value.lerp(tint ?? new THREE.Color(1, 0.92, 0.7), Math.min(1, delta * 8));
     return lit ? 0.85 : 0;
   }
 
-  dispose() { this.pool.dispose(); for (const m of [this.beam, this.head]) { m.geometry.dispose(); m.material.dispose(); m.removeFromParent(); } }
+  dispose() { this.pool.dispose(); this.beam.dispose(); this.head.geometry.dispose(); this.head.material.dispose(); this.head.removeFromParent(); }
 }
 
 // Øyet foran deg. Det åpner seg mens du blir sett, fylles opp, og blir rødt når du er oppdaget.
