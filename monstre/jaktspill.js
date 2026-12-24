@@ -15,6 +15,7 @@ import { Blaster, blasterMesh, passes } from './blaster.js';
 import { BITES, SCARES, pick } from './skremsel.js';
 import { Fright } from './stemme.js';
 import { Eel } from './aal.js';
+import { Crowd } from './flokk.js';
 import { Bears } from './bamser.js';
 
 const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb' };
@@ -107,6 +108,7 @@ export class HuntGame extends Game {
     this.queue = [];    // fiendene i bølgen som ikke har kommet opp ennå
     this.arena = false; // på et kart med sverd kommer fiendene bare i bølger
     this.blaster = new Blaster(this.scene);
+    this.crowd = new Crowd();
     this.targets = [];  // ting blasteren kan ødelegge: { position, radius, hit() }
     this.sparks = new Drops(this.scene, 90, [0.75, 0.3, 1], { lit: { value: 1.2 }, size: 0.018 });
     this.heads = [];    // hoder som er hugget av
@@ -741,9 +743,14 @@ export class HuntGame extends Game {
     };
     if (this.skills.active('armer')) this.punch(delta, hands);
     let near = Infinity;
+    // I arenaen og på romskipet angriper de etter tur, og aldri uten å gi lyd fra seg først.
+    const fair = this.arena || this.danger >= 0.5;
+    if (fair) this.crowd.update(delta, this.monsters, player, this.forward, this.bane);
+    else this.crowd.release(this.monsters);
     for (const m of this.monsters) {
       const before = m.hunter.state;
-      const caught = m.hunt(delta, player, this.head, this.forward, this.night);
+      const reached = m.hunt(delta, player, this.head, this.forward, this.night);
+      const caught = fair ? this.crowd.strike(delta, m, reached, player) : reached;
       if (m.hunter.state !== before) this.onState(m.hunter.state);
       // Skjæret rundt monsteret viser hvilken evne som virker på det.
       const see = this.skills.active('radar');
