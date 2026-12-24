@@ -5,14 +5,17 @@ import { Joints, PLAIN, hide } from './ledd.js';
 
 const SIZE = 10;             // figuren er 2,6 meter i Blender
 const SOLE = -0.055;         // midten av fotsålen, foran ankelen i hvilestillingen. Fram er pluss
+const HAND = 0.23;           // fra håndleddet til midten av grepet
 const ANKLE = 0.13;          // så høyt er ankelen over sålen
 const HIGH = 1.33;           // hoften når den står rett
+const NOSE = 0.52;           // så langt fra deg stopper ansiktet når den kikker, i figurens mål
+const LOW = 0.20;            // og så høyt over bakken er hodeleddet da
 const SIDES = [['L', 1], ['R', -1]];
 
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
-const [a, b, target, bend] = Array.from({ length: 4 }, () => new THREE.Vector3());
+const [a, b, target, bend, spot, face, palm, grip] = Array.from({ length: 8 }, () => new THREE.Vector3());
 const [q, base] = [new THREE.Quaternion(), new THREE.Quaternion()];
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -54,14 +57,20 @@ export async function makeTitan(look = PLAIN) {
   let time = 0;
   let fresh = true;
   const hips = new THREE.Vector3();
-  const lean = { x: 0, z: 0, yaw: 0, roar: 0, headX: 0, headY: 0, speed: 0 };
+  const lean = { down: 0, grab: 0, hold: 0, x: 0, z: 0, yaw: 0, roar: 0, headX: 0, headY: 0, speed: 0 };
   const feet = Object.fromEntries(SIDES.map(([side]) => [side, { yaw: 0, tilt: 0, was: new THREE.Vector3(), at: new THREE.Vector3(), swing: 0 }]));
 
   return {
     root,
     head: new THREE.Vector3(), // der hodet er nå, til lyd
 
-    update(delta, { feet: soles, heading, look: eye, roar = 0 }) {
+    // peek: { at, much } får den ned på huk med hendene i bakken, så den ser inn til at under et tak. Føttene står der de står.
+    // reach: { side, at, much, hold } strekker en hånd mot et sted, og hold lukker den.
+    update(delta, { feet: soles, heading, look, roar = 0, peek = null, reach: grab = null }) {
+      const down = near(lean.down, clamp(peek?.much ?? 0, 0, 1), 7 * (fresh ? 1e6 : 1), delta);
+      lean.down = down;
+      const eye = face.copy(look);
+      if (peek) eye.lerp(peek.at, smooth(down, 0, 0.5));
       time += delta;
       const speed = fresh ? 1e6 : 1;
       root.rotation.y = heading;
@@ -105,18 +114,42 @@ export async function makeTitan(look = PLAIN) {
       lean.yaw = near(lean.yaw, -spread, 3 * speed, delta);
       lean.z = near(lean.z, clamp((feet.L.at.y - feet.R.at.y) * 0.22, -0.12, 0.12), 3 * speed, delta);
       lean.roar = near(lean.roar, roar, 5 * speed, delta);
-      const bow = 0.10 + 0.10 * smooth(Math.hypot(eye.x - root.position.x, eye.z - root.position.z), 34, 8) - 0.16 * lean.roar;
+      // Der ansiktet skal være når den kikker: rett foran deg, lavt nede. Overkroppen ruller ned først, og så setter den seg på huk.
+      const fold = smooth(down, 0, 0.8);
+      const squat = clamp((down - 0.08) / 0.92, 0, 1);
+      local(eye, spot);
+      const bow = (1 - fold) * (0.10 + 0.10 * smooth(Math.hypot(eye.x - root.position.x, eye.z - root.position.z), 34, 8) - 0.16 * lean.roar);
 
       const rot = by.Rot;
       rot.turn.identity();
       rot.at.copy(rot.rest);
       const hip = by.Hofte;
       hip.at.copy(hip.rest).add(a.set(hips.x, hips.y - 1.32, hips.z));
-      hip.turn.setFromAxisAngle(Y, lean.yaw).multiply(q.setFromAxisAngle(Z, lean.z)).multiply(q.setFromAxisAngle(X, bow * 0.5));
+      hip.turn.setFromAxisAngle(Y, lean.yaw).multiply(q.setFromAxisAngle(Z, lean.z)).multiply(q.setFromAxisAngle(X, bow * 0.5 + 0.75 * fold));
       const spine = (name, x, y, z) => joints.place(name).turn.copy(by[name].parent.turn).multiply(q.setFromAxisAngle(Y, y)).multiply(q.setFromAxisAngle(X, x)).multiply(q.setFromAxisAngle(Z, z));
       const breath = 0.014 * Math.sin(time * 1.1);
-      spine('Rygg', bow * 0.6, -lean.yaw * 0.7, -lean.z * 0.9);
-      spine('Bryst', bow * 0.9 + breath, -lean.yaw * 0.8, -lean.z * 0.6);
+      spine('Rygg', bow * 0.6 + 0.45 * fold, -lean.yaw * 0.7, -lean.z * 0.9);
+      spine('Bryst', bow * 0.9 + breath + 0.55 * fold, -lean.yaw * 0.8, -lean.z * 0.6);
+      if (down > 0.001) {
+        // Hoften flyttes dit den må for at hodet skal havne på rett sted, men aldri lenger enn bena rekker.
+        joints.place('Hals');
+        const to = joints.place('Hode').at;
+        const flat = Math.max(0.001, Math.hypot(spot.x, spot.z));
+        const far = clamp(flat - NOSE, 0.12, 1.05);
+        a.set(clamp(spot.x / flat * far, -0.3, 0.3), LOW + 0.02 * Math.sin(time * 1.1), Math.max(0.1, spot.z / flat * far)).sub(to);
+        const y = hip.at.y;
+        hip.at.addScaledVector(a, squat);
+        hip.at.y = mix(y, clamp(hip.at.y, 0.42, y), squat);
+        for (const [side, m] of SIDES) {
+          const { at } = feet[side];
+          const [x, z] = [hip.at.x + m * 0.15 - at.x, hip.at.z - at.z + SOLE];
+          const most = Math.sqrt(Math.max(0.01, (reach * 0.96) ** 2 - (hip.at.y - ANKLE - at.y) ** 2));
+          const away = Math.hypot(x, z);
+          if (away > most) { hip.at.x -= x * (1 - most / away); hip.at.z -= z * (1 - most / away); }
+        }
+        joints.place('Rygg');
+        joints.place('Bryst');
+      }
 
       // Bena: hoften er gitt, og ankelen står over sålen.
       for (const [side, m] of SIDES) {
@@ -127,7 +160,7 @@ export async function makeTitan(look = PLAIN) {
         // Når tærne henger, løftes hælen.
         target.set(0, ANKLE, SOLE).applyQuaternion(sole).add(foot.at);
         target.y += Math.max(0, Math.sin(foot.tilt)) * 0.10;
-        bend.set(m * 0.16, 0.12, 1).applyQuaternion(base);
+        bend.set(m * (0.16 + 0.75 * squat), 0.12 + 0.9 * squat, 1).applyQuaternion(base);
         joints.reach(`Lår${side}`, `Legg${side}`, `Fot${side}`, target, bend, base).turn.copy(sole);
         joints.place(`Tær${side}`).turn.copy(sole).multiply(q.setFromAxisAngle(X, foot.tilt * 0.5));
       }
@@ -145,21 +178,51 @@ export async function makeTitan(look = PLAIN) {
         joints.place(`Fingre${side}`).turn.copy(by[`Hånd${side}`].turn).multiply(q.setFromAxisAngle(X, -0.18 + 0.05 * Math.sin(time * 1.7 + m * 2) - 0.45 * lean.roar));
       }
 
+      // Nede på huk står begge hendene i bakken, den ene lenger fram enn den andre. En hånd kan også strekke seg mot deg.
+      lean.grab = near(lean.grab, grab?.much ?? 0, 18 * speed, delta);
+      lean.hold = near(lean.hold, grab?.hold ?? 0, 12 * speed, delta);
+      for (const [side, m] of SIDES) {
+        const own = lean.grab > 0.01 && grab?.side === side;
+        const rest = joints.place(`Hånd${side}`).at;
+        const plant = smooth(down, 0.25, 0.95) * (own ? 1 - lean.grab : 1);
+        const much = Math.max(plant, own ? lean.grab : 0);
+        if (much < 0.01) continue;
+        const chest = by.Bryst.at;
+        target.set(chest.x + m * 0.52, 0.10, chest.z + (side === 'L' ? 0.62 : 0.34));
+        if (own) {
+          // Håndleddet stopper et stykke unna, så det er fingrene som når fram.
+          local(grab.at, palm);
+          a.subVectors(palm, by[`Overarm${side}`].at).setY(0).normalize();
+          grip.copy(a);
+          target.lerp(palm.addScaledVector(a, -HAND).add(b.set(0, 0.03, 0)), lean.grab);
+        }
+        const goal = target.lerp(a.copy(rest), 1 - much).clone();
+        const was = by[`Hånd${side}`].turn.clone();
+        bend.set(m * 1, 0.7, -0.5);
+        joints.reach(`Overarm${side}`, `Underarm${side}`, `Hånd${side}`, goal, bend, by.Hofte.turn);
+        // Flat hånd med sprikende fingre når den støtter seg, og rett fram når den griper.
+        base.setFromAxisAngle(Y, m * 0.35).multiply(q.setFromAxisAngle(X, -1.35));
+        if (own) base.slerp(new THREE.Quaternion().setFromAxisAngle(Y, Math.atan2(grip.x, grip.z)).multiply(q.setFromAxisAngle(X, -1.8 + 0.35 * lean.hold)), lean.grab);
+        by[`Hånd${side}`].turn.copy(was).slerp(base, much);
+        joints.place(`Fingre${side}`).turn.copy(by[`Hånd${side}`].turn).multiply(q.setFromAxisAngle(X, own ? mix(-0.3, 1.5, lean.hold) * lean.grab : 0.12 * Math.max(0, Math.sin(time * 1.3 + m))));
+      }
+
       // Hodet følger deg. Det bøyer seg langt ned når du er nær.
       joints.place('Hals');
       a.copy(by.Hals.at).applyQuaternion(root.quaternion).multiplyScalar(SIZE).add(root.position);
       a.y += 0.25 * SIZE;
       b.subVectors(eye, a);
       const yaw = clamp(wrap(Math.atan2(b.x, b.z) - heading), -1.25, 1.25);
-      const down = clamp(-Math.atan2(b.y, Math.hypot(b.x, b.z)), -0.3, 1.25);
+      const tilt = clamp(-Math.atan2(b.y, Math.hypot(b.x, b.z)), -0.3, 1.25);
       lean.headY = near(lean.headY, yaw, 2.4 * speed, delta);
-      lean.headX = near(lean.headX, down, 2.4 * speed, delta);
+      lean.headX = near(lean.headX, tilt, 2.4 * speed, delta);
       // Små, brå rykk gjør at den aldri virker helt levende.
+      const roll = 0.42 * fold * Math.sin(time * 0.5 + 0.8); // legger hodet på skakke for å se bedre
       const jerk = Math.max(0, Math.sin(time * 0.83) + Math.sin(time * 1.9) - 1.3) * Math.sin(time * 17) * 0.12;
       const aim = (k, roll) => q.setFromAxisAngle(Y, lean.headY * k).multiply(new THREE.Quaternion().setFromAxisAngle(X, lean.headX * k)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, roll));
-      by.Hals.turn.copy(aim(0.5, 0.03 * Math.sin(time * 0.7)));
-      joints.place('Hode').turn.copy(aim(1, 0.07 * Math.sin(time * 0.6) + jerk));
-      joints.place('Kjeve').turn.copy(by.Hode.turn).multiply(q.setFromAxisAngle(X, 0.05 + 0.05 * Math.sin(time * 1.1) + 0.50 * lean.roar));
+      by.Hals.turn.copy(aim(0.5, 0.03 * Math.sin(time * 0.7))).multiply(q.setFromAxisAngle(X, 1.35 * fold));
+      joints.place('Hode').turn.copy(aim(1, 0.07 * Math.sin(time * 0.6) + jerk * (1 - 0.6 * fold) + roll));
+      joints.place('Kjeve').turn.copy(by.Hode.turn).multiply(q.setFromAxisAngle(X, 0.05 + 0.12 * fold + 0.05 * Math.sin(time * 1.1) + 0.50 * lean.roar));
       joints.apply();
       this.head.copy(by.Hode.at).applyQuaternion(root.quaternion).multiplyScalar(SIZE).add(root.position);
       awake.value = lean.roar;
