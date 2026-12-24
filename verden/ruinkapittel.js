@@ -5,6 +5,7 @@ import { BEACH, CANS, LEVERS, LONG, STONES, WALL, WIDE, base } from './ruinby.js
 import { Pile, many } from './ruinlys.js';
 import { Titan } from './titan.js';
 import { Throwing } from './kast.js';
+import { Pipe, beat } from './ror.js';
 import { Guard, loadGuards, outside } from './vakter.js';
 import { boatModel, canModel } from './baat.js';
 import { Ride } from './storm.js';
@@ -15,6 +16,7 @@ const FAR = 320;
 const GRIP = 0.34;           // så nær håndtaket må hånden være
 const [HIGH, LOW] = [1.18, 0.5]; // håndtaket oppe og nede, i meter over bakken
 const MIDDLE = { x: 16, y: 43, turn: 0 }; // hit kommer du tilbake når du har dratt ned minst ett håndtak
+const PIPES = [[35, 138], [26, 98], [33, 60]]; // der jernrøret kan ligge: ved start, midtveis og ved muren
 export const MOORED = { x: 35.5, z: 4 };
 
 const RED = new THREE.Color('#ff3018');
@@ -121,7 +123,7 @@ export class City {
     this.pulled = 0;
     this.can = null;        // null, 'ligger' eller 'med'
     this.gone = false;
-    this.hello = 'The city is locked in.\nFind 3 levers and pull them down!';
+    this.hello = `The city is locked in.\nFind ${NEEDED} levers and pull them down!`;
     this.usual = game.me?.figure.light;
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
     this.titan = new Titan(game, bane, this.group, { figure: this.world.titan, onStep: (...how) => this.step(...how) });
@@ -140,6 +142,8 @@ export class City {
       this.aims();
     }).catch(console.error);
     this.layStones();
+    this.pipe = new Pipe(game, this.group, this.world.mats, PIPES.map(([x, z]) => this.free(x, z)));
+    if (game.sword?.owned) this.pipe.drop(); // du har noe bedre
     this.mooring();
     this.mouse = (e) => { if (e.button === 0) game.mouseDown = e.type === 'mousedown'; };
     addEventListener('mousedown', this.mouse);
@@ -157,6 +161,42 @@ export class City {
     }
     return { x: l.place.x, y: l.y, z: l.place.z + 1 };
   }
+
+  // Nærmeste ledige sted på bakken.
+  free(x, z) {
+    const { bane } = this;
+    for (let i = 0; i < 60; i++) {
+      const [px, pz] = [x + Math.sin(i * 2.4) * i * 0.08, z + Math.cos(i * 2.4) * i * 0.08];
+      const y = bane.floorFor(px, pz, base.at(px, pz) + 1.7);
+      if (bane.isInside(px, pz) && Math.abs(y - base.at(px, pz)) < 0.3 && !bane.trunks.some((t) => Math.hypot(t.x - px, t.z - pz) < t.r + 0.6)) return new THREE.Vector3(px, y, pz);
+    }
+    return new THREE.Vector3(x, base.at(x, z), z);
+  }
+
+  // Kalles for hvert bilde med hendene som tegnes, så grepet følger hånden din.
+  armed(delta, hands, camera) {
+    const { game, pipe } = this;
+    if (this.stage === 'båt') return;
+    if (pipe.find(hands)) {
+      game.sound.once('metall');
+      game.shudder(0.7, 110);
+      game.say(game.inVR ? 'An iron pipe!\nSwing it hard at the guards.' : 'An iron pipe!\nClick to swing it at the guards.', 4);
+    }
+    this.throwing.busy = pipe.owned && game.inVR ? 'R' : null;
+    pipe.carry(delta, hands.R ?? null, game.inVR && !hands.R ? null : camera, Math.sqrt(game.big ?? 1));
+    // På skjermen slår du når du klikker, om du ikke holder en stein eller står ved en.
+    if (pipe.owned && !game.inVR && this.throwing.clicked && !this.throwing.holding && (this.guards.some((g) => g.up && flat(g.x, g.z, game.head) < 3) || !this.throwing.reachable)) {
+      this.throwing.clicked = false;
+      pipe.slash();
+    }
+    const weapon = pipe.owned ? pipe : game.sword;
+    if (pipe.owned && pipe.swinging && !pipe.whoosh) game.flat('sving', 0.4);
+    pipe.whoosh = pipe.swinging;
+    if (weapon?.owned && beat(game, weapon, this.guards)) this.aims();
+  }
+
+  // Når noe annet tar over bildet, er røret borte.
+  sheathe() { this.pipe.root.visible = false; }
 
   aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
 
@@ -238,7 +278,7 @@ export class City {
   die(why) {
     const { game, bane } = this;
     if (game.trip || game.scare) return;
-    if (game.skills?.use?.('sjokk')) { game.say('Your shock saved you!\nRun!', 2.5); for (const g of this.guards) if (flat(g.x, g.z, game.head) < 3) g.hit({ x: 0, z: 1 }); this.aims(); return; }
+    if (game.skills?.use?.('sjokk')) { game.say('Your shock saved you!\nRun!', 2.5); for (const g of this.guards) if (flat(g.x, g.z, game.head) < 3) g.hit({ x: g.x - game.head.x, z: g.z - game.head.z }); this.aims(); return; }
     this.throwing.drop();
     game.shudder(1, 500);
     game.flat('sjokk', 0.9);
@@ -333,7 +373,7 @@ export class City {
   carry() {
     const { game, canMesh } = this;
     const hands = game.hands();
-    const h = hands.R ?? hands.L;
+    const h = (this.pipe.owned ? hands.L : null) ?? hands.R ?? hands.L; // røret er i høyre hånd
     if (h) {
       canMesh.position.copy(h.position).add(new THREE.Vector3(0, -0.42, 0));
       canMesh.rotation.set(0, Math.atan2(h.direction.x, h.direction.z), 0);
@@ -349,6 +389,7 @@ export class City {
     this.stage = 'båt';
     this.titan.hide();
     this.throwing.drop();
+    this.sheathe();
     this.canMesh.visible = this.canGlow.visible = this.boatGlow.visible = false;
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     quest.finale = new Ride(game, this);

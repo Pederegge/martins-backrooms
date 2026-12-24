@@ -110,6 +110,25 @@ def steinklakk():
     return out + 0.9 * band(noise(n), 700, 7000) * np.exp(-t * 90) + 0.3 * crumbs(n, 8, 0.04, 0.4)
 
 
+@sound(level=0.9)
+def rorslag():
+    # Et jernrør mot noe mykt og hardt på en gang: dunk først, og så klang i røret.
+    t = times(0.9)
+    ring = sum(np.sin(2 * np.pi * f * t) * np.exp(-t * d) * g for f, d, g in [(742, 9, 0.35), (1986, 13, 0.3), (3790, 20, 0.16)])
+    thump = np.sin(2 * np.pi * np.cumsum(55 + 110 * np.exp(-t * 40)) / RATE) * np.exp(-t * 17)
+    return 1.3 * thump + ring + 0.9 * band(noise(len(t)), 250, 3500) * np.exp(-t * 55)
+
+
+@sound(level=0.85)
+def kroppsfall():
+    t = times(0.9)
+    out = np.zeros(len(t))
+    for at, g in [(0, 1), (0.11, 0.55), (0.24, 0.3)]:
+        u = times(0.5)
+        add(out, at, g * (np.sin(2 * np.pi * np.cumsum(48 + 70 * np.exp(-u * 30)) / RATE) * np.exp(-u * 15) + 0.6 * band(noise(len(u)), 80, 900) * np.exp(-u * 28)))
+    return out + 0.25 * crumbs(len(t), 16, 0.05, 0.7, 500, 3500)
+
+
 @sound(level=0.85)
 def kokos():
     t = times(0.5)

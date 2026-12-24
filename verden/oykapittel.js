@@ -5,6 +5,7 @@ import { CELL } from './bane.js';
 import { GATEWAY, PALMS, POSTS, ground } from './oya.js';
 import { Throwing } from './kast.js';
 import { GUARDS } from './lett.js';
+import { beat } from './ror.js';
 import { Guard, loadGuards, outside } from './vakter.js';
 
 const WATCH = POSTS.slice(-GUARDS); // de som står nærmest portalen
@@ -49,6 +50,9 @@ export class Island {
       onLand: (at) => game.world.puffs.puff(at.x, at.y + 0.05, at.z, 0.6, 0.8, 0, 0.6, 0),
     });
   }
+
+  // Har du sverdet med, virker det på vaktene her også.
+  armed() { if (this.game.sword?.owned) beat(this.game, this.game.sword, this.guards); }
 
   aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
 
