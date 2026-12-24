@@ -4,6 +4,7 @@ import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
 import * as look from './flater.js';
 import { Finale } from './flukt.js';
+import { loadJungle } from './jungel.js';
 import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
@@ -179,6 +180,9 @@ export class Quest {
     this.fresh = false;
     if (this.opening) {
       loadSpace(game.renderer);
+      // Introen venter på bildene til jungelen, men aldri mer enn ti sekunder.
+      this.ready = false;
+      Promise.race([loadJungle(game.renderer), new Promise((done) => { setTimeout(done, 10000); })]).then(() => { this.ready = true; });
       // Det er mørkt til brillene vet hvor du er, og så begynner introen.
       game.veil.visible = true;
       game.veil.material.opacity = 1;
@@ -476,7 +480,7 @@ export class Quest {
 
   update(delta) {
     const { game } = this;
-    if (this.opening && !game.entering && (!game.inVR || game.placed)) {
+    if (this.opening && this.ready && !game.entering && (!game.inVR || game.placed)) {
       this.opening = false;
       game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
       this.finale = new Intro(game);
