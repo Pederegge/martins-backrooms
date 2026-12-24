@@ -136,6 +136,13 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           float beat = fract((vWorld.x + vWorld.z * 0.7 + vWorld.y * 0.5) * 0.09 - uTime * 0.16);
           vec3 strip = c * uLit * vivid * (0.4 + 1.5 * pow(beat, 6.0));
         #endif
+        #if defined(OUTDOORS) && PAINT == 0 // nær deg legges bakken på en gang til, i mindre målestokk og vridd, så den ikke er uskarp
+          float close = smoothstep(9.0, 1.0, distance(vWorld, cameraPosition));
+          if (close > 0.0) {
+            vec3 fine = texture2D(uMap, mat2(0.8, 0.6, -0.6, 0.8) * vUv * 3.7).rgb;
+            c *= mix(1.0, clamp(dot(fine, vec3(0.33)) * 7.0, 0.45, 1.8), 0.75 * close);
+          }
+        #endif
         #ifdef TRIM
           float board = 1.0 - smoothstep(0.094, 0.1, vWorld.y);
           c = mix(c, uTrim * (0.8 + 0.4 * smoothstep(0.06, 0.09, vWorld.y)), board);
@@ -671,7 +678,9 @@ export function tufts() {
       ${BILLBOARD}
       void main() {
         vUv = uv; vSeed = place.w; vTint = tint;
-        vec3 at = facing(place.xyz + vec3(0.0, size.y * 0.5, 0.0), position.xy * size, true);
+        vDist = distance(place.xyz, cameraPosition);
+        vec2 grown = size * vec2(1.0, smoothstep(24.0, 17.0, vDist)); // vokser fram når du nærmer deg
+        vec3 at = facing(place.xyz + vec3(0.0, grown.y * 0.5, 0.0), position.xy * grown, true);
         at.xz += 0.09 * uv.y * uv.y * vec2(sin(uTime * 1.1 + place.x), cos(uTime * 0.9 + place.z));
         gl_Position = vDist < 24.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
@@ -680,14 +689,27 @@ export function tufts() {
       varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
       ${FINISH}
       void main() {
-        float x = vUv.x * 7.0 + vSeed * 9.0;
-        float id = floor(x);
-        float tall = 0.45 + 0.55 * fract(sin(id * 91.7 + vSeed * 50.0) * 437.5);
-        float bend = (fract(id * 0.37 + vSeed) - 0.5) * 0.7 * vUv.y;
-        float blade = abs(fract(x) - 0.5 - bend * 0.5);
-        if (blade > 0.42 * (1.0 - vUv.y / tall)) discard;
+        // To lag med smale strå som bøyer seg hver sin vei. Det bakerste er mørkere, så tusten får dybde.
+        float id = 0.0, edge = 1.0, back = 0.0;
+        for (int k = 0; k < 2; k++) {
+          float layer = float(k);
+          float lean = fract(vSeed * 7.3 + layer * 0.43) - 0.5;
+          float x = (vUv.x + lean * 0.3 * vUv.y * vUv.y) * (11.0 + 3.0 * layer) + vSeed * 9.0 + layer * 31.0;
+          float cell = floor(x);
+          float r = fract(sin(cell * 91.7 + vSeed * 50.0) * 437.5);
+          float side = 1.0 - pow(abs(vUv.x * 2.0 - 1.0), 2.0); // lavere ut mot sidene, så kortet ikke får en rett kant
+          float tall = (0.35 + 0.65 * r) * (0.25 + 0.75 * side);
+          float up = vUv.y / tall;
+          float bend = (fract(r * 17.3) - 0.5) * 0.55 * up * up;
+          float across = abs(fract(x) - 0.5 - bend);
+          // Lenger unna er stråene litt bredere, ellers blinker de når du rører på hodet.
+          float wide = (0.2 + 0.012 * vDist) * (1.0 - up * up);
+          if (up < 1.0 && across < wide) { id = r; edge = across / wide; back = layer; break; }
+        }
+        if (edge >= 1.0) discard;
         vec3 light = vTint.rgb * uDaylight;
-        vec3 c = mix(vec3(0.05, 0.09, 0.03), vec3(0.2, 0.28, 0.1), vUv.y) * (0.7 + 0.6 * fract(id * 0.71)) * light * mix(3.0, 1.5, uDay);
+        vec3 tip = mix(vec3(0.17, 0.27, 0.08), vec3(0.33, 0.31, 0.13), smoothstep(0.55, 1.0, id)); // noen strå er tørre
+        vec3 c = mix(vec3(0.025, 0.05, 0.015), tip, pow(vUv.y, 0.8)) * (0.75 + 0.5 * fract(id * 7.1)) * (1.0 - 0.4 * back) * (1.12 - 0.3 * edge) * light * mix(3.0, 1.5, uDay);
         c = mix(c, uFogColour * light * 0.6, fogAmount(vDist));
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
