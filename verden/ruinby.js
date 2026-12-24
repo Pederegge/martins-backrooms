@@ -10,6 +10,7 @@ import { makeKraken } from '../monstre/blekksprut.js';
 import { Sea } from './sjo.js';
 import { loadRoom, surface } from './ruinflate.js';
 import { LAMP, WARN } from './ruinlys.js';
+import { Roads, tallest } from './titanvei.js';
 import { car, column, drift, lump, roll, ruin, slab, smooth } from './ruinhus.js';
 import { Pile, Puffs, air, cards, falling, grit, many, picture, setMood, skyDome } from './ruinlys.js';
 
@@ -221,6 +222,9 @@ export async function build(bane, renderer) {
   wrecks(bane, piles);
   wires(piles);
   weeds(bane, piles);
+  // Hvor titanen har plass. Ledninger, gress og bakken teller ikke.
+  const roads = new Roads(tallest(piles.flatMap((p) => [p.wall, p.concrete, p.edge]), WIDE, LONG), WIDE, LONG);
+  await rest();
   // Smått som ligger langt unna, forsvinner i tåka uansett. Da slipper brillene å tegne det.
   const small = [];
   const nearby = (m, c, reach) => { group.add(m); small.push({ m, z0: c * 31, z1: c < 4 ? c * 31 + 31 : LONG, reach }); };
@@ -239,7 +243,7 @@ export async function build(bane, renderer) {
   const ash = falling(260);
   const puffs = new Puffs(shared.uNoise);
   group.add(gate.group, sky, ash, puffs.mesh);
-  return place(group, { gate, puffs, ash, sky, sea, mats, titan, kraken, mood: 'by', dispose: () => kraken.dispose(), update: (delta, head) => {
+  return place(group, { gate, puffs, ash, sky, sea, mats, titan, roads, kraken, mood: 'by', dispose: () => kraken.dispose(), update: (delta, head) => {
     gate.update(delta);
     for (const { m, z0, z1, reach } of small) m.visible = Math.max(z0 - head.z, head.z - z1) < reach;
     // Sjøen ses bare fra porten og stranden.
