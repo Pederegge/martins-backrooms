@@ -16,6 +16,7 @@ import { BITES, SCARES, pick } from './skremsel.js';
 import { Fright } from './stemme.js';
 import { Eel } from './aal.js';
 import { CASTING } from '../verden/kamp.js';
+import { GENTLE, MONSTERS } from '../verden/lett.js';
 import { Crowd } from './flokk.js';
 import { Bears } from './bamser.js';
 
@@ -23,7 +24,7 @@ const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-lit
 const GIANT = './figurer/romvesen.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
-const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['liten', 'sag', 'vanlig'], romskip: ['sag', 'kryper', 'hornet'], andre: ['vanlig', 'liten', 'sag'] };
+const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], andre: ['vanlig', 'liten', 'sag'] };
 const PLAYER = './figurer/spiller.glb';
 const EEL = './figurer/aal.glb';
 const BEAR = './figurer/bamse.glb';
@@ -132,7 +133,7 @@ export class HuntGame extends Game {
   async open(bane) {
     const far = bane.things.some((t) => t.type === 'romvesen');
     const danger = bane.settings.danger ?? 0;
-    const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y) && t.kind !== 'aal').slice(0, MOST);
+    const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y) && t.kind !== 'aal').slice(0, MONSTERS[bane.key] ?? MOST);
     const sea = bane.sea; // i havet er det bare ålen
     const cast = CAST[bane.key] ?? CAST.andre;
     const kindOf = (t, i) => t.kind ?? cast[i % cast.length];
@@ -160,6 +161,7 @@ export class HuntGame extends Game {
     // Denne brukes når ingen har satt ut noe monster, og til prank-husene der.
     if (!this.monsters.length && !sea) this.monsters = [make({ unmarked: this.unmarked })];
     while (this.arena && this.monsters.length < MOST) this.monsters.push(make({ danger }));
+    for (const m of this.monsters) Object.assign(m.hunter.choices, GENTLE[bane.key]);
     for (const m of this.monsters) m.onArmour = (...how) => this.crack(...how);
     if (this.arena) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);

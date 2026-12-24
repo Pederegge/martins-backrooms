@@ -2,13 +2,12 @@
 // bobler du kan puste i, og lufta du har igjen.
 import * as THREE from 'three';
 import { CELL, SEA, SIZE } from './bane.js';
+import { AIR, SHORT } from './lett.js';
 import { BAD, DIM, cells, write } from './teknikk.js';
 import * as look from './flater.js';
 import { beacon, glowOf } from './dypet.js';
 
 export const PEARLS = 3;
-const AIR = 45;          // sekunder du klarer deg under vann
-const SHORT = 11;        // da begynner det å haste
 const BREATH = 1.1;      // så nær en boblestrøm må munnen være
 const roll = (n) => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
 
@@ -254,12 +253,17 @@ export class Dive {
   }
 
   reset() {
-    this.air = AIR;
     this.found = new Set();
+    for (const b of this.beacons) b.visible = true;
+    this.breathe();
+  }
+
+  // Full av luft igjen. Perlene du har funnet, er fortsatt dine.
+  breathe() {
+    this.air = AIR;
     this.beat = 0;
     this.puff = 3;
     this.told = false;
-    for (const b of this.beacons) b.visible = true;
     this.edge.material.uniforms.uShut.value = 0;
   }
 

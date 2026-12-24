@@ -3,17 +3,17 @@
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
 const WAVES = [
-  { kinds: ['vanlig', 'kryper'], most: 1, prize: 'sverddel' },
-  { kinds: ['kryper', 'liten', 'stor'], most: 2, prize: 'sverddel' },
+  { kinds: ['vanlig'], most: 1, prize: 'sverddel' },
+  { kinds: ['kryper', 'liten'], most: 1, prize: 'sverddel' },
   { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true },
-  { kinds: ['spytter', 'kryper', 'sag', 'kriger'], most: 2, prize: 'sverddel' },
-  { kinds: ['hornet', 'kryper', 'spytter', 'kjempe'], most: 2 },
+  { kinds: ['spytter', 'kryper', 'stor'], most: 2, prize: 'sverddel' },
+  { kinds: ['hornet', 'kryper', 'kjempe'], most: 2 },
 ];
 // Alle slagene som trengs, så figurene er hentet før kampen begynner.
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');
 const MANY = WAVES.filter((w) => !w.boss).length;
 const REST = 7;      // sekunder mellom delen er tatt og neste bølge
-const SHOTS = 6;     // så mange treff tåler konsollen
+const SHOTS = 4;     // så mange treff tåler konsollen
 const NUDGE = 14;    // sekunder før du får et hint til
 
 export class Fight {
@@ -108,6 +108,13 @@ export class Fight {
     game.world.setAlarm(true);
     game.sound.once('nokkel');
     game.say(this.quest.game.world.arena?.illusion.time >= 0 ? 'It was all an illusion!\nFollow the green lights to the gate!' : 'You won!\nThe green gate is open.', 6);
+  }
+
+  // Du mistet et liv. Bølgen du var i, begynner på nytt, men de du har klart, er klart.
+  retry() {
+    if (this.state !== 'slag') return;
+    this.wave--;
+    this.rest(REST);
   }
 
   rest(seconds) {

@@ -568,9 +568,6 @@ export class Game {
     }
   }
 
-  // Alle livene er brukt opp. Alt begynner på nytt på det første kartet, eller i det samme rommet hvis det er fra rombyggeren.
-  startOver() { this.startTrip('kart', { again: true, to: 'martins-kart' }); }
-
   // Bytter kart mens det er mørkt. VR-økten fortsetter.
   async travel(trip) {
     const portal = trip.target;

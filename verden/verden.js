@@ -496,9 +496,11 @@ export async function buildWorld(bane, renderer) {
   if (way) group.add(way.group);
   const alarm = { level: exposed ? 1 : 0, goal: exposed ? 1 : 0 };
   if (bane.key && !bane.sea && !exposed) {
-    normal.ambient *= 0.4;
-    normal.gain *= 0.62;
-    if (!outside) normal.fog = Math.max(normal.fog * 1.6, 0.045);
+    // Den første banen er lysere enn resten, så man ser hvor man går.
+    const first = bane.key === 'martins-kart';
+    normal.ambient *= first ? 1.1 : 0.4;
+    normal.gain *= first ? 0.95 : 0.62;
+    if (!outside) normal.fog = first ? normal.fog : Math.max(normal.fog * 1.6, 0.045);
   }
 
   const sun = new DayAndNight(outside);

@@ -8,6 +8,8 @@ import { loadJungle } from './jungel.js';
 import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
+import { LEAST, LIVES, PRANKS, TIME } from './lett.js';
+import { Trail } from './veiviser.js';
 import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
 import { podModel } from './skip.js';
@@ -20,9 +22,7 @@ import { memoryCard } from '../monstre/armband.js';
 import { SKILLS } from '../monstre/evner.js';
 import { BAD, DIM, ON, blank, cells, ghost, heart, piece, plasma, write } from './teknikk.js';
 
-const TIME = 300;        // sekunder kraftfeltet holder
 const PIECES = 4;
-const LIVES = 5;
 const MOST_LIVES = 7;    // så mange kan du ha hvis du er heldig
 const LUCK = 0.25;       // sjansen for at et ekstra liv ligger på plassen sin
 const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
@@ -69,15 +69,13 @@ function heartShape(size) {
 }
 
 export class Quest {
-  // again er sant når alle livene er brukt opp. Da våkner du rett i lobbyen, uten introen.
-  constructor(game, again = false) {
+  constructor(game, again = false) { // uten introen når again er sant
     this.game = game;
     this.carried = new Set();
     this.placed = new Set();
     this.key = false;     // nøkkelen er satt sammen
     this.core = false;    // strømkjernen til nødpoden
     this.lives = LIVES;
-    this.over = 0;        // alle livene er brukt opp, og så mange sekunder er det til man er tilbake på start
     this.left = TIME;
     this.started = false;
     this.fresh = !again;  // spillet har nettopp begynt, og introen skal vises
@@ -151,7 +149,7 @@ export class Quest {
     } else this.greet();
   }
 
-  // Det du hadde med deg da du kom til banen. Mister du et liv, begynner banen på nytt med akkurat dette.
+  // Det du hadde med deg da du kom til banen. Er alle livene brukt opp, begynner banen på nytt med akkurat dette.
   remember() {
     const { game } = this;
     this.arrived = {
@@ -159,6 +157,19 @@ export class Quest {
       opened: new Set(game.opened), skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])],
       sword: game.sword && { owned: game.sword.owned, power: game.sword.power, blaster: Boolean(game.blaster?.owned) },
     };
+  }
+
+  // Du mistet et liv. Det du har funnet, er fortsatt ditt.
+  retry() {
+    const { game } = this;
+    Object.assign(this, { left: this.left && Math.max(LEAST, this.left), nearExit: 0, wasDay: false });
+    this.dive?.breathe();
+    this.chapter?.reset();
+    if (this.fight) {
+      game.clearFoes?.();
+      this.fight.retry();
+    }
+    game.world.morning();
   }
 
   reset() {
@@ -242,7 +253,7 @@ export class Quest {
   shuffle() {
     if (!this.houses.length) return;
     const order = [...this.houses].sort(() => Math.random() - 0.5);
-    this.secrets = new Map(order.map((h, i) => [h, i === 0 ? 'kjerne' : i < 3 ? 'prank' : 'tomt']));
+    this.secrets = new Map(order.map((h, i) => [h, i === 0 ? 'kjerne' : i <= PRANKS ? 'prank' : 'tomt']));
     this.hideCore();
   }
 
@@ -442,11 +453,6 @@ export class Quest {
     const { night } = game.world;
     if (this.wasDay && night > 0.02) game.say('The sun is going down.', 4);
     this.wasDay = night < 0.02;
-    if (this.over) {
-      this.over -= delta;
-      if (this.over <= 0) game.startOver();
-      return;
-    }
     const cx = Math.floor(game.head.x / CELL);
     const cy = Math.floor(game.head.z / CELL);
     this.tick(delta, cx, cy);
@@ -454,6 +460,7 @@ export class Quest {
     this.dive?.update(delta);
     this.chapter?.update(delta);
     this.lobby?.update(delta);
+    if (this.lobby) this.lead(delta, cx, cy);
     if (this.pod) this.nearExit = Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
     this.lookAround(cx, cy);
@@ -465,7 +472,7 @@ export class Quest {
     if (!this.table || this.left <= 0 || this.bane.sheltered(cx, cy)) return;
     if (!this.started) {
       this.started = true;
-      this.game.say('5 minutes out here before\nthe force field runs out.', 4);
+      this.game.say(`${TIME / 60} minutes out here before\nthe force field runs out.`, 4);
     }
     const before = this.left;
     this.left = Math.max(0, this.left - delta);
@@ -474,6 +481,16 @@ export class Quest {
       this.game.sound.once('alarm');
     }
     if (!this.left) this.dropField();
+  }
+
+  // På den første banen viser lys i gulvet veien: til den nærmeste biten, hjem til basen, og så til porten.
+  lead(delta, cx, cy) {
+    const { bane, game, items, key, carried } = this;
+    if (!this.trail) this.group.add((this.trail = new Trail(bane)).mesh);
+    const goals = key ? bane.things.filter((t) => t.type === 'portal')
+      : carried.size && carried.size + this.placed.size >= this.count ? bane.things.filter((t) => t.type === 'base')
+        : items.filter((i) => i.kind === 'bit' && !i.taken).map((i) => ({ x: Math.floor(i.home.x / CELL), y: Math.floor(i.home.z / CELL) }));
+    this.trail.update(delta, { x: cx, y: cy }, goals, game.light);
   }
 
   // Er du nær nok til å ta noe?
@@ -545,24 +562,20 @@ export class Quest {
     } else if (what === 'tomt') this.game.say('Nothing in here.\nLuckily.', 3);
   }
 
-  // Spilleren døde og mister et liv, og banen begynner på nytt. Er alle livene brukt opp, er alt tapt.
-  // Svarer ja når det var det siste.
+  // Spilleren døde og mister et liv, men beholder det som er funnet. Er alle livene brukt opp, får du nye,
+  // og bare denne banen begynner på nytt.
   lose() {
     const { game } = this;
-    if (this.over) return true;
     this.lives--;
     if (this.lives > 0) {
+      this.retry();
+      game.say(`You lost a life. ${this.lives} left.\n${this.chapter?.again ?? 'You keep what you found.'}`, 6);
+    } else {
+      this.lives = LIVES;
       this.reset();
-      game.say(`You lost a life. ${this.lives} left.\n${this.chapter?.again ?? 'This map starts over.'}`, 6);
-      this.refresh();
-      return false;
+      game.say(`No lives left.\nHere are ${LIVES} new ones. Try this map again!`, 7);
     }
-    this.over = 2.5;
     this.refresh();
-    game.loseSkills?.();
-    game.loseSword?.();
-    game.say('No lives left.\nBack to the start.', 7);
-    return true;
   }
 
   // Hvor spent er det nå? Brukes av musikken.

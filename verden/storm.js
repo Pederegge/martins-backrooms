@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { shared } from './flater.js';
-import { HULL, SEAT } from './baat.js';
+import { SEAT } from './baat.js';
+import { HULL } from './lett.js';
 import { Pile, Puffs, air, falling, setMood, tuftsOfPalm } from './ruinlys.js';
 import { LEVEL, boat, heightAt, wild } from './sjo.js';
 
@@ -610,7 +611,7 @@ export class Ride {
 
   // Båten går ned. Du mister et liv, og prøver stormen en gang til.
   sink(delta) {
-    const { game, city } = this;
+    const { game } = this;
     this.speed *= Math.exp(-delta * 1.5);
     this.z -= this.speed * delta;
     this.engine?.set({ level: 0.7 * (1 - smooth(this.time, 0, 0.8)) });
@@ -618,16 +619,7 @@ export class Ride {
     game.veil.material.opacity = smooth(this.time, 0.5, 1.4);
     game.words.visible = this.time > 1.4 && this.time < 3.2;
     if (this.time < 3.2) return;
-    const over = game.quest.lose();
-    if (over) {
-      // Det var det siste. Oppdraget tar deg tilbake til start.
-      this.close();
-      city.ashore();
-      game.endTrip();
-      game.place(game.bane.start());
-      game.veil.visible = true;
-      return;
-    }
+    game.quest.lose();
     this.restart();
   }
 

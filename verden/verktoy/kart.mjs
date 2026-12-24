@@ -47,7 +47,7 @@ const tools = (bane) => ({
     for (const [x, y] of [[9, 14], [3, 13], [14, 13], [12, 19], [19, 12], [18, 5], [23, 7], [28, 6], [27, 10], [20, 19], [22, 17], [18, 25], [27, 21], [28, 24], [5, 23], [9, 23], [2, 25], [8, 30], [12, 25], [24, 13], [29, 14], [6, 10]]) if (bane.floorAt(x, y) && !bane.things.some((t) => t.x === x && t.y === y)) put('oyne', x, y);
     for (const [x, y] of [[4, 14], [10, 11], [13, 14], [20, 9], [26, 7], [27, 3], [11, 17], [13, 20], [19, 21], [24, 22], [7, 22], [3, 24], [11, 24], [6, 28], [16, 29], [25, 12]]) if (bane.floorAt(x, y)) put('take', x, y);
     bane.things.filter((t) => t.type === 'lampe' && t.mode === 'lyser').forEach((t, i) => { if (i % 2) t.mode = 'flimrer'; });
-    Object.assign(bane.settings, { darkness: 0.6, fog: 0.33, music: 'morke', surprises: 2 });
+    Object.assign(bane.settings, { darkness: 0.45, fog: 0.22, music: 'morke', surprises: 1, danger: 0 });
   }
   if (!bane.things.some((t) => t.type === 'speil')) {
     // Lobbyen etter tegningen til Martin, lagt på siden så den får plass. Det som er opp på arket, er mot vest her.
@@ -105,7 +105,7 @@ const tools = (bane) => ({
   for (const [x, y] of [[21, 4], [12, 26], [26, 18], [17, 13], [5, 17]]) put('hologram', x, y);
   for (const [x, y] of [[16, 15], [17, 3], [18, 27], [27, 14]]) put('romvesen', x, y);
   put('lampe', 16, 15, { colour: 'bla', mode: 'lyser' });
-  bane.settings = { darkness: 0.12, fog: 0.2, fogColour: 'bla', music: 'romskip', surprises: 2, danger: 0.35 };
+  bane.settings = { darkness: 0.12, fog: 0.2, fogColour: 'bla', music: 'romskip', surprises: 2, danger: 0.15 };
   save('romskip', bane);
 }
 
@@ -146,7 +146,7 @@ const tools = (bane) => ({
   for (const [x, y] of [[13, 5], [7, 9], [17, 13], [23, 17], [14, 20], [10, 26], [26, 25], [28, 8], [6, 22], [18, 23], [21, 12], [3, 13]]) put('take', x, y);
   for (const [x, y, sound] of [[8, 4, 'vind'], [24, 20, 'vind'], [12, 11, 'knirk'], [27, 14, 'hvisking'], [22, 24, 'banking'], [6, 26, 'pust']]) put('lyd', x, y, { sound });
   for (const [x, y] of [[29, 29], [1, 29], [29, 1], [10, 13]]) put('liv', x, y);
-  bane.settings = { darkness: 0.6, fog: 0.3, fogColour: 'gronn', music: 'bum', surprises: 1 };
+  bane.settings = { darkness: 0.6, fog: 0.3, fogColour: 'gronn', music: 'bum', surprises: 1, danger: 0.1 };
   save('bum', bane);
 }
 
@@ -175,7 +175,7 @@ const tools = (bane) => ({
   put('lampe', 16, 29, { colour: 'rod', mode: 'flimrer' }); put('lampe', 16, 2, { colour: 'gronn', mode: 'lyser' });
   for (const [x, y] of [[16, 26], [13, 10], [19, 21], [16, 6]]) put('take', x, y);
   for (const [x, y] of [[15, 30], [23, 16], [9, 16], [14, 22]]) put('liv', x, y);
-  bane.settings = { darkness: 0.2, fog: 0.16, fogColour: 'gra', music: 'arena', surprises: 0, danger: 0.7 };
+  bane.settings = { darkness: 0.2, fog: 0.16, fogColour: 'gra', music: 'arena', surprises: 0, danger: 0.3 };
   save('arena', bane);
 }
 
