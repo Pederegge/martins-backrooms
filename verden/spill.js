@@ -116,13 +116,16 @@ export class Game {
       this.keys.add(e.code);
       if (e.code === 'KeyL' && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat) this.pressUse?.();
+      if (e.code === 'Space' && !e.repeat) this.pressSwing?.();
       if (e.code === 'KeyG' && !e.repeat) this.pressNext?.();
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
     canvas.addEventListener('click', () => {
-      if (this.running && !this.inVR && document.pointerLockElement !== canvas) this.lock();
+      if (!this.running || this.inVR) return;
+      if (document.pointerLockElement !== canvas) this.lock();
+      else this.pressSwing?.();
     });
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
     document.addEventListener('pointerlockchange', () => this.onLock(document.pointerLockElement === canvas));
@@ -328,8 +331,10 @@ export class Game {
       if (!grip || !ray) continue;
       const p = grip.transform.position;
       const o = ray.transform.orientation;
-      const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(o.x, o.y, o.z, o.w));
-      out[source.handedness === 'left' ? 'L' : 'R'] = { position: new THREE.Vector3(p.x, p.y, p.z), direction };
+      const turn = new THREE.Quaternion(o.x, o.y, o.z, o.w);
+      const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(turn);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);
+      out[source.handedness === 'left' ? 'L' : 'R'] = { position: new THREE.Vector3(p.x, p.y, p.z), direction, up };
     }
     return out;
   }
@@ -351,7 +356,7 @@ export class Game {
       const position = stretch(palm, this.camera.position).applyMatrix4(this.body.matrixWorld);
       if (this.trip?.kind !== 'slutt') stopAt(this.bane, this.head, position); // nødpoden er utenfor kartet
       position.addScaledVector(direction, -PALM);
-      out[side] = { position, direction };
+      out[side] = { position, direction, up: h.up?.clone().transformDirection(this.body.matrixWorld) };
     }
     return out;
   }

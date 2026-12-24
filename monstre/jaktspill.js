@@ -1,6 +1,6 @@
 // Spillet med monstre som jager deg, evner og en egen kropp. Bygger på Game i verden/spill.js.
 import * as THREE from 'three';
-import { CELL } from '../verden/bane.js';
+import { CELL, cellIndex } from '../verden/bane.js';
 import { EYES, Game } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
 import { loadFigure } from './figur.js';
@@ -8,6 +8,7 @@ import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
 import { Monster } from './monster.js';
+import { MOST_POWER, Sword } from './sverd.js';
 import { SCARES, pick } from './skremsel.js';
 
 const MONSTER = './figurer/monster.glb';
@@ -75,7 +76,10 @@ export class HuntGame extends Game {
     this.monsters = [];
     this.skills = new Skills();
     this.bracelet = new Bracelet();
-    this.scene.add(this.skills.panel, this.bracelet.root, this.bracelet.loose);
+    this.sword = new Sword();
+    this.queue = [];    // fiendene i bølgen som ikke har kommet opp ennå
+    this.arena = false; // på et kart med sverd kommer fiendene bare i bølger
+    this.scene.add(this.skills.panel, this.bracelet.root, this.bracelet.loose, this.sword.root);
     this.onState = () => {};
     this.onDeath = () => {};
   }
@@ -90,14 +94,23 @@ export class HuntGame extends Game {
     const [monster, player] = await Promise.all([loadFigure(MONSTER), loadFigure(PLAYER)]);
     const fresh = !this.travelling;
     await super.open(bane);
-    if (fresh) this.loseSkills();
+    if (fresh) {
+      this.loseSkills();
+      this.loseSword();
+    }
+    this.queue.length = 0;
+    this.arena = bane.things.some((t) => t.type === 'sverd');
+    this.sword.open(bane);
+    const danger = bane.settings.danger ?? 0;
     const light = new Light(bane);
     const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y)).slice(0, MOST);
     const kinds = ['vanlig', 'liten', 'stor'];
     const make = (more) => new Monster(monster, light, bane, this.sound.master, this.context, more);
-    this.monsters = homes.map((t, i) => make({ home: t, kind: t.kind ?? kinds[i % 3] }));
+    this.monsters = homes.map((t, i) => make({ danger, home: t, kind: t.kind ?? kinds[i % 3] }));
     // Denne brukes når ingen har satt ut noe monster, og til prank-husene der.
     if (!this.monsters.length) this.monsters = [make({ unmarked: this.unmarked })];
+    while (this.arena && this.monsters.length < MOST) this.monsters.push(make({ danger }));
+    if (this.arena) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
     this.heart = 0;
@@ -113,7 +126,7 @@ export class HuntGame extends Game {
     this.me?.dispose();
     this.monsters = [];
     this.me = null;
-    this.skills.panel.visible = this.bracelet.root.visible = this.bracelet.loose.visible = false;
+    this.skills.panel.visible = this.bracelet.root.visible = this.bracelet.loose.visible = this.sword.root.visible = false;
     super.close();
   }
 
@@ -131,7 +144,10 @@ export class HuntGame extends Game {
 
   // Monstrene går tilbake til plassene sine, og du får litt fred.
   restart(x, z) {
-    for (const m of this.monsters) m.restart(x, z, this.night);
+    for (const m of this.monsters) {
+      if (!this.arena) m.restart(x, z, this.night);
+      else m.hunter.wait = 3; // i arenaen fortsetter bølgen, men du får puste litt
+    }
   }
 
   // Lyset er pause, men det har en pris: hver gang det kommer på, står monstrene én meter nærmere.
@@ -224,6 +240,90 @@ export class HuntGame extends Game {
     }
   }
 
+  // --- Sverdet og bølgene ---
+
+  get swordPower() { return this.sword.power; }
+
+  gainSword() {
+    this.sword.owned = true;
+    this.sword.stone = null;
+  }
+
+  // En del til sverdet. Det blir lengre, slår hardere og får ett lyn til.
+  gainSwordPart() {
+    const { sword } = this;
+    sword.power = Math.min(MOST_POWER, sword.power + 1);
+    sword.flash = 1;
+    this.flat('sjokk', 0.8);
+    this.say?.(sword.power < MOST_POWER ? `Sverdet ble sterkere!\n${sword.power} av ${MOST_POWER} deler` : 'Strømsverdet er helt ferdig!', 4);
+  }
+
+  loseSword() { this.sword.lose(); }
+
+  // På skjermen slår du med museknappen eller mellomrom.
+  pressSwing() { if (!this.light && !this.scare && !this.trip) this.sword.slash(); }
+
+  // Slipper fiender opp av bakken. kinds er slagene som er med, og de brukes etter tur. Høyst tre er oppe samtidig.
+  wave(count, kinds = ['vanlig']) {
+    for (const m of this.monsters) {
+      m.banish();
+      m.sunk = 1;
+      m.show();
+    }
+    this.arena = true;
+    this.queue = Array.from({ length: count }, (_, i) => kinds[i % kinds.length]);
+    this.flat('hyl3', 0.4);
+  }
+
+  // Hvor mange fiender som er igjen i bølgen.
+  get foes() { return this.queue.length + (this.arena ? this.monsters.filter((m) => m.away <= 0).length : 0); }
+
+  fight(delta, hands) {
+    const { sword } = this;
+    const hand = this.inVR ? hands.R : null;
+    if (sword.pull(delta, this.inVR ? hands : null, this.head) === 'opp') {
+      this.gainSword();
+      this.flat('sjokk', 1);
+      this.flat('evne', 0.8);
+      this.say?.(this.inVR ? 'Strømsverdet er ditt!\nSving det med høyre hånd' : 'Strømsverdet er ditt!\nSlå med museknappen', 5);
+    }
+    if (sword.stone) return;
+    sword.carry(delta, hand, this.inVR && !hand ? null : this.camera, Math.sqrt(this.big));
+    if (!sword.owned) return;
+    if (sword.swinging && !this.whoosh) this.flat('sving', 0.35);
+    this.whoosh = sword.swinging;
+    for (const m of this.monsters) {
+      if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
+      const { x, z } = m.hunter;
+      const low = m.root.position.y;
+      if (!sword.strikes(m, x, z, low + 0.1, low + 1.6 * m.kind.size, 0.42 * m.kind.size)) continue;
+      m.voice.once('slag', 0.9);
+      m.voice.once('sjokk', 0.25 + 0.15 * sword.power);
+      if (!m.strike(this.head.x, this.head.z, sword.power)) continue;
+      m.voice.once('hyl3', 0.5);
+      m.banish(this.arena ? Infinity : 30 - 20 * m.danger);
+    }
+  }
+
+  // Henter opp neste fiende når det er plass, og gjør dem tøffere jo nærmere utgangen du er.
+  muster(delta) {
+    const danger = Math.max(this.bane.settings.danger ?? 0, this.quest?.nearExit ?? 0);
+    this.pause = (this.pause ?? 0) - delta;
+    if (this.pause > 0) return;
+    this.pause = 0.8; // én om gangen, så det ikke hakker
+    for (const m of this.monsters) if (Math.abs(m.danger - danger) > 0.1) m.harden(danger);
+    if (!this.queue.length) return;
+    const free = this.monsters.find((m) => m.away === Infinity && m.sunk === 1);
+    if (!free) return;
+    // Bare plasser det går an å komme til deg fra.
+    const steps = free.hunter.distances(Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL));
+    const gates = this.bane.things.filter((t) => t.type === 'monster' && steps[cellIndex(t.x, t.y)] >= 0
+      && Math.hypot((t.x + 0.5) * CELL - this.head.x, (t.y + 0.5) * CELL - this.head.z) > 4);
+    const gate = gates[Math.floor(Math.random() * gates.length)];
+    const spot = gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8);
+    if (spot) free.rise(this.queue.shift(), spot, true);
+  }
+
   // --- Jumpscarene ---
 
   // Prank-huset: noe er der inne, og du blir spist.
@@ -232,6 +332,7 @@ export class HuntGame extends Game {
     if (!m || this.scare) return;
     m.hunter.x = x;
     m.hunter.z = z;
+    m.away = 0;
     m.sunk = 0;
     m.show();
     this.startScare(m, Math.random() < 0.7 ? 'slukt' : pick(this.lastScare));
@@ -293,7 +394,12 @@ export class HuntGame extends Game {
     const hands = this.hands();
     if (scare) this.playScare(delta);
     else if (this.light || trip) for (const m of this.monsters) m.figure.update(0, this.head); // står som statuer
-    else this.hunt(delta, hands);
+    else {
+      this.muster(delta);
+      this.fight(delta, hands);
+      this.hunt(delta, hands);
+    }
+    if (scare || trip) this.sword.root.visible = false;
     if (!this.light) this.skills.update(delta);
 
     const speed = this.skills.active('fart') ? 1.7 : 1;
