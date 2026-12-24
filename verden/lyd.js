@@ -22,7 +22,7 @@ export function load(context, name) {
   return buffers.get(name);
 }
 
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['ild', 'vann', 'portal', 'felt', 'straalejakt', 'sagmotor', 'sirene'].includes(name);
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['ild', 'vann', 'portal', 'felt', 'straalejakt', 'sagmotor', 'sirene', 'motor'].includes(name);
 
 export function play(context, buffer, name, output) {
   const source = context.createBufferSource();

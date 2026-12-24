@@ -186,7 +186,7 @@ const tools = (bane) => ({
   const { room, wet, put } = tools(bane);
   room(2, 2, 28, 28, 3); wet(2, 2, 28, 28, 4);
   put('start', 16, 25, { turn: 0 });
-  put('portal', 16, 4, { colour: 'gronn', turn: 2, to: 'bum', locked: true });
+  put('portal', 16, 4, { colour: 'gronn', turn: 2, to: 'ruinbyen', locked: true });
   // Hver perle ligger ved noe stort, i denne rekkefølgen: skjelettet, apehodet og det havarerte skipet. Se dypet.js.
   for (const [x, y] of [[6, 19], [25, 18], [10, 9]]) put('perle', x, y);
   // Bobler du kan puste i, ett sted ved hver av dem og ett midt imellom.

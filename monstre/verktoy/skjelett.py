@@ -17,6 +17,23 @@ def clean():
     bpy.context.scene.render.fps = FPS
 
 
+def rig_of(bones):
+    """Lager skjelettet. bones er (navn, start, slutt, forelder)."""
+    data = bpy.data.armatures.new('Skjelett')
+    rig = bpy.data.objects.new('Skjelett', data)
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    for name, head, tail, parent in bones:
+        b = data.edit_bones.new(name)
+        b.head, b.tail = Vector(head), Vector(tail)
+        b.parent = data.edit_bones[parent] if parent else None
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for b in rig.pose.bones:
+        b.rotation_mode = 'QUATERNION'
+    return rig
+
+
 def turn_bone(b, x=0, y=0, z=0):
     rest = b.bone.matrix_local.to_quaternion()
     q = Quaternion((0, 0, 1), radians(z)) @ Quaternion((0, 1, 0), radians(y)) @ Quaternion((1, 0, 0), radians(x))

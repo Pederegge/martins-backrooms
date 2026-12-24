@@ -404,6 +404,7 @@ function lampMap(bane) {
 }
 
 export async function buildWorld(bane, renderer) {
+  if (bane.build) return bane.build(renderer);
   const set = await loadMaterials(renderer);
   const group = new THREE.Group();
   const light = new Light(bane);

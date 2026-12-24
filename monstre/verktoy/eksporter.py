@@ -11,7 +11,7 @@ import bpy
 SOURCE, TARGET = (os.path.abspath(p) for p in sys.argv[1:3])
 KNOWN = {'Jakt', 'Truffet', 'Fall', 'Stå', 'Gå', 'Løp', 'Angrep', 'Svøm', 'Vink', 'Klem', 'Sitt'}
 # Det kjempestore romvesenet går ikke. Armen dets og ålen beveges av spillet.
-NEEDED = {'vakt': {'Stå', 'Gå', 'Jakt', 'Angrep', 'Truffet', 'Fall'}, 'romvesen': {'Stå', 'Angrep'}, 'romvesen-arm': set(), 'aal': set(), 'bamse': {'Stå', 'Gå', 'Vink', 'Klem', 'Sitt'}}.get(os.path.splitext(os.path.basename(TARGET))[0], {'Stå', 'Gå', 'Løp'})
+NEEDED = {'vakt': {'Stå', 'Gå', 'Jakt', 'Angrep', 'Truffet', 'Fall'}, 'romvesen': {'Stå', 'Angrep'}, 'romvesen-arm': set(), 'aal': set(), 'titan': set(), 'blekksprut': set(), 'bamse': {'Stå', 'Gå', 'Vink', 'Klem', 'Sitt'}}.get(os.path.splitext(os.path.basename(TARGET))[0], {'Stå', 'Gå', 'Løp'})
 TRIANGLES = 20000  # mer enn dette kan bli tungt for Quest 2 sammen med rommet
 
 bpy.ops.wm.open_mainfile(filepath=SOURCE, use_scripts=False)

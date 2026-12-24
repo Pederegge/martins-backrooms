@@ -216,6 +216,8 @@ export class HuntGame extends Game {
     this.bears?.reset();
     if (!this.arena) {
       for (const m of this.monsters) m.restart(x, z, this.night);
+      // Ruinbyen og øya har sine egne fiender, se verden/ruinkapittel.js. Der får ikke dette monsteret være med.
+      if (this.bane.chapter) for (const m of this.monsters) { m.banish(); m.sunk = 1; }
       return;
     }
     // I arenaen går de som er igjen, ned i bakken og bak i køen. Så kommer de opp på nytt.
