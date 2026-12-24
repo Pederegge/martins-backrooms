@@ -1,10 +1,11 @@
 // Gjør et kart om til en verden i 3D.
 import * as THREE from 'three';
-import { SIZE, CELL, HEIGHT, HOLE, GRASS, HOUSE, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
+import { SIZE, CELL, HEIGHT, HOLE, GRASS, HOUSE, SAND, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
 import { Light, lampGroup, FIRE } from './lys.js';
 import * as look from './flater.js';
 import { buildOutdoors } from './ute.js';
 import { DayAndNight } from './dogn.js';
+import { Arena, crowd } from './arena.js';
 import { Watchers } from './romvesen.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
@@ -27,9 +28,10 @@ const LOOKS = [
   { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.5, bright: 1.5, lit: 0.9 },
   { wall: './bilder/hus-utside.webp', floor: './bilder/gress.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, HEIGHT], floorSize: 2.6, dirt: 0.7, bright: 1.3 },
   { wall: './bilder/hus-inne.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.6 },
+  { wall: './bilder/stein-vegg.webp', floor: './bilder/sand.webp', wallSize: [2.7, 2.7], floorSize: 3.2, dirt: 0.5 },
 ];
 // Hemmelige vegger har feil bilde. Det er slik man finner dem.
-const WRONG = [0, 3, 1, 1, 2, 1, 6, 3];
+const WRONG = [0, 3, 1, 1, 2, 1, 6, 3, 3];
 
 let materials;
 
@@ -45,13 +47,13 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), mist: look.mist(), portal: look.portal(), tufts: look.tufts(), flowers: look.flowers() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), mist: look.mist(), portal: look.portal(), tufts: look.tufts(), flowers: look.flowers(), crowd: crowd() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
       const outdoors = i === GRASS;
       set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit, outdoors, paint: outdoors && 1 });
       set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, outdoors });
-      if (i >= GRASS) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: outdoors ? 1.4 : 1, outdoors, paint: outdoors && 2 });
+      if (style.roof) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: outdoors ? 1.4 : 1, outdoors, paint: outdoors && 2 });
     }));
     return set;
   })();
@@ -206,7 +208,7 @@ function slantedWall(parts, bane, x, y, cut) {
 
 // Høydene der en vegg deles opp. Den går helt ned til bunnen av vann og hull.
 const STEPS = [-HOLE, -6, -4, -2.6, -1.9, -1.3, -0.8, -0.38];
-const wallRows = (bane, x, y) => [...STEPS.filter((s) => s >= -bane.depthAt(x, y) && s < 0), ...UP, ...(bane.floorAt(x, y) < GRASS ? CROWN : [])];
+const wallRows = (bane, x, y) => [...STEPS.filter((s) => s >= -bane.depthAt(x, y) && s < 0), ...UP, ...(![GRASS, HOUSE, SAND].includes(bane.floorAt(x, y)) ? CROWN : [])];
 // Mørkere øverst: litt under et tak, og helt svart der det ikke er noe tak.
 const upwards = (v, rows) => (rows.at(-1) > HEIGHT ? 1 - smooth(1.7, CROWN[1], v) : 0.68 + 0.32 * smooth(0, 0.5, HEIGHT - v));
 // Nede i et hull blir det helt svart.
@@ -389,6 +391,7 @@ export async function buildWorld(bane, renderer) {
   const group = new THREE.Group();
   const light = new Light(bane);
   const parts = new Parts(light);
+  const arena = bane.floor.includes(SAND) ? new Arena(bane, light) : null; // ildfatene må stå der før lyset regnes ut
   bane.freeze();
   let began = performance.now();
   for (let y = 0; y <= SIZE; y++) {
@@ -437,6 +440,7 @@ export async function buildWorld(bane, renderer) {
     }
   }
   if (bane.floor.includes(GRASS)) group.add(...buildOutdoors(parts, bane, set));
+  if (arena) group.add(...arena.build(parts, set, flames));
   group.add(...parts.meshes(set), ...buildLamps(bane, set));
   if (flames.length) group.add(look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
   if (portals.length) group.add(look.billboards(portals, set.portal));
@@ -461,6 +465,7 @@ export async function buildWorld(bane, renderer) {
   return {
     group,
     sun,
+    arena,
     // 0 når det er dag ute, og 1 når det er natt. Inne er det alltid natt.
     get night() { return sun.night; },
     // Lysknappen: alt lys på, ingen tåke.
@@ -482,6 +487,7 @@ export async function buildWorld(bane, renderer) {
       look.shared.uHouses.value.forEach((v, i) => (houses[i] ? v.set((houses[i].x + houses[i].w / 2) * CELL, (houses[i].y + houses[i].h / 2) * CELL) : v.set(-1000, -1000)));
     },
     update(time, delta, head) {
+      if (!safe) arena?.update(delta);
       sun.update(safe ? 0 : delta); // lyset er pause for sola også
       if (head) watchers.update(delta, head, 1 - dim, sun.night);
       look.shared.uTime.value = time;

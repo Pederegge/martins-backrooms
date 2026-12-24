@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { billboards, shared, BILLBOARD, FINISH } from './flater.js';
 
 // Hvor langt til siden og hvor høyt hvert av dem står, og hvor bredt hodet er, i meter.
-const PLACES = [[6, 19, 13], [12, 17, 15], [9, 21, 14], [15, 18, 17], [11, 24, 16], [17, 22, 18]];
-const COLOURS = [[1, 0.72, 0.3], [0.85, 0.95, 0.42], [1, 0.5, 0.18]];
+const PLACES = [[9, 31, 17], [18, 28, 19], [14, 35, 18], [23, 30, 21], [17, 39, 20], [26, 36, 22]];
+const COLOURS = [[1, 0.42, 0.12], [1, 0.62, 0.2], [1, 0.24, 0.08]];
 const FOLLOW = 0.45;    // så fort bøyer de seg etter deg
 const LAG = 5;          // så mange meter kan de henge etter
 
@@ -39,15 +39,17 @@ function material() {
         // Øyet: skrått, mandelformet og lysende. q er stedet i øyet.
         vec2 q = vec2(abs(p.x) - 0.36, p.y + 0.06);
         float side = sign(p.x);
-        q = mat2(0.93, -0.37, 0.37, 0.93) * q / vec2(0.27, 0.21);
+        q = mat2(0.88, -0.475, 0.475, 0.88) * q / vec2(0.28, 0.2);
         float blink = smoothstep(0.0, 0.035, abs(fract(t * (0.045 + 0.03 * vSeed)) - 0.5));
-        float open = (0.56 + 0.16 * sin(t * 0.17)) * blink;
+        float open = (0.6 + 0.12 * sin(t * 0.17)) * blink;
         float lid = open * (1.0 - q.x * q.x) * (1.0 + 0.25 * q.x);
-        float ball = smoothstep(lid, lid - 0.09, abs(q.y)) * step(0.02, open);
+        // Brynet presser det øvre lokket ned mot nesen, så blikket blir sint.
+        float upper = min(lid, open * (0.34 + 0.62 * q.x));
+        float ball = smoothstep(upper, upper - 0.09, q.y) * smoothstep(lid, lid - 0.09, -q.y) * step(0.02, open);
 
         // Hodet er nesten svart mot svart. Bare skjæret fra øynene og litt lys nedenfra viser at det er noe der.
         float glow = exp(-1.5 * dot(q, q));
-        float brow = smoothstep(0.0, 0.5, q.y - lid) * smoothstep(1.5, 0.5, q.y);
+        float brow = smoothstep(0.0, 0.5, q.y - upper) * smoothstep(1.5, 0.5, q.y);
         float cheek = smoothstep(0.0, 0.5, -q.y - lid) * smoothstep(2.2, 0.6, -q.y);
         float below = smoothstep(0.1, -0.85, p.y) * smoothstep(0.55, 0.93, r);
         float wrinkle = smoothstep(0.38, 0.62, ridge) * (0.35 + skin);
@@ -70,14 +72,19 @@ function material() {
         vec3 iris = mix(vTint.rgb * vec3(0.5, 0.28, 0.2), vTint.rgb * 1.5 + 0.12, ring * ring) * (0.25 + 1.35 * smoothstep(0.3, 0.75, fibre * 0.6 + fine * 0.4)) * smoothstep(0.95, 0.6, far);
         vec3 wet = vTint.rgb * 0.03 + vec3(0.05, 0.012, 0.008) * smoothstep(0.45, 0.7, fine);
         vec3 eye = wet + iris;
-        float slit = smoothstep(0.16, 0.05, abs(g.x) + 0.24 * g.y * g.y) * smoothstep(0.78, 0.45, abs(g.y));
+        float slit = smoothstep(0.11, 0.03, abs(g.x) + 0.24 * g.y * g.y) * smoothstep(0.78, 0.45, abs(g.y));
         eye *= 1.0 - slit;
-        eye *= 0.12 + 0.88 * smoothstep(0.0, 0.42, lid - q.y);   // skygge fra det tunge lokket
+        eye *= 0.12 + 0.88 * smoothstep(0.0, 0.42, upper - q.y);   // skygge fra det tunge lokket
         eye *= 0.3 + 0.7 * smoothstep(0.0, 0.2, lid + q.y);
         eye += 0.28 * smoothstep(0.1, 0.02, length((g - vec2(-0.2, 0.3)) * vec2(1.0, 1.7)));
         c = mix(c, eye, ball);
         // Lyset fra øyet legger seg som dis rundt det.
         c += vTint.rgb * exp(-2.6 * dot(q, q)) * 0.055 * open;
+
+        // Et mørkt slør driver forbi. Man ser dem aldri helt, bare biter av gangen.
+        vec2 drift = vUv * vec2(0.5, 0.38) + vSeed * 3.0 + uTime * vec2(0.011, 0.006);
+        float veil = texture2D(uNoise, drift).r * 0.65 + texture2D(uNoise, drift * 2.3 - uTime * 0.009).g * 0.35;
+        c *= 0.05 + 0.62 * smoothstep(0.62, 0.36, veil);
 
         float edge = smoothstep(1.0, 0.72, r);
         gl_FragColor = vec4(finish(c * uShow), edge * uThere);

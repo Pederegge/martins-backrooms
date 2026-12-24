@@ -4,6 +4,8 @@ import { CELL, HEIGHT, cellIndex } from './bane.js';
 import { panes } from './ute.js';
 import * as look from './flater.js';
 import { Finale } from './flukt.js';
+import { Fight } from './kamp.js';
+import { swordPartMesh } from '../monstre/sverd.js';
 
 const TIME = 300;        // sekunder kraftfeltet holder
 const PIECES = 4;
@@ -13,6 +15,7 @@ const LUCK = 0.25;       // sjansen for at et ekstra liv ligger på plassen sin
 const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
 const GRAB = 0.4;        // og så nær en hånd
 const TABLE = 1.9;       // så nær bordet må du være for å sette på bitene
+const FAR = 58;          // meter fra porten til nødpoden i romskipet
 const GREEN = '#46ff8c';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -97,7 +100,8 @@ export class Quest {
     game.world.group.add(this.group);
     this.items = [];
     this.houses = [];
-    this.field = this.table = this.pod = null;
+    this.field = this.table = this.pod = this.fight = null;
+    this.nearExit = 0; // hvor nær nødpoden du er, fra 0 til 1. Monstrene blir sintere av det
     this.humming = null;
     const at = (t, h = 0) => {
       const x = (t.x + 0.5) * CELL;
@@ -109,6 +113,8 @@ export class Quest {
       if (t.type === 'bit' && n < PIECES) this.addItem('bit', at(t, 0.55), n++);
       if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill);
       if (t.type === 'liv' && (!bane.key || Math.random() < LUCK)) this.addItem('liv', at(t, 0.55));
+      if (t.type === 'sverddel') this.addItem('sverddel', at(t, 0.6));
+      if (t.type === 'sverd' && game.wave) this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)));
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') this.makePod(at(t));
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
@@ -122,13 +128,14 @@ export class Quest {
     this.refresh();
     game.say({
       'martins-kart': 'Finn de 4 bitene til nøkkelen.\nSett den sammen i basen.',
-      romskip: this.core ? 'Kjernen lyser. Nødpoden er\npå den andre siden av skipet.' : 'Du er i romskipet deres.\nFinn den grønne porten.',
+      romskip: 'Du er i romskipet deres.\nNødpoden er på den andre siden.',
+      arena: 'Alle ser på deg.\nTrekk sverdet opp av vannet.',
       bum: 'Strømkjernen til nødpoden\nligger i et av husene.',
     }[bane.key] ?? '', 6);
   }
 
   addItem(kind, position, id) {
-    const colour = { evne: '#58b8ff', liv: '#ff2438' }[kind] ?? GREEN;
+    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', liv: '#ff2438' }[kind] ?? GREEN;
     const material = look.prop(colour, { glow: 0.55 });
     const mesh = new THREE.Group();
     if (kind === 'bit') {
@@ -138,6 +145,9 @@ export class Quest {
       mesh.scale.setScalar(1.5);
     } else if (kind === 'evne') {
       mesh.add(memoryCard(material));
+    } else if (kind === 'sverddel') {
+      const part = swordPartMesh();
+      mesh.add(part.root ?? part);
     } else if (kind === 'liv') {
       mesh.add(new THREE.Mesh(heartShape(0.11), material));
     } else {
@@ -149,7 +159,7 @@ export class Quest {
       }
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], liv: [1, 0.12, 0.15] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], liv: [1, 0.12, 0.15] }[kind] ?? [0.2, 1, 0.4];
     const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
@@ -295,7 +305,7 @@ export class Quest {
     const { pen } = this;
     const map = this.bane?.key;
     const text = !this.table ? '' : this.left > 0 ? clock(Math.ceil(this.left)) : '0:00';
-    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}`;
+    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}`;
     if (state === this.shown) return;
     this.shown = state;
     pen.clearRect(0, 0, 256, 176);
@@ -327,7 +337,7 @@ export class Quest {
     } else {
       pen.fillStyle = '#7dffb0';
       pen.font = '700 38px ui-rounded, system-ui, sans-serif';
-      const lines = !this.table && !map ? ['Du har', 'liv igjen'] : this.table ? ['Porten', 'er åpen'] : this.core ? ['Finn', 'nødpoden'] : map === 'bum' ? ['Finn', 'kjernen'] : ['Finn', 'porten'];
+      const lines = this.fight ? this.fight.lines : !this.table && !map ? ['Du har', 'liv igjen'] : this.table ? ['Porten', 'er åpen'] : this.core ? ['Finn', 'nødpoden'] : map === 'bum' ? ['Finn', 'kjernen'] : ['Finn', 'porten'];
       lines.forEach((l, i) => pen.fillText(l, 128, 42 + i * 44));
     }
     // Ett hjerte for hvert liv. De du har mistet, er tomme.
@@ -398,6 +408,8 @@ export class Quest {
     const cx = Math.floor(game.head.x / CELL);
     const cy = Math.floor(game.head.z / CELL);
     this.tick(delta, cx, cy);
+    this.fight?.update(delta);
+    if (this.pod) this.nearExit = Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
     this.lookAround(cx, cy);
     this.refresh();
@@ -437,6 +449,7 @@ export class Quest {
         this.lives++;
         game.say(`Et ekstra liv!\nDu har ${this.lives} liv.`, 4);
       } else if (item.kind === 'evne') game.gainSkill?.(item.id);
+      else if (item.kind === 'sverddel') game.gainSwordPart?.();
       else {
         this.core = true;
         game.unlock();
@@ -454,7 +467,7 @@ export class Quest {
       this.key = true;
       this.game.sound.once('nokkel');
       this.game.unlock();
-      this.game.say('Nøkkelen er hel!\nPorten til romskipet er åpen.', 5);
+      this.game.say('Nøkkelen er hel!\nDen grønne porten er åpen.', 5);
     } else {
       this.game.sound.once('bit');
       this.game.say(`Biten sitter. ${this.count - this.placed.size} igjen.`, 3);
@@ -499,6 +512,7 @@ export class Quest {
     }
     this.over = 2.5;
     game.loseSkills?.();
+    game.loseSword?.();
     game.say('Alle livene er brukt opp.\nTilbake til start.', 7);
     return true;
   }
@@ -509,6 +523,7 @@ export class Quest {
     if (game.trip?.kind === 'slutt') return { only: 'hjem' };
     let tension = this.table && this.started && !this.key ? 0.25 * (1 - this.left / TIME) + (this.left < 60 ? 0.35 : 0) : 0.15;
     if (this.core && this.pod) tension = 0.6;
+    if (this.fight) tension = this.fight.state === 'slag' ? 0.6 : 0.2;
     let hunted = false;
     for (const m of game.hunters ?? (game.hunter ? [game.hunter] : [])) {
       if (m.state === 'borte') continue;
