@@ -14,7 +14,7 @@ export const TITAN = {
   follow: 0.6,         // skyggen følger deg så lenge
   locked: 2.3,         // og så lenge står den stille før foten kommer
   slam: 0.3,           // den siste delen av det, når foten faller
-  rest: [1.9, 1.2],    // pusten mellom hvert tramp, til å begynne med og når strømmen er på
+  rest: [1.6, 1.1],    // pusten mellom hvert tramp, til å begynne med og når strømmen er på
   reach: 14,           // så nær må den være for å trampe
   gaze: 6.5,           // så bredt er lyset fra øynene på bakken, i radius
   sweep: [7.5, 24],    // så fort flytter blikket seg når den leter, og når den jager
@@ -436,7 +436,7 @@ export class Titan {
     for (let t = 0.15; t < 0.9; t += 0.1) if (roads.at(mix(at.x, to.x, t), mix(at.z, to.z, t)) > to.y + 1.5 + 9 * (1 - t)) return false;
     this.stomps++;
     this.stuck = 0;
-    const ahead = this.away === 0 && this.stomps % (this.fierce > 0.4 ? 2 : 3) === 0; // noen tramp kommer der du er på vei, så da må du svinge
+    const ahead = this.away === 0 && (this.fierce > 0.4 ? this.stomps % 3 !== 0 : this.stomps % 2 === 0); // noen tramp kommer der du er på vei, så da må du svinge
     const stand = feet[side === 'L' ? 'R' : 'L'];
     const way_ = Math.atan2(target.x - stand.x, target.z - stand.z);
     this.facing = Math.atan2(target.x - at.x, target.z - at.z);

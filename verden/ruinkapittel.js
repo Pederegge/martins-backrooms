@@ -79,10 +79,10 @@ export class City {
     addEventListener('mouseup', this.mouse);
   }
 
-  // Titanen er i byen fra starten av, langt fra deg. calm er tiden før den begynner å lete.
+  // Titanen er i byen fra starten av, et godt stykke fra deg. calm er tiden før den begynner å lete.
   prowl() {
     const { head } = this.game;
-    const far = HERE.map(([x, z]) => [Math.hypot(x - head.x, z - head.z), x, z]).sort((a, b) => b[0] - a[0]);
+    const far = HERE.map(([x, z]) => [Math.abs(Math.hypot(x - head.x, z - head.z) - 55), x, z]).sort((a, b) => a[0] - b[0]);
     const [, x, z] = far[Math.floor(Math.random() * 3)];
     this.titan.fierce = this.titan.fierce ?? 0;
     this.titan.appear(x, z, Math.atan2(head.x - x, head.z - z));
