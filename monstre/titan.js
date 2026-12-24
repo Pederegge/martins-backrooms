@@ -201,7 +201,7 @@ export async function makeTitan(look = PLAIN) {
         }
         const goal = target.lerp(a.copy(rest), 1 - much).clone();
         const was = by[`Hånd${side}`].turn.clone();
-        bend.set(m * 0.22, 0.8, -0.8);
+        bend.set(m * mix(0.7, 0.22, down), mix(-0.6, 0.8, down), mix(-0.5, -0.8, down));
         joints.reach(`Overarm${side}`, `Underarm${side}`, `Hånd${side}`, goal, bend, by.Hofte.turn);
         // Flat hånd med sprikende fingre når den støtter seg, og rett fram når den griper.
         base.setFromAxisAngle(Y, m * 0.12).multiply(q.setFromAxisAngle(X, -1.35));
