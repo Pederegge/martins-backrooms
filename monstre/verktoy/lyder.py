@@ -493,18 +493,40 @@ def swept(t, top, bottom, fall, bend=0.0, rate=37):
     return 2 * np.pi * np.cumsum(pitch * (1 + bend * np.sin(2 * np.pi * rate * t))) / RATE
 
 
-def plasma_shot(seconds=0.75, deep=1.0):
-    """Tre lag: et vått smell når kulen slipper, en metallisk tone som stuper, og fres som henger igjen i ørene."""
+def slide(t, at):
+    """Løpet slår bakover og smekker fram igjen: tungt stål mot stål."""
+    out = np.zeros(len(t))
+    for when, loud in ((at, 1), (at + 0.085, 0.7)):
+        late = np.maximum(t - when, 0)
+        ring = sum(np.sin(2 * np.pi * f * late + i) * np.exp(-late * (26 + 9 * i)) for i, f in enumerate((214, 487, 1130, 2270))) / 4
+        out += loud * (t > when) * (ring + 0.8 * band(rng.standard_normal(len(t)), 500, 3800) * np.exp(-late * 95))
+    return out
+
+
+def goo(t, at, low=240, high=900):
+    """Noe tykt og smeltet som klasker og bobler."""
+    late = np.maximum(t - at, 0)
+    out = np.zeros(len(t))
+    for _ in range(16):
+        when = at + rng.exponential(0.11)
+        s_ = np.maximum(t - when, 0)
+        f_ = rng.uniform(low, high)
+        out += (t > when) * np.sin(2 * np.pi * (f_ * s_ + f_ * 3.2 * s_ ** 2)) * np.exp(-s_ * rng.uniform(28, 60)) * rng.uniform(0.3, 1)
+    return (0.5 * out + 0.8 * band(rng.standard_normal(len(t)), 120, 1100) * np.exp(-late * 16)) * (t > at)
+
+
+def plasma_shot(seconds=1.0, deep=1.0):
+    """Et dunk i brystet, plasma som rives løs, en metallisk tone som stuper, og løpet som slår bakover."""
     t = times(seconds)
     n = len(t)
-    pop = np.sin(swept(t, 420 * deep, 48 * deep, 34)) * np.exp(-t * 13)
-    carrier = swept(t, 1900 * deep, 210 * deep, 15, 0.05)
-    ring = np.sin(carrier + 3.2 * np.exp(-t * 7) * np.sin(carrier * 1.414)) * np.exp(-t * 8.5)
-    second = np.sin(swept(t, 980 * deep, 150 * deep, 10, 0.09, 29)) * np.exp(-t * 7)
-    snap = band(rng.standard_normal(n), 1200, 9000) * np.exp(-t * 75)
-    tail = sizzle(n, 900, 6500, 45) * np.exp(-t * 6.5) * np.minimum(1, t / 0.03)
-    mono = np.tanh(1.7 * (1.15 * pop + 0.75 * ring + 0.45 * second + 0.7 * snap)) + 0.55 * tail
-    return mono * ends(t, seconds, 0.0015, 0.2)
+    thump = np.sin(swept(t, 190 * deep, 36 * deep, 20)) * np.exp(-t * 7.5)
+    pop = np.sin(swept(t, 420 * deep, 48 * deep, 30)) * np.exp(-t * 12)
+    carrier = swept(t, 1500 * deep, 150 * deep, 13, 0.06)
+    ring = np.sin(carrier + 3.6 * np.exp(-t * 6) * np.sin(carrier * 1.414)) * np.exp(-t * 8)
+    snap = band(rng.standard_normal(n), 900, 7500) * np.exp(-t * 60)
+    tail = sizzle(n, 600, 5200, 45) * np.exp(-t * 5) * np.minimum(1, t / 0.03)
+    mono = np.tanh(2.1 * (1.5 * thump + 0.9 * pop + 0.6 * ring + 0.7 * snap + 0.55 * goo(t, 0.02))) + 0.45 * tail + 0.40 * slide(t, 0.07)
+    return mono * ends(t, seconds, 0.0015, 0.25)
 
 
 def plasma_heavy(seconds=1.7):
@@ -524,14 +546,14 @@ def plasma_heavy(seconds=1.7):
     return x * ends(t, seconds, 0.0015, 0.5)
 
 
-def plasma_hit(seconds=0.8):
-    """Kulen treffer: et kort klask, og så brenner det seg inn."""
+def plasma_hit(seconds=1.2):
+    """Kulen treffer: et tungt, vått klask, så renner det og brenner seg inn."""
     t = times(seconds)
     n = len(t)
-    slap_ = band(rng.standard_normal(n), 250, 4500) * np.exp(-t * 38)
-    drop = np.sin(swept(t, 300, 60, 28)) * np.exp(-t * 14)
-    burn = sizzle(n, 1500, 8500, 70) * np.exp(-t * 5) * np.minimum(1, t / 0.02)
-    return (np.tanh(1.8 * (slap_ + drop)) + 0.8 * burn) * ends(t, seconds, 0.001, 0.25)
+    slap_ = band(rng.standard_normal(n), 160, 3600) * np.exp(-t * 30)
+    drop = np.sin(swept(t, 230, 44, 22)) * np.exp(-t * 10)
+    burn = sizzle(n, 1300, 7500, 60) * np.exp(-t * 3.4) * np.minimum(1, t / 0.02)
+    return (np.tanh(2.0 * (slap_ + 1.2 * drop + 0.9 * goo(t, 0.015, 160, 700))) + 0.7 * burn) * ends(t, seconds, 0.001, 0.4)
 
 
 def plasma_burst(seconds=2.0):
@@ -542,7 +564,7 @@ def plasma_burst(seconds=2.0):
     sub = np.sin(swept(t, 150, 29, 9)) * np.exp(-t * 3)
     warp = np.sin(swept(t, 1300, 70, 6, 0.2, 17)) * np.exp(-t * 5)
     embers = sizzle(n, 1200, 7500, 55) * np.exp(-t * 2.4)
-    return (np.tanh(1.8 * (crack + 1.2 * sub + 0.5 * warp)) + 0.45 * embers) * ends(t, seconds, 0.001, 0.6)
+    return (np.tanh(1.8 * (crack + 1.3 * sub + 0.4 * warp + 0.8 * goo(t, 0.05, 110, 600))) + 0.45 * embers) * ends(t, seconds, 0.001, 0.6)
 
 
 def charge(seconds=6.0):

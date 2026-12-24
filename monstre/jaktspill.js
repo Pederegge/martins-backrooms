@@ -402,7 +402,7 @@ export class HuntGame extends Game {
   fired(how) {
     if (!how) return;
     this.flat(how === 'stor' ? 'plasmastor' : 'plasma', how === 'stor' ? 0.9 : 0.6, 0.95 + 0.1 * Math.random());
-    this.shudder(how === 'stor' ? 1 : 0.7, how === 'stor' ? 260 : 80);
+    this.shudder(1, how === 'stor' ? 320 : 130);
   }
 
   // Blasteren lader, blir varm eller er klar igjen.
@@ -468,7 +468,7 @@ export class HuntGame extends Game {
         m.voice.once('sjokk', 0.4);
         this.sizzle(m.voice, bolt);
         // En kule du har slått tilbake, gjør mye mer enn et vanlig skudd. Den store gjør mest, og tar dem som står rundt også.
-        const force = bolt.back ? 3 : bolt.heavy ? 3.2 * bolt.heavy : 0.8;
+        const force = bolt.back ? 3 : bolt.heavy ? 3.2 * bolt.heavy : 1.2;
         if (m.strike(this.head.x, this.head.z, 0, force, bolt.back || bolt.heavy ? 1.5 : 0.35)) this.fell(m, bolt.way);
         if (bolt.heavy) this.blastAround(at, m);
         return true;

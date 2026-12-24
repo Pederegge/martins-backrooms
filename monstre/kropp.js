@@ -41,9 +41,9 @@ export function bendArm(bones, side, hand, facing, big = 1) {
   }
   const away = THREE.MathUtils.clamp(dir.length(), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002);
   dir.normalize();
-  // Albuen peker ned, litt ut og litt bakover.
+  // Albuen peker ned, litt ut og litt bakover, om ikke hånden selv sier noe annet.
   const out = side === 'L' ? 1 : -1;
-  const elbow = d.set(Math.cos(facing) * out * 0.5 - Math.sin(facing) * 0.3, -1, -Math.sin(facing) * out * 0.5 - Math.cos(facing) * 0.3);
+  const elbow = hand.elbow ? d.copy(hand.elbow) : d.set(Math.cos(facing) * out * 0.5 - Math.sin(facing) * 0.3, -1, -Math.sin(facing) * out * 0.5 - Math.cos(facing) * 0.3);
   elbow.addScaledVector(dir, -elbow.dot(dir)).normalize();
   const cos = THREE.MathUtils.clamp((l1 * l1 + away * away - l2 * l2) / (2 * l1 * away), -1, 1);
   const target = b.copy(shoulder).addScaledVector(dir, away);
