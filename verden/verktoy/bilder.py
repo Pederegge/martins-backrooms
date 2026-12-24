@@ -157,6 +157,34 @@ def boards(name, colour):
     save(name, np.array(colour, np.float32) * (shade * (1 + 0.07 * noise(60)))[..., None])
 
 
+def sand(name):
+    ripple = np.sin(2 * np.pi * (y / SIZE * 9 + 0.35 * noise(80))) * np.clip(0.5 + 0.5 * noise(90), 0, 1)
+    grain = noise(0.8)
+    pebble = np.clip((noise(3) - 2.1) * 3, 0, 1)
+    shade = relief(gaussian_filter(2.2 * ripple + 0.8 * noise(9) + 2 * pebble, 1.5, mode='wrap'), 0.16) * (1 + 0.07 * grain + 0.07 * noise(50))
+    rgb = np.array([150, 122, 84], np.float32) * shade[..., None]
+    old = np.clip(noise(38) * 0.6 + noise(11) * 0.4 - 1.25, 0, 1)[..., None]  # gamle mørke flekker
+    save(name, rgb * (1 - old * np.array([0.5, 0.56, 0.6], np.float32)))
+
+
+def blocks(name, colour, rows=4, cols=3):
+    h, w = SIZE / rows, SIZE / cols
+    row = np.floor(y / h)
+    shift = x + (row % 2) * w / 2
+    bend = 5 * noise(26)
+    edge = np.minimum(np.minimum((shift + bend) % w, w - (shift + bend) % w), np.minimum((y + bend) % h, h - (y + bend) % h))
+    tint = 1 + 0.09 * np.sin(row * 7.3 + np.floor(shift % SIZE / w) * 4.1)
+    pits = np.clip((noise(4) - 1.7) * 2, 0, 1)
+    height = np.clip(edge / 16, 0, 1) * 3 + 0.5 * noise(7) - 2 * pits
+    shade = relief(gaussian_filter(height, 1.6, mode='wrap'), 0.2) * tint * (1 + 0.06 * noise(40) + 0.04 * noise(1.2)) * (1 - 0.65 * np.exp(-(edge / 6) ** 2)) * (1 - 0.4 * pits)
+    rgb = np.array(colour, np.float32) * shade[..., None]
+    runs = gaussian_filter(rng.standard_normal((SIZE, SIZE)), (120, 9), mode='wrap')
+    runs = np.clip(runs / runs.std() * 0.45 + 0.1 * noise(6), 0, 1)[..., None]  # der regnet har rent
+    save(name, rgb * (1 - 0.3 * runs))
+
+
+sand('sand')
+blocks('stein-vegg', [138, 122, 98])
 panels('romskip-vegg', [74, 88, 90], [0.27], 3, 2, 1)
 panels('romskip-gulv', [58, 66, 70], [], 4, 4, 0.4)
 grass('gress')

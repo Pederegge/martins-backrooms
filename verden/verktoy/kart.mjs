@@ -1,6 +1,6 @@
 // Lager romskipet og bum-kartet, og legger oppdraget inn i Martins kart. Kjør: node kart.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
-import { Bane, SHIP, GRASS, HOUSE, cellIndex, edgeIndex } from '../bane.js';
+import { Bane, SHIP, GRASS, HOUSE, SAND, cellIndex, edgeIndex } from '../bane.js';
 
 const file = (name) => new URL(`../rom/${name}.json`, import.meta.url);
 const save = (name, bane) => {
@@ -132,4 +132,33 @@ const tools = (bane) => ({
   for (const [x, y] of [[29, 29], [1, 29], [29, 1], [10, 13]]) put('liv', x, y);
   bane.settings = { darkness: 0.6, fog: 0.3, fogColour: 'gronn', music: 'bum', surprises: 1 };
   save('bum', bane);
+}
+
+// --- Arenaen: en åttekant av sand, med vann i midten og en gang i hver ende ---
+{
+  const bane = new Bane();
+  bane.name = 'Arenaen';
+  const { room, put } = tools(bane);
+  const middle = 16;
+  for (let y = 0; y < 32; y++) {
+    for (let x = 0; x < 32; x++) {
+      const [a, b] = [Math.abs(x - middle), Math.abs(y - middle)];
+      if (a > 7 || b > 7 || a + b > 10) continue;
+      bane.floor[cellIndex(x, y)] = SAND;
+      if (a + b === 10) bane.corner[cellIndex(x, y)] = y < middle ? (x < middle ? 1 : 2) : x < middle ? 4 : 3;
+      if (a <= 2 && b <= 2 && a + b <= 3) bane.water[cellIndex(x, y)] = 1;
+    }
+  }
+  room(16, 24, 1, 4, SAND); room(15, 28, 3, 3, SAND);   // der man kommer inn
+  room(16, 4, 1, 5, SAND); room(15, 1, 3, 3, SAND);     // porten til romskipet
+  put('start', 16, 29, { turn: 0 });
+  put('portal', 16, 2, { colour: 'gronn', turn: 2, to: 'romskip', locked: true });
+  put('sverd', 16, 16);
+  for (const [x, y] of [[11, 16], [21, 16], [12, 12], [20, 12], [12, 20], [20, 20], [16, 10], [18, 22]]) put('monster', x, y);
+  for (const [x, y] of [[10, 13], [22, 13], [10, 19], [22, 19]]) put('ild', x, y);
+  put('lampe', 16, 29, { colour: 'rod', mode: 'flimrer' }); put('lampe', 16, 2, { colour: 'gronn', mode: 'lyser' });
+  for (const [x, y] of [[16, 26], [13, 10], [19, 21], [16, 6]]) put('take', x, y);
+  for (const [x, y] of [[15, 30], [23, 16], [9, 16], [14, 22]]) put('liv', x, y);
+  bane.settings = { darkness: 0.2, fog: 0.16, fogColour: 'gra', music: 'arena', surprises: 0, danger: 0.7 };
+  save('arena', bane);
 }

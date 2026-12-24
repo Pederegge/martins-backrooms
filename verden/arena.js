@@ -1,0 +1,264 @@
+// Arenaen: tribuner i en åttekant rundt sanden, ildfat på søylene, og hundrevis av romvesener som ser på.
+import * as THREE from 'three';
+import { CELL, HEIGHT, SAND } from './bane.js';
+import { FIRE, STEADY } from './lys.js';
+import * as look from './flater.js';
+
+const MIDDLE = 16.5 * CELL;
+const FLAT = 15;                 // fra midten til de rette sidene, i meter
+const SLANT = 20 / Math.SQRT2;   // og til de skrå
+const [ROWS, DEEP, RISE] = [7, 1.15, 0.72];
+const BACK = ROWS * DEEP;        // så langt ut går benkene
+const TOP = HEIGHT + ROWS * RISE;
+const WALL = TOP + 5;            // høyden på muren bak dem
+const CROWD = 420;
+
+const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+
+// Hjørnene i åttekanten, d meter utenfor kanten av sanden.
+function ring(d) {
+  const a = FLAT + d;
+  const b = (SLANT + d) * Math.SQRT2 - a;
+  return [[a, b], [b, a], [-b, a], [-a, b], [-a, -b], [-b, -a], [b, -a], [a, -b]].map(([x, z]) => [MIDDLE + x, MIDDLE + z]);
+}
+
+// Punkter langs åttekanten. Alle ringene får like mange, så de kan sys sammen.
+const STEPS = 9;
+function along(d) {
+  const corners = ring(d);
+  const out = [];
+  for (let i = 0; i < 8; i++) {
+    const [p, q] = [corners[i], corners[(i + 1) % 8]];
+    const m = [p[0] + q[0] - 2 * MIDDLE, p[1] + q[1] - 2 * MIDDLE];
+    const far = Math.hypot(...m);
+    const inward = [-m[0] / far, -m[1] / far];
+    const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    for (let j = 0; j <= STEPS; j++) out.push({ x: p[0] + ((q[0] - p[0]) * j) / STEPS, z: p[1] + ((q[1] - p[1]) * j) / STEPS, u: (length * j) / STEPS, side: i, inward });
+  }
+  return out;
+}
+
+// Romvesenene på benkene. De er bare skygger med øyne, og reiser seg når det skjer noe.
+export function crowd() {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...look.shared, uCheer: { value: 0 } }, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      uniform float uTime, uCheer;
+      ${look.BILLBOARD}
+      void main() {
+        vUv = uv; vSeed = place.w; vTint = tint;
+        float hop = abs(sin(uTime * (2.2 + 1.6 * place.w) + place.w * 40.0));
+        vec3 at = place.xyz + vec3(0.06 * sin(uTime * 0.7 + place.w * 60.0), size.y * 0.42 + uCheer * (0.12 + 0.3 * hop), 0.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(facing(at, position.xy * size, true), 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
+      uniform float uCheer;
+      ${look.FINISH}
+      void main() {
+        vec2 p = vec2((vUv.x - 0.5) * 2.0, vUv.y * 2.0 - 1.0);
+        float s = fract(vSeed * 7.3);
+        // Hode, smal hals og skrå skuldre.
+        vec2 h = (p - vec2(0.12 * (s - 0.5), 0.5)) / vec2(0.3 + 0.14 * s, 0.4);
+        float head = length(vec2(h.x * (1.0 - 0.32 * h.y), h.y));
+        float body = abs(p.x) - (0.17 + 0.75 * smoothstep(0.28, -0.5, p.y));
+        if (head > 1.0 && (body > 0.0 || p.y > 0.3)) discard;
+        vec2 e = vec2(abs(h.x) - 0.42, h.y + 0.1 - 0.35 * abs(h.x));
+        float blink = step(0.04, fract(uTime * (0.12 + 0.1 * s) + vSeed * 9.0));
+        float eye = smoothstep(1.0, 0.45, length(e / vec2(0.24, 0.15))) * blink;
+        vec3 c = vTint.rgb * (head < 1.0 ? 0.55 + 0.5 * h.y : 0.4 + 0.3 * p.y);
+        c += mix(vec3(1.0, 0.5, 0.1), vec3(0.45, 1.0, 0.35), step(0.7, s)) * eye * (0.55 + 0.6 * uCheer);
+        c = mix(c, uFogColour * vTint.rgb, 0.7 * fogAmount(vDist));
+        gl_FragColor = vec4(finish(c), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+export class Arena {
+  constructor(bane, light) {
+    // Et ildfat på hver søyle. De lyser opp både sanden og benkene.
+    this.bowls = ring(-0.55).map(([x, z]) => ({ x, z, y: 3.5 }));
+    for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, down: null, corners: [[0, 0]] });
+    // Kaldt skjær fra vannet i midten.
+    light.sources.push({ x: MIDDLE, y: 1.6, z: MIDDLE, rgb: [0.35, 0.75, 1], group: STEADY, power: 5, down: null, corners: [[0, 0]] });
+  }
+
+  // Lyset på benkene. Veggen foran skygger ikke, for ildfatene henger over den.
+  glow(x, y, z, nx, ny, nz) {
+    const out = new Float32Array(10);
+    out.set([0.05, 0.07, 0.085].map((c) => c * (0.7 + 0.5 * ny)));
+    for (const b of this.bowls) {
+      const d = [b.x - x, b.y + 0.6 - y, b.z - z];
+      const far = Math.hypot(...d);
+      const facing = 0.25 + 0.75 * Math.max(0, (d[0] * nx + d[1] * ny + d[2] * nz) / far);
+      out[9] += (7 * facing * Math.max(0, 1 - far / 22) ** 2) / (far * far * 0.6 + 3);
+    }
+    return out;
+  }
+
+  build(parts, set, flames) {
+    parts.base = 0;
+    const sheet = (material, a, b, ya, yb, normal, v0, v1, shadeA = 1, shadeB = 1) => {
+      const [p, q] = [along(a), along(b)];
+      for (let i = 0; i < p.length - 1; i++) {
+        if (p[i].side !== p[i + 1].side) continue;
+        const { x, z } = p[i];
+        const part = parts.get(material, Math.min(31, Math.max(0, x / CELL)), Math.min(31, Math.max(0, z / CELL)));
+        const [ix, iz] = p[i].inward;
+        const n = [ix * normal[0], normal[1], iz * normal[0]];
+        const ids = [[p[i], ya, v0, shadeA], [p[i + 1], ya, v0, shadeA], [q[i + 1], yb, v1, shadeB], [q[i], yb, v1, shadeB]].map(([at, y, v, shade]) => parts.point(part, [at.x, y, at.z], [at.u / 2.7, v / 2.7], this.glow(at.x + ix * 0.05, y, at.z + iz * 0.05, ...n), shade));
+        if (normal[1] < 0) part.index.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
+        else part.index.push(ids[0], ids[2], ids[1], ids[0], ids[3], ids[2]);
+      }
+    };
+    const stone = `wall${SAND}`;
+    // Brystningen nederst, benkene, og undersiden som er taket i gangene.
+    sheet(stone, 0, 0, HEIGHT, HEIGHT + 0.55, [1, 0], 0, 0.55);
+    sheet(stone, 0, 0.3, HEIGHT + 0.55, HEIGHT + 0.55, [0, 1], 0, 0.3);
+    sheet(stone, 0, BACK, HEIGHT, HEIGHT, [0, -1], 0, BACK, 0.4, 0.15);
+    for (let k = 0; k < ROWS; k++) {
+      const y = HEIGHT + k * RISE;
+      if (k) sheet(stone, k * DEEP, k * DEEP, y - RISE, y, [1, 0], 0, RISE, 0.45, 1);
+      sheet(stone, k * DEEP + (k ? 0 : 0.3), (k + 1) * DEEP, y, y, [0, 1], 0, DEEP, 1, 0.5);
+    }
+    sheet(stone, BACK, BACK, TOP - RISE, WALL, [1, 0], 0, WALL - TOP + RISE, 0.6, 0.55);
+    sheet(stone, BACK, BACK + 1.2, WALL, WALL, [0, 1], 0, 1.2);
+
+    const meshes = [];
+    const black = new THREE.MeshBasicMaterial({ color: 0x010203 });
+    const arches = [];
+    const push = (list, geometry, matrix) => { geometry.applyMatrix4(matrix); list.push(geometry); };
+    const place = new THREE.Object3D();
+    const at = (x, y, z, inward, tilt = 0) => {
+      place.position.set(x, y, z);
+      place.rotation.set(0, Math.atan2(inward[0], inward[1]), 0);
+      place.rotateX(tilt);
+      place.updateMatrix();
+      return place.matrix;
+    };
+    // Buer i muren bakerst.
+    const corners = ring(BACK);
+    const arch = () => {
+      const s = new THREE.Shape();
+      s.moveTo(-0.95, 0); s.lineTo(0.95, 0); s.lineTo(0.95, 2.3); s.absarc(0, 2.3, 0.95, 0, Math.PI, false); s.lineTo(-0.95, 0);
+      return new THREE.ShapeGeometry(s, 8);
+    };
+    const cloth = [];
+    for (let i = 0; i < 8; i++) {
+      const [p, q] = [corners[i], corners[(i + 1) % 8]];
+      const m = [MIDDLE - (p[0] + q[0]) / 2, MIDDLE - (p[1] + q[1]) / 2];
+      const inward = m.map((c) => c / Math.hypot(...m));
+      for (let k = 0; k < 5; k++) {
+        const t = (k + 0.5) / 5;
+        const [x, z] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * t + inward[c] * 0.04);
+        push(arches, arch(), at(x, TOP + 0.4, z, inward));
+      }
+      // Lange faner ned langs veggen rundt sanden.
+      const [f, g] = [ring(-0.12)[i], ring(-0.12)[(i + 1) % 8]];
+      for (const t of [0.27, 0.73]) push(cloth, new THREE.PlaneGeometry(1, 2.3, 1, 1), at(f[0] + (g[0] - f[0]) * t, 1.95, f[1] + (g[1] - f[1]) * t, inward));
+    }
+    meshes.push(new THREE.Mesh(join(arches), black), new THREE.Mesh(join(cloth), banner()));
+
+    // Søylene med ildfat.
+    const pillars = [];
+    const irons = [];
+    for (const b of this.bowls) {
+      const inward = [MIDDLE - b.x, MIDDLE - b.z];
+      push(pillars, new THREE.CylinderGeometry(0.27, 0.33, b.y - 0.35, 10), at(b.x, (b.y - 0.35) / 2, b.z, inward));
+      push(pillars, new THREE.CylinderGeometry(0.42, 0.42, 0.2, 8), at(b.x, 0.1, b.z, inward));
+      push(irons, new THREE.CylinderGeometry(0.5, 0.2, 0.35, 10), at(b.x, b.y - 0.18, b.z, inward));
+      flames.push({ place: [b.x, b.y + 0.55, b.z, roll(b.x)], size: [1.35, 1.7] });
+    }
+    meshes.push(new THREE.Mesh(join(pillars), look.prop('#8d7a5c', { light: [0.42, 0.3, 0.2], shine: 0.1 })), new THREE.Mesh(join(irons), look.prop('#2a2522', { light: [0.8, 0.45, 0.2], shine: 0.6 })));
+
+    // Steinen sverdet står i, midt i vannet.
+    const rock = new THREE.DodecahedronGeometry(0.62, 1);
+    const spots = rock.attributes.position;
+    for (let i = 0; i < spots.count; i++) {
+      const k = 0.78 + 0.4 * roll(Math.round(spots.getX(i) * 50) + Math.round(spots.getY(i) * 50) * 3 + Math.round(spots.getZ(i) * 50) * 7);
+      spots.setXYZ(i, spots.getX(i) * k, spots.getY(i) * k * 0.62, spots.getZ(i) * k);
+    }
+    rock.computeVertexNormals();
+    this.rock = new THREE.Mesh(rock, look.prop('#5a5f63', { light: [0.35, 0.5, 0.6], shine: 0.7 }));
+    this.rock.position.set(MIDDLE, -0.2, MIDDLE);
+    meshes.push(this.rock);
+
+    // Tilskuerne.
+    const people = [];
+    for (let i = 0; i < CROWD; i++) {
+      const k = Math.floor(roll(i + 0.1) * ROWS);
+      const d = (k + 0.5) * DEEP;
+      const side = ring(d);
+      const s = Math.floor(roll(i + 0.7) * 8);
+      const t = 0.04 + 0.92 * roll(i + 0.35);
+      const [p, q] = [side[s], side[(s + 1) % 8]];
+      const [x, z] = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      const l = this.glow(x, HEIGHT + k * RISE + 0.5, z, 0, 0.3, 0);
+      const size = 0.95 + 0.55 * roll(i + 0.9);
+      people.push({ place: [x, HEIGHT + k * RISE, z, roll(i + 0.23)], size: [size * 0.85, size * 1.15], tint: [0.03 + 0.16 * l[9], 0.035 + 0.09 * l[9], 0.04 + 0.05 * l[9], 0] });
+    }
+    this.people = look.billboards(people, set.crowd);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
+    sky.frustumCulled = false;
+    sky.renderOrder = -10;
+    meshes.push(this.people, sky);
+    return meshes;
+  }
+
+  // Tilskuerne reiser seg og jubler en stund.
+  cheer(seconds = 4) { this.loud = seconds; }
+
+  update(delta) {
+    this.loud = Math.max(0, (this.loud ?? 0) - delta);
+    const u = this.people.material.uniforms.uCheer;
+    u.value += ((this.loud > 0 ? 1 : 0) - u.value) * Math.min(1, delta * 2.5);
+  }
+}
+
+// Røde faner med et øye på.
+function banner() {
+  return new THREE.ShaderMaterial({
+    uniforms: look.shared, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      uniform float uTime; varying vec2 vUv; varying vec3 vWorld;
+      void main() {
+        vUv = uv;
+        vec3 p = position + normal * (0.05 + 0.05 * (1.0 - uv.y) * sin(uTime * 1.3 + position.x + position.z + uv.y * 4.0));
+        vWorld = p;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv; varying vec3 vWorld; uniform sampler2D uNoise;
+      ${look.FINISH}
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        if (vUv.y < 0.14 * abs(p.x) + 0.05 * texture2D(uNoise, vUv * vec2(2.0, 0.1)).r) discard;
+        vec2 e = vec2(p.x, (vUv.y - 0.62) * 4.6);
+        float shape = abs(e.y) - 0.42 * (1.0 - e.x * e.x * 1.7);
+        float eye = smoothstep(0.05, 0.0, abs(shape)) + smoothstep(0.2, 0.15, abs(length(e) - 0.1)) * step(shape, 0.0);
+        float edge = smoothstep(0.86, 0.9, abs(p.x)) * smoothstep(0.98, 0.94, abs(p.x));
+        float fold = 0.65 + 0.35 * sin(vUv.x * 13.0 + vUv.y * 2.0);
+        vec3 c = mix(vec3(0.2, 0.014, 0.01), vec3(0.5, 0.33, 0.09), min(1.0, eye + edge)) * fold * (0.35 + 0.75 * vUv.y);
+        gl_FragColor = vec4(finish(mix(c, uFogColour * 0.05, fogAmount(distance(vWorld, cameraPosition)))), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Slår sammen mange små former til én, så de tegnes i én omgang.
+function join(list) {
+  const out = new THREE.BufferGeometry();
+  const arrays = { position: [], normal: [], uv: [] };
+  const index = [];
+  let first = 0;
+  for (const g of list) {
+    for (const name of Object.keys(arrays)) arrays[name].push(...g.attributes[name].array);
+    index.push(...[...g.index.array].map((i) => i + first));
+    first += g.attributes.position.count;
+    g.dispose();
+  }
+  for (const [name, data] of Object.entries(arrays)) out.setAttribute(name, new THREE.Float32BufferAttribute(data, name === 'uv' ? 2 : 3));
+  out.setIndex(index);
+  return out;
+}

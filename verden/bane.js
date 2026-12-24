@@ -20,10 +20,12 @@ export const STYLES = [
   { name: 'Romskip', colour: '#3f5a55' },
   { name: 'Gress', colour: '#3d5a2c', special: true }, // ute, uten tak
   { name: 'Hus', colour: '#7a5a48', special: true },   // inne i et hus som står ute
+  { name: 'Arena', colour: '#b0935f', special: true }, // sand og stein, med tribuner rundt
 ];
 export const SHIP = 5;
 export const GRASS = 6;
 export const HOUSE = 7;
+export const SAND = 8;
 
 export const LAMP_COLOURS = {
   varm: { name: 'Varm', rgb: [1, 0.86, 0.56], css: '#ffe0a0' },
@@ -40,7 +42,7 @@ export const SOUNDS = {
   hvisking: 'Hvisking', knirk: 'Knirk', torden: 'Buldring', pust: 'Pust', summing: 'Summing', vind: 'Vind',
 };
 export const LOOPING = new Set(['pust', 'summing', 'vind']); // disse går hele tiden
-export const MUSIC = { morke: 'Mørke', spilledase: 'Spilledåse', radio: 'Gammel radio', jakt: 'Jakt', romskip: 'Romskip', bum: 'Skjev barnesang', kor: 'Kor' };
+export const MUSIC = { morke: 'Mørke', spilledase: 'Spilledåse', radio: 'Gammel radio', jakt: 'Jakt', romskip: 'Romskip', bum: 'Skjev barnesang', arena: 'Krigstrommer', kor: 'Kor' };
 export const FOG_COLOURS = {
   gul: { name: 'Gul', rgb: [0.62, 0.52, 0.27], css: '#b9a35c' },
   gra: { name: 'Grå', rgb: [0.5, 0.53, 0.55], css: '#9aa0a3' },
@@ -57,10 +59,13 @@ export const THINGS = [
   'liv',    // et ekstra liv. På kartene i spillet er det bare av og til der
   'hus',    // taket og fasaden til et hus på bum-kartet
   'pod',    // nødpoden
+  'sverd',     // sverdet som står i vannet på arenaen
+  'sverddel',  // en del som gjør sverdet sterkere
+  'romvesen',  // et sted der et kjempestort romvesen lener seg inn
 ];
 
 // Kart en portal kan føre til, og hvor de ligger.
-export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', bum: './rom/bum.json' };
+export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', bum: './rom/bum.json', arena: './rom/arena.json' };
 
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;
@@ -78,7 +83,7 @@ export class Bane {
     this.hills = [];    // bakker ute, i meter: { x, z, h, top, foot, ghost }
     this.fast = null;   // ferdige svar på hva som står hvor, mens man spiller
     this.shield = null; // rutene kraftfeltet beskytter, så lenge det er på
-    this.settings = { darkness: 0.5, fog: 0.25, fogColour: 'gul', music: '', surprises: 1 };
+    this.settings = { darkness: 0.5, fog: 0.25, fogColour: 'gul', music: '', surprises: 1, danger: 0.4 };
   }
 
   floorAt(x, y) {
@@ -312,6 +317,7 @@ export class Bane {
       fogColour: pick(s.fogColour, FOG_COLOURS, 'gul'),
       music: pick(s.music, MUSIC, ''),
       surprises: [0, 1, 2].includes(s.surprises) ? s.surprises : 1,
+      danger: part(s.danger, 0.4), // hvor sinte og sultne monstrene er
     };
     return bane;
   }

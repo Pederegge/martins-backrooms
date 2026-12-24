@@ -2,7 +2,7 @@
 import { CELL, GRASS, HEIGHT, LAMP_COLOURS } from './bane.js';
 
 // Farger lyset som spretter tilbake fra gulv og vegger i hver romtype.
-const BOUNCE = [null, [1, 0.8, 0.46], [0.86, 1, 0.98], [1, 0.97, 0.92], [1, 0.84, 0.72], [0.7, 1, 0.86], [0.7, 1, 0.6], [1, 0.8, 0.6]];
+const BOUNCE = [null, [1, 0.8, 0.46], [0.86, 1, 0.98], [1, 0.97, 0.92], [1, 0.84, 0.72], [0.7, 1, 0.86], [0.7, 1, 0.6], [1, 0.8, 0.6], [1, 0.8, 0.55]];
 const REACH = 11; // så langt når en lampe, i meter
 const CORNERS = [[-0.4, -0.2], [0.4, -0.2], [-0.4, 0.2], [0.4, 0.2]]; // fire punkter på lampen gir myke skygger
 
