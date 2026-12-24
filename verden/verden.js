@@ -376,7 +376,9 @@ function buildLamps(bane, set) {
   return out;
 }
 
-const portalPlace = (bane, t) => { const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]; return [x, bane.groundAt(x, z) - bane.depthAt(t.x, t.y) + 1.22, z]; };
+const portalPlace = (bane, t) => { const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]; return [x, bane.groundAt(x, z) - bane.depthAt(t.x, t.y) + middleOf(bane), z]; };
+// Midten av portalen over gulvet. Under vann er den større, så den fyller porten.
+function middleOf(bane) { return bane.sea ? 2.5 : 1.22; }
 
 // Et kart over lampene i taket. Vannet bruker det til å speile dem.
 function lampMap(bane) {
@@ -435,7 +437,7 @@ export async function buildWorld(bane, renderer) {
     const z = (t.y + 0.5) * CELL;
     const low = bane.groundAt(x, z) - bane.depthAt(t.x, t.y);
     if (t.type === 'portal') {
-      const item = { place: [x, low + 1.22, z, Math.random()], size: [2.3, 3.1], tint: [...LAMP_COLOURS[t.colour].rgb, t.locked ? 1 : 0] };
+      const item = { place: [x, low + middleOf(bane), z, Math.random()], size: bane.sea ? [4.4, 5.8] : [2.3, 3.1], tint: [...LAMP_COLOURS[t.colour].rgb, t.locked ? 1 : 0] };
       if (t.locked) {
         const mesh = look.billboards([item], set.portal);
         locked.set(t, { mesh, shut: 1, opening: false });
@@ -533,7 +535,7 @@ export async function buildWorld(bane, renderer) {
       const lock = locked.get(t);
       if (!lock || lock.opening) return;
       lock.opening = true;
-      lock.halo ??= shineAround(portalPlace(bane, t), portalPlace(bane, t)[1] - 1.22, LAMP_COLOURS[t.colour].rgb, set);
+      lock.halo ??= shineAround(portalPlace(bane, t), portalPlace(bane, t)[1] - middleOf(bane), LAMP_COLOURS[t.colour].rgb, set);
       group.add(lock.halo);
     },
     // Banen begynner på nytt, og portalen er stengt igjen.

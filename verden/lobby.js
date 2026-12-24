@@ -7,7 +7,6 @@ import { OwnerComputer } from './eier.js';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
 import { BAD, DIM, ON, blank, piece, write } from './teknikk.js';
-import { KINDS } from '../monstre/monster.js';
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
 const HALF = [CELL / 2, HEIGHT / 2]; // speilet dekker hele ruta
@@ -27,10 +26,7 @@ const BLUE = [0.36, 0.42, 0.52];
 const GREEN = [0.38, 0.46, 0.38];
 
 const NAMES = { vanlig: 'THE THIN ONE', liten: 'THE CREEP', stor: 'THE BIG ONE', sag: 'THE SAW', kriger: 'THE WARRIOR', kjempe: 'THE GIANT', kryper: 'THE CRAWLER', hornet: 'THE HORNED', spytter: 'THE SPITTER' };
-const nameOf = (monster) => {
-  const kind = Object.keys(KINDS).find((k) => KINDS[k] === monster.kind);
-  return NAMES[kind] ?? kind.toUpperCase();
-};
+const SPECIMENS = ['vanlig', 'sag', 'stor', 'hornet']; // de du kan være
 const BUTTONS = [['#7dffb8', 'MAP'], ['#e0a24a', 'THEM'], ['#bfe6ee', 'YOU'], ['#ff2a1c', 'DO NOT PRESS']];
 
 const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skapene, de samme som i verktoy/teknikk.py
@@ -88,7 +84,7 @@ class Mirror {
   constructor(room) {
     this.room = room;
     this.centre = new THREE.Vector3(0, HALF[1], 0.1);
-    this.mask = null;     // monsteret du er i speilbildet, hvis du har valgt et på tavla
+    this.mask = null;     // slaget du er, hvis du har valgt et monster på tavla
     this.target = new THREE.WebGLRenderTarget(512, 640, { samples: 4 });
     this.target.texture.colorSpace = THREE.SRGBColorSpace;
     this.target.texture.internalFormat = 'RGBA8';
@@ -141,7 +137,7 @@ class Mirror {
   reflect(game) {
     this.turn++;
     if (!this.seen(game) || (game.inVR && this.turn % 2)) return; // annethvert bilde holder i brillene
-    const { centre, camera, target, room, mask } = this;
+    const { centre, camera, target, room } = this;
     const { renderer, scene, head } = game;
     const { eye, away } = this.look(game);
     room.localToWorld(camera.position.set(eye.x, eye.y, centre.z - away));
@@ -158,12 +154,11 @@ class Mirror {
     for (const o of off) o.visible = false;
     for (const m of faces) m.visible = true;
     const back = [];
-    if (mask) {
-      const mine = game.me.root;
-      mine.visible = false;
-      back.push(this.stand(mask, head, Math.atan2(game.forward.x, game.forward.z)), () => { mine.visible = true; });
+    if (game.disguise?.on) {
+      game.disguise.show();
+      back.push(() => game.disguise.back());
     }
-    const visitor = this.ghost > 0 && game.monsters?.find((m) => m !== mask);
+    const visitor = this.ghost > 0 && game.monsters?.[0];
     if (visitor) back.push(this.stand(visitor, room.localToWorld(new THREE.Vector3(eye.x + 0.65, 0, eye.z + 1)), room.rotation.y + Math.PI - 0.3));
     if (game.tag?.on) { game.tag.show(head, camera, true); back.push(() => game.tag.hide()); }
     const { enabled } = renderer.xr;
@@ -584,9 +579,7 @@ export class Lobby {
 
   // Den innerste fløyen til venstre: tavla med monstrene. Velg ett, og se deg i speilet.
   makeMonsterBoard() {
-    const { monsters } = this.game;
-    const kinds = [...new Map(monsters.map((m) => [m.kind, m])).values()].slice(0, 4);
-    this.choices = [...kinds, null];
+    this.choices = [...SPECIMENS, null];
     const g = this.wall(this.hidden, -WING, -7, Math.PI / 2);
     const tall = 0.3;
     const top = 0.45 + this.choices.length * tall;
@@ -620,7 +613,7 @@ export class Lobby {
       pen.fillStyle = on ? BAD : '#1a0a07';
       pen.fillRect(40, y - 56, 580, 112);
       write(pen, m ? `S-0${i + 1}` : 'YOU', 62, y + 3, 28, on ? '#1a0a07' : '#9a4a38');
-      write(pen, m ? nameOf(m) : 'YOURSELF', 156, y + 3, 46, on ? '#120403' : BAD, { weight: 700 });
+      write(pen, m ? NAMES[m] : 'YOURSELF', 156, y + 3, 46, on ? '#120403' : BAD, { weight: 700 });
     });
     map.needsUpdate = true;
   }
@@ -630,9 +623,10 @@ export class Lobby {
     const m = this.choices[i];
     this.masks.list[i].down = 1;
     this.mirror.mask = m;
+    game.dress(m);
     game.sound.once('knapp');
     if (m) game.sound.once('hvisking');
-    game.say(m ? 'Look in the mirror.' : 'You are yourself again.', 4);
+    game.say(m ? 'Look at your arms.\nThen look in the mirror.' : 'You are yourself again.', 4);
     this.drawMonsters();
   }
 
@@ -740,7 +734,7 @@ export class Lobby {
     this.tick();
     this.group.visible = game.head.distanceTo(this.position) < FAR;
     if (!this.group.visible) return;
-    if (!this.masks && game.monsters?.length) this.makeMonsterBoard();
+    if (!this.masks && game.dress) this.makeMonsterBoard();
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
     this.hidden.visible = z < 0.1;

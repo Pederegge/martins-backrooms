@@ -22,6 +22,36 @@ export function aim(bone, dir) {
   bone.updateWorldMatrix(false, true);
 }
 
+// Bøyer armen så hånden havner der kontrolleren er.
+export function bendArm(bones, side, hand, facing, big = 1) {
+  const upper = bones[`Overarm${side}`];
+  const lower = bones[`Underarm${side}`];
+  const palm = bones[`Hånd${side}`];
+  if (!upper || !lower || !palm) return;
+  const shoulder = upper.getWorldPosition(a);
+  let l1 = shoulder.distanceTo(lower.getWorldPosition(b));
+  let l2 = b.distanceTo(palm.getWorldPosition(c));
+  const dir = c.copy(hand.position).sub(shoulder);
+  // Når ikke armen fram, blir den lengre. Da er hånden alltid der kontrolleren er.
+  const more = THREE.MathUtils.clamp(dir.length() / (l1 + l2 - 0.01), 1, LONGEST);
+  if (more > 1) {
+    upper.scale.setScalar(big * more);
+    l1 *= more;
+    l2 *= more;
+  }
+  const away = THREE.MathUtils.clamp(dir.length(), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002);
+  dir.normalize();
+  // Albuen peker ned, litt ut og litt bakover.
+  const out = side === 'L' ? 1 : -1;
+  const elbow = d.set(Math.cos(facing) * out * 0.5 - Math.sin(facing) * 0.3, -1, -Math.sin(facing) * out * 0.5 - Math.cos(facing) * 0.3);
+  elbow.addScaledVector(dir, -elbow.dot(dir)).normalize();
+  const cos = THREE.MathUtils.clamp((l1 * l1 + away * away - l2 * l2) / (2 * l1 * away), -1, 1);
+  const target = b.copy(shoulder).addScaledVector(dir, away);
+  aim(upper, d.multiplyScalar(Math.sqrt(1 - cos * cos)).addScaledVector(dir, cos).normalize());
+  aim(lower, target.sub(lower.getWorldPosition(a)).normalize());
+  aim(palm, hand.direction);
+}
+
 export class PlayerBody {
   constructor(file, light) {
     this.figure = new Figure(file, light);
@@ -123,35 +153,7 @@ export class PlayerBody {
     return { from: lower.getWorldPosition(new THREE.Vector3()), to: palm.getWorldPosition(new THREE.Vector3()), size: lower.getWorldScale(e).x };
   }
 
-  // Bøyer armen så hånden havner der kontrolleren er.
-  reach(side, hand, big) {
-    const upper = this.figure.bones[`Overarm${side}`];
-    const lower = this.figure.bones[`Underarm${side}`];
-    const palm = this.figure.bones[`Hånd${side}`];
-    if (!upper || !lower || !palm) return;
-    const shoulder = upper.getWorldPosition(a);
-    let l1 = shoulder.distanceTo(lower.getWorldPosition(b));
-    let l2 = b.distanceTo(palm.getWorldPosition(c));
-    const dir = c.copy(hand.position).sub(shoulder);
-    // Når ikke armen fram, blir den lengre. Da er hånden alltid der kontrolleren er.
-    const more = THREE.MathUtils.clamp(dir.length() / (l1 + l2 - 0.01), 1, LONGEST);
-    if (more > 1) {
-      upper.scale.setScalar(big * more);
-      l1 *= more;
-      l2 *= more;
-    }
-    const away = THREE.MathUtils.clamp(dir.length(), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002);
-    dir.normalize();
-    // Albuen peker ned, litt ut og litt bakover.
-    const out = side === 'L' ? 1 : -1;
-    const elbow = d.set(Math.cos(this.turn) * out * 0.5 - Math.sin(this.turn) * 0.3, -1, -Math.sin(this.turn) * out * 0.5 - Math.cos(this.turn) * 0.3);
-    elbow.addScaledVector(dir, -elbow.dot(dir)).normalize();
-    const cos = THREE.MathUtils.clamp((l1 * l1 + away * away - l2 * l2) / (2 * l1 * away), -1, 1);
-    const target = b.copy(shoulder).addScaledVector(dir, away);
-    aim(upper, d.multiplyScalar(Math.sqrt(1 - cos * cos)).addScaledVector(dir, cos).normalize());
-    aim(lower, target.sub(lower.getWorldPosition(a)).normalize());
-    aim(palm, hand.direction);
-  }
+  reach(side, hand, big) { bendArm(this.figure.bones, side, hand, this.turn, big); }
 
   dispose() { this.figure.dispose(); }
 }
