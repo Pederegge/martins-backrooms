@@ -203,7 +203,7 @@ export class Quest {
     } else if (kind === 'evne') {
       mesh.add(memoryCard(material));
     } else if (kind === 'sverddel') {
-      const part = swordPartMesh();
+      const part = swordPartMesh(this.game.swordPower ?? 0);
       mesh.add(part.root ?? part);
     } else if (kind === 'liv') {
       mesh.add(new THREE.Mesh(heartShape(0.11), material));
