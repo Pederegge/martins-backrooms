@@ -16,13 +16,13 @@ const { clamp, lerp } = THREE.MathUtils;
 function rim() {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 16), new THREE.ShaderMaterial({
     uniforms: {
-      uTime: look.shared.uTime, uNoise: look.shared.uNoise, uAhead: { value: new THREE.Vector3(0, 0, -1) }, uWay: { value: new THREE.Vector3(0, 0, -1) }, uRush: { value: 0 }, uTurn: { value: 0 },
+      uTime: look.shared.uTime, uNoise: look.shared.uNoise, uAhead: { value: new THREE.Vector3(0, 0, -1) }, uWay: { value: new THREE.Vector3(0, 0, -1) }, uRush: { value: 0 }, uTurn: { value: 0 }, uFall: { value: 0 },
       ...Object.fromEntries(Object.keys(SKILLS).map((id) => [`u_${id}`, { value: 0 }])),
     },
     side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, premultipliedAlpha: true,
     vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform vec3 uAhead, uWay; uniform float uTime, uRush, uTurn, u_fart, u_sjokk, u_armer, u_usynlig, u_brol, u_frys, u_radar;
+      uniform sampler2D uNoise; uniform vec3 uAhead, uWay; uniform float uTime, uRush, uTurn, uFall, u_fart, u_sjokk, u_armer, u_usynlig, u_brol, u_frys, u_radar;
       varying vec3 vWay;
       float rnd(float n) { return fract(sin(n * 78.233) * 43758.5453); }
       vec3 light = vec3(0.0); float veil = 0.0;
@@ -34,7 +34,7 @@ function rim() {
         vec2 flat2 = vec2(d.x + 0.7 * d.z, d.y * 1.4 - 0.4 * d.z); // uten skjøt noe sted
         float n1 = texture2D(uNoise, flat2 * 0.55).r, n2 = texture2D(uNoise, flat2 * 2.3 + 0.37).g;
 
-        if (u_fart > 0.0) {
+        if (max(u_fart, uFall) > 0.0) {
           // Fartsstriper som strømmer ut fra dit du er på vei. uTurn telles opp av farten din.
           vec3 s = normalize(cross(uWay, vec3(0.03, 1.0, 0.02))), u = cross(s, uWay);
           float turn = atan(dot(d, u), dot(d, s)) / 6.28318 * 90.0, cell = floor(turn);
@@ -42,6 +42,7 @@ function rim() {
           float run = fract(from * 0.55 - uTurn * (0.7 + 0.6 * rnd(cell)) + rnd(cell + 7.0));
           float line = smoothstep(0.5, 0.1, abs(fract(turn) - 0.5) / (0.25 + 0.5 * rnd(cell + 3.0))) * smoothstep(0.0, 0.5, run) * smoothstep(1.0, 0.85, run) * step(0.5, rnd(cell + 11.0));
           add(vec3(1.0, 0.80, 0.34), line * edge * smoothstep(0.25, 0.6, from) * 0.75 * uRush * u_fart, 0.5);
+          add(vec3(0.80, 0.86, 0.92), line * edge * smoothstep(0.3, 0.8, from) * smoothstep(3.0, 2.4, from) * 0.17 * uFall, 0.3);
           add(vec3(0.75, 0.42, 0.06), brim * 0.16 * u_fart, 0.3);
         }
         if (u_frys > 0.0) {
@@ -123,6 +124,9 @@ export class Effects {
     this.ping = 0;
     for (const w of this.waves) w.visible = false;
     this.rim.visible = false;
+    this.whistle?.source.stop(); // hvert rom har sin egen lyd
+    this.whistle = null;
+    this.air = 0;
   }
 
   // Evnen ble slått på. at er der ringen begynner.
@@ -171,14 +175,19 @@ export class Effects {
   noise(from, to, time, volume) {
     const { context, output } = this;
     if (!output || context.state !== 'running') return;
-    if (!this.hiss) {
-      this.hiss = new AudioBuffer({ length: context.sampleRate * 2, sampleRate: context.sampleRate });
-      const data = this.hiss.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    }
     const f = new BiquadFilterNode(context, { type: 'bandpass', frequency: from, Q: 0.9 });
     f.frequency.exponentialRampToValueAtTime(to, context.currentTime + time);
-    this.send(new AudioBufferSourceNode(context, { buffer: this.hiss, loop: true }), f, time, volume);
+    this.send(new AudioBufferSourceNode(context, { buffer: this.static(), loop: true }), f, time, volume);
+  }
+
+  // To sekunder med sus, som alt annet lages av.
+  static() {
+    if (this.hiss) return this.hiss;
+    const { context } = this;
+    this.hiss = new AudioBuffer({ length: context.sampleRate * 2, sampleRate: context.sampleRate });
+    const data = this.hiss.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    return this.hiss;
   }
 
   send(source, filter, time, volume) {
@@ -191,11 +200,33 @@ export class Effects {
     source.stop(now + time + 0.05);
   }
 
+  // Vinden i ørene når du faller. Den vokser med farten og er borte i det du lander.
+  wind(speed) {
+    const much = clamp((speed - 2) / 9, 0, 1);
+    this.air = much;
+    const { context, output } = this;
+    if (!much && !this.whistle) return;
+    if (!output || context.state !== 'running') return;
+    if (!this.whistle) {
+      const data = this.static();
+      const source = new AudioBufferSourceNode(context, { buffer: data, loop: true });
+      const filter = new BiquadFilterNode(context, { type: 'bandpass', frequency: 300, Q: 0.6 });
+      const gain = new GainNode(context, { gain: 0 });
+      source.connect(filter).connect(gain).connect(output);
+      source.start();
+      this.whistle = { source, gain, filter };
+    }
+    this.whistle.gain.gain.setTargetAtTime(0.55 * much ** 1.4, context.currentTime, much ? 0.06 : 0.03);
+    this.whistle.filter.frequency.setTargetAtTime(260 + 1100 * much, context.currentTime, 0.08);
+  }
+
   sonar(strong) { this.tone('sine', 1180, 1120, 0.9, 0.09 * strong); this.tone('sine', 590, 560, 1.1, 0.06 * strong); }
 
   // --- Hvert bilde ---
 
-  update(delta, { skills, head, forward, floor, inVR, calm }) {
+  update(delta, { skills, head, forward, floor, inVR, calm, plunge = 0, output = this.output }) {
+    this.output = output;
+    this.wind(calm ? 0 : plunge);
     const { uniforms } = this.rim.material;
     let any = false;
     for (const id of Object.keys(this.much)) {
@@ -229,7 +260,8 @@ export class Effects {
     uniforms.uRush.value = this.rush * (inVR ? 0.55 : 1);
     uniforms.uAhead.value.copy(forward);
     this.rim.position.copy(head);
-    this.rim.visible = any && !calm;
+    uniforms.uFall.value = lerp(uniforms.uFall.value, this.air, Math.min(1, delta * (this.air ? 6 : 14)));
+    this.rim.visible = (any || uniforms.uFall.value > 0.01) && !calm;
     if (this.on.has('radar')) {
       this.ping -= delta;
       if (this.ping <= 0) { this.ping = PING; this.ring('radar', way.copy(head).setY(floor)); this.sonar(0.6); }
