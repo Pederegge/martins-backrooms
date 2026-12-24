@@ -446,7 +446,7 @@ export class Quest {
       if (m.state === 'jager') hunted = true;
       tension = Math.max(tension, 1 - Math.hypot(m.x - game.head.x, m.z - game.head.z) / 16);
     }
-    if (game.light || game.safe) return { tension: 0, hunted: false };
+    if (game.light) return { tension: 0, hunted: false };
     return { tension: Math.min(1, tension), hunted };
   }
 }

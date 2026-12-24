@@ -13,14 +13,14 @@ const planet = () => new THREE.ShaderMaterial({
   vertexShader: `varying vec3 vN, vP, vV;
     void main() { vN = normalize(mat3(modelMatrix) * normal); vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `uniform sampler2D uNoise; uniform float uTime; varying vec3 vN, vP, vV;
-    float n3(vec3 p, float s) { vec3 a = abs(normalize(p)); return texture2D(uNoise, p.xy * s).r * a.z + texture2D(uNoise, p.yz * s + 0.3).r * a.x + texture2D(uNoise, p.zx * s + 0.6).r * a.y; }
+    float n3(vec3 p, float s) { vec3 a = abs(normalize(p)); a /= a.x + a.y + a.z; return texture2D(uNoise, p.xy * s).r * a.z + texture2D(uNoise, p.yz * s + 0.3).r * a.x + texture2D(uNoise, p.zx * s + 0.6).r * a.y; }
     void main() {
       vec3 p = normalize(vP);
       float land = n3(p, 0.32) * 0.75 + n3(p, 1.1) * 0.3;
       vec3 c = mix(vec3(0.01, 0.06, 0.2), vec3(0.03, 0.2, 0.36), smoothstep(0.42, 0.56, land));
       c = mix(c, mix(vec3(0.07, 0.2, 0.05), vec3(0.32, 0.26, 0.13), smoothstep(0.6, 0.72, land)), smoothstep(0.555, 0.575, land));
       c = mix(c, vec3(0.85), smoothstep(0.8, 0.9, abs(p.y) + 0.12 * land));
-      c = mix(c, vec3(0.95), 0.85 * smoothstep(0.54, 0.7, n3(p + vec3(uTime * 0.002, 0.0, 0.0), 0.62)));
+      c = mix(c, vec3(0.95), 0.8 * smoothstep(0.52, 0.68, n3(p + vec3(uTime * 0.002, 0.0, 0.0), 0.62)));
       float day = smoothstep(-0.15, 0.5, dot(vN, normalize(vec3(-0.6, 0.35, 0.7))));
       float rim = pow(1.0 - max(dot(vN, vV), 0.0), 2.5);
       c = c * (0.03 + 1.1 * day) + vec3(0.2, 0.5, 1.0) * rim * (0.1 + 0.9 * day);
