@@ -206,11 +206,8 @@ export class Ride {
     for (const [name, p] of Object.entries(model.parts)) if (p.light) p.light.uniforms.uGlow.value = name === step.part ? 0.65 + 0.35 * Math.sin(this.time * 5) : 0.08;
     this.told += delta;
     if (this.told > 9) { this.told = 0; game.say(game.inVR ? step.vr : step.screen, 5); }
-    // Titanen kommer over muren mens du holder på. Den går ut i vannet til den ikke rekker lenger.
-    this.waited = (this.waited ?? 0) + delta;
-    const { titan } = this.city;
-    if (this.waited > 7 && titan.state === 'borte') { titan.appear(24, 42); titan.call(3); }
-    titan.update(delta, { reach: 0, limit: 13 });
+    // Titanen hamrer på muren bak deg mens du holder på.
+    this.city.pound(delta);
 
     const at = this.spot(step.part);
     const near = [];
@@ -291,7 +288,7 @@ export class Ride {
 
   // Spaken er framme, og båten går.
   go() {
-    const { game, city } = this;
+    const { game } = this;
     for (const p of Object.values(this.boat.parts)) if (p.light) p.light.uniforms.uGlow.value = 0.08;
     this.boat.parts.gas.root.rotation.x = -0.65;
     this.canMesh.visible = this.pointer.visible = false;
@@ -300,7 +297,7 @@ export class Ride {
     this.running();
     this.sound.atmos.place = 'storm';
     this.attack = { kind: null, wait: 5, side: 1, count: 0, up: 0 };
-    if (city.titan.state !== 'borte') city.titan.call(3);
+    this.sound.from('titanbrol', [32, 20, 36], { level: 2.4, reach: 26 });
     game.say(game.inVR ? 'Steer with the wheel\nor the left stick!' : 'Steer with A and D!', 5);
   }
 
@@ -557,8 +554,6 @@ export class Ride {
     this.bolts.update(delta, { every: mix(8, 2.3, p), strong: mix(0.22, 0.5, p), at: this, on: part > 0.5 });
     const away = this.z < -120;
     if (away !== this.away) { this.away = away; for (const c of [...this.town, ...this.cityThings]) c.visible = !away; }
-    if (away && this.city.titan.state !== 'borte') this.city.titan.hide();
-    else if (!away && this.stage === 'fart' && this.city.titan.state !== 'borte') this.city.titan.update(delta, { reach: 0, limit: 13 });
   }
 
   ride(delta) {
