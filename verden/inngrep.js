@@ -302,7 +302,7 @@ export class Operation {
     this.pulse(delta, t);
     this.struggle(delta, t);
     const after = t >= CUT;
-    uLamp.value = after ? 0.7 * smooth(t, BACK, BACK + 1.6) : smooth(t, LAMP, LAMP + 0.25);
+    uLamp.value = after ? 0.7 * smooth(t, BACK, BACK + 1.6) : smooth(t, LAMP, LAMP + 0.25) * (1 - 0.35 * (this.surgeon?.motor ?? 0) * (0.5 + 0.5 * Math.sin(t * 8))); // saga tar strøm fra lampa
     uBack.value = after ? 0.5 * smooth(t, BACK, BACK + 2) : smooth(t, 0.4, 2.4);
     const g = this.glass.material.uniforms;
     g.uOn.value = 0.5 * uBack.value;
@@ -346,7 +346,7 @@ export class Operation {
       const now = held[side]?.position;
       let effort = keys ? 1 : 0;
       if (now && game.inVR) {
-        if (this.was[side]) effort = Math.min(1, now.distanceTo(this.was[side]) / Math.max(delta, 0.001) / 1.2);
+        if (this.was[side]) effort = Math.min(1, now.distanceTo(this.was[side]) / Math.max(delta, 0.001) / 0.7);
         this.was[side] = now.clone();
       }
       this.pull[side] += (effort - this.pull[side]) * Math.min(1, delta * 9);
