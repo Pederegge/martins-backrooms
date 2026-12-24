@@ -685,13 +685,15 @@ export class Game {
   // Har du gått inn i en portal eller ut over kanten på et hull?
   // aloft er sant når du flyr. Da faller du ikke i hullene.
   lookForTrips(x, z, aloft = false) {
+    // I havet fyller porten hele åpningen mellom søylene, for der svømmer man inn i alle høyder.
+    const [wide, tall] = this.bane.sea ? [1.9, 7] : [0.7, 3.4];
     const over = !aloft && [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([a, b]) => this.bane.holeAt(Math.floor((x + a * 0.15) / CELL), Math.floor((z + b * 0.15) / CELL)));
     if (over) {
       this.startTrip('hull', this.bane.start());
       return;
     }
     for (const t of this.bane.things) {
-      if (t.type !== 'portal' || this.isShut(t) || this.head.y - groundOf(this.bane, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL) > 3.4 || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > 0.7) continue;
+      if (t.type !== 'portal' || this.isShut(t) || this.head.y - groundOf(this.bane, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL) > tall || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > wide) continue;
       if (t.to) {
         this.startTrip('kart', t);
         return;

@@ -249,18 +249,43 @@ export class Dive {
     this.edge.frustumCulled = false;
     quest.group.add(this.edge);
     this.beacons = quest.bane.things.filter((t) => t.type === 'perle').map((t, i) => beacon((t.x + 0.5) * CELL, (t.y + 0.5) * CELL, glowOf(i)));
+    // Porten får sin egen søyle av lys når den er åpen.
+    const gate = quest.bane.things.find((t) => t.type === 'portal');
+    this.gate = gate && { at: [(gate.x + 0.5) * CELL, (gate.y + 0.5) * CELL], portal: gate, light: beacon((gate.x + 0.5) * CELL, (gate.y + 0.5) * CELL, [0.2, 1, 0.45]) };
+    if (this.gate) quest.group.add(this.gate.light);
     quest.group.add(...this.beacons);
     this.reset();
   }
 
   reset() {
     this.air = AIR;
-    this.found = new Set();
+    // Perlene du har funnet, beholder du når du mister et liv. Ellers får nesten ingen åpnet porten.
+    this.found ??= new Set();
+    this.asked = false;
     this.beat = 0;
     this.puff = 3;
     this.told = false;
-    for (const b of this.beacons) b.visible = true;
+    this.beacons.forEach((b, i) => { b.visible = !this.found.has(i); });
+    for (const item of this.quest.items) if (item.kind === 'perle' && this.found.has(item.id)) this.quest.hide(item);
+    this.openGate();
     this.edge.material.uniforms.uShut.value = 0;
+  }
+
+  openGate() {
+    const open = this.found.size >= PEARLS;
+    if (this.gate) this.gate.light.visible = open;
+    if (open) this.game.unlock();
+  }
+
+  // Kommer du til porten for tidlig, får du vite hva som mangler.
+  knock() {
+    if (!this.gate) return;
+    const far = Math.hypot(this.gate.at[0] - this.game.head.x, this.gate.at[1] - this.game.head.z);
+    if (far > 12) this.asked = false;
+    if (far > 6 || this.asked || !this.game.isShut(this.gate.portal)) return;
+    this.asked = true;
+    const left = PEARLS - this.found.size;
+    this.game.say(`The gate is shut.\nFind ${left} more ${left > 1 ? 'pearls' : 'pearl'}. Follow the lights!`, 5);
   }
 
   get part() { return this.air / AIR; }
@@ -269,13 +294,14 @@ export class Dive {
     this.found.add(id);
     if (this.beacons[id]) this.beacons[id].visible = false;
     const left = PEARLS - this.found.size;
-    if (!left) this.game.unlock();
+    this.openGate();
     this.game.say(left ? `A pearl!\n${left} left.` : 'You have all the pearls.\nThe green gate is open!', 4);
   }
 
   update(delta) {
     const { game } = this;
     const { head, sound } = game;
+    this.knock();
     const spring = game.under && this.springs.some(([x, z]) => Math.hypot(x - head.x, z - head.z) < BREATH);
     const before = this.air;
     if (!game.under || spring) {
