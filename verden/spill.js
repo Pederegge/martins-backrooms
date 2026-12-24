@@ -4,6 +4,7 @@ import { CELL, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
 import { Arms, ceilingOf } from './armer.js';
+import { Quest } from './oppdrag.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -40,6 +41,20 @@ function makeVeil() {
   return { veil, words };
 }
 
+// En kort beskjed foran øynene, til oppdraget og evnene.
+function makeNote() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const note = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.275), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false }));
+  note.position.set(0, -0.28, -1.5);
+  note.renderOrder = 980;
+  note.visible = false;
+  return { note, notePen: canvas.getContext('2d') };
+}
+
 export class Game {
   constructor(container) {
     this.container = container;
@@ -56,7 +71,9 @@ export class Game {
     this.body = new THREE.Group();
     this.body.add(this.camera);
     Object.assign(this, makeVeil());
-    this.camera.add(this.veil, this.words);
+    Object.assign(this, makeNote());
+    this.camera.add(this.veil, this.words, this.note);
+    this.quest = null; // oppdraget følger med fra kart til kart
     this.trip = null; // på vei gjennom en portal eller ned i et hull
     this.travelling = null; // turen til et annet kart, mens det bygges
     this.opened = new Set(); // låste portaler som er åpnet, også i kart man har gått ut av
@@ -159,7 +176,10 @@ export class Game {
         throw new Error('Spillet ble avsluttet på veien.');
       }
       this.close();
-    } else this.opened.clear();
+    } else {
+      this.opened.clear();
+      this.quest = new Quest(this);
+    }
     this.bane = bane;
     this.world = world;
     world.use();
@@ -170,6 +190,7 @@ export class Game {
     this.sound = new Soundscape(this.context, bane);
     for (const t of bane.things) if (this.opened.has(this.nameOf(t))) this.showOpen(t);
     this.endTrip();
+    this.quest.enter(bane);
     this.place(start);
     this.setAsleep(false);
     this.setLight(false);
@@ -215,6 +236,9 @@ export class Game {
   close() {
     this.renderer.setAnimationLoop(null);
     this.running = false;
+    this.quest?.finale?.dispose();
+    if (this.quest) this.quest.finale = null;
+    this.note.visible = false;
     this.endTrip();
     this.keys.clear();
     this.sound?.stop();
@@ -343,9 +367,53 @@ export class Game {
       this.since = now;
     }
     this.step(delta);
+    this.quest.update(delta);
+    this.fadeNote(delta);
+    if (!this.running) return;
     this.world.update(now / 1000, delta);
-    this.sound?.update(delta, this.head, this.forward);
+    this.sound?.update(delta, this.head, this.forward, this.quest.mood());
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // Viser en beskjed foran spilleren. \n gir ny linje.
+  say(text, seconds = 3) {
+    if (!text) return;
+    const pen = this.notePen;
+    pen.clearRect(0, 0, 1024, 256);
+    pen.font = '700 58px ui-rounded, system-ui, sans-serif';
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.lineJoin = 'round';
+    pen.lineWidth = 14;
+    pen.strokeStyle = 'rgba(0, 12, 6, .85)';
+    pen.fillStyle = '#c9ffdc';
+    const lines = text.split('\n');
+    lines.forEach((line, i) => {
+      const y = 128 + (i - (lines.length - 1) / 2) * 76;
+      pen.strokeText(line, 512, y, 1000);
+      pen.fillText(line, 512, y, 1000);
+    });
+    this.note.material.map.needsUpdate = true;
+    this.noteLeft = seconds;
+    this.note.visible = true;
+  }
+
+  fadeNote(delta) {
+    if (!this.note.visible) return;
+    this.noteLeft -= delta;
+    this.note.material.opacity = THREE.MathUtils.clamp(this.noteLeft * 2, 0, 1);
+    this.note.visible = this.noteLeft > 0;
+  }
+
+  // Spillet er ferdig. Tilbake til menyen.
+  finish() {
+    if (this.inVR) {
+      this.quest.finale = null;
+      this.renderer.xr.getSession().end();
+      return;
+    }
+    this.close();
+    this.onEnd();
   }
 
   // --- Låste portaler og andre kart ---
@@ -404,6 +472,7 @@ export class Game {
 
   playTrip(delta) {
     const trip = this.trip;
+    if (trip.kind === 'slutt') return; // nødpoden flyr, se flukt.js
     const fell = trip.kind === 'hull';
     const [shut, open, done] = fell ? [0.65, 2.3, 3] : [0.3, 0.4, 0.8];
     trip.time += delta;

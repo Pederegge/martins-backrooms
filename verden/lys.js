@@ -1,8 +1,8 @@
 // Regner ut lyset én gang når banen åpnes. Da slipper brillene å gjøre det mens man spiller.
-import { CELL, HEIGHT, LAMP_COLOURS } from './bane.js';
+import { CELL, GRASS, HEIGHT, LAMP_COLOURS } from './bane.js';
 
 // Farger lyset som spretter tilbake fra gulv og vegger i hver romtype.
-const BOUNCE = [null, [1, 0.8, 0.46], [0.86, 1, 0.98], [1, 0.97, 0.92], [1, 0.84, 0.72]];
+const BOUNCE = [null, [1, 0.8, 0.46], [0.86, 1, 0.98], [1, 0.97, 0.92], [1, 0.84, 0.72], [0.7, 1, 0.86], [0.7, 1, 0.6], [1, 0.8, 0.6]];
 const REACH = 11; // så langt når en lampe, i meter
 const CORNERS = [[-0.4, -0.2], [0.4, -0.2], [-0.4, 0.2], [0.4, 0.2]]; // fire punkter på lampen gir myke skygger
 
@@ -17,6 +17,14 @@ export function lampGroup(lamp) {
   return (lamp.x * 7 + lamp.y * 13) % 2 ? FLICKER_A : FLICKER_B;
 }
 
+// Skumringen ute: litt lys fra hele himmelen, og litt mer fra den ene siden.
+const DUSK = [0.075, 0.115, 0.1];
+const FROM = [0.45, 0.8, -0.4];
+export function dusk(nx, ny, nz) {
+  const level = nx || ny || nz ? 0.55 + 0.45 * ny + 1.1 * Math.max(0, nx * FROM[0] + ny * FROM[1] + nz * FROM[2]) : 1;
+  return DUSK.map((c) => c * level);
+}
+
 export class Light {
   constructor(bane) {
     this.bane = bane;
@@ -25,19 +33,20 @@ export class Light {
       if (!bane.floorAt(t.x, t.y)) continue;
       const x = (t.x + 0.5) * CELL;
       const z = (t.y + 0.5) * CELL;
+      const ground = bane.groundAt(x, z);
       if (t.type === 'lampe' && t.mode !== 'odelagt') {
         const rgb = LAMP_COLOURS[t.colour].rgb;
         const tint = BOUNCE[bane.floorAt(t.x, t.y)];
         const group = lampGroup(t);
-        this.sources.push({ x, z: z - 0.25, y: HEIGHT - 0.03, rgb, group, power: 7, down: true, corners: CORNERS });
+        this.sources.push({ x, z: z - 0.25, y: ground + HEIGHT - 0.03, rgb, group, power: 7, down: true, corners: CORNERS });
         // Lyset spretter i gulvet og treffer taket og veggene nedenfra.
-        this.sources.push({ x, z, y: 0.25, rgb: rgb.map((c, i) => c * tint[i]), group, power: 2.4, down: false, corners: [[0, 0]] });
+        this.sources.push({ x, z, y: ground + 0.25, rgb: rgb.map((c, i) => c * tint[i]), group, power: 2.4, down: false, corners: [[0, 0]] });
       }
       if (t.type === 'portal') {
-        this.sources.push({ x, z, y: 1.3, rgb: LAMP_COLOURS[t.colour].rgb, group: STEADY, power: 2.4, down: null, corners: [[0, 0]] });
+        this.sources.push({ x, z, y: ground + 1.3, rgb: LAMP_COLOURS[t.colour].rgb, group: STEADY, power: 2.4, down: null, corners: [[0, 0]] });
       }
       if (t.type === 'ild') {
-        this.sources.push({ x, z, y: 1.35, rgb: [1, 1, 1], group: FIRE, power: 4.2, down: null, corners: [[-0.15, 0], [0.15, 0]] });
+        this.sources.push({ x, z, y: ground + 1.35, rgb: [1, 1, 1], group: FIRE, power: 4.2, down: null, corners: [[-0.15, 0], [0.15, 0]] });
       }
     }
     // Hver rute husker hvilke lyskilder som er nære nok.
@@ -59,6 +68,7 @@ export class Light {
   // Lyset i ett punkt på en flate. Svaret er [fast rgb, gruppe A rgb, gruppe B rgb, ild].
   at(x, y, z, nx, ny, nz) {
     const out = new Float32Array(10);
+    if (this.bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL))) out.set(dusk(nx, ny, nz));
     for (const s of this.nearby(x, z)) {
       const dx = s.x - x;
       const dy = s.y - y;

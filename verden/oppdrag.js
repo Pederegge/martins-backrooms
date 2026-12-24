@@ -1,0 +1,454 @@
+// Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom romskipet og bum-kartet, og flykt i nødpoden.
+import * as THREE from 'three';
+import { CELL, HEIGHT, cellIndex } from './bane.js';
+import { panes } from './ute.js';
+import * as look from './flater.js';
+import { Finale } from './flukt.js';
+
+const TIME = 300;        // sekunder kraftfeltet holder
+const PIECES = 4;
+const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
+const GRAB = 0.4;        // og så nær en hånd
+const TABLE = 1.9;       // så nær bordet må du være for å sette på bitene
+const GREEN = '#46ff8c';
+
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// Bitene passer sammen til én nøkkel. Alle tegnes rundt midten av den ferdige nøkkelen.
+function keyPiece(i, material) {
+  const g = new THREE.Group();
+  const add = (geometry, x = 0, y = 0, z = 0, turn = 0) => {
+    const m = new THREE.Mesh(geometry, material);
+    m.position.set(x, y, z);
+    m.rotation.z = turn;
+    g.add(m);
+  };
+  if (i === 0) {        // halve ringen, med en krystall
+    add(new THREE.TorusGeometry(0.115, 0.024, 8, 20, Math.PI), 0, 0.16, 0, Math.PI / 2);
+    add(new THREE.OctahedronGeometry(0.045), -0.02, 0.16);
+  } else if (i === 1) { // den andre halvdelen, med pigger
+    add(new THREE.TorusGeometry(0.115, 0.024, 8, 20, Math.PI), 0, 0.16, 0, -Math.PI / 2);
+    for (const a of [-0.9, 0, 0.9]) add(new THREE.ConeGeometry(0.018, 0.07, 6), Math.cos(a) * 0.16, 0.16 + Math.sin(a) * 0.16, 0, a - Math.PI / 2);
+  } else if (i === 2) { // skaftet
+    add(new THREE.CylinderGeometry(0.02, 0.028, 0.2, 7), 0, -0.05);
+    add(new THREE.TorusGeometry(0.034, 0.01, 6, 14), 0, -0.02);
+    g.children[1].rotation.x = Math.PI / 2;
+  } else {              // tennene
+    add(new THREE.CylinderGeometry(0.028, 0.02, 0.13, 7), 0, -0.215);
+    add(new THREE.BoxGeometry(0.09, 0.022, 0.03), 0.045, -0.18);
+    add(new THREE.BoxGeometry(0.06, 0.022, 0.03), 0.035, -0.225);
+    add(new THREE.BoxGeometry(0.1, 0.022, 0.03), 0.05, -0.265);
+  }
+  return g;
+}
+
+export class Quest {
+  constructor(game) {
+    this.game = game;
+    this.carried = new Set();
+    this.placed = new Set();
+    this.key = false;     // nøkkelen er satt sammen
+    this.core = false;    // strømkjernen til nødpoden
+    this.left = TIME;
+    this.started = false;
+    this.makePanel();
+  }
+
+  // Kalles hver gang et kart åpnes.
+  enter(bane) {
+    const { game } = this;
+    this.bane = bane;
+    this.time = 0;
+    this.group = new THREE.Group();
+    game.world.group.add(this.group);
+    this.items = [];
+    this.houses = [];
+    this.field = this.table = this.pod = null;
+    this.humming = null;
+    const at = (t, h = 0) => {
+      const x = (t.x + 0.5) * CELL;
+      const z = (t.y + 0.5) * CELL;
+      return new THREE.Vector3(x, bane.groundAt(x, z) + h, z);
+    };
+    let n = 0;
+    for (const t of bane.things) {
+      if (t.type === 'bit' && n < PIECES) this.addItem('bit', at(t, 0.55), n++);
+      if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill);
+      if (t.type === 'base') this.makeTable(at(t));
+      if (t.type === 'pod') this.makePod(at(t));
+      if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
+    }
+    this.count = n;
+    // Huset med portalen er aldri et prankhus.
+    this.houses = this.houses.filter((h) => !bane.things.some((t) => t.type === 'portal' && inHouse(h, t.x, t.y)));
+    this.shuffle();
+    if (this.table && this.left > 0) this.raiseField();
+    this.group.add(this.panel);
+    this.refresh();
+    game.say({
+      'martins-kart': 'Finn de 4 bitene til nøkkelen.\nSett den sammen i basen.',
+      romskip: this.core ? 'Kjernen lyser. Nødpoden er\npå den andre siden av skipet.' : 'Du er i romskipet deres.\nFinn den grønne porten.',
+      bum: 'Strømkjernen til nødpoden\nligger i et av husene.',
+    }[bane.key] ?? '', 6);
+  }
+
+  addItem(kind, position, id) {
+    const colour = kind === 'evne' ? '#58b8ff' : GREEN;
+    const material = look.prop(colour, { glow: 0.55 });
+    const mesh = new THREE.Group();
+    if (kind === 'bit') {
+      const piece = keyPiece(id, material);
+      piece.position.y = [-0.16, -0.16, 0.05, 0.22][id];
+      mesh.add(piece);
+      mesh.scale.setScalar(1.5);
+    } else if (kind === 'evne') {
+      mesh.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.13), material), new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.012, 6, 28), material));
+    } else {
+      mesh.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.15), material));
+      for (const a of [0, 1, 2]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.014, 6, 28), material);
+        ring.rotation.set(a, a * 2, 0);
+        mesh.add(ring);
+      }
+    }
+    mesh.position.copy(position);
+    const rgb = kind === 'evne' ? [0.25, 0.6, 1] : [0.2, 1, 0.4];
+    const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
+    this.group.add(mesh, halo);
+    const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
+    this.items.push(item);
+    if (kind === 'bit' && (this.key || this.carried.has(id) || this.placed.has(id))) this.hide(item);
+    return item;
+  }
+
+  hide(item) { item.taken = true; item.mesh.visible = item.halo.visible = false; }
+
+  show(item) { item.taken = false; item.mesh.visible = item.halo.visible = true; }
+
+  // Hvilke hus er vanlige, hvilke er prankhus, og hvor ligger kjernen? Det er tilfeldig hver gang.
+  shuffle() {
+    if (!this.houses.length) return;
+    for (const item of this.items.filter((i) => i.kind === 'kjerne')) this.group.remove(item.mesh, item.halo);
+    this.items = this.items.filter((i) => i.kind !== 'kjerne');
+    const order = [...this.houses].sort(() => Math.random() - 0.5);
+    this.secrets = new Map(order.map((h, i) => [h, i === 0 ? 'kjerne' : i < 3 ? 'prank' : 'tomt']));
+    this.visited = new Set();
+    if (this.core) return;
+    const h = order[0];
+    const x = (h.x + h.w / 2) * CELL;
+    const z = (h.y + h.h / 2) * CELL;
+    this.addItem('kjerne', new THREE.Vector3(x, this.bane.groundAt(x, z) + 0.6, z));
+  }
+
+  // --- Basen ---
+
+  makeTable(position) {
+    const metal = look.prop('#8fa39d', { light: [0.4, 0.5, 0.45] });
+    const dark = look.prop('#3c4a46', { light: [0.4, 0.5, 0.45] });
+    const table = new THREE.Group();
+    const add = (geometry, material, y) => { const m = new THREE.Mesh(geometry, material); m.position.y = y; table.add(m); };
+    add(new THREE.CylinderGeometry(0.34, 0.42, 0.08, 6), dark, 0.04);
+    add(new THREE.CylinderGeometry(0.1, 0.2, 0.36, 6), metal, 0.26);
+    add(new THREE.CylinderGeometry(0.36, 0.22, 0.07, 6), metal, 0.46);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.012, 6, 6), look.prop(GREEN, { glow: 1 }));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.505;
+    table.add(rim);
+    this.slots = [];
+    const key = new THREE.Group();
+    for (let i = 0; i < PIECES; i++) {
+      const piece = keyPiece(i, look.prop(GREEN, { glow: 0.06, light: [0.03, 0.05, 0.04] }));
+      key.add(piece);
+      this.slots.push(piece);
+    }
+    key.position.y = 0.98;
+    key.scale.setScalar(1.25);
+    table.add(key);
+    table.position.copy(position).add(new THREE.Vector3(0, 0, -0.45));
+    this.table = table;
+    this.keyModel = key;
+    this.group.add(table);
+    this.fillSlots();
+  }
+
+  fillSlots() {
+    this.slots?.forEach((piece, i) => {
+      const on = this.key || this.placed.has(i);
+      piece.traverse((m) => { if (m.material) m.material.uniforms.uGlow.value = on ? 0.9 : 0.06; });
+    });
+  }
+
+  raiseField() {
+    const { bane, game } = this;
+    const cells = bane.baseCells();
+    bane.shield = cells;
+    if (this.field) this.field.visible = true;
+    else {
+      const inside = (x, y) => cells.has(cellIndex(x, y));
+      const open = (x, y, ox, oy) => !inside(x, y) && bane.floorAt(x, y) && bane.edge(x !== ox, Math.max(x, ox), Math.max(y, oy)) === 0;
+      const geometry = panes(bane, inside, open, HEIGHT, 0);
+      if (!geometry) return;
+      this.field = new THREE.Mesh(geometry, look.field());
+      this.group.add(this.field);
+    }
+    this.field.material.uniforms.uPower.value = 1;
+    this.falling = false;
+    this.humming ??= game.sound.add('felt', [(this.table.position.x), 1.2, this.table.position.z]);
+  }
+
+  dropField() {
+    this.bane.shield = null;
+    this.falling = true;
+    this.game.sound.once('feltav');
+    this.game.sound.once('alarm');
+    if (this.humming) this.game.sound.remove(this.humming);
+    this.humming = null;
+    this.game.say('Kraftfeltet er borte!\nBasen er ikke trygg lenger.', 5);
+  }
+
+  // --- Nødpoden ---
+
+  makePod(position) {
+    const light = [0.45, 0.6, 0.52];
+    const pod = new THREE.Group();
+    const add = (geometry, material, x, y, z) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); pod.add(m); return m; };
+    const hull = look.prop('#93a19c', { light, shine: 1 });
+    const dark = look.prop('#2c3634', { light });
+    const body = add(new THREE.SphereGeometry(0.92, 24, 16), hull, 0, 1.15, 0);
+    body.scale.set(1, 1.18, 1);
+    for (const y of [0.55, 1.15, 1.75]) {
+      const ring = add(new THREE.TorusGeometry(Math.sqrt(Math.max(0.05, 0.86 - ((y - 1.15) / 1.18) ** 2)), 0.035, 6, 32), dark, 0, y, 0);
+      ring.rotation.x = Math.PI / 2;
+    }
+    for (const a of [0.8, 2.4, 3.9, 5.5]) add(new THREE.CylinderGeometry(0.05, 0.09, 0.7, 6), dark, Math.cos(a) * 0.75, 0.3, Math.sin(a) * 0.75);
+    this.podLight = look.prop('#ff3a2a', { glow: 1.2 });
+    const hatch = add(new THREE.TorusGeometry(0.42, 0.045, 8, 28), this.podLight, 0.86, 1.15, 0);
+    hatch.rotation.y = Math.PI / 2;
+    const window_ = add(new THREE.CircleGeometry(0.4, 28), look.prop('#07130f', { light, shine: 2 }), 0.9, 1.15, 0);
+    window_.rotation.y = Math.PI / 2;
+    pod.position.copy(position);
+    this.pod = pod;
+    this.group.add(pod);
+    this.lightPod();
+  }
+
+  lightPod() { this.podLight?.uniforms.uColour.value.set(this.core ? GREEN : '#ff3a2a'); }
+
+  // --- Skjermen på håndleddet, eller nede til venstre når man spiller uten briller ---
+
+  makePanel() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 128;
+    this.pen = canvas.getContext('2d');
+    this.screen = new THREE.CanvasTexture(canvas);
+    this.screen.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.MeshBasicMaterial({ map: this.screen, transparent: true, depthTest: false, depthWrite: false });
+    this.panel = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.065), material);
+    this.panel.renderOrder = 900;
+  }
+
+  refresh() {
+    const { pen } = this;
+    const map = this.bane?.key;
+    const text = !this.table ? '' : this.left > 0 ? clock(Math.ceil(this.left)) : '0:00';
+    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}`;
+    if (state === this.shown) return;
+    this.shown = state;
+    pen.clearRect(0, 0, 256, 128);
+    pen.fillStyle = 'rgba(4, 18, 12, .82)';
+    pen.beginPath();
+    pen.roundRect(2, 2, 252, 124, 18);
+    pen.fill();
+    pen.strokeStyle = '#2f8f5a';
+    pen.lineWidth = 3;
+    pen.stroke();
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.font = '700 54px ui-rounded, system-ui, sans-serif';
+    pen.fillStyle = this.left > 60 || this.key ? '#7dffb0' : '#ff7a5c';
+    if (this.table && !this.key) {
+      pen.fillText(text, 128, 40);
+      for (let i = 0; i < PIECES; i++) {
+        pen.beginPath();
+        pen.moveTo(56 + i * 48, 74);
+        pen.lineTo(74 + i * 48, 93);
+        pen.lineTo(56 + i * 48, 112);
+        pen.lineTo(38 + i * 48, 93);
+        pen.closePath();
+        pen.strokeStyle = '#7dffb0';
+        pen.fillStyle = this.placed.has(i) ? '#7dffb0' : 'rgba(125, 255, 176, .45)';
+        if (this.placed.has(i) || this.carried.has(i)) pen.fill();
+        pen.stroke();
+      }
+    } else {
+      pen.fillStyle = '#7dffb0';
+      pen.font = '700 38px ui-rounded, system-ui, sans-serif';
+      const lines = this.table ? ['Porten', 'er åpen'] : this.core ? ['Finn', 'nødpoden'] : map === 'bum' ? ['Finn', 'kjernen'] : ['Finn', 'porten'];
+      lines.forEach((l, i) => pen.fillText(l, 128, 42 + i * 44));
+    }
+    this.screen.needsUpdate = true;
+  }
+
+  placePanel() {
+    const { game, panel } = this;
+    panel.visible = Boolean(this.table || this.pod || this.houses.length) && !game.trip;
+    if (!panel.visible) return;
+    const grip = game.inVR ? game.hands?.().L : null;
+    if (game.inVR) {
+      panel.visible = Boolean(grip);
+      if (!grip) return;
+      panel.position.copy(grip.position);
+      panel.position.y += 0.09;
+      panel.lookAt(game.head);
+    } else {
+      panel.position.set(-0.29 * Math.min(1.3, game.camera.aspect / 1.6), -0.2, -0.5).applyMatrix4(game.camera.matrixWorld);
+      panel.quaternion.setFromRotationMatrix(game.camera.matrixWorld);
+    }
+  }
+
+  // --- Hvert bilde ---
+
+  update(delta) {
+    const { game } = this;
+    if (game.trip?.kind === 'slutt') { this.finale?.update(delta); return; }
+    if (!game.running || !this.group) return;
+    this.placePanel();
+    if (game.light) return; // lyset er pause for alt
+    this.time += delta;
+    for (const item of this.items) {
+      if (item.taken) continue;
+      item.mesh.rotation.y += delta * 1.1;
+      item.mesh.position.y = item.home.y + 0.05 * Math.sin(this.time * 1.7 + item.home.x);
+    }
+    if (this.keyModel) this.keyModel.rotation.y += delta * (this.key ? 1.6 : 0.5);
+    if (this.falling && this.field) {
+      const power = this.field.material.uniforms.uPower;
+      power.value = Math.max(0, power.value - delta / 2.2);
+      if (!power.value) { this.field.visible = false; this.falling = false; }
+    }
+    if (game.trip || game.scare) return;
+    const cx = Math.floor(game.head.x / CELL);
+    const cy = Math.floor(game.head.z / CELL);
+    this.tick(delta, cx, cy);
+    this.reach();
+    this.lookAround(cx, cy);
+    this.refresh();
+  }
+
+  // Klokka starter når du går ut av basen første gang.
+  tick(delta, cx, cy) {
+    if (!this.table || this.left <= 0) return;
+    if (!this.started) {
+      if (this.bane.sheltered(cx, cy)) return;
+      this.started = true;
+      this.game.say('5 minutter til kraftfeltet\nrundt basen forsvinner.', 4);
+    }
+    const before = this.left;
+    this.left = Math.max(0, this.left - delta);
+    if (before > 60 && this.left <= 60) {
+      this.game.say('1 minutt igjen!', 3);
+      this.game.sound.once('alarm');
+    }
+    if (!this.left) this.dropField();
+  }
+
+  // Er du nær nok til å ta noe?
+  reach() {
+    const { game } = this;
+    const hands = [...(game.grips?.() ?? [])].map((h) => h.position ?? h);
+    const near = (p, body = TOUCH, hand = GRAB) => (Math.hypot(p.x - game.head.x, p.z - game.head.z) < body && Math.abs(p.y - game.head.y) < 1.6) || hands.some((h) => h.distanceTo(p) < hand);
+    for (const item of this.items) {
+      if (item.taken || !near(item.mesh.position)) continue;
+      this.hide(item);
+      game.sound.once('bit');
+      if (item.kind === 'bit') {
+        this.carried.add(item.id);
+        const left = this.count - this.carried.size - this.placed.size;
+        game.say(left ? `Du fant en bit!\n${left} igjen.` : 'Du har alle bitene.\nSett dem sammen i basen!', 3.5);
+      } else if (item.kind === 'evne') game.gainSkill?.(item.id);
+      else {
+        this.core = true;
+        game.unlock();
+        game.say('Du har strømkjernen!\nPortalen i det lille huset er åpen.', 5);
+      }
+    }
+    if (this.table && this.carried.size && near(this.table.position.clone().setY(game.head.y), TABLE, 0.6)) this.assemble();
+    if (this.pod && near(this.pod.position.clone().setY(game.head.y), 1.7, 1.1)) this.board();
+  }
+
+  assemble() {
+    for (const i of this.carried) this.placed.add(i);
+    this.carried.clear();
+    if (this.placed.size >= this.count) {
+      this.key = true;
+      this.game.sound.once('nokkel');
+      this.game.unlock();
+      this.game.say('Nøkkelen er hel!\nPorten til romskipet er åpen.', 5);
+    } else {
+      this.game.sound.once('bit');
+      this.game.say(`Biten sitter. ${this.count - this.placed.size} igjen.`, 3);
+    }
+    this.fillSlots();
+  }
+
+  board() {
+    const { game } = this;
+    if (!this.core) {
+      if (this.time - (this.told ?? -99) > 8) game.say('Nødpoden har ikke strøm.\nDen trenger en kjerne.', 4);
+      this.told = this.time;
+      return;
+    }
+    game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
+    this.finale = new Finale(game);
+  }
+
+  // Går du inn i et prankhus, blir du spist.
+  lookAround(cx, cy) {
+    const house = this.houses.find((h) => inHouse(h, cx, cy));
+    if (!house || this.visited.has(house)) return;
+    this.visited.add(house);
+    const what = this.secrets.get(house);
+    if (what === 'prank') {
+      if (this.game.ambush) this.game.ambush(this.game.head.x, this.game.head.z);
+      else this.lose();
+    } else if (what === 'tomt') this.game.say('Her var det ingenting.\nDenne gangen.', 3);
+  }
+
+  // Spilleren døde. Bitene du bar på, og evnene, er tapt. De som alt sitter i bordet, er trygge.
+  lose() {
+    const { game } = this;
+    const dropped = this.carried.size;
+    this.carried.clear();
+    if (this.houses.length) this.core = false;
+    for (const item of this.items) if (item.kind === 'evne' || (item.kind === 'bit' && !this.key && !this.placed.has(item.id))) this.show(item);
+    game.loseSkills?.();
+    this.shuffle();
+    if (this.table && !this.key) {
+      this.left = TIME;
+      this.started = false;
+      this.raiseField();
+    }
+    this.lightPod();
+    this.refresh();
+    if (dropped) game.say(dropped > 1 ? `Du mistet ${dropped} biter.` : 'Du mistet biten.', 4);
+  }
+
+  // Hvor spent er det nå? Brukes av musikken.
+  mood() {
+    const { game } = this;
+    if (game.trip?.kind === 'slutt') return { only: 'hjem' };
+    let tension = this.table && this.started && !this.key ? 0.25 * (1 - this.left / TIME) + (this.left < 60 ? 0.35 : 0) : 0.15;
+    if (this.core && this.pod) tension = 0.6;
+    let hunted = false;
+    for (const m of game.hunters ?? (game.hunter ? [game.hunter] : [])) {
+      if (m.state === 'borte') continue;
+      if (m.state === 'jager') hunted = true;
+      tension = Math.max(tension, 1 - Math.hypot(m.x - game.head.x, m.z - game.head.z) / 16);
+    }
+    if (game.light || game.safe) return { tension: 0, hunted: false };
+    return { tension: Math.min(1, tension), hunted };
+  }
+}
+
+const inHouse = (h, x, y) => x >= h.x && y >= h.y && x < h.x + h.w && y < h.y + h.h;

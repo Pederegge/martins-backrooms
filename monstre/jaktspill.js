@@ -138,7 +138,7 @@ export class HuntGame extends Game {
   gainSkill(id) {
     const got = this.skills.earn(id);
     this.flat('evne', 0.7);
-    this.say?.(got ? `${SKILLS[got].name}! ${SKILLS[got].about}` : 'Alle evnene er klare igjen!', 5);
+    this.say?.(got ? `${SKILLS[got].name}!\n${SKILLS[got].about}` : 'Alle evnene er\nklare igjen!', 5);
     return got;
   }
 
@@ -159,6 +159,9 @@ export class HuntGame extends Game {
     if (id === 'frys') for (const m of this.monsters) m.hunter.stun = Math.max(m.hunter.stun, SKILLS.frys.time);
     if (id === 'usynlig') for (const m of this.monsters) { m.hunter.state = m.hunter.state === 'borte' ? 'borte' : 'lusker'; m.hunter.goal = null; }
   }
+
+  // Hendene i VR, til å plukke opp ting med.
+  grips() { return Object.values(this.hands()); }
 
   // En lyd midt i hodet, uten retning.
   flat(name, volume) { this.monsters[0]?.voice.flat(name, volume); }
@@ -285,7 +288,7 @@ export class HuntGame extends Game {
         m.hunter.stun = 6;
         m.shaking = true;
         m.voice.once('sjokk', 1);
-        this.say?.('Det fikk støt! Kom deg vekk!', 2.5);
+        this.say?.('Det fikk støt!\nKom deg vekk!', 2.5);
         continue;
       }
       this.startScare(m);
@@ -361,20 +364,20 @@ export class HuntGame extends Game {
     }
   }
 
-  // Skiltet med evnen din. I VR sitter det på venstre håndledd, og på skjermen nede til venstre.
+  // Skiltet med evnen din. I VR sitter det på høyre håndledd, og på skjermen nede til høyre. Klokka sitter på den andre siden.
   showPanel(hands) {
     const { panel } = this.skills;
     if (this.scare || this.trip || !this.skills.owned.size) { panel.visible = false; return; }
     if (this.inVR) {
-      if (!hands.L) { panel.visible = false; return; }
+      if (!hands.R) { panel.visible = false; return; }
       panel.scale.setScalar(1);
-      panel.position.copy(hands.L.position).addScaledVector(hands.L.direction, -0.06);
+      panel.position.copy(hands.R.position).addScaledVector(hands.R.direction, -0.06);
       panel.position.y += 0.07;
       panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
     } else {
       panel.scale.setScalar(4);
       const high = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-      panel.position.set(0.36 - high * this.camera.aspect, 0.17 - high, -1).applyMatrix4(this.camera.matrixWorld);
+      panel.position.set(high * this.camera.aspect - 0.36, 0.17 - high, -1).applyMatrix4(this.camera.matrixWorld);
       panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
     }
   }

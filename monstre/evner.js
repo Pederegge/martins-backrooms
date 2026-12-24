@@ -3,13 +3,13 @@ import * as THREE from 'three';
 
 // time er hvor lenge evnen virker, og rest er hvor lenge den må hvile etterpå, i sekunder.
 export const SKILLS = {
-  fart: { name: 'Superfart', about: 'Du drar deg mye fortere fram i 15 sekunder.', time: 15, rest: 40 },
-  sjokk: { name: 'Sjokkskinn', about: 'Biter et monster deg, får det støt, og du slipper unna.', passive: true, time: 0, rest: 75 },
-  armer: { name: 'Kjempearmer', about: 'Armene blir store. Slå til et monster, så flyr det bakover.', time: 15, rest: 45 },
+  fart: { name: 'Superfart', about: 'Du er mye raskere i 15 sekunder.', time: 15, rest: 40 },
+  sjokk: { name: 'Sjokkskinn', about: 'Biter et monster deg, får det støt.', passive: true, time: 0, rest: 75 },
+  armer: { name: 'Kjempearmer', about: 'Slå monstrene, så flyr de bakover.', time: 15, rest: 45 },
   usynlig: { name: 'Usynlig', about: 'Monstrene ser deg ikke i 8 sekunder.', time: 8, rest: 45 },
-  brol: { name: 'Kjempebrøl', about: 'Alle monstre i nærheten blir redde og stikker.', time: 1, rest: 50 },
-  frys: { name: 'Tidsfrys', about: 'Alle monstre står bom stille i 6 sekunder.', time: 6, rest: 60 },
-  radar: { name: 'Romvesensyn', about: 'Du ser monstrene gjennom veggene i 12 sekunder.', time: 12, rest: 35 },
+  brol: { name: 'Kjempebrøl', about: 'Monstre i nærheten blir redde.', time: 1, rest: 50 },
+  frys: { name: 'Tidsfrys', about: 'Monstrene fryser i 6 sekunder.', time: 6, rest: 60 },
+  radar: { name: 'Romvesensyn', about: 'Du ser monstrene gjennom vegger.', time: 12, rest: 35 },
 };
 
 export class Skills {

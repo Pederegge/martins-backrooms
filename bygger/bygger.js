@@ -29,7 +29,7 @@ const kart = new Kart($('map'));
 const NEED_FLOOR = 'Her er det ikke noe gulv. Lag gulv først.';
 const TOOLS = [
   { title: 'Rom og ganger' },
-  ...STYLES.map((s, i) => s && { id: `gulv${i}`, name: s.name, swatch: s.colour, style: i, hint: 'Dra for å lage et rom. En lang, smal stripe blir en gang.' }).filter(Boolean),
+  ...STYLES.map((s, i) => s && !s.special && { id: `gulv${i}`, name: s.name, swatch: s.colour, style: i, hint: 'Dra for å lage et rom. En lang, smal stripe blir en gang.' }).filter(Boolean),
   { id: 'vann', name: 'Vann', fill: 1, tint: '#3d9cc4', hint: 'Dra over gulvet for å fylle det med vann.' },
   { id: 'dypt', name: 'Dypt', fill: 2, tint: '#1c4f9c', hint: 'Dypt vann. Her må du svømme.' },
   { id: 'hull', name: 'Hull', fill: 3, tint: '#000', hint: 'Et dypt hull i gulvet. Faller du ned, dør du og begynner på start.' },
@@ -44,6 +44,10 @@ const TOOLS = [
   { id: 'musikk', name: 'Musikk', thing: { music: 'radio' }, hint: 'Klikk der musikken skal komme fra. Den blir høyere når du går nærmere.' },
   { id: 'portal', name: 'Portal', thing: { colour: 'lilla', turn: 0 }, hint: 'Sett ut to portaler med samme farge. Går du inn i den ene, kommer du ut av den andre.' },
   { id: 'monster', name: 'Monster', thing: {}, hint: 'Et sted der monsteret kan dukke opp. Sett ut flere, så vet du aldri hvor det er. Uten noen er rommet uten monster.' },
+  { id: 'oyne', name: 'Øyne', thing: {}, hint: 'Et hull i taket der det ligger øyne som følger med på deg.' },
+  { id: 'base', name: 'Base', thing: {}, hint: 'Den trygge basen med kraftfelt og bordet der nøkkelen settes sammen. Du trenger bare én.' },
+  { id: 'bit', name: 'Nøkkelbit', thing: {}, hint: 'En bit av nøkkelen. Når alle bitene er satt sammen i basen, åpner den låste portalen seg.' },
+  { id: 'evne', name: 'Evne', thing: {}, hint: 'Noe som gir deg en evne. Legg den gjerne i et hemmelig rom.' },
   { id: 'start', name: 'Start', thing: { turn: 0 }, hint: 'Klikk der spilleren skal begynne.' },
   { title: 'Endre' },
   { id: 'flytt', name: 'Flytt', hint: 'Dra en ting dit du vil ha den. Klikk på den for å endre den.' },
@@ -340,7 +344,8 @@ function drawSelected() {
   }
   if (t.type === 'portal') {
     parts.push(field('Farge', choices(LAMP_COLOURS, t.colour, (v) => set('colour', v))));
-    if (!t.to && !bane.portalFrom(t)) parts.push(make('p', { textContent: 'Den trenger en portal til med samme farge.' }));
+    if (t.to) parts.push(make('p', { textContent: 'Den fører til neste kart, og åpner seg når nøkkelen er satt sammen.' }));
+    else if (!bane.portalFrom(t)) parts.push(make('p', { textContent: 'Den trenger en portal til med samme farge.' }));
   }
   if (t.type === 'lyd') parts.push(field('Hvilken lyd?', choices(SOUNDS, t.sound, (v) => { set('sound', v); listen(v); })));
   if (t.type === 'musikk') parts.push(field('Hvilken musikk?', choices(MUSIC, t.music, (v) => { set('music', v); listen(`musikk-${v}`); })));
@@ -398,6 +403,7 @@ async function enter() {
       game = new HuntGame($('view'));
       game.onLock = (locked) => { $('pause').hidden = locked || !game.running; };
       game.onLight = (on) => { $('safe').hidden = !on; };
+      game.onEnd = leave;
     }
     await game.open(bane);
     game.lock();
@@ -525,6 +531,7 @@ kart.resize();
 refresh();
 // Kartet fra arket legges inn blant rommene første gang. De andre rommene er fortsatt under «Mine rom».
 martinsKart().then((room) => {
-  const added = store.addOnce('martins-kart', room);
+  room.name = 'Martins kart med nøkkelen';
+  const added = store.addOnce('martins-kart-2', room);
   if (added) load(added);
 }).catch(noMap);
