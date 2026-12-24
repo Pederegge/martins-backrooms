@@ -220,7 +220,7 @@ export class Titan {
     for (let i = 0; i < 20; i++) {
       const [a, r] = [Math.random() * 6.28, mix(least, most, Math.random())];
       at = { x: THREE.MathUtils.clamp(near.x + Math.sin(a) * r, area.x0, area.x1), z: THREE.MathUtils.clamp(near.z + Math.cos(a) * r, area.z0, area.z1) };
-      if (this.bane.isInside(at.x, at.z) && flat(at, near) >= least * 0.8) break;
+      if (this.bane.street(at.x, at.z) && flat(at, near) >= least * 0.8) break;
     }
     return at;
   }
@@ -267,7 +267,7 @@ export class Titan {
     for (const [turn, part] of [[0, 1], [0.35, 1], [-0.35, 1], [0, 0.6], [0.8, 0.8], [-0.8, 0.8]]) {
       const [x, z] = [stand.x + Math.sin(way_ + turn) * long * part + Math.cos(way_) * s, stand.z + Math.cos(way_ + turn) * long * part - Math.sin(way_) * s];
       to ??= new THREE.Vector3(x, 0, z);
-      if (bane.isInside(x, z)) { to.set(x, 0, z); break; }
+      if (bane.street(x, z)) { to.set(x, 0, z); break; }
     }
     // Murene er for høye til at den kommer over.
     to.x = THREE.MathUtils.clamp(to.x, area.x0, area.x1);
