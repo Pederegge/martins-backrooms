@@ -2,7 +2,8 @@
 // nøkkelen vris, spakene skyves fram, knappene trykkes, og til slutt den store.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { canvasTexture, shader } from './kosmos.js';
+import { canvasTexture } from './kosmos.js';
+import { baked, LIT, loadBaked } from './metall.js';
 
 const REACH = 0.2;       // så nær må hånden være for å få tak. Her har man det travelt
 const LOOSE = 0.34;      // og så langt unna før den slipper
@@ -12,51 +13,37 @@ const SLOW = 1.3;        // holder du bare i den så lenge, går den rundt av se
 const [BACK, AHEAD] = [0.65, -0.75]; // spaken heller mot deg, og så fram
 export const WINDOW = { width: 1.6, height: 0.8, at: [0, 0.2, -1.2] };
 
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+export const loadCockpit = (renderer) => loadBaked('cockpit', renderer, true);
+
+const FLAT_VERTEX = /* glsl */`
+  uniform mat4 uCab; varying vec2 vUv; varying vec3 vP, vV;
+  void main() {
+    vUv = uv;
+    vP = (uCab * modelMatrix * vec4(position, 1.0)).xyz;
+    vV = (uCab * vec4(cameraPosition, 1.0)).xyz - vP;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }`;
 const { clamp, lerp: mix, smoothstep: smooth } = THREE.MathUtils;
 
-// Malt metall med riper og plater, opplyst av skjermene, alarmen og det som er utenfor.
-function metal(colour, shared, { shine = 0.5, worn = 1 } = {}) {
-  return new THREE.ShaderMaterial({
-    uniforms: { ...look.shared, ...shared, uColour: { value: new THREE.Color(colour) }, uShine: { value: shine }, uWorn: { value: worn } },
-    vertexShader: /* glsl */`
-      uniform mat4 uCab; varying vec3 vP, vN, vV;
-      void main() {
-        vec4 w = modelMatrix * vec4(position, 1.0);
-        vP = (uCab * w).xyz;
-        vN = mat3(uCab) * mat3(modelMatrix) * normal;
-        vV = (uCab * vec4(cameraPosition, 1.0)).xyz - vP;
-        gl_Position = projectionMatrix * viewMatrix * w;
-      }`,
-    fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform vec3 uColour, uOutside; uniform float uShine, uWorn, uPower, uAlarm, uDim;
-      varying vec3 vP, vN, vV;
-      vec3 lamp(vec3 at, vec3 colour, vec3 n, vec3 v, float size) {
-        vec3 to = at - vP; float d2 = dot(to, to); vec3 l = to / sqrt(d2);
-        return colour * (max(dot(n, l) * 0.8 + 0.2, 0.0) + uShine * 1.6 * pow(max(dot(reflect(-l, n), v), 0.0), 22.0)) / (1.0 + d2 * size);
-      }
-      void main() {
-        vec3 n = normalize(vN), v = normalize(vV);
-        if (dot(n, v) < 0.0) n = -n;
-        vec3 a = abs(n);
-        vec2 q = a.y > a.x && a.y > a.z ? vP.xz : a.x > a.z ? vP.zy : vP.xy;
-        float grime = texture2D(uNoise, q * 0.9).r, fine = texture2D(uNoise, q * vec2(1.4, 9.0)).g;
-        vec2 cell = abs(fract(q * 3.1 + 0.25) - 0.5);
-        float seam = smoothstep(0.012, 0.004, 0.5 - max(cell.x, cell.y));
-        float bolt = smoothstep(0.03, 0.018, length(abs(cell - 0.44)));
-        vec3 c = uColour * (0.55 + 0.75 * grime) * mix(1.0, 0.8 + 0.4 * fine, uWorn);
-        c = mix(c, vec3(0.42, 0.43, 0.43), uWorn * smoothstep(0.72, 0.8, texture2D(uNoise, q * vec2(3.0, 17.0)).b * 0.6 + grime * 0.45) * 0.28);
-        c *= 1.0 - 0.6 * seam * uWorn; c += bolt * 0.05 * uWorn;
-        vec3 l = vec3(0.05, 0.06, 0.07) + uOutside * max(0.25 + 0.75 * dot(n, normalize(vec3(0.0, 0.35, -1.0))), 0.0);
-        l += lamp(vec3(0.0, -0.18, -0.55), vec3(0.22, 0.62, 0.5) * uPower, n, v, 3.0);
-        l += lamp(vec3(0.0, 0.66, -0.35), vec3(0.75, 0.78, 0.7) * uPower * 0.85, n, v, 2.2);
-        l += lamp(vec3(-0.7, 0.6, 0.1), vec3(1.5, 0.08, 0.04) * uAlarm, n, v, 1.4) + lamp(vec3(0.7, 0.6, 0.1), vec3(1.5, 0.08, 0.04) * uAlarm, n, v, 1.4);
-        c *= l * uDim * 1.5;
-        gl_FragColor = vec4(c / (1.0 + 0.25 * c), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
+// Lyset i cockpiten: skjermene, en lampe i taket, varsellampene og det som er utenfor ruta.
+const LIGHTS = /* glsl */`
+  uniform vec3 uOutside; uniform float uPower, uAlarm, uDim;
+  vec3 light(vec3 at, vec3 n, vec3 v, vec3 base, vec3 f0, float rough) {
+    vec3 c = base * (vec3(0.05, 0.055, 0.06) * (0.75 + 0.25 * n.y));
+    // Ruta er en stor, myk lampe.
+    vec3 to = vec3(clamp(at.x, -0.7, 0.7), clamp(at.y, -0.1, 0.5), -1.25) - at;
+    c += spill(to, uOutside * 2.4, 0.5, n, v, base, f0, max(rough, 0.45));
+    c += spill(vec3(0.0, -0.3, -0.62) - at, vec3(0.2, 0.36, 0.3) * uPower * (0.5 + 0.5 * step(at.z, -0.5)), 4.0, n, v, base, f0, max(rough, 0.4));
+    c += spill(vec3(0.0, 0.74, -0.42) - at, vec3(1.9, 1.75, 1.45) * (0.1 + 0.9 * uPower), 1.5, n, v, base, f0, rough);
+    c += spill(vec3(0.0, 0.7, 0.45) - at, vec3(0.62, 0.72, 0.8) * (0.25 + 0.75 * uPower), 1.6, n, v, base, f0, rough);
+    c += spill(vec3(-0.72, 0.6, 0.1) - at, vec3(3.0, 0.16, 0.07) * uAlarm, 1.3, n, v, base, f0, rough);
+    c += spill(vec3(0.72, 0.6, 0.1) - at, vec3(3.0, 0.16, 0.07) * uAlarm, 1.3, n, v, base, f0, rough);
+    // Blankt metall speiler et mørkt rom med ruta foran og lys oppe.
+    vec3 r = reflect(-v, n);
+    float front = smoothstep(0.45, 0.95, -r.z) * smoothstep(-0.5, 0.1, r.y), above = smoothstep(0.6, 0.95, r.y);
+    c += f0 * (1.0 - 0.75 * rough) * (0.05 + uOutside * 2.2 * front + vec3(0.8, 0.76, 0.66) * above * (0.1 + 0.6 * uPower) + vec3(0.7, 0.03, 0.01) * uAlarm * smoothstep(0.2, 0.8, abs(r.x)));
+    return c * uDim * 1.35;
+  }`;
 
 // Lamper og lysende deler. uGlow er hvor sterkt de lyser.
 const glowing = (colour, glow = 0.2) => new THREE.ShaderMaterial({
@@ -89,6 +76,7 @@ export class Cockpit {
     this.panel();
     this.controls();
     this.pointer();
+    this.furnish().catch((error) => console.error(error));
   }
 
   mesh(geometry, material, place = [0, 0, 0], turn = [0, 0, 0], parent = this.root) {
@@ -99,79 +87,77 @@ export class Cockpit {
     return m;
   }
 
-  // Alt som står stille, samles til én form for hver farge.
+  // Formene og bildene er laget i Blender. De er som regel lastet lenge før du setter deg i poden.
+  async furnish() {
+    const { parts, maps, text } = await loadCockpit(this.game.renderer);
+    if (this.gone) return;
+    const metal = (more) => baked(maps, { ...this.uniforms, ...more }, LIGHTS, { frame: true });
+    this.body = metal();
+    const add = (name, material, parent = this.root) => { const m = new THREE.Mesh(parts[name].geometry, material); parent.add(m); return m; };
+    for (const name of ['skall', 'utenpaa']) add(name, this.body);
+    this.doors.forEach((d, i) => add(i ? 'luke-h' : 'luke-v', this.body, d));
+    for (const c of this.list) {
+      c.look = metal({ ...c.light.uniforms, uTint: { value: c.kind === 'button' && c.name !== 'red' ? 1 : 0 } });
+      add(c.part, c.look, c.body);
+    }
+    add('skilt', new THREE.ShaderMaterial({
+      uniforms: { ...this.uniforms, uSigns: { value: text } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      vertexShader: FLAT_VERTEX,
+      fragmentShader: /* glsl */`
+        uniform sampler2D uSigns; varying vec2 vUv; varying vec3 vP, vV;
+        ${LIT}
+        ${LIGHTS}
+        void main() {
+          vec4 sign = texture2D(uSigns, vUv);
+          if (sign.a < 0.02) discard;
+          vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));
+          vec3 c = light(vP, n, normalize(vV), sign.rgb * 0.8, vec3(0.03), 0.6) + sign.rgb * uPower * uDim * 0.3; // skriften er lyst opp bakfra
+          gl_FragColor = vec4(c / (1.0 + 0.22 * c), sign.a);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    // Varsellysene. u er fargen og v er når hvert av dem blinker. De fleste står stille.
+    add('lamper', new THREE.ShaderMaterial({
+      uniforms: { ...look.shared, ...this.uniforms }, vertexShader: FLAT_VERTEX,
+      fragmentShader: /* glsl */`
+        uniform float uTime; varying vec2 vUv; varying vec3 vP, vV;
+        ${LIT}
+        ${LIGHTS}
+        void main() {
+          vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));
+          float k = floor(vUv.x * 8.0), p = fract(vUv.y * 0.999), wild = uAlarm * step(0.4, p);
+          vec3 tint = k < 0.5 ? vec3(0.8, 0.09, 0.03) : k < 1.5 ? vec3(0.95, 0.46, 0.1) : k < 2.5 ? vec3(0.66, 0.74, 0.72) : vec3(0.22, 0.55, 0.26);
+          float on = step(0.45, fract(p * 7.3)), slow = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(uTime * (1.2 + 2.0 * p) + p * 40.0));
+          if (fract(p * 13.7) < 0.22) on = slow;
+          if (k < 1.5) on = max(on * 0.4, wild);
+          vec3 c = light(vP, n, normalize(vV), tint * 0.16 + 0.015, vec3(0.05), 0.25) + tint * on * uPower * uDim * 0.85;
+          gl_FragColor = vec4(c / (1.0 + 0.22 * c), 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    const dials = Object.entries(parts).filter(([name]) => name.startsWith('viser'));
+    const needle = new THREE.Shape([[-0.035, -0.2], [0.035, -0.2], [0.012, 0.78], [-0.012, 0.78]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const needles = new THREE.InstancedMesh(look.join([new THREE.ShapeGeometry(needle), new THREE.CircleGeometry(0.1, 14).translate(0, 0, 0.02)]), new THREE.ShaderMaterial({
+      uniforms: { ...look.shared, ...this.uniforms },
+      vertexShader: /* glsl */`
+        uniform float uTime, uPower, uAlarm;
+        void main() {
+          float i = float(gl_InstanceID);
+          float a = 2.356 - uPower * (1.6 + 1.1 * fract(i * 0.37)) - uAlarm * 0.35 * fract(i * 0.71) - 0.03 * sin(uTime * (3.0 + i)) - 0.05 * sin(uTime * 0.7 + i * 2.0) * uPower;
+          float c = cos(a), s = sin(a);
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(mat2(c, s, -s, c) * position.xy, position.z, 1.0);
+        }`,
+      fragmentShader: 'uniform float uPower, uDim; void main() { gl_FragColor = vec4(vec3(0.75, 0.3, 0.1) * (0.12 + 0.7 * uPower) * uDim, 1.0);\n#include <colorspace_fragment>\n}',
+    }), dials.length);
+    dials.forEach(([, o], i) => needles.setMatrixAt(i, o.matrix));
+    needles.frustumCulled = false;
+    this.root.add(needles);
+  }
+
   shell() {
-    const paint = (colour, more) => metal(colour, this.uniforms, more);
-    const looks = this.looks = { frame: paint('#7f8a8d', { shine: 1 }), dark: paint('#2a3034', { shine: 0.4 }), white: paint('#c4c7c0', { shine: 0.7 }), red: paint('#a2301f', { shine: 0.6 }), seat: paint('#4b3426', { shine: 0.25, worn: 0.3 }), rubber: paint('#111315', { shine: 0.5, worn: 0 }) };
-    for (const m of Object.values(looks)) m.side = THREE.DoubleSide;
-    const lists = Object.fromEntries(Object.keys(looks).map((k) => [k, []]));
-    const spot = new THREE.Object3D();
-    const put = (kind, geometry, place, turn = [0, 0, 0]) => {
-      spot.position.set(...place);
-      spot.rotation.set(...turn);
-      spot.updateMatrix();
-      lists[kind].push(geometry.applyMatrix4(spot.matrix));
-    };
-    const box = (kind, w, h, d, place, turn) => put(kind, new THREE.BoxGeometry(w, h, d), place, turn);
-    const pipe = (kind, r, points) => put(kind, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 24, r, 7), [0, 0, 0]);
-    const { width, height, at: [, wy, wz] } = WINDOW;
-    // Frontruta sitter i en tykk ramme. Rundt den er det tett, så ingenting stikker fram.
-    for (const s of [-1, 1]) {
-      box('frame', 0.11, height + 0.2, 0.16, [s * (width / 2 + 0.05), wy, wz + 0.04]);
-      box('rubber', 0.025, height, 0.05, [s * (width / 2 - 0.012), wy, wz + 0.03]);
-      box('dark', 0.34, height + 0.5, 0.05, [s * (width / 2 + 0.24), wy, wz + 0.02], [0, s * -0.5, 0]);
-    }
-    for (const s of [-1, 1]) {
-      box('frame', width + 0.2, 0.11, 0.16, [0, wy + s * (height / 2 + 0.05), wz + 0.04]);
-      box('rubber', width, 0.025, 0.05, [0, wy + s * (height / 2 - 0.012), wz + 0.03]);
-    }
-    for (let i = 0; i < 9; i++) for (const s of [-1, 1]) put('dark', new THREE.CylinderGeometry(0.014, 0.014, 0.02, 6), [(i - 4) * 0.2, wy + s * (height / 2 + 0.05), wz + 0.125], [Math.PI / 2, 0, 0]);
-    // Taket har et langt vindu, og sidene har ett hver.
-    for (const s of [-1, 1]) {
-      box('dark', 0.55, 0.05, 2.1, [s * 0.72, 0.76, -0.2], [0, 0, s * -0.32]);
-      box('frame', 0.06, 0.07, 2.1, [s * 0.46, 0.835, -0.2]);
-      box('frame', 0.07, 0.13, 2.1, [s * 0.97, 0.62, -0.2]);
-      box('frame', 0.09, 0.1, 2.1, [s * 0.99, -0.12, -0.2]);
-      for (const z of [-0.98, -0.02, 0.8]) box('frame', 0.09, 0.78, 0.1, [s * 0.98, 0.25, z]);
-      box('dark', 0.07, 0.95, 2.1, [s * 1.0, -0.62, -0.2]);
-      box('red', 0.012, 0.035, 2.0, [s * 0.94, -0.12, -0.2]);
-      // Sidekonsollene med rør og ledninger under.
-      box('white', 0.3, 0.05, 1.15, [s * 0.76, -0.46, -0.28]);
-      box('dark', 0.26, 0.5, 1.1, [s * 0.78, -0.73, -0.28]);
-      box('red', 0.02, 0.055, 1.15, [s * 0.605, -0.46, -0.28]);
-      pipe('rubber', 0.018, [[s * 0.92, -0.2, 0.75], [s * 0.93, 0.1, 0.72], [s * 0.86, 0.5, 0.68], [s * 0.55, 0.76, 0.5], [s * 0.4, 0.78, -0.6]]);
-      pipe('red', 0.012, [[s * 0.92, -0.3, 0.6], [s * 0.9, 0.2, 0.74], [s * 0.8, 0.6, 0.6], [s * 0.5, 0.79, 0.2], [s * 0.43, 0.8, -0.9]]);
-      box('seat', 0.09, 0.34, 0.1, [s * 0.3, -0.3, 0.42]);
-      // Vingene utenfor, med motorer ytterst.
-      for (const u of [-1, 1]) {
-        box('white', 3.2, 0.06, 0.9, [s * 2.7, u * 0.55 - 0.1, 0.9], [0, 0, s * u * 0.32]);
-        box('red', 0.5, 0.07, 0.92, [s * 3.6, u * 0.86 - 0.1, 0.9], [0, 0, s * u * 0.32]);
-        put('frame', new THREE.CylinderGeometry(0.05, 0.07, 2.2, 10), [s * 4.2, u * 1.05 - 0.1, 0.1], [Math.PI / 2, 0, 0]);
-      }
-    }
-    for (const z of [-0.98, -0.3, 0.4]) box('frame', 1.0, 0.05, 0.07, [0, 0.845, z]);
-    box('dark', 2.1, 0.06, 2.2, [0, -1.08, -0.15]);
-    box('seat', 0.56, 0.78, 0.14, [0, -0.5, 0.46], [-0.15, 0, 0]);
-    box('seat', 0.56, 0.1, 0.5, [0, -0.72, 0.2]);
-    // Dashbordet med en skygge over instrumentene.
-    box('dark', 1.86, 0.05, 0.3, [0, -0.235, -1.0], [0.08, 0, 0]);
-    box('dark', 1.86, 0.42, 0.05, [0, -0.41, -0.93], [-0.38, 0, 0]);
-    box('white', 1.2, 0.05, 0.3, [0, -0.58, -0.7], [0.32, 0, 0]);
-    box('dark', 1.2, 0.5, 0.06, [0, -0.84, -0.78]);
-    box('frame', 0.56, 0.31, 0.03, [0, -0.38, -0.905], [-0.38, 0, 0]);
-    // Snuta foran ruta.
-    put('white', new THREE.CylinderGeometry(0.16, 0.62, 3.4, 8).scale(1, 1, 0.5), [0, -0.72, -3.0], [-Math.PI / 2, 0, 0]);
-    box('red', 0.14, 0.02, 2.5, [0, -0.45, -2.5], [-0.075, 0, 0]);
-    // Rammen rundt luka bak.
-    for (const s of [-1, 1]) box('frame', 0.12, 2.0, 0.16, [s * 0.96, -0.12, 0.9]);
-    for (const y of [0.86, -1.08]) box('frame', 2.04, 0.12, 0.16, [0, y, 0.9]);
-    for (const [kind, list] of Object.entries(lists)) this.root.add(new THREE.Mesh(look.join(list), looks[kind]));
     // Luka er to halvdeler som smeller sammen.
     this.doors = [-1, 1].map((s) => {
       const g = new THREE.Group();
-      this.mesh(new THREE.BoxGeometry(0.93, 1.9, 0.09), looks.dark, [0, 0, 0], [0, 0, 0], g);
-      this.mesh(new THREE.BoxGeometry(0.05, 1.9, 0.12), looks.red, [s * -0.44, 0, 0], [0, 0, 0], g);
-      for (const y of [-0.55, 0, 0.55]) this.mesh(new THREE.BoxGeometry(0.7, 0.08, 0.14), looks.frame, [0, y, 0], [0, 0, 0], g);
       g.position.set(s * 0.46, -0.11, 0.9);
       g.userData.side = s;
       this.root.add(g);
@@ -180,85 +166,52 @@ export class Cockpit {
     this.window = new THREE.Group();
     this.window.position.set(...WINDOW.at);
     this.root.add(this.window);
-    this.jets = glowing('#6fb8ff', 0.1);
-    for (const s of [-1, 1]) for (const u of [-1, 1]) this.mesh(new THREE.SphereGeometry(0.07, 10, 8), this.jets, [s * 4.2, u * 1.05 - 0.1, -1.0]);
-    // Varsellampene som går rundt.
+    this.jets = glowing('#8fb4d8', 0.1);
+    for (const s of [-1, 1]) this.mesh(new THREE.CircleGeometry(0.17, 20), this.jets, [s * 2.6, -0.4, 0.86]);
+    // Varsellampene i taket.
     this.beacon = glowing('#ff2a18', 0);
-    for (const s of [-1, 1]) this.mesh(new THREE.SphereGeometry(0.045, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), this.beacon, [s * 0.72, 0.7, 0.1], [Math.PI, 0, s * 0.32]);
+    for (const s of [-1, 1]) this.mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.05, 14), this.beacon, [s * 0.7, 0.68, 0.24], [0, 0, s * -0.32]);
   }
 
-  // Skjermene og de små lampene.
+  // Skjermen er et gammelt bilderør med linjer, og glass som speiler litt.
   panel() {
     this.screen = canvasTexture(768, 400);
-    this.screenLook = new THREE.MeshBasicMaterial({ map: this.screen.map, color: 0x333333 });
-    this.mesh(new THREE.PlaneGeometry(0.5, 0.26), this.screenLook, [0, -0.373, -0.886], [-0.38, 0, 0]);
-    this.dials = shader({ uOn: this.uniforms.uPower, uAlarm: this.uniforms.uAlarm }, `uniform float uOn, uAlarm;
-      void main() {
-        vec2 p = vUv * 2.0 - 1.0;
-        float r = length(p), a = atan(p.y, p.x);
-        float tick = smoothstep(0.7, 0.72, r) * smoothstep(0.9, 0.88, r) * step(0.75, fract(a * 6.366 * 0.8));
-        float want = -0.9 + 0.35 * sin(uTime * 1.7) + 0.2 * sin(uTime * 5.3) + uOn * 2.4;
-        float needle = smoothstep(0.035, 0.012, abs(sin(a - 2.4 + want)) * r) * step(0.0, cos(a - 2.4 + want)) * step(r, 0.78);
-        vec3 c = vec3(0.012, 0.02, 0.02) + mix(vec3(0.3, 1.0, 0.75), vec3(1.0, 0.25, 0.1), uAlarm * 0.8) * tick * (0.15 + uOn) + vec3(1.0, 0.45, 0.15) * needle * (0.2 + uOn);
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`);
-    for (const [x, y, r] of [[-0.4, -0.35, 0.075], [-0.58, -0.36, 0.06], [-0.74, -0.35, 0.075], [0.62, -0.35, 0.075], [0.8, -0.36, 0.06]]) {
-      const z = -0.925 - (y + 0.41) * -0.4 + 0.03;
-      this.mesh(new THREE.CircleGeometry(r, 28), this.dials, [x, y, z], [-0.38, 0, 0]);
-      this.mesh(new THREE.TorusGeometry(r, 0.009, 6, 28), this.looks.frame, [x, y, z], [-0.38, 0, 0]);
-    }
-    this.pilots = ['#ffb02e', '#3affa0', '#ff3a28', '#39a8ff'].map((c) => glowing(c, 0));
-    const nubs = this.pilots.map(() => []);
-    const spot = new THREE.Object3D();
-    for (let i = 0; i < 84; i++) {
-      const s = i % 2 ? 1 : -1;
-      const row = Math.floor(i / 2);
-      spot.position.set(s * (0.66 + 0.045 * (row % 5)), -0.43, 0.22 - Math.floor(row / 5) * 0.055);
-      if (Math.abs(spot.position.z + 0.42) < 0.17) continue; // der spakene står
-      spot.updateMatrix();
-      nubs[Math.floor(roll(i + 3) * 4)].push(new THREE.BoxGeometry(0.02, 0.016, 0.016).applyMatrix4(spot.matrix));
-    }
-    nubs.forEach((list, i) => this.root.add(new THREE.Mesh(look.join(list), this.pilots[i])));
+    this.screenLook = new THREE.ShaderMaterial({
+      uniforms: { ...look.shared, uMap: { value: this.screen.map }, uOn: { value: 0.2 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */`uniform sampler2D uMap; uniform float uTime, uOn; varying vec2 vUv;
+        void main() {
+          vec2 p = vUv * 2.0 - 1.0;
+          vec2 at = 0.5 + 0.5 * p * (1.0 + 0.03 * dot(p, p));
+          vec3 c = texture2D(uMap, at).rgb, soft = texture2D(uMap, at, 3.5).rgb;
+          float lines = 0.8 + 0.2 * sin(at.y * 420.0), roll = 1.0 + 0.05 * smoothstep(0.1, 0.0, abs(fract(at.y + uTime * 0.12) - 0.5));
+          float edge = smoothstep(1.06, 0.9, max(abs(p.x), abs(p.y))) * (1.0 - 0.35 * dot(p, p) * 0.5);
+          vec3 glass = vec3(0.022, 0.026, 0.026) * smoothstep(-0.5, 1.0, p.y + 0.4 * p.x);
+          gl_FragColor = vec4((c * lines * roll + soft * 0.45) * edge * uOn + glass, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.mesh(new THREE.PlaneGeometry(0.515, 0.265), this.screenLook, [0, -0.373, -0.886], [-0.38, 0, 0]);
   }
 
   controls() {
-    const { looks } = this;
     const list = this.list = [];
+    // Hver del har sin egen glød. Formene kommer fra Blender og henges på body.
+    const light = (colour) => ({ uniforms: { uColour: { value: new THREE.Color(colour) }, uGlow: { value: 0.2 } } });
+    const group = (parent, place, tilt = 0) => { const g = new THREE.Group(); g.position.set(...place); g.rotation.x = tilt; parent.add(g); return g; };
     // Nøkkelen står i låsen til høyre for skjermen, stor nok til å gripe.
-    {
-      const g = new THREE.Group();
-      g.position.set(0.4, -0.37, -0.8);
-      g.rotation.x = -0.38;
-      const light = glowing('#ffc83a', 0.5);
-      this.mesh(new THREE.CylinderGeometry(0.062, 0.07, 0.05, 24).rotateX(Math.PI / 2), looks.frame, [0, 0, -0.04], [0, 0, 0], g);
-      const turning = new THREE.Group();
-      this.mesh(new THREE.BoxGeometry(0.022, 0.03, 0.1), looks.frame, [0, 0, 0.02], [0, 0, 0], turning);
-      this.mesh(new THREE.TorusGeometry(0.042, 0.014, 8, 22), light, [0, 0, 0.1], [0, Math.PI / 2, 0], turning);
-      this.mesh(new THREE.BoxGeometry(0.014, 0.05, 0.05), light, [0, 0, 0.1], [0, 0, 0], turning);
-      g.add(turning);
-      this.root.add(g);
-      list.push({ kind: 'key', light, turning, spot: turning.children[1], value: 0, words: ['TURN', 'THE KEY'] });
-    }
-    // To tykke spaker, én på hver side.
+    const turning = group(group(this.root, [0.4, -0.37, -0.8], -0.38), [0, 0, 0]);
+    list.push({ kind: 'key', part: 'nokkel', light: light('#ff9a3a'), body: turning, turning, spot: group(turning, [0, 0, 0.09]), value: 0, words: ['TURN', 'THE KEY'] });
+    // To spaker, én på hver side.
     for (const s of [-1, 1]) {
-      const pivot = new THREE.Group();
-      pivot.position.set(s * 0.72, -0.44, -0.42);
-      const light = glowing('#ff9b2e', 0.4);
-      this.mesh(new THREE.CylinderGeometry(0.013, 0.018, 0.24, 10), looks.frame, [0, 0.12, 0], [0, 0, 0], pivot);
-      const grip = this.mesh(new THREE.CapsuleGeometry(0.03, 0.085, 5, 14), light, [0, 0.27, 0], [0, 0, Math.PI / 2], pivot);
-      this.mesh(new THREE.BoxGeometry(0.11, 0.03, 0.3), looks.dark, [s * 0.72, -0.43, -0.42]);
-      pivot.rotation.x = BACK;
-      this.root.add(pivot);
-      list.push({ kind: 'lever', light, pivot, spot: grip, value: 0, words: ['PUSH THE LEVER', s < 0 ? 'ON YOUR LEFT' : 'ON YOUR RIGHT'] });
+      const pivot = group(this.root, [s * 0.775, -0.44, -0.42], BACK);
+      list.push({ kind: 'lever', part: s < 0 ? 'spak-v' : 'spak-h', light: light('#ffa53a'), body: pivot, pivot, spot: group(pivot, [0, 0.27, 0]), value: 0, words: ['PUSH THE LEVER', s < 0 ? 'ON YOUR LEFT' : 'ON YOUR RIGHT'] });
     }
-    // Tre knapper på rad, og den store som sender deg ut.
-    for (const [x, z, r, colour, words] of [[-0.42, -0.69, 0.05, '#3aa0ff', ['PRESS', 'BLUE']], [-0.24, -0.69, 0.05, '#ffd23a', ['PRESS', 'YELLOW']], [0.26, -0.69, 0.05, '#3dff86', ['PRESS', 'GREEN']], [0.0, -0.66, 0.085, '#ff3020', ['HIT THE BIG', 'RED BUTTON!']]]) {
-      const place = new THREE.Vector3(x, -0.545 + (z + 0.7) * -0.33, z);
-      const light = glowing(colour, 0.25);
-      this.mesh(new THREE.CylinderGeometry(r * 1.28, r * 1.4, 0.03, 28), looks.frame, [place.x, place.y - 0.008, place.z], [0.32, 0, 0]);
-      const cap = this.mesh(new THREE.CylinderGeometry(r, r * 1.05, 0.055, 28), light, place.toArray(), [0.32, 0, 0]);
-      list.push({ kind: 'button', light, spot: cap, home: place, value: 0, down: 0, words });
+    // Tre knapper med lys i, og den store under fareringen som sender deg ut.
+    for (const [x, z, name, colour, words] of [[-0.42, -0.69, 'blue', '#2f7fd0', ['PRESS', 'BLUE']], [-0.24, -0.69, 'yellow', '#e0a51e', ['PRESS', 'YELLOW']], [0.26, -0.69, 'green', '#38a852', ['PRESS', 'GREEN']], [0.0, -0.66, 'red', '#ff2a14', ['HIT THE BIG', 'RED BUTTON!']]]) {
+      const home = new THREE.Vector3(x, -0.545 + (z + 0.7) * -0.33, z);
+      const cap = group(this.root, home.toArray(), 0.32);
+      list.push({ kind: 'button', name, part: `knapp-${name}`, light: light(colour), body: cap, spot: cap, home, value: 0, down: 0, words });
     }
     for (const c of list) c.hold = {};
   }
@@ -276,16 +229,23 @@ export class Cockpit {
   // Skjermen: hva du skal gjøre nå, og hvor langt du er kommet. icon er et lite bilde ved siden av.
   draw(words, { icon = null, done = 0, of = 0, colour = '#7dffb8' } = {}) {
     const { pen, map } = this.screen;
-    pen.fillStyle = '#03110d';
+    pen.fillStyle = '#020806';
     pen.fillRect(0, 0, 768, 400);
     pen.strokeStyle = pen.fillStyle = colour;
-    pen.lineWidth = 6;
-    pen.strokeRect(12, 12, 744, 376);
-    pen.textAlign = 'center';
     pen.textBaseline = 'middle';
+    // Øverst og nederst går det små linjer som på en gammel datamaskin.
+    pen.globalAlpha = 0.6;
+    pen.font = '600 24px ui-monospace, "Droid Sans Mono", Menlo, monospace';
+    pen.textAlign = 'left';
+    pen.fillText('LIFEPOD 03', 30, 34);
+    pen.textAlign = 'right';
+    pen.fillText(of ? `START SEQ ${Math.min(done + 1, of)}/${of}` : 'SYS CHECK', 738, 34);
+    pen.fillRect(24, 56, 720, 3);
+    pen.globalAlpha = 1;
+    pen.textAlign = 'center';
     const middle = icon ? 500 : 384;
-    pen.font = '800 74px system-ui, sans-serif';
-    words.forEach((w, i) => pen.fillText(w, middle, 165 + (i - (words.length - 1) / 2) * 88, icon ? 470 : 700));
+    pen.font = '700 72px ui-monospace, "Droid Sans Mono", Menlo, monospace';
+    words.forEach((w, i) => pen.fillText(w, middle, 180 + (i - (words.length - 1) / 2) * 88, icon ? 470 : 700));
     pen.lineWidth = 16;
     pen.lineCap = 'round';
     const arrow = (x, y, a) => { pen.save(); pen.translate(x, y); pen.rotate(a); pen.beginPath(); pen.moveTo(-26, -26); pen.lineTo(0, 0); pen.lineTo(-26, 26); pen.stroke(); pen.restore(); };
@@ -391,13 +351,12 @@ export class Cockpit {
     this.dip = Math.max(0, this.dip - delta * 3.2);
     uDim.value = 1 - 0.75 * this.dip;
     this.beacon.uniforms.uGlow.value = 0.05 + 1.6 * uAlarm.value;
-    this.screenLook.color.setScalar((0.25 + 0.75 * smooth(uPower.value, 0, 0.3)) * uDim.value);
-    this.pilots.forEach((m, i) => { m.uniforms.uGlow.value = (0.05 + 1.1 * uPower.value) * (0.65 + 0.35 * Math.sin(this.clock * (1.1 + 0.4 * i) + i * 2)) * uDim.value; });
+    this.screenLook.uniforms.uOn.value = (0.25 + 0.95 * smooth(uPower.value, 0, 0.3)) * uDim.value;
     for (const d of this.doors) d.position.x = d.userData.side * mix(0.46, 1.5, doors);
     for (const c of this.list) {
       const now = c === wanted;
       const pulse = now ? 0.75 + 0.6 * Math.sin(this.clock * 5) : 0;
-      c.light.uniforms.uGlow.value = Math.max(0.1 + 0.3 * uPower.value + (c.value >= 1 ? 0.4 : 0), pulse) * (0.4 + 0.6 * uDim.value);
+      c.light.uniforms.uGlow.value = Math.max(0.03 + 0.12 * uPower.value + (c.value >= 1 ? 0.4 : 0), pulse) * (0.4 + 0.6 * uDim.value);
       if (c.kind === 'key') c.turning.rotation.z = -Math.min(1, c.value) * 1.5;
       else if (c.kind === 'lever') c.pivot.rotation.x = mix(BACK, AHEAD, clamp(c.value, 0, 1));
       else {
@@ -417,6 +376,7 @@ export class Cockpit {
   hit(hard) { this.dip = Math.max(this.dip, 0.55 + 0.45 * hard); }
 
   dispose() {
+    this.gone = true;
     removeEventListener('mousedown', this.click);
     removeEventListener('mouseup', this.lift);
     this.screen.map.dispose();
