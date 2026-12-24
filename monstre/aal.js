@@ -9,7 +9,7 @@ import { Voice } from './stemme.js';
 
 export const EELS = {
   // turn er hvor fort den svinger, og steer hvor mye den kan rette opp mens den stuper, i radianer i sekundet.
-  hav: { size: 2.15, depth: 4, top: 1.6, wide: 3, swim: 3.4, dive: 9.5, turn: 1.25, steer: 0.1, keep: 13, first: 10, wait: [2.5, 5.5], aim: 1.3, again: 0.75, most: 3, bite: 0.9, far: 60, deep: 6 },
+  hav: { size: 2.15, depth: 4, top: 1.6, wide: 3, swim: 3.4, dive: 9.5, turn: 1.25, steer: 0.1, keep: 13, first: 20, wait: [4, 8], aim: 1.3, again: 0.75, most: 3, bite: 0.9, far: 60, deep: 6 },
   basseng: { size: 0.36, depth: 2, top: 0.15, swim: 1.5, dive: 4.2, turn: 2.6, steer: 0.2, keep: 2.6, first: 13, wait: [5, 9], aim: 1.2, again: 0.9, most: 2, bite: 0.5, far: 14, deep: 0 },
 };
 const LEAST = 6;       // så mange ruter vann må henge sammen før det bor noe der
