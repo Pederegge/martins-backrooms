@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { shared } from './flater.js';
 
-const [DAY, SUNSET, NIGHT, DAWN] = [28, 16, 150, 14]; // sekunder
+const [DAY, SUNSET, NIGHT, DAWN] = [55, 18, 150, 14]; // sekunder
 const AROUND = DAY + SUNSET + NIGHT + DAWN;
 // Lyset ute er bakt som skumring. Dette er hva det ganges med når sola er oppe, når den går ned og om natta.
 const NOON = [1.3, 1.15, 1.25];
@@ -35,14 +35,20 @@ export class DayAndNight {
     this.day = 1 - this.night;
   }
 
+  // Sola går ned nå, og natta varer til kartet begynner igjen.
+  fall() { this.falling = true; }
+
   reset() {
+    this.falling = false;
     this.time = 0;
     this.work();
     this.use();
   }
 
   update(delta) {
-    this.time += delta;
+    const t = this.time % AROUND;
+    if (!this.falling) this.time += delta;
+    else if (t < DAY + SUNSET || t > DAY + SUNSET + NIGHT) this.time += delta * 12;
     this.work();
     this.use();
   }

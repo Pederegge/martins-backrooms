@@ -304,8 +304,8 @@ export class HuntGame extends Game {
     if (got) this.bracelet.give(got);
     else this.skills.refresh();
     this.flat('evne', 0.4);
-    if (!got) this.say?.('All your powers\nare ready again!', 4);
-    else if (this.inVR) this.say?.(`Memory card: ${SKILLS[got].name}\nPut it in the bracelet on your right arm`, 5);
+    if (!got) this.say?.('Powers ready!', 4);
+    else if (this.inVR) this.say?.(`${SKILLS[got].name}\nPut it in your bracelet.`, 5);
     return got;
   }
 
@@ -419,7 +419,7 @@ export class HuntGame extends Game {
     sword.power = Math.min(MOST_POWER, sword.power + 1);
     sword.flash = 1;
     this.flat('sjokk', 0.8);
-    this.say?.(sword.power < MOST_POWER ? `The sword got stronger!\n${sword.power} of ${MOST_POWER} parts` : 'The electric sword is complete!', 4);
+    this.say?.(sword.power < MOST_POWER ? `Sword ${sword.power} of ${MOST_POWER}` : 'The sword is complete!', 4);
   }
 
   loseSword() {
@@ -432,7 +432,7 @@ export class HuntGame extends Game {
   gainBlaster() {
     this.blaster.owned = true;
     this.flat('evne', 0.8);
-    this.say?.(this.inVR ? 'You got the blaster!\nLeft trigger to shoot. Hold it to charge!' : 'You got the blaster!\nRight mouse button to shoot. Hold it to charge!', 5);
+    this.say?.(this.inVR ? 'Left trigger to shoot.\nHold to charge.' : 'Right click to shoot.\nHold to charge.', 5);
   }
 
   // Avtrekkeren på venstre hånd, eller høyre museknapp. Et trykk skyter. Holder du inne, lader den til et stort skudd.
@@ -677,7 +677,7 @@ export class HuntGame extends Game {
       this.flat('sjokk', 1);
       this.show('sjokk');
       this.flat('evne', 0.8);
-      this.say?.(this.inVR ? 'The electric sword is yours!\nSwing it with your right hand' : 'The electric sword is yours!\nClick to swing it', 5);
+      this.say?.(this.inVR ? 'Swing it hard!' : 'Click to swing', 5);
     }
     if (sword.stone) return;
     sword.carry(delta, hand, this.inVR && !hand ? null : this.camera, Math.sqrt(this.big));
@@ -784,7 +784,7 @@ export class HuntGame extends Game {
     if (!eel || this.scare || !eel.update(delta, { head: this.head, look: this.forward, hidden: this.skills.active('usynlig') })) return;
     if (this.skills.use('sjokk')) {
       this.flat('sjokk', 1);
-      this.say?.('It got a shock!\nGet away!', 2.5);
+      this.say?.('Shock! Get away!', 2.5);
       eel.hurt();
     } else this.startScare(eel, 'svelget');
   }
@@ -997,7 +997,7 @@ export class HuntGame extends Game {
     if (this.inVR && this.arms.paddling > 3.5 && (this.told ?? 0) < 3) {
       this.told = (this.told ?? 0) + 1;
       this.arms.paddling = -12; // så lenge går det før du får høre det igjen
-      this.say?.('Long strokes!\nReach far, then pull all the way back.', 4);
+      this.say?.('Long strokes!', 4);
     }
     if (this.arms.hit) this.flat('klask', this.arms.hit * 0.5);
     for (const [side, h] of Object.entries(hands)) this.fists[side] = h.position.clone().addScaledVector(h.direction, 0.35);
@@ -1045,7 +1045,7 @@ export class HuntGame extends Game {
         m.voice.once('sjokk', 1);
         this.show('sjokk');
         this.spark(m.root.position.clone().setY(m.root.position.y + m.kind.size), 50);
-        this.say?.('It got a shock!\nGet away!', 2.5);
+        this.say?.('Shock! Get away!', 2.5);
         continue;
       }
       this.startScare(m);
