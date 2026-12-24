@@ -20,6 +20,16 @@ const q = new THREE.Quaternion();
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
 const near = (from, to, speed, delta) => mix(from, to, 1 - Math.exp(-speed * delta));
+// Trekker et punkt mot målet som en tung ting i vann: det starter mykt og stopper mykt. pace er hvor fort, og v husker farten.
+export function glide(at, v, goal, pace, delta) {
+  const fade = Math.exp(-pace * delta);
+  for (const k of ['x', 'y', 'z']) {
+    const off = at[k] - goal[k];
+    const push = (v[k] + pace * off) * delta;
+    v[k] = (v[k] - pace * push) * fade;
+    at[k] = goal[k] + (off + push) * fade;
+  }
+}
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // Våt hud: et skarpt lys fra himmelen, og en blek kant som skiller den fra mørket.
@@ -101,6 +111,18 @@ function armMaterial({ DUSTY, air }) {
         float s = 1.0 - t;
         along = normalize(3.0 * s * s * (uB[i] - uA[i]) + 6.0 * s * t * (uC[i] - uB[i]) + 3.0 * t * t * (uD[i] - uC[i]) + 1e-4);
         vec3 p = s * s * s * uA[i] + 3.0 * s * s * t * uB[i] + 3.0 * s * t * t * uC[i] + t * t * t * uD[i];
+        // Den ytterste delen ruller seg opp som en bregne når armen løftes, og slår seg ut på vei ned.
+        float u = (t - 0.52) / 0.48, curl = uState[i].z;
+        if (u > 0.0 && abs(curl) > 0.01) {
+          float r2 = 0.48;
+          vec3 k = r2 * r2 * r2 * uA[i] + 3.0 * r2 * r2 * 0.52 * uB[i] + 3.0 * r2 * 0.2704 * uC[i] + 0.140608 * uD[i];
+          vec3 f = normalize(3.0 * r2 * r2 * (uB[i] - uA[i]) + 6.0 * r2 * 0.52 * (uC[i] - uB[i]) + 0.8112 * (uD[i] - uC[i]) + 1e-4);
+          vec3 lift = normalize(-uUnder[i] + f * dot(uUnder[i], f) + 1e-5);
+          float turn = curl * u * u, far = distance(uD[i], k) * u;
+          // Så langt ut og så langt opp en bue med stadig sterkere krumning kommer.
+          vec3 rolled = k + far * (f * (cos(turn * 0.6) * (1.0 - 0.10 * turn)) + lift * sin(turn * 0.6));
+          p = mix(p, rolled, smoothstep(0.0, 0.35, u) * smoothstep(0.0, 0.5, abs(curl)));
+        }
         // Den bukter seg hele tiden, mest på midten og minst når den er spent.
         float calm = sin(3.1416 * t) * (1.0 - 0.7 * uState[i].x), k = float(i) * 2.4;
         return p + calm * (vec3(1.1, 0.7, 0.9) * sin(uTime * vec3(0.9, 1.2, 0.75) + k + t * vec3(7.0, 5.0, 6.0)));
@@ -184,21 +206,26 @@ export async function makeKraken(look = PLAIN) {
   const { uA, uB, uC, uD, uUnder, uState } = arms.material.uniforms;
   const beard = Array.from({ length: 6 }, (_, i) => [0, 1, 2].map((k) => `Skjegg${i}_${k}`));
 
-  const sides = Array.from({ length: ARMS }, (_, i) => ({ turn: wrap(((i + 0.5) / ARMS) * Math.PI * 2), goal: i < ARMS / 2 ? 1 : -1, side: 0 }));
+  const sides = Array.from({ length: ARMS }, (_, i) => ({
+    turn: wrap(((i + 0.5) / ARMS) * Math.PI * 2), goal: i < ARMS / 2 ? 1 : -1, side: 0, curl: 0,
+    b: new THREE.Vector3(), c: new THREE.Vector3(), vb: new THREE.Vector3(), vc: new THREE.Vector3(), // de to bøyene, som kommer etter resten av armen
+  }));
 
   let time = 0;
   let fresh = true;
-  const now = { x: 0, y: 0, mouth: 0 };
+  const now = { x: 0, y: 0, mouth: 0, hurt: 0 };
   return {
     root,
     head: new THREE.Vector3(), // der hodet er nå, til lyd
 
-    update(delta, { at, heading, look: eye, mouth = 0, arms: goals }) {
+    // hurt er 1 når den blir truffet og faller mot 0. dying går fra 0 til 1 mens den segner om.
+    update(delta, { at, heading, look: eye, mouth = 0, hurt = 0, dying = 0, arms: goals }) {
       time += delta;
       const speed = fresh ? 1e6 : 1;
       body.position.copy(at);
       body.rotation.y = heading;
       now.mouth = near(now.mouth, mouth, 7 * speed, delta);
+      now.hurt = near(now.hurt, hurt, (hurt > now.hurt ? 9 : 2.5) * speed, delta);
       wide.value = now.mouth;
 
       // Kroppen svaier tungt, og hodet følger båten.
@@ -211,10 +238,12 @@ export async function makeKraken(look = PLAIN) {
       now.y = near(now.y, yaw, 2 * speed, delta);
       now.x = near(now.x, down, 2 * speed, delta);
       const sway = Math.sin(time * 0.55);
-      const lunge = 0.10 * now.mouth;
-      bone('Kropp0', 0.02 + 0.02 * Math.sin(time * 0.8), now.y * 0.10, 0.035 * sway);
-      bone('Kropp1', 0.05 + 0.03 * Math.sin(time * 0.8 - 0.7) + lunge, now.y * 0.18, 0.05 * Math.sin(time * 0.55 - 0.6));
-      bone('Kropp2', 0.05 + 0.03 * Math.sin(time * 0.8 - 1.4) + lunge, now.y * 0.22, 0.05 * Math.sin(time * 0.55 - 1.2));
+      // Et treff kaster overkroppen bakover, og når den dør, siger den om på siden.
+      const lunge = 0.10 * now.mouth * (1 - now.hurt) - 0.20 * now.hurt - 0.10 * dying;
+      const slump = 0.26 * dying + 0.10 * now.hurt * Math.sin(time * 5);
+      bone('Kropp0', 0.02 + 0.02 * Math.sin(time * 0.8), now.y * 0.10, 0.035 * sway + slump * 0.6);
+      bone('Kropp1', 0.05 + 0.03 * Math.sin(time * 0.8 - 0.7) + lunge, now.y * 0.18, 0.05 * Math.sin(time * 0.55 - 0.6) + slump * 0.8);
+      bone('Kropp2', 0.05 + 0.03 * Math.sin(time * 0.8 - 1.4) + lunge, now.y * 0.22, 0.05 * Math.sin(time * 0.55 - 1.2) + slump);
       bone('Hode', now.x * 0.75 - 0.12 - 2 * lunge, now.y * 0.5, 0.06 * Math.sin(time * 0.55 - 2));
       bone('Kjeve', 0.03 * Math.sin(time * 1.3) + 0.62 * now.mouth - 0.05, 0);
       // Øynene er alltid på deg, også når hodet henger etter.
@@ -226,7 +255,7 @@ export async function makeKraken(look = PLAIN) {
       joints.apply();
       this.head.copy(by.Hode.at).applyAxisAngle(Y, heading).multiplyScalar(SIZE).add(at);
 
-      goals.forEach(({ tip, power = 0, spit = 0 }, i) => {
+      goals.forEach(({ tip, power = 0, spit = 0, curl = 0.9 * power, whip = 0 }, i) => {
         // Armen sitter på den siden der tuppen er, så den ikke krysser foran ansiktet.
         const arm = sides[i];
         const to = wrap(Math.atan2(tip.x - at.x, tip.z - at.z) - heading);
@@ -244,16 +273,24 @@ export async function makeKraken(look = PLAIN) {
         out.set(Math.sin(w), 0, Math.cos(w));
         const far = b.subVectors(tip, uA.value[i]).length();
         // Først rett ut fra kroppen, så opp i en bue, og ned mot tuppen ovenfra.
-        uB.value[i].copy(uA.value[i]).addScaledVector(out, 0.30 * far + 1.5).y += far * (0.14 + 0.36 * power);
-        uC.value[i].copy(tip).lerp(uA.value[i], 0.22).y += far * (0.12 + 0.40 * power);
+        const [mid, end] = [uB.value[i], uC.value[i]];
+        mid.copy(uA.value[i]).addScaledVector(out, 0.30 * far + 1.5).y += far * (0.14 + 0.36 * power);
+        end.copy(tip).lerp(uA.value[i], 0.22).y += far * (0.12 + 0.40 * power);
         // Armene foran bøyer seg ut til hver sin side, så ansiktet ikke blir skjult.
         const front = ahead * arm.side * (1 - 0.4 * power);
         b.set(Math.cos(heading), 0, -Math.sin(heading));
-        uB.value[i].addScaledVector(b, 9 * front);
-        uC.value[i].addScaledVector(b, 11 * front);
+        mid.addScaledVector(b, 9 * front);
+        end.addScaledVector(b, 11 * front);
+        // Bevegelsen begynner innerst og går utover, så armen svinger som en pisk og ikke som en stang. whip gjør slaget fortere.
+        if (fresh || arm.b.distanceTo(mid) > 60) { arm.b.copy(mid); arm.c.copy(end); arm.vb.set(0, 0, 0); arm.vc.set(0, 0, 0); }
+        glide(arm.b, arm.vb, mid, 6 + 16 * whip, delta);
+        glide(arm.c, arm.vc, end, 4 + 14 * whip, delta);
+        mid.copy(arm.b);
+        end.copy(arm.c);
+        arm.curl = near(arm.curl, curl, (4 + 10 * whip) * speed, delta);
         // Undersiden vender ned og innover, mot det den vil ta.
         uUnder.value[i].set(eye.x - uA.value[i].x, 0, eye.z - uA.value[i].z).normalize().multiplyScalar(0.55).y = -0.85;
-        uState.value[i].set(power, spit, 0);
+        uState.value[i].set(power, spit, arm.curl);
       });
       fresh = false;
     },

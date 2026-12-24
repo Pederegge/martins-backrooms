@@ -65,9 +65,9 @@ export async function makeTitan(look = PLAIN) {
     head: new THREE.Vector3(), // der hodet er nå, til lyd
 
     // peek: { at, much } får den ned på huk med hendene i bakken, så den ser inn til at under et tak. Føttene står der de står.
-    // bend er det samme uten eget punkt. reach: { side, at, much, hold } strekker en hånd mot et sted, og hold lukker den.
-    update(delta, { feet: soles, heading, look, roar = 0, bend: bowed = 0, peek = null, reach: grab = null }) {
-      const down = near(lean.down, clamp(peek?.much ?? bowed, 0, 1), 7 * (fresh ? 1e6 : 1), delta);
+    // reach: { side, at, much, hold } strekker en hånd mot et sted, og hold lukker den.
+    update(delta, { feet: soles, heading, look, roar = 0, peek = null, reach: grab = null }) {
+      const down = near(lean.down, clamp(peek?.much ?? 0, 0, 1), 7 * (fresh ? 1e6 : 1), delta);
       lean.down = down;
       const eye = face.copy(look);
       if (peek) eye.lerp(peek.at, smooth(down, 0, 0.5));
