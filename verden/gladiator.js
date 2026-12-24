@@ -13,7 +13,9 @@ const NUDGE = 16;        // sekunder før du får et hint til om premien
 const BOSS = 5;          // hver femte bølge er en boss
 const TOUGH = [5, 4];     // den første bossen tåler ni slag, den neste fire til
 const CROWD = [2, 2, 3]; // så mange kan være oppe samtidig i de første bølgene, og siden tre. Flere enn det hakker i brillene
-const DOUBLE = 6;        // fra denne bølgen kan to angripe samtidig
+const DOUBLE = 4;        // fra denne bølgen kan to angripe samtidig
+const STEADY = 3;        // fra denne bølgen fullfører de tunge slagene, også når du treffer dem. Da må du gå unna
+const HARD = 15;         // men de to første bossene kan stoppes med sverdet
 const GATE = { x: 16, y: 23 };   // portalen tilbake til lobbyen
 const START = { x: 16, y: 22 };
 const INSIDE = [9, 23];  // radene på kartet som er selve arenaen
@@ -42,7 +44,7 @@ export const dangerOf = (wave) => Math.min(2.5, 0.15 * (wave - 1));
 // Hvor hissige de er til å angripe: kortere varsel og kortere pauser utover. Varselet blir aldri borte. Se monstre/flokk.js.
 export function paceOf(wave) {
   const k = Math.min(1, (wave - 1) / 11);
-  return { windup: 1 - 0.3 * k, pause: 0.75 - 0.5 * k, together: wave < DOUBLE ? 1 : 2 };
+  return { windup: 0.95 - 0.25 * k, pause: 0.5 - 0.3 * k, together: wave < DOUBLE ? 1 : 2, steady: wave < STEADY || (wave % BOSS === 0 && wave < HARD) ? 0 : 1 };
 }
 
 // Fiendene i en bølge, i den rekkefølgen de kommer. To like kommer sjelden etter hverandre, og bossen kommer sist.
