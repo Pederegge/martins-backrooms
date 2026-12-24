@@ -34,6 +34,9 @@ export class Fight {
   // Hvilken bølge er dette når bossen ikke teller med?
   get number() { return WAVES.slice(0, this.wave).filter((w) => !w.boss).length; }
 
+  // Hvor mye av kampen er unnagjort, fra 0 til 1?
+  get share() { return this.done ? 1 : Math.max(0, this.wave - 1) / WAVES.length; }
+
   // To korte linjer til klokka på håndleddet.
   get lines() {
     const boss = WAVES[this.wave - 1]?.boss;

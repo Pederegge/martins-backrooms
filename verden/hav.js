@@ -277,6 +277,8 @@ export class Dive {
     this.edge.material.uniforms.uShut.value = 0;
   }
 
+  get many() { return PEARLS; }
+
   openGate() {
     const open = this.found.size >= PEARLS;
     if (this.gate) this.gate.light.visible = open;

@@ -6,7 +6,7 @@ import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
-import { BAD, DIM, ON, blank, piece, write } from './teknikk.js';
+import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
 const HALF = [CELL / 2, HEIGHT / 2]; // speilet dekker hele ruta
@@ -27,7 +27,7 @@ const GREEN = [0.38, 0.46, 0.38];
 
 const NAMES = { vanlig: 'THE THIN ONE', liten: 'THE CREEP', stor: 'THE BIG ONE', sag: 'THE SAW', kriger: 'THE WARRIOR', kjempe: 'THE GIANT', kryper: 'THE CRAWLER', hornet: 'THE HORNED', spytter: 'THE SPITTER' };
 const SPECIMENS = ['vanlig', 'sag', 'stor', 'hornet']; // de du kan være
-const BUTTONS = [['#7dffb8', 'MAP'], ['#e0a24a', 'THEM'], ['#bfe6ee', 'YOU'], ['#ff2a1c', 'DO NOT PRESS']];
+const BUTTONS = [[LAMP, 'MAP'], [LAMP, 'THEM'], [LAMP, 'YOU'], [WARN, 'DO NOT PRESS']];
 
 const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skapene, de samme som i verktoy/teknikk.py
 
@@ -65,7 +65,7 @@ export function axeMesh() {
   const kit = new Kit();
   const wood = look.prop('#8a5a32', { light: LIGHT, shine: 0.2 });
   const steel = look.prop('#aab4b8', { light: LIGHT, shine: 1.4 });
-  const red = look.prop('#a02a1e', { light: LIGHT, shine: 0.6 });
+  const red = look.prop('#5a2620', { light: LIGHT, shine: 0.6 });
   kit.add(wood, new THREE.CylinderGeometry(0.014, 0.018, 0.56, 8), [0, 0, 0]);
   kit.box(red, [0.075, 0.08, 0.036], [0.01, 0.24, 0]);
   // Bladet er bredt ytterst og smalt inne ved skaftet.
@@ -481,7 +481,7 @@ export class Lobby {
   }
 
   button(parent, colour, place, shape = 'knapp') {
-    const mesh = piece('kontroll', shape, { colour, glow: 0.5, lit: 0, tint: 1, light: DECK });
+    const mesh = piece('kontroll', shape, { colour, glow: 0.5, lit: 0, light: DECK });
     const { material } = mesh;
     mesh.position.copy(place);
     parent.add(mesh);
@@ -523,7 +523,7 @@ export class Lobby {
     const g = this.wall(this.hidden, 0, HALLWAY, 0);
     const kit = new Kit();
     const steel = look.prop('#9aa3a8', { light: [0.6, 0.3, 0.27], shine: 1.5 });
-    const red = look.prop('#b01c10', { light: [0.7, 0.4, 0.36], shine: 1, glow: 0.12 });
+    const red = look.prop('#5a2620', { light: [0.7, 0.4, 0.36], shine: 1 });
     const wood = look.prop('#6a4426', { light: [0.6, 0.4, 0.34], shine: 0.3 });
     kit.box(this.redDark, [1.3, 1.75, 0.06], [0, 1.2, 0.03]);
     for (const s of [-1, 1]) kit.box(this.redMetal, [0.05, 0.05, 0.3], [s * 0.1, 1.47, 0.18]);
@@ -588,9 +588,8 @@ export class Lobby {
     frame.scale.y = (top - 0.1) / 1.9;
     g.add(frame);
     this.monsterBoard = this.board(g, [1.5, top - 0.1], [768, Math.round(512 * (top - 0.1))], [0, (top - 0.1) / 2 + 0.3, 0.04], () => {});
-    const red = '#ff3018';
     this.masks = new Buttons(this.game, this.choices.map((m, i) => {
-      const button = this.button(g, m ? red : '#7dffb8', new THREE.Vector3(0.58, this.rowHeight(i), 0.062));
+      const button = this.button(g, m ? WARN : LAMP, new THREE.Vector3(0.58, this.rowHeight(i), 0.062));
       button.mesh.rotation.x = Math.PI / 2;
       button.wall = true;
       return button;

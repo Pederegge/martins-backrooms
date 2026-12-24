@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { canvasTexture } from './kosmos.js';
 import { baked, LIT, loadBaked } from './metall.js';
+import { LAMP, WARN } from './teknikk.js';
 
 const REACH = 0.2;       // så nær må hånden være for å få tak. Her har man det travelt
 const LOOSE = 0.34;      // og så langt unna før den slipper
@@ -102,7 +103,7 @@ export class Cockpit {
     add('skall', this.body);
     add('kalesje', this.body, this.lid);
     for (const c of this.list) {
-      c.look = metal({ ...c.light.uniforms, uTint: { value: c.kind === 'button' && c.name !== 'red' ? 1 : 0 } });
+      c.look = metal({ ...c.light.uniforms, uTint: { value: 0 } });
       add(c.part, c.look, c.body);
     }
     add('skilt', new THREE.ShaderMaterial({
@@ -131,7 +132,7 @@ export class Cockpit {
         void main() {
           vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));
           float k = floor(vUv.x * 8.0), p = fract(vUv.y * 0.999), wild = uAlarm * step(0.4, p);
-          vec3 tint = k < 0.5 ? vec3(0.8, 0.09, 0.03) : k < 1.5 ? vec3(0.95, 0.46, 0.1) : k < 2.5 ? vec3(0.66, 0.74, 0.72) : vec3(0.22, 0.55, 0.26);
+          vec3 tint = k < 0.5 ? vec3(0.5, 0.11, 0.06) : k < 1.5 ? vec3(0.5, 0.33, 0.16) : k < 2.5 ? vec3(0.46, 0.47, 0.44) : vec3(0.42, 0.36, 0.25);
           float on = step(0.45, fract(p * 7.3)), slow = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(uTime * (1.2 + 2.0 * p) + p * 40.0));
           if (fract(p * 13.7) < 0.22) on = slow;
           if (k < 1.5) on = max(on * 0.4, wild);
@@ -248,29 +249,32 @@ export class Cockpit {
     const group = (parent, place, tilt = 0) => { const g = new THREE.Group(); g.position.set(...place); g.rotation.x = tilt; parent.add(g); return g; };
     // Nøkkelen står i låsen til høyre for skjermen, stor nok til å gripe.
     const turning = group(group(this.root, [0.4, -0.37, -0.8], -0.38), [0, 0, 0]);
-    list.push({ kind: 'key', part: 'nokkel', light: light('#ff9a3a'), body: turning, turning, spot: group(turning, [0, 0, 0.09]), value: 0, words: ['TURN', 'THE KEY'] });
+    list.push({ kind: 'key', part: 'nokkel', light: light(LAMP), body: turning, turning, spot: group(turning, [0, 0, 0.09]), value: 0, words: ['TURN', 'THE KEY'] });
     // To spaker, én på hver side.
     for (const s of [-1, 1]) {
       const pivot = group(this.root, [s * 0.775, -0.44, -0.42], BACK);
-      list.push({ kind: 'lever', part: s < 0 ? 'spak-v' : 'spak-h', light: light('#ffa53a'), body: pivot, pivot, spot: group(pivot, [0, 0.27, 0]), value: 0, words: ['PUSH THE LEVER', s < 0 ? 'ON YOUR LEFT' : 'ON YOUR RIGHT'] });
+      list.push({ kind: 'lever', part: s < 0 ? 'spak-v' : 'spak-h', light: light(LAMP), body: pivot, pivot, spot: group(pivot, [0, 0.27, 0]), value: 0, words: ['PUSH THE LEVER', s < 0 ? 'ON YOUR LEFT' : 'ON YOUR RIGHT'] });
     }
-    // Tre knapper med lys i, og den store under fareringen som sender deg ut.
-    for (const [x, z, name, colour, words] of [[-0.42, -0.69, 'blue', '#2f7fd0', ['PRESS', 'BLUE']], [-0.24, -0.69, 'yellow', '#e0a51e', ['PRESS', 'YELLOW']], [0.26, -0.69, 'green', '#38a852', ['PRESS', 'GREEN']], [0.0, -0.66, 'red', '#ff2a14', ['HIT THE BIG', 'RED BUTTON!']]]) {
+    // Tre knapper med hver sin form og bokstav, og den store i midten som sender deg ut.
+    for (const [x, z, name, words] of [[-0.42, -0.69, 'a', ['PRESS', 'A']], [-0.24, -0.69, 'b', ['PRESS', 'B']], [0.26, -0.69, 'c', ['PRESS', 'C']], [0.0, -0.66, 'start', ['HIT', 'LAUNCH']]]) {
       const home = new THREE.Vector3(x, -0.545 + (z + 0.7) * -0.33, z);
       const cap = group(this.root, home.toArray(), 0.32);
-      list.push({ kind: 'button', name, part: `knapp-${name}`, light: light(colour), body: cap, spot: cap, home, value: 0, down: 0, words });
+      list.push({ kind: 'button', name, part: `knapp-${name}`, light: light(name === 'start' ? WARN : LAMP), body: cap, spot: cap, home, value: 0, down: 0, words });
     }
     for (const c of list) c.hold = {};
   }
 
-  // Pilen som henger over det du skal ta i.
+  // Et svakt arbeidslys over det du skal ta i, så du finner det i mørket.
   pointer() {
-    this.arrow = new THREE.Group();
-    this.arrowLook = new THREE.MeshBasicMaterial({ color: 0xffe04a, transparent: true, depthTest: false });
-    const cone = this.mesh(new THREE.ConeGeometry(0.028, 0.06, 4), this.arrowLook, [0, 0.03, 0], [Math.PI, 0, 0], this.arrow);
-    cone.renderOrder = 950;
-    this.root.add(this.arrow);
-    this.arrow.visible = false;
+    this.hint = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.ShaderMaterial({
+      uniforms: { uMuch: { value: 0 }, uTint: { value: new THREE.Color(LAMP) } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * (modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0) + vec4(position.xy, 0.0, 0.0)); }',
+      fragmentShader: 'uniform float uMuch; uniform vec3 uTint; varying vec2 vAt; void main() { gl_FragColor = vec4(uTint * uMuch * pow(max(0.0, 1.0 - length(vAt)), 2.0), 1.0);\n#include <colorspace_fragment>\n}',
+    }));
+    this.hint.renderOrder = 950;
+    this.hint.frustumCulled = false;
+    this.hint.visible = false;
+    this.root.add(this.hint);
   }
 
   // Skjermen: hva du skal gjøre nå, og hvor langt du er kommet. icon er et lite bilde ved siden av.
@@ -284,7 +288,7 @@ export class Cockpit {
     pen.globalAlpha = 0.6;
     pen.font = '600 24px ui-monospace, "Droid Sans Mono", Menlo, monospace';
     pen.textAlign = 'left';
-    pen.fillText('LIFEPOD 03', 30, 34);
+    pen.fillText('FIGHTER 03', 30, 34);
     pen.textAlign = 'right';
     pen.fillText(of ? `START SEQ ${Math.min(done + 1, of)}/${of}` : 'SYS CHECK', 738, 34);
     pen.fillRect(24, 56, 720, 3);
@@ -307,9 +311,14 @@ export class Cockpit {
       pen.beginPath(); pen.moveTo(140, 90); pen.lineTo(215, 90); pen.stroke();
       arrow(222, 90, 0);
     } else if (icon) {
-      pen.fillStyle = icon;
-      pen.beginPath(); pen.arc(140, 165, 74, 0, 7); pen.fill();
-      pen.fillStyle = colour;
+      // Knappen sett ovenfra, med den samme formen som på pulten.
+      const sides = { a: 4, c: 6 }[icon] ?? 48;
+      const turn = icon === 'a' ? Math.PI / 4 : 0;
+      const outline = (r) => { pen.beginPath(); for (let i = 0; i <= sides; i++) pen.lineTo(140 + r * Math.cos(turn + (i / sides) * 6.2832), 165 + r * Math.sin(turn + (i / sides) * 6.2832)); };
+      pen.lineWidth = 8;
+      outline(icon === 'a' ? 98 : 78);
+      pen.stroke();
+      if (icon === 'start') { outline(50); pen.fill(); } else { pen.font = '700 96px ui-monospace, "Droid Sans Mono", Menlo, monospace'; pen.fillText(icon.toUpperCase(), 140, 171); }
     }
     for (let i = 0; i < of; i++) {
       pen.globalAlpha = i < done ? 1 : 0.22;
@@ -415,11 +424,10 @@ export class Cockpit {
         c.spot.position.y = c.home.y - 0.026 * Math.min(1, c.down * 1.5);
       }
     }
-    this.arrow.visible = Boolean(wanted) && waited > 0.6;
-    if (this.arrow.visible) {
-      this.root.worldToLocal(wanted.spot.getWorldPosition(this.arrow.position));
-      this.arrow.position.y += 0.09 + 0.02 * Math.sin(this.clock * 6);
-      this.arrow.rotation.y = this.clock * 2;
+    this.hint.visible = Boolean(wanted) && waited > 0.6;
+    if (this.hint.visible) {
+      this.root.worldToLocal(wanted.spot.getWorldPosition(this.hint.position));
+      this.hint.material.uniforms.uMuch.value = Math.min(1, waited - 0.6) * (0.28 + 0.16 * Math.sin(this.clock * 5));
     }
   }
 
