@@ -493,6 +493,17 @@ def bit():
     save('bit', room(out, 2.2, .5, 8000), False, .7)
 
 
+def liv():
+    out = once(2.8)
+    for at, loud in [(0, 1), (.24, .7)]:  # to hjerteslag
+        s = times(.5)
+        add(out, at, 2.4 * loud * np.sin(2 * np.pi * np.cumsum(46 + 60 * np.exp(-s * 30)) / RATE) * np.exp(-s * 11))
+    for i, f in enumerate([220, 277.2, 329.6, 440]):
+        s = times(1.8)
+        add(out, .5 + i * .12, .5 * np.sin(2 * np.pi * f * s) * np.exp(-s * 2) * (1 - np.exp(-s * 40)))
+    save('liv', room(out, 2.4, .5, 5000), False, .75)
+
+
 def nokkel():
     out = once(5)
     s = times(2.2)
@@ -548,7 +559,7 @@ def pod(seconds=26):
 
 
 ALL = (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
-       torden, portal, fall, puls, uro, kor, romskip, bum, jakt2, hjem, bit, nokkel, felt, feltav, alarm, stot, pod)
+       torden, portal, fall, puls, uro, kor, romskip, bum, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod)
 # Skriv navn etter mappen for å lage bare noen av dem.
 for make in ALL:
     if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:

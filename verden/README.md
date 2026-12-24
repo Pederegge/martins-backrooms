@@ -39,4 +39,4 @@ Rekkefølgen er Martins kart, romskipet, bum-kartet, romskipet igjen og nødpode
 - `partitur.js`: musikken. Den skifter tema etter kartet og blir mer intens når et monster er nær eller tiden er knapp.
 - `verktoy/kart.mjs`: lager romskipet og bum-kartet, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.
 
-Dør spilleren, mistes bitene som bæres og alle evner. Biter som sitter i bordet, er trygge. Husene på bum-kartet er de samme til spillet startes på nytt.
+Spilleren har fem liv. Dør man, mistes ett liv, men biter og evner beholdes. Er alle brukt opp, begynner alt på nytt på det første kartet. Ekstra liv (`liv`) ligger på faste plasser, men er bare av og til der. Husene på bum-kartet er de samme til spillet startes på nytt.

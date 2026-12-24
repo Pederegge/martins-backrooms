@@ -20,6 +20,7 @@ export const ICONS = {
   base: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 9v6M9 12h6',
   bit: 'M8 4a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM11.5 11.5L20 20M16.5 16.5l2.5-2.5',
   evne: 'M13 3L5 14h6l-1 7 8-11h-6z',
+  liv: 'M12 20C5 14.5 3 11.5 3 8.5A4.5 4.5 0 0 1 12 6.5a4.5 4.5 0 0 1 9 2c0 3-2 6-9 11.5z',
   take: 'M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1A4.5 4.5 0 0 1 17 17zM6 21h9M18 21h1',
   lyd: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
   musikk: 'M9 18V5l11-2v13M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
@@ -174,7 +175,7 @@ export class Kart {
     const x = (t.x + 0.5) * cell;
     const y = (t.y + 0.5) * cell;
     const colour = {
-      start: '#8dff9d', ild: '#ffa24a', lyd: '#ffffff', musikk: '#ffd9f4', monster: '#ff5544', oyne: '#ffc04a', base: '#5dff9a', bit: '#5dff9a', evne: '#6cc4ff', portal: LAMP_COLOURS[t.colour]?.css,
+      start: '#8dff9d', ild: '#ffa24a', lyd: '#ffffff', musikk: '#ffd9f4', monster: '#ff5544', oyne: '#ffc04a', base: '#5dff9a', bit: '#5dff9a', evne: '#6cc4ff', liv: '#ff5566', portal: LAMP_COLOURS[t.colour]?.css,
       lampe: t.type === 'lampe' ? (t.mode === 'odelagt' ? '#8a8672' : LAMP_COLOURS[t.colour].css) : '',
       take: FOG_COLOURS[bane.settings.fogColour].css,
     }[t.type];
