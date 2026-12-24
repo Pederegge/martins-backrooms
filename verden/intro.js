@@ -449,6 +449,10 @@ export class Intro extends Film {
     this.earth.rotation.set(0.5, -1.75 + t * 0.02, 0.12);
     const warp = smooth(t, WARP - 0.4, WARP + 1.6) * (1 - smooth(t, OUT - 0.8, OUT));
     this.speed = t < LEAVE ? -4 : warp > 0 ? mix(this.speed, -300, Math.min(1, delta * 1.4)) : mix(this.speed, -5, Math.min(1, delta * 2));
+    // Hele skipet rister i superfarten.
+    this.game.shake.update(delta, warp);
+    this.room.position.set(0, 0, 0);
+    this.game.shake.move(this.room, 0.014, 0.006);
     this.space.update(delta, { show: 1, warp, speed: this.speed, galaxy: t > OUT - 1 ? 1 : 0, sun: t > OUT - 1 ? 1 : 0 });
     // Noe står bak deg. Det synes i glasset, og kommer nærmere.
     const seen = Math.max(smooth(t, 6, 8.5) * (1 - smooth(t, LEAVE, WARP)), 1.3 * smooth(t, NIGHT - 4.5, NIGHT - 2));

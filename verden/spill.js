@@ -8,6 +8,7 @@ import { Water } from './vann.js';
 import { Quest } from './oppdrag.js';
 import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
+import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
 import { Waking } from './vaakne.js';
 
@@ -100,6 +101,7 @@ export class Game {
     this.opened = new Set(); // låste portaler som er åpnet, også i kart man har gått ut av
     this.scene.add(this.body);
     this.passage = new Passage(this.scene); // tunnelen mellom portalene
+    this.shake = new Shake(this);
     this.keys = new Set();
     this.head = new THREE.Vector3();
     this.forward = new THREE.Vector3();
@@ -689,7 +691,9 @@ export class Game {
       // Ett blink når du går inn, og ett når du er framme. Det er alltid mer enn et sekund mellom dem.
       const blink = (at, wide) => Math.exp(-(((trip.time - at) / wide) ** 2));
       const flash = (trip.target ? blink(shut, 0.13) : 0) + (trip.kind === 'kart' ? 0 : blink(open + 0.12, 0.14));
+      this.shake.update(delta, Math.min(1, 0.85 * cover + 0.5 * flash));
       this.passage.update(delta, this.head, cover, flash * 0.9);
+      this.shake.move(this.passage.mesh, 0.02, 0.05);
     }
     this.words.visible = fell && trip.time > shut && trip.time < open;
     if (trip.time >= done) this.endTrip();

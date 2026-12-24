@@ -33,6 +33,7 @@ Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to
 
 Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og nødpoden.
 
+- `rist.js`: ristingen i portalene og i superfarten. Omgivelsene rister, kontrollerne dirrer og det rumler, men hodet ditt holdes i ro.
 - `lett.js`: hvor lett spillet er. Tid, liv, luft, antall monstre, vakter og håndtak, og hvor rolig monsteret på den første banen er.
 - `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og åtte minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
 - `flukt.js`: turen hjem. Nøkkelen, to spaker og fire knapper starter poden mens et romvesen slår på ruta, så kommer hangaren, galaksen, hyperfart, jorda og rulleteksten. Teksten og tidene står øverst i fila. `cockpit.js` er selve cockpiten.

@@ -207,7 +207,11 @@ export class Finale extends Film {
       if (time > SHUT[1] && !this.slammed) { this.slammed = true; game.shudder?.(1, 180); cockpit.hit(1); }
       if (time > CLIMB - 1.4 && !this.enemy) this.attack();
       if (time > CLIMB) this.go('knapper');
-    } else cockpit.root.position.z = 0;
+    } else cockpit.root.position.set(0, 0, 0);
+    // Poden rister når den skytes ut, og aller mest i superfarten.
+    const { shake } = game;
+    shake.update(delta, part === 'tunnel' ? 0.6 * smooth(time, 0.6, 1.6) * (1 - 0.6 * smooth(time, TUNNEL - 1.5, TUNNEL)) : part === 'galakse' ? 0.24 * (1 - smooth(time, 0, 2)) : part === 'hyper' ? smooth(time, 0, 1.6) * (1 - smooth(time, HYPER - 0.7, HYPER)) : 0);
+    if (part !== 'inn') shake.move(cockpit.root, 0.014, 0.006);
     const doors = part === 'inn' ? 1 - smooth(time, ...SHUT) : 0;
     const busy = part === 'knapper';
     const alarm = part === 'inn' ? smooth(time, 5.2, 6.5) : busy ? 1 : part === 'tunnel' ? 1 - smooth(time, 0.5, 3) : 0;
