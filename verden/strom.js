@@ -15,7 +15,7 @@ const AMBER = new THREE.Color('#ffb03a');
 const mix = THREE.MathUtils.lerp;
 
 // En lysstripe opp i lufta, så du ser langt unna hvor noe er.
-function pillar(colour) {
+export function pillar(colour) {
   return new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.16, 34, 10, 1, true).translate(0, 18, 0), new THREE.ShaderMaterial({
     uniforms: { uTint: { value: colour.clone() }, uMuch: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',

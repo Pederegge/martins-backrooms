@@ -1,12 +1,10 @@
-// Bazookaen på stranden. Den ligger på skulderen og sikter dit høyre hånd peker. Rakettene søker litt mot målet.
+// Bazookaen du finner blant vrakene i stormen. Den ligger på skulderen og sikter dit høyre hånd peker. Rakettene søker litt mot målet.
 import * as THREE from 'three';
-import * as look from './flater.js';
 import { Pile, air } from './ruinlys.js';
 
 const FAST = 34;       // meter i sekundet
 const AGAIN = 1.5;     // sekunder mellom hvert skudd
 const HELP = 0.2;      // så skjevt kan du sikte og fortsatt treffe, i radianer
-const REACH = 0.7;
 
 function model(mats) {
   const pile = new Pile();
@@ -30,14 +28,10 @@ function model(mats) {
 
 export class Bazooka {
   // targets() er en liste med { position, radius, hit(sted) }.
-  constructor(game, group, mats, at, { targets, puffs, ground }) {
-    Object.assign(this, { game, group, targets, puffs, ground, owned: false, spent: false, wait: 0, flying: [], down: false });
+  constructor(game, group, mats, { targets, puffs, ground }) {
+    Object.assign(this, { game, group, targets, puffs, ground, owned: false, wait: 0, flying: [], down: false });
     this.root = model(mats);
-    this.at = at;
     group.add(this.root);
-    this.glow = look.billboards([{ place: [at.x, at.y + 0.4, at.z, 0], size: [2.6, 2.6], tint: [1.4, 0.7, 0.25, 0] }], look.halo());
-    this.glow.renderOrder = 3;
-    group.add(this.glow);
     const nose = new Pile();
     nose.rod([0, 0, 0.16], [0, 0, -0.12], 0.045, [0.55, 0.62, 0.4], 9);
     nose.add(new THREE.ConeGeometry(0.05, 0.16, 9).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(0, 0, -0.2), [1.3, 0.4, 0.2]);
@@ -59,21 +53,18 @@ export class Bazooka {
     this.blasts = [ball(), ball()];
     this.boom = 0;
     for (const b of this.blasts) { b.visible = false; b.renderOrder = 5; group.add(b); }
-    this.lie();
   }
 
-  lie() {
-    this.root.visible = !this.spent;
-    this.glow.visible = !this.spent;
-    this.root.position.copy(this.at).y += 0.22;
-    this.root.rotation.set(0.5, 0.5, 0.35);
+  // Legger den et sted, så noen kan finne den.
+  lie(at, turn) {
+    this.root.visible = true;
+    this.root.position.copy(at);
+    this.root.rotation.set(0.35, turn, 0.3);
   }
 
-  // Den er tom, og du trenger den ikke lenger.
-  empty() {
-    this.owned = false;
-    this.spent = true;
-    this.root.visible = this.glow.visible = this.ring.visible = false;
+  take() {
+    this.owned = true;
+    this.wait = 0.6;
   }
 
   sheathe() { this.ring.visible = false; if (this.owned) this.root.visible = false; }
@@ -83,22 +74,15 @@ export class Bazooka {
     return false;
   }
 
-  // Svarer 'tatt' når du plukker den opp, og 'skudd' når du skyter.
+  // Svarer sant når du skyter.
   carry(delta, hands, camera, clicked) {
     const { game, root } = this;
-    if (this.spent) return null;
-    if (!this.owned) {
-      const near = game.inVR ? Object.values(hands).some((h) => h.position.distanceTo(root.position) < REACH) : Math.hypot(game.head.x - this.at.x, game.head.z - this.at.z) < 1.5;
-      if (!near) return null;
-      this.owned = true;
-      this.glow.visible = false;
-      this.wait = 0.6;
-      return 'tatt';
-    }
+    if (!this.owned) return false;
     const hand = hands.R;
     root.visible = !game.inVR || Boolean(hand);
     this.wait = Math.max(0, this.wait - delta);
     this.kick = Math.max(0, (this.kick ?? 0) - delta * 4);
+    if (game.inVR && !hand) { this.ring.visible = false; return false; } // hånden er ute av syne et øyeblikk
     const way = new THREE.Vector3();
     if (hand) {
       way.copy(hand.direction);
@@ -113,7 +97,7 @@ export class Bazooka {
     root.position.addScaledVector(way, -0.09 * this.kick);
     root.updateMatrixWorld(true);
     this.ring.visible = root.visible;
-    if (!root.visible) return null;
+    if (!root.visible) return false;
     const muzzle = root.localToWorld(new THREE.Vector3(0, 0.13, -0.75));
     let goal = null;
     let best = HELP;
@@ -131,7 +115,7 @@ export class Bazooka {
     const pressed = game.inVR ? this.trigger('R') : clicked;
     const fire = pressed && !this.down && !this.wait;
     this.down = game.inVR && pressed;
-    if (!fire) return null;
+    if (!fire) return false;
     this.wait = AGAIN;
     this.kick = 1;
     const mesh = new THREE.Mesh(this.rocket, this.mats.iron);
@@ -142,7 +126,7 @@ export class Bazooka {
     game.shudder(1, 260);
     const back = root.localToWorld(new THREE.Vector3(0, 0.13, 0.9));
     for (let i = 0; i < 4; i++) this.puffs.puff(back.x, back.y, back.z, 0.9, 1, -way.x * (3 + 2 * i), 0.4, -way.z * (3 + 2 * i));
-    return 'skudd';
+    return true;
   }
 
   fly(delta) {
