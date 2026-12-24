@@ -8,7 +8,7 @@ import { Quest } from './oppdrag.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
-const EYES = 0.75;            // så høyt over bakken er øynene. Du har ikke bein, så kroppen ligger på gulvet
+export const EYES = 0.75;            // så høyt over bakken er øynene. Du har ikke bein, så kroppen ligger på gulvet
 const CREEP = 1.8;            // farten med styrespaken i VR. Det er fortere å bruke armene
 const PALM = 0.07;            // håndflaten er litt foran kontrolleren
 const BODY = 0.28;            // så nær en vegg man kommer

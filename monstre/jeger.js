@@ -12,7 +12,7 @@ export const CHOICES = {
   memory: 5,        // sekunder det leter etter at det mistet deg av syne
   stamina: 12,      // sekunder det orker å jage før det må puste
   breath: 14,       // og så lenge går det hjemover uten å se etter deg, så veien blir fri
-  reach: 0.9,       // så nær må det være for å ta deg
+  reach: 1.0,       // så nær må det være for å ta deg
   calm: 12,         // sekunder fred når du begynner, og etter at det har tatt deg
   unmarked: false,  // skal det være monster også på kart uten en «monster»-plass?
   secretWalls: false, // kan det gå gjennom hemmelige vegger?
