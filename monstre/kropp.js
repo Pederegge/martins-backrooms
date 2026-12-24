@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Figure } from './figur.js';
 
 const HIDDEN = 'Hodet';       // delen man ellers ville sett innsiden av
-const LONGEST = 1.7;          // så mye kan armene strekke seg for å nå fram til kontrolleren
+const LONGEST = 2.3;          // så mye kan armene strekke seg for å nå fram til kontrolleren
 const STRIDE = { Gå: 2.0, Løp: 3.6 }; // farten bevegelsene er laget for
 
 const up = new THREE.Vector3(0, 1, 0);

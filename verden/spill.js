@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import { CELL, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
-import { Arms, ceilingOf } from './armer.js';
+import { Arms, ceilingOf, stopAt, stretch } from './armer.js';
 import { Quest } from './oppdrag.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
 const EYES = 0.75;            // så høyt over bakken er øynene. Du har ikke bein, så kroppen ligger på gulvet
-const CREEP = 0.9;            // farten med styrespaken i VR. Det er mye fortere å bruke armene
+const CREEP = 1.8;            // farten med styrespaken i VR. Det er fortere å bruke armene
 const PALM = 0.07;            // håndflaten er litt foran kontrolleren
 const BODY = 0.28;            // så nær en vegg man kommer
 const TURN = Math.PI / 6;     // hvor mye man snur seg per dytt på høyre styrespak
@@ -330,14 +330,23 @@ export class Game {
     return out;
   }
 
-  // De samme hendene ute i rommet. En hånd som holder i noe, blir der den er.
+  // Et lite rykk i kontrolleren når hånden får tak.
+  buzz() {
+    for (const source of this.renderer.xr.getSession()?.inputSources ?? []) {
+      const hand = this.arms.hands[source.handedness === 'left' ? 'L' : 'R'];
+      if (hand.fresh) source.gamepad?.hapticActuators?.[0]?.pulse?.(0.35, 25);
+    }
+  }
+
+  // De samme hendene ute i rommet, på enden av de lange armene. De stopper foran vegger og gulv.
   hands() {
     const out = {};
     for (const [side, h] of Object.entries(this.held ?? {})) {
-      const arm = this.arms.hands[side];
       const direction = h.direction.clone().transformDirection(this.body.matrixWorld);
-      const position = h.position.clone().applyMatrix4(this.body.matrixWorld);
-      if (arm.touch && arm.at) position.copy(arm.at).addScaledVector(direction, -PALM);
+      const palm = h.position.clone().addScaledVector(h.direction, PALM);
+      const position = stretch(palm, this.camera.position).applyMatrix4(this.body.matrixWorld);
+      if (this.trip?.kind !== 'slutt') stopAt(this.bane, this.head, position); // nødpoden er utenfor kartet
+      position.addScaledVector(direction, -PALM);
       out[side] = { position, direction };
     }
     return out;
@@ -575,14 +584,13 @@ export class Game {
     this.held = this.readHands();
     if (still) this.arms.letGo();
     else if (this.inVR) {
-      const local = {};
-      const wanted = {};
-      for (const [side, h] of Object.entries(this.held)) {
-        const palm = h.position.clone().addScaledVector(h.direction, PALM);
-        wanted[side] = palm.clone().applyMatrix4(this.body.matrixWorld);
-        local[side] = palm.applyEuler(this.body.rotation);
-      }
-      const pull = this.arms.update(delta, this.bane, wanted, local, { swimming, surface: 0 });
+      const palms = {};
+      for (const [side, h] of Object.entries(this.held)) palms[side] = h.position.clone().addScaledVector(h.direction, PALM);
+      const pull = this.arms.update(delta, this.bane, {
+        palms, eyes: this.camera.position, matrix: this.body.matrixWorld, turn: this.body.rotation.y, head: this.head,
+        look: this.forward, swimming, grounded: this.low <= this.baseAt(this.head.x, this.head.z) + 0.04,
+      });
+      this.buzz();
       dx += pull.x;
       dz += pull.z;
       this.low += pull.y;
@@ -616,7 +624,7 @@ export class Game {
     if (swimming) this.low += (bottom - this.low) * slow;
     else if (this.low <= bottom) {
       this.low += (bottom - this.low) * slow;
-      this.arms.rest(delta);
+      this.arms.rest();
     }
     const roof = ceilingOf(this.bane, at.x, at.z) - 0.15;
     if (this.low + this.camera.position.y > roof) {

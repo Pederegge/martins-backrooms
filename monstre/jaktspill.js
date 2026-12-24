@@ -185,7 +185,7 @@ export class HuntGame extends Game {
           const before = this.fists[side];
           const reach = h.position.clone().addScaledVector(h.direction, 0.35);
           const speed = before ? reach.distanceTo(before) / delta : 0;
-          if (speed > 1.3 && reach.y < high && Math.hypot(reach.x - x, reach.z - z) < 0.75 * m.kind.size) hit(m, this.head.x, this.head.z);
+          if (speed > 2 && reach.y < high && Math.hypot(reach.x - x, reach.z - z) < 0.75 * m.kind.size) hit(m, this.head.x, this.head.z);
         }
       } else if (Math.hypot(x - this.head.x, z - this.head.z) < 1.9 && (x - this.head.x) * this.forward.x + (z - this.head.z) * this.forward.z > 0) hit(m, this.head.x, this.head.z);
     }
@@ -228,6 +228,7 @@ export class HuntGame extends Game {
     this.scare = { ...SCARES[name], name, monster, time: 0, from, dir: flat.clone(), yaw: this.camera.rotation.y, pitch: this.camera.rotation.x, moved: false, cue: 0 };
     this.stuck = true;
     this.arms.letGo();
+    for (const m of monster.figure.meshes) m.visible = true;
     // Under angrepet tegnes monsteret foran veggene, så det aldri forsvinner inn i en vegg du står inntil.
     monster.figure.uniforms.uFront.value = 1;
     monster.figure.uniforms.uAura.value.set(0, 0, 0);
@@ -271,7 +272,7 @@ export class HuntGame extends Game {
     let near = Infinity;
     for (const m of this.monsters) {
       const before = m.hunter.state;
-      const caught = m.hunt(delta, player, this.head);
+      const caught = m.hunt(delta, player, this.head, this.forward);
       if (m.hunter.state !== before) this.onState(m.hunter.state);
       // Skjæret rundt monsteret viser hvilken evne som virker på det.
       const see = this.skills.active('radar');

@@ -13,6 +13,7 @@ export const KINDS = {
   stor: { size: 1.28, head: 0.92, pitch: 0.7, tint: [0.62, 0.74, 0.66], choices: { walk: 1.0, chase: 1.8, sight: 16, memory: 9, reach: 1.2 } },
 };
 const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
+const FAR = 30; // lenger unna enn dette ser du det ikke
 const turn = new THREE.Quaternion();
 const axis = new THREE.Vector3();
 
@@ -50,12 +51,13 @@ export class Monster {
   }
 
   // Svarer ja når det har tatt deg.
-  hunt(delta, player, eye) {
+  hunt(delta, player, eye, look) {
     if (!this.root.visible) return false;
     const { hunter, figure } = this;
     this.time += delta;
     const caught = hunter.update(delta, player);
     this.show();
+    this.draw(eye, look);
     if (hunter.stun > 0) figure.play('Stå', { speed: 0.3 });
     else if (hunter.swimming) {
       // En .blend-fil uten Svøm virker fortsatt. Da går det gjennom vannet.
@@ -69,6 +71,15 @@ export class Monster {
     }
     this.pose(delta, eye);
     return caught;
+  }
+
+  // Monstre bak deg eller langt borte i tåka blir ikke tegnet. Da slipper brillene det arbeidet.
+  draw(eye, look) {
+    const { x, y, z } = this.root.position;
+    const away = Math.hypot(x - eye.x, z - eye.z);
+    const ahead = ((x - eye.x) * look.x + (y + 1 - eye.y) * look.y + (z - eye.z) * look.z) / (away || 1);
+    const seen = away < 4 || (ahead > 0.2 && away < FAR);
+    for (const m of this.figure.meshes) m.visible = seen;
   }
 
   // Bevegelsen, og rykkene i hodet som gjør at det aldri er helt til å stole på.
