@@ -478,7 +478,11 @@ export async function buildWorld(bane, renderer) {
   if (bane.floor.includes(SHIP)) group.add(...buildShip(parts, bane, set));
   if (arena) group.add(...arena.build(parts, set, flames));
   const surfaces = parts.meshes(set);
-  arena?.prepare(surfaces.filter((m) => m.material === set[`wall${SAND}`]), set[`wall${SAND}`]);
+  if (arena) {
+    const [stone, sand] = [set[`wall${SAND}`], set[`floor${SAND}`]];
+    const made = (material) => surfaces.filter((m) => m.material === material);
+    arena.prepare(made(stone), stone, made(sand), sand, set[`floor${SHIP}`].uniforms.uMap.value);
+  }
   group.add(...surfaces, ...buildLamps(bane, set));
   if (flames.length) group.add(look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
   if (portals.length) group.add(look.billboards(portals, set.portal));
@@ -492,10 +496,10 @@ export async function buildWorld(bane, renderer) {
   const { darkness, fog, fogColour } = bane.settings;
   const normal = { ambient: bane.sea ? 0.012 : 0.16 * (1 - darkness) ** 2 + 0.004, gain: 1.7 - 0.9 * darkness, fog: fog ** 1.6 * 0.3 };
   // Kartene i spillet er dystre: lampene når kortere, og det ligger tåke i alle rom. Rommene Martin bygger selv, er som han har satt dem.
-  // På skipet er illusjonen falt: alt lyset er på, alarmen går, og gulvet viser veien ut.
+  // På skipet er illusjonen falt: alt lyset er på, alarmen går, og et lys viser veien ut.
   const exposed = bane.key === 'romskip';
   const way = exposed || bane.key === 'arena' ? guide(bane) : null;
-  if (way) group.add(way.group);
+  if (way) group.add(way.mesh);
   const alarm = { level: exposed ? 1 : 0, goal: exposed ? 1 : 0 };
   if (bane.key && !bane.sea && !exposed) {
     // Den første banen er lysere enn resten, så man ser hvor man går.
@@ -507,6 +511,7 @@ export async function buildWorld(bane, renderer) {
 
   const sun = new DayAndNight(outside);
 
+  let shown = 1; // søylen over utgangen kan slås av mens du har noe annet å gjøre først
   let safe = false;
   let dim = 0;
   // Strømmen går av og til helt. Da er det mørkt et lite øyeblikk, og så kommer lyset tilbake.
@@ -526,6 +531,7 @@ export async function buildWorld(bane, renderer) {
     get alarm() { return alarm.level; },
     // Den korteste veien til utgangen, som punkter { x, z }. Bare på kartene med veiviser.
     path: way?.path ?? [],
+    showWay(on) { shown = on ? 1 : 0; },
     // Lysknappen: alt lys på, ingen tåke.
     setSafe(on) { safe = on; },
     // Slukker rommet, fra 0 til 1. Brukes av jumpscarene.
@@ -554,7 +560,7 @@ export async function buildWorld(bane, renderer) {
       sun.use();
       look.shared.uMoon.value = bane.sea ? 1 : 0;
       const houses = bane.things.filter((t) => t.type === 'hus');
-      look.shared.uHouses.value.forEach((v, i) => (houses[i] ? v.set((houses[i].x + houses[i].w / 2) * CELL, (houses[i].y + houses[i].h / 2) * CELL) : v.set(-1000, -1000)));
+      look.shared.uHouses.value.forEach((v, i) => (houses[i] ? v.set((houses[i].x + houses[i].w / 2) * CELL, (houses[i].y + houses[i].h / 2) * CELL, houses[i].w * CELL / 2, houses[i].h * CELL / 2) : v.set(-1000, -1000, 0, 0)));
     },
     // Klokka på himmelen begynner forfra.
     morning() { sun.reset(); },
@@ -575,7 +581,7 @@ export async function buildWorld(bane, renderer) {
       const thick = sun.fog(normal.fog, FOG_COLOURS[fogColour].rgb);
       look.shared.uFog.value = safe ? 0 : thick;
       alarm.level += (alarm.goal - alarm.level) * Math.min(1, delta * 0.9);
-      way?.set(safe ? 0 : alarm.level * Math.max(0, 1 - dim * 1.5)); // ingenting lyser gjennom når det blir svart
+      way?.set(safe ? 0 : shown * alarm.level * Math.max(0, 1 - dim * 1.5)); // ingenting lyser gjennom når det blir svart
       if (alarm.level > 0.01 && !safe) {
         // Kaldt, hvitt lys over alt, og et rødt som går i bølger. Under ett blink i sekundet, og aldri brått.
         const a = alarm.level * (1 - dim);

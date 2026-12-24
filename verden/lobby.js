@@ -626,7 +626,7 @@ export class Lobby {
     game.dress(m);
     game.sound.once('knapp');
     if (m) game.sound.once('hvisking');
-    game.say(m ? 'Look at your arms.\nThen look in the mirror.' : 'You are yourself again.', 4);
+    game.say(m ? 'Look in the mirror.' : '', 4);
     this.drawMonsters();
   }
 
@@ -740,7 +740,7 @@ export class Lobby {
     this.hidden.visible = z < 0.1;
     this.knock = Math.max(0, (this.knock ?? 0) - delta);
     const wasTold = this.told.cabinet;
-    this.tell('cabinet', this.where() === 'lobby' && Math.hypot(x - 3, z - DEEP) < 1.9, 'The cabinet is locked.\nSomething is moving in there.', 'banking');
+    this.tell('cabinet', this.where() === 'lobby' && Math.hypot(x - 3, z - DEEP) < 1.9, 'Locked.', 'banking');
     if (this.told.cabinet !== wasTold) this.knock = 1.6;
     this.cabinet.rotation.z = this.knock > 0 ? 0.012 * Math.sin(this.time * 41) * (this.knock % 0.55 > 0.35) : 0;
     this.panic = Math.max(0, this.panic - delta);
@@ -756,8 +756,8 @@ export class Lobby {
       for (const b of buttons.list) b.material.uniforms.uGlow.value = 0.5 + b.down;
     }
     this.computer.update(delta, Math.hypot(x - this.computerAt.x, z - this.computerAt.y) < 1.1);
-    this.tell('hammer', z < HALLWAY + 1.9 && Math.abs(x) < 1, 'The ban hammer.\nIt works when others can join.');
-    this.tell('players', wing === 'langt høyre' && x > 3.6, 'Nobody else is here yet.\nYou think.');
+    this.tell('hammer', z < HALLWAY + 1.9 && Math.abs(x) < 1, 'The ban hammer.');
+    this.tell('players', wing === 'langt høyre' && x > 3.6, 'Nobody is here.\nYou think.');
     const seat = this.chair.getWorldPosition(new THREE.Vector3());
     const want = Math.atan2(game.head.x - seat.x, game.head.z - seat.z) - this.chairTurn;
     const off = Math.atan2(Math.sin(want - this.chair.rotation.y), Math.cos(want - this.chair.rotation.y));

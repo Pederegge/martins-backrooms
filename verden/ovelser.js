@@ -15,9 +15,9 @@ const smooth = THREE.MathUtils.smoothstep;
 
 // Øvelsene i rekkefølge. x og z er stedet, og up er hvor høyt over det bananen henger.
 const LESSONS = [
-  { show: 'walk', x: 31.4, z: 45, up: 0.75, vr: 'Hands on the ground.\nPull yourself forward!', screen: 'Walk with W A S D.\nGet the banana!' },
-  { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Push down with both hands\nto lift yourself up!', screen: 'Press V to jump!' },
-  { show: 'climb', x: STUMP.x, z: STUMP.z, up: STUMP.top + 0.6, vr: 'Grab the tree high up\nand pull down to climb!', screen: 'Walk to the tree stump.\nHold V to climb!' },
+  { show: 'walk', x: 31.4, z: 45, up: 0.75, vr: 'Pull yourself forward\nwith your hands!', screen: 'W A S D to walk' },
+  { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Push down with both hands!', screen: 'V to jump' },
+  { show: 'climb', x: STUMP.x, z: STUMP.z, up: STUMP.top + 0.6, vr: 'Grab the tree\nand pull down!', screen: 'Hold V to climb' },
 ];
 
 function bananaShape() {

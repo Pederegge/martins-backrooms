@@ -94,7 +94,7 @@ export class Finale extends Film {
     this.steps = [key, ...mixed([left, right]), ...mixed([blue, yellow, green]), launch];
     this.launch = launch;
     this.cockpit.draw(['NO POWER'], { colour: '#ff5a3a' });
-    game.say('Get in! They are coming!', 4);
+    game.say('Get in!', 4);
     game.sound.once('alarm');
   }
 
@@ -296,7 +296,7 @@ export class Finale extends Film {
         this.wait = true;
         this.idle = 0;
         this.draw();
-        game.say('Hit the big red button\nfor hyperspeed!', 5);
+        game.say('Hit the red button!', 5);
       }
     }
     if (part === 'hyper') {

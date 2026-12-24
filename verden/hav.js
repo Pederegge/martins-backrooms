@@ -291,7 +291,7 @@ export class Dive {
     if (far > 6 || this.asked || !this.game.isShut(this.gate.portal)) return;
     this.asked = true;
     const left = PEARLS - this.found.size;
-    this.game.say(`The gate is shut.\nFind ${left} more ${left > 1 ? 'pearls' : 'pearl'}. Follow the lights!`, 5);
+    this.game.say(`${left} more ${left > 1 ? 'pearls' : 'pearl'}!`, 5);
   }
 
   // Den siste perlen henger foran den store ålen. Skjellet der den ellers ville ligget, er tomt.
@@ -324,10 +324,10 @@ export class Dive {
     const left = PEARLS - this.found.size;
     this.openGate();
     if (left === 1 && this.hung && !this.found.has(LAST)) {
-      this.game.say('A pearl! The last one\nglows on the giant fish.\nTake it from above or behind!', 6);
+      this.game.say('The last one glows\non the giant fish.', 5);
       return;
     }
-    this.game.say(left ? `A pearl!\n${left} left.` : 'You have all the pearls.\nThe green gate is open!', 4);
+    this.game.say(left ? `${left} left` : 'The gate is open!', 4);
   }
 
   update(delta) {
@@ -347,7 +347,7 @@ export class Dive {
       this.puff -= delta;
       if (this.puff <= 0) { this.puff = 5 + Math.random() * 4; sound.once('bobler'); }
       if (this.air < SHORT) {
-        if (!this.told) { this.told = true; game.say('Air! Swim to the bubbles\nor up to the surface!', 3); }
+        if (!this.told) { this.told = true; game.say('You need air!', 3); }
         // Hjertet slår fortere og fortere.
         this.beat -= delta;
         if (this.beat <= 0) { this.beat = 0.42 + 0.06 * this.air; sound.once('hjerte'); }
@@ -370,12 +370,12 @@ export class Dive {
   // Lufta og perlene på håndleddet.
   draw(pen) {
     const colour = this.air < SHORT ? BAD : '#8fe8ff';
-    write(pen, 'AIR', 28, 72, 46, colour, { weight: 700 });
-    cells(pen, 138, 46, 352, 52, 14, Math.ceil(14 * this.part), colour, '#17323a');
-    write(pen, 'PEARLS', 28, 184, 34, DIM, { weight: 700 });
+    write(pen, 'AIR', 28, 138, 40, colour, { weight: 700 });
+    cells(pen, 138, 116, 352, 44, 14, Math.ceil(14 * this.part), colour, '#17323a');
+    write(pen, 'PEARLS', 28, 206, 34, DIM, { weight: 700 });
     for (let i = 0; i < PEARLS; i++) {
       pen.beginPath();
-      pen.arc(226 + i * 92, 184, 30, 0, Math.PI * 2);
+      pen.arc(226 + i * 92, 206, 27, 0, Math.PI * 2);
       pen.lineWidth = 4;
       pen.strokeStyle = pen.fillStyle = '#e8f4ff';
       if (i < this.found.size) pen.fill();
