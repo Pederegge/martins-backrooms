@@ -24,6 +24,7 @@ export class Fight {
     this.state = 'sverd';      // sverd, pause, slag, del, konsoll og ferdig
     this.wait = 0;
     quest.game.world.arena?.illusion.mend();
+    quest.game.world.setAlarm(false);
   }
 
   get done() { return this.state === 'ferdig'; }
@@ -104,8 +105,9 @@ export class Fight {
     const { game } = this.quest;
     this.state = 'ferdig';
     game.unlock();
+    game.world.setAlarm(true);
     game.sound.once('nokkel');
-    game.say(this.quest.game.world.arena?.illusion.time >= 0 ? 'It was all an illusion!\nRun for the green gate!' : 'You won!\nThe green gate is open.', 6);
+    game.say(this.quest.game.world.arena?.illusion.time >= 0 ? 'It was all an illusion!\nFollow the green lights to the gate!' : 'You won!\nThe green gate is open.', 6);
   }
 
   rest(seconds) {

@@ -1006,6 +1006,21 @@ def sagmotor(seconds=3):
     save('sagmotor', room(norm(out) + .28 * chain, 1.2, .2, 6500), True, .7, 96)
 
 
+def sirene(seconds=9):
+    """Alarmen på skipet: den stiger, holder seg oppe og faller, og ekkoet går gjennom hele skroget."""
+    n = int(seconds * RATE)
+    s = np.arange(n) / RATE
+    k = (s % 4.5) / 4.5
+    f = 205 + 330 * np.clip(np.sin(np.pi * np.clip(k / .8, 0, 1)), 0, 1) ** .6
+    p = 2 * np.pi * np.cumsum(f) / RATE
+    level = np.clip(k / .06, 0, 1) * np.clip((.86 - k) / .12, 0, 1)
+    out = sum(np.sin(p * h) / h ** 1.15 for h in range(1, 9)) * level + .5 * sum(np.sin(p * 1.498 * h) / h ** 1.4 for h in range(1, 5)) * level
+    for at in (3.95, 4.2, 8.45, 8.7):
+        q = times(.13)
+        add(out, at, 1.1 * np.sign(np.sin(2 * np.pi * 96 * q)) * np.sin(np.pi * q / .13) ** .5)
+    save('sirene', room(np.tanh(.8 * out), 4.5, .5, 2600), True, .7, 80)
+
+
 def ping():
     """Den har sett seg om: et rovdyr av metall som peiler."""
     s = times(1.7)
@@ -1153,7 +1168,7 @@ def kjetting(seconds=4):
     save('kjetting', room(out, 3.5, .55, 3000), False, .6)
 
 
-STEMNING = (atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_arena, atmos_lobby, atmos_natt, straalejakt, sagmotor, ping, loft, avgang, pesing, plaskstor, fallvind, hval, port, horn, verktoy, tungeskritt, skriklangt, kjetting)
+STEMNING = (atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_arena, atmos_lobby, atmos_natt, straalejakt, sagmotor, sirene, ping, loft, avgang, pesing, plaskstor, fallvind, hval, port, horn, verktoy, tungeskritt, skriklangt, kjetting)
 
 ALL = (jungel, sag, morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
        torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler, hjerte) + STEMNING

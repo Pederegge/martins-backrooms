@@ -428,7 +428,7 @@ export class Game {
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
     if (this.cold) this.warm();
-    this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low });
+    this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     if (!this.trip) this.quest.lobby?.mirror?.reflect(this);
     this.renderer.render(this.scene, this.camera);
   }

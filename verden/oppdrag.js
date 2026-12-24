@@ -229,7 +229,7 @@ export class Quest {
   greet() {
     this.game.say({
       'martins-kart': 'Find the 4 pieces of the key.\nPut it together at the base.',
-      romskip: 'You are in their spaceship.\nThe escape pod is on the far side.',
+      romskip: 'They know you are here!\nFollow the green lights to the pod.',
       arena: 'Everyone is watching you.\nPull the sword out of the water.',
       havet: 'Everything is under water.\nFind the 3 pearls. Come up for air!',
       bum: 'The power core for the escape pod\nis in one of the houses.',

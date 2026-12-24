@@ -10,6 +10,7 @@ import { buildShip, holo, tank } from './skip.js';
 import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
 import { buildDeep } from './dypet.js';
+import { guide } from './veiviser.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
@@ -458,7 +459,7 @@ export async function buildWorld(bane, renderer) {
       }
     }
   }
-  if (bane.key && !bane.sea) {
+  if (bane.key && !bane.sea && bane.key !== 'romskip') {
     // Røyk som kryper langs gulvet. Den er tynn, og bare noen få skyer er nære nok til å bli tegnet samtidig.
     const free = (x, y) => bane.floorAt(x, y) && !bane.holeAt(x, y) && !bane.cornerAt(x, y);
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
@@ -488,7 +489,12 @@ export async function buildWorld(bane, renderer) {
   const { darkness, fog, fogColour } = bane.settings;
   const normal = { ambient: bane.sea ? 0.012 : 0.16 * (1 - darkness) ** 2 + 0.004, gain: 1.7 - 0.9 * darkness, fog: fog ** 1.6 * 0.3 };
   // Kartene i spillet er dystre: lampene når kortere, og det ligger tåke i alle rom. Rommene Martin bygger selv, er som han har satt dem.
-  if (bane.key && !bane.sea) {
+  // På skipet er illusjonen falt: alt lyset er på, alarmen går, og gulvet viser veien ut.
+  const exposed = bane.key === 'romskip';
+  const way = exposed || bane.key === 'arena' ? guide(bane) : null;
+  if (way) group.add(way.group);
+  const alarm = { level: exposed ? 1 : 0, goal: exposed ? 1 : 0 };
+  if (bane.key && !bane.sea && !exposed) {
     normal.ambient *= 0.4;
     normal.gain *= 0.62;
     if (!outside) normal.fog = Math.max(normal.fog * 1.6, 0.045);
@@ -510,6 +516,9 @@ export async function buildWorld(bane, renderer) {
     arena,
     // 0 når det er dag ute, og 1 når det er natt. Inne er det alltid natt.
     get night() { return sun.night; },
+    // Alarmen, med alt lyset på. I arenaen begynner den når illusjonen faller.
+    setAlarm(on) { alarm.goal = on ? 1 : 0; if (!on) alarm.level = 0; },
+    get alarm() { return alarm.level; },
     // Lysknappen: alt lys på, ingen tåke.
     setSafe(on) { safe = on; },
     // Slukker rommet, fra 0 til 1. Brukes av jumpscarene.
@@ -558,6 +567,23 @@ export async function buildWorld(bane, renderer) {
       look.shared.uGain.value = (safe ? 0.5 : normal.gain) * (1 - dim);
       const thick = sun.fog(normal.fog, FOG_COLOURS[fogColour].rgb);
       look.shared.uFog.value = safe ? 0 : thick;
+      alarm.level += (alarm.goal - alarm.level) * Math.min(1, delta * 0.9);
+      way?.set(safe ? 0 : alarm.level);
+      if (alarm.level > 0.01 && !safe) {
+        // Kaldt, hvitt lys over alt, og et rødt som går i bølger. Under ett blink i sekundet, og aldri brått.
+        const a = alarm.level * (1 - dim);
+        const red = (0.5 - 0.5 * Math.cos(time * 5.2)) ** 2;
+        const { uAmbient, uGain, uFog, uFogColour } = look.shared;
+        const white = 0.62 * (1 - 0.6 * red);
+        uAmbient.value.r += a * (white + 0.5 * red);
+        uAmbient.value.g += a * (white * 1.07 + 0.015 * red);
+        uAmbient.value.b += a * (white * 1.12 + 0.02 * red);
+        uGain.value *= 1 - 0.25 * a;
+        uFog.value *= 1 - 0.7 * a;
+        const base = FOG_COLOURS[fogColour].rgb;
+        const pale = [0.42 + 0.3 * red, 0.5 - 0.36 * red, 0.54 - 0.4 * red];
+        if (!sun.outdoors) uFogColour.value.setRGB(...base.map((c, i) => c + (pale[i] - c) * a));
+      }
       for (const f of flicker) {
         f.wait -= delta;
         if (f.wait <= 0) {
@@ -568,7 +594,7 @@ export async function buildWorld(bane, renderer) {
         }
         f.level += (f.target - f.level) * Math.min(1, delta * 18);
       }
-      if (bane.key) {
+      if (bane.key && alarm.level < 0.1) {
         power.wait -= delta * sun.night;
         if (power.wait <= 0) {
           power.out = 1.2 + Math.random() * 2.2;

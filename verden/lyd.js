@@ -22,7 +22,7 @@ export function load(context, name) {
   return buffers.get(name);
 }
 
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['ild', 'vann', 'portal', 'felt', 'straalejakt', 'sagmotor'].includes(name);
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['ild', 'vann', 'portal', 'felt', 'straalejakt', 'sagmotor', 'sirene'].includes(name);
 
 export function play(context, buffer, name, output) {
   const source = context.createBufferSource();
@@ -103,6 +103,14 @@ export class Soundscape {
       pools.set(key, [pool[0] + x, pool[1] + y, pool[2] + 1]);
     });
     for (const [x, y, n] of pools.values()) this.add('vann', [(x / n + 0.5) * CELL, 0, (y / n + 0.5) * CELL]);
+  }
+
+  // Alarmen på skipet uler så lenge lyset er på.
+  siren(level, at) {
+    if (!level && !this.wail) return;
+    this.wail ??= this.hold('sirene', at, { reach: 40 });
+    if (level > 0.05) this.wail.set({ level: 0.42 * level, at: [at[0], at[1] + 6, at[2]] });
+    else { this.wail.stop(); this.wail = null; }
   }
 
   // En lyd som bare spilles én gang, midt i hodet.
@@ -275,6 +283,7 @@ export class Soundscape {
       }
     }
     this.atmos.update(delta, position, this.day);
+    this.siren(mood?.alarm ?? 0, position.toArray());
     if (!mood?.only && this.day < 0.5) this.surprises(delta, position);
   }
 
@@ -304,6 +313,7 @@ export class Soundscape {
     this.stopped = true;
     this.score.stop();
     this.atmos.stop();
+    this.wail?.stop();
     for (const e of this.emitters) if (e.live) this.close(e);
     this.master.disconnect();
   }
