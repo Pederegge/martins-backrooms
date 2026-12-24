@@ -6,6 +6,7 @@ import { shared } from './flater.js';
 import { SEAT } from './baat.js';
 import { HULL } from './lett.js';
 import { Pile, Puffs, air, falling, setMood, tuftsOfPalm } from './ruinlys.js';
+import { Lightning } from './uvaer.js';
 import { LEVEL, boat, heightAt, wild } from './sjo.js';
 
 const SPEED = 8;                 // meter i sekundet
@@ -32,10 +33,10 @@ const STEPS = [
   { part: 'gas', kind: 'push', time: 0.6, vr: 'Push the throttle\nforward. GO!', screen: 'Look at the throttle\nand hold SPACE. GO!' },
 ];
 
-const sphere = (r, material) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), material); m.frustumCulled = false; m.visible = false; return m; };
+export const sphere = (r, material) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), material); m.frustumCulled = false; m.visible = false; return m; };
 
 // Merket i vannet som viser hvor det kommer: en lang stripe for en arm, og en sirkel for syre.
-function marker(round, colour) {
+export function marker(round, colour) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms: { ...air, uMuch: { value: 0 }, uTint: { value: new THREE.Vector3(...colour) } }, transparent: true, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -98,9 +99,13 @@ export class Ride {
     this.home = this.boat.root.position.clone();
     this.shapes = shapes();
     this.spray = new Puffs(shared.uNoise, 70, [0.75, 0.82, 0.86]);
-    this.rain = falling(520, { speed: 11, wide: 18, size: 0.012, long: 26, tint: [0.55, 0.65, 0.7], alpha: 0.5, wind: [0.25, 0.35] });
+    this.rain = falling(520, { speed: 11, wide: 18, size: 0.014, long: 28, tint: [0.7, 0.8, 0.86], alpha: 0.65, wind: [0.25, 0.35] });
     this.rain.material.uniforms.uMuch.value = 0;
-    this.group.add(this.spray.mesh, this.rain);
+    // Et tettere lag regn som kommer til når du nærmer deg øya.
+    this.heavy = falling(680, { speed: 14, wide: 15, size: 0.022, long: 34, tint: [0.95, 1.05, 1.1], alpha: 0.75, wind: [0.42, 0.5] });
+    this.heavy.material.uniforms.uMuch.value = 0;
+    this.group.add(this.spray.mesh, this.rain, this.heavy);
+    this.bolts = new Lightning(this.group, this.sound);
     this.kraken = world.kraken; // hører til kartet, så den er klar hver gang du går om bord
     this.kraken.root.visible = false;
     this.group.add(this.kraken.root);
@@ -124,7 +129,6 @@ export class Ride {
     this.canMesh = city.canMesh;
     this.sit();
     this.lay();
-    this.bolt = 5;
     this.boat.show(HULL);
     this.click = (e) => { if (e.button === 0) this.clicked = true; };
     addEventListener('mousedown', this.click);
@@ -535,20 +539,22 @@ export class Ride {
 
   weather(delta) {
     const part = past(this.z, ...NIGHT);
-    const out = this.stage === 'i land' || this.near ? past(this.z, LAST + 80, LAST) * 0.6 : 0;
-    setMood(out ? 'storm' : 'by', out ? 'oy' : 'storm', out || part);
-    wild.value = mix(0.07, 1, this.rough) * (1 - 0.75 * out);
-    this.rain.material.uniforms.uMuch.value = part * (1 - out);
-    // Lynet: ett glimt om gangen, og tordenen kommer etterpå.
-    if (part > 0.5) this.bolt -= delta;
-    if (this.bolt < 0) {
-      this.bolt = 7 + 6 * Math.random();
-      this.flash = 1;
-      const a = Math.random() * 6.28;
-      setTimeout(() => { if (!this.gone) this.sound?.from('torden', [this.x + Math.sin(a) * 30, 20, this.z + Math.cos(a) * 30], { level: 3, reach: 22 }); }, 700 + 900 * Math.random());
+    // Uværet blir verre og verre helt til du er framme. Bare bølgene legger seg inne ved land.
+    const p = this.stage === 'fart' || this.stage === 'synker' || this.stage === 'i land' ? this.progress : 0;
+    const near = this.near ? past(this.z, LAST + 80, LAST) : 0;
+    setMood('by', 'storm', part);
+    wild.value = mix(0.07, 0.85 + 0.25 * p, this.rough) * (1 - 0.7 * near);
+    this.rain.material.uniforms.uMuch.value = part * mix(0.45, 1, p);
+    this.heavy.material.uniforms.uMuch.value = part * smooth(p, 0.35, 0.95);
+    // Tåka tetner, men du skal fortsatt rekke å se det du må styre unna.
+    air.uThick.value += 0.013 * p * part;
+    for (const c of [air.uLow, air.uGlowing, air.uHigh]) c.value.multiplyScalar(1 - 0.4 * p * part); // og himmelen mørkner
+    this.banks = (this.banks ?? 1) - delta * p * part;
+    if (this.banks < 0 && this.stage === 'fart') {
+      this.banks = 0.22;
+      this.spray.puff(this.x + (Math.random() - 0.5) * 44, 1.5 + 2 * Math.random(), this.z - 28 - 30 * Math.random(), 9 + 5 * Math.random(), 4.5, 1.5, 0.2, 1);
     }
-    this.flash = Math.max(0, (this.flash ?? 0) - delta * 1.9);
-    air.uBolt.value = 0.3 * this.flash ** 2;
+    this.bolts.update(delta, { every: mix(8, 2.3, p), strong: mix(0.22, 0.5, p), at: this, on: part > 0.5 });
     const away = this.z < -120;
     if (away !== this.away) { this.away = away; for (const c of [...this.town, ...this.cityThings]) c.visible = !away; }
     if (away && this.city.titan.state !== 'borte') this.city.titan.hide();
@@ -652,6 +658,7 @@ export class Ride {
   dispose() {
     if (this.gone) return;
     this.gone = true;
+    this.bolts.dispose();
     const { game } = this;
     removeEventListener('mousedown', this.click);
     this.engine?.stop();
