@@ -27,6 +27,7 @@ const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
 const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], andre: ['vanlig', 'liten', 'sag'] };
 const PLAYER = './figurer/spiller.glb';
+const MOVES = ['./figurer/angrep.glb', './figurer/angrep-sag.glb']; // angrepene, for de vanlige og for den med saga
 const EEL = './figurer/aal.glb';
 const BEAR = './figurer/bamse.glb';
 const MOST = 3; // så mange monstre kan være i rommet samtidig, ellers hakker det i brillene
@@ -115,7 +116,16 @@ export class HuntGame extends Game {
     this.arena = false; // på et kart med sverd kommer fiendene bare i bølger
     this.blaster = new Blaster(this.scene);
     this.blaster.onSound = (what) => this.blasterSound(what);
-    this.crowd = new Crowd();
+    this.crowd = new Crowd(this.scene, (at) => {
+      const near = Math.max(0, 1 - Math.hypot(at.x - this.head.x, at.z - this.head.z) / 7);
+      if (near) this.shudder(near, 260);
+      const floor = this.bane.groundAt?.(at.x, at.z) ?? 0;
+      this.splinters.burst(34, floor, (d) => {
+        const w = Math.random() * 2 * Math.PI;
+        d.at.set(at.x + Math.cos(w) * 0.3, floor + 0.05, at.z + Math.sin(w) * 0.3);
+        d.speed.set(Math.cos(w) * 3, 1.5 + 3 * Math.random(), Math.sin(w) * 3);
+      });
+    });
     this.targets = [];  // ting blasteren kan ødelegge: { position, radius, hit() }
     this.sparks = new Drops(this.scene, 90, [0.75, 0.3, 1], { lit: { value: 1.2 }, size: 0.018 });
     this.heads = [];    // hoder som er hugget av
@@ -147,6 +157,7 @@ export class HuntGame extends Game {
     const bears = Bears.livesOn(bane);
     const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([PLAYER, ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL, bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
     const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
+    this.moves = fighting ? await Promise.all(MOVES.map(loadFigure)) : null;
     if (this.travelling !== travelling) throw new Error('It took too long.'); // du er alt sendt tilbake
     const fresh = !travelling;
     await super.open(bane);
@@ -160,7 +171,8 @@ export class HuntGame extends Game {
     this.arena = bane.things.some((t) => t.type === 'sverd');
     this.sword.open(bane);
     const light = new Light(bane);
-    const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, more);
+    const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, { ...more, moves: this.moves });
+    this.crowd.reset();
     this.monsters = homes.map((t, i) => make({ danger, home: t, kind: kindOf(t, i) }));
     // Denne brukes når ingen har satt ut noe monster, og til prank-husene der.
     if (!this.monsters.length && !sea) this.monsters = [make({ unmarked: this.unmarked })];
@@ -973,6 +985,7 @@ export class HuntGame extends Game {
     const player = {
       x: this.head.x, z: this.head.z, running: this.me.speed > 2.7,
       hidden: this.skills.active('usynlig'), sheltered: Boolean(this.bane.sheltered?.(...cell)),
+      lifted: this.head.y - (this.bane.groundAt?.(this.head.x, this.head.z) ?? 0) > EYES + 0.2, // du er i lufta
     };
     if (this.skills.active('armer')) this.punch(delta, hands);
     let near = Infinity;
@@ -991,6 +1004,7 @@ export class HuntGame extends Game {
       uFront.value = see ? 1 : 0;
       if (m.hunter.stun > 0 && m.shaking) uAura.value.set(0.015, 0.045, 0.10);
       else if (see) uAura.value.set(0.28, 0.02, 0.02);
+      else if (m.tell > 0) uAura.value.set(0.30 * m.tell, 0.02 * m.tell, 0); // varselet før et slag
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
       if (m.hunter.stun <= 0) m.shaking = false;
       if (m.hunter.state === 'jager') near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));

@@ -103,10 +103,10 @@ def claws():
 
 def thrust():
     """Trekker spydet langt tilbake, sikter, og støter det rett fram."""
-    back = lambda y, z: dict(right=(-0.52, y, z), turn=(-24, 0, 4))
+    back = lambda y, z: dict(right=(-0.52, y, z), turn=(18, 0, 4))
     return {0: pose(turn=(0, 0, 0)), 13: pose(10, yaw=-34, chest=0, head=-10, jaw=6, move=(0, 0.10, 0.06), **back(0.44, 1.02)), 26: pose(8, yaw=-40, chest=-2, head=-8, jaw=14, move=(0, 0.16, 0.06), **back(0.54, 1.06)),
-            30: pose(34, yaw=26, chest=12, head=-34, jaw=30, right=(-0.10, -1.14, 1.02), turn=(-20, 0, 0), left=(0.66, 0.10, 0.60), move=(0, -0.24, 0.05)),
-            37: pose(34, yaw=24, chest=12, head=-34, jaw=20, right=(-0.10, -1.08, 0.96), turn=(-20, 0, 0), left=(0.66, 0.10, 0.50), move=(0, -0.22, 0.05)), 56: pose(turn=(0, 0, 0))}
+            30: pose(34, yaw=26, chest=12, head=-34, jaw=30, right=(-0.10, -1.14, 1.02), turn=(26, 0, 0), left=(0.66, 0.10, 0.60), move=(0, -0.24, 0.05)),
+            37: pose(34, yaw=24, chest=12, head=-34, jaw=20, right=(-0.10, -1.08, 0.96), turn=(26, 0, 0), left=(0.66, 0.10, 0.50), move=(0, -0.22, 0.05)), 56: pose(turn=(0, 0, 0))}
 
 
 def ram():
