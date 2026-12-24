@@ -583,3 +583,21 @@ save('plasmasmell', plasma_burst(), 0.85)
 save('lad', charge(), 0.5)
 save('damp', steam(), 0.6)
 save('klikk', click(), 0.5)
+
+
+def crash_down(seconds=2.4):
+    """En hånd på størrelse med en bil slår i gulvet: et dypt drønn, metall som gir etter, og biter som regner ned."""
+    t = times(seconds)
+    n = len(t)
+    boom_ = np.sin(swept(t, 110, 27, 8)) * np.exp(-t * 2.6)
+    knock = band(rng.standard_normal(n), 60, 1800) * np.exp(-t * 17)
+    metal_ = sum(np.sin(2 * np.pi * f * t * (1 - 0.02 * t) + i) * np.exp(-t * (2.2 + 0.8 * i)) for i, f in enumerate((83, 127, 211, 347, 521, 797))) / 4
+    bits = np.zeros(n)
+    for _ in range(38):
+        at = int(rng.uniform(0.08, seconds - 0.4) ** 1.2 * RATE) % (n - 4000)
+        s_ = np.arange(3000) / RATE
+        bits[at:at + 3000] += rng.uniform(0.05, 0.3) * np.sin(2 * np.pi * rng.uniform(500, 3200) * s_) * np.exp(-s_ * rng.uniform(40, 120))
+    return np.tanh(1.6 * (1.2 * boom_ + 1.1 * knock + 0.5 * metal_) + 0.5 * bits * np.exp(-t * 0.8)) * ends(t, seconds, 0.001, 0.8)
+
+
+save('nedslag', crash_down(), 0.85)

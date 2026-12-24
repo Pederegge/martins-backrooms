@@ -8,7 +8,7 @@ import { Drops } from '../verden/vann.js';
 import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
-import { Giants } from './kjemper.js';
+import { Shadows } from './skygger.js';
 import { Monster } from './monster.js';
 import { MOST_POWER, Sword } from './sverd.js';
 import { BLAST, Blaster, blasterMesh, passes } from './blaster.js';
@@ -162,7 +162,9 @@ export class HuntGame extends Game {
     if (this.arena) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
-    this.giants = far ? new Giants(giant, giantArm, light, bane, this.sound.master, this.context) : null;
+    this.giants = far ? new Shadows(giant, giantArm, light, bane, this.sound.master, this.context, {
+      path: () => this.world?.path ?? [], onHit: (near) => { if (near > 0.05) this.shudder(near, 120 + 250 * near); },
+    }) : null;
     if (far) this.scene.add(this.giants.group);
     this.eel = eel ? new Eel(eelFile, eel, light, bane, this.sound.master, this.context) : null;
     if (eel) this.scene.add(this.eel.root);
