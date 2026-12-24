@@ -6,6 +6,7 @@ import * as look from './flater.js';
 import { shared } from './flater.js';
 import { SEAT } from './baat.js';
 import { Bazooka } from './bazooka.js';
+import { glide } from '../monstre/blekksprut.js';
 import { HULL, ROCKETS } from './lett.js';
 import { LAMP, Pile, Puffs, air, falling, setMood, tuftsOfPalm } from './ruinlys.js';
 import { Lightning } from './uvaer.js';
@@ -29,7 +30,7 @@ const smooth = THREE.MathUtils.smoothstep;
 const past = (z, from, to) => smooth(-z, -from, -to);
 const mix = THREE.MathUtils.lerp;
 const clamp = THREE.MathUtils.clamp;
-const v = new THREE.Vector3();
+const [v, b, c, depth, depth2] = Array.from({ length: 5 }, () => new THREE.Vector3());
 
 // Det du må gjøre for å starte motoren.
 const STEPS = [
@@ -115,7 +116,7 @@ export class Ride {
     this.kraken = world.kraken; // hører til kartet, så den er klar hver gang du går om bord
     this.kraken.root.visible = false;
     this.group.add(this.kraken.root);
-    this.arms = Array.from({ length: ARMS }, () => ({ tip: new THREE.Vector3(), power: 0, spit: 0, want: new THREE.Vector3() }));
+    this.arms = Array.from({ length: ARMS }, () => ({ tip: new THREE.Vector3(), power: 0, spit: 0, curl: 0, whip: 0, want: new THREE.Vector3(), speed: new THREE.Vector3() }));
     this.strip = marker(false, [0.9, 0.05, 0.02]);
     this.rings = [0, 1].map(() => marker(true, [0.35, 0.95, 0.05]));
     const goo = look.prop('#5d7a2c', { glow: 0.55, light: [0.4, 0.5, 0.4], shine: 1 });
@@ -503,16 +504,19 @@ export class Ride {
     const end = Boolean(this.dead);
     if (end) this.dead.time += delta;
     const sinking = end && this.dead.time > 1.4;
-    a.up += ((a.dive > 0 || sinking ? 0 : 1) - a.up) * Math.min(1, delta * (a.dive > 0 ? 2.4 : sinking ? 0.8 : 1.3));
+    // Den kommer opp og går ned tungt, uten rykk i noen ende.
+    const deep = depth.set(a.up, 0, 0);
+    glide(deep, a.sink ??= new THREE.Vector3(), depth2.set(a.dive > 0 || sinking ? 0 : 1, 0, 0), a.dive > 0 ? 3.2 : sinking ? 1.3 : 2.1, delta);
+    a.up = deep.x;
     this.hurt = Math.max(0, (this.hurt ?? 0) - delta);
     a.dive = Math.max(0, (a.dive ?? 0) - delta);
     if (a.dive > 0 && a.dive < 0.5 && !a.moved) { a.moved = true; a.side *= -1; }
     const at = v.set(this.home.x + this.side * 0.45 + a.side * 20, LEVEL - 27 * (1 - a.up) + 0.6 * Math.sin(this.time * 0.9), this.z - 34).clone();
     if (!this.monsterAt || a.up < 0.12) this.monsterAt = at.clone();
     this.monsterAt.x += (at.x - this.monsterAt.x) * Math.min(1, delta * 1.5);
-    this.monsterAt.x += 0.5 * this.hurt * Math.sin(this.time * 34);
+    this.recoil = (this.recoil ?? 0) + ((end ? 1 : this.hurt) - (this.recoil ?? 0)) * Math.min(1, delta * (this.hurt > 0.5 ? 8 : 2)); // treffet skyver den bakover
     this.monsterAt.y = at.y;
-    this.monsterAt.z = at.z;
+    this.monsterAt.z = at.z - 5 * this.recoil;
     const body = this.monsterAt;
     if (a.up < 0.95 && a.up > 0.05 && Math.random() < delta * 12) this.spray.puff(body.x + (Math.random() - 0.5) * 7, 0.6, body.z + 3, 4.5, 1.5, 0, 3, 0);
     this.roar = Math.max(0, (this.roar ?? 0) - delta);
@@ -537,7 +541,7 @@ export class Ride {
     }
     this.pose(delta, body);
     if (a.kind) this.strike(delta, a);
-    kraken.update(delta, { at: body, heading: Math.atan2(this.x - body.x, this.z - body.z), look: game.head, mouth: end ? 1 : Math.min(1, this.roar), arms: this.arms });
+    kraken.update(delta, { at: body, heading: Math.atan2(this.x - body.x, this.z - body.z), look: game.head, mouth: end ? 1 - 0.6 * smooth(this.dead.time, 1.6, 3) : Math.min(1, this.roar), hurt: Math.min(1, this.hurt * 1.6), dying: end ? smooth(this.dead.time, 0.7, 3) : 0, arms: this.arms });
     this.target.position.copy(kraken.head);
     this.target.position.y -= 3;
   }
@@ -561,15 +565,33 @@ export class Ride {
   pose(delta, body) {
     const { attack: a } = this;
     this.arms.forEach((arm, i) => {
-      const turn = ((i + 0.5) / ARMS) * Math.PI * 2 + 0.25 * Math.sin(this.time * 0.6 + i);
-      const r = 8 + 3 * Math.sin(this.time * 0.8 + i * 1.7);
-      let high = i % 3 ? 1 + 5 * Math.max(0, Math.sin(this.time * 0.9 + i * 2.1)) : 12 + 4 * Math.sin(this.time * 1.1 + i);
-      if (this.dead || this.hurt) high = 15 + 6 * Math.sin(this.time * 5 + i * 2);
+      // Hver arm har sin egen takt, så de aldri beveger seg likt.
+      const own = 0.8 + 0.09 * ((i * 5) % 8);
+      const turn = ((i + 0.5) / ARMS) * Math.PI * 2 + 0.25 * Math.sin(this.time * 0.6 * own + i);
+      let r = 8 + 3 * Math.sin(this.time * 0.8 * own + i * 1.7);
+      let high = i % 3 ? 1 + 5 * Math.max(0, Math.sin(this.time * 0.9 * own + i * 2.1)) : 12 + 4 * Math.sin(this.time * 1.1 * own + i);
+      let [pace, curl] = [2.6, i % 3 ? 0.35 : 1.5 + 0.7 * Math.sin(this.time * 0.7 * own + i)];
+      if (this.dead) {
+        // Først kaster den armene til værs. Så blir de slappe og faller i sjøen etter tur.
+        const limp = smooth(this.dead.time, 1 + 0.12 * i, 2.1 + 0.12 * i);
+        high = mix(16 + 5 * Math.sin(this.time * 4 + i * 2), -3, limp);
+        r = mix(9, 14, limp);
+        [pace, curl] = [mix(4.5, 2.2, limp), 2.4 * (1 - limp)];
+      } else if (this.hurt || this.recoil > 0.3) {
+        // Den krøller armene inn mot seg selv der det gjør vondt.
+        high = 15 + 3 * Math.sin(this.time * 3 * own + i * 2);
+        r = 5.5;
+        [pace, curl] = [5, 2.6];
+      }
       arm.want.set(body.x + Math.sin(turn) * r, body.y + high, body.z + Math.cos(turn) * r);
       const busy = a.kind && (a.kind === 'slag' ? i === 0 : i < 2);
-      if (!busy) { arm.power += (0.25 - arm.power) * Math.min(1, delta * 3); arm.spit = Math.max(0, arm.spit - delta * 2); }
-      if (!busy) arm.tip.lerp(arm.want, Math.min(1, delta * 4));
-      if (!busy && arm.tip.distanceTo(body) > 45) arm.tip.copy(arm.want);
+      if (busy) return;
+      arm.power += (0.25 - arm.power) * Math.min(1, delta * 2);
+      arm.spit = Math.max(0, arm.spit - delta * 2);
+      arm.curl = curl;
+      arm.whip = 0;
+      if (arm.tip.distanceTo(body) > 45) { arm.tip.copy(arm.want); arm.speed.set(0, 0, 0); }
+      glide(arm.tip, arm.speed, arm.want, pace, delta);
     });
   }
 
@@ -588,13 +610,23 @@ export class Ride {
       m.position.set(x, 0.55, this.z - 17);
       m.scale.set(3.4, 1, 48);
       m.material.uniforms.uMuch.value = smooth(t, 0, 0.3) * (0.7 + 0.3 * smooth(t, 0.9, 1.5));
-      const lift = smooth(t, 0, 1.1);
-      const fall = clamp((t - warn) / (hit - warn), 0, 1) ** 2;
-      const high = new THREE.Vector3(x, 17, this.z - 7);
-      const low = new THREE.Vector3(x, LEVEL + 0.4, this.z - 1);
-      if (t < warn) arm.tip.lerp(high, Math.min(1, delta * 5 * lift + 0.02));
-      else if (t < end - 0.4) arm.tip.lerpVectors(high, low, fall);
-      arm.power = t < warn ? lift : 1 - fall;
+      // Armen løftes tungt, legger seg bakover og henger et øyeblikk. Så kommer slaget innenfra og ut, og tuppen smeller ned sist.
+      const lift = smooth(t, 0, 1.3);
+      const back = smooth(t, 1.2, warn);
+      const low = b.set(x, LEVEL + 0.4, this.z - 1);
+      if (t < warn) {
+        glide(arm.tip, arm.speed, c.set(x - a.side * 1.5 * back, 15 + 4 * back, this.z - 8 - 7 * back), 3.4, delta);
+        a.from = arm.tip.clone().sub(low);
+      } else if (t < end - 0.55) {
+        const fall = clamp((t - warn) / (hit - warn), 0, 1) ** 1.8;
+        const over = c.set(0, 15, -3); // buen går fram over båten før den kommer ned
+        arm.tip.copy(low).addScaledVector(a.from, (1 - fall) ** 2).addScaledVector(over, 2 * fall * (1 - fall));
+        if (t > hit) arm.tip.y += 0.5 * Math.sin((t - hit) * 16) * Math.exp(-7 * (t - hit)); // den spretter så vidt på vannet
+        arm.speed.set(0, 0, 0);
+      } else glide(arm.tip, arm.speed, c.set(x + a.side * 3, LEVEL - 2, this.z - 15), 2.6, delta); // og sklir ned i sjøen igjen
+      arm.power = t < warn ? lift : Math.max(0, 1 - (t - warn + 0.12) / 0.26);
+      arm.whip = t < warn - 0.1 ? 0 : 1 - smooth(t, hit + 0.2, hit + 0.6);
+      arm.curl = t < warn - 0.05 ? 2.6 * lift : t < hit ? -0.3 : 0;
       if (t >= hit && !a.done) {
         a.done = true;
         this.sound.from('armslag', [x, 0, this.z - 4], { level: 2.6, reach: 7 });
@@ -610,8 +642,10 @@ export class Ride {
       const x = X + s;
       const arm = this.arms[i];
       const from = new THREE.Vector3(this.monsterAt.x - a.side * (6 + 3 * i), 11 + 3 * i, this.z - 15 + 3 * i);
-      arm.tip.lerp(from, Math.min(1, delta * 6));
-      arm.power = 0.5;
+      glide(arm.tip, arm.speed, from, 4.2, delta);
+      arm.power += (0.5 - arm.power) * Math.min(1, delta * 4);
+      arm.curl = 1.2 * (1 - smooth(t, spit - 0.25, spit)); // tuppen retter seg ut når den spytter
+      arm.whip = 0;
       arm.spit = smooth(t, 0.1, spit) * (1 - smooth(t, spit, spit + 0.4));
       const ring = this.rings[i];
       ring.visible = t < hit + 0.05;
@@ -746,6 +780,7 @@ export class Ride {
     this.monsterAt = null;
     this.near = this.warned = this.missed = false;
     this.dead = this.raftAt = null;
+    this.recoil = this.hurt = 0;
     this.health = Math.max(this.health, 1);
     this.gun.clear();
     this.raft.visible = this.raftRing.visible = false;

@@ -876,7 +876,7 @@ export class Game {
 
   // Hvor fort du faller, i meter i sekundet. Når det tar slutt, har du landet. Bildet ristes aldri av det.
   falls(before, calm) {
-    const now = calm ? 0 : this.inVR ? Math.max(0, -this.arms.velocity.y) : this.drop ?? 0;
+    const now = calm ? 0 : this.inVR ? Math.max(0, -this.arms.velocity.y) : this.fallSpeed ?? 0;
     this.plunge = now > 1.5 ? now : 0;
     if (!calm && before > 3 && now < 1 && !this.arms.climbing) this.landed(before);
   }
@@ -906,13 +906,13 @@ export class Game {
       // Hold V inntil en stamme for å klatre.
       const trunk = !swimming && this.keys.has('KeyV') && trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5);
       const over = this.low - bottom;
-      const falling = !swimming && !trunk && over > (this.drop ? 0 : 0.35); // små kanter og bakker går du mykt ned
-      this.drop = falling ? Math.min(FALLS, (this.drop || 0) + GRAVITY * delta) : 0;
+      const falling = !swimming && !trunk && over > (this.fallSpeed ? 0 : 0.35); // små kanter og bakker går du mykt ned
+      this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * delta) : 0;
       if (swimming) this.float(delta, at, bottom);
       else if (trunk && !trunk.log) this.low += CLIMB * delta;
       else if (falling) {
-        this.low = Math.max(bottom, this.low - this.drop * delta);
-        if (this.low === bottom) this.drop = 0;
+        this.low = Math.max(bottom, this.low - this.fallSpeed * delta);
+        if (this.low === bottom) this.fallSpeed = 0;
       } else this.low += (bottom - this.low) * Math.min(1, delta * 7);
       // På skjerm dukker du med C og hopper med V. I brillene gjør du det selv.
       this.hop = this.keys.has('KeyV') && !this.hop ? 0.75 : Math.max(0, (this.hop ?? 0) - delta);
