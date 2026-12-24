@@ -5,6 +5,7 @@ import * as look from './flater.js';
 import { BEACH, BLOCKS, CANS, LONG, STONES, SWITCH, WALL, WIDE, base } from './ruinby.js';
 import { Pile, many } from './ruinlys.js';
 import { Titan } from './titan.js';
+import { Taken } from '../monstre/grep.js';
 import { Throwing } from './kast.js';
 import { Pipe, beat } from './ror.js';
 import { Guard, loadGuards, outside } from './vakter.js';
@@ -51,6 +52,7 @@ export class City {
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
     this.titan = new Titan(game, bane, this.group, {
       figure: this.world.titan, houses: BLOCKS, area: { x0: 5, x1: WIDE - 5, z0: WALL.z1 + 5, z1: LONG - 4 }, onStep: (...how) => this.step(...how), onSeen: (seen) => this.spotted(seen),
+      roads: this.world.roads, onPeek: (what, bow) => this.peeking(what, bow),
     });
     this.eye = new Eye(game);
     this.power = new Power(game, bane, this.group, this.world.mats, pick(PARTS, NEEDED));
@@ -94,6 +96,20 @@ export class City {
       game.shudder(0.8, 400);
       game.say('Hide under a roof!', 3);
     } else game.say('It lost you.', 2.5);
+  }
+
+  // Titanen har gått ned på huk for å se inn til deg. Du får tid til å løpe før hånden kommer.
+  peeking(what, bow) {
+    const { game, titan } = this;
+    const at = [titan.at.x, 6, titan.at.z];
+    if (what === 'ned') { game.sound?.from('titanloft', at, { level: 1.6, rate: 0.6, reach: 12 }); game.shudder(0.6, 500); }
+    if (what === 'ser') { game.sound?.from('titanbrol', titan.figure.head.toArray(), { level: 0.9, rate: 0.6, reach: 6 }); game.shudder(0.8, 300); game.say('Run!', 2.5); }
+    if (what === 'hånd') game.sound?.from('titanloft', at, { level: 1.4, rate: 0.9, reach: 8 });
+    if (what === 'bom') { game.sound?.from('titansteg', [bow?.at.x ?? at[0], 1, bow?.at.z ?? at[2]], { level: 2, reach: 8 }); game.shudder(0.7, 200); }
+    if (what !== 'tatt' || game.trip || game.scare) return;
+    if (game.skills?.use?.('sjokk')) { game.say('Shock! Run!', 2.5); return; }
+    this.throwing.drop();
+    this.taken = new Taken(game, titan.figure, { feet: titan.feet, heading: titan.heading, side: 'R', much: bow.reach });
   }
 
   // Vakten står noen meter fra delen, på det samme dekket.
@@ -252,6 +268,11 @@ export class City {
     const { head } = game;
     this.time += delta;
     if (this.fresh) { this.fresh = false; this.prowl(); }
+    if (this.taken) {
+      if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }
+      else titan.shine(delta);
+      return;
+    }
     const { late } = this.quest; // tiden er ute, og alt leter etter deg
     const blind = Boolean(game.skills?.active('usynlig'));
     if (this.stage === 'by') {
