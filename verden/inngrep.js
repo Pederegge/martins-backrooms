@@ -129,7 +129,7 @@ export class Operation {
     }`));
     this.bulbs.position.set(0, 1.185, -1.05);
     this.cone = add(new THREE.CylinderGeometry(0.4, 0.95, 1.75, 28, 1, true).translate(0, 0.3, -1.05), shader({ uLamp: u.uLamp }, `uniform float uLamp; void main() {
-      gl_FragColor = vec4(vec3(1.0, 0.96, 0.82) * 0.05 * uLamp * vUv.y * (0.6 + 0.8 * texture2D(uNoise, vec2(vUv.x * 3.0, vUv.y * 0.6 + uTime * 0.02)).r), 1.0);
+      gl_FragColor = vec4(vec3(1.0, 0.96, 0.82) * 0.022 * uLamp * vUv.y * (0.6 + 0.8 * texture2D(uNoise, vec2(vUv.x * 3.0, vUv.y * 0.6 + uTime * 0.02)).r), 1.0);
       #include <colorspace_fragment>
     }`, { ...GLOWING, side: THREE.DoubleSide }));
     loadSurgery().catch(() => {});
@@ -272,8 +272,7 @@ export class Operation {
     this.once('sjimp-klynk', ENTER + 6.5);   // det lener seg over deg
     this.once('verktoy', ENTER + 7.6);
     this.once('sjimp-rop', ENTER + 8.4);     // saga hoster i gang
-    this.once('sjimp-klynk2', ENTER + 10.2); // den døde. Er det over?
-    this.once('sjimp-skrik', ENTER + 11.4);  // det griper leggen din
+    this.once('sjimp-skrik', ENTER + 12);    // etter stillheten, der bare pusten og hjertet er igjen, griper det leggen din
     this.once('sjimp-skrik2', ENTER + 15.6); // saga kommer ned
     this.once('sjimp-klynk', ENTER + 19);    // den stopper rett over
     this.once('sjimp-skrik', CUT - 1.1);     // ansiktet er helt inntil, og skriket varer inn i mørket
@@ -305,7 +304,7 @@ export class Operation {
     uLamp.value = after ? 0.7 * smooth(t, BACK, BACK + 1.6) : smooth(t, LAMP, LAMP + 0.25) * (1 - 0.35 * (this.surgeon?.motor ?? 0) * (0.5 + 0.5 * Math.sin(t * 8))); // saga tar strøm fra lampa
     uBack.value = after ? 0.5 * smooth(t, BACK, BACK + 2) : smooth(t, 0.4, 2.4);
     const g = this.glass.material.uniforms;
-    g.uOn.value = 0.5 * uBack.value;
+    g.uOn.value = 0.34 * uBack.value; // det meste av rommet er mørkt
     g.uNear.value = after ? 0 : smooth(t, 1.5, CUT - 6);
     g.uEyes.value = smooth(t, BACK + 2.6, BACK + 4) * (1 - smooth(t, LENGTH - 1.2, LENGTH - 0.3));
     this.straps.visible = !after;
@@ -349,7 +348,7 @@ export class Operation {
         if (this.was[side]) effort = Math.min(1, now.distanceTo(this.was[side]) / Math.max(delta, 0.001) / 0.7);
         this.was[side] = now.clone();
       }
-      this.pull[side] += (effort - this.pull[side]) * Math.min(1, delta * 9);
+      this.pull[side] += (effort - this.pull[side]) * Math.min(1, delta * (effort > this.pull[side] ? 25 : 5));
       this.much[side] = Math.min(1, wild * (0.5 + 0.5 * Math.sin(t * 1.7 + (side === 'L' ? 0 : 2))) + this.pull[side]);
       this.rest[side] = (this.rest[side] ?? 0) - delta;
       if (this.pull[side] > 0.5 && this.rest[side] < 0) {
