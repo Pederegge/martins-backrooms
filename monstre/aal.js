@@ -1,6 +1,8 @@
 // Ålen i vannet. Den svømmer i ring rundt deg, stopper, åpner kjeften og stuper rett fram. Da kan du svømme til siden.
 // Går du inn der det er for trangt for den store, får den ikke tak i deg.
 // I havet er den 28 meter lang, nesten svart, og glir rundt deg som et spøkelse. Du ser bleke øyne og noen få, svake lys langs kroppen.
+// I pannen har den en stilk med et lysende agn. Det er den siste perlen, se Dive i verden/hav.js.
+// Når de andre perlene er funnet, glir den rolig rundt samme sted. Den ser bare det som er rett foran den, så kom ovenfra eller bakfra.
 // En dyp puls går fortere jo nærmere den er. I de dype bassengene bor det en liten slektning, som bare biter om du blir for lenge.
 import * as THREE from 'three';
 import { CELL, SIZE, cellIndex } from '../verden/bane.js';
@@ -13,6 +15,8 @@ export const EELS = {
   hav: { size: 2.15, depth: 4, top: 1.6, wide: 3, swim: 2.0, dive: 5, dash: 3.4, chosen: 1.1, turn: 0.75, steer: 0.03, keep: 14, first: 40, wait: [16, 26], aim: 2.8, again: 1.4, most: 1, bite: 0.7, far: 60, deep: 6 },
   basseng: { size: 0.36, depth: 2, top: 0.15, swim: 1.5, dive: 3.6, turn: 2.6, steer: 0.1, keep: 2.6, first: 22, wait: [9, 14], aim: 1.7, again: 1.4, most: 1, bite: 0.42, far: 14, deep: 0, dash: 2.6, chosen: 0.65 },
 };
+const LURE = { slow: 0.75, ring: 5.5, high: -4.6, cone: 0.75, sees: 9, patience: 2.6, grab: 1.15 }; // høyt oppe, sakte og tålmodig, så agnet er mulig å ta
+const LIGHT = new THREE.Vector3(0.10, 0.85, 1.0);
 const LEAST = 6;       // så mange ruter vann må henge sammen før det bor noe der
 const JOINTS = 16;
 const NECK = 1.30;     // meter fra midten av hodet til halsen
@@ -84,6 +88,24 @@ function lanterns() {
   return points;
 }
 
+// Skinnet rundt agnet. Det synes på langt hold i mørket.
+function halo() {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    uniforms: { uOn: { value: 1 }, uTime: { value: 0 }, uAt: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform vec3 uAt; varying vec2 vAt; varying float vFar; void main() {
+      vec4 c = viewMatrix * vec4(uAt, 1.0); vFar = length(c.xyz); vAt = position.xy * 2.0;
+      c.xy += position.xy * 9.0; c.xyz *= max(0.2, vFar - 0.6) / vFar; gl_Position = projectionMatrix * c; }`,
+    fragmentShader: `uniform float uOn, uTime; varying vec2 vAt; varying float vFar; void main() {
+      float r = length(vAt); float w = atan(vAt.y, vAt.x);
+      float rays = 0.85 + 0.15 * sin(w * 7.0 + uTime * 0.3) * sin(w * 3.0 - uTime * 0.2);
+      float soft = exp(-r * 3.4) * rays * smoothstep(1.0, 0.45, r), core = exp(-r * r * 900.0);
+      gl_FragColor = vec4((vec3(0.02, 0.36, 0.46) * soft * exp(-vFar * 0.018) + vec3(0.55, 1.0, 1.0) * core * exp(-vFar * 0.012)) * uOn, 1.0); }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 5;
+  return mesh;
+}
+
 export class Eel {
   // Hva slags ål bor her, om noen?
   static kindFor(bane) {
@@ -115,11 +137,30 @@ export class Eel {
       this.glow = lanterns();
       this.root.add(this.glow);
     }
+    if (bones.Agn) {
+      this.lure = new THREE.Vector3(); // der lyset er
+      this.lit = 1;                    // 0 når du har tatt det
+      this.stalk = [0, 1, 2, 3, 4].map((i) => ({ bone: bones[`Stilk${i}`], turn: bones[`Stilk${i}`].quaternion.clone() }));
+      this.halo = halo();
+      this.root.add(this.halo);
+    }
     this.middle = new THREE.Vector3(); // der blasteren og sverdet kan treffe den
     this.track = [];
     this.at = new THREE.Vector3();     // halsen
     this.snout = new THREE.Vector3();
     this.reset();
+  }
+
+  // Er hodet eller en hånd ved lyset? points er stedene.
+  reached(points) {
+    return this.lit === 1 && this.root.visible && this.stun <= 0 && points.some((p) => p.distanceTo(this.lure) < LURE.grab);
+  }
+
+  // Lyset er tatt. Det slukner, og den stikker av.
+  lose(quiet = false) {
+    if (!this.lure || !this.lit) return;
+    this.lit = quiet ? 0 : 0.999;
+    if (!quiet) { this.stun = 0; this.hurt(12); }
   }
 
   shape() { this.root.scale.setScalar(1); }
@@ -129,6 +170,7 @@ export class Eel {
   // Hvor nær faren er, fra 0 til 1. Styrer pulsen.
   get dread() {
     if (this.state === 'sover' || this.state === 'flykter') return 0;
+    if (this.state === 'lokker') return 0.25 + 0.6 * clamp(this.irked / LURE.patience, 0, 1);
     return this.state === 'stuper' || this.state === 'sikter' ? 1 : 0.85 * (1 - smooth(this.gap ?? 99, 5, 30));
   }
 
@@ -161,6 +203,7 @@ export class Eel {
     this.woken = 0;
     this.speed = 0;
     this.gape = 0;
+    this.irked = 0;
     this.state = 'sover';
     this.clock = 0;
     this.wait = this.choices.first;
@@ -172,6 +215,7 @@ export class Eel {
     this.track.length = 0;
     this.straight();
     if (this.glow) this.glow.visible = true;
+    if (this.halo) this.halo.visible = true;
     this.lay();
     this.root.visible = false;
   }
@@ -269,8 +313,12 @@ export class Eel {
       const prey = wet && !hidden && this.fear <= 0;
       if (!prey && ['lurer', 'sikter', 'stuper', 'snur'].includes(this.state)) { this.go('sover'); this.goal = null; }
       if (this.state === 'flykter' && this.fear <= 0) this.go('sover');
+      if (this.tempt && this.lit && ['sover', 'lurer'].includes(this.state)) this.go('lokker');
+      if (this.state === 'lokker' && !(this.tempt && this.lit)) this.go('sover');
       if (this.state === 'sover' && prey) { this.go('lurer'); this.wait = Math.max(this.wait, 3); }
       if (!wet) this.wait = Math.min(choices.first, this.wait + delta); // utenfor vannet får du ro igjen
+      this.calm = Math.max(0, (this.calm ?? 0) - delta); // etter et bomstup får du ro
+      this.preyed = prey;
       caught = this.act(delta, head, surface);
     } else this.speed *= Math.exp(-delta * 4);
     this.pulse(delta);
@@ -290,6 +338,10 @@ export class Eel {
     if (this.stun > 0) uAura.value.set(0.02, 0.1, 0.22);
     else if (this.big) uAura.value.set(0.004, 0.010, 0.014).multiplyScalar(0.35 + 0.8 * this.woken);
     else uAura.value.set(0, 0, 0);
+    if (this.lure) {
+      if (this.lit < 1) this.lit = Math.max(0, this.lit - delta * 1.2);
+      this.gleam();
+    }
     if (this.root.visible) this.figure.update(0, head);
     this.voice.update(at, head, { present: false, chasing: false });
     return caught;
@@ -301,7 +353,38 @@ export class Eel {
     let [x, y, z] = [0, 0, 0];
     let [fast, bend, gape] = [choices.swim, choices.turn, 0.12 + 0.06 * Math.sin(this.time * 1.7)];
     this.shut = Math.max(0, this.shut - delta);
-    if (this.state === 'sikter') {
+    if (this.state === 'lokker') {
+      // Glir rundt og rundt med lyset foran seg, høyt nok til at du når det ovenfra.
+      const { tempt } = this;
+      const angle = Math.atan2(at.x - tempt.x, at.z - tempt.z) + 0.7;
+      [x, y, z] = [tempt.x + Math.sin(angle) * LURE.ring, LURE.high, tempt.z + Math.cos(angle) * LURE.ring];
+      if (!this.inWater(x, z) || !this.clear(at, x, z)) {
+        if (!this.goal || this.goal.distanceTo(at) < 2.5 || this.clock > 12) {
+          const near = [...this.cells].map((i) => new THREE.Vector3(((i % SIZE) + 0.5) * CELL, LURE.high, (Math.floor(i / SIZE) + 0.5) * CELL)).filter((p) => Math.hypot(p.x - tempt.x, p.z - tempt.z) < LURE.ring * 1.6 && p.distanceTo(at) > 4);
+          this.goal = near.length ? near[Math.floor(Math.random() * near.length)] : this.somewhere();
+          this.clock = 0;
+        }
+        [x, z] = [this.goal.x, this.goal.z];
+      }
+      fast = Math.hypot(at.x - tempt.x, at.z - tempt.z) > LURE.ring * 2.2 ? choices.swim : LURE.slow; // kommer dit først
+      bend *= 0.6;
+      gape = 0.35 + 0.12 * Math.sin(this.time * 0.6);
+      // Blir du for lenge rett foran kjeften, tar den deg på alvor. Du ser at kjeften åpner seg mer og mer.
+      const to = b.copy(head).sub(this.snout);
+      const away = to.length();
+      const ahead = to.normalize().dot(this.way(a));
+      const seen = !this.calm && this.preyed && away < LURE.sees && ahead > Math.cos(LURE.cone);
+      this.irked = clamp(this.irked + (seen ? delta : -delta * 1.5), 0, LURE.patience);
+      gape += 0.4 * this.irked / LURE.patience;
+      if (this.irked >= LURE.patience && this.clear(at, head.x, head.z)) {
+        this.irked = 0;
+        this.go('sikter');
+        this.tries = 0;
+        this.voice.once('dyp', 1);
+      }
+      this.chew = (this.chew ?? 4) - delta;
+      if (this.chew <= 0) { this.chew = 9 + 7 * Math.random(); this.voice.once('dyp', 0.5, undefined, 0.62 + 0.1 * Math.random()); }
+    } else if (this.state === 'sikter') {
       // Står nesten stille, ser rett på deg og åpner kjeften. Etter en bom går det fortere.
       const aim = this.tries > 0 ? choices.again : choices.aim;
       [x, y, z] = [head.x, head.y - surface, head.z];
@@ -323,6 +406,7 @@ export class Eel {
         this.voice.once('glefs', this.gap < 6 ? 1 : 0.6, undefined, this.big ? 0.8 : 1.4);
         this.wait = mix(...choices.wait, Math.random());
         this.goal = null;
+        this.calm = 9;
         this.go(this.tries < choices.most ? 'snur' : 'lurer');
         if (this.state === 'lurer') this.tries = 0;
       }
@@ -458,6 +542,7 @@ export class Eel {
     this.put(bones.Hode, this.at, a);
     this.snout.copy(this.at).addScaledVector(a, SNOUT * size);
     this.jaw(this.gape);
+    if (this.stalk) this.dangle();
     if (this.glow) this.shine();
     const here = new THREE.Vector3().copy(this.at);
     const next = new THREE.Vector3();
@@ -466,6 +551,31 @@ export class Eel {
       this.put(this.joints[i], here, b.subVectors(here, next).normalize());
       here.copy(next);
     }
+  }
+
+  // Stilken svaier etter hodet, og lyset sitter ytterst.
+  dangle() {
+    const slack = 0.10 + 0.05 * Math.min(1, this.speed / 3);
+    this.stalk.forEach(({ bone, turn }, i) => {
+      a.set(1, 0, 0);
+      bone.quaternion.copy(turn).multiply(q.setFromAxisAngle(a, slack * Math.sin(this.time * 0.9 - i * 0.6) - 0.05 * this.speed / 5));
+      a.set(0, 0, 1);
+      bone.quaternion.multiply(q.setFromAxisAngle(a, slack * 0.8 * Math.sin(this.time * 0.67 - i * 0.7) - 0.12 * this.veer));
+    });
+  }
+
+  gleam() {
+    const { bones, uniforms } = this.figure;
+    this.root.updateMatrixWorld(true);
+    bones.Agn.getWorldPosition(this.lure);
+    const on = this.lit * (0.86 + 0.14 * Math.sin(this.time * 1.3)) * (this.tempt ? 1.25 : 1);
+    uniforms.uLampAt.value.copy(this.lure);
+    uniforms.uLamp.value.copy(LIGHT).multiplyScalar(1.5 * on);
+    const { uOn, uTime, uAt } = this.halo.material.uniforms;
+    uOn.value = on;
+    uTime.value = this.time;
+    uAt.value.copy(this.lure);
+    for (const mesh of this.figure.meshes) if (mesh.name === 'Perle') mesh.visible = this.lit > 0.05;
   }
 
   // Lysprikkene langs sidene, og øynene.
@@ -486,7 +596,7 @@ export class Eel {
     const { Hode } = this.figure.bones;
     const turn = q.copy(Hode.quaternion).multiply(m0.copy(this.rest.get('Hode').turn).invert());
     for (const k of [-1, 1]) {
-      p.set(k * 0.36, 0.24, 0.09).sub(this.rest.get('Hode').at).multiplyScalar(size).applyQuaternion(turn).add(Hode.position);
+      p.set(k * 0.46, 0.44, 0.19).sub(this.rest.get('Hode').at).multiplyScalar(size).applyQuaternion(turn).add(Hode.position);
       position.setXYZ(n++, p.x, p.y, p.z);
     }
     position.needsUpdate = true;
@@ -496,13 +606,14 @@ export class Eel {
 
   jaw(open) {
     const { Kjeve } = this.figure.bones;
-    Kjeve.quaternion.copy(q.setFromAxisAngle(a.set(1, 0, 0), 0)).copy(this.rest.get('Kjeve').turn).multiply(q.setFromAxisAngle(a, JAW * open));
+    Kjeve.quaternion.copy(q.setFromAxisAngle(a.set(1, 0, 0), 0)).copy(this.rest.get('Kjeve').turn).multiply(q.setFromAxisAngle(a, this.lure ? 0.80 * open - 0.24 : JAW * open));
   }
 
   // I jumpscaren henger kroppen rett bak hodet, og kjeften går opp og igjen rundt deg. u er tiden siden den grep.
   bite(t, u) {
     const { bones } = this.figure;
     if (this.glow) this.glow.visible = false;
+    if (this.halo) this.halo.visible = false;
     const wave = this.time + t * 6;
     for (const [name, { at, turn }] of this.rest) {
       bones[name].position.copy(at);
@@ -514,6 +625,8 @@ export class Eel {
   }
 
   dispose() {
+    this.halo?.geometry.dispose();
+    this.halo?.material.dispose();
     this.glow?.geometry.dispose();
     this.glow?.material.dispose();
     this.voice.stop();
