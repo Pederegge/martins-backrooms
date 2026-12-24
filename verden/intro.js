@@ -236,6 +236,7 @@ export class Intro extends Film {
     this.once('ufo', COMES - 1.4);
     this.once('straale', BEAM);
     u.uDusk.value = smooth(t, 0, 5);
+    u.uFlee.value = smooth(t, 0, 9); // fuglene merker det først
     u.uGlow.value = smooth(t, COMES, OVER);
     u.uStorm.value = 0.85 * smooth(t, COMES, OVER);
     u.uBeam.value = smooth(t, BEAM, BEAM + 1);
@@ -335,6 +336,7 @@ export class Intro extends Film {
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
     game.scene.remove(this.world);
     this.world.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    this.jungle.uniforms.uShade.value.dispose();
     super.dispose();
   }
 }

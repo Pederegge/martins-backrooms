@@ -41,7 +41,7 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.
 - `skip.js`: ribbene, tankene og hologrammene i romskipet, og nødpoden slik den ser ut utenfra.
 - `lobby.js`: lobbyen der du våkner, etter tegningen til Martin: bordet med øksene, speilet, benken og det låste skapet. Bak speilet er en hemmelig gang med kontrollpult, monstertavle, bann-hammer og spillerliste. Hammeren og lista gjør ingenting før flere kan spille sammen.
-- `intro.js`: starten. Du styrer selv i jungelen (`jungel.js`) og lærer å gå, skyve deg opp og klatre (`ovelser.js`). Så kommer UFO-en (`ufo.js`), turen ut i galaksen og benken i romskipet (`inngrep.js`). Tidene står øverst i filene. `film.js` er felles for starten og slutten.
+- `intro.js`: starten. Du styrer selv i jungelen (`jungel.js`) og lærer å gå, skyve deg opp og klatre (`ovelser.js`). Så kommer UFO-en (`ufo.js`), turen ut i galaksen og benken i romskipet (`inngrep.js`). Tidene står øverst i filene. `film.js` er felles for starten og slutten. Bladene, barken og skogbunnen til jungelen lages i Blender med `verktoy/jungel.py`.
 - `knapper.js`: knapper man trykker på med hånden, i kontrollrommet og i nødpoden.
 - `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
 - `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
