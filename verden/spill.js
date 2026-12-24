@@ -7,6 +7,7 @@ import { AFLOAT, Arms, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } f
 import { Water } from './vann.js';
 import { Quest } from './oppdrag.js';
 import { Passage } from './portaler.js';
+import { DROP, Plunge } from './dypet.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -22,6 +23,7 @@ const CALM = 400;              // millisekunder mellom hvert lysskifte, så knap
 // Sekunder til det er helt dekket, til det begynner å åpne seg, og til du er framme.
 const DARKNESS = [0.3, 0.4, 0.8];
 const TUNNEL = [0.45, 1.6, 2.3];
+const [HANG, GRAVITY] = [0.5, 9.8]; // du henger et øyeblikk i lufta før du faller ned i havet
 const CLIMB = 1.5;            // farten opp en stamme på skjerm
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 
@@ -429,7 +431,7 @@ export class Game {
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
     if (this.cold) this.warm();
-    this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low });
+    this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     if (!this.trip) this.quest.lobby?.mirror?.reflect(this);
     this.renderer.render(this.scene, this.camera);
   }
@@ -561,6 +563,7 @@ export class Game {
       if (back) next.arrival = this.front(back, next);
       if (this.trip !== trip) return;
       await this.open(next);
+      this.travelled = true;
     } catch (error) {
       if (this.trip !== trip) return;
       console.error(error);
@@ -590,12 +593,52 @@ export class Game {
 
   // Du er framme, og det er bare det siste av turen igjen: det blir lyst.
   arrive(plain) {
+    if (this.bane.sea && this.travelled) { this.plunge(plain); return; }
     this.trip = { kind: 'portal', target: null, time: plain ? DARKNESS[1] : TUNNEL[1] - 0.25, moved: true, speed: 0, plain };
     this.veil.visible = plain;
     this.veil.material.opacity = 1;
   }
 
+  // Til havet kommer du høyt oppe i lufta. Et øyeblikk henger du der, og så faller du.
+  plunge(plain) {
+    const top = this.low;
+    this.travelled = false;
+    this.trip = { kind: 'stup', target: null, time: 0, speed: 0, plain, top, age: -1 };
+    this.low = top + DROP;
+    this.plunging = new Plunge(this.scene, new THREE.Vector3(this.body.position.x, 0, this.body.position.z));
+    this.veil.visible = true;
+    this.veil.material.opacity = 1;
+    this.passage.hide();
+    this.sound?.once('fallvind');
+  }
+
+  fallIn(delta, trip) {
+    trip.time += delta;
+    this.veil.material.opacity = THREE.MathUtils.clamp(1 - trip.time / 0.35, 0, 1);
+    this.veil.visible = this.veil.material.opacity > 0;
+    if (trip.age < 0) {
+      if (trip.time > HANG) trip.speed += GRAVITY * delta;
+      this.low -= trip.speed * delta;
+      this.plunging.update(-1, this.low - trip.top);
+      if (this.low > trip.top) return;
+      trip.age = 0;
+      this.sound?.once('plaskstor');
+      this.shudder?.(1, 500);
+      this.water.splash(this, this.head.x + this.forward.x * 0.4, 0, this.head.z + this.forward.z * 0.4, 1);
+      trip.speed = 8;
+    }
+    // Vannet bremser deg, og du blir hengende noen meter nede i mørket.
+    trip.age += delta;
+    trip.speed *= Math.exp(-1.7 * delta);
+    this.low -= trip.speed * delta;
+    this.plunging.update(trip.age, 0);
+    if (trip.age < 2.6) return;
+    this.endTrip();
+  }
+
   endTrip() {
+    this.plunging?.dispose();
+    this.plunging = null;
     this.passage.hide();
     this.trip = null;
     this.veil.visible = this.words.visible = false;
@@ -604,6 +647,7 @@ export class Game {
   playTrip(delta) {
     const trip = this.trip;
     if (trip.kind === 'slutt') return; // nødpoden flyr, se flukt.js
+    if (trip.kind === 'stup') { this.fallIn(delta, trip); return; }
     const fell = trip.kind === 'hull';
     const [shut, open, done] = fell ? [0.65, 2.3, 3] : trip.plain ? DARKNESS : TUNNEL;
     trip.time += delta;
@@ -751,6 +795,7 @@ export class Game {
     this.body.position.y = this.low;
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
+    if (this.trip?.kind === 'stup') this.water.feel(delta, this);
     if (!still) {
       this.water.feel(delta, this);
       if (!free) this.lookForTrips(fixed.x, fixed.z);

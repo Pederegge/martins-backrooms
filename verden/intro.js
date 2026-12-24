@@ -7,13 +7,18 @@ import { load } from './lyd.js';
 import { GLOWING, Space, canvasTexture, earth, shader, solid } from './kosmos.js';
 import { Lessons } from './ovelser.js';
 import { HIGH, Ufo } from './ufo.js';
+import { Figure, loadFigure } from '../monstre/figur.js';
 
-const SEEN = 'martins-backrooms.intro'; // introen kan hoppes over når den er sett én gang
+const SEEN = 'chimps.intro-2'; // introen kan hoppes over når den er sett én gang. Får den nye scener, skal alle se dem
+const HOLD = 1.5;       // så lenge må A, X eller Enter holdes inne for å hoppe over. Et trykk mens man leker, skal ikke gjøre det
 const LONGEST = 95;     // sekunder før UFO-en kommer uansett
 // Jakten, i sekunder etter at det begynner å mørkne.
 const [COMES, OVER, BEAM, FAST] = [2.2, 8.5, 8, 17];
 const [SLOW, QUICK] = [1.5, 5.5]; // farten til strålen. Du går i rundt 2,2, så du kan løpe fra den en stund
-const LIFT = 8.5;       // sekunder opp til skipet
+const [LIFT, RISEN] = [4.4, 8];  // sekunder du ser det selv, og hvor høyt du kommer, i meter
+// Sett utenfra, i sekunder: apen går inn i skipet, strålen slukkes, og skipet skyter av gårde.
+const [INSIDE, SHUT, GONE, SEEN_IT] = [6, 6.5, 7.6, 9.6];
+const [ASIDE, ABOVE] = [11.5, 7.5]; // så langt unna og så høyt over bakken ser du det fra
 // Ved vinduet, i sekunder.
 const [LEAVE, WARP, OUT, NIGHT] = [9.5, 11, 17.5, 26];
 const TITLE = 4.5;
@@ -38,25 +43,25 @@ const behind = () => shader({ uShow: { value: 0 } }, `uniform float uShow;
 export class Intro extends Film {
   constructor(game) {
     super(game, 700);
-    this.part = 'lek'; // lek, jakt, opp, vindu, benk og navn
+    this.part = 'lek'; // lek, jakt, opp, sett, vindu, benk og navn
     this.time = 0;
     this.done = new Set();
     this.music = 'jungel';
     this.skippable = Boolean(localStorage.getItem(SEEN));
-    this.held = true;   // knappen som startet spillet, må slippes først
+    this.pressed = 0;   // hvor lenge knappen er holdt inne
     this.leaving = 0;
     // Lydene fra lobbyen skal ikke høres i jungelen.
     for (const e of game.sound.emitters) if (e.live) game.sound.close(e);
     this.emitters = game.sound.emitters;
     game.sound.emitters = [];
-    for (const name of ['ufo', 'straale', 'sag', 'hyper', 'hjerte', 'hvisking', 'piping', 'bit']) load(game.context, name).catch(() => {});
+    for (const name of ['ufo', 'straale', 'straalejakt', 'ping', 'loft', 'avgang', 'pesing', 'verktoy', 'sag', 'sagmotor', 'hyper', 'hjerte', 'hvisking', 'piping', 'bit']) load(game.context, name).catch(() => {});
     this.outdoors();
     this.window();
     this.operation = new Operation(game, this.group);
     this.title();
-    this.key = (e) => { if (e.code === 'Enter') this.skipped = true; };
-    addEventListener('keydown', this.key);
-    if (this.skippable) game.say(game.inVR ? 'Press A to skip' : 'Press Enter to skip', 4);
+    game.sound.atmos.place = null;
+    if (game.me) game.me.legs = true; // beina er dine til de tar dem
+    if (this.skippable) game.say(game.inVR ? 'Hold A to skip' : 'Hold Enter to skip', 4);
   }
 
   // Jungelen ligger der den er i verden, og du styrer deg selv i den.
@@ -84,13 +89,32 @@ export class Intro extends Film {
       game.me.figure.samples = null;
       game.me.figure.light = { at: (x, y, z, nx, ny) => {
         const lit = new Float32Array(10);
-        const near = this.part === 'opp' ? 1 : u.uBeam.value * smooth(4, 1, Math.hypot(x - this.spot.x, z - this.spot.y));
+        const near = this.part === 'opp' || this.part === 'sett' ? 1 : u.uBeam.value * smooth(4, 1, Math.hypot(x - this.spot.x, z - this.spot.y));
         const day = 1 - u.uDusk.value;
         const inside = ['vindu', 'benk', 'navn'].includes(this.part) ? 0 : 1;
         lit.set([0.05, 0.08, 0.1].map((c, i) => c + inside * (day * [0.5, 0.42, 0.26][i] * (0.55 + 0.45 * ny) + near * [0.25, 0.8, 0.55][i] * (0.6 + 0.4 * ny))));
         return lit;
       } };
+      this.double();
     }
+  }
+
+  // Apen sett utenfra, med hode og bein. Den lånes bare til klippet der den løftes opp.
+  double() {
+    const { light } = this.game.me ? this.game.me.figure : {};
+    if (!light) return;
+    loadFigure('./figurer/spiller.glb').then((file) => {
+      if (this.over) return;
+      this.ape = new Figure(file, light, { own: true });
+      for (const m of this.ape.meshes) {
+        m.visible = !m.name.startsWith('Stubb');
+        m.material.transparent = true; // tegnes etter strålen, så den ikke drukner i lyset
+        m.renderOrder = 5;
+      }
+      this.ape.root.scale.setScalar(2.1); // litt større enn ekte, så man ser hva som skjer
+      this.ape.root.visible = false;
+      this.world.add(this.ape.root);
+    }).catch(() => {});
   }
 
   // Inne i skipet står du ved et rundt vindu, og jorda blir borte.
@@ -147,7 +171,7 @@ export class Intro extends Film {
   }
 
   // Armene dine synes helt til du ligger fast på benken.
-  get hands() { return !['benk', 'navn'].includes(this.part); }
+  get hands() { return !['sett', 'benk', 'navn'].includes(this.part); }
 
   go(part) {
     this.part = part;
@@ -163,17 +187,14 @@ export class Intro extends Film {
     this.sun.copy(this.lightFrom).applyQuaternion(this.group.quaternion);
   }
 
-  // A, X eller en av avtrekkerne i brillene. Enter på skjermen.
-  wantsOut() {
-    if (!this.skippable) { this.skipped = false; return false; }
+  // A eller X i brillene, Enter på skjermen. Avtrekkerne og grepet brukes til å klatre, så de teller ikke.
+  wantsOut(delta) {
+    if (!this.skippable) return false;
     const { game } = this;
-    if (game.inVR) {
-      const pads = [...(game.renderer.xr.getSession()?.inputSources ?? [])].map((s) => s.gamepad).filter(Boolean);
-      const down = pads.some((p) => [0, 4].some((i) => p.buttons[i]?.pressed));
-      if (!down) this.held = false;
-      else if (!this.held) this.skipped = true;
-    }
-    return this.skipped;
+    const pads = game.inVR ? [...(game.renderer.xr.getSession()?.inputSources ?? [])].map((s) => s.gamepad).filter(Boolean) : [];
+    const down = pads.some((p) => p.buttons[4]?.pressed) || game.keys.has('Enter');
+    if (this.pressed < HOLD) this.pressed = down ? this.pressed + delta : 0;
+    return this.pressed >= HOLD;
   }
 
   update(delta) {
@@ -183,7 +204,7 @@ export class Intro extends Film {
     this.dark = 0;
     this[this.part](delta, this.time);
     if (!this.game.running || this.over) return;
-    if (this.wantsOut()) this.leaving += delta;
+    if (this.wantsOut(delta)) this.leaving += delta;
     const dark = Math.max(this.dark, Math.min(1, this.leaving / 0.5));
     game.veil.visible = dark > 0;
     game.veil.material.opacity = dark;
@@ -230,11 +251,12 @@ export class Intro extends Film {
     const { game, spot } = this;
     const u = this.jungle.uniforms;
     if (t < 0.1) spot.set(game.head.x, game.head.z - 13);
-    if (t > 1) this.music = 'skog';
+    if (t > 1) { this.music = 'skog'; game.sound.atmos.place = 'natt'; }
     this.steps(delta);
     this.once('torden', 0.4);
     this.once('ufo', COMES - 1.4);
     this.once('straale', BEAM);
+    this.listen(delta, t);
     u.uDusk.value = smooth(t, 0, 5);
     u.uFlee.value = smooth(t, 0, 9); // fuglene merker det først
     u.uGlow.value = smooth(t, COMES, OVER);
@@ -254,34 +276,126 @@ export class Intro extends Film {
         game.arms.letGo();
         game.shudder?.(1, 400);
         game.sound.once('straale');
+        game.sound.once('loft');
+        game.noteLeft = 0;
         this.go('opp');
       }
     } else if (t < BEAM) spot.lerp(new THREE.Vector2(game.head.x, game.head.z - 13), Math.min(1, delta * 0.5));
     this.fly();
   }
 
-  fly() {
+  // Du hører hvor strålen er. Den dunker og hyler høyere og fortere jo nærmere den er, og skipet peiler etter deg.
+  listen(delta, t) {
+    const { game: { head, sound }, spot } = this;
+    if (t < BEAM) return;
+    const near = 1 - Math.min(1, Math.hypot(head.x - spot.x, head.z - spot.y) / 15);
+    const at = [spot.x, head.y, spot.y];
+    this.hum ??= sound.hold('straalejakt', at, { reach: 4 });
+    this.hum.set({ level: smooth(t, BEAM, BEAM + 1) * (0.8 + 0.9 * near), rate: 0.8 + 0.75 * near ** 1.5, at });
+    this.ping = (this.ping ?? 1.2) - delta;
+    if (this.ping < 0) {
+      this.ping = mix(2.3, 0.5, near);
+      sound.from('ping', [spot.x, head.y + 6, spot.y], { level: 0.7 + 0.6 * near, rate: 0.85 + 0.4 * near, reach: 7 });
+    }
+    this.pant = (this.pant ?? 2) - delta;
+    if (this.pant < 0) { this.pant = 7.5; sound.from('pesing', [head.x, head.y - 0.2, head.z], { level: 0.55, reach: 2 }); }
+  }
+
+  fly(away = 0) {
     const { spot } = this;
     const u = this.jungle.uniforms;
     u.uSpot.value.copy(spot);
-    const t = this.part === 'jakt' ? this.time : 40 + this.time;
-    this.ufo.update(t, { spot, ground: this.bane.earthAt(spot.x, spot.y), come: smooth(t, COMES, OVER), beam: u.uBeam.value, head: this.game.head });
+    const t = this.part === 'jakt' ? this.time : 40 + this.time + (this.part === 'sett' ? LIFT : 0);
+    this.ufo.update(t, { spot, ground: this.bane.earthAt(spot.x, spot.y), come: smooth(t, COMES, OVER), beam: u.uBeam.value, head: this.game.head, away });
   }
 
   // Strålen løfter deg opp mellom trærne.
   opp(delta, t) {
     const { game, spot, caught } = this;
-    const k = Math.min(1, t / LIFT);
-    const rise = k * k * (3 - 2 * k);
-    game.body.position.y = caught.y + rise * (HIGH - 2.2 - caught.y);
+    game.body.position.y = caught.y + RISEN * Math.min(1, t / LIFT) ** 1.7;
+    this.hum?.set({ level: 1.5, rate: 1.55 + 0.5 * (t / LIFT), at: [spot.x, game.head.y - 1, spot.y] });
     spot.lerp(new THREE.Vector2(game.head.x, game.head.z), Math.min(1, delta * 3));
     this.fly();
-    this.dark = smooth(t, LIFT - 1.3, LIFT);
+    this.dark = smooth(t, LIFT - 0.35, LIFT - 0.05);
     if (t < LIFT) return;
+    this.from = game.head.clone();
+    this.stepAside();
+    this.go('sett');
+  }
+
+  // Finner et sted ved siden av der ingen stammer står i veien, og snur deg mot strålen.
+  stepAside() {
+    const { game, spot, bane } = this;
+    const stems = [...bane.trunks.filter((t) => t.tree).map((t) => [t.x, t.z]), ...this.jungle.crowns];
+    let best = -1;
+    let place;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const [x, z] = [spot.x + Math.sin(a) * ASIDE, spot.y + Math.cos(a) * ASIDE];
+      let free = 9;
+      for (const [tx, tz] of stems) {
+        const k = Math.min(1.1, Math.max(0, ((tx - spot.x) * Math.sin(a) + (tz - spot.y) * Math.cos(a)) / ASIDE));
+        free = Math.min(free, Math.hypot(spot.x + (x - spot.x) * k - tx, spot.y + (z - spot.y) * k - tz));
+      }
+      if (free > best) { best = free; place = [x, z]; }
+    }
+    const [x, z] = place;
+    const want = Math.atan2(x - spot.x, z - spot.y);
+    game.turnBody(want - Math.atan2(-game.forward.x, -game.forward.z));
+    game.body.updateMatrixWorld(true);
+    game.head.setFromMatrixPosition(game.camera.matrixWorld);
+    game.body.position.add(new THREE.Vector3(x, bane.earthAt(spot.x, spot.y) + ABOVE, z).sub(game.head));
+    if (!game.inVR) game.camera.rotation.x = -0.1;
+  }
+
+  // Utenfra: apen spreller oppover i strålen og blir borte i skipet. Så skyter skipet opp i natta.
+  sett(delta, t) {
+    const { game, spot, ape } = this;
+    const u = this.jungle.uniforms;
+    const floor = this.bane.earthAt(spot.x, spot.y);
+    this.once('avgang', SHUT);
+    if (t < INSIDE) this.hum?.set({ level: 1.6, rate: 1.7 + 0.1 * t, at: [spot.x, floor + ABOVE, spot.y] });
+    else { this.hum?.stop(); this.hum = null; }
+    const y = mix(floor + 3.5, floor + HIGH - 1.2, Math.min(1, t / INSIDE) ** 1.5);
+    if (ape) {
+      ape.root.visible = t < INSIDE;
+      ape.play('Løp', { speed: 1.6 });
+      ape.update(delta, game.head);
+      this.kick(t);
+      ape.root.rotation.set(0.5 * Math.sin(t * 1.1) - 0.3, t * 0.9, 0.45 * Math.sin(t * 0.8 + 1), 'YXZ');
+      ape.root.position.set(spot.x + 0.25 * Math.sin(t * 1.3), y, spot.y + 0.25 * Math.cos(t * 1.7));
+    }
+    if (!game.inVR) {
+      const up = Math.atan2(Math.min(y, floor + HIGH - 5) - game.head.y, ASIDE);
+      game.camera.rotation.x += (up * 0.85 - game.camera.rotation.x) * Math.min(1, delta * 2.5);
+    }
+    u.uBeam.value = 0.55 * (1 - smooth(t, INSIDE, SHUT));
+    u.uGlow.value = 1 - smooth(t, GONE, GONE + 0.7);
+    u.uStorm.value = 0.85 + 0.6 * smooth(t, SHUT, GONE) * (1 - smooth(t, GONE, SEEN_IT));
+    this.fly(smooth(t, SHUT + 0.6, GONE + 1) ** 3);
+    this.dark = Math.max(1 - smooth(t, 0, 0.5), smooth(t, SEEN_IT - 0.7, SEEN_IT));
+    if (t < SEEN_IT) return;
+    if (ape) ape.root.visible = false;
+    if (!game.inVR) game.camera.rotation.x = 0;
+    game.body.updateMatrixWorld(true);
+    game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
     this.world.visible = false;
+    game.sound.atmos.place = 'skip';
     this.music = 'romskip';
     this.gather();
     this.go('vindu');
+  }
+
+  // Armer og bein fekter hver for seg.
+  kick(t) {
+    const { bones } = this.ape;
+    ['L', 'R'].forEach((side, i) => {
+      const s = i ? -1 : 1;
+      bones[`Overarm${side}`]?.rotateX(0.9 * Math.sin(t * 7 + i * 2)).rotateZ(s * (0.7 + 0.5 * Math.sin(t * 5.3 + i)));
+      bones[`Underarm${side}`]?.rotateX(0.5 * Math.sin(t * 8.5 + i * 3));
+      bones[`Lår${side}`]?.rotateX(0.8 * Math.sin(t * 6.5 + i * 3));
+      bones[`Legg${side}`]?.rotateX(0.5 + 0.5 * Math.sin(t * 7.5 + i * 3));
+    });
   }
 
   // Jorda blir borte, stjernene strekker seg ut, og så er du langt inne i galaksen.
@@ -313,7 +427,8 @@ export class Intro extends Film {
 
   benk(delta, t) {
     this.operation.update(delta);
-    this.dark = Math.max(1 - smooth(t, 0.2, 1.4), smooth(t, LENGTH - 1, LENGTH - 0.2));
+    this.dark = Math.max(this.operation.blind ? 1 : 0, 1 - smooth(t, 0.2, 1.4), smooth(t, LENGTH - 1, LENGTH - 0.2));
+    this.time = this.operation.time;
     if (t < LENGTH) return;
     this.operation.root.visible = false;
     this.go('navn');
@@ -329,9 +444,13 @@ export class Intro extends Film {
 
   dispose() {
     const { game } = this;
-    removeEventListener('keydown', this.key);
+    this.over = true;
+    this.operation.stop();
+    this.hum?.stop();
+    this.ape?.dispose();
+    if (game.me) game.me.legs = false;
     this.wordsMap.dispose();
-    if (game.sound) game.sound.emitters = this.emitters;
+    if (game.sound) { game.sound.emitters = this.emitters; game.sound.atmos.place = undefined; }
     game.bane = this.home;
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
     game.scene.remove(this.world);

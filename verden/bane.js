@@ -6,7 +6,7 @@ export const CELL = 2;       // meter per rute
 export const HEIGHT = 2.7;   // meter fra gulv til tak
 export const POOL = 0.38;    // hvor dypt vannet er, i meter
 export const DEEP = 1.9;     // dypt vann, der man må svømme
-export const SEA = 7;        // havet: her dykker man
+export const SEA = 16;       // havet: her dykker man
 export const LID = -0.1;     // undersiden av lokket over vannet
 export const HOLE = 9;       // så langt ned ser man i et hull
 export const SQUARE = 0;     // vanlig rute
@@ -103,6 +103,9 @@ export class Bane {
     const wet = this.floorAt(x, y) ? this.water[cellIndex(x, y)] : 0;
     return wet === 3 ? 0 : Math.min(wet, 4);
   }
+
+  // Har kartet et hav å dykke i?
+  get sea() { return this.water.includes(4) || this.water.includes(5); }
 
   // Er det luft over vannet her? Under et lokk (5) er det ikke det, og da må man svømme videre.
   airAt(x, y) { return !this.floorAt(x, y) || this.water[cellIndex(x, y)] !== 5; }
