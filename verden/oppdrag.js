@@ -10,6 +10,7 @@ import { podModel } from './skip.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
 import { swordPartMesh } from '../monstre/sverd.js';
+import { blasterMesh } from '../monstre/blaster.js';
 
 const TIME = 300;        // sekunder kraftfeltet holder
 const PIECES = 4;
@@ -209,7 +210,7 @@ export class Quest {
     } else if (kind === 'evne') {
       mesh.add(memoryCard(material));
     } else if (kind === 'sverddel' || kind === 'blaster') {
-      const part = kind === 'blaster' ? this.game.blasterItem() : swordPartMesh(this.game.swordPower ?? 0);
+      const part = kind === 'blaster' ? blasterMesh().root : swordPartMesh(this.game.swordPower ?? 0);
       mesh.add(part.root ?? part);
     } else if (kind === 'liv') {
       mesh.add(new THREE.Mesh(heartShape(0.11), material));
