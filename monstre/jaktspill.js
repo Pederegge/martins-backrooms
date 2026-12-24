@@ -7,11 +7,14 @@ import { loadFigure } from './figur.js';
 import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
+import { Giants } from './kjemper.js';
 import { Monster } from './monster.js';
 import { MOST_POWER, Sword } from './sverd.js';
 import { SCARES, pick } from './skremsel.js';
 
 const MONSTER = './figurer/monster.glb';
+const GIANT = './figurer/romvesen.glb';
+const GIANT_ARM = './figurer/romvesen-arm.glb';
 const PLAYER = './figurer/spiller.glb';
 const MOST = 3; // så mange monstre kan være i rommet samtidig, ellers hakker det i brillene
 
@@ -91,7 +94,8 @@ export class HuntGame extends Game {
   get night() { return this.world?.night ?? 1; }
 
   async open(bane) {
-    const [monster, player] = await Promise.all([loadFigure(MONSTER), loadFigure(PLAYER)]);
+    const far = bane.things.some((t) => t.type === 'romvesen');
+    const [monster, player, giant, giantArm] = await Promise.all([MONSTER, PLAYER, ...(far ? [GIANT, GIANT_ARM] : [])].map(loadFigure));
     const fresh = !this.travelling;
     await super.open(bane);
     if (fresh) {
@@ -113,6 +117,8 @@ export class HuntGame extends Game {
     if (this.arena) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
+    this.giants = far ? new Giants(giant, giantArm, light, bane, this.sound.master, this.context) : null;
+    if (far) this.scene.add(this.giants.group);
     this.heart = 0;
     this.big = 1;
     this.fists = {};
@@ -124,6 +130,8 @@ export class HuntGame extends Game {
     this.endScare();
     for (const m of this.monsters) m.dispose();
     this.me?.dispose();
+    this.giants?.dispose();
+    this.giants = null;
     this.monsters = [];
     this.me = null;
     this.skills.panel.visible = this.bracelet.root.visible = this.bracelet.loose.visible = this.sword.root.visible = false;
@@ -305,9 +313,26 @@ export class HuntGame extends Game {
     }
   }
 
+  // De store romvesenene griper etter deg. Du kan dukke, hoppe, flytte deg eller slå hånden vekk.
+  dodge(delta) {
+    const { giants } = this;
+    if (!giants || this.scare) return;
+    const cell = [Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL)];
+    const what = giants.update(delta, {
+      head: this.head, look: this.forward, floor: this.low + this.standing - EYES - Math.max(0, this.low - this.baseAt(this.head.x, this.head.z)),
+      danger: this.danger, hidden: this.skills.active('usynlig') || Boolean(this.bane.sheltered?.(...cell)), sword: this.sword.owned ? this.sword : null,
+    });
+    giants.light(delta, this.head);
+    if (what === 'slått') this.flat('sjokk', 0.8);
+    if (what === 'tatt') this.startScare(giants, 'fanget');
+  }
+
+  // Hvor farlig det er her, fra 0 til 1.
+  get danger() { return Math.max(this.bane.settings.danger ?? 0, this.quest?.nearExit ?? 0); }
+
   // Henter opp neste fiende når det er plass, og gjør dem tøffere jo nærmere utgangen du er.
   muster(delta) {
-    const danger = Math.max(this.bane.settings.danger ?? 0, this.quest?.nearExit ?? 0);
+    const { danger } = this;
     this.pause = (this.pause ?? 0) - delta;
     if (this.pause > 0) return;
     this.pause = 0.8; // én om gangen, så det ikke hakker
@@ -349,6 +374,7 @@ export class HuntGame extends Game {
     monster.shape();
     monster.root.rotation.set(0, 0, 0);
     monster.figure.uniforms.uFront.value = 0;
+    this.giants?.reset();
   }
 
   // Hvor mange meter er det til nærmeste vegg den veien? Høyst seks.
@@ -382,6 +408,7 @@ export class HuntGame extends Game {
     if (this.scare.strike > 0) monster.figure.play('Stå', { fade: 0.05 });
     // De andre blir borte så lenge.
     for (const m of this.monsters) if (m !== monster) m.root.visible = false;
+    if (this.giants) for (const o of this.giants.group.children) o.visible = o === monster.root;
     this.noteLeft = 0; // beskjeden skal ikke stå foran ansiktet dets
     this.onState('jumpscare');
   }
@@ -398,6 +425,7 @@ export class HuntGame extends Game {
       this.muster(delta);
       this.fight(delta, hands);
       this.hunt(delta, hands);
+      this.dodge(delta);
     }
     if (scare || trip) this.sword.root.visible = false;
     if (!this.light) this.skills.update(delta);

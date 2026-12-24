@@ -117,7 +117,7 @@ export class Figure {
 
   update(delta, eye) {
     this.mixer.update(delta);
-    const p = this.root.position;
+    const p = this.spot ?? this.root.position; // spot er for det som er langt unna sin egen rot
     this.wait -= delta;
     if (this.wait <= 0 || !this.samples) {
       this.wait = LOOK_AGAIN;

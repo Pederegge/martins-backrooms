@@ -85,6 +85,12 @@ export const SCARES = {
     strike: 0.35, scream: 'hyl2', before: [[0, 'dunk']], swallow: true,
     path: (t, u) => ({ gap: u < 0 ? 2.4 : mix(mix(2.4, 0.7, smooth(u, 0, 0.35)), -0.35, smooth(u, 0.7, 1.05)), size: mix(1.2, 2.3, smooth(u, 0, 0.9)), hidden: t < 0.12, dim: 0.2 }),
   },
+
+  // Hånden til det kjempestore romvesenet har deg. Det løfter deg opp til ansiktet, og kjenner etter hva du er.
+  fanget: {
+    strike: 1.7, scream: 'uhyre', before: [[0, 'slag'], [0.5, 'pustnær']], swallow: true,
+    path: (t, u) => ({ gap: u < 0 ? mix(7, 2.4, smooth(t, 0.1, 1.6)) : mix(2.4, 0.25, smooth(u, 0.35, 1.05)), up: u < 0 ? mix(-2.5, -0.5, smooth(t, 0.1, 1.5)) : mix(-0.5, 0, smooth(u, 0, 0.6)), dim: 0.35 * smooth(t, 0, 0.4) }),
+  },
 };
 
 // Aldri den samme to ganger på rad.

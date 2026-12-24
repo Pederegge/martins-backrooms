@@ -60,8 +60,9 @@ def action(rig, name, frames):
         for b in rig.pose.bones:
             turn_bone(b, *pose.get(b.name, (0, 0, 0)))
             b.location = (0, 0, 0)
-        hip = rig.pose.bones['Hofte']
-        hip.location = hip.bone.matrix_local.to_quaternion().inverted() @ Vector(pose.get('flytt', (0, 0, 0)))
+        hip = rig.pose.bones.get('Hofte')
+        if hip:
+            hip.location = hip.bone.matrix_local.to_quaternion().inverted() @ Vector(pose.get('flytt', (0, 0, 0)))
         for side, _ in SIDES:
             if f'hånd.{side}' in pose:
                 hand = place_hand(rig, side, pose[f'hånd.{side}'])
@@ -72,7 +73,8 @@ def action(rig, name, frames):
                     hand.matrix = Matrix.LocRotScale(head, hand.bone.matrix_local.to_quaternion(), None)
         for b in rig.pose.bones:
             b.keyframe_insert('rotation_quaternion', frame=frame)
-        hip.keyframe_insert('location', frame=frame)
+        if hip:
+            hip.keyframe_insert('location', frame=frame)
 
 
 def note(text):
