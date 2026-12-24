@@ -184,6 +184,8 @@ export async function makeKraken(look = PLAIN) {
   const { uA, uB, uC, uD, uUnder, uState } = arms.material.uniforms;
   const beard = Array.from({ length: 6 }, (_, i) => [0, 1, 2].map((k) => `Skjegg${i}_${k}`));
 
+  const sides = Array.from({ length: ARMS }, (_, i) => ({ turn: wrap(((i + 0.5) / ARMS) * Math.PI * 2), goal: i < ARMS / 2 ? 1 : -1, side: 0 }));
+
   let time = 0;
   let fresh = true;
   const now = { x: 0, y: 0, mouth: 0 };
@@ -225,8 +227,15 @@ export async function makeKraken(look = PLAIN) {
       this.head.copy(by.Hode.at).applyAxisAngle(Y, heading).multiplyScalar(SIZE).add(at);
 
       goals.forEach(({ tip, power = 0, spit = 0 }, i) => {
-        const w = heading + ((i + 0.5) / ARMS) * Math.PI * 2;
-        const high = ROOTS[i];
+        // Armen sitter på den siden der tuppen er, så den ikke krysser foran ansiktet.
+        const arm = sides[i];
+        const to = wrap(Math.atan2(tip.x - at.x, tip.z - at.z) - heading);
+        arm.turn += wrap(to - arm.turn) * (1 - Math.exp(-2.5 * speed * delta));
+        if (Math.abs(wrap(arm.turn)) > 0.4) arm.goal = Math.sign(wrap(arm.turn));
+        arm.side = near(arm.side, arm.goal, 3 * speed, delta);
+        const w = heading + arm.turn;
+        const ahead = Math.max(0, Math.cos(arm.turn));
+        const high = ROOTS[i] * (1 - 0.45 * ahead);
         // Roten følger kroppen når den svaier.
         const joint = by[high > 9 ? 'Kropp2' : high > 5 ? 'Kropp1' : 'Kropp0'];
         a.set(Math.sin(w - heading) * 0.13, high / SIZE, Math.cos(w - heading) * 0.13).sub(joint.rest).applyQuaternion(joint.turn).add(joint.at);
@@ -237,6 +246,11 @@ export async function makeKraken(look = PLAIN) {
         // Først rett ut fra kroppen, så opp i en bue, og ned mot tuppen ovenfra.
         uB.value[i].copy(uA.value[i]).addScaledVector(out, 0.30 * far + 1.5).y += far * (0.14 + 0.36 * power);
         uC.value[i].copy(tip).lerp(uA.value[i], 0.22).y += far * (0.12 + 0.40 * power);
+        // Armene foran bøyer seg ut til hver sin side, så ansiktet ikke blir skjult.
+        const front = ahead * arm.side * (1 - 0.4 * power);
+        b.set(Math.cos(heading), 0, -Math.sin(heading));
+        uB.value[i].addScaledVector(b, 9 * front);
+        uC.value[i].addScaledVector(b, 11 * front);
         // Undersiden vender ned og innover, mot det den vil ta.
         uUnder.value[i].set(eye.x - uA.value[i].x, 0, eye.z - uA.value[i].z).normalize().multiplyScalar(0.55).y = -0.85;
         uState.value[i].set(power, spit, 0);
