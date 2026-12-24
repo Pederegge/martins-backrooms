@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CELL, SHIP } from './bane.js';
 import * as look from './flater.js';
+import { baked, loadBaked } from './metall.js';
 
 const TALL = 4.1;       // så høyt går ribbene før de forsvinner i mørket
 const SPAN = 2;         // en ribbe for hver andre rute
@@ -66,7 +67,7 @@ function rib(parts, bane, vertical, x, y, into, cell) {
         const p = at(s, flush ? Math.max(0, out - 0.22) : out, h);
         const l = parts.light.at(...at(s * 0.5, 0.22, Math.min(h, 2.4)), ...n);
         // Utsnittet er rørbeltet nederst i bildet, så ribba ser ut som sener.
-        parts.point(part, p, [h * 0.16 + (x + y) * 0.13, 0.045 + (u + k * 0.1) * 0.5], l, dark * (flush ? 0.45 : 1.25));
+        parts.point(part, p, [h * 0.1 + (x + y) * 0.13, 0.01 + (u + k * 0.1) * 0.16], l, dark * (flush ? 0.45 : 1.25));
       });
     });
     for (let j = 0; j < CURVE.length - 1; j++) {
@@ -182,42 +183,32 @@ export function holo() {
   });
 }
 
-// Nødpoden slik den står i hangaren: en liten jager på tre bein. Lampene blir grønne når den har strøm.
-export function podModel(lamp) {
-  const light = [0.4, 0.52, 0.58];
+// Lyset i rommet der poden står: det som er i lufta, lampene over den, og blanke flater som speiler dem.
+const HANGAR = /* glsl */`
+  uniform vec3 uAmbient;
+  vec3 light(vec3 at, vec3 n, vec3 v, vec3 base, vec3 f0, float rough) {
+    vec3 air = uAmbient + 0.05;
+    vec3 c = base * air * (0.6 + 0.45 * n.y);
+    c += spill(vec3(2.0, 3.6, 1.5), air * 1.7 * vec3(0.9, 1.0, 1.05), 0.03, n, v, base, f0, rough);
+    c += spill(vec3(-2.5, 2.4, -2.0), air * 1.2, 0.03, n, v, base, f0, rough);
+    vec3 r = reflect(-v, n);
+    c += f0 * (1.0 - 0.8 * rough) * air * (0.25 + 1.6 * smoothstep(0.3, 0.9, r.y) * (0.6 + 0.4 * step(0.4, fract(r.x * 2.0))));
+    return c;
+  }`;
+
+// Nødpoden slik den står i hangaren, slitt og tung på fire bein. Lampene blir grønne når den har strøm.
+export function podModel(lamp, renderer) {
   const pod = new THREE.Group();
-  const groups = { white: [], dark: [], red: [], glass: [], lamp: [] };
-  const spot = new THREE.Object3D();
-  const add = (kind, geometry, x, y, z, rx = 0, ry = 0, rz = 0) => {
-    spot.position.set(x, y, z);
-    spot.rotation.set(rx, ry, rz);
-    spot.updateMatrix();
-    groups[kind].push(geometry.applyMatrix4(spot.matrix));
-  };
-  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-  // Snuta peker mot +z.
-  add('white', new THREE.CylinderGeometry(0.2, 0.62, 2.4, 6).scale(1, 1, 0.7), 0, 1.25, 1.75, Math.PI / 2);
-  add('white', new THREE.CylinderGeometry(0.62, 0.62, 1.9, 6).scale(1, 1, 0.8), 0, 1.25, -0.4, Math.PI / 2);
-  add('dark', new THREE.CylinderGeometry(0.05, 0.2, 0.35, 6).scale(1, 1, 0.7), 0, 1.25, 3.1, Math.PI / 2);
-  add('glass', new THREE.SphereGeometry(0.46, 16, 10).scale(1, 0.75, 1.9), 0, 1.62, 0.15);
-  add('red', box(0.2, 0.03, 1.9), 0, 1.64, 1.75, 0.16);
-  add('dark', new THREE.CylinderGeometry(0.4, 0.4, 0.3, 14), 0, 1.25, -1.45, Math.PI / 2);
-  for (const s of [-1, 1]) {
-    for (const u of [-1, 1]) {
-      add('white', box(1.7, 0.06, 0.95), s * 1.3, 1.25 + u * 0.36, -0.75, 0, 0, s * u * 0.32);
-      add('red', box(0.35, 0.07, 0.97), s * 1.7, 1.25 + u * 0.49, -0.75, 0, 0, s * u * 0.32);
-      add('dark', new THREE.CylinderGeometry(0.05, 0.05, 2, 8), s * 2.1, 1.25 + u * 0.63, -0.2, Math.PI / 2);
-      add('dark', new THREE.CylinderGeometry(0.19, 0.22, 1.1, 12), s * 0.72, 1.25 + u * 0.3, -1.1, Math.PI / 2);
-      add('lamp', new THREE.CircleGeometry(0.16, 16), s * 0.72, 1.25 + u * 0.3, -1.66, 0, Math.PI);
-      add('lamp', new THREE.SphereGeometry(0.06, 8, 6), s * 2.1, 1.25 + u * 0.63, 0.82);
-    }
-    add('dark', box(0.08, 0.85, 0.12), s * 0.6, 0.42, -0.7, 0, 0, s * 0.25);
-    add('dark', box(0.3, 0.05, 0.4), s * 0.7, 0.03, -0.7);
-    add('lamp', box(0.02, 0.05, 1.5), s * 0.56, 1.3, -0.35);
-  }
-  add('dark', box(0.1, 0.8, 0.1), 0, 0.42, 1.6);
-  add('dark', box(0.26, 0.05, 0.36), 0, 0.03, 1.6);
-  const looks = { white: look.prop('#c4cac8', { light, shine: 0.8 }), dark: look.prop('#2c3438', { light, shine: 0.8 }), red: look.prop('#b03a2c', { light }), glass: look.prop('#0a1a20', { light, shine: 3 }), lamp };
-  for (const [kind, list] of Object.entries(groups)) pod.add(new THREE.Mesh(look.join(list), looks[kind]));
+  loadBaked('pod', renderer, true).then(({ parts, maps, text }) => {
+    pod.add(new THREE.Mesh(parts.skrog.geometry, baked(maps, {}, HANGAR)));
+    pod.add(new THREE.Mesh(parts.skilt.geometry, new THREE.ShaderMaterial({
+      uniforms: { ...look.shared, uSigns: { value: text } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D uSigns; uniform vec3 uAmbient; varying vec2 vUv; void main() { vec4 c = texture2D(uSigns, vUv); gl_FragColor = vec4(c.rgb * (uAmbient * 1.6 + 0.05), c.a * 0.9);\n#include <colorspace_fragment>\n}',
+    })));
+    const lights = parts.lampe.geometry.clone();
+    lights.computeVertexNormals();
+    pod.add(new THREE.Mesh(lights, lamp));
+  }).catch((error) => console.error(error));
   return pod;
 }

@@ -2,7 +2,7 @@
 
 Martin ville ha det mer realistisk og skumlere enn den første utgaven. Alt på tegningen er med: den store munnen,
 de gule tennene, pupillene i mørke huler, sømmen over hodet, hullet i siden, blodet, M-en og ingen bein.
-Kjør: python lag_monster.py <monster.blend> [liten | stor | kriger | kjempe]
+Kjør: python lag_monster.py <monster.blend> [liten | stor | kriger | kjempe | kryper | hornet | spytter]
 
 Uten slag blir det monsteret på tegningen. De andre er varianter av det i samme stil, med samme skjelett og bevegelser.
 """
@@ -40,12 +40,17 @@ EYES = {
     'stor': [(0.082, -0.178, 1.590, 0.95), (-0.079, -0.178, 1.597, 1.05), (0.050, -0.215, 1.690, 0.55), (-0.040, -0.218, 1.683, 0.62),
              (0.120, -0.150, 1.690, 0.45), (-0.118, -0.152, 1.700, 0.50), (0.006, -0.172, 1.765, 0.50)],
     'kriger': [(0.080, -0.178, 1.600, 0.8), (-0.077, -0.178, 1.607, 0.8)],
+    # Kryperen har åtte små, som en edderkopp.
+    'kryper': [(0.058, -0.196, 1.590, 0.62), (-0.056, -0.196, 1.594, 0.66), (0.118, -0.150, 1.612, 0.50), (-0.117, -0.150, 1.606, 0.48),
+               (0.042, -0.205, 1.660, 0.44), (-0.040, -0.206, 1.655, 0.46), (0.096, -0.176, 1.682, 0.40), (-0.094, -0.177, 1.688, 0.38)],
+    'hornet': [(0.078, -0.182, 1.585, 0.72), (-0.076, -0.182, 1.590, 0.72)],
+    'spytter': [(0.092, -0.170, 1.612, 1.05), (-0.088, -0.170, 1.600, 0.80)],
     'kjempe': [(0.084, -0.178, 1.585, 0.9), (-0.081, -0.178, 1.592, 0.9)],
 }[KIND]
 # Tennene: hvor lange, hvor brede, hvor mange, og hvor mye de spriker ut av munnen.
-TEETH = {'vanlig': (1, 1, 1, 0), 'liten': (1.45, 0.55, 2, 0.10), 'stor': (2.0, 1.55, 1, 0.34), 'kriger': (1.6, 1.0, 1, 0.16), 'kjempe': (1.75, 1.45, 1, 0.24)}[KIND]
-THICK = {'vanlig': 1, 'liten': 0.80, 'stor': 1.12, 'kriger': 1.12, 'kjempe': 1.38}[KIND]  # armene
-HIGH = {'kriger': 2.04, 'kjempe': 2.12}.get(KIND, 1.92)
+TEETH = {'vanlig': (1, 1, 1, 0), 'liten': (1.45, 0.55, 2, 0.10), 'stor': (2.0, 1.55, 1, 0.34), 'kriger': (1.6, 1.0, 1, 0.16), 'kjempe': (1.75, 1.45, 1, 0.24), 'kryper': (1.7, 0.5, 2, 0.30), 'hornet': (1.3, 1.5, 1, 0.05), 'spytter': (0.8, 0.8, 1, 0.12)}[KIND]
+THICK = {'vanlig': 1, 'liten': 0.80, 'stor': 1.12, 'kriger': 1.12, 'kjempe': 1.38, 'kryper': 0.74, 'hornet': 1.45, 'spytter': 0.92}[KIND]  # armene
+HIGH = {'kriger': 2.04, 'kjempe': 2.12, 'hornet': 2.06}.get(KIND, 1.92)
 MAW = (0, -0.17, 0.70)  # munnen kjempen har i brystet
 SPINE = [(0, 0.145, 0.98), (0, 0.165, 0.80), (0, 0.145, 0.60), (0, 0.125, 0.42), (0, 0.13, 0.26), (0.01, 0.15, 0.13), (0.03, 0.21, 0.035)]
 WOUND = [(0.058, -0.3, 0.375), (0.066, 0.3, 0.435)]
@@ -108,11 +113,49 @@ def crown(p):
         for m, broken in ((1, False), (-1, True)):
             horn = [(m * 0.13, 0.0, 1.79), (m * 0.25, 0.03, 1.88), (m * 0.31, -0.06, 1.98), (m * 0.27, -0.19, 2.07)]
             d = np.minimum(d, tube(p, horn[:3] if broken else horn, (0.046, 0.036, 0.026) if broken else (0.046, 0.036, 0.023, 0.003)))
+    elif KIND == 'hornet':  # to tunge horn som peker framover
+        for m in (1, -1):
+            d = np.minimum(d, tube(p, [(m * 0.14, 0.02, 1.76), (m * 0.27, 0.06, 1.86), (m * 0.33, -0.10, 1.92), (m * 0.25, -0.33, 1.90), (m * 0.17, -0.40, 1.985)], (0.060, 0.050, 0.038, 0.022, 0.003)))
+    return d
+
+
+ARMOUR = False  # sant mens panseret til hornet males
+
+
+def plates(p):
+    """Hornet er kledd i bein: skall over pannen, skuldrene, brystet og underarmene."""
+    d = np.full(len(p), 9, np.float32)
+    if KIND != 'hornet':
+        return d
+    def shell(centre, outer, thick, keep):
+        near = ball(p, centre, outer)
+        return np.maximum(np.maximum(near, -near - thick), keep)
+    d = np.minimum(d, shell((0, 0.02, 1.70), (0.225, 0.275, 0.205), 0.030, 1.655 - p[:, 2] + 0.35 * np.abs(p[:, 0]) - 0.03))
+    for m in (-1, 1):
+        for i, (dz, wide) in enumerate(((0.0, 0.125), (-0.075, 0.108), (-0.145, 0.090))):
+            d = np.minimum(d, shell((m * (0.285 + 0.05 * i), 0.03 + 0.025 * i, 0.985 + dz), (wide, wide, wide * 0.85), 0.024, 0.955 + dz - p[:, 2]))
+        side = 'L' if m > 0 else 'R'
+        b, c = (np.array(q) for q in ARMS[side][1:])
+        d = np.minimum(d, tube(p, [b * 0.95 + c * 0.05 + (m * 0.02, 0.035, 0.02), b * 0.5 + c * 0.5 + (m * 0.025, 0.02, 0.01), b * 0.2 + c * 0.8 + (m * 0.02, 0.0, 0)], (0.030, 0.050, 0.022)))
+    for i in range(4):  # ribber av bein foran brystet
+        z = 0.90 - 0.085 * i
+        d = np.minimum(d, tube(p, [(-0.19 + 0.012 * i, -0.06, z + 0.03), (0, -0.165 + 0.012 * i, z - 0.02), (0.19 - 0.012 * i, -0.06, z + 0.03)], (0.022, 0.034, 0.022)))
+    return d
+
+
+def sacs(p):
+    """Spytteren har en full sekk under haken og byller over ryggen og skuldrene."""
+    d = np.full(len(p), 9, np.float32)
+    if KIND != 'spytter':
+        return d
+    for c, q in (((0.01, -0.125, 0.985), 0.135), ((0.075, -0.10, 1.075), 0.070), ((-0.075, -0.115, 1.07), 0.062), ((0.16, 0.10, 0.95), 0.085), ((-0.13, 0.145, 0.90), 0.100),
+                 ((0.05, 0.175, 0.80), 0.075), ((-0.21, 0.09, 1.00), 0.060), ((0.24, 0.05, 1.01), 0.052), ((-0.04, 0.16, 0.66), 0.062), ((0.125, -0.02, 1.80), 0.050), ((0.07, 0.10, 1.845), 0.062)):
+        d = join(d, ball(p, c, (q, q * 0.95, q * 1.05)), 0.02)
     return d
 
 
 def bones(p):
-    return np.minimum.reduce([spikes(p), crown(p), blade(p, 'L'), blade(p, 'R')])
+    return np.minimum.reduce([spikes(p), crown(p), plates(p) if ARMOUR else np.full(len(p), 9, np.float32), blade(p, 'L'), blade(p, 'R')])
 
 
 def maw(p):
@@ -240,6 +283,7 @@ def shape(p):
         d = join(d, arm(p, side), 0.035)
     # Såret i siden går tvers gjennom kroppen, som på tegningen.
     d = cut(d, tube(p, WOUND, (0.030, 0.028)) + 0.016 * (noise(p, 40) - 0.5), 0.03)
+    d = join(d, sacs(p), 0.03) if KIND == 'spytter' else d
     return d + 0.007 * (noise(p, (22, 22, 9), 2) - 0.5) + 0.010 * np.exp(-(seam(p) / 0.007) ** 2)
 
 
@@ -289,6 +333,13 @@ def kin(p, c, patch, spots):
         c = f.mix(c * 0.8, meat, smooth(0.36, 0.44, 0.75 * noise(p + 31, 5, 3) + 0.25 * spots))
     elif KIND == 'kjempe':  # grå og kald som stein, med svarte sprekker
         c = f.mix(c.mean(axis=1, keepdims=True) * vec(0.60, 0.63, 0.67), vec(0.05, 0.05, 0.07), 0.8 * smooth(0.035, 0.008, np.abs(noise(p + 31, 10, 3) - 0.5)))
+    elif KIND == 'kryper':  # våt og svart, med blålig skinn i skjoldene
+        c = f.mix(vec(0.035, 0.035, 0.045), vec(0.16, 0.15, 0.17), smooth(0.35, 0.75, 0.5 * patch + 0.5 * spots))
+        c = f.mix(c, vec(0.30, 0.20, 0.19), 0.7 * smooth(0.60, 0.72, noise(p + 31, 12, 3)))
+    elif KIND == 'hornet':  # mørkt, brent kjøtt under beinet
+        c = f.mix(vec(0.10, 0.045, 0.035), vec(0.24, 0.13, 0.10), smooth(0.3, 0.7, 0.6 * patch + 0.4 * noise(p, (70, 70, 9), 3)))
+    elif KIND == 'spytter':  # blek og grønnlig, som noe som har ligget i vann
+        c = f.mix(c * vec(0.72, 0.80, 0.62), vec(0.16, 0.20, 0.09), 0.7 * smooth(0.50, 0.68, noise(p + 31, 9, 3)))
     return c
 
 
@@ -374,6 +425,12 @@ def skin(p, n, open_):
     pale = f.mix(vec(0.36, 0.28, 0.17), vec(0.60, 0.53, 0.40), noise(p, (60, 60, 14), 2))
     c = f.mix(c, vec(0.24, 0.02, 0.015), 0.8 * smooth(0.030, 0.004, spur))
     c = f.mix(c, pale, smooth(0.0045, 0.001, spur))
+
+    if KIND == 'spytter':  # sekkene er tynne og fulle av noe gulgrønt som lyser
+        near = smooth(0.012, -0.004, sacs(p) - 0.006) * smooth(-0.02, 0.01, bones(p))
+        veins = smooth(0.05, 0.012, np.abs(noise(p + 4, (15, 15, 15), 3) - 0.5))
+        bile = f.mix(vec(0.42, 0.50, 0.07), vec(0.74, 0.80, 0.16), noise(p, 13, 3))
+        c = f.mix(c, f.mix(bile, vec(0.20, 0.11, 0.05), 0.85 * veins), 0.95 * near * smooth(1.35, 1.25, z) + 0.95 * near * smooth(1.70, 1.76, z))
 
     # Merket på ryggen: en M, skåret inn der den står på tegningen.
     points = [(-0.075, 0.70), (-0.090, 0.80), (-0.118, 0.735), (-0.146, 0.79), (-0.165, 0.675)]
@@ -672,6 +729,16 @@ def main():
     image = f.paint(body, 2048 if KIND == 'vanlig' else 1024, shape, skin)
     body.data.materials.append(f.material('Hud', image=f.picture('Hud', image), rough=0.55))
     f.bind(body, rig, weights(f.points_of(body.data)))
+
+    if KIND == 'hornet':  # panseret er en egen del, så det kan slås av
+        global ARMOUR
+        ARMOUR = True
+        points, faces = f.surface(lambda p: plates(p) + 0.006 * (noise(p, 26, 3) - 0.5), (-0.82, -0.42, 0.3), (0.82, 0.44, HIGH), 0.0075)
+        shell = f.make_mesh('Panser', points, faces, 3200)
+        image = f.paint(shell, 512, plates, skin)
+        shell.data.materials.append(f.material('Panser', image=f.picture('Panser', image), rough=0.7))
+        f.bind(shell, rig, weights(f.points_of(shell.data)))
+        ARMOUR = False
 
     points, faces, info = teeth()
     mesh = f.make_mesh('Tenner', points, faces)

@@ -447,6 +447,7 @@ export class Intro extends Film {
     this.over = true;
     this.operation.stop();
     this.hum?.stop();
+    this.lessons.close();
     this.ape?.dispose();
     if (game.me) game.me.legs = false;
     this.wordsMap.dispose();

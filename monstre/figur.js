@@ -68,7 +68,9 @@ function litMaterial(from, common) {
         outgoingLight /= 1.0 + 0.3 * outgoingLight;
         // Gule flekker i huden kan lyse av seg selv, og synes da lenger enn resten.
         outgoingLight += uSpots * diffuseColor.rgb * smoothstep(0.12, 0.3, min(diffuseColor.r, diffuseColor.g) - diffuseColor.b) * (1.0 - 0.75 * uHazeMix);
-        outgoingLight += uAura; // et svakt skjær når en evne virker på figuren
+        // Et skjær når en evne virker på figuren, sterkest langs kanten, så ansiktet fortsatt synes.
+        float edge = 1.0 - abs(dot(normalize(vView), normalize(vWn)));
+        outgoingLight += uAura * (0.35 + 2.4 * edge * edge);
         #include <opaque_fragment>`);
   };
   return m;
@@ -99,6 +101,7 @@ export function looseHead(figure) {
   const [p, n] = [new THREE.Vector3(), new THREE.Vector3()];
   for (const mesh of figure.meshes) {
     const { geometry } = mesh;
+    if (!mesh.material.visible) continue; // panser som er slått av
     const { head, position, normal, uv, color } = geometry.attributes;
     if (!head || !geometry.index) continue;
     const { index } = geometry;
