@@ -356,3 +356,66 @@ save('sug', indraft(), 0.6)
 save('knas', crunch(), 0.7)
 save('negler', nails(), 0.4)
 save('mumle', mutter(), 0.6)
+
+
+def shot(seconds=0.5):
+    """Et skudd av energi: en tone som stuper, og en liten rest av strøm."""
+    t = times(seconds)
+    fall = 1500 * np.exp(-t * 16) + 95
+    tone = np.sin(2 * np.pi * np.cumsum(fall) / RATE + 2.2 * np.sin(2 * np.pi * np.cumsum(fall * 0.51) / RATE))
+    return (np.tanh(1.8 * tone) * np.exp(-t * 9) + 0.5 * band(rng.standard_normal(len(t)), 900, 6000) * np.exp(-t * 26)) * ends(t, seconds, 0.003, 0.1)
+
+
+save('skudd', shot(), 0.55)
+
+
+def giggle(seconds=1.3):
+    """En liten, lys latter."""
+    t = times(seconds)
+    out = np.zeros(len(t))
+    for i, (at, tone) in enumerate(((0.02, 620), (0.19, 700), (0.35, 660), (0.52, 740), (0.70, 690), (0.90, 590))):
+        s = t - at
+        on = (s > 0) * np.minimum(1, np.maximum(s, 0) / 0.02) * np.exp(-np.maximum(s, 0) * (17 if i < 5 else 9))
+        pitch = tone * (1 + 0.12 * np.exp(-np.maximum(s, 0) * 18))
+        phase = 2 * np.pi * np.cumsum(pitch) / RATE
+        voice = np.sin(phase) + 0.5 * np.sin(2 * phase) + 0.28 * np.sin(3 * phase) + 0.10 * np.sin(5 * phase)
+        out += voice * on + 0.12 * band(rng.standard_normal(len(t)), 1800, 5000) * on
+    return out * ends(t, seconds, 0.005, 0.2)
+
+
+def spring(seconds=0.6):
+    """Boing."""
+    t = times(seconds)
+    pitch = 210 + 260 * t + 60 * np.sin(2 * np.pi * 17 * t) * np.exp(-t * 5)
+    return np.sin(2 * np.pi * np.cumsum(pitch) / RATE) * np.exp(-t * 6) * ends(t, seconds, 0.004, 0.1)
+
+
+def musicbox(seconds=2.6):
+    """Noen toner fra en spilledåse, mens bamsen klemmer."""
+    t = times(seconds)
+    out = np.zeros(len(t))
+    for i, tone in enumerate((1047, 1319, 1568, 2093, 1568, 1760, 2093)):
+        s = np.maximum(t - 0.2 * i, 0)
+        out += (t > 0.2 * i) * (np.sin(2 * np.pi * tone * s) + 0.3 * np.sin(2 * np.pi * tone * 2.76 * s) * np.exp(-s * 9)) * np.exp(-s * 4)
+    return out * ends(t, seconds, 0.004, 0.4)
+
+
+def abyss(seconds=3.2):
+    """Ålen brøler under vann: et dypt stønn som bøyer seg, og bobler."""
+    t = times(seconds)
+    n = len(t)
+    pitch = 58 + 34 * np.exp(-((t - 0.9) / 0.55) ** 2) + 5 * shaky(n, 2, 14)
+    out = throat(pitch, ((130, 1), (330, 0.7), (720, 0.4), (1500, 0.12)), 0.6)
+    out = band(out, 40, 1700) / 2 + 0.5 * np.sin(2 * np.pi * np.cumsum(pitch * 0.5) / RATE)
+    for _ in range(26):
+        at = int(rng.uniform(0.2, seconds - 0.3) * RATE)
+        s = np.arange(int(0.07 * RATE)) / RATE
+        low = rng.uniform(160, 520)
+        out[at:at + len(s)] += 0.18 * np.sin(2 * np.pi * (low * s + low * 5 * s * s)) * np.sin(np.pi * s / 0.07)
+    return out * ends(t, seconds, 0.12, 0.9)
+
+
+save('fnis', giggle(), 0.4)
+save('boing', spring(), 0.45)
+save('spilledaase', musicbox(), 0.3)
+save('dyp', abyss(), 0.7)

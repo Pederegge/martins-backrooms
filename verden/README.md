@@ -30,23 +30,26 @@ Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to
 
 ## Oppdraget
 
-Rekkefølgen er Martins kart, bum-kartet, arenaen, romskipet og nødpoden.
+Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og nødpoden.
 
 - `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og fem minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
-- `flukt.js`: turen hjem. Fire knapper i rekkefølge starter poden, så kommer hangaren, galaksen, hyperfart og rulleteksten. Teksten og tidene står øverst i fila.
+- `flukt.js`: turen hjem. Nøkkelen, to spaker og fire knapper starter poden mens et romvesen slår på ruta, så kommer hangaren, galaksen, hyperfart, jorda og rulleteksten. Teksten og tidene står øverst i fila. `cockpit.js` er selve cockpiten.
+- `kosmos.js`: galaksen, jorda, planetene og hyperfarten. Bildene er fra NASA og lages med `verktoy/kosmos.py`.
+- `hav.js`: undervannsbanen med luft og perler.
+- `portaler.js`: portalene og tunnelen mellom dem.
 - `kamp.js`: bølgene i arenaen. Hvor mange fiender og hva slags står øverst i fila.
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.
 - `skip.js`: ribbene, tankene og hologrammene i romskipet, og nødpoden slik den ser ut utenfra.
 - `lobby.js`: lobbyen der du våkner, etter tegningen til Martin: bordet med øksene, speilet, benken og det låste skapet. Bak speilet er en hemmelig gang med kontrollpult, monstertavle, bann-hammer og spillerliste. Hammeren og lista gjør ingenting før flere kan spille sammen.
-- `intro.js`: turen i skogen og UFO-en. `film.js` er felles for den og slutten i `flukt.js`.
+- `intro.js`: starten. Du styrer selv i jungelen (`jungel.js`) og lærer å gå, skyve deg opp og klatre (`ovelser.js`). Så kommer UFO-en (`ufo.js`), turen ut i galaksen og benken i romskipet (`inngrep.js`). Tidene står øverst i filene. `film.js` er felles for starten og slutten.
 - `knapper.js`: knapper man trykker på med hånden, i kontrollrommet og i nødpoden.
 - `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
 - `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
 - `partitur.js`: musikken. Den skifter tema etter kartet og blir mer intens når et monster er nær eller tiden er knapp.
 - `verktoy/kart.mjs`: lager romskipet, bum-kartet og arenaen, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.
 
-Spilleren har fem liv. Dør man, mistes ett liv, men biter og evner beholdes. Er alle brukt opp, begynner alt på nytt på det første kartet. Ekstra liv (`liv`) ligger på faste plasser, men er bare av og til der. Husene på bum-kartet er de samme til spillet startes på nytt.
+Spilleren har fem liv. Dør man, mistes ett liv, og banen begynner på nytt slik den var da man kom dit. Er alle brukt opp, begynner alt på nytt på det første kartet. Ekstra liv (`liv`) ligger på faste plasser, men er bare av og til der. Husene på bum-kartet er de samme til spillet startes på nytt.
 
 ## Dag og natt
 
-Der det er gress ute, bytter det mellom dag og natt (`dogn.js`): 70 sekunder dag, 24 sekunder solnedgang, 110 sekunder natt og 14 sekunder morgen. Tidene står øverst i fila. Om dagen er det sol, blomster og malte hus, og ingen tåke. Om natta kommer tåka, romvesenene og monstrene. `world.night` går fra 0 til 1, og er alltid 1 på kart uten gress. Lysknappen stopper også sola. Musikken om dagen (`musikk-sol`) er den samme sangen som om natta (`musikk-bum`), bare riktig stemt, og den går saktere mens sola synker.
+Der det er gress ute, bytter det mellom dag og natt (`dogn.js`): 35 sekunder dag, 18 sekunder solnedgang, 150 sekunder natt og 14 sekunder morgen. Tidene står øverst i fila. Om dagen er det sol, blomster og malte hus, og ingen tåke. Om natta kommer tåka, romvesenene og monstrene. `world.night` går fra 0 til 1, og er alltid 1 på kart uten gress. Lysknappen stopper også sola. Musikken om dagen (`musikk-sol`) er den samme sangen som om natta (`musikk-bum`), bare riktig stemt, og den går saktere mens sola synker.

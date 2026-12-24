@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CELL, HEIGHT, SAND } from './bane.js';
 import { FIRE, STEADY } from './lys.js';
 import * as look from './flater.js';
+import { Illusion, crumbling } from './illusjon.js';
 
 const MIDDLE = 16.5 * CELL;
 const FLAT = 15;                 // fra midten til de rette sidene, i meter
@@ -11,7 +12,8 @@ const [ROWS, DEEP, RISE] = [7, 1.15, 0.72];
 const BACK = ROWS * DEEP;        // så langt ut går benkene
 const TOP = HEIGHT + ROWS * RISE;
 const WALL = TOP + 5;            // høyden på muren bak dem
-const CROWD = 420;
+const CROWD = 400;
+const SEAT = 3;                  // benken konsollen står på
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
@@ -38,37 +40,90 @@ function along(d) {
   return out;
 }
 
-// Romvesenene på benkene. De er bare skygger med øyne, og reiser seg når det skjer noe.
+// Romvesenene på benkene. De har kledd seg ut som romere: senatorer i toga, soldater med hjelmbusk og noen i hette.
 export function crowd() {
   return new THREE.ShaderMaterial({
-    uniforms: { ...look.shared, uCheer: { value: 0 } }, side: THREE.DoubleSide,
+    uniforms: { ...look.shared, uCheer: { value: 0 }, uBreak: { value: 0 } }, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
       uniform float uTime, uCheer;
       ${look.BILLBOARD}
+      varying float vHop;
       void main() {
         vUv = uv; vSeed = place.w; vTint = tint;
-        float hop = abs(sin(uTime * (2.2 + 1.6 * place.w) + place.w * 40.0));
-        vec3 at = place.xyz + vec3(0.06 * sin(uTime * 0.7 + place.w * 60.0), size.y * 0.42 + uCheer * (0.12 + 0.3 * hop), 0.0);
+        vHop = abs(sin(uTime * (2.2 + 1.6 * place.w) + place.w * 40.0));
+        vec3 at = place.xyz + vec3(0.05 * sin(uTime * 0.7 + place.w * 60.0), size.y * 0.42 + uCheer * (0.12 + 0.25 * vHop), 0.0);
         gl_Position = projectionMatrix * viewMatrix * vec4(facing(at, position.xy * size, true), 1.0);
       }`,
     fragmentShader: /* glsl */`
-      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
-      uniform float uCheer;
+      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist, vHop;
+      uniform float uCheer, uBreak;
       ${look.FINISH}
       void main() {
-        vec2 p = vec2((vUv.x - 0.5) * 2.0, vUv.y * 2.0 - 1.0);
+        vec2 p = vUv * 2.0 - 1.0;
         float s = fract(vSeed * 7.3);
-        // Hode, smal hals og skrå skuldre.
-        vec2 h = (p - vec2(0.12 * (s - 0.5), 0.5)) / vec2(0.3 + 0.14 * s, 0.4);
-        float head = length(vec2(h.x * (1.0 - 0.32 * h.y), h.y));
-        float body = abs(p.x) - (0.17 + 0.75 * smoothstep(0.28, -0.5, p.y));
-        if (head > 1.0 && (body > 0.0 || p.y > 0.3)) discard;
-        vec2 e = vec2(abs(h.x) - 0.42, h.y + 0.1 - 0.35 * abs(h.x));
-        float blink = step(0.04, fract(uTime * (0.12 + 0.1 * s) + vSeed * 9.0));
-        float eye = smoothstep(1.0, 0.45, length(e / vec2(0.24, 0.15))) * blink;
-        vec3 c = vTint.rgb * (head < 1.0 ? 0.55 + 0.5 * h.y : 0.4 + 0.3 * p.y);
-        c += mix(vec3(1.0, 0.5, 0.1), vec3(0.45, 1.0, 0.35), step(0.7, s)) * eye * (0.55 + 0.6 * uCheer);
-        c = mix(c, uFogColour * vTint.rgb, 0.7 * fogAmount(vDist));
+        float kind = s < 0.42 ? 0.0 : s < 0.8 ? 1.0 : 2.0; // senator, soldat, hette
+        float tilt = 0.14 * sin(uTime * 0.5 + vSeed * 50.0);
+        // Hodet: høy panne, innhulte kinn og spiss hake.
+        vec2 q = p - vec2(0.0, 0.32);
+        q = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * q;
+        vec2 h = q / vec2(0.25, 0.35);
+        h.x /= 0.62 + 0.38 * smoothstep(-0.9, 0.25, h.y);
+        float r = length(h);
+        float up = atan(h.y, h.x);
+        bool head = r < 1.0;
+        float crest = kind == 1.0 && h.y > 0.0 ? smoothstep(1.72, 1.6, r + 0.07 * sin(up * 34.0)) : 0.0;
+        float hood = kind == 2.0 ? smoothstep(1.42, 1.36, length(h * vec2(1.0, 0.92))) * step(-1.1, h.y) : 0.0;
+        float neck = step(abs(p.x), 0.085) * step(p.y, 0.1);
+        float wide = 0.13 + 0.62 * smoothstep(0.12, -0.42, p.y);
+        bool body = abs(p.x) < wide && p.y < 0.1;
+        // Noen løfter en tynn arm når de roper.
+        float arm = step(0.55, fract(vSeed * 31.0)) * uCheer * step(abs(p.x - 0.62 - 0.07 * sin(p.y * 4.0)), 0.05) * step(p.y, 0.35 + 0.5 * vHop) * step(-0.5, p.y);
+        if (!head && !body && neck + arm + crest + hood < 0.5) discard;
+        vec3 fire = vTint.rgb;
+        vec3 c;
+        if (head && !(kind == 1.0 && (h.y > 0.36 || abs(h.x) > 0.8))) {
+          // Bleik hud som strammer over skallen.
+          c = vec3(1.25, 1.3, 1.1) * (0.42 + 0.35 * h.y + 0.3 * (1.0 - r)) * (0.8 + 0.4 * h.x);
+          float cheek = smoothstep(0.35, 0.0, length((vec2(abs(h.x), h.y) - vec2(0.62, -0.3)) / vec2(1.0, 1.6)));
+          c *= 1.0 - 0.75 * cheek;
+          vec2 e = vec2(abs(h.x) - 0.40, h.y - 0.02 - 0.28 * abs(h.x));
+          float socket = smoothstep(1.0, 0.55, length(e / vec2(0.36, 0.25)));
+          c = mix(c, vec3(0.0), socket);
+          // Kjeven henger lenger ned enn den skal når de roper.
+          float open = 0.05 + 0.32 * uCheer * (0.35 + 0.65 * vHop) + 0.06 * step(0.8, fract(vSeed * 13.0));
+          vec2 m = vec2(h.x / 0.34, (h.y + 0.55) / open);
+          float mouth = smoothstep(1.0, 0.8, length(m));
+          float teeth = step(0.42, abs(m.y)) * step(0.3, fract(h.x * 9.0));
+          c = mix(c, vec3(0.02, 0.0, 0.0) + vec3(0.7, 0.66, 0.5) * teeth, mouth);
+          c *= fire;
+          if (kind == 0.0 && abs(h.y - 0.52 - 0.12 * h.x * h.x) < 0.09) c = vec3(1.6, 1.05, 0.25) * fire * (0.6 + 0.8 * step(0.5, fract(h.x * 5.0 + h.y * 2.0))); // laurbærkrans i gull
+          float blink = step(0.05, fract(uTime * (0.1 + 0.1 * s) + vSeed * 9.0));
+          float pupil = smoothstep(1.0, 0.2, length(e / vec2(0.12, 0.09))) * blink;
+          c += mix(vec3(1.0, 0.42, 0.08), vec3(0.55, 1.0, 0.35), step(0.7, fract(vSeed * 3.1))) * pupil * (0.6 + 0.7 * uCheer);
+        } else if (head) {
+          c = vec3(1.5, 0.95, 0.4) * fire * (0.35 + 0.65 * smoothstep(0.7, -0.2, abs(h.x + 0.3))) * (0.75 + 0.4 * step(0.05, abs(h.y - 0.44))); // hjelmen
+        } else if (crest > 0.5) {
+          c = vec3(1.7, 0.12, 0.06) * fire * (0.45 + 0.55 * abs(sin(up * 26.0)));
+        } else if (hood > 0.5) {
+          c = vec3(0.5, 0.06, 0.09) * fire * (0.3 + 0.9 * smoothstep(1.0, 1.4, r));
+        } else if (body) {
+          float fold = 0.6 + 0.4 * sin(p.x * 22.0 + p.y * 9.0 + 5.0 * p.x * p.y);
+          if (kind == 0.0) {
+            c = vec3(1.35, 1.25, 1.05) * fold * fire;
+            if (abs(p.x * 0.75 - p.y - 0.38) < 0.1) c = vec3(0.75, 0.05, 0.16) * (0.5 + 0.7 * fold) * fire;
+          } else if (kind == 1.0) {
+            c = vec3(1.1, 0.72, 0.32) * (0.45 + 0.55 * step(0.2, fract(p.y * 5.5))) * (1.0 - 0.7 * abs(p.x)) * fire;
+            if (abs(p.x) > 0.42) c = vec3(1.1, 0.07, 0.05) * fold * fire;
+          } else c = vec3(0.45, 0.05, 0.08) * fold * fire;
+          c *= 0.45 + 0.55 * smoothstep(0.1, -0.35, p.y) + 0.1;
+        } else c = vec3(1.0, 1.05, 0.9) * 0.55 * fire;
+        // Når illusjonen ryker, er de bare lys, og så er de borte.
+        if (uBreak > 0.0) {
+          float line = fract(p.y * 9.0 + vSeed * 7.0);
+          if (line < uBreak * 2.2 - vSeed * 0.6) discard;
+          c = mix(c, vec3(0.1, 0.9, 0.7) * dot(c, vec3(1.6)), min(1.0, uBreak * 4.0));
+        }
+        c = mix(c, uFogColour * vTint.rgb, 0.6 * fogAmount(vDist));
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -108,7 +163,7 @@ export class Arena {
         const [ix, iz] = p[i].inward;
         const n = [ix * normal[0], normal[1], iz * normal[0]];
         const ids = [[p[i], ya, v0, shadeA], [p[i + 1], ya, v0, shadeA], [q[i + 1], yb, v1, shadeB], [q[i], yb, v1, shadeB]].map(([at, y, v, shade]) => parts.point(part, [at.x, y, at.z], [at.u / 2.7, v / 2.7], this.glow(at.x + ix * 0.05, y, at.z + iz * 0.05, ...n), shade));
-        if (normal[1] < 0) part.index.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
+        if (normal[1] >= 0) part.index.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
         else part.index.push(ids[0], ids[2], ids[1], ids[0], ids[3], ids[2]);
       }
     };
@@ -158,7 +213,8 @@ export class Arena {
       const [f, g] = [ring(-0.12)[i], ring(-0.12)[(i + 1) % 8]];
       for (const t of [0.27, 0.73]) push(cloth, new THREE.PlaneGeometry(1, 2.3, 1, 1), at(f[0] + (g[0] - f[0]) * t, 1.95, f[1] + (g[1] - f[1]) * t, inward));
     }
-    meshes.push(new THREE.Mesh(look.join(arches), black), new THREE.Mesh(look.join(cloth), banner()));
+    const [holes, cloths] = [look.join(arches), look.join(cloth)];
+    meshes.push(new THREE.Mesh(holes, black), new THREE.Mesh(cloths, banner()));
 
     // Søylene med ildfat.
     const pillars = [];
@@ -195,21 +251,37 @@ export class Arena {
       const [p, q] = [side[s], side[(s + 1) % 8]];
       const [x, z] = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
       const l = this.glow(x, HEIGHT + k * RISE + 0.5, z, 0, 0.3, 0);
-      const size = 0.95 + 0.55 * roll(i + 0.9);
-      people.push({ place: [x, HEIGHT + k * RISE, z, roll(i + 0.23)], size: [size * 0.85, size * 1.15], tint: [0.03 + 0.16 * l[9], 0.035 + 0.09 * l[9], 0.04 + 0.05 * l[9], 0] });
+      if (Math.abs(x - MIDDLE) < 2.6 && z < MIDDLE && k <= SEAT + 1) continue; // her står konsollen
+      const size = 1.15 + 0.5 * roll(i + 0.9);
+      people.push({ place: [x, HEIGHT + k * RISE, z, roll(i + 0.23)], size: [size, size * 1.3], tint: [0.05 + 0.17 * l[9], 0.05 + 0.105 * l[9], 0.055 + 0.065 * l[9], 0] });
     }
     this.people = look.billboards(people, set.crowd);
     const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
     sky.frustumCulled = false;
     sky.renderOrder = -10;
     meshes.push(this.people, sky);
+    const spot = new THREE.Vector3(MIDDLE, HEIGHT + SEAT * RISE, MIDDLE - FLAT - (SEAT + 0.5) * DEEP);
+    this.illusion = new Illusion(spot, MIDDLE, along(0.3).map(({ x, z }) => [x, z]), [this.people, sky, ...meshes.filter((m) => m.geometry === cloths || m.geometry === holes)]);
+    this.people.material.uniforms.uBreak = this.illusion.uBreak;
+    meshes.push(this.illusion.group);
     return meshes;
+  }
+
+  // walls er flatene av stein. De byttes med noen som kan løse seg opp.
+  prepare(walls, material) {
+    const falling = crumbling(material, this.illusion.uBreak);
+    this.illusion.swap = (on) => { for (const m of walls) m.material = on ? falling : material; };
+    // Den må være klar i skjermkortet før den trengs, så det ikke hakker akkurat da.
+    const ready = new THREE.Mesh(walls[0].geometry, falling);
+    ready.visible = false;
+    this.illusion.group.add(ready);
   }
 
   // Tilskuerne reiser seg og jubler en stund.
   cheer(seconds = 4) { this.loud = seconds; }
 
   update(delta) {
+    this.illusion.update(delta);
     this.loud = Math.max(0, (this.loud ?? 0) - delta);
     const u = this.people.material.uniforms.uCheer;
     u.value += ((this.loud > 0 ? 1 : 0) - u.value) * Math.min(1, delta * 2.5);

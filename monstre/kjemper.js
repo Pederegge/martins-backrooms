@@ -50,6 +50,25 @@ function warning(geometry) {
   return mesh;
 }
 
+// Legger leddene i armen langs en kurve. at(t) gir stedet i rommet fra skulderen (0) til hånden (1).
+export function layArm(joints, at, size = 1) {
+  let before = at(0, new THREE.Vector3());
+  q.identity();
+  for (let i = 0; i < JOINTS; i++) {
+    const next = at((i + 1) / JOINTS, new THREE.Vector3());
+    const along = d.subVectors(next, before);
+    const long = along.length() || 0.01;
+    along.divideScalar(long);
+    // Vrir seg så lite som mulig fra forrige ledd, så armen ikke tvinnes.
+    e.copy(up).applyQuaternion(q);
+    q.premultiply(r.setFromUnitVectors(e, along));
+    const bone = joints[i];
+    const thick = (0.95 - 0.02 * i) * size;
+    bone.matrixWorld.copy(m.compose(before, q, e.set(thick, i === JOINTS - 1 ? Math.min(1.1 * size, long / 0.8) : long / 0.8, thick)));
+    before = next;
+  }
+}
+
 export class Giants {
   constructor(file, armFile, light, bane, sound, context) {
     this.bane = bane;
@@ -323,21 +342,7 @@ export class Giants {
       const s = 1 - t;
       return out.set(0, 0, 0).addScaledVector(from, s * s * s).addScaledVector(one_, 3 * s * s * t).addScaledVector(two, 3 * s * t * t).addScaledVector(this.hand, t * t * t);
     };
-    let before = at(0, new THREE.Vector3());
-    q.identity();
-    for (let i = 0; i < JOINTS; i++) {
-      const next = at((i + 1) / JOINTS, new THREE.Vector3());
-      const along = d.subVectors(next, before);
-      const long = along.length() || 0.01;
-      along.divideScalar(long);
-      // Vrir seg så lite som mulig fra forrige ledd, så armen ikke tvinnes.
-      e.copy(up).applyQuaternion(q);
-      q.premultiply(r.setFromUnitVectors(e, along));
-      const bone = this.joints[i];
-      const thick = 0.95 - 0.02 * i;
-      bone.matrixWorld.copy(m.compose(before, q, e.set(thick, i === JOINTS - 1 ? Math.min(1.1, long / 0.8) : long / 0.8, thick)));
-      before = next;
-    }
+    layArm(this.joints, at);
     for (const claw of this.claws) {
       claw.quaternion.copy(this.straight.get(claw)).multiply(r.setFromAxisAngle(e.set(1, 0, 0), this.curl * (claw.name.endsWith('1') ? 0.9 : 0.5)));
       claw.updateMatrix();

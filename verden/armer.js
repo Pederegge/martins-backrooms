@@ -21,6 +21,10 @@ export const AFLOAT = 0.22; // så høyt over kanten er øynene når du flyter
 const SINK = 0.1;         // så langt kan hånden presses ned før den løfter kroppen
 const RISE = 2.4;         // så fort kan armene løfte deg, og
 const LOWER = 1.6;        // så rolig kommer du ned igjen, i meter i sekundet
+const REACH = 0.12;       // så langt fra barken kan hånden være og fortsatt ha tak i en stamme
+const LOOSE = 0.3;        // og så langt ut må den før den slipper
+const CLIMB = 2.6;        // det raskeste du drar deg opp en stamme
+const FLING = 1.9;        // og farten du har med deg når du slipper
 const FASTEST = 3.6;      // meter i sekundet
 const LEAST = 0.12;       // saktere enn dette er bare skjelving på hånden
 const WILD = 14;          // fortere enn dette er brillene som har mistet kontrolleren et øyeblikk
@@ -56,6 +60,40 @@ export function wallAt(bane, x, z) {
     return [[-s, -s], [s, -s], [s, s], [-s, s]][corner - 1];
   }
   return null;
+}
+
+// Stammen hånden er inntil, eller null. bane.trunks er loddrette stammer: { x, z, r, top }, i meter.
+export function trunkAt(bane, x, y, z, reach = REACH) {
+  if (!bane.trunks) return null;
+  return bane.trunks.find((t) => y < t.top && Math.hypot(x - t.x, z - t.z) < t.r + NEAR + reach) ?? null;
+}
+
+// Stopper hånden mot barken. Svarer med stammen den møtte. over er stammen hånden alt ligger oppå, og der blir den når du presser.
+export function stopAtTrunk(bane, head, at, over = null) {
+  let met = null;
+  for (const t of bane.trunks ?? []) {
+    const wide = t.r + NEAR;
+    if (over && (t === over || (t.log && over.log)) && Math.hypot(at.x - t.x, at.z - t.z) < wide) { at.y = Math.max(at.y, t.top + 0.02); continue; }
+    const [hx, hz] = [head.x - t.x, head.z - t.z];
+    const [dx, dz] = [at.x - head.x, at.z - head.z];
+    const c = hx * hx + hz * hz - wide * wide;
+    if (c <= 0) continue; // du står oppå den
+    const a = dx * dx + dz * dz;
+    const b = hx * dx + hz * dz;
+    const under = b * b - a * c;
+    if (a < 1e-6 || under < 0) continue;
+    const k = (-b - Math.sqrt(under)) / a;
+    if (k < 0 || k > 1) continue;
+    if (at.y >= t.top - 0.02) {
+      // Over kanten: hånden legger seg oppå.
+      if (Math.hypot(at.x - t.x, at.z - t.z) < wide) at.y = Math.max(at.y, t.top + 0.02);
+      continue;
+    }
+    at.x = head.x + dx * k;
+    at.z = head.z + dz * k;
+    met = t;
+  }
+  return met;
 }
 
 // Hånden i spillet er lenger unna skulderen enn din egen. Begge er sett fra stuegulvet.
@@ -117,15 +155,17 @@ export class Arms {
     this.facing = null; // veien kroppen vender, sett fra stuegulvet
     this.touching = false;
     this.propped = false; // kroppen hviler på armene
+    this.climbing = false; // du henger i en stamme
     this.idle = 9;        // sekunder siden sist svømmetak
     this.hit = 0; // hvor hardt en hånd nettopp traff noe, til lyden
   }
 
   letGo() {
-    for (const h of Object.values(this.hands)) { h.touch = false; h.last = null; h.speed.set(0, 0, 0); }
+    for (const h of Object.values(this.hands)) { h.touch = false; h.trunk = h.over = null; h.last = null; h.speed.set(0, 0, 0); }
     this.velocity.set(0, 0, 0);
     this.touching = false;
     this.propped = false;
+    this.climbing = false;
     this.hit = 0;
   }
 
@@ -151,12 +191,13 @@ export class Arms {
     let stroke = 0;
     let lift = 0;
     let support = -Infinity;
+    const holds = [];
     this.hit = 0;
     for (const side of ['L', 'R']) {
       const hand = this.hands[side];
       const palm = palms[side];
       hand.fresh = false;
-      if (!palm) { hand.last = null; hand.touch = false; hand.wet = false; hand.speed.set(0, 0, 0); continue; }
+      if (!palm) { hand.last = null; hand.touch = false; hand.trunk = null; hand.wet = false; hand.speed.set(0, 0, 0); continue; }
       const long = stretch(palm, eyes);
       // Farten til hånden, sett fra hodet.
       const from = long.clone().sub(eyes);
@@ -169,7 +210,24 @@ export class Arms {
       const at = long.applyMatrix4(matrix);
       const { y } = at;
       const wall = stopAt(bane, head, at);
-      const ground = groundOf(bane, at.x, at.z);
+      const met = stopAtTrunk(bane, head, at, hand.over);
+      const trunk = met ?? trunkAt(bane, at.x, at.y, at.z, hand.trunk ? LOOSE : REACH);
+      if (trunk) {
+        hand.over = null;
+        if (!hand.trunk) { hand.held = 0; this.hit = Math.max(this.hit, 0.3 + Math.min(0.7, hand.speed.length() / 7)); }
+        hand.trunk = trunk;
+        hand.held += delta;
+        // Står du på bakken, må hånden høyt opp før den løfter deg. Ellers ville du klatret når du bare går forbi.
+        if (this.climbing || y > head.y - 0.3) holds.push(hand);
+        hand.touch = true;
+        grips++;
+        continue;
+      }
+      hand.trunk = null;
+      // Toppen av en stamme er som gulv for hendene.
+      const stump = bane.trunks?.find((t) => (y > t.top - 0.3 || t === hand.over || (t.log && hand.over?.log)) && Math.hypot(at.x - t.x, at.z - t.z) < t.r + NEAR) ?? null;
+      hand.over = stump;
+      const ground = stump ? Math.max(stump.top, groundOf(bane, at.x, at.z)) : groundOf(bane, at.x, at.z);
       const wet = swimming && y < surface && y > ground;
       hand.dip = wet && !hand.wet ? hand.speed.length() : 0; // så fort hånden gikk ned i vannet, til plasket
       hand.wet = wet;
@@ -208,6 +266,7 @@ export class Arms {
       if (hand.speed.y < 0 && !wall) down += -hand.speed.y / 2;
     }
     this.touching = grips > 0;
+    if (this.climb(delta, holds, grounded)) return this.move;
 
     const glide = this.velocity;
     const leap = !swimming && (grounded || this.propped) && grips === 2 && down > LEAP;
@@ -246,6 +305,28 @@ export class Arms {
       }
     } else if (swimming) this.propped = false;
     return this.move;
+  }
+
+  // Henger du i en stamme, går kroppen motsatt vei av hånden, også opp og ned. Svarer nei når du ikke henger.
+  climb(delta, holds, grounded) {
+    const glide = this.velocity;
+    const was = this.climbing;
+    this.climbing = false;
+    if (!holds.length) {
+      if (was) glide.clampLength(0, FLING);
+      return false;
+    }
+    // Hånden som drar mest nedover, bestemmer. Den andre kan flyttes opp imens. Drar ingen, bestemmer den som er mest i ro.
+    const [one, two] = holds.sort((a, b) => a.speed.y - b.speed.y);
+    const hand = two && two.speed.y - one.speed.y < 0.15 && two.speed.lengthSq() < one.speed.lengthSq() ? two : one;
+    v.copy(hand.speed).multiplyScalar(-this.boost);
+    if (grounded && v.y < LEAST) return false; // du bare holder i den mens du står
+    if (v.length() < LEAST) v.set(0, 0, 0);
+    glide.copy(v.clampLength(0, CLIMB * this.boost));
+    this.climbing = true;
+    this.propped = false;
+    this.move.copy(glide).multiplyScalar(delta);
+    return true;
   }
 
   // Svømming. Et tak bakover sender deg dit du ser, også nedover, og skyver du hendene ned, stiger du.

@@ -1,11 +1,12 @@
 // Lar deg gå rundt i en bane, både på skjermen og i VR.
 import * as THREE from 'three';
-import { CELL, LOBBY, POOL, loadMap } from './bane.js';
+import { CELL, LAMP_COLOURS, LOBBY, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
-import { AFLOAT, Arms, groundOf, nose, stopAt, stretch } from './armer.js';
+import { AFLOAT, Arms, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
 import { Water } from './vann.js';
 import { Quest } from './oppdrag.js';
+import { Passage } from './portaler.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -18,6 +19,10 @@ const BED = 0.35;             // så nær bunnen kommer øynene når man dykker
 const LID = 0.4;              // og så langt under flaten må de være der det er lokk over vannet
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // opp, høyre, ned og venstre på kartet
 const CALM = 400;              // millisekunder mellom hvert lysskifte, så knappene ikke kan lage blinking
+// Sekunder til det er helt dekket, til det begynner å åpne seg, og til du er framme.
+const DARKNESS = [0.3, 0.4, 0.8];
+const TUNNEL = [0.45, 1.6, 2.3];
+const CLIMB = 1.5;            // farten opp en stamme på skjerm
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 
 // Et svart slør foran øynene, til portaler og hull. Teksten vises bare når det er helt mørkt.
@@ -28,19 +33,23 @@ function makeVeil() {
   canvas.width = 1024;
   canvas.height = 256;
   const pen = canvas.getContext('2d');
-  pen.font = '700 110px ui-rounded, system-ui, sans-serif';
-  pen.textAlign = 'center';
-  pen.textBaseline = 'middle';
-  pen.fillStyle = '#c9b98a';
-  pen.fillText('You fell into the hole', 512, 128);
   const map = new THREE.CanvasTexture(canvas);
+  const write = (text) => {
+    pen.clearRect(0, 0, 1024, 256);
+    pen.font = '700 100px ui-rounded, system-ui, sans-serif';
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.fillStyle = '#c9b98a';
+    pen.fillText(text, 512, 128);
+    map.needsUpdate = true;
+  };
   map.colorSpace = THREE.SRGBColorSpace;
   const words = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.25), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false }));
   words.position.z = -1.5;
   veil.renderOrder = 990;
   words.renderOrder = 991;
   veil.visible = words.visible = false;
-  return { veil, words };
+  return { veil, words, write };
 }
 
 // En kort beskjed foran øynene, til oppdraget og evnene.
@@ -83,6 +92,7 @@ export class Game {
     this.travelling = null; // turen til et annet kart, mens det bygges
     this.opened = new Set(); // låste portaler som er åpnet, også i kart man har gått ut av
     this.scene.add(this.body);
+    this.passage = new Passage(this.scene); // tunnelen mellom portalene
     this.keys = new Set();
     this.head = new THREE.Vector3();
     this.forward = new THREE.Vector3();
@@ -121,6 +131,7 @@ export class Game {
       if (e.code === 'KeyL' && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat) this.pressUse?.();
       if (e.code === 'Space' && !e.repeat) this.pressSwing?.();
+      if (e.code === 'KeyR' && !e.repeat) this.pressFire?.();
       if (e.code === 'KeyG' && !e.repeat) this.pressNext?.();
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
@@ -130,6 +141,10 @@ export class Game {
       if (!this.running || this.inVR) return;
       if (document.pointerLockElement !== canvas) this.lock();
       else this.pressSwing?.();
+    });
+    canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this.running && !this.inVR) this.pressFire?.();
     });
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
     document.addEventListener('pointerlockchange', () => this.onLock(document.pointerLockElement === canvas));
@@ -227,6 +242,8 @@ export class Game {
   footing(x, y) { return this.baseAt((x + 0.5) * CELL, (y + 0.5) * CELL); }
 
   place(start) {
+    const facing = () => this.body.rotation.y + (this.inVR ? 0 : this.camera.rotation.y);
+    const before = facing();
     // Du kan sitte eller stå i stua. Høyden din måles her, og øynene kommer like høyt over bakken uansett.
     this.standing = this.inVR ? Math.max(0.3, this.camera.position.y) : EYES;
     this.sinking = 0;
@@ -247,6 +264,7 @@ export class Game {
       this.camera.position.set(0, EYES, 0);
       this.camera.rotation.set(0, turn, 0);
     }
+    this.passage.mesh.rotation.y += facing() - before; // tunnelen snur seg sammen med deg
   }
 
   close() {
@@ -319,7 +337,7 @@ export class Game {
       }
       if (source.handedness === 'left' || source.handedness === 'right') this.gripping[source.handedness === 'left' ? 'L' : 'R'] = Boolean(pad.buttons[1]?.pressed);
       // B og Y er lyset. A bruker en evne, og X bytter evne.
-      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, 'pressLight']];
+      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, 'pressLight'], ...(source.handedness === 'left' ? [[0, 'pressFire']] : [])];
       for (const [button, press] of names) {
         const pressed = Boolean(pad.buttons[button]?.pressed);
         const key = `${press}-${source.handedness}`;
@@ -366,7 +384,10 @@ export class Game {
       const direction = h.direction.clone().transformDirection(this.body.matrixWorld);
       const palm = h.position.clone().addScaledVector(h.direction, PALM);
       const position = stretch(palm, this.camera.position).applyMatrix4(this.body.matrixWorld);
-      if (this.trip?.kind !== 'slutt') stopAt(this.bane, this.head, position); // nødpoden er utenfor kartet
+      if (this.trip?.kind !== 'slutt' || this.trip.free) { // nødpoden er utenfor kartet
+        stopAt(this.bane, this.head, position);
+        stopAtTrunk(this.bane, this.head, position, this.arms.hands[side].over);
+      }
       position.addScaledVector(direction, -PALM);
       out[side] = { position, direction, up: h.up?.clone().transformDirection(this.body.matrixWorld) };
     }
@@ -486,9 +507,7 @@ export class Game {
     this.quest.finale = null;
     this.endTrip();
     this.place(this.bane.start());
-    this.trip = { kind: 'portal', target: null, time: 0.4, moved: true, speed: 0 }; // bare det siste: det blir lyst
-    this.veil.visible = true;
-    this.veil.material.opacity = 1;
+    this.arrive(true);
     this.quest.greet();
   }
 
@@ -547,18 +566,34 @@ export class Game {
     } finally {
       if (this.travelling === trip) this.travelling = null;
     }
-    this.trip = { kind: 'portal', target: null, time: 0.4, moved: true, speed: 0 }; // bare det siste: det blir lyst
-    this.veil.visible = true;
-    this.veil.material.opacity = 1;
+    this.arrive(trip.plain);
   }
 
   // Bildet blir mørkt, du flyttes, og så blir det lyst igjen. I et hull faller du først.
-  startTrip(kind, target) {
-    this.trip = { kind, target, time: 0, moved: false, speed: 0 };
-    this.sound?.once('fall');
+  startTrip(kind, target, why = 'You fell into the hole') {
+    if (kind === 'hull') this.write(why);
+    // Gjennom en portal ser du tunnelen. Faller du, eller begynner alt på nytt, blir det bare mørkt.
+    const plain = kind === 'hull' || Boolean(target?.again);
+    this.trip = { kind, target, time: 0, moved: false, speed: 0, plain };
+    if (!plain) this.passage.start(this.head, this.forward, this.doorColour());
+    this.sound?.once(plain ? 'fall' : 'gjennom');
+  }
+
+  // Fargen på portalen du nettopp gikk inn i.
+  doorColour() {
+    const near = this.bane.things.filter((t) => t.type === 'portal').sort((a, b) => Math.hypot((a.x + 0.5) * CELL - this.head.x, (a.y + 0.5) * CELL - this.head.z) - Math.hypot((b.x + 0.5) * CELL - this.head.x, (b.y + 0.5) * CELL - this.head.z))[0];
+    return LAMP_COLOURS[near?.colour]?.rgb ?? [0.6, 0.3, 1];
+  }
+
+  // Du er framme, og det er bare det siste av turen igjen: det blir lyst.
+  arrive(plain) {
+    this.trip = { kind: 'portal', target: null, time: plain ? DARKNESS[1] : TUNNEL[1] - 0.25, moved: true, speed: 0, plain };
+    this.veil.visible = plain;
+    this.veil.material.opacity = 1;
   }
 
   endTrip() {
+    this.passage.hide();
     this.trip = null;
     this.veil.visible = this.words.visible = false;
   }
@@ -567,7 +602,7 @@ export class Game {
     const trip = this.trip;
     if (trip.kind === 'slutt') return; // nødpoden flyr, se flukt.js
     const fell = trip.kind === 'hull';
-    const [shut, open, done] = fell ? [0.65, 2.3, 3] : [0.3, 0.4, 0.8];
+    const [shut, open, done] = fell ? [0.65, 2.3, 3] : trip.plain ? DARKNESS : TUNNEL;
     trip.time += delta;
     if (fell && !trip.moved) {
       trip.speed += 9 * delta;
@@ -583,8 +618,15 @@ export class Game {
     }
     if (trip.kind === 'kart') trip.time = Math.min(trip.time, open); // mørkt til det nye kartet er klart
     const dark = trip.time < open ? trip.time / shut : 1 - (trip.time - open) / (done - open);
-    this.veil.visible = true;
-    this.veil.material.opacity = THREE.MathUtils.clamp(dark, 0, 1);
+    const cover = THREE.MathUtils.clamp(dark, 0, 1);
+    this.veil.visible = Boolean(fell || trip.plain);
+    this.veil.material.opacity = cover;
+    if (!this.veil.visible) {
+      // Ett blink når du går inn, og ett når du er framme. Det er alltid mer enn et sekund mellom dem.
+      const blink = (at, wide) => Math.exp(-(((trip.time - at) / wide) ** 2));
+      const flash = (trip.target ? blink(shut, 0.13) : 0) + (trip.kind === 'kart' ? 0 : blink(open + 0.12, 0.14));
+      this.passage.update(delta, this.head, cover, flash * 0.9);
+    }
     this.words.visible = fell && trip.time > shut && trip.time < open;
     if (trip.time >= done) this.endTrip();
   }
@@ -597,7 +639,7 @@ export class Game {
       return;
     }
     for (const t of this.bane.things) {
-      if (t.type !== 'portal' || this.isShut(t) || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > 0.7) continue;
+      if (t.type !== 'portal' || this.isShut(t) || this.head.y - groundOf(this.bane, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL) > 3.4 || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > 0.7) continue;
       if (t.to) {
         this.startTrip('kart', t);
         return;
@@ -641,7 +683,9 @@ export class Game {
       fast = down('ShiftLeft', 'ShiftRight');
     }
 
-    if (this.trip) {
+    // I jungelen i starten styrer du selv, selv om det er en film.
+    const free = Boolean(this.trip?.free);
+    if (this.trip && !free) {
       move.set(0, 0);
       if (!this.light) this.playTrip(delta);
       if (this.trip?.kind === 'slutt') { // du sitter i nødpoden
@@ -658,7 +702,7 @@ export class Game {
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
     this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
-    const still = this.light || this.trip || this.stuck;
+    const still = this.light || (this.trip && !free) || this.stuck;
     const heading = Math.atan2(-this.forward.x, -this.forward.z);
     const wading = this.bane.waterAt(Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL));
     const swimming = wading > 1;
@@ -706,7 +750,7 @@ export class Game {
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
     if (!still) {
       this.water.feel(delta, this);
-      this.lookForTrips(fixed.x, fixed.z);
+      if (!free) this.lookForTrips(fixed.x, fixed.z);
     }
   }
 
@@ -715,7 +759,10 @@ export class Game {
     const bottom = this.baseAt(at.x, at.z);
     const slow = Math.min(1, delta * 12);
     if (!this.inVR) {
+      // Hold V inntil en stamme for å klatre.
+      const trunk = !swimming && this.keys.has('KeyV') && trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5);
       if (swimming) this.float(delta, at, bottom);
+      else if (trunk && !trunk.log) this.low += CLIMB * delta;
       else this.low += (bottom - this.low) * Math.min(1, delta * 7);
       // På skjerm dukker du med C og hopper med V. I brillene gjør du det selv.
       this.hop = this.keys.has('KeyV') && !this.hop ? 0.75 : Math.max(0, (this.hop ?? 0) - delta);
@@ -764,6 +811,9 @@ export class Game {
     const cz = Math.floor(z / CELL);
     // Under vann er bassengkanten en vegg. Den kommer litt gradvis, så du ikke rykker til når du dukker inntil den.
     const sides = this.under ? BODY * Math.min(1, this.water.time * 2) : 0;
+    // Og oppe i et lufthull er det vegg der lokket begynner.
+    const above = this.bane.waterAt(cx, cz) > 1 ? BODY * THREE.MathUtils.clamp((this.head.y + 0.38) / 0.3, 0, 1) : 0;
+    const lid = (i, j) => this.bane.airAt(i, j);
     const step = (i, j) => groundOf(this.bane, (i + 0.5) * CELL, (j + 0.5) * CELL) > this.head.y - 0.3;
     const push = (ax, az, bx, bz, reach) => {
       const lx = bx - ax;
@@ -788,11 +838,15 @@ export class Game {
           const h = this.bane.edge(false, i, j);
           if (v === 1 || v === 3) push(i * CELL, j * CELL, i * CELL, (j + 1) * CELL, BODY + (v === 1 ? 0.1 : 0));
           if (h === 1 || h === 3) push(i * CELL, j * CELL, (i + 1) * CELL, j * CELL, BODY + (h === 1 ? 0.1 : 0));
+          if (above && !v && lid(i, j) !== lid(i - 1, j)) push(i * CELL, j * CELL, i * CELL, (j + 1) * CELL, above);
+          if (above && !h && lid(i, j) !== lid(i, j - 1)) push(i * CELL, j * CELL, (i + 1) * CELL, j * CELL, above);
           if (!sides) continue;
           if (!v && step(i, j) !== step(i - 1, j)) push(i * CELL, j * CELL, i * CELL, (j + 1) * CELL, sides);
           if (!h && step(i, j) !== step(i, j - 1)) push(i * CELL, j * CELL, (i + 1) * CELL, j * CELL, sides);
         }
       }
+      // Stammer stopper deg til du er oppe over kanten.
+      for (const t of this.bane.trunks ?? []) if (!this.bane.above?.(t)) push(t.x, t.z, t.x, t.z, t.r + BODY);
       for (const t of this.bane.things) {
         // Bordet i lobbyen er to meter langt, med en krakk på hver side.
         if (t.type === 'base' && this.bane.floorAt(t.x, t.y) === LOBBY) push((t.x + 0.5) * CELL - 0.3, (t.y + 0.5) * CELL, (t.x + 0.5) * CELL + 0.3, (t.y + 0.5) * CELL, BODY + 0.75);

@@ -83,10 +83,10 @@ export const FINISH = /* glsl */`
   }`;
 
 // Vegger, gulv og tak.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit } },
-    defines: { ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), PAINT: paint || 0 },
+    defines: { ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       ${LIT_VERTEX}
       varying vec2 vUv; varying vec3 vLight, vWorld;
@@ -142,6 +142,13 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         // Store flekker som går på tvers av mønsteret, så det ikke ser kopiert ut.
         float dirt = texture2D(uNoise, vWorld.xz * 0.047 + vWorld.y * vec2(0.071, 0.033)).r;
         c *= uBright * mix(1.0, 0.62 + 0.62 * smoothstep(0.25, 0.7, dirt), uDirt);
+        #ifdef SEA // alger nederst og i flekker, og lyset fra bølgene som danser over alt
+          float slime = smoothstep(0.35, 0.65, texture2D(uNoise, vWorld.xz * 0.09 + vWorld.y * vec2(0.13, 0.21)).g + 0.3 * smoothstep(-3.5, -7.0, vWorld.y));
+          c = mix(c, dot(c, vec3(0.4)) * vec3(0.32, 0.62, 0.3), 0.75 * slime * step(vWorld.y, 0.0));
+          vec2 w = vWorld.xz * 0.17 + vWorld.y * vec2(0.19, 0.12);
+          float net = texture2D(uNoise, w + uTime * vec2(0.013, 0.009)).r - texture2D(uNoise, w.yx * 1.3 - uTime * vec2(0.011, 0.015)).g;
+          c *= 1.0 + 1.7 * pow(max(1.0 - abs(net) * 6.0, 0.0), 2.0) * smoothstep(-9.0, -1.0, vWorld.y) * step(vWorld.y, 0.0);
+        #endif
         c *= vLight;
         #ifdef LIT
           c += strip;
@@ -223,11 +230,11 @@ export function water() {
         float level = lamp.a > 0.9 ? uLevels.x : lamp.a > 0.6 ? uLevels.y : uLevels.z;
         vec3 mirror = lamp.rgb * level * 2.6 * exp(-far * 0.12) + vLight * 0.32;
         float fresnel = 0.07 + 0.93 * pow(1.0 - clamp(dot(-toPoint / d, n), 0.0, 1.0), 4.0);
-        vec3 deep = mix(vec3(0.05, 0.16, 0.15), vec3(0.012, 0.05, 0.075), vDeep) * vLight * (1.0 + 1.6 * wave.x);
+        vec3 deep = mix(vec3(0.05, 0.16, 0.15), vec3(0.012, 0.05, 0.075), min(vDeep, 1.0)) * vLight * (1.0 + 1.6 * wave.x);
         vec3 c = mix(deep, mirror, fresnel);
         float f = fogAmount(d);
         c = mix(c, uFogColour * (0.02 + vLight * 0.55), f);
-        gl_FragColor = vec4(finish(c), max(mix(mix(0.5, 0.86, vDeep), 0.96, fresnel), f));
+        gl_FragColor = vec4(finish(c), max(mix(mix(0.5, 0.86, min(vDeep, 1.0)), 0.96, fresnel), f));
         #include <colorspace_fragment>
       }`,
   });
@@ -293,41 +300,6 @@ export function flame() {
         c = mix(c, vec3(1.0, 0.88, 0.5), smoothstep(0.6, 1.0, heat * (1.15 - p.y)));
         c *= heat * 1.7 * uLevels.w * (1.0 - 0.8 * fogAmount(vDist));
         gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
-
-// En oval virvel som man går inn i.
-export function portal() {
-  return new THREE.ShaderMaterial({
-    uniforms: shared, transparent: true, depthWrite: false,
-    vertexShader: /* glsl */`
-      ${BILLBOARD}
-      void main() {
-        vUv = uv; vSeed = place.w; vTint = tint;
-        gl_Position = projectionMatrix * viewMatrix * vec4(facing(place.xyz, position.xy * size, true), 1.0);
-      }`,
-    fragmentShader: /* glsl */`
-      uniform sampler2D uNoise;
-      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
-      ${FINISH}
-      void main() {
-        vec2 p = (vUv - 0.5) * 2.0;
-        float r = length(p);
-        float turn = atan(p.y, p.x) / 6.2831853;
-        // To lag med støy som skrur seg innover i hver sin fart. Heltall rundt gir ingen skjøt.
-        float a = textureLod(uNoise, vec2(turn * 2.0 + r * 0.9 - uTime * 0.05, r * 0.45 + uTime * 0.12 + vSeed), 1.0).r;
-        float b = textureLod(uNoise, vec2(turn * 3.0 + r * 1.4 - uTime * 0.09, r * 0.8 + uTime * 0.2), 1.0).g;
-        float edge = 0.86 + 0.16 * (a - 0.5);
-        float body = smoothstep(edge, edge - 0.07, r);
-        float rim = smoothstep(edge - 0.32, edge - 0.02, r) * body;
-        float swirl = smoothstep(0.42, 0.72, a * 0.6 + b * 0.5) * smoothstep(0.05, 0.5, r);
-        // vTint.a er hvor stengt portalen er. En stengt portal er nesten svart, med en svak ring.
-        float power = 1.0 - vTint.a;
-        vec3 c = vTint.rgb * (0.02 + power * (0.03 + 1.1 * swirl) + (0.12 + 1.38 * power) * rim) + vec3(0.6) * rim * swirl * power;
-        c = mix(c, uFogColour * vTint.rgb * 0.4, 0.7 * fogAmount(vDist));
-        gl_FragColor = vec4(finish(c), body * 0.97);
         #include <colorspace_fragment>
       }`,
   });
@@ -444,7 +416,7 @@ export function field(colour = [0.2, 1, 0.45], strength = 1) {
         float edge = smoothstep(0.93, 1.0, vUv.y) + smoothstep(0.05, 0.0, vUv.y);
         float light = 0.05 + 0.5 * line * (0.35 + n) + 0.25 * wave + 0.12 * smoothstep(0.5, 0.75, n) + 0.4 * edge;
         light *= uPower >= 1.0 ? 1.0 : (1.0 - hole);
-        gl_FragColor = vec4(uColour * light * uStrength * smoothstep(0.0, 0.3, uPower) * (1.0 - 0.7 * uDay), 1.0);
+        gl_FragColor = vec4(uColour * light * uStrength * smoothstep(0.0, 0.3, uPower) * (1.0 - 0.7 * uDay) * (1.0 - 0.94 * fogAmount(distance(vWorld, cameraPosition))), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -508,7 +480,8 @@ export function sky() {
         // Ribbene i kuppelen.
         float around = atan(w.z, w.x) * 24.0 / 6.2831853;
         float rib = smoothstep(0.03, 0.0, abs(fract(around) - 0.5) * (1.0 - up)) + smoothstep(0.012, 0.0, abs(fract(up * 6.0) - 0.5) * 0.4);
-        return c + vec3(0.02, 0.1, 0.05) * rib * (0.25 + 0.4 * cloud);
+        // Tåka ligger langs bakken, så bare det øverste av himmelen synes.
+        return (c + vec3(0.02, 0.1, 0.05) * rib * (0.25 + 0.4 * cloud)) * mix(0.1, 0.5, smoothstep(0.1, 0.8, up)) + uFogColour * 0.13 * smoothstep(0.42, 0.02, up);
       }
       vec3 brightSky(vec3 w, float up) {
         float gold = smoothstep(0.1, 0.6, uLow);
@@ -560,6 +533,71 @@ export function sky() {
         vec3 c = uDay > 0.0 ? brightSky(w, up) : vec3(0.0);
         if (uDay < 1.0) c = mix(darkSky(w, up), c, uDay);
         gl_FragColor = vec4(finish(c), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Tåkebanker som siger over gresset om natta.
+export function banks() {
+  return new THREE.ShaderMaterial({
+    uniforms: shared, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`
+      uniform float uTime, uDay;
+      ${BILLBOARD}
+      void main() {
+        vUv = uv; vSeed = place.w;
+        vec3 centre = place.xyz + vec3(sin(uTime * 0.05 + place.w * 40.0), 0.0, cos(uTime * 0.04 + place.w * 70.0)) * 3.0;
+        vec3 at = facing(centre, position.xy * size, true);
+        gl_Position = uDay < 0.98 && vDist < 34.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; uniform float uDay;
+      varying vec2 vUv; varying float vSeed, vDist;
+      ${FINISH}
+      void main() {
+        float puff = texture2D(uNoise, vUv * vec2(0.55, 0.3) + vec2(uTime * 0.008 + vSeed, vSeed * 3.0)).r * 0.6 + texture2D(uNoise, vUv * vec2(1.3, 0.7) - uTime * 0.011).g * 0.4;
+        vec2 p = vUv * 2.0 - 1.0;
+        float shape = smoothstep(1.0, 0.2, length(p * vec2(1.0, 1.1))) * smoothstep(0.32, 0.66, puff);
+        gl_FragColor = vec4(finish(uFogColour * 0.115), shape * 0.62 * (1.0 - uDay) * smoothstep(1.0, 4.0, vDist));
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Noen står i tåka og ser på deg. Går du nærmere, er det ingen der.
+export function standing() {
+  return new THREE.ShaderMaterial({
+    uniforms: shared, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`
+      uniform float uDay;
+      ${BILLBOARD}
+      void main() {
+        vUv = uv; vSeed = place.w;
+        vec3 at = facing(place.xyz + vec3(0.0, size.y * 0.5, 0.0), position.xy * size, true);
+        gl_Position = uDay < 0.5 && vDist < 24.0 && vDist > 6.5 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uDay;
+      varying vec2 vUv; varying float vSeed, vDist;
+      ${FINISH}
+      void main() {
+        // Et tynt menneske med altfor lange armer og hodet på skakke.
+        vec2 p = vec2((vUv.x - 0.5) * 1.1, vUv.y * 2.6);
+        float tilt = (vSeed - 0.5) * 0.9;
+        vec2 h = p - vec2(0.03 * tilt, 2.34);
+        h = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * h;
+        float d = length(h / vec2(0.115, 0.17)) - 1.0;
+        d = min(d * 0.13, abs(p.x) - 0.035 + 0.9 * step(2.2, p.y));                                                   // hals og rygg
+        d = min(d, max(abs(p.x) - 0.1 - 0.09 * smoothstep(1.2, 2.05, p.y), max(1.15 - p.y, p.y - 2.1)));                  // kropp
+        d = min(d, max(abs(abs(p.x) - 0.075) - 0.045, p.y - 1.25));                                                      // bein
+        float arm = abs(abs(p.x) - 0.23 - 0.05 * sin(p.y * 2.4 + vSeed * 6.0)) - 0.024 - 0.02 * step(p.y, 0.75);
+        d = min(d, max(arm, max(0.5 - p.y, p.y - 2.06)));                                                                // armer ned til knærne
+        float body = smoothstep(0.03, -0.015, d);
+        float seen = smoothstep(6.6, 9.5, vDist) * smoothstep(24.0, 15.0, vDist) * (1.0 - uDay * 2.0);
+        vec2 e = vec2(abs(h.x) - 0.045, h.y - 0.02);
+        float eye = smoothstep(0.017, 0.006, length(e)) * step(0.35, fract(vSeed * 5.0 + uTime * 0.03));
+        gl_FragColor = vec4(finish(uFogColour * 0.012 + vec3(0.55, 0.6, 0.5) * eye * 0.5), body * seen * 0.9);
         #include <colorspace_fragment>
       }`,
   });

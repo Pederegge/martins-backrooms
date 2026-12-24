@@ -2,7 +2,7 @@
 import { GRASS } from './bane.js';
 import { load, play } from './lyd.js';
 
-const THEMES = { morke: ['morke', 'kor', 'uro'], romskip: ['romskip', 'uro', 'kor'], bum: ['bum', 'morke', 'kor'], arena: ['arena'] };
+const THEMES = { morke: ['morke', 'kor', 'uro'], romskip: ['romskip', 'uro', 'kor'], havet: ['uro', 'kor', 'morke'], bum: ['bum', 'morke', 'kor'], arena: ['arena'] };
 const HUNTS = ['jakt', 'jakt2'];
 const SLOW = 0.62;      // så sakte går den glade sangen når sola er nede
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
