@@ -3,11 +3,11 @@
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
 const WAVES = [
-  { kinds: ['vanlig', 'liten'], most: 1, prize: 'sverddel' },
-  { kinds: ['liten', 'vanlig', 'stor'], most: 2, prize: 'sverddel' },
+  { kinds: ['vanlig', 'kryper'], most: 1, prize: 'sverddel' },
+  { kinds: ['kryper', 'liten', 'stor'], most: 2, prize: 'sverddel' },
   { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true },
-  { kinds: ['kriger', 'liten', 'sag', 'vanlig'], most: 2, prize: 'sverddel' },
-  { kinds: ['liten', 'sag', 'kriger', 'kjempe'], most: 2 },
+  { kinds: ['spytter', 'kryper', 'sag', 'kriger'], most: 2, prize: 'sverddel' },
+  { kinds: ['hornet', 'kryper', 'spytter', 'kjempe'], most: 2 },
 ];
 // Alle slagene som trengs, så figurene er hentet før kampen begynner.
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');
@@ -68,7 +68,7 @@ export class Fight {
     if (state === 'del' && this.part.taken) this.rest(REST);
     if (state === 'konsoll' && this.wait <= 0) {
       this.wait = NUDGE;
-      game.say('Shoot the green orb\nabove the gate!', 4);
+      game.say('Shoot the green orb above the gate!\nHold to charge a big shot.', 5);
     }
   }
 
@@ -84,11 +84,11 @@ export class Fight {
     let hits = 0;
     const target = {
       ...arena.illusion.target,
-      hit: () => {
+      hit: (force = 1) => {
         if (this.state !== 'konsoll') return;
-        hits++;
+        hits += force; // et stort skudd teller som tre
         this.wait = NUDGE;
-        arena.illusion.hit(hits / SHOTS);
+        arena.illusion.hit(Math.min(1, hits / SHOTS));
         game.sound.once('metall');
         if (hits < SHOTS) return;
         game.targets.splice(game.targets.indexOf(target), 1);

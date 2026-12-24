@@ -450,7 +450,7 @@ export class HuntGame extends Game {
   impact(bolt, from, wall) {
     const { at } = bolt;
     if (bolt.mine || bolt.back) {
-      for (const t of this.targets) if (passes(from, at, t.position) < t.radius) { this.spark(at, 40); t.hit?.(); return true; }
+      for (const t of this.targets) if (passes(from, at, t.position) < t.radius + bolt.size) { this.spark(at, 40); t.hit?.(bolt.heavy ? 3 : 1); return true; }
       if (this.eel?.root.visible && passes(from, at, this.eel.middle) < 0.75 * this.eel.kind.size + bolt.size) { this.spark(at, 30); this.eel.hurt(); return true; }
       for (const m of this.monsters) {
         if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;

@@ -61,7 +61,7 @@ def dial(words, numbers, red=None, small=''):
 def scale(pen, w, h):
     from PIL import ImageFont
     from metall import FONT
-    font = ImageFont.truetype(FONT, int(w * .3))
+    font = ImageFont.truetype(FONT, int(w * .22))
     for i in range(11):
         y = h * (.06 + .088 * i)
         pen.line([(0, y), (w * (.42 if i % 5 == 0 else .24), y)], '#d8d6c8', 6)
@@ -409,6 +409,9 @@ def cockpit():
         k.box('yellow', (.05, 1.9, .1), (s * -.44, 0, 0))
         k.rod('steel', .03, .5, (s * -.32, 0, -.08), sides=10)
 
+    if '--skilt' in sys.argv:  # bare teksten er endret
+        signs.sheet.save(f'{OUT}/bilder/cockpit-skilt.webp', quality=92, method=5, exact=True)
+        return
     objects = [k.object() for k in (shell, outer)]
     moving = []
     for kit, m in loose:
@@ -467,11 +470,11 @@ def engine(k, at, size=1.0):
 
 
 def pod():
-    """Nødpoden utenfra, med snuta mot +z. Den er like stor som cockpiten er inni."""
+    """Nødpoden utenfra, med snuta mot +z. Den er like stor utenpå som cockpiten er inni."""
     clear()
     signs = Signs(512, 256)
     b, text, lamp = Kit('skrog'), Kit('skilt'), Kit('lampe')
-    hull(b, [(-1.5, .9, .62, 2.3), (-1.3, 1.08, .5, 2.48), (.98, 1.1, .5, 2.5), (1.34, 1.04, .52, 1.62), (2.1, .82, .62, 1.42), (2.6, .5, .74, 1.2), (2.72, .3, .82, 1.1)], sides=28, power=4.5, look='grey')
+    hull(b, [(-1.5, .9, .62, 2.3), (-1.3, 1.08, .5, 2.48), (.98, 1.1, .5, 2.5), (1.34, 1.04, .52, 1.62), (2.1, .82, .62, 1.42), (2.6, .5, .74, 1.2), (2.72, .3, .82, 1.1)], sides=32, power=3.4, look='dark')
     # Snuta er kledd med svarte varmefliser under, og med skrudde plater og luker oppå.
     for i in range(4):
         for j in range(3):
@@ -480,7 +483,7 @@ def pod():
             b.box('black', (w * .58, .03, .25), ((j - 1) * w * .6, .555 + i * .045, z), (-.13, 0, 0), bevel=.012)
     for s in (-1, 1):
         with b.inside((s * .47, 1.545, 1.72), (-PI / 2 + .27, 0, 0)):
-            b.plate('hull', .8, .62, (0, 0, .012), deep=.03, inset=.06, r=.016, bevel=.01)
+            b.plate('grey', .8, .62, (0, 0, .012), deep=.03, inset=.06, r=.016, bevel=.01)
             b.box('panel', (.4, .24, .02), (0, .06, .03), bevel=.008)
             for i in range(4):
                 b.box('hole', (.3, .016, .008), (0, -.0 + i * .04, .041), bevel=0)
@@ -488,7 +491,7 @@ def pod():
             b.plate('grey', .5, .44, (0, 0, .012), deep=.03, inset=.05, r=.014, bevel=.01)
         b.tube('steel', [(s * .82, 1.52, 1.45), (s * .8, 1.62, 1.5), (s * .7, 1.52, 2.0), (s * .66, 1.42, 2.05)], .016, sides=6, steps=2)
         with b.inside((s * .985, 1.0, 1.72), (0, s * (PI / 2 - .3), 0)):
-            b.plate('hull', .62, .5, (0, .06, .0), deep=.03, inset=.05, r=.014, bevel=.01)
+            b.plate('mid', .62, .5, (0, .06, .0), deep=.03, inset=.05, r=.014, bevel=.01)
         b.rod('iron', .07, .09, (s * .34, .98, 2.68), (PI / 2, 0, 0), sides=14)
         lamp.rod('lamp', .05, .012, (s * .34, .98, 2.73), (PI / 2, 0, 0), sides=14)
     b.rod('iron', .02, .5, (0, .95, 2.9), (PI / 2, 0, 0), sides=8, top=.008)
@@ -501,23 +504,38 @@ def pod():
         b.box('warm', (.05, .72, .05), (0, 0, .01), bevel=.01)
     for s in (-1, 1):
         for z in (.42, -.5):
-            b.box('glass', (.04, .5, .66), (s * 1.095, 1.95, z), bevel=.01)
-            for y in (-.28, .28):
-                b.box('warm', (.06, .06, .78), (s * 1.1, 1.95 + y, z), bevel=.012)
-            for d in (-.36, .36):
-                b.box('warm', (.06, .6, .06), (s * 1.1, 1.95, z + d), bevel=.012)
+            b.box('glass', (.06, .28, .5), (s * 1.075, 1.92, z), bevel=.01)
+            for y in (-.18, .18):
+                b.box('mid', (.09, .09, .68), (s * 1.08, 1.92 + y, z), bevel=.02)
+            for d in (-.3, .3):
+                b.box('mid', (.09, .44, .09), (s * 1.08, 1.92, z + d), bevel=.02)
+            b.box('iron', (.03, .28, .03), (s * 1.115, 1.92, z), bevel=.004)
+            for y in (-.18, .18):
+                for d in (-.3, .3):
+                    b.rod('steel', .022, .02, (s * 1.13, 1.92 + y, z + d), (0, 0, PI / 2), sides=6, smooth=False)
         with b.inside((s * 1.1, 1.1, -.25), (0, s * PI / 2, 0)):
-            for x, w, look in ((-.85, .6, 'grey'), (-.1, .8, 'hull'), (.7, .7, 'grey')):
+            for x, w, look in ((-.85, .6, 'grey'), (-.1, .8, 'mid'), (.7, .7, 'grey')):
                 b.plate(look, w, .66, (x, 0, .006), deep=.03, inset=.05, r=.016, bevel=.008)
             b.box('hole', (.4, .2, .02), (-.1, .1, .016), bevel=0)
             for i in range(6):
                 b.box('iron', (.4, .012, .04), (-.1, .02 + i * .032, .02), (.6, 0, 0), bevel=.002)
             b.tube('steel', [(.45, .24, .02), (.46, .24, .08), (.7, .24, .08), (.94, .24, .08), (.95, .24, .02)], .013, sides=6, steps=2)
-            b.box('orange', (2.4, .06, .02), (0, .42, .01), bevel=.004)
-        with text.inside((s * 1.137, 1.1, -.25), (0, s * PI / 2, 0)):
-            stick(text, signs.text('RESCUE 03', '#7c2417', None, 60), .2, (.72 if s > 0 else -.1, -.12, .002))
+            b.box('iron', (2.5, .07, .05), (0, .43, .01), bevel=.012)
+        with text.inside((s * 1.14, 1.1, -.25), (0, s * PI / 2, 0)):
+            stick(text, signs.text('RESCUE 03', '#c9c6b8', None, 60), .17, (.7 if s > 0 else -.1, .0 if s > 0 else -.12, .002))
             stick(text, signs.draw('fare', 300, 24, hazard, 4), .05, (-.1, -.27, .002))
             stick(text, signs.text('NO STEP', '#33332f', None, 30), .06, (-.85, -.2, .002))
+        # Tankene ligger i vogger oppe på siden, med rør ned til motoren.
+        b.lathe('hull', [(0, -.62), (.1, -.6), (.17, -.52), (.19, -.4), (.19, .4), (.17, .52), (.1, .6), (0, .62)], (s * .98, 2.42, -.55), (PI / 2, 0, 0), sides=18)
+        for z in (-.85, -.25):
+            b.lathe('iron', [(.195, -.03), (.21, -.025), (.21, .025), (.195, .03)], (s * .98, 2.42, z), (PI / 2, 0, 0), sides=18)
+            b.box('iron', (.3, .3, .06), (s * .9, 2.26, z), bevel=.012)
+        b.tube('steel', [(s * 1.0, 2.42, -1.15), (s * 1.12, 2.2, -1.36), (s * 1.24, 1.6, -1.3), (s * 1.5, 1.25, -1.0)], .028, sides=8)
+        b.tube('rubber', [(s * 1.05, 2.3, -1.1), (s * 1.2, 1.9, -1.25), (s * 1.28, 1.5, -1.1), (s * 1.55, 1.2, -.8)], .022, sides=8)
+        # Svarte varmefliser langs hele undersiden.
+        for i in range(9):
+            for y, x, lean in ((.86, 1.115, .06), (.62, 1.02, .45)):
+                b.box('black', (.04, .22, .27), (s * x, y, -1.15 + i * .28), (0, 0, -s * lean), bevel=.012)
         # Motorene på korte armer.
         b.box('grey', (.5, .16, .7), (s * 1.3, 1.02, -.75), bevel=.03)
         with b.inside((s * 1.62, 1.02, -.75), (0, PI, 0)):
@@ -535,7 +553,8 @@ def pod():
         for a, turn in (((.09, 0, 0), (0, 0, -PI / 2)), ((0, .1, 0), (0, 0, 0)), ((0, -.1, 0), (PI, 0, 0))):
             b.lathe('iron', [(.025, 0), (.05, .07), (.042, .07), (.02, .01)], (s * (.84 + a[0]), 1.2 + a[1], 1.95), (turn[0], turn[1], s * turn[2]), sides=10)
         b.tube('foil', [(s * .7, .52, 1.3), (s * .72, .46, .6), (s * .72, .46, -.8), (s * .6, .55, -1.4)], .035, sides=8, steps=3)
-        lamp.box('lamp', (.02, .04, 1.4), (s * 1.108, 1.6, -.1))
+        for z in (-.95, -.05, .85):
+            lamp.box('lamp', (.03, .03, .14), (s * 1.135, 1.53, z - .1), bevel=.006)
     # Taket: luke, tanker, antenne og blinklys.
     b.lathe('grey', [(.36, 0), (.36, .05), (.3, .08), (0, .09)], (0, 2.47, -.35), sides=24)
     for i in range(8):
