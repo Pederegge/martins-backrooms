@@ -7,12 +7,13 @@ import { SKILLS } from '../monstre/evner.js';
 
 const LIVES = 3;         // så mange liv begynner du med
 const FULL = 5;          // har du så mange, får du en evne i stedet for et liv
-const FIRST = 5;         // sekunder fra sverdet er ditt til den første bølgen
-const REST = 6;          // og fra premien er tatt til den neste
+const FIRST = 4;         // sekunder fra sverdet er ditt til den første bølgen
+const REST = 4;          // og fra premien er tatt til den neste
 const NUDGE = 16;        // sekunder før du får et hint til om premien
 const BOSS = 5;          // hver femte bølge er en boss
 const TOUGH = [5, 4];     // den første bossen tåler ni slag, den neste fire til
-const PAIRS = 3;         // fra denne bølgen kan to være oppe samtidig. Flere enn det hakker i brillene
+const CROWD = [2, 2, 3]; // så mange kan være oppe samtidig i de første bølgene, og siden tre. Flere enn det hakker i brillene
+const DOUBLE = 6;        // fra denne bølgen kan to angripe samtidig
 const GATE = { x: 16, y: 23 };   // portalen tilbake til lobbyen
 const START = { x: 16, y: 22 };
 const INSIDE = [9, 23];  // radene på kartet som er selve arenaen
@@ -20,12 +21,12 @@ const SAVED = 'martins-backrooms.gladiator';
 
 // Hva hvert slag teller i en bølge, og hvilken bølge det kan komme fra.
 const FOES = {
-  vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 2 }, kryper: { cost: 1, from: 3 }, stor: { cost: 1.5, from: 4 }, spytter: { cost: 1.5, from: 6 },
-  sag: { cost: 2, from: 7 }, kriger: { cost: 2, from: 8 }, hornet: { cost: 2.5, from: 9 }, kjempe: { cost: 3.5, from: 11 },
+  vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
+  spytter: { cost: 1.5, from: 4 }, kriger: { cost: 2, from: 6 }, hornet: { cost: 2.5, from: 7 }, kjempe: { cost: 3.5, from: 8 },
 };
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
-const LATER = ['stor', 'sag', 'spytter', 'kriger', 'hornet', 'kjempe'];
+const LATER = ['sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
 const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'sverddel'];
 const HINTS = {
@@ -36,15 +37,21 @@ const HINTS = {
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // Hvor farlig det er, fra 0 og oppover. Monstrene blir fortere og mer utholdende av det.
-export const dangerOf = (wave) => Math.min(2.5, 0.08 * (wave - 1));
+export const dangerOf = (wave) => Math.min(2.5, 0.15 * (wave - 1));
 
-// Fiendene i en bølge, i den rekkefølgen de kommer. De lette kommer først.
+// Hvor hissige de er til å angripe: kortere varsel og kortere pauser utover. Varselet blir aldri borte. Se monstre/flokk.js.
+export function paceOf(wave) {
+  const k = Math.min(1, (wave - 1) / 11);
+  return { windup: 1 - 0.3 * k, pause: 0.75 - 0.5 * k, together: wave < DOUBLE ? 1 : 2 };
+}
+
+// Fiendene i en bølge, i den rekkefølgen de kommer. To like kommer sjelden etter hverandre, og bossen kommer sist.
 // ready er slagene som er hentet.
 export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES))) {
   const boss = wave % BOSS === 0 && ready.has('sag'); // bossen er bygget av den med saga
-  let left = 1 + 0.8 * (wave - 1);
+  let left = 2 + 1.4 * (wave - 1);
   const kinds = [];
-  if (boss) left = 1.2 * (wave / BOSS - 1);
+  if (boss) left = 2.5 * (wave / BOSS) - 0.5;
   else {
     // Et nytt slag er alltid med den første gangen det kan komme.
     const fresh = Object.keys(FOES).find((k) => FOES[k].from === wave && ready.has(k));
@@ -59,9 +66,16 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
     kinds.push(kind);
     left -= FOES[kind].cost;
   }
-  kinds.sort((a, b) => FOES[a].cost - FOES[b].cost);
-  if (boss) kinds.push('miniboss');
-  return kinds;
+  // Blandes, så ulike angrep kommer sammen: den som kommer, er helst ulik de to foran.
+  const mixed = [];
+  while (kinds.length) {
+    const last = mixed.slice(-2);
+    const other = kinds.map((k, i) => i).filter((i) => !last.includes(kinds[i]));
+    const from = other.length ? other : [...kinds.keys()];
+    mixed.push(...kinds.splice(from[Math.floor(random() * from.length)], 1));
+  }
+  if (boss) mixed.push('miniboss');
+  return mixed;
 }
 
 export function prizeAfter(wave, lives) {
@@ -253,7 +267,8 @@ export class Gladiator {
     for (const m of game.monsters) m.hunter.free[cellIndex(GATE.x, GATE.y)] = 1;
     game.sound.once('horn');
     this.cheer(5);
-    game.wave(kinds.length, kinds, this.wave < PAIRS || kinds.length === 1 ? 1 : 2);
+    game.crowd.pace = paceOf(this.wave);
+    game.wave(kinds.length, kinds, CROWD[this.wave - 1] ?? CROWD.at(-1));
     this.before = kinds.length;
     this.boss = TOUGH[0] + TOUGH[1] * (this.wave / BOSS);
     const boss = kinds.includes('miniboss');
