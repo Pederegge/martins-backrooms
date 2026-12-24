@@ -838,7 +838,7 @@ export class Game {
       this.low += (lift * 2 * delta) - this.forward.y * move.y * speed * FLYING;
     }
 
-    const before = this.fallSpeed;
+    const before = this.rushing;
     this.held = this.readHands();
     if (still || flying) this.arms.letGo();
     else if (this.inVR) {
@@ -877,7 +877,7 @@ export class Game {
   // Hvor fort du faller, i meter i sekundet. Når det tar slutt, har du landet. Bildet ristes aldri av det.
   falls(before, calm) {
     const now = calm ? 0 : this.inVR ? Math.max(0, -this.arms.velocity.y) : this.fallSpeed ?? 0;
-    this.fallSpeed = now > 1.5 ? now : 0;
+    this.rushing = now > 1.5 ? now : 0;
     if (!calm && before > 3 && now < 1 && !this.arms.climbing) this.landed(before);
   }
 
