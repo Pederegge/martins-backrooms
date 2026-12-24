@@ -8,8 +8,6 @@ import { opening, pool, rays, shineAround, specks } from './portaler.js';
 import { loadMaterials } from './verden.js';
 import { place } from './ruinby.js';
 import { boatModel } from './baat.js';
-import { makeKraken } from '../monstre/blekksprut.js';
-import * as ruinlys from './ruinlys.js';
 import { Sea, boat, wild } from './sjo.js';
 import { Pile, Puffs, cards, falling, grit, gritMany, picture, skyDome, tuftsOfPalm } from './ruinlys.js';
 
@@ -69,7 +67,6 @@ export async function map() {
   });
   // Piggtråden er vegg mellom rutene, unntatt i åpningene.
   for (const f of FENCES) for (let x = 0; x < WIDE / CELL; x++) if (!f.gaps.some(([a, b]) => x * CELL >= a && x * CELL < b)) bane.shut.add(`h ${x} ${f.z / CELL}`);
-  bane.arrival = { x: 16, y: 25, turn: 2 }; // du kommer i land og ser ut mot sjøen, der noe følger etter
   bane.air = 'oy';
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Island(quest);
@@ -154,9 +151,7 @@ async function build(bane, renderer) {
   const sky = skyDome(shared.uNoise);
   const puffs = new Puffs(shared.uNoise, 40, [0.75, 0.66, 0.55]);
   const rain = falling(420, { speed: 11, wide: 17, size: 0.013, long: 26, tint: [0.7, 0.8, 0.86], alpha: 0.55, wind: [0.2, 0.25] });
-  const kraken = await makeKraken(ruinlys);
-  kraken.root.visible = false;
-  group.add(sky, sea.mesh, puffs.mesh, rain, kraken.root);
+  group.add(sky, sea.mesh, puffs.mesh, rain);
 
   // Portalen, i samme drakt som de andre i spillet.
   const [t] = bane.things;
@@ -170,7 +165,7 @@ async function build(bane, renderer) {
   let halo = null;
   let shut = 1;
   const paint = () => { door.geometry.attributes.tint.setW(0, shut); door.geometry.attributes.tint.needsUpdate = true; };
-  const world = place(group, { mats, puffs, sky, sea, kraken, mood: 'oy', dispose: () => kraken.dispose(), update(delta) {
+  const world = place(group, { mats, puffs, sky, sea, mood: 'oy', update(delta) {
     sea.update(32, 40);
     if (halo?.parent && shut > 0) { shut = Math.max(0, shut - delta / 2); paint(); }
   } });

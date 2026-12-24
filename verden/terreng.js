@@ -3,15 +3,17 @@
 import { Bane, CELL } from './bane.js';
 
 const STEP = 0.45;     // så høye kanter kommer du opp uten videre
+const EASE = 0.9;      // så langt utenfor et vrak begynner gulvet å stige
 const STANDS = 0.3;    // så mye over et dekk må øynene være for at du står oppå det
 
 export class Terrain extends Bane {
   // wide og long er i ruter. ground er høyden på bakken, open er listen over steder man kan gå: [x0, z0, x1, z1] i meter.
   // pieces er ramper og dekk: { x0, x1, z0, z1, h0, h1, along, solid }. along er 'x' eller 'z', og høyden går fra h0 til h1 den veien.
+  // mounds er vrak og steiner man går rett over: { x, z, r, high }. Gulvet stiger mykt opp til toppen av dem.
   // solid er en rampe uten noe under. Et dekk (solid: false) kan du gå under.
-  constructor({ name, key, wide, long, ground, open, closed = [], pieces = [], start, things = [], trunks = [] }) {
+  constructor({ name, key, wide, long, ground, open, closed = [], pieces = [], start, things = [], trunks = [], mounds = [] }) {
     super();
-    Object.assign(this, { name, key, wide, long, pieces, earth: ground, trunks });
+    Object.assign(this, { name, key, wide, long, pieces, earth: ground, trunks, mounds });
     this.cells = new Uint8Array(wide * long);
     const fill = (list, value) => { for (const [x0, z0, x1, z1] of list) for (let y = z0 / CELL; y < z1 / CELL; y++) for (let x = x0 / CELL; x < x1 / CELL; x++) this.cells[y * wide + x] = value; };
     fill(open, 3);
@@ -70,7 +72,17 @@ export class Terrain extends Bane {
       if (p.solid) high = high === null || p.dug ? h : Math.max(high, h);
       else if (eyes > h + STANDS) high = Math.max(high ?? -Infinity, h);
     }
-    const low = high ?? this.earth(x, z);
+    let low = high ?? this.earth(x, z);
+    if (high === null) {
+      let up = 0;
+      for (const m of this.mounds) {
+        const far = Math.hypot(x - m.x, z - m.z);
+        if (far >= m.r + EASE) continue;
+        const t = Math.min(1, (m.r + EASE - far) / (EASE + m.r * 0.3));
+        up = Math.max(up, m.high * t * t * (3 - 2 * t));
+      }
+      low += up;
+    }
     // Oppå en stein eller et bilvrak.
     const t = this.trunks.find((k) => k.stand && Math.hypot(x - k.x, z - k.z) < k.r + (k.wide ?? 0.1) && eyes - k.top > (k === this.on ? 0.25 : 0.5));
     return Math.max(low, t?.top ?? -Infinity);
