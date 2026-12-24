@@ -15,6 +15,9 @@ const PETALS = [[1, 0.95, 0.9], [1, 0.25, 0.45], [1, 0.8, 0.1], [0.55, 0.35, 1],
 // Like tall hver gang, så gresset står på samme sted.
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
+// Fargene husene er malt i om dagen, i samme rekkefølge som i flater.js.
+export const HOUSE_COLOURS = ['yellow', 'red', 'blue', 'pink'];
+
 export function buildOutdoors(parts, bane, set) {
   parts.base = 0;
   const meshes = [];

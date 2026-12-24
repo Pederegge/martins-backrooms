@@ -104,10 +104,10 @@ export class OwnerComputer {
     game.sound.once('knapp');
     if (i === 0) {
       game.tag.set(!game.tag.on);
-      game.say(game.tag.on ? 'You are the OWNER.\nLook in the mirror!' : 'Name tag off.', 4);
+      game.say(game.tag.on ? 'You are the OWNER.' : 'Name tag off.', 4);
     } else {
       game.flying = !game.flying;
-      game.say(!game.flying ? 'Back on the ground.' : game.inVR ? 'You can fly!\nLook up and push the stick.' : 'You can fly!\nLook up and walk. V up, C down.', 5);
+      game.say(!game.flying ? '' : game.inVR ? 'Look up and push the stick.' : 'V up, C down.', 5);
     }
     this.draw();
   }

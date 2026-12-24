@@ -3,13 +3,13 @@ import * as THREE from 'three';
 
 // colour er fargen på minnekortet, time er hvor lenge evnen virker, og rest er hvor lenge den må hvile etterpå, i sekunder.
 export const SKILLS = {
-  fart: { colour: '#ffd23d', name: 'Super Speed', about: 'You are much faster for 15 seconds.', time: 15, rest: 40 },
-  sjokk: { colour: '#4db8ff', name: 'Shock Skin', about: 'A monster that bites you gets a shock.', passive: true, time: 0, rest: 75 },
-  armer: { colour: '#ff6a3d', name: 'Giant Arms', about: 'Punch monsters and they fly backwards.', time: 15, rest: 45 },
-  usynlig: { colour: '#d9e6ff', name: 'Invisible', about: 'Monsters cannot see you for 8 seconds.', time: 8, rest: 45 },
-  brol: { colour: '#ff3d5a', name: 'Giant Roar', about: 'Monsters near you get scared.', time: 1, rest: 50 },
-  frys: { colour: '#5fffe6', name: 'Time Freeze', about: 'Monsters freeze for 6 seconds.', time: 6, rest: 60 },
-  radar: { colour: '#b46bff', name: 'Alien Sight', about: 'You see monsters through walls.', time: 12, rest: 35 },
+  fart: { colour: '#ffd23d', name: 'Super Speed', about: 'Run!', time: 15, rest: 40 },
+  sjokk: { colour: '#4db8ff', name: 'Shock Skin', about: 'Saves you from one bite.', passive: true, time: 0, rest: 75 },
+  armer: { colour: '#ff6a3d', name: 'Giant Arms', about: 'Punch them!', time: 15, rest: 45 },
+  usynlig: { colour: '#d9e6ff', name: 'Invisible', about: 'They cannot see you.', time: 8, rest: 45 },
+  brol: { colour: '#ff3d5a', name: 'Giant Roar', about: 'It scares them.', time: 1, rest: 50 },
+  frys: { colour: '#5fffe6', name: 'Time Freeze', about: 'They freeze.', time: 6, rest: 60 },
+  radar: { colour: '#b46bff', name: 'Alien Sight', about: 'See through walls.', time: 12, rest: 35 },
 };
 
 export class Skills {

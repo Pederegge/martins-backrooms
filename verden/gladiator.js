@@ -32,8 +32,8 @@ const LATER = ['sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
 const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'sverddel'];
 const HINTS = {
-  sverddel: 'You beat them!\nTake the sword part.', evne: 'You beat them!\nTake the power card.', liv: 'You beat them!\nTake the extra life.',
-  blaster: 'You beat the boss!\nTake his blaster.',
+  sverddel: 'Take the sword part.', evne: 'Take the power card.', liv: 'An extra life!',
+  blaster: 'Take his blaster.',
 };
 
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -148,7 +148,7 @@ export class Gladiator {
     this.quest = quest;
     const { game, bane } = quest;
     Object.assign(this, { game, bane });
-    this.hello = 'Gladiator!\nPull the sword out of the water.';
+    this.hello = 'Pull out the sword.';
     this.record = readRecord();
     // Det du hadde med deg fra resten av spillet, får du tilbake når du går herfra. Her begynner alle likt.
     const { sword, skills, bracelet, blaster } = game;
@@ -239,7 +239,7 @@ export class Gladiator {
       if (this.prize.taken) this.rest(REST);
       else if (this.wait <= 0) {
         this.wait = NUDGE;
-        game.say('Take the prize by the water\nwhen you are ready for more.', 4);
+        game.say('Take the prize\nto start the next wave.', 4);
       }
     }
     this.draw();
@@ -274,7 +274,7 @@ export class Gladiator {
     this.before = kinds.length;
     this.boss = TOUGH[0] + TOUGH[1] * (this.wave / BOSS);
     const boss = kinds.includes('miniboss');
-    game.say(boss ? `Wave ${this.wave}: the boss!\nHit his shots back with the sword.` : `Wave ${this.wave}`, boss ? 5 : 3);
+    game.say(boss ? 'Hit his shots back\nwith the sword!' : `Wave ${this.wave}`, boss ? 5 : 3);
   }
 
   beaten() {
@@ -309,7 +309,7 @@ export class Gladiator {
     const { game, quest } = this;
     quest.lives--;
     if (quest.lives > 0) {
-      game.say(`You lost a life. ${quest.lives} left.\nKeep fighting!`, 5);
+      game.say(`${quest.lives} ${quest.lives > 1 ? 'lives' : 'life'} left`, 5);
       return false;
     }
     const { wave, time, felled } = this;
@@ -317,7 +317,7 @@ export class Gladiator {
     this.last = { wave, time, felled, better };
     this.begin();
     game.sound.once('jubel');
-    game.say(`${better ? 'New record!' : 'Game over.'} Wave ${wave}, ${clock(time)}\nPull the sword to try again.`, 9);
+    game.say(`${better ? 'New record!' : 'Game over.'} \nWave ${wave}, ${clock(time)}`, 9);
     return true;
   }
 

@@ -8,7 +8,8 @@ import { loadJungle } from './jungel.js';
 import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
-import { LEAST, LIVES, PRANKS, TIME } from './lett.js';
+import { Clues, note } from './spor.js';
+import { HURRY, LEAST, LIVES, PRANKS, TIME, TIMES } from './lett.js';
 import { Trail } from './veiviser.js';
 import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
@@ -32,6 +33,10 @@ const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
 const FAR = 58;          // meter fra porten til romjageren i romskipet
 const GREEN = '#46ff8c';
 
+// Det som sies når tiden er ute. Fra da av vet alt som jager på kartet hvor du er, til du mister et liv eller kommer deg videre.
+const TOO_LATE = {
+  havet: 'It is coming!', storm: 'It is angry!', arena: 'More of them!',
+};
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // En perle i et åpent skjell.
@@ -96,6 +101,7 @@ export class Quest {
   enter(bane) {
     this.wasDay = false;
     this.arrived = null;
+    this.ticking = false; // klokka går akkurat nå
     const { game } = this;
     this.bane = bane;
     this.time = 0;
@@ -103,7 +109,7 @@ export class Quest {
     game.world.group.add(this.group);
     this.items = [];
     this.houses = [];
-    this.field = this.table = this.pod = this.fight = this.lobby = this.dive = null;
+    this.field = this.table = this.pod = this.fight = this.lobby = this.dive = this.trail = null;
     this.nearExit = 0; // hvor nær romjageren du er, fra 0 til 0,5. Monstrene blir sintere av det
     this.humming = null;
     const at = (t, h = 0) => {
@@ -116,12 +122,15 @@ export class Quest {
     for (const [i, at] of this.places.get(bane.key) ?? []) Object.assign(bane.things[i], at);
     let n = 0;
     let pearls = 0;
+    this.needs = bane.things.filter((t) => t.type === 'celle').length; // cellene romjageren mangler
+    let cells = 0;
     if (pearlsIn(bane)) this.dive = new Dive(this);
     for (const t of bane.things) {
       if (t.type === 'bit' && n < PIECES) this.addItem('bit', at(t, 0.55), n++);
       if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill);
       if (t.type === 'liv' && (!bane.key || Math.random() < LUCK)) this.addItem('liv', at(t, 0.55));
       if (t.type === 'perle') this.addItem('perle', at(t, 0.7), pearls++);
+      if (t.type === 'celle') this.addItem('celle', at(t, 0.55), cells++);
       if (t.type === 'sverddel') this.addItem('sverddel', at(t, 0.6));
       if (t.type === 'sverd' && game.wave && !bane.chapter) this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)));
       if (t.type === 'portal' && t.to === 'gladiator') this.group.add(lobbySign(t));
@@ -130,6 +139,7 @@ export class Quest {
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
     }
     this.count = n;
+    this.lightPod();
     // Huset med portalen er aldri et prankhus.
     this.houses = this.houses.filter((h) => !bane.things.some((t) => t.type === 'portal' && inHouse(h, t.x, t.y)));
     this.shuffle();
@@ -137,6 +147,8 @@ export class Quest {
     this.group.add(this.panel);
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
     this.chapter = bane.chapter?.(this) ?? null;
+    this.timed = Boolean(this.table) || bane.key in TIMES;
+    if (this.timed && !this.table) this.left = TIMES[bane.key];
     this.refresh();
     this.opening = bane.key === 'martins-kart' && this.fresh;
     this.fresh = false;
@@ -161,10 +173,16 @@ export class Quest {
     };
   }
 
+  // Du begynner et stykke tilbake, og da skal du ha litt tid.
+  extend() { this.left = Math.max(LEAST, this.left); }
+
   // Du mistet et liv. Det du har funnet, er fortsatt ditt.
   retry() {
     const { game } = this;
-    Object.assign(this, { left: this.left && Math.max(LEAST, this.left), nearExit: 0, wasDay: false });
+    const fallen = this.table && !this.left;
+    this.extend();
+    Object.assign(this, { nearExit: 0, wasDay: false });
+    if (fallen) this.raiseField();
     this.dive?.breathe();
     this.chapter?.reset();
     if (this.fight) {
@@ -204,16 +222,16 @@ export class Quest {
 
   greet() {
     this.game.say(this.chapter?.hello ?? {
-      'martins-kart': 'Find the 4 pieces of the key.\nPut it together at the base.',
-      romskip: 'They know you are here!\nFollow the green lights to the star fighter.',
-      arena: 'Everyone is watching you.\nPull the sword out of the water.',
-      havet: 'Everything is under water.\nFind the 3 pearls. Come up for air!',
-      bum: 'The power core for the star fighter\nis in one of the houses.',
+      'martins-kart': 'Find the 4 key pieces.',
+      romskip: 'Find 2 fuel cells.',
+      arena: 'Pull out the sword.',
+      havet: 'Find the 3 pearls.',
+      bum: 'One house hides the power core.\nThe notes tell you which.',
     }[this.bane.key] ?? '', 6);
   }
 
   addItem(kind, position, id) {
-    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#38b8ff', liv: '#ff2438', perle: '#e6f2ff' }[kind] ?? GREEN;
+    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#38b8ff', liv: '#ff2438', perle: '#e6f2ff', celle: '#ffa436' }[kind] ?? GREEN;
     const material = look.prop(colour, { glow: 0.55 });
     const mesh = new THREE.Group();
     if (kind === 'bit') {
@@ -227,6 +245,9 @@ export class Quest {
     } else if (kind === 'sverddel' || kind === 'blaster') {
       const part = kind === 'blaster' ? blasterMesh().root : swordPartMesh(this.game.swordPower ?? 0);
       mesh.add(part.root ?? part);
+    } else if (kind === 'celle') {
+      mesh.add(piece('teknikk', 'kjerne', { colour: '#ffa436', glow: 1.2, lit: 0, light: [0.5, 0.52, 0.54] }), plasma('#ffa436', 0.088, 0.25));
+      mesh.scale.setScalar(1.25);
     } else if (kind === 'perle') {
       mesh.add(pearlShell(material));
     } else if (kind === 'liv') {
@@ -237,7 +258,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1], celle: [1, 0.55, 0.15] }[kind] ?? [0.2, 1, 0.4];
     const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
@@ -254,8 +275,7 @@ export class Quest {
   // Dør du, er husene de samme, så du kan huske hvor du ble spist.
   shuffle() {
     if (!this.houses.length) return;
-    const order = [...this.houses].sort(() => Math.random() - 0.5);
-    this.secrets = new Map(order.map((h, i) => [h, i === 0 ? 'kjerne' : i <= PRANKS ? 'prank' : 'tomt']));
+    this.clues = new Clues(this.bane, this.houses, PRANKS);
     this.hideCore();
   }
 
@@ -263,12 +283,15 @@ export class Quest {
     if (!this.houses.length) return;
     for (const item of this.items.filter((i) => i.kind === 'kjerne')) this.group.remove(item.mesh, item.halo);
     this.items = this.items.filter((i) => i.kind !== 'kjerne');
+    for (const sheet of this.notes ?? []) sheet.removeFromParent();
+    this.notes = [];
     this.visited = new Set();
-    if (this.core) return;
-    const [h] = [...this.secrets].find(([, what]) => what === 'kjerne');
-    const x = (h.x + h.w / 2) * CELL;
-    const z = (h.y + h.h / 2) * CELL;
-    this.addItem('kjerne', new THREE.Vector3(x, this.bane.groundAt(x, z) + 0.6, z));
+    this.clues.reset();
+  }
+
+  middle(h, up) {
+    const [x, z] = [(h.x + h.w / 2) * CELL, (h.y + h.h / 2) * CELL];
+    return new THREE.Vector3(x, this.bane.groundAt(x, z) + up, z);
   }
 
   // --- Basen ---
@@ -334,7 +357,7 @@ export class Quest {
     this.game.sound.once('alarm');
     if (this.humming) this.game.sound.remove(this.humming);
     this.humming = null;
-    this.game.say('The force field is gone!\nThe base is not safe any more.', 5);
+    this.game.say('The force field is gone!', 5);
   }
 
   // --- Romjageren ---
@@ -354,7 +377,10 @@ export class Quest {
   // Det stedet på jageren som er nærmest deg. Den er lang, med nesa mot +z.
   beside({ x, y, z }) { return new THREE.Vector3(x, y, THREE.MathUtils.clamp(this.game.head.z, z - 3, z + 5)); }
 
-  lightPod() { this.podLight?.uniforms.uColour.value.set(this.core ? GREEN : '#ff3a2a'); }
+  // Hvor mange celler jageren fortsatt mangler.
+  get missing() { return this.items.filter((i) => i.kind === 'celle' && !i.taken).length; }
+
+  lightPod() { this.podLight?.uniforms.uColour.value.set(this.core && !this.missing ? GREEN : '#ff3a2a'); }
 
   // --- Skjermen på håndleddet, eller nede til venstre når man spiller uten briller ---
 
@@ -374,14 +400,20 @@ export class Quest {
   refresh() {
     const { pen } = this;
     const map = this.bane?.key;
-    const text = !this.table ? '' : this.left > 0 ? clock(Math.ceil(this.left)) : '0:00';
-    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}|${this.chapter?.lines}`;
+    const text = this.timed ? clock(Math.ceil(this.left)) : '';
+    const short = this.left <= HURRY;
+    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}|${this.chapter?.lines}|${this.clues?.known}|${this.missing}`;
     if (state === this.shown) return;
     this.shown = state;
     blank(pen, 512, 352);
+    if (text && !(this.table && !this.key)) {
+      write(pen, 'TIME', 28, 50, 34, short ? BAD : DIM, { weight: 700 });
+      write(pen, text, 486, 52, 84, short ? BAD : ON, { align: 'right', weight: 700 });
+      pen.fillStyle = DIM;
+      pen.fillRect(28, 98, 456, 2);
+    }
     if (this.dive) this.dive.draw(pen);
     else if (this.table && !this.key) {
-      const short = this.left <= 60;
       write(pen, 'FIELD', 28, 50, 30, short ? BAD : DIM, { weight: 700 });
       write(pen, text, 486, 82, 122, short ? BAD : ON, { align: 'right', weight: 700 });
       write(pen, 'KEY', 28, 188, 30, DIM, { weight: 700 });
@@ -397,9 +429,9 @@ export class Quest {
         else if (carried) pen.fillRect(x + 8, 194, 62, 12);
       }
     } else {
-      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.core ? ['Find', 'the fighter'] : map === 'bum' ? ['Find', 'the core'] : ['Find', 'the gate'];
-      write(pen, lines[0].toUpperCase(), 28, 64, 46, DIM, { weight: 700 });
-      write(pen, lines[1].toUpperCase(), 28, 144, lines[1].length > 9 ? 66 : 78, ON, { weight: 700 });
+      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', 'the fighter'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
+      write(pen, lines[0].toUpperCase(), 28, text ? 128 : 64, text ? 34 : 46, DIM, { weight: 700 });
+      write(pen, lines[1].toUpperCase(), 28, text ? 194 : 144, lines[1].length > 9 ? 66 : 78, ON, { weight: 700 });
     }
     // Ett felt for hvert liv. De du har mistet, er mørke.
     pen.fillStyle = DIM;
@@ -411,7 +443,7 @@ export class Quest {
 
   placePanel() {
     const { game, panel } = this;
-    panel.visible = !game.trip && !game.scare;
+    panel.visible = (!game.trip || Boolean(this.finale?.timed)) && !game.scare;
     if (!panel.visible) return;
     const grip = game.inVR ? game.hands?.().L : null;
     if (game.inVR) {
@@ -438,7 +470,14 @@ export class Quest {
     }
     if (this.opening) return;
     if (!this.arrived) this.remember();
-    if (game.trip?.kind === 'slutt') { this.finale?.update(delta); return; }
+    if (game.trip?.kind === 'slutt') {
+      this.finale?.update(delta);
+      if (!this.finale?.timed) return;
+      if (!game.light) this.spend(delta); // i stormen
+      this.placePanel();
+      this.refresh();
+      return;
+    }
     if (!game.running || !this.group) return;
     this.placePanel();
     if (game.light) return; // lyset er pause for alt
@@ -456,7 +495,7 @@ export class Quest {
     }
     if (game.trip || game.scare) return;
     const { night } = game.world;
-    if (this.wasDay && night > 0.02) game.say('The sun is going down.', 4);
+    if (this.wasDay && night > 0.02 && !this.late) game.say('The sun is going down.', 4);
     this.wasDay = night < 0.02;
     const cx = Math.floor(game.head.x / CELL);
     const cy = Math.floor(game.head.z / CELL);
@@ -465,36 +504,55 @@ export class Quest {
     this.dive?.update(delta);
     this.chapter?.update(delta);
     this.lobby?.update(delta);
-    if (this.lobby) this.lead(delta, cx, cy);
+    if (this.needs) this.lead(delta, cx, cy);
     if (this.pod) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
     this.lookAround(cx, cy);
     this.refresh();
   }
 
-  // Klokka går bare når du er utenfor det trygge området.
+  // Tiden er ute, og du er fortsatt her.
+  get late() { return this.ticking && !this.left; }
+
+  // Klokka går på alle kartene i spillet, men bare når du er utenfor det trygge området og det er noe som jager deg.
   tick(delta, cx, cy) {
-    if (!this.table || this.left <= 0 || this.bane.sheltered(cx, cy)) return;
-    if (!this.started) {
+    const { game, fight } = this;
+    this.ticking = this.timed && !(fight && fight.state !== 'slag') && !this.bane.sheltered(cx, cy);
+    if (!fight) for (const m of game.hunters ?? []) m.hungry = this.late;
+    if (!this.ticking) return;
+    if (this.late && game.eel) game.eel.wait = Math.min(game.eel.wait, 5); // ålen kommer tett
+    if (this.table && !this.started) {
       this.started = true;
-      this.game.say(`${TIME / 60} minutes out here before\nthe force field runs out.`, 4);
+      this.game.say(`${TIME / 60} minutes. Go!`, 4);
     }
-    const before = this.left;
-    this.left = Math.max(0, this.left - delta);
-    if (before > 60 && this.left <= 60) {
-      this.game.say('1 minute left!', 3);
-      this.game.sound.once('alarm');
-    }
-    if (!this.left) this.dropField();
+    this.spend(delta);
   }
 
-  // På den første banen viser lys i gulvet veien: til den nærmeste biten, hjem til basen, og så til porten.
+  // Teller ned. Alarmen går når det er ett minutt igjen.
+  spend(delta) {
+    const { game } = this;
+    if (!this.left) return;
+    const before = this.left;
+    this.left = Math.max(0, this.left - delta);
+    if (before > HURRY && this.left <= HURRY) {
+      game.say('1 minute left!', 3);
+      game.sound.once('alarm');
+    }
+    if (this.left) return;
+    if (this.table) { this.dropField(); return; }
+    game.sound.once('alarm');
+    game.say(TOO_LATE[this.finale ? 'storm' : this.bane.key] ?? 'They found you. RUN!', 5);
+    if (this.fight) { game.most++; game.queue?.push('kryper'); } // én til kommer ut i arenaen
+    game.world.sun?.fall?.(); // monstrene ute kommer bare i mørket
+  }
+
+  // På romskipet viser en lysstripe i gulvet veien: til den nærmeste cella, og så til romjageren.
   lead(delta, cx, cy) {
-    const { bane, game, items, key, carried } = this;
+    const { bane, game } = this;
     if (!this.trail) this.group.add((this.trail = new Trail(bane)).mesh);
-    const goals = key ? bane.things.filter((t) => t.type === 'portal')
-      : carried.size && carried.size + this.placed.size >= this.count ? bane.things.filter((t) => t.type === 'base')
-        : items.filter((i) => i.kind === 'bit' && !i.taken).map((i) => ({ x: Math.floor(i.home.x / CELL), y: Math.floor(i.home.z / CELL) }));
+    const cells = this.items.filter((i) => i.kind === 'celle' && !i.taken);
+    game.world.showWay(!cells.length);
+    const goals = cells.length ? cells.map((i) => ({ x: Math.floor(i.home.x / CELL), y: Math.floor(i.home.z / CELL) })) : bane.things.filter((t) => t.type === 'pod');
     this.trail.update(delta, { x: cx, y: cy }, goals, game.light);
   }
 
@@ -510,18 +568,22 @@ export class Quest {
       if (item.kind === 'bit') {
         this.carried.add(item.id);
         const left = this.count - this.carried.size - this.placed.size;
-        game.say(left ? `You found a piece!\n${left} left.` : 'You have all the pieces.\nPut them together at the base!', 3.5);
+        game.say(left ? `${left} left` : 'Back to the base!', 3.5);
       } else if (item.kind === 'liv') {
         this.lives++;
-        game.say(`An extra life!\nYou have ${this.lives} lives.`, 4);
-      } else if (item.kind === 'perle') this.dive.take(item.id);
+        game.say('An extra life!', 4);
+      } else if (item.kind === 'celle') {
+        game.say(this.missing ? `${this.missing} left` : 'Follow the green lights!', 4);
+        this.lightPod();
+      }
+      else if (item.kind === 'perle') this.dive.take(item.id);
       else if (item.kind === 'evne') game.gainSkill?.(item.id);
       else if (item.kind === 'sverddel') game.gainSwordPart?.();
       else if (item.kind === 'blaster') game.gainBlaster();
       else {
         this.core = true;
         game.unlock();
-        game.say('You have the power core!\nThe portal in the small house is open.', 5);
+        game.say('You have the core!\nFind the portal.', 5);
       }
     }
     if (this.table && this.carried.size && near(this.table.position.clone().setY(game.head.y), TABLE, 0.6)) this.assemble();
@@ -535,18 +597,18 @@ export class Quest {
       this.key = true;
       this.game.sound.once('nokkel');
       this.game.unlock();
-      this.game.say('The key is whole!\nThe green gate is open.', 5);
+      this.game.say('The gate is open!', 5);
     } else {
       this.game.sound.once('bit');
-      this.game.say(`It fits. ${this.count - this.placed.size} left.`, 3);
+      this.game.say(`${this.count - this.placed.size} left`, 3);
     }
     this.fillSlots();
   }
 
   board() {
     const { game } = this;
-    if (!this.core) {
-      if (this.time - (this.told ?? -99) > 8) game.say('The star fighter has no power.\nIt needs a core.', 4);
+    if (!this.core || this.missing) {
+      if (this.time - (this.told ?? -99) > 8) game.say(this.core ? 'Find the fuel cells!' : 'It needs a power core.', 4);
       this.told = this.time;
       return;
     }
@@ -558,13 +620,33 @@ export class Quest {
   lookAround(cx, cy) {
     const house = this.houses.find((h) => inHouse(h, cx, cy));
     if (!house || this.visited.has(house)) return;
+    const { clues, game } = this;
     this.visited.add(house);
-    const what = this.secrets.get(house);
+    if (this.core) return;
+    if (clues.secrets.get(house) === 'kjerne' && !clues.dodge(this.visited)) {
+      // Først nå ser du den. Utenfra er alle husene like mørke.
+      this.addItem('kjerne', this.middle(house, 0.6));
+      game.sound.once('ping');
+      return;
+    }
+    const what = clues.secrets.get(house);
     if (what === 'prank') {
       // Om dagen er det ingen der ennå, og da er huset like farlig neste gang.
-      if (this.game.ambush) { if (this.game.ambush(this.game.head.x, this.game.head.z) === false) this.visited.delete(house); }
-      else this.lose();
-    } else if (what === 'tomt') this.game.say('Nothing in here.\nLuckily.', 3);
+      if (!game.ambush) this.lose();
+      else if (game.ambush(game.head.x, game.head.z) === false) {
+        this.visited.delete(house);
+        if (!clues.warned.has(house)) { clues.warned.add(house); game.say('Something sleeps in here.', 5); }
+      }
+      return;
+    }
+    const text = clues.next();
+    if (!text) { game.say('Empty.', 2); return; }
+    const sheet = note();
+    sheet.position.copy(this.middle(house, 0.03));
+    this.group.add(sheet);
+    this.notes.push(sheet);
+    game.sound.once('ping');
+    game.say(text, 6);
   }
 
   // Spilleren døde og mister et liv, men beholder det som er funnet. Er alle livene brukt opp, får du nye,
@@ -575,21 +657,26 @@ export class Quest {
     this.lives--;
     if (this.lives > 0) {
       this.retry();
-      game.say(`You lost a life. ${this.lives} left.\n${this.chapter?.again ?? 'You keep what you found.'}`, 6);
+      game.say(`${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
     } else {
       this.lives = LIVES;
       this.reset();
-      game.say(`No lives left.\nHere are ${LIVES} new ones. Try this map again!`, 7);
+      game.say('You died.\nThis map starts over.', 5);
     }
     this.refresh();
   }
 
-  // Hvor spent er det nå? Brukes av musikken.
+  // Hvor spent er det nå? Brukes av musikken. left er sekundene som er igjen på klokka, eller null når den står.
   mood() {
+    const going = this.game.trip?.kind === 'slutt' ? this.finale?.timed : this.ticking;
+    return { ...this.feel(), left: going && !this.game.light ? this.left : null };
+  }
+
+  feel() {
     const { game } = this;
     if (game.trip?.kind === 'slutt') return this.finale?.mood ?? { only: this.finale?.music ?? 'hjem' };
     if (this.chapter) return game.light ? { tension: 0, hunted: false } : this.chapter.mood;
-    let tension = this.table && this.started && !this.key ? 0.25 * (1 - this.left / TIME) + (this.left < 60 ? 0.35 : 0) : 0.15;
+    let tension = this.table && this.started && !this.key ? 0.25 * (1 - this.left / TIME) + (this.left < HURRY ? 0.35 : 0) : 0.15;
     if (this.core && this.pod) tension = 0.6;
     if (this.fight) tension = this.fight.state === 'slag' ? 0.6 : 0.2;
     let hunted = false;

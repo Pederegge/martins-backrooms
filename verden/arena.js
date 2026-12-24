@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CELL, HEIGHT, SAND } from './bane.js';
 import { FIRE, STEADY } from './lys.js';
 import * as look from './flater.js';
-import { Illusion, crumbling } from './illusjon.js';
+import { Illusion, clearing, crumbling } from './illusjon.js';
 
 const MIDDLE = 16.5 * CELL;
 const FLAT = 15;                 // fra midten til de rette sidene, i meter
@@ -268,13 +268,19 @@ export class Arena {
   }
 
   // walls er flatene av stein. De byttes med noen som kan løse seg opp.
-  prepare(walls, material) {
+  // floors er sanden, og tiles er bildet av gulvet som egentlig er der.
+  prepare(walls, material, floors, sand, tiles) {
     const falling = crumbling(material, this.illusion.uBreak);
-    this.illusion.swap = (on) => { for (const m of walls) m.material = on ? falling : material; };
+    const clean = clearing(sand, tiles, this.illusion.uBreak, this.illusion.machine.position);
+    this.illusion.swap = (on) => {
+      for (const m of walls) m.material = on ? falling : material;
+      for (const m of floors) m.material = on ? clean : sand;
+    };
     // Den må være klar i skjermkortet før den trengs, så det ikke hakker akkurat da.
     const ready = new THREE.Mesh(walls[0].geometry, falling);
-    ready.visible = false;
-    this.illusion.group.add(ready);
+    const floor = new THREE.Mesh(floors[0].geometry, clean);
+    ready.visible = floor.visible = false;
+    this.illusion.group.add(ready, floor);
   }
 
   // Tilskuerne reiser seg og jubler en stund.

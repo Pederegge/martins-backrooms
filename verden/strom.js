@@ -96,7 +96,6 @@ export class Lever {
 
 // De to delene: en sikring av porselen og en spole av kobber. Midten er i origo, og de står opp.
 const KINDS = ['sikring', 'spole'];
-export const NAMES = { sikring: 'fuse', spole: 'copper coil' };
 function partModel(kind, mats) {
   const root = new THREE.Group();
   const iron = new Pile();

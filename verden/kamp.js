@@ -57,7 +57,7 @@ export class Fight {
       game.sound.once('horn');
       if (game.crowd) game.crowd.pace = { ...CALM, ...pace };
       game.wave(kinds.length, kinds, most);
-      game.say(boss ? 'Here comes the boss!\nHit his shots back with the sword.' : this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number} of ${MANY}`, boss ? 5 : 3);
+      game.say(boss ? 'Hit his shots back\nwith the sword!' : this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number}`, boss ? 5 : 3);
     }
     if (state === 'slag' && this.wait <= 0 && game.foes === 0) {
       this.cheer(7);
@@ -65,13 +65,13 @@ export class Fight {
       if (prize) {
         this.state = 'del';
         this.part = quest.addItem(prize, this.spot);
-        game.say(prize === 'blaster' ? 'You beat the boss!\nTake his blaster.' : 'You beat them!\nTake the sword part.', 4);
+        game.say(prize === 'blaster' ? 'Take his blaster.' : 'Take the sword part.', 4);
       } else this.showMachine();
     }
     if (state === 'del' && this.part.taken) this.rest(REST);
     if (state === 'konsoll' && this.wait <= 0) {
       this.wait = NUDGE;
-      game.say('Shoot the green orb above the gate!\nHold to charge a big shot.', 5);
+      game.say('Shoot the green orb!\nHold to charge.', 5);
     }
   }
 
@@ -83,7 +83,7 @@ export class Fight {
     this.wait = NUDGE;
     if (!arena || !game.targets || !game.blaster?.owned) { this.win(); return; }
     arena.illusion.awake = true;
-    game.say('None of this is real!\nShoot the machine above the gate.', 6);
+    game.say('None of this is real!\nShoot the machine.', 6);
     let hits = 0;
     const target = {
       ...arena.illusion.target,
@@ -110,7 +110,7 @@ export class Fight {
     game.unlock();
     game.world.setAlarm(true);
     game.sound.once('nokkel');
-    game.say(this.quest.game.world.arena?.illusion.time >= 0 ? 'It was all an illusion!\nFollow the green lights to the gate!' : 'You won!\nThe green gate is open.', 6);
+    game.say(this.quest.game.world.arena?.illusion.time >= 0 ? 'Get out!' : 'The gate is open.', 6);
   }
 
   // Du mistet et liv. Bølgen du var i, begynner på nytt, men de du har klart, er klart.

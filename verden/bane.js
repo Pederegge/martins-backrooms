@@ -68,6 +68,7 @@ export const THINGS = [
   'tank',      // en tank med noe levende i
   'hologram',
   'speil',     // speilet i lobbyen, på veggen du ser mot når turn er som for start: over ruta, eller til venstre med 3. Man kan gå gjennom det
+  'celle',     // en drivstoffcelle til romjageren
   'perle',     // en av perlene på havbunnen
   'bobler',    // en strøm av bobler på havbunnen. Der kan man puste
   'romvesen',  // et sted der et kjempestort romvesen lener seg inn
