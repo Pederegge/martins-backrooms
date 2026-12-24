@@ -9,7 +9,7 @@ export const TITAN = {
   stride: 8.5,         // det lengste steget
   walk: 1.5,           // så lenge varer et vanlig steg
   follow: 0.75,        // skyggen følger deg så lenge
-  locked: 1.45,        // og så lenge står den stille før foten kommer
+  locked: 1.8,         // og så lenge står den stille før foten kommer
   slam: 0.3,           // den siste delen av det, når foten faller
   rest: [2.4, 1.5],    // pusten mellom hvert tramp, til å begynne med og når alle håndtakene er nede
   reach: 14,           // så nær må den være for å trampe
