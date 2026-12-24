@@ -3,11 +3,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { GLOWING, shader } from './kosmos.js';
-import { Surgery, loadSurgery } from '../monstre/operasjon.js';
-import { thighs } from '../monstre/laar.js';
+import { CUT as WORK, Surgery, loadSurgery } from '../monstre/operasjon.js';
+import { Figure, loadFigure } from '../monstre/figur.js';
+import { aim } from '../monstre/kropp.js';
 
 // Når ting skjer, i sekunder: lampa tennes, monsteret kommer, det blir svart, og lyset kommer tilbake.
-const [LAMP, ENTER, CUT, QUIET, BACK] = [2.6, 4.2, 16.2, 21, 23.2];
+// Hva monsteret gjør, og hvor lenge det holder på, står i monstre/operasjon.js.
+const [LAMP, ENTER] = [2.6, 5];
+const CUT = ENTER + WORK;
+const [QUIET, BACK] = [CUT + 5, CUT + 7.4];
 export const LENGTH = BACK + 7;
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -73,28 +77,15 @@ const lit = (colour, uniforms, { fur = 0, shine = 0.4, map = null } = {}) => sha
   vertexShader: 'uniform mat4 uRoom; varying vec2 vUv; varying vec3 vP, vN; void main() { vUv = uv; mat4 m = uRoom * modelMatrix; vP = (m * vec4(position, 1.0)).xyz; vN = mat3(m) * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
 });
 
-// Et bein med lår, kne, legg og en apefot med lange tær.
-function legShape(side) {
-  const at = (a, b, wide, narrow) => {
-    const from = new THREE.Vector3(...a);
-    const way = new THREE.Vector3(...b).sub(from);
-    const g = new THREE.CylinderGeometry(narrow, wide, way.length(), 12, 3).translate(0, way.length() / 2, 0);
-    return g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(THREE.Object3D.DEFAULT_UP, way.normalize())).translate(...a);
-  };
-  const ball = (p, x, y, z) => new THREE.SphereGeometry(1, 12, 8).scale(x, y, z).translate(...p);
-  const x = side * 0.16;
-  return mergeGeometries([
-    at([x * 0.9, -0.62, 0.12], [x * 1.25, -0.4, -0.86], 0.125, 0.085), ball([x * 1.25, -0.39, -0.86], 0.088, 0.09, 0.095),
-    at([x * 1.25, -0.4, -0.86], [x * 1.1, -0.52, -1.42], 0.085, 0.05), ball([x * 1.1, -0.52, -1.44], 0.056, 0.06, 0.07),
-  ]);
-}
-
-function footShape(side) {
-  const parts = [new THREE.SphereGeometry(1, 12, 8).scale(0.055, 0.1, 0.045).translate(0, 0.08, 0)];
-  for (let i = 0; i < 4; i++) parts.push(new THREE.CapsuleGeometry(0.0145, 0.075, 3, 8).translate(0, 0.05, 0).rotateZ(-(i - 1.5) * 0.14).rotateX(0.25).translate((i - 1.5) * 0.028, 0.15, 0.01));
-  parts.push(new THREE.CapsuleGeometry(0.018, 0.07, 3, 8).translate(0, 0.04, 0).rotateZ(side * 0.9).translate(-side * 0.04, 0.07, 0.015));
-  return mergeGeometries(parts.map((p) => p.index ? p.toNonIndexed() : p));
-}
+// Slik ligger apen: halvt sittende, med beina rett fram og hendene på platene langs benken. Alt er i rommet sitt.
+const LEAN = 0.72;                       // så langt bakover den lener seg, i radianer
+const WRIST = [0.5, -0.5, -0.52];
+const LEG = { Lår: [0.13, -0.07, -1], Legg: [-0.03, -0.1, -1], Fot: [0.05, 0.9, -0.45] };
+const BIG = 1.08;
+const LONG = 1.75;                       // beina er litt lengre her, så du ser dem godt
+const V = (...a) => new THREE.Vector3(...a);
+const [v, w] = [V(), V()];
+const turned = new THREE.Quaternion();
 
 export class Operation {
   constructor(game, group) {
@@ -108,8 +99,6 @@ export class Operation {
     const add = (g, m, parent = this.root) => { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; parent.add(mesh); return mesh; };
     const steel = lit('#7c898c', u, { shine: 1.4 });
     const dark = lit('#39454a', u, { shine: 0.8 });
-    const fur = lit('#234a8c', u, { fur: 1, shine: 0.12 });
-    const skin = lit('#8a6350', u, { shine: 0.25 });
     const strap = lit('#1d2326', u, { shine: 0.9 });
     this.glass = add(new THREE.PlaneGeometry(6.4, 3.8), glass());
     this.glass.position.set(0, 0.2, -3.6);
@@ -118,17 +107,17 @@ export class Operation {
     for (const x of [-3.2, -1.07, 1.07, 3.2]) add(new THREE.BoxGeometry(0.09, 4, 0.14).translate(x, 0.2, -3.55), steel);
     // Benken.
     add(mergeGeometries([new THREE.BoxGeometry(0.86, 0.09, 1.9).translate(0, -0.66, -0.85), new THREE.BoxGeometry(0.05, 0.07, 1.9).translate(-0.45, -0.6, -0.85), new THREE.BoxGeometry(0.05, 0.07, 1.9).translate(0.45, -0.6, -0.85), new THREE.CylinderGeometry(0.16, 0.3, 1.2, 12).translate(0, -1.3, -0.9).toNonIndexed()].map((g) => g.index ? g.toNonIndexed() : g)), steel);
-    this.legs = new THREE.Group();
-    this.root.add(this.legs);
-    this.feet = [-1, 1].map((side) => {
-      add(legShape(side), fur, this.legs);
-      const foot = add(footShape(side), skin, this.legs);
-      foot.position.set(side * 0.176, -0.54, -1.47);
-      return foot;
-    });
-    // Reimene. De åpne reimene ligger igjen etterpå.
-    this.straps = add(mergeGeometries([[-0.65, 0.17], [-1.22, 0.115]].flatMap(([z, h]) => [-1, 1].map((s) => new THREE.TorusGeometry(0.115, 0.016, 6, 14, Math.PI).scale(1, 0.6 + h, 2.4).translate(s * 0.19, -0.5 + h * 0.35, z)))), strap);
-    this.open = add(mergeGeometries([-0.65, -1.22].flatMap((z) => [-1, 1].map((s) => new THREE.BoxGeometry(0.3, 0.012, 0.075).rotateZ(-s * 0.5).translate(s * 0.55, -0.67, z)))), strap);
+    // Armene ligger på hver sin plate.
+    add(mergeGeometries([-1, 1].map((s) => new THREE.BoxGeometry(0.42, 0.05, 0.76).translate(s * 0.62, -0.61, -0.32))), steel);
+    // Reimene legges rundt armene og beina når apen er på plass. Spennene ligger på utsiden.
+    this.strap = strap;
+    this.straps = new THREE.Group();
+    this.root.add(this.straps);
+    this.open = add(mergeGeometries([-0.65, -1.1].flatMap((z) => [-1, 1].map((s) => new THREE.BoxGeometry(0.3, 0.012, 0.075).rotateZ(-s * 0.5).translate(s * 0.55, -0.67, z)))), strap);
+    this.pull = { L: 0, R: 0 };
+    this.was = {};
+    this.rest = {};
+    loadFigure('./figurer/spiller.glb').then((file) => { if (!this.over) this.lie(file); }).catch(console.error);
     // Lampa.
     const lamp = add(mergeGeometries([new THREE.CylinderGeometry(0.42, 0.5, 0.12, 24), new THREE.CylinderGeometry(0.04, 0.04, 1.6, 8).translate(0, 0.85, 0)]), dark);
     lamp.position.set(0, 1.25, -1.05);
@@ -140,21 +129,116 @@ export class Operation {
     }`));
     this.bulbs.position.set(0, 1.185, -1.05);
     this.cone = add(new THREE.CylinderGeometry(0.4, 0.95, 1.75, 28, 1, true).translate(0, 0.3, -1.05), shader({ uLamp: u.uLamp }, `uniform float uLamp; void main() {
-      gl_FragColor = vec4(vec3(1.0, 0.96, 0.82) * 0.05 * uLamp * vUv.y * (0.6 + 0.8 * texture2D(uNoise, vec2(vUv.x * 3.0, vUv.y * 0.6 + uTime * 0.02)).r), 1.0);
+      gl_FragColor = vec4(vec3(1.0, 0.96, 0.82) * 0.022 * uLamp * vUv.y * (0.6 + 0.8 * texture2D(uNoise, vec2(vUv.x * 3.0, vUv.y * 0.6 + uTime * 0.02)).r), 1.0);
       #include <colorspace_fragment>
     }`, { ...GLOWING, side: THREE.DoubleSide }));
-    this.stubs = new THREE.Group();
-    this.root.add(this.stubs);
-    // Det som er igjen: lårene med bandasje, de samme som på kroppen din.
-    thighs(1.5).then(({ geometry, map }) => {
-      if (this.gone) { geometry.dispose(); return; }
-      add(geometry.translate(0, -0.5, 0.1), lit('#ffffff', u, { shine: 0.1, map }), this.stubs);
-      this.game.cold = true; // gjøres klare i skjermkortet før de skal vises
-    }).catch(console.error);
-    this.stubs.visible = false;
     loadSurgery().catch(() => {});
     // Bordet med verktøyet hans.
     add(mergeGeometries([new THREE.BoxGeometry(0.5, 0.03, 0.8), new THREE.CylinderGeometry(0.02, 0.02, 0.75, 8).translate(0, -0.38, 0).toNonIndexed(), ...[-0.3, -0.12, 0.05, 0.24].map((z, i) => new THREE.BoxGeometry(0.3 - 0.04 * i, 0.012, 0.03 + 0.012 * i).rotateY(0.2 * (i - 1.5)).translate(0, 0.024, z))].map((g) => (g.index ? g.toNonIndexed() : g))).translate(-1.02, -0.52, -0.95), steel);
+  }
+
+  // Legger apen på benken. Du er apen, så hodet vises ikke.
+  lie(file) {
+    const { uniforms, root } = this;
+    const light = { at: (x, y, z, nx, ny, nz) => {
+      // Lampa kommer ovenfra, og det kalde skinnet fra glasset foran deg.
+      const lamp = 0.62 * uniforms.uLamp.value * (0.06 + 0.94 * Math.max(0, ny));
+      const front = Math.max(0, -nx * root.matrixWorld.elements[8] - nz * root.matrixWorld.elements[10]);
+      const back = uniforms.uBack.value * (0.03 + 0.05 * Math.max(0, ny) + 0.2 * front);
+      return [lamp + 0.2 * back, 0.96 * lamp + 0.9 * back, 0.84 * lamp + 0.75 * back, 0, 0, 0, 0, 0, 0, 0];
+    } };
+    const ape = this.ape = new Figure(file, light, { own: true });
+    ape.root.visible = true; // filen deles med din egen kropp, som er skjult nå
+    for (const m of ape.meshes) { m.frustumCulled = false; m.visible = !m.name.startsWith('Hodet'); }
+    ape.root.scale.setScalar(BIG);
+    root.add(ape.root);
+    ape.play('Stå', { fade: 0 });
+    this.pose(0, 0);
+    // Øynene skal være i origo.
+    const eyes = root.worldToLocal(ape.bones.Øyne.getWorldPosition(V()));
+    ape.root.position.sub(eyes).add(v.set(0, 0.02, 0.09));
+    this.pose(0, 0);
+    this.buckle();
+    this.whole(true);
+    this.game.cold = true;
+  }
+
+  whole(on) {
+    for (const m of this.ape?.meshes ?? []) {
+      if (m.name.startsWith('Bein')) m.visible = on;
+      if (m.name.startsWith('Stubber')) m.visible = !on;
+    }
+  }
+
+  // fear er hvor mye tærne spreller, og grip hvor hardt monsteret holder den venstre leggen.
+  pose(delta, t, fear = 0, grip = 0) {
+    const { ape, root } = this;
+    const { bones } = ape;
+    ape.root.quaternion.setFromAxisAngle(v.set(1, 0, 0), LEAN).multiply(turned.setFromAxisAngle(w.set(0, 1, 0), Math.PI));
+    root.updateWorldMatrix(true, false);
+    ape.spot = root.getWorldPosition(ape.spot ?? V());
+    ape.update(delta, ape.spot);
+    ape.uniforms.uHazeMix.value = 0; // tåka på kartet utenfor er ikke her inne
+    ape.root.updateWorldMatrix(true, true);
+    const facing = Math.atan2(-root.matrixWorld.elements[8], -root.matrixWorld.elements[10]);
+    for (const side of ['L', 'R']) bones[`Lår${side}`].scale.setScalar(LONG);
+    ape.root.updateWorldMatrix(false, true);
+    const way = (x, y, z) => V(x, y, z).normalize().transformDirection(root.matrixWorld);
+    for (const [side, s] of [['L', -1], ['R', 1]]) {
+      const free = s < 0 ? 1 - 0.95 * grip : 1 + 0.6 * grip;
+      const kick = fear * free;
+      for (const [name, [x, y, z]] of Object.entries(LEG)) {
+        const bone = bones[`${name}${side}`];
+        if (!bone) continue;
+        const much = { Lår: 0.12, Legg: 0.1, Fot: 1.6 }[name] * kick;
+        aim(bone, way(s * x + 0.6 * much * Math.sin(t * 4.3 + s), y + much * Math.max(0, Math.sin(t * 6.1 + s * 1.3)), z));
+      }
+      const much = this.much?.[side] ?? 0;
+      const tug = much * (0.5 + 0.5 * Math.sin(t * 11 + s * 2));
+      const wrist = V(s * (WRIST[0] + 0.006 * Math.sin(t * 13) * much), WRIST[1] + 0.014 * tug, WRIST[2] + 0.02 * tug);
+      this.bend(side, s, wrist);
+      aim(bones[`Hånd${side}`], way(s * (-0.08 + 0.2 * Math.sin(t * 5 + s) * much), -0.12 + 0.55 * tug, -1));
+    }
+  }
+
+  // Albuen peker ut til siden, så armen ligger på plata og ikke gjennom den.
+  bend(side, s, wrist) {
+    const { root } = this;
+    const [upper, lower, palm] = ['Overarm', 'Underarm', 'Hånd'].map((n) => this.ape.bones[n + side]);
+    const [shoulder, elbow, end] = [upper, lower, palm].map((b) => root.worldToLocal(b.getWorldPosition(V())));
+    const [l1, l2] = [shoulder.distanceTo(elbow), elbow.distanceTo(end)];
+    const along = wrist.clone().sub(shoulder);
+    const far = Math.min(along.length(), l1 + l2 - 0.002);
+    along.normalize();
+    const cos = THREE.MathUtils.clamp((l1 * l1 + far * far - l2 * l2) / (2 * l1 * far), -1, 1);
+    const out = V(s, -0.12, 0.1).addScaledVector(along, -along.dot(v.set(s, -0.12, 0.1))).normalize();
+    aim(upper, out.multiplyScalar(Math.sqrt(1 - cos * cos)).addScaledVector(along, cos).normalize().transformDirection(root.matrixWorld));
+    aim(lower, wrist.clone().sub(root.worldToLocal(lower.getWorldPosition(v))).normalize().transformDirection(root.matrixWorld));
+  }
+
+  // En reim går i en bue rundt der den holder, fra den ene siden av benken til den andre.
+  buckle() {
+    const { root } = this;
+    const { bones } = this.ape;
+    const at = (name) => root.worldToLocal(bones[name].getWorldPosition(V()));
+    const rows = [['L', -1], ['R', 1]].flatMap(([side, s]) => {
+      const [hip, knee, ankle, elbow, wrist] = ['Lår', 'Legg', 'Fot', 'Underarm', 'Hånd'].map((n) => at(n + side));
+      return [
+        [hip.clone().lerp(knee, 0.78), 0.132, -0.7, s], [knee.clone().lerp(ankle, 0.62), 0.092, -0.7, s],
+        [elbow.clone().lerp(wrist, 0.42), 0.074, -0.6, s], [elbow.clone().lerp(wrist, 0.94), 0.058, -0.6, s],
+      ];
+    });
+    const parts = rows.flatMap(([p, r, floor, s]) => {
+      const drop = Math.max(0.01, p.y - floor);
+      const band = (x) => new THREE.BoxGeometry(0.008, drop, 0.05).translate(x * r, -drop / 2, 0);
+      return [
+        new THREE.CylinderGeometry(r, r, 0.05, 20, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), band(-1), band(1),
+        new THREE.BoxGeometry(0.018, 0.045, 0.066).translate(s * (r + 0.008), -0.01, 0), new THREE.CylinderGeometry(0.007, 0.007, 0.05, 6).rotateX(Math.PI / 2).translate(s * (r + 0.02), -0.01, 0),
+      ].map((g) => (g.index ? g.toNonIndexed() : g).translate(p.x, p.y, p.z));
+    });
+    const mesh = new THREE.Mesh(mergeGeometries(parts), this.strap);
+    mesh.frustumCulled = false;
+    this.straps.add(mesh);
   }
 
   once(name, when) {
@@ -170,6 +254,7 @@ export class Operation {
     this.engine?.stop();
     this.time = Math.max(this.time, CUT);
     if (this.game.me) this.game.me.legs = false;
+    this.whole(false);
   }
 
   update(delta) {
@@ -182,61 +267,108 @@ export class Operation {
     this.once('hvisking', 1.2);
     this.once('knapp', LAMP);
     this.once('stot', LAMP);
-    this.once('pesing', LAMP + 1);
     this.once('port', ENTER);
-    this.once('verktoy', ENTER + 3.4);
-    this.once('pesing', ENTER + 7);
-    this.once('sjimp-rop', ENTER + 2);      // du ser hva som kommer
-    this.once('sjimp-klynk', ENTER + 5.6);  // det ser på deg
-    this.once('sjimp-skrik', ENTER + 10.2); // hodet er helt inntil, og skriket varer inn i mørket
+    this.once('sjimp-rop', ENTER + 2.2);     // du ser hva som kommer
+    this.once('sjimp-klynk', ENTER + 6.5);   // det lener seg over deg
+    this.once('verktoy', ENTER + 7.6);
+    this.once('sjimp-rop', ENTER + 8.4);     // saga hoster i gang
+    this.once('sjimp-skrik', ENTER + 12);    // etter stillheten, der bare pusten og hjertet er igjen, griper det leggen din
+    this.once('sjimp-skrik2', ENTER + 15.6); // saga kommer ned
+    this.once('sjimp-klynk', ENTER + 19);    // den stopper rett over
+    this.once('sjimp-skrik', CUT - 1.1);     // ansiktet er helt inntil, og skriket varer inn i mørket
     if (this.time > ENTER && !this.gone) {
       this.surgeon ??= new Surgery(this.root, this.game.context, { onCut: () => this.black() });
       this.surgeon.lamp = uLamp.value;
       this.surgeon.update(delta);
-      this.motor(this.time - ENTER);
+      if (this.surgeon.figure) this.surgeon.figure.uniforms.uHazeMix.value = 0;
+      this.motor(this.surgeon.motor ?? 0);
     }
     if (this.time >= CUT) this.black();
     const t = this.time;
     this.once('knapp', CUT);
     this.once('sag', CUT + 0.3);
-    this.once('sjimp-skrik2', CUT + 2.6);
-    for (const at of [QUIET + 0.2, QUIET + 1.1, QUIET + 1.9]) this.once('hjerte', at);
+    this.once('sjimp-skrik2', CUT + 0.9);
+    this.once('sjimp-skrik', CUT + 2.7);
+    this.once('piping', QUIET - 0.4);
     this.once('knapp', BACK);
-    this.once('pesing', BACK + 0.8);
     this.once('hvisking', BACK + 3);
     this.once('sjimp-klynk2', BACK + 1.4);
     if (t > 3.6 && !this.said) { this.said = true; this.game.say('You can not move.', 3); }
     if (t > BACK + 1.6 && !this.told) { this.told = true; this.game.say('Your legs ...', 3.5); }
-    // Kontrollerne rister mens du hører sagen.
-    if (t > CUT + 0.8 && t < QUIET - 0.6) {
-      this.buzz = (this.buzz ?? 0) - delta;
-      if (this.buzz < 0) { this.buzz = 0.18; this.game.shudder?.(0.35, 120); }
-    }
+    // Rykkene i mørket: tre støt mens du hører saga, og så blir det stille.
+    const jolt = t > CUT && t < QUIET ? 0.25 + 0.75 * Math.max(...[0.5, 1.9, 3.3].map((at) => Math.exp(-(((t - CUT - at) / 0.35) ** 2)))) : 0;
+    this.game.shake?.update(delta, Math.max(jolt * (1 - smooth(t, QUIET - 0.8, QUIET)), this.gone ? 0 : 0.22 * (this.surgeon?.motor ?? 0)));
+    this.pulse(delta, t);
+    this.struggle(delta, t);
     const after = t >= CUT;
-    uLamp.value = after ? 0.7 * smooth(t, BACK, BACK + 1.6) : smooth(t, LAMP, LAMP + 0.25);
+    uLamp.value = after ? 0.7 * smooth(t, BACK, BACK + 1.6) : smooth(t, LAMP, LAMP + 0.25) * (1 - 0.35 * (this.surgeon?.motor ?? 0) * (0.5 + 0.5 * Math.sin(t * 8))); // saga tar strøm fra lampa
     uBack.value = after ? 0.5 * smooth(t, BACK, BACK + 2) : smooth(t, 0.4, 2.4);
     const g = this.glass.material.uniforms;
-    g.uOn.value = 0.5 * uBack.value;
-    g.uNear.value = after ? 0 : smooth(t, 1.5, 9.5);
+    g.uOn.value = 0.34 * uBack.value; // det meste av rommet er mørkt
+    g.uNear.value = after ? 0 : smooth(t, 1.5, CUT - 6);
     g.uEyes.value = smooth(t, BACK + 2.6, BACK + 4) * (1 - smooth(t, LENGTH - 1.2, LENGTH - 0.3));
-    this.legs.visible = this.straps.visible = !after;
-    this.open.visible = this.stubs.visible = after;
+    this.straps.visible = !after;
+    this.open.visible = after;
     // Tærne spreller når du skjønner hva som skjer.
+    // Den venstre blir helt stille når det holder den fast.
+    const { grip = 0 } = this.surgeon ?? {};
     const fear = 0.05 + 0.2 * smooth(t, LAMP, ENTER + 2);
-    this.feet.forEach((f, i) => { f.rotation.set(-0.35 + fear * Math.sin(t * 6 + i * 2), 0, (i ? -0.1 : 0.1) + fear * Math.sin(t * 4.3 + i)); });
-    // Lårene rykker litt når du prøver å bevege beina.
-    this.stubs.rotation.x = after ? 0.05 * Math.sin(t * 5) * smooth(t, BACK + 1, BACK + 2) : 0;
+    if (this.ape) this.pose(delta, t, after ? 0.25 * smooth(t, BACK + 1, BACK + 2) : fear, grip);
   }
 
-  // Motoren i saga: den hoster i gang når han løfter den, og går for fullt når han ser på deg.
-  motor(t) {
-    if (t < 7.4) return;
-    this.engine ??= this.game.sound.hold('sagmotor', this.root.localToWorld(new THREE.Vector3(0.4, -0.2, -1.2)).toArray(), { reach: 3 });
-    const full = smooth(t, 7.4, 9.5);
-    this.engine.set({ level: 0.25 + 0.65 * full, rate: 0.5 + 0.55 * full + 0.03 * Math.sin(t * 17) });
+  // Hjertet og pusten følger det som skjer: roligst når du ligger alene, og fortest når saga går og ansiktet er inntil deg.
+  pulse(delta, t) {
+    const { motor = 0, close = 0, grip = 0 } = this.gone ? {} : this.surgeon ?? {};
+    const quiet = t > CUT && t < QUIET; // da er det bare saga
+    const scared = this.gone ? 0.25 : Math.min(1, 0.15 * smooth(t, LAMP, ENTER) + 0.3 * smooth(t, ENTER, ENTER + 6) + 0.2 * grip + 0.3 * motor + 0.3 * close);
+    this.scared = scared;
+    this.beat = (this.beat ?? 1) - delta;
+    if (this.beat < 0 && t > 1) {
+      this.beat = mix(1.15, 0.5, scared);
+      if (!quiet) { this.game.sound.once('hjerte'); this.game.shudder?.(0.12 + 0.25 * scared, 60); }
+    }
+    this.breath = (this.breath ?? 1.6) - delta;
+    if (this.breath < 0) {
+      this.breath = mix(5.5, 2.6, scared);
+      if (!quiet) this.game.sound.once('pesing');
+    }
+  }
+
+  // Du drar i reimene, og de holder. Med kontrollerne rykker armen i takt med din egen, og på skjermen når du trykker på en tast.
+  struggle(delta, t) {
+    const { game } = this;
+    const held = game.held ?? {};
+    const keys = game.keys?.size > 0;
+    const wild = (this.scared ?? 0) * (this.gone ? 0.25 : 0.6);
+    this.much ??= {};
+    for (const side of ['L', 'R']) {
+      const now = held[side]?.position;
+      let effort = keys ? 1 : 0;
+      if (now && game.inVR) {
+        if (this.was[side]) effort = Math.min(1, now.distanceTo(this.was[side]) / Math.max(delta, 0.001) / 0.7);
+        this.was[side] = now.clone();
+      }
+      this.pull[side] += (effort - this.pull[side]) * Math.min(1, delta * (effort > this.pull[side] ? 25 : 5));
+      this.much[side] = Math.min(1, wild * (0.5 + 0.5 * Math.sin(t * 1.7 + (side === 'L' ? 0 : 2))) + this.pull[side]);
+      this.rest[side] = (this.rest[side] ?? 0) - delta;
+      if (this.pull[side] > 0.5 && this.rest[side] < 0) {
+        this.rest[side] = 0.6;
+        game.sound.once('knirk');
+        game.shudder?.(0.5, 70);
+      }
+    }
+  }
+
+  // Motoren i saga. speed er fra 0 til 1, og monsteret bestemmer den.
+  motor(speed) {
+    if (speed < 0.02) { this.engine?.set({ level: 0 }); return; }
+    this.engine ??= this.game.sound.hold('sagmotor', this.root.localToWorld(new THREE.Vector3(0.2, -0.2, -1)).toArray(), { reach: 3 });
+    this.engine.set({ level: 0.2 + 0.7 * speed, rate: 0.45 + 0.6 * speed + 0.03 * Math.sin(this.time * 17) });
   }
 
   stop() {
+    this.over = true;
+    this.ape?.dispose();
     this.engine?.stop();
     this.surgeon?.stop();
   }
