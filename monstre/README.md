@@ -5,7 +5,11 @@
 - `jeger.js`: hva et monster gjør. Fart, syn og hvor lenge det leter, står øverst i `CHOICES`.
 - `monster.js`: slagene av monstre, `vanlig`, `liten`, `stor`, `sag`, `kriger` og `kjempe`, og hva som skiller dem.
 - `kjemper.js`: de kjempestore romvesenene som griper etter deg der kartet har merket «romvesen».
-- `sverd.js`: strømsverdet.
+- `sverd.js` og `klinge.js`: strømsverdet, og hvordan det ser ut for hver oppgradering.
+- `blaster.js`: blasteren minibossen slipper.
+- `aal.js`: ålen i vannet. Størrelse, fart og hvor lenge den venter, står øverst i `EELS`.
+- `bamser.js`: bamsene på gresset om dagen.
+- `vindu.js`: romvesenet som slår mot ruta i poden.
 - `skremsel.js`: jumpscarene.
 - `armband.js`: tek-armbåndet på høyre arm, der evnene settes inn som minnekort.
 - `evner.js`: evnene, hvor lenge de virker og hvor lenge de må hvile.
@@ -15,7 +19,7 @@
 - `stemme.js`: lydene.
 - `figurer/`: figurene slik spillet leser dem.
 
-Å gå med armene ligger i `verden/armer.js`.
+Å gå, svømme og klatre med armene ligger i `verden/armer.js`, og vannet i `verden/vann.js`.
 
 ## Hvor monstrene er
 
@@ -28,6 +32,12 @@ Der det er dag, ligger de nede i bakken. Når det blir natt, graver de seg opp.
 Sverdet trekkes opp av vannet der kartet har merket «sverd», og blir kraftigere for hver del. På skjerm slår du med museknappen eller mellomrom.
 
 Romvesenet viser med rødt skinn hvor hånden kommer. Er skinnet høyt, dukker du. Er det lavt, hopper du. Kommer det rundt deg, flytter du deg. På skjerm dukker du med C og hopper med V. Sverdet slår hånden vekk, og etter tre slag holder romvesenet seg borte en stund. Tidene og avstandene står øverst i `kjemper.js`.
+
+## Ålen og bamsene
+
+Ålen svømmer i ring rundt deg, stopper og åpner kjeften. Rett før den stuper, har den valgt retning, og da svømmer man til siden. Et skudd eller et slag skremmer den vekk. Den store kommer ikke inn der det er trangere enn to ruter. I de dype bassengene bor det en liten, som bare angriper når man er lenge i vannet.
+
+Bamsene tar aldri liv. Når det blir natt, sitter de stille og følger deg med blikket.
 
 ## Lyset er pause
 
@@ -51,6 +61,8 @@ python3.13 lag_monster.py <mappe>/monster-liten.blend liten
 python3.13 lag_monster2.py <mappe>/monster-sag.blend
 python3.13 lag_romvesen.py <mappe>/romvesen.blend <mappe>/romvesen-arm.blend
 python3.13 lag_spiller.py <mappe>/spiller.blend
+python3.13 lag_aal.py <mappe>/aal.blend
+python3.13 lag_bamse.py <mappe>/bamse.blend
 python3.13 eksporter.py <mappe>/monster.blend ../figurer/monster.glb
 python3.13 eksporter.py <mappe>/spiller.blend ../figurer/spiller.glb
 python3.13 lyder.py ../lyd
@@ -58,7 +70,7 @@ python3.13 lyder.py ../lyd
 
 `liten` kan byttes med `stor`, `kriger` eller `kjempe`. Alle slagene har samme skjelett og bevegelser.
 
-`lag_monster.py`, `lag_monster2.py`, `lag_romvesen.py` og `lag_spiller.py` bygger figurene fra bunnen av. Er en .blend-fil endret for hånd, skal bare `eksporter.py` kjøres, ellers forsvinner endringene.
+`lag_monster.py`, `lag_monster2.py`, `lag_romvesen.py`, `lag_spiller.py`, `lag_aal.py` og `lag_bamse.py` bygger figurene fra bunnen av. Er en .blend-fil endret for hånd, skal bare `eksporter.py` kjøres, ellers forsvinner endringene.
 
 Knokkelen `Munn` på monsteret er stedet øynene dine havner når det biter. `Øyne` på spilleren er øyehøyden.
 
