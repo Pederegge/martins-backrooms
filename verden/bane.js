@@ -50,7 +50,7 @@ export const FOG_COLOURS = {
 };
 export const THINGS = [
   'start', 'lampe', 'ild', 'take', 'lyd', 'musikk', 'portal', 'monster',
-  'oyne',   // et hull i taket med øyne som følger deg
+  'oyne',   // enda et romvesen som kikker ned på deg
   'base',   // midten av den trygge basen, med kraftfelt rundt og bordet der nøkkelen settes sammen
   'bit',    // en av bitene til nøkkelen
   'evne',   // noe som gir deg en evne
@@ -75,6 +75,7 @@ export class Bane {
     this.wallH = new Uint8Array(EDGES * EDGES); // vegg på oversiden av ruta
     this.things = [];
     this.hills = [];    // bakker ute, i meter: { x, z, h, top, foot, ghost }
+    this.fast = null;   // ferdige svar på hva som står hvor, mens man spiller
     this.shield = null; // rutene kraftfeltet beskytter, så lenge det er på
     this.settings = { darkness: 0.5, fog: 0.25, fogColour: 'gul', music: '', surprises: 1 };
   }
@@ -100,6 +101,7 @@ export class Bane {
   // Hvor høyt ligger bakken her, i meter? Alltid 0 innendørs. Vann og hull regnes ikke med, se depthAt.
   // En spøkelsesbakke ser ut som en bakke, men man går rett gjennom den.
   groundAt(x, z) {
+    if (!this.hills.length) return 0;
     let high = 0;
     for (const b of this.hills) {
       if (b.ghost) continue;
@@ -111,10 +113,27 @@ export class Bane {
 
   outdoorsAt(x, y) { return this.floorAt(x, y) === GRASS; }
 
-  // Hvor høyt er det til taket her? Ute er det ikke noe tak.
+  // Bare husene har tak. Ellers er det mørkt oppover, og romvesenene ser ned.
+  roofAt(x, y) { return this.floorAt(x, y) === HOUSE; }
+
+  // Hvor høyt er det til taket her?
   ceilingAt(x, z) {
-    return this.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? Infinity : this.groundAt(x, z) + HEIGHT;
+    return this.roofAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? this.groundAt(x, z) + HEIGHT : Infinity;
   }
+
+  // Så høyt kan hodet komme. Ellers kunne man klatret opp langs veggene og ut av rommet.
+  headroomAt(x, z) { return this.groundAt(x, z) + (this.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? 6 : HEIGHT); }
+
+  // Regner ut kantene og portalene én gang. Kalles når man går inn i rommet, og må slippes før kartet tegnes på igjen.
+  freeze() {
+    this.fast = null;
+    const fast = { edges: [new Uint8Array(EDGES * EDGES), new Uint8Array(EDGES * EDGES)], portals: new Uint8Array(SIZE * SIZE) };
+    for (let y = 0; y < EDGES; y++) for (let x = 0; x < EDGES; x++) for (const v of [0, 1]) fast.edges[v][edgeIndex(x, y)] = this.edge(Boolean(v), x, y);
+    for (const t of this.things) if (t.type === 'portal') fast.portals[cellIndex(t.x, t.y)] = 1;
+    this.fast = fast;
+  }
+
+  thaw() { this.fast = null; }
 
   // Rutene i den trygge basen: tre ganger tre rundt bordet.
   baseCells() {
@@ -129,7 +148,9 @@ export class Bane {
 
   // Ruter monstrene holder seg unna: hull, portaler og basen mens kraftfeltet er på. I dypt vann svømmer de.
   blocked(x, y) {
-    return this.holeAt(x, y) || this.sheltered(x, y) || this.things.some((t) => t.type === 'portal' && t.x === x && t.y === y);
+    if (this.holeAt(x, y) || this.sheltered(x, y)) return true;
+    if (this.fast) return x >= 0 && y >= 0 && x < SIZE && y < SIZE && this.fast.portals[cellIndex(x, y)] === 1;
+    return this.things.some((t) => t.type === 'portal' && t.x === x && t.y === y);
   }
 
   cornerAt(x, y) {
@@ -156,6 +177,7 @@ export class Bane {
 
   // Hva står på streken? 0 er åpent, 1 vegg, 2 hemmelig vegg, 3 enden av rommet.
   edge(vertical, x, y) {
+    if (this.fast) return x >= 0 && y >= 0 && x < EDGES && y < EDGES ? this.fast.edges[vertical ? 1 : 0][edgeIndex(x, y)] : 0;
     const a = this.openAt(x, y, vertical ? 'west' : 'north');
     const b = vertical ? this.openAt(x - 1, y, 'east') : this.openAt(x, y - 1, 'south');
     // Lukket på begge sider er også en vegg, for eksempel to skrå hjørner rygg mot rygg.

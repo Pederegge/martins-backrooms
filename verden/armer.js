@@ -30,7 +30,7 @@ export function groundOf(bane, x, z) {
   return (bane.groundAt?.(x, z) ?? 0) - bane.depthAt(Math.floor(x / CELL), Math.floor(z / CELL));
 }
 
-export const ceilingOf = (bane, x, z) => bane.ceilingAt?.(x, z) ?? HEIGHT;
+const ceilingOf = (bane, x, z) => bane.ceilingAt?.(x, z) ?? HEIGHT;
 
 // Er det vegg her? Svarer med retningen inn i den, eller null. De hemmelige veggene kan du gå gjennom.
 export function wallAt(bane, x, z) {

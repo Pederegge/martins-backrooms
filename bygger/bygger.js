@@ -44,7 +44,7 @@ const TOOLS = [
   { id: 'musikk', name: 'Musikk', thing: { music: 'radio' }, hint: 'Klikk der musikken skal komme fra. Den blir høyere når du går nærmere.' },
   { id: 'portal', name: 'Portal', thing: { colour: 'lilla', turn: 0 }, hint: 'Sett ut to portaler med samme farge. Går du inn i den ene, kommer du ut av den andre.' },
   { id: 'monster', name: 'Monster', thing: {}, hint: 'Et sted der monsteret kan dukke opp. Sett ut flere, så vet du aldri hvor det er. Uten noen er rommet uten monster.' },
-  { id: 'oyne', name: 'Øyne', thing: {}, hint: 'Et hull i taket der det ligger øyne som følger med på deg.' },
+  { id: 'oyne', name: 'Øyne', thing: {}, hint: 'Enda et kjempestort romvesen som kikker ned på deg.' },
   { id: 'base', name: 'Base', thing: {}, hint: 'Den trygge basen med kraftfelt og bordet der nøkkelen settes sammen. Du trenger bare én.' },
   { id: 'bit', name: 'Nøkkelbit', thing: {}, hint: 'En bit av nøkkelen. Når alle bitene er satt sammen i basen, åpner den låste portalen seg.' },
   { id: 'evne', name: 'Evne', thing: {}, hint: 'Noe som gir deg en evne. Legg den gjerne i et hemmelig rom.' },

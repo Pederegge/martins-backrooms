@@ -159,7 +159,6 @@ def boards(name, colour):
 
 panels('romskip-vegg', [74, 88, 90], [0.27], 3, 2, 1)
 panels('romskip-gulv', [58, 66, 70], [], 4, 4, 0.4)
-panels('romskip-tak', [44, 52, 56], [], 2, 4, 1.4)
 grass('gress')
 siding('hus-utside', [150, 146, 128])
 boards('hus-inne', [128, 98, 72])

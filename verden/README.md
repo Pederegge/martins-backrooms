@@ -10,7 +10,7 @@ Viktige filer i `verden/`:
 - `verden.js` og `flater.js`: bygger rommet og bestemmer hvordan vegger, vann, ild og tåke ser ut.
 - `lyd.js`: musikk og lyder, med retning og demping bak vegger.
 - `spill.js`: kollisjon, styrespaker, portaler og lyset (B, Y eller L), som også er pause.
-- `armer.js`: å dra seg fram med hendene i VR.
+- `armer.js`: å gå med hendene i VR. Hendene er alltid der armene peker, men stopper foran vegger. Tallene øverst bestemmer hvor lett det er.
 - `rom/martins-kart.json`: kartet Martin tegnet på ark, gjort om til ruter. I rombyggeren ligger det under «Mine rom».
 - `oppstart.js` og `nyeste.js`: sørger for at samme lenke alltid gir siste utgave. GitHub lar ellers nettleseren bruke lagrede filer i ti minutter.
 - `overfor.js`: sender rommet til brillene med en kode på fire tall, via PeerJS.
@@ -34,7 +34,8 @@ Rekkefølgen er Martins kart, romskipet, bum-kartet, romskipet igjen og nødpode
 
 - `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og fem minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
 - `flukt.js`: turen hjem i nødpoden.
-- `ute.js`: gress, bakker, hus, gjerde og øyne i himmelen på kart med `outdoors`.
+- `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
+- `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
 - `partitur.js`: musikken. Den skifter tema etter kartet og blir mer intens når et monster er nær eller tiden er knapp.
 - `verktoy/kart.mjs`: lager romskipet og bum-kartet, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.
 
