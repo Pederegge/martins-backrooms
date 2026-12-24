@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { CELL, LOBBY, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
-import { Arms, stopAt, stretch } from './armer.js';
+import { AFLOAT, Arms, groundOf, nose, stopAt, stretch } from './armer.js';
+import { Water } from './vann.js';
 import { Quest } from './oppdrag.js';
 
 const WALK = 2.0;             // meter i sekundet
@@ -13,7 +14,8 @@ const CREEP = 1.8;            // farten med styrespaken i VR. Det er fortere å 
 const PALM = 0.07;            // håndflaten er litt foran kontrolleren
 const BODY = 0.28;            // så nær en vegg man kommer
 const TURN = Math.PI / 6;     // hvor mye man snur seg per dytt på høyre styrespak
-const AFLOAT = 0.22;          // så høyt over gulvkanten er øynene når man svømmer
+const BED = 0.35;             // så nær bunnen kommer øynene når man dykker
+const LID = 0.4;              // og så langt under flaten må de være der det er lokk over vannet
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // opp, høyre, ned og venstre på kartet
 const CALM = 400;              // millisekunder mellom hvert lysskifte, så knappene ikke kan lage blinking
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
@@ -73,6 +75,8 @@ export class Game {
     this.body.add(this.camera);
     Object.assign(this, makeVeil());
     Object.assign(this, makeNote());
+    this.water = new Water(this.scene);
+
     this.camera.add(this.veil, this.words, this.note);
     this.quest = null; // oppdraget følger med fra kart til kart
     this.trip = null; // på vei gjennom en portal eller ned i et hull
@@ -201,6 +205,7 @@ export class Game {
     this.place(start);
     this.setAsleep(false);
     this.setLight(false);
+    this.water.reset();
     this.running = true;
     this.cold = true;
     this.resize();
@@ -212,9 +217,12 @@ export class Game {
   baseAt(x, z) {
     const water = this.bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL));
     const eyes = this.standing ?? EYES;
-    if (water === 2) return AFLOAT - eyes;
+    if (water > 1) return (this.bane.groundAt?.(x, z) ?? 0) + AFLOAT - eyes;
     return (this.bane.groundAt?.(x, z) ?? 0) - (water ? POOL : 0) + EYES - eyes;
   }
+
+  // Er øynene under vannflaten?
+  get under() { return this.water.under; }
 
   footing(x, y) { return this.baseAt((x + 0.5) * CELL, (y + 0.5) * CELL); }
 
@@ -395,6 +403,7 @@ export class Game {
     this.fadeNote(delta);
     if (!this.running) return;
     this.world.update(now / 1000, delta, this.head);
+    this.water.tint(this);
     if (this.cold) this.warm();
     this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low });
     if (!this.trip) this.quest.lobby?.mirror?.reflect(this);
@@ -652,10 +661,22 @@ export class Game {
     const still = this.light || this.trip || this.stuck;
     const heading = Math.atan2(-this.forward.x, -this.forward.z);
     const wading = this.bane.waterAt(Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL));
-    const swimming = wading === 2;
-    const speed = (this.inVR ? CREEP : fast ? RUN : WALK) * (swimming ? 0.45 : wading ? 0.6 : 1) * this.arms.boost * delta;
+    const swimming = wading > 1;
+    const surface = this.bane.groundAt?.(this.head.x, this.head.z) ?? 0;
+    const speed = (this.inVR ? CREEP : fast ? RUN : WALK) * (swimming ? 0.7 : wading ? 0.6 : 1) * this.arms.boost * delta;
     let dx = still ? 0 : (move.x * Math.cos(heading) + move.y * Math.sin(heading)) * speed;
     let dz = still ? 0 : (move.y * Math.cos(heading) - move.x * Math.sin(heading)) * speed;
+
+    if (swimming && !still) {
+      // Med styrespaken og tastene svømmer du også dit du ser. På skjerm dukker du med C og stiger med V.
+      const way = nose(this.forward, this.head.y > surface - 0.1, new THREE.Vector3());
+      const level = Math.hypot(way.x, way.z);
+      const climb = this.inVR ? 0 : this.keys.has('KeyV') - this.keys.has('KeyC');
+      dx *= level;
+      dz *= level;
+      this.low -= way.y * move.y * speed;
+      this.low += (climb * 1.2 + (this.inVR || climb || (move.y && way.y) ? 0 : 0.3)) * delta;
+    }
 
     this.held = this.readHands();
     if (still) this.arms.letGo();
@@ -664,7 +685,8 @@ export class Game {
       for (const [side, h] of Object.entries(this.held)) palms[side] = h.position.clone().addScaledVector(h.direction, PALM);
       const pull = this.arms.update(delta, this.bane, {
         palms, eyes: this.camera.position, matrix: this.body.matrixWorld, turn: this.body.rotation.y, head: this.head,
-        look: this.forward, swimming, grounded: this.low <= this.baseAt(this.head.x, this.head.z) + 0.04,
+        look: this.forward, low: this.low, standing: this.standing, surface: swimming ? surface : null, busy: move.lengthSq() > 0,
+        grounded: !swimming && this.low <= this.baseAt(this.head.x, this.head.z) + 0.04,
       });
       this.buzz();
       dx += pull.x;
@@ -682,18 +704,22 @@ export class Game {
     this.body.position.y = this.low;
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
-    if (!still) this.lookForTrips(fixed.x, fixed.z);
+    if (!still) {
+      this.water.feel(delta, this);
+      this.lookForTrips(fixed.x, fixed.z);
+    }
   }
 
   // Holder kroppen over bakken og under taket.
   settle(delta, at, swimming) {
     const bottom = this.baseAt(at.x, at.z);
-    const slow = Math.min(1, delta * (swimming ? 3.5 : 12));
+    const slow = Math.min(1, delta * 12);
     if (!this.inVR) {
-      this.low += (bottom - this.low) * Math.min(1, delta * (swimming ? 3.5 : 7));
+      if (swimming) this.float(delta, at, bottom);
+      else this.low += (bottom - this.low) * Math.min(1, delta * 7);
       // På skjerm dukker du med C og hopper med V. I brillene gjør du det selv.
       this.hop = this.keys.has('KeyV') && !this.hop ? 0.75 : Math.max(0, (this.hop ?? 0) - delta);
-      const goal = EYES + (this.hop ? 0.5 * Math.sin((this.hop / 0.75) * Math.PI) : this.keys.has('KeyC') ? -0.35 : 0);
+      const goal = EYES + (swimming ? 0 : this.hop ? 0.5 * Math.sin((this.hop / 0.75) * Math.PI) : this.keys.has('KeyC') ? -0.35 : 0);
       this.camera.position.y += (goal - this.camera.position.y) * Math.min(1, delta * 14);
       return;
     }
@@ -701,7 +727,7 @@ export class Game {
     const off = this.camera.position.y - this.standing;
     this.sinking = Math.abs(off) > 0.3 ? this.sinking + delta : 0;
     if (this.sinking > 1.5) this.standing = Math.max(0.3, this.standing + Math.sign(off) * Math.min(Math.abs(off), delta * 0.4));
-    if (swimming) this.low += (bottom - this.low) * slow;
+    if (swimming) this.float(delta, at, bottom);
     else if (this.low <= bottom) {
       this.low += (bottom - this.low) * slow;
       this.arms.rest();
@@ -713,10 +739,32 @@ export class Game {
     }
   }
 
+  // Holder deg mellom bunnen og vannflaten. top er høyden der du flyter.
+  float(delta, at, top) {
+    const { velocity } = this.arms;
+    const eyes = this.camera.position.y;
+    const cell = [Math.floor(at.x / CELL), Math.floor(at.z / CELL)];
+    const lid = this.bane.airAt && !this.bane.airAt(...cell);
+    const high = lid ? (this.bane.groundAt?.(at.x, at.z) ?? 0) - LID - eyes : top;
+    if (this.low > high && !this.arms.propped) {
+      if (!this.inVR || lid) this.low += (high - this.low) * Math.min(1, delta * 5);
+      else if (velocity.y >= 0) this.low = high;
+      velocity.y = Math.min(0, velocity.y);
+    }
+    const bed = groundOf(this.bane, at.x, at.z) + BED - eyes;
+    if (this.low < bed) {
+      this.low = bed;
+      velocity.y = Math.max(0, velocity.y);
+    }
+  }
+
   // Dytter deg ut av vegger. Hemmelige vegger slipper deg gjennom.
   collide(x, z) {
     const cx = Math.floor(x / CELL);
     const cz = Math.floor(z / CELL);
+    // Under vann er bassengkanten en vegg. Den kommer litt gradvis, så du ikke rykker til når du dukker inntil den.
+    const sides = this.under ? BODY * Math.min(1, this.water.time * 2) : 0;
+    const step = (i, j) => groundOf(this.bane, (i + 0.5) * CELL, (j + 0.5) * CELL) > this.head.y - 0.3;
     const push = (ax, az, bx, bz, reach) => {
       const lx = bx - ax;
       const lz = bz - az;
@@ -740,6 +788,9 @@ export class Game {
           const h = this.bane.edge(false, i, j);
           if (v === 1 || v === 3) push(i * CELL, j * CELL, i * CELL, (j + 1) * CELL, BODY + (v === 1 ? 0.1 : 0));
           if (h === 1 || h === 3) push(i * CELL, j * CELL, (i + 1) * CELL, j * CELL, BODY + (h === 1 ? 0.1 : 0));
+          if (!sides) continue;
+          if (!v && step(i, j) !== step(i - 1, j)) push(i * CELL, j * CELL, i * CELL, (j + 1) * CELL, sides);
+          if (!h && step(i, j) !== step(i, j - 1)) push(i * CELL, j * CELL, (i + 1) * CELL, j * CELL, sides);
         }
       }
       for (const t of this.bane.things) {
