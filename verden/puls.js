@@ -5,7 +5,7 @@ const TAKES = { lub: 8, dub: 6, bom: 2, tom: 4, 'bass-a': 4, 'bass-c': 3, 'bass-
 const PAD = 0.2;
 // Faren har fire trinn: hvile, uro, fare og jakt. Tempoet er fast på hvert trinn og skifter på taktstreken, så takten aldri vakler.
 // Et trinn begynner når faren går over up, og slutter når den faller under down.
-export const STEPS = [{ tempo: 77 }, { tempo: 84, up: 0.18, down: 0.12 }, { tempo: 94, up: 0.5, down: 0.42 }, { tempo: 108, up: 0.8, down: 0.68 }];
+export const STEPS = [{ tempo: 77 }, { tempo: 84, up: 0.2, down: 0.17 }, { tempo: 94, up: 0.5, down: 0.42 }, { tempo: 108, up: 0.8, down: 0.68 }];
 const HUNT = 3;
 const LOUD = [0.55, 0.52, 0.45, 0.62]; // litt tilbakeholdt før jakten, så den slår til når den kommer
 // Basslinjen: fire takter i sekstendeler. Hver tone har [sted, tone, lengde, styrke].
