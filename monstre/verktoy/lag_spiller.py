@@ -1,8 +1,9 @@
 """Bygger den blå spilleren til Martin etter tegningene hans, forside og bakside.
 
 Han er en apekatt. Fargene, den grå magen, ørene og halen er fra tegningen. Snuten, pannen, skuldrene og
-hendene er bygget som på en ekte sjimpanse. Romvesenene har tatt beina hans, så han har to stumper
-med metall på og lange armer han drar seg fram med. Til slutt settes han ned på gulvet.
+hendene er bygget som på en ekte sjimpanse. I starten av spillet har han bein og sitter på huk. Så tar
+romvesenene dem, og da har han to stubber med bandasje rundt. Beina og stubbene er hver sin del, som heter
+Bein og Stubber, og spillet viser bare den ene. Til slutt settes han ned på gulvet.
 Kjør: python lag_spiller.py <spiller.blend>
 """
 import os
@@ -28,6 +29,7 @@ THICK = {}
 for side, m in (('L', 1), ('R', -1)):
     LIMBS['Arm', side] = [(m * 0.172, 0.005, 0.940), (m * 0.275, 0.01, 0.700), (m * 0.360, -0.01, 0.440)]
     THICK['Arm', side] = (0.064, 0.056, 0.034)
+LEGS = {side: [(m * 0.078, 0.0, 0.565), (m * 0.150, -0.185, 0.590), (m * 0.140, -0.030, 0.478)] for side, m in (('L', 1), ('R', -1))}
 TAIL = [(0, 0.13, 0.55), (0.07, 0.27, 0.50), (0.16, 0.33, 0.66), (0.20, 0.36, 0.82), (0.28, 0.38, 0.97)]
 NAMES = {'Arm': ('Overarm', 'Underarm', 'Hånd')}
 
@@ -67,13 +69,108 @@ def skin(p):
     return out
 
 
-def stumps(p):
-    return np.minimum(*(tube(p, [(m * 0.078, 0, 0.56), (m * 0.084, -0.005, 0.505)], (0.072, 0.062)) for m in (-1, 1)))
+STUBS = {side: [(m * 0.074, 0.02, 0.565), (m * 0.092, -0.085, 0.522), (m * 0.098, -0.150, 0.506)] for side, m in (('L', 1), ('R', -1))}
 
 
-def cap(p):
-    """Så mye av stumpen er dekket av metall, 0 til 1."""
-    return smooth(0.516, 0.510, p[:, 2]) * (np.abs(p[:, 0]) < 0.2) * (np.abs(p[:, 1]) < 0.12)
+def stub(p, side):
+    return tube(p, STUBS[side], (0.074, 0.066, 0.056))
+
+
+def wrap(p):
+    """Bandasjen: hvor langt ut på stubben (0 til 1), og hvor man er på tvers av hver runde (0 til 1)."""
+    long = np.zeros(len(p), np.float32)
+    turn = np.zeros(len(p), np.float32)
+    for side in 'LR':
+        a, b = (np.array(q) for q in (STUBS[side][0], STUBS[side][2]))
+        way = (b - a) / np.linalg.norm(b - a)
+        t = (p - a) @ way / np.linalg.norm(b - a)
+        around = np.arctan2(p[:, 0] - a[0] - t * (b - a)[0], p[:, 2] - a[2] - t * (b - a)[2]) / (2 * pi)
+        # Rundene ligger litt på skrå og litt ulikt, slik de blir når noen har dårlig tid.
+        lap = (t * 7.5 + around + 0.35 * np.sin(around * 2 * pi + 1) + 0.25 * (noise(p, 14, 2) - 0.5)) % 1
+        mine = (p[:, 0] > 0) == (side == 'L')
+        long, turn = np.where(mine, t, long), np.where(mine, lap, turn)
+    return long, turn
+
+
+def stubs_shape(p):
+    d = np.minimum(stub(p, 'L'), stub(p, 'R'))
+    long, turn = wrap(p)
+    on = smooth(0.30, 0.34, long + 0.05 * (noise(p, 30, 2) - 0.5))
+    cloth = 0.004 + 0.0045 * smooth(0.0, 0.85, turn) - 0.004 * smooth(0.9, 1.0, turn) + 0.002 * (noise(p, 160, 2) - 0.5)
+    tufts = 0.014 * (noise(p, (44, 44, 20), 3) - 0.5)
+    d = d - cloth * on + tufts * (1 - on)
+    # En løs ende som henger ned.
+    return np.minimum(d, tube(p, [(0.140, -0.075, 0.540), (0.163, -0.085, 0.500), (0.160, -0.100, 0.462)], (0.006, 0.005, 0.004)))
+
+
+def stubs_colour(p, n, open_):
+    long, turn = wrap(p)
+    on = smooth(0.30, 0.33, long + 0.05 * (noise(p, 30, 2) - 0.5))
+    weave = 0.5 + 0.5 * noise(p, (320, 320, 320), 2)
+    cloth = f.mix(vec(0.52, 0.48, 0.40), vec(0.80, 0.77, 0.69), 0.6 * noise(p, 24, 3) + 0.4 * weave)
+    cloth = f.mix(cloth, vec(0.22, 0.19, 0.15), 0.75 * smooth(0.90, 1.0, turn) + 0.45 * smooth(0.08, 0.0, turn))
+    stain = smooth(0.86, 1.22, long + 0.9 * (noise(p, 17, 3) - 0.5))
+    cloth = f.mix(cloth, f.mix(vec(0.20, 0.035, 0.022), vec(0.34, 0.10, 0.06), noise(p, 50, 2)), 0.62 * stain)
+    c = f.mix(fur(p, *BLUE), cloth, np.maximum(on, (p[:, 0] > 0.15) * 1.0))
+    return c * (open_ ** 0.7 * (0.82 + 0.18 * n[:, 2]))[:, None]
+
+
+# --- Beina han har i starten ---
+
+def toes(side):
+    """Fire lange tær framover, og en stortå som spriker innover og kan gripe."""
+    m = 1 if side == 'L' else -1
+    x, y, _ = LEGS[side][2]
+    out = [[(x + m * dx, y - 0.085, 0.462), (x + m * dx * 1.35, y - 0.085 - 0.034 * long, 0.462), (x + m * dx * 1.5, y - 0.085 - 0.070 * long, 0.451)]
+           for dx, long in ((-0.022, 1.0), (-0.004, 1.05), (0.014, 0.95), (0.031, 0.80))]
+    out.append([(x - m * 0.022, y - 0.030, 0.460), (x - m * 0.055, y - 0.060, 0.460), (x - m * 0.066, y - 0.092, 0.452)])
+    return out
+
+
+def foot(p, side):
+    x, y, _ = LEGS[side][2]
+    d = join(ball(p, (x, y + 0.012, 0.468), (0.030, 0.036, 0.028)), ball(p, (x, y - 0.045, 0.466), (0.038, 0.062, 0.024)), 0.02)
+    for line in toes(side):
+        d = join(d, tube(p, line, (0.0135, 0.0125, 0.0095)), 0.006)
+    return d
+
+
+def leg(p, side):
+    a, b, c = (np.array(q) for q in LEGS[side])
+    d = tube(p, LEGS[side], (0.080, 0.050, 0.029))
+    d = join(d, tube(p, [a, a * 0.45 + b * 0.55], (0.082, 0.060)), 0.03)                       # låret
+    d = join(d, tube(p, [b * 0.75 + c * 0.25 + (0, 0, -0.012), b * 0.4 + c * 0.6], (0.043, 0.030)), 0.02)  # leggen
+    return join(d, foot(p, side), 0.018)
+
+
+def sole(p):
+    """1 der huden er bar: på føttene."""
+    return smooth(0.488, 0.474, p[:, 2] + 0.016 * (noise(p, 60, 2) - 0.5)) * (p[:, 1] < 0.02)
+
+
+def legs_shape(p):
+    d = np.minimum(leg(p, 'L'), leg(p, 'R'))
+    bare = sole(p)
+    return np.maximum(d + 0.014 * (noise(p, (44, 44, 18), 3) - 0.5) * (1 - bare) + 0.003 * (noise(p, (60, 200, 60), 2) - 0.5) * bare, 0.441 - p[:, 2])
+
+
+def legs_colour(p, n, open_):
+    c = f.mix(fur(p, *BLUE, (60, 24, 24)), hide(p), sole(p))
+    return c * (open_ ** 0.6 * (0.86 + 0.14 * n[:, 2]))[:, None]
+
+
+def legs_weights(p):
+    out = {}
+    for side in 'LR':
+        mine = (p[:, 0] > 0) == (side == 'L')
+        t = f.along(p, LEGS[side])
+        t = np.where((p[:, 2] < 0.492) & (leg(p, side) > foot(p, side) - 0.002), 2, t)
+        knee = smooth(0.80, 1.20, t)
+        ankle = smooth(1.80, 2.0, t)
+        out[f'Lår.{side}'] = mine * (1 - knee)
+        out[f'Legg.{side}'] = mine * knee * (1 - ankle)
+        out[f'Fot.{side}'] = mine * ankle
+    return out
 
 
 def limb(p, kind, side):
@@ -96,13 +193,12 @@ def tail(p):
 
 def body_shape(p):
     d = join(trunk(p), tail(p), 0.03)
-    d = join(d, stumps(p), 0.03)
     for (kind, side) in LIMBS:
         d = join(d, limb(p, kind, side), 0.035)
     bare = skin(p)
     tufts = 0.016 * (noise(p, (44, 44, 13), 3) - 0.5) * (1 - bare)
     wrinkles = 0.0035 * (noise(p, (60, 60, 230), 2) - 0.5) * bare
-    return d + (tufts + wrinkles) * (1 - cap(p)) - 0.006 * cap(p)
+    return d + tufts + wrinkles
 
 
 def ear(p, m):
@@ -175,11 +271,6 @@ def body_colour(p, n, open_):
     c = fur(p, *BLUE)
     c = f.mix(c, fur(p, *GREY), panel(p) * (trunk(p) < 0.02))
     c = f.mix(c, hide(p), skin(p))
-    # Metallet romvesenene har satt på, med en ring som lyser svakt grønt.
-    worn = noise(p, 60, 3)
-    metal = f.mix(vec(0.20, 0.22, 0.23), vec(0.46, 0.48, 0.48), worn)
-    c = f.mix(c, metal, cap(p))
-    c = f.mix(c, vec(0.30, 0.95, 0.55), smooth(0.0045, 0.002, np.abs(p[:, 2] - 0.492)) * cap(p))
     return c * (open_ ** 0.6 * (0.86 + 0.14 * n[:, 2]))[:, None]
 
 
@@ -328,6 +419,10 @@ def skeleton():
         bone(f'{n1}.{side}', a, b, 'Bryst' if kind == 'Arm' else 'Hofte')
         bone(f'{n2}.{side}', b, c, f'{n1}.{side}')
         bone(f'{n3}.{side}', c, (c[0] + m * 0.03, c[1], c[2] - 0.1) if kind == 'Arm' else (c[0], c[1] - 0.13, 0.03), f'{n2}.{side}')
+    for side, (a, b, c) in LEGS.items():
+        bone(f'Lår.{side}', a, b, 'Hofte')
+        bone(f'Legg.{side}', b, c, f'Lår.{side}')
+        bone(f'Fot.{side}', c, (c[0], c[1] - 0.11, 0.455), f'Legg.{side}')
     bpy.ops.object.mode_set(mode='OBJECT')
     for b in rig.pose.bones:
         b.rotation_mode = 'QUATERNION'
@@ -382,7 +477,8 @@ Farger: pelsen er bilder som heter Pels. Mal rett på figuren i fanen Texture Pa
 Form: klikk på kroppen og bruk fanen Sculpting.
 
 Hodet er en egen del, og spillet skjuler det for deg selv. Ellers ville du sett innsiden av det.
-Ikke gi nytt navn til knokler, bevegelser eller delene som heter Hodet. Figuren skal stå midt på gulvet og se mot -Y.
+Bein og Stubber er to deler som ligger oppå hverandre her. Spillet viser bare den ene. Skjul den andre med øyet til høyre.
+Ikke gi nytt navn til knokler, bevegelser eller delene som heter Hodet, Bein eller Stubber. Figuren skal stå midt på gulvet og se mot -Y.
 """
 
 
@@ -395,6 +491,15 @@ def main():
                                  lambda p: (panel(p) < 0.5) & (p[:, 2] > 0.09) & (skin(p) < 0.4) & ~((np.abs(p[:, 0]) > 0.29) & (p[:, 2] < 0.44)))
     f.bind(body, rig, body_weights(f.points_of(body.data)))
     f.bind(strands, rig, body_weights(roots))
+
+    legs, strands, roots = furry('Bein', legs_shape, legs_colour, (-0.27, -0.26, 0.42), (0.27, 0.10, 0.68), 0.005, 3200, 512, 1100, lambda p: (sole(p) < 0.3) & (p[:, 2] > 0.49))
+    f.bind(legs, rig, legs_weights(f.points_of(legs.data)))
+    f.bind(strands, rig, legs_weights(roots))
+    points, faces = f.surface(stubs_shape, (-0.20, -0.24, 0.42), (0.20, 0.12, 0.66), 0.0045)
+    stubs = f.make_mesh('Stubber', points, faces, 2600)
+    stubs.data.materials.append(f.material('Bandasje', image=f.picture('Bandasje', f.paint(stubs, 512, stubs_shape, stubs_colour)), rough=0.95))
+    p = f.points_of(stubs.data)
+    f.bind(stubs, rig, {'Lår.L': (p[:, 0] > 0) * 1.0, 'Lår.R': (p[:, 0] <= 0) * 1.0})
 
     def outside_face(p):
         return (face(p) < 0.3) & (np.hypot((np.abs(p[:, 0]) - 0.189) / 0.058, (p[:, 2] - 1.165) / 0.08) > 1)
