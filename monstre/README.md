@@ -3,8 +3,11 @@
 [Prøvesiden](https://pederegge.github.io/martins-backrooms/monstre/) viser det samme som hovedspillet i `verden/`, men der kan du trykke J for å se jumpscarene og K for å få en evne. Figurene er bygget etter tegninger.
 
 - `jeger.js`: hva et monster gjør. Fart, syn og hvor lenge det leter, står øverst i `CHOICES`.
-- `monster.js`: slagene av monstre, `vanlig`, `liten`, `stor`, `sag`, `kriger` og `kjempe`, og hva som skiller dem.
-- `kjemper.js`: de kjempestore romvesenene som griper etter deg der kartet har merket «romvesen».
+- `monster.js`: slagene av monstre, `vanlig`, `liten`, `stor`, `sag`, `kriger`, `kjempe`, `kryper`, `hornet` og `spytter`, og hva som skiller dem.
+- `flokk.js`: hvem som får angripe når de er mange, og varselet før et slag.
+- `skygger.js`: de enorme, mørke romvesenene over romskipet, der kartet har merket «romvesen».
+- `kjemper.js`: armen deres.
+- `operasjon.js`: scenen der beina tas.
 - `sverd.js` og `klinge.js`: strømsverdet, og hvordan det ser ut for hver oppgradering.
 - `blaster.js`: blasteren minibossen slipper.
 - `aal.js`: ålen i vannet. Størrelse, fart og hvor lenge den venter, står øverst i `EELS`.
@@ -31,7 +34,9 @@ Der det er dag, ligger de nede i bakken. Når det blir natt, graver de seg opp.
 
 Sverdet trekkes opp av vannet der kartet har merket «sverd», og blir kraftigere for hver del. På skjerm slår du med museknappen eller mellomrom.
 
-Romvesenet viser med rødt skinn hvor hånden kommer. Er skinnet høyt, dukker du. Er det lavt, hopper du. Kommer det rundt deg, flytter du deg. På skjerm dukker du med C og hopper med V. Sverdet slår hånden vekk, og etter tre slag holder romvesenet seg borte en stund. Tidene og avstandene står øverst i `kjemper.js`.
+Skyggene på romskipet slår hendene ned mot deg. En rød ring på gulvet viser hvor hånden kommer, i godt over et sekund. Gå ut av ringen, eller slå hånden vekk med sverdet. Tidene og avstandene står øverst i `skygger.js`.
+
+Hold inne avtrekkeren på blasteren i omtrent et sekund og slipp, så kommer det store skuddet. Panseret til `hornet` må slås av før det tar skade, og `spytter` holder avstand.
 
 ## Ålen og bamsene
 
@@ -68,7 +73,7 @@ python3.13 eksporter.py <mappe>/spiller.blend ../figurer/spiller.glb
 python3.13 lyder.py ../lyd
 ```
 
-`liten` kan byttes med `stor`, `kriger` eller `kjempe`. Alle slagene har samme skjelett og bevegelser.
+`liten` kan byttes med `stor`, `kriger`, `kjempe`, `kryper`, `hornet` eller `spytter`. Alle slagene har samme skjelett og bevegelser.
 
 `lag_monster.py`, `lag_monster2.py`, `lag_romvesen.py`, `lag_spiller.py`, `lag_aal.py` og `lag_bamse.py` bygger figurene fra bunnen av. Er en .blend-fil endret for hånd, skal bare `eksporter.py` kjøres, ellers forsvinner endringene.
 
