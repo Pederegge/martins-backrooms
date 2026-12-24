@@ -41,16 +41,9 @@ export class Monster {
     this.danger = danger;
     this.root = new THREE.Group();
     // Alle lages med en gang, så det ikke hakker når det blir et annet slag midt i kampen.
-    this.figures = Object.fromEntries(Object.entries(files).map(([name, file]) => {
-      const figure = new Figure(file, light, { own: true, wet: 1 });
-      figure.spot = this.root.position;
-      figure.uniforms.uTorch.value = TORCH;
-      // De som ikke vises, trenger ikke regnes ut.
-      const { updateMatrixWorld } = figure.root;
-      figure.root.updateMatrixWorld = function (force) { if (this.visible) updateMatrixWorld.call(this, force); };
-      this.root.add(figure.root);
-      return [name, figure];
-    }));
+    this.light = light;
+    this.figures = {};
+    for (const [name, file] of Object.entries(files)) this.learn(name, file);
     this.hunter = new Hunter(bane, { ...CHOICES, unmarked }, home);
     this.voice = new Voice(context, bane, sound);
     this.become(kind);
@@ -58,6 +51,20 @@ export class Monster {
     this.sunk = 0; // 1 er nede i bakken, 0 er oppe
     this.away = 0; // sekunder det holder seg nede etter at du har slått det
     this.time = Math.random() * 100;
+  }
+
+  // Ett slag til det kan bli.
+  learn(name, file) {
+    if (this.figures[name]) return;
+    const figure = new Figure(file, this.light, { own: true, wet: 1 });
+    figure.spot = this.root.position;
+    figure.uniforms.uTorch.value = TORCH;
+    // De som ikke vises, trenger ikke regnes ut.
+    const { updateMatrixWorld } = figure.root;
+    figure.root.updateMatrixWorld = function (force) { if (this.visible) updateMatrixWorld.call(this, force); };
+    figure.root.visible = false;
+    this.root.add(figure.root);
+    this.figures[name] = figure;
   }
 
   // Blir et annet slag monster.
