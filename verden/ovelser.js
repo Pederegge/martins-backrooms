@@ -12,7 +12,7 @@ const smooth = THREE.MathUtils.smoothstep;
 // Øvelsene i rekkefølge. x og z er stedet, og up er hvor høyt over det bananen henger.
 const LESSONS = [
   { show: 'walk', x: 31.4, z: 45, up: 0.75, vr: 'Hands on the ground.\nPull yourself forward!', screen: 'Walk with W A S D.\nGet the banana!' },
-  { show: 'push', x: 31, z: LOG, up: 1.95, vr: 'Push down with both hands\nto lift yourself up!', screen: 'Press V to jump!' },
+  { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Push down with both hands\nto lift yourself up!', screen: 'Press V to jump!' },
   { show: 'climb', x: STUMP.x, z: STUMP.z, up: STUMP.top + 0.6, vr: 'Grab the tree high up\nand pull down to climb!', screen: 'Walk to the tree stump.\nHold V to climb!' },
 ];
 
@@ -138,7 +138,7 @@ export class Lessons {
         const down = smooth(u, 0.1, 0.5) * (1 - smooth(u, 0.85, 1));
         const front = Math.sign(head.z - LOG) || 1;
         put(hand, side * 0.3, 0, 0, -0.5 * (1 - down), new THREE.Vector3(at.x, 0, LOG + 0.1 * front));
-        hand.position.y = 0.7 + 0.55 * (1 - down);
+        hand.position.y = 0.5 + 0.5 * (1 - down);
       } else {
         const u = (t * 0.55 + i * 0.5) % 1;
         const pull = u < 0.55 ? smooth(u, 0, 0.55) : 1 - smooth(u, 0.55, 1);

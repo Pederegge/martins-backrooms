@@ -21,7 +21,7 @@ export function jungleMap() {
   for (const [x, z, h, top, foot] of [[22, 46, 1.3, 1, 6], [41, 42, 1.6, 1.5, 6.5], [21, 33, 2.1, 2, 7], [42, 29, 1.9, 1, 7], [26, 24, 0.7, 1, 4.5], [37, 22, 1.1, 1, 5], [34.5, 50, 0.35, 0.4, 3], [27.5, 41, 0.4, 0.3, 3]]) bane.hills.push({ x, z, h, top, foot });
   bane.trunks = [STUMP];
   // Den veltede stokken: korte stolper tett i tett, så hendene får tak oppå den.
-  for (let x = 26.2; x < 36; x += 0.42) bane.trunks.push({ x, z: LOG + 0.05 * (x - MIDDLE), r: 0.36, top: 0.62, log: true });
+  for (let x = 26.2; x < 36; x += 0.42) bane.trunks.push({ x, z: LOG + 0.05 * (x - MIDDLE), r: 0.34, top: 0.42, log: true });
   // Trærne inne på plassen. De er for høye til å komme helt opp i.
   for (const [x, z, r] of [[25.4, 48.5, 0.6], [37.2, 46.4, 0.7], [24.2, 37.6, 0.75], [38.4, 35.2, 0.6], [25.9, 30.8, 0.65], [36.6, 27.6, 0.8], [30.0, 20.4, 0.7], [23.6, 22.6, 0.6], [40.5, 19.5, 0.7]]) bane.trunks.push({ x, z, r, top: TALL, tree: true });
   const ground = bane.groundAt.bind(bane);
@@ -360,14 +360,14 @@ export class Jungle {
 
   // Stokken over stien.
   log() {
-    const g = new THREE.CylinderGeometry(0.36, 0.4, 11, 14, 10).rotateZ(Math.PI / 2);
+    const g = new THREE.CylinderGeometry(0.32, 0.36, 11, 14, 10).rotateZ(Math.PI / 2);
     const m = this.add(new THREE.Mesh(g, make(this.uniforms, `void main() { vUv = uv; vSeed = 0.4; vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal; vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `void main() {
-      float a = atan(vP.y - 0.24, vP.z - 38.0) * 0.8;
+      float a = atan(vP.y - 0.1, vP.z - 38.0) * 0.8;
       float bark = texture2D(uNoise, vec2(a, vP.x * 0.1)).r, crack = texture2D(uNoise, vec2(a * 2.4, vP.x * 0.13)).g, fine = texture2D(uNoise, vec2(a * 3.0, vP.x)).b;
       vec3 c = mix(vec3(0.19, 0.13, 0.08), vec3(0.4, 0.3, 0.19), bark) * (0.4 + 0.9 * smoothstep(0.3, 0.6, crack)) * (0.6 + 0.7 * fine);
       c = mix(c, vec3(0.18, 0.3, 0.07) * (0.5 + fine), smoothstep(0.35, 0.8, vN.y * 0.6 + bark * 0.6));
       c = lit(c, vP, normalize(vN + 0.6 * vec3(0.0, bark - 0.5, crack - 0.5)), 0.0); ${DONE} }`)));
-    m.position.set(MIDDLE, 0.24, LOG);
+    m.position.set(MIDDLE, 0.1, LOG);
     m.rotation.y = -0.05;
   }
 }

@@ -68,11 +68,12 @@ export function trunkAt(bane, x, y, z, reach = REACH) {
   return bane.trunks.find((t) => y < t.top && Math.hypot(x - t.x, z - t.z) < t.r + NEAR + reach) ?? null;
 }
 
-// Stopper hånden mot barken. Svarer med stammen den møtte.
-function stopAtTrunk(bane, head, at) {
+// Stopper hånden mot barken. Svarer med stammen den møtte. over er stammen hånden alt ligger oppå, og der blir den når du presser.
+export function stopAtTrunk(bane, head, at, over = null) {
   let met = null;
   for (const t of bane.trunks ?? []) {
     const wide = t.r + NEAR;
+    if (over && (t === over || (t.log && over.log)) && Math.hypot(at.x - t.x, at.z - t.z) < wide) { at.y = Math.max(at.y, t.top + 0.02); continue; }
     const [hx, hz] = [head.x - t.x, head.z - t.z];
     const [dx, dz] = [at.x - head.x, at.z - head.z];
     const c = hx * hx + hz * hz - wide * wide;
@@ -160,7 +161,7 @@ export class Arms {
   }
 
   letGo() {
-    for (const h of Object.values(this.hands)) { h.touch = false; h.trunk = null; h.last = null; h.speed.set(0, 0, 0); }
+    for (const h of Object.values(this.hands)) { h.touch = false; h.trunk = h.over = null; h.last = null; h.speed.set(0, 0, 0); }
     this.velocity.set(0, 0, 0);
     this.touching = false;
     this.propped = false;
@@ -209,9 +210,10 @@ export class Arms {
       const at = long.applyMatrix4(matrix);
       const { y } = at;
       const wall = stopAt(bane, head, at);
-      const met = stopAtTrunk(bane, head, at);
+      const met = stopAtTrunk(bane, head, at, hand.over);
       const trunk = met ?? trunkAt(bane, at.x, at.y, at.z, hand.trunk ? LOOSE : REACH);
       if (trunk) {
+        hand.over = null;
         if (!hand.trunk) { hand.held = 0; this.hit = Math.max(this.hit, 0.3 + Math.min(0.7, hand.speed.length() / 7)); }
         hand.trunk = trunk;
         hand.held += delta;
@@ -223,7 +225,8 @@ export class Arms {
       }
       hand.trunk = null;
       // Toppen av en stamme er som gulv for hendene.
-      const stump = bane.trunks?.find((t) => y > t.top - 0.3 && Math.hypot(at.x - t.x, at.z - t.z) < t.r + NEAR);
+      const stump = bane.trunks?.find((t) => (y > t.top - 0.3 || t === hand.over || (t.log && hand.over?.log)) && Math.hypot(at.x - t.x, at.z - t.z) < t.r + NEAR) ?? null;
+      hand.over = stump;
       const ground = stump ? Math.max(stump.top, groundOf(bane, at.x, at.z)) : groundOf(bane, at.x, at.z);
       const wet = swimming && y < surface && y > ground;
       hand.dip = wet && !hand.wet ? hand.speed.length() : 0; // så fort hånden gikk ned i vannet, til plasket

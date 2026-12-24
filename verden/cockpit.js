@@ -328,7 +328,10 @@ export class Cockpit {
       const gaps = list.map((c) => ray.distanceToPoint(at(c)));
       const best = gaps.indexOf(Math.min(...gaps));
       if (gaps[best] < 0.11) aimed = list[best];
+      // Spaken flytter seg når du skyver den. Har du først tatt i den, holder du den til du slipper knappen.
+      if (this.gripped === wanted && wanted?.kind === 'lever') aimed = wanted;
     }
+    this.gripped = aimed;
     for (const c of list) {
       const spot = at(c);
       let turned = false;

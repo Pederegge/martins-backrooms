@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CELL, LAMP_COLOURS, LOBBY, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
-import { AFLOAT, Arms, groundOf, nose, stopAt, stretch, trunkAt } from './armer.js';
+import { AFLOAT, Arms, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
 import { Water } from './vann.js';
 import { Quest } from './oppdrag.js';
 import { Passage } from './portaler.js';
@@ -384,7 +384,10 @@ export class Game {
       const direction = h.direction.clone().transformDirection(this.body.matrixWorld);
       const palm = h.position.clone().addScaledVector(h.direction, PALM);
       const position = stretch(palm, this.camera.position).applyMatrix4(this.body.matrixWorld);
-      if (this.trip?.kind !== 'slutt' || this.trip.free) stopAt(this.bane, this.head, position); // nødpoden er utenfor kartet
+      if (this.trip?.kind !== 'slutt' || this.trip.free) { // nødpoden er utenfor kartet
+        stopAt(this.bane, this.head, position);
+        stopAtTrunk(this.bane, this.head, position, this.arms.hands[side].over);
+      }
       position.addScaledVector(direction, -PALM);
       out[side] = { position, direction, up: h.up?.clone().transformDirection(this.body.matrixWorld) };
     }
