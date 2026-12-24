@@ -139,7 +139,7 @@ export class HuntGame extends Game {
     const kindOf = (t, i) => t.kind ?? cast[i % cast.length];
     const fighting = far || danger >= 0.5 || bane.things.some((t) => t.type === 'sverd');
     // Bare figurene som trengs på dette kartet, blir hentet.
-    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(bane.key === 'arena' ? CASTING : fighting ? ['kriger', 'kjempe', 'sag', 'hornet'] : [])])].filter((k) => FIGURES[k]);
+    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(['arena', 'gladiator'].includes(bane.key) ? CASTING : fighting ? ['kriger', 'kjempe', 'sag', 'hornet'] : [])])].filter((k) => FIGURES[k]);
     const eel = Eel.kindFor(bane);
     const bears = Bears.livesOn(bane);
     const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([PLAYER, ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL, bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));

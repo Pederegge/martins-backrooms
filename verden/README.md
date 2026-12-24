@@ -33,7 +33,8 @@ Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to
 
 Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og nødpoden.
 
-- `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og fem minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
+- `lett.js`: hvor lett spillet er. Tid, liv, luft, antall monstre, vakter og håndtak, og hvor rolig monsteret på den første banen er.
+- `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og åtte minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
 - `flukt.js`: turen hjem. Nøkkelen, to spaker og fire knapper starter poden mens et romvesen slår på ruta, så kommer hangaren, galaksen, hyperfart, jorda og rulleteksten. Teksten og tidene står øverst i fila. `cockpit.js` er selve cockpiten.
 - `metall.js`: slitt metall med lys, brukt av cockpiten, nødpoden og UFO-en. Formene ligger i `modeller/` og bildene i `bilder/`, og alt lages med `verktoy/skip.py` (Blender, tar noen minutter). Med `--rask` får du en grov prøve.
 - `teknikk.js`: maskinene og skjermene i samme stil: konsollen på tribunen, nøkkelstasjonen, nøkkelen, strømkjernen, klokka på hånden, kontrollrommet og møblene i lobbyen. Lages med `verktoy/teknikk.py`. `blank`, `write` og `cells` tegner skjermene, så alle ser like ut.
@@ -43,6 +44,7 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og
 - `hav.js`: undervannsbanen med luft og perler.
 - `portaler.js`: portalene og tunnelen mellom dem.
 - `kamp.js`: bølgene i arenaen. Hvor mange fiender og hva slags står øverst i fila.
+- `gladiator.js`: Gladiator, der man bare er i arenaen og overlever så lenge man kan. Bølgene, premiene og livene står øverst i fila. Man kommer dit fra portalen i lobbyen eller knappen på forsiden, og rekorden lagres bare i nettleseren.
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.
 - `skip.js`: ribbene, tankene og hologrammene i romskipet, og nødpoden slik den ser ut utenfra.
 - `lobby.js`: lobbyen der du våkner, etter tegningen til Martin: bordet med øksene, speilet, benken og det låste skapet. Bak speilet er en hemmelig gang med kontrollpult, monstertavle, bann-hammer og spillerliste. Hammeren og lista gjør ingenting før flere kan spille sammen.
@@ -58,7 +60,7 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og
   Instrumentene er fra VSCO 2 CE, VCSL og Karoryfer (CC0). Fiolinen er klipp av innspillinger med John Garner, MinJi Kim og Ko Donghwi (Team DR) fra [Bach Violin Dataset](https://github.com/salu133445/bach-violin-dataset), brukt med lisensen [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). De er klippet, stemt og lagt i et felles rom. Navnene må bli stående i rulleteksten.
 - `verktoy/kart.mjs`: lager romskipet, bum-kartet og arenaen, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.
 
-Spilleren har fem liv. Dør man, mistes ett liv, og banen begynner på nytt slik den var da man kom dit. Er alle brukt opp, begynner alt på nytt på det første kartet. Ekstra liv (`liv`) ligger på faste plasser, men er bare av og til der. Husene på bum-kartet er de samme til spillet startes på nytt.
+Spilleren har fem liv. Dør man, mistes ett liv, men man beholder det man har funnet, og i arenaen fortsetter man på samme bølge. Er alle brukt opp, får man fem nye, og bare banen man er på, begynner på nytt. Ekstra liv (`liv`) ligger på faste plasser, men er bare av og til der. Husene på bum-kartet er de samme til spillet startes på nytt.
 
 ## Dag og natt
 

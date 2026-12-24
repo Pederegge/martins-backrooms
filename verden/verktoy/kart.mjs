@@ -60,6 +60,8 @@ const tools = (bane) => ({
     put('speil', 5, 6, { turn: 3 });
     for (const [x, y, colour] of [[6, 5, 'hvit'], [7, 6, 'varm'], [9, 5, 'varm'], [10, 7, 'hvit'], [0, 6, 'rod'], [2, 6, 'rod'], [3, 8, 'rod'], [1, 8, 'gronn'], [1, 4, 'bla'], [3, 4, 'rod']]) put('lampe', x, y, { colour, mode: 'lyser' });
   }
+  // Portalen til Gladiator, på veggen til høyre når du ser i speilet.
+  if (!bane.things.some((t) => t.to === 'gladiator')) put('portal', 6, 4, { colour: 'rod', turn: 2, to: 'gladiator' });
   save('martins-kart', bane);
 }
 
