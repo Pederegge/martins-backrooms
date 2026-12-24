@@ -298,41 +298,6 @@ export function flame() {
   });
 }
 
-// En oval virvel som man går inn i.
-export function portal() {
-  return new THREE.ShaderMaterial({
-    uniforms: shared, transparent: true, depthWrite: false,
-    vertexShader: /* glsl */`
-      ${BILLBOARD}
-      void main() {
-        vUv = uv; vSeed = place.w; vTint = tint;
-        gl_Position = projectionMatrix * viewMatrix * vec4(facing(place.xyz, position.xy * size, true), 1.0);
-      }`,
-    fragmentShader: /* glsl */`
-      uniform sampler2D uNoise;
-      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
-      ${FINISH}
-      void main() {
-        vec2 p = (vUv - 0.5) * 2.0;
-        float r = length(p);
-        float turn = atan(p.y, p.x) / 6.2831853;
-        // To lag med støy som skrur seg innover i hver sin fart. Heltall rundt gir ingen skjøt.
-        float a = textureLod(uNoise, vec2(turn * 2.0 + r * 0.9 - uTime * 0.05, r * 0.45 + uTime * 0.12 + vSeed), 1.0).r;
-        float b = textureLod(uNoise, vec2(turn * 3.0 + r * 1.4 - uTime * 0.09, r * 0.8 + uTime * 0.2), 1.0).g;
-        float edge = 0.86 + 0.16 * (a - 0.5);
-        float body = smoothstep(edge, edge - 0.07, r);
-        float rim = smoothstep(edge - 0.32, edge - 0.02, r) * body;
-        float swirl = smoothstep(0.42, 0.72, a * 0.6 + b * 0.5) * smoothstep(0.05, 0.5, r);
-        // vTint.a er hvor stengt portalen er. En stengt portal er nesten svart, med en svak ring.
-        float power = 1.0 - vTint.a;
-        vec3 c = vTint.rgb * (0.02 + power * (0.03 + 1.1 * swirl) + (0.12 + 1.38 * power) * rim) + vec3(0.6) * rim * swirl * power;
-        c = mix(c, uFogColour * vTint.rgb * 0.4, 0.7 * fogAmount(vDist));
-        gl_FragColor = vec4(finish(c), body * 0.97);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
-
 export function embers() {
   return new THREE.ShaderMaterial({
     uniforms: shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,

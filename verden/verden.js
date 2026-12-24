@@ -8,6 +8,7 @@ import { DayAndNight } from './dogn.js';
 import { Arena, crowd } from './arena.js';
 import { buildShip, holo, tank } from './skip.js';
 import { Watchers } from './romvesen.js';
+import { opening, pool, rays, shineAround, specks } from './portaler.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
 const BLOCK = 8;        // så mange ruter i hver bit. Biter bak deg tegnes ikke.
@@ -49,7 +50,7 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), mist: look.mist(), portal: look.portal(), tufts: look.tufts(), flowers: look.flowers(), crowd: crowd(), tank: tank(), holo: holo() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), flowers: look.flowers(), crowd: crowd(), tank: tank(), holo: holo() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
       const outdoors = i === GRASS;
@@ -340,7 +341,6 @@ function buildLamps(bane, set) {
       if (!bane.roofAt(t.x, t.y)) for (const s of [-0.42, 0.42]) for (const w of [0.009, -0.009]) quad([[x + s - w, h, z - 0.25], [x + s + w, h, z - 0.25], [x + s + w, h + 2.2, z - 0.25], [x + s - w, h + 2.2, z - 0.25]], [0.07, 0.07, 0.07], groupLevel(t));
       if (t.mode !== 'odelagt') halos.push({ place: [x, h - 0.24, z - 0.25, 0], size: [3.4, 2.6], tint: [...rgb, lampGroup(t)] });
     }
-    if (t.type === 'portal' && !t.locked) halos.push(portalHalo(bane, t));
     if (t.type === 'ild') {
       const h = ground - bane.depthAt(t.x, t.y) + 0.8;
       const r = 0.2;
@@ -361,7 +361,7 @@ function buildLamps(bane, set) {
   return out;
 }
 
-const portalHalo = (bane, t) => ({ place: [(t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 1.25, (t.y + 0.5) * CELL, 0], size: [3.6, 4], tint: [...LAMP_COLOURS[t.colour].rgb, 0] });
+const portalPlace = (bane, t) => { const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]; return [x, bane.groundAt(x, z) - bane.depthAt(t.x, t.y) + 1.22, z]; };
 
 // Et kart over lampene i taket. Vannet bruker det til å speile dem.
 function lampMap(bane) {
@@ -419,12 +419,15 @@ export async function buildWorld(bane, renderer) {
     const z = (t.y + 0.5) * CELL;
     const low = bane.groundAt(x, z) - bane.depthAt(t.x, t.y);
     if (t.type === 'portal') {
-      const item = { place: [x, low + 1.22, z, Math.random()], size: [1.7, 2.4], tint: [...LAMP_COLOURS[t.colour].rgb, t.locked ? 1 : 0] };
+      const item = { place: [x, low + 1.22, z, Math.random()], size: [2.3, 3.1], tint: [...LAMP_COLOURS[t.colour].rgb, t.locked ? 1 : 0] };
       if (t.locked) {
         const mesh = look.billboards([item], set.portal);
         locked.set(t, { mesh, shut: 1, opening: false });
         group.add(mesh);
-      } else portals.push(item);
+      } else {
+        portals.push(item);
+        group.add(shineAround(item.place, low, LAMP_COLOURS[t.colour].rgb, set));
+      }
     }
     if (t.type === 'ild') {
       buildBarrel(parts, t.x, t.y, low);
@@ -482,7 +485,7 @@ export async function buildWorld(bane, renderer) {
       const lock = locked.get(t);
       if (!lock || lock.opening) return;
       lock.opening = true;
-      lock.halo ??= look.billboards([portalHalo(bane, t)], set.halo);
+      lock.halo ??= shineAround(portalPlace(bane, t), portalPlace(bane, t)[1] - 1.22, LAMP_COLOURS[t.colour].rgb, set);
       group.add(lock.halo);
     },
     // Banen begynner på nytt, og portalen er stengt igjen.

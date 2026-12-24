@@ -84,7 +84,7 @@ export class Soundscape {
       if (t.type === 'portal' && !t.locked) this.add('portal', at);
       if (t.type === 'lampe' && t.mode === 'flimrer') this.add('summing', [at[0], 2.6, at[2]]);
     }
-    for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'alarm', 'feltav', 'nokkel'] : ['stot']) load(context, name).catch(() => {});
+    for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'gjennom', 'alarm', 'feltav', 'nokkel'] : ['stot']) load(context, name).catch(() => {});
     this.addWater();
     this.score = new Score(context, this.master, bane);
   }
