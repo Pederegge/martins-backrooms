@@ -9,7 +9,7 @@ import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
 import { Giants } from './kjemper.js';
-import { KINDS, Monster } from './monster.js';
+import { Monster } from './monster.js';
 import { MOST_POWER, Sword } from './sverd.js';
 import { Blaster, blasterMesh, passes } from './blaster.js';
 import { BITES, SCARES, pick } from './skremsel.js';
@@ -33,6 +33,8 @@ const DARKEN = 1.30;    // det begynner å bli mørkt
 const DARK = 1.55;      // helt svart
 const BACK = 3.4;       // du våkner i basen
 const LIT = 4.3;        // lyset er tilbake
+
+const GLIMPSE = [55, 130]; // sekunder mellom glimtene
 
 const smooth = THREE.MathUtils.smoothstep;
 const v = new THREE.Vector3();
@@ -164,6 +166,8 @@ export class HuntGame extends Game {
     if (eel) this.scene.add(this.eel.root);
     this.bears = bears ? new Bears(bearFile, light, bane, this.scene, this.sound.master, this.context, (...how) => this.shudder(...how)) : null;
     this.heart = 0;
+    this.glimt = GLIMPSE[0] * (0.6 + 0.8 * Math.random());
+    this.fright ??= new Fright(this.context);
     this.big = 1;
     this.fists = {};
     const start = bane.start();
@@ -646,6 +650,31 @@ export class HuntGame extends Game {
     if (monster === this.eel) monster.reset(this.head);
   }
 
+  // Et glimt av et ansikt når du minst venter det. Ikke mens noe jager deg, for da er du alt på vakt.
+  glimpse(delta) {
+    const { monsters, night, forward } = this;
+    const [x, z] = [Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL)];
+    const before = this.looked ?? forward.clone();
+    const turned = before.angleTo(forward) / Math.max(delta, 0.001);
+    this.looked = before.copy(forward);
+    if (this.arena || this.giants || this.quest?.finale || !monsters.length || night < 0.7 || this.bane.sheltered?.(x, z)) return;
+    if (monsters.some((m) => m.hunter.state === 'jager' && m.sunk === 0)) { this.glimt = Math.max(this.glimt, 12); return; }
+    this.glimt -= delta;
+    // Helst akkurat idet du snur deg for å se etter noe.
+    if (this.glimt > 0 || (turned < 1.6 && this.glimt > -25)) return;
+    this.glimt = GLIMPSE[0] + Math.random() * (GLIMPSE[1] - GLIMPSE[0]);
+    const m = monsters.reduce((a, b) => (Math.hypot(b.hunter.x - this.head.x, b.hunter.z - this.head.z) > Math.hypot(a.hunter.x - this.head.x, a.hunter.z - this.head.z) ? b : a));
+    this.startScare(m, 'glimt');
+  }
+
+  endGlimpse() {
+    const { monster, kept } = this.scare;
+    this.endScare();
+    monster.sunk = kept;
+    monster.show();
+    for (const m of this.monsters) m.root.visible = true;
+  }
+
   // Alt annet enn jumpscaren blir stille.
   silence(on) {
     const { gain } = this.sound?.master ?? {};
@@ -671,7 +700,7 @@ export class HuntGame extends Game {
     return 6;
   }
 
-  startScare(monster = this.monsters[0], name = pick(this.lastScare, monster && Object.keys(KINDS).find((k) => KINDS[k] === monster.kind))) {
+  startScare(monster = this.monsters[0], name = pick(this.lastScare, monster && monster.name)) {
     if (this.scare || this.trip || this.light || !monster) return;
     this.lastScare = name;
     const from = (monster.snout ?? monster.root.position).clone();
@@ -680,7 +709,7 @@ export class HuntGame extends Game {
     if (!this.inVR || flat.lengthSq() < 0.05) flat.set(from.x - this.head.x, 0, from.z - this.head.z);
     if (flat.lengthSq() < 0.001) flat.set(0, 0, 1);
     flat.normalize();
-    this.scare = { ...SCARES[name], name, monster, time: 0, from, dir: flat.clone(), yaw: this.camera.rotation.y, pitch: this.camera.rotation.x, moved: false, cue: 0, bites: 0, wait: Math.random() * (SCARES[name].hold ?? 0), room: this.roomAhead(flat) };
+    this.scare = { ...SCARES[name], name, monster, time: 0, from, dir: flat.clone(), kept: monster.sunk, yaw: this.camera.rotation.y, pitch: this.camera.rotation.x, moved: false, cue: 0, bites: 0, wait: Math.random() * (SCARES[name].hold ?? 0), room: this.roomAhead(flat) };
     this.fright ??= new Fright(this.context);
     this.silence(true);
     this.inFront(monster, 901);
@@ -716,6 +745,7 @@ export class HuntGame extends Game {
       this.hunt(delta, hands);
       this.dodge(delta);
       this.dive(delta);
+      this.glimpse(delta);
       this.bears?.update(delta, { head: this.head, forward: this.forward, night: this.night, calm: Boolean(this.scare) });
     }
     if (scare || trip) this.sword.root.visible = this.blaster.root.visible = false;
@@ -791,10 +821,15 @@ export class HuntGame extends Game {
     else s.time += delta;
     const t = s.time;
     const u = t - s.strike; // tiden siden det grep tak
-    while (s.before?.[s.cue] && t >= s.before[s.cue][0]) this.fright.play(...s.before[s.cue++].slice(1));
+    while (s.before?.[s.cue] && t >= s.before[s.cue][0]) {
+      const [, name, ...how] = s.before[s.cue++];
+      if (name) this.fright.play(name, ...how);
+      else this.fright.hush();
+    }
     if (u >= 0 && !s.struck) {
       s.struck = true;
-      figure.play('Angrep', { once: true, fade: 0.1 });
+      figure.play('Angrep', { once: true, fade: 0.03 });
+      this.fright.play('smell', 1);
       this.fright.play(s.scream, 1, 0, (monster.kind.pitch ?? 1) ** 0.4);
       this.shudder(1, 600);
     }
@@ -803,10 +838,11 @@ export class HuntGame extends Game {
       s.bites++;
     }
     this.curtain.material.uniforms.uBlood.value = s.calm ? 0 : 0.5 * smooth(u, 0.60, 0.68) + 0.5 * smooth(u, 1.1, 1.3);
+    if (s.harmless && u > s.harmless) { this.endGlimpse(); return; }
     if (u < BACK) {
       const p = s.path(t, u, s.room);
       const { gap, up = 0, around = 0, roll = 0, size = 1, rush = 1, dim = 0, floor = null, lift = 0, move = 'Stå', speed = 1, lit = 1 } = p;
-      figure.uniforms.uTorch.value = lit * (u < 0 ? 1.2 : 3.2);
+      figure.uniforms.uTorch.value = u < 0 ? lit * 1.2 : lit * 3.2;
       figure.uniforms.uUnder.value = 1;
       this.blackness.visible = u >= 0 || Boolean(p.black);
       if (u < 0) figure.play(move, { speed, fade: 0.1 });

@@ -419,3 +419,60 @@ save('fnis', giggle(), 0.4)
 save('boing', spring(), 0.45)
 save('spilledaase', musicbox(), 0.3)
 save('dyp', abyss(), 0.7)
+
+
+def slam(seconds=1.5):
+    """Smellet i et jumpscare: alt på én gang, uten opptakt. Et brak, et dypt fall og mange skjeve strykere."""
+    t = times(seconds)
+    n = len(t)
+    crash = band(rng.standard_normal(n), 60, 7000) * (np.exp(-t * 26) + 0.25 * np.exp(-t * 5))
+    fall = np.sin(2 * np.pi * np.cumsum(34 + 80 * np.exp(-t * 9)) / RATE) * np.exp(-t * 3.2)
+    metal = sum(np.sin(2 * np.pi * f * t + i) for i, f in enumerate((311, 443, 587, 831, 1109, 1571))) / 6 * np.exp(-t * 4)
+    return np.tanh(1.5 * (0.9 * crash + 1.1 * fall + 0.7 * metal + 0.6 * strings(t, seconds))) * ends(t, seconds, 0.001, 0.6)
+
+
+def bow(low, seconds=0.62):
+    """En dyp stryker som drar til. Ålens egen puls er laget av to slike med ulik høyde."""
+    t = times(seconds)
+    phase = 2 * np.pi * np.cumsum(low * (1 + 0.012 * np.exp(-t * 14))) / RATE
+    tone = sum(np.sin(k * phase + 0.3 * k * k) / k ** 1.15 for k in range(1, 15))
+    rasp = band(rng.standard_normal(len(t)), 180, 1500) * (0.5 + 0.5 * np.sin(phase))
+    env = np.minimum(1, t / 0.035) * np.exp(-t * 3.6)
+    return np.tanh(0.9 * tone + 0.35 * rasp) * env * ends(t, seconds, 0.004, 0.15)
+
+
+def snap(seconds=0.55):
+    """Kjeven som smeller igjen: et hardt klakk, tenner mot tenner, og vannet som slår sammen."""
+    t = times(seconds)
+    n = len(t)
+    clack = band(rng.standard_normal(n), 500, 4200) * np.exp(-t * 60)
+    thud = np.sin(2 * np.pi * np.cumsum(60 + 150 * np.exp(-t * 30)) / RATE) * np.exp(-t * 11)
+    later = np.maximum(t - 0.05, 0)
+    teeth = band(rng.standard_normal(n), 1500, 6000) * np.exp(-later * 45) * (t > 0.05)
+    wash = band(rng.standard_normal(n), 80, 900) * np.exp(-t * 7)
+    return np.tanh(2.2 * clack + 1.3 * thud + 0.8 * teeth + 0.5 * wash) * ends(t, seconds, 0.001, 0.15)
+
+
+def spit(seconds=0.7):
+    """Noe vått som harkes opp og kastes."""
+    t = times(seconds)
+    n = len(t)
+    gurgle = throat(95 + 50 * shaky(n, 4, 25), ((300, 1), (900, 0.7), (2100, 0.3)), 0.9) * (0.5 + 0.5 * np.sin(2 * np.pi * 24 * t)) * np.exp(-((t - 0.2) / 0.13) ** 2)
+    throw = band(rng.standard_normal(n), 700, 5000) * np.exp(-np.maximum(t - 0.33, 0) * 16) * (t > 0.33)
+    return (gurgle + 0.9 * throw) * ends(t, seconds, 0.02, 0.15)
+
+
+def rush(seconds=1.3):
+    """En stor kropp som skyter fart gjennom vannet."""
+    t = times(seconds)
+    n = len(t)
+    swell = np.minimum(1, t / 0.55) ** 2 * np.exp(-np.maximum(t - 0.6, 0) * 4)
+    return (band(rng.standard_normal(n), 45, 420) + 0.5 * band(rng.standard_normal(n), 400, 1600) * swell + 0.6 * np.sin(2 * np.pi * np.cumsum(38 + 30 * swell) / RATE)) * swell * ends(t, seconds, 0.02, 0.3)
+
+
+save('smell', slam(), 0.75)
+save('jakt1', bow(41.2), 0.75)
+save('jakt2', bow(49.0), 0.75)
+save('glefs', snap(), 0.75)
+save('spytt', spit(), 0.55)
+save('brus', rush(), 0.6)
