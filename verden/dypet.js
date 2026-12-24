@@ -309,9 +309,9 @@ function moon() {
       void main() {
         float r = length(vUv);
         float cloud = texture2D(uNoise, vUv * vec2(0.35, 0.7) + vec2(uTime * 0.004, 0.0)).r * 0.65 + texture2D(uNoise, vUv * vec2(0.9, 1.7) - vec2(uTime * 0.006, 0.0)).g * 0.35;
-        float disc = smoothstep(0.118, 0.108, r) * (0.65 + 0.5 * texture2D(uNoise, vUv * 1.3 + 0.2).b);
+        float disc = smoothstep(0.158, 0.15, r) * (0.65 + 0.5 * texture2D(uNoise, vUv * 1.3 + 0.2).b);
         float halo = 0.2 * pow(max(1.0 - r, 0.0), 2.6);
-        vec3 c = vec3(0.62, 0.74, 0.8) * (disc * smoothstep(0.62, 0.42, cloud) + halo * smoothstep(0.3, 0.7, cloud) * 1.6);
+        vec3 c = vec3(0.62, 0.74, 0.8) * (disc * (0.35 + 0.65 * smoothstep(0.66, 0.45, cloud)) + halo * (0.35 + 1.2 * smoothstep(0.35, 0.7, cloud)));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,

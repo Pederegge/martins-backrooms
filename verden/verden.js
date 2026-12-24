@@ -224,9 +224,10 @@ function slantedWall(parts, bane, x, y, cut) {
 
 // Høydene der en vegg deles opp. Den går helt ned til bunnen av vann og hull.
 const STEPS = [-SEA, -12, -HOLE, -6, -4, -2.6, -1.9, -1.3, -0.8, -0.38];
-const wallRows = (bane, x, y) => [...STEPS.filter((s) => s >= -bane.depthAt(x, y) && s < 0), ...(bane.airAt(x, y) ? UP : [LID]), ...(!bane.airAt(x, y) || [GRASS, HOUSE, SAND, LOBBY].includes(bane.floorAt(x, y)) ? [] : CROWN)];
+// Over havet er det ingen vegger, bare mørke.
+const wallRows = (bane, x, y) => (bane.depthAt(x, y) === SEA ? [...STEPS, 0] : [...STEPS.filter((s) => s >= -bane.depthAt(x, y) && s < 0), ...(bane.airAt(x, y) ? UP : [LID]), ...(!bane.airAt(x, y) || [GRASS, HOUSE, SAND, LOBBY].includes(bane.floorAt(x, y)) ? [] : CROWN)]);
 // Mørkere øverst: litt under et tak, og helt svart der det ikke er noe tak.
-const upwards = (v, rows) => (rows[0] === -SEA && v > -1 ? 1 - smooth(-0.8, 0.12, v) : rows.at(-1) > HEIGHT ? 1 - smooth(1.7, CROWN[1], v) : 0.68 + 0.32 * smooth(0, 0.5, HEIGHT - v));
+const upwards = (v, rows) => (rows.at(-1) > HEIGHT ? 1 - smooth(1.7, CROWN[1], v) : 0.68 + 0.32 * smooth(0, 0.5, HEIGHT - v));
 // Nede i et hull blir det helt svart.
 const downwards = (v, rows) => (rows[0] === -SEA ? 1 : smooth(-1.7, 0.1, v));
 
@@ -457,6 +458,17 @@ export async function buildWorld(bane, renderer) {
       }
     }
   }
+  if (bane.key && !bane.sea) {
+    // Røyk som kryper langs gulvet. Den er tynn, og bare noen få skyer er nære nok til å bli tegnet samtidig.
+    const free = (x, y) => bane.floorAt(x, y) && !bane.holeAt(x, y) && !bane.cornerAt(x, y);
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+      if (!free(x, y) || (x * 7 + y * 13 + ((x * y) % 5)) % 9 || (Math.floor(x / 2) + y) % 2) continue;
+      const [cx, cz] = [(x + 0.5) * CELL, (y + 0.5) * CELL];
+      const low = bane.groundAt(cx, cz) - (bane.waterAt(x, y) ? 0.1 : 0);
+      const l = light.at(cx, low + 0.9, cz, 0, 0, 0);
+      clouds.push({ place: [cx, low + 0.42, cz, Math.random()], size: [3.8, 1.15], tint: [...[0, 1, 2].map((c) => 0.12 + 1.5 * (l[c] + l[3 + c] + l[6 + c]) + [2, 0.9, 0.3][c] * l[9]), 0] });
+    }
+  }
   if (bane.floor.includes(GRASS)) group.add(...buildOutdoors(parts, bane, set));
   if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane));
   if (bane.floor.includes(SHIP)) group.add(...buildShip(parts, bane, set));
@@ -475,6 +487,12 @@ export async function buildWorld(bane, renderer) {
   if (bane.water.some((w) => w === 1 || w === 2 || w === 4)) lamps = lampMap(bane);
   const { darkness, fog, fogColour } = bane.settings;
   const normal = { ambient: bane.sea ? 0.012 : 0.16 * (1 - darkness) ** 2 + 0.004, gain: 1.7 - 0.9 * darkness, fog: fog ** 1.6 * 0.3 };
+  // Kartene i spillet er dystre: lampene når kortere, og det ligger tåke i alle rom. Rommene Martin bygger selv, er som han har satt dem.
+  if (bane.key && !bane.sea) {
+    normal.ambient *= 0.4;
+    normal.gain *= 0.62;
+    if (!outside) normal.fog = Math.max(normal.fog * 1.6, 0.045);
+  }
 
   const sun = new DayAndNight(outside);
 
@@ -516,7 +534,7 @@ export async function buildWorld(bane, renderer) {
     },
     use() {
       look.shared.uLamps.value = lamps;
-      look.shared.uFogColour.value.setRGB(...FOG_COLOURS[fogColour].rgb);
+      look.shared.uFogColour.value.setRGB(...(bane.sea ? [0.03, 0.05, 0.065] : FOG_COLOURS[fogColour].rgb));
       sun.use();
       look.shared.uMoon.value = bane.sea ? 1 : 0;
       const houses = bane.things.filter((t) => t.type === 'hus');
@@ -536,7 +554,7 @@ export async function buildWorld(bane, renderer) {
         tint.setW(0, lock.shut);
         tint.needsUpdate = true;
       }
-      look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar((safe ? 0.75 : normal.ambient * (outside ? 0.35 + 0.65 * sun.day : 1) + 0.1 * sun.day) * (1 - dim));
+      look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar((safe ? 0.75 : normal.ambient * (outside ? 0.35 + 0.65 * sun.day : 1) + 0.045 * sun.day) * (1 - dim));
       look.shared.uGain.value = (safe ? 0.5 : normal.gain) * (1 - dim);
       const thick = sun.fog(normal.fog, FOG_COLOURS[fogColour].rgb);
       look.shared.uFog.value = safe ? 0 : thick;

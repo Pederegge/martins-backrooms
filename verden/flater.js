@@ -222,7 +222,8 @@ export function water() {
           float up = toPoint.y / d;
           float shine = pow(clamp(0.5 + wave.x * 1.6 + wave.y, 0.0, 1.0), 3.0);
           vec3 c = mix(uFogColour * 0.35, vec3(0.45, 0.8, 0.82), shine * 0.55) * (0.06 + vLight);
-          if (uMoon > 0.0) c = vec3(0.25, 0.5, 0.6) * (0.012 + 0.05 * shine + 0.5 * pow(max(dot(toPoint / d, MOON), 0.0), 26.0) * (0.3 + shine));
+          float soft = clamp(0.5 + wave.x * 0.5 + wave.y * 0.4, 0.0, 1.0); soft *= soft;
+          if (uMoon > 0.0) c = (1.0 - 0.8 * fogAmount(d)) * vec3(0.25, 0.5, 0.6) * (0.01 + 0.07 * soft + 0.5 * pow(max(dot(toPoint / d, MOON), 0.0), 26.0) * (0.25 + soft));
           gl_FragColor = vec4(finish(c), mix(0.92, 0.35, smoothstep(0.35, 0.85, up)));
           #include <colorspace_fragment>
           return;
@@ -245,6 +246,9 @@ export function water() {
           vec3 glint = reflect(toPoint / d, normalize(vec3(wave.x * 0.3, 1.0, wave.y * 0.3)));
           c += vec3(0.5, 0.62, 0.7) * pow(max(dot(glint, MOON), 0.0), 60.0) * 0.55 * (1.0 - 0.5 * f);
           thick = 0.35; f *= 0.6;
+          // Mot kanten av kartet går sjøen i ett med mørket.
+          vec2 off = abs(vWorld.xz - ${(WORLD / 2).toFixed(1)});
+          c *= smoothstep(28.0, 18.0, max(off.x, off.y));
         }
         gl_FragColor = vec4(finish(c), max(mix(thick, 0.96, fresnel), f));
         #include <colorspace_fragment>
@@ -543,6 +547,8 @@ export function sky() {
         vec3 w = normalize(vWay);
         float up = max(w.y, 0.0);
         vec3 c = uDay > 0.0 ? brightSky(w, up) : vec3(0.0);
+        // Tunge skyer over hele dagen. Bare en stripe av sola slipper gjennom.
+        c = mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))) * vec3(0.86, 0.95, 1.05), c, 0.3 + 0.3 * smoothstep(0.4, 0.7, uLow)) * 0.26;
         if (uDay < 1.0) c = mix(darkSky(w, up), c, uDay);
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
