@@ -54,7 +54,7 @@ const ground = bumps(WIDE, LONG, 2, (x, z) => {
 export async function map() {
   const { Island } = await import('./oykapittel.js');
   const open = [];
-  for (let y = 0; y < LONG / CELL; y++) for (let x = 0; x < WIDE / CELL; x++) if (away(x * 2 + 1, y * 2 + 1) < 0.86) open.push([x * 2, y * 2, x * 2 + 2, y * 2 + 2]);
+  for (let y = 0; y < LONG / CELL; y++) for (let x = 0; x < WIDE / CELL; x++) if (away(x * 2 + 1, y * 2 + 1) < 0.95) open.push([x * 2, y * 2, x * 2 + 2, y * 2 + 2]);
   const trunks = [
     ...PALMS.map(([x, z, h]) => ({ x, z, r: 0.3, top: ground.at(x, z) + h, stand: true, wide: 0.5 })),
     ...CRATES.map(([x, z]) => ({ x, z, r: 0.72, top: ground.at(x, z) + 1.12, stand: true })),

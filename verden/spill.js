@@ -973,6 +973,8 @@ export class Game {
           if (!h && step(i, j) !== step(i, j - 1)) push(i * CELL, j * CELL, (i + 1) * CELL, j * CELL, sides);
         }
       }
+      // Husveggene i ruinbyen. De er bare i veien nede på gata, og oppe er hele huset i veien.
+      for (const [ax, az, bx, bz] of this.bane.wallsAt?.(this.head.y) ?? []) push(ax, az, bx, bz, 0.15 + BODY);
       // Stammer stopper deg til du er oppe over kanten.
       for (const t of this.bane.trunks ?? []) if (!this.bane.above?.(t)) push(t.x, t.z, t.x, t.z, t.r + BODY);
       for (const t of this.bane.things) {

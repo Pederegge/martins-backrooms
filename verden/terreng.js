@@ -10,10 +10,13 @@ export class Terrain extends Bane {
   // wide og long er i ruter. ground er høyden på bakken, open er listen over steder man kan gå: [x0, z0, x1, z1] i meter.
   // pieces er ramper og dekk: { x0, x1, z0, z1, h0, h1, along, solid }. along er 'x' eller 'z', og høyden går fra h0 til h1 den veien.
   // mounds er vrak og steiner man går rett over: { x, z, r, high }. Gulvet stiger mykt opp til toppen av dem.
+  // walls er husvegger som ikke følger rutene: [ax, az, bx, bz]. rooms er hus man kan gå inn i: { x0, z0, x1, z1, high }, der high er taket.
+  // streets er gatene, der titanen holder seg. Uten den er det alt som er åpent.
   // solid er en rampe uten noe under. Et dekk (solid: false) kan du gå under.
-  constructor({ name, key, wide, long, ground, open, closed = [], pieces = [], start, things = [], trunks = [], mounds = [] }) {
+  constructor({ name, key, wide, long, ground, open, closed = [], pieces = [], start, things = [], trunks = [], mounds = [], walls = [], rooms = [], streets = null }) {
     super();
-    Object.assign(this, { name, key, wide, long, pieces, earth: ground, trunks, mounds });
+    Object.assign(this, { name, key, wide, long, pieces, earth: ground, trunks, mounds, walls, rooms, streets });
+    this.outside = rooms.flatMap(({ x0, z0, x1, z1 }) => [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]]);
     this.cells = new Uint8Array(wide * long);
     const fill = (list, value) => { for (const [x0, z0, x1, z1] of list) for (let y = z0 / CELL; y < z1 / CELL; y++) for (let x = x0 / CELL; x < x1 / CELL; x++) this.cells[y * wide + x] = value; };
     fill(open, 3);
@@ -53,6 +56,23 @@ export class Terrain extends Bane {
   blocked(x, y) { return !this.floorAt(x, y); }
 
   isInside(x, z) { return this.floorAt(Math.floor(x / CELL), Math.floor(z / CELL)) > 0; }
+
+  // Er det en husvegg så nær?
+  walled(x, z, near = 0.2) {
+    return this.walls.some(([ax, az, bx, bz]) => {
+      const [lx, lz] = [bx - ax, bz - az];
+      const t = Math.min(1, Math.max(0, ((x - ax) * lx + (z - az) * lz) / (lx * lx + lz * lz)));
+      return Math.hypot(x - ax - lx * t, z - az - lz * t) < near;
+    });
+  }
+
+  // Veggene i høyden til øynene dine. Over første etasje er husene tette hele veien rundt.
+  wallsAt(eyes) { return eyes < 3.2 ? this.walls : this.outside; }
+
+  // Et sted der noe kan stå eller ligge.
+  clearAt(x, z, near = 0.5) { return this.isInside(x, z) && !this.walled(x, z, near); }
+
+  street(x, z) { return this.streets ? this.streets.some(([x0, z0, x1, z1]) => x >= x0 && x < x1 && z >= z0 && z < z1) : this.isInside(x, z); }
 
   start() { return this.arrival ?? this.first; }
 
@@ -98,6 +118,7 @@ export class Terrain extends Bane {
     const eyes = this.eyes();
     let low = Infinity;
     for (const p of this.pieces) if (!p.solid && x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) { const h = Terrain.heightOf(p, x, z) - 0.35; if (h > eyes - 0.3) low = Math.min(low, h); }
+    for (const r of this.rooms) if (r.high > eyes - 0.3 && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) low = Math.min(low, r.high);
     return low;
   }
 

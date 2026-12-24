@@ -105,7 +105,7 @@ export class City {
       const [a, r] = [Math.random() * 6.28, 3.4 - i * 0.05];
       const [x, z] = [l.place.x + Math.sin(a) * r, l.place.z + Math.cos(a) * r];
       const y = bane.floorFor(x, z, l.y + 1.2);
-      if (bane.isInside(x, z) && Math.abs(y - l.y) < 0.6 && !bane.trunks.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 0.5)) return { x, y, z };
+      if (bane.clearAt(x, z) && Math.abs(y - l.y) < 0.6 && !bane.trunks.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 0.5)) return { x, y, z };
     }
     return { x: l.place.x, y: l.y, z: l.place.z + 1 };
   }
@@ -116,7 +116,7 @@ export class City {
     for (let i = 0; i < 60; i++) {
       const [px, pz] = [x + Math.sin(i * 2.4) * i * 0.08, z + Math.cos(i * 2.4) * i * 0.08];
       const y = bane.floorFor(px, pz, base.at(px, pz) + 1.7);
-      if (bane.isInside(px, pz) && Math.abs(y - base.at(px, pz)) < 0.3 && !bane.trunks.some((t) => Math.hypot(t.x - px, t.z - pz) < t.r + 0.6)) return new THREE.Vector3(px, y, pz);
+      if (bane.clearAt(px, pz) && Math.abs(y - base.at(px, pz)) < 0.3 && !bane.trunks.some((t) => Math.hypot(t.x - px, t.z - pz) < t.r + 0.6)) return new THREE.Vector3(px, y, pz);
     }
     return new THREE.Vector3(x, base.at(x, z), z);
   }
@@ -158,7 +158,7 @@ export class City {
         const [a, r] = [Math.random() * 6.28, 6 + Math.random() * 4];
         const [x, z] = [l.place.x + Math.sin(a) * r, l.place.z + Math.cos(a) * r];
         const y = bane.floorFor(x, z, l.y + 1.2);
-        if (!bane.isInside(x, z) || Math.abs(y - l.y) > 1.2) continue;
+        if (!bane.clearAt(x, z) || Math.abs(y - l.y) > 1.2) continue;
         spots.push(new THREE.Vector3(x, y + 0.09, z));
         break;
       }
