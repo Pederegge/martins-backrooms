@@ -51,6 +51,7 @@ export class Monster {
 
   // Blir et annet slag monster.
   become(kind) {
+    this.name = kind;
     this.kind = KINDS[kind] ?? KINDS.vanlig;
     this.voice.pitch = this.kind.pitch;
     this.figure = this.figures[kind] ?? this.figures.vanlig;

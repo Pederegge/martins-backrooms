@@ -159,10 +159,36 @@ export class HuntGame extends Game {
 
   // Monstrene går tilbake til plassene sine, og du får litt fred.
   restart(x, z) {
-    for (const m of this.monsters) {
-      if (!this.arena) m.restart(x, z, this.night);
-      else m.hunter.wait = 3; // i arenaen fortsetter bølgen, men du får puste litt
+    if (!this.arena) {
+      for (const m of this.monsters) m.restart(x, z, this.night);
+      return;
     }
+    // I arenaen går de som er igjen, ned i bakken og bak i køen. Så kommer de opp på nytt.
+    this.queue.push(...this.monsters.filter((m) => m.away <= 0).map((m) => m.name));
+    this.bury();
+    this.pause = 3;
+  }
+
+  // Alle fiendene er borte med én gang.
+  bury() {
+    for (const m of this.monsters) {
+      m.banish();
+      m.sunk = 1;
+      m.show();
+    }
+  }
+
+  // Tømmer arenaen, så kampen kan begynne på nytt.
+  clearFoes() {
+    this.queue.length = 0;
+    if (this.arena) this.bury();
+  }
+
+  // Sverdet slik det var da du kom til banen. Var det ikke ditt ennå, står det i vannet igjen.
+  resetSword({ owned, power }) {
+    this.sword.owned = owned;
+    this.sword.power = power;
+    this.sword.open(this.bane);
   }
 
   // Lyset er pause, men det har en pris: hver gang det kommer på, står monstrene én meter nærmere.
@@ -280,11 +306,7 @@ export class HuntGame extends Game {
 
   // Slipper fiender opp av bakken. kinds er slagene som er med, og de brukes etter tur. Høyst tre er oppe samtidig.
   wave(count, kinds = ['vanlig']) {
-    for (const m of this.monsters) {
-      m.banish();
-      m.sunk = 1;
-      m.show();
-    }
+    this.bury();
     this.arena = true;
     this.queue = Array.from({ length: count }, (_, i) => kinds[i % kinds.length]);
     this.flat('hyl3', 0.4);
