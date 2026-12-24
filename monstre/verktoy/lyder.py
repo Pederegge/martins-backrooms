@@ -19,9 +19,10 @@ def band(x, low, high):
 
 
 def save(name, x, peak):
+    """x er én rad med tall, eller to rader for venstre og høyre øre."""
     x = x / np.abs(x).max() * peak
-    data = (x * 32767).astype('<i2').tobytes()
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(RATE), '-ac', '1', '-i', '-',
+    data = (x.T * 32767).astype('<i2').tobytes()
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(RATE), '-ac', str(x.ndim), '-i', '-',
                     '-b:a', '96k', f'{OUT}/{name}.mp3'], input=data, check=True)
 
 
@@ -212,3 +213,146 @@ def saw(seconds=1.7):
 
 
 save('sag', saw(), 0.75)
+
+
+# --- Lydene i jumpscarene ---
+# Det skremmende ligger i klangen og i stillheten før, ikke i styrken: ru lyd som skjelver 40 til 120 ganger i sekundet,
+# stemmer som sprekker, og strykere som skjærer. Styrken er holdt nede, og spillet har i tillegg et tak på den.
+
+def shaky(n, low, high):
+    x = band(np.cumsum(rng.standard_normal(n)), low, high)
+    return x / np.abs(x).max()
+
+
+def throat(pitch, vowels, rough):
+    """En strupe: en skarp puls gjennom formanter, revet i stykker av en ru skjelving."""
+    n = len(pitch)
+    phase = np.cumsum(pitch) / RATE
+    raw = 2 * (phase % 1) - 1 + 0.6 * (2 * ((phase * 0.5) % 1) - 1) + 0.5 * rng.standard_normal(n)
+    out = sum(weight * band(raw, middle * 0.82, middle * 1.22) for middle, weight in vowels)
+    out = out / np.abs(out).max() * 3
+    tear = 1 - rough * (0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(72 + 30 * shaky(n, 2, 12)) / RATE))
+    return np.tanh(2.5 * out * tear)
+
+
+def strings(t, seconds, tones=(1244, 1318, 1397, 1864, 1975)):
+    """Mange fioliner som skjærer mot hverandre."""
+    out = np.zeros(len(t))
+    for tone in tones:
+        pitch = tone * (1 + 0.10 * np.exp(-t * 7) + 0.012 * np.sin(2 * np.pi * rng.uniform(6, 9) * t + rng.uniform(0, 6)))
+        out += 2 * ((np.cumsum(pitch) / RATE) % 1) - 1
+    return band(out, 700, 6500) * (0.6 + 0.4 * np.sin(2 * np.pi * 46 * t))
+
+
+def hit(t):
+    """Slaget i magen idet det kommer."""
+    return np.sin(2 * np.pi * (38 * t + 90 * (1 - np.exp(-t * 18)) / 18)) * np.exp(-t * 4) + 0.5 * band(rng.standard_normal(len(t)), 90, 1500) * np.exp(-t * 22)
+
+
+def ends(t, seconds, up=0.012, down=0.5):
+    return np.minimum(1, t / up) * np.minimum(1, (seconds - t) / down)
+
+
+def wide(left, right):
+    return np.stack([left, right])
+
+
+def torn(seconds=2.3):
+    """Et menneskelig skrik som blir til noe annet."""
+    t = times(seconds)
+    n = len(t)
+    sides = []
+    for k in range(2):
+        pitch = (430 + 520 * np.minimum(1, t / 0.18) - 330 * np.clip((t - 1.1) / 1.2, 0, 1)) * (1 + 0.10 * shaky(n, 8, 70))
+        voice = throat(pitch, ((850, 1), (1450, 0.9), (2900, 0.7), (4300, 0.3)), 0.75)
+        beast = throat(pitch * 0.21, ((320, 1), (900, 0.7), (2100, 0.35)), 0.6)
+        sides.append(voice + 0.8 * beast * np.minimum(1, t / 0.5) + 0.45 * strings(t, seconds) * np.exp(-t * 1.3) + 1.5 * hit(t))
+    return wide(*sides) * ends(t, seconds)
+
+
+def beast(seconds=2.4):
+    """Et brøl så nært at du hører slimet i halsen."""
+    t = times(seconds)
+    n = len(t)
+    sides = []
+    for k in range(2):
+        pitch = (74 + 60 * np.exp(-((t - 0.35) / 0.3) ** 2)) * (1 + 0.16 * shaky(n, 6, 50))
+        out = throat(pitch, ((240, 1), (620, 1), (1500, 0.8), (3100, 0.45)), 0.85)
+        gurgle = band(rng.standard_normal(n), 300, 2400) * np.maximum(0, np.sin(2 * np.pi * np.cumsum(19 + 9 * shaky(n, 2, 9)) / RATE)) ** 3
+        above = throat(pitch * 7.3, ((1100, 1), (2500, 0.8)), 0.9) * np.exp(-t * 0.9)
+        sides.append(out + 0.7 * gurgle + 0.55 * above + 1.8 * hit(t))
+    return wide(*sides) * ends(t, seconds)
+
+
+def stutter(seconds=2.0):
+    """Skriket henger seg opp, som et opptak som er ødelagt."""
+    t = times(seconds)
+    n = len(t)
+    pitch = (690 + 500 * np.abs(shaky(n, 1, 6))) * (1 + 0.14 * shaky(n, 10, 90))
+    out = throat(pitch, ((950, 1), (1750, 1), (3300, 0.8)), 0.8)
+    piece = int(0.075 * RATE)
+    for i in range(3, n // piece):
+        if rng.random() < 0.55:
+            back = rng.integers(1, 4)
+            out[i * piece:(i + 1) * piece] = out[(i - back) * piece:(i - back + 1) * piece][::rng.choice([1, -1])]
+    delay = int(0.013 * RATE)
+    base = out + 0.6 * strings(t, seconds, (1661, 1760, 1865, 2489)) * np.exp(-t * 0.8) + 1.6 * hit(t)
+    return wide(base, np.roll(base, delay)) * ends(t, seconds, down=0.12)
+
+
+def indraft(seconds=1.6):
+    """Alt suges inn, og så blir det helt stille."""
+    t = times(seconds)
+    swell = (t / seconds) ** 3.2
+    air = band(rng.standard_normal(len(t)), 200, 3800)
+    tone = np.sin(2 * np.pi * np.cumsum(60 + 240 * (t / seconds) ** 2) / RATE)
+    out = (air + 0.8 * tone + 0.35 * strings(t, seconds, (415, 440, 466, 622))) * swell * np.minimum(1, (seconds - t) / 0.006)
+    return wide(out, np.roll(out, 331))
+
+
+def crunch(seconds=0.6):
+    """Kjever som lukker seg."""
+    t = times(seconds)
+    out = np.zeros(len(t))
+    for _ in range(26):
+        at = rng.uniform(0, 0.32) ** 1.3
+        s = np.maximum(0, t - at)
+        out += (t > at) * rng.uniform(0.3, 1) * (band(rng.standard_normal(len(t)), 500, 4200) * np.exp(-s * 190) + 0.6 * np.sin(2 * np.pi * rng.uniform(140, 420) * s) * np.exp(-s * 90))
+    wet = band(rng.standard_normal(len(t)), 180, 1300) * np.exp(-((t - 0.16) / 0.11) ** 2)
+    return (out + 0.8 * wet + 1.2 * np.sin(2 * np.pi * 55 * t) * np.exp(-t * 13)) * ends(t, seconds, 0.003, 0.1)
+
+
+def nails(seconds=1.5):
+    """Klør mot metall."""
+    t = times(seconds)
+    n = len(t)
+    out = np.zeros(n)
+    for _ in range(4):
+        pitch = rng.uniform(1500, 3300) * (1 + 0.10 * shaky(n, 3, 30))
+        out += np.sin(2 * np.pi * np.cumsum(pitch) / RATE + 2.5 * np.sin(2 * np.pi * np.cumsum(pitch * 1.31) / RATE))
+    grip = np.maximum(0, np.sin(2 * np.pi * np.cumsum(13 + 6 * shaky(n, 1, 5)) / RATE)) ** 0.6
+    return band(out, 1100, 6500) * grip * np.sin(np.pi * t / seconds) ** 0.6 + 0.3 * band(rng.standard_normal(n), 2000, 6000) * grip
+
+
+def mutter(seconds=1.9):
+    """Noen som hvisker altfor fort, helt inntil øret."""
+    t = times(seconds)
+    n = len(t)
+    noise = rng.standard_normal(n)
+    out = np.zeros(n)
+    at = 0.0
+    while at < seconds - 0.16:
+        long = rng.uniform(0.05, 0.15)
+        middle = rng.choice([700, 1100, 1700, 2500, 3900])
+        out += band(noise, middle * 0.7, middle * 1.5) * np.exp(-((t - at - long / 2) / (long / 2.4)) ** 2) * rng.uniform(0.5, 1)
+        at += long * rng.uniform(0.8, 1.2)
+    return out * ends(t, seconds, 0.1, 0.2)
+
+
+save('skrik', torn(), 0.7)
+save('skrik2', beast(), 0.7)
+save('skrik3', stutter(), 0.62)
+save('sug', indraft(), 0.6)
+save('knas', crunch(), 0.7)
+save('negler', nails(), 0.4)
+save('mumle', mutter(), 0.6)

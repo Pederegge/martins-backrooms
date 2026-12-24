@@ -1,7 +1,7 @@
 // Lydene til monsteret. De kommer fra der det står, og dempes bak vegger.
 const own = (name) => `./lyd/${name}.mp3`;
 const FILES = { pust: '../verden/lyd/pust.mp3', hvisk: '../verden/lyd/hvisking.mp3' };
-for (const name of ['hyl', 'hyl2', 'hyl3', 'tramp', 'plask', 'dunk', 'knurr', 'pustnær', 'hjerte', 'slag', 'sjokk', 'evne', 'klask', 'sving', 'uhyre', 'sveip', 'sag']) FILES[name] = own(name.replace('æ', 'ae'));
+for (const name of ['hyl', 'hyl2', 'hyl3', 'tramp', 'plask', 'dunk', 'knurr', 'pustnær', 'hjerte', 'slag', 'sjokk', 'evne', 'klask', 'sving', 'uhyre', 'sveip', 'sag', 'skrik', 'skrik2', 'skrik3', 'sug', 'knas', 'negler', 'mumle']) FILES[name] = own(name.replace('æ', 'ae'));
 const PAD = 0.2; // sløyfene har litt ekstra lyd i hver ende, se verden/lyd.js
 
 const buffers = new Map();
@@ -17,6 +17,37 @@ function load(context, name) {
   return buffers.get(name);
 }
 
+// Lydene i jumpscarene. De går utenom resten av lyden i rommet, som blir helt stille imens.
+// Til slutt går de gjennom et tak, så det aldri blir for sterkt rett ved ørene.
+const LOUDEST = 0.75;
+export class Fright {
+  constructor(context) {
+    this.context = context;
+    this.roof = new DynamicsCompressorNode(context, { threshold: -16, knee: 6, ratio: 20, attack: 0.002, release: 0.12 });
+    this.gain = new GainNode(context, { gain: LOUDEST });
+    this.roof.connect(this.gain).connect(context.destination);
+    this.playing = new Set();
+    this.turn = {};
+  }
+
+  // side er -1 for venstre øre og 1 for høyre.
+  async play(name, volume = 1, side = 0, pitch = 1) {
+    const { turn } = this;
+    const buffer = await load(this.context, name).catch(() => null);
+    if (!buffer || turn !== this.turn) return;
+    const source = new AudioBufferSourceNode(this.context, { buffer, playbackRate: pitch });
+    source.connect(new GainNode(this.context, { gain: volume })).connect(new StereoPannerNode(this.context, { pan: side })).connect(this.roof);
+    source.start();
+    this.playing.add(source);
+  }
+
+  hush() {
+    this.turn = {};
+    for (const s of this.playing) s.stop();
+    this.playing.clear();
+  }
+}
+
 export class Voice {
   // output er hovedlyden til rommet. pitch gjør stemmen lysere eller mørkere.
   constructor(context, bane, output, pitch = 1) {
@@ -30,7 +61,6 @@ export class Voice {
     this.filter.connect(this.panner).connect(output);
     this.breath.connect(this.filter);
     this.loops = [];
-    this.playing = new Set();
     this.loop('pust', this.breath);
     for (const name of Object.keys(FILES)) load(context, name).catch(() => {});
   }
@@ -57,26 +87,6 @@ export class Voice {
   // En lyd midt i hodet.
   flat(name, volume) { return this.once(name, volume, this.output, 1); }
 
-  // Lyder som hører til jumpscaren. De stopper når den er over.
-  async near(name) {
-    const turn = (this.turn ??= {});
-    const source = await this.once(name, 1, ['dunk', 'knurr'].includes(name) ? this.output : this.filter);
-    if (!source) return;
-    if (this.turn === turn) this.playing.add(source);
-    else source.stop();
-  }
-
-  scream(name = 'hyl') {
-    this.near('dunk');
-    return this.near(name);
-  }
-
-  hush() {
-    this.turn = null;
-    for (const s of this.playing) s.stop();
-    this.playing.clear();
-  }
-
   update(at, ear, { present, chasing }) {
     const now = this.context.currentTime;
     this.panner.positionX.value = at.x;
@@ -89,7 +99,6 @@ export class Voice {
 
   stop() {
     this.stopped = true;
-    this.hush();
     for (const s of this.loops) s.stop();
     this.panner.disconnect();
   }
