@@ -169,6 +169,8 @@ export class Game {
     const { travelling } = this;
     // Spillet går videre i det gamle kartet til det nye er ferdig bygget.
     if (!travelling) this.close();
+    // Med strømkjernen i hånda er det ingen vei tilbake til bum-kartet, så man ikke flykter inn dit igjen.
+    if (travelling && this.quest?.core) for (const t of bane.things) if (t.to === 'bum') t.locked = true;
     const world = await buildWorld(bane, this.renderer);
     if (travelling) {
       if (this.trip !== travelling) {

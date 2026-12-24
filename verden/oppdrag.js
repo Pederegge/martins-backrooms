@@ -125,16 +125,22 @@ export class Quest {
 
   show(item) { item.taken = false; item.mesh.visible = item.halo.visible = true; }
 
-  // Hvilke hus er vanlige, hvilke er prankhus, og hvor ligger kjernen? Det er tilfeldig hver gang.
+  // Hvilke hus er vanlige, hvilke er prankhus, og hvor ligger kjernen? Det trekkes når du kommer til kartet.
+  // Dør du, er husene de samme, så du kan huske hvor du ble spist.
   shuffle() {
+    if (!this.houses.length) return;
+    const order = [...this.houses].sort(() => Math.random() - 0.5);
+    this.secrets = new Map(order.map((h, i) => [h, i === 0 ? 'kjerne' : i < 3 ? 'prank' : 'tomt']));
+    this.hideCore();
+  }
+
+  hideCore() {
     if (!this.houses.length) return;
     for (const item of this.items.filter((i) => i.kind === 'kjerne')) this.group.remove(item.mesh, item.halo);
     this.items = this.items.filter((i) => i.kind !== 'kjerne');
-    const order = [...this.houses].sort(() => Math.random() - 0.5);
-    this.secrets = new Map(order.map((h, i) => [h, i === 0 ? 'kjerne' : i < 3 ? 'prank' : 'tomt']));
     this.visited = new Set();
     if (this.core) return;
-    const h = order[0];
+    const [h] = [...this.secrets].find(([, what]) => what === 'kjerne');
     const x = (h.x + h.w / 2) * CELL;
     const z = (h.y + h.h / 2) * CELL;
     this.addItem('kjerne', new THREE.Vector3(x, this.bane.groundAt(x, z) + 0.6, z));
@@ -412,7 +418,7 @@ export class Quest {
     if (what === 'prank') {
       if (this.game.ambush) this.game.ambush(this.game.head.x, this.game.head.z);
       else this.lose();
-    } else if (what === 'tomt') this.game.say('Her var det ingenting.\nDenne gangen.', 3);
+    } else if (what === 'tomt') this.game.say('Her var det ingenting.\nHeldigvis.', 3);
   }
 
   // Spilleren døde. Bitene du bar på, og evnene, er tapt. De som alt sitter i bordet, er trygge.
@@ -423,7 +429,7 @@ export class Quest {
     if (this.houses.length) this.core = false;
     for (const item of this.items) if (item.kind === 'evne' || (item.kind === 'bit' && !this.key && !this.placed.has(item.id))) this.show(item);
     game.loseSkills?.();
-    this.shuffle();
+    this.hideCore();
     if (this.table && !this.key) {
       this.left = TIME;
       this.started = false;

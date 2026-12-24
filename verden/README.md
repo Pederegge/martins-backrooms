@@ -27,3 +27,15 @@ Lydene og bildene er laget med skriptene i `verktoy/`. Ingen opptak er brukt.
 Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to blink i sekundet. Hold det under tre.
 
 `bibliotek/peerjs.min.js` er [PeerJS](https://peerjs.com) 1.5.5 med MIT-lisens.
+
+## Oppdraget
+
+Rekkefølgen er Martins kart, romskipet, bum-kartet, romskipet igjen og nødpoden.
+
+- `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og fem minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
+- `flukt.js`: turen hjem i nødpoden.
+- `ute.js`: gress, bakker, hus, gjerde og øyne i himmelen på kart med `outdoors`.
+- `partitur.js`: musikken. Den skifter tema etter kartet og blir mer intens når et monster er nær eller tiden er knapp.
+- `verktoy/kart.mjs`: lager romskipet og bum-kartet, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.
+
+Dør spilleren, mistes bitene som bæres og alle evner. Biter som sitter i bordet, er trygge. Husene på bum-kartet er de samme til spillet startes på nytt.

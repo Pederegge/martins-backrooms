@@ -4,14 +4,16 @@ import { CELL, POOL, SIZE, cellIndex } from '../verden/bane.js';
 // Tallene som avgjør hvor farlig monsteret er. På skjermen går du 2,0 og løper 3,6 meter i sekundet. I VR kommer det an på armene.
 export const CHOICES = {
   walk: 1.2,        // fart når det lusker
-  chase: 2.6,       // fart når det jager
+  chase: 2.1,       // fart når det jager
   swim: 0.45,       // så mye av farten har det igjen i dypt vann. Det er det samme som for deg
   closer: 1,        // så mange meter nærmere kommer det hver gang du skrur på lyset
-  sight: 14,        // hvor langt det ser, i meter
+  sight: 12,        // hvor langt det ser, i meter
   hearing: 5,       // løper du så nær, hører det deg gjennom veggen
   memory: 5,        // sekunder det leter etter at det mistet deg av syne
+  stamina: 12,      // sekunder det orker å jage før det må puste
+  breath: 14,       // og så lenge går det hjemover uten å se etter deg, så veien blir fri
   reach: 0.9,       // så nær må det være for å ta deg
-  calm: 8,          // sekunder fred når du begynner, og etter at det har tatt deg
+  calm: 12,         // sekunder fred når du begynner, og etter at det har tatt deg
   unmarked: false,  // skal det være monster også på kart uten en «monster»-plass?
   secretWalls: false, // kan det gå gjennom hemmelige vegger?
 };
@@ -29,7 +31,7 @@ export class Hunter {
     this.fires = new Set(bane.things.filter((t) => t.type === 'ild').map((t) => cellIndex(t.x, t.y)));
     this.x = this.z = this.y = this.turn = this.speed = 0;
     this.state = 'borte';
-    this.stun = this.fear = 0;
+    this.stun = this.fear = this.chased = this.tired = 0;
   }
 
   // Kan monsteret stå i denne ruta? Det går ikke i hull og portaler, eller der det brenner.
@@ -97,7 +99,7 @@ export class Hunter {
     this.goal = null;
     this.speed = 0;
     this.lost = 0;
-    this.stun = this.fear = 0;
+    this.stun = this.fear = this.chased = this.tired = 0;
     return true;
   }
 
@@ -189,10 +191,19 @@ export class Hunter {
       return false;
     }
     const calm = this.wait > 0;
+    this.chased = this.state === 'jager' ? this.chased + delta : Math.max(0, this.chased - delta);
     if (this.fear > 0) {
       this.fear -= delta;
       if (this.state !== 'flykter') this.goal = this.farFrom(player);
       this.state = this.fear > 0 ? 'flykter' : 'lusker';
+    } else if (this.tired > 0) {
+      this.tired -= delta;
+    } else if (this.chased > this.choices.stamina) {
+      // Det gir opp for en stund og går hjem.
+      this.chased = 0;
+      this.tired = this.choices.breath;
+      this.state = 'lusker';
+      this.goal = { ...this.lair };
     } else if (!calm && this.sees(player)) {
       this.state = 'jager';
       this.lost = 0;
@@ -206,7 +217,7 @@ export class Hunter {
     if (!this.goal || Math.hypot(this.goal.x - this.x, this.goal.z - this.z) < 0.3) this.goal = this.somewhere(player);
 
     const spot = this.goal && this.next(this.goal);
-    let wanted = this.state === 'lusker' ? walk : chase;
+    let wanted = this.state === 'lusker' && this.tired <= 0 ? walk : chase;
     this.y += (this.depth() - this.y) * Math.min(1, delta * (this.swimming ? 4 : 9));
     if (this.swimming) wanted *= this.choices.swim;
     else if (this.bane.waterAt(Math.floor(this.x / CELL), Math.floor(this.z / CELL))) wanted *= 0.7;
@@ -285,7 +296,7 @@ export class Hunter {
     for (let i = 0; i < 6 && places.length; i++) {
       const spot = places[Math.floor(Math.random() * places.length)];
       const at = this.spot(spot % SIZE, Math.floor(spot / SIZE));
-      at.away = Math.hypot(at.x - player.x, at.z - player.z) + 0.6 * Math.hypot(at.x - this.lair.x, at.z - this.lair.z) + Math.random() * 14;
+      at.away = 0.5 * Math.hypot(at.x - player.x, at.z - player.z) + 0.6 * Math.hypot(at.x - this.lair.x, at.z - this.lair.z) + Math.random() * 14;
       if (!best || at.away < best.away) best = at;
     }
     return best;

@@ -28,11 +28,11 @@ const tools = (bane) => ({
     Object.assign(gate, { locked: true, to: 'romskip', colour: 'gronn' });
     bane.things.find((t) => t.type === 'start').turn = 2;
     put('base', 6, 6);
-    // En bit i hver sin del av kartet.
-    put('bit', 24, 0);
-    put('bit', 3, 27);
-    put('bit', 28, 25);
-    put('bit', 12, 31);
+    // En bit i hver sin del av kartet, aldri rett ved plassen til et monster.
+    put('bit', 1, 12);
+    put('bit', 29, 11);
+    put('bit', 15, 28);
+    put('bit', 20, 22);
     // Hemmelige rom bak vegger med feil tekstur.
     room(11, 4, 3, 2, 1); room(10, 5, 1, 2, 1); across(10, 7, 1, 2);
     put('evne', 13, 4); put('lampe', 12, 4, { colour: 'gronn', mode: 'flimrer' }); put('oyne', 11, 5);
@@ -40,6 +40,8 @@ const tools = (bane) => ({
     put('evne', 26, 30); put('lampe', 24, 30, { colour: 'gronn', mode: 'flimrer' });
     room(0, 17, 4, 2, 3); down(4, 17, 1, 2);
     put('evne', 0, 18); put('lampe', 1, 17, { colour: 'gronn', mode: 'flimrer' }); put('oyne', 2, 17);
+    // En snarvei østover fra startområdet. Monstrene kan ikke følge etter, så den er også en fluktvei.
+    down(16, 13, 1, 2);
     // Øyne og skumring over hele kartet, mer røyk, og flere lamper som flimrer.
     for (const [x, y] of [[9, 14], [3, 13], [14, 13], [12, 19], [19, 12], [18, 5], [23, 7], [28, 6], [27, 10], [20, 19], [22, 17], [18, 25], [27, 21], [28, 24], [5, 23], [9, 23], [2, 25], [8, 30], [12, 25], [24, 13], [29, 14], [6, 10]]) if (bane.floorAt(x, y) && !bane.things.some((t) => t.x === x && t.y === y)) put('oyne', x, y);
     for (const [x, y] of [[4, 14], [10, 11], [13, 14], [20, 9], [26, 7], [27, 3], [11, 17], [13, 20], [19, 21], [24, 22], [7, 22], [3, 24], [11, 24], [6, 29], [16, 29], [25, 12]]) if (bane.floorAt(x, y)) put('take', x, y);
@@ -120,7 +122,7 @@ const tools = (bane) => ({
   put('start', 15, 2, { turn: 2 });
   put('portal', 3, 5, { colour: 'gronn', turn: 2, to: 'romskip', locked: true });
   put('evne', 5, 17); put('evne', 18, 17);
-  for (const [x, y] of [[28, 27], [9, 20], [27, 3]]) put('monster', x, y);
+  for (const [x, y] of [[28, 27], [7, 22]]) put('monster', x, y);
   for (const [x, y, colour, mode] of [[4, 6, 'gronn', 'flimrer'], [11, 11, 'varm', 'flimrer'], [12, 12, 'varm', 'lyser'], [20, 7, 'varm', 'flimrer'], [23, 8, 'rod', 'flimrer'], [27, 13, 'varm', 'flimrer'], [22, 23, 'varm', 'lyser'], [4, 27, 'varm', 'flimrer']]) put('lampe', x, y, { colour, mode });
   for (const [x, y] of [[16, 9], [25, 18], [8, 24], [19, 27]]) put('ild', x, y);
   for (const [x, y] of [[13, 5], [7, 9], [17, 13], [23, 17], [14, 20], [10, 26], [26, 25], [28, 8], [6, 22], [18, 23], [21, 12], [3, 13]]) put('take', x, y);
