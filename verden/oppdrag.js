@@ -511,6 +511,7 @@ export class Quest {
     this.ticking = this.timed && !(fight && fight.state !== 'slag') && !this.bane.sheltered(cx, cy);
     if (!fight) for (const m of game.hunters ?? []) m.hungry = this.late;
     if (!this.ticking) return;
+    if (this.late && game.eel) game.eel.wait = Math.min(game.eel.wait, 5); // ålen kommer tett
     if (this.table && !this.started) {
       this.started = true;
       this.game.say(`${TIME / 60} minutes out here before\nthe force field runs out.`, 4);
@@ -532,6 +533,7 @@ export class Quest {
     if (this.table) { this.dropField(); return; }
     game.sound.once('alarm');
     game.say(TOO_LATE[this.finale ? 'storm' : this.bane.key] ?? 'Time is up!\nThey know where you are. RUN!', 5);
+    if (this.fight) { game.most++; game.queue?.push('kryper'); } // én til kommer ut i arenaen
     game.world.sun?.fall?.(); // monstrene ute kommer bare i mørket
   }
 
