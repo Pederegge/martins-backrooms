@@ -390,7 +390,7 @@ def bake(objects, paint, name, size, out, small=2, samples=8, high=None, reach=.
         image.colorspace_settings.name = 'sRGB' if which == 'farge' else 'Non-Color'
         slot.image = image
         use(which)
-        s.cycles.samples = samples if which != 'data' else max(4, samples // 2)
+        s.cycles.samples = {'farge': samples, 'data': max(4, samples // 2), 'form': 2}[which]  # formen bakes på én kjerne og er treg
         if which == 'form':
             bpy.ops.object.bake(type='NORMAL', normal_space='OBJECT', normal_r='POS_X', normal_g='POS_Y', normal_b='POS_Z', **more)
         else:

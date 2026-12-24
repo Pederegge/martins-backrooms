@@ -570,7 +570,7 @@ export async function buildWorld(bane, renderer) {
       const thick = sun.fog(normal.fog, FOG_COLOURS[fogColour].rgb);
       look.shared.uFog.value = safe ? 0 : thick;
       alarm.level += (alarm.goal - alarm.level) * Math.min(1, delta * 0.9);
-      way?.set(safe ? 0 : alarm.level);
+      way?.set(safe ? 0 : alarm.level * Math.max(0, 1 - dim * 1.5)); // ingenting lyser gjennom når det blir svart
       if (alarm.level > 0.01 && !safe) {
         // Kaldt, hvitt lys over alt, og et rødt som går i bølger. Under ett blink i sekundet, og aldri brått.
         const a = alarm.level * (1 - dim);

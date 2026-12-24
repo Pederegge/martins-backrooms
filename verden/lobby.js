@@ -20,7 +20,7 @@ const HALLWAY = -10;           // så langt går gangen bak speilet
 const WING = 5;                // og så langt ut går fløyene
 const LIGHT = [0.42, 0.44, 0.42];
 const RED = [0.3, 0.09, 0.08];
-const NAMES = { vanlig: 'THE THIN ONE', liten: 'THE CREEP', stor: 'THE BIG ONE', sag: 'THE SAW', kriger: 'THE WARRIOR', kjempe: 'THE GIANT' };
+const NAMES = { vanlig: 'THE THIN ONE', liten: 'THE CREEP', stor: 'THE BIG ONE', sag: 'THE SAW', kriger: 'THE WARRIOR', kjempe: 'THE GIANT', kryper: 'THE CRAWLER', hornet: 'THE HORNED', spytter: 'THE SPITTER' };
 const nameOf = (monster) => {
   const kind = Object.keys(KINDS).find((k) => KINDS[k] === monster.kind);
   return NAMES[kind] ?? kind.toUpperCase();
