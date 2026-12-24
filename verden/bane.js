@@ -74,7 +74,7 @@ export const THINGS = [
 ];
 
 // Kart en portal kan føre til, og hvor de ligger.
-export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json' };
+export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', gladiator: './gladiator.js' };
 
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;
@@ -362,7 +362,7 @@ export async function fromCode(code) {
 export const martinsKart = () => loadMap('martins-kart');
 
 export async function loadMap(key) {
-  // Ruinbyen og øya er laget i kode, se terreng.js.
+  // Ruinbyen, øya og Gladiator er laget i kode, se terreng.js og gladiator.js.
   if (MAPS[key].endsWith('.js')) return (await import(MAPS[key])).map();
   const answer = await fetch(new URL(MAPS[key], import.meta.url));
   if (!answer.ok) throw new Error(`Could not find the map ${key}.`);

@@ -1,0 +1,319 @@
+// Gladiator: bare arenaen, og bølger som blir vanskeligere og vanskeligere. Hvor lenge klarer du deg?
+// Kartet er arenaen uten gangene. Du kommer hit fra portalen i lobbyen eller fra knappen på forsiden.
+import * as THREE from 'three';
+import { Bane, CELL, cellIndex } from './bane.js';
+import { BAD, DIM, ON, blank, write } from './teknikk.js';
+import { SKILLS } from '../monstre/evner.js';
+
+const LIVES = 3;         // så mange liv begynner du med
+const FULL = 5;          // har du så mange, får du en evne i stedet for et liv
+const FIRST = 5;         // sekunder fra sverdet er ditt til den første bølgen
+const REST = 6;          // og fra premien er tatt til den neste
+const NUDGE = 16;        // sekunder før du får et hint til om premien
+const BOSS = 5;          // hver femte bølge er en boss
+const TOUGH = [5, 4];     // den første bossen tåler ni slag, den neste fire til
+const PAIRS = 3;         // fra denne bølgen kan to være oppe samtidig. Flere enn det hakker i brillene
+const GATE = { x: 16, y: 23 };   // portalen tilbake til lobbyen
+const START = { x: 16, y: 22 };
+const INSIDE = [9, 23];  // radene på kartet som er selve arenaen
+const SAVED = 'martins-backrooms.gladiator';
+
+// Hva hvert slag teller i en bølge, og hvilken bølge det kan komme fra.
+const FOES = {
+  vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 2 }, kryper: { cost: 1, from: 3 }, stor: { cost: 1.5, from: 4 }, spytter: { cost: 1.5, from: 6 },
+  sag: { cost: 2, from: 7 }, kriger: { cost: 2, from: 8 }, hornet: { cost: 2.5, from: 9 }, kjempe: { cost: 3.5, from: 11 },
+};
+// Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
+const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'sverddel'];
+const HINTS = {
+  sverddel: 'You beat them!\nTake the sword part.', evne: 'You beat them!\nTake the power card.', liv: 'You beat them!\nTake the extra life.',
+  blaster: 'You beat the boss!\nTake his blaster.',
+};
+
+export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// Hvor farlig det er, fra 0 og oppover. Monstrene blir fortere og mer utholdende av det.
+export const dangerOf = (wave) => Math.min(2.5, 0.08 * (wave - 1));
+
+// Fiendene i en bølge, i den rekkefølgen de kommer. De lette kommer først.
+export function foesOf(wave, random = Math.random) {
+  let left = 1 + 0.8 * (wave - 1);
+  const kinds = [];
+  if (wave % BOSS === 0) left = 1.2 * (wave / BOSS - 1);
+  else {
+    // Et nytt slag er alltid med den første gangen det kan komme.
+    const fresh = Object.keys(FOES).find((k) => FOES[k].from === wave);
+    if (fresh) { kinds.push(fresh); left -= FOES[fresh].cost; }
+  }
+  while (left >= 1) {
+    const spits = kinds.filter((k) => k === 'spytter').length;
+    const free = Object.keys(FOES).filter((k) => FOES[k].from <= wave && FOES[k].cost <= left && !(k === 'spytter' && spits > 1));
+    // Trekker to og tar den tyngste, så de små blir sjeldnere etter hvert.
+    const [a, b] = [0, 1].map(() => free[Math.floor(random() * free.length)]);
+    const kind = wave > 5 && FOES[b].cost > FOES[a].cost ? b : a;
+    kinds.push(kind);
+    left -= FOES[kind].cost;
+  }
+  kinds.sort((a, b) => FOES[a].cost - FOES[b].cost);
+  if (wave % BOSS === 0) kinds.push('miniboss');
+  return kinds;
+}
+
+export function prizeAfter(wave, lives) {
+  const prize = PRIZES[wave - 1] ?? (wave % 2 ? 'liv' : 'evne');
+  return prize === 'liv' && lives >= FULL ? 'evne' : prize;
+}
+
+// Rekorden ligger bare i nettleseren her, og sendes ikke noe sted.
+export function readRecord() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(SAVED)); } catch { /* ingen rekord ennå */ }
+  return Object.fromEntries(['wave', 'time', 'felled'].map((k) => [k, Number.isFinite(saved?.[k]) ? saved[k] : 0]));
+}
+
+function saveRecord(record) {
+  try { localStorage.setItem(SAVED, JSON.stringify(record)); } catch { /* da huskes den bare til siden lukkes */ }
+}
+
+export async function map() {
+  const answer = await fetch(new URL('./rom/arena.json', import.meta.url));
+  if (!answer.ok) throw new Error('Could not find the arena.');
+  const bane = Bane.from(await answer.json());
+  const inside = (y) => y >= INSIDE[0] && y <= INSIDE[1];
+  bane.name = 'Gladiator';
+  bane.key = 'gladiator';
+  bane.floor.forEach((_, i) => { if (!inside(Math.floor(i / 32))) bane.floor[i] = 0; });
+  bane.things = bane.things.filter((t) => inside(t.y) && !['liv', 'portal', 'start'].includes(t.type));
+  bane.things.push({ type: 'start', ...START, turn: 0 }, { type: 'portal', ...GATE, colour: 'bla', turn: 0, to: 'martins-kart', locked: true });
+  bane.settings.danger = 0;
+  bane.chapter = (quest) => new Gladiator(quest);
+  return bane;
+}
+
+// En skjerm som henger på en vegg.
+function screen(wide, high, w, h) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Group();
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(wide, high), new THREE.MeshBasicMaterial({ map }));
+  const back = new THREE.Mesh(new THREE.BoxGeometry(wide + 0.08 * high, high * 1.08, 0.05), new THREE.MeshBasicMaterial({ color: 0x0b0d0e }));
+  back.position.z = -0.03;
+  mesh.add(back, face);
+  return { mesh, map, pen: canvas.getContext('2d') };
+}
+
+// Skiltet ved siden av portalen i lobbyen.
+export function lobbySign(portal) {
+  const { mesh, pen } = screen(1.5, 1.5, 512, 512);
+  const best = readRecord();
+  blank(pen, 512, 512, '255, 122, 90');
+  write(pen, 'GLADIATOR', 256, 84, 76, BAD, { align: 'center', weight: 800 });
+  write(pen, 'HOW LONG CAN', 256, 186, 40, ON, { align: 'center' });
+  write(pen, 'YOU SURVIVE?', 256, 236, 40, ON, { align: 'center' });
+  pen.fillStyle = DIM;
+  pen.fillRect(40, 296, 432, 3);
+  if (best.wave) {
+    write(pen, 'YOUR RECORD', 256, 340, 32, DIM, { align: 'center', weight: 700 });
+    write(pen, `WAVE ${best.wave}`, 256, 396, 58, ON, { align: 'center', weight: 700 });
+    write(pen, clock(best.time), 256, 458, 46, ON, { align: 'center' });
+  } else write(pen, 'NO RECORD YET', 256, 398, 40, DIM, { align: 'center', weight: 700 });
+  mesh.position.set((portal.x + 0.5) * CELL + 2.05, 1.5, portal.y * CELL + 0.08);
+  return mesh;
+}
+
+export class Gladiator {
+  constructor(quest) {
+    this.quest = quest;
+    const { game, bane } = quest;
+    Object.assign(this, { game, bane });
+    this.hello = 'Gladiator!\nPull the sword out of the water.';
+    this.record = readRecord();
+    // Det du hadde med deg fra resten av spillet, får du tilbake når du går herfra. Her begynner alle likt.
+    const { sword, skills, bracelet, blaster } = game;
+    this.kept = quest.fresh
+      ? { lives: quest.lives, sword: { owned: false, power: 0, blaster: false }, skills: [], waiting: [] }
+      : { lives: quest.lives, sword: { owned: sword.owned, power: sword.power, blaster: blaster.owned }, skills: [...skills.owned.keys()], waiting: [...bracelet.waiting] };
+    // Tavla henger på tribunen, der maskinen med illusjonen ellers står.
+    const { illusion } = game.world.arena;
+    illusion.mend();
+    illusion.machine.visible = illusion.halo.visible = false;
+    this.board = screen(8, 4, 1024, 512);
+    this.board.mesh.position.copy(illusion.machine.position).y += 2.5;
+    this.board.mesh.rotation.y = illusion.machine.rotation.y;
+    quest.group.add(this.board.mesh);
+    const water = bane.things.find((t) => t.type === 'sverd');
+    this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
+    this.begin();
+  }
+
+  // Alt er som første gang: sverdet står i vannet, og portalen hjem er åpen.
+  begin() {
+    const { game, quest } = this;
+    Object.assign(this, { state: 'sverd', wave: 0, time: 0, felled: 0, wait: 0, before: 0, improved: false });
+    this.bane.settings.danger = 0;
+    this.dropPrize();
+    game.clearFoes();
+    game.loseSkills();
+    game.resetSword({ owned: false, power: 0 });
+    quest.lives = LIVES;
+    game.unlock();
+  }
+
+  leave() {
+    const { game, kept } = this;
+    this.score();
+    this.quest.lives = kept.lives;
+    game.resetSword(kept.sword);
+    game.loseSkills();
+    game.keepSkills(kept.skills, kept.waiting);
+    this.board.map.dispose();
+  }
+
+  // To korte linjer til klokka på håndleddet.
+  get lines() {
+    return {
+      sverd: ['Pull out', 'the sword'], pause: ['Get ready for', `Wave ${this.wave + 1}`], premie: ['Take', 'the prize'],
+      slag: [`Wave ${this.wave} / ${this.game.foes} left`, clock(this.time)],
+    }[this.state];
+  }
+
+  get mood() {
+    const hunted = this.state === 'slag' && this.game.hunters.some((h) => h.state === 'jager');
+    return { tension: this.state === 'slag' ? Math.min(1, 0.5 + 0.05 * this.wave) : 0.2, hunted };
+  }
+
+  update(delta) {
+    const { game, state } = this;
+    this.wait -= delta;
+    if (state === 'sverd' && game.sword.owned) this.rest(FIRST);
+    else if (state === 'pause' && this.wait <= 0) this.send();
+    else if (state === 'slag') {
+      this.time += delta;
+      this.wearDown();
+      const { foes } = game;
+      this.felled += Math.max(0, this.before - foes);
+      this.before = foes;
+      if (!foes) this.beaten();
+    } else if (state === 'premie') {
+      if (this.prize.taken) this.rest(REST);
+      else if (this.wait <= 0) {
+        this.wait = NUDGE;
+        game.say('Take the prize by the water\nwhen you are ready for more.', 4);
+      }
+    }
+    this.draw();
+  }
+
+  // Bossen er lettere de første gangene, og tar du skade på den før du mister et liv, er den like skadet når den kommer igjen.
+  wearDown() {
+    for (const m of this.game.monsters) if (m.name === 'miniboss' && m.away <= 0) this.boss = m.health = Math.min(m.health, this.boss);
+  }
+
+  rest(seconds) {
+    this.state = 'pause';
+    this.wait = seconds;
+    this.cheer(4);
+  }
+
+  // Slipper løs neste bølge. Portalen er stengt til den er slått, så du ikke rygger inn i den.
+  send() {
+    const { game } = this;
+    this.wave++;
+    this.state = 'slag';
+    this.dropPrize();
+    this.bane.settings.danger = dangerOf(this.wave);
+    const kinds = foesOf(this.wave);
+    game.relock(new Set());
+    // Monstre holder seg ellers unna portaler, og da kunne man stått trygt i den mens den er stengt.
+    for (const m of game.monsters) m.hunter.free[cellIndex(GATE.x, GATE.y)] = 1;
+    game.sound.once('horn');
+    this.cheer(5);
+    game.wave(kinds.length, kinds, this.wave < PAIRS || kinds.length === 1 ? 1 : 2);
+    this.before = kinds.length;
+    this.boss = TOUGH[0] + TOUGH[1] * (this.wave / BOSS);
+    const boss = kinds.includes('miniboss');
+    game.say(boss ? `Wave ${this.wave}: the boss!\nHit his shots back with the sword.` : `Wave ${this.wave}`, boss ? 5 : 3);
+  }
+
+  beaten() {
+    const { game, quest } = this;
+    this.state = 'premie';
+    this.wait = NUDGE;
+    this.cheer(7);
+    this.score();
+    game.unlock();
+    const what = prizeAfter(this.wave, quest.lives);
+    this.prize = quest.addItem(what, this.spot, what === 'evne' ? this.newSkill() : undefined);
+    game.say(HINTS[what], 4);
+  }
+
+  // En evne du ikke har ennå. Har du alle, blir de klare igjen med en gang.
+  newSkill() {
+    const { skills, bracelet } = this.game;
+    const free = Object.keys(SKILLS).filter((id) => !skills.owned.has(id) && !bracelet.waiting.includes(id));
+    return free[Math.floor(Math.random() * free.length)];
+  }
+
+  dropPrize() {
+    const { quest, prize } = this;
+    if (!prize) return;
+    quest.group.remove(prize.mesh, prize.halo);
+    quest.items = quest.items.filter((i) => i !== prize);
+    this.prize = null;
+  }
+
+  // Et monster tok deg. Bølgen går videre til livene er slutt. Svarer ja når det var det siste.
+  lose() {
+    const { game, quest } = this;
+    quest.lives--;
+    if (quest.lives > 0) {
+      game.say(`You lost a life. ${quest.lives} left.\nKeep fighting!`, 5);
+      return false;
+    }
+    const { wave, time, felled } = this;
+    const better = this.score();
+    this.last = { wave, time, felled, better };
+    this.begin();
+    game.sound.once('jubel');
+    game.say(`${better ? 'New record!' : 'Game over.'} Wave ${wave}, ${clock(time)}\nPull the sword to try again.`, 9);
+    return true;
+  }
+
+  // Lagrer det som er bedre enn før. Svarer ja når noe er det.
+  score() {
+    const { record } = this;
+    let better = Boolean(this.improved);
+    for (const k of ['wave', 'time', 'felled']) if (this[k] > record[k]) { record[k] = this[k]; better = true; }
+    if (better) saveRecord(record);
+    this.improved = better && this.wave > 0;
+    return better;
+  }
+
+  cheer(seconds) {
+    this.game.world.arena.cheer(seconds);
+    this.game.sound.once('jubel');
+  }
+
+  // Tavla på tribunen. Den tegnes bare på nytt når noe er annerledes.
+  draw() {
+    const { record, last, state } = this;
+    const over = state === 'sverd' && last;
+    const now = over ? last : this;
+    const seen = [state, now.wave, Math.floor(now.time), now.felled, record.wave, Math.floor(record.time)].join();
+    if (seen === this.seen) return;
+    this.seen = seen;
+    const { pen, map } = this.board;
+    blank(pen, 1024, 512);
+    write(pen, over ? (last.better ? 'NEW RECORD' : 'GAME OVER') : 'GLADIATOR', 512, 64, 84, over && !last.better ? BAD : ON, { align: 'center', weight: 800 });
+    [['WAVE', now.wave || '-'], ['TIME', clock(now.time)], ['BEATEN', now.felled]].forEach(([name, value], i) => {
+      const x = [170, 512, 854][i];
+      write(pen, name, x, 164, 48, DIM, { align: 'center', weight: 700 });
+      write(pen, String(value), x, 262, 124, ON, { align: 'center', weight: 700 });
+    });
+    pen.fillStyle = DIM;
+    pen.fillRect(50, 352, 924, 4);
+    write(pen, record.wave ? `BEST: WAVE ${record.wave}, ${clock(record.time)}` : 'NO RECORD YET', 512, 430, 64, '#ffc46a', { align: 'center', weight: 700 });
+    map.needsUpdate = true;
+  }
+}

@@ -14,6 +14,7 @@ import { podModel } from './skip.js';
 import { Dive } from './hav.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
+import { lobbySign } from './gladiator.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
 import { memoryCard } from '../monstre/armband.js';
@@ -124,7 +125,8 @@ export class Quest {
       if (t.type === 'liv' && (!bane.key || Math.random() < LUCK)) this.addItem('liv', at(t, 0.55));
       if (t.type === 'perle') this.addItem('perle', at(t, 0.7), pearls++);
       if (t.type === 'sverddel') this.addItem('sverddel', at(t, 0.6));
-      if (t.type === 'sverd' && game.wave) this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)));
+      if (t.type === 'sverd' && game.wave && !bane.chapter) this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)));
+      if (t.type === 'portal' && t.to === 'gladiator') this.group.add(lobbySign(t));
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') this.makePod(at(t));
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
@@ -550,6 +552,7 @@ export class Quest {
   lose() {
     const { game } = this;
     if (this.over) return true;
+    if (this.chapter?.lose) return this.chapter.lose();
     this.lives--;
     if (this.lives > 0) {
       this.reset();
