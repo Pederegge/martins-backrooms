@@ -10,9 +10,23 @@ const NIGHT = new THREE.Vector3(1, 1, 1);
 const LOOK_AGAIN = 0.12; // sekunder mellom hver gang lyset rundt figuren regnes ut på nytt
 
 const files = new Map();
+const PATIENCE = 12_000; // millisekunder før et forsøk regnes som mislykket
+const TRIES = 3; // nettet i brillene kan svikte et øyeblikk, så vi prøver flere ganger før vi gir opp
+
+async function fetchFigure(url) {
+  for (let i = 1; ; i++) {
+    try {
+      return await Promise.race([new GLTFLoader().loadAsync(url), new Promise((_, fail) => { setTimeout(fail, PATIENCE, new Error('The download stopped.')); })]);
+    } catch (error) {
+      if (i >= TRIES) throw error;
+      await new Promise((next) => { setTimeout(next, 700 * i); });
+    }
+  }
+}
+
 export function loadFigure(path) {
   if (!files.has(path)) {
-    const file = new GLTFLoader().loadAsync(new URL(path, import.meta.url).href);
+    const file = fetchFigure(new URL(path, import.meta.url).href);
     files.set(path, file);
     file.catch(() => files.delete(path));
   }

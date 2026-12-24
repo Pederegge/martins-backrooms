@@ -23,7 +23,7 @@ const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-lit
 const GIANT = './figurer/romvesen.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
-const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['liten', 'sag', 'vanlig'], romskip: ['sag', 'kryper', 'hornet'], andre: ['vanlig', 'liten', 'sag'] };
+const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['liten', 'sag', 'vanlig'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], andre: ['vanlig', 'liten', 'sag'] };
 const PLAYER = './figurer/spiller.glb';
 const EEL = './figurer/aal.glb';
 const BEAR = './figurer/bamse.glb';
@@ -138,12 +138,14 @@ export class HuntGame extends Game {
     const kindOf = (t, i) => t.kind ?? cast[i % cast.length];
     const fighting = far || danger >= 0.5 || bane.things.some((t) => t.type === 'sverd');
     // Bare figurene som trengs på dette kartet, blir hentet.
-    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(['arena', 'gladiator'].includes(bane.key) ? CASTING : fighting ? ['kriger', 'kjempe', 'sag', 'hornet'] : [])])].filter((k) => FIGURES[k]);
+    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(bane.key === 'arena' ? CASTING : fighting && bane.key !== 'gladiator' ? ['kriger', 'kjempe', 'sag', 'hornet'] : [])])].filter((k) => FIGURES[k]);
     const eel = Eel.kindFor(bane);
+    const { travelling } = this;
     const bears = Bears.livesOn(bane);
     const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([PLAYER, ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL, bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
     const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
-    const fresh = !this.travelling;
+    if (this.travelling !== travelling) throw new Error('It took too long.'); // du er alt sendt tilbake
+    const fresh = !travelling;
     await super.open(bane);
     if (fresh) {
       this.loseSkills();
@@ -178,6 +180,18 @@ export class HuntGame extends Game {
     this.fists = {};
     const start = bane.start();
     this.restart((start.x + 0.5) * CELL, (start.y + 0.5) * CELL);
+  }
+
+  // Henter det som trengs for å komme i gang på et kart, mens man fortsatt er i menyen.
+  static prepare(key) { return Promise.all([PLAYER, ...CAST[key].map((k) => FIGURES[k])].map(loadFigure)); }
+
+  // Henter ett slag til mens man spiller. Svarer med noe som lærer monstrene det, når det passer at bildet stopper et øyeblikk.
+  async recruit(kind) {
+    const file = await loadFigure(FIGURES[kind]);
+    return () => {
+      for (const m of this.monsters) m.learn(kind, file);
+      this.monsters[0]?.figures[kind].root.traverse((o) => { if (o.material?.map) this.renderer.initTexture(o.material.map); });
+    };
   }
 
   close() {
