@@ -5,12 +5,12 @@ import { shared } from './flater.js';
 const [DAY, SUNSET, NIGHT, DAWN] = [28, 16, 150, 14]; // sekunder
 const AROUND = DAY + SUNSET + NIGHT + DAWN;
 // Lyset ute er bakt som skumring. Dette er hva det ganges med når sola er oppe, når den går ned og om natta.
-const NOON = [2.9, 2.45, 2.5];
-const LOW = [2.1, 1.15, 0.9];
+const NOON = [1.3, 1.15, 1.25];
+const LOW = [1.05, 0.62, 0.52];
 const DARK = [0.22, 0.28, 0.42]; // blått og nesten svart
-const DAY_FOG = [0.25, 0.29, 0.33];
+const DAY_FOG = [0.14, 0.165, 0.19];
 const NIGHT_FOG = [0.1, 0.17, 0.2];
-const LOW_FOG = [0.42, 0.2, 0.12];
+const LOW_FOG = [0.26, 0.135, 0.09];
 const SUNK = 0.36; // sola står allerede lavt når dagen begynner
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -61,6 +61,6 @@ export class DayAndNight {
     const sky = mix(DAY_FOG, LOW_FOG, smooth(0.2, 0.6, this.low));
     shared.uFogColour.value.setRGB(...mix(sky, mix(colour, NIGHT_FOG, 0.7), this.night), THREE.LinearSRGBColorSpace);
     const wave = 0.7 * Math.sin(this.time * 0.13);
-    return (0.022 + 0.02 * smooth(SUNK, 0.62, this.low)) * this.day + thick * (3 + wave) * this.night;
+    return (0.058 + 0.012 * smooth(SUNK, 0.62, this.low)) * this.day + thick * (3 + wave) * this.night;
   }
 }

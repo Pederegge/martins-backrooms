@@ -15,6 +15,7 @@ import { Blaster, blasterMesh, passes } from './blaster.js';
 import { BITES, SCARES, pick } from './skremsel.js';
 import { Fright } from './stemme.js';
 import { Eel } from './aal.js';
+import { CASTING } from '../verden/kamp.js';
 import { Crowd } from './flokk.js';
 import { Bears } from './bamser.js';
 
@@ -135,7 +136,7 @@ export class HuntGame extends Game {
     const kindOf = (t, i) => t.kind ?? cast[i % cast.length];
     const fighting = far || danger >= 0.5 || bane.things.some((t) => t.type === 'sverd');
     // Bare figurene som trengs på dette kartet, blir hentet.
-    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(fighting ? ['kriger', 'kjempe', 'sag'] : [])])].filter((k) => FIGURES[k]);
+    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(bane.key === 'arena' ? CASTING : fighting ? ['kriger', 'kjempe', 'sag'] : [])])].filter((k) => FIGURES[k]);
     const eel = Eel.kindFor(bane);
     const bears = Bears.livesOn(bane);
     const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([PLAYER, ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL, bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
@@ -462,7 +463,9 @@ export class HuntGame extends Game {
   pressSwing() { if (!this.light && !this.scare && !this.trip) this.sword.slash(); }
 
   // Slipper fiender opp av bakken. kinds er slagene som er med, og de brukes etter tur. Høyst tre er oppe samtidig.
-  wave(count, kinds = ['vanlig']) {
+  // most er hvor mange som kan være oppe samtidig.
+  wave(count, kinds = ['vanlig'], most = MOST) {
+    this.most = most;
     this.bury();
     this.arena = true;
     this.queue = Array.from({ length: count }, (_, i) => kinds[i % kinds.length]);
@@ -603,15 +606,30 @@ export class HuntGame extends Game {
     this.pause = 0.8; // én om gangen, så det ikke hakker
     for (const m of this.monsters) if (Math.abs(m.danger - danger) > 0.1) m.harden(danger);
     if (!this.queue.length) return;
+    if (this.arena && this.monsters.filter((m) => m.away <= 0).length >= (this.most ?? MOST)) return;
     const free = this.monsters.find((m) => m.away === Infinity && m.sunk === 1);
     if (!free) return;
     // Bare plasser det går an å komme til deg fra.
     const steps = free.hunter.distances(Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL));
     const gates = this.bane.things.filter((t) => t.type === 'monster' && steps[cellIndex(t.x, t.y)] >= 0
       && Math.hypot((t.x + 0.5) * CELL - this.head.x, (t.y + 0.5) * CELL - this.head.z) > 4);
+    // I arenaen kommer de alltid opp et sted du ser, og et stykke unna. Ser du bort, velges stedet nærmest dit du ser.
+    if (this.arena) {
+      const off = (t) => {
+        const [x, z] = [(t.x + 0.5) * CELL - this.head.x, (t.y + 0.5) * CELL - this.head.z];
+        const far = Math.hypot(x, z);
+        return Math.acos(Math.min(1, Math.max(-1, (x * this.forward.x + z * this.forward.z) / (far * Math.hypot(this.forward.x, this.forward.z) || 1)))) + (far < 7 ? 1 : 0);
+      };
+      gates.sort((a, b) => off(a) - off(b));
+      const ahead = gates.filter((t) => off(t) < 0.9);
+      gates.splice(Math.max(1, ahead.length));
+    }
     const gate = gates[Math.floor(Math.random() * gates.length)];
     const spot = gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8);
-    if (spot) free.rise(this.queue.shift(), spot, true);
+    if (!spot) return;
+    free.rise(this.queue.shift(), spot, true);
+    // Du hører hvor det kommer opp.
+    if (this.arena) this.sound?.from('kjetting', [spot.x, 0.6, spot.z], { level: 1.8, reach: 6 });
   }
 
   // --- Jumpscarene ---

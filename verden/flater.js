@@ -391,7 +391,7 @@ export function mist() {
       void main() {
         float n = texture2D(uNoise, vUv * 0.42 + vSeed * 7.0 + uTime * vec2(0.008, -0.005)).r;
         float shape = smoothstep(0.5, 0.05, distance(vUv, vec2(0.5)));
-        float a = shape * smoothstep(0.28, 0.75, n) * 0.8 * vNear * (1.0 - uDay);
+        float a = shape * smoothstep(0.28, 0.75, n) * 0.8 * vNear * (1.0 - 0.55 * uDay);
         gl_FragColor = vec4(finish(uFogColour * vTint.rgb), a);
         #include <colorspace_fragment>
       }`,

@@ -2,7 +2,8 @@
 // Selve kuttet vises aldri. Da er det helt svart, og du har bare lydene. Etterpå har du to stubber med bandasje.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
-import { GLOWING, shader, solid } from './kosmos.js';
+import { GLOWING, shader } from './kosmos.js';
+import { Surgery, loadSurgery } from '../monstre/operasjon.js';
 
 // Når ting skjer, i sekunder: lampa tennes, monsteret kommer, det blir svart, og lyset kommer tilbake.
 const [LAMP, ENTER, CUT, QUIET, BACK] = [2.6, 4.2, 16.2, 21, 23.2];
@@ -171,6 +172,7 @@ export class Operation {
       add(stubShape(side), bandage(u), this.stubs);
     }
     this.stubs.visible = false;
+    loadSurgery().catch(() => {});
     // Bordet med verktøyet hans.
     add(mergeGeometries([new THREE.BoxGeometry(0.5, 0.03, 0.8), new THREE.CylinderGeometry(0.02, 0.02, 0.75, 8).translate(0, -0.38, 0).toNonIndexed(), ...[-0.3, -0.12, 0.05, 0.24].map((z, i) => new THREE.BoxGeometry(0.3 - 0.04 * i, 0.012, 0.03 + 0.012 * i).rotateY(0.2 * (i - 1.5)).translate(0, 0.024, z))].map((g) => (g.index ? g.toNonIndexed() : g))).translate(-1.02, -0.52, -0.95), steel);
   }
@@ -185,6 +187,7 @@ export class Operation {
   black() {
     if (this.gone) return;
     this.gone = true;
+    this.engine?.stop();
     this.time = Math.max(this.time, CUT);
     if (this.game.me) this.game.me.legs = false;
   }
@@ -203,7 +206,12 @@ export class Operation {
     this.once('port', ENTER);
     this.once('verktoy', ENTER + 3.4);
     this.once('pesing', ENTER + 7);
-    if (this.time > ENTER && !this.gone) this.surgeon?.update(delta, this.game.head);
+    if (this.time > ENTER && !this.gone) {
+      this.surgeon ??= new Surgery(this.root, this.game.context, { onCut: () => this.black() });
+      this.surgeon.lamp = uLamp.value;
+      this.surgeon.update(delta);
+      this.motor(this.time - ENTER);
+    }
     if (this.time >= CUT) this.black();
     const t = this.time;
     this.once('knapp', CUT);
@@ -223,17 +231,29 @@ export class Operation {
     uLamp.value = after ? 0.7 * smooth(t, BACK, BACK + 1.6) : smooth(t, LAMP, LAMP + 0.25);
     uBack.value = after ? 0.5 * smooth(t, BACK, BACK + 2) : smooth(t, 0.4, 2.4);
     const g = this.glass.material.uniforms;
-    g.uOn.value = uBack.value;
+    g.uOn.value = 0.5 * uBack.value;
     g.uNear.value = after ? 0 : smooth(t, 1.5, 9.5);
     g.uEyes.value = smooth(t, BACK + 2.6, BACK + 4) * (1 - smooth(t, LENGTH - 1.2, LENGTH - 0.3));
     this.legs.visible = this.straps.visible = !after;
     this.open.visible = this.stubs.visible = after;
-    if (this.surgeon) this.surgeon.root.visible = t > ENTER && !after;
     // Tærne spreller når du skjønner hva som skjer.
     const fear = 0.05 + 0.2 * smooth(t, LAMP, ENTER + 2);
     this.feet.forEach((f, i) => { f.rotation.set(-0.35 + fear * Math.sin(t * 6 + i * 2), 0, (i ? -0.1 : 0.1) + fear * Math.sin(t * 4.3 + i)); });
     // Stubbene rykker litt når du prøver å bevege beina.
     this.stubs.rotation.x = after ? 0.05 * Math.sin(t * 5) * smooth(t, BACK + 1, BACK + 2) : 0;
+  }
+
+  // Motoren i saga: den hoster i gang når han løfter den, og går for fullt når han ser på deg.
+  motor(t) {
+    if (t < 7.4) return;
+    this.engine ??= this.game.sound.hold('sagmotor', this.root.localToWorld(new THREE.Vector3(0.4, -0.2, -1.2)).toArray(), { reach: 3 });
+    const full = smooth(t, 7.4, 9.5);
+    this.engine.set({ level: 0.25 + 0.65 * full, rate: 0.5 + 0.55 * full + 0.03 * Math.sin(t * 17) });
+  }
+
+  stop() {
+    this.engine?.stop();
+    this.surgeon?.stop();
   }
 
   // Er det helt svart nå?

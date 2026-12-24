@@ -993,6 +993,19 @@ def straalejakt(seconds=6):
     save('straalejakt', room(.8 * norm(buzz) * throb + .28 * song * (.4 + .6 * throb) + .22 * grit * throb, 1.4, .25, 6000), True, .8, 96)
 
 
+def sagmotor(seconds=3):
+    """En gammel motorsag på tomgang. Farten styres i spillet."""
+    n = int(seconds * RATE)
+    s = np.arange(n) / RATE
+    out = np.zeros(n)
+    beat = whole(46, seconds)
+    for i in range(int(beat * seconds)):
+        k = times(.05)
+        add(out[:], i / beat, rng.uniform(.75, 1.1) * (norm(band(noise(len(k)), 90, 2600)) + 1.5 * np.sin(2 * np.pi * 92 * k)) * np.exp(-k * 85))
+    chain = np.sin(2 * np.pi * whole(690, seconds) * s) * np.sin(2 * np.pi * whole(691.7, seconds) * s) + .5 * norm(band(noise(n), 2500, 7000)) * (.5 + .5 * np.sin(2 * np.pi * beat * s))
+    save('sagmotor', room(norm(out) + .28 * chain, 1.2, .2, 6500), True, .7, 96)
+
+
 def ping():
     """Den har sett seg om: et rovdyr av metall som peiler."""
     s = times(1.7)
@@ -1140,7 +1153,7 @@ def kjetting(seconds=4):
     save('kjetting', room(out, 3.5, .55, 3000), False, .6)
 
 
-STEMNING = (atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_arena, atmos_lobby, atmos_natt, straalejakt, ping, loft, avgang, pesing, plaskstor, fallvind, hval, port, horn, verktoy, tungeskritt, skriklangt, kjetting)
+STEMNING = (atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_arena, atmos_lobby, atmos_natt, straalejakt, sagmotor, ping, loft, avgang, pesing, plaskstor, fallvind, hval, port, horn, verktoy, tungeskritt, skriklangt, kjetting)
 
 ALL = (jungel, sag, morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
        torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler, hjerte) + STEMNING

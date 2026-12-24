@@ -451,7 +451,7 @@ export async function buildWorld(bane, renderer) {
     if (t.type === 'take') {
       for (let i = 0; i < 4; i++) {
         const turn = (i / 4) * Math.PI * 2;
-        const spot = [x + Math.cos(turn) * 0.8, low + 0.35 + (i % 3) * 0.5, z + Math.sin(turn) * 0.8];
+        const spot = [x + Math.cos(turn) * 0.8, low + 0.62 + (i % 3) * 0.45, z + Math.sin(turn) * 0.8];
         const l = light.at(clamp(spot[0], x - 0.9, x + 0.9), low + 1, clamp(spot[2], z - 0.9, z + 0.9), 0, 0, 0);
         const tint = [0, 1, 2].map((c) => 0.1 + 1.7 * (l[c] + l[3 + c] + l[6 + c]) + [2.4, 1.1, 0.35][c] * l[9]);
         clouds.push({ place: [...spot, Math.random()], size: [2.6, 1.7], tint: [...tint, 0] });

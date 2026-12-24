@@ -54,7 +54,7 @@ export class Intro extends Film {
     for (const e of game.sound.emitters) if (e.live) game.sound.close(e);
     this.emitters = game.sound.emitters;
     game.sound.emitters = [];
-    for (const name of ['ufo', 'straale', 'straalejakt', 'ping', 'loft', 'avgang', 'pesing', 'verktoy', 'sag', 'hyper', 'hjerte', 'hvisking', 'piping', 'bit']) load(game.context, name).catch(() => {});
+    for (const name of ['ufo', 'straale', 'straalejakt', 'ping', 'loft', 'avgang', 'pesing', 'verktoy', 'sag', 'sagmotor', 'hyper', 'hjerte', 'hvisking', 'piping', 'bit']) load(game.context, name).catch(() => {});
     this.outdoors();
     this.window();
     this.operation = new Operation(game, this.group);
@@ -445,6 +445,7 @@ export class Intro extends Film {
   dispose() {
     const { game } = this;
     this.over = true;
+    this.operation.stop();
     this.hum?.stop();
     this.ape?.dispose();
     if (game.me) game.me.legs = false;
