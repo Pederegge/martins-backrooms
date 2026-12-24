@@ -1173,8 +1173,9 @@ STEMNING = (atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_are
 ALL = (jungel, sag, morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
        torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler, hjerte) + STEMNING
 # Skriv navn etter mappen for å lage bare noen av dem.
-for make in ALL:
-    if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:
-        continue
-    make()
-    print(make.__name__)
+if __name__ == '__main__':
+    for make in ALL:
+        if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:
+            continue
+        make()
+        print(make.__name__)

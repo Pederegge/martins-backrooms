@@ -87,6 +87,8 @@ export class Quest {
 
   // Kalles når kartet lukkes.
   leave() {
+    this.chapter?.leave();
+    this.chapter = null;
     this.lobby?.dispose();
     this.lobby = null;
   }
@@ -133,6 +135,8 @@ export class Quest {
     this.shuffle();
     if (this.table && this.left > 0) this.raiseField();
     this.group.add(this.panel);
+    // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
+    this.chapter = bane.chapter?.(this) ?? null;
     this.refresh();
     this.opening = bane.key === 'martins-kart' && this.fresh;
     this.fresh = false;
@@ -173,6 +177,7 @@ export class Quest {
     this.lightPod();
     this.hideCore();
     this.dive?.reset();
+    this.chapter?.reset();
     if (this.table && this.left > 0) this.raiseField();
     if (this.fight) {
       for (const item of this.items.filter((i) => ['sverddel', 'blaster'].includes(i.kind))) this.group.remove(item.mesh, item.halo);
@@ -185,7 +190,7 @@ export class Quest {
   }
 
   greet() {
-    this.game.say({
+    this.game.say(this.chapter?.hello ?? {
       'martins-kart': 'Find the 4 pieces of the key.\nPut it together at the base.',
       romskip: 'They know you are here!\nFollow the green lights to the pod.',
       arena: 'Everyone is watching you.\nPull the sword out of the water.',
@@ -354,7 +359,7 @@ export class Quest {
     const { pen } = this;
     const map = this.bane?.key;
     const text = !this.table ? '' : this.left > 0 ? clock(Math.ceil(this.left)) : '0:00';
-    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}`;
+    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}|${this.chapter?.lines}`;
     if (state === this.shown) return;
     this.shown = state;
     blank(pen, 512, 352);
@@ -376,7 +381,7 @@ export class Quest {
         else if (carried) pen.fillRect(x + 8, 194, 62, 12);
       }
     } else {
-      const lines = this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.core ? ['Find', 'the pod'] : map === 'bum' ? ['Find', 'the core'] : ['Find', 'the gate'];
+      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.core ? ['Find', 'the pod'] : map === 'bum' ? ['Find', 'the core'] : ['Find', 'the gate'];
       write(pen, lines[0].toUpperCase(), 28, 64, 46, DIM, { weight: 700 });
       write(pen, lines[1].toUpperCase(), 28, 144, lines[1].length > 9 ? 66 : 78, ON, { weight: 700 });
     }
@@ -447,6 +452,7 @@ export class Quest {
     this.tick(delta, cx, cy);
     this.fight?.update(delta);
     this.dive?.update(delta);
+    this.chapter?.update(delta);
     this.lobby?.update(delta);
     if (this.pod) this.nearExit = Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
@@ -547,7 +553,7 @@ export class Quest {
     this.lives--;
     if (this.lives > 0) {
       this.reset();
-      game.say(`You lost a life. ${this.lives} left.\nThis map starts over.`, 6);
+      game.say(`You lost a life. ${this.lives} left.\n${this.chapter?.again ?? 'This map starts over.'}`, 6);
       this.refresh();
       return false;
     }
@@ -562,7 +568,8 @@ export class Quest {
   // Hvor spent er det nå? Brukes av musikken.
   mood() {
     const { game } = this;
-    if (game.trip?.kind === 'slutt') return { only: this.finale?.music ?? 'hjem' };
+    if (game.trip?.kind === 'slutt') return this.finale?.mood ?? { only: this.finale?.music ?? 'hjem' };
+    if (this.chapter) return game.light ? { tension: 0, hunted: false } : this.chapter.mood;
     let tension = this.table && this.started && !this.key ? 0.25 * (1 - this.left / TIME) + (this.left < 60 ? 0.35 : 0) : 0.15;
     if (this.core && this.pod) tension = 0.6;
     if (this.fight) tension = this.fight.state === 'slag' ? 0.6 : 0.2;
