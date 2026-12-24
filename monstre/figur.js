@@ -99,6 +99,7 @@ export function looseHead(figure) {
   const [p, n] = [new THREE.Vector3(), new THREE.Vector3()];
   for (const mesh of figure.meshes) {
     const { geometry } = mesh;
+    if (!mesh.material.visible) continue; // panser som er slått av
     const { head, position, normal, uv, color } = geometry.attributes;
     if (!head || !geometry.index) continue;
     const { index } = geometry;
