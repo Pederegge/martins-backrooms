@@ -480,7 +480,18 @@ export async function buildWorld(bane, renderer) {
       const lock = locked.get(t);
       if (!lock || lock.opening) return;
       lock.opening = true;
-      group.add(look.billboards([portalHalo(bane, t)], set.halo));
+      lock.halo ??= look.billboards([portalHalo(bane, t)], set.halo);
+      group.add(lock.halo);
+    },
+    // Banen begynner på nytt, og portalen er stengt igjen.
+    closePortal(t) {
+      const lock = locked.get(t);
+      if (!lock?.opening) return;
+      lock.opening = false;
+      lock.shut = 1;
+      group.remove(lock.halo);
+      lock.mesh.geometry.attributes.tint.setW(0, 1);
+      lock.mesh.geometry.attributes.tint.needsUpdate = true;
     },
     use() {
       look.shared.uLamps.value = lamps;
@@ -489,6 +500,8 @@ export async function buildWorld(bane, renderer) {
       const houses = bane.things.filter((t) => t.type === 'hus');
       look.shared.uHouses.value.forEach((v, i) => (houses[i] ? v.set((houses[i].x + houses[i].w / 2) * CELL, (houses[i].y + houses[i].h / 2) * CELL) : v.set(-1000, -1000)));
     },
+    // Klokka på himmelen begynner forfra.
+    morning() { sun.reset(); },
     update(time, delta, head) {
       if (!safe) arena?.update(delta);
       sun.update(safe ? 0 : delta); // lyset er pause for sola også

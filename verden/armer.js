@@ -15,7 +15,12 @@ const PULL = 1.1;         // så mye lenger kroppen går enn hånden drar
 const BACK = 0.15;        // så lite dytter du deg bakover når hånden skal fram igjen
 const SIDE = 0.6;         // det samme til siden
 const WALL = 0.35;        // og når du dytter rett mot en vegg
-const WATER = 0.55;       // så mye av et svømmetak som blir til fart
+const WATER = 1;          // så mye av et svømmetak som blir til fart
+const SWIM = 2.4;         // det raskeste du svømmer, i meter i sekundet
+export const AFLOAT = 0.22; // så høyt over kanten er øynene når du flyter
+const SINK = 0.1;         // så langt kan hånden presses ned før den løfter kroppen
+const RISE = 2.4;         // så fort kan armene løfte deg, og
+const LOWER = 1.6;        // så rolig kommer du ned igjen, i meter i sekundet
 const FASTEST = 3.6;      // meter i sekundet
 const LEAST = 0.12;       // saktere enn dette er bare skjelving på hånden
 const WILD = 14;          // fortere enn dette er brillene som har mistet kontrolleren et øyeblikk
@@ -24,6 +29,8 @@ const HIGHEST = 3.4;      // farten oppover i det høyeste hoppet
 
 const v = new THREE.Vector3();
 const front = new THREE.Vector3();
+const course = new THREE.Vector3();
+const CLIFF = [0, 0];
 
 // Hvor høyt er gulvet, bunnen av bassenget eller bakken her?
 export function groundOf(bane, x, z) {
@@ -60,20 +67,29 @@ export function stretch(palm, eyes) {
   );
 }
 
+// Veien du svømmer: dit du ser. Ligger du i vannflaten og ser omtrent rett fram, blir du der. Ser du ned, dukker du.
+export function nose(look, onTop, out) {
+  out.copy(look);
+  if (onTop ? look.y > -0.4 : Math.abs(look.y) < 0.12) out.y = 0;
+  return out.lengthSq() > 1e-6 ? out.normalize() : out.set(0, 0, -1);
+}
+
 // Flytter hånden til denne siden av veggen og over gulvet, så at blir endret. Svarer med veggen den møtte, eller null.
 export function stopAt(bane, head, at) {
   const dx = at.x - head.x;
   const dz = at.z - head.z;
   const steps = Math.ceil(Math.hypot(dx, dz) / STEP);
+  // Bassengkanten er en vegg for den som er under vann.
+  const meets = (x, z) => wallAt(bane, x, z) ?? (groundOf(bane, x, z) > head.y + 0.05 ? CLIFF : null);
   let wall = null;
   for (let i = 1; i <= steps && !wall; i++) {
-    wall = wallAt(bane, head.x + (dx * i) / steps, head.z + (dz * i) / steps);
+    wall = meets(head.x + (dx * i) / steps, head.z + (dz * i) / steps);
     if (!wall) continue;
     let low = (i - 1) / steps;
     let high = i / steps;
     for (let k = 0; k < 4; k++) {
       const mid = (low + high) / 2;
-      if (wallAt(bane, head.x + dx * mid, head.z + dz * mid)) high = mid;
+      if (meets(head.x + dx * mid, head.z + dz * mid)) high = mid;
       else low = mid;
     }
     at.x = head.x + dx * low;
@@ -100,6 +116,8 @@ export class Arms {
     this.hands = { L: { touch: false, speed: new THREE.Vector3() }, R: { touch: false, speed: new THREE.Vector3() } };
     this.facing = null; // veien kroppen vender, sett fra stuegulvet
     this.touching = false;
+    this.propped = false; // kroppen hviler på armene
+    this.idle = 9;        // sekunder siden sist svømmetak
     this.hit = 0; // hvor hardt en hånd nettopp traff noe, til lyden
   }
 
@@ -107,12 +125,17 @@ export class Arms {
     for (const h of Object.values(this.hands)) { h.touch = false; h.last = null; h.speed.set(0, 0, 0); }
     this.velocity.set(0, 0, 0);
     this.touching = false;
+    this.propped = false;
     this.hit = 0;
   }
 
   // palms er { L, R } med hendene sett fra stuegulvet, og eyes er øynene. matrix og turn sier hvor stuegulvet er i spillet.
-  // look er veien du ser. Svarer med hvor langt kroppen skal flyttes.
-  update(delta, bane, { palms, eyes, matrix, turn, head, look, swimming, grounded }) {
+  // look er veien du ser. low er høyden på stuegulvet i spillet, og standing er høyden øynene dine pleier å ha over det.
+  // surface er høyden på vannflaten når du svømmer, ellers null. Svarer med hvor langt kroppen skal flyttes.
+  update(delta, bane, { palms, eyes, matrix, turn, head, look, low, standing, surface = null, busy = false, grounded }) {
+    const swimming = surface !== null;
+    const above = low + standing - (surface ?? 0) - AFLOAT; // over 0 er du oppe av vannet
+    nose(look, above > -0.3, course);
     // Kroppen snur seg etter blikket, men saktere. Da kan du se deg over skulderen mens du flykter.
     const wanted = Math.atan2(look.x, look.z) - turn;
     this.facing ??= wanted;
@@ -125,12 +148,15 @@ export class Arms {
     let down = 0;
     let pushes = 0;
     let grips = 0;
+    let stroke = 0;
+    let lift = 0;
+    let support = -Infinity;
     this.hit = 0;
     for (const side of ['L', 'R']) {
       const hand = this.hands[side];
       const palm = palms[side];
       hand.fresh = false;
-      if (!palm) { hand.last = null; hand.touch = false; hand.speed.set(0, 0, 0); continue; }
+      if (!palm) { hand.last = null; hand.touch = false; hand.wet = false; hand.speed.set(0, 0, 0); continue; }
       const long = stretch(palm, eyes);
       // Farten til hånden, sett fra hodet.
       const from = long.clone().sub(eyes);
@@ -143,17 +169,28 @@ export class Arms {
       const at = long.applyMatrix4(matrix);
       const { y } = at;
       const wall = stopAt(bane, head, at);
-      const above = y - groundOf(bane, at.x, at.z);
-      const wet = swimming && y < 0;
-      const touch = Boolean(wall) || wet || above < (hand.touch ? SLIP : TOUCH);
+      const ground = groundOf(bane, at.x, at.z);
+      const wet = swimming && y < surface && y > ground;
+      hand.dip = wet && !hand.wet ? hand.speed.length() : 0; // så fort hånden gikk ned i vannet, til plasket
+      hand.wet = wet;
+      const touch = Boolean(wall) || y - ground < (hand.touch ? SLIP : TOUCH);
+      hand.held = touch ? (hand.held ?? 0) + delta : 0;
+      // Presser du hånden ned i bakken, løfter den kroppen like mye. Det regnes fra høyden du pleier å ha, så du fortsatt kan dukke.
+      if (touch && hand.held > 0.08) support = Math.max(support, ground + SHOULDER + (eyes.y - SHOULDER - palm.y) * LONG - standing - SINK);
+      if (wet && !wall) {
+        v.copy(hand.speed).multiplyScalar(-PULL * WATER * this.boost);
+        stroke = Math.max(stroke, v.dot(course), v.dot(front));
+        if (v.y > Math.hypot(v.x, v.z)) lift = Math.max(lift, v.y);
+        if (!touch) { hand.touch = false; continue; }
+      }
       if (touch && !hand.touch) {
-        hand.fresh = !wet;
+        hand.fresh = true;
         if (hand.fresh) this.hit = Math.max(this.hit, 0.3 + Math.min(0.7, hand.speed.length() / 7));
       }
       hand.touch = touch;
       if (!touch) continue;
       grips++;
-      const gain = PULL * this.boost * (wet ? WATER : 1);
+      const gain = PULL * this.boost;
       v.copy(hand.speed).multiplyScalar(-gain);
       v.y = 0;
       if (wall) {
@@ -168,28 +205,68 @@ export class Arms {
       ahead = Math.max(ahead, f);
       if (f < 0 && ahead === 0) pushes = Math.min(pushes, f);
       if (Math.abs(s) > Math.abs(aside)) aside = s;
-      if (hand.speed.y < 0 && !wall && !wet) down += -hand.speed.y / 2;
+      if (hand.speed.y < 0 && !wall) down += -hand.speed.y / 2;
     }
     this.touching = grips > 0;
 
-    const top = (swimming ? 1.6 : FASTEST) * this.boost;
     const glide = this.velocity;
-    let f = glide.x * front.x + glide.z * front.z;
-    let s = glide.x * front.z - glide.z * front.x;
-    // Hånden som drar mest, bestemmer. Drar du saktere enn du alt glir, glir du videre.
-    const slow = Math.exp(-(swimming ? 1.3 : !grounded ? 0 : grips ? 3 : 1.8) * delta);
-    f = ahead > Math.max(f, LEAST) ? ahead : f * slow;
-    s = Math.abs(aside * SIDE) > Math.max(Math.abs(s), LEAST) ? aside * SIDE : s * slow * slow;
-    if (ahead === 0 && pushes * BACK < f - 0.05 && f < 0.3) f = Math.min(f, pushes * BACK);
-    glide.x = front.x * f + front.z * s;
-    glide.z = front.z * f - front.x * s;
-    const fast = Math.hypot(glide.x, glide.z);
-    if (fast > top) { glide.x *= top / fast; glide.z *= top / fast; }
+    const leap = !swimming && (grounded || this.propped) && grips === 2 && down > LEAP;
+    // Armene bærer deg så lenge du ikke er på vei opp i et hopp.
+    const prop = support > low - 0.02 && glide.y <= 0 && !leap;
+    if (swimming && !grips) this.swim(delta, stroke, lift, above, busy);
+    else {
+      const stands = grounded || prop || this.propped;
+      const top = FASTEST * this.boost;
+      let f = glide.x * front.x + glide.z * front.z;
+      let s = glide.x * front.z - glide.z * front.x;
+      // Hånden som drar mest, bestemmer. Drar du saktere enn du alt glir, glir du videre.
+      const slow = Math.exp(-(!stands ? 0 : grips ? 3 : 1.8) * delta);
+      f = ahead > Math.max(f, LEAST) ? ahead : f * slow;
+      s = Math.abs(aside * SIDE) > Math.max(Math.abs(s), LEAST) ? aside * SIDE : s * slow * slow;
+      if (ahead === 0 && pushes * BACK < f - 0.05 && f < 0.3) f = Math.min(f, pushes * BACK);
+      glide.x = front.x * f + front.z * s;
+      glide.z = front.z * f - front.x * s;
+      const fast = Math.hypot(glide.x, glide.z);
+      if (fast > top) { glide.x *= top / fast; glide.z *= top / fast; }
+      if (leap) {
+        glide.y = Math.min(HIGHEST, down * 0.9) * Math.sqrt(this.boost);
+        this.propped = false;
+      } else if (!grounded || glide.y > 0) glide.y = Math.max(-9, glide.y - GRAVITY * delta);
+    }
+    this.move.copy(glide).multiplyScalar(delta);
+    if (prop) {
+      glide.y = 0;
+      this.propped = true;
+      this.move.y = Math.min(RISE * delta, (support - low) * Math.min(1, delta * 10));
+    } else if (this.propped && !swimming) {
+      if (grounded) this.propped = false;
+      else {
+        glide.y = Math.max(-LOWER, glide.y);
+        this.move.y = Math.max(glide.y * delta, support - low);
+      }
+    } else if (swimming) this.propped = false;
+    return this.move;
+  }
 
-    if (swimming) glide.y = 0;
-    else if (grounded && grips === 2 && down > LEAP) glide.y = Math.min(HIGHEST, down * 0.9) * Math.sqrt(this.boost);
-    else if (!grounded || glide.y > 0) glide.y = Math.max(-9, glide.y - GRAVITY * delta);
-    return this.move.copy(glide).multiplyScalar(delta);
+  // Svømming. Et tak bakover sender deg dit du ser, også nedover, og skyver du hendene ned, stiger du.
+  // Gjør du ingenting, flyter du rolig opp.
+  swim(delta, stroke, lift, above, busy) {
+    const glide = this.velocity;
+    if (above > 0.05) { // du er i lufta på vei ned i vannet
+      glide.y = Math.max(-9, glide.y - GRAVITY * delta);
+      return;
+    }
+    const top = SWIM * this.boost;
+    let along = glide.dot(course);
+    glide.addScaledVector(course, -along).multiplyScalar(Math.exp(-2.5 * delta));
+    along *= Math.exp(-0.9 * delta);
+    const pulls = stroke > Math.max(along, 3 * LEAST);
+    if (pulls) along = Math.min(top, along + (stroke - along) * Math.min(1, delta * 14));
+    glide.addScaledVector(course, along);
+    const up = course.y > -0.2 && lift > 0.6;
+    if (up) glide.y = Math.max(glide.y, Math.min(1.6, lift * 0.8));
+    this.idle = pulls || up || busy ? 0 : this.idle + delta;
+    if (this.idle > 0.5) glide.y += ((above > -0.6 ? 0.8 : 0.45) - glide.y) * (1 - Math.exp(-1.5 * delta));
   }
 
   // Kroppen ligger på bakken.

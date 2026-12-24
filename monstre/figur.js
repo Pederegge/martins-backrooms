@@ -37,14 +37,17 @@ function litMaterial(from, common) {
         // Med uFront på 1 tegnes figuren foran alt annet, men skygger fortsatt riktig for seg selv.
         gl_Position.z = mix(gl_Position.z, gl_Position.z * 0.05 - gl_Position.w * 0.95, uFront);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
       .replace('#include <opaque_fragment>', `
         vec3 sheen = vec3(0.0);
         vec3 torch = vec3(0.0);
         if (uTorch > 0.0) {
           // Et svakt lys fra deg selv, så du ser det når det er nær.
           float facing = max(0.0, -dot(normalize(vView), normalize(vWn)));
-          torch = vec3(1.0, 0.94, 0.82) * uTorch * (0.12 + 0.88 * facing * facing) / (1.0 + 0.12 * dot(vView, vView));
+          // I jumpscarene kommer lyset nedenfra. Da blir øyehulene og panna svarte.
+          float below = max(0.0, 0.15 - normalize(vWn).y * 0.85 + facing * 0.25);
+          facing = mix(facing, below, uUnder);
+          torch = mix(vec3(1.0, 0.94, 0.82), vec3(1.0, 0.80, 0.66), uUnder) * uTorch * (0.12 + 0.88 * facing * facing) / (1.0 + 0.12 * dot(vView, vView));
         }
         if (uWet > 0.0) {
           // Våt hud speiler lyset i rommet. Blodet er våtest, og ytterkantene skinner mest.
@@ -74,7 +77,7 @@ export class Figure {
     this.root.position.set(0, 0, 0);
     this.root.rotation.set(0, 0, 0);
     this.root.scale.setScalar(1);
-    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uTorch: { value: 0 } };
+    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uTorch: { value: 0 }, uUnder: { value: 0 } };
     this.samples = null;
     this.wait = 0;
     this.bones = {};

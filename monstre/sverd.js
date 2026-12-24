@@ -1,6 +1,9 @@
 // Strømsverdet. Det står i vannet til du drar det opp, og blir sterkere for hver del du setter på.
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
+import { swordMesh } from './klinge.js';
+
+export { swordMesh, swordPartMesh } from './klinge.js';
 
 export const MOST_POWER = 4;
 const REACH = 0.3;        // så nær skaftet må hånden være, i meter
@@ -12,148 +15,6 @@ const STROKE = 0.42;      // sekunder et slag varer på skjermen
 
 const up = new THREE.Vector3(0, 1, 0);
 const [a, b, c] = Array.from({ length: 3 }, () => new THREE.Vector3());
-
-const NOISE = /* glsl */`
-  float rand(float n) { return fract(sin(n * 91.7) * 43758.5); }
-  float wave(float x, float seed) { float i = floor(x), f = fract(x); return mix(rand(i + seed), rand(i + 1.0 + seed), f * f * (3.0 - 2.0 * f)) * 2.0 - 1.0; }
-`;
-
-function bladeGeometry() {
-  // Et blad med fire flater som smalner mot spissen. Lengden er 1 og skaleres etterpå.
-  const rows = [[0, 0.030], [0.12, 0.024], [0.55, 0.026], [0.86, 0.020], [1, 0]];
-  const points = [];
-  const across = [];
-  const ring = ([y, w]) => [[w, y, 0], [0, y, w * 0.28], [-w, y, 0], [0, y, -w * 0.28]];
-  for (let i = 0; i < rows.length - 1; i++) {
-    const [low, high] = [ring(rows[i]), ring(rows[i + 1])];
-    for (let k = 0; k < 4; k++) {
-      const n = (k + 1) % 4;
-      for (const [p, q] of [[low, k], [low, n], [high, n], [low, k], [high, n], [high, k]]) {
-        points.push(...p[q]);
-        across.push(q % 2);
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  g.setAttribute('ridge', new THREE.Float32BufferAttribute(across, 1)); // 1 midt på bladet, 0 i eggen
-  g.computeVertexNormals();
-  return g;
-}
-
-// Hele sverdet. Skaftet er i origo, og bladet peker langs Y.
-export function swordMesh() {
-  const root = new THREE.Group();
-  const uniforms = { uTime: { value: 0 }, uPower: { value: 0 }, uFlash: { value: 0 }, uColour: { value: new THREE.Color() } };
-  const steel = new THREE.ShaderMaterial({
-    uniforms,
-    vertexShader: `attribute float ridge; varying float vRidge; varying float vY; varying vec3 vN;
-      void main() { vRidge = ridge; vY = position.y; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform float uTime, uPower, uFlash; uniform vec3 uColour; varying float vRidge; varying float vY; varying vec3 vN;
-      void main() {
-        float shine = 0.25 + 0.55 * pow(abs(vN.y * 0.4 + vN.x * 0.6 + 0.2), 3.0);
-        vec3 c = vec3(0.16, 0.19, 0.22) * shine;
-        // Skriften langs midten lyser, og strømmen løper mot spissen.
-        float line = smoothstep(0.80, 0.97, vRidge);
-        float signs = step(0.35, fract(vY * 14.0)) * step(0.2, fract(vY * 37.0));
-        float run = 0.6 + 0.4 * sin(vY * 9.0 - uTime * 5.0);
-        c += uColour * line * signs * (0.5 + 0.2 * uPower) * run;
-        c += uColour * smoothstep(0.30, 0.0, vRidge) * (0.10 + 0.13 * uPower) + uColour * uFlash * 0.5;
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const blade = new THREE.Mesh(bladeGeometry(), steel);
-  blade.position.y = 0.05;
-  root.add(blade);
-  // Lynene rundt bladet: to flater i kryss.
-  const bolts = new THREE.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uTime, uPower, uFlash; uniform vec3 uColour; varying vec2 vUv; ${NOISE}
-      void main() {
-        float x = vUv.x * 2.0 - 1.0;
-        float ends = smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.86, vUv.y) * smoothstep(1.0, 0.7, abs(x));
-        float light = 0.08 * (0.5 + uPower * 0.35) * exp(-9.0 * x * x);
-        // Én stråle for hver del. De bukter seg mykt, så det aldri blinker.
-        for (int i = 0; i < 4; i++) {
-          float seed = float(i) * 17.0;
-          float on = clamp(uPower - float(i), 0.0, 1.0);
-          float path = 0.42 * wave(vUv.y * 5.0 + uTime * (1.3 + 0.4 * float(i)), seed) + 0.16 * wave(vUv.y * 17.0 - uTime * 3.0, seed + 5.0);
-          light += on * 0.012 / (abs(x - path) + 0.012) * (0.55 + 0.45 * wave(uTime * 1.6 + vUv.y * 2.0, seed + 9.0));
-        }
-        gl_FragColor = vec4(uColour * (light + uFlash * 0.6 * exp(-5.0 * x * x)) * ends, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const glow = new THREE.Group();
-  for (const turn of [0, Math.PI / 2]) {
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 1.1), bolts);
-    plane.position.y = 0.53;
-    plane.rotation.y = turn;
-    glow.add(plane);
-  }
-  root.add(glow);
-  const metal = new THREE.MeshBasicMaterial({ color: 0x20272b });
-  const bright = new THREE.MeshBasicMaterial();
-  const add = (geometry, material, x, y, z = 0) => {
-    const m = new THREE.Mesh(geometry, material);
-    m.position.set(x, y, z);
-    root.add(m);
-    return m;
-  };
-  add(new THREE.CylinderGeometry(0.014, 0.016, 0.20, 10), metal, 0, -0.07);
-  for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(0.0165, 0.003, 5, 12), bright, 0, -0.14 + i * 0.045).rotation.x = Math.PI / 2;
-  add(new THREE.OctahedronGeometry(0.026), bright, 0, -0.19);
-  add(new THREE.BoxGeometry(0.15, 0.026, 0.032), metal, 0, 0.04);
-  // Delene som settes på: to vinger på hjaltet, en krystall og en krone rundt bladet.
-  const parts = [];
-  for (const m of [-1, 1]) {
-    const wing = add(new THREE.ConeGeometry(0.022, 0.15, 4), bright, m * 0.095, 0.085);
-    wing.rotation.z = m * -0.7;
-    parts.push(wing);
-  }
-  parts.push(add(new THREE.OctahedronGeometry(0.030), bright, 0, 0.045, 0));
-  const crown = add(new THREE.TorusGeometry(0.052, 0.006, 6, 6), bright, 0, 0.20);
-  crown.rotation.x = Math.PI / 2;
-  parts.push(crown);
-
-  const state = { power: 0 };
-  const colour = uniforms.uColour.value;
-  return {
-    root,
-    get length() { return blade.scale.y; },
-    // power er 0 til 4, og flash er et kort skinn når det treffer noe.
-    update(delta, power, flash = 0) {
-      state.power += (power - state.power) * Math.min(1, delta * 2);
-      const p = state.power;
-      uniforms.uTime.value += delta;
-      uniforms.uPower.value = p;
-      uniforms.uFlash.value = flash;
-      colour.setRGB(0.12 + 0.05 * p, 0.95 - 0.10 * p, 0.55 + 0.12 * p);
-      bright.color.copy(colour).multiplyScalar(0.75);
-      const long = 0.78 + 0.09 * p;
-      blade.scale.set(1 + 0.12 * p, long, 1 + 0.12 * p);
-      glow.scale.set(0.8 + 0.14 * p, long, 0.8 + 0.14 * p);
-      parts.forEach((part, i) => part.scale.setScalar(Math.max(0.001, Math.min(1, p - i))));
-      crown.rotation.z += delta * 1.5;
-    },
-    dispose() { root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); },
-  };
-}
-
-// En sverddel som ligger og venter: en krystall av samme slag som på sverdet.
-export function swordPartMesh() {
-  const root = new THREE.Group();
-  const glow = new THREE.MeshBasicMaterial({ color: 0x5ff0e0 });
-  const shell = new THREE.MeshBasicMaterial({ color: 0x2a8cff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
-  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), glow);
-  core.scale.y = 1.8;
-  const outer = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), shell);
-  outer.scale.y = 1.7;
-  root.add(core, outer);
-  return root;
-}
 
 // Hvor nær et linjestykke er en loddrett strek. Begge ender er med.
 function gap(from, to, x, z, low, high) {

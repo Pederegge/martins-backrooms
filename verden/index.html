@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="nb">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:,">
-<title>Spill rommet</title>
+<title>Chimps</title>
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -36,21 +36,21 @@
 <div id="view" hidden></div>
 <main id="menu">
   <section>
-    <h1 id="name">Ingen rom ennå</h1>
-    <p id="about">Hent et rom fra Macen med koden som står der.</p>
-    <button class="main" id="play" disabled>Vent litt</button>
+    <h1 id="name">No room yet</h1>
+    <p id="about">Get a room from the Mac with the code shown there.</p>
+    <button class="main" id="play" disabled>Please wait</button>
     <p id="problem" role="alert"></p>
-    <button id="map">Bytt til Martins kart</button>
+    <button id="map">Play Chimps</button>
     <small id="help"></small>
   </section>
   <section>
-    <h2>Hent rom fra Macen</h2>
+    <h2>Get a room from the Mac</h2>
     <div id="code" aria-live="polite">····</div>
     <div id="keys"></div>
     <p id="message" role="status"></p>
   </section>
 </main>
-<button id="out" hidden>Tilbake</button>
+<button id="out" hidden>Back</button>
 <script type="module" src="oppstart.js"></script>
 </body>
 </html>

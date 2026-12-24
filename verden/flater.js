@@ -185,7 +185,7 @@ export function lampPanel(map) {
 export function water() {
   return new THREE.ShaderMaterial({
     uniforms: shared,
-    transparent: true,
+    transparent: true, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
       ${LIT_VERTEX}
       varying vec3 vLight, vWorld; varying float vDeep;
@@ -206,6 +206,15 @@ export function water() {
         vec3 n = normalize(vec3(wave.x * 0.06, 1.0, wave.y * 0.06));
         vec3 toPoint = vWorld - cameraPosition;
         float d = length(toPoint);
+        if (!gl_FrontFacing) {
+          // Nedenfra er flaten blank og urolig. Rett over deg ser du gjennom den, og lenger bort speiler den dypet.
+          float up = toPoint.y / d;
+          float shine = pow(clamp(0.5 + wave.x * 1.6 + wave.y, 0.0, 1.0), 3.0);
+          vec3 c = mix(uFogColour * 0.35, vec3(0.45, 0.8, 0.82), shine * 0.55) * (0.06 + vLight);
+          gl_FragColor = vec4(finish(c), mix(0.92, 0.35, smoothstep(0.35, 0.85, up)));
+          #include <colorspace_fragment>
+          return;
+        }
         vec3 r = reflect(toPoint / d, n);
         r.y = max(r.y, 0.03);
         // Hvor treffer speilstrålen taket? Der slår vi opp om det henger en lampe.

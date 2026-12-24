@@ -11,7 +11,7 @@ function peerjs() {
     const script = document.createElement('script');
     script.src = new URL('./bibliotek/peerjs.min.js', import.meta.url);
     script.onload = () => resolve(window.peerjs.Peer);
-    script.onerror = () => { library = null; reject(new Error('Fikk ikke lastet koblingen.')); };
+    script.onerror = () => { library = null; reject(new Error('Could not load the connection.')); };
     document.head.append(script);
   });
   return library;
@@ -75,7 +75,7 @@ export async function receive(code) {
   try {
     const text = await new Promise((resolve, reject) => {
       const fail = (message) => reject(new Error(message));
-      const timer = setTimeout(() => fail('Fikk ikke kontakt. Er rombyggeren åpen på Macen?'), 20000);
+      const timer = setTimeout(() => fail('No contact. Is the room builder open on the Mac?'), 20000);
       peer.on('open', () => {
         const line = peer.connect(PREFIX + code, { reliable: true });
         line.on('data', (data) => {
@@ -86,7 +86,7 @@ export async function receive(code) {
       });
       peer.on('error', (error) => {
         clearTimeout(timer);
-        fail(error.type === 'peer-unavailable' ? `Fant ingen Mac med koden ${code}.` : 'Fikk ikke kontakt. Er brillene på nett?');
+        fail(error.type === 'peer-unavailable' ? `Found no Mac with the code ${code}.` : 'No contact. Is the headset online?');
       });
     });
     const bane = Bane.from(JSON.parse(text));
