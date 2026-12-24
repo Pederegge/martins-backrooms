@@ -8,6 +8,7 @@ import * as look from './flater.js';
 import { beacon, glowOf } from './dypet.js';
 
 export const PEARLS = 3;
+const LAST = PEARLS - 1; // den siste perlen er lyset på ålen, når den bor her
 const BREATH = 1.1;      // så nær en boblestrøm må munnen være
 const roll = (n) => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
 
@@ -261,6 +262,7 @@ export class Dive {
     this.found ??= new Set();
     this.beacons.forEach((b, i) => { b.visible = !this.found.has(i); });
     for (const item of this.quest.items) if (item.kind === 'perle' && this.found.has(item.id)) this.quest.hide(item);
+    this.hung = false;
     this.openGate();
     this.breathe();
   }
@@ -292,6 +294,28 @@ export class Dive {
     this.game.say(`The gate is shut.\nFind ${left} more ${left > 1 ? 'pearls' : 'pearl'}. Follow the lights!`, 5);
   }
 
+  // Den siste perlen henger foran den store ålen. Skjellet der den ellers ville ligget, er tomt.
+  followEel() {
+    const { eel } = this.game;
+    if (!eel?.lure) return;
+    const shell = this.quest.items.find((i) => i.kind === 'perle' && i.id === LAST);
+    if (!shell) return;
+    if (!this.hung) {
+      this.hung = true;
+      this.quest.hide(shell);
+      if (this.beacons[LAST]) this.beacons[LAST].visible = false;
+      if (this.found.has(LAST)) eel.lose(true);
+    }
+    const only = this.found.size === LAST && !this.found.has(LAST);
+    eel.tempt = only ? shell.home : null;
+    const hands = [...(this.game.grips?.() ?? [])].map((h) => h.position ?? h);
+    if (!this.found.has(LAST) && eel.reached([this.game.head, ...hands])) {
+      eel.lose();
+      this.game.sound.once('bit');
+      this.take(LAST);
+    }
+  }
+
   get part() { return this.air / AIR; }
 
   take(id) {
@@ -299,6 +323,10 @@ export class Dive {
     if (this.beacons[id]) this.beacons[id].visible = false;
     const left = PEARLS - this.found.size;
     this.openGate();
+    if (left === 1 && this.hung && !this.found.has(LAST)) {
+      this.game.say('A pearl! The last one\nglows on the giant fish.\nTake it from above or behind!', 6);
+      return;
+    }
     this.game.say(left ? `A pearl!\n${left} left.` : 'You have all the pearls.\nThe green gate is open!', 4);
   }
 
@@ -306,6 +334,7 @@ export class Dive {
     const { game } = this;
     const { head, sound } = game;
     this.knock();
+    this.followEel();
     const spring = game.under && this.springs.some(([x, z]) => Math.hypot(x - head.x, z - head.z) < BREATH);
     const before = this.air;
     if (!game.under || spring) {

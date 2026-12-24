@@ -220,6 +220,7 @@ export class Monster {
     const caught = hunter.update(delta, player);
     this.show();
     this.draw(eye, look);
+    if (hunter.stun > 0 && this.frozen) { this.figure.update(0, eye); return false; } // tiden står stille
     if (hunter.stun > 0) figure.play('Stå', { speed: 0.3 });
     else if (this.attack) figure.play(this.attack.clip, { once: !['Løp', 'Stå'].includes(this.attack.clip), fade: 0.12, speed: this.attack.done ? 1 : this.attack.pace });
     else if (hunter.swimming) {

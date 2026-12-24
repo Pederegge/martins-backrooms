@@ -17,6 +17,7 @@ const LEAN = 0.68;
 const BIGGER = 1.35;       // og det er litt større enn i virkeligheten, så ansiktet synes godt
 const BITES = 3;
 const PATIENCE = 40;       // sekunder før det går videre uansett
+const STAYS = 5;             // så nær må du være for å se speilbildet etterpå
 const AWAY = 2.7;          // går du din vei, går det også videre
 const [NEAR, OFF] = [0.24, 0.34]; // så nær munnen må hånden for å ta en bit, i meter, og så langt bort før den neste
 const CHEW = 0.9;
@@ -188,7 +189,8 @@ export class Puddle {
     this.time += delta;
     rings.value.z += delta;
     const { me } = game;
-    if (!me || this.done) return;
+    if (!me) return;
+    if (this.done) { this.linger(delta); return; }
     const t = this.time;
     if (!game.inVR && !this.over) this.tilt(delta, t);
     if (!this.told && t > 0.9) { this.told = 1; game.say('Look into the puddle.\nThat is you!', game.inVR ? 3.6 : 2.2); }
@@ -296,11 +298,17 @@ export class Puddle {
     twin.bones.Hode.rotateX(0.07 * Math.sin(this.time * 17) * Math.min(1, this.chewing * 3));
   }
 
-  // Pytten blir liggende, men speilbildet er borte.
+  // Bananen er borte, men speilbildet blir så lenge du er i nærheten. Snurrer du rundt, er apen der fremdeles.
   finish() {
     this.done = true;
     this.banana.visible = false;
-    this.under.visible = false;
+    this.linger(0);
+  }
+
+  linger(delta) {
+    const { head } = this.game;
+    this.under.visible = Math.hypot(head.x - this.at.x, head.z - this.at.z) < STAYS && head.y - this.at.y < STAYS;
+    if (this.under.visible) this.reflect(delta);
   }
 
   dispose() {
