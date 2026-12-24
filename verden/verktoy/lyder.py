@@ -777,8 +777,18 @@ def bobler(seconds=3):
     save('bobler', room(out, 1.2, .3, 1800), False, .6)
 
 
+def hjerte():
+    """Ett dobbelt hjerteslag, hørt innenfra."""
+    s = times(.55)
+    out = np.zeros(len(s))
+    for at, f, v in ((0, 52, 1), (.19, 44, .7)):
+        k = np.clip(s - at, 0, None)
+        out += v * (s >= at) * np.sin(2 * np.pi * (f * k + 26 * (1 - np.exp(-k * 28)) / 28)) * np.exp(-k * 15) * np.minimum(1, k * 260)
+    save('hjerte', room(out, .5, .08, 700), False, .8)
+
+
 ALL = (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
-       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler)
+       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler, hjerte)
 # Skriv navn etter mappen for å lage bare noen av dem.
 for make in ALL:
     if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:

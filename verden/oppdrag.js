@@ -1,12 +1,13 @@
 // Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom romskipet og bum-kartet, og flykt i nødpoden.
 import * as THREE from 'three';
-import { CELL, HEIGHT, LOBBY, cellIndex } from './bane.js';
+import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
 import * as look from './flater.js';
 import { Finale } from './flukt.js';
 import { Intro } from './intro.js';
 import { Lobby, TOP } from './lobby.js';
 import { podModel } from './skip.js';
+import { Dive } from './hav.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
 import { swordPartMesh } from '../monstre/sverd.js';
@@ -71,6 +72,31 @@ function memoryCard(material) {
   return g;
 }
 
+// En perle i et åpent skjell.
+function pearlShell(material) {
+  const g = new THREE.Group();
+  const shell = look.prop('#7a5a86', { light: [0.45, 0.55, 0.6], shine: 1, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    const half = new THREE.SphereGeometry(0.26, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const { position } = half.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const ribs = 1 + 0.07 * Math.cos(Math.atan2(position.getZ(i), position.getX(i)) * 11);
+      position.setXYZ(i, position.getX(i) * ribs, position.getY(i) * 0.45, position.getZ(i) * ribs);
+    }
+    half.computeVertexNormals();
+    const m = new THREE.Mesh(half, shell);
+    m.rotation.x = s > 0 ? Math.PI : -0.85;
+    m.position.set(0, s > 0 ? 0 : 0.08, s > 0 ? 0 : -0.16);
+    g.add(m);
+  }
+  const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 12), material);
+  pearl.position.y = 0.03;
+  g.add(pearl);
+  return g;
+}
+
+const pearlsIn = (bane) => bane.things.some((t) => t.type === 'perle');
+
 function heartShape(size) {
   const s = new THREE.Shape();
   s.moveTo(0, -1);
@@ -115,22 +141,25 @@ export class Quest {
     game.world.group.add(this.group);
     this.items = [];
     this.houses = [];
-    this.field = this.table = this.pod = this.fight = this.lobby = null;
+    this.field = this.table = this.pod = this.fight = this.lobby = this.dive = null;
     this.nearExit = 0; // hvor nær nødpoden du er, fra 0 til 1. Monstrene blir sintere av det
     this.humming = null;
     const at = (t, h = 0) => {
       const x = (t.x + 0.5) * CELL;
       const z = (t.y + 0.5) * CELL;
-      return new THREE.Vector3(x, bane.groundAt(x, z) + h, z);
+      return new THREE.Vector3(x, bane.groundAt(x, z) + h - (bane.waterAt(t.x, t.y) === 4 ? SEA : 0), z);
     };
     // På kartene i spillet ligger tingene på nye steder hver gang, men de flytter seg ikke mens du holder på.
     if (bane.key && !this.places.has(bane.key)) this.places.set(bane.key, [...newSpots(bane)].map(([t, at]) => [bane.things.indexOf(t), at]));
     for (const [i, at] of this.places.get(bane.key) ?? []) Object.assign(bane.things[i], at);
     let n = 0;
+    let pearls = 0;
+    if (pearlsIn(bane)) this.dive = new Dive(this);
     for (const t of bane.things) {
       if (t.type === 'bit' && n < PIECES) this.addItem('bit', at(t, 0.55), n++);
       if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill);
       if (t.type === 'liv' && (!bane.key || Math.random() < LUCK)) this.addItem('liv', at(t, 0.55));
+      if (t.type === 'perle') this.addItem('perle', at(t, 0.7), pearls++);
       if (t.type === 'sverddel') this.addItem('sverddel', at(t, 0.6));
       if (t.type === 'sverd' && game.wave) this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)));
       if (t.type === 'base') this.makeTable(at(t));
@@ -178,6 +207,7 @@ export class Quest {
     this.fillSlots();
     this.lightPod();
     this.hideCore();
+    this.dive?.reset();
     if (this.table && this.left > 0) this.raiseField();
     if (this.fight) {
       for (const item of this.items.filter((i) => ['sverddel', 'blaster'].includes(i.kind))) this.group.remove(item.mesh, item.halo);
@@ -194,12 +224,13 @@ export class Quest {
       'martins-kart': 'Find the 4 pieces of the key.\nPut it together at the base.',
       romskip: 'You are in their spaceship.\nThe escape pod is on the far side.',
       arena: 'Everyone is watching you.\nPull the sword out of the water.',
+      havet: 'Everything is under water.\nFind the 3 pearls. Come up for air!',
       bum: 'The power core for the escape pod\nis in one of the houses.',
     }[this.bane.key] ?? '', 6);
   }
 
   addItem(kind, position, id) {
-    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#ff9a3a', liv: '#ff2438' }[kind] ?? GREEN;
+    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#ff9a3a', liv: '#ff2438', perle: '#e6f2ff' }[kind] ?? GREEN;
     const material = look.prop(colour, { glow: 0.55 });
     const mesh = new THREE.Group();
     if (kind === 'bit') {
@@ -212,6 +243,8 @@ export class Quest {
     } else if (kind === 'sverddel' || kind === 'blaster') {
       const part = kind === 'blaster' ? blasterMesh().root : swordPartMesh(this.game.swordPower ?? 0);
       mesh.add(part.root ?? part);
+    } else if (kind === 'perle') {
+      mesh.add(pearlShell(material));
     } else if (kind === 'liv') {
       mesh.add(new THREE.Mesh(heartShape(0.11), material));
     } else {
@@ -223,7 +256,7 @@ export class Quest {
       }
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [1, 0.5, 0.15], liv: [1, 0.12, 0.15] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [1, 0.5, 0.15], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1] }[kind] ?? [0.2, 1, 0.4];
     const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
@@ -362,7 +395,7 @@ export class Quest {
     const { pen } = this;
     const map = this.bane?.key;
     const text = !this.table ? '' : this.left > 0 ? clock(Math.ceil(this.left)) : '0:00';
-    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}`;
+    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}`;
     if (state === this.shown) return;
     this.shown = state;
     pen.clearRect(0, 0, 256, 176);
@@ -377,7 +410,8 @@ export class Quest {
     pen.textBaseline = 'middle';
     pen.font = '700 54px ui-rounded, system-ui, sans-serif';
     pen.fillStyle = this.left > 60 || this.key ? '#7dffb0' : '#ff7a5c';
-    if (this.table && !this.key) {
+    if (this.dive) this.dive.draw(pen);
+    else if (this.table && !this.key) {
       pen.fillText(text, 128, 40);
       for (let i = 0; i < PIECES; i++) {
         pen.beginPath();
@@ -474,6 +508,7 @@ export class Quest {
     const cy = Math.floor(game.head.z / CELL);
     this.tick(delta, cx, cy);
     this.fight?.update(delta);
+    this.dive?.update(delta);
     this.lobby?.update(delta);
     if (this.pod) this.nearExit = Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
@@ -513,7 +548,8 @@ export class Quest {
       } else if (item.kind === 'liv') {
         this.lives++;
         game.say(`An extra life!\nYou have ${this.lives} lives.`, 4);
-      } else if (item.kind === 'evne') game.gainSkill?.(item.id);
+      } else if (item.kind === 'perle') this.dive.take(item.id);
+      else if (item.kind === 'evne') game.gainSkill?.(item.id);
       else if (item.kind === 'sverddel') game.gainSwordPart?.();
       else if (item.kind === 'blaster') game.gainBlaster();
       else {

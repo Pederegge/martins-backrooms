@@ -1,5 +1,5 @@
 // Regner ut lyset én gang når banen åpnes. Da slipper brillene å gjøre det mens man spiller.
-import { CELL, GRASS, HEIGHT, LAMP_COLOURS } from './bane.js';
+import { CELL, GRASS, HEIGHT, LAMP_COLOURS, SEA } from './bane.js';
 
 // Farger lyset som spretter tilbake fra gulv og vegger i hver romtype.
 const BOUNCE = [null, [1, 0.8, 0.46], [0.86, 1, 0.98], [1, 0.97, 0.92], [1, 0.84, 0.72], [0.7, 1, 0.86], [0.7, 1, 0.6], [1, 0.8, 0.6], [1, 0.8, 0.55], [0.95, 1, 0.98]];
@@ -34,16 +34,21 @@ export class Light {
       const x = (t.x + 0.5) * CELL;
       const z = (t.y + 0.5) * CELL;
       const ground = bane.groundAt(x, z);
+      const low = ground - bane.depthAt(t.x, t.y);
+      const sea = bane.depthAt(t.x, t.y) === SEA;
       if (t.type === 'lampe' && t.mode !== 'odelagt') {
         const rgb = LAMP_COLOURS[t.colour].rgb;
         const tint = BOUNCE[bane.floorAt(t.x, t.y)];
         const group = lampGroup(t);
+        // Under vann er det langt til bunnen, så lampene der er mye sterkere, og lyset fra hullene blir grønt på veien ned.
+        if (sea) this.sources.push({ x, z, y: ground - 0.3, rgb: bane.airAt(t.x, t.y) ? rgb.map((c, i) => c * [0.45, 1, 0.9][i]) : rgb, group, power: bane.airAt(t.x, t.y) ? 70 : 44, soft: 14, down: null, reach: 14, corners: CORNERS });
+        if (sea && !bane.airAt(t.x, t.y)) continue;
         this.sources.push({ x, z: z - 0.25, y: ground + HEIGHT - 0.03, rgb, group, power: 7, down: true, corners: CORNERS });
         // Lyset spretter i gulvet og treffer taket og veggene nedenfra.
         this.sources.push({ x, z, y: ground + 0.25, rgb: rgb.map((c, i) => c * tint[i]), group, power: 2.4, down: false, corners: [[0, 0]] });
       }
       if (t.type === 'portal') {
-        this.sources.push({ x, z, y: ground + 1.3, rgb: LAMP_COLOURS[t.colour].rgb, group: STEADY, power: 2.4, down: null, corners: [[0, 0]] });
+        this.sources.push({ x, z, y: low + 1.3, rgb: LAMP_COLOURS[t.colour].rgb, group: STEADY, power: sea ? 14 : 2.4, down: null, corners: [[0, 0]] });
       }
       if (t.type === 'ild') {
         this.sources.push({ x, z, y: ground + 1.35, rgb: [1, 1, 1], group: FIRE, power: 4.2, down: null, corners: [[-0.15, 0], [0.15, 0]] });
@@ -63,7 +68,7 @@ export class Light {
     if (!list) {
       const cx = (Math.floor(x / CELL) + 0.5) * CELL;
       const cz = (Math.floor(z / CELL) + 0.5) * CELL;
-      list = this.sources.filter((s) => Math.hypot(s.x - cx, s.z - cz) < REACH + CELL);
+      list = this.sources.filter((s) => Math.hypot(s.x - cx, s.z - cz) < (s.reach ?? REACH) + CELL);
       this.near.set(key, list);
     }
     return list;
@@ -94,7 +99,8 @@ export class Light {
       const dy = s.y - y;
       const dz = s.z - z;
       const squared = dx * dx + dy * dy + dz * dz;
-      if (squared > REACH * REACH) continue;
+      const reach = s.reach ?? REACH;
+      if (squared > reach * reach) continue;
       const distance = Math.sqrt(squared);
       // Uten retning (nx, ny og nz er 0) får punktet lys fra alle kanter, som røyk og vann.
       const facing = nx || ny || nz ? (dx * nx + dy * ny + dz * nz) / distance : 0.5;
@@ -107,8 +113,8 @@ export class Light {
         if (!this.bane.wallsBetween(x, z, s.x + ox, s.z + oz)) seen++;
       }
       if (!seen) continue;
-      const fade = (1 - distance / REACH) ** 2 * (seen / s.corners.length);
-      const amount = (s.power * facing * sent * fade) / (squared + 1.3);
+      const fade = (1 - distance / reach) ** 2 * (seen / s.corners.length);
+      const amount = (s.power * facing * sent * fade) / (squared + (s.soft ?? 1.3));
       if (s.group === FIRE) out[9] += amount;
       else for (let c = 0; c < 3; c++) out[s.group * 3 + c] += amount * s.rgb[c];
     }

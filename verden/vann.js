@@ -188,8 +188,9 @@ export class Water {
       this.tinted = wet;
     }
     if (wet) {
-      shared.uFogColour.value.setRGB(...MURK, THREE.LinearSRGBColorSpace);
-      shared.uFog.value = Math.max(shared.uFog.value, THICK);
+      const { colour = MURK, thick = THICK } = game.world.murk ?? {};
+      shared.uFogColour.value.setRGB(...colour, THREE.LinearSRGBColorSpace);
+      shared.uFog.value = Math.max(shared.uFog.value, thick);
     }
     this.muffle(game.sound, this.under);
   }

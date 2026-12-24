@@ -32,19 +32,23 @@ function makeVeil() {
   canvas.width = 1024;
   canvas.height = 256;
   const pen = canvas.getContext('2d');
-  pen.font = '700 110px ui-rounded, system-ui, sans-serif';
-  pen.textAlign = 'center';
-  pen.textBaseline = 'middle';
-  pen.fillStyle = '#c9b98a';
-  pen.fillText('You fell into the hole', 512, 128);
   const map = new THREE.CanvasTexture(canvas);
+  const write = (text) => {
+    pen.clearRect(0, 0, 1024, 256);
+    pen.font = '700 100px ui-rounded, system-ui, sans-serif';
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.fillStyle = '#c9b98a';
+    pen.fillText(text, 512, 128);
+    map.needsUpdate = true;
+  };
   map.colorSpace = THREE.SRGBColorSpace;
   const words = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.25), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false }));
   words.position.z = -1.5;
   veil.renderOrder = 990;
   words.renderOrder = 991;
   veil.visible = words.visible = false;
-  return { veil, words };
+  return { veil, words, write };
 }
 
 // En kort beskjed foran øynene, til oppdraget og evnene.
@@ -562,7 +566,8 @@ export class Game {
   }
 
   // Bildet blir mørkt, du flyttes, og så blir det lyst igjen. I et hull faller du først.
-  startTrip(kind, target) {
+  startTrip(kind, target, why = 'You fell into the hole') {
+    if (kind === 'hull') this.write(why);
     // Gjennom en portal ser du tunnelen. Faller du, eller begynner alt på nytt, blir det bare mørkt.
     const plain = kind === 'hull' || Boolean(target?.again);
     this.trip = { kind, target, time: 0, moved: false, speed: 0, plain };
@@ -630,7 +635,7 @@ export class Game {
       return;
     }
     for (const t of this.bane.things) {
-      if (t.type !== 'portal' || this.isShut(t) || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > 0.7) continue;
+      if (t.type !== 'portal' || this.isShut(t) || this.head.y - groundOf(this.bane, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL) > 3.4 || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > 0.7) continue;
       if (t.to) {
         this.startTrip('kart', t);
         return;
@@ -797,6 +802,9 @@ export class Game {
     const cz = Math.floor(z / CELL);
     // Under vann er bassengkanten en vegg. Den kommer litt gradvis, så du ikke rykker til når du dukker inntil den.
     const sides = this.under ? BODY * Math.min(1, this.water.time * 2) : 0;
+    // Og oppe i et lufthull er det vegg der lokket begynner.
+    const above = this.bane.waterAt(cx, cz) > 1 ? BODY * THREE.MathUtils.clamp((this.head.y + 0.38) / 0.3, 0, 1) : 0;
+    const lid = (i, j) => this.bane.airAt(i, j);
     const step = (i, j) => groundOf(this.bane, (i + 0.5) * CELL, (j + 0.5) * CELL) > this.head.y - 0.3;
     const push = (ax, az, bx, bz, reach) => {
       const lx = bx - ax;
@@ -821,6 +829,8 @@ export class Game {
           const h = this.bane.edge(false, i, j);
           if (v === 1 || v === 3) push(i * CELL, j * CELL, i * CELL, (j + 1) * CELL, BODY + (v === 1 ? 0.1 : 0));
           if (h === 1 || h === 3) push(i * CELL, j * CELL, (i + 1) * CELL, j * CELL, BODY + (h === 1 ? 0.1 : 0));
+          if (above && !v && lid(i, j) !== lid(i - 1, j)) push(i * CELL, j * CELL, i * CELL, (j + 1) * CELL, above);
+          if (above && !h && lid(i, j) !== lid(i, j - 1)) push(i * CELL, j * CELL, (i + 1) * CELL, j * CELL, above);
           if (!sides) continue;
           if (!v && step(i, j) !== step(i - 1, j)) push(i * CELL, j * CELL, i * CELL, (j + 1) * CELL, sides);
           if (!h && step(i, j) !== step(i, j - 1)) push(i * CELL, j * CELL, (i + 1) * CELL, j * CELL, sides);
