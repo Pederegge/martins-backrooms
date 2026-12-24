@@ -1,4 +1,4 @@
-// Cockpiten i nødpoden. Du går inn bakfra, luka smeller igjen, og så må alt slås på i riktig rekkefølge:
+// Cockpiten i romjageren. Den løfter seg opp rundt deg, kalesjen smeller igjen, og så må alt slås på i riktig rekkefølge:
 // nøkkelen vris, spakene skyves fram, knappene trykkes, og til slutt den store.
 import * as THREE from 'three';
 import * as look from './flater.js';
@@ -12,6 +12,11 @@ const TWIST = 1.0;       // så mye må nøkkelen vris, i radianer
 const SLOW = 1.3;        // holder du bare i den så lenge, går den rundt av seg selv
 const [BACK, AHEAD] = [0.65, -0.75]; // spaken heller mot deg, og så fram
 export const WINDOW = { width: 1.6, height: 0.8, at: [0, 0.2, -1.2] };
+
+const HINGE = [0, 0.3, 0.95]; // der kalesjen svinger, det samme som i skip.py
+
+// Buen i kalesjen, den samme som i skip.py. a går fra 0 på høyre side til pi på venstre.
+const arch = (a, out = 0) => [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.8 * (0.96 + out), -0.13 + Math.abs(Math.sin(a)) ** 0.8 * (0.95 + out)];
 
 export const loadCockpit = (renderer) => loadBaked('cockpit', renderer, true);
 
@@ -87,15 +92,15 @@ export class Cockpit {
     return m;
   }
 
-  // Formene og bildene er laget i Blender. De er som regel lastet lenge før du setter deg i poden.
+  // Formene og bildene er laget i Blender. De er som regel lastet lenge før du setter deg i jageren.
   async furnish() {
     const { parts, maps, text } = await loadCockpit(this.game.renderer);
     if (this.gone) return;
     const metal = (more) => baked(maps, { ...this.uniforms, ...more }, LIGHTS, { frame: true });
     this.body = metal();
     const add = (name, material, parent = this.root) => { const m = new THREE.Mesh(parts[name].geometry, material); parent.add(m); return m; };
-    for (const name of ['skall', 'utenpaa']) add(name, this.body);
-    this.doors.forEach((d, i) => add(i ? 'luke-h' : 'luke-v', this.body, d));
+    add('skall', this.body);
+    add('kalesje', this.body, this.lid);
     for (const c of this.list) {
       c.look = metal({ ...c.light.uniforms, uTint: { value: c.kind === 'button' && c.name !== 'red' ? 1 : 0 } });
       add(c.part, c.look, c.body);
@@ -155,22 +160,64 @@ export class Cockpit {
   }
 
   shell() {
-    // Luka er to halvdeler som smeller sammen.
-    this.doors = [-1, 1].map((s) => {
-      const g = new THREE.Group();
-      g.position.set(s * 0.46, -0.11, 0.9);
-      g.userData.side = s;
-      this.root.add(g);
-      return g;
-    });
+    // Kalesjen med glass. Den står åpen til du sitter der.
+    this.lid = new THREE.Group();
+    this.lid.position.set(...HINGE);
+    this.root.add(this.lid);
     this.window = new THREE.Group();
     this.window.position.set(...WINDOW.at);
     this.root.add(this.window);
-    this.jets = glowing('#8fb4d8', 0.1);
-    for (const s of [-1, 1]) this.mesh(new THREE.CircleGeometry(0.17, 20), this.jets, [s * 2.6, -0.4, 0.86]);
-    // Varsellampene i taket.
+    const steps = 24;
+    const spots = [];
+    const index = [];
+    for (const z of [0.76, -1.12]) for (let i = 0; i <= steps; i++) { const [x, y] = arch((i / steps) * Math.PI, -0.005); spots.push(x - HINGE[0], y - HINGE[1], z - HINGE[2]); }
+    for (let i = 0; i < steps; i++) index.push(i, i + 1, i + steps + 1, i + 1, i + steps + 2, i + steps + 1);
+    const dome = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(spots, 3)).setIndex(index);
+    dome.computeVertexNormals();
+    this.glass = new THREE.ShaderMaterial({
+      uniforms: { ...this.uniforms }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      vertexShader: 'varying vec3 vN, vV, vO; void main() { vec4 v = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -v.xyz; vO = position; gl_Position = projectionMatrix * v; }',
+      fragmentShader: /* glsl */`uniform vec3 uOutside; uniform float uAlarm, uPower; varying vec3 vN, vV, vO;
+        void main() {
+          float edge = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0);
+          float streak = smoothstep(0.02, 0.0, abs(fract(vO.z * 0.55 + vO.y * 0.5) - 0.5) - 0.07) * 0.6 + smoothstep(0.01, 0.0, abs(fract(vO.z * 0.55 + vO.y * 0.5 + 0.17) - 0.5) - 0.015);
+          vec3 c = (uOutside * 0.5 + 0.02) * (0.7 * edge + 0.06 * streak) + vec3(0.12, 0.01, 0.0) * uAlarm * edge;
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.lid.add(new THREE.Mesh(dome, this.glass));
+    // Varsellampene sitter på det midterste spantet, med en lysstripe mellom.
     this.beacon = glowing('#ff2a18', 0);
-    for (const s of [-1, 1]) this.mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.05, 14), this.beacon, [s * 0.7, 0.68, 0.24], [0, 0, s * -0.32]);
+    this.strip = glowing('#e8f2ff', 0.1);
+    const onLid = (geometry, material, [x, y, z], turn) => this.mesh(geometry, material, [x - HINGE[0], y - HINGE[1], z - HINGE[2]], turn, this.lid);
+    for (const s of [-1, 1]) onLid(new THREE.CylinderGeometry(0.024, 0.03, 0.05, 14), this.beacon, [s * 0.69, 0.56, -0.12], [0, 0, s * -0.8]);
+    onLid(new THREE.BoxGeometry(0.42, 0.012, 0.022), this.strip, [0, 0.795, -0.12]);
+    this.sight();
+  }
+
+  // Siktet på glasset foran deg. Det kommer fram når strømmen er på.
+  sight() {
+    this.hud = new THREE.ShaderMaterial({
+      uniforms: { uTime: look.shared.uTime, uOn: { value: 0 }, uSpeed: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 vAt; void main() { vAt = (uv * 2.0 - 1.0) * vec2(1.7, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */`uniform float uTime, uOn, uSpeed; varying vec2 vAt;
+        float line(float d, float w) { float e = fwidth(d); return smoothstep(w + e, w, abs(d)); }
+        void main() {
+          vec2 p = vAt;
+          float r = length(p), a = atan(p.y, p.x), v = 0.0;
+          v += line(r - 0.3, 0.006) * step(0.35, abs(fract(a / 1.5708) - 0.5) + 0.12);
+          v += line(r - 0.36, 0.012) * step(0.6, fract(a * 5.73 + uTime * 0.25)) * 0.5;
+          v += line(p.y, 0.005) * step(0.08, abs(p.x)) * step(abs(p.x), 0.2) + line(p.x, 0.005) * step(0.08, abs(p.y)) * step(abs(p.y), 0.16);
+          // Stiger på hver side, som ruller med farten.
+          float side = abs(p.x) - 1.05, tick = fract(p.y * 9.0 + sign(p.x) * uTime * (0.15 + uSpeed));
+          v += (line(side, 0.005) + line(tick - 0.5, 0.05) * step(0.0, side) * step(side, 0.09)) * step(abs(p.y), 0.55);
+          v += line(p.y + 0.72, 0.005) * step(abs(p.x), 0.5) + line(fract(p.x * 8.0) - 0.5, 0.04) * step(abs(p.y + 0.69), 0.03) * step(abs(p.x), 0.5);
+          gl_FragColor = vec4(vec3(0.25, 0.95, 0.75) * v * uOn * 0.55, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.mesh(new THREE.PlaneGeometry(1.36, 0.8), this.hud, [0, 0.24, -1.13]).renderOrder = 6;
   }
 
   // Skjermen er et gammelt bilderør med linjer, og glass som speiler litt.
@@ -340,7 +387,7 @@ export class Cockpit {
   finish(c) { c.value = 1; if (c.kind === 'button') c.down = 1; }
 
   // power og alarm går fra 0 til 1. wanted er det som skal tas i nå.
-  update(delta, { power, alarm = 0, wanted = null, waited = 0, doors = 0 }) {
+  update(delta, { power, alarm = 0, wanted = null, waited = 0, open = 0, sight = 0, speed = 0 }) {
     this.clock += delta;
     this.root.updateWorldMatrix(true, true);
     const { uCab, uPower, uAlarm, uDim } = this.uniforms;
@@ -352,7 +399,11 @@ export class Cockpit {
     uDim.value = 1 - 0.75 * this.dip;
     this.beacon.uniforms.uGlow.value = 0.05 + 1.6 * uAlarm.value;
     this.screenLook.uniforms.uOn.value = (0.25 + 0.95 * smooth(uPower.value, 0, 0.3)) * uDim.value;
-    for (const d of this.doors) d.position.x = d.userData.side * mix(0.46, 1.5, doors);
+    this.strip.uniforms.uGlow.value = (0.1 + 0.9 * uPower.value) * uDim.value;
+    this.lid.rotation.x = 1.15 * open;
+    const { uOn, uSpeed } = this.hud.uniforms;
+    uOn.value += (sight - uOn.value) * Math.min(1, delta * 2);
+    uSpeed.value = speed;
     for (const c of this.list) {
       const now = c === wanted;
       const pulse = now ? 0.75 + 0.6 * Math.sin(this.clock * 5) : 0;

@@ -31,13 +31,13 @@ Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to
 
 ## Oppdraget
 
-Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og nødpoden.
+Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og romjageren.
 
 - `rist.js`: ristingen i portalene og i superfarten. Omgivelsene rister, kontrollerne dirrer og det rumler, men hodet ditt holdes i ro.
 - `lett.js`: hvor lett spillet er. Tid, liv, luft, antall monstre, vakter og håndtak, og hvor rolig monsteret på den første banen er.
 - `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og åtte minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
-- `flukt.js`: turen hjem. Nøkkelen, to spaker og fire knapper starter poden mens et romvesen slår på ruta, så kommer hangaren, galaksen, hyperfart, jorda og rulleteksten. Teksten og tidene står øverst i fila. `cockpit.js` er selve cockpiten.
-- `metall.js`: slitt metall med lys, brukt av cockpiten, nødpoden og UFO-en. Formene ligger i `modeller/` og bildene i `bilder/`, og alt lages med `verktoy/skip.py` (Blender, tar noen minutter). Med `--rask` får du en grov prøve.
+- `flukt.js`: turen hjem. Nøkkelen, to spaker og fire knapper starter jageren mens et av de enorme romvesenene holder seg fast i nesa og slår på ruta, så kommer hangaren, galaksen, hyperfart, jorda og rulleteksten. Teksten og tidene står øverst i fila. `cockpit.js` er selve cockpiten, og `jager.js` er jageren rundt den, både på romskipet og i lufta.
+- `metall.js`: slitt metall med lys, brukt av cockpiten, romjageren og UFO-en. Formene ligger i `modeller/` og bildene i `bilder/`, og alt lages med `verktoy/skip.py` (Blender, tar noen minutter). Med `--rask` får du en grov prøve.
 - `teknikk.js`: maskinene og skjermene i samme stil: konsollen på tribunen, nøkkelstasjonen, nøkkelen, strømkjernen, klokka på hånden, kontrollrommet og møblene i lobbyen. Lages med `verktoy/teknikk.py`. `blank`, `write` og `cells` tegner skjermene, så alle ser like ut.
 - `eier.js`: datamaskinen bak speilet, med navneskiltet OWNER og flyving.
 - `atmos.js`: stemningslydene på hvert sted. `veiviser.js`: lysene i gulvet på romskipet. `dypet.js`: havdypet og fallet ned i det.
@@ -47,12 +47,12 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og
 - `kamp.js`: bølgene i arenaen. Hvor mange fiender og hva slags står øverst i fila.
 - `gladiator.js`: Gladiator, der man bare er i arenaen og overlever så lenge man kan. Bølgene, premiene og livene står øverst i fila. Man kommer dit fra portalen i lobbyen eller knappen på forsiden, og rekorden lagres bare i nettleseren.
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.
-- `skip.js`: ribbene, tankene og hologrammene i romskipet, og nødpoden slik den ser ut utenfra.
+- `skip.js`: ribbene, tankene og hologrammene i romskipet.
 - `lobby.js`: lobbyen der du våkner, etter tegningen til Martin: bordet med øksene, speilet, benken og det låste skapet. Bak speilet er en hemmelig gang med kontrollpult, monstertavle, bann-hammer og spillerliste. Hammeren og lista gjør ingenting før flere kan spille sammen.
 - `intro.js`: starten. Du styrer selv i jungelen (`jungel.js`) og velger selv om du vil lære å gå, skyve deg opp og klatre (`ovelser.js`). Så kommer UFO-en (`ufo.js`), turen ut i galaksen og benken i romskipet (`inngrep.js`). Tidene står øverst i filene. `film.js` er felles for starten og slutten. Bladene, barken og skogbunnen til jungelen lages i Blender med `verktoy/jungel.py`.
 - `pytt.js`: det aller første i jungelen. Du ser deg selv i en sølepytt og spiser en banan med din egen hånd (mellomrom på skjerm). Speilbildet er en ekstra figur under bakken, så det trengs ikke noe ekstra bilde.
 - `vaakne.js`: du våkner liggende på bordet i lobbyen, setter deg opp foran speilet og kommer deg ned på gulvet. Tar fem sekunder.
-- `knapper.js`: knapper man trykker på med hånden, i kontrollrommet og i nødpoden.
+- `knapper.js`: knapper man trykker på med hånden, i kontrollrommet og i romjageren.
 - `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
 - `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
 - `partitur.js`: musikken. På kartene i spillet er den hjertet i `puls.js`. Rom fra rombyggeren har musikken som er valgt der.
