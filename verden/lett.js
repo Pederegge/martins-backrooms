@@ -9,8 +9,7 @@ export const TITAN = 10;       // sekunder før titanen begynner å lete etter d
 export const GLANCE = 1;       // hvor fort titanen oppdager deg. Halvparten er dobbelt så snilt
 export const GUARDS = 4;       // så mange vakter går patrulje på øya
 export const SEEN = 1;         // hvor fort du blir oppdaget på øya. Halvparten er dobbelt så snilt
-export const ROCKETS = 3;      // så mange raketter tåler blekkspruten på stranden
-export const BURNS = 3;        // så mange ganger kan syren treffe deg der før du må prøve på nytt
+export const ROCKETS = 4;      // så mange raketter tåler blekkspruten i stormen
 export const HULL = 7;         // så mange støt tåler båten
 export const PRANKS = 1;       // så mange av husene har noe som venter på deg
 
