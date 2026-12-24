@@ -11,6 +11,7 @@ import { Passage } from './portaler.js';
 import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
 import { Waking } from './vaakne.js';
+import { Sharpness } from './skarphet.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -80,8 +81,7 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
-    this.renderer.xr.setFramebufferScaleFactor(0.9); // litt færre punkter, så Quest 2 rekker 72 bilder i sekundet
-    this.renderer.xr.setFoveation(1); // litt grovere bilde ytterst i synsfeltet, så det går fortere
+    this.sharp = new Sharpness(this.renderer); // så skarpt som brillene rekker å tegne
     container.append(this.renderer.domElement);
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0);
@@ -223,6 +223,7 @@ export class Game {
       this.quest = new Quest(this, Boolean(travelling));
     }
     this.bane = bane;
+    this.sharp.reset();
     this.world = world;
     world.use();
     this.scene.add(world.group);
@@ -446,6 +447,7 @@ export class Game {
     if (this.cold) this.warm();
     this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     if (!this.trip || this.quest.finale?.mirrored) this.quest.lobby?.mirror?.reflect(this);
+    this.sharp.update(now, Boolean(this.trip || this.travelling));
     this.renderer.render(this.scene, this.camera);
   }
 
