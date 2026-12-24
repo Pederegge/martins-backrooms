@@ -1,6 +1,6 @@
 """Lager musikken og lydene til rombyggeren. Alt er regnet ut her, så vi eier lydene selv.
 
-Trenger numpy og ffmpeg. Kjør: python lyder.py ../lyd
+Trenger numpy og ffmpeg. Kjør: python lyder.py ../lyd [navn ...]
 """
 import subprocess
 import sys
@@ -340,7 +340,218 @@ def fall():
     save('fall', room(np.concatenate([out, once(0.8)]), 1.8, 0.4, 2500), False, 0.7)
 
 
-for make in (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping,
-             banking, hvisking, knirk, torden, portal, fall):
+# --- Musikk som følger faren, og lydene til oppdraget ---
+
+def string(freq, seconds, n, t, wobble=0.0):
+    f = whole(freq, seconds)
+    return sum(np.sin(2 * np.pi * f * h * t + wobble * np.sin(2 * np.pi * whole(5.3, seconds) * t) + rng.uniform(0, 6)) / h for h in range(1, 9))
+
+
+def puls(seconds=32):
+    """Hjerteslag og en bass som kryper oppover."""
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    out = np.zeros(n)
+    beat = 0.8
+    for i in range(int(seconds / beat)):
+        k = times(0.45)
+        thump = np.sin(2 * np.pi * (43 * k + 3.2 * (1 - np.exp(-k * 32)))) * np.exp(-k * 9)
+        add(out, i * beat, 1.5 * thump)
+        add(out, i * beat + 0.24, 0.95 * thump)
+        if i % 4 == 3:
+            s = times(0.5)
+            add(out, i * beat + 0.4, 0.2 * band(noise(len(s)), 2500, 7000) * np.exp(-s * 16))
+    for bar, root in enumerate([55, 58.27, 61.74, 65.41]):
+        s = times(8)
+        out_ = sum(np.sin(2 * np.pi * root * h * s) / h ** 1.4 for h in range(1, 8)) * (0.5 + 0.5 * np.sin(2 * np.pi * 2.5 * s)) ** 2
+        add(out, bar * 8, 0.42 * out_ * np.sin(np.pi * s / 8) ** 0.5)
+    save('musikk-puls', room(out, 2.2, 0.3, 2500), True, 0.8, 96)
+
+
+def uro(seconds=40):
+    """Skjeve strykere som ligger for tett, og som gnisser mer og mer."""
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    out = np.zeros(n)
+    for freq, c in [(220, 1), (233.1, 2), (246.9, 3), (311.1, 2), (329.6, 1), (466.2, 3), (493.9, 2)]:
+        out += 0.12 * string(freq, seconds, n, t, 0.6) * slow(n, c, 0, 1) ** 2
+    for start in (4, 13, 22, 32):
+        s = times(5.5)
+        rise = np.cumsum(330 * 2 ** (s / 5.5 * 1.1)) / RATE
+        cry = sum(np.sin(2 * np.pi * rise * h * d) / h for h in (1, 2, 3) for d in (1, 1.059))
+        add(out, start, 0.17 * cry * (s / 5.5) ** 2 * np.clip((5.5 - s) * 12, 0, 1))
+        k = times(1.4)
+        hit = band(noise(len(k)), 30, 220) * np.exp(-k * 4)
+        add(out, start + 5.5, 1.1 * hit / hit.std() * 0.5)
+    save('musikk-uro', room(out, 4, 0.5, 4500), True, 0.75, 96)
+
+
+def kor(seconds=36):
+    """Et kor uten ord. Stemmene er regnet ut, ingen har sunget."""
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    out = np.zeros(n)
+    chords = [(110, 130.8, 164.8), (103.8, 130.8, 155.6), (116.5, 138.6, 174.6), (98, 123.5, 146.8)]
+    for i, chord in enumerate(chords):
+        s = times(10.5)
+        voice = np.zeros(len(s))
+        for f in chord + tuple(2 * f for f in chord):
+            for d in (-0.6, 0.1, 0.7):
+                phase = 2 * np.pi * (f + d) * s + 0.5 * np.sin(2 * np.pi * rng.uniform(4.6, 5.6) * s)
+                voice += sum(np.sin(phase * h + rng.uniform(0, 6)) / h for h in range(1, 14))
+        vowel = band(voice, 280, 480, .1) + .7 * band(voice, 750, 950, .08) + .2 * band(voice, 2300, 2900, .08)
+        add(out, i * 9 - 0.7 if i else seconds - 0.7, vowel / vowel.std() * np.sin(np.pi * s / 10.5) ** 1.2)
+    save('musikk-kor', room(out, 5, 0.6, 3500), True, 0.7, 96)
+
+
+def romskip(seconds=44):
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    out = np.zeros(n)
+    for freq, gain in [(36.7, 1), (55, .7), (73.4, .5), (77.8, .35)]:
+        f = whole(freq, seconds)
+        out += gain * sum(np.sin(2 * np.pi * f * h * t + rng.uniform(0, 6)) / h ** 1.3 for h in range(1, 9)) * slow(n, int(rng.integers(2, 6)), .25, 1)
+    for i in range(int(seconds / 2.75)):
+        s = times(1.8)
+        f = [880, 932.3, 1244.5, 1318.5][int(rng.integers(4))]
+        ping = np.sin(2 * np.pi * f * s + 3 * np.exp(-s * 6) * np.sin(2 * np.pi * f * 1.41 * s)) * np.exp(-s * 4)
+        add(out, i * 2.75, 0.3 * ping)
+    scan = band(noise(n), 900, 2600) * np.clip(np.sin(2 * np.pi * whole(0.18, seconds) * t), 0, 1) ** 4
+    out += 0.5 * scan / scan.std()
+    for i in range(int(seconds / 0.55)):
+        k = times(0.2)
+        add(out, i * 0.55, 0.55 * np.sin(2 * np.pi * 58 * k) * np.exp(-k * 22) * (1 if i % 8 in (0, 3, 6) else .3))
+    save('musikk-romskip', room(out, 4.5, 0.5, 4000), True, 0.75, 96)
+
+
+def bum(seconds=38.4):
+    """En barnesang som er stemt feil, over en bass som ikke hører hjemme der."""
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    out = np.zeros(n)
+    tune = [72, 0, 76, 0, 79, 0, 76, 0, 77, 76, 74, 0, 71, 0, 0, 0, 72, 0, 76, 0, 80, 0, 76, 0, 77, 75, 74, 0, 67, 0, 0, 0]
+    for i in range(int(seconds / 0.3)):
+        note = tune[i % 32]
+        if not note:
+            continue
+        s = times(1.5)
+        f = 440 * 2 ** ((note - 69 + rng.normal(0, 0.16)) / 12)
+        add(out, i * 0.3 + rng.normal(0, .015), 0.5 * (np.sin(2 * np.pi * f * s) + .3 * np.sin(2 * np.pi * 3.01 * f * s) * np.exp(-s * 6)) * np.exp(-s * 3.4))
+    for freq in (49, 51.9):
+        out += 0.4 * sum(np.sin(2 * np.pi * whole(freq, seconds) * h * t) / h ** 1.5 for h in range(1, 7)) * slow(n, 3, .2, 1)
+    wind = band(noise(n), 200, 900) * slow(n, 4, .1, 1)
+    out += 0.3 * wind / wind.std()
+    save('musikk-bum', room(out, 4, 0.5, 3500), True, 0.7, 96)
+
+
+def jakt2(seconds=19.2):
+    """Raskere og villere enn jakt."""
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    out = np.zeros(n)
+    step = 0.15
+    for i in range(int(seconds / step)):
+        s = times(0.2)
+        root = [36.7, 36.7, 38.9, 34.6][(i // 32) % 4] * (2 if i % 3 == 0 else 1)
+        saw = 2 * ((root * s) % 1) - 1
+        add(out, i * step, 0.55 * np.tanh(3 * saw) * np.exp(-s * 13))
+        if i % 4 == 0 or i % 16 in (6, 14, 15):
+            k = times(0.35)
+            add(out, i * step, 1.8 * np.sin(2 * np.pi * (46 * k + 7 * (1 - np.exp(-k * 30)))) * np.exp(-k * 12))
+        if i % 8 == 4:
+            k = times(0.3)
+            snare = band(noise(len(k)), 400, 6000)
+            add(out, i * step, 0.75 * snare / snare.std() * np.exp(-k * 19) * .6)
+    for bar in range(4):
+        s = times(4.8)
+        siren = np.cumsum(520 + 210 * np.sin(2 * np.pi * (0.4 + bar * 0.2) * s)) / RATE
+        add(out, bar * 4.8, 0.16 * sum(np.sin(2 * np.pi * siren * h * d) / h for h in (1, 2, 3) for d in (1, 1.06)) * np.sin(np.pi * s / 4.8))
+    save('musikk-jakt2', room(out, 1.3, 0.22), True, 0.85, 96)
+
+
+def hjem(seconds=36):
+    """Slutten. Den eneste musikken i spillet som er i dur."""
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    out = np.zeros(n)
+    for i, chord in enumerate([(130.8, 196, 329.6), (110, 220, 329.6), (87.3, 220, 349.2), (98, 246.9, 392), (130.8, 261.6, 392), (130.8, 329.6, 523.3)]):
+        s = times(7.5)
+        pad = sum(np.sin(2 * np.pi * f * h * (1 + d) * s) / h ** 1.6 for f in chord for h in range(1, 7) for d in (-.002, .0015))
+        add(out, i * 6, 0.25 * pad * np.sin(np.pi * s / 7.5) ** .8)
+        for k in range(8):
+            r = times(2)
+            f = chord[k % 3] * (2 if k % 2 else 4)
+            add(out, i * 6 + k * .75, 0.16 * np.sin(2 * np.pi * f * r) * np.exp(-r * 2.4))
+    save('musikk-hjem', room(out, 4, 0.5, 6000), True, 0.75, 96)
+
+
+def bit():
+    out = once(2.6)
+    for i, f in enumerate([523.3, 698.5, 932.3, 1396.9]):
+        s = times(1.8)
+        add(out, i * .09, (np.sin(2 * np.pi * f * s + 2 * np.exp(-s * 5) * np.sin(2 * np.pi * f * 2.76 * s))) * np.exp(-s * 3.2))
+    save('bit', room(out, 2.2, .5, 8000), False, .7)
+
+
+def nokkel():
+    out = once(5)
+    s = times(2.2)
+    add(out, 0, sum(np.sin(2 * np.pi * np.cumsum(f * 2 ** (s / 2.2 * 2)) / RATE) for f in (110, 138.6, 164.8)) * (s / 2.2) ** 2)
+    k = times(2.6)
+    add(out, 2.2, 2.6 * sum(np.sin(2 * np.pi * f * k) * np.exp(-k * d) for f, d in [(65, 3), (440, 2), (554.4, 2), (659.3, 2), (1318.5, 3)]))
+    save('nokkel', room(out, 3, .45, 6000), False, .85)
+
+
+def felt(seconds=6):
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    out = sum(g * np.sin(2 * np.pi * whole(f, seconds) * t) for f, g in [(120, 1), (121, .8), (240, .4), (361, .25), (720, .1)])
+    spark = band(noise(n), 3000, 8000) * slow(n, 7, 0, 1) ** 3
+    save('felt', out + .25 * spark / spark.std(), True, .5)
+
+
+def feltav():
+    s = times(2.6)
+    f = 420 * np.exp(-s * 1.7) + 28
+    out = np.tanh(3 * np.sin(2 * np.pi * np.cumsum(f) / RATE)) * np.exp(-s * .9)
+    crack = band(noise(len(s)), 1500, 8000) * np.exp(-s * 5) * (rng.random(len(s)) < .2)
+    save('feltav', room(np.concatenate([out + 1.4 * crack, once(1)]), 2.5, .4, 4000), False, .85)
+
+
+def alarm():
+    out = once(4)
+    for i in range(3):
+        s = times(.9)
+        f = 390 - 110 * s / .9
+        add(out, i * 1.15, np.tanh(2 * np.sin(2 * np.pi * np.cumsum(f) / RATE)) * np.sin(np.pi * s / .9) ** .3)
+    save('alarm', room(out, 2.2, .45, 2600), False, .75)
+
+
+def stot():
+    out = once(4)
+    s = times(2.6)
+    brass = sum(np.sin(2 * np.pi * f * h * s * (1 + .004 * np.exp(-s * 8))) / h for f in (55, 58.3, 77.8, 116.5) for h in range(1, 12))
+    add(out, .02, brass * np.exp(-s * 1.6) * (1 - np.exp(-s * 60)))
+    boom = band(noise(len(s)), 25, 140) * np.exp(-s * 3)
+    add(out, .02, 3.5 * boom / boom.std())
+    save('stot', room(out, 3.2, .4, 3500), False, .9)
+
+
+def pod(seconds=26):
+    s = times(seconds)
+    rumble = band(noise(len(s)), 28, 210)
+    hiss = band(noise(len(s)), 500, 3800)
+    power = np.clip(s / 4, 0, 1) ** 2 * np.clip((seconds - s) / 9, 0, 1)
+    turbine = np.sin(2 * np.pi * np.cumsum(70 + 260 * np.clip(s / 7, 0, 1) ** 1.5) / RATE)
+    out = power * (rumble / rumble.std() + .22 * hiss / hiss.std() + .35 * turbine)
+    save('pod', out, False, .85)
+
+
+ALL = (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
+       torden, portal, fall, puls, uro, kor, romskip, bum, jakt2, hjem, bit, nokkel, felt, feltav, alarm, stot, pod)
+# Skriv navn etter mappen for å lage bare noen av dem.
+for make in ALL:
+    if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:
+        continue
     make()
     print(make.__name__)

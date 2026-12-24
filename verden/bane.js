@@ -40,7 +40,7 @@ export const SOUNDS = {
   hvisking: 'Hvisking', knirk: 'Knirk', torden: 'Buldring', pust: 'Pust', summing: 'Summing', vind: 'Vind',
 };
 export const LOOPING = new Set(['pust', 'summing', 'vind']); // disse går hele tiden
-export const MUSIC = { morke: 'Mørke', spilledase: 'Spilledåse', radio: 'Gammel radio', jakt: 'Jakt' };
+export const MUSIC = { morke: 'Mørke', spilledase: 'Spilledåse', radio: 'Gammel radio', jakt: 'Jakt', romskip: 'Romskip', bum: 'Skjev barnesang', kor: 'Kor' };
 export const FOG_COLOURS = {
   gul: { name: 'Gul', rgb: [0.62, 0.52, 0.27], css: '#b9a35c' },
   gra: { name: 'Grå', rgb: [0.5, 0.53, 0.55], css: '#9aa0a3' },
