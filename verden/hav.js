@@ -2,13 +2,12 @@
 // bobler du kan puste i, og lufta du har igjen.
 import * as THREE from 'three';
 import { CELL, SEA, SIZE } from './bane.js';
+import { AIR, SHORT } from './lett.js';
 import { BAD, DIM, cells, write } from './teknikk.js';
 import * as look from './flater.js';
 import { beacon, glowOf } from './dypet.js';
 
 export const PEARLS = 3;
-const AIR = 45;          // sekunder du klarer deg under vann
-const SHORT = 11;        // da begynner det å haste
 const BREATH = 1.1;      // så nær en boblestrøm må munnen være
 const roll = (n) => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
 
@@ -258,16 +257,21 @@ export class Dive {
   }
 
   reset() {
-    this.air = AIR;
-    // Perlene du har funnet, beholder du når du mister et liv. Ellers får nesten ingen åpnet porten.
+    // Perlene du har funnet, beholder du når banen begynner på nytt. Ellers får nesten ingen åpnet porten.
     this.found ??= new Set();
+    this.beacons.forEach((b, i) => { b.visible = !this.found.has(i); });
+    for (const item of this.quest.items) if (item.kind === 'perle' && this.found.has(item.id)) this.quest.hide(item);
+    this.openGate();
+    this.breathe();
+  }
+
+  // Full av luft igjen.
+  breathe() {
+    this.air = AIR;
     this.asked = false;
     this.beat = 0;
     this.puff = 3;
     this.told = false;
-    this.beacons.forEach((b, i) => { b.visible = !this.found.has(i); });
-    for (const item of this.quest.items) if (item.kind === 'perle' && this.found.has(item.id)) this.quest.hide(item);
-    this.openGate();
     this.edge.material.uniforms.uShut.value = 0;
   }
 

@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { Pile } from './ruinlys.js';
 import { heightAt } from './sjo.js';
+import { HULL } from './lett.js';
 
 export const SEAT = { x: 0, y: 1.3, z: 0.62 }; // der øynene dine er i båten
-export const HULL = 5;                          // så mange støt tåler den
 const smooth = THREE.MathUtils.smoothstep;
 
 const RUST = [0.78, 0.46, 0.32];

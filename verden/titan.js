@@ -7,14 +7,14 @@ export const TITAN = {
   tall: 26,
   sole: [1.35, 2.3],   // halve bredden og lengden på fotsålen
   stride: 8.5,         // det lengste steget
-  walk: 1.5,           // så lenge varer et vanlig steg
-  follow: 0.75,        // skyggen følger deg så lenge
-  locked: 1.8,         // og så lenge står den stille før foten kommer
+  walk: 1.7,           // så lenge varer et vanlig steg
+  follow: 0.6,         // skyggen følger deg så lenge
+  locked: 2.3,         // og så lenge står den stille før foten kommer
   slam: 0.3,           // den siste delen av det, når foten faller
-  rest: [2.4, 1.5],    // pusten mellom hvert tramp, til å begynne med og når alle håndtakene er nede
+  rest: [3.8, 2.6],    // pusten mellom hvert tramp, til å begynne med og når alle håndtakene er nede
   reach: 14,           // så nær må den være for å trampe
-  lost: 4,             // så lenge må du være under tak før den mister deg
-  search: 13,          // og så lenge leter den et annet sted
+  lost: 2.5,            // så lenge må du være under tak før den mister deg
+  search: 18,          // og så lenge leter den et annet sted
 };
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -146,7 +146,7 @@ export class Titan {
     if (!this.goal && far < reach && !game.trip && !game.scare) {
       // Foten som er lengst unna, blir løftet over deg.
       this.stomps++;
-      const ahead = this.fierce > 0 && this.stomps % 4 === 0; // etter det første håndtaket er det noen tramp som kommer der du er på vei, så da må du svinge
+      const ahead = this.fierce > 0.5 && this.stomps % 4 === 0; // etter det andre håndtaket er det noen tramp som kommer der du er på vei, så da må du svinge
       this.swing = { kind: 'tramp', side, time: 0, from: feet[side].clone(), to: new THREE.Vector3(game.head.x, 0, game.head.z), ahead, way: Math.atan2(game.head.x - stand.x, game.head.z - stand.z) };
       this.shadow.mesh.visible = true;
       this.game.sound?.from('titanloft', [game.head.x, 8, game.head.z], { level: 1.1, reach: 8 });
@@ -220,7 +220,7 @@ export class Titan {
       const [dx, dz] = [game.head.x - w.to.x, game.head.z - w.to.z];
       const along = dx * Math.sin(w.way) + dz * Math.cos(w.way);
       const across = dx * Math.cos(w.way) - dz * Math.sin(w.way);
-      const inside = (across / (TITAN.sole[0] + 0.15)) ** 2 + (along / (TITAN.sole[1] + 0.1)) ** 2 < 1;
+      const inside = (across / (TITAN.sole[0] - 0.05)) ** 2 + (along / (TITAN.sole[1] - 0.1)) ** 2 < 1;
       // Er det et dekk mellom deg og foten, er det dekket som får støyten.
       hit = inside && game.head.y > w.to.y - 0.4 && !bane.covered(game.head.x, game.head.z);
       this.wait = mix(...TITAN.rest, this.fierce) * (0.85 + 0.3 * Math.random());

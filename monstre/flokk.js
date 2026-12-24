@@ -5,10 +5,10 @@ const WAIT = 3.6;        // så langt fra deg går de som venter, i meter
 const SPIT = 6;          // og så langt unna holder den seg som spytter
 const BEHIND = 3.0;      // nærmere enn dette kommer ingen bakfra
 const SIGHT = 1.05;      // så langt til siden regnes som foran deg, i radianer
-const WINDUP = 0.75;     // sekunder fra det løfter armene til det slår
-const TURN = 7;          // så lenge kan én holde på før neste får prøve
-const BREAK = 0.9;       // pusterom mellom to angripere
-const MISS = 1.3;        // så lenge står det og tar seg inn etter en bom
+const WINDUP = 1.05;     // sekunder fra det løfter armene til det slår
+const TURN = 6;          // så lenge kan én holde på før neste får prøve
+const BREAK = 1.6;       // pusterom mellom to angripere
+const MISS = 1.9;        // så lenge står det og tar seg inn etter en bom
 const APART = 1.3;       // så langt holder de seg fra hverandre
 const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
 
@@ -121,7 +121,7 @@ export class Crowd {
       m.voice.once('sug', 1);
     }
     m.windup += delta;
-    m.figure.play('Angrep', { once: true, fade: 0.15, speed: 0.55 });
+    m.figure.play('Angrep', { once: true, fade: 0.15, speed: 0.39 });
     m.figure.uniforms.uAura.value.set(0.16 * Math.min(1, m.windup / WINDUP), 0, 0);
     if (m.windup < WINDUP) return false;
     m.windup = 0;

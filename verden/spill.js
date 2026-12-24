@@ -9,6 +9,7 @@ import { Quest } from './oppdrag.js';
 import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
 import { DROP, Plunge } from './dypet.js';
+import { Waking } from './vaakne.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -436,7 +437,7 @@ export class Game {
     this.water.tint(this);
     if (this.cold) this.warm();
     this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
-    if (!this.trip) this.quest.lobby?.mirror?.reflect(this);
+    if (!this.trip || this.quest.finale?.mirrored) this.quest.lobby?.mirror?.reflect(this);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -510,12 +511,27 @@ export class Game {
     this.onEnd();
   }
 
-  // Introen er over, og du våkner i lobbyen.
+  // Introen er over, og du våkner på bordet i lobbyen.
   wake() {
     this.quest.finale?.dispose();
     this.quest.finale = null;
+    this.veil.visible = false;
+    if (this.quest.lobby) this.quest.finale = new Waking(this);
+    else this.up();
+  }
+
+  // Du er våken, står på gulvet foran speilet og kan styre selv.
+  up() {
+    this.quest.finale?.dispose();
+    this.quest.finale = null;
     this.endTrip();
-    this.place(this.bane.start());
+    const start = this.bane.start();
+    this.place(start);
+    // Du ser samme vei som du gjorde på bordet, også om hodet er vridd i stua.
+    if (this.inVR) {
+      const look = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      this.turnBody(-Math.atan2(-look.x, -look.z));
+    }
     this.arrive(true);
     this.quest.greet();
   }
@@ -551,9 +567,6 @@ export class Game {
       this.humming.delete(t);
     }
   }
-
-  // Alle livene er brukt opp. Alt begynner på nytt på det første kartet, eller i det samme rommet hvis det er fra rombyggeren.
-  startOver() { this.startTrip('kart', { again: true, to: 'martins-kart' }); }
 
   // Bytter kart mens det er mørkt. VR-økten fortsetter.
   async travel(trip) {
@@ -759,10 +772,10 @@ export class Game {
     const still = this.light || (this.trip && !free) || this.stuck;
     const heading = Math.atan2(-this.forward.x, -this.forward.z);
     const wading = this.bane.waterAt(Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL));
-    const swimming = wading > 1;
+    const swimming = this.swims = wading > 1;
     const flying = this.flying && !swimming && !this.trip;
     const surface = this.bane.groundAt?.(this.head.x, this.head.z) ?? 0;
-    const speed = (this.inVR ? CREEP : fast ? RUN : WALK) * (swimming ? 0.7 : wading ? 0.6 : 1) * this.arms.boost * delta;
+    const speed = (this.inVR ? CREEP : fast ? RUN : WALK) * (swimming ? 0.7 * (this.inVR ? 1 : this.me?.strokes?.surge ?? 1) : wading ? 0.6 : 1) * this.arms.boost * delta;
     let dx = still ? 0 : (move.x * Math.cos(heading) + move.y * Math.sin(heading)) * speed;
     let dz = still ? 0 : (move.y * Math.cos(heading) - move.x * Math.sin(heading)) * speed;
 

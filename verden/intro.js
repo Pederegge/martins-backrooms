@@ -1,4 +1,4 @@
-// Starten: du er en sjimpanse i jungelen og lærer å bevege deg. Så kommer det en UFO, og du blir med.
+// Starten: du er en sjimpanse i jungelen, ser deg selv i en sølepytt og lærer å bevege deg. Så kommer det en UFO, og du blir med.
 import * as THREE from 'three';
 import { Film } from './film.js';
 import { LENGTH, Operation } from './inngrep.js';
@@ -6,8 +6,10 @@ import { Jungle, START, jungleMap } from './jungel.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, canvasTexture, earth, shader, solid } from './kosmos.js';
 import { Lessons } from './ovelser.js';
+import { Puddle } from './pytt.js';
 import { HIGH, Ufo } from './ufo.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
+import { aim } from '../monstre/kropp.js';
 
 const SEEN = 'chimps.intro-2'; // introen kan hoppes over når den er sett én gang. Får den nye scener, skal alle se dem
 const HOLD = 1.5;       // så lenge må A, X eller Enter holdes inne for å hoppe over. Et trykk mens man leker, skal ikke gjøre det
@@ -21,10 +23,14 @@ const [INSIDE, SHUT, GONE, SEEN_IT] = [6, 6.5, 7.6, 9.6];
 const [ASIDE, ABOVE] = [11.5, 7.5]; // så langt unna og så høyt over bakken ser du det fra
 // Ved vinduet, i sekunder.
 const [LEAVE, WARP, OUT, NIGHT] = [9.5, 11, 17.5, 26];
-const TITLE = 4.5;
+const TITLE = 3; // navnet står i mørket. Kort, for etterpå skal man få spille
 
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
+const toward = new THREE.Vector3();
+const both = (...names) => names.flatMap((name) => [`${name}L`, `${name}R`]);
+const LEGS = both('Lår', 'Legg', 'Fot');
+const LIMBS = [...LEGS, ...both('Overarm', 'Underarm')];
 
 // Noe som speiler seg i vinduet. Det står bak deg.
 const behind = () => shader({ uShow: { value: 0 } }, `uniform float uShow;
@@ -54,7 +60,7 @@ export class Intro extends Film {
     for (const e of game.sound.emitters) if (e.live) game.sound.close(e);
     this.emitters = game.sound.emitters;
     game.sound.emitters = [];
-    for (const name of ['ufo', 'straale', 'straalejakt', 'ping', 'loft', 'avgang', 'pesing', 'verktoy', 'sag', 'sagmotor', 'hyper', 'hjerte', 'hvisking', 'piping', 'bit']) load(game.context, name).catch(() => {});
+    for (const name of ['ufo', 'straale', 'straalejakt', 'ping', 'loft', 'avgang', 'pesing', 'verktoy', 'sag', 'sagmotor', 'hyper', 'hjerte', 'hvisking', 'piping', 'bit', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'sjimp-klynk', 'sjimp-klynk2', 'sjimp-vaakne', 'sjimp-glad']) load(game.context, name).catch(() => {});
     this.outdoors();
     this.window();
     this.operation = new Operation(game, this.group);
@@ -96,6 +102,7 @@ export class Intro extends Film {
         return lit;
       } };
       this.double();
+      this.puddle = new Puddle(game, bane, this.world, u, game.me.figure.light);
     }
   }
 
@@ -113,6 +120,8 @@ export class Intro extends Film {
       }
       this.ape.root.scale.setScalar(2.1); // litt større enn ekte, så man ser hva som skjer
       this.ape.root.visible = false;
+      const { bones } = this.ape;
+      this.rest = new Map(LIMBS.filter((name) => bones[name]).map((name) => [name, bones[name].quaternion.clone()]));
       this.world.add(this.ape.root);
     }).catch(() => {});
   }
@@ -221,12 +230,15 @@ export class Intro extends Film {
   // Sol i jungelen. Du lærer å gå, skyve deg opp og klatre.
   lek(delta, t) {
     this.stand();
-    this.lessons.update(delta);
+    this.puddle?.update(delta);
+    if (this.puddle && !this.puddle.done) this.time = Math.min(t, 1.9); // øvelsene og klokka venter til du har sett deg selv
+    else this.lessons.update(delta);
     this.dark = 1 - smooth(t, 0, 1.8);
     this.steps(delta);
     if (t < LONGEST && !this.lessons.done) return;
     if (!this.lessons.done) this.lessons.now = Infinity;
     this.lessons.update(0);
+    this.puddle?.finish();
     this.go('jakt');
   }
 
@@ -256,6 +268,7 @@ export class Intro extends Film {
     this.once('torden', 0.4);
     this.once('ufo', COMES - 1.4);
     this.once('straale', BEAM);
+    this.once('sjimp-rop', BEAM + 1.4);
     this.listen(delta, t);
     u.uDusk.value = smooth(t, 0, 5);
     u.uFlee.value = smooth(t, 0, 9); // fuglene merker det først
@@ -277,6 +290,7 @@ export class Intro extends Film {
         game.shudder?.(1, 400);
         game.sound.once('straale');
         game.sound.once('loft');
+        game.sound.once('sjimp-skrik');
         game.noteLeft = 0;
         this.go('opp');
       }
@@ -316,6 +330,7 @@ export class Intro extends Film {
     this.hum?.set({ level: 1.5, rate: 1.55 + 0.5 * (t / LIFT), at: [spot.x, game.head.y - 1, spot.y] });
     spot.lerp(new THREE.Vector2(game.head.x, game.head.z), Math.min(1, delta * 3));
     this.fly();
+    if (game.me) { game.me.root.visible = true; this.kick(t, game.me.figure, LEGS); }
     this.dark = smooth(t, LIFT - 0.35, LIFT - 0.05);
     if (t < LIFT) return;
     this.from = game.head.clone();
@@ -361,9 +376,11 @@ export class Intro extends Film {
       ape.root.visible = t < INSIDE;
       ape.play('Løp', { speed: 1.6 });
       ape.update(delta, game.head);
-      this.kick(t);
       ape.root.rotation.set(0.5 * Math.sin(t * 1.1) - 0.3, t * 0.9, 0.45 * Math.sin(t * 0.8 + 1), 'YXZ');
       ape.root.position.set(spot.x + 0.25 * Math.sin(t * 1.3), y, spot.y + 0.25 * Math.cos(t * 1.7));
+      this.kick(t);
+      this.cry('sjimp-skrik2', 0.3, 1.04);
+      this.cry('sjimp-skrik', 3, 1);
     }
     if (!game.inVR) {
       const up = Math.atan2(Math.min(y, floor + HIGH - 5) - game.head.y, ASIDE);
@@ -386,15 +403,36 @@ export class Intro extends Film {
     this.go('vindu');
   }
 
-  // Armer og bein fekter hver for seg.
-  kick(t) {
-    const { bones } = this.ape;
+  // Apen skriker der den henger.
+  cry(name, when, rate) {
+    const key = `rop${when}`;
+    if (this.time < when || this.done.has(key)) return;
+    this.done.add(key);
+    this.game.sound.from(name, this.ape.root.position.toArray(), { level: 1.1, rate, reach: 7 });
+  }
+
+  // Apen sparker og griper etter noe å holde i. Den tar i alt den kan, blir sliten et øyeblikk, og prøver igjen.
+  // Knoklene settes fra hvilestillingen hver gang. Løpingen flytter ikke beina, så ellers ville vridningen lagt seg oppå seg selv.
+  kick(t, { root, bones } = this.ape, parts = LIMBS) {
+    const { rest } = this;
+    if (!rest) return;
+    for (const name of parts) if (rest.has(name)) bones[name].quaternion.copy(rest.get(name));
+    root.updateWorldMatrix(true, true);
+    // Retningene er målt fra apen: x er ut til siden, y er opp og z er framover.
+    const point = (name, x, y, z) => { if (parts.includes(name) && rest.has(name)) aim(bones[name], toward.set(x, y, z).normalize().applyQuaternion(root.quaternion)); };
+    const hard = 0.4 + 0.6 * smooth(Math.sin(t * 1.7 + 0.6), -0.5, 0.4);
     ['L', 'R'].forEach((side, i) => {
       const s = i ? -1 : 1;
-      bones[`Overarm${side}`]?.rotateX(0.9 * Math.sin(t * 7 + i * 2)).rotateZ(s * (0.7 + 0.5 * Math.sin(t * 5.3 + i)));
-      bones[`Underarm${side}`]?.rotateX(0.5 * Math.sin(t * 8.5 + i * 3));
-      bones[`Lår${side}`]?.rotateX(0.8 * Math.sin(t * 6.5 + i * 3));
-      bones[`Legg${side}`]?.rotateX(0.5 + 0.5 * Math.sin(t * 7.5 + i * 3));
+      const w = t * 8 + i * Math.PI;
+      const thigh = 0.55 + 0.75 * hard * Math.sin(w);           // 0 er rett ned, og 1,57 er rett fram
+      const shin = thigh - 0.75 - 0.6 * hard * Math.cos(w);     // kneet bøyer seg bare bakover
+      point(`Lår${side}`, s * 0.28, -Math.cos(thigh), Math.sin(thigh));
+      point(`Legg${side}`, s * 0.12, -Math.cos(shin), Math.sin(shin));
+      point(`Fot${side}`, s * 0.1, -Math.cos(shin + 0.9), Math.sin(shin + 0.9));
+      const r = t * 5.6 + i * 2.4;
+      const high = 0.35 + 0.8 * hard * Math.sin(r);
+      point(`Overarm${side}`, s, high, 0.5 + 0.4 * Math.sin(t * 3.9 + i));
+      point(`Underarm${side}`, s * 0.6, high + 0.7 + 0.5 * hard * Math.sin(r - 0.9), 0.7);
     });
   }
 
@@ -448,6 +486,7 @@ export class Intro extends Film {
     this.operation.stop();
     this.hum?.stop();
     this.lessons.close();
+    this.puddle?.dispose();
     this.ape?.dispose();
     if (game.me) game.me.legs = false;
     this.wordsMap.dispose();

@@ -21,11 +21,12 @@
 - `evner.js`: evnene, hvor lenge de virker og hvor lenge de må hvile.
 - `jaktspill.js`: setter alt sammen i spillet.
 - `kropp.js`: kroppen din, med armer som følger kontrollerne.
+- `svommetak.js`: crawl og brysttak for apen når du spiller på skjerm.
 - `figur.js`: gir figurene lys og tåke fra rommet.
 - `stemme.js`: lydene.
 - `figurer/`: figurene slik spillet leser dem.
 
-Å gå, svømme og klatre med armene ligger i `verden/armer.js`, og vannet i `verden/vann.js`.
+Å gå, svømme og klatre med armene ligger i `verden/armer.js`, og vannet i `verden/vann.js`. Lange svømmetak gir fart, og korte plask gir lite. Grensene heter `TAKE` øverst i `armer.js`.
 
 ## Hvor monstrene er
 
@@ -37,7 +38,7 @@ Der det er dag, ligger de nede i bakken. Når det blir natt, graver de seg opp.
 
 Sverdet trekkes opp av vannet der kartet har merket «sverd», og blir kraftigere for hver del. På skjerm slår du med museknappen eller mellomrom.
 
-Skyggene på romskipet slår hendene ned mot deg. En rød ring på gulvet viser hvor hånden kommer, i godt over et sekund. Gå ut av ringen, eller slå hånden vekk med sverdet. Tidene og avstandene står øverst i `skygger.js`.
+Skyggene på romskipet slår hendene ned mot deg. En rød ring på gulvet viser hvor hånden kommer, i rundt to sekunder. Gå ut av ringen, eller slå hånden vekk med sverdet. Tidene og avstandene står øverst i `skygger.js`.
 
 Hold inne avtrekkeren på blasteren i omtrent et sekund og slipp, så kommer det store skuddet. Panseret til `hornet` må slås av før det tar skade, og `spytter` holder avstand.
 
@@ -59,7 +60,7 @@ B, Y eller L skrur på lyset. Mens det er på, står alt stille, også spilleren
 
 ## Fra Blender til spillet
 
-Figurene lages i Blender 5.3. Spilleren har ikke bein, men metall på stumpene og lange armer. Hver fil har ett skjelett og bevegelsene `Stå`, `Gå` og `Løp`. Monsteret har også `Angrep` og `Svøm`. Navnene på knoklene og bevegelsene må ikke endres.
+Figurene lages i Blender 5.3. Spilleren har lange armer, og to korte lår med bandasje etter at beina er tatt. `laar.js` henter de samme lårene til operasjonsbenken. Hver fil har ett skjelett og bevegelsene `Stå`, `Gå` og `Løp`. Monsteret har også `Angrep` og `Svøm`. Navnene på knoklene og bevegelsene må ikke endres.
 
 ```
 python3.13 -m pip install bpy==5.3.1 numpy scipy scikit-image opencv-python-headless
@@ -88,3 +89,7 @@ Titanen og blekkspruten er ti ganger så store i spillet som i Blender, og har i
 Knokkelen `Munn` på monsteret er stedet øynene dine havner når det biter. `Øyne` på spilleren er øyehøyden.
 
 `eksporter.py` sier fra hvis noe mangler eller figuren er for tung for Quest 2. Martins tegninger skal ikke legges i dette prosjektet.
+
+## Å være et monster
+
+På tavla bak speilet kan man velge å være et monster. Da følger armene til monsteret dine egne hender, både foran deg og i speilet, og hodet nikker når du nikker. Sagbladet går fortere når du svinger armen. Det gjelder i lobbyen og bak speilet, ute er du apen igjen. Koden er i `forkledning.js`, og hvilke man kan være står i `SPECIMENS` i `verden/lobby.js`.

@@ -1,6 +1,6 @@
 // Ålen i vannet. Den svømmer i ring rundt deg, stopper, åpner kjeften og stuper rett fram. Da kan du svømme til siden.
 // Går du inn der det er for trangt for den store, får den ikke tak i deg.
-// Bommer den, snur den og glefser igjen, opptil tre ganger på rad.
+// Bommer den, snur den og glefser igjen, opptil to ganger på rad.
 // I havet er den 28 meter lang og lyser svakt av seg selv. En dyp puls går fortere jo nærmere den er. I de dype bassengene bor det en liten slektning, som bare biter om du blir for lenge.
 import * as THREE from 'three';
 import { CELL, SIZE, cellIndex } from '../verden/bane.js';
@@ -9,9 +9,10 @@ import { Voice } from './stemme.js';
 
 export const EELS = {
   // turn er hvor fort den svinger, og steer hvor mye den kan rette opp mens den stuper, i radianer i sekundet.
-  hav: { size: 2.15, depth: 4, top: 1.6, wide: 3, swim: 3.4, dive: 9.5, turn: 1.25, steer: 0.1, keep: 13, first: 20, wait: [4, 8], aim: 1.3, again: 0.75, most: 3, bite: 0.9, far: 60, deep: 6 },
-  basseng: { size: 0.36, depth: 2, top: 0.15, swim: 1.5, dive: 4.2, turn: 2.6, steer: 0.2, keep: 2.6, first: 13, wait: [5, 9], aim: 1.2, again: 0.9, most: 2, bite: 0.5, far: 14, deep: 0 },
+  hav: { size: 2.15, depth: 4, top: 1.6, wide: 3, swim: 3.2, dive: 8, turn: 1.25, steer: 0.05, keep: 13, first: 30, wait: [9, 14], aim: 1.9, again: 1.4, most: 2, bite: 0.75, far: 60, deep: 6 },
+  basseng: { size: 0.36, depth: 2, top: 0.15, swim: 1.5, dive: 3.6, turn: 2.6, steer: 0.1, keep: 2.6, first: 22, wait: [9, 14], aim: 1.7, again: 1.4, most: 1, bite: 0.42, far: 14, deep: 0 },
 };
+const CHOSEN = 0.65;   // så lenge før den stuper har den valgt retning, i sekunder. Da rekker du å svømme til siden
 const LEAST = 6;       // så mange ruter vann må henge sammen før det bor noe der
 const JOINTS = 16;
 const NECK = 1.30;     // meter fra midten av hodet til halsen
@@ -144,6 +145,9 @@ export class Eel {
   // Tilbake så langt unna deg som den kommer.
   reset(head = null) {
     this.time ??= Math.random() * 50;
+    this.wave ??= 0;
+    this.sway = 1;
+    this.top = this.choices.top;
     const cells = [...this.cells];
     const far = (i) => (head ? Math.hypot(((i % SIZE) + 0.5) * CELL - head.x, (Math.floor(i / SIZE) + 0.5) * CELL - head.z) : Math.random());
     // Plassen den har på kartet, men aldri nærmere deg enn 20 meter.
@@ -185,7 +189,7 @@ export class Eel {
     const ground = this.bane.groundAt?.(at.x, at.z) ?? 0;
     const [x, z] = [Math.floor(at.x / CELL), Math.floor(at.z / CELL)];
     const bottom = ground - (this.bane.depthAt?.(x, z) || 1.9);
-    return clamp(ground + y, bottom + THICK * size + 0.05, ground - (this.state === 'stuper' ? Math.min(0.6, this.choices.top) : this.choices.top) - THICK * size * 0.2);
+    return clamp(ground + y, bottom + THICK * size + 0.05, ground - this.top - THICK * size * 0.2);
   }
 
   inWater(x, z) { return this.cells.has(cellIndex(Math.floor(x / CELL), Math.floor(z / CELL))); }
@@ -244,6 +248,13 @@ export class Eel {
     const { choices, at } = this;
     const { size } = this.kind;
     this.time += delta;
+    // Bølgen gjennom kroppen går fortere jo fortere den svømmer. Den telles opp litt etter litt, så kroppen ikke hopper når farten skifter.
+    this.wave += delta * (2.2 + 0.7 * this.speed);
+    const diving = this.state === 'stuper';
+    this.sway += ((diving ? 0 : 1) - this.sway) * Math.min(1, delta * 5);
+    // I stupet får den komme høyere opp mot flaten. Etterpå synker den rolig ned igjen.
+    const top = diving ? Math.min(0.6, this.choices.top) : this.choices.top;
+    this.top += clamp(top - this.top, -4 * delta, 1.5 * delta);
     this.stun = Math.max(0, this.stun - delta);
     this.gap = this.snout.distanceTo(head);
     const surface = this.bane.groundAt?.(head.x, head.z) ?? 0;
@@ -289,7 +300,7 @@ export class Eel {
       const aim = this.tries > 0 ? choices.again : choices.aim;
       [x, y, z] = [head.x, head.y - surface, head.z];
       // Helt på slutten har den bestemt seg for retningen. Da er det på tide å svømme til siden.
-      [fast, bend, gape] = [0.35, this.clock > aim - 0.35 ? 0 : choices.turn * 2, smooth(this.clock, 0.1, aim * 0.8)];
+      [fast, bend, gape] = [0.35, this.clock > aim - CHOSEN ? 0 : choices.turn * 2, smooth(this.clock, 0.1, aim * 0.8)];
       if (this.clock > aim) {
         this.go('stuper');
         this.tries++;
@@ -382,16 +393,15 @@ export class Eel {
     if (this.blocked) {
       // Snur mot midten av ruta si.
       const mid = Math.atan2((Math.floor(at.x / CELL) + 0.5) * CELL - at.x, (Math.floor(at.z / CELL) + 0.5) * CELL - at.z);
-      if (this.state !== 'stuper') this.turn += clamp(wrap(mid - this.turn), -bend * delta, bend * delta) * 0.5;
+      if (this.state !== 'stuper' && this.state !== 'sikter') this.turn += clamp(wrap(mid - this.turn), -bend * delta, bend * delta) * 0.5;
     }
     at.y = this.level(at, at.y + a.y * go - (this.bane.groundAt?.(at.x, at.z) ?? 0));
     const { track } = this;
-    // Nytt punkt i sporet når den har kommet langt nok. Det siste blir brukt om igjen.
-    while (track[1].distanceTo(at) > TRACK) {
+    // Sporet får et nytt punkt for hver TRACK meter. Det siste blir brukt om igjen.
+    for (let gap = track[1].distanceTo(at); gap > TRACK; gap -= TRACK) {
       const last = track.pop();
-      last.copy(track[0]).add(b.copy(at).sub(track[0]).clampLength(0, TRACK));
+      last.lerpVectors(track[1], at, TRACK / gap);
       track.splice(1, 0, last);
-      if (track[1].distanceTo(at) <= TRACK || last.distanceTo(track[2]) < 0.001) break;
     }
     track[0].copy(at);
   }
@@ -399,11 +409,19 @@ export class Eel {
   // Stedet så langt bak halsen, med bølgen som går gjennom kroppen.
   along(far, out) {
     const { track } = this;
-    const i = Math.min(track.length - 2, Math.floor(far / TRACK));
-    out.lerpVectors(track[i], track[i + 1], Math.min(1, far / TRACK - i));
+    // Det første stykket er så langt som den har kommet siden forrige punkt. Resten er like lange.
+    const lead = track[0].distanceTo(track[1]);
+    const k = far < lead ? far / lead : 1 + (far - lead) / TRACK;
+    const i = Math.min(track.length - 2, Math.floor(k));
+    out.lerpVectors(track[i], track[i + 1], Math.min(1, k - i));
     const s = far / this.kind.size;
-    const swing = 0.32 * this.kind.size * smooth(s, 0, 5) * Math.sin(s * 0.85 - this.time * (2.2 + 0.7 * this.speed));
-    right.subVectors(track[i], track[i + 1]).cross(up).normalize();
+    const swing = 0.32 * this.kind.size * smooth(s, 0, 5) * Math.sin(s * 0.85 - this.wave);
+    // Retningen måles over et lengre stykke, så den ikke rykker der sporet svinger brått.
+    const span = Math.max(2, Math.round((0.6 * this.kind.size) / TRACK));
+    const lean = k - i;
+    const front = a.lerpVectors(track[Math.max(0, i - span)], track[Math.max(0, i + 1 - span)], lean);
+    const back = b.lerpVectors(track[Math.min(track.length - 1, i + span)], track[Math.min(track.length - 1, i + 1 + span)], lean);
+    right.subVectors(front, back).cross(up).normalize();
     return out.addScaledVector(right, swing);
   }
 
@@ -424,7 +442,7 @@ export class Eel {
     this.root.rotation.set(0, 0, 0);
     this.way(a);
     // Hodet svinger litt fra side til side når den lurer.
-    const sway = this.state === 'stuper' ? 0 : 0.10 * Math.sin(this.time * 1.9);
+    const sway = 0.10 * this.sway * Math.sin(this.time * 1.9);
     a.applyAxisAngle(up, sway);
     this.put(bones.Hode, this.at, a);
     this.snout.copy(this.at).addScaledVector(a, SNOUT * size);
