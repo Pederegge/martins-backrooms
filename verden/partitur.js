@@ -63,7 +63,7 @@ export class Score {
   }
 
   // Lar ett av hjertene slå, eller ingen. De andre tones ut og hviler når de ikke høres lenger.
-  beat(delta, song, danger = 0, rush = false) {
+  beat(delta, song, danger = 0, rush = null) {
     if (song) this.heart(song);
     for (const [name, h] of this.hearts) {
       const level = name === song ? HEARTS[name] : 0;
@@ -75,7 +75,7 @@ export class Score {
       h.rest = level ? 0 : h.rest + delta;
       if (!h.pulse || h.rest > 4) continue;
       h.pulse.target = level ? danger : 0;
-      h.pulse.rush = Boolean(level) && rush;
+      h.pulse.rush = level ? rush : null;
       h.pulse.plan(this.context.currentTime + 0.25);
     }
   }
@@ -93,7 +93,7 @@ export class Score {
     // Det siste minuttet går foran alt annet, til banen er klart eller du mister et liv. Er tiden ute, står left på 0.
     if (this.pulsing && left !== null && left <= RUSH) {
       for (const name of this.voices.keys()) this.fade(name, 0, 1);
-      this.beat(delta, 'spill', 1, true);
+      this.beat(delta, 'spill', 1, RUSH - left);
       return false;
     }
     if (only) {
