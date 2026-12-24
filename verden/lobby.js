@@ -6,6 +6,7 @@ import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
+import { BAD, DIM, ON, blank, piece, write } from './teknikk.js';
 import { KINDS } from '../monstre/monster.js';
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
@@ -19,13 +20,20 @@ const DEEP = 12;               // og veggen i den andre enden
 const HALLWAY = -10;           // så langt går gangen bak speilet
 const WING = 5;                // og så langt ut går fløyene
 const LIGHT = [0.42, 0.44, 0.42];
+const ROOM = [0.4, 0.42, 0.4];
 const RED = [0.3, 0.09, 0.08];
+const DECK = [0.5, 0.31, 0.28]; // rødt lys på maskinene bak speilet, litt lysere så man ser hva de er
+const BLUE = [0.36, 0.42, 0.52];
+const GREEN = [0.38, 0.46, 0.38];
+
 const NAMES = { vanlig: 'THE THIN ONE', liten: 'THE CREEP', stor: 'THE BIG ONE', sag: 'THE SAW', kriger: 'THE WARRIOR', kjempe: 'THE GIANT', kryper: 'THE CRAWLER', hornet: 'THE HORNED', spytter: 'THE SPITTER' };
 const nameOf = (monster) => {
   const kind = Object.keys(KINDS).find((k) => KINDS[k] === monster.kind);
   return NAMES[kind] ?? kind.toUpperCase();
 };
-const BUTTONS = [['#46ff8c', 'MAP'], ['#ffc23a', 'THEM'], ['#3aa0ff', 'YOU'], ['#ff2a1c', 'DO NOT PRESS']];
+const BUTTONS = [['#7dffb8', 'MAP'], ['#e0a24a', 'THEM'], ['#bfe6ee', 'YOU'], ['#ff2a1c', 'DO NOT PRESS']];
+
+const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skapene, de samme som i verktoy/teknikk.py
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
@@ -207,12 +215,13 @@ const monitors = () => new THREE.ShaderMaterial({
       float t = uTime + vSeed * 7.0;
       vec3 c;
       if (vKind > 3.5) {
-        vec2 g = vec2(vUv.x * 7.0, vUv.y * 16.0);
+        vec2 g = vec2(vUv.x * 7.0, vUv.y * 72.0);   // små dioder på rad
         vec2 id = floor(g);
         float r = fract(sin(dot(id, vec2(12.9, 78.2)) + vSeed) * 437.5);
-        float on = step(0.45, r) * (0.35 + 0.65 * smoothstep(0.2, 0.5, texture2D(uNoise, vec2(r, t * 0.06 + r)).r));
-        float dot_ = smoothstep(0.32, 0.2, length(fract(g) - 0.5));
-        c = mix(vec3(0.03, 0.03, 0.034), (r > 0.86 ? vec3(1.0, 0.12, 0.06) : r > 0.7 ? vec3(1.0, 0.6, 0.1) : vec3(0.1, 0.9, 0.4)) * on, dot_);
+        float on = step(0.4, r) * (0.25 + 0.75 * smoothstep(0.2, 0.5, texture2D(uNoise, vec2(r, t * 0.06 + r)).r));
+        vec2 q = abs(fract(g) - 0.5);
+        float led = smoothstep(0.34, 0.26, q.x) * smoothstep(0.22, 0.14, q.y);
+        c = mix(vec3(0.006), (r > 0.93 ? vec3(1.0, 0.28, 0.16) : r > 0.8 ? vec3(1.0, 0.62, 0.22) : vec3(0.3, 0.95, 0.6)) * on, led);
       } else {
         float n = texture2D(uNoise, vec2(vUv.x * 3.0, vUv.y * 2.0 + floor(t * 8.0) * 0.37)).r;
         float v = 0.0;
@@ -274,7 +283,7 @@ export class Lobby {
     this.mirror = new Mirror(this.group);
     this.group.add(this.mirror.mesh);
     const kit = new Kit();
-    this.frame(kit);
+    this.frame();
     this.makeTable(kit);
     this.makePipes(kit);
     this.group.add(...kit.meshes());
@@ -313,10 +322,8 @@ export class Lobby {
 
   // --- Lobbyen ---
 
-  frame(kit) {
-    const { metal } = this;
-    for (const s of [-1, 1]) kit.box(metal, [0.16, HEIGHT, 0.27], [s, HEIGHT / 2, 0]);
-    for (const h of [0.05, HEIGHT - 0.08]) kit.box(metal, [2, h < 1 ? 0.1 : 0.16, 0.27], [0, h, 0]);
+  frame() {
+    this.group.add(piece('lobby', 'speil', { light: ROOM }));
     // Fra baksiden er speilet et vindu inn til lobbyen.
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(2, HEIGHT), new THREE.MeshBasicMaterial({ color: '#0c2a26', transparent: true, opacity: 0.45, depthWrite: false }));
     glass.rotation.y = Math.PI;
@@ -326,14 +333,13 @@ export class Lobby {
 
   // Bordet står på langs, med en krakk på hver side. Boksen med øksene er i enden mot deg når du våkner.
   makeTable(kit) {
-    const { metal, dark } = this;
+    const { metal } = this;
     const { z } = this.group.worldToLocal(this.position.clone());
-    kit.box(metal, [1, 0.05, 2], [0, TOP - 0.025, z]);
-    kit.box(dark, [0.9, 0.08, 1.9], [0, TOP - 0.09, z]);
-    for (const a of [-0.4, 0.4]) for (const b of [-0.88, 0.88]) kit.box(dark, [0.07, TOP - 0.1, 0.07], [a, (TOP - 0.1) / 2, z + b]);
+    this.group.add(piece('lobby', 'bord', { light: ROOM }).translateZ(z));
     for (const s of [-1, 1]) {
-      kit.box(dark, [0.3, 0.05, 1.9], [s * 0.78, 0.25, z]);
-      for (const b of [-0.75, 0.75]) kit.box(metal, [0.24, 0.23, 0.05], [s * 0.78, 0.115, z + b]);
+      const stool = piece('lobby', 'krakk', { light: ROOM });
+      stool.position.set(s * 0.78, 0, z);
+      this.group.add(stool);
     }
     const wood = look.prop('#7a5230', { light: LIGHT, shine: 0.15 });
     const bz = z + 0.52;
@@ -361,10 +367,7 @@ export class Lobby {
   // Døra til usafe sone er rett til venstre for speilet. Kraftfeltet står i åpningen, og klokka over viser hvor lenge det holder.
   makeDoor() {
     const g = this.wall(this.group, WIDE[0], 1, Math.PI / 2);
-    const kit = new Kit();
-    for (const s of [-1, 1]) kit.box(this.dark, [0.14, HEIGHT, 0.34], [s * 0.95, HEIGHT / 2, 0]);
-    kit.box(this.dark, [2, 0.86, 0.3], [0, HEIGHT - 0.43, 0]);
-    g.add(...kit.meshes());
+    g.add(piece('lobby', 'port', { light: ROOM, colour: '#7dffb8', glow: 1, lit: 0 }));
     this.clock = this.board(g, [1.6, 0.4], [512, 128], [0, HEIGHT - 0.25, 0.156], () => {});
     this.board(g, [1.6, 0.27], [768, 128], [0, HEIGHT - 0.64, 0.156], (pen, w, h) => {
       pen.fillStyle = '#d8a516';
@@ -385,12 +388,9 @@ export class Lobby {
 
   // Benken og det låste skapet står i den andre enden.
   makeFarWall() {
-    const { metal, dark } = this;
+    const { dark } = this;
     const g = this.wall(this.group, 0, DEEP, Math.PI); // her er x motsatt vei
-    const kit = new Kit();
-    kit.box(metal, [3.8, 0.05, 0.45], [0.7, 0.36, 0.32]);
-    for (const x of [-0.9, 0.7, 2.3]) kit.box(dark, [0.06, 0.34, 0.35], [x, 0.17, 0.32]);
-    g.add(...kit.meshes());
+    g.add(piece('lobby', 'benk', { light: ROOM }).translateX(0.7));
     const cabinet = new THREE.Group();
     cabinet.position.set(-3, 0, 0);
     g.add(cabinet);
@@ -465,45 +465,28 @@ export class Lobby {
   // Den nærmeste fløyen til høyre: pulten med de fire knappene og den store skjermen.
   makeDesk() {
     const g = this.wall(this.hidden, WING, -3, -Math.PI / 2);
-    const { redMetal: metal, redDark: dark } = this;
+    g.add(piece('kontroll', 'pult', { light: DECK }));
+    this.main = this.board(g, [1.86, 0.93], [1024, 512], [0, 1.55, 0.105], () => {});
     const kit = new Kit();
-    const lamps = ['#ff3a24', '#ffb02e', '#35e07a', '#3a9cff'].map((c) => look.prop(c, { glow: 0.7, light: RED }));
-    kit.box(dark, [1.96, 1.05, 0.1], [0, 1.55, 0.05]);
-    this.main = this.board(g, [1.86, 0.93], [1024, 512], [0, 1.55, 0.11], () => {});
     for (const s of [-1, 1]) for (const [i, z] of [1.5, 2.75].entries()) for (const y of [0.95, 1.65]) {
-      kit.box(dark, [0.1, 0.66, 1.06], [s * 0.96, y, z]);
-      kit.add(this.screens, monitor(0.98, 0.58, [2, 0, 1, 3, 0, 1, 3, 2][(s > 0) * 4 + i * 2 + (y > 1)]), [s * 0.905, y, z], [0, -s * Math.PI / 2, 0]);
-    }
-    const lean = 0.35;
-    kit.box(metal, [1.94, 0.42, 0.5], [0, 0.21, 0.42]);
-    kit.box(dark, [1.96, 0.05, 0.75], [0, 0.52, 0.52], [lean, 0, 0]);
-    const onDesk = (x, along, up = 0.03) => [x, 0.52 - Math.sin(lean) * along + Math.cos(lean) * up, 0.52 + Math.cos(lean) * along + Math.sin(lean) * up];
-    for (let i = 0; i < 70; i++) {
-      const [w, h] = roll(i + 0.4) < 0.3 ? [0.02, 0.07] : [0.032, 0.02];
-      kit.box(roll(i + 0.9) < 0.45 ? metal : lamps[Math.floor(4 * roll(i))], [w, h, 0.03], onDesk(-0.92 + 1.84 * roll(i + 0.2), -0.32 + 0.055 * Math.floor(4 * roll(i + 0.7)), 0.025 + h / 2), [lean, 0, 0]);
+      kit.add(this.screens, monitor(0.98, 0.58, [2, 0, 1, 3, 0, 1, 3, 2][(s > 0) * 4 + i * 2 + (y > 1)]), [s * 0.912, y, z], [0, -s * Math.PI / 2, 0]);
     }
     g.add(...kit.meshes());
+    const lean = 0.35;
+    const onDesk = (x, along, up) => [x, 0.52 - Math.sin(lean) * along + Math.cos(lean) * up, 0.52 + Math.cos(lean) * along + Math.sin(lean) * up];
     this.buttons = new Buttons(this.game, BUTTONS.map(([colour], i) => {
-      const place = new THREE.Vector3(...onDesk((i - 1.5) * 0.4, 0.02, 0.04));
-      const button = this.button(g, colour, place);
+      const button = this.button(g, colour, new THREE.Vector3(...onDesk((i - 1.5) * 0.4, 0.02, i === 3 ? 0.044 : 0.054)), i === 3 ? 'sopp' : 'knapp');
       button.mesh.rotation.x = lean;
       return button;
     }));
-    const strip = this.board(g, [1.6, 0.15], [1024, 96], onDesk(0, 0.2, 0.03), (pen) => {
-      pen.font = '700 34px system-ui, sans-serif';
-      pen.textAlign = 'center';
-      pen.fillStyle = '#e8e2c8';
-      BUTTONS.forEach(([, text], i) => pen.fillText(text, 128 + i * 256, 60));
-    });
-    strip.mesh.rotation.x = lean - Math.PI / 2;
     this.show = 'MAP';
     this.wait = 0;
     this.drawMain();
   }
 
-  button(parent, colour, place) {
-    const material = look.prop(colour, { glow: 0.5, light: RED, shine: 1 });
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.066, 0.05, 24), material);
+  button(parent, colour, place, shape = 'knapp') {
+    const mesh = piece('kontroll', shape, { colour, glow: 0.5, lit: 0, tint: 1, light: DECK });
+    const { material } = mesh;
     mesh.position.copy(place);
     parent.add(mesh);
     return { mesh, material, place, down: 0 };
@@ -512,22 +495,27 @@ export class Lobby {
   // Den nærmeste fløyen til venstre: skap fulle av lamper, øyne på skjermene, og en stol som er tom. Den snur seg etter deg.
   makeWatch() {
     const g = this.wall(this.hidden, -WING, -3, Math.PI / 2);
-    const { redMetal: metal, redDark: dark } = this;
+    const dark = this.redDark;
     const kit = new Kit();
     for (const s of [-1, 1]) {
-      kit.box(dark, [0.96, 2.2, 0.5], [s * 0.49, 1.1, 0.25]);
-      kit.add(this.screens, monitor(0.8, 1.9, 4), [s * 0.49, 1.1, 0.506]);
-      kit.box(dark, [0.1, 0.66, 1.06], [s * 0.96, 1.4, 2]);
-      kit.add(this.screens, monitor(0.98, 0.58, 1), [s * 0.905, 1.4, 2], [0, -s * Math.PI / 2, 0]);
+      const rack = piece('kontroll', 'skap', { light: DECK });
+      rack.position.x = s * 0.48;
+      g.add(rack);
+      // Diodene sitter i en glipe til høyre på hver skuff.
+      let y = 0.1;
+      for (let i = 0; y < 2.05; i++) {
+        const tall = UNITS[i % UNITS.length];
+        const lamps = monitor(0.166, tall * 0.6, 4);
+        for (let k = 0; k < 4; k++) lamps.attributes.uv.setY(k, (y + tall * (0.2 + 0.6 * lamps.attributes.uv.getY(k))) / 2.2);
+        kit.add(this.screens, lamps, [s * 0.48 + 0.23, y + tall / 2, 0.4935]);
+        y += tall;
+      }
+      kit.box(dark, [0.05, 0.66, 1.06], [s * 0.97, 1.4, 2]);
+      kit.add(this.screens, monitor(0.98, 0.58, 1), [s * 0.94, 1.4, 2], [0, -s * Math.PI / 2, 0]);
     }
     g.add(...kit.meshes());
-    const seat = new Kit();
-    seat.box(dark, [0.5, 0.08, 0.5], [0, 0.42, 0]);
-    seat.box(dark, [0.5, 0.75, 0.08], [0, 0.85, -0.24], [-0.1, 0, 0]);
-    seat.add(metal, new THREE.CylinderGeometry(0.035, 0.035, 0.36, 8), [0, 0.2, 0]);
-    seat.add(metal, new THREE.CylinderGeometry(0.26, 0.3, 0.05, 10), [0, 0.03, 0]);
     this.chair = new THREE.Group();
-    this.chair.add(...seat.meshes());
+    this.chair.add(piece('kontroll', 'stol', { light: DECK }));
     this.chair.position.set(0, 0, 1.4);
     this.chair.rotation.y = Math.PI;
     this.chairTurn = this.group.rotation.y + g.rotation.y;
@@ -566,36 +554,30 @@ export class Lobby {
   // Den innerste fløyen til høyre: lista over spillerne. Foreløpig er det bare du som er her.
   makePlayers() {
     const g = this.wall(this.hidden, WING, -7, -Math.PI / 2);
-    this.board(g, [1.5, 1.9], [768, 973], [0, 1.2, 0.05], (pen, w, h) => {
-      pen.fillStyle = '#04101c';
-      pen.fillRect(0, 0, w, h);
-      pen.strokeStyle = '#3a9cff';
-      pen.lineWidth = 8;
-      pen.strokeRect(12, 12, w - 24, h - 24);
-      pen.fillStyle = '#8cc6ff';
-      pen.textBaseline = 'middle';
-      pen.font = '800 84px ui-monospace, monospace';
-      pen.fillText('PLAYERS', 60, 100);
-      ['YOU', 'OPEN', 'OPEN', 'OPEN'].forEach((name, i) => {
-        const y = 250 + i * 160;
-        pen.globalAlpha = i ? 0.35 : 1;
-        pen.lineWidth = 4;
-        pen.strokeRect(50, y - 62, w - 100, 124);
-        pen.font = '700 62px ui-monospace, monospace';
-        pen.fillText(`${i + 1} ${name}`, 80, y + 4);
+    g.add(piece('kontroll', 'ramme', { light: BLUE }).translateY(1.2));
+    this.board(g, [1.5, 1.9], [768, 973], [0, 1.2, 0.04], (pen, w, h) => {
+      blank(pen, w, h);
+      write(pen, 'PLAYERS', 50, 84, 60, ON, { weight: 700 });
+      write(pen, '1/4', w - 50, 84, 60, DIM, { align: 'right' });
+      pen.fillStyle = DIM;
+      pen.fillRect(50, 140, w - 100, 3);
+      ['YOU', 'EMPTY', 'EMPTY', 'EMPTY'].forEach((name, i) => {
+        const y = 236 + i * 158;
+        pen.strokeStyle = i ? '#1d3f2e' : ON;
+        pen.lineWidth = 3;
+        pen.strokeRect(50, y - 58, w - 100, 116);
+        write(pen, `0${i + 1}`, 80, y + 3, 40, DIM);
+        write(pen, name, 170, y + 3, 56, i ? DIM : ON, { weight: 700 });
+        if (!i) write(pen, 'ALIVE', w - 80, y + 3, 34, ON, { align: 'right' });
       });
-      pen.globalAlpha = 0.8;
-      pen.font = '600 38px ui-monospace, monospace';
-      pen.fillText('WAITING FOR OTHERS', 60, 898);
+      write(pen, 'WAITING FOR OTHERS', 50, 890, 34, DIM);
     });
   }
 
   // Datamaskinen står ved siden av lista, langs veggen i samme fløy.
   makeComputer() {
     const g = this.wall(this.hidden, 2.7, -7.94, 0);
-    const kit = new Kit();
-    this.computer = new OwnerComputer(this.game, g, (look_, size, at) => kit.box(look_, size, at));
-    g.add(...kit.meshes());
+    this.computer = new OwnerComputer(this.game, g);
     this.computerAt = new THREE.Vector2(2.7, -7.3);
   }
 
@@ -607,10 +589,14 @@ export class Lobby {
     const g = this.wall(this.hidden, -WING, -7, Math.PI / 2);
     const tall = 0.3;
     const top = 0.45 + this.choices.length * tall;
-    this.monsterBoard = this.board(g, [1.5, top - 0.1], [768, Math.round(512 * (top - 0.1))], [0, (top - 0.1) / 2 + 0.3, 0.05], () => {});
+    const frame = piece('kontroll', 'ramme', { light: GREEN });
+    frame.position.y = (top - 0.1) / 2 + 0.3;
+    frame.scale.y = (top - 0.1) / 1.9;
+    g.add(frame);
+    this.monsterBoard = this.board(g, [1.5, top - 0.1], [768, Math.round(512 * (top - 0.1))], [0, (top - 0.1) / 2 + 0.3, 0.04], () => {});
     const red = '#ff3018';
     this.masks = new Buttons(this.game, this.choices.map((m, i) => {
-      const button = this.button(g, m ? red : '#46ff8c', new THREE.Vector3(0.58, this.rowHeight(i), 0.08));
+      const button = this.button(g, m ? red : '#7dffb8', new THREE.Vector3(0.58, this.rowHeight(i), 0.062));
       button.mesh.rotation.x = Math.PI / 2;
       button.wall = true;
       return button;
@@ -623,23 +609,17 @@ export class Lobby {
   drawMonsters() {
     const { pen, map } = this.monsterBoard;
     const { width: w, height: h } = map.image;
-    pen.fillStyle = '#140504';
-    pen.fillRect(0, 0, w, h);
-    pen.strokeStyle = '#ff4a30';
-    pen.lineWidth = 8;
-    pen.strokeRect(12, 12, w - 24, h - 24);
-    pen.fillStyle = '#ff7a62';
-    pen.textBaseline = 'middle';
-    pen.font = '800 64px ui-monospace, monospace';
-    pen.fillText('THE MONSTERS', 50, 72);
+    blank(pen, w, h, '255, 122, 90');
+    write(pen, 'SPECIMENS', 40, 64, 56, BAD, { weight: 700 });
+    pen.fillStyle = '#6d3428';
+    pen.fillRect(40, 108, w - 80, 3);
     this.choices.forEach((m, i) => {
       const y = h - (this.rowHeight(i) - 0.3) * 512;
       const on = this.mirror.mask === m;
-      pen.fillStyle = on ? 'rgba(255, 74, 48, .35)' : 'rgba(255, 74, 48, .08)';
-      pen.fillRect(40, y - 62, 590, 124);
-      pen.fillStyle = on ? '#ffd9d0' : '#ff7a62';
-      pen.font = '700 54px ui-monospace, monospace';
-      pen.fillText(m ? nameOf(m) : 'YOURSELF', 66, y + 4);
+      pen.fillStyle = on ? BAD : '#1a0a07';
+      pen.fillRect(40, y - 56, 580, 112);
+      write(pen, m ? `S-0${i + 1}` : 'YOU', 62, y + 3, 28, on ? '#1a0a07' : '#9a4a38');
+      write(pen, m ? nameOf(m) : 'YOURSELF', 156, y + 3, 46, on ? '#120403' : BAD, { weight: 700 });
     });
     map.needsUpdate = true;
   }
@@ -673,22 +653,18 @@ export class Lobby {
   drawMain() {
     const { pen, map } = this.main;
     const { game, bane } = this;
-    const text = (words, x, y, size = 34, align = 'left') => { pen.font = `700 ${size}px ui-monospace, monospace`; pen.textAlign = align; pen.fillText(words, x, y); };
-    pen.fillStyle = '#03100b';
-    pen.fillRect(0, 0, 1024, 512);
-    pen.strokeStyle = 'rgba(80, 255, 160, .08)';
-    for (let i = 0; i < 1024; i += 32) { pen.beginPath(); pen.moveTo(i, 0); pen.lineTo(i, 512); pen.moveTo(0, i); pen.lineTo(1024, i); pen.stroke(); }
-    pen.fillStyle = '#6dffb0';
+    const text = (words, x, y, size = 34, colour = ON, align = 'left') => write(pen, words, x, y, size, colour, { align, weight: 700 });
+    blank(pen, 1024, 512);
     const beasts = (game.hunters ?? []).map((m) => ({ x: m.x, z: m.z, far: Math.hypot(m.x - game.head.x, m.z - game.head.z), state: m.state })).sort((a, b) => a.far - b.far);
     if (this.show === 'MAP') {
       const s = 15;
       const [ox, oy] = [16, 16];
       const mark = (px, pz, r, colour) => { pen.fillStyle = colour; pen.beginPath(); pen.arc(ox + (px / CELL) * s, oy + (pz / CELL) * s, r, 0, 7); pen.fill(); };
       for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (bane.floorAt(x, y)) {
-        pen.fillStyle = bane.waterAt(x, y) ? '#0c4a5c' : bane.holeAt(x, y) ? '#000' : '#12543a';
+        pen.fillStyle = bane.waterAt(x, y) ? '#0b2c36' : bane.holeAt(x, y) ? '#000' : '#0c2419';
         pen.fillRect(ox + x * s, oy + y * s, s, s);
       }
-      pen.strokeStyle = '#4fd894';
+      pen.strokeStyle = '#58b486';
       pen.lineWidth = 2;
       pen.beginPath();
       for (let y = 0; y <= SIZE; y++) for (let x = 0; x <= SIZE; x++) for (const v of [true, false]) if (bane.edge(v, x, y) % 2) {
@@ -697,34 +673,32 @@ export class Lobby {
       }
       pen.stroke();
       pen.lineWidth = 1;
-      for (const i of this.quest.items) if (i.kind === 'bit' && !i.taken) mark(i.home.x, i.home.z, 7, '#c8ff4a');
-      for (const m of beasts) mark(m.x, m.z, 9, '#ff3b28');
+      for (const i of this.quest.items) if (i.kind === 'bit' && !i.taken) mark(i.home.x, i.home.z, 7, '#ffc46a');
+      for (const m of beasts) mark(m.x, m.z, 9, BAD);
       mark(game.head.x, game.head.z, 6, '#fff');
-      pen.fillStyle = '#6dffb0';
-      text('SURVEILLANCE', 540, 62, 40);
-      for (const [i, [colour, words]] of [['#fff', 'YOU'], ['#c8ff4a', 'KEY PIECES'], ['#ff3b28', 'THE HUNTERS']].entries()) {
+      text('SURVEILLANCE', 540, 54, 40);
+      text('SECTOR 03 / LIVE', 540, 96, 24, DIM);
+      for (const [i, [colour, words]] of [['#fff', 'YOU'], ['#ffc46a', 'KEY PIECES'], [BAD, 'THE HUNTERS']].entries()) {
         pen.fillStyle = colour;
         pen.beginPath();
         pen.arc(556, 148 + i * 60, 10, 0, 7);
         pen.fill();
-        pen.fillStyle = '#6dffb0';
-        text(words, 584, 159 + i * 60, 30);
+        text(words, 584, 150 + i * 60, 30);
       }
     } else if (this.show === 'THEM') {
-      text('THE HUNTERS', 60, 80, 46);
+      text('THE HUNTERS', 60, 66, 46);
       beasts.forEach((m, i) => {
-        pen.fillStyle = m.state === 'jager' ? '#ff5a3c' : '#6dffb0';
-        text(`NO. ${i + 1}`, 60, 180 + i * 80, 44);
-        text(`${Math.round(m.far)} METRES`, 300, 180 + i * 80, 44);
-        text(m.state === 'jager' ? 'HAS SEEN YOU' : 'SEARCHING', 620, 180 + i * 80, 44);
+        const colour = m.state === 'jager' ? BAD : ON;
+        text(`NO. ${i + 1}`, 60, 166 + i * 80, 40, colour);
+        text(`${Math.round(m.far)} METRES`, 280, 166 + i * 80, 40, colour);
+        text(m.state === 'jager' ? 'HAS SEEN YOU' : 'SEARCHING', 620, 166 + i * 80, 40, colour);
       });
       if (!beasts.length) text('NONE ARE AWAKE', 60, 180, 44);
     } else if (this.show === 'YOU') {
-      text('SUBJECT NO. 4,771', 60, 80, 46);
-      ['SPECIES: CHIMP', 'TAKEN FROM: THE JUNGLE', `LIVES LEFT: ${this.quest.lives}`, 'STATUS: AWAKE', 'THE OTHER 4,770: GONE'].forEach((l, i) => text(l, 60, 170 + i * 66, 40));
+      text('SUBJECT NO. 4,771', 60, 66, 46);
+      ['SPECIES: CHIMP', 'TAKEN FROM: THE JUNGLE', `LIVES LEFT: ${this.quest.lives}`, 'STATUS: AWAKE', 'THE OTHER 4,770: GONE'].forEach((l, i) => text(l, 60, 156 + i * 66, 38));
     } else {
-      pen.fillStyle = '#ff3b28';
-      text('WE SEE YOU', 512, 290, 120, 'center');
+      text('WE SEE YOU', 512, 256, 120, BAD, 'center');
     }
     map.needsUpdate = true;
   }
@@ -736,15 +710,11 @@ export class Lobby {
     if (s === this.shown) return;
     this.shown = s;
     const { pen, map } = this.clock;
-    pen.fillStyle = '#080d0b';
-    pen.fillRect(0, 0, 512, 128);
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    pen.fillStyle = s > 60 ? '#5dffa0' : '#ff4a34';
-    pen.font = '700 30px ui-monospace, monospace';
-    pen.fillText(s ? 'FORCE FIELD' : 'THE FORCE FIELD IS', 256, 28);
-    pen.font = '700 76px ui-monospace, monospace';
-    pen.fillText(s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'GONE', 256, 84);
+    const colour = s > 60 ? ON : BAD;
+    blank(pen, 512, 128);
+    write(pen, 'FORCE', 22, 44, 34, colour, { weight: 700 });
+    write(pen, 'FIELD', 22, 86, 34, colour, { weight: 700 });
+    write(pen, s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'GONE', 494, 68, 100, colour, { align: 'right', weight: 700 });
     map.needsUpdate = true;
   }
 

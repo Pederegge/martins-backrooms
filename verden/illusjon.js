@@ -2,10 +2,13 @@
 // og når den er ødelagt, løser murene seg opp i ruter og raser sammen. Bak dem er hangaren du egentlig er i.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { piece } from './teknikk.js';
 
 const FALL = 5.5;       // sekunder til alt har falt
 const LOW = 0.75;       // så høye ruiner står igjen. De viser hvor man fortsatt ikke kan gå
 const BLOCKS = 170;
+const CALM = new THREE.Color('#4dffc0'); // lampene på konsollen, og fargen de får når den er skutt i stykker
+const HURT = new THREE.Color('#ff4a24');
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
@@ -137,28 +140,12 @@ function dust(uClock) {
   });
 }
 
-// Konsollen: en sokkel med skråpanel, og en kule av strøm mellom to klør.
+// Konsollen: en tung maskin med pult foran, og en kule av strøm som holdes på plass av to armer.
 function machine() {
   const root = new THREE.Group();
-  const light = [0.4, 0.42, 0.4];
-  const put = (list, g, x = 0, y = 0, z = 0, rx = 0, rz = 0) => list.push(g.rotateX(rx).rotateZ(rz).translate(x, y, z));
-  const [iron, gold, lit] = [[], [], []];
-  put(iron, new THREE.CylinderGeometry(0.95, 1.2, 0.3, 8), 0, 0.15);
-  put(iron, new THREE.CylinderGeometry(0.5, 0.8, 0.9, 8), 0, 0.7);
-  put(iron, new THREE.BoxGeometry(1.7, 0.12, 0.7), 0, 1.12, 0.45, 0.5);
-  for (const s of [-1, 1]) {
-    // Klørne bøyer seg inn over kula.
-    const claw = new THREE.CatmullRomCurve3([[0.5, 1, 0], [1.05, 1.7, 0], [1.0, 2.5, 0], [0.45, 2.95, 0]].map(([x, y, z]) => new THREE.Vector3(x * s, y, z)));
-    put(iron, new THREE.TubeGeometry(claw, 14, 0.09, 7));
-    put(gold, new THREE.ConeGeometry(0.11, 0.35, 7), s * 0.36, 2.98, 0, 0, s * 1.2);
-    for (let i = 0; i < 4; i++) put(gold, new THREE.TorusGeometry(0.13, 0.025, 6, 12), s * (0.72 + 0.1 * Math.sin(i)), 1.3 + i * 0.32, 0, Math.PI / 2);
-  }
-  // Knappene og skjermen på panelet.
-  for (let i = 0; i < 10; i++) put(lit, new THREE.BoxGeometry(0.09, 0.04, 0.06), -0.65 + (i % 5) * 0.32, 1.24 - Math.floor(i / 5) * 0.12, 0.42 + Math.floor(i / 5) * 0.2, 0.5);
-  root.add(new THREE.Mesh(look.join(iron), look.prop('#39434a', { light, shine: 1.3 })), new THREE.Mesh(look.join(gold), look.prop('#b98a3a', { light, shine: 1.3 })));
-  const glow = look.prop('#28ffc8', { glow: 1.1 });
-  root.add(new THREE.Mesh(look.join(lit), glow));
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 18), new THREE.ShaderMaterial({
+  const body = piece('maskin', 'maskin', { light: [0.4, 0.42, 0.42], fade: 0.35, colour: CALM, glow: 1.6 });
+  root.add(body);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.4, 32, 20), new THREE.ShaderMaterial({
     uniforms: { ...look.shared, uHurt: { value: 0 }, uFlash: { value: 0 }, uAwake: { value: 0 } },
     vertexShader: 'varying vec3 vP, vN, vV; void main() { vP = position; vec4 v = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-v.xyz); gl_Position = projectionMatrix * v; }',
     fragmentShader: /* glsl */`
@@ -167,16 +154,19 @@ function machine() {
         vec2 uvN = vec2(atan(vP.z, vP.x) * 0.32, vP.y * 0.8);
         float a = texture2D(uNoise, uvN + vec2(uTime * 0.09, 0.0)).r - texture2D(uNoise, uvN * 1.7 - vec2(0.0, uTime * 0.13)).g;
         float bolt = smoothstep(0.05, 0.0, abs(a));
-        vec3 base = mix(vec3(0.1, 1.0, 0.75), vec3(1.0, 0.16, 0.04), uHurt);
-        float rim = pow(1.0 - max(dot(vN, vV), 0.0), 2.0);
-        vec3 c = base * (0.12 + 0.75 * rim + 1.5 * bolt) * (0.35 + 0.65 * uAwake) + vec3(0.8) * bolt * uAwake + uFlash * vec3(0.7);
+        vec3 base = mix(vec3(0.16, 1.0, 0.68), vec3(1.0, 0.2, 0.06), uHurt);
+        float face = max(dot(normalize(vN), normalize(vV)), 0.0);
+        float core = pow(face, 9.0);                 // hvitglødende innerst, nesten svart glass utenfor
+        float mesh = smoothstep(0.93, 1.0, abs(sin(vP.y * 34.0))) * 0.25;
+        vec3 c = base * (0.03 + 0.5 * pow(1.0 - face, 3.0) + 1.3 * bolt + mesh * (1.0 - face)) * (0.4 + 0.6 * uAwake)
+          + mix(base, vec3(1.0), 0.7) * core * (0.5 + 1.1 * uAwake) + vec3(0.7) * bolt * face * uAwake + uFlash * vec3(0.7);
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
   }));
   orb.position.y = 2.15;
   root.add(orb);
-  return { root, orb, glow };
+  return { root, orb, body };
 }
 
 export class Illusion {
@@ -187,13 +177,13 @@ export class Illusion {
     this.uClock = { value: 0 };
     this.fallers = fallers;     // alt som blir borte sammen med illusjonen
     this.time = -1;             // under null står alt som det skal
-    const { root, orb, glow } = machine();
-    Object.assign(this, { machine: root, orb, glow });
+    const { root, orb, body } = machine();
+    Object.assign(this, { machine: root, orb, body });
     root.position.copy(spot);
     root.rotation.y = Math.atan2(middle - spot.x, middle - spot.z);
     this.group.add(root);
     this.target = { position: new THREE.Vector3(spot.x, spot.y + 2.15, spot.z), radius: 0.95 };
-    this.halo = look.billboards([{ place: [spot.x, spot.y + 2.15, spot.z, 0], size: [7, 7], tint: [0.5, 5, 3.6, 0] }], look.halo());
+    this.halo = look.billboards([{ place: [spot.x, spot.y + 2.15, spot.z, 0], size: [7, 7], tint: [0.3, 2.6, 1.8, 0] }], look.halo());
     this.group.add(this.halo);
     this.hall = new THREE.Mesh(new THREE.SphereGeometry(48, 40, 24), hangar(this.uBreak));
     this.hall.position.set(middle, 0, middle);
@@ -242,6 +232,7 @@ export class Illusion {
     uFlash.value = Math.max(0, uFlash.value - delta * 2.5);
     uHurt.value += (this.hurt - uHurt.value) * Math.min(1, delta * 5);
     uAwake.value += ((this.awake ? 1 : 0) - uAwake.value) * Math.min(1, delta * 2);
+    this.body.material.uniforms.uColour.value.copy(CALM).lerp(HURT, uHurt.value);
     this.orb.scale.setScalar(this.time < 0 ? 1 + 0.04 * Math.sin(look.shared.uTime.value * 3) : Math.max(0.001, 1 - this.time * 1.4));
     if (this.time < 0) return;
     this.time += delta;
