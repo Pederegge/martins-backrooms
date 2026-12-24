@@ -125,7 +125,7 @@ export class City {
     this.hello = 'The city is locked in.\nFind 3 levers and pull them down!';
     this.usual = game.me?.figure.light;
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
-    this.titan = new Titan(game, bane, this.group, { onStep: (...how) => this.step(...how) });
+    this.titan = new Titan(game, bane, this.group, { figure: this.world.titan, onStep: (...how) => this.step(...how) });
     this.wait = COMES;
     this.levers = pick(LEVERS, NEEDED).map((p) => new Lever(p, this.world.mats));
     for (const l of this.levers) this.group.add(l.group);

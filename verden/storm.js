@@ -4,13 +4,13 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { shared } from './flater.js';
 import { HULL, SEAT } from './baat.js';
-import { placeholderKraken, ARMS } from './blekksprut.js';
 import { Pile, Puffs, air, falling, setMood, tuftsOfPalm } from './ruinlys.js';
 import { LEVEL, boat, heightAt, wild } from './sjo.js';
 
 const SPEED = 9;                 // meter i sekundet
 const [FIRST, LAST] = [-78, -740]; // der hindringene begynner, og der øya ligger
 const SIDE = 17;                 // så langt til sidene kan du styre
+const ARMS = 8;                  // armene til blekkspruten, se monstre/blekksprut.js
 const STEER = 7;                 // farten sideveis
 const LANES = [-13.5, -6.75, 0, 6.75, 13.5];
 const SAFE = 1.4;                // så lenge er båten trygg etter et støt
@@ -100,7 +100,7 @@ export class Ride {
     this.rain = falling(520, { speed: 11, wide: 18, size: 0.012, long: 26, tint: [0.55, 0.65, 0.7], alpha: 0.5, wind: [0.25, 0.35] });
     this.rain.material.uniforms.uMuch.value = 0;
     this.group.add(this.spray.mesh, this.rain);
-    this.kraken = placeholderKraken();
+    this.kraken = world.kraken; // hører til kartet, så den er klar hver gang du går om bord
     this.kraken.root.visible = false;
     this.group.add(this.kraken.root);
     this.arms = Array.from({ length: ARMS }, () => ({ tip: new THREE.Vector3(), power: 0, spit: 0, want: new THREE.Vector3() }));
@@ -663,7 +663,8 @@ export class Ride {
     const { game } = this;
     removeEventListener('mousedown', this.click);
     this.engine?.stop();
-    this.kraken.dispose();
+    this.kraken.root.visible = false;
+    this.kraken.root.removeFromParent();
     this.pointer.removeFromParent();
     this.arrow.removeFromParent();
     this.group.traverse((o) => { if (o !== this.group) o.geometry?.dispose(); });

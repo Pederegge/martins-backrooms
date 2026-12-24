@@ -4,6 +4,9 @@ import { CELL } from './bane.js';
 import { Terrain, bumps } from './terreng.js';
 import { shared } from './flater.js';
 import { loadMaterials } from './verden.js';
+import * as ruinlys from './ruinlys.js';
+import { makeTitan } from '../monstre/titan.js';
+import { makeKraken } from '../monstre/blekksprut.js';
 import { Sea } from './sjo.js';
 import { Pile, Puffs, air, cards, falling, grit, gritMany, many, picture, setMood, skyDome } from './ruinlys.js';
 
@@ -245,6 +248,7 @@ export async function build(bane, renderer) {
   group.add(skyline.mesh(mats.wall));
   rubble(bane, mats.chips).forEach((m) => group.add(m));
   await rest();
+  const [titan, kraken] = await Promise.all([makeTitan(ruinlys), makeKraken(ruinlys)]);
   const gate = theGate(mats);
   const sky = skyDome(shared.uNoise);
   const sea = new Sea(shared.uNoise);
@@ -252,7 +256,7 @@ export async function build(bane, renderer) {
   const ash = falling(260);
   const puffs = new Puffs(shared.uNoise);
   group.add(gate.group, sky, ash, puffs.mesh);
-  return place(group, { gate, puffs, ash, sky, sea, mats, mood: 'by', update: (delta, head) => {
+  return place(group, { gate, puffs, ash, sky, sea, mats, titan, kraken, mood: 'by', dispose: () => kraken.dispose(), update: (delta, head) => {
     gate.update(delta);
     // Sjøen ses bare fra porten og stranden.
     sea.mesh.visible = head.z < 60;

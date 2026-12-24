@@ -1,6 +1,6 @@
-// Titanen i ruinbyen. Her bestemmes hvor den går og hvor den tramper. Figuren får bare vite hvor føttene skal stå.
+// Titanen i ruinbyen. Her bestemmes hvor den går og hvor den tramper. Figuren ligger i monstre/titan.js, og får bare vite hvor føttene skal stå.
 import * as THREE from 'three';
-import { DUSTY, air } from './ruinlys.js';
+import { air } from './ruinlys.js';
 
 // Alle tider er i sekunder, og avstander i meter.
 export const TITAN = {
@@ -18,135 +18,9 @@ export const TITAN = {
 };
 
 const smooth = THREE.MathUtils.smoothstep;
+const way = new THREE.Vector3();
 const mix = THREE.MathUtils.lerp;
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-
-// --- Figuren som brukes til den ordentlige er ferdig ---
-
-// Et ledd: en lem fra ett punkt til et annet, med tykkelse r0 og r1.
-function limb(r0, r1, sides = 10) {
-  const g = new THREE.CylinderGeometry(r1, r0, 1, sides, 5, false).translate(0, 0.5, 0);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const t = p.getY(i);
-    const swell = 1 + 0.2 * Math.sin(Math.PI * Math.min(1, Math.max(0, t * 1.2 - 0.05)));
-    p.setXYZ(i, p.getX(i) * swell, t, p.getZ(i) * swell);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
-function skin() {
-  return new THREE.ShaderMaterial({
-    uniforms: { ...air },
-    vertexShader: /* glsl */`
-      varying vec3 vN, vP, vO;
-      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vO = position; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: /* glsl */`
-      varying vec3 vN, vP, vO;
-      ${DUSTY}
-      float rnd(vec3 p) { return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.7))) * 43758.5); }
-      void main() {
-        vec3 n = normalize(vN);
-        float vein = smoothstep(0.93, 1.0, sin(vP.y * 1.3 + 2.5 * sin(vO.x * 3.0 + vO.z * 2.0)));
-        vec3 c = vec3(0.86, 0.84, 0.82) * (0.88 + 0.12 * sin(vP.y * 0.9 + vO.x * 4.0)) * (1.0 - 0.18 * vein);
-        gl_FragColor = vec4(dusty(c, n, vP), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
-
-// Setter en lem mellom to punkter.
-const [up, way, spin] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Quaternion()];
-function stretch(mesh, from, to, side) {
-  way.subVectors(to, from);
-  const long = way.length();
-  mesh.position.copy(from);
-  mesh.quaternion.setFromUnitVectors(up, way.divideScalar(long || 1));
-  if (side) mesh.quaternion.multiply(spin.setFromAxisAngle(up, side));
-  mesh.scale.set(1, long, 1);
-}
-
-// Kneet eller albuen: midt mellom a og b, bøyd ut den veien bend peker.
-function joint(a, b, one, two, bend, out) {
-  const d = Math.min(a.distanceTo(b), (one + two) * 0.999);
-  const along = (one * one - two * two + d * d) / (2 * d);
-  const off = Math.sqrt(Math.max(0, one * one - along * along));
-  const dir = out.subVectors(b, a).normalize().clone();
-  const side = bend.clone().addScaledVector(dir, -bend.dot(dir)).normalize();
-  return out.copy(a).addScaledVector(dir, along).addScaledVector(side, off);
-}
-
-export function placeholderTitan() {
-  const root = new THREE.Group();
-  const look = skin();
-  const add = (g, parent = root) => { const m = new THREE.Mesh(g, look); m.frustumCulled = false; parent.add(m); return m; };
-  const legs = ['L', 'R'].map((side) => ({ side, thigh: add(limb(1.5, 1.05)), shin: add(limb(1.0, 0.62)), foot: add(new THREE.SphereGeometry(1, 14, 8).scale(1.25, 0.62, 2.3)) }));
-  const trunk = add(limb(1.75, 2.7, 14));
-  const hips = add(new THREE.SphereGeometry(1.95, 14, 10).scale(1.15, 0.8, 0.9));
-  const arms = ['L', 'R'].map((side) => ({ side, upper: add(limb(0.95, 0.62)), lower: add(limb(0.68, 0.45)), hand: add(new THREE.SphereGeometry(0.75, 10, 8).scale(0.8, 1.5, 0.6)) }));
-  const head = new THREE.Group();
-  root.add(head);
-  add(new THREE.SphereGeometry(1.5, 18, 14).scale(0.85, 1.15, 0.95), head);
-  const dark = new THREE.MeshBasicMaterial({ color: 0x030303 });
-  const eyes = [-0.5, 0.5].map((x) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), dark); m.position.set(x, 0.25, 1.22); head.add(m); return m; });
-  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10).scale(1, 0.5, 0.4), dark);
-  mouth.position.set(0, -0.75, 1.12);
-  head.add(mouth);
-  const [hip, knee, ankle, chest, hand, elbow, aim] = Array.from({ length: 7 }, () => new THREE.Vector3());
-  const pelvis = new THREE.Vector3();
-  let time = 0;
-  return {
-    root,
-    update(delta, { feet, heading, look: target, roar = 0 }) {
-      time += delta;
-      const f = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
-      const r = new THREE.Vector3(f.z, 0, -f.x);
-      pelvis.copy(feet.L).add(feet.R).multiplyScalar(0.5);
-      const low = Math.min(feet.L.y, feet.R.y);
-      const wide = feet.L.distanceTo(feet.R);
-      pelvis.y = low + 12.4 - Math.min(2.6, wide * wide * 0.022);
-      hips.position.copy(pelvis);
-      hips.rotation.y = heading;
-      for (const { side, thigh, shin, foot } of legs) {
-        const s = side === 'L' ? 1 : -1;
-        hip.copy(pelvis).addScaledVector(r, s * 1.35);
-        ankle.copy(feet[side]).addScaledVector(f, -0.9);
-        ankle.y += 1.1;
-        joint(hip, ankle, 6.4, 6.4, f, knee);
-        stretch(thigh, hip, knee);
-        stretch(shin, knee, ankle);
-        foot.position.copy(feet[side]);
-        foot.position.y += 0.55;
-        foot.rotation.set(Math.min(0.5, Math.max(0, feet[side].y - low) * 0.06), heading, 0, 'YXZ');
-      }
-      chest.copy(pelvis).addScaledVector(f, 1.9 + 0.5 * roar);
-      chest.y += 7.6 - 0.8 * roar;
-      stretch(trunk, pelvis, chest);
-      for (const { side, upper, lower, hand: palm } of arms) {
-        const s = side === 'L' ? 1 : -1;
-        const swing = f.dot(way.subVectors(feet[side === 'L' ? 'R' : 'L'], pelvis)) * 0.45;
-        hip.copy(chest).addScaledVector(r, s * 2.7);
-        hip.y -= 0.6;
-        hand.copy(hip).addScaledVector(r, s * (1.0 + roar)).addScaledVector(f, 1.4 + swing + 1.5 * roar);
-        hand.y -= 9.2 - 1.5 * roar;
-        joint(hip, hand, 5, 5, way.copy(f).negate().clone(), elbow);
-        stretch(upper, hip, elbow);
-        stretch(lower, elbow, hand);
-        palm.position.copy(hand);
-        palm.position.y -= 0.7;
-        palm.rotation.y = heading;
-      }
-      head.position.copy(chest).addScaledVector(f, 0.9);
-      head.position.y += 1.7;
-      head.lookAt(aim.copy(target));
-      head.rotateZ(0.09 * Math.sin(time * 0.7));
-      mouth.scale.set(1 + 0.2 * roar, 1 + 2.2 * roar, 1);
-      for (const e of eyes) e.scale.setScalar(1 + 0.15 * roar);
-    },
-    dispose() { root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); root.removeFromParent(); },
-  };
-}
 
 // Skyggen på bakken der foten kommer. Den legger seg etter bakken under.
 function warning() {
@@ -186,7 +60,7 @@ function warning() {
 
 export class Titan {
   // onStep(sted, tungt, traff) kalles hver gang en fot treffer bakken.
-  constructor(game, bane, scene, { figure = placeholderTitan(), onStep = () => {} } = {}) {
+  constructor(game, bane, scene, { figure, onStep = () => {} } = {}) {
     Object.assign(this, { game, bane, figure, onStep });
     this.shadow = warning();
     scene.add(figure.root, this.shadow.mesh);
