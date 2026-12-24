@@ -390,6 +390,69 @@ class Splash {
   }
 }
 
+// Siktet: en ring av lys der skuddet kommer til å treffe, og en svak stråle fra munningen og et stykke fram.
+// Ringen er like stor uansett avstand. Den blir rød og trekker seg sammen når den ligger på en fiende.
+class Sight {
+  constructor(scene) {
+    this.uniforms = { uOn: { value: 0 }, uLock: { value: 0 }, uCharge: { value: 0 }, uHot: { value: 0 } };
+    const look = { transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending };
+    this.ring = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: this.uniforms, ...look,
+      vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uOn, uLock, uCharge, uHot; varying vec2 vAt;
+        float line(float d, float w) { return smoothstep(w + 0.035, w, abs(d)); }
+        void main() {
+          float r = length(vAt), w = atan(vAt.x, vAt.y) / 6.2832; w += step(w, 0.0);
+          float big = mix(0.74, 0.52, uLock);
+          float gaps = smoothstep(0.035, 0.055, abs(fract(w * 4.0 + 0.5) - 0.5)); // fire åpninger i ringen
+          float shape = smoothstep(0.10, 0.06, r) + line(r - big, 0.030) * gaps;
+          vec2 q = abs(vAt);
+          shape += line(min(q.x, q.y), 0.020) * step(big - 0.14, max(q.x, q.y)) * step(max(q.x, q.y), big + 0.12);
+          shape += line(r - 0.90, 0.045) * step(w, uCharge) * step(0.01, uCharge);          // fylles mens du lader
+          vec3 c = mix(vec3(0.25, 0.80, 1.0), vec3(1.0, 0.16, 0.08), uLock);
+          c = mix(c, vec3(1.0, 0.42, 0.05) * 0.45, uHot);
+          gl_FragColor = vec4(c * min(shape, 1.0) * uOn, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.ShaderMaterial({
+      uniforms: this.uniforms, ...look, depthTest: true, side: THREE.DoubleSide,
+      vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uOn, uLock, uHot; varying vec2 vAt; void main() {
+        float a = pow(1.0 - vAt.y, 1.6) * smoothstep(1.0, 0.0, abs(vAt.x * 2.0 - 1.0)) * smoothstep(0.0, 0.04, vAt.y);
+        gl_FragColor = vec4(mix(vec3(0.12, 0.50, 0.75), vec3(0.75, 0.10, 0.05), uLock) * a * uOn * (1.0 - 0.8 * uHot) * 0.55, 1.0);
+        #include <colorspace_fragment>
+      }`,
+    }));
+    this.ring.renderOrder = 850;
+    for (const o of [this.ring, this.beam]) { o.frustumCulled = false; o.visible = false; scene.add(o); }
+    this.far = 8;
+  }
+
+  // way er skuddets vei, far hvor langt det går før det treffer noe, og locked om det er en fiende.
+  update(delta, { on, from, way, far = 8, locked = false, eyes, charge = 0, hot = false, beam = true }) {
+    const { uniforms } = this;
+    uniforms.uOn.value = on ? Math.min(1, uniforms.uOn.value + delta * 6) : 0;
+    this.ring.visible = on;
+    this.beam.visible = on && beam;
+    if (!on) return;
+    const soft = Math.min(1, delta * 18);
+    uniforms.uLock.value += ((locked ? 1 : 0) - uniforms.uLock.value) * soft;
+    uniforms.uHot.value += ((hot ? 1 : 0) - uniforms.uHot.value) * soft;
+    uniforms.uCharge.value = charge;
+    this.far += (far - this.far) * soft; // ringen glir utover og innover, den hopper ikke
+    this.ring.position.copy(from).addScaledVector(way, this.far);
+    this.ring.scale.setScalar(Math.max(0.05, 0.034 * this.ring.position.distanceTo(eyes)));
+    this.ring.quaternion.setFromRotationMatrix(placed.lookAt(eyes, this.ring.position, upward));
+    const long = Math.min(6, this.far);
+    // Strålen er en smal strimmel som snur flatsiden mot deg.
+    const aside = stretch.subVectors(eyes, from).cross(way).normalize();
+    this.beam.quaternion.setFromRotationMatrix(placed.makeBasis(aside, way, c.crossVectors(aside, way)));
+    this.beam.position.copy(from);
+    this.beam.scale.set(0.012, long, 1);
+  }
+}
+
 export class Blaster {
   constructor(scene) {
     this.model = blasterMesh();
@@ -397,6 +460,7 @@ export class Blaster {
     this.root.visible = false;
     this.owned = false;
     this.bolts = Array.from({ length: MANY }, (_, i) => ({ mesh: boltMesh(i < 6 ? PLASMA : [1, 0.2, 0.06]), blob: i < 6 ? blobMesh() : null, light: gleam(), mine: i < 6, live: false, at: new THREE.Vector3(), way: new THREE.Vector3(), gone: 0 }));
+    this.sight = new Sight(scene);
     this.splash = new Splash(scene);
     this.globs = new Globs(scene);
     scene.add(this.root, ...this.bolts.flatMap((o) => [o.mesh, o.light, ...(o.blob ? [o.blob] : [])]));
@@ -459,6 +523,12 @@ export class Blaster {
     root.scale.setScalar(big);
     root.updateMatrixWorld(true);
     this.model.update(delta, { heat: this.heat / SHOTS, charge: this.charge, hot: this.hot ? 1 : 0, flash: this.flash, kick: this.kick });
+  }
+
+  // Munningen og veien løpet peker.
+  barrel(from, way) {
+    from.set(...MUZZLE).applyMatrix4(this.root.matrixWorld);
+    way.copy(ahead).applyQuaternion(this.root.quaternion);
   }
 
   get ready() { return this.owned && this.root.visible && this.wait <= 0 && !this.hot; }
