@@ -20,7 +20,7 @@ const tools = (bane) => ({
 {
   const bane = Bane.from(JSON.parse(readFileSync(file('martins-kart'))));
   const { room, across, down, put } = tools(bane);
-  const added = ['base', 'bit', 'evne', 'oyne'];
+  const added = ['base', 'bit', 'evne', 'oyne', 'liv'];
   if (!bane.things.some((t) => t.type === 'base')) {
     // Portalen lengst fra start blir den låste porten til romskipet. Den andre mister makkeren sin og tas bort.
     bane.things = bane.things.filter((t) => !added.includes(t.type) && !(t.type === 'portal' && t.x === 10));
@@ -42,9 +42,10 @@ const tools = (bane) => ({
     put('evne', 0, 18); put('lampe', 1, 17, { colour: 'gronn', mode: 'flimrer' }); put('oyne', 2, 17);
     // En snarvei østover fra startområdet. Monstrene kan ikke følge etter, så den er også en fluktvei.
     down(16, 13, 1, 2);
+    for (const [x, y] of [[28, 4], [20, 12], [6, 28], [28, 14]]) put('liv', x, y); // bare av og til
     // Øyne og skumring over hele kartet, mer røyk, og flere lamper som flimrer.
     for (const [x, y] of [[9, 14], [3, 13], [14, 13], [12, 19], [19, 12], [18, 5], [23, 7], [28, 6], [27, 10], [20, 19], [22, 17], [18, 25], [27, 21], [28, 24], [5, 23], [9, 23], [2, 25], [8, 30], [12, 25], [24, 13], [29, 14], [6, 10]]) if (bane.floorAt(x, y) && !bane.things.some((t) => t.x === x && t.y === y)) put('oyne', x, y);
-    for (const [x, y] of [[4, 14], [10, 11], [13, 14], [20, 9], [26, 7], [27, 3], [11, 17], [13, 20], [19, 21], [24, 22], [7, 22], [3, 24], [11, 24], [6, 29], [16, 29], [25, 12]]) if (bane.floorAt(x, y)) put('take', x, y);
+    for (const [x, y] of [[4, 14], [10, 11], [13, 14], [20, 9], [26, 7], [27, 3], [11, 17], [13, 20], [19, 21], [24, 22], [7, 22], [3, 24], [11, 24], [6, 28], [16, 29], [25, 12]]) if (bane.floorAt(x, y)) put('take', x, y);
     bane.things.filter((t) => t.type === 'lampe' && t.mode === 'lyser').forEach((t, i) => { if (i % 2) t.mode = 'flimrer'; });
     Object.assign(bane.settings, { darkness: 0.6, fog: 0.33, music: 'morke', surprises: 2 });
   }
@@ -87,6 +88,7 @@ const tools = (bane) => ({
   for (const [x, y] of [[3, 17], [7, 14], [11, 16], [16, 12], [18, 15], [15, 17], [17, 19], [16, 7], [13, 2], [18, 2], [22, 4], [22, 15], [26, 12], [28, 16], [26, 18], [16, 22], [12, 28], [15, 26], [20, 28], [24, 26], [5, 26], [3, 24], [2, 28], [29, 8], [25, 3]]) if (!bane.things.some((t) => t.x === x && t.y === y)) put('oyne', x, y);
   for (const [x, y] of [[5, 16], [9, 16], [14, 15], [19, 14], [17, 8], [12, 2], [19, 4], [24, 15], [27, 17], [17, 22], [14, 28], [19, 27], [23, 26], [8, 27], [2, 25]]) put('take', x, y);
   for (const [x, y, sound] of [[17, 4, 'hvisking'], [12, 27, 'banking'], [22, 29, 'piping'], [20, 11, 'metall'], [28, 12, 'summing'], [4, 28, 'summing'], [25, 4, 'knirk'], [16, 17, 'drypp']]) put('lyd', x, y, { sound });
+  for (const [x, y] of [[29, 3], [2, 29], [15, 29], [25, 28]]) put('liv', x, y);
   bane.settings = { darkness: 0.25, fog: 0.26, fogColour: 'gronn', music: 'romskip', surprises: 2 };
   save('romskip', bane);
 }
@@ -127,6 +129,7 @@ const tools = (bane) => ({
   for (const [x, y] of [[16, 9], [25, 18], [8, 24], [19, 27]]) put('ild', x, y);
   for (const [x, y] of [[13, 5], [7, 9], [17, 13], [23, 17], [14, 20], [10, 26], [26, 25], [28, 8], [6, 22], [18, 23], [21, 12], [3, 13]]) put('take', x, y);
   for (const [x, y, sound] of [[8, 4, 'vind'], [24, 20, 'vind'], [12, 11, 'knirk'], [27, 14, 'hvisking'], [22, 24, 'banking'], [6, 26, 'pust']]) put('lyd', x, y, { sound });
+  for (const [x, y] of [[29, 29], [1, 29], [29, 1], [10, 13]]) put('liv', x, y);
   bane.settings = { darkness: 0.6, fog: 0.3, fogColour: 'gronn', music: 'bum', surprises: 1 };
   save('bum', bane);
 }

@@ -53,7 +53,8 @@ export const THINGS = [
   'oyne',   // enda et romvesen som kikker ned på deg
   'base',   // midten av den trygge basen, med kraftfelt rundt og bordet der nøkkelen settes sammen
   'bit',    // en av bitene til nøkkelen
-  'evne',   // noe som gir deg en evne
+  'evne',   // et minnekort med en evne
+  'liv',    // et ekstra liv. På kartene i spillet er det bare av og til der
   'hus',    // taket og fasaden til et hus på bum-kartet
   'pod',    // nødpoden
 ];

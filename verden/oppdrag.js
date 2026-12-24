@@ -7,6 +7,9 @@ import { Finale } from './flukt.js';
 
 const TIME = 300;        // sekunder kraftfeltet holder
 const PIECES = 4;
+const LIVES = 5;
+const MOST_LIVES = 7;    // så mange kan du ha hvis du er heldig
+const LUCK = 0.25;       // sjansen for at et ekstra liv ligger på plassen sin
 const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
 const GRAB = 0.4;        // og så nær en hånd
 const TABLE = 1.9;       // så nær bordet må du være for å sette på bitene
@@ -42,6 +45,34 @@ function keyPiece(i, material) {
   return g;
 }
 
+// Et minnekort til armbåndet: et skrått hjørne, gullstriper og en lysende merkelapp.
+const outline = (points, depth) => new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
+
+function memoryCard(material) {
+  const g = new THREE.Group();
+  const light = [0.3, 0.36, 0.42];
+  const add = (geometry, m, y, z) => { const mesh = new THREE.Mesh(geometry, m); mesh.position.set(0, y, z); g.add(mesh); };
+  add(outline([[-0.07, -0.09], [0.07, -0.09], [0.07, 0.055], [0.035, 0.09], [-0.07, 0.09]], 0.014), look.prop('#26313a', { light, shine: 1 }), 0, 0);
+  for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.1, 0.075, 0.002), material, -0.03, s * 0.0085);
+  const gold = look.prop('#d9a441', { light, shine: 1, glow: 0.15 });
+  for (let i = 0; i < 4; i++) {
+    const pin = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.036, 0.018), gold);
+    pin.position.set(-0.05 + i * 0.024, 0.056, 0);
+    g.add(pin);
+  }
+  return g;
+}
+
+function heartShape(size) {
+  const s = new THREE.Shape();
+  s.moveTo(0, -1);
+  s.bezierCurveTo(-0.5, -0.55, -1, -0.15, -1, 0.35);
+  s.bezierCurveTo(-1, 0.95, -0.25, 1, 0, 0.45);
+  s.bezierCurveTo(0.25, 1, 1, 0.95, 1, 0.35);
+  s.bezierCurveTo(1, -0.15, 0.5, -0.55, 0, -1);
+  return new THREE.ExtrudeGeometry(s, { depth: 0.45, bevelEnabled: true, bevelThickness: 0.16, bevelSize: 0.12, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, -0.22).scale(size, size, size);
+}
+
 export class Quest {
   constructor(game) {
     this.game = game;
@@ -49,6 +80,8 @@ export class Quest {
     this.placed = new Set();
     this.key = false;     // nøkkelen er satt sammen
     this.core = false;    // strømkjernen til nødpoden
+    this.lives = LIVES;
+    this.over = 0;        // alle livene er brukt opp, og så mange sekunder er det til man er tilbake på start
     this.left = TIME;
     this.started = false;
     this.makePanel();
@@ -56,6 +89,7 @@ export class Quest {
 
   // Kalles hver gang et kart åpnes.
   enter(bane) {
+    this.wasDay = false;
     const { game } = this;
     this.bane = bane;
     this.time = 0;
@@ -74,6 +108,7 @@ export class Quest {
     for (const t of bane.things) {
       if (t.type === 'bit' && n < PIECES) this.addItem('bit', at(t, 0.55), n++);
       if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill);
+      if (t.type === 'liv' && (!bane.key || Math.random() < LUCK)) this.addItem('liv', at(t, 0.55));
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') this.makePod(at(t));
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
@@ -93,7 +128,7 @@ export class Quest {
   }
 
   addItem(kind, position, id) {
-    const colour = kind === 'evne' ? '#58b8ff' : GREEN;
+    const colour = { evne: '#58b8ff', liv: '#ff2438' }[kind] ?? GREEN;
     const material = look.prop(colour, { glow: 0.55 });
     const mesh = new THREE.Group();
     if (kind === 'bit') {
@@ -102,7 +137,9 @@ export class Quest {
       mesh.add(piece);
       mesh.scale.setScalar(1.5);
     } else if (kind === 'evne') {
-      mesh.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.13), material), new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.012, 6, 28), material));
+      mesh.add(memoryCard(material));
+    } else if (kind === 'liv') {
+      mesh.add(new THREE.Mesh(heartShape(0.11), material));
     } else {
       mesh.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.15), material));
       for (const a of [0, 1, 2]) {
@@ -112,7 +149,7 @@ export class Quest {
       }
     }
     mesh.position.copy(position);
-    const rgb = kind === 'evne' ? [0.25, 0.6, 1] : [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], liv: [1, 0.12, 0.15] }[kind] ?? [0.2, 1, 0.4];
     const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
@@ -245,12 +282,12 @@ export class Quest {
   makePanel() {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
-    canvas.height = 128;
+    canvas.height = 176;
     this.pen = canvas.getContext('2d');
     this.screen = new THREE.CanvasTexture(canvas);
     this.screen.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.MeshBasicMaterial({ map: this.screen, transparent: true, depthTest: false, depthWrite: false });
-    this.panel = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.065), material);
+    this.panel = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.0894), material);
     this.panel.renderOrder = 900;
   }
 
@@ -258,13 +295,13 @@ export class Quest {
     const { pen } = this;
     const map = this.bane?.key;
     const text = !this.table ? '' : this.left > 0 ? clock(Math.ceil(this.left)) : '0:00';
-    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}`;
+    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}`;
     if (state === this.shown) return;
     this.shown = state;
-    pen.clearRect(0, 0, 256, 128);
+    pen.clearRect(0, 0, 256, 176);
     pen.fillStyle = 'rgba(4, 18, 12, .82)';
     pen.beginPath();
-    pen.roundRect(2, 2, 252, 124, 18);
+    pen.roundRect(2, 2, 252, 172, 18);
     pen.fill();
     pen.strokeStyle = '#2f8f5a';
     pen.lineWidth = 3;
@@ -290,15 +327,31 @@ export class Quest {
     } else {
       pen.fillStyle = '#7dffb0';
       pen.font = '700 38px ui-rounded, system-ui, sans-serif';
-      const lines = this.table ? ['Porten', 'er åpen'] : this.core ? ['Finn', 'nødpoden'] : map === 'bum' ? ['Finn', 'kjernen'] : ['Finn', 'porten'];
+      const lines = !this.table && !map ? ['Du har', 'liv igjen'] : this.table ? ['Porten', 'er åpen'] : this.core ? ['Finn', 'nødpoden'] : map === 'bum' ? ['Finn', 'kjernen'] : ['Finn', 'porten'];
       lines.forEach((l, i) => pen.fillText(l, 128, 42 + i * 44));
+    }
+    // Ett hjerte for hvert liv. De du har mistet, er tomme.
+    const many = Math.max(LIVES, this.lives);
+    const wide = Math.min(44, 236 / many);
+    for (let i = 0; i < many; i++) {
+      const x = 128 + (i - (many - 1) / 2) * wide;
+      const r = wide * 0.4;
+      pen.beginPath();
+      pen.moveTo(x, 146 + r);
+      pen.bezierCurveTo(x - r * 1.7, 146 - r * 0.1, x - r * 0.8, 146 - r * 1.4, x, 146 - r * 0.45);
+      pen.bezierCurveTo(x + r * 0.8, 146 - r * 1.4, x + r * 1.7, 146 - r * 0.1, x, 146 + r);
+      pen.strokeStyle = pen.fillStyle = '#ff4a5a';
+      pen.globalAlpha = i < this.lives ? 1 : 0.35;
+      if (i < this.lives) pen.fill();
+      pen.stroke();
+      pen.globalAlpha = 1;
     }
     this.screen.needsUpdate = true;
   }
 
   placePanel() {
     const { game, panel } = this;
-    panel.visible = Boolean(this.table || this.pod || this.houses.length) && !game.trip;
+    panel.visible = !game.trip && !game.scare;
     if (!panel.visible) return;
     const grip = game.inVR ? game.hands?.().L : null;
     if (game.inVR) {
@@ -334,6 +387,14 @@ export class Quest {
       if (!power.value) { this.field.visible = false; this.falling = false; }
     }
     if (game.trip || game.scare) return;
+    const { night } = game.world;
+    if (this.wasDay && night > 0.02) game.say('Sola går ned.', 4);
+    this.wasDay = night < 0.02;
+    if (this.over) {
+      this.over -= delta;
+      if (this.over <= 0) game.startOver();
+      return;
+    }
     const cx = Math.floor(game.head.x / CELL);
     const cy = Math.floor(game.head.z / CELL);
     this.tick(delta, cx, cy);
@@ -365,13 +426,16 @@ export class Quest {
     const hands = [...(game.grips?.() ?? [])].map((h) => h.position ?? h);
     const near = (p, body = TOUCH, hand = GRAB) => (Math.hypot(p.x - game.head.x, p.z - game.head.z) < body && Math.abs(p.y - game.head.y) < 1.6) || hands.some((h) => h.distanceTo(p) < hand);
     for (const item of this.items) {
-      if (item.taken || !near(item.mesh.position)) continue;
+      if (item.taken || !near(item.mesh.position) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.hide(item);
-      game.sound.once('bit');
+      game.sound.once(item.kind === 'liv' ? 'liv' : 'bit');
       if (item.kind === 'bit') {
         this.carried.add(item.id);
         const left = this.count - this.carried.size - this.placed.size;
         game.say(left ? `Du fant en bit!\n${left} igjen.` : 'Du har alle bitene.\nSett dem sammen i basen!', 3.5);
+      } else if (item.kind === 'liv') {
+        this.lives++;
+        game.say(`Et ekstra liv!\nDu har ${this.lives} liv.`, 4);
       } else if (item.kind === 'evne') game.gainSkill?.(item.id);
       else {
         this.core = true;
@@ -421,23 +485,22 @@ export class Quest {
     } else if (what === 'tomt') this.game.say('Her var det ingenting.\nHeldigvis.', 3);
   }
 
-  // Spilleren døde. Bitene du bar på, og evnene, er tapt. De som alt sitter i bordet, er trygge.
+  // Spilleren døde og mister et liv, men beholder bitene og evnene. Er alle livene brukt opp, er alt tapt.
+  // Svarer ja når det var det siste.
   lose() {
     const { game } = this;
-    const dropped = this.carried.size;
-    this.carried.clear();
-    if (this.houses.length) this.core = false;
-    for (const item of this.items) if (item.kind === 'evne' || (item.kind === 'bit' && !this.key && !this.placed.has(item.id))) this.show(item);
-    game.loseSkills?.();
-    this.hideCore();
-    if (this.table && !this.key) {
-      this.left = TIME;
-      this.started = false;
-      this.raiseField();
-    }
-    this.lightPod();
+    if (this.over) return true;
+    this.lives--;
+    this.visited?.clear();
     this.refresh();
-    if (dropped) game.say(dropped > 1 ? `Du mistet ${dropped} biter.` : 'Du mistet biten.', 4);
+    if (this.lives > 0) {
+      game.say(`Du mistet et liv.\n${this.lives} igjen.`, 6);
+      return false;
+    }
+    this.over = 2.5;
+    game.loseSkills?.();
+    game.say('Alle livene er brukt opp.\nTilbake til start.', 7);
+    return true;
   }
 
   // Hvor spent er det nå? Brukes av musikken.

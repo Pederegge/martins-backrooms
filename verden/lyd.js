@@ -67,6 +67,7 @@ export class Soundscape {
     this.context = context;
     this.bane = bane;
     this.stopped = false;
+    this.day = 0;
     this.master = context.createGain();
     this.master.gain.value = 0;
     this.master.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
@@ -77,13 +78,13 @@ export class Soundscape {
     for (const t of bane.things) {
       if (!bane.floorAt(t.x, t.y)) continue;
       const at = [(t.x + 0.5) * CELL, 1.4, (t.y + 0.5) * CELL];
-      if (t.type === 'lyd') this.add(t.sound, at);
+      if (t.type === 'lyd') this.add(t.sound, at).eerie = true; // høres bare om natta, der det er dag og natt
       if (t.type === 'musikk') this.add(`musikk-${t.music}`, at);
       if (t.type === 'ild') this.add('ild', at);
       if (t.type === 'portal' && !t.locked) this.add('portal', at);
       if (t.type === 'lampe' && t.mode === 'flimrer') this.add('summing', [at[0], 2.6, at[2]]);
     }
-    for (const name of bane.key ? ['stot', 'bit', 'alarm', 'feltav', 'nokkel'] : ['stot']) load(context, name).catch(() => {});
+    for (const name of bane.key ? ['stot', 'bit', 'liv', 'alarm', 'feltav', 'nokkel'] : ['stot']) load(context, name).catch(() => {});
     this.addWater();
     this.score = new Score(context, this.master, bane);
   }
@@ -169,7 +170,7 @@ export class Soundscape {
     const walls = this.bane.wallsBetween(x, z, e.at[0], e.at[2], 3);
     const time = now ? 0.001 : 0.15;
     e.filter.frequency.setTargetAtTime([18000, 1100, 550, 320][walls], this.context.currentTime, time);
-    e.gain.gain.setTargetAtTime((LOUDNESS[e.name] ?? 1) * [1, 0.75, 0.5, 0.35][walls], this.context.currentTime, time);
+    e.gain.gain.setTargetAtTime((LOUDNESS[e.name] ?? 1) * (e.eerie ? 1 - this.day : 1) * [1, 0.75, 0.5, 0.35][walls], this.context.currentTime, time);
   }
 
   setSafe(on) {
@@ -179,6 +180,7 @@ export class Soundscape {
 
   // position er hodet, forward er dit du ser.
   update(delta, position, forward, mood) {
+    this.day = mood?.day ?? 0;
     if (this.score.update(delta, mood)) this.once('stot');
     const ear = this.context.listener;
     if (ear.positionX) {
@@ -217,7 +219,7 @@ export class Soundscape {
         this.start(e);
       }
     }
-    if (!mood?.only) this.surprises(delta, position);
+    if (!mood?.only && this.day < 0.5) this.surprises(delta, position);
   }
 
   // Lyder som dukker opp rundt deg uten at Martin har satt dem ut.

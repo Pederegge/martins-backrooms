@@ -171,7 +171,7 @@ export class Game {
     // Spillet går videre i det gamle kartet til det nye er ferdig bygget.
     if (!travelling) this.close();
     // Med strømkjernen i hånda er det ingen vei tilbake til bum-kartet, så man ikke flykter inn dit igjen.
-    if (travelling && this.quest?.core) for (const t of bane.things) if (t.to === 'bum') t.locked = true;
+    if (travelling && !travelling.target.again && this.quest?.core) for (const t of bane.things) if (t.to === 'bum') t.locked = true;
     const world = await buildWorld(bane, this.renderer);
     if (travelling) {
       if (this.trip !== travelling) {
@@ -179,7 +179,9 @@ export class Game {
         throw new Error('Spillet ble avsluttet på veien.');
       }
       this.close();
-    } else {
+      bane.freeze(); // det kan være det samme rommet på nytt
+    }
+    if (!travelling || travelling.target.again) {
       this.opened.clear();
       this.quest = new Quest(this);
     }
@@ -385,7 +387,7 @@ export class Game {
     if (!this.running) return;
     this.world.update(now / 1000, delta, this.head);
     if (this.cold) this.warm();
-    this.sound?.update(delta, this.head, this.forward, this.quest.mood());
+    this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low });
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -478,21 +480,24 @@ export class Game {
     this.sound.add('portal', [(portal.x + 0.5) * CELL, 1.4, (portal.y + 0.5) * CELL]);
   }
 
+  // Alle livene er brukt opp. Alt begynner på nytt på det første kartet, eller i det samme rommet hvis det er fra rombyggeren.
+  startOver() { this.startTrip('kart', { again: true, to: 'martins-kart' }); }
+
   // Bytter kart mens det er mørkt. VR-økten fortsetter.
   async travel(trip) {
     const portal = trip.target;
     this.travelling = trip;
     try {
-      const next = await loadMap(portal.to);
+      const next = portal.again && !this.bane.key ? this.bane : await loadMap(portal.to);
       // Fører en portal der tilbake hit, kommer man ut av den. Ellers begynner man på start.
-      const back = this.bane.key && next.things.find((t) => t.type === 'portal' && t.to === this.bane.key && next.floorAt(t.x, t.y));
+      const back = !portal.again && this.bane.key && next.things.find((t) => t.type === 'portal' && t.to === this.bane.key && next.floorAt(t.x, t.y));
       if (back) next.arrival = this.front(back, next);
       if (this.trip !== trip) return;
       await this.open(next);
     } catch (error) {
       if (this.trip !== trip) return;
       console.error(error);
-      this.place(this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
+      this.place(portal.again ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
     } finally {
       if (this.travelling === trip) this.travelling = null;
     }
@@ -525,7 +530,10 @@ export class Game {
     if (trip.time > shut && !trip.moved) {
       trip.moved = true;
       if (trip.kind === 'kart') this.travel(trip);
-      else this.place(trip.target);
+      else {
+        if (fell) this.quest.lose();
+        this.place(trip.target);
+      }
     }
     if (trip.kind === 'kart') trip.time = Math.min(trip.time, open); // mørkt til det nye kartet er klart
     const dark = trip.time < open ? trip.time / shut : 1 - (trip.time - open) / (done - open);
