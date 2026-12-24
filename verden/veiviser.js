@@ -18,8 +18,9 @@ export function guide(bane) {
     return open.find((n) => n.turn === last) ?? open[0];
   };
   const main = new Set();
+  const path = []; // midten av rutene på den korteste veien, i meter
   let at = { x: start.x, y: start.y };
-  for (let i = 0; at && steps[cellIndex(at.x, at.y)] > 0 && i < 400; i++) { main.add(cellIndex(at.x, at.y)); at = next(at.x, at.y, at.turn); }
+  for (let i = 0; at && steps[cellIndex(at.x, at.y)] > 0 && i < 400; i++) { main.add(cellIndex(at.x, at.y)); path.push({ x: (at.x + 0.5) * CELL, z: (at.y + 0.5) * CELL }); at = next(at.x, at.y, at.turn); }
   const [place, info] = [[], []];
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
     const k = steps[cellIndex(x, y)];
@@ -82,5 +83,5 @@ export function guide(bane) {
   }));
   pillar.frustumCulled = false;
   group.add(arrows, pillar);
-  return { group, set(on) { uniforms.uOn.value = on; group.visible = on > 0.01; } };
+  return { group, path, set(on) { uniforms.uOn.value = on; group.visible = on > 0.01; } };
 }

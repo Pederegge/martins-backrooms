@@ -519,6 +519,8 @@ export async function buildWorld(bane, renderer) {
     // Alarmen, med alt lyset på. I arenaen begynner den når illusjonen faller.
     setAlarm(on) { alarm.goal = on ? 1 : 0; if (!on) alarm.level = 0; },
     get alarm() { return alarm.level; },
+    // Den korteste veien til utgangen, som punkter { x, z }. Bare på kartene med veiviser.
+    path: way?.path ?? [],
     // Lysknappen: alt lys på, ingen tåke.
     setSafe(on) { safe = on; },
     // Slukker rommet, fra 0 til 1. Brukes av jumpscarene.
