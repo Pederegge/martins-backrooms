@@ -428,12 +428,13 @@ export class HuntGame extends Game {
       m.reload -= delta;
       if (spits) {
         if (before > 0.7 && m.reload <= 0.7) m.voice.once('sug', 1, undefined, 1.5); // den trekker pusten først
-        m.figure.uniforms.uAura.value.set(0.10, 0.16, 0).multiplyScalar(THREE.MathUtils.clamp(1 - m.reload / 0.7, 0, 1));
+        m.full = THREE.MathUtils.clamp(1 - m.reload / 0.7, 0, 1);
+        if (m.full > 0) m.hunter.turn = Math.atan2(this.head.x - m.hunter.x, this.head.z - m.hunter.z);
       }
       if (m.reload > 0 || gap < 2.5 || this.bane.wallsBetween(m.hunter.x, m.hunter.z, this.head.x, this.head.z)) continue;
       m.reload = spits ? 3.4 + Math.random() * 1.5 : 2.6;
       if (spits) {
-        m.figure.uniforms.uAura.value.set(0, 0, 0);
+        m.full = 0;
         const mouth = (m.figure.bones.Munn ?? m.figure.bones.Hode).getWorldPosition(new THREE.Vector3());
         blaster.send(mouth, this.head.clone().sub(mouth), false, 4.2, 0.17, 0, { who: m, spit: true });
         m.voice.once('spytt', 1);
@@ -892,7 +893,7 @@ export class HuntGame extends Game {
       uFront.value = see ? 1 : 0;
       if (m.hunter.stun > 0 && m.shaking) uAura.value.set(0.015, 0.045, 0.10);
       else if (see) uAura.value.set(0.28, 0.02, 0.02);
-      else uAura.value.set(0, 0, 0);
+      else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
       if (m.hunter.stun <= 0) m.shaking = false;
       if (m.hunter.state === 'jager') near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
       if (!caught) continue;
