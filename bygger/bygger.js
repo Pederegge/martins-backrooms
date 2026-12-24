@@ -397,7 +397,7 @@ async function enter() {
     if (!game) {
       game = new HuntGame($('view'));
       game.onLock = (locked) => { $('pause').hidden = locked || !game.running; };
-      game.onSafe = (on) => { $('safe').hidden = !on; };
+      game.onLight = (on) => { $('safe').hidden = !on; };
     }
     await game.open(bane);
     game.lock();

@@ -373,7 +373,8 @@ export class HuntGame extends Game {
       panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
     } else {
       panel.scale.setScalar(4);
-      panel.position.set(-0.62 * Math.min(1.6, this.camera.aspect), -0.52, -1).applyMatrix4(this.camera.matrixWorld);
+      const high = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+      panel.position.set(0.36 - high * this.camera.aspect, 0.17 - high, -1).applyMatrix4(this.camera.matrixWorld);
       panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
     }
   }

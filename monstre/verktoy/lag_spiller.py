@@ -1,6 +1,7 @@
 """Bygger den blå spilleren til Martin etter tegningene hans, forside og bakside.
 
-Tall for form og plassering er målt på tegningen, der figuren er 1,3 meter høy.
+Tall for form og plassering er målt på tegningen. Romvesenene har tatt beina hans, så han har to stumper
+med metall på og lange armer han drar seg fram med. Til slutt settes han ned på gulvet.
 Kjør: python lag_spiller.py <spiller.blend>
 """
 import os
@@ -19,31 +20,34 @@ from form import ball, join, noise, smooth, tube, vec
 OUT = os.path.abspath(sys.argv[1])
 rng = np.random.default_rng(4)
 
+SEAT = 0.44  # så høyt over gulvet er enden av stumpene før figuren settes ned
 EYES = 1.19  # øyehøyden. Spillet trenger den for å sette kroppen riktig under brillene.
 LIMBS = {}
 THICK = {}
 for side, m in (('L', 1), ('R', -1)):
-    LIMBS['Arm', side] = [(m * 0.150, 0, 0.955), (m * 0.235, 0.01, 0.745), (m * 0.315, -0.01, 0.535)]
-    LIMBS['Bein', side] = [(m * 0.078, 0, 0.50), (m * 0.105, -0.015, 0.27), (m * 0.12, 0.01, 0.055)]
-    THICK['Arm', side] = (0.047, 0.040, 0.029)
-    THICK['Bein', side] = (0.066, 0.048, 0.036)
+    LIMBS['Arm', side] = [(m * 0.150, 0, 0.955), (m * 0.265, 0.01, 0.700), (m * 0.360, -0.01, 0.440)]
+    THICK['Arm', side] = (0.052, 0.046, 0.033)
 TAIL = [(0, 0.13, 0.55), (0.07, 0.27, 0.50), (0.16, 0.33, 0.66), (0.20, 0.36, 0.82), (0.28, 0.38, 0.97)]
-NAMES = {'Arm': ('Overarm', 'Underarm', 'Hånd'), 'Bein': ('Lår', 'Legg', 'Fot')}
+NAMES = {'Arm': ('Overarm', 'Underarm', 'Hånd')}
 
 
 def ends(p, kind, side):
-    """Hender og føtter med få, tykke fingre, som på tegningen."""
+    """Hender med få, tykke fingre, som på tegningen. De er store, for de skal bære hele kroppen."""
     m = 1 if side == 'L' else -1
     x, y, z = LIMBS[kind, side][2]
-    if kind == 'Arm':
-        d = ball(p, (x + m * 0.012, y, z - 0.03), (0.026, 0.036, 0.042))
-        for dx, dy in ((0.028, -0.026), (0.034, 0.0), (0.028, 0.026)):
-            d = join(d, tube(p, [(x + m * 0.012, y + dy, z - 0.045), (x + m * dx, y + dy * 1.25, z - 0.105)], (0.014, 0.0105)), 0.008)
-        return join(d, tube(p, [(x, y - 0.02, z - 0.02), (x - m * 0.004, y - 0.055, z - 0.055)], (0.013, 0.010)), 0.010)
-    d = ball(p, (x, y - 0.045, 0.034), (0.040, 0.085, 0.034))
-    for dx in (-0.026, 0.0, 0.026):
-        d = join(d, tube(p, [(x + dx * 0.8, y - 0.09, 0.024), (x + dx * 1.3, y - 0.145, 0.018)], (0.017, 0.014)), 0.010)
-    return d
+    d = ball(p, (x + m * 0.014, y, z - 0.035), (0.031, 0.043, 0.050))
+    for dx, dy in ((0.033, -0.031), (0.040, 0.0), (0.033, 0.031)):
+        d = join(d, tube(p, [(x + m * 0.014, y + dy, z - 0.054), (x + m * dx, y + dy * 1.25, z - 0.122)], (0.017, 0.013)), 0.009)
+    return join(d, tube(p, [(x, y - 0.024, z - 0.024), (x - m * 0.004, y - 0.066, z - 0.066)], (0.016, 0.012)), 0.012)
+
+
+def stumps(p):
+    return np.minimum(*(tube(p, [(m * 0.078, 0, 0.56), (m * 0.084, -0.005, 0.505)], (0.072, 0.062)) for m in (-1, 1)))
+
+
+def cap(p):
+    """Så mye av stumpen er dekket av metall, 0 til 1."""
+    return smooth(0.516, 0.510, p[:, 2]) * (np.abs(p[:, 0]) < 0.2) * (np.abs(p[:, 1]) < 0.12)
 
 
 def limb(p, kind, side):
@@ -63,9 +67,10 @@ def tail(p):
 
 def body_shape(p):
     d = join(trunk(p), tail(p), 0.03)
+    d = join(d, stumps(p), 0.03)
     for (kind, side) in LIMBS:
         d = join(d, limb(p, kind, side), 0.035)
-    return d + 0.006 * (noise(p, 45, 2) - 0.5)
+    return d + 0.006 * (noise(p, 45, 2) - 0.5) * (1 - cap(p)) - 0.006 * cap(p)
 
 
 def ear(p, m):
@@ -105,6 +110,11 @@ GREY = ((0.42, 0.42, 0.43), (0.70, 0.70, 0.69))
 def body_colour(p, n, open_):
     c = fur(p, *BLUE)
     c = f.mix(c, fur(p, *GREY), panel(p) * (trunk(p) < 0.02))
+    # Metallet romvesenene har satt på, med en ring som lyser svakt grønt.
+    worn = noise(p, 60, 3)
+    metal = f.mix(vec(0.20, 0.22, 0.23), vec(0.46, 0.48, 0.48), worn)
+    c = f.mix(c, metal, cap(p))
+    c = f.mix(c, vec(0.30, 0.95, 0.55), smooth(0.0045, 0.002, np.abs(p[:, 2] - 0.492)) * cap(p))
     return c * (open_ ** 0.6 * (0.86 + 0.14 * n[:, 2]))[:, None]
 
 
@@ -261,6 +271,35 @@ def skeleton():
     return rig
 
 
+def rest(length):
+    """Hviler på hendene."""
+    out = {}
+    for i in range(5):
+        a = sin(i / 4 * 2 * pi)
+        out[length * i / 4] = {'Bryst': (1.5 * a, 0, 0), 'Hode': (-1.5 * a, 0, 3 * a), 'hånd.L': (0.30, -0.16, 0.14), 'hånd.R': (-0.30, -0.16, 0.14)}
+    return out
+
+
+def drag(length, apart):
+    """Drar seg fram med armene. apart er hvor mye hendene er i utakt: 0,5 er annenhver."""
+    out = {}
+    for i in range(17):
+        t = i / 16
+        w = 2 * pi * t
+        pose = {'Hofte': (6 + 4 * sin(2 * w if apart > 0.3 else w), 0, 0), 'Bryst': (4, 0, 10 * cos(w) if apart > 0.3 else 0),
+                'Hode': (-8, 0, 0), 'flytt': (0, 0, 0.02 + 0.02 * sin(2 * w if apart > 0.3 else w))}
+        for side, m, phase in (('L', 1, 0), ('R', -1, apart)):
+            u = (t + phase) % 1
+            if u < 0.55:  # hånden står på gulvet og kroppen dras forbi
+                y, z = -0.46 + 0.62 * u / 0.55, 0.14
+            else:         # hånden kastes fram igjen
+                k = (u - 0.55) / 0.45
+                y, z = 0.16 - 0.62 * (0.5 - 0.5 * cos(pi * k)), 0.14 + 0.20 * sin(pi * k)
+            pose[f'hånd.{side}'] = (m * 0.25, y, z)
+        out[length * t] = pose
+    return out
+
+
 def with_tail(keys, length, much):
     """Halen svinger litt etter kroppen."""
     for frame, pose in keys.items():
@@ -311,9 +350,14 @@ def main():
     for part in (head, strands, look):
         f.bind(part, rig, {'Hode': np.ones(len(part.data.vertices))})
 
-    s.action(rig, 'Stå', with_tail(s.idle(72), 72, 9))
-    s.action(rig, 'Gå', with_tail(s.stride(24, 34, 45, 24, 15, 0, 0.02, 1), 24, 10))
-    s.action(rig, 'Løp', with_tail(s.stride(15, 46, 80, 40, 70, 6, 0.03, 1), 15, 14))
+    # Setter figuren ned på gulvet.
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.transform.translate(value=(0, 0, -SEAT))
+    bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
+
+    s.action(rig, 'Stå', with_tail(rest(72), 72, 9))
+    s.action(rig, 'Gå', with_tail(drag(26, 0.5), 26, 10))
+    s.action(rig, 'Løp', with_tail(drag(18, 0.08), 18, 14))
     lamp = bpy.data.objects.new('Lampe', bpy.data.lights.new('Lampe', 'AREA'))
     lamp.location = (0.9, -1.6, 1.9)
     lamp.rotation_euler = (Vector((0, 0, 0.7)) - lamp.location).to_track_quat('-Z', 'Y').to_euler()

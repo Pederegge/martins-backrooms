@@ -5,11 +5,11 @@ Kjør: python lag_monster.py <monster.blend>
 """
 import os
 import sys
-from math import cos, pi, radians, sin
+from math import cos, pi, sin
 
 import bpy
 import numpy as np
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import form as f
@@ -294,64 +294,6 @@ def skeleton():
     return rig
 
 
-def turn_bone(b, x=0, y=0, z=0):
-    rest = b.bone.matrix_local.to_quaternion()
-    q = Quaternion((0, 0, 1), radians(z)) @ Quaternion((0, 1, 0), radians(y)) @ Quaternion((1, 0, 0), radians(x))
-    b.rotation_quaternion = rest.inverted() @ q @ rest
-
-
-def aim(rig, b, target):
-    bpy.context.view_layer.update()
-    m = b.matrix.copy()
-    head = m.to_translation()
-    now = (m.to_quaternion() @ Vector((0, 1, 0))).normalized()
-    q = now.rotation_difference((Vector(target) - head).normalized()) @ m.to_quaternion()
-    b.matrix = Matrix.LocRotScale(head, q, None)
-
-
-def place_hand(rig, side, target, pull=(0, 0.6, 0.3)):
-    """Bøyer albuen så hånden havner i target."""
-    upper, lower, hand = (rig.pose.bones[f'{n}.{side}'] for n in ('Overarm', 'Underarm', 'Hånd'))
-    bpy.context.view_layer.update()
-    a = upper.matrix.to_translation()
-    l1, l2 = upper.bone.length, lower.bone.length
-    d = Vector(target) - a
-    away = min(d.length, l1 + l2 - 0.004)
-    d.normalize()
-    m = 1 if side == 'L' else -1
-    out = Vector((m * 0.8, *pull[1:]))
-    out = (out - d * out.dot(d)).normalized()
-    c = max(-1, min(1, (l1 * l1 + away * away - l2 * l2) / (2 * l1 * away)))
-    aim(rig, upper, a + (d * c + out * (1 - c * c) ** 0.5))
-    aim(rig, lower, a + d * away)
-    return hand
-
-
-def action(rig, name, frames):
-    """frames er {bilde: stilling}. Pluss x på Kjeve åpner munnen. En stilling har knokler i grader, 'flytt', og 'hånd.L' og 'hånd.R' som steder."""
-    rig.animation_data_create()
-    act = bpy.data.actions.new(name)
-    act.use_fake_user = True
-    rig.animation_data.action = act
-    for frame, pose in frames.items():
-        for b in rig.pose.bones:
-            turn_bone(b, *pose.get(b.name, (0, 0, 0)))
-            b.location = (0, 0, 0)
-        hip = rig.pose.bones['Hofte']
-        hip.location = hip.bone.matrix_local.to_quaternion().inverted() @ Vector(pose.get('flytt', (0, 0, 0)))
-        for side in ARMS:
-            if f'hånd.{side}' in pose:
-                hand = place_hand(rig, side, pose[f'hånd.{side}'])
-                if pose.get('flat', True):
-                    # Hånden ligger flatt på gulvet uansett hvordan armen står.
-                    bpy.context.view_layer.update()
-                    head = hand.matrix.to_translation()
-                    hand.matrix = Matrix.LocRotScale(head, hand.bone.matrix_local.to_quaternion(), None)
-        for b in rig.pose.bones:
-            b.keyframe_insert('rotation_quaternion', frame=frame)
-        hip.keyframe_insert('location', frame=frame)
-
-
 def step(t, reach, lift):
     """Én hånd: halve runden står den på gulvet og går bakover, resten svinger den fram."""
     t %= 1
@@ -483,11 +425,11 @@ def main():
     mesh.data.materials.append(f.material('Pupill', (0.9, 0.86, 0.7), glow=1, two_sided=True))
     f.bind(mesh, rig, {'Hode': np.ones(len(points))})
 
-    action(rig, 'Stå', stand(72))
-    action(rig, 'Gå', walk(24, 0.30))
-    action(rig, 'Løp', run(14, 0.44))
-    action(rig, 'Svøm', swim(28))
-    action(rig, 'Angrep', attack())
+    s.action(rig, 'Stå', stand(72))
+    s.action(rig, 'Gå', walk(24, 0.30))
+    s.action(rig, 'Løp', run(14, 0.44))
+    s.action(rig, 'Svøm', swim(28))
+    s.action(rig, 'Angrep', attack())
 
     # Kameraet er der øynene til spilleren er mens det angriper.
     data = bpy.data.cameras.new('Spillerens øyne')

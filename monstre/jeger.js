@@ -1,10 +1,10 @@
 // Bestemmer hva monsteret gjør: lusker, oppdager deg, jager, mister deg av syne og leter.
 import { CELL, POOL, SIZE, cellIndex } from '../verden/bane.js';
 
-// Tallene som avgjør hvor farlig monsteret er. Du går 2,0 og løper 3,6 meter i sekundet.
+// Tallene som avgjør hvor farlig monsteret er. På skjermen går du 2,0 og løper 3,6 meter i sekundet. I VR kommer det an på armene.
 export const CHOICES = {
   walk: 1.2,        // fart når det lusker
-  chase: 3.0,       // fart når det jager
+  chase: 2.6,       // fart når det jager
   swim: 0.45,       // så mye av farten har det igjen i dypt vann. Det er det samme som for deg
   closer: 1,        // så mange meter nærmere kommer det hver gang du skrur på lyset
   sight: 14,        // hvor langt det ser, i meter

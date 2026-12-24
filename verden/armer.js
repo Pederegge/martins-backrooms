@@ -7,7 +7,8 @@ const NEAR = 0.07;        // så tykk er hånden, i meter
 const HOLD = 0.03;        // så mye kan hånden løftes før den slipper taket
 const STEP = 0.04;        // så tett sjekkes veien hånden har gått
 const GRAVITY = 9.8;
-const THROW = 1.15;       // farten du får når du slipper taket, sammenlignet med hånden
+const PULL = 1.25;        // så mye lenger kroppen går enn hånden drar
+const THROW = 1.1;       // farten du får når du slipper taket, sammenlignet med hånden
 const FASTEST = 5.5;      // meter i sekundet
 const STROKE = 0.6;       // så mye av et svømmetak som blir til fart framover
 
@@ -127,17 +128,18 @@ export class Arms {
     const top = FASTEST * this.boost;
     if (grips) {
       move.divideScalar(grips);
-      move.x *= this.boost;
-      move.z *= this.boost;
+      const gain = PULL * this.boost;
+      move.x *= gain;
+      move.z *= gain;
       this.recent.push(move.clone().divideScalar(delta));
       if (this.recent.length > 6) this.recent.shift();
       this.velocity.set(0, 0, 0);
       for (const r of this.recent) this.velocity.addScaledVector(r, THROW / this.recent.length);
       this.velocity.clampLength(0, top);
       // Mister brillene en kontroller et øyeblikk, kan den hoppe. Da skal ikke du hoppe.
-      move.clampLength(0, 9 * this.boost * delta);
-      // Med ekstra fart glir kroppen lenger enn hånden. Da må taket flyttes med.
-      if (this.boost > 1) for (const h of Object.values(this.hands)) if (h.touch && h.at) h.at.addScaledVector(v.set(move.x, 0, move.z), 1 - 1 / this.boost);
+      move.clampLength(0, top * 1.2 * delta);
+      // Kroppen går lenger enn hånden drar. Da må taket flyttes med.
+      for (const h of Object.values(this.hands)) if (h.touch && h.at) h.at.addScaledVector(v.set(move.x, 0, move.z), 1 - 1 / gain);
     } else {
       this.recent.length = 0;
       if (swimming) {
@@ -156,6 +158,6 @@ export class Arms {
   // Kroppen ligger på bakken. Da glir du ikke langt.
   rest(delta) {
     this.velocity.y = Math.max(0, this.velocity.y);
-    if (!this.touching) this.velocity.multiplyScalar(Math.exp(-7 * delta));
+    if (!this.touching) this.velocity.multiplyScalar(Math.exp(-3 * delta));
   }
 }

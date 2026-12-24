@@ -8,9 +8,9 @@ import { Voice } from './stemme.js';
 export const KINDS = {
   vanlig: { size: 1, pitch: 1, choices: {} },
   // Fort og hører godt, men ser dårlig.
-  liten: { size: 0.72, head: 1.2, pitch: 1.4, tint: [1.0, 0.72, 0.66], choices: { walk: 1.7, chase: 3.4, sight: 9, hearing: 9, reach: 0.8 } },
+  liten: { size: 0.72, head: 1.2, pitch: 1.4, tint: [1.0, 0.72, 0.66], choices: { walk: 1.7, chase: 3.0, sight: 9, hearing: 9, reach: 0.8 } },
   // Tregt, men ser deg på langt hold og gir seg ikke.
-  stor: { size: 1.28, head: 0.92, pitch: 0.7, tint: [0.62, 0.74, 0.66], choices: { walk: 1.0, chase: 2.5, sight: 20, memory: 9, reach: 1.2 } },
+  stor: { size: 1.28, head: 0.92, pitch: 0.7, tint: [0.62, 0.74, 0.66], choices: { walk: 1.0, chase: 2.2, sight: 20, memory: 9, reach: 1.2 } },
 };
 const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
 const turn = new THREE.Quaternion();
