@@ -47,6 +47,7 @@ export class Hunter {
     for (const t of bane.things) if (t.type === 'portal') this.free[cellIndex(t.x, t.y)] = 0;
     this.x = this.z = this.y = this.turn = this.speed = 0;
     this.state = 'borte';
+    this.hungry = false; // i arenaen vet det alltid hvor du er, og blir aldri sliten
     this.stun = this.fear = this.chased = this.tired = this.think = 0;
     this.spotted = null;
   }
@@ -197,6 +198,7 @@ export class Hunter {
 
   sees(player) {
     if (player.hidden || player.sheltered) return false;
+    if (this.hungry) return true;
     const away = Math.hypot(player.x - this.x, player.z - this.z);
     if (away > this.choices.sight) return false;
     if (this.bane.wallsBetween(this.x, this.z, player.x, player.z)) return player.running && away < this.choices.hearing;
@@ -223,7 +225,7 @@ export class Hunter {
       this.state = this.fear > 0 ? 'flykter' : 'lusker';
     } else if (this.tired > 0) {
       this.tired -= delta;
-    } else if (this.chased > this.choices.stamina) {
+    } else if (this.chased > this.choices.stamina && !this.hungry) {
       // Det gir opp for en stund og går hjem.
       this.chased = 0;
       this.tired = this.choices.breath;
@@ -281,6 +283,15 @@ export class Hunter {
       this.x += dx * 0.2;
       this.z += dz * 0.2;
     }
+  }
+
+  // Et tilfeldig sted som er mellom least og most ruter å gå fra spilleren.
+  near(player, least, most) {
+    const steps = this.distances(Math.floor(player.x / CELL), Math.floor(player.z / CELL));
+    const places = [...steps.keys()].filter((i) => steps[i] >= least && steps[i] <= most && this.bane.waterAt(i % SIZE, Math.floor(i / SIZE)) < 2);
+    if (!places.length) return null;
+    const i = places[Math.floor(Math.random() * places.length)];
+    return this.spot(i % SIZE, Math.floor(i / SIZE));
   }
 
   // Et sted så langt fra deg som mulig.

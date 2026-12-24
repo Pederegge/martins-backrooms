@@ -1,6 +1,6 @@
 // Lager romskipet og bum-kartet, og legger oppdraget inn i Martins kart. Kjør: node kart.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
-import { Bane, SHIP, GRASS, HOUSE, cellIndex, edgeIndex } from '../bane.js';
+import { Bane, SHIP, GRASS, HOUSE, SAND, LOBBY, cellIndex, edgeIndex } from '../bane.js';
 
 const file = (name) => new URL(`../rom/${name}.json`, import.meta.url);
 const save = (name, bane) => {
@@ -25,7 +25,7 @@ const tools = (bane) => ({
     // Portalen lengst fra start blir den låste porten til romskipet. Den andre mister makkeren sin og tas bort.
     bane.things = bane.things.filter((t) => !added.includes(t.type) && !(t.type === 'portal' && t.x === 10));
     const gate = bane.things.find((t) => t.type === 'portal');
-    Object.assign(gate, { locked: true, to: 'romskip', colour: 'gronn' });
+    Object.assign(gate, { locked: true, to: 'bum', colour: 'gronn' });
     bane.things.find((t) => t.type === 'start').turn = 2;
     put('base', 6, 6);
     // En bit i hver sin del av kartet, aldri rett ved plassen til et monster.
@@ -34,7 +34,7 @@ const tools = (bane) => ({
     put('bit', 15, 28);
     put('bit', 20, 22);
     // Hemmelige rom bak vegger med feil tekstur.
-    room(11, 4, 3, 2, 1); room(10, 5, 1, 2, 1); across(10, 7, 1, 2);
+    room(11, 4, 3, 2, 1); room(11, 6, 1, 2, 1); across(11, 8, 1, 2); down(11, 4, 4);
     put('evne', 13, 4); put('lampe', 12, 4, { colour: 'gronn', mode: 'flimrer' }); put('oyne', 11, 5);
     room(24, 29, 3, 2, 4); across(25, 29, 1, 2);
     put('evne', 26, 30); put('lampe', 24, 30, { colour: 'gronn', mode: 'flimrer' });
@@ -48,6 +48,17 @@ const tools = (bane) => ({
     for (const [x, y] of [[4, 14], [10, 11], [13, 14], [20, 9], [26, 7], [27, 3], [11, 17], [13, 20], [19, 21], [24, 22], [7, 22], [3, 24], [11, 24], [6, 28], [16, 29], [25, 12]]) if (bane.floorAt(x, y)) put('take', x, y);
     bane.things.filter((t) => t.type === 'lampe' && t.mode === 'lyser').forEach((t, i) => { if (i % 2) t.mode = 'flimrer'; });
     Object.assign(bane.settings, { darkness: 0.6, fog: 0.33, music: 'morke', surprises: 2 });
+  }
+  if (!bane.things.some((t) => t.type === 'speil')) {
+    // Lobbyen etter tegningen til Martin, lagt på siden så den får plass. Det som er opp på arket, er mot vest her.
+    // Døra ut er til venstre for speilet. Bak speilet er en gang med to fløyer på hver side.
+    room(5, 4, 6, 4, LOBBY); room(0, 6, 5, 1, LOBBY);
+    for (const x of [1, 3]) { room(x, 4, 1, 2, LOBBY); room(x, 7, 1, 2, LOBBY); }
+    across(3, 9, 1); down(5, 4, 4); down(5, 6, 1, 2); across(5, 8, 6); across(5, 8, 1, 0);
+    Object.assign(bane.things.find((t) => t.type === 'base'), { x: 7, y: 6 });
+    Object.assign(bane.things.find((t) => t.type === 'start'), { x: 9, y: 6, turn: 3 });
+    put('speil', 5, 6, { turn: 3 });
+    for (const [x, y, colour] of [[6, 5, 'hvit'], [7, 6, 'varm'], [9, 5, 'varm'], [10, 7, 'hvit'], [0, 6, 'rod'], [2, 6, 'rod'], [3, 8, 'rod'], [1, 8, 'gronn'], [1, 4, 'bla'], [3, 4, 'rod']]) put('lampe', x, y, { colour, mode: 'lyser' });
   }
   save('martins-kart', bane);
 }
@@ -77,11 +88,11 @@ const tools = (bane) => ({
   // Hemmelige rom.
   room(4, 9, 3, 3, SHIP); room(5, 12, 1, 1, SHIP); across(5, 13, 1, 2); put('evne', 5, 9); put('oyne', 5, 10);
   room(25, 26, 3, 3, SHIP); down(25, 27, 1, 2); put('evne', 27, 27); put('oyne', 26, 27);
-  put('start', 4, 15, { turn: 1 });
-  put('portal', 29, 15, { colour: 'gronn', turn: 3, to: 'bum' });
+  put('start', 28, 15, { turn: 3 }); // man kommer fra arenaen, og nødpoden er i den andre enden
+  put('sverddel', 17, 3);
   put('pod', 2, 23);
   for (const [x, y] of [[13, 3], [22, 27], [16, 19]]) put('monster', x, y);
-  for (const [x, y, colour, mode] of [[4, 14, 'gronn', 'lyser'], [6, 17, 'hvit', 'flimrer'], [10, 15, 'gronn', 'flimrer'], [14, 13, 'hvit', 'flimrer'], [19, 18, 'gronn', 'lyser'], [17, 9, 'rod', 'flimrer'],
+  for (const [x, y, colour, mode] of [[4, 14, 'bla', 'lyser'], [6, 17, 'hvit', 'flimrer'], [10, 15, 'gronn', 'flimrer'], [14, 13, 'hvit', 'flimrer'], [19, 18, 'gronn', 'lyser'], [17, 9, 'rod', 'flimrer'],
     [12, 4, 'hvit', 'flimrer'], [17, 3, 'gronn', 'lyser'], [21, 2, 'rod', 'flimrer'], [23, 16, 'gronn', 'flimrer'], [27, 13, 'gronn', 'lyser'], [29, 18, 'hvit', 'flimrer'], [17, 23, 'rod', 'flimrer'],
     [13, 25, 'hvit', 'flimrer'], [16, 28, 'rod', 'flimrer'], [19, 25, 'gronn', 'lyser'], [23, 28, 'rod', 'flimrer'], [7, 26, 'gronn', 'flimrer'], [2, 26, 'bla', 'lyser'], [3, 22, 'hvit', 'flimrer'], [28, 6, 'rod', 'flimrer'],
     [4, 10, 'gronn', 'flimrer'], [26, 28, 'gronn', 'flimrer'], [15, 20, 'hvit', 'odelagt']]) put('lampe', x, y, { colour, mode });
@@ -89,7 +100,12 @@ const tools = (bane) => ({
   for (const [x, y] of [[5, 16], [9, 16], [14, 15], [19, 14], [17, 8], [12, 2], [19, 4], [24, 15], [27, 17], [17, 22], [14, 28], [19, 27], [23, 26], [8, 27], [2, 25]]) put('take', x, y);
   for (const [x, y, sound] of [[17, 4, 'hvisking'], [12, 27, 'banking'], [22, 29, 'piping'], [20, 11, 'metall'], [28, 12, 'summing'], [4, 28, 'summing'], [25, 4, 'knirk'], [16, 17, 'drypp']]) put('lyd', x, y, { sound });
   for (const [x, y] of [[29, 3], [2, 29], [15, 29], [25, 28]]) put('liv', x, y);
-  bane.settings = { darkness: 0.25, fog: 0.26, fogColour: 'gronn', music: 'romskip', surprises: 2 };
+  for (const t of bane.things) if (t.type === 'lampe' && t.colour === 'hvit') t.colour = 'lilla';
+  for (const [x, y] of [[13, 1], [15, 1], [18, 1], [22, 2], [13, 13], [20, 14], [13, 18], [20, 17], [11, 29], [15, 29], [20, 29], [24, 25], [30, 12], [30, 19], [7, 13], [2, 18], [27, 28], [4, 9]]) put('tank', x, y);
+  for (const [x, y] of [[21, 4], [12, 26], [26, 18], [17, 13], [5, 17]]) put('hologram', x, y);
+  for (const [x, y] of [[16, 15], [17, 3], [18, 27], [27, 14]]) put('romvesen', x, y);
+  put('lampe', 16, 15, { colour: 'bla', mode: 'lyser' });
+  bane.settings = { darkness: 0.12, fog: 0.2, fogColour: 'bla', music: 'romskip', surprises: 2, danger: 0.35 };
   save('romskip', bane);
 }
 
@@ -122,7 +138,7 @@ const tools = (bane) => ({
   hill(11, 34, 2.6, 3, 5, { ghost: true });
   hill(38, 34, 2.4, 3, 4.5, { ghost: true });
   put('start', 15, 2, { turn: 2 });
-  put('portal', 3, 5, { colour: 'gronn', turn: 2, to: 'romskip', locked: true });
+  put('portal', 3, 5, { colour: 'gronn', turn: 2, to: 'arena', locked: true });
   put('evne', 5, 17); put('evne', 18, 17);
   for (const [x, y] of [[28, 27], [7, 22]]) put('monster', x, y);
   for (const [x, y, colour, mode] of [[4, 6, 'gronn', 'flimrer'], [11, 11, 'varm', 'flimrer'], [12, 12, 'varm', 'lyser'], [20, 7, 'varm', 'flimrer'], [23, 8, 'rod', 'flimrer'], [27, 13, 'varm', 'flimrer'], [22, 23, 'varm', 'lyser'], [4, 27, 'varm', 'flimrer']]) put('lampe', x, y, { colour, mode });
@@ -132,4 +148,33 @@ const tools = (bane) => ({
   for (const [x, y] of [[29, 29], [1, 29], [29, 1], [10, 13]]) put('liv', x, y);
   bane.settings = { darkness: 0.6, fog: 0.3, fogColour: 'gronn', music: 'bum', surprises: 1 };
   save('bum', bane);
+}
+
+// --- Arenaen: en åttekant av sand, med vann i midten og en gang i hver ende ---
+{
+  const bane = new Bane();
+  bane.name = 'Arenaen';
+  const { room, put } = tools(bane);
+  const middle = 16;
+  for (let y = 0; y < 32; y++) {
+    for (let x = 0; x < 32; x++) {
+      const [a, b] = [Math.abs(x - middle), Math.abs(y - middle)];
+      if (a > 7 || b > 7 || a + b > 10) continue;
+      bane.floor[cellIndex(x, y)] = SAND;
+      if (a + b === 10) bane.corner[cellIndex(x, y)] = y < middle ? (x < middle ? 1 : 2) : x < middle ? 4 : 3;
+      if (a <= 2 && b <= 2 && a + b <= 3) bane.water[cellIndex(x, y)] = 1;
+    }
+  }
+  room(16, 24, 1, 4, SAND); room(15, 28, 3, 3, SAND);   // der man kommer inn
+  room(16, 4, 1, 5, SAND); room(15, 1, 3, 3, SAND);     // porten til romskipet
+  put('start', 16, 29, { turn: 0 });
+  put('portal', 16, 2, { colour: 'gronn', turn: 2, to: 'romskip', locked: true });
+  put('sverd', 16, 16);
+  for (const [x, y] of [[11, 16], [21, 16], [12, 12], [20, 12], [12, 20], [20, 20], [16, 10], [18, 22]]) put('monster', x, y);
+  for (const [x, y] of [[10, 13], [22, 13], [10, 19], [22, 19]]) put('ild', x, y);
+  put('lampe', 16, 29, { colour: 'rod', mode: 'flimrer' }); put('lampe', 16, 2, { colour: 'gronn', mode: 'lyser' });
+  for (const [x, y] of [[16, 26], [13, 10], [19, 21], [16, 6]]) put('take', x, y);
+  for (const [x, y] of [[15, 30], [23, 16], [9, 16], [14, 22]]) put('liv', x, y);
+  bane.settings = { darkness: 0.2, fog: 0.16, fogColour: 'gra', music: 'arena', surprises: 0, danger: 0.7 };
+  save('arena', bane);
 }

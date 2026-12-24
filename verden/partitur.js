@@ -2,7 +2,7 @@
 import { GRASS } from './bane.js';
 import { load, play } from './lyd.js';
 
-const THEMES = { morke: ['morke', 'kor', 'uro'], romskip: ['romskip', 'uro', 'kor'], bum: ['bum', 'morke', 'kor'] };
+const THEMES = { morke: ['morke', 'kor', 'uro'], romskip: ['romskip', 'uro', 'kor'], bum: ['bum', 'morke', 'kor'], arena: ['arena'] };
 const HUNTS = ['jakt', 'jakt2'];
 const SLOW = 0.62;      // så sakte går den glade sangen når sola er nede
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
@@ -55,6 +55,7 @@ export class Score {
       this.fade(only, 0.6, 4);
       return false;
     }
+    for (const name of this.voices.keys()) if (![...this.themes, ...HUNTS, 'sol', 'puls'].includes(name)) this.fade(name, 0, 3);
     // Den glade sangen går saktere og blir surere mens sola synker.
     if (this.bright) {
       this.fade('sol', day > 0.05 ? 0.5 * Math.round(day * 5) / 5 : 0, 3);

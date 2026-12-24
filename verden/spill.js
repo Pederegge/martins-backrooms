@@ -1,6 +1,6 @@
 // Lar deg gå rundt i en bane, både på skjermen og i VR.
 import * as THREE from 'three';
-import { CELL, POOL, loadMap } from './bane.js';
+import { CELL, LOBBY, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
 import { Arms, stopAt, stretch } from './armer.js';
@@ -116,13 +116,16 @@ export class Game {
       this.keys.add(e.code);
       if (e.code === 'KeyL' && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat) this.pressUse?.();
+      if (e.code === 'Space' && !e.repeat) this.pressSwing?.();
       if (e.code === 'KeyG' && !e.repeat) this.pressNext?.();
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
     canvas.addEventListener('click', () => {
-      if (this.running && !this.inVR && document.pointerLockElement !== canvas) this.lock();
+      if (!this.running || this.inVR) return;
+      if (document.pointerLockElement !== canvas) this.lock();
+      else this.pressSwing?.();
     });
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
     document.addEventListener('pointerlockchange', () => this.onLock(document.pointerLockElement === canvas));
@@ -170,8 +173,6 @@ export class Game {
     const { travelling } = this;
     // Spillet går videre i det gamle kartet til det nye er ferdig bygget.
     if (!travelling) this.close();
-    // Med strømkjernen i hånda er det ingen vei tilbake til bum-kartet, så man ikke flykter inn dit igjen.
-    if (travelling && !travelling.target.again && this.quest?.core) for (const t of bane.things) if (t.to === 'bum') t.locked = true;
     const world = await buildWorld(bane, this.renderer);
     if (travelling) {
       if (this.trip !== travelling) {
@@ -183,7 +184,7 @@ export class Game {
     }
     if (!travelling || travelling.target.again) {
       this.opened.clear();
-      this.quest = new Quest(this);
+      this.quest = new Quest(this, Boolean(travelling));
     }
     this.bane = bane;
     this.world = world;
@@ -203,7 +204,7 @@ export class Game {
     this.cold = true;
     this.resize();
     this.last = performance.now();
-    this.renderer.setAnimationLoop(() => this.frame());
+    if (!travelling) this.renderer.setAnimationLoop(() => this.frame());
   }
 
   // Hvor høyt skal gulvet i stua ligge her, så øynene kommer rett over bakken? I dypt vann flyter du med hodet over vannet.
@@ -240,10 +241,12 @@ export class Game {
   }
 
   close() {
-    this.renderer.setAnimationLoop(null);
+    // På vei til et nytt kart går løkka videre. Startes den på nytt i brillene, går spillet dobbelt og mister hendene.
+    if (!this.travelling) this.renderer.setAnimationLoop(null);
     this.running = false;
     this.quest?.finale?.dispose();
     if (this.quest) this.quest.finale = null;
+    this.quest?.leave();
     this.note.visible = false;
     this.endTrip();
     this.keys.clear();
@@ -273,9 +276,11 @@ export class Game {
       this.resize();
       this.onEnd();
     });
+    this.entering = true; // bildene før økten er i gang, ses ikke i brillene
     try {
       await this.open(bane);
     } catch (error) {
+      this.entering = false;
       session.end();
       throw error;
     }
@@ -283,6 +288,7 @@ export class Game {
     this.camera.position.set(0, 0, 0);
     this.placed = false;
     await this.renderer.xr.setSession(session);
+    this.entering = false;
     // Quest 2 holder 72 bilder i sekundet. Da får den mest tid på hvert bilde.
     session.updateTargetFrameRate?.(72).catch(() => {});
   }
@@ -328,8 +334,10 @@ export class Game {
       if (!grip || !ray) continue;
       const p = grip.transform.position;
       const o = ray.transform.orientation;
-      const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(o.x, o.y, o.z, o.w));
-      out[source.handedness === 'left' ? 'L' : 'R'] = { position: new THREE.Vector3(p.x, p.y, p.z), direction };
+      const turn = new THREE.Quaternion(o.x, o.y, o.z, o.w);
+      const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(turn);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);
+      out[source.handedness === 'left' ? 'L' : 'R'] = { position: new THREE.Vector3(p.x, p.y, p.z), direction, up };
     }
     return out;
   }
@@ -351,7 +359,7 @@ export class Game {
       const position = stretch(palm, this.camera.position).applyMatrix4(this.body.matrixWorld);
       if (this.trip?.kind !== 'slutt') stopAt(this.bane, this.head, position); // nødpoden er utenfor kartet
       position.addScaledVector(direction, -PALM);
-      out[side] = { position, direction };
+      out[side] = { position, direction, up: h.up?.clone().transformDirection(this.body.matrixWorld) };
     }
     return out;
   }
@@ -388,6 +396,7 @@ export class Game {
     this.world.update(now / 1000, delta, this.head);
     if (this.cold) this.warm();
     this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low });
+    if (!this.trip) this.quest.lobby?.mirror?.reflect(this);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -461,6 +470,18 @@ export class Game {
     this.onEnd();
   }
 
+  // Introen er over, og du våkner i lobbyen.
+  wake() {
+    this.quest.finale?.dispose();
+    this.quest.finale = null;
+    this.endTrip();
+    this.place(this.bane.start());
+    this.trip = { kind: 'portal', target: null, time: 0.4, moved: true, speed: 0 }; // bare det siste: det blir lyst
+    this.veil.visible = true;
+    this.veil.material.opacity = 1;
+    this.quest.greet();
+  }
+
   // --- Låste portaler og andre kart ---
 
   nameOf(portal) { return `${this.bane.key ?? ''}:${portal.x},${portal.y}`; }
@@ -488,6 +509,7 @@ export class Game {
   async travel(trip) {
     const portal = trip.target;
     this.travelling = trip;
+    this.world.group.visible = false; // det er mørkt likevel, og da går byggingen raskere
     try {
       const next = portal.again && !this.bane.key ? this.bane : await loadMap(portal.to);
       // Fører en portal der tilbake hit, kommer man ut av den. Ellers begynner man på start.
@@ -498,6 +520,7 @@ export class Game {
     } catch (error) {
       if (this.trip !== trip) return;
       console.error(error);
+      this.world.group.visible = true;
       this.place(portal.again ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
     } finally {
       if (this.travelling === trip) this.travelling = null;
@@ -655,6 +678,10 @@ export class Game {
     const slow = Math.min(1, delta * (swimming ? 3.5 : 12));
     if (!this.inVR) {
       this.low += (bottom - this.low) * Math.min(1, delta * (swimming ? 3.5 : 7));
+      // På skjerm dukker du med C og hopper med V. I brillene gjør du det selv.
+      this.hop = this.keys.has('KeyV') && !this.hop ? 0.75 : Math.max(0, (this.hop ?? 0) - delta);
+      const goal = EYES + (this.hop ? 0.5 * Math.sin((this.hop / 0.75) * Math.PI) : this.keys.has('KeyC') ? -0.35 : 0);
+      this.camera.position.y += (goal - this.camera.position.y) * Math.min(1, delta * 14);
       return;
     }
     // Setter eller reiser du deg i stua, finner spillet rolig den nye høyden din.
@@ -703,6 +730,8 @@ export class Game {
         }
       }
       for (const t of this.bane.things) {
+        // Bordet i lobbyen er to meter langt, med en krakk på hver side.
+        if (t.type === 'base' && this.bane.floorAt(t.x, t.y) === LOBBY) push((t.x + 0.5) * CELL - 0.3, (t.y + 0.5) * CELL, (t.x + 0.5) * CELL + 0.3, (t.y + 0.5) * CELL, BODY + 0.75);
         if (t.type === 'ild' && Math.abs(t.x - cx) < 2 && Math.abs(t.y - cz) < 2) {
           push((t.x + 0.5) * CELL, (t.y + 0.5) * CELL, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL, BODY + 0.35);
         }

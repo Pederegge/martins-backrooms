@@ -20,10 +20,14 @@ export const STYLES = [
   { name: 'Romskip', colour: '#3f5a55' },
   { name: 'Gress', colour: '#3d5a2c', special: true }, // ute, uten tak
   { name: 'Hus', colour: '#7a5a48', special: true },   // inne i et hus som står ute
+  { name: 'Arena', colour: '#b0935f', special: true }, // sand og stein, med tribuner rundt
+  { name: 'Lobby', colour: '#7c8688', special: true }, // det trygge rommet der du våkner, med den hemmelige gangen bak speilet
 ];
 export const SHIP = 5;
 export const GRASS = 6;
 export const HOUSE = 7;
+export const SAND = 8;
+export const LOBBY = 9;
 
 export const LAMP_COLOURS = {
   varm: { name: 'Varm', rgb: [1, 0.86, 0.56], css: '#ffe0a0' },
@@ -40,7 +44,7 @@ export const SOUNDS = {
   hvisking: 'Hvisking', knirk: 'Knirk', torden: 'Buldring', pust: 'Pust', summing: 'Summing', vind: 'Vind',
 };
 export const LOOPING = new Set(['pust', 'summing', 'vind']); // disse går hele tiden
-export const MUSIC = { morke: 'Mørke', spilledase: 'Spilledåse', radio: 'Gammel radio', jakt: 'Jakt', romskip: 'Romskip', bum: 'Skjev barnesang', kor: 'Kor' };
+export const MUSIC = { morke: 'Mørke', spilledase: 'Spilledåse', radio: 'Gammel radio', jakt: 'Jakt', romskip: 'Romskip', bum: 'Skjev barnesang', arena: 'Krigstrommer', kor: 'Kor' };
 export const FOG_COLOURS = {
   gul: { name: 'Gul', rgb: [0.62, 0.52, 0.27], css: '#b9a35c' },
   gra: { name: 'Grå', rgb: [0.5, 0.53, 0.55], css: '#9aa0a3' },
@@ -57,10 +61,16 @@ export const THINGS = [
   'liv',    // et ekstra liv. På kartene i spillet er det bare av og til der
   'hus',    // taket og fasaden til et hus på bum-kartet
   'pod',    // nødpoden
+  'sverd',     // sverdet som står i vannet på arenaen
+  'sverddel',  // en del som gjør sverdet sterkere
+  'tank',      // en tank med noe levende i
+  'hologram',
+  'speil',     // speilet i lobbyen, på veggen du ser mot når turn er som for start: over ruta, eller til venstre med 3. Man kan gå gjennom det
+  'romvesen',  // et sted der et kjempestort romvesen lener seg inn
 ];
 
 // Kart en portal kan føre til, og hvor de ligger.
-export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', bum: './rom/bum.json' };
+export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', bum: './rom/bum.json', arena: './rom/arena.json' };
 
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;
@@ -78,7 +88,7 @@ export class Bane {
     this.hills = [];    // bakker ute, i meter: { x, z, h, top, foot, ghost }
     this.fast = null;   // ferdige svar på hva som står hvor, mens man spiller
     this.shield = null; // rutene kraftfeltet beskytter, så lenge det er på
-    this.settings = { darkness: 0.5, fog: 0.25, fogColour: 'gul', music: '', surprises: 1 };
+    this.settings = { darkness: 0.5, fog: 0.25, fogColour: 'gul', music: '', surprises: 1, danger: 0.4 };
   }
 
   floorAt(x, y) {
@@ -114,8 +124,8 @@ export class Bane {
 
   outdoorsAt(x, y) { return this.floorAt(x, y) === GRASS; }
 
-  // Bare husene har tak. Ellers er det mørkt oppover, og romvesenene ser ned.
-  roofAt(x, y) { return this.floorAt(x, y) === HOUSE; }
+  // Bare husene og lobbyen har tak. Ellers er det mørkt oppover, og romvesenene ser ned.
+  roofAt(x, y) { return [HOUSE, LOBBY].includes(this.floorAt(x, y)); }
 
   // Hvor høyt er det til taket her?
   ceilingAt(x, z) {
@@ -136,11 +146,12 @@ export class Bane {
 
   thaw() { this.fast = null; }
 
-  // Rutene i den trygge basen: tre ganger tre rundt bordet.
+  // Rutene i den trygge basen: hele lobbyen, eller tre ganger tre rundt bordet der det ikke er noen lobby.
   baseCells() {
     const base = this.things.find((t) => t.type === 'base');
     const cells = new Set();
-    if (base) for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) if (this.floorAt(base.x + dx, base.y + dy)) cells.add(cellIndex(base.x + dx, base.y + dy));
+    if (base && this.floorAt(base.x, base.y) === LOBBY) this.floor.forEach((style, i) => { if (style === LOBBY) cells.add(i); });
+    else if (base) for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) if (this.floorAt(base.x + dx, base.y + dy)) cells.add(cellIndex(base.x + dx, base.y + dy));
     return cells;
   }
 
@@ -295,7 +306,7 @@ export class Bane {
       if (t.type === 'portal' && t.locked === true) thing.locked = true;       // stengt til gåten er løst
       if (t.type === 'portal' && Object.hasOwn(MAPS, t.to)) thing.to = t.to; // fører til et annet kart
       if (t.type === 'monster' && ['vanlig', 'liten', 'stor'].includes(t.kind)) thing.kind = t.kind;
-      if (t.type === 'start' || t.type === 'portal') thing.turn = [0, 1, 2, 3].includes(t.turn) ? t.turn : 0;
+      if (['start', 'portal', 'speil'].includes(t.type)) thing.turn = [0, 1, 2, 3].includes(t.turn) ? t.turn : 0;
       if (t.type === 'monster' && typeof t.kind === 'string') thing.kind = t.kind.slice(0, 20);
       if (t.type === 'evne' && typeof t.skill === 'string') thing.skill = t.skill.slice(0, 20);
       if (t.type === 'hus') Object.assign(thing, { w: whole(t.w, 1, 8), h: whole(t.h, 1, 8), floors: whole(t.floors, 1, 3), lean: part(t.lean, 0) });
@@ -312,6 +323,7 @@ export class Bane {
       fogColour: pick(s.fogColour, FOG_COLOURS, 'gul'),
       music: pick(s.music, MUSIC, ''),
       surprises: [0, 1, 2].includes(s.surprises) ? s.surprises : 1,
+      danger: part(s.danger, 0.4), // hvor sinte og sultne monstrene er
     };
     return bane;
   }

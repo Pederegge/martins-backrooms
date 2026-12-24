@@ -2,6 +2,7 @@
 import * as rom from '../verden/bane.js';
 import { HuntGame } from './jaktspill.js';
 import { SCARES } from './skremsel.js';
+import { KINDS } from './monster.js';
 
 const LAST_ROOM = 'martins-backrooms.siste'; // rommet som sist ble hentet til verden/
 const $ = (id) => document.getElementById(id);
@@ -31,7 +32,12 @@ $('out').addEventListener('click', leave);
 let shown = 0;
 addEventListener('keydown', (e) => {
   if (!game.running || e.repeat) return;
-  if (e.code === 'KeyJ' && !game.scare) game.startScare(undefined, Object.keys(SCARES)[shown++ % Object.keys(SCARES).length]);
+  if (e.code === 'KeyJ' && !game.scare) {
+    const name = Object.keys(SCARES)[shown++ % Object.keys(SCARES).length];
+    // Noen jumpscarer hører til én figur.
+    const own = name === 'fanget' ? game.giants : game.monsters.find((m) => m.kind === KINDS[SCARES[name].only]);
+    game.startScare(own ?? undefined, name);
+  }
   if (e.code === 'KeyK') game.gainSkill();
 });
 

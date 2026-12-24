@@ -587,6 +587,49 @@ def pod(seconds=26):
     save('pod', out, False, .85)
 
 
+def arena(seconds=32):
+    """Krigstrommer, dype horn og et kor av noe som ikke er mennesker."""
+    n = int(seconds * RATE)
+    out = np.zeros(n)
+    beat = .5
+    for i in range(int(seconds / beat * 2)):
+        step = i % 16
+        hard = {0: 1, 3: .6, 6: .8, 8: 1, 10: .5, 11: .5, 14: .75}.get(step, 0)
+        if (i // 16) % 4 == 3 and step >= 8:
+            hard = .55 + .05 * (step - 8)
+        if not hard:
+            continue
+        s = times(1.1)
+        skin = np.sin(2 * np.pi * (52 * s + 5 * (1 - np.exp(-s * 28)))) * np.exp(-s * 5.5)
+        slap = band(noise(len(s)), 150, 1500)
+        add(out, i * beat / 2 + rng.normal(0, .004), hard * (1.9 * skin + .35 * slap / slap.std() * np.exp(-s * 38)))
+    for bar, root in enumerate([36.7, 36.7, 34.6, 41.2, 36.7, 36.7, 43.7, 34.6]):
+        s = times(4.4)
+        shape = np.clip(s / 1.2, 0, 1) * np.clip((4.4 - s) / 1.4, 0, 1)
+        horn = sum(np.sin(2 * np.pi * root * k * h * s + .5 * h) / h ** 1.2 for k in (1, 1.5, 2) for h in range(1, 8))
+        add(out, bar * 4, .22 * horn * shape)
+        voice = band(noise(len(s)), root * 5.6, root * 6.4, .04)
+        add(out, bar * 4, .3 * voice / voice.std() * shape)
+    save('musikk-arena', room(out, 3.4, .35, 3000), True, .85, 96)
+
+
+def jubel(seconds=5):
+    """Tilskuerne på tribunen. Hundrevis av strupelyder oppå hverandre."""
+    s = times(seconds)
+    out = np.zeros(len(s))
+    for _ in range(70):
+        start, long = rng.uniform(0, 1.6), rng.uniform(1, 3.2)
+        k = times(long)
+        f = rng.uniform(85, 260) * (1 + .18 * np.sin(np.pi * k / long) + .02 * np.sin(2 * np.pi * rng.uniform(5, 11) * k))
+        phase = 2 * np.pi * np.cumsum(f) / RATE
+        voice = sum(np.sin(phase * h) / h ** .8 for h in range(1, 9)) * (1 + .5 * np.sin(2 * np.pi * rng.uniform(18, 34) * k))
+        i = int(start * RATE)
+        piece = (voice * np.sin(np.pi * k / long) ** .7 * rng.uniform(.3, 1))[: len(out) - i]
+        out[i: i + len(piece)] += piece
+    air = band(noise(len(s)), 300, 2500) * np.sin(np.pi * s / seconds)
+    save('jubel', room(band(out, 90, 2200) + 2.5 * air / air.std(), 2.2, .6, 2500), False, .7)
+
+
 def knapp():
     s = times(.35)
     out = np.sin(2 * np.pi * 190 * s) * np.exp(-s * 60) + .5 * np.sin(2 * np.pi * 880 * s) * np.exp(-s * 14) + .3 * np.sin(2 * np.pi * 1320 * s) * np.exp(-s * 18)
@@ -602,8 +645,93 @@ def hyper(seconds=11):
     save('hyper', .5 * whine + 1.6 * boom + .5 * rush / rush.std(), False, .85)
 
 
+def skog(seconds=24):
+    """Natt i skogen: vind i grantoppene, gresshopper og en ugle langt borte."""
+    n = int(seconds * RATE)
+    s = np.arange(n) / RATE
+    wind = band(noise(n), 160, 900)
+    out = .9 * wind / wind.std() * slow(n, 3, .25, 1) * slow(n, 7, .6, 1)
+    for f, rate, gain in [(4100, 22, .16), (4650, 27, .1), (3700, 18, .1)]:
+        chirp = np.clip(np.sin(2 * np.pi * whole(rate, seconds) * s), 0, 1) ** 2 * (np.sin(2 * np.pi * whole(.9 + rate / 90, seconds) * s) > -.2)
+        out += gain * np.sin(2 * np.pi * whole(f, seconds) * s) * chirp
+    for at, f in [(5, 392), (6.1, 392), (6.55, 370), (17, 340), (18.1, 340), (18.55, 322)]:
+        k = times(.42)
+        add(out, at, 1.1 * np.sin(2 * np.pi * f * k + 1.2 * np.sin(2 * np.pi * 5 * k)) * np.sin(np.pi * k / .42) ** 1.5)
+    save('musikk-skog', room(out, 3, .3, 3500), True, .6, 96)
+
+
+def lobby(seconds=51.2):
+    """Sakte og koselig, som i en hotellheis midt på natta. Et par steder er akkorden helt feil."""
+    n = int(seconds * RATE)
+    out = np.zeros(n)
+    beat = .8
+    pitch = lambda note: 440 * 2 ** ((note - 69) / 12)
+    chords = [(38, 65, 69, 72, 76), (43, 65, 69, 71, 76), (36, 64, 67, 71, 74), (45, 61, 67, 70, 76),
+              (38, 65, 69, 72, 76), (43, 65, 68, 71, 76), (36, 64, 67, 71, 74), (42, 60, 64, 66, 70)]
+    tune = {0: [(0, 81), (1.5, 79), (2, 76)], 1: [(.5, 77), (2, 74)], 2: [(0, 76), (2.5, 71), (3, 74)], 3: [(1, 73)],
+            4: [(0, 81), (1.5, 84), (2.5, 83)], 5: [(0, 80), (2, 76)], 6: [(0, 79), (1.5, 76), (2, 74)], 7: [(1, 78), (3, 72)]}
+
+    def bell(note, length, bite):  # et mykt elektrisk piano
+        s = times(length)
+        f = pitch(note)
+        return np.sin(2 * np.pi * f * s + bite * np.exp(-s * 5) * np.sin(2 * np.pi * f * s) + .12 * np.sin(2 * np.pi * f * 14 * s) * np.exp(-s * 22)) * np.exp(-s * 1.5) * np.clip(s / .008, 0, 1) * np.clip((length - s) / .1, 0, 1)
+
+    for bar in range(16):
+        chord = chords[bar % 8]
+        for at in (0, 1.5, 2.5) if bar % 2 else (0, 2.5):
+            for k, note in enumerate(chord[1:]):
+                add(out, (bar * 4 + at) * beat + .014 * k, .2 * bell(note, 2.4, 1.1))
+        for at, up in [(0, 0), (1.5, 7), (2, 0), (3, 12)]:
+            s = times(.9)
+            f = pitch(chord[0] + up)
+            add(out, (bar * 4 + at) * beat, .5 * (np.sin(2 * np.pi * f * s) + .3 * np.sin(4 * np.pi * f * s)) * np.exp(-s * 3.4) * np.clip(s / .01, 0, 1))
+        for k in range(8):
+            s = times(.16)
+            brush = band(noise(len(s)), 3500, 9000) * np.exp(-s * (18 if k % 4 == 2 else 40))
+            add(out, (bar * 4 + k / 2 + (.08 if k % 2 else 0)) * beat, (.05 if k % 4 == 2 else .025) * brush / brush.std() * .5)
+        for at, note in tune[bar % 8] if bar >= 4 else []:
+            add(out, (bar * 4 + at) * beat, .34 * bell(note, 2.6, 1.8))
+    # Båndet er slitt, så tonen siger litt.
+    t = np.arange(n)
+    position = t + 90 * np.sin(2 * np.pi * 34 * t / n) + 420 * np.sin(2 * np.pi * 3 * t / n)
+    base = np.floor(position).astype(int)
+    out = out[base % n] * (1 - position + base) + out[(base + 1) % n] * (position - base)
+    hiss = band(noise(n), 1500, 6000)
+    save('musikk-lobby', room(out + .012 * hiss / hiss.std(), 2.2, .28, 3800), True, .6, 112)
+
+
+def steg():
+    out = once(.6)
+    for at, gain in [(.02, 1), (.13, .6)]:
+        k = times(.22)
+        crunch = band(noise(len(k)), 500, 5200) * np.abs(band(noise(len(k)), 20, 160)) ** .7
+        thud = np.sin(2 * np.pi * 70 * k) * np.exp(-k * 40)
+        add(out, at, gain * (crunch / crunch.std() * np.exp(-k * 17) * .5 + 1.1 * thud))
+    save('steg', out, False, .5)
+
+
+def ufo(seconds=31):
+    """Den kommer nærmere, blir hengende over deg, og løfter."""
+    s = times(seconds)
+    near = np.clip(s / 11, 0, 1) ** 2 * np.clip((seconds - s) / 2.5, 0, 1)
+    wobble = 1 + .035 * np.sin(2 * np.pi * np.cumsum(2.2 + 3 * np.clip((s - 11) / 14, 0, 1)) / RATE)
+    phase = 2 * np.pi * np.cumsum((62 + 40 * np.clip((s - 14) / 15, 0, 1) ** 2) * wobble) / RATE
+    hum = sum(np.sin(phase * h) / h ** 1.1 for h in (1, 2, 3, 4.02, 6.01))
+    air = band(noise(len(s)), 60, 420)
+    song = np.sin(phase * 8 + 3 * np.sin(2 * np.pi * .7 * s)) * np.clip((s - 8) / 6, 0, 1)
+    save('ufo', room(near * (hum + .7 * air / air.std() + .16 * song), 3, .3, 3000), False, .85)
+
+
+def straale():
+    s = times(5)
+    zap = np.sin(2 * np.pi * np.cumsum(180 + 1500 * np.exp(-s * 5)) / RATE) * np.exp(-s * 2.2)
+    boom = np.sin(2 * np.pi * (38 * s + 7 * (1 - np.exp(-s * 9)))) * np.exp(-s * 1.2)
+    glitter = sum(np.sin(2 * np.pi * f * s + 2 * np.sin(2 * np.pi * r * s)) for f, r in [(1244, 3.1), (1661, 2.3), (2217, 4.2)]) * np.clip(s / .5, 0, 1) * np.exp(-s * .9)
+    save('straale', room(.6 * zap + 1.5 * boom + .14 * glitter, 3, .45, 6000), False, .85)
+
+
 ALL = (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
-       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper)
+       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale)
 # Skriv navn etter mappen for å lage bare noen av dem.
 for make in ALL:
     if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:

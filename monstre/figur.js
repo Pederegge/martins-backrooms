@@ -20,11 +20,10 @@ export function loadFigure(path) {
 }
 
 // Rommet har ingen vanlige lamper å lyse på figuren med. Den får i stedet lyset fra seks kanter.
-function litMaterial(from, common, tint) {
+function litMaterial(from, common) {
   // Pupillene lyser litt av seg selv, også i mørket.
   const uniforms = { ...common, uGlow: { value: (from.emissive ?? new THREE.Color(0)).clone().multiplyScalar(from.emissiveIntensity ?? 1) } };
   const m = new THREE.MeshBasicMaterial({ color: from.color, map: from.map, vertexColors: from.vertexColors, side: from.side, alphaTest: from.alphaTest });
-  if (tint) m.color = m.color.clone().multiply(new THREE.Color(...tint));
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -69,7 +68,7 @@ function litMaterial(from, common, tint) {
 
 export class Figure {
   // Med own: true får figuren sin egen kopi, så det kan være flere av samme slag i rommet.
-  constructor(file, light, { own = false, tint = null, wet = 0 } = {}) {
+  constructor(file, light, { own = false, wet = 0 } = {}) {
     this.light = light;
     this.root = own ? clone(file.scene) : file.scene;
     this.root.position.set(0, 0, 0);
@@ -86,7 +85,7 @@ export class Figure {
       this.meshes.push(o);
       o.frustumCulled = false; // boksen rundt figuren følger ikke med når den bøyer seg
       o.userData.original ??= o.material;
-      o.material = litMaterial(o.userData.original, this.uniforms, tint);
+      o.material = litMaterial(o.userData.original, this.uniforms);
     });
     this.mixer = new THREE.AnimationMixer(this.root);
     this.actions = Object.fromEntries(file.animations.map((clip) => [clip.name.normalize('NFC'), this.mixer.clipAction(clip)]));
@@ -110,7 +109,7 @@ export class Figure {
 
   update(delta, eye) {
     this.mixer.update(delta);
-    const p = this.root.position;
+    const p = this.spot ?? this.root.position; // spot er for det som er langt unna sin egen rot
     this.wait -= delta;
     if (this.wait <= 0 || !this.samples) {
       this.wait = LOOK_AGAIN;

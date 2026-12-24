@@ -85,10 +85,27 @@ export const SCARES = {
     strike: 0.35, scream: 'hyl2', before: [[0, 'dunk']], swallow: true,
     path: (t, u) => ({ gap: u < 0 ? 2.4 : mix(mix(2.4, 0.7, smooth(u, 0, 0.35)), -0.35, smooth(u, 0.7, 1.05)), size: mix(1.2, 2.3, smooth(u, 0, 0.9)), hidden: t < 0.12, dim: 0.2 }),
   },
+
+  // Hånden til det kjempestore romvesenet har deg. Det løfter deg opp til ansiktet, og kjenner etter hva du er.
+  fanget: {
+    strike: 1.7, scream: 'uhyre', before: [[0, 'slag'], [0.5, 'pustnær']], swallow: true,
+    path: (t, u) => ({ gap: u < 0 ? mix(7, 2.4, smooth(t, 0.1, 1.6)) : mix(2.4, 0.25, smooth(u, 0.35, 1.05)), up: u < 0 ? mix(-2.5, -0.5, smooth(t, 0.1, 1.5)) : mix(-0.5, 0, smooth(u, 0, 0.6)), dim: 0.35 * smooth(t, 0, 0.4) }),
+  },
+
+  // Bare monster 2: saga starter i mørket, og hodet kommer ned ovenfra på den lange tentakelen, på skakke.
+  sag: {
+    strike: 2.5, scream: 'hyl3', before: [[0.1, 'sag'], [1.0, 'pustnær'], [1.5, 'sag']], only: 'sag',
+    path: (t, u) => ({
+      gap: u < 0 ? mix(2.6, 0.95, smooth(t, 0.7, 2.4)) : bite(u, 0.95), up: u < 0 ? mix(1.1, 0.1, smooth(t, 0.9, 2.4)) : 0.1 * (1 - smooth(u, 0, 0.3)),
+      roll: u < 0 ? 0.10 * Math.sin(t * 1.9) : 0, hidden: t < 0.6, lit: u < 0 ? smooth(t, 0.6, 1.6) : 1, dim: 0.45,
+    }),
+  },
 };
 
-// Aldri den samme to ganger på rad.
-export function pick(last) {
-  const names = Object.keys(SCARES).filter((n) => n !== last && !SCARES[n].swallow);
+// Aldri den samme to ganger på rad. Noen hører til ett bestemt slag, og det bruker sin egen annenhver gang.
+export function pick(last, kind) {
+  const own = Object.keys(SCARES).find((n) => SCARES[n].only && SCARES[n].only === kind);
+  if (own && own !== last && Math.random() < 0.6) return own;
+  const names = Object.keys(SCARES).filter((n) => n !== last && !SCARES[n].swallow && !SCARES[n].only);
   return names[Math.floor(Math.random() * names.length)];
 }
