@@ -16,6 +16,9 @@ import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
+import { memoryCard } from '../monstre/armband.js';
+import { SKILLS } from '../monstre/evner.js';
+import { BAD, DIM, ON, blank, cells, ghost, heart, piece, plasma, write } from './teknikk.js';
 
 const TIME = 300;        // sekunder kraftfeltet holder
 const PIECES = 4;
@@ -29,52 +32,6 @@ const FAR = 58;          // meter fra porten til nødpoden i romskipet
 const GREEN = '#46ff8c';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-
-// Bitene passer sammen til én nøkkel. Alle tegnes rundt midten av den ferdige nøkkelen.
-function keyPiece(i, material) {
-  const g = new THREE.Group();
-  const add = (geometry, x = 0, y = 0, z = 0, turn = 0) => {
-    const m = new THREE.Mesh(geometry, material);
-    m.position.set(x, y, z);
-    m.rotation.z = turn;
-    g.add(m);
-  };
-  if (i === 0) {        // halve ringen, med en krystall
-    add(new THREE.TorusGeometry(0.115, 0.024, 8, 20, Math.PI), 0, 0.16, 0, Math.PI / 2);
-    add(new THREE.OctahedronGeometry(0.045), -0.02, 0.16);
-  } else if (i === 1) { // den andre halvdelen, med pigger
-    add(new THREE.TorusGeometry(0.115, 0.024, 8, 20, Math.PI), 0, 0.16, 0, -Math.PI / 2);
-    for (const a of [-0.9, 0, 0.9]) add(new THREE.ConeGeometry(0.018, 0.07, 6), Math.cos(a) * 0.16, 0.16 + Math.sin(a) * 0.16, 0, a - Math.PI / 2);
-  } else if (i === 2) { // skaftet
-    add(new THREE.CylinderGeometry(0.02, 0.028, 0.2, 7), 0, -0.05);
-    add(new THREE.TorusGeometry(0.034, 0.01, 6, 14), 0, -0.02);
-    g.children[1].rotation.x = Math.PI / 2;
-  } else {              // tennene
-    add(new THREE.CylinderGeometry(0.028, 0.02, 0.13, 7), 0, -0.215);
-    add(new THREE.BoxGeometry(0.09, 0.022, 0.03), 0.045, -0.18);
-    add(new THREE.BoxGeometry(0.06, 0.022, 0.03), 0.035, -0.225);
-    add(new THREE.BoxGeometry(0.1, 0.022, 0.03), 0.05, -0.265);
-  }
-  return g;
-}
-
-// Et minnekort til armbåndet: et skrått hjørne, gullstriper og en lysende merkelapp.
-const outline = (points, depth) => new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
-
-function memoryCard(material) {
-  const g = new THREE.Group();
-  const light = [0.3, 0.36, 0.42];
-  const add = (geometry, m, y, z) => { const mesh = new THREE.Mesh(geometry, m); mesh.position.set(0, y, z); g.add(mesh); };
-  add(outline([[-0.07, -0.09], [0.07, -0.09], [0.07, 0.055], [0.035, 0.09], [-0.07, 0.09]], 0.014), look.prop('#26313a', { light, shine: 1 }), 0, 0);
-  for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.1, 0.075, 0.002), material, -0.03, s * 0.0085);
-  const gold = look.prop('#d9a441', { light, shine: 1, glow: 0.15 });
-  for (let i = 0; i < 4; i++) {
-    const pin = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.036, 0.018), gold);
-    pin.position.set(-0.05 + i * 0.024, 0.056, 0);
-    g.add(pin);
-  }
-  return g;
-}
 
 // En perle i et åpent skjell.
 function pearlShell(material) {
@@ -247,26 +204,24 @@ export class Quest {
     const material = look.prop(colour, { glow: 0.55 });
     const mesh = new THREE.Group();
     if (kind === 'bit') {
-      const piece = keyPiece(id, material);
-      piece.position.y = [-0.16, -0.16, 0.05, 0.22][id];
-      mesh.add(piece);
+      const part = piece('teknikk', `bit-${id}`, { colour: GREEN, glow: 1.1, lit: 0, light: [0.5, 0.56, 0.52] });
+      part.position.y = [-0.16, -0.16, 0.05, 0.22][id]; // alle er tegnet rundt midten av den ferdige nøkkelen
+      mesh.add(part);
       mesh.scale.setScalar(1.5);
     } else if (kind === 'evne') {
-      mesh.add(memoryCard(material));
+      mesh.add(memoryCard(SKILLS[id] ? id : 'fart'));
+      mesh.scale.setScalar(3);
     } else if (kind === 'sverddel' || kind === 'blaster') {
       const part = kind === 'blaster' ? blasterMesh().root : swordPartMesh(this.game.swordPower ?? 0);
       mesh.add(part.root ?? part);
     } else if (kind === 'perle') {
       mesh.add(pearlShell(material));
     } else if (kind === 'liv') {
-      mesh.add(new THREE.Mesh(heartShape(0.11), material));
+      mesh.add(piece('teknikk', 'ampulle', { light: [0.5, 0.52, 0.52] }), new THREE.Mesh(heartShape(0.024), material));
+      mesh.scale.setScalar(2);
     } else {
-      mesh.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.15), material));
-      for (const a of [0, 1, 2]) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.014, 6, 28), material);
-        ring.rotation.set(a, a * 2, 0);
-        mesh.add(ring);
-      }
+      mesh.add(piece('teknikk', 'kjerne', { colour: GREEN, glow: 1.2, lit: 0, light: [0.5, 0.54, 0.52] }), plasma(GREEN, 0.088, 0.25));
+      mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
     const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [1, 0.5, 0.15], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1] }[kind] ?? [0.2, 1, 0.4];
@@ -311,25 +266,17 @@ export class Quest {
       this.lobby = new Lobby(this, position, this.bane);
       this.group.add(this.lobby.group);
     }
-    const metal = look.prop('#8fa39d', { light: [0.4, 0.5, 0.45] });
-    const dark = look.prop('#3c4a46', { light: [0.4, 0.5, 0.45] });
     const table = new THREE.Group();
-    const add = (geometry, material, y) => { const m = new THREE.Mesh(geometry, material); m.position.y = y; table.add(m); };
-    if (!this.lobby) {
-      add(new THREE.CylinderGeometry(0.34, 0.42, 0.08, 6), dark, 0.04);
-      add(new THREE.CylinderGeometry(0.1, 0.2, 0.36, 6), metal, 0.26);
-    }
-    add(new THREE.CylinderGeometry(0.36, 0.22, 0.07, 6), metal, 0.46);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.012, 6, 6), look.prop(GREEN, { glow: 1 }));
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.505;
-    table.add(rim);
+    const light = this.lobby ? [0.46, 0.5, 0.48] : [0.42, 0.52, 0.47];
+    table.add(piece('teknikk', 'stasjon', { light, colour: GREEN, glow: 0.8, lit: 0 }));
+    if (!this.lobby) table.add(piece('teknikk', 'fot', { light }));
     this.slots = [];
     const key = new THREE.Group();
     for (let i = 0; i < PIECES; i++) {
-      const piece = keyPiece(i, look.prop(GREEN, { glow: 0.06, light: [0.03, 0.05, 0.04] }));
-      key.add(piece);
-      this.slots.push(piece);
+      // En bit som mangler, vises bare som et svakt lysbilde.
+      const slot = { real: piece('teknikk', `bit-${i}`, { light, colour: GREEN, glow: 0.9, lit: 0 }), hint: ghost('teknikk', `bit-${i}`) };
+      key.add(slot.real, slot.hint);
+      this.slots.push(slot);
     }
     key.position.y = 0.98;
     key.scale.setScalar(1.25);
@@ -343,9 +290,9 @@ export class Quest {
   }
 
   fillSlots() {
-    this.slots?.forEach((piece, i) => {
-      const on = this.key || this.placed.has(i);
-      piece.traverse((m) => { if (m.material) m.material.uniforms.uGlow.value = on ? 0.9 : 0.06; });
+    this.slots?.forEach(({ real, hint }, i) => {
+      real.visible = this.key || this.placed.has(i);
+      hint.visible = !real.visible;
     });
   }
 
@@ -397,14 +344,15 @@ export class Quest {
 
   makePanel() {
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 176;
+    canvas.width = 512;
+    canvas.height = 352;
     this.pen = canvas.getContext('2d');
     this.screen = new THREE.CanvasTexture(canvas);
     this.screen.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.MeshBasicMaterial({ map: this.screen, transparent: true, depthTest: false, depthWrite: false });
     this.panel = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.0894), material);
     this.panel.renderOrder = 900;
+    this.panel.add(piece('teknikk', 'klokke', { colour: ON, glow: 1, light: [0.42, 0.46, 0.45], fade: 0, renderer: this.game.renderer }));
   }
 
   refresh() {
@@ -414,55 +362,34 @@ export class Quest {
     const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}|${this.chapter?.lines}`;
     if (state === this.shown) return;
     this.shown = state;
-    pen.clearRect(0, 0, 256, 176);
-    pen.fillStyle = 'rgba(4, 18, 12, .82)';
-    pen.beginPath();
-    pen.roundRect(2, 2, 252, 172, 18);
-    pen.fill();
-    pen.strokeStyle = '#2f8f5a';
-    pen.lineWidth = 3;
-    pen.stroke();
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    pen.font = '700 54px ui-rounded, system-ui, sans-serif';
-    pen.fillStyle = this.left > 60 || this.key ? '#7dffb0' : '#ff7a5c';
+    blank(pen, 512, 352);
     if (this.dive) this.dive.draw(pen);
     else if (this.table && !this.key) {
-      pen.fillText(text, 128, 40);
+      const short = this.left <= 60;
+      write(pen, 'FIELD', 28, 50, 30, short ? BAD : DIM, { weight: 700 });
+      write(pen, text, 486, 82, 122, short ? BAD : ON, { align: 'right', weight: 700 });
+      write(pen, 'KEY', 28, 188, 30, DIM, { weight: 700 });
+      // Helt tent er satt på plass. Bare rammen og en stripe er en bit du bærer på.
       for (let i = 0; i < PIECES; i++) {
-        pen.beginPath();
-        pen.moveTo(56 + i * 48, 74);
-        pen.lineTo(74 + i * 48, 93);
-        pen.lineTo(56 + i * 48, 112);
-        pen.lineTo(38 + i * 48, 93);
-        pen.closePath();
-        pen.strokeStyle = '#7dffb0';
-        pen.fillStyle = this.placed.has(i) ? '#7dffb0' : 'rgba(125, 255, 176, .45)';
-        if (this.placed.has(i) || this.carried.has(i)) pen.fill();
-        pen.stroke();
+        const x = 122 + i * 92;
+        const [placed, carried] = [this.placed.has(i), this.carried.has(i)];
+        pen.strokeStyle = placed || carried ? ON : DIM;
+        pen.lineWidth = 4;
+        pen.strokeRect(x, 162, 78, 52);
+        pen.fillStyle = ON;
+        if (placed) pen.fillRect(x + 8, 170, 62, 36);
+        else if (carried) pen.fillRect(x + 8, 194, 62, 12);
       }
     } else {
-      pen.fillStyle = '#7dffb0';
-      pen.font = '700 38px ui-rounded, system-ui, sans-serif';
       const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.core ? ['Find', 'the pod'] : map === 'bum' ? ['Find', 'the core'] : ['Find', 'the gate'];
-      lines.forEach((l, i) => pen.fillText(l, 128, 42 + i * 44));
+      write(pen, lines[0].toUpperCase(), 28, 64, 46, DIM, { weight: 700 });
+      write(pen, lines[1].toUpperCase(), 28, 144, lines[1].length > 9 ? 66 : 78, ON, { weight: 700 });
     }
-    // Ett hjerte for hvert liv. De du har mistet, er tomme.
-    const many = Math.max(LIVES, this.lives);
-    const wide = Math.min(44, 236 / many);
-    for (let i = 0; i < many; i++) {
-      const x = 128 + (i - (many - 1) / 2) * wide;
-      const r = wide * 0.4;
-      pen.beginPath();
-      pen.moveTo(x, 146 + r);
-      pen.bezierCurveTo(x - r * 1.7, 146 - r * 0.1, x - r * 0.8, 146 - r * 1.4, x, 146 - r * 0.45);
-      pen.bezierCurveTo(x + r * 0.8, 146 - r * 1.4, x + r * 1.7, 146 - r * 0.1, x, 146 + r);
-      pen.strokeStyle = pen.fillStyle = '#ff4a5a';
-      pen.globalAlpha = i < this.lives ? 1 : 0.35;
-      if (i < this.lives) pen.fill();
-      pen.stroke();
-      pen.globalAlpha = 1;
-    }
+    // Ett felt for hvert liv. De du har mistet, er mørke.
+    pen.fillStyle = DIM;
+    pen.fillRect(28, 246, 456, 2);
+    heart(pen, 54, 298, 25, '#ff5a4a');
+    cells(pen, 100, 274, 392, 48, Math.max(LIVES, this.lives), this.lives, '#ff5a4a', '#3a1512');
     this.screen.needsUpdate = true;
   }
 
