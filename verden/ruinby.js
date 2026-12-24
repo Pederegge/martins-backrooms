@@ -74,7 +74,7 @@ const OPEN = [
 ];
 const CLOSED = [[16, 78, 26, 84]];
 
-// Bilvrak og store steiner man må rundt eller over.
+// Bilvrak og store steiner man går over.
 const CARS = [[31, 134, 0.4], [36.4, 121, 1.9], [28.2, 90, 2.7], [35.5, 93.5, 0.2], [8, 112, 1.5], [57.6, 63, 1.4], [30, 52, 0.9], [47, 38, 2.2], [15, 37, 0.3], [9.6, 70, 1.2], [34.5, 66, 2.1]];
 const ROCKS = [[24.5, 131.5, 0.9, 1.1], [41, 136, 1.1, 1.3], [5.5, 100, 0.8, 0.9], [10.8, 92, 0.9, 1.1], [58.4, 108, 0.7, 1], [27.6, 60, 0.9, 1.2], [36.7, 46, 0.8, 0.9], [21, 39, 1, 1.3], [53, 40, 1.1, 1.2], [11, 25, 1.2, 1.4], [40, 20, 1, 1.1], [24, 16, 0.8, 0.8], [55, 25, 1.3, 1.6]];
 const POSTS = [[25.2, 136], [40.6, 128.6], [38.6, 84.6], [25.6, 93], [38.7, 97.5], [5, 118], [5, 94], [5, 74], [5, 54], [49.4, 85], [25, 43], [40, 43]];
@@ -96,12 +96,15 @@ const base = bumps(WIDE, LONG, 2, (x, z) => {
 export async function map() {
   const { City } = await import('./ruinkapittel.js');
   const trunks = [
-    ...CARS.flatMap(([x, z, a]) => [-1.15, 0, 1.15].map((s) => ({ x: x + Math.cos(a) * s, z: z - Math.sin(a) * s, r: 0.72, top: base.at(x, z) + 0.95, stand: true }))),
-    ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, top: base.at(x, z) + h, stand: true })),
     ...POSTS.map(([x, z]) => ({ x, z, r: 0.17, top: 9 })),
     ...PILLARS.map(([x, z, top]) => ({ x, z, r: 0.36, top })),
   ];
-  const bane = new Terrain({ name: 'The ruined city', key: 'ruinbyen', wide: WIDE / CELL, long: LONG / CELL, ground: base.at, open: OPEN, closed: CLOSED, pieces: PIECES, start: START, trunks });
+  // Bilvrakene og steinene er ikke i veien. Du går rett over dem.
+  const mounds = [
+    ...CARS.flatMap(([x, z, a]) => [-1.4, 0, 1.4].map((s) => ({ x: x + Math.cos(a) * s, z: z - Math.sin(a) * s, r: 0.7, high: s ? 0.8 : 1.28 }))),
+    ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, high: h })),
+  ];
+  const bane = new Terrain({ name: 'The ruined city', key: 'ruinbyen', wide: WIDE / CELL, long: LONG / CELL, ground: base.at, open: OPEN, closed: CLOSED, pieces: PIECES, start: START, trunks, mounds });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new City(quest);
   bane.gate(true);
