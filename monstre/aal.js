@@ -1,18 +1,18 @@
 // Ålen i vannet. Den svømmer i ring rundt deg, stopper, åpner kjeften og stuper rett fram. Da kan du svømme til siden.
 // Går du inn der det er for trangt for den store, får den ikke tak i deg.
-// Bommer den, snur den og glefser igjen, opptil to ganger på rad.
-// I havet er den 28 meter lang og lyser svakt av seg selv. En dyp puls går fortere jo nærmere den er. I de dype bassengene bor det en liten slektning, som bare biter om du blir for lenge.
+// I havet er den 28 meter lang, nesten svart, og glir rundt deg som et spøkelse. Du ser bleke øyne og noen få, svake lys langs kroppen.
+// En dyp puls går fortere jo nærmere den er. I de dype bassengene bor det en liten slektning, som bare biter om du blir for lenge.
 import * as THREE from 'three';
 import { CELL, SIZE, cellIndex } from '../verden/bane.js';
 import { Figure } from './figur.js';
 import { Voice } from './stemme.js';
 
 export const EELS = {
+  // chosen er hvor lenge før den stuper den har valgt retning, i sekunder. Da rekker du å svømme til siden. dash er hvor lenge stupet varer.
   // turn er hvor fort den svinger, og steer hvor mye den kan rette opp mens den stuper, i radianer i sekundet.
-  hav: { size: 2.15, depth: 4, top: 1.6, wide: 3, swim: 3.2, dive: 8, turn: 1.25, steer: 0.05, keep: 13, first: 30, wait: [9, 14], aim: 1.9, again: 1.4, most: 2, bite: 0.75, far: 60, deep: 6 },
-  basseng: { size: 0.36, depth: 2, top: 0.15, swim: 1.5, dive: 3.6, turn: 2.6, steer: 0.1, keep: 2.6, first: 22, wait: [9, 14], aim: 1.7, again: 1.4, most: 1, bite: 0.42, far: 14, deep: 0 },
+  hav: { size: 2.15, depth: 4, top: 1.6, wide: 3, swim: 2.0, dive: 5, dash: 3.4, chosen: 1.1, turn: 0.75, steer: 0.03, keep: 14, first: 40, wait: [16, 26], aim: 2.8, again: 1.4, most: 1, bite: 0.7, far: 60, deep: 6 },
+  basseng: { size: 0.36, depth: 2, top: 0.15, swim: 1.5, dive: 3.6, turn: 2.6, steer: 0.1, keep: 2.6, first: 22, wait: [9, 14], aim: 1.7, again: 1.4, most: 1, bite: 0.42, far: 14, deep: 0, dash: 2.6, chosen: 0.65 },
 };
-const CHOSEN = 0.65;   // så lenge før den stuper har den valgt retning, i sekunder. Da rekker du å svømme til siden
 const LEAST = 6;       // så mange ruter vann må henge sammen før det bor noe der
 const JOINTS = 16;
 const NECK = 1.30;     // meter fra midten av hodet til halsen
@@ -73,11 +73,11 @@ function lanterns() {
     uniforms: { uTime: { value: 0 }, uOn: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float seed; uniform float uTime; varying float vA; void main() {
       vec4 w = modelViewMatrix * vec4(position, 1.0); float far = length(w.xyz);
-      vA = (0.45 + 0.55 * smoothstep(-0.2, 1.0, sin(uTime * 1.6 - seed * 0.42))) * exp(-far * 0.055) * smoothstep(0.5, 2.0, far);
+      vA = (0.45 + 0.55 * smoothstep(-0.2, 1.0, sin(uTime * 0.6 - seed * 0.42))) * exp(-far * 0.055) * smoothstep(0.5, 2.0, far);
       gl_Position = projectionMatrix * w; gl_PointSize = clamp((150.0 + 70.0 * fract(seed * 0.618)) / max(far, 1.0), 2.0, 40.0); }`,
     fragmentShader: `uniform float uOn; varying float vA; void main() {
       float r = distance(gl_PointCoord, vec2(0.5)) * 2.0; float core = smoothstep(0.35, 0.0, r) + 0.35 * exp(-r * r * 5.0) * smoothstep(1.0, 0.7, r);
-      gl_FragColor = vec4(vec3(0.12, 0.85, 0.78) * core * vA * uOn, 1.0); }`,
+      gl_FragColor = vec4(vec3(0.42, 0.72, 0.82) * core * vA * uOn, 1.0); }`,
   }));
   points.frustumCulled = false;
   return points;
@@ -156,6 +156,8 @@ export class Eel {
     this.at.y = this.level(this.at, -1);
     this.turn = Math.random() * 6;
     this.tilt = 0;
+    this.veer = 0;
+    this.woken = 0;
     this.speed = 0;
     this.gape = 0;
     this.state = 'sover';
@@ -249,7 +251,7 @@ export class Eel {
     const { size } = this.kind;
     this.time += delta;
     // Bølgen gjennom kroppen går fortere jo fortere den svømmer. Den telles opp litt etter litt, så kroppen ikke hopper når farten skifter.
-    this.wave += delta * (2.2 + 0.7 * this.speed);
+    this.wave += delta * (this.big ? 0.8 + 0.4 * this.speed : 2.2 + 0.7 * this.speed);
     const diving = this.state === 'stuper';
     this.sway += ((diving ? 0 : 1) - this.sway) * Math.min(1, delta * 5);
     // I stupet får den komme høyere opp mot flaten. Etterpå synker den rolig ned igjen.
@@ -278,11 +280,13 @@ export class Eel {
     this.figure.spot = this.middle;
     this.middle.copy(this.snout).lerp(at, 0.5);
     const { uTorch, uAura } = this.figure.uniforms;
-    uTorch.value = 1.1;
+    // Øynene og lysene våkner mens den sikter. Det er varselet.
+    this.woken += ((['sikter', 'stuper'].includes(this.state) ? 1 : 0) - this.woken) * Math.min(1, delta * 1.5);
+    uTorch.value = this.big ? 0.3 : 1.1;
     // Flekkene langs siden lyser svakt, i bølger.
-    if (this.big) this.figure.uniforms.uSpots.value = 0.9 + 0.35 * Math.sin(this.time * 1.6) + (this.state === 'sikter' ? 0.8 : 0);
+    if (this.big) this.figure.uniforms.uSpots.value = 0.10 + 0.05 * Math.sin(this.time * 0.7) + 0.35 * this.woken;
     if (this.stun > 0) uAura.value.set(0.02, 0.1, 0.22);
-    else if (this.big) uAura.value.set(0.002, 0.012, 0.014);
+    else if (this.big) uAura.value.set(0.004, 0.010, 0.014).multiplyScalar(0.35 + 0.8 * this.woken);
     else uAura.value.set(0, 0, 0);
     if (this.root.visible) this.figure.update(0, head);
     this.voice.update(at, head, { present: false, chasing: false });
@@ -300,7 +304,7 @@ export class Eel {
       const aim = this.tries > 0 ? choices.again : choices.aim;
       [x, y, z] = [head.x, head.y - surface, head.z];
       // Helt på slutten har den bestemt seg for retningen. Da er det på tide å svømme til siden.
-      [fast, bend, gape] = [0.35, this.clock > aim - CHOSEN ? 0 : choices.turn * 2, smooth(this.clock, 0.1, aim * 0.8)];
+      [fast, bend, gape] = [0.35, this.clock > aim - choices.chosen ? 0 : choices.turn * 2, smooth(this.clock, 0.1, aim * 0.8)];
       if (this.clock > aim) {
         this.go('stuper');
         this.tries++;
@@ -311,7 +315,7 @@ export class Eel {
       [fast, bend, gape] = [choices.dive, choices.steer, 1];
       if (this.gap < choices.bite + 0.15) return true;
       const passed = b.copy(head).sub(this.snout).dot(this.way(a)) < -0.3;
-      if (passed || this.clock > 2.6 || this.blocked) {
+      if (passed || this.clock > choices.dash || this.blocked) {
         // Bom. Kjeften smeller igjen rett ved siden av deg.
         this.shut = 0.45;
         this.voice.once('glefs', this.gap < 6 ? 1 : 0.6, undefined, this.big ? 0.8 : 1.4);
@@ -349,7 +353,10 @@ export class Eel {
       }
       // Glefser i vannet mens den går i ring, så du hører tennene.
       this.chew = (this.chew ?? 4) - delta;
-      if (this.chew < 0.5) gape = 0.8;
+      if (this.big) {
+        // Den store synger for seg selv, langt nede.
+        if (this.chew <= 0) { this.chew = 9 + 7 * Math.random(); this.voice.once('dyp', 0.55, undefined, 0.62 + 0.1 * Math.random()); }
+      } else if (this.chew < 0.5) gape = 0.8;
       if (this.chew <= 0) {
         this.chew = 3 + 4 * Math.random();
         this.shut = 0.3;
@@ -363,7 +370,7 @@ export class Eel {
     if (this.state !== 'stuper' && this.state !== 'sikter') [x, z] = this.steer(x, z);
     this.swim(delta, x, surface + y, z, fast, bend);
     if (this.shut > 0) gape = 0;
-    this.gape += (gape - this.gape) * Math.min(1, delta * (this.shut > 0 ? 30 : 7));
+    this.gape += (gape - this.gape) * Math.min(1, delta * (this.shut > 0 ? 30 : this.big && this.state !== 'stuper' ? 1.6 : 7));
     return false;
   }
 
@@ -372,13 +379,15 @@ export class Eel {
     const flat = Math.hypot(x - at.x, z - at.z);
     if (flat > 0.05) {
       const off = wrap(Math.atan2(x - at.x, z - at.z) - this.turn);
-      this.turn += clamp(off, -bend * delta, bend * delta);
+      // Den store svinger tungt: den tar tid på seg inn i svingen og ut av den.
+      this.veer += (clamp(off * 1.6, -bend, bend) - this.veer) * (this.big ? Math.min(1, delta * 2.2) : 1);
+      this.turn += clamp(this.veer * delta, -Math.max(Math.abs(off), 0.002), Math.max(Math.abs(off), 0.002));
       // Må den svinge mye, går den saktere.
       if (this.state !== 'stuper') fast *= 1 - 0.55 * Math.min(1, Math.abs(off) / 1.5);
     }
     const tilt = clamp(Math.atan2(y - at.y, Math.max(flat, 1)), -0.6, 0.6);
     this.tilt += clamp(tilt - this.tilt, -bend * 0.8 * delta, bend * 0.8 * delta);
-    this.speed += (fast - this.speed) * Math.min(1, delta * (this.state === 'stuper' ? 7 : 2.5));
+    this.speed += (fast - this.speed) * Math.min(1, delta * (this.state === 'stuper' ? (this.big ? 2.2 : 7) : this.big ? 0.9 : 2.5));
     this.way(a);
     const go = this.speed * delta;
     const nx = at.x + a.x * go;
@@ -415,7 +424,7 @@ export class Eel {
     const i = Math.min(track.length - 2, Math.floor(k));
     out.lerpVectors(track[i], track[i + 1], Math.min(1, k - i));
     const s = far / this.kind.size;
-    const swing = 0.32 * this.kind.size * smooth(s, 0, 5) * Math.sin(s * 0.85 - this.wave);
+    const swing = (this.big ? 0.55 : 0.32) * this.kind.size * smooth(s, 0, 5) * Math.sin(s * (this.big ? 0.62 : 0.85) - this.wave);
     // Retningen måles over et lengre stykke, så den ikke rykker der sporet svinger brått.
     const span = Math.max(2, Math.round((0.6 * this.kind.size) / TRACK));
     const lean = k - i;
@@ -442,7 +451,7 @@ export class Eel {
     this.root.rotation.set(0, 0, 0);
     this.way(a);
     // Hodet svinger litt fra side til side når den lurer.
-    const sway = 0.10 * this.sway * Math.sin(this.time * 1.9);
+    const sway = 0.10 * this.sway * Math.sin(this.time * (this.big ? 0.8 : 1.9));
     a.applyAxisAngle(up, sway);
     this.put(bones.Hode, this.at, a);
     this.snout.copy(this.at).addScaledVector(a, SNOUT * size);
@@ -473,7 +482,7 @@ export class Eel {
     }
     position.needsUpdate = true;
     this.glow.material.uniforms.uTime.value = this.time;
-    this.glow.material.uniforms.uOn.value = this.glow.visible ? 1 : 0;
+    this.glow.material.uniforms.uOn.value = this.glow.visible ? 0.30 + 0.5 * this.woken : 0;
   }
 
   jaw(open) {
