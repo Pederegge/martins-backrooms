@@ -51,7 +51,7 @@ export class Hunter {
     this.stun = this.fear = this.chased = this.tired = this.think = 0;
     this.spotted = null;
     this.ring = null;    // stedet det skal vente på tur, som { x, z }
-    this.braced = false; // står stille og løfter armene før det slår
+    this.held = false;   // midt i et angrep. Da styrer angrep.js hvor det er
   }
 
   // Kan monsteret stå i denne ruta? Det går ikke i hull og portaler, eller der det brenner.
@@ -219,6 +219,11 @@ export class Hunter {
       this.speed = 0;
       return false;
     }
+    if (this.held) {
+      this.speed = 0;
+      this.y += (this.depth() - this.y) * Math.min(1, delta * 9);
+      return false;
+    }
     const calm = this.wait > 0;
     this.chased = this.state === 'jager' ? this.chased + delta : Math.max(0, this.chased - delta);
     if (this.fear > 0) {
@@ -260,7 +265,6 @@ export class Hunter {
     this.y += (this.depth() - this.y) * Math.min(1, delta * (this.swimming ? 4 : 9));
     if (this.swimming) wanted *= this.choices.swim;
     else if (this.bane.waterAt(Math.floor(this.x / CELL), Math.floor(this.z / CELL))) wanted *= 0.7;
-    if (this.braced) wanted = 0;
     if (!spot) { wanted = 0; this.goal = this.spotted = null; }
     this.speed += (wanted - this.speed) * Math.min(1, delta * 4);
     if (spot) {
