@@ -38,12 +38,12 @@ export class Lever {
     const iron = new Pile();
     iron.box([0, 0.78, 0], [0.5, 0.34, 0.36], { tint: [0.95, 0.66, 0.3] });
     for (const s of [-1, 1]) iron.box([s * 0.16, 0.98, 0], [0.05, 0.3, 0.3], { tint: [0.6, 0.45, 0.35] });
-    this.group.add(box.mesh(mats.wall), iron.mesh(mats.iron));
+    this.group.add(box.mesh(mats.concrete), iron.mesh(mats.gear));
     this.arm = new THREE.Group();
     this.arm.position.set(0, 0.86, 0);
     const rod = new Pile();
     rod.rod([0, 0, 0], [0, 0.42, 0], 0.03, [0.9, 0.85, 0.8], 8);
-    this.arm.add(rod.mesh(mats.iron));
+    this.arm.add(rod.mesh(mats.gear));
     this.red = look.prop('#ff3018', { glow: 0.7 });
     const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.32, 4, 10).rotateZ(Math.PI / 2).translate(0, 0.44, 0), this.red);
     this.arm.add(grip);
@@ -102,7 +102,7 @@ function partModel(kind, mats) {
   const iron = new Pile();
   for (const s of [-1, 1]) iron.rod([0, s * 0.17, 0], [0, s * 0.2, 0], 0.075, [0.9, 0.85, 0.75], 12);
   iron.rod([0, -0.24, 0], [0, 0.24, 0], 0.02, [1, 0.9, 0.7], 8);
-  root.add(iron.mesh(mats.iron));
+  root.add(iron.mesh(mats.gear));
   if (kind === 'sikring') {
     const shell = look.prop('#e9e2d0', { light: [0.8, 0.76, 0.7], shine: 0.7, glow: 0.12 });
     root.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.33, 14), shell));
@@ -166,7 +166,7 @@ export class Power {
       }
       return { kind, at, full: false };
     });
-    group.add(iron.mesh(mats.iron));
+    group.add(iron.mesh(mats.gear));
     this.hint = look.billboards(this.sockets.map((s) => ({ place: [...s.at.toArray(), 0], size: [0.8, 0.8], tint: [1.5, 0.75, 0.2, 0] })), look.halo());
     this.lamps = this.sockets.map(({ at }) => {
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2a14 }));
@@ -195,7 +195,7 @@ export class Power {
       const mesh = partModel(KINDS[i], mats);
       mesh.position.copy(at).y += 0.82;
       const glow = look.billboards([{ place: [at.x, at.y + 0.82, at.z, 0], size: [1.5, 1.5], tint: [1.3, 0.7, 0.25, 0] }], look.halo());
-      home.add(box.mesh(mats.wall), cabinet.mesh(mats.iron), beam);
+      home.add(box.mesh(mats.concrete), cabinet.mesh(mats.gear), beam);
       group.add(home, mesh, glow);
       return { kind: KINDS[i], place, at, y: at.y, home, mesh, beam, glow, state: 'ligger', held: null };
     });

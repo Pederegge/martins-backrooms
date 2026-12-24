@@ -19,7 +19,7 @@ function pipeModel(mats) {
   pile.rod([0, LONG - 0.06, 0], [0.085, LONG - 0.02, 0], 0.034, [0.9, 0.6, 0.45], 9);
   pile.rod([0.08, LONG - 0.022, 0], [0.13, LONG + 0.004, 0.006], 0.022, RUST, 7);
   const root = new THREE.Group();
-  root.add(pile.mesh(mats.iron));
+  root.add(pile.mesh(mats.gear));
   return { root, length: LONG, update() {} };
 }
 
