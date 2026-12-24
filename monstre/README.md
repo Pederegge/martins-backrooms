@@ -11,6 +11,9 @@
 - `sverd.js` og `klinge.js`: strømsverdet, og hvordan det ser ut for hver oppgradering.
 - `blaster.js`: blasteren minibossen slipper.
 - `aal.js`: ålen i vannet. Størrelse, fart og hvor lenge den venter, står øverst i `EELS`.
+- `titan.js`: den hvite titanen i ruinbyen. Banen sier hvor føttene er, resten bøyes her.
+- `blekksprut.js`: blekksprutmonsteret i stormen. Banen sier hvor kroppen og tuppene på de åtte armene er.
+- `ledd.js`: leddene og huden de to deler.
 - `bamser.js`: bamsene på gresset om dagen.
 - `vindu.js`: romvesenet som slår mot ruta i poden.
 - `skremsel.js`: jumpscarene.
@@ -68,6 +71,9 @@ python3.13 lag_romvesen.py <mappe>/romvesen.blend <mappe>/romvesen-arm.blend
 python3.13 lag_spiller.py <mappe>/spiller.blend
 python3.13 lag_aal.py <mappe>/aal.blend
 python3.13 lag_bamse.py <mappe>/bamse.blend
+python3.13 lag_vakt.py <mappe>/vakt.blend
+python3.13 lag_titan.py <mappe>/titan.blend
+python3.13 lag_blekksprut.py <mappe>/blekksprut.blend
 python3.13 eksporter.py <mappe>/monster.blend ../figurer/monster.glb
 python3.13 eksporter.py <mappe>/spiller.blend ../figurer/spiller.glb
 python3.13 lyder.py ../lyd
@@ -75,7 +81,9 @@ python3.13 lyder.py ../lyd
 
 `liten` kan byttes med `stor`, `kriger`, `kjempe`, `kryper`, `hornet` eller `spytter`. Alle slagene har samme skjelett og bevegelser.
 
-`lag_monster.py`, `lag_monster2.py`, `lag_romvesen.py`, `lag_spiller.py`, `lag_aal.py` og `lag_bamse.py` bygger figurene fra bunnen av. Er en .blend-fil endret for hånd, skal bare `eksporter.py` kjøres, ellers forsvinner endringene.
+`lag_monster.py`, `lag_monster2.py`, `lag_romvesen.py`, `lag_spiller.py`, `lag_aal.py`, `lag_bamse.py`, `lag_vakt.py`, `lag_titan.py` og `lag_blekksprut.py` bygger figurene fra bunnen av. Er en .blend-fil endret for hånd, skal bare `eksporter.py` kjøres, ellers forsvinner endringene.
+
+Titanen og blekkspruten er ti ganger så store i spillet som i Blender, og har ingen ferdige bevegelser. Armene til blekkspruten finnes bare i `blekksprut.js`.
 
 Knokkelen `Munn` på monsteret er stedet øynene dine havner når det biter. `Øyne` på spilleren er øyehøyden.
 

@@ -41,7 +41,7 @@ export async function makeTitan(look = PLAIN) {
   body.traverse((o) => {
     if (!o.isMesh) return;
     o.frustumCulled = false;
-    const { map } = o.material;
+    const map = o.userData.skin ??= o.material.map ?? false; // figuren brukes om igjen når banen åpnes på nytt
     o.material = map ? hide(look, { map, extra: SKIN }) : hide(look, { extra: TEETH, uniforms: { uAwake: awake }, side: THREE.DoubleSide });
     if (!map) o.material.fragmentShader = `uniform float uAwake;\n${o.material.fragmentShader}`;
   });
