@@ -21,11 +21,13 @@ export const STYLES = [
   { name: 'Gress', colour: '#3d5a2c', special: true }, // ute, uten tak
   { name: 'Hus', colour: '#7a5a48', special: true },   // inne i et hus som står ute
   { name: 'Arena', colour: '#b0935f', special: true }, // sand og stein, med tribuner rundt
+  { name: 'Lobby', colour: '#7c8688', special: true }, // det trygge rommet der du våkner, med kontrollrommet bak speilet
 ];
 export const SHIP = 5;
 export const GRASS = 6;
 export const HOUSE = 7;
 export const SAND = 8;
+export const LOBBY = 9;
 
 export const LAMP_COLOURS = {
   varm: { name: 'Varm', rgb: [1, 0.86, 0.56], css: '#ffe0a0' },
@@ -63,6 +65,7 @@ export const THINGS = [
   'sverddel',  // en del som gjør sverdet sterkere
   'tank',      // en tank med noe levende i
   'hologram',
+  'speil',     // speilet i lobbyen. Det henger på veggen over ruta, og man kan gå gjennom det
   'romvesen',  // et sted der et kjempestort romvesen lener seg inn
 ];
 
@@ -121,8 +124,8 @@ export class Bane {
 
   outdoorsAt(x, y) { return this.floorAt(x, y) === GRASS; }
 
-  // Bare husene har tak. Ellers er det mørkt oppover, og romvesenene ser ned.
-  roofAt(x, y) { return this.floorAt(x, y) === HOUSE; }
+  // Bare husene og lobbyen har tak. Ellers er det mørkt oppover, og romvesenene ser ned.
+  roofAt(x, y) { return [HOUSE, LOBBY].includes(this.floorAt(x, y)); }
 
   // Hvor høyt er det til taket her?
   ceilingAt(x, z) {
@@ -143,11 +146,12 @@ export class Bane {
 
   thaw() { this.fast = null; }
 
-  // Rutene i den trygge basen: tre ganger tre rundt bordet.
+  // Rutene i den trygge basen: hele lobbyen, eller tre ganger tre rundt bordet der det ikke er noen lobby.
   baseCells() {
     const base = this.things.find((t) => t.type === 'base');
     const cells = new Set();
-    if (base) for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) if (this.floorAt(base.x + dx, base.y + dy)) cells.add(cellIndex(base.x + dx, base.y + dy));
+    if (base && this.floorAt(base.x, base.y) === LOBBY) this.floor.forEach((style, i) => { if (style === LOBBY) cells.add(i); });
+    else if (base) for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) if (this.floorAt(base.x + dx, base.y + dy)) cells.add(cellIndex(base.x + dx, base.y + dy));
     return cells;
   }
 

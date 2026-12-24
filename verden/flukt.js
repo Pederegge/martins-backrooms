@@ -1,11 +1,12 @@
 // Slutten: du sitter i cockpiten på en nødpode, starter den med fire knapper, flyr ut i galaksen og setter hyperfart mot jorda.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { Buttons } from './knapper.js';
+import { Film } from './film.js';
 
 const COLOURS = ['#ffc23a', '#3aa0ff', '#ff4638', '#3dff86'];
 const [TUNNEL, GALAXY, HYPER, HOME, CREDITS] = [7, 17, 10, 7, 46]; // sekunder i hver del av turen
 const PATIENCE = 45;    // trykker du ikke, gjør poden det selv til slutt
-const REACH = 0.085;    // så nær må hånden være for å trykke
 const TEXT = [
   ['Martins Backrooms', 96], ['', 60],
   ['Idé, kart og monstre', 44], ['Martin', 84], ['', 40],
@@ -18,18 +19,18 @@ const TEXT = [
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 const smooth = THREE.MathUtils.smoothstep;
 const PLAIN = 'varying vec2 vUv; varying vec3 vP; void main() { vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-const shader = (uniforms, fragmentShader, more = {}) => new THREE.ShaderMaterial({ uniforms: { ...look.shared, ...uniforms }, vertexShader: PLAIN, fragmentShader: `uniform sampler2D uNoise; uniform float uTime; varying vec2 vUv; varying vec3 vP;\n${fragmentShader}`, ...more });
-const GLOWING = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+export const shader = (uniforms, fragmentShader, more = {}) => new THREE.ShaderMaterial({ uniforms: { ...look.shared, ...uniforms }, vertexShader: PLAIN, fragmentShader: `uniform sampler2D uNoise; uniform float uTime; varying vec2 vUv; varying vec3 vP;\n${fragmentShader}`, ...more });
+export const GLOWING = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 
 // Løse ting i cockpiten. Tåka på romskipet skal ikke synes her.
-function solid(colour, more) {
+export function solid(colour, more) {
   const m = look.prop(colour, more);
   m.uniforms.uFog = { value: 0 };
   return m;
 }
 
 // kind er 0 for jorda, 1 for en stripete gasskjempe og 2 for en gold måne.
-const planet = (kind = 0) => new THREE.ShaderMaterial({
+export const planet = (kind = 0) => new THREE.ShaderMaterial({
   uniforms: look.shared,
   defines: { KIND: kind },
   vertexShader: `varying vec3 vN, vP, vV;
@@ -58,7 +59,7 @@ const planet = (kind = 0) => new THREE.ShaderMaterial({
 });
 
 // Himmelen: tåker i lilla og turkis, og båndet av fjerne stjerner.
-const nebula = () => shader({ uShow: { value: 0 } }, `uniform float uShow;
+export const nebula = () => shader({ uShow: { value: 0 } }, `uniform float uShow;
   void main() {
     vec3 w = normalize(vP);
     vec3 a = abs(w); a /= a.x + a.y + a.z;
@@ -139,7 +140,7 @@ const rush = () => shader({ uWarp: { value: 0 }, uAlong: { value: 0 } }, `unifor
   }`, { ...GLOWING, side: THREE.BackSide });
 
 // Stjernene er korte streker rundt deg. I hyperfart blir de lange.
-function starfield() {
+export function starfield() {
   const at = [];
   const end = [];
   const tint = [];
@@ -173,16 +174,16 @@ function starfield() {
   return m;
 }
 
-function canvasTexture(w, h) {
+export function canvasTexture(w, h) {
   const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return { pen: canvas.getContext('2d'), map };
 }
 
-export class Finale {
+export class Finale extends Film {
   constructor(game) {
-    this.game = game;
+    super(game, 700); // galaksen er mye lenger unna enn noe annet i spillet
     this.part = 'knapper'; // knapper, tunnel, galakse, hyper, hjem og tekst
     this.time = 0;         // sekunder i denne delen
     this.speed = 0;
@@ -191,30 +192,12 @@ export class Finale {
     this.power = 0.15;     // lyset i cockpiten, opp til 1
     this.order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
     this.done = 0;
-    this.ready = {};       // en hånd må slippe knappen før den kan trykke igjen
-    // Poden bygges rundt hodet ditt der du er, så ingen flyttes. Resten av verden skjules.
-    this.hidden = game.scene.children.filter((c) => c !== game.body && c.visible);
-    for (const c of this.hidden) c.visible = false;
-    this.group = new THREE.Group();
-    this.group.position.copy(game.head);
-    this.group.rotation.y = Math.atan2(-game.forward.x, -game.forward.z);
-    game.scene.add(this.group);
-    // Galaksen er mye lenger unna enn noe annet i spillet.
-    this.far = game.camera.far;
-    this.sight(700);
     this.space();
     this.cockpit();
     this.credits();
     for (const e of game.sound.emitters) game.sound.remove(e);
-    this.click = () => { this.clicked = true; };
-    addEventListener('mousedown', this.click);
     this.draw();
     game.say('Trykk på knappene i den\nrekkefølgen skjermen viser.', 7);
-  }
-
-  sight(far) {
-    this.game.camera.far = far;
-    this.game.camera.updateProjectionMatrix();
   }
 
   space() {
@@ -340,6 +323,7 @@ export class Finale {
       const mesh = add(new THREE.CylinderGeometry(0.052, 0.056, 0.05, 24), m, place.toArray(), [0.3, 0, 0]);
       return { mesh, material: m, place, down: 0 };
     });
+    this.press = new Buttons(this.game, this.buttons);
     // Styrespaken, og snuta på poden foran vinduet.
     add(new THREE.CylinderGeometry(0.014, 0.02, 0.28, 10), dark, [0, -0.68, -0.38], [-0.2, 0, 0]);
     box(0.05, 0.11, 0.05, red, [0, -0.54, -0.41], [-0.2, 0, 0]);
@@ -418,32 +402,6 @@ export class Finale {
     map.needsUpdate = true;
   }
 
-  // Hvilken knapp trykkes nå? Med hånden i brillene. På skjermen med tallene 1 til 4, eller ved å se på knappen og klikke.
-  pressed() {
-    const { game } = this;
-    const near = (p, b) => p.distanceTo(b.mesh.getWorldPosition(new THREE.Vector3()));
-    for (const [side, h] of Object.entries(game.hands())) {
-      const gaps = this.buttons.map((b) => near(h.position, b));
-      const best = gaps.indexOf(Math.min(...gaps));
-      if (gaps[best] > REACH * 1.3) this.ready[side] = true;
-      else if (gaps[best] < REACH && this.ready[side]) { this.ready[side] = false; return best; }
-    }
-    for (let i = 0; i < 4; i++) {
-      const held = game.keys.has(`Digit${i + 1}`);
-      if (held && !this.ready[`key${i}`]) { this.ready[`key${i}`] = true; return i; }
-      if (!held) this.ready[`key${i}`] = false;
-    }
-    const clicked = this.clicked;
-    this.clicked = false;
-    if (clicked && !game.inVR) {
-      const ray = new THREE.Ray(game.head.clone(), game.forward.clone());
-      const gaps = this.buttons.map((b) => ray.distanceToPoint(b.mesh.getWorldPosition(new THREE.Vector3())));
-      const best = gaps.indexOf(Math.min(...gaps));
-      if (gaps[best] < 0.09) return best;
-    }
-    return -1;
-  }
-
   wanted() { return this.part === 'knapper' ? this.order[this.done] : this.wait ? 3 : -1; }
 
   go(part) {
@@ -477,13 +435,12 @@ export class Finale {
     this.time += delta;
     this.clock += delta;
     this.idle = (this.idle ?? 0) + delta;
-    const i = this.pressed();
+    const i = this.press.read();
     const want = this.wanted();
     if (i >= 0) this.push(i);
     else if (want >= 0 && this.idle > PATIENCE) this.push(want);
+    this.press.spring(delta);
     this.buttons.forEach((b, n) => {
-      b.down = Math.max(0, b.down - delta * 3);
-      b.mesh.position.y = b.place.y - 0.022 * Math.min(1, b.down * 1.5);
       // Venter du litt, begynner den riktige knappen å lyse.
       const hint = n === want && (this.idle > 6 || this.wait) ? 0.8 + 0.6 * Math.sin(this.clock * 4) : 0;
       b.material.uniforms.uGlow.value = 0.12 + 0.35 * this.power + hint + b.down;
@@ -566,12 +523,9 @@ export class Finale {
   }
 
   dispose() {
-    removeEventListener('mousedown', this.click);
-    this.sight(this.far);
+    this.press.dispose();
     this.crawlMap.dispose();
     this.screen.map.dispose();
-    this.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
-    this.game.scene.remove(this.group);
-    for (const c of this.hidden) c.visible = true;
+    super.dispose();
   }
 }

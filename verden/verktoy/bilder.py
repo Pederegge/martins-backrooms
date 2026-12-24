@@ -239,6 +239,47 @@ def blocks(name, colour, rows=4, cols=3):
     save(name, rgb * (1 - 0.3 * runs))
 
 
+def plates(name):
+    """Skipsvegg av boltede metallplater, med en gul og svart fareremse."""
+    v = 1 - y / SIZE
+    edge = np.minimum(x % 512, 512 - x % 512)
+    for line in (0.02, 0.4, 0.52):
+        edge = np.minimum(edge, np.abs(v - line) * SIZE)
+    bolts = np.zeros((SIZE, SIZE), np.float32)
+    for cx in range(32, SIZE, 64):
+        for line in (0.05, 0.37, 0.55, 0.97):
+            bolts = np.maximum(bolts, np.clip((9 - np.hypot(x - cx, (v - line) * SIZE)) / 3, 0, 1))
+    height = np.clip(edge / 7, 0, 1) * 2.2 + 1.6 * bolts + 0.25 * noise(5)
+    shade = relief(gaussian_filter(height, 1.4, mode='wrap'), 0.4) * (1 + 0.06 * noise(50) + 0.03 * noise(1.2)) * (1 - 0.55 * np.exp(-(edge / 5) ** 2))
+    rgb = np.array([112, 122, 124], np.float32) * shade[..., None]
+    belt = np.abs(v - 0.46) < 0.032
+    stripe = ((x + v * SIZE) % 128 < 64)[..., None]
+    rgb = np.where(belt[..., None], np.where(stripe, np.array([196, 148, 34], np.float32), np.array([26, 26, 24], np.float32)) * shade[..., None], rgb)
+    worn = np.clip(noise(14) * 0.6 + noise(3) * 0.4 - 0.9, 0, 1)[..., None]
+    runs = gaussian_filter(rng.standard_normal((SIZE, SIZE)), (90, 3), mode='wrap')
+    runs = np.clip(runs / runs.std() - 0.8, 0, 1)[..., None] * 0.5
+    old = np.array([92, 56, 34], np.float32) * shade[..., None]
+    save(name, rgb * (1 - worn) + old * worn - runs * np.array([24, 34, 38], np.float32))
+
+
+def tread(name):
+    """Dørkplater med små rygger på kryss og tvers."""
+    n = 16
+    s = SIZE / n
+    cx, cy = np.floor(x / s), np.floor(y / s)
+    u, w = (x % s) / s - 0.5, (y % s) / s - 0.5
+    lean = np.where((cx + cy) % 2 == 0, 1, -1)
+    a, b = (u + lean * w) * 0.7071, (u - lean * w) * 0.7071
+    ridge = np.clip((1 - (a / 0.4) ** 2 - (b / 0.11) ** 2) * 3, 0, 1)
+    edge = np.minimum(np.minimum(x % 512, 512 - x % 512), np.minimum(y % 1024, 1024 - y % 1024))
+    shade = relief(gaussian_filter(2.4 * ridge + 0.3 * noise(5), 1.3, mode='wrap'), 0.35) * (0.85 + 0.25 * ridge + 0.08 * noise(40)) * (1 - 0.7 * np.exp(-(edge / 4) ** 2))
+    rgb = np.array([82, 88, 90], np.float32) * shade[..., None]
+    grime = np.clip(noise(30) * 0.6 + noise(8) * 0.3 - 0.2, 0, 1)[..., None] * (1 - 0.7 * ridge[..., None])
+    save(name, rgb * (1 - grime * np.array([0.4, 0.52, 0.62], np.float32)))
+
+
+plates('lobby-vegg')
+tread('lobby-gulv')
 sand('sand')
 blocks('stein-vegg', [138, 122, 98])
 alien_wall('romskip-vegg')

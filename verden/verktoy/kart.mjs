@@ -1,6 +1,6 @@
 // Lager romskipet og bum-kartet, og legger oppdraget inn i Martins kart. Kjør: node kart.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
-import { Bane, SHIP, GRASS, HOUSE, SAND, cellIndex, edgeIndex } from '../bane.js';
+import { Bane, SHIP, GRASS, HOUSE, SAND, LOBBY, cellIndex, edgeIndex } from '../bane.js';
 
 const file = (name) => new URL(`../rom/${name}.json`, import.meta.url);
 const save = (name, bane) => {
@@ -48,6 +48,17 @@ const tools = (bane) => ({
     for (const [x, y] of [[4, 14], [10, 11], [13, 14], [20, 9], [26, 7], [27, 3], [11, 17], [13, 20], [19, 21], [24, 22], [7, 22], [3, 24], [11, 24], [6, 28], [16, 29], [25, 12]]) if (bane.floorAt(x, y)) put('take', x, y);
     bane.things.filter((t) => t.type === 'lampe' && t.mode === 'lyser').forEach((t, i) => { if (i % 2) t.mode = 'flimrer'; });
     Object.assign(bane.settings, { darkness: 0.6, fog: 0.33, music: 'morke', surprises: 2 });
+  }
+  if (!bane.things.some((t) => t.type === 'speil')) {
+    // Lobbyen rundt bordet, med kontrollrommet bak speilet. Døra ut er i ruta sør for start.
+    room(4, 3, 5, 5, LOBBY); room(4, 0, 5, 3, LOBBY);
+    across(4, 3, 5); across(6, 3, 1, 2); across(5, 8, 4); across(6, 8, 1, 0);
+    bane.things.find((t) => t.type === 'base').y = 5;
+    Object.assign(bane.things.find((t) => t.type === 'start'), { x: 6, y: 7, turn: 0 });
+    put('speil', 6, 3);
+    put('lampe', 5, 4, { colour: 'varm', mode: 'lyser' }); put('lampe', 7, 6, { colour: 'varm', mode: 'lyser' });
+    put('lampe', 5, 6, { colour: 'hvit', mode: 'lyser' }); put('lampe', 7, 4, { colour: 'hvit', mode: 'lyser' });
+    put('lampe', 6, 1, { colour: 'rod', mode: 'lyser' });
   }
   save('martins-kart', bane);
 }

@@ -645,8 +645,53 @@ def hyper(seconds=11):
     save('hyper', .5 * whine + 1.6 * boom + .5 * rush / rush.std(), False, .85)
 
 
+def skog(seconds=24):
+    """Natt i skogen: vind i grantoppene, gresshopper og en ugle langt borte."""
+    n = int(seconds * RATE)
+    s = np.arange(n) / RATE
+    wind = band(noise(n), 160, 900)
+    out = .9 * wind / wind.std() * slow(n, 3, .25, 1) * slow(n, 7, .6, 1)
+    for f, rate, gain in [(4100, 22, .16), (4650, 27, .1), (3700, 18, .1)]:
+        chirp = np.clip(np.sin(2 * np.pi * whole(rate, seconds) * s), 0, 1) ** 2 * (np.sin(2 * np.pi * whole(.9 + rate / 90, seconds) * s) > -.2)
+        out += gain * np.sin(2 * np.pi * whole(f, seconds) * s) * chirp
+    for at, f in [(5, 392), (6.1, 392), (6.55, 370), (17, 340), (18.1, 340), (18.55, 322)]:
+        k = times(.42)
+        add(out, at, 1.1 * np.sin(2 * np.pi * f * k + 1.2 * np.sin(2 * np.pi * 5 * k)) * np.sin(np.pi * k / .42) ** 1.5)
+    save('musikk-skog', room(out, 3, .3, 3500), True, .6, 96)
+
+
+def steg():
+    out = once(.6)
+    for at, gain in [(.02, 1), (.13, .6)]:
+        k = times(.22)
+        crunch = band(noise(len(k)), 500, 5200) * np.abs(band(noise(len(k)), 20, 160)) ** .7
+        thud = np.sin(2 * np.pi * 70 * k) * np.exp(-k * 40)
+        add(out, at, gain * (crunch / crunch.std() * np.exp(-k * 17) * .5 + 1.1 * thud))
+    save('steg', out, False, .5)
+
+
+def ufo(seconds=31):
+    """Den kommer nærmere, blir hengende over deg, og løfter."""
+    s = times(seconds)
+    near = np.clip(s / 11, 0, 1) ** 2 * np.clip((seconds - s) / 2.5, 0, 1)
+    wobble = 1 + .035 * np.sin(2 * np.pi * np.cumsum(2.2 + 3 * np.clip((s - 11) / 14, 0, 1)) / RATE)
+    phase = 2 * np.pi * np.cumsum((62 + 40 * np.clip((s - 14) / 15, 0, 1) ** 2) * wobble) / RATE
+    hum = sum(np.sin(phase * h) / h ** 1.1 for h in (1, 2, 3, 4.02, 6.01))
+    air = band(noise(len(s)), 60, 420)
+    song = np.sin(phase * 8 + 3 * np.sin(2 * np.pi * .7 * s)) * np.clip((s - 8) / 6, 0, 1)
+    save('ufo', room(near * (hum + .7 * air / air.std() + .16 * song), 3, .3, 3000), False, .85)
+
+
+def straale():
+    s = times(5)
+    zap = np.sin(2 * np.pi * np.cumsum(180 + 1500 * np.exp(-s * 5)) / RATE) * np.exp(-s * 2.2)
+    boom = np.sin(2 * np.pi * (38 * s + 7 * (1 - np.exp(-s * 9)))) * np.exp(-s * 1.2)
+    glitter = sum(np.sin(2 * np.pi * f * s + 2 * np.sin(2 * np.pi * r * s)) for f, r in [(1244, 3.1), (1661, 2.3), (2217, 4.2)]) * np.clip(s / .5, 0, 1) * np.exp(-s * .9)
+    save('straale', room(.6 * zap + 1.5 * boom + .14 * glitter, 3, .45, 6000), False, .85)
+
+
 ALL = (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
-       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel)
+       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, steg, ufo, straale)
 # Skriv navn etter mappen for å lage bare noen av dem.
 for make in ALL:
     if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:

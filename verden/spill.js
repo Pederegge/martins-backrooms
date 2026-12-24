@@ -1,6 +1,6 @@
 // Lar deg gå rundt i en bane, både på skjermen og i VR.
 import * as THREE from 'three';
-import { CELL, POOL, loadMap } from './bane.js';
+import { CELL, LOBBY, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
 import { Arms, stopAt, stretch } from './armer.js';
@@ -184,7 +184,7 @@ export class Game {
     }
     if (!travelling || travelling.target.again) {
       this.opened.clear();
-      this.quest = new Quest(this);
+      this.quest = new Quest(this, Boolean(travelling));
     }
     this.bane = bane;
     this.world = world;
@@ -245,6 +245,7 @@ export class Game {
     this.running = false;
     this.quest?.finale?.dispose();
     if (this.quest) this.quest.finale = null;
+    this.quest?.leave();
     this.note.visible = false;
     this.endTrip();
     this.keys.clear();
@@ -274,9 +275,11 @@ export class Game {
       this.resize();
       this.onEnd();
     });
+    this.entering = true; // bildene før økten er i gang, ses ikke i brillene
     try {
       await this.open(bane);
     } catch (error) {
+      this.entering = false;
       session.end();
       throw error;
     }
@@ -284,6 +287,7 @@ export class Game {
     this.camera.position.set(0, 0, 0);
     this.placed = false;
     await this.renderer.xr.setSession(session);
+    this.entering = false;
     // Quest 2 holder 72 bilder i sekundet. Da får den mest tid på hvert bilde.
     session.updateTargetFrameRate?.(72).catch(() => {});
   }
@@ -391,6 +395,7 @@ export class Game {
     this.world.update(now / 1000, delta, this.head);
     if (this.cold) this.warm();
     this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low });
+    if (!this.trip) this.quest.lobby?.mirror?.reflect(this);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -462,6 +467,18 @@ export class Game {
     }
     this.close();
     this.onEnd();
+  }
+
+  // Introen er over, og du våkner i lobbyen.
+  wake() {
+    this.quest.finale?.dispose();
+    this.quest.finale = null;
+    this.endTrip();
+    this.place(this.bane.start());
+    this.trip = { kind: 'portal', target: null, time: 0.4, moved: true, speed: 0 }; // bare det siste: det blir lyst
+    this.veil.visible = true;
+    this.veil.material.opacity = 1;
+    this.quest.greet();
   }
 
   // --- Låste portaler og andre kart ---
@@ -706,6 +723,8 @@ export class Game {
         }
       }
       for (const t of this.bane.things) {
+        // Bordet i lobbyen er to meter langt.
+        if (t.type === 'base' && this.bane.floorAt(t.x, t.y) === LOBBY) push((t.x + 0.5) * CELL - 0.55, (t.y + 0.5) * CELL, (t.x + 0.5) * CELL + 0.55, (t.y + 0.5) * CELL, BODY + 0.45);
         if (t.type === 'ild' && Math.abs(t.x - cx) < 2 && Math.abs(t.y - cz) < 2) {
           push((t.x + 0.5) * CELL, (t.y + 0.5) * CELL, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL, BODY + 0.35);
         }
