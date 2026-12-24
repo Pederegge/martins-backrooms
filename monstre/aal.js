@@ -614,6 +614,7 @@ export class Eel {
     const { bones } = this.figure;
     if (this.glow) this.glow.visible = false;
     if (this.halo) this.halo.visible = false;
+    this.figure.uniforms.uPale.value = 0.35; // nær deg skal du se tennene
     const wave = this.time + t * 6;
     for (const [name, { at, turn }] of this.rest) {
       bones[name].position.copy(at);
