@@ -69,49 +69,75 @@ def skin(p):
     return out
 
 
-STUBS = {side: [(m * 0.074, 0.02, 0.565), (m * 0.092, -0.085, 0.522), (m * 0.098, -0.150, 0.506)] for side, m in (('L', 1), ('R', -1))}
+# Lårene som er igjen: brede ved hoften, smalere utover, og de peker fram og ut til hver sin side.
+STUBS = {side: [(m * 0.088, 0.015, 0.566), (m * 0.157, -0.130, 0.552), (m * 0.228, -0.280, 0.530)] for side, m in (('L', 1), ('R', -1))}
+WRAPPED = 0.50  # så langt ut på låret begynner bandasjen
 
 
-def stub(p, side):
-    return tube(p, STUBS[side], (0.074, 0.066, 0.056))
+def thigh(p):
+    """Hvor langt ut på låret (0 til 1), avstanden fra midten, og vinkelen rundt det. 0 er rett opp."""
+    left = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)
+    a, b = (np.array(q, np.float32) for q in (STUBS['L'][0], STUBS['L'][2]))
+    size = np.linalg.norm(b - a)
+    way = (b - a) / size
+    t = (left - a) @ way / size
+    off = left - a - t[:, None] * (b - a)
+    side = np.cross(way, (0, 0, 1))
+    side /= np.linalg.norm(side)
+    return t, off @ side, off @ np.cross(side, way)
 
 
 def wrap(p):
-    """Bandasjen: hvor langt ut på stubben (0 til 1), og hvor man er på tvers av hver runde (0 til 1)."""
-    long = np.zeros(len(p), np.float32)
-    turn = np.zeros(len(p), np.float32)
-    for side in 'LR':
-        a, b = (np.array(q) for q in (STUBS[side][0], STUBS[side][2]))
-        way = (b - a) / np.linalg.norm(b - a)
-        t = (p - a) @ way / np.linalg.norm(b - a)
-        around = np.arctan2(p[:, 0] - a[0] - t * (b - a)[0], p[:, 2] - a[2] - t * (b - a)[2]) / (2 * pi)
-        # Rundene ligger litt på skrå og litt ulikt, slik de blir når noen har dårlig tid.
-        lap = (t * 7.5 + around + 0.35 * np.sin(around * 2 * pi + 1) + 0.25 * (noise(p, 14, 2) - 0.5)) % 1
-        mine = (p[:, 0] > 0) == (side == 'L')
-        long, turn = np.where(mine, t, long), np.where(mine, lap, turn)
-    return long, turn
+    """Bandasjen: hvor langt ut man er, og hvor man er på tvers av hver runde (0 til 1)."""
+    t, x, y = thigh(p)
+    around = np.arctan2(x, y) / (2 * pi)
+    # Rundene ligger på skrå og litt ulikt, slik de blir når noen har dårlig tid.
+    lap = (t * 8.0 + around + 0.30 * np.sin(around * 2 * pi + 1) + 0.22 * (noise(p, 12, 2) - 0.5)) % 1
+    # Over den flate enden ligger strimlene på tvers.
+    over = ((0.8 * x + 0.6 * y) / 0.030 + 0.25 * noise(p, 20, 2)) % 1
+    # Én strimmel går på kryss over de andre.
+    cross = np.abs(((t - 0.72) * 2.2 - around * 1.4 + 0.5) % 1.4 - 0.5)
+    return t, np.where(t > 0.985, over, lap), smooth(0.115, 0.095, cross) * (t < 0.985) * smooth(WRAPPED + 0.04, WRAPPED + 0.08, t)
+
+
+LOOSE = [(0.255, -0.225, 0.560), (0.284, -0.232, 0.535), (0.289, -0.243, 0.500), (0.299, -0.236, 0.468), (0.291, -0.250, 0.446)]
+
+
+def loose(p):
+    """Den løse enden: en flat strimmel som henger ned på utsiden av det ene låret."""
+    q = p.copy()
+    path = np.array(LOOSE, np.float32)
+    q[:, 1] = path[0, 1] + (p[:, 1] - path[0, 1]) * 0.30
+    path[:, 1] = path[0, 1] + (path[:, 1] - path[0, 1]) * 0.30
+    return tube(q, path, (0.0050, 0.0050, 0.0048, 0.0046, 0.0044))
 
 
 def stubs_shape(p):
-    d = np.minimum(stub(p, 'L'), stub(p, 'R'))
-    long, turn = wrap(p)
-    on = smooth(0.30, 0.34, long + 0.05 * (noise(p, 30, 2) - 0.5))
-    cloth = 0.004 + 0.0045 * smooth(0.0, 0.85, turn) - 0.004 * smooth(0.9, 1.0, turn) + 0.002 * (noise(p, 160, 2) - 0.5)
-    tufts = 0.014 * (noise(p, (44, 44, 20), 3) - 0.5)
-    d = d - cloth * on + tufts * (1 - on)
-    # En løs ende som henger ned.
-    return np.minimum(d, tube(p, [(0.140, -0.075, 0.540), (0.163, -0.085, 0.500), (0.160, -0.100, 0.462)], (0.006, 0.005, 0.004)))
+    t, x, y = thigh(p)
+    d = np.minimum(*(tube(p, [*STUBS[side], tuple(np.array(STUBS[side][2]) * 2 - np.array(STUBS[side][1]))], (0.074, 0.062, 0.049, 0.036)) for side in 'LR'))
+    # Enden er flat, med en liten avrunding i kanten.
+    d = -join(-d, -(t - 1.0) * 0.335, 0.016)
+    _, turn, cross = wrap(p)
+    on = smooth(WRAPPED - 0.01, WRAPPED + 0.01, t + 0.035 * (noise(p, 30, 2) - 0.5))
+    cloth = 0.004 + 0.0055 * smooth(0.0, 0.80, turn) - 0.0055 * smooth(0.92, 1.0, turn) + 0.0045 * cross + 0.0015 * (noise(p, 160, 2) - 0.5)
+    tufts = 0.012 * (noise(p, (44, 44, 20), 3) - 0.5)
+    return np.minimum(d - cloth * on + tufts * (1 - on), loose(p))
 
 
 def stubs_colour(p, n, open_):
-    long, turn = wrap(p)
-    on = smooth(0.30, 0.33, long + 0.05 * (noise(p, 30, 2) - 0.5))
+    t, turn, cross = wrap(p)
+    hanging = loose(p) < 0.002
+    on = np.maximum(smooth(WRAPPED - 0.01, WRAPPED + 0.005, t + 0.035 * (noise(p, 30, 2) - 0.5)), hanging)
     weave = 0.5 + 0.5 * noise(p, (320, 320, 320), 2)
-    cloth = f.mix(vec(0.52, 0.48, 0.40), vec(0.80, 0.77, 0.69), 0.6 * noise(p, 24, 3) + 0.4 * weave)
-    cloth = f.mix(cloth, vec(0.22, 0.19, 0.15), 0.75 * smooth(0.90, 1.0, turn) + 0.45 * smooth(0.08, 0.0, turn))
-    stain = smooth(0.86, 1.22, long + 0.9 * (noise(p, 17, 3) - 0.5))
-    cloth = f.mix(cloth, f.mix(vec(0.20, 0.035, 0.022), vec(0.34, 0.10, 0.06), noise(p, 50, 2)), 0.62 * stain)
-    c = f.mix(fur(p, *BLUE), cloth, np.maximum(on, (p[:, 0] > 0.15) * 1.0))
+    cloth = f.mix(vec(0.50, 0.46, 0.38), vec(0.78, 0.75, 0.67), 0.55 * noise(p, 24, 3) + 0.45 * weave)
+    # Mørke skygger der én runde slutter og den neste begynner.
+    edge = np.maximum(smooth(0.86, 0.98, turn), smooth(0.10, 0.0, turn)) * (1 - cross) * ~hanging
+    cloth = f.mix(cloth, vec(0.17, 0.145, 0.115), 0.82 * edge)
+    rim = smooth(0.0, 0.35, cross) * smooth(1.0, 0.65, cross)
+    cloth = f.mix(cloth, vec(0.17, 0.145, 0.115), 0.6 * rim)
+    stain = smooth(0.90, 1.25, t + 0.75 * (noise(p, 17, 3) - 0.5)) * ~hanging
+    cloth = f.mix(cloth, f.mix(vec(0.20, 0.045, 0.030), vec(0.34, 0.13, 0.08), noise(p, 50, 2)), 0.50 * stain)
+    c = f.mix(fur(p, *BLUE), cloth, on)
     return c * (open_ ** 0.7 * (0.82 + 0.18 * n[:, 2]))[:, None]
 
 
@@ -495,11 +521,9 @@ def main():
     legs, strands, roots = furry('Bein', legs_shape, legs_colour, (-0.27, -0.26, 0.42), (0.27, 0.10, 0.68), 0.005, 3200, 512, 1100, lambda p: (sole(p) < 0.3) & (p[:, 2] > 0.49))
     f.bind(legs, rig, legs_weights(f.points_of(legs.data)))
     f.bind(strands, rig, legs_weights(roots))
-    points, faces = f.surface(stubs_shape, (-0.20, -0.24, 0.42), (0.20, 0.12, 0.66), 0.0045)
-    stubs = f.make_mesh('Stubber', points, faces, 2600)
-    stubs.data.materials.append(f.material('Bandasje', image=f.picture('Bandasje', f.paint(stubs, 512, stubs_shape, stubs_colour)), rough=0.95))
-    p = f.points_of(stubs.data)
-    f.bind(stubs, rig, {'Lår.L': (p[:, 0] > 0) * 1.0, 'Lår.R': (p[:, 0] <= 0) * 1.0})
+    stubs, strands, roots = furry('Stubber', stubs_shape, stubs_colour, (-0.33, -0.34, 0.42), (0.33, 0.12, 0.66), 0.0042, 4200, 1024, 700, lambda p: thigh(p)[0] < WRAPPED + 0.01)
+    for part, p in ((stubs, f.points_of(stubs.data)), (strands, roots)):
+        f.bind(part, rig, {'Lår.L': (p[:, 0] > 0) * 1.0, 'Lår.R': (p[:, 0] <= 0) * 1.0})
 
     def outside_face(p):
         return (face(p) < 0.3) & (np.hypot((np.abs(p[:, 0]) - 0.189) / 0.058, (p[:, 2] - 1.165) / 0.08) > 1)

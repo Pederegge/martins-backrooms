@@ -1,9 +1,10 @@
 // Sagmonsteret tar beina dine. Du ligger på benken og kan bare se deg rundt, mens romvesenene ser på bak glasset.
-// Selve kuttet vises aldri. Da er det helt svart, og du har bare lydene. Etterpå har du to stubber med bandasje.
+// Selve kuttet vises aldri. Da er det helt svart, og du har bare lydene. Etterpå har du to korte lår med bandasje.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { GLOWING, shader } from './kosmos.js';
 import { Surgery, loadSurgery } from '../monstre/operasjon.js';
+import { thighs } from '../monstre/laar.js';
 
 // Når ting skjer, i sekunder: lampa tennes, monsteret kommer, det blir svart, og lyset kommer tilbake.
 const [LAMP, ENTER, CUT, QUIET, BACK] = [2.6, 4.2, 16.2, 21, 23.2];
@@ -54,7 +55,7 @@ const glass = () => shader({ uOn: { value: 0 }, uNear: { value: 0 }, uEyes: { va
   }`);
 
 // Alt i rommet får lys fra lampa over benken og fra glasset der framme. position er i rommet sitt.
-const lit = (colour, uniforms, { fur = 0, shine = 0.4, wrap = false } = {}) => shader({ ...uniforms, uColour: { value: new THREE.Color(colour) } }, `uniform float uLamp, uBack; uniform vec3 uColour; varying vec3 vN;
+const lit = (colour, uniforms, { fur = 0, shine = 0.4, map = null } = {}) => shader({ ...uniforms, uColour: { value: new THREE.Color(colour) }, ...(map && { uMap: { value: map } }) }, `${map ? 'uniform sampler2D uMap;' : ''} uniform float uLamp, uBack; uniform vec3 uColour; varying vec3 vN;
   void main() {
     vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
     float grain = texture2D(uNoise, vP.xz * ${fur ? 'vec2(9.0, 1.6)' : 'vec2(0.8)'}).r, fine = texture2D(uNoise, (vP.xy + vP.zz) * ${fur ? '7.0' : '2.3'}).g;
@@ -64,10 +65,7 @@ const lit = (colour, uniforms, { fur = 0, shine = 0.4, wrap = false } = {}) => s
     float hit = max(dot(n, l), 0.0);
     vec3 light = vec3(1.0, 0.97, 0.85) * uLamp * cone * (1.5 * hit + ${shine.toFixed(2)} * pow(max(dot(reflect(-l, n), v), 0.0), 18.0)) / (0.5 + d * d * d);
     light += vec3(0.25, 0.9, 0.72) * uBack * (0.03 + 0.2 * max(dot(n, normalize(vec3(0.0, 0.35, -1.0))), 0.0) + ${(shine * 0.3).toFixed(2)} * pow(1.0 - max(dot(n, v), 0.0), 4.0));
-    vec3 c = uColour * (0.45 + 0.8 * grain) * (0.7 + 0.6 * fine) * light;
-    ${wrap ? `float turn = fract(-vP.z * 17.0 + atan(vP.y + 0.5, abs(vP.x) - 0.15) * 0.16);
-    c *= 0.55 + 0.45 * smoothstep(0.0, 0.16, turn);
-    c = mix(c, c * vec3(0.55, 0.12, 0.08), smoothstep(0.42, 0.7, grain) * smoothstep(-0.3, -0.45, vP.z));` : ''}
+    vec3 c = ${map ? 'texture2D(uMap, vUv).rgb * uColour * (0.75 + 0.4 * fine)' : 'uColour * (0.45 + 0.8 * grain) * (0.7 + 0.6 * fine)'} * light;
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`, {
@@ -97,25 +95,6 @@ function footShape(side) {
   parts.push(new THREE.CapsuleGeometry(0.018, 0.07, 3, 8).translate(0, 0.04, 0).rotateZ(side * 0.9).translate(-side * 0.04, 0.07, 0.015));
   return mergeGeometries(parts.map((p) => p.index ? p.toNonIndexed() : p));
 }
-
-// Det som er igjen: to korte lår surret inn i bandasje, tykkere ytterst og med en løs ende.
-function stubShape(side) {
-  const x = side * 0.15;
-  const rows = [[0, 0.115], [0.1, 0.122], [0.17, 0.12], [0.24, 0.118], [0.29, 0.1], [0.325, 0.062], [0.335, 0]];
-  const wrap = new THREE.LatheGeometry(rows.map(([y, r]) => new THREE.Vector2(r, y)), 18);
-  // Hver runde med bandasje ligger litt oppå den forrige.
-  const { position } = wrap.attributes;
-  for (let i = 0; i < position.count; i++) {
-    const [px, y, pz] = [position.getX(i), position.getY(i), position.getZ(i)];
-    const k = 1 + 0.035 * Math.sin(y * 150 + Math.atan2(pz, px) * 2);
-    position.setXYZ(i, px * k, y, pz * k);
-  }
-  wrap.computeVertexNormals();
-  const tail = new THREE.BoxGeometry(0.045, 0.22, 0.006, 1, 5, 1).translate(0, -0.08, 0.12).rotateY(side * 1.1);
-  return mergeGeometries([wrap.toNonIndexed(), tail.toNonIndexed()]).rotateX(-Math.PI / 2).translate(x, -0.5, -0.12);
-}
-
-const bandage = (uniforms) => lit('#b8ad95', uniforms, { shine: 0.1, wrap: true });
 
 export class Operation {
   constructor(game, group) {
@@ -166,11 +145,12 @@ export class Operation {
     }`, { ...GLOWING, side: THREE.DoubleSide }));
     this.stubs = new THREE.Group();
     this.root.add(this.stubs);
-    for (const side of [-1, 1]) {
-      const thigh = new THREE.CylinderGeometry(0.108, 0.122, 0.3, 14).rotateX(-Math.PI / 2).translate(side * 0.145, -0.52, 0.02);
-      add(thigh, fur, this.stubs);
-      add(stubShape(side), bandage(u), this.stubs);
-    }
+    // Det som er igjen: lårene med bandasje, de samme som på kroppen din.
+    thighs(1.5).then(({ geometry, map }) => {
+      if (this.gone) { geometry.dispose(); return; }
+      add(geometry.translate(0, -0.5, 0.1), lit('#ffffff', u, { shine: 0.1, map }), this.stubs);
+      this.game.cold = true; // gjøres klare i skjermkortet før de skal vises
+    }).catch(console.error);
     this.stubs.visible = false;
     loadSurgery().catch(() => {});
     // Bordet med verktøyet hans.
@@ -244,7 +224,7 @@ export class Operation {
     // Tærne spreller når du skjønner hva som skjer.
     const fear = 0.05 + 0.2 * smooth(t, LAMP, ENTER + 2);
     this.feet.forEach((f, i) => { f.rotation.set(-0.35 + fear * Math.sin(t * 6 + i * 2), 0, (i ? -0.1 : 0.1) + fear * Math.sin(t * 4.3 + i)); });
-    // Stubbene rykker litt når du prøver å bevege beina.
+    // Lårene rykker litt når du prøver å bevege beina.
     this.stubs.rotation.x = after ? 0.05 * Math.sin(t * 5) * smooth(t, BACK + 1, BACK + 2) : 0;
   }
 
