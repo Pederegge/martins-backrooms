@@ -48,6 +48,9 @@ function litMaterial(from, common) {
       // Er hodet hugget av, samles alt i det i halsen. Da lukker såret seg selv.
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
+        #ifndef USE_SKINNING
+          vec3 transformedNormal = normalMatrix * normal; // det figuren holder i, har ikke egne knokler
+        #endif
         vec3 wn = inverseTransformDirection(normalize(transformedNormal), viewMatrix);
         vWn = wn;
         vView = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;
@@ -196,6 +199,21 @@ export class Figure {
     this.mixer = new THREE.AnimationMixer(this.root);
     this.actions = Object.fromEntries(file.animations.map((clip) => [clip.name.normalize('NFC'), this.mixer.clipAction(clip)]));
     this.now = null;
+  }
+
+  // Lærer flere bevegelser fra en annen fil med samme skjelett.
+  teach(file) {
+    for (const clip of file.animations) this.actions[clip.name.normalize('NFC')] ??= this.mixer.clipAction(clip);
+  }
+
+  // Gir figuren noe å holde i. mesh sitter alt fast i en knokkel med samme navn i filen den kom fra.
+  carry(mesh) {
+    const own = mesh.clone();
+    own.userData.original = mesh.material;
+    own.material = litMaterial(mesh.material, this.uniforms);
+    own.frustumCulled = false;
+    this.bones[mesh.parent.name].add(own);
+    this.meshes.push(own);
   }
 
   // Går mykt over til en ny bevegelse. speed er tempoet den spilles i.

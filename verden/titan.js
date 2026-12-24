@@ -1,22 +1,29 @@
-// Titanen i ruinbyen. Her bestemmes hvor den går og hvor den tramper. Figuren ligger i monstre/titan.js, og får bare vite hvor føttene skal stå.
+// Titanen i ruinbyen. Den er stengt inne av murene, og leter etter deg med et lys fra øynene.
+// Her bestemmes hvor den går, hva den ser og hvor den tramper. Figuren ligger i monstre/titan.js, og får bare vite hvor føttene skal stå.
 import * as THREE from 'three';
+import { GLANCE } from './lett.js';
 import { air } from './ruinlys.js';
+import { Beam, Glow } from './snik.js';
 
 // Alle tider er i sekunder, og avstander i meter.
 export const TITAN = {
   tall: 26,
   sole: [1.35, 2.3],   // halve bredden og lengden på fotsålen
   stride: 8.5,         // det lengste steget
-  walk: 1.7,           // så lenge varer et vanlig steg
+  walk: [1.7, 1.15],    // så lenge varer et steg når den leter, og når den jager
   follow: 0.6,         // skyggen følger deg så lenge
   locked: 2.3,         // og så lenge står den stille før foten kommer
   slam: 0.3,           // den siste delen av det, når foten faller
-  rest: [3.8, 2.6],    // pusten mellom hvert tramp, til å begynne med og når alle håndtakene er nede
+  rest: [1.9, 1.2],    // pusten mellom hvert tramp, til å begynne med og når strømmen er på
   reach: 14,           // så nær må den være for å trampe
-  lost: 2.5,            // så lenge må du være under tak før den mister deg
-  search: 18,          // og så lenge leter den et annet sted
+  gaze: 6.5,           // så bredt er lyset fra øynene på bakken, i radius
+  sweep: [7.5, 24],    // så fort flytter blikket seg når den leter, og når den jager
+  close: 8,            // er du så nær, merker den deg uten å se rett på deg
+  lost: 3,             // så lenge må du være i dekning før den mister deg
+  search: 11,          // og så lenge leter den rundt der den så deg sist
 };
 
+const [PALE, RED] = [new THREE.Color(1, 0.82, 0.45), new THREE.Color(1, 0.09, 0.03)];
 const smooth = THREE.MathUtils.smoothstep;
 const way = new THREE.Vector3();
 const mix = THREE.MathUtils.lerp;
@@ -60,16 +67,23 @@ function warning() {
 
 export class Titan {
   // onStep(sted, tungt, traff) kalles hver gang en fot treffer bakken.
-  constructor(game, bane, scene, { figure, onStep = () => {} } = {}) {
-    Object.assign(this, { game, bane, figure, onStep });
+  // onSeen(sant eller usant) kalles når den oppdager deg, og når den mister deg.
+  // houses er det som er i veien for blikket: { x0, z0, x1, z1, high }. area er der den kan gå.
+  constructor(game, bane, scene, { figure, houses = [], area, onStep = () => {}, onSeen = () => {} } = {}) {
+    Object.assign(this, { game, bane, figure, houses, area, onStep, onSeen });
     this.shadow = warning();
+    this.pool = new Glow(scene, (x, z) => bane.topAt(x, z), 0.5, { low: -9, lift: 0.16 });
+    this.beams = [-1, 1].map(() => new Beam(scene, 0.075));
+    this.spot = new THREE.Vector3();
     scene.add(figure.root, this.shadow.mesh);
     this.hide();
   }
 
   hide() {
     this.state = 'borte';
-    this.figure.root.visible = this.shadow.mesh.visible = false;
+    this.figure.root.visible = this.shadow.mesh.visible = this.pool.mesh.visible = false;
+    for (const b of this.beams) b.mesh.visible = false;
+    this.level = 0;
   }
 
   // Dukker opp et sted. fierce går fra 0 til 1 og gjør pausene kortere.
@@ -82,17 +96,22 @@ export class Titan {
     this.wait = 1;
     this.roar = 0;
     this.calling = 0;
-    this.under = 0;
-    this.lost = 0;
     this.turn = 'L';
-    this.state = 'går';
+    this.state = 'leter'; // leter, jager
+    this.level = 0;       // hvor nær den er å oppdage deg, eller hvor lenge det er til den mister deg
+    this.away = 0;        // sekunder du har vært i dekning
+    this.warm = 0;        // sekunder den fortsatt leter rundt der den så deg
+    this.last = null;     // der den så deg sist
     this.fierce ??= 0;
-    this.goal = null;
+    this.spot.set(x + Math.sin(heading) * 16, 0, z + Math.cos(heading) * 16);
+    this.aim = null;
     this.stomps = 0;
     this.before = null;
     this.speed = new THREE.Vector3();
     this.figure.root.visible = true;
     this.figure.update(0, { feet: this.feet, heading, look: this.game.head, roar: 0 });
+    this.figure.root.visible = this.pool.mesh.visible = true;
+    for (const b of this.beams) b.mesh.visible = true;
   }
 
   get at() { return { x: (this.feet.L.x + this.feet.R.x) / 2, z: (this.feet.L.z + this.feet.R.z) / 2 }; }
@@ -105,56 +124,143 @@ export class Titan {
     this.game.sound?.from('titanbrol', [this.at.x, 22, this.at.z], { level: 2.6, reach: 26 });
   }
 
-  update(delta, { reach = TITAN.reach, limit = null } = {}) {
+  // Er det fri sikt fra øynene til deg? Hus og tak er i veien.
+  clear(head) {
+    if (this.bane.covered(head.x, head.z)) return false;
+    const from = this.figure.head;
+    return !this.houses.some(({ x0, z0, x1, z1, high }) => {
+      // Den delen av siktlinjen som går gjennom huset, sett ovenfra. Den er lavest nærmest deg.
+      let [a, b] = [0, 1];
+      for (const [p, q, lo, hi] of [[from.x, head.x, x0, x1], [from.z, head.z, z0, z1]]) {
+        const d = q - p;
+        if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) return false; continue; }
+        const [u, v] = [(lo - p) / d, (hi - p) / d];
+        a = Math.max(a, Math.min(u, v));
+        b = Math.min(b, Math.max(u, v));
+      }
+      return a < b && mix(from.y, head.y, b) < high;
+    });
+  }
+
+  // blind er sant når du er usynlig. calm er sant den første tiden, før den begynner å lete etter deg.
+  update(delta, { blind = false, calm = false } = {}) {
     if (this.state === 'borte') return;
-    const { game, bane } = this;
+    const { game } = this;
     const { head } = game;
     // Farten din, litt jevnet ut.
     if (this.before && delta) this.speed.lerp(way.subVectors(head, this.before).divideScalar(delta).clampLength(0, 5), Math.min(1, delta * 5));
     this.before = (this.before ?? new THREE.Vector3()).copy(head);
-    // Er du under tak lenge nok, går den og leter et annet sted.
-    this.under = bane.covered(head.x, head.z) ? this.under + delta : Math.max(0, this.under - delta * 2);
-    if (this.lost > 0) {
-      this.lost -= delta;
-      if (this.lost <= 0 || (!bane.covered(head.x, head.z) && flat(this.at, head) < 24 && this.lost < TITAN.search - 5)) { this.lost = 0; this.goal = null; this.call(); }
-    } else if (this.under > TITAN.lost && !this.stomping) {
-      this.lost = TITAN.search;
-      const a = Math.atan2(this.at.x - head.x, this.at.z - head.z) + (Math.random() - 0.5) * 1.6;
-      this.goal = { x: THREE.MathUtils.clamp(head.x + Math.sin(a) * 34, 6, 58), z: THREE.MathUtils.clamp(head.z + Math.cos(a) * 34, 36, 146) };
-    }
+    this.watch(delta, head, blind || calm || Boolean(game.trip || game.scare), calm);
     this.calling = Math.max(0, this.calling - delta);
     this.roar += ((this.calling > 0 ? 1 : 0) - this.roar) * Math.min(1, delta * 4);
-    const target = this.goal ?? head;
+    const target = this.state === 'jager' ? this.last : this.spot;
     if (this.swing) this.move(delta);
     else {
       this.wait -= delta;
-      if (this.wait <= 0) this.choose(target, reach, limit);
+      if (this.wait <= 0) this.choose(target);
     }
     // Kroppen snur seg sakte mot målet.
     const want = Math.atan2(target.x - this.at.x, target.z - this.at.z);
-    this.heading += Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)) * Math.min(1, delta * 0.9);
-    this.figure.update(delta, { feet: this.feet, heading: this.heading, look: this.goal ? way.set(this.goal.x, 0, this.goal.z).clone() : head, roar: this.roar });
+    this.heading += Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)) * Math.min(1, delta * (this.state === 'jager' ? 1.4 : 0.9));
+    // Er du i dekning mens den er nær, bøyer den seg ned og kikker.
+    this.bend = (this.bend ?? 0) + ((this.away > 0.6 && this.state === 'jager' ? 1 : 0) - (this.bend ?? 0)) * Math.min(1, delta * 2);
+    this.figure.update(delta, { feet: this.feet, heading: this.heading, look: this.spot, roar: this.roar, bend: this.bend });
+    this.shine(delta);
+  }
+
+  // Blikket: det sveiper over bakken, og er du i lyset uten dekning, oppdager den deg.
+  watch(delta, head, off, calm) {
+    const open = !off && this.clear(head);
+    const { spot, state } = this;
+    const hunting = state === 'jager';
+    if (open) this.last = (this.last ?? new THREE.Vector3()).copy(head);
+    if (hunting) this.aim = this.last;
+    else {
+      this.pause = (this.pause ?? 0) - delta;
+      if (!this.aim || (flat(spot, this.aim) < 0.6 && this.pause < 0)) { this.aim = this.look(head, calm); this.pause = flat(spot, this.aim) / TITAN.sweep[0] + 0.7 + 0.8 * Math.random(); }
+    }
+    this.warm = Math.max(0, this.warm - delta);
+    const far = flat(spot, this.aim);
+    if (far > 0.05) {
+      const step = Math.min(1, (TITAN.sweep[hunting ? 1 : 0] * Math.min(1, 0.3 + far * 0.4) * delta) / far);
+      spot.x += (this.aim.x - spot.x) * step;
+      spot.z += (this.aim.z - spot.z) * step;
+    }
+    spot.y = this.bane.topAt(spot.x, spot.z);
+    if (!hunting) {
+      const seen = open && (flat(spot, head) < TITAN.gaze * 0.9 || flat(this.at, head) < TITAN.close);
+      this.seen = seen;
+      this.level = THREE.MathUtils.clamp(this.level + (seen ? 1.1 * GLANCE : -0.5) * delta, 0, 1);
+      if (this.level < 1) return;
+      this.state = 'jager';
+      this.away = 0;
+      this.stomps = 0;
+      this.wait = Math.min(this.wait, 0.3);
+      this.call();
+      this.onSeen(true);
+      return;
+    }
+    this.seen = open;
+    this.away = open ? 0 : this.away + delta;
+    this.level = 1 - this.away / TITAN.lost;
+    if (this.away < TITAN.lost || this.stomping) return;
+    this.state = 'leter';
+    this.level = 0;
+    this.warm = TITAN.search;
+    this.aim = null;
+    this.onSeen(false);
+  }
+
+  // Det neste stedet den ser. Først rundt der du ble borte, og så i gatene i nærheten av deg.
+  look(head, calm) {
+    const { area } = this;
+    const near = this.warm > 0 && this.last ? this.last : head;
+    const [least, most] = this.warm > 0 ? [5, 13] : calm ? [30, 45] : [6, 24];
+    let at = null;
+    for (let i = 0; i < 20; i++) {
+      const [a, r] = [Math.random() * 6.28, mix(least, most, Math.random())];
+      at = { x: THREE.MathUtils.clamp(near.x + Math.sin(a) * r, area.x0, area.x1), z: THREE.MathUtils.clamp(near.z + Math.cos(a) * r, area.z0, area.z1) };
+      if (this.bane.isInside(at.x, at.z) && flat(at, near) >= least * 0.8) break;
+    }
+    return at;
+  }
+
+  // Lyset fra øynene. Gult når den leter, og rødt når den har sett deg.
+  shine(delta) {
+    const { spot, figure, pool, beams } = this;
+    pool.lay(spot.x, spot.z, TITAN.gaze);
+    const red = this.state === 'jager' || this.seen;
+    const to = spot.clone();
+    const side = way.set(Math.cos(this.heading), 0, -Math.sin(this.heading)).multiplyScalar(0.55).clone();
+    const ahead = to.clone().sub(figure.head).normalize();
+    beams.forEach((b, i) => {
+      const from = figure.head.clone().addScaledVector(side, i ? 1 : -1).addScaledVector(ahead, 1.3);
+      b.aim(from, to, TITAN.gaze * 0.8);
+      b.uniforms.uTint.value.lerp(red ? RED : PALE, Math.min(1, delta * 6));
+    });
+    pool.uniforms.uTint.value.lerp(red ? RED : PALE, Math.min(1, delta * 6));
   }
 
   get stomping() { return this.swing?.kind === 'tramp'; }
 
-  choose(target, reach, limit) {
-    const { feet, bane, game } = this;
+  choose(target) {
+    const { feet, bane, game, area } = this;
+    const hunting = this.state === 'jager';
     const side = this.turn;
     const stand = feet[side === 'L' ? 'R' : 'L'];
     const far = flat(stand, target);
-    if (!this.goal && far < reach && !game.trip && !game.scare) {
+    if (hunting && far < TITAN.reach && !game.trip && !game.scare) {
       // Foten som er lengst unna, blir løftet over deg.
       this.stomps++;
-      const ahead = this.fierce > 0.5 && this.stomps % 4 === 0; // etter det andre håndtaket er det noen tramp som kommer der du er på vei, så da må du svinge
-      this.swing = { kind: 'tramp', side, time: 0, from: feet[side].clone(), to: new THREE.Vector3(game.head.x, 0, game.head.z), ahead, way: Math.atan2(game.head.x - stand.x, game.head.z - stand.z) };
+      const ahead = this.away === 0 && this.stomps % (this.fierce > 0.4 ? 2 : 3) === 0; // noen tramp kommer der du er på vei, så da må du svinge
+      this.swing = { kind: 'tramp', side, time: 0, from: feet[side].clone(), to: new THREE.Vector3(target.x, 0, target.z), ahead, way: Math.atan2(target.x - stand.x, target.z - stand.z) };
       this.shadow.mesh.visible = true;
-      this.game.sound?.from('titanloft', [game.head.x, 8, game.head.z], { level: 1.1, reach: 8 });
+      this.game.sound?.from('titanloft', [target.x, 8, target.z], { level: 1.1, reach: 8 });
       return;
     }
-    // Vanlig steg mot målet. Den holder seg litt bak deg, så den ikke går forbi.
-    const long = THREE.MathUtils.clamp(far - (this.goal ? 0 : 6), 0, TITAN.stride);
-    if (long < 1.5) { this.wait = 0.4; if (this.goal && this.lost < 6) this.goal = null; return; }
+    // Vanlig steg mot målet. Den holder litt avstand, så den ikke går forbi.
+    const long = THREE.MathUtils.clamp(far - (hunting ? 6 : 15), 0, TITAN.stride);
+    if (long < 1.5) { this.wait = 0.4; return; }
     const way_ = Math.atan2(target.x - stand.x, target.z - stand.z);
     const s = side === 'L' ? 1.7 : -1.7;
     let to = null;
@@ -163,11 +269,13 @@ export class Titan {
       to ??= new THREE.Vector3(x, 0, z);
       if (bane.isInside(x, z)) { to.set(x, 0, z); break; }
     }
-    if (limit) to.z = Math.max(limit, to.z);
+    // Murene er for høye til at den kommer over.
+    to.x = THREE.MathUtils.clamp(to.x, area.x0, area.x1);
+    to.z = THREE.MathUtils.clamp(to.z, area.z0, area.z1);
     to.y = bane.topAt(to.x, to.z);
     // Den tramper ikke på deg uten å sikte først.
     if (flat(to, game.head) < 4.5) { const a = Math.atan2(to.x - game.head.x, to.z - game.head.z); to.x = game.head.x + Math.sin(a) * 5; to.z = game.head.z + Math.cos(a) * 5; to.y = bane.topAt(to.x, to.z); }
-    this.swing = { kind: 'steg', side, time: 0, from: feet[side].clone(), to, lift: bane.hurdle?.(feet[side], to) ?? 4.2, long: TITAN.walk * (0.85 + 0.15 * Math.random()) };
+    this.swing = { kind: 'steg', side, time: 0, from: feet[side].clone(), to, lift: 4.2, long: TITAN.walk[hunting ? 1 : 0] * (0.85 + 0.15 * Math.random()) };
   }
 
   move(delta) {
@@ -185,8 +293,9 @@ export class Titan {
     const { follow, locked, slam, sole } = TITAN;
     const { shadow } = this;
     if (w.time < follow || !w.set) {
-      w.to.x = game.head.x + (w.ahead ? this.speed.x * locked * 0.95 : 0);
-      w.to.z = game.head.z + (w.ahead ? this.speed.z * locked * 0.95 : 0);
+      // Er du i dekning, sikter den der den så deg sist.
+      w.to.x = this.last.x + (w.ahead ? this.speed.x * locked * 0.95 : 0);
+      w.to.z = this.last.z + (w.ahead ? this.speed.z * locked * 0.95 : 0);
       if (w.time >= follow) w.set = true;
       w.to.y = bane.topAt(w.to.x, w.to.z);
       shadow.lay(w.to, w.way, bane, sole);
@@ -231,6 +340,8 @@ export class Titan {
 
   dispose() {
     this.figure.dispose();
+    this.pool.dispose();
+    for (const b of this.beams) b.dispose();
     this.shadow.mesh.geometry.dispose();
     this.shadow.mesh.material.dispose();
     this.shadow.mesh.removeFromParent();

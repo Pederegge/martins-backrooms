@@ -12,7 +12,7 @@ import { Pile, Puffs, air, cards, falling, grit, gritMany, many, picture, setMoo
 
 export const [WIDE, LONG] = [64, 152];
 export const SHORE = 9;          // z der sjøen begynner
-export const WALL = { z0: 28, z1: 32, high: 13 };
+export const WALL = { z0: 28, z1: 32, high: 42 }; // titanen er 26 meter, og skal ikke komme over
 export const GATE = { x0: 28, x1: 36, high: 9 };
 export const JETTY = { x0: 30, x1: 34, z0: 0, z1: 10, h: 0.55 };
 export const START = { x: 16, y: 73, turn: 0 };
@@ -21,17 +21,30 @@ export const BEACH = { x: 16, y: 12, turn: 0 };
 const roll = (n) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// Alle stedene et håndtak kan stå. Tre av dem brukes hver gang. turn er veien du ser når du står foran det.
-export const LEVERS = [
+// Transformatoren som mangler deler, og bryteren ved porten. Transformatoren står under tak, så der er du trygg mens du reparerer.
+export const STATION = { x: 42, z: 91.2, roof: [39.5, 87.5, 46, 93], high: 2.9 };
+export const SWITCH = { x: 38.6, z: 33.6 };
+// Kablene på bakken: én som viser veien fra start til transformatoren, og én fra den til porten.
+export const CABLES = [
+  [[34, 143], [37.2, 138], [37.4, 126], [37.3, 112], [37.5, 98], [38.6, 91.8], [40.6, 91.4]],
+  [[40.6, 90.9], [38.4, 90.4], [37.3, 86], [37.5, 74], [37.2, 60], [37.5, 46], [38.2, 37], [38.6, 34]],
+];
+// Stedene en del kan ligge. To av dem brukes hver gang.
+export const PARTS = [
   { x: 17, z: 99, h: 0, name: 'inne i ruinen' },
   { x: 53, z: 76, h: 4.4, name: 'på motorveien' },
   { x: 15, z: 66, h: 6.4, name: 'øverst i parkeringshuset' },
   { x: 43, z: 63, h: -2.2, name: 'nede i kanalen' },
-  { x: 7, z: 41, h: 0, name: 'ved muren' },
 ];
 // Der jerrykannen kan ligge på stranden.
 export const CANS = [[9, 21], [52, 22], [46, 13], [16, 13], [57, 15]];
 export const STONES = [[29, 142], [35, 131], [9, 126], [47, 131], [56, 128], [15, 115], [21, 103], [36, 112], [27, 95], [9, 88], [45, 87], [57, 88], [55, 81], [51, 68], [29, 80], [36, 62], [19, 82], [19, 70], [15, 58], [24, 48], [43, 72], [45, 57], [44, 42], [30, 38], [12, 40], [8, 52], [56, 48]];
+
+// Småtak av betong og blikk: x og z midt på. De står tett nok til at du rekker fra det ene til det neste.
+const SHELTERS = [
+  [14, 133.5], [46.5, 134], [29, 127.5], [35.4, 117], [7, 121], [9, 104.5], [28.4, 95.5], [7.2, 86], [29, 82.5], [35.8, 78.5], [7, 74.5], [28.4, 65.5], [9, 61.5],
+  [35.6, 58], [7, 48.5], [29, 46], [19, 35.6], [41.5, 40.5], [54, 50], [55.5, 36.5], [54, 89],
+];
 
 // Ramper og dekk.
 const PIECES = [
@@ -56,6 +69,9 @@ const PIECES = [
   { x0: 42, x1: 46, z0: 44, z1: 54, h0: 0, h1: -2.2, along: 'z', solid: true, dug: true, kind: 'kanal' },
   // Taket over rommet i ruinen. Dit opp kommer du ikke.
   { x0: 14, x1: 24, z0: 96, z1: 124, h0: 3.3, h1: 3.3, along: 'z', kind: 'tak' },
+  // Småtakene du kan løpe mellom når titanen leter.
+  ...SHELTERS.map(([x, z, h = 2.25]) => ({ x0: x - 2, x1: x + 2, z0: z - 1.8, z1: z + 1.8, h0: h, h1: h + 0.25, along: 'x', kind: 'skjul' })),
+  { x0: STATION.roof[0], x1: STATION.roof[2], z0: STATION.roof[1], z1: STATION.roof[3], h0: STATION.high, h1: STATION.high, along: 'z', kind: 'tak' },
   // Brygga, med en landgang opp fra sanden.
   { x0: JETTY.x0, x1: JETTY.x1, z0: JETTY.z1, z1: 14, h0: JETTY.h, h1: -0.1, along: 'z', solid: true, kind: 'brygge' },
   { x0: JETTY.x0, x1: JETTY.x1, z0: JETTY.z0, z1: JETTY.z1, h0: JETTY.h, h1: JETTY.h, along: 'z', solid: true, kind: 'brygge' },
@@ -74,7 +90,7 @@ const OPEN = [
 ];
 const CLOSED = [[16, 78, 26, 84]];
 
-// Bilvrak og store steiner man må rundt eller over.
+// Bilvrak og store steiner man går over.
 const CARS = [[31, 134, 0.4], [36.4, 121, 1.9], [28.2, 90, 2.7], [35.5, 93.5, 0.2], [8, 112, 1.5], [57.6, 63, 1.4], [30, 52, 0.9], [47, 38, 2.2], [15, 37, 0.3], [9.6, 70, 1.2], [34.5, 66, 2.1]];
 const ROCKS = [[24.5, 131.5, 0.9, 1.1], [41, 136, 1.1, 1.3], [5.5, 100, 0.8, 0.9], [10.8, 92, 0.9, 1.1], [58.4, 108, 0.7, 1], [27.6, 60, 0.9, 1.2], [36.7, 46, 0.8, 0.9], [21, 39, 1, 1.3], [53, 40, 1.1, 1.2], [11, 25, 1.2, 1.4], [40, 20, 1, 1.1], [24, 16, 0.8, 0.8], [55, 25, 1.3, 1.6]];
 const POSTS = [[25.2, 136], [40.6, 128.6], [38.6, 84.6], [25.6, 93], [38.7, 97.5], [5, 118], [5, 94], [5, 74], [5, 54], [49.4, 85], [25, 43], [40, 43]];
@@ -84,6 +100,8 @@ const PILLARS = [
   ...[47, 54, 61, 69].flatMap((z) => [[13, z, 2.85], [19, z, 2.85], [25.2, z, 2.85]]),
   ...[63, 70, 77].flatMap((z) => [[12.6, z, 6], [21, z, 6]]),
   ...[100, 108, 116].map((z) => [19, z, 2.9]),
+  ...SHELTERS.flatMap(([x, z, h = 2.25]) => [[-1.8, -1.6], [1.8, -1.6], [-1.8, 1.6], [1.8, 1.6]].filter((_, i) => roll(x + z + i) > 0.22).map(([a, b]) => [x + a, z + b, h, 0.17])),
+  ...[[39.8, 87.8], [45.7, 87.8]].map(([x, z]) => [x, z, STATION.high, 0.17]),
 ];
 
 const base = bumps(WIDE, LONG, 2, (x, z) => {
@@ -96,12 +114,16 @@ const base = bumps(WIDE, LONG, 2, (x, z) => {
 export async function map() {
   const { City } = await import('./ruinkapittel.js');
   const trunks = [
-    ...CARS.flatMap(([x, z, a]) => [-1.15, 0, 1.15].map((s) => ({ x: x + Math.cos(a) * s, z: z - Math.sin(a) * s, r: 0.72, top: base.at(x, z) + 0.95, stand: true }))),
-    ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, top: base.at(x, z) + h, stand: true })),
     ...POSTS.map(([x, z]) => ({ x, z, r: 0.17, top: 9 })),
-    ...PILLARS.map(([x, z, top]) => ({ x, z, r: 0.36, top })),
+    ...PILLARS.map(([x, z, top, r = 0.36]) => ({ x, z, r, top })),
+    ...[-0.8, 0, 0.8].map((s) => ({ x: STATION.x + s, z: STATION.z + 0.5, r: 0.62, top: 2.2 })),
   ];
-  const bane = new Terrain({ name: 'The ruined city', key: 'ruinbyen', wide: WIDE / CELL, long: LONG / CELL, ground: base.at, open: OPEN, closed: CLOSED, pieces: PIECES, start: START, trunks });
+  // Bilvrakene og steinene er ikke i veien. Du går rett over dem.
+  const mounds = [
+    ...CARS.flatMap(([x, z, a]) => [-1.4, 0, 1.4].map((s) => ({ x: x + Math.cos(a) * s, z: z - Math.sin(a) * s, r: 0.7, high: s ? 0.8 : 1.28 }))),
+    ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, high: h })),
+  ];
+  const bane = new Terrain({ name: 'The ruined city', key: 'ruinbyen', wide: WIDE / CELL, long: LONG / CELL, ground: base.at, open: OPEN, closed: CLOSED, pieces: PIECES, start: START, trunks, mounds });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new City(quest);
   bane.gate(true);
@@ -109,13 +131,10 @@ export async function map() {
   return bane;
 }
 
-// Porten er stengt til alle håndtakene er dratt ned.
+// Porten er stengt til strømmen er på og bryteren er dratt ned.
 Terrain.prototype.gate = function gate(shut) {
   for (let x = GATE.x0 / CELL; x < GATE.x1 / CELL; x++) this.shut[shut ? 'add' : 'delete'](`h ${x} ${WALL.z1 / CELL}`);
 };
-
-// Så høyt må titanen løfte foten når den går over muren.
-Terrain.prototype.hurdle = (from, to) => ([LONG + 3, (WALL.z0 + WALL.z1) / 2].some((z) => (from.z - z) * (to.z - z) < 0) ? 15 : 4.2);
 
 // --- Alt du ser ---
 
@@ -196,6 +215,8 @@ const HOUSES = [
   [6, 141, 21, 151, 5], [43, 141, 58, 151, 7],
   [16.4, 78.6, 25.6, 83.6, 4],
 ];
+// Det titanen ikke kan se gjennom. De øverste etasjene er så ødelagte at de ikke teller.
+export const BLOCKS = HOUSES.filter((h) => h[4]).map(([x0, z0, x1, z1, floors, { high = 3.3, low = 0 } = {}]) => ({ x0, z0, x1, z1, high: low + floors * high * 0.7 }));
 // Skyskraperne utenfor muren. De er bare omriss i tåka.
 const FAR = [[-34, 118, 16, 15], [-22, 60, 14, 22], [-48, 84, 20, 12], [84, 110, 18, 19], [78, 66, 13, 27], [104, 84, 22, 14], [92, 30, 14, 11], [-30, 22, 15, 13], [14, 178, 17, 24], [50, 186, 20, 16], [-16, 170, 14, 13], [78, 164, 16, 20], [-70, 40, 24, 18], [118, 130, 22, 20]];
 
@@ -299,7 +320,7 @@ function parkedAndPaved(piles) {
   for (const [n, p] of PIECES.entries()) {
     const { x0, x1, z0, z1, h0, h1, along, solid, kind } = p;
     const pile = piles[chunk((z0 + z1) / 2)][['ras', 'vei'].includes(kind) ? 'ground' : 'wall'];
-    const tint = { vei: [0.6, 0.62, 0.66], ras: [0.95, 0.95, 0.95], plate: [0.72, 0.7, 0.67], kanal: [0.5, 0.5, 0.47], tak: [0.45, 0.43, 0.41], brygge: [0.42, 0.34, 0.27] }[kind];
+    const tint = { vei: [0.6, 0.62, 0.66], ras: [0.95, 0.95, 0.95], plate: [0.72, 0.7, 0.67], kanal: [0.5, 0.5, 0.47], tak: [0.45, 0.43, 0.41], brygge: [0.42, 0.34, 0.27], skjul: [0.62, 0.55, 0.5] }[kind];
     const at = (x, z) => Terrain.heightOf(p, x, z);
     const steps = 2;
     // Oppsiden, delt i ruter så lyset blir ujevnt.
@@ -307,7 +328,7 @@ function parkedAndPaved(piles) {
       const t = (a, b) => tint.map((c) => c * (0.72 + 0.4 * roll(a * 1.3 + b * 2.7 + n)));
       pile.quad([x, at(x, z + 2) + 0.01, z + 2], [x + 2, at(x + 2, z + 2) + 0.01, z + 2], [x + 2, at(x + 2, z) + 0.01, z], [x, at(x, z) + 0.01, z], [t(x, z + 2), t(x + 2, z + 2), t(x + 2, z), t(x, z)], null, ['ras', 'vei'].includes(kind) ? 1 / 6 : 0.25);
     }
-    const thick = solid ? null : 0.45;
+    const thick = solid ? null : kind === 'skjul' ? 0.2 : 0.45;
     const under = (x, z) => (p.dug ? 0.02 + base.at(x, z) : thick ? at(x, z) - thick : Math.min(at(x, z), base.at(x, z)) - 0.4);
     const dark = tint.map((c) => c * 0.62);
     const side = (ax, az, bx, bz) => {
@@ -326,56 +347,62 @@ function parkedAndPaved(piles) {
       }
     }
     // Knuste kanter.
-    if (kind !== 'kanal' && kind !== 'brygge' && kind !== 'ras') for (let i = 0; i < 7; i++) {
+    if (!['kanal', 'brygge', 'ras'].includes(kind)) for (let i = 0; i < 7; i++) {
       const u = roll(n * 7 + i);
       const [x, z] = i % 2 ? [x0 + (x1 - x0) * u, i % 4 > 1 ? z0 : z1] : [i % 4 ? x0 : x1, z0 + (z1 - z0) * u];
       pile.box([x, at(x, z) - 0.25, z], [0.9 + u, 0.42, 0.9 + roll(i + n)], { tint: dark, skew: 0.8, seed: n + i, turn: new THREE.Matrix4().makeRotationY(u * 3) });
     }
   }
-  for (const [n, [x, z, top]] of PILLARS.entries()) {
+  for (const [n, [x, z, top, r = 0.36]] of PILLARS.entries()) {
     const low = PIECES.some((p) => p.kind === 'plate' && top > 5) ? 0 : base.at(x, z) - 0.3;
-    piles[chunk(z)].wall.box([x, (top + low) / 2, z], [0.62, top - low + 0.1, 0.62], { tint: [0.6, 0.58, 0.55], under: false, skew: 0.08, seed: n });
+    piles[chunk(z)].wall.box([x, (top + low) / 2, z], [r * 1.72, top - low + 0.1, r * 1.72], { tint: [0.6, 0.58, 0.55], under: false, skew: 0.08, seed: n });
   }
 }
 
-// Muren rundt hele byen, med støtter og armeringsjern på toppen.
+// Muren rundt hele byen. Den er mye høyere enn titanen, med ribber, bånd og en gang på toppen.
 function theWall(pile, iron) {
   const { z0, z1, high } = WALL;
-  const run = (ax, az, bx, bz, h) => {
+  const mid = (z0 + z1) / 2;
+  const run = (ax, az, bx, bz, from = 0) => {
     const long = Math.hypot(bx - ax, bz - az);
-    const n = Math.round(long / 6);
+    const n = Math.max(1, Math.round(long / 8));
     const across = Math.abs(bx - ax) > Math.abs(bz - az);
+    const box = (x, y, z, l, h, deep, tone, skew, seed) => pile.box([x, y, z], across ? [l, h, deep] : [deep, h, l], { tint: [tone, tone * 0.97, tone * 0.92], under: y > 10, skew, seed });
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n;
       const [x, z] = [ax + (bx - ax) * t, az + (bz - az) * t];
-      const top = h * (0.9 + 0.16 * roll(i * 3.1 + ax + az));
-      const tone = 0.62 + 0.2 * roll(i + ax * 2 + az);
-      pile.box([x, top / 2 - 0.5, z], across ? [long / n + 0.05, top + 1, 3.2] : [3.2, top + 1, long / n + 0.05], { tint: [tone, tone * 0.97, tone * 0.93], under: false, skew: 0.025, seed: i });
-      pile.box([x, top * 0.36, z], across ? [1.1, top * 0.75, 4.6] : [4.6, top * 0.75, 1.1], { tint: [0.5, 0.48, 0.45], under: false, skew: 0.06, seed: i + 9 });
+      const l = long / n;
+      // Tre lag stein oppå hverandre, litt ulike i fargen.
       for (let k = 0; k < 3; k++) {
-        const o = (roll(i * 5 + k + ax) - 0.5) * 5;
-        const at = across ? [x + o, top - 1, z] : [x, top - 1, z + o];
-        iron.rod(at, [at[0] + (roll(k + i) - 0.5) * 1.4, top + 1.2 + roll(i + k * 3), at[2] + (roll(k * 2 + i) - 0.5) * 1.4], 0.045, [0.8, 0.5, 0.35], 3);
+        const [low, top] = [from + ((high - from) * k) / 3, from + ((high - from) * (k + 1)) / 3];
+        box(x, (low + top) / 2 - (k || from ? 0 : 0.5), z, l + 0.05, top - low + (k || from ? 0 : 1), 3.4 - 0.25 * k, 0.6 + 0.12 * k + 0.13 * roll(i * 3 + k * 7 + ax + az), 0.012, i + k);
+        box(x, top - 0.35, z, l + 0.1, 0.7, 4.1 - 0.25 * k, 0.5 + 0.08 * k, 0.02, i);
+      }
+      // Ribber som gjør den tyngre å se på.
+      if (!from) box(ax + (bx - ax) * (i / n), high * 0.46 - 0.5, az + (bz - az) * (i / n), 1.5, high * 0.92, 5, 0.46 + 0.1 * roll(i + ax), 0.02, i + 9);
+      if (i % 2) for (let k = 0; k < 2; k++) {
+        const o = (roll(i * 5 + k + ax) - 0.5) * 6;
+        const at = across ? [x + o, high - 0.5, z] : [x, high - 0.5, z + o];
+        iron.rod(at, [at[0] + (roll(k + i) - 0.5) * 1.4, high + 2 + roll(i + k * 3), at[2] + (roll(k * 2 + i) - 0.5) * 1.4], 0.07, [0.8, 0.5, 0.35], 3);
       }
     }
   };
-  const mid = (z0 + z1) / 2;
-  run(-2, mid, GATE.x0 - 1.2, mid, high);
-  run(GATE.x1 + 1.2, mid, WIDE + 2, mid, high);
-  run(-2.4, mid, -2.4, LONG + 3, high);
-  run(WIDE + 2.4, mid, WIDE + 2.4, LONG + 3, high);
-  run(-2, LONG + 3, WIDE + 2, LONG + 3, high);
+  run(-2, mid, GATE.x0 - 1.2, mid);
+  run(GATE.x1 + 1.2, mid, WIDE + 2, mid);
+  run(GATE.x0 - 1.2, mid, GATE.x1 + 1.2, mid, GATE.high);
+  run(-2.4, mid, -2.4, LONG + 3);
+  run(WIDE + 2.4, mid, WIDE + 2.4, LONG + 3);
+  run(-2, LONG + 3, WIDE + 2, LONG + 3);
   // Tårnene på hver side av porten.
   for (const s of [-1, 1]) {
-    const x = (GATE.x0 + GATE.x1) / 2 + s * 5.6;
-    pile.box([x, 8, mid], [3, 16, 5.4], { tint: [0.55, 0.53, 0.5], under: false, skew: 0.02 });
-    pile.box([x, 16.3, mid], [4, 0.8, 6.4], { tint: [0.42, 0.4, 0.38] });
-    for (let i = 0; i < 4; i++) iron.box([x - s * 1.55, 2 + i * 3.4, mid + 2.2], [0.3, 0.5, 0.6], { tint: [0.7, 0.4, 0.2] });
+    const x = (GATE.x0 + GATE.x1) / 2 + s * 5.9;
+    pile.box([x, high / 2, mid], [3.4, high, 6], { tint: [0.52, 0.5, 0.47], under: false, skew: 0.015 });
+    pile.box([x, high + 1, mid], [4.6, 2, 7.2], { tint: [0.42, 0.4, 0.38] });
+    for (let i = 0; i < 4; i++) iron.box([x - s * 1.75, 2 + i * 3.4, mid + 2.2], [0.3, 0.5, 0.6], { tint: [0.7, 0.4, 0.2] });
   }
-  pile.box([32, GATE.high + 1.7, mid], [8.6, 3.4, 4], { tint: [0.52, 0.5, 0.47], skew: 0.03 });
 }
 
-// Porten: to tunge ståldører med tre lamper over, én for hvert håndtak.
+// Porten: to tunge ståldører med tre lamper over. To for delene og én for strømmen.
 function theGate(mats) {
   const group = new THREE.Group();
   const doors = [-1, 1].map((s) => {
@@ -397,7 +424,7 @@ function theGate(mats) {
     return m;
   });
   return {
-    group, open: 0, goal: 0,
+    group, doors, open: 0, goal: 0,
     show(n) { lamps.forEach((m, i) => m.material.color.set(i < n ? 0x4dff8a : 0xff2a14)); },
     update(delta) {
       this.open += Math.sign(this.goal - this.open) * Math.min(Math.abs(this.goal - this.open), delta / 5);
