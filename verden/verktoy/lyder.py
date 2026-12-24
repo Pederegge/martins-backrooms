@@ -730,8 +730,55 @@ def straale():
     save('straale', room(.6 * zap + 1.5 * boom + .14 * glitter, 3, .45, 6000), False, .85)
 
 
+def ras(seconds=7):
+    """Arenaen løser seg opp: et digitalt hyl, og så steinene."""
+    s = times(seconds)
+    glitch = np.sign(np.sin(2 * np.pi * np.cumsum(60 + 900 * (np.sin(2 * np.pi * 7 * s) > .4) * np.exp(-s)) / RATE)) * np.exp(-s * 1.7)
+    low = band(noise(len(s)), 25, 130) * np.clip(s / .4, 0, 1) * np.exp(-s * .5)
+    out = .25 * band(glitch, 60, 3500) + 1.6 * low / low.std() * .35
+    for _ in range(60):
+        k = times(rng.uniform(.15, .6))
+        hit = band(noise(len(k)), 60, rng.uniform(400, 1800)) * np.exp(-k * rng.uniform(9, 22))
+        i = int(rng.uniform(.5, 4.6) * RATE)
+        piece = (hit / hit.std() * rng.uniform(.1, .5))[: len(s) - i]
+        out[i: i + len(piece)] += piece
+    save('ras', room(out, 3, .4, 3000), False, .9)
+
+
+def gjennom(seconds=4):
+    """Gjennom en portal: et sug innover, et dunk, og en stripe av klokker."""
+    s = times(seconds)
+    suck = band(noise(len(s)), 200, 5000) * np.clip(s / .85, 0, 1) ** 3 * (s < .85)
+    boom = np.where(s > .8, np.sin(2 * np.pi * (34 * (s - .8) + 9 * (1 - np.exp(-(s - .8) * 10)))) * np.exp(-(s - .8) * 1.6), 0)
+    wind = band(noise(len(s)), 300, 2600) * np.where(s > .8, np.exp(-(s - .8) * 1.5), 0)
+    bells = sum(np.sin(2 * np.pi * f * s + 3 * np.sin(2 * np.pi * r * s)) for f, r in [(622, 5.1), (932, 3.7), (1397, 6.3)]) * np.where(s > .8, np.exp(-(s - .8) * 1.9), .3 * np.clip(s / .8, 0, 1) ** 2)
+    save('gjennom', room(1.3 * suck / suck.std() * .3 + 1.7 * boom + .5 * wind / wind.std() * .3 + .16 * bells, 3, .45, 6000), False, .8)
+
+
+def gisp():
+    """Du kommer opp og trekker pusten."""
+    s = times(1.4)
+    env = np.interp(s, [0, .08, .5, .62, .8, 1.3], [0, .9, 1, .1, .35, 0])
+    air = noise(len(s))
+    breath = band(air, 700, 2600) + .6 * band(air, 1500, 5200)
+    save('gisp', room(breath * env, 1, .2, 5000), False, .7)
+
+
+def bobler(seconds=3):
+    """Luften som slipper ut under vann."""
+    s = times(seconds)
+    out = np.zeros(len(s))
+    for _ in range(46):
+        k = times(rng.uniform(.03, .11))
+        f0 = rng.uniform(260, 900)
+        blob = np.sin(2 * np.pi * (f0 * k + f0 * 3.2 * k * k)) * np.sin(np.pi * k / k[-1])
+        i = int(rng.beta(1.3, 2.4) * (seconds - .2) * RATE)
+        out[i: i + len(blob)] += blob * rng.uniform(.2, 1)
+    save('bobler', room(out, 1.2, .3, 1800), False, .6)
+
+
 ALL = (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
-       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale)
+       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler)
 # Skriv navn etter mappen for å lage bare noen av dem.
 for make in ALL:
     if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:

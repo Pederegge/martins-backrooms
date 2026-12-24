@@ -7,6 +7,7 @@ import { Finale } from './flukt.js';
 import { Intro } from './intro.js';
 import { Lobby, TOP } from './lobby.js';
 import { podModel } from './skip.js';
+import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 
@@ -92,6 +93,7 @@ export class Quest {
     this.left = TIME;
     this.started = false;
     this.fresh = !again;  // spillet har nettopp begynt, og introen skal vises
+    this.places = new Map(); // hvor tingene ligger på hvert kart
     this.makePanel();
   }
 
@@ -120,6 +122,9 @@ export class Quest {
       const z = (t.y + 0.5) * CELL;
       return new THREE.Vector3(x, bane.groundAt(x, z) + h, z);
     };
+    // På kartene i spillet ligger tingene på nye steder hver gang, men de flytter seg ikke mens du holder på.
+    if (bane.key && !this.places.has(bane.key)) this.places.set(bane.key, [...newSpots(bane)].map(([t, at]) => [bane.things.indexOf(t), at]));
+    for (const [i, at] of this.places.get(bane.key) ?? []) Object.assign(bane.things[i], at);
     let n = 0;
     for (const t of bane.things) {
       if (t.type === 'bit' && n < PIECES) this.addItem('bit', at(t, 0.55), n++);
@@ -153,7 +158,7 @@ export class Quest {
     this.arrived = {
       carried: new Set(this.carried), placed: new Set(this.placed), key: this.key, core: this.core, left: this.left, started: this.started,
       opened: new Set(game.opened), skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])],
-      sword: game.sword && { owned: game.sword.owned, power: game.sword.power },
+      sword: game.sword && { owned: game.sword.owned, power: game.sword.power, blaster: Boolean(game.blaster?.owned) },
     };
   }
 
@@ -174,9 +179,10 @@ export class Quest {
     this.hideCore();
     if (this.table && this.left > 0) this.raiseField();
     if (this.fight) {
-      for (const item of this.items.filter((i) => i.kind === 'sverddel')) this.group.remove(item.mesh, item.halo);
-      this.items = this.items.filter((i) => i.kind !== 'sverddel');
+      for (const item of this.items.filter((i) => ['sverddel', 'blaster'].includes(i.kind))) this.group.remove(item.mesh, item.halo);
+      this.items = this.items.filter((i) => !['sverddel', 'blaster'].includes(i.kind));
       game.clearFoes?.();
+      if (game.targets) game.targets.length = 0;
       this.fight = new Fight(this, this.fight.spot);
     }
     game.world.morning();
@@ -192,7 +198,7 @@ export class Quest {
   }
 
   addItem(kind, position, id) {
-    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', liv: '#ff2438' }[kind] ?? GREEN;
+    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#ff9a3a', liv: '#ff2438' }[kind] ?? GREEN;
     const material = look.prop(colour, { glow: 0.55 });
     const mesh = new THREE.Group();
     if (kind === 'bit') {
@@ -202,8 +208,8 @@ export class Quest {
       mesh.scale.setScalar(1.5);
     } else if (kind === 'evne') {
       mesh.add(memoryCard(material));
-    } else if (kind === 'sverddel') {
-      const part = swordPartMesh(this.game.swordPower ?? 0);
+    } else if (kind === 'sverddel' || kind === 'blaster') {
+      const part = kind === 'blaster' ? this.game.blasterItem() : swordPartMesh(this.game.swordPower ?? 0);
       mesh.add(part.root ?? part);
     } else if (kind === 'liv') {
       mesh.add(new THREE.Mesh(heartShape(0.11), material));
@@ -216,7 +222,7 @@ export class Quest {
       }
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], liv: [1, 0.12, 0.15] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [1, 0.5, 0.15], liv: [1, 0.12, 0.15] }[kind] ?? [0.2, 1, 0.4];
     const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
@@ -508,6 +514,7 @@ export class Quest {
         game.say(`An extra life!\nYou have ${this.lives} lives.`, 4);
       } else if (item.kind === 'evne') game.gainSkill?.(item.id);
       else if (item.kind === 'sverddel') game.gainSwordPart?.();
+      else if (item.kind === 'blaster') game.gainBlaster();
       else {
         this.core = true;
         game.unlock();

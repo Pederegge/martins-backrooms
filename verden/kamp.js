@@ -1,27 +1,40 @@
 // Kampen i arenaen: trekk sverdet opp av vannet, slå bølge etter bølge, og ta delen som ligger igjen etter hver av dem.
+// Mellom bølge 2 og 3 kommer en boss med en blaster. Til slutt skyter du i stykker konsollen som holder illusjonen oppe.
 
 const WAVES = [
-  [3, ['vanlig']],
-  [4, ['vanlig', 'kriger']],
-  [5, ['kriger']],
-  [4, ['kriger', 'kjempe']], // den siste. Etter den åpner porten seg
+  { count: 3, kinds: ['vanlig'], prize: 'sverddel' },
+  { count: 4, kinds: ['vanlig', 'kriger'], prize: 'sverddel' },
+  { count: 1, kinds: ['miniboss'], prize: 'blaster', boss: true },
+  { count: 5, kinds: ['kriger'], prize: 'sverddel' },
+  { count: 4, kinds: ['kriger', 'kjempe'] },
 ];
+const MANY = WAVES.filter((w) => !w.boss).length;
 const REST = 4;      // sekunder mellom delen er tatt og neste bølge
+const SHOTS = 6;     // så mange treff tåler konsollen
+const NUDGE = 14;    // sekunder før du får et hint til
 
 export class Fight {
   constructor(quest, spot) {
     this.quest = quest;
     this.spot = spot;          // der delene til sverdet dukker opp
-    this.wave = 0;             // hvor mange bølger som har begynt
-    this.state = 'sverd';      // sverd, pause, slag, del og ferdig
+    this.wave = 0;             // hvor mange bølger som har begynt, med bossen
+    this.state = 'sverd';      // sverd, pause, slag, del, konsoll og ferdig
     this.wait = 0;
+    quest.game.world.arena?.illusion.mend();
   }
 
   get done() { return this.state === 'ferdig'; }
 
+  // Hvilken bølge er dette når bossen ikke teller med?
+  get number() { return WAVES.slice(0, this.wave).filter((w) => !w.boss).length; }
+
   // To korte linjer til klokka på håndleddet.
   get lines() {
-    return { sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], slag: ['Wave', `${this.wave} of ${WAVES.length}`], del: ['Take', 'the part'], ferdig: ['The gate', 'is open'] }[this.state];
+    const boss = WAVES[this.wave - 1]?.boss;
+    return {
+      sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], slag: boss ? ['Beat', 'the boss'] : ['Wave', `${this.number} of ${MANY}`],
+      del: boss ? ['Take', 'the blaster'] : ['Take', 'the part'], konsoll: ['Shoot', 'the machine'], ferdig: ['The gate', 'is open'],
+    }[this.state];
   }
 
   update(delta) {
@@ -30,28 +43,65 @@ export class Fight {
     this.wait -= delta;
     if (state === 'sverd' && game.sword?.owned) this.rest(6);
     if (state === 'pause' && this.wait <= 0) {
-      const [count, kinds] = WAVES[this.wave];
+      const { count, kinds, boss } = WAVES[this.wave];
       this.wave++;
       this.state = 'slag';
       this.wait = 2;
       this.cheer(5);
       game.wave(count, kinds);
-      game.say(this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.wave} of ${WAVES.length}`, 3);
+      game.say(boss ? 'Here comes the boss!\nHit his shots back with the sword.' : this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number} of ${MANY}`, boss ? 5 : 3);
     }
     if (state === 'slag' && this.wait <= 0 && game.foes === 0) {
       this.cheer(7);
-      if (this.wave < WAVES.length) {
+      const { prize } = WAVES[this.wave - 1];
+      if (prize) {
         this.state = 'del';
-        this.part = quest.addItem('sverddel', this.spot);
-        game.say('You beat them!\nTake the sword part.', 4);
-      } else {
-        this.state = 'ferdig';
-        game.unlock();
-        game.sound.once('nokkel');
-        game.say('You won!\nThe gate to the spaceship is open.', 6);
-      }
+        this.part = quest.addItem(prize, this.spot);
+        game.say(prize === 'blaster' ? 'You beat the boss!\nTake his blaster.' : 'You beat them!\nTake the sword part.', 4);
+      } else this.showMachine();
     }
     if (state === 'del' && this.part.taken) this.rest(REST);
+    if (state === 'konsoll' && this.wait <= 0) {
+      this.wait = NUDGE;
+      game.say('Shoot the green orb\nabove the gate!', 4);
+    }
+  }
+
+  // Alle er slått. Nå gjelder det maskinen oppe på tribunen.
+  showMachine() {
+    const { game } = this.quest;
+    const { arena } = game.world;
+    this.state = 'konsoll';
+    this.wait = NUDGE;
+    if (!arena || !game.targets || !game.blaster?.owned) { this.win(); return; }
+    arena.illusion.awake = true;
+    game.say('None of this is real!\nShoot the machine above the gate.', 6);
+    let hits = 0;
+    const target = {
+      ...arena.illusion.target,
+      hit: () => {
+        if (this.state !== 'konsoll') return;
+        hits++;
+        this.wait = NUDGE;
+        arena.illusion.hit(hits / SHOTS);
+        game.sound.once('metall');
+        if (hits < SHOTS) return;
+        game.targets.splice(game.targets.indexOf(target), 1);
+        arena.illusion.shatter();
+        game.sound.once('ras');
+        game.sound.once('alarm');
+        this.win();
+      },
+    };
+    game.targets.push(target);
+  }
+
+  win() {
+    const { game } = this.quest;
+    this.state = 'ferdig';
+    game.unlock();
+    game.sound.once('nokkel');
+    game.say(this.quest.game.world.arena?.illusion.time >= 0 ? 'It was all an illusion!\nRun for the green gate!' : 'You won!\nThe green gate is open.', 6);
   }
 
   rest(seconds) {
