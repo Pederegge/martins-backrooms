@@ -37,7 +37,8 @@ const axis = new THREE.Vector3();
 
 export class Monster {
   // files er figurene det kan bli til, ett slag i hver.
-  constructor(files, light, bane, sound, context, { kind = 'vanlig', home = null, unmarked = false, danger = 0 } = {}) {
+  constructor(files, light, bane, sound, context, { kind = 'vanlig', home = null, unmarked = false, danger = 0, moves = null } = {}) {
+    this.moves = moves;
     this.danger = danger;
     this.root = new THREE.Group();
     // Alle lages med en gang, så det ikke hakker når det blir et annet slag midt i kampen.
@@ -58,6 +59,11 @@ export class Monster {
     if (this.figures[name]) return;
     const figure = new Figure(file, this.light, { own: true, wet: 1 });
     figure.spot = this.root.position;
+    if (this.moves) {
+      const [common, saw] = this.moves;
+      figure.teach(name === 'sag' ? saw : common);
+      if (name === 'kriger') figure.carry(common.scene.getObjectByName('Spyd'));
+    }
     figure.uniforms.uTorch.value = TORCH;
     // De som ikke vises, trenger ikke regnes ut.
     const { updateMatrixWorld } = figure.root;
@@ -215,6 +221,7 @@ export class Monster {
     this.show();
     this.draw(eye, look);
     if (hunter.stun > 0) figure.play('Stå', { speed: 0.3 });
+    else if (this.attack) figure.play(this.attack.clip, { once: !['Løp', 'Stå'].includes(this.attack.clip), fade: 0.12, speed: this.attack.done ? 1 : this.attack.pace });
     else if (hunter.swimming) {
       // En .blend-fil uten Svøm virker fortsatt. Da går det gjennom vannet.
       figure.play(figure.actions['Svøm'] ? 'Svøm' : 'Gå', { speed: Math.max(0.6, hunter.speed / STRIDE.Svøm), fade: 0.4 });
