@@ -23,6 +23,9 @@ const FOES = {
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 2 }, kryper: { cost: 1, from: 3 }, stor: { cost: 1.5, from: 4 }, spytter: { cost: 1.5, from: 6 },
   sag: { cost: 2, from: 7 }, kriger: { cost: 2, from: 8 }, hornet: { cost: 2.5, from: 9 }, kjempe: { cost: 3.5, from: 11 },
 };
+// Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
+const FIRSTS = ['vanlig', 'liten', 'kryper'];
+const LATER = ['stor', 'sag', 'spytter', 'kriger', 'hornet', 'kjempe'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
 const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'sverddel'];
 const HINTS = {
@@ -36,18 +39,20 @@ export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 export const dangerOf = (wave) => Math.min(2.5, 0.08 * (wave - 1));
 
 // Fiendene i en bølge, i den rekkefølgen de kommer. De lette kommer først.
-export function foesOf(wave, random = Math.random) {
+// ready er slagene som er hentet.
+export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES))) {
+  const boss = wave % BOSS === 0 && ready.has('sag'); // bossen er bygget av den med saga
   let left = 1 + 0.8 * (wave - 1);
   const kinds = [];
-  if (wave % BOSS === 0) left = 1.2 * (wave / BOSS - 1);
+  if (boss) left = 1.2 * (wave / BOSS - 1);
   else {
     // Et nytt slag er alltid med den første gangen det kan komme.
-    const fresh = Object.keys(FOES).find((k) => FOES[k].from === wave);
+    const fresh = Object.keys(FOES).find((k) => FOES[k].from === wave && ready.has(k));
     if (fresh) { kinds.push(fresh); left -= FOES[fresh].cost; }
   }
   while (left >= 1) {
     const spits = kinds.filter((k) => k === 'spytter').length;
-    const free = Object.keys(FOES).filter((k) => FOES[k].from <= wave && FOES[k].cost <= left && !(k === 'spytter' && spits > 1));
+    const free = [...ready].filter((k) => FOES[k].from <= wave && FOES[k].cost <= left && !(k === 'spytter' && spits > 1));
     // Trekker to og tar den tyngste, så de små blir sjeldnere etter hvert.
     const [a, b] = [0, 1].map(() => free[Math.floor(random() * free.length)]);
     const kind = wave > 5 && FOES[b].cost > FOES[a].cost ? b : a;
@@ -55,7 +60,7 @@ export function foesOf(wave, random = Math.random) {
     left -= FOES[kind].cost;
   }
   kinds.sort((a, b) => FOES[a].cost - FOES[b].cost);
-  if (wave % BOSS === 0) kinds.push('miniboss');
+  if (boss) kinds.push('miniboss');
   return kinds;
 }
 
@@ -144,7 +149,19 @@ export class Gladiator {
     quest.group.add(this.board.mesh);
     const water = bane.things.find((t) => t.type === 'sverd');
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
+    this.ready = new Set(FIRSTS);
+    this.waiting = [];   // slag som er hentet, men ikke satt inn ennå
+    this.fetch();
     this.begin();
+  }
+
+  // Henter resten av fiendene, ett slag om gangen. Kommer et av dem ikke fram, klarer vi oss uten.
+  async fetch() {
+    for (const kind of LATER) {
+      const learn = await this.game.recruit(kind).catch((error) => console.warn(kind, error));
+      if (this.gone) return;
+      if (learn) this.waiting.push([kind, learn]);
+    }
   }
 
   // Alt er som første gang: sverdet står i vannet, og portalen hjem er åpen.
@@ -162,6 +179,7 @@ export class Gladiator {
 
   leave() {
     const { game, kept } = this;
+    this.gone = true;
     this.score();
     this.quest.lives = kept.lives;
     game.resetSword(kept.sword);
@@ -186,6 +204,12 @@ export class Gladiator {
   update(delta) {
     const { game, state } = this;
     this.wait -= delta;
+    // Nye slag settes inn når ingen angriper, ett for hvert bilde.
+    if (state !== 'slag' && this.waiting.length) {
+      const [kind, learn] = this.waiting.shift();
+      learn();
+      this.ready.add(kind);
+    }
     if (state === 'sverd' && game.sword.owned) this.rest(FIRST);
     else if (state === 'pause' && this.wait <= 0) this.send();
     else if (state === 'slag') {
@@ -223,7 +247,7 @@ export class Gladiator {
     this.state = 'slag';
     this.dropPrize();
     this.bane.settings.danger = dangerOf(this.wave);
-    const kinds = foesOf(this.wave);
+    const kinds = foesOf(this.wave, Math.random, this.ready);
     game.relock(new Set());
     // Monstre holder seg ellers unna portaler, og da kunne man stått trygt i den mens den er stengt.
     for (const m of game.monsters) m.hunter.free[cellIndex(GATE.x, GATE.y)] = 1;

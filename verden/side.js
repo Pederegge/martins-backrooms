@@ -143,17 +143,25 @@ addEventListener('keydown', (e) => {
 
 function leave() {
   drawGladiator();
+  game.journey = null;
   game.close();
   $('view').hidden = true;
   $('menu').hidden = false;
   $('out').hidden = true;
 }
 game.onEnd = leave;
+// Det som går galt inne i brillene, står her når man kommer ut.
+game.onTrouble = (error) => { $('problem').textContent = `A place did not load: ${error.message}`; };
+game.renderer.domElement.addEventListener('webglcontextlost', () => {
+  leave();
+  $('problem').textContent = 'The headset ran out of memory. Reload the page and try again.';
+});
 $('out').addEventListener('click', leave);
 
 async function enter(bane) {
   $('problem').textContent = '';
   $('play').disabled = $('gladiator').disabled = true;
+  $('problem').textContent = 'Loading …';
   try {
     if (vr) {
       await game.enterVR(bane);
@@ -164,6 +172,7 @@ async function enter(bane) {
       await game.open(bane);
       game.lock();
     }
+    $('problem').textContent = '';
   } catch (error) {
     leave();
     $('problem').textContent = `That did not work: ${error.message}`;
@@ -191,3 +200,4 @@ drawKeys();
 await first();
 arena = await loadMap('gladiator').catch(() => null);
 drawGladiator();
+HuntGame.prepare('gladiator').catch(() => {}); // så det er klart når man trykker

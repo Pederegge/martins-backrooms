@@ -25,6 +25,7 @@ const CALM = 400;              // millisekunder mellom hvert lysskifte, så knap
 // Sekunder til det er helt dekket, til det begynner å åpne seg, og til du er framme.
 const DARKNESS = [0.3, 0.4, 0.8];
 const TUNNEL = [0.45, 1.6, 2.3];
+const TOO_LONG = 30;            // sekunder i tunnelen før du sendes tilbake dit du kom fra
 const FLYING = 1.7;             // så mye fortere går det å fly enn å gå
 const [HANG, GRAVITY] = [0.5, 9.8]; // du henger et øyeblikk i lufta før du faller ned i havet
 const CLIMB = 1.5;            // farten opp en stamme på skjerm
@@ -108,12 +109,14 @@ export class Game {
     this.arms = new Arms();
     this.gripping = { L: false, R: false };
     this.stuck = false; // et monster har tak i deg
+    this.journey = null; // den siste turen til et annet kart. Går du ut av spillet, er det ingen
     this.asleep = false; // brillene er tatt av, eller Meta-menyen er åpen
     this.shifted = 0;   // når lyset sist ble skrudd av eller på
     this.fps = 0;
     this.onLight = () => {};
     this.onLock = () => {};
     this.onEnd = () => {};
+    this.onTrouble = () => {}; // et kart lastet ikke
     this.listen();
     loadMaterials(this.renderer).catch(() => {});
   }
@@ -200,7 +203,10 @@ export class Game {
     if (!start) throw new Error('The room has no floor yet.');
     const { travelling } = this;
     // Spillet går videre i det gamle kartet til det nye er ferdig bygget.
-    if (!travelling) this.close();
+    if (!travelling) {
+      this.journey = null;
+      this.close();
+    }
     const world = await buildWorld(bane, this.renderer);
     if (travelling) {
       if (this.trip !== travelling) {
@@ -571,25 +577,54 @@ export class Game {
   // Bytter kart mens det er mørkt. VR-økten fortsetter.
   async travel(trip) {
     const portal = trip.target;
-    this.travelling = trip;
+    const from = this.bane;
+    this.travelling = this.journey = trip;
     this.world.group.visible = false; // det er mørkt likevel, og da går byggingen raskere
+    let late;
     try {
-      const next = portal.again && !this.bane.key ? this.bane : await loadMap(portal.to);
-      // Fører en portal der tilbake hit, kommer man ut av den. Ellers begynner man på start.
-      const back = !portal.again && this.bane.key && next.things.find((t) => t.type === 'portal' && t.to === this.bane.key && next.floorAt(t.x, t.y));
-      if (back) next.arrival = this.front(back, next);
-      if (this.trip !== trip) return;
-      await this.open(next);
+      await Promise.race([this.reach(trip), new Promise((_, fail) => { late = setTimeout(fail, TOO_LONG * 1000, new Error('It took too long.')); })]);
       this.travelled = true;
     } catch (error) {
-      if (this.trip !== trip) return;
+      if (this.journey !== trip) return; // du har gått ut av spillet
       console.error(error);
-      this.world.group.visible = true;
-      this.place(portal.again ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
+      this.onTrouble(error);
+      // Uten dette ble man hengende i tunnelen.
+      if (this.running && this.bane === from) {
+        this.travelling = null;
+        this.world.group.visible = true;
+        this.place(portal.again ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
+      } else if (!(await this.goBack(trip, from))) return;
+      this.say('That place did not load.\nPlease try again.', 8);
     } finally {
+      clearTimeout(late);
       if (this.travelling === trip) this.travelling = null;
     }
     this.arrive(trip.plain);
+  }
+
+  // Henter kartet en portal fører til, og åpner det.
+  async reach(trip) {
+    const portal = trip.target;
+    const next = portal.again && !this.bane.key ? this.bane : await loadMap(portal.to);
+    // Fører en portal der tilbake hit, kommer man ut av den. Ellers begynner man på start.
+    const back = !portal.again && this.bane.key && next.things.find((t) => t.type === 'portal' && t.to === this.bane.key && next.floorAt(t.x, t.y));
+    if (back) next.arrival = this.front(back, next);
+    if (this.trip !== trip) throw new Error('The game was closed on the way.');
+    await this.open(next);
+  }
+
+  // Det nye kartet gikk i stykker etter at det gamle var lukket. Da åpnes det gamle igjen.
+  async goBack(trip, bane) {
+    this.trip = this.travelling = trip;
+    try {
+      await this.open(bane);
+      return true;
+    } catch (error) {
+      if (this.journey !== trip) return false;
+      console.error(error);
+      this.finish();
+      return false;
+    }
   }
 
   // Bildet blir mørkt, du flyttes, og så blir det lyst igjen. I et hull faller du først.
