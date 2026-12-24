@@ -20,8 +20,8 @@ export function lampGroup(lamp) {
 // Skumringen ute: litt lys fra hele himmelen, og litt mer fra den ene siden.
 const DUSK = [0.075, 0.115, 0.1];
 const FROM = [0.45, 0.8, -0.4];
-export function dusk(nx, ny, nz) {
-  const level = nx || ny || nz ? 0.55 + 0.45 * ny + 1.1 * Math.max(0, nx * FROM[0] + ny * FROM[1] + nz * FROM[2]) : 1;
+export function dusk(nx, ny, nz, open = 1) {
+  const level = nx || ny || nz ? 0.55 + 0.45 * ny + 1.1 * open * Math.max(0, nx * FROM[0] + ny * FROM[1] + nz * FROM[2]) : 1;
   return DUSK.map((c) => c * level);
 }
 
@@ -49,6 +49,10 @@ export class Light {
         this.sources.push({ x, z, y: ground + 1.35, rgb: [1, 1, 1], group: FIRE, power: 4.2, down: null, corners: [[-0.15, 0], [0.15, 0]] });
       }
     }
+    this.houses = bane.things.filter((t) => t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)).map((t) => ({
+      x0: t.x * CELL, x1: (t.x + t.w) * CELL, z0: t.y * CELL, z1: (t.y + t.h) * CELL,
+      top: bane.groundAt((t.x + t.w / 2) * CELL, (t.y + t.h / 2) * CELL) + t.floors * HEIGHT + 0.8,
+    }));
     // Hver rute husker hvilke lyskilder som er nære nok.
     this.near = new Map();
   }
@@ -65,10 +69,26 @@ export class Light {
     return list;
   }
 
+  // Når sola fram hit? Husene kaster skygge. Svaret er 0 eller 1.
+  open(x, y, z) {
+    for (const h of this.houses) {
+      // Hvor strålen mot sola går inn i og ut av huset.
+      let near = 0.05;
+      let far = 40;
+      for (const [from, way, low, high] of [[x, FROM[0], h.x0, h.x1], [z, FROM[2], h.z0, h.z1], [y, FROM[1], -2, h.top]]) {
+        const [a, b] = [(low - from) / way, (high - from) / way];
+        near = Math.max(near, Math.min(a, b));
+        far = Math.min(far, Math.max(a, b));
+      }
+      if (near < far) return 0;
+    }
+    return 1;
+  }
+
   // Lyset i ett punkt på en flate. Svaret er [fast rgb, gruppe A rgb, gruppe B rgb, ild].
   at(x, y, z, nx, ny, nz) {
     const out = new Float32Array(10);
-    if (this.bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL))) out.set(dusk(nx, ny, nz));
+    if (this.bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL))) out.set(dusk(nx, ny, nz, this.open(x, y, z)));
     for (const s of this.nearby(x, z)) {
       const dx = s.x - x;
       const dy = s.y - y;

@@ -387,7 +387,7 @@ export class Game {
     if (!this.running) return;
     this.world.update(now / 1000, delta, this.head);
     if (this.cold) this.warm();
-    this.sound?.update(delta, this.head, this.forward, this.quest.mood());
+    this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low });
     this.renderer.render(this.scene, this.camera);
   }
 

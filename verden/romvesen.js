@@ -10,15 +10,17 @@ const LAG = 5;          // så mange meter kan de henge etter
 
 function material() {
   return new THREE.ShaderMaterial({
-    uniforms: { ...shared, uShow: { value: 1 } }, transparent: true, depthWrite: false,
+    uniforms: { ...shared, uShow: { value: 1 }, uThere: { value: 1 } }, transparent: true, depthWrite: false,
     vertexShader: /* glsl */`
+      uniform float uThere;
       ${BILLBOARD}
       void main() {
         vUv = uv; vSeed = place.w; vTint = tint;
-        gl_Position = projectionMatrix * viewMatrix * vec4(facing(place.xyz, position.xy * size, false), 1.0);
+        vec3 at = facing(place.xyz, position.xy * size, false);
+        gl_Position = uThere > 0.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform float uShow;
+      uniform sampler2D uNoise; uniform float uShow, uThere;
       varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
       ${FINISH}
       void main() {
@@ -78,7 +80,7 @@ function material() {
         c += vTint.rgb * exp(-2.6 * dot(q, q)) * 0.055 * open;
 
         float edge = smoothstep(1.0, 0.72, r);
-        gl_FragColor = vec4(finish(c * uShow), edge);
+        gl_FragColor = vec4(finish(c * uShow), edge * uThere);
         #include <colorspace_fragment>
       }`,
   });
@@ -95,11 +97,12 @@ export class Watchers {
     this.placed = false;
   }
 
-  // De flytter seg etter deg, litt tregt, så du ser at de følger med.
-  update(delta, head, show) {
+  // De flytter seg etter deg, litt tregt, så du ser at de følger med. there er 0 om dagen. Da er de borte.
+  update(delta, head, show, there = 1) {
     const { place } = this.mesh.geometry.attributes;
     this.time += delta;
     this.mesh.material.uniforms.uShow.value = show;
+    this.mesh.material.uniforms.uThere.value = there;
     this.all.forEach((w, i) => {
       const angle = w.turn + 0.25 * Math.sin(this.time * 0.07 + i * 2);
       // Av og til bøyer ett av dem seg langt ned mot deg.

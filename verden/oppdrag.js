@@ -89,6 +89,7 @@ export class Quest {
 
   // Kalles hver gang et kart åpnes.
   enter(bane) {
+    this.wasDay = false;
     const { game } = this;
     this.bane = bane;
     this.time = 0;
@@ -386,6 +387,9 @@ export class Quest {
       if (!power.value) { this.field.visible = false; this.falling = false; }
     }
     if (game.trip || game.scare) return;
+    const { night } = game.world;
+    if (this.wasDay && night > 0.02) game.say('Sola går ned.', 4);
+    this.wasDay = night < 0.02;
     if (this.over) {
       this.over -= delta;
       if (this.over <= 0) game.startOver();

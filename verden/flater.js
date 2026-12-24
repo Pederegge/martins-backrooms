@@ -15,6 +15,11 @@ export const shared = {
   uFogColour: { value: new THREE.Color() },
   uNoise: { value: null },
   uLamps: { value: null },
+  // Dag og natt ute, se dogn.js: hvor lyst det er, hvor langt ned sola har gått, og hva det bakte lyset ute ganges med.
+  uDay: { value: 0 },
+  uLow: { value: 1 },
+  uDaylight: { value: new THREE.Vector3(1, 1, 1) },
+  uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) }, // midten av hvert hus. De er malt i hver sin farge om dagen
 };
 
 // Mykt støybilde uten skjøter. Brukes til skitt, bølger, flammer og røyk.
@@ -55,9 +60,14 @@ const LIT_VERTEX = /* glsl */`
   attribute vec2 lightF; // ild og hjørneskygge
   uniform vec4 uLevels;
   uniform float uGain;
-  uniform vec3 uAmbient;
+  uniform vec3 uAmbient, uDaylight;
   vec3 bakedLight() {
-    vec3 l = lightS * uLevels.x + lightA * uLevels.y + lightB * uLevels.z + vec3(1.0, 0.42, 0.1) * lightF.x * uLevels.w;
+    #ifdef OUTDOORS
+      vec3 steady = lightS * uDaylight;
+    #else
+      vec3 steady = lightS;
+    #endif
+    vec3 l = steady * uLevels.x + lightA * uLevels.y + lightB * uLevels.z + vec3(1.0, 0.42, 0.1) * lightF.x * uLevels.w;
     return (l * uGain + uAmbient) * lightF.y;
   }`;
 
@@ -73,24 +83,45 @@ export const FINISH = /* glsl */`
   }`;
 
 // Vegger, gulv og tak.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit } },
-    defines: { ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }) },
+    defines: { ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       ${LIT_VERTEX}
       varying vec2 vUv; varying vec3 vLight, vWorld;
+      #if PAINT > 0
+        uniform vec2 uHouses[8];
+        varying vec3 vPaint;
+      #endif
       void main() {
         vUv = uv;
         vLight = bakedLight();
         vec4 w = modelMatrix * vec4(position, 1.0);
         vWorld = w.xyz;
+        #if PAINT == 1
+          float best = 1e6;
+          for (int i = 0; i < 8; i++) {
+            float d = distance(uHouses[i], w.xz);
+            if (d < best) {
+              best = d;
+              int k = i - (i / 4) * 4;
+              vPaint = k == 0 ? vec3(3.4, 2.5, 0.75) : k == 1 ? vec3(3.2, 0.85, 0.75) : k == 2 ? vec3(0.9, 1.9, 3.3) : vec3(3.1, 1.5, 2.3);
+            }
+          }
+        #elif PAINT == 2
+          vPaint = vec3(4.2, 0.9, 0.5);
+        #endif
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uMap, uNoise;
       uniform vec3 uTrim;
       uniform float uDirt, uBright, uLit;
+      #if PAINT > 0
+        uniform float uDay;
+        varying vec3 vPaint;
+      #endif
       varying vec2 vUv; varying vec3 vLight, vWorld;
       ${FINISH}
       void main() {
@@ -102,6 +133,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, ...re
           float board = 1.0 - smoothstep(0.094, 0.1, vWorld.y);
           c = mix(c, uTrim * (0.8 + 0.4 * smoothstep(0.06, 0.09, vWorld.y)), board);
           c *= 1.0 - 0.45 * smoothstep(0.02, 0.0, abs(vWorld.y - 0.105));
+        #endif
+        #if PAINT > 0 // malingen flasser av når det blir natt
+          c = mix(c, dot(c, vec3(0.33)) * vPaint, 0.85 * uDay);
         #endif
         // Store flekker som går på tvers av mønsteret, så det ikke ser kopiert ut.
         float dirt = texture2D(uNoise, vWorld.xz * 0.047 + vWorld.y * vec2(0.071, 0.033)).r;
@@ -352,13 +386,13 @@ export function mist() {
         gl_Position = vNear > 0.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise;
+      uniform sampler2D uNoise; uniform float uDay;
       varying vec2 vUv; varying vec4 vTint; varying float vSeed, vNear;
       ${FINISH}
       void main() {
         float n = texture2D(uNoise, vUv * 0.42 + vSeed * 7.0 + uTime * vec2(0.008, -0.005)).r;
         float shape = smoothstep(0.5, 0.05, distance(vUv, vec2(0.5)));
-        float a = shape * smoothstep(0.28, 0.75, n) * 0.8 * vNear;
+        float a = shape * smoothstep(0.28, 0.75, n) * 0.8 * vNear * (1.0 - uDay);
         gl_FragColor = vec4(finish(uFogColour * vTint.rgb), a);
         #include <colorspace_fragment>
       }`,
@@ -379,7 +413,7 @@ export function field(colour = [0.2, 1, 0.45], strength = 1) {
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform float uPower, uStrength; uniform vec3 uColour;
+      uniform sampler2D uNoise; uniform float uPower, uStrength, uDay; uniform vec3 uColour;
       varying vec2 vUv; varying vec3 vWorld;
       ${FINISH}
       float hex(vec2 p) {
@@ -399,7 +433,7 @@ export function field(colour = [0.2, 1, 0.45], strength = 1) {
         float edge = smoothstep(0.93, 1.0, vUv.y) + smoothstep(0.05, 0.0, vUv.y);
         float light = 0.05 + 0.5 * line * (0.35 + n) + 0.25 * wave + 0.12 * smoothstep(0.5, 0.75, n) + 0.4 * edge;
         light *= uPower >= 1.0 ? 1.0 : (1.0 - hole);
-        gl_FragColor = vec4(uColour * light * uStrength * smoothstep(0.0, 0.3, uPower), 1.0);
+        gl_FragColor = vec4(uColour * light * uStrength * smoothstep(0.0, 0.3, uPower) * (1.0 - 0.7 * uDay), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -439,7 +473,8 @@ export function prop(colour, { glow = 0, light = [0.25, 0.3, 0.28], shine = 0.5,
   });
 }
 
-// Himmelen over bum-kartet: skumring under en kuppel som romvesenene har bygget.
+// Himmelen ute. Om dagen er den blå, med runde skyer, grønne åser og ei sol som smiler.
+// Om natta er det skumring under en kuppel som romvesenene har bygget.
 export function sky() {
   return new THREE.ShaderMaterial({
     uniforms: shared, side: THREE.BackSide, depthWrite: false,
@@ -451,11 +486,10 @@ export function sky() {
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise;
+      uniform float uDay, uLow;
       varying vec3 vWay;
       ${FINISH}
-      void main() {
-        vec3 w = normalize(vWay);
-        float up = max(w.y, 0.0);
+      vec3 darkSky(vec3 w, float up) {
         vec3 c = mix(vec3(0.075, 0.12, 0.085), vec3(0.008, 0.012, 0.026), smoothstep(0.0, 0.55, up));
         vec2 flat_ = w.xz / (up + 0.22);
         float cloud = texture2D(uNoise, flat_ * 0.11 + uTime * 0.003).r * 0.6 + texture2D(uNoise, flat_ * 0.27 - uTime * 0.005).g * 0.4;
@@ -463,7 +497,90 @@ export function sky() {
         // Ribbene i kuppelen.
         float around = atan(w.z, w.x) * 24.0 / 6.2831853;
         float rib = smoothstep(0.03, 0.0, abs(fract(around) - 0.5) * (1.0 - up)) + smoothstep(0.012, 0.0, abs(fract(up * 6.0) - 0.5) * 0.4);
-        c += vec3(0.02, 0.1, 0.05) * rib * (0.25 + 0.4 * cloud);
+        return c + vec3(0.02, 0.1, 0.05) * rib * (0.25 + 0.4 * cloud);
+      }
+      vec3 brightSky(vec3 w, float up) {
+        float gold = smoothstep(0.1, 0.6, uLow);
+        vec3 c = mix(mix(vec3(0.5, 0.8, 1.15), vec3(1.5, 0.5, 0.16), gold), mix(vec3(0.05, 0.27, 0.95), vec3(0.16, 0.1, 0.32), gold), smoothstep(0.0, 0.6, up));
+        // Sola. p er stedet på skiva, fra -1 til 1.
+        float high = mix(0.62, 0.07, smoothstep(0.0, 0.7, uLow));
+        vec3 sun = normalize(vec3(0.747, high * 1.2, -0.664));
+        vec3 right = normalize(cross(sun, vec3(0.0, 1.0, 0.0)));
+        vec3 over = cross(right, sun);
+        float ahead = dot(w, sun);
+        vec2 p = vec2(dot(w, right), dot(w, over)) / mix(0.13, 0.21, smoothstep(0.15, 0.6, uLow)); // den vokser mens den synker
+        float r = ahead > 0.0 ? length(p) : 9.0;
+        vec3 shine = mix(vec3(1.0, 0.85, 0.35), vec3(1.0, 0.3, 0.06), gold);
+        float ray = 0.5 + 0.5 * sin(atan(p.y, p.x) * 12.0 + uTime * 0.3);
+        c += shine * (0.55 * exp(-1.1 * max(r - 1.0, 0.0)) + 0.25 * ray * smoothstep(2.1, 1.0, r));
+        // Skyene.
+        vec2 flat_ = w.xz / (up + 0.3);
+        float puff = texture2D(uNoise, flat_ * 0.13 + uTime * 0.0016).r * 0.75 + texture2D(uNoise, flat_ * 0.5 + uTime * 0.002).g * 0.25;
+        float cloud = smoothstep(0.52, 0.62, puff) * smoothstep(0.03, 0.2, up);
+        vec3 white = mix(vec3(2.2), vec3(1.9, 0.62, 0.42), gold) * (0.72 + 0.28 * smoothstep(0.75, 0.55, puff));
+        c = mix(c, white, cloud * 0.92 * smoothstep(1.0, 1.7, r));
+        // Ansiktet. Når sola synker, slutter den å smile og åpner øynene.
+        float disc = smoothstep(1.0, 0.95, r);
+        float odd = smoothstep(0.18, 0.45, uLow);
+        vec3 face = shine * 2.4;
+        vec2 e = vec2(abs(p.x) - 0.33, p.y - 0.2);
+        float happy = smoothstep(0.06, 0.02, abs(length(e + vec2(0.0, 0.06)) - 0.16)) * step(-0.05, e.y);
+        float stare = smoothstep(0.2, 0.17, length(e));
+        float pupil = smoothstep(0.08, 0.05, length(e));
+        vec2 m = vec2(p.x, p.y + 0.12);
+        float smile = smoothstep(0.07, 0.03, abs(length(m) - 0.42)) * step(m.y, -0.08);
+        float gape = smoothstep(1.05, 0.95, length((p + vec2(0.0, 0.42)) / vec2(0.36, 0.2)));
+        vec3 ink = vec3(0.35, 0.1, 0.01);
+        face = mix(face, ink, max(happy, smile) * (1.0 - odd));
+        face = mix(face, vec3(0.03, 0.0, 0.0), max(stare, gape) * odd);
+        face += vec3(2.5, 0.5, 0.1) * pupil * odd;
+        c = mix(c, face, disc);
+        // Grønne åser i det fjerne.
+        float turn = atan(w.z, w.x);
+        float back = 0.1 + 0.035 * sin(turn * 5.0 + 1.0) + 0.02 * sin(turn * 11.0);
+        float front = 0.05 + 0.03 * sin(turn * 7.0 + 4.0) + 0.012 * sin(turn * 16.0);
+        vec3 hill = mix(vec3(0.3, 0.75, 0.22), vec3(0.34, 0.16, 0.07), gold);
+        c = mix(c, hill * 1.05 + vec3(0.1, 0.16, 0.24) * (1.0 - gold), smoothstep(0.004, -0.004, w.y - back));
+        return mix(c, hill * (0.65 + 3.0 * max(w.y, 0.0)), smoothstep(0.004, -0.004, w.y - front));
+      }
+      void main() {
+        vec3 w = normalize(vWay);
+        float up = max(w.y, 0.0);
+        vec3 c = uDay > 0.0 ? brightSky(w, up) : vec3(0.0);
+        if (uDay < 1.0) c = mix(darkSky(w, up), c, uDay);
+        gl_FragColor = vec4(finish(c), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Blomster i gresset. De er åpne om dagen og lukker seg når det blir mørkt.
+export function flowers() {
+  return new THREE.ShaderMaterial({
+    uniforms: shared, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      uniform float uTime, uDay;
+      ${BILLBOARD}
+      void main() {
+        vUv = uv; vSeed = place.w; vTint = tint;
+        vec3 at = facing(place.xyz + vec3(0.0, size.y * 0.5, 0.0), position.xy * size, true);
+        at.x += 0.05 * uv.y * sin(uTime * 1.3 + place.x);
+        gl_Position = vDist < 26.0 && uDay > 0.02 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uDay, uLow;
+      uniform vec3 uDaylight;
+      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
+      ${FINISH}
+      void main() {
+        vec2 p = (vUv - vec2(0.5, 0.72)) * vec2(2.0, 3.4);
+        float r = length(p);
+        float petal = (0.62 + 0.3 * cos(atan(p.y, p.x) * 5.0 + vSeed * 6.0)) * (0.25 + 0.75 * uDay);
+        float stem = step(abs(vUv.x - 0.5), 0.035) * step(vUv.y, 0.72);
+        if (r > petal && stem < 0.5) discard;
+        vec3 c = r > petal ? vec3(0.12, 0.35, 0.06) : r < 0.24 ? vec3(1.0, 0.65, 0.05) : vTint.rgb * (0.75 + 0.4 * r);
+        vec3 light = uDaylight * vec3(0.09, 0.135, 0.125);
+        c = mix(c * light, uFogColour * light * 0.6, fogAmount(vDist));
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -484,6 +601,7 @@ export function tufts() {
         gl_Position = vDist < 24.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
+      uniform vec3 uDaylight; uniform float uDay;
       varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
       ${FINISH}
       void main() {
@@ -493,8 +611,9 @@ export function tufts() {
         float bend = (fract(id * 0.37 + vSeed) - 0.5) * 0.7 * vUv.y;
         float blade = abs(fract(x) - 0.5 - bend * 0.5);
         if (blade > 0.42 * (1.0 - vUv.y / tall)) discard;
-        vec3 c = mix(vec3(0.05, 0.09, 0.03), vec3(0.2, 0.28, 0.1), vUv.y) * (0.7 + 0.6 * fract(id * 0.71)) * vTint.rgb * 3.0;
-        c = mix(c, uFogColour * vTint.rgb * 0.6, fogAmount(vDist));
+        vec3 light = vTint.rgb * uDaylight;
+        vec3 c = mix(vec3(0.05, 0.09, 0.03), vec3(0.2, 0.28, 0.1), vUv.y) * (0.7 + 0.6 * fract(id * 0.71)) * light * mix(3.0, 1.5, uDay);
+        c = mix(c, uFogColour * light * 0.6, fogAmount(vDist));
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
       }`,

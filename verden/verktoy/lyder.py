@@ -444,6 +444,35 @@ def bum(seconds=38.4):
     save('musikk-bum', room(out, 4, 0.5, 3500), True, 0.7, 96)
 
 
+def sol(seconds=38.4):
+    """Den samme barnesangen som i bum, men riktig stemt, med ukulele og fugler. Den spilles til sola går ned."""
+    n = int(seconds * RATE)
+    out = np.zeros(n)
+    hz = lambda note: 440 * 2 ** ((note - 69) / 12)
+    tune = [72, 0, 76, 0, 79, 0, 76, 0, 77, 76, 74, 0, 71, 0, 0, 0, 72, 0, 76, 0, 79, 0, 84, 0, 83, 79, 77, 74, 72, 0, 0, 0]
+    chords = [(60, 64, 67, 72), (57, 60, 64, 69), (65, 69, 72, 77), (55, 62, 65, 71), (60, 64, 67, 72), (57, 60, 64, 69), (55, 62, 65, 71), (60, 64, 67, 72)]
+    for i in range(int(seconds / 0.3)):
+        s = times(1.6)
+        note = tune[i % 32]
+        if note:
+            f = hz(note + 12)
+            add(out, i * .3, .42 * (np.sin(2 * np.pi * f * s) + .35 * np.sin(2 * np.pi * 2.76 * f * s) * np.exp(-s * 9)) * np.exp(-s * 4))
+        chord = chords[(i // 4) % 8]
+        if i % 4 in (0, 2, 3):
+            for j, c in enumerate(chord if i % 4 != 2 else chord[::-1]):
+                f = hz(c)
+                add(out, i * .3 + j * .012, .17 * sum(np.sin(2 * np.pi * f * h * s) / h ** 1.6 * np.exp(-s * (4 + 2 * h)) for h in range(1, 7)))
+        if i % 4 == 0:
+            f = hz(chord[0] - 12)
+            add(out, i * .3, .5 * np.sin(2 * np.pi * f * s) * np.exp(-s * 5))
+    for _ in range(26):
+        at, f, turns = rng.uniform(0, seconds), rng.uniform(2600, 4300), rng.integers(2, 6)
+        for k in range(turns):
+            s = times(.09)
+            add(out, at + k * .13, .07 * np.sin(2 * np.pi * np.cumsum(f + 900 * np.sin(np.pi * s / .09) * (1 if k % 2 else -1)) / RATE) * np.sin(np.pi * s / .09))
+    save('musikk-sol', room(out, 1.6, 0.2, 7000), True, 0.7, 96)
+
+
 def jakt2(seconds=19.2):
     """Raskere og villere enn jakt."""
     n = int(seconds * RATE)
@@ -559,7 +588,7 @@ def pod(seconds=26):
 
 
 ALL = (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
-       torden, portal, fall, puls, uro, kor, romskip, bum, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod)
+       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod)
 # Skriv navn etter mappen for å lage bare noen av dem.
 for make in ALL:
     if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:

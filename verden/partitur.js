@@ -1,8 +1,10 @@
 // Musikken. Den bytter stykke av seg selv, stiger når et monster er nær, og slår over i jakt når det har sett deg.
+import { GRASS } from './bane.js';
 import { load, play } from './lyd.js';
 
 const THEMES = { morke: ['morke', 'kor', 'uro'], romskip: ['romskip', 'uro', 'kor'], bum: ['bum', 'morke', 'kor'] };
 const HUNTS = ['jakt', 'jakt2'];
+const SLOW = 0.62;      // så sakte går den glade sangen når sola er nede
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
 
 export class Score {
@@ -17,7 +19,9 @@ export class Score {
     this.wait = 30 + Math.random() * 20;
     this.hunting = 0;
     this.tension = 0;
+    this.bright = this.themes.length > 0 && bane.floor.includes(GRASS);
     if (this.themes.length) this.voice(this.themes[0]);
+    if (this.bright) this.voice('sol');
     if (bane.things.some((t) => t.type === 'monster')) for (const name of ['puls', ...HUNTS]) load(context, `musikk-${name}`).catch(() => {});
   }
 
@@ -45,12 +49,19 @@ export class Score {
   }
 
   // tension er fra 0 til 1. hunted er sann når et monster jager deg. Svarer ja i det øyeblikket jakten begynner.
-  update(delta, { tension = 0, hunted = false, only = null } = {}) {
+  update(delta, { tension = 0, hunted = false, only = null, day = 0, low = 1 } = {}) {
     if (only) {
       for (const name of this.voices.keys()) if (name !== only) this.fade(name, 0, 2);
       this.fade(only, 0.6, 4);
       return false;
     }
+    // Den glade sangen går saktere og blir surere mens sola synker.
+    if (this.bright) {
+      this.fade('sol', day > 0.05 ? 0.5 * Math.round(day * 5) / 5 : 0, 3);
+      const rate = this.voices.get('sol')?.source?.playbackRate;
+      if (rate) rate.value = 1 - (1 - SLOW) * Math.min(1, low / 0.7) ** 2;
+    }
+    const dark = day > 0.5 ? 0 : 1;
     this.wait -= delta;
     if (this.wait <= 0) {
       this.wait = 35 + Math.random() * 30;
@@ -61,7 +72,7 @@ export class Score {
     this.hunting = hunted ? 3 : this.hunting - delta; // litt etterslep, så den ikke hakker av og på
     this.tension += (tension - this.tension) * Math.min(1, delta * 0.8);
     const chasing = this.hunting > 0;
-    this.themes.forEach((name, i) => this.fade(name, i === this.turn % this.themes.length ? LOUD.calm * (chasing ? 0.15 : 1) : 0, chasing ? 1 : 7));
+    this.themes.forEach((name, i) => this.fade(name, i === this.turn % this.themes.length ? LOUD.calm * dark * (chasing ? 0.15 : 1) : 0, chasing ? 1 : 7));
     this.fade('puls', chasing ? 0 : Math.round(this.tension * 5) / 5 * LOUD.tense, 1.5);
     for (const name of HUNTS) this.fade(name, chasing && name === this.chase ? LOUD.hunt : 0, chasing ? 0.5 : 3);
     return began;

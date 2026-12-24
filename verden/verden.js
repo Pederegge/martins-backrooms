@@ -4,6 +4,7 @@ import { SIZE, CELL, HEIGHT, HOLE, GRASS, HOUSE, Bane, LAMP_COLOURS, FOG_COLOURS
 import { Light, lampGroup, FIRE } from './lys.js';
 import * as look from './flater.js';
 import { buildOutdoors } from './ute.js';
+import { DayAndNight } from './dogn.js';
 import { Watchers } from './romvesen.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
@@ -44,12 +45,13 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), mist: look.mist(), portal: look.portal(), tufts: look.tufts() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), mist: look.mist(), portal: look.portal(), tufts: look.tufts(), flowers: look.flowers() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
-      set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit });
-      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt });
-      if (i >= GRASS) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: i === GRASS ? 1.4 : 1 });
+      const outdoors = i === GRASS;
+      set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit, outdoors, paint: outdoors && 1 });
+      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, outdoors });
+      if (i >= GRASS) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: outdoors ? 1.4 : 1, outdoors, paint: outdoors && 2 });
     }));
     return set;
   })();
@@ -448,6 +450,8 @@ export async function buildWorld(bane, renderer) {
   const { darkness, fog, fogColour } = bane.settings;
   const normal = { ambient: 0.16 * (1 - darkness) ** 2 + 0.004, gain: 1.7 - 0.9 * darkness, fog: fog ** 1.6 * 0.3 };
 
+  const sun = new DayAndNight(outside);
+
   let safe = false;
   let dim = 0;
   // Strømmen går av og til helt. Da er det mørkt et lite øyeblikk, og så kommer lyset tilbake.
@@ -456,6 +460,9 @@ export async function buildWorld(bane, renderer) {
 
   return {
     group,
+    sun,
+    // 0 når det er dag ute, og 1 når det er natt. Inne er det alltid natt.
+    get night() { return sun.night; },
     // Lysknappen: alt lys på, ingen tåke.
     setSafe(on) { safe = on; },
     // Slukker rommet, fra 0 til 1. Brukes av jumpscarene.
@@ -470,9 +477,13 @@ export async function buildWorld(bane, renderer) {
     use() {
       look.shared.uLamps.value = lamps;
       look.shared.uFogColour.value.setRGB(...FOG_COLOURS[fogColour].rgb);
+      sun.use();
+      const houses = bane.things.filter((t) => t.type === 'hus');
+      look.shared.uHouses.value.forEach((v, i) => (houses[i] ? v.set((houses[i].x + houses[i].w / 2) * CELL, (houses[i].y + houses[i].h / 2) * CELL) : v.set(-1000, -1000)));
     },
     update(time, delta, head) {
-      if (head) watchers.update(delta, head, 1 - dim);
+      sun.update(safe ? 0 : delta); // lyset er pause for sola også
+      if (head) watchers.update(delta, head, 1 - dim, sun.night);
       look.shared.uTime.value = time;
       for (const lock of locked.values()) {
         if (!lock.opening || lock.shut === 0) continue;
@@ -481,9 +492,10 @@ export async function buildWorld(bane, renderer) {
         tint.setW(0, lock.shut);
         tint.needsUpdate = true;
       }
-      look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar((safe ? 0.75 : normal.ambient) * (1 - dim));
+      look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar((safe ? 0.75 : normal.ambient + 0.1 * sun.day) * (1 - dim));
       look.shared.uGain.value = (safe ? 0.5 : normal.gain) * (1 - dim);
-      look.shared.uFog.value = safe ? 0 : normal.fog;
+      const thick = sun.fog(normal.fog, FOG_COLOURS[fogColour].rgb);
+      look.shared.uFog.value = safe ? 0 : thick;
       for (const f of flicker) {
         f.wait -= delta;
         if (f.wait <= 0) {
@@ -495,7 +507,7 @@ export async function buildWorld(bane, renderer) {
         f.level += (f.target - f.level) * Math.min(1, delta * 18);
       }
       if (bane.key) {
-        power.wait -= delta;
+        power.wait -= delta * sun.night;
         if (power.wait <= 0) {
           power.out = 1.2 + Math.random() * 2.2;
           power.wait = 40 + Math.random() * 55;

@@ -40,3 +40,7 @@ Rekkefølgen er Martins kart, romskipet, bum-kartet, romskipet igjen og nødpode
 - `verktoy/kart.mjs`: lager romskipet og bum-kartet, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.
 
 Spilleren har fem liv. Dør man, mistes ett liv, men biter og evner beholdes. Er alle brukt opp, begynner alt på nytt på det første kartet. Ekstra liv (`liv`) ligger på faste plasser, men er bare av og til der. Husene på bum-kartet er de samme til spillet startes på nytt.
+
+## Dag og natt
+
+Der det er gress ute, bytter det mellom dag og natt (`dogn.js`): 70 sekunder dag, 24 sekunder solnedgang, 110 sekunder natt og 14 sekunder morgen. Tidene står øverst i fila. Om dagen er det sol, blomster og malte hus, og ingen tåke. Om natta kommer tåka, romvesenene og monstrene. `world.night` går fra 0 til 1, og er alltid 1 på kart uten gress. Lysknappen stopper også sola. Musikken om dagen (`musikk-sol`) er den samme sangen som om natta (`musikk-bum`), bare riktig stemt, og den går saktere mens sola synker.
