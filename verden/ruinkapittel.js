@@ -283,7 +283,7 @@ export class City {
     const here = Math.hypot(head.x - x + 2, head.z - z) < 5;
     if (here && !this.shown) {
       this.shown = true;
-      if (power.found < NEEDED) game.say('2 parts are missing.\nFind the orange lights!', 6);
+      if (power.found < NEEDED) game.say('2 parts are missing.\nLook for the lights.', 6);
     }
     if (here && power.parts.some((p) => p.state === 'med') && !this.helped) { this.helped = true; game.say(game.inVR ? 'Put the part in.' : 'Hold SPACE', 5); }
     if (event?.what === 'funnet') {
@@ -292,11 +292,12 @@ export class City {
       this.bane.arrival = MIDDLE;
       game.say(power.found < NEEDED ? '1 left' : 'Back to the transformer!', 4);
     } else if (event?.what === 'satt inn') {
+      world.gate.show(power.placed);
+    } else if (event?.what === 'klikk') {
       game.sound.from('spak', event.part.mesh.position.toArray(), { level: 1.8, reach: 4 });
       game.shudder(1, 160);
-      world.gate.show(power.placed);
       this.sparks(event.part.mesh.position);
-      if (power.placed === NEEDED) game.say(game.inVR ? 'Pull the big lever!' : 'Hold SPACE by the lever', 4);
+      if (power.stage === 'bryter' || power.parts.every((p) => p.slide === 1)) game.say(game.inVR ? 'Pull the big lever!' : 'Hold SPACE by the lever', 4);
     } else if (event?.what === 'strøm') {
       game.sound.from('loft', power.main.grip.toArray(), { level: 2, reach: 6 });
       game.shudder(1, 500);
@@ -307,21 +308,20 @@ export class City {
       this.hum ??= game.sound.hold('summing', [x - 2.6, 1, z], { reach: 3 });
       this.hum.set({ level: 0.6 });
       this.titan.call(2.6); // strømmen vekker den
-      game.say('Follow the blue cable!', 5);
+      game.say('Follow the cable.', 5);
     }
     if (this.switch.live && !this.open && flat(SWITCH.x, SWITCH.z, head) < 4) {
       if (!this.asked) { this.asked = true; game.say(game.inVR ? 'Pull the lever!' : 'Hold SPACE', 3); }
       if (this.switch.update(delta, game)) {
         this.open = true;
         world.gate.goal = 1;
-        this.bane.gate(false);
         game.sound.from('spak', [SWITCH.x, 1, SWITCH.z], { level: 1.8, reach: 5 });
-        game.sound.from('porttung', [32, 5, WALL.z1], { level: 3, reach: 24 });
         game.shudder(1, 220);
         this.titan.call(2.6);
         game.say('Run to the beach!', 5);
       }
     }
+    if (this.open) this.opening(delta);
     if (this.open && head.z < WALL.z0 - 1) {
       this.stage = 'strand';
       this.bane.arrival = BEACH;
@@ -330,6 +330,27 @@ export class City {
       this.showCan();
       game.say('Find fuel for the boat.', 5);
     }
+  }
+
+  // Porten går tungt opp: låsene slipper, dørene rykker løs, og så ruller de jevnt til siden med støv under.
+  opening(delta) {
+    const { game, world: { gate, puffs } } = this;
+    if (gate.open >= 1) return;
+    this.bane.gate(true, gate.gap - 0.25);
+    const far = Math.hypot(game.head.x - 32, game.head.z - WALL.z1);
+    if (!this.freed && gate.time > 0.9) {
+      this.freed = true;
+      game.sound.from('porttung', [32, 5, WALL.z1], { level: 3, reach: 24 });
+      game.shudder(Math.min(1, 12 / far), 260);
+      for (let i = 0; i < 8; i++) puffs.puff(28.5 + i, 0.4 + 8 * Math.random(), WALL.z1 - 0.6, 1.8, 2.2, 0, -0.6, 0.8);
+    }
+    if (!gate.speed) return;
+    this.rolled = (this.rolled ?? 0) - delta;
+    if (this.rolled > 0) return;
+    this.rolled = 0.16;
+    game.shudder(Math.min(0.35, 4 / far), 120);
+    const s = Math.random() < 0.5 ? -1 : 1;
+    puffs.puff(32 + s * (gate.gap + 0.3), 0.3, WALL.z1 - 0.7, 1.3, 1.8, s * 0.6, 0.3, 0.7);
   }
 
   sparks(at) { for (let i = 0; i < 4; i++) this.world.puffs.puff(at.x, at.y, at.z, 0.5, 0.8, (Math.random() - 0.5) * 2, 0.8, -1); }

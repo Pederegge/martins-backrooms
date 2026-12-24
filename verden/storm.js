@@ -8,7 +8,7 @@ import { SEAT } from './baat.js';
 import { Bazooka } from './bazooka.js';
 import { glide } from '../monstre/blekksprut.js';
 import { HULL, ROCKETS } from './lett.js';
-import { Pile, Puffs, air, falling, setMood, tuftsOfPalm } from './ruinlys.js';
+import { LAMP, Pile, Puffs, air, falling, setMood, tuftsOfPalm } from './ruinlys.js';
 import { Lightning } from './uvaer.js';
 import { pillar } from './strom.js';
 import { LEVEL, boat, heightAt, wild } from './sjo.js';
@@ -119,10 +119,10 @@ export class Ride {
     this.arms = Array.from({ length: ARMS }, () => ({ tip: new THREE.Vector3(), power: 0, spit: 0, curl: 0, whip: 0, want: new THREE.Vector3(), speed: new THREE.Vector3() }));
     this.strip = marker(false, [0.9, 0.05, 0.02]);
     this.rings = [0, 1].map(() => marker(true, [0.35, 0.95, 0.05]));
-    const goo = look.prop('#8dff3a', { glow: 0.9, light: [0.4, 0.5, 0.4], shine: 1 });
+    const goo = look.prop('#5d7a2c', { glow: 0.55, light: [0.4, 0.5, 0.4], shine: 1 });
     this.globs = [0, 1].map(() => sphere(0.5, goo));
     this.group.add(this.strip, ...this.rings, ...this.globs);
-    this.pointer = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 12).rotateX(Math.PI), look.prop('#ffd23a', { glow: 1 }));
+    this.pointer = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 12).rotateX(Math.PI), look.prop(LAMP, { glow: 0.8 }));
     this.pointer.renderOrder = 8;
     this.boat.body.add(this.pointer);
     // Pilen over baugen viser veien vekk fra det som kommer.
@@ -209,8 +209,8 @@ export class Ride {
     for (const z of [-0.7, 0.7]) pile.box([0, 0.14, z], [2.5, 0.08, 0.2], { tint: [0.45, 0.35, 0.27] });
     pile.box([0.1, 0.42, 0.1], [0.8, 0.5, 1.1], { tint: [0.42, 0.5, 0.3], skew: 0.02 });
     this.raft = new THREE.Group();
-    this.raft.add(pile.mesh(this.world.mats.iron), pillar(new THREE.Color('#ffb03a')));
-    this.raftRing = marker(true, [1, 0.6, 0.12]);
+    this.raft.add(pile.mesh(this.world.mats.iron), pillar(new THREE.Color(LAMP)));
+    this.raftRing = marker(true, [0.8, 0.62, 0.38]);
     this.raftRing.material.uniforms.uMuch.value = 0.8;
     this.raftRing.scale.set(5, 1, 5);
     this.raft.visible = false;

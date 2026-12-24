@@ -117,6 +117,8 @@ export function surface({ map, relief, over = null, overRelief = null, bright = 
         vec3 sunny = uSunny * lit.g * max(dot(m, uWay), 0.0) * (0.5 + 0.5 * r.b);
         light += sunny + uSunny * 0.05 * lit.r * max(-m.y + 0.3, 0.0);
         light += uBolt * vec3(0.5, 0.6, 0.7) * lit.r;
+        // Tak stopper lyset fra titanen. Lysrommet vet hvor det er tak.
+        light += gazeOn(vP, m) * smoothstep(0.2, 0.5, lit.r) * (0.4 + 0.6 * r.b);
         c *= light;
         c += uWet * (uSunny * lit.g + uSoft * lit.r) * pow(max(dot(reflect(-uWay, m), normalize(cameraPosition - vP)), 0.0), 14.0) * 0.5;
         gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);

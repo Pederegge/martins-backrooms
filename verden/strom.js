@@ -3,24 +3,24 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { CABLES, PARTS, STATION, base } from './ruinby.js';
-import { Pile, air } from './ruinlys.js';
+import { LAMP, Pile, WARN, air } from './ruinlys.js';
 
-const GRIP = 0.34;           // så nær håndtaket må hånden være
-const [HIGH, LOW] = [1.18, 0.5]; // håndtaket oppe og nede, i meter over bakken
-const SNAP = 0.42;           // så nær holderen må delen være før den går på plass
-const RED = new THREE.Color('#ff3018');
-const GREEN = new THREE.Color('#4dff8a');
-const DARK = new THREE.Color('#3a2520');
-const AMBER = new THREE.Color('#ffb03a');
+const GRIP = 0.42;           // så nær håndtaket må hånden være
+const PULL = 0.5;            // så langt må hånden ned, i meter
+const SNAP = 0.6;            // så nær holderen må delen være før den går på plass
+// Slitt industri: mørk maling, bart stål og gummi. Det som er klart til bruk, har én liten varm lampe, og fare er mørkerød.
+const WARM = new THREE.Color(LAMP);
+const OFF = new THREE.Color('#1d1a17');
 const mix = THREE.MathUtils.lerp;
+const way = new THREE.Vector3();
 
 // En lysstripe opp i lufta, så du ser langt unna hvor noe er.
 export function pillar(colour) {
-  return new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.16, 34, 10, 1, true).translate(0, 18, 0), new THREE.ShaderMaterial({
+  return new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.1, 34, 10, 1, true).translate(0, 18, 0), new THREE.ShaderMaterial({
     uniforms: { uTint: { value: colour.clone() }, uMuch: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
     fragmentShader: `uniform vec3 uTint; uniform float uMuch; varying vec2 vUv; varying vec3 vN, vV;
-      void main() { float e = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uTint * uMuch * 0.42 * e * e * pow(1.0 - vUv.y, 1.6) * smoothstep(1.5, 9.0, length(vV)), 1.0);
+      void main() { float e = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uTint * uMuch * 0.2 * e * e * pow(1.0 - vUv.y, 1.6) * smoothstep(1.5, 9.0, length(vV)), 1.0);
       #include <colorspace_fragment>
       }`,
   }));
@@ -36,19 +36,24 @@ export class Lever {
     const box = new Pile();
     box.box([0, 0.3, 0], [0.9, 0.66, 0.6], { tint: [0.6, 0.56, 0.52], skew: 0.06, seed: place.x });
     const iron = new Pile();
-    iron.box([0, 0.78, 0], [0.5, 0.34, 0.36], { tint: [0.95, 0.66, 0.3] });
-    for (const s of [-1, 1]) iron.box([s * 0.16, 0.98, 0], [0.05, 0.3, 0.3], { tint: [0.6, 0.45, 0.35] });
+    iron.box([0, 0.78, 0], [0.5, 0.34, 0.36], { tint: [0.34, 0.33, 0.31], scale: 0.7 });
+    for (const s of [-1, 1]) iron.box([s * 0.16, 0.98, 0], [0.05, 0.3, 0.3], { tint: [0.6, 0.57, 0.53], scale: 0.7 });
+    // Bolter i hjørnene, og en plate foran.
+    for (const s of [-1, 1]) for (const k of [-1, 1]) iron.rod([s * 0.2, 0.78 + k * 0.12, 0.17], [s * 0.2, 0.78 + k * 0.12, 0.2], 0.02, [0.7, 0.66, 0.6], 6);
     this.group.add(box.mesh(mats.concrete), iron.mesh(mats.gear));
     this.arm = new THREE.Group();
     this.arm.position.set(0, 0.86, 0);
     const rod = new Pile();
     rod.rod([0, 0, 0], [0, 0.42, 0], 0.03, [0.9, 0.85, 0.8], 8);
     this.arm.add(rod.mesh(mats.gear));
-    this.red = look.prop('#ff3018', { glow: 0.7 });
-    const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.32, 4, 10).rotateZ(Math.PI / 2).translate(0, 0.44, 0), this.red);
+    const rubber = look.prop('#1b1917', { light: [0.5, 0.45, 0.4], shine: 0.35 });
+    // Den lille lampen i en ring av stål.
+    this.bulb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8).translate(0, 0.79, 0.19), new THREE.MeshBasicMaterial({ color: OFF }));
+    this.group.add(this.bulb, new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.009, 6, 14).translate(0, 0.79, 0.185), look.prop('#5d574f', { light: [0.6, 0.55, 0.5], shine: 0.9 })));
+    const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.32, 4, 10).rotateZ(Math.PI / 2).translate(0, 0.44, 0), rubber);
     this.arm.add(grip);
     this.group.add(this.arm);
-    this.beam = pillar(RED);
+    this.beam = pillar(WARM);
     this.group.add(this.beam);
     this.show();
   }
@@ -59,10 +64,8 @@ export class Lever {
   show() {
     // Det dras ned mot deg, fra rett opp til litt under vannrett.
     this.arm.rotation.x = mix(-0.15, 1.95, this.value);
-    const colour = this.done ? GREEN : this.live ? RED : DARK;
-    this.red.uniforms.uColour.value.copy(colour);
-    this.beam.material.uniforms.uTint.value.copy(colour);
-    this.beam.material.uniforms.uMuch.value = this.done ? 0.35 : this.live ? 1 : 0;
+    this.bulb.material.color.copy(this.live ? WARM : OFF);
+    this.beam.material.uniforms.uMuch.value = this.live && !this.done ? 1 : 0;
   }
 
   // Svarer sant når det er dratt helt ned.
@@ -77,18 +80,26 @@ export class Lever {
       for (const [side, h] of Object.entries(game.hands())) {
         const palm = h.position.clone().addScaledVector(h.direction, 0.08);
         const gap = palm.distanceTo(grip);
-        if (this.held === side ? gap > GRIP * 2.6 : gap > GRIP) { if (this.held === side) this.held = null; continue; }
-        if (this.held !== side) { this.held = side; game.shudder(0.4, 40); game.sound.once('metall'); }
-        const want = (HIGH + 0.1 - (palm.y - this.y)) / (HIGH - LOW);
-        this.value = Math.max(this.value, Math.min(want, this.value + delta * 2.6));
+        if (this.held === side ? gap > 1.1 : gap > GRIP || this.held) { if (this.held === side) this.held = null; continue; }
+        // Den følger hånden fra der du tok tak, uansett hvor høyt du er.
+        if (this.held !== side) { this.held = side; this.from = palm.y + this.value * PULL; game.shudder(0.4, 40); game.sound.from('metall', grip.toArray(), { level: 0.7, reach: 2 }); }
+        const want = (this.from - palm.y) / PULL;
+        if (want < this.value) this.from = palm.y + this.value * PULL;
+        this.value += (Math.min(1, Math.max(want, this.value)) - this.value) * (1 - Math.exp(-delta * 16));
         pulled = true;
       }
     } else if (far < 2.1) {
       const to = grip.clone().sub(game.head).normalize();
       if (game.keys.has('Space') || game.keys.has('Enter') || (game.mouseDown && to.dot(game.forward) > 0.8)) { this.value += delta / 0.8; pulled = true; }
     }
-    if (!pulled) this.value = Math.max(0, this.value - delta * 1.2);
-    if (this.value >= 0.8) { this.value = 1; this.done = true; }
+    // Sperrehakene holder den der du slapp, og tikker når den går forbi dem.
+    if (!pulled && this.value < 0.15) this.value = Math.max(0, this.value - delta * 0.5);
+    const tooth = Math.floor(this.value * 9);
+    if (tooth > (this.tooth ?? 0)) { game.shudder(0.35 + this.value * 0.4, 30); game.sound.from('metall', grip.toArray(), { level: 0.3, rate: 2, reach: 2 }); }
+    this.tooth = tooth;
+    // Det siste stykket faller den på plass av seg selv.
+    if (this.value >= 0.82) this.value = Math.min(1, this.value + delta * 2.2);
+    if (this.value >= 1) this.done = true;
     this.show();
     return this.done;
   }
@@ -103,11 +114,11 @@ function partModel(kind, mats) {
   iron.rod([0, -0.24, 0], [0, 0.24, 0], 0.02, [1, 0.9, 0.7], 8);
   root.add(iron.mesh(mats.gear));
   if (kind === 'sikring') {
-    const shell = look.prop('#e9e2d0', { light: [0.8, 0.76, 0.7], shine: 0.7, glow: 0.12 });
+    const shell = look.prop('#a89f8d', { light: [0.8, 0.76, 0.7], shine: 0.6, glow: 0.05 });
     root.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.33, 14), shell));
     for (let i = 0; i < 4; i++) root.add(new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.025, 14).translate(0, -0.12 + i * 0.08, 0), shell));
   } else {
-    const copper = look.prop('#d9742e', { light: [0.9, 0.6, 0.4], shine: 0.9, glow: 0.16 });
+    const copper = look.prop('#7a4a30', { light: [0.8, 0.6, 0.48], shine: 0.9, glow: 0.05 });
     for (let i = 0; i < 6; i++) root.add(new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.024, 7, 16).rotateX(Math.PI / 2).translate(0, -0.13 + i * 0.052, 0), copper));
   }
   return root;
@@ -124,7 +135,7 @@ function cable(points, bane) {
   });
   const curve = new THREE.CatmullRomCurve3(dense.map(([x, z]) => new THREE.Vector3(x, bane.floorFor(x, z, base.at(x, z) + 1.6) + 0.05, z)));
   const long = curve.getLength();
-  const uniforms = { uTime: air.uTime, uDim: air.uDim, uLong: { value: long }, uFlow: { value: 0 }, uTint: { value: AMBER.clone() }, uSoft: air.uSoft };
+  const uniforms = { uTime: air.uTime, uDim: air.uDim, uLong: { value: long }, uFlow: { value: 0 }, uTint: { value: WARM.clone() }, uSoft: air.uSoft };
   const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, dense.length * 2, 0.04, 5), new THREE.ShaderMaterial({
     uniforms,
     vertexShader: 'varying float vAt, vUp; void main() { vAt = uv.x; vUp = normal.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -132,7 +143,7 @@ function cable(points, bane) {
       void main() {
         float at = fract((vAt * uLong - uTime * 5.0) / 9.0);
         float pulse = smoothstep(0.62, 0.97, at) * smoothstep(1.0, 0.97, at);
-        gl_FragColor = vec4((uSoft * 0.5 * (0.6 + 0.4 * vUp) + uTint * uFlow * (0.12 + 1.1 * pulse)) * uDim, 1.0);
+        gl_FragColor = vec4((uSoft * 0.5 * (0.6 + 0.4 * vUp) + uTint * uFlow * (0.03 + 0.95 * pulse)) * uDim, 1.0);
         #include <colorspace_fragment>
       }`,
   }));
@@ -149,8 +160,8 @@ export class Power {
     const iron = new Pile();
     const y = this.y;
     iron.box([x, y + 0.12, z + 0.45], [2.9, 0.3, 1.3], { tint: [0.45, 0.42, 0.4] });
-    iron.box([x, y + 1.05, z + 0.5], [2.3, 1.6, 0.9], { tint: [0.52, 0.66, 0.58], skew: 0.01 });
-    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) iron.box([x + s * 1.27, y + 1.0, z + 0.18 + i * 0.1], [0.26, 1.3, 0.035], { tint: [0.45, 0.56, 0.5] });
+    iron.box([x, y + 1.05, z + 0.5], [2.3, 1.6, 0.9], { tint: [0.5, 0.51, 0.49], skew: 0.01 });
+    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) iron.box([x + s * 1.27, y + 1.0, z + 0.18 + i * 0.1], [0.26, 1.3, 0.035], { tint: [0.42, 0.43, 0.41] });
     for (const s of [-0.6, 0, 0.6]) {
       for (let k = 0; k < 4; k++) iron.rod([x + s, y + 1.86 + k * 0.1, z + 0.5], [x + s, y + 1.91 + k * 0.1, z + 0.5], 0.11 - 0.012 * k, [1.1, 0.7, 0.5], 10);
       iron.rod([x + s, y + 1.8, z + 0.5], [x + s, y + 2.4, z + 0.5], 0.03, [0.9, 0.85, 0.75], 6);
@@ -166,14 +177,14 @@ export class Power {
       return { kind, at, full: false };
     });
     group.add(iron.mesh(mats.gear));
-    this.hint = look.billboards(this.sockets.map((s) => ({ place: [...s.at.toArray(), 0], size: [0.8, 0.8], tint: [1.5, 0.75, 0.2, 0] })), look.halo());
+    this.hint = look.billboards(this.sockets.map((s) => ({ place: [...s.at.toArray(), 0], size: [0.8, 0.8], tint: [0.7, 0.58, 0.4, 0] })), look.halo());
     this.lamps = this.sockets.map(({ at }) => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2a14 }));
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshBasicMaterial({ color: WARN }));
       m.position.set(at.x, at.y + 0.46, at.z + 0.12);
       group.add(m);
       return m;
     });
-    this.beam = pillar(AMBER);
+    this.beam = pillar(WARM);
     this.beam.position.set(x, y, z);
     group.add(this.hint, this.beam);
     this.main = new Lever({ x: x + 2.6, z: z - 0.2, h: 0 }, mats);
@@ -184,16 +195,16 @@ export class Power {
       const box = new Pile();
       box.box([0, 0.24, 0], [0.8, 0.5, 0.56], { tint: [0.6, 0.56, 0.52], skew: 0.06, seed: place.x });
       const cabinet = new Pile();
-      cabinet.box([0, 0.9, 0.2], [0.7, 0.8, 0.08], { tint: [0.52, 0.66, 0.58] });
-      cabinet.box([-0.36, 0.9, 0.05], [0.05, 0.8, 0.36], { tint: [0.52, 0.66, 0.58] });
-      cabinet.box([0.36, 0.9, 0.05], [0.05, 0.8, 0.36], { tint: [0.52, 0.66, 0.58] });
-      cabinet.box([0, 1.31, 0.05], [0.8, 0.05, 0.4], { tint: [0.45, 0.56, 0.5] });
+      cabinet.box([0, 0.9, 0.2], [0.7, 0.8, 0.08], { tint: [0.5, 0.51, 0.49] });
+      cabinet.box([-0.36, 0.9, 0.05], [0.05, 0.8, 0.36], { tint: [0.5, 0.51, 0.49] });
+      cabinet.box([0.36, 0.9, 0.05], [0.05, 0.8, 0.36], { tint: [0.5, 0.51, 0.49] });
+      cabinet.box([0, 1.31, 0.05], [0.8, 0.05, 0.4], { tint: [0.42, 0.43, 0.41] });
       const home = new THREE.Group();
       home.position.copy(at);
-      const beam = pillar(AMBER);
+      const beam = pillar(WARM);
       const mesh = partModel(KINDS[i], mats);
       mesh.position.copy(at).y += 0.82;
-      const glow = look.billboards([{ place: [at.x, at.y + 0.82, at.z, 0], size: [1.5, 1.5], tint: [1.3, 0.7, 0.25, 0] }], look.halo());
+      const glow = look.billboards([{ place: [at.x, at.y + 0.82, at.z, 0], size: [1.5, 1.5], tint: [0.6, 0.5, 0.34, 0] }], look.halo());
       home.add(box.mesh(mats.concrete), cabinet.mesh(mats.gear), beam);
       group.add(home, mesh, glow);
       return { kind: KINDS[i], place, at, y: at.y, home, mesh, beam, glow, state: 'ligger', held: null };
@@ -201,7 +212,6 @@ export class Power {
     this.cables = CABLES.map((points) => cable(points, bane));
     for (const c of this.cables) group.add(c.mesh);
     this.cables[0].uniforms.uFlow.value = 0.55;
-    this.cables[1].uniforms.uTint.value.set('#59d8ff');
   }
 
   get found() { return this.parts.filter((p) => p.state !== 'ligger').length; }
@@ -226,6 +236,7 @@ export class Power {
         const close = hands.R && (!hands.L || hands.R.position.distanceTo(mesh.position) < hands.L.position.distanceTo(mesh.position)) ? 'R' : 'L';
         part.side = used ? { L: 'R', R: 'L' }[used] : close;
         part.state = 'med';
+        part.fresh = 0;
         part.beam.visible = part.glow.visible = false;
         event = { what: 'funnet', part };
       } else if (part.state === 'med') {
@@ -233,7 +244,9 @@ export class Power {
         const h = game.inVR ? hands[part.side] ?? hands.L ?? hands.R : null;
         n++;
         mesh.visible = !game.inVR || Boolean(h);
-        if (h) { mesh.position.copy(h.position).addScaledVector(h.direction, 0.08); mesh.rotation.set(0, Math.atan2(h.direction.x, h.direction.z), 0); } else if (!game.inVR) {
+        part.fresh += delta;
+        // Den glir inn i hånden i stedet for å hoppe.
+        if (h) { mesh.position.lerp(way.copy(h.position).addScaledVector(h.direction, 0.08), part.fresh > 0.3 ? 1 : 1 - Math.exp(-delta * 16)); mesh.rotation.set(0, Math.atan2(h.direction.x, h.direction.z), 0); } else if (!game.inVR) {
           mesh.position.set(-0.36 - 0.2 * (n - 1), -0.3, -0.7).applyMatrix4(game.camera.matrixWorld);
           mesh.rotation.set(0, Math.atan2(game.forward.x, game.forward.z), 0.15);
         }
@@ -244,14 +257,26 @@ export class Power {
         part.state = 'inne';
         socket.full = true;
         mesh.visible = true;
-        mesh.position.copy(socket.at);
-        mesh.rotation.set(0, 0, 0);
-        this.lamps[KINDS.indexOf(part.kind)].material.color.set(0x4dff8a);
+        part.slide = 0;
+        part.turned = Math.atan2(Math.sin(mesh.rotation.y), Math.cos(mesh.rotation.y));
+        part.where = mesh.position.clone();
+        this.lamps[KINDS.indexOf(part.kind)].material.color.set(LAMP);
         event = { what: 'satt inn', part };
+      } else if (part.slide < 1) {
+        // Klemmene drar den inn: først rett foran, så inn med et smell.
+        const was = part.slide;
+        part.slide = Math.min(1, part.slide + delta / 0.32);
+        const t = part.slide;
+        const { at } = this.sockets.find((s) => s.kind === part.kind);
+        const front = way.copy(at).setZ(at.z - 0.16);
+        if (t < 0.6) mesh.position.lerpVectors(part.where, front, 1 - (1 - t / 0.6) ** 2);
+        else mesh.position.copy(at).setZ(at.z - 0.16 * (1 - ((t - 0.6) / 0.4) ** 2));
+        mesh.rotation.set(0, part.turned * Math.max(0, 1 - t / 0.6), 0);
+        if (was < 1 && t === 1) event = { what: 'klikk', part };
       }
     }
     this.waits = Math.max(0, (this.waits ?? 0) - delta);
-    if (this.stage === 'deler' && this.placed === this.parts.length) { this.stage = 'bryter'; this.main.live = true; this.main.show(); }
+    if (this.stage === 'deler' && this.parts.every((p) => p.state === 'inne' && p.slide === 1)) { this.stage = 'bryter'; this.main.live = true; this.main.show(); }
     if (this.stage === 'bryter' && this.main.update(delta, game)) { this.stage = 'på'; event = { what: 'strøm' }; }
     this.beam.visible = this.stage === 'deler';
     this.hint.visible = this.stage === 'deler' && this.parts.some((p) => p.state === 'med');

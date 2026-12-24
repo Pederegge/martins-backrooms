@@ -2,6 +2,9 @@
 // Sett DUSTY inn i en fragment shader, legg uniforms fra air til, og kall dusty(farge, normal, sted).
 import * as THREE from 'three';
 
+// Lampene på alt man tar i: varmhvitt når noe er klart, og mørkerødt når noe mangler eller er farlig.
+export const [LAMP, WARN] = ['#e8c890', '#b8402a'];
+
 const colour = (...c) => new THREE.Vector3(...c);
 
 // low er lufta nær bakken bort fra lyset, glow er lufta mot lyset, og high er himmelen rett opp.
@@ -19,6 +22,8 @@ export const air = {
   uThick: { value: 0.01 },
   uBolt: { value: 0 },  // lynet, fra 0 til 1
   uDim: { value: 1 },   // slukker alt, til overganger
+  // Lyset fra øynene til titanen: hvor det kommer fra, veien det går, hvor smalt det er (cosinus), og fargen. Svart når det er av.
+  uGazeFrom: { value: colour(0, 0, 0) }, uGazeWay: { value: colour(0, -1, 0) }, uGazeTight: { value: 0.9 }, uGaze: { value: colour(0, 0, 0) },
 };
 
 const FROM = { uLow: 'low', uGlowing: 'glow', uHigh: 'high', uSunny: 'sun', uSoft: 'soft', uWay: 'way' };
@@ -33,7 +38,7 @@ export function setMood(a, b = a, part = 0) {
 setMood('by');
 
 export const DUSTY = /* glsl */`
-  uniform float uTime, uThick, uBolt, uDim; uniform vec3 uLow, uGlowing, uHigh, uSunny, uSoft, uWay;
+  uniform float uTime, uThick, uBolt, uDim; uniform vec3 uLow, uGlowing, uHigh, uSunny, uSoft, uWay, uGazeFrom, uGazeWay, uGaze; uniform float uGazeTight;
   vec3 airAt(vec3 way) {
     float side = max(dot(way, normalize(vec3(uWay.x, 0.12, uWay.z))), 0.0);
     vec3 c = mix(uLow, uGlowing, pow(side, 2.5) * 0.85 + 0.15 * (0.5 + 0.5 * dot(way, uWay)));
@@ -46,6 +51,14 @@ export const DUSTY = /* glsl */`
   }
   vec3 lightOn(vec3 n) {
     return uSoft * (0.72 + 0.4 * n.y) + uSunny * max(dot(n, uWay), 0.0) + uBolt * vec3(0.5, 0.6, 0.7) * (0.6 + 0.4 * n.y);
+  }
+  // Lyskjeglen fra titanen på en flate. Den er lysest i midten og myk ut mot kanten.
+  vec3 gazeOn(vec3 p, vec3 n) {
+    if (uGaze.r <= 0.001) return vec3(0.0);
+    vec3 to = p - uGazeFrom; to /= max(length(to), 0.01);
+    float in_ = clamp((dot(to, uGazeWay) - uGazeTight) / (1.0 - uGazeTight), 0.0, 1.0);
+    float soft = in_ * in_ * (3.0 - 2.0 * in_);
+    return uGaze * (soft * 0.75 + pow(in_, 6.0) * 0.5 + 0.35 * smoothstep(0.0, 0.12, in_) * smoothstep(0.45, 0.12, in_)) * (0.25 + 0.75 * max(dot(n, -to), 0.0));
   }
   vec3 throughAir(vec3 c, vec3 p) {
     vec3 to = p - cameraPosition; float d = length(to);
@@ -74,7 +87,7 @@ export function grit(map, { pale = 0.45, bright = 1.5, side = THREE.DoubleSide, 
         if (!gl_FrontFacing) n = -n;
         vec3 c = texture2D(uMap, vUv).rgb;
         c = mix(c, vec3(dot(c, vec3(0.35, 0.5, 0.15))), uPale) * vTint * uBright;
-        vec3 light = lightOn(n);
+        vec3 light = lightOn(n) + gazeOn(vP, n);
         c *= light;
         c += uWet * light * pow(max(dot(reflect(-uWay, n), v), 0.0), 18.0) * 0.6;
         gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
@@ -121,7 +134,7 @@ export function cards(map, { sway = 0, pale = 0.35, bright = 1.4 } = {}) {
         vec3 c = mix(t.rgb, vec3(dot(t.rgb, vec3(0.35, 0.5, 0.15))), uPale) * vTint * uBright * (0.35 + 0.65 * smoothstep(0.35, 0.95, t.a));
         vec3 n = normalize(vN);
         float face = abs(dot(n, uWay));
-        c *= uSoft * 1.1 + uSunny * (0.25 + 0.5 * face) + uBolt * 0.5;
+        c *= uSoft * 1.1 + uSunny * (0.25 + 0.5 * face) + uBolt * 0.5 + gazeOn(vP, uWay) * 0.8;
         gl_FragColor = vec4(tone(throughAir(c, vP)), min(a, 1.0));
         #include <colorspace_fragment>
       }`,
