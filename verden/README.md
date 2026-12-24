@@ -41,6 +41,9 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og
 - `teknikk.js`: maskinene og skjermene i samme stil: konsollen på tribunen, nøkkelstasjonen, nøkkelen, strømkjernen, klokka på hånden, kontrollrommet og møblene i lobbyen. Lages med `verktoy/teknikk.py`. `blank`, `write` og `cells` tegner skjermene, så alle ser like ut.
 - `eier.js`: datamaskinen bak speilet, med navneskiltet OWNER og flyving.
 - `atmos.js`: stemningslydene på hvert sted. `veiviser.js`: lysene i gulvet på romskipet. `dypet.js`: havdypet og fallet ned i det.
+- `ruinby.js`, `ruinhus.js` og `ruinflate.js`: ruinbyen. `ruinhus.js` lager husene, dekkene, bilvrakene og steinene, og `ruinflate.js` er materialet med ruhet, sot og støv.
+  Flatene er fotografert og kommer fra [Poly Haven](https://polyhaven.com) (CC0): Damaged Plaster, Rough Plaster Brick 04, Concrete Debris, Cracked Concrete og Rusty Metal 04. De pakkes med `verktoy/by_bilder.py`.
+  Lys og skygge er regnet ut på forhånd og ligger i `bilder/by-lys.webp`. Flytter du noe stort i byen, må bildet lages på nytt med `verktoy/lysrom.js`.
 - `kosmos.js`: galaksen, jorda, planetene og hyperfarten. Bildene er fra NASA og lages med `verktoy/kosmos.py`.
 - `hav.js`: undervannsbanen med luft og perler.
 - `portaler.js`: portalene og tunnelen mellom dem.
