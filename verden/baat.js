@@ -4,6 +4,7 @@ import * as look from './flater.js';
 import { Pile } from './ruinlys.js';
 import { heightAt } from './sjo.js';
 import { HULL } from './lett.js';
+import { LAMP, WARN } from './ruinlys.js';
 
 export const SEAT = { x: 0, y: 1.3, z: 0.62 }; // der øynene dine er i båten
 const smooth = THREE.MathUtils.smoothstep;
@@ -45,14 +46,14 @@ function hull(pile) {
   pile.box([0, 0.2, back.z], [back.wide * 2, 0.86, 0.09], { tint: RUST });
   pile.box([0, 0.36, 1.25], [1.8, 0.06, 0.34], { tint: [0.66, 0.5, 0.36] });
   // Påhengsmotoren bakpå.
-  pile.box([0, 0.86, 2.6], [0.46, 0.5, 0.42], { tint: [0.5, 0.24, 0.2], skew: 0.05 });
+  pile.box([0, 0.86, 2.6], [0.46, 0.5, 0.42], { tint: [0.3, 0.29, 0.28], skew: 0.05 });
   pile.box([0, 0.2, 2.62], [0.16, 1.1, 0.2], { tint: IRON });
 }
 
-// Jerrykannen. Den er rød og bulkete.
+// Jerrykannen. Den er av bulkete, olivengrønt stål.
 export function canModel() {
   const g = new THREE.Group();
-  const red = look.prop('#b3231a', { light: [0.75, 0.6, 0.55], shine: 0.6, glow: 0.05 });
+  const red = look.prop('#4c4a3a', { light: [0.75, 0.68, 0.58], shine: 0.5, glow: 0.04 });
   const dark = look.prop('#2b2422', { light: [0.6, 0.5, 0.45] });
   const add = (geometry, m, x, y, z, turn = 0) => { const mesh = new THREE.Mesh(geometry, m); mesh.position.set(x, y, z); mesh.rotation.z = turn; g.add(mesh); };
   add(new THREE.BoxGeometry(0.34, 0.4, 0.15), red, 0, 0.2, 0);
@@ -69,15 +70,15 @@ export function boatModel(mats) {
   const pile = new Pile();
   hull(pile);
   // Dashbordet.
-  pile.box([0, 0.46, -0.34], [1.72, 0.7, 0.34], { tint: [0.95, 0.78, 0.62], turn: new THREE.Matrix4().makeRotationX(0.22) });
-  pile.box([-0.6, 0.42, 0.02], [0.44, 0.44, 0.44], { tint: [0.72, 0.3, 0.22], skew: 0.04 });
+  pile.box([0, 0.46, -0.34], [1.72, 0.7, 0.34], { tint: [0.4, 0.39, 0.37], turn: new THREE.Matrix4().makeRotationX(0.22) });
+  pile.box([-0.6, 0.42, 0.02], [0.44, 0.44, 0.44], { tint: [0.36, 0.35, 0.33], skew: 0.04 });
   pile.box([0.6, 0.4, 0.02], [0.3, 0.42, 0.42], { tint: IRON, skew: 0.04 });
   pile.rod([0, 0.62, -0.2], [0, 0.72, -0.02], 0.03, IRON, 6);
   body.add(pile.mesh(mats.iron));
 
   const metal = look.prop('#8b8178', { light: [0.6, 0.52, 0.48], shine: 0.9 });
   const make = (geometry, material, parent = body) => { const m = new THREE.Mesh(geometry, material); parent.add(m); return m; };
-  const lit = () => look.prop('#ffb03a', { light: [0.6, 0.5, 0.45], glow: 0.12 });
+  const lit = () => look.prop('#6b6050', { light: [0.6, 0.55, 0.5], glow: 0.05, shine: 0.5 });
   const parts = {};
   const part = (name, at) => { const g = new THREE.Group(); g.position.set(...at); body.add(g); parts[name] = { root: g, home: g.position.clone(), light: lit() }; return g; };
   // Lokket på tanken.
@@ -107,7 +108,7 @@ export function boatModel(mats) {
   for (let i = 0; i < 3; i++) make(new THREE.CylinderGeometry(0.011, 0.011, 0.2, 6).translate(0, 0.1, 0).rotateZ((i / 3) * Math.PI * 2), metal, wheel);
   // Lampene som viser hvor mye skroget tåler.
   const lamps = Array.from({ length: HULL }, (_, i) => {
-    const m = make(new THREE.SphereGeometry(0.024, 10, 8), look.prop('#46ff8c', { glow: 0.9 }));
+    const m = make(new THREE.SphereGeometry(0.015, 10, 8), look.prop(LAMP, { glow: 0.8 }));
     m.position.set(-0.24 + i * 0.12, 0.86, -0.37);
     return m;
   });
@@ -115,7 +116,7 @@ export function boatModel(mats) {
   const from = new THREE.Vector3(0.28, 0.72, -0.24);
   return {
     root, body, parts, wheel, tilt, lamps,
-    show(left) { lamps.forEach((m, i) => m.material.uniforms.uColour.value.set(i < left ? (left < 3 ? '#ffb03a' : '#46ff8c') : '#3a0a06')); },
+    show(left) { lamps.forEach((m, i) => m.material.uniforms.uColour.value.set(i < left ? (left < 3 ? WARN : LAMP) : '#1a1512')); },
     cord() { const to = parts.cord.root.position; line.position.copy(from); line.scale.y = Math.max(0.01, from.distanceTo(to)); line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()); },
     // Ligger og vugger ved brygga.
     idle() {

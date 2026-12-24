@@ -9,6 +9,7 @@ import { makeTitan } from '../monstre/titan.js';
 import { makeKraken } from '../monstre/blekksprut.js';
 import { Sea } from './sjo.js';
 import { loadRoom, surface } from './ruinflate.js';
+import { LAMP, WARN } from './ruinlys.js';
 import { car, column, drift, lump, roll, ruin, slab, smooth } from './ruinhus.js';
 import { Pile, Puffs, air, cards, falling, grit, many, picture, setMood, skyDome } from './ruinlys.js';
 
@@ -144,8 +145,9 @@ export async function map() {
 }
 
 // Porten er stengt til strømmen er på og bryteren er dratt ned.
-Terrain.prototype.gate = function gate(shut) {
-  for (let x = GATE.x0 / CELL; x < GATE.x1 / CELL; x++) this.shut[shut ? 'add' : 'delete'](`h ${x} ${WALL.z1 / CELL}`);
+// gap er hvor langt hver dør har kommet fra midten, så du ikke går gjennom en dør som fortsatt er i veien.
+Terrain.prototype.gate = function gate(shut, gap = 0) {
+  for (let x = GATE.x0 / CELL; x < GATE.x1 / CELL; x++) this.shut[shut && Math.max(Math.abs(x * CELL - 32), Math.abs((x + 1) * CELL - 32)) > gap + 0.45 ? 'add' : 'delete'](`h ${x} ${WALL.z1 / CELL}`);
 };
 
 // --- Alt du ser ---
@@ -372,7 +374,7 @@ function theGate(mats) {
   const group = new THREE.Group();
   const doors = [-1, 1].map((s) => {
     const p = new Pile();
-    p.box([0, GATE.high / 2, 0], [4, GATE.high, 0.5], { tint: [1.1, 0.82, 0.66], scale: 0.18 });
+    p.box([0, GATE.high / 2, 0], [4, GATE.high, 0.5], { tint: [0.62, 0.6, 0.57], scale: 0.18 });
     for (let i = 0; i < 5; i++) p.box([0, 1 + i * 1.8, 0.32], [3.9, 0.3, 0.22], { tint: [0.6, 0.46, 0.4] });
     for (const x of [-1.8, 1.8]) p.box([x, GATE.high / 2, 0.32], [0.3, GATE.high, 0.2], { tint: [0.6, 0.46, 0.4] });
     p.box([0, 4.4, 0.42], [3.6, 0.24, 0.16], { tint: [0.8, 0.5, 0.36], turn: new THREE.Matrix4().makeRotationZ(0.62 * s) });
@@ -381,19 +383,27 @@ function theGate(mats) {
     group.add(m);
     return m;
   });
-  const bulb = new THREE.SphereGeometry(0.24, 14, 10);
+  const bulb = new THREE.SphereGeometry(0.13, 14, 10);
   const lamps = [-1.4, 0, 1.4].map((x) => {
-    const m = new THREE.Mesh(bulb, new THREE.MeshBasicMaterial({ color: 0xff2a14 }));
+    const m = new THREE.Mesh(bulb, new THREE.MeshBasicMaterial({ color: WARN }));
     m.position.set(32 + x, GATE.high + 1.2, WALL.z1 + 0.15);
     group.add(m);
     return m;
   });
   return {
-    group, doors, open: 0, goal: 0,
-    show(n) { lamps.forEach((m, i) => m.material.color.set(i < n ? 0x4dff8a : 0xff2a14)); },
+    group, doors, open: 0, goal: 0, time: 0, speed: 0,
+    get gap() { return 3.9 * this.open; },
+    show(n) { lamps.forEach((m, i) => m.material.color.set(i < n ? LAMP : WARN)); },
     update(delta) {
-      this.open += Math.sign(this.goal - this.open) * Math.min(Math.abs(this.goal - this.open), delta / 5);
-      doors.forEach((m, i) => { m.position.x = 32 + (i ? 1 : -1) * (2 + 3.9 * smooth(0, 1, this.open)); });
+      if (!this.goal || this.open >= 1) return;
+      this.time += delta;
+      // Et lite rykk når låsene slipper, og så skyter den tungt fart og bremser mykt.
+      const want = this.time < 0.9 ? 0 : Math.min(0.2, 0.03 + (1 - this.open) * 0.6);
+      this.speed += (want - this.speed) * (1 - Math.exp(-delta * 1.3));
+      this.open = Math.min(1, this.open + this.speed * delta);
+      if (this.open >= 1) this.speed = 0;
+      const jolt = this.time > 0.35 && this.time < 1.6 ? 0.03 * smooth(0.35, 0.42, this.time) * (1 - smooth(0.9, 1.6, this.time)) : 0;
+      doors.forEach((m, i) => { m.position.x = 32 + (i ? 1 : -1) * (2 + 3.9 * this.open + jolt); });
     },
   };
 }
