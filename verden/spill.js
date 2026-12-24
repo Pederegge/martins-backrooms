@@ -121,6 +121,7 @@ export class Game {
       if (e.code === 'KeyL' && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat) this.pressUse?.();
       if (e.code === 'Space' && !e.repeat) this.pressSwing?.();
+      if (e.code === 'KeyR' && !e.repeat) this.pressFire?.();
       if (e.code === 'KeyG' && !e.repeat) this.pressNext?.();
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
@@ -130,6 +131,10 @@ export class Game {
       if (!this.running || this.inVR) return;
       if (document.pointerLockElement !== canvas) this.lock();
       else this.pressSwing?.();
+    });
+    canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this.running && !this.inVR) this.pressFire?.();
     });
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
     document.addEventListener('pointerlockchange', () => this.onLock(document.pointerLockElement === canvas));
@@ -319,7 +324,7 @@ export class Game {
       }
       if (source.handedness === 'left' || source.handedness === 'right') this.gripping[source.handedness === 'left' ? 'L' : 'R'] = Boolean(pad.buttons[1]?.pressed);
       // B og Y er lyset. A bruker en evne, og X bytter evne.
-      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, 'pressLight']];
+      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, 'pressLight'], ...(source.handedness === 'left' ? [[0, 'pressFire']] : [])];
       for (const [button, press] of names) {
         const pressed = Boolean(pad.buttons[button]?.pressed);
         const key = `${press}-${source.handedness}`;

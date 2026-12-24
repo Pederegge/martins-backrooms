@@ -19,10 +19,10 @@ const dropShader = {
       gl_PointSize = min(60.0, size * 900.0 / max(0.2, -at.z));
     }`,
   fragmentShader: /* glsl */`
-    uniform float uLit; varying float vLife;
+    uniform float uLit; uniform vec3 uTint; varying float vLife;
     void main() {
       float r = length(gl_PointCoord - 0.5) * 2.0;
-      gl_FragColor = vec4(vec3(0.7, 0.9, 0.95) * uLit, (1.0 - smoothstep(0.4, 1.0, r)) * min(1.0, vLife * 2.5) * 0.85);
+      gl_FragColor = vec4(uTint * uLit, (1.0 - smoothstep(0.4, 1.0, r)) * min(1.0, vLife * 2.5) * 0.85);
       #include <colorspace_fragment>
     }`,
 };
@@ -40,27 +40,67 @@ const ringShader = {
     }`,
 };
 
+// Dråper som spruter og faller: vann, blod og gnister. Alle tegnes i én omgang.
+export class Drops {
+  constructor(scene, count, tint, { lit = { value: 0.4 }, size = 0.016 } = {}) {
+    this.drops = Array.from({ length: count }, () => ({ at: new THREE.Vector3(), speed: new THREE.Vector3(), life: 0, floor: 0 }));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    g.setAttribute('life', new THREE.BufferAttribute(new Float32Array(count), 1));
+    g.setAttribute('size', new THREE.BufferAttribute(Float32Array.from({ length: count }, (_, i) => 0.004 + size * ((i * 0.618) % 1) ** 2), 1));
+    this.points = new THREE.Points(g, new THREE.ShaderMaterial({ ...dropShader, uniforms: { uLit: lit, uTint: { value: new THREE.Vector3(...tint) } }, transparent: true, depthWrite: false }));
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    this.points.renderOrder = 5;
+    scene.add(this.points);
+    this.next = 0;
+  }
+
+  // aim(d, i) setter stedet og farten til én dråpe.
+  burst(count, floor, aim) {
+    for (let i = 0; i < count; i++) {
+      const d = this.drops[this.next++ % this.drops.length];
+      aim(d, i);
+      d.life = 1;
+      d.floor = floor;
+    }
+  }
+
+  fly(delta) {
+    const { position, life } = this.points.geometry.attributes;
+    let any = false;
+    this.drops.forEach((d, i) => {
+      if (d.life > 0) {
+        d.speed.y -= FALL * delta;
+        d.at.addScaledVector(d.speed, delta);
+        d.life = d.at.y < d.floor ? 0 : d.life - delta * 0.8;
+        any = true;
+      }
+      position.setXYZ(i, d.at.x, d.at.y, d.at.z);
+      life.setX(i, Math.max(0, d.life));
+    });
+    this.points.visible = any;
+    if (any) position.needsUpdate = life.needsUpdate = true;
+  }
+
+  clear() { for (const d of this.drops) d.life = 0; }
+}
+
 export class Water {
   constructor(scene) {
     this.lit = { value: 0.4 };
-    this.drops = Array.from({ length: DROPS }, () => ({ at: new THREE.Vector3(), speed: new THREE.Vector3(), life: 0, floor: 0 }));
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DROPS * 3), 3));
-    g.setAttribute('life', new THREE.BufferAttribute(new Float32Array(DROPS), 1));
-    g.setAttribute('size', new THREE.BufferAttribute(Float32Array.from({ length: DROPS }, (_, i) => 0.004 + 0.016 * ((i * 0.618) % 1) ** 2), 1));
-    this.points = new THREE.Points(g, new THREE.ShaderMaterial({ ...dropShader, uniforms: { uLit: this.lit }, transparent: true, depthWrite: false }));
+    this.drops = new Drops(scene, DROPS, [0.7, 0.9, 0.95], { lit: this.lit });
     const flat = new THREE.PlaneGeometry(2.4, 2.4).rotateX(-Math.PI / 2);
     this.rings = Array.from({ length: 3 }, () => {
       const uniforms = { uLit: this.lit, uAge: { value: 1 } };
       return new THREE.Mesh(flat, new THREE.ShaderMaterial({ ...ringShader, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     });
-    for (const m of [this.points, ...this.rings]) { m.frustumCulled = false; m.visible = false; m.renderOrder = 5; }
+    for (const m of this.rings) { m.frustumCulled = false; m.visible = false; m.renderOrder = 5; }
     // Alt får vannets farge, også det som ikke bryr seg om tåka.
     this.veil = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 8), new THREE.MeshBasicMaterial({ color: 0x0b4a55, transparent: true, opacity: 0.28, side: THREE.BackSide, depthTest: false, depthWrite: false }));
     this.veil.renderOrder = 900;
     this.veil.visible = false;
-    scene.add(this.points, this.veil, ...this.rings);
-    this.next = 0;
+    scene.add(this.veil, ...this.rings);
     this.fog = new THREE.Color();
     this.reset();
   }
@@ -72,7 +112,7 @@ export class Water {
     this.quiet = 0;
     this.tinted = false;
     this.veil.visible = false;
-    for (const d of this.drops) d.life = 0;
+    this.drops.clear();
   }
 
   // Etter at du er flyttet: er du gått i vannet, dukket eller kommet opp?
@@ -112,16 +152,12 @@ export class Water {
 
   // hard går fra 0 til 1.
   splash(game, x, y, z, hard) {
-    const count = Math.round(12 + 110 * hard);
-    for (let i = 0; i < count; i++) {
-      const d = this.drops[this.next++ % DROPS];
+    this.drops.burst(Math.round(12 + 110 * hard), y, (d) => {
       const way = Math.random() * Math.PI * 2;
       const out = (0.3 + Math.random()) * (0.4 + hard);
       d.at.set(x + Math.cos(way) * 0.25 * hard, y, z + Math.sin(way) * 0.25 * hard);
       d.speed.set(Math.cos(way) * out, (0.8 + Math.random() * 1.6) * (0.6 + hard), Math.sin(way) * out);
-      d.life = 1;
-      d.floor = y;
-    }
+    });
     const ring = this.rings.reduce((a, b) => (a.material.uniforms.uAge.value > b.material.uniforms.uAge.value ? a : b));
     ring.position.set(x, y + 0.015, z);
     ring.material.uniforms.uAge.value = 0;
@@ -131,20 +167,7 @@ export class Water {
   }
 
   fly(delta) {
-    const { position, life } = this.points.geometry.attributes;
-    let any = false;
-    this.drops.forEach((d, i) => {
-      if (d.life > 0) {
-        d.speed.y -= FALL * delta;
-        d.at.addScaledVector(d.speed, delta);
-        d.life = d.at.y < d.floor ? 0 : d.life - delta * 0.8;
-        any = true;
-      }
-      position.setXYZ(i, d.at.x, d.at.y, d.at.z);
-      life.setX(i, Math.max(0, d.life));
-    });
-    this.points.visible = any;
-    if (any) position.needsUpdate = life.needsUpdate = true;
+    this.drops.fly(delta);
     for (const r of this.rings) {
       const { uAge } = r.material.uniforms;
       uAge.value = Math.min(1, uAge.value + delta / 1.3);

@@ -356,3 +356,14 @@ save('sug', indraft(), 0.6)
 save('knas', crunch(), 0.7)
 save('negler', nails(), 0.4)
 save('mumle', mutter(), 0.6)
+
+
+def shot(seconds=0.5):
+    """Et skudd av energi: en tone som stuper, og en liten rest av strøm."""
+    t = times(seconds)
+    fall = 1500 * np.exp(-t * 16) + 95
+    tone = np.sin(2 * np.pi * np.cumsum(fall) / RATE + 2.2 * np.sin(2 * np.pi * np.cumsum(fall * 0.51) / RATE))
+    return (np.tanh(1.8 * tone) * np.exp(-t * 9) + 0.5 * band(rng.standard_normal(len(t)), 900, 6000) * np.exp(-t * 26)) * ends(t, seconds, 0.003, 0.1)
+
+
+save('skudd', shot(), 0.55)
