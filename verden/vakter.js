@@ -5,14 +5,14 @@ import { Figure, loadFigure } from '../monstre/figur.js';
 import { Voice } from '../monstre/stemme.js';
 
 export const GUARD = {
-  sees: 10.5,       // så langt ser den, i meter
-  behind: 4,        // og så langt når du er bak den
+  sees: 9,          // så langt ser den, i meter
+  behind: 3,        // og så langt når du er bak den
   walk: 0.8,
-  run: 2.55,        // litt fortere enn du går, men saktere enn du kan dra deg
-  leash: 13,        // så langt fra plassen sin løper den
-  alarm: 1.0,       // så lenge stopper den og brøler før den løper
+  run: 2.0,         // saktere enn du kan dra deg
+  leash: 11,        // så langt fra plassen sin løper den
+  alarm: 1.5,       // så lenge stopper den og brøler før den løper
   stabs: 1.55,      // så nær må den være for å stikke etter deg
-  spear: [0.5, 1.85], // spydet treffer etter så mange sekunder, og når så langt
+  spear: [0.65, 1.7], // spydet treffer etter så mange sekunder, og når så langt
   gone: 6,          // så lenge blir den liggende
 };
 const FILE = './figurer/vakt.glb';

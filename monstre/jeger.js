@@ -3,17 +3,17 @@ import { CELL, POOL, SIZE, cellIndex } from '../verden/bane.js';
 
 // Tallene som avgjør hvor farlig monsteret er. På skjermen går du 2,0 og løper 3,6 meter i sekundet. I VR kommer det an på armene.
 export const CHOICES = {
-  walk: 1.2,        // fart når det lusker
-  chase: 2.1,       // fart når det jager
-  swim: 0.45,       // så mye av farten har det igjen i dypt vann. Det er det samme som for deg
+  walk: 1.1,        // fart når det lusker
+  chase: 1.7,       // fart når det jager
+  swim: 0.45,       // så mye av farten har det igjen i dypt vann. Du svømmer fortere
   closer: 1,        // så mange meter nærmere kommer det hver gang du skrur på lyset
-  sight: 12,        // hvor langt det ser, i meter
+  sight: 11,        // hvor langt det ser, i meter
   hearing: 5,       // løper du så nær, hører det deg gjennom veggen
-  memory: 5,        // sekunder det leter etter at det mistet deg av syne
-  stamina: 12,      // sekunder det orker å jage før det må puste
-  breath: 14,       // og så lenge går det hjemover uten å se etter deg, så veien blir fri
-  reach: 1.0,       // så nær må det være for å ta deg
-  calm: 12,         // sekunder fred når du begynner, og etter at det har tatt deg
+  memory: 4,        // sekunder det leter etter at det mistet deg av syne
+  stamina: 9,       // sekunder det orker å jage før det må puste
+  breath: 18,       // og så lenge går det hjemover uten å se etter deg, så veien blir fri
+  reach: 0.9,       // så nær må det være for å ta deg
+  calm: 18,         // sekunder fred når du begynner, og etter at det har tatt deg
   unmarked: false,  // skal det være monster også på kart uten en «monster»-plass?
   secretWalls: false, // kan det gå gjennom hemmelige vegger?
 };

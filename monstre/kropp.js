@@ -1,6 +1,7 @@
 // Spillerens egen kropp. Den følger hodet, og armene følger kontrollerne i VR.
 import * as THREE from 'three';
 import { Figure } from './figur.js';
+import { Strokes } from './svommetak.js';
 
 const HIDDEN = 'Hodet';       // delen man ellers ville sett innsiden av
 const LONGEST = 2.3;          // så mye kan armene strekke seg for å nå fram til kontrolleren
@@ -29,6 +30,7 @@ export class PlayerBody {
     this.root.updateWorldMatrix(true, true);
     this.height = this.figure.bones.Øyne.getWorldPosition(a).y; // knokkelen Øyne sitter i øyehøyde
     this.legs = false;
+    this.strokes = new Strokes();
     this.reset();
   }
 
@@ -49,15 +51,16 @@ export class PlayerBody {
   }
 
   // big er hvor store armene er. 1 er vanlig.
-  update(delta, { head, forward, inVR, hands, big = 1 }) {
+  // swimming og under sier om du er i dypt vann, og om øynene er under flaten.
+  update(delta, { head, forward, inVR, hands, big = 1, swimming = false, under = false }) {
     const heading = Math.atan2(forward.x, forward.z);
     // Ser du rett ned, er retningen usikker. Da beholdes den gamle.
     if (this.turn === null) this.turn = heading;
     if (this.last) {
-      const moved = Math.hypot(head.x - this.last.x, head.z - this.last.z) / Math.max(delta, 0.001);
+      const moved = Math.hypot(head.x - this.last.x, swimming ? head.y - this.last.y : 0, head.z - this.last.z) / Math.max(delta, 0.001);
       this.speed += (Math.min(moved, 4) - this.speed) * Math.min(1, delta * 8);
     }
-    this.last = { x: head.x, z: head.z };
+    this.last = { x: head.x, y: head.y, z: head.z };
     const off = Math.atan2(Math.sin(heading - this.turn), Math.cos(heading - this.turn));
     if (Math.abs(forward.y) < 0.92 && (!inVR || this.speed > 0.5 || Math.abs(off) > 0.6)) this.turn += off * Math.min(1, delta * (inVR ? 5 : 20));
 
@@ -67,7 +70,7 @@ export class PlayerBody {
     // Kroppen henger under hodet. Den er like høy som øynene er over bakken når du ligger i ro.
     this.root.position.set(head.x - Math.sin(this.turn) * back, head.y - this.height, head.z - Math.cos(this.turn) * back);
 
-    if (inVR || this.speed < 0.25) this.figure.play('Stå');
+    if (inVR || swimming || this.speed < 0.25) this.figure.play('Stå');
     else {
       const name = this.speed > 2.7 ? 'Løp' : 'Gå';
       this.figure.play(name, { speed: this.speed / STRIDE[name] });
@@ -77,6 +80,24 @@ export class PlayerBody {
     this.walk(delta);
     this.root.updateWorldMatrix(true, true);
     for (const side of ['L', 'R']) if (hands[side]) this.reach(side, hands[side], big);
+    if (!inVR) this.swim(delta, head, forward, swimming, under, big);
+  }
+
+  // På skjerm svømmer apen selv, med crawl i flaten og brysttak under vann.
+  swim(delta, head, forward, swimming, under, big) {
+    const { strokes } = this;
+    const pitch = under ? Math.asin(THREE.MathUtils.clamp(forward.y, -0.8, 0.8)) : 0;
+    if (!strokes.update(delta, { swimming, under, speed: this.speed, pitch })) return;
+    for (const side of ['L', 'R']) {
+      const [position, direction] = [new THREE.Vector3(), new THREE.Vector3()];
+      position.copy(strokes.at[side]).applyAxisAngle(up, this.turn).add(head);
+      direction.copy(strokes.to[side]).applyAxisAngle(up, this.turn);
+      if (strokes.on < 1) {
+        const palm = this.figure.bones[`Hånd${side}`];
+        position.lerp(palm.getWorldPosition(a), 1 - strokes.on);
+      }
+      this.reach(side, { position, direction }, big);
+    }
   }
 
   // Beina følger med når du går, og stubbene rører litt på seg.
