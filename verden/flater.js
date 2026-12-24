@@ -416,7 +416,7 @@ export function field(colour = [0.2, 1, 0.45], strength = 1) {
         float edge = smoothstep(0.93, 1.0, vUv.y) + smoothstep(0.05, 0.0, vUv.y);
         float light = 0.05 + 0.5 * line * (0.35 + n) + 0.25 * wave + 0.12 * smoothstep(0.5, 0.75, n) + 0.4 * edge;
         light *= uPower >= 1.0 ? 1.0 : (1.0 - hole);
-        gl_FragColor = vec4(uColour * light * uStrength * smoothstep(0.0, 0.3, uPower) * (1.0 - 0.7 * uDay), 1.0);
+        gl_FragColor = vec4(uColour * light * uStrength * smoothstep(0.0, 0.3, uPower) * (1.0 - 0.7 * uDay) * (1.0 - 0.94 * fogAmount(distance(vWorld, cameraPosition))), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -480,7 +480,8 @@ export function sky() {
         // Ribbene i kuppelen.
         float around = atan(w.z, w.x) * 24.0 / 6.2831853;
         float rib = smoothstep(0.03, 0.0, abs(fract(around) - 0.5) * (1.0 - up)) + smoothstep(0.012, 0.0, abs(fract(up * 6.0) - 0.5) * 0.4);
-        return c + vec3(0.02, 0.1, 0.05) * rib * (0.25 + 0.4 * cloud);
+        // Tåka ligger langs bakken, så bare det øverste av himmelen synes.
+        return (c + vec3(0.02, 0.1, 0.05) * rib * (0.25 + 0.4 * cloud)) * mix(0.1, 0.5, smoothstep(0.1, 0.8, up)) + uFogColour * 0.13 * smoothstep(0.42, 0.02, up);
       }
       vec3 brightSky(vec3 w, float up) {
         float gold = smoothstep(0.1, 0.6, uLow);
@@ -532,6 +533,71 @@ export function sky() {
         vec3 c = uDay > 0.0 ? brightSky(w, up) : vec3(0.0);
         if (uDay < 1.0) c = mix(darkSky(w, up), c, uDay);
         gl_FragColor = vec4(finish(c), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Tåkebanker som siger over gresset om natta.
+export function banks() {
+  return new THREE.ShaderMaterial({
+    uniforms: shared, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`
+      uniform float uTime, uDay;
+      ${BILLBOARD}
+      void main() {
+        vUv = uv; vSeed = place.w;
+        vec3 centre = place.xyz + vec3(sin(uTime * 0.05 + place.w * 40.0), 0.0, cos(uTime * 0.04 + place.w * 70.0)) * 3.0;
+        vec3 at = facing(centre, position.xy * size, true);
+        gl_Position = uDay < 0.98 && vDist < 34.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; uniform float uDay;
+      varying vec2 vUv; varying float vSeed, vDist;
+      ${FINISH}
+      void main() {
+        float puff = texture2D(uNoise, vUv * vec2(0.55, 0.3) + vec2(uTime * 0.008 + vSeed, vSeed * 3.0)).r * 0.6 + texture2D(uNoise, vUv * vec2(1.3, 0.7) - uTime * 0.011).g * 0.4;
+        vec2 p = vUv * 2.0 - 1.0;
+        float shape = smoothstep(1.0, 0.2, length(p * vec2(1.0, 1.1))) * smoothstep(0.32, 0.66, puff);
+        gl_FragColor = vec4(finish(uFogColour * 0.115), shape * 0.62 * (1.0 - uDay) * smoothstep(1.0, 4.0, vDist));
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Noen står i tåka og ser på deg. Går du nærmere, er det ingen der.
+export function standing() {
+  return new THREE.ShaderMaterial({
+    uniforms: shared, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`
+      uniform float uDay;
+      ${BILLBOARD}
+      void main() {
+        vUv = uv; vSeed = place.w;
+        vec3 at = facing(place.xyz + vec3(0.0, size.y * 0.5, 0.0), position.xy * size, true);
+        gl_Position = uDay < 0.5 && vDist < 24.0 && vDist > 6.5 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uDay;
+      varying vec2 vUv; varying float vSeed, vDist;
+      ${FINISH}
+      void main() {
+        // Et tynt menneske med altfor lange armer og hodet på skakke.
+        vec2 p = vec2((vUv.x - 0.5) * 1.1, vUv.y * 2.6);
+        float tilt = (vSeed - 0.5) * 0.9;
+        vec2 h = p - vec2(0.03 * tilt, 2.34);
+        h = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * h;
+        float d = length(h / vec2(0.115, 0.17)) - 1.0;
+        d = min(d * 0.13, abs(p.x) - 0.035 + 0.9 * step(2.2, p.y));                                                   // hals og rygg
+        d = min(d, max(abs(p.x) - 0.1 - 0.09 * smoothstep(1.2, 2.05, p.y), max(1.15 - p.y, p.y - 2.1)));                  // kropp
+        d = min(d, max(abs(abs(p.x) - 0.075) - 0.045, p.y - 1.25));                                                      // bein
+        float arm = abs(abs(p.x) - 0.23 - 0.05 * sin(p.y * 2.4 + vSeed * 6.0)) - 0.024 - 0.02 * step(p.y, 0.75);
+        d = min(d, max(arm, max(0.5 - p.y, p.y - 2.06)));                                                                // armer ned til knærne
+        float body = smoothstep(0.03, -0.015, d);
+        float seen = smoothstep(6.6, 9.5, vDist) * smoothstep(24.0, 15.0, vDist) * (1.0 - uDay * 2.0);
+        vec2 e = vec2(abs(h.x) - 0.045, h.y - 0.02);
+        float eye = smoothstep(0.017, 0.006, length(e)) * step(0.35, fract(vSeed * 5.0 + uTime * 0.03));
+        gl_FragColor = vec4(finish(uFogColour * 0.012 + vec3(0.55, 0.6, 0.5) * eye * 0.5), body * seen * 0.9);
         #include <colorspace_fragment>
       }`,
   });

@@ -534,7 +534,7 @@ export async function buildWorld(bane, renderer) {
         tint.setW(0, lock.shut);
         tint.needsUpdate = true;
       }
-      look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar((safe ? 0.75 : normal.ambient + 0.1 * sun.day) * (1 - dim));
+      look.shared.uAmbient.value.setRGB(1, 0.92, 0.74).multiplyScalar((safe ? 0.75 : normal.ambient * (outside ? 0.35 + 0.65 * sun.day : 1) + 0.1 * sun.day) * (1 - dim));
       look.shared.uGain.value = (safe ? 0.5 : normal.gain) * (1 - dim);
       const thick = sun.fog(normal.fog, FOG_COLOURS[fogColour].rgb);
       look.shared.uFog.value = safe ? 0 : thick;
