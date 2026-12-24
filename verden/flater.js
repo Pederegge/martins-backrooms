@@ -83,10 +83,10 @@ export const FINISH = /* glsl */`
   }`;
 
 // Vegger, gulv og tak.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit } },
-    defines: { ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), PAINT: paint || 0 },
+    defines: { ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       ${LIT_VERTEX}
       varying vec2 vUv; varying vec3 vLight, vWorld;
@@ -142,6 +142,13 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         // Store flekker som går på tvers av mønsteret, så det ikke ser kopiert ut.
         float dirt = texture2D(uNoise, vWorld.xz * 0.047 + vWorld.y * vec2(0.071, 0.033)).r;
         c *= uBright * mix(1.0, 0.62 + 0.62 * smoothstep(0.25, 0.7, dirt), uDirt);
+        #ifdef SEA // alger nederst og i flekker, og lyset fra bølgene som danser over alt
+          float slime = smoothstep(0.35, 0.65, texture2D(uNoise, vWorld.xz * 0.09 + vWorld.y * vec2(0.13, 0.21)).g + 0.3 * smoothstep(-3.5, -7.0, vWorld.y));
+          c = mix(c, dot(c, vec3(0.4)) * vec3(0.32, 0.62, 0.3), 0.75 * slime * step(vWorld.y, 0.0));
+          vec2 w = vWorld.xz * 0.17 + vWorld.y * vec2(0.19, 0.12);
+          float net = texture2D(uNoise, w + uTime * vec2(0.013, 0.009)).r - texture2D(uNoise, w.yx * 1.3 - uTime * vec2(0.011, 0.015)).g;
+          c *= 1.0 + 1.7 * pow(max(1.0 - abs(net) * 6.0, 0.0), 2.0) * smoothstep(-9.0, -1.0, vWorld.y) * step(vWorld.y, 0.0);
+        #endif
         c *= vLight;
         #ifdef LIT
           c += strip;
@@ -223,11 +230,11 @@ export function water() {
         float level = lamp.a > 0.9 ? uLevels.x : lamp.a > 0.6 ? uLevels.y : uLevels.z;
         vec3 mirror = lamp.rgb * level * 2.6 * exp(-far * 0.12) + vLight * 0.32;
         float fresnel = 0.07 + 0.93 * pow(1.0 - clamp(dot(-toPoint / d, n), 0.0, 1.0), 4.0);
-        vec3 deep = mix(vec3(0.05, 0.16, 0.15), vec3(0.012, 0.05, 0.075), vDeep) * vLight * (1.0 + 1.6 * wave.x);
+        vec3 deep = mix(vec3(0.05, 0.16, 0.15), vec3(0.012, 0.05, 0.075), min(vDeep, 1.0)) * vLight * (1.0 + 1.6 * wave.x);
         vec3 c = mix(deep, mirror, fresnel);
         float f = fogAmount(d);
         c = mix(c, uFogColour * (0.02 + vLight * 0.55), f);
-        gl_FragColor = vec4(finish(c), max(mix(mix(0.5, 0.86, vDeep), 0.96, fresnel), f));
+        gl_FragColor = vec4(finish(c), max(mix(mix(0.5, 0.86, min(vDeep, 1.0)), 0.96, fresnel), f));
         #include <colorspace_fragment>
       }`,
   });
@@ -293,41 +300,6 @@ export function flame() {
         c = mix(c, vec3(1.0, 0.88, 0.5), smoothstep(0.6, 1.0, heat * (1.15 - p.y)));
         c *= heat * 1.7 * uLevels.w * (1.0 - 0.8 * fogAmount(vDist));
         gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
-
-// En oval virvel som man går inn i.
-export function portal() {
-  return new THREE.ShaderMaterial({
-    uniforms: shared, transparent: true, depthWrite: false,
-    vertexShader: /* glsl */`
-      ${BILLBOARD}
-      void main() {
-        vUv = uv; vSeed = place.w; vTint = tint;
-        gl_Position = projectionMatrix * viewMatrix * vec4(facing(place.xyz, position.xy * size, true), 1.0);
-      }`,
-    fragmentShader: /* glsl */`
-      uniform sampler2D uNoise;
-      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
-      ${FINISH}
-      void main() {
-        vec2 p = (vUv - 0.5) * 2.0;
-        float r = length(p);
-        float turn = atan(p.y, p.x) / 6.2831853;
-        // To lag med støy som skrur seg innover i hver sin fart. Heltall rundt gir ingen skjøt.
-        float a = textureLod(uNoise, vec2(turn * 2.0 + r * 0.9 - uTime * 0.05, r * 0.45 + uTime * 0.12 + vSeed), 1.0).r;
-        float b = textureLod(uNoise, vec2(turn * 3.0 + r * 1.4 - uTime * 0.09, r * 0.8 + uTime * 0.2), 1.0).g;
-        float edge = 0.86 + 0.16 * (a - 0.5);
-        float body = smoothstep(edge, edge - 0.07, r);
-        float rim = smoothstep(edge - 0.32, edge - 0.02, r) * body;
-        float swirl = smoothstep(0.42, 0.72, a * 0.6 + b * 0.5) * smoothstep(0.05, 0.5, r);
-        // vTint.a er hvor stengt portalen er. En stengt portal er nesten svart, med en svak ring.
-        float power = 1.0 - vTint.a;
-        vec3 c = vTint.rgb * (0.02 + power * (0.03 + 1.1 * swirl) + (0.12 + 1.38 * power) * rim) + vec3(0.6) * rim * swirl * power;
-        c = mix(c, uFogColour * vTint.rgb * 0.4, 0.7 * fogAmount(vDist));
-        gl_FragColor = vec4(finish(c), body * 0.97);
         #include <colorspace_fragment>
       }`,
   });

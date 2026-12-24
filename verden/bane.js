@@ -7,6 +7,7 @@ export const HEIGHT = 2.7;   // meter fra gulv til tak
 export const POOL = 0.38;    // hvor dypt vannet er, i meter
 export const DEEP = 1.9;     // dypt vann, der man må svømme
 export const SEA = 7;        // havet: her dykker man
+export const LID = -0.1;     // undersiden av lokket over vannet
 export const HOLE = 9;       // så langt ned ser man i et hull
 export const SQUARE = 0;     // vanlig rute
 // Skrå ruter mangler ett hjørne. Tallet sier hvilket: 1 oppe til venstre, 2 oppe til høyre, 3 nede til høyre, 4 nede til venstre.
@@ -67,11 +68,13 @@ export const THINGS = [
   'tank',      // en tank med noe levende i
   'hologram',
   'speil',     // speilet i lobbyen, på veggen du ser mot når turn er som for start: over ruta, eller til venstre med 3. Man kan gå gjennom det
+  'perle',     // en av perlene på havbunnen
+  'bobler',    // en strøm av bobler på havbunnen. Der kan man puste
   'romvesen',  // et sted der et kjempestort romvesen lener seg inn
 ];
 
 // Kart en portal kan føre til, og hvor de ligger.
-export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', bum: './rom/bum.json', arena: './rom/arena.json' };
+export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', bum: './rom/bum.json', arena: './rom/arena.json' };
 
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;
@@ -112,6 +115,9 @@ export class Bane {
   depthAt(x, y) {
     return this.holeAt(x, y) ? HOLE : [0, POOL, DEEP, 0, SEA][this.waterAt(x, y)];
   }
+
+  // Høyden taklampa henger i, målt fra gulvet. Der det er lokk over vannet, henger den under lokket.
+  lampAt(x, y) { return this.airAt(x, y) ? HEIGHT : LID; }
 
   // Hvor høyt ligger bakken her, i meter? Alltid 0 innendørs. Vann og hull regnes ikke med, se depthAt.
   // En spøkelsesbakke ser ut som en bakke, men man går rett gjennom den.

@@ -192,8 +192,8 @@ export class HuntGame extends Game {
   }
 
   // Portaler og hull virker ikke mens et monster har tak i deg.
-  startTrip(kind, target) {
-    if (!this.scare) super.startTrip(kind, target);
+  startTrip(kind, target, ...why) {
+    if (!this.scare) super.startTrip(kind, target, ...why);
   }
 
   // Monstrene går tilbake til plassene sine, og du får litt fred.
