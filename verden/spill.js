@@ -596,7 +596,7 @@ export class Game {
         this.world.group.visible = true;
         this.place(portal.again ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
       } else if (!(await this.goBack(trip, from))) return;
-      this.say('That place did not load.\nPlease try again.', 8);
+      this.say('That did not load. Try again.', 8);
     } finally {
       clearTimeout(late);
       if (this.travelling === trip) this.travelling = null;

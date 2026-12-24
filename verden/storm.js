@@ -33,10 +33,10 @@ const v = new THREE.Vector3();
 
 // Det du må gjøre for å starte motoren.
 const STEPS = [
-  { part: 'tank', kind: 'hold', time: 2.4, vr: 'Hold your hand on the tank\nto pour in the fuel', screen: 'Look at the tank and hold SPACE\nto pour in the fuel' },
-  { part: 'choke', kind: 'hold', time: 0.7, vr: 'Grab the choke\nand hold it out', screen: 'Look at the choke\nand hold SPACE' },
-  { part: 'cord', kind: 'pull', times: 3, vr: 'Grab the cord\nand pull it hard! 3 times', screen: 'Look at the cord and\npress SPACE 3 times' },
-  { part: 'gas', kind: 'push', time: 0.6, vr: 'Push the throttle\nforward. GO!', screen: 'Look at the throttle\nand hold SPACE. GO!' },
+  { part: 'tank', kind: 'hold', time: 2.4, vr: 'Pour in the fuel.\nHold your hand on the tank.', screen: 'Pour in the fuel.\nLook at the tank, hold SPACE' },
+  { part: 'choke', kind: 'hold', time: 0.7, vr: 'Pull out the choke.', screen: 'Look at the choke,\nhold SPACE' },
+  { part: 'cord', kind: 'pull', times: 3, vr: 'Pull the cord hard!', screen: 'Look at the cord,\npress SPACE' },
+  { part: 'gas', kind: 'push', time: 0.6, vr: 'Push the throttle!', screen: 'Look at the throttle,\nhold SPACE' },
 ];
 
 export const sphere = (r, material) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), material); m.frustumCulled = false; m.visible = false; return m; };
@@ -238,7 +238,7 @@ export class Ride {
     raft.rotation.set(0.06 * Math.sin(this.time * 1.3), 0.4, 0.07 * Math.sin(this.time * 1.7));
     this.raftRing.position.set(at.x, 0.5, at.z);
     gun.lie(v.set(at.x, raft.position.y + 0.85, at.z), 0.9);
-    if (!at.near && at.z > this.z - 60) { at.near = true; game.say(this.missed ? 'Another bazooka!\nSteer into it!' : 'A bazooka on the wreckage!\nSteer into it!', 3.5); }
+    if (!at.near && at.z > this.z - 60) { at.near = true; game.say('Get the bazooka!', 3.5); }
     const reached = Math.abs(at.x - this.x) < RAFT.reach && Math.abs(at.z - this.z + 1) < 3.4;
     const grabbed = Object.values(game.hands()).some((h) => h.position.distanceTo(gun.root.position) < 0.9);
     if (reached || grabbed) {
@@ -246,7 +246,7 @@ export class Ride {
       raft.visible = this.raftRing.visible = false;
       this.sound.once('metall');
       game.shudder(0.9, 160);
-      game.say(game.inVR ? 'Aim at the monster\nand pull the trigger!' : 'Aim at the monster\nand click to fire!', 5);
+      game.say(game.inVR ? 'Pull the trigger!' : 'Click to fire', 5);
     } else if (at.z > this.z + 6) { this.missed = true; this.float(this.z - RAFT.next); }
   }
 
@@ -266,7 +266,7 @@ export class Ride {
     this.course = this.course.filter((o) => o.mesh.position.z >= this.shore + 62);
     this.sound.once('jubel');
     game.shudder(1, 500);
-    game.say('You sank the monster!', 4);
+    game.say('You sank it!', 4);
   }
 
   get timed() { return this.stage === 'start' || this.stage === 'fart'; } // klokka går
@@ -397,7 +397,7 @@ export class Ride {
     this.sound.atmos.place = 'storm';
     this.attack = { kind: null, wait: 5, side: 1, count: 0, up: 0 };
     this.sound.from('titanbrol', [32, 20, 36], { level: 2.4, reach: 26 });
-    game.say(game.inVR ? 'Steer with the wheel\nor the left stick!' : 'Steer with A and D!', 5);
+    game.say(game.inVR ? 'Steer!' : 'A and D to steer', 5);
   }
 
   // --- Fart ---
@@ -440,7 +440,7 @@ export class Ride {
     this.safe = Math.max(0, this.safe - delta);
     this.rough = past(this.z, -10, -120);
     this.engine?.set({ rate: 0.8 + 0.6 * (this.speed / SPEED), at: [this.x, 1, this.z + 2.4], level: 0.75 });
-    if (!this.warned && this.z < -45) { this.warned = true; game.say('A storm!\nDodge the wrecks!', 4); }
+    if (!this.warned && this.z < -45) { this.warned = true; game.say('Dodge the wrecks!', 4); }
     for (const o of this.course) {
       const { position: p } = o.mesh;
       o.mesh.visible = p.z < this.z + 25 && p.z > this.z - 130;
@@ -462,7 +462,7 @@ export class Ride {
     this.find(delta);
     if (this.dead?.time > 3 && this.gun.owned) { this.gun.sheathe(); this.gun.owned = false; } // tom, så hånden er ledig til rattet
     this.gun.carry(delta, game.hands(), game.camera, this.clicked);
-    if (!this.near && this.z < this.shore + 75) { this.near = true; this.isle(); game.say('Land ahead!\nHold on!', 4); }
+    if (!this.near && this.z < this.shore + 75) { this.near = true; this.isle(); game.say('Land! Hold on!', 4); }
     if (this.stage === 'fart' && this.z < this.shore + 8) { this.stage = 'i land'; this.time = 0; this.sound.once('skrogslag'); this.sound.once('ras'); game.shudder(1, 400); }
   }
 
@@ -476,7 +476,7 @@ export class Ride {
     game.shudder(1, 300);
     this.jolt = 1;
     for (let i = 0; i < 6; i++) this.spray.puff(this.x + (Math.random() - 0.5) * 3, 0.5, this.z - 2.5, 1.7, 0.9, (Math.random() - 0.5) * 5, 3, -this.speed * 0.6);
-    if (this.hull > 0) { if (this.hull < 3) game.say(this.hull === 1 ? 'One more hit and you sink!' : 'The boat is breaking!', 2); return; }
+    if (this.hull > 0) { if (this.hull < 3) game.say(this.hull === 1 ? 'One more hit and you sink!' : '', 2); return; }
     this.stage = 'synker';
     this.time = 0;
     game.write('The sea took you');
@@ -532,7 +532,7 @@ export class Ride {
         this.showWay(a.kind === 'syre' ? s : this.freeSide());
         this.sound.from(a.kind === 'slag' ? 'titanloft' : 'syre', [this.x + a.side * 8, 8, this.z - 8], { level: 1.8, reach: 9 });
         if (a.kind === 'slag' && a.count === 1) game.say('Steer away from the red!', 2.5);
-        if (a.kind === 'syre' && a.count === 2) game.say('Acid! Steer away!', 2.5);
+        if (a.kind === 'syre' && a.count === 2) game.say('Steer away!', 2.5);
       }
     }
     this.pose(delta, body);

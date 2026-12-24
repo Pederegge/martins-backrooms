@@ -46,10 +46,21 @@ export function clearing(material, tiles, uBreak, from) {
         float turned = smoothstep(0.0, 0.03, uBreak - 0.02 - when);
         float spark = turned * smoothstep(0.12, 0.03, uBreak - 0.02 - when);`)
     .replace('c *= vLight;', `float glare = max(vLight.r, max(vLight.g, vLight.b));
-        vec3 clean = texture2D(uTiles, vWorld.xz * 0.5).rgb;
-        clean = mix(vec3(dot(clean, vec3(0.333))), clean, 0.6) * vec3(1.02, 1.12, 1.14);
-        c = mix(c * vLight, clean * (0.62 + 0.55 * glare), turned);`)
-    .replace('gl_FragColor = vec4(finish(c), 1.0);', `c = mix(c, vec3(0.35, 1.0, 0.9), 0.7 * spark);
+        // Hvite, blanke plater med tynne fuger. Noen av dem er ristene fra romskipet.
+        vec2 plate = floor(vWorld.xz);
+        vec2 edge = 0.5 - abs(fract(vWorld.xz) - 0.5);
+        float side = min(edge.x, edge.y);
+        float seam = smoothstep(0.004, 0.016, side);
+        float one = fract(sin(dot(plate, vec2(41.7, 17.3))) * 9137.5);
+        float worn = texture2D(uNoise, vWorld.xz * 0.11).g;
+        vec3 clean = vec3(0.66, 0.73, 0.73) * (0.9 + 0.1 * one) * (0.78 + 0.36 * worn) * (0.86 + 0.14 * smoothstep(0.016, 0.05, side));
+        clean = mix(clean, texture2D(uTiles, vWorld.xz * 0.5).rgb * vec3(1.1, 1.2, 1.2), step(0.86, one) * step(0.05, side));
+        clean *= 0.2 + 0.8 * seam;
+        // Vinduene i hangaren speiler seg svakt i det blanke gulvet.
+        vec3 way = normalize(vWorld - cameraPosition);
+        clean += vec3(0.5, 0.75, 0.72) * pow(1.0 - abs(way.y), 5.0) * (0.35 + 0.3 * worn) * seam;
+        c = mix(c * vLight, clean * (0.55 + 0.4 * glare), turned);`)
+    .replace('gl_FragColor = vec4(finish(c), 1.0);', `c = mix(c, vec3(0.35, 1.0, 0.9), 0.45 * spark);
         gl_FragColor = vec4(finish(c), 1.0);`);
   return m;
 }

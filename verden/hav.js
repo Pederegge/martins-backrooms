@@ -289,7 +289,7 @@ export class Dive {
     if (far > 6 || this.asked || !this.game.isShut(this.gate.portal)) return;
     this.asked = true;
     const left = PEARLS - this.found.size;
-    this.game.say(`The gate is shut.\nFind ${left} more ${left > 1 ? 'pearls' : 'pearl'}. Follow the lights!`, 5);
+    this.game.say(`${left} more ${left > 1 ? 'pearls' : 'pearl'}!`, 5);
   }
 
   get part() { return this.air / AIR; }
@@ -299,7 +299,7 @@ export class Dive {
     if (this.beacons[id]) this.beacons[id].visible = false;
     const left = PEARLS - this.found.size;
     this.openGate();
-    this.game.say(left ? `A pearl!\n${left} left.` : 'You have all the pearls.\nThe green gate is open!', 4);
+    this.game.say(left ? `${left} left` : 'The gate is open!', 4);
   }
 
   update(delta) {
@@ -318,7 +318,7 @@ export class Dive {
       this.puff -= delta;
       if (this.puff <= 0) { this.puff = 5 + Math.random() * 4; sound.once('bobler'); }
       if (this.air < SHORT) {
-        if (!this.told) { this.told = true; game.say('Air! Swim to the bubbles\nor up to the surface!', 3); }
+        if (!this.told) { this.told = true; game.say('You need air!', 3); }
         // Hjertet slår fortere og fortere.
         this.beat -= delta;
         if (this.beat <= 0) { this.beat = 0.42 + 0.06 * this.air; sound.once('hjerte'); }

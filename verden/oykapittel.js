@@ -26,8 +26,7 @@ export class Island {
     bane.eyes = () => game.head.y;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
-    this.hello = 'Guards and searchlights!\nSneak to the portal. Stay out of the light.';
-    this.again = 'The guards you hit stay down.';
+    this.hello = 'Stay out of the light.';
     this.usual = game.me?.figure.light;
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
     this.bolts = new Lightning(this.group, game.sound);
@@ -108,8 +107,8 @@ export class Island {
     for (const l of this.lamps) much = Math.max(much, l.update(delta, you, { bane: this.bane, hidden: this.hidden, alarm: this.alarm && !blind }));
     for (const g of this.guards) {
       if (g.update(delta, this.alarm ? head : you, { alarm: this.alarm }) === 'tatt') {
-        if (game.skills?.use?.('sjokk')) { g.hit({ x: g.x - head.x, z: g.z - head.z }); game.say('Your shock saved you!', 2.5); continue; }
-        this.taken('They got you.\nTry again!');
+        if (game.skills?.use?.('sjokk')) { g.hit({ x: g.x - head.x, z: g.z - head.z }); game.say('Shock!', 2.5); continue; }
+        this.taken('They got you.');
         return;
       }
       much = Math.max(much, g.strength ?? 0);
@@ -117,7 +116,7 @@ export class Island {
     if (throwing.targets.some((g) => !g.up)) {
       this.aims();
       const left = throwing.targets.length;
-      if (!left) { this.calm(); game.say('All guards are down!\nThe portal is yours.', 4); } else if (!this.alarm) game.say('Bonk! Nobody noticed.', 2);
+      if (!left) { this.calm(); game.say('All guards are down!', 4); } else if (!this.alarm) game.say('Bonk!', 2);
     }
 
     // Piggtråden rasler når du kommer borti den.
@@ -128,17 +127,17 @@ export class Island {
       game.sound.from('piggtraad', [head.x, ground.at(head.x, f.z) + 0.7, f.z], { level: 1.8, reach: 3 });
       game.shudder(0.6, 160);
       this.noise({ x: head.x, z: f.z }, 12);
-      if (!this.stung) { this.stung = true; game.say('Barbed wire! They heard that.\nFind the gap.', 3.5); }
+      if (!this.stung) { this.stung = true; game.say('They heard that!', 3.5); }
     }
 
     if (!this.alarm) {
       const before = this.level;
       this.level = clamp(this.level + (much ? much * SEEN * 0.75 : -0.45) * delta, 0, 1);
-      if (before < 0.12 && this.level >= 0.12) { game.sound.once('ping'); game.shudder(0.35, 80); if (!this.spotted) { this.spotted = true; game.say('The eye fills up when they see you.\nHide in the tall grass!', 4); } }
+      if (before < 0.12 && this.level >= 0.12) { game.sound.once('ping'); game.shudder(0.35, 80); if (!this.spotted) { this.spotted = true; game.say('Hide in the tall grass!', 4); } }
       if (this.level >= 1) this.raise();
     }
     this.eye.update(delta, this.level, this.alarm);
-    if (!this.told && this.time > 14 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw a coconut to lure them,\nor hit one to knock it out.' : 'Click to pick up a coconut.\nClick again to throw it!', 5); }
+    if (!this.told && this.time > 14 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw a coconut!' : 'Click to throw a coconut', 5); }
   }
 
   // Oppdaget. Sirenen går, og alle kommer.
@@ -151,7 +150,7 @@ export class Island {
     this.siren.set({ level: 0.5 });
     game.sound.from('horn', [32, 6, 30], { level: 1.6, reach: 20 });
     game.shudder(1, 400);
-    game.say('They saw you! RUN!', 3);
+    game.say('RUN!', 3);
   }
 
   calm() {

@@ -191,8 +191,8 @@ export class Puddle {
     if (!me || this.done) return;
     const t = this.time;
     if (!game.inVR && !this.over) this.tilt(delta, t);
-    if (!this.told && t > 0.9) { this.told = 1; game.say('Look into the puddle.\nThat is you!', game.inVR ? 3.6 : 2.2); }
-    if (this.told === 1 && t > (game.inVR ? 5.2 : 4.6) && !this.bites) { this.told = 2; game.say(game.inVR ? 'Bring the banana\nto your mouth!' : 'Press Space\nto eat the banana!', 5); }
+    if (!this.told && t > 0.9) { this.told = 1; game.say('That is you.', game.inVR ? 3.6 : 2.2); }
+    if (this.told === 1 && t > (game.inVR ? 5.2 : 4.6) && !this.bites) { this.told = 2; game.say(game.inVR ? 'Eat the banana!' : 'Space to eat', 5); }
 
     const hand = this.hold(delta);
     if (hand) this.eat(delta, hand);

@@ -3,7 +3,7 @@ import { SIZE, cellIndex } from './bane.js';
 import { REACH } from './lett.js';
 
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-const MOVES = ['bit', 'evne', 'liv', 'sverddel', 'perle'];
+const MOVES = ['bit', 'evne', 'liv', 'sverddel', 'perle', 'celle'];
 const STEADY = ['portal', 'monster', 'base', 'pod', 'sverd', 'tank', 'hologram', 'ild', 'start', 'speil', 'bobler'];
 
 // Hvor mange ruter er det å gå fra start? Hemmelige vegger, hull og stengte dører teller som tett, så alt som får et tall her, kan nås.

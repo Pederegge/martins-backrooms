@@ -20,7 +20,7 @@ export const shared = {
   uLow: { value: 1 },
   uDaylight: { value: new THREE.Vector3(1, 1, 1) },
   uMoon: { value: 0 }, // 1 der månen skinner på vannet
-  uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) }, // midten av hvert hus. De er malt i hver sin farge om dagen
+  uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
 };
 
 // Mykt støybilde uten skjøter. Brukes til skitt, bølger, flammer og røyk.
@@ -92,7 +92,6 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       ${LIT_VERTEX}
       varying vec2 vUv; varying vec3 vLight, vWorld;
       #if PAINT > 0
-        uniform vec2 uHouses[8];
         varying vec3 vPaint;
       #endif
       void main() {
@@ -100,17 +99,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         vLight = bakedLight();
         vec4 w = modelMatrix * vec4(position, 1.0);
         vWorld = w.xyz;
-        #if PAINT == 1
-          float best = 1e6;
-          for (int i = 0; i < 8; i++) {
-            float d = distance(uHouses[i], w.xz);
-            if (d < best) {
-              best = d;
-              int k = i - (i / 4) * 4;
-              vPaint = k == 0 ? vec3(3.4, 2.5, 0.75) : k == 1 ? vec3(3.2, 0.85, 0.75) : k == 2 ? vec3(0.9, 1.9, 3.3) : vec3(3.1, 1.5, 2.3);
-            }
-          }
-        #elif PAINT == 2
+        #if PAINT == 2
           vPaint = vec3(4.2, 0.9, 0.5);
         #endif
         gl_Position = projectionMatrix * viewMatrix * w;
@@ -122,9 +111,24 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       #if PAINT > 0
         uniform float uDay;
         varying vec3 vPaint;
+        uniform vec4 uHouses[8]; // midten og halve bredden
       #endif
       varying vec2 vUv; varying vec3 vLight, vWorld;
       ${FINISH}
+      #if PAINT == 1
+        // Fargen til huset veggen hører til. Vi ser litt innenfor veggen, for noen hus står helt inntil hverandre.
+        vec3 paint() {
+          vec3 n = cross(dFdx(vWorld), dFdy(vWorld));
+          vec2 at = vWorld.xz - 0.4 * normalize(n + vec3(1e-9)).xz * sign(dot(n, cameraPosition - vWorld));
+          float best = 1e6;
+          int k = 0;
+          for (int i = 0; i < 8; i++) {
+            float d = length(max(abs(at - uHouses[i].xy) - uHouses[i].zw, 0.0));
+            if (d < best) { best = d; k = i - (i / 4) * 4; }
+          }
+          return k == 0 ? vec3(3.4, 2.5, 0.75) : k == 1 ? vec3(3.2, 0.85, 0.75) : k == 2 ? vec3(0.8, 1.8, 3.5) : vec3(3.7, 1.35, 2.5);
+        }
+      #endif
       void main() {
         vec3 c = texture2D(uMap, vUv).rgb;
         #ifdef LIT // de sterke fargene i bildet lyser av seg selv, og lyset løper som pulser gjennom skipet
@@ -138,7 +142,11 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           c *= 1.0 - 0.45 * smoothstep(0.02, 0.0, abs(vWorld.y - 0.105));
         #endif
         #if PAINT > 0 // malingen flasser av når det blir natt
-          c = mix(c, dot(c, vec3(0.33)) * vPaint, 0.85 * uDay);
+          #if PAINT == 1
+            if (uDay > 0.01) c = mix(c, dot(c, vec3(0.33)) * paint(), 0.88 * uDay);
+          #else
+            c = mix(c, dot(c, vec3(0.33)) * vPaint, 0.85 * uDay);
+          #endif
         #endif
         // Store flekker som går på tvers av mønsteret, så det ikke ser kopiert ut.
         float dirt = texture2D(uNoise, vWorld.xz * 0.047 + vWorld.y * vec2(0.071, 0.033)).r;

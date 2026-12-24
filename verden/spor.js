@@ -3,12 +3,20 @@
 import * as THREE from 'three';
 import { HOUSE_COLOURS } from './ute.js';
 
-const leans = (h) => h.lean > 0;
-// I denne rekkefølgen, fra vidt til smalt. short er det som blir stående på hånda.
-export const CLUES = [
-  { of: leans, tells: (h) => (leans(h) ? 'It is a crooked house.\nIt leans to one side.' : 'The house stands straight.\nIt does not lean.'), short: (h) => (leans(h) ? 'crooked' : 'straight') },
-  { of: (h) => h.floors, tells: (h) => `The house has ${h.floors} floor${h.floors > 1 ? 's' : ''}.\nCount the windows!`, short: (h) => `${h.floors} floor${h.floors > 1 ? 's' : ''}` },
-  { of: (h) => h.colour, tells: (h) => `The house is ${h.colour}.\nColours fade at night!`, short: (h) => h.colour },
+const floors = (h) => `${h.floors} floor${h.floors > 1 ? 's' : ''}`;
+// I denne rekkefølgen, fra vidt til smalt. Hver av dem får huset kjernen ligger i, og gir teksten på lappen,
+// det korte som blir stående på hånda, og om et annet hus også passer.
+const CLUES = [
+  (house) => {
+    const others = HOUSE_COLOURS.filter((c) => c !== house.colour);
+    const not = others[Math.floor(Math.random() * others.length)];
+    return { text: `Not a ${not} house`, short: `not ${not}`, fits: (h) => h.colour !== not };
+  },
+  (house) => (house.lean
+    ? { text: 'The house leans', short: 'crooked', fits: (h) => h.lean > 0 }
+    : { text: 'The house is straight', short: 'straight', fits: (h) => !h.lean }),
+  (house) => ({ text: floors(house), short: floors(house), fits: (h) => h.floors === house.floors }),
+  (house) => ({ text: `The house is ${house.colour}`, short: `${house.colour} house`, fits: (h) => h.colour === house.colour }),
 ];
 
 export class Clues {
@@ -20,25 +28,30 @@ export class Clues {
     this.reset();
   }
 
-  reset() { this.known = 0; this.warned = new Set(); }
+  reset() { this.said = []; this.warned = new Set(); }
+
+  get known() { return this.said.length; }
 
   get house() { return [...this.secrets].find(([, what]) => what === 'kjerne')[0]; }
 
-  get words() { return CLUES.slice(0, this.known).map((c) => c.short(this.house)); }
-
   get lines() {
-    const [a, b, c] = this.words;
-    return !a ? ['Read the', 'notes'] : c ? [`${a}, ${b}`, `${c} house`] : b ? [a, b] : ['The house is', a];
+    const [a, b, c, d] = this.said.map((s) => s.short);
+    return !a ? ['Read the', 'notes'] : d ? [`${b}, ${c}`, d] : c ? [`${a}, ${b}`, c] : b ? [a, b] : ['The house is', a];
   }
 
-  next() { return this.known < CLUES.length ? CLUES[this.known++].tells(this.house) : null; }
+  // Teksten på den neste lappen, eller ingenting når alle er lest.
+  next() {
+    if (this.known >= CLUES.length) return null;
+    this.said.push(CLUES[this.known](this.house));
+    return this.said.at(-1).text;
+  }
 
   // Er du heldig og går rett til kjernen, flytter den seg til et annet hus som passer med det du allerede vet.
   // Slik er det lappene som avgjør, og ikke flaksen. Finnes det ikke noe slikt hus, er du i mål.
   dodge(visited) {
-    const { secrets, house, known, warned } = this;
-    if (known >= CLUES.length) return false;
-    const fits = [...secrets.keys()].filter((h) => h !== house && !visited.has(h) && !warned.has(h) && CLUES.slice(0, known).every((c) => c.of(h) === c.of(house)));
+    const { secrets, house, said, warned } = this;
+    if (said.length >= CLUES.length) return false;
+    const fits = [...secrets.keys()].filter((h) => h !== house && !visited.has(h) && !warned.has(h) && said.every((c) => c.fits(h)));
     if (!fits.length) return false;
     const to = fits[Math.floor(Math.random() * fits.length)];
     const what = secrets.get(to);
