@@ -587,8 +587,23 @@ def pod(seconds=26):
     save('pod', out, False, .85)
 
 
+def knapp():
+    s = times(.35)
+    out = np.sin(2 * np.pi * 190 * s) * np.exp(-s * 60) + .5 * np.sin(2 * np.pi * 880 * s) * np.exp(-s * 14) + .3 * np.sin(2 * np.pi * 1320 * s) * np.exp(-s * 18)
+    save('knapp', out, False, .7)
+
+
+def hyper(seconds=11):
+    s = times(seconds)
+    up = np.clip(s / 1.6, 0, 1)
+    whine = np.sin(2 * np.pi * np.cumsum(120 + 900 * up ** 3) / RATE) * np.exp(-((s - 1.2) / .7) ** 2)
+    boom = np.sin(2 * np.pi * (34 * s + 9 * (1 - np.exp(-np.maximum(s - 1.7, 0) * 5)))) * np.exp(-np.maximum(s - 1.7, 0) * 1.1) * (s > 1.7)
+    rush = band(noise(len(s)), 120, 1400) * np.clip((s - 1.4) / .6, 0, 1) * np.clip((seconds - s) / 2, 0, 1)
+    save('hyper', .5 * whine + 1.6 * boom + .5 * rush / rush.std(), False, .85)
+
+
 ALL = (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
-       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod)
+       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper)
 # Skriv navn etter mappen for å lage bare noen av dem.
 for make in ALL:
     if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:

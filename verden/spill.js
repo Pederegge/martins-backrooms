@@ -452,6 +452,7 @@ export class Game {
   // Spillet er ferdig. Tilbake til menyen.
   finish() {
     if (this.inVR) {
+      this.quest.finale?.dispose();
       this.quest.finale = null;
       this.renderer.xr.getSession().end();
       return;

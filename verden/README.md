@@ -33,7 +33,7 @@ Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to
 Rekkefølgen er Martins kart, romskipet, bum-kartet, romskipet igjen og nødpoden.
 
 - `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og fem minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
-- `flukt.js`: turen hjem i nødpoden.
+- `flukt.js`: turen hjem. Fire knapper i rekkefølge starter poden, så kommer hangaren, galaksen, hyperfart og rulleteksten. Teksten og tidene står øverst i fila.
 - `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
 - `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
 - `partitur.js`: musikken. Den skifter tema etter kartet og blir mer intens når et monster er nær eller tiden er knapp.
