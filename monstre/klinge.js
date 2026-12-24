@@ -1,9 +1,9 @@
 // Slik ser strømsverdet ut: et bredt, slitt blad med gravert skrift, og et hjalt av bronse med hodeskaller.
 // Det er det samme sverdet hele veien. For hver del får det noe nytt man ser:
-//   1 egger som skrus på, så bladet blir bredere og lengre
+//   1 en ny, slipt egg på hver side, så bladet blir bredere og lengre
 //   2 en elektrochip ved roten av bladet, som får skriften til å lyse og strømmen til å gå
 //   3 kobberspoler på begge sider
-//   4 vinger på hjaltet, tagger langs eggen og full strøm
+//   4 et rolig, glatt blad med en lysende linje langs hele eggen, og full strøm
 import * as THREE from 'three';
 
 const NOISE = /* glsl */`
@@ -125,6 +125,26 @@ function bladeGeometry() {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+// En slipt kant langs den ene siden av bladet: tykk innerst og skarp ytterst, smalere mot begge ender.
+function rim(m, out, thick, from = -0.002) {
+  const position = [];
+  const rows = Array.from({ length: 25 }, (_, i) => 0.17 + (i / 24) * 0.755);
+  const point = (y, k) => {
+    const along = (y - 0.17) / 0.755;
+    const swell = Math.sin(Math.PI * along) ** 0.55;
+    const w = (y < TIP ? 1 - 0.1 * y : (1 - 0.1 * TIP) * Math.sqrt(Math.max(0, 1 - ((y - TIP) / (1 - TIP)) ** 1.7))) * WIDE;
+    return [m * (w + (k === 2 ? out : from) * swell), y + ROOT, [thick, -thick, 0][k] * swell];
+  };
+  for (let i = 0; i < rows.length - 1; i++) for (const [j, k] of [[0, 2], [2, 1]]) {
+    const quad = [point(rows[i], j), point(rows[i], k), point(rows[i + 1], k), point(rows[i + 1], j)];
+    for (const n of m > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) position.push(...quad[n]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.computeVertexNormals();
   return g;
 }
@@ -269,14 +289,8 @@ export function swordMesh() {
     parts.push(mesh);
     return mesh;
   };
-  const edges = part((k) => { // egger som skrus på utenpå bladet
-    for (const m of [-1, 1]) {
-      for (let i = 0; i < 4; i++) {
-        const shape = new THREE.Shape([[0, -0.066], [0.010, -0.052], [0.016, 0.030], [0.004, 0.064], [0, 0.066]].map(([x, y]) => new THREE.Vector2(m * x, y)));
-        k.add(new THREE.ExtrudeGeometry(shape, { depth: 0.004, bevelEnabled: false }), STEEL, { at: [m * (WIDE - 0.004 - i * 0.0006), 0.27 + i * 0.135, -0.002], shade: (p) => 0.75 + 0.5 * Math.min(1, Math.abs(p.x) / 0.012) - (i % 2) * 0.12 });
-        for (const z of [-1, 1]) k.add(new THREE.CylinderGeometry(0.0038, 0.0035, 0.003, 6), BRONZE, { at: [m * (WIDE - 0.007), 0.27 + i * 0.135, z * 0.0065], turn: [Math.PI / 2, 0, 0] });
-      }
-    }
+  const edges = part((k) => { // en egg i ett stykke på hver side, som følger bladet i en myk bue
+    for (const m of [-1, 1]) k.add(rim(m, 0.0105, 0.0036), STEEL, { shade: (p) => 0.8 + 0.5 * Math.min(1, Math.max(0, Math.abs(p.x) - WIDE * 0.9) / 0.012) });
   }, [0, 0.35, 0]);
   const chip = part((k) => {
     for (const z of [-1, 1]) {
@@ -299,15 +313,17 @@ export function swordMesh() {
       k.add(new THREE.SphereGeometry(0.0105, 10, 8), BRONZE, { at: [m * 0.054, 0.178, 0] });
     }
   }, [0, -0.2, 0]);
-  part((k) => { // vinger av bronse på hjaltet, og tagger langs eggen
-    for (const m of [-1, 1]) {
-      for (let i = 0; i < 5; i++) {
-        const shape = new THREE.Shape([[0, 0], [0.013, 0.02], [0.012, 0.09 - i * 0.009], [0.002, 0.125 - i * 0.012], [-0.004, 0.06]].map(([x, y]) => new THREE.Vector2(m * x, y)));
-        k.add(new THREE.ExtrudeGeometry(shape, { depth: 0.005, bevelEnabled: false }), i % 2 ? BRONZE : DARK, { at: [m * (0.075 + i * 0.008), 0.045 - i * 0.003, -0.0025], turn: [0, 0, -m * (0.18 + i * 0.27)] });
-      }
-      for (let i = 0; i < 6; i++) k.add(new THREE.ConeGeometry(0.008, 0.034, 4), STEEL, { at: [m * (WIDE + 0.013 - i * 0.0006), 0.25 + i * 0.105, 0], turn: [0, 0, -m * 0.95], size: [1, 1, 0.35] });
-    }
-  }, [0, 0.12, 0]);
+  const line = part((k) => { // den lysende linja ytterst på eggen, og to rolige buer på hjaltet
+    for (const m of [-1, 1]) k.add(rim(m, 0.0128, 0.0014, 0.0085), [0.1, 0.3, 0.4]);
+  }, [0, 0.12, 0], 1.1);
+  const guard = new Kit();
+  for (const m of [-1, 1]) {
+    const bow = new THREE.CatmullRomCurve3([[0.105, 0.036], [0.128, 0.052], [0.136, 0.085], [0.126, 0.122]].map(([x, y]) => new THREE.Vector3(m * x, y, 0)));
+    guard.add(new THREE.TubeGeometry(bow, 14, 0.0062, 8), BRONZE);
+    guard.add(new THREE.SphereGeometry(0.0085, 12, 8), BRONZE, { at: [m * 0.126, 0.124, 0] });
+  }
+  const bows = guard.mesh(metal(uniforms));
+  line.add(bows);
 
   // Lynene rundt bladet: én flate som snur seg rundt bladet mot øynene.
   const bolts = new THREE.ShaderMaterial({
@@ -368,9 +384,10 @@ export function swordMesh() {
         o.visible = on > 0.02;
         o.position.fromArray(o.userData.from).multiplyScalar((1 - on) ** 2);
       });
-      // Eggene og taggene følger bladet.
-      edges.scale.set(wide, long / 0.84, 1.2);
-      parts[3].scale.set(1, 1 + 0.12 * Math.max(0, p - 3), 1);
+      // Eggene og linja følger bladet, mens buene på hjaltet står i ro.
+      edges.scale.set(wide, long, 1.2);
+      line.scale.set(wide, long, 1.2);
+      bows.scale.set(1 / wide, 1 / long, 1 / 1.2);
     },
     dispose() { root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); },
   };

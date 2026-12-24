@@ -6,7 +6,9 @@ import { Soundscape } from './lyd.js';
 import { AFLOAT, Arms, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
 import { Water } from './vann.js';
 import { Quest } from './oppdrag.js';
+import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
+import { DROP, Plunge } from './dypet.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -22,6 +24,8 @@ const CALM = 400;              // millisekunder mellom hvert lysskifte, så knap
 // Sekunder til det er helt dekket, til det begynner å åpne seg, og til du er framme.
 const DARKNESS = [0.3, 0.4, 0.8];
 const TUNNEL = [0.45, 1.6, 2.3];
+const FLYING = 1.7;             // så mye fortere går det å fly enn å gå
+const [HANG, GRAVITY] = [0.5, 9.8]; // du henger et øyeblikk i lufta før du faller ned i havet
 const CLIMB = 1.5;            // farten opp en stamme på skjerm
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 
@@ -87,6 +91,8 @@ export class Game {
     this.water = new Water(this.scene);
 
     this.camera.add(this.veil, this.words, this.note);
+    this.tag = new NameTag(this.scene);
+    this.flying = false; // slås på ved datamaskinen bak speilet
     this.quest = null; // oppdraget følger med fra kart til kart
     this.trip = null; // på vei gjennom en portal eller ned i et hull
     this.travelling = null; // turen til et annet kart, mens det bygges
@@ -135,17 +141,19 @@ export class Game {
       if (e.code === 'KeyG' && !e.repeat) this.pressNext?.();
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+      if (e.code === 'KeyR') this.releaseFire?.();
+    });
     addEventListener('blur', () => this.keys.clear());
     canvas.addEventListener('click', () => {
       if (!this.running || this.inVR) return;
       if (document.pointerLockElement !== canvas) this.lock();
       else this.pressSwing?.();
     });
-    canvas.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      if (this.running && !this.inVR) this.pressFire?.();
-    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && this.running && !this.inVR) this.pressFire?.(); });
+    addEventListener('mouseup', (e) => { if (e.button === 2 && this.running && !this.inVR) this.releaseFire?.(); });
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
     document.addEventListener('pointerlockchange', () => this.onLock(document.pointerLockElement === canvas));
     addEventListener('mousemove', (e) => {
@@ -342,6 +350,7 @@ export class Game {
         const pressed = Boolean(pad.buttons[button]?.pressed);
         const key = `${press}-${source.handedness}`;
         if (pressed && !this[key]) this[press]?.();
+        if (!pressed && this[key] && press === 'pressFire') this.releaseFire?.();
         this[key] = pressed;
       }
     }
@@ -426,7 +435,7 @@ export class Game {
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
     if (this.cold) this.warm();
-    this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low });
+    this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     if (!this.trip) this.quest.lobby?.mirror?.reflect(this);
     this.renderer.render(this.scene, this.camera);
   }
@@ -558,6 +567,7 @@ export class Game {
       if (back) next.arrival = this.front(back, next);
       if (this.trip !== trip) return;
       await this.open(next);
+      this.travelled = true;
     } catch (error) {
       if (this.trip !== trip) return;
       console.error(error);
@@ -587,12 +597,52 @@ export class Game {
 
   // Du er framme, og det er bare det siste av turen igjen: det blir lyst.
   arrive(plain) {
+    if (this.bane.sea && this.travelled) { this.plunge(plain); return; }
     this.trip = { kind: 'portal', target: null, time: plain ? DARKNESS[1] : TUNNEL[1] - 0.25, moved: true, speed: 0, plain };
     this.veil.visible = plain;
     this.veil.material.opacity = 1;
   }
 
+  // Til havet kommer du høyt oppe i lufta. Et øyeblikk henger du der, og så faller du.
+  plunge(plain) {
+    const top = this.low;
+    this.travelled = false;
+    this.trip = { kind: 'stup', target: null, time: 0, speed: 0, plain, top, age: -1 };
+    this.low = top + DROP;
+    this.plunging = new Plunge(this.scene, new THREE.Vector3(this.body.position.x, 0, this.body.position.z));
+    this.veil.visible = true;
+    this.veil.material.opacity = 1;
+    this.passage.hide();
+    this.sound?.once('fallvind');
+  }
+
+  fallIn(delta, trip) {
+    trip.time += delta;
+    this.veil.material.opacity = THREE.MathUtils.clamp(1 - trip.time / 0.35, 0, 1);
+    this.veil.visible = this.veil.material.opacity > 0;
+    if (trip.age < 0) {
+      if (trip.time > HANG) trip.speed += GRAVITY * delta;
+      this.low -= trip.speed * delta;
+      this.plunging.update(-1, this.low - trip.top);
+      if (this.low > trip.top) return;
+      trip.age = 0;
+      this.sound?.once('plaskstor');
+      this.shudder?.(1, 500);
+      this.water.splash(this, this.head.x + this.forward.x * 0.4, 0, this.head.z + this.forward.z * 0.4, 1);
+      trip.speed = 8;
+    }
+    // Vannet bremser deg, og du blir hengende noen meter nede i mørket.
+    trip.age += delta;
+    trip.speed *= Math.exp(-1.7 * delta);
+    this.low -= trip.speed * delta;
+    this.plunging.update(trip.age, 0);
+    if (trip.age < 2.6) return;
+    this.endTrip();
+  }
+
   endTrip() {
+    this.plunging?.dispose();
+    this.plunging = null;
     this.passage.hide();
     this.trip = null;
     this.veil.visible = this.words.visible = false;
@@ -601,6 +651,7 @@ export class Game {
   playTrip(delta) {
     const trip = this.trip;
     if (trip.kind === 'slutt') return; // nødpoden flyr, se flukt.js
+    if (trip.kind === 'stup') { this.fallIn(delta, trip); return; }
     const fell = trip.kind === 'hull';
     const [shut, open, done] = fell ? [0.65, 2.3, 3] : trip.plain ? DARKNESS : TUNNEL;
     trip.time += delta;
@@ -632,8 +683,9 @@ export class Game {
   }
 
   // Har du gått inn i en portal eller ut over kanten på et hull?
-  lookForTrips(x, z) {
-    const over = [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([a, b]) => this.bane.holeAt(Math.floor((x + a * 0.15) / CELL), Math.floor((z + b * 0.15) / CELL)));
+  // aloft er sant når du flyr. Da faller du ikke i hullene.
+  lookForTrips(x, z, aloft = false) {
+    const over = !aloft && [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([a, b]) => this.bane.holeAt(Math.floor((x + a * 0.15) / CELL), Math.floor((z + b * 0.15) / CELL)));
     if (over) {
       this.startTrip('hull', this.bane.start());
       return;
@@ -706,6 +758,7 @@ export class Game {
     const heading = Math.atan2(-this.forward.x, -this.forward.z);
     const wading = this.bane.waterAt(Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL));
     const swimming = wading > 1;
+    const flying = this.flying && !swimming && !this.trip;
     const surface = this.bane.groundAt?.(this.head.x, this.head.z) ?? 0;
     const speed = (this.inVR ? CREEP : fast ? RUN : WALK) * (swimming ? 0.7 : wading ? 0.6 : 1) * this.arms.boost * delta;
     let dx = still ? 0 : (move.x * Math.cos(heading) + move.y * Math.sin(heading)) * speed;
@@ -722,8 +775,17 @@ export class Game {
       this.low += (climb * 1.2 + (this.inVR || climb || (move.y && way.y) ? 0 : 0.3)) * delta;
     }
 
+    if (flying && !still) {
+      // Du flyr dit du ser. På skjerm går V rett opp og C rett ned.
+      const level = Math.hypot(this.forward.x, this.forward.z);
+      const lift = this.inVR ? 0 : this.keys.has('KeyV') - this.keys.has('KeyC');
+      dx *= level * FLYING;
+      dz *= level * FLYING;
+      this.low += (lift * 2 * delta) - this.forward.y * move.y * speed * FLYING;
+    }
+
     this.held = this.readHands();
-    if (still) this.arms.letGo();
+    if (still || flying) this.arms.letGo();
     else if (this.inVR) {
       const palms = {};
       for (const [side, h] of Object.entries(this.held)) palms[side] = h.position.clone().addScaledVector(h.direction, PALM);
@@ -744,14 +806,26 @@ export class Game {
     if (Math.abs(fixed.z - this.head.z - dz) > 0.001) this.arms.velocity.z *= 0.2;
     this.body.position.x += fixed.x - this.head.x;
     this.body.position.z += fixed.z - this.head.z;
-    if (!still) this.settle(delta, fixed, swimming);
+    if (flying && !still) this.hover(delta, fixed);
+    else if (!still) this.settle(delta, fixed, swimming);
     this.body.position.y = this.low;
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
+    if (this.trip?.kind === 'stup') this.water.feel(delta, this);
     if (!still) {
       this.water.feel(delta, this);
-      if (!free) this.lookForTrips(fixed.x, fixed.z);
+      if (!free) this.lookForTrips(fixed.x, fixed.z, flying && this.low > this.baseAt(fixed.x, fixed.z) + 0.3);
     }
+  }
+
+  // Når du flyr, stopper bare gulvet og taket deg.
+  hover(delta, at) {
+    const eyes = this.camera.position.y;
+    const bottom = this.baseAt(at.x, at.z);
+    const roof = Math.max(bottom, this.bane.headroomAt(at.x, at.z) - 0.2 - eyes);
+    this.low += (THREE.MathUtils.clamp(this.low, bottom, roof) - this.low) * Math.min(1, delta * 12);
+    this.arms.velocity.set(0, 0, 0);
+    if (!this.inVR) this.camera.position.y += (EYES - eyes) * Math.min(1, delta * 14);
   }
 
   // Holder kroppen over bakken og under taket.

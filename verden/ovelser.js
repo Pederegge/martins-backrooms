@@ -3,9 +3,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import * as look from './flater.js';
 import { LOG, STUMP } from './jungel.js';
-import { GLOWING, shader, solid } from './kosmos.js';
+import { GLOWING, canvasTexture, shader, solid } from './kosmos.js';
+import { Buttons } from './knapper.js';
 
 const PATIENCE = [26, 30, 40]; // sekunder før du får gå videre uten bananen
+const [LEARN, PLAY] = [0, 1];
+const ROAM = 12;               // sekunder du har jungelen for deg selv når du hopper over øvelsene
+const ANSWER = 25;             // svarer du ikke, begynner spillet uten øvelser
 const AGAIN = 9;               // så ofte kommer beskjeden på nytt
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -77,6 +81,83 @@ export class Lessons {
     this.group.add(this.banana, this.halo, ...this.hands);
     group.add(this.group);
     this.turn = 0;
+    this.ask();
+  }
+
+  // Først får du velge: lære å bevege deg, eller spille med en gang.
+  ask() {
+    const { pen, map } = canvasTexture(768, 420);
+    pen.fillStyle = '#17120c';
+    pen.fillRect(0, 0, 768, 420);
+    pen.strokeStyle = '#8a7347';
+    pen.lineWidth = 8;
+    pen.strokeRect(14, 14, 740, 392);
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.fillStyle = '#f1e6cc';
+    pen.font = '800 58px system-ui, sans-serif';
+    pen.fillText('Do you know how to move?', 384, 84, 700);
+    pen.font = '800 50px system-ui, sans-serif';
+    pen.fillStyle = '#ffd257';
+    pen.fillText('TEACH ME', 200, 330);
+    pen.fillStyle = '#7dffb0';
+    pen.fillText('JUST PLAY', 568, 330);
+    if (!this.game.inVR) {
+      pen.font = '600 32px system-ui, sans-serif';
+      pen.fillStyle = '#b9a888';
+      pen.fillText('press 1', 200, 374);
+      pen.fillText('press 2', 568, 374);
+    }
+    const board = new THREE.Group();
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.46), new THREE.MeshBasicMaterial({ map }));
+    board.add(sign);
+    const { game } = this;
+    this.choice = new Buttons(game, ['#ffc83a', '#35e07a'].map((colour, i) => {
+      const material = solid(colour, { light: [0.7, 0.6, 0.4], shine: 1, glow: 0.35 });
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.056, 0.05, 24), material);
+      const place = new THREE.Vector3(i ? 0.2 : -0.2, 0, 0.035);
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.copy(place);
+      board.add(mesh);
+      return { mesh, material, place, down: 0, wall: true };
+    }), 0.11);
+    this.board = board;
+    this.boardMap = map;
+    board.visible = false;
+    this.group.parent.add(board);
+    this.group.visible = false;
+  }
+
+  // Skiltet henger foran deg til du svarer eller går din vei.
+  choose(delta) {
+    const { game, board } = this;
+    this.waited = (this.waited ?? 0) + delta;
+    if (this.waited < 1) return;
+    if (!board.visible) {
+      const away = game.inVR ? 0.62 : 1.05;
+      const level = Math.hypot(game.forward.x, game.forward.z) || 1;
+      board.position.set(game.head.x + (game.forward.x / level) * away, game.head.y - (game.inVR ? 0.22 : 0.05), game.head.z + (game.forward.z / level) * away);
+      board.lookAt(game.head.x, board.position.y, game.head.z);
+      board.visible = true;
+      this.choice.clicked = false;
+    }
+    let answer = this.choice.read();
+    this.choice.spring(delta);
+    if (answer < 0 && (this.waited > ANSWER || Math.hypot(game.head.x - board.position.x, game.head.z - board.position.z) > 2.6)) answer = PLAY;
+    if (answer < 0) return;
+    game.sound.once('knapp');
+    game.shudder?.(0.4, 60);
+    this.answer = answer;
+    this.close();
+    if (answer === LEARN) this.group.visible = true;
+  }
+
+  close() {
+    if (!this.choice) return;
+    this.choice.dispose();
+    this.boardMap.dispose();
+    this.board.removeFromParent();
+    this.choice = null;
   }
 
   get done() { return this.now >= LESSONS.length; }
@@ -86,7 +167,13 @@ export class Lessons {
   update(delta) {
     const { game } = this;
     this.clock += delta;
-    if (this.done) { this.group.visible = false; return; }
+    if (this.done) { this.group.visible = false; this.close(); return; }
+    if (this.choice) { this.choose(delta); return; }
+    if (this.answer === PLAY) {
+      this.time += delta;
+      if (this.time > ROAM) this.now = Infinity;
+      return;
+    }
     const l = LESSONS[this.now];
     this.time += delta;
     this.told += delta;
