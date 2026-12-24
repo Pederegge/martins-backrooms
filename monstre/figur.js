@@ -27,7 +27,9 @@ function litMaterial(from, common) {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSix[6];\nuniform float uFront;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform vec3 uNeck;\nattribute float head;\nvarying float vCut;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
+      // Er hodet hugget av, samles alt i det i halsen. Da lukker såret seg selv.
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         vec3 wn = inverseTransformDirection(normalize(transformedNormal), viewMatrix);
         vWn = wn;
@@ -37,8 +39,9 @@ function litMaterial(from, common) {
         // Med uFront på 1 tegnes figuren foran alt annet, men skygger fortsatt riktig for seg selv.
         gl_Position.z = mix(gl_Position.z, gl_Position.z * 0.05 - gl_Position.w * 0.95, uFront);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;')
       .replace('#include <opaque_fragment>', `
+        outgoingLight = mix(outgoingLight, vec3(0.075, 0.003, 0.002), smoothstep(0.02, 0.4, vCut));
         vec3 sheen = vec3(0.0);
         vec3 torch = vec3(0.0);
         if (uTorch > 0.0) {
@@ -69,6 +72,78 @@ function litMaterial(from, common) {
   return m;
 }
 
+// Skriver ned hvor mye hvert punkt hører til hodet, og hvor halsen er.
+function markHead(mesh, neck) {
+  const { skeleton, geometry } = mesh;
+  const at = skeleton.bones.findIndex((b) => b.name === 'Hode');
+  if (at < 0) return;
+  neck.setFromMatrixPosition(skeleton.boneInverses[at].clone().invert().premultiply(mesh.bindMatrixInverse));
+  if (geometry.attributes.head) return;
+  const own = new Set();
+  skeleton.bones[at].traverse((b) => own.add(skeleton.bones.indexOf(b)));
+  const { skinIndex, skinWeight, position } = geometry.attributes;
+  const head = new Float32Array(position.count);
+  for (let i = 0; i < head.length; i++) for (let k = 0; k < 4; k++) if (own.has(skinIndex.getComponent(i, k))) head[i] += skinWeight.getComponent(i, k);
+  geometry.setAttribute('head', new THREE.BufferAttribute(head, 1));
+}
+
+// Hodet slik det er akkurat nå, som en egen, løs form. Origo er i halsen.
+export function looseHead(figure) {
+  const { Hode } = figure.bones;
+  if (!Hode) return null;
+  const bone = new THREE.Bone();
+  const neck = Hode.getWorldPosition(new THREE.Vector3());
+  const skeleton = new THREE.Skeleton([bone], [new THREE.Matrix4()]);
+  const [p, n] = [new THREE.Vector3(), new THREE.Vector3()];
+  for (const mesh of figure.meshes) {
+    const { geometry } = mesh;
+    const { head, position, normal, uv, color } = geometry.attributes;
+    if (!head || !geometry.index) continue;
+    const { index } = geometry;
+    const from = new Map();
+    const order = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const three = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      if (!three.some((k) => head.getX(k) > 0.5)) continue;
+      for (const k of three) {
+        if (!from.has(k)) from.set(k, from.size);
+        order.push(from.get(k));
+      }
+    }
+    if (!order.length) continue;
+    const count = from.size;
+    const out = { position: new Float32Array(count * 3), normal: new Float32Array(count * 3), uv: new Float32Array(count * 2), color: color && new Float32Array(count * color.itemSize) };
+    for (const [k, i] of from) {
+      const inside = head.getX(k) > 0.5;
+      if (inside) {
+        p.fromBufferAttribute(position, k);
+        n.fromBufferAttribute(normal, k).multiplyScalar(0.01).add(p);
+        mesh.applyBoneTransform(k, p);
+        mesh.applyBoneTransform(k, n);
+        p.applyMatrix4(mesh.matrixWorld);
+        n.applyMatrix4(mesh.matrixWorld).sub(p).normalize();
+        p.sub(neck);
+      } else { p.set(0, 0, 0); n.set(0, -1, 0); }
+      out.position.set([p.x, p.y, p.z], i * 3);
+      out.normal.set([n.x, n.y, n.z], i * 3);
+      if (uv) out.uv.set([uv.getX(k), uv.getY(k)], i * 2);
+      if (color) for (let c = 0; c < color.itemSize; c++) out.color[i * color.itemSize + c] = color.getComponent(k, c);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setIndex(order);
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', color?.itemSize]]) if (out[name]) g.setAttribute(name, new THREE.BufferAttribute(out[name], size));
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(count * 4), 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(Float32Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
+    const loose = new THREE.SkinnedMesh(g, litMaterial(mesh.userData.original, { ...figure.uniforms, uCut: { value: 0 }, uFront: { value: 0 } }));
+    loose.frustumCulled = false;
+    loose.bind(skeleton, new THREE.Matrix4());
+    loose.bindMode = 'detached';
+    bone.userData.meshes = [...(bone.userData.meshes ?? []), loose];
+  }
+  bone.position.copy(neck);
+  return bone;
+}
+
 export class Figure {
   // Med own: true får figuren sin egen kopi, så det kan være flere av samme slag i rommet.
   constructor(file, light, { own = false, wet = 0 } = {}) {
@@ -77,7 +152,7 @@ export class Figure {
     this.root.position.set(0, 0, 0);
     this.root.rotation.set(0, 0, 0);
     this.root.scale.setScalar(1);
-    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uTorch: { value: 0 }, uUnder: { value: 0 } };
+    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uTorch: { value: 0 }, uUnder: { value: 0 }, uCut: { value: 0 }, uNeck: { value: new THREE.Vector3() } };
     this.samples = null;
     this.wait = 0;
     this.bones = {};
@@ -86,6 +161,7 @@ export class Figure {
       if (o.isBone) this.bones[o.name] = o;
       if (!o.isMesh) return;
       this.meshes.push(o);
+      if (o.isSkinnedMesh) markHead(o, this.uniforms.uNeck.value);
       o.frustumCulled = false; // boksen rundt figuren følger ikke med når den bøyer seg
       o.userData.original ??= o.material;
       o.material = litMaterial(o.userData.original, this.uniforms);

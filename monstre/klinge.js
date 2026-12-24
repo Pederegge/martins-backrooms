@@ -23,15 +23,15 @@ const MIRROR = /* glsl */`
   }
 `;
 
-const BRONZE = [0.48, 0.25, 0.10];
-const DARK = [0.10, 0.10, 0.12];
-const GRIP = [0.05, 0.04, 0.045];
-const COPPER = [0.85, 0.36, 0.14];
-const STEEL = [0.55, 0.56, 0.58];
+export const BRONZE = [0.48, 0.25, 0.10];
+export const DARK = [0.10, 0.10, 0.12];
+export const GRIP = [0.05, 0.04, 0.045];
+export const COPPER = [0.85, 0.36, 0.14];
+export const STEEL = [0.55, 0.56, 0.58];
 
 // --- Bygging: mange små former blir til én, så hele hjaltet tegnes i én omgang ---
 
-class Kit {
+export class Kit {
   constructor() { this.position = []; this.normal = []; this.tint = []; }
 
   // shade gir hvor mørkt det er i hvert punkt, sett fra selve formen.
@@ -63,7 +63,7 @@ class Kit {
 }
 
 // En hodeskalle med ansiktet langs Z. Den er omtrent 1 i radius.
-function skull() {
+export function skull() {
   const g = new THREE.SphereGeometry(1, 34, 26);
   const { position } = g.attributes;
   const v = new THREE.Vector3();
@@ -84,7 +84,7 @@ function skull() {
   g.computeVertexNormals();
   return g;
 }
-const pits = (p) => {
+export const pits = (p) => {
   if (p.z < 0) return 0.7;
   const eye = Math.exp(-(((Math.abs(p.x) - 0.38) ** 2 + p.y ** 2) ** 2) / 0.006);
   const nose = Math.exp(-(((p.x * 1.4) ** 2 + (p.y + 0.4) ** 2) ** 2) / 0.0006);
@@ -92,7 +92,7 @@ const pits = (p) => {
   return 1.25 * (1 - 0.96 * Math.min(1, eye + nose + teeth));
 };
 
-const lathe = (rows, parts = 14) => new THREE.LatheGeometry(rows.map(([r, y]) => new THREE.Vector2(r, y)), parts);
+export const lathe = (rows, parts = 14) => new THREE.LatheGeometry(rows.map(([r, y]) => new THREE.Vector2(r, y)), parts);
 
 // --- Bladet ---
 
@@ -178,7 +178,7 @@ const VERTEX = /* glsl */`
 `;
 
 // Metallet på hjaltet og delene. tint er fargen, og glow gjør det lysende.
-function metal(uniforms, glow = 0) {
+export function metal(uniforms, glow = 0) {
   return new THREE.ShaderMaterial({
     uniforms: { ...uniforms, uGlow: { value: glow } },
     vertexShader: `attribute vec3 tint; varying vec3 vTint, vAt; ${VERTEX} void main() { vTint = tint; vAt = position; place(); }`,
@@ -219,13 +219,13 @@ export function swordMesh() {
         n = normalize(n + 0.10 * (grain - 0.5) * vec3(1.0, 1.0, -1.0) + 0.5 * lip * vec3(0.4, 0.8, 0.2));
         float edge = smoothstep(0.76, 0.97, abs(vUv.x));
         float nick = edge * step(0.72, cloud(vec2(vUv.y * 60.0, 3.0)));
-        vec3 c = room(reflect(-view, n)) * mix(vec3(0.62, 0.60, 0.57), vec3(1.05, 1.08, 1.12), edge) * (0.55 + 0.5 * grain);
+        vec3 c = room(reflect(-view, n)) * mix(vec3(0.62, 0.60, 0.57), vec3(1.05, 1.08, 1.12), edge) * (0.42 + 0.42 * grain);
         c += vec3(0.075, 0.078, 0.08) * (0.6 + 0.8 * stain);
         c = mix(c, c * vec3(0.55, 0.42, 0.32), smoothstep(0.55, 0.85, stain) * 0.6); // gammel rust
         c *= 1.0 - 0.75 * groove - 0.4 * nick;
         // Med elektrochipen går strømmen gjennom skriften mot spissen, og eggen gløder.
         float run = 0.55 + 0.45 * sin(vUv.y * 11.0 - uTime * 5.0);
-        c += uColour * groove * uLive * (0.7 + 0.35 * uPower) * run;
+        c += uColour * groove * uLive * (0.8 + 0.4 * uPower) * run;
         c += uColour * smoothstep(0.7, 1.0, abs(vUv.x)) * (0.02 + uLive * 0.12 * uPower) + uColour * uFlash * 0.35;
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -326,7 +326,7 @@ export function swordMesh() {
       void main() {
         float x = vUv.x * 2.0 - 1.0;
         float ends = smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.86, vUv.y) * smoothstep(1.0, 0.7, abs(x));
-        float light = 0.016 * uLive * uPower * exp(-9.0 * x * x);
+        float light = 0.008 * uLive * uPower * exp(-9.0 * x * x);
         // Flere stråler for hver del. De bukter seg mykt, så det aldri blinker.
         for (int i = 0; i < 4; i++) {
           float seed = float(i) * 17.0;

@@ -17,6 +17,8 @@ export const KINDS = {
   sag: { size: 1.05, pitch: 0.8, health: 3, saw: true, choices: { walk: 1.3, chase: 2.15, hearing: 8, reach: 1.15 } },
   // Disse kommer i arenaen og på romskipet.
   kriger: { health: 3, size: 1.12, head: 0.95, pitch: 0.85, choices: { walk: 1.5, chase: 2.3, reach: 1.1 } },
+  // Minibossen i arenaen: et stort monster 2 med blaster. Den er redd kulene sine når de kommer i retur.
+  miniboss: { health: 18, size: 1.6, figure: 'sag', pitch: 0.55, saw: true, shoots: true, choices: { walk: 1.3, chase: 1.45, sight: 30, memory: 30, reach: 1.5 } },
   kjempe: { health: 6, size: 1.75, head: 0.8, pitch: 0.5, choices: { walk: 1.2, chase: 1.7, sight: 20, memory: 12, reach: 1.6 } },
 };
 const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
@@ -54,8 +56,10 @@ export class Monster {
     this.name = kind;
     this.kind = KINDS[kind] ?? KINDS.vanlig;
     this.voice.pitch = this.kind.pitch;
-    this.figure = this.figures[kind] ?? this.figures.vanlig;
+    this.figure = this.figures[this.kind.figure ?? kind] ?? this.figures.vanlig;
     for (const f of Object.values(this.figures)) f.root.visible = f === this.figure;
+    this.reload = 3;
+    this.figure.uniforms.uCut.value = 0;
     this.health = this.kind.health;
     this.harden(this.danger);
     this.shape();
@@ -73,10 +77,10 @@ export class Monster {
   }
 
   // Et slag med sverdet. Svarer ja når det har fått nok.
-  strike(x, z, power) {
-    this.health -= 1 + power * 0.5;
-    this.hunter.knock(x, z, 1.4 + 0.5 * power);
-    this.hunter.stun = Math.max(this.hunter.stun, 0.7 + 0.15 * power);
+  strike(x, z, power, force = 1, dizzy = this.kind.shoots ? 0.45 : 1) {
+    this.health -= (1 + power * 0.5) * force;
+    this.hunter.knock(x, z, (1.4 + 0.5 * power) * dizzy);
+    this.hunter.stun = Math.max(this.hunter.stun, (0.7 + 0.15 * power) * dizzy);
     this.shaking = true;
     return this.health <= 0;
   }
@@ -122,6 +126,7 @@ export class Monster {
     this.sunk = night < 0.5 ? 1 : 0;
     this.away = 0;
     this.health = this.kind.health;
+    this.figure.uniforms.uCut.value = 0;
     this.root.rotation.set(0, 0, 0);
     this.shape();
     this.figure.uniforms.uFront.value = 0;
