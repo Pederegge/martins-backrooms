@@ -596,6 +596,7 @@ export class HuntGame extends Game {
     }
     if (sword.stone) return;
     sword.carry(delta, hand, this.inVR && !hand ? null : this.camera, Math.sqrt(this.big));
+    this.quest?.chapter?.armed?.(delta, hands, this.camera);
     if (!sword.owned || this.dazed > 0) return;
     if (sword.swinging && !this.whoosh) this.flat('sving', 0.35);
     this.whoosh = sword.swinging;
@@ -887,6 +888,7 @@ export class HuntGame extends Game {
       this.glimpse(delta);
       this.bears?.update(delta, { head: this.head, forward: this.forward, night: this.night, calm: Boolean(this.scare) });
     }
+    if (scare || trip) this.quest?.chapter?.sheathe?.();
     if (scare || trip) this.sword.root.visible = this.blaster.root.visible = false;
     if (!this.light) this.skills.update(delta);
 

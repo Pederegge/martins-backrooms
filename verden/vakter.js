@@ -1,6 +1,7 @@
 // Vaktene ved håndtakene i byen og ved portalen på øya. De går vakt, og stormer mot deg når de ser deg. Et kast feller dem.
 import * as THREE from 'three';
 import { air } from './ruinlys.js';
+import { Limp } from './slapp.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { Voice } from '../monstre/stemme.js';
 
@@ -13,7 +14,8 @@ export const GUARD = {
   alarm: 1.5,       // så lenge stopper den og brøler før den løper
   stabs: 1.55,      // så nær må den være for å stikke etter deg
   spear: [0.65, 1.7], // spydet treffer etter så mange sekunder, og når så langt
-  gone: 6,          // så lenge blir den liggende
+  gone: 7,          // så lenge blir den liggende
+  sinks: 1.4,       // og så lenge bruker den på å synke ned i støvet til slutt
 };
 const FILE = './figurer/vakt.glb';
 const STAND_IN = './figurer/romvesen.glb'; // til den ordentlige er ferdig
@@ -85,6 +87,7 @@ export class Guard {
     this.goal = null;
     this.wait = Math.random() * 2;
     this.fall = 0;
+    this.limp = null;
     this.root.visible = true;
     this.figure.play('Stå');
     this.place(0);
@@ -92,12 +95,22 @@ export class Guard {
 
   get up() { return this.state !== 'nede' && this.state !== 'borte'; }
 
-  hit(speed) {
+  // speed er veien slaget går, og at er stedet det traff, om noe.
+  hit(speed, at = null) {
     if (!this.up) return;
+    const running = this.state === 'jager' ? GUARD.run : 0;
     this.state = 'nede';
     this.time = 0;
-    this.away = Math.atan2(speed.x, speed.z);
-    this.figure.play('Fall', { once: true, fade: 0.08 });
+    if (this.real) {
+      const push = new THREE.Vector3(speed.x, 0, speed.z);
+      if (push.lengthSq() < 0.01) push.set(Math.sin(this.heading), 0, Math.cos(this.heading)).negate();
+      push.setLength(THREE.MathUtils.clamp(push.length() * 0.3, 2.1, 3.4)).setY(0.5);
+      const { bane } = this;
+      this.limp = new Limp(this.figure, push, new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(running), {
+        at, floor: (x, z, y) => bane.floorFor(x, z, y), inside: (x, z) => bane.isInside(x, z), trunks: bane.trunks,
+        onLand: (p) => { this.game.sound?.from('kroppsfall', p.toArray(), { level: 1.5, reach: 4 }); this.game.world.puffs?.puff(p.x, p.y - 0.1, p.z, 0.9, 1.2, 0, 0.35, 0); },
+      });
+    } else this.figure.play('Fall', { once: true, fade: 0.08 });
     this.voice.once('hyl2', 0.7, undefined, 1.3);
     this.game.shudder?.(0.6, 90);
     this.onFall?.(this);
@@ -138,6 +151,7 @@ export class Guard {
     let show = 0;
     if (this.state === 'nede') {
       this.fall = Math.min(1, this.fall + delta * 2.6);
+      this.limp?.update(delta);
       this.root.visible = this.time < GUARD.gone;
       if (this.time > GUARD.gone) { this.state = 'borte'; }
     } else if (this.state === 'vakt') {
@@ -180,7 +194,7 @@ export class Guard {
     // Figuren som brukes nå, har ikke gangart. Den svever litt over bakken.
     const hover = this.real ? 0 : 0.95 + 0.07 * Math.sin(air.uTime.value * 2 + this.turn);
     const s = smooth(this.fall, 0, 1);
-    root.position.set(this.x, this.y + (this.real ? 0 : hover * (1 - s) + 0.3 * s), this.z);
+    root.position.set(this.x, this.y + (this.real ? 0 : hover * (1 - s) + 0.3 * s) - (this.state === 'nede' ? 0.7 * smooth(this.time, GUARD.gone - GUARD.sinks, GUARD.gone) : 0), this.z);
     root.rotation.set(0, this.heading, 0);
     if (!this.real) {
       const lean = this.state === 'jager' ? 0.35 : 0.08;

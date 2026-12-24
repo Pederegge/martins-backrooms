@@ -22,6 +22,7 @@ export class Throwing {
     this.clicked = false;
     this.targets = []; // { position, radius, hit(retning) }
     this.thrown = 0;
+    this.busy = null; // hånden som er opptatt med noe annet, som et jernrør
     this.click = (e) => { if (e.button === 0 && document.pointerLockElement) this.clicked = true; };
     this.key = (e) => { if (e.code === 'KeyT' && !e.repeat) this.clicked = true; };
     addEventListener('mousedown', this.click);
@@ -39,6 +40,9 @@ export class Throwing {
     this.held = { L: null, R: null, mus: null };
     this.flying = [];
   }
+
+  // Står du ved noe du kan ta?
+  get reachable() { return this.spots.some((s) => s.distanceTo(this.game.head) < NEAR); }
 
   get holding() { return Object.values(this.held).some(Boolean); }
 
@@ -71,7 +75,7 @@ export class Throwing {
         const trail = this.trail[side];
         trail.push({ at: palm, left: delta });
         while (trail.length > 7) trail.shift();
-        if (down[side] && !this.was[side] && !this.held[side] && this.spots.some((s) => s.distanceTo(palm) < GRAB)) this.take(side);
+        if (down[side] && !this.was[side] && !this.held[side] && this.busy !== side && this.spots.some((s) => s.distanceTo(palm) < GRAB)) this.take(side);
         const mesh = this.held[side];
         if (mesh) {
           mesh.position.copy(palm);
@@ -96,7 +100,7 @@ export class Throwing {
         if (mesh) {
           this.held.mus = null;
           this.launch(mesh, game.forward.clone().multiplyScalar(14).add(v.set(0, 2.2, 0)));
-        } else if (this.spots.some((s) => s.distanceTo(game.head) < NEAR)) this.take('mus');
+        } else if (this.reachable) this.take('mus');
       }
     }
     this.clicked = false;
@@ -141,7 +145,7 @@ export class Throwing {
       for (const t of this.targets) {
         const k = long ? THREE.MathUtils.clamp(t.position.clone().sub(f.before).dot(path) / (long * long), 0, 1) : 0;
         if (done || t.position.distanceTo(f.before.clone().addScaledVector(path, k)) > t.radius) continue;
-        t.hit(f.speed);
+        t.hit(f.speed, f.before.clone().addScaledVector(path, k));
         this.game.sound?.from(this.sound, at.toArray(), { level: 1.6, reach: 5 });
         done = true;
       }
