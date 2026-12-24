@@ -62,7 +62,7 @@ export const THINGS = [
   'evne',   // et minnekort med en evne
   'liv',    // et ekstra liv. På kartene i spillet er det bare av og til der
   'hus',    // taket og fasaden til et hus på bum-kartet
-  'pod',    // nødpoden
+  'pod',    // romjageren
   'sverd',     // sverdet som står i vannet på arenaen
   'sverddel',  // en del som gjør sverdet sterkere
   'tank',      // en tank med noe levende i

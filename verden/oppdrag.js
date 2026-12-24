@@ -1,4 +1,4 @@
-// Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom romskipet og bum-kartet, og flykt i nødpoden.
+// Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom romskipet og bum-kartet, og flykt i romjageren.
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
@@ -12,7 +12,7 @@ import { LEAST, LIVES, PRANKS, TIME } from './lett.js';
 import { Trail } from './veiviser.js';
 import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
-import { podModel } from './skip.js';
+import { fighterModel } from './jager.js';
 import { Dive } from './hav.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
@@ -29,7 +29,7 @@ const LUCK = 0.25;       // sjansen for at et ekstra liv ligger på plassen sin
 const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
 const GRAB = 0.4;        // og så nær en hånd
 const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
-const FAR = 58;          // meter fra porten til nødpoden i romskipet
+const FAR = 58;          // meter fra porten til romjageren i romskipet
 const GREEN = '#46ff8c';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -75,7 +75,7 @@ export class Quest {
     this.carried = new Set();
     this.placed = new Set();
     this.key = false;     // nøkkelen er satt sammen
-    this.core = false;    // strømkjernen til nødpoden
+    this.core = false;    // strømkjernen til romjageren
     this.lives = LIVES;
     this.left = TIME;
     this.started = false;
@@ -104,7 +104,7 @@ export class Quest {
     this.items = [];
     this.houses = [];
     this.field = this.table = this.pod = this.fight = this.lobby = this.dive = null;
-    this.nearExit = 0; // hvor nær nødpoden du er, fra 0 til 0,5. Monstrene blir sintere av det
+    this.nearExit = 0; // hvor nær romjageren du er, fra 0 til 0,5. Monstrene blir sintere av det
     this.humming = null;
     const at = (t, h = 0) => {
       const x = (t.x + 0.5) * CELL;
@@ -205,10 +205,10 @@ export class Quest {
   greet() {
     this.game.say(this.chapter?.hello ?? {
       'martins-kart': 'Find the 4 pieces of the key.\nPut it together at the base.',
-      romskip: 'They know you are here!\nFollow the green lights to the pod.',
+      romskip: 'They know you are here!\nFollow the green lights to the star fighter.',
       arena: 'Everyone is watching you.\nPull the sword out of the water.',
       havet: 'Everything is under water.\nFind the 3 pearls. Come up for air!',
-      bum: 'The power core for the escape pod\nis in one of the houses.',
+      bum: 'The power core for the star fighter\nis in one of the houses.',
     }[this.bane.key] ?? '', 6);
   }
 
@@ -337,19 +337,22 @@ export class Quest {
     this.game.say('The force field is gone!\nThe base is not safe any more.', 5);
   }
 
-  // --- Nødpoden ---
+  // --- Romjageren ---
 
   makePod(position) {
     loadSpace(this.game.renderer); // så det er klart når du setter deg i den
     loadCockpit(this.game.renderer);
     loadWindowAttack().catch(() => {});
     this.podLight = look.prop('#ff3a2a', { glow: 1.2 });
-    const pod = podModel(this.podLight, this.game.renderer);
+    const pod = fighterModel(this.podLight, this.game.renderer);
     pod.position.copy(position);
     this.pod = pod;
     this.group.add(pod);
     this.lightPod();
   }
+
+  // Det stedet på jageren som er nærmest deg. Den er lang, med nesa mot +z.
+  beside({ x, y, z }) { return new THREE.Vector3(x, y, THREE.MathUtils.clamp(this.game.head.z, z - 3, z + 5)); }
 
   lightPod() { this.podLight?.uniforms.uColour.value.set(this.core ? GREEN : '#ff3a2a'); }
 
@@ -394,7 +397,7 @@ export class Quest {
         else if (carried) pen.fillRect(x + 8, 194, 62, 12);
       }
     } else {
-      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.core ? ['Find', 'the pod'] : map === 'bum' ? ['Find', 'the core'] : ['Find', 'the gate'];
+      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.core ? ['Find', 'the fighter'] : map === 'bum' ? ['Find', 'the core'] : ['Find', 'the gate'];
       write(pen, lines[0].toUpperCase(), 28, 64, 46, DIM, { weight: 700 });
       write(pen, lines[1].toUpperCase(), 28, 144, lines[1].length > 9 ? 66 : 78, ON, { weight: 700 });
     }
@@ -522,7 +525,7 @@ export class Quest {
       }
     }
     if (this.table && this.carried.size && near(this.table.position.clone().setY(game.head.y), TABLE, 0.6)) this.assemble();
-    if (this.pod && near(this.pod.position.clone().setY(game.head.y), 2.2, 1.1)) this.board();
+    if (this.pod && near(this.beside(this.pod.position).setY(game.head.y), 2.2, 1.1)) this.board();
   }
 
   assemble() {
@@ -543,7 +546,7 @@ export class Quest {
   board() {
     const { game } = this;
     if (!this.core) {
-      if (this.time - (this.told ?? -99) > 8) game.say('The escape pod has no power.\nIt needs a core.', 4);
+      if (this.time - (this.told ?? -99) > 8) game.say('The star fighter has no power.\nIt needs a core.', 4);
       this.told = this.time;
       return;
     }

@@ -402,7 +402,7 @@ export class Game {
       const direction = h.direction.clone().transformDirection(this.body.matrixWorld);
       const palm = h.position.clone().addScaledVector(h.direction, PALM);
       const position = stretch(palm, this.camera.position).applyMatrix4(this.body.matrixWorld);
-      if (this.trip?.kind !== 'slutt' || this.trip.free) { // nødpoden er utenfor kartet
+      if (this.trip?.kind !== 'slutt' || this.trip.free) { // romjageren er utenfor kartet
         stopAt(this.bane, this.head, position);
         stopAtTrunk(this.bane, this.head, position, this.arms.hands[side].over);
       }
@@ -700,7 +700,7 @@ export class Game {
 
   playTrip(delta) {
     const trip = this.trip;
-    if (trip.kind === 'slutt') return; // nødpoden flyr, se flukt.js
+    if (trip.kind === 'slutt') return; // romjageren flyr, se flukt.js
     if (trip.kind === 'stup') { this.fallIn(delta, trip); return; }
     const fell = trip.kind === 'hull';
     const [shut, open, done] = fell ? [0.65, 2.3, 3] : trip.plain ? DARKNESS : TUNNEL;
@@ -794,7 +794,7 @@ export class Game {
     if (this.trip && !free) {
       move.set(0, 0);
       if (!this.light) this.playTrip(delta);
-      if (this.trip?.kind === 'slutt') { // du sitter i nødpoden
+      if (this.trip?.kind === 'slutt') { // du sitter i romjageren
         this.body.updateMatrixWorld(true);
         this.head.setFromMatrixPosition(this.camera.matrixWorld);
         this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
