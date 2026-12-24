@@ -61,7 +61,7 @@ const LIT_VERTEX = /* glsl */`
     return (l * uGain + uAmbient) * lightF.y;
   }`;
 
-const FINISH = /* glsl */`
+export const FINISH = /* glsl */`
   uniform float uFog, uTime;
   uniform vec3 uFogColour;
   float fogAmount(float d) { return 1.0 - exp(-pow(d * uFog, 1.35)); }
@@ -73,10 +73,10 @@ const FINISH = /* glsl */`
   }`;
 
 // Vegger, gulv og tak.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, shadows = false, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit } },
-    defines: { ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(shadows && { SHADOWS: '' }) },
+    defines: { ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }) },
     vertexShader: /* glsl */`
       ${LIT_VERTEX}
       varying vec2 vUv; varying vec3 vLight, vWorld;
@@ -107,10 +107,6 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, shado
         float dirt = texture2D(uNoise, vWorld.xz * 0.047 + vWorld.y * vec2(0.071, 0.033)).r;
         c *= uBright * mix(1.0, 0.62 + 0.62 * smoothstep(0.25, 0.7, dirt), uDirt);
         c *= vLight;
-        #ifdef SHADOWS // noe stort og mørkt som beveger seg over taket
-          float shade = texture2D(uNoise, vWorld.xz * 0.021 + uTime * vec2(0.011, -0.007)).b * 0.6 + texture2D(uNoise, vWorld.xz * 0.055 - uTime * vec2(0.017, 0.012)).a * 0.4;
-          c *= 0.16 + 0.84 * smoothstep(0.4, 0.62, shade);
-        #endif
         #ifdef LIT
           c += strip;
         #endif
@@ -210,7 +206,7 @@ export function billboards(items, material) {
   return mesh;
 }
 
-const BILLBOARD = /* glsl */`
+export const BILLBOARD = /* glsl */`
   attribute vec4 place, tint; // sted og tilfeldig tall, farge og gruppe
   attribute vec2 size;
   varying vec2 vUv; varying vec4 vTint; varying float vSeed, vNear, vDist;
@@ -326,7 +322,8 @@ export function halo() {
         vUv = uv;
         float level = tint.a < 0.5 ? uLevels.x : tint.a < 1.5 ? uLevels.y : tint.a < 2.5 ? uLevels.z : uLevels.w;
         vTint = vec4(tint.rgb * level, 1.0);
-        gl_Position = projectionMatrix * viewMatrix * vec4(facing(place.xyz, position.xy * size, false), 1.0);
+        vec3 at = facing(place.xyz, position.xy * size, false);
+        gl_Position = vDist < 24.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
       varying vec2 vUv; varying vec4 vTint; varying float vDist;
@@ -363,55 +360,6 @@ export function mist() {
         float shape = smoothstep(0.5, 0.05, distance(vUv, vec2(0.5)));
         float a = shape * smoothstep(0.28, 0.75, n) * 0.8 * vNear;
         gl_FragColor = vec4(finish(uFogColour * vTint.rgb), a);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
-
-// Et øye som alltid ser rett på deg. Det blunker sakte, og noen av dem lukker seg en stund.
-export function eyes() {
-  return new THREE.ShaderMaterial({
-    uniforms: shared, transparent: true, depthWrite: false,
-    vertexShader: /* glsl */`
-      ${BILLBOARD}
-      void main() {
-        vUv = uv; vSeed = place.w; vTint = tint;
-        gl_Position = projectionMatrix * viewMatrix * vec4(facing(place.xyz, position.xy * size, false), 1.0);
-      }`,
-    fragmentShader: /* glsl */`
-      uniform sampler2D uNoise;
-      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist; // vTint.a er 1 for øynene på himmelen
-      ${FINISH}
-      void main() {
-        vec2 p = (vUv - 0.5) * 2.2;
-        float t = uTime + vSeed * 97.0;
-        // Åpent det meste av tiden. Blunker, og er av og til lukket i mange sekunder.
-        float blink = smoothstep(0.0, 0.05, abs(fract(t * (0.09 + 0.06 * vSeed)) - 0.5));
-        float awake = smoothstep(-0.72, -0.5, sin(t * 0.13 + vSeed * 40.0));
-        float open = blink * awake * 0.72;
-        float lid = open * sqrt(max(0.0, 1.0 - p.x * p.x)) * (1.0 - 0.18 * p.x * sign(vSeed - 0.5));
-        float skin = smoothstep(1.0, 0.72, length(p * vec2(0.92, 1.25)));
-        float ball = smoothstep(lid, lid - 0.06, abs(p.y)) * step(0.02, open);
-        // Blikket rykker litt til siden, slik ekte øyne gjør.
-        float beat = floor(t * 1.7);
-        vec2 dart = 0.07 * (fract(sin(vec2(beat, beat + 7.0) * 43.7) * 1731.3) - 0.5);
-        vec2 q = p - dart;
-        float r = length(q);
-        float a = atan(q.y, q.x);
-        float vein = textureLod(uNoise, vec2(a * 0.95, r * 0.22 + vSeed), 0.0).g;
-        vec3 white = mix(vec3(0.74, 0.68, 0.5), vec3(0.55, 0.05, 0.03), smoothstep(0.52, 0.68, vein) * smoothstep(0.35, 0.95, r));
-        float fibre = textureLod(uNoise, vec2(a * 1.59, r * 0.4 + vSeed * 3.0), 0.0).r;
-        vec3 iris = vTint.rgb * (0.35 + 1.5 * fibre) * smoothstep(0.47, 0.38, r);
-        float slit = smoothstep(0.09, 0.05, abs(q.x) + 0.12 * q.y * q.y * 3.0) * smoothstep(0.4, 0.34, abs(q.y));
-        vec3 eye = mix(white, iris + vTint.rgb * 0.15, smoothstep(0.47, 0.43, r)) * (1.0 - slit);
-        eye *= 1.0 - 0.75 * smoothstep(0.4, 1.0, length(p));
-        eye *= smoothstep(-0.02, 0.22, lid - p.y);           // skygge fra det øvre lokket
-        eye += 0.8 * smoothstep(0.09, 0.03, distance(p, vec2(-0.16, 0.18)));
-        vec3 flesh = vec3(0.05, 0.035, 0.03) * (0.5 + vein);
-        vec3 c = mix(flesh, eye * 0.62, ball);
-        c = mix(c, uFogColour * 0.05, vTint.a > 0.5 ? 0.35 : 0.8 * fogAmount(vDist));
-        float alpha = max(ball, skin * (vTint.a > 0.5 ? 0.35 : 0.9));
-        gl_FragColor = vec4(finish(c), alpha);
         #include <colorspace_fragment>
       }`,
   });

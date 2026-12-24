@@ -34,7 +34,8 @@ Rekkefølgen er Martins kart, romskipet, bum-kartet, romskipet igjen og nødpode
 
 - `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og fem minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
 - `flukt.js`: turen hjem i nødpoden.
-- `ute.js`: gress, bakker, hus, gjerde og øyne i himmelen på kart med `outdoors`.
+- `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
+- `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
 - `partitur.js`: musikken. Den skifter tema etter kartet og blir mer intens når et monster er nær eller tiden er knapp.
 - `verktoy/kart.mjs`: lager romskipet og bum-kartet, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.
 

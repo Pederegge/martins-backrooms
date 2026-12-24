@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CELL, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
-import { Arms, ceilingOf } from './armer.js';
+import { Arms } from './armer.js';
 import { Quest } from './oppdrag.js';
 
 const WALK = 2.0;             // meter i sekundet
@@ -62,6 +62,7 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
+    this.renderer.xr.setFramebufferScaleFactor(0.9); // litt færre punkter, så Quest 2 rekker 72 bilder i sekundet
     this.renderer.xr.setFoveation(1); // litt grovere bilde ytterst i synsfeltet, så det går fortere
     container.append(this.renderer.domElement);
     this.scene = new THREE.Scene();
@@ -197,6 +198,7 @@ export class Game {
     this.setAsleep(false);
     this.setLight(false);
     this.running = true;
+    this.cold = true;
     this.resize();
     this.last = performance.now();
     this.renderer.setAnimationLoop(() => this.frame());
@@ -372,9 +374,38 @@ export class Game {
     this.quest.update(delta);
     this.fadeNote(delta);
     if (!this.running) return;
-    this.world.update(now / 1000, delta);
+    this.world.update(now / 1000, delta, this.head);
+    if (this.cold) this.warm();
     this.sound?.update(delta, this.head, this.forward, this.quest.mood());
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // Tegner alt i rommet én gang til et lite bilde ingen ser. Da er flater, bilder og figurer klare i skjermkortet,
+  // og spillet stopper ikke opp første gang du snur deg eller et monster dukker opp.
+  warm() {
+    this.cold = false;
+    const { renderer, scene } = this;
+    const changed = [];
+    scene.traverse((o) => {
+      changed.push([o, o.visible, o.frustumCulled]);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
+    const target = new THREE.WebGLRenderTarget(16, 16);
+    target.texture.colorSpace = renderer.outputColorSpace;
+    target.isXRRenderTarget = true; // samme fargeregning som i brillene, ellers lages programmene på nytt der
+    const { enabled } = renderer.xr;
+    const before = renderer.getRenderTarget();
+    renderer.xr.enabled = false;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, this.camera);
+    renderer.setRenderTarget(before);
+    renderer.xr.enabled = enabled;
+    for (const [o, visible, culled] of changed) {
+      o.visible = visible;
+      o.frustumCulled = culled;
+    }
+    target.dispose();
   }
 
   // Viser en beskjed foran spilleren. \n gir ny linje.
@@ -618,7 +649,7 @@ export class Game {
       this.low += (bottom - this.low) * slow;
       this.arms.rest(delta);
     }
-    const roof = ceilingOf(this.bane, at.x, at.z) - 0.15;
+    const roof = this.bane.headroomAt(at.x, at.z) - 0.15;
     if (this.low + this.camera.position.y > roof) {
       this.low = roof - this.camera.position.y;
       this.arms.velocity.y = Math.min(0, this.arms.velocity.y);

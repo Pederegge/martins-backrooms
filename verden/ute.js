@@ -20,7 +20,7 @@ export function buildOutdoors(parts, bane, set) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
   sky.frustumCulled = false;
   sky.renderOrder = -10;
-  meshes.push(sky, look.billboards(skyEyes(), set.eyes), look.billboards(grassTufts(bane), set.tufts));
+  meshes.push(sky, look.billboards(grassTufts(bane), set.tufts));
   const fence = panes(bane, (x, y) => bane.outdoorsAt(x, y), (x, y) => !bane.floorAt(x, y), FENCE);
   if (fence) meshes.push(new THREE.Mesh(fence, look.field([0.12, 0.7, 0.35], 0.16)));
   return meshes;
@@ -169,17 +169,6 @@ export function panes(bane, inside, outside, height, low = -0.3) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(index);
   return g;
-}
-
-// Kjempestore øyne som stirrer ned gjennom kuppelen.
-function skyEyes() {
-  const middle = (SIZE * CELL) / 2;
-  return Array.from({ length: 7 }, (_, i) => {
-    const turn = (i / 7) * Math.PI * 2 + roll(i) * 0.6;
-    const far = i ? 25 + 12 * roll(i + 9) : 4;
-    const size = 6 + 7 * roll(i + 20);
-    return { place: [middle + Math.cos(turn) * far, 27 + 9 * roll(i + 30), middle + Math.sin(turn) * far, roll(i + 40)], size: [size, size], tint: [...[[0.5, 1, 0.2], [1, 0.45, 0.05], [1, 0.1, 0.05]][i % 3], 1] };
-  });
 }
 
 function grassTufts(bane) {
