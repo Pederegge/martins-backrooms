@@ -9,6 +9,7 @@ import { Quest } from './oppdrag.js';
 import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
 import { DROP, Plunge } from './dypet.js';
+import { Waking } from './vaakne.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -436,7 +437,7 @@ export class Game {
     this.water.tint(this);
     if (this.cold) this.warm();
     this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
-    if (!this.trip) this.quest.lobby?.mirror?.reflect(this);
+    if (!this.trip || this.quest.finale?.mirrored) this.quest.lobby?.mirror?.reflect(this);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -510,12 +511,27 @@ export class Game {
     this.onEnd();
   }
 
-  // Introen er over, og du våkner i lobbyen.
+  // Introen er over, og du våkner på bordet i lobbyen.
   wake() {
     this.quest.finale?.dispose();
     this.quest.finale = null;
+    this.veil.visible = false;
+    if (this.quest.lobby) this.quest.finale = new Waking(this);
+    else this.up();
+  }
+
+  // Du er våken, står på gulvet foran speilet og kan styre selv.
+  up() {
+    this.quest.finale?.dispose();
+    this.quest.finale = null;
     this.endTrip();
-    this.place(this.bane.start());
+    const start = this.bane.start();
+    this.place(start);
+    // Du ser samme vei som du gjorde på bordet, også om hodet er vridd i stua.
+    if (this.inVR) {
+      const look = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      this.turnBody(-Math.atan2(-look.x, -look.z));
+    }
     this.arrive(true);
     this.quest.greet();
   }

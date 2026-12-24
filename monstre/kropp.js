@@ -13,7 +13,7 @@ const [a, b, c, d, e] = Array.from({ length: 5 }, () => new THREE.Vector3());
 const [q, r] = [new THREE.Quaternion(), new THREE.Quaternion()];
 
 // Vrir en knokkel så den peker i retningen dir.
-function aim(bone, dir) {
+export function aim(bone, dir) {
   bone.getWorldQuaternion(q);
   r.setFromUnitVectors(e.copy(up).applyQuaternion(q), dir).multiply(q);
   bone.parent.getWorldQuaternion(q);

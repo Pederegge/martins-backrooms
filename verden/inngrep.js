@@ -206,6 +206,9 @@ export class Operation {
     this.once('port', ENTER);
     this.once('verktoy', ENTER + 3.4);
     this.once('pesing', ENTER + 7);
+    this.once('sjimp-rop', ENTER + 2);      // du ser hva som kommer
+    this.once('sjimp-klynk', ENTER + 5.6);  // det ser på deg
+    this.once('sjimp-skrik', ENTER + 10.2); // hodet er helt inntil, og skriket varer inn i mørket
     if (this.time > ENTER && !this.gone) {
       this.surgeon ??= new Surgery(this.root, this.game.context, { onCut: () => this.black() });
       this.surgeon.lamp = uLamp.value;
@@ -216,10 +219,12 @@ export class Operation {
     const t = this.time;
     this.once('knapp', CUT);
     this.once('sag', CUT + 0.3);
+    this.once('sjimp-skrik2', CUT + 2.6);
     for (const at of [QUIET + 0.2, QUIET + 1.1, QUIET + 1.9]) this.once('hjerte', at);
     this.once('knapp', BACK);
     this.once('pesing', BACK + 0.8);
     this.once('hvisking', BACK + 3);
+    this.once('sjimp-klynk2', BACK + 1.4);
     if (t > 3.6 && !this.said) { this.said = true; this.game.say('You can not move.', 3); }
     if (t > BACK + 1.6 && !this.told) { this.told = true; this.game.say('Your legs ...', 3.5); }
     // Kontrollerne rister mens du hører sagen.
