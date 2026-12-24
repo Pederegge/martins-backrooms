@@ -493,6 +493,7 @@ export class Ride {
     const { root } = kraken;
     if (!root.visible) {
       root.visible = true;
+      this.sound.shine('stor', 24);
       Object.assign(a, { side: -1, up: 0, wait: 6, kind: null });
       this.sound.from('blekkbrol', [this.x - 20, 10, this.z - 30], { level: 3, reach: 26 });
       this.sound.from('armslag', [this.x - 20, 0, this.z - 30], { level: 2.4, reach: 20 });

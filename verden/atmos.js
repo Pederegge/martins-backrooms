@@ -62,13 +62,14 @@ export class Atmosphere {
       if (p) { this.bed(p.bed); this.wait = between(p.wait) * 0.6; }
     }
     for (const [file, b] of this.beds) {
-      const level = file === p?.bed ? p.level * (1 - 0.35 * day) : 0;
+      const level = file === p?.bed ? p.level * (1 - 0.35 * day) * (1 - 0.55 * this.sound.shining) : 0; // teppet viker for musikken
       if (Math.abs(level - b.level) < 0.02) continue;
       b.level = level;
       // Under og over vann skifter det med én gang. Ellers glir det over.
       b.gain.gain.setTargetAtTime(level, this.sound.context.currentTime, name === 'hav' || name === 'flate' ? 0.12 : 1.2);
     }
     if (!p) return;
+    if (this.sound.shining > 0.7) return; // ingen ting langt borte mens musikken er helt framme
     this.wait -= delta * (day > 0.4 ? 0.5 : 1);
     if (this.wait > 0) return;
     this.wait = between(p.wait);

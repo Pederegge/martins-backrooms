@@ -597,6 +597,7 @@ export class Quest {
       this.key = true;
       this.game.sound.once('nokkel');
       this.game.unlock();
+      this.game.sound.shine('rolig', 25);
       this.game.say('The gate is open!', 5);
     } else {
       this.game.sound.once('bit');

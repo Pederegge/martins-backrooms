@@ -173,6 +173,7 @@ export class Finale extends Film {
     if (this.wait) {
       game.sound.once('hyper');
       this.go('hyper');
+      game.sound.shine('stor', HYPER);
       return;
     }
     game.sound.once('knapp');

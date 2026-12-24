@@ -6,6 +6,7 @@ import { Atmosphere } from './atmos.js';
 const PAD = 0.2;        // ekstra lyd i hver ende av en sløyfe. Samme tall står i verktoy/lyder.py.
 const HEARD = 20;       // så langt unna kan en lyd høres, i meter
 const AT_ONCE = 8;      // brillene får høyst så mange steder å regne på samtidig
+const DUCK = 0.6;       // så mye viker alt annet når musikken skinner
 const LOUDNESS = { summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
 
 const buffers = new Map();
@@ -72,7 +73,18 @@ export class Soundscape {
     this.master = context.createGain();
     this.master.gain.value = 0;
     this.master.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
-    this.master.connect(context.destination);
+    // Musikken har sin egen vei ut, så alt det andre kan vike når den skal skinne. Den blir heller ikke dempet under vann.
+    // Alt går gjennom et tak til slutt, så ingenting sprekker når mye skjer på en gang. Taket løfter litt, og det tas igjen med end.
+    const roof = new DynamicsCompressorNode(context, { threshold: -4, knee: 3, ratio: 20, attack: 0.002, release: 0.15 });
+    this.end = new GainNode(context, { gain: 0.8 });
+    roof.connect(this.end).connect(context.destination);
+    this.out = context.createGain();
+    this.master.connect(this.out).connect(roof);
+    this.music = context.createGain();
+    this.music.gain.value = 0;
+    this.music.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
+    this.music.connect(roof);
+    this.shining = 0;
     this.emitters = [];
     this.check = 0;
     this.surprise = 6;
@@ -87,7 +99,7 @@ export class Soundscape {
     }
     for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'gjennom', 'alarm', 'feltav', 'nokkel', 'kroppsfall', ...(bane.sea ? ['gisp', 'bobler', 'hjerte', 'fallvind', 'plaskstor'] : [])] : ['stot']) load(context, name).catch(() => {});
     this.addWater();
-    this.score = new Score(context, this.master, bane);
+    this.score = new Score(context, bane.key ? this.music : this.master, bane);
     this.atmos = new Atmosphere(this);
   }
 
@@ -112,6 +124,9 @@ export class Soundscape {
     if (level > 0.05) this.wail.set({ level: 0.42 * level, at: [at[0], at[1] + 6, at[2]] });
     else { this.wail.stop(); this.wail = null; }
   }
+
+  // Et høydepunkt der musikken kommer helt fram: 'rolig', 'jakt' eller 'stor'. Bruk det sjelden, så det merkes.
+  shine(kind, seconds) { this.score.shine(kind, seconds); }
 
   // En lyd som bare spilles én gang, midt i hodet.
   once(name) {
@@ -237,14 +252,20 @@ export class Soundscape {
   }
 
   setSafe(on) {
-    this.master.gain.cancelScheduledValues(this.context.currentTime);
-    this.master.gain.setTargetAtTime(on ? 0 : 0.9, this.context.currentTime, 0.05);
+    for (const { gain } of [this.master, this.music]) {
+      gain.cancelScheduledValues(this.context.currentTime);
+      gain.setTargetAtTime(on ? 0 : 0.9, this.context.currentTime, 0.05);
+    }
   }
 
   // position er hodet, forward er dit du ser.
   update(delta, position, forward, mood) {
     this.day = mood?.day ?? 0;
     if (this.score.update(delta, mood)) this.once('stot');
+    if (this.score.shining !== this.shining) {
+      this.shining = this.score.shining;
+      this.out.gain.setTargetAtTime(1 - DUCK * this.shining, this.context.currentTime, this.shining ? 0.25 : 1);
+    }
     const ear = this.context.listener;
     if (ear.positionX) {
       ear.positionX.value = position.x;
@@ -315,6 +336,6 @@ export class Soundscape {
     this.atmos.stop();
     this.wail?.stop();
     for (const e of this.emitters) if (e.live) this.close(e);
-    this.master.disconnect();
+    for (const node of [this.master, this.out, this.music, this.end]) node.disconnect();
   }
 }
