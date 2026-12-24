@@ -6,6 +6,8 @@ const HIDDEN = 'Hodet';       // delen man ellers ville sett innsiden av
 const LONGEST = 2.3;          // så mye kan armene strekke seg for å nå fram til kontrolleren
 const STRIDE = { Gå: 2.0, Løp: 3.6 }; // farten bevegelsene er laget for
 
+const homes = new WeakMap(); // hvordan beina står i ro. Filen deles, så dette leses bare én gang
+
 const up = new THREE.Vector3(0, 1, 0);
 const [a, b, c, d, e] = Array.from({ length: 5 }, () => new THREE.Vector3());
 const [q, r] = [new THREE.Quaternion(), new THREE.Quaternion()];
@@ -26,7 +28,18 @@ export class PlayerBody {
     for (const m of this.figure.meshes) if (m.name.startsWith(HIDDEN)) m.visible = false;
     this.root.updateWorldMatrix(true, true);
     this.height = this.figure.bones.Øyne.getWorldPosition(a).y; // knokkelen Øyne sitter i øyehøyde
+    this.legs = false;
     this.reset();
+  }
+
+  // Med bein er det slik apen var før romvesenene tok ham. Uten er det to stubber med bandasje.
+  get legs() { return this.whole; }
+  set legs(on) {
+    this.whole = on;
+    for (const m of this.figure.meshes) {
+      if (m.name.startsWith('Bein')) m.visible = on;
+      if (m.name.startsWith('Stubber')) m.visible = !on;
+    }
   }
 
   reset() {
@@ -61,8 +74,25 @@ export class PlayerBody {
     }
     this.figure.update(delta, head);
     for (const side of ['L', 'R']) this.figure.bones[`Overarm${side}`]?.scale.setScalar(big);
+    this.walk(delta);
     this.root.updateWorldMatrix(true, true);
     for (const side of ['L', 'R']) if (hands[side]) this.reach(side, hands[side], big);
+  }
+
+  // Beina følger med når du går, og stubbene rører litt på seg.
+  walk(delta) {
+    this.step = ((this.step ?? 0) + this.speed * delta * 3.2) % (2 * Math.PI);
+    const much = Math.min(1, this.speed / 1.5) * (this.whole ? 1 : 0.35);
+    for (const [side, half] of [['L', 0], ['R', Math.PI]]) {
+      const w = this.step + half;
+      const { [`Lår${side}`]: thigh, [`Legg${side}`]: shin, [`Fot${side}`]: foot } = this.figure.bones;
+      for (const [bone, angle] of [[thigh, 0.42 * Math.sin(w)], [shin, 0.5 * Math.max(0, Math.cos(w))], [foot, -0.3 * Math.max(0, Math.cos(w))]]) {
+        if (!bone) continue;
+        if (!homes.has(bone)) homes.set(bone, bone.quaternion.clone());
+        const home = homes.get(bone);
+        bone.quaternion.copy(home).multiply(q.setFromAxisAngle(e.set(1, 0, 0), angle * much));
+      }
+    }
   }
 
   // Hvor armbåndet skal sitte: fra albuen til håndleddet på høyre arm, og hvor tykk armen er nå.

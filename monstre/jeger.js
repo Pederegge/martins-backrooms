@@ -50,6 +50,8 @@ export class Hunter {
     this.hungry = false; // i arenaen vet det alltid hvor du er, og blir aldri sliten
     this.stun = this.fear = this.chased = this.tired = this.think = 0;
     this.spotted = null;
+    this.ring = null;    // stedet det skal vente på tur, som { x, z }
+    this.braced = false; // står stille og løfter armene før det slår
   }
 
   // Kan monsteret stå i denne ruta? Det går ikke i hull og portaler, eller der det brenner.
@@ -243,6 +245,10 @@ export class Hunter {
     }
     if (!this.goal || Math.hypot(this.goal.x - this.x, this.goal.z - this.z) < 0.3) this.goal = this.somewhere(player);
 
+    // Er det ikke dets tur, går det i ring rundt deg i stedet.
+    const waiting = this.state === 'jager' && this.ring;
+    if (waiting) this.goal = { x: this.ring.x, z: this.ring.z };
+
     // Veien velges noen ganger i sekundet, og når det er framme ved forrige punkt.
     this.think -= delta;
     if (this.think <= 0 || !this.spotted || Math.hypot(this.spotted.x - this.x, this.spotted.z - this.z) < 0.05) {
@@ -254,6 +260,7 @@ export class Hunter {
     this.y += (this.depth() - this.y) * Math.min(1, delta * (this.swimming ? 4 : 9));
     if (this.swimming) wanted *= this.choices.swim;
     else if (this.bane.waterAt(Math.floor(this.x / CELL), Math.floor(this.z / CELL))) wanted *= 0.7;
+    if (this.braced) wanted = 0;
     if (!spot) { wanted = 0; this.goal = this.spotted = null; }
     this.speed += (wanted - this.speed) * Math.min(1, delta * 4);
     if (spot) {
@@ -268,7 +275,11 @@ export class Hunter {
         this.turn += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, delta * 7);
       }
     }
-    return !calm && this.state === 'jager' && !player.sheltered && !player.hidden && Math.hypot(player.x - this.x, player.z - this.z) < reach + (this.swimming ? 0.4 : 0)
+    if (waiting) { // ser på deg mens det går sidelengs
+      const turn = Math.atan2(player.x - this.x, player.z - this.z) - this.turn;
+      this.turn += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, delta * 9);
+    }
+    return !calm && !waiting && this.state === 'jager' && !player.sheltered && !player.hidden && Math.hypot(player.x - this.x, player.z - this.z) < reach + (this.swimming ? 0.4 : 0)
       && !this.bane.wallsBetween(this.x, this.z, player.x, player.z);
   }
 
