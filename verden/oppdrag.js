@@ -1,9 +1,11 @@
 // Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom romskipet og bum-kartet, og flykt i nødpoden.
 import * as THREE from 'three';
-import { CELL, HEIGHT, cellIndex } from './bane.js';
+import { CELL, HEIGHT, LOBBY, cellIndex } from './bane.js';
 import { panes } from './ute.js';
 import * as look from './flater.js';
 import { Finale } from './flukt.js';
+import { Intro } from './intro.js';
+import { Lobby, TOP } from './lobby.js';
 import { podModel } from './skip.js';
 import { Fight } from './kamp.js';
 import { swordPartMesh } from '../monstre/sverd.js';
@@ -15,7 +17,7 @@ const MOST_LIVES = 7;    // så mange kan du ha hvis du er heldig
 const LUCK = 0.25;       // sjansen for at et ekstra liv ligger på plassen sin
 const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
 const GRAB = 0.4;        // og så nær en hånd
-const TABLE = 1.9;       // så nær bordet må du være for å sette på bitene
+const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
 const FAR = 58;          // meter fra porten til nødpoden i romskipet
 const GREEN = '#46ff8c';
 
@@ -78,7 +80,8 @@ function heartShape(size) {
 }
 
 export class Quest {
-  constructor(game) {
+  // again er sant når alle livene er brukt opp. Da våkner du rett i lobbyen, uten introen.
+  constructor(game, again = false) {
     this.game = game;
     this.carried = new Set();
     this.placed = new Set();
@@ -88,7 +91,14 @@ export class Quest {
     this.over = 0;        // alle livene er brukt opp, og så mange sekunder er det til man er tilbake på start
     this.left = TIME;
     this.started = false;
+    this.fresh = !again;  // spillet har nettopp begynt, og introen skal vises
     this.makePanel();
+  }
+
+  // Kalles når kartet lukkes.
+  leave() {
+    this.lobby?.dispose();
+    this.lobby = null;
   }
 
   // Kalles hver gang et kart åpnes.
@@ -101,7 +111,7 @@ export class Quest {
     game.world.group.add(this.group);
     this.items = [];
     this.houses = [];
-    this.field = this.table = this.pod = this.fight = null;
+    this.field = this.table = this.pod = this.fight = this.lobby = null;
     this.nearExit = 0; // hvor nær nødpoden du er, fra 0 til 1. Monstrene blir sintere av det
     this.humming = null;
     const at = (t, h = 0) => {
@@ -127,12 +137,22 @@ export class Quest {
     if (this.table && this.left > 0) this.raiseField();
     this.group.add(this.panel);
     this.refresh();
-    game.say({
+    this.opening = bane.key === 'martins-kart' && this.fresh;
+    this.fresh = false;
+    if (this.opening) {
+      // Det er mørkt til brillene vet hvor du er, og så begynner introen.
+      game.veil.visible = true;
+      game.veil.material.opacity = 1;
+    } else this.greet();
+  }
+
+  greet() {
+    this.game.say({
       'martins-kart': 'Finn de 4 bitene til nøkkelen.\nSett den sammen i basen.',
       romskip: 'Du er i romskipet deres.\nNødpoden er på den andre siden.',
       arena: 'Alle ser på deg.\nTrekk sverdet opp av vannet.',
       bum: 'Strømkjernen til nødpoden\nligger i et av husene.',
-    }[bane.key] ?? '', 6);
+    }[this.bane.key] ?? '', 6);
   }
 
   addItem(kind, position, id) {
@@ -197,12 +217,19 @@ export class Quest {
   // --- Basen ---
 
   makeTable(position) {
+    const cell = [Math.floor(position.x / CELL), Math.floor(position.z / CELL)];
+    if (this.bane.floorAt(...cell) === LOBBY) {
+      this.lobby = new Lobby(this, position, this.bane);
+      this.group.add(this.lobby.group);
+    }
     const metal = look.prop('#8fa39d', { light: [0.4, 0.5, 0.45] });
     const dark = look.prop('#3c4a46', { light: [0.4, 0.5, 0.45] });
     const table = new THREE.Group();
     const add = (geometry, material, y) => { const m = new THREE.Mesh(geometry, material); m.position.y = y; table.add(m); };
-    add(new THREE.CylinderGeometry(0.34, 0.42, 0.08, 6), dark, 0.04);
-    add(new THREE.CylinderGeometry(0.1, 0.2, 0.36, 6), metal, 0.26);
+    if (!this.lobby) {
+      add(new THREE.CylinderGeometry(0.34, 0.42, 0.08, 6), dark, 0.04);
+      add(new THREE.CylinderGeometry(0.1, 0.2, 0.36, 6), metal, 0.26);
+    }
     add(new THREE.CylinderGeometry(0.36, 0.22, 0.07, 6), metal, 0.46);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.012, 6, 6), look.prop(GREEN, { glow: 1 }));
     rim.rotation.x = Math.PI / 2;
@@ -218,7 +245,8 @@ export class Quest {
     key.position.y = 0.98;
     key.scale.setScalar(1.25);
     table.add(key);
-    table.position.copy(position).add(new THREE.Vector3(0, 0, -0.45));
+    // I lobbyen står nøkkelen på det store bordet, ved siden av øksene.
+    table.position.copy(position).add(this.lobby ? new THREE.Vector3(-0.45, TOP - 0.425, 0) : new THREE.Vector3(0, 0, -0.45));
     this.table = table;
     this.keyModel = key;
     this.group.add(table);
@@ -366,6 +394,13 @@ export class Quest {
 
   update(delta) {
     const { game } = this;
+    if (this.opening && !game.entering && (!game.inVR || game.placed)) {
+      this.opening = false;
+      game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
+      this.finale = new Intro(game);
+      game.cold = true; // skogen og UFO-en gjøres klare før de skal vises
+    }
+    if (this.opening) return;
     if (game.trip?.kind === 'slutt') { this.finale?.update(delta); return; }
     if (!game.running || !this.group) return;
     this.placePanel();
@@ -395,6 +430,7 @@ export class Quest {
     const cy = Math.floor(game.head.z / CELL);
     this.tick(delta, cx, cy);
     this.fight?.update(delta);
+    this.lobby?.update(delta);
     if (this.pod) this.nearExit = Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
     this.lookAround(cx, cy);
@@ -506,7 +542,7 @@ export class Quest {
   // Hvor spent er det nå? Brukes av musikken.
   mood() {
     const { game } = this;
-    if (game.trip?.kind === 'slutt') return { only: 'hjem' };
+    if (game.trip?.kind === 'slutt') return { only: this.finale?.music ?? 'hjem' };
     let tension = this.table && this.started && !this.key ? 0.25 * (1 - this.left / TIME) + (this.left < 60 ? 0.35 : 0) : 0.15;
     if (this.core && this.pod) tension = 0.6;
     if (this.fight) tension = this.fight.state === 'slag' ? 0.6 : 0.2;
