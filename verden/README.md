@@ -10,7 +10,7 @@ Viktige filer i `verden/`:
 - `verden.js` og `flater.js`: bygger rommet og bestemmer hvordan vegger, vann, ild og tåke ser ut.
 - `lyd.js`: musikk og lyder, med retning og demping bak vegger.
 - `spill.js`: kollisjon, styrespaker, portaler og lyset (B, Y eller L), som også er pause.
-- `armer.js`: å dra seg fram med hendene i VR.
+- `armer.js`: å gå med hendene i VR. Hendene er alltid der armene peker, men stopper foran vegger. Tallene øverst bestemmer hvor lett det er.
 - `rom/martins-kart.json`: kartet Martin tegnet på ark, gjort om til ruter. I rombyggeren ligger det under «Mine rom».
 - `oppstart.js` og `nyeste.js`: sørger for at samme lenke alltid gir siste utgave. GitHub lar ellers nettleseren bruke lagrede filer i ti minutter.
 - `overfor.js`: sender rommet til brillene med en kode på fire tall, via PeerJS.
@@ -33,9 +33,14 @@ Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to
 Rekkefølgen er Martins kart, romskipet, bum-kartet, romskipet igjen og nødpoden.
 
 - `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og fem minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
-- `flukt.js`: turen hjem i nødpoden.
-- `ute.js`: gress, bakker, hus, gjerde og øyne i himmelen på kart med `outdoors`.
+- `flukt.js`: turen hjem. Fire knapper i rekkefølge starter poden, så kommer hangaren, galaksen, hyperfart og rulleteksten. Teksten og tidene står øverst i fila.
+- `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
+- `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
 - `partitur.js`: musikken. Den skifter tema etter kartet og blir mer intens når et monster er nær eller tiden er knapp.
 - `verktoy/kart.mjs`: lager romskipet og bum-kartet, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.
 
-Dør spilleren, mistes bitene som bæres og alle evner. Biter som sitter i bordet, er trygge. Husene på bum-kartet er de samme til spillet startes på nytt.
+Spilleren har fem liv. Dør man, mistes ett liv, men biter og evner beholdes. Er alle brukt opp, begynner alt på nytt på det første kartet. Ekstra liv (`liv`) ligger på faste plasser, men er bare av og til der. Husene på bum-kartet er de samme til spillet startes på nytt.
+
+## Dag og natt
+
+Der det er gress ute, bytter det mellom dag og natt (`dogn.js`): 70 sekunder dag, 24 sekunder solnedgang, 110 sekunder natt og 14 sekunder morgen. Tidene står øverst i fila. Om dagen er det sol, blomster og malte hus, og ingen tåke. Om natta kommer tåka, romvesenene og monstrene. `world.night` går fra 0 til 1, og er alltid 1 på kart uten gress. Lysknappen stopper også sola. Musikken om dagen (`musikk-sol`) er den samme sangen som om natta (`musikk-bum`), bare riktig stemt, og den går saktere mens sola synker.

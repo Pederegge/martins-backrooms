@@ -444,6 +444,35 @@ def bum(seconds=38.4):
     save('musikk-bum', room(out, 4, 0.5, 3500), True, 0.7, 96)
 
 
+def sol(seconds=38.4):
+    """Den samme barnesangen som i bum, men riktig stemt, med ukulele og fugler. Den spilles til sola går ned."""
+    n = int(seconds * RATE)
+    out = np.zeros(n)
+    hz = lambda note: 440 * 2 ** ((note - 69) / 12)
+    tune = [72, 0, 76, 0, 79, 0, 76, 0, 77, 76, 74, 0, 71, 0, 0, 0, 72, 0, 76, 0, 79, 0, 84, 0, 83, 79, 77, 74, 72, 0, 0, 0]
+    chords = [(60, 64, 67, 72), (57, 60, 64, 69), (65, 69, 72, 77), (55, 62, 65, 71), (60, 64, 67, 72), (57, 60, 64, 69), (55, 62, 65, 71), (60, 64, 67, 72)]
+    for i in range(int(seconds / 0.3)):
+        s = times(1.6)
+        note = tune[i % 32]
+        if note:
+            f = hz(note + 12)
+            add(out, i * .3, .42 * (np.sin(2 * np.pi * f * s) + .35 * np.sin(2 * np.pi * 2.76 * f * s) * np.exp(-s * 9)) * np.exp(-s * 4))
+        chord = chords[(i // 4) % 8]
+        if i % 4 in (0, 2, 3):
+            for j, c in enumerate(chord if i % 4 != 2 else chord[::-1]):
+                f = hz(c)
+                add(out, i * .3 + j * .012, .17 * sum(np.sin(2 * np.pi * f * h * s) / h ** 1.6 * np.exp(-s * (4 + 2 * h)) for h in range(1, 7)))
+        if i % 4 == 0:
+            f = hz(chord[0] - 12)
+            add(out, i * .3, .5 * np.sin(2 * np.pi * f * s) * np.exp(-s * 5))
+    for _ in range(26):
+        at, f, turns = rng.uniform(0, seconds), rng.uniform(2600, 4300), rng.integers(2, 6)
+        for k in range(turns):
+            s = times(.09)
+            add(out, at + k * .13, .07 * np.sin(2 * np.pi * np.cumsum(f + 900 * np.sin(np.pi * s / .09) * (1 if k % 2 else -1)) / RATE) * np.sin(np.pi * s / .09))
+    save('musikk-sol', room(out, 1.6, 0.2, 7000), True, 0.7, 96)
+
+
 def jakt2(seconds=19.2):
     """Raskere og villere enn jakt."""
     n = int(seconds * RATE)
@@ -491,6 +520,17 @@ def bit():
         s = times(1.8)
         add(out, i * .09, (np.sin(2 * np.pi * f * s + 2 * np.exp(-s * 5) * np.sin(2 * np.pi * f * 2.76 * s))) * np.exp(-s * 3.2))
     save('bit', room(out, 2.2, .5, 8000), False, .7)
+
+
+def liv():
+    out = once(2.8)
+    for at, loud in [(0, 1), (.24, .7)]:  # to hjerteslag
+        s = times(.5)
+        add(out, at, 2.4 * loud * np.sin(2 * np.pi * np.cumsum(46 + 60 * np.exp(-s * 30)) / RATE) * np.exp(-s * 11))
+    for i, f in enumerate([220, 277.2, 329.6, 440]):
+        s = times(1.8)
+        add(out, .5 + i * .12, .5 * np.sin(2 * np.pi * f * s) * np.exp(-s * 2) * (1 - np.exp(-s * 40)))
+    save('liv', room(out, 2.4, .5, 5000), False, .75)
 
 
 def nokkel():
@@ -547,8 +587,23 @@ def pod(seconds=26):
     save('pod', out, False, .85)
 
 
+def knapp():
+    s = times(.35)
+    out = np.sin(2 * np.pi * 190 * s) * np.exp(-s * 60) + .5 * np.sin(2 * np.pi * 880 * s) * np.exp(-s * 14) + .3 * np.sin(2 * np.pi * 1320 * s) * np.exp(-s * 18)
+    save('knapp', out, False, .7)
+
+
+def hyper(seconds=11):
+    s = times(seconds)
+    up = np.clip(s / 1.6, 0, 1)
+    whine = np.sin(2 * np.pi * np.cumsum(120 + 900 * up ** 3) / RATE) * np.exp(-((s - 1.2) / .7) ** 2)
+    boom = np.sin(2 * np.pi * (34 * s + 9 * (1 - np.exp(-np.maximum(s - 1.7, 0) * 5)))) * np.exp(-np.maximum(s - 1.7, 0) * 1.1) * (s > 1.7)
+    rush = band(noise(len(s)), 120, 1400) * np.clip((s - 1.4) / .6, 0, 1) * np.clip((seconds - s) / 2, 0, 1)
+    save('hyper', .5 * whine + 1.6 * boom + .5 * rush / rush.std(), False, .85)
+
+
 ALL = (morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
-       torden, portal, fall, puls, uro, kor, romskip, bum, jakt2, hjem, bit, nokkel, felt, feltav, alarm, stot, pod)
+       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper)
 # Skriv navn etter mappen for å lage bare noen av dem.
 for make in ALL:
     if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:

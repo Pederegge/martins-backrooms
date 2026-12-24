@@ -7,6 +7,8 @@ import * as look from './flater.js';
 const FENCE = 7;        // høyden på kraftfeltet ytterst
 const EAVES = 0.4;      // så langt stikker taket ut over veggen
 const TUFTS = 1500;
+const FLOWERS = 700;
+const PETALS = [[1, 0.95, 0.9], [1, 0.25, 0.45], [1, 0.8, 0.1], [0.55, 0.35, 1], [1, 0.45, 0.1]];
 
 // Like tall hver gang, så gresset står på samme sted.
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -20,7 +22,7 @@ export function buildOutdoors(parts, bane, set) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
   sky.frustumCulled = false;
   sky.renderOrder = -10;
-  meshes.push(sky, look.billboards(skyEyes(), set.eyes), look.billboards(grassTufts(bane), set.tufts));
+  meshes.push(sky, look.billboards(grassTufts(bane, parts.light), set.tufts), look.billboards(meadow(bane), set.flowers));
   const fence = panes(bane, (x, y) => bane.outdoorsAt(x, y), (x, y) => !bane.floorAt(x, y), FENCE);
   if (fence) meshes.push(new THREE.Mesh(fence, look.field([0.12, 0.7, 0.35], 0.16)));
   return meshes;
@@ -171,25 +173,28 @@ export function panes(bane, inside, outside, height, low = -0.3) {
   return g;
 }
 
-// Kjempestore øyne som stirrer ned gjennom kuppelen.
-function skyEyes() {
-  const middle = (SIZE * CELL) / 2;
-  return Array.from({ length: 7 }, (_, i) => {
-    const turn = (i / 7) * Math.PI * 2 + roll(i) * 0.6;
-    const far = i ? 25 + 12 * roll(i + 9) : 4;
-    const size = 6 + 7 * roll(i + 20);
-    return { place: [middle + Math.cos(turn) * far, 27 + 9 * roll(i + 30), middle + Math.sin(turn) * far, roll(i + 40)], size: [size, size], tint: [...[[0.5, 1, 0.2], [1, 0.45, 0.05], [1, 0.1, 0.05]][i % 3], 1] };
-  });
+// Blomster i små flokker.
+function meadow(bane) {
+  const out = [];
+  for (let i = 0; i < FLOWERS; i++) {
+    const flock = Math.floor(i / 7);
+    const x = roll(flock * 3 + 0.21) * SIZE * CELL + (roll(i * 5 + 0.4) - 0.5) * 3;
+    const z = roll(flock * 3 + 1.13) * SIZE * CELL + (roll(i * 5 + 2.6) - 0.5) * 3;
+    if (!bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL))) continue;
+    const size = 0.2 + 0.14 * roll(i + 0.77);
+    out.push({ place: [x, bane.groundAt(x, z) - 0.02, z, roll(i + 0.31)], size: [size, size * 1.7], tint: [...PETALS[flock % PETALS.length], 0] });
+  }
+  return out;
 }
 
-function grassTufts(bane) {
+function grassTufts(bane, light) {
   const out = [];
   for (let i = 0; i < TUFTS * 3 && out.length < TUFTS; i++) {
     const x = roll(i * 2 + 0.3) * SIZE * CELL;
     const z = roll(i * 2 + 1.7) * SIZE * CELL;
     if (!bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL))) continue;
     const size = 0.35 + 0.45 * roll(i + 0.5);
-    out.push({ place: [x, bane.groundAt(x, z) - 0.04, z, roll(i + 0.9)], size: [size * 1.5, size], tint: [...dusk(...normalAt(bane, x, z)), 0] });
+    out.push({ place: [x, bane.groundAt(x, z) - 0.04, z, roll(i + 0.9)], size: [size * 1.5, size], tint: [...dusk(...normalAt(bane, x, z), light.open(x, bane.groundAt(x, z) + 0.2, z)), 0] });
   }
   return out;
 }

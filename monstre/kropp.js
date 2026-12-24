@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Figure } from './figur.js';
 
 const HIDDEN = 'Hodet';       // delen man ellers ville sett innsiden av
-const LONGEST = 1.7;          // så mye kan armene strekke seg for å nå fram til kontrolleren
+const LONGEST = 2.3;          // så mye kan armene strekke seg for å nå fram til kontrolleren
 const STRIDE = { Gå: 2.0, Løp: 3.6 }; // farten bevegelsene er laget for
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -63,6 +63,13 @@ export class PlayerBody {
     for (const side of ['L', 'R']) this.figure.bones[`Overarm${side}`]?.scale.setScalar(big);
     this.root.updateWorldMatrix(true, true);
     for (const side of ['L', 'R']) if (hands[side]) this.reach(side, hands[side], big);
+  }
+
+  // Hvor armbåndet skal sitte: fra albuen til håndleddet på høyre arm, og hvor tykk armen er nå.
+  forearm() {
+    const { UnderarmR: lower, HåndR: palm } = this.figure.bones;
+    if (!lower || !palm) return null;
+    return { from: lower.getWorldPosition(new THREE.Vector3()), to: palm.getWorldPosition(new THREE.Vector3()), size: lower.getWorldScale(e).x };
   }
 
   // Bøyer armen så hånden havner der kontrolleren er.

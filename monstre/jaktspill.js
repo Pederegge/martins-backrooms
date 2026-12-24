@@ -1,9 +1,10 @@
 // Spillet med monstre som jager deg, evner og en egen kropp. Bygger på Game i verden/spill.js.
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
-import { Game } from '../verden/spill.js';
+import { EYES, Game } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
 import { loadFigure } from './figur.js';
+import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
 import { Monster } from './monster.js';
@@ -42,18 +43,25 @@ function makeCurtain() {
   canvas.width = 1024;
   canvas.height = 256;
   const pen = canvas.getContext('2d');
-  pen.font = '700 130px ui-rounded, system-ui, sans-serif';
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
   pen.fillStyle = '#c9b98a';
-  pen.fillText('Den tok deg', 512, 128);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const text = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.25), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false }));
   text.position.z = -1.5;
   text.renderOrder = 1001;
   curtain.visible = text.visible = false;
-  return { curtain, text };
+  // Den store linja er alltid den samme. Under står det hvor mange liv du har igjen.
+  const write = (below) => {
+    pen.clearRect(0, 0, 1024, 256);
+    pen.font = '700 130px ui-rounded, system-ui, sans-serif';
+    pen.fillText('Den tok deg', 512, below ? 88 : 128);
+    pen.font = '500 62px ui-rounded, system-ui, sans-serif';
+    pen.fillText(below, 512, 205);
+    map.needsUpdate = true;
+  };
+  return { curtain, text, write };
 }
 
 export class HuntGame extends Game {
@@ -66,19 +74,23 @@ export class HuntGame extends Game {
     this.scare = null;
     this.monsters = [];
     this.skills = new Skills();
-    this.scene.add(this.skills.panel);
+    this.bracelet = new Bracelet();
+    this.scene.add(this.skills.panel, this.bracelet.root, this.bracelet.loose);
     this.onState = () => {};
     this.onDeath = () => {};
   }
 
   // Monstrene slik musikken og resten av spillet ser dem: x, z og state.
-  get hunters() { return this.monsters.map((m) => m.hunter).filter((h) => h.state !== 'borte'); }
+  get hunters() { return this.monsters.filter((m) => m.sunk < 1).map((m) => m.hunter).filter((h) => h.state !== 'borte'); }
+
+  // Hvor mørkt det er ute, fra 0 om dagen til 1 om natta. På kart uten dag er det alltid natt.
+  get night() { return this.world?.night ?? 1; }
 
   async open(bane) {
     const [monster, player] = await Promise.all([loadFigure(MONSTER), loadFigure(PLAYER)]);
     const fresh = !this.travelling;
     await super.open(bane);
-    if (fresh) this.skills.clear();
+    if (fresh) this.loseSkills();
     const light = new Light(bane);
     const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y)).slice(0, MOST);
     const kinds = ['vanlig', 'liten', 'stor'];
@@ -101,7 +113,7 @@ export class HuntGame extends Game {
     this.me?.dispose();
     this.monsters = [];
     this.me = null;
-    this.skills.panel.visible = false;
+    this.skills.panel.visible = this.bracelet.root.visible = this.bracelet.loose.visible = false;
     super.close();
   }
 
@@ -119,7 +131,7 @@ export class HuntGame extends Game {
 
   // Monstrene går tilbake til plassene sine, og du får litt fred.
   restart(x, z) {
-    for (const m of this.monsters) m.restart(x, z);
+    for (const m of this.monsters) m.restart(x, z, this.night);
   }
 
   // Lyset er pause, men det har en pris: hver gang det kommer på, står monstrene én meter nærmere.
@@ -134,15 +146,36 @@ export class HuntGame extends Game {
 
   // --- Evnene ---
 
-  // Spilleren fant en evne. Uten navn blir det den neste i rekka.
+  // Spilleren fant et minnekort. Evnen virker når kortet er satt inn i armbåndet. Uten navn blir det den neste i rekka.
   gainSkill(id) {
-    const got = this.skills.earn(id);
-    this.flat('evne', 0.7);
-    this.say?.(got ? `${SKILLS[got].name}!\n${SKILLS[got].about}` : 'Alle evnene er\nklare igjen!', 5);
+    const got = this.skills.pick(id, this.bracelet.waiting);
+    if (got) this.bracelet.give(got);
+    else this.skills.refresh();
+    this.flat('evne', 0.4);
+    if (!got) this.say?.('Alle evnene er\nklare igjen!', 4);
+    else if (this.inVR) this.say?.(`Minnekort: ${SKILLS[got].name}\nSett det i armbåndet på høyre arm`, 5);
     return got;
   }
 
-  loseSkills() { this.skills.clear(); }
+  loseSkills() {
+    this.skills.clear();
+    this.bracelet.clear();
+  }
+
+  // Armbåndet følger høyre arm, og kortet du har funnet, ligger i venstre hånd.
+  wearBracelet(delta, hands) {
+    const { bracelet, skills } = this;
+    const visible = !this.scare && !this.trip;
+    bracelet.loose.visible = visible;
+    const id = bracelet.update(this.light ? 0 : delta, {
+      arm: this.inVR && hands.R && this.me.root.visible ? this.me.forearm() : null,
+      hand: this.inVR ? hands.L : null, camera: this.camera, skills, visible,
+    });
+    if (!id) return;
+    skills.earn(id);
+    this.flat('evne', 0.9);
+    this.say?.(`${SKILLS[id].name}!\n${SKILLS[id].about}`, 5);
+  }
 
   pressNext() { this.skills.next(); }
 
@@ -185,7 +218,7 @@ export class HuntGame extends Game {
           const before = this.fists[side];
           const reach = h.position.clone().addScaledVector(h.direction, 0.35);
           const speed = before ? reach.distanceTo(before) / delta : 0;
-          if (speed > 1.3 && reach.y < high && Math.hypot(reach.x - x, reach.z - z) < 0.75 * m.kind.size) hit(m, this.head.x, this.head.z);
+          if (speed > 2 && reach.y < high && Math.hypot(reach.x - x, reach.z - z) < 0.75 * m.kind.size) hit(m, this.head.x, this.head.z);
         }
       } else if (Math.hypot(x - this.head.x, z - this.head.z) < 1.9 && (x - this.head.x) * this.forward.x + (z - this.head.z) * this.forward.z > 0) hit(m, this.head.x, this.head.z);
     }
@@ -195,10 +228,11 @@ export class HuntGame extends Game {
 
   // Prank-huset: noe er der inne, og du blir spist.
   ambush(x = this.head.x, z = this.head.z) {
-    const m = this.monsters.find((o) => o.root.visible) ?? this.monsters[0];
+    const m = this.monsters.find((o) => o.root.visible && !o.sunk) ?? this.monsters[0];
     if (!m || this.scare) return;
     m.hunter.x = x;
     m.hunter.z = z;
+    m.sunk = 0;
     m.show();
     this.startScare(m, Math.random() < 0.7 ? 'slukt' : pick(this.lastScare));
   }
@@ -216,6 +250,15 @@ export class HuntGame extends Game {
     monster.figure.uniforms.uFront.value = 0;
   }
 
+  // Hvor mange meter er det til nærmeste vegg den veien? Høyst seks.
+  roomAhead(dir) {
+    for (let d = 0.5; d < 6; d += 0.25) {
+      const [x, z] = [this.head.x + dir.x * d, this.head.z + dir.z * d];
+      if (this.bane.wallsBetween(this.head.x, this.head.z, x, z) || !this.bane.isInside(x, z)) return d - 0.25;
+    }
+    return 6;
+  }
+
   startScare(monster = this.monsters[0], name = pick(this.lastScare)) {
     if (this.scare || this.trip || this.light || !monster) return;
     this.lastScare = name;
@@ -225,15 +268,20 @@ export class HuntGame extends Game {
     if (!this.inVR || flat.lengthSq() < 0.05) flat.set(from.x - this.head.x, 0, from.z - this.head.z);
     if (flat.lengthSq() < 0.001) flat.set(0, 0, 1);
     flat.normalize();
-    this.scare = { ...SCARES[name], name, monster, time: 0, from, dir: flat.clone(), yaw: this.camera.rotation.y, pitch: this.camera.rotation.x, moved: false, cue: 0 };
+    this.scare = { ...SCARES[name], name, monster, time: 0, from, dir: flat.clone(), yaw: this.camera.rotation.y, pitch: this.camera.rotation.x, moved: false, cue: 0, room: this.roomAhead(flat) };
+    const lives = this.quest?.lives;
+    this.write(lives === undefined ? '' : lives > 1 ? `${lives - 1} liv igjen` : 'Alle livene er brukt opp');
     this.stuck = true;
     this.arms.letGo();
+    for (const m of monster.figure.meshes) m.visible = true;
     // Under angrepet tegnes monsteret foran veggene, så det aldri forsvinner inn i en vegg du står inntil.
+    monster.sunk = 0;
     monster.figure.uniforms.uFront.value = 1;
     monster.figure.uniforms.uAura.value.set(0, 0, 0);
     if (this.scare.strike > 0) monster.figure.play('Stå', { fade: 0.05 });
     // De andre blir borte så lenge.
     for (const m of this.monsters) if (m !== monster) m.root.visible = false;
+    this.noteLeft = 0; // beskjeden skal ikke stå foran ansiktet dets
     this.onState('jumpscare');
   }
 
@@ -253,6 +301,7 @@ export class HuntGame extends Game {
     this.big += ((this.skills.active('armer') ? 2.1 : 1) - this.big) * Math.min(1, delta * 6);
     this.me.root.visible = !this.skills.active('usynlig') && trip?.kind !== 'slutt';
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, inVR: this.inVR, hands, big: this.big });
+    this.wearBracelet(delta, hands);
     this.showPanel(hands);
     if (this.arms.hit) this.flat('klask', this.arms.hit * 0.5);
     for (const [side, h] of Object.entries(hands)) this.fists[side] = h.position.clone().addScaledVector(h.direction, 0.35);
@@ -271,7 +320,7 @@ export class HuntGame extends Game {
     let near = Infinity;
     for (const m of this.monsters) {
       const before = m.hunter.state;
-      const caught = m.hunt(delta, player, this.head);
+      const caught = m.hunt(delta, player, this.head, this.forward, this.night);
       if (m.hunter.state !== before) this.onState(m.hunter.state);
       // Skjæret rundt monsteret viser hvilken evne som virker på det.
       const see = this.skills.active('radar');
@@ -316,8 +365,12 @@ export class HuntGame extends Game {
       monster.voice.scream(s.scream);
     }
     if (u < BACK) {
-      const p = s.path(t, u);
-      const { gap, up = 0, around = 0, roll = 0, size = 1, rush = 1, dim = 0 } = p;
+      const p = s.path(t, u, s.room);
+      const { gap, up = 0, around = 0, roll = 0, size = 1, rush = 1, dim = 0, floor = null, lift = 0, move = 'Stå', speed = 1, lit = 1 } = p;
+      figure.uniforms.uTorch.value = lit * (u < 0 ? 1.1 : 1.8);
+      if (u < 0) figure.play(move, { speed, fade: 0.1 });
+      // Så lenge det står på gulvet, kan gulvet og veggene skjule det.
+      figure.uniforms.uFront.value = floor === null || lift > 0.5 ? 1 : 0;
       this.world.setDim(dim);
       root.visible = !p.hidden;
       root.scale.setScalar(monster.kind.size * size);
@@ -330,7 +383,8 @@ export class HuntGame extends Game {
       root.updateWorldMatrix(true, true);
       (figure.bones.Munn ?? figure.bones.Hode).getWorldPosition(v).sub(root.position);
       const x = this.head.x + dx * gap - v.x;
-      const y = this.head.y + up - v.y;
+      const face = this.head.y + up - v.y;
+      const y = floor === null ? face : THREE.MathUtils.lerp(this.low + this.standing - EYES + floor, face, lift);
       const z = this.head.z + dz * gap - v.z;
       root.position.set(THREE.MathUtils.lerp(s.from.x, x, rush), THREE.MathUtils.lerp(s.from.y, y, rush), THREE.MathUtils.lerp(s.from.z, z, rush));
       if (!this.inVR) {
@@ -371,8 +425,8 @@ export class HuntGame extends Game {
     if (this.inVR) {
       if (!hands.R) { panel.visible = false; return; }
       panel.scale.setScalar(1.6);
-      panel.position.copy(hands.R.position).addScaledVector(hands.R.direction, -0.06);
-      panel.position.y += 0.07;
+      panel.position.copy(this.bracelet.root.position);
+      panel.position.y += 0.12 * this.big;
       panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
     } else {
       panel.scale.setScalar(4);

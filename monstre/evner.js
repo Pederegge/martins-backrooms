@@ -1,15 +1,15 @@
 // Evnene spilleren kan finne. Noen må slås på, andre virker av seg selv.
 import * as THREE from 'three';
 
-// time er hvor lenge evnen virker, og rest er hvor lenge den må hvile etterpå, i sekunder.
+// colour er fargen på minnekortet, time er hvor lenge evnen virker, og rest er hvor lenge den må hvile etterpå, i sekunder.
 export const SKILLS = {
-  fart: { name: 'Superfart', about: 'Du er mye raskere i 15 sekunder.', time: 15, rest: 40 },
-  sjokk: { name: 'Sjokkskinn', about: 'Biter et monster deg, får det støt.', passive: true, time: 0, rest: 75 },
-  armer: { name: 'Kjempearmer', about: 'Slå monstrene, så flyr de bakover.', time: 15, rest: 45 },
-  usynlig: { name: 'Usynlig', about: 'Monstrene ser deg ikke i 8 sekunder.', time: 8, rest: 45 },
-  brol: { name: 'Kjempebrøl', about: 'Monstre i nærheten blir redde.', time: 1, rest: 50 },
-  frys: { name: 'Tidsfrys', about: 'Monstrene fryser i 6 sekunder.', time: 6, rest: 60 },
-  radar: { name: 'Romvesensyn', about: 'Du ser monstrene gjennom vegger.', time: 12, rest: 35 },
+  fart: { colour: '#ffd23d', name: 'Superfart', about: 'Du er mye raskere i 15 sekunder.', time: 15, rest: 40 },
+  sjokk: { colour: '#4db8ff', name: 'Sjokkskinn', about: 'Biter et monster deg, får det støt.', passive: true, time: 0, rest: 75 },
+  armer: { colour: '#ff6a3d', name: 'Kjempearmer', about: 'Slå monstrene, så flyr de bakover.', time: 15, rest: 45 },
+  usynlig: { colour: '#d9e6ff', name: 'Usynlig', about: 'Monstrene ser deg ikke i 8 sekunder.', time: 8, rest: 45 },
+  brol: { colour: '#ff3d5a', name: 'Kjempebrøl', about: 'Monstre i nærheten blir redde.', time: 1, rest: 50 },
+  frys: { colour: '#5fffe6', name: 'Tidsfrys', about: 'Monstrene fryser i 6 sekunder.', time: 6, rest: 60 },
+  radar: { colour: '#b46bff', name: 'Romvesensyn', about: 'Du ser monstrene gjennom vegger.', time: 12, rest: 35 },
 };
 
 export class Skills {
@@ -28,16 +28,20 @@ export class Skills {
     this.shown = '';
   }
 
-  // Uten navn får du den neste du ikke har. Svarer med navnet på evnen, eller null når du har alle.
+  // Hvilket kort du finner. Uten navn får du det neste du ikke har. waiting er kort du har funnet, men ikke satt inn.
+  // Svarer med null når du har alle.
+  pick(id, waiting = []) {
+    const free = (k) => !this.owned.has(k) && !waiting.includes(k);
+    return SKILLS[id] && free(id) ? id : Object.keys(SKILLS).find(free) ?? null;
+  }
+
+  // Har du alle, blir de klare med en gang.
+  refresh() { for (const s of this.owned.values()) s.rest = 0; }
+
+  // Kortet er satt inn. Nå kan evnen brukes.
   earn(id) {
-    const got = SKILLS[id] && !this.owned.has(id) ? id : Object.keys(SKILLS).find((k) => !this.owned.has(k));
-    if (!got) {
-      for (const s of this.owned.values()) s.rest = 0; // har du alle, blir de klare med en gang
-      return null;
-    }
-    this.owned.set(got, { left: 0, rest: 0 });
-    if (!SKILLS[got].passive) this.chosen = got;
-    return got;
+    this.owned.set(id, { left: 0, rest: 0 });
+    if (!SKILLS[id].passive) this.chosen = id;
   }
 
   clear() {

@@ -11,7 +11,7 @@ globalThis.spill = game; // så spillet kan styres fra konsollen under testing
 const vr = await HuntGame.canVR();
 
 $('help').textContent = vr
-  ? 'Dra deg fram med armene: legg hendene på gulvet og dra dem mot deg. Du kan også dytte fra på vegger. Høyre styrespak snur deg, og venstre krabber sakte. B eller Y skrur på lyset. Da er det pause, men monstrene kommer én meter nærmere. A bruker en evne, og X bytter evne.'
+  ? 'Gå med armene: hold hendene litt foran deg og dra dem mot kroppen, én om gangen eller begge samtidig. Du trenger ikke bøye deg. Dytter du begge fort ned, hopper du. Høyre styrespak snur deg, og med venstre kan du også gå. B eller Y skrur på lyset. Da er det pause, men monstrene kommer én meter nærmere. Evnene er minnekort. Før kortet i venstre hånd bort til armbåndet på høyre arm. A bruker en evne, og X bytter evne.'
   : 'Dra deg fram med W, A, S og D, fortere med Shift, og se deg rundt med musa. L skrur på lyset. Da er det pause, men monstrene kommer én meter nærmere. F bruker en evne, og G bytter evne. På denne siden viser J jumpscarene, én etter én, og K gir deg en evne.';
 
 let mine = null;

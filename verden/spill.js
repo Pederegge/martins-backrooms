@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import { CELL, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
-import { Arms, ceilingOf } from './armer.js';
+import { Arms, stopAt, stretch } from './armer.js';
 import { Quest } from './oppdrag.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
-const EYES = 0.75;            // så høyt over bakken er øynene. Du har ikke bein, så kroppen ligger på gulvet
-const CREEP = 0.9;            // farten med styrespaken i VR. Det er mye fortere å bruke armene
+export const EYES = 0.75;            // så høyt over bakken er øynene. Du har ikke bein, så kroppen ligger på gulvet
+const CREEP = 1.8;            // farten med styrespaken i VR. Det er fortere å bruke armene
 const PALM = 0.07;            // håndflaten er litt foran kontrolleren
 const BODY = 0.28;            // så nær en vegg man kommer
 const TURN = Math.PI / 6;     // hvor mye man snur seg per dytt på høyre styrespak
@@ -62,6 +62,7 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
+    this.renderer.xr.setFramebufferScaleFactor(0.9); // litt færre punkter, så Quest 2 rekker 72 bilder i sekundet
     this.renderer.xr.setFoveation(1); // litt grovere bilde ytterst i synsfeltet, så det går fortere
     container.append(this.renderer.domElement);
     this.scene = new THREE.Scene();
@@ -170,7 +171,7 @@ export class Game {
     // Spillet går videre i det gamle kartet til det nye er ferdig bygget.
     if (!travelling) this.close();
     // Med strømkjernen i hånda er det ingen vei tilbake til bum-kartet, så man ikke flykter inn dit igjen.
-    if (travelling && this.quest?.core) for (const t of bane.things) if (t.to === 'bum') t.locked = true;
+    if (travelling && !travelling.target.again && this.quest?.core) for (const t of bane.things) if (t.to === 'bum') t.locked = true;
     const world = await buildWorld(bane, this.renderer);
     if (travelling) {
       if (this.trip !== travelling) {
@@ -178,7 +179,9 @@ export class Game {
         throw new Error('Spillet ble avsluttet på veien.');
       }
       this.close();
-    } else {
+      bane.freeze(); // det kan være det samme rommet på nytt
+    }
+    if (!travelling || travelling.target.again) {
       this.opened.clear();
       this.quest = new Quest(this);
     }
@@ -197,6 +200,7 @@ export class Game {
     this.setAsleep(false);
     this.setLight(false);
     this.running = true;
+    this.cold = true;
     this.resize();
     this.last = performance.now();
     this.renderer.setAnimationLoop(() => this.frame());
@@ -330,14 +334,23 @@ export class Game {
     return out;
   }
 
-  // De samme hendene ute i rommet. En hånd som holder i noe, blir der den er.
+  // Et lite rykk i kontrolleren når hånden får tak.
+  buzz() {
+    for (const source of this.renderer.xr.getSession()?.inputSources ?? []) {
+      const hand = this.arms.hands[source.handedness === 'left' ? 'L' : 'R'];
+      if (hand.fresh) source.gamepad?.hapticActuators?.[0]?.pulse?.(0.35, 25);
+    }
+  }
+
+  // De samme hendene ute i rommet, på enden av de lange armene. De stopper foran vegger og gulv.
   hands() {
     const out = {};
     for (const [side, h] of Object.entries(this.held ?? {})) {
-      const arm = this.arms.hands[side];
       const direction = h.direction.clone().transformDirection(this.body.matrixWorld);
-      const position = h.position.clone().applyMatrix4(this.body.matrixWorld);
-      if (arm.touch && arm.at) position.copy(arm.at).addScaledVector(direction, -PALM);
+      const palm = h.position.clone().addScaledVector(h.direction, PALM);
+      const position = stretch(palm, this.camera.position).applyMatrix4(this.body.matrixWorld);
+      if (this.trip?.kind !== 'slutt') stopAt(this.bane, this.head, position); // nødpoden er utenfor kartet
+      position.addScaledVector(direction, -PALM);
       out[side] = { position, direction };
     }
     return out;
@@ -372,9 +385,38 @@ export class Game {
     this.quest.update(delta);
     this.fadeNote(delta);
     if (!this.running) return;
-    this.world.update(now / 1000, delta);
-    this.sound?.update(delta, this.head, this.forward, this.quest.mood());
+    this.world.update(now / 1000, delta, this.head);
+    if (this.cold) this.warm();
+    this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low });
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // Tegner alt i rommet én gang til et lite bilde ingen ser. Da er flater, bilder og figurer klare i skjermkortet,
+  // og spillet stopper ikke opp første gang du snur deg eller et monster dukker opp.
+  warm() {
+    this.cold = false;
+    const { renderer, scene } = this;
+    const changed = [];
+    scene.traverse((o) => {
+      changed.push([o, o.visible, o.frustumCulled]);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
+    const target = new THREE.WebGLRenderTarget(16, 16);
+    target.texture.colorSpace = renderer.outputColorSpace;
+    target.isXRRenderTarget = true; // samme fargeregning som i brillene, ellers lages programmene på nytt der
+    const { enabled } = renderer.xr;
+    const before = renderer.getRenderTarget();
+    renderer.xr.enabled = false;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, this.camera);
+    renderer.setRenderTarget(before);
+    renderer.xr.enabled = enabled;
+    for (const [o, visible, culled] of changed) {
+      o.visible = visible;
+      o.frustumCulled = culled;
+    }
+    target.dispose();
   }
 
   // Viser en beskjed foran spilleren. \n gir ny linje.
@@ -410,6 +452,7 @@ export class Game {
   // Spillet er ferdig. Tilbake til menyen.
   finish() {
     if (this.inVR) {
+      this.quest.finale?.dispose();
       this.quest.finale = null;
       this.renderer.xr.getSession().end();
       return;
@@ -438,21 +481,24 @@ export class Game {
     this.sound.add('portal', [(portal.x + 0.5) * CELL, 1.4, (portal.y + 0.5) * CELL]);
   }
 
+  // Alle livene er brukt opp. Alt begynner på nytt på det første kartet, eller i det samme rommet hvis det er fra rombyggeren.
+  startOver() { this.startTrip('kart', { again: true, to: 'martins-kart' }); }
+
   // Bytter kart mens det er mørkt. VR-økten fortsetter.
   async travel(trip) {
     const portal = trip.target;
     this.travelling = trip;
     try {
-      const next = await loadMap(portal.to);
+      const next = portal.again && !this.bane.key ? this.bane : await loadMap(portal.to);
       // Fører en portal der tilbake hit, kommer man ut av den. Ellers begynner man på start.
-      const back = this.bane.key && next.things.find((t) => t.type === 'portal' && t.to === this.bane.key && next.floorAt(t.x, t.y));
+      const back = !portal.again && this.bane.key && next.things.find((t) => t.type === 'portal' && t.to === this.bane.key && next.floorAt(t.x, t.y));
       if (back) next.arrival = this.front(back, next);
       if (this.trip !== trip) return;
       await this.open(next);
     } catch (error) {
       if (this.trip !== trip) return;
       console.error(error);
-      this.place(this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
+      this.place(portal.again ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
     } finally {
       if (this.travelling === trip) this.travelling = null;
     }
@@ -485,7 +531,10 @@ export class Game {
     if (trip.time > shut && !trip.moved) {
       trip.moved = true;
       if (trip.kind === 'kart') this.travel(trip);
-      else this.place(trip.target);
+      else {
+        if (fell) this.quest.lose();
+        this.place(trip.target);
+      }
     }
     if (trip.kind === 'kart') trip.time = Math.min(trip.time, open); // mørkt til det nye kartet er klart
     const dark = trip.time < open ? trip.time / shut : 1 - (trip.time - open) / (done - open);
@@ -575,14 +624,13 @@ export class Game {
     this.held = this.readHands();
     if (still) this.arms.letGo();
     else if (this.inVR) {
-      const local = {};
-      const wanted = {};
-      for (const [side, h] of Object.entries(this.held)) {
-        const palm = h.position.clone().addScaledVector(h.direction, PALM);
-        wanted[side] = palm.clone().applyMatrix4(this.body.matrixWorld);
-        local[side] = palm.applyEuler(this.body.rotation);
-      }
-      const pull = this.arms.update(delta, this.bane, wanted, local, { swimming, surface: 0 });
+      const palms = {};
+      for (const [side, h] of Object.entries(this.held)) palms[side] = h.position.clone().addScaledVector(h.direction, PALM);
+      const pull = this.arms.update(delta, this.bane, {
+        palms, eyes: this.camera.position, matrix: this.body.matrixWorld, turn: this.body.rotation.y, head: this.head,
+        look: this.forward, swimming, grounded: this.low <= this.baseAt(this.head.x, this.head.z) + 0.04,
+      });
+      this.buzz();
       dx += pull.x;
       dz += pull.z;
       this.low += pull.y;
@@ -616,9 +664,9 @@ export class Game {
     if (swimming) this.low += (bottom - this.low) * slow;
     else if (this.low <= bottom) {
       this.low += (bottom - this.low) * slow;
-      this.arms.rest(delta);
+      this.arms.rest();
     }
-    const roof = ceilingOf(this.bane, at.x, at.z) - 0.15;
+    const roof = this.bane.headroomAt(at.x, at.z) - 0.15;
     if (this.low + this.camera.position.y > roof) {
       this.low = roof - this.camera.position.y;
       this.arms.velocity.y = Math.min(0, this.arms.velocity.y);
