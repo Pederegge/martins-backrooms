@@ -643,7 +643,7 @@ export class Quest {
       if (m.state === 'jager') hunted = true;
       tension = Math.max(tension, 1 - Math.hypot(m.x - game.head.x, m.z - game.head.z) / 16);
     }
-    if (game.light) return { tension: 0, hunted: false };
+    if (game.light || this.bane.sea) return { tension: 0, hunted: false }; // i havet er det stille til ålen kommer
     // Lobbyen har sin egen musikk så lenge kraftfeltet holder. Bak speilet er den uhyggelig.
     const where = this.left > 0 ? this.lobby?.where() : null;
     if (where === 'lobby' || where === 'bak') return { only: where === 'bak' ? 'uro' : 'lobby' };

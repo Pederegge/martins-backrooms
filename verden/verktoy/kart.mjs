@@ -179,36 +179,20 @@ const tools = (bane) => ({
   save('arena', bane);
 }
 
-// --- Havet: druknede flishaller, sju meter dype. Det er lokk over nesten alt, og man må fra lufthull til lufthull ---
+// --- Havet: ett eneste stort og mørkt dyp, seksten meter ned og femtiseks meter på tvers. Du faller ned i det fra høyt oppe ---
 {
   const bane = new Bane();
-  bane.name = 'The drowned halls';
-  const { room, wet, down, across, put } = tools(bane);
-  const [OPEN, SHUT, TILES] = [4, 5, 2];
-  room(14, 28, 4, 3, TILES);                             // den tørre kanten der man begynner
-  room(5, 8, 22, 16, TILES); wet(5, 8, 22, 16, SHUT);    // den store hallen
-  room(13, 24, 6, 4, TILES); wet(13, 24, 6, 4, OPEN);    // bassenget man går ut i
-  room(1, 12, 4, 6, TILES); wet(1, 12, 4, 6, SHUT); down(5, 12, 2); down(5, 16, 2);
-  room(27, 10, 4, 7, TILES); wet(27, 10, 4, 7, SHUT); down(27, 10, 3); down(27, 15, 2);
-  room(14, 5, 4, 3, TILES); wet(14, 5, 4, 3, SHUT);      // gangen til porten
-  room(11, 1, 10, 4, TILES); wet(11, 1, 10, 4, SHUT);
-  across(14, 8, 1); across(17, 8, 1);
-  for (const [x, y] of [[8, 11], [15, 11], [22, 11], [8, 18], [15, 17], [22, 18]]) { room(x, y, 2, 2, 0); wet(x, y, 2, 2, 0); }
-  // Lufthullene. Det er aldri mer enn rundt femten meter til det neste.
-  for (const [x, y] of [[11, 14], [19, 14], [5, 21], [25, 21], [5, 8], [25, 8], [2, 14], [12, 2]]) { wet(x, y, 2, 2, OPEN); put('lampe', x, y, { colour: 'hvit', mode: 'lyser' }); }
-  for (const [x, y] of [[14, 25], [17, 26]]) put('lampe', x, y, { colour: 'hvit', mode: 'lyser' });
-  put('lampe', 16, 29, { colour: 'hvit', mode: 'flimrer' });
-  for (const [x, y, colour, mode] of [[16, 9, 'bla', 'lyser'], [16, 15, 'bla', 'flimrer'], [12, 20, 'gronn', 'lyser'], [21, 21, 'bla', 'lyser'], [29, 12, 'rod', 'flimrer'], [18, 3, 'gronn', 'lyser'], [15, 6, 'rod', 'flimrer'], [10, 9, 'gronn', 'flimrer'], [24, 15, 'lilla', 'lyser'], [6, 15, 'bla', 'lyser']]) put('lampe', x, y, { colour, mode });
-  for (const [x, y] of [[29, 14], [16, 14], [16, 21], [16, 7]]) put('bobler', x, y);
-  // Et hemmelig rom bak en vegg med feil fliser.
-  room(27, 20, 3, 3, TILES); wet(27, 20, 3, 3, SHUT); down(27, 20, 1); down(27, 21, 1, 2); down(27, 22, 1);
-  put('evne', 29, 21); put('lampe', 28, 20, { colour: 'gronn', mode: 'flimrer' });
-  put('start', 15, 29, { turn: 0 });
-  put('portal', 19, 2, { colour: 'gronn', turn: 3, to: 'bum', locked: true });
-  for (const [x, y] of [[6, 10], [24, 20], [29, 11]]) put('perle', x, y);
-  put('liv', 2, 16);
-  put('monster', 6, 9, { kind: 'aal' });
-  for (const [x, y, sound] of [[10, 16, 'metall'], [28, 16, 'hvisking'], [20, 9, 'torden'], [3, 12, 'knirk']]) put('lyd', x, y, { sound });
-  bane.settings = { darkness: 0.25, fog: 0.12, fogColour: 'bla', music: 'morke', surprises: 1, danger: 0.4 };
+  bane.name = 'The deep';
+  const { room, wet, put } = tools(bane);
+  room(2, 2, 28, 28, 3); wet(2, 2, 28, 28, 4);
+  put('start', 16, 25, { turn: 0 });
+  put('portal', 16, 4, { colour: 'gronn', turn: 2, to: 'bum', locked: true });
+  // Hver perle ligger ved noe stort, i denne rekkefølgen: skjelettet, apehodet og det havarerte skipet. Se dypet.js.
+  for (const [x, y] of [[6, 19], [25, 18], [10, 9]]) put('perle', x, y);
+  // Bobler du kan puste i, ett sted ved hver av dem og ett midt imellom.
+  for (const [x, y] of [[8, 21], [23, 20], [13, 10], [17, 15], [19, 6]]) put('bobler', x, y);
+  put('evne', 27, 27); put('liv', 4, 4);
+  put('monster', 22, 6, { kind: 'aal' });
+  bane.settings = { darkness: 0.3, fog: 0.42, fogColour: 'bla', music: '', surprises: 0, danger: 0.4 };
   save('havet', bane);
 }

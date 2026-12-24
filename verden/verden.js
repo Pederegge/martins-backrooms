@@ -9,6 +9,7 @@ import { Arena, crowd } from './arena.js';
 import { buildShip, holo, tank } from './skip.js';
 import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
+import { buildDeep } from './dypet.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
@@ -60,7 +61,7 @@ export function loadMaterials(renderer) {
       set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, outdoors, lit: style.lit });
       if (style.roof) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: outdoors ? 1.4 : 1, outdoors, paint: outdoors && 2 });
     }));
-    for (const part of ['vegg', 'gulv']) set[`hav${part}`] = look.surface(await load(`./bilder/flis-${part}.webp`), { dirt: 0.8, sea: true });
+    for (const part of ['vegg', 'gulv']) set[`hav${part}`] = look.surface(await load(part === 'vegg' ? './bilder/stein-vegg.webp' : './bilder/sand.webp'), { dirt: 0.8, sea: true });
     return set;
   })();
   return materials;
@@ -222,10 +223,10 @@ function slantedWall(parts, bane, x, y, cut) {
 }
 
 // Høydene der en vegg deles opp. Den går helt ned til bunnen av vann og hull.
-const STEPS = [-HOLE, -SEA, -6, -4, -2.6, -1.9, -1.3, -0.8, -0.38];
+const STEPS = [-SEA, -12, -HOLE, -6, -4, -2.6, -1.9, -1.3, -0.8, -0.38];
 const wallRows = (bane, x, y) => [...STEPS.filter((s) => s >= -bane.depthAt(x, y) && s < 0), ...(bane.airAt(x, y) ? UP : [LID]), ...(!bane.airAt(x, y) || [GRASS, HOUSE, SAND, LOBBY].includes(bane.floorAt(x, y)) ? [] : CROWN)];
 // Mørkere øverst: litt under et tak, og helt svart der det ikke er noe tak.
-const upwards = (v, rows) => (rows.at(-1) > HEIGHT ? 1 - smooth(1.7, CROWN[1], v) : 0.68 + 0.32 * smooth(0, 0.5, HEIGHT - v));
+const upwards = (v, rows) => (rows[0] === -SEA && v > -1 ? 1 - smooth(-0.8, 0.12, v) : rows.at(-1) > HEIGHT ? 1 - smooth(1.7, CROWN[1], v) : 0.68 + 0.32 * smooth(0, 0.5, HEIGHT - v));
 // Nede i et hull blir det helt svart.
 const downwards = (v, rows) => (rows[0] === -SEA ? 1 : smooth(-1.7, 0.1, v));
 
@@ -457,7 +458,7 @@ export async function buildWorld(bane, renderer) {
     }
   }
   if (bane.floor.includes(GRASS)) group.add(...buildOutdoors(parts, bane, set));
-  if (bane.water.includes(5)) group.add(...buildSea(bane, light));
+  if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane));
   if (bane.floor.includes(SHIP)) group.add(...buildShip(parts, bane, set));
   if (arena) group.add(...arena.build(parts, set, flames));
   const surfaces = parts.meshes(set);
@@ -473,7 +474,7 @@ export async function buildWorld(bane, renderer) {
   let lamps = null;
   if (bane.water.some((w) => w === 1 || w === 2 || w === 4)) lamps = lampMap(bane);
   const { darkness, fog, fogColour } = bane.settings;
-  const normal = { ambient: 0.16 * (1 - darkness) ** 2 + 0.004, gain: 1.7 - 0.9 * darkness, fog: fog ** 1.6 * 0.3 };
+  const normal = { ambient: bane.sea ? 0.012 : 0.16 * (1 - darkness) ** 2 + 0.004, gain: 1.7 - 0.9 * darkness, fog: fog ** 1.6 * 0.3 };
 
   const sun = new DayAndNight(outside);
 
@@ -486,8 +487,8 @@ export async function buildWorld(bane, renderer) {
   return {
     group,
     sun,
-    // Havet er klarere enn bassengene, så man ser det som kommer.
-    murk: bane.water.includes(5) ? { colour: [0.03, 0.3, 0.33], thick: 0.062 } : null,
+    // Dypet er nesten svart. Veggene er så langt borte at du ikke ser dem.
+    murk: bane.sea ? { colour: [0.006, 0.035, 0.05], thick: 0.062, veil: 0x04222c } : null,
     arena,
     // 0 når det er dag ute, og 1 når det er natt. Inne er det alltid natt.
     get night() { return sun.night; },
@@ -517,6 +518,7 @@ export async function buildWorld(bane, renderer) {
       look.shared.uLamps.value = lamps;
       look.shared.uFogColour.value.setRGB(...FOG_COLOURS[fogColour].rgb);
       sun.use();
+      look.shared.uMoon.value = bane.sea ? 1 : 0;
       const houses = bane.things.filter((t) => t.type === 'hus');
       look.shared.uHouses.value.forEach((v, i) => (houses[i] ? v.set((houses[i].x + houses[i].w / 2) * CELL, (houses[i].y + houses[i].h / 2) * CELL) : v.set(-1000, -1000)));
     },

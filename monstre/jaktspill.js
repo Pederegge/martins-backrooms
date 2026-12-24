@@ -126,7 +126,7 @@ export class HuntGame extends Game {
     const far = bane.things.some((t) => t.type === 'romvesen');
     const danger = bane.settings.danger ?? 0;
     const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y) && t.kind !== 'aal').slice(0, MOST);
-    const sea = bane.water.includes(5); // i havet er det bare ålen
+    const sea = bane.sea; // i havet er det bare ålen
     const cast = CAST[bane.key] ?? CAST.andre;
     const kindOf = (t, i) => t.kind ?? cast[i % cast.length];
     const fighting = far || danger >= 0.5 || bane.things.some((t) => t.type === 'sverd');

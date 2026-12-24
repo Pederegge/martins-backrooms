@@ -1,6 +1,7 @@
 // Spiller musikk og lyder. Hver lyd kommer fra et sted og blir dumpere når det er vegger imellom.
 import { CELL, LOOPING, SOUNDS } from './bane.js';
 import { Score } from './partitur.js';
+import { Atmosphere } from './atmos.js';
 
 const PAD = 0.2;        // ekstra lyd i hver ende av en sløyfe. Samme tall står i verktoy/lyder.py.
 const HEARD = 20;       // så langt unna kan en lyd høres, i meter
@@ -21,7 +22,7 @@ export function load(context, name) {
   return buffers.get(name);
 }
 
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || ['ild', 'vann', 'portal', 'felt'].includes(name);
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['ild', 'vann', 'portal', 'felt', 'straalejakt'].includes(name);
 
 export function play(context, buffer, name, output) {
   const source = context.createBufferSource();
@@ -84,9 +85,10 @@ export class Soundscape {
       if (t.type === 'portal' && !t.locked) this.add('portal', at);
       if (t.type === 'lampe' && t.mode === 'flimrer') this.add('summing', [at[0], 2.6, at[2]]);
     }
-    for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'gjennom', 'alarm', 'feltav', 'nokkel', ...(bane.water.includes(5) ? ['gisp', 'bobler', 'hjerte'] : [])] : ['stot']) load(context, name).catch(() => {});
+    for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'gjennom', 'alarm', 'feltav', 'nokkel', ...(bane.sea ? ['gisp', 'bobler', 'hjerte', 'fallvind', 'plaskstor'] : [])] : ['stot']) load(context, name).catch(() => {});
     this.addWater();
     this.score = new Score(context, this.master, bane);
+    this.atmos = new Atmosphere(this);
   }
 
   // Ett vannsted per 4 x 4 ruter, ellers blir det altfor mange lyder i et basseng.
@@ -108,6 +110,59 @@ export class Soundscape {
     load(this.context, name).then((buffer) => {
       if (!this.stopped) play(this.context, buffer, name, this.master);
     }).catch(() => {});
+  }
+
+  // En vei ut til hodetelefonene fra et sted i rommet. reach er hvor nær den må være for å være på sitt høyeste.
+  way(at, reach) {
+    const panner = this.context.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = reach;
+    panner.rolloffFactor = 1.1;
+    ['X', 'Y', 'Z'].forEach((axis, i) => { panner[`position${axis}`].value = at[i]; });
+    panner.connect(this.master);
+    return panner;
+  }
+
+  // En lyd som spilles én gang fra et bestemt sted.
+  from(name, at, { level = 1, rate = 1, reach = 3 } = {}) {
+    load(this.context, name).then((buffer) => {
+      if (this.stopped) return;
+      const gain = this.context.createGain();
+      gain.gain.value = level;
+      const panner = this.way(at, reach);
+      gain.connect(panner);
+      const source = play(this.context, buffer, name, gain);
+      source.playbackRate.value = rate;
+      source.onended = () => panner.disconnect();
+    }).catch(() => {});
+  }
+
+  // En sløyfe som styres mens den går: styrke, fart og sted. Husk stop().
+  hold(name, at, { reach = 3 } = {}) {
+    const { context } = this;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    const panner = this.way(at, reach);
+    gain.connect(panner);
+    let source;
+    let ended = false;
+    load(context, name).then((buffer) => { if (!ended && !this.stopped) source = play(context, buffer, name, gain); }).catch(() => {});
+    return {
+      set({ level, rate, at: next }) {
+        const now = context.currentTime;
+        if (level !== undefined) gain.gain.setTargetAtTime(level, now, 0.08);
+        if (rate !== undefined) source?.playbackRate.setTargetAtTime(rate, now, 0.1);
+        if (next) ['X', 'Y', 'Z'].forEach((axis, i) => panner[`position${axis}`].setTargetAtTime(next[i], now, 0.04));
+      },
+      stop() {
+        if (ended) return;
+        ended = true;
+        gain.gain.setTargetAtTime(0, context.currentTime, 0.15);
+        source?.stop(context.currentTime + 1);
+        setTimeout(() => panner.disconnect(), 1100);
+      },
+    };
   }
 
   add(name, at) {
@@ -219,6 +274,7 @@ export class Soundscape {
         this.start(e);
       }
     }
+    this.atmos.update(delta, position, this.day);
     if (!mood?.only && this.day < 0.5) this.surprises(delta, position);
   }
 
@@ -247,6 +303,7 @@ export class Soundscape {
   stop() {
     this.stopped = true;
     this.score.stop();
+    this.atmos.stop();
     for (const e of this.emitters) if (e.live) this.close(e);
     this.master.disconnect();
   }

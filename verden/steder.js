@@ -34,8 +34,9 @@ export function newSpots(bane, random = Math.random) {
     && !base.has(i) && bane.waterAt(x, y) !== 2 && !bane.cornerAt(x, y)
     && !bane.things.some((t) => STEADY.includes(t.type) && Math.hypot(t.x - x, t.y - y) < (t.type === 'monster' ? 4 : 1.5)));
   // Et hemmelig rom har fortsatt noe i seg. Evnene som er gjemt der, blir der.
-  const sunk = bane.water.includes(5); // på havbunnen ligger alt nede i vannet
+  const sunk = bane.sea; // på havbunnen ligger alt nede i vannet
   for (const t of moving) {
+    if (sunk && t.type === 'perle') continue; // perlene ligger ved det store på bunnen
     if (t.type === 'evne' && steps[cellIndex(t.x, t.y)] < 0) continue;
     const taken = [...spots].map(([other, at]) => ({ ...at, need: other.type === t.type ? 9 : 3 }));
     let best = null;

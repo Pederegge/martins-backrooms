@@ -19,6 +19,7 @@ export const shared = {
   uDay: { value: 0 },
   uLow: { value: 1 },
   uDaylight: { value: new THREE.Vector3(1, 1, 1) },
+  uMoon: { value: 0 }, // 1 der månen skinner på vannet
   uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) }, // midten av hvert hus. De er malt i hver sin farge om dagen
 };
 
@@ -189,6 +190,8 @@ export function lampPanel(map) {
   });
 }
 
+export const MOON = [0.33, 0.38, -0.86]; // retningen til månen over havet
+
 export function water() {
   return new THREE.ShaderMaterial({
     uniforms: shared,
@@ -204,8 +207,9 @@ export function water() {
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise, uLamps;
-      uniform vec4 uLevels;
+      uniform vec4 uLevels; uniform float uMoon;
       varying vec3 vLight, vWorld; varying float vDeep;
+      const vec3 MOON = vec3(${MOON.join(', ')});
       ${FINISH}
       void main() {
         vec2 wave = texture2D(uNoise, vWorld.xz * 0.19 + uTime * vec2(0.012, 0.008)).rg
@@ -218,6 +222,7 @@ export function water() {
           float up = toPoint.y / d;
           float shine = pow(clamp(0.5 + wave.x * 1.6 + wave.y, 0.0, 1.0), 3.0);
           vec3 c = mix(uFogColour * 0.35, vec3(0.45, 0.8, 0.82), shine * 0.55) * (0.06 + vLight);
+          if (uMoon > 0.0) c = vec3(0.25, 0.5, 0.6) * (0.012 + 0.05 * shine + 0.5 * pow(max(dot(toPoint / d, MOON), 0.0), 26.0) * (0.3 + shine));
           gl_FragColor = vec4(finish(c), mix(0.92, 0.35, smoothstep(0.35, 0.85, up)));
           #include <colorspace_fragment>
           return;
@@ -234,7 +239,14 @@ export function water() {
         vec3 c = mix(deep, mirror, fresnel);
         float f = fogAmount(d);
         c = mix(c, uFogColour * (0.02 + vLight * 0.55), f);
-        gl_FragColor = vec4(finish(c), max(mix(mix(0.5, 0.86, min(vDeep, 1.0)), 0.96, fresnel), f));
+        float thick = mix(0.5, 0.86, min(vDeep, 1.0));
+        if (uMoon > 0.0) {
+          // Månen ligger som en stripe over sjøen. Ellers er den svart, og så klar at du ser det som lyser der nede.
+          vec3 glint = reflect(toPoint / d, normalize(vec3(wave.x * 0.3, 1.0, wave.y * 0.3)));
+          c += vec3(0.5, 0.62, 0.7) * pow(max(dot(glint, MOON), 0.0), 60.0) * 0.55 * (1.0 - 0.5 * f);
+          thick = 0.35; f *= 0.6;
+        }
+        gl_FragColor = vec4(finish(c), max(mix(thick, 0.96, fresnel), f));
         #include <colorspace_fragment>
       }`,
   });

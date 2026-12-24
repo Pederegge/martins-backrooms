@@ -825,8 +825,325 @@ def sag(seconds=4.6):
     save('sag', room((.55 * whine + .5 * load_ * grit) * env, 1.6, .35, 5200), False, .62)
 
 
+# --- Stemningen: et teppe av lyd for hvert sted, og ting som skjer langt borte. Spilles av atmos.js ---
+
+def norm(x):
+    return x / x.std()
+
+
+def swell(n, count, low, high):
+    """Ujevne vindkast: noen få bølger oppå hverandre."""
+    out = sum(slow(n, int(rng.integers(1, count + 1))) for _ in range(3)) / 3
+    out = (out - out.min()) / (out.max() - out.min())
+    return low + (high - low) * out ** 1.6
+
+
+def drone(n, seconds, freqs, bend=1.8):
+    s = np.arange(n) / RATE
+    out = np.zeros(n)
+    for f, g in freqs:
+        for d in (-.21, .16):
+            out += g * sum(np.sin(2 * np.pi * whole(f + d, seconds) * k * s + rng.uniform(0, 6)) / k ** bend for k in range(1, 6)) * slow(n, int(rng.integers(1, 4)), .25, 1)
+    return out
+
+
+def groan(seconds, low, high, rough=.5):
+    """Metall eller noe levende som gir etter: en tone som sklir, med ru kant."""
+    s = times(seconds)
+    f = low + (high - low) * np.sin(np.pi * s / seconds) ** 2 * (1 + .12 * np.sin(2 * np.pi * 1.7 * s)) + band(noise(len(s)), .5, 9) * low * .9
+    p = 2 * np.pi * np.cumsum(f) / RATE
+    out = sum(np.sin(p * h + rough * np.sin(p * .5)) / h ** .9 for h in range(1, 9))
+    return out * np.sin(np.pi * s / seconds) ** 1.5
+
+
+def wail(seconds, notes, breath=.15):
+    """En stemme uten ord, langt borte."""
+    s = times(seconds)
+    f = np.interp(s, np.linspace(0, seconds, len(notes)), notes) * (1 + .018 * np.sin(2 * np.pi * 5.2 * s))
+    p = 2 * np.pi * np.cumsum(f) / RATE
+    v = sum(np.sin(p * h) * np.exp(-((h * f - 760) / 520) ** 2) for h in range(1, 12)) + .4 * np.sin(p)
+    return (v + breath * norm(band(noise(len(s)), 500, 2600))) * np.sin(np.pi * s / seconds) ** 1.2
+
+
+def atmos_bygg(seconds=26):
+    n = int(seconds * RATE)
+    out = .5 * norm(drone(n, seconds, [(32.7, 1), (49, .6), (69.3, .4), (73.4, .3)]))
+    out += .35 * norm(band(noise(n), 40, 210)) * swell(n, 4, .3, 1)
+    out += .10 * norm(band(noise(n), 500, 1500)) * swell(n, 5, 0, 1)
+    for at, lo, hi, g in [(4, 58, 92, .22), (15.5, 44, 71, .28), (21, 95, 130, .1)]:
+        add(out, at, g * groan(4.5, lo, hi))
+    for at in (2.5, 9.7, 10.4, 18.8):
+        k = times(.5)
+        add(out, at, .5 * np.sin(2 * np.pi * 47 * k) * np.exp(-k * 14))
+    save('atmos-bygg', room(out, 5, .5, 1700), True, .7, 80)
+
+
+def atmos_skip(seconds=22):
+    n = int(seconds * RATE)
+    s = np.arange(n) / RATE
+    beat = np.clip(np.sin(2 * np.pi * whole(.55, seconds) * s), 0, 1) ** 6
+    out = .5 * norm(drone(n, seconds, [(41.2, 1), (43.6, .7), (82.4, .35), (123.5, .2)], 1.4)) * (.6 + .6 * beat)
+    out += .3 * norm(band(noise(n), 90, 380)) * (.25 + beat)
+    out += .05 * np.sin(2 * np.pi * whole(1318, seconds) * s + 4 * np.sin(2 * np.pi * whole(.3, seconds) * s)) * slow(n, 3, 0, 1) ** 3
+    for at in (3, 8.2, 13.6, 19):
+        k = times(.9)
+        f = 210 + 160 * np.sin(2 * np.pi * 9 * k) * np.exp(-k * 3)
+        add(out, at, .35 * np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.sin(np.pi * k / .9) ** 2 * (.5 + .5 * np.sin(2 * np.pi * 23 * k)))
+    save('atmos-skip', room(out, 3.5, .45, 2600), True, .66, 80)
+
+
+def atmos_ute(seconds=28):
+    n = int(seconds * RATE)
+    s = np.arange(n) / RATE
+    gust = swell(n, 6, .12, 1)
+    out = .5 * norm(band(noise(n), 110, 620)) * gust + .16 * norm(band(noise(n), 900, 3400)) * gust ** 2
+    out += .3 * norm(drone(n, seconds, [(36.7, 1), (55, .5)]))
+    for f, r, g in [(4100, 17, .022), (4650, 21, .015)]:
+        out += g * np.sin(2 * np.pi * whole(f, seconds) * s) * np.clip(np.sin(2 * np.pi * whole(r, seconds) * s), 0, 1) * (slow(n, 3) > .55)
+    # Vinden uler i noe hult.
+    f = 310 + 120 * gust
+    out += .16 * np.sin(2 * np.pi * np.cumsum(f) / RATE) * gust ** 3
+    add(out, 12, .17 * wail(5, [230, 390, 410, 300, 210]))
+    add(out, 23, .1 * wail(4, [260, 340, 280, 190]))
+    save('atmos-ute', room(out, 4, .4, 3000), True, .66, 80)
+
+
+def atmos_hav(seconds=32):
+    """Dypt under vann: trykket i ørene, og noe stort langt der nede."""
+    n = int(seconds * RATE)
+    out = .6 * norm(band(noise(n), 18, 90)) * swell(n, 4, .4, 1)
+    out += .45 * norm(drone(n, seconds, [(27.5, 1), (41.2, .6), (58.3, .3)]))
+    out += .08 * norm(band(noise(n), 250, 800)) * swell(n, 7, 0, 1)
+    for at, lo, hi, long, g in [(5, 62, 118, 6, .4), (17, 48, 88, 7, .45), (26, 130, 210, 3, .16)]:
+        add(out, at, g * groan(long, lo, hi, .15))
+    for at in np.arange(1, 31, 3.7):
+        for i in range(5):
+            k = times(.09)
+            add(out, at + i * .11 + rng.uniform(0, .05), .08 * np.sin(2 * np.pi * (380 + 90 * i + 2600 * k) * k) * np.sin(np.pi * k / .09))
+    save('atmos-hav', room(out, 7, .6, 1100), True, .8, 80)
+
+
+def atmos_flate(seconds=18):
+    """Over vannet: svart sjø og vind i et altfor stort rom."""
+    n = int(seconds * RATE)
+    waves = swell(n, 5, .15, 1)
+    out = .45 * norm(band(noise(n), 160, 900)) * waves + .16 * norm(band(noise(n), 1200, 4200)) * waves ** 3
+    out += .4 * norm(band(noise(n), 40, 170)) * swell(n, 3, .4, 1)
+    out += .3 * norm(drone(n, seconds, [(32.7, 1), (46.2, .5)]))
+    save('atmos-flate', room(out, 7, .55, 2600), True, .66, 80)
+
+
+def atmos_arena(seconds=22):
+    """Tusen stemmer som hvisker, og vind over sanden."""
+    n = int(seconds * RATE)
+    out = .3 * norm(band(noise(n), 120, 500)) * swell(n, 4, .3, 1)
+    crowd = np.zeros(n)
+    for _ in range(170):
+        long = rng.uniform(.25, .8)
+        k = times(long)
+        f = rng.uniform(75, 150) * (1 + .1 * np.sin(2 * np.pi * rng.uniform(2, 5) * k))
+        p = 2 * np.pi * np.cumsum(f) / RATE
+        v = sum(np.sin(p * h) / h for h in range(1, 7)) * np.sin(np.pi * k / long)
+        add(crowd, rng.uniform(0, seconds), v * rng.uniform(.3, 1))
+    out += .34 * norm(band(crowd, 90, 900)) * swell(n, 5, .4, 1)
+    for i in range(int(seconds / 2.75)):
+        k = times(1.2)
+        for d in (0, .34):
+            add(out, i * 2.75 + d, .8 * np.sin(2 * np.pi * (44 * k + 5 * (1 - np.exp(-k * 22)))) * np.exp(-k * 7))
+    save('atmos-arena', room(out, 5, .5, 1900), True, .66, 80)
+
+
+def atmos_lobby(seconds=20):
+    n = int(seconds * RATE)
+    s = np.arange(n) / RATE
+    out = .16 * sum(np.sin(2 * np.pi * whole(f, seconds) * s) / i for i, f in ((1, 100), (2, 200), (2.4, 300), (4, 700))) * (.7 + .3 * slow(n, 7))
+    out += .25 * norm(band(noise(n), 60, 260)) * swell(n, 3, .4, 1)
+    for at in (2.2, 7.9, 12.4, 17.3):
+        k = times(.16)
+        add(out, at, .3 * np.sin(2 * np.pi * (1150 * k + 900 * k ** 2)) * np.exp(-k * 38))
+    for at in (5, 14):
+        add(out, at, .13 * groan(3.2, 70, 96))
+    save('atmos-lobby', room(out, 4, .5, 2600), True, .55, 80)
+
+
+def atmos_natt(seconds=22):
+    """Jungelen når alt levende har holdt opp."""
+    n = int(seconds * RATE)
+    gust = swell(n, 6, .1, 1)
+    out = .4 * norm(band(noise(n), 700, 3600)) * gust + .35 * norm(band(noise(n), 60, 260)) * swell(n, 3, .4, 1)
+    out += .5 * norm(drone(n, seconds, [(30.9, 1), (46.2, .7), (65.4, .3)]))
+    for at in (4.3, 11.8, 18.1):
+        k = times(.5)
+        crack = norm(band(noise(len(k)), 700, 4200)) * np.exp(-k * 30)
+        add(out, at, .4 * crack)
+        add(out, at + .13, .25 * crack)
+    save('atmos-natt', room(out, 3.5, .4, 3200), True, .7, 80)
+
+
+def straalejakt(seconds=6):
+    """Strålen som leter: en tung puls, strøm som freser, og en tone som sveiper fram og tilbake."""
+    n = int(seconds * RATE)
+    s = np.arange(n) / RATE
+    throb = .35 + .65 * np.clip(np.sin(2 * np.pi * whole(2.5, seconds) * s), 0, 1) ** 1.5
+    p = 2 * np.pi * whole(58, seconds) * s
+    buzz = sum(np.sin(p * h + .6 * np.sin(p * .5)) / h ** .75 for h in range(1, 15))
+    sweep = 2 * np.pi * np.cumsum(520 + 260 * np.sin(2 * np.pi * whole(.5, seconds) * s)) / RATE
+    song = np.sin(sweep + 2.5 * np.sin(p * 2)) + .5 * np.sin(sweep * 1.503)
+    grit = norm(band(noise(n), 1800, 6500)) * np.clip(np.sin(p * .5), 0, 1) ** 4
+    save('straalejakt', room(.8 * norm(buzz) * throb + .28 * song * (.4 + .6 * throb) + .22 * grit * throb, 1.4, .25, 6000), True, .8, 96)
+
+
+def ping():
+    """Den har sett seg om: et rovdyr av metall som peiler."""
+    s = times(1.7)
+    f = 880 * np.exp(-s * .5) + 420 * np.exp(-s * 22)
+    p = 2 * np.pi * np.cumsum(f) / RATE
+    out = (np.sin(p) + .5 * np.sin(p * 1.06) + .3 * np.sin(p * 2.01)) * np.exp(-s * 4.5) + .9 * np.sin(2 * np.pi * 52 * s) * np.exp(-s * 7)
+    save('ping', room(out, 1.8, .5, 5000), False, .7)
+
+
+def loft(seconds=11):
+    """Løftet opp: alt trekkes oppover, til det går i svart."""
+    s = times(seconds)
+    u = np.clip(s / (seconds - 1.2), 0, 1)
+    out = np.zeros(len(s))
+    for i in range(7):
+        phase = (u * 1.6 + i / 7) % 1
+        f = 55 * 2 ** (phase * 6)
+        out += np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.sin(np.pi * phase) ** 2
+    air = norm(band(noise(len(s)), 300, 3800)) * u ** 2
+    sub = np.sin(2 * np.pi * np.cumsum(34 + 20 * u) / RATE) * (.6 + .4 * np.sin(2 * np.pi * np.cumsum(3 + 9 * u) / RATE))
+    env = np.clip(s / 1.2, 0, 1) * np.where(s < seconds - 1.2, .4 + .6 * u, np.exp(-(s - seconds + 1.2) * 9))
+    save('loft', room((.34 * out + .28 * air + .9 * sub) * env, 2.5, .3, 5000), False, .9)
+
+
+def avgang(seconds=5):
+    s = times(seconds)
+    f = 70 + 1500 * np.clip((s - .5) / .7, 0, 1) ** 3 * np.exp(-np.clip(s - 1.2, 0, None) * 2)
+    p = 2 * np.pi * np.cumsum(f) / RATE
+    whine = sum(np.sin(p * h) / h for h in (1, 2, 3)) * np.clip(s / .3, 0, 1) * np.exp(-np.clip(s - 1.1, 0, None) * 3)
+    k = np.clip(s - 1.15, 0, None)
+    boom = (s > 1.15) * (np.sin(2 * np.pi * (36 * k + 9 * (1 - np.exp(-k * 12)))) * np.exp(-k * 1.3) * 1.8 + .5 * norm(band(noise(len(s)), 30, 400)) * np.exp(-k * 1.8))
+    save('avgang', room(.5 * whine + boom, 3.5, .4, 3000), False, .92)
+
+
+def pesing(seconds=6.4):
+    """Apen som puster fort og redd, helt nær."""
+    out = once(seconds)
+    at = .1
+    i = 0
+    while at < seconds - .7:
+        long = .34 - .02 * min(i, 6)
+        for inn, start in ((True, 0), (False, long + .03)):
+            k = times(long)
+            tone = 190 if inn else 150
+            p = 2 * np.pi * np.cumsum(tone + 40 * k) / RATE
+            v = norm(band(noise(len(k)), 700 if inn else 350, 3800 if inn else 2100)) + (.5 if inn else .9) * norm(sum(np.sin(p * h) / h for h in range(1, 7))) * (.3 + .7 * (i % 3 == 0))
+            add(out, at + start, v * np.sin(np.pi * k / long) ** 1.3 * (1 if inn else .7))
+        at += 2 * long + .1
+        i += 1
+    save('pesing', room(out, .6, .15, 4200), False, .6)
+
+
+def plaskstor(seconds=5):
+    s = times(seconds)
+    k = np.clip(s - .02, 0, None)
+    slap = norm(band(noise(len(s)), 200, 7000)) * np.exp(-k * 9)
+    body = norm(band(noise(len(s)), 35, 420)) * np.exp(-k * 2.2)
+    boom = np.sin(2 * np.pi * (31 * s + 12 * (1 - np.exp(-s * 10)))) * np.exp(-s * 2)
+    out = .8 * slap + .9 * body + 1.6 * boom
+    for _ in range(90):
+        at = rng.exponential(1.1) + .15
+        if at > seconds - .3:
+            continue
+        q = times(.12)
+        f = rng.uniform(180, 900)
+        i = int(at * RATE)
+        out[i: i + len(q)] += rng.uniform(.1, .45) * np.sin(2 * np.pi * (f * q + 1800 * q ** 2)) * np.sin(np.pi * q / .12)
+    save('plaskstor', room(out, 2, .3, 5000), False, .95)
+
+
+def fallvind(seconds=5):
+    s = times(seconds)
+    u = np.clip(s / 2.8, 0, 1)
+    rush = norm(band(noise(len(s)), 120, 1400)) * u ** 1.4 + .7 * norm(band(noise(len(s)), 1200, 6500)) * u ** 3
+    flap = 1 + .35 * np.sin(2 * np.pi * np.cumsum(6 + 14 * u) / RATE)
+    tone = np.sin(2 * np.pi * np.cumsum(420 - 250 * u) / RATE) * u * .4
+    save('fallvind', room((rush * flap + tone) * np.clip((seconds - s) / .5, 0, 1), 1.5, .2, 5000), False, .85)
+
+
+def hval(seconds=9):
+    """Noe enormt som synger langt nede."""
+    s = times(seconds)
+    f = np.interp(s, [0, 1.5, 3, 4.4, 6, 7.5, seconds], [52, 96, 74, 118, 62, 47, 40]) * (1 + .02 * np.sin(2 * np.pi * 3.3 * s))
+    p = 2 * np.pi * np.cumsum(f) / RATE
+    out = sum(np.sin(p * h + .4 * np.sin(p * .25)) / h ** 1.2 for h in range(1, 9)) * np.clip(s / 1, 0, 1) * np.clip((seconds - s) / 3, 0, 1) * (.7 + .3 * np.sin(2 * np.pi * .8 * s))
+    save('hval', room(np.concatenate([out, once(3)]), 6, .65, 900), False, .9)
+
+
+def port():
+    """En tung port som slås opp."""
+    s = times(4)
+    out = .5 * np.concatenate([groan(2.2, 85, 150, 1.4), once(1.8)])[:len(s)]
+    if len(out) < len(s):
+        out = np.concatenate([out, np.zeros(len(s) - len(out))])
+    for at, g in ((.05, .8), (2.2, 1.6)):
+        k = times(1.4)
+        hit = sum(np.sin(2 * np.pi * f * k) * np.exp(-k * d) for f, d in ((57, 6), (113, 9), (271, 14), (433, 18))) + norm(band(noise(len(k)), 80, 900)) * np.exp(-k * 16)
+        add(out, at, g * hit)
+    save('port', room(out, 3.5, .4, 2600), False, .9)
+
+
+def horn(seconds=4.5):
+    s = times(seconds)
+    out = np.zeros(len(s))
+    for f, d in ((58.3, 0), (58.9, .02), (87.4, .05), (116.6, .08)):
+        g = f * (1 - .06 * np.exp(-s * 6)) * (1 + .004 * np.sin(2 * np.pi * 4.6 * s))
+        p = 2 * np.pi * np.cumsum(g) / RATE
+        bright = np.clip((s - d) / .7, 0, 1)
+        out += sum(np.sin(p * h) / h ** (2.1 - 1.1 * bright) for h in range(1, 13))
+    out *= np.clip(s / .18, 0, 1) * np.clip((seconds - s) / 1.4, 0, 1)
+    save('horn', room(np.concatenate([out, once(2)]), 5, .5, 2800), False, .85)
+
+
+def verktoy(seconds=3.4):
+    """Instrumenter som legges fram på et stålbrett."""
+    out = once(seconds)
+    for at in (.1, .55, .72, 1.4, 1.9, 2.5):
+        k = times(.9)
+        base = rng.uniform(1500, 3300)
+        ring = sum(np.sin(2 * np.pi * base * m * k + rng.uniform(0, 6)) * np.exp(-k * d) for m, d in ((1, 9), (1.52, 13), (2.31, 17), (3.7, 24)))
+        add(out, at, rng.uniform(.4, 1) * (ring + .5 * norm(band(noise(len(k)), 2000, 9000)) * np.exp(-k * 60)))
+    save('verktoy', room(out, 2, .35, 7000), False, .6)
+
+
+def tungeskritt(seconds=5):
+    """Noe stort går, et annet sted i bygget."""
+    out = once(seconds)
+    for i, at in enumerate((.2, 1.2, 2.2, 3.35)):
+        k = times(1)
+        add(out, at, (.6 + .15 * i) * (1.5 * np.sin(2 * np.pi * (39 * k + 5 * (1 - np.exp(-k * 25)))) * np.exp(-k * 8) + .35 * norm(band(noise(len(k)), 60, 500)) * np.exp(-k * 13)))
+    save('tungeskritt', room(out, 3.5, .5, 900), False, .85)
+
+
+def skriklangt(seconds=5):
+    out = np.concatenate([wail(2.6, [420, 760, 820, 640, 380], .5), once(2.4)])
+    save('skriklangt', room(np.tanh(1.6 * out), 5, .75, 1500), False, .6)
+
+
+def kjetting(seconds=4):
+    out = once(seconds)
+    for _ in range(34):
+        k = times(.25)
+        f = rng.uniform(900, 2600)
+        add(out, min(seconds - .4, abs(rng.normal(1.3, .8))), rng.uniform(.2, .8) * sum(np.sin(2 * np.pi * f * m * k) * np.exp(-k * d) for m, d in ((1, 26), (1.7, 33), (2.9, 44))))
+    save('kjetting', room(out, 3.5, .55, 3000), False, .6)
+
+
+STEMNING = (atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_arena, atmos_lobby, atmos_natt, straalejakt, ping, loft, avgang, pesing, plaskstor, fallvind, hval, port, horn, verktoy, tungeskritt, skriklangt, kjetting)
+
 ALL = (jungel, sag, morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
-       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler, hjerte)
+       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler, hjerte) + STEMNING
 # Skriv navn etter mappen for å lage bare noen av dem.
 for make in ALL:
     if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:

@@ -47,6 +47,8 @@ export class Light {
         // Lyset spretter i gulvet og treffer taket og veggene nedenfra.
         this.sources.push({ x, z, y: ground + 0.25, rgb: rgb.map((c, i) => c * tint[i]), group, power: 2.4, down: false, corners: [[0, 0]] });
       }
+      // På havbunnen lyser perlene og boblene opp det som ligger rundt.
+      if (sea && (t.type === 'perle' || t.type === 'bobler')) this.sources.push({ x, z, y: low + 1.6, rgb: t.type === 'perle' ? [0.55, 0.9, 1] : [0.2, 0.5, 0.6], group: STEADY, power: t.type === 'perle' ? 16 : 7, soft: 3, down: null, reach: 13, corners: [[0, 0]] });
       if (t.type === 'portal') {
         this.sources.push({ x, z, y: low + 1.3, rgb: LAMP_COLOURS[t.colour].rgb, group: STEADY, power: sea ? 14 : 2.4, down: null, corners: [[0, 0]] });
       }

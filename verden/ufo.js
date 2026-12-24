@@ -107,14 +107,18 @@ export class Ufo {
 
   show(on) { for (const p of this.parts) p.visible = on; }
 
-  // come går fra 0 langt borte til 1 rett over spot. beam er styrken på strålen.
-  update(time, { spot, ground, come, beam, head }) {
+  // come går fra 0 langt borte til 1 rett over spot. beam er styrken på strålen. away er 1 når skipet har skutt av gårde.
+  update(time, { spot, ground, come, beam, head, away = 0 }) {
     this.show(come > 0);
     if (!come) return;
     const u = 1 - (1 - come) ** 2;
     const mix = THREE.MathUtils.lerp;
     this.ufo.position.set(spot.x + mix(-24, 0, u), mix(52, HIGH, u) + 0.25 * Math.sin(time * 1.1), spot.y + mix(-150, 0, u));
     this.ufo.rotation.set(0.2 * (1 - u), time * 0.1, -0.16 * (1 - u));
+    if (away > 0) {
+      this.ufo.position.add(new THREE.Vector3(60, 210, -240).multiplyScalar(away));
+      this.ufo.rotation.set(-0.5 * Math.min(1, away * 8), time * 0.1, -0.25 * Math.min(1, away * 8));
+    }
     this.halo.position.copy(this.ufo.position);
     this.halo.lookAt(head);
     this.halo.visible = Math.hypot(this.ufo.position.x - head.x, this.ufo.position.z - head.z) > 6;
