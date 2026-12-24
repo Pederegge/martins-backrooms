@@ -21,7 +21,7 @@ rnd = random.Random(3)
 
 
 def hazard(pen, w, h):
-    pen.rectangle((0, 0, w, h), '#b8891f')
+    pen.rectangle((0, 0, w, h), '#7d7663')
     s = h
     for x in range(-h, w + h, 2 * s):
         pen.polygon([(x, h), (x + s, 0), (x + 2 * s, 0), (x + s, h)], '#171717')
@@ -30,7 +30,7 @@ def hazard(pen, w, h):
 def ring(pen, w, h):
     """Fareringen rundt den røde knappen."""
     for i in range(16):
-        pen.pieslice((0, 0, w, h), i * 22.5, i * 22.5 + 11.25, '#b8891f')
+        pen.pieslice((0, 0, w, h), i * 22.5, i * 22.5 + 11.25, '#7d7663')
         pen.pieslice((0, 0, w, h), i * 22.5 + 11.25, i * 22.5 + 22.5, '#171717')
     pen.ellipse((w * .19, h * .19, w * .81, h * .81), (0, 0, 0, 0))
 
@@ -219,18 +219,19 @@ def cockpit():
         b.plate('grey', .44, .285, (-.375, 0, 0))
         b.plate('grey', .44, .285, (.375, 0, 0))
         b.plate('panel', .3, .285, (0, 0, .001))
-        for x, name in ((-.42, 'COOLANT'), (-.24, 'FUEL'), (.26, 'OXYGEN')):
+        for x, letter, name in ((-.42, 'A', 'COOLANT'), (-.24, 'B', 'FUEL'), (.26, 'C', 'OXYGEN')):
             b.box('black', (.1, .1, .02), (x, 0, .008), bevel=.004)
             for s in (-1, 1):
                 b.box('steel', (.006, .1, .034), (x + s * .057, 0, .018), bevel=.0025)
             label(name, .0115, (x, .066, .0046))
             label('PRESS', .008, (x, -.064, .0046), '#a8a698')
+            label(letter, .036, (x, .105, .0046), size=80)
         stick(text, signs.draw('ring', 256, 256, ring, 3), .212, (0, -.033, .0056))
         b.lathe('steel', [(.098, 0), (.098, .012), (.09, .022), (.08, .022), (.078, .004)], (0, -.033, .004), (PI / 2, 0, 0), sides=36)
-        label('LAUNCH', .02, (0, .108, .0056), '#e2553a')
+        label('LAUNCH', .024, (0, .108, .0056))
         for i in range(3):
             b.toggle((-.555 + (i % 2) * .0, -.07 + i * .06, .004), up=i == 1, size=1.1)
-            label(('A', 'B', 'C')[i], .009, (-.578, -.07 + i * .06, .0046))
+            label(('1', '2', '3')[i], .009, (-.578, -.07 + i * .06, .0046))
         for i in range(2):
             b.toggle((-.33, -.05 + i * .085, .004), up=bool(i), size=1.1)
         for i in range(2):
@@ -301,7 +302,7 @@ def cockpit():
     for s in (-1, 1):
         b.box('panel', (.5, .3, .06), (s * .78, -.34, -1.19), (0, s * -.35, 0))
         b.box('dark', (.09, .09, 2.2), (s * .985, -.16, -.15), bevel=.02, steps=2)
-        b.box('orange', (.012, .02, 1.9), (s * .938, -.13, -.15), bevel=.003)
+        b.box('steel', (.012, .02, 1.9), (s * .938, -.13, -.15), bevel=.003)
     b.box('dark', (1.96, .07, .12), (0, -.235, -1.2), bevel=.02, steps=2)
     hoop(b, 'dark', -1.2, .035, .075)
     hoop(b, 'rubber', -1.165, .022, .02, inner=.03)
@@ -322,10 +323,10 @@ def cockpit():
         # Seteramme og belter.
         b.box('iron', (.05, .3, .06), (s * .31, -.62, .3))
         b.box('leather', (.08, .05, .34), (s * .33, -.42, .28), bevel=.016, steps=2)
-        b.box('orange', (.05, .5, .008), (s * .13, -.32, .372), (-.15, 0, 0), bevel=.002)
+        b.box('leather', (.05, .5, .008), (s * .13, -.32, .372), (-.15, 0, 0), bevel=.002)
         b.box('steel', (.06, .035, .014), (s * .13, -.42, .36), (-.15, 0, 0))
     # Oksygen til venstre og brannslukker til høyre.
-    for s, look, words in ((-1, 'green', 'O2'), (1, 'red', 'FIRE')):
+    for s, look, words in ((-1, 'grey', 'O2'), (1, 'dark', 'FIRE')):
         b.density = .8
         b.lathe(look, [(0, -.23), (.05, -.22), (.06, -.19), (.06, .17), (.045, .21), (.018, .225), (.018, .25)], (s * .87, -.24, .56), sides=20)
         b.rod('steel', .022, .03, (s * .87, .02, .56), sides=8, smooth=False)
@@ -358,7 +359,7 @@ def cockpit():
         for i in range(5):
             b.box('hole', (.3, .018, .01), (s * .5, .0 + i * .05, .852), bevel=0)
         b.tube('rubber', [(s * .3, .5, .87), (s * .36, .42, .78), (s * .3, .2, .74), (s * .2, .0, .7)], .02)
-        b.tube('orange', [(s * .12, .62, .87), (s * .16, .5, .8), (s * .12, .36, .76), (s * .1, .22, .7)], .011)
+        b.tube('black', [(s * .12, .62, .87), (s * .16, .5, .8), (s * .12, .36, .76), (s * .1, .22, .7)], .011)
     # Vifta i nesa under ruta og rammen kalesjen legger seg ned på.
     b.box('dark', (1.96, .08, .1), (0, -.16, .86), bevel=.02, steps=2)
 
@@ -372,7 +373,10 @@ def cockpit():
     key = part('nokkel', (.4, -.37, -.8), (-.38, 0, 0))
     key.density = 1.3
     key.box('brass', (.012, .03, .1), (0, 0, .015), bevel=.002)
-    key.box('orange', (.014, .075, .05), (0, 0, .085), bevel=.006, steps=2, glow=.5)
+    key.box('black', (.02, .078, .05), (0, 0, .085), bevel=.006, steps=2)
+    for d in (-1, 1):
+        key.box('steel', (.024, .008, .042), (0, d * .028, .085), bevel=.002)
+    key.box('lamp', (.008, .03, .003), (0, -.002, .111), bevel=0, glow=1.0)
     key.box('hole', (.0145, .02, .012), (0, .018, .095), bevel=0)
     key.rod('steel', .014, .03, (0, 0, -.03), (PI / 2, 0, 0))
     for s in (-1, 1):
@@ -383,17 +387,32 @@ def cockpit():
         k.rod('iron', .012, .04, (0, .2, 0), (0, 0, PI / 2))
         k.box('black', (.13, .05, .055), (0, .27, 0), bevel=.018, steps=3)
         for d in (-1, 1):
-            k.box('yellow', (.014, .053, .058), (d * .045, .27, 0), bevel=.012, steps=2, glow=.8)
-        k.box('red', (.03, .012, .02), (0, .297, .012), bevel=.003)
-    caps = {'blue': (-.42, -.69), 'yellow': (-.24, -.69), 'green': (.26, -.69)}
+            k.box('steel', (.01, .053, .058), (d * .054, .27, 0), bevel=.01, steps=2)
+        for d in range(5):  # riller i gummien
+            k.box('rubber', (.006, .054, .06), (-.036 + d * .018, .27, 0), bevel=.014, steps=2)
+        k.box('lamp', (.034, .005, .004), (0, .284, .0275), bevel=0, glow=1.0)
+    # Knappene har hver sin form: firkantet, rund og sekskantet. Bare den smale lampa i bakkant lyser.
+    caps = {'a': (-.42, -.69), 'b': (-.24, -.69), 'c': (.26, -.69)}
     for name, (x, z) in caps.items():
         k = part(f'knapp-{name}', (x, -.545 + (z + .7) * -.33, z), (.32, 0, 0))
         k.density = 1.5
         k.box('black', (.082, .03, .082), (0, 0, 0), bevel=.005, steps=2)
-        k.box('tile', (.066, .008, .066), (0, .0155, 0), bevel=.002, glow=1.0)
-    k = part('knapp-red', (0, -.545 + .04 * -.33, -.66), (.32, 0, 0))
+        if name == 'a':
+            k.box('dark', (.066, .014, .05), (0, .018, .008), bevel=.003, steps=2)
+            for i in range(4):
+                k.box('hole', (.046, .001, .003), (0, .0252, -.002 + i * .008), bevel=0)
+        else:
+            k.rod('dark', .027, .014, (0, .018, .008), sides=6 if name == 'c' else 28, bevel=.003, smooth=name == 'b')
+            k.rod('steel', .015, .003, (0, .0255, .008), sides=6 if name == 'c' else 24, bevel=.001, smooth=name == 'b')
+        k.box('lamp', (.05, .004, .008), (0, .0155, -.029), bevel=0, glow=1.0)
+    k = part('knapp-start', (0, -.545 + .04 * -.33, -.66), (.32, 0, 0))
     k.density = 1.4
-    k.lathe('red', [(.045, -.03), (.045, .0), (.074, .006), (.078, .014), (.074, .024), (.05, .033), (.02, .037), (0, .0375)], sides=32, glow=1.0)
+    k.lathe('dark', [(.045, -.03), (.045, .0), (.074, .006), (.078, .014), (.074, .024), (.064, .029), (.06, .029)], sides=36)
+    k.lathe('lamp', [(.0605, .0275), (.053, .0275)], sides=36, glow=1.0)
+    k.lathe('steel', [(.054, .027), (.052, .031), (.036, .035), (.018, .037), (0, .0375)], sides=36)
+    for i in range(18):  # hakk rundt kanten, så hånda får tak
+        with k.inside((0, 0, 0), (0, i * PI / 9, 0)):
+            k.box('iron', (.006, .012, .006), (0, .015, .0765), bevel=.0015)
     # Kalesjen henger i bakkant. To buer, en smal rygg på hver side og låser. Glasset lages i spillet.
     k = part('kalesje', HINGE)
     with k.inside([-v for v in HINGE]):
@@ -404,7 +423,7 @@ def cockpit():
             for a in (.0, .72):
                 x, y = arch(a, .0)
                 k.box('dark', (.05, .05, 1.95), (s * x, y + (.0 if a else .02), -.15), (0, 0, s * a), bevel=.012, steps=2)
-            k.box('orange', (.02, .05, .1), (s * .93, -.05, -.62), bevel=.005)
+            k.box('iron', (.02, .05, .1), (s * .93, -.05, -.62), bevel=.005)
             k.box('steel', (.03, .03, .14), (s * .93, -.05, .2), bevel=.006)
 
     if '--skilt' in sys.argv:  # bare teksten er endret

@@ -10,6 +10,7 @@ import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
 import { HURRY, LEAST, LIVES, PRANKS, TIME, TIMES } from './lett.js';
+import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
 import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
@@ -82,6 +83,7 @@ export class Quest {
     this.key = false;     // nøkkelen er satt sammen
     this.core = false;    // strømkjernen til romjageren
     this.lives = LIVES;
+    this.tempo = new Tempo();
     this.left = TIME;
     this.started = false;
     this.fresh = !again;  // spillet har nettopp begynt, og introen skal vises
@@ -91,6 +93,8 @@ export class Quest {
 
   // Kalles når kartet lukkes.
   leave() {
+    if (this.wasOpen) this.tempo.finish();
+    if (!(this.table && this.started)) this.tempo.key = null;
     this.chapter?.leave();
     this.chapter = null;
     this.lobby?.dispose();
@@ -148,7 +152,9 @@ export class Quest {
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
     this.chapter = bane.chapter?.(this) ?? null;
     this.timed = Boolean(this.table) || bane.key in TIMES;
-    if (this.timed && !this.table) this.left = TIMES[bane.key];
+    this.wasOpen = this.unlocked;
+    // Kommer du tilbake til lobbyen etter at porten er åpnet, er det ingen ny runde.
+    if (this.timed && !(this.table && this.started)) this.left = this.tempo.begin(bane.key, TIMES[bane.key] ?? TIME);
     this.refresh();
     this.opening = bane.key === 'martins-kart' && this.fresh;
     this.fresh = false;
@@ -231,7 +237,7 @@ export class Quest {
   }
 
   addItem(kind, position, id) {
-    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#38b8ff', liv: '#ff2438', perle: '#e6f2ff', celle: '#ffa436' }[kind] ?? GREEN;
+    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#38b8ff', liv: '#ff2438', perle: '#e6f2ff', celle: '#ffa436', rune: '#8fd8a8' }[kind] ?? GREEN;
     const material = look.prop(colour, { glow: 0.55 });
     const mesh = new THREE.Group();
     if (kind === 'bit') {
@@ -250,6 +256,8 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     } else if (kind === 'perle') {
       mesh.add(pearlShell(material));
+    } else if (kind === 'rune') {
+      mesh.add(runeStone(id, material));
     } else if (kind === 'liv') {
       mesh.add(piece('teknikk', 'ampulle', { light: [0.5, 0.52, 0.52] }), new THREE.Mesh(heartShape(0.024), material));
       mesh.scale.setScalar(2);
@@ -258,7 +266,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1], celle: [1, 0.55, 0.15] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1], celle: [1, 0.55, 0.15], rune: [0.12, 0.4, 0.2] }[kind] ?? [0.2, 1, 0.4];
     const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
@@ -511,21 +519,53 @@ export class Quest {
     this.refresh();
   }
 
+  // Er oppgavene gjort, så du kan komme deg videre?
+  get unlocked() {
+    const { chapter } = this;
+    if (chapter) return chapter.found ?? chapter.stage === 'båt';
+    if (this.fight) return this.fight.done;
+    if (this.dive) return this.dive.found.size >= this.dive.many;
+    if (this.table) return this.key;
+    return this.core && !this.missing;
+  }
+
+  // Hvor mye av banen er gjort, fra 0 til 1? Ingenting når vi ikke vet det.
+  get done() {
+    if (this.chapter) return this.chapter.done ?? null;
+    if (this.fight) return this.fight.share;
+    if (this.dive) return this.dive.found.size / this.dive.many;
+    if (this.table) return (this.carried.size + this.placed.size) / Math.max(1, this.count) * 0.9;
+    if (this.clues) return Math.min(0.9, this.clues.known / 4);
+    return this.needs ? 1 - this.missing / this.needs : null;
+  }
+
+  // Porten har nettopp åpnet seg. Nå er det om å gjøre å rekke fram.
+  hasten() {
+    const { bane, game } = this;
+    if (!this.left || this.fight || this.chapter?.stage) return;
+    const out = bane.things.filter((t) => t.type === 'pod' || (t.type === 'portal' && t.locked));
+    if (!out.length) return;
+    const far = Math.min(...out.map((t) => Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z)));
+    this.left = this.tempo.last(this.left, far);
+  }
+
   // Tiden er ute, og du er fortsatt her.
   get late() { return this.ticking && !this.left; }
 
   // Klokka går på alle kartene i spillet, men bare når du er utenfor det trygge området og det er noe som jager deg.
   tick(delta, cx, cy) {
     const { game, fight } = this;
+    if (this.unlocked && !this.wasOpen) this.hasten();
+    this.wasOpen = this.unlocked;
     this.ticking = this.timed && !(fight && fight.state !== 'slag') && !this.bane.sheltered(cx, cy);
     if (!fight) for (const m of game.hunters ?? []) m.hungry = this.late;
     if (!this.ticking) return;
     if (this.late && game.eel) game.eel.wait = Math.min(game.eel.wait, 5); // ålen kommer tett
     if (this.table && !this.started) {
       this.started = true;
-      this.game.say(`${TIME / 60} minutes. Go!`, 4);
+      this.game.say(`${clock(this.left)}. Go!`, 4);
     }
-    this.spend(delta);
+    this.spend(delta * this.tempo.rate(delta, this.left, this.done));
   }
 
   // Teller ned. Alarmen går når det er ett minutt igjen.
@@ -577,6 +617,7 @@ export class Quest {
         this.lightPod();
       }
       else if (item.kind === 'perle') this.dive.take(item.id);
+      else if (item.kind === 'rune') this.chapter.take();
       else if (item.kind === 'evne') game.gainSkill?.(item.id);
       else if (item.kind === 'sverddel') game.gainSwordPart?.();
       else if (item.kind === 'blaster') game.gainBlaster();
@@ -612,6 +653,7 @@ export class Quest {
       this.told = this.time;
       return;
     }
+    this.tempo.finish();
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     this.finale = new Finale(game);
   }
@@ -676,7 +718,7 @@ export class Quest {
     const { game } = this;
     if (game.trip?.kind === 'slutt') return this.finale?.mood ?? { only: this.finale?.music ?? 'hjem' };
     if (this.chapter) return game.light ? { tension: 0, hunted: false } : this.chapter.mood;
-    let tension = this.table && this.started && !this.key ? 0.25 * (1 - this.left / TIME) + (this.left < HURRY ? 0.35 : 0) : 0.15;
+    let tension = this.table && this.started && !this.key ? 0.25 * Math.max(0, 1 - this.left / TIME) + (this.left < HURRY ? 0.35 : 0) : 0.15;
     if (this.core && this.pod) tension = 0.6;
     if (this.fight) tension = this.fight.state === 'slag' ? 0.6 : 0.2;
     let hunted = false;
@@ -694,3 +736,19 @@ export class Quest {
 }
 
 const inHouse = (h, x, y) => x >= h.x && y >= h.y && x < h.x + h.w && y < h.y + h.h;
+
+// En flat, tung stein med et tegn hugget inn. Bare tegnet lyser.
+function runeStone(n, material) {
+  const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.15, 7).rotateX(Math.PI / 2).scale(0.82, 1.15, 1).toNonIndexed(), look.prop('#5d5f60', { light: [0.7, 0.72, 0.74], shine: 0.2 }));
+  stone.geometry.computeVertexNormals();
+  const group = new THREE.Group();
+  group.add(stone);
+  const lines = [[[0, -0.11, 0, 0.11], [0, 0.11, 0.07, 0.04], [0, 0.03, 0.07, -0.04]], [[-0.05, -0.11, -0.05, 0.11], [0.05, -0.11, 0.05, 0.11], [-0.05, 0.04, 0.05, -0.04]], [[0, -0.11, 0, 0.11], [-0.06, 0.02, 0, 0.11], [0.06, 0.02, 0, 0.11]]][n % 3];
+  for (const side of [1, -1]) for (const [x0, y0, x1, y1] of lines) {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.013, Math.hypot(x1 - x0, y1 - y0), 0.012), material);
+    line.position.set((x0 + x1) / 2, (y0 + y1) / 2, side * 0.082);
+    line.rotation.z = -Math.atan2(x1 - x0, y1 - y0);
+    group.add(line);
+  }
+  return group;
+}

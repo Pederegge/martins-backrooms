@@ -135,6 +135,9 @@ export function cells(pen, x, y, w, h, many, lit, on = ON, off = DIM) {
 
 // Skjermene: svart glass, tynne linjer og ett slags bokstaver.
 export const MONO = 'ui-monospace, "Roboto Mono", "Droid Sans Mono", monospace';
+// Lampene på knapper, spaker og brytere. Bare lampa lyser. Resten er mørk maling og bart stål.
+export const LAMP = '#e8c890'; // i bruk, eller klar til bruk
+export const WARN = '#b8402a'; // farlig
 export const ON = '#7dffb8';
 export const DIM = '#2f6b4c';
 export const BAD = '#ff7a5a';
