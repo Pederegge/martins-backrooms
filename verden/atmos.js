@@ -12,8 +12,11 @@ const PLACES = {
   arena: { bed: 'atmos-arena', level: 0.55, wait: [16, 32], far: [14, 22], events: ['kjetting', 'skriklangt', 'tungeskritt'] },
   lobby: { bed: 'atmos-lobby', level: 0.4, wait: [18, 40], far: [9, 14], events: ['tungeskritt', 'banking', 'kjetting', 'knirk'] },
   natt: { bed: 'atmos-natt', level: 0.7, wait: [6, 12], far: [10, 18], events: ['knirk', 'tungeskritt'] },
+  by: { bed: 'atmos-by', level: 0.75, wait: [9, 20], far: [14, 26], events: ['ras', 'knirk', 'metall', 'kjetting'] },
+  storm: { bed: 'atmos-storm', level: 0.9, wait: [6, 13], far: [20, 34], events: ['torden'] },
+  oy: { bed: 'atmos-oy', level: 0.7, wait: [16, 34], far: [14, 22], events: ['knirk', 'hval'] },
 };
-const LOUD = { hval: 2.4, skriklangt: 1.5, tungeskritt: 2, kjetting: 1.3, metall: 1, knirk: 1.1, banking: 1.1, hvisking: 1 };
+const LOUD = { hval: 2.4, skriklangt: 1.5, tungeskritt: 2, kjetting: 1.3, metall: 1, knirk: 1.1, banking: 1.1, hvisking: 1, ras: 0.7, torden: 2.2 };
 const between = ([a, b]) => a + Math.random() * (b - a);
 
 export class Atmosphere {
@@ -28,6 +31,7 @@ export class Atmosphere {
 
   where(position) {
     const { bane } = this.sound;
+    if (bane.air) return bane.air; // kartene som er laget i kode, sier selv hvor du er
     const floor = bane.floorAt(Math.floor(position.x / 2), Math.floor(position.z / 2));
     if (floor === LOBBY) return 'lobby';
     if (bane.sea) return position.y < -0.05 ? 'hav' : 'flate';
