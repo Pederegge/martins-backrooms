@@ -533,7 +533,7 @@ export class Jungle {
       c = lit(mix(vec3(gray), c, 0.72) * (0.25 + 1.4 * gray), vP, n, 0.0, 0.04 + 0.4 * wet, s.xy, s.z * (0.6 + 0.4 * h));
       c += 0.45 * wet * pow(1.0 - max(-v.y, 0.0), 3.0) * mix(vec3(0.75, 0.62, 0.38), vec3(0.02, 0.05, 0.05) + vec3(0.05, 0.3, 0.2) * (uGlow * 0.3 + uBeam), uDusk) * s.y;
       ${DONE}
-    }`)));
+    }`)), -4); // først av alt, så pytten kan skjære hull i den
   }
 
   // Fossen i enden av stien, ned en mosegrodd fjellvegg.

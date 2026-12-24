@@ -1,4 +1,4 @@
-// Starten: du er en sjimpanse i jungelen og lærer å bevege deg. Så kommer det en UFO, og du blir med.
+// Starten: du er en sjimpanse i jungelen, ser deg selv i en sølepytt og lærer å bevege deg. Så kommer det en UFO, og du blir med.
 import * as THREE from 'three';
 import { Film } from './film.js';
 import { LENGTH, Operation } from './inngrep.js';
@@ -6,6 +6,7 @@ import { Jungle, START, jungleMap } from './jungel.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, canvasTexture, earth, shader, solid } from './kosmos.js';
 import { Lessons } from './ovelser.js';
+import { Puddle } from './pytt.js';
 import { HIGH, Ufo } from './ufo.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { aim } from '../monstre/kropp.js';
@@ -59,7 +60,7 @@ export class Intro extends Film {
     for (const e of game.sound.emitters) if (e.live) game.sound.close(e);
     this.emitters = game.sound.emitters;
     game.sound.emitters = [];
-    for (const name of ['ufo', 'straale', 'straalejakt', 'ping', 'loft', 'avgang', 'pesing', 'verktoy', 'sag', 'sagmotor', 'hyper', 'hjerte', 'hvisking', 'piping', 'bit', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'sjimp-klynk', 'sjimp-klynk2', 'sjimp-vaakne']) load(game.context, name).catch(() => {});
+    for (const name of ['ufo', 'straale', 'straalejakt', 'ping', 'loft', 'avgang', 'pesing', 'verktoy', 'sag', 'sagmotor', 'hyper', 'hjerte', 'hvisking', 'piping', 'bit', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'sjimp-klynk', 'sjimp-klynk2', 'sjimp-vaakne', 'sjimp-glad']) load(game.context, name).catch(() => {});
     this.outdoors();
     this.window();
     this.operation = new Operation(game, this.group);
@@ -101,6 +102,7 @@ export class Intro extends Film {
         return lit;
       } };
       this.double();
+      this.puddle = new Puddle(game, bane, this.world, u, game.me.figure.light);
     }
   }
 
@@ -228,12 +230,15 @@ export class Intro extends Film {
   // Sol i jungelen. Du lærer å gå, skyve deg opp og klatre.
   lek(delta, t) {
     this.stand();
-    this.lessons.update(delta);
+    this.puddle?.update(delta);
+    if (this.puddle && !this.puddle.done) this.time = Math.min(t, 1.9); // øvelsene og klokka venter til du har sett deg selv
+    else this.lessons.update(delta);
     this.dark = 1 - smooth(t, 0, 1.8);
     this.steps(delta);
     if (t < LONGEST && !this.lessons.done) return;
     if (!this.lessons.done) this.lessons.now = Infinity;
     this.lessons.update(0);
+    this.puddle?.finish();
     this.go('jakt');
   }
 
@@ -481,6 +486,7 @@ export class Intro extends Film {
     this.operation.stop();
     this.hum?.stop();
     this.lessons.close();
+    this.puddle?.dispose();
     this.ape?.dispose();
     if (game.me) game.me.legs = false;
     this.wordsMap.dispose();
