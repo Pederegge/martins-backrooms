@@ -803,7 +803,7 @@ export class HuntGame extends Game {
       this.startScare(m);
       return;
     }
-    if (this.eel && ['lurer', 'sikter', 'stuper'].includes(this.eel.state)) near = Math.min(near, this.eel.near);
+    if (this.eel && !this.eel.big && ['lurer', 'sikter', 'stuper'].includes(this.eel.state)) near = Math.min(near, this.eel.near);
     // Hjertet slår fortere jo nærmere det som jager deg er.
     this.heart -= delta;
     if (near < 9 && this.heart <= 0) {
