@@ -126,14 +126,14 @@ function cable(points, bane) {
   const curve = new THREE.CatmullRomCurve3(dense.map(([x, z]) => new THREE.Vector3(x, bane.floorFor(x, z, base.at(x, z) + 1.6) + 0.05, z)));
   const long = curve.getLength();
   const uniforms = { uTime: air.uTime, uDim: air.uDim, uLong: { value: long }, uFlow: { value: 0 }, uTint: { value: AMBER.clone() }, uSoft: air.uSoft };
-  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, dense.length * 2, 0.055, 5), new THREE.ShaderMaterial({
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, dense.length * 2, 0.04, 5), new THREE.ShaderMaterial({
     uniforms,
     vertexShader: 'varying float vAt, vUp; void main() { vAt = uv.x; vUp = normal.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float uTime, uLong, uFlow, uDim; uniform vec3 uTint, uSoft; varying float vAt, vUp;
       void main() {
         float at = fract((vAt * uLong - uTime * 5.0) / 9.0);
         float pulse = smoothstep(0.62, 0.97, at) * smoothstep(1.0, 0.97, at);
-        gl_FragColor = vec4((uSoft * 0.5 * (0.6 + 0.4 * vUp) + uTint * uFlow * (0.16 + 1.5 * pulse)) * uDim, 1.0);
+        gl_FragColor = vec4((uSoft * 0.5 * (0.6 + 0.4 * vUp) + uTint * uFlow * (0.12 + 1.1 * pulse)) * uDim, 1.0);
         #include <colorspace_fragment>
       }`,
   }));
@@ -222,12 +222,16 @@ export class Power {
         if (part.home.rotation.y === 0) part.home.rotation.y = 0.001 + Math.atan2(part.at.x - head.x, part.at.z - head.z);
         const near = game.inVR ? Object.values(hands).some((h) => h.position.distanceTo(mesh.position) < 0.55) : Math.hypot(head.x - part.at.x, head.z - part.at.z) < 1.5 && Math.abs(head.y - 0.75 - part.y) < 1.2;
         if (!near) continue;
+        // Den blir i den hånden du tok den med, om den er ledig.
+        const used = this.parts.find((p) => p !== part && p.state === 'med')?.side;
+        const close = hands.R && (!hands.L || hands.R.position.distanceTo(mesh.position) < hands.L.position.distanceTo(mesh.position)) ? 'R' : 'L';
+        part.side = used ? { L: 'R', R: 'L' }[used] : close;
         part.state = 'med';
         part.beam.visible = part.glow.visible = false;
         event = { what: 'funnet', part };
       } else if (part.state === 'med') {
-        // Den første henger i venstre hånd og den andre i høyre. På skjermen ligger de nederst i bildet.
-        const h = game.inVR ? (n ? hands.R : hands.L) ?? hands.R ?? hands.L : null;
+        // I brillene er den i hånden. På skjermen ligger den nederst i bildet.
+        const h = game.inVR ? hands[part.side] ?? hands.L ?? hands.R : null;
         n++;
         mesh.visible = !game.inVR || Boolean(h);
         if (h) { mesh.position.copy(h.position).addScaledVector(h.direction, 0.08); mesh.rotation.set(0, Math.atan2(h.direction.x, h.direction.z), 0); } else if (!game.inVR) {
