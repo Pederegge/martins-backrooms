@@ -95,7 +95,7 @@ export class City {
   // Filmen er slutt, og du er tilbake der du var.
   filmed() {
     this.film = false;
-    this.game.say('Follow the glowing cable.', 5);
+    this.game.say('Follow the glowing cable.\nYou can climb the houses.', 5);
     this.prowl();
   }
 

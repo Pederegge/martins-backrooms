@@ -30,9 +30,9 @@ function model(mats) {
 
 export class Bazooka {
   // targets() er en liste med { position, radius, hit(sted) }. load er rakettene du begynner med, og most er så mange du kan bære.
-  // onEmpty() kalles når du skyter uten å ha noen igjen.
-  constructor(game, group, mats, { targets, puffs, ground, load = 6, most = load, onEmpty = () => {} }) {
-    Object.assign(this, { game, group, targets, puffs, ground, most, onEmpty, owned: false, wait: 0, flying: [], down: false });
+  // onEmpty() kalles når du skyter uten å ha noen igjen, og onMiss() når raketten bommer.
+  constructor(game, group, mats, { targets, puffs, ground, load = 6, most = load, onEmpty = () => {}, onMiss = () => {} }) {
+    Object.assign(this, { game, group, targets, puffs, ground, most, onEmpty, onMiss, owned: false, wait: 0, flying: [], down: false });
     this.root = model(mats);
     group.add(this.root);
     const nose = new Pile();
@@ -174,7 +174,7 @@ export class Bazooka {
       });
       if (!hit && f.left > 0 && position.y > Math.max(-0.3, this.ground(position.x, position.z))) continue;
       this.burst(position, hit ? 5.2 : 3.2, Boolean(hit));
-      hit?.hit(position.clone());
+      if (hit) hit.hit(position.clone()); else this.onMiss();
       f.mesh.removeFromParent();
       this.flying.splice(this.flying.indexOf(f), 1);
     }
