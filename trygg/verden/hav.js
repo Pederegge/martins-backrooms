@@ -1,0 +1,385 @@
+// De druknede hallene: alt som bare finnes på undervannsbanen. Tang, maneter, lysstråler fra hullene i taket,
+// bobler du kan puste i, og lufta du har igjen.
+import * as THREE from 'three';
+import { CELL, SEA, SIZE } from './bane.js';
+import { AIR, SHORT } from './lett.js';
+import { BAD, DIM, cells, write } from './teknikk.js';
+import * as look from './flater.js';
+import { beacon, glowOf } from './dypet.js';
+
+export const PEARLS = 3;
+const LAST = PEARLS - 1; // den siste perlen er lyset på ålen, når den bor her
+const BREATH = 1.1;      // så nær en boblestrøm må munnen være
+const roll = (n) => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
+
+const lift = /* glsl */`
+  uniform float uTime;
+  attribute vec4 place; attribute vec3 tint;`;
+
+function instanced(geometry, items, material) {
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = geometry.index;
+  for (const name of ['position', 'normal', 'uv']) g.setAttribute(name, geometry.attributes[name]);
+  g.setAttribute('place', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap((i) => i.place)), 4));
+  g.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap((i) => i.tint)), 3));
+  g.instanceCount = items.length;
+  const mesh = new THREE.Mesh(g, material);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+// Lange blader som står på bunnen og svaier. uv.x sier hvor langt opp på bladet vi er.
+export function kelp() {
+  return new THREE.ShaderMaterial({
+    uniforms: look.shared, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      ${lift}
+      varying vec3 vTint, vWorld; varying vec2 vUv; varying float vSeed;
+      void main() {
+        float s = fract(place.w), tall = 1.6 + 6.5 * fract(place.w * 7.31), up = uv.x;
+        float turn = s * 6.283;
+        float wide = (0.05 + 0.07 * fract(place.w * 3.7)) * (1.0 - 0.8 * up * up) * (1.0 + 0.25 * sin(up * 30.0 + s * 20.0));
+        vec2 sway = vec2(sin(uTime * 0.7 + up * 2.6 + place.x), cos(uTime * 0.55 + up * 2.1 + place.z)) * 0.45 * up * up * (0.4 + tall * 0.25);
+        vec3 at = place.xyz + vec3(cos(turn), 0.0, sin(turn)) * position.x * wide * 2.0 + vec3(0.0, up * tall, 0.0) + vec3(sway.x, 0.0, sway.y);
+        vTint = tint; vUv = uv; vWorld = at; vSeed = s;
+        gl_Position = distance(at, cameraPosition) < 22.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vTint, vWorld; varying vec2 vUv; varying float vSeed;
+      ${look.FINISH}
+      void main() {
+        float rib = 0.75 + 0.5 * abs(vUv.y - 0.5);
+        vec3 c = mix(vec3(0.05, 0.11, 0.05), vec3(0.32, 0.42, 0.13), vUv.x) * mix(vec3(1.0), vec3(1.5, 0.7, 0.45), step(0.72, vSeed)) * rib * (vTint * 2.2 + 0.012);
+        c = mix(c, uFogColour * (0.02 + vTint), fogAmount(distance(vWorld, cameraPosition)));
+        gl_FragColor = vec4(finish(c), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// En manet: skjermen trekker seg sammen og slipper opp, og trådene henger etter.
+function jellyShape() {
+  const bell = new THREE.SphereGeometry(1, 16, 7, 0, Math.PI * 2, 0, Math.PI * 0.56);
+  const threads = Array.from({ length: 9 }, (_, i) => {
+    const g = new THREE.PlaneGeometry(0.05, 3.4, 1, 9).translate(0, -1.7, 0);
+    const turn = (i / 9) * Math.PI * 2;
+    return g.rotateY(turn).translate(Math.cos(turn) * 0.55, 0.1, Math.sin(turn) * 0.55);
+  });
+  return look.join([bell, ...threads]);
+}
+
+export function jelly() {
+  return new THREE.ShaderMaterial({
+    uniforms: look.shared, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      ${lift}
+      varying vec3 vTint, vWorld, vNormal2, vLocal;
+      void main() {
+        float s = place.w, t = uTime * (0.75 + 0.3 * fract(s * 3.0)) + s * 40.0;
+        vec3 p = position;
+        float squeeze = sin(t * 1.7 - max(0.0, -p.y) * 0.5);
+        p.xz *= 1.0 + 0.16 * squeeze * smoothstep(0.9, 0.0, p.y);
+        p.xz += max(0.0, -p.y) * 0.2 * vec2(sin(t * 0.9 + p.y * 1.4), cos(t * 0.7 + p.y * 1.2));
+        vec3 at = place.xyz + vec3(sin(t * 0.13) * 1.2, sin(t * 0.21) * 0.7 + 0.08 * squeeze, cos(t * 0.11) * 1.2) + p * (0.18 + 1.5 * pow(fract(s * 11.0), 3.0));
+        vTint = tint; vWorld = at; vNormal2 = normal; vLocal = position;
+        gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vTint, vWorld, vNormal2, vLocal;
+      ${look.FINISH}
+      void main() {
+        float d = distance(vWorld, cameraPosition);
+        float rim = 1.0 - abs(dot(normalize(vNormal2), (vWorld - cameraPosition) / d));
+        float bell = step(-0.2, vLocal.y) * step(0.0, 1.05 - length(vLocal));
+        float lines = 0.6 + 0.4 * cos(atan(vLocal.z, vLocal.x) * 8.0);
+        float light = bell * (0.045 + 0.8 * rim * rim + 0.22 * lines * smoothstep(0.9, 0.2, vLocal.y)) + (1.0 - bell) * 0.35 * smoothstep(-3.4, 0.0, vLocal.y);
+        gl_FragColor = vec4(vTint * light * 0.55 * (1.0 - 0.85 * fogAmount(d)) * smoothstep(0.3, 1.0, d), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Lyset som faller ned gjennom et hull i taket.
+export function shaft() {
+  return new THREE.ShaderMaterial({
+    uniforms: look.shared, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      ${lift}
+      varying vec3 vTint, vWorld, vOut; varying vec2 vUv;
+      void main() {
+        vec3 p = vec3(position.x * place.w, position.y, position.z * place.w);
+        vWorld = place.xyz + p; vOut = normal; vTint = tint; vUv = uv;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise;
+      varying vec3 vTint, vWorld, vOut; varying vec2 vUv;
+      ${look.FINISH}
+      void main() {
+        vec3 to = vWorld - cameraPosition;
+        float d = length(to);
+        float thin = pow(abs(dot(normalize(vOut), to / d)), 1.5);
+        float ray = texture2D(uNoise, vec2(vUv.x * 3.0 + uTime * 0.02, uTime * 0.03)).r * texture2D(uNoise, vec2(vUv.x * 7.0 - uTime * 0.03, 0.4)).g;
+        float light = thin * smoothstep(0.1, 0.45, ray) * pow(vUv.y, 1.3) * (1.0 - fogAmount(d)) * smoothstep(0.4, 2.5, d);
+        gl_FragColor = vec4(vTint * light * 0.32, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Bobler som stiger. place.w er et tilfeldig tall, og tint er hvor vidt de sprer seg, farten og høyden de stiger.
+export function bubbles() {
+  return new THREE.ShaderMaterial({
+    uniforms: look.shared, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`
+      uniform float uTime;
+      ${look.BILLBOARD}
+      void main() {
+        vUv = uv;
+        float s = place.w, life = fract(uTime * tint.y * (0.8 + 0.4 * fract(s * 7.0)) + s * 13.0);
+        float turn = s * 50.0 + life * 7.0, wide = tint.x * (0.25 + life) * fract(s * 31.0);
+        vec3 centre = place.xyz + vec3(cos(turn) * wide, life * tint.z, sin(turn) * wide);
+        float grow = (0.4 + 0.8 * life) * (1.0 + 0.12 * sin(uTime * 9.0 + s * 40.0));
+        vec3 at = facing(centre, position.xy * size * grow, false);
+        vSeed = smoothstep(0.0, 0.05, life) * smoothstep(1.0, 0.97, life);
+        gl_Position = vDist < 20.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv; varying float vSeed, vDist;
+      ${look.FINISH}
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+        float edge = pow(r, 4.0);
+        float spark = smoothstep(0.28, 0.0, distance(p, vec2(-0.38, 0.42)));
+        vec3 c = vec3(0.35, 0.75, 0.8) * edge + vec3(1.0) * spark;
+        gl_FragColor = vec4(finish(c), (0.12 + 0.6 * edge + 0.8 * spark) * vSeed * (1.0 - fogAmount(vDist)));
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Det som svever i vannet. Kornene følger med dit du er, så det alltid er noen rundt deg.
+function dust() {
+  const count = 340;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: count * 3 }, (_, i) => roll(i + 0.3) * 12), 3));
+  const points = new THREE.Points(g, new THREE.ShaderMaterial({
+    uniforms: look.shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      uniform float uTime; varying float vLight;
+      void main() {
+        vec3 p = position + vec3(sin(uTime * 0.1 + position.y), -uTime * 0.05, cos(uTime * 0.08 + position.x)) ;
+        vec3 at = cameraPosition + mod(p - cameraPosition, 12.0) - 6.0;
+        float d = distance(at, cameraPosition);
+        vLight = smoothstep(6.0, 3.0, d) * smoothstep(0.3, 0.9, d) * step(at.y, -0.1);
+        gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+        gl_PointSize = min(9.0, (9.0 + 9.0 * fract(position.x * 7.0)) / d);
+      }`,
+    fragmentShader: /* glsl */`
+      varying float vLight;
+      void main() {
+        gl_FragColor = vec4(vec3(0.2, 0.34, 0.32) * vLight * smoothstep(0.5, 0.1, distance(gl_PointCoord, vec2(0.5))), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  points.frustumCulled = false;
+  return points;
+}
+
+// Alt som bor i vannet. Kalles mens kartet bygges.
+export function buildSea(bane, light) {
+  const out = [];
+  const weed = [];
+  const jellies = [];
+  const shafts = [];
+  const air = [];
+  let n = 1;
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      if (bane.depthAt(x, y) !== SEA) continue;
+      const [x0, z0] = [x * CELL, y * CELL];
+      const walls = [bane.edge(true, x, y), bane.edge(true, x + 1, y), bane.edge(false, x, y), bane.edge(false, x, y + 1)].filter(Boolean).length;
+      const many = roll(n++) < (walls ? 0.42 : 0.1) && !bane.things.some((t) => ['portal', 'perle'].includes(t.type) && Math.hypot(t.x - x, t.y - y) < 2.6) ? 3 + Math.floor(roll(n++) * 5) : 0;
+      const middle = [0.4 + 1.2 * roll(n++), 0.4 + 1.2 * roll(n++)];
+      for (let i = 0; i < many; i++) {
+        const at = [x0 + middle[0] + (roll(n++) - 0.5) * 0.7, z0 + middle[1] + (roll(n++) - 0.5) * 0.7];
+        const l = light.at(at[0], -SEA + 1.5, at[1], 0, 0, 0);
+        weed.push({ place: [at[0], -SEA, at[1], roll(n++) * 9], tint: [0, 1, 2].map((c) => l[c] + l[3 + c] + l[6 + c]) });
+      }
+      if (roll(n++) < 0.045 && !walls) jellies.push({ place: [x0 + 1, -2.5 - (SEA - 6) * roll(n++), z0 + 1, roll(n++)], tint: [[0.25, 0.75, 1], [0.95, 0.35, 0.8], [0.4, 1, 0.75]][Math.floor(roll(n++) * 3)] });
+    }
+  }
+  for (const t of bane.things) {
+    const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
+    if (t.type === 'lampe' && bane.waterAt(t.x, t.y) === 4 && bane.airAt(t.x, t.y)) shafts.push({ place: [x, 0, z, 1], tint: [0.5, 0.95, 0.9] });
+    if (t.type === 'bobler') for (let i = 0; i < 46; i++) air.push({ place: [x, -SEA, z, roll(n++)], size: Array(2).fill(0.03 + 0.12 * roll(n++) ** 2), tint: [0.55, 0.17, SEA - 0.1, 0] });
+  }
+  const blade = new THREE.PlaneGeometry(1, 1, 1, 9);
+  // Bladet er flatt i x, og uv.x er veien oppover.
+  for (let i = 0; i < blade.attributes.uv.count; i++) blade.attributes.uv.setXY(i, blade.attributes.uv.getY(i), blade.attributes.uv.getX(i));
+  if (weed.length) out.push(instanced(blade, weed, kelp()));
+  if (jellies.length) out.push(instanced(jellyShape(), jellies, jelly()));
+  if (shafts.length) for (const wide of [0.75, 1.15]) out.push(instanced(new THREE.CylinderGeometry(wide, wide * 1.9, SEA, 24, 1, true).translate(0, -SEA / 2, 0), shafts, shaft()));
+  if (air.length) out.push(look.billboards(air, bubbles()));
+  out.push(dust());
+  return out;
+}
+
+// Lufta, perlene og porten.
+export class Dive {
+  constructor(quest) {
+    this.quest = quest;
+    this.game = quest.game;
+    this.springs = quest.bane.things.filter((t) => t.type === 'bobler').map((t) => [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]);
+    // Kantene av synet blir mørke når lufta tar slutt.
+    this.edge = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 14), new THREE.ShaderMaterial({
+      uniforms: { uShut: { value: 0 }, uAhead: { value: new THREE.Vector3(0, 0, -1) } },
+      side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */`
+        uniform float uShut; uniform vec3 uAhead; varying vec3 vWay;
+        void main() {
+          float off = acos(clamp(dot(normalize(vWay), uAhead), -1.0, 1.0));
+          gl_FragColor = vec4(0.012, 0.0, 0.004, smoothstep(1.25 - 1.15 * uShut, 1.75 - 1.15 * uShut, off) * min(1.0, uShut * 3.0));
+        }`,
+    }));
+    this.edge.renderOrder = 910;
+    this.edge.frustumCulled = false;
+    quest.group.add(this.edge);
+    this.beacons = quest.bane.things.filter((t) => t.type === 'perle').map((t, i) => beacon((t.x + 0.5) * CELL, (t.y + 0.5) * CELL, glowOf(i)));
+    // Porten får sin egen søyle av lys når den er åpen.
+    const gate = quest.bane.things.find((t) => t.type === 'portal');
+    this.gate = gate && { at: [(gate.x + 0.5) * CELL, (gate.y + 0.5) * CELL], portal: gate, light: beacon((gate.x + 0.5) * CELL, (gate.y + 0.5) * CELL, [0.2, 1, 0.45]) };
+    if (this.gate) quest.group.add(this.gate.light);
+    quest.group.add(...this.beacons);
+    this.reset();
+  }
+
+  reset() {
+    // Perlene du har funnet, beholder du når banen begynner på nytt. Ellers får nesten ingen åpnet porten.
+    this.found ??= new Set();
+    this.beacons.forEach((b, i) => { b.visible = !this.found.has(i); });
+    for (const item of this.quest.items) if (item.kind === 'perle' && this.found.has(item.id)) this.quest.hide(item);
+    this.hung = false;
+    this.openGate();
+    this.breathe();
+  }
+
+  // Full av luft igjen.
+  breathe() {
+    this.air = AIR;
+    this.asked = false;
+    this.beat = 0;
+    this.puff = 3;
+    this.told = false;
+    this.edge.material.uniforms.uShut.value = 0;
+  }
+
+  openGate() {
+    const open = this.found.size >= PEARLS;
+    if (this.gate) this.gate.light.visible = open;
+    if (open) this.game.unlock();
+  }
+
+  // Kommer du til porten for tidlig, får du vite hva som mangler.
+  knock() {
+    if (!this.gate) return;
+    const far = Math.hypot(this.gate.at[0] - this.game.head.x, this.gate.at[1] - this.game.head.z);
+    if (far > 12) this.asked = false;
+    if (far > 6 || this.asked || !this.game.isShut(this.gate.portal)) return;
+    this.asked = true;
+    const left = PEARLS - this.found.size;
+    this.game.say(`${left} more ${left > 1 ? 'pearls' : 'pearl'}!`, 5);
+  }
+
+  // Den siste perlen henger foran den store ålen. Skjellet der den ellers ville ligget, er tomt.
+  followEel() {
+    const { eel } = this.game;
+    if (!eel?.lure) return;
+    const shell = this.quest.items.find((i) => i.kind === 'perle' && i.id === LAST);
+    if (!shell) return;
+    if (!this.hung) {
+      this.hung = true;
+      this.quest.hide(shell);
+      if (this.beacons[LAST]) this.beacons[LAST].visible = false;
+      if (this.found.has(LAST)) eel.lose(true);
+    }
+    const only = this.found.size === LAST && !this.found.has(LAST);
+    eel.tempt = only ? shell.home : null;
+    const hands = [...(this.game.grips?.() ?? [])].map((h) => h.position ?? h);
+    if (!this.found.has(LAST) && eel.reached([this.game.head, ...hands])) {
+      eel.lose();
+      this.game.sound.once('bit');
+      this.take(LAST);
+    }
+  }
+
+  get part() { return this.air / AIR; }
+
+  take(id) {
+    this.found.add(id);
+    if (this.beacons[id]) this.beacons[id].visible = false;
+    const left = PEARLS - this.found.size;
+    this.openGate();
+    if (left === 1 && this.hung && !this.found.has(LAST)) {
+      this.game.say('The last one glows\non the giant fish.', 5);
+      return;
+    }
+    this.game.say(left ? `${left} left` : 'The gate is open!', 4);
+  }
+
+  update(delta) {
+    const { game } = this;
+    const { head, sound } = game;
+    this.knock();
+    this.followEel();
+    const spring = game.under && this.springs.some(([x, z]) => Math.hypot(x - head.x, z - head.z) < BREATH);
+    const before = this.air;
+    if (!game.under || spring) {
+      if (before < AIR * 0.55 && !game.under) sound.once('gisp');
+      if (spring && before < AIR - 2) sound.once('bobler');
+      this.air = game.under ? Math.min(AIR, this.air + delta * 14) : AIR;
+      this.told = false;
+    } else {
+      this.air = Math.max(0, this.air - delta);
+      this.puff -= delta;
+      if (this.puff <= 0) { this.puff = 5 + Math.random() * 4; sound.once('bobler'); }
+      if (this.air < SHORT) {
+        if (!this.told) { this.told = true; game.say('You need air!', 3); }
+        // Hjertet slår fortere og fortere.
+        this.beat -= delta;
+        if (this.beat <= 0) { this.beat = 0.42 + 0.06 * this.air; sound.once('hjerte'); }
+      }
+      if (!this.air) {
+        sound.once('gisp');
+        this.air = AIR;
+        game.startTrip('hull', game.bane.start(), 'You ran out of air');
+        return;
+      }
+    }
+    const { uShut, uAhead } = this.edge.material.uniforms;
+    const goal = this.air < SHORT ? 1 - this.air / SHORT : 0;
+    uShut.value += (goal - uShut.value) * Math.min(1, delta * 4);
+    uAhead.value.copy(game.forward);
+    this.edge.position.copy(head);
+    this.edge.visible = uShut.value > 0.01;
+  }
+
+  // Lufta og perlene på håndleddet.
+  draw(pen) {
+    const colour = this.air < SHORT ? BAD : '#8fe8ff';
+    write(pen, 'AIR', 28, 138, 40, colour, { weight: 700 });
+    cells(pen, 138, 116, 352, 44, 14, Math.ceil(14 * this.part), colour, '#17323a');
+    write(pen, 'PEARLS', 28, 206, 34, DIM, { weight: 700 });
+    for (let i = 0; i < PEARLS; i++) {
+      pen.beginPath();
+      pen.arc(226 + i * 92, 206, 27, 0, Math.PI * 2);
+      pen.lineWidth = 4;
+      pen.strokeStyle = pen.fillStyle = '#e8f4ff';
+      if (i < this.found.size) pen.fill();
+      pen.stroke();
+    }
+  }
+}

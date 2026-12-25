@@ -1,5 +1,7 @@
 # Rombyggeren og verdenen
 
+**Midlertidig (25.12.2026):** `trygg/` er en kopi av utgaven fra 24.12 kl. 23.31 (PR 40). `index.html` har en lenke dit hvis oppstarten stopper. Rett koden i `verden/` og `monstre/`, ikke i `trygg/`. Når spillet er bekreftet å åpne i Martins briller, slettes `trygg/`, `ny.html` og lenken `#older`.
+
 - `bygger/` er siden på Macen, der Martin tegner rommene ovenfra.
 - `verden/` gjør tegningen om til 3D. Åpne den i brillene for å spille.
 
@@ -12,7 +14,8 @@ Viktige filer i `verden/`:
 - `spill.js`: kollisjon, styrespaker, portaler og lyset (B, Y eller L), som også er pause.
 - `armer.js`: å gå med hendene i VR. Hendene er alltid der armene peker, men stopper foran vegger. Tallene øverst bestemmer hvor lett det er.
 - `rom/martins-kart.json`: kartet Martin tegnet på ark, gjort om til ruter. I rombyggeren ligger det under «Mine rom».
-- `oppstart.js` og `nyeste.js`: sørger for at samme lenke alltid gir siste utgave. GitHub lar ellers nettleseren bruke lagrede filer i ti minutter.
+- `oppstart.js` og `nyeste.js`: sørger for at samme lenke alltid gir siste utgave. GitHub lar ellers nettleseren bruke lagrede filer i ti minutter. Stopper lastingen, prøver `oppstart.js` én gang til uten `nyeste.js`, og sier så hva som stoppet.
+- `feil.js`: viser feil og tider nederst på siden når noe går galt, for i brillene ser man ikke konsollen.
 - `overfor.js`: sender rommet til brillene med en kode på fire tall, via PeerJS.
 
 Spillet og rombyggeren kjører `HuntGame` fra `monstre/`. Monsteret kommer bare i rom der det er satt ut minst én monsterplass.
