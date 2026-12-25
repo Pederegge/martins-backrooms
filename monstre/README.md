@@ -94,6 +94,8 @@ python3.13 lyder.py ../lyd
 
 `liten` kan byttes med `stor`, `kriger`, `kjempe`, `kryper`, `hornet` eller `spytter`. Alle slagene har samme skjelett og bevegelser.
 
+Apene man kan velge ved speilet, står i `valgt.js`. Hver av dem har `figurer/spiller-<navn>.glb` (bygget med `APE=<navn>`), `figurer/fange-<navn>.glb` og en rute i `figurer/aper.webp`. Endres kroppen i `lag_spiller.py`, må alle bygges på nytt.
+
 `lag_monster.py`, `lag_monster2.py`, `lag_romvesen.py`, `lag_spiller.py`, `lag_aal.py`, `lag_bamse.py`, `lag_vakt.py`, `lag_titan.py` og `lag_blekksprut.py` bygger figurene fra bunnen av. Er en .blend-fil endret for hånd, skal bare `eksporter.py` kjøres, ellers forsvinner endringene.
 
 Titanen og blekkspruten er ti ganger så store i spillet som i Blender, og har ingen ferdige bevegelser. Armene til blekkspruten finnes bare i `blekksprut.js`.

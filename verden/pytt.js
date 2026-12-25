@@ -9,6 +9,7 @@ import { START } from './jungel.js';
 import { CELL } from './bane.js';
 import { solid } from './kosmos.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
+import { apeFile } from '../monstre/valgt.js';
 import { grow } from '../monstre/pels.js';
 
 const AHEAD = 0.72;        // så langt foran føttene ligger pytten
@@ -132,7 +133,7 @@ export class Puddle {
       const d = 2 * (nx * n.x + ny * n.y + nz * n.z);
       return light.at(px, py, pz, nx - d * n.x, ny - d * n.y, nz - d * n.z).map((c, i) => (i < 3 ? 0.16 + 1.25 * c : c));
     } };
-    loadFigure('./figurer/spiller.glb').then((file) => {
+    loadFigure(apeFile()).then((file) => {
       if (this.gone) return;
       this.twin = new Figure(file, mirrored, { own: true });
       for (const m of this.twin.meshes) { m.renderOrder = -2; m.visible = !m.name.startsWith('Stubb'); }
