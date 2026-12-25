@@ -58,7 +58,7 @@ export class DayAndNight {
     shared.uDay.value = day;
     shared.uLow.value = low;
     const sun = mix(NOON, LOW, smooth(0.15, 0.62, low));
-    shared.uDaylight.value.set(...mix(sun, DARK, night));
+    shared.uDaylight.value.set(...mix(sun, DARK, night)).multiplyScalar(1 + 0.8 * day);
   }
 
   // Tåka og fargen på den. Om dagen ligger den tung mellom husene. Om natta kommer den i bølger, og er så tett at noe kan stå ti meter unna.
@@ -67,6 +67,6 @@ export class DayAndNight {
     const sky = mix(DAY_FOG, LOW_FOG, smooth(0.2, 0.6, this.low));
     shared.uFogColour.value.setRGB(...mix(sky, mix(colour, NIGHT_FOG, 0.7), this.night), THREE.LinearSRGBColorSpace);
     const wave = 0.7 * Math.sin(this.time * 0.13);
-    return (0.058 + 0.012 * smooth(SUNK, 0.62, this.low)) * this.day + thick * (3 + wave) * this.night;
+    return (0.034 + 0.012 * smooth(SUNK, 0.62, this.low)) * this.day + thick * (3 + wave) * this.night;
   }
 }

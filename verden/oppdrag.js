@@ -10,6 +10,7 @@ import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
 import { HURRY, LEAST, LIVES, PRANKS, TIME, TIMES } from './lett.js';
+import { saveTrip } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
 import { Lobby, TOP } from './lobby.js';
@@ -34,8 +35,13 @@ const BOW = 0.12;    // så ofte på hver plass der det ikke ligger et liv, og h
 const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
 const GRAB = 0.4;        // og så nær en hånd
 const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
+const FLIGHT = 0.24;     // sekunder tingen du tar, bruker på å fly inn i hånden
+const SLOT = 0.4;        // og så lenge bruker en nøkkelbit på å gli på plass
 const FAR = 58;          // meter fra porten til romjageren i romskipet
 const GREEN = '#46ff8c';
+const CALMLY = 2.5;      // sekunder fra porten åpner til klokka spinner ned
+const SPIN = 1.1;        // og så lenge spinner den
+const KNOCK = 4.5;       // så nær en stengt port får du vite hva den venter på
 
 // Det som sies når tiden er ute. Fra da av vet alt som jager på kartet hvor du er, til du mister et liv eller kommer deg videre.
 const TOO_LATE = {
@@ -106,7 +112,8 @@ export class Quest {
 
   // Kalles hver gang et kart åpnes.
   enter(bane) {
-    this.wasDay = false;
+    this.wasDay = this.knocked = false;
+    this.slack = 0; // så mye mer viser klokka enn det som er igjen, mens den spinner ned
     this.arrived = null;
     this.ticking = false; // klokka går akkurat nå
     const { game } = this;
@@ -184,6 +191,18 @@ export class Quest {
       opened: new Set(game.opened), skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])],
       sword: game.sword && { owned: game.sword.owned, power: game.sword.power, blaster: Boolean(game.blaster?.owned) },
     };
+    this.save();
+  }
+
+  // Hit kommer du med «Continue» på forsiden. stage er hvor langt du er på en bane som har flere deler.
+  save(stage = this.stage) {
+    const { bane: { key }, game, lives, core } = this;
+    if (!key || key === 'martins-kart' || key === 'gladiator') return;
+    const { sword } = game;
+    saveTrip({
+      map: key, lives, core, stage, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])],
+      sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned) },
+    });
   }
 
   // Du begynner et stykke tilbake, og da skal du ha litt tid.
@@ -233,13 +252,17 @@ export class Quest {
     game.world.morning();
   }
 
+  // Har du alt gjort noe her? Da er oppgaven du fikk først, feil å gjenta.
+  get begun() { return this.unlocked || this.done > 0 || this.carried.size > 0 || Boolean(this.fight && this.game.sword?.owned); }
+
   greet() {
+    if (this.begun && !this.chapter && !this.fight) return;
     this.game.say(this.chapter?.hello ?? {
       'martins-kart': 'Find the 4 key pieces.',
       romskip: 'Find 2 fuel cells.',
       arena: 'Pull out the sword.',
       havet: 'Find the 3 pearls.',
-      bum: 'One house hides the power core.\nThe notes tell you which.',
+      bum: 'One house hides the core.\nRemember the colours!',
     }[this.bane.key] ?? '', 6);
   }
 
@@ -288,7 +311,55 @@ export class Quest {
 
   hide(item) { item.taken = true; item.mesh.visible = item.halo.visible = false; }
 
-  show(item) { item.taken = false; item.mesh.visible = item.halo.visible = true; }
+  show(item) {
+    this.flying = this.flying?.filter((f) => f.item !== item);
+    if (item.size) { item.mesh.scale.copy(item.size); item.mesh.position.copy(item.home); item.size = null; }
+    item.taken = false;
+    item.mesh.visible = item.halo.visible = true;
+  }
+
+  // Tingen du tok, flyr inn i hånden din. hand er stedet den skal.
+  fetch(item, side) {
+    this.hide(item);
+    if (this.game.scare) return;
+    item.size = item.mesh.scale.clone();
+    item.mesh.visible = true;
+    (this.flying ??= []).push({ item, side, from: item.mesh.position.clone(), time: 0 });
+  }
+
+  // Der tingen skal: hånden som tok den, eller brystet ditt.
+  goal(side) {
+    const { game } = this;
+    const hand = side && game.hands()[side]?.position;
+    return hand || game.head.clone().addScaledVector(game.forward, 0.25).setY(game.head.y - 0.3);
+  }
+
+  carryIn(delta) {
+    for (const f of [...(this.flying ?? [])]) {
+      f.time += delta / FLIGHT;
+      const { mesh } = f.item;
+      const t = Math.min(1, f.time);
+      mesh.position.lerpVectors(f.from, this.goal(f.side), t * t);
+      mesh.position.y += 0.12 * Math.sin(Math.PI * t);
+      mesh.scale.copy(f.item.size).multiplyScalar(1 - 0.75 * t * t);
+      mesh.rotation.y += delta * 9;
+      if (t < 1) continue;
+      mesh.visible = false;
+      this.flying.splice(this.flying.indexOf(f), 1);
+      this.game.shudder?.(0.45, 50, f.side);
+    }
+    // Nøkkelbitene glir på plass, en etter en.
+    for (const s of this.slots ?? []) {
+      if (!s.from) continue;
+      s.time += delta;
+      const t = THREE.MathUtils.clamp(s.time / SLOT, 0, 1);
+      s.real.position.lerpVectors(s.from, s.rest, 1 - (1 - t) ** 3);
+      if (t < 1) continue;
+      s.from = null;
+      this.game.sound.from('knapp', this.table.position.toArray(), { level: 0.9, rate: 1.2, reach: 2 });
+      this.game.shudder?.(0.35, 30);
+    }
+  }
 
   // Hvilke hus er vanlige, hvilke er prankhus, og hvor ligger kjernen? Det trekkes når du kommer til kartet.
   // Dør du, er husene de samme, så du kan huske hvor du ble spist.
@@ -419,8 +490,8 @@ export class Quest {
   refresh() {
     const { pen } = this;
     const map = this.bane?.key;
-    const text = this.timed ? clock(Math.ceil(this.left)) : '';
-    const short = this.left <= HURRY;
+    const text = this.timed ? clock(Math.ceil(this.left + this.slack)) : '';
+    const short = this.left + this.slack <= HURRY;
     const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}|${this.chapter?.lines}|${this.clues?.known}|${this.missing}`;
     if (state === this.shown) return;
     this.shown = state;
@@ -448,7 +519,7 @@ export class Quest {
         else if (carried) pen.fillRect(x + 8, 194, 62, 12);
       }
     } else {
-      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', 'the fighter'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
+      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
       write(pen, lines[0].toUpperCase(), 28, text ? 128 : 64, text ? 34 : 46, DIM, { weight: 700 });
       write(pen, lines[1].toUpperCase(), 28, text ? 194 : 144, lines[1].length > 9 ? 66 : 78, ON, { weight: 700 });
     }
@@ -506,6 +577,7 @@ export class Quest {
       item.mesh.rotation.y += delta * 1.1;
       item.mesh.position.y = item.home.y + 0.05 * Math.sin(this.time * 1.7 + item.home.x);
     }
+    this.carryIn(delta);
     if (this.keyModel) this.keyModel.rotation.y += delta * (this.key ? 1.6 : 0.5);
     if (this.falling && this.field) {
       const power = this.field.material.uniforms.uPower;
@@ -519,6 +591,8 @@ export class Quest {
     const cx = Math.floor(game.head.x / CELL);
     const cy = Math.floor(game.head.z / CELL);
     this.tick(delta, cx, cy);
+    this.spinDown(delta);
+    this.knock();
     this.fight?.update(delta);
     this.dive?.update(delta);
     this.chapter?.update(delta);
@@ -557,7 +631,36 @@ export class Quest {
     const out = bane.things.filter((t) => t.type === 'pod' || (t.type === 'portal' && t.locked));
     if (!out.length) return;
     const far = Math.min(...out.map((t) => Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z)));
+    const before = this.left;
     this.left = this.tempo.last(this.left, far);
+    if (before - this.left > 5) Object.assign(this, { slack: before - this.left, over: before - this.left, spin: -CALMLY });
+  }
+
+  // Klokka på hånda spinner ned til den nye tiden, så du ser at det skjer og at det haster.
+  spinDown(delta) {
+    if (!this.slack) return;
+    const { game } = this;
+    const before = this.spin;
+    this.spin += delta;
+    if (this.spin <= 0) return;
+    if (Math.floor(before / 0.11) !== Math.floor(this.spin / 0.11)) { game.flat?.('klikk', 0.35); game.shudder(0.25, 25, 'L'); }
+    this.slack = this.over * Math.max(0, 1 - this.spin / SPIN) ** 2;
+    if (this.spin >= SPIN) { this.slack = 0; game.say('Hurry!', 2); }
+  }
+
+  // Kommer du til en stengt port, får du vite hva den venter på.
+  knock() {
+    const { bane, game } = this;
+    if (this.dive || this.time < 8) return; // havet sier det selv
+    let near = Infinity;
+    for (const t of bane.things) if (t.type === 'portal' && t.to && game.isShut(t)) near = Math.min(near, Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z));
+    if (near > KNOCK * 2) this.knocked = false;
+    if (near > KNOCK || this.knocked || game.note.visible) return;
+    this.knocked = true;
+    const words = this.chapter ? this.chapter.shut : this.fight ? 'Beat them all first!' : this.table ? 'It needs the key.' : this.clues ? 'It needs the core.' : '';
+    if (!words) return;
+    game.flat?.('klikk', 0.5);
+    game.say(words, 3.5);
   }
 
   // Tiden er ute, og du er fortsatt her.
@@ -592,7 +695,7 @@ export class Quest {
     if (this.left) return;
     if (this.table) { this.dropField(); return; }
     game.sound.once('alarm');
-    game.say(TOO_LATE[this.finale ? 'storm' : this.bane.key] ?? 'They found you. RUN!', 5);
+    game.say(this.chapter?.overtime ?? TOO_LATE[this.finale ? 'storm' : this.bane.key] ?? 'They found you. RUN!', 5);
     if (this.fight) { game.most++; game.queue?.push('kryper'); } // én til kommer ut i arenaen
     game.world.sun?.fall?.(); // monstrene ute kommer bare i mørket
   }
@@ -610,11 +713,11 @@ export class Quest {
   // Er du nær nok til å ta noe?
   reach() {
     const { game } = this;
-    const hands = [...(game.grips?.() ?? [])].map((h) => h.position ?? h);
-    const near = (p, body = TOUCH, hand = GRAB) => (Math.hypot(p.x - game.head.x, p.z - game.head.z) < body && Math.abs(p.y - game.head.y) < 1.6) || hands.some((h) => h.distanceTo(p) < hand);
+    const hands = Object.entries(game.hands());
+    const near = (p, body = TOUCH, hand = GRAB) => (Math.hypot(p.x - game.head.x, p.z - game.head.z) < body && Math.abs(p.y - game.head.y) < 1.6) || hands.some(([, h]) => h.position.distanceTo(p) < hand);
     for (const item of this.items) {
       if (item.taken || !near(item.mesh.position) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
-      this.hide(item);
+      this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
       game.sound.once(item.kind === 'liv' ? 'liv' : 'bit');
       if (item.kind === 'bit') {
         this.carried.add(item.id);
@@ -644,7 +747,16 @@ export class Quest {
   }
 
   assemble() {
-    for (const i of this.carried) this.placed.add(i);
+    // Bitene kommer fra hendene dine og setter seg selv på plass.
+    let turn = 0;
+    for (const i of this.carried) {
+      this.placed.add(i);
+      const slot = this.slots[i];
+      slot.rest ??= slot.real.position.clone();
+      slot.from = this.keyModel.worldToLocal(this.goal(turn % 2 ? 'L' : 'R'));
+      slot.real.position.copy(slot.from);
+      slot.time = -0.14 * turn++;
+    }
     this.carried.clear();
     if (this.placed.size >= this.count) {
       this.key = true;
@@ -706,17 +818,20 @@ export class Quest {
 
   // Spilleren døde og mister et liv, men beholder det som er funnet. Er alle livene brukt opp, får du nye,
   // og bare denne banen begynner på nytt.
-  lose() {
+  // told er sant når du alt har sett hvor mange liv du har igjen. Da får du heller vite hva du skal gjøre.
+  lose(told = false) {
     const { game } = this;
     if (this.chapter?.lose) return this.chapter.lose();
     this.lives--;
     if (this.lives > 0) {
       this.retry();
-      game.say(`${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
+      if (told) { if (!this.begun) this.greet(); }
+      else if (!told) game.say(`${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
     } else {
       this.lives = LIVES;
       this.reset();
-      game.say('You died.\nThis map starts over.', 5);
+      // I havet og i ruinbyen beholder du det du har gjort.
+      game.say(this.dive || this.bane.key === 'ruinbyen' ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
     }
     this.refresh();
   }

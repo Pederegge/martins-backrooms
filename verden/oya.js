@@ -86,6 +86,7 @@ async function build(bane, renderer) {
   const mats = {
     sand: grit(sandMap, { pale: 0.3, bright: 1.3, side: THREE.FrontSide }),
     wall: grit(wallMap, { pale: 0.5, bright: 1.9 }),
+    rock: grit(sandMap, { pale: 0.85, bright: 2.6 }), // grovkornet stein
     chips: gritMany(wallMap, { pale: 0.5, bright: 2 }),
     leaf: grit(wallMap, { pale: 0.9, bright: 1.9, wet: 0.25 }),
     iron: grit(wallMap, { pale: 0.9, bright: 0.75, wet: 0.35 }),
@@ -108,8 +109,10 @@ async function build(bane, renderer) {
   }
   group.add(trees.mesh(mats.leaf));
   const stones = new Pile();
+  const boulders = new Pile();
   const rock = new THREE.DodecahedronGeometry(1, 1);
-  for (const [n, [x, z, r, h]] of ROCKS.entries()) stones.add(rock, new THREE.Matrix4().compose(new THREE.Vector3(x, ground.at(x, z) + h * 0.3, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(n, n * 2, n)), new THREE.Vector3(r, h * 0.78, r)), [0.5, 0.5, 0.52], 0.3);
+  for (const [n, [x, z, r, h]] of ROCKS.entries()) boulders.add(rock, new THREE.Matrix4().compose(new THREE.Vector3(x, ground.at(x, z) + h * 0.3, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(n, n * 2, n)), new THREE.Vector3(r, h * 0.78, r)), [0.5, 0.5, 0.52], 0.3);
+  group.add(boulders.mesh(mats.rock));
   gateway(stones);
   group.add(stones.mesh(mats.wall));
   const camp = new Pile();

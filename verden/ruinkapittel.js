@@ -77,6 +77,16 @@ export class City {
     this.mouse = (e) => { if (e.button === 0) game.mouseDown = e.type === 'mousedown'; };
     addEventListener('mousedown', this.mouse);
     addEventListener('mouseup', this.mouse);
+    if (quest.stage === 'strand') this.fromBeach();
+  }
+
+  // Du kom til stranden sist gang, og fortsetter der.
+  fromBeach() {
+    this.begins = this.bane.arrival = BEACH;
+    this.stage = 'strand';
+    this.hello = 'Find fuel for the boat.';
+    this.titan.hide();
+    this.showCan();
   }
 
   // Titanen er i byen fra starten av, et godt stykke fra deg. calm er tiden før den begynner å lete.
@@ -212,6 +222,12 @@ export class City {
     if (this.can === 'ligger') { this.canMesh.position.copy(this.canAt); this.canMesh.rotation.set(0.2, 1, 0.12); }
   }
 
+  // Det som sies når tiden er ute. På stranden er det ingen som jager deg.
+  get overtime() { return this.stage === 'strand' ? 'Hurry!' : null; }
+
+  // Det porten sier når den er stengt.
+  get shut() { return 'It needs power.'; }
+
   get lines() {
     if (this.stage === 'by') {
       const { power } = this;
@@ -311,7 +327,7 @@ export class City {
       game.sound.once('metall');
       game.shudder(0.7, 110);
       this.bane.arrival = MIDDLE;
-      game.say(power.found < NEEDED ? '1 left' : 'Back to the transformer!', 4);
+      game.say(power.found < NEEDED ? '1 left' : 'Back to the big machine!', 4);
     } else if (event?.what === 'satt inn') {
       world.gate.show(power.placed);
     } else if (event?.what === 'klikk') {
@@ -347,6 +363,7 @@ export class City {
     if (this.open && head.z < WALL.z0 - 1) {
       this.stage = 'strand';
       this.bane.arrival = BEACH;
+      this.quest.save('strand');
       // Titanen er for stor for porten. Den blir igjen der inne og hamrer på muren.
       this.titan.hide();
       this.showCan();
@@ -444,6 +461,9 @@ export class City {
 
   leave() {
     const { game } = this;
+    this.quest.stage = undefined;
+    this.taken?.close(); // ellers sitter du fast på neste bane også
+    this.taken = null;
     this.gone = true;
     removeEventListener('mousedown', this.mouse);
     removeEventListener('mouseup', this.mouse);

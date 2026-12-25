@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { SIZE, CELL, HEIGHT, HOLE, SEA, LID, GRASS, HOUSE, SAND, SHIP, LOBBY, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
 import { Light, lampGroup, FIRE } from './lys.js';
+import { Motes } from './stov.js';
 import * as look from './flater.js';
 import { buildOutdoors } from './ute.js';
 import { DayAndNight } from './dogn.js';
@@ -29,7 +30,7 @@ const LOOKS = [
   null,
   { wall: '../room/wallpaper.webp', floor: '../room/carpet.webp', wallSize: [2.4, 2.7], floorSize: 1.2, trim: 0x8f7a42 },
   { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', wallSize: [2, 2], floorSize: 2 },
-  { wall: './bilder/betong-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4 },
+  { wall: './bilder/betong-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.5, floorBright: 1.4 },
   { wall: './bilder/metall-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.7 },
   { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [4, 4], floorSize: 2, dirt: 0.35, bright: 1.35 },
   { wall: './bilder/hus-utside.webp', floor: './bilder/gress.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, HEIGHT], floorSize: 2.6, dirt: 0.7, bright: 1.3 },
@@ -58,8 +59,8 @@ export function loadMaterials(renderer) {
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
       const outdoors = i === GRASS;
-      set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit, outdoors, paint: outdoors && 1 });
-      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, outdoors, lit: style.lit });
+      set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit, outdoors, paint: outdoors && 1, house: i === HOUSE });
+      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, bright: style.floorBright, outdoors, lit: style.lit });
       if (style.roof) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: outdoors ? 1.4 : 1, outdoors, paint: outdoors && 2 });
     }));
     for (const part of ['vegg', 'gulv']) set[`hav${part}`] = look.surface(await load(part === 'vegg' ? './bilder/stein-vegg.webp' : './bilder/sand.webp'), { dirt: 0.8, sea: true });
@@ -511,6 +512,8 @@ export async function buildWorld(bane, renderer) {
 
   const sun = new DayAndNight(outside);
 
+  const motes = new Motes(bane, group);
+
   let shown = 1; // søylen over utgangen kan slås av mens du har noe annet å gjøre først
   let safe = false;
   let dim = 0;
@@ -568,6 +571,7 @@ export async function buildWorld(bane, renderer) {
       if (!safe) arena?.update(delta);
       sun.update(safe ? 0 : delta); // lyset er pause for sola også
       if (head) watchers.update(delta, head, 1 - dim, sun.night);
+      if (head) motes.update(delta, head, sun.night, !safe && dim < 0.5 && power.level > 0.3);
       look.shared.uTime.value = time;
       for (const lock of locked.values()) {
         if (!lock.opening || lock.shut === 0) continue;
@@ -587,7 +591,7 @@ export async function buildWorld(bane, renderer) {
         const a = alarm.level * (1 - dim);
         const red = (0.5 - 0.5 * Math.cos(time * 5.2)) ** 2;
         const { uAmbient, uGain, uFog, uFogColour } = look.shared;
-        const white = 0.62 * (1 - 0.6 * red);
+        const white = 0.48 * (1 - 0.6 * red);
         uAmbient.value.r += a * (white + 0.5 * red);
         uAmbient.value.g += a * (white * 1.07 + 0.015 * red);
         uAmbient.value.b += a * (white * 1.12 + 0.02 * red);

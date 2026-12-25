@@ -37,8 +37,11 @@ export function loadSpace(renderer) {
       slot.value = texture;
     }));
   })().catch((error) => { loading = null; console.error(error); });
-  return loading;
+  return loading.then(() => { for (const { value } of Object.values(maps)) if (value) renderer.initTexture(value); }); // er de tatt ut igjen, legges de inn på nytt
 }
+
+// Gir skjermkortet plassen tilbake når filmen er over.
+export function restSpace() { for (const { value } of Object.values(maps)) value?.dispose(); }
 
 const GLOBE = /* glsl */`
   varying vec3 vN, vP, vV;

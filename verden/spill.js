@@ -12,6 +12,7 @@ import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
 import { Waking } from './vaakne.js';
 import { Sharpness } from './skarphet.js';
+import { Comfort } from './komfort.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -94,6 +95,7 @@ export class Game {
     this.water = new Water(this.scene);
 
     this.camera.add(this.veil, this.words, this.note);
+    this.comfort = new Comfort(this.camera);
     this.tag = new NameTag(this.scene);
     this.flying = false; // slås på ved datamaskinen bak speilet
     this.quest = null; // oppdraget følger med fra kart til kart
@@ -221,6 +223,8 @@ export class Game {
     if (!travelling || travelling.target.again) {
       this.opened.clear();
       this.quest = new Quest(this, Boolean(travelling));
+      const { resume } = this;
+      if (!travelling && resume) Object.assign(this.quest, { core: resume.core, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
     }
     this.bane = bane;
     this.sharp.reset();
@@ -229,14 +233,14 @@ export class Game {
     this.scene.add(world.group);
     // Lydsystemet må startes av et klikk, og det er nettopp det som har skjedd når vi kommer hit.
     this.context ??= new AudioContext();
-    this.context.resume();
+    if (!this.asleep || !travelling) this.context.resume();
     this.sound = new Soundscape(this.context, bane);
     this.humming = new Map(); // lyden fra portalene som er åpnet her
     for (const t of bane.things) if (this.opened.has(this.nameOf(t))) this.showOpen(t);
     this.endTrip();
     this.quest.enter(bane);
-    this.place(start);
-    this.setAsleep(false);
+    this.place(this.quest.chapter?.begins ?? start);
+    if (!travelling) this.setAsleep(false); // er brillene av mens du reiser, venter spillet til de er på igjen
     this.setLight(false);
     this.water.reset();
     this.running = true;
@@ -388,16 +392,44 @@ export class Game {
     return out;
   }
 
-  // Et lite rykk i kontrolleren når hånden får tak.
+  // Når hånden får tak, kjennes det i den kontrolleren, og du hører hva du tok i.
   buzz() {
+    const { hands } = this.arms;
     for (const source of this.renderer.xr.getSession()?.inputSources ?? []) {
-      const hand = this.arms.hands[source.handedness === 'left' ? 'L' : 'R'];
-      if (hand.fresh) source.gamepad?.hapticActuators?.[0]?.pulse?.(0.35, 25);
+      const hand = hands[source.handedness === 'left' ? 'L' : 'R'];
+      if (!hand.fresh) continue;
+      const force = hand.touch ? hand.force ?? 0.4 : 0.4;
+      source.gamepad?.hapticActuators?.[0]?.pulse?.(0.15 + 0.5 * force, 15 + 25 * force);
+    }
+    if (this.arms.leapt) { this.arms.leapt = false; this.shudder?.(0.45, 45); }
+  }
+
+  // Lyden av hendene. Kalles når hendene er på plass.
+  touches() {
+    const { hands: grips } = this.arms;
+    if (!this.sound || !this.inVR || !(grips.L.fresh || grips.R.fresh)) return;
+    const hands = this.hands();
+    for (const side of ['L', 'R']) {
+      const hand = grips[side];
+      if (hand.fresh && hand.touch && hands[side]) this.sound.touch(side, hands[side].position, hand.force, { wall: hand.wall, trunk: hand.trunk ?? hand.over, under: this.under });
     }
   }
 
   // De samme hendene ute i rommet, på enden av de lange armene. De stopper foran vegger og gulv.
+  // Mange spør i samme bilde, så svaret huskes til hendene eller kroppen har flyttet seg. Hver får sin egen kopi.
   hands() {
+    const { elements: e } = this.body.matrixWorld;
+    const { x, y, z } = this.head;
+    const w = (this.where ??= {});
+    if (w.held !== this.held || w.trip !== this.trip || w.bane !== this.bane || w.x !== x || w.y !== y || w.z !== z || w.a !== e[12] || w.b !== e[13] || w.c !== e[14] || w.d !== e[0] || w.e !== e[8]) {
+      Object.assign(w, { held: this.held, trip: this.trip, bane: this.bane, x, y, z, a: e[12], b: e[13], c: e[14], d: e[0], e: e[8], at: this.findHands() });
+    }
+    const out = {};
+    for (const side in w.at) { const h = w.at[side]; out[side] = { position: h.position.clone(), direction: h.direction.clone(), up: h.up?.clone() }; }
+    return out;
+  }
+
+  findHands() {
     const out = {};
     for (const [side, h] of Object.entries(this.held ?? {})) {
       const direction = h.direction.clone().transformDirection(this.body.matrixWorld);
@@ -442,6 +474,8 @@ export class Game {
     this.quest.update(delta);
     this.fadeNote(delta);
     if (!this.running) return;
+    this.touches();
+    this.comfort.update(delta, this.inVR && !this.trip && !this.light ? Math.min(1, this.dragged ?? 0) : 0);
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
     if (this.cold) this.warm();
@@ -469,6 +503,7 @@ export class Game {
     const before = renderer.getRenderTarget();
     renderer.xr.enabled = false;
     renderer.setRenderTarget(target);
+    this.rehearse?.();
     renderer.render(scene, this.camera);
     renderer.setRenderTarget(before);
     renderer.xr.enabled = enabled;
@@ -488,16 +523,24 @@ export class Game {
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
     pen.lineJoin = 'round';
-    pen.lineWidth = 14;
-    pen.strokeStyle = 'rgba(0, 12, 6, .85)';
-    pen.fillStyle = '#c9ffdc';
     const lines = text.split('\n');
+    // En mørk plate bak, så det går an å lese på lys bakgrunn også.
+    const wide = Math.min(1000, Math.max(...lines.map((l) => pen.measureText(l).width))) + 76;
+    const tall = lines.length * 76 + 30;
+    pen.fillStyle = 'rgba(7, 8, 8, .62)';
+    pen.beginPath();
+    pen.roundRect(512 - wide / 2, 128 - tall / 2, wide, tall, 26);
+    pen.fill();
+    pen.lineWidth = 8;
+    pen.strokeStyle = 'rgba(0, 0, 0, .7)';
+    pen.fillStyle = '#ece6d4';
     lines.forEach((line, i) => {
       const y = 128 + (i - (lines.length - 1) / 2) * 76;
       pen.strokeText(line, 512, y, 1000);
       pen.fillText(line, 512, y, 1000);
     });
     this.note.material.map.needsUpdate = true;
+    if (!this.note.visible) { this.note.material.opacity = 0; this.gaze = null; }
     this.noteLeft = seconds;
     this.note.visible = true;
   }
@@ -505,7 +548,14 @@ export class Game {
   fadeNote(delta) {
     if (!this.note.visible) return;
     this.noteLeft -= delta;
-    this.note.material.opacity = THREE.MathUtils.clamp(this.noteLeft * 2, 0, 1);
+    this.note.material.opacity = Math.min(this.note.material.opacity + delta * 6, THREE.MathUtils.clamp(this.noteLeft * 2, 0, 1));
+    // I brillene følger den blikket litt etter, i stedet for å sitte klistret til øynene.
+    const now = this.camera.quaternion;
+    this.gaze ??= now.clone();
+    if (this.inVR) this.gaze.slerp(now, 1 - Math.exp(-7 * delta));
+    else this.gaze.copy(now);
+    this.note.quaternion.copy(now).invert().multiply(this.gaze);
+    this.note.position.set(0, -0.28, -1.5).applyQuaternion(this.note.quaternion);
     this.note.visible = this.noteLeft > 0;
   }
 
@@ -558,6 +608,9 @@ export class Game {
       if (t.type !== 'portal' || !this.isShut(t) || (colour && t.colour !== colour)) continue;
       this.opened.add(this.nameOf(t));
       this.showOpen(t);
+      // Du hører hvor porten er.
+      const { sound } = this;
+      if (t.to) setTimeout(() => sound.from('port', [(t.x + 0.5) * CELL, (this.bane.groundAt?.((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) ?? 0) + 1.4, (t.y + 0.5) * CELL], { level: 1.7, rate: 0.8, reach: 9 }), 700);
     }
   }
 
@@ -842,6 +895,7 @@ export class Game {
 
     const before = this.rushing;
     this.held = this.readHands();
+    this.dragged = 0; // hvor fort du flyttes av noe annet enn dine egne armer
     if (still || flying) this.arms.letGo();
     else if (this.inVR) {
       const palms = {};
@@ -866,6 +920,7 @@ export class Game {
     if (flying && !still) this.hover(delta, fixed);
     else if (!still) this.settle(delta, fixed, swimming);
     this.falls(before, still || flying || swimming);
+    if (!still) this.dragged = Math.max(flying ? 0.8 : 0.65, 0) * Math.min(1, move.length()) + Math.min(1, this.rushing / 6);
     this.body.position.y = this.low;
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);

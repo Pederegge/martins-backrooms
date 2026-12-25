@@ -38,8 +38,9 @@ export class Crowd {
     this.pace = { ...CALM };
     this.active.length = 0;
     this.pause = 0;
-    for (const s of this.shocks) s.dispose();
-    this.shocks.length = 0;
+    // Bølgen lages før kampen, så det ikke hakker første gang noen slår i bakken.
+    if (!this.shocks.length) this.shocks.push(new Shock(this.scene));
+    for (const s of this.shocks) s.mesh.visible = false;
   }
 
   release(monsters) {
@@ -87,6 +88,7 @@ export class Crowd {
       if (pace.steady > 0 && attack.locked && attack.how.heavy && !attack.spent && !m.frozen && hunter.stun > 0) {
         hunter.stun = 0;
         [hunter.x, hunter.z] = attack.stood;
+        m.slip?.set(0, 0, 0);
       }
       attack.stood = [hunter.x, hunter.z];
     }

@@ -84,10 +84,10 @@ export const FINISH = /* glsl */`
   }`;
 
 // Vegger, gulv og tak.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit } },
-    defines: { ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), PAINT: paint || 0 },
+    defines: { ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       ${LIT_VERTEX}
       varying vec2 vUv; varying vec3 vLight, vWorld;
@@ -108,8 +108,10 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       uniform sampler2D uMap, uNoise;
       uniform vec3 uTrim;
       uniform float uDirt, uBright, uLit;
-      #if PAINT > 0
+      #if PAINT > 0 || defined(OUTDOORS) || defined(HOUSE)
         uniform float uDay;
+      #endif
+      #if PAINT > 0
         varying vec3 vPaint;
         uniform vec4 uHouses[8]; // midten og halve bredden
       #endif
@@ -136,6 +138,13 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           float beat = fract((vWorld.x + vWorld.z * 0.7 + vWorld.y * 0.5) * 0.09 - uTime * 0.16);
           vec3 strip = c * uLit * vivid * (0.4 + 1.5 * pow(beat, 6.0));
         #endif
+        #if defined(OUTDOORS) && PAINT == 0 // nær deg legges bakken på en gang til, i mindre målestokk og vridd, så den ikke er uskarp
+          float close = smoothstep(9.0, 1.0, distance(vWorld, cameraPosition));
+          if (close > 0.0) {
+            vec3 fine = texture2D(uMap, mat2(0.8, 0.6, -0.6, 0.8) * vUv * 3.7).rgb;
+            c *= mix(1.0, clamp(dot(fine, vec3(0.33)) * 7.0, 0.45, 1.8), 0.75 * close);
+          }
+        #endif
         #ifdef TRIM
           float board = 1.0 - smoothstep(0.094, 0.1, vWorld.y);
           c = mix(c, uTrim * (0.8 + 0.4 * smoothstep(0.06, 0.09, vWorld.y)), board);
@@ -143,7 +152,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #endif
         #if PAINT > 0 // malingen flasser av når det blir natt
           #if PAINT == 1
-            if (uDay > 0.01) c = mix(c, dot(c, vec3(0.33)) * paint(), 0.88 * uDay);
+            c = mix(c, dot(c, vec3(0.33)) * paint(), 0.18 + 0.7 * uDay); // om natta er det bare så vidt noe igjen av fargen
           #else
             c = mix(c, dot(c, vec3(0.33)) * vPaint, 0.85 * uDay);
           #endif
@@ -158,12 +167,42 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           float net = texture2D(uNoise, w + uTime * vec2(0.013, 0.009)).r - texture2D(uNoise, w.yx * 1.3 - uTime * vec2(0.011, 0.015)).g;
           c *= 1.0 + 1.7 * pow(max(1.0 - abs(net) * 6.0, 0.0), 2.0) * smoothstep(-9.0, -1.0, vWorld.y) * step(vWorld.y, 0.0);
         #endif
+        #if PAINT == 1
+          // Rutene i vinduene er det mørke i bildet. De speiler himmelen om dagen, og noen få lyser om natta.
+          vec2 frame = abs(fract(vUv) - 0.5);
+          float pane = smoothstep(0.03, 0.012, dot(texture2D(uMap, vUv).rgb, vec3(0.33))) * step(frame.x, 0.27) * step(frame.y, 0.3);
+        #endif
+        #ifdef HOUSE
+          // Inne i husene: et vindu på hver vegg, og en list langs gulvet.
+          vec3 across = cross(dFdx(vWorld), dFdy(vWorld));
+          float upright = step(abs(normalize(across + vec3(1e-9)).y), 0.5);
+          vec2 at = vec2(abs(fract(vUv.x) - 0.5) * 2.0, abs(vUv.y * 2.0 - 1.46));
+          float wood = step(at.x, 0.45) * step(at.y, 0.55) * upright;
+          float glass = step(at.x, 0.4) * step(at.y, 0.5) * step(0.022, at.x) * step(0.022, at.y) * upright;
+          c = mix(c, c * vec3(0.55, 0.5, 0.45), step(vUv.y * 2.0, 0.13) * upright);
+          c = mix(c, vec3(0.16, 0.13, 0.1) * (0.7 + 0.6 * dirt), wood);
+        #endif
         c *= vLight;
+        #if PAINT == 1
+          float who = fract(sin(dot(floor(vUv), vec2(12.9, 78.2))) * 437.5);
+          c += pane * uDay * vec3(0.06, 0.08, 0.105) * (0.35 + 0.65 * smoothstep(-0.1, 0.6, normalize(vWorld - cameraPosition).y + fract(vUv.y) * 0.3));
+          c += pane * (1.0 - uDay) * step(0.86, who) * vec3(0.42, 0.24, 0.075) * (0.5 + 0.5 * smoothstep(0.75, 0.3, fract(vUv.y)));
+        #endif
+        #ifdef HOUSE
+          c = mix(c, mix(vec3(0.006, 0.016, 0.018), vec3(0.16, 0.2, 0.22), uDay) * (0.6 + 0.4 * smoothstep(0.9, 2.0, vUv.y * 2.0)), glass);
+        #endif
         #ifdef LIT
           c += strip;
         #endif
         float f = fogAmount(distance(vWorld, cameraPosition));
-        c = mix(c, uFogColour * (0.02 + vLight * 0.55), f);
+        vec3 haze = uFogColour * (0.02 + vLight * 0.55);
+        #ifdef OUTDOORS
+          haze = mix(haze, vec3(0.075, 0.1, 0.092), uDay); // om dagen blekner det som er langt borte mot himmelen
+        #endif
+        #if PAINT == 1
+          f *= 1.0 - 0.45 * uDay; // fargen på husene er et spor, og skal synes på avstand om dagen
+        #endif
+        c = mix(c, haze, f);
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -231,8 +270,15 @@ export function water() {
           float shine = pow(clamp(0.5 + wave.x * 1.6 + wave.y, 0.0, 1.0), 3.0);
           vec3 c = mix(uFogColour * 0.35, vec3(0.45, 0.8, 0.82), shine * 0.55) * (0.06 + vLight);
           float soft = clamp(0.5 + wave.x * 0.5 + wave.y * 0.4, 0.0, 1.0); soft *= soft;
-          if (uMoon > 0.0) c = (1.0 - 0.8 * fogAmount(d)) * vec3(0.25, 0.5, 0.6) * (0.01 + 0.07 * soft + 0.5 * pow(max(dot(toPoint / d, MOON), 0.0), 26.0) * (0.25 + soft));
-          gl_FragColor = vec4(finish(c), mix(0.92, 0.35, smoothstep(0.35, 0.85, up)));
+          float rim = 1.0;
+          if (uMoon > 0.0) {
+            c = (1.0 - 0.8 * fogAmount(d)) * vec3(0.25, 0.5, 0.6) * (0.01 + 0.07 * soft + 0.5 * pow(max(dot(toPoint / d, MOON), 0.0), 26.0) * (0.25 + soft));
+            // Fra dypet blir flaten borte i mørket, og den slutter ikke i en skarp kant.
+            c = mix(c, vec3(0.006, 0.035, 0.05) * 0.18, smoothstep(9.0, 26.0, d));
+            vec2 off = abs(vWorld.xz - 32.0);
+            rim = smoothstep(31.0, 20.0, max(off.x, off.y));
+          }
+          gl_FragColor = vec4(finish(c * rim), mix(0.92, 0.35, smoothstep(0.35, 0.85, up)) * rim);
           #include <colorspace_fragment>
           return;
         }
@@ -446,21 +492,36 @@ export function field(colour = [0.2, 1, 0.45], strength = 1) {
   });
 }
 
+// Runder av en form der hver trekant har sine egne hjørner, så den blir en slitt stein og ikke en slipt diamant.
+export function soften(g) {
+  g.computeVertexNormals();
+  const { position, normal } = g.attributes;
+  const at = new Map();
+  const key = (i) => `${Math.round(position.getX(i) * 500)},${Math.round(position.getY(i) * 500)},${Math.round(position.getZ(i) * 500)}`;
+  for (let i = 0; i < position.count; i++) {
+    const n = at.get(key(i)) ?? new THREE.Vector3();
+    at.set(key(i), n.add(new THREE.Vector3().fromBufferAttribute(normal, i)));
+  }
+  for (let i = 0; i < position.count; i++) { const n = at.get(key(i)).clone().normalize(); normal.setXYZ(i, n.x, n.y, n.z); }
+  return g;
+}
+
 // Løse ting: bordet, nøkkelen, poden. light er lyset der tingen står, glow er hvor mye den lyser selv.
 export function prop(colour, { glow = 0, light = [0.25, 0.3, 0.28], shine = 0.5, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uColour: { value: new THREE.Color(colour) }, uGlow: { value: glow }, uLight: { value: new THREE.Vector3(...light) }, uShine: { value: shine } },
     vertexShader: /* glsl */`
-      varying vec3 vNormal2, vWorld;
+      varying vec3 vNormal2, vWorld, vAt, vOwn;
       void main() {
+        vAt = position; vOwn = normal;
         vNormal2 = mat3(modelMatrix) * normal;
         vec4 w = modelMatrix * vec4(position, 1.0);
         vWorld = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */`
-      uniform vec3 uColour, uLight; uniform float uGlow, uShine;
-      varying vec3 vNormal2, vWorld;
+      uniform sampler2D uNoise; uniform vec3 uColour, uLight; uniform float uGlow, uShine;
+      varying vec3 vNormal2, vWorld, vAt, vOwn;
       ${FINISH}
       void main() {
         vec3 n = normalize(vNormal2);
@@ -469,7 +530,13 @@ export function prop(colour, { glow = 0, light = [0.25, 0.3, 0.28], shine = 0.5,
         float top = 0.45 + 0.55 * n.y * 0.5 + 0.275;
         float rim = pow(1.0 - max(dot(n, view), 0.0), 3.0);
         float spark = pow(max(dot(reflect(-view, n), normalize(vec3(0.2, 1.0, 0.1))), 0.0), 24.0);
-        vec3 c = uColour * uLight * top + uLight * (0.35 * rim + spark) * uShine;
+        // Slitt og ujevnt, så det ikke ser ut som ny plast. Det som lyser, er rent.
+        vec3 side = abs(vOwn);
+        vec2 flat_ = side.y > 0.6 ? vAt.xz : side.x > side.z ? vAt.zy : vAt.xy;
+        float grit = texture2D(uNoise, flat_ * 0.55).r * 0.6 + texture2D(uNoise, flat_ * 2.3).g * 0.4;
+        float worn = uGlow > 0.0 ? 1.0 : 0.45 + 1.1 * smoothstep(0.25, 0.75, grit);
+        spark *= uGlow > 0.0 ? 1.0 : grit;
+        vec3 c = uColour * worn * uLight * top + uLight * (0.35 * rim + spark) * uShine;
         float pulse = 0.82 + 0.18 * sin(uTime * 2.2);
         c += uColour * uGlow * pulse * (0.45 + 0.9 * rim);
         c = mix(c, uFogColour * uLight * 0.6, fogAmount(distance(vWorld, cameraPosition)) * (uGlow > 0.0 ? 0.5 : 1.0));
@@ -489,7 +556,7 @@ export function sky() {
       varying vec3 vWay;
       void main() {
         vWay = position;
-        gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position * 60.0, 1.0);
+        gl_Position = (projectionMatrix * viewMatrix * vec4(cameraPosition + position * 60.0, 1.0)).xyww; // bak alt annet
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise;
@@ -671,7 +738,9 @@ export function tufts() {
       ${BILLBOARD}
       void main() {
         vUv = uv; vSeed = place.w; vTint = tint;
-        vec3 at = facing(place.xyz + vec3(0.0, size.y * 0.5, 0.0), position.xy * size, true);
+        vDist = distance(place.xyz, cameraPosition);
+        vec2 grown = size * vec2(1.0, smoothstep(24.0, 17.0, vDist)); // vokser fram når du nærmer deg
+        vec3 at = facing(place.xyz + vec3(0.0, grown.y * 0.5, 0.0), position.xy * grown, true);
         at.xz += 0.09 * uv.y * uv.y * vec2(sin(uTime * 1.1 + place.x), cos(uTime * 0.9 + place.z));
         gl_Position = vDist < 24.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
@@ -680,14 +749,27 @@ export function tufts() {
       varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
       ${FINISH}
       void main() {
-        float x = vUv.x * 7.0 + vSeed * 9.0;
-        float id = floor(x);
-        float tall = 0.45 + 0.55 * fract(sin(id * 91.7 + vSeed * 50.0) * 437.5);
-        float bend = (fract(id * 0.37 + vSeed) - 0.5) * 0.7 * vUv.y;
-        float blade = abs(fract(x) - 0.5 - bend * 0.5);
-        if (blade > 0.42 * (1.0 - vUv.y / tall)) discard;
+        // To lag med smale strå som bøyer seg hver sin vei. Det bakerste er mørkere, så tusten får dybde.
+        float id = 0.0, edge = 1.0, back = 0.0;
+        for (int k = 0; k < 2; k++) {
+          float layer = float(k);
+          float lean = fract(vSeed * 7.3 + layer * 0.43) - 0.5;
+          float x = (vUv.x + lean * 0.3 * vUv.y * vUv.y) * (11.0 + 3.0 * layer) + vSeed * 9.0 + layer * 31.0;
+          float cell = floor(x);
+          float r = fract(sin(cell * 91.7 + vSeed * 50.0) * 437.5);
+          float side = 1.0 - pow(abs(vUv.x * 2.0 - 1.0), 2.0); // lavere ut mot sidene, så kortet ikke får en rett kant
+          float tall = (0.35 + 0.65 * r) * (0.25 + 0.75 * side);
+          float up = vUv.y / tall;
+          float bend = (fract(r * 17.3) - 0.5) * 0.55 * up * up;
+          float across = abs(fract(x) - 0.5 - bend);
+          // Lenger unna er stråene litt bredere, ellers blinker de når du rører på hodet.
+          float wide = (0.2 + 0.012 * vDist) * (1.0 - up * up);
+          if (up < 1.0 && across < wide) { id = r; edge = across / wide; back = layer; break; }
+        }
+        if (edge >= 1.0) discard;
         vec3 light = vTint.rgb * uDaylight;
-        vec3 c = mix(vec3(0.05, 0.09, 0.03), vec3(0.2, 0.28, 0.1), vUv.y) * (0.7 + 0.6 * fract(id * 0.71)) * light * mix(3.0, 1.5, uDay);
+        vec3 tip = mix(vec3(0.17, 0.27, 0.08), vec3(0.33, 0.31, 0.13), smoothstep(0.55, 1.0, id)); // noen strå er tørre
+        vec3 c = mix(vec3(0.025, 0.05, 0.015), tip, pow(max(vUv.y, 0.0), 0.8)) * (0.75 + 0.5 * fract(id * 7.1)) * (1.0 - 0.4 * back) * (1.12 - 0.3 * edge) * light * mix(3.0, 1.5, uDay);
         c = mix(c, uFogColour * light * 0.6, fogAmount(vDist));
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>

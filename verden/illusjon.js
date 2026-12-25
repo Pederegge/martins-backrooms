@@ -218,7 +218,7 @@ export class Illusion {
     this.group.add(this.halo);
     this.hall = new THREE.Mesh(new THREE.SphereGeometry(48, 40, 24), hangar(this.uBreak));
     this.hall.position.set(middle, 0, middle);
-    this.hall.renderOrder = -11;
+    this.hall.renderOrder = 9; // rett før himmelen, som dekker den til illusjonen er borte
     this.stones = rubble(Array.from({ length: BLOCKS }, (_, i) => {
       const [x, z] = walls[Math.floor(roll(i + 0.2) * walls.length)];
       const out = 1 + 0.32 * roll(i + 0.6) ** 2 - 0.035;

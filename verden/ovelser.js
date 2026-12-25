@@ -146,7 +146,6 @@ export class Lessons {
     if (answer < 0 && (this.waited > ANSWER || Math.hypot(game.head.x - board.position.x, game.head.z - board.position.z) > 2.6)) answer = PLAY;
     if (answer < 0) return;
     game.sound.once('knapp');
-    game.shudder?.(0.4, 60);
     this.answer = answer;
     this.close();
     if (answer === LEARN) this.group.visible = true;
