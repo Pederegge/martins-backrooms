@@ -9,6 +9,7 @@ import { Lessons } from './ovelser.js';
 import { Puddle } from './pytt.js';
 import { HIGH, Ufo } from './ufo.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
+import { apeFile } from '../monstre/valgt.js';
 import { aim } from '../monstre/kropp.js';
 
 const SEEN = 'chimps.intro-2'; // introen kan hoppes over når den er sett én gang. Får den nye scener, skal alle se dem
@@ -110,7 +111,7 @@ export class Intro extends Film {
   double() {
     const { light } = this.game.me ? this.game.me.figure : {};
     if (!light) return;
-    loadFigure('./figurer/spiller.glb').then((file) => {
+    loadFigure(apeFile()).then((file) => {
       if (this.over) return;
       this.ape = new Figure(file, light, { own: true });
       for (const m of this.ape.meshes) {

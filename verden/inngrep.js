@@ -6,6 +6,7 @@ import { GLOWING, shader } from './kosmos.js';
 import { Experiment, VISIT, WORK, dark, loadExperiment } from './forsok.js';
 import { theatre } from './operasjonslys.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
+import { apeFile } from '../monstre/valgt.js';
 import { aim } from '../monstre/kropp.js';
 
 // Først ligger du flatt og ser rett opp i lampene. Så lukker du øynene, og når du åpner dem, er du reist halvt opp.
@@ -125,7 +126,7 @@ export class Operation {
     this.pull = { L: 0, R: 0 };
     this.was = {};
     this.rest = {};
-    loadFigure('./figurer/spiller.glb').then((file) => { if (!this.over) { this.file = file; this.lie(file); } }).catch(console.error);
+    loadFigure(apeFile()).then((file) => { if (!this.over) { this.file = file; this.lie(file); } }).catch(console.error);
     // Lampene, røyken og støvet.
     theatre(add, u, black);
     loadExperiment().catch(() => {});

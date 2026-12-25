@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { loadFigure } from './figur.js';
+import { apeFile } from './valgt.js';
 
 const HIP = 0.09; // så høyt over gulvet hoften er når apen sitter
 
 // Gir form og bilde. Hoften er i origo, lårene peker mot -z, og alt er size ganger så stort som på kroppen.
 export async function thighs(size) {
-  const file = await loadFigure(new URL('./figurer/spiller.glb', import.meta.url).href);
+  const file = await loadFigure(apeFile());
   file.scene.updateMatrixWorld(true);
   const parts = [];
   let map = null;

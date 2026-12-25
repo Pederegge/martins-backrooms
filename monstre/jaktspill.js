@@ -6,6 +6,7 @@ import { CELL, HEIGHT, cellIndex } from '../verden/bane.js';
 import { EYES, Game } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
 import { loadFigure, looseHead } from './figur.js';
+import { apeFile } from './valgt.js';
 import { Drops, SURFACE } from '../verden/vann.js';
 import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
@@ -29,7 +30,6 @@ const GIANT = './figurer/romvesen.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
 const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], bossjakt: ['vanlig', 'stor'], gjemsel: ['vanlig', 'kryper', 'hornet'], andre: ['vanlig', 'liten', 'sag'] };
-const PLAYER = './figurer/spiller.glb';
 const MOVES = ['./figurer/angrep.glb', './figurer/angrep-sag.glb']; // angrepene, for de vanlige og for den med saga
 const EEL = { hav: './figurer/dypaal.glb', basseng: './figurer/aal.glb' };
 const BEAR = './figurer/bamse.glb';
@@ -169,7 +169,7 @@ export class HuntGame extends Game {
     const eel = Eel.kindFor(bane);
     const { travelling } = this;
     const bears = Bears.livesOn(bane);
-    const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([PLAYER, ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL[eel], bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
+    const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([apeFile(), ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL[eel], bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
     const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
     this.moves = fighting ? await Promise.all(MOVES.map(loadFigure)) : null;
     if (this.travelling !== travelling) throw new Error('It took too long.'); // du er alt sendt tilbake
@@ -228,7 +228,7 @@ export class HuntGame extends Game {
   }
 
   // Henter det som trengs for å komme i gang på et kart, mens man fortsatt er i menyen.
-  static prepare(key) { return Promise.all([PLAYER, ...CAST[key].map((k) => FIGURES[k])].map(loadFigure)); }
+  static prepare(key) { return Promise.all([apeFile(), ...CAST[key].map((k) => FIGURES[k])].map(loadFigure)); }
 
   // Henter ett slag til mens man spiller. Svarer med noe som lærer monstrene det, når det passer at bildet stopper et øyeblikk.
   async recruit(kind) {
@@ -237,6 +237,25 @@ export class HuntGame extends Game {
       for (const m of this.monsters) m.learn(kind, file);
       this.monsters[0]?.figures[kind].root.traverse((o) => { if (o.material?.map) this.renderer.initTexture(o.material.map); });
     };
+  }
+
+  // Bytter kroppen din med den apen som er valgt nå. Svarer sant når den er på plass.
+  async changeApe() {
+    const { bane } = this;
+    const path = apeFile();
+    const file = await loadFigure(path);
+    if (path !== apeFile() || this.bane !== bane || !this.me) return false; // du valgte noe annet imens
+    const old = this.me;
+    const me = new PlayerBody(file, old.figure.light);
+    me.legs = old.legs;
+    Object.assign(me, { turn: old.turn, last: old.last, speed: old.speed });
+    me.root.visible = old.root.visible;
+    this.me = me;
+    this.scene.add(me.root);
+    old.dispose();
+    // Bildene til den forrige tar plass på skjermkortet. De lastes opp igjen hvis du velger den på nytt.
+    for (const { geometry, material } of old.figure.meshes) { geometry.dispose(); material.map?.dispose(); }
+    return true;
   }
 
   // Kroppen har et eget utseende når du er usynlig. Det gjøres klart på forhånd, så det ikke hakker når du bruker evnen.
