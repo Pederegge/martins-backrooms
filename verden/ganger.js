@@ -123,7 +123,8 @@ function drape() {
 }
 
 export class Curtains {
-  constructor(bane, group, light = [0.34, 0.3, 0.22]) {
+  constructor(bane, group, light = [0.34, 0.3, 0.22], slit = 0) { // slit er hvor stor sprekk det er mellom dem
+    this.slit = slit;
     this.materials = ['#6d2a22', '#4b5038', '#5b4a2c'].map((c) => look.prop(c, { light, shine: 0.12, side: THREE.DoubleSide }));
     const rod = look.prop('#6b6d6a', { light, shine: 1 });
     this.materials.push(rod);
@@ -135,7 +136,7 @@ export class Curtains {
       const halves = [-1, 1].map((m) => {
         const mesh = new THREE.Mesh(drape(), this.materials[i % 3]);
         mesh.position.x = m * (CELL / 2 - 0.02);
-        mesh.scale.x = -m * (CELL / 2 - 0.03);
+        mesh.scale.x = -m * (CELL / 2 - 0.03) * (1 - slit);
         holder.add(mesh);
         return mesh;
       });
@@ -151,14 +152,19 @@ export class Curtains {
     for (const c of this.list) {
       const { x, z } = c.holder.position;
       c.holder.visible = Math.hypot(who[0].x - x, who[0].z - z) < 24;
-      const near = who.some((w) => Math.hypot(w.x - x, w.z - z) < 0.75);
+      const near = c.torn || who.some((w) => Math.hypot(w.x - x, w.z - z) < 0.75);
       const before = c.open;
       c.open += ((near ? 1 : 0) - c.open) * Math.min(1, delta * (near ? 8 : 4));
       if (before < 0.1 && c.open >= 0.1) sound?.from('armslag', [x, 1.2, z], { level: 0.5, reach: 2 });
       if (Math.abs(before - c.open) < 0.0005 && !c.shiver) continue;
-      const wide = (CELL / 2 - 0.03) * (1 - 0.72 * c.open - (c.shiver ?? 0));
+      const wide = (CELL / 2 - 0.03) * (1 - Math.max(this.slit, 0.72 * c.open) - (c.shiver ?? 0));
       c.halves.forEach((mesh, i) => { mesh.scale.x = (i ? -1 : 1) * wide; });
     }
+  }
+
+  // Hvor mye lys det faller på dem, der 1 er vanlig.
+  shade(much) {
+    for (const m of this.materials) (m.userData.light ??= m.uniforms.uLight.value.clone(), m.uniforms.uLight.value.copy(m.userData.light).multiplyScalar(much));
   }
 
   // Forhenget rundt ruta dette stedet er i, eller ingenting.

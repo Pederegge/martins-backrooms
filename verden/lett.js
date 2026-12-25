@@ -81,3 +81,18 @@ export const BOSSES = {
     { kind: 'kjempeboss', name: 'The giant', danger: 0.5, helpers: ['liten', 'kryper'], pace: { pause: 0.35, windup: 0.8, steady: 1, together: 2 } },
   ],
 };
+
+// Gjemsel. For hver natt: sekundene du har til å gjemme deg, sekundene det varer, monsteret, hvor fort det går og jager, hvor langt det ser i mørket,
+// hvor lenge det orker å jage og snuser på hvert sted, sekundene du kan bli på ett sted før det lukter deg, hvor gjerne det leter akkurat der du er,
+// og hvor mange andre steder det høyst snuser på før det er din tur.
+export const NIGHTS = {
+  lives: 3,
+  nights: [
+    { head: 25, time: 60, kind: 'vanlig', walk: 0.9, chase: 1.35, sight: 5, stamina: 5, sniff: 3, patience: 40, nose: 1, every: 2 },
+    { head: 20, time: 75, kind: 'vanlig', walk: 1, chase: 1.5, sight: 6, stamina: 6, sniff: 3.5, patience: 36, nose: 1.8, every: 1, every: 2 },
+    { head: 18, time: 90, kind: 'kryper', walk: 1.1, chase: 1.6, sight: 6.5, stamina: 6, sniff: 4, patience: 33, nose: 1.6, every: 2 },
+    { head: 15, time: 100, kind: 'hornet', walk: 1.15, chase: 1.7, sight: 7, stamina: 7, sniff: 4.5, patience: 30, nose: 1.8, every: 1 },
+    { head: 13, time: 110, kind: 'kryper', walk: 1.25, chase: 1.8, sight: 7.5, stamina: 8, sniff: 5, patience: 27, nose: 2, every: 1 },
+  ],
+  more: { time: 10, most: 150 }, // og så mye lengre blir hver natt etter det
+};
