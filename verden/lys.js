@@ -76,8 +76,16 @@ export class Light {
     return list;
   }
 
-  // Når sola fram hit? Husene kaster skygge. Svaret er 0 eller 1.
+  // Hvor mye av sola når fram hit, fra 0 til 1. Himmelen er overskyet, så skyggene fra husene er myke i kanten.
   open(x, y, z) {
+    if (!this.houses.length) return 1;
+    let sum = 0;
+    for (const [dx, dz] of [[-0.45, -0.2], [0.45, 0.2], [-0.2, 0.45], [0.2, -0.45]]) sum += this.reaches(x + dx, y, z + dz);
+    return sum / 4;
+  }
+
+  // Går strålen mot sola fri av husene?
+  reaches(x, y, z) {
     for (const h of this.houses) {
       // Hvor strålen mot sola går inn i og ut av huset.
       let near = 0.05;

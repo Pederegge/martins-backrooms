@@ -15,10 +15,14 @@ export const shared = {
   uFogColour: { value: new THREE.Color() },
   uNoise: { value: null },
   uLamps: { value: null },
+  uGleam: { value: null }, // lampene igjen, men utvisket, til gulv som er litt blanke
+  uPools: { value: null }, // hvor det er vann, ei rute i hvert punkt
   // Dag og natt ute, se dogn.js: hvor lyst det er, hvor langt ned sola har gått, og hva det bakte lyset ute ganges med.
   uDay: { value: 0 },
   uLow: { value: 1 },
   uDaylight: { value: new THREE.Vector3(1, 1, 1) },
+  uShade: { value: new THREE.Vector3(1, 1, 1) }, // fargen det mørke i bildet får på denne banen
+  uGrade: { value: new THREE.Vector3(1, 1, 1) }, // og det lyse
   uFine: { value: 1 }, // 0 slår av relieffet når brillene ikke rekker det, se skarphet.js
   uMoon: { value: 0 }, // 1 der månen skinner på vannet
   uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
@@ -73,33 +77,55 @@ const LIT_VERTEX = /* glsl */`
     return (l * uGain + uAmbient) * lightF.y;
   }`;
 
+// Omtrent som film (ACES): litt mørkere skygger, mer trykk i midten, og sterkt lys som går mot hvitt i stedet for å flate ut.
+// Kurven er mykere nederst enn på film, for spillet er mørkt, og man må se hvor man går.
+export const FILM = /* glsl */`
+  vec3 film(vec3 c) {
+    c = max(c, 0.0);
+    c += 0.12 * max(max(c.r, max(c.g, c.b)) - 1.0, 0.0);
+    return c * (1.92 * c + 0.89) / (c * (1.907 * c + 1.012) + 1.0);
+  }`;
+
 export const FINISH = /* glsl */`
+  ${FILM}
   uniform float uFog, uTime;
-  uniform vec3 uFogColour;
+  uniform vec3 uFogColour, uShade, uGrade;
   float fogAmount(float d) { return 1.0 - exp(-pow(d * uFog, 1.35)); }
   vec3 finish(vec3 c) {
-    c = c / (1.0 + 0.3 * c);
+    c = film(c);
+    c *= mix(uShade, uGrade, smoothstep(0.0, 0.3, dot(c, vec3(0.33))));
     // Litt korn, så mørke flater ikke får synlige striper.
     float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     return max(c + (grain - 0.5) * c * 0.02 + (grain - 0.5) / 2000.0, 0.0);
   }`;
 
+// Skyggene fra skyene, som driver over gresset om dagen.
+const CLOUDS = /* glsl */`
+  #define CLOUDS(at) ((at) * 0.011 + uTime * vec2(0.0035, 0.002))
+  float cloudShade(float puff) { return 0.7 + 0.5 * smoothstep(0.36, 0.62, puff); }`;
+
 // Vegger, gulv og tak.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, ...rest } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine } },
-    defines: { ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
+    uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss } },
+    defines: { ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       ${LIT_VERTEX}
       varying vec2 vUv; varying vec3 vLight, vWorld;
       #if PAINT > 0
         varying vec3 vPaint;
       #endif
+      #ifdef INSIDE
+        uniform sampler2D uPools; varying float vPool;
+      #endif
       void main() {
         vUv = uv;
         vLight = bakedLight();
         vec4 w = modelMatrix * vec4(position, 1.0);
         vWorld = w.xyz;
+        #ifdef INSIDE
+          vPool = textureLod(uPools, w.xz / ${WORLD.toFixed(1)}, 0.0).r;
+        #endif
         #if PAINT == 2
           vPaint = vec3(4.2, 0.9, 0.5);
         #endif
@@ -114,6 +140,8 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         uniform float uFine;
         float height(vec2 at, float blur) { return dot(textureLod(uMap, at, blur).rgb, vec3(0.33)); }
       #endif
+      ${CLOUDS}
+      #define SUNWARD vec3(0.732, 0.2, -0.651)
       #if PAINT > 0 || defined(OUTDOORS) || defined(HOUSE)
         uniform float uDay;
       #endif
@@ -122,6 +150,12 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         uniform vec4 uHouses[8]; // midten og halve bredden
       #endif
       varying vec2 vUv; varying vec3 vLight, vWorld;
+      #ifdef INSIDE
+        varying float vPool;
+      #endif
+      #ifdef GLOSS
+        uniform sampler2D uGleam; uniform vec4 uLevels; uniform float uGloss;
+      #endif
       ${FINISH}
       #if PAINT == 1
         // Fargen til huset veggen hører til. Vi ser litt innenfor veggen, for noen hus står helt inntil hverandre.
@@ -218,9 +252,39 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             wet = vLight * uShine * near * smooth_ * (0.55 * pow(max(dot(n, normalize(eye + vec3(0.0, 1.0, 0.0))), 0.0), 28.0) + 0.2 * rim * rim * rim);
           }
         #endif
+        #ifdef INSIDE
+          // Lyset som brytes i vannet, danser på bunnen og på veggene rundt.
+          float ripple = vPool * (vWorld.y < -0.05 ? smoothstep(-4.0, -1.0, vWorld.y) : 0.5 * smoothstep(2.6, 0.2, vWorld.y) * step(0.02, vWorld.y));
+          if (ripple > 0.01) {
+            vec2 w = vWorld.xz * 0.21 + vWorld.y * vec2(0.17, 0.12);
+            float net = texture2D(uNoise, w + uTime * vec2(0.017, 0.012)).r - texture2D(uNoise, w.yx * 1.3 - uTime * vec2(0.014, 0.019)).g;
+            c *= 1.0 + 2.2 * ripple * pow(max(1.0 - abs(net) * 6.0, 0.0), 2.0);
+          }
+        #endif
+        #ifdef GLOSS
+          float damp = smoothstep(0.02, 0.4, vPool) * smoothstep(0.3, 0.55, stain.b + 0.4 * vPool) * step(-0.05, vWorld.y); // vått rundt bassengene
+          c *= 1.0 - 0.38 * damp;
+        #endif
+        #if defined(OUTDOORS) && PAINT == 0
+          c *= mix(1.0, cloudShade(texture2D(uNoise, CLOUDS(vWorld.xz)).b), uDay);
+        #endif
         c *= vLight;
         #ifdef RELIEF
           c += wet;
+        #endif
+        #ifdef GLOSS
+          // Blankt gulv: lampene i taket speiler seg i det, mest når du ser langt bortover.
+          if (uFine > 0.0) {
+            vec3 ray = (vWorld - cameraPosition) / reach;
+            float fresnel = 0.05 + 0.95 * pow(1.0 - min(abs(ray.y), 1.0), 4.0);
+            vec3 r = normalize(vec3(ray.x + (stain.b - 0.5) * 0.1, max(-ray.y, 0.03), ray.z + (stain.a - 0.5) * 0.1));
+            float far = (${HEIGHT.toFixed(2)} - vWorld.y) / r.y;
+            vec4 lamp = texture2D(uGleam, (vWorld.xz + r.xz * far) / ${WORLD.toFixed(1)});
+            float level = lamp.a > 0.9 ? uLevels.x : lamp.a > 0.6 ? uLevels.y : uLevels.z;
+            // Bare der lampen også lyser på gulvet, så den ikke speiler seg gjennom en vegg.
+            float open = smoothstep(0.004, 0.06, dot(vLight, vec3(0.33))) * smoothstep(11.0, 5.0, far);
+            c += lamp.rgb * level * uGloss * uFine * fresnel * open * max(0.35 + 0.65 * smoothstep(0.4, 0.62, stain.g), damp) * smoothstep(0.0, 0.09, h) * 3.2;
+          }
         #endif
         #if PAINT == 1
           float who = fract(sin(dot(floor(vUv), vec2(12.9, 78.2))) * 437.5);
@@ -233,10 +297,17 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #ifdef LIT
           c += strip;
         #endif
-        float f = fogAmount(distance(vWorld, cameraPosition));
+        float away = distance(vWorld, cameraPosition);
+        #ifdef INSIDE
+          // Tåka ligger tettest langs gulvet, og i ujevne drag.
+          away *= 1.0 + 0.7 * exp(-max(vWorld.y, 0.0) * 1.7) * smoothstep(0.35, 0.65, stain.a + 0.08 * sin(uTime * 0.23 + stain.b * 9.0));
+        #endif
+        float f = fogAmount(away);
         vec3 haze = uFogColour * (0.02 + vLight * 0.55);
         #ifdef OUTDOORS
           haze = mix(haze, vec3(0.075, 0.1, 0.092), uDay); // om dagen blekner det som er langt borte mot himmelen
+          // Mot sola lyser disen.
+          haze += uDay * vec3(0.17, 0.1, 0.035) * pow(max(dot((vWorld - cameraPosition) / away, SUNWARD), 0.0), 5.0);
         #endif
         #if PAINT == 1
           f *= 1.0 - 0.45 * uDay; // fargen på husene er et spor, og skal synes på avstand om dagen
@@ -462,6 +533,65 @@ export function halo() {
       }`,
   });
 }
+
+// Lyset under en lampe, slik det synes i støvet. En kjegle uten bunn, lysest øverst.
+export function beams(items) {
+  const cone = new THREE.CylinderGeometry(0.3, 1.25, 1, 18, 1, true).translate(0, -0.5, 0);
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = cone.index;
+  for (const name of ['position', 'normal']) g.setAttribute(name, cone.attributes[name]);
+  g.setAttribute('place', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap((i) => i.place)), 4));
+  g.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap((i) => i.tint)), 4));
+  g.instanceCount = items.length;
+  return g;
+}
+
+export function beam() {
+  return new THREE.ShaderMaterial({
+    uniforms: shared, transparent: true, depthWrite: false, side: THREE.FrontSide, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      attribute vec4 place, tint; // place.w er høyden
+      uniform vec4 uLevels;
+      varying vec3 vAt, vN, vTint; varying float vDown;
+      void main() {
+        float level = tint.a < 0.5 ? uLevels.x : tint.a < 1.5 ? uLevels.y : uLevels.z;
+        float d = distance(place.xz, cameraPosition.xz);
+        vTint = tint.rgb * level * smoothstep(1.4, 3.2, d) * smoothstep(16.0, 11.0, d); // borte når du står i den
+        vAt = place.xyz + position * vec3(1.0, place.w, 0.7);
+        vN = normal; vDown = -position.y;
+        gl_Position = dot(vTint, vec3(1.0)) > 0.001 ? projectionMatrix * viewMatrix * vec4(vAt, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; uniform float uFog, uTime;
+      varying vec3 vAt, vN, vTint; varying float vDown;
+      void main() {
+        vec3 to = vAt - cameraPosition;
+        float edge = abs(dot(normalize(vN.xz), normalize(to.xz)));
+        float dust = texture2D(uNoise, vAt.xz * 0.11 + vec2(uTime * 0.006, vAt.y * 0.16 - uTime * 0.009)).b;
+        float light = edge * edge * edge * (1.0 - vDown) * smoothstep(0.0, 0.06, vDown) * (0.35 + 1.3 * smoothstep(0.3, 0.7, dust));
+        gl_FragColor = vec4(vTint * light * (0.018 + min(uFog, 0.12) * 0.5), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Mørke flekker på gulvet der tunge ting står, så de ikke svever. Hvert sted er [x, y, z, bredde].
+export function contacts(places) {
+  const g = new THREE.InstancedBufferGeometry();
+  const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  g.index = flat.index;
+  g.setAttribute('position', flat.attributes.position);
+  g.setAttribute('place', new THREE.InstancedBufferAttribute(new Float32Array(places.flat()), 4));
+  g.instanceCount = places.length;
+  const mesh = new THREE.Mesh(g, contact);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+const contact = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  vertexShader: 'attribute vec4 place; varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4(place.xyz + position * place.w, 1.0); }',
+  fragmentShader: 'varying vec2 vAt; void main() { float a = max(1.0 - length(vAt), 0.0); gl_FragColor = vec4(0.0, 0.0, 0.0, min(1.5 * a, 0.8)); }',
+});
 
 export function mist() {
   return new THREE.ShaderMaterial({
@@ -773,8 +903,9 @@ export function tufts() {
   return new THREE.ShaderMaterial({
     uniforms: shared, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
-      uniform float uTime, uDay, uLow;
+      uniform float uTime, uDay, uLow; uniform sampler2D uNoise;
       ${BILLBOARD}
+      ${CLOUDS}
       void main() {
         vUv = uv; vSeed = place.w; vTint = tint;
         vDist = distance(place.xyz, cameraPosition);
@@ -782,7 +913,10 @@ export function tufts() {
         vNear = uDay * pow(max(dot(normalize(place.xyz - cameraPosition), normalize(vec3(0.747, 0.75 * (1.0 - smoothstep(0.0, 0.7, uLow)) + 0.08, -0.664))), 0.0), 4.0);
         vec2 grown = size * vec2(1.0, smoothstep(24.0, 17.0, vDist)); // vokser fram når du nærmer deg
         vec3 at = facing(place.xyz + vec3(0.0, grown.y * 0.5, 0.0), position.xy * grown, true);
-        at.xz += 0.09 * uv.y * uv.y * vec2(sin(uTime * 1.1 + place.x), cos(uTime * 0.9 + place.z));
+        // Vindkast som går i bølger over bakken. Gresset legger seg og blir lysere der de går.
+        float gust = smoothstep(0.45, 0.75, textureLod(uNoise, place.xz * 0.018 - uTime * vec2(0.03, 0.017), 0.0).a);
+        at.xz += uv.y * uv.y * (0.09 * vec2(sin(uTime * 1.1 + place.x), cos(uTime * 0.9 + place.z)) + gust * (0.2 + 0.05 * sin(uTime * 5.0 + place.x * 3.0)) * vec2(0.87, 0.5));
+        vTint.rgb *= (1.0 + 0.35 * gust * uv.y) * mix(1.0, cloudShade(textureLod(uNoise, CLOUDS(place.xz), 0.0).b), uDay);
         gl_Position = vDist < 24.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`

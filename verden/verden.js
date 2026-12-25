@@ -29,18 +29,27 @@ const here = (path) => new URL(path, import.meta.url).href;
 const LOOKS = [
   null,
   { wall: '../room/wallpaper.webp', floor: '../room/carpet.webp', wallSize: [2.4, 2.7], floorSize: 1.2, trim: 0x8f7a42, relief: [0.35, 0.8], shine: [0.25, 0] },
-  { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', wallSize: [2, 2], floorSize: 2, relief: [0.5, 0.5], shine: [1, 1] },
-  { wall: './bilder/betong-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.5, floorBright: 1.4, relief: [1.1, 1.1], shine: [0.3, 0.9] },
-  { wall: './bilder/metall-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.7, relief: [0.8, 0.8], shine: [0.9, 0.9] },
-  { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [4, 4], floorSize: 2, dirt: 0.35, bright: 1.35, relief: [0.5, 0.55], shine: [0.7, 1] },
+  { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', wallSize: [2, 2], floorSize: 2, relief: [0.5, 0.5], shine: [1, 1], gloss: 0.8 },
+  { wall: './bilder/betong-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.5, floorBright: 1.4, relief: [1.1, 1.1], shine: [0.3, 0.9], gloss: 0.45 },
+  { wall: './bilder/metall-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.7, relief: [0.8, 0.8], shine: [0.9, 0.9], gloss: 0.45 },
+  { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [4, 4], floorSize: 2, dirt: 0.35, bright: 1.35, relief: [0.5, 0.55], shine: [0.7, 1], gloss: 1 },
   { wall: './bilder/hus-utside.webp', floor: './bilder/gress.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, HEIGHT], floorSize: 2.6, dirt: 0.7, bright: 1.3, relief: [0.6, 0], shine: [0.15, 0] },
-  { wall: './bilder/hus-inne.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.6, relief: [0.7, 0.7], shine: [0.2, 0.5] },
+  { wall: './bilder/hus-inne.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.6, relief: [0.7, 0.7], shine: [0.2, 0.5], gloss: 0.3 },
   { wall: './bilder/stein-vegg.webp', floor: './bilder/sand.webp', wallSize: [2.7, 2.7], floorSize: 3.2, dirt: 0.5, relief: [1.7, 1.2], shine: [0.15, 0] },
-  { wall: './bilder/lobby-vegg.webp', floor: './bilder/lobby-gulv.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.25, bright: 1.7, relief: [0.5, 0.5], shine: [0.7, 0.8] },
+  { wall: './bilder/lobby-vegg.webp', floor: './bilder/lobby-gulv.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.25, bright: 1.7, relief: [0.5, 0.5], shine: [0.7, 0.8], gloss: 0.8 },
 ];
-// relief er hvor dype sprekkene og fugene virker, og shine hvor blankt det er, først for veggen og så for gulvet.
+// relief er hvor dype sprekkene og fugene virker, og shine hvor blankt det er, først for veggen og så for gulvet. gloss er hvor mye lampene speiler seg i gulvet.
 // Hemmelige vegger har feil bilde. Det er slik man finner dem.
 const WRONG = [0, 3, 1, 1, 2, 1, 6, 3, 3, 9];
+
+// Fargetonen på hver bane: først det mørke i bildet, så det lyse. Rommene Martin bygger selv, har ingen.
+const GRADES = {
+  egen: [[1, 1, 1], [1, 1, 1]],
+  inne: [[0.9, 1.01, 1.08], [1.06, 1.01, 0.93]],
+  arena: [[0.88, 0.96, 1.16], [1.06, 1, 0.93]],
+  gress: [[0.94, 1, 1.1], [1.03, 1.01, 0.96]],
+  sjo: [[0.9, 1, 1.08], [1, 1.02, 1.02]],
+};
 
 let materials;
 
@@ -56,12 +65,12 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), flowers: look.flowers(), crowd: crowd(), tank: tank(), holo: holo() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), flowers: look.flowers(), crowd: crowd(), tank: tank(), holo: holo() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
       const outdoors = i === GRASS;
       set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit, outdoors, paint: outdoors && 1, house: i === HOUSE, relief: style.relief[0], shine: style.shine[0] });
-      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, bright: style.floorBright, outdoors, lit: style.lit, relief: style.relief[1], shine: style.shine[1] });
+      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, bright: style.floorBright, outdoors, lit: style.lit, relief: style.relief[1], shine: style.shine[1], gloss: style.gloss });
       if (style.roof) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: outdoors ? 1.4 : 1, outdoors, paint: outdoors && 2 });
     }));
     for (const part of ['vegg', 'gulv']) set[`hav${part}`] = look.surface(await load(part === 'vegg' ? './bilder/stein-vegg.webp' : './bilder/sand.webp'), { dirt: 0.8, sea: true, relief: 0.9 });
@@ -336,6 +345,7 @@ function buildLamps(bane, set) {
   const glow = [];
   const index = [];
   const halos = [];
+  const beams = [];
   const quad = (points, colour, group) => {
     const k = position.length / 3;
     points.forEach((p, i) => {
@@ -357,6 +367,7 @@ function buildLamps(bane, set) {
       // Lampa henger i to vaiere som blir borte i mørket.
       if (!bane.roofAt(t.x, t.y) && bane.airAt(t.x, t.y)) for (const s of [-0.42, 0.42]) for (const w of [0.009, -0.009]) quad([[x + s - w, h, z - 0.25], [x + s + w, h, z - 0.25], [x + s + w, h + 2.2, z - 0.25], [x + s - w, h + 2.2, z - 0.25]], [0.07, 0.07, 0.07], groupLevel(t));
       if (t.mode !== 'odelagt') halos.push({ place: [x, h - 0.24, z - 0.25, 0], size: [3.4, 2.6], tint: [...rgb, lampGroup(t)] });
+      if (t.mode !== 'odelagt' && !bane.sea) beams.push({ place: [x, h - 0.01, z - 0.25, bane.lampAt(t.x, t.y) - 0.1], tint: [...rgb, lampGroup(t)] });
     }
     if (t.type === 'ild') {
       const h = ground - bane.depthAt(t.x, t.y) + 0.8;
@@ -375,6 +386,11 @@ function buildLamps(bane, set) {
     out.push(new THREE.Mesh(g, set.lamp));
   }
   if (halos.length) out.push(look.billboards(halos, set.halo));
+  if (beams.length) {
+    const mesh = new THREE.Mesh(look.beams(beams), set.beam);
+    mesh.frustumCulled = false;
+    out.push(mesh);
+  }
   return out;
 }
 
@@ -407,6 +423,43 @@ function lampMap(bane) {
   return texture;
 }
 
+// De samme lampene i et lite og utvisket bilde. Gulvene bruker det, for de er ikke blanke nok til å speile skarpt.
+function glowMap(bane) {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  const nearest = new Float32Array(size * size).fill(Infinity);
+  const scale = size / WORLD;
+  for (const t of bane.things) {
+    if (t.type !== 'lampe' || t.mode === 'odelagt' || !bane.floorAt(t.x, t.y)) continue;
+    const rgb = softened(LAMP_COLOURS[t.colour].rgb);
+    const code = [255, 200, 100][lampGroup(t)];
+    const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL - 0.25];
+    for (let j = Math.max(0, Math.floor((z - 1.6) * scale)); j < Math.min(size, (z + 1.6) * scale); j++) {
+      for (let i = Math.max(0, Math.floor((x - 1.6) * scale)); i < Math.min(size, (x + 1.6) * scale); i++) {
+        const [dx, dz] = [Math.max(0, Math.abs((i + 0.5) / scale - x) - 0.35), Math.max(0, Math.abs((j + 0.5) / scale - z) - 0.12)];
+        const [k, far] = [j * size + i, Math.hypot(dx, dz)];
+        const much = Math.max(0, 1 - far / 1.1) ** 2.5;
+        for (let c = 0; c < 3; c++) data[k * 4 + c] = Math.max(data[k * 4 + c], rgb[c] * much * 255);
+        if (far < nearest[k]) { nearest[k] = far; data[k * 4 + 3] = code; }
+      }
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// Hvor det er vann. Leses mykt, så veggene rundt også får litt av lyset fra det.
+function poolMap(bane) {
+  const data = new Uint8Array(SIZE * SIZE);
+  if (!bane.sea) for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) data[y * SIZE + x] = bane.waterAt(x, y) ? 255 : 0;
+  const texture = new THREE.DataTexture(data, SIZE, SIZE, THREE.RedFormat);
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export async function buildWorld(bane, renderer) {
   if (bane.build) return bane.build(renderer);
   const set = await loadMaterials(renderer);
@@ -429,6 +482,7 @@ export async function buildWorld(bane, renderer) {
     }
   }
   const flames = [];
+  const feet = []; // der det skal være mørkt på gulvet under noe tungt
   const sparks = [];
   const clouds = [];
   const portals = [];
@@ -451,9 +505,12 @@ export async function buildWorld(bane, renderer) {
     }
     if (t.type === 'ild') {
       buildBarrel(parts, t.x, t.y, low);
+      feet.push([x, low + 0.012, z, 0.62]);
       flames.push({ place: [x, low + 1.32, z, Math.random()], size: [0.95, 1.2] });
       for (let i = 0; i < 12; i++) sparks.push({ place: [x, low + 0.9, z, Math.random()], size: [0.035, 0.035] });
     }
+    if (t.type === 'tank') feet.push([x, low + 0.012, z, 1.25]);
+    if (t.type === 'hologram') feet.push([x, low + 0.012, z, 0.95]);
     if (t.type === 'take') {
       for (let i = 0; i < 4; i++) {
         const turn = (i / 4) * Math.PI * 2;
@@ -488,12 +545,14 @@ export async function buildWorld(bane, renderer) {
   group.add(...surfaces, ...buildLamps(bane, set));
   if (flames.length) group.add(look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
   if (portals.length) group.add(look.billboards(portals, set.portal));
+  if (feet.length) group.add(look.contacts(feet));
   if (clouds.length) group.add(look.billboards(clouds, set.mist));
 
   const outside = bane.floor.includes(GRASS);
   const watchers = new Watchers(bane.key ? (outside ? 6 : 5) : Math.min(6, 2 + bane.things.filter((t) => t.type === 'oyne').length), outside ? 1.5 : 1);
   group.add(watchers.mesh);
   let lamps = null;
+  const [glow, pools] = [glowMap(bane), poolMap(bane)];
   if (bane.water.some((w) => w === 1 || w === 2 || w === 4)) lamps = lampMap(bane);
   const { darkness, fog, fogColour } = bane.settings;
   const normal = { ambient: bane.sea ? 0.012 : 0.16 * (1 - darkness) ** 2 + 0.004, gain: 1.7 - 0.9 * darkness, fog: fog ** 1.6 * 0.3 };
@@ -560,8 +619,13 @@ export async function buildWorld(bane, renderer) {
     },
     use() {
       look.shared.uLamps.value = lamps;
+      look.shared.uGleam.value = glow;
+      look.shared.uPools.value = pools;
       look.shared.uFogColour.value.setRGB(...(bane.sea ? [0.03, 0.05, 0.065] : FOG_COLOURS[fogColour].rgb));
       sun.use();
+      const [shade, bright] = GRADES[!bane.key ? 'egen' : bane.sea ? 'sjo' : bane.floor.includes(SAND) ? 'arena' : bane.floor.includes(GRASS) ? 'gress' : 'inne'];
+      look.shared.uShade.value.set(...shade);
+      look.shared.uGrade.value.set(...bright);
       look.shared.uMoon.value = bane.sea ? 1 : 0;
       const houses = bane.things.filter((t) => t.type === 'hus');
       look.shared.uHouses.value.forEach((v, i) => (houses[i] ? v.set((houses[i].x + houses[i].w / 2) * CELL, (houses[i].y + houses[i].h / 2) * CELL, houses[i].w * CELL / 2, houses[i].h * CELL / 2) : v.set(-1000, -1000, 0, 0)));
@@ -630,6 +694,8 @@ export async function buildWorld(bane, renderer) {
       watchers.mesh.material.dispose();
       bane.thaw();
       lamps?.dispose();
+      glow.dispose();
+      pools.dispose();
     },
   };
 }
