@@ -10,7 +10,7 @@ export class Terrain extends Bane {
   // wide og long er i ruter. ground er høyden på bakken, open er listen over steder man kan gå: [x0, z0, x1, z1] i meter.
   // pieces er ramper og dekk: { x0, x1, z0, z1, h0, h1, along, solid }. along er 'x' eller 'z', og høyden går fra h0 til h1 den veien.
   // mounds er vrak og steiner man går rett over: { x, z, r, high }. Gulvet stiger mykt opp til toppen av dem.
-  // walls er husvegger som ikke følger rutene: [ax, az, bx, bz]. rooms er hus man kan gå inn i: { x0, z0, x1, z1, high }, der high er taket.
+  // walls er husvegger som ikke følger rutene: [ax, az, bx, bz, topp]. Uten topp er de i veien til du er over første etasje. rooms er hus man kan gå inn i: { x0, z0, x1, z1, high }, der high er taket.
   // streets er gatene, der titanen holder seg. Uten den er det alt som er åpent.
   // solid er en rampe uten noe under. Et dekk (solid: false) kan du gå under.
   constructor({ name, key, wide, long, ground, open, closed = [], pieces = [], start, things = [], trunks = [], mounds = [], walls = [], rooms = [], streets = null }) {
@@ -67,7 +67,7 @@ export class Terrain extends Bane {
   }
 
   // Veggene i høyden til øynene dine. Over første etasje er husene tette hele veien rundt.
-  wallsAt(x, z, eyes) { return (eyes < 3.2 ? this.walls : this.outside).filter(([ax, az, bx, bz]) => x > Math.min(ax, bx) - 1 && x < Math.max(ax, bx) + 1 && z > Math.min(az, bz) - 1 && z < Math.max(az, bz) + 1); }
+  wallsAt(x, z, eyes) { return (eyes < 3.2 || !this.outside.length ? this.walls : this.outside).filter(([ax, az, bx, bz, top = Infinity]) => eyes < top + 0.2 && x > Math.min(ax, bx) - 1 && x < Math.max(ax, bx) + 1 && z > Math.min(az, bz) - 1 && z < Math.max(az, bz) + 1); }
 
   // Et sted der noe kan stå eller ligge.
   clearAt(x, z, near = 0.5) { return this.isInside(x, z) && !this.walled(x, z, near); }

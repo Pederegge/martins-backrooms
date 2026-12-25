@@ -9,36 +9,34 @@ import { loadMaterials } from './verden.js';
 import { place } from './ruinby.js';
 import { boatModel } from './baat.js';
 import { Sea, boat, wild } from './sjo.js';
+import { buildWalls, wallsOf } from './leir.js';
 import { Pile, Puffs, cards, falling, grit, gritMany, picture, skyDome, tuftsOfPalm } from './ruinlys.js';
 
 const [WIDE, LONG] = [64, 72];
 export const START = { x: 16, y: 26, turn: 0 };
 export const GATEWAY = { x: 16, y: 6 }; // ruta med portalen
-// Rutene vaktene går, i meter. De snur når de er framme, og begynner forfra på det første stedet.
+// Rundene vaktene går, i meter. De begynner forfra på det første stedet, så hver vakt går rundt sitt hus.
 export const ROUTES = [
-  [[23, 36.5], [43, 35.5]],
-  [[43, 24.6], [25, 24]],
-  [[26, 16.5], [38, 16.5]],
-  [[47, 23], [47, 34]],
+  [[21.4, 39.9], [21.4, 31.9], [32.7, 31.9], [32.7, 39.9]],
+  [[45.4, 39.5], [45.4, 31.9], [35.9, 31.9], [35.9, 39.5]],
+  [[17.8, 28.6], [28.3, 28.6], [28.3, 21.6], [17.8, 21.6]],
+  [[33.4, 21.4], [44.3, 21.4], [44.3, 28.6], [33.4, 28.6]],
+  [[22.5, 17.7], [33, 15.6], [43.5, 17.7], [33, 15.6]],
 ];
 // Lyskasterne: der tårnet står, og stedene lyset går mellom.
 export const LAMPS = [
   { at: [32, 41.2], path: [[23, 46.5], [33, 48], [44, 46]] },
-  { at: [22.5, 29], path: [[17, 36], [28, 34], [40, 37.5]] },
-  { at: [41, 19], path: [[24, 24], [34, 25.5], [47, 25]] },
+  { at: [34.3, 33], path: [[20, 40.4], [33.6, 40.2], [46.8, 40], [47.5, 32.4]] },
+  { at: [30.6, 21.6], path: [[17.6, 28.4], [31.2, 28.6], [45.4, 28.5], [45.2, 21.8]] },
 ];
-// Piggtråden går tvers over øya. gaps er åpningene, i meter.
-export const FENCES = [
-  { z: 42, gaps: [[18, 22], [42, 46]] },
-  { z: 30, gaps: [[30, 34], [46, 50]] },
-  { z: 20, gaps: [[20, 24], [44, 48]] },
-];
+// Piggtråden mellom stranden og leiren. Gjennom den ser du hvor vaktene går før du sniker deg inn. gaps er åpningene, i meter.
+export const FENCES = [{ z: 42, gaps: [[18, 22], [42, 46]] }];
 // Høyt gress du kan gjemme deg i: x, z og radius. Og kasser det går an å stå bak.
-export const GRASS = [[27, 47, 2.1], [41, 44.6, 1.7], [20, 39, 2.1], [30, 38.5, 1.9], [45, 38.5, 1.9], [35, 32.6, 1.6], [24, 33, 1.8], [48, 27, 2], [31.5, 26.8, 1.9], [22, 23, 1.8], [40, 22.8, 1.7], [22.5, 17, 1.7], [43.5, 16, 1.7]];
-const CRATES = [[36, 39.5], [38.5, 33.5], [27, 22], [36.5, 27.8], [30, 18.6]];
+export const GRASS = [[27, 47, 2.1], [41, 45, 1.7], [17.4, 36.4, 1.7], [49.6, 39, 1.8], [49.4, 32.8, 1.7], [18, 32.2, 1.5], [15.2, 22.2, 1.5], [49.6, 27.8, 1.7], [12.6, 28, 1.6], [20, 14.4, 1.8], [45.6, 14, 1.8]];
+const CRATES = [[25.4, 41.1], [41.4, 41], [32.6, 26.7], [30.4, 18.6], [36.2, 18.6], [33, 18.3], [41.6, 34.8], [24.4, 24.2]];
 // Palmene man kan klatre i: x, z, høyde.
-export const PALMS = [[24, 45, 3.6], [38, 43, 3.9], [31, 36, 4.2], [18, 35, 4.0], [45, 33, 4.1], [20, 25, 4.3], [45, 24, 4.0], [37, 25, 3.8]];
-const ROCKS = [[14, 48, 1.3, 1.2], [50, 47, 1.5, 1.5], [27, 40.5, 0.9, 0.95], [41, 37, 1, 1], [27.5, 32.5, 0.95, 1], [42.5, 32.8, 1, 1.05], [15, 23, 1.4, 1.5], [50, 17.5, 1.5, 1.6], [27, 11, 1.1, 1.8], [37, 11, 1.1, 1.8]];
+export const PALMS = [[24, 45, 3.6], [38, 44, 3.9], [19.2, 34.6, 4.2], [51, 36, 4.0], [11.8, 25.6, 4.1], [50.4, 24.6, 4.3], [32.2, 23.6, 4.0], [19.4, 16.4, 3.8]];
+const ROCKS = [[14, 48, 1.3, 1.2], [50, 47, 1.5, 1.5], [12.4, 35, 1.2, 1.3], [53, 30.6, 1.2, 1.3], [11.6, 21.6, 1.3, 1.4], [50, 17.5, 1.5, 1.6], [27.6, 10, 1.1, 1.8], [38.4, 10, 1.1, 1.8]];
 
 const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -68,6 +66,7 @@ export async function map() {
   ];
   const bane = new Terrain({
     name: 'The island', key: 'oya', wide: WIDE / CELL, long: LONG / CELL, ground: ground.at, open, start: START, trunks,
+    walls: wallsOf(ground.at, away, WIDE),
     things: [{ type: 'portal', ...GATEWAY, turn: 2, colour: 'gronn', to: 'bum', locked: true }],
   });
   // Piggtråden er vegg mellom rutene, unntatt i åpningene.
@@ -79,13 +78,15 @@ export async function map() {
 }
 
 async function build(bane, renderer) {
-  const [, sandMap, wallMap, cardMap] = await Promise.all([loadMaterials(renderer), picture('sand', { renderer }), picture('ruin-vegg', { renderer }), picture('ruin-kort', { repeat: false, renderer })]);
+  const [, sandMap, wallMap, cardMap, concreteMap, barkMap] = await Promise.all([loadMaterials(renderer), picture('sand', { renderer }), picture('ruin-vegg', { renderer }), picture('ruin-kort', { repeat: false, renderer }), picture('by-betong', { renderer, along: 4 }), picture('bark', { renderer })]);
   wild.value = 0.16;
   boat.value.set(0, 0, 0, 0);
   const group = new THREE.Group();
   const mats = {
     sand: grit(sandMap, { pale: 0.3, bright: 1.3, side: THREE.FrontSide }),
     wall: grit(wallMap, { pale: 0.5, bright: 1.9 }),
+    concrete: grit(concreteMap, { pale: 0.45, bright: 1.9, side: THREE.FrontSide }),
+    wood: grit(barkMap, { pale: 0.3, bright: 5 }),
     rock: grit(sandMap, { pale: 0.85, bright: 2.6 }), // grovkornet stein
     chips: gritMany(wallMap, { pale: 0.5, bright: 2 }),
     leaf: grit(wallMap, { pale: 0.9, bright: 1.9, wet: 0.25 }),
@@ -117,6 +118,9 @@ async function build(bane, renderer) {
   group.add(stones.mesh(mats.wall));
   const camp = new Pile();
   camps(camp);
+  const concrete = new Pile();
+  buildWalls(concrete, camp, bane.walls, ground.at);
+  group.add(concrete.mesh(mats.concrete));
   group.add(camp.mesh(mats.iron));
   const plants = new Pile();
   for (let i = 0, n = 0; i < 900 && n < 170; i++) {
@@ -185,7 +189,7 @@ function camps(pile) {
   for (const f of FENCES) {
     let last = null;
     for (let x = 0; x <= WIDE; x += 2) {
-      const open = (a) => away(a, f.z) < 0.9 && !f.gaps.some(([p, q]) => a > p && a < q);
+      const open = (a) => away(a, f.z) < 1 && !f.gaps.some(([p, q]) => a > p && a < q);
       const post = open(x + 0.01) || open(x - 0.01);
       if (!post) { last = null; continue; }
       const lean = 0.08 * Math.sin(x * 3 + f.z);
