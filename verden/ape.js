@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { bendArm } from '../monstre/kropp.js';
+import { Alive } from '../monstre/liv.js';
 
 const LIGHT = '../monstre/figurer/fange.glb';
 const WHOLE = '../monstre/figurer/spiller.glb';
@@ -51,6 +52,7 @@ export function loadApes() {
 export class Chimp {
   constructor(file, light, group, { x, z, heading, extra = null }) {
     this.figure = new Figure(file, light, { own: true });
+    this.alive = new Alive(this.figure);
     this.root = this.figure.root;
     group.add(this.root);
     Object.assign(this, { x, z, heading, extra, height: 0, ground: 0, time: Math.random() * 20, grown: 1, pace: 0, nod: V(), limbs: [] });
@@ -153,6 +155,7 @@ export class Chimp {
     this.tip = this.pace * (this.bare ? 0.5 : 0.25);
     this.place();
     figure.update(delta, eye);
+    this.alive.update(delta, { eye: look });
     for (const l of this.limbs) {
       if (l.size < 1) l.size = Math.min(1, l.size + delta * 1.6);
       l.twin.scale.setScalar(l.scale * l.size * (l.grows ? this.grown : 1));

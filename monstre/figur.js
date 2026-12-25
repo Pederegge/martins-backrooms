@@ -4,6 +4,8 @@ import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { CELL } from '../verden/bane.js';
 import { FILM, shared } from '../verden/flater.js';
+import { EYE, livingEye } from './liv.js';
+import { ink, toon } from './strek.js';
 
 const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const NIGHT = new THREE.Vector3(1, 1, 1);
@@ -39,7 +41,7 @@ export function loadFigure(path) {
 }
 
 // Rommet har ingen vanlige lamper å lyse på figuren med. Den får i stedet lyset fra seks kanter.
-function litMaterial(from, common) {
+export function litMaterial(from, common, extra = null) {
   // Pupillene lyser litt av seg selv, også i mørket.
   const uniforms = { ...common, uGlow: { value: (from.emissive ?? new THREE.Color(0)).clone().multiplyScalar(from.emissiveIntensity ?? 1) } };
   if (Math.max(...uniforms.uGlow.value) > 0) uniforms.uDried = { value: 0 }; // øyne som lyser, beholder fargen
@@ -123,7 +125,10 @@ function litMaterial(from, common) {
           outgoingLight = mix(outgoingLight, vec3(0.75, 1.0, 0.95), smoothstep(0.22, 0.0, bit - uFade) * 0.95) + vec3(0.1, 0.2, 0.19) * uFade;
         }
         #include <opaque_fragment>`);
+    if (from.name === EYE && from.map) livingEye(shader);
+    extra?.(shader);
   };
+  m.customProgramCacheKey = () => `figur ${from.name === EYE && Boolean(from.map)} ${extra?.name ?? ''}`;
   return m;
 }
 
@@ -212,7 +217,7 @@ export class Figure {
     this.root.position.set(0, 0, 0);
     this.root.rotation.set(0, 0, 0);
     this.root.scale.setScalar(1);
-    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uUnder: { value: 0 }, uCut: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uNeck: { value: new THREE.Vector3() } };
+    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uUnder: { value: 0 }, uBlink: { value: 0 }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uNeck: { value: new THREE.Vector3() } };
     this.samples = null;
     this.wait = 0;
     this.bones = {};
@@ -224,8 +229,9 @@ export class Figure {
       if (o.isSkinnedMesh) markHead(o, this.uniforms.uNeck.value);
       o.frustumCulled = false; // boksen rundt figuren følger ikke med når den bøyer seg
       o.userData.original = first[this.meshes.length - 1];
-      o.material = litMaterial(o.userData.original, this.uniforms);
+      o.material = litMaterial(o.userData.original, this.uniforms, o.geometry.attributes._strek ? toon : null);
     });
+    if (own) ink(this); // figurer som er tegnet med strek
     this.mixer = new THREE.AnimationMixer(this.root);
     this.actions = Object.fromEntries(file.animations.map((clip) => [clip.name.normalize('NFC'), this.mixer.clipAction(clip)]));
     this.now = null;
