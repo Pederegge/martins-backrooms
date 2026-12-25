@@ -1,4 +1,5 @@
-// Starten: du er en sjimpanse i jungelen, ser deg selv i en sølepytt og lærer å bevege deg. Så kommer det en UFO, og du blir med.
+// Starten: du er en sjimpanse i jungelen, ser deg selv i en sølepytt og lærer å bevege deg. Tre venner leker rundt deg.
+// Så kommer det en UFO. Den tar vennene først, og så deg.
 import * as THREE from 'three';
 import { Film } from './film.js';
 import { LENGTH, Operation } from './inngrep.js';
@@ -8,16 +9,22 @@ import { GLOWING, Space, canvasTexture, earth, restSpace, shader, solid } from '
 import { Lessons } from './ovelser.js';
 import { Puddle } from './pytt.js';
 import { HIGH, Ufo } from './ufo.js';
+import { FRIENDS, Mate } from './apeliv.js';
+import { loadApes } from './ape.js';
+import { wood } from './hjemkomst.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { apeFile } from '../monstre/valgt.js';
 import { aim } from '../monstre/kropp.js';
 
-const SEEN = 'chimps.intro-2'; // introen kan hoppes over når den er sett én gang. Får den nye scener, skal alle se dem
+const SEEN = 'chimps.intro-3'; // introen kan hoppes over når den er sett én gang. Får den nye scener, skal alle se dem
 const HOLD = 1.5;       // så lenge må A, X eller Enter holdes inne for å hoppe over. Et trykk mens man leker, skal ikke gjøre det
 const LONGEST = 109;    // sekunder før UFO-en kommer uansett
 // Jakten, i sekunder etter at det begynner å mørkne.
 const [COMES, OVER, BEAM, FAST] = [2.2, 8.5, 8, 17];
 const [SLOW, QUICK] = [1.5, 5.5]; // farten til strålen. Du går i rundt 2,2, så du kan løpe fra den en stund
+const [SNATCH, HELD] = [7, 1.2];  // farten til strålen når den går etter vennene dine, og sekundene den bruker på hver av dem
+const LAST = 10;                  // sekunder etter BEAM er alle tatt uansett
+const PLAY = [[29.4, 45.6], [32.8, 44.8], [31.3, 42.6]]; // der de sitter i starten, i meter
 const [LIFT, RISEN] = [4.4, 8];  // sekunder du ser det selv, og hvor høyt du kommer, i meter
 // Sett utenfra, i sekunder: apen går inn i skipet, strålen slukkes, og skipet skyter av gårde.
 const [INSIDE, SHUT, GONE, SEEN_IT] = [6, 6.5, 7.6, 9.6];
@@ -104,7 +111,57 @@ export class Intro extends Film {
       } };
       this.double();
       this.puddle = new Puddle(game, bane, this.world, u, game.me.figure.light);
+      this.company();
     }
+  }
+
+  // De tre vennene dine, slik de var før romvesenene kom.
+  company() {
+    this.mates = [];
+    this.place = wood(this.bane, { x: 31, z: 44.5, r: 3.5 });
+    const { light } = this.game.me.figure;
+    loadApes().then((file) => {
+      if (this.over) return;
+      this.mates = FRIENDS.map(({ id, size }) => Object.assign(new Mate(file, light, this.world, this.place, { x: PLAY[id][0], z: PLAY[id][1], heading: id, size, legs: true, sound: this.game.sound }), { id }));
+      this.game.cold = true;
+    }).catch((error) => console.error(error)); // da er du alene i jungelen
+  }
+
+  // Mens du lærer å gå, leker de der du er.
+  play(delta) {
+    const { game: { head }, place } = this;
+    if (!place) return;
+    if (this.puddle?.done) Object.assign(place.home, { x: head.x, z: Math.max(17, head.z - 3), r: 4 });
+    for (const m of this.mates) {
+      const far = Math.hypot(place.home.x - m.x, place.home.z - m.z);
+      m.update(delta, head, far > 8 || (m.coming && far > 3) ? { ...place.home, close: 3 } : null);
+    }
+  }
+
+  // De løper fra strålen. Den tar en om gangen, og svarer med den den er etter nå.
+  flee(delta, t) {
+    const { spot, game, mates = [] } = this;
+    for (const m of [...mates]) {
+      const { chimp } = m;
+      if (m.risen !== undefined) {
+        // Oppover i strålen, mens den spreller.
+        m.risen += delta;
+        chimp.ground += delta * (1 + 9 * m.risen);
+        chimp.heading += delta * 3;
+        const arm = (s) => m.at(0.34 * s, 0.9 + 0.35 * Math.sin(m.risen * 13 + s), 0.2);
+        chimp.update(delta, game.head, { hands: { L: arm(1), R: arm(-1) } });
+        if (chimp.ground > HIGH) { mates.splice(mates.indexOf(m), 1); m.dispose(); }
+        continue;
+      }
+      if (t < COMES) { m.update(delta, game.head, { x: m.x, z: m.z, act: 'sit' }); continue; }
+      if (!m.flight || Math.hypot(m.flight.x - m.x, m.flight.z - m.z) < 0.6) m.flight = this.place.pals.length ? m.somewhere() : { x: m.x, z: m.z };
+      if (!m.cried) { m.cried = true; m.cry('sjimp-skrik2', 1.2); }
+      m.update(delta, game.head, { ...m.flight, close: 0.4, speed: 3 });
+    }
+    if (t < BEAM + 0.6) return null;
+    const free = mates.filter((m) => m.risen === undefined);
+    if (t > BEAM + LAST) for (const m of free) m.risen = 0;
+    return free.sort((a, b) => Math.hypot(a.x - spot.x, a.z - spot.y) - Math.hypot(b.x - spot.x, b.z - spot.y))[0] ?? null;
   }
 
   // Apen sett utenfra, med hode og bein. Den lånes bare til klippet der den løftes opp.
@@ -234,6 +291,7 @@ export class Intro extends Film {
     this.puddle?.update(delta);
     if (this.puddle && !this.puddle.done) this.time = Math.min(t, 1.9); // øvelsene og klokka venter til du har sett deg selv
     else this.lessons.update(delta);
+    this.play(delta);
     this.dark = 1 - smooth(t, 0, 1.8);
     this.steps(delta);
     if (t < LONGEST && !this.lessons.done) return;
@@ -277,8 +335,26 @@ export class Intro extends Film {
     u.uStorm.value = 0.85 * smooth(t, COMES, OVER);
     u.uBeam.value = smooth(t, BEAM, BEAM + 1);
     if (t > BEAM + 0.6 && !this.warned) { this.warned = true; game.say('RUN!', 3); }
-    if (t > BEAM + 1) {
-      const speed = SLOW + (QUICK - SLOW) * smooth(t, FAST, FAST + 5);
+    const prey = this.flee(delta, t);
+    if (prey || this.holding > 0) {
+      // Først vennene dine. Du ser hva strålen gjør, og rekker å komme deg et stykke unna.
+      this.late = t - BEAM;
+      if (this.holding > 0) this.holding -= delta;
+      else {
+        const way = new THREE.Vector2(prey.x, prey.z).sub(spot);
+        const far = way.length();
+        if (far > 0.01) spot.addScaledVector(way, Math.min(1, (SNATCH * delta) / far));
+        if (far < 0.7) {
+          prey.leave();
+          prey.risen = 0;
+          this.holding = HELD;
+          prey.cry('sjimp-skrik', 1.8);
+          game.sound.from('loft', [prey.x, 1, prey.z], { level: 1.2, reach: 8 });
+        }
+      }
+    } else if (t > BEAM + 1) {
+      const gone = this.late ?? 0;
+      const speed = SLOW + (QUICK - SLOW) * smooth(t, FAST + gone, FAST + gone + 5);
       const way = new THREE.Vector2(game.head.x, game.head.z).sub(spot);
       const far = way.length();
       if (far > 0.01) spot.addScaledVector(way, Math.min(1, (speed * delta) / far));
@@ -492,6 +568,7 @@ export class Intro extends Film {
     this.hum?.stop();
     this.lessons.close();
     this.puddle?.dispose();
+    for (const m of [...(this.mates ?? [])]) m.dispose();
     this.ape?.dispose();
     if (game.me) game.me.legs = false;
     this.wordsMap.dispose();

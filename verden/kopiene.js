@@ -1,4 +1,4 @@
-// Kopiene: avdelingen på romskipet der romvesenene lager kopier av apene de har fanget. Den ligger mellom arenaen og romskipet.
+// Kopiene: avdelingen på romskipet der romvesenene lager kopier av apene de har fanget. Den ligger mellom de skeive husene og romskipet.
 // I hvert av de tre rommene sitter det fire aper bak glass. Én er ekte, og resten er kopier. Slipper du ut en kopi, jager den deg.
 // Rommene åpner seg etter hverandre, og det blir vanskeligere å se forskjell. Porten står midt i hallen hele tiden.
 import * as THREE from 'three';

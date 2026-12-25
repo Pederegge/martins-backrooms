@@ -1,6 +1,6 @@
 // Hvor lett spillet er. Alt som gjelder tid, liv, luft og hvor mange monstre det er, står her på ett sted.
 // Banene i den rekkefølgen de kommer. Det er enkelt i starten, og hver bane er litt vanskeligere enn den forrige.
-export const ORDER = ['martins-kart', 'havet', 'ruinbyen', 'storm', 'oya', 'bum', 'arena', 'kopiene', 'romskip'];
+export const ORDER = ['martins-kart', 'havet', 'ruinbyen', 'storm', 'oya', 'bum', 'kopiene', 'romskip', 'arena'];
 // Hvor langt ut i spillet banen er, fra 0 til 1. Kart som ikke er med i historien, ligger midt i.
 export const step = (key) => (ORDER.includes(key) ? ORDER.indexOf(key) / (ORDER.length - 1) : 0.5);
 const climb = (first, last) => (key) => first + (last - first) * step(key);
@@ -42,7 +42,7 @@ export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 3 };
 export const GENTLE = { 'martins-kart': { walk: 0.9, chase: 1.45, sight: 7, hearing: 2.5, memory: 2.5, stamina: 6, breath: 24, calm: 25, closer: 0.4, turns: 8, later: 35 } };
 
 // Hvor raske, våkne og utholdende monstrene og ålen er på de andre banene, der 1 er vanlig.
-export const FIERCE = { havet: 0.8, bum: 1, kopiene: 1.05, romskip: 1.12 };
+export const FIERCE = { havet: 0.8, bum: 1, kopiene: 1, romskip: 1.05 };
 // Brukes alle livene opp på en bane, blir den litt lettere neste gang, så ingen blir sittende fast.
 export const EASE = 0.88;
 export const EASIEST = 0.65;
