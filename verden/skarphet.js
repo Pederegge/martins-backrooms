@@ -1,6 +1,7 @@
 // Hvor skarpt bildet i brillene er. Det begynner forsiktig og blir skarpere trinn for trinn så lenge brillene henger med.
 // Mister de bilder, går det ett trinn ned igjen, og så prøver det ikke det trinnet på nytt på samme bane.
 import { shared } from './flater.js';
+import { thinner } from '../monstre/pels.js';
 
 const BIG = 1.25;                                        // plassen som settes av, som del av det brillene selv foreslår
 const STEPS = [[0.9, 1], [1, 0.8], [1.1, 0.6], [1.2, 0.4]]; // størrelsen på bildet, og hvor grovt det er ytterst
@@ -22,6 +23,7 @@ export class Sharpness {
     this.rest = 0;
     this.fine = true; // dybden i fugene og platene er på
     shared.uFine.value = 1;
+    thinner(false);
     this.set(0);
   }
 
@@ -47,8 +49,8 @@ export class Sharpness {
     this.count++;
     if (gap > usual * LATE) this.late++;
     if (this.late > 6 && this.late > this.count * 0.06) {
-      // Skarpheten er viktigere enn dybden i flatene, så den ryker først.
-      if (this.fine && this.step < 2) { this.fine = false; this.rest = 2.5; this.set(this.step); }
+      // Skarpheten er viktigere enn dybden i flatene og tykk pels, så den ryker først.
+      if (this.fine && this.step < 2) { this.fine = false; thinner(true); this.rest = 2.5; this.set(this.step); }
       else if (this.step) { this.top = this.step - 1; this.set(this.step - 1); }
       else this.set(0);
     } else if (this.time > CALM) this.set(this.late <= 2 ? Math.min(this.top, this.step + 1) : this.step);

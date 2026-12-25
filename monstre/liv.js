@@ -57,8 +57,8 @@ export class Alive {
     });
   }
 
-  // eye er stedet apen ser på.
-  update(delta, { eye }) {
+  // eye er stedet apen ser på. Uten det ser den rett fram.
+  update(delta, { eye = null } = {}) {
     const { figure, gaze } = this;
     // Blunker hvert tredje sekund eller så, noen ganger to ganger på rad.
     this.wait -= delta;
@@ -74,11 +74,11 @@ export class Alive {
       const far = Math.random() < 0.2 ? 0.16 : 0.035;
       this.glance.set(between(-far, far), between(-far, far) * 0.6);
     }
-    const { Hode, Øyne } = figure.bones;
-    v.copy(eye);
-    (Øyne ?? Hode).getWorldPosition(w);
-    v.sub(w).applyQuaternion(figure.root.getWorldQuaternion(q).invert());
-    w.set(0, 0, 1).applyQuaternion(Hode.getWorldQuaternion(q));
+    v.set(0, 0, 1);
+    if (eye) {
+      const { Hode, Øyne } = figure.bones;
+      v.copy(eye).sub((Øyne ?? Hode).getWorldPosition(w)).applyQuaternion(figure.root.getWorldQuaternion(q).invert());
+    }
     const side = Math.atan2(v.x, v.z);
     const up = Math.atan2(v.y, Math.hypot(v.x, v.z));
     const want = this.glance;

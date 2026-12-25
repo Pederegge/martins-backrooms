@@ -26,6 +26,7 @@ for (const node of doc.getRoot().listNodes()) {
   const ratio = KEEP[node.getName().normalize('NFC')];
   if (!ratio) { node.dispose(); mesh.dispose(); continue; }
   for (const p of mesh.listPrimitives()) {
+    for (const name of p.listSemantics()) if (name.startsWith('_')) p.setAttribute(name, null); // lengden på pelsen, for den har de ikke
     if (ratio < 1) simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio, error: 0.03 });
     console.log(node.getName(), p.getIndices().getCount() / 3);
   }

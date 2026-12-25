@@ -29,36 +29,64 @@ function pels(shader) {
       float bare = 1.0 - smoothstep(0.05, 0.6, vGrow);
       float clump = strands(vRest * vec3(60.0, 34.0, 60.0));
       float hair = strands(vRest * vec3(330.0, 190.0, 330.0)) * 0.72 + clump * 0.28;
-      if (hair < 0.24 + 0.52 * vUp + bare) discard;
+      // Myk kant på hvert strå, så pelsen ikke blir hakkete.
+      float over = hair - 0.24 - 0.52 * vUp - bare;
+      diffuseColor.a *= clamp(over / max(fwidth(hair), 0.001) + 0.5, 0.0, 1.0);
+      if (diffuseColor.a < 0.02) discard;
       diffuseColor.rgb *= mix(0.62, 1.22, vUp) * (0.88 + 0.24 * clump);`);
 }
 
-// Legger pels på en figur. layers er antall lag: flere er mykere, men tyngre å tegne.
-export function grow(figure, { layers = 10, long = 0.020 } = {}) {
-  const [uLayers, uLong] = [{ value: layers }, { value: long }];
-  function fur(shader) { Object.assign(shader.uniforms, { uLayers, uLong }); pels(shader); }
-  const coats = [];
-  for (const mesh of figure.meshes) {
-    if (!FURRY.test(mesh.name) || !mesh.geometry.attributes._pels || !mesh.isSkinnedMesh) continue;
+// Geometrien deles mellom alle figurer fra samme fil, én for hvert antall lag.
+const sheets = new Map();
+const THIN = 3; // så mange lag er det når brillene ikke henger med
+let sparse = false;
+
+const spread = (made) => { made.g.instanceCount = made.uLayers.value = sparse ? Math.min(THIN, made.layers) : made.layers; };
+
+// Færre lag i all pelsen, så den blir lettere å tegne.
+export function thinner(on) {
+  if (sparse === on) return;
+  sparse = on;
+  for (const made of sheets.values()) for (const one of made.values()) spread(one);
+}
+
+function sheet(geometry, layers) {
+  if (!sheets.has(geometry)) sheets.set(geometry, new Map());
+  const made = sheets.get(geometry);
+  if (!made.has(layers)) {
     const g = new THREE.InstancedBufferGeometry();
-    g.setIndex(mesh.geometry.index);
-    for (const [name, attribute] of Object.entries(mesh.geometry.attributes)) g.setAttribute(name, attribute);
-    g.instanceCount = layers;
+    g.setIndex(geometry.index);
+    for (const [name, attribute] of Object.entries(geometry.attributes)) g.setAttribute(name, attribute);
+    const one = { g, layers, uLayers: { value: layers } };
+    spread(one);
+    made.set(layers, one);
+  }
+  return made.get(layers);
+}
+
+// Legger pels på en figur. layers er antall lag: flere er mykere, men tyngre å tegne. long er lengden i meter.
+// Lagene blir en del av figuren og heter det samme som delen de sitter på, så de skjules og ryddes bort sammen med den.
+// Figuren må ha sin egen kopi av filen (own: true).
+export function grow(figure, { layers = 6, long = 0.020 } = {}) {
+  const uLong = { value: long };
+  for (const mesh of [...figure.meshes]) {
+    // De løse stråene trengs ikke når pelsen er der.
+    if (/ ?hår/.test(mesh.name.normalize('NFC').replaceAll('_', ' ')) && !mesh.name.startsWith('Stubb')) mesh.material.visible = false;
+    if (!FURRY.test(mesh.name) || !mesh.geometry.attributes._pels || !mesh.isSkinnedMesh) continue;
+    const { g, uLayers } = sheet(mesh.geometry, layers);
+    const fur = function fur(shader) { Object.assign(shader.uniforms, { uLayers, uLong }); pels(shader); };
     const coat = new THREE.SkinnedMesh(g, litMaterial(mesh.userData.original, figure.uniforms, fur));
+    coat.material.alphaToCoverage = true;
     coat.name = `${mesh.name} pels`;
+    coat.userData.original = mesh.userData.original;
     coat.bind(mesh.skeleton, mesh.bindMatrix);
     coat.frustumCulled = false;
     coat.renderOrder = mesh.renderOrder;
-    mesh.parent.add(coat);
+    coat.visible = mesh.visible;
     coat.position.copy(mesh.position);
     coat.quaternion.copy(mesh.quaternion);
     coat.scale.copy(mesh.scale);
-    coats.push({ coat, mesh });
+    mesh.parent.add(coat);
+    figure.meshes.push(coat);
   }
-  return {
-    coats,
-    // Pelsen følger om delen den sitter på, vises.
-    show(on = true) { for (const { coat, mesh } of coats) coat.visible = on && mesh.visible; },
-    dispose() { for (const { coat } of coats) { coat.removeFromParent(); coat.material.dispose(); } },
-  };
 }
