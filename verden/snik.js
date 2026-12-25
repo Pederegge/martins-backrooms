@@ -217,9 +217,9 @@ export class Lamp {
     Object.assign(this, { path, radius, speed, next: 1, wait: 1 });
     this.top = new THREE.Vector3(at[0], ground(...at) + high, at[1]);
     this.spot = new THREE.Vector3(path[0][0], 0, path[0][1]);
-    this.pool = new Glow(group, ground, 0.55);
+    this.pool = new Glow(group, ground, 0.28);
     this.ground = ground;
-    this.beam = new Beam(group, 0.2);
+    this.beam = new Beam(group, 0.11);
     this.head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff2cc, fog: false }));
     this.head.position.copy(this.top);
     group.add(this.head);
