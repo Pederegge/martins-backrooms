@@ -16,6 +16,7 @@ import { Pile, Puffs, air, cards, falling, grit, many, picture, setMood, skyDome
 
 export const [WIDE, LONG] = [64, 152];
 export const SHORE = 9;          // z der sjøen begynner
+export const BREACH = 29;                         // så høyt blir hullet når titanen bryter seg ut gjennom porten
 export const WALL = { z0: 28, z1: 32, high: 42 }; // titanen er 26 meter, og skal ikke komme over
 export const GATE = { x0: 28, x1: 36, high: 9 };
 export const JETTY = { x0: 30, x1: 34, z0: 0, z1: 10, h: 0.55 };
@@ -216,14 +217,15 @@ export async function build(bane, renderer) {
     if (n % 3 === 2) await rest();
   }
   parkedAndPaved(piles);
-  theWall(piles[0].concrete, piles[0].iron);
+  const lintel = new Pile(); // muren rett over porten er for seg selv, for titanen bryter seg gjennom den
+  theWall(piles[0].concrete, piles[0].iron, lintel);
   sheds(piles[0].wood, piles[0].iron);
   await rest();
   wrecks(bane, piles);
   wires(piles);
   weeds(bane, piles);
   // Hvor titanen har plass. Ledninger, gress og bakken teller ikke.
-  const roads = new Roads(tallest(piles.flatMap((p) => [p.wall, p.concrete, p.edge]), WIDE, LONG), WIDE, LONG);
+  const roads = new Roads(tallest([...piles.flatMap((p) => [p.wall, p.concrete, p.edge]), lintel], WIDE, LONG), WIDE, LONG);
   await rest();
   // Smått som ligger langt unna, forsvinner i tåka uansett. Da slipper brillene å tegne det.
   const small = [];
@@ -237,14 +239,16 @@ export async function build(bane, renderer) {
   await rest();
   const [titan, kraken] = await Promise.all([makeTitan(ruinlys), makeKraken(ruinlys)]);
   const gate = theGate(mats);
+  const breach = theBreach(lintel.mesh(mats.concrete), mats, gate);
   const sky = skyDome(shared.uNoise);
   const sea = new Sea(shared.uNoise);
   group.add(sea.mesh);
   const ash = falling(260);
   const puffs = new Puffs(shared.uNoise);
-  group.add(gate.group, sky, ash, puffs.mesh);
-  return place(group, { gate, puffs, ash, sky, sea, mats, titan, roads, kraken, mood: 'by', dispose: () => kraken.dispose(), update: (delta, head) => {
+  group.add(gate.group, breach.group, sky, ash, puffs.mesh);
+  return place(group, { gate, breach, puffs, ash, sky, sea, mats, titan, roads, kraken, mood: 'by', dispose: () => kraken.dispose(), update: (delta, head) => {
     gate.update(delta);
+    breach.update(delta);
     for (const { m, z0, z1, reach } of small) m.visible = Math.max(z0 - head.z, head.z - z1) < reach;
     // Sjøen ses bare fra porten og stranden.
     sea.mesh.visible = head.z < 60;
@@ -331,21 +335,21 @@ function parkedAndPaved(piles) {
 }
 
 // Muren rundt hele byen. Den er mye høyere enn titanen, med ribber, bånd og en gang på toppen.
-function theWall(pile, iron) {
+function theWall(pile, iron, lintel) {
   const { z0, z1, high } = WALL;
   const mid = (z0 + z1) / 2;
-  const run = (ax, az, bx, bz, from = 0) => {
+  const run = (ax, az, bx, bz, from = 0, to = high, into = pile) => {
     const long = Math.hypot(bx - ax, bz - az);
     const n = Math.max(1, Math.round(long / 8));
     const across = Math.abs(bx - ax) > Math.abs(bz - az);
-    const box = (x, y, z, l, h, deep, tone, skew, seed) => pile.box([x, y, z], across ? [l, h, deep] : [deep, h, l], { tint: [tone, tone * 0.97, tone * 0.92], under: y > 10, skew, seed, scale: 0.1 });
+    const box = (x, y, z, l, h, deep, tone, skew, seed) => into.box([x, y, z], across ? [l, h, deep] : [deep, h, l], { tint: [tone, tone * 0.97, tone * 0.92], under: y > 10, skew, seed, scale: 0.1 });
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n;
       const [x, z] = [ax + (bx - ax) * t, az + (bz - az) * t];
       const l = long / n;
       // Tre lag stein oppå hverandre, litt ulike i fargen.
       for (let k = 0; k < 3; k++) {
-        const [low, top] = [from + ((high - from) * k) / 3, from + ((high - from) * (k + 1)) / 3];
+        const [low, top] = [from + ((to - from) * k) / 3, from + ((to - from) * (k + 1)) / 3];
         box(x, (low + top) / 2 - (k || from ? 0 : 0.5), z, l + 0.05, top - low + (k || from ? 0 : 1), 3.4 - 0.25 * k, 0.6 + 0.12 * k + 0.13 * roll(i * 3 + k * 7 + ax + az), 0.012, i + k);
         box(x, top - 0.35, z, l + 0.1, 0.7, 4.1 - 0.25 * k, 0.5 + 0.08 * k, 0.02, i);
       }
@@ -360,7 +364,8 @@ function theWall(pile, iron) {
   };
   run(-2, mid, GATE.x0 - 1.2, mid);
   run(GATE.x1 + 1.2, mid, WIDE + 2, mid);
-  run(GATE.x0 - 1.2, mid, GATE.x1 + 1.2, mid, GATE.high);
+  run(GATE.x0 - 1.2, mid, GATE.x1 + 1.2, mid, GATE.high, BREACH, lintel);
+  run(GATE.x0 - 1.2, mid, GATE.x1 + 1.2, mid, BREACH);
   run(-1.9, mid, -1.9, LONG + 1.9);
   run(WIDE + 1.9, mid, WIDE + 1.9, LONG + 1.9);
   run(-2, LONG + 1.9, WIDE + 2, LONG + 1.9);
@@ -399,6 +404,10 @@ function theGate(mats) {
     get gap() { return 3.9 * this.open; },
     show(n) { lamps.forEach((m, i) => m.material.color.set(i < n ? LAMP : WARN)); },
     update(delta) {
+      // Dørene rister i hengslene når titanen slår.
+      this.rattle = (this.rattle ?? 0) * Math.exp(-delta * 5);
+      this.shook = (this.shook ?? 0) + delta;
+      doors.forEach((m, i) => { m.rotation.y = this.rattle > 0.01 ? (i ? -1 : 1) * 0.035 * this.rattle * Math.sin(this.shook * 34) : 0; m.position.z = WALL.z1 - 1.2 - 0.22 * this.rattle * Math.abs(Math.sin(this.shook * 17)); });
       if (!this.goal || this.open >= 1) return;
       this.time += delta;
       // Et lite rykk når låsene slipper, og så skyter den tungt fart og bremser mykt.
@@ -408,6 +417,57 @@ function theGate(mats) {
       if (this.open >= 1) this.speed = 0;
       const jolt = this.time > 0.35 && this.time < 1.6 ? 0.03 * smooth(0.35, 0.42, this.time) * (1 - smooth(0.9, 1.6, this.time)) : 0;
       doors.forEach((m, i) => { m.position.x = 32 + (i ? 1 : -1) * (2 + 3.9 * this.open + jolt); });
+    },
+  };
+}
+
+// Muren over porten. Når titanen bryter seg ut, faller den i blokker utover stranden, og de ligger der etterpå.
+function theBreach(whole, mats, gate) {
+  const group = new THREE.Group();
+  group.add(whole);
+  const spin = new THREE.Quaternion();
+  const axis = new THREE.Vector3();
+  let blocks = null;
+  let parts = [];
+  return {
+    group, open: false,
+    break() {
+      if (this.open) return;
+      this.open = true;
+      whole.visible = false;
+      for (const d of gate.doors) d.visible = false;
+      const p = new Pile();
+      p.box([0, 0, 0], [1.7, 1.15, 1.25], { tint: [0.6, 0.57, 0.53], skew: 0.16, seed: 4 });
+      parts = Array.from({ length: 34 }, (_, i) => {
+        const size = 0.7 + 1.3 * roll(i * 3 + 1) ** 2;
+        return {
+          at: [GATE.x0 + 0.5 + 7 * roll(i), 6 + (BREACH - 7) * roll(i * 7 + 2), WALL.z0 - 0.5 + 2 * roll(i * 5)], size, turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(roll(i) * 6, roll(i + 9) * 6, 0)), tone: 0.75 + 0.5 * roll(i + 3),
+          fast: new THREE.Vector3((roll(i + 11) - 0.5) * 7, 1 + 2 * roll(i + 13), -1 - 3.5 * roll(i + 17)), way: [roll(i + 1) - 0.5, roll(i + 2) - 0.5, roll(i + 4) - 0.5], quick: 1 + 3 * roll(i + 6), still: false,
+        };
+      });
+      blocks = many(p.geometry(), parts, mats.chips);
+      blocks.frustumCulled = false;
+      group.add(blocks);
+    },
+    update(delta) {
+      if (!blocks || parts.every((b) => b.still)) return;
+      const { place: at, turn: way } = blocks.geometry.attributes;
+      parts.forEach((b, i) => {
+        if (b.still) return;
+        b.fast.y -= 13 * delta;
+        for (const [k, n] of [[0, 'x'], [1, 'y'], [2, 'z']]) b.at[k] += b.fast[n] * delta;
+        b.turn.premultiply(spin.setFromAxisAngle(axis.set(...b.way).normalize(), b.quick * delta));
+        const floor = base.at(Math.min(WIDE, Math.max(0, b.at[0])), Math.max(0, b.at[2])) + b.size * 0.42;
+        if (b.at[1] < floor) {
+          b.at[1] = floor;
+          b.still = b.fast.y > -4;
+          b.fast.set(b.fast.x * 0.45, -b.fast.y * 0.22, b.fast.z * 0.45);
+          b.quick *= 0.4;
+        }
+        at.setXYZW(i, ...b.at, b.size);
+        way.setXYZW(i, b.turn.x, b.turn.y, b.turn.z, b.turn.w);
+      });
+      at.needsUpdate = way.needsUpdate = true;
     },
   };
 }
