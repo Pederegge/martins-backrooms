@@ -61,6 +61,7 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, kopiene, rom
 - `portaler.js`: portalene og tunnelen mellom dem.
 - `kamp.js`: bølgene i arenaen. Hvor mange fiender og hva slags står øverst i fila.
 - `kopiene.js`: banen mellom arenaen og romskipet. I hvert av tre rom sitter fire aper bak glass, og én er ekte. Kopiene er Mimicen til Martin. Hvem som er ekte, trekkes hver gang. Hvor farlige de er, står i `COPIES` i `lett.js`.
+- `mimic.js`: det kopiene sier høyt. De har en forvrengt, kopiert stemme i ti sekunder (`BORROWED`), og så ryker den og du hører deres egen. Bak glasset ryker den hvis du blir stående foran en kopi like lenge. Ordene lages med `verktoy/mimic.py` av talemodellen Kokoro (Apache 2.0). Stemmene er kunstige.
 - `ape.js`: apene i cellene og i hjemkomsten. Det en kopi kan ha for mye av, står i `EXTRAS`. Kroppen er `fange.glb`, en lett utgave av `spiller.glb` laget med `verktoy/fange.mjs`. Endres spilleren, må den lages på nytt.
 - `gladiator.js`: Gladiator, der man bare er i arenaen og overlever så lenge man kan. Bølgene, premiene og livene står øverst i fila. Man kommer dit fra portalen i lobbyen eller knappen på forsiden, og rekorden lagres bare i nettleseren.
 - `moduser.js`: lista over spillmodusene, tavla i lobbyen der man velger, rekordene (bare i nettleseren), og det man hadde med fra historien, som legges til side og gis tilbake. En ny modus er en linje i lista, et kart i `MAPS` i `bane.js` og en fil med et kapittel.
