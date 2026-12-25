@@ -3,6 +3,8 @@
 (() => {
   const began = performance.now();
   const lines = [];
+  const LAST = 'martins-backrooms.vrstart'; // står igjen hvis nettleseren krasjet mens VR åpnet
+  const remember = (text) => { try { text ? localStorage.setItem(LAST, text) : localStorage.removeItem(LAST); } catch { /* går fint uten */ } };
   const box = document.createElement('pre');
   box.style.cssText = 'position:relative;white-space:pre-wrap;margin:24px;font:16px/1.4 monospace;color:#c9bf94';
   const say = (text) => {
@@ -15,6 +17,11 @@
   window.trouble = wrong;
   document.body.append(box);
   say(navigator.userAgent);
+  try {
+    const before = localStorage.getItem(LAST);
+    if (before) wrong(`Error: VR stopped last time. ${before}`);
+    remember('');
+  } catch { /* går fint uten */ }
   addEventListener('error', (e) => wrong(`Error: ${e.message ?? 'a file did not load'} ${e.filename ?? e.target?.src ?? ''}:${e.lineno ?? ''}`), true);
   addEventListener('unhandledrejection', (e) => wrong(`Error: ${e.reason?.message ?? e.reason}`));
   // Feil i skyggeleggerne kommer bare i konsollen, og den ser man ikke i brillene.
@@ -24,11 +31,13 @@
   const ask = navigator.xr?.requestSession;
   if (ask) navigator.xr.requestSession = async function (...how) {
     say('VR: asked for');
-    const session = await ask.apply(this, how).catch((error) => { wrong(`Error: VR did not open. ${error.message}`); throw error; });
+    remember('Asked for');
+    const session = await ask.apply(this, how).catch((error) => { remember(''); wrong(`Error: VR did not open. ${error.message}`); throw error; });
     say('VR: open');
+    remember('Opened, no picture');
     let seen = false;
-    session.addEventListener('end', () => (seen ? say : wrong)('VR: closed'));
-    session.requestAnimationFrame(() => { seen = true; say('VR: first picture'); });
+    session.addEventListener('end', () => { remember(''); (seen ? say : wrong)('VR: closed'); });
+    session.requestAnimationFrame(() => { seen = true; say('VR: first picture'); setTimeout(remember, 5000, ''); });
     return session;
   };
   const play = document.getElementById('play');
