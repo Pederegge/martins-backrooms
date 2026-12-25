@@ -1,5 +1,6 @@
 // Turen fra stranden til øya: først starter du motoren, og så styrer du gjennom stormen mens blekkspruten er etter deg.
 // Blant vrakene flyter det en bazooka. Du kommer ikke til land før du har senket blekkspruten med den.
+// Den holder armene foran seg, og kan bare såres når den gaper. Kampen har tre deler, og havet vokser hele veien.
 // Hodet ditt holdes i vater hele veien, og bølgene er lave rett ved båten. Det er for at man ikke skal bli sjøsyk i brillene.
 import * as THREE from 'three';
 import * as look from './flater.js';
@@ -11,12 +12,23 @@ import { HULL, ROCKETS } from './lett.js';
 import { LAMP, Pile, Puffs, air, falling, setMood, tuftsOfPalm } from './ruinlys.js';
 import { Lightning } from './uvaer.js';
 import { pillar } from './strom.js';
-import { LEVEL, boat, heightAt, wild } from './sjo.js';
+import { LEVEL, boat, heightAt, wall, wild } from './sjo.js';
+import { Drowning } from './under.js';
 
 const SPEED = 8;                 // meter i sekundet
-const [FIRST, LAST] = [-78, -740]; // der hindringene begynner, og så langt det er til uværet er på sitt verste
+const FIRST = -78;                 // der hindringene begynner
 const MOST = 0.82;                 // så ille blir uværet mens blekkspruten lever
-const COAST = 170;                 // så langt er det til land når den er død
+const CALM = 240;                  // så mange meter bruker uværet på å komme ordentlig i gang
+// Kampen: slagene den tar på rad, sekunder den gaper etterpå, pausen mellom slagene, og hvor stort målet er.
+const PARTS = [
+  { blows: ['slag', 'syre'], open: 4, wait: 1.5, size: 5.6 },
+  { blows: ['slag', 'slag', 'syre'], open: 3.5, wait: 1.1, size: 5.1 },
+  { blows: ['syre', 'slag', 'slag', 'syre'], open: 3.1, wait: 0.7, size: 4.6 },
+];
+const BOTH = 2;                    // så mange treff tåler den før den lukker munnen
+const COAST = 330;                 // så langt er det til land når den er død
+// Tsunamien: hvor høy den er (tjue etasjer), hvor lang bakken er opp og ned, og hvor langt unna den kommer til syne.
+const WAVE = { high: 60, up: 125, down: 110, far: 300, after: 4 };
 const RAFT = { first: -205, next: 70, reach: 3.4 }; // der bazookaen flyter, hvor langt det er til den neste, og hvor nær du må kjøre
 const SIDE = 17;                 // så langt til sidene kan du styre
 const ARMS = 8;                  // armene til blekkspruten, se monstre/blekksprut.js
@@ -62,7 +74,7 @@ export function marker(round, colour) {
 }
 
 // Det som stikker opp av vannet: skjær, vrak og husene fra byen som sank.
-function shapes() {
+export function shapes() {
   const [rock, wreck, tower] = [new Pile(), new Pile(), new Pile()];
   const stone = new THREE.DodecahedronGeometry(1, 1);
   for (const [x, y, z, a, b, c, t] of [[0, 0.6, 0, 2.1, 3.0, 2.2, 0.3], [1.5, 0, 1.1, 1.3, 1.6, 1.4, 1.2], [-1.4, 0, -0.9, 1.4, 1.9, 1.2, 2.2], [0.4, 1.8, -0.6, 1.1, 2.6, 1.0, 0.7]]) {
@@ -89,7 +101,7 @@ export class Ride {
   constructor(game, city) {
     Object.assign(this, { game, city });
     this.hands = true;       // armene synes i brillene
-    this.stage = 'om bord';  // om bord, start, fart, synker, i land
+    this.stage = 'om bord';  // om bord, start, fart, synker, velter
     this.time = 0;
     this.step = 0;
     this.value = 0;
@@ -125,14 +137,6 @@ export class Ride {
     this.pointer = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 12).rotateX(Math.PI), look.prop(LAMP, { glow: 0.8 }));
     this.pointer.renderOrder = 8;
     this.boat.body.add(this.pointer);
-    // Pilen over baugen viser veien vekk fra det som kommer.
-    const arrow = new THREE.Shape();
-    for (const [i, [x, y]] of [[-0.45, 0.12], [0.1, 0.12], [0.1, 0.32], [0.55, 0], [0.1, -0.32], [0.1, -0.12], [-0.45, -0.12]].entries()) arrow[i ? 'lineTo' : 'moveTo'](x, y);
-    this.arrow = new THREE.Mesh(new THREE.ShapeGeometry(arrow), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, depthTest: false, side: THREE.DoubleSide }));
-    this.arrow.position.set(0, 1.75, -4.2);
-    this.arrow.renderOrder = 9;
-    this.arrow.visible = false;
-    this.boat.root.add(this.arrow);
     this.canMesh = city.canMesh;
     this.weapon();
     this.sit();
@@ -191,8 +195,8 @@ export class Ride {
 
   // Hvor langt du er kommet, fra 0 til 1. Så lenge blekkspruten lever, stopper det litt før land.
   get progress() {
-    if (this.dead) return mix(this.dead.p, 1, clamp((this.dead.z - this.z) / COAST, 0, 1));
-    return clamp((this.z - FIRST) / (LAST - FIRST), 0, MOST);
+    if (this.dead) return mix(this.dead.p, 1, clamp(this.dead.time / 10, 0, 1));
+    return Math.min(MOST, 0.32 * clamp((FIRST - this.z) / CALM, 0, 1) + 0.5 * (1 - this.health / ROCKETS));
   }
 
   // Der øya ligger. Den finnes ikke før blekkspruten er død.
@@ -215,7 +219,17 @@ export class Ride {
     this.raftRing.scale.set(5, 1, 5);
     this.raft.visible = false;
     this.group.add(this.raft, this.raftRing);
-    this.target = { position: new THREE.Vector3(), radius: 6.5, hit: (at) => this.wound(at) };
+    this.target = { position: new THREE.Vector3(), radius: 5.6, closed: true, hit: (at) => (this.target.closed ? this.shield(at) : this.wound(at)) };
+    this.glow = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.ShaderMaterial({
+      uniforms: { uMuch: { value: 0 }, uDim: air.uDim }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec3 vN, vV; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
+      fragmentShader: `uniform float uMuch, uDim; varying vec3 vN, vV; void main() {
+        gl_FragColor = vec4(vec3(0.62, 0.85, 0.32) * pow(max(dot(normalize(vN), normalize(vV)), 0.0), 2.2) * uMuch * uDim, 1.0);
+        #include <colorspace_fragment>
+      }`,
+    }));
+    this.glow.renderOrder = 4;
+    this.group.add(this.glow);
     this.gun = new Bazooka(game, this.group, this.world.mats, { targets: () => (this.dead || !this.kraken.root.visible || this.attack.up < 0.5 ? [] : [this.target]), puffs: this.spray, ground: () => LEVEL });
     this.gun.root.visible = false;
   }
@@ -237,7 +251,7 @@ export class Ride {
     raft.visible = this.raftRing.visible = true;
     raft.position.set(at.x, heightAt(at.x, at.z) * 0.8 + 0.1, at.z);
     raft.rotation.set(0.06 * Math.sin(this.time * 1.3), 0.4, 0.07 * Math.sin(this.time * 1.7));
-    this.raftRing.position.set(at.x, 0.5, at.z);
+    this.raftRing.position.set(at.x, raft.position.y + 0.4, at.z);
     gun.lie(v.set(at.x, raft.position.y + 0.85, at.z), 0.9);
     if (!at.near && at.z > this.z - 60) { at.near = true; game.say('Get the bazooka!', 3.5); }
     const reached = Math.abs(at.x - this.x) < RAFT.reach && Math.abs(at.z - this.z + 1) < 3.4;
@@ -251,28 +265,58 @@ export class Ride {
     } else if (at.z > this.z + 6) { this.missed = true; this.float(this.z - RAFT.next); }
   }
 
+  // Hvilken del av kampen du er i: 0, 1 eller 2.
+  get part() { return Math.min(PARTS.length - 1, Math.floor((1 - this.health / ROCKETS) * PARTS.length + 0.001)); }
+
+  // Raketten traff armene den holder foran seg.
+  shield(at) {
+    this.sound.from('armslag', at.toArray(), { level: 1.4, rate: 1.3, reach: 14 });
+    this.flinch = 1;
+    this.blocked = (this.blocked ?? 0) + 1;
+    if (this.blocked % 3 === 1) this.game.say('Wait for the mouth!', 3);
+  }
+
   wound(at) {
     const { game, attack: a } = this;
     if (this.dead) return;
+    const was = this.part;
     this.health--;
     this.hurt = 1;
     this.roar = 1.8;
-    this.rest(a);
-    a.wait = 4;
+    a.landed = (a.landed ?? 0) + 1;
     this.sound.from('blekkbrol', at.toArray(), { level: 3, rate: 1.05, reach: 26 });
-    if (this.health > 0) { Object.assign(a, { dive: 2.2, dived: true, moved: false }); game.say(this.health === 1 ? 'One more!' : 'Hit! Again!', 2); return; }
+    if (this.health > 0) {
+      if (this.part > was) {
+        // Ny del: den dykker, og båten får litt av skroget tilbake.
+        this.shut(a, 3.4);
+        Object.assign(a, { dive: 2.2, moved: false });
+        this.hull = Math.min(HULL, this.hull + 2);
+        this.boat.show(this.hull);
+        game.say(this.part === 2 ? 'Now it is angry!' : 'It dives!', 2.5);
+      } else {
+        if (a.landed >= BOTH) this.shut(a, 2);
+        game.say(this.health === 1 ? 'One more!' : 'Hit!', 1.5);
+      }
+      return;
+    }
+    this.shut(a, 9);
+    this.rest(a);
     this.dead = { z: this.z, p: this.progress, time: 0 };
-    // Rydd vei inn mot land.
-    for (const o of this.course) if (o.mesh.position.z < this.shore + 62) o.mesh.removeFromParent();
-    this.course = this.course.filter((o) => o.mesh.position.z >= this.shore + 62);
+    // Rydd vei for det som kommer.
+    for (const o of this.course) if (o.mesh.position.z < this.z - 45) o.mesh.removeFromParent();
+    this.course = this.course.filter((o) => o.mesh.position.z >= this.z - 45);
     this.sound.once('jubel');
     game.shudder(1, 500);
     game.say('You sank it!', 4);
   }
 
-  get timed() { return this.stage === 'start' || this.stage === 'fart'; } // klokka går
+  // Munnen lukker seg, og armene kommer foran igjen.
+  shut(a, wait) { Object.assign(a, { open: 0, landed: 0, next: 0, wait }); }
+
+  get timed() { return this.stage === 'start' || (this.stage === 'fart' && !this.dead); } // klokka går til blekkspruten er død
 
   get mood() {
+    if (this.wave) return { tension: 1, hunted: this.stage === 'fart' };
     if (this.stage !== 'fart') return { tension: 0.4, hunted: false };
     return { tension: this.kraken.root.visible ? 1 : 0.6, hunted: this.kraken.root.visible };
   }
@@ -288,7 +332,7 @@ export class Ride {
     if (this.stage === 'start') this.start(delta);
     if (this.stage === 'fart') this.sail(delta);
     if (this.stage === 'synker') { this.sink(delta); if (!this.game.quest.finale) return; }
-    if (this.stage === 'i land') { this.land(delta); if (!this.game.quest.finale) return; }
+    if (this.stage === 'velter') { this.capsize(delta); if (!this.game.quest.finale) return; }
     this.weather(delta);
     this.gun.fly(delta);
     this.ride(delta);
@@ -432,8 +476,10 @@ export class Ride {
 
   sail(delta) {
     const { game } = this;
-    this.steer(delta);
-    this.speed += (SPEED * (this.safe > SAFE - 0.5 ? 0.6 : 1) - this.speed) * Math.min(1, delta * 0.8);
+    if (this.dead?.time > WAVE.after) this.tsunami(delta);
+    if (this.wave) this.turn *= Math.exp(-delta * 2);
+    else this.steer(delta);
+    this.speed += ((this.wave ? 5 : SPEED) * (this.safe > SAFE - 0.5 ? 0.6 : 1) - this.speed) * Math.min(1, delta * 0.8);
     this.z -= this.speed * delta;
     this.side = clamp(this.side + this.turn * STEER * smooth(this.speed, 1, 6) * delta, -SIDE, SIDE);
     // Ved brygga går det rett ut først.
@@ -446,7 +492,7 @@ export class Ride {
       const { position: p } = o.mesh;
       o.mesh.visible = p.z < this.z + 25 && p.z > this.z - 130;
       if (!o.mesh.visible) continue;
-      p.y = LEVEL - 0.6;
+      p.y = heightAt(p.x, p.z, 1) - 0.6;
       if (Math.random() < delta * 0.7 && p.z > this.z - 50) this.spray.puff(p.x + (Math.random() - 0.5) * 3, 0.4, p.z + 1.5, 2.6, 1.3, 0, 2.2, 0);
       if (o.hit || Math.abs(p.x - this.x) > o.r + 0.75 || Math.abs(p.z - this.z) > o.r + 1.9) continue;
       o.hit = true;
@@ -462,9 +508,66 @@ export class Ride {
     this.monster(delta);
     this.find(delta);
     if (this.dead?.time > 3 && this.gun.owned) { this.gun.sheathe(); this.gun.owned = false; } // tom, så hånden er ledig til rattet
+    // Sjøen gjør det vanskelig å sikte. Det er bare løpet som svaier, aldri bildet.
+    const shaky = 0.012 + 0.05 * this.progress + 0.09 * (this.jolt ?? 0);
+    this.gun.sway = { x: shaky * (Math.sin(this.time * 1.9) + 0.5 * Math.sin(this.time * 4.3)), y: shaky * 0.8 * (Math.sin(this.time * 1.5 + 1) + 0.4 * Math.sin(this.time * 5.1)) };
     this.gun.carry(delta, game.hands(), game.camera, this.clicked);
-    if (!this.near && this.z < this.shore + 75) { this.near = true; this.isle(); game.say('Land! Hold on!', 4); }
-    if (this.stage === 'fart' && this.z < this.shore + 8) { this.stage = 'i land'; this.time = 0; this.sound.once('skrogslag'); this.sound.once('ras'); game.shudder(1, 400); }
+  }
+
+  // Når blekkspruten er borte, blir det stille, og så reiser havet seg. Bølgen kommer forfra, løfter båten opp til toppen
+  // og slipper den ned på baksiden. Bildet er i vater hele veien, og det er båten under deg som heller.
+  tsunami(delta) {
+    const { game } = this;
+    if (!this.wave) {
+      this.wave = { time: 0, gap: WAVE.far };
+      this.isle();
+      this.rumble = this.sound.hold('fallvind', [this.x, 0, this.z - 60], { reach: 40 });
+    }
+    const w = this.wave;
+    w.time += delta;
+    const was = w.gap;
+    // Fort mens den er langt unna, seigt opp mot toppen, og så rett ned.
+    const fast = w.gap > WAVE.up ? 34 : w.gap > 0 ? mix(9, 21, smooth(w.gap, 0, WAVE.up * 0.55)) : mix(9, 27, smooth(-w.gap, 0, WAVE.down * 0.5));
+    w.gap -= fast * delta;
+    const past_ = (g) => was > g && w.gap <= g;
+    wall.value.set(this.z - w.gap, WAVE.high * smooth(w.time, 0, 5), WAVE.up, WAVE.down);
+    this.rumble?.set({ level: 2.2 * smooth(w.time, 0, 5), rate: 0.55, at: [this.x, 10, this.z - Math.max(8, Math.abs(w.gap) * 0.4)] });
+    if (past_(WAVE.up + 45)) game.say('HOLD ON!', 3);
+    if (past_(WAVE.up)) { this.sound.once('titanbrol'); game.shudder(0.8, 900); }
+    if (past_(2)) { this.sound.once('torden'); this.bolts.wait = 0; }
+    this.tick = (this.tick ?? 0) - delta;
+    if (this.tick < 0 && w.gap < WAVE.up) {
+      this.tick = 0.12;
+      game.shudder(0.3 + 0.4 * smooth(-w.gap, 0, 40), 90);
+      const s = Math.random() < 0.5 ? -1 : 1;
+      this.spray.puff(this.x + s * (1.3 + 2 * Math.random()), this.y + 0.5, this.z - 2 - 2 * Math.random(), 1.8, 0.9, s * 4, 3 + 3 * smooth(-w.gap, 0, 40), 4);
+    }
+    // Vannrøyk fra kammen.
+    if (Math.random() < delta * 26 && w.gap > 15) { const z = this.z - w.gap; this.spray.puff(this.x + (Math.random() - 0.5) * 130, WAVE.high * smooth(w.time, 0, 5) + 1, z + 4, 13, 2.2, 0, 3, 9); }
+    if (w.gap > -WAVE.down * 0.8) return;
+    this.stage = 'velter';
+    this.time = 0;
+    this.sound.once('plaskstor');
+    this.sound.once('skrogslag');
+    game.shudder(1, 900);
+    for (let i = 0; i < 14; i++) this.spray.puff(this.x + (Math.random() - 0.5) * 7, this.y + 1.5 * Math.random(), this.z - 2.5 - Math.random(), 4, 1.2, (Math.random() - 0.5) * 6, 3, 5);
+  }
+
+  // Båten går rundt. Det blir mørkt, og du er under vann en liten stund før du skylles i land.
+  capsize(delta) {
+    const { game } = this;
+    this.gun.sheathe();
+    this.rumble?.set({ level: 2 * (1 - smooth(this.time, 0, 2)), rate: 0.4 });
+    this.engine?.set({ level: 0.7 * (1 - smooth(this.time, 0, 0.3)) });
+    this.under ??= new Drowning(game);
+    if (!this.under.update(delta)) return;
+    this.close();
+    game.wrecked = true; // øya begynner med at du våkner ved vraket
+    game.startTrip('kart', { to: 'oya' });
+    Object.assign(game.trip, { plain: true, time: 0.4 });
+    game.passage.hide();
+    game.veil.visible = true;
+    game.veil.material.opacity = 1;
   }
 
   damage(sound) {
@@ -494,7 +597,7 @@ export class Ride {
     if (!root.visible) {
       root.visible = true;
       this.sound.shine('stor', 24);
-      Object.assign(a, { side: -1, up: 0, wait: 6, kind: null });
+      Object.assign(a, { side: -1, up: 0, wait: 6, kind: null, open: 0, next: 0 });
       this.sound.from('blekkbrol', [this.x - 20, 10, this.z - 30], { level: 3, reach: 26 });
       this.sound.from('armslag', [this.x - 20, 0, this.z - 30], { level: 2.4, reach: 20 });
       game.shudder(0.8, 700);
@@ -512,7 +615,8 @@ export class Ride {
     this.hurt = Math.max(0, (this.hurt ?? 0) - delta);
     a.dive = Math.max(0, (a.dive ?? 0) - delta);
     if (a.dive > 0 && a.dive < 0.5 && !a.moved) { a.moved = true; a.side *= -1; }
-    const at = v.set(this.home.x + this.side * 0.45 + a.side * 20, LEVEL - 27 * (1 - a.up) + 0.6 * Math.sin(this.time * 0.9), this.z - 34).clone();
+    const at = v.set(this.home.x + this.side * 0.45 + a.side * 20 + (1.5 + 1.5 * this.part) * Math.sin(this.time * 0.8), 0, this.z - 34).clone();
+    at.y = LEVEL - 27 * (1 - a.up) + (heightAt(at.x, at.z, 2) - LEVEL) * 0.7;
     if (!this.monsterAt || a.up < 0.12) this.monsterAt = at.clone();
     this.monsterAt.x += (at.x - this.monsterAt.x) * Math.min(1, delta * 1.5);
     this.recoil = (this.recoil ?? 0) + ((end ? 1 : this.hurt) - (this.recoil ?? 0)) * Math.min(1, delta * (this.hurt > 0.5 ? 8 : 2)); // treffet skyver den bakover
@@ -523,18 +627,31 @@ export class Ride {
     this.roar = Math.max(0, (this.roar ?? 0) - delta);
 
     a.wait -= delta * (game.quest.left ? 1 : 2); // er tiden ute, slår den oftere
-    if (!a.kind && a.wait < 0 && a.up > 0.9 && !end) {
-      if (a.count && a.count % 4 === 0 && !a.dived) { a.dive = 2.2; a.dived = true; a.moved = false; a.wait = 3.2; } else {
-        a.dived = false;
+    const part = PARTS[this.part];
+    this.flinch = Math.max(0, (this.flinch ?? 0) - delta * 1.5);
+    if (a.open > 0) {
+      a.open -= delta;
+      if (a.open <= 0 && !end) {
+        this.shut(a, part.wait + 0.6);
+        // Fra andre del dykker den og kommer opp på den andre siden.
+        if (this.part && !end) Object.assign(a, { dive: 2.2, moved: false, wait: 3.2 });
+      }
+    } else if (!a.kind && a.wait < 0 && a.up > 0.9 && !end) {
+      a.next ??= 0;
+      if (a.next >= part.blows.length) {
+        // Den har slått fra seg og brøler. Nå er munnen åpen.
+        Object.assign(a, { open: part.open, landed: 0, wait: 0 });
+        this.sound.from('blekkbrol', [body.x, 12, body.z], { level: 2.6, rate: 0.95, reach: 24 });
+        if (this.gun.owned && !this.opened) { this.opened = true; game.say('Shoot the mouth!', 3); }
+      } else {
         a.count++;
-        a.kind = a.count % 2 ? 'slag' : 'syre';
+        a.kind = part.blows[a.next++];
         a.time = 0;
         a.x = this.side;
         a.done = false;
         // Syren treffer der du er, og ved siden av. Den andre siden er åpen.
         const s = this.side > 6 ? -1 : this.side < -6 ? 1 : Math.random() < 0.5 ? -1 : 1;
         a.spots = [this.side, this.side - s * 4.6];
-        this.showWay(a.kind === 'syre' ? s : this.freeSide());
         this.sound.from(a.kind === 'slag' ? 'titanloft' : 'syre', [this.x + a.side * 8, 8, this.z - 8], { level: 1.8, reach: 9 });
         if (a.kind === 'slag' && a.count === 1) game.say('Steer away from the red!', 2.5);
         if (a.kind === 'syre' && a.count === 2) game.say('Steer away!', 2.5);
@@ -542,24 +659,18 @@ export class Ride {
     }
     this.pose(delta, body);
     if (a.kind) this.strike(delta, a);
-    kraken.update(delta, { at: body, heading: Math.atan2(this.x - body.x, this.z - body.z), look: game.head, mouth: end ? 1 - 0.6 * smooth(this.dead.time, 1.6, 3) : Math.min(1, this.roar), hurt: Math.min(1, this.hurt * 1.6), dying: end ? smooth(this.dead.time, 0.7, 3) : 0, arms: this.arms });
+    kraken.update(delta, { at: body, heading: Math.atan2(this.x - body.x, this.z - body.z), look: game.head, mouth: end ? 1 - 0.6 * smooth(this.dead.time, 1.6, 3) : Math.max(Math.min(1, this.roar), a.open > 0 ? 1 : 0), hurt: Math.min(1, this.hurt * 1.6), dying: end ? smooth(this.dead.time, 0.7, 3) : 0, arms: this.arms });
     this.target.position.copy(kraken.head);
-    this.target.position.y -= 3;
-  }
-
-  // Den siden der det er lengst til neste hindring.
-  freeSide() {
-    const room = (s) => {
-      const x = this.home.x + this.side + s * 4;
-      if (Math.abs(this.side + s * 4) > SIDE) return 0;
-      return Math.min(60, ...this.course.map((o) => this.z - o.mesh.position.z).filter((d, i) => d > -4 && Math.abs(this.course[i].mesh.position.x - x) < this.course[i].r + 1));
-    };
-    return room(1) > room(-1) ? 1 : -1;
-  }
-
-  showWay(s) {
-    this.arrow.visible = Boolean(s);
-    if (s) this.arrow.scale.x = s;
+    this.target.position.y += 2.4; // midt i munnen
+    this.target.closed = !(a.open > 0) && !end;
+    this.target.radius = part.size;
+    // Et svakt lys i svelget viser at den er åpen.
+    this.mouth = (this.mouth ?? 0) + ((a.open > 0 && !end ? 1 : 0) - (this.mouth ?? 0)) * Math.min(1, delta * 6);
+    this.glow.visible = this.mouth > 0.02;
+    this.glow.material.uniforms.uMuch.value = this.mouth * (0.75 + 0.2 * Math.sin(this.time * 5));
+    c.subVectors(game.head, this.target.position).normalize();
+    this.glow.position.copy(this.target.position).addScaledVector(c, 3.2);
+    this.glow.scale.setScalar(2.6);
   }
 
   // Der armene er når de ikke gjør noe: noen slår i vannet, og noen veiver i lufta.
@@ -585,6 +696,15 @@ export class Ride {
         [pace, curl] = [5, 2.6];
       }
       arm.want.set(body.x + Math.sin(turn) * r, body.y + high, body.z + Math.cos(turn) * r);
+      if (!this.dead && !(this.hurt > 0) && (i === 3 || i === 4 || i === 5)) {
+        // Tre av armene holdes foran ansiktet som et skjold, og slås til side når den gaper.
+        const [tx, tz] = [this.x - body.x, this.z - body.z];
+        const l = Math.hypot(tx, tz) || 1;
+        const o = (i - 4) * (a.open > 0 ? 13 : 3.2);
+        const out = a.open > 0 ? 5 : 8 - 2 * (this.flinch ?? 0);
+        arm.want.set(body.x + tx / l * out - tz / l * o, (this.kraken.head.y || body.y + 13) + (a.open > 0 ? 5 : 3.4 - 1.6 * Math.abs(i - 4) + 0.6 * Math.sin(this.time * 1.4 + i)), body.z + tz / l * out + tx / l * o);
+        [pace, curl] = [3.4, a.open > 0 ? 1.8 : 1.1];
+      }
       const busy = a.kind && (a.kind === 'slag' ? i === 0 : i < 2);
       if (busy) return;
       arm.power += (0.25 - arm.power) * Math.min(1, delta * 2);
@@ -598,8 +718,6 @@ export class Ride {
 
   strike(delta, a) {
     a.time += delta;
-    if (a.done) this.arrow.visible = false;
-    this.arrow.position.x = this.arrow.scale.x * (0.15 + 0.15 * Math.sin(a.time * 8));
     const X = this.home.x;
     const t = a.time;
     if (a.kind === 'slag') {
@@ -608,13 +726,13 @@ export class Ride {
       const x = X + a.x;
       const m = this.strip;
       m.visible = t < hit + 0.1;
-      m.position.set(x, 0.55, this.z - 17);
+      m.position.set(x, this.y + 0.9, this.z - 17);
       m.scale.set(3.4, 1, 48);
       m.material.uniforms.uMuch.value = smooth(t, 0, 0.3) * (0.7 + 0.3 * smooth(t, 0.9, 1.5));
       // Armen løftes tungt, legger seg bakover og henger et øyeblikk. Så kommer slaget innenfra og ut, og tuppen smeller ned sist.
       const lift = smooth(t, 0, 1.3);
       const back = smooth(t, 1.2, warn);
-      const low = b.set(x, LEVEL + 0.4, this.z - 1);
+      const low = b.set(x, this.y + 0.7, this.z - 1);
       if (t < warn) {
         glide(arm.tip, arm.speed, c.set(x - a.side * 1.5 * back, 15 + 4 * back, this.z - 8 - 7 * back), 3.4, delta);
         a.from = arm.tip.clone().sub(low);
@@ -650,14 +768,14 @@ export class Ride {
       arm.spit = smooth(t, 0.1, spit) * (1 - smooth(t, spit, spit + 0.4));
       const ring = this.rings[i];
       ring.visible = t < hit + 0.05;
-      ring.position.set(x, 0.55, this.z - 1);
+      ring.position.set(x, this.y + 0.9, this.z - 1);
       ring.scale.set(4.2, 1, 6);
       ring.material.uniforms.uMuch.value = smooth(t, 0.1, 0.5);
       const glob = this.globs[i];
       glob.visible = t > spit && t < hit;
       const k = clamp((t - spit) / (hit - spit), 0, 1);
       if (glob.visible) {
-        glob.position.lerpVectors(arm.tip, new THREE.Vector3(x, 0.4, this.z - 1), k);
+        glob.position.lerpVectors(arm.tip, new THREE.Vector3(x, this.y + 0.7, this.z - 1), k);
         glob.position.y += 7 * Math.sin(Math.PI * k);
         glob.scale.set(1 + 0.2 * Math.sin(t * 19), 1 + 0.2 * Math.cos(t * 17), 1);
       }
@@ -673,9 +791,9 @@ export class Ride {
 
   rest(a) {
     a.kind = null;
-    a.wait = mix(3.6, 2.4, this.progress);
+    a.wait = PARTS[this.part].wait;
     if (this.monsterAt && Math.random() < 0.3) { this.roar = 1.6; this.sound.from('blekkbrol', [this.monsterAt.x, 12, this.monsterAt.z], { level: 2, rate: 1.1, reach: 18 }); }
-    this.strip.visible = this.arrow.visible = false;
+    this.strip.visible = false;
     for (const m of [...this.rings, ...this.globs]) m.visible = false;
   }
 
@@ -684,17 +802,19 @@ export class Ride {
   weather(delta) {
     const part = past(this.z, ...NIGHT);
     // Uværet blir verre og verre helt til du er framme. Bare bølgene legger seg inne ved land.
-    const p = this.stage === 'fart' || this.stage === 'synker' || this.stage === 'i land' ? this.progress : 0;
-    const near = this.near ? past(this.z, this.shore + 80, this.shore) : 0;
+    const p = this.stage === 'fart' || this.stage === 'synker' || this.stage === 'velter' ? this.progress : 0;
+    // Rett før tsunamien legger bølgene seg og lufta klarner, så du ser det som kommer.
+    this.still = clamp((this.still ?? 0) + (this.dead?.time > WAVE.after - 2.5 ? delta / 3 : -1), 0, 1);
+    const { still } = this;
     setMood('by', 'storm', part);
-    wild.value = mix(0.07, 0.85 + 0.25 * p, this.rough) * (1 - 0.7 * near);
-    this.rain.material.uniforms.uMuch.value = part * mix(0.45, 1, p);
-    this.heavy.material.uniforms.uMuch.value = part * smooth(p, 0.35, 0.95);
+    wild.value = mix(0.07, 0.5 + 1.1 * p, this.rough) * (1 - 0.75 * still);
+    this.rain.material.uniforms.uMuch.value = part * mix(0.45, 1, p) * (1 - 0.6 * still);
+    this.heavy.material.uniforms.uMuch.value = part * smooth(p, 0.35, 0.95) * (1 - still);
     // Tåka tetner, men du skal fortsatt rekke å se det du må styre unna.
-    air.uThick.value += 0.013 * p * part;
-    for (const c of [air.uLow, air.uGlowing, air.uHigh]) c.value.multiplyScalar(1 - 0.4 * p * part); // og himmelen mørkner
+    air.uThick.value = (air.uThick.value + 0.013 * p * part) * (1 - 0.8 * still);
+    for (const c of [air.uLow, air.uGlowing, air.uHigh]) c.value.multiplyScalar(1 - 0.4 * p * part * (1 - still)); // og himmelen mørkner
     this.banks = (this.banks ?? 1) - delta * p * part;
-    if (this.banks < 0 && this.stage === 'fart') {
+    if (this.banks < 0 && this.stage === 'fart' && !still) {
       this.banks = 0.22;
       this.spray.puff(this.x + (Math.random() - 0.5) * 44, 1.5 + 2 * Math.random(), this.z - 28 - 30 * Math.random(), 9 + 5 * Math.random(), 4.5, 1.5, 0.2, 1);
     }
@@ -708,8 +828,9 @@ export class Ride {
     boat.value.set(this.x, this.z, this.stage === 'start' || this.stage === 'om bord' ? 0 : smooth(-this.z, -4, 8), smooth(this.speed, 1, 7));
     // Høyden er jevnet ut, så båten glir over bølgene.
     const want = heightAt(this.x, this.z);
-    this.y += (want * 0.8 - this.y) * (delta ? Math.min(1, delta * 1.8) : 1);
-    const pitch = clamp((heightAt(this.x, this.z - 4) - heightAt(this.x, this.z + 4)) * 0.05, -0.05, 0.05);
+    this.y += (want - this.y) * (delta && !this.wave ? Math.min(1, delta * 4) : 1);
+    const steep = heightAt(this.x, this.z - 4) - heightAt(this.x, this.z + 4);
+    const pitch = this.wave ? 0.75 * Math.atan(steep / 8) : clamp(steep * 0.05, -0.05, 0.05);
     const roll = clamp((heightAt(this.x + 2, this.z) - heightAt(this.x - 2, this.z)) * 0.07, -0.05, 0.05);
     this.jolt = Math.max(0, (this.jolt ?? 0) - delta * 2.2);
     const down = this.stage === 'synker' ? smooth(this.time, 0, 1.6) * 0.9 : 0;
@@ -740,24 +861,6 @@ export class Ride {
     this.group.add(palms.mesh(this.world.mats.iron));
   }
 
-  land(delta) {
-    const { game } = this;
-    this.speed *= Math.exp(-delta * 2.2);
-    this.z -= this.speed * delta;
-    this.kraken.root.visible = false;
-    this.gun.sheathe();
-    this.engine?.set({ level: 0.7 * (1 - smooth(this.time, 0, 1)) });
-    game.veil.visible = true;
-    game.veil.material.opacity = smooth(this.time, 0.7, 1.8);
-    if (this.time < 1.9) return;
-    this.close();
-    game.startTrip('kart', { to: 'oya' });
-    Object.assign(game.trip, { plain: true, time: 0.4 });
-    game.passage.hide();
-    game.veil.visible = true;
-    game.veil.material.opacity = 1;
-  }
-
   // Båten går ned. Du mister et liv, og prøver stormen en gang til. Har du funnet bazookaen, beholder du den.
   sink(delta) {
     const { game } = this;
@@ -779,10 +882,13 @@ export class Ride {
     this.rest(this.attack);
     this.kraken.root.visible = false;
     this.monsterAt = null;
-    this.near = this.warned = this.missed = false;
+    this.warned = this.missed = false;
     this.dead = this.raftAt = null;
     this.recoil = this.hurt = 0;
-    this.health = Math.max(this.health, 1);
+    // Du begynner på starten av den delen av kampen du var kommet til.
+    this.health = Math.max(1, Math.round(ROCKETS * (1 - this.part / PARTS.length)));
+    this.glow.visible = false;
+    this.mouth = 0;
     this.gun.clear();
     this.raft.visible = this.raftRing.visible = false;
     if (!this.gun.owned) this.gun.root.visible = false;
@@ -815,11 +921,13 @@ export class Ride {
     this.kraken.root.visible = false;
     this.kraken.root.removeFromParent();
     this.pointer.removeFromParent();
-    this.arrow.removeFromParent();
     this.group.traverse((o) => { if (o !== this.group) o.geometry?.dispose(); });
     this.group.removeFromParent();
     for (const c of [...this.town, ...this.cityThings]) c.visible = true;
     this.boat.root.position.copy(this.home);
+    this.under?.dispose();
+    this.rumble?.stop();
+    wall.value.set(0, 0, 1, 1);
     boat.value.set(0, 0, 0, 0);
     wild.value = 0.07;
     air.uBolt.value = 0;
