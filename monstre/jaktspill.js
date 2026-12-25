@@ -200,7 +200,7 @@ export class HuntGame extends Game {
     if (!this.monsters.length && !sea) this.monsters = [make({ unmarked: this.unmarked })];
     while (this.arena && this.monsters.length < MOST) this.monsters.push(make({ danger }));
     for (const m of this.monsters) Object.assign(m.hunter.choices, GENTLE[bane.key]);
-    for (const m of this.monsters) { m.onArmour = (...how) => this.crack(...how); m.onFall = (o) => this.thud(o); }
+    for (const m of this.monsters) { m.onArmour = (...how) => this.crack(...how); m.onFall = (o) => this.thud(o); m.onShield = (...how) => this.clang(...how); }
     if (this.arena) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
     this.figureLight = light;
@@ -748,7 +748,21 @@ export class HuntGame extends Game {
     });
   }
 
+  // Skjoldet får et slag, og til slutt går det i stykker.
+  clang(m, gone) {
+    const { x, y, z } = m.guard.group.getWorldPosition(new THREE.Vector3());
+    this.sound?.from('metall', [x, y, z], { level: gone ? 1.3 : 1, rate: gone ? 0.7 : 1.05 + 0.2 * Math.random(), reach: 3 });
+    m.voice.once('knas', gone ? 1 : 0.35, undefined, gone ? 0.9 : 1.5);
+    this.shudder(1, gone ? 200 : 60);
+    if (!gone && !this.toldShield) { this.toldShield = true; this.say?.('Break the shield!', 2.5); }
+    this.splinters.burst(gone ? 45 : 8, this.bane.groundAt?.(x, z) ?? 0, (d) => {
+      d.at.set(x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.6, z + (Math.random() - 0.5) * 0.5);
+      d.speed.set(Math.random() - 0.5, 0.3 + 0.7 * Math.random(), Math.random() - 0.5).multiplyScalar(gone ? 5 : 2.5);
+    });
+  }
+
   fell(m, way = null) {
+    if (m.shield > 0) { m.shield = 0; this.clang(m, true); }
     if (way) this.behead(m, way);
     m.topple(way ?? v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).normalize());
     m.voice.once('hyl3', 0.5);
@@ -834,9 +848,11 @@ export class HuntGame extends Game {
       const { x, z } = m.hunter;
       const low = m.root.position.y;
       if (!sword.strikes(m, x, z, low + 0.1, low + 1.6 * m.kind.size, 0.42 * m.kind.size)) continue;
-      m.voice.once('slag', 0.9);
+      const blocked = m.blocks(this.head.x, this.head.z);
+      if (!blocked) m.voice.once('slag', 0.9);
       m.voice.once('sjokk', 0.25 + 0.15 * sword.power);
-      this.bleed(sword.contact(x, z, low + 0.1, low + 1.6 * m.kind.size), 14);
+      if (blocked) this.spark(sword.contact(x, z, low + 0.1, low + 1.6 * m.kind.size), 22);
+      else this.bleed(sword.contact(x, z, low + 0.1, low + 1.6 * m.kind.size), 14);
       this.shudder(Math.min(1, 0.55 + 0.25 * sword.force), 90, 'R');
       // Treffer du i hodehøyde, gjør det mer vondt. Er det nok til å felle det, ryker hodet.
       const neck = m.figure.bones.Hode?.getWorldPosition(v).clone();
