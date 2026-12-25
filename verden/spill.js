@@ -356,7 +356,7 @@ export class Game {
       if (source.handedness === 'left') {
         if (Math.hypot(x, y) > DEAD) move.set(x, y);
       } else if (source.handedness === 'right') {
-        if (Math.abs(x) > 0.6 && !this.turned && !this.light) {
+        if (Math.abs(x) > 0.6 && !this.turned && !this.light && !this.quest?.finale?.flight?.flying) {
           this.turned = true;
           this.turnBody(x > 0 ? -TURN : TURN);
         }

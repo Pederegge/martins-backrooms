@@ -132,14 +132,14 @@ export function earth(sun = new THREE.Vector3(-0.6, 0.35, 0.7).normalize()) {
 }
 
 // En stripete gasskjempe (1) eller en gold måne (2).
-export const planet = (kind) => new THREE.ShaderMaterial({
-  uniforms: shared, defines: { KIND: kind }, vertexShader: GLOBE,
+export const planet = (kind, sun = new THREE.Vector3(-0.6, 0.35, 0.7)) => new THREE.ShaderMaterial({
+  uniforms: { ...shared, uSun: { value: sun } }, defines: { KIND: kind }, vertexShader: GLOBE,
   fragmentShader: /* glsl */`
-    uniform sampler2D uNoise; uniform float uTime; varying vec3 vN, vP, vV;
+    uniform sampler2D uNoise; uniform float uTime; uniform vec3 uSun; varying vec3 vN, vP, vV;
     float n3(vec3 p, float s) { vec3 a = abs(normalize(p)); a /= a.x + a.y + a.z; return texture2D(uNoise, p.xy * s).r * a.z + texture2D(uNoise, p.yz * s + 0.3).r * a.x + texture2D(uNoise, p.zx * s + 0.6).r * a.y; }
     void main() {
       vec3 p = normalize(vP), n = normalize(vN), v = normalize(vV);
-      vec3 sun = normalize(vec3(-0.6, 0.35, 0.7));
+      vec3 sun = normalize(uSun);
       vec3 c;
       float shade = 1.0;
       #if KIND == 1
