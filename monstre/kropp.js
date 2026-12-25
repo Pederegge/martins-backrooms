@@ -1,6 +1,8 @@
 // Spillerens egen kropp. Den følger hodet, og armene følger kontrollerne i VR.
 import * as THREE from 'three';
 import { Figure } from './figur.js';
+import { Alive } from './liv.js';
+import { grow } from './pels.js';
 import { Strokes } from './svommetak.js';
 
 const HIDDEN = 'Hodet';       // delen man ellers ville sett innsiden av
@@ -79,7 +81,9 @@ function setWorld(bone, turn) {
 
 export class PlayerBody {
   constructor(file, light) {
-    this.figure = new Figure(file, light);
+    this.figure = new Figure(file, light, { own: true });
+    grow(this.figure);
+    this.alive = new Alive(this.figure); // ansiktet ser du bare i speil
     this.root = this.figure.root;
     for (const m of this.figure.meshes) if (m.name.startsWith(HIDDEN)) m.visible = false;
     this.root.updateWorldMatrix(true, true);
@@ -180,6 +184,7 @@ export class PlayerBody {
     this.figure.update(delta, head);
     for (const side of ['L', 'R']) this.figure.bones[`Overarm${side}`]?.scale.setScalar(big);
     this.walk(delta);
+    this.alive.update(delta);
     this.root.updateWorldMatrix(true, true);
     for (const side of ['L', 'R']) if (hands[side]) this.reach(side, hands[side], big);
     if (!inVR) this.swim(delta, head, forward, swimming, under, big);

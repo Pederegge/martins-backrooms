@@ -60,7 +60,7 @@ export class Intro extends Film {
     for (const e of game.sound.emitters) if (e.live) game.sound.close(e);
     this.emitters = game.sound.emitters;
     game.sound.emitters = [];
-    for (const name of ['ufo', 'straale', 'straalejakt', 'ping', 'loft', 'avgang', 'pesing', 'verktoy', 'sag', 'sagmotor', 'hyper', 'hjerte', 'hvisking', 'piping', 'bit', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'sjimp-klynk', 'sjimp-klynk2', 'sjimp-vaakne', 'sjimp-glad']) load(game.context, name).catch(() => {});
+    for (const name of ['ufo', 'straale', 'straalejakt', 'ping', 'loft', 'avgang', 'pesing', 'verktoy', 'laser', 'skann', 'holo', 'varsel', 'servo', 'klikker', 'spenn', 'hyper', 'hjerte', 'hvisking', 'piping', 'bit', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'sjimp-klynk', 'sjimp-klynk2', 'sjimp-vaakne', 'sjimp-glad']) load(game.context, name).catch(() => {});
     this.outdoors();
     this.window();
     this.operation = new Operation(game, this.group);
@@ -469,7 +469,7 @@ export class Intro extends Film {
 
   benk(delta, t) {
     this.operation.update(delta);
-    this.dark = Math.max(this.operation.blind ? 1 : 0, 1 - smooth(t, 0.2, 1.4), smooth(t, LENGTH - 1, LENGTH - 0.2));
+    this.dark = Math.max(this.operation.dark, smooth(t, LENGTH - 0.5, LENGTH - 0.1));
     this.time = this.operation.time;
     if (t < LENGTH) return;
     this.operation.root.visible = false;

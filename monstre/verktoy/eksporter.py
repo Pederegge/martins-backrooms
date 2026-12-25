@@ -45,7 +45,7 @@ for o in [*rigs, *meshes]:
     o.select_set(True)
 bpy.ops.export_scene.gltf(
     filepath=TARGET, export_format='GLB', use_selection=True, export_apply=True,
-    export_animations=bool(names), export_animation_mode='ACTIONS', export_yup=True, export_cameras=False, export_lights=False,
+    export_animations=bool(names), export_animation_mode='ACTIONS', export_yup=True, export_attributes=os.path.basename(TARGET).startswith('spiller'), export_cameras=False, export_lights=False,
     export_image_format='WEBP', export_image_quality=82, export_force_sampling=True, export_anim_slide_to_zero=True,
 )
 print(f'Lagret {TARGET}, {os.path.getsize(TARGET) // 1024} kB')

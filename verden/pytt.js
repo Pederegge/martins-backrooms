@@ -9,6 +9,7 @@ import { START } from './jungel.js';
 import { CELL } from './bane.js';
 import { solid } from './kosmos.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
+import { grow } from '../monstre/pels.js';
 
 const AHEAD = 0.72;        // så langt foran føttene ligger pytten
 const SIZE = [0.92, 0.72]; // halve bredden og halve lengden
@@ -135,6 +136,7 @@ export class Puddle {
       if (this.gone) return;
       this.twin = new Figure(file, mirrored, { own: true });
       for (const m of this.twin.meshes) { m.renderOrder = -2; m.visible = !m.name.startsWith('Stubb'); }
+      grow(this.twin);
       this.twin.root.visible = false;
       this.under.add(this.twin.root);
     }).catch(() => {});
@@ -302,6 +304,7 @@ export class Puddle {
       bone.quaternion.copy(from.quaternion);
       bone.scale.copy(from.scale);
     }
+    for (const name of ['uBlink', 'uGaze']) twin.uniforms[name].value = mine.uniforms[name].value;
     // Hodet ser dit du ser, og nikker litt når det tygger.
     const { Hode } = mine.bones;
     if (!Hode) return;
