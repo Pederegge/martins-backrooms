@@ -8,6 +8,8 @@ const STANDS = 0.3;    // så mye over et dekk må øynene være for at du står
 const EYE = 0.75;      // øynene er så høyt over bakken
 const OVER = 0.35;     // så høye murrester skritter du over
 const THICK = 0.2;     // fra midten av en husvegg og ut til siden av den
+const RIM = 0.04;      // det samme for siden av en rampe
+const SLOPE = 0.65;    // og så mye høyere kan rampen være rett ved siden av deg uten å være i veien
 const GRIP = 0.16;     // så nær en vegg eller en kant må hånden være for å få tak
 const NONE = [];
 
@@ -46,6 +48,23 @@ export class Terrain extends Bane {
       }
     };
     for (const w of this.houses.walls) put('walls', w, Math.min(w[0], w[2]) - 0.8, Math.min(w[1], w[3]) - 0.8, Math.max(w[0], w[2]) + 0.8, Math.max(w[1], w[3]) + 0.8);
+    // Sidene på ramper og kanaler, i korte biter, så foten av en rampe er åpen fra alle kanter. Den siste verdien er hvor høyt du kan stige over.
+    for (const p of this.pieces) {
+      if (!p.solid) continue;
+      for (const [ax, az, bx, bz] of [[p.x0, p.z0, p.x0, p.z1], [p.x1, p.z0, p.x1, p.z1], [p.x0, p.z0, p.x1, p.z0], [p.x0, p.z1, p.x1, p.z1]]) {
+        const n = Math.round(Math.hypot(bx - ax, bz - az) / 0.5);
+        const [ox, oz] = ax === bx ? [ax === p.x0 ? -0.1 : 0.1, 0] : [0, az === p.z0 ? -0.1 : 0.1];
+        for (let i = 0; i < n; i++) {
+          const at = (t) => [ax + (bx - ax) * t, az + (bz - az) * t];
+          const [mx, mz] = at((i + 0.5) / n);
+          const inner = Terrain.heightOf(p, mx, mz);
+          const outer = this.floorFor(mx + ox, mz + oz, inner + 1); // et dekk høyt over teller ikke
+          if (Math.abs(inner - outer) < STEP) continue;
+          const w = [...at(i / n), ...at((i + 1) / n), Math.min(inner, outer) - 0.5, Math.max(inner, outer), RIM, SLOPE];
+          put('walls', w, Math.min(w[0], w[2]) - 0.8, Math.min(w[1], w[3]) - 0.8, Math.max(w[0], w[2]) + 0.8, Math.max(w[1], w[3]) + 0.8);
+        }
+      }
+    }
     for (const f of this.houses.floors) put('floors', f, f.x0, f.z0, f.x1, f.z1);
   }
 
@@ -60,7 +79,7 @@ export class Terrain extends Bane {
 
   // Er det husvegg akkurat her? Hendene stopper mot den.
   solidAt(x, y, z) {
-    for (const w of this.near('walls', x, z)) if (y > w[4] && y < w[5] && Terrain.gap(w, x, z) < THICK) return true;
+    for (const w of this.near('walls', x, z)) if (y > w[4] && y < w[5] && Terrain.gap(w, x, z) < (w[6] ?? THICK)) return true;
     return false;
   }
 
@@ -69,7 +88,7 @@ export class Terrain extends Bane {
   holdAt(x, y, z, hung = false) {
     const reach = GRIP * (hung ? 2.2 : 1);
     if (this.grid && y > this.houses.top) return null;
-    for (const w of this.near('walls', x, z)) if (y > w[4] - 0.1 && y < w[5] + reach && Terrain.gap(w, x, z) < THICK + reach) return w;
+    for (const w of this.near('walls', x, z)) if (y > w[4] - 0.1 && y < w[5] + reach && Terrain.gap(w, x, z) < (w[6] ?? THICK) + reach) return w;
     for (const f of this.near('floors', x, z)) if (Math.abs(y - f.at(x, z) + 0.12) < 0.16 + reach) return f;
     if (!this.climb) return null;
     for (const p of this.pieces) {
@@ -121,7 +140,7 @@ export class Terrain extends Bane {
   // Veggene som er i veien for kroppen når øynene er i denne høyden. Lave murrester går du over, og gjennom åpninger er det fritt.
   // Høyere opp enn husene er regnet ut, er de tette hele veien rundt.
   wallsAt(x, z, eyes) {
-    if (this.grid && eyes < this.houses.top + 2) return this.near('walls', x, z).filter((w) => w[4] < eyes + 0.05 && w[5] > eyes - EYE + OVER);
+    if (this.grid && eyes < this.houses.top + 2) return this.near('walls', x, z).filter((w) => w[4] < eyes + 0.05 && w[5] > eyes - EYE + (w[7] ?? OVER));
     return (this.grid || eyes >= 3.2 ? this.outside : this.walls).filter(([ax, az, bx, bz]) => x > Math.min(ax, bx) - 1 && x < Math.max(ax, bx) + 1 && z > Math.min(az, bz) - 1 && z < Math.max(az, bz) + 1);
   }
 
@@ -200,7 +219,7 @@ export class Terrain extends Bane {
     const b = this.floorAt(x, y);
     if (!a && !b) return 0;
     if (!a || !b || this.shut.has(`${vertical ? 'v' : 'h'} ${x} ${y}`)) return 3;
-    if (!this.pieces.length) return 0;
+    if (!this.pieces.length || this.grid) return 0;
     const eyes = this.eyes();
     if (eyes === Infinity) return 0;
     const px = (vertical ? x : x + 0.5) * CELL;

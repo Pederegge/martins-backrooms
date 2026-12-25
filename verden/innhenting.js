@@ -57,8 +57,8 @@ export class Chase {
       this.pounded++;
       city.slam(32 + (Math.random() - 0.5) * 5, 1 + 0.25 * this.pounded);
     }
-    // Er du rask, kommer den litt før.
-    if (this.time < COMES.out + this.extra * 0.4 - 2.5 * Math.min(2, this.ride.step)) return;
+    // Er du rask, kommer den i det motoren kveles. Se stall() i storm.js.
+    if (this.time < COMES.out + this.extra * 0.4) return;
     this.part = 'går';
     this.heading = Math.PI;
     this.feet = { L: new THREE.Vector3(30.2, this.floor(30, FROM), FROM), R: new THREE.Vector3(33.8, this.floor(33, FROM), FROM) };

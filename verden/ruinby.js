@@ -128,7 +128,7 @@ export async function map() {
   }
   const trunks = [
     ...solid.posts,
-    ...CLIFFS.map(([x, z, r]) => ({ x, z, r: r * 0.9, top: 9 })),
+    ...CLIFFS.map(([x, z, r]) => ({ x, z, r: r * 0.75, top: 9 })),
     ...POSTS.map(([x, z]) => ({ x, z, r: 0.17, top: 9 })),
     ...PILLARS.map(([x, z, top, r = 0.36]) => ({ x, z, r, top })),
     ...[-0.8, 0, 0.8].map((s) => ({ x: STATION.x + s, z: STATION.z + 0.5, r: 0.62, top: 2.2 })),
