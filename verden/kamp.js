@@ -9,7 +9,7 @@ const WAVES = [
   { kinds: ['kryper', 'sag', 'liten'], most: 2, prize: 'sverddel', pace: { pause: 0.65, windup: 0.95 } },
   { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true },
   { kinds: ['spytter', 'kriger', 'kryper', 'stor'], most: 3, prize: 'sverddel', pace: { pause: 0.45, windup: 0.9, steady: 1, together: 2 } },
-  { kinds: ['hornet', 'sag', 'kryper', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.35, windup: 0.8, steady: 1, together: 2 } },
+  { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kjempe'], most: 3, pace: { pause: 0.35, windup: 0.8, steady: 1, together: 2 } },
 ];
 // Alle slagene som trengs, så figurene er hentet før kampen begynner.
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');

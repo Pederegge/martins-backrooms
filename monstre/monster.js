@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Figure } from './figur.js';
 import { CHOICES, Hunter } from './jeger.js';
+import { Shield } from './skjold.js';
 import { Voice } from './stemme.js';
 
 // Slagene av monstre. De er bygget av samme figur, men er ulike å møte.
@@ -17,6 +18,8 @@ export const KINDS = {
   sag: { size: 1.05, pitch: 0.8, health: 2, saw: true, choices: { walk: 1.2, chase: 1.75, hearing: 7, reach: 1.15 } },
   // Disse kommer i arenaen og på romskipet.
   kriger: { health: 2, size: 1.12, head: 0.95, pitch: 0.85, choices: { walk: 1.5, chase: 1.85, reach: 1.0 } },
+  // Krigeren med skjold. shield er hvor mange slag skjoldet tåler forfra. Det er til side mens den stikker.
+  skjold: { health: 2, shield: 3, size: 1.16, head: 0.95, pitch: 0.75, figure: 'kriger', choices: { walk: 1.3, chase: 1.6, reach: 1.0 } },
   // Minibossen i arenaen: et stort monster 2 med blaster. Den er redd kulene sine når de kommer i retur.
   miniboss: { health: 12, size: 1.6, figure: 'sag', pitch: 0.55, saw: true, shoots: true, choices: { walk: 1.3, chase: 1.25, sight: 30, memory: 30, reach: 1.5 } },
   // Lite og lavt, og det raskeste av dem. Ett slag er nok.
@@ -93,6 +96,7 @@ export class Monster {
     figure.root.visible = false;
     this.root.add(figure.root);
     this.figures[name] = figure;
+    if (name === 'kriger' && !this.guard) this.root.add((this.guard = new Shield()).group);
   }
 
   // Blir et annet slag monster.
@@ -112,6 +116,8 @@ export class Monster {
   heal() {
     this.health = this.kind.health;
     this.armour = this.kind.armour ?? 0;
+    this.shield = this.guard ? this.kind.shield ?? 0 : 0;
+    if (this.shield) { this.guard.aside = this.guard.kick = 0; this.guard.wear(this.shield, this.kind.shield); }
     for (const m of this.figure.meshes) if (m.name === 'Panser') m.material.visible = this.armour > 0;
   }
 
@@ -145,8 +151,24 @@ export class Monster {
     this.tipWay.normalize();
   }
 
+  // Tar skjoldet et slag som kommer herfra?
+  blocks(x, z) { return this.shield > 0 && this.guard.covers(this.hunter, x, z); }
+
+  // Skjoldet tok slaget. Et stort skudd knuser det med en gang.
+  dent(x, z, force) {
+    const { guard, hunter } = this;
+    this.shield = Math.max(0, this.shield - (force > 2 ? 9 : force < 1 ? 0.5 : 1));
+    guard.kick = 1;
+    guard.wear(this.shield, this.kind.shield);
+    this.shaking = true;
+    this.shove(x, z, this.shield ? 0.45 : 1.4);
+    hunter.stun = Math.max(hunter.stun, this.shield ? 0.2 : 1.5);
+    this.onShield?.(this, !this.shield);
+  }
+
   // Et slag med sverdet. Svarer ja når det har fått nok.
   strike(x, z, power, force = 1, dizzy = this.kind.shoots && !this.kind.spits ? 0.45 : 1) {
+    if (this.blocks(x, z)) { this.dent(x, z, force); return false; }
     if (this.armour > 0) {
       // Panseret tar støyten. Et stort skudd sprenger det med en gang.
       this.armour -= force > 2 ? 9 : force < 1 ? 0.5 : 1;
@@ -292,6 +314,7 @@ export class Monster {
     if (before === 1 && !down) this.voice.once('knurr', 1);
     if (this.sunk === 1) {
       for (const m of this.figure.meshes) m.visible = false;
+      if (this.guard) this.guard.group.visible = false;
       return false;
     }
     this.time += delta;
@@ -349,6 +372,7 @@ export class Monster {
   pose(delta, eye) {
     const { Hode } = this.figure.bones;
     this.figure.update(delta, eye);
+    this.guard?.update(delta, { root: this.root, arm: this.figure.bones.UnderarmL, head: this.figure.bones.Munn ?? this.figure.bones.Hode, open: Boolean(this.attack?.locked), shown: this.shield > 0 && this.tip === null && Boolean(this.figure.meshes[0]?.visible) });
     if (!Hode) return;
     this.saw(delta);
     if (this.kind.head) Hode.scale.setScalar(this.kind.head);
@@ -381,6 +405,7 @@ export class Monster {
 
   dispose() {
     this.voice.stop();
+    this.guard?.dispose();
     for (const f of Object.values(this.figures)) f.dispose();
     this.root.removeFromParent();
   }
