@@ -119,12 +119,12 @@ const base = bumps(WIDE, LONG, 2, (x, z) => {
 export async function map() {
   const { City } = await import('./ruinkapittel.js');
   // Hva av husene som er i veien nede på gata. Regnes ut av det samme som tegner dem.
-  const solid = { walls: [], posts: [] };
+  const solid = { walls: [], posts: [], floors: [], top: 12.6 };
   const rooms = [];
   for (const [n, [x0, z0, x1, z1, floors, more = {}]] of HOUSES.entries()) {
-    if (!floors || more.low) continue;
+    if (!floors) continue;
     ruin({}, x0, z0, x1, z1, floors, n * 31 + 3, more, solid);
-    rooms.push({ x0, z0, x1, z1, high: 2.9 });
+    if (!more.low) rooms.push({ x0, z0, x1, z1, high: 2.9 });
   }
   const trunks = [
     ...solid.posts,
@@ -138,7 +138,7 @@ export async function map() {
     ...CARS.flatMap(([x, z, a]) => [-1.4, 0, 1.4].map((s) => ({ x: x + Math.cos(a) * s, z: z - Math.sin(a) * s, r: 0.7, high: s ? 0.8 : 1.28 }))),
     ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, high: h })),
   ];
-  const bane = new Terrain({ name: 'The ruined city', key: 'ruinbyen', wide: WIDE / CELL, long: LONG / CELL, ground: base.at, open: OPEN, pieces: PIECES, start: START, trunks, mounds, walls: solid.walls, rooms, streets: STREETS });
+  const bane = new Terrain({ name: 'The ruined city', key: 'ruinbyen', wide: WIDE / CELL, long: LONG / CELL, ground: base.at, open: OPEN, pieces: PIECES, start: START, trunks, mounds, walls: solid.walls.filter((w) => w[4] < 1 && w[5] > 0.6), rooms, streets: STREETS, houses: solid, climb: true });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new City(quest);
   bane.gate(true);

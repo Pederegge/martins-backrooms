@@ -74,7 +74,7 @@ export function wallAt(bane, x, z) {
 // Stammen hånden er inntil, eller null. bane.trunks er loddrette stammer: { x, z, r, top }, i meter.
 export function trunkAt(bane, x, y, z, reach = REACH) {
   if (!bane.trunks) return null;
-  return bane.trunks.find((t) => y < t.top && Math.hypot(x - t.x, z - t.z) < t.r + NEAR + reach) ?? null;
+  return bane.trunks.find((t) => y < t.top && y > (t.low ?? -Infinity) && Math.hypot(x - t.x, z - t.z) < t.r + NEAR + reach) ?? null;
 }
 
 // Stopper hånden mot barken. Svarer med stammen den møtte. over er stammen hånden alt ligger oppå, og der blir den når du presser.
@@ -127,16 +127,16 @@ export function stopAt(bane, head, at) {
   const dz = at.z - head.z;
   const steps = Math.ceil(Math.hypot(dx, dz) / STEP);
   // Bassengkanten er en vegg for den som er under vann.
-  const meets = (x, z) => wallAt(bane, x, z) ?? (groundOf(bane, x, z) > head.y + 0.05 ? CLIFF : null);
+  const meets = (x, z, t) => wallAt(bane, x, z) ?? (groundOf(bane, x, z) > head.y + 0.05 || bane.solidAt?.(x, head.y + (at.y - head.y) * t, z) ? CLIFF : null);
   let wall = null;
   for (let i = 1; i <= steps && !wall; i++) {
-    wall = meets(head.x + (dx * i) / steps, head.z + (dz * i) / steps);
+    wall = meets(head.x + (dx * i) / steps, head.z + (dz * i) / steps, i / steps);
     if (!wall) continue;
     let low = (i - 1) / steps;
     let high = i / steps;
     for (let k = 0; k < 4; k++) {
       const mid = (low + high) / 2;
-      if (meets(head.x + dx * mid, head.z + dz * mid)) high = mid;
+      if (meets(head.x + dx * mid, head.z + dz * mid, mid)) high = mid;
       else low = mid;
     }
     at.x = head.x + dx * low;
@@ -231,7 +231,8 @@ export class Arms {
       const { y } = at;
       const wall = stopAt(bane, head, at);
       const met = stopAtTrunk(bane, head, at, hand.over);
-      const trunk = met ?? trunkAt(bane, at.x, at.y, at.z, hand.trunk ? LOOSE : REACH);
+      // En løftet hånd får også tak i husvegger og kanter, der banen har slikt. En lav hånd drar deg bare fram, som før.
+      const trunk = met ?? trunkAt(bane, at.x, at.y, at.z, hand.trunk ? LOOSE : REACH) ?? (this.climbing || y > head.y - 0.3 ? bane.holdAt?.(at.x, at.y, at.z, Boolean(hand.trunk)) ?? null : null);
       if (trunk) {
         hand.over = null;
         if (!hand.trunk) { hand.held = 0; this.met(hand); }
