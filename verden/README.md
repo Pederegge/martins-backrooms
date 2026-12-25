@@ -16,6 +16,7 @@ Viktige filer i `verden/`:
 - `rom/martins-kart.json`: kartet Martin tegnet på ark, gjort om til ruter. I rombyggeren ligger det under «Mine rom».
 - `oppstart.js` og `nyeste.js`: sørger for at samme lenke alltid gir siste utgave. GitHub lar ellers nettleseren bruke lagrede filer i ti minutter. Stopper lastingen, prøver `oppstart.js` én gang til uten `nyeste.js`, og sier så hva som stoppet.
 - `feil.js`: viser feil og tider nederst på siden når noe går galt, for i brillene ser man ikke konsollen.
+- `credits.html`: hvem som har laget lyder og bilder, med lenker til lisensene. Hentes noe nytt utenfra, skal det stå både her og i denne fila.
 - `overfor.js`: sender rommet til brillene med en kode på fire tall, via PeerJS.
 
 Spillet og rombyggeren kjører `HuntGame` fra `monstre/`. Monsteret kommer bare i rom der det er satt ut minst én monsterplass.
