@@ -578,6 +578,7 @@ export async function buildWorld(bane, renderer) {
   let shown = 1; // søylen over utgangen kan slås av mens du har noe annet å gjøre først
   let safe = false;
   let dim = 0;
+  let fed = 1; // strømmen til lampene, fra 0 til 1
   // Strømmen går av og til helt. Da er det mørkt et lite øyeblikk, og så kommer lyset tilbake.
   const power = { level: 1, wait: 25 + Math.random() * 40, out: 0 };
   const flicker = [1, 1].map(() => ({ level: 1, target: 1, wait: 0 }));
@@ -600,6 +601,8 @@ export async function buildWorld(bane, renderer) {
     setSafe(on) { safe = on; },
     // Slukker rommet, fra 0 til 1. Brukes av jumpscarene.
     setDim(much) { dim = much; },
+    // Skrur lampene av og på. Brukes i Gjemsel.
+    setPower(much) { fed = much; },
     // Portalen våkner i løpet av et par sekunder.
     openPortal(t) {
       const lock = locked.get(t);
@@ -688,7 +691,7 @@ export async function buildWorld(bane, renderer) {
       }
       this.dark = power.level < 0.3 && !safe;
       const fire = 0.88 + 0.07 * Math.sin(time * 5.1) + 0.05 * Math.sin(time * 7.7 + 1);
-      look.shared.uLevels.value.set(...(safe ? [1, 1, 1] : [1, flicker[0].level, flicker[1].level].map((l) => l * power.level)), fire);
+      look.shared.uLevels.value.set(...(safe ? [1, 1, 1] : [1, flicker[0].level, flicker[1].level].map((l) => l * power.level * fed)), fire);
     },
     dispose() {
       group.traverse((o) => o.geometry?.dispose());

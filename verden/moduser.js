@@ -18,6 +18,7 @@ export const MODES = [
   { key: 'monsteret', name: 'Be the monster', best: (r) => r.caught && `${r.caught} chimps` },
   { key: 'uendelig', name: 'Endless halls', best: (r) => r.floor && `floor ${r.floor}` },
   { key: 'bossjakt', name: 'Boss rush', best: (r) => (r.time ? clock(r.time) : r.beaten && `${r.beaten} bosses`) },
+  { key: 'gjemsel', name: 'Hide and seek', best: (r) => r.night && `night ${r.night}` },
   { key: 'ettliv', name: 'One life', best: (r) => (r.time ? clock(r.time) : r.place && PLACES[ORDER[r.place]]) },
 ];
 

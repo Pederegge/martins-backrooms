@@ -67,6 +67,7 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, kopiene, rom
 - `ganger.js`: lager ganger og rom som er nye hver gang, med forheng man kan gjemme seg bak og en port inn til startrommet.
 - `bli-monster.js`: Bli monsteret, der apene gjemmer seg og man leter etter dem. Tallene for rundene er `PREY` i `lett.js`.
 - `uendelig.js`: Uendelige ganger, der man leter etter portalen ned til neste etasje. Tallene er `DEEPER` i `lett.js`.
+- `gjemsel.js`: Gjemsel i mørket, der ett monster leter bak forhengene. Tallene er `NIGHTS` i `lett.js`.
 - `ett-liv.js`: Ett liv, hele historien uten å dø. Turen lagres for seg, og historien er ellers den samme.
 - `bossjakt.js`: Bossjakt, seks store monstre etter hverandre i arenaen, på tid. Rekkefølgen er `BOSSES` i `lett.js`.
 - `../monstre/skjold.js`: skjoldet til krigeren i den siste bølgen og i Gladiator. Det tar slag forfra til plankene er borte, og er til side når den stikker.
