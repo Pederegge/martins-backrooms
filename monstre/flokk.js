@@ -12,6 +12,7 @@ const BREAK = 1.6;       // pusterom mellom to angripere
 const MISS = 1.9;        // så lenge står det og tar seg inn etter en bom
 const STAGGER = 0.7;     // så lenge etter den første kan neste begynne, når de er flere om det
 const APART = 1.3;       // så langt holder de seg fra hverandre
+const QUICK = 0.68;      // varselet i historien, der bare ett monster er etter deg, er så mye kortere
 const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
 
 // Hvor hardt de presser på. together er hvor mange som kan angripe samtidig, pause og windup ganger pausene og varselet,
@@ -42,6 +43,32 @@ export class Crowd {
     if (!this.shocks.length) this.shocks.push(new Shock(this.scene));
     for (const s of this.shocks) s.mesh.visible = false;
   }
+
+  // På banene i historien jager de deg hver for seg. Men de slår først, så du ser armene komme og kan rekke unna.
+  alone(delta, m, reached, player, bane) {
+    const { hunter } = m;
+    this.bane = bane;
+    m.rest = Math.max(0, (m.rest ?? 0) - delta);
+    if (hunter.swimming || m.kind.shoots) { if (m.attack) this.stop(m); return reached; }
+    if (hunter.stun > 0 || m.away > 0 || m.sunk > 0 || !m.root.visible) { if (m.attack) this.stop(m); return false; }
+    if (!m.attack) {
+      if (hunter.state !== 'jager' || m.rest > 0 || player.hidden || player.sheltered) return false;
+      const how = attackOf(m);
+      const far = Math.hypot(hunter.x - player.x, hunter.z - player.z);
+      if (far > how.from * m.kind.size && !reached) return false;
+      if (hunter.bane.wallsBetween(hunter.x, hunter.z, player.x, player.z)) return false;
+      m.attack = new Attack(m, QUICK);
+      hunter.held = true;
+      m.voice.once(how.tell, 1);
+    }
+    m.windup = m.attack.time + 0.0001;
+    const what = m.attack.update(delta, player, this);
+    if (what) { this.stop(m); m.rest = what === 'treff' ? 0 : 0.8; }
+    return what === 'treff';
+  }
+
+  // Bølgene i bakken, der ingen flokk styres.
+  ripple(delta) { for (const s of this.shocks) s.update(delta); }
 
   release(monsters) {
     if (!this.used) return;

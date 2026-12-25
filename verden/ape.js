@@ -26,7 +26,7 @@ const EXTRAS = {
     { root: 'OverarmR', parent: 'Rygg', place: [-0.13, 0.1, 0.03], scale: 0.85, side: 'R', at: [-0.4, 0.3, 0.26] },
   ],
   hode: [{ root: 'Hode', parent: 'Bryst', place: [0.17, 0.18, 0.03], turn: [0.1, 0.35, -0.5], scale: 0.62 }],
-  oye: [{ root: 'Hode', only: 'øyne', parent: 'Hode', place: [0.053, 0.122, 0.026], scale: 0.75, half: true }],
+  oye: [{ root: 'Hode', only: 'øyne', parent: 'Hode', place: [0.055, 0.179, 0.080], scale: 0.6, half: true }],
   hand: [{ root: 'HåndL', parent: 'Bryst', place: [0.13, 0.13, 0.02], turn: [0.1, 0, -0.35], scale: 0.9 }],
   haler: [
     { root: 'Hale1', parent: 'Hofte', place: [0.09, 0.03, -0.1], turn: [0, 0, -0.75], scale: 1.25 },
