@@ -25,11 +25,7 @@ const LATER = ['sag', 'kryper', 'liten', 'hornet', 'kriger', 'kjempe']; // hente
 const ALL = BOSSES.order.length;
 const HINT = 14;         // sekunder før du får høre om sverdet igjen
 
-export async function map() {
-  const bane = await arenaMap('Boss rush', 'bossjakt', (quest) => new BossRush(quest));
-  bane.clean = true;
-  return bane;
-}
+export const map = () => arenaMap('Boss rush', 'bossjakt', (quest) => new BossRush(quest));
 
 export class BossRush {
   constructor(quest) {

@@ -8,6 +8,7 @@
 - `skygger.js`: de enorme, mørke romvesenene over romskipet, der kartet har merket «romvesen».
 - `kjemper.js`: armen deres.
 - `operasjon.js`: scenen der beina tas.
+- `figur.js`: `uDried` tørker inn det røde på monstrene, og `uFade` løser opp hoder i lys. Spillet skal ikke ha friskt blod.
 - `sverd.js` og `klinge.js`: strømsverdet, og hvordan det ser ut for hver oppgradering.
 - `blaster.js`: blasteren minibossen slipper.
 - `aal.js`: ålen i vannet. Størrelse, fart og hvor lenge den venter, står øverst i `EELS`.

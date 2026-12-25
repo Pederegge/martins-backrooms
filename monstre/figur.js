@@ -7,6 +7,8 @@ import { FILM, shared } from '../verden/flater.js';
 
 const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const NIGHT = new THREE.Vector3(1, 1, 1);
+const FLESH = [0.2, 0.1, 0.07]; // fargen på lyset som skinner gjennom tynn hud. Dempet rødt, så det ikke ligner kjøtt
+const DRIED = 0.8;  // så mye av det røde i huden på monstrene som er tørket inn. 0 er friskt blod, slik figurene er malt
 const LOOK_AGAIN = 0.12; // sekunder mellom hver gang lyset rundt figuren regnes ut på nytt
 
 const files = new Map();
@@ -40,13 +42,14 @@ export function loadFigure(path) {
 function litMaterial(from, common) {
   // Pupillene lyser litt av seg selv, også i mørket.
   const uniforms = { ...common, uGlow: { value: (from.emissive ?? new THREE.Color(0)).clone().multiplyScalar(from.emissiveIntensity ?? 1) } };
+  if (Math.max(...uniforms.uGlow.value) > 0) uniforms.uDried = { value: 0 }; // øyne som lyser, beholder fargen
   const m = new THREE.MeshBasicMaterial({ color: from.color, map: from.map, vertexColors: from.vertexColors, side: from.side, alphaTest: from.alphaTest });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform vec3 uNeck;\nattribute float head;\nvarying float vCut;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
-      // Er hodet hugget av, samles alt i det i halsen. Da lukker såret seg selv.
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform vec3 uNeck;\nattribute float head;\nvarying float vCut;\nvarying vec3 vSpot;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
+      // Er hodet borte, samles alt i det i halsen, og den lukker seg.
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         #ifndef USE_SKINNING
           vec3 transformedNormal = normalMatrix * normal; // det figuren holder i, har ikke egne knokler
@@ -59,9 +62,13 @@ function litMaterial(from, common) {
         // Med uFront på 1 tegnes figuren foran alt annet, men skygger fortsatt riktig for seg selv.
         gl_Position.z = mix(gl_Position.z, gl_Position.z * 0.05 - gl_Position.w * 0.95, uFront);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `${FILM}\n#include <common>\nuniform vec3 uShade;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;`)
+      .replace('#include <common>', `${FILM}\n#include <common>\nuniform vec3 uShade;\nuniform vec3 uFlesh;\nuniform float uDried;\nuniform float uFade;\nvarying vec3 vSpot;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;`)
       .replace('#include <opaque_fragment>', `
-        outgoingLight = mix(outgoingLight, vec3(0.075, 0.003, 0.002), smoothstep(0.02, 0.4, vCut));
+        // Det røde på monstrene er mørkt og tørt, ikke friskt blod.
+        float raw = smoothstep(0.25, 0.7, (outgoingLight.r - max(outgoingLight.g, outgoingLight.b)) / (outgoingLight.r + 0.004));
+        raw *= smoothstep(0.2, 0.07, (outgoingLight.g - outgoingLight.b) / (outgoingLight.r + 0.004)); // oransje øyne beholder fargen
+        outgoingLight = mix(outgoingLight, (0.45 * outgoingLight.r + 0.4 * outgoingLight.g + 0.15 * outgoingLight.b) * vec3(0.78, 0.66, 0.54), raw * uDried);
+        outgoingLight = mix(outgoingLight, vec3(0.02, 0.018, 0.016), smoothstep(0.02, 0.4, vCut));
         vec3 sheen = vec3(0.0);
         vec3 torch = vec3(0.0);
         if (uTorch > 0.0) {
@@ -73,7 +80,7 @@ function litMaterial(from, common) {
           torch = mix(vec3(1.0, 0.94, 0.82), vec3(1.0, 0.80, 0.66), uUnder) * uTorch * (0.12 + 0.88 * facing * facing) / (1.0 + 0.12 * dot(vView, vView));
         }
         if (uWet > 0.0) {
-          // Våt hud speiler lyset i rommet. Blodet er våtest, og ytterkantene skinner mest.
+          // Våt hud speiler lyset i rommet. Det mørke er våtest, og ytterkantene skinner mest.
           vec3 n = normalize(vWn);
           vec3 view = normalize(vView);
           vec3 r = reflect(view, n);
@@ -83,11 +90,11 @@ function litMaterial(from, common) {
           float rim = pow(1.0 - clamp(-dot(view, n), 0.0, 1.0), 4.0);
           float spot = pow(max(r.y * 0.85 + 0.15, 0.0), 14.0);
           sheen = uWet * (0.35 + 0.65 * red) * (room * (0.03 + 0.30 * rim) + uSix[2] * spot * 0.28);
-          // Står det et lys bak, skinner det rødt gjennom huden der den er tynnest.
+          // Står det et lys bak, skinner det gjennom huden der den er tynnest.
           vec3 vq = view * view;
           vec3 behind = vq.x * (view.x > 0.0 ? uSix[0] : uSix[1]) + vq.y * (view.y > 0.0 ? uSix[2] : uSix[3]) + vq.z * (view.z > 0.0 ? uSix[4] : uSix[5]);
           float thin = 1.0 - clamp(-dot(view, n), 0.0, 1.0);
-          sheen += uWet * behind * vec3(0.42, 0.06, 0.03) * thin * thin;
+          sheen += uWet * behind * uFlesh * thin * thin;
         }
         outgoingLight = mix(outgoingLight * (vSix + torch) + sheen + uGlow, uHaze * (0.02 + vSix * 0.55), uHazeMix);
         outgoingLight = film(outgoingLight);
@@ -107,6 +114,13 @@ function litMaterial(from, common) {
           float hit = max(0.0, dot(n, to / near) * 0.85 + 0.15);
           float shine = pow(max(0.0, dot(n, normalize(to / near - normalize(vView)))), 24.0);
           outgoingLight += uLamp * (diffuseColor.rgb * hit * 1.8 + 0.35 * shine) / (0.5 + 0.22 * near * near) * (1.0 - 0.7 * uHazeMix);
+        }
+        // Hodet som slås av, går i oppløsning i lys.
+        if (uFade > 0.0) {
+          vec3 cell = floor(vSpot * 46.0);
+          float bit = 0.75 * fract(sin(dot(cell, vec3(12.99, 78.23, 37.7))) * 43758.5) + 0.25 * fract(sin(dot(floor(vSpot * 120.0), vec3(39.3, 11.1, 83.2))) * 24634.6);
+          if (bit < uFade) discard;
+          outgoingLight = mix(outgoingLight, vec3(0.75, 1.0, 0.95), smoothstep(0.22, 0.0, bit - uFade) * 0.95) + vec3(0.1, 0.2, 0.19) * uFade;
         }
         #include <opaque_fragment>`);
   };
@@ -136,6 +150,7 @@ export function looseHead(figure) {
   const neck = Hode.getWorldPosition(new THREE.Vector3());
   const skeleton = new THREE.Skeleton([bone], [new THREE.Matrix4()]);
   const [p, n] = [new THREE.Vector3(), new THREE.Vector3()];
+  const fade = bone.userData.fade = { value: 0 };
   for (const mesh of figure.meshes) {
     const { geometry } = mesh;
     if (!mesh.material.visible) continue; // panser som er slått av
@@ -176,7 +191,7 @@ export function looseHead(figure) {
     for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', color?.itemSize]]) if (out[name]) g.setAttribute(name, new THREE.BufferAttribute(out[name], size));
     g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(count * 4), 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(Float32Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
-    const loose = new THREE.SkinnedMesh(g, litMaterial(mesh.userData.original, { ...figure.uniforms, uCut: { value: 0 }, uFront: { value: 0 } }));
+    const loose = new THREE.SkinnedMesh(g, litMaterial(mesh.userData.original, { ...figure.uniforms, uCut: { value: 0 }, uFront: { value: 0 }, uFade: fade }));
     loose.frustumCulled = false;
     loose.bind(skeleton, new THREE.Matrix4());
     loose.bindMode = 'detached';
@@ -197,7 +212,7 @@ export class Figure {
     this.root.position.set(0, 0, 0);
     this.root.rotation.set(0, 0, 0);
     this.root.scale.setScalar(1);
-    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uTorch: { value: 0 }, uUnder: { value: 0 }, uCut: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uNeck: { value: new THREE.Vector3() } };
+    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uUnder: { value: 0 }, uCut: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uNeck: { value: new THREE.Vector3() } };
     this.samples = null;
     this.wait = 0;
     this.bones = {};
