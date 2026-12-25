@@ -10,7 +10,7 @@
 - `figur.js`: `uDried` tørker inn det røde på monstrene, og `uFade` løser opp hoder i lys. Spillet skal ikke ha friskt blod.
 - `sverd.js` og `klinge.js`: strømsverdet, og hvordan det ser ut for hver oppgradering.
 - `blaster.js`: blasteren minibossen slipper.
-- `aal.js`: ålen i vannet. Størrelse, fart og hvor lenge den venter, står øverst i `EELS`.
+- `aal.js`: ålen i vannet. Størrelse, fart og hvor lenge den venter, står øverst i `EELS`. Den store i havet er fast og har pigger. Et bitt eller et stikk dytter deg unna og koster litt luft, men aldri et liv (`sting` i `jaktspill.js`).
 - `titan.js`: den hvite titanen i ruinbyen. Banen sier hvor føttene er, resten bøyes her.
 - `blekksprut.js`: blekksprutmonsteret i stormen. Banen sier hvor kroppen og tuppene på de åtte armene er.
 - `ledd.js`: leddene og huden de to deler.

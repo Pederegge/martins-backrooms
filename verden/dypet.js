@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, SEA } from './bane.js';
 import * as look from './flater.js';
+import { Massive } from './massiv.js';
 
 const roll = (n) => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
 export const DROP = 25;       // så høyt over vannet du slippes, i meter
@@ -268,32 +269,29 @@ function rocks(bane) {
   return out;
 }
 
-// Stammene under vann er bare tykke sylindre du ikke kan svømme gjennom.
-const SOLID = { idol: [[0, 0, 3.7, 9.4], [0, 2.2, 2.2, 5]], gate: [[-2.9, 0, 0.8, 7.5], [2.9, 0, 0.8, 5.4]] };
-
 export function buildDeep(bane) {
   const all = places(bane);
   const out = [];
-  const spots = [];
-  const set = (kind, parts, at, turn, shift = [0, 0], solid = []) => {
+  const set = (kind, parts, at, turn, shift = [0, 0]) => {
     const mesh = new THREE.Mesh(mergeGeometries(parts), relic(kind, at.clone().add(new THREE.Vector3(...(kind.lamp ?? [0, 1.8, 0])))));
     mesh.position.set(at.x + shift[0], -SEA, at.z + shift[1]);
     mesh.rotation.y = turn;
     out.push(mesh);
-    for (const [x, z, r, top] of solid) spots.push({ x: mesh.position.x + x * Math.cos(turn) + z * Math.sin(turn), z: mesh.position.z - x * Math.sin(turn) + z * Math.cos(turn), r, top: -SEA + top });
   };
   const [a, b, c] = all.pearls;
   if (a) set(WHALE, whale(), a.at, 0.5);
   // Hodet ser mot der du kommer fra, og perla ligger foran munnen.
-  if (b) set(IDOL, idol(), b.at, -0.75, [Math.sin(-0.75) * -6.6, Math.cos(-0.75) * -6.6], SOLID.idol);
+  if (b) set(IDOL, idol(), b.at, -0.75, [Math.sin(-0.75) * -6.6, Math.cos(-0.75) * -6.6]);
   if (c) set(WRECK, wreck(), c.at, 2.4, [-3.2, -4.4]);
-  if (all.gate) set(GATE, gateway(), all.gate.at, 0, [0, -0.6], SOLID.gate);
+  if (all.gate) set(GATE, gateway(), all.gate.at, 0, [0, -0.6]);
   const stones = rocks(bane);
   if (stones.length) {
     const mesh = new THREE.Mesh(mergeGeometries(stones), relic(WHALE, new THREE.Vector3(0, 900, 0)));
     out.push(mesh);
   }
-  bane.trunks = spots;
+  // Alt som ligger på bunnen, er fast. Hendene stopper også mot det.
+  bane.massive = new Massive(out);
+  bane.solidAt = (x, y, z) => bane.massive.touches(x, y, z, 0.05);
   out.push(...swarms(bane, all), moon());
   return out;
 }
