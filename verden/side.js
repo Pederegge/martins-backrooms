@@ -1,6 +1,6 @@
 // Siden man åpner i brillene. Henter rom fra Macen og starter spillet.
 import { Bane, example, fromCode, loadMap, martinsKart } from './bane.js';
-import { clock, readRecord } from './gladiator.js';
+import { MODES, bestOf } from './moduser.js';
 import { HuntGame } from '../monstre/jaktspill.js';
 import { readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
@@ -22,7 +22,7 @@ const vr = await HuntGame.canVR();
 at('map');
 let bane = null;
 let map = null; // Martins kart, slik det er nå
-let arena = null; // Gladiator, som har sin egen knapp
+const modes = {}; // kartene til spillmodusene, som har hver sin knapp
 let typed = '';
 
 // Hvor du er kommet, med ord spilleren kjenner igjen.
@@ -185,7 +185,7 @@ addEventListener('keydown', (e) => {
 // --- Inn og ut av spillet ---
 
 function leave() {
-  drawGladiator();
+  fetchModes();
   findSaved();
   game.journey = null;
   game.close();
@@ -202,10 +202,14 @@ game.renderer.domElement.addEventListener('webglcontextlost', () => {
 });
 $('out').addEventListener('click', leave);
 
+function setBusy(busy) {
+  for (const b of [$('play'), $('again'), ...$('modes').children]) b.disabled = busy;
+}
+
 async function enter(bane, resume = null) {
   game.resume = resume;
   $('problem').textContent = '';
-  $('play').disabled = $('again').disabled = $('gladiator').disabled = true;
+  setBusy(true);
   $('problem').textContent = 'Loading …';
   try {
     if (vr) {
@@ -222,7 +226,7 @@ async function enter(bane, resume = null) {
     leave();
     $('problem').textContent = `That did not work: ${error.message}`;
   }
-  $('play').disabled = $('again').disabled = $('gladiator').disabled = false;
+  setBusy(false);
 }
 $('play').addEventListener('click', () => (bane === map && saved ? enter(saved.bane, saved.trip) : enter(bane)));
 $('again').addEventListener('click', () => enter(map));
@@ -230,13 +234,24 @@ $('mac').addEventListener('click', () => {
   $('fetch').hidden = !$('fetch').hidden;
   $('mac').ariaExpanded = String(!$('fetch').hidden);
 });
-$('gladiator').addEventListener('click', () => enter(arena));
 
-// Kartet må være hentet før man trykker, for brillene slipper bare inn rett etter et trykk.
-function drawGladiator() {
-  const { wave, time } = readRecord();
-  $('gladiator').hidden = !arena;
-  $('gladiator').textContent = wave ? `Gladiator (record: wave ${wave}, ${clock(time)})` : 'Gladiator';
+// Kartene må være hentet før man trykker, for brillene slipper bare inn rett etter et trykk.
+// Noen av dem er nye hver gang, så de hentes igjen når du kommer ut.
+async function fetchModes() {
+  await Promise.all(MODES.map(async ({ key }) => { modes[key] = await loadMap(key).catch(() => null); }));
+  $('modes').replaceChildren(...MODES.filter(({ key }) => modes[key]).map((mode) => {
+    const button = document.createElement('button');
+    const best = bestOf(mode);
+    button.textContent = mode.name;
+    if (best) {
+      const small = document.createElement('small');
+      small.textContent = `Best: ${best}`;
+      button.append(small);
+    }
+    button.addEventListener('click', () => enter(modes[mode.key]));
+    return button;
+  }));
+  $('modes').hidden = $('modesname').hidden = !$('modes').children.length;
 }
 
 // Ligger siden åpen i bakgrunnen, hentes siste utgave når man kommer tilbake til den.
@@ -249,6 +264,5 @@ document.addEventListener('visibilitychange', () => {
 drawKeys();
 await findSaved();
 await first();
-arena = await loadMap('gladiator').catch(() => null);
-drawGladiator();
+await fetchModes();
 HuntGame.prepare('gladiator').catch(() => {}); // så det er klart når man trykker
