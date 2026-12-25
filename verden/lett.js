@@ -33,10 +33,11 @@ export const PRANKS = 2;       // så mange av husene har noe som venter på deg
 export const COPIES = { health: 3, chase: 1.7, calm: 12, loose: [4, 20], stamina: 8, breath: 9 };
 
 // Hvor mange monstre som er på hvert kart. Der det ikke står noe, bestemmer kartet selv.
-export const MONSTERS = { 'martins-kart': 1, bum: 2, romskip: 2 };
+export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 2 };
 
-// Den første banen er den letteste: monsteret er tregt, ser og hører dårlig, og gir seg fort. Se monstre/jeger.js.
-export const GENTLE = { 'martins-kart': { walk: 0.9, chase: 1.45, sight: 7, hearing: 2.5, memory: 2.5, stamina: 6, breath: 24, calm: 25, closer: 0.4 } };
+// Den første banen er den letteste: monstrene er trege, ser og hører dårlig, og gir seg fort. Se monstre/jeger.js.
+// Bare ett av dem jager deg om gangen. turns er sekunder de andre venter etterpå, og later hvor mye lenger hvert av dem går rundt før det bryr seg om deg.
+export const GENTLE = { 'martins-kart': { walk: 0.9, chase: 1.45, sight: 7, hearing: 2.5, memory: 2.5, stamina: 6, breath: 24, calm: 25, closer: 0.4, turns: 8, later: 35 } };
 
 // Hvor raske, våkne og utholdende monstrene og ålen er på de andre banene, der 1 er vanlig.
 export const FIERCE = { havet: 0.8, bum: 1, kopiene: 1.05, romskip: 1.12 };
