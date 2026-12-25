@@ -4,7 +4,7 @@ import { Pile, air } from './ruinlys.js';
 
 const FAST = 34;       // meter i sekundet
 const AGAIN = 1.5;     // sekunder mellom hvert skudd
-const HELP = 0.2;      // så skjevt kan du sikte og fortsatt treffe, i radianer
+export const HELP = 0.12; // så skjevt kan du sikte og fortsatt treffe, i radianer
 
 function model(mats) {
   const pile = new Pile();
@@ -92,6 +92,8 @@ export class Bazooka {
       camera.getWorldDirection(way);
       root.position.set(0.2, -0.27, -0.2).applyMatrix4(camera.matrixWorld);
     }
+    // Båten kaster på seg, og løpet er tungt å holde i ro.
+    if (this.sway) way.addScaledVector(new THREE.Vector3(-way.z, 0, way.x).normalize(), this.sway.x).add(new THREE.Vector3(0, this.sway.y, 0)).normalize();
     root.up.set(0, 1, 0);
     root.lookAt(root.position.clone().sub(way)); // munningen er mot minus z
     root.position.addScaledVector(way, -0.09 * this.kick);
@@ -100,8 +102,9 @@ export class Bazooka {
     if (!root.visible) return false;
     const muzzle = root.localToWorld(new THREE.Vector3(0, 0.13, -0.75));
     let goal = null;
-    let best = HELP;
+    let best = this.help ?? HELP;
     for (const t of this.targets()) {
+      if (t.closed) continue; // den holder armene foran
       const to = t.position.clone().sub(muzzle);
       const off = Math.max(0, to.angleTo(way) - Math.atan(t.radius / to.length()));
       if (off < best) { best = off; goal = t; }
@@ -133,7 +136,7 @@ export class Bazooka {
     for (const f of [...this.flying]) {
       const { position } = f.mesh;
       f.left -= delta;
-      if (f.goal) f.way.lerp(f.goal.position.clone().sub(position).normalize(), Math.min(1, delta * 5)).normalize();
+      if (f.goal) f.way.lerp(f.goal.position.clone().sub(position).normalize(), Math.min(1, delta * 3)).normalize();
       const before = position.clone();
       position.addScaledVector(f.way, FAST * delta);
       f.mesh.lookAt(position.clone().sub(f.way));

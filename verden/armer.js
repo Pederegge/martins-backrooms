@@ -180,6 +180,13 @@ export class Arms {
     this.hit = 0;
   }
 
+  // Hånden har nettopp truffet noe. force er hvor hardt, fra 0 til 1.
+  met(hand) {
+    hand.fresh = true;
+    hand.force = 0.3 + Math.min(0.7, hand.speed.length() / 7);
+    this.hit = Math.max(this.hit, hand.force);
+  }
+
   // palms er { L, R } med hendene sett fra stuegulvet, og eyes er øynene. matrix og turn sier hvor stuegulvet er i spillet.
   // look er veien du ser. low er høyden på stuegulvet i spillet, og standing er høyden øynene dine pleier å ha over det.
   // base er der low er når du står på bakken rett under deg. surface er høyden på vannflaten når du svømmer, ellers null. Svarer med hvor langt kroppen skal flyttes.
@@ -209,6 +216,7 @@ export class Arms {
       const hand = this.hands[side];
       const palm = palms[side];
       hand.fresh = false;
+      hand.wall = false;
       if (!palm) { hand.last = null; hand.touch = false; hand.trunk = null; hand.wet = false; hand.pulled = hand.pressed = 0; hand.speed.set(0, 0, 0); continue; }
       const long = stretch(palm, eyes);
       // Farten til hånden, sett fra hodet.
@@ -226,7 +234,7 @@ export class Arms {
       const trunk = met ?? trunkAt(bane, at.x, at.y, at.z, hand.trunk ? LOOSE : REACH);
       if (trunk) {
         hand.over = null;
-        if (!hand.trunk) { hand.held = 0; this.hit = Math.max(this.hit, 0.3 + Math.min(0.7, hand.speed.length() / 7)); }
+        if (!hand.trunk) { hand.held = 0; this.met(hand); }
         hand.trunk = trunk;
         hand.held += delta;
         // Står du på bakken, må hånden høyt opp før den løfter deg. Ellers ville du klatret når du bare går forbi.
@@ -257,10 +265,8 @@ export class Arms {
         lifts.push(pull.lift);
         if (!touch) { hand.touch = false; continue; }
       }
-      if (touch && !hand.touch) {
-        hand.fresh = true;
-        if (hand.fresh) this.hit = Math.max(this.hit, 0.3 + Math.min(0.7, hand.speed.length() / 7));
-      }
+      hand.wall = Boolean(wall);
+      if (touch && !hand.touch) this.met(hand);
       hand.touch = touch;
       if (!touch) continue;
       grips++;
@@ -308,6 +314,7 @@ export class Arms {
       if (fast > top) { glide.x *= top / fast; glide.z *= top / fast; }
       if (leap) {
         glide.y = Math.min(HIGHEST, down * 0.9) * Math.sqrt(this.boost);
+        this.leapt = true;
         this.propped = false;
       } else if (!grounded || glide.y > 0) glide.y = Math.max(-FALLS, glide.y - GRAVITY * delta);
     }

@@ -174,7 +174,7 @@ export async function build(bane, renderer) {
   const rest = () => new Promise((done) => setTimeout(done));
   const names = ['puss', 'betong', 'grus', 'asfalt', 'rust'].flatMap((n) => [`by-${n}`, `by-${n}-r`]);
   const [, , woodMap, cardMap, sandMap, ...maps] = await Promise.all([loadMaterials(renderer), loadRoom(renderer), picture('ruin-vegg', { renderer }), picture('ruin-kort', { repeat: false, renderer }), picture('sand', { renderer }),
-    ...names.map((n) => picture(n, { renderer, colour: !n.endsWith('-r') }))]);
+    ...names.map((n) => picture(n, { renderer, colour: !n.endsWith('-r'), along: 4 }))]);
   const [puss, pussR, betong, betongR, grus, grusR, asfalt, asfaltR, rust, rustR] = maps;
   const group = new THREE.Group();
   const mats = {
@@ -553,6 +553,16 @@ function rubble(bane, material) {
       turn.set((roll(k + 1) - 0.5) * 1.3, roll(k + 2) * 6.3, (roll(k + 3) - 0.5) * 1.3);
       places[k % 3].push({ at: [x, y, z], size, turn: new THREE.Quaternion().setFromEuler(turn), tone: 0.45 + 0.55 * roll(k + 4) });
       made++;
+    }
+    // Søylene har slått ned gjennom asfalten, så det ligger brokker rundt føttene deres.
+    for (const [n, [x, z, , r = 0.36]] of PILLARS.entries()) if (chunk(z) === c) for (let i = 0; i < 4; i++) {
+      const k = n * 13 + i * 5;
+      const [a, far] = [i * 1.57 + roll(k), r + 0.06 + 0.24 * roll(k + 1)];
+      const [px, pz] = [x + Math.cos(a) * far, z + Math.sin(a) * far];
+      const size = 0.14 + 0.24 * roll(k + 2) ** 2;
+      turn.set((roll(k + 3) - 0.5) * 1.6, roll(k + 4) * 6.3, (roll(k + 6) - 0.5) * 1.6);
+      if (PIECES.some((p) => p.dug && px > p.x0 && px < p.x1 && pz > p.z0 && pz < p.z1)) continue;
+      places[k % 3].push({ at: [px, base.at(px, pz) + size * 0.12, pz], size, turn: new THREE.Quaternion().setFromEuler(turn), tone: 0.5 + 0.45 * roll(k + 7) });
     }
     places.forEach((list, s) => { if (list.length) out.push([many(shapes[s], list, material), c]); });
   }

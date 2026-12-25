@@ -40,6 +40,7 @@ export class Sword {
     this.owned = false;
     this.power = 0;
     this.stone = null;   // stedet det står i vannet, i meter
+    this.dead = false;   // du har fått støt, og bladet er slukket et øyeblikk
     this.reset();
   }
 
@@ -119,7 +120,8 @@ export class Sword {
     }
     root.scale.setScalar(big);
     this.flash = Math.max(0, this.flash - delta * 2.2);
-    this.model.update(delta, this.power, this.flash);
+    // Er det slukket, blafrer det bare så vidt.
+    this.model.update(delta, this.dead ? 0 : this.power, this.dead ? 0 : this.flash);
     root.updateMatrixWorld(true);
     this.from = root.position.clone();
     const tip = new THREE.Vector3(0, 0.05 + this.model.length, 0).applyMatrix4(root.matrixWorld);
@@ -163,6 +165,17 @@ export class Sword {
 
   // Hvor langt unna bladet et punkt er.
   distance(p) { return gap(this.from, this.end, p.x, p.z, p.y, p.y); }
+
+  // Stedet på bladet som er nærmest noe loddrett.
+  contact(x, z, low, high, out = new THREE.Vector3()) {
+    let best = Infinity;
+    for (let i = 0; i <= 8; i++) {
+      c.lerpVectors(this.from, this.end, i / 8);
+      const d = Math.hypot(c.x - x, c.y - THREE.MathUtils.clamp(c.y, low, high), c.z - z);
+      if (d < best) { best = d; out.copy(c); }
+    }
+    return out;
+  }
 
   // Treffer det et punkt, som en hånd eller en tentakel?
   touches(who, point, radius) { return this.strikes(who, point.x, point.z, point.y, point.y, radius); }

@@ -2,6 +2,7 @@
 
 Trenger numpy, scipy og opencv-python-headless. Kjør: python bilder.py ../bilder
 Alle bildene dekker 2 x 2 meter og går opp i hverandre uten skjøt.
+Vil du bare lage noen av dem, skriver du navnene etter mappa: python bilder.py ../bilder stein-vegg
 """
 import sys
 
@@ -10,6 +11,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 
 OUT = sys.argv[1]
+ONLY = sys.argv[2:]
 SIZE = 1024
 rng = np.random.default_rng(21)
 y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
@@ -27,6 +29,8 @@ def relief(height, strength):
 
 
 def save(name, rgb, quality=86):
+    if ONLY and name not in ONLY:
+        return
     cv2.imwrite(f'{OUT}/{name}.webp', np.clip(rgb, 0, 255).astype(np.uint8)[..., ::-1],
                 [cv2.IMWRITE_WEBP_QUALITY, quality])
 
@@ -223,20 +227,44 @@ def sand(name):
     save(name, rgb * (1 - old * np.array([0.5, 0.56, 0.6], np.float32)))
 
 
-def blocks(name, colour, rows=4, cols=3):
-    h, w = SIZE / rows, SIZE / cols
-    row = np.floor(y / h)
-    shift = x + (row % 2) * w / 2
-    bend = 5 * noise(26)
-    edge = np.minimum(np.minimum((shift + bend) % w, w - (shift + bend) % w), np.minimum((y + bend) % h, h - (y + bend) % h))
-    tint = 1 + 0.09 * np.sin(row * 7.3 + np.floor(shift % SIZE / w) * 4.1)
-    pits = np.clip((noise(4) - 1.7) * 2, 0, 1)
-    height = np.clip(edge / 16, 0, 1) * 3 + 0.5 * noise(7) - 2 * pits
-    shade = relief(gaussian_filter(height, 1.6, mode='wrap'), 0.2) * tint * (1 + 0.06 * noise(40) + 0.04 * noise(1.2)) * (1 - 0.65 * np.exp(-(edge / 6) ** 2)) * (1 - 0.4 * pits)
-    rgb = np.array(colour, np.float32) * shade[..., None]
-    runs = gaussian_filter(rng.standard_normal((SIZE, SIZE)), (120, 9), mode='wrap')
-    runs = np.clip(runs / runs.std() * 0.45 + 0.1 * noise(6), 0, 1)[..., None]  # der regnet har rent
-    save(name, rgb * (1 - 0.3 * runs))
+def blocks(name, colour):
+    """Tilhugde steiner i ulik høyde og bredde, med avslåtte hjørner, tynne fuger og smuss som har rent."""
+    r = np.random.default_rng(8)
+    bend = 2.2 * noise(9) + 1.4 * noise(3)
+    u, v = (x + bend) % SIZE, (y + np.roll(bend, 311, 1)) % SIZE
+    edge = np.full((SIZE, SIZE), 1e9, np.float32)
+    tint, tilt, warm = np.ones_like(edge), np.zeros_like(edge), np.zeros_like(edge)
+    top = 0
+    for h in (236, 292, 208, 288):
+        inside = (v >= top) & (v < top + h)
+        widths = r.uniform(0.75, 1.35, 3)
+        cuts = np.concatenate([[0], np.cumsum(widths / widths.sum() * SIZE)])
+        shifted = (u - r.uniform(0, SIZE)) % SIZE
+        for left, right in zip(cuts[:-1], cuts[1:]):
+            stone = inside & (shifted >= left) & (shifted < right)
+            dx = np.minimum(shifted - left, right - shifted)
+            dy = np.minimum(v - top, top + h - v)
+            # Rundet i hjørnene, slik gammel stein blir.
+            soft = 34
+            a, b = np.clip(soft - dx, 0, None), np.clip(soft - dy, 0, None)
+            edge = np.where(stone, np.where((a > 0) & (b > 0), soft - np.hypot(a, b), np.minimum(dx, dy)), edge)
+            tint = np.where(stone, r.uniform(0.8, 1.14), tint)
+            warm = np.where(stone, r.uniform(-1, 1), warm)
+            tilt = np.where(stone, r.uniform(-1, 1) * (shifted - left) / 300 + r.uniform(-1, 1) * (v - top) / 300, tilt)
+        top += h
+    edge = edge - np.clip(noise(7) - 1.1, 0, 1.4) * 11 * np.exp(-(edge / 26) ** 2)  # skår langs kantene
+    grain = 0.5 * noise(1.1) + 0.5 * noise(2.6) + 0.6 * noise(7) + 0.7 * noise(19)
+    layers = gaussian_filter(rng.standard_normal((SIZE, SIZE)), (2.2, 42), mode='wrap')  # lagene i sandsteinen
+    pits = np.clip((noise(2.4) - 1.9) * 2, 0, 1) * np.clip(0.5 + 0.6 * noise(40), 0, 1)
+    height = 9 * np.clip(edge / 13, 0, 1) ** 0.6 + 0.8 * grain + 0.45 * layers / layers.std() + 3 * tilt - 2.4 * pits
+    joint = np.clip((3.5 - edge) / 3.5, 0, 1)
+    shade = np.clip(relief(gaussian_filter(height, 0.9, mode='wrap'), 0.15), 0.35, 1.7) * tint * (1 + 0.07 * noise(60)) * (1 - 0.34 * np.exp(-(np.clip(edge, 0, None) / 12) ** 2)) * (1 - 0.3 * pits)
+    rgb = np.array(colour, np.float32) * (1 + warm[..., None] * np.array([0.05, 0, -0.07], np.float32)) * shade[..., None]
+    mortar = np.array([64, 56, 45], np.float32) * (0.75 + 0.22 * noise(2))[..., None]
+    rgb = rgb * (1 - joint[..., None]) + mortar * joint[..., None]
+    runs = gaussian_filter(rng.standard_normal((SIZE, SIZE)), (110, 11), mode='wrap')
+    runs = np.clip(runs / runs.std() * 0.5 + 0.25 * noise(9) + 0.12 * noise(3) - 0.15, 0, 1)[..., None]
+    save(name, rgb * (1 - 0.34 * runs), 82)
 
 
 def plates(name):

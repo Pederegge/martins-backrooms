@@ -24,7 +24,7 @@ const SAVED = 'martins-backrooms.gladiator';
 // Hva hvert slag teller i en bølge, og hvilken bølge det kan komme fra.
 const FOES = {
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
-  spytter: { cost: 1.5, from: 4 }, kriger: { cost: 2, from: 6 }, hornet: { cost: 2.5, from: 7 }, kjempe: { cost: 3.5, from: 8 },
+  spytter: { cost: 1.5, from: 4 }, kriger: { cost: 2, from: 6 }, hornet: { cost: 2.5, from: 7 }, skjold: { cost: 2.5, from: 8 }, kjempe: { cost: 3.5, from: 9 },
 };
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
@@ -228,6 +228,7 @@ export class Gladiator {
       const [kind, learn] = this.waiting.shift();
       learn();
       this.ready.add(kind);
+      if (kind === 'kriger') this.ready.add('skjold'); // samme figur, med skjold
     }
     if (state === 'sverd' && game.sword.owned) this.rest(FIRST);
     else if (state === 'pause' && this.wait <= 0) this.send();
@@ -271,6 +272,7 @@ export class Gladiator {
     // Monstre holder seg ellers unna portaler, og da kunne man stått trygt i den mens den er stengt.
     for (const m of game.monsters) m.hunter.free[cellIndex(GATE.x, GATE.y)] = 1;
     game.sound.once('horn');
+    game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
     this.cheer(5);
     game.crowd.pace = paceOf(this.wave);
     game.wave(kinds.length, kinds, CROWD[this.wave - 1] ?? CROWD.at(-1));

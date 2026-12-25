@@ -203,7 +203,7 @@ export class Water {
       this.sound = sound;
       this.filter = new BiquadFilterNode(context, { type: 'lowpass', frequency: 20000 });
       sound.master.disconnect();
-      sound.master.connect(this.filter).connect(context.destination);
+      sound.master.connect(this.filter).connect(sound.out);
       this.dull = false;
     }
     if (under === this.dull) return;

@@ -168,9 +168,9 @@ const tools = (bane) => ({
     }
   }
   room(16, 24, 1, 4, SAND); room(15, 28, 3, 3, SAND);   // der man kommer inn
-  room(16, 4, 1, 5, SAND); room(15, 1, 3, 3, SAND);     // porten til romskipet
+  room(16, 4, 1, 5, SAND); room(15, 1, 3, 3, SAND);     // porten til kopiene
   put('start', 16, 29, { turn: 0 });
-  put('portal', 16, 2, { colour: 'gronn', turn: 2, to: 'romskip', locked: true });
+  put('portal', 16, 2, { colour: 'gronn', turn: 2, to: 'kopiene', locked: true });
   put('sverd', 16, 16);
   for (const [x, y] of [[11, 16], [21, 16], [12, 12], [20, 12], [12, 20], [20, 20], [16, 10], [18, 22]]) put('monster', x, y);
   for (const [x, y] of [[10, 13], [22, 13], [10, 19], [22, 19]]) put('ild', x, y);

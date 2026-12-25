@@ -6,7 +6,7 @@ import * as look from './flater.js';
 
 const FENCE = 7;        // høyden på kraftfeltet ytterst
 const EAVES = 0.4;      // så langt stikker taket ut over veggen
-const TUFTS = 1500;
+const TUFTS = 2300;
 const FLOWERS = 700;
 const BANKS = { many: 46, size: (r) => [7 + 5 * r, 1.7 + 1.3 * r], lift: 0.75 };
 const WAITING = { many: 16, size: (r) => [1, 2.3 + 0.5 * r], lift: 0 };
@@ -26,7 +26,7 @@ export function buildOutdoors(parts, bane, set) {
   for (const t of bane.things) if (t.type === 'hus') house(parts, bane, t);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
   sky.frustumCulled = false;
-  sky.renderOrder = -10;
+  sky.renderOrder = 10; // etter alt som er tett, så brillene slipper å regne ut skyer bak hus og bakker
   meshes.push(sky, look.billboards(grassTufts(bane, parts.light), set.tufts), look.billboards(meadow(bane), set.flowers), look.billboards(scatter(bane, BANKS, 3), look.banks()), look.billboards(scatter(bane, WAITING, 11), look.standing()));
   const fence = panes(bane, (x, y) => bane.outdoorsAt(x, y), (x, y) => !bane.floorAt(x, y), FENCE);
   if (fence) meshes.push(new THREE.Mesh(fence, look.field([0.12, 0.7, 0.35], 0.16)));
@@ -207,11 +207,14 @@ function meadow(bane) {
 function grassTufts(bane, light) {
   const out = [];
   for (let i = 0; i < TUFTS * 3 && out.length < TUFTS; i++) {
-    const x = roll(i * 2 + 0.3) * SIZE * CELL;
-    const z = roll(i * 2 + 1.7) * SIZE * CELL;
-    if (!bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL))) continue;
-    const size = 0.35 + 0.45 * roll(i + 0.5);
-    out.push({ place: [x, bane.groundAt(x, z) - 0.04, z, roll(i + 0.9)], size: [size * 1.5, size], tint: [...dusk(...normalAt(bane, x, z), light.open(x, bane.groundAt(x, z) + 0.2, z)), 0] });
+    // Annenhver står i en klynge, så noen steder er gresset tett og andre steder er det tynt.
+    const clump = i % 2 ? Math.floor(i / 16) : i + 9000;
+    const x = roll(clump * 2 + 0.3) * SIZE * CELL + (i % 2 ? (roll(i * 3 + 0.6) - 0.5) * 2.6 : 0);
+    const z = roll(clump * 2 + 1.7) * SIZE * CELL + (i % 2 ? (roll(i * 3 + 2.2) - 0.5) * 2.6 : 0);
+    // Hele tufsen må stå ute, ellers kommer strå opp gjennom gulvet inne i husene.
+    if (![[0, 0], [0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]].every(([a, b]) => bane.outdoorsAt(Math.floor((x + a) / CELL), Math.floor((z + b) / CELL)))) continue;
+    const size = 0.26 + 0.34 * roll(i + 0.5);
+    out.push({ place: [x, bane.groundAt(x, z) - 0.04, z, roll(i + 0.9)], size: [size * 1.9, size], tint: [...dusk(...normalAt(bane, x, z), light.open(x, bane.groundAt(x, z) + 0.2, z)), 0] });
   }
   return out;
 }

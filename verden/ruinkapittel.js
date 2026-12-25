@@ -77,6 +77,16 @@ export class City {
     this.mouse = (e) => { if (e.button === 0) game.mouseDown = e.type === 'mousedown'; };
     addEventListener('mousedown', this.mouse);
     addEventListener('mouseup', this.mouse);
+    if (quest.stage === 'strand') this.fromBeach();
+  }
+
+  // Du kom til stranden sist gang, og fortsetter der.
+  fromBeach() {
+    this.begins = this.bane.arrival = BEACH;
+    this.stage = 'strand';
+    this.hello = 'Find fuel for the boat.';
+    this.titan.hide();
+    this.showCan();
   }
 
   // Titanen er i byen fra starten av, et godt stykke fra deg. calm er tiden før den begynner å lete.
@@ -212,6 +222,15 @@ export class City {
     if (this.can === 'ligger') { this.canMesh.position.copy(this.canAt); this.canMesh.rotation.set(0.2, 1, 0.12); }
   }
 
+  // Det som sies når tiden er ute. På stranden er det ingen som jager deg.
+  get overtime() { return this.stage === 'strand' ? 'Hurry!' : null; }
+
+  // Det porten sier når den er stengt.
+  get shut() { return 'It needs power.'; }
+
+  // Hvor mye av byen er unnagjort, fra 0 til 1? Klokka retter seg etter det.
+  get done() { return this.stage === 'by' ? 0.5 * Math.min(1, this.power.found / NEEDED) + (this.open ? 0.2 : 0) : 0.8; }
+
   get lines() {
     if (this.stage === 'by') {
       const { power } = this;
@@ -311,7 +330,7 @@ export class City {
       game.sound.once('metall');
       game.shudder(0.7, 110);
       this.bane.arrival = MIDDLE;
-      game.say(power.found < NEEDED ? '1 left' : 'Back to the transformer!', 4);
+      game.say(power.found < NEEDED ? '1 left' : 'Back to the big machine!', 4);
     } else if (event?.what === 'satt inn') {
       world.gate.show(power.placed);
     } else if (event?.what === 'klikk') {
@@ -336,6 +355,7 @@ export class City {
       if (this.switch.update(delta, game)) {
         this.open = true;
         world.gate.goal = 1;
+        game.sound.shine('stor', 16);
         game.sound.from('spak', [SWITCH.x, 1, SWITCH.z], { level: 1.8, reach: 5 });
         game.shudder(1, 220);
         this.titan.call(2.6);
@@ -346,6 +366,7 @@ export class City {
     if (this.open && head.z < WALL.z0 - 1) {
       this.stage = 'strand';
       this.bane.arrival = BEACH;
+      this.quest.save('strand');
       // Titanen er for stor for porten. Den blir igjen der inne og hamrer på muren.
       this.titan.hide();
       this.showCan();
@@ -429,7 +450,10 @@ export class City {
     this.sheathe();
     this.canMesh.visible = this.canGlow.visible = this.boatGlow.visible = false;
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
-    quest.left = TIMES.storm;
+    // Byen er unnagjort, og turen over havet får sin egen klokke.
+    if (quest.tempo.key === quest.bane.key) quest.tempo.finish();
+    quest.left = quest.tempo.begin('storm', TIMES.storm);
+    quest.wasOpen = true;
     quest.finale = new Ride(game, this);
   }
 
@@ -443,6 +467,9 @@ export class City {
 
   leave() {
     const { game } = this;
+    this.quest.stage = undefined;
+    this.taken?.close(); // ellers sitter du fast på neste bane også
+    this.taken = null;
     this.gone = true;
     removeEventListener('mousedown', this.mouse);
     removeEventListener('mouseup', this.mouse);

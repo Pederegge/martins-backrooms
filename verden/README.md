@@ -31,15 +31,19 @@ Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to
 
 ## Oppdraget
 
-Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og romjageren.
+Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, kopiene, romskipet og romjageren, og så jungelen igjen.
 
 - `rist.js`: ristingen i portalene og i superfarten. Omgivelsene rister, kontrollerne dirrer og det rumler, men hodet ditt holdes i ro.
 - `lett.js`: hvor lett spillet er. Tid, liv, luft, antall monstre, vakter og håndtak, og hvor rolig monsteret på den første banen er.
 - `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og åtte minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
-- `flukt.js`: turen hjem. Nøkkelen, to spaker og fire knapper starter jageren mens et av de enorme romvesenene holder seg fast i nesa og slår på ruta, så kommer hangaren, galaksen, hyperfart, jorda og rulleteksten. Teksten og tidene står øverst i fila. `cockpit.js` er selve cockpiten, og `jager.js` er jageren rundt den, både på romskipet og i lufta.
+- `flukt.js`: turen hjem. Nøkkelen, to spaker og fire knapper starter jageren mens et av de enorme romvesenene holder seg fast i nesa og slår på ruta, så kommer hangaren, galaksen, hyperfart, jorda, jungelen (`hjemkomst.js`) og rulleteksten. Teksten og tidene står øverst i fila. `cockpit.js` er selve cockpiten, og `jager.js` er jageren rundt den, både på romskipet og i lufta.
 - `metall.js`: slitt metall med lys, brukt av cockpiten, romjageren og UFO-en. Formene ligger i `modeller/` og bildene i `bilder/`, og alt lages med `verktoy/skip.py` (Blender, tar noen minutter). Med `--rask` får du en grov prøve.
 - `teknikk.js`: maskinene og skjermene i samme stil: konsollen på tribunen, nøkkelstasjonen, nøkkelen, strømkjernen, klokka på hånden, kontrollrommet og møblene i lobbyen. Lages med `verktoy/teknikk.py`. `blank`, `write` og `cells` tegner skjermene, så alle ser like ut.
 - `eier.js`: datamaskinen bak speilet, med navneskiltet OWNER og flyving.
+- Dybde i flatene: `relief` og `shine` i `LOOKS` i `verden.js` bestemmer hvor dype fuger og plater virker, og hvor blanke slitte flekker er. Det regnes ut av selve bildet i `flater.js`, bare nær deg, og `skarphet.js` slår det av hvis brillene ikke rekker det.
+- `lagret.js`: hvor langt spilleren er kommet, for «Continue» på forsiden. Lagres når du kommer til en ny bane, og bare i nettleseren. Bort når du er hjemme.
+- `klang.js`: etterklangen på hvert sted. `underlag.js`: lyden av hendene mot gulv, gress, sand og metall, regnet ut i nettleseren.
+- `stov.js`: støv, pollen og ildfluer i lufta. `komfort.js`: synsfeltet snevres inn i ytterkanten når stikka flytter deg eller du faller, mot kvalme.
 - `atmos.js`: stemningslydene på hvert sted. `veiviser.js`: lysene i gulvet på romskipet. `dypet.js`: havdypet og fallet ned i det.
 - `ruinby.js`, `ruinhus.js` og `ruinflate.js`: ruinbyen. `ruinhus.js` lager husene, dekkene, bilvrakene og steinene, og `ruinflate.js` er materialet med ruhet, sot og støv.
   Flatene er fotografert og kommer fra [Poly Haven](https://polyhaven.com) (CC0): Damaged Plaster, Rough Plaster Brick 04, Concrete Debris, Cracked Concrete og Rusty Metal 04. De pakkes med `verktoy/by_bilder.py`.
@@ -48,7 +52,10 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og
 - `hav.js`: undervannsbanen med luft og perler.
 - `portaler.js`: portalene og tunnelen mellom dem.
 - `kamp.js`: bølgene i arenaen. Hvor mange fiender og hva slags står øverst i fila.
+- `kopiene.js`: banen mellom arenaen og romskipet. I hvert av tre rom sitter fire aper bak glass, og én er ekte. Kopiene er Mimicen til Martin. Hvem som er ekte, trekkes hver gang. Hvor farlige de er, står i `COPIES` i `lett.js`.
+- `ape.js`: apene i cellene og i hjemkomsten. Det en kopi kan ha for mye av, står i `EXTRAS`. Kroppen er `fange.glb`, en lett utgave av `spiller.glb` laget med `verktoy/fange.mjs`. Endres spilleren, må den lages på nytt.
 - `gladiator.js`: Gladiator, der man bare er i arenaen og overlever så lenge man kan. Bølgene, premiene og livene står øverst i fila. Man kommer dit fra portalen i lobbyen eller knappen på forsiden, og rekorden lagres bare i nettleseren.
+- `../monstre/skjold.js`: skjoldet til krigeren i den siste bølgen og i Gladiator. Det tar slag forfra til plankene er borte, og er til side når den stikker.
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.
 - `skip.js`: ribbene, tankene og hologrammene i romskipet.
 - `lobby.js`: lobbyen der du våkner, etter tegningen til Martin: bordet med øksene, speilet, benken og det låste skapet. Bak speilet er en hemmelig gang med kontrollpult, monstertavle, bann-hammer og spillerliste. Hammeren og lista gjør ingenting før flere kan spille sammen.
@@ -59,7 +66,7 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og
 - `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
 - `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
 - `partitur.js`: musikken. På kartene i spillet er den hjertet i `puls.js`. Rom fra rombyggeren har musikken som er valgt der.
-- `puls.js`: hjertet. Tempoet går i fire trinn, fra 77 slag i hvile til 108 i jakt, og hvert trinn har sine egne instrumenter. Når det er 60 sekunder igjen på klokka (`left` i `mood()`), går den for fullt på 120 slag, på alle kart, også i havet. Lobbyen har en roligere utgave. Lydene ligger i `lyd/puls/`.
+- `puls.js`: hjertet. Musikken er stille eller lav det meste av tiden og skinner i korte høydepunkter, mens resten av lyden viker. Et nytt høydepunkt lages med `game.sound.shine(kind, sekunder)`, der kind er `rolig`, `jakt` eller `stor`. Tempoet går i fire trinn, fra 77 slag i hvile til 108 i jakt, og hvert trinn har sine egne instrumenter. Når det er 60 sekunder igjen på klokka (`left` i `mood()`), går den for fullt på 120 slag, på alle kart, også i havet. Lobbyen har en roligere utgave. Lydene ligger i `lyd/puls/`.
 
   Instrumentene er fra VSCO 2 CE, VCSL og Karoryfer (CC0). Fiolinen er klipp av innspillinger med John Garner, MinJi Kim og Ko Donghwi (Team DR) fra [Bach Violin Dataset](https://github.com/salu133445/bach-violin-dataset), brukt med lisensen [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). De er klippet, stemt og lagt i et felles rom. Navnene må bli stående i rulleteksten.
 - `verktoy/kart.mjs`: lager romskipet, bum-kartet og arenaen, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.

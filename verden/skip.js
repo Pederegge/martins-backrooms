@@ -44,7 +44,7 @@ export function buildShip(parts, bane, set) {
     }
   });
   const meshes = [];
-  if (iron.length) meshes.push(new THREE.Mesh(look.join(iron), look.prop('#3b4350', { light: [0.35, 0.5, 0.6], shine: 1.2 })));
+  if (iron.length) meshes.push(new THREE.Mesh(look.join(iron), look.prop('#34373a', { light: [0.35, 0.5, 0.6], shine: 1.2 })));
   if (tanks.length) meshes.push(look.billboards(tanks, set.tank));
   if (holos.length) meshes.push(look.billboards(holos, set.holo));
   return meshes;

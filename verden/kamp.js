@@ -9,7 +9,7 @@ const WAVES = [
   { kinds: ['kryper', 'sag', 'liten'], most: 2, prize: 'sverddel', pace: { pause: 0.65, windup: 0.95 } },
   { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true },
   { kinds: ['spytter', 'kriger', 'kryper', 'stor'], most: 3, prize: 'sverddel', pace: { pause: 0.45, windup: 0.9, steady: 1, together: 2 } },
-  { kinds: ['hornet', 'sag', 'kryper', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.35, windup: 0.8, steady: 1, together: 2 } },
+  { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kjempe'], most: 3, pace: { pause: 0.35, windup: 0.8, steady: 1, together: 2 } },
 ];
 // Alle slagene som trengs, så figurene er hentet før kampen begynner.
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');
@@ -58,6 +58,7 @@ export class Fight {
       this.wait = 2;
       this.cheer(5);
       game.sound.once('horn');
+      game.sound.shine(boss ? 'stor' : 'jakt', boss ? 24 : 14);
       if (game.crowd) game.crowd.pace = { ...CALM, ...pace };
       game.wave(kinds.length, kinds, most);
       game.say(boss ? 'Hit his shots back\nwith the sword!' : this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number}`, boss ? 5 : 3);
@@ -83,10 +84,10 @@ export class Fight {
     const { game } = this.quest;
     const { arena } = game.world;
     this.state = 'konsoll';
-    this.wait = NUDGE;
+    this.wait = 8; // første gang kommer hintet litt før
     if (!arena || !game.targets || !game.blaster?.owned) { this.win(); return; }
     arena.illusion.awake = true;
-    game.say('None of this is real!\nShoot the machine.', 6);
+    game.say('None of this is real!\nShoot the green orb!', 6);
     let hits = 0;
     const target = {
       ...arena.illusion.target,
@@ -113,6 +114,7 @@ export class Fight {
     game.unlock();
     game.world.setAlarm(true);
     game.sound.once('nokkel');
+    game.sound.shine('stor', 16);
     game.say(this.quest.game.world.arena?.illusion.time >= 0 ? 'Get out!' : 'The gate is open.', 6);
   }
 

@@ -10,7 +10,7 @@ const colour = (...c) => new THREE.Vector3(...c);
 // low er lufta nær bakken bort fra lyset, glow er lufta mot lyset, og high er himmelen rett opp.
 // sun er lyset fra himmelen der det er lysest, soft er lyset fra alle kanter, og thick er hvor tett lufta er.
 export const MOODS = {
-  by: { low: [0.2, 0.145, 0.135], glow: [0.66, 0.46, 0.38], high: [0.24, 0.17, 0.165], sun: [1.25, 0.88, 0.7], soft: [0.24, 0.195, 0.185], way: [-0.72, 0.46, -0.55], thick: 0.0165 },
+  by: { low: [0.15, 0.125, 0.13], glow: [0.78, 0.5, 0.36], high: [0.17, 0.14, 0.155], sun: [2.1, 1.35, 0.92], soft: [0.185, 0.17, 0.185], way: [-0.72, 0.46, -0.55], thick: 0.0135 },
   storm: { low: [0.02, 0.028, 0.036], glow: [0.075, 0.105, 0.115], high: [0.013, 0.018, 0.026], sun: [0.3, 0.4, 0.44], soft: [0.075, 0.1, 0.12], way: [0.25, 0.42, -0.87], thick: 0.0135 },
   oy: { low: [0.02, 0.03, 0.045], glow: [0.07, 0.095, 0.12], high: [0.01, 0.016, 0.03], sun: [0.34, 0.44, 0.56], soft: [0.09, 0.115, 0.15], way: [-0.5, 0.5, -0.7], thick: 0.0115 },
 };
@@ -144,7 +144,7 @@ export function cards(map, { sway = 0, pale = 0.35, bright = 1.4 } = {}) {
 // Himmelen: skyer som driver, og et sted der lyset så vidt kommer gjennom.
 export function skyDome(noise) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.ShaderMaterial({
-    uniforms: { ...air, uNoise: noise }, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    uniforms: { ...air, uNoise: noise }, side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise; varying vec3 vWay;
@@ -164,7 +164,7 @@ export function skyDome(noise) {
       }`,
   }));
   sky.frustumCulled = false;
-  sky.renderOrder = -10;
+  sky.renderOrder = 10; // etter alt som er tett
   return sky;
 }
 
@@ -377,10 +377,10 @@ export function many(geometry, places, material) {
 
 const loader = new THREE.TextureLoader();
 const pictures = {};
-export function picture(name, { repeat = true, renderer = null, colour = true } = {}) {
+export function picture(name, { repeat = true, renderer = null, colour = true, along = 2 } = {}) {
   pictures[name] ??= loader.loadAsync(new URL(`./bilder/${name}.webp`, import.meta.url).href).then((map) => {
     map.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    if (repeat) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 2; }
+    if (repeat) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = along; }
     renderer?.initTexture(map);
     return map;
   });

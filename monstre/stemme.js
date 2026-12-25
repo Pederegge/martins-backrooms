@@ -59,6 +59,7 @@ export class Voice {
     this.filter = new BiquadFilterNode(context, { type: 'lowpass', frequency: 18000 });
     this.breath = new GainNode(context, { gain: 0 });
     this.filter.connect(this.panner).connect(output);
+    if (output.room) this.panner.connect(output.room); // etterklangen, se verden/klang.js
     this.breath.connect(this.filter);
     this.loops = [];
     this.loop('pust', this.breath);
@@ -74,7 +75,8 @@ export class Voice {
     this.loops.push(source);
   }
 
-  async once(name, volume, output = this.filter, pitch = this.pitch) {
+  // Uten egen tonehøyde blir den litt ulik hver gang, så det samme ikke høres helt likt ut.
+  async once(name, volume, output = this.filter, pitch = this.pitch * (0.95 + 0.1 * Math.random())) {
     const buffer = await load(this.context, name).catch(() => null);
     if (!buffer || this.stopped) return null;
     const source = new AudioBufferSourceNode(this.context, { buffer, playbackRate: pitch });

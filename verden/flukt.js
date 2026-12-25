@@ -1,10 +1,15 @@
 // Slutten: du setter deg i romjageren, starter den mens et romvesen prøver å knuse ruta, flyr ut i galaksen og setter hyperfart hjem.
+// Hjemme venter jungelen og de du reddet, og så kommer rulleteksten.
 import * as THREE from 'three';
 import { WindowAttack } from '../monstre/vindu.js';
 import { Cockpit } from './cockpit.js';
 import { Fighter } from './jager.js';
 import { Film } from './film.js';
 import { Space, canvasTexture, earth, planet, ringOf, shader } from './kosmos.js';
+import { Homecoming, STAYS } from './hjemkomst.js';
+import { loadJungle } from './jungel.js';
+import { loadApes } from './ape.js';
+import { madeIt } from './lagret.js';
 
 const [CLIMB, TUNNEL, GALAXY, HYPER, HOME, CREDITS] = [7.5, 7, 20, 13, 13, 46]; // sekunder i hver del av turen
 const RISES = [3.1, 4.7]; // når cockpiten løfter seg opp rundt deg
@@ -73,8 +78,10 @@ const hatch = () => shader({ uOpen: { value: 0 }, uOn: { value: 0.15 } }, `unifo
 export class Finale extends Film {
   constructor(game) {
     super(game, 900); // galaksen er mye lenger unna enn noe annet i spillet
-    this.part = 'inn';    // inn, knapper, tunnel, galakse, hyper, hjem og tekst
+    this.part = 'inn';    // inn, knapper, tunnel, galakse, hyper, hjem, jungel og tekst
     this.hands = true;    // hendene dine skal synes her
+    loadJungle(game.renderer); // begge skal være klare når du lander
+    loadApes().catch(() => {});
     this.time = 0;        // sekunder i denne delen
     this.speed = 0;
     this.along = 0;
@@ -173,6 +180,7 @@ export class Finale extends Film {
     if (this.wait) {
       game.sound.once('hyper');
       this.go('hyper');
+      game.sound.shine('stor', HYPER);
       return;
     }
     game.sound.once('knapp');
@@ -203,6 +211,7 @@ export class Finale extends Film {
 
   update(delta) {
     const { game, cockpit } = this;
+    if (this.home) { this.visit(delta); return; }
     this.time += delta;
     this.clock += delta;
     this.idle += delta;
@@ -305,20 +314,58 @@ export class Finale extends Film {
       this.giant.position.z += rip * delta;
       this.moon.position.z += rip * delta;
       if (time > 1.6) this.giant.visible = this.moon.visible = false;
-      if (time > HYPER) this.go('hjem');
+      if (time > HYPER) { madeIt(); this.go('hjem'); }
     }
     if (home || (part === 'hyper' && time > HYPER - 0.9)) this.approach(delta, part === 'hyper' ? 0 : part === 'hjem' ? time : HOME + time);
-    if (part === 'hjem' && time > HOME) this.go('tekst');
+    if (part === 'hjem') {
+      this.fade(smooth(time, HOME - 1.4, HOME - 0.2));
+      this.once('pod', HOME - 1.6);
+      if (time > HOME) this.land();
+    }
     if (part === 'tekst') {
       this.crawl.visible = true;
       const s = -7.4 + time * 0.5;
       this.crawl.position.set(0, -1.5 + s * Math.cos(0.72), -5.5 - s * Math.sin(0.72));
+      if (time < 2) this.fade(1 - smooth(time, 0, 1.8));
       if (time > CREDITS - 2.5) {
-        game.veil.visible = true;
-        game.veil.material.opacity = Math.min(1, (time - CREDITS + 2.5) / 2);
+        this.fade(Math.min(1, (time - CREDITS + 2.5) / 2));
       }
       if (time > CREDITS) game.finish();
     }
+  }
+
+  fade(dark) {
+    const { veil } = this.game;
+    veil.visible = dark > 0;
+    veil.material.opacity = dark;
+  }
+
+  // Bildet er mørkt. Romjageren blir borte, og du står på stien i jungelen.
+  land() {
+    this.go('jungel');
+    this.group.visible = false;
+    this.music = 'jungel';
+    this.home = new Homecoming(this.game);
+  }
+
+  visit(delta) {
+    const { game } = this;
+    if (game.light) return; // lyset er pause her også
+    this.time += delta;
+    this.home.update(delta);
+    this.fade(Math.max(1 - smooth(this.time, 0.4, 2.2), smooth(this.time, STAYS - 1.8, STAYS - 0.1)));
+    if (this.time < STAYS) return;
+    // Så er det bare stjernene og navnene igjen, rundt hodet ditt der du er.
+    this.home.dispose();
+    this.home = null;
+    this.music = 'hjem';
+    game.arms.letGo();
+    this.group.position.copy(game.head);
+    this.group.rotation.y = Math.atan2(-game.forward.x, -game.forward.z);
+    this.group.visible = true;
+    this.group.updateMatrixWorld(true);
+    this.cockpit.root.visible = false;
+    this.go('tekst');
   }
 
   // Jorda kommer mot deg med natta først. Så går sola opp bak kanten, og du flyr inn over dagen.
@@ -336,6 +383,7 @@ export class Finale extends Film {
   }
 
   dispose() {
+    this.home?.dispose();
     this.enemy?.stop();
     this.fighter.dispose();
     this.cockpit.dispose();

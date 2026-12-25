@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Figure } from './figur.js';
 import { CHOICES, Hunter } from './jeger.js';
+import { Shield } from './skjold.js';
 import { Voice } from './stemme.js';
 
 // Slagene av monstre. De er bygget av samme figur, men er ulike å møte.
@@ -17,6 +18,8 @@ export const KINDS = {
   sag: { size: 1.05, pitch: 0.8, health: 2, saw: true, choices: { walk: 1.2, chase: 1.75, hearing: 7, reach: 1.15 } },
   // Disse kommer i arenaen og på romskipet.
   kriger: { health: 2, size: 1.12, head: 0.95, pitch: 0.85, choices: { walk: 1.5, chase: 1.85, reach: 1.0 } },
+  // Krigeren med skjold. shield er hvor mange slag skjoldet tåler forfra. Det er til side mens den stikker.
+  skjold: { health: 2, shield: 3, size: 1.16, head: 0.95, pitch: 0.75, figure: 'kriger', choices: { walk: 1.3, chase: 1.6, reach: 1.0 } },
   // Minibossen i arenaen: et stort monster 2 med blaster. Den er redd kulene sine når de kommer i retur.
   miniboss: { health: 12, size: 1.6, figure: 'sag', pitch: 0.55, saw: true, shoots: true, choices: { walk: 1.3, chase: 1.25, sight: 30, memory: 30, reach: 1.5 } },
   // Lite og lavt, og det raskeste av dem. Ett slag er nok.
@@ -31,14 +34,28 @@ const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er lag
 const DEEP = 2.3;  // så langt ned i bakken det ligger om dagen, i meter
 const DIG = 3.2;   // sekunder det bruker på å grave seg opp
 export const TORCH = 0.45; // så mye lyser du på det når det er nær
+const STALL = 0.06;  // sekunder det står bom stille når du treffer
+const FALLS = 0.42;  // og så lenge bruker det på å velte
+const LIES = 1.2;    // før det begynner å synke ned i bakken
 const FAR = 30; // lenger unna enn dette ser du det ikke
 const turn = new THREE.Quaternion();
 const axis = new THREE.Vector3();
+const face = new THREE.Quaternion();
+const [UP, slope] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3()];
+
+// Skyggen rett under det, så det ser ut til å stå på gulvet.
+const shade = new THREE.ShaderMaterial({
+  uniforms: { uDark: { value: 0.62 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  vertexShader: 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform float uDark; varying vec2 vAt; void main() { float r = length(vAt); gl_FragColor = vec4(0.0, 0.0, 0.0, uDark * (1.0 - r) * (1.0 - r) * step(r, 1.0)); }',
+});
+const patch = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 
 export class Monster {
   // files er figurene det kan bli til, ett slag i hver.
-  constructor(files, light, bane, sound, context, { kind = 'vanlig', home = null, unmarked = false, danger = 0, moves = null } = {}) {
+  constructor(files, light, bane, sound, context, { kind = 'vanlig', home = null, unmarked = false, danger = 0, moves = null, gentle = null, fierce = 1 } = {}) {
     this.moves = moves;
+    Object.assign(this, { gentle, fierce }); // se verden/lett.js
     this.danger = danger;
     this.root = new THREE.Group();
     // Alle lages med en gang, så det ikke hakker når det blir et annet slag midt i kampen.
@@ -47,6 +64,15 @@ export class Monster {
     for (const [name, file] of Object.entries(files)) this.learn(name, file);
     this.hunter = new Hunter(bane, { ...CHOICES, unmarked }, home);
     this.voice = new Voice(context, bane, sound);
+    this.slip = new THREE.Vector3(); // hvor langt figuren henger etter når den blir slått bakover
+    this.stall = 0;
+    this.wide = new THREE.Vector3(); // hvor stor skyggen er
+    this.tip = null; // sekunder siden det begynte å velte
+    this.tipWay = new THREE.Vector3(0, 0, 1);
+    this.shadow = new THREE.Mesh(patch, shade);
+    this.shadow.frustumCulled = false;
+    this.shadow.updateMatrixWorld = () => {}; // den ligger flatt på bakken, uansett hva figuren gjør
+    this.root.add(this.shadow);
     this.become(kind);
     this.foot = 0;
     this.sunk = 0; // 1 er nede i bakken, 0 er oppe
@@ -71,6 +97,7 @@ export class Monster {
     figure.root.visible = false;
     this.root.add(figure.root);
     this.figures[name] = figure;
+    if (name === 'kriger' && !this.guard) this.root.add((this.guard = new Shield()).group);
   }
 
   // Blir et annet slag monster.
@@ -90,27 +117,66 @@ export class Monster {
   heal() {
     this.health = this.kind.health;
     this.armour = this.kind.armour ?? 0;
+    this.shield = this.guard ? this.kind.shield ?? 0 : 0;
+    if (this.shield) { this.guard.aside = this.guard.kick = 0; this.guard.wear(this.shield, this.kind.shield); }
     for (const m of this.figure.meshes) if (m.name === 'Panser') m.material.visible = this.armour > 0;
   }
 
   // Jo farligere det er her, fra 0 til 1, jo fortere, våknere og mer utholdende er de.
   harden(more) {
     this.danger = more;
-    const c = Object.assign(this.hunter.choices, CHOICES, this.kind.choices, { unmarked: this.hunter.choices.unmarked });
+    const c = Object.assign(this.hunter.choices, CHOICES, this.kind.choices, this.gentle, { unmarked: this.hunter.choices.unmarked });
     c.walk *= 1 + 0.4 * more;
     c.chase *= 1 + 0.3 * more;
     c.sight *= 1 + 0.6 * more;
     c.stamina *= 1 + 2 * more;
     c.breath /= 1 + 2 * more;
+    for (const what of ['walk', 'chase', 'sight', 'hearing', 'memory', 'stamina']) c[what] *= this.fierce;
+    for (const what of ['breath', 'calm']) c[what] /= this.fierce;
+  }
+
+  // Dytter det bakover. Det står stille et lite øyeblikk først, og så glir det dit det skal.
+  shove(x, z, far) {
+    const { hunter, slip } = this;
+    const [was, wasZ] = [hunter.x, hunter.z];
+    hunter.knock(x, z, far);
+    slip.x += was - hunter.x;
+    slip.z += wasZ - hunter.z;
+    this.stall = STALL;
+    this.hurt = 1;
+  }
+
+  // Det velter den veien du slo.
+  topple(way) {
+    this.tip = 0;
+    this.tipWay.set(way?.x ?? 0, 0, way?.z ?? 0);
+    if (this.tipWay.lengthSq() < 0.01) this.tipWay.set(-Math.sin(this.hunter.turn), 0, -Math.cos(this.hunter.turn));
+    this.tipWay.normalize();
+  }
+
+  // Tar skjoldet et slag som kommer herfra?
+  blocks(x, z) { return this.shield > 0 && this.guard.covers(this.hunter, x, z); }
+
+  // Skjoldet tok slaget. Et stort skudd knuser det med en gang.
+  dent(x, z, force) {
+    const { guard, hunter } = this;
+    this.shield = Math.max(0, this.shield - (force > 2 ? 9 : force < 1 ? 0.5 : 1));
+    guard.kick = 1;
+    guard.wear(this.shield, this.kind.shield);
+    this.shaking = true;
+    this.shove(x, z, this.shield ? 0.45 : 1.4);
+    hunter.stun = Math.max(hunter.stun, this.shield ? 0.2 : 1.5);
+    this.onShield?.(this, !this.shield);
   }
 
   // Et slag med sverdet. Svarer ja når det har fått nok.
   strike(x, z, power, force = 1, dizzy = this.kind.shoots && !this.kind.spits ? 0.45 : 1) {
+    if (this.blocks(x, z)) { this.dent(x, z, force); return false; }
     if (this.armour > 0) {
       // Panseret tar støyten. Et stort skudd sprenger det med en gang.
       this.armour -= force > 2 ? 9 : force < 1 ? 0.5 : 1;
       this.shaking = true;
-      this.hunter.knock(x, z, this.armour > 0 ? 0.5 : 1.6);
+      this.shove(x, z, this.armour > 0 ? 0.5 : 1.6);
       if (this.armour > 0) {
         this.hunter.stun = Math.max(this.hunter.stun, 0.25);
         this.onArmour?.(this, false);
@@ -122,7 +188,7 @@ export class Monster {
       return false;
     }
     this.health -= (1 + power * 0.5) * force;
-    this.hunter.knock(x, z, (1.4 + 0.5 * power) * dizzy);
+    this.shove(x, z, (1.4 + 0.5 * power) * dizzy);
     this.hunter.stun = Math.max(this.hunter.stun, (0.7 + 0.15 * power) * dizzy);
     this.shaking = true;
     return this.health <= 0;
@@ -153,6 +219,7 @@ export class Monster {
     this.become(kind);
     Object.assign(this.hunter, { x: spot.x, z: spot.z, lair: { x: spot.x, z: spot.z }, state: 'lusker', goal: null, speed: 0, wait: 0, stun: 0, fear: 0, tired: 0, chased: 0, hungry });
     this.hunter.y = this.hunter.depth();
+    this.settle();
     this.away = 0;
     this.sunk = 1;
     this.root.visible = true;
@@ -164,8 +231,16 @@ export class Monster {
     this.root.scale.set(size, size * low, size);
   }
 
+  // Står rett opp igjen, akkurat der det skal være.
+  settle() {
+    this.slip.set(0, 0, 0);
+    this.stall = this.hurt = 0;
+    this.tip = null;
+  }
+
   // Tilbake til plassen sin, med litt fred til spilleren.
   restart(x, z, night = 1) {
+    this.settle();
     this.root.visible = this.hunter.hide(x, z);
     this.sunk = night < 0.5 ? 1 : 0;
     this.away = 0;
@@ -180,10 +255,36 @@ export class Monster {
 
   show() {
     const { hunter, root } = this;
-    root.position.set(hunter.x, hunter.y - DEEP * this.sunk, hunter.z);
+    root.position.set(hunter.x + this.slip.x, hunter.y - DEEP * this.sunk, hunter.z + this.slip.z);
     root.rotation.set(0, hunter.turn, 0);
+    this.ground();
+    if (this.tip !== null) {
+      // Faller fortere og fortere, og gir seg litt når det treffer bakken.
+      const t = Math.min(1, this.tip / FALLS);
+      const bump = this.tip > FALLS ? 0.07 * Math.exp(-(this.tip - FALLS) * 9) * Math.sin((this.tip - FALLS) * 22) : 0;
+      const angle = 1.42 * (t * t) - bump;
+      root.quaternion.premultiply(face.setFromAxisAngle(axis.set(this.tipWay.z, 0, -this.tipWay.x), angle));
+      root.position.y += 0.22 * this.kind.size * Math.sin(angle);
+      return;
+    }
     // Får det støt, skjelver det.
     if (hunter.stun > 0 && this.shaking) root.position.x += Math.sin(this.time * 70) * 0.018;
+  }
+
+  // Legger skyggen på bakken under det, også i en bakke.
+  ground() {
+    const { shadow, hunter } = this;
+    const { x, z } = this.root.position;
+    const { bane } = hunter;
+    const much = hunter.swimming || !this.figure.meshes[0]?.visible ? 0 : 1 - Math.min(1, this.sunk * 1.6);
+    shadow.visible = much > 0.05;
+    if (!shadow.visible) return;
+    const wide = 0.62 * this.kind.size * (0.6 + 0.4 * much) * (this.tip === null ? 1 : 1.35);
+    const at = bane.groundAt?.(x, z) ?? 0;
+    if (bane.hills?.length) slope.set(at - bane.groundAt(x + 0.3, z), 0.3, at - bane.groundAt(x, z + 0.3)).normalize();
+    else slope.copy(UP);
+    face.setFromUnitVectors(UP, slope);
+    shadow.matrixWorld.compose(axis.set(x, Math.min(at, hunter.y + 0.02) + 0.015, z), face, this.wide.setScalar(wide));
   }
 
   // Om dagen ligger det nede i bakken. Når det blir natt, graver det seg opp. Svarer ja når det er oppe.
@@ -192,35 +293,59 @@ export class Monster {
       this.away -= delta;
       if (this.away <= 0) this.comeBack(eye);
     }
+    if (this.tip !== null) {
+      const was = this.tip;
+      this.tip += delta;
+      if (was < FALLS && this.tip >= FALLS) this.onFall?.(this);
+      if (this.tip < LIES) {
+        this.time += delta;
+        this.slip.multiplyScalar(Math.exp(-12 * delta));
+        this.sunk = 0.001;
+        this.show();
+        this.draw(eye, look);
+        this.figure.play('Stå', { speed: 0.15 });
+        this.pose(delta, eye);
+        return false;
+      }
+    }
     const down = night < 0.5 || this.away > 0;
     const before = this.sunk;
-    this.sunk = THREE.MathUtils.clamp(this.sunk + (down ? delta : -delta) / DIG, 0, 1);
+    // Ligger det nede, synker det sakte, og er borte så snart det er under.
+    if (this.tip !== null) this.sunk = this.sunk > 0.3 ? 1 : this.sunk + delta * 0.16;
+    else this.sunk = THREE.MathUtils.clamp(this.sunk + (down ? delta : -delta) / DIG, 0, 1);
     if (this.sunk === 0) return true;
     if (before === 1 && !down) this.voice.once('knurr', 1);
     if (this.sunk === 1) {
       for (const m of this.figure.meshes) m.visible = false;
+      if (this.guard) this.guard.group.visible = false;
       return false;
     }
     this.time += delta;
     this.show();
     // Det rister seg løs, rykk for rykk.
-    this.root.position.x += Math.sin(this.time * 31) * 0.02;
-    this.root.rotation.z = Math.sin(this.time * 9) * 0.12 * this.sunk;
+    if (this.tip === null) {
+      this.root.position.x += Math.sin(this.time * 31) * 0.02;
+      this.root.rotation.z = Math.sin(this.time * 9) * 0.12 * this.sunk;
+    }
     this.draw(eye, look);
-    this.figure.play('Stå', { speed: 2 });
+    this.figure.play('Stå', { speed: this.tip === null ? 2 : 0 });
     this.pose(delta, eye);
     return false;
   }
 
   // Svarer ja når det har tatt deg.
   hunt(delta, player, eye, look, night = 1) {
+    this.hurt = Math.max(0, (this.hurt ?? 0) - delta * 7);
     if (!this.root.visible || !this.dig(delta, night, eye, look)) return false;
     const { hunter, figure } = this;
     this.time += delta;
     const caught = hunter.update(delta, player);
+    if (this.stall > 0) this.stall -= delta;
+    else this.slip.multiplyScalar(Math.exp(-13 * delta));
     this.show();
     this.draw(eye, look);
-    if (hunter.stun > 0 && this.frozen) { this.figure.update(0, eye); return false; } // tiden står stille
+    if (hunter.stun > 0 && this.frozen) { this.figure.update(0, eye); this.bear(0); return false; } // tiden står stille
+    if (this.stall > 0) { this.figure.update(0, eye); this.bear(0); return false; } // akkurat idet du treffer
     if (hunter.stun > 0) figure.play('Stå', { speed: 0.3 });
     else if (this.attack) figure.play(this.attack.clip, { once: !['Løp', 'Stå'].includes(this.attack.clip), fade: 0.12, speed: this.attack.done ? 1 : this.attack.pace });
     else if (hunter.swimming) {
@@ -246,10 +371,16 @@ export class Monster {
     for (const m of this.figure.meshes) m.visible = seen;
   }
 
+  // Skjoldet følger med.
+  bear(delta) {
+    this.guard?.update(delta, { root: this.root, bones: this.figure.bones, open: Boolean(this.attack?.locked), shown: this.shield > 0 && this.tip === null && Boolean(this.figure.meshes[0]?.visible) });
+  }
+
   // Bevegelsen, og rykkene i hodet som gjør at det aldri er helt til å stole på.
   pose(delta, eye) {
     const { Hode } = this.figure.bones;
     this.figure.update(delta, eye);
+    this.bear(delta);
     if (!Hode) return;
     this.saw(delta);
     if (this.kind.head) Hode.scale.setScalar(this.kind.head);
@@ -282,6 +413,7 @@ export class Monster {
 
   dispose() {
     this.voice.stop();
+    this.guard?.dispose();
     for (const f of Object.values(this.figures)) f.dispose();
     this.root.removeFromParent();
   }

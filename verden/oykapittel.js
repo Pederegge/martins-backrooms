@@ -2,10 +2,13 @@
 // Det koster ikke et liv å bli tatt. Du begynner på stranden igjen, og vaktene du har felt, blir liggende.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { CELL } from './bane.js';
 import { FENCES, GRASS, LAMPS, PALMS, ROUTES, ground } from './oya.js';
 import { Throwing } from './kast.js';
 import { GUARDS, RUNES, SEEN } from './lett.js';
 import { beat } from './ror.js';
+import { Pile } from './ruinlys.js';
+import { shapes } from './storm.js';
 import { Eye, Lamp, Watch } from './snik.js';
 import { Lightning } from './uvaer.js';
 import { loadGuards, outside } from './vakter.js';
@@ -37,12 +40,48 @@ export class Island {
     this.lamps = LAMPS.map((l) => new Lamp(this.group, ground.at, l));
     this.nuts();
     this.runes();
+    if (game.wrecked) this.wake();
     loadGuards().then((file) => {
       if (this.gone) return;
       this.guards = ROUTES.slice(0, GUARDS).map((route) => new Watch(file, game, bane, this.group, route, { ground: ground.at, hidden: this.hidden, pass }));
       game.cold = true;
       this.aims();
     }).catch(console.error);
+  }
+
+  // Du våkner på stranden ved siden av båten, som er slått i stykker.
+  wake() {
+    const { game } = this;
+    const [px, pz] = [this.bane.first.x * CELL + 1, this.bane.first.y * CELL + 1];
+    const { mats } = this.world;
+    const wreck = new THREE.Mesh(shapes()[1].g, mats.iron);
+    wreck.position.set(px - 4.6, ground.at(px - 4.6, pz - 1.5) - 0.5, pz - 1.5);
+    wreck.rotation.set(0.1, 0.9, 0.5);
+    wreck.scale.setScalar(0.62);
+    const planks = new Pile();
+    for (let i = 0; i < 9; i++) {
+      const [a, b] = [px + 5.5 * Math.sin(i * 2.4), pz + 2.6 * Math.cos(i * 1.7)];
+      if (Math.hypot(a - px, b - pz) < 1) continue;
+      planks.box([a, ground.at(a, b) + 0.05, b], [0.2, 0.05, 1 + 0.6 * Math.sin(i * 5) ** 2], { turn: new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.12 * Math.sin(i * 3), i * 1.9, 0.1)), tint: [0.62, 0.5, 0.4], skew: 0.05, seed: i });
+    }
+    this.group.add(wreck, planks.mesh(mats.iron));
+    game.wrecked = false;
+    this.waking = 0;
+    this.after = this.hello;
+    this.hello = '';
+  }
+
+  // Øynene går opp to ganger før du er helt våken.
+  blink(delta) {
+    const { game } = this;
+    if (game.trip) return;
+    const t = this.waking += delta;
+    const shut = t < 0.6 ? 1 : t < 1.7 ? 1 - 0.55 * Math.sin((t - 0.6) / 1.1 * Math.PI) : Math.max(0, 1 - (t - 1.7) / 1.8);
+    game.veil.visible = shut > 0;
+    game.veil.material.opacity = shut;
+    if (t < 3.6) return;
+    this.waking = null;
+    game.say(this.after, 6);
   }
 
   // Kokosnøttene henger i en krans under bladene, og noen har falt ned.
@@ -105,6 +144,9 @@ export class Island {
 
   aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
 
+  // Det porten sier når den er stengt.
+  get shut() { const left = RUNES - this.got; return `${left} rune ${left > 1 ? 'stones' : 'stone'} left`; }
+
   get lines() { return this.alarm ? ['They saw', 'you! RUN'] : this.found ? ['The gate', 'is open'] : ['Rune stones', `${this.got} of ${RUNES}`]; }
 
   get mood() { return { tension: this.alarm ? 1 : 0.35 + 0.6 * this.level, hunted: this.alarm }; }
@@ -113,6 +155,7 @@ export class Island {
     const { game, throwing } = this;
     const { head } = game;
     this.time += delta;
+    if (this.waking != null) this.blink(delta);
     this.bolts.update(delta, { every: 14, strong: 0.26, at: head, ahead: 0 });
     if (!this.unlocked && this.found) { this.unlocked = true; game.unlock(); }
     if (this.quest.late && !this.alarm) this.raise(); // tiden er ute, og alle leter etter deg
@@ -159,7 +202,7 @@ export class Island {
       if (this.level >= 1) this.raise();
     }
     this.eye.update(delta, this.level, this.alarm);
-    if (!this.told && this.time > 14 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw a coconut!' : 'Click to throw a coconut', 5); }
+    if (!this.told && this.time > 14 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw coconuts\nat the guards!' : 'Click to throw coconuts\nat the guards', 5); }
   }
 
   // Oppdaget. Sirenen går, og alle kommer.

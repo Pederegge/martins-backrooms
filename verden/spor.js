@@ -13,7 +13,7 @@ const CLUES = [
     return { text: `Not a ${not} house`, short: `not ${not}`, fits: (h) => h.colour !== not };
   },
   (house) => (house.lean
-    ? { text: 'The house leans', short: 'crooked', fits: (h) => h.lean > 0 }
+    ? { text: 'The house is crooked', short: 'crooked', fits: (h) => h.lean > 0 }
     : { text: 'The house is straight', short: 'straight', fits: (h) => !h.lean }),
   (house) => ({ text: floors(house), short: floors(house), fits: (h) => h.floors === house.floors }),
   (house) => ({ text: `The house is ${house.colour}`, short: `${house.colour} house`, fits: (h) => h.colour === house.colour }),
