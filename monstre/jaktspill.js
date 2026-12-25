@@ -1223,7 +1223,8 @@ export class HuntGame extends Game {
     let near = Infinity;
     // I arenaen og på romskipet angriper de etter tur, og aldri uten å gi lyd fra seg først.
     const fair = this.arena || this.danger >= 0.5;
-    if (fair) this.crowd.update(delta, this.monsters, player, this.forward, this.bane);
+    // De som går etter en av vennene dine, er ikke med i køen etter deg. Se verden/venner.js.
+    if (fair) this.crowd.update(delta, this.monsters.some((m) => m.prey) ? this.monsters.filter((m) => !m.prey) : this.monsters, player, this.forward, this.bane);
     else { this.crowd.release(this.monsters); this.crowd.ripple(delta); }
     // På den første banen er det bare ett som jager om gangen.
     const turns = (this.bane.gentle ?? GENTLE[this.bane.key])?.turns;
@@ -1232,8 +1233,9 @@ export class HuntGame extends Game {
     for (const m of this.monsters) {
       const before = m.hunter.state;
       m.frozen = this.skills.active('frys');
-      const reached = m.hunt(delta, player, this.head, this.forward, this.night);
-      const caught = fair ? this.crowd.strike(delta, m, reached, player) : this.crowd.alone(delta, m, reached, player, this.bane);
+      const reached = m.hunt(delta, m.prey?.at ?? player, this.head, this.forward, this.night);
+      if (m.prey && this.crowd.alone(delta, m, reached, m.prey.at, this.bane)) m.prey.hit();
+      const caught = m.prey ? false : fair ? this.crowd.strike(delta, m, reached, player) : this.crowd.alone(delta, m, reached, player, this.bane);
       if (m.hunter.state !== before) this.onState(m.hunter.state);
       // Skjæret rundt monsteret viser hvilken evne som virker på det.
       const see = this.skills.active('radar');
@@ -1247,7 +1249,7 @@ export class HuntGame extends Game {
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
       if (m.hurt > 0) uAura.value.addScalar(0.07 * m.hurt * m.hurt); // et kort lysglimt i det du traff
       if (m.hunter.stun <= 0) m.shaking = false;
-      if (m.hunter.state === 'jager') near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
+      if (m.hunter.state === 'jager' && !m.prey) near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
       if (!caught) continue;
       if (this.skills.use('sjokk')) {
         m.shove(player.x, player.z, 2);

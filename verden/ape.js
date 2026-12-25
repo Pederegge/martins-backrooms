@@ -7,6 +7,7 @@ import { Alive } from '../monstre/liv.js';
 import { apeFile, smallApeFile } from '../monstre/valgt.js';
 
 const STRIDE = 0.42;     // så langt kan hånda henge etter før den flyttes, i meter
+const MIDDLE = 0.34;     // så høyt oppe er magen
 const LIFT = 0.17;       // sekunder hvert håndflytt tar
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -45,7 +46,16 @@ export function loadApes() {
   file ??= Promise.all([smallApeFile(), apeFile()].map(loadFigure)).then(([light, whole]) => {
     const looks = {};
     whole.scene.traverse((o) => { if (o.isMesh) looks[o.name] = o.userData.original?.isMaterial ? o.userData.original : o.material; });
-    light.scene.traverse((o) => { if (o.isMesh && looks[o.name]) o.material = looks[o.name]; });
+    let body = null;
+    light.scene.traverse((o) => { if (o.isMesh && looks[o.name]) o.material = looks[o.name]; if (o.isSkinnedMesh) body ??= o; });
+    // Beina finnes bare i den hele figuren. Skjelettet er det samme, så de kan festes på den lette også.
+    whole.scene.traverse((o) => {
+      if (!o.isSkinnedMesh || !o.name.startsWith('Bein') || light.scene.getObjectByName(o.name)) return;
+      const legs = new THREE.SkinnedMesh(o.geometry, looks[o.name]);
+      legs.name = o.name;
+      body.parent.add(legs);
+      legs.bind(body.skeleton, o.bindMatrix);
+    });
     return light;
   });
   file.catch(() => { file = null; });
@@ -53,12 +63,15 @@ export function loadApes() {
 }
 
 export class Chimp {
-  constructor(file, light, group, { x, z, heading, extra = null }) {
+  constructor(file, light, group, { x, z, heading, extra = null, legs = false }) {
     this.figure = new Figure(file, light, { own: true });
+    // Med bein er de slik de var før romvesenene tok dem.
+    const { meshes } = this.figure;
+    for (const m of meshes.filter((m) => m.name.startsWith(legs ? 'Stubb' : 'Bein'))) { m.removeFromParent(); meshes.splice(meshes.indexOf(m), 1); }
     this.alive = new Alive(this.figure);
     this.root = this.figure.root;
     group.add(this.root);
-    Object.assign(this, { x, z, heading, extra, height: 0, ground: 0, time: Math.random() * 20, grown: 1, pace: 0, nod: V(), limbs: [] });
+    Object.assign(this, { x, z, heading, extra, height: 0, ground: 0, spin: 0, time: Math.random() * 20, grown: 1, pace: 0, nod: V(), limbs: [] });
     this.eyes = this.figure.meshes.filter((m) => m.name.includes('øyne'));
     const { bones } = this.figure;
     this.own = ['L', 'R'].map((side) => ({ side, bones, out: side === 'L' ? 0.3 : -0.3, ahead: 0.16, big: 1 }));
@@ -132,7 +145,9 @@ export class Chimp {
 
   place() {
     this.root.position.set(this.x, this.ground + this.height, this.z);
-    this.root.rotation.set(this.tip ?? 0, this.heading, 0);
+    this.root.rotation.set((this.tip ?? 0) + this.spin, this.heading, 0, 'YXZ');
+    // I en kollbøtte snurrer den rundt magen, ikke rundt gulvet.
+    if (this.spin) this.root.position.add(v.set(0, MIDDLE, 0)).sub(w.set(0, MIDDLE, 0).applyQuaternion(this.root.quaternion));
   }
 
   // Et sted i verden, målt fra bakken under apen: bortover, oppover og framover.

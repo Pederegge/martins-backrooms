@@ -1,4 +1,4 @@
-// Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom romskipet og bum-kartet, og flykt i romjageren.
+// Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom banene, redd vennene dine, og flykt fra arenaen i romjageren.
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
@@ -20,6 +20,8 @@ import { fighterModel } from './jager.js';
 import { Dive } from './hav.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
+import { Friends } from './venner.js';
+import { Trap } from './felle.js';
 import { ModeBoard, isMode } from './moduser.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
@@ -110,6 +112,8 @@ export class Quest {
     if (!(this.table && this.started)) this.tempo.key = null;
     this.chapter?.leave();
     this.chapter = null;
+    this.friends?.dispose();
+    this.friends = this.trap = null;
     this.lobby?.dispose();
     this.lobby = null;
     this.menu?.dispose();
@@ -160,7 +164,13 @@ export class Quest {
       if (t.type === 'sverd' && game.wave && !bane.chapter) this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)));
       if (t.type === 'portal' && isMode(t.to) && !isMode(bane.key)) this.group.add((this.menu = new ModeBoard(this, t)).mesh);
       if (t.type === 'base') this.makeTable(at(t));
-      if (t.type === 'pod') this.makePod(at(t));
+      if (t.type === 'pod') {
+        this.makePod(at(t));
+        // Vennene dine kom hit før deg, og venter ved jageren.
+        const { x, z } = at(t);
+        this.friends = new Friends(this, [[x + 2.4, z + 1.5], [x + 2.6, z + 3.8], [x + 2.2, z + 6]], { home: { x: x + 2, z: z + 3, r: 3 } });
+        this.friends.stay = { x: x + 2, z: z + 3 };
+      }
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
     }
     this.count = n;
@@ -254,6 +264,8 @@ export class Quest {
       this.items = this.items.filter((i) => !['sverddel', 'blaster'].includes(i.kind));
       game.clearFoes?.();
       if (game.targets) game.targets.length = 0;
+      if (this.pod) this.pod.visible = false;
+      this.fight.dispose();
       this.fight = new Fight(this, this.fight.spot);
     }
     game.world.morning();
@@ -267,7 +279,7 @@ export class Quest {
     const goal = this.chapter?.hello ?? {
       'martins-kart': 'Find the 4 key pieces.',
       romskip: 'Find 2 fuel cells.',
-      arena: 'Pull out the sword.',
+      arena: 'They have your friends!\nPull out the sword.',
       havet: 'Find the 3 pearls.',
       bum: 'One house hides the core.\nRemember the colours!',
     }[this.bane.key] ?? '';
@@ -479,7 +491,7 @@ export class Quest {
   // Hvor mange celler jageren fortsatt mangler.
   get missing() { return this.items.filter((i) => i.kind === 'celle' && !i.taken).length; }
 
-  lightPod() { this.podLight?.uniforms.uColour.value.set(this.core && !this.missing ? GREEN : '#ff3a2a'); }
+  lightPod() { this.podLight?.uniforms.uColour.value.set(this.unlocked ? GREEN : '#ff3a2a'); }
 
   // --- Skjermen på håndleddet, eller nede til venstre når man spiller uten briller ---
 
@@ -608,12 +620,14 @@ export class Quest {
     this.spinDown(delta);
     this.knock();
     this.fight?.update(delta);
+    if (!this.fight) this.friends?.update(delta);
+    this.trap?.update(delta);
     this.dive?.update(delta);
     this.chapter?.update(delta);
     this.lobby?.update(delta);
     this.menu?.update(delta);
     if (this.needs) this.lead(delta, cx, cy);
-    if (this.pod) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
+    if (this.pod && !this.fight) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
     this.lookAround(cx, cy);
     this.refresh();
@@ -788,14 +802,16 @@ export class Quest {
 
   board() {
     const { game } = this;
-    if (!this.core || this.missing) {
+    if (this.trap || (this.fight && !this.fight.landed)) return;
+    if (!this.unlocked) {
       if (this.time - (this.told ?? -99) > 8) game.say(this.core ? 'Find the fuel cells!' : 'It needs a power core.', 4);
       this.told = this.time;
       return;
     }
+    if (!this.fight) { this.trap = new Trap(this); return; } // på romskipet kommer du ikke av gårde
     this.tempo.finish();
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
-    this.finale = new Finale(game);
+    this.finale = new Finale(game, this.friends.ids);
   }
 
   // Går du inn i et prankhus, blir du spist.
@@ -875,7 +891,7 @@ export class Quest {
     if (game.trip?.kind === 'slutt') return this.finale?.mood ?? { only: this.finale?.music ?? 'hjem', act: this.finale?.locked && this.finale.part === 'sikte' ? 'laast' : this.finale?.part };
     if (this.chapter) return game.light ? { tension: 0, hunted: false } : this.chapter.mood;
     let tension = this.table && this.started && !this.key ? 0.25 * Math.max(0, 1 - this.left / TIME) + (this.left < HURRY ? 0.35 : 0) : 0.15;
-    if (this.core && this.pod) tension = 0.6;
+    if (this.unlocked && this.pod) tension = 0.6;
     if (this.fight) tension = this.fight.state === 'slag' ? 0.6 : 0.2;
     let hunted = false;
     for (const m of game.hunters ?? (game.hunter ? [game.hunter] : [])) {
@@ -888,7 +904,7 @@ export class Quest {
     const where = this.left > 0 ? this.lobby?.where() : null;
     if (where === 'lobby' || where === 'bak') return { only: where === 'bak' ? 'uro' : 'lobby' };
     // Når romjageren er klar og ingen jager deg, begynner musikken til flukten.
-    return { tension: Math.min(1, tension), hunted, act: this.core && this.pod && !this.missing && !hunted ? 'inn' : null };
+    return { tension: Math.min(1, tension), hunted, act: this.unlocked && this.pod && !hunted ? 'inn' : null };
   }
 }
 

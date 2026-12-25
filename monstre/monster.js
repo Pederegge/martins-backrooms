@@ -367,7 +367,7 @@ export class Monster {
     const { Hode } = this.figure.bones;
     this.figure.update(delta, eye);
     if (this.stretched) { for (const side of 'LR') this.figure.bones[`Overarm${side}`]?.scale.setScalar(1); this.stretched = false; for (const o of this.figure.meshes) if (o.userData.home) o.position.copy(o.userData.home); }
-    if (this.attack && this.sunk === 0) { this.root.updateWorldMatrix(true, true); this.attack.swing(eye); }
+    if (this.attack && this.sunk === 0) { this.root.updateWorldMatrix(true, true); this.attack.swing(this.prey?.eye ?? eye); }
     this.bear(delta);
     if (!Hode) return;
     this.saw(delta);
