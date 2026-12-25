@@ -374,6 +374,7 @@ export class HuntGame extends Game {
 
   pressUse() {
     if (this.light || this.scare || this.trip) return;
+    if (this.quest?.chapter?.pressUse) { this.quest.chapter.pressUse(); return; }
     const id = this.skills.use();
     if (!id) return;
     this.flat('evne', 0.5);
@@ -413,7 +414,7 @@ export class HuntGame extends Game {
   // Apen sier fra om hvordan den har det, når det er plass til det.
   voicing(delta) {
     this.mouth ??= new ApeVoice(this);
-    this.mouth.update(delta, !this.scare && !this.trip && !this.light && !this.arena && !this.under && !this.quest.opening && !this.quest.finale && !(this.sound?.shining > 0.7));
+    this.mouth.update(delta, !this.scare && !this.trip && !this.light && !this.arena && !this.under && !this.disguised && !this.quest.opening && !this.quest.finale && !(this.sound?.shining > 0.7));
   }
 
   // Kjempearmene: treffer en neve et monster, flyr det bakover. På skjermen slår du det som er rett foran deg.
@@ -1001,7 +1002,10 @@ export class HuntGame extends Game {
     if (this.arena) this.sound?.from('kjetting', [spot.x, 0.6, spot.z], { level: 1.8, reach: 6 });
   }
 
-  // Gjør deg til et monster, eller til deg selv igjen når kind er null. Det gjelder bare i lobbyen og bak speilet.
+  // I en av spillmodusene er du monsteret selv.
+  get disguised() { return Boolean(this.quest?.chapter?.disguised); }
+
+  // Gjør deg til et monster, eller til deg selv igjen når kind er null. Ellers gjelder det bare i lobbyen og bak speilet.
   async dress(kind) {
     this.disguise?.dispose();
     this.disguise = null;
@@ -1057,7 +1061,7 @@ export class HuntGame extends Game {
     const before = this.looked ?? forward.clone();
     const turned = before.angleTo(forward) / Math.max(delta, 0.001);
     this.looked = before.copy(forward);
-    if (this.arena || this.giants || this.quest?.finale || !monsters.length || night < 0.7 || this.bane.sheltered?.(x, z)) return;
+    if (this.arena || this.giants || this.disguised || this.quest?.finale || !monsters.length || night < 0.7 || this.bane.sheltered?.(x, z)) return;
     if (monsters.some((m) => m.hunter.state === 'jager' && m.sunk === 0)) { this.glimt = Math.max(this.glimt, 12); return; }
     this.glimt -= delta;
     // Helst akkurat idet du snur deg for å se etter noe.
@@ -1156,14 +1160,14 @@ export class HuntGame extends Game {
     if (scare || trip || this.light) this.takeAim(delta);
     if (!this.light) this.skills.update(delta);
 
-    const speed = this.skills.active('fart') ? 1.7 : 1;
+    const speed = this.skills.active('fart') ? 1.7 : this.quest?.chapter?.speed ?? 1;
     this.arms.boost = speed;
     this.big += ((this.skills.active('armer') ? 2.1 : 1) - this.big) * Math.min(1, delta * 6);
     this.me.ghost(this.skills.active('usynlig'));
     this.me.figure.uniforms.uAura.value.set(0.20, 0.05, 0.008).multiplyScalar(this.effects.much.armer);
     this.me.root.visible = (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands));
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands, big: this.big, swimming: this.swims && !trip && !scare, under: this.under });
-    this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands, on: !trip && !scare && ['lobby', 'bak'].includes(this.quest?.lobby?.where()) });
+    this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands: this.quest?.chapter?.paws?.(hands) ?? hands, on: !trip && !scare && (this.disguised || ['lobby', 'bak'].includes(this.quest?.lobby?.where())) });
     this.effects.update(this.light ? 0 : delta, { skills: this.skills, head: this.head, forward: this.forward, floor: this.bane.groundAt?.(this.head.x, this.head.z) ?? 0, inVR: this.inVR, plunge: this.rushing, output: this.sound?.master, calm: Boolean(scare || trip || this.light) });
     this.wearBracelet(delta, hands);
     this.showPanel();

@@ -19,7 +19,7 @@ import { fighterModel } from './jager.js';
 import { Dive } from './hav.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
-import { lobbySign } from './gladiator.js';
+import { ModeBoard, isMode } from './moduser.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
 import { bowMesh } from '../monstre/bue.js';
@@ -108,6 +108,8 @@ export class Quest {
     this.chapter = null;
     this.lobby?.dispose();
     this.lobby = null;
+    this.menu?.dispose();
+    this.menu = null;
   }
 
   // Kalles hver gang et kart åpnes.
@@ -152,7 +154,7 @@ export class Quest {
       if (t.type === 'celle') this.addItem('celle', at(t, 0.55), cells++);
       if (t.type === 'sverddel') this.addItem('sverddel', at(t, 0.6));
       if (t.type === 'sverd' && game.wave && !bane.chapter) this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)));
-      if (t.type === 'portal' && t.to === 'gladiator') this.group.add(lobbySign(t));
+      if (t.type === 'portal' && isMode(t.to)) this.group.add((this.menu = new ModeBoard(this, t)).mesh);
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') this.makePod(at(t));
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
@@ -198,7 +200,7 @@ export class Quest {
   // Hit kommer du med «Continue» på forsiden. stage er hvor langt du er på en bane som har flere deler.
   save(stage = this.stage) {
     const { bane: { key }, game, lives, core } = this;
-    if (!key || key === 'martins-kart' || key === 'gladiator') return;
+    if (!key || key === 'martins-kart' || isMode(key)) return;
     const { sword } = game;
     saveTrip({
       map: key, lives, core, stage, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])],
@@ -493,7 +495,7 @@ export class Quest {
     const map = this.bane?.key;
     const text = this.timed ? clock(Math.ceil(this.left + this.slack)) : '';
     const short = this.left + this.slack <= HURRY;
-    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}|${this.chapter?.lines}|${this.clues?.known}|${this.missing}`;
+    const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}|${this.chapter?.lines}|${this.chapter?.below}|${this.clues?.known}|${this.missing}`;
     if (state === this.shown) return;
     this.shown = state;
     blank(pen, 512, 352);
@@ -527,8 +529,11 @@ export class Quest {
     // Ett felt for hvert liv. De du har mistet, er mørke.
     pen.fillStyle = DIM;
     pen.fillRect(28, 246, 456, 2);
-    heart(pen, 54, 298, 25, '#ff5a4a');
-    cells(pen, 100, 274, 392, 48, Math.max(LIVES, this.lives), this.lives, '#ff5a4a', '#3a1512');
+    if (this.chapter?.below) write(pen, this.chapter.below.toUpperCase(), 28, 298, 46, '#ffc46a', { weight: 700 }); // en modus uten liv
+    else {
+      heart(pen, 54, 298, 25, '#ff5a4a');
+      cells(pen, 100, 274, 392, 48, Math.max(LIVES, this.lives), this.lives, '#ff5a4a', '#3a1512');
+    }
     this.screen.needsUpdate = true;
   }
 
@@ -598,6 +603,7 @@ export class Quest {
     this.dive?.update(delta);
     this.chapter?.update(delta);
     this.lobby?.update(delta);
+    this.menu?.update(delta);
     if (this.needs) this.lead(delta, cx, cy);
     if (this.pod) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
