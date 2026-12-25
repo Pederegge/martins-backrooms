@@ -6,6 +6,7 @@ import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
 import { AFLOAT, Arms, FALLS, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
 import { Water } from './vann.js';
+import { leadsBack } from './moduser.js';
 import { Quest } from './oppdrag.js';
 import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
@@ -207,6 +208,10 @@ export class Game {
     const start = bane.start();
     if (!start) throw new Error('The room has no floor yet.');
     const { travelling } = this;
+    // I Ett liv begynner alt på nytt, eller der den turen slapp.
+    const { single = null } = bane;
+    bane.single = null;
+    if (single) this.resume = single.map ? single : null;
     // Spillet går videre i det gamle kartet til det nye er ferdig bygget.
     if (!travelling) {
       this.journey = null;
@@ -221,11 +226,12 @@ export class Game {
       this.close();
       bane.freeze(); // det kan være det samme rommet på nytt
     }
-    if (!travelling || travelling.target.again) {
+    if (!travelling || travelling.target.again || single) {
       this.opened.clear();
-      this.quest = new Quest(this, Boolean(travelling));
+      this.quest = new Quest(this, Boolean(travelling || single));
       const { resume } = this;
-      if (!travelling && resume) Object.assign(this.quest, { core: resume.core, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
+      if ((!travelling || single) && resume) Object.assign(this.quest, { core: resume.core, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
+      if (single) Object.assign(this.quest, { single: true, lives: 1, run: resume?.time ?? 0 });
     }
     this.bane = bane;
     this.sharp.reset();
@@ -668,9 +674,9 @@ export class Game {
   // Henter kartet en portal fører til, og åpner det.
   async reach(trip) {
     const portal = trip.target;
-    const next = portal.again && !this.bane.key ? this.bane : await loadMap(portal.to);
+    const next = portal.again && !this.bane.key ? this.bane : await loadMap(portal.to, portal);
     // Fører en portal der tilbake hit, kommer man ut av den. Ellers begynner man på start.
-    const back = !portal.again && this.bane.key && next.things.find((t) => t.type === 'portal' && t.to === this.bane.key && next.floorAt(t.x, t.y));
+    const back = !portal.again && !next.single && this.bane.key && portal.to !== this.bane.key && next.things.find((t) => t.type === 'portal' && leadsBack(t, this.bane.key) && next.floorAt(t.x, t.y));
     if (back) next.arrival = this.front(back, next);
     if (this.trip !== trip) throw new Error('The game was closed on the way.');
     await this.open(next);

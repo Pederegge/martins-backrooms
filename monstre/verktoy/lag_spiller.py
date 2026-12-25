@@ -93,7 +93,10 @@ WAYS.update({
     'r8': dict(REN, head=1.44, eye=(0.056, 1.130), ball=(0.030, 0.034, 0.030), lid=(0.044, 0.032, 0.046), white=(0.30, 0.13, 0.05), iris=((0.24, 0.10, 0.04), (0.66, 0.34, 0.12)), pupil=0.62, ring=1.15, nose=(-0.1640, 1.096, 0.9), button=(0.42, 0.22, 0.22), mouth=(1.0680, 9.0, 0.040), ear=(0.178, 1.176, 0.056, 0.062), brows=(0.012, 0.0048, 0.018, 0.30),
                fur=((0.30, 0.62, 0.90), (0.33, 0.65, 0.93)), tip=((0.68, 0.88, 1.0), (0.72, 0.90, 1.0)), brow_colour=(0.12, 0.30, 0.55)),
 })
-WAY = WAYS[os.environ.get('APE', 'kose')]
+# Den Martin og Peder valgte: mest r9, med litt av r8.
+WAYS['valgt'] = dict(WAYS['r9'], head=1.52, ear=(0.173, 1.147, 0.059, 0.064), eye=(0.056, 1.1236), ball=(0.031, 0.042, 0.031), lid=(0.045, 0.033, 0.054), nose=(-0.1584, 1.088, 0.70), button=(0.47, 0.25, 0.27), snout=(-0.1056, 1.0712, 0.047, 0.047, 0.030), mouth=(1.0630, 15.0, 0.0235),
+                     blush=0.75, brow=0.85, brows=(0.0085, 0.0036, 0.021, 0.20), brow_colour=(0.10, 0.27, 0.56), fur=((0.236, 0.54, 0.90), (0.256, 0.57, 0.93)))
+WAY = WAYS[os.environ.get('APE', 'valgt')]
 
 SEAT = 0.44  # så høyt over gulvet er enden av stumpene før figuren settes ned
 EYES = 1.155 if WAY['clean'] else 1.19  # øyehøyden. Spillet trenger den for å sette kroppen riktig under brillene.
@@ -196,7 +199,7 @@ def stubs_shape(p):
     _, turn, cross = wrap(p)
     on = smooth(WRAPPED - 0.01, WRAPPED + 0.01, t + 0.035 * (noise(p, 30, 2) - 0.5))
     cloth = 0.004 + 0.0055 * smooth(0.0, 0.80, turn) - 0.0055 * smooth(0.92, 1.0, turn) + 0.0045 * cross + 0.0015 * (noise(p, 160, 2) - 0.5)
-    tufts = 0.012 * (noise(p, (44, 44, 20), 3) - 0.5)
+    tufts = ROUGH * 0.012 * (noise(p, (44, 44, 20), 3) - 0.5)
     return np.minimum(d - cloth * on + tufts * (1 - on), loose(p))
 
 
@@ -251,7 +254,7 @@ def sole(p):
 def legs_shape(p):
     d = np.minimum(leg(p, 'L'), leg(p, 'R'))
     bare = sole(p)
-    return np.maximum(d + 0.014 * (noise(p, (44, 44, 18), 3) - 0.5) * (1 - bare) + 0.003 * (noise(p, (60, 200, 60), 2) - 0.5) * bare, 0.441 - p[:, 2])
+    return np.maximum(d + ROUGH * 0.014 * (noise(p, (44, 44, 18), 3) - 0.5) * (1 - bare) + 0.003 * (noise(p, (60, 200, 60), 2) - 0.5) * bare, 0.441 - p[:, 2])
 
 
 def legs_colour(p, n, open_):
@@ -682,8 +685,15 @@ def furry(name, shape, colour, low, high, step, triangles, size, hairs, keep, lo
     look = f.material(f'Pels {name}', image=image, rough=0.9)
     body.data.materials.append(look)
     # Hvor lang pelsen er i hvert punkt. 0 er bar hud. Spillet bruker det til å legge pels utenpå.
-    grows = (WAY['coat'] * coat(f.points_of(body.data))).astype(np.float32)
-    body.data.attributes.new('_PELS', 'FLOAT', 'POINT').data.foreach_set('value', grows)
+    if WAY['coat']:
+        grows = (WAY['coat'] * coat(f.points_of(body.data))).astype(np.float32)
+        body.data.attributes.new('_PELS', 'FLOAT', 'POINT').data.foreach_set('value', grows)
+    if CLEAN:
+        # Spillet tegner en mørk strek rundt, men ikke rundt nesen, for den er for liten.
+        own = f.points_of(body.data)
+        line = smooth(0.006, 0.016, button(own)) if name == 'Hodet' else np.ones(len(own), np.float32)
+        body.data.attributes.new('_STREK', 'FLOAT', 'POINT').data.foreach_set('value', line.astype(np.float32))
+        return body, None, None   # ingen løse hårstrå
     points, faces, spots, roots, normals = hair(body, shape, hairs, keep, longest)
     mesh = bpy.data.meshes.new('Hår')
     mesh.from_pydata(points.tolist(), [], faces.tolist())
@@ -852,14 +862,18 @@ def main():
     body, strands, roots = furry('Kropp', body_shape, body_colour, (-0.46, -0.22, -0.02), (0.46, 0.46, 1.06), 0.0065, 7600, 1024, 7000,
                                  lambda p: (panel(p) < 0.5) & (p[:, 2] > 0.09) & ~((np.abs(p[:, 0]) < 0.25) & (p[:, 1] < 0.12) & (p[:, 2] < 0.555)) & (skin(p) < 0.4) & ~((np.abs(p[:, 0]) > 0.29) & (p[:, 2] < 0.44)), 0.024, lambda p: (1 - skin(p)) * (1 + 0.5 * smooth(2.6, 3.6, f.along(p, TAIL)) * (tail(p) < 0.02)))
     f.bind(body, rig, body_weights(f.points_of(body.data)))
-    f.bind(strands, rig, body_weights(roots))
+    if strands:
+        f.bind(strands, rig, body_weights(roots))
 
     legs, strands, roots = furry('Bein', legs_shape, legs_colour, (-0.27, -0.26, 0.42), (0.27, 0.10, 0.68), 0.005, 3200, 512, 1100, lambda p: (sole(p) < 0.05) & (np.where(p[:, 0] > 0, f.along(p, LEGS['L']), f.along(p, LEGS['R'])) < 0.8) & (p[:, 2] > 0.535), 0.018, lambda p: 1 - sole(p))
     f.bind(legs, rig, legs_weights(f.points_of(legs.data)))
-    f.bind(strands, rig, legs_weights(roots))
+    if strands:
+        f.bind(strands, rig, legs_weights(roots))
     if not os.environ.get('UTKAST'):   # et utkast går fortere å bygge
         stubs, strands, roots = furry('Stubber', stubs_shape, stubs_colour, (-0.33, -0.34, 0.42), (0.33, 0.12, 0.66), 0.0042, 4200, 1024, 700, lambda p: thigh(p)[0] < WRAPPED + 0.01)
         for part, p in ((stubs, f.points_of(stubs.data)), (strands, roots)):
+            if not part:
+                continue
             f.bind(part, rig, {'Lår.L': (p[:, 0] > 0) * 1.0, 'Lår.R': (p[:, 0] <= 0) * 1.0})
 
     def outside_face(p):
@@ -877,20 +891,26 @@ def main():
     mesh.materials.append(f.material('Øye', image=f.picture('Øye', eye_picture()), rough=0.5, two_sided=True))
     head_points = f.points_of(head.data).copy()
     # Hodet gjøres større til slutt, og øynene havner i øyehøyden spillet bruker.
-    for part in (head, strands, look):
+    for part in filter(None, (head, strands, look)):
         own = f.points_of(part.data)
         middle = vec(0, 0.010, EYE[1])
         part.data.vertices.foreach_set('co', ((own - middle) * HEAD + vec(0, 0.010, EYES)).astype(np.float32).ravel())
         part.data.update()
     # Ørene har hver sin knokkel, så de kan rykke til.
     for part, p in ((head, head_points), (strands, roots), (look, points)):
+        if not part:
+            continue
         ears = smooth(0.140, 0.165, np.abs(p[:, 0])) * smooth(1.075, 1.095, p[:, 2])
         f.bind(part, rig, {'Hode': 1 - ears, 'Øre.L': ears * (p[:, 0] > 0), 'Øre.R': ears * (p[:, 0] < 0)})
 
     # Setter figuren ned på gulvet.
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.transform.translate(value=(0, 0, -SEAT))
-    bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
+    # Øynene skal alltid være like høyt over gulvet, også når hodet sitter lavere.
+    bpy.context.scene.tool_settings.transform_pivot_point = 'CURSOR'
+    size = (1.19 - SEAT) / (EYES - SEAT)
+    bpy.ops.transform.resize(value=(size,) * 3, center_override=(0, 0, 0))
+    bpy.ops.object.transform_apply(location=True, rotation=False, scale=True)
 
     s.action(rig, 'Stå', with_tail(rest(72), 72, 9))
     s.action(rig, 'Gå', with_tail(drag(26, 0.5), 26, 10))

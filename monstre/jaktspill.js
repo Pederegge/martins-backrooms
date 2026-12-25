@@ -28,7 +28,7 @@ const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-lit
 const GIANT = './figurer/romvesen.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
-const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], andre: ['vanlig', 'liten', 'sag'] };
+const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], bossjakt: ['vanlig', 'stor'], andre: ['vanlig', 'liten', 'sag'] };
 const PLAYER = './figurer/spiller.glb';
 const MOVES = ['./figurer/angrep.glb', './figurer/angrep-sag.glb']; // angrepene, for de vanlige og for den med saga
 const EEL = { hav: './figurer/dypaal.glb', basseng: './figurer/aal.glb' };
@@ -45,16 +45,18 @@ const AIM = 0.045; // så mye ved siden av kan siktet ligge og likevel hjelpe de
 const GLIMPSE = [55, 130]; // sekunder mellom glimtene
 
 const smooth = THREE.MathUtils.smoothstep;
+const DISSOLVE = 1.5; // så lenge er et hode som løsner, på vei bort i lys
 const v = new THREE.Vector3();
+const toward = new THREE.Vector3();
 const crown = new THREE.Vector3(); // veien issen din peker
 
 // Mørket som lukker seg rundt synsfeltet, og teksten etterpå. Sitter fast foran øynene.
 function makeCurtain() {
   const curtain = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 16), new THREE.ShaderMaterial({
-    uniforms: { uShut: { value: 0 }, uBlood: { value: 0 } },
+    uniforms: { uShut: { value: 0 }, uInk: { value: 0 } },
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      uniform float uShut, uBlood; varying vec3 vDir;
+      uniform float uShut, uInk; varying vec3 vDir;
       float rand(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
       float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(rand(i), rand(i + vec2(1, 0)), f.x), mix(rand(i + vec2(0, 1)), rand(i + 1.0), f.x), f.y); }
@@ -63,12 +65,12 @@ function makeCurtain() {
         float dark = smoothstep(0.0, 0.35, edge * 0.7 + uShut * 1.4 - 0.7);
         dark = max(dark, smoothstep(0.75, 1.0, uShut));
         float alpha = dark * min(1.0, uShut * 4.0);
-        // Blodet spruter inn fra kantene og renner nedover.
+        // Mørket kryper inn fra kantene og renner nedover.
         vec2 at = vDir.xy / 0.4;
-        float drop = cloud(at * 7.0) * 0.6 + cloud(at * vec2(19.0, 6.0) + vec2(0.0, uBlood * 1.5)) * 0.4;
-        float blood = smoothstep(0.0, 0.10, drop + 0.75 * length(at) - 1.12 + 0.42 * uBlood) * step(0.01, uBlood) * step(vDir.z, 0.0);
-        vec3 c = mix(vec3(0.22, 0.004, 0.0) * (0.35 + 0.9 * drop), vec3(0.0), alpha);
-        gl_FragColor = vec4(c, max(alpha, blood * 0.94));
+        float drop = cloud(at * 7.0) * 0.6 + cloud(at * vec2(19.0, 6.0) + vec2(0.0, uInk * 1.5)) * 0.4;
+        float ink = smoothstep(0.0, 0.10, drop + 0.75 * length(at) - 1.12 + 0.42 * uInk) * step(0.01, uInk) * step(vDir.z, 0.0);
+        vec3 c = mix(vec3(0.012, 0.016, 0.022) * (0.35 + 0.9 * drop), vec3(0.0), alpha);
+        gl_FragColor = vec4(c, max(alpha, ink * 0.94));
       }`,
     side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,
   }));
@@ -140,8 +142,8 @@ export class HuntGame extends Game {
     });
     this.targets = [];  // ting blasteren kan ødelegge: { position, radius, hit() }
     this.sparks = new Drops(this.scene, 90, [0.75, 0.3, 1], { lit: { value: 1.2 }, size: 0.018 });
-    this.heads = [];    // hoder som er hugget av
-    this.blood = new Drops(this.scene, 160, [0.26, 0.006, 0.005], { lit: { value: 0.8 }, size: 0.022 });
+    this.heads = [];    // hoder som går i oppløsning
+    this.motes = new Drops(this.scene, 160, [0.6, 0.95, 0.9], { lit: { value: 1.1 }, size: 0.016 }); // lys som spruter der du treffer
     this.splinters = new Drops(this.scene, 70, [0.42, 0.33, 0.22], { lit: { value: 0.8 }, size: 0.045 });
     this.scene.add(this.skills.panel, this.bracelet.root, this.bracelet.loose, this.sword.root);
     this.onState = () => {};
@@ -163,7 +165,7 @@ export class HuntGame extends Game {
     const kindOf = (t, i) => t.kind ?? cast[i % cast.length];
     const fighting = far || danger >= 0.5 || bane.things.some((t) => t.type === 'sverd');
     // Bare figurene som trengs på dette kartet, blir hentet.
-    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(bane.key === 'arena' ? CASTING : fighting && bane.key !== 'gladiator' ? ['kriger', 'kjempe', 'sag', 'hornet'] : [])])].filter((k) => FIGURES[k]);
+    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(bane.later ? cast : bane.key === 'arena' ? CASTING : fighting ? ['kriger', 'kjempe', 'sag', 'hornet'] : [])])].filter((k) => FIGURES[k]);
     const eel = Eel.kindFor(bane);
     const { travelling } = this;
     const bears = Bears.livesOn(bane);
@@ -171,7 +173,7 @@ export class HuntGame extends Game {
     const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
     this.moves = fighting ? await Promise.all(MOVES.map(loadFigure)) : null;
     if (this.travelling !== travelling) throw new Error('It took too long.'); // du er alt sendt tilbake
-    const fresh = !travelling;
+    const fresh = !travelling || Boolean(bane.single);
     await super.open(bane);
     if (fresh) {
       this.loseSkills();
@@ -193,7 +195,7 @@ export class HuntGame extends Game {
     this.arena = bane.things.some((t) => t.type === 'sverd');
     this.sword.open(bane);
     const light = new Light(bane);
-    const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, { ...more, moves: this.moves, gentle: GENTLE[bane.key], fierce: this.fierce });
+    const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, { ...more, moves: this.moves, gentle: bane.gentle ?? GENTLE[bane.key], fierce: this.fierce });
     this.crowd.reset();
     this.effects.reset();
     this.monsters = homes.map((t, i) => make({ danger, home: t, kind: kindOf(t, i), place: i }));
@@ -249,7 +251,7 @@ export class HuntGame extends Game {
   close() {
     this.endScare();
     for (const h of [...this.heads]) this.drop(h);
-    this.blood.clear();
+    this.motes.clear();
     this.splinters.clear();
     for (const m of this.monsters) m.dispose();
     this.me?.dispose();
@@ -284,7 +286,8 @@ export class HuntGame extends Game {
     if (!this.arena) {
       for (const m of this.monsters) m.restart(x, z, this.night);
       // Ruinbyen og øya har sine egne fiender, se verden/ruinkapittel.js. Der får ikke dette monsteret være med.
-      if (this.bane.chapter) for (const m of this.monsters) { m.banish(); m.sunk = 1; }
+      // Spillmodusene i gangene har prowled, for der er det de vanlige monstrene som går rundt.
+      if (this.bane.chapter && !this.bane.prowled) for (const m of this.monsters) { m.banish(); m.sunk = 1; }
       return;
     }
     // I arenaen går de som er igjen, ned i bakken og bak i køen. Så kommer de opp på nytt.
@@ -374,6 +377,7 @@ export class HuntGame extends Game {
 
   pressUse() {
     if (this.light || this.scare || this.trip) return;
+    if (this.quest?.chapter?.pressUse) { this.quest.chapter.pressUse(); return; }
     const id = this.skills.use();
     if (!id) return;
     this.flat('evne', 0.5);
@@ -413,7 +417,7 @@ export class HuntGame extends Game {
   // Apen sier fra om hvordan den har det, når det er plass til det.
   voicing(delta) {
     this.mouth ??= new ApeVoice(this);
-    this.mouth.update(delta, !this.scare && !this.trip && !this.light && !this.arena && !this.under && !this.quest.opening && !this.quest.finale && !(this.sound?.shining > 0.7));
+    this.mouth.update(delta, !this.scare && !this.trip && !this.light && !this.arena && !this.under && !this.disguised && !this.quest.opening && !this.quest.finale && !(this.sound?.shining > 0.7));
   }
 
   // Kjempearmene: treffer en neve et monster, flyr det bakover. På skjermen slår du det som er rett foran deg.
@@ -853,7 +857,7 @@ export class HuntGame extends Game {
       this.eel.hurt();
       this.flat('slag', 0.9);
       this.shudder(0.9, 120, 'R');
-      this.bleed(sword.end, 20);
+      this.glint(sword.end, 20);
     }
     for (const m of this.monsters) {
       if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
@@ -864,7 +868,7 @@ export class HuntGame extends Game {
       if (!blocked) m.voice.once('slag', 0.9);
       m.voice.once('sjokk', 0.25 + 0.15 * sword.power);
       if (blocked) this.spark(sword.contact(x, z, low + 0.1, low + 1.6 * m.kind.size), 22);
-      else this.bleed(sword.contact(x, z, low + 0.1, low + 1.6 * m.kind.size), 14);
+      else this.glint(sword.contact(x, z, low + 0.1, low + 1.6 * m.kind.size), 14);
       this.shudder(Math.min(1, 0.55 + 0.25 * sword.force), 90, 'R');
       // Treffer du i hodehøyde, gjør det mer vondt. Er det nok til å felle det, ryker hodet.
       const neck = m.figure.bones.Hode?.getWorldPosition(v).clone();
@@ -874,53 +878,45 @@ export class HuntGame extends Game {
     }
   }
 
-  bleed(at, count, up = 1.2) {
+  glint(at, count, up = 1.2) {
     const floor = this.bane.groundAt?.(at.x, at.z) ?? 0;
-    this.blood.burst(count, floor + 0.01, (d) => {
+    this.motes.burst(count, floor + 0.01, (d) => {
       d.at.copy(at);
       d.speed.set(Math.random() - 0.5, up * (0.4 + Math.random()), Math.random() - 0.5).multiplyScalar(1.6);
     });
   }
 
-  // Hodet flyr av gårde den veien sverdet gikk, spretter litt og blir liggende. Kroppen synker ned i bakken.
+  // Hodet løsner den veien sverdet gikk, stiger og går i oppløsning i lys. Kroppen synker ned i bakken.
   behead(monster, way) {
     const head = looseHead(monster.figure);
     if (!head) return;
     monster.figure.uniforms.uCut.value = 1;
     this.fright ??= new Fright(this.context);
-    this.fright.play('knas', 0.8);
+    this.fright.play('evne', 0.5, 0, 1.3);
     const push = way.clone().setY(0);
     if (push.lengthSq() < 0.5) push.copy(this.forward).setY(0);
-    head.userData.speed = push.normalize().multiplyScalar(2.4).setY(3);
+    head.userData.speed = push.normalize().multiplyScalar(1.3).setY(1.1);
     head.userData.turn = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
-    head.userData.left = 6;
+    head.userData.age = 0;
     head.userData.size = 0.14 * monster.kind.size;
     this.scene.add(head, ...head.userData.meshes);
     this.heads.push(head);
-    this.bleed(head.position, 70, 2.6);
+    this.glint(head.position, 70, 2.6);
   }
 
   roll(delta) {
-    this.blood.fly(delta);
+    this.motes.fly(delta);
     for (const head of [...this.heads]) {
-      const { speed, turn, size } = head.userData;
-      const floor = (this.bane.groundAt?.(head.position.x, head.position.z) ?? 0) + size;
-      head.userData.left -= delta;
-      if (head.userData.left < 1) head.position.y -= delta * 0.5; // synker ned i bakken til slutt
-      else {
-        const { x, z } = head.position;
-        speed.y -= 9 * delta;
-        head.position.addScaledVector(speed, delta);
-        if (this.bane.wallsBetween(x, z, head.position.x, head.position.z)) { head.position.x = x; head.position.z = z; speed.x *= -0.4; speed.z *= -0.4; }
-        if (head.position.y < floor) {
-          head.position.y = floor;
-          if (speed.y < -1.2) this.flat('klask', 0.5);
-          speed.set(speed.x * 0.6, speed.y < -1 ? -speed.y * 0.35 : 0, speed.z * 0.6);
-        }
-        head.rotateOnWorldAxis(turn, Math.min(9, speed.length() * 3) * delta);
-        if (head.userData.left > 4.6 && Math.random() < 0.5) this.bleed(head.position, 1, 0.3);
-      }
-      if (head.userData.left <= 0) this.drop(head);
+      const { speed, turn, size, fade } = head.userData;
+      const age = head.userData.age += delta;
+      speed.multiplyScalar(Math.exp(-delta * 1.6));
+      const { x, z } = head.position;
+      head.position.addScaledVector(speed, delta);
+      if (this.bane.wallsBetween(x, z, head.position.x, head.position.z)) { head.position.x = x; head.position.z = z; speed.x = speed.z = 0; }
+      head.rotateOnWorldAxis(turn, 1.6 * delta);
+      fade.value = smooth(age, 0.1, DISSOLVE);
+      if (Math.random() < delta * 60 * (1 - age / DISSOLVE)) this.glint(v.copy(head.position).add(toward.set(Math.random() - 0.5, Math.random() + 0.3, Math.random() - 0.5).multiplyScalar(size * 2.4)), 1, 0.8);
+      if (age > DISSOLVE) this.drop(head);
     }
   }
 
@@ -956,7 +952,7 @@ export class HuntGame extends Game {
   }
 
   // Hvor hissige monstrene er her, der 1 er vanlig.
-  get fierce() { return (FIERCE[this.bane.key] ?? 1) * (this.quest?.eased.get(this.bane.key) ?? 1); }
+  get fierce() { return (this.bane.fierce ?? FIERCE[this.bane.key] ?? 1) * (this.quest?.eased.get(this.bane.key) ?? 1); }
 
   // Livene tok slutt, og banen er blitt litt lettere.
   relax() {
@@ -1001,7 +997,10 @@ export class HuntGame extends Game {
     if (this.arena) this.sound?.from('kjetting', [spot.x, 0.6, spot.z], { level: 1.8, reach: 6 });
   }
 
-  // Gjør deg til et monster, eller til deg selv igjen når kind er null. Det gjelder bare i lobbyen og bak speilet.
+  // I en av spillmodusene er du monsteret selv.
+  get disguised() { return Boolean(this.quest?.chapter?.disguised); }
+
+  // Gjør deg til et monster, eller til deg selv igjen når kind er null. Ellers gjelder det bare i lobbyen og bak speilet.
   async dress(kind) {
     this.disguise?.dispose();
     this.disguise = null;
@@ -1039,7 +1038,7 @@ export class HuntGame extends Game {
     this.stuck = false;
     this.fright.hush();
     this.blackness.visible = false;
-    this.curtain.material.uniforms.uBlood.value = 0;
+    this.curtain.material.uniforms.uInk.value = 0;
     this.inFront(monster, 0);
     monster.figure.uniforms.uUnder.value = 0;
     this.silence(false);
@@ -1057,7 +1056,7 @@ export class HuntGame extends Game {
     const before = this.looked ?? forward.clone();
     const turned = before.angleTo(forward) / Math.max(delta, 0.001);
     this.looked = before.copy(forward);
-    if (this.arena || this.giants || this.quest?.finale || !monsters.length || night < 0.7 || this.bane.sheltered?.(x, z)) return;
+    if (this.arena || this.giants || this.disguised || this.quest?.finale || !monsters.length || night < 0.7 || this.bane.sheltered?.(x, z)) return;
     if (monsters.some((m) => m.hunter.state === 'jager' && m.sunk === 0)) { this.glimt = Math.max(this.glimt, 12); return; }
     this.glimt -= delta;
     // Helst akkurat idet du snur deg for å se etter noe.
@@ -1156,14 +1155,14 @@ export class HuntGame extends Game {
     if (scare || trip || this.light) this.takeAim(delta);
     if (!this.light) this.skills.update(delta);
 
-    const speed = this.skills.active('fart') ? 1.7 : 1;
+    const speed = this.skills.active('fart') ? 1.7 : this.quest?.chapter?.speed ?? 1;
     this.arms.boost = speed;
     this.big += ((this.skills.active('armer') ? 2.1 : 1) - this.big) * Math.min(1, delta * 6);
     this.me.ghost(this.skills.active('usynlig'));
     this.me.figure.uniforms.uAura.value.set(0.20, 0.05, 0.008).multiplyScalar(this.effects.much.armer);
     this.me.root.visible = (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands));
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands, big: this.big, swimming: this.swims && !trip && !scare, under: this.under });
-    this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands, on: !trip && !scare && ['lobby', 'bak'].includes(this.quest?.lobby?.where()) });
+    this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands: this.quest?.chapter?.paws?.(hands) ?? hands, on: !trip && !scare && (this.disguised || ['lobby', 'bak'].includes(this.quest?.lobby?.where())) });
     this.effects.update(this.light ? 0 : delta, { skills: this.skills, head: this.head, forward: this.forward, floor: this.bane.groundAt?.(this.head.x, this.head.z) ?? 0, inVR: this.inVR, plunge: this.rushing, output: this.sound?.master, calm: Boolean(scare || trip || this.light) });
     this.wearBracelet(delta, hands);
     this.showPanel();
@@ -1197,7 +1196,7 @@ export class HuntGame extends Game {
     if (fair) this.crowd.update(delta, this.monsters, player, this.forward, this.bane);
     else { this.crowd.release(this.monsters); this.crowd.ripple(delta); }
     // På den første banen er det bare ett som jager om gangen.
-    const turns = GENTLE[this.bane.key]?.turns;
+    const turns = (this.bane.gentle ?? GENTLE[this.bane.key])?.turns;
     const first = turns && this.monsters.find((m) => m.hunter.state === 'jager');
     if (first) for (const m of this.monsters) if (m !== first) m.hunter.wait = Math.max(m.hunter.wait, turns);
     for (const m of this.monsters) {
@@ -1267,7 +1266,7 @@ export class HuntGame extends Game {
       if (s.bites > 0) { this.fright.play('knas', 1); this.shudder(1, 160); }
       s.bites++;
     }
-    this.curtain.material.uniforms.uBlood.value = s.calm ? 0 : 0.5 * smooth(u, 0.60, 0.68) + 0.5 * smooth(u, 1.1, 1.3);
+    this.curtain.material.uniforms.uInk.value = s.calm ? 0 : 0.5 * smooth(u, 0.60, 0.68) + 0.5 * smooth(u, 1.1, 1.3);
     if (s.harmless && u > s.harmless) { this.endGlimpse(); return; }
     if (u < BACK) {
       const p = s.path(t, u, s.room);
@@ -1313,7 +1312,7 @@ export class HuntGame extends Game {
     } else if (!s.moved) {
       s.moved = true;
       root.visible = this.blackness.visible = false;
-      this.curtain.material.uniforms.uBlood.value = 0;
+      this.curtain.material.uniforms.uInk.value = 0;
       this.world.setDim(0);
       // Du mister nøkkelbitene og evnene.
       if (this.quest) this.quest.lose(true);
@@ -1325,7 +1324,7 @@ export class HuntGame extends Game {
       this.head.setFromMatrixPosition(this.camera.matrixWorld);
     }
     const shut = u < BACK ? smooth(u, DARKEN, DARK) : 1 - smooth(u, BACK, LIT);
-    this.curtain.visible = shut > 0 || this.curtain.material.uniforms.uBlood.value > 0;
+    this.curtain.visible = shut > 0 || this.curtain.material.uniforms.uInk.value > 0;
     this.curtain.material.uniforms.uShut.value = shut;
     this.text.visible = u > DARK && u < BACK;
     this.text.material.opacity = smooth(u, DARK, DARK + 0.4) * (1 - smooth(u, BACK - 0.3, BACK));

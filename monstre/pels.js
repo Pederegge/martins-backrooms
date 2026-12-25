@@ -69,6 +69,7 @@ function sheet(geometry, layers) {
 // Figuren må ha sin egen kopi av filen (own: true).
 export function grow(figure, { layers = 6, long = 0.020 } = {}) {
   const uLong = { value: long };
+  if (!figure.meshes.some((m) => m.geometry.attributes._pels)) return; // glatte figurer har ikke pels
   for (const mesh of [...figure.meshes]) {
     // De løse stråene trengs ikke når pelsen er der.
     if (/ ?hår/.test(mesh.name.normalize('NFC').replaceAll('_', ' ')) && !mesh.name.startsWith('Stubb')) mesh.material.visible = false;

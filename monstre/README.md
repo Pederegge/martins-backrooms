@@ -8,6 +8,7 @@
 - `skygger.js`: de enorme, mørke romvesenene over romskipet, der kartet har merket «romvesen».
 - `kjemper.js`: armen deres.
 - `operasjon.js`: scenen der beina tas.
+- `figur.js`: `uDried` tørker inn det røde på monstrene, og `uFade` løser opp hoder i lys. Spillet skal ikke ha friskt blod.
 - `sverd.js` og `klinge.js`: strømsverdet, og hvordan det ser ut for hver oppgradering.
 - `blaster.js`: blasteren minibossen slipper.
 - `aal.js`: ålen i vannet. Størrelse, fart og hvor lenge den venter, står øverst i `EELS`.
@@ -21,6 +22,9 @@
 - `evner.js`: evnene, hvor lenge de virker og hvor lenge de må hvile.
 - `jaktspill.js`: setter alt sammen i spillet.
 - `kropp.js`: kroppen din, med armer som følger kontrollerne.
+- `strek.js`: tegneseriestilen på apen, med skygge i to trinn og mørk strek rundt. Gjelder figurer med `_STREK` på punktene.
+- `liv.js`: øynene til apen, blunking, blikk og ører som rykker til.
+- `pels.js`: tykk pels i lag for figurer med `_PELS` på punktene. Den valgte apen har glatte flater og bruker den ikke.
 - `svommetak.js`: crawl og brysttak for apen når du spiller på skjerm.
 - `figur.js`: gir figurene lys og tåke fra rommet.
 - `stemme.js`: lydene.
@@ -77,7 +81,7 @@ python3.13 lag_monster.py <mappe>/monster.blend
 python3.13 lag_monster.py <mappe>/monster-liten.blend liten
 python3.13 lag_monster2.py <mappe>/monster-sag.blend
 python3.13 lag_romvesen.py <mappe>/romvesen.blend <mappe>/romvesen-arm.blend
-python3.13 lag_spiller.py <mappe>/spiller.blend
+python3.13 lag_spiller.py <mappe>/spiller.blend   # APE=r1 til r9, kose, loeve og flere gir de andre utgavene
 python3.13 lag_aal.py <mappe>/aal.blend
 python3.13 lag_bamse.py <mappe>/bamse.blend
 python3.13 lag_vakt.py <mappe>/vakt.blend

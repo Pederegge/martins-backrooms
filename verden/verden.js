@@ -535,7 +535,7 @@ export async function buildWorld(bane, renderer) {
   }
   if (bane.floor.includes(GRASS)) group.add(...buildOutdoors(parts, bane, set));
   if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane));
-  if (bane.floor.includes(SHIP)) group.add(...buildShip(parts, bane, set));
+  if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
   if (arena) group.add(...arena.build(parts, set, flames));
   const surfaces = parts.meshes(set);
   if (arena) {

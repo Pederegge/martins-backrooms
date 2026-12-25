@@ -40,7 +40,7 @@ const ringShader = {
     }`,
 };
 
-// Dråper som spruter og faller: vann, blod og gnister. Alle tegnes i én omgang.
+// Dråper som spruter og faller: vann, lys og gnister. Alle tegnes i én omgang.
 export class Drops {
   constructor(scene, count, tint, { lit = { value: 0.4 }, size = 0.016 } = {}) {
     this.drops = Array.from({ length: count }, () => ({ at: new THREE.Vector3(), speed: new THREE.Vector3(), life: 0, floor: 0 }));
