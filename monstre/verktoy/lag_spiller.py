@@ -96,6 +96,10 @@ WAYS.update({
 # Den Martin og Peder valgte: mest r9, med litt av r8.
 WAYS['valgt'] = dict(WAYS['r9'], head=1.52, ear=(0.173, 1.147, 0.059, 0.064), eye=(0.056, 1.1236), ball=(0.031, 0.042, 0.031), lid=(0.045, 0.033, 0.054), nose=(-0.1584, 1.088, 0.70), button=(0.47, 0.25, 0.27), snout=(-0.1056, 1.0712, 0.047, 0.047, 0.030), mouth=(1.0630, 15.0, 0.0235),
                      blush=0.75, brow=0.85, brows=(0.0085, 0.0036, 0.021, 0.20), brow_colour=(0.10, 0.27, 0.56), fur=((0.236, 0.54, 0.90), (0.256, 0.57, 0.93)))
+# De man kan bytte til i lobbyen. Alle er tegnet i samme stil som den valgte, med rene flater, frynser og strek.
+for name in ('anime', 'baby', 'loeve', 'natt', 'stjerne'):
+    WAYS[name] = dict(WAYS[name], clean=True, coat=0.0, fringe=1.0, whiskers=0.0, blush=0.25 if name == 'baby' else 0.6)
+WAYS['natt']['tuft'], WAYS['stjerne']['tuft'] = 'tust2', 'tust3'
 WAY = WAYS[os.environ.get('APE', 'valgt')]
 
 SEAT = 0.44  # så høyt over gulvet er enden av stumpene før figuren settes ned

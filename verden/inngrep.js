@@ -5,6 +5,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { GLOWING, shader } from './kosmos.js';
 import { CUT as WORK, Surgery, loadSurgery } from '../monstre/operasjon.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
+import { apeFile } from '../monstre/valgt.js';
 import { aim } from '../monstre/kropp.js';
 
 // Når ting skjer, i sekunder: lampa tennes, monsteret kommer, det blir svart, og lyset kommer tilbake.
@@ -117,7 +118,7 @@ export class Operation {
     this.pull = { L: 0, R: 0 };
     this.was = {};
     this.rest = {};
-    loadFigure('./figurer/spiller.glb').then((file) => { if (!this.over) this.lie(file); }).catch(console.error);
+    loadFigure(apeFile()).then((file) => { if (!this.over) this.lie(file); }).catch(console.error);
     // Lampa.
     const lamp = add(mergeGeometries([new THREE.CylinderGeometry(0.42, 0.5, 0.12, 24), new THREE.CylinderGeometry(0.04, 0.04, 1.6, 8).translate(0, 0.85, 0)]), dark);
     lamp.position.set(0, 1.25, -1.05);

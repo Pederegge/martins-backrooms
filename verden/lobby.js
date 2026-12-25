@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
+import { ApeWall } from './figurrom.js';
 import { BanHammer } from './hammer.js';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
@@ -286,6 +287,7 @@ export class Lobby {
     this.makeDoor();
     this.makeFarWall();
     this.makeWalls();
+    this.makeApeWall();
     // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
     this.hidden = new THREE.Group();
     this.group.add(this.hidden);
@@ -456,6 +458,17 @@ export class Lobby {
         pen.stroke();
       }
     });
+  }
+
+  // Rett til høyre for speilet velger du hvilken ape du er. Da er du ikke et monster lenger.
+  makeApeWall() {
+    this.apes = new ApeWall(this.game, this.wall(this.group, 1.5, 0, 0));
+    this.apes.onChoose = () => {
+      if (!this.mirror.mask) return;
+      this.mirror.mask = null;
+      this.game.dress(null);
+      this.drawMonsters();
+    };
   }
 
   // --- Bak speilet ---
@@ -755,6 +768,7 @@ export class Lobby {
     this.cabinet.rotation.z = this.knock > 0 ? 0.012 * Math.sin(this.time * 41) * (this.knock % 0.55 > 0.35) : 0;
     this.panic = Math.max(0, this.panic - delta);
     this.screens.uniforms.uPanic.value = Math.min(1, this.panic, (5 - this.panic) * 2);
+    if (z > 0) this.apes.update(delta);
     if (z > 0 || this.where() !== 'bak') return;
     const wing = Math.abs(x) < 0.7 ? '' : `${z > -5 ? 'nær' : 'langt'} ${x > 0 ? 'høyre' : 'venstre'}`;
     for (const [buttons, place, act] of [[this.buttons, 'nær høyre', this.press], [this.masks, 'langt venstre', this.choose]]) {
@@ -782,6 +796,7 @@ export class Lobby {
     this.mirror.dispose();
     this.hammer.dispose();
     this.buttons.dispose();
+    this.apes.dispose();
     this.computer.dispose();
     this.masks?.dispose();
     for (const map of this.boards) map.dispose();

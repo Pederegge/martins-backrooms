@@ -4,9 +4,8 @@ import * as THREE from 'three';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { bendArm } from '../monstre/kropp.js';
 import { Alive } from '../monstre/liv.js';
+import { apeFile, smallApeFile } from '../monstre/valgt.js';
 
-const LIGHT = '../monstre/figurer/fange.glb';
-const WHOLE = '../monstre/figurer/spiller.glb';
 const STRIDE = 0.42;     // så langt kan hånda henge etter før den flyttes, i meter
 const LIFT = 0.17;       // sekunder hvert håndflytt tar
 
@@ -37,9 +36,13 @@ const EXTRAS = {
 export const PLAIN = ['arm', 'armer', 'hode'];   // lett å se
 export const SUBTLE = ['oye', 'hand', 'haler'];  // da må du se nøye
 
+// De ligner på apen du har valgt, så kopiene kan være kopier av deg.
 let file = null;
+let worn = null;
 export function loadApes() {
-  file ??= Promise.all([LIGHT, WHOLE].map((path) => loadFigure(new URL(path, import.meta.url).href))).then(([light, whole]) => {
+  if (worn !== apeFile()) file = null;
+  worn = apeFile();
+  file ??= Promise.all([smallApeFile(), apeFile()].map(loadFigure)).then(([light, whole]) => {
     const looks = {};
     whole.scene.traverse((o) => { if (o.isMesh) looks[o.name] = o.userData.original?.isMaterial ? o.userData.original : o.material; });
     light.scene.traverse((o) => { if (o.isMesh && looks[o.name]) o.material = looks[o.name]; });
