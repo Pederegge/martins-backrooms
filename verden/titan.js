@@ -27,6 +27,8 @@ export const TITAN = {
   // Fra den bøyer seg: ansiktet er nede, hånden kommer, og den når fram.
   down: 1.6, hand: 5.6, grab: 7,
   // Er du oppe på et hus, slår den etter deg: hånden er løftet, slår til, og er tilbake. near er hvor langt unna den kan stå.
+  // roofs er av til Peder har sett det og sagt ja. Så lenge er du trygg på takene.
+  roofs: false,
   swat: { up: 1.9, hit: 2.2, back: 3.6, near: 15, wide: 2.1 },
   slip: 2.4,           // så langt må du flytte deg for å komme unna hånden
 };
@@ -203,7 +205,7 @@ export class Titan {
   clear(head) {
     if (this.bane.covered(head.x, head.z)) return false;
     const from = this.figure.head;
-    const up = this.bane.perched(head.x, head.z);
+    const up = TITAN.roofs && this.bane.perched(head.x, head.z);
     return !this.houses.some(({ x0, z0, x1, z1, high }) => {
       if (up && head.x > x0 - 1 && head.x < x1 + 1 && head.z > z0 - 1 && head.z < z1 + 1) return false; // du er oppå det
       // Den delen av siktlinjen som går gjennom huset, sett ovenfra. Den er lavest nærmest deg.
@@ -370,7 +372,7 @@ export class Titan {
     way.set(this.aim.x - spot.x, 0, this.aim.z - spot.z).multiplyScalar(far > 0.01 ? fast / far : 0);
     this.drift.lerp(way, 1 - Math.exp(-delta * (hunting ? 7 : 3)));
     spot.addScaledVector(this.drift, delta);
-    const roof = open && this.bane.perched(head.x, head.z) && flat(spot, head) < TITAN.gaze;
+    const roof = TITAN.roofs && open && this.bane.perched(head.x, head.z) && flat(spot, head) < TITAN.gaze;
     spot.y = mix(spot.y, roof ? head.y - 0.7 : this.bane.topAt(spot.x, spot.z), 1 - Math.exp(-delta * 4));
     if (this.bow?.time >= 0) { this.seen = !this.bow.check && this.bow.time > TITAN.down; this.away = 0; return; }
     if (!hunting) {
@@ -403,7 +405,7 @@ export class Titan {
     const near = this.warm > 0 && this.last ? this.last : head;
     const [least, most] = this.warm > 0 ? [5, 13] : calm ? [30, 45] : [6, 24];
     // Er du oppe på et hus uten noe over deg, synes du godt.
-    if (!calm && this.bane.perched(head.x, head.z) && this.clear(head) && Math.random() < 0.4) return { x: head.x + (Math.random() - 0.5) * 8, z: head.z + (Math.random() - 0.5) * 8 };
+    if (TITAN.roofs && !calm && this.bane.perched(head.x, head.z) && this.clear(head) && Math.random() < 0.4) return { x: head.x + (Math.random() - 0.5) * 8, z: head.z + (Math.random() - 0.5) * 8 };
     let at = null;
     for (let i = 0; i < 20; i++) {
       const [a, r] = [Math.random() * 6.28, mix(least, most, Math.random())];
@@ -453,7 +455,7 @@ export class Titan {
       this.bow.time = 0;
       return;
     }
-    if (hunting && !game.trip && !game.scare && bane.perched(head.x, head.z)) {
+    if (hunting && !game.trip && !game.scare && TITAN.roofs && bane.perched(head.x, head.z)) {
       if (this.away === 0 && flat(at, head) < TITAN.swat.near) {
         const side = Math.sin(this.heading - Math.atan2(head.x - at.x, head.z - at.z)) > 0 ? 'R' : 'L';
         this.blow = { side, time: 0, at: head.clone(), hand: head.clone(), much: 0, lean: 0 };
