@@ -9,14 +9,15 @@ import { SKILLS } from '../monstre/evner.js';
 const LIVES = 3;         // så mange liv begynner du med
 const FULL = 5;          // har du så mange, får du en evne i stedet for et liv
 const FIRST = 4;         // sekunder fra sverdet er ditt til den første bølgen
-const REST = 4;          // og fra premien er tatt til den neste
+const REST = 3;          // og fra premien er tatt til den neste
 const NUDGE = 16;        // sekunder før du får et hint til om premien
 const BOSS = 5;          // hver femte bølge er en boss
 const TOUGH = [5, 4];     // den første bossen tåler ni slag, den neste fire til
-const CROWD = [2, 2, 3]; // så mange kan være oppe samtidig i de første bølgene, og siden tre. Flere enn det hakker i brillene
-const DOUBLE = 4;        // fra denne bølgen kan to angripe samtidig
-const STEADY = 3;        // fra denne bølgen fullfører de tunge slagene, også når du treffer dem. Da må du gå unna
-const HARD = 15;         // men de to første bossene kan stoppes med sverdet
+const CROWD = [2, 3, 3, 4]; // så mange kan være oppe samtidig i de første bølgene, og siden fire
+const DOUBLE = 2;        // fra denne bølgen kan to angripe samtidig
+const TRIPLE = 8;        // og fra denne tre
+const STEADY = 2;        // fra denne bølgen fullfører de tunge slagene, også når du treffer dem. Da må du gå unna
+const HARD = 10;         // men den første bossen kan stoppes med sverdet
 const GATE = { x: 16, y: 23 };   // portalen tilbake til lobbyen
 const START = { x: 16, y: 22 };
 const INSIDE = [9, 23];  // radene på kartet som er selve arenaen
@@ -25,33 +26,33 @@ const SAVED = 'martins-backrooms.gladiator';
 // Hva hvert slag teller i en bølge, og hvilken bølge det kan komme fra.
 const FOES = {
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
-  spytter: { cost: 1.5, from: 4 }, kriger: { cost: 2, from: 6 }, hornet: { cost: 2.5, from: 7 }, skjold: { cost: 2.5, from: 8 }, kjempe: { cost: 3.5, from: 9 },
+  spytter: { cost: 1.5, from: 3 }, kriger: { cost: 2, from: 4 }, hornet: { cost: 2.5, from: 4 }, skjold: { cost: 2.5, from: 6 }, kjempe: { cost: 3.5, from: 7 },
 };
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
 const LATER = ['sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
 const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'sverddel'];
-const BOW = [4, 0.3]; // fra denne bølgen kan buen være premien, og så ofte
+const BOW = [6, 0.1]; // fra denne bølgen kan buen være premien, og så ofte. Høyst én gang i hver kamp
 const HINTS = {
   sverddel: 'Take the sword part.', evne: 'Take the power card.', liv: 'An extra life!',
   blaster: 'Take his blaster.', bue: 'Take the bow!',
 };
 
 // Hvor farlig det er, fra 0 og oppover. Monstrene blir fortere og mer utholdende av det.
-export const dangerOf = (wave) => Math.min(2.5, 0.15 * (wave - 1));
+export const dangerOf = (wave) => Math.min(2.5, 0.2 + 0.2 * (wave - 1));
 
 // Hvor hissige de er til å angripe: kortere varsel og kortere pauser utover. Varselet blir aldri borte. Se monstre/flokk.js.
 export function paceOf(wave) {
-  const k = Math.min(1, (wave - 1) / 11);
-  return { windup: 0.95 - 0.25 * k, pause: 0.5 - 0.3 * k, together: wave < DOUBLE ? 1 : 2, steady: wave < STEADY || (wave % BOSS === 0 && wave < HARD) ? 0 : 1 };
+  const k = Math.min(1, (wave - 1) / 7);
+  return { windup: 0.95 - 0.27 * k, pause: 0.45 - 0.3 * k, together: 1 + (wave >= DOUBLE) + (wave >= TRIPLE), steady: wave < STEADY || (wave % BOSS === 0 && wave < HARD) ? 0 : 1 };
 }
 
 // Fiendene i en bølge, i den rekkefølgen de kommer. To like kommer sjelden etter hverandre, og bossen kommer sist.
 // ready er slagene som er hentet.
 export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES))) {
   const boss = wave % BOSS === 0 && ready.has('sag'); // bossen er bygget av den med saga
-  let left = 2 + 1.4 * (wave - 1);
+  let left = 3 + 1.8 * (wave - 1);
   const kinds = [];
   if (boss) left = 2.5 * (wave / BOSS) - 0.5;
   else {
@@ -80,10 +81,10 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
   return mixed;
 }
 
-export function prizeAfter(wave, lives, random = Math.random) {
+export function prizeAfter(wave, lives, random = Math.random, bow = true) {
   const prize = PRIZES[wave - 1] ?? (wave % 2 ? 'liv' : 'evne');
   // Buen med sprengpiler er sjelden, og kommer aldri i stedet for en del til sverdet.
-  if (wave >= BOW[0] && ['liv', 'evne'].includes(prize) && random() < BOW[1]) return 'bue';
+  if (bow && wave >= BOW[0] && ['liv', 'evne'].includes(prize) && random() < BOW[1]) return 'bue';
   return prize === 'liv' && lives >= FULL ? 'evne' : prize;
 }
 
@@ -175,7 +176,7 @@ export class Gladiator {
   // Alt er som første gang: sverdet står i vannet, og portalen hjem er åpen.
   begin() {
     const { game, quest } = this;
-    Object.assign(this, { state: 'sverd', wave: 0, time: 0, felled: 0, wait: 0, before: 0, improved: false });
+    Object.assign(this, { state: 'sverd', wave: 0, time: 0, felled: 0, wait: 0, before: 0, improved: false, bowed: false });
     this.bane.settings.danger = 0;
     this.dropPrize();
     game.clearFoes();
@@ -272,7 +273,8 @@ export class Gladiator {
     this.cheer(7);
     this.score();
     game.unlock();
-    const what = prizeAfter(this.wave, quest.lives);
+    const what = prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
+    this.bowed ||= what === 'bue';
     this.prize = quest.addItem(what, this.spot, what === 'evne' ? this.newSkill() : undefined);
     game.say(HINTS[what], 4);
   }
