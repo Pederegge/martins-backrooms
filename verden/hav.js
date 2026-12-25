@@ -9,6 +9,7 @@ import { beacon, glowOf } from './dypet.js';
 
 export const PEARLS = 3;
 const LAST = PEARLS - 1; // den siste perlen er lyset på ålen, når den bor her
+const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
 const BREATH = 1.1;      // så nær en boblestrøm må munnen være
 const roll = (n) => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
 
@@ -235,14 +236,16 @@ export class Dive {
     this.springs = quest.bane.things.filter((t) => t.type === 'bobler').map((t) => [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]);
     // Kantene av synet blir mørke når lufta tar slutt.
     this.edge = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 14), new THREE.ShaderMaterial({
-      uniforms: { uShut: { value: 0 }, uAhead: { value: new THREE.Vector3(0, 0, -1) } },
+      uniforms: { uShut: { value: 0 }, uSore: { value: 0 }, uAhead: { value: new THREE.Vector3(0, 0, -1) } },
       side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */`
-        uniform float uShut; uniform vec3 uAhead; varying vec3 vWay;
+        uniform float uShut, uSore; uniform vec3 uAhead; varying vec3 vWay;
         void main() {
           float off = acos(clamp(dot(normalize(vWay), uAhead), -1.0, 1.0));
-          gl_FragColor = vec4(0.012, 0.0, 0.004, smoothstep(1.25 - 1.15 * uShut, 1.75 - 1.15 * uShut, off) * min(1.0, uShut * 3.0));
+          float shut = smoothstep(1.25 - 1.15 * uShut, 1.75 - 1.15 * uShut, off) * min(1.0, uShut * 3.0);
+          float sore = uSore * smoothstep(0.25, 1.1, off) * 0.75;
+          gl_FragColor = vec4(mix(vec3(0.012, 0.0, 0.004), vec3(0.42, 0.0, 0.02), sore), max(shut, sore));
         }`,
     }));
     this.edge.renderOrder = 910;
@@ -274,7 +277,7 @@ export class Dive {
     this.beat = 0;
     this.puff = 3;
     this.told = false;
-    this.edge.material.uniforms.uShut.value = 0;
+    this.edge.material.uniforms.uShut.value = this.edge.material.uniforms.uSore.value = 0;
   }
 
   get many() { return PEARLS; }
@@ -318,6 +321,22 @@ export class Dive {
     }
   }
 
+  // Ålen har bitt eller stukket deg. Den slår luft ut av deg, men aldri den siste.
+  sting(bitten) {
+    this.air = Math.max(Math.min(this.air, SPARED), this.air - AIR * (bitten ? 0.2 : 0.05));
+    this.edge.material.uniforms.uSore.value = bitten ? 1 : 0.7;
+    this.game.sound.once('bobler');
+    if (bitten && !this.bit) { this.bit = true; this.game.say('It stings!\nYou lost some air.', 4); }
+  }
+
+  // De to første gangene den sikter på deg, får du vite hva du skal gjøre.
+  warn() {
+    const { eel } = this.game;
+    const aims = eel?.big && eel.state === 'sikter';
+    if (aims && !this.aimed && (this.warned ??= 0) < 2) { this.warned++; this.game.say('It attacks!\nSwim to the side!', 3); }
+    this.aimed = aims;
+  }
+
   get part() { return this.air / AIR; }
 
   take(id) {
@@ -338,6 +357,7 @@ export class Dive {
     const { head, sound } = game;
     this.knock();
     this.followEel();
+    this.warn();
     const spring = game.under && this.springs.some(([x, z]) => Math.hypot(x - head.x, z - head.z) < BREATH);
     const before = this.air;
     if (!game.under || spring) {
@@ -362,12 +382,13 @@ export class Dive {
         return;
       }
     }
-    const { uShut, uAhead } = this.edge.material.uniforms;
+    const { uShut, uSore, uAhead } = this.edge.material.uniforms;
+    uSore.value = Math.max(0, uSore.value - delta * 1.1);
     const goal = this.air < SHORT ? 1 - this.air / SHORT : 0;
     uShut.value += (goal - uShut.value) * Math.min(1, delta * 4);
     uAhead.value.copy(game.forward);
     this.edge.position.copy(head);
-    this.edge.visible = uShut.value > 0.01;
+    this.edge.visible = uShut.value > 0.01 || uSore.value > 0.01;
   }
 
   // Lufta og perlene på håndleddet.

@@ -2,18 +2,21 @@
 // Går du inn der det er for trangt for den store, får den ikke tak i deg.
 // I havet er den 28 meter lang, nesten svart, og glir rundt deg som et spøkelse. Du ser bleke øyne og noen få, svake lys langs kroppen.
 // I pannen har den en stilk med et lysende agn. Det er den siste perlen, se Dive i verden/hav.js.
+// Den store tar ikke liv. Et bitt eller piggene langs kroppen svir, dytter deg unna og slår ut litt av lufta, se sting i jaktspill.js.
 // Når de andre perlene er funnet, glir den rolig rundt samme sted. Den ser bare det som er rett foran den, så kom ovenfra eller bakfra.
 // En dyp puls går fortere jo nærmere den er. I de dype bassengene bor det en liten slektning, som bare biter om du blir for lenge.
 import * as THREE from 'three';
 import { CELL, SIZE, cellIndex } from '../verden/bane.js';
+import { shared } from '../verden/flater.js';
 import { Figure } from './figur.js';
 import { Voice } from './stemme.js';
 
 export const EELS = {
   // chosen er hvor lenge før den stuper den har valgt retning, i sekunder. Da rekker du å svømme til siden. dash er hvor lenge stupet varer.
   // turn er hvor fort den svinger, og steer hvor mye den kan rette opp mens den stuper, i radianer i sekundet.
-  hav: { size: 2.15, depth: 4, top: 1.6, wide: 3, swim: 2.0, dive: 5, dash: 3.4, chosen: 1.1, turn: 0.75, steer: 0.03, keep: 14, first: 40, wait: [16, 26], aim: 2.8, again: 1.4, most: 1, bite: 0.7, far: 60, deep: 6 },
-  basseng: { size: 0.36, depth: 2, top: 0.15, swim: 1.5, dive: 3.6, turn: 2.6, steer: 0.1, keep: 2.6, first: 22, wait: [9, 14], aim: 1.7, again: 1.4, most: 1, bite: 0.42, far: 14, deep: 0, dash: 2.6, chosen: 0.65 },
+  // calm er hvor lenge du får ro etter et bomstup.
+  hav: { size: 2.15, depth: 4, top: 1.6, wide: 3, swim: 2.5, dive: 7, dash: 3.2, chosen: 0.8, turn: 0.95, steer: 0.1, keep: 13, first: 20, wait: [6, 11], aim: 2.2, again: 1.6, most: 2, calm: 4, far: 60, deep: 4 },
+  basseng: { size: 0.36, depth: 2, top: 0.15, swim: 1.5, dive: 3.6, turn: 2.6, steer: 0.1, keep: 2.6, first: 22, wait: [9, 14], aim: 1.7, again: 1.4, most: 1, calm: 9, bite: 0.42, far: 14, deep: 0, dash: 2.6, chosen: 0.65 },
 };
 const LURE = { slow: 0.75, ring: 5.5, high: -4.6, cone: 0.75, sees: 9, patience: 2.6, grab: 1.15 }; // høyt oppe, sakte og tålmodig, så agnet er mulig å ta
 const LIGHT = new THREE.Vector3(0.10, 0.85, 1.0);
@@ -24,6 +27,7 @@ const STEP = (13 - NECK) / JOINTS;
 const SNOUT = 1.9;     // fra halsen til snuten
 const TRACK = 0.16;    // meter mellom hvert punkt i sporet den legger etter seg
 const THICK = 0.6;
+const RUB = [0.5, 0.7]; // så tykke hodet og kroppen er når du kommer borti dem. Piggene rekker litt lenger ut
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
 const { lerp: mix, smoothstep: smooth, clamp } = THREE.MathUtils;
@@ -88,6 +92,28 @@ function lanterns() {
   return points;
 }
 
+// Lange pigger langs ryggen og sidene. Spissene lyser, så du ser hva du ikke skal ta på.
+const QUILLS = [-1.75, -0.95, 0.95, 1.75]; // hvor på kroppen de står, i radianer fra ryggen
+function quills() {
+  const count = (JOINTS - 2) * QUILLS.length;
+  const mesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.05, 1, 6, 3).translate(0, 0.5, 0), new THREE.ShaderMaterial({
+    uniforms: { uFog: shared.uFog, uWoken: { value: 0 } },
+    vertexShader: `varying float vUp; varying vec3 vN, vWorld; void main() {
+      vUp = position.y; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vWorld = w.xyz;
+      vN = normalize(mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uFog, uWoken; varying float vUp; varying vec3 vN, vWorld; void main() {
+      vec3 to = vWorld - cameraPosition; float far = length(to); vec3 n = normalize(vN);
+      float light = 0.25 + 0.5 * max(n.y, 0.0) + 0.35 * max(dot(n, -to / far), 0.0);
+      vec3 c = mix(vec3(0.030, 0.050, 0.055), vec3(0.16, 0.20, 0.17), vUp) * light;
+      c += mix(vec3(0.35, 0.75, 0.65), vec3(1.0, 0.28, 0.18), uWoken) * smoothstep(0.55, 1.0, vUp) * (0.35 + 0.5 * uWoken);
+      gl_FragColor = vec4(c * exp(-pow(far * uFog * 0.75, 1.35)), 1.0);
+      #include <colorspace_fragment>
+    }`,
+  }), count);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 // Skinnet rundt agnet. Det synes på langt hold i mørket.
 function halo() {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
@@ -135,7 +161,8 @@ export class Eel {
     if (this.big) {
       this.voice.panner.refDistance = 7; // den er så stor at den høres på langt hold
       this.glow = lanterns();
-      this.root.add(this.glow);
+      this.quills = quills();
+      this.root.add(this.glow, this.quills);
     }
     if (bones.Agn) {
       this.lure = new THREE.Vector3(); // der lyset er
@@ -216,6 +243,7 @@ export class Eel {
     this.straight();
     if (this.glow) this.glow.visible = true;
     if (this.halo) this.halo.visible = true;
+    if (this.quills) this.quills.visible = true;
     this.lay();
     this.root.visible = false;
   }
@@ -235,7 +263,7 @@ export class Eel {
     const { size } = this.kind;
     const ground = this.bane.groundAt?.(at.x, at.z) ?? 0;
     const [x, z] = [Math.floor(at.x / CELL), Math.floor(at.z / CELL)];
-    const bottom = ground - (this.bane.depthAt?.(x, z) || 1.9);
+    const bottom = Math.max(ground - (this.bane.depthAt?.(x, z) || 1.9), this.big ? this.bane.massive?.topAt(at.x, at.z, 2.5) ?? -Infinity : -Infinity);
     return clamp(ground + y, bottom + THICK * size + 0.05, ground - this.top - THICK * size * 0.2);
   }
 
@@ -248,6 +276,9 @@ export class Eel {
     for (let i = 1; i <= n; i++) if (!this.inWater(mix(from.x, x, i / n), mix(from.z, z, i / n))) return false;
     return true;
   }
+
+  // Bak vraket, steinhodet og store steiner er du i skjul.
+  sees(head) { return !this.big || !this.bane.massive || this.bane.massive.sees(this.snout, head); }
 
   // Neste punkt å svømme mot, rundt hjørnene.
   steer(x, z) {
@@ -311,6 +342,7 @@ export class Eel {
     this.top += clamp(top - this.top, -4 * delta, 1.5 * delta);
     this.stun = Math.max(0, this.stun - delta);
     this.gap = this.snout.distanceTo(head);
+    this.look = look;
     const surface = this.bane.groundAt?.(head.x, head.z) ?? 0;
     const wet = this.inWater(head.x, head.z) && head.y < surface + 0.75;
     let caught = false;
@@ -383,7 +415,7 @@ export class Eel {
       const seen = !this.calm && this.preyed && away < LURE.sees && ahead > Math.cos(LURE.cone);
       this.irked = clamp(this.irked + (seen ? delta : -delta * 1.5), 0, LURE.patience);
       gape += 0.4 * this.irked / LURE.patience;
-      if (this.irked >= LURE.patience && this.clear(at, head.x, head.z)) {
+      if (this.irked >= LURE.patience && this.clear(at, head.x, head.z) && this.sees(head)) {
         this.irked = 0;
         this.go('sikter');
         this.tries = 0;
@@ -405,7 +437,7 @@ export class Eel {
     } else if (this.state === 'stuper') {
       [x, y, z] = [head.x, head.y - surface, head.z];
       [fast, bend, gape] = [choices.dive, choices.steer, 1];
-      if (this.gap < choices.bite + 0.15) return true;
+      if (!this.big && this.gap < choices.bite + 0.15) return true;
       const passed = b.copy(head).sub(this.snout).dot(this.way(a)) < -0.3;
       if (passed || this.clock > choices.dash || this.blocked) {
         // Bom. Kjeften smeller igjen rett ved siden av deg.
@@ -413,7 +445,7 @@ export class Eel {
         this.voice.once('glefs', this.gap < 6 ? 1 : 0.6, undefined, this.big ? 0.8 : 1.4);
         this.wait = mix(...choices.wait, Math.random());
         this.goal = null;
-        this.calm = 9;
+        this.calm = choices.calm;
         this.go(this.tries < choices.most ? 'snur' : 'lurer');
         if (this.state === 'lurer') this.tries = 0;
       }
@@ -424,7 +456,7 @@ export class Eel {
       const off = Math.abs(wrap(Math.atan2(head.x - at.x, head.z - at.z) - this.turn));
       const away = Math.hypot(head.x - at.x, head.z - at.z);
       if (away < 4.2 * size) { x = at.x + Math.sin(this.turn) * 5; z = at.z + Math.cos(this.turn) * 5; }
-      else if (off < 0.35 && this.clear(at, head.x, head.z)) this.go('sikter');
+      else if (off < 0.35 && this.clear(at, head.x, head.z) && this.sees(head)) this.go('sikter');
       if (this.clock > 6) { this.go('lurer'); this.tries = 0; }
     } else if (this.state === 'lurer') {
       // Rundt og rundt deg, litt nærmere etter hvert.
@@ -439,7 +471,9 @@ export class Eel {
       }
       const away = Math.hypot(head.x - at.x, head.z - at.z);
       if (away > choices.keep * 2.2) { [x, z] = [head.x, head.z]; fast *= 1.5; }
-      if (this.wait <= 0 && away < choices.keep * 2 && away > (this.big ? 3.4 : 4.6) * size + 0.8 && this.clear(at, head.x, head.z)) {
+      // Den store stuper helst fra et sted du ser. Har du snudd ryggen til lenge, kommer den likevel, og da hører du den.
+      const shown = !this.big || this.wait < -5 || (this.look && (at.x - head.x) * this.look.x + (at.z - head.z) * this.look.z > 0.35 * away);
+      if (this.wait <= 0 && shown && away < choices.keep * 2 && away > (this.big ? 3.4 : 4.6) * size + 0.8 && this.clear(at, head.x, head.z) && this.sees(head)) {
         this.go('sikter');
         this.tries = 0;
         this.voice.once('dyp', 1);
@@ -465,6 +499,50 @@ export class Eel {
     if (this.shut > 0) gape = 0;
     this.gape += (gape - this.gape) * Math.min(1, delta * (this.shut > 0 ? 30 : this.big && this.state !== 'stuper' ? 1.6 : 7));
     return false;
+  }
+
+  // Den store har fått tak i deg. Den svømmer videre, og lar deg få igjen pusten.
+  sated() {
+    this.shut = 0.45;
+    this.tries = 0;
+    this.goal = null;
+    this.calm = 7;
+    this.wait = mix(...this.choices.wait, 1) + 3;
+    this.irked = 0;
+    if (['sikter', 'stuper', 'snur'].includes(this.state)) this.go('lurer');
+  }
+
+  // Er kulen at med radius r borti den store? Svarer med hvor dypt inne i kroppen den er og hvilken vei som er ut, eller null.
+  // front er at det er hodet du er borti.
+  touch(at, r) {
+    if (!this.big || !this.root.visible || at.distanceTo(this.at) > 14 * this.kind.size) return null;
+    const { size } = this.kind;
+    let deep = 0;
+    let found = null;
+    const ends = [this.snout, this.at, ...this.joints.map((j) => j.position)];
+    for (let i = 0; i + 1 < ends.length; i++) {
+      const [from, to] = [ends[i], ends[i + 1]];
+      a.subVectors(to, from);
+      const k = clamp(b.subVectors(at, from).dot(a) / Math.max(a.lengthSq(), 1e-6), 0, 1);
+      const back = i ? ((i - 1 + k) / JOINTS) : 0;
+      b.copy(from).addScaledVector(a, k);
+      const wide = RUB[i < 2 ? 0 : 1] * size * (1 - 0.8 * back ** 2) + r;
+      const far = b.distanceTo(at);
+      if (wide - far <= deep) continue;
+      deep = wide - far;
+      found = { deep, front: i < 2, away: at.clone().sub(b).divideScalar(Math.max(far, 1e-4)) };
+      // Rett foran snuten skal du ut til siden, ikke skyves foran den.
+      if (i === 0) {
+        this.way(c);
+        const ahead = found.away.dot(c);
+        if (ahead > 0.5) {
+          found.away.addScaledVector(c, -ahead);
+          if (found.away.lengthSq() < 0.01) found.away.crossVectors(c, up);
+          found.away.normalize();
+        }
+      }
+    }
+    return found;
   }
 
   swim(delta, x, y, z, fast, bend) {
@@ -497,7 +575,10 @@ export class Eel {
       const mid = Math.atan2((Math.floor(at.x / CELL) + 0.5) * CELL - at.x, (Math.floor(at.z / CELL) + 0.5) * CELL - at.z);
       if (this.state !== 'stuper' && this.state !== 'sikter') this.turn += clamp(wrap(mid - this.turn), -bend * delta, bend * delta) * 0.5;
     }
+    const was = at.y;
     at.y = this.level(at, at.y + a.y * go - (this.bane.groundAt?.(at.x, at.z) ?? 0));
+    // Over vraket og steinhodet stiger den i en rolig bue.
+    if (this.big) at.y = was + clamp(at.y - was, -Math.max(2.5, fast) * delta, Math.max(2.5, fast) * delta);
     const { track } = this;
     // Sporet får et nytt punkt for hver TRACK meter. Det siste blir brukt om igjen.
     for (let gap = track[1].distanceTo(at); gap > TRACK; gap -= TRACK) {
@@ -551,6 +632,7 @@ export class Eel {
     this.jaw(this.gape);
     if (this.stalk) this.dangle();
     if (this.glow) this.shine();
+    if (this.quills) this.bristle();
     const here = new THREE.Vector3().copy(this.at);
     const next = new THREE.Vector3();
     for (let i = 0; i < JOINTS; i++) {
@@ -558,6 +640,33 @@ export class Eel {
       this.put(this.joints[i], here, b.subVectors(here, next).normalize());
       here.copy(next);
     }
+  }
+
+  // Piggene følger kroppen. De reiser seg når den sikter.
+  bristle() {
+    const { size } = this.kind;
+    const p = new THREE.Vector3();
+    const ahead = new THREE.Vector3();
+    let n = 0;
+    for (let i = 0; i < JOINTS - 2; i++) {
+      const s = 0.9 + i * 0.72;
+      this.along((s - 0.3) * size, ahead);
+      this.along(s * size, p);
+      ahead.sub(p).normalize();
+      const side = c.crossVectors(ahead, up).normalize();
+      const thin = 1 - 0.8 * (s / 11.7) ** 2;
+      const rise = b.crossVectors(side, ahead);
+      QUILLS.forEach((angle, k) => {
+        const out = a.copy(rise).multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle)).normalize();
+        const long = size * thin * (0.62 + 0.16 * Math.sin(i * 2.3 + k * 1.9));
+        const base = out.clone().multiplyScalar(0.44 * size * thin).add(p);
+        out.addScaledVector(ahead, -mix(0.9, 0.3, this.woken)).normalize();
+        q.setFromUnitVectors(up, out);
+        this.quills.setMatrixAt(n++, m.compose(base, q, right.set(size * thin, long, size * thin)));
+      });
+    }
+    this.quills.instanceMatrix.needsUpdate = true;
+    this.quills.material.uniforms.uWoken.value = this.woken;
   }
 
   // Stilken svaier etter hodet, og lyset sitter ytterst.
@@ -621,6 +730,7 @@ export class Eel {
     const { bones } = this.figure;
     if (this.glow) this.glow.visible = false;
     if (this.halo) this.halo.visible = false;
+    if (this.quills) this.quills.visible = false;
     this.figure.uniforms.uPale.value = 0.35; // nær deg skal du se tennene
     const wave = this.time + t * 6;
     for (const [name, { at, turn }] of this.rest) {
@@ -633,6 +743,9 @@ export class Eel {
   }
 
   dispose() {
+    this.quills?.geometry.dispose();
+    this.quills?.material.dispose();
+    this.quills?.dispose();
     this.halo?.geometry.dispose();
     this.halo?.material.dispose();
     this.glow?.geometry.dispose();

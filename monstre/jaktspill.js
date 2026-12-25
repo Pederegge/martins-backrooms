@@ -47,6 +47,8 @@ const BACK = 3.4;       // du våkner i basen
 const LIT = 4.3;        // lyset er tilbake
 
 const AIM = 0.045; // så mye ved siden av kan siktet ligge og likevel hjelpe deg, i radianer
+const SORE = 1.6;          // sekunder fra ålen stikker deg til den kan gjøre det igjen
+const SHOVED = 4;          // så fort kroppen dens skyver deg unna, i meter i sekundet
 const GLIMPSE = [55, 130]; // sekunder mellom glimtene
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -970,12 +972,48 @@ export class HuntGame extends Game {
   // Ålen i vannet.
   dive(delta) {
     const { eel } = this;
+    this.sore = Math.max(0, (this.sore ?? 0) - delta);
     if (!eel || this.scare || !eel.update(delta, { head: this.head, look: this.forward, hidden: this.skills.active('usynlig') })) return;
     if (this.skills.use('sjokk')) {
       this.flat('sjokk', 1);
       this.say?.('Shock! Get away!', 2.5);
       eel.hurt();
     } else this.startScare(eel, 'svelget');
+  }
+
+  // Den store ålen er fast. Er du borti den, svir det, og du blir dyttet ut til siden. Svarer ja når den dytter deg.
+  shoved(at, r, delta) {
+    const { eel } = this;
+    this.push ??= at.clone().set(0, 0, 0);
+    const hit = eel?.big && !this.scare && !this.light ? eel.touch(at, r) : null;
+    if (hit) {
+      at.addScaledVector(hit.away, Math.min(hit.deep, SHOVED * delta));
+      if (!this.sore) this.sting(hit);
+    }
+    if (!hit) at.addScaledVector(this.push, delta);
+    this.push.multiplyScalar(Math.exp(-2.6 * delta));
+    if (this.push.lengthSq() < 0.01) this.push.set(0, 0, 0);
+    return Boolean(hit) || this.push.lengthSq() > 0;
+  }
+
+  // Bitt av den når den stuper, eller stukket av piggene. Det koster luft, men aldri et liv.
+  sting({ away, front }) {
+    const { eel } = this;
+    const bitten = front && eel.state === 'stuper';
+    if (this.skills.use('sjokk')) {
+      this.flat('sjokk', 1);
+      this.say?.('Shock! Get away!', 2.5);
+      eel.hurt();
+      this.sore = SORE;
+      return;
+    }
+    this.sore = SORE;
+    this.push.copy(away).multiplyScalar(bitten ? 3.6 : 2.2);
+    this.arms.velocity.multiplyScalar(0.3);
+    this.flat(bitten ? 'glefs' : 'klask', bitten ? 1 : 0.7, bitten ? 0.8 : 1.2);
+    this.shudder(bitten ? 1 : 0.7, bitten ? 420 : 220);
+    this.quest?.dive?.sting(bitten);
+    if (bitten) eel.sated();
   }
 
   // Hvor hissige monstrene er her, der 1 er vanlig.

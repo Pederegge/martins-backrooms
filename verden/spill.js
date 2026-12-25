@@ -21,6 +21,7 @@ const RUN = 3.6;
 export const EYES = 0.75;            // så høyt over bakken er øynene. Du har ikke bein, så kroppen ligger på gulvet
 const CREEP = 1.8;            // farten med styrespaken i VR. Det er fortere å bruke armene
 const PALM = 0.07;            // håndflaten er litt foran kontrolleren
+const CHEST = 0.45;           // så langt under øynene er brystet
 const BODY = 0.28;            // så nær en vegg man kommer
 const TURN = Math.PI / 6;     // hvor mye man snur seg per dytt på høyre styrespak
 const BED = 0.35;             // så nær bunnen kommer øynene når man dykker
@@ -936,11 +937,40 @@ export class Game {
     this.body.position.y = this.low;
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
+    if (swimming && !still) this.squeeze(delta);
     if (this.trip?.kind === 'stup') this.water.feel(delta, this);
     if (!still) {
       this.water.feel(delta, this);
       if (!free) this.lookForTrips(fixed.x, fixed.z, flying && this.low > this.baseAt(fixed.x, fixed.z) + 0.3);
     }
+  }
+
+  // Det under vann er fast. Hodet og brystet er hver sin kule som skyves ut igjen. shoved er noe levende som dytter deg.
+  squeeze(delta) {
+    const { massive } = this.bane;
+    const { velocity } = this.arms;
+    const was = this.head.clone();
+    const at = was.clone();
+    const shove = this.shoved?.(at, BODY, delta);
+    if (massive) {
+      massive.push(at, BODY);
+      const chest = at.clone();
+      chest.y -= CHEST;
+      const from = chest.clone();
+      if (massive.push(chest, BODY)) at.add(chest.sub(from));
+    }
+    const off = at.clone().sub(was);
+    if (off.lengthSq() < 1e-8) return;
+    const fixed = this.collide(at.x, at.z);
+    this.body.position.x += fixed.x - was.x;
+    this.body.position.z += fixed.z - was.z;
+    const bed = groundOf(this.bane, fixed.x, fixed.z) + BED;
+    this.low += Math.max(at.y, Math.min(bed, was.y)) - was.y;
+    this.body.position.y = this.low;
+    this.body.updateMatrixWorld(true);
+    this.head.setFromMatrixPosition(this.camera.matrixWorld);
+    // Du mister farten inn i det du traff, og glir videre langs det.
+    if (!shove) velocity.addScaledVector(off.normalize(), -Math.min(0, velocity.dot(off)));
   }
 
   // Hvor fort du faller, i meter i sekundet. Når det tar slutt, har du landet. Bildet ristes aldri av det.

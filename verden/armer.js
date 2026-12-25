@@ -231,6 +231,7 @@ export class Arms {
     let pushes = 0;
     let grips = 0;
     let stroke = 0;
+    let haul = 0;
     let raw = 0;
     const lifts = [];
     let support = -Infinity;
@@ -315,6 +316,7 @@ export class Arms {
       ahead = Math.max(ahead, f);
       if (f < 0 && ahead === 0) pushes = Math.min(pushes, f);
       if (Math.abs(s) > Math.abs(aside)) aside = s;
+      if (wall && swimming) haul = Math.max(haul, -hand.speed.y);
       if (hand.speed.y < 0 && !wall) down += -hand.speed.y / 2;
     }
     this.touching = grips > 0;
@@ -347,7 +349,8 @@ export class Arms {
         glide.y = Math.min(HIGHEST, down * 0.9) * Math.sqrt(this.boost);
         this.leapt = true;
         this.propped = false;
-      } else if (!grounded || glide.y > 0) glide.y = Math.max(-FALLS, glide.y - GRAVITY * delta);
+      } else if (swimming && above < 0.05) glide.y = Math.max(glide.y * Math.exp(-2.5 * delta), Math.min(2, haul)); // vannet bærer deg også når du holder i noe
+      else if (!grounded || glide.y > 0) glide.y = Math.max(-FALLS, glide.y - GRAVITY * delta);
     }
     this.move.copy(glide).multiplyScalar(delta);
     // Armene senker deg bare rolig ned igjen dit de løftet deg fra. Ut over en kant er det ingenting som holder deg, og da faller du.
