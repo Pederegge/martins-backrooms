@@ -1,0 +1,224 @@
+// Apene i cellene, både de ekte og kopiene. Kopiene er den samme apen med noe som er for mye av: en arm, et hode, et øye.
+// Kroppen er en lett utgave av spiller.glb, laget med verktoy/fange.mjs, så fire av dem kan stå ved siden av hverandre.
+import * as THREE from 'three';
+import { Figure, loadFigure } from '../monstre/figur.js';
+import { bendArm } from '../monstre/kropp.js';
+
+const LIGHT = '../monstre/figurer/fange.glb';
+const WHOLE = '../monstre/figurer/spiller.glb';
+const STRIDE = 0.42;     // så langt kan hånda henge etter før den flyttes, i meter
+const LIFT = 0.17;       // sekunder hvert håndflytt tar
+
+const V = (...a) => new THREE.Vector3(...a);
+const clamp = THREE.MathUtils.clamp;
+const smooth = THREE.MathUtils.smoothstep;
+const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
+const [v, w] = [V(), V()];
+const turn = new THREE.Quaternion();
+const lean = new THREE.Euler();
+
+// Det en kopi kan ha for mye av. root er knokkelen som får en kopi, og parent den kopien vokser ut av.
+// side sier hvilken arm det er, og at hvor hånda holdes når den sitter stille, målt fra bakken under apen.
+const EXTRAS = {
+  arm: [{ root: 'OverarmR', parent: 'Bryst', place: [-0.13, 0.02, 0.05], scale: 0.95, side: 'R', at: [-0.42, 0.98, 0.2] }],
+  armer: [
+    { root: 'OverarmL', parent: 'Rygg', place: [0.13, 0.1, 0.03], scale: 0.85, side: 'L', at: [0.4, 0.3, 0.26] },
+    { root: 'OverarmR', parent: 'Rygg', place: [-0.13, 0.1, 0.03], scale: 0.85, side: 'R', at: [-0.4, 0.3, 0.26] },
+  ],
+  hode: [{ root: 'Hode', parent: 'Bryst', place: [0.17, 0.18, 0.03], turn: [0.1, 0.35, -0.5], scale: 0.62 }],
+  oye: [{ root: 'Hode', only: 'øyne', parent: 'Hode', place: [0.031, 0.088, -0.006], scale: 0.95, half: true }],
+  hand: [{ root: 'HåndL', parent: 'Bryst', place: [0.13, 0.13, 0.02], turn: [0.1, 0, -0.35], scale: 0.9 }],
+  haler: [
+    { root: 'Hale1', parent: 'Hofte', place: [0.09, 0.03, -0.1], turn: [0, 0, -0.75], scale: 1.25 },
+    { root: 'Hale1', parent: 'Hofte', place: [-0.09, 0.03, -0.1], turn: [0, 0, 1.5], scale: 1.25 },
+  ],
+};
+export const PLAIN = ['arm', 'armer', 'hode'];   // lett å se
+export const SUBTLE = ['oye', 'hand', 'haler'];  // da må du se nøye
+
+let file = null;
+export function loadApes() {
+  file ??= Promise.all([LIGHT, WHOLE].map((path) => loadFigure(new URL(path, import.meta.url).href))).then(([light, whole]) => {
+    const looks = {};
+    whole.scene.traverse((o) => { if (o.isMesh) looks[o.name] = o.userData.original?.isMaterial ? o.userData.original : o.material; });
+    light.scene.traverse((o) => { if (o.isMesh && looks[o.name]) o.material = looks[o.name]; });
+    return light;
+  });
+  file.catch(() => { file = null; });
+  return file;
+}
+
+export class Chimp {
+  constructor(file, light, group, { x, z, heading, extra = null }) {
+    this.figure = new Figure(file, light, { own: true });
+    this.root = this.figure.root;
+    group.add(this.root);
+    Object.assign(this, { x, z, heading, extra, height: 0, ground: 0, time: Math.random() * 20, grown: 1, pace: 0, nod: V(), limbs: [] });
+    this.eyes = this.figure.meshes.filter((m) => m.name.includes('øyne'));
+    const { bones } = this.figure;
+    this.own = ['L', 'R'].map((side) => ({ side, bones, out: side === 'L' ? 0.3 : -0.3, ahead: 0.16, big: 1 }));
+    this.figure.play('Stå');
+    this.figure.mixer.update(this.time);
+    this.root.updateWorldMatrix(true, true);
+    for (const e of EXTRAS[extra] ?? []) this.sprout(e);
+    this.place();
+  }
+
+  // Lar en del vokse ut en gang til. Den nye delen bruker de samme punktene som den første, bare med egne knokler.
+  sprout({ root, only = '', parent, place, turn: way = [0, 0, 0], scale, side, at, half = false }) {
+    const { figure } = this;
+    const first = figure.bones[root];
+    const twin = first.clone(true);
+    const pairs = new Map();
+    const pair = (a, b) => { pairs.set(a, b); a.children.forEach((c, i) => pair(c, b.children[i])); };
+    pair(first, twin);
+    figure.bones[parent].add(twin);
+    twin.position.set(...place);
+    if (parent === root) twin.quaternion.identity();
+    twin.quaternion.multiply(turn.setFromEuler(lean.set(...way)));
+    twin.scale.setScalar(scale);
+    for (const mesh of [...figure.meshes]) {
+      if (mesh.userData.twin || !mesh.isSkinnedMesh || (only && !mesh.name.includes(only))) continue;
+      const { skeleton, geometry } = mesh;
+      const at0 = skeleton.bones.indexOf(first);
+      if (at0 < 0) continue;
+      const mine = new Set(skeleton.bones.flatMap((b, i) => (pairs.has(b) ? [i] : [])));
+      const { skinIndex, skinWeight, position } = geometry.attributes;
+      const inside = (i) => {
+        let sum = 0;
+        for (let k = 0; k < 4; k++) if (mine.has(skinIndex.getComponent(i, k))) sum += skinWeight.getComponent(i, k);
+        return sum > 0.45 && (!half || position.getX(i) < 0); // bare det ene øyet
+      };
+      const index = [];
+      for (let i = 0; i < geometry.index.count; i += 3) {
+        const three = [0, 1, 2].map((k) => geometry.index.getX(i + k));
+        if (three.every(inside)) index.push(...three);
+      }
+      if (!index.length) continue;
+      const g = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(geometry.attributes)) g.setAttribute(name, a);
+      g.setIndex(index);
+      // Punkter som også hørte til resten av kroppen, følger roten av den nye delen i stedet.
+      const bones = skeleton.bones.map((b) => pairs.get(b) ?? twin);
+      const inverses = skeleton.boneInverses.map((m, i) => (mine.has(i) ? m : skeleton.boneInverses[at0]).clone());
+      const copy = new THREE.SkinnedMesh(g, mesh.material);
+      copy.name = mesh.name;
+      copy.userData = { twin: true, original: mesh.userData.original };
+      copy.frustumCulled = false;
+      mesh.parent.add(copy);
+      copy.bind(new THREE.Skeleton(bones, inverses), mesh.bindMatrix);
+      figure.meshes.push(copy);
+      if (mesh.name.includes('øyne')) this.eyes.push(copy);
+    }
+    const limb = { twin, scale, at, size: 1, grows: !only };
+    if (side) {
+      const bones = {};
+      for (const [a, b] of pairs) bones[a.name] = b;
+      this.own.push({ side, bones, out: at[0] * 1.25, ahead: -0.05, big: scale, extra: limb, at });
+    }
+    this.limbs.push(limb);
+  }
+
+  // En kopi uten noe ekstra får to armer til idet den slutter å late som. De vokser ut av ryggen.
+  burst() {
+    for (const e of EXTRAS.armer) this.sprout(e);
+    for (const l of this.limbs) l.size = 0.05;
+  }
+
+  place() {
+    this.root.position.set(this.x, this.ground + this.height, this.z);
+    this.root.rotation.set(this.tip ?? 0, this.heading, 0);
+  }
+
+  // Et sted i verden, målt fra bakken under apen: bortover, oppover og framover.
+  spot(right, up, ahead, out = V()) {
+    const [s, c] = [Math.sin(this.heading), Math.cos(this.heading)];
+    return out.set(this.x + right * c + ahead * s, this.ground + up, this.z - right * s + ahead * c);
+  }
+
+  // Kopien slutter å late som. Øynene blir svarte, og alt som er for mye, vokser.
+  unmask() {
+    this.bare = true;
+    for (const m of this.eyes) m.material.color.setRGB(0.05, 0.01, 0.01);
+  }
+
+  // look er punktet den ser på, om noe. hands er steder hendene skal være, som { L, R }.
+  // moving er sant når den drar seg fram på armene.
+  update(delta, eye, { look = null, hands = null, moving = false, roll = 0, nod = null } = {}) {
+    const { figure } = this;
+    this.time += delta;
+    this.pace += ((moving ? 1 : 0) - this.pace) * Math.min(1, delta * 6);
+    this.grown += ((this.bare ? 1.3 : 1) - this.grown) * Math.min(1, delta * 2.5);
+    this.height = this.pace * (0.1 + 0.05 * Math.abs(Math.sin(this.time * 7)));
+    this.tip = this.pace * (this.bare ? 0.5 : 0.25);
+    this.place();
+    figure.update(delta, eye);
+    for (const l of this.limbs) {
+      if (l.size < 1) l.size = Math.min(1, l.size + delta * 1.6);
+      l.twin.scale.setScalar(l.scale * l.size * (l.grows ? this.grown : 1));
+    }
+    this.root.updateWorldMatrix(true, true);
+
+    // Hodet snur seg rolig mot det den ser på.
+    const { Hode } = figure.bones;
+    const want = v.set(0, 0, roll);
+    if (nod) want.set(nod.x, nod.y, nod.z);
+    else if (look) {
+      Hode.getWorldPosition(w);
+      const [dx, dz] = [look.x - w.x, look.z - w.z];
+      want.x = clamp(-Math.atan2(look.y - w.y - 0.1, Math.hypot(dx, dz)), -0.5, 0.5) - this.tip;
+      want.y = clamp(wrap(Math.atan2(dx, dz) - this.heading), -1.1, 1.1);
+    }
+    this.nod.lerp(want, Math.min(1, delta * (nod ? 12 : 4)));
+    Hode.quaternion.multiply(turn.setFromEuler(lean.set(this.nod.x, this.nod.y, this.nod.z, 'YXZ')));
+
+    if (moving || this.pace > 0.3) this.crawl(delta);
+    else {
+      for (const arm of this.own) {
+        arm.foot = null;
+        const own = !arm.extra && hands?.[arm.side];
+        if (own) this.hold(arm, own, w.set(0, 1, 0));
+        else if (arm.extra) {
+          const sway = 0.04 * Math.sin(this.time * 1.3 + arm.out * 9);
+          this.hold(arm, this.spot(arm.at[0] + sway, arm.at[1] + sway, arm.at[2]), w.set(0, arm.at[1] > 0.6 ? 1 : -1, 0.3).normalize());
+        }
+      }
+    }
+    Hode.updateWorldMatrix(false, true);
+  }
+
+  hold(arm, position, direction, elbow = null) {
+    // Armen begynner i vanlig lengde hver gang, og bendArm strekker den hvis den må.
+    if (!arm.extra) arm.bones[`Overarm${arm.side}`].scale.setScalar(arm.big);
+    bendArm(arm.bones, arm.side, { position, direction, elbow }, this.heading, arm.big * (arm.extra ? arm.extra.size * this.grown : 1));
+  }
+
+  // Hendene settes i gulvet, en etter en, og kroppen dras etter. Med flere armer ser det ut som en edderkopp.
+  crawl(delta) {
+    const ahead = w.set(Math.sin(this.heading), 0, Math.cos(this.heading)).clone();
+    let busy = this.own.filter((a) => a.step < 1).length;
+    this.own.forEach((arm, i) => {
+      if (arm.at?.[1] > 0.6) { // armen fra brystet står ikke på gulvet. Den griper etter deg
+        const grab = 0.08 * Math.sin(this.time * 5);
+        this.hold(arm, this.spot(arm.out * 0.7 + grab, 1.15 + grab, 0.5), ahead);
+        return;
+      }
+      const goal = this.spot(arm.out * 1.25, 0.03, arm.ahead + STRIDE * 0.45);
+      if (!arm.foot) { arm.foot = goal.clone(); arm.step = 1; }
+      if (arm.step < 1) {
+        arm.step = Math.min(1, arm.step + delta / LIFT);
+        arm.foot.lerpVectors(arm.from, goal, smooth(arm.step, 0, 1)).setY(this.ground + 0.03 + 0.2 * Math.sin(Math.PI * arm.step));
+      } else if (arm.foot.distanceTo(goal) > STRIDE && busy < Math.ceil(this.own.length / 2) && this.last !== i) {
+        arm.from = arm.foot.clone();
+        arm.step = 0;
+        busy++;
+        this.last = i;
+        this.onStep?.(arm.foot);
+      }
+      // Armene fra ryggen har albuene høyt oppe, som beina på en edderkopp.
+      this.hold(arm, arm.foot, ahead, arm.extra ? this.spot(arm.out * 2, 1.6, -0.2).sub(this.root.position).normalize() : null);
+    });
+  }
+
+  dispose() { this.figure.dispose(); }
+}

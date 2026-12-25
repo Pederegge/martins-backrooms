@@ -1,7 +1,7 @@
 // Hvor lett spillet er. Alt som gjelder tid, liv, luft og hvor mange monstre det er, står her på ett sted.
 export const TIME = 480;       // sekunder kraftfeltet rundt lobbyen holder
 // Sekunder på klokka på de andre kartene, før tempo.js retter dem etter spilleren. I arenaen går den bare mens dere slåss, og gladiatorkampene har ingen.
-export const TIMES = { havet: 420, ruinbyen: 540, storm: 390, oya: 420, bum: 480, arena: 600, romskip: 420 };
+export const TIMES = { havet: 420, ruinbyen: 540, storm: 390, oya: 420, bum: 480, arena: 600, kopiene: 420, romskip: 420 };
 export const LEAST = 180;      // mister du et liv, har du minst så lang tid igjen
 export const HURRY = 60;       // da begynner det å haste, med alarm, rød klokke og full musikk
 export const SPARE = 35;       // sekunder som er igjen når du kommer deg ut, hvis klokka treffer. Se tempo.js
@@ -17,6 +17,10 @@ export const SEEN = 1;         // hvor fort du blir oppdaget på øya. Halvparte
 export const ROCKETS = 9;      // så mange raketter tåler blekkspruten i stormen. Kampen har tre deler, og hver del er en tredel av dem
 export const HULL = 7;         // så mange støt tåler båten
 export const PRANKS = 1;       // så mange av husene har noe som venter på deg
+
+// Kopiene av apene som slipper ut når du velger feil. health er slagene de tåler, chase farten når de jager, i meter i sekundet,
+// calm sekundene du får i fred etter et tap, og loose når de to siste bryter seg ut etter at porten har åpnet.
+export const COPIES = { health: 3, chase: 1.7, calm: 12, loose: [4, 20], stamina: 8, breath: 9 };
 
 // Hvor mange monstre som er på hvert kart. Der det ikke står noe, bestemmer kartet selv.
 export const MONSTERS = { 'martins-kart': 1, bum: 1, romskip: 2 };
