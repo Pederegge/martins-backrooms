@@ -45,48 +45,57 @@ const HANDS = 1.35; // hvor høyt hendene spiller
 const late = (hands, name, round) => hands.map(([drum, level, from, ...bars]) => [drum, level, drum.startsWith(name) ? round : from, ...bars]);
 
 // Frasene er skrevet til basslinjen og i tempoet til trinnet sitt, så hver av dem hører hjemme på ett sted i de fire taktene: [navn, sted, styrke].
-// Hver liste er én runde på fire takter, og rundene går på omgang.
+// Hver liste er én runde på fire takter, og rundene går på omgang. Har trinnet rare, trekkes rundene i tilfeldig rekkefølge uten å gjentas med det første.
+// Hver åttende runde kommer da en fra rare. Der ligger fela og celloen, for strykerne blir man fort lei av.
 export const SONGS = {
   spill: [
-    { line: LINE, rounds: [
-      [['fele1', 22, 0.53]],
+    { line: LINE, hands: [['tumba', 0.22, 0, '5.....3.........', '5.....3.....3...'], ['conga', 0.2, 1, '................', '..........4.5...']], rounds: [
       [['mandolin2', 12, 0.5], ['pust1', 48, 0.4]],
-      [['fele2', 14, 0.47]],
-      [['fele4', 6, 0.45], ['mandolin1', 44, 0.45]],
-    ] },
+      [['ro-klar1', 6, 0.42], ['mandolin1', 44, 0.45]],
+      [['ro-mandolin4', 20, 0.48]],
+      [['ro-munn', 22, 0.42]],
+      [['ro-mandolin3', 12, 0.5], ['ro-klar2', 34, 0.4]],
+    ], rare: [[['fele1', 22, 0.45]], [['fele2', 14, 0.42]], [['fele4', 6, 0.42], ['mandolin1', 44, 0.45]]] },
     { line: LINE, hands: WALK, rounds: [
-      [['uro-fele1', 22, 0.53], ['uro-tre', 0, 0.36], ['uro-mandolin1', 44, 0.5]],
+      [['uro-tre', 0, 0.42], ['uro-mandolin1', 44, 0.5]],
       [['uro-mandolin2', 12, 0.5], ['uro-varsel', 32, 0.43]],
-      [['uro-tre', 0, 0.4], ['uro-fele3', 28, 0.47]],
-    ] },
+      [['uro-tre', 0, 0.45]],
+      [['uro-mandolin1', 12, 0.5]],
+    ], rare: [[['uro-fele1', 22, 0.45], ['uro-tre', 0, 0.36]], [['uro-tre', 0, 0.4], ['uro-fele3', 28, 0.42]]] },
     { line: DANGER, hands: CREEP, rounds: [
-      [['fare-tre', 0, 0.5], ['fare-plukk', 0, 0.3], ['fare-fele3', 28, 0.5]],
-      [['fare-tre', 0, 0.5], ['fare-stryk', 0, 0.4], ['fare-varsel', 0, 0.4], ['fare-fele1', 38, 0.5]],
-    ] },
+      [['fare-tre', 0, 0.55], ['fare-plukk', 0, 0.36]],
+      [['fare-tre', 0, 0.55], ['fare-varsel', 0, 0.45]],
+      [['fare-plukk', 0, 0.42]],
+      [['fare-tre', 0, 0.5], ['fare-stryk', 0, 0.34], ['fare-varsel', 0, 0.4]],
+    ], rare: [[['fare-tre', 0, 0.5], ['fare-plukk', 0, 0.3], ['fare-fele3', 28, 0.45]], [['fare-tre', 0, 0.5], ['fare-fele1', 38, 0.45]]] },
     { line: CHASE, hands: RUN, rounds: [
-      [['jakt-stryk1', 0, 0.9], ['jakt-horn1', 0, 0.62], ['opptakt', 48, 0.4]],
-      [['jakt-stryk2', 0, 0.95], ['jakt-horn2', 0, 0.7], ['jakt-fele2', 0, 0.5], ['jakt-fele1', 54, 0.6], ['opptakt', 48, 0.5]],
+      [['jakt-stryk1', 0, 0.55], ['jakt-horn1', 0, 0.75], ['opptakt', 48, 0.4]],
+      [['jakt-horn2', 0, 0.85], ['opptakt', 48, 0.45]],
+      [['jakt-horn1', 0, 0.8], ['opptakt', 48, 0.4]],
+      [['jakt-stryk2', 0, 0.6], ['jakt-horn2', 0, 0.8], ['jakt-fele1', 54, 0.45], ['opptakt', 48, 0.5]],
     ] },
     // Åtte runder på åtte sekunder, og det kommer mer til hele veien. Rundene går ikke på omgang her. De to siste gjentas om det trengs.
     { line: CLIMB, hands: late(STORM, 'bongo', 3), climbs: true, rounds: [
-      [['klokke', 0, 0.75], ['siste-stryk1', 0, 0.9], ['siste-opptakt', 48, 0.4]],
-      [['klokke', 0, 0.6], ['siste-stryk2', 0, 0.9], ['siste-horn2', 0, 0.5], ['siste-opptakt', 48, 0.45]],
-      [['klokke', 0, 0.65], ['siste-stryk1', 0, 0.95], ['siste-horn1', 0, 0.6], ['siste-opptakt', 48, 0.45]],
-      [['klokke', 0, 0.65], ['siste-stryk2', 0, 0.95], ['siste-horn2', 0, 0.6], ['siste-fele1', 0, 0.35], ['siste-opptakt', 48, 0.5]],
-      [['klokke', 0, 0.7], ['siste-stryk1', 0, 1], ['siste-horn1', 0, 0.7], ['siste-fele1', 0, 0.45], ['siste-opptakt', 48, 0.5]],
-      [['klokke', 0, 0.7], ['siste-stryk2', 0, 1], ['siste-horn2', 0, 0.75], ['siste-fele2', 0, 0.5], ['siste-opptakt', 48, 0.55]],
-      [['klokke', 0, 0.75], ['klokke', 32, 0.5], ['siste-stryk1', 0, 1], ['siste-horn1', 0, 0.8], ['siste-fele1', 0, 0.55], ['siste-opptakt', 48, 0.55]],
-      [['klokke', 0, 0.75], ['klokke', 32, 0.55], ['siste-stryk2', 0, 1.05], ['siste-horn2', 0, 0.85], ['siste-fele2', 0, 0.65], ['siste-opptakt', 48, 0.6]],
+      [['klokke', 0, 0.75], ['siste-stryk1', 0, 0.62], ['siste-opptakt', 48, 0.4]],
+      [['klokke', 0, 0.6], ['siste-stryk2', 0, 0.62], ['siste-horn2', 0, 0.5], ['siste-opptakt', 48, 0.45]],
+      [['klokke', 0, 0.65], ['siste-stryk1', 0, 0.62], ['siste-horn1', 0, 0.6], ['siste-opptakt', 48, 0.45]],
+      [['klokke', 0, 0.65], ['siste-stryk2', 0, 0.62], ['siste-horn2', 0, 0.6], ['siste-opptakt', 48, 0.5]],
+      [['klokke', 0, 0.7], ['siste-stryk1', 0, 0.62], ['siste-horn1', 0, 0.7], ['siste-opptakt', 48, 0.5]],
+      [['klokke', 0, 0.7], ['siste-stryk2', 0, 0.62], ['siste-horn2', 0, 0.75], ['siste-fele2', 0, 0.4], ['siste-opptakt', 48, 0.55]],
+      [['klokke', 0, 0.75], ['klokke', 32, 0.5], ['siste-stryk1', 0, 0.62], ['siste-horn1', 0, 0.8], ['siste-fele1', 0, 0.4], ['siste-opptakt', 48, 0.55]],
+      [['klokke', 0, 0.75], ['klokke', 32, 0.55], ['siste-stryk2', 0, 0.62], ['siste-horn2', 0, 0.85], ['siste-fele2', 0, 0.4], ['siste-opptakt', 48, 0.6]],
     ] },
   ],
-  // Heltetemaet ligger stille på celloene her, så det er kjent når det kommer for fullt på flukten hjem.
+  // Heltetemaet kommer stille på celloene en sjelden gang, så det er kjent når det kommer for fullt på flukten hjem.
   lobby: [{ line: LOBBY, calm: true, hands: [['tumba', 0.42, 0, '6.....3...4...3.', '6.....3...4..34.'], ['conga', 0.38, 1, '....5.......5.4.', '....5..3....5...'], ['bongo-l', 0.36, 2, '...4......4.....', '...4......4..34.']], rounds: [
-      [['lobby-stryk1', 0, 0.5], ['lobby-cello1', 0, 0.62], ['plukk1', 0, 0.3]],
-      [['lobby-stryk2', 0, 0.5], ['vibra2', 0, 0.42], ['munn1', 8, 0.34]],
-      [['lobby-stryk1', 0, 0.5], ['vibra1', 0, 0.42], ['plukk2', 0, 0.36], ['fele5', 58, 0.4]],
-      [['lobby-stryk2', 0, 0.55], ['lobby-cello2', 0, 0.62], ['vibra2', 0, 0.34]],
-      [['lobby-stryk1', 0, 0.5], ['vibra1', 0, 0.42], ['munn2', 24, 0.34], ['plukk1', 0, 0.3]],
-    ] }],
+      [['lobby-plukk3', 0, 0.63]],
+      [['vibra2', 0, 0.63], ['munn1', 8, 0.54]],
+      [['lobby-vibra3', 0, 0.75]],
+      [['vibra1', 0, 0.63], ['plukk2', 0, 0.57]],
+      [['lobby-plukk4', 0, 0.6], ['lobby-munn3', 0, 0.54]],
+      [['lobby-vibra3', 0, 0.63], ['lobby-munn4', 32, 0.54]],
+      [['vibra1', 0, 0.63], ['munn2', 24, 0.54], ['plukk1', 0, 0.48]],
+    ], rare: [[['lobby-cello1', 0, 0.75], ['vibra1', 0, 0.6]], [['vibra2', 0, 0.63], ['plukk2', 0, 0.54], ['fele5', 58, 0.54]]] }],
   // Flukten har scener i stedet for trinn, og Finale i flukt.js bestemmer hvilken. like er trinnet den låner trommene fra.
   flukt: [
     { scene: 'start', like: 2, tempo: 94, loud: 0.5, hands: [['kjempe', 0.55, 0, '9...............', '9...........6.7.'], ...CREEP], line: [DANGER, up4(['a', 'a', 'd', 'a'])], rounds: [
@@ -94,24 +103,24 @@ export const SONGS = {
       [['fare-tre', 0, 0.5], ['start-horn', 0, 0.8]],
     ] },
     { scene: 'ut', like: 3, tempo: 108, loud: 0.62, hands: RUN.slice(0, 3), line: CHASE, rounds: [
-      [['jakt-stryk2', 0, 0.8], ['ut-drag', 0, 1.1]], // draget er tolv slag, og så er du ute
+      [['jakt-stryk2', 0, 0.5], ['ut-drag', 0, 1.1]], // draget er tolv slag, og så er du ute
     ] },
     { scene: 'fly', like: 3, tempo: 108, loud: 0.62, crash: true, burst: true, hands: [...RUN, ['rist', 0.26, 0, '6464646464646464']], line: FLIGHT, rounds: [
-      [['fly-bunn1', 0, 0.8], ['fly-tema1', 0, 0.95], ['opptakt', 48, 0.35]],
-      [['fly-bunn2', 0, 0.8], ['fly-tema2', 0, 1], ['fly-aper2', 0, 0.42]],
-      [['fly-bunn1', 0, 0.75], ['fly-aper1', 0, 0.6], ['opptakt', 48, 0.35]], // her er det trommene og apene som bærer
-      [['fly-bunn2', 0, 0.85], ['fly-tema2', 0, 1], ['fly-aper2', 0, 0.45]],
+      [['fly-bunn1', 0, 0.55], ['fly-tema1', 0, 0.95], ['opptakt', 48, 0.35]],
+      [['fly-bunn2', 0, 0.55], ['fly-tema2', 0, 1], ['fly-aper2', 0, 0.42]],
+      [['fly-bunn1', 0, 0.45], ['fly-aper1', 0, 0.6], ['opptakt', 48, 0.35]], // her er det trommene og apene som bærer
+      [['fly-bunn2', 0, 0.6], ['fly-tema2', 0, 1], ['fly-aper2', 0, 0.45]],
     ] },
     { scene: 'laast', like: 3, tempo: 108, loud: 0.62, hands: STORM, line: drive(['e', 'e', 'e', 'e']), rounds: [
-      [['laas-stryk2', 0, 0.85], ['laas-horn', 0, 0.9], ['opptakt', 48, 0.5]],
+      [['laas-stryk2', 0, 0.55], ['laas-horn', 0, 0.9], ['opptakt', 48, 0.5]],
     ] },
     { scene: 'hyper', like: 4, tempo: 120, loud: 0.72, crash: true, burst: true, hands: STORM, line: FLIGHT, rounds: [
-      [['hyper-bunn1', 0, 0.8], ['hyper-tema1', 0, 1], ['hyper-aper1', 0, 0.5]],
-      [['hyper-bunn2', 0, 0.8], ['hyper-tema2', 0, 1], ['hyper-aper2', 0, 0.5]],
+      [['hyper-bunn1', 0, 0.6], ['hyper-tema1', 0, 1], ['hyper-aper1', 0, 0.5]],
+      [['hyper-bunn2', 0, 0.6], ['hyper-tema2', 0, 1], ['hyper-aper2', 0, 0.5]],
     ] },
     { scene: 'jorda', like: 0, tempo: 84, loud: 0.6, crash: true, hands: [['kjempe', 0.62, 0, '8.......5.......'], ['tumba', 0.6, 0, '6..5..4.6..5..4.'], ['conga', 0.58, 0, '..4.5.4...4.5.45'], ['bongo-l', 0.52, 1, '....5..4....5.44'], ['rist', 0.2, 0, '6.4.6.4.6.4.6.4.']], line: EARTH, rounds: [
-      [['hjem-bunn1', 0, 0.95], ['hjem-tema1', 0, 1], ['hjem-aper', 0, 0.35]],
-      [['hjem-bunn2', 0, 0.95], ['hjem-tema2', 0, 1]],
+      [['hjem-bunn1', 0, 0.75], ['hjem-tema1', 0, 1], ['hjem-aper', 0, 0.35]],
+      [['hjem-bunn2', 0, 0.75], ['hjem-tema2', 0, 1]],
     ] },
   ],
 };
@@ -120,7 +129,7 @@ const offset = (step, beat, swing) => ((step % 4) + (step % 2 ? swing : 0)) * be
 
 const decoders = {};
 // 32 kHz sparer en tredjedel av minnet i brillene. Frasene til flukten og lobbyen har ingenting over 10 kHz og klarer seg med mindre.
-const rate = (name) => (/^(fly|hyper|hjem|laas|start|lobby)-/.test(name) ? 22050 : 32000);
+const rate = (name) => (/^(fly|hyper|hjem|laas|start|lobby|ro)-/.test(name) ? 22050 : 32000);
 const files = new Map(); // det som er hentet, brukes om igjen på alle kartene
 
 function fetchSound(name, type) {
@@ -137,10 +146,10 @@ function fetchSound(name, type) {
 
 export async function loadPulse(song) {
   const takes = Object.entries(TAKES).flatMap(([name, count]) => Array.from({ length: count }, (_, i) => name + (i + 1)));
-  const long = ['grunn', 'stot', ...(song === 'flukt' ? ['krasj', 'braak'] : []), ...SONGS[song].flatMap(({ rounds }) => rounds.flat().map(([name]) => name))];
+  const long = ['grunn', 'stot', ...(song === 'flukt' ? ['krasj', 'braak'] : []), ...SONGS[song].flatMap(({ rounds, rare = [] }) => [...rounds, ...rare].flat().map(([name]) => name))];
   const list = [...takes.map((name) => [name, name.startsWith('metall') ? 'mp3' : 'wav']), ...[...new Set(long)].map((name) => [name, 'mp3'])];
   // Bare hjertet i spillet og låten som skal spilles nå, blir liggende i minnet.
-  const keep = new Set([...list.map(([name]) => name), ...SONGS.spill.flatMap(({ rounds }) => rounds.flat().map(([name]) => name))]);
+  const keep = new Set([...list.map(([name]) => name), ...SONGS.spill.flatMap(({ rounds, rare = [] }) => [...rounds, ...rare].flat().map(([name]) => name))]);
   for (const name of files.keys()) if (!keep.has(name)) files.delete(name);
   // Åtte om gangen, og tre forsøk på hver, så et dårlig nett ikke tar hele musikken.
   const sounds = {};
@@ -159,7 +168,7 @@ export async function loadPulse(song) {
 export class Pulse {
   // Faren settes i target, fra 0 til 1, og i flukten settes scenen i act. rush er hvor mange sekunder som er gått av det siste minuttet på klokka, ellers null. Lobbyen er alltid rolig.
   constructor(context, buffers, output, song = 'spill') {
-    Object.assign(this, { context, buffers, song: SONGS[song], used: {}, rush: null, clock: true, scene: SONGS[song].find(({ scene }) => scene), playing: new Set(), danger: 0, target: 0, step: 0, beat: 0, next: context.currentTime + 0.15, last: context.currentTime });
+    Object.assign(this, { context, buffers, song: SONGS[song], used: {}, rush: null, clock: true, scene: SONGS[song].find(({ scene }) => scene), playing: new Set(), recent: [], danger: 0, target: 0, step: 0, beat: 0, next: context.currentTime + 0.15, last: context.currentTime });
     this.out = context.createGain();
     this.out.gain.value = LOUD[0];
     const press = context.createDynamicsCompressor(); // holder jakten samlet
@@ -297,7 +306,7 @@ export class Pulse {
     const { step } = this;
     const beat = 60 / this.tempo;
     const n = this.beat++;
-    const { line, rounds, climbs, hands = [] } = this.scene ?? this.song[Math.min(step, this.song.length - 1)];
+    const { line, rounds, climbs, hands = [], rare } = this.scene ?? this.song[Math.min(step, this.song.length - 1)];
     let round = Math.floor(n / 16);
     this.hands(hands, at, beat, n, step >= HUNT || this.scene?.scene === 'jorda' ? 0 : SWING);
     round = climbs && round >= rounds.length ? rounds.length - 2 + round % 2 : round % rounds.length;
@@ -314,11 +323,22 @@ export class Pulse {
       if (Math.floor(place / 4) !== n % 16 || (step === 0 && force < 1 && !calm)) continue;
       this.play(`bass-${tone}`, at + offset(place, beat, swing), bass * force, this.out, length * beat / 4);
     }
-    for (const [name, place, level] of rounds[round]) {
+    if (rare && (n % 16 === 0 || !this.drawn)) this.drawn = this.draw(rounds, rare);
+    for (const [name, place, level] of rare ? this.drawn : rounds[round]) {
       if (Math.floor(place / 4) === n % 16) this.phrase(name, at + offset(place, beat, swing), level);
     }
     // Strøket metall, som et rop fra langt nede i en gang.
     if (step >= 2 && !this.scene?.crash && n % 8 === 6 && Math.random() < 0.8) this.play('metall', at + beat * Math.random(), step >= HUNT ? 0.34 : 0.3);
+  }
+
+  // Neste rolige runde: en av dem som ikke har vært spilt på en stund.
+  draw(rounds, rare) {
+    this.count = (this.count ?? 0) + 1;
+    const list = this.count % 8 === 0 ? rare : rounds;
+    const fresh = list.filter((round) => !this.recent.includes(round));
+    const picked = fresh[Math.floor(Math.random() * fresh.length)];
+    this.recent = [picked, ...this.recent].slice(0, 3);
+    return picked;
   }
 
   // Perkusjonen spilles slag for slag, så den aldri går i sløyfe.
