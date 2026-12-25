@@ -315,7 +315,10 @@ export class Game {
   // --- VR ---
 
   static async canVR() {
-    return Boolean(await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false));
+    if (!navigator.xr) return false;
+    // Svarer ikke brillene, går vi ut fra at Quest-nettleseren har VR. Ellers blir siden stående og vente.
+    const silent = new Promise((done) => setTimeout(done, 5000, /OculusBrowser|Quest/.test(navigator.userAgent)));
+    return Boolean(await Promise.race([navigator.xr.isSessionSupported('immersive-vr').catch(() => false), silent]));
   }
 
   // Må kalles rett fra et knappetrykk, ellers sier nettleseren nei.
