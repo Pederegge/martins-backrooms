@@ -1,7 +1,7 @@
 // Hvor lett spillet er. Alt som gjelder tid, liv, luft og hvor mange monstre det er, står her på ett sted.
 export const TIME = 480;       // sekunder kraftfeltet rundt lobbyen holder
 // Sekunder på klokka på de andre kartene, før tempo.js retter dem etter spilleren. I arenaen går den bare mens dere slåss, og gladiatorkampene har ingen.
-export const TIMES = { havet: 420, ruinbyen: 540, storm: 240, oya: 420, bum: 480, arena: 600, romskip: 420 };
+export const TIMES = { havet: 420, ruinbyen: 540, storm: 390, oya: 420, bum: 480, arena: 600, romskip: 420 };
 export const LEAST = 180;      // mister du et liv, har du minst så lang tid igjen
 export const HURRY = 60;       // da begynner det å haste, med alarm, rød klokke og full musikk
 export const SPARE = 35;       // sekunder som er igjen når du kommer deg ut, hvis klokka treffer. Se tempo.js
@@ -14,7 +14,7 @@ export const GLANCE = 1;       // hvor fort titanen oppdager deg. Halvparten er 
 export const RUNES = 3;        // så mange runesteiner mangler porten på øya
 export const GUARDS = 4;       // så mange vakter går patrulje på øya
 export const SEEN = 1;         // hvor fort du blir oppdaget på øya. Halvparten er dobbelt så snilt
-export const ROCKETS = 4;      // så mange raketter tåler blekkspruten i stormen
+export const ROCKETS = 9;      // så mange raketter tåler blekkspruten i stormen. Kampen har tre deler, og hver del er en tredel av dem
 export const HULL = 7;         // så mange støt tåler båten
 export const PRANKS = 1;       // så mange av husene har noe som venter på deg
 
