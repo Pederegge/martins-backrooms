@@ -189,8 +189,6 @@ def stubs_colour(p, n, open_):
     cloth = f.mix(cloth, vec(0.17, 0.145, 0.115), 0.82 * edge)
     rim = smooth(0.0, 0.35, cross) * smooth(1.0, 0.65, cross)
     cloth = f.mix(cloth, vec(0.17, 0.145, 0.115), 0.6 * rim)
-    stain = smooth(0.90, 1.25, t + 0.75 * (noise(p, 17, 3) - 0.5)) * ~hanging
-    cloth = f.mix(cloth, f.mix(vec(0.20, 0.045, 0.030), vec(0.34, 0.13, 0.08), noise(p, 50, 2)), 0.50 * stain)
     c = f.mix(fur(p, *BLUE), cloth, on)
     return c * (open_ ** 0.7 * (0.82 + 0.18 * n[:, 2]))[:, None]
 
