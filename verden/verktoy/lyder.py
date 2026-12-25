@@ -1212,7 +1212,35 @@ def servo():
     save('servo', room(out, 1.8, .35, 5000), False, .6)
 
 
-STEMNING = (atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_arena, atmos_lobby, atmos_natt, straalejakt, laser, skann, holo, varsel, servo, sirene, ping, loft, avgang, pesing, plaskstor, fallvind, hval, port, horn, verktoy, tungeskritt, skriklangt, kjetting)
+def klikker():
+    """Språket til romvesenet: tørre klikk dypt i halsen, tett inntil øret."""
+    out = np.zeros(int(3.4 * RATE))
+    at = .05
+    for i in range(34):
+        k = times(.05)
+        f = rng.uniform(320, 900) * (1.5 if i % 9 == 0 else 1)
+        add(out, at, rng.uniform(.4, 1) * (np.sin(2 * np.pi * f * k * (1 - 3 * k)) + .5 * norm(band(noise(len(k)), 900, 5000))) * np.exp(-k * 130))
+        at += rng.uniform(.03, .07) if i % 9 else rng.uniform(.22, .5)
+        if at > 3.1:
+            break
+    s = times(3.4)
+    out += .22 * norm(band(noise(len(s)), 90, 420)) * np.sin(np.pi * s / 3.4) * (.5 + .5 * np.sin(2 * np.pi * 23 * s))
+    save('klikker', room(out, 1.1, .2, 6000), False, .6)
+
+
+def spenn(seconds=5.0):
+    """Noe som trekkes stramt: skjeve strykere som stiger, og så er det brått stille."""
+    s = times(seconds + .4)
+    u = np.clip(s / seconds, 0, 1)
+    out = np.zeros(len(s))
+    for i, f in enumerate((92, 97.5, 138, 146.5, 277, 291, 415)):
+        p = 2 * np.pi * np.cumsum(f * 2 ** (.75 * u ** 1.6) * (1 + .004 * np.sin(2 * np.pi * (4.5 + i * .3) * s))) / RATE
+        out += sum(np.sin(p * h) / h for h in range(1, 7)) / (1 + .25 * i)
+    out = norm(out) * (.05 + .95 * u ** 2) * (s < seconds) * (.85 + .15 * np.sin(2 * np.pi * np.cumsum(5 + 9 * u) / RATE))
+    save('spenn', .75 * out + .25 * room(out, .5, .5, 4000) * (s < seconds), False, .55)
+
+
+STEMNING = (atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_arena, atmos_lobby, atmos_natt, straalejakt, laser, skann, holo, varsel, servo, klikker, spenn, sirene, ping, loft, avgang, pesing, plaskstor, fallvind, hval, port, horn, verktoy, tungeskritt, skriklangt, kjetting)
 
 ALL = (jungel, sag, morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
        torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler, hjerte) + STEMNING

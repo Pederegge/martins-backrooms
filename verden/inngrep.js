@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { GLOWING, shader } from './kosmos.js';
-import { Experiment, WORK, loadExperiment } from './forsok.js';
+import { Experiment, VISIT, WORK, loadExperiment } from './forsok.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { aim } from '../monstre/kropp.js';
 
@@ -12,7 +12,7 @@ import { aim } from '../monstre/kropp.js';
 const [LAMP, ENTER] = [2.6, 5];
 const CUT = ENTER + WORK;
 const [QUIET, BACK] = [CUT + 5, CUT + 7.4];
-export const LENGTH = BACK + 7;
+export const LENGTH = BACK + VISIT + 4;
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 
@@ -273,12 +273,14 @@ export class Operation {
     this.once('knapp', LAMP);
     this.once('stot', LAMP);
     this.once('port', ENTER);
-    this.once('sjimp-rop', ENTER + 2.4);     // du ser hva som kommer
-    this.once('sjimp-klynk', ENTER + 6);     // lyset går over deg
-    this.once('sjimp-rop', ENTER + 12.2);    // beina er borte på hologrammet, og du skjønner planen
-    this.once('sjimp-klynk2', ENTER + 13.8); // det holder leggen din
-    this.once('sjimp-skrik', ENTER + 18.4);  // laseren går
-    this.once('sjimp-klynk', ENTER + 22.4);  // ansiktet er helt inntil
+    this.once('sjimp-klynk', ENTER + 3.4);   // fingre over kanten
+    this.once('sjimp-rop', ENTER + 8);       // lampa tennes, og der står det
+    this.once('sjimp-klynk', ENTER + 12);    // lyset går over deg
+    this.once('sjimp-rop', ENTER + 18);      // beina er borte på hologrammet, og du skjønner planen
+    this.once('sjimp-klynk2', ENTER + 19.6); // det holder leggen din
+    this.once('sjimp-skrik', ENTER + 27.8);  // laseren går
+    this.once('sjimp-klynk2', ENTER + 30.6); // den stoppet, og ansiktet kommer nærmere
+    this.once('sjimp-rop', ENTER + 33.7);    // den starter igjen
     if (this.time > ENTER && !this.gone) {
       if (!this.surgeon) {
         this.surgeon = new Experiment(this.root, this.game, { ...this.uniforms, ...this.metal }, { onCut: () => this.black() });
@@ -305,13 +307,14 @@ export class Operation {
     this.pulse(delta, t);
     this.struggle(delta, t);
     const after = t >= CUT;
-    uLamp.value = after ? 0.7 * smooth(t, BACK, BACK + 1.6) : smooth(t, LAMP, LAMP + 0.25) * (1 - 0.35 * (this.surgeon?.motor ?? 0) * (0.8 + 0.2 * Math.sin(t * 8))); // laseren tar strøm fra lampa
-    uBack.value = after ? 0.5 * smooth(t, BACK, BACK + 2) : smooth(t, 0.4, 2.4);
+    uLamp.value = after ? 0.7 * smooth(t, BACK, BACK + 1.6) * (t > LENGTH - 1.1 ? 0.15 : 1) : smooth(t, LAMP, LAMP + 0.25) * (this.surgeon?.power ?? 1) * (1 - 0.35 * (this.surgeon?.motor ?? 0) * (0.8 + 0.2 * Math.sin(t * 8))); // laseren tar strøm fra lampa
+    uBack.value = after ? 0.4 * smooth(t, BACK, BACK + 2) : 0.7 * smooth(t, 0.4, 2.4);
     const g = this.glass.material.uniforms;
-    g.uOn.value = 0.34 * uBack.value; // det meste av rommet er mørkt
+    g.uOn.value = 0.2 * uBack.value; // det meste av rommet er mørkt
     g.uNear.value = after ? 0 : smooth(t, 1.5, CUT - 6);
-    g.uEyes.value = smooth(t, BACK + 2.6, BACK + 4) * (1 - smooth(t, LENGTH - 1.2, LENGTH - 0.3));
+    g.uEyes.value = smooth(t, BACK + 2.6, BACK + 4) * (1 - smooth(t, BACK + VISIT - 0.8, BACK + VISIT));
     if (after) this.surgeon?.after(delta, t < BACK ? 0 : 0.9 * smooth(t, BACK + 0.6, BACK + 2));
+    if (after) this.surgeon?.visit(delta, t - BACK);
     this.straps.visible = !after;
     this.open.visible = after;
     // Tærne spreller når du skjønner hva som skjer.
@@ -368,7 +371,7 @@ export class Operation {
   motor(strength) {
     if (strength < 0.02) { this.engine?.set({ level: 0 }); return; }
     this.engine ??= this.game.sound.hold('laser', this.root.localToWorld(new THREE.Vector3(0.35, -0.4, -1)).toArray(), { reach: 3 });
-    this.engine.set({ level: 0.8 * strength, rate: 0.92 + 0.16 * smooth(this.time, ENTER + 17, CUT) });
+    this.engine.set({ level: 0.8 * strength, rate: 0.92 + 0.16 * smooth(this.time, ENTER + 24, CUT) });
   }
 
   stop() {
