@@ -341,8 +341,8 @@ export class Monster {
     else this.slip.multiplyScalar(Math.exp(-13 * delta));
     this.show();
     this.draw(eye, look);
-    if (hunter.stun > 0 && this.frozen) { this.figure.update(0, eye); return false; } // tiden står stille
-    if (this.stall > 0) { this.figure.update(0, eye); return false; } // akkurat idet du treffer
+    if (hunter.stun > 0 && this.frozen) { this.figure.update(0, eye); this.bear(0); return false; } // tiden står stille
+    if (this.stall > 0) { this.figure.update(0, eye); this.bear(0); return false; } // akkurat idet du treffer
     if (hunter.stun > 0) figure.play('Stå', { speed: 0.3 });
     else if (this.attack) figure.play(this.attack.clip, { once: !['Løp', 'Stå'].includes(this.attack.clip), fade: 0.12, speed: this.attack.done ? 1 : this.attack.pace });
     else if (hunter.swimming) {
@@ -368,11 +368,16 @@ export class Monster {
     for (const m of this.figure.meshes) m.visible = seen;
   }
 
+  // Skjoldet følger med.
+  bear(delta) {
+    this.guard?.update(delta, { root: this.root, bones: this.figure.bones, open: Boolean(this.attack?.locked), shown: this.shield > 0 && this.tip === null && Boolean(this.figure.meshes[0]?.visible) });
+  }
+
   // Bevegelsen, og rykkene i hodet som gjør at det aldri er helt til å stole på.
   pose(delta, eye) {
     const { Hode } = this.figure.bones;
     this.figure.update(delta, eye);
-    this.guard?.update(delta, { root: this.root, arm: this.figure.bones.UnderarmL, head: this.figure.bones.Munn ?? this.figure.bones.Hode, open: Boolean(this.attack?.locked), shown: this.shield > 0 && this.tip === null && Boolean(this.figure.meshes[0]?.visible) });
+    this.bear(delta);
     if (!Hode) return;
     this.saw(delta);
     if (this.kind.head) Hode.scale.setScalar(this.kind.head);

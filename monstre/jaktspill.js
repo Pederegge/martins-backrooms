@@ -762,6 +762,7 @@ export class HuntGame extends Game {
   }
 
   fell(m, way = null) {
+    if (m.shield > 0) { m.shield = 0; this.clang(m, true); }
     if (way) this.behead(m, way);
     m.topple(way ?? v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).normalize());
     m.voice.once('hyl3', 0.5);

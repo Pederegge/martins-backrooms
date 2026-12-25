@@ -8,6 +8,20 @@ const PLANKS = 5;
 const ORDER = [0, 4, 1, 3, 2]; // plankene ryker utenfra og innover
 const COVER = 1.15;   // så langt til siden for vakten dekker det, i radianer
 
+const [from, to, way, turn, own] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Quaternion()];
+
+// Dreier et ledd så det neste peker mot target. much er hvor mye av veien.
+function aim(bone, next, target, much) {
+  bone.getWorldPosition(from);
+  next.getWorldPosition(way).sub(from).normalize();
+  to.copy(target).sub(from).normalize();
+  turn.setFromUnitVectors(way, to);
+  bone.parent.getWorldQuaternion(own);
+  // Dreiningen er i verden, og må gjøres om til leddets eget rom.
+  turn.premultiply(own.clone().invert()).multiply(own);
+  bone.quaternion.slerp(turn.multiply(bone.quaternion), much);
+}
+
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 let parts = null;
@@ -44,6 +58,7 @@ export class Shield {
     this.kick = 0;   // støtet når du treffer det
     this.arm = new THREE.Vector3();
     this.face = new THREE.Vector3();
+    this.grip = new THREE.Vector3();
   }
 
   // left er hvor mange slag det tåler ennå, av whole.
@@ -57,8 +72,10 @@ export class Shield {
     return this.aside < 0.5 && Math.abs(wrap(Math.atan2(x - hunter.x, z - hunter.z) - hunter.turn)) < COVER;
   }
 
-  update(delta, { root, arm, head, open, shown }) {
+  update(delta, { root, bones, open, shown }) {
     const { group } = this;
+    const { OverarmL: upper, UnderarmL: arm, HåndL: hand } = bones;
+    const head = bones.Munn ?? bones.Hode;
     group.visible = shown;
     if (!shown) return;
     this.aside += ((open ? 1 : 0) - this.aside) * (1 - Math.exp(-(open ? 14 : 5) * delta));
@@ -68,11 +85,15 @@ export class Shield {
     root.worldToLocal(head.getWorldPosition(this.face));
     const a = this.aside;
     group.position.set(
-      THREE.MathUtils.lerp(this.arm.x * 0.3 + this.face.x * 0.5, this.arm.x + 0.12, a),
+      THREE.MathUtils.lerp(this.face.x + 0.06, this.arm.x + 0.12, a),
       THREE.MathUtils.lerp(Math.max(0.5, this.face.y - 0.42), this.arm.y, a),
-      THREE.MathUtils.lerp(Math.max(this.arm.z, this.face.z) + 0.24, this.arm.z + 0.05, a) - 0.14 * this.kick,
+      THREE.MathUtils.lerp(this.face.z + 0.26, this.arm.z + 0.05, a) - 0.14 * this.kick,
     );
     group.rotation.set(-0.12 - 0.35 * this.kick, 0.12 + 1.15 * a, 0.06 + 0.2 * this.kick);
+    // Underarmen ligger på tvers bak plankene, som i en reim.
+    if (!delta) return;
+    aim(upper, arm, group.localToWorld(this.grip.set(0.4, -0.12, -0.3)), 0.95 * (1 - a));
+    aim(arm, hand, group.localToWorld(this.grip.set(-0.35, 0.02, -0.14)), 0.95 * (1 - a));
   }
 
   dispose() { this.wood.dispose(); this.metal.dispose(); }
