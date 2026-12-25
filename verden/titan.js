@@ -10,14 +10,14 @@ export const TITAN = {
   tall: 26,
   sole: [1.35, 2.3],   // halve bredden og lengden på fotsålen
   stride: 8.5,         // det lengste steget
-  walk: [1.35, 0.95],   // så lenge varer et steg når den leter, og når den jager
+  walk: [1.2, 0.8],     // så lenge varer et steg når den leter, og når den jager
   follow: 0.6,         // skyggen følger deg så lenge
-  locked: 2.3,         // og så lenge står den stille før foten kommer
+  locked: 1.6,         // og så lenge står den stille før foten kommer
   slam: 0.3,           // den siste delen av det, når foten faller
-  rest: [1.6, 1.1],    // pusten mellom hvert tramp, til å begynne med og når strømmen er på
+  rest: [1.2, 0.8],    // pusten mellom hvert tramp, til å begynne med og når strømmen er på
   reach: 14,           // så nær må den være for å trampe
   gaze: 6.5,           // så bredt er lyset fra øynene på bakken, i radius
-  sweep: [9, 26],      // så fort flytter blikket seg når den leter, og når den jager
+  sweep: [12, 34],     // så fort flytter blikket seg når den leter, og når den jager
   close: 8,            // er du så nær, merker den deg uten å se rett på deg
   lost: 3,             // så lenge må du være i dekning før den mister deg
   search: 11,          // og så lenge leter den rundt der den så deg sist
@@ -26,6 +26,10 @@ export const TITAN = {
   peeks: 1.9,          // og så lenge ser den etter der
   // Fra den bøyer seg: ansiktet er nede, hånden kommer, og den når fram.
   down: 1.6, hand: 5.6, grab: 7,
+  // Er du oppe på et hus, slår den etter deg: hånden er løftet, slår til, og er tilbake. near er hvor langt unna den kan stå.
+  // roofs er av til Peder har sett det og sagt ja. Så lenge er du trygg på takene.
+  roofs: false,
+  swat: { up: 1.9, hit: 2.2, back: 3.6, near: 15, wide: 2.1 },
   slip: 2.4,           // så langt må du flytte deg for å komme unna hånden
 };
 
@@ -157,6 +161,7 @@ export class Titan {
     this.feet = { L: foot(1), R: foot(-1) };
     this.facing = heading;
     this.bow = null;      // når den er på vei for å kikke inn til deg
+    this.blow = null;     // når den slår etter deg på et tak
     this.still = 0;       // sekunder du har sittet på samme sted under tak
     this.nest = null;     // og stedet
     this.curious = 6;     // sekunder til den kikker under et tak på måfå
@@ -200,7 +205,9 @@ export class Titan {
   clear(head) {
     if (this.bane.covered(head.x, head.z)) return false;
     const from = this.figure.head;
+    const up = TITAN.roofs && this.bane.perched(head.x, head.z);
     return !this.houses.some(({ x0, z0, x1, z1, high }) => {
+      if (up && head.x > x0 - 1 && head.x < x1 + 1 && head.z > z0 - 1 && head.z < z1 + 1) return false; // du er oppå det
       // Den delen av siktlinjen som går gjennom huset, sett ovenfra. Den er lavest nærmest deg.
       let [a, b] = [0, 1];
       for (const [p, q, lo, hi] of [[from.x, head.x, x0, x1], [from.z, head.z, z0, z1]]) {
@@ -228,6 +235,7 @@ export class Titan {
     const target = this.bow ? this.bow.pose : this.state === 'jager' ? this.last : this.spot;
     this.hunch(delta, head, blind || calm || Boolean(game.trip || game.scare));
     if (this.bow?.time >= 0) this.peer(delta, head);
+    else if (this.blow) this.swat(delta, head);
     else if (this.swing) this.move(delta);
     else {
       this.wait -= delta;
@@ -236,8 +244,12 @@ export class Titan {
     // Kroppen snur seg sakte dit den går, og hodet ser dit lyset er.
     const want = this.bow?.time >= 0 ? this.bow.pose.heading : this.facing;
     this.heading += Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)) * Math.min(1, delta * (this.state === 'jager' ? 1.4 : 0.9));
-    const { bow } = this;
-    this.figure.update(delta, { feet: this.feet, heading: this.heading, look: this.spot, roar: this.roar, peek: bow?.much ? { at: bow.at, much: bow.much } : null, reach: bow?.reach ? { side: 'R', at: bow.at, much: bow.reach, hold: 0 } : null });
+    const { bow, blow } = this;
+    this.figure.update(delta, {
+      feet: this.feet, heading: this.heading, look: this.spot, roar: this.roar,
+      peek: bow?.much ? { at: bow.at, much: bow.much } : blow?.lean ? { at: blow.at, much: blow.lean } : null,
+      reach: bow?.reach ? { side: 'R', at: bow.at, much: bow.reach, hold: 0 } : blow ? { side: blow.side, at: blow.hand, much: blow.much, hold: 0.8 } : null,
+    });
     this.shine(delta);
   }
 
@@ -315,6 +327,32 @@ export class Titan {
     if (bow.time >= grab) { bow.up = 0; this.onPeek('tatt', bow); }
   }
 
+  // Den slår ned på taket der du står. Merket ligger stille det siste sekundet, så du rekker å komme deg unna eller inn under noe.
+  swat(delta, head) {
+    const { blow: w, bane, shadow } = this;
+    const { up, hit, back, wide } = TITAN.swat;
+    const was = w.time;
+    w.time += delta;
+    if (w.time < up - 1.2) { w.at.set(head.x, Math.max(0, head.y - 0.7), head.z); this.facing = Math.atan2(head.x - this.at.x, head.z - this.at.z); }
+    const fall = THREE.MathUtils.clamp((w.time - up) / (hit - up), 0, 1) ** 2;
+    const home = smooth(w.time, hit + 0.4, back);
+    w.much = smooth(w.time, 0, up * 0.7) * (1 - home);
+    // Er taket lavt, bøyer den seg ned mot det.
+    w.lean = 0.75 * smooth(14 - w.at.y, 2, 9) * smooth(w.time, 0.2, up) * (1 - home);
+    w.hand.copy(w.at).y += 9 * (1 - fall);
+    shadow.mesh.visible = w.time < hit;
+    shadow.lay(w.at, 0, { topAt: () => w.at.y }, [wide, wide]);
+    const { uMuch, uClose } = shadow.mesh.material.uniforms;
+    uMuch.value = smooth(w.time, 0, 0.35);
+    uClose.value = smooth(w.time, 0.4, hit);
+    if (was < hit && w.time >= hit) {
+      this.onStep(w.at, true, Math.hypot(head.x - w.at.x, head.z - w.at.z) < wide && Math.abs(head.y - 0.7 - w.at.y) < 1.6 && !bane.covered(head.x, head.z));
+    }
+    if (w.time < back) return;
+    this.blow = null;
+    this.wait = mix(...TITAN.rest, this.fierce);
+  }
+
   // Blikket: det sveiper over bakken, og er du i lyset uten dekning, oppdager den deg.
   watch(delta, head, off, calm) {
     const open = !off && this.clear(head);
@@ -334,7 +372,8 @@ export class Titan {
     way.set(this.aim.x - spot.x, 0, this.aim.z - spot.z).multiplyScalar(far > 0.01 ? fast / far : 0);
     this.drift.lerp(way, 1 - Math.exp(-delta * (hunting ? 7 : 3)));
     spot.addScaledVector(this.drift, delta);
-    spot.y = mix(spot.y, this.bane.topAt(spot.x, spot.z), 1 - Math.exp(-delta * 4));
+    const roof = TITAN.roofs && open && this.bane.perched(head.x, head.z) && flat(spot, head) < TITAN.gaze;
+    spot.y = mix(spot.y, roof ? head.y - 0.7 : this.bane.topAt(spot.x, spot.z), 1 - Math.exp(-delta * 4));
     if (this.bow?.time >= 0) { this.seen = !this.bow.check && this.bow.time > TITAN.down; this.away = 0; return; }
     if (!hunting) {
       const seen = open && (flat(spot, head) < TITAN.gaze * 0.9 || flat(this.at, head) < TITAN.close);
@@ -365,6 +404,8 @@ export class Titan {
     const { area } = this;
     const near = this.warm > 0 && this.last ? this.last : head;
     const [least, most] = this.warm > 0 ? [5, 13] : calm ? [30, 45] : [6, 24];
+    // Er du oppe på et hus uten noe over deg, synes du godt.
+    if (TITAN.roofs && !calm && this.bane.perched(head.x, head.z) && this.clear(head) && Math.random() < 0.4) return { x: head.x + (Math.random() - 0.5) * 8, z: head.z + (Math.random() - 0.5) * 8 };
     let at = null;
     for (let i = 0; i < 20; i++) {
       const [a, r] = [Math.random() * 6.28, mix(least, most, Math.random())];
@@ -414,7 +455,14 @@ export class Titan {
       this.bow.time = 0;
       return;
     }
-    if (hunting && !game.trip && !game.scare && this.stomp(target)) return;
+    if (hunting && !game.trip && !game.scare && TITAN.roofs && bane.perched(head.x, head.z)) {
+      if (this.away === 0 && flat(at, head) < TITAN.swat.near) {
+        const side = Math.sin(this.heading - Math.atan2(head.x - at.x, head.z - at.z)) > 0 ? 'R' : 'L';
+        this.blow = { side, time: 0, at: head.clone(), hand: head.clone(), much: 0, lean: 0 };
+        game.sound?.from('titanloft', [head.x, head.y + 6, head.z], { level: 1.4, reach: 8 });
+        return;
+      }
+    } else if (hunting && !game.trip && !game.scare && this.stomp(target)) return;
     const goal = this.bow ? target : roads.nearest(target.x, target.z, hunting ? 5.5 : 9);
     const path = roads.path(at, goal);
     const far = path ? path.reduce((sum, p, i) => sum + (i ? flat(p, path[i - 1]) : flat(p, at)), 0) : 0;
