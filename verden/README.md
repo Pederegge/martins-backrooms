@@ -1,6 +1,6 @@
 # Rombyggeren og verdenen
 
-**Midlertidig (25.12.2026):** `trygg/` er en kopi av utgaven fra 24.12 kl. 23.31 (PR 40). `index.html` har en lenke dit hvis oppstarten stopper. Rett koden i `verden/` og `monstre/`, ikke i `trygg/`. Når spillet er bekreftet å åpne i Martins briller, slettes `trygg/`, `ny.html` og lenken `#older`.
+**Midlertidig (25.12.2026):** `trygg/` er en kopi av utgaven fra 24.12 kl. 23.31 (PR 40). `index.html` har en lenke dit. Rett koden i `verden/` og `monstre/`, ikke i `trygg/`. Når spillet er bekreftet å åpne i Martins briller, slettes `trygg/`, `ny.html` og lenken `#older`.
 
 - `bygger/` er siden på Macen, der Martin tegner rommene ovenfra.
 - `verden/` gjør tegningen om til 3D. Åpne den i brillene for å spille.
