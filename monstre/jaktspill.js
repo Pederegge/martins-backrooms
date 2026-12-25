@@ -1110,7 +1110,7 @@ export class HuntGame extends Game {
     this.stuck = true;
     this.arms.letGo();
     monster.settle?.();
-    if (monster.shadow) monster.shadow.visible = false;
+    if (monster.shadow) monster.shadow.mesh.visible = false;
     for (const m of monster.figure.meshes) m.visible = true;
     // Under angrepet tegnes monsteret foran veggene, så det aldri forsvinner inn i en vegg du står inntil.
     monster.sunk = 0;

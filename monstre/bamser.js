@@ -5,6 +5,7 @@ import { CELL } from '../verden/bane.js';
 import { Drops } from '../verden/vann.js';
 import { Figure } from './figur.js';
 import { Voice } from './stemme.js';
+import { GroundShadow } from './bakkeskygge.js';
 
 const COLOURS = [[1.0, 0.13, 0.38], [1.0, 0.72, 0.03], [0.02, 0.70, 0.72], [0.38, 0.12, 1.0], [0.22, 0.85, 0.08]];
 const SIZES = [1, 0.85, 1.12, 0.92, 1.05];
@@ -34,7 +35,7 @@ export class Bears {
       for (const mesh of figure.meshes) if (mesh.material.map) mesh.material.color.setRGB(...colour, THREE.LinearSRGBColorSpace).multiplyScalar(1.7);
       figure.uniforms.uTorch.value = 0.25;
       this.group.add(figure.root);
-      return { figure, size: SIZES[i], x: 0, z: 0, turn: 0, state: 'borte', clock: 0, sunk: 1, colour };
+      return { figure, shadow: new GroundShadow(this.group), size: SIZES[i], x: 0, z: 0, turn: 0, state: 'borte', clock: 0, sunk: 1, colour };
     });
     scene.add(this.group);
     this.stars = COLOURS.map((c) => new Drops(scene, 26, c, { lit: { value: 1 }, size: 0.03 }));
@@ -47,7 +48,7 @@ export class Bears {
   reset() {
     this.wait = FIRST;
     this.hugging = null;
-    for (const b of this.bears) { b.state = 'borte'; b.sunk = 1; b.figure.root.visible = false; }
+    for (const b of this.bears) { b.state = 'borte'; b.sunk = 1; b.figure.root.visible = b.shadow.mesh.visible = false; }
     for (const s of this.stars) s.clear();
   }
 
@@ -201,6 +202,7 @@ export class Bears {
     const { root } = figure;
     const away = Math.hypot(bear.x - head.x, bear.z - head.z);
     root.visible = away < 26 && bear.sunk < 1;
+    bear.shadow.lay(bear.x, 0, bear.z, root.visible ? 0.75 * bear.size * (1 - bear.sunk) : 0, figure, (a, b) => this.bane.groundAt(a, b));
     root.position.set(bear.x, this.bane.groundAt(bear.x, bear.z) - bear.sunk * DEEP * bear.size, bear.z);
     root.rotation.set(0, bear.turn, 0);
     root.scale.setScalar(bear.size);

@@ -4,6 +4,7 @@ import { Figure } from './figur.js';
 import { CHOICES, Hunter } from './jeger.js';
 import { Shield } from './skjold.js';
 import { Voice } from './stemme.js';
+import { GroundShadow } from './bakkeskygge.js';
 
 // Slagene av monstre. De er bygget av samme figur, men er ulike å møte.
 // Hvert slag har sin egen figur fra Blender, med samme skjelett og bevegelser.
@@ -41,15 +42,6 @@ const FAR = 30; // lenger unna enn dette ser du det ikke
 const turn = new THREE.Quaternion();
 const axis = new THREE.Vector3();
 const face = new THREE.Quaternion();
-const [UP, slope] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3()];
-
-// Skyggen rett under det, så det ser ut til å stå på gulvet.
-const shade = new THREE.ShaderMaterial({
-  uniforms: { uDark: { value: 0.62 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-  vertexShader: 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform float uDark; varying vec2 vAt; void main() { float r = length(vAt); gl_FragColor = vec4(0.0, 0.0, 0.0, uDark * (1.0 - r) * (1.0 - r) * step(r, 1.0)); }',
-});
-const patch = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 
 export class Monster {
   // files er figurene det kan bli til, ett slag i hver.
@@ -66,13 +58,9 @@ export class Monster {
     this.voice = new Voice(context, bane, sound);
     this.slip = new THREE.Vector3(); // hvor langt figuren henger etter når den blir slått bakover
     this.stall = 0;
-    this.wide = new THREE.Vector3(); // hvor stor skyggen er
     this.tip = null; // sekunder siden det begynte å velte
     this.tipWay = new THREE.Vector3(0, 0, 1);
-    this.shadow = new THREE.Mesh(patch, shade);
-    this.shadow.frustumCulled = false;
-    this.shadow.updateMatrixWorld = () => {}; // den ligger flatt på bakken, uansett hva figuren gjør
-    this.root.add(this.shadow);
+    this.shadow = new GroundShadow(this.root);
     this.become(kind);
     this.foot = 0;
     this.sunk = 0; // 1 er nede i bakken, 0 er oppe
@@ -277,14 +265,9 @@ export class Monster {
     const { x, z } = this.root.position;
     const { bane } = hunter;
     const much = hunter.swimming || !this.figure.meshes[0]?.visible ? 0 : 1 - Math.min(1, this.sunk * 1.6);
-    shadow.visible = much > 0.05;
-    if (!shadow.visible) return;
-    const wide = 0.62 * this.kind.size * (0.6 + 0.4 * much) * (this.tip === null ? 1 : 1.35);
+    const wide = much > 0.05 ? 0.88 * this.kind.size * (0.6 + 0.4 * much) * (this.tip === null ? 1 : 1.35) : 0;
     const at = bane.groundAt?.(x, z) ?? 0;
-    if (bane.hills?.length) slope.set(at - bane.groundAt(x + 0.3, z), 0.3, at - bane.groundAt(x, z + 0.3)).normalize();
-    else slope.copy(UP);
-    face.setFromUnitVectors(UP, slope);
-    shadow.matrixWorld.compose(axis.set(x, Math.min(at, hunter.y + 0.02) + 0.015, z), face, this.wide.setScalar(wide));
+    shadow.lay(x, Math.min(at, hunter.y + 0.02), z, wide, this.figure, bane.hills?.length ? (a, b) => bane.groundAt(a, b) : null);
   }
 
   // Om dagen ligger det nede i bakken. Når det blir natt, graver det seg opp. Svarer ja når det er oppe.

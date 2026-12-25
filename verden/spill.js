@@ -1,5 +1,6 @@
 // Lar deg gå rundt i en bane, både på skjermen og i VR.
 import * as THREE from 'three';
+import { shared } from './flater.js';
 import { CELL, LAMP_COLOURS, LOBBY, POOL, loadMap } from './bane.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
@@ -229,6 +230,7 @@ export class Game {
     this.bane = bane;
     this.sharp.reset();
     this.world = world;
+    for (const tint of [shared.uShade, shared.uGrade]) tint.value.set(1, 1, 1); // banen setter sin egen fargetone
     world.use();
     this.scene.add(world.group);
     // Lydsystemet må startes av et klikk, og det er nettopp det som har skjedd når vi kommer hit.
