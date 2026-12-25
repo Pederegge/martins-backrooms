@@ -14,6 +14,8 @@ export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 export const MODES = [
   { key: 'gladiator', name: 'Gladiator', best: (r) => r.wave && `wave ${r.wave}` },
   { key: 'monsteret', name: 'Be the monster', best: (r) => r.caught && `${r.caught} chimps` },
+  { key: 'uendelig', name: 'Endless halls', best: (r) => r.floor && `floor ${r.floor}` },
+  { key: 'bossjakt', name: 'Boss rush', best: (r) => (r.time ? clock(r.time) : r.beaten && `${r.beaten} bosses`) },
 ];
 
 export const isMode = (key) => MODES.some((m) => m.key === key);
@@ -64,6 +66,16 @@ export function giveBack(quest) {
   game.loseSkills();
   game.keepSkills(aside.skills, aside.waiting);
   quest.aside = null;
+}
+
+// Hvor spent det er når det er vanlige monstre rundt deg. least er det roligste det blir.
+export function tensionOf(game, least = 0.2) {
+  let [tension, hunted] = [least, false];
+  for (const h of game.hunters) {
+    if (h.state === 'jager') hunted = true;
+    tension = Math.max(tension, 1 - Math.hypot(h.x - game.head.x, h.z - game.head.z) / 16);
+  }
+  return { tension: Math.min(1, tension), hunted };
 }
 
 // --- Tavla i lobbyen ---

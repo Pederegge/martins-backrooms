@@ -154,7 +154,7 @@ export class Quest {
       if (t.type === 'celle') this.addItem('celle', at(t, 0.55), cells++);
       if (t.type === 'sverddel') this.addItem('sverddel', at(t, 0.6));
       if (t.type === 'sverd' && game.wave && !bane.chapter) this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)));
-      if (t.type === 'portal' && isMode(t.to)) this.group.add((this.menu = new ModeBoard(this, t)).mesh);
+      if (t.type === 'portal' && isMode(t.to) && !isMode(bane.key)) this.group.add((this.menu = new ModeBoard(this, t)).mesh);
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') this.makePod(at(t));
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
@@ -671,7 +671,7 @@ export class Quest {
   }
 
   // Tiden er ute, og du er fortsatt her.
-  get late() { return this.ticking && !this.left; }
+  get late() { return (this.ticking && !this.left) || Boolean(this.chapter?.late); }
 
   // Klokka går på alle kartene i spillet, men bare når du er utenfor det trygge området og det er noe som jager deg.
   tick(delta, cx, cy) {
