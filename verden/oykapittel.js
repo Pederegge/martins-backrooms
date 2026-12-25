@@ -105,6 +105,9 @@ export class Island {
 
   aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
 
+  // Det porten sier når den er stengt.
+  get shut() { const left = RUNES - this.got; return `${left} rune ${left > 1 ? 'stones' : 'stone'} left`; }
+
   get lines() { return this.alarm ? ['They saw', 'you! RUN'] : this.found ? ['The gate', 'is open'] : ['Rune stones', `${this.got} of ${RUNES}`]; }
 
   get mood() { return { tension: this.alarm ? 1 : 0.35 + 0.6 * this.level, hunted: this.alarm }; }
@@ -159,7 +162,7 @@ export class Island {
       if (this.level >= 1) this.raise();
     }
     this.eye.update(delta, this.level, this.alarm);
-    if (!this.told && this.time > 14 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw a coconut!' : 'Click to throw a coconut', 5); }
+    if (!this.told && this.time > 14 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw coconuts\nat the guards!' : 'Click to throw coconuts\nat the guards', 5); }
   }
 
   // Oppdaget. Sirenen går, og alle kommer.

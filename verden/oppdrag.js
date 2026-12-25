@@ -10,6 +10,7 @@ import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
 import { HURRY, LEAST, LIVES, PRANKS, TIME, TIMES } from './lett.js';
+import { saveTrip } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
 import { Lobby, TOP } from './lobby.js';
@@ -38,6 +39,9 @@ const FLIGHT = 0.24;     // sekunder tingen du tar, bruker på å fly inn i hån
 const SLOT = 0.4;        // og så lenge bruker en nøkkelbit på å gli på plass
 const FAR = 58;          // meter fra porten til romjageren i romskipet
 const GREEN = '#46ff8c';
+const CALMLY = 2.5;      // sekunder fra porten åpner til klokka spinner ned
+const SPIN = 1.1;        // og så lenge spinner den
+const KNOCK = 4.5;       // så nær en stengt port får du vite hva den venter på
 
 // Det som sies når tiden er ute. Fra da av vet alt som jager på kartet hvor du er, til du mister et liv eller kommer deg videre.
 const TOO_LATE = {
@@ -108,7 +112,8 @@ export class Quest {
 
   // Kalles hver gang et kart åpnes.
   enter(bane) {
-    this.wasDay = false;
+    this.wasDay = this.knocked = false;
+    this.slack = 0; // så mye mer viser klokka enn det som er igjen, mens den spinner ned
     this.arrived = null;
     this.ticking = false; // klokka går akkurat nå
     const { game } = this;
@@ -186,6 +191,10 @@ export class Quest {
       opened: new Set(game.opened), skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])],
       sword: game.sword && { owned: game.sword.owned, power: game.sword.power, blaster: Boolean(game.blaster?.owned) },
     };
+    const { key } = this.bane;
+    if (!key || key === 'martins-kart' || key === 'gladiator') return;
+    const { core, sword, skills, waiting } = this.arrived;
+    saveTrip({ map: key, lives: this.lives, core, sword, skills, waiting });
   }
 
   // Du begynner et stykke tilbake, og da skal du ha litt tid.
@@ -241,7 +250,7 @@ export class Quest {
       romskip: 'Find 2 fuel cells.',
       arena: 'Pull out the sword.',
       havet: 'Find the 3 pearls.',
-      bum: 'One house hides the power core.\nThe notes tell you which.',
+      bum: 'One house hides the core.\nRemember the colours!',
     }[this.bane.key] ?? '', 6);
   }
 
@@ -469,8 +478,8 @@ export class Quest {
   refresh() {
     const { pen } = this;
     const map = this.bane?.key;
-    const text = this.timed ? clock(Math.ceil(this.left)) : '';
-    const short = this.left <= HURRY;
+    const text = this.timed ? clock(Math.ceil(this.left + this.slack)) : '';
+    const short = this.left + this.slack <= HURRY;
     const state = `${text}|${[...this.carried]}|${[...this.placed]}|${this.key}|${this.core}|${map}|${this.lives}|${this.fight?.lines}|${this.dive && [Math.round(this.dive.air * 2), this.dive.found.size]}|${this.chapter?.lines}|${this.clues?.known}|${this.missing}`;
     if (state === this.shown) return;
     this.shown = state;
@@ -498,7 +507,7 @@ export class Quest {
         else if (carried) pen.fillRect(x + 8, 194, 62, 12);
       }
     } else {
-      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', 'the fighter'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
+      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
       write(pen, lines[0].toUpperCase(), 28, text ? 128 : 64, text ? 34 : 46, DIM, { weight: 700 });
       write(pen, lines[1].toUpperCase(), 28, text ? 194 : 144, lines[1].length > 9 ? 66 : 78, ON, { weight: 700 });
     }
@@ -570,6 +579,8 @@ export class Quest {
     const cx = Math.floor(game.head.x / CELL);
     const cy = Math.floor(game.head.z / CELL);
     this.tick(delta, cx, cy);
+    this.spinDown(delta);
+    this.knock();
     this.fight?.update(delta);
     this.dive?.update(delta);
     this.chapter?.update(delta);
@@ -608,7 +619,36 @@ export class Quest {
     const out = bane.things.filter((t) => t.type === 'pod' || (t.type === 'portal' && t.locked));
     if (!out.length) return;
     const far = Math.min(...out.map((t) => Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z)));
+    const before = this.left;
     this.left = this.tempo.last(this.left, far);
+    if (before - this.left > 5) Object.assign(this, { slack: before - this.left, over: before - this.left, spin: -CALMLY });
+  }
+
+  // Klokka på hånda spinner ned til den nye tiden, så du ser at det skjer og at det haster.
+  spinDown(delta) {
+    if (!this.slack) return;
+    const { game } = this;
+    const before = this.spin;
+    this.spin += delta;
+    if (this.spin <= 0) return;
+    if (Math.floor(before / 0.11) !== Math.floor(this.spin / 0.11)) { game.flat?.('klikk', 0.35); game.shudder(0.25, 25, 'L'); }
+    this.slack = this.over * Math.max(0, 1 - this.spin / SPIN) ** 2;
+    if (this.spin >= SPIN) { this.slack = 0; game.say('Hurry!', 2); }
+  }
+
+  // Kommer du til en stengt port, får du vite hva den venter på.
+  knock() {
+    const { bane, game } = this;
+    if (this.dive || this.time < 8) return; // havet sier det selv
+    let near = Infinity;
+    for (const t of bane.things) if (t.type === 'portal' && t.to && game.isShut(t)) near = Math.min(near, Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z));
+    if (near > KNOCK * 2) this.knocked = false;
+    if (near > KNOCK || this.knocked || game.note.visible) return;
+    this.knocked = true;
+    const words = this.chapter ? this.chapter.shut : this.fight ? 'Beat them all first!' : this.table ? 'It needs the key.' : this.clues ? 'It needs the core.' : '';
+    if (!words) return;
+    game.flat?.('klikk', 0.5);
+    game.say(words, 3.5);
   }
 
   // Tiden er ute, og du er fortsatt her.

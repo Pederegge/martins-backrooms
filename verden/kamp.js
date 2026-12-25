@@ -84,10 +84,10 @@ export class Fight {
     const { game } = this.quest;
     const { arena } = game.world;
     this.state = 'konsoll';
-    this.wait = NUDGE;
+    this.wait = 8; // første gang kommer hintet litt før
     if (!arena || !game.targets || !game.blaster?.owned) { this.win(); return; }
     arena.illusion.awake = true;
-    game.say('None of this is real!\nShoot the machine.', 6);
+    game.say('None of this is real!\nShoot the green orb!', 6);
     let hits = 0;
     const target = {
       ...arena.illusion.target,

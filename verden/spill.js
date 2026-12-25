@@ -223,6 +223,8 @@ export class Game {
     if (!travelling || travelling.target.again) {
       this.opened.clear();
       this.quest = new Quest(this, Boolean(travelling));
+      const { resume } = this;
+      if (!travelling && resume) Object.assign(this.quest, { core: resume.core, key: true, ...(resume.lives && { lives: resume.lives }) });
     }
     this.bane = bane;
     this.sharp.reset();

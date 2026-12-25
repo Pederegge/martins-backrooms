@@ -212,6 +212,9 @@ export class City {
     if (this.can === 'ligger') { this.canMesh.position.copy(this.canAt); this.canMesh.rotation.set(0.2, 1, 0.12); }
   }
 
+  // Det porten sier når den er stengt.
+  get shut() { return 'It needs power.'; }
+
   get lines() {
     if (this.stage === 'by') {
       const { power } = this;
@@ -311,7 +314,7 @@ export class City {
       game.sound.once('metall');
       game.shudder(0.7, 110);
       this.bane.arrival = MIDDLE;
-      game.say(power.found < NEEDED ? '1 left' : 'Back to the transformer!', 4);
+      game.say(power.found < NEEDED ? '1 left' : 'Back to the big machine!', 4);
     } else if (event?.what === 'satt inn') {
       world.gate.show(power.placed);
     } else if (event?.what === 'klikk') {

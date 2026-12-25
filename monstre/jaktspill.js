@@ -175,6 +175,15 @@ export class HuntGame extends Game {
     if (fresh) {
       this.loseSkills();
       this.loseSword();
+      // Du fortsetter der du slapp, med det du hadde.
+      if (this.resume) {
+        const has = (id) => Object.hasOwn(SKILLS, id);
+        this.keepSkills(this.resume.skills.filter(has), this.resume.waiting.filter(has));
+        const { sword } = this.resume;
+        if (sword) Object.assign(this.sword, { owned: sword.owned, power: Math.min(MOST_POWER, sword.power) });
+        this.blaster.owned = Boolean(sword?.blaster);
+      }
+      this.resume = null;
     }
     this.targets.length = 0;
     this.bow.reset();
