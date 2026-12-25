@@ -6,6 +6,7 @@
 // Rommet: origo er øynene dine, og du ser mot minus Z. Benken ligger 0,66 under.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+import { shared } from './flater.js';
 import { GLOWING, shader } from './kosmos.js';
 import { Drops } from './vann.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
@@ -26,7 +27,7 @@ const TAIL = 0.62;       // kroppen ender i en tykk tentakel ned i gulvet
 const SKIN = [0.05, 0.16, 0.11]; // lyset som skinner gjennom huden er grønt, ikke rødt
 const TOP = -0.612;      // så høyt ligger benken
 // Veien laseren brenner: langs kanten av benken, og så rett inn mot leggen.
-const PATH = [[0.39, -1.68], [0.37, -1.02], [0.262, -0.99]];
+const PATH = [[0.39, -1.68], [0.37, -1.02], [0.285, -0.99]];
 const HOLOGRAM = [-0.76, 0.0, -1.3];
 const MOUNT = [0.62, 1.7, -1.25]; // der laseren henger i taket
 
@@ -37,6 +38,7 @@ const [a, b, c] = [V(), V(), V()];
 const [q, r] = [new THREE.Quaternion(), new THREE.Quaternion()];
 const matrix = new THREE.Matrix4();
 const UP = V(0, 1, 0);
+const NOTHING = V(0, 0, 0);
 
 // Kalles på forhånd, så det ikke hakker når scenen begynner.
 export const loadExperiment = () => Promise.all(FILES.map(loadFigure));
@@ -53,6 +55,13 @@ function setWorld(bone, wanted) {
   bone.parent.getWorldQuaternion(r);
   bone.quaternion.copy(r.invert().multiply(wanted));
   bone.updateWorldMatrix(false, true);
+}
+
+// Lyset og tåka fra kartet utenfor skal ikke nå inn hit. Uten dette blir romvesenet liggende i et jevnt, grått lys.
+export function dark({ uniforms }) {
+  uniforms.uHazeMix.value = 0;
+  const { r, g, b } = shared.uAmbient.value;
+  for (const side of uniforms.uSix.value) side.set(side.x - r, side.y - g, side.z - b).divideScalar(shared.uGain.value).max(NOTHING);
 }
 
 // Apen som et hologram. uLegs er hvor mye som er igjen av beina.
@@ -87,6 +96,7 @@ export class Experiment {
   // motor er hvor sterkt laseren går, grip hvor hardt det holder leggen din, og close hvor nær ansiktet er. Alt fra 0 til 1.
   constructor(group, game, uniforms, { onCut = () => {} } = {}) {
     Object.assign(this, { group, game, onCut, room: uniforms });
+    this.shade = 1; // hvor mye av lyset ovenfra som når romvesenet
     this.power = 1; // strømmen til lampa over benken
     this.time = this.motor = this.grip = this.close = 0;
     this.lamp = 1;
@@ -101,7 +111,8 @@ export class Experiment {
     this.parts = [];
     this.scan();
     this.laser();
-    this.sparks = new Drops(group, 90, [3, 1.5, 0.5], { lit: { value: 1 }, size: 0.007 });
+    this.sparks = new Drops(group, 150, [3, 1.3, 0.4], { lit: { value: 1 }, size: 0.009 });
+    this.fumes();
     this.ghostly = { uShow: { value: 0 }, uLegs: { value: 1 }, uWarn: { value: 0 }, uTime: uniforms.uTime ?? { value: 0 } };
     loadExperiment().then(([body, arm]) => { if (!this.gone) this.build(body, arm); }).catch(console.error);
   }
@@ -120,14 +131,17 @@ export class Experiment {
       const { elements: m } = this.group.matrixWorld;
       const side = nx * m[0] + ny * m[1] + nz * m[2];
       const front = nx * m[8] + ny * m[9] + nz * m[10];
-      const lamp = this.lamp * (0.1 + 0.75 * Math.max(0, ny) + 0.3 * Math.max(0, front));
-      const cold = 0.03 + 0.3 * Math.max(0, -front) + 0.3 * this.ghostly.uShow.value * Math.max(0, -side) + 0.5 * this.motor * Math.max(0, -ny);
-      return [0.5 * lamp + 0.3 * cold, 0.55 * lamp + cold, 0.5 * lamp + 0.85 * cold, 0, 0, 0, 0, 0, 0, 0];
+      // Det meste av det er i skygge. Lampene tar bare toppen, og glasset bak gir en kant.
+      const lamp = this.lamp * (0.004 + 0.13 * Math.max(0, ny) ** 3) * this.shade;
+      const cold = 0.006 + 0.16 * Math.max(0, -front) ** 2 + 0.07 * this.ghostly.uShow.value * Math.max(0, -side);
+      const red = this.motor * (0.02 + 0.2 * Math.max(0, 0.75 * side - 0.5 * ny));
+      return [lamp + 0.3 * cold + red, lamp + cold + 0.08 * red, 0.9 * lamp + 0.85 * cold + 0.03 * red, 0, 0, 0, 0, 0, 0, 0];
     } };
   }
 
   build(body, arm) {
     const light = this.light();
+    this.body = body;
     const figure = this.figure = new Figure(body, light, { own: true, wet: 0.7 });
     figure.uniforms.uFlesh.value.set(...SKIN);
     figure.spot = V();
@@ -195,6 +209,7 @@ export class Experiment {
     const { steel, dark } = this.room;
     const flat = (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)));
     this.gantry = new THREE.Group();
+    this.gantry.visible = false; // til den kommer ned fra taket
     this.group.add(this.gantry);
     const tube = (long, wide) => flat([
       new THREE.CylinderGeometry(wide * 0.72, wide, long, 14).translate(0, long / 2, 0), new THREE.SphereGeometry(wide * 1.35, 14, 10),
@@ -213,18 +228,19 @@ export class Experiment {
     ]), steel, this.muzzle);
     const u = this.beamed = { uOn: { value: 0 }, uLong: { value: 1 } };
     this.lens = this.add(new THREE.SphereGeometry(0.024, 14, 10).translate(0, -0.175, 0), shader(u, `uniform float uOn; void main() {
-      gl_FragColor = vec4(mix(vec3(0.02, 0.05, 0.05), vec3(0.75, 1.3, 1.2), uOn), 1.0);
+      gl_FragColor = vec4(mix(vec3(0.05, 0.02, 0.02), vec3(1.8, 0.7, 0.5), uOn), 1.0);
       #include <colorspace_fragment>
     }`), this.muzzle);
     this.beam = this.add(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).translate(0, -0.5, 0), shader(u, `uniform float uOn, uLong; varying float vEdge; void main() {
-      float core = pow(vEdge, 5.0), halo = vEdge * vEdge;
+      // En tykk stav av lys: hvit innerst, rød ytterst, og et slør rundt.
+      float core = smoothstep(0.86, 0.94, vEdge), tube = smoothstep(0.7, 0.9, vEdge), halo = pow(vEdge, 3.0);
       float shiver = 0.85 + 0.15 * texture2D(uNoise, vec2(vP.y * uLong * 1.5 + uTime * 3.0, 0.4)).r;
-      gl_FragColor = vec4((vec3(0.9, 1.0, 1.0) * core * 1.3 + vec3(0.1, 0.85, 0.75) * halo * 0.4) * uOn * shiver, 1.0);
+      gl_FragColor = vec4((vec3(1.0, 0.9, 0.82) * core * 1.3 + vec3(1.0, 0.09, 0.04) * (tube * 0.9 + halo * 0.42)) * uOn * shiver, 1.0);
       #include <colorspace_fragment>
     }`, { ...GLOWING, vertexShader: 'varying vec2 vUv; varying vec3 vP; varying float vEdge; void main() { vUv = uv; vP = position; vec4 at = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); vEdge = abs(dot(n, normalize(at.xyz))); gl_Position = projectionMatrix * at; }' }));
-    this.spot = this.add(new THREE.CircleGeometry(0.16, 24).rotateX(-Math.PI / 2), shader(u, `uniform float uOn; void main() {
-      float r = length(vP.xz) / 0.16;
-      gl_FragColor = vec4((vec3(1.0, 1.0, 0.95) * smoothstep(0.14, 0.04, r) * 1.4 + vec3(0.25, 0.9, 0.8) * pow(max(0.0, 1.0 - r), 3.0) * 0.8) * uOn, 1.0);
+    this.spot = this.add(new THREE.CircleGeometry(0.34, 28).rotateX(-Math.PI / 2), shader(u, `uniform float uOn; void main() {
+      float r = length(vP.xz) / 0.34;
+      gl_FragColor = vec4((vec3(1.0, 1.0, 0.95) * smoothstep(0.17, 0.07, r) * 1.5 + vec3(1.0, 0.22, 0.05) * pow(max(0.0, 1.0 - r), 3.0) * 1.1) * uOn, 1.0);
       #include <colorspace_fragment>
     }`, GLOWING));
     // Sporet i stålet: glødende der strålen nettopp var, og svidd etterpå. uDone er hvor langt den har kommet, i meter.
@@ -233,7 +249,7 @@ export class Experiment {
     this.done = { value: 0 };
     let before = 0;
     const strips = this.lengths.map((long, i) => {
-      const g = new THREE.PlaneGeometry(long + 0.012, 0.05).rotateX(-Math.PI / 2);
+      const g = new THREE.PlaneGeometry(long + 0.03, 0.11).rotateX(-Math.PI / 2);
       const { uv } = g.attributes;
       for (let k = 0; k < uv.count; k++) uv.setX(k, before + uv.getX(k) * long);
       before += long;
@@ -253,6 +269,49 @@ export class Experiment {
     for (const m of [this.beam, this.spot, this.trail]) m.visible = false;
     this.trail.renderOrder = 1;
     this.beam.renderOrder = this.spot.renderOrder = 6;
+  }
+
+  // Røyken der laseren brenner. Den stiger, brer seg og blir borte.
+  fumes() {
+    const many = 26;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(many * 3), 3));
+    g.setAttribute('age', new THREE.BufferAttribute(new Float32Array(many).fill(1), 1));
+    this.smoke = new THREE.Points(g, shader({ uHot: this.room.uHot, uHigh: { value: 700 } }, `uniform float uHot; varying float vAge; varying float vSeed; void main() {
+      vec2 p = gl_PointCoord - 0.5; float r = length(p) * 2.0;
+      float curl = texture2D(uNoise, gl_PointCoord * 0.55 + vSeed + vec2(0.0, uTime * 0.03)).r;
+      float thick = smoothstep(1.0, 0.15, r + 0.7 * (curl - 0.45)) * smoothstep(0.0, 0.12, vAge) * (1.0 - vAge) * 0.3;
+      vec3 c = vec3(0.13, 0.13, 0.125) + vec3(1.1, 0.16, 0.05) * uHot * exp(-vAge * 3.2);
+      gl_FragColor = vec4(c * (0.6 + 0.8 * curl), thick);
+      #include <colorspace_fragment>
+    }`, { transparent: true, depthWrite: false, vertexShader: `attribute float age; uniform float uHigh; varying float vAge; varying float vSeed; void main() {
+      vAge = age; vSeed = fract(float(gl_VertexID) * 0.618);
+      vec4 at = modelViewMatrix * vec4(position, 1.0);
+      gl_Position = age < 1.0 ? projectionMatrix * at : vec4(0.0, 0.0, 9.0, 1.0);
+      gl_PointSize = min(420.0, uHigh * (0.05 + 0.42 * age) / max(0.25, -at.z));
+    }` }));
+    this.smoke.frustumCulled = false;
+    this.smoke.renderOrder = 5;
+    this.group.add(this.smoke);
+    this.next = this.owing = 0;
+  }
+
+  puff(delta, from) {
+    const { position, age } = this.smoke.geometry.attributes;
+    for (let i = 0; i < age.count; i++) {
+      if (age.getX(i) >= 1) continue;
+      const k = age.getX(i) + delta / 3.4;
+      age.setX(i, Math.min(1, k));
+      position.setXYZ(i, position.getX(i) + delta * 0.05 * Math.sin(i * 2.4 + k * 4), position.getY(i) + delta * (0.34 - 0.2 * k), position.getZ(i) + delta * 0.04 * Math.cos(i * 1.7 + k * 3));
+    }
+    this.owing += from ? delta * 7 : 0;
+    if (this.owing > 1) {
+      this.owing = 0;
+      const i = this.next++ % age.count;
+      age.setX(i, 0);
+      position.setXYZ(i, from.x, from.y + 0.02, from.z);
+    }
+    position.needsUpdate = age.needsUpdate = true;
   }
 
   // Stedet på benken når laseren har gått så langt.
@@ -352,23 +411,24 @@ export class Experiment {
     this.fold(head);
     this.muzzle.position.copy(head);
     this.muzzle.quaternion.setFromUnitVectors(a.set(0, -1, 0), b.copy(target).sub(head).normalize());
-    gantry.visible = true;
+    gantry.visible = t > ARM;
     if (on) {
       const from = c.set(0, -0.19, 0).applyQuaternion(this.muzzle.quaternion).add(head);
       const long = this.beamed.uLong.value = from.distanceTo(target);
-      const wide = 0.0085 + 0.001 * Math.sin(t * 53);
+      const wide = 0.066 + 0.004 * Math.sin(t * 53) + 0.003 * Math.sin(t * 31); // sløret er med. Selve staven er omtrent halvparten
       this.beam.position.copy(from);
       this.beam.quaternion.copy(this.muzzle.quaternion);
       this.beam.scale.set(wide, long, wide);
       this.spot.position.copy(target).setY(TOP + 0.006);
-      this.owed = (this.owed ?? 0) + delta * 46;
+      this.owed = (this.owed ?? 0) + delta * 95;
       const many = Math.floor(this.owed);
       this.owed -= many;
       this.sparks.burst(many, TOP, (d) => {
         d.at.copy(target).setY(TOP + 0.01);
-        d.speed.set(Math.random() - 0.35, 0.5 + 1.1 * Math.random(), Math.random() - 0.5).multiplyScalar(0.9);
+        d.speed.set(Math.random() - 0.35, 0.6 + 1.7 * Math.random(), Math.random() - 0.5).multiplyScalar(0.9);
       });
     }
+    this.puff(delta, on ? target : null);
     this.sparks.fly(delta);
     this.room.uHot.value = this.motor * (0.9 + 0.1 * Math.sin(t * 41));
     this.room.uSpot.value.copy(target).setY(TOP + 0.05);
@@ -406,8 +466,8 @@ export class Experiment {
     figure.spot.copy(group.localToWorld(a.copy(head)));
     figure.spot.y -= 1.2;
     figure.update(delta, figure.spot);
-    figure.uniforms.uHazeMix.value = 0;
-    figure.uniforms.uTorch.value = 0.35 * this.close;
+    dark(figure);
+    figure.uniforms.uTorch.value = 0.07 * this.close;
     root.visible = true;
     root.position.set(0, 0, 0);
     root.updateWorldMatrix(true, true);
@@ -470,25 +530,14 @@ export class Experiment {
 
   // Etterpå, når du tror du er alene: ansiktet kommer ned ovenfra, opp ned, og ser på deg. t er tiden siden lyset kom tilbake.
   visit(delta, t) {
-    const { figure, group } = this;
+    const { figure } = this;
     if (!figure || t < VISIT) return;
-    const { root, bones } = figure;
+    const { root } = figure;
     const head = V(0.02, mix(1.75, 0.36, smooth(t, VISIT, VISIT + 2.4) ** 0.8), -0.62);
     root.visible = true;
     root.quaternion.setFromEuler(new THREE.Euler(-0.15, 0, Math.PI + 0.05 * Math.sin(t)));
-    figure.spot.copy(group.localToWorld(a.copy(head)));
-    figure.spot.y -= 1.2;
-    figure.update(delta, figure.spot);
-    figure.uniforms.uHazeMix.value = 0;
-    figure.uniforms.uTorch.value = 0.3;
-    root.position.set(0, 0, 0);
-    root.updateWorldMatrix(true, true);
-    const off = group.worldToLocal(bones.Hode.getWorldPosition(a));
-    root.position.copy(head).sub(off);
-    root.updateWorldMatrix(true, true);
-    bones.Hode.getWorldPosition(b);
-    matrix.lookAt(group.localToWorld(V(0, 0, 0)), b, c.set(0, -1, 0));
-    setWorld(bones.Hode, new THREE.Quaternion().setFromRotationMatrix(matrix).multiply(this.straight));
+    figure.uniforms.uTorch.value = 0.1;
+    this.hang(figure, head, V(0, 0, 0), V(0, -1, 0), delta);
     if (!this.seen) { this.seen = true; this.game.sound.once('klikker'); }
   }
 
@@ -508,7 +557,53 @@ export class Experiment {
     figure.root.visible = true;
     figure.spot.copy(this.group.localToWorld(a.copy(hand)));
     figure.update(0, figure.spot);
-    figure.uniforms.uHazeMix.value = 0;
+    dark(figure);
+  }
+
+  // Før forsøket ligger du og ser opp i lampene. Da bøyer to av dem seg inn over deg, helt svarte mot lyset.
+  over(delta, t, until) {
+    if (!this.figure) return;
+    this.twin ??= this.double();
+    const show = t < until;
+    for (const [i, one] of [this.figure, this.twin].entries()) {
+      one.root.visible = show;
+      if (!show) continue;
+      const s = i ? 1 : -1;
+      const lean = smooth(t, 3 + 1.1 * i, 5.4 + 1.1 * i);
+      const head = V(s * mix(2.9, 0.7 + 0.06 * i, lean), 0.95 + 0.1 * i, -0.42 + 0.3 * i);
+      head.y += 0.012 * Math.sin(t * 1.1 + i);
+      one.root.quaternion.setFromEuler(new THREE.Euler(0, -s * Math.PI / 2, 0)).multiply(q.setFromAxisAngle(a.set(1, 0, 0), 0.75 + 0.35 * lean));
+      this.hang(one, head, V(0, 0, 0), V(-s, 0.2, 0), delta);
+    }
+    if (!show) { this.twin.dispose(); this.twin = { root: this.twin.root }; this.over = () => {}; }
+  }
+
+  double() {
+    const one = new Figure(this.body, { at: () => [0.004, 0.006, 0.006, 0, 0, 0, 0, 0, 0, 0] }, { own: true, wet: 0.5 });
+    one.uniforms.uFlesh.value.set(...SKIN);
+    one.spot = V();
+    one.root.scale.setScalar(SIZE);
+    one.play('Stå', { speed: 0.4 });
+    this.group.add(one.root);
+    return one;
+  }
+
+  // Setter hodet på figuren på et sted, og lar det se mot eye. up er hvilken vei som er opp for hodet.
+  hang(figure, head, eye, up, delta) {
+    const { group } = this;
+    const { root, bones } = figure;
+    figure.spot.copy(group.localToWorld(a.copy(head)));
+    figure.spot.y -= 1.2;
+    figure.update(delta, figure.spot);
+    dark(figure);
+    root.position.set(0, 0, 0);
+    root.updateWorldMatrix(true, true);
+    const off = group.worldToLocal(bones.Hode.getWorldPosition(a));
+    root.position.copy(head).sub(off);
+    root.updateWorldMatrix(true, true);
+    bones.Hode.getWorldPosition(b);
+    matrix.lookAt(group.localToWorld(eye), b, up.transformDirection(group.matrixWorld));
+    setWorld(bones.Hode, new THREE.Quaternion().setFromRotationMatrix(matrix).multiply(this.straight));
   }
 
   // Hånden over øynene: 1 når den dekker alt.
@@ -520,6 +615,7 @@ export class Experiment {
     this.beamed.uOn.value = 0;
     this.sparks.clear();
     this.sparks.fly(0);
+    this.smoke.visible = false;
     for (const m of [this.gantry, this.sheet, this.beam, this.spot, this.trail]) m.visible = false;
     if (this.figure) for (const f of [this.figure, ...this.arms.map((o) => o.figure)]) f.root.visible = false;
   }

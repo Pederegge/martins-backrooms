@@ -469,7 +469,7 @@ export class Intro extends Film {
 
   benk(delta, t) {
     this.operation.update(delta);
-    this.dark = Math.max(this.operation.dark, 1 - smooth(t, 0.2, 1.4), smooth(t, LENGTH - 0.5, LENGTH - 0.1));
+    this.dark = Math.max(this.operation.dark, smooth(t, LENGTH - 0.5, LENGTH - 0.1));
     this.time = this.operation.time;
     if (t < LENGTH) return;
     this.operation.root.visible = false;
