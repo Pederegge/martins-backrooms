@@ -28,7 +28,7 @@ const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-lit
 const GIANT = './figurer/romvesen.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
-const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], andre: ['vanlig', 'liten', 'sag'] };
+const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], bossjakt: ['vanlig', 'stor'], andre: ['vanlig', 'liten', 'sag'] };
 const PLAYER = './figurer/spiller.glb';
 const MOVES = ['./figurer/angrep.glb', './figurer/angrep-sag.glb']; // angrepene, for de vanlige og for den med saga
 const EEL = { hav: './figurer/dypaal.glb', basseng: './figurer/aal.glb' };
@@ -165,7 +165,7 @@ export class HuntGame extends Game {
     const kindOf = (t, i) => t.kind ?? cast[i % cast.length];
     const fighting = far || danger >= 0.5 || bane.things.some((t) => t.type === 'sverd');
     // Bare figurene som trengs på dette kartet, blir hentet.
-    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(bane.key === 'arena' ? CASTING : fighting && bane.key !== 'gladiator' ? ['kriger', 'kjempe', 'sag', 'hornet'] : [])])].filter((k) => FIGURES[k]);
+    const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(bane.later ? cast : bane.key === 'arena' ? CASTING : fighting ? ['kriger', 'kjempe', 'sag', 'hornet'] : [])])].filter((k) => FIGURES[k]);
     const eel = Eel.kindFor(bane);
     const { travelling } = this;
     const bears = Bears.livesOn(bane);
@@ -195,7 +195,7 @@ export class HuntGame extends Game {
     this.arena = bane.things.some((t) => t.type === 'sverd');
     this.sword.open(bane);
     const light = new Light(bane);
-    const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, { ...more, moves: this.moves, gentle: GENTLE[bane.key], fierce: this.fierce });
+    const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, { ...more, moves: this.moves, gentle: bane.gentle ?? GENTLE[bane.key], fierce: this.fierce });
     this.crowd.reset();
     this.effects.reset();
     this.monsters = homes.map((t, i) => make({ danger, home: t, kind: kindOf(t, i), place: i }));
@@ -286,7 +286,8 @@ export class HuntGame extends Game {
     if (!this.arena) {
       for (const m of this.monsters) m.restart(x, z, this.night);
       // Ruinbyen og øya har sine egne fiender, se verden/ruinkapittel.js. Der får ikke dette monsteret være med.
-      if (this.bane.chapter) for (const m of this.monsters) { m.banish(); m.sunk = 1; }
+      // Spillmodusene i gangene har prowled, for der er det de vanlige monstrene som går rundt.
+      if (this.bane.chapter && !this.bane.prowled) for (const m of this.monsters) { m.banish(); m.sunk = 1; }
       return;
     }
     // I arenaen går de som er igjen, ned i bakken og bak i køen. Så kommer de opp på nytt.
@@ -951,7 +952,7 @@ export class HuntGame extends Game {
   }
 
   // Hvor hissige monstrene er her, der 1 er vanlig.
-  get fierce() { return (FIERCE[this.bane.key] ?? 1) * (this.quest?.eased.get(this.bane.key) ?? 1); }
+  get fierce() { return (this.bane.fierce ?? FIERCE[this.bane.key] ?? 1) * (this.quest?.eased.get(this.bane.key) ?? 1); }
 
   // Livene tok slutt, og banen er blitt litt lettere.
   relax() {
@@ -1195,7 +1196,7 @@ export class HuntGame extends Game {
     if (fair) this.crowd.update(delta, this.monsters, player, this.forward, this.bane);
     else { this.crowd.release(this.monsters); this.crowd.ripple(delta); }
     // På den første banen er det bare ett som jager om gangen.
-    const turns = GENTLE[this.bane.key]?.turns;
+    const turns = (this.bane.gentle ?? GENTLE[this.bane.key])?.turns;
     const first = turns && this.monsters.find((m) => m.hunter.state === 'jager');
     if (first) for (const m of this.monsters) if (m !== first) m.hunter.wait = Math.max(m.hunter.wait, turns);
     for (const m of this.monsters) {

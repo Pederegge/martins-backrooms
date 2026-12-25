@@ -98,20 +98,21 @@ function saveRecord(record) {
   try { localStorage.setItem(SAVED, JSON.stringify(record)); } catch { /* da huskes den bare til siden lukkes */ }
 }
 
-export async function map() {
+// Arenaen uten gangene. name og key er modusen som skal bruke den, og chapter lager kapittelet.
+export async function arenaMap(name, key, chapter) {
   const answer = await fetch(new URL('./rom/arena.json', import.meta.url));
   if (!answer.ok) throw new Error('Could not find the arena.');
   const bane = Bane.from(await answer.json());
   const inside = (y) => y >= INSIDE[0] && y <= INSIDE[1];
-  bane.name = 'Gladiator';
-  bane.key = 'gladiator';
+  Object.assign(bane, { name, key, chapter, later: true }); // later: resten av figurene hentes mens du spiller
   bane.floor.forEach((_, i) => { if (!inside(Math.floor(i / 32))) bane.floor[i] = 0; });
   bane.things = bane.things.filter((t) => inside(t.y) && !['liv', 'portal', 'start'].includes(t.type));
   bane.things.push({ type: 'start', ...START, turn: 0 }, { type: 'portal', ...GATE, colour: 'bla', turn: 0, to: 'martins-kart', locked: true });
   bane.settings.danger = 0;
-  bane.chapter = (quest) => new Gladiator(quest);
   return bane;
 }
+
+export const map = () => arenaMap('Gladiator', 'gladiator', (quest) => new Gladiator(quest));
 
 // En skjerm som henger på en vegg.
 function screen(wide, high, w, h) {
@@ -126,6 +127,24 @@ function screen(wide, high, w, h) {
   return { mesh, map, pen: canvas.getContext('2d') };
 }
 
+// Tavla henger på tribunen, der maskinen med illusjonen ellers står.
+export function standBoard({ game, group }) {
+  const { illusion } = game.world.arena;
+  illusion.mend();
+  illusion.machine.visible = illusion.halo.visible = false;
+  const board = screen(8, 4, 1024, 512);
+  board.mesh.position.copy(illusion.machine.position).y += 2.5;
+  board.mesh.rotation.y = illusion.machine.rotation.y;
+  group.add(board.mesh);
+  return board;
+}
+
+// Portalen er stengt under kampen. Monstre holder seg ellers unna portaler, og da kunne man stått trygt i den.
+export function shutGate(game) {
+  game.relock(new Set());
+  for (const m of game.monsters) m.hunter.free[cellIndex(GATE.x, GATE.y)] = 1;
+}
+
 export class Gladiator {
   constructor(quest) {
     this.quest = quest;
@@ -135,14 +154,7 @@ export class Gladiator {
     this.record = readRecord();
     // Det du hadde med deg fra resten av spillet, får du tilbake når du går herfra. Her begynner alle likt.
     setAside(quest);
-    // Tavla henger på tribunen, der maskinen med illusjonen ellers står.
-    const { illusion } = game.world.arena;
-    illusion.mend();
-    illusion.machine.visible = illusion.halo.visible = false;
-    this.board = screen(8, 4, 1024, 512);
-    this.board.mesh.position.copy(illusion.machine.position).y += 2.5;
-    this.board.mesh.rotation.y = illusion.machine.rotation.y;
-    quest.group.add(this.board.mesh);
+    this.board = standBoard(quest);
     const water = bane.things.find((t) => t.type === 'sverd');
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
     this.ready = new Set(FIRSTS);
@@ -241,9 +253,7 @@ export class Gladiator {
     this.dropPrize();
     this.bane.settings.danger = dangerOf(this.wave);
     const kinds = foesOf(this.wave, Math.random, this.ready);
-    game.relock(new Set());
-    // Monstre holder seg ellers unna portaler, og da kunne man stått trygt i den mens den er stengt.
-    for (const m of game.monsters) m.hunter.free[cellIndex(GATE.x, GATE.y)] = 1;
+    shutGate(game);
     game.sound.once('horn');
     game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
     this.cheer(5);

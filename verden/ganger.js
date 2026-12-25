@@ -23,8 +23,9 @@ function whole(bane, start) {
 }
 
 // wide og high er størrelsen på gulvet i ruter. nooks er antall gjemmesteder, solid hvor mange steder gulvet er borte,
-// open hvor stor del av veggene som tas bort igjen, og lamps hvor stor del av lampene som virker.
-export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, open = 0.12, lamps = 0.75, flicker = 0.18, colour = 'varm', to = 'martins-kart' } = {}) {
+// open hvor stor del av veggene som tas bort igjen, lamps hvor stor del av lampene som virker,
+// apart hvor mange ruter det er mellom dem, og pools hvor mange dammer det er på gulvet.
+export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, open = 0.12, lamps = 0.75, flicker = 0.18, apart = 3, pools = 0, colour = 'varm', to = 'martins-kart' } = {}) {
   const bane = new Bane();
   const [x0, y0] = [Math.floor((SIZE - wide) / 2), Math.floor((SIZE - high - 3) / 2)];
   const middle = x0 + Math.floor(wide / 2);
@@ -63,6 +64,11 @@ export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, o
     else bane.floor[i] = style;
   }
 
+  for (let n = 0; n < pools; n++) {
+    const [x, y, w, h] = [x0 + roll(wide - 3), y0 + roll(high - 5), 2 + roll(3), 2 + roll(2)];
+    for (let j = y; j < Math.min(y + h, low - 2); j++) for (let i = x; i < Math.min(x + w, x0 + wide); i++) if (bane.floorAt(i, j)) bane.water[cellIndex(i, j)] = 1;
+  }
+
   // Et gjemmested er en rute med vegg på tre sider og et forheng på den fjerde.
   const spots = [];
   const inside = [];
@@ -81,7 +87,7 @@ export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, o
 
   const taken = (x, y) => spots.some((s) => s.x === x && s.y === y);
   for (const [x, y] of inside) {
-    if ((x - x0) % 3 !== 1 || (y - y0) % 3 !== 1 || taken(x, y)) continue;
+    if ((x - x0) % apart !== 1 || (y - y0) % apart !== 1 || taken(x, y)) continue;
     const works = Math.random() < lamps;
     bane.things.push({ type: 'lampe', x, y, colour, mode: !works ? 'odelagt' : Math.random() < flicker ? 'flimrer' : 'lyser' });
   }
