@@ -464,7 +464,8 @@ export async function buildWorld(bane, renderer) {
       }
     }
   }
-  if (bane.key && !bane.sea && bane.key !== 'romskip') {
+  const aboard = bane.key === 'romskip' || bane.key === 'kopiene'; // om bord er det lyst
+  if (bane.key && !bane.sea && !aboard) {
     // Røyk som kryper langs gulvet. Den er tynn, og bare noen få skyer er nære nok til å bli tegnet samtidig.
     const free = (x, y) => bane.floorAt(x, y) && !bane.holeAt(x, y) && !bane.cornerAt(x, y);
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
@@ -503,7 +504,7 @@ export async function buildWorld(bane, renderer) {
   const way = exposed || bane.key === 'arena' ? guide(bane) : null;
   if (way) group.add(way.mesh);
   const alarm = { level: exposed ? 1 : 0, goal: exposed ? 1 : 0 };
-  if (bane.key && !bane.sea && !exposed) {
+  if (bane.key && !bane.sea && !aboard) {
     // Den første banen er lysere enn resten, så man ser hvor man går.
     const first = bane.key === 'martins-kart';
     normal.ambient *= first ? 1.1 : 0.4;

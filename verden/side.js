@@ -20,7 +20,7 @@ let arena = null; // Gladiator, som har sin egen knapp
 let typed = '';
 
 // Hvor du er kommet, med ord spilleren kjenner igjen.
-const PLACES = { havet: 'The sea', ruinbyen: 'The ruined city', oya: 'The island', bum: 'The crooked houses', arena: 'The arena', romskip: 'The spaceship' };
+const PLACES = { havet: 'The sea', ruinbyen: 'The ruined city', oya: 'The island', bum: 'The crooked houses', arena: 'The arena', kopiene: 'The copies', romskip: 'The spaceship' };
 let saved = null; // der du slapp sist, og kartet som hører til
 
 const HELP = vr ? [

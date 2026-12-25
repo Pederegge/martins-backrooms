@@ -49,7 +49,7 @@ function placesOn(bane) {
   if (bane.key === 'ruinbyen') return ['by', 'storm'];
   if (bane.air) return [bane.air];
   if (bane.sea) return ['hav'];
-  return { bum: ['ute'], arena: ['arena'], romskip: ['skip'] }[bane.key] ?? [];
+  return { bum: ['ute'], arena: ['arena'], kopiene: ['skip'], romskip: ['skip'] }[bane.key] ?? [];
 }
 
 export class Klang {

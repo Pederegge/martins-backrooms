@@ -201,6 +201,9 @@ export class Soundscape {
     };
   }
 
+  // Henter lyder som skal være klare når de trengs.
+  prepare(...names) { for (const name of names) load(this.context, name).catch(() => {}); }
+
   add(name, at) {
     const e = { name, at, wait: 1 + Math.random() * 9 };
     this.emitters.push(e);
