@@ -57,3 +57,27 @@ export const PREY = {
   ],
   least: 80, tired: 1.2, breath: 4.5, bonus: 5, head: 8,
 };
+
+// De uendelige gangene. floors er hvor mange monstre og hvilke slag det er på hver etasje, og siste linje gjelder videre nedover.
+export const DEEPER = {
+  lives: 3,
+  floors: [['vanlig'], ['liten'], ['sag'], ['vanlig', 'liten'], ['stor', 'kryper'], ['sag', 'hornet'], ['vanlig', 'kryper', 'stor'], ['sag', 'liten', 'hornet'], ['kjempe', 'kryper', 'sag']],
+  calm: (floor) => Math.max(10, 28 - 3 * floor),                  // sekunder du får i fred når du kommer
+  fierce: (floor) => Math.min(1.25, 0.68 + 0.06 * (floor - 1)), // hvor raske og våkne de er, der 1 er vanlig
+  patience: (floor) => Math.max(75, 170 - 10 * floor),          // sekunder før alle vet hvor du er
+  size: (floor) => Math.min(23, 11 + floor),                    // hvor bredt gulvet er, i ruter
+};
+
+// Bossjakt. bosses er bossene etter tur. kind er slaget i KINDS i monstre/monster.js, og de store utgavene står i bossjakt.js.
+// helpers er de små som er med, danger og pace hvor farlige og hissige de er.
+export const BOSSES = {
+  lives: 3, power: 1, rest: 6,
+  order: [
+    { kind: 'storboss', name: 'The big one', danger: 0.1, pace: { pause: 0.8 }, prize: 'sverddel' },
+    { kind: 'sagboss', name: 'The saw', danger: 0.1, pace: { pause: 0.7 }, prize: 'liv' },
+    { kind: 'kryperboss', name: 'The crawler', danger: 0.2, pace: { pause: 0.5, windup: 0.9 }, prize: 'sverddel' },
+    { kind: 'hornboss', name: 'The horned', danger: 0.3, pace: { pause: 0.45, windup: 0.9, steady: 1 }, prize: 'evne' },
+    { kind: 'skjoldboss', name: 'The warrior', danger: 0.4, helpers: ['kryper'], pace: { pause: 0.4, windup: 0.85, steady: 1, together: 2 }, prize: 'liv' },
+    { kind: 'kjempeboss', name: 'The giant', danger: 0.5, helpers: ['liten', 'kryper'], pace: { pause: 0.35, windup: 0.8, steady: 1, together: 2 } },
+  ],
+};

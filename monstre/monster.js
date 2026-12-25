@@ -159,7 +159,7 @@ export class Monster {
   }
 
   // Et slag med sverdet. Svarer ja når det har fått nok.
-  strike(x, z, power, force = 1, dizzy = this.kind.shoots && !this.kind.spits ? 0.45 : 1) {
+  strike(x, z, power, force = 1, dizzy = this.kind.dizzy ?? (this.kind.shoots && !this.kind.spits ? 0.45 : 1)) {
     if (this.blocks(x, z)) { this.dent(x, z, force); return false; }
     if (this.armour > 0) {
       // Panseret tar støyten. Et stort skudd sprenger det med en gang.

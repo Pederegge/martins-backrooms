@@ -10,6 +10,7 @@ import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
 import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, TIME, TIMES } from './lett.js';
+import { hello, lost } from './ett-liv.js';
 import { saveTrip } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
@@ -91,6 +92,9 @@ export class Quest {
     this.key = false;     // nøkkelen er satt sammen
     this.core = false;    // strømkjernen til romjageren
     this.lives = LIVES;
+    this.single = false;  // modusen Ett liv, se ett-liv.js
+    this.run = 0;         // sekunder du har spilt i den
+    this.over = false;    // det ene livet er brukt opp
     this.eased = new Map(); // hvor mye lettere hver bane er blitt fordi livene tok slutt der
     this.tempo = new Tempo();
     this.left = TIME;
@@ -147,14 +151,14 @@ export class Quest {
       if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill);
       if (t.type === 'liv') {
         // Der det ikke ligger et liv, kan det av og til ligge en bue i stedet.
-        if (!bane.key || Math.random() < LUCK(bane.key)) this.addItem('liv', at(t, 0.55));
+        if (!this.single && (!bane.key || Math.random() < LUCK(bane.key))) this.addItem('liv', at(t, 0.55));
         else if (BOWS.includes(bane.key) && !this.items.some((i) => i.kind === 'bue') && Math.random() < BOW) this.addItem('bue', at(t, 0.75));
       }
       if (t.type === 'perle') this.addItem('perle', at(t, 0.7), pearls++);
       if (t.type === 'celle') this.addItem('celle', at(t, 0.55), cells++);
       if (t.type === 'sverddel') this.addItem('sverddel', at(t, 0.6));
       if (t.type === 'sverd' && game.wave && !bane.chapter) this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)));
-      if (t.type === 'portal' && isMode(t.to)) this.group.add((this.menu = new ModeBoard(this, t)).mesh);
+      if (t.type === 'portal' && isMode(t.to) && !isMode(bane.key)) this.group.add((this.menu = new ModeBoard(this, t)).mesh);
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') this.makePod(at(t));
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
@@ -203,9 +207,9 @@ export class Quest {
     if (!key || key === 'martins-kart' || isMode(key)) return;
     const { sword } = game;
     saveTrip({
-      map: key, lives, core, stage, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])],
+      map: key, lives, core, stage, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
       sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned) },
-    });
+    }, this.single);
   }
 
   // Du begynner et stykke tilbake, og da skal du ha litt tid.
@@ -260,13 +264,15 @@ export class Quest {
 
   greet() {
     if (this.begun && !this.chapter && !this.fight) return;
-    this.game.say(this.chapter?.hello ?? {
+    const goal = this.chapter?.hello ?? {
       'martins-kart': 'Find the 4 key pieces.',
       romskip: 'Find 2 fuel cells.',
       arena: 'Pull out the sword.',
       havet: 'Find the 3 pearls.',
       bum: 'One house hides the core.\nRemember the colours!',
-    }[this.bane.key] ?? '', 6);
+    }[this.bane.key] ?? '';
+    this.game.say(this.single && !this.greeted ? hello(goal) : goal, 6);
+    this.greeted = true;
   }
 
   addItem(kind, position, id) {
@@ -532,7 +538,7 @@ export class Quest {
     if (this.chapter?.below) write(pen, this.chapter.below.toUpperCase(), 28, 298, 46, '#ffc46a', { weight: 700 }); // en modus uten liv
     else {
       heart(pen, 54, 298, 25, '#ff5a4a');
-      cells(pen, 100, 274, 392, 48, Math.max(LIVES, this.lives), this.lives, '#ff5a4a', '#3a1512');
+      cells(pen, 100, 274, 392, 48, this.single ? 1 : Math.max(LIVES, this.lives), this.lives, '#ff5a4a', '#3a1512');
     }
     this.screen.needsUpdate = true;
   }
@@ -566,6 +572,8 @@ export class Quest {
     }
     if (this.opening) return;
     if (!this.arrived) this.remember();
+    if (this.single && !game.light) this.run += delta;
+    if (this.over && !game.scare && (!game.trip || game.trip.kind === 'slutt')) { this.startOver(); return; }
     if (game.trip?.kind === 'slutt') {
       this.finale?.update(delta);
       if (!this.finale?.timed) return;
@@ -671,7 +679,7 @@ export class Quest {
   }
 
   // Tiden er ute, og du er fortsatt her.
-  get late() { return this.ticking && !this.left; }
+  get late() { return (this.ticking && !this.left) || Boolean(this.chapter?.late); }
 
   // Klokka går på alle kartene i spillet, men bare når du er utenfor det trygge området og det er noe som jager deg.
   tick(delta, cx, cy) {
@@ -830,7 +838,11 @@ export class Quest {
     const { game } = this;
     if (this.chapter?.lose) return this.chapter.lose();
     this.lives--;
-    if (this.lives > 0) {
+    if (this.single) {
+      if (!this.over) lost(this);
+      this.over = true;
+      this.lives = 0;
+    } else if (this.lives > 0) {
       this.retry();
       if (told) { if (!this.begun) this.greet(); }
       else if (!told) game.say(`${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
@@ -844,6 +856,12 @@ export class Quest {
       game.say(this.dive || this.bane.key === 'ruinbyen' ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
     }
     this.refresh();
+  }
+
+  // Det ene livet er borte. Det blir mørkt, og historien begynner helt forfra.
+  startOver() {
+    this.over = false;
+    this.game.startTrip('kart', { ...this.bane.start(), to: 'ettliv', again: true });
   }
 
   // Hvor spent er det nå? Brukes av musikken. left er sekundene som er igjen på klokka, eller null når den står.

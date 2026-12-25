@@ -2,6 +2,8 @@
 // Hver modus er et kart i MAPS i bane.js med et eget kapittel. Portalen ved tavla fører dit du har valgt.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
+import { PLACES, readTrip } from './lagret.js';
+import { ORDER } from './lett.js';
 import { Buttons } from './knapper.js';
 import { BAD, DIM, LAMP, ON, blank, piece, write } from './teknikk.js';
 
@@ -14,6 +16,9 @@ export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 export const MODES = [
   { key: 'gladiator', name: 'Gladiator', best: (r) => r.wave && `wave ${r.wave}` },
   { key: 'monsteret', name: 'Be the monster', best: (r) => r.caught && `${r.caught} chimps` },
+  { key: 'uendelig', name: 'Endless halls', best: (r) => r.floor && `floor ${r.floor}` },
+  { key: 'bossjakt', name: 'Boss rush', best: (r) => (r.time ? clock(r.time) : r.beaten && `${r.beaten} bosses`) },
+  { key: 'ettliv', name: 'One life', best: (r) => (r.time ? clock(r.time) : r.place && PLACES[ORDER[r.place]]) },
 ];
 
 export const isMode = (key) => MODES.some((m) => m.key === key);
@@ -40,7 +45,13 @@ export function beat(key, now, less = []) {
   return true;
 }
 
-export const bestOf = (mode) => mode.best(recordOf(mode.key)) || '';
+// Linja under navnet: rekorden, eller stedet du er kommet til i en tur som ikke er over.
+export function noteOf(mode) {
+  const going = mode.key === 'ettliv' && PLACES[readTrip(true)?.map];
+  if (going) return `Continue: ${going}`;
+  const best = mode.best(recordOf(mode.key));
+  return best ? `Best: ${best}` : '';
+}
 
 // --- Det du hadde med deg fra historien ---
 
@@ -64,6 +75,16 @@ export function giveBack(quest) {
   game.loseSkills();
   game.keepSkills(aside.skills, aside.waiting);
   quest.aside = null;
+}
+
+// Hvor spent det er når det er vanlige monstre rundt deg. least er det roligste det blir.
+export function tensionOf(game, least = 0.2) {
+  let [tension, hunted] = [least, false];
+  for (const h of game.hunters) {
+    if (h.state === 'jager') hunted = true;
+    tension = Math.max(tension, 1 - Math.hypot(h.x - game.head.x, h.z - game.head.z) / 16);
+  }
+  return { tension: Math.min(1, tension), hunted };
 }
 
 // --- Tavla i lobbyen ---
@@ -133,10 +154,10 @@ export class ModeBoard {
     MODES.forEach((m, i) => {
       const y = (TOP + (i + 0.5) * ROW) * s;
       const on = m.key === chosen;
-      const best = bestOf(m);
+      const note = noteOf(m);
       if (on) { pen.fillStyle = '#123524'; pen.fillRect(14, y - 0.43 * ROW * s, DOTS - 28, 0.86 * ROW * s); }
-      write(pen, m.name.toUpperCase(), 30, best ? y - 15 : y, 36, on ? ON : '#58b486', { weight: 700 });
-      if (best) write(pen, `BEST: ${best.toUpperCase()}`, 30, y + 22, 24, on ? '#ffc46a' : '#a07c46');
+      write(pen, m.name.toUpperCase(), 30, note ? y - 15 : y, 36, on ? ON : '#58b486', { weight: 700 });
+      if (note) write(pen, note.toUpperCase(), 30, y + 22, 24, on ? '#ffc46a' : '#a07c46');
     });
     map.needsUpdate = true;
   }
