@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { WALL } from './ruinby.js';
 
 // Alt i sekunder. pounds er når den slår i muren, out når den bryter gjennom, walk hvor lenge den bruker til båten,
-// foot hvor lenge foten henger over deg, og kinder hvor mye mer tid du får for hver gang den har tatt deg.
-export const COMES = { pounds: [2.5, 6, 9.5, 12], out: 14, walk: 24, foot: 6, kinder: 14 };
+// foot hvor lenge foten henger over deg, kinder hvor mye mer tid du får for hver gang den har tatt deg,
+// og dead hvor stor del av walk den bruker når motoren har kvelt seg.
+export const COMES = { pounds: [2.5, 6, 9.5, 12], out: 14, walk: 24, foot: 6, kinder: 14, dead: 0.75 };
 const [FROM, STOP] = [41, 13.5]; // hvor den går fra og til, langs z
 const LONG = 3.7;                // meter i hvert steg
 const smooth = THREE.MathUtils.smoothstep;
@@ -57,8 +58,8 @@ export class Chase {
       this.pounded++;
       city.slam(32 + (Math.random() - 0.5) * 5, 1 + 0.25 * this.pounded);
     }
-    // Er du rask, kommer den litt før.
-    if (this.time < COMES.out + this.extra * 0.4 - 2.5 * Math.min(2, this.ride.step)) return;
+    // Er du rask, kommer den i det motoren kveles. Se stall() i storm.js.
+    if (this.time < COMES.out + this.extra * 0.4) return;
     this.part = 'går';
     this.heading = Math.PI;
     this.feet = { L: new THREE.Vector3(30.2, this.floor(30, FROM), FROM), R: new THREE.Vector3(33.8, this.floor(33, FROM), FROM) };
@@ -97,7 +98,7 @@ export class Chase {
       // Så lenge hviler den før det neste steget. Tiden den har igjen, og hvor langt du er kommet, bestemmer.
       const left = Math.max(1, Math.ceil((this.z - STOP) / LONG * 2));
       const hurry = 1 + 0.35 * this.ride.step;
-      this.pause = Math.max(0.05, ((COMES.walk + this.extra - this.gone) / hurry) / left - 1.05);
+      this.pause = Math.max(0.05, ((COMES.walk * (this.ride.stalled && !this.caught ? COMES.dead : 1) + this.extra - this.gone) / hurry) / left - 1.05);
       return;
     }
     if ((this.pause -= delta) > 0) return;

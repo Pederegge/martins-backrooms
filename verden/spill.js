@@ -967,13 +967,24 @@ export class Game {
     if (!this.inVR) this.camera.position.y += (EYES - eyes) * Math.min(1, delta * 14);
   }
 
+  // På skjerm: noe å klatre på rett foran deg.
+  holdNear() {
+    if (!this.bane.holdAt) return null;
+    const flat = Math.hypot(this.forward.x, this.forward.z) || 1;
+    for (const d of [0.35, 0.55]) for (const y of [-0.45, 0, 0.2]) {
+      const hold = this.bane.holdAt(this.head.x + this.forward.x / flat * d, this.head.y + y, this.head.z + this.forward.z / flat * d);
+      if (hold) return hold;
+    }
+    return null;
+  }
+
   // Holder kroppen over bakken og under taket.
   settle(delta, at, swimming) {
     const bottom = this.baseAt(at.x, at.z);
     const slow = Math.min(1, delta * 12);
     if (!this.inVR) {
       // Hold V inntil en stamme for å klatre.
-      const trunk = !swimming && this.keys.has('KeyV') && trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5);
+      const trunk = !swimming && this.keys.has('KeyV') && (trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5) ?? this.holdNear());
       const over = this.low - bottom;
       const falling = !swimming && !trunk && over > (this.fallSpeed ? 0 : 0.35); // små kanter og bakker går du mykt ned
       this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * delta) : 0;

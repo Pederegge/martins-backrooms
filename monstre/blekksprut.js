@@ -5,6 +5,9 @@ import { loadFigure } from './figur.js';
 import { Joints, PLAIN, hide } from './ledd.js';
 
 export const ARMS = 8;
+export const SORE = 0.5;         // så langt ute på armen sitter det såre stedet, fra 0 til 1. Der ryker den
+const LOOSE = 3;                // så mange avrevne armer kan være i lufta samtidig
+const ALL = ARMS + LOOSE;
 const SIZE = 10;                 // figuren er 2,4 meter i Blender
 const EYES = [0.162, 2.055, 0.318, 0.132]; // midten av øynene og størrelsen, i figurens mål
 const ROOTS = [4.4, 7.6, 10.8, 12.6, 11.8, 9.6, 6.4, 3.2]; // så høyt på kroppen sitter armene, i meter
@@ -93,19 +96,19 @@ function armShape() {
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('bump', new THREE.Float32BufferAttribute(bump, 2));
-  g.setAttribute('which', new THREE.InstancedBufferAttribute(Float32Array.from({ length: ARMS }, (_, i) => i), 1));
+  g.setAttribute('which', new THREE.InstancedBufferAttribute(Float32Array.from({ length: ALL }, (_, i) => i), 1));
   g.setIndex(index);
-  g.instanceCount = ARMS;
+  g.instanceCount = ALL;
   return g;
 }
 
 function armMaterial({ DUSTY, air }) {
-  const list = () => ({ value: Array.from({ length: ARMS }, () => new THREE.Vector3()) });
+  const list = () => ({ value: Array.from({ length: ALL }, () => new THREE.Vector3()) });
   return new THREE.ShaderMaterial({
-    uniforms: { ...air, uA: list(), uB: list(), uC: list(), uD: list(), uUnder: list(), uState: list() },
+    uniforms: { ...air, uA: list(), uB: list(), uC: list(), uD: list(), uUnder: list(), uState: list(), uPart: { value: Array.from({ length: ALL }, (_, i) => new THREE.Vector3(0, i < ARMS ? 1 : 0, 0)) } },
     vertexShader: /* glsl */`
       attribute vec2 bump; attribute float which; uniform float uTime;
-      uniform vec3 uA[${ARMS}], uB[${ARMS}], uC[${ARMS}], uD[${ARMS}], uUnder[${ARMS}], uState[${ARMS}];
+      uniform vec3 uA[${ALL}], uB[${ALL}], uC[${ALL}], uD[${ALL}], uUnder[${ALL}], uState[${ALL}], uPart[${ALL}]; // uPart er hvor på armen den begynner og slutter, og hvor mye det såre stedet lyser
       varying vec3 vN, vP; varying vec4 vAt; varying vec2 vBump;
       vec3 path(int i, float t, out vec3 along) {
         float s = 1.0 - t;
@@ -129,7 +132,7 @@ function armMaterial({ DUSTY, air }) {
       }
       void main() {
         int i = int(which + 0.5);
-        float t = clamp(position.z, 0.0, 1.0);
+        float whole = clamp(position.z, 0.0, 1.0), t = clamp(whole, uPart[i].x, uPart[i].y);
         vec3 along, x2, p = path(i, t, along), ahead = path(i, min(t + 0.012, 1.0), x2), back = path(i, max(t - 0.012, 0.0), x2);
         along = normalize(ahead - back + 1e-5);
         vec3 under = uUnder[i] - along * dot(uUnder[i], along);
@@ -138,6 +141,9 @@ function armMaterial({ DUSTY, air }) {
         float thick = 1.72 * pow(1.0 - t, 0.72) * (1.0 + 0.22 * sin(3.1416 * smoothstep(0.02, 0.62, t))) + 0.10 * (1.0 - t * 0.8);
         // Spyttet kommer som en bul som vandrer mot tuppen.
         thick *= 1.0 + 0.55 * uState[i].y * smoothstep(0.16, 0.0, abs(t - uState[i].y));
+        // Verkebyllen der huden er tynn. Det er dit du skal skyte.
+        thick *= 1.0 + 0.55 * uPart[i].z * smoothstep(0.055, 0.0, abs(t - ${SORE}));
+        if (abs(whole - t) > 0.0001 || uPart[i].y < 0.01) thick = 0.0;
         vec2 round = position.xy * vec2(1.12, 0.88);
         float cup = step(0.001, bump.x);
         vP = p + (side * round.x + up * round.y) * thick + along * cup * (bump.x - 1.0) * thick * 0.72;
@@ -147,7 +153,7 @@ function armMaterial({ DUSTY, air }) {
         gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      varying vec3 vN, vP; varying vec4 vAt; varying vec2 vBump; uniform vec3 uState[${ARMS}];
+      varying vec3 vN, vP; varying vec4 vAt; varying vec2 vBump; uniform vec3 uState[${ALL}], uPart[${ALL}];
       ${DUSTY}
       float rnd(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       float cloud(vec3 p) {
@@ -176,6 +182,14 @@ function armMaterial({ DUSTY, air }) {
         vec3 s = uState[int(vAt.w + 0.5)];
         float acid = s.y * (smoothstep(0.20, 0.0, abs(vAt.z - s.y)) + smoothstep(0.80, 1.0, vAt.z));
         shine += vec3(0.34, 0.85, 0.06) * acid * (0.55 + 0.45 * fine);
+        vec3 part = uPart[int(vAt.w + 0.5)];
+        // Det såre stedet: tynn, spent hud som lyser og banker.
+        float sore = part.z * smoothstep(0.045, 0.01, abs(vAt.z - ${SORE}));
+        shine += vec3(0.62, 0.95, 0.24) * sore * (0.35 + 0.75 * fine) * (0.7 + 0.3 * sin(uTime * 5.0 + vAt.w * 1.3));
+        // Der armen er revet av, er den lys og ujevn inni.
+        float torn = max(step(part.y, 0.99) * smoothstep(0.022, 0.0, part.y - vAt.z), step(0.01, part.x) * smoothstep(0.022, 0.0, vAt.z - part.x));
+        c = mix(c, mix(vec3(0.42, 0.16, 0.40), nut, fine) * (0.6 + 0.7 * b), torn);
+        shine += nut * torn * 0.18 * fine;
         gl_FragColor = vec4(dusty(c, n, p) + shine, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -203,7 +217,8 @@ export async function makeKraken(look = PLAIN) {
   const arms = new THREE.Mesh(armShape(), armMaterial(look));
   arms.frustumCulled = false;
   root.add(body, arms);
-  const { uA, uB, uC, uD, uUnder, uState } = arms.material.uniforms;
+  const { uA, uB, uC, uD, uUnder, uState, uPart } = arms.material.uniforms;
+  const loose = Array.from({ length: LOOSE }, () => ({ left: 0, push: [0, 1, 2, 3].map(() => new THREE.Vector3()) }));
   const beard = Array.from({ length: 6 }, (_, i) => [0, 1, 2].map((k) => `Skjegg${i}_${k}`));
 
   const sides = Array.from({ length: ARMS }, (_, i) => ({
@@ -217,6 +232,39 @@ export async function makeKraken(look = PLAIN) {
   return {
     root,
     head: new THREE.Vector3(), // der hodet er nå, til lyd
+
+    // Et sted på arm nummer i, der t er hvor langt ut. Samme regning som i skyggeleggeren, uten krøllen ytterst.
+    spot(i, t, to) {
+      const s = 1 - t;
+      to.set(0, 0, 0).addScaledVector(uA.value[i], s * s * s).addScaledVector(uB.value[i], 3 * s * s * t).addScaledVector(uC.value[i], 3 * s * t * t).addScaledVector(uD.value[i], t * t * t);
+      const calm = Math.sin(Math.PI * t) * (1 - 0.7 * uState.value[i].x);
+      const now_ = look.air.uTime.value;
+      const k = i * 2.4;
+      to.x += calm * 1.1 * Math.sin(now_ * 0.9 + k + t * 7);
+      to.y += calm * 0.7 * Math.sin(now_ * 1.2 + k + t * 5);
+      to.z += calm * 0.9 * Math.sin(now_ * 0.75 + k + t * 6);
+      return to;
+    },
+
+    // Hvor mye det såre stedet på armene lyser, fra 0 til 1.
+    sore(much) { for (let i = 0; i < ARMS; i++) uPart.value[i].z = uPart.value[i].y < 1 ? 0 : much; },
+
+    // Armen ryker. Stumpen blir sittende, og resten virvler ned i sjøen. fling er veien den kastes.
+    cut(i, fling = null) {
+      if (uPart.value[i].y < 1) return;
+      uPart.value[i].set(0, SORE, 0);
+      if (!fling) return;
+      const n = loose.reduce((best, l, j) => (l.left < loose[best].left ? j : best), 0);
+      const j = ARMS + n;
+      for (const u of [uA, uB, uC, uD, uUnder, uState]) u.value[j].copy(u.value[i]);
+      uState.value[j].y = 0;
+      uPart.value[j].set(SORE, 1, 0);
+      loose[n].left = 3;
+      // Bruddet kastes høyest, og tuppen henger etter.
+      loose[n].push.forEach((p, k) => p.copy(fling).multiplyScalar(1 - 0.12 * k).y += 13 - 3.2 * k);
+    },
+
+    whole() { uPart.value.forEach((p, i) => p.set(0, i < ARMS ? 1 : 0, 0)); for (const l of loose) l.left = 0; },
 
     // hurt er 1 når den blir truffet og faller mot 0. dying går fra 0 til 1 mens den segner om.
     update(delta, { at, heading, look: eye, mouth = 0, hurt = 0, dying = 0, arms: goals }) {
@@ -254,6 +302,18 @@ export async function makeKraken(look = PLAIN) {
       }));
       joints.apply();
       this.head.copy(by.Hode.at).applyAxisAngle(Y, heading).multiplyScalar(SIZE).add(at);
+
+      loose.forEach((l, n) => {
+        if (l.left <= 0) return;
+        l.left -= delta;
+        [uA, uB, uC, uD].forEach((u, k) => {
+          const p = u.value[ARMS + n];
+          l.push[k].y -= 15 * delta;
+          p.addScaledVector(l.push[k], delta);
+          if (p.y < -1) l.push[k].multiplyScalar(Math.exp(-3 * delta)); // sjøen bremser den
+        });
+        if (l.left <= 0) uPart.value[ARMS + n].set(0, 0, 0);
+      });
 
       goals.forEach(({ tip, power = 0, spit = 0, curl = 0.9 * power, whip = 0 }, i) => {
         // Armen sitter på den siden der tuppen er, så den ikke krysser foran ansiktet.
