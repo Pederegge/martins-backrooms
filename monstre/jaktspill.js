@@ -224,6 +224,15 @@ export class HuntGame extends Game {
     };
   }
 
+  // Kroppen har et eget utseende når du er usynlig. Det gjøres klart på forhånd, så det ikke hakker når du bruker evnen.
+  rehearse() {
+    if (!this.me) return;
+    const { faint } = this.me;
+    this.me.ghost(true);
+    this.renderer.compile(this.me.root, this.camera, this.scene);
+    this.me.ghost(Boolean(faint));
+  }
+
   close() {
     this.endScare();
     for (const h of [...this.heads]) this.drop(h);
@@ -381,8 +390,11 @@ export class HuntGame extends Game {
   // Hendene i VR, til å plukke opp ting med.
   grips() { return Object.values(this.hands()); }
 
+  // Stemmen til noen på kartet. I havet er det bare ålen som har en.
+  get voice() { return (this.monsters[0] ?? this.eel)?.voice; }
+
   // En lyd midt i hodet, uten retning.
-  flat(name, volume, pitch = 1) { const voice = this.monsters[0]?.voice; voice?.once(name, volume, voice.output, pitch); }
+  flat(name, volume, pitch = 1) { const { voice } = this; voice?.once(name, volume, voice.output, pitch); }
 
   // Kjempearmene: treffer en neve et monster, flyr det bakover. På skjermen slår du det som er rett foran deg.
   punch(delta, hands) {
@@ -580,7 +592,7 @@ export class HuntGame extends Game {
   async blasterSound(what) {
     if (what !== 'lad') { this.flat(what === 'damp' ? 'damp' : 'klikk', what === 'damp' ? 0.7 : 0.5); return; }
     this.chargeSound?.stop();
-    const sound = await this.monsters[0]?.voice.once('lad', 0.55, this.monsters[0].voice.output, 1);
+    const sound = await this.voice?.once('lad', 0.55, this.voice.output, 1);
     if (this.blaster.holding) this.chargeSound = sound;
     else sound?.stop();
   }
@@ -686,7 +698,7 @@ export class HuntGame extends Game {
     this.strikeAt ??= new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 2.5 });
     if (this.strikeOut !== this.sound.master) { this.strikeAt.disconnect(); this.strikeAt.connect(this.sound.master); this.strikeOut = this.sound.master; }
     this.strikeAt.positionX.value = at.x; this.strikeAt.positionY.value = at.y; this.strikeAt.positionZ.value = at.z;
-    const { voice } = this.monsters[0] ?? {};
+    const { voice } = this;
     return voice && { output: voice.output, once: (name, volume, output, pitch) => voice.once(name, volume, output ?? this.strikeAt, pitch) };
   }
 

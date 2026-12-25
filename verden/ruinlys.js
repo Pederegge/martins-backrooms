@@ -144,7 +144,7 @@ export function cards(map, { sway = 0, pale = 0.35, bright = 1.4 } = {}) {
 // Himmelen: skyer som driver, og et sted der lyset så vidt kommer gjennom.
 export function skyDome(noise) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.ShaderMaterial({
-    uniforms: { ...air, uNoise: noise }, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    uniforms: { ...air, uNoise: noise }, side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise; varying vec3 vWay;
@@ -164,7 +164,7 @@ export function skyDome(noise) {
       }`,
   }));
   sky.frustumCulled = false;
-  sky.renderOrder = -10;
+  sky.renderOrder = 10; // etter alt som er tett
   return sky;
 }
 

@@ -229,14 +229,14 @@ export class Game {
     this.scene.add(world.group);
     // Lydsystemet må startes av et klikk, og det er nettopp det som har skjedd når vi kommer hit.
     this.context ??= new AudioContext();
-    this.context.resume();
+    if (!this.asleep || !travelling) this.context.resume();
     this.sound = new Soundscape(this.context, bane);
     this.humming = new Map(); // lyden fra portalene som er åpnet her
     for (const t of bane.things) if (this.opened.has(this.nameOf(t))) this.showOpen(t);
     this.endTrip();
     this.quest.enter(bane);
     this.place(start);
-    this.setAsleep(false);
+    if (!travelling) this.setAsleep(false); // er brillene av mens du reiser, venter spillet til de er på igjen
     this.setLight(false);
     this.water.reset();
     this.running = true;
@@ -397,7 +397,20 @@ export class Game {
   }
 
   // De samme hendene ute i rommet, på enden av de lange armene. De stopper foran vegger og gulv.
+  // Mange spør i samme bilde, så svaret huskes til hendene eller kroppen har flyttet seg. Hver får sin egen kopi.
   hands() {
+    const { elements: e } = this.body.matrixWorld;
+    const { x, y, z } = this.head;
+    const w = (this.where ??= {});
+    if (w.held !== this.held || w.trip !== this.trip || w.bane !== this.bane || w.x !== x || w.y !== y || w.z !== z || w.a !== e[12] || w.b !== e[13] || w.c !== e[14] || w.d !== e[0] || w.e !== e[8]) {
+      Object.assign(w, { held: this.held, trip: this.trip, bane: this.bane, x, y, z, a: e[12], b: e[13], c: e[14], d: e[0], e: e[8], at: this.findHands() });
+    }
+    const out = {};
+    for (const side in w.at) { const h = w.at[side]; out[side] = { position: h.position.clone(), direction: h.direction.clone(), up: h.up?.clone() }; }
+    return out;
+  }
+
+  findHands() {
     const out = {};
     for (const [side, h] of Object.entries(this.held ?? {})) {
       const direction = h.direction.clone().transformDirection(this.body.matrixWorld);
@@ -469,6 +482,7 @@ export class Game {
     const before = renderer.getRenderTarget();
     renderer.xr.enabled = false;
     renderer.setRenderTarget(target);
+    this.rehearse?.();
     renderer.render(scene, this.camera);
     renderer.setRenderTarget(before);
     renderer.xr.enabled = enabled;

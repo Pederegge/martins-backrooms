@@ -38,8 +38,9 @@ export class Crowd {
     this.pace = { ...CALM };
     this.active.length = 0;
     this.pause = 0;
-    for (const s of this.shocks) s.dispose();
-    this.shocks.length = 0;
+    // Bølgen lages før kampen, så det ikke hakker første gang noen slår i bakken.
+    if (!this.shocks.length) this.shocks.push(new Shock(this.scene));
+    for (const s of this.shocks) s.mesh.visible = false;
   }
 
   release(monsters) {

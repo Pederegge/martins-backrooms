@@ -496,7 +496,7 @@ export function sky() {
       varying vec3 vWay;
       void main() {
         vWay = position;
-        gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position * 60.0, 1.0);
+        gl_Position = (projectionMatrix * viewMatrix * vec4(cameraPosition + position * 60.0, 1.0)).xyww; // bak alt annet
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise;

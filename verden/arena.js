@@ -258,7 +258,7 @@ export class Arena {
     this.people = look.billboards(people, set.crowd);
     const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
     sky.frustumCulled = false;
-    sky.renderOrder = -10;
+    sky.renderOrder = 10;
     meshes.push(this.people, sky);
     const spot = new THREE.Vector3(MIDDLE, HEIGHT + SEAT * RISE, MIDDLE - FLAT - (SEAT + 0.5) * DEEP);
     this.illusion = new Illusion(spot, MIDDLE, along(0.3).map(({ x, z }) => [x, z]), [this.people, sky, ...meshes.filter((m) => m.geometry === cloths || m.geometry === holes)]);

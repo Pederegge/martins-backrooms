@@ -5,7 +5,7 @@ import { Atmosphere } from './atmos.js';
 
 const PAD = 0.2;        // ekstra lyd i hver ende av en sløyfe. Samme tall står i verktoy/lyder.py.
 const HEARD = 20;       // så langt unna kan en lyd høres, i meter
-const AT_ONCE = 8;      // brillene får høyst så mange steder å regne på samtidig
+const AT_ONCE = 6;      // brillene får høyst så mange steder å regne på samtidig
 const DUCK = 0.6;       // så mye viker alt annet når musikken skinner
 const LOUDNESS = { summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
 
