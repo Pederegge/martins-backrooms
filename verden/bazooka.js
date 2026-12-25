@@ -1,6 +1,8 @@
 // Bazookaen du finner blant vrakene i stormen. Den ligger på skulderen og sikter dit høyre hånd peker. Rakettene søker litt mot målet.
 import * as THREE from 'three';
-import { Pile, air } from './ruinlys.js';
+import { shared } from './flater.js';
+import { Pile } from './ruinlys.js';
+import { Blasts } from './smell.js';
 
 const FAST = 34;       // meter i sekundet
 const AGAIN = 1.5;     // sekunder mellom hvert skudd
@@ -27,9 +29,10 @@ function model(mats) {
 }
 
 export class Bazooka {
-  // targets() er en liste med { position, radius, hit(sted) }.
-  constructor(game, group, mats, { targets, puffs, ground }) {
-    Object.assign(this, { game, group, targets, puffs, ground, owned: false, wait: 0, flying: [], down: false });
+  // targets() er en liste med { position, radius, hit(sted) }. load er rakettene du begynner med, og most er så mange du kan bære.
+  // onEmpty() kalles når du skyter uten å ha noen igjen.
+  constructor(game, group, mats, { targets, puffs, ground, load = 6, most = load, onEmpty = () => {} }) {
+    Object.assign(this, { game, group, targets, puffs, ground, most, onEmpty, owned: false, wait: 0, flying: [], down: false });
     this.root = model(mats);
     group.add(this.root);
     const nose = new Pile();
@@ -42,17 +45,33 @@ export class Bazooka {
     this.ring.renderOrder = 8;
     this.ring.visible = false;
     group.add(this.ring);
-    const ball = () => new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.ShaderMaterial({
-      uniforms: { uAge: { value: 1 }, uDim: air.uDim }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: 'varying vec3 vN, vV; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
-      fragmentShader: `uniform float uAge, uDim; varying vec3 vN, vV; void main() { float e = max(dot(normalize(vN), normalize(vV)), 0.0);
-        gl_FragColor = vec4(mix(vec3(1.0, 0.75, 0.35), vec3(0.9, 0.2, 0.03), uAge) * pow(e, 1.5) * pow(1.0 - uAge, 1.4) * 1.3 * uDim, 1.0);
-        #include <colorspace_fragment>
-      }`,
-    }));
-    this.blasts = [ball(), ball()];
-    this.boom = 0;
-    for (const b of this.blasts) { b.visible = false; b.renderOrder = 5; group.add(b); }
+    // Rakettene du har igjen, som prikker rundt siktet og i holderen på siden av løpet.
+    this.dots = Array.from({ length: most }, (_, i) => {
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.075, 10), this.ring.material);
+      const a = Math.PI * (0.5 + 0.13 * ((most - 1) / 2 - i)) + Math.PI;
+      dot.position.set(Math.cos(a) * 0.98, Math.sin(a) * 0.98, 0);
+      dot.renderOrder = 8;
+      this.ring.add(dot);
+      return dot;
+    });
+    this.spare = Array.from({ length: most }, (_, i) => {
+      const m = new THREE.Mesh(this.rocket, mats.iron);
+      m.scale.setScalar(0.62);
+      m.position.set(i % 2 ? 0.105 : -0.105, 0.2 - 0.062 * (i >> 1), 0.3);
+      this.root.add(m);
+      return m;
+    });
+    this.blasts = new Blasts(group, shared.uNoise);
+    this.fill(load);
+  }
+
+  // Så mange raketter har du. Svarer med hvor mange det ble plass til.
+  fill(n) {
+    const was = this.load ?? 0;
+    this.load = Math.min(this.most, Math.max(0, n));
+    this.spare.forEach((m, i) => { m.visible = i < this.load; });
+    this.dots.forEach((m, i) => { m.visible = i < this.load; });
+    return this.load - was;
   }
 
   // Legger den et sted, så noen kan finne den.
@@ -113,12 +132,19 @@ export class Bazooka {
     this.ring.position.lerp(spot, Math.min(1, delta * 16));
     this.ring.lookAt(game.head);
     this.ring.scale.setScalar(this.ring.position.distanceTo(game.head) * 0.055 * (1 + 0.8 * (this.wait / AGAIN)));
-    this.ring.material.color.set(goal ? 0xff3a20 : 0xffffff);
+    this.ring.material.color.set(!this.load ? 0x8a8a84 : goal ? 0xff3a20 : 0xffffff);
     this.ring.material.opacity = this.wait ? 0.3 : 0.85;
     const pressed = game.inVR ? this.trigger('R') : clicked;
     const fire = pressed && !this.down && !this.wait;
     this.down = game.inVR && pressed;
     if (!fire) return false;
+    if (!this.load) {
+      this.wait = 0.4;
+      game.sound.once('knapp');
+      this.onEmpty();
+      return false;
+    }
+    this.fill(this.load - 1);
     this.wait = AGAIN;
     this.kick = 1;
     const mesh = new THREE.Mesh(this.rocket, this.mats.iron);
@@ -147,30 +173,29 @@ export class Bazooka {
         return line.closestPointToPoint(t.position, true, new THREE.Vector3()).distanceTo(t.position) < t.radius;
       });
       if (!hit && f.left > 0 && position.y > Math.max(-0.3, this.ground(position.x, position.z))) continue;
-      this.burst(position, hit ? 4.5 : 2.6);
+      this.burst(position, hit ? 5.2 : 3.2, Boolean(hit));
       hit?.hit(position.clone());
       f.mesh.removeFromParent();
       this.flying.splice(this.flying.indexOf(f), 1);
     }
-    for (const b of this.blasts) {
-      const { uAge } = b.material.uniforms;
-      if (!b.visible) continue;
-      uAge.value = Math.min(1, uAge.value + delta * 2.2);
-      b.scale.setScalar(b.userData.size * (0.35 + 0.65 * Math.sqrt(uAge.value)));
-      b.visible = uAge.value < 1;
-    }
+    this.blasts.update(this.game.head);
   }
 
-  burst(at, size) {
-    const b = this.blasts[this.boom++ % this.blasts.length];
-    b.position.copy(at);
-    b.userData.size = size;
-    b.material.uniforms.uAge.value = 0;
-    b.visible = true;
-    for (let i = 0; i < 9; i++) { const a = i * 0.7; this.puffs.puff(at.x, at.y, at.z, size * 0.8, 2, Math.cos(a) * size * 1.4, 1 + 2 * Math.random(), Math.sin(a) * size * 1.4); }
-    this.game.sound.from('eksplosjon', at.toArray(), { level: 3, reach: 14 });
-    this.game.shudder(0.7, 350);
+  // hit er sant når raketten traff blekkspruten.
+  burst(at, size, hit) {
+    const wet = !hit && at.y < 3;
+    this.blasts.burst(at, size, hit);
+    const { puffs } = this;
+    for (let i = 0; i < 9; i++) { const a = i * 0.7; puffs.puff(at.x, at.y, at.z, size * 0.8, 2, Math.cos(a) * size * 1.2, 1 + 2 * Math.random(), Math.sin(a) * size * 1.2); }
+    // I vannet slår den opp en søyle som faller ned igjen.
+    if (wet) for (let i = 0; i < 9; i++) puffs.puff(at.x + (Math.random() - 0.5) * 1.6, 0.6 + i * 0.5, at.z + (Math.random() - 0.5) * 1.6, 2.4 + 0.2 * i, 1.5 + 0.08 * i, (Math.random() - 0.5) * 2, 9 + 1.3 * i, (Math.random() - 0.5) * 2);
+    const { sound } = this.game;
+    const spot = at.toArray();
+    sound.from('eksplosjon', spot, { level: 3.4, rate: hit ? 0.82 : 1, reach: 16 });
+    if (hit) sound.from('titantramp', spot, { level: 2, rate: 0.7, reach: 16 }); // dypet i smellet
+    if (wet) sound.from('plaskstor', spot, { level: 1.6, rate: 0.8, reach: 10 });
+    this.game.shudder(hit ? 1 : 0.6, hit ? 480 : 300);
   }
 
-  clear() { for (const f of this.flying) f.mesh.removeFromParent(); this.flying = []; }
+  clear() { for (const f of this.flying) f.mesh.removeFromParent(); this.flying = []; this.blasts.clear(); }
 }

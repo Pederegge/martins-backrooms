@@ -10,18 +10,20 @@ export const TITAN = {
   tall: 26,
   sole: [1.35, 2.3],   // halve bredden og lengden på fotsålen
   stride: 8.5,         // det lengste steget
-  walk: [1.7, 1.15],    // så lenge varer et steg når den leter, og når den jager
+  walk: [1.35, 0.95],   // så lenge varer et steg når den leter, og når den jager
   follow: 0.6,         // skyggen følger deg så lenge
   locked: 2.3,         // og så lenge står den stille før foten kommer
   slam: 0.3,           // den siste delen av det, når foten faller
   rest: [1.6, 1.1],    // pusten mellom hvert tramp, til å begynne med og når strømmen er på
   reach: 14,           // så nær må den være for å trampe
   gaze: 6.5,           // så bredt er lyset fra øynene på bakken, i radius
-  sweep: [7.5, 24],    // så fort flytter blikket seg når den leter, og når den jager
+  sweep: [9, 26],      // så fort flytter blikket seg når den leter, og når den jager
   close: 8,            // er du så nær, merker den deg uten å se rett på deg
   lost: 3,             // så lenge må du være i dekning før den mister deg
   search: 11,          // og så lenge leter den rundt der den så deg sist
-  patience: [15, 10],  // har du sittet så lenge på samme sted, kommer den og kikker inn. Kortere når strømmen er på
+  patience: [9, 6],    // har du sittet så lenge på samme sted, kommer den og kikker inn. Kortere når strømmen er på
+  curious: [17, 9],    // så ofte kikker den under et tak i nærheten av deg, selv om den ikke vet hvor du er
+  peeks: 1.9,          // og så lenge ser den etter der
   // Fra den bøyer seg: ansiktet er nede, hånden kommer, og den når fram.
   down: 1.6, hand: 5.6, grab: 7,
   slip: 2.4,           // så langt må du flytte deg for å komme unna hånden
@@ -157,6 +159,7 @@ export class Titan {
     this.bow = null;      // når den er på vei for å kikke inn til deg
     this.still = 0;       // sekunder du har sittet på samme sted under tak
     this.nest = null;     // og stedet
+    this.curious = 6;     // sekunder til den kikker under et tak på måfå
     this.stuck = 0;       // sekunder den har sett deg uten å komme til
     this.heading = heading;
     this.swing = null;
@@ -243,19 +246,38 @@ export class Titan {
     if (off) { this.still = 0; if (this.bow && !(this.bow.time >= 0)) this.bow = null; return; }
     if (this.bow) {
       // Har du flyttet deg før den er framme, gir den opp og leter videre.
-      if (!(this.bow.time >= 0) && flat(this.bow.at, head) > TITAN.slip) { this.bow = null; this.still = 0; }
+      if (!(this.bow.time >= 0) && !this.bow.check && flat(this.bow.at, head) > TITAN.slip) { this.bow = null; this.still = 0; }
       return;
     }
     if (!this.nest || flat(this.nest, head) > 2.5) { this.nest = head.clone(); this.still = 0; }
     this.still += delta;
     const hidden = this.state === 'leter' && this.bane.covered(head.x, head.z) && this.still > mix(...TITAN.patience, this.fierce);
-    if (!hidden && this.stuck < 2.5) return;
+    if (!hidden && this.stuck < 2.5) { this.wonder(delta, head); return; }
     this.still = this.stuck = 0;
     const pose = this.roads.peep(head, this.at);
     if (!pose || flat(pose, this.at) > 60) return;
     this.bow = { pose, at: head.clone(), time: -1, much: 0, reach: 0 };
     this.last = head.clone();
     this.onPeek('kommer');
+  }
+
+  // Den kikker under takene i nærheten av deg også når den ikke vet hvor du er. Er du der inne, ser den deg.
+  wonder(delta, head) {
+    if (this.state !== 'leter' || (this.curious -= delta) > 0) return;
+    this.curious = 3;
+    let [best, cost] = [null, 45];
+    for (let i = 0; i < 6; i++) {
+      const [a, r] = [Math.random() * 6.28, 3 + 15 * Math.random()];
+      const [x, z] = [head.x + Math.sin(a) * r, head.z + Math.cos(a) * r];
+      if (!this.bane.street(x, z) || !this.bane.covered(x, z)) continue;
+      const at = new THREE.Vector3(x, this.bane.floorFor(x, z, head.y) + 0.7, z);
+      const pose = this.roads.peep(at, this.at);
+      const far = pose ? flat(pose, this.at) : Infinity;
+      if (far < cost) [best, cost] = [{ pose, at, time: -1, much: 0, reach: 0, check: true }, far];
+    }
+    if (!best) return;
+    this.bow = best;
+    this.curious = mix(...TITAN.curious, this.fierce) * (0.8 + 0.4 * Math.random());
   }
 
   // Den er framme: ansiktet ned foran åpningen, og så hånden.
@@ -273,11 +295,17 @@ export class Titan {
       if (bow.up < 2.4) return;
       this.bow = null;
       this.still = 0;
-      this.warm = TITAN.search;
+      if (!bow.check) this.warm = TITAN.search;
       this.wait = 0.4;
       return;
     }
     if (past(0.05)) this.onPeek('ned');
+    if (bow.check && bow.time > down) {
+      bow.much = 1;
+      const found = flat(bow.at, head) < 4.5 && this.bane.covered(head.x, head.z) && !this.game.skills?.active?.('usynlig');
+      if (found) { Object.assign(bow, { check: false, time: down }); bow.at.copy(head); this.onPeek('ser'); } else if (bow.time > down + TITAN.peeks) bow.up = 0;
+      return;
+    }
     if (past(down)) this.onPeek('ser');
     if (past(hand)) this.onPeek('hånd');
     bow.much = smooth(bow.time, 0, down);
@@ -307,7 +335,7 @@ export class Titan {
     this.drift.lerp(way, 1 - Math.exp(-delta * (hunting ? 7 : 3)));
     spot.addScaledVector(this.drift, delta);
     spot.y = mix(spot.y, this.bane.topAt(spot.x, spot.z), 1 - Math.exp(-delta * 4));
-    if (this.bow?.time >= 0) { this.seen = this.bow.time > TITAN.down; this.away = 0; return; }
+    if (this.bow?.time >= 0) { this.seen = !this.bow.check && this.bow.time > TITAN.down; this.away = 0; return; }
     if (!hunting) {
       const seen = open && (flat(spot, head) < TITAN.gaze * 0.9 || flat(this.at, head) < TITAN.close);
       this.seen = seen;

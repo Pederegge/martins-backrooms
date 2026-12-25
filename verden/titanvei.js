@@ -165,6 +165,7 @@ export class Roads {
 
   // Hvor den kan gå ned på huk og se inn til deg: der det er fritt fra kroppen og fram til ansiktet.
   peep(at, from) {
+    if (this.most(at.x, at.z, 4) > 35) return null; // inntil bymuren er det ikke plass til armene
     let [best, cost] = [null, Infinity];
     for (let i = 0; i < 32; i++) for (const far of [9, 8, 10, 11]) {
       const a = (i / 32) * Math.PI * 2;
