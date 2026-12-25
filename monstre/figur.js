@@ -83,6 +83,11 @@ function litMaterial(from, common) {
           float rim = pow(1.0 - clamp(-dot(view, n), 0.0, 1.0), 4.0);
           float spot = pow(max(r.y * 0.85 + 0.15, 0.0), 14.0);
           sheen = uWet * (0.35 + 0.65 * red) * (room * (0.03 + 0.30 * rim) + uSix[2] * spot * 0.28);
+          // Står det et lys bak, skinner det rødt gjennom huden der den er tynnest.
+          vec3 vq = view * view;
+          vec3 behind = vq.x * (view.x > 0.0 ? uSix[0] : uSix[1]) + vq.y * (view.y > 0.0 ? uSix[2] : uSix[3]) + vq.z * (view.z > 0.0 ? uSix[4] : uSix[5]);
+          float thin = 1.0 - clamp(-dot(view, n), 0.0, 1.0);
+          sheen += uWet * behind * vec3(0.42, 0.06, 0.03) * thin * thin;
         }
         outgoingLight = mix(outgoingLight * (vSix + torch) + sheen + uGlow, uHaze * (0.02 + vSix * 0.55), uHazeMix);
         outgoingLight /= 1.0 + 0.3 * outgoingLight;

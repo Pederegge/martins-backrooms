@@ -1,5 +1,7 @@
 // Hvor skarpt bildet i brillene er. Det begynner forsiktig og blir skarpere trinn for trinn så lenge brillene henger med.
 // Mister de bilder, går det ett trinn ned igjen, og så prøver det ikke det trinnet på nytt på samme bane.
+import { shared } from './flater.js';
+
 const BIG = 1.25;                                        // plassen som settes av, som del av det brillene selv foreslår
 const STEPS = [[0.9, 1], [1, 0.8], [1.1, 0.6], [1.2, 0.4]]; // størrelsen på bildet, og hvor grovt det er ytterst
 const CALM = 5;                                          // så mange sekunder må alt gå jevnt før neste trinn
@@ -17,6 +19,9 @@ export class Sharpness {
   // En ny bane kan være tyngre eller lettere enn den forrige.
   reset() {
     this.top = STEPS.length - 1;
+    this.rest = 0;
+    this.fine = true; // dybden i fugene og platene er på
+    shared.uFine.value = 1;
     this.set(0);
   }
 
@@ -30,17 +35,22 @@ export class Sharpness {
   update(now, busy = false) {
     const gap = now - (this.last ?? now);
     this.last = now;
+    if (!this.fine && shared.uFine.value > 0) shared.uFine.value = Math.max(0, shared.uFine.value - Math.min(gap, 50) / 1500); // toner bort, så du ikke ser det
     if (!this.able || !this.xr.isPresenting) return;
     const space = this.xr.getReferenceSpace();
     const pose = space && this.xr.getFrame()?.getViewerPose(space);
     for (const view of pose?.views ?? []) view.requestViewportScale?.(STEPS[this.step][0] / BIG);
-    if (busy || !gap || gap > 200) { Object.assign(this, { time: 0, late: 0, count: 0 }); return; }
+    this.rest = Math.max(0, this.rest - gap / 1000); // venter til dybden er tonet bort, før det måles på nytt
+    if (busy || !gap || gap > 200 || this.rest) { Object.assign(this, { time: 0, late: 0, count: 0 }); return; }
     const usual = 1000 / (this.xr.getSession()?.frameRate || 72);
     this.time += gap / 1000;
     this.count++;
     if (gap > usual * LATE) this.late++;
     if (this.late > 6 && this.late > this.count * 0.06) {
-      if (this.step) { this.top = this.step - 1; this.set(this.step - 1); } else this.set(0);
+      // Skarpheten er viktigere enn dybden i flatene, så den ryker først.
+      if (this.fine && this.step < 2) { this.fine = false; this.rest = 2.5; this.set(this.step); }
+      else if (this.step) { this.top = this.step - 1; this.set(this.step - 1); }
+      else this.set(0);
     } else if (this.time > CALM) this.set(this.late <= 2 ? Math.min(this.top, this.step + 1) : this.step);
   }
 }
