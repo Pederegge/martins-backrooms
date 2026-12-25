@@ -33,7 +33,7 @@ export const PRANKS = 2;       // så mange av husene har noe som venter på deg
 export const COPIES = { health: 3, chase: 1.7, calm: 12, loose: [4, 20], stamina: 8, breath: 9 };
 
 // Hvor mange monstre som er på hvert kart. Der det ikke står noe, bestemmer kartet selv.
-export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 2 };
+export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 3 };
 
 // Den første banen er den letteste: monstrene er trege, ser og hører dårlig, og gir seg fort. Se monstre/jeger.js.
 // Bare ett av dem jager deg om gangen. turns er sekunder de andre venter etterpå, og later hvor mye lenger hvert av dem går rundt før det bryr seg om deg.
