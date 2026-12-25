@@ -17,7 +17,7 @@ export class Terrain extends Bane {
   // wide og long er i ruter. ground er høyden på bakken, open er listen over steder man kan gå: [x0, z0, x1, z1] i meter.
   // pieces er ramper og dekk: { x0, x1, z0, z1, h0, h1, along, solid }. along er 'x' eller 'z', og høyden går fra h0 til h1 den veien.
   // mounds er vrak og steiner man går rett over: { x, z, r, high }. Gulvet stiger mykt opp til toppen av dem.
-  // walls er husvegger som ikke følger rutene: [ax, az, bx, bz]. rooms er hus man kan gå inn i: { x0, z0, x1, z1, high }, der high er taket.
+  // walls er husvegger som ikke følger rutene: [ax, az, bx, bz, topp]. Uten topp er de i veien til du er over første etasje. rooms er hus man kan gå inn i: { x0, z0, x1, z1, high }, der high er taket.
   // houses er husene man kan klatre på, slik ruin() i ruinhus.js svarer: walls er [ax, az, bx, bz, lo, hi], der hver bit av veggen er tett fra lo til hi,
   // og floors er etasjene { x0, z0, x1, z1, at(x, z) }. top er høyden der det ikke er mer å klatre på. Med climb kan man også ta tak i kanten av dekk og ramper.
   // streets er gatene, der titanen holder seg. Uten den er det alt som er åpent.
@@ -141,7 +141,8 @@ export class Terrain extends Bane {
   // Høyere opp enn husene er regnet ut, er de tette hele veien rundt.
   wallsAt(x, z, eyes) {
     if (this.grid && eyes < this.houses.top + 2) return this.near('walls', x, z).filter((w) => w[4] < eyes + 0.05 && w[5] > eyes - EYE + (w[7] ?? OVER));
-    return (this.grid || eyes >= 3.2 ? this.outside : this.walls).filter(([ax, az, bx, bz]) => x > Math.min(ax, bx) - 1 && x < Math.max(ax, bx) + 1 && z > Math.min(az, bz) - 1 && z < Math.max(az, bz) + 1);
+    const low = !this.grid && (eyes < 3.2 || !this.outside.length); // uten hus er det toppen av hver mur som gjelder
+    return (low ? this.walls : this.outside).filter(([ax, az, bx, bz, top = Infinity]) => eyes < top + 0.2 && x > Math.min(ax, bx) - 1 && x < Math.max(ax, bx) + 1 && z > Math.min(az, bz) - 1 && z < Math.max(az, bz) + 1);
   }
 
   // Et sted der noe kan stå eller ligge.
