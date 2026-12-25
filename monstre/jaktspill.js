@@ -1,6 +1,7 @@
 // Spillet med monstre som jager deg, evner og en egen kropp. Bygger på Game i verden/spill.js.
 import * as THREE from 'three';
 import { BANG, Bow, bowMesh } from './bue.js';
+import { ApeVoice } from '../verden/apelyd.js';
 import { CELL, HEIGHT, cellIndex } from '../verden/bane.js';
 import { EYES, Game } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
@@ -408,6 +409,12 @@ export class HuntGame extends Game {
 
   // En lyd midt i hodet, uten retning.
   flat(name, volume, pitch = 1) { const { voice } = this; voice?.once(name, volume, voice.output, pitch); }
+
+  // Apen sier fra om hvordan den har det, når det er plass til det.
+  voicing(delta) {
+    this.mouth ??= new ApeVoice(this);
+    this.mouth.update(delta, !this.scare && !this.trip && !this.light && !this.arena && !this.under && !this.quest.opening && !this.quest.finale && !(this.sound?.shining > 0.7));
+  }
 
   // Kjempearmene: treffer en neve et monster, flyr det bakover. På skjermen slår du det som er rett foran deg.
   punch(delta, hands) {
