@@ -4,6 +4,7 @@ import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { CELL } from '../verden/bane.js';
 import { FILM, shared } from '../verden/flater.js';
+import { EYE, livingEye } from './liv.js';
 
 const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const NIGHT = new THREE.Vector3(1, 1, 1);
@@ -37,7 +38,7 @@ export function loadFigure(path) {
 }
 
 // Rommet har ingen vanlige lamper å lyse på figuren med. Den får i stedet lyset fra seks kanter.
-function litMaterial(from, common) {
+export function litMaterial(from, common, extra = null) {
   // Pupillene lyser litt av seg selv, også i mørket.
   const uniforms = { ...common, uGlow: { value: (from.emissive ?? new THREE.Color(0)).clone().multiplyScalar(from.emissiveIntensity ?? 1) } };
   const m = new THREE.MeshBasicMaterial({ color: from.color, map: from.map, vertexColors: from.vertexColors, side: from.side, alphaTest: from.alphaTest });
@@ -109,7 +110,10 @@ function litMaterial(from, common) {
           outgoingLight += uLamp * (diffuseColor.rgb * hit * 1.8 + 0.35 * shine) / (0.5 + 0.22 * near * near) * (1.0 - 0.7 * uHazeMix);
         }
         #include <opaque_fragment>`);
+    if (from.name === EYE && from.map) livingEye(shader);
+    extra?.(shader);
   };
+  m.customProgramCacheKey = () => `figur ${from.name === EYE && Boolean(from.map)} ${extra?.name ?? ''}`;
   return m;
 }
 
@@ -197,7 +201,7 @@ export class Figure {
     this.root.position.set(0, 0, 0);
     this.root.rotation.set(0, 0, 0);
     this.root.scale.setScalar(1);
-    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uTorch: { value: 0 }, uUnder: { value: 0 }, uCut: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uNeck: { value: new THREE.Vector3() } };
+    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uTorch: { value: 0 }, uUnder: { value: 0 }, uBlink: { value: 0 }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uNeck: { value: new THREE.Vector3() } };
     this.samples = null;
     this.wait = 0;
     this.bones = {};
