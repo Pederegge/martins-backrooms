@@ -80,7 +80,7 @@ export function baked(maps, uniforms, lights, { frame = false, glow = '' } = {})
         vec3 c = light(vP, n, v, paint * (1.0 - data.b), mix(vec3(0.045), paint * 1.3, data.b), clamp(data.g, 0.12, 1.0));
         c += uColour * uGlow * data.r * (0.55 + 0.45 * max(dot(n, v), 0.0));
         ${glow}
-        gl_FragColor = vec4(c / (1.0 + 0.22 * c), 1.0);
+        gl_FragColor = vec4(film(c), 1.0);
         #include <colorspace_fragment>
       }`,
   });

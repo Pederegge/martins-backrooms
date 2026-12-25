@@ -39,6 +39,9 @@ function normalAt(bane, x, z) {
   return [n.x, n.y, n.z];
 }
 
+// Hvor langt det er til nærmeste hus.
+const away = (light, x, z) => Math.min(...light.houses.map((h) => Math.hypot(Math.max(h.x0 - x, 0, x - h.x1), Math.max(h.z0 - z, 0, z - h.z1))), 9);
+
 function grassCell(parts, bane, x, y) {
   const part = parts.get(`floor${GRASS}`, x, y);
   const steps = 4;
@@ -51,7 +54,7 @@ function grassCell(parts, bane, x, y) {
       // Lyset måles inne i ruta, så ikke husveggen kommer i veien.
       const lx = (x + Math.min(0.92, Math.max(0.08, i / steps))) * CELL;
       const lz = (y + Math.min(0.92, Math.max(0.08, j / steps))) * CELL;
-      parts.point(part, [px, h, pz], [px / 2.6, pz / 2.6], parts.light.at(lx, h + 0.05, lz, ...normalAt(bane, px, pz)), 1);
+      parts.point(part, [px, h, pz], [px / 2.6, pz / 2.6], parts.light.at(lx, h + 0.05, lz, ...normalAt(bane, px, pz)), 0.5 + 0.5 * THREE.MathUtils.smoothstep(away(parts.light, px, pz), 0, 0.9)); // mørkere inntil husene
     }
   }
   stitch(part, first, steps, steps, true);

@@ -4,6 +4,7 @@ import { air } from './ruinlys.js';
 import { Limp } from './slapp.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { Voice } from '../monstre/stemme.js';
+import { GroundShadow } from '../monstre/bakkeskygge.js';
 
 export const GUARD = {
   sees: 9,          // så langt ser den, i meter
@@ -65,6 +66,7 @@ export class Guard {
     this.root = new THREE.Group();
     this.root.add(this.figure.root);
     this.figure.spot = this.root.position;
+    this.shadow = new GroundShadow(this.root);
     this.figure.root.scale.setScalar(real ? 1 : SMALL);
     this.sign = sign();
     this.sign.position.y = 2.35;
@@ -204,6 +206,7 @@ export class Guard {
     this.sign.visible = this.up;
     this.position.set(this.x, this.y + 1.15, this.z);
     this.figure.update(delta, this.game.head);
+    this.shadow.lay(this.x, this.y, this.z, 0.8 * (this.state === 'nede' ? 1 - smooth(this.time, GUARD.gone - GUARD.sinks, GUARD.gone) : 1), this.figure);
     this.voice.update?.(root.position, this.game.head, { present: this.up && !this.game.light, chasing: this.state === 'jager' });
   }
 

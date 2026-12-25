@@ -1,6 +1,7 @@
 // Lyset og tåka i ruinbyen, i stormen og på øya. Alt der ute bruker det samme regnestykket, så figurer og hus hører sammen.
 // Sett DUSTY inn i en fragment shader, legg uniforms fra air til, og kall dusty(farge, normal, sted).
 import * as THREE from 'three';
+import { FILM } from './flater.js';
 
 // Lampene på alt man tar i: varmhvitt når noe er klart, og mørkerødt når noe mangler eller er farlig.
 export const [LAMP, WARN] = ['#e8c890', '#b8402a'];
@@ -44,10 +45,11 @@ export const DUSTY = /* glsl */`
     vec3 c = mix(uLow, uGlowing, pow(side, 2.5) * 0.85 + 0.15 * (0.5 + 0.5 * dot(way, uWay)));
     return mix(c, uHigh, smoothstep(0.05, 0.75, way.y)) + uBolt * vec3(0.12, 0.15, 0.18);
   }
+  ${FILM}
   vec3 tone(vec3 c) {
     c *= uDim;
     float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    return max(c / (1.0 + 0.22 * c) + (grain - 0.5) / 900.0, 0.0);
+    return max(film(c) + (grain - 0.5) / 900.0, 0.0);
   }
   vec3 lightOn(vec3 n) {
     return uSoft * (0.72 + 0.4 * n.y) + uSunny * max(dot(n, uWay), 0.0) + uBolt * vec3(0.5, 0.6, 0.7) * (0.6 + 0.4 * n.y);

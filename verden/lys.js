@@ -76,8 +76,16 @@ export class Light {
     return list;
   }
 
-  // Når sola fram hit? Husene kaster skygge. Svaret er 0 eller 1.
-  open(x, y, z) {
+  // Hvor mye av sola når fram hit, fra 0 til 1. Himmelen er overskyet, så skyggene fra husene er myke i kanten.
+  open(x, y, z, nx = 0, nz = 0) {
+    if (!this.houses.length) return 1;
+    let sum = 0;
+    for (const [dx, dz] of [[-0.45, -0.2], [0.45, 0.2], [-0.2, 0.45], [0.2, -0.45]]) sum += this.reaches(x + dx + nx * 0.5, y, z + dz + nz * 0.5); // ut fra veggen, så den ikke skygger for seg selv
+    return sum / 4;
+  }
+
+  // Går strålen mot sola fri av husene?
+  reaches(x, y, z) {
     for (const h of this.houses) {
       // Hvor strålen mot sola går inn i og ut av huset.
       let near = 0.05;
@@ -95,7 +103,7 @@ export class Light {
   // Lyset i ett punkt på en flate. Svaret er [fast rgb, gruppe A rgb, gruppe B rgb, ild].
   at(x, y, z, nx, ny, nz) {
     const out = new Float32Array(10);
-    if (this.bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL))) out.set(dusk(nx, ny, nz, this.open(x, y, z)));
+    if (this.bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL))) out.set(dusk(nx, ny, nz, this.open(x, y, z, nx, nz)));
     for (const s of this.nearby(x, z)) {
       const dx = s.x - x;
       const dy = s.y - y;

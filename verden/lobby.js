@@ -331,6 +331,8 @@ export class Lobby {
     const { metal } = this;
     const { z } = this.group.worldToLocal(this.position.clone());
     this.group.add(piece('lobby', 'bord', { light: ROOM }).translateZ(z));
+    const turned = Math.abs(Math.sin(this.group.rotation.y)) > 0.5;
+    this.group.add(look.contacts([[0, z, 0.75, 1.5], [-0.78, z, 0.32, 1.1], [0.78, z, 0.32, 1.1], [-0.7, DEEP - 0.3, 1.1, 0.5]].map(([x, along, a, b]) => ({ at: this.group.localToWorld(new THREE.Vector3(x, 0.012, along)).toArray(), wide: turned ? [b, a] : [a, b] }))));
     for (const s of [-1, 1]) {
       const stool = piece('lobby', 'krakk', { light: ROOM });
       stool.position.set(s * 0.78, 0, z);
