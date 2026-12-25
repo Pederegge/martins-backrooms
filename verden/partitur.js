@@ -6,12 +6,14 @@ import { Pulse, loadPulse } from './puls.js';
 
 const HUNTS = ['jakt', 'jakt2'];
 const SLOW = 0.62;      // så sakte går den glade sangen når sola er nede
-const SHINING = [1.7, 1.6, 1.5, 1.2, 1.15]; // hvor høyt hjertet spiller på hvert trinn når det skinner
-const UNDER = { jakt: 0.6, fare: 0.55, uro: 0.35 }; // resten av tiden ligger det under, eller er helt stille
-const LOBBY = 1.45;
+const SHINING = [1.95, 1.85, 1.75, 1.4, 1.3]; // hvor høyt hjertet spiller på hvert trinn når det skinner
+const UNDER = { jakt: 0.85, fare: 0.8, uro: 0.55 }; // resten av tiden ligger det under, eller er helt stille
+const LOBBY = 1.9;
+const FLIGHT = 1.35;    // og på flukten hjem
+const ACTS = { laast: 'laast', inn: 'start', knapper: 'start', tunnel: 'ut', fly: 'fly', sikte: 'fly', hyper: 'hyper', hjem: 'jorda' }; // delene i flukt.js og scenene i puls.js
 const PRESENCE = 5;     // så mange desibel løftes alt over bassen, for høyttalerne i brillene har lite bunn
 const CHASE = [20, 45]; // så lenge skinner musikken når en jakt begynner, og så lenge er det til den kan gjøre det igjen
-const VISIT = [25, 60, 110]; // et besøk av fela og hjertet når alt er stille: lengde, og korteste og lengste vei til neste
+const VISIT = [30, 40, 75]; // et besøk av fela og hjertet når alt er stille: lengde, og korteste og lengste vei til neste
 const RUSH = 60;        // så mange sekunder er igjen på klokka når musikken går for fullt
 const UNSEEN = 0.6;     // så langt opp går faren før noe har sett deg. Selve jakten kommer først da.
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
@@ -41,6 +43,7 @@ export class Score {
     if (this.themes.length) this.voice(this.themes[0]);
     if (this.bright) this.voice('sol');
     if (this.pulsing) this.heart('spill');
+    if (bane.key === 'romskip') this.heart('flukt'); // klar til du har funnet romjageren
     else if (bane.things.some((t) => t.type === 'monster')) for (const name of ['puls', ...HUNTS]) load(context, `musikk-${name}`).catch(() => {});
   }
 
@@ -75,7 +78,7 @@ export class Score {
   }
 
   // Lar ett av hjertene slå, eller ingen. De andre tones ut og hviler når de ikke høres lenger.
-  beat(delta, song, danger = 0, { rush = null, clock = true, level: loud = 1 } = {}) {
+  beat(delta, song, danger = 0, { rush = null, clock = true, act = null, level: loud = 1 } = {}) {
     if (song) this.heart(song);
     for (const [name, h] of this.hearts) {
       const level = name === song ? loud : 0;
@@ -89,6 +92,7 @@ export class Score {
       h.pulse.target = level ? danger : 0;
       h.pulse.rush = level ? rush : null;
       h.pulse.clock = clock;
+      if (act && name === song) h.pulse.act = act;
       h.pulse.plan(this.context.currentTime + 0.25);
     }
   }
@@ -110,14 +114,22 @@ export class Score {
     v.gain.gain.setTargetAtTime(level, this.context.currentTime, seconds / 3);
   }
 
-  // tension er fra 0 til 1. hunted er sann når et monster jager deg. left er sekunder igjen på klokka i banen, eller null. Svarer ja i det øyeblikket jakten begynner.
-  update(delta, { tension = 0, hunted = false, only = null, day = 0, low = 1, left = null } = {}) {
+  // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. Svarer ja i det øyeblikket jakten begynner.
+  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null } = {}) {
     // Det siste minuttet går foran alt annet, til banen er klart eller du mister et liv. Er tiden ute, står left på 0.
     if (this.pulsing && left !== null && left <= RUSH) {
       for (const name of this.voices.keys()) this.fade(name, 0, 1);
       this.moment = null;
       this.shining = 1;
       this.beat(delta, 'spill', 1, { rush: RUSH - left, level: SHINING[4] });
+      return false;
+    }
+    if (this.pulsing && ACTS[act]) { // flukten hjem har sin egen musikk hele veien, fra du løper mot romjageren
+      for (const name of this.voices.keys()) this.fade(name, 0, 1);
+      this.moment = null;
+      this.hunting = 0;
+      this.shining = act === 'inn' || act === 'knapper' ? 0.7 : 1;
+      this.beat(delta, 'flukt', 0, { act: ACTS[act], level: FLIGHT });
       return false;
     }
     if (this.moment && (this.moment.left -= delta) <= 0) {
@@ -135,7 +147,7 @@ export class Score {
       this.hunting = 0;
       const lobby = only === 'lobby' && this.pulsing;
       this.moment = null;
-      this.shining = lobby ? 0.6 : only === 'hjem' ? 0.7 : 0;
+      this.shining = lobby ? 0.85 : only === 'hjem' ? 0.7 : 0;
       this.beat(delta, lobby ? 'lobby' : null, 0, { level: LOBBY });
       for (const name of this.voices.keys()) if (name !== only) this.fade(name, 0, 2);
       if (!lobby) this.fade(only, only === 'hjem' ? 0.9 : 0.6, only === 'hjem' ? 1.5 : 4);

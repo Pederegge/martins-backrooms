@@ -1,9 +1,10 @@
-// Slutten: du setter deg i romjageren, starter den mens et romvesen prøver å knuse ruta, flyr ut i galaksen og setter hyperfart hjem.
+// Slutten: du setter deg i romjageren, starter den mens et romvesen prøver å knuse ruta, styrer den selv forbi kometene, finner jorda og setter hyperfart hjem.
 // Hjemme venter jungelen og de du reddet, og så kommer rulleteksten.
 import * as THREE from 'three';
 import { WindowAttack } from '../monstre/vindu.js';
 import { Cockpit } from './cockpit.js';
 import { Fighter } from './jager.js';
+import { Flight, NOSE } from './flytur.js';
 import { Film } from './film.js';
 import { Space, canvasTexture, earth, planet, ringOf, shader } from './kosmos.js';
 import { Homecoming, STAYS } from './hjemkomst.js';
@@ -11,11 +12,12 @@ import { loadJungle } from './jungel.js';
 import { loadApes } from './ape.js';
 import { madeIt } from './lagret.js';
 
-const [CLIMB, TUNNEL, GALAXY, HYPER, HOME, CREDITS] = [7.5, 7, 20, 13, 13, 46]; // sekunder i hver del av turen
+const [CLIMB, TUNNEL, FLY, HYPER, HOME, CREDITS] = [7.5, 7, 42, 13, 13, 46]; // sekunder i hver del av turen
 const RISES = [3.1, 4.7]; // når cockpiten løfter seg opp rundt deg
 const SHUT = [4.8, 5.7];  // når kalesjen legger seg over deg
 const START = [-2.4, -2.9, -10]; // der jageren er når du ser den først
 const LETGO = [0.5, 2.6]; // sekunder ut i tunnelen: når romvesenet mister taket, og når vingene begynner å slå seg ut
+const LATE = 24;          // finner du ikke jorda på så lenge, gjør jageren det
 const COMES = 1.2;        // sekunder fra du sitter der til romvesenet er ved ruta
 const PATIENCE = 22;      // gjør du ikke noe, tar jageren det trinnet selv
 const TEXT = [
@@ -78,7 +80,7 @@ const hatch = () => shader({ uOpen: { value: 0 }, uOn: { value: 0.15 } }, `unifo
 export class Finale extends Film {
   constructor(game) {
     super(game, 900); // galaksen er mye lenger unna enn noe annet i spillet
-    this.part = 'inn';    // inn, knapper, tunnel, galakse, hyper, hjem, jungel og tekst
+    this.part = 'inn';    // inn, knapper, tunnel, fly, sikte, hyper, hjem, jungel og tekst
     this.hands = true;    // hendene dine skal synes her
     loadJungle(game.renderer); // begge skal være klare når du lander
     loadApes().catch(() => {});
@@ -91,6 +93,7 @@ export class Finale extends Film {
     this.idle = 0;
     this.space();
     this.cockpit = new Cockpit(game, this.group);
+    this.locked = false;  // sant når jorda er i siktet, og bare den store knappen gjenstår
     this.fighter = new Fighter(game, this.cockpit.root);
     this.window = this.cockpit.window;
     this.credits();
@@ -108,11 +111,12 @@ export class Finale extends Film {
   space() {
     this.stars = new Space(this.group);
     this.sun = new THREE.Vector3(-0.6, 0.35, 0.7);
+    this.sunny = this.sun.clone(); // og lyset på de andre planetene
     const ball = new THREE.SphereGeometry(1, 72, 48);
-    this.giant = new THREE.Mesh(ball, planet(1));
+    this.giant = new THREE.Mesh(ball, planet(1, this.sunny));
     this.giant.rotation.z = 0.35;
     this.giant.add(ringOf());
-    this.moon = new THREE.Mesh(ball, planet(2));
+    this.moon = new THREE.Mesh(ball, planet(2, this.sunny));
     this.earth = earth(this.sun);
     this.hangar = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, 130, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, -45), hangar());
     this.hatch = new THREE.Mesh(new THREE.CircleGeometry(6.6, 8), hatch());
@@ -121,7 +125,11 @@ export class Finale extends Film {
     this.back = new THREE.Mesh(new THREE.CircleGeometry(6.6, 8), hatch());
     this.back.position.z = 13;
     this.back.rotation.set(0, Math.PI, 0);
-    this.group.add(this.giant, this.moon, this.earth, this.hangar, this.hatch, this.back);
+    this.group.add(this.hangar, this.hatch, this.back);
+    // Det som er langt borte, svinger når du styrer.
+    this.flight = new Flight(this.game, this.group, { onHit: (o) => this.crash(o) });
+    this.flight.onPass = (o) => this.game.sound.from('kast', this.flight.field.localToWorld(o.at.clone()), { level: 1.6, rate: o.comet ? 0.55 : 0.75, reach: 6 });
+    this.flight.away.add(this.stars.sky, this.stars.galaxy, this.stars.sun, this.giant, this.moon, this.earth);
     this.giant.visible = this.moon.visible = this.earth.visible = false;
     this.stars.galaxy.position.set(-150, 95, -330);
     this.stars.galaxy.rotation.set(-0.95, 0.42, 0.2);
@@ -160,7 +168,7 @@ export class Finale extends Film {
   go(part) {
     this.part = part;
     this.time = this.idle = 0;
-    this.wait = false;
+    this.wait = this.locked = false;
     this.draw();
   }
 
@@ -169,7 +177,7 @@ export class Finale extends Film {
     const { cockpit } = this;
     if (this.part === 'knapper') cockpit.draw(c.words, { icon: c.name ?? c.kind, done: this.done, of: this.steps.length, colour: '#ff7a5a' });
     else if (this.wait) cockpit.draw(['HIT', 'LAUNCH'], { icon: 'start' });
-    else cockpit.draw({ tunnel: ['HOLD ON!'], galakse: ['COURSE:', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'], tekst: ['HOME'] }[this.part] ?? ['']);
+    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: ['STEER', 'CLEAR'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'], tekst: ['HOME'] }[this.part] ?? ['']);
   }
 
   // Et trinn er gjort.
@@ -237,12 +245,13 @@ export class Finale extends Film {
       if (time > CLIMB) this.go('knapper');
     }
     // Jageren rister når den skytes ut, og aller mest i superfarten.
+    const flown = part === 'fly' || part === 'sikte';
     const { shake } = game;
-    shake.update(delta, part === 'tunnel' ? 0.6 * smooth(time, 0.6, 1.6) * (1 - 0.6 * smooth(time, TUNNEL - 1.5, TUNNEL)) : part === 'galakse' ? 0.24 * (1 - smooth(time, 0, 2)) : part === 'hyper' ? smooth(time, 0, 1.6) * (1 - smooth(time, HYPER - 0.7, HYPER)) : 0);
+    shake.update(delta, part === 'tunnel' ? 0.6 * smooth(time, 0.6, 1.6) * (1 - 0.6 * smooth(time, TUNNEL - 1.5, TUNNEL)) : flown ? Math.max(0.2 * (1 - smooth(this.flight.age, 0, 2)), 0.05, this.flight.bump ** 2) : part === 'hyper' ? smooth(time, 0, 1.6) * (1 - smooth(time, HYPER - 0.7, HYPER)) : 0);
     if (part !== 'inn') shake.move(cockpit.root, 0.014, 0.006);
     const open = part === 'inn' ? 1 - smooth(time, ...SHUT) ** 2 : 0;
     const busy = part === 'knapper';
-    const alarm = part === 'inn' ? smooth(time, 5.2, 6.5) : busy ? 1 : part === 'tunnel' ? 1 - smooth(time, 0.5, 3) : 0;
+    const alarm = part === 'inn' ? smooth(time, 5.2, 6.5) : busy ? 1 : part === 'tunnel' ? 1 - smooth(time, 0.5, 3) : flown ? smooth(this.flight.bump, 0.1, 0.5) : 0;
     if (busy && this.clock - (this.rang ?? -9) > 7) { this.rang = this.clock; game.sound.once('alarm'); }
     if (this.enemy) {
       this.enemy.update(delta, busy ? Math.min(1, 0.15 + this.done / this.steps.length + this.idle * 0.012) : 0.1, game.head);
@@ -264,7 +273,7 @@ export class Finale extends Film {
     const { uOutside } = cockpit.uniforms;
     uOutside.value.set(0.05, 0.1, 0.08).lerp(warp > 0.2 ? new THREE.Vector3(0.35, 0.6, 1.1) : new THREE.Vector3(0.42, 0.38, 0.36), outside);
     const flying = part !== 'inn' && !busy;
-    cockpit.update(delta, { power: this.power, alarm, wanted: this.wanted(), waited: this.idle, open, sight: part !== 'tekst' && flying && !this.enemy ? 1 : 0, speed: warp + 0.1 });
+    cockpit.update(delta, { power: this.power, alarm, wanted: this.wanted(), waited: this.idle, open, sight: part !== 'tekst' && flying && !this.enemy ? 1 : 0, speed: warp + 0.1, stick: part === 'tunnel' ? Number(time > LETGO[1]) : flown ? 1 : 0 });
     // Vingene slår seg ut når romvesenet er borte, og mens du fortsatt er i tunnelen.
     if (part === 'tunnel') this.once('metall', LETGO[1] + 0.4);
     const space = outside > 0 && part !== 'tunnel' ? 1 : outside * 0.5;
@@ -279,41 +288,32 @@ export class Finale extends Film {
     set(this.hatch, 'uOn', 0.2 + 0.8 * this.power);
     this.back.position.z = 13 + (part === 'tunnel' ? this.along : 0);
 
-    const top = { inn: 0, knapper: 0, tunnel: 26, galakse: 7, hyper: 300, hjem: 4, tekst: 1 }[part];
-    this.speed += (top - this.speed) * Math.min(1, delta * (part === 'tunnel' ? 0.6 : 1.4));
+    const top = { inn: 0, knapper: 0, tunnel: 26, fly: 0, sikte: 0, hyper: 300, hjem: 4, tekst: 1 }[part];
+    if (flown) this.speed = this.flight.speed * 0.6;
+    else this.speed += (top - this.speed) * Math.min(1, delta * (part === 'tunnel' ? 0.6 : 1.4));
     this.along += this.speed * delta;
     set(this.hangar, 'uAlong', this.along);
     const home = part === 'hjem' || part === 'tekst';
-    this.stars.update(delta, { show: outside, warp, speed: this.speed, galaxy: home ? 0 : part === 'hyper' ? 1 - smooth(time, 1, 2.5) : 1, sun: home ? 0 : 1 });
+    this.stars.update(delta, { show: outside, warp, speed: this.speed, galaxy: home ? 0 : flown ? 0.55 : part === 'hyper' ? 0.55 * (1 - smooth(time, 1, 2.5)) : 1, sun: home ? 0 : 1 });
 
     if (part === 'tunnel') {
       set(this.hatch, 'uOpen', smooth(time, 0.2, 2.6));
       this.hangar.position.z = Math.max(0, this.along - 45);
       this.hatch.position.z = -60 + this.along * 0.9;
-      if (time > TUNNEL) { this.hangar.visible = this.hatch.visible = this.back.visible = false; this.go('galakse'); }
+      if (time > TUNNEL) { this.hangar.visible = this.hatch.visible = this.back.visible = false; this.go('fly'); this.flight.begin(); game.say(game.inVR ? 'Grab the stick!' : 'Steer: W A S D', 5); }
     }
-    if (part === 'galakse') {
-      const t = time;
-      this.giant.visible = this.moon.visible = true;
-      this.giant.scale.setScalar(44);
-      this.giant.position.set(92 - t * 0.5, -26, -190 + t * 5);
-      this.moon.scale.setScalar(5);
-      this.moon.position.set(-30, -6, -120 + t * 5);
-      this.giant.rotation.y += delta * 0.02;
-      this.stars.galaxy.rotation.z += delta * 0.004;
-      if (t > GALAXY && !this.wait) {
-        this.wait = true;
-        this.idle = 0;
-        this.draw();
-        game.say('Hit LAUNCH!', 5);
-      }
-    }
+    if (flown) this.steer(delta);
+    else cockpit.aim(null);
     if (part === 'hyper') {
       // Alt utenfor blir revet bakover når farten kommer.
       const rip = time * time * 90;
       this.giant.position.z += rip * delta;
       this.moon.position.z += rip * delta;
-      if (time > 1.6) this.giant.visible = this.moon.visible = false;
+      if (time > 1.6) this.giant.visible = this.moon.visible = this.earth.visible = false;
+      if (this.flight.flying) this.flight.rush(delta, rip * 0.5);
+      this.stars.stars.rotation.x *= Math.exp(-delta * 2.5);
+      this.stars.stars.rotation.y *= Math.exp(-delta * 2.5);
+      if (time > 3 && this.flight.flying) { this.flight.straight(); this.stars.stars.rotation.set(0, 0, 0); } // ingen ser himmelen nå
       if (time > HYPER) { madeIt(); this.go('hjem'); }
     }
     if (home || (part === 'hyper' && time > HYPER - 0.9)) this.approach(delta, part === 'hyper' ? 0 : part === 'hjem' ? time : HOME + time);
@@ -332,6 +332,63 @@ export class Finale extends Film {
       }
       if (time > CREDITS) game.finish();
     }
+  }
+
+  // Du styrer. Først forbi steiner og kometer, og så skal jorda midt i siktet.
+  steer(delta) {
+    const { game, cockpit, flight, part, time } = this;
+    this.giant.visible = this.moon.visible = true;
+    this.giant.scale.setScalar(44);
+    this.giant.position.set(105 - flight.age * 0.3, -30, -210 + flight.age);
+    this.moon.scale.setScalar(5);
+    this.moon.position.set(-34, -4, -130 + flight.age * 0.7);
+    this.giant.rotation.y += delta * 0.02;
+    this.stars.galaxy.rotation.z += delta * 0.004;
+    const goal = part === 'sikte' ? this.target : null;
+    const { turned, climbed, locked } = flight.update(delta, cockpit.steer(delta), { goal, steady: this.locked, late: goal && time > LATE, sun: this.sunny.set(-0.6, 0.35, 0.7) });
+    // Det nære støvet svinger litt med og retter seg inn etter jageren igjen.
+    const { rotation } = this.stars.stars;
+    const slack = Math.exp(-delta * 1.2);
+    rotation.set(NOSE + (rotation.x - NOSE - climbed) * slack, (rotation.y - turned) * slack, 0);
+    this.sunny.applyQuaternion(flight.away.getWorldQuaternion(new THREE.Quaternion()));
+    this.sun.copy(this.sunny);
+    if (part === 'fly') {
+      if (time > FLY && !flight.threat()) this.find();
+      return;
+    }
+    const way = flight.heading(...goal);
+    this.earth.position.copy(way).multiplyScalar(420);
+    this.earth.rotation.y += delta * 0.03;
+    this.earth.scale.setScalar(22 * smooth(time, 0, 1.5) + 0.01);
+    cockpit.aim(way.clone().applyQuaternion(flight.away.quaternion), this.locked ? 1 : Math.min(0.98, flight.aimed / 1.4));
+    if (!locked || this.locked) return;
+    this.locked = this.wait = true;
+    this.idle = 0;
+    this.draw();
+    game.sound.once('ping');
+    game.shudder?.(0.6, 120);
+    game.say('Hit LAUNCH!', 5);
+  }
+
+  // Steinene tynnes ut, og jorda dukker opp et stykke unna kursen din.
+  find() {
+    const { flight } = this;
+    this.go('sikte');
+    flight.leaving = true;
+    this.target = [flight.yaw > 0 ? Math.max(-0.45, flight.yaw - 0.55) : Math.min(0.45, flight.yaw + 0.55), flight.pitch > 0.12 ? flight.pitch - 0.2 : 0.2];
+    this.earth.visible = true;
+    this.earth.rotation.set(0.55, -1.75, 0.12);
+    this.game.sound.once('ping');
+    this.game.say('Find EARTH!', 4);
+  }
+
+  // Du traff noe.
+  crash() {
+    this.cockpit.hit(1);
+    this.game.shudder?.(1, 260);
+    this.game.sound.once('metall');
+    this.game.sound.once('stot');
+    this.game.sound.once('alarm');
   }
 
   fade(dark) {

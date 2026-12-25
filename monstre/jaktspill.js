@@ -1,6 +1,7 @@
 // Spillet med monstre som jager deg, evner og en egen kropp. Bygger på Game i verden/spill.js.
 import * as THREE from 'three';
 import { BANG, Bow, bowMesh } from './bue.js';
+import { ApeVoice } from '../verden/apelyd.js';
 import { CELL, HEIGHT, cellIndex } from '../verden/bane.js';
 import { EYES, Game } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
@@ -195,7 +196,7 @@ export class HuntGame extends Game {
     const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, { ...more, moves: this.moves, gentle: GENTLE[bane.key], fierce: this.fierce });
     this.crowd.reset();
     this.effects.reset();
-    this.monsters = homes.map((t, i) => make({ danger, home: t, kind: kindOf(t, i) }));
+    this.monsters = homes.map((t, i) => make({ danger, home: t, kind: kindOf(t, i), place: i }));
     // Denne brukes når ingen har satt ut noe monster, og til prank-husene der.
     if (!this.monsters.length && !sea) this.monsters = [make({ unmarked: this.unmarked })];
     while (this.arena && this.monsters.length < MOST) this.monsters.push(make({ danger }));
@@ -408,6 +409,12 @@ export class HuntGame extends Game {
 
   // En lyd midt i hodet, uten retning.
   flat(name, volume, pitch = 1) { const { voice } = this; voice?.once(name, volume, voice.output, pitch); }
+
+  // Apen sier fra om hvordan den har det, når det er plass til det.
+  voicing(delta) {
+    this.mouth ??= new ApeVoice(this);
+    this.mouth.update(delta, !this.scare && !this.trip && !this.light && !this.arena && !this.under && !this.quest.opening && !this.quest.finale && !(this.sound?.shining > 0.7));
+  }
 
   // Kjempearmene: treffer en neve et monster, flyr det bakover. På skjermen slår du det som er rett foran deg.
   punch(delta, hands) {
@@ -832,6 +839,8 @@ export class HuntGame extends Game {
       this.flat('evne', 0.8);
       this.say?.(this.inVR ? 'Swing it hard!' : 'Click to swing', 5);
     }
+    const { lobby } = this.quest ?? {};
+    lobby?.hammer?.carry(delta, hands, this.camera, !this.scare && !this.trip && lobby.where() !== 'ute');
     if (sword.stone) return;
     sword.carry(delta, hand, (this.inVR && !hand) || this.bow.owned ? null : this.camera, Math.sqrt(this.big));
     this.quest?.chapter?.armed?.(delta, hands, this.camera);
@@ -1186,12 +1195,16 @@ export class HuntGame extends Game {
     // I arenaen og på romskipet angriper de etter tur, og aldri uten å gi lyd fra seg først.
     const fair = this.arena || this.danger >= 0.5;
     if (fair) this.crowd.update(delta, this.monsters, player, this.forward, this.bane);
-    else this.crowd.release(this.monsters);
+    else { this.crowd.release(this.monsters); this.crowd.ripple(delta); }
+    // På den første banen er det bare ett som jager om gangen.
+    const turns = GENTLE[this.bane.key]?.turns;
+    const first = turns && this.monsters.find((m) => m.hunter.state === 'jager');
+    if (first) for (const m of this.monsters) if (m !== first) m.hunter.wait = Math.max(m.hunter.wait, turns);
     for (const m of this.monsters) {
       const before = m.hunter.state;
       m.frozen = this.skills.active('frys');
       const reached = m.hunt(delta, player, this.head, this.forward, this.night);
-      const caught = fair ? this.crowd.strike(delta, m, reached, player) : reached;
+      const caught = fair ? this.crowd.strike(delta, m, reached, player) : this.crowd.alone(delta, m, reached, player, this.bane);
       if (m.hunter.state !== before) this.onState(m.hunter.state);
       // Skjæret rundt monsteret viser hvilken evne som virker på det.
       const see = this.skills.active('radar');
@@ -1201,7 +1214,7 @@ export class HuntGame extends Game {
       else if (m.hunter.fear > 0) uAura.value.set(0.16, 0.01, 0.01);
       else if (m.hunter.stun > 0 && m.shaking) uAura.value.set(0.015, 0.045, 0.10);
       else if (see) uAura.value.set(0.20, 0.06, 0.34);
-      else if (m.tell > 0) uAura.value.set(0.30 * m.tell, 0.02 * m.tell, 0); // varselet før et slag
+      else if (m.tell > 0) uAura.value.set(0.19 * m.tell, 0.013 * m.tell, 0); // varselet før et slag
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
       if (m.hurt > 0) uAura.value.addScalar(0.07 * m.hurt * m.hurt); // et kort lysglimt i det du traff
       if (m.hunter.stun <= 0) m.shaking = false;

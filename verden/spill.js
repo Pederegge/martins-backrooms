@@ -356,7 +356,7 @@ export class Game {
       if (source.handedness === 'left') {
         if (Math.hypot(x, y) > DEAD) move.set(x, y);
       } else if (source.handedness === 'right') {
-        if (Math.abs(x) > 0.6 && !this.turned && !this.light) {
+        if (Math.abs(x) > 0.6 && !this.turned && !this.light && !this.quest?.finale?.flight?.flying) {
           this.turned = true;
           this.turnBody(x > 0 ? -TURN : TURN);
         }
@@ -485,6 +485,7 @@ export class Game {
     this.water.tint(this);
     if (this.cold) this.warm();
     this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
+    this.voicing?.(delta);
     if (!this.trip || this.quest.finale?.mirrored) this.quest.lobby?.mirror?.reflect(this);
     this.sharp.update(now, Boolean(this.trip || this.travelling));
     this.renderer.render(this.scene, this.camera);

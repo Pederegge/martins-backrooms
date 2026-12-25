@@ -2,7 +2,7 @@
 // nøkkelen vris, spakene skyves fram, knappene trykkes, og til slutt den store.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { canvasTexture } from './kosmos.js';
+import { canvasTexture, solid } from './kosmos.js';
 import { baked, LIT, loadBaked } from './metall.js';
 import { LAMP, WARN } from './teknikk.js';
 
@@ -12,6 +12,9 @@ const PRESS = 0.13;      // så nær for å trykke
 const TWIST = 1.0;       // så mye må nøkkelen vris, i radianer
 const SLOW = 1.3;        // holder du bare i den så lenge, går den rundt av seg selv
 const [BACK, AHEAD] = [0.65, -0.75]; // spaken heller mot deg, og så fram
+const STICK = [0.17, -0.7, -0.4]; // der stikka er festet, og så langt opp er det til håndtaket
+const GRIP = 0.3;
+const THROW = 0.13;      // så langt må hånden flyttes for full styring
 export const WINDOW = { width: 1.6, height: 0.8, at: [0, 0.2, -1.2] };
 
 const HINGE = [0, 0.3, 0.95]; // der kalesjen svinger, det samme som i skip.py
@@ -81,6 +84,7 @@ export class Cockpit {
     this.shell();
     this.panel();
     this.controls();
+    this.joystick();
     this.pointer();
     this.furnish().catch((error) => console.error(error));
   }
@@ -264,6 +268,102 @@ export class Cockpit {
     for (const c of list) c.hold = {};
   }
 
+  // Stikka du styrer med. Den ligger nede i gulvet til du er ute av tunnelen, så den ikke er i veien for knappene.
+  joystick() {
+    const [steel, rubber] = [solid('#6d6f70', { shine: 0.9 }), solid('#17181a', { shine: 0.35 })];
+    const stick = this.stick = { root: new THREE.Group(), pivot: new THREE.Group(), grip: new THREE.Group(), lamp: glowing(LAMP, 0.1), up: 0, x: 0, y: 0, hold: null };
+    stick.root.position.set(...STICK);
+    stick.root.visible = false;
+    this.root.add(stick.root);
+    stick.root.add(stick.pivot);
+    stick.pivot.add(stick.grip);
+    stick.grip.position.y = GRIP;
+    const add = (parent, geometry, material, place = [0, 0, 0], turn = [0, 0, 0]) => this.mesh(geometry, material, place, turn, parent);
+    const round = (points, n = 20) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), n);
+    add(stick.root, round([[0.085, -0.06], [0.085, 0], [0.07, 0.012], [0, 0.012]]), steel);
+    add(stick.pivot, round([[0.062, 0.005], [0.052, 0.02], [0.056, 0.03], [0.043, 0.046], [0.047, 0.056], [0.034, 0.072], [0.036, 0.082], [0.022, 0.1]]), rubber); // belgen
+    add(stick.pivot, new THREE.CylinderGeometry(0.013, 0.015, 0.2, 14), steel, [0, 0.17, 0]);
+    // Håndtaket er bredest nederst og smalner av der fingrene går rundt.
+    add(stick.grip, round([[0, -0.062], [0.034, -0.062], [0.036, -0.052], [0.026, -0.04], [0.024, -0.02], [0.0265, 0], [0.0235, 0.02], [0.027, 0.042], [0.03, 0.062], [0.027, 0.078], [0.016, 0.086], [0, 0.087]], 22), rubber);
+    for (const y of [-0.012, 0.008, 0.028]) add(stick.grip, new THREE.TorusGeometry(0.0255, 0.0022, 6, 22), rubber, [0, y, 0], [Math.PI / 2, 0, 0]);
+    add(stick.grip, new THREE.BoxGeometry(0.012, 0.034, 0.016), steel, [0, 0.034, -0.03], [0.25, 0, 0]);
+    add(stick.grip, new THREE.CylinderGeometry(0.009, 0.0105, 0.008, 16), stick.lamp, [0, 0.0885, 0]);
+    // Jorda i siktet: fire hjørner som følger den på glasset.
+    this.mark = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26), new THREE.ShaderMaterial({
+      uniforms: { uTime: look.shared.uTime, uOn: { value: 0 }, uLock: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */`uniform float uTime, uOn, uLock; varying vec2 vAt;
+        float line(float d, float w) { float e = fwidth(d); return smoothstep(w + e, w, abs(d)); }
+        void main() {
+          float size = mix(0.8, 0.42, uLock) + 0.04 * sin(uTime * 4.0) * (1.0 - uLock);
+          vec2 p = abs(vAt);
+          float v = (line(p.x - size, 0.022) * step(p.y, size + 0.022) + line(p.y - size, 0.022) * step(p.x, size + 0.022)) * step(size * 0.55, min(p.x, p.y));
+          // Ringen fylles mens du holder jorda i siktet.
+          float turn = atan(vAt.x, vAt.y) / 6.2831853 + 0.5;
+          v += line(length(vAt) - size * 0.82, 0.018) * step(turn, uLock) * 0.9;
+          gl_FragColor = vec4(mix(vec3(0.25, 0.95, 0.75), vec3(1.0, 0.9, 0.7), step(1.0, uLock)) * v * uOn * 0.8, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.mark.position.z = -1.12;
+    this.mark.renderOrder = 7;
+    this.mark.visible = false;
+    this.root.add(this.mark);
+  }
+
+  // Hvor stikka står, fra -1 til 1. x er mot høyre, og y er opp: stikka mot deg løfter nesen.
+  steer(delta) {
+    const { game, stick } = this;
+    let want = null;
+    const rest = this.root.worldToLocal(stick.grip.getWorldPosition(new THREE.Vector3()));
+    const hands = game.hands();
+    const near = (h) => this.root.worldToLocal(h.position.clone());
+    if (stick.hold) {
+      const h = hands[stick.hold.side];
+      const at = h && near(h);
+      if (!at || at.distanceTo(rest) > LOOSE) stick.hold = null;
+      else want = { x: (at.x - stick.hold.from.x) / THROW, y: (at.z - stick.hold.from.z) / THROW };
+    } else if (game.inVR && stick.up > 0.9) {
+      for (const [side, h] of Object.entries(hands)) {
+        const at = near(h);
+        if (at.distanceTo(rest) > 0.15) continue;
+        stick.hold = { side, from: at };
+        game.sound.once('metall');
+        game.shudder?.(0.4, 60);
+        break;
+      }
+    }
+    // Tommelstikkene virker også, og på skjermen er det tastene.
+    if (game.inVR) {
+      for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) {
+        const [x, y] = [s.gamepad?.axes[2] ?? 0, s.gamepad?.axes[3] ?? 0];
+        if (Math.hypot(x, y) > 0.18) want = { x, y: -y };
+      }
+    } else {
+      const down = (...codes) => Number(codes.some((c) => game.keys.has(c)));
+      const [x, y] = [down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'), down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown')];
+      if (x || y) want = { x, y };
+    }
+    const held = Boolean(want);
+    const dead = (v) => { const a = Math.abs(v); return a < 0.12 ? 0 : Math.sign(v) * Math.min(1, (a - 0.12) / 0.88); };
+    const ease = Math.min(1, delta * (stick.hold ? 18 : 7));
+    stick.x += ((want ? dead(want.x) : 0) - stick.x) * ease;
+    stick.y += ((want ? dead(want.y) : 0) - stick.y) * ease;
+    return { x: stick.x, y: stick.y, held };
+  }
+
+  // Viser hvor jorda er på glasset, sett fra der hodet ditt er. way er retningen i cockpiten, og much er hvor nær den er å låse seg.
+  aim(way, much) {
+    this.mark.visible = Boolean(way);
+    if (!way) return;
+    const eye = this.root.worldToLocal(this.game.head.clone());
+    const reach = (this.mark.position.z - eye.z) / Math.min(way.z, -0.2);
+    this.mark.position.x = clamp(eye.x + way.x * reach, -0.62, 0.62);
+    this.mark.position.y = clamp(eye.y + way.y * reach, -0.12, 0.56);
+    this.mark.material.uniforms.uLock.value = much;
+    this.mark.material.uniforms.uOn.value = this.hud.uniforms.uOn.value;
+  }
+
   // Et svakt arbeidslys over det du skal ta i, så du finner det i mørket.
   pointer() {
     this.hint = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.ShaderMaterial({
@@ -396,8 +496,14 @@ export class Cockpit {
   finish(c) { c.value = 1; if (c.kind === 'button') c.down = 1; }
 
   // power og alarm går fra 0 til 1. wanted er det som skal tas i nå.
-  update(delta, { power, alarm = 0, wanted = null, waited = 0, open = 0, sight = 0, speed = 0 }) {
+  update(delta, { power, alarm = 0, wanted = null, waited = 0, open = 0, sight = 0, speed = 0, stick = 0 }) {
     this.clock += delta;
+    const s = this.stick;
+    s.up += clamp(stick - s.up, -delta, delta);
+    s.root.visible = s.up > 0;
+    s.root.position.y = STICK[1] - 0.42 * (1 - smooth(s.up, 0, 1));
+    s.pivot.rotation.set(s.y * 0.36, 0, -s.x * 0.36);
+    s.lamp.uniforms.uGlow.value = s.hold ? 0.5 : 0.35 + 0.25 * Math.sin(this.clock * 5);
     this.root.updateWorldMatrix(true, true);
     const { uCab, uPower, uAlarm, uDim } = this.uniforms;
     uCab.value.copy(this.root.matrixWorld).invert();
