@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Chimp } from './ape.js';
 
 const APART = 0.75;      // så langt fra hverandre holder de seg når de går
-const [STROLL, RUN] = [1.5, 2.7]; // meter i sekundet
+const [STROLL, RUN, CATCH] = [1.5, 2.7, 4]; // meter i sekundet: når de rusler, leker og skal ta deg igjen
 const FALL = 7;          // hvor fort de kommer ned hvis de slipper taket
 const CALLS = ['sjimp-klynk2', 'sjimp-glad', 'sjimp-rop'];
 
@@ -18,15 +18,15 @@ const smooth = THREE.MathUtils.smoothstep;
 
 // Hvor lenge hver ting varer, i sekunder. often er hvor ofte den velges. far er sant for det som tar dem med et annet sted.
 const ACTS = {
-  sit: { often: 3, long: [2.5, 5] },
-  scratch: { often: 3, long: [2, 3.6] },
+  sit: { often: 2, long: [2.5, 5] },
+  scratch: { often: 2.5, long: [2, 3.6] },
   beat: { often: 1, long: [1.6, 2.2] },
   hop: { often: 1.2, long: [1.2, 2] },
-  tumble: { often: 2, long: [0.95, 0.95] },
+  tumble: { often: 2.5, long: [0.95, 0.95] },
   wander: { often: 1.5, long: [5, 7], far: true },
-  climb: { often: 2.5, long: [14, 14], far: true },
-  tag: { often: 2, long: [6, 8], far: true },
-  groom: { often: 2, long: [8, 10], far: true },
+  climb: { often: 3, long: [14, 14], far: true },
+  tag: { often: 3, long: [6, 8], far: true },
+  groom: { often: 1, long: [8, 10], far: true },
 };
 
 export class Mate {
@@ -134,7 +134,7 @@ export class Mate {
     let pose = null;
     if (wish && this.travelling(wish)) {
       if (this.act) this.leave();
-      this.coming = !this.walk(delta, wish, wish.speed ?? RUN, wish.close ?? 0.4);
+      this.coming = !this.walk(delta, wish, wish.speed ?? CATCH, wish.close ?? 0.4);
       pose = { moving: true, look: eye };
     } else {
       this.coming = false;
