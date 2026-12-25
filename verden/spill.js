@@ -410,7 +410,7 @@ export class Game {
       const hand = hands[source.handedness === 'left' ? 'L' : 'R'];
       if (!hand.fresh) continue;
       const force = hand.touch ? hand.force ?? 0.4 : 0.4;
-      source.gamepad?.hapticActuators?.[0]?.pulse?.(0.15 + 0.5 * force, 15 + 25 * force);
+      source.gamepad?.hapticActuators?.[0]?.pulse?.(Math.min(1, 0.15 + 0.5 * force + 0.2 * this.arms.rhythm), 15 + 25 * force);
     }
     if (this.arms.leapt) { this.arms.leapt = false; this.shudder?.(0.45, 45); }
   }

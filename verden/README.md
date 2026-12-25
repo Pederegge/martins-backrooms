@@ -71,6 +71,7 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, kopiene, rom
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.
 - `skip.js`: ribbene, tankene og hologrammene i romskipet.
 - `figurrom.js`: veggen ved siden av speilet i lobbyen, der man velger hvilken ape man er. Valget ligger i `monstre/valgt.js`.
+- `trener.js`: lysende hender og noen få ord som viser hvordan man går fort og svømmer. Den tier når man har fått det til én gang. Hendene lages i `viserhender.js`.
 - `lobby.js`: lobbyen der du våkner, etter tegningen til Martin: bordet med øksene, speilet, benken og det låste skapet. Bak speilet er en hemmelig gang med kontrollpult, monstertavle, bann-hammer og spillerliste. Hammeren (`hammer.js`) kan tas ned og svinges, og det du slår på, blir stemplet BANNED. Den blir i lobbyen. Lista gjør ingenting før flere kan spille sammen.
 - `apelyd.js`: lydene apen lager innimellom, etter hvordan den har det. Pausene og stemningene står øverst i fila.
 - `intro.js`: starten. Du styrer selv i jungelen (`jungel.js`) og velger selv om du vil lære å gå, skyve deg opp og klatre (`ovelser.js`). Så kommer UFO-en (`ufo.js`), turen ut i galaksen og benken i romskipet (`inngrep.js`, med lampene og røyken i `operasjonslys.js` og romvesenet og laseren i `forsok.js`). Tidene står øverst i filene. `film.js` er felles for starten og slutten. Bladene, barken og skogbunnen til jungelen lages i Blender med `verktoy/jungel.py`.

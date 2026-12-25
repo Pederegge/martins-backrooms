@@ -14,7 +14,7 @@ import { aim } from '../monstre/kropp.js';
 
 const SEEN = 'chimps.intro-2'; // introen kan hoppes over når den er sett én gang. Får den nye scener, skal alle se dem
 const HOLD = 1.5;       // så lenge må A, X eller Enter holdes inne for å hoppe over. Et trykk mens man leker, skal ikke gjøre det
-const LONGEST = 95;     // sekunder før UFO-en kommer uansett
+const LONGEST = 109;    // sekunder før UFO-en kommer uansett
 // Jakten, i sekunder etter at det begynner å mørkne.
 const [COMES, OVER, BEAM, FAST] = [2.2, 8.5, 8, 17];
 const [SLOW, QUICK] = [1.5, 5.5]; // farten til strålen. Du går i rundt 2,2, så du kan løpe fra den en stund

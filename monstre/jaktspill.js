@@ -7,6 +7,7 @@ import { EYES, Game } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
 import { loadFigure, looseHead } from './figur.js';
 import { apeFile } from './valgt.js';
+import { Coach } from '../verden/trener.js';
 import { Drops, SURFACE } from '../verden/vann.js';
 import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
@@ -1195,6 +1196,8 @@ export class HuntGame extends Game {
       this.arms.paddling = -12; // så lenge går det før du får høre det igjen
       this.say?.('Long strokes!', 4);
     }
+    this.coach ??= new Coach(this);
+    this.coach.update(delta, !scare && !trip && !this.light && !this.hunters.some((h) => h.state === 'jager'));
     for (const [side, h] of Object.entries(hands)) this.fists[side] = h.position.clone().addScaledVector(h.direction, 0.35);
     for (const m of this.monsters) {
       m.voice.update(m.root.position, this.head, { present: m.root.visible && !this.light && !(scare && scare.time > scare.strike + DARKEN), chasing: m.hunter.state === 'jager' });
