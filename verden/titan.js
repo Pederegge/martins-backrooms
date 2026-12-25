@@ -311,7 +311,7 @@ export class Titan {
     if (!hunting) {
       const seen = open && (flat(spot, head) < TITAN.gaze * 0.9 || flat(this.at, head) < TITAN.close);
       this.seen = seen;
-      this.level = THREE.MathUtils.clamp(this.level + (seen ? 1.1 * GLANCE : -0.5) * delta, 0, 1);
+      this.level = THREE.MathUtils.clamp(this.level + (seen ? 1.1 * GLANCE * (this.game.fierce ?? 1) : -0.5) * delta, 0, 1);
       if (this.level < 1) return;
       this.state = 'jager';
       this.away = 0;

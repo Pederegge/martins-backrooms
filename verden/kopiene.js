@@ -464,6 +464,7 @@ export class Copies {
       return;
     }
     hunter.hungry = this.quest.late || this.found;
+    hunter.choices.chase = COPIES.chase * game.fierce; // går livene tom, blir de litt tregere
     if (skills?.active('frys')) hunter.stun = Math.max(hunter.stun, 0.2);
     if (skills?.active('brol') && hunter.fear <= 0 && Math.hypot(hunter.x - head.x, hunter.z - head.z) < 12) hunter.fear = 5;
     const speed = this.was ? Math.hypot(head.x - this.was.x, head.z - this.was.z) / Math.max(delta, 0.001) : 0;

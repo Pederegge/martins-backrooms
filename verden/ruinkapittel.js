@@ -228,6 +228,9 @@ export class City {
   // Det porten sier når den er stengt.
   get shut() { return 'It needs power.'; }
 
+  // Hvor mye av byen er unnagjort, fra 0 til 1? Klokka retter seg etter det.
+  get done() { return this.stage === 'by' ? 0.5 * Math.min(1, this.power.found / NEEDED) + (this.open ? 0.2 : 0) : 0.8; }
+
   get lines() {
     if (this.stage === 'by') {
       const { power } = this;
@@ -447,7 +450,10 @@ export class City {
     this.sheathe();
     this.canMesh.visible = this.canGlow.visible = this.boatGlow.visible = false;
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
-    quest.left = TIMES.storm;
+    // Byen er unnagjort, og turen over havet får sin egen klokke.
+    if (quest.tempo.key === quest.bane.key) quest.tempo.finish();
+    quest.left = quest.tempo.begin('storm', TIMES.storm);
+    quest.wasOpen = true;
     quest.finale = new Ride(game, this);
   }
 
