@@ -59,7 +59,7 @@ const STEPS = [
 const CORD = 2;                    // nummeret på snora i lista over
 const TAKE = 0.24;                 // så nær må hånden være for å ta tak i en del
 const SLIP = 0.62;                 // og så langt fra den før taket ryker, i meter
-const LINE = [0.3, 0.12];          // så langt må snora ut før det teller som et drag, og så langt inn før neste
+const LINE = [0.17, 0.1];          // så langt må snora ut før det teller som et drag, og så langt inn igjen før neste. Målt fra der hånden snudde
 
 export const sphere = (r, material) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), material); m.frustumCulled = false; m.visible = false; return m; };
 
@@ -503,8 +503,9 @@ export class Ride {
       part.root.position.lerp(goal, 1 - Math.exp(-delta * (hand ? 28 : 13)));
       const out = part.root.position.distanceTo(part.home);
       // Du kan dra flere ganger uten å slippe. Snora må bare inn igjen imellom.
-      if (out < LINE[1]) this.taut = true;
-      else if (out > LINE[0] && this.taut) { this.taut = false; done = this.tug(step); }
+      this.turned = this.taut ? Math.min(this.turned ?? 0, out) : Math.max(this.turned ?? 0, out);
+      if (this.taut && out > 0.2 && out - this.turned > LINE[0]) { this.taut = false; this.turned = out; done = this.tug(step); }
+      else if (!this.taut && (this.turned - out > LINE[1] || out < 0.1)) { this.taut = true; this.turned = out; }
       model.cord();
     } else {
       const on = Boolean(hand) || (aimed && held);
@@ -548,7 +549,7 @@ export class Ride {
     if (this.stalled || !chase || chase.part !== 'inne' || this.caught) return false;
     this.stalled = true;
     this.step = CORD;
-    this.tugs = 1; // to drag til holder
+    this.tugs = 0;
     this.spin = 0;
     this.boat.parts.gas.root.rotation.x = 0.5;
     this.engine?.stop();

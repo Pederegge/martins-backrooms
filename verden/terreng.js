@@ -195,6 +195,9 @@ export class Terrain extends Bane {
   // Det øverste av alt, også takene du ikke kan gå på. Der lander føttene til titanen.
   topAt(x, z) { return this.floorFor(x, z, Infinity); }
 
+  // Er du oppe i et hus, eller henger på veggen av et?
+  perched(x, z) { return this.eyes() - EYE - this.topAt(x, z) > 1.5; }
+
   // Undersiden av dekket over deg, eller uendelig.
   ceilingAt(x, z) {
     const eyes = this.eyes();
