@@ -262,7 +262,7 @@ function rocks(bane) {
       const f = 0.72 + 0.5 * roll(Math.round(a * 50) + Math.round(b * 50) * 3 + Math.round(c * 50) * 7 + i);
       position.setXYZ(k, a * f * 1.25, b * f * 0.8, c * f);
     }
-    g.computeVertexNormals();
+    look.soften(g);
     out.push(part(g.rotateY(roll(i) * 6).translate(x * CELL, -SEA + size * 0.15, y * CELL), [0.3, 0.33, 0.33]));
   }
   return out;

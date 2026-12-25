@@ -104,8 +104,14 @@ export class Terrain extends Bane {
       low += up;
     }
     // Oppå en stein eller et bilvrak.
-    const t = this.trunks.find((k) => k.stand && Math.hypot(x - k.x, z - k.z) < k.r + (k.wide ?? 0.1) && eyes - k.top > (k === this.on ? 0.25 : 0.5));
-    return Math.max(low, t?.top ?? -Infinity);
+    // Spørres hundrevis av ganger i hvert bilde, så her lages det ingenting nytt.
+    for (const k of this.trunks) {
+      if (!k.stand) continue;
+      const near = k.r + (k.wide ?? 0.1);
+      if (Math.abs(x - k.x) >= near || Math.abs(z - k.z) >= near || eyes - k.top <= (k === this.on ? 0.25 : 0.5) || Math.hypot(x - k.x, z - k.z) >= near) continue;
+      return Math.max(low, k.top);
+    }
+    return low;
   }
 
   groundAt(x, z) { return this.floorFor(x, z, this.eyes()); }
@@ -130,15 +136,17 @@ export class Terrain extends Bane {
 
   // Alt som er høyere enn du kan stige, er en vegg fra den siden. Ovenfra kan du gå ut over kanten.
   edge(vertical, x, y) {
-    const [ax, ay] = vertical ? [x - 1, y] : [x, y - 1];
-    const [a, b] = [this.floorAt(ax, ay), this.floorAt(x, y)];
+    const a = vertical ? this.floorAt(x - 1, y) : this.floorAt(x, y - 1);
+    const b = this.floorAt(x, y);
     if (!a && !b) return 0;
     if (!a || !b || this.shut.has(`${vertical ? 'v' : 'h'} ${x} ${y}`)) return 3;
     if (!this.pieces.length) return 0;
     const eyes = this.eyes();
     if (eyes === Infinity) return 0;
-    const [px, pz] = vertical ? [x * CELL, (y + 0.5) * CELL] : [(x + 0.5) * CELL, y * CELL];
-    const [one, two] = vertical ? [this.floorFor(px - 0.06, pz, eyes), this.floorFor(px + 0.06, pz, eyes)] : [this.floorFor(px, pz - 0.06, eyes), this.floorFor(px, pz + 0.06, eyes)];
+    const px = (vertical ? x : x + 0.5) * CELL;
+    const pz = (vertical ? y + 0.5 : y) * CELL;
+    const one = vertical ? this.floorFor(px - 0.06, pz, eyes) : this.floorFor(px, pz - 0.06, eyes);
+    const two = vertical ? this.floorFor(px + 0.06, pz, eyes) : this.floorFor(px, pz + 0.06, eyes);
     const blocks = Math.max(one, two) - Math.min(one, two) > STEP && Math.max(one, two) > eyes - 0.75 + STEP;
     return blocks ? 3 : 0;
   }

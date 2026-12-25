@@ -269,6 +269,6 @@ export class Figure {
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.root);
     this.root.removeFromParent();
-    for (const m of this.meshes) m.material.dispose();
+    for (const m of this.meshes) { m.material.dispose(); m.skeleton?.dispose(); }
   }
 }

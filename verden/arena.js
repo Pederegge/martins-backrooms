@@ -235,7 +235,7 @@ export class Arena {
       const k = 0.78 + 0.4 * roll(Math.round(spots.getX(i) * 50) + Math.round(spots.getY(i) * 50) * 3 + Math.round(spots.getZ(i) * 50) * 7);
       spots.setXYZ(i, spots.getX(i) * k, spots.getY(i) * k * 0.62, spots.getZ(i) * k);
     }
-    rock.computeVertexNormals();
+    look.soften(rock);
     this.rock = new THREE.Mesh(rock, look.prop('#5a5f63', { light: [0.35, 0.5, 0.6], shine: 0.7 }));
     this.rock.position.set(MIDDLE, -0.2, MIDDLE);
     meshes.push(this.rock);
@@ -258,7 +258,7 @@ export class Arena {
     this.people = look.billboards(people, set.crowd);
     const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
     sky.frustumCulled = false;
-    sky.renderOrder = -10;
+    sky.renderOrder = 10;
     meshes.push(this.people, sky);
     const spot = new THREE.Vector3(MIDDLE, HEIGHT + SEAT * RISE, MIDDLE - FLAT - (SEAT + 0.5) * DEEP);
     this.illusion = new Illusion(spot, MIDDLE, along(0.3).map(({ x, z }) => [x, z]), [this.people, sky, ...meshes.filter((m) => m.geometry === cloths || m.geometry === holes)]);

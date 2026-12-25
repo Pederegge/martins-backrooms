@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { Film } from './film.js';
 import { LENGTH, Operation } from './inngrep.js';
-import { Jungle, START, jungleMap } from './jungel.js';
+import { Jungle, START, jungleMap, restJungle } from './jungel.js';
 import { load } from './lyd.js';
-import { GLOWING, Space, canvasTexture, earth, shader, solid } from './kosmos.js';
+import { GLOWING, Space, canvasTexture, earth, restSpace, shader, solid } from './kosmos.js';
 import { Lessons } from './ovelser.js';
 import { Puddle } from './pytt.js';
 import { HIGH, Ufo } from './ufo.js';
@@ -500,6 +500,8 @@ export class Intro extends Film {
     game.scene.remove(this.world);
     this.world.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     this.jungle.uniforms.uShade.value.dispose();
+    restJungle();
+    restSpace();
     super.dispose();
   }
 }

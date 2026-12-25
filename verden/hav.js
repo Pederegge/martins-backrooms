@@ -350,7 +350,7 @@ export class Dive {
       this.puff -= delta;
       if (this.puff <= 0) { this.puff = 5 + Math.random() * 4; sound.once('bobler'); }
       if (this.air < SHORT) {
-        if (!this.told) { this.told = true; game.say('You need air!', 3); }
+        if (!this.told) { this.told = true; game.say('You need air!\nSwim into the bubbles.', 4); }
         // Hjertet slår fortere og fortere.
         this.beat -= delta;
         if (this.beat <= 0) { this.beat = 0.42 + 0.06 * this.air; sound.once('hjerte'); }

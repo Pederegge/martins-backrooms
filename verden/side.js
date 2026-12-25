@@ -2,6 +2,7 @@
 import { Bane, example, fromCode, loadMap, martinsKart } from './bane.js';
 import { clock, readRecord } from './gladiator.js';
 import { HuntGame } from '../monstre/jaktspill.js';
+import { readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
 
 const LAST_ROOM = 'martins-backrooms.siste';
@@ -18,9 +19,30 @@ let map = null; // Martins kart, slik det er nå
 let arena = null; // Gladiator, som har sin egen knapp
 let typed = '';
 
-$('help').textContent = vr
-  ? 'Pull yourself along with your arms: put your hands on the floor and drag them towards you. You can push off walls too. The right stick turns you, and the left one crawls slowly. B or Y turns on the light. That pauses the game, but the monsters come one metre closer. A uses a power, and X switches power.'
-  : 'No VR headset here, but you can play on the screen. Move with W, A, S and D, faster with Shift, and look around with the mouse. L turns on the light. That pauses the game, but the monsters come one metre closer. F uses a power, and G switches power.';
+// Hvor du er kommet, med ord spilleren kjenner igjen.
+const PLACES = { havet: 'The sea', ruinbyen: 'The ruined city', oya: 'The island', bum: 'The crooked houses', arena: 'The arena', romskip: 'The spaceship' };
+let saved = null; // der du slapp sist, og kartet som hører til
+
+const HELP = vr ? [
+  ['Move', 'Pull the floor with your hands'],
+  ['Turn', 'Right stick'],
+  ['Light', 'B or Y. It stops the game, but the monsters get closer'],
+  ['Use a power', 'A'],
+  ['Next power', 'X'],
+] : [
+  ['Move', 'W A S D, faster with Shift'],
+  ['Look', 'Mouse'],
+  ['Light', 'L. It stops the game, but the monsters get closer'],
+  ['Use a power', 'F'],
+  ['Next power', 'G'],
+];
+$('help').replaceChildren(...HELP.map(([what, how]) => {
+  const line = document.createElement('li');
+  const name = document.createElement('b');
+  name.textContent = what;
+  line.append(name, how);
+  return line;
+}));
 
 function show(next, about) {
   bane = next;
@@ -28,7 +50,22 @@ function show(next, about) {
   $('name').textContent = bane === map ? 'Chimps' : bane.name;
   $('about').textContent = about;
   $('play').disabled = false;
-  $('play').textContent = vr ? 'Enter VR' : 'Play';
+  drawPlay();
+}
+
+// Er du midt i spillet, er den store knappen «Continue», og en mindre begynner forfra.
+function drawPlay() {
+  const going = bane === map && saved;
+  $('play').textContent = going ? 'Continue' : vr ? 'Enter VR' : 'Play';
+  $('again').hidden = !going;
+  if (bane === map) $('about').textContent = going ? PLACES[saved.trip.map] : wasHome() ? 'You got home! Play again?' : 'The aliens took you. Get home.';
+}
+
+// Kartet du slapp på, må være hentet før man trykker.
+async function findSaved() {
+  const trip = readTrip();
+  saved = trip && Object.hasOwn(PLACES, trip.map) ? await loadMap(trip.map).then((bane) => ({ trip, bane }), () => null) : null;
+  if (bane) drawPlay();
 }
 
 function readSaved() {
@@ -62,17 +99,17 @@ async function first() {
   }
   // Er Martins kart endret siden sist, vises det først. Det hentede rommet ligger fortsatt bak knappen.
   const changed = map && localStorage.getItem(LAST_MAP) !== JSON.stringify(map);
-  const saved = readSaved();
-  if (saved && !changed && localStorage.getItem(CHOSEN) !== 'kart') openSaved();
+  const room = readSaved();
+  if (room && !changed && localStorage.getItem(CHOSEN) !== 'kart') openSaved();
   else if (map) openMap();
-  else if (saved) openSaved();
+  else if (room) openSaved();
   else show(example(), 'This is an example. Get your own room with the code from the Mac.');
 }
 
 function openMap() {
   localStorage.setItem(LAST_MAP, JSON.stringify(map));
   localStorage.setItem(CHOSEN, 'kart');
-  show(map, 'The aliens took you. Get home.');
+  show(map, '');
 }
 
 function openSaved() {
@@ -132,7 +169,7 @@ function drawKeys() {
   }));
 }
 addEventListener('keydown', (e) => {
-  if ($('menu').hidden || e.metaKey || e.ctrlKey) return;
+  if ($('menu').hidden || $('fetch').hidden || e.metaKey || e.ctrlKey) return;
   if (/^\d$/.test(e.key) || e.key === 'Backspace') {
     const label = e.key === 'Backspace' ? '⌫' : e.key;
     [...$('keys').children].find((b) => b.textContent === label)?.click();
@@ -143,6 +180,7 @@ addEventListener('keydown', (e) => {
 
 function leave() {
   drawGladiator();
+  findSaved();
   game.journey = null;
   game.close();
   $('view').hidden = true;
@@ -158,9 +196,10 @@ game.renderer.domElement.addEventListener('webglcontextlost', () => {
 });
 $('out').addEventListener('click', leave);
 
-async function enter(bane) {
+async function enter(bane, resume = null) {
+  game.resume = resume;
   $('problem').textContent = '';
-  $('play').disabled = $('gladiator').disabled = true;
+  $('play').disabled = $('again').disabled = $('gladiator').disabled = true;
   $('problem').textContent = 'Loading …';
   try {
     if (vr) {
@@ -177,9 +216,14 @@ async function enter(bane) {
     leave();
     $('problem').textContent = `That did not work: ${error.message}`;
   }
-  $('play').disabled = $('gladiator').disabled = false;
+  $('play').disabled = $('again').disabled = $('gladiator').disabled = false;
 }
-$('play').addEventListener('click', () => enter(bane));
+$('play').addEventListener('click', () => (bane === map && saved ? enter(saved.bane, saved.trip) : enter(bane)));
+$('again').addEventListener('click', () => enter(map));
+$('mac').addEventListener('click', () => {
+  $('fetch').hidden = !$('fetch').hidden;
+  $('mac').ariaExpanded = String(!$('fetch').hidden);
+});
 $('gladiator').addEventListener('click', () => enter(arena));
 
 // Kartet må være hentet før man trykker, for brillene slipper bare inn rett etter et trykk.
@@ -197,6 +241,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 drawKeys();
+await findSaved();
 await first();
 arena = await loadMap('gladiator').catch(() => null);
 drawGladiator();

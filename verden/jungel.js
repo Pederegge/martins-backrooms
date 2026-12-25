@@ -34,8 +34,11 @@ export function jungleMap() {
   // Står du over toppen av en stubbe, er den gulvet ditt.
   bane.earthAt = ground;
   bane.groundAt = (x, z) => {
-    const t = bane.trunks.find((k) => !k.tree && Math.hypot(x - k.x, z - k.z) < k.r + 0.1 && bane.above(k));
-    return Math.max(ground(x, z), t?.top ?? 0);
+    for (const k of bane.trunks) {
+      if (k.tree || Math.abs(x - k.x) > k.r + 0.1 || Math.hypot(x - k.x, z - k.z) >= k.r + 0.1 || !bane.above(k)) continue;
+      return Math.max(ground(x, z), k.top);
+    }
+    return Math.max(ground(x, z), 0);
   };
   bane.headroomAt = () => 9;
   bane.freeze();
@@ -56,6 +59,9 @@ export function loadJungle(renderer) {
   })).catch((error) => { loading = null; console.error(error); });
   return loading;
 }
+
+// Skjermkortet får plassen tilbake når filmen er over. Bildene lastes opp igjen av seg selv hvis de vises en gang til.
+export function restJungle() { for (const { value } of Object.values(maps)) value?.dispose(); }
 
 // Hvor på arket hvert blad ligger: hjørnet nede til venstre og størrelsen.
 const TILE = { branch: [0, 0.5, 0.5, 0.5], fern: [0.5, 0.5, 0.25, 0.5], broad: [0.75, 0.5, 0.25, 0.5], vine: [0, 0, 0.25, 0.5], flower: [0.25, 0, 0.25, 0.5] };

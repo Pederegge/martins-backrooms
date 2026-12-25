@@ -35,9 +35,9 @@ const [v, b, c, depth, depth2] = Array.from({ length: 5 }, () => new THREE.Vecto
 // Det du må gjøre for å starte motoren.
 const STEPS = [
   { part: 'tank', kind: 'hold', time: 2.4, vr: 'Pour in the fuel.\nHold your hand on the tank.', screen: 'Pour in the fuel.\nLook at the tank, hold SPACE' },
-  { part: 'choke', kind: 'hold', time: 0.7, vr: 'Pull out the choke.', screen: 'Look at the choke,\nhold SPACE' },
+  { part: 'choke', kind: 'hold', time: 0.7, vr: 'Pull out the small knob!', screen: 'Look at the small knob,\nhold SPACE' },
   { part: 'cord', kind: 'pull', times: 3, vr: 'Pull the cord hard!', screen: 'Look at the cord,\npress SPACE' },
-  { part: 'gas', kind: 'push', time: 0.6, vr: 'Push the throttle!', screen: 'Look at the throttle,\nhold SPACE' },
+  { part: 'gas', kind: 'push', time: 0.6, vr: 'Push the lever!', screen: 'Look at the lever,\nhold SPACE' },
 ];
 
 export const sphere = (r, material) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), material); m.frustumCulled = false; m.visible = false; return m; };

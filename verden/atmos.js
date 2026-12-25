@@ -73,7 +73,8 @@ export class Atmosphere {
     this.wait -= delta * (day > 0.4 ? 0.5 : 1);
     if (this.wait > 0) return;
     this.wait = between(p.wait);
-    const choices = p.events.filter((e) => e !== this.last);
+    const others = p.events.filter((e) => e !== this.last);
+    const choices = others.length ? others : p.events;
     this.last = choices[Math.floor(Math.random() * choices.length)];
     const turn = Math.random() * Math.PI * 2;
     const far = between(p.far);

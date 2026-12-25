@@ -5,6 +5,7 @@ import { Cockpit } from './cockpit.js';
 import { Fighter } from './jager.js';
 import { Film } from './film.js';
 import { Space, canvasTexture, earth, planet, ringOf, shader } from './kosmos.js';
+import { madeIt } from './lagret.js';
 
 const [CLIMB, TUNNEL, GALAXY, HYPER, HOME, CREDITS] = [7.5, 7, 20, 13, 13, 46]; // sekunder i hver del av turen
 const RISES = [3.1, 4.7]; // når cockpiten løfter seg opp rundt deg
@@ -306,7 +307,7 @@ export class Finale extends Film {
       this.giant.position.z += rip * delta;
       this.moon.position.z += rip * delta;
       if (time > 1.6) this.giant.visible = this.moon.visible = false;
-      if (time > HYPER) this.go('hjem');
+      if (time > HYPER) { madeIt(); this.go('hjem'); }
     }
     if (home || (part === 'hyper' && time > HYPER - 0.9)) this.approach(delta, part === 'hyper' ? 0 : part === 'hjem' ? time : HOME + time);
     if (part === 'hjem' && time > HOME) this.go('tekst');

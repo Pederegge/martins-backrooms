@@ -69,14 +69,16 @@ export function rays() {
     uniforms: look.shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */`
       ${look.BILLBOARD}
+      varying float vUp; // høyden over gulvet, så lyset toner ut i stedet for å bli kuttet der
       void main() {
         vUv = uv; vSeed = place.w; vTint = tint;
         vec3 at = facing(place.xyz, position.xy * size, true);
+        vUp = at.y - place.y + tint.a;
         gl_Position = vDist < 26.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise;
-      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
+      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist, vUp;
       ${look.FINISH}
       void main() {
         vec2 p = (vUv - 0.5) * 2.0;
@@ -85,7 +87,7 @@ export function rays() {
         float beam = textureLod(uNoise, vec2(turn * 4.0 + uTime * 0.012, vSeed + uTime * 0.02), 0.0).r * textureLod(uNoise, vec2(turn * 9.0 - uTime * 0.02, vSeed), 0.0).g;
         float dusty = 0.55 + 0.9 * textureLod(uNoise, p * 0.45 + vec2(uTime * 0.012, -uTime * 0.02) + vSeed, 0.0).b;
         float fall = pow(max(1.0 - r, 0.0), 1.6);
-        float light = fall * (0.12 + 1.5 * smoothstep(0.16, 0.5, beam)) * dusty * smoothstep(0.6, 2.4, vDist) * (1.0 - 0.7 * fogAmount(vDist));
+        float light = fall * (0.12 + 1.5 * smoothstep(0.16, 0.5, beam)) * dusty * smoothstep(0.6, 2.4, vDist) * smoothstep(0.0, 0.9, vUp) * (1.0 - 0.7 * fogAmount(vDist));
         gl_FragColor = vec4(vTint.rgb * light * 0.62, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -179,7 +181,7 @@ export function shineAround(at, ground, rgb, set) {
     const size = dusty ? 0.02 + 0.02 * roll(i) : 0.035 + 0.05 * roll(i + 0.5);
     specks_.push({ place: [x, y, z, roll(i * 1.7 + seed)], size: [size, size], tint: [...rgb, dusty ? 1 : 0] });
   }
-  group.add(look.billboards([{ place: [x, y, z, seed], size: [5.8, 5.8], tint: [...rgb, 0] }], set.rays), look.billboards(specks_, set.specks),
+  group.add(look.billboards([{ place: [x, y, z, seed], size: [5, 5], tint: [...rgb, y - ground] }], set.rays), look.billboards(specks_, set.specks),
     look.billboards([{ place: [x, ground, z, seed], size: [5.6, 5.6], tint: [...rgb, 0] }], set.pool));
   return group;
 }
