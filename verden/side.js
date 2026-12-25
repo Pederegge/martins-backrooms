@@ -12,8 +12,14 @@ const CHOSEN = 'martins-backrooms.valgt'; // 'kart' eller 'eget', det som ble br
 const AWAY = 60_000;
 const $ = (id) => document.getElementById(id);
 
+// oppstart.js leser dette, så siden kan si hva den stoppet på.
+const at = (step) => { document.body.dataset.at = step; };
+
+at('graphics');
 const game = new HuntGame($('view'));
+at('headset');
 const vr = await HuntGame.canVR();
+at('map');
 let bane = null;
 let map = null; // Martins kart, slik det er nå
 let arena = null; // Gladiator, som har sin egen knapp
