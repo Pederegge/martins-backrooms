@@ -1,0 +1,86 @@
+// Stemningen. Under alt annet ligger et teppe av lyd som hører til stedet, og innimellom skjer det noe langt borte.
+import { GRASS, LOBBY, SAND, SHIP } from './bane.js';
+import { load, play } from './lyd.js';
+
+// level er hvor høyt teppet ligger, wait er sekunder mellom hendelsene, og far er tallene avstanden deres trekkes fra, i meter.
+const PLACES = {
+  bygg: { bed: 'atmos-bygg', level: 0.6, wait: [11, 26], far: [9, 17], events: ['tungeskritt', 'kjetting', 'skriklangt', 'metall', 'knirk', 'banking'] },
+  skip: { bed: 'atmos-skip', level: 0.55, wait: [12, 28], far: [8, 16], events: ['kjetting', 'hvisking', 'tungeskritt', 'metall', 'skriklangt'] },
+  ute: { bed: 'atmos-ute', level: 0.65, wait: [10, 24], far: [12, 22], events: ['skriklangt', 'tungeskritt', 'knirk', 'hvisking', 'skriklangt'] },
+  hav: { bed: 'atmos-hav', level: 0.95, wait: [16, 34], far: [14, 26], events: ['hval', 'hval', 'knirk'] },
+  flate: { bed: 'atmos-flate', level: 0.7, wait: [20, 40], far: [18, 26], events: ['hval'] },
+  arena: { bed: 'atmos-arena', level: 0.55, wait: [16, 32], far: [14, 22], events: ['kjetting', 'skriklangt', 'tungeskritt'] },
+  lobby: { bed: 'atmos-lobby', level: 0.4, wait: [18, 40], far: [9, 14], events: ['tungeskritt', 'banking', 'kjetting', 'knirk'] },
+  natt: { bed: 'atmos-natt', level: 0.7, wait: [6, 12], far: [10, 18], events: ['knirk', 'tungeskritt'] },
+  by: { bed: 'atmos-by', level: 0.75, wait: [9, 20], far: [14, 26], events: ['ras', 'knirk', 'metall', 'kjetting'] },
+  storm: { bed: 'atmos-storm', level: 0.9, wait: [6, 13], far: [20, 34], events: ['torden'] },
+  oy: { bed: 'atmos-oy', level: 0.7, wait: [16, 34], far: [14, 22], events: ['knirk', 'hval'] },
+};
+const LOUD = { hval: 2.4, skriklangt: 1.5, tungeskritt: 2, kjetting: 1.3, metall: 1, knirk: 1.1, banking: 1.1, hvisking: 1, ras: 0.7, torden: 2.2 };
+const between = ([a, b]) => a + Math.random() * (b - a);
+
+export class Atmosphere {
+  constructor(sound) {
+    this.sound = sound;
+    this.beds = new Map();
+    this.place = undefined; // filmene velger sted selv. null er helt stille
+    this.now = null;
+    // I rom fra rombyggeren er det stille hvis Martin har skrudd av overraskelsene.
+    this.on = Boolean(sound.bane.key || sound.bane.settings.surprises);
+  }
+
+  where(position) {
+    const { bane } = this.sound;
+    if (bane.air) return bane.air; // kartene som er laget i kode, sier selv hvor du er
+    const floor = bane.floorAt(Math.floor(position.x / 2), Math.floor(position.z / 2));
+    if (floor === LOBBY) return 'lobby';
+    if (bane.sea) return position.y < -0.05 ? 'hav' : 'flate';
+    if (floor === SAND) return 'arena';
+    if (bane.floor.includes(GRASS)) return 'ute';
+    return floor === SHIP ? 'skip' : 'bygg';
+  }
+
+  bed(name) {
+    let b = this.beds.get(name);
+    if (!b) {
+      const { context, master } = this.sound;
+      b = { gain: context.createGain(), level: 0 };
+      b.gain.gain.value = 0;
+      b.gain.connect(master);
+      this.beds.set(name, b);
+      load(context, name).then((buffer) => { if (!this.stopped) b.source = play(context, buffer, name, b.gain); }).catch(() => {});
+    }
+    return b;
+  }
+
+  update(delta, position, day = 0) {
+    if (!this.on) return;
+    const name = this.place === undefined ? this.where(position) : this.place;
+    const p = PLACES[name];
+    if (name !== this.now) {
+      this.now = name;
+      if (p) { this.bed(p.bed); this.wait = between(p.wait) * 0.6; }
+    }
+    for (const [file, b] of this.beds) {
+      const level = file === p?.bed ? p.level * (1 - 0.35 * day) : 0;
+      if (Math.abs(level - b.level) < 0.02) continue;
+      b.level = level;
+      // Under og over vann skifter det med én gang. Ellers glir det over.
+      b.gain.gain.setTargetAtTime(level, this.sound.context.currentTime, name === 'hav' || name === 'flate' ? 0.12 : 1.2);
+    }
+    if (!p) return;
+    this.wait -= delta * (day > 0.4 ? 0.5 : 1);
+    if (this.wait > 0) return;
+    this.wait = between(p.wait);
+    const choices = p.events.filter((e) => e !== this.last);
+    this.last = choices[Math.floor(Math.random() * choices.length)];
+    const turn = Math.random() * Math.PI * 2;
+    const far = between(p.far);
+    this.sound.from(this.last, [position.x + Math.cos(turn) * far, position.y + (name === 'hav' ? -6 : 1), position.z + Math.sin(turn) * far], { level: LOUD[this.last] ?? 1, rate: 0.85 + Math.random() * 0.25, reach: 5 });
+  }
+
+  stop() {
+    this.stopped = true;
+    for (const b of this.beds.values()) { b.source?.stop(); b.gain.disconnect(); }
+  }
+}

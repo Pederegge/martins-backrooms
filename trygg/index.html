@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Backrooms testrom</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #1d1a0c; color: #fff6cf; font: 18px/1.4 system-ui, sans-serif; }
+  canvas { display: block; touch-action: none; }
+  #panel { position: fixed; left: 0; right: 0; bottom: 0; padding: 20px; text-align: center; background: #1d1a0ce6; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  p { margin: 0 0 14px; }
+  button { font: inherit; font-size: 22px; font-weight: 700; padding: 14px 32px; border: 0; border-radius: 8px; background: #f2d64b; color: #1d1a0c; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<div id="panel">
+  <h1>Testrommet</h1>
+  <p id="status">Laster rommet …</p>
+  <button id="start" disabled>Vent litt</button>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

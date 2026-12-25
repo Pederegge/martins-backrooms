@@ -1,0 +1,393 @@
+// De enorme skyggene på romskipet. Lyset er på, illusjonen er borte, og over veggene står de og ser ned på deg.
+// De er nesten helt svarte, bare med lys nedenfra og to glør til øyne. Hendene suser ned der du går.
+//
+// Hver hånd viser hvor den lander: skyggen vokser på gulvet, og du hører den komme. Én følger deg, og stopper før den slår.
+// Den andre slår ned foran deg, litt til siden for veien. De treffer aldri på likt.
+import * as THREE from 'three';
+import { CELL } from '../verden/bane.js';
+import { Figure } from './figur.js';
+import { layArm } from './kjemper.js';
+import { Voice } from './stemme.js';
+
+const SIZE = 13;          // hvor mange ganger større de er enn i Blender. Da er de over 30 meter høye
+const FACE = 3.3;         // og ansiktet når det har tatt deg
+const FAR = [23, 31];     // så langt unna deg står den første og den andre, så du ser hele skikkelsen over veggene
+const TURN = [0.5, -0.45]; // og så mye til siden for der veien går, i radianer
+const BASE = 9;           // så høyt over gulvet er midten av kroppen
+const DEEP = 36;          // så langt ned synker de når de flytter seg
+const MOVE = 3.8;         // sekunder det tar
+const JOINTS = 10;
+const ARM = 2.6;          // hvor tykk armen er
+const SHOULDER = [0.72, 0.25, 0.10];
+const GRASP = 0.85;       // er du så nær midten av hånden når den slår ned, har den deg
+const HAND = 1.1;         // så nær må bladet komme
+const TIMES = { sikte: 2.0, slag: 0.32, ligger: 0.85, tilbake: 1.3, vekk: 0.8 };
+const REST = [2.0, 3.8];
+const APART = 1.4;        // sekunder mellom to nedslag, minst
+const GONE = 9;           // så lenge lar de deg være når du har slått hendene vekk tre ganger
+
+const smooth = THREE.MathUtils.smoothstep;
+const mix = THREE.MathUtils.lerp;
+const [a, b, c, e] = Array.from({ length: 4 }, () => new THREE.Vector3());
+const r = new THREE.Quaternion();
+
+// Svart figur med lys nedenfra. glow er for øynene.
+function shade(uniforms, { glow = 0, near = 0 } = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...uniforms, uGlow: { value: glow }, uNear: { value: near } },
+    vertexShader: `#include <skinning_pars_vertex>
+      varying vec3 vN, vW;
+      void main() {
+        #include <beginnormal_vertex>
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        #include <begin_vertex>
+        #include <skinning_vertex>
+        vec4 w = modelMatrix * vec4(transformed, 1.0);
+        vW = w.xyz;
+        vN = normalize(mat3(modelMatrix) * objectNormal);
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `uniform float uTime, uGlow, uNear, uFloor; varying vec3 vN, vW;
+      void main() {
+        vec3 n = normalize(vN), v = cameraPosition - vW; float far = length(v); v /= far;
+        float high = max(0.0, vW.y - uFloor);
+        // Lyset fra gangene under når bare den nederste delen.
+        float under = max(0.0, 0.25 - n.y) * exp(-high * mix(0.07, 0.30, uNear));
+        float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+        vec3 c = vec3(0.0006, 0.0008, 0.001) + mix(vec3(0.014, 0.019, 0.021), vec3(0.030, 0.038, 0.040), uNear) * under + vec3(0.007, 0.010, 0.011) * rim;
+        c += vec3(0.022, 0.001, 0.001) * under * (0.5 + 0.5 * sin(uTime * 1.9));
+        c += uNear * vec3(0.030, 0.029, 0.026) * max(dot(n, v), 0.0) / (1.0 + 0.10 * far * far);
+        c += uGlow * vec3(1.0, 0.20, 0.03) * (0.75 + 0.25 * sin(uTime * 0.7));
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Et svakt skinn av tåke bak dem, så de svarte formene synes mot det svarte.
+function mist() {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    uniforms: { uShow: { value: 0 }, uTime: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uShow, uTime; varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0; float r = length(p * vec2(1.0, 1.0));
+        float drift = 0.85 + 0.15 * sin(p.x * 4.0 + uTime * 0.23) * sin(p.y * 3.0 - uTime * 0.17);
+        float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5) / 255.0;
+        gl_FragColor = vec4((vec3(0.062, 0.090, 0.098) + vec3(0.045, 0.0, 0.0) * (0.5 + 0.5 * sin(uTime * 1.9))) * smoothstep(1.0, 0.0, r) * drift * uShow + dither * smoothstep(1.0, 0.5, r) * uShow, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1;
+  return mesh;
+}
+
+// Skyggen av hånden på gulvet, med en tynn, rød rand. uHit er støvet som går utover når den har slått ned.
+function spot(geometry, wall) {
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    uniforms: { uShow: { value: 0 }, uHit: { value: 1 }, uTime: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: wall ? `uniform float uShow, uTime; varying vec2 vUv;
+      void main() { float k = (1.0 - vUv.y) * (1.0 - vUv.y) * uShow; gl_FragColor = vec4(vec3(0.032, 0.001, 0.0) * k * (0.7 + 0.3 * sin(vUv.x * 50.0 + uTime * 3.0)), 0.25 * k); 
+        #include <colorspace_fragment>
+      }` : `uniform float uShow, uHit; varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0; float r = length(p) * 2.0; float at = atan(p.y, p.x);
+        float edge = 1.0 + 0.10 * sin(at * 5.0) + 0.05 * sin(at * 11.0 + 2.0);
+        float dark = smoothstep(edge, edge * 0.45, r) * 0.9 * uShow;
+        float rim = smoothstep(0.10, 0.0, abs(r - edge)) * uShow;
+        float dust = smoothstep(0.25, 0.0, abs(r - 0.6 - 1.3 * uHit)) * (1.0 - uHit) * (0.6 + 0.4 * sin(at * 17.0 + r * 9.0));
+        gl_FragColor = vec4(vec3(0.11, 0.004, 0.001) * rim + vec3(0.09, 0.10, 0.10) * dust, max(dark, 0.6 * dust));
+        #include <colorspace_fragment>
+      }`,
+  }));
+  if (!wall) { mesh.material.polygonOffset = true; mesh.material.polygonOffsetFactor = -3; }
+  mesh.visible = false;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+export class Shadows {
+  // path() gir veien til poden som { x, z }, med to meter mellom. onHit(hvor nær) kalles når en hånd slår ned.
+  constructor(file, armFile, light, bane, sound, context, { path = () => [], onHit = () => {} } = {}) {
+    Object.assign(this, { bane, path, onHit });
+    this.kind = { size: FACE };
+    this.sunk = 0;
+    this.group = new THREE.Group();
+    // Ansiktet som tar deg. Det er skjult til da.
+    this.figure = new Figure(file, light, { own: true, wet: 1.4 });
+    this.root = this.figure.root;
+    this.group.add(this.root);
+    this.uniforms = { uTime: { value: 0 }, uFloor: { value: 0 } };
+    const [dark, tooth, ember, hand] = [shade(this.uniforms), shade(this.uniforms), shade(this.uniforms, { glow: 0.9 }), shade(this.uniforms, { near: 1 })];
+    this.materials = [dark, tooth, ember, hand];
+    const dress = (figure, pick) => { for (const m of figure.meshes) { m.material.dispose(); m.material = pick(m); } };
+    this.bodies = FAR.map(() => {
+      const figure = new Figure(file, light, { own: true });
+      dress(figure, (m) => (m.name.startsWith('Øyne') ? ember : m.name.startsWith('Tenner') ? tooth : dark));
+      figure.root.scale.setScalar(SIZE);
+      const back = mist();
+      this.group.add(figure.root, back);
+      return { figure, back, there: 0, spot: null, want: null };
+    });
+    this.arms = [0, 1].map((i) => {
+      const figure = new Figure(armFile, light, { own: true });
+      dress(figure, () => hand);
+      const joints = Array.from({ length: JOINTS }, (_, k) => figure.bones[`Ledd${k}`]);
+      for (const j of joints) j.matrixAutoUpdate = j.matrixWorldAutoUpdate = false;
+      const claws = Object.values(figure.bones).filter((o) => o.name.startsWith('Klo'));
+      const disc = spot(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), false);
+      const ring = spot(new THREE.CylinderGeometry(0.5, 0.5, 1, 24, 1, true), true);
+      this.group.add(figure.root, disc, ring);
+      return { side: i ? 1 : -1, figure, joints, claws, straight: claws.map((o) => o.quaternion.clone()), disc, ring, hand: new THREE.Vector3(0, 12, 0), target: new THREE.Vector3(), curl: 0, state: 'venter', clock: 0, wait: 2 + 2 * i };
+    });
+    this.voice = new Voice(context, bane, sound, 0.5);
+    this.voice.panner.refDistance = 6;
+    this.reset();
+  }
+
+  shape() { this.root.scale.setScalar(FACE); }
+
+  reset() {
+    this.time ??= 0;
+    this.root.visible = false;
+    this.shape();
+    this.root.rotation.set(0, 0, 0);
+    this.blocks = 0;
+    this.gone = 3;
+    this.last = -9;
+    this.pathAt = 0;
+    for (const o of this.bodies) { o.there = 0; o.spot = null; o.figure.root.visible = o.back.visible = false; }
+    this.arms.forEach((o, i) => { this.go(o, 'venter'); o.wait = 2 + 2 * i; o.figure.root.visible = o.disc.visible = o.ring.visible = false; });
+  }
+
+  // Svarer «tatt» når en hånd har deg, og «slått» når sverdet traff.
+  update(delta, { head, look, floor, danger, hidden, sword }) {
+    this.time += delta;
+    this.gone -= delta;
+    this.uniforms.uTime.value = this.time;
+    this.uniforms.uFloor.value = floor;
+    const path = this.path();
+    this.follow(path, head);
+    this.bodies.forEach((o, i) => this.stand(delta, o, i, path, head, floor));
+    let out = null;
+    const calm = hidden || this.gone > 0;
+    for (const arm of this.arms) out = this.strike(delta, arm, { head, look, floor, danger, calm, sword, path }) ?? out;
+    this.voice.update((this.loud ?? this.arms[0]).hand, head, { present: false, chasing: false });
+    return out;
+  }
+
+  // Hvor på veien er du?
+  follow(path, head) {
+    if (!path.length) return;
+    let best = Infinity;
+    path.forEach((p, i) => { const d = Math.hypot(p.x - head.x, p.z - head.z); if (d < best) { best = d; this.pathAt = i; } });
+  }
+
+  // Kroppene står langt foran deg, på hver sin side av veien. Når du nærmer deg eller snur, synker de og kommer opp et annet sted.
+  stand(delta, o, i, path, head, floor) {
+    const { figure, back } = o;
+    let want = o.spot;
+    const next = path[Math.min(path.length - 1, this.pathAt + 5)];
+    const way = next && Math.hypot(next.x - head.x, next.z - head.z) > 1.5 ? Math.atan2(next.x - head.x, next.z - head.z) : this.way ?? Math.PI;
+    this.way = way;
+    const off = o.spot && Math.atan2(o.spot.x - head.x, o.spot.z - head.z) - way;
+    const far = o.spot && Math.hypot(o.spot.x - head.x, o.spot.z - head.z);
+    if (!o.spot || far < 13 || far > 44 || Math.cos(off) < 0.1) {
+      want = o.want ?? { x: head.x + Math.sin(way + TURN[i]) * FAR[i], z: head.z + Math.cos(way + TURN[i]) * FAR[i] };
+    }
+    if (want !== o.spot) {
+      o.want = want;
+      o.there -= delta / MOVE;
+      if (o.there <= 0) {
+        o.spot = want;
+        o.want = null;
+        o.there = 0;
+        this.loud = { hand: new THREE.Vector3(mix(head.x, want.x, 0.5), 8, mix(head.z, want.z, 0.5)) };
+        this.voice.update(this.loud.hand, head, { present: false, chasing: false });
+        this.voice.once('uhyre', 0.8, undefined, i ? 0.45 : 0.55);
+      }
+    } else o.there = Math.min(1, o.there + delta / MOVE);
+    if (!o.spot) return;
+    const gone = DEEP * (1 - smooth(o.there, 0, 1));
+    const { root } = figure;
+    root.visible = back.visible = true;
+    const turn = Math.atan2(head.x - o.spot.x, head.z - o.spot.z);
+    o.turn = o.turn === undefined || o.there < 0.05 ? turn : o.turn + Math.atan2(Math.sin(turn - o.turn), Math.cos(turn - o.turn)) * Math.min(1, delta * 1.2);
+    const sway = Math.sin(this.time * 0.5 + i * 2);
+    root.position.set(o.spot.x, floor + BASE - gone + 0.35 * sway, o.spot.z);
+    root.rotation.set(0.42 + 0.05 * sway, o.turn, 0.04 * Math.sin(this.time * 0.37 + i), 'YXZ');
+    root.scale.setScalar(SIZE);
+    figure.play('Stå', { speed: 0.35 });
+    figure.mixer.update(delta);
+    root.updateMatrixWorld(true);
+    // Tåka står bak, sett fra deg.
+    a.set(o.spot.x - head.x, 0, o.spot.z - head.z).normalize();
+    back.position.set(o.spot.x + a.x * 9, floor + 17, o.spot.z + a.z * 9);
+    back.scale.set(62, 58, 1);
+    back.lookAt(head.x, floor + 17, head.z);
+    back.material.uniforms.uShow.value = smooth(o.there, 0.1, 1);
+    back.material.uniforms.uTime.value = this.time;
+  }
+
+  go(arm, state) {
+    arm.state = state;
+    arm.clock = 0;
+    if (state !== 'sikte' && state !== 'slag') arm.ring.visible = false;
+  }
+
+  strike(delta, arm, { head, look, floor, danger, calm, sword, path }) {
+    arm.clock += delta;
+    const { hand, target, disc, ring } = arm;
+    // Den kroppen som er kommet opp og står nærmest, eier hånden.
+    const owner = this.bodies.filter((o) => o.there > 0.9).sort((x, y) => Math.hypot(x.spot.x - head.x, x.spot.z - head.z) - Math.hypot(y.spot.x - head.x, y.spot.z - head.z))[0];
+    if (owner) arm.owner = owner;
+    if (!arm.owner?.spot) return null;
+    const t = arm.clock;
+    let done = null;
+    let curl = 0.25 + 0.15 * Math.sin(this.time * 1.1 + arm.side);
+    const { root } = arm.owner.figure;
+    const from = b.set(arm.side * SHOULDER[0], SHOULDER[1], SHOULDER[2]).applyMatrix4(root.matrixWorld);
+    const hang = a.set(mix(from.x, head.x, 0.72), floor + 9 + 0.5 * Math.sin(this.time * 0.8 + arm.side * 2) - DEEP * (1 - smooth(arm.owner.there, 0, 1)), mix(from.z, head.z, 0.72));
+    if (arm.state === 'venter') {
+      hand.lerp(hang, 1 - Math.exp(-delta * 1.8));
+      arm.wait -= delta;
+      const other = this.arms.find((o) => o !== arm);
+      if (arm.wait <= 0 && owner && !calm && this.time - this.last > APART && other.state !== 'slag') {
+        this.last = this.time;
+        this.aim(arm, other, { head, look, floor, path });
+      }
+    } else if (arm.state === 'sikte') {
+      const k = t / (TIMES.sikte * (1 - 0.15 * danger));
+      if (arm.follows && k < 0.5) target.set(head.x, floor, head.z);
+      // Hånden løfter seg over stedet, og skyggen blir mindre og mørkere.
+      hand.lerp(c.copy(target).setY(floor + 8.5 + 1.5 * smooth(k, 0.6, 1)), 1 - Math.exp(-delta * 4));
+      curl = -0.5;
+      this.warn(arm, floor, smooth(k, 0, 0.35), mix(4.6, 2.5, smooth(k, 0, 1)));
+      if (k >= 1) {
+        this.go(arm, 'slag');
+        this.sound(arm, head, 'sveip', 1, 0.8);
+        arm.start = hand.clone();
+      }
+    } else if (arm.state === 'slag') {
+      const k = Math.min(1, t / TIMES.slag);
+      hand.lerpVectors(arm.start, c.copy(target).setY(floor + 0.45), k * k);
+      curl = 0.15;
+      this.warn(arm, floor, 1, 2.5);
+      if (this.touched(arm, sword)) return this.block(arm, head);
+      if (k >= 1) {
+        this.go(arm, 'ligger');
+        arm.hit = 0;
+        const near = Math.hypot(hand.x - head.x, hand.z - head.z);
+        this.sound(arm, head, 'nedslag', 1, 1);
+        this.onHit(1 - smooth(near, 1, 9));
+        if (near < GRASP && head.y < floor + 2.2) done = 'tatt';
+      }
+    } else if (arm.state === 'ligger') {
+      curl = 0.75;
+      if (this.touched(arm, sword)) return this.block(arm, head);
+      if (t > TIMES.ligger) this.go(arm, 'tilbake');
+    } else {
+      hand.lerp(hang, 1 - Math.exp(-delta * (arm.state === 'vekk' ? 5 : 2)));
+      if (t > TIMES[arm.state]) {
+        this.go(arm, 'venter');
+        arm.wait = mix(...REST, Math.random()) * (1 - 0.35 * danger);
+      }
+    }
+    if (arm.hit !== undefined && arm.hit < 1) {
+      arm.hit = Math.min(1, arm.hit + delta * 1.4);
+      disc.visible = true;
+      disc.scale.setScalar(5.2);
+      disc.material.uniforms.uHit.value = arm.hit;
+      disc.material.uniforms.uShow.value = arm.state === 'ligger' ? 0.8 : 0;
+      disc.position.copy(target).setY(floor + 0.03);
+    } else if (arm.state !== 'sikte' && arm.state !== 'slag') disc.visible = false;
+    arm.curl = mix(arm.curl, curl, Math.min(1, delta * (arm.state === 'ligger' ? 14 : 6)));
+    this.bend(arm, from);
+    ring.material.uniforms.uTime.value = this.time;
+    return done;
+  }
+
+  // Annenhver gang følger skyggen deg. Ellers kommer hånden ned foran deg, litt til siden for veien.
+  aim(arm, other, { head, look, floor, path }) {
+    this.count = (this.count ?? 0) + 1;
+    arm.follows = this.count % 2 === 0 && !(other.state === 'sikte' && other.follows);
+    if (!arm.follows) {
+      const p = path[Math.min(path.length - 1, this.pathAt + 2 + Math.floor(Math.random() * 2))];
+      const side = (Math.random() < 0.5 ? -1 : 1) * 1.1;
+      const flat = a.copy(look).setY(0).normalize();
+      if (p) arm.target.set(p.x - flat.z * side, floor, p.z + flat.x * side);
+      else arm.target.set(head.x + flat.x * 3.5 - flat.z * side, floor, head.z + flat.z * 3.5 + flat.x * side);
+    } else arm.target.set(head.x, floor, head.z);
+    arm.hit = undefined;
+    this.go(arm, 'sikte');
+    this.sound(arm, head, 'uhyre', 0.7, 0.8 + 0.2 * Math.random());
+  }
+
+  sound(arm, head, name, volume, pitch) {
+    this.loud = arm;
+    this.voice.update(arm.hand, head, { present: false, chasing: false });
+    this.voice.filter.frequency.setValueAtTime(18000, this.voice.context.currentTime); // ingen vegger mellom deg og det som er over
+    this.voice.once(name, volume, undefined, pitch);
+  }
+
+  warn(arm, floor, show, wide) {
+    const { disc, ring, target } = arm;
+    disc.visible = ring.visible = show > 0.01;
+    disc.material.uniforms.uShow.value = show;
+    disc.material.uniforms.uHit.value = 1;
+    disc.position.copy(target).setY(floor + 0.03);
+    disc.scale.setScalar(wide * 2);
+    ring.material.uniforms.uShow.value = show;
+    ring.position.copy(target).setY(floor + 0.4);
+    ring.scale.set(wide, 0.8, wide);
+  }
+
+  touched(arm, sword) {
+    if (!sword) return false;
+    return sword.touches(this, arm.hand, HAND) || sword.touches(this, a.setFromMatrixPosition(arm.joints[8].matrixWorld), HAND * 0.8);
+  }
+
+  block(arm, head) {
+    this.sound(arm, head, 'slag', 1, 0.7);
+    this.voice.once('hyl2', 0.8, undefined, 0.6);
+    this.go(arm, 'vekk');
+    arm.disc.visible = false;
+    if (++this.blocks >= 3) { this.blocks = 0; this.gone = GONE; }
+    return 'slått';
+  }
+
+  // Armen går i en høy bue fra skulderen og rett ned.
+  bend(arm, from) {
+    const { hand, joints, claws, straight, figure } = arm;
+    figure.root.visible = true;
+    const one = b.copy(from);
+    const high = Math.max(from.y, hand.y) + 1.5;
+    const two = new THREE.Vector3(mix(from.x, hand.x, 0.6), high + 3, mix(from.z, hand.z, 0.6));
+    const three = new THREE.Vector3(mix(hand.x, from.x, 0.10), hand.y + 0.55 * (high - hand.y) + 1, mix(hand.z, from.z, 0.10));
+    layArm(joints, (t, out) => {
+      const s = 1 - t;
+      return out.set(0, 0, 0).addScaledVector(one, s * s * s).addScaledVector(two, 3 * s * s * t).addScaledVector(three, 3 * s * t * t).addScaledVector(hand, t * t * t);
+    }, ARM);
+    claws.forEach((claw, i) => {
+      claw.quaternion.copy(straight[i]).multiply(r.setFromAxisAngle(e.set(1, 0, 0), arm.curl * (claw.name.endsWith('1') ? 0.9 : 0.5)));
+      claw.updateMatrix();
+      claw.matrixWorld.multiplyMatrices(claw.parent.matrixWorld, claw.matrix);
+    });
+  }
+
+  // Skyggene tar ikke lys fra rommet.
+  light() {}
+
+  dispose() {
+    this.voice.stop();
+    this.figure.dispose();
+    for (const o of this.bodies) { o.figure.dispose(); o.back.geometry.dispose(); o.back.material.dispose(); }
+    for (const o of this.arms) { o.figure.dispose(); for (const m of [o.disc, o.ring]) { m.geometry.dispose(); m.material.dispose(); } }
+    for (const m of this.materials) m.dispose();
+    this.group.removeFromParent();
+  }
+}
