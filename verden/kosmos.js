@@ -291,7 +291,8 @@ export const warpGlare = () => new THREE.Mesh(new THREE.CircleGeometry(70, 40), 
     vec2 p = vUv * 2.0 - 1.0;
     float r = length(p);
     float ray = 0.6 + 0.8 * texture2D(uNoise, vec2(atan(p.y, p.x) * 0.95, uTime * 0.05)).r;
-    float light = 1.6 * exp(-r * r * 26.0) + 5.0 * exp(-r * r * 90.0) + 0.8 * exp(-r * 5.0) * ray;
+    float light = 1.6 * exp(-r * r * 26.0) + 5.0 * exp(-r * r * 90.0) + 0.8 * exp(-r * 5.0) * ray
+      + 1.5 * smoothstep(0.42, 0.3, r) * smoothstep(0.5, 1.0, uWarp); // fyller åpningen i enden av tunnelen
     gl_FragColor = vec4(vec3(0.6, 0.82, 1.0) * light * smoothstep(1.0, 0.5, r) * uWarp, 1.0);
     #include <colorspace_fragment>
   }`, GLOWING));
