@@ -34,6 +34,7 @@ export class Buttons {
       else if (gaps[best] < reach && (ready[side] || (last[side] !== undefined && last[side] !== best && gaps[best] < reach * 0.7))) {
         ready[side] = false;
         last[side] = best;
+        game.shudder?.(0.5, 40, side);
         return best;
       }
     }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { SIZE, CELL, HEIGHT, HOLE, SEA, LID, GRASS, HOUSE, SAND, SHIP, LOBBY, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
 import { Light, lampGroup, FIRE } from './lys.js';
+import { Motes } from './stov.js';
 import * as look from './flater.js';
 import { buildOutdoors } from './ute.js';
 import { DayAndNight } from './dogn.js';
@@ -511,6 +512,8 @@ export async function buildWorld(bane, renderer) {
 
   const sun = new DayAndNight(outside);
 
+  const motes = new Motes(bane, group);
+
   let shown = 1; // søylen over utgangen kan slås av mens du har noe annet å gjøre først
   let safe = false;
   let dim = 0;
@@ -568,6 +571,7 @@ export async function buildWorld(bane, renderer) {
       if (!safe) arena?.update(delta);
       sun.update(safe ? 0 : delta); // lyset er pause for sola også
       if (head) watchers.update(delta, head, 1 - dim, sun.night);
+      if (head) motes.update(delta, head, sun.night, !safe && dim < 0.5 && power.level > 0.3);
       look.shared.uTime.value = time;
       for (const lock of locked.values()) {
         if (!lock.opening || lock.shut === 0) continue;

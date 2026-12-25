@@ -2,6 +2,8 @@
 import { CELL, LOOPING, SOUNDS } from './bane.js';
 import { Score } from './partitur.js';
 import { Atmosphere } from './atmos.js';
+import { Klang } from './klang.js';
+import { Underlag, underlagAt, underlagOn } from './underlag.js';
 
 const PAD = 0.2;        // ekstra lyd i hver ende av en sløyfe. Samme tall står i verktoy/lyder.py.
 const HEARD = 20;       // så langt unna kan en lyd høres, i meter
@@ -84,6 +86,11 @@ export class Soundscape {
     this.music.gain.value = 0;
     this.music.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
     this.music.connect(roof);
+    // Det som kommer fra et sted i rommet, klinger også i rommet. room følger med master, så stemmene til monstrene finner det.
+    this.klang = new Klang(context, this.master);
+    this.master.room = this.klang.in;
+    this.underlag = new Underlag(this);
+    if (bane.key) this.underlag.ready(underlagOn(bane));
     this.shining = 0;
     this.emitters = [];
     this.check = 0;
@@ -97,7 +104,7 @@ export class Soundscape {
       if (t.type === 'portal' && !t.locked) this.add('portal', at);
       if (t.type === 'lampe' && t.mode === 'flimrer') this.add('summing', [at[0], 2.6, at[2]]);
     }
-    for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'gjennom', 'alarm', 'feltav', 'nokkel', 'kroppsfall', ...(bane.sea ? ['gisp', 'bobler', 'hjerte', 'fallvind', 'plaskstor'] : [])] : ['stot']) load(context, name).catch(() => {});
+    for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'gjennom', 'alarm', 'feltav', 'nokkel', 'kroppsfall', 'knapp', 'ping', 'metall', 'port', 'kast', 'knirk', ...(bane.sea ? ['gisp', 'bobler', 'hjerte', 'fallvind', 'plaskstor'] : [])] : ['stot']) load(context, name).catch(() => {});
     this.addWater();
     this.score = new Score(context, bane.key ? this.music : this.master, bane);
     this.atmos = new Atmosphere(this);
@@ -144,6 +151,7 @@ export class Soundscape {
     panner.rolloffFactor = 1.1;
     ['X', 'Y', 'Z'].forEach((axis, i) => { panner[`position${axis}`].value = at[i]; });
     panner.connect(this.master);
+    panner.connect(this.klang.in);
     return panner;
   }
 
@@ -159,6 +167,11 @@ export class Soundscape {
       source.playbackRate.value = rate;
       source.onended = () => panner.disconnect();
     }).catch(() => {});
+  }
+
+  // En hånd treffer noe. side er 'L' eller 'R', wall og trunk sier hva den traff, og force går fra 0 til 1.
+  touch(side, at, force, { wall = false, trunk = null, under = false } = {}) {
+    this.underlag.touch(side, underlagAt(this.bane, at.x, at.z, trunk ? (trunk.stand ? 'vegg' : 'stamme') : wall ? 'vegg' : null), at, force, under);
   }
 
   // En sløyfe som styres mens den går: styrke, fart og sted. Husk stop().
@@ -217,6 +230,7 @@ export class Soundscape {
     e.panner.positionY.value = e.at[1];
     e.panner.positionZ.value = e.at[2];
     e.filter.connect(e.gain).connect(e.panner).connect(this.master);
+    e.panner.connect(this.klang.in);
     e.live = true;
   }
 
@@ -304,6 +318,7 @@ export class Soundscape {
       }
     }
     this.atmos.update(delta, position, this.day);
+    this.klang.update(delta, this.atmos.place === undefined ? this.atmos.where(position) : this.atmos.place);
     this.siren(mood?.alarm ?? 0, position.toArray());
     if (!mood?.only && this.day < 0.5) this.surprises(delta, position);
   }
@@ -334,6 +349,7 @@ export class Soundscape {
     this.stopped = true;
     this.score.stop();
     this.atmos.stop();
+    this.klang.stop();
     this.wail?.stop();
     for (const e of this.emitters) if (e.live) this.close(e);
     for (const node of [this.master, this.out, this.music, this.end]) node.disconnect();

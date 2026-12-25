@@ -34,6 +34,8 @@ const BOW = 0.12;    // så ofte på hver plass der det ikke ligger et liv, og h
 const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
 const GRAB = 0.4;        // og så nær en hånd
 const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
+const FLIGHT = 0.24;     // sekunder tingen du tar, bruker på å fly inn i hånden
+const SLOT = 0.4;        // og så lenge bruker en nøkkelbit på å gli på plass
 const FAR = 58;          // meter fra porten til romjageren i romskipet
 const GREEN = '#46ff8c';
 
@@ -288,7 +290,55 @@ export class Quest {
 
   hide(item) { item.taken = true; item.mesh.visible = item.halo.visible = false; }
 
-  show(item) { item.taken = false; item.mesh.visible = item.halo.visible = true; }
+  show(item) {
+    this.flying = this.flying?.filter((f) => f.item !== item);
+    if (item.size) { item.mesh.scale.copy(item.size); item.mesh.position.copy(item.home); item.size = null; }
+    item.taken = false;
+    item.mesh.visible = item.halo.visible = true;
+  }
+
+  // Tingen du tok, flyr inn i hånden din. hand er stedet den skal.
+  fetch(item, side) {
+    this.hide(item);
+    if (this.game.scare) return;
+    item.size = item.mesh.scale.clone();
+    item.mesh.visible = true;
+    (this.flying ??= []).push({ item, side, from: item.mesh.position.clone(), time: 0 });
+  }
+
+  // Der tingen skal: hånden som tok den, eller brystet ditt.
+  goal(side) {
+    const { game } = this;
+    const hand = side && game.hands()[side]?.position;
+    return hand || game.head.clone().addScaledVector(game.forward, 0.25).setY(game.head.y - 0.3);
+  }
+
+  carryIn(delta) {
+    for (const f of [...(this.flying ?? [])]) {
+      f.time += delta / FLIGHT;
+      const { mesh } = f.item;
+      const t = Math.min(1, f.time);
+      mesh.position.lerpVectors(f.from, this.goal(f.side), t * t);
+      mesh.position.y += 0.12 * Math.sin(Math.PI * t);
+      mesh.scale.copy(f.item.size).multiplyScalar(1 - 0.75 * t * t);
+      mesh.rotation.y += delta * 9;
+      if (t < 1) continue;
+      mesh.visible = false;
+      this.flying.splice(this.flying.indexOf(f), 1);
+      this.game.shudder?.(0.45, 50, f.side);
+    }
+    // Nøkkelbitene glir på plass, en etter en.
+    for (const s of this.slots ?? []) {
+      if (!s.from) continue;
+      s.time += delta;
+      const t = THREE.MathUtils.clamp(s.time / SLOT, 0, 1);
+      s.real.position.lerpVectors(s.from, s.rest, 1 - (1 - t) ** 3);
+      if (t < 1) continue;
+      s.from = null;
+      this.game.sound.from('knapp', this.table.position.toArray(), { level: 0.9, rate: 1.2, reach: 2 });
+      this.game.shudder?.(0.35, 30);
+    }
+  }
 
   // Hvilke hus er vanlige, hvilke er prankhus, og hvor ligger kjernen? Det trekkes når du kommer til kartet.
   // Dør du, er husene de samme, så du kan huske hvor du ble spist.
@@ -506,6 +556,7 @@ export class Quest {
       item.mesh.rotation.y += delta * 1.1;
       item.mesh.position.y = item.home.y + 0.05 * Math.sin(this.time * 1.7 + item.home.x);
     }
+    this.carryIn(delta);
     if (this.keyModel) this.keyModel.rotation.y += delta * (this.key ? 1.6 : 0.5);
     if (this.falling && this.field) {
       const power = this.field.material.uniforms.uPower;
@@ -610,11 +661,11 @@ export class Quest {
   // Er du nær nok til å ta noe?
   reach() {
     const { game } = this;
-    const hands = [...(game.grips?.() ?? [])].map((h) => h.position ?? h);
-    const near = (p, body = TOUCH, hand = GRAB) => (Math.hypot(p.x - game.head.x, p.z - game.head.z) < body && Math.abs(p.y - game.head.y) < 1.6) || hands.some((h) => h.distanceTo(p) < hand);
+    const hands = Object.entries(game.hands());
+    const near = (p, body = TOUCH, hand = GRAB) => (Math.hypot(p.x - game.head.x, p.z - game.head.z) < body && Math.abs(p.y - game.head.y) < 1.6) || hands.some(([, h]) => h.position.distanceTo(p) < hand);
     for (const item of this.items) {
       if (item.taken || !near(item.mesh.position) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
-      this.hide(item);
+      this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
       game.sound.once(item.kind === 'liv' ? 'liv' : 'bit');
       if (item.kind === 'bit') {
         this.carried.add(item.id);
@@ -644,7 +695,16 @@ export class Quest {
   }
 
   assemble() {
-    for (const i of this.carried) this.placed.add(i);
+    // Bitene kommer fra hendene dine og setter seg selv på plass.
+    let turn = 0;
+    for (const i of this.carried) {
+      this.placed.add(i);
+      const slot = this.slots[i];
+      slot.rest ??= slot.real.position.clone();
+      slot.from = this.keyModel.worldToLocal(this.goal(turn % 2 ? 'L' : 'R'));
+      slot.real.position.copy(slot.from);
+      slot.time = -0.14 * turn++;
+    }
     this.carried.clear();
     if (this.placed.size >= this.count) {
       this.key = true;
@@ -706,13 +766,15 @@ export class Quest {
 
   // Spilleren døde og mister et liv, men beholder det som er funnet. Er alle livene brukt opp, får du nye,
   // og bare denne banen begynner på nytt.
-  lose() {
+  // told er sant når du alt har sett hvor mange liv du har igjen. Da får du heller vite hva du skal gjøre.
+  lose(told = false) {
     const { game } = this;
     if (this.chapter?.lose) return this.chapter.lose();
     this.lives--;
     if (this.lives > 0) {
       this.retry();
-      game.say(`${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
+      if (told && !this.carried.size) this.greet();
+      else if (!told) game.say(`${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
     } else {
       this.lives = LIVES;
       this.reset();

@@ -88,6 +88,7 @@ export class Crowd {
       if (pace.steady > 0 && attack.locked && attack.how.heavy && !attack.spent && !m.frozen && hunter.stun > 0) {
         hunter.stun = 0;
         [hunter.x, hunter.z] = attack.stood;
+        m.slip?.set(0, 0, 0);
       }
       attack.stood = [hunter.x, hunter.z];
     }
