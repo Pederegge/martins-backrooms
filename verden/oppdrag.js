@@ -9,7 +9,7 @@ import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
-import { HURRY, LEAST, LIVES, PRANKS, TIME, TIMES } from './lett.js';
+import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, TIME, TIMES } from './lett.js';
 import { saveTrip } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
@@ -29,7 +29,6 @@ import { BAD, DIM, ON, blank, cells, ghost, heart, piece, plasma, write } from '
 
 const PIECES = 4;
 const MOST_LIVES = 7;    // så mange kan du ha hvis du er heldig
-const LUCK = 0.25;       // sjansen for at et ekstra liv ligger på plassen sin
 const BOWS = ['martins-kart', 'bum', 'romskip']; // og på disse kan det ligge en bue
 const BOW = 0.12;    // så ofte på hver plass der det ikke ligger et liv, og høyst én på hvert kart
 const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
@@ -92,6 +91,7 @@ export class Quest {
     this.key = false;     // nøkkelen er satt sammen
     this.core = false;    // strømkjernen til romjageren
     this.lives = LIVES;
+    this.eased = new Map(); // hvor mye lettere hver bane er blitt fordi livene tok slutt der
     this.tempo = new Tempo();
     this.left = TIME;
     this.started = false;
@@ -123,6 +123,7 @@ export class Quest {
     game.world.group.add(this.group);
     this.items = [];
     this.houses = [];
+    this.slots = null; // bordet fra forrige bane er borte
     this.field = this.table = this.pod = this.fight = this.lobby = this.dive = this.trail = null;
     this.nearExit = 0; // hvor nær romjageren du er, fra 0 til 0,5. Monstrene blir sintere av det
     this.humming = null;
@@ -144,7 +145,7 @@ export class Quest {
       if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill);
       if (t.type === 'liv') {
         // Der det ikke ligger et liv, kan det av og til ligge en bue i stedet.
-        if (!bane.key || Math.random() < LUCK) this.addItem('liv', at(t, 0.55));
+        if (!bane.key || Math.random() < LUCK(bane.key)) this.addItem('liv', at(t, 0.55));
         else if (BOWS.includes(bane.key) && !this.items.some((i) => i.kind === 'bue') && Math.random() < BOW) this.addItem('bue', at(t, 0.75));
       }
       if (t.type === 'perle') this.addItem('perle', at(t, 0.7), pearls++);
@@ -206,7 +207,7 @@ export class Quest {
   }
 
   // Du begynner et stykke tilbake, og da skal du ha litt tid.
-  extend() { this.left = Math.max(LEAST, this.left); }
+  extend() { this.left = Math.max(LEAST(this.bane.key), this.left); }
 
   // Du mistet et liv. Det du har funnet, er fortsatt ditt.
   retry() {
@@ -563,7 +564,7 @@ export class Quest {
     if (game.trip?.kind === 'slutt') {
       this.finale?.update(delta);
       if (!this.finale?.timed) return;
-      if (!game.light) this.spend(delta); // i stormen
+      if (!game.light) this.spend(delta * this.tempo.rate(delta, this.left, this.finale.done ?? null)); // i stormen
       this.placePanel();
       this.refresh();
       return;
@@ -829,7 +830,10 @@ export class Quest {
       else if (!told) game.say(`${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
     } else {
       this.lives = LIVES;
+      const { key } = this.bane;
+      this.eased.set(key, Math.max(EASIEST, (this.eased.get(key) ?? 1) * EASE));
       this.reset();
+      game.relax?.();
       // I havet og i ruinbyen beholder du det du har gjort.
       game.say(this.dive || this.bane.key === 'ruinbyen' ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
     }

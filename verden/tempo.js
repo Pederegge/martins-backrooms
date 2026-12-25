@@ -23,9 +23,10 @@ export class Tempo {
   // Du kommer til en bane. Svarer med sekundene klokka skal begynne på.
   begin(key, usual) {
     Object.assign(this, { key, usual, used: 0 });
-    const own = Number.isFinite(this.own[key]) ? this.own[key] : usual * USUAL * this.pace;
+    const own = Number.isFinite(this.own[key]) ? this.own[key] : usual * USUAL * Math.max(this.pace, (1 + this.pace) / 2); // er du rask, er det ikke sikkert en ny bane er like lett for deg
+    this.spare = SPARE(key);
     this.guess = clamp(own, usual * PACE[0] * USUAL, usual * PACE[1] * USUAL);
-    return this.known ? Math.round((this.guess + SPARE) / 15) * 15 : usual; // første gang vet vi ingenting, og da er klokka snill
+    return this.known ? Math.round((this.guess + this.spare) / 15) * 15 : usual; // første gang vet vi ingenting, og da er klokka snill
   }
 
   // Så fort klokka går akkurat nå, der 1 er vanlige sekunder. done er hvor mye av banen som er gjort, fra 0 til 1.
@@ -35,7 +36,7 @@ export class Tempo {
     if (done === null || done >= 1) return 1;
     const whole = done > 0 ? (this.guess + this.used / done) / 2 : Math.max(this.guess, this.used * 1.3);
     const rest = Math.max(20, whole - this.used);
-    return clamp((left - SPARE) / rest, 0.75, 1.2);
+    return clamp((left - this.spare) / rest, 0.75, 1.2);
   }
 
   // Porten er åpen. Uansett hvor mye tid du hadde til overs, er det nå bare så vidt nok til å komme fram.

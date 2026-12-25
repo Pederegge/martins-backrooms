@@ -53,8 +53,9 @@ const patch = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 
 export class Monster {
   // files er figurene det kan bli til, ett slag i hver.
-  constructor(files, light, bane, sound, context, { kind = 'vanlig', home = null, unmarked = false, danger = 0, moves = null } = {}) {
+  constructor(files, light, bane, sound, context, { kind = 'vanlig', home = null, unmarked = false, danger = 0, moves = null, gentle = null, fierce = 1 } = {}) {
     this.moves = moves;
+    Object.assign(this, { gentle, fierce }); // se verden/lett.js
     this.danger = danger;
     this.root = new THREE.Group();
     // Alle lages med en gang, så det ikke hakker når det blir et annet slag midt i kampen.
@@ -124,12 +125,14 @@ export class Monster {
   // Jo farligere det er her, fra 0 til 1, jo fortere, våknere og mer utholdende er de.
   harden(more) {
     this.danger = more;
-    const c = Object.assign(this.hunter.choices, CHOICES, this.kind.choices, { unmarked: this.hunter.choices.unmarked });
+    const c = Object.assign(this.hunter.choices, CHOICES, this.kind.choices, this.gentle, { unmarked: this.hunter.choices.unmarked });
     c.walk *= 1 + 0.4 * more;
     c.chase *= 1 + 0.3 * more;
     c.sight *= 1 + 0.6 * more;
     c.stamina *= 1 + 2 * more;
     c.breath /= 1 + 2 * more;
+    for (const what of ['walk', 'chase', 'sight', 'hearing', 'memory', 'stamina']) c[what] *= this.fierce;
+    for (const what of ['breath', 'calm']) c[what] /= this.fierce;
   }
 
   // Dytter det bakover. Det står stille et lite øyeblikk først, og så glir det dit det skal.

@@ -199,6 +199,9 @@ export class Ride {
     return Math.min(MOST, 0.32 * clamp((FIRST - this.z) / CALM, 0, 1) + 0.5 * (1 - this.health / ROCKETS));
   }
 
+  // Hvor mye av kampen er unnagjort? Klokka retter seg etter det.
+  get done() { return this.progress / MOST; }
+
   // Der øya ligger. Den finnes ikke før blekkspruten er død.
   get shore() { return this.dead ? this.dead.z - COAST : -Infinity; }
 
