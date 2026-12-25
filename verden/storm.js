@@ -199,6 +199,9 @@ export class Ride {
     return Math.min(MOST, 0.32 * clamp((FIRST - this.z) / CALM, 0, 1) + 0.5 * (1 - this.health / ROCKETS));
   }
 
+  // Hvor mye av kampen er unnagjort? Klokka retter seg etter det.
+  get done() { return this.progress / MOST; }
+
   // Der øya ligger. Den finnes ikke før blekkspruten er død.
   get shore() { return this.dead ? this.dead.z - COAST : -Infinity; }
 
@@ -626,7 +629,7 @@ export class Ride {
     if (a.up < 0.95 && a.up > 0.05 && Math.random() < delta * 12) this.spray.puff(body.x + (Math.random() - 0.5) * 7, 0.6, body.z + 3, 4.5, 1.5, 0, 3, 0);
     this.roar = Math.max(0, (this.roar ?? 0) - delta);
 
-    a.wait -= delta * (game.quest.left ? 1 : 2); // er tiden ute, slår den oftere
+    a.wait -= delta * (game.quest.left ? 1 : 2) * (game.fierce ?? 1); // er tiden ute, slår den oftere
     const part = PARTS[this.part];
     this.flinch = Math.max(0, (this.flinch ?? 0) - delta * 1.5);
     if (a.open > 0) {

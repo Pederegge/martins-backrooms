@@ -114,7 +114,7 @@ export class Eel {
 
   constructor(file, kind, light, bane, sound, context) {
     this.bane = bane;
-    this.choices = EELS[kind];
+    this.nature = this.choices = EELS[kind];
     this.kind = { size: this.choices.size, pitch: kind === 'hav' ? 0.6 : 1.2, loom: kind === 'hav' ? 1 : 0.6 };
     this.cells = lake(bane, this.choices.depth);
     if (this.choices.wide) {
@@ -286,6 +286,13 @@ export class Eel {
     this.go('flykter');
     this.goal = this.somewhere();
     this.voice.once('dyp', 1, undefined, this.voice.pitch * 1.5);
+  }
+
+  // Under 1 er den tregere, venter lenger og varsler tidligere enn den pleier.
+  tame(fierce) {
+    const { nature: n } = this;
+    const [swim, dive, turn, first, aim, again, chosen, dash] = [n.swim * fierce, n.dive * fierce, n.turn * fierce, n.first / fierce, n.aim / fierce, n.again / fierce, n.chosen / fierce, n.dash / fierce];
+    this.choices = { ...n, swim, dive, turn, first, aim, again, chosen, dash, wait: n.wait.map((s) => s / fierce) };
   }
 
   go(state) { this.state = state; this.clock = 0; }
