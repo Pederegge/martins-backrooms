@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { shared } from './flater.js';
 import { SEAT } from './baat.js';
-import { Bazooka } from './bazooka.js';
+import { Bazooka, HELP } from './bazooka.js';
 import { glide } from '../monstre/blekksprut.js';
 import { HULL, ROCKETS } from './lett.js';
 import { LAMP, Pile, Puffs, air, falling, setMood, tuftsOfPalm } from './ruinlys.js';
@@ -152,7 +152,7 @@ export class Ride {
   // Du setter deg i båten og ser framover.
   sit() {
     const { game } = this;
-    Object.assign(this, { x: this.home.x, z: this.home.z, y: this.home.y, side: 0, speed: 0, turn: 0, hull: HULL, safe: 0, rough: 0 });
+    Object.assign(this, { x: this.home.x, z: this.home.z, y: this.home.y, side: 0, speed: 0, turn: 0, hull: HULL, safe: 0, rough: 0, sunk: this.sunk ?? 0, dry: 0 });
     game.body.rotation.y -= Math.atan2(-game.forward.x, -game.forward.z);
     if (!game.inVR) { game.body.rotation.y = 0; game.camera.rotation.set(-0.32, 0, 0); game.camera.position.set(0, 0.75, 0); }
     this.sat = game.camera.position.clone();
@@ -178,7 +178,7 @@ export class Ride {
       const { free } = this;
       this.rows.push({ z, x: (LANES[free] + LANES[free + 1]) / 2 });
       this.further -= 27 - 3 * Math.min(1, row / 14);
-      const shut = LANES.map((_, i) => i).filter((i) => i !== free && i !== free + 1).sort(() => Math.random() - 0.5).slice(0, row < 6 ? 1 : 2);
+      const shut = LANES.map((_, i) => i).filter((i) => i !== free && i !== free + 1).sort(() => Math.random() - 0.5).slice(0, row < 6 || this.ease > 0.75 || (this.ease > 0.5 && row % 2) ? 1 : 2);
       for (const i of shut) {
         const shape = this.shapes[Math.floor(Math.random() * this.shapes.length)];
         const mesh = new THREE.Mesh(shape.g, this.world.mats[shape.m]);
@@ -198,6 +198,9 @@ export class Ride {
     if (this.dead) return mix(this.dead.p, 1, clamp(this.dead.time / 10, 0, 1));
     return Math.min(MOST, 0.32 * clamp((FIRST - this.z) / CALM, 0, 1) + 0.5 * (1 - this.health / ROCKETS));
   }
+
+  // Hvor mye av kampen er unnagjort? Klokka retter seg etter det.
+  get done() { return this.progress / MOST; }
 
   // Der øya ligger. Den finnes ikke før blekkspruten er død.
   get shore() { return this.dead ? this.dead.z - COAST : -Infinity; }
@@ -265,6 +268,10 @@ export class Ride {
     } else if (at.z > this.z + 6) { this.missed = true; this.float(this.z - RAFT.next); }
   }
 
+  // Hvor mye hjelp du får, fra 0 til 1. Den kommer når du har sunket, bommer på munnen, har nesten ikke skrog igjen eller er sent ute.
+  // Da varsler den lenger, hviler mer, gaper lenger og slår færre slag på rad. Klarer du deg godt, merker du ingenting til den.
+  get ease() { return clamp(0.4 * this.sunk + 0.17 * this.dry + (this.hull < 3 ? 0.35 : 0) + (this.game.quest.left ? 0 : 0.3), 0, 1); }
+
   // Hvilken del av kampen du er i: 0, 1 eller 2.
   get part() { return Math.min(PARTS.length - 1, Math.floor((1 - this.health / ROCKETS) * PARTS.length + 0.001)); }
 
@@ -284,6 +291,7 @@ export class Ride {
     this.hurt = 1;
     this.roar = 1.8;
     a.landed = (a.landed ?? 0) + 1;
+    this.dry = 0;
     this.sound.from('blekkbrol', at.toArray(), { level: 3, rate: 1.05, reach: 26 });
     if (this.health > 0) {
       if (this.part > was) {
@@ -511,6 +519,7 @@ export class Ride {
     // Sjøen gjør det vanskelig å sikte. Det er bare løpet som svaier, aldri bildet.
     const shaky = 0.012 + 0.05 * this.progress + 0.09 * (this.jolt ?? 0);
     this.gun.sway = { x: shaky * (Math.sin(this.time * 1.9) + 0.5 * Math.sin(this.time * 4.3)), y: shaky * 0.8 * (Math.sin(this.time * 1.5 + 1) + 0.4 * Math.sin(this.time * 5.1)) };
+    this.gun.help = HELP * (1 + this.ease);
     this.gun.carry(delta, game.hands(), game.camera, this.clicked);
   }
 
@@ -573,7 +582,7 @@ export class Ride {
   damage(sound) {
     if (this.safe > 0 || this.stage !== 'fart') return;
     const { game } = this;
-    this.safe = SAFE;
+    this.safe = SAFE * (1 + 0.6 * this.ease);
     this.hull--;
     this.boat.show(this.hull);
     this.sound.once(sound);
@@ -582,6 +591,7 @@ export class Ride {
     for (let i = 0; i < 6; i++) this.spray.puff(this.x + (Math.random() - 0.5) * 3, 0.5, this.z - 2.5, 1.7, 0.9, (Math.random() - 0.5) * 5, 3, -this.speed * 0.6);
     if (this.hull > 0) { if (this.hull < 3) game.say(this.hull === 1 ? 'One more hit and you sink!' : '', 2); return; }
     this.stage = 'synker';
+    this.sunk++;
     this.time = 0;
     game.write('The sea took you');
     this.sound.once('plaskstor');
@@ -626,21 +636,22 @@ export class Ride {
     if (a.up < 0.95 && a.up > 0.05 && Math.random() < delta * 12) this.spray.puff(body.x + (Math.random() - 0.5) * 7, 0.6, body.z + 3, 4.5, 1.5, 0, 3, 0);
     this.roar = Math.max(0, (this.roar ?? 0) - delta);
 
-    a.wait -= delta * (game.quest.left ? 1 : 2); // er tiden ute, slår den oftere
+    a.wait -= delta * (game.quest.left ? 1 : 1.3) * (1 - 0.45 * this.ease); // er tiden ute, slår den litt oftere
     const part = PARTS[this.part];
     this.flinch = Math.max(0, (this.flinch ?? 0) - delta * 1.5);
     if (a.open > 0) {
       a.open -= delta;
       if (a.open <= 0 && !end) {
+        if (this.gun.owned && !a.landed) this.dry++;
         this.shut(a, part.wait + 0.6);
         // Fra andre del dykker den og kommer opp på den andre siden.
         if (this.part && !end) Object.assign(a, { dive: 2.2, moved: false, wait: 3.2 });
       }
     } else if (!a.kind && a.wait < 0 && a.up > 0.9 && !end) {
       a.next ??= 0;
-      if (a.next >= part.blows.length) {
+      if (a.next >= part.blows.length - (this.ease > 0.5 && part.blows.length > 2 ? 1 : 0)) {
         // Den har slått fra seg og brøler. Nå er munnen åpen.
-        Object.assign(a, { open: part.open, landed: 0, wait: 0 });
+        Object.assign(a, { open: part.open * (1 + 0.5 * this.ease), landed: 0, wait: 0 });
         this.sound.from('blekkbrol', [body.x, 12, body.z], { level: 2.6, rate: 0.95, reach: 24 });
         if (this.gun.owned && !this.opened) { this.opened = true; game.say('Shoot the mouth!', 3); }
       } else {
@@ -717,7 +728,7 @@ export class Ride {
   }
 
   strike(delta, a) {
-    a.time += delta;
+    a.time += delta * (1 - 0.25 * this.ease);
     const X = this.home.x;
     const t = a.time;
     if (a.kind === 'slag') {
@@ -885,8 +896,8 @@ export class Ride {
     this.warned = this.missed = false;
     this.dead = this.raftAt = null;
     this.recoil = this.hurt = 0;
-    // Du begynner på starten av den delen av kampen du var kommet til.
-    this.health = Math.max(1, Math.round(ROCKETS * (1 - this.part / PARTS.length)));
+    // Du begynner på starten av den delen av kampen du var kommet til. Synker du flere ganger, beholder du treffene dine.
+    if (this.sunk < 2) this.health = Math.max(1, Math.round(ROCKETS * (1 - this.part / PARTS.length)));
     this.glow.visible = false;
     this.mouth = 0;
     this.gun.clear();

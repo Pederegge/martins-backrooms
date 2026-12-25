@@ -31,12 +31,12 @@ Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to
 
 ## Oppdraget
 
-Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og romjageren.
+Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, kopiene, romskipet og romjageren, og så jungelen igjen.
 
 - `rist.js`: ristingen i portalene og i superfarten. Omgivelsene rister, kontrollerne dirrer og det rumler, men hodet ditt holdes i ro.
 - `lett.js`: hvor lett spillet er. Tid, liv, luft, antall monstre, vakter og håndtak, og hvor rolig monsteret på den første banen er.
 - `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og åtte minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
-- `flukt.js`: turen hjem. Nøkkelen, to spaker og fire knapper starter jageren mens et av de enorme romvesenene holder seg fast i nesa og slår på ruta, så kommer hangaren, galaksen, hyperfart, jorda og rulleteksten. Teksten og tidene står øverst i fila. `cockpit.js` er selve cockpiten, og `jager.js` er jageren rundt den, både på romskipet og i lufta.
+- `flukt.js`: turen hjem. Nøkkelen, to spaker og fire knapper starter jageren mens et av de enorme romvesenene holder seg fast i nesa og slår på ruta, så kommer hangaren, galaksen, hyperfart, jorda, jungelen (`hjemkomst.js`) og rulleteksten. Teksten og tidene står øverst i fila. `cockpit.js` er selve cockpiten, og `jager.js` er jageren rundt den, både på romskipet og i lufta.
 - `metall.js`: slitt metall med lys, brukt av cockpiten, romjageren og UFO-en. Formene ligger i `modeller/` og bildene i `bilder/`, og alt lages med `verktoy/skip.py` (Blender, tar noen minutter). Med `--rask` får du en grov prøve.
 - `teknikk.js`: maskinene og skjermene i samme stil: konsollen på tribunen, nøkkelstasjonen, nøkkelen, strømkjernen, klokka på hånden, kontrollrommet og møblene i lobbyen. Lages med `verktoy/teknikk.py`. `blank`, `write` og `cells` tegner skjermene, så alle ser like ut.
 - `eier.js`: datamaskinen bak speilet, med navneskiltet OWNER og flyving.
@@ -53,6 +53,8 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og
 - `hav.js`: undervannsbanen med luft og perler.
 - `portaler.js`: portalene og tunnelen mellom dem.
 - `kamp.js`: bølgene i arenaen. Hvor mange fiender og hva slags står øverst i fila.
+- `kopiene.js`: banen mellom arenaen og romskipet. I hvert av tre rom sitter fire aper bak glass, og én er ekte. Kopiene er Mimicen til Martin. Hvem som er ekte, trekkes hver gang. Hvor farlige de er, står i `COPIES` i `lett.js`.
+- `ape.js`: apene i cellene og i hjemkomsten. Det en kopi kan ha for mye av, står i `EXTRAS`. Kroppen er `fange.glb`, en lett utgave av `spiller.glb` laget med `verktoy/fange.mjs`. Endres spilleren, må den lages på nytt.
 - `gladiator.js`: Gladiator, der man bare er i arenaen og overlever så lenge man kan. Bølgene, premiene og livene står øverst i fila. Man kommer dit fra portalen i lobbyen eller knappen på forsiden, og rekorden lagres bare i nettleseren.
 - `../monstre/skjold.js`: skjoldet til krigeren i den siste bølgen og i Gladiator. Det tar slag forfra til plankene er borte, og er til side når den stikker.
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.

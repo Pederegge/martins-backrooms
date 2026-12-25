@@ -18,7 +18,7 @@ import { BITES, SCARES, pick } from './skremsel.js';
 import { Fright } from './stemme.js';
 import { Eel } from './aal.js';
 import { CASTING } from '../verden/kamp.js';
-import { GENTLE, MONSTERS } from '../verden/lett.js';
+import { FIERCE, GENTLE, MONSTERS } from '../verden/lett.js';
 import { Crowd } from './flokk.js';
 import { Effects } from './virkning.js';
 import { Bears } from './bamser.js';
@@ -192,14 +192,13 @@ export class HuntGame extends Game {
     this.arena = bane.things.some((t) => t.type === 'sverd');
     this.sword.open(bane);
     const light = new Light(bane);
-    const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, { ...more, moves: this.moves });
+    const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, { ...more, moves: this.moves, gentle: GENTLE[bane.key], fierce: this.fierce });
     this.crowd.reset();
     this.effects.reset();
     this.monsters = homes.map((t, i) => make({ danger, home: t, kind: kindOf(t, i) }));
     // Denne brukes når ingen har satt ut noe monster, og til prank-husene der.
     if (!this.monsters.length && !sea) this.monsters = [make({ unmarked: this.unmarked })];
     while (this.arena && this.monsters.length < MOST) this.monsters.push(make({ danger }));
-    for (const m of this.monsters) Object.assign(m.hunter.choices, GENTLE[bane.key]);
     for (const m of this.monsters) { m.onArmour = (...how) => this.crack(...how); m.onFall = (o) => this.thud(o); m.onShield = (...how) => this.clang(...how); }
     if (this.arena) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
@@ -210,7 +209,11 @@ export class HuntGame extends Game {
     }) : null;
     if (far) this.scene.add(this.giants.group);
     this.eel = eel ? new Eel(eelFile, eel, light, bane, this.sound.master, this.context) : null;
-    if (eel) this.scene.add(this.eel.root);
+    if (eel) {
+      this.eel.tame(this.fierce);
+      this.eel.wait = this.eel.choices.first;
+      this.scene.add(this.eel.root);
+    }
     this.bears = bears ? new Bears(bearFile, light, bane, this.scene, this.sound.master, this.context, (...how) => this.shudder(...how)) : null;
     this.heart = 0;
     this.glimt = GLIMPSE[0] * (0.6 + 0.8 * Math.random());
@@ -941,6 +944,15 @@ export class HuntGame extends Game {
       this.say?.('Shock! Get away!', 2.5);
       eel.hurt();
     } else this.startScare(eel, 'svelget');
+  }
+
+  // Hvor hissige monstrene er her, der 1 er vanlig.
+  get fierce() { return (FIERCE[this.bane.key] ?? 1) * (this.quest?.eased.get(this.bane.key) ?? 1); }
+
+  // Livene tok slutt, og banen er blitt litt lettere.
+  relax() {
+    for (const m of this.monsters) { m.fierce = this.fierce; m.harden(m.danger); }
+    this.eel?.tame(this.fierce);
   }
 
   // Hvor farlig det er her, fra 0 til 1.
