@@ -13,7 +13,7 @@ const { EXTTextureWebP } = await from('@gltf-transform/extensions');
 const { MeshoptSimplifier } = await from('meshoptimizer');
 
 // Hvor stor del av trekantene hver del beholder. Hårstråene er løse blader og kan ikke forenkles, så bare de på hodet er med.
-const KEEP = { Kropp: 0.27, Hodet: 0.42, 'Hodet øyne': 0.16, Stubber: 0.13, 'Hodet hår': 1 };
+const KEEP = { Kropp: 0.27, Hodet: 0.42, 'Hodet øyne': 0.3, Stubber: 0.13, 'Hodet hår': 1 };
 
 const [source, target] = process.argv.slice(2);
 const io = new NodeIO().registerExtensions([EXTTextureWebP]);
