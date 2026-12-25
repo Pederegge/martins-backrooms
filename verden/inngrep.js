@@ -1,14 +1,14 @@
-// Sagmonsteret tar beina dine. Du ligger på benken og kan bare se deg rundt, mens romvesenene ser på bak glasset.
-// Selve kuttet vises aldri. Da er det helt svart, og du har bare lydene. Etterpå har du to korte lår med bandasje.
+// Romvesenene tar beina dine. Du ligger på benken og kan bare se deg rundt, mens de andre ser på bak glasset.
+// Selve inngrepet vises aldri, og det er ikke noe blod. Da er det helt svart, og etterpå har du to korte lår med ren bandasje.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { GLOWING, shader } from './kosmos.js';
-import { CUT as WORK, Surgery, loadSurgery } from '../monstre/operasjon.js';
+import { Experiment, WORK, loadExperiment } from './forsok.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { aim } from '../monstre/kropp.js';
 
-// Når ting skjer, i sekunder: lampa tennes, monsteret kommer, det blir svart, og lyset kommer tilbake.
-// Hva monsteret gjør, og hvor lenge det holder på, står i monstre/operasjon.js.
+// Når ting skjer, i sekunder: lampa tennes, romvesenet kommer, det blir svart, og lyset kommer tilbake.
+// Hva romvesenet gjør, og hvor lenge det holder på, står i forsok.js.
 const [LAMP, ENTER] = [2.6, 5];
 const CUT = ENTER + WORK;
 const [QUIET, BACK] = [CUT + 5, CUT + 7.4];
@@ -59,7 +59,7 @@ const glass = () => shader({ uOn: { value: 0 }, uNear: { value: 0 }, uEyes: { va
   }`);
 
 // Alt i rommet får lys fra lampa over benken og fra glasset der framme. position er i rommet sitt.
-const lit = (colour, uniforms, { fur = 0, shine = 0.4, map = null } = {}) => shader({ ...uniforms, uColour: { value: new THREE.Color(colour) }, ...(map && { uMap: { value: map } }) }, `${map ? 'uniform sampler2D uMap;' : ''} uniform float uLamp, uBack; uniform vec3 uColour; varying vec3 vN;
+const lit = (colour, uniforms, { fur = 0, shine = 0.4, map = null } = {}) => shader({ ...uniforms, uColour: { value: new THREE.Color(colour) }, ...(map && { uMap: { value: map } }) }, `${map ? 'uniform sampler2D uMap;' : ''} uniform float uLamp, uBack, uScan, uScanned, uHot; uniform vec3 uColour, uSpot; varying vec3 vN;
   void main() {
     vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
     float grain = texture2D(uNoise, vP.xz * ${fur ? 'vec2(9.0, 1.6)' : 'vec2(0.8)'}).r, fine = texture2D(uNoise, (vP.xy + vP.zz) * ${fur ? '7.0' : '2.3'}).g;
@@ -69,6 +69,9 @@ const lit = (colour, uniforms, { fur = 0, shine = 0.4, map = null } = {}) => sha
     float hit = max(dot(n, l), 0.0);
     vec3 light = vec3(1.0, 0.97, 0.85) * uLamp * cone * (1.5 * hit + ${shine.toFixed(2)} * pow(max(dot(reflect(-l, n), v), 0.0), 18.0)) / (0.5 + d * d * d);
     light += vec3(0.25, 0.9, 0.72) * uBack * (0.03 + 0.2 * max(dot(n, normalize(vec3(0.0, 0.35, -1.0))), 0.0) + ${(shine * 0.3).toFixed(2)} * pow(1.0 - max(dot(n, v), 0.0), 4.0));
+    vec3 hot = uSpot - vP; float near = length(hot);
+    light += vec3(0.3, 1.0, 0.9) * uHot * (0.2 + 0.8 * max(dot(n, hot / near), 0.0)) * 0.5 / (0.25 + 4.0 * near * near);
+    light += vec3(0.3, 1.6, 1.3) * uScanned * (smoothstep(0.02, 0.004, abs(vP.z - uScan)) + 0.12 * smoothstep(0.35, 0.0, abs(vP.z - uScan)));
     vec3 c = ${map ? 'texture2D(uMap, vUv).rgb * uColour * (0.75 + 0.4 * fine)' : 'uColour * (0.45 + 0.8 * grain) * (0.7 + 0.6 * fine)'} * light;
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
@@ -95,7 +98,7 @@ export class Operation {
     this.root = new THREE.Group();
     this.root.visible = false;
     group.add(this.root);
-    const u = this.uniforms = { uLamp: { value: 0 }, uBack: { value: 0 }, uRoom: { value: new THREE.Matrix4() } };
+    const u = this.uniforms = { uLamp: { value: 0 }, uBack: { value: 0 }, uRoom: { value: new THREE.Matrix4() }, uScan: { value: 0 }, uScanned: { value: 0 }, uHot: { value: 0 }, uSpot: { value: new THREE.Vector3() } };
     const add = (g, m, parent = this.root) => { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; parent.add(mesh); return mesh; };
     const steel = lit('#7c898c', u, { shine: 1.4 });
     const dark = lit('#39454a', u, { shine: 0.8 });
@@ -111,13 +114,14 @@ export class Operation {
     add(mergeGeometries([-1, 1].map((s) => new THREE.BoxGeometry(0.42, 0.05, 0.76).translate(s * 0.62, -0.61, -0.32))), steel);
     // Reimene legges rundt armene og beina når apen er på plass. Spennene ligger på utsiden.
     this.strap = strap;
+    this.metal = { steel, dark };
     this.straps = new THREE.Group();
     this.root.add(this.straps);
     this.open = add(mergeGeometries([-0.65, -1.1].flatMap((z) => [-1, 1].map((s) => new THREE.BoxGeometry(0.3, 0.012, 0.075).rotateZ(-s * 0.5).translate(s * 0.55, -0.67, z)))), strap);
     this.pull = { L: 0, R: 0 };
     this.was = {};
     this.rest = {};
-    loadFigure('./figurer/spiller.glb').then((file) => { if (!this.over) this.lie(file); }).catch(console.error);
+    loadFigure('./figurer/spiller.glb').then((file) => { if (!this.over) { this.file = file; this.lie(file); } }).catch(console.error);
     // Lampa.
     const lamp = add(mergeGeometries([new THREE.CylinderGeometry(0.42, 0.5, 0.12, 24), new THREE.CylinderGeometry(0.04, 0.04, 1.6, 8).translate(0, 0.85, 0)]), dark);
     lamp.position.set(0, 1.25, -1.05);
@@ -132,8 +136,8 @@ export class Operation {
       gl_FragColor = vec4(vec3(1.0, 0.96, 0.82) * 0.022 * uLamp * vUv.y * (0.6 + 0.8 * texture2D(uNoise, vec2(vUv.x * 3.0, vUv.y * 0.6 + uTime * 0.02)).r), 1.0);
       #include <colorspace_fragment>
     }`, { ...GLOWING, side: THREE.DoubleSide }));
-    loadSurgery().catch(() => {});
-    // Bordet med verktøyet hans.
+    loadExperiment().catch(() => {});
+    // Bordet med verktøyet deres.
     add(mergeGeometries([new THREE.BoxGeometry(0.5, 0.03, 0.8), new THREE.CylinderGeometry(0.02, 0.02, 0.75, 8).translate(0, -0.38, 0).toNonIndexed(), ...[-0.3, -0.12, 0.05, 0.24].map((z, i) => new THREE.BoxGeometry(0.3 - 0.04 * i, 0.012, 0.03 + 0.012 * i).rotateY(0.2 * (i - 1.5)).translate(0, 0.024, z))].map((g) => (g.index ? g.toNonIndexed() : g))).translate(-1.02, -0.52, -0.95), steel);
   }
 
@@ -145,7 +149,9 @@ export class Operation {
       const lamp = 0.62 * uniforms.uLamp.value * (0.06 + 0.94 * Math.max(0, ny));
       const front = Math.max(0, -nx * root.matrixWorld.elements[8] - nz * root.matrixWorld.elements[10]);
       const back = uniforms.uBack.value * (0.03 + 0.05 * Math.max(0, ny) + 0.2 * front);
-      return [lamp + 0.2 * back, 0.96 * lamp + 0.9 * back, 0.84 * lamp + 0.75 * back, 0, 0, 0, 0, 0, 0, 0];
+      const right = nx * root.matrixWorld.elements[0] + nz * root.matrixWorld.elements[2];
+      const cold = back + 0.4 * uniforms.uHot.value * Math.max(0, right) + uniforms.uScanned.value * (0.05 + 0.12 * Math.max(0, ny));
+      return [lamp + 0.2 * cold, 0.96 * lamp + 0.9 * cold, 0.84 * lamp + 0.75 * cold, 0, 0, 0, 0, 0, 0, 0];
     } };
     const ape = this.ape = new Figure(file, light, { own: true });
     ape.root.visible = true; // filen deles med din egen kropp, som er skjult nå
@@ -170,7 +176,7 @@ export class Operation {
     }
   }
 
-  // fear er hvor mye tærne spreller, og grip hvor hardt monsteret holder den venstre leggen.
+  // fear er hvor mye tærne spreller, og grip hvor hardt romvesenet holder den venstre leggen.
   pose(delta, t, fear = 0, grip = 0) {
     const { ape, root } = this;
     const { bones } = ape;
@@ -247,11 +253,10 @@ export class Operation {
     this.game.sound.once(name);
   }
 
-  // Nå blir det svart. Monsteret er ferdig, og beina er borte.
+  // Nå blir det svart. Romvesenet er ferdig, og beina er borte.
   black() {
     if (this.gone) return;
     this.gone = true;
-    this.engine?.stop();
     this.time = Math.max(this.time, CUT);
     if (this.game.me) this.game.me.legs = false;
     this.whole(false);
@@ -268,45 +273,45 @@ export class Operation {
     this.once('knapp', LAMP);
     this.once('stot', LAMP);
     this.once('port', ENTER);
-    this.once('sjimp-rop', ENTER + 2.2);     // du ser hva som kommer
-    this.once('sjimp-klynk', ENTER + 6.5);   // det lener seg over deg
-    this.once('verktoy', ENTER + 7.6);
-    this.once('sjimp-rop', ENTER + 8.4);     // saga hoster i gang
-    this.once('sjimp-skrik', ENTER + 12);    // etter stillheten, der bare pusten og hjertet er igjen, griper det leggen din
-    this.once('sjimp-skrik2', ENTER + 15.6); // saga kommer ned
-    this.once('sjimp-klynk', ENTER + 19);    // den stopper rett over
-    this.once('sjimp-skrik', CUT - 1.1);     // ansiktet er helt inntil, og skriket varer inn i mørket
+    this.once('sjimp-rop', ENTER + 2.4);     // du ser hva som kommer
+    this.once('sjimp-klynk', ENTER + 6);     // lyset går over deg
+    this.once('sjimp-rop', ENTER + 12.2);    // beina er borte på hologrammet, og du skjønner planen
+    this.once('sjimp-klynk2', ENTER + 13.8); // det holder leggen din
+    this.once('sjimp-skrik', ENTER + 18.4);  // laseren går
+    this.once('sjimp-klynk', ENTER + 22.4);  // ansiktet er helt inntil
     if (this.time > ENTER && !this.gone) {
-      this.surgeon ??= new Surgery(this.root, this.game.context, { onCut: () => this.black() });
+      if (!this.surgeon) {
+        this.surgeon = new Experiment(this.root, this.game, { ...this.uniforms, ...this.metal }, { onCut: () => this.black() });
+        if (this.file) this.surgeon.project(this.file);
+      }
       this.surgeon.lamp = uLamp.value;
       this.surgeon.update(delta);
-      if (this.surgeon.figure) this.surgeon.figure.uniforms.uHazeMix.value = 0;
-      this.motor(this.surgeon.motor ?? 0);
+      this.motor(this.surgeon.motor);
     }
     if (this.time >= CUT) this.black();
     const t = this.time;
     this.once('knapp', CUT);
-    this.once('sag', CUT + 0.3);
-    this.once('sjimp-skrik2', CUT + 0.9);
-    this.once('sjimp-skrik', CUT + 2.7);
+    this.once('sjimp-skrik2', CUT + 0.5);
     this.once('piping', QUIET - 0.4);
     this.once('knapp', BACK);
     this.once('hvisking', BACK + 3);
     this.once('sjimp-klynk2', BACK + 1.4);
     if (t > 3.6 && !this.said) { this.said = true; this.game.say('You can not move.', 3); }
     if (t > BACK + 1.6 && !this.told) { this.told = true; this.game.say('Your legs ...', 3.5); }
-    // Rykkene i mørket: tre støt mens du hører saga, og så blir det stille.
-    const jolt = t > CUT && t < QUIET ? 0.25 + 0.75 * Math.max(...[0.5, 1.9, 3.3].map((at) => Math.exp(-(((t - CUT - at) / 0.35) ** 2)))) : 0;
-    this.game.shake?.update(delta, Math.max(jolt * (1 - smooth(t, QUIET - 0.8, QUIET)), this.gone ? 0 : 0.22 * (this.surgeon?.motor ?? 0)));
+    // I mørket hører du laseren, og så slås den av. Benken skjelver litt av den.
+    const hum = t > CUT && t < QUIET ? 1 - smooth(t, QUIET - 2.2, QUIET - 1.2) : 0;
+    if (t >= CUT) this.motor(hum);
+    this.game.shake?.update(delta, Math.max(0.3 * hum, this.gone ? 0 : 0.12 * (this.surgeon?.motor ?? 0)));
     this.pulse(delta, t);
     this.struggle(delta, t);
     const after = t >= CUT;
-    uLamp.value = after ? 0.7 * smooth(t, BACK, BACK + 1.6) : smooth(t, LAMP, LAMP + 0.25) * (1 - 0.35 * (this.surgeon?.motor ?? 0) * (0.5 + 0.5 * Math.sin(t * 8))); // saga tar strøm fra lampa
+    uLamp.value = after ? 0.7 * smooth(t, BACK, BACK + 1.6) : smooth(t, LAMP, LAMP + 0.25) * (1 - 0.35 * (this.surgeon?.motor ?? 0) * (0.8 + 0.2 * Math.sin(t * 8))); // laseren tar strøm fra lampa
     uBack.value = after ? 0.5 * smooth(t, BACK, BACK + 2) : smooth(t, 0.4, 2.4);
     const g = this.glass.material.uniforms;
     g.uOn.value = 0.34 * uBack.value; // det meste av rommet er mørkt
     g.uNear.value = after ? 0 : smooth(t, 1.5, CUT - 6);
     g.uEyes.value = smooth(t, BACK + 2.6, BACK + 4) * (1 - smooth(t, LENGTH - 1.2, LENGTH - 0.3));
+    if (after) this.surgeon?.after(delta, t < BACK ? 0 : 0.9 * smooth(t, BACK + 0.6, BACK + 2));
     this.straps.visible = !after;
     this.open.visible = after;
     // Tærne spreller når du skjønner hva som skjer.
@@ -316,10 +321,10 @@ export class Operation {
     if (this.ape) this.pose(delta, t, after ? 0.25 * smooth(t, BACK + 1, BACK + 2) : fear, grip);
   }
 
-  // Hjertet og pusten følger det som skjer: roligst når du ligger alene, og fortest når saga går og ansiktet er inntil deg.
+  // Hjertet og pusten følger det som skjer: roligst når du ligger alene, og fortest når laseren går og ansiktet er inntil deg.
   pulse(delta, t) {
     const { motor = 0, close = 0, grip = 0 } = this.gone ? {} : this.surgeon ?? {};
-    const quiet = t > CUT && t < QUIET; // da er det bare saga
+    const quiet = t > CUT && t < QUIET; // da er det bare laseren
     const scared = this.gone ? 0.25 : Math.min(1, 0.15 * smooth(t, LAMP, ENTER) + 0.3 * smooth(t, ENTER, ENTER + 6) + 0.2 * grip + 0.3 * motor + 0.3 * close);
     this.scared = scared;
     this.beat = (this.beat ?? 1) - delta;
@@ -359,11 +364,11 @@ export class Operation {
     }
   }
 
-  // Motoren i saga. speed er fra 0 til 1, og monsteret bestemmer den.
-  motor(speed) {
-    if (speed < 0.02) { this.engine?.set({ level: 0 }); return; }
-    this.engine ??= this.game.sound.hold('sagmotor', this.root.localToWorld(new THREE.Vector3(0.2, -0.2, -1)).toArray(), { reach: 3 });
-    this.engine.set({ level: 0.2 + 0.7 * speed, rate: 0.45 + 0.6 * speed + 0.03 * Math.sin(this.time * 17) });
+  // Lyden av laseren. strength er fra 0 til 1.
+  motor(strength) {
+    if (strength < 0.02) { this.engine?.set({ level: 0 }); return; }
+    this.engine ??= this.game.sound.hold('laser', this.root.localToWorld(new THREE.Vector3(0.35, -0.4, -1)).toArray(), { reach: 3 });
+    this.engine.set({ level: 0.8 * strength, rate: 0.92 + 0.16 * smooth(this.time, ENTER + 17, CUT) });
   }
 
   stop() {
@@ -372,6 +377,9 @@ export class Operation {
     this.engine?.stop();
     this.surgeon?.stop();
   }
+
+  // Hvor mørkt er det? Mot slutten legger romvesenet hånden over øynene dine.
+  get dark() { return this.blind ? 1 : this.time < CUT ? this.surgeon?.covered ?? 0 : 0; }
 
   // Er det helt svart nå?
   get blind() { return this.time >= CUT && this.time < BACK; }

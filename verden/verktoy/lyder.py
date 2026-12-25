@@ -993,19 +993,6 @@ def straalejakt(seconds=6):
     save('straalejakt', room(.8 * norm(buzz) * throb + .28 * song * (.4 + .6 * throb) + .22 * grit * throb, 1.4, .25, 6000), True, .8, 96)
 
 
-def sagmotor(seconds=3):
-    """En gammel motorsag på tomgang. Farten styres i spillet."""
-    n = int(seconds * RATE)
-    s = np.arange(n) / RATE
-    out = np.zeros(n)
-    beat = whole(46, seconds)
-    for i in range(int(beat * seconds)):
-        k = times(.05)
-        add(out[:], i / beat, rng.uniform(.75, 1.1) * (norm(band(noise(len(k)), 90, 2600)) + 1.5 * np.sin(2 * np.pi * 92 * k)) * np.exp(-k * 85))
-    chain = np.sin(2 * np.pi * whole(690, seconds) * s) * np.sin(2 * np.pi * whole(691.7, seconds) * s) + .5 * norm(band(noise(n), 2500, 7000)) * (.5 + .5 * np.sin(2 * np.pi * beat * s))
-    save('sagmotor', room(norm(out) + .28 * chain, 1.2, .2, 6500), True, .7, 96)
-
-
 def sirene(seconds=9):
     """Alarmen på skipet: den stiger, holder seg oppe og faller, og ekkoet går gjennom hele skroget."""
     n = int(seconds * RATE)
@@ -1168,7 +1155,64 @@ def kjetting(seconds=4):
     save('kjetting', room(out, 3.5, .55, 3000), False, .6)
 
 
-STEMNING = (atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_arena, atmos_lobby, atmos_natt, straalejakt, sagmotor, sirene, ping, loft, avgang, pesing, plaskstor, fallvind, hval, port, horn, verktoy, tungeskritt, skriklangt, kjetting)
+def laser(seconds=3):
+    """Laseren som brenner i stål: en ren, hard tone med strøm i, og fres der den treffer."""
+    n = int(seconds * RATE)
+    s = np.arange(n) / RATE
+    p = 2 * np.pi * whole(100, seconds) * s
+    tone = np.sin(2 * np.pi * whole(1180, seconds) * s + 1.4 * np.sin(p)) + .6 * np.sin(2 * np.pi * whole(1773, seconds) * s + .8 * np.sin(p * 2))
+    buzz = sum(np.sin(p * h) / h ** .9 for h in range(1, 12))
+    fizz = norm(band(noise(n), 2600, 9000)) * (.45 + .55 * np.clip(norm(band(noise(n), 2, 24)), -1, 1) ** 2)
+    save('laser', room(.35 * tone + .5 * norm(buzz) + .5 * fizz, 1.3, .22, 7000), True, .6, 96)
+
+
+def skann(seconds=3.6):
+    """Lyset som måler deg: en tone som stiger jevnt, med små klikk for hver centimeter."""
+    s = times(seconds)
+    u = np.clip(s / 3.2, 0, 1)
+    p = 2 * np.pi * np.cumsum(210 * 2 ** (1.2 * u)) / RATE
+    level = np.clip(s / .25, 0, 1) * np.clip((3.2 - s) / .35, 0, 1)
+    out = (np.sin(p) + .4 * np.sin(p * 2.005) + .25 * np.sin(p * 3.01)) * level * (.8 + .2 * np.sin(2 * np.pi * 9 * s))
+    for i in range(30):
+        k = times(.03)
+        add(out, .15 + i * .1, .5 * np.sin(2 * np.pi * (2100 + 30 * i) * k) * np.exp(-k * 220))
+    save('skann', room(out, 1.8, .4, 6000), False, .5)
+
+
+def holo():
+    """Hologrammet tennes: tre rene toner som legger seg oppå hverandre."""
+    out = np.zeros(int(2.2 * RATE))
+    for i, f in enumerate((392, 587, 880)):
+        k = times(1.3)
+        add(out, .09 * i, np.sin(2 * np.pi * f * k + 1.5 * np.exp(-k * 6) * np.sin(2 * np.pi * f * 2 * k)) * np.exp(-k * 3.2) * np.clip(k / .02, 0, 1))
+    save('holo', room(out, 2, .5, 6000), False, .5)
+
+
+def varsel():
+    """Beina merkes: tre rolige, kalde pip, og så en tone som synker når de blir borte."""
+    out = np.zeros(int(4.2 * RATE))
+    for at in (0, .63, 1.26):
+        k = times(.22)
+        add(out, at, np.sin(2 * np.pi * 660 * k) * np.sin(np.pi * k / .22) ** .5)
+    k = times(1.6)
+    p = 2 * np.pi * np.cumsum(660 * 2 ** (-1.6 * k / 1.6)) / RATE
+    add(out, 1.75, .8 * (np.sin(p) + .3 * np.sin(p * 2)) * np.sin(np.pi * k / 1.6) ** .6 * (.75 + .25 * np.sign(np.sin(2 * np.pi * 26 * k))))
+    save('varsel', room(out, 1.8, .4, 5000), False, .5)
+
+
+def servo():
+    """Armen kommer ned fra taket: motorer som går i tre rykk og låser seg."""
+    out = np.zeros(int(3 * RATE))
+    for at, long, f in ((0, .85, 170), (.95, .4, 235), (1.4, .22, 300)):
+        k = times(long)
+        p = 2 * np.pi * np.cumsum(f * (1 + .5 * np.sin(np.pi * k / long))) / RATE
+        add(out, at, (sum(np.sin(p * h) / h for h in range(1, 7)) + .4 * norm(band(noise(len(k)), 1500, 5000))) * np.sin(np.pi * k / long) ** .4 * .5)
+        k = times(.2)
+        add(out, at + long, .9 * (np.sin(2 * np.pi * 140 * k) + .5 * np.sin(2 * np.pi * 910 * k)) * np.exp(-k * 38))
+    save('servo', room(out, 1.8, .35, 5000), False, .6)
+
+
+STEMNING = (atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_arena, atmos_lobby, atmos_natt, straalejakt, laser, skann, holo, varsel, servo, sirene, ping, loft, avgang, pesing, plaskstor, fallvind, hval, port, horn, verktoy, tungeskritt, skriklangt, kjetting)
 
 ALL = (jungel, sag, morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
        torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler, hjerte) + STEMNING
