@@ -1186,12 +1186,12 @@ export class HuntGame extends Game {
     // I arenaen og på romskipet angriper de etter tur, og aldri uten å gi lyd fra seg først.
     const fair = this.arena || this.danger >= 0.5;
     if (fair) this.crowd.update(delta, this.monsters, player, this.forward, this.bane);
-    else this.crowd.release(this.monsters);
+    else { this.crowd.release(this.monsters); this.crowd.ripple(delta); }
     for (const m of this.monsters) {
       const before = m.hunter.state;
       m.frozen = this.skills.active('frys');
       const reached = m.hunt(delta, player, this.head, this.forward, this.night);
-      const caught = fair ? this.crowd.strike(delta, m, reached, player) : reached;
+      const caught = fair ? this.crowd.strike(delta, m, reached, player) : this.crowd.alone(delta, m, reached, player, this.bane);
       if (m.hunter.state !== before) this.onState(m.hunter.state);
       // Skjæret rundt monsteret viser hvilken evne som virker på det.
       const see = this.skills.active('radar');
@@ -1201,7 +1201,7 @@ export class HuntGame extends Game {
       else if (m.hunter.fear > 0) uAura.value.set(0.16, 0.01, 0.01);
       else if (m.hunter.stun > 0 && m.shaking) uAura.value.set(0.015, 0.045, 0.10);
       else if (see) uAura.value.set(0.20, 0.06, 0.34);
-      else if (m.tell > 0) uAura.value.set(0.30 * m.tell, 0.02 * m.tell, 0); // varselet før et slag
+      else if (m.tell > 0) uAura.value.set(0.19 * m.tell, 0.013 * m.tell, 0); // varselet før et slag
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
       if (m.hurt > 0) uAura.value.addScalar(0.07 * m.hurt * m.hurt); // et kort lysglimt i det du traff
       if (m.hunter.stun <= 0) m.shaking = false;

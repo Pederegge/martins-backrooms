@@ -119,18 +119,12 @@ export class Puddle {
     this.water.position.y += 0.002;
 
     // Speilingen: alt i denne gruppen havner på den andre siden av flaten.
-    const n = V(0, Math.cos(LEAN), Math.sin(LEAN));
-    this.normal = n;
+    this.normal = V(0, Math.cos(LEAN), Math.sin(LEAN));
+    const n = this.normal;
     this.under = new THREE.Group();
     this.under.matrixAutoUpdate = false;
-    this.under.matrix.set(
-      1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, 0,
-      -2 * n.x * n.y, 1 - 2 * n.y * n.y, -2 * n.y * n.z, 0,
-      -2 * n.x * n.z, -2 * n.y * n.z, 1 - 2 * n.z * n.z, 0,
-      0, 0, 0, 1,
-    );
-    this.under.matrix.premultiply(new THREE.Matrix4().makeTranslation(this.at)).multiply(new THREE.Matrix4().makeTranslation(-this.at.x, -this.at.y, -this.at.z));
-    this.flip = this.under.matrix.clone();
+    this.flip = new THREE.Matrix4();
+    this.face(this.at.x, this.at.z + AHEAD);
     group.add(this.under);
     // Lyset regnes ut som om apen sto rett vei, og litt lysere, så ansiktet synes i vannet.
     const mirrored = { at: (px, py, pz, nx, ny, nz) => {
@@ -165,6 +159,25 @@ export class Puddle {
     group.add(this.banana);
     this.under.add(this.copy);
     this.cut();
+  }
+
+  // Flaten heller alltid mot deg, uansett hvilken side av pytten du står på. Ellers ville speilbildet
+  // kommet opp av bakken og svevd over deg når du gikk forbi.
+  face(x, z) {
+    const { normal: n, at } = this;
+    const [dx, dz] = [x - at.x, z - at.z];
+    const away = Math.hypot(dx, dz);
+    const lean = LEAN * smooth(away, 0.05, 0.6);
+    const s = away > 0.001 ? Math.sin(lean) / away : 0;
+    n.set(dx * s, Math.cos(lean), dz * s);
+    this.flip.set(
+      1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, 0,
+      -2 * n.x * n.y, 1 - 2 * n.y * n.y, -2 * n.y * n.z, 0,
+      -2 * n.x * n.z, -2 * n.y * n.z, 1 - 2 * n.z * n.z, 0,
+      0, 0, 0, 1,
+    );
+    this.flip.premultiply(grown.makeTranslation(at.x, at.y, at.z)).multiply(grown.makeTranslation(-at.x, -at.y, -at.z));
+    this.under.matrix.copy(this.flip);
   }
 
   // Så mye som er igjen av bananen.
@@ -275,6 +288,7 @@ export class Puddle {
     if (!twin) return;
     const mine = game.me.figure;
     const { x, y, z } = game.head;
+    this.face(x, z);
     this.under.matrix.copy(this.flip).multiply(grown.makeTranslation(x, y, z)).multiply(grown.makeScale(BIGGER, BIGGER, BIGGER)).multiply(grown.makeTranslation(-x, -y, -z));
     twin.spot = game.head;
     twin.update(delta, game.head);
