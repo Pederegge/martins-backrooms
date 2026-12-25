@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 
 const shade = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  uniforms: { uSeen: { value: 1 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   vertexShader: 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   // Tettest der føttene er (z = -0.45), og myk utover.
-  fragmentShader: 'varying vec2 vAt; void main() { float r = length(vAt), foot = length((vAt - vec2(0.0, -0.45)) / vec2(0.75, 0.5)); float a = 0.68 * pow(max(1.0 - r, 0.0), 1.2) + 0.4 * pow(max(1.0 - foot, 0.0), 1.5); gl_FragColor = vec4(0.0, 0.0, 0.0, min(a, 0.82)); }',
+  fragmentShader: 'uniform float uSeen; varying vec2 vAt; void main() { float r = length(vAt), foot = length((vAt - vec2(0.0, -0.45)) / vec2(0.75, 0.5)); float a = 0.68 * pow(max(1.0 - r, 0.0), 1.2) + 0.4 * pow(max(1.0 - foot, 0.0), 1.5); gl_FragColor = vec4(0.0, 0.0, 0.0, min(a, 0.82) * uSeen); }',
 });
 const patch = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 const [UP, slope, place, size] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -17,13 +17,17 @@ export class GroundShadow {
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.mesh.updateMatrixWorld = () => {}; // den ligger på bakken, uansett hva figuren gjør
+    this.seen = 1;
+    this.mesh.onBeforeRender = () => { shade.uniforms.uSeen.value = this.seen; shade.uniformsNeedUpdate = true; };
     this.turn = 0;
     this.long = 1;
     parent.add(this.mesh);
   }
 
-  // six er lyset fra hver kant på figuren, se figur.js. ground svarer med hvor høyt bakken ligger, der den ikke er flat.
-  lay(x, y, z, wide, six, ground = null) {
+  // Lyset hentes fra figuren, se figur.js. ground svarer med hvor høyt bakken ligger, der den ikke er flat.
+  lay(x, y, z, wide, figure, ground = null) {
+    const six = figure.uniforms.uSix.value;
+    this.seen = 1 - figure.uniforms.uHazeMix.value; // borte i tåka sammen med figuren
     this.mesh.visible = wide > 0.05;
     if (!this.mesh.visible) return;
     const [ax, az] = [six[1].y - six[0].y, six[5].y - six[4].y]; // bort fra lyset

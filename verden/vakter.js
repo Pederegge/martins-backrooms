@@ -206,7 +206,7 @@ export class Guard {
     this.sign.visible = this.up;
     this.position.set(this.x, this.y + 1.15, this.z);
     this.figure.update(delta, this.game.head);
-    this.shadow.lay(this.x, this.y, this.z, this.state === 'nede' ? 0 : 0.8, this.figure.uniforms.uSix.value);
+    this.shadow.lay(this.x, this.y, this.z, 0.8 * (this.state === 'nede' ? 1 - smooth(this.time, GUARD.gone - GUARD.sinks, GUARD.gone) : 1), this.figure);
     this.voice.update?.(root.position, this.game.head, { present: this.up && !this.game.light, chasing: this.state === 'jager' });
   }
 

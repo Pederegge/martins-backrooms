@@ -105,10 +105,10 @@ const CLOUDS = /* glsl */`
   float cloudShade(float puff) { return 0.7 + 0.5 * smoothstep(0.36, 0.62, puff); }`;
 
 // Vegger, gulv og tak.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss } },
-    defines: { ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
+    defines: { ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       ${LIT_VERTEX}
       varying vec2 vUv; varying vec3 vLight, vWorld;
@@ -154,7 +154,18 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         varying float vPool;
       #endif
       #ifdef GLOSS
-        uniform sampler2D uGleam; uniform vec4 uLevels; uniform float uGloss;
+        uniform sampler2D uGleam, uPools; uniform vec4 uLevels; uniform float uGloss;
+        // Er det fritt fra a til b? uPools vet hvor veggene står: på vestsiden av ruta i grønt, og på nordsiden i blått.
+        bool clearWay(vec2 a, vec2 b) {
+          a /= ${CELL.toFixed(1)}; b /= ${CELL.toFixed(1)};
+          vec2 d = b - a, from = floor(a), way = sign(d);
+          ivec2 many = ivec2(abs(floor(b) - from));
+          for (int i = 0; i < 5; i++) {
+            if (i < many.x) { float x = from.x + (way.x > 0.0 ? 1.0 + float(i) : -float(i)); if (texelFetch(uPools, ivec2(x, floor(a.y + d.y * (x - a.x) / d.x)), 0).g > 0.5) return false; }
+            if (i < many.y) { float y = from.y + (way.y > 0.0 ? 1.0 + float(i) : -float(i)); if (texelFetch(uPools, ivec2(floor(a.x + d.x * (y - a.y) / d.y), y), 0).b > 0.5) return false; }
+          }
+          return true;
+        }
       #endif
       ${FINISH}
       #if PAINT == 1
@@ -181,7 +192,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           float beat = fract((vWorld.x + vWorld.z * 0.7 + vWorld.y * 0.5) * 0.09 - uTime * 0.16);
           vec3 strip = c * uLit * vivid * (0.4 + 1.5 * pow(beat, 6.0));
         #endif
-        #if defined(OUTDOORS) && PAINT == 0 // nær deg legges bakken på en gang til, i mindre målestokk og vridd, så den ikke er uskarp
+        #if (defined(OUTDOORS) && PAINT == 0) || defined(FINER) // nær deg legges bakken på en gang til, i mindre målestokk og vridd, så den ikke er uskarp
           float close = smoothstep(9.0, 1.0, distance(vWorld, cameraPosition));
           if (close > 0.0) {
             vec3 fine = texture2D(uMap, mat2(0.8, 0.6, -0.6, 0.8) * vUv * 3.7).rgb;
@@ -279,11 +290,14 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             float fresnel = 0.05 + 0.95 * pow(1.0 - min(abs(ray.y), 1.0), 4.0);
             vec3 r = normalize(vec3(ray.x + (stain.b - 0.5) * 0.1, max(-ray.y, 0.03), ray.z + (stain.a - 0.5) * 0.1));
             float far = (${HEIGHT.toFixed(2)} - vWorld.y) / r.y;
-            vec4 lamp = texture2D(uGleam, (vWorld.xz + r.xz * far) / ${WORLD.toFixed(1)});
+            vec2 hit = vWorld.xz + r.xz * far;
+            vec4 lamp = texture2D(uGleam, hit / ${WORLD.toFixed(1)});
+            lamp.rgb = 0.6 * lamp.rgb + 0.4 * texture2D(uGleam, (vWorld.xz + r.xz * far * 1.16) / ${WORLD.toFixed(1)}).rgb; // dratt ut mot deg, som på et vått gulv
+            if (max(lamp.r, max(lamp.g, lamp.b)) > 0.01 && clearWay(vWorld.xz, hit)) {
             float level = lamp.a > 0.9 ? uLevels.x : lamp.a > 0.6 ? uLevels.y : uLevels.z;
-            // Bare der lampen også lyser på gulvet, så den ikke speiler seg gjennom en vegg.
             float open = smoothstep(0.004, 0.06, dot(vLight, vec3(0.33))) * smoothstep(11.0, 5.0, far);
-            c += lamp.rgb * level * uGloss * uFine * fresnel * open * max(0.35 + 0.65 * smoothstep(0.4, 0.62, stain.g), damp) * smoothstep(0.0, 0.09, h) * 3.2;
+            c += lamp.rgb * level * uGloss * uFine * fresnel * open * max(0.35 + 0.65 * smoothstep(0.4, 0.62, stain.g), damp) * smoothstep(0.02, 0.14, h) * 2.8;
+            }
           }
         #endif
         #if PAINT == 1
@@ -575,13 +589,14 @@ export function beam() {
   });
 }
 
-// Mørke flekker på gulvet der tunge ting står, så de ikke svever. Hvert sted er [x, y, z, bredde].
+// Mørke flekker på gulvet der tunge ting står, så de ikke svever. Hvert sted er { at: [x, y, z], wide: [halv bredde, halv dybde], slope: [hellingen langs x, og langs z] }.
 export function contacts(places) {
   const g = new THREE.InstancedBufferGeometry();
   const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   g.index = flat.index;
   g.setAttribute('position', flat.attributes.position);
-  g.setAttribute('place', new THREE.InstancedBufferAttribute(new Float32Array(places.flat()), 4));
+  g.setAttribute('place', new THREE.InstancedBufferAttribute(new Float32Array(places.flatMap((p) => p.at)), 3));
+  g.setAttribute('shape', new THREE.InstancedBufferAttribute(new Float32Array(places.flatMap((p) => [...p.wide, ...(p.slope ?? [0, 0])])), 4));
   g.instanceCount = places.length;
   const mesh = new THREE.Mesh(g, contact);
   mesh.frustumCulled = false;
@@ -589,7 +604,7 @@ export function contacts(places) {
 }
 const contact = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  vertexShader: 'attribute vec4 place; varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4(place.xyz + position * place.w, 1.0); }',
+  vertexShader: 'attribute vec3 place; attribute vec4 shape; varying vec2 vAt; void main() { vAt = position.xz; vec2 out_ = vAt * shape.xy; gl_Position = projectionMatrix * viewMatrix * vec4(place + vec3(out_.x, dot(out_, shape.zw), out_.y), 1.0); }',
   fragmentShader: 'varying vec2 vAt; void main() { float a = max(1.0 - length(vAt), 0.0); gl_FragColor = vec4(0.0, 0.0, 0.0, min(1.5 * a, 0.8)); }',
 });
 

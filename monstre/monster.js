@@ -264,7 +264,7 @@ export class Monster {
     const much = hunter.swimming || !this.figure.meshes[0]?.visible ? 0 : 1 - Math.min(1, this.sunk * 1.6);
     const wide = much > 0.05 ? 0.88 * this.kind.size * (0.6 + 0.4 * much) * (this.tip === null ? 1 : 1.35) : 0;
     const at = bane.groundAt?.(x, z) ?? 0;
-    shadow.lay(x, Math.min(at, hunter.y + 0.02), z, wide, this.figure.uniforms.uSix.value, bane.hills?.length ? (a, b) => bane.groundAt(a, b) : null);
+    shadow.lay(x, Math.min(at, hunter.y + 0.02), z, wide, this.figure, bane.hills?.length ? (a, b) => bane.groundAt(a, b) : null);
   }
 
   // Om dagen ligger det nede i bakken. Når det blir natt, graver det seg opp. Svarer ja når det er oppe.

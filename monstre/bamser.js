@@ -202,7 +202,7 @@ export class Bears {
     const { root } = figure;
     const away = Math.hypot(bear.x - head.x, bear.z - head.z);
     root.visible = away < 26 && bear.sunk < 1;
-    bear.shadow.lay(bear.x, 0, bear.z, root.visible ? 0.75 * bear.size * (1 - bear.sunk) : 0, figure.uniforms.uSix.value, (a, b) => this.bane.groundAt(a, b));
+    bear.shadow.lay(bear.x, 0, bear.z, root.visible ? 0.75 * bear.size * (1 - bear.sunk) : 0, figure, (a, b) => this.bane.groundAt(a, b));
     root.position.set(bear.x, this.bane.groundAt(bear.x, bear.z) - bear.sunk * DEEP * bear.size, bear.z);
     root.rotation.set(0, bear.turn, 0);
     root.scale.setScalar(bear.size);

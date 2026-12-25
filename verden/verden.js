@@ -29,7 +29,7 @@ const here = (path) => new URL(path, import.meta.url).href;
 const LOOKS = [
   null,
   { wall: '../room/wallpaper.webp', floor: '../room/carpet.webp', wallSize: [2.4, 2.7], floorSize: 1.2, trim: 0x8f7a42, relief: [0.35, 0.8], shine: [0.25, 0] },
-  { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', wallSize: [2, 2], floorSize: 2, relief: [0.5, 0.5], shine: [1, 1], gloss: 0.8 },
+  { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', wallSize: [2, 2], floorSize: 2, relief: [0.5, 0.5], shine: [1, 1], gloss: 0.5 },
   { wall: './bilder/betong-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.5, floorBright: 1.4, relief: [1.1, 1.1], shine: [0.3, 0.9], gloss: 0.45 },
   { wall: './bilder/metall-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.7, relief: [0.8, 0.8], shine: [0.9, 0.9], gloss: 0.45 },
   { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [4, 4], floorSize: 2, dirt: 0.35, bright: 1.35, relief: [0.5, 0.55], shine: [0.7, 1], gloss: 1 },
@@ -70,7 +70,7 @@ export function loadMaterials(renderer) {
       if (!style) return;
       const outdoors = i === GRASS;
       set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit, outdoors, paint: outdoors && 1, house: i === HOUSE, relief: style.relief[0], shine: style.shine[0] });
-      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, bright: style.floorBright, outdoors, lit: style.lit, relief: style.relief[1], shine: style.shine[1], gloss: style.gloss });
+      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, bright: style.floorBright, outdoors, lit: style.lit, relief: style.relief[1], shine: style.shine[1], gloss: style.gloss, finer: i === SAND });
       if (style.roof) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: outdoors ? 1.4 : 1, outdoors, paint: outdoors && 2 });
     }));
     for (const part of ['vegg', 'gulv']) set[`hav${part}`] = look.surface(await load(part === 'vegg' ? './bilder/stein-vegg.webp' : './bilder/sand.webp'), { dirt: 0.8, sea: true, relief: 0.9 });
@@ -171,7 +171,7 @@ function buildFloor(parts, bane, x, y) {
   const [west, east, north, south] = [bane.edge(true, x, y), bane.edge(true, x + 1, y), bane.edge(false, x, y), bane.edge(false, x, y + 1)].map(gap);
   // Det er mørkere inntil veggene, slik det er i ekte rom.
   const corner = (u, v) => Math.min(u - west, CELL - u - east, v - north, CELL - v - south, Bane.fromCorner(cut, u, v));
-  const shade = (u, v) => 0.55 + 0.45 * smooth(-0.02, 0.6, corner(u, v));
+  const shade = (u, v) => 0.44 + 0.56 * smooth(-0.02, 0.6, corner(u, v));
   // Lyset måles litt inne i ruta, så ikke veggene kommer i veien.
   const inside = (u, v) => {
     let [a, b] = [clamp(u, 0.16, CELL - 0.16), clamp(v, 0.16, CELL - 0.16)];
@@ -257,7 +257,7 @@ function wallFace(parts, bane, { vertical, x, y, into, style, cell, offset, rows
   const after = vertical ? bane.edge(false, cx, cy + 1) : bane.edge(true, cx + 1, cy);
   const shade = (u, v) => {
     const side = Math.min(before ? u : Infinity, after ? CELL - u : Infinity);
-    return downwards(v, rows) * upwards(v, rows) * (0.6 + 0.4 * smooth(0, 0.5, side)) * (0.68 + 0.32 * smooth(0, 0.5, v - rows[0]));
+    return downwards(v, rows) * upwards(v, rows) * (0.6 + 0.4 * smooth(0, 0.5, side)) * (0.56 + 0.44 * smooth(0, 0.5, v - rows[0]));
   };
   const lift = line + into * 0.06;
   parts.sheet(parts.get(rows[0] === -SEA ? 'havvegg' : `wall${style}`, cx, cy), us, rows, vertical === into > 0, place,
@@ -450,11 +450,11 @@ function glowMap(bane) {
   return texture;
 }
 
-// Hvor det er vann. Leses mykt, så veggene rundt også får litt av lyset fra det.
+// Hvor det er vann (rødt), og hvor det står vegger (grønt og blått). Vannet leses mykt, så veggene rundt også får litt av lyset fra det.
 function poolMap(bane) {
-  const data = new Uint8Array(SIZE * SIZE);
-  if (!bane.sea) for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) data[y * SIZE + x] = bane.waterAt(x, y) ? 255 : 0;
-  const texture = new THREE.DataTexture(data, SIZE, SIZE, THREE.RedFormat);
+  const data = new Uint8Array(SIZE * SIZE * 4);
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) data.set([!bane.sea && bane.waterAt(x, y) ? 255 : 0, bane.edge(true, x, y) ? 255 : 0, bane.edge(false, x, y) ? 255 : 0], (y * SIZE + x) * 4);
+  const texture = new THREE.DataTexture(data, SIZE, SIZE);
   texture.magFilter = texture.minFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return texture;
@@ -505,12 +505,12 @@ export async function buildWorld(bane, renderer) {
     }
     if (t.type === 'ild') {
       buildBarrel(parts, t.x, t.y, low);
-      feet.push([x, low + 0.012, z, 0.62]);
+      feet.push({ at: [x, low + 0.012, z], wide: [0.62, 0.62], slope: [(bane.groundAt(x + 0.3, z) - bane.groundAt(x - 0.3, z)) / 0.6, (bane.groundAt(x, z + 0.3) - bane.groundAt(x, z - 0.3)) / 0.6] });
       flames.push({ place: [x, low + 1.32, z, Math.random()], size: [0.95, 1.2] });
       for (let i = 0; i < 12; i++) sparks.push({ place: [x, low + 0.9, z, Math.random()], size: [0.035, 0.035] });
     }
-    if (t.type === 'tank') feet.push([x, low + 0.012, z, 1.25]);
-    if (t.type === 'hologram') feet.push([x, low + 0.012, z, 0.95]);
+    if (t.type === 'tank') feet.push({ at: [x, low + 0.012, z], wide: [1.25, 1.25] });
+    if (t.type === 'hologram') feet.push({ at: [x, low + 0.012, z], wide: [0.95, 0.95] });
     if (t.type === 'take') {
       for (let i = 0; i < 4; i++) {
         const turn = (i / 4) * Math.PI * 2;
