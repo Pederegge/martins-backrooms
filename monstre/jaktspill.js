@@ -35,6 +35,10 @@ const MOVES = ['./figurer/angrep.glb', './figurer/angrep-sag.glb']; // angrepene
 const EEL = { hav: './figurer/dypaal.glb', basseng: './figurer/aal.glb' };
 const BEAR = './figurer/bamse.glb';
 const MOST = 3; // så mange monstre kan være i rommet samtidig, ellers hakker det i brillene
+const PACKED = 4; // i arenaen kan det være én til
+const GRIT = [1.4, 0.2]; // har du sverdet, tåler de så mange ganger mer, og litt til for hver del på sverdet
+const CLONK = 1.5; // sekunder mellom hver gang sverdet lager lyd mot en vegg
+const STRIDE = 0.7; // så lenge etter at sverdhånden var i bakken, regnes den som et skritt og ikke et slag
 
 // Etter at det har bitt, i sekunder. Bildet blir mørkt og lyst igjen én gang.
 const DARKEN = 1.30;    // det begynner å bli mørkt
@@ -202,7 +206,7 @@ export class HuntGame extends Game {
     this.monsters = homes.map((t, i) => make({ danger, home: t, kind: kindOf(t, i), place: i }));
     // Denne brukes når ingen har satt ut noe monster, og til prank-husene der.
     if (!this.monsters.length && !sea) this.monsters = [make({ unmarked: this.unmarked })];
-    while (this.arena && this.monsters.length < MOST) this.monsters.push(make({ danger }));
+    while (this.arena && this.monsters.length < PACKED) this.monsters.push(make({ danger }));
     for (const m of this.monsters) { m.onArmour = (...how) => this.crack(...how); m.onFall = (o) => this.thud(o); m.onShield = (...how) => this.clang(...how); }
     if (this.arena) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
@@ -304,7 +308,7 @@ export class HuntGame extends Game {
     this.eel?.reset({ x, z });
     this.bears?.reset();
     if (!this.arena) {
-      for (const m of this.monsters) m.restart(x, z, this.night);
+      for (const m of this.monsters) { m.grit = this.grit; m.restart(x, z, this.night); }
       // Ruinbyen og øya har sine egne fiender, se verden/ruinkapittel.js. Der får ikke dette monsteret være med.
       // Spillmodusene i gangene har prowled, for der er det de vanlige monstrene som går rundt.
       if (this.bane.chapter && !this.bane.prowled) for (const m of this.monsters) { m.banish(); m.sunk = 1; }
@@ -812,21 +816,21 @@ export class HuntGame extends Game {
     if (near > 0) this.shudder(0.25 + 0.5 * near, 140);
   }
 
-  // Sverdet skraper mot en vegg eller i gulvet.
+  // Sverdet skraper mot en vegg. Gulvet gir ingen lyd, for det er bladet borti hele tiden når du går med armene.
   scrape(delta) {
     const { sword, bane, head } = this;
     this.scraped = (this.scraped ?? 0) - delta;
-    if (this.scraped > 0 || !this.inVR || !sword.swinging || this.under) return;
+    if (this.scraped > 0 || !this.inVR || !sword.swinging || this.under || this.striding) return;
     const { from, end } = sword;
     let last = from;
     for (let i = 1; i <= 6; i++) {
       const at = from.clone().lerp(end, i / 6);
       const floor = bane.groundAt?.(at.x, at.z) ?? 0;
       const wall = at.y < floor + HEIGHT && (bane.wallsBetween(head.x, head.z, at.x, at.z) > 0 || bane.walled?.(at.x, at.z, 0.06));
-      if (!wall && at.y > floor) { last = at; continue; }
-      this.scraped = 0.28;
+      if (!wall) { last = at; if (at.y <= floor) return; continue; }
+      this.scraped = CLONK;
       this.spark(last, 9);
-      this.sound?.from('metall', last.toArray(), { level: 0.55, rate: 1.7 + 0.5 * Math.random(), reach: 1.5 });
+      this.hitVoice(last)?.once('dunk', 0.3, undefined, 1.2 + 0.2 * Math.random());
       this.shudder(0.7, 45, 'R');
       return;
     }
@@ -869,10 +873,13 @@ export class HuntGame extends Game {
     sword.carry(delta, hand, (this.inVR && !hand) || this.bow.owned ? null : this.camera, Math.sqrt(this.big));
     this.quest?.chapter?.armed?.(delta, hands, this.camera);
     if (!sword.owned || this.bow.owned || this.dazed > 0) return;
+    // Går du med armene, går sverdet fram og tilbake for hvert skritt. Det skal ikke høres som et slag.
+    this.planted = this.inVR && this.arms.hands.R.touch ? STRIDE : Math.max(0, (this.planted ?? 0) - delta);
+    this.striding = this.planted > 0;
     // Jo hardere du svinger, jo mer suser det.
-    if (sword.swinging && !this.whoosh) this.hitVoice(sword.end)?.once('sving', 0.35 + 0.35 * (sword.force - 1), undefined, 0.88 + 0.14 * sword.force + 0.1 * Math.random());
+    if (sword.swinging && !this.whoosh && !this.striding) this.hitVoice(sword.end)?.once('sving', 0.35 + 0.35 * (sword.force - 1), undefined, 0.88 + 0.14 * sword.force + 0.1 * Math.random());
     this.scrape(delta);
-    this.whoosh = sword.swinging;
+    this.whoosh = sword.swinging && (this.whoosh || !this.striding);
     if (sword.swinging && this.eel?.root.visible && !this.eel.fear && Math.min(sword.distance(this.eel.middle), sword.distance(this.eel.snout)) < 0.7 * this.eel.kind.size) {
       this.eel.hurt();
       this.flat('slag', 0.9);
@@ -980,6 +987,9 @@ export class HuntGame extends Game {
     this.eel?.tame(this.fierce);
   }
 
+  // Hvor mye mer de tåler enn vanlig. Bossjakt og de andre modusene kan ha sitt eget tall.
+  get grit() { return this.sword.owned ? this.quest?.chapter?.grit ?? GRIT[0] + GRIT[1] * this.sword.power : 1; }
+
   // Hvor farlig det er her, fra 0 til 1.
   get danger() { return Math.max(this.bane.settings.danger ?? 0, this.quest?.nearExit ?? 0); }
 
@@ -1012,6 +1022,7 @@ export class HuntGame extends Game {
     const gate = gates[Math.floor(Math.random() * gates.length)];
     const spot = gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8);
     if (!spot) return;
+    free.grit = this.grit;
     free.rise(this.queue.shift(), spot, true);
     // Du hører hvor det kommer opp.
     if (this.arena) this.sound?.from('kjetting', [spot.x, 0.6, spot.z], { level: 1.8, reach: 6 });
