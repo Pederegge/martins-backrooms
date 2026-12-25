@@ -8,23 +8,32 @@ const NEAR = 0.07;        // så tykk er hånden, i meter
 const STEP = 0.05;        // så tett sjekkes veien fra hodet til hånden
 const LONG = 1.65;        // armene i spillet er så mye lengre enn dine egne. Da slipper du å bøye deg
 const SHOULDER = 0.2;     // så langt under øynene er skuldrene
-const TOUCH = 0.18;       // så nær gulvet må hånden være for å få tak
-const SLIP = 0.26;        // og så høyt må den løftes for å slippe
+const TOUCH = 0.26;       // så nær gulvet må hånden være for å få tak
+const SLIP = 0.32;        // og så høyt må den løftes for å slippe
 export const GRAVITY = 9.8;
 export const FALLS = 20;   // raskere enn dette faller du aldri, i meter i sekundet
 const HELD = 1.2;         // høyere opp enn dette senker ikke armene deg ned igjen
 const EDGE = 0.25;        // er bakken så mye lavere enn der du satte hendene, har du gått ut over en kant
 const PULL = 1.1;         // så mye lenger kroppen går enn hånden drar
+const RHYTHM = 0.35;      // så mye mer gir hvert tak når du har fått opp farten
+const PULLED = 0.14;      // så langt må din egen hånd dra før taket teller med i rytmen, i meter
+const GAIN = 0.26;        // så mye øker rytmen for hvert tak. Fire tak på rad gir full fart
+const BRISK = [0.8, 2.2];  // rolige tak bygger ikke fart, så du fortsatt kan gå forsiktig
+const REST = 1.1;         // sekunder uten nytt tak før rytmen går tapt
+const ROLL = 1.15;        // så fort mister du farten når du bare glir
+const BRAKE = 5;          // og når begge hendene holdes i ro mot bakken
+const STILL = 0.5;        // saktere enn dette holder hånden igjen, i meter i sekundet
 const BACK = 0.15;        // så lite dytter du deg bakover når hånden skal fram igjen
 const SIDE = 0.6;         // det samme til siden
 const WALL = 0.35;        // og når du dytter rett mot en vegg
-const WATER = 1.15;       // så mye av et langt svømmetak som blir til fart
-const SWIM = 2.6;         // det raskeste du svømmer, i meter i sekundet
-const TAKE = [0.12, 0.28]; // så langt må din egen hånd dra før taket begynner å virke, og før det virker helt. Kort hundesvømming gir lite
-const PADDLE = 0.3;       // så mye av farten du likevel får av små plask
-const PRESS = [0.05, 0.16]; // det samme når du skyver hendene ned for å stige
+const WATER = 1.35;       // så mye av et langt svømmetak som blir til fart
+const SWIM = 3.3;         // det raskeste du svømmer, i meter i sekundet
+const TAKE = [0.08, 0.22]; // så langt må din egen hånd dra før taket begynner å virke, og før det virker helt. Kort hundesvømming gir mindre
+const PADDLE = 0.3;        // så mye av farten du likevel får av små plask
+const PRESS = [0.03, 0.12]; // det samme når du skyver hendene ned for å stige
+const SCOOP = 0.35;       // så mye av bevegelsen nedover som også driver deg fram
 const SWEEP = 0.7;        // så mye av bevegelsen ut til siden som teller i et brysttak
-const GLIDE = 0.65;       // så fort mister du farten mellom to tak
+const GLIDE = 0.4;        // så fort mister du farten mellom to tak
 export const AFLOAT = 0.22; // så høyt over kanten er øynene når du flyter
 const SINK = 0.1;         // så langt kan hånden presses ned før den løfter kroppen
 const RISE = 2.4;         // så fort kan armene løfte deg, og
@@ -33,7 +42,8 @@ const REACH = 0.12;       // så langt fra barken kan hånden være og fortsatt 
 const LOOSE = 0.3;        // og så langt ut må den før den slipper
 const CLIMB = 2.6;        // det raskeste du drar deg opp en stamme
 const FLING = 1.9;        // og farten du har med deg når du slipper
-const FASTEST = 3.6;      // meter i sekundet
+const FASTEST = 3.6;      // meter i sekundet, før du har fått opp rytmen
+const FLYING = 1.1;       // og så mye fortere går det med full rytme
 const LEAST = 0.12;       // saktere enn dette er bare skjelving på hånden
 const WILD = 14;          // fortere enn dette er brillene som har mistet kontrolleren et øyeblikk
 const LEAP = 2.6;         // så fort må begge hendene dyttes ned for at du skal hoppe
@@ -168,12 +178,16 @@ export class Arms {
     this.climbing = false; // du henger i en stamme
     this.idle = 9;        // sekunder siden sist svømmetak
     this.paddling = 0;    // så lenge du har hundesvømt, i sekunder
+    this.rhythm = 0;      // 0 til 1. Bygges opp av tak på rad, og gjør at du går fortere og fortere
+    this.rested = 9;      // sekunder siden sist tak
+    this.working = 0;     // så lenge du har dratt deg fram uten å få opp farten
     this.hit = 0; // hvor hardt en hånd nettopp traff noe, til lyden
   }
 
   letGo() {
     for (const h of Object.values(this.hands)) { h.touch = false; h.trunk = h.over = null; h.last = null; h.speed.set(0, 0, 0); }
     this.velocity.set(0, 0, 0);
+    this.rhythm = 0;
     this.touching = false;
     this.propped = false;
     this.climbing = false;
@@ -185,6 +199,16 @@ export class Arms {
     hand.fresh = true;
     hand.force = 0.3 + Math.min(0.7, hand.speed.length() / 7);
     this.hit = Math.max(this.hit, hand.force);
+  }
+
+  // Et tak til på rad. Hånden må ha dratt litt, og den må fram igjen før den teller på nytt.
+  beat(hand, speed, delta) {
+    if (speed > LEAST) hand.dragged = (hand.dragged ?? 0) + (speed / LONG) * delta;
+    else if (speed < -LEAST) hand.dragged = hand.counted = 0;
+    if (hand.counted || !(hand.dragged > PULLED)) return;
+    hand.counted = 1;
+    this.rhythm = Math.min(1, this.rhythm + GAIN * smooth(speed, ...BRISK));
+    this.rested = 0;
   }
 
   // palms er { L, R } med hendene sett fra stuegulvet, og eyes er øynene. matrix og turn sier hvor stuegulvet er i spillet.
@@ -212,6 +236,9 @@ export class Arms {
     let support = -Infinity;
     const holds = [];
     this.hit = 0;
+    this.rested += delta;
+    if (this.rested > REST) this.rhythm = Math.max(0, this.rhythm - delta * 1.2);
+    let still = 0;
     for (const side of ['L', 'R']) {
       const hand = this.hands[side];
       const palm = palms[side];
@@ -271,7 +298,8 @@ export class Arms {
       hand.touch = touch;
       if (!touch) continue;
       grips++;
-      const gain = PULL * this.boost;
+      const gain = PULL * this.boost * (1 + RHYTHM * this.rhythm);
+      if (Math.hypot(hand.speed.x, hand.speed.z) < STILL) still++;
       v.copy(hand.speed).multiplyScalar(-gain);
       v.y = 0;
       if (wall) {
@@ -282,6 +310,7 @@ export class Arms {
         v.z += wall[1] * into * keep;
       }
       const f = v.dot(front);
+      this.beat(hand, f / gain, delta);
       const s = v.x * front.z - v.z * front.x;
       ahead = Math.max(ahead, f);
       if (f < 0 && ahead === 0) pushes = Math.min(pushes, f);
@@ -289,6 +318,7 @@ export class Arms {
       if (hand.speed.y < 0 && !wall) down += -hand.speed.y / 2;
     }
     this.touching = grips > 0;
+    this.working = ahead > 0.4 && this.rhythm < 0.9 ? this.working + delta : this.rhythm >= 0.9 ? 0 : this.working;
     if (this.climb(delta, holds, grounded)) return this.move;
 
     const glide = this.velocity;
@@ -301,11 +331,11 @@ export class Arms {
     if (swimming && !grips) this.swim(delta, stroke, lifts.length ? Math.min(...lifts) : 0, above, busy);
     else {
       const stands = grounded || prop || this.propped;
-      const top = FASTEST * this.boost;
+      const top = this.boost > 1 ? FASTEST * this.boost : FASTEST + FLYING * this.rhythm; // superfarten er rask nok fra før
       let f = glide.x * front.x + glide.z * front.z;
       let s = glide.x * front.z - glide.z * front.x;
       // Hånden som drar mest, bestemmer. Drar du saktere enn du alt glir, glir du videre.
-      const slow = Math.exp(-(!stands ? 0 : grips ? 3 : 1.8) * delta);
+      const slow = Math.exp(-(!stands ? 0 : still === 2 ? BRAKE : ROLL) * delta);
       f = ahead > Math.max(f, LEAST) ? ahead : f * slow;
       s = Math.abs(aside * SIDE) > Math.max(Math.abs(s), LEAST) ? aside * SIDE : s * slow * slow;
       if (ahead === 0 && pushes * BACK < f - 0.05 && f < 0.3) f = Math.min(f, pushes * BACK);
@@ -342,14 +372,15 @@ export class Arms {
     const back = -Math.min(hand.speed.dot(course), hand.speed.dot(front));
     // I bryst går hendene også ut til siden. Det teller så lenge de ikke er på vei fram.
     const out = (hand.speed.x * front.z - hand.speed.z * front.x) * (side === 'L' ? 1 : -1);
-    const raw = back + (back > -0.2 ? SWEEP * Math.max(0, out) : 0);
+    const raw = back + (back > -0.2 ? SWEEP * Math.max(0, out) + SCOOP * Math.max(0, -hand.speed.y) : 0);
     const down = -hand.speed.y > Math.hypot(hand.speed.x, hand.speed.z) ? -hand.speed.y : 0;
+    this.beat(hand, raw, delta);
     // Hånden må fram igjen før et nytt tak begynner. Holder du den i ro, glemmes taket sakte.
     const count = (was, speed) => (speed > LEAST ? was + (speed / LONG) * delta : Math.max(0, was - (0.25 + 2 * Math.max(0, -speed)) * delta));
     hand.pulled = count(hand.pulled ?? 0, raw);
     hand.pressed = count(hand.pressed ?? 0, down || hand.speed.y * -1);
     const power = smooth(hand.pulled, ...TAKE);
-    const gain = PULL * WATER * this.boost;
+    const gain = PULL * WATER * this.boost * (1 + RHYTHM * this.rhythm);
     return { power, raw, speed: raw * gain * (PADDLE + (1 - PADDLE) * power), lift: down * gain * smooth(hand.pressed, ...PRESS) };
   }
 
@@ -391,7 +422,7 @@ export class Arms {
     if (pulls) along = Math.min(top, along + (stroke - along) * Math.min(1, delta * 14));
     glide.addScaledVector(course, along);
     const up = course.y > -0.2 && lift > 0.6;
-    if (up) glide.y = Math.max(glide.y, Math.min(1.6, lift * 0.8));
+    if (up) glide.y = Math.max(glide.y, Math.min(2, lift * 0.9));
     this.idle = pulls || up || busy ? 0 : this.idle + delta;
     if (this.idle > 0.5) glide.y += (0.9 - glide.y) * (1 - Math.exp(-1.5 * delta));
   }
