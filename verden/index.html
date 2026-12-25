@@ -37,6 +37,7 @@
   #help b { display: inline-block; min-width: 190px; padding-right: 12px; color: #f6eecb; }
   #mac { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
   #older, #credits { align-self: center; padding: 16px 8px; color: #c9bf94; }
+  #version { font-size: 18px; color: #c9bf94; }
   #out { position: fixed; top: 16px; left: 16px; font-size: 18px; }
 </style>
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
@@ -52,12 +53,13 @@
     <div id="more">
       <button id="again" hidden>New game</button>
       <button id="map" hidden>Play Chimps</button>
-      <a id="older" href="../trygg/verden/">Older version</a>
+      <a id="older" href="../trygg/verden/?old" hidden>Older version</a>
       <a id="credits" href="credits.html">Credits</a>
     </div>
     <h2 id="modesname" hidden>Game modes</h2>
     <div id="modes" hidden></div>
     <ul id="help"></ul>
+    <p id="version"></p>
     <button id="mac" aria-expanded="false" aria-controls="fetch">Get a room from the Mac</button>
   </section>
   <section id="fetch" hidden>
