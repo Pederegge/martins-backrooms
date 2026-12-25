@@ -1,12 +1,11 @@
 // Øvelsene i jungelen: en banan å ta, og to lysende hender som viser hvordan du beveger deg.
 import * as THREE from 'three';
-import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
-import * as look from './flater.js';
 import { LOG, STUMP } from './jungel.js';
 import { GLOWING, canvasTexture, shader, solid } from './kosmos.js';
 import { Buttons } from './knapper.js';
+import { ghost, handShape } from './viserhender.js';
 
-const PATIENCE = [26, 30, 40]; // sekunder før du får gå videre uten bananen
+const PATIENCE = [26, 14, 30, 40]; // sekunder før du får gå videre uten bananen
 const [LEARN, PLAY] = [0, 1];
 const ROAM = 12;               // sekunder du har jungelen for deg selv når du hopper over øvelsene
 const ANSWER = 25;             // svarer du ikke, begynner spillet uten øvelser
@@ -16,6 +15,7 @@ const smooth = THREE.MathUtils.smoothstep;
 // Øvelsene i rekkefølge. x og z er stedet, og up er hvor høyt over det bananen henger.
 const LESSONS = [
   { show: 'walk', x: 31.4, z: 45, up: 0.75, vr: 'Pull yourself forward\nwith your hands!', screen: 'W A S D to walk' },
+  { show: 'fast', x: 31, z: LOG + 1.9, up: 0.75, vr: 'Faster!\nLeft, right, left, right.', screen: 'Hold SHIFT to run' },
   { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Push down with both hands!', screen: 'V to jump' },
   { show: 'climb', x: STUMP.x, z: STUMP.z, up: STUMP.top + 0.6, vr: 'Grab the tree\nand pull down!', screen: 'Hold V to climb' },
 ];
@@ -34,31 +34,6 @@ function bananaShape() {
   g.computeVertexNormals();
   return g;
 }
-
-// En hånd med fingrene framover (-z) og håndflaten ned.
-function handShape(side) {
-  const parts = [new THREE.SphereGeometry(0.055, 12, 8).scale(0.85, 0.42, 1.05)];
-  for (let i = 0; i < 4; i++) {
-    const long = [0.075, 0.09, 0.084, 0.062][i];
-    parts.push(new THREE.CapsuleGeometry(0.0115, long, 3, 8).rotateX(-Math.PI / 2).translate(0, 0, -long / 2).rotateY(-(i - 1.5) * 0.11).translate((i - 1.5) * 0.025, 0, -0.045));
-  }
-  parts.push(new THREE.CapsuleGeometry(0.013, 0.05, 3, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.03).rotateY(0.85).translate(-0.04, -0.004, 0.005));
-  parts.push(new THREE.CylinderGeometry(0.026, 0.032, 0.16, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.12));
-  const g = mergeGeometries(parts.map((p) => p.index ? p.toNonIndexed() : p)).scale(side * 1.7, 1.7, 1.7);
-  for (const p of parts) p.dispose();
-  return g;
-}
-
-const ghost = () => new THREE.ShaderMaterial({
-  uniforms: { ...look.shared, uShow: { value: 0 } }, transparent: true, depthWrite: false,
-  vertexShader: 'varying vec3 vN, vV; varying float vZ; void main() { vec4 v = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -v.xyz; vZ = position.z; gl_Position = projectionMatrix * v; }',
-  fragmentShader: `uniform float uShow, uTime; varying vec3 vN, vV; varying float vZ;
-    void main() {
-      float rim = 1.0 - abs(dot(normalize(vN), normalize(vV)));
-      gl_FragColor = vec4(mix(vec3(0.02, 0.5, 0.36), vec3(0.5, 1.0, 0.8), rim * rim), (0.5 + 0.45 * rim) * (0.88 + 0.12 * sin(uTime * 3.0)) * smoothstep(0.34, 0.1, vZ) * uShow);
-      #include <colorspace_fragment>
-    }`,
-});
 
 export class Lessons {
   constructor(game, bane, group) {
@@ -210,9 +185,9 @@ export class Lessons {
     };
     this.hands.forEach((hand, i) => {
       const side = i ? 1 : -1;
-      if (l.show === 'walk') {
+      if (l.show === 'walk' || l.show === 'fast') {
         // Rett foran deg på stien, vekselvis: ned i bakken, dra bakover, løft fram igjen.
-        const u = (t * 0.62 + i * 0.5) % 1;
+        const u = (t * (l.show === 'fast' ? 1.15 : 0.62) + i * 0.5) % 1;
         const pull = u < 0.55 ? smooth(u, 0, 0.55) : 1 - smooth(u, 0.55, 1);
         const lift = u < 0.55 ? 0 : Math.sin(((u - 0.55) / 0.45) * Math.PI);
         const from = new THREE.Vector3(at.x, 0, at.z).lerp(new THREE.Vector3(head.x, 0, head.z), Math.max(0, 1 - 1.7 / Math.max(away, 0.1)));
