@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Bane, CELL, cellIndex } from './bane.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
+import { clock, giveBack, setAside } from './moduser.js';
 import { SKILLS } from '../monstre/evner.js';
 
 const LIVES = 3;         // så mange liv begynner du med
@@ -36,8 +37,6 @@ const HINTS = {
   sverddel: 'Take the sword part.', evne: 'Take the power card.', liv: 'An extra life!',
   blaster: 'Take his blaster.', bue: 'Take the bow!',
 };
-
-export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // Hvor farlig det er, fra 0 og oppover. Monstrene blir fortere og mer utholdende av det.
 export const dangerOf = (wave) => Math.min(2.5, 0.15 * (wave - 1));
@@ -89,7 +88,7 @@ export function prizeAfter(wave, lives, random = Math.random) {
 }
 
 // Rekorden ligger bare i nettleseren her, og sendes ikke noe sted.
-export function readRecord() {
+function readRecord() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SAVED)); } catch { /* ingen rekord ennå */ }
   return Object.fromEntries(['wave', 'time', 'felled'].map((k) => [k, Number.isFinite(saved?.[k]) ? saved[k] : 0]));
@@ -127,25 +126,6 @@ function screen(wide, high, w, h) {
   return { mesh, map, pen: canvas.getContext('2d') };
 }
 
-// Skiltet ved siden av portalen i lobbyen.
-export function lobbySign(portal) {
-  const { mesh, pen } = screen(1.5, 1.5, 512, 512);
-  const best = readRecord();
-  blank(pen, 512, 512, '255, 122, 90');
-  write(pen, 'GLADIATOR', 256, 84, 76, BAD, { align: 'center', weight: 800 });
-  write(pen, 'HOW LONG CAN', 256, 186, 40, ON, { align: 'center' });
-  write(pen, 'YOU SURVIVE?', 256, 236, 40, ON, { align: 'center' });
-  pen.fillStyle = DIM;
-  pen.fillRect(40, 296, 432, 3);
-  if (best.wave) {
-    write(pen, 'YOUR RECORD', 256, 340, 32, DIM, { align: 'center', weight: 700 });
-    write(pen, `WAVE ${best.wave}`, 256, 396, 58, ON, { align: 'center', weight: 700 });
-    write(pen, clock(best.time), 256, 458, 46, ON, { align: 'center' });
-  } else write(pen, 'NO RECORD YET', 256, 398, 40, DIM, { align: 'center', weight: 700 });
-  mesh.position.set((portal.x + 0.5) * CELL + 2.05, 1.5, portal.y * CELL + 0.08);
-  return mesh;
-}
-
 export class Gladiator {
   constructor(quest) {
     this.quest = quest;
@@ -154,10 +134,7 @@ export class Gladiator {
     this.hello = 'Pull out the sword.';
     this.record = readRecord();
     // Det du hadde med deg fra resten av spillet, får du tilbake når du går herfra. Her begynner alle likt.
-    const { sword, skills, bracelet, blaster } = game;
-    this.kept = quest.fresh
-      ? { lives: quest.lives, sword: { owned: false, power: 0, blaster: false }, skills: [], waiting: [] }
-      : { lives: quest.lives, sword: { owned: sword.owned, power: sword.power, blaster: blaster.owned }, skills: [...skills.owned.keys()], waiting: [...bracelet.waiting] };
+    setAside(quest);
     // Tavla henger på tribunen, der maskinen med illusjonen ellers står.
     const { illusion } = game.world.arena;
     illusion.mend();
@@ -197,13 +174,9 @@ export class Gladiator {
   }
 
   leave() {
-    const { game, kept } = this;
     this.gone = true;
     this.score();
-    this.quest.lives = kept.lives;
-    game.resetSword(kept.sword);
-    game.loseSkills();
-    game.keepSkills(kept.skills, kept.waiting);
+    giveBack(this.quest);
     this.board.map.dispose();
   }
 
