@@ -71,7 +71,6 @@ async function failed(error) {
   // Våkner spillet likevel etterpå, har side.js satt sin egen tekst på knappen.
   $('play').addEventListener('click', () => { if ($('play').textContent === 'Try again') location.reload(); });
   $('about').textContent = STEPS[step()];
-  $('older').hidden = false;
   window.trouble?.(`Stopped at ${step()}, ${files} files. ${error?.message ?? 'No answer'}`);
 }
 
