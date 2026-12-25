@@ -199,6 +199,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #ifdef OUTDOORS
           haze = mix(haze, vec3(0.075, 0.1, 0.092), uDay); // om dagen blekner det som er langt borte mot himmelen
         #endif
+        #if PAINT == 1
+          f *= 1.0 - 0.45 * uDay; // fargen på husene er et spor, og skal synes på avstand om dagen
+        #endif
         c = mix(c, haze, f);
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
@@ -766,7 +769,7 @@ export function tufts() {
         if (edge >= 1.0) discard;
         vec3 light = vTint.rgb * uDaylight;
         vec3 tip = mix(vec3(0.17, 0.27, 0.08), vec3(0.33, 0.31, 0.13), smoothstep(0.55, 1.0, id)); // noen strå er tørre
-        vec3 c = mix(vec3(0.025, 0.05, 0.015), tip, pow(vUv.y, 0.8)) * (0.75 + 0.5 * fract(id * 7.1)) * (1.0 - 0.4 * back) * (1.12 - 0.3 * edge) * light * mix(3.0, 1.5, uDay);
+        vec3 c = mix(vec3(0.025, 0.05, 0.015), tip, pow(max(vUv.y, 0.0), 0.8)) * (0.75 + 0.5 * fract(id * 7.1)) * (1.0 - 0.4 * back) * (1.12 - 0.3 * edge) * light * mix(3.0, 1.5, uDay);
         c = mix(c, uFogColour * light * 0.6, fogAmount(vDist));
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>

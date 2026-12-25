@@ -77,6 +77,16 @@ export class City {
     this.mouse = (e) => { if (e.button === 0) game.mouseDown = e.type === 'mousedown'; };
     addEventListener('mousedown', this.mouse);
     addEventListener('mouseup', this.mouse);
+    if (quest.stage === 'strand') this.fromBeach();
+  }
+
+  // Du kom til stranden sist gang, og fortsetter der.
+  fromBeach() {
+    this.begins = this.bane.arrival = BEACH;
+    this.stage = 'strand';
+    this.hello = 'Find fuel for the boat.';
+    this.titan.hide();
+    this.showCan();
   }
 
   // Titanen er i byen fra starten av, et godt stykke fra deg. calm er tiden før den begynner å lete.
@@ -350,6 +360,7 @@ export class City {
     if (this.open && head.z < WALL.z0 - 1) {
       this.stage = 'strand';
       this.bane.arrival = BEACH;
+      this.quest.save('strand');
       // Titanen er for stor for porten. Den blir igjen der inne og hamrer på muren.
       this.titan.hide();
       this.showCan();
@@ -447,6 +458,7 @@ export class City {
 
   leave() {
     const { game } = this;
+    this.quest.stage = undefined;
     this.gone = true;
     removeEventListener('mousedown', this.mouse);
     removeEventListener('mouseup', this.mouse);

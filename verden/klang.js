@@ -1,5 +1,5 @@
 // Rommet rundt lydene. En gang av betong, en hangar og en mark klinger ulikt, og det er det øret bruker til å kjenne at rommet er ekte.
-// Etterklangen regnes ut for hvert slags sted. Det er bare én av dem i gang om gangen, for brillene har ikke mye å gå på.
+// Etterklangen regnes ut for hvert slags sted. Det er bare ett av stedene i gang om gangen, for brillene har ikke mye å gå på.
 
 // long er sekunder til den er borte, dark hvor fort det lyse forsvinner i hertz, wait pusterommet før den begynner, og much styrken.
 // slaps er tydelige ekko: [sekunder, styrke].
@@ -43,17 +43,39 @@ function impulse(context, name) {
   return buffer;
 }
 
+// Stedene som finnes på et kart. De regnes ut mens kartet lastes, for det ville hakket om det skjedde mens du spiller.
+function placesOn(bane) {
+  if (bane.key === 'martins-kart') return ['bygg', 'lobby', 'skip']; // skipet er i introen
+  if (bane.key === 'ruinbyen') return ['by', 'storm'];
+  if (bane.air) return [bane.air];
+  if (bane.sea) return ['hav'];
+  return { bum: ['ute'], arena: ['arena'], romskip: ['skip'] }[bane.key] ?? [];
+}
+
 export class Klang {
   // Alt som sendes til this.in, kommer ut igjen i out.
-  constructor(context, out) {
+  constructor(context, out, bane) {
     this.context = context;
     this.in = context.createGain();
-    this.hall = new ConvolverNode(context);
     this.wet = context.createGain();
     this.wet.gain.value = 0;
-    this.in.connect(this.hall).connect(this.wet).connect(out);
+    this.wet.connect(out);
+    this.halls = new Map();
     this.name = null;
     this.swap = 0;
+    for (const name of placesOn(bane)) if (PLACES[name]) this.hall(name);
+  }
+
+  // Hvert sted har sin egen, for å bytte innhold i den ene ville hakket hver gang du går inn og ut av vannet.
+  // De som ikke får noe inn, står stille.
+  hall(name) {
+    let hall = this.halls.get(name);
+    if (!hall) {
+      hall = new ConvolverNode(this.context, { buffer: impulse(this.context, name) });
+      hall.connect(this.wet);
+      this.halls.set(name, hall);
+    }
+    return hall;
   }
 
   // name er stedet slik atmos.js kaller det. Er det ukjent, er det helt tørt.
@@ -61,9 +83,10 @@ export class Klang {
     if (this.swap > 0) {
       this.swap -= delta;
       if (this.swap > 0) return;
+      this.in.disconnect();
       const place = PLACES[this.name];
       if (!place) return;
-      this.hall.buffer = impulse(this.context, this.name);
+      this.in.connect(this.hall(this.name));
       this.wet.gain.setTargetAtTime(place.much, this.context.currentTime, 0.15);
       return;
     }

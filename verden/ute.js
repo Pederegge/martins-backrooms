@@ -211,7 +211,8 @@ function grassTufts(bane, light) {
     const clump = i % 2 ? Math.floor(i / 16) : i + 9000;
     const x = roll(clump * 2 + 0.3) * SIZE * CELL + (i % 2 ? (roll(i * 3 + 0.6) - 0.5) * 2.6 : 0);
     const z = roll(clump * 2 + 1.7) * SIZE * CELL + (i % 2 ? (roll(i * 3 + 2.2) - 0.5) * 2.6 : 0);
-    if (!bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL))) continue;
+    // Hele tufsen må stå ute, ellers kommer strå opp gjennom gulvet inne i husene.
+    if (![[0, 0], [0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]].every(([a, b]) => bane.outdoorsAt(Math.floor((x + a) / CELL), Math.floor((z + b) / CELL)))) continue;
     const size = 0.26 + 0.34 * roll(i + 0.5);
     out.push({ place: [x, bane.groundAt(x, z) - 0.04, z, roll(i + 0.9)], size: [size * 1.9, size], tint: [...dusk(...normalAt(bane, x, z), light.open(x, bane.groundAt(x, z) + 0.2, z)), 0] });
   }

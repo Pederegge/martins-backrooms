@@ -16,7 +16,7 @@ export function readTrip() {
   if (typeof t?.map !== 'string') return null;
   const lives = Number.isInteger(t.lives) && t.lives > 0 ? t.lives : null;
   const sword = t.sword && { owned: t.sword.owned === true, power: Number.isInteger(t.sword.power) ? t.sword.power : 0, blaster: t.sword.blaster === true };
-  return { map: t.map, lives, core: t.core === true, sword: sword || null, skills: names(t.skills), waiting: names(t.waiting) };
+  return { map: t.map, lives, core: t.core === true, sword: sword || null, stage: typeof t.stage === 'string' ? t.stage : null, skills: names(t.skills), waiting: names(t.waiting) };
 }
 
 // Du kom deg hjem. Neste gang begynner spillet forfra.

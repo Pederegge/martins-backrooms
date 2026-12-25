@@ -224,7 +224,7 @@ export class Game {
       this.opened.clear();
       this.quest = new Quest(this, Boolean(travelling));
       const { resume } = this;
-      if (!travelling && resume) Object.assign(this.quest, { core: resume.core, key: true, ...(resume.lives && { lives: resume.lives }) });
+      if (!travelling && resume) Object.assign(this.quest, { core: resume.core, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
     }
     this.bane = bane;
     this.sharp.reset();
@@ -239,7 +239,7 @@ export class Game {
     for (const t of bane.things) if (this.opened.has(this.nameOf(t))) this.showOpen(t);
     this.endTrip();
     this.quest.enter(bane);
-    this.place(start);
+    this.place(this.quest.chapter?.begins ?? start);
     if (!travelling) this.setAsleep(false); // er brillene av mens du reiser, venter spillet til de er på igjen
     this.setLight(false);
     this.water.reset();

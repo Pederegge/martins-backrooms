@@ -191,10 +191,18 @@ export class Quest {
       opened: new Set(game.opened), skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])],
       sword: game.sword && { owned: game.sword.owned, power: game.sword.power, blaster: Boolean(game.blaster?.owned) },
     };
-    const { key } = this.bane;
+    this.save();
+  }
+
+  // Hit kommer du med «Continue» på forsiden. stage er hvor langt du er på en bane som har flere deler.
+  save(stage = this.stage) {
+    const { bane: { key }, game, lives, core } = this;
     if (!key || key === 'martins-kart' || key === 'gladiator') return;
-    const { core, sword, skills, waiting } = this.arrived;
-    saveTrip({ map: key, lives: this.lives, core, sword, skills, waiting });
+    const { sword } = game;
+    saveTrip({
+      map: key, lives, core, stage, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])],
+      sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned) },
+    });
   }
 
   // Du begynner et stykke tilbake, og da skal du ha litt tid.
@@ -244,7 +252,11 @@ export class Quest {
     game.world.morning();
   }
 
+  // Har du alt gjort noe her? Da er oppgaven du fikk først, feil å gjenta.
+  get begun() { return this.unlocked || this.done > 0 || this.carried.size > 0 || Boolean(this.fight && this.game.sword?.owned); }
+
   greet() {
+    if (this.begun && !this.chapter && !this.fight) return;
     this.game.say(this.chapter?.hello ?? {
       'martins-kart': 'Find the 4 key pieces.',
       romskip: 'Find 2 fuel cells.',
@@ -813,7 +825,7 @@ export class Quest {
     this.lives--;
     if (this.lives > 0) {
       this.retry();
-      if (told && !this.carried.size) this.greet();
+      if (told) { if (!this.begun) this.greet(); }
       else if (!told) game.say(`${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
     } else {
       this.lives = LIVES;

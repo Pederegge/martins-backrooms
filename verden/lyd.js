@@ -87,7 +87,7 @@ export class Soundscape {
     this.music.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
     this.music.connect(roof);
     // Det som kommer fra et sted i rommet, klinger også i rommet. room følger med master, så stemmene til monstrene finner det.
-    this.klang = new Klang(context, this.master);
+    this.klang = new Klang(context, this.master, bane);
     this.master.room = this.klang.in;
     this.underlag = new Underlag(this);
     if (bane.key) this.underlag.ready(underlagOn(bane));
