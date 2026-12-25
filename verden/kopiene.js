@@ -226,6 +226,7 @@ export class Copies {
     }
     const hands = game.hands();
     for (const room of this.rooms) {
+      if (room.gate && !room.opening && room.i <= this.freed) this.open(room); // også når du er langt unna
       const far = Math.hypot(room.centre.x - head.x, room.centre.z - head.z);
       room.group.visible = far < SHOWN;
       if (room.group.visible || room.booths.some((b) => b.open && !b.loose && !b.friend)) this.watch(delta, room, hands, far);
@@ -240,7 +241,6 @@ export class Copies {
     const { game } = this;
     const { head } = game;
     if (far < 8.5 && !room.met && !this.bane.wallsBetween(head.x, head.z, room.centre.x, room.centre.z)) { room.met = true; game.say(room.hint, 4); }
-    if (room.gate && room.gate.visible && room.i <= this.freed) this.open(room);
     for (const b of room.booths) {
       const { ape } = b;
       if (b.fade > 0) { b.fade = Math.max(0, b.fade - delta * 1.6); b.glass.uniforms.uPower.value = b.fade; if (!b.fade) b.mesh.visible = false; }
