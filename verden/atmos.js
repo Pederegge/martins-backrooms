@@ -70,7 +70,7 @@ export class Atmosphere {
     }
     if (!p) return;
     if (this.sound.shining > 0.7) return; // ingen ting langt borte mens musikken er helt framme
-    this.wait -= delta * (day > 0.4 ? 0.5 : 1);
+    if (day > 0.4) return; // i sola skjer det ikke noe skummelt
     if (this.wait > 0) return;
     this.wait = between(p.wait);
     const others = p.events.filter((e) => e !== this.last);

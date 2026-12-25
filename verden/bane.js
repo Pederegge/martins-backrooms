@@ -1,5 +1,6 @@
 // En bane er kartet Martin tegner. Denne filen vet hvordan den lagres, leses og deles.
 // Kartet består av ruter på 2 x 2 meter. Vegger står på strekene mellom rutene.
+import { movePortal } from './steder.js';
 
 export const SIZE = 32;      // antall ruter i hver retning
 export const CELL = 2;       // meter per rute
@@ -369,6 +370,7 @@ export async function loadMap(key) {
   if (!answer.ok) throw new Error(`Could not find the map ${key}.`);
   const bane = Bane.from(await answer.json());
   bane.key = key;
+  if (key === 'bum') movePortal(bane);
   return bane;
 }
 
