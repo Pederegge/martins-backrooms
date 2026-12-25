@@ -599,11 +599,11 @@ def main():
     rig.show_in_front = False
 
     body, strands, roots = furry('Kropp', body_shape, body_colour, (-0.46, -0.22, -0.02), (0.46, 0.46, 1.06), 0.0065, 8000, 1024, 3200,
-                                 lambda p: (panel(p) < 0.5) & (p[:, 2] > 0.09) & (skin(p) < 0.4) & ~((np.abs(p[:, 0]) > 0.29) & (p[:, 2] < 0.44)), 0.018)
+                                 lambda p: (panel(p) < 0.5) & (p[:, 2] > 0.09) & ~((np.abs(p[:, 0]) < 0.25) & (p[:, 1] < 0.12) & (p[:, 2] < 0.555)) & (skin(p) < 0.4) & ~((np.abs(p[:, 0]) > 0.29) & (p[:, 2] < 0.44)), 0.018)
     f.bind(body, rig, body_weights(f.points_of(body.data)))
     f.bind(strands, rig, body_weights(roots))
 
-    legs, strands, roots = furry('Bein', legs_shape, legs_colour, (-0.27, -0.26, 0.42), (0.27, 0.10, 0.68), 0.005, 3200, 512, 1100, lambda p: (sole(p) < 0.05) & (np.where(p[:, 0] > 0, f.along(p, LEGS['L']), f.along(p, LEGS['R'])) < 0.8), 0.018)
+    legs, strands, roots = furry('Bein', legs_shape, legs_colour, (-0.27, -0.26, 0.42), (0.27, 0.10, 0.68), 0.005, 3200, 512, 1100, lambda p: (sole(p) < 0.05) & (np.where(p[:, 0] > 0, f.along(p, LEGS['L']), f.along(p, LEGS['R'])) < 0.8) & (p[:, 2] > 0.535), 0.018)
     f.bind(legs, rig, legs_weights(f.points_of(legs.data)))
     f.bind(strands, rig, legs_weights(roots))
     stubs, strands, roots = furry('Stubber', stubs_shape, stubs_colour, (-0.33, -0.34, 0.42), (0.33, 0.12, 0.66), 0.0042, 4200, 1024, 700, lambda p: thigh(p)[0] < WRAPPED + 0.01)
