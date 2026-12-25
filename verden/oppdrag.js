@@ -848,7 +848,7 @@ export class Quest {
 
   feel() {
     const { game } = this;
-    if (game.trip?.kind === 'slutt') return this.finale?.mood ?? { only: this.finale?.music ?? 'hjem' };
+    if (game.trip?.kind === 'slutt') return this.finale?.mood ?? { only: this.finale?.music ?? 'hjem', act: this.finale?.locked && this.finale.part === 'sikte' ? 'laast' : this.finale?.part };
     if (this.chapter) return game.light ? { tension: 0, hunted: false } : this.chapter.mood;
     let tension = this.table && this.started && !this.key ? 0.25 * Math.max(0, 1 - this.left / TIME) + (this.left < HURRY ? 0.35 : 0) : 0.15;
     if (this.core && this.pod) tension = 0.6;
@@ -863,7 +863,8 @@ export class Quest {
     // Lobbyen har sin egen musikk så lenge kraftfeltet holder. Bak speilet er den uhyggelig.
     const where = this.left > 0 ? this.lobby?.where() : null;
     if (where === 'lobby' || where === 'bak') return { only: where === 'bak' ? 'uro' : 'lobby' };
-    return { tension: Math.min(1, tension), hunted };
+    // Når romjageren er klar og ingen jager deg, begynner musikken til flukten.
+    return { tension: Math.min(1, tension), hunted, act: this.core && this.pod && !this.missing && !hunted ? 'inn' : null };
   }
 }
 
