@@ -94,7 +94,7 @@ export class Quest {
     this.lives = LIVES;
     this.single = false;  // modusen Ett liv, se ett-liv.js
     this.run = 0;         // sekunder du har spilt i den
-    this.over = false;    // det ene livet er brukt opp
+    this.dead = false;    // det ene livet er brukt opp
     this.eased = new Map(); // hvor mye lettere hver bane er blitt fordi livene tok slutt der
     this.tempo = new Tempo();
     this.left = TIME;
@@ -573,7 +573,7 @@ export class Quest {
     if (this.opening) return;
     if (!this.arrived) this.remember();
     if (this.single && !game.light) this.run += delta;
-    if (this.over && !game.scare && (!game.trip || game.trip.kind === 'slutt')) { this.startOver(); return; }
+    if (this.dead && !game.scare && (!game.trip || game.trip.kind === 'slutt')) { this.startOver(); return; }
     if (game.trip?.kind === 'slutt') {
       this.finale?.update(delta);
       if (!this.finale?.timed) return;
@@ -839,8 +839,8 @@ export class Quest {
     if (this.chapter?.lose) return this.chapter.lose();
     this.lives--;
     if (this.single) {
-      if (!this.over) lost(this);
-      this.over = true;
+      if (!this.dead) lost(this);
+      this.dead = true;
       this.lives = 0;
     } else if (this.lives > 0) {
       this.retry();
@@ -860,7 +860,7 @@ export class Quest {
 
   // Det ene livet er borte. Det blir mørkt, og historien begynner helt forfra.
   startOver() {
-    this.over = false;
+    this.dead = false;
     this.game.startTrip('kart', { ...this.bane.start(), to: 'ettliv', again: true });
   }
 
