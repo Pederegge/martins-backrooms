@@ -600,12 +600,13 @@ export function contacts(places) {
   g.instanceCount = places.length;
   const mesh = new THREE.Mesh(g, contact);
   mesh.frustumCulled = false;
+  mesh.renderOrder = -1; // før flammene, så de ikke blir mørke nederst
   return mesh;
 }
 const contact = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  vertexShader: 'attribute vec3 place; attribute vec4 shape; varying vec2 vAt; void main() { vAt = position.xz; vec2 out_ = vAt * shape.xy; gl_Position = projectionMatrix * viewMatrix * vec4(place + vec3(out_.x, dot(out_, shape.zw), out_.y), 1.0); }',
-  fragmentShader: 'varying vec2 vAt; void main() { float a = max(1.0 - length(vAt), 0.0); gl_FragColor = vec4(0.0, 0.0, 0.0, min(1.5 * a, 0.8)); }',
+  uniforms: shared, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  vertexShader: 'uniform float uFog; attribute vec3 place; attribute vec4 shape; varying vec2 vAt; varying float vSeen; void main() { vSeen = exp(-pow(distance(place, cameraPosition) * uFog, 1.35)); vAt = position.xz; vec2 out_ = vAt * shape.xy; gl_Position = projectionMatrix * viewMatrix * vec4(place + vec3(out_.x, dot(out_, shape.zw), out_.y), 1.0); }',
+  fragmentShader: 'varying vec2 vAt; varying float vSeen; void main() { float a = max(1.0 - length(vAt), 0.0); gl_FragColor = vec4(0.0, 0.0, 0.0, min(1.5 * a, 0.8) * vSeen); }',
 });
 
 export function mist() {

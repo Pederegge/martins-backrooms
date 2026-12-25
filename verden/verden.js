@@ -565,8 +565,8 @@ export async function buildWorld(bane, renderer) {
   if (bane.key && !bane.sea && !exposed) {
     // Den første banen er lysere enn resten, så man ser hvor man går.
     const first = bane.key === 'martins-kart';
-    normal.ambient *= first ? 1.1 : 0.4;
-    normal.gain *= first ? 0.95 : 0.62;
+    normal.ambient *= first ? 1.25 : outside ? 0.4 : 0.46;
+    normal.gain *= first ? 1.08 : outside ? 0.62 : 0.7;
     if (!outside) normal.fog = first ? normal.fog : Math.max(normal.fog * 1.6, 0.045);
   }
 

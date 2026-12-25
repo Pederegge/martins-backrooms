@@ -41,6 +41,7 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, romskipet og
 - `teknikk.js`: maskinene og skjermene i samme stil: konsollen på tribunen, nøkkelstasjonen, nøkkelen, strømkjernen, klokka på hånden, kontrollrommet og møblene i lobbyen. Lages med `verktoy/teknikk.py`. `blank`, `write` og `cells` tegner skjermene, så alle ser like ut.
 - `eier.js`: datamaskinen bak speilet, med navneskiltet OWNER og flyving.
 - Dybde i flatene: `relief` og `shine` i `LOOKS` i `verden.js` bestemmer hvor dype fuger og plater virker, og hvor blanke slitte flekker er. Det regnes ut av selve bildet i `flater.js`, bare nær deg, og `skarphet.js` slår det av hvis brillene ikke rekker det.
+- Lys og farge: alle flater går gjennom samme filmkurve (`FILM` i `flater.js`), og hver bane har sin fargetone i `GRADES` i `verden.js`. `gloss` i `LOOKS` er hvor mye lampene speiler seg i gulvet. Skyggen under figurene er `monstre/bakkeskygge.js`, og under tønner og møbler `contacts` i `flater.js`.
 - `lagret.js`: hvor langt spilleren er kommet, for «Continue» på forsiden. Lagres når du kommer til en ny bane, og bare i nettleseren. Bort når du er hjemme.
 - `klang.js`: etterklangen på hvert sted. `underlag.js`: lyden av hendene mot gulv, gress, sand og metall, regnet ut i nettleseren.
 - `stov.js`: støv, pollen og ildfluer i lufta. `komfort.js`: synsfeltet snevres inn i ytterkanten når stikka flytter deg eller du faller, mot kvalme.
