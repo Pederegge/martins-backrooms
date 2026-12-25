@@ -109,7 +109,7 @@ export function boatModel(mats) {
   // Lampene som viser hvor mye skroget tåler.
   const lamps = Array.from({ length: HULL }, (_, i) => {
     const m = make(new THREE.SphereGeometry(0.015, 10, 8), look.prop(LAMP, { glow: 0.8 }));
-    m.position.set(-0.24 + i * 0.12, 0.86, -0.37);
+    m.position.set((i - (HULL - 1) / 2) * 0.09, 0.86, -0.37);
     return m;
   });
   root.traverse((o) => { o.frustumCulled = false; });
