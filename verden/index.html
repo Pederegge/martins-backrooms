@@ -29,6 +29,9 @@
   #keys button { font-size: 30px; padding: 18px 0; }
   #message { min-height: 62px; margin: 16px 0 0; }
   #more { display: flex; flex-wrap: wrap; gap: 12px; }
+  #modesname { margin-top: 28px; }
+  #modes { display: flex; flex-wrap: wrap; gap: 12px; }
+  #modes small { display: block; font-size: 16px; font-weight: 400; color: #c9bf94; }
   #help { list-style: none; margin: 32px 0; padding: 0; color: #c9bf94; }
   #help li { padding: 3px 0; }
   #help b { display: inline-block; min-width: 190px; padding-right: 12px; color: #f6eecb; }
@@ -48,11 +51,12 @@
     <p id="problem" role="alert"></p>
     <div id="more">
       <button id="again" hidden>New game</button>
-      <button id="gladiator" hidden>Gladiator</button>
       <button id="map" hidden>Play Chimps</button>
       <a id="older" href="../trygg/verden/">Older version</a>
       <a id="credits" href="credits.html">Credits</a>
     </div>
+    <h2 id="modesname" hidden>Game modes</h2>
+    <div id="modes" hidden></div>
     <ul id="help"></ul>
     <button id="mac" aria-expanded="false" aria-controls="fetch">Get a room from the Mac</button>
   </section>

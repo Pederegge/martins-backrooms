@@ -60,6 +60,9 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, kopiene, rom
 - `kopiene.js`: banen mellom arenaen og romskipet. I hvert av tre rom sitter fire aper bak glass, og én er ekte. Kopiene er Mimicen til Martin. Hvem som er ekte, trekkes hver gang. Hvor farlige de er, står i `COPIES` i `lett.js`.
 - `ape.js`: apene i cellene og i hjemkomsten. Det en kopi kan ha for mye av, står i `EXTRAS`. Kroppen er `fange.glb`, en lett utgave av `spiller.glb` laget med `verktoy/fange.mjs`. Endres spilleren, må den lages på nytt.
 - `gladiator.js`: Gladiator, der man bare er i arenaen og overlever så lenge man kan. Bølgene, premiene og livene står øverst i fila. Man kommer dit fra portalen i lobbyen eller knappen på forsiden, og rekorden lagres bare i nettleseren.
+- `moduser.js`: lista over spillmodusene, tavla i lobbyen der man velger, rekordene (bare i nettleseren), og det man hadde med fra historien, som legges til side og gis tilbake. En ny modus er en linje i lista, et kart i `MAPS` i `bane.js` og en fil med et kapittel.
+- `ganger.js`: lager ganger og rom som er nye hver gang, med forheng man kan gjemme seg bak og en port inn til startrommet.
+- `bli-monster.js`: Bli monsteret, der apene gjemmer seg og man leter etter dem. Tallene for rundene er `PREY` i `lett.js`.
 - `../monstre/skjold.js`: skjoldet til krigeren i den siste bølgen og i Gladiator. Det tar slag forfra til plankene er borte, og er til side når den stikker.
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.
 - `skip.js`: ribbene, tankene og hologrammene i romskipet.

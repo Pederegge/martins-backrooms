@@ -47,3 +47,13 @@ export const EASIEST = 0.65;
 
 // Så langt fra start kan tingene ligge, i ruter, og så langt det skal være mellom to like.
 export const REACH = { 'martins-kart': { far: 20, apart: 5 }, romskip: { apart: 14 } };
+
+// Spillmodusen der du er monsteret. For hver runde: hvor mange aper som gjemmer seg, sekundene du har, og hvor fort de løper mens de har krefter.
+// Etter den siste runden i lista fortsetter det med de samme tallene, men med fem sekunder mindre for hver runde ned til least.
+export const PREY = {
+  rounds: [
+    { chimps: 3, time: 120, run: 2.1 }, { chimps: 4, time: 125, run: 2.3 }, { chimps: 4, time: 110, run: 2.5 },
+    { chimps: 5, time: 120, run: 2.6 }, { chimps: 6, time: 125, run: 2.7 },
+  ],
+  least: 80, tired: 1.2, breath: 4.5, bonus: 5, head: 8,
+};

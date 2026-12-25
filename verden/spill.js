@@ -6,6 +6,7 @@ import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
 import { AFLOAT, Arms, FALLS, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
 import { Water } from './vann.js';
+import { leadsBack } from './moduser.js';
 import { Quest } from './oppdrag.js';
 import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
@@ -670,7 +671,7 @@ export class Game {
     const portal = trip.target;
     const next = portal.again && !this.bane.key ? this.bane : await loadMap(portal.to);
     // Fører en portal der tilbake hit, kommer man ut av den. Ellers begynner man på start.
-    const back = !portal.again && this.bane.key && next.things.find((t) => t.type === 'portal' && t.to === this.bane.key && next.floorAt(t.x, t.y));
+    const back = !portal.again && this.bane.key && next.things.find((t) => t.type === 'portal' && leadsBack(t, this.bane.key) && next.floorAt(t.x, t.y));
     if (back) next.arrival = this.front(back, next);
     if (this.trip !== trip) throw new Error('The game was closed on the way.');
     await this.open(next);
