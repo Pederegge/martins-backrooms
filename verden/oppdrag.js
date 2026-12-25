@@ -695,7 +695,7 @@ export class Quest {
     if (this.left) return;
     if (this.table) { this.dropField(); return; }
     game.sound.once('alarm');
-    game.say(TOO_LATE[this.finale ? 'storm' : this.bane.key] ?? 'They found you. RUN!', 5);
+    game.say(this.chapter?.overtime ?? TOO_LATE[this.finale ? 'storm' : this.bane.key] ?? 'They found you. RUN!', 5);
     if (this.fight) { game.most++; game.queue?.push('kryper'); } // én til kommer ut i arenaen
     game.world.sun?.fall?.(); // monstrene ute kommer bare i mørket
   }
@@ -830,7 +830,8 @@ export class Quest {
     } else {
       this.lives = LIVES;
       this.reset();
-      game.say('You died.\nThis map starts over.', 5);
+      // I havet og i ruinbyen beholder du det du har gjort.
+      game.say(this.dive || this.bane.key === 'ruinbyen' ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
     }
     this.refresh();
   }

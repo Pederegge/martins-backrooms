@@ -222,6 +222,9 @@ export class City {
     if (this.can === 'ligger') { this.canMesh.position.copy(this.canAt); this.canMesh.rotation.set(0.2, 1, 0.12); }
   }
 
+  // Det som sies når tiden er ute. På stranden er det ingen som jager deg.
+  get overtime() { return this.stage === 'strand' ? 'Hurry!' : null; }
+
   // Det porten sier når den er stengt.
   get shut() { return 'It needs power.'; }
 
@@ -459,6 +462,8 @@ export class City {
   leave() {
     const { game } = this;
     this.quest.stage = undefined;
+    this.taken?.close(); // ellers sitter du fast på neste bane også
+    this.taken = null;
     this.gone = true;
     removeEventListener('mousedown', this.mouse);
     removeEventListener('mouseup', this.mouse);
