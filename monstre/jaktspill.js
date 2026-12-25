@@ -832,6 +832,8 @@ export class HuntGame extends Game {
       this.flat('evne', 0.8);
       this.say?.(this.inVR ? 'Swing it hard!' : 'Click to swing', 5);
     }
+    const { lobby } = this.quest ?? {};
+    lobby?.hammer?.carry(delta, hands, this.camera, !this.scare && !this.trip && lobby.where() !== 'ute');
     if (sword.stone) return;
     sword.carry(delta, hand, (this.inVR && !hand) || this.bow.owned ? null : this.camera, Math.sqrt(this.big));
     this.quest?.chapter?.armed?.(delta, hands, this.camera);
