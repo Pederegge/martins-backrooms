@@ -15,6 +15,7 @@ import { boat, wild } from './sjo.js';
 import { PARTS as NEEDED, TIMES, TITAN as COMES } from './lett.js';
 import { Eye } from './snik.js';
 import { Lever, PARTS, Power } from './strom.js';
+import { GateFilm } from './portfilm.js';
 
 const FAR = 320;
 const MIDDLE = { x: 16, y: 43, turn: 0 }; // hit kommer du tilbake når du har funnet en del. Det er rett ved transformatoren
@@ -47,7 +48,8 @@ export class City {
     this.time = 0;
     this.can = null;        // null, 'ligger' eller 'med'
     this.gone = false;
-    this.hello = 'Follow the glowing cable.';
+    this.hello = '';
+    this.film = true;      // først ser du at titanen er stengt inne sammen med deg
     this.usual = game.me?.figure.light;
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
     this.titan = new Titan(game, bane, this.group, {
@@ -84,9 +86,17 @@ export class City {
   fromBeach() {
     this.begins = this.bane.arrival = BEACH;
     this.stage = 'strand';
+    this.film = false;
     this.hello = 'Find fuel for the boat.';
     this.titan.hide();
     this.showCan();
+  }
+
+  // Filmen er slutt, og du er tilbake der du var.
+  filmed() {
+    this.film = false;
+    this.game.say('Follow the glowing cable.', 5);
+    this.prowl();
   }
 
   // Titanen er i byen fra starten av, et godt stykke fra deg. calm er tiden før den begynner å lete.
@@ -286,6 +296,7 @@ export class City {
     const { game, titan, world } = this;
     const { head } = game;
     this.time += delta;
+    if (this.film && this.time > 0.8) { this.film = false; this.quest.finale = new GateFilm(game, this); return; }
     if (this.fresh) { this.fresh = false; this.prowl(); }
     if (this.taken) {
       if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }
@@ -401,17 +412,25 @@ export class City {
   pound(delta) {
     const { game, world } = this;
     this.thump = (this.thump ?? 3) - delta;
-    for (const d of world.gate.doors) d.rotation.y *= Math.exp(-delta * 6);
     if (this.thump > 0) return;
     this.hits = (this.hits ?? 0) + 1;
     this.thump = this.hits % 3 ? 1.6 + Math.random() : 6 + 5 * Math.random();
-    const x = 32 + (Math.random() - 0.5) * 16;
+    if (this.hits % 3 === 0) game.sound?.from('titanbrol', [32, 20, WALL.z0 + 10], { level: 2, rate: 0.9, reach: 20 });
+    this.slam(32 + (Math.random() - 0.5) * 16);
+  }
+
+  // Ett slag i muren ved porten. Dørene rister, og det drysser.
+  slam(x, much = 1) {
+    const { game, world } = this;
     const far = Math.max(6, Math.hypot(game.head.x - x, game.head.z - WALL.z0));
-    game.sound?.from('titantramp', [x, 12, WALL.z0 + 4], { level: 2.4, rate: 0.7 + 0.12 * Math.random(), reach: 12 });
-    if (this.hits % 3 === 0) game.sound?.from('titanbrol', [x, 20, WALL.z0 + 10], { level: 2, rate: 0.9, reach: 20 });
-    game.shudder(Math.min(0.6, 6 / far), 200);
-    for (const d of world.gate.doors) d.rotation.y = 0.05 * (Math.random() - 0.5);
-    for (let i = 0; i < 7; i++) world.puffs.puff(x + (Math.random() - 0.5) * 9, 3 + 16 * Math.random(), WALL.z0 - 0.8, 3.2, 2.6, 0, -1.6, -1.2);
+    game.sound?.from('titantramp', [x, 12, WALL.z0 + 4], { level: 2.4 * much, rate: 0.7 + 0.12 * Math.random(), reach: 12 });
+    game.sound?.from('porttung', [32, 5, WALL.z0], { level: 1.2 * much, rate: 1.2, reach: 12 });
+    game.shudder(Math.min(0.6, (6 * much) / far), 200);
+    world.gate.rattle = much;
+    for (let i = 0; i < 7; i++) {
+      const out = i % 2 ? 1 : -1; // på begge sider av muren
+      world.puffs.puff(x + (Math.random() - 0.5) * 9, 3 + 16 * Math.random(), out > 0 ? WALL.z1 + 0.8 : WALL.z0 - 0.8, 3.2, 2.6, 0, -1.6, 1.2 * out);
+    }
   }
 
   beach(delta, head) {

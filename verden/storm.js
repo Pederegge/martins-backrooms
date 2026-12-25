@@ -8,12 +8,13 @@ import { shared } from './flater.js';
 import { SEAT } from './baat.js';
 import { Bazooka, HELP } from './bazooka.js';
 import { glide } from '../monstre/blekksprut.js';
-import { HULL, ROCKETS } from './lett.js';
+import { CRATE, HULL, LOADED, MOST_ROCKETS, ROCKETS } from './lett.js';
 import { LAMP, Pile, Puffs, air, falling, setMood, tuftsOfPalm } from './ruinlys.js';
 import { Lightning } from './uvaer.js';
 import { pillar } from './strom.js';
 import { LEVEL, boat, heightAt, wall, wild } from './sjo.js';
 import { Drowning } from './under.js';
+import { Chase } from './innhenting.js';
 
 const SPEED = 8;                 // meter i sekundet
 const FIRST = -78;                 // der hindringene begynner
@@ -101,7 +102,7 @@ export class Ride {
   constructor(game, city) {
     Object.assign(this, { game, city });
     this.hands = true;       // armene synes i brillene
-    this.stage = 'om bord';  // om bord, start, fart, synker, velter
+    this.stage = 'om bord';  // om bord, start, knust, fart, synker, velter
     this.time = 0;
     this.step = 0;
     this.value = 0;
@@ -144,6 +145,8 @@ export class Ride {
     this.boat.show(HULL);
     this.click = (e) => { if (e.button === 0) this.clicked = true; };
     addEventListener('mousedown', this.click);
+    this.caught = 0;         // så mange ganger titanen har tatt deg mens du startet motoren
+    this.chase = new Chase(this, 0, () => this.crushed());
     game.cold = true; // blekkspruten gjøres klar i skjermkortet før den dukker opp
     game.veil.visible = true;
     game.veil.material.opacity = 1;
@@ -233,8 +236,9 @@ export class Ride {
     }));
     this.glow.renderOrder = 4;
     this.group.add(this.glow);
-    this.gun = new Bazooka(game, this.group, this.world.mats, { targets: () => (this.dead || !this.kraken.root.visible || this.attack.up < 0.5 ? [] : [this.target]), puffs: this.spray, ground: () => LEVEL });
+    this.gun = new Bazooka(game, this.group, this.world.mats, { targets: () => (this.dead || !this.kraken.root.visible || this.attack.up < 0.5 ? [] : [this.target]), puffs: this.spray, ground: () => LEVEL, load: LOADED, most: MOST_ROCKETS, onEmpty: () => game.say('Out of rockets!', 2) });
     this.gun.root.visible = false;
+    this.supplies();
   }
 
   // Flåten ligger midt mellom to rader med vrak.
@@ -272,6 +276,53 @@ export class Ride {
   // Da varsler den lenger, hviler mer, gaper lenger og slår færre slag på rad. Klarer du deg godt, merker du ingenting til den.
   get ease() { return clamp(0.4 * this.sunk + 0.17 * this.dry + (this.hull < 3 ? 0.35 : 0) + (this.game.quest.left ? 0 : 0.3), 0, 1); }
 
+  // Kassen med raketter: en grønn trekasse som duver i sjøen, med lys over.
+  supplies() {
+    const pile = new Pile();
+    pile.box([0, 0.3, 0], [1.5, 0.8, 1], { tint: [0.42, 0.5, 0.3], skew: 0.02 });
+    for (const x of [-0.55, 0.55]) pile.box([x, 0.3, 0], [0.14, 0.86, 1.06], { tint: [0.3, 0.26, 0.2] });
+    for (let i = 0; i < 3; i++) pile.rod([-0.42 + i * 0.42, 0.8, 0.42], [-0.42 + i * 0.42, 0.8, -0.38], 0.09, [0.62, 0.72, 0.42], 8);
+    for (let i = 0; i < 3; i++) pile.add(new THREE.ConeGeometry(0.1, 0.26, 8).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(-0.42 + i * 0.42, 0.8, -0.5), [1.3, 0.4, 0.2]);
+    this.crate = new THREE.Group();
+    this.crate.add(pile.mesh(this.world.mats.iron), pillar(new THREE.Color(LAMP)));
+    this.crate.visible = false;
+    this.group.add(this.crate);
+    this.crateAt = null;
+  }
+
+  // Har du plass til flere raketter, driver det en kasse foran deg. Kjør på den. Bommer du, kommer det en til.
+  resupply(delta) {
+    const { game, gun, crate } = this;
+    const short = gun.owned && !this.dead && this.stage === 'fart' && gun.load <= MOST_ROCKETS - CRATE;
+    if (!this.crateAt) {
+      crate.visible = false;
+      this.crateWait = (this.crateWait ?? 0) - delta;
+      if (!short || (gun.load && this.crateWait > 0)) return;
+      const before = this.z - (gun.load ? 50 : 16); // er du tom, er den neste rett foran deg
+      this.more(before - 60);
+      const row = this.rows.find((r) => r.z < before);
+      // Den ligger alltid i det åpne løpet, men sjelden rett foran deg.
+      this.crateAt = { x: this.home.x + row.x + (Math.random() < 0.5 ? -1 : 1) * 1.6, z: row.z - 13 };
+      if (!this.supplied) game.say('Rockets ahead!', 3);
+      return;
+    }
+    const at = this.crateAt;
+    // Går det dårlig, driver den mot deg.
+    if ((!gun.load || this.ease > 0.4) && at.z > this.z - 40) at.x += clamp(this.x - at.x, -1, 1) * 3 * delta;
+    crate.visible = true;
+    crate.position.set(at.x, heightAt(at.x, at.z) * 0.8 - 0.05, at.z);
+    crate.rotation.set(0.09 * Math.sin(this.time * 1.5), 0.3, 0.1 * Math.sin(this.time * 1.9));
+    if (Math.abs(at.x - this.x) < 3 && Math.abs(at.z - this.z + 1) < 3.2) {
+      this.supplied = true;
+      gun.fill(gun.load + CRATE + (this.ease > 0.5 || !gun.load ? 1 : 0));
+      this.sound.once('metall');
+      game.shudder(0.7, 140);
+      game.say(`${gun.load} rockets`, 1.8);
+      this.crateAt = null;
+      this.crateWait = 4;
+    } else if (at.z > this.z + 6) { this.crateAt = null; this.crateWait = 0.5; }
+  }
+
   // Hvilken del av kampen du er i: 0, 1 eller 2.
   get part() { return Math.min(PARTS.length - 1, Math.floor((1 - this.health / ROCKETS) * PARTS.length + 0.001)); }
 
@@ -280,7 +331,7 @@ export class Ride {
     this.sound.from('armslag', at.toArray(), { level: 1.4, rate: 1.3, reach: 14 });
     this.flinch = 1;
     this.blocked = (this.blocked ?? 0) + 1;
-    if (this.blocked % 3 === 1) this.game.say('Wait for the mouth!', 3);
+    if (this.blocked % 3 === 1) this.game.say('Wait for the mouth!\nSave your rockets.', 3);
   }
 
   wound(at) {
@@ -338,6 +389,11 @@ export class Ride {
       if (this.time > 0.8) { game.veil.visible = false; this.stage = 'start'; }
     }
     if (this.stage === 'start') this.start(delta);
+    if (this.stage === 'knust') this.squash();
+    else if (this.chase && this.stage !== 'om bord') {
+      this.chase.update(delta);
+      if (this.stage === 'fart' && this.z < -115) { this.chase.dispose(); this.chase = null; }
+    }
     if (this.stage === 'fart') this.sail(delta);
     if (this.stage === 'synker') { this.sink(delta); if (!this.game.quest.finale) return; }
     if (this.stage === 'velter') { this.capsize(delta); if (!this.game.quest.finale) return; }
@@ -345,6 +401,33 @@ export class Ride {
     this.gun.fly(delta);
     this.ride(delta);
     this.clicked = false;
+  }
+
+  // --- Titanen rakk deg ---
+
+  crushed() {
+    const { game } = this;
+    this.stage = 'knust';
+    this.time = 0;
+    game.shudder(1, 600);
+    game.flat('sjokk', 0.8);
+    game.write('Flattened!');
+    game.veil.visible = true;
+    game.veil.material.opacity = 1;
+  }
+
+  // Du mister et liv, og får litt bedre tid neste gang. Det du har gjort med motoren, beholder du.
+  squash() {
+    const { game } = this;
+    game.words.visible = this.time > 0.3 && this.time < 2.4;
+    if (this.time < 2.4) return;
+    game.quest.lose();
+    this.caught++;
+    this.chase.caught = this.caught;
+    this.chase.begin();
+    this.told = 99;
+    this.time = 0;
+    this.stage = 'om bord';
   }
 
   // --- Å starte motoren ---
@@ -358,8 +441,6 @@ export class Ride {
     for (const [name, p] of Object.entries(model.parts)) if (p.light) p.light.uniforms.uGlow.value = name === step.part ? 0.65 + 0.35 * Math.sin(this.time * 5) : 0.08;
     this.told += delta;
     if (this.told > 9) { this.told = 0; game.say(game.inVR ? step.vr : step.screen, 5); }
-    // Titanen hamrer på muren bak deg mens du holder på.
-    this.city.pound(delta);
 
     const at = this.spot(step.part);
     const near = [];
@@ -446,10 +527,10 @@ export class Ride {
     this.canMesh.visible = this.pointer.visible = false;
     this.canMesh.scale.setScalar(1);
     this.stage = 'fart';
+    this.chase?.flee();
     this.running();
     this.sound.atmos.place = 'storm';
     this.attack = { kind: null, wait: 5, side: 1, count: 0, up: 0 };
-    this.sound.from('titanbrol', [32, 20, 36], { level: 2.4, reach: 26 });
     game.say(game.inVR ? 'Steer!' : 'A and D to steer', 5);
   }
 
@@ -515,6 +596,7 @@ export class Ride {
     while (this.course[0]?.mesh.position.z > this.z + 40) this.course.shift().mesh.removeFromParent();
     this.monster(delta);
     this.find(delta);
+    this.resupply(delta);
     if (this.dead?.time > 3 && this.gun.owned) { this.gun.sheathe(); this.gun.owned = false; } // tom, så hånden er ledig til rattet
     // Sjøen gjør det vanskelig å sikte. Det er bare løpet som svaier, aldri bildet.
     const shaky = 0.012 + 0.05 * this.progress + 0.09 * (this.jolt ?? 0);
@@ -818,6 +900,7 @@ export class Ride {
     this.still = clamp((this.still ?? 0) + (this.dead?.time > WAVE.after - 2.5 ? delta / 3 : -1), 0, 1);
     const { still } = this;
     setMood('by', 'storm', part);
+    if (this.chase?.dark) for (const c of [air.uSunny, air.uSoft]) c.value.multiplyScalar(1 - this.chase.dark);
     wild.value = mix(0.07, 0.5 + 1.1 * p, this.rough) * (1 - 0.75 * still);
     this.rain.material.uniforms.uMuch.value = part * mix(0.45, 1, p) * (1 - 0.6 * still);
     this.heavy.material.uniforms.uMuch.value = part * smooth(p, 0.35, 0.95) * (1 - still);
@@ -888,13 +971,17 @@ export class Ride {
   }
 
   restart() {
+    this.chase?.dispose();
+    this.chase = null;
     this.city.canMesh.visible = false;
     this.city.titan.hide();
     this.rest(this.attack);
     this.kraken.root.visible = false;
     this.monsterAt = null;
     this.warned = this.missed = false;
-    this.dead = this.raftAt = null;
+    this.dead = this.raftAt = this.crateAt = null;
+    this.gun.fill(Math.max(this.gun.load, LOADED));
+    this.crate.visible = false;
     this.recoil = this.hurt = 0;
     // Du begynner på starten av den delen av kampen du var kommet til. Synker du flere ganger, beholder du treffene dine.
     if (this.sunk < 2) this.health = Math.max(1, Math.round(ROCKETS * (1 - this.part / PARTS.length)));
@@ -925,6 +1012,8 @@ export class Ride {
   dispose() {
     if (this.gone) return;
     this.gone = true;
+    this.chase?.dispose();
+    this.chase = null;
     this.bolts.dispose();
     const { game } = this;
     removeEventListener('mousedown', this.click);
