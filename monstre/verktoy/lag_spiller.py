@@ -22,16 +22,92 @@ from form import ball, join, noise, smooth, tube, vec
 OUT = os.path.abspath(sys.argv[1])
 rng = np.random.default_rng(4)
 
+# Retningene apen kan gå i. Velges med miljøvariabelen APE.
+KOSE = dict(
+    eye=(0.060, 1.134), ball=(0.047, 0.055, 0.034), lid=(0.064, 0.039, 0.070), head=1.42, skull=(0.158, 0.146, 0.136),
+    cheek=(0.064, 1.086, 0.070, 0.060), snout=(-0.112, 1.082, 0.050, 0.052, 0.033), nose=(-0.1705, 1.105, 1.0), mouth=(1.0725, 11.0, 0.031),
+    ear=(0.186, 1.140, 0.062, 0.066), tuft='kroell', whiskers=1.0, mane=0.0,
+    face=(0.058, 1.140, 0.066, 0.074, 0.118, 1.086, 0.064), belly=1.0,
+    fur=((0.13, 0.36, 0.72), (0.25, 0.54, 0.90)), tip=((0.42, 0.70, 0.96), (0.56, 0.80, 0.99)), pale=((0.80, 0.80, 0.80), (0.92, 0.91, 0.89)),
+    skin=((0.93, 0.78, 0.66), (0.98, 0.86, 0.75)), hands=(0.93, 0.77, 0.66), inner=(0.98, 0.68, 0.62), button=(0.72, 0.38, 0.35), blush=0.50, brow=0.70,
+    iris=((0.24, 0.10, 0.05), (0.80, 0.44, 0.15)), pupil=0.53, sparkle=0.0,
+    fat=1.0, coat=1.0, open=0.0, marks=0.0,   # tykkelsen på kroppen, lengden på pelsen, åpen munn og lyse flekker
+    # Tegneseriestilen: clean er glatte flater, fringe er frynsene på kinn, ører, albuer og håndledd. Resten er streken i ansiktet.
+    clean=False, fringe=0.0, white=(0.93, 0.90, 0.88), ring=1.0, rim=1.0, brows=(0.010, 0.0046, 0.015, 0.22), brow_colour=None, skew=0.0, lip=False, holes=False)
+WAYS = {
+    'kose': KOSE,
+    # Glatt og tegnet: kjempestore øyne, bitte liten snute og hår i spisse lokker.
+    'anime': dict(KOSE, eye=(0.066, 1.124), ball=(0.054, 0.066, 0.032), lid=(0.070, 0.037, 0.082), head=1.60, skull=(0.160, 0.146, 0.142), snout=(-0.104, 1.070, 0.036, 0.046, 0.026),
+                  cheek=(0.064, 1.082, 0.072, 0.058), nose=(-0.1560, 1.083, 0.62), mouth=(1.0560, 20.0, 0.019), ear=(0.176, 1.112, 0.050, 0.056), tuft='lugg', whiskers=1.0,
+                  face=(0.062, 1.126, 0.074, 0.090, 0.122, 1.078, 0.060), fur=((0.20, 0.46, 0.94), (0.24, 0.50, 0.97)), tip=((0.55, 0.86, 1.0), (0.60, 0.90, 1.0)), pale=((0.97, 0.97, 1.0), (1.0, 1.0, 1.0)),
+                  skin=((1.0, 0.87, 0.78), (1.0, 0.90, 0.82)), hands=(1.0, 0.85, 0.75), blush=0.85, brow=1.0, button=(0.92, 0.50, 0.46), iris=((0.20, 0.10, 0.48), (0.30, 0.86, 0.98)), pupil=0.40, sparkle=1.0),
+    # Som en ekte sjimpanseunge: mørk pels, rund snute, store ører og små, mørke øyne.
+    'baby': dict(KOSE, eye=(0.046, 1.140), ball=(0.040, 0.043, 0.032), lid=(0.056, 0.039, 0.058), head=1.30, skull=(0.150, 0.148, 0.146), cheek=(0.056, 1.086, 0.062, 0.056), snout=(-0.120, 1.076, 0.068, 0.066, 0.046),
+                 nose=(-0.1800, 1.108, 1.15), mouth=(1.0640, 5.5, 0.040), ear=(0.192, 1.146, 0.072, 0.080), tuft='bust', whiskers=0.7,
+                 face=(0.046, 1.142, 0.056, 0.054, 0.090, 1.080, 0.066), fur=((0.20, 0.17, 0.17), (0.34, 0.28, 0.26)), tip=((0.46, 0.37, 0.32), (0.60, 0.49, 0.42)), pale=((0.62, 0.52, 0.45), (0.76, 0.66, 0.57)),
+                 skin=((0.82, 0.62, 0.52), (0.92, 0.74, 0.63)), hands=(0.72, 0.53, 0.45), inner=(0.88, 0.62, 0.54), button=(0.55, 0.34, 0.30), blush=0.28, brow=0.0, iris=((0.16, 0.07, 0.04), (0.50, 0.25, 0.10)), pupil=0.50),
+    # Oransje med en stor manke, som en løveape.
+    'loeve': dict(KOSE, eye=(0.056, 1.130), ball=(0.046, 0.052, 0.034), lid=(0.062, 0.039, 0.067), head=1.36, skull=(0.150, 0.144, 0.132), snout=(-0.114, 1.080, 0.052, 0.054, 0.034), ear=(0.158, 1.262, 0.046, 0.046), tuft='manke', mane=1.0,
+                  face=(0.054, 1.136, 0.062, 0.066, 0.104, 1.084, 0.060), fur=((0.86, 0.36, 0.06), (0.98, 0.54, 0.12)), tip=((1.0, 0.74, 0.26), (1.0, 0.84, 0.42)), pale=((0.98, 0.88, 0.68), (1.0, 0.95, 0.82)),
+                  skin=((0.96, 0.82, 0.70), (1.0, 0.90, 0.79)), hands=(0.40, 0.24, 0.19), inner=(0.96, 0.62, 0.52), button=(0.32, 0.16, 0.14), iris=((0.05, 0.22, 0.24), (0.26, 0.78, 0.66)), pupil=0.50),
+}
+# Variantene av kosebamsen. Alle har samme skjelett, så de kan byttes med hverandre.
+WAYS.update({
+    # Rund og dunete, lyseblå, med korte ører og tung pels.
+    'dunball': dict(KOSE, head=1.50, skull=(0.166, 0.150, 0.138), eye=(0.058, 1.122), ball=(0.043, 0.049, 0.034), lid=(0.060, 0.039, 0.064), cheek=(0.070, 1.080, 0.078, 0.062), snout=(-0.108, 1.074, 0.046, 0.048, 0.030),
+                    nose=(-0.1625, 1.093, 0.95), mouth=(1.0640, 13.0, 0.026), ear=(0.176, 1.176, 0.046, 0.046), tuft='dun', face=(0.056, 1.128, 0.062, 0.066, 0.116, 1.080, 0.060), fat=1.12, coat=1.65,
+                    fur=((0.36, 0.64, 0.90), (0.50, 0.76, 0.97)), tip=((0.74, 0.90, 1.0), (0.84, 0.95, 1.0)), pale=((0.94, 0.95, 0.97), (1.0, 1.0, 1.0)), blush=0.75, iris=((0.10, 0.16, 0.34), (0.30, 0.58, 0.88)), pupil=0.56),
+    # Midnattsblå med turkise tupper, svære ører med dusk og nattøyne.
+    'natt': dict(KOSE, eye=(0.063, 1.134), ball=(0.053, 0.060, 0.034), lid=(0.069, 0.039, 0.076), cheek=(0.060, 1.086, 0.064, 0.056), snout=(-0.108, 1.074, 0.040, 0.046, 0.028), nose=(-0.1590, 1.090, 0.85), mouth=(1.0620, 14.0, 0.022),
+                 ear=(0.192, 1.172, 0.066, 0.086), tuft='oeredusk', face=(0.060, 1.138, 0.071, 0.080, 0.106, 1.082, 0.058), fur=((0.05, 0.12, 0.34), (0.10, 0.22, 0.52)), tip=((0.16, 0.72, 0.78), (0.34, 0.90, 0.90)),
+                 pale=((0.56, 0.68, 0.78), (0.70, 0.82, 0.90)), skin=((0.86, 0.72, 0.66), (0.93, 0.80, 0.74)), hands=(0.80, 0.64, 0.58), inner=(0.86, 0.56, 0.56), iris=((0.50, 0.22, 0.03), (1.0, 0.74, 0.16)), pupil=0.62, coat=0.85),
+    # Vill hårmanke, åpen munn og skøyeraktig blikk.
+    'rampe': dict(KOSE, eye=(0.060, 1.136), snout=(-0.112, 1.076, 0.058, 0.052, 0.040), nose=(-0.1665, 1.110, 0.95), mouth=(1.0830, 9.0, 0.036), open=0.026, tuft='rampe', ear=(0.186, 1.128, 0.058, 0.062), whiskers=1.25, coat=1.2,
+                  fur=((0.10, 0.40, 0.80), (0.20, 0.58, 0.95)), tip=((0.62, 0.88, 1.0), (0.78, 0.95, 1.0)), iris=((0.06, 0.22, 0.12), (0.42, 0.78, 0.30)), pupil=0.50),
+    # Som en gammel teddybjørn: små øyne, stor snute og nese, og runde ører oppå hodet.
+    'teddy': dict(KOSE, head=1.38, eye=(0.054, 1.144), ball=(0.034, 0.037, 0.032), lid=(0.050, 0.037, 0.052), skull=(0.158, 0.146, 0.140), cheek=(0.060, 1.088, 0.068, 0.060), snout=(-0.124, 1.080, 0.064, 0.060, 0.044),
+                  nose=(-0.1800, 1.110, 1.65), mouth=(1.0680, 8.0, 0.034), ear=(0.150, 1.244, 0.054, 0.054), tuft='bust', whiskers=0.0, face=(0.036, 1.138, 0.082, 0.062, 0.104, 1.084, 0.062), fat=1.18, coat=0.75,
+                  fur=((0.28, 0.46, 0.62), (0.40, 0.60, 0.76)), tip=((0.56, 0.74, 0.86), (0.68, 0.84, 0.92)), pale=((0.90, 0.84, 0.72), (0.97, 0.92, 0.82)), skin=((0.93, 0.83, 0.70), (0.98, 0.90, 0.79)), hands=(0.90, 0.77, 0.64),
+                  button=(0.20, 0.13, 0.14), brow=0.5, iris=((0.10, 0.05, 0.03), (0.38, 0.20, 0.10)), pupil=0.60),
+    # Blå som går over i lilla, med lyse flekker som stjerner og en kam av lyst hår.
+    'stjerne': dict(KOSE, eye=(0.061, 1.132), ball=(0.049, 0.057, 0.034), lid=(0.066, 0.039, 0.072), tuft='kam', ear=(0.184, 1.156, 0.060, 0.070), marks=1.0, fur=((0.17, 0.22, 0.70), (0.30, 0.38, 0.92)), tip=((0.76, 0.56, 0.98), (0.90, 0.76, 1.0)),
+                    pale=((0.84, 0.80, 0.95), (0.94, 0.91, 1.0)), button=(0.60, 0.34, 0.48), iris=((0.26, 0.08, 0.44), (0.90, 0.52, 0.95)), pupil=0.50),
+})
+# Tegneseriestilen: rene flater, frynser i kantene, noen få buede lokker og enkle, tydelige ansikter.
+INK = (0.035, 0.025, 0.040)
+REN = dict(KOSE, ear=(0.172, 1.140, 0.060, 0.064), clean=True, fringe=1.0, coat=0.0, tuft='tust', whiskers=0.0, head=1.40, skull=(0.152, 0.142, 0.138), cheek=(0.062, 1.084, 0.070, 0.058), snout=(-0.112, 1.076, 0.060, 0.050, 0.036), face=(0.050, 1.140, 0.062, 0.070, 0.120, 1.080, 0.062),
+           fur=((0.12, 0.38, 0.78), (0.14, 0.42, 0.82)), tip=((0.36, 0.66, 0.96), (0.40, 0.70, 0.98)), pale=((0.86, 0.86, 0.87), (0.90, 0.90, 0.91)), skin=((0.98, 0.83, 0.70), (1.0, 0.86, 0.74)), hands=(0.97, 0.81, 0.69), inner=(0.97, 0.72, 0.64),
+           rim=0.55, blush=0.35, brow=1.0, brows=(0.013, 0.0052, 0.020, 0.18), brow_colour=(0.05, 0.13, 0.34), lip=True)
+DOTS = dict(white=INK, iris=(INK, (0.10, 0.07, 0.09)), pupil=0.60, rim=0.0)
+WAYS.update({
+    'r1': dict(REN, eye=(0.050, 1.138), ball=(0.033, 0.042, 0.032), lid=(0.046, 0.034, 0.055), ring=0.86, iris=((0.05, 0.22, 0.50), (0.25, 0.62, 0.94)), pupil=0.46, nose=(-0.1665, 1.096, 0.95), holes=True, button=(0.88, 0.62, 0.52), mouth=(1.0740, 7.0, 0.046), open=0.024),
+    'r2': dict(REN, eye=(0.054, 1.126), ball=(0.021, 0.029, 0.030), lid=(0.034, 0.030, 0.042), nose=(-0.1640, 1.098, 1.0), button=INK, mouth=(1.0700, 10.0, 0.036), blush=0.6, brows=(0.010, 0.0040, 0.026, 0.10), head=1.46, **DOTS),
+    'r3': dict(REN, fringe=1.45, eye=(0.044, 1.142), ball=(0.022, 0.036, 0.030), lid=(0.035, 0.030, 0.050), nose=(-0.1700, 1.106, 1.55), button=INK, mouth=(1.0800, 8.0, 0.042), open=0.030, brows=(0.015, 0.0076, 0.018, 0.10), snout=(-0.116, 1.076, 0.066, 0.054, 0.042), tuft='tust3', **DOTS),
+    'r4': dict(REN, head=1.52, eye=(0.054, 1.124), ball=(0.038, 0.047, 0.032), lid=(0.052, 0.035, 0.060), iris=((0.17, 0.07, 0.04), (0.62, 0.32, 0.12)), pupil=0.56, ring=1.12, nose=(-0.1580, 1.086, 0.72), button=(0.80, 0.46, 0.42), snout=(-0.106, 1.072, 0.046, 0.048, 0.030), mouth=(1.0600, 15.0, 0.022), blush=0.75, tuft='tust2'),
+    'r5': dict(REN, coat=1.0, eye=(0.052, 1.132), ball=(0.025, 0.029, 0.030), lid=(0.038, 0.030, 0.042), nose=(-0.1660, 1.100, 1.25), button=(0.10, 0.07, 0.10), mouth=(1.0710, 9.0, 0.036), blush=0.55, brow=0.0, **DOTS),
+    'r6': dict(REN, eye=(0.041, 1.140), ball=(0.034, 0.042, 0.031), lid=(0.046, 0.033, 0.054), ring=0.80, iris=((0.05, 0.03, 0.04), (0.10, 0.06, 0.06)), pupil=0.75, snout=(-0.108, 1.070, 0.092, 0.058, 0.042), cheek=(0.070, 1.074, 0.072, 0.052), brows=(0.011, 0.0052, 0.014, 0.12), face=(0.042, 1.146, 0.056, 0.070, 0.124, 1.074, 0.058), holes=True, button=(0.88, 0.62, 0.52),
+               nose=(-0.1660, 1.104, 0.9), mouth=(1.0620, 4.2, 0.070), skew=0.10, ear=(0.196, 1.128, 0.064, 0.064), tuft='tust2'),
+    'r7': dict(REN, eye=(0.050, 1.136), ball=(0.034, 0.043, 0.032), lid=(0.047, 0.034, 0.056), ring=0.84, iris=((0.05, 0.26, 0.12), (0.40, 0.80, 0.32)), pupil=0.46, nose=(-0.1650, 1.100, 0.85), button=(0.72, 0.38, 0.35), mouth=(1.0760, 6.0, 0.048), open=0.026, skew=0.06, tuft='tust3', fringe=1.25, brows=(0.015, 0.0064, 0.018, -0.12)),
+    'r9': dict(REN, head=1.54, eye=(0.056, 1.122), ball=(0.031, 0.044, 0.031), lid=(0.045, 0.033, 0.056), nose=(-0.1570, 1.086, 0.62), button=(0.50, 0.26, 0.28), snout=(-0.104, 1.070, 0.044, 0.046, 0.028), mouth=(1.0620, 18.0, 0.018), blush=0.9, brow=0.0, lip=False, tuft='tust3',
+               fur=((0.22, 0.52, 0.90), (0.24, 0.55, 0.93)), tip=((0.62, 0.88, 1.0), (0.66, 0.90, 1.0)), **dict(DOTS, white=(0.05, 0.05, 0.16), iris=((0.05, 0.05, 0.16), (0.16, 0.24, 0.55)), pupil=0.52)),
+    'r8': dict(REN, head=1.44, eye=(0.056, 1.130), ball=(0.030, 0.034, 0.030), lid=(0.044, 0.032, 0.046), white=(0.30, 0.13, 0.05), iris=((0.24, 0.10, 0.04), (0.66, 0.34, 0.12)), pupil=0.62, ring=1.15, nose=(-0.1640, 1.096, 0.9), button=(0.42, 0.22, 0.22), mouth=(1.0680, 9.0, 0.040), ear=(0.178, 1.176, 0.056, 0.062), brows=(0.012, 0.0048, 0.018, 0.30),
+               fur=((0.30, 0.62, 0.90), (0.33, 0.65, 0.93)), tip=((0.68, 0.88, 1.0), (0.72, 0.90, 1.0)), brow_colour=(0.12, 0.30, 0.55)),
+})
+# Den Martin og Peder valgte: mest r9, med litt av r8.
+WAYS['valgt'] = dict(WAYS['r9'], head=1.52, ear=(0.173, 1.147, 0.059, 0.064), eye=(0.056, 1.1236), ball=(0.031, 0.042, 0.031), lid=(0.045, 0.033, 0.054), nose=(-0.1584, 1.088, 0.70), button=(0.47, 0.25, 0.27), snout=(-0.1056, 1.0712, 0.047, 0.047, 0.030), mouth=(1.0630, 15.0, 0.0235),
+                     blush=0.75, brow=0.85, brows=(0.0085, 0.0036, 0.021, 0.20), brow_colour=(0.10, 0.27, 0.56), fur=((0.236, 0.54, 0.90), (0.256, 0.57, 0.93)))
+WAY = WAYS[os.environ.get('APE', 'valgt')]
+
 SEAT = 0.44  # så høyt over gulvet er enden av stumpene før figuren settes ned
-EYES = 1.19  # øyehøyden. Spillet trenger den for å sette kroppen riktig under brillene.
-EYE = (0.063, 1.136)  # midten av øyet sett forfra, før hodet gjøres større
-WIDE, TALL = 0.041, 0.051  # øynene er høyere enn de er brede, som i en tegneserie
-HEAD = 1.46                   # hodet er stort og rundt i forhold til kroppen, som på en unge
+EYES = 1.155 if WAY['clean'] else 1.19  # øyehøyden. Spillet trenger den for å sette kroppen riktig under brillene.
+EYE = WAY['eye']               # midten av øyet sett forfra, før hodet gjøres større
+WIDE, TALL, DEEP = WAY['ball']  # øyeeplet. Bare den fremste delen stikker ut mellom øyelokkene
+HEAD = WAY['head']              # hodet er stort og rundt i forhold til kroppen, som på en unge
 LIMBS = {}
 THICK = {}
 for side, m in (('L', 1), ('R', -1)):
-    LIMBS['Arm', side] = [(m * 0.172, 0.005, 0.940), (m * 0.275, 0.01, 0.700), (m * 0.360, -0.01, 0.440)]
-    THICK['Arm', side] = (0.064, 0.056, 0.034)
+    LIMBS['Arm', side] = [(m * 0.136, 0.005, 0.925), (m * 0.262, 0.01, 0.690), (m * 0.360, -0.01, 0.440)]
+    THICK['Arm', side] = (0.058 * WAY['fat'], 0.052 * WAY['fat'], 0.040)
 LEGS = {side: [(m * 0.078, 0.0, 0.565), (m * 0.150, -0.185, 0.590), (m * 0.140, -0.030, 0.478)] for side, m in (('L', 1), ('R', -1))}
 TAIL = [(0, 0.13, 0.55), (0.07, 0.27, 0.50), (0.16, 0.33, 0.66), (0.23, 0.37, 0.83), (0.13, 0.38, 0.95)]
 NAMES = {'Arm': ('Overarm', 'Underarm', 'Hånd')}
@@ -123,7 +199,7 @@ def stubs_shape(p):
     _, turn, cross = wrap(p)
     on = smooth(WRAPPED - 0.01, WRAPPED + 0.01, t + 0.035 * (noise(p, 30, 2) - 0.5))
     cloth = 0.004 + 0.0055 * smooth(0.0, 0.80, turn) - 0.0055 * smooth(0.92, 1.0, turn) + 0.0045 * cross + 0.0015 * (noise(p, 160, 2) - 0.5)
-    tufts = 0.012 * (noise(p, (44, 44, 20), 3) - 0.5)
+    tufts = ROUGH * 0.012 * (noise(p, (44, 44, 20), 3) - 0.5)
     return np.minimum(d - cloth * on + tufts * (1 - on), loose(p))
 
 
@@ -138,8 +214,6 @@ def stubs_colour(p, n, open_):
     cloth = f.mix(cloth, vec(0.17, 0.145, 0.115), 0.82 * edge)
     rim = smooth(0.0, 0.35, cross) * smooth(1.0, 0.65, cross)
     cloth = f.mix(cloth, vec(0.17, 0.145, 0.115), 0.6 * rim)
-    stain = smooth(0.90, 1.25, t + 0.75 * (noise(p, 17, 3) - 0.5)) * ~hanging
-    cloth = f.mix(cloth, f.mix(vec(0.20, 0.045, 0.030), vec(0.34, 0.13, 0.08), noise(p, 50, 2)), 0.50 * stain)
     c = f.mix(fur(p, *BLUE), cloth, on)
     return c * (open_ ** 0.7 * (0.82 + 0.18 * n[:, 2]))[:, None]
 
@@ -180,7 +254,7 @@ def sole(p):
 def legs_shape(p):
     d = np.minimum(leg(p, 'L'), leg(p, 'R'))
     bare = sole(p)
-    return np.maximum(d + 0.014 * (noise(p, (44, 44, 18), 3) - 0.5) * (1 - bare) + 0.003 * (noise(p, (60, 200, 60), 2) - 0.5) * bare, 0.441 - p[:, 2])
+    return np.maximum(d + ROUGH * 0.014 * (noise(p, (44, 44, 18), 3) - 0.5) * (1 - bare) + 0.003 * (noise(p, (60, 200, 60), 2) - 0.5) * bare, 0.441 - p[:, 2])
 
 
 def legs_colour(p, n, open_):
@@ -206,73 +280,224 @@ def limb(p, kind, side):
     return join(tube(p, LIMBS[kind, side], THICK[kind, side]), ends(p, kind, side), 0.025)
 
 
+CLEAN = WAY['clean']
+ROUGH = 0.0 if CLEAN else 1.0   # hvor ujevn overflaten er
+
+
 def trunk(p):
+    """Liten, rund og pæreformet, som en kosebamse. Halsen forsvinner i en krage av pels."""
     q = p.copy()
-    q[:, 1] *= 1.22  # litt flatere enn den er bred
-    body = tube(q, [(0, 0, 0.625), (0, 0, 0.76), (0, 0.01, 0.89)], (0.180, 0.166, 0.146))
-    for m in (-1, 1):  # brede skuldre og ryggmuskler
-        body = join(body, ball(p, (m * 0.120, 0.012, 0.925), (0.080, 0.076, 0.056)), 0.05)
-        body = join(body, ball(p, (m * 0.070, 0.070, 0.900), (0.062, 0.048, 0.076)), 0.05)
-    return join(body, tube(p, [(0, 0.015, 0.95), (0, 0.005, 1.04)], (0.100, 0.085)), 0.05)
+    q[:, 1] *= 1.12
+    body = tube(q, [(0, -0.004, 0.640), (0, 0, 0.76), (0, 0.006, 0.905)], tuple(r * WAY['fat'] for r in (0.188, 0.170, 0.132)))
+    return join(body, tube(p, [(0, 0.012, 0.95), (0, 0.005, 1.04)], (0.092, 0.080) if CLEAN else (0.128, 0.128)), 0.06)
+
+
+def ruff(p, m):
+    """Pelsen spriker litt ved kragen, albuene og haletippen: store, myke totter."""
+    d = np.full(len(p), 9, np.float32)
+    for a in range(9):
+        w = (a + 0.5) / 9 * pi * m
+        x, y = sin(w), -cos(w)
+        top = 0.985 + 0.012 * sin(a * 2.4)
+        d = np.minimum(d, tube(p, [(0.112 * x, 0.010 + 0.110 * y, top), (0.140 * x, 0.010 + 0.134 * y, top - 0.040), (0.150 * x, 0.010 + 0.144 * y, top - 0.080)], (0.036, 0.028, 0.008)))
+    x, y, z = LIMBS['Arm', 'L' if m > 0 else 'R'][1]
+    for dx, dy, dz in ((0.030, 0.045, 0.030), (0.048, 0.016, 0.006), (0.020, 0.052, -0.020)):
+        d = np.minimum(d, tube(p, [(x + m * dx * 0.4, y + dy * 0.4, z + dz + 0.03), (x + m * dx * 1.25, y + dy * 1.25, z + dz - 0.030)], (0.030, 0.004)))
+    return d
 
 
 def tail(p):
-    return tube(p, TAIL, (0.036, 0.040, 0.040, 0.038, 0.030))
+    return tube(p, TAIL, (0.034, 0.036, 0.038, 0.044, 0.030))
+
+
+def spikes(p, lines):
+    """Spisse frynser. Hver er en rot, en midte og en tupp, og hvor tykk den er ved roten."""
+    d = np.full(len(p), 9, np.float32)
+    for a, b, c, thick in lines:
+        d = np.minimum(d, tube(p, [a, b, c], (thick, thick * 0.66, 0.0012)))
+    return d
+
+
+def arm_fringe():
+    """Frynser ved albuen og rundt håndleddet på venstre arm. Den høyre er speilvendt."""
+    k = WAY['fringe']
+    x, y, z = LIMBS['Arm', 'L'][1]
+    out = []
+    for dx, dy, dz in ((0.036, 0.012, 0.030), (0.040, 0.020, -0.004), (0.034, 0.028, -0.036)):
+        out.append(((x + dx * 0.6, y + dy, z + dz + 0.020), (x + dx * (1.35 + 0.3 * k), y + dy * 1.3, z + dz - 0.004), (x + dx * (1.6 + 0.9 * k), y + dy * 1.7, z + dz - 0.040 * k), 0.026))
+    x, y, z = LIMBS['Arm', 'L'][2]
+    for i in range(7):
+        w = i / 7 * 2 * pi + 0.3
+        out.append(((x - 0.012 + 0.024 * cos(w), y + 0.024 * sin(w), z + 0.050), (x - 0.004 + 0.043 * cos(w), y + 0.045 * sin(w), z + 0.014), (x + 0.056 * cos(w), y + 0.066 * sin(w), z - 0.024 * k), 0.022))
+    return out
+
+
+def tail_fringe():
+    x, y, z = TAIL[-1]
+    return [((x + 0.01, y, z - 0.01), (x + dx * 0.5, y + dy * 0.5, z + dz * 0.5), (x + dx, y + dy, z + dz), 0.024) for dx, dy, dz in ((-0.070, 0.004, 0.012), (-0.050, 0.006, 0.050), (-0.052, 0.0, -0.030))]
+
+
+ARM_FRINGE, TAIL_FRINGE = (arm_fringe(), tail_fringe()) if WAY['fringe'] else ([], [])
 
 
 def body_shape(p):
     d = join(trunk(p), tail(p), 0.03)
+    d = d if CLEAN else join(d, np.minimum(ruff(p, 1), ruff(p, -1)), 0.022)
     for (kind, side) in LIMBS:
         d = join(d, limb(p, kind, side), 0.035)
+    if WAY['fringe']:
+        d = join(d, spikes(p * vec(-1, 1, 1), ARM_FRINGE) * 1.0, 0.007)
+        d = join(d, spikes(p, ARM_FRINGE + TAIL_FRINGE), 0.007)
     bare = skin(p)
-    tufts = 0.016 * (noise(p, (44, 44, 13), 3) - 0.5) * (1 - bare)
+    tufts = ROUGH * 0.008 * (noise(p, (26, 26, 12), 2) - 0.5) * (1 - bare)
     wrinkles = 0.0012 * (noise(p, (60, 60, 230), 2) - 0.5) * bare
     return d + tufts + wrinkles
 
 
 def ear(p, m):
-    q = p - vec(m * 0.186, 0.022, 1.140)
-    d = ball(q, (0, 0, 0), (0.062, 0.026, 0.066))
-    return f.cut(d, ball(q, (m * 0.004, -0.030, -0.001), (0.044, 0.024, 0.048)), 0.012)
+    x, z, wide, tall = WAY['ear']
+    q = p - vec(m * x, 0.022, z)
+    d = ball(q, (0, 0, 0), (wide, 0.026, tall))
+    return f.cut(d, ball(q, (m * 0.004, -0.030, -0.001), (wide * 0.71, 0.024, tall * 0.73)), 0.012)
+
+
+def in_ear(p, m, grow=1.0):
+    """0 midt i øret, 1 ved kanten av den bare huden."""
+    x, z, wide, tall = WAY['ear']
+    return np.hypot((p[:, 0] - m * (x + 0.004)) / (wide * 0.73 * grow), (p[:, 2] - z) / (tall * 0.74 * grow))
+
+
+NOSE = (0, WAY['nose'][0], WAY['nose'][1])
 
 
 def button(p):
     """Nesen er bitte liten."""
-    return ball(p, (0, NOSE[1], NOSE[2]), (0.0125, 0.0080, 0.0075))
+    k = WAY['nose'][2]
+    return ball(p, (0, NOSE[1] + 0.004, NOSE[2]), (0.0150 * k, 0.0100 * k, 0.0088 * k))
 
 
-NOSE = (0, -0.1565, 1.103)
+def lip(p):
+    """Høyden på munnen. Den kan være litt skjev."""
+    return WAY['mouth'][0] + WAY['mouth'][1] * p[:, 0] ** 2 + WAY['skew'] * p[:, 0]
 
 
 def smile(p):
-    """Hvor langt et punkt er fra den lille munnen. Den er kort, og vikene går opp."""
+    """Hvor langt et punkt er fra den lille munnen. Vikene går opp og inn i kinnene."""
     x = np.abs(p[:, 0])
-    return np.abs(p[:, 2] - (1.0765 + 21.0 * x ** 2)) + 0.0042 * smooth(0.0165, 0.0245, x) + 9 * ((x > 0.0245) | (p[:, 1] > -0.085))
+    return np.abs(p[:, 2] - lip(p)) + 0.004 * smooth(0.65, 1.0, x / WAY['mouth'][2]) + 9 * ((x > WAY['mouth'][2]) | (p[:, 1] > -0.085))
 
 
-# Hårtusten: én myk krøll som bikker framover, og to små ved siden av.
-CURLS = [([(0.000, 0.004, 1.294), (-0.004, 0.000, 1.320), (0.003, -0.014, 1.342), (0.020, -0.032, 1.353), (0.034, -0.042, 1.346)], (0.036, 0.029, 0.020, 0.012, 0.005)),
-         ([(-0.022, 0.010, 1.292), (-0.040, 0.008, 1.318), (-0.062, 0.000, 1.326)], (0.030, 0.019, 0.005)),
-         ([(0.024, 0.014, 1.290), (0.046, 0.016, 1.310), (0.068, 0.010, 1.312)], (0.026, 0.016, 0.005))]
+# Håret på toppen, som punkter og tykkelser.
+TUFTS = {
+    'kroell': [([(0.000, 0.004, 1.294), (-0.004, 0.000, 1.320), (0.003, -0.014, 1.342), (0.020, -0.032, 1.353), (0.034, -0.042, 1.346)], (0.036, 0.029, 0.020, 0.012, 0.005)),
+               ([(-0.022, 0.010, 1.292), (-0.040, 0.008, 1.318), (-0.062, 0.000, 1.326)], (0.030, 0.019, 0.005)),
+               ([(0.024, 0.014, 1.290), (0.046, 0.016, 1.310), (0.068, 0.010, 1.312)], (0.026, 0.016, 0.005))],
+    'lugg': [([(x0, -0.050, 1.284), (x1, -0.126, 1.268), (x2, -0.160, z)], (0.036, 0.026, 0.003)) for x0, x1, x2, z in ((-0.026, -0.062, -0.112, 1.222), (-0.012, -0.032, -0.056, 1.212), (0.010, 0.022, 0.026, 1.206), (0.036, 0.074, 0.116, 1.214))]
+            + [([(0.0, 0.010, 1.300), (0.020, 0.020, 1.352), (0.070, 0.030, 1.388)], (0.044, 0.028, 0.003)), ([(-0.030, 0.020, 1.296), (-0.052, 0.030, 1.346), (-0.040, 0.040, 1.384)], (0.040, 0.024, 0.003)),
+               ([(0.050, 0.030, 1.282), (0.096, 0.040, 1.314), (0.136, 0.050, 1.326)], (0.038, 0.022, 0.003)), ([(-0.066, 0.030, 1.272), (-0.110, 0.040, 1.302), (-0.142, 0.050, 1.300)], (0.036, 0.022, 0.003))],
+    'bust': [],
+    'dun': [([(0.0, 0.000, 1.292), (0.006, -0.012, 1.330), (0.022, -0.030, 1.346)], (0.048, 0.034, 0.010)), ([(-0.030, 0.010, 1.288), (-0.044, 0.004, 1.318), (-0.056, -0.006, 1.326)], (0.036, 0.024, 0.008))],
+    'oeredusk': [([(m * (0.216 + a), 0.026, 1.216 - b), (m * (0.236 + a), 0.022, 1.244 - b), (m * (0.262 + a), 0.022, 1.262 - b)], (0.020, 0.016, 0.003)) for m in (-1, 1) for a, b in ((0.0, 0.0), (0.012, 0.034))] + [([(0.0, -0.010, 1.284), (0.004, -0.030, 1.316), (0.010, -0.052, 1.326)], (0.032, 0.022, 0.004))],
+    'rampe': [([(x0, -0.040, 1.280), (x1, -0.112, 1.276), (x2, -0.148, z)], (0.036, 0.030, 0.004)) for x0, x1, x2, z in ((-0.040, -0.060, -0.030, 1.222), (0.000, 0.000, 0.040, 1.218), (0.034, 0.064, 0.112, 1.216))]
+             + [([(x * 0.6, y, 1.270), (x * 0.9, y - 0.004, 1.302 + 0.4 * h), (x * 1.25 + 0.012, y - 0.014, 1.318 + h)], (0.044, 0.032, 0.004))
+                for x, y, h in ((-0.110, 0.014, -0.010), (-0.060, -0.012, 0.034), (0.000, -0.004, 0.066), (0.056, 0.004, 0.046), (0.108, 0.020, 0.000), (-0.034, 0.056, 0.044), (0.040, 0.066, 0.036))],
+    'kam': [([(0.0, y, 1.262 + h), (0.0, y - 0.014, 1.304 + h), (0.0, y - 0.040, 1.334 + h)], (0.034, 0.027, 0.005)) for y, h in ((-0.070, 0.004), (-0.030, 0.022), (0.014, 0.028), (0.058, 0.016))],
+    'manke': [([(0.0, -0.030, 1.290), (0.004, -0.050, 1.330), (0.016, -0.066, 1.352)], (0.044, 0.028, 0.005)), ([(-0.040, -0.024, 1.280), (-0.060, -0.040, 1.320), (-0.076, -0.050, 1.338)], (0.040, 0.026, 0.005)),
+              ([(0.040, -0.024, 1.280), (0.066, -0.036, 1.316), (0.090, -0.044, 1.330)], (0.040, 0.026, 0.005))],
+}
+# Noen få, tydelige lokker som springer ut fra ett sted.
+TUFTS.update({
+    'tust': [([(-0.002, 0.002, 1.286), (-0.012, 0.000, 1.334), (0.004, -0.010, 1.374), (0.040, -0.018, 1.392)], (0.024, 0.021, 0.013, 0.0015)), ([(-0.010, 0.004, 1.286), (-0.034, 0.002, 1.322), (-0.066, -0.004, 1.338)], (0.020, 0.013, 0.0015)),
+             ([(0.012, 0.000, 1.286), (0.034, -0.006, 1.324), (0.070, -0.012, 1.334)], (0.019, 0.012, 0.0015))],
+    'tust2': [([(-0.002, 0.002, 1.292), (-0.016, 0.000, 1.334), (-0.044, -0.004, 1.366)], (0.014, 0.010, 0.0012)), ([(0.004, 0.002, 1.292), (0.004, 0.000, 1.350), (0.026, -0.006, 1.400)], (0.015, 0.011, 0.0012)), ([(0.010, 0.002, 1.292), (0.030, 0.000, 1.324), (0.060, -0.004, 1.340)], (0.013, 0.009, 0.0012))],
+    'tust3': [([(0.000, 0.004, 1.288), (-0.010, 0.000, 1.342), (0.016, -0.010, 1.386), (0.060, -0.020, 1.394)], (0.027, 0.024, 0.014, 0.0015)), ([(-0.012, 0.006, 1.288), (-0.044, 0.004, 1.330), (-0.054, 0.000, 1.374)], (0.022, 0.015, 0.0015)), ([(-0.018, 0.006, 1.284), (-0.058, 0.002, 1.306), (-0.096, -0.004, 1.310)], (0.020, 0.013, 0.0015)),
+              ([(0.014, -0.004, 1.288), (0.050, -0.012, 1.322), (0.092, -0.018, 1.322)], (0.021, 0.013, 0.0015))],
+})
+CURLS = TUFTS[WAY['tuft']]
+# Manken: to rader med lange totter rundt hele ansiktet.
+MANE = [([(0.110 * sin(w), y, 1.150 - 0.110 * cos(w)), ((0.165 + g) * sin(w + 0.05), y - 0.016, 1.140 - (0.160 + g) * cos(w + 0.05)), ((0.222 + g) * sin(w + 0.14), y + 0.004, 1.122 - (0.205 + g) * cos(w + 0.14))], (0.046, 0.036, 0.004))
+        for y, g, n in ((-0.022, 0.0, 15), (0.045, 0.014, 13)) for w in [(k + (0.5 if y > 0 else 0)) / n * 2 * pi for k in range(n)]] if WAY['mane'] else []
 
 
 def smooth_head(p):
-    """Hodet uten pels, øyne og munn: en stor, rund skalle over brede, myke kinn."""
-    d = ball(p, (0, 0.014, 1.176), (0.160, 0.146, 0.138))
-    d = join(d, ball(p, (0, -0.026, 1.092), (0.142, 0.112, 0.072)), 0.055)
-    d = join(d, ball(p, (0, -0.108, 1.080), (0.066, 0.042, 0.034)), 0.045)
-    return d
+    """Hodet uten pels, øyne og munn: en stor, rund skalle, fyldige kinn og en liten, myk snute."""
+    d = ball(p, (0, 0.014, 1.172), WAY['skull'])
+    x, z, wide, tall = WAY['cheek']
+    for m in (-1, 1):
+        d = join(d, ball(p, (m * x, -0.048, z), (wide, 0.078, tall)), 0.05)
+    y, z, wide, long, tall = WAY['snout']
+    return join(d, ball(p, (0, y, z), (wide, long, tall)), 0.040)
+
+
+# Så langt framme er ansiktet der øynene sitter, og hvilken vei det vender der. Øynene følger det.
+SURFACE = -0.30
+for _ in range(60):
+    SURFACE += 0.8 * float(smooth_head(np.array([[EYE[0], SURFACE, EYE[1]]], np.float32))[0])
+OUTWARD = f.normals_of(smooth_head, np.array([[EYE[0], SURFACE, EYE[1]]], np.float32))[0] * vec(0.75, 1, 0.55)
+OUTWARD = OUTWARD / np.linalg.norm(OUTWARD)
+SIDE = np.cross(vec(0, 0, 1), OUTWARD) * -1
+SIDE = SIDE / np.linalg.norm(SIDE)
+if SIDE[0] < 0:
+    SIDE = -SIDE
+FRAME = np.stack([SIDE, -OUTWARD, np.cross(SIDE, -OUTWARD)]).astype(np.float32)   # bortover, innover og opp
+BACK = DEEP - 0.0125   # så langt bak flaten er midten av øyeeplet
+
+
+def at_eye(p, m, back):
+    """Punktene målt fra øyet: x er utover mot siden, y er innover i hodet, z er opp."""
+    q = p * vec(m, 1, 1) - vec(EYE[0], SURFACE, EYE[1])
+    return q @ FRAME.T - vec(0, back, 0)
+
+
+def eyeball(p, m, grow=1.0):
+    return ball(at_eye(p, m, BACK), (0, 0, 0), (WIDE * grow, DEEP * grow, TALL * grow))
+
+
+# Kinnskjegget: tre myke totter på hver side, så ansiktet er rammet inn av pels.
+CHEEKS = [((0.128, -0.022, 1.128), (0.158, -0.018, 1.092), (0.174, -0.012, 1.060)), ((0.118, -0.030, 1.096), (0.140, -0.026, 1.060), (0.146, -0.022, 1.030)),
+          ((0.090, -0.034, 1.066), (0.102, -0.032, 1.036), (0.098, -0.030, 1.012))]
+
+
+def gape(p):
+    """Den åpne munnen: større enn 0 inne i den. Overkanten er smilet."""
+    if not WAY['open']:
+        return np.full(len(p), -1, np.float32)
+    x, wide = np.abs(p[:, 0]), WAY['mouth'][2]
+    return np.where((x < wide * 1.02) & (p[:, 1] < -0.070), np.minimum(lip(p) - p[:, 2], p[:, 2] - lip(p) + WAY['open'] * (1 - (x / wide) ** 2)), -1)
+
+
+def head_fringe():
+    """Frynsene langs kjeven og på kanten av venstre øre. Høyre side er speilvendt."""
+    k = WAY['fringe']
+    out = [(a, tuple(np.array(a) * 0.5 + np.array(c) * 0.5 + (0.006, 0, 0.007)), tuple(np.array(a) + (np.array(c) - a) * (0.55 + 0.45 * k)), 0.021)
+           for a, c in (((0.116, -0.022, 1.128), (0.174, -0.012, 1.096)), ((0.114, -0.026, 1.102), (0.166, -0.018, 1.058)), ((0.100, -0.030, 1.074), (0.138, -0.024, 1.022)), ((0.074, -0.034, 1.056), (0.094, -0.030, 1.004)))]
+    x, z, wide, tall = WAY['ear']
+    for w, big in ((0.50, 1.0), (0.95, 1.35)):
+        at = lambda grow, turn: (x + wide * grow * cos(w + turn), 0.024, z + tall * grow * sin(w + turn))
+        out.append((at(0.78, 0.10), at(1.02, 0.04), at(1.02 + 0.24 * k * big, -0.10), 0.017))
+    return out
+
+
+HEAD_FRINGE = head_fringe() if WAY['fringe'] else []
 
 
 def head_shape(p):
     d = smooth_head(p)
     for m in (-1, 1):
         d = join(d, ear(p, m), 0.016)
-    for line, thick in CURLS:
-        d = join(d, tube(p, line, thick), 0.014)
-    d = join(d, button(p), 0.005)
-    d = d + 0.0035 * smooth(0.0042, 0.0008, smile(p))
-    return d + 0.006 * (noise(p, (40, 40, 22), 2) - 0.5) * (1 - face(p))
+        side = p * vec(m, 1, 1)
+        if HEAD_FRINGE:
+            d = join(d, spikes(side, HEAD_FRINGE), 0.008)
+        for line in CHEEKS if WAY['whiskers'] else []:
+            d = join(d, tube(side, line, (0.030, 0.020 * WAY['whiskers'], 0.004)), 0.020)
+        d = join(d, ball(at_eye(p, m, WAY['lid'][1] - 0.004), (0, 0, 0.003), WAY['lid']), 0.018)  # øyelokkene
+    for line, thick in CURLS + MANE:
+        d = join(d, tube(p, line, thick), 0.006 if CLEAN else 0.014)
+    d = join(d, button(p), 0.006)
+    for m in (-1, 1):
+        d = f.cut(d, ball(p, (m * 0.0052, NOSE[1] - 0.0065, NOSE[2] - 0.001), (0.0026, 0.0035, 0.0020)), 0.002)
+    d = d + 0.0052 * smooth(0.0050, 0.0008, smile(p)) + 0.007 * smooth(-0.001, 0.006, gape(p))
+    return d + ROUGH * 0.006 * (noise(p, (26, 26, 16), 2) - 0.5) * (1 - face(p))
 
 
 def oval(p, m, grow=1.0):
@@ -283,17 +508,18 @@ def oval(p, m, grow=1.0):
 def face(p):
     """Det lyse ansiktet: en bue over hvert øye med en spiss mellom, og hele kinnene og haken."""
     x = np.abs(p[:, 0])
-    eye = np.hypot((x - 0.060) / 0.068, (p[:, 2] - 1.142) / 0.078)
-    low = np.hypot(x / 0.126, (p[:, 2] - 1.088) / 0.066)
-    return smooth(1.03, 0.97, np.minimum(eye, low) + 0.03 * (noise(p, 60, 2) - 0.5)) * (p[:, 1] < -0.02)
+    ax, az, aw, at, lw, lz, lt = WAY['face']
+    eye = np.hypot((x - ax) / aw, (p[:, 2] - az) / at)
+    low = np.hypot(x / lw, (p[:, 2] - lz) / lt)
+    return smooth(1.03 if CLEAN else 1.07, 0.99 if CLEAN else 0.95, np.minimum(eye, low) + ROUGH * 0.10 * (noise(p, (90, 90, 40), 2) - 0.5)) * (p[:, 1] < -0.02)
 
 
 def soft(p):
     """Lys, varm og ren hud i ansiktet, ørene og hendene."""
-    return f.mix(vec(0.93, 0.78, 0.66), vec(0.98, 0.86, 0.75), noise(p, 16, 2))
+    return f.mix(vec(*WAY['skin'][0]), vec(*WAY['skin'][1]), noise(p, 16, 2))
 
 
-def hide(p, tint=(0.93, 0.77, 0.66)):
+def hide(p, tint=WAY['hands']):
     """Huden på hender og føtter: samme farge som ansiktet, litt varmere i foldene."""
     c = f.mix(vec(*tint) * 0.90, vec(*tint) * 1.10, noise(p, 26, 2))
     c = f.mix(c, vec(*tint) * 0.86, 0.15 * smooth(0.58, 0.72, noise(p, (55, 55, 200), 2)))
@@ -301,52 +527,83 @@ def hide(p, tint=(0.93, 0.77, 0.66)):
 
 
 def fur(p, dark, light, way=(60, 60, 11)):
-    hair = noise(p, way, 3)
-    fine = noise(p + 5, (190, 190, 24), 2)
-    return f.mix(vec(*dark), vec(*light), smooth(0.25, 0.75, 0.6 * hair + 0.4 * fine))
+    """Ren pels med myke, store overganger. Selve hårene er ekte strå, så bildet trenger ingen flekker."""
+    soft_ = noise(p, 7, 2)
+    fine = noise(p + 5, (150, 150, 30), 2)
+    return f.mix(vec(*dark), vec(*light), np.clip(0.55 + (0.3 + 0.6 * ROUGH) * (soft_ - 0.5) + ROUGH * 0.35 * (fine - 0.5), 0, 1))
 
 
 def panel(p):
     """Den grå magen fra tegningen, med myke hjørner."""
-    d = np.hypot(p[:, 0] / 0.120, (p[:, 2] - 0.735) / 0.190)
-    return smooth(1.03, 0.97, d + 0.05 * (noise(p, 60, 2) - 0.5)) * (p[:, 1] < -0.03)
+    d = np.hypot(p[:, 0] / 0.128, (p[:, 2] - 0.715) / 0.200)
+    if CLEAN:   # frynsete kant, som tagger i pelsen
+        w = np.arctan2(p[:, 0] / 0.128, (p[:, 2] - 0.715) / 0.200)
+        zig = np.abs((w * 19 / (2 * pi) + 0.35 * np.sin(w * 3 + 1) + 0.5) % 1 - 0.5)
+        return smooth(1.02, 0.97, d + 0.24 * zig * smooth(0.45, 0.85, np.cos(w)) * (0.7 + 0.5 * np.sin(w * 7 + 1))) * (p[:, 1] < -0.03)
+    return smooth(1.10, 0.90, d + 0.14 * (noise(p, (70, 70, 30), 2) - 0.5)) * (p[:, 1] < -0.03)
 
 
-BLUE = ((0.10, 0.33, 0.68), (0.27, 0.58, 0.95))
-GREY = ((0.70, 0.71, 0.73), (0.88, 0.88, 0.87))
+BLUE, SKY, GREY = WAY['fur'], WAY['tip'], WAY['pale']   # pelsen, det lysere dunet ytterst, og magen
+
+
+def marks(c, p):
+    """Små, lyse flekker spredt i pelsen, som stjerner."""
+    if not WAY['marks']:
+        return c
+    size = 0.052
+    home = np.floor(p / size)
+    near = np.full(len(p), 9, np.float32)
+    for step in np.ndindex(3, 3, 3):   # ett punkt i hver rute, på et tilfeldig sted
+        cell = home + np.array(step) - 1
+        luck = np.abs(np.sin(cell @ np.array([[127.1, 269.5, 113.5], [311.7, 183.3, 271.9], [74.7, 246.1, 124.6]])) * 43758.5453) % 1
+        near = np.minimum(near, np.linalg.norm(p - (cell + luck) * size, axis=1) / (0.007 + 0.006 * luck[:, 0]))
+    return f.mix(c, fur(p, *SKY), 0.95 * WAY['marks'] * smooth(1.1, 0.8, near))
 
 
 def body_colour(p, n, open_):
-    c = fur(p, *BLUE)
-    c = f.mix(c, fur(p, *GREY), panel(p) * (trunk(p) < 0.02))
+    c = marks(fur(p, *BLUE), p)
+    c = f.mix(c, fur(p, *SKY), 0.75 * smooth(2.7, 3.7, f.along(p, TAIL)) * (tail(p) < 0.02))
+    c = f.mix(c, fur(p, *GREY), panel(p) * (trunk(p) < 0.03))
     c = f.mix(c, hide(p), skin(p))
     return c * (open_ ** 0.6 * (0.86 + 0.14 * n[:, 2]))[:, None]
 
 
 def head_colour(p, n, open_):
-    c = fur(p, *BLUE)
+    c = marks(fur(p, *BLUE), p)
+    x = np.abs(p[:, 0])
+    c = f.mix(c, fur(p, *SKY), 0.8 * smooth(0.115, 0.150, x) * smooth(1.110, 1.050, p[:, 2]))   # kinnskjegget
+    c = f.mix(c, fur(p, *SKY), 0.7 * smooth(1.312, 1.350, p[:, 2]))                               # tuppen av hårtusten
+    if WAY['tuft'] == 'oeredusk':
+        c = f.mix(c, fur(p, *SKY), smooth(0.232, 0.262, x) * smooth(1.150, 1.190, p[:, 2]))
+    if MANE:   # manken er mørkest innerst og lysest ytterst
+        c = f.mix(c, fur(p, *SKY), smooth(0.165, 0.235, np.hypot(p[:, 0], p[:, 2] - 1.135)))
     c = f.mix(c, soft(p), face(p))
     front = p[:, 1] < -0.03
     for m in (-1, 1):
-        cheek = np.hypot((p[:, 0] - m * 0.098) / 0.030, (p[:, 2] - 1.080) / 0.019)
-        c = f.mix(c, vec(1.00, 0.52, 0.50), 0.62 * smooth(1.15, 0.25, cheek) * front)
-        inner = np.hypot((p[:, 0] - m * 0.190) / 0.045, (p[:, 2] - 1.139) / 0.049)
-        c = f.mix(c, vec(0.98, 0.70, 0.64), smooth(1.05, 0.90, inner) * (p[:, 1] < 0.020) * smooth(0.004, 0.010, smooth_head(p)))
-        # Vippene: en mørk bue over øyet som er tykkest ytterst.
-        x, z = m * (p[:, 0] - m * EYE[0]) / WIDE, (p[:, 2] - EYE[1]) / TALL
-        turn = np.arctan2(z, x)
-        thick = 0.12 * smooth(2.8, 1.0, turn) * smooth(0.0, 0.55, turn) - 0.02
-        c = f.mix(c, vec(0.13, 0.08, 0.10), smooth(thick + 0.035, thick, oval(p, m) - 1.0) * front)
-        # Små bryn, litt løftet innerst.
-        bx = m * p[:, 0] - 0.060
-        brow = np.hypot(np.maximum(np.abs(bx) - 0.013, 0), p[:, 2] - (1.2035 - 0.14 * bx - 8 * bx ** 2))
-        c = f.mix(c, vec(0.14, 0.30, 0.58), 0.9 * smooth(0.0044, 0.0026, brow) * front)
-    c = f.mix(c, vec(0.42, 0.17, 0.17), 0.95 * smooth(0.0046, 0.0022, smile(p)))
-    c = f.mix(c, vec(0.78, 0.45, 0.40), smooth(0.0035, 0.0005, button(p)))
-    for m in (-1, 1):
-        hole = np.hypot((p[:, 0] - m * 0.0050) / 0.0024, (p[:, 2] - NOSE[2] + 0.0015) / 0.0019)
-        c = f.mix(c, vec(0.50, 0.24, 0.22), smooth(1.2, 0.7, hole) * front)
-    return c * (open_ ** 0.30 * (0.94 + 0.06 * n[:, 2]))[:, None]
+        cheek = np.hypot((p[:, 0] - m * 0.092) / 0.036, (p[:, 2] - 1.078) / 0.024)
+        c = f.mix(c, vec(1.00, 0.55, 0.50), WAY['blush'] * smooth(1.2, 0.0, cheek) * front)
+        c = f.mix(c, vec(*WAY['inner']), smooth(1.10, 0.80, in_ear(p, m)) * (p[:, 1] < 0.020) * smooth(0.020, 0.034, smooth_head(p)))
+        # Huden er litt varmere rundt øyet, og mørk helt inntil det, mest oppe der vippene er.
+        rim = eyeball(p, m, 1.0)
+        above = smooth(-0.6, 0.7, (p[:, 2] - EYE[1]) / TALL)
+        c = f.mix(c, vec(0.86, 0.60, 0.50), (0.12 if CLEAN else 0.40) * smooth(0.016, 0.003, rim) * front)
+        c = f.mix(c, vec(0.20, 0.10, 0.09), WAY['rim'] ** 0.2 * smooth(0.0012 + 0.0022 * above, 0.0004 + 0.0014 * above, rim / max(WAY['rim'], 0.01)) * front)
+        bx = m * p[:, 0] - EYE[0]
+        long, thick, lift, slope = WAY['brows']
+        brow = np.hypot(np.maximum(np.abs(bx) - long, 0), p[:, 2] - (EYE[1] + TALL + lift - slope * bx - 12 * bx ** 2))
+        c = f.mix(c, vec(*(WAY['brow_colour'] or BLUE[0])), WAY['brow'] * smooth(thick, thick * (0.7 if CLEAN else 0.26), brow) * front)
+    muzzle = np.hypot(p[:, 0] / 0.052, (p[:, 2] - 1.086) / 0.034)
+    c = f.mix(c, vec(1.00, 0.92, 0.83), 0.6 * smooth(1.2, 0.6, muzzle) * front)
+    c = f.mix(c, vec(0.34, 0.13, 0.13), 0.95 * smooth(0.0034, 0.0020, smile(p))) if CLEAN else f.mix(c, vec(0.45, 0.20, 0.19), 0.9 * smooth(0.0040, 0.0012, smile(p)))
+    if WAY['lip']:   # streken fra nesen ned til munnen
+        c = f.mix(c, vec(0.34, 0.13, 0.13), 0.7 * smooth(0.0016, 0.0008, np.abs(p[:, 0])) * (p[:, 2] < NOSE[2]) * (p[:, 2] > lip(p)) * (p[:, 1] < -0.08))
+    if WAY['open']:
+        mouth = f.mix(vec(0.34, 0.09, 0.10), vec(0.94, 0.48, 0.48), smooth(WAY['mouth'][0] - 0.46 * WAY['open'], WAY['mouth'][0] - 0.62 * WAY['open'], p[:, 2] + 6 * p[:, 0] ** 2))
+        c = f.mix(c, mouth, smooth(-0.0022, -0.0006, gape(p)))
+    c = f.mix(c, vec(*WAY['button']), smooth(0.0035, 0.0005, button(p)))
+    if WAY['holes']:
+        c = f.mix(c, vec(0.34, 0.13, 0.13), smooth(1.15, 0.85, np.hypot((np.abs(p[:, 0]) - 0.0068) / 0.0034, (p[:, 2] - NOSE[2] + 0.001) / 0.0046)) * (p[:, 1] < -0.08))
+    return c * (open_ ** 0.32 * (0.94 + 0.06 * n[:, 2]))[:, None]
 
 
 def body_weights(p):
@@ -410,27 +667,40 @@ def hair(body, shape, count, keep, longest):
     root, spot = root[ok], spot[ok]
     n = f.normals_of(shape, root)
     down = vec(0, 0, -1) - n * (n @ vec(0, 0, -1))[:, None]
-    lean = n * 0.30 + down * 1.0 + 0.22 * rng.normal(size=n.shape)
+    lean = n * 0.62 + down * 0.85 + 0.20 * rng.normal(size=n.shape)
     lean /= np.linalg.norm(lean, axis=1, keepdims=True)
     side = np.cross(lean, n)
     side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-6)
     size = longest * rng.uniform(0.5, 1, (len(root), 1))
     root = root - n * 0.003
-    points = np.stack([root - side * 0.0024, root + side * 0.0024, root + lean * size], 1).reshape(-1, 3).astype(np.float32)
+    points = np.stack([root - side * 0.0030, root + side * 0.0030, root + lean * size], 1).reshape(-1, 3).astype(np.float32)
     faces = np.arange(len(points)).reshape(-1, 3)
     return points, faces, np.repeat(spot, 3, 0), np.repeat(root, 3, 0).astype(np.float32), np.repeat(n, 3, 0)
 
 
-def furry(name, shape, colour, low, high, step, triangles, size, hairs, keep, longest=0.030):
+def furry(name, shape, colour, low, high, step, triangles, size, hairs, keep, longest=0.030, coat=lambda p: np.ones(len(p))):
     points, faces = f.surface(shape, low, high, step)
     body = f.make_mesh(name, points, faces, triangles)
     image = f.picture(f'Pels {name}', f.paint(body, size, shape, colour))
     look = f.material(f'Pels {name}', image=image, rough=0.9)
     body.data.materials.append(look)
+    # Hvor lang pelsen er i hvert punkt. 0 er bar hud. Spillet bruker det til å legge pels utenpå.
+    if WAY['coat']:
+        grows = (WAY['coat'] * coat(f.points_of(body.data))).astype(np.float32)
+        body.data.attributes.new('_PELS', 'FLOAT', 'POINT').data.foreach_set('value', grows)
+    if CLEAN:
+        # Spillet tegner en mørk strek rundt, men ikke rundt nesen, for den er for liten.
+        own = f.points_of(body.data)
+        line = smooth(0.006, 0.016, button(own)) if name == 'Hodet' else np.ones(len(own), np.float32)
+        body.data.attributes.new('_STREK', 'FLOAT', 'POINT').data.foreach_set('value', line.astype(np.float32))
+        return body, None, None   # ingen løse hårstrå
     points, faces, spots, roots, normals = hair(body, shape, hairs, keep, longest)
     mesh = bpy.data.meshes.new('Hår')
     mesh.from_pydata(points.tolist(), [], faces.tolist())
     mesh.uv_layers.new(name=body.data.uv_layers.active.name).data.foreach_set('uv', spots.ravel())
+    shade = np.ones((len(points), 4), np.float32)
+    shade[:, :3] = np.tile((0.80, 0.80, 1.0), len(points) // 3)[:, None]   # mørkere innerst, så pelsen ser tykk ut
+    mesh.color_attributes.new('Farge', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', shade.ravel())
     mesh.shade_smooth()
     mesh.normals_split_custom_set_from_vertices(normals.tolist())  # stråene får samme lys som pelsen under
     thin = f.material(f'Hår {name}', image=image, rough=0.9, two_sided=True)
@@ -441,38 +711,31 @@ def furry(name, shape, colour, low, high, step, triangles, size, hairs, keep, lo
 
 
 def eye_picture(size=256):
-    """Øyet malt som i en tegneserie: stor pupill, iris som lyser nederst, og store lysglimt."""
+    """Bare iris og pupill. Glansen, skyggen under lokket og blunkingen lages i spillet, så de følger lyset og deg."""
     x, y = np.meshgrid((np.arange(size) + 0.5) / size * 2 - 1, (np.arange(size) + 0.5) / size * 2 - 1)
-    edge = np.hypot(x, y)
-    out = np.ones((size, size, 3), np.float32) * vec(0.99, 0.98, 0.97)
+    edge = np.hypot(x, y) / WAY['ring']
+    turn = np.arctan2(y, x)
+    out = np.ones((size, size, 3), np.float32) * vec(*WAY['white'])
 
     def lay(colour, much):
         nonlocal out
         out = out + (np.asarray(colour, np.float32) - out) * np.clip(much, 0, 1)[..., None]
 
-    def disc(cx, cy, rx, ry, soft_=0.05):
-        return smooth(1 + soft_, 1 - soft_, np.hypot((x - cx) / rx, (y - cy) / ry))
-
-    lay((0.70, 0.72, 0.80), 0.75 * smooth(0.45, 0.95, y))                 # skygge under lokket
-    iris = disc(0, -0.02, 0.90, 0.94, 0.03)
-    lay((0.17, 0.07, 0.04), iris)
-    inside = disc(0, -0.02, 0.84, 0.88, 0.04)
-    low = smooth(0.35, -0.85, y)[..., None]
-    lay(vec(0.30, 0.13, 0.06) * (1 - low) + vec(0.98, 0.62, 0.22) * low, inside)
-    lay((0.06, 0.03, 0.035), disc(0, 0.06, 0.49, 0.56, 0.06))             # pupillen
-    lay((1.00, 0.80, 0.42), 0.75 * disc(0, -0.60, 0.42, 0.17, 0.35))       # skinnet nederst
-    lay((0.10, 0.05, 0.05), 0.55 * smooth(0.30, 0.85, y) * inside)
-    lay((1, 1, 1), disc(-0.27, 0.36, 0.25, 0.29, 0.05))
-    lay((1, 1, 1), disc(0.32, -0.30, 0.13, 0.15, 0.08))
-    lay((1, 1, 1), 0.9 * disc(0.34, 0.16, 0.06, 0.07, 0.12))
-    lay(vec(0.13, 0.08, 0.10) + vec(0.36, 0.20, 0.12) * smooth(0.15, -0.35, y)[..., None], smooth(0.945, 0.975, edge + 0.07 * smooth(-0.1, 0.8, y)))
+    lay(vec(*WAY['iris'][0]) * 0.55, smooth(0.86, 0.80, edge))
+    threads = 0.5 + 0.25 * np.sin(turn * 37 + 3 * np.sin(turn * 5)) + 0.25 * np.sin(turn * 61 + 2)
+    low = smooth(0.55, -0.80, y)[..., None]
+    iris = (vec(*WAY['iris'][0]) * (1 - low) + vec(*WAY['iris'][1]) * low) * (0.80 + 0.30 * threads * smooth(0.45, 0.7, edge))[..., None]
+    lay(iris, smooth(0.79, 0.66, edge))
+    lay((0.030, 0.016, 0.018), smooth(WAY['pupil'], WAY['pupil'] - 0.09, edge))
+    if WAY['sparkle']:   # tegnet lys nederst i irisen
+        lay((0.80, 1.0, 1.0), 0.8 * smooth(1.2, 0.5, np.hypot(x / 0.42, (y + 0.56) / 0.15)))
     return out
 
 
 def eyes():
     """Øynene følger formen på ansiktet og hvelver seg bare litt ut, så de ikke stikker fram som kuler."""
     points, faces, spots = [], [], []
-    rings, around = 9, 32
+    rings, around = 12, 36
     for m in (-1, 1):
         first = len(points)
         for i in range(rings + 1):
@@ -480,7 +743,8 @@ def eyes():
             for k in range(1 if i == 0 else around):
                 w = k / around * 2 * pi
                 u, v = t * cos(w), t * sin(w)
-                points.append((m * EYE[0] + u * WIDE, 0.0040 - 0.0105 * (1 - t * t) ** 0.5, EYE[1] + v * TALL))
+                way = np.array((m * u * WIDE, BACK - DEEP * max(0.0, 1 - (0.995 * t) ** 2) ** 0.5, v * TALL)) @ FRAME
+                points.append((m * (EYE[0] + way[0]), SURFACE + way[1], EYE[1] + way[2]))
                 spots.append((0.5 + 0.5 * u, 0.5 + 0.5 * v))
         for k in range(around):
             faces.append((first, first + 1 + k, first + 1 + (k + 1) % around))
@@ -489,11 +753,6 @@ def eyes():
                 a, b = first + 1 + i * around + k, first + 1 + i * around + (k + 1) % around
                 faces += [(a, a + around, b), (b, a + around, b + around)]
     points = np.array(points, np.float32)
-    lift = points[:, 1].copy()
-    points[:, 1] = -0.30
-    for _ in range(60):   # går innover til den treffer ansiktet
-        points[:, 1] += 0.8 * smooth_head(points)
-    points[:, 1] += lift
     return points, np.array(faces), np.array(spots)
 
 
@@ -515,6 +774,8 @@ def skeleton():
     bone('Bryst', (0, 0, 0.80), (0, 0, 0.98), 'Rygg')
     bone('Nakke', (0, 0, 0.98), (0, 0, 1.03), 'Bryst')
     bone('Hode', (0, 0, 1.03), (0, 0, 1.30), 'Nakke')
+    for side, m in (('L', 1), ('R', -1)):
+        bone(f'Øre.{side}', (m * 0.150 * HEAD, 0.02, EYES + 0.01), (m * 0.250 * HEAD, 0.02, EYES + 0.02), 'Hode')
     bone('Øyne', (0, -0.12, EYES), (0, -0.2, EYES), 'Hode')
     for i, (a, b) in enumerate(zip(TAIL, TAIL[1:])):
         bone(f'Hale{i + 1}', a, b, f'Hale{i}' if i else 'Hofte')
@@ -598,22 +859,27 @@ def main():
     rig = skeleton()
     rig.show_in_front = False
 
-    body, strands, roots = furry('Kropp', body_shape, body_colour, (-0.46, -0.22, -0.02), (0.46, 0.46, 1.06), 0.0065, 8000, 1024, 3200,
-                                 lambda p: (panel(p) < 0.5) & (p[:, 2] > 0.09) & ~((np.abs(p[:, 0]) < 0.25) & (p[:, 1] < 0.12) & (p[:, 2] < 0.555)) & (skin(p) < 0.4) & ~((np.abs(p[:, 0]) > 0.29) & (p[:, 2] < 0.44)), 0.018)
+    body, strands, roots = furry('Kropp', body_shape, body_colour, (-0.46, -0.22, -0.02), (0.46, 0.46, 1.06), 0.0065, 7600, 1024, 7000,
+                                 lambda p: (panel(p) < 0.5) & (p[:, 2] > 0.09) & ~((np.abs(p[:, 0]) < 0.25) & (p[:, 1] < 0.12) & (p[:, 2] < 0.555)) & (skin(p) < 0.4) & ~((np.abs(p[:, 0]) > 0.29) & (p[:, 2] < 0.44)), 0.024, lambda p: (1 - skin(p)) * (1 + 0.5 * smooth(2.6, 3.6, f.along(p, TAIL)) * (tail(p) < 0.02)))
     f.bind(body, rig, body_weights(f.points_of(body.data)))
-    f.bind(strands, rig, body_weights(roots))
+    if strands:
+        f.bind(strands, rig, body_weights(roots))
 
-    legs, strands, roots = furry('Bein', legs_shape, legs_colour, (-0.27, -0.26, 0.42), (0.27, 0.10, 0.68), 0.005, 3200, 512, 1100, lambda p: (sole(p) < 0.05) & (np.where(p[:, 0] > 0, f.along(p, LEGS['L']), f.along(p, LEGS['R'])) < 0.8) & (p[:, 2] > 0.535), 0.018)
+    legs, strands, roots = furry('Bein', legs_shape, legs_colour, (-0.27, -0.26, 0.42), (0.27, 0.10, 0.68), 0.005, 3200, 512, 1100, lambda p: (sole(p) < 0.05) & (np.where(p[:, 0] > 0, f.along(p, LEGS['L']), f.along(p, LEGS['R'])) < 0.8) & (p[:, 2] > 0.535), 0.018, lambda p: 1 - sole(p))
     f.bind(legs, rig, legs_weights(f.points_of(legs.data)))
-    f.bind(strands, rig, legs_weights(roots))
-    stubs, strands, roots = furry('Stubber', stubs_shape, stubs_colour, (-0.33, -0.34, 0.42), (0.33, 0.12, 0.66), 0.0042, 4200, 1024, 700, lambda p: thigh(p)[0] < WRAPPED + 0.01)
-    for part, p in ((stubs, f.points_of(stubs.data)), (strands, roots)):
-        f.bind(part, rig, {'Lår.L': (p[:, 0] > 0) * 1.0, 'Lår.R': (p[:, 0] <= 0) * 1.0})
+    if strands:
+        f.bind(strands, rig, legs_weights(roots))
+    if not os.environ.get('UTKAST'):   # et utkast går fortere å bygge
+        stubs, strands, roots = furry('Stubber', stubs_shape, stubs_colour, (-0.33, -0.34, 0.42), (0.33, 0.12, 0.66), 0.0042, 4200, 1024, 700, lambda p: thigh(p)[0] < WRAPPED + 0.01)
+        for part, p in ((stubs, f.points_of(stubs.data)), (strands, roots)):
+            if not part:
+                continue
+            f.bind(part, rig, {'Lår.L': (p[:, 0] > 0) * 1.0, 'Lår.R': (p[:, 0] <= 0) * 1.0})
 
     def outside_face(p):
-        return (face(p) < 0.3) & (np.hypot((np.abs(p[:, 0]) - 0.190) / 0.052, (p[:, 2] - 1.139) / 0.056) > 1)
+        return (face(p) < 0.3) & (in_ear(p * vec(1, 0, 1), 1) > 1.1) & (in_ear(p, -1) > 1.1)
 
-    head, strands, roots = furry('Hodet', head_shape, head_colour, (-0.27, -0.20, 0.99), (0.27, 0.19, 1.40), 0.005, 5600, 1024, 120, outside_face, 0.010)
+    head, strands, roots = furry('Hodet', head_shape, head_colour, (-0.30, -0.22, 0.90), (0.30, 0.19, 1.46), 0.0042, 9000, 1024, 2600, outside_face, 0.017, lambda p: smooth(0.45, 0.0, face(p)) * smooth(0.0, 0.004, np.minimum(eyeball(p, 1), eyeball(p, -1))) * np.minimum(*(np.maximum(smooth(0.9, 1.35, in_ear(p, m)), p[:, 1] > 0.02) for m in (-1, 1))))
     points, faces, spots = eyes()
     mesh = bpy.data.meshes.new('Hodet øyne')
     mesh.from_pydata(points.tolist(), [], faces.tolist())
@@ -623,19 +889,28 @@ def main():
     look = bpy.data.objects.new('Hodet øyne', mesh)
     bpy.context.scene.collection.objects.link(look)
     mesh.materials.append(f.material('Øye', image=f.picture('Øye', eye_picture()), rough=0.5, two_sided=True))
+    head_points = f.points_of(head.data).copy()
     # Hodet gjøres større til slutt, og øynene havner i øyehøyden spillet bruker.
-    for part in (head, strands, look):
-        points = f.points_of(part.data)
+    for part in filter(None, (head, strands, look)):
+        own = f.points_of(part.data)
         middle = vec(0, 0.010, EYE[1])
-        part.data.vertices.foreach_set('co', ((points - middle) * HEAD + vec(0, 0.010, EYES)).astype(np.float32).ravel())
+        part.data.vertices.foreach_set('co', ((own - middle) * HEAD + vec(0, 0.010, EYES)).astype(np.float32).ravel())
         part.data.update()
-    for part in (head, strands, look):
-        f.bind(part, rig, {'Hode': np.ones(len(part.data.vertices))})
+    # Ørene har hver sin knokkel, så de kan rykke til.
+    for part, p in ((head, head_points), (strands, roots), (look, points)):
+        if not part:
+            continue
+        ears = smooth(0.140, 0.165, np.abs(p[:, 0])) * smooth(1.075, 1.095, p[:, 2])
+        f.bind(part, rig, {'Hode': 1 - ears, 'Øre.L': ears * (p[:, 0] > 0), 'Øre.R': ears * (p[:, 0] < 0)})
 
     # Setter figuren ned på gulvet.
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.transform.translate(value=(0, 0, -SEAT))
-    bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
+    # Øynene skal alltid være like høyt over gulvet, også når hodet sitter lavere.
+    bpy.context.scene.tool_settings.transform_pivot_point = 'CURSOR'
+    size = (1.19 - SEAT) / (EYES - SEAT)
+    bpy.ops.transform.resize(value=(size,) * 3, center_override=(0, 0, 0))
+    bpy.ops.object.transform_apply(location=True, rotation=False, scale=True)
 
     s.action(rig, 'Stå', with_tail(rest(72), 72, 9))
     s.action(rig, 'Gå', with_tail(drag(26, 0.5), 26, 10))

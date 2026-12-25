@@ -12,8 +12,8 @@ const { simplifyPrimitive, prune, weld } = await from('@gltf-transform/functions
 const { EXTTextureWebP } = await from('@gltf-transform/extensions');
 const { MeshoptSimplifier } = await from('meshoptimizer');
 
-// Hvor stor del av trekantene hver del beholder. Hårstråene er løse blader og kan ikke forenkles, så bare de på hodet er med.
-const KEEP = { Kropp: 0.27, Hodet: 0.42, 'Hodet øyne': 0.3, Stubber: 0.13, 'Hodet hår': 1 };
+// Hvor stor del av trekantene hver del beholder. Hårstrå er løse blader og kan ikke forenkles. Kroppen må være fin i albuene, ellers stikker den mørke streken gjennom.
+const KEEP = { Kropp: 0.52, Hodet: 0.42, 'Hodet øyne': 0.3, Stubber: 0.13, 'Hodet hår': 1 };
 
 const [source, target] = process.argv.slice(2);
 const io = new NodeIO().registerExtensions([EXTTextureWebP]);
@@ -26,6 +26,7 @@ for (const node of doc.getRoot().listNodes()) {
   const ratio = KEEP[node.getName().normalize('NFC')];
   if (!ratio) { node.dispose(); mesh.dispose(); continue; }
   for (const p of mesh.listPrimitives()) {
+    for (const name of p.listSemantics()) if (name === '_PELS') p.setAttribute(name, null); // lengden på pelsen, for den har de ikke
     if (ratio < 1) simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio, error: 0.03 });
     console.log(node.getName(), p.getIndices().getCount() / 3);
   }
