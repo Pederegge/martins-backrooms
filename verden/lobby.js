@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
+import { BanHammer } from './hammer.js';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
@@ -520,7 +521,7 @@ export class Lobby {
     g.add(this.chair);
   }
 
-  // Innerst i gangen henger bann-hammeren, med en lapp i en snor.
+  // Innerst i gangen henger bann-hammeren, med en lapp i en snor. Den kan tas med (hammer.js).
   makeHammer() {
     const g = this.wall(this.hidden, 0, HALLWAY, 0);
     const kit = new Kit();
@@ -529,14 +530,21 @@ export class Lobby {
     const wood = look.prop('#6a4426', { light: [0.6, 0.4, 0.34], shine: 0.3 });
     kit.box(this.redDark, [1.3, 1.75, 0.06], [0, 1.2, 0.03]);
     for (const s of [-1, 1]) kit.box(this.redMetal, [0.05, 0.05, 0.3], [s * 0.1, 1.47, 0.18]);
-    kit.box(steel, [0.62, 0.28, 0.28], [0, 1.65, 0.24]);
-    for (const s of [-1, 1]) kit.box(red, [0.09, 0.32, 0.32], [s * 0.3, 1.65, 0.24]);
-    kit.add(wood, new THREE.CylinderGeometry(0.036, 0.044, 0.8, 10), [0, 1.13, 0.24]);
-    kit.add(red, new THREE.CylinderGeometry(0.052, 0.052, 0.26, 10), [0, 0.86, 0.24]);
-    const cord = new THREE.CatmullRomCurve3([[0, 0.74, 0.24], [0.07, 0.68, 0.25], [-0.03, 0.6, 0.25], [0.08, 0.52, 0.25]].map((p) => new THREE.Vector3(...p)));
-    kit.add(wood, new THREE.TubeGeometry(cord, 16, 0.007, 5), [0, 0, 0]);
     g.add(...kit.meshes());
-    this.board(g, [0.36, 0.18], [256, 128], [0.08, 0.44, 0.26], (pen) => {
+    // Selve hammeren er for seg, med neven i origo, så den kan tas ned.
+    const home = new THREE.Group();
+    home.position.set(0, 0.86, 0.24);
+    g.add(home);
+    const model = new THREE.Group();
+    const loose = new Kit();
+    loose.box(steel, [0.62, 0.28, 0.28], [0, 0.79, 0]);
+    for (const s of [-1, 1]) loose.box(red, [0.09, 0.32, 0.32], [s * 0.3, 0.79, 0]);
+    loose.add(wood, new THREE.CylinderGeometry(0.036, 0.044, 0.8, 10), [0, 0.27, 0]);
+    loose.add(red, new THREE.CylinderGeometry(0.052, 0.052, 0.26, 10), [0, 0, 0]);
+    const cord = new THREE.CatmullRomCurve3([[0, -0.12, 0], [0.07, -0.18, 0.01], [-0.03, -0.26, 0.01], [0.08, -0.34, 0.01]].map((p) => new THREE.Vector3(...p)));
+    loose.add(wood, new THREE.TubeGeometry(cord, 16, 0.007, 5), [0, 0, 0]);
+    model.add(...loose.meshes());
+    this.board(model, [0.36, 0.18], [256, 128], [0.08, -0.42, 0.02], (pen) => {
       pen.fillStyle = '#d9cfae';
       pen.beginPath();
       pen.roundRect(2, 2, 252, 124, 22);
@@ -547,6 +555,7 @@ export class Lobby {
       pen.textBaseline = 'middle';
       pen.fillText('BAN', 128, 68);
     });
+    this.hammer = new BanHammer(this.game, this.bane, model, home);
   }
 
   // Den innerste fløyen til høyre: lista over spillerne. Foreløpig er det bare du som er her.
@@ -757,7 +766,7 @@ export class Lobby {
       for (const b of buttons.list) b.material.uniforms.uGlow.value = 0.5 + b.down;
     }
     this.computer.update(delta, Math.hypot(x - this.computerAt.x, z - this.computerAt.y) < 1.1);
-    this.tell('hammer', z < HALLWAY + 1.9 && Math.abs(x) < 1, 'The ban hammer.');
+    this.tell('hammer', !this.hammer.side && z < HALLWAY + 1.9 && Math.abs(x) < 1, 'The ban hammer.\nTake it.');
     this.tell('players', wing === 'langt høyre' && x > 3.6, 'Nobody is here.\nYou think.');
     const seat = this.chair.getWorldPosition(new THREE.Vector3());
     const want = Math.atan2(game.head.x - seat.x, game.head.z - seat.z) - this.chairTurn;
@@ -771,6 +780,7 @@ export class Lobby {
 
   dispose() {
     this.mirror.dispose();
+    this.hammer.dispose();
     this.buttons.dispose();
     this.computer.dispose();
     this.masks?.dispose();
