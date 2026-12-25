@@ -224,7 +224,7 @@ export class Operation {
       const [hip, knee, ankle, elbow, wrist] = ['Lår', 'Legg', 'Fot', 'Underarm', 'Hånd'].map((n) => at(n + side));
       return [
         [hip.clone().lerp(knee, 0.78), 0.132, -0.7, s], [knee.clone().lerp(ankle, 0.62), 0.092, -0.7, s],
-        [elbow.clone().lerp(wrist, 0.42), 0.074, -0.6, s], [elbow.clone().lerp(wrist, 0.94), 0.058, -0.6, s],
+        [elbow.clone().lerp(wrist, 0.42), 0.074, -0.6, s], [elbow.clone().lerp(wrist, 0.92), 0.068, -0.6, s], // vid nok til å dekke frynsene ved håndleddet
       ];
     });
     const parts = rows.flatMap(([p, r, floor, s]) => {
