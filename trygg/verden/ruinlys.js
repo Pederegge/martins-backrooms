@@ -1,0 +1,422 @@
+// Lyset og tåka i ruinbyen, i stormen og på øya. Alt der ute bruker det samme regnestykket, så figurer og hus hører sammen.
+// Sett DUSTY inn i en fragment shader, legg uniforms fra air til, og kall dusty(farge, normal, sted).
+import * as THREE from 'three';
+
+// Lampene på alt man tar i: varmhvitt når noe er klart, og mørkerødt når noe mangler eller er farlig.
+export const [LAMP, WARN] = ['#e8c890', '#b8402a'];
+
+const colour = (...c) => new THREE.Vector3(...c);
+
+// low er lufta nær bakken bort fra lyset, glow er lufta mot lyset, og high er himmelen rett opp.
+// sun er lyset fra himmelen der det er lysest, soft er lyset fra alle kanter, og thick er hvor tett lufta er.
+export const MOODS = {
+  by: { low: [0.2, 0.145, 0.135], glow: [0.66, 0.46, 0.38], high: [0.24, 0.17, 0.165], sun: [1.25, 0.88, 0.7], soft: [0.24, 0.195, 0.185], way: [-0.72, 0.46, -0.55], thick: 0.0165 },
+  storm: { low: [0.02, 0.028, 0.036], glow: [0.075, 0.105, 0.115], high: [0.013, 0.018, 0.026], sun: [0.3, 0.4, 0.44], soft: [0.075, 0.1, 0.12], way: [0.25, 0.42, -0.87], thick: 0.0135 },
+  oy: { low: [0.02, 0.03, 0.045], glow: [0.07, 0.095, 0.12], high: [0.01, 0.016, 0.03], sun: [0.34, 0.44, 0.56], soft: [0.09, 0.115, 0.15], way: [-0.5, 0.5, -0.7], thick: 0.0115 },
+};
+
+export const air = {
+  uTime: { value: 0 },
+  uLow: { value: colour(0, 0, 0) }, uGlowing: { value: colour(0, 0, 0) }, uHigh: { value: colour(0, 0, 0) },
+  uSunny: { value: colour(0, 0, 0) }, uSoft: { value: colour(0, 0, 0) }, uWay: { value: colour(0, 1, 0) },
+  uThick: { value: 0.01 },
+  uBolt: { value: 0 },  // lynet, fra 0 til 1
+  uDim: { value: 1 },   // slukker alt, til overganger
+  // Lyset fra øynene til titanen: hvor det kommer fra, veien det går, hvor smalt det er (cosinus), og fargen. Svart når det er av.
+  uGazeFrom: { value: colour(0, 0, 0) }, uGazeWay: { value: colour(0, -1, 0) }, uGazeTight: { value: 0.9 }, uGaze: { value: colour(0, 0, 0) },
+};
+
+const FROM = { uLow: 'low', uGlowing: 'glow', uHigh: 'high', uSunny: 'sun', uSoft: 'soft', uWay: 'way' };
+
+// part går fra 0 (a) til 1 (b), så det ene været glir over i det andre.
+export function setMood(a, b = a, part = 0) {
+  const [from, to] = [MOODS[a], MOODS[b]];
+  for (const [name, key] of Object.entries(FROM)) air[name].value.set(...from[key]).lerp(new THREE.Vector3(...to[key]), part);
+  air.uWay.value.normalize();
+  air.uThick.value = THREE.MathUtils.lerp(from.thick, to.thick, part);
+}
+setMood('by');
+
+export const DUSTY = /* glsl */`
+  uniform float uTime, uThick, uBolt, uDim; uniform vec3 uLow, uGlowing, uHigh, uSunny, uSoft, uWay, uGazeFrom, uGazeWay, uGaze; uniform float uGazeTight;
+  vec3 airAt(vec3 way) {
+    float side = max(dot(way, normalize(vec3(uWay.x, 0.12, uWay.z))), 0.0);
+    vec3 c = mix(uLow, uGlowing, pow(side, 2.5) * 0.85 + 0.15 * (0.5 + 0.5 * dot(way, uWay)));
+    return mix(c, uHigh, smoothstep(0.05, 0.75, way.y)) + uBolt * vec3(0.12, 0.15, 0.18);
+  }
+  vec3 tone(vec3 c) {
+    c *= uDim;
+    float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    return max(c / (1.0 + 0.22 * c) + (grain - 0.5) / 900.0, 0.0);
+  }
+  vec3 lightOn(vec3 n) {
+    return uSoft * (0.72 + 0.4 * n.y) + uSunny * max(dot(n, uWay), 0.0) + uBolt * vec3(0.5, 0.6, 0.7) * (0.6 + 0.4 * n.y);
+  }
+  // Lyskjeglen fra titanen på en flate. Den er lysest i midten og myk ut mot kanten.
+  vec3 gazeOn(vec3 p, vec3 n) {
+    if (uGaze.r <= 0.001) return vec3(0.0);
+    vec3 to = p - uGazeFrom; to /= max(length(to), 0.01);
+    float in_ = clamp((dot(to, uGazeWay) - uGazeTight) / (1.0 - uGazeTight), 0.0, 1.0);
+    float soft = in_ * in_ * (3.0 - 2.0 * in_);
+    return uGaze * (soft * 0.75 + pow(in_, 6.0) * 0.5 + 0.35 * smoothstep(0.0, 0.12, in_) * smoothstep(0.45, 0.12, in_)) * (0.25 + 0.75 * max(dot(n, -to), 0.0));
+  }
+  vec3 throughAir(vec3 c, vec3 p) {
+    vec3 to = p - cameraPosition; float d = length(to);
+    float thick = d * uThick * (0.72 + 0.6 * exp(-max(p.y, 0.0) * 0.09));
+    return mix(airAt(to / max(d, 0.01)), c, exp(-pow(thick, 1.35)));
+  }
+  vec3 dusty(vec3 c, vec3 n, vec3 p) { return tone(throughAir(c * lightOn(n), p)); }`;
+
+// Et materiale med farge i hvert hjørne (tint) og et bilde lagt oppå. pale demper fargene i bildet.
+export function grit(map, { pale = 0.45, bright = 1.5, side = THREE.DoubleSide, wet = 0, ...rest } = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...air, uMap: { value: map }, uPale: { value: pale }, uBright: { value: bright }, uWet: { value: wet } },
+    side,
+    vertexShader: /* glsl */`
+      attribute vec3 tint; varying vec3 vN, vP, vTint; varying vec2 vUv;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vP = w.xyz; vN = mat3(modelMatrix) * normal; vTint = tint; vUv = uv;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uMap; uniform float uPale, uBright, uWet; varying vec3 vN, vP, vTint; varying vec2 vUv;
+      ${DUSTY}
+      void main() {
+        vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
+        if (!gl_FrontFacing) n = -n;
+        vec3 c = texture2D(uMap, vUv).rgb;
+        c = mix(c, vec3(dot(c, vec3(0.35, 0.5, 0.15))), uPale) * vTint * uBright;
+        vec3 light = lightOn(n) + gazeOn(vP, n);
+        c *= light;
+        c += uWet * light * pow(max(dot(reflect(-uWay, n), v), 0.0), 18.0) * 0.6;
+        gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
+        #include <colorspace_fragment>
+      }`,
+    ...rest,
+  });
+}
+
+// Mange like ting tegnet i én omgang. place er sted og størrelse, turn er en kvaternion, og tone er hvor lys den er.
+export function gritMany(map, more = {}) {
+  const m = grit(map, more);
+  m.vertexShader = /* glsl */`
+    attribute vec3 tint; attribute vec4 place, turn; attribute float tone; varying vec3 vN, vP, vTint; varying vec2 vUv;
+    vec3 spin(vec3 p) { return p + 2.0 * cross(turn.xyz, cross(turn.xyz, p) + turn.w * p); }
+    void main() {
+      vP = spin(position * place.w) + place.xyz; vN = spin(normal); vTint = tint * tone; vUv = uv * place.w + place.xz * 0.37;
+      gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+    }`;
+  return m;
+}
+
+// Flate kort med gjennomsiktig kant: gress, armeringsjern og palmeblader. De står på rekke i bildet, og uv peker ut hvilket.
+export function cards(map, { sway = 0, pale = 0.35, bright = 1.4 } = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...air, uMap: { value: map }, uSway: { value: sway }, uPale: { value: pale }, uBright: { value: bright } },
+    side: THREE.DoubleSide, alphaToCoverage: true,
+    vertexShader: /* glsl */`
+      attribute vec3 tint; uniform float uTime, uSway; varying vec3 vP, vTint, vN; varying vec2 vUv;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vN = mat3(modelMatrix) * normal;
+        w.xz += uSway * uv.y * uv.y * vec2(sin(uTime * 1.7 + w.x * 0.8 + w.z * 0.5), cos(uTime * 1.3 + w.z * 0.7)) * 0.12;
+        vP = w.xyz; vTint = tint; vUv = uv;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uMap; uniform float uPale, uBright; varying vec3 vP, vTint, vN; varying vec2 vUv;
+      ${DUSTY}
+      void main() {
+        vec4 t = texture2D(uMap, vUv);
+        float a = (t.a - 0.4) / max(fwidth(t.a), 0.0001) + 0.5;
+        if (a < 0.05) discard;
+        vec3 c = mix(t.rgb, vec3(dot(t.rgb, vec3(0.35, 0.5, 0.15))), uPale) * vTint * uBright * (0.35 + 0.65 * smoothstep(0.35, 0.95, t.a));
+        vec3 n = normalize(vN);
+        float face = abs(dot(n, uWay));
+        c *= uSoft * 1.1 + uSunny * (0.25 + 0.5 * face) + uBolt * 0.5 + gazeOn(vP, uWay) * 0.8;
+        gl_FragColor = vec4(tone(throughAir(c, vP)), min(a, 1.0));
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Himmelen: skyer som driver, og et sted der lyset så vidt kommer gjennom.
+export function skyDome(noise) {
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.ShaderMaterial({
+    uniforms: { ...air, uNoise: noise }, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    vertexShader: 'varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; varying vec3 vWay;
+      ${DUSTY}
+      void main() {
+        vec3 w = normalize(vWay);
+        vec3 c = airAt(w);
+        vec2 q = w.xz / (abs(w.y) + 0.28);
+        float a = texture2D(uNoise, q * 0.13 + uTime * vec2(0.0022, 0.0011)).r, b = texture2D(uNoise, q * 0.37 - uTime * vec2(0.0015, 0.003)).g;
+        float cloud = smoothstep(0.32, 0.75, a * 0.7 + b * 0.35);
+        float up = smoothstep(0.02, 0.3, w.y);
+        c *= mix(1.0, 0.62 + 0.75 * cloud, up);
+        c += uGlowing * pow(max(dot(w, uWay), 0.0), 9.0) * (0.35 + 0.5 * cloud);
+        c += uBolt * vec3(0.4, 0.5, 0.62) * cloud * up * (0.4 + b);
+        gl_FragColor = vec4(tone(c), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  sky.frustumCulled = false;
+  sky.renderOrder = -10;
+  return sky;
+}
+
+// Aske eller regn i lufta rundt deg. Dråpene følger med deg, men flytter seg ikke når du snur hodet.
+export function falling(count, { speed = 0.35, wide = 16, size = 0.02, long = 1, tint = [0.6, 0.55, 0.5], alpha = 0.7, wind = [0.5, 0.2] } = {}) {
+  const g = new THREE.InstancedBufferGeometry();
+  const plane = new THREE.PlaneGeometry(1, 1);
+  g.index = plane.index;
+  g.setAttribute('position', plane.attributes.position);
+  g.setAttribute('seed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count * 4 }, Math.random), 4));
+  g.instanceCount = count;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { ...air, uMuch: { value: 1 }, uGone: { value: new THREE.Vector3() }, uTint: { value: new THREE.Vector3(...tint) } },
+    transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`
+      attribute vec4 seed; uniform float uTime; uniform vec3 uGone; varying vec2 vAt; varying float vFade;
+      void main() {
+        const float W = ${wide.toFixed(1)};
+        float v = ${speed.toFixed(3)} * (0.7 + 0.6 * seed.w);
+        vec3 fall = vec3(${wind[0].toFixed(3)}, -1.0, ${wind[1].toFixed(3)}) * v;
+        vec3 at = seed.xyz * W + fall * uTime + uGone + 0.25 * sin(uTime * vec3(0.7, 0.4, 0.6) + seed.wxy * 40.0) * ${long > 1.5 ? '0.0' : '1.0'};
+        at = cameraPosition + mod(at - cameraPosition, W) - 0.5 * W;
+        vec3 view = normalize(at - cameraPosition);
+        vec3 down = normalize(fall);
+        vec3 right = normalize(cross(view, down) + 1e-5);
+        vec3 up = ${long > 1.5 ? 'down' : 'cross(right, view)'};
+        float s = ${size.toFixed(4)} * (0.5 + seed.w);
+        vAt = position.xy * 2.0;
+        float d = distance(at, cameraPosition);
+        vFade = smoothstep(0.5 * W, 0.3 * W, d) * smoothstep(0.25, 0.9, d);
+        at += right * position.x * s + up * position.y * s * ${long.toFixed(1)};
+        gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uTint; uniform float uMuch; varying vec2 vAt; varying float vFade;
+      ${DUSTY}
+      void main() {
+        float a = smoothstep(1.0, 0.3, length(vAt)) * vFade * uMuch * ${alpha.toFixed(2)};
+        gl_FragColor = vec4(tone(uTint * (uSoft * 1.6 + uSunny * 0.4 + uBolt * 0.4)), a);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  m.frustumCulled = false;
+  m.renderOrder = 6;
+  return m;
+}
+
+// Støvskyer og sprut som velter ut og blir borte. puff(sted, størrelse, sekunder, fart ut).
+export class Puffs {
+  constructor(noise, count = 60, tint = [0.62, 0.5, 0.45]) {
+    this.count = count;
+    this.next = 0;
+    const g = new THREE.InstancedBufferGeometry();
+    const plane = new THREE.PlaneGeometry(1, 1);
+    g.index = plane.index;
+    g.setAttribute('position', plane.attributes.position);
+    this.at = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+    this.go = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+    this.life = new THREE.InstancedBufferAttribute(new Float32Array(count * 2).fill(-99), 2);
+    g.setAttribute('at', this.at);
+    g.setAttribute('go', this.go);
+    g.setAttribute('life', this.life);
+    g.instanceCount = count;
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { ...air, uNoise: noise, uTint: { value: new THREE.Vector3(...tint) } }, transparent: true, depthWrite: false,
+      vertexShader: /* glsl */`
+        attribute vec4 at, go; attribute vec2 life; uniform float uTime; varying vec2 vAt; varying float vAge, vSeed; varying vec3 vP;
+        void main() {
+          float age = (uTime - life.x) / max(life.y, 0.01);
+          vAge = age; vSeed = at.x * 0.37 + at.z * 0.21 + go.w;
+          float t = uTime - life.x, slow = (1.0 - exp(-t * 1.6)) / 1.6;
+          vec3 c = at.xyz + go.xyz * slow;
+          float s = at.w * (0.45 + 1.1 * sqrt(clamp(age, 0.0, 1.0)));
+          vec3 view = normalize(c - cameraPosition), right = normalize(cross(view, vec3(0.0, 1.0, 0.0)) + 1e-5), up = cross(right, view);
+          vAt = position.xy * 2.0;
+          vP = c + (right * position.x + up * position.y) * s;
+          float near = distance(c, cameraPosition);
+          gl_Position = age > 0.0 && age < 1.0 ? projectionMatrix * viewMatrix * vec4(vP, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+        }`,
+      fragmentShader: /* glsl */`
+        uniform sampler2D uNoise; uniform vec3 uTint; varying vec2 vAt; varying float vAge, vSeed; varying vec3 vP;
+        ${DUSTY}
+        void main() {
+          float r = length(vAt);
+          float n = texture2D(uNoise, vAt * 0.22 + vSeed + vAge * 0.12).r;
+          float a = smoothstep(1.0, 0.25, r + 0.9 * (0.5 - n)) * (1.0 - vAge) * smoothstep(0.0, 0.06, vAge) * smoothstep(0.4, 2.0, distance(vP, cameraPosition));
+          vec3 c = uTint * (uSoft * 1.5 + uSunny * (0.35 + 0.3 * n) + uBolt * 0.6);
+          gl_FragColor = vec4(tone(throughAir(c, vP)), a * 0.72);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 4;
+  }
+
+  puff(x, y, z, size, seconds, vx = 0, vy = 0, vz = 0) {
+    const i = this.next++ % this.count;
+    this.at.setXYZW(i, x, y, z, size);
+    this.go.setXYZW(i, vx, vy, vz, Math.random());
+    this.life.setXY(i, air.uTime.value, seconds);
+    this.at.needsUpdate = this.go.needsUpdate = this.life.needsUpdate = true;
+  }
+
+  // En ring som velter utover, som når noe tungt lander.
+  ring(x, y, z, wide, { many = 9, size = 3, seconds = 2.4, up = 1 } = {}) {
+    for (let i = 0; i < many; i++) {
+      const a = ((i + Math.random() * 0.7) / many) * Math.PI * 2;
+      this.puff(x + Math.cos(a) * wide * 0.5, y + size * 0.2, z + Math.sin(a) * wide * 0.5, size * (0.7 + 0.6 * Math.random()), seconds * (0.8 + 0.4 * Math.random()), Math.cos(a) * wide * 1.3, up * (0.5 + Math.random()), Math.sin(a) * wide * 1.3);
+    }
+  }
+}
+
+// Samler mange former i noen få, så brillene slipper å tegne hver for seg. Alt får farge i hjørnene.
+export class Pile {
+  constructor() { this.position = []; this.normal = []; this.uv = []; this.tint = []; this.index = []; }
+
+  // Fire hjørner, mot klokka sett forfra.
+  quad(a, b, c, d, tint = [1, 1, 1], uvs = null, scale = 0.25) {
+    const k = this.position.length / 3;
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    const l = Math.hypot(...n) || 1;
+    const [ax, ay, az] = n.map(Math.abs);
+    for (const [i, p] of [a, b, c, d].entries()) {
+      this.position.push(...p);
+      this.normal.push(n[0] / l, n[1] / l, n[2] / l);
+      this.uv.push(...(uvs ? uvs[i] : ay > ax && ay > az ? [p[0] * scale, p[2] * scale] : ax > az ? [p[2] * scale, p[1] * scale] : [p[0] * scale, p[1] * scale]));
+      this.tint.push(...(Array.isArray(tint[0]) ? tint[i] : tint));
+    }
+    this.index.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+
+  // En boks med midten i at. turn er en Matrix4 eller null. skew flytter hjørnene litt, så den ser brukket ut.
+  box([x, y, z], [w, h, d], { turn = null, tint = [1, 1, 1], under = true, skew = 0, seed = 1, scale = 0.25 } = {}) {
+    const v = new THREE.Vector3();
+    const p = [];
+    for (let i = 0; i < 8; i++) {
+      const r = (k) => skew * (Math.abs(Math.sin((i * 3 + k + seed) * 12.9898) * 43758.5453) % 1 - 0.5);
+      v.set((i & 1 ? 0.5 : -0.5) * w * (1 + r(0)), (i & 2 ? 0.5 : -0.5) * h * (1 + r(1)), (i & 4 ? 0.5 : -0.5) * d * (1 + r(2)));
+      if (turn) v.applyMatrix4(turn);
+      p.push([v.x + x, v.y + y, v.z + z]);
+    }
+    const dark = tint.map((c) => c * 0.72); // litt mørkere nederst
+    const side = (a, b, c, e) => this.quad(p[a], p[b], p[c], p[e], [dark, dark, tint, tint], null, scale);
+    side(4, 5, 7, 6);
+    side(1, 0, 2, 3);
+    side(5, 1, 3, 7);
+    side(0, 4, 6, 2);
+    this.quad(p[6], p[7], p[3], p[2], tint, null, scale);
+    if (under) this.quad(p[0], p[1], p[5], p[4], dark.map((c) => c * 0.6), null, scale);
+  }
+
+  // Et rør mellom to punkter.
+  rod(a, b, r, tint = [1, 1, 1], sides = 5) {
+    const from = new THREE.Vector3(...a);
+    const to = new THREE.Vector3(...b);
+    const way = to.clone().sub(from).normalize();
+    const u = new THREE.Vector3(Math.abs(way.y) > 0.9 ? 1 : 0, Math.abs(way.y) > 0.9 ? 0 : 1, 0).cross(way).normalize();
+    const w = way.clone().cross(u);
+    const at = (p, i, s) => { const t = (i / sides) * Math.PI * 2; return p.clone().addScaledVector(u, Math.cos(t) * r * s).addScaledVector(w, Math.sin(t) * r * s).toArray(); };
+    for (let i = 0; i < sides; i++) this.quad(at(from, i, 1), at(from, i + 1, 1), at(to, i + 1, 0.85), at(to, i, 0.85), tint);
+  }
+
+  // Med scale legges bildet rett på hver side, så det ikke strekkes.
+  add(geometry, matrix, tint = [1, 1, 1], scale = 0) {
+    const k = this.position.length / 3;
+    const g = geometry.clone().applyMatrix4(matrix);
+    this.position.push(...g.attributes.position.array);
+    this.normal.push(...g.attributes.normal.array);
+    const [p, n] = [g.attributes.position, g.attributes.normal];
+    if (scale) for (let i = 0; i < p.count; i++) {
+      const [ax, ay, az] = [n.getX(i), n.getY(i), n.getZ(i)].map(Math.abs);
+      this.uv.push((ax > ay && ax > az ? p.getZ(i) : p.getX(i)) * scale, (ay > ax && ay > az ? p.getZ(i) : p.getY(i)) * scale);
+    } else this.uv.push(...(g.attributes.uv?.array ?? new Float32Array((g.attributes.position.count) * 2)));
+    for (let i = 0; i < g.attributes.position.count; i++) this.tint.push(...tint);
+    const index = g.index ? [...g.index.array] : [...Array(g.attributes.position.count).keys()];
+    for (const i of index) this.index.push(i + k);
+    g.dispose();
+  }
+
+  get empty() { return !this.index.length; }
+
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['tint', 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(this[name], size));
+    g.setIndex(this.index);
+    return g;
+  }
+
+  mesh(material) { return new THREE.Mesh(this.geometry(), material); }
+}
+
+// Mange kopier av samme form. places er { at, size, turn, tone }.
+export function many(geometry, places, material) {
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = geometry.index;
+  for (const [name, a] of Object.entries(geometry.attributes)) g.setAttribute(name, a);
+  g.setAttribute('place', new THREE.InstancedBufferAttribute(new Float32Array(places.flatMap((p) => [...p.at, p.size])), 4));
+  g.setAttribute('turn', new THREE.InstancedBufferAttribute(new Float32Array(places.flatMap((p) => p.turn.toArray())), 4));
+  g.setAttribute('tone', new THREE.InstancedBufferAttribute(new Float32Array(places.map((p) => p.tone ?? 1)), 1));
+  g.instanceCount = places.length;
+  // Omslutter alt, så det som er bak deg ikke tegnes.
+  const box = new THREE.Box3();
+  for (const p of places) box.expandByPoint(new THREE.Vector3(...p.at));
+  g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+  g.boundingSphere.radius += 3;
+  return new THREE.Mesh(g, material);
+}
+
+const loader = new THREE.TextureLoader();
+const pictures = {};
+export function picture(name, { repeat = true, renderer = null, colour = true } = {}) {
+  pictures[name] ??= loader.loadAsync(new URL(`./bilder/${name}.webp`, import.meta.url).href).then((map) => {
+    map.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    if (repeat) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 2; }
+    renderer?.initTexture(map);
+    return map;
+  });
+  pictures[name].catch(() => { delete pictures[name]; });
+  return pictures[name];
+}
+
+// En palme sett på avstand eller nært: en bøyd stamme i ledd, og blader som henger ut fra toppen. Svarer med stedet der toppen er.
+export function tuftsOfPalm(pile, foot, tall, seed, { lean = 0.9, sides = 6, leaves = 9, bark = [0.62, 0.5, 0.38], green = [0.3, 0.42, 0.2] } = {}) {
+  const r = (k) => { const s = Math.sin((seed + 1) * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
+  const way = r(1) * Math.PI * 2;
+  const at = (t) => new THREE.Vector3(foot.x + Math.cos(way) * lean * t * t, foot.y + tall * t, foot.z + Math.sin(way) * lean * t * t);
+  const joints = 9;
+  for (let i = 0; i < joints; i++) {
+    const [a, b] = [at(i / joints), at((i + 1) / joints)];
+    const w = 0.2 - 0.07 * (i / joints) + (i ? 0 : 0.07);
+    pile.rod(a.toArray(), b.toArray(), w, bark.map((c) => c * (0.72 + 0.35 * r(i + 3))), sides);
+  }
+  const top = at(1);
+  for (let k = 0; k < leaves; k++) {
+    const a = (k / leaves) * Math.PI * 2 + r(k + 20) * 0.5;
+    const long = 2.5 + 0.9 * r(k + 40);
+    const up = 0.35 + 0.5 * r(k + 60);
+    const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    const across = new THREE.Vector3(-out.z, 0, out.x);
+    const mid = (t) => top.clone().addScaledVector(out, long * t).add(new THREE.Vector3(0, up * long * t - 0.62 * long * t * t * (1 + 0.4 * r(k)), 0));
+    const wide = (t) => 0.42 * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08)) ** 0.7;
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
+      const [t0, t1] = [i / 5, (i + 1) / 5];
+      const [p, q] = [mid(t0), mid(t1)];
+      const droop = new THREE.Vector3(0, -0.16, 0);
+      const e = (c, t) => c.clone().addScaledVector(across, s * wide(t)).addScaledVector(droop, wide(t) * 3).addScaledVector(out, 0.14);
+      const tone = green.map((c) => c * (0.65 + 0.6 * r(k * 7 + i)));
+      const tip = tone.map((c) => c * 1.25);
+      pile.quad(p.toArray(), q.toArray(), e(q, t1).toArray(), e(p, t0).toArray(), [tone, tone, tip, tip]);
+    }
+  }
+  return top;
+}

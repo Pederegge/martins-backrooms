@@ -1,0 +1,129 @@
+// Den gamle motorbåten: skroget, dashbordet og alt du må ta i for å starte den. Baugen peker mot nord (minus z).
+import * as THREE from 'three';
+import * as look from './flater.js';
+import { Pile } from './ruinlys.js';
+import { heightAt } from './sjo.js';
+import { HULL } from './lett.js';
+import { LAMP, WARN } from './ruinlys.js';
+
+export const SEAT = { x: 0, y: 1.3, z: 0.62 }; // der øynene dine er i båten
+const smooth = THREE.MathUtils.smoothstep;
+
+const RUST = [0.78, 0.46, 0.32];
+const IRON = [0.62, 0.55, 0.5];
+const PAINT = [0.44, 0.6, 0.62];
+
+function hull(pile) {
+  const n = 12;
+  // t går fra akterspeilet til baugen.
+  const rib = (t) => {
+    const wide = 1.04 * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.42) / 0.58) ** 2.4)) + 0.015;
+    const z = 2.35 - 5.3 * t;
+    const rise = smooth(t, 0.45, 1);
+    return { z, wide, top: 0.52 + 0.14 * rise, keel: -0.42 + 0.6 * rise ** 1.8, chine: 0.02 + 0.24 * rise };
+  };
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [rib(i / n), rib((i + 1) / n)];
+    for (const s of [-1, 1]) {
+      const tone = (c, k) => c.map((v) => v * (0.8 + 0.35 * ((i * 7 + k * 3 + (s > 0 ? 2 : 0)) % 5) / 5));
+      const side = (x) => s * x;
+      // Utsiden: en malt stripe øverst, og rust under.
+      const quads = [
+        [[side(a.wide), a.top, a.z], [side(b.wide), b.top, b.z], [side(b.wide * 0.94), (b.chine + b.top) / 2, b.z], [side(a.wide * 0.94), (a.chine + a.top) / 2, a.z], tone(PAINT, 1)],
+        [[side(a.wide * 0.94), (a.chine + a.top) / 2, a.z], [side(b.wide * 0.94), (b.chine + b.top) / 2, b.z], [side(b.wide * 0.8), b.chine, b.z], [side(a.wide * 0.8), a.chine, a.z], tone(RUST, 2)],
+        [[side(a.wide * 0.8), a.chine, a.z], [side(b.wide * 0.8), b.chine, b.z], [0, b.keel, b.z], [0, a.keel, a.z], tone(RUST, 3)],
+      ];
+      for (const [p, q, r, o, c] of quads) (s < 0 ? pile.quad(p, q, r, o, c) : pile.quad(q, p, o, r, c));
+      // Ripa.
+      pile.rod([side(a.wide), a.top + 0.02, a.z], [side(b.wide), b.top + 0.02, b.z], 0.045, [0.72, 0.62, 0.5], 5);
+    }
+    // Dørken, og dekket framme.
+    const w = [a, b].map((r) => r.wide * 0.84);
+    if (i < 8) pile.quad([-w[0], 0.12, a.z], [w[0], 0.12, a.z], [w[1], 0.12, b.z], [-w[1], 0.12, b.z], [0.5, 0.42, 0.34].map((c) => c * (0.8 + 0.4 * (i % 2))));
+    else pile.quad([-a.wide, a.top, a.z], [a.wide, a.top, a.z], [b.wide, b.top, b.z], [-b.wide, b.top, b.z], PAINT.map((c) => c * 0.85));
+  }
+  const back = rib(0);
+  pile.box([0, 0.2, back.z], [back.wide * 2, 0.86, 0.09], { tint: RUST });
+  pile.box([0, 0.36, 1.25], [1.8, 0.06, 0.34], { tint: [0.66, 0.5, 0.36] });
+  // Påhengsmotoren bakpå.
+  pile.box([0, 0.86, 2.6], [0.46, 0.5, 0.42], { tint: [0.3, 0.29, 0.28], skew: 0.05 });
+  pile.box([0, 0.2, 2.62], [0.16, 1.1, 0.2], { tint: IRON });
+}
+
+// Jerrykannen. Den er av bulkete, olivengrønt stål.
+export function canModel() {
+  const g = new THREE.Group();
+  const red = look.prop('#4c4a3a', { light: [0.75, 0.68, 0.58], shine: 0.5, glow: 0.04 });
+  const dark = look.prop('#2b2422', { light: [0.6, 0.5, 0.45] });
+  const add = (geometry, m, x, y, z, turn = 0) => { const mesh = new THREE.Mesh(geometry, m); mesh.position.set(x, y, z); mesh.rotation.z = turn; g.add(mesh); };
+  add(new THREE.BoxGeometry(0.34, 0.4, 0.15), red, 0, 0.2, 0);
+  for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.38, 0.035, 0.03), red, 0, 0.2, s * 0.078, 0.82); add(new THREE.BoxGeometry(0.38, 0.035, 0.03), red, 0, 0.2, s * 0.078, -0.82); }
+  add(new THREE.TorusGeometry(0.075, 0.018, 6, 12, Math.PI), dark, 0.02, 0.4, 0);
+  add(new THREE.CylinderGeometry(0.03, 0.035, 0.13, 8), dark, -0.14, 0.44, 0, 0.6);
+  return g;
+}
+
+export function boatModel(mats) {
+  const root = new THREE.Group();
+  const body = new THREE.Group(); // det som vugger
+  root.add(body);
+  const pile = new Pile();
+  hull(pile);
+  // Dashbordet.
+  pile.box([0, 0.46, -0.34], [1.72, 0.7, 0.34], { tint: [0.4, 0.39, 0.37], turn: new THREE.Matrix4().makeRotationX(0.22) });
+  pile.box([-0.6, 0.42, 0.02], [0.44, 0.44, 0.44], { tint: [0.36, 0.35, 0.33], skew: 0.04 });
+  pile.box([0.6, 0.4, 0.02], [0.3, 0.42, 0.42], { tint: IRON, skew: 0.04 });
+  pile.rod([0, 0.62, -0.2], [0, 0.72, -0.02], 0.03, IRON, 6);
+  body.add(pile.mesh(mats.iron));
+
+  const metal = look.prop('#8b8178', { light: [0.6, 0.52, 0.48], shine: 0.9 });
+  const make = (geometry, material, parent = body) => { const m = new THREE.Mesh(geometry, material); parent.add(m); return m; };
+  const lit = () => look.prop('#3a352e', { light: [0.6, 0.55, 0.5], glow: 0.05, shine: 0.5 });
+  const parts = {};
+  const part = (name, at) => { const g = new THREE.Group(); g.position.set(...at); body.add(g); parts[name] = { root: g, home: g.position.clone(), light: lit() }; return g; };
+  // Lokket på tanken.
+  let g = part('tank', [-0.6, 0.67, 0.02]);
+  make(new THREE.CylinderGeometry(0.075, 0.085, 0.06, 14), parts.tank.light, g);
+  // Choken: en knott du drar ut.
+  g = part('choke', [-0.26, 0.72, -0.16]);
+  make(new THREE.SphereGeometry(0.05, 14, 10), parts.choke.light, g);
+  make(new THREE.CylinderGeometry(0.014, 0.014, 0.16, 8).rotateX(Math.PI / 2 - 0.25).translate(0, 0, -0.08), metal, g);
+  // Startsnora.
+  g = part('cord', [0.28, 0.72, -0.14]);
+  make(new THREE.CapsuleGeometry(0.032, 0.13, 4, 10).rotateZ(Math.PI / 2), parts.cord.light, g);
+  const line = make(new THREE.CylinderGeometry(0.007, 0.007, 1, 5).translate(0, 0.5, 0), metal);
+  // Gassen: en spak du skyver fram.
+  g = part('gas', [0.6, 0.6, 0.06]);
+  make(new THREE.CylinderGeometry(0.016, 0.02, 0.26, 8).translate(0, 0.13, 0), metal, g);
+  make(new THREE.SphereGeometry(0.052, 14, 10).translate(0, 0.28, 0), parts.gas.light, g);
+  g.rotation.x = 0.5;
+  // Rattet.
+  const tilt = new THREE.Group();
+  tilt.position.set(0, 0.74, 0.0);
+  tilt.rotation.x = -0.6;
+  body.add(tilt);
+  const wheel = new THREE.Group();
+  tilt.add(wheel);
+  make(new THREE.TorusGeometry(0.2, 0.02, 8, 28), parts.wheel = look.prop('#5a4a3e', { light: [0.7, 0.6, 0.52], shine: 0.7 }), wheel);
+  for (let i = 0; i < 3; i++) make(new THREE.CylinderGeometry(0.011, 0.011, 0.2, 6).translate(0, 0.1, 0).rotateZ((i / 3) * Math.PI * 2), metal, wheel);
+  // Lampene som viser hvor mye skroget tåler.
+  const lamps = Array.from({ length: HULL }, (_, i) => {
+    const m = make(new THREE.SphereGeometry(0.015, 10, 8), look.prop(LAMP, { glow: 0.8 }));
+    m.position.set(-0.24 + i * 0.12, 0.86, -0.37);
+    return m;
+  });
+  root.traverse((o) => { o.frustumCulled = false; });
+  const from = new THREE.Vector3(0.28, 0.72, -0.24);
+  return {
+    root, body, parts, wheel, tilt, lamps,
+    show(left) { lamps.forEach((m, i) => m.material.uniforms.uColour.value.set(i < left ? (left < 3 ? WARN : LAMP) : '#1a1512')); },
+    cord() { const to = parts.cord.root.position; line.position.copy(from); line.scale.y = Math.max(0.01, from.distanceTo(to)); line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()); },
+    // Ligger og vugger ved brygga.
+    idle() {
+      const { x, z } = root.position;
+      root.position.y = heightAt(x, z);
+      body.rotation.set((heightAt(x, z - 1.5) - heightAt(x, z + 1.5)) * 0.25, 0, (heightAt(x + 0.8, z) - heightAt(x - 0.8, z)) * 0.4);
+      this.cord();
+    },
+  };
+}

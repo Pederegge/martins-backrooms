@@ -1,5 +1,7 @@
 # Rombyggeren og verdenen
 
+**Midlertidig (25.12.2026):** `index.html` sender videre til `trygg/verden/`, en kopi av utgaven fra 24.12 kl. 23.31 (PR 40), fordi den nyeste ikke åpnet i Martins briller. Den nyeste er `ny.html`, og `feil.js` viser der hva som går galt. Rett koden i `verden/` og `monstre/` som før, ikke i `trygg/`. Når feilen er funnet, blir `ny.html` til `index.html` igjen, og `trygg/` slettes.
+
 - `bygger/` er siden på Macen, der Martin tegner rommene ovenfra.
 - `verden/` gjør tegningen om til 3D. Åpne den i brillene for å spille.
 
