@@ -4,7 +4,7 @@ import { Pile, air } from './ruinlys.js';
 
 const FAST = 34;       // meter i sekundet
 const AGAIN = 1.5;     // sekunder mellom hvert skudd
-const HELP = 0.12;     // så skjevt kan du sikte og fortsatt treffe, i radianer
+export const HELP = 0.12; // så skjevt kan du sikte og fortsatt treffe, i radianer
 
 function model(mats) {
   const pile = new Pile();
@@ -102,7 +102,7 @@ export class Bazooka {
     if (!root.visible) return false;
     const muzzle = root.localToWorld(new THREE.Vector3(0, 0.13, -0.75));
     let goal = null;
-    let best = HELP;
+    let best = this.help ?? HELP;
     for (const t of this.targets()) {
       if (t.closed) continue; // den holder armene foran
       const to = t.position.clone().sub(muzzle);
