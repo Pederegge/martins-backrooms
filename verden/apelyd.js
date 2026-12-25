@@ -61,6 +61,6 @@ export class ApeVoice {
     if (this.wait > 0) return;
     this.wait = 5;
     const day = game.world?.sun?.day ?? 0;
-    this.feel(quest.lives <= FEW ? 'redd' : day > 0.5 ? 'glad' : quest.lobby && quest.lobby.where() !== 'ute' ? 'rolig' : 'urolig');
+    this.feel(quest.lives <= FEW && !quest.single ? 'redd' : day > 0.5 ? 'glad' : quest.lobby && quest.lobby.where() !== 'ute' ? 'rolig' : 'urolig');
   }
 }
