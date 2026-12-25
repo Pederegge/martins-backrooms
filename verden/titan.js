@@ -27,8 +27,8 @@ export const TITAN = {
   // Fra den bøyer seg: ansiktet er nede, hånden kommer, og den når fram.
   down: 1.6, hand: 5.6, grab: 7,
   // Er du oppe på et hus, slår den etter deg: hånden er løftet, slår til, og er tilbake. near er hvor langt unna den kan stå.
-  // roofs er av til Peder har sett det og sagt ja. Så lenge er du trygg på takene.
-  roofs: false,
+  // roofs: kjempen ser deg og slår etter deg på åpne tak. Av betyr at takene er trygge.
+  roofs: true,
   swat: { up: 1.9, hit: 2.2, back: 3.6, near: 15, wide: 2.1 },
   slip: 2.4,           // så langt må du flytte deg for å komme unna hånden
 };
@@ -248,7 +248,7 @@ export class Titan {
     this.figure.update(delta, {
       feet: this.feet, heading: this.heading, look: this.spot, roar: this.roar,
       peek: bow?.much ? { at: bow.at, much: bow.much } : blow?.lean ? { at: blow.at, much: blow.lean } : null,
-      reach: bow?.reach ? { side: 'R', at: bow.at, much: bow.reach, hold: 0 } : blow ? { side: blow.side, at: blow.hand, much: blow.much, hold: 0.8 } : null,
+      reach: bow?.reach ? { side: 'R', at: bow.at, much: bow.reach, hold: 0 } : blow ? { side: blow.side, at: blow.hand, much: blow.much, hold: 0, flat: true } : null,
     });
     this.shine(delta);
   }
@@ -338,7 +338,7 @@ export class Titan {
     const home = smooth(w.time, hit + 0.4, back);
     w.much = smooth(w.time, 0, up * 0.7) * (1 - home);
     // Er taket lavt, bøyer den seg ned mot det.
-    w.lean = 0.75 * smooth(14 - w.at.y, 2, 9) * smooth(w.time, 0.2, up) * (1 - home);
+    w.lean = 0.75 * smooth(15 - w.at.y, 1, 9) * smooth(w.time, 0.2, up) * (1 - home);
     w.hand.copy(w.at).y += 9 * (1 - fall);
     shadow.mesh.visible = w.time < hit;
     shadow.lay(w.at, 0, { topAt: () => w.at.y }, [wide, wide]);

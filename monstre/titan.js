@@ -66,7 +66,7 @@ export async function makeTitan(look = PLAIN) {
     head: new THREE.Vector3(), // der hodet er nå, til lyd
 
     // peek: { at, much } får den ned på huk med hendene i bakken, så den ser inn til at under et tak. Føttene står der de står.
-    // reach: { side, at, much, hold } strekker en hånd mot et sted, og hold lukker den.
+    // reach: { side, at, much, hold, flat } strekker en hånd mot et sted. hold lukker den, og flat legger håndflaten ned på det.
     update(delta, { feet: soles, heading, look, roar = 0, peek = null, reach: grab = null }) {
       const down = near(lean.down, clamp(peek?.much ?? 0, 0, 1), 7 * (fresh ? 1e6 : 1), delta);
       lean.down = down;
@@ -197,7 +197,7 @@ export async function makeTitan(look = PLAIN) {
           local(grab.at, palm);
           a.subVectors(palm, by[`Overarm${side}`].at).setY(0).normalize();
           grip.copy(a);
-          target.lerp(palm.addScaledVector(a, -HAND).add(b.set(0, 0.03, 0)), lean.grab);
+          target.lerp(palm.addScaledVector(a, -HAND).add(b.set(0, grab.flat ? 0.06 : 0.03, 0)), lean.grab);
         }
         const goal = target.lerp(a.copy(rest), 1 - much).clone();
         const was = by[`Hånd${side}`].turn.clone();
@@ -205,9 +205,9 @@ export async function makeTitan(look = PLAIN) {
         joints.reach(`Overarm${side}`, `Underarm${side}`, `Hånd${side}`, goal, bend, by.Hofte.turn);
         // Flat hånd med sprikende fingre når den støtter seg, og rett fram når den griper.
         base.setFromAxisAngle(Y, m * 0.12).multiply(q.setFromAxisAngle(X, -1.35));
-        if (own) base.slerp(new THREE.Quaternion().setFromAxisAngle(Y, Math.atan2(grip.x, grip.z)).multiply(q.setFromAxisAngle(X, -1.8 + 0.35 * lean.hold)), lean.grab);
+        if (own) base.slerp(new THREE.Quaternion().setFromAxisAngle(Y, Math.atan2(grip.x, grip.z)).multiply(q.setFromAxisAngle(X, grab.flat ? -1.5 : -1.8 + 0.35 * lean.hold)), lean.grab);
         by[`Hånd${side}`].turn.copy(was).slerp(base, much);
-        joints.place(`Fingre${side}`).turn.copy(by[`Hånd${side}`].turn).multiply(q.setFromAxisAngle(X, own ? mix(-0.3, 1.5, lean.hold) * lean.grab : 0.12 * Math.max(0, Math.sin(time * 1.3 + m))));
+        joints.place(`Fingre${side}`).turn.copy(by[`Hånd${side}`].turn).multiply(q.setFromAxisAngle(X, own ? (grab.flat ? -0.05 : mix(-0.3, 1.5, lean.hold)) * lean.grab : 0.12 * Math.max(0, Math.sin(time * 1.3 + m))));
       }
 
       // Hodet følger deg. Det bøyer seg langt ned når du er nær.
