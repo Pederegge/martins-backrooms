@@ -141,9 +141,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         float height(vec2 at, float blur) { return dot(textureLod(uMap, at, blur).rgb, vec3(0.33)); }
       #endif
       ${CLOUDS}
-      #define SUNWARD vec3(0.732, 0.2, -0.651)
+      #define SUNWARD vec3(0.216, 0.2, 0.956)
       #if PAINT > 0 || defined(OUTDOORS) || defined(HOUSE)
-        uniform float uDay;
+        uniform float uDay, uLow;
       #endif
       #if PAINT > 0
         varying vec3 vPaint;
@@ -179,7 +179,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             float d = length(max(abs(at - uHouses[i].xy) - uHouses[i].zw, 0.0));
             if (d < best) { best = d; k = i - (i / 4) * 4; }
           }
-          return k == 0 ? vec3(3.4, 2.5, 0.75) : k == 1 ? vec3(3.2, 0.85, 0.75) : k == 2 ? vec3(0.8, 1.8, 3.5) : vec3(3.7, 1.35, 2.5);
+          return k == 0 ? vec3(3.4, 2.5, 0.75) : k == 1 ? vec3(3.2, 0.85, 0.75) : k == 2 ? vec3(0.8, 1.8, 3.5) : vec3(3.7, 1.35, 3.0);
         }
       #endif
       void main() {
@@ -278,6 +278,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #endif
         #if defined(OUTDOORS) && PAINT == 0
           c *= mix(1.0, cloudShade(texture2D(uNoise, CLOUDS(vWorld.xz)).b), uDay);
+          c *= mix(vec3(1.0), vec3(1.5, 1.75, 0.75), uDay * smoothstep(0.6, 0.2, uLow)); // sola gjør gresset friskt og lysegrønt
         #endif
         c *= vLight;
         #ifdef RELIEF
@@ -763,8 +764,8 @@ export function sky() {
         float gold = smoothstep(0.1, 0.6, uLow);
         vec3 c = mix(mix(vec3(0.5, 0.8, 1.15), vec3(1.5, 0.5, 0.16), gold), mix(vec3(0.05, 0.27, 0.95), vec3(0.16, 0.1, 0.32), gold), smoothstep(0.0, 0.6, up));
         // Sola. p er stedet på skiva, fra -1 til 1.
-        float high = mix(0.62, 0.07, smoothstep(0.0, 0.7, uLow));
-        vec3 sun = normalize(vec3(0.747, high * 1.2, -0.664));
+        float high = mix(0.42, 0.07, smoothstep(0.0, 0.7, uLow)); // midt foran deg når du kommer ut på gresset
+        vec3 sun = normalize(vec3(0.22, high * 1.2, 0.975));
         vec3 right = normalize(cross(sun, vec3(0.0, 1.0, 0.0)));
         vec3 over = cross(right, sun);
         float ahead = dot(w, sun);
@@ -776,13 +777,13 @@ export function sky() {
         // Skyene.
         vec2 flat_ = w.xz / (up + 0.3);
         float puff = texture2D(uNoise, flat_ * 0.13 + uTime * 0.0016).r * 0.75 + texture2D(uNoise, flat_ * 0.5 + uTime * 0.002).g * 0.25;
-        float cloud = smoothstep(0.52, 0.62, puff) * smoothstep(0.03, 0.2, up);
+        float cloud = smoothstep(0.55, 0.66, puff) * smoothstep(0.03, 0.2, up);
         vec3 white = mix(vec3(2.2), vec3(1.9, 0.62, 0.42), gold) * (0.72 + 0.28 * smoothstep(0.75, 0.55, puff));
-        c = mix(c, white, cloud * 0.92 * smoothstep(1.0, 1.7, r));
+        c = mix(c, white, cloud * 0.92 * smoothstep(1.3, 2.8, r));
         // Ansiktet. Når sola synker, slutter den å smile og åpner øynene.
         float disc = smoothstep(1.0, 0.95, r);
         float odd = smoothstep(0.18, 0.45, uLow);
-        vec3 face = shine * 2.4;
+        vec3 face = shine * mix(1.7, 2.4, gold);
         vec2 e = vec2(abs(p.x) - 0.33, p.y - 0.2);
         float happy = smoothstep(0.06, 0.02, abs(length(e + vec2(0.0, 0.06)) - 0.16)) * step(-0.05, e.y);
         float stare = smoothstep(0.2, 0.17, length(e));
@@ -807,8 +808,7 @@ export function sky() {
         vec3 w = normalize(vWay);
         float up = max(w.y, 0.0);
         vec3 c = uDay > 0.0 ? brightSky(w, up) : vec3(0.0);
-        // Tunge skyer over hele dagen. Bare en stripe av sola slipper gjennom.
-        c = mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))) * vec3(0.86, 0.95, 1.05), c, 0.3 + 0.3 * smoothstep(0.4, 0.7, uLow)) * 0.26;
+        c *= mix(0.8, 0.42, smoothstep(0.3, 0.62, uLow));
         if (uDay < 1.0) c = mix(darkSky(w, up), c, uDay);
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
@@ -926,7 +926,7 @@ export function tufts() {
         vUv = uv; vSeed = place.w; vTint = tint;
         vDist = distance(place.xyz, cameraPosition);
         // Ser du mot sola, skinner den gjennom stråene.
-        vNear = uDay * pow(max(dot(normalize(place.xyz - cameraPosition), normalize(vec3(0.747, 0.75 * (1.0 - smoothstep(0.0, 0.7, uLow)) + 0.08, -0.664))), 0.0), 4.0);
+        vNear = uDay * pow(max(dot(normalize(place.xyz - cameraPosition), normalize(vec3(0.22, 0.42 * (1.0 - smoothstep(0.0, 0.7, uLow)) + 0.08, 0.975))), 0.0), 4.0);
         vec2 grown = size * vec2(1.0, smoothstep(24.0, 17.0, vDist)); // vokser fram når du nærmer deg
         vec3 at = facing(place.xyz + vec3(0.0, grown.y * 0.5, 0.0), position.xy * grown, true);
         // Vindkast som går i bølger over bakken. Gresset legger seg og blir lysere der de går.
@@ -936,7 +936,7 @@ export function tufts() {
         gl_Position = vDist < 24.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform vec3 uDaylight; uniform float uDay;
+      uniform vec3 uDaylight; uniform float uDay, uLow;
       varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist, vNear;
       ${FINISH}
       void main() {
@@ -960,7 +960,7 @@ export function tufts() {
         if (edge >= 1.0) discard;
         vec3 light = vTint.rgb * uDaylight;
         vec3 tip = mix(vec3(0.17, 0.27, 0.08), vec3(0.33, 0.31, 0.13), smoothstep(0.55, 1.0, id)); // noen strå er tørre
-        vec3 c = mix(vec3(0.025, 0.05, 0.015), tip, pow(max(vUv.y, 0.0), 0.8)) * (0.75 + 0.5 * fract(id * 7.1)) * (1.0 - 0.4 * back) * (1.12 - 0.3 * edge) * light * mix(3.0, 1.5, uDay);
+        vec3 c = mix(vec3(0.025, 0.05, 0.015), tip, pow(max(vUv.y, 0.0), 0.8)) * (0.75 + 0.5 * fract(id * 7.1)) * (1.0 - 0.4 * back) * (1.12 - 0.3 * edge) * light * mix(vec3(3.0), mix(vec3(2.3, 2.7, 1.2), vec3(1.5), smoothstep(0.2, 0.6, uLow)), uDay);
         c += vNear * vec3(0.42, 0.4, 0.07) * light * vUv.y * (1.0 - 0.6 * edge) * (1.0 - 0.6 * back);
         c = mix(c, uFogColour * light * 0.6, fogAmount(vDist));
         gl_FragColor = vec4(finish(c), 1.0);

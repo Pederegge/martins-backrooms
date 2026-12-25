@@ -53,3 +53,25 @@ export function newSpots(bane, random = Math.random) {
   }
   return spots;
 }
+
+// Portalen på gressbanen står i et nytt hus hver gang, innerst i rommet og vendt mot døra. De første husene du kommer til, er aldri med.
+const FIRST = 4;
+export function movePortal(bane, random = Math.random) {
+  const portal = bane.things.find((t) => t.type === 'portal');
+  const steps = stepsFrom(bane, bane.things.find((t) => t.type === 'start'));
+  const at = (x, y) => steps[cellIndex(x, y)];
+  const houses = [];
+  for (const h of bane.things) {
+    if (h.type !== 'hus' || bane.outdoorsAt(h.x, h.y)) continue; // et hus uten rom inni
+    const cells = [];
+    for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) if (at(x, y) >= 0) cells.push({ x, y });
+    if (cells.length) houses.push(cells.sort((a, b) => at(a.x, a.y) - at(b.x, b.y)));
+  }
+  houses.sort(([a], [b]) => at(a.x, a.y) - at(b.x, b.y));
+  const far = houses.slice(FIRST);
+  if (!far.length) return;
+  const { x, y } = far[Math.floor(random() * far.length)].at(-1);
+  // turn er 0 mot nord, 1 mot øst, 2 mot sør og 3 mot vest.
+  const turn = [[0, -1], [1, 0], [0, 1], [-1, 0]].findIndex(([dx, dy]) => at(x + dx, y + dy) === at(x, y) - 1 && !bane.edge(dx !== 0, Math.max(x, x + dx), Math.max(y, y + dy)));
+  Object.assign(portal, { x, y, turn });
+}
