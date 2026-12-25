@@ -173,7 +173,7 @@ export class HuntGame extends Game {
     const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
     this.moves = fighting ? await Promise.all(MOVES.map(loadFigure)) : null;
     if (this.travelling !== travelling) throw new Error('It took too long.'); // du er alt sendt tilbake
-    const fresh = !travelling;
+    const fresh = !travelling || Boolean(bane.single);
     await super.open(bane);
     if (fresh) {
       this.loseSkills();

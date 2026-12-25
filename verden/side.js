@@ -1,8 +1,8 @@
 // Siden man åpner i brillene. Henter rom fra Macen og starter spillet.
 import { Bane, example, fromCode, loadMap, martinsKart } from './bane.js';
-import { MODES, bestOf } from './moduser.js';
+import { MODES, noteOf } from './moduser.js';
 import { HuntGame } from '../monstre/jaktspill.js';
-import { readTrip, wasHome } from './lagret.js';
+import { PLACES, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
 
 const LAST_ROOM = 'martins-backrooms.siste';
@@ -25,8 +25,6 @@ let map = null; // Martins kart, slik det er nå
 const modes = {}; // kartene til spillmodusene, som har hver sin knapp
 let typed = '';
 
-// Hvor du er kommet, med ord spilleren kjenner igjen.
-const PLACES = { havet: 'The sea', ruinbyen: 'The ruined city', oya: 'The island', bum: 'The crooked houses', arena: 'The arena', kopiene: 'The copies', romskip: 'The spaceship' };
 let saved = null; // der du slapp sist, og kartet som hører til
 
 const HELP = vr ? [
@@ -241,11 +239,11 @@ async function fetchModes() {
   await Promise.all(MODES.map(async ({ key }) => { modes[key] = await loadMap(key).catch(() => null); }));
   $('modes').replaceChildren(...MODES.filter(({ key }) => modes[key]).map((mode) => {
     const button = document.createElement('button');
-    const best = bestOf(mode);
+    const note = noteOf(mode);
     button.textContent = mode.name;
-    if (best) {
+    if (note) {
       const small = document.createElement('small');
-      small.textContent = `Best: ${best}`;
+      small.textContent = note;
       button.append(small);
     }
     button.addEventListener('click', () => enter(modes[mode.key]));

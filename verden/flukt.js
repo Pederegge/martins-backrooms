@@ -10,6 +10,7 @@ import { Space, canvasTexture, earth, planet, ringOf, shader } from './kosmos.js
 import { Homecoming, STAYS } from './hjemkomst.js';
 import { loadJungle } from './jungel.js';
 import { loadApes } from './ape.js';
+import { won } from './ett-liv.js';
 import { madeIt } from './lagret.js';
 
 const [CLIMB, TUNNEL, FLY, HYPER, HOME, CREDITS] = [7.5, 7, 42, 13, 13, 46]; // sekunder i hver del av turen
@@ -314,7 +315,12 @@ export class Finale extends Film {
       this.stars.stars.rotation.x *= Math.exp(-delta * 2.5);
       this.stars.stars.rotation.y *= Math.exp(-delta * 2.5);
       if (time > 3 && this.flight.flying) { this.flight.straight(); this.stars.stars.rotation.set(0, 0, 0); } // ingen ser himmelen nå
-      if (time > HYPER) { madeIt(); this.go('hjem'); }
+      if (time > HYPER) {
+        const { quest } = game;
+        if (quest.single) game.say(won(quest), 8);
+        else madeIt();
+        this.go('hjem');
+      }
     }
     if (home || (part === 'hyper' && time > HYPER - 0.9)) this.approach(delta, part === 'hyper' ? 0 : part === 'hjem' ? time : HOME + time);
     if (part === 'hjem') {
