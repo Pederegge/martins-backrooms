@@ -1,6 +1,7 @@
 // Formene i ruinbyen: hus med tykke vegger og bruddkanter, dekker med armeringsjern, slitte søyler, bilvrak og betongklumper.
 import * as THREE from 'three';
 
+export const CLIMB = 3; // så mange etasjer opp kan man klatre i ruinene
 export const roll = (n) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
@@ -106,7 +107,8 @@ export function column({ wall, iron }, x, z, low, high, r, seed, { tint = [1, 1,
 }
 
 // Et utbombet hus. Veggene er tykke, vinduene har dype karmer, og toppen er revet av skrått.
-// Med solid får du bare vite hva som er i veien nede på gata: walls er [ax, az, bx, bz] og posts er søylene. Da er det du støter mot, det samme som du ser.
+// Med solid får du bare vite hva som er i veien, så det du støter mot og klatrer på, er det samme som du ser: walls er [ax, az, bx, bz, lo, hi], der hver bit
+// av veggen er tett fra lo til hi, floors er etasjene, og posts er søylene. Høyere enn CLIMB regnes det ikke.
 export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0, worn = 1, open = [], firm = false } = {}, solid = null) {
   const { wall, concrete, edge, iron } = piles;
   const nx = Math.max(1, Math.round((x1 - x0) / 4));
@@ -123,12 +125,12 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
     const top = Math.max(0.5, tall(i, j)) * high + low + 0.35;
     if ((i && i < nx && j && j < nz) && top > low + 2 * high) continue; // søylene inne i huset ses nesten ikke
     const [x, z] = at(i, j);
-    if (solid) { if (!low) solid.posts.push({ x, z, r: 0.27, top }); continue; }
+    if (solid) { solid.posts.push({ x, z, r: 0.27, top, low: low || undefined }); continue; }
     column({ wall: concrete, iron }, x, z, low, top, 0.27, seed + i * 3 + j * 17, { tint: shade(3), broken: true, parts: top > 9 ? 1 : 2, sides: 4, bars: top < 8 ? 3 : top < 16 ? 1 : 0 });
   }
   const stands = (i, j, f) => i >= 0 && j >= 0 && i < nx && j < nz && Math.min(tall(i, j), tall(i + 1, j), tall(i, j + 1), tall(i + 1, j + 1)) >= f - 0.6
     && !(i > 0 && j > 0 && i < nx - 1 && j < nz - 1 && f < floors && roll(seed + f + i * 3 + j) > 0.35);
-  if (!solid) for (let f = 1; f <= floors; f++) {
+  for (let f = 1; f <= (solid ? Math.min(floors, CLIMB) : floors); f++) {
     const y = low + f * high;
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       if (!stands(i, j, f)) continue;
@@ -138,13 +140,14 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
       const box = [x - (i ? 0 : 0.3), x + dx + (i < nx - 1 ? 0 : 0.3), z - (j ? 0 : 0.3), z + dz + (j < nz - 1 ? 0 : 0.3)];
       const loose = gone.filter(Boolean).length > 1 && roll(seed + f * 3 + i + j * 5) > 0.45;
       const [tx, tz] = loose ? [(roll(seed + f + i) - 0.5) * 0.34, (roll(seed + f + j) - 0.5) * 0.34] : [0, 0];
-      slab({ top: concrete, edge: concrete, iron }, box, (a, b) => y + (a - x - dx / 2) * tx + (b - z - dz / 2) * tz, 0.28, seed + f * 13 + i * 5 + j * 7,
-        { broken: gone, tint: shade(y), bars: f < 3 ? 1.3 : f < 5 ? 0.7 : 0, rough: 0.9, lid: y < 7.5 || f === floors, step: f < 3 ? 1.1 : 2, joints: f < 2 ? 2 : 1 });
+      const height = (a, b) => y + (a - x - dx / 2) * tx + (b - z - dz / 2) * tz;
+      if (solid) { solid.floors.push({ x0: box[0], x1: box[1], z0: box[2], z1: box[3], at: height }); continue; }
+      slab({ top: concrete, edge: concrete, iron }, box, height, 0.28, seed + f * 13 + i * 5 + j * 7,
+        { broken: gone, tint: shade(y), bars: f < 3 ? 1.3 : f < 5 ? 0.7 : 0, rough: 0.9, lid: y < 7.5 || f <= CLIMB || f === floors, step: f < 3 ? 1.1 : 2, joints: f < 2 ? 2 : 1 });
     }
   }
 
   const facade = (ax, az, bx, bz, f, k, i0, j0, i1, j1) => {
-    if (solid && low) return;
     const [h0, h1] = [tall(i0, j0), tall(i1, j1)];
     if (Math.max(h0, h1) < f + 0.1) return;
     if (f === 0 && open.some(([ox, oz]) => Math.hypot((ax + bx) / 2 - ox, (az + bz) / 2 - oz) < 3)) return;
@@ -180,14 +183,24 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
     const [d0, d1] = [long * (0.24 + 0.1 * roll(k)), long * (0.7 + 0.08 * roll(k + 3))];
     if (door && whole) ring.splice(1, 0, [d0, y0], [d0 - 0.12, y0 + 0.7], [d0 + 0.18, y0 + 1.5], [mix(d0, d1, 0.4), y0 + 2.25], [mix(d0, d1, 0.7), y0 + 2.05], [d1 + 0.1, y0 + 1.3], [d1, y0]);
     if (solid) {
-      let from = null;
-      for (let i = 0; i <= 24; i++) {
-        const u = (i / 24) * long;
-        const n = Math.min(steps - 1, Math.floor((i / 24) * steps));
-        const top = whole ? y1 : mix(line[n][1], line[n + 1][1], (i / 24) * steps - n);
-        const shut = i < 24 && top > y0 + 0.5 && !(door && whole && u > d0 && u < d1);
-        if (shut && from === null) from = u;
-        if (!shut && from !== null) { solid.walls.push([...spot(from, 0, 0.15), ...spot(u, 0, 0.15)].filter((_, q) => q % 3 !== 1)); from = null; }
+      // Hullene i veggen: vinduene, og det granaten tok.
+      const gaps = shot ? (whole && !door ? [[long * (0.35 + 0.3 * roll(k)) - 0.85, long * (0.35 + 0.3 * roll(k)) + 0.85, y0 + 0.62, y0 + 2.3]] : [])
+        : wide.filter(([p, q]) => whole || Math.min(edgeAt(p), edgeAt(q), edgeAt((p + q) / 2)) >= lintel + 0.3).map(([p, q]) => [p, q, sill, lintel]);
+      const cuts = [...new Set([...Array.from({ length: 13 }, (_, i) => (i / 12) * long), ...gaps.flatMap(([p, q]) => [p, q]), ...(door && whole ? [d0, d1] : [])])].sort((p, q) => p - q);
+      let last = null;
+      for (let i = 1; i < cuts.length; i++) {
+        const [p, q] = [cuts[i - 1], cuts[i]];
+        const u = (p + q) / 2;
+        if (q - p < 0.02 || (door && whole && u > d0 && u < d1)) { last = null; continue; }
+        const n = Math.min(steps - 1, Math.floor((u / long) * steps));
+        const top = whole ? y1 : Math.round(mix(line[n][1], line[n + 1][1], (u / long) * steps - n) * 10) / 10;
+        const hole = gaps.find(([a, b]) => u > a && u < b);
+        const parts = hole ? [[y0, Math.min(top, hole[2])], [hole[3], top]] : [[y0, top]];
+        const name = parts.flat().join();
+        const [from, to] = [spot(p, 0, 0.15), spot(q, 0, 0.15)];
+        if (last?.name === name) { for (const w of last.walls) [w[2], w[3]] = [to[0], to[2]]; continue; }
+        last = { name, walls: parts.filter(([a, b]) => b > a + 0.1).map(([a, b]) => [from[0], from[2], to[0], to[2], a, b]) };
+        solid.walls.push(...last.walls);
       }
       return;
     }
@@ -215,7 +228,7 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
   };
   // Veggene går slik at utsiden vender ut.
   let k = 0;
-  for (let f = 0; f < (solid ? 1 : floors); f++) {
+  for (let f = 0; f < (solid ? Math.min(floors, CLIMB + 1) : floors); f++) {
     for (let i = 0; i < nx; i++) {
       const [ax] = at(i, 0);
       facade(ax + dx, z0 - 0.2, ax, z0 - 0.2, f, k++, i + 1, 0, i, 0);
@@ -232,8 +245,8 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
       for (let j = 0; j < nz; j++) {
         if (Math.min(tall(m, j), tall(m, j + 1)) < f + 0.9 || roll(seed + f * 3 + j * 7) > 0.8) continue;
         const [x, z] = at(m, j);
-        if (solid) { if (!low) solid.walls.push([x, z, x, z + dz]); continue; }
         const y = low + f * high;
+        if (solid) { solid.walls.push([x, z, x, z + dz, y, y + high - 0.28]); continue; }
         const c = times(shade(y), 0.8);
         wall.quad([x, y, z], [x, y, z + dz], [x, y + high - 0.28, z + dz], [x, y + high - 0.28, z], c, null, 0.3);
       }

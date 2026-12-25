@@ -4,6 +4,7 @@ import { MODES, noteOf } from './moduser.js';
 import { HuntGame } from '../monstre/jaktspill.js';
 import { PLACES, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
+import { keepNew } from './utgave.js';
 
 const LAST_ROOM = 'martins-backrooms.siste';
 const LAST_CODE = 'martins-backrooms.sistekode';
@@ -183,6 +184,7 @@ addEventListener('keydown', (e) => {
 // --- Inn og ut av spillet ---
 
 function leave() {
+  newest();
   fetchModes();
   findSaved();
   game.journey = null;
@@ -254,9 +256,11 @@ async function fetchModes() {
 
 // Ligger siden åpen i bakgrunnen, hentes siste utgave når man kommer tilbake til den.
 let left = 0;
+const idle = () => !game.running && !$('play').disabled && $('fetch').hidden;
+const newest = keepNew($('version'), idle);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) left = Date.now();
-  else if (left && Date.now() - left > AWAY && !game.running && !$('play').disabled) location.reload();
+  else if (left && Date.now() - left > AWAY && idle()) location.reload();
 });
 
 drawKeys();

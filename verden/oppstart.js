@@ -24,6 +24,7 @@ function tried(set) {
 
 const second = tried();
 const worker = navigator.serviceWorker;
+worker?.addEventListener('message', ({ data }) => { if (data === 'old') $('problem').textContent = 'No wifi. This can be an older version.'; });
 
 async function freshFiles() {
   if (!worker || worker.controller || second) return;
@@ -71,6 +72,7 @@ async function failed(error) {
   // Våkner spillet likevel etterpå, har side.js satt sin egen tekst på knappen.
   $('play').addEventListener('click', () => { if ($('play').textContent === 'Try again') location.reload(); });
   $('about').textContent = STEPS[step()];
+  $('older').hidden = false;
   window.trouble?.(`Stopped at ${step()}, ${files} files. ${error?.message ?? 'No answer'}`);
 }
 

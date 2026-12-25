@@ -32,6 +32,7 @@ export const KINDS = {
   kjempe: { health: 4, size: 1.75, head: 0.8, pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
 };
 const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
+const BIG = 10;    // de som tåler så mye, er bosser, og de blir ikke tøffere av at du har sverdet
 const DEEP = 2.3;  // så langt ned i bakken det ligger om dagen, i meter
 const DIG = 3.2;   // sekunder det bruker på å grave seg opp
 export const TORCH = 0.45; // så mye lyser du på det når det er nær
@@ -48,6 +49,7 @@ export class Monster {
   constructor(files, light, bane, sound, context, { kind = 'vanlig', home = null, unmarked = false, danger = 0, moves = null, gentle = null, fierce = 1, place = 0 } = {}) {
     this.moves = moves;
     Object.assign(this, { gentle, fierce, place }); // se verden/lett.js
+    this.grit = 1; // så mye mer de tåler når du har sverdet
     this.danger = danger;
     this.root = new THREE.Group();
     // Alle lages med en gang, så det ikke hakker når det blir et annet slag midt i kampen.
@@ -103,7 +105,7 @@ export class Monster {
   }
 
   heal() {
-    this.health = this.kind.health;
+    this.health = this.kind.health * (this.kind.health < BIG ? this.grit : 1);
     this.armour = this.kind.armour ?? 0;
     this.shield = this.guard ? this.kind.shield ?? 0 : 0;
     if (this.shield) { this.guard.aside = this.guard.kick = 0; this.guard.wear(this.shield, this.kind.shield); }
@@ -365,7 +367,7 @@ export class Monster {
     const { Hode } = this.figure.bones;
     this.figure.update(delta, eye);
     if (this.stretched) { for (const side of 'LR') this.figure.bones[`Overarm${side}`]?.scale.setScalar(1); this.stretched = false; for (const o of this.figure.meshes) if (o.userData.home) o.position.copy(o.userData.home); }
-    if (this.attack && this.sunk === 0) { this.root.updateWorldMatrix(true, true); this.attack.swing(eye); }
+    if (this.attack && this.sunk === 0) { this.root.updateWorldMatrix(true, true); this.attack.swing(this.prey?.eye ?? eye); }
     this.bear(delta);
     if (!Hode) return;
     this.saw(delta);

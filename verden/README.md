@@ -1,6 +1,6 @@
 # Rombyggeren og verdenen
 
-**Midlertidig (25.12.2026):** `trygg/` er en kopi av utgaven fra 24.12 kl. 23.31 (PR 40). `index.html` har en lenke dit. Rett koden i `verden/` og `monstre/`, ikke i `trygg/`. Når spillet er bekreftet å åpne i Martins briller, slettes `trygg/`, `ny.html` og lenken `#older`.
+**Midlertidig (25.12.2026):** `trygg/` er en kopi av utgaven fra 24.12 kl. 23.31 (PR 40). Lenken dit vises bare når spillet ikke starter, og uten `?old` i adressen sendes man til den nyeste. Rett koden i `verden/` og `monstre/`, ikke i `trygg/`. Når spillet er bekreftet å åpne i Martins briller, slettes `trygg/`, `ny.html` og lenken `#older`.
 
 - `bygger/` er siden på Macen, der Martin tegner rommene ovenfra.
 - `verden/` gjør tegningen om til 3D. Åpne den i brillene for å spille.
@@ -14,6 +14,7 @@ Viktige filer i `verden/`:
 - `spill.js`: kollisjon, styrespaker, portaler og lyset (B, Y eller L), som også er pause.
 - `armer.js`: å gå med hendene i VR. Hendene er alltid der armene peker, men stopper foran vegger. Tallene øverst bestemmer hvor lett det er.
 - `rom/martins-kart.json`: kartet Martin tegnet på ark, gjort om til ruter. I rombyggeren ligger det under «Mine rom».
+- `utgave.js`: viser på forsiden når spillet sist ble lagt ut, og laster siden på nytt når det kommer noe nyere.
 - `oppstart.js` og `nyeste.js`: sørger for at samme lenke alltid gir siste utgave. GitHub lar ellers nettleseren bruke lagrede filer i ti minutter. Stopper lastingen, prøver `oppstart.js` én gang til uten `nyeste.js`, og sier så hva som stoppet.
 - `feil.js`: viser feil og tider nederst på siden når noe går galt, for i brillene ser man ikke konsollen.
 - `credits.html`: hvem som har laget lyder og bilder, med lenker til lisensene. Hentes noe nytt utenfra, skal det stå både her og i denne fila.
@@ -53,6 +54,8 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, kopiene, rom
 - `ruinby.js`, `ruinhus.js` og `ruinflate.js`: ruinbyen. `ruinhus.js` lager husene, dekkene, bilvrakene og steinene, og `ruinflate.js` er materialet med ruhet, sot og støv.
   Flatene er fotografert og kommer fra [Poly Haven](https://polyhaven.com) (CC0): Damaged Plaster, Rough Plaster Brick 04, Concrete Debris, Cracked Concrete og Rusty Metal 04. De pakkes med `verktoy/by_bilder.py`.
   Lys og skygge er regnet ut på forhånd og ligger i `bilder/by-lys.webp`. Flytter du noe stort i byen, må bildet lages på nytt med `verktoy/lysrom.js`.
+- `oya.js`, `oykapittel.js`, `snik.js` og `leir.js`: øya, en snikebane. `ROUTES` i `oya.js` er rundene til vaktene, og `HOUSES`, `ACROSS` og `LOOSE` i `leir.js` er murene. Alle murer er høyere enn vaktene, så er det en mur mellom dere, ser de deg ikke.
+  Banankassen er over deg så lenge du dukker (C på skjerm), og radaren over klokka viser murene, vaktene og hva de ser. Antall vakter og hvor lenge de leter står i `lett.js`.
 - `kosmos.js`: galaksen, jorda, planetene og hyperfarten. Bildene er fra NASA og lages med `verktoy/kosmos.py`.
 - `hav.js`: undervannsbanen med luft og perler.
 - `portaler.js`: portalene og tunnelen mellom dem.
@@ -71,6 +74,7 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, kopiene, rom
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.
 - `skip.js`: ribbene, tankene og hologrammene i romskipet.
 - `figurrom.js`: veggen ved siden av speilet i lobbyen, der man velger hvilken ape man er. Valget ligger i `monstre/valgt.js`.
+- `trener.js`: lysende hender og noen få ord som viser hvordan man går fort og svømmer. Den tier når man har fått det til én gang. Hendene lages i `viserhender.js`.
 - `lobby.js`: lobbyen der du våkner, etter tegningen til Martin: bordet med øksene, speilet, benken og det låste skapet. Bak speilet er en hemmelig gang med kontrollpult, monstertavle, bann-hammer og spillerliste. Hammeren (`hammer.js`) kan tas ned og svinges, og det du slår på, blir stemplet BANNED. Den blir i lobbyen. Lista gjør ingenting før flere kan spille sammen.
 - `apelyd.js`: lydene apen lager innimellom, etter hvordan den har det. Pausene og stemningene står øverst i fila.
 - `intro.js`: starten. Du styrer selv i jungelen (`jungel.js`) og velger selv om du vil lære å gå, skyve deg opp og klatre (`ovelser.js`). Så kommer UFO-en (`ufo.js`), turen ut i galaksen og benken i romskipet (`inngrep.js`, med lampene og røyken i `operasjonslys.js` og romvesenet og laseren i `forsok.js`). Tidene står øverst i filene. `film.js` er felles for starten og slutten. Bladene, barken og skogbunnen til jungelen lages i Blender med `verktoy/jungel.py`.
@@ -80,7 +84,7 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, kopiene, rom
 - `ute.js`: gress, bakker, hus, himmel og gjerde på bum-kartet.
 - `romvesen.js`: de store hodene som kikker ned der taket skulle vært. Bare husene har tak.
 - `partitur.js`: musikken. På kartene i spillet er den hjertet i `puls.js`. Rom fra rombyggeren har musikken som er valgt der.
-- `puls.js`: hjertet. Musikken er stille eller lav det meste av tiden og skinner i korte høydepunkter, mens resten av lyden viker. Et nytt høydepunkt lages med `game.sound.shine(kind, sekunder)`, der kind er `rolig`, `jakt` eller `stor`. Tempoet går i fire trinn, fra 77 slag i hvile til 108 i jakt, og hvert trinn har sine egne instrumenter. Når det er 60 sekunder igjen på klokka (`left` i `mood()`), går den for fullt på 120 slag, på alle kart, også i havet. Lobbyen har en roligere utgave. Når romjageren er klar på romskipet, tar låten `flukt` over og følger scenene i `Finale` (`ACTS` i `partitur.js`): heltetemaet mens du flyr, et løft når siktet er låst (`locked`), 120 slag i hyperfarten og dur når jorda kommer. Bongoer, congas og store trommer spilles slag for slag etter mønstrene i `WALK`, `CREEP`, `RUN` og `STORM`, og bongoene kommer sist. På flukten svarer et kor av sjimpanser temaet (`fly-aper*`, `hyper-aper*`, `hjem-aper` og `ut-drag`). De er klippet av de samme opptakene som stemmen til apen, så kilden over gjelder dem også. Lydene ligger i `lyd/puls/`.
+- `puls.js`: hjertet. Musikken er stille eller lav det meste av tiden og skinner i korte høydepunkter, mens resten av lyden viker. Et nytt høydepunkt lages med `game.sound.shine(kind, sekunder)`, der kind er `rolig`, `jakt` eller `stor`. Tempoet går i fire trinn, fra 77 slag i hvile til 108 i jakt, og hvert trinn har sine egne instrumenter. Når det er 60 sekunder igjen på klokka (`left` i `mood()`), går den for fullt på 120 slag, på alle kart, også i havet. Lobbyen har en roligere utgave. Når romjageren er klar på romskipet, tar låten `flukt` over og følger scenene i `Finale` (`ACTS` i `partitur.js`): heltetemaet mens du flyr, et løft når siktet er låst (`locked`), 120 slag i hyperfarten og dur når jorda kommer. Strykerne er med vilje sjeldne: fela og celloen kommer bare i `rare`, hver åttende runde. Bongoer, congas og store trommer spilles slag for slag etter mønstrene i `WALK`, `CREEP`, `RUN` og `STORM`, og bongoene kommer sist. På flukten svarer et kor av sjimpanser temaet (`fly-aper*`, `hyper-aper*`, `hjem-aper` og `ut-drag`). De er klippet av de samme opptakene som stemmen til apen, så kilden over gjelder dem også. Lydene ligger i `lyd/puls/`.
 
   Instrumentene er fra VSCO 2 CE, VCSL og Karoryfer (CC0). Fiolinen er klipp av innspillinger med John Garner, MinJi Kim og Ko Donghwi (Team DR) fra [Bach Violin Dataset](https://github.com/salu133445/bach-violin-dataset), brukt med lisensen [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). De er klippet, stemt og lagt i et felles rom. Navnene må bli stående i rulleteksten.
 - `verktoy/kart.mjs`: lager romskipet, bum-kartet og arenaen, og legger oppdraget inn i Martins kart. Står basen der fra før, røres ikke Martins kart.

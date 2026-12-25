@@ -410,7 +410,7 @@ export class Game {
       const hand = hands[source.handedness === 'left' ? 'L' : 'R'];
       if (!hand.fresh) continue;
       const force = hand.touch ? hand.force ?? 0.4 : 0.4;
-      source.gamepad?.hapticActuators?.[0]?.pulse?.(0.15 + 0.5 * force, 15 + 25 * force);
+      source.gamepad?.hapticActuators?.[0]?.pulse?.(Math.min(1, 0.15 + 0.5 * force + 0.2 * this.arms.rhythm), 15 + 25 * force);
     }
     if (this.arms.leapt) { this.arms.leapt = false; this.shudder?.(0.45, 45); }
   }
@@ -967,13 +967,24 @@ export class Game {
     if (!this.inVR) this.camera.position.y += (EYES - eyes) * Math.min(1, delta * 14);
   }
 
+  // På skjerm: noe å klatre på rett foran deg.
+  holdNear() {
+    if (!this.bane.holdAt) return null;
+    const flat = Math.hypot(this.forward.x, this.forward.z) || 1;
+    for (const d of [0.35, 0.55]) for (const y of [-0.45, 0, 0.2]) {
+      const hold = this.bane.holdAt(this.head.x + this.forward.x / flat * d, this.head.y + y, this.head.z + this.forward.z / flat * d);
+      if (hold) return hold;
+    }
+    return null;
+  }
+
   // Holder kroppen over bakken og under taket.
   settle(delta, at, swimming) {
     const bottom = this.baseAt(at.x, at.z);
     const slow = Math.min(1, delta * 12);
     if (!this.inVR) {
       // Hold V inntil en stamme for å klatre.
-      const trunk = !swimming && this.keys.has('KeyV') && trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5);
+      const trunk = !swimming && this.keys.has('KeyV') && (trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5) ?? this.holdNear());
       const over = this.low - bottom;
       const falling = !swimming && !trunk && over > (this.fallSpeed ? 0 : 0.35); // små kanter og bakker går du mykt ned
       this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * delta) : 0;

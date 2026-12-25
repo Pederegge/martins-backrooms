@@ -1,22 +1,28 @@
-// Det som skjer på øya. Du må snike deg til portalen forbi lyskastere, piggtråd og vakter. Blir du oppdaget, kommer alle sammen.
-// Det koster ikke et liv å bli tatt. Du begynner på stranden igjen, og vaktene du har felt, blir liggende.
+// Det som skjer på øya. Du sniker deg gjennom leiren til portalen, fra mur til mur, mens vaktene går rundene sine og lyskasterne sveiper.
+// Blir du oppdaget, kommer de nærmeste. Holder du deg skjult lenge nok, gir de seg og går tilbake.
+// Det koster ikke et liv å bli tatt. Du begynner i begynnelsen av den delen av leiren du var kommet til.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { CELL } from './bane.js';
 import { FENCES, GRASS, LAMPS, PALMS, ROUTES, ground } from './oya.js';
 import { Throwing } from './kast.js';
-import { GUARDS, RUNES, SEEN } from './lett.js';
+import { Radar, Ways, bananaBox } from './leir.js';
+import { GUARDS, HUNT, RELIEF, RUNES, SEEN } from './lett.js';
 import { beat } from './ror.js';
 import { Pile } from './ruinlys.js';
 import { shapes } from './storm.js';
-import { Eye, Lamp, Watch } from './snik.js';
+import { Eye, Lamp, SIGHT, Watch, clear } from './snik.js';
 import { Lightning } from './uvaer.js';
 import { loadGuards, outside } from './vakter.js';
 
-const LOOSE = [[29.5, 49], [35, 46.5], [21, 40.6], [34, 36.8], [46, 36.6], [25, 31.6], [47, 28.6], [30, 25], [41.5, 21.4]]; // kokosnøtter på bakken
-// Runesteinene porten mangler ligger ett sted i hvert av disse områdene, alltid nær en vakt eller et lys.
-const HOLDS = [[[19, 37], [46, 37.5], [38, 36.5]], [[47, 28], [22, 26.5], [39, 27]], [[24, 14.5], [40, 14.5], [46, 18]]];
+const LOOSE = [[29.5, 49], [35, 46.5], [21, 43.6], [29.4, 37], [37, 32.6], [46.4, 36], [24.2, 31.4], [29.4, 24.6], [45.8, 24], [31.7, 18.4], [41.5, 18.8]]; // kokosnøtter på bakken
+// Runesteinene porten mangler: to i hver av de store gårdene, inne i et hus eller bak en mur, og én oppe ved porten. Hver ligger på ett av stedene i lista si.
+const HOLDS = [[[24.4, 36.4], [25, 34.8], [17.4, 34.6]], [[42.2, 36.4], [49.2, 36], [38.8, 34.8]], [[20.8, 24.4], [23.6, 25.6], [12.8, 25.2]], [[40.8, 26], [48.4, 24.2], [36.6, 24]], [[25.4, 13.6], [40.6, 13.6], [29.6, 11]]];
+// Der du begynner igjen når du er tatt: under hvilken z det gjelder, og ruta.
+const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const EARS = 9;                        // så langt unna hører en vakt noe som faller
+const CRATE = [30.6, 50.4];            // banankassen på stranden
+const DUCK = [0.2, 0.12];              // så mye må du dukke i brillene før kassen er over deg, og før den er av igjen
 
 const clamp = THREE.MathUtils.clamp;
 
@@ -36,14 +42,26 @@ export class Island {
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
     this.bolts = new Lightning(this.group, game.sound);
     this.eye = new Eye(game);
-    this.hidden = (head) => head.y - ground.at(head.x, head.z) < 1.05 && GRASS.some(([x, z, r]) => Math.hypot(head.x - x, head.z - z) < r);
+    // Hvor godt du er gjemt for noen så langt unna, fra 0 til 1. Kassen er bare en kasse så lenge den står stille.
+    this.veiled = (head, far) => {
+      if (this.boxed && far > 0.45) return this.still > 0.35 ? 1 : far > 6 ? 1 : 0.5;
+      return far > 1.7 && head.y - ground.at(head.x, head.z) < 1.05 && GRASS.some(([x, z, r]) => Math.hypot(head.x - x, head.z - z) < r) ? 1 : 0;
+    };
+    this.hidden = (head) => this.veiled(head, 5) >= 1;
+    this.known = { x: 0, z: 0 };
+    this.lost = 0;
     this.lamps = LAMPS.map((l) => new Lamp(this.group, ground.at, l));
+    this.radar = new Radar(bane.walls, SIGHT);
+    quest.panel.add(this.radar.mesh);
+    this.box();
     this.nuts();
     this.runes();
     if (game.wrecked) this.wake();
     loadGuards().then((file) => {
       if (this.gone) return;
-      this.guards = ROUTES.slice(0, GUARDS).map((route) => new Watch(file, game, bane, this.group, route, { ground: ground.at, hidden: this.hidden, pass }));
+      const wires = FENCES.flatMap(({ z, gaps }) => [0, ...gaps.flat(), bane.wide * CELL].reduce((out, x, i, all) => (i % 2 ? out : [...out, [x, z, all[i + 1], z]]), []));
+      const ways = new Ways(bane, bane.wide * CELL, bane.long * CELL, wires, ROUTES[0][0]);
+      this.guards = ROUTES.slice(0, GUARDS).map((route) => new Watch(file, game, bane, this.group, route, { ground: ground.at, veiled: this.veiled, ways }));
       game.cold = true;
       this.aims();
     }).catch(console.error);
@@ -111,6 +129,46 @@ export class Island {
     });
   }
 
+  // Banankassen. Den ligger på stranden, og når du har den, er den over deg så lenge du dukker.
+  box() {
+    this.crate = bananaBox(new Pile(), this.world.mats.wood);
+    const [x, z] = CRATE;
+    this.crate.position.set(x, ground.at(x, z), z);
+    this.crate.rotation.set(0, 0.5, 0);
+    this.group.add(this.crate);
+    this.shine = new THREE.Group();
+    this.shine.add(look.billboards([{ place: [x, ground.at(x, z) + 0.5, z, 0], size: [2.6, 2.2], tint: [0.55, 0.4, 0.14, 0] }], look.halo()));
+    this.group.add(this.shine);
+    Object.assign(this, { owned: false, boxed: false, still: 0, lid: 0, was: null });
+  }
+
+  // Dukker du, kommer kassen ned over deg. Står den stille, ser ingen forskjell på den og de andre kassene.
+  hide(delta, head) {
+    const { game, crate } = this;
+    if (!this.owned) {
+      if (Math.hypot(head.x - CRATE[0], head.z - CRATE[1]) > 1.15) return;
+      this.owned = true;
+      this.shine.visible = false;
+      game.sound.once('bit');
+      game.say(game.inVR ? 'Duck to hide\nin the box!' : 'Hold C to hide\nin the box!', 5);
+    }
+    const low = game.inVR ? (game.standing ?? 0) - game.camera.position.y : game.keys.has('KeyC') ? 1 : 0;
+    const boxed = !game.trip && low > DUCK[this.boxed ? 1 : 0] && head.y - ground.at(head.x, head.z) < 1;
+    const speed = this.was ? Math.hypot(head.x - this.was.x, head.z - this.was.z) / Math.max(delta, 0.001) : 0;
+    this.was = { x: head.x, z: head.z };
+    this.still = speed < 0.22 ? this.still + delta : 0;
+    if (boxed !== this.boxed) {
+      this.boxed = boxed;
+      this.still = 0;
+      game.sound.from('knirk', [head.x, head.y, head.z], { level: 0.8, rate: 1.5 });
+      if (boxed) crate.rotation.set(0, Math.atan2(-game.forward.x, -game.forward.z), 0);
+    }
+    this.lid += ((boxed ? 1 : 0) - this.lid) * Math.min(1, delta * 14);
+    crate.visible = this.lid > 0.04;
+    // Kassen kommer ovenfra, så den aldri går gjennom ansiktet ditt.
+    crate.position.set(head.x, ground.at(head.x, head.z) + 1.1 * (1 - this.lid) + (speed > 0.22 && boxed ? 0.05 : 0), head.z);
+  }
+
   // Porten åpner seg først når alle steinene er funnet, så det hjelper ikke å løpe rett dit.
   runes() {
     this.got = 0;
@@ -139,17 +197,18 @@ export class Island {
   // Skjermen er mørk, eller noe annet tar over bildet.
   sheathe() {
     this.eye.mesh.visible = false;
+    this.crate.visible = !this.owned;
     if (this.back && this.game.trip?.moved) this.restart();
   }
 
   aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
 
   // Det porten sier når den er stengt.
-  get shut() { const left = RUNES - this.got; return `${left} rune ${left > 1 ? 'stones' : 'stone'} left`; }
+  get shut() { if (this.found) return 'Lose the guards first!'; const left = RUNES - this.got; return `${left} rune ${left > 1 ? 'stones' : 'stone'} left`; }
 
-  get lines() { return this.alarm ? ['They saw', 'you! RUN'] : this.found ? ['The gate', 'is open'] : ['Rune stones', `${this.got} of ${RUNES}`]; }
+  get lines() { return this.alarm ? (this.lost > 1 ? ['Searching', 'HIDE!'] : ['They saw', 'you! RUN']) : this.found ? ['The gate', 'is open'] : ['Rune stones', `${this.got} of ${RUNES}`]; }
 
-  get mood() { return { tension: this.alarm ? 1 : 0.35 + 0.6 * this.level, hunted: this.alarm }; }
+  get mood() { return { tension: this.alarm ? 1 : 0.35 + 0.6 * this.level, hunted: this.alarm && this.lost < 3 }; }
 
   update(delta) {
     const { game, throwing } = this;
@@ -157,27 +216,45 @@ export class Island {
     this.time += delta;
     if (this.waking != null) this.blink(delta);
     this.bolts.update(delta, { every: 14, strong: 0.26, at: head, ahead: 0 });
-    if (!this.unlocked && this.found) { this.unlocked = true; game.unlock(); }
     if (this.quest.late && !this.alarm) this.raise(); // tiden er ute, og alle leter etter deg
+    // Porten er stengt mens de jager deg, så det hjelper ikke å løpe rett dit. Er tiden ute, står den åpen likevel.
+    const open = this.found && (!this.alarm || this.quest.late);
+    if (open !== Boolean(this.unlocked)) {
+      this.unlocked = open;
+      if (open) game.unlock(); else game.relock(new Set());
+    }
     this.watch(delta, head);
     throwing.update(delta);
   }
 
   watch(delta, head) {
     const { game, throwing } = this;
+    this.hide(delta, head);
     const blind = Boolean(game.skills?.active('usynlig'));
     const nowhere = { x: 0, y: 0, z: 999 };
     const you = blind ? nowhere : head;
+    const late = this.quest.late && !blind;
+    if (this.alarm) {
+      if (late) this.lost = 0;
+      // De ser hvilken vei du løper, så de følger med et øyeblikk etter at du er borte.
+      if (this.lost < 0.8 && !this.hidden(head)) { this.known.x = head.x; this.known.z = head.z; }
+    }
+    const { known, lost, alarm } = this;
     let much = 0;
-    for (const l of this.lamps) much = Math.max(much, l.update(delta, you, { bane: this.bane, hidden: this.hidden, alarm: this.alarm && !blind }));
+    let saw = null;
+    for (const l of this.lamps) much = Math.max(much, l.update(delta, you, { bane: this.bane, hidden: this.hidden, alarm, known }));
+    // Bare de to nærmeste og de som ser deg, løper etter. Resten blir på rundene sine og passer på.
+    const near = alarm ? this.guards.filter((g) => g.up).sort((a, b) => Math.hypot(a.x - known.x, a.z - known.z) - Math.hypot(b.x - known.x, b.z - known.z)).slice(0, 2) : [];
     for (const g of this.guards) {
-      if (g.update(delta, this.alarm ? head : you, { alarm: this.alarm }) === 'tatt') {
+      if (g.state === 'borte' && g.rested > RELIEF && !alarm) this.relieve(g, head);
+      if (g.update(delta, you, { alarm, chase: near.includes(g) || g.strength > 0, known, lost }) === 'tatt') {
         if (game.skills?.use?.('sjokk')) { g.hit({ x: g.x - head.x, z: g.z - head.z }); game.say('Shock!', 2.5); continue; }
         this.taken('They got you.');
         return;
       }
-      much = Math.max(much, g.strength ?? 0);
+      if (g.strength > much) { much = g.strength; saw = g; }
     }
+    this.radar.update(delta, head, game.forward, this.guards, { alarm });
     if (throwing.targets.some((g) => !g.up)) {
       this.aims();
       const left = throwing.targets.length;
@@ -198,8 +275,14 @@ export class Island {
     if (!this.alarm) {
       const before = this.level;
       this.level = clamp(this.level + (much ? much * SEEN * 0.75 : -0.45) * delta, 0, 1);
-      if (before < 0.12 && this.level >= 0.12) { game.sound.once('ping'); game.shudder(0.35, 80); if (!this.spotted) { this.spotted = true; game.say('Hide in the tall grass!', 4); } }
+      // Halvveis oppdaget: den som ser deg, går bort for å sjekke.
+      if (saw && before < 0.45 && this.level >= 0.45) saw.hear(head);
+      if (before < 0.12 && this.level >= 0.12) { game.sound.once('ping'); game.shudder(0.35, 80); if (!this.spotted) { this.spotted = true; game.say('Get behind a wall!', 4); } }
       if (this.level >= 1) this.raise();
+    } else {
+      this.lost = much ? 0 : this.lost + delta;
+      this.level = clamp(1 - (this.lost - 1) / HUNT, 0, 1);
+      if (this.lost > HUNT + 1) this.escaped();
     }
     this.eye.update(delta, this.level, this.alarm);
     if (!this.told && this.time > 14 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw coconuts\nat the guards!' : 'Click to throw coconuts\nat the guards', 5); }
@@ -210,12 +293,39 @@ export class Island {
     const { game } = this;
     this.alarm = true;
     this.level = 1;
+    this.lost = 0;
+    this.known.x = game.head.x;
+    this.known.z = game.head.z;
     if (!this.guards.some((g) => g.up)) { this.calm(); return; }
     this.siren = game.sound.hold('sirene', [32, 6, 30], { reach: 30 });
     this.siren.set({ level: 0.5 });
     game.sound.from('horn', [32, 6, 30], { level: 1.6, reach: 20 });
     game.shudder(1, 400);
     game.say('RUN!', 3);
+  }
+
+  // Ingen har sett deg på en stund, og de gir seg.
+  escaped() {
+    this.calm();
+    for (const g of this.guards) if (g.mad) g.relax();
+    this.game.sound.once('ping');
+    this.game.say('You lost them!', 3);
+  }
+
+  // En ny vakt tar over runden, og kommer fra det hjørnet som er lengst unna deg. Ser du det, venter den.
+  relieve(g, head) {
+    const far = ([x, z]) => Math.hypot(x - head.x, z - head.z);
+    const from = g.route.reduce((best, p, i) => (far(p) > far(g.route[best]) ? i : best), 0);
+    const [x, z] = g.route[from];
+    if (far([x, z]) < 9 || (far([x, z]) < 26 && clear(this.bane, { x, y: ground.at(x, z) + 1.2, z }, head))) return;
+    g.reset(from);
+    this.aims();
+  }
+
+  // Der du begynner igjen: i den delen av leiren du var kommet til.
+  get begin() {
+    const { head } = this.game;
+    return BACK.find(([z]) => head.z < z)?.[1] ?? this.bane.start();
   }
 
   calm() {
@@ -232,7 +342,7 @@ export class Island {
     this.throwing.drop();
     game.shudder(1, 500);
     game.flat('sjokk', 0.9);
-    game.startTrip('tatt', { ...this.bane.start(), again: true });
+    game.startTrip('tatt', { turn: 0, ...this.begin, again: true });
   }
 
   restart() {
@@ -241,7 +351,8 @@ export class Island {
     this.calm();
     if (why) { this.game.say(why, 4); this.quest.extend(); }
     this.wire = 1;
-    for (const g of this.guards) if (g.up) g.reset();
+    this.was = null;
+    for (const g of this.guards) if (g.up) g.reset(Math.floor(Math.random() * g.route.length)); // aldri helt likt som sist
     for (const l of this.lamps) l.reset();
     this.aims();
   }
@@ -261,6 +372,7 @@ export class Island {
     this.bolts.dispose();
     this.eye.dispose();
     this.throwing.dispose();
+    this.radar.dispose();
     for (const l of this.lamps) l.dispose();
     for (const g of this.guards) g.dispose();
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
@@ -268,17 +380,3 @@ export class Island {
     game.camera.updateProjectionMatrix();
   }
 }
-
-// Vaktene går gjennom åpningene i piggtråden. Svarer med det neste stedet på veien.
-function pass(from, to) {
-  const way = Math.sign(to.z - from.z);
-  const between = FENCES.filter((f) => (f.z - from.z) * way > 0 && (to.z - f.z) * way > 0).sort((a, b) => (a.z - b.z) * way);
-  const f = between[0];
-  if (!f) return to;
-  const cost = ([a, b]) => { const x = clamp(from.x, a + 0.8, b - 0.8); return Math.abs(x - from.x) + Math.abs(to.x - x); };
-  const [a, b] = [...f.gaps].sort((p, q) => cost(p) - cost(q))[0];
-  if (from.x > a + 0.5 && from.x < b - 0.5) return { x: clamp(from.x, a + 0.8, b - 0.8), z: f.z + way };
-  // Ved siden av åpningen: gå langs tråden først, så den ikke går rett i den.
-  return { x: clamp(from.x, a + 0.9, b - 0.9), z: Math.abs(f.z - from.z) < 1.4 ? from.z : f.z - way * 1.2 };
-}
-
