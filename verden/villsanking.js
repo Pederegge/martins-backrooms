@@ -296,7 +296,7 @@ export class Gathering {
   click() {
     const { game } = this;
     const ready = this.wanted || Boolean(this.chapter.wary);
-    if (game.inVR || !ready || this.swing || this.chapter.armedWith?.()) return ready;
+    if (game.inVR || !ready || this.swing || this.chapter.armedWith?.() || this.chapter.use?.resting) return ready;
     this.swing = STROKE;
     this.struck = false;
     game.sound?.once('kast');
@@ -363,7 +363,7 @@ export class Gathering {
       this.wanted = !building && Boolean(this.nearest(head, NEAR) || (worn && worn.far < NEAR));
       if (this.wanted && !this.told.chop) { this.told.chop = true; if (this.stuff.kept) game.say(game.inVR ? 'Hit bamboo, vines and rocks.\nThen press A to build!' : 'Click bamboo, vines and rocks.\nThen press F to build!', 5); }
     }
-    const busy = game.trip || game.scare || game.slings?.hanging || this.chapter.armedWith?.();
+    const busy = game.trip || game.scare || game.slings?.hanging || this.chapter.use?.resting || this.chapter.armedWith?.();
     const show = (this.wanted || this.chapter.wary || building || this.swing > 0) && !busy && !(game.inVR && (!hands.R || game.arms.hands.R.hung));
     this.out += ((show ? 1 : 0) - this.out) * Math.min(1, delta * 12);
     tool.visible = this.out > 0.05 && (!game.inVR || Boolean(hands.R));

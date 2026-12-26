@@ -1,11 +1,12 @@
 // Byggetavla man holder i venstre hånd: et bilde av hver del, hva den koster, og hva man har samlet.
 import * as THREE from 'three';
-import { PARTS } from './byggedeler.js';
+import { PACKS, PARTS } from './byggedeler.js';
 
 const COLS = 5;
-const [W, CELL_] = [640, 128];
-const ROWS = Math.ceil(PARTS.length / COLS);
-const H = CELL_ * ROWS + 150;
+const [W, CELL_, TABS] = [640, 128, 74];
+const inPack = (key) => PARTS.flatMap((p, n) => (p.pack === key ? [n] : []));
+const ROWS = Math.max(...PACKS.map(({ key }) => Math.ceil(inPack(key).length / COLS)));
+const H = TABS + CELL_ * ROWS + 150;
 const FONT = 'ui-rounded, system-ui, sans-serif';
 
 // Tegningene av bambus, lian og stein. Midten er i x, y, og s er halve størrelsen.
@@ -96,8 +97,22 @@ export class Board {
     for (let i = 0; i < 40; i++) { pen.fillStyle = `rgba(${i % 2 ? '0,0,0' : '255,230,190'},.05)`; pen.fillRect(0, (i * 53) % H, W, 2 + (i % 5)); }
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
-    PARTS.forEach((p, n) => {
-      const [x, y] = [(n % COLS) * CELL_, Math.floor(n / COLS) * CELL_];
+    // Fanene øverst, én for hver pakke.
+    const { pack } = PARTS[chosen];
+    this.shown = inPack(pack);
+    PACKS.forEach(({ key, name }, i) => {
+      const wide = W / PACKS.length;
+      pen.fillStyle = key === pack ? '#ffcf4a' : 'rgba(0,0,0,.32)';
+      pen.beginPath();
+      pen.roundRect(i * wide + 6, 8, wide - 12, TABS - 14, 16);
+      pen.fill();
+      pen.fillStyle = key === pack ? '#3a2412' : '#ffeec4';
+      pen.font = `800 36px ${FONT}`;
+      pen.fillText(name, (i + 0.5) * wide, TABS / 2 + 2);
+    });
+    this.shown.forEach((n, at) => {
+      const p = PARTS[n];
+      const [x, y] = [(at % COLS) * CELL_, TABS + Math.floor(at / COLS) * CELL_];
       pen.fillStyle = n === chosen ? '#ffcf4a' : 'rgba(0,0,0,.28)';
       pen.beginPath();
       pen.roundRect(x + 5, y + 5, 118, 118, 16);
@@ -118,7 +133,7 @@ export class Board {
       pen.fill();
     });
     const p = PARTS[chosen];
-    const top = CELL_ * ROWS;
+    const top = TABS + CELL_ * ROWS;
     pen.fillStyle = '#ffeec4';
     pen.textAlign = 'left';
     pen.font = `800 44px ${FONT}`;
@@ -164,12 +179,13 @@ export class Board {
     mesh.updateMatrixWorld(true);
   }
 
-  // Delen høyre hånd tar på, -1 hvis den er på tavla uten å ta på noen, og null ellers.
+  // Delen høyre hånd tar på, navnet på fanen, -1 hvis den er på tavla uten å ta på noe, og null ellers.
   touched(hand) {
     const tip = this.mesh.worldToLocal(hand.position.clone().addScaledVector(hand.direction, 0.07));
     if (Math.abs(tip.z) > 0.06 || Math.abs(tip.x) > this.w / 2 || Math.abs(tip.y) > this.h / 2) return null;
-    const n = Math.floor(((0.5 - tip.y / this.h) * H) / CELL_) * COLS + Math.floor(((tip.x / this.w + 0.5) * W) / CELL_);
-    return n < PARTS.length ? n : -1;
+    const [x, y] = [(tip.x / this.w + 0.5) * W, (0.5 - tip.y / this.h) * H - TABS];
+    if (y < 0) return PACKS[Math.min(PACKS.length - 1, Math.floor((x / W) * PACKS.length))].key;
+    return this.shown[Math.floor(y / CELL_) * COLS + Math.floor(x / CELL_)] ?? -1;
   }
 
   dispose() { this.map.dispose(); this.mesh.removeFromParent(); }
