@@ -42,6 +42,39 @@ export class Friend extends Mate {
     return { moving: true, look: this.eye, hands: { L: hand(1), R: hand(-1) } };
   }
 
+  // Et sprang i lufta fra der den er til act.to, som { x, z, h }. act.dips er sant når den svinger seg i en liane: da går det ned i en bue først.
+  arc(delta, act) {
+    const { chimp } = this;
+    const from = act.from ??= { x: chimp.x, z: chimp.z, h: chimp.ground };
+    const { to, dips } = act;
+    act.held = true;
+    act.need ??= dips ? 1.5 : 0.4 + 0.09 * gap(from, to) + 0.07 * Math.abs(to.h - from.h);
+    const t = Math.min(1, act.time / act.need);
+    const k = dips ? smooth(t, 0, 1) : t;
+    chimp.x = from.x + (to.x - from.x) * k;
+    chimp.z = from.z + (to.z - from.z) * k;
+    chimp.ground = from.h + (to.h - from.h) * k + (dips ? -0.9 : 0.5 + 0.12 * Math.abs(to.h - from.h)) * 4 * t * (1 - t);
+    this.turn(delta, to.x, to.z, 12);
+    if (t === 1) { chimp.ground = to.h; return null; }
+    const wave = 0.1 * Math.sin(act.time * 14);
+    return { moving: true, hands: dips ? { L: this.at(0.07, 1.25, 0.1), R: this.at(-0.07, 1.15, 0.1) } : { L: this.at(0.42, 0.8 + wave, 0.1), R: this.at(-0.42, 0.8 - wave, 0.1) } };
+  }
+
+  // Holder i lianen som går rett opp.
+  ride(delta, act, eye) {
+    const { chimp } = this;
+    const from = act.from ??= { x: chimp.x, z: chimp.z, h: chimp.ground };
+    act.held = true;
+    const t = Math.min(1, act.time / act.need);
+    const on = Math.min(1, act.time * 3);
+    chimp.x = from.x + (act.to.x - from.x) * on;
+    chimp.z = from.z + (act.to.z - from.z) * on;
+    chimp.ground = from.h + (act.to.h - from.h) * smooth(t, 0, 1);
+    chimp.heading += 1.2 * delta;
+    if (t === 1) return null;
+    return { look: eye, mood: 'laugh', hands: { L: this.at(0.07, 1.25, 0.08), R: this.at(-0.3 - 0.1 * Math.sin(act.time * 7), 0.9, 0.2) } };
+  }
+
   // Løfter en stein over hodet og kaster den bort. act.rock er steinen, og act.to der den lander.
   heave(delta, act, eye) {
     const { rock, to } = act;
