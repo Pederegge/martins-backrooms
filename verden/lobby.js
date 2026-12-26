@@ -49,7 +49,6 @@ const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skape
 
 // Det som er satt inn langs veggene: navn, x, z, retning og størrelsen på gulvet.
 const FITTINGS = [
-  ['skap', WIDE[0] + 0.02, 9.25, Math.PI / 2, 0.75, 0.55],
   ['kasser', WIDE[1] - 0.02, 9.9, -Math.PI / 2, 1.3, 0.7], ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
 ];
 const HUNG = 2.27;              // så høyt henger bjelkene under taket
