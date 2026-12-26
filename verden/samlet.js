@@ -1,0 +1,161 @@
+// Poengene hver spiller har tjent til sammen, i uka og i dag. Dette går bare oppover, også når man handler. Pungen i oppgaver.js er en annen.
+// Alt ligger på enheten. nett.js kan i tillegg sende det til en liste for hele verden, når den er slått på og spilleren har sagt ja.
+//
+// Flere deler de samme brillene, og hvem som spilte får vi først vite når de velger bokstaver etter runden, se navn.js.
+// Det som tjenes, ligger derfor i en pott til det er klart hvem som skal ha det: når noen velger navn, eller når man kommer til neste bane.
+import { chosenApe } from '../monstre/valgt.js';
+import { onNamed, asking, playing } from './navn.js';
+import { dailyOf, dayOf, empty, isName, randomName, spell, sum, together, weekOf } from './satser.js';
+import { TESTING } from './tester.js';
+
+const STORE = `chimps.samlet${TESTING ? '.test' : ''}`;
+const NOBODY = '';       // den som ikke har valgt bokstaver ennå
+const WEEKS = 12;        // så mange uker huskes
+
+const number = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
+const object = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+const lootOf = (l) => ({ rounds: Array.isArray(l?.rounds) ? l.rounds.filter(Array.isArray) : [], foes: object(l?.foes), extras: object(l?.extras), tasks: Array.isArray(l?.tasks) ? l.tasks : [] });
+
+let book = null;
+let version = 0;
+let told = null;         // den du passerte sist
+export const stamp = () => version;
+
+const fresh = () => ({ name: randomName(), ape: chosenApe(), total: 0, weeks: {}, day: null, world: null });
+
+function read() {
+  if (book) return book;
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(STORE)); } catch { /* da begynner den på nytt */ }
+  const players = {};
+  for (const [who, p] of Object.entries(object(s?.players))) {
+    players[who] = {
+      name: isName(p?.name) ? p.name : randomName(), ape: typeof p?.ape === 'string' ? p.ape : null, total: number(p?.total),
+      weeks: Object.fromEntries(Object.entries(object(p?.weeks)).map(([w, n]) => [w, number(n)])),
+      day: Number.isInteger(p?.day?.day) ? { day: p.day.day, score: number(p.day.score) } : null,
+      world: typeof p?.world?.id === 'string' ? { ...p.world, out: lootOf(p.world.out) } : null,
+    };
+  }
+  book = { players, pot: s?.pot ? { points: number(s.pot.points), week: number(s.pot.week) || weekOf(), day: s.pot.day ?? null, loot: lootOf(s.pot.loot) } : null, before: Boolean(s?.before) };
+  return book;
+}
+
+export function save() {
+  version++;
+  try { localStorage.setItem(STORE, JSON.stringify(book)); } catch { /* da huskes det bare til siden lukkes */ }
+}
+
+const potOf = () => (read().pot ??= { points: 0, week: weekOf(), day: null, loot: empty() });
+const me = () => playing() ?? NOBODY;
+
+// Gir potten til en spiller.
+function give(who) {
+  const { players, pot } = read();
+  if (!pot) return;
+  const p = (players[who] ??= fresh());
+  p.ape = chosenApe();
+  p.total += pot.points;
+  p.weeks[pot.week] = (p.weeks[pot.week] ?? 0) + pot.points;
+  for (const w of Object.keys(p.weeks)) if (+w <= weekOf() - WEEKS) delete p.weeks[w];
+  if (pot.day && (p.day?.day !== pot.day.day || p.day.score < pot.day.score)) p.day = pot.day;
+  if (p.world) { p.world.out = together(p.world.out, pot.loot); if (pot.day) p.world.day = p.day; }
+  book.pot = null;
+}
+
+// Noen har valgt navn. Var det ingen fra før, får de også det som er samlet til nå.
+onNamed((who) => {
+  const { players } = read();
+  give(who);
+  if (players[NOBODY] && who) {
+    const [old, p] = [players[NOBODY], players[who]];
+    p.total += old.total;
+    for (const [w, n] of Object.entries(old.weeks)) p.weeks[w] = (p.weeks[w] ?? 0) + n;
+    if (old.day && (p.day?.day !== old.day.day || p.day.score < old.day.score)) p.day = old.day;
+    delete players[NOBODY];
+  }
+  save();
+});
+
+// Du er kommet til en ny bane. Venter det ingen på navn, er potten din.
+export function settle() {
+  if (asking() || !read().pot) return;
+  give(me());
+  save();
+}
+
+// Noe er tjent. n er poengene, og put legger det i regnskapet som eventuelt sendes.
+export function gain(n, put) {
+  if (!(n > 0)) return;
+  if (read().pot && book.pot.week !== weekOf()) give(me());
+  const before = rival();
+  const pot = potOf();
+  pot.points += Math.round(n);
+  put?.(pot.loot);
+  if (before && score() > before.points) told = before;
+  version++;
+}
+
+// Det som var tjent før denne lista kom. Det teller med på enheten, men sendes ikke.
+export function seed(n) {
+  if (read().before) return;
+  book.before = true;
+  if (n > 0) { const who = me(); (book.players[who] ??= fresh()).total += Math.floor(n); }
+  save();
+}
+
+// En runde i dagens utfordring. Svarer ja første gang i dag.
+export function daily(key, row) {
+  const today = dailyOf();
+  if (today.key !== key) return false;
+  const score = number(today.score(row));
+  if (!score) return false;
+  const pot = potOf();
+  const day = dayOf();
+  const first = pot.day?.day !== day && !Object.values(book.players).some((p) => p.day?.day === day);
+  if (pot.day?.day !== day || pot.day.score < score) pot.day = { day, score };
+  return first;
+}
+
+// --- Listene ---
+
+const points = { week: (p) => p.weeks[weekOf()] ?? 0, all: (p) => p.total, day: (p) => (p.day?.day === dayOf() ? p.day.score : 0) };
+
+// Alle på disse brillene, den beste først. kind er week, day eller all. Rekorden din fra før er med i uka, så det alltid er noen å slå.
+export function ranking(kind) {
+  const { players, pot } = read();
+  const now = me();
+  const rows = Object.entries(pot && !players[now] ? { ...players, [now]: { ...fresh(), name: null } } : players).map(([who, p]) => {
+    let n = points[kind](p);
+    if (who === now && pot) n = kind === 'day' ? Math.max(n, pot.day?.day === dayOf() ? pot.day.score : 0) : n + (kind === 'all' || pot.week === weekOf() ? pot.points : 0);
+    return { who, name: p.name ? spell(p.name) : 'You', ape: who === now ? chosenApe() : p.ape, points: n, you: who === now };
+  });
+  if (kind === 'week') {
+    const best = Math.max(0, ...Object.entries(players[now]?.weeks ?? {}).filter(([w]) => +w !== weekOf()).map(([, n]) => n));
+    if (best) rows.push({ who: null, name: 'Your best week', ape: chosenApe(), points: best, ghost: true });
+  }
+  return rows.filter((r) => r.points > 0).sort((a, b) => b.points - a.points);
+}
+
+export const score = () => ranking('week').find((r) => r.you)?.points ?? 0;
+
+// Den som ligger rett foran deg denne uka. world er lista fra nettet, når den finnes, se nett.js.
+let world = null;
+export function setWorld(rows) { world = rows; version++; }
+export function rival() {
+  const mine = score();
+  const ahead = [...(world ?? []).filter((r) => !r.you), ...ranking('week').filter((r) => !r.you)].filter((r) => r.points >= mine);
+  return ahead.sort((a, b) => a.points - b.points)[0] ?? null;
+}
+
+// Den du nettopp gikk forbi, én gang.
+export function passed() { const r = told; told = null; return r; }
+
+// Spilleren som er framme. make lager en plass til dem hvis de ikke har tjent noe ennå.
+export const profile = (make = false) => read().players[me()] ?? (make ? (book.players[me()] = fresh()) : null);
+export function newName() {
+  const p = profile(true);
+  p.name = randomName();
+  save();
+  return spell(p.name);
+}
+export const keep = () => { if (book) save(); };

@@ -332,7 +332,7 @@ export class Team extends Squad {
     const dead = m.strike(b.x, b.z, game.sword.power, FORCE, 0.3);
     if (m.prey) m.prey.had = m.health;
     if (!dead) return;
-    game.fell(m, V(hunter.x - b.x, 0, hunter.z - b.z).normalize());
+    game.fell(m, V(hunter.x - b.x, 0, hunter.z - b.z).normalize(), false);
     b.foe = null;
     b.rest = 1.5;
     b.stop(b.who.nerve > 0.75 ? 'beat' : 'hop', 1);

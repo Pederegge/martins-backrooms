@@ -1,4 +1,4 @@
-// Sofakroken i lobbyen: en TV med spillkonsollen APE-8, to kontrollere, en sofa med tre plasser og en benk.
+// Sofakroken i lobbyen: en TV med spillkonsollen APE-8, to kontrollere, og en sofa med tre plasser.
 // Ta en kontroller, så sitter du i sofaen og spiller mot en av apene mens den andre ser på. Er du ikke med, spiller de av og til selv.
 // Spillene ligger i retro/ og vet ingenting om rommet. Alt her er i lobbyens egne mål, som i leker.js: ser du på TV-en, er høyre mot minus x.
 import * as THREE from 'three';

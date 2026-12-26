@@ -148,7 +148,7 @@ export class BossRush {
     // Bossen er slått, og da gir de små seg også.
     this.dropPrize();
     game.queue.length = 0;
-    for (const o of game.monsters) if (o.away <= 0) game.fell(o);
+    for (const o of game.monsters) if (o.away <= 0) game.fell(o, null, false);
     this.beaten++;
     this.team.won();
     this.health = 0;
