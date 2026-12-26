@@ -222,16 +222,25 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       #ifdef GLOSS
         uniform sampler2D uGleam, uPools; uniform vec4 uLevels; uniform float uGloss;
         ${AROUND}
-        // Er det fritt fra a til b? uPools vet hvor veggene står: på vestsiden av ruta i grønt, og på nordsiden i blått.
-        bool clearWay(vec2 a, vec2 b) {
+        // Hvor fritt det er fra a til b, fra 0 til 1. uPools vet hvor veggene står: på vestsiden av ruta i grønt, og på nordsiden i blått.
+        // Like ved enden av en vegg blir det gradvis mindre, så gjenskinnet ikke kuttes med en skarp strek i gulvet.
+        float pastWall(vec2 p, bool west) {
+          float along = fract(west ? p.y : p.x), side = along < 0.5 ? -1.0 : 1.0;
+          ivec2 at = ivec2(floor(p)), beside = at + (west ? ivec2(0, side) : ivec2(side, 0));
+          vec4 here = texelFetch(uPools, at, 0), next = texelFetch(uPools, beside, 0);
+          if ((west ? here.g : here.b) > 0.5) return 0.0;
+          return (west ? next.g : next.b) > 0.5 ? smoothstep(0.0, 0.45, min(along, 1.0 - along)) : 1.0;
+        }
+        float clearWay(vec2 a, vec2 b) {
           a /= ${CELL.toFixed(1)}; b /= ${CELL.toFixed(1)};
           vec2 d = b - a, from = floor(a), way = sign(d);
           ivec2 many = ivec2(abs(floor(b) - from));
-          for (int i = 0; i < 5; i++) {
-            if (i < many.x) { float x = from.x + (way.x > 0.0 ? 1.0 + float(i) : -float(i)); if (texelFetch(uPools, ivec2(x, floor(a.y + d.y * (x - a.x) / d.x)), 0).g > 0.5) return false; }
-            if (i < many.y) { float y = from.y + (way.y > 0.0 ? 1.0 + float(i) : -float(i)); if (texelFetch(uPools, ivec2(floor(a.x + d.x * (y - a.y) / d.y), y), 0).b > 0.5) return false; }
+          float clear = 1.0;
+          for (int i = 0; i < 5 && clear > 0.0; i++) {
+            if (i < many.x) { float x = from.x + (way.x > 0.0 ? 1.0 + float(i) : -float(i)); clear *= pastWall(vec2(x + 0.01, a.y + d.y * (x - a.x) / d.x), true); }
+            if (i < many.y) { float y = from.y + (way.y > 0.0 ? 1.0 + float(i) : -float(i)); clear *= pastWall(vec2(a.x + d.x * (y - a.y) / d.y, y + 0.01), false); }
           }
-          return true;
+          return clear;
         }
       #endif
       ${FINISH}
@@ -383,10 +392,11 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             vec2 hit = vWorld.xz + r.xz * far;
             vec4 lamp = texture2D(uGleam, hit / ${WORLD.toFixed(1)});
             lamp.rgb = 0.6 * lamp.rgb + 0.4 * texture2D(uGleam, (vWorld.xz + r.xz * far * 1.16) / ${WORLD.toFixed(1)}).rgb; // dratt ut mot deg, som på et vått gulv
-            if (max(lamp.r, max(lamp.g, lamp.b)) > 0.01 && clearWay(vWorld.xz, hit)) {
+            float free = max(lamp.r, max(lamp.g, lamp.b)) > 0.01 ? clearWay(vWorld.xz, hit) : 0.0;
+            if (free > 0.0) {
             float level = lamp.a > 0.9 ? uLevels.x : lamp.a > 0.6 ? uLevels.y : uLevels.z;
             float open = smoothstep(0.004, 0.06, dot(vLight, vec3(0.33))) * smoothstep(11.0, 5.0, far);
-            c += lamp.rgb * level * uGloss * uFine * fresnel * open * max(0.35 + 0.65 * smoothstep(0.4, 0.62, stain.g), damp) * smoothstep(0.02, 0.14, h) * 2.8;
+            c += lamp.rgb * free * level * uGloss * uFine * fresnel * open * max(0.35 + 0.65 * smoothstep(0.4, 0.62, stain.g), damp) * smoothstep(0.02, 0.14, h) * 2.8;
             }
           }
         #endif
@@ -643,9 +653,9 @@ export function halo() {
   });
 }
 
-// Lyset under en lampe, slik det synes i støvet. En kjegle uten bunn, lysest øverst.
+// Lyset under en lampe, slik det synes i støvet. En kjegle uten bunn, lysest øverst. Den er smalere enn ruta, så den ikke stikker ut på den andre siden av veggen.
 export function beams(items) {
-  const cone = new THREE.CylinderGeometry(0.3, 1.25, 1, 18, 1, true).translate(0, -0.5, 0);
+  const cone = new THREE.CylinderGeometry(0.3, 0.88, 1, 18, 1, true).translate(0, -0.5, 0);
   const g = new THREE.InstancedBufferGeometry();
   g.index = cone.index;
   for (const name of ['position', 'normal']) g.setAttribute(name, cone.attributes[name]);

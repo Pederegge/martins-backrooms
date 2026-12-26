@@ -270,7 +270,7 @@ function wallFace(parts, bane, { vertical, x, y, into, style, cell, offset, rows
   parts.sheet(parts.get(rows[0] === -SEA ? 'havvegg' : `wall${style}`, cx, cy), us, rows, vertical === into > 0, place,
     (u, v) => [((vertical ? -into : into) * (begin + u)) / wallSize[0], v / wallSize[1]],
     (u, v) => {
-      const along = begin + clamp(u, 0.14, CELL - 0.14);
+      const along = begin + clamp(u, before ? 0.14 : 0.015, CELL - (after ? 0.14 : 0.015)); // der veggen fortsetter, måles det helt ute i kanten, så det ikke blir en skjøt
       return vertical ? [lift, v, along] : [along, v, lift];
     }, normal, shade);
 }
