@@ -37,7 +37,7 @@ const from = process.env.START;
         if (T.low) { const [x, z] = d.springs.map((p) => p).sort((a, b) => Math.hypot(a[0] - g.head.x, a[1] - g.head.z) - Math.hypot(b[0] - g.head.x, b[1] - g.head.z))[0]; q = { x, y: -13, z }; } else if (pearls.length) q = near(pearls); else if (!d.found.has(2) && g.eel.lure) q = g.eel.lure; else { const t = g.bane.things.find((t) => t.type === 'portal'); q = { x: t.x * 2 + 1, y: -13, z: t.y * 2 + 1 }; }
         T.st = (T.st ?? 0) + dt; if (T.st > 2) { T.st = 0; if (T.lastH && T.lastH.distanceTo(g.head) < .8) { T.rygg = 1.6; T.sd = -(T.sd ?? -1); } T.lastH = g.head.clone(); } T.rygg = (T.rygg ?? 0) - dt;
         T.face(q.x, q.z, q.y); if (T.rygg > 0) g.camera.rotation.y += 1.7 * T.sd; T.keys('KeyW', 'ShiftLeft'); }; });
-      await s.run(500, { until: "game.bane.key!=='havet'" }); await ev(() => { T.each = null; T.keys(); });
+      await s.run(500, { until: "(game.bane.key ?? 'havet') !== 'havet'" }); await ev(() => { T.each = null; T.keys(); });
     },
     ruinbyen: async () => {
       await s.run(40, { until: '!game.quest.finale && !game.trip' });
@@ -49,7 +49,7 @@ const from = process.env.START;
     kopiene: async () => { await ev(() => { Robot('middels'); const g = T.game; let read = 0; T.each = (dt) => { const c = g.quest.chapter; if (g.trip || g.scare || g.light || g.stuck || !c?.rooms) { T.keys(); return; } if (c.found) { T.keys(); return; }
         const b = c.rooms[c.freed].booths.find((b) => b.real && !b.friend); if (!b || b.open) { T.keys(); return; } const to = { x: b.at.x + Math.sin(b.heading) * 1.1, z: b.at.z + Math.cos(b.heading) * 1.1 };
         if (Math.hypot(to.x - g.head.x, to.z - g.head.z) > 0.45) { read = 0; T.robot.go(dt, to.x, to.z, false); return; } read += dt; const o = T.robot.face(dt, b.at.x, b.at.z, b.at.y); if (read < 2 || o > 0.12) T.keys(); else T.keys('Enter'); }; });
-      await s.run(500, { until: "game.bane.key!=='kopiene'" }); await ev(() => { T.each = null; T.keys(); }); },
+      await s.run(500, { until: "(game.bane.key ?? 'kopiene') !== 'kopiene'" }); await ev(() => { T.each = null; T.keys(); }); },
     arena: async () => { await ev(() => { Robot('middels'); }); await loops(60, async (i) => { await s.run(20, { until: "(game.bane.key??'arena')!=='arena'" }); if (i % 4 === 2) await shot('kamp'); return ((await at()) ?? 'arena') !== 'arena'; }); await ev(() => { T.each = null; T.keys(); }); },
     romskip: async () => { await loops(60, async () => { const goal = await ev(() => { const q = T.game.quest; if (q.finale) return null; const c = q.items.filter((i) => i.kind === 'celle' && !i.taken).map((i) => [T.path(i.home.x, i.home.z)?.length ?? 999, i.home.x, i.home.z]).sort((a, b) => a[0] - b[0])[0]; return c ? c.slice(1) : [q.pod.position.x, q.pod.position.z]; }); if (!goal) return true; await ev(([x, z]) => T.walk(x, z, { limit: 20, until: 'game.quest.finale' }), goal); });
       await ev(() => { T.each = () => { const f = T.game.quest.finale; T.keys(); if (!f) return; const ahead = () => T.face(T.game.head.x + f.group.matrixWorld.elements[8] * -9, T.game.head.z + f.group.matrixWorld.elements[10] * -9); const push = (w) => { const p = w.spot.getWorldPosition(T.game.head.clone()); T.face(p.x, p.z, p.y); T.keys('Space'); };

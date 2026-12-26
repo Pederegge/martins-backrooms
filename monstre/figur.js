@@ -291,6 +291,7 @@ export function looseHead(figure) {
     loose.bindMode = 'detached';
     bone.userData.meshes = [...(bone.userData.meshes ?? []), loose];
   }
+  if (!bone.userData.meshes) return null; // figuren tegnes ikke akkurat nå, så det er ikke noe hode å løsne
   bone.position.copy(neck);
   return bone;
 }
