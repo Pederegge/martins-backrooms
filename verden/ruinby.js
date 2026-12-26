@@ -31,11 +31,10 @@ export const BEACH = { x: 16, y: 7, turn: 0 }; // et stykke fra porten, for tita
 
 // Transformatoren som mangler deler, og bryteren ved porten. Transformatoren står under tak, så der er du trygg mens du reparerer.
 export const STATION = { x: 42, z: 91.2, roof: [39.5, 87.5, 46, 93], high: 2.9 };
-export const SWITCH = { x: 38.6, z: 33.6 };
-// Kablene på bakken: én som viser veien fra start til transformatoren, og én fra den til porten.
+// Kablene på bakken: én fra start til transformatoren, og én fra den til porten.
 export const CABLES = [
   [[34, 143], [37.2, 138], [37.4, 126], [37.3, 112], [37.5, 98], [38.6, 91.8], [40.6, 91.4]],
-  [[40.6, 90.9], [38.4, 90.4], [37.3, 86], [37.5, 74], [37.2, 60], [37.5, 46], [38.2, 37], [38.6, 34]],
+  [[40.6, 90.9], [38.4, 90.4], [37.3, 86], [37.5, 74], [37.2, 60], [37.5, 46], [37.6, 37], [36.6, 33]],
 ];
 // Stedene en del kan ligge. To av dem brukes hver gang.
 export const PARTS = [
@@ -160,7 +159,7 @@ export async function map() {
     ...POSTS.map(([x, z]) => ({ x, z, r: 0.17, top: 9 })),
     ...PILLARS.map(([x, z, top, r = 0.36]) => ({ x, z, r, top })),
     ...[-0.8, 0, 0.8].map((s) => ({ x: STATION.x + s, z: STATION.z + 0.5, r: 0.62, top: 2.2 })),
-    ...[[STATION.x + 2.6, STATION.z - 0.2], [SWITCH.x, SWITCH.z]].map(([x, z]) => ({ x, z, r: 0.3, top: 1 })),
+    { x: STATION.x + 2.6, z: STATION.z - 0.2, r: 0.3, top: 1 },
   ];
   // Bilvrakene og steinene er ikke i veien. Du går rett over dem.
   const mounds = [
@@ -207,7 +206,7 @@ const FAR = [[-34, 118, 16, 15], [-22, 60, 14, 22], [-48, 84, 20, 12], [84, 110,
 // Rotet i gatene. Det ligger aldri der du må fram, på en rampe eller oppå noe annet.
 const rot = () => litter(HOUSES, base.at, (x, z) => x > 1.2 && x < WIDE - 1.2 && z > WALL.z1 + 1.5 && z < LONG - 1.5 && Math.hypot(x - 33, z - 147) > 4
   && !PIECES.some((p) => x > p.x0 - 0.6 && x < p.x1 + 0.6 && z > p.z0 - 0.6 && z < p.z1 + 0.6) && !HOUSES.some(([x0, z0, x1, z1, f]) => f && x > x0 - 0.2 && x < x1 + 0.2 && z > z0 - 0.2 && z < z1 + 0.2)
-  && ![...PARTS, STATION, SWITCH].some((p) => Math.hypot(p.x - x, p.z - z) < 2.4) && !CABLES.flat().some(([a, b]) => Math.hypot(a - x, b - z) < 0.9) && !STONES.some(([a, b]) => Math.hypot(a - x, b - z) < 0.8));
+  && ![...PARTS, STATION].some((p) => Math.hypot(p.x - x, p.z - z) < 2.4) && !CABLES.flat().some(([a, b]) => Math.hypot(a - x, b - z) < 0.9) && !STONES.some(([a, b]) => Math.hypot(a - x, b - z) < 0.8));
 
 const chunk = (z) => Math.min(4, Math.max(0, Math.floor(z / 31)));
 
