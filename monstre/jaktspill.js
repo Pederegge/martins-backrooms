@@ -1386,8 +1386,27 @@ export class HuntGame extends Game {
   inFront(monster, order) { monster.root.traverse((o) => { o.renderOrder = order; }); }
 
   // Et dunk i kontrollerne. strong går fra 0 til 1, og side er 'L' eller 'R' når det bare er den ene.
+  // Et slag kjennes som et slag når det begynner hardt og dør ut, så de lange deles i tre. De svake er jevne.
   shudder(strong, milliseconds, side = null) {
-    for (const { gamepad, handedness } of this.renderer.xr.getSession?.()?.inputSources ?? []) if (!side || handedness === (side === 'L' ? 'left' : 'right')) gamepad?.hapticActuators?.[0]?.pulse?.(strong, milliseconds);
+    const now = performance.now();
+    // Musikken gir plass til et hardt slag, men ikke når det rister hele tiden.
+    if (strong >= 0.75 && now - (this.shook ?? -1e3) > 300) this.sound?.punch?.(strong);
+    this.shook = now;
+    this.felt ??= {};
+    for (const { gamepad, handedness } of this.renderer.xr.getSession?.()?.inputSources ?? []) {
+      const hand = handedness === 'left' ? 'L' : 'R';
+      const motor = gamepad?.hapticActuators?.[0];
+      if ((side && side !== hand) || !motor?.pulse) continue;
+      const felt = this.felt[hand];
+      if (felt && felt.until > now && felt.strong > strong) continue; // et svakt støt avbryter aldri et hardt
+      for (const timer of felt?.timers ?? []) clearTimeout(timer);
+      const mine = this.felt[hand] = { strong, until: now + Math.min(milliseconds, 60), timers: [] };
+      if (strong < 0.4 || milliseconds < 85) { motor.pulse(strong, milliseconds); continue; }
+      const first = Math.min(55, milliseconds * 0.45);
+      const rest = milliseconds * 1.15 - first;
+      motor.pulse(Math.min(1, strong * 1.15), first);
+      mine.timers.push(setTimeout(() => motor.pulse(strong * 0.6, rest * 0.45), first), setTimeout(() => motor.pulse(strong * 0.3, rest * 0.55), first + rest * 0.45));
+    }
   }
 
   // Hvor mange meter er det til nærmeste vegg den veien? Høyst seks.
