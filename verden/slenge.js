@@ -115,7 +115,7 @@ export function indoors(light = [0.42, 0.44, 0.42]) {
 export class Slings {
   // list er tauene: { x, y, z, long, wide, way, phase, thick, rail }. x, y og z er festet, og long er lengden, alt i meter.
   // wide er hvor langt til hver side det svinger av seg selv, way er veien som [x, z], og phase når på runden det begynner.
-  // rail er stedet festet går til når noen henger i det, som [x, y, z].
+  // rail er stedet festet går til når noen henger i det, som [x, y, z], og toss er farten du får med deg når du slipper der.
   // rope er materialet på tauene, og links gjør dem til kjettinger. grip er det man holder i nederst: { geometry, material }.
   constructor(game, group, list, { rope, grip = null, links = false, grabbed = null }) {
     this.game = game;
@@ -281,6 +281,7 @@ export class Slings {
     const { speed, arm } = held;
     if (held.sling.rail) speed.clampLength(0, 3); // en taubane slipper deg av rolig
     speed.multiplyScalar(FLING).addScaledVector(arm.clampLength(0, 3), -PULL);
+    if (held.sling.toss) { speed.x += held.sling.toss[0]; speed.z += held.sling.toss[1]; } // og inn over dekket øverst
     speed.y += HOP;
     speed.clampLength(0, SWIFT);
     game.arms.velocity.copy(speed);

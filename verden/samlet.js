@@ -155,6 +155,7 @@ export const profile = (make = false) => read().players[me()] ?? (make ? (book.p
 export function newName() {
   const p = profile(true);
   p.name = randomName();
+  if (p.world) p.world.rename = true; // da får kontoen det nye navnet, se nett.js
   save();
   return spell(p.name);
 }

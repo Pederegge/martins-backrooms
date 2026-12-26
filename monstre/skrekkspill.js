@@ -145,7 +145,7 @@ export class ScareGame extends Game {
   }
 
   startScare(monster = this.monsters[0], name = pick(this.lastScare, monster && monster.name)) {
-    if (this.scare || this.trip || this.light || !monster) return;
+    if (this.scare || this.trip || this.light || !monster || this.bane.friendly) return; // på en vennlig bane er det ingen monstre
     this.lastScare = name;
     for (const c of this.cores) c.mesh.visible = false;
     this.marks.clear(); // ellers blir merket fra et slag hengende foran ansiktet

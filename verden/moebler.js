@@ -43,9 +43,10 @@ export class Furniture {
 
   touches(x, y, z, room = 0.05) { return this.around(x, z).some((b) => y < b.high + room && Furniture.distance(b, x, z) < room); }
 
-  // Skyver et punkt ut, så det blir reach meter fra alle møblene.
-  push(x, z, reach) {
+  // Skyver et punkt ut, så det blir reach meter fra alle møblene som er høyere enn over.
+  push(x, z, reach, over = 0) {
     for (const b of this.around(x, z)) {
+      if (b.high <= over) continue;
       const [u, v] = Furniture.inside(b, x, z);
       const [w, d] = [b.wide / 2, b.deep / 2];
       const [ou, ov] = [u - Math.min(w, Math.max(-w, u)), v - Math.min(d, Math.max(-d, v))];

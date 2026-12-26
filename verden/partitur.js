@@ -52,6 +52,7 @@ export class Score {
     if (this.bright) this.voice('sol');
     const own = ['arena', 'henting'].includes(bane.key) ? 'gladiator' : bane.key; // det er den samme arenaen
     this.main = THEMES[own] && own !== 'ettliv' ? own : 'spill'; // modusene har hvert sitt tema, se tema.js
+    this.home = this.main;
     this.span = 0; // sekunder igjen av det temaet holder på med: spille, eller hvile
     if (carried) { // det spiller videre der det var. Har banen et annet tema, toner det gamle ut under det nye
       carried.heart.out.connect(output);
@@ -100,7 +101,7 @@ export class Score {
       const level = name === song ? loud : 0;
       if (h.target !== level) {
         h.target = level;
-        h.gain.gain.setTargetAtTime(level, this.context.currentTime, level > 0.8 ? 0.15 : 1.2);
+        h.gain.gain.setTargetAtTime(level, this.context.currentTime, level > 0.8 && !THEMES[name]?.mild ? 0.15 : 1.2);
       }
       if (level && h.rest > 4 && h.pulse) h.pulse.calm(Math.floor(Math.random() * 4)); // den har hvilt og begynner rolig et annet sted
       h.rest = level ? 0 : h.rest + delta;
@@ -144,7 +145,8 @@ export class Score {
 
   // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. Svarer ja i det øyeblikket jakten begynner.
   update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1 } = {}) {
-    if (theme && this.pulsing && theme !== this.main) { this.main = theme; this.heart(theme); }
+    const wanted = theme ?? this.home; // en scene kan be om et annet tema en stund
+    if (this.pulsing && wanted !== this.main) { this.main = wanted; this.heart(wanted); this.span = 0; this.resting = true; }
     const { main } = this;
     // Det siste minuttet går foran alt annet, til banen er klart eller du mister et liv. Er tiden ute, står left på 0.
     // Da tikker klokka ikke lenger, og etter en stund er det bare uro igjen, til noe jager deg.

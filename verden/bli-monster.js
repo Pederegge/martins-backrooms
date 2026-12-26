@@ -1,52 +1,63 @@
-// Bli monsteret: apene gjemmer seg i gangene, og du er monsteret som leter. Ta på alle før tiden er ute.
-// De du tar, blir med på laget ditt. Hva apene gjør, står i bytte.js.
-// Hver runde er du et nytt monster, og det er flere aper som løper fortere. Tallene står i lett.js.
+// Be the monster: noen er monstre, resten er aper som gjemmer seg eller løper. Rollene går på omgang, og den som blir tatt, jakter på de andre.
+// Før hver runde velger alle et monster på skjermen i startrommet, og alle ser hva de andre velger.
+// Reglene står i jaktregler.js og vet ikke hvem som er ekte og hvem som er en ape her inne. Apene står i bytte.js, monsteret i leteren.js, skjermen i monstertavle.js.
+// En omgang er fire runder. Tallene står som CATCH i lett.js.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { Marks } from './duellting.js';
+import { dress } from './gangrom.js';
 import { Curtains, Gate, halls } from './ganger.js';
-import { Prey } from './bytte.js';
+import { BEASTS, Prey } from './bytte.js';
+import { Hunt } from './jaktregler.js';
+import { Seeker } from './leteren.js';
+import { CATCH } from './lett.js';
+import { Badge, COLOURS, MonsterBoard } from './monstertavle.js';
+import { beat, clock, giveBack, setAside } from './moduser.js';
+import { playing, signing } from './navn.js';
 import { nameOf } from './slagene.js';
 import { KINDS } from '../monstre/monster.js';
-import { PREY } from './lett.js';
-import { beat, clock, giveBack, setAside } from './moduser.js';
 import { enter, openList } from './toppliste.js';
 
-// Monstrene du er etter tur. Har du valgt et på tavla i lobbyen, begynner du som det. speed er farten din, reach hvor langt unna du kan ta en ape, og roar hvor langt brølet når.
-const BEASTS = [
-  { kind: 'vanlig', name: 'the thin one', speed: 1.1, reach: 1.15, roar: 12, pitch: 1.05 },
-  { kind: 'sagmann', name: 'Saw monster', speed: 1.4, reach: 1.25, roar: 13, pitch: 0.95 },
-  { kind: 'sag', name: 'the saw', speed: 1.3, reach: 1, roar: 11, pitch: 0.9 },
-  { kind: 'stor', name: 'the big one', speed: 1.1, reach: 1.3, roar: 18, pitch: 0.7 },
-  { kind: 'mutant', name: 'the mutant', speed: 1.2, reach: 1.1, roar: 13, pitch: 0.65 },
-  { kind: 'hornet', name: 'the horned', speed: 1.2, reach: 1.1, roar: 15, pitch: 0.6 },
+// Slik er du som monster. speed er farten din, reach hvor langt unna du kan ta en ape, og roar hvor langt brølet når. De andre er omtrent som den store.
+const BODIES = {
+  vanlig: { speed: 1.15, reach: 1.15, roar: 12, pitch: 1.05 }, liten: { speed: 1.35, reach: 0.95, roar: 10, pitch: 1.4 },
+  sagmann: { speed: 1.35, reach: 1.25, roar: 13, pitch: 0.95 }, sag: { speed: 1.3, reach: 1, roar: 11, pitch: 0.9 },
+  stor: { speed: 1.1, reach: 1.3, roar: 18, pitch: 0.7 }, mutant: { speed: 1.2, reach: 1.1, roar: 13, pitch: 0.65 },
+  hornet: { speed: 1.2, reach: 1.1, roar: 15, pitch: 0.6 }, kryper: { speed: 1.4, reach: 0.95, roar: 10, pitch: 1.5 },
+};
+const bodyOf = (kind) => BODIES[kind] ?? { speed: 1.2, reach: 1.25, roar: 15, pitch: Math.max(0.5, KINDS[kind]?.pitch ?? 0.6) };
+
+// Stedene det kan være. Det trekkes ett hver gang du kommer.
+const PLACES = [
+  { style: 1, colour: 'varm', fogColour: 'gul', darkness: 0.06, fog: 0.1 },
+  { style: 2, colour: 'hvit', fogColour: 'gra', darkness: 0.1, fog: 0.11 },
+  { style: 3, colour: 'hvit', fogColour: 'bla', darkness: 0.1, fog: 0.11 },
+  { style: 4, colour: 'rod', fogColour: 'rod', darkness: 0.1, fog: 0.12 },
 ];
+
+const ME = 'du';         // navnet ditt i reglene
 const HAND = 0.5;        // så nær en ape må hånda di være
 const ROAR = 11;         // sekunder før du kan brøle igjen
 const SHOWS = 3;         // og så lenge skinner apene gjennom veggene etterpå
 const WAITS = 15;        // sekunder før det begynner med de apene som er kommet
 const QUIET = 20;        // sekunder uten å se noen før en av dem røper seg
 const HINTS = 8;         // og så lenge er det til neste gang
-const OVER = 9;          // sekunder resultatet står på hånda
+const FRESH = 1.5;       // sekunder fra du ble et monster til du kan ta noen
+const CLOSED = 0.35;     // er forhenget mer åpent enn dette, synes du
+const SLIT = 0.09;       // sprekken midt i forhenget, som du kan kikke ut gjennom
+const [BRIGHT, DARK] = [1.45, 0.52]; // hvor lyst det er mens alle velger, og i mørket når du gjemmer deg, der 1 er vanlig
 
 const V = (...a) => new THREE.Vector3(...a);
-
-// Det du valgte på tavla. De som ikke står i lista over, er omtrent som den store.
-function wishFor(kind) {
-  return BEASTS.find((b) => b.kind === kind) ?? { kind, name: nameOf(kind).toLowerCase(), speed: 1.2, reach: 1.25, roar: 15, pitch: Math.max(0.5, KINDS[kind]?.pitch ?? 0.6) };
-}
-
-// Hvor mange aper, hvor lang tid og hvor fort de løper i denne runden, som begynner på 1.
-export function roundOf(n) {
-  const { rounds, least } = PREY;
-  const r = rounds[Math.min(n, rounds.length) - 1];
-  return { ...r, time: Math.max(least, r.time - 5 * Math.max(0, n - rounds.length)) };
-}
+const { clamp, lerp } = THREE.MathUtils;
 
 export async function map() {
-  const bane = halls({ wide: 15, high: 14, nooks: 8, lamps: 0.9 });
-  Object.assign(bane, { name: 'Be the monster', key: 'monsteret' });
-  bane.settings = { ...bane.settings, darkness: 0.05, fog: 0.1, fogColour: 'gul', music: '', surprises: 0, danger: 0 };
-  bane.things.find((t) => t.type === 'portal').locked = true; // stengt mens apene gjemmer seg, så ingen går hjem ved et uhell
+  const { style, colour, ...settings } = PLACES[Math.floor(Math.random() * PLACES.length)];
+  const bane = halls({ wide: 14, high: 13, style, colour, nooks: 8, solid: 3, open: 0.17, lamps: 0.95, flicker: 0.06 });
+  // Kroppene til apene som er monstre. De ligger nede i gulvet til jakten begynner.
+  for (const { x, y } of [...bane.inside].sort((a, b) => b.far - a.far).slice(0, CATCH.most_bodies)) bane.things.push({ type: 'monster', kind: 'vanlig', x, y });
+  Object.assign(bane, { name: 'Be the monster', key: 'monsteret', gentle: { calm: 0, closer: 0.5 } });
+  dress(bane, { share: 0.28 });
+  bane.settings = { ...bane.settings, ...settings, music: '', surprises: 0, danger: 0 };
   bane.chapter = (quest) => new BeTheMonster(quest);
   return bane;
 }
@@ -55,155 +66,358 @@ export class BeTheMonster {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, disguised: true, mercy: 0, time: 0, state: 'henter', caught: 0, round: 0, roared: 0 });
-    if (game.wish) this.wish = wishFor(game.wish);
+    Object.assign(this, { game, bane, me: ME, time: 0, dark: 0, light: BRIGHT, power: 1, roared: 0, quiet: 0, fresh: 0, taught: 0, pace: 0, wave: 0, held: {}, eye: null, nook: null, seekers: [], badges: new Map(), told: new Set() });
+    setAside(quest);
+    quest.lives = undefined; // her er det ingen liv
+    openList('monsteret');
     this.group = new THREE.Group();
     game.world.group.add(this.group);
-    setAside(quest);
-    openList('monsteret');
-    this.curtains = new Curtains(bane, this.group);
+    this.curtains = new Curtains(bane, this.group, [0.32, 0.3, 0.26], SLIT);
+    for (const c of this.curtains.list) {
+      const out = c.holder.position.clone().sub(c.middle).normalize();
+      Object.assign(c, { out, front: c.holder.position.clone().addScaledVector(out, 0.6), stay: 0, visited: -99 });
+    }
     this.gate = new Gate(bane, this.group);
-    this.gate.set(true);
+    this.gate.set(false); // åpen til veiene er regnet ut. Den stenges når valget begynner
+    this.marks = new Marks(this.group);
     this.start = { ...bane.den, y: bane.den.y + 1, turn: 0 };
-    game.sound.prepare('port', 'liv', 'alarm');
-    this.prey = new Prey(this);
+    this.board = new MonsterBoard(game, this.group, { x: (this.start.x + 0.5) * 2, z: (this.start.y + 0.5) * 2 - 1.1 }, (what, kind) => this.press(what, kind));
+    this.hunt = new Hunt({ on: (what, data) => this[`on_${what.replace('-', '_')}`]?.(data) });
+    this.hunt.join({ id: ME, name: playing() ?? 'YOU', real: true });
+    this.pack = new Prey(this);
+    for (const m of game.monsters) m.banish();
+    game.dress(null);
+    game.sound.prepare('port', 'liv', 'alarm', 'horn', 'ping', 'knapp', 'feltav', 'gjennom', 'bit');
     this.tint = look.shared.uGrade.value;
   }
 
-  get hello() { return 'You are the monster.\nFind the apes!'; }
+  get hello() { return 'Pick your monster.\nThe others do too!'; }
 
-  get beast() {
-    const turn = Math.max(1, this.round) - 1;
-    const { wish } = this;
-    if (!wish) return BEASTS[turn % BEASTS.length];
-    return turn ? BEASTS.filter((b) => b.kind !== wish.kind)[(turn - 1) % (BEASTS.length - 1)] : wish;
-  }
+  get mine() { return this.hunt.get(ME); }
+  get state() { return this.hunt.state; }
+  get round() { return this.hunt.round; }
+  get plan() { return this.hunt.plan; }
+  get playing() { return ['gjemmer', 'jakt', 'ferdig'].includes(this.state); }
 
-  get speed() { return this.beast.speed; }
+  // Er du monster nå?
+  get beast() { return Boolean(this.changed); }
+  get disguised() { return this.beast; }
+  get speed() { return this.beast ? bodyOf(this.mine.kind).speed : undefined; }
 
-  get left() { return this.prey.left.length; }
+  // Skjult for monstrene? De går aldri etter en av sine egne.
+  get unseen() { return this.beast || this.state !== 'jakt' || (Boolean(this.nook) && this.nook.open < CLOSED && !this.spotted); }
 
-  // To korte linjer til klokka på håndleddet.
+  // Monstrene som løper etter deg.
+  get hunted() { return this.seekers.some((s) => s.awake && s.after) || (!this.beast && this.pack.team.some((b) => b.known?.who.you)); }
+
+  // Klokka på håndleddet.
   get lines() {
-    if (this.over > 0) return [`Round ${this.last.round}`, `${this.last.caught} caught`];
-    if (this.state === 'jakt') return [`${this.left} left`, clock(Math.ceil(this.clock))];
-    return ['They hide', this.state === 'teller' ? String(Math.ceil(this.wait)) : '...'];
+    const { hunt, mine } = this;
+    if (hunt.state === 'hjem') return ['Be the monster', '...'];
+    if (hunt.state === 'slutt') return ['Points', String(mine.score)];
+    if (hunt.state === 'ferdig') return [`Round ${hunt.round}`, `${mine.score}`];
+    const left = `${hunt.apes.length} left`;
+    if (hunt.state === 'velger') return ['Choose', String(Math.max(0, Math.ceil(hunt.wait)))];
+    if (hunt.state === 'gjemmer') return [this.beast ? 'They hide' : 'Hide!', String(Math.max(0, Math.ceil(hunt.wait)))];
+    const what = this.beast ? 'Hunt' : this.seekers.some((s) => s.smelled && s.smelled === this.nook) ? 'Move!' : this.seekers.some((s) => s.search?.own) ? 'Freeze!' : this.unseen ? 'Hidden' : 'Hide!';
+    return [what, clock(Math.ceil(hunt.clock)), left, String(mine.score)];
   }
 
-  // I stedet for liv står runden nederst på klokka.
-  get below() { return `Round ${Math.max(1, this.round)}`; }
+  get below() { return `Round ${Math.max(1, this.round)} of ${CATCH.rounds}`; }
+  get hurry() { return this.state === 'jakt' && this.hunt.clock <= 10; }
 
+  // Som monster er det spenst i musikken. Når du gjemmer deg, er det nesten bare hjertet ditt.
+  get theme() { return this.playing && !this.beast ? 'gjemsel' : 'monsteret'; }
   get mood() {
-    if (this.state !== 'jakt') return { tension: 0.25, hunted: false, heat: 0 };
-    return { tension: this.clock < 25 ? 0.9 : 0.5, hunted: this.prey.left.some((a) => a.state === 'flykter' && a.seen), heat: Math.min(1, (this.round - 1) / 6 + (this.clock < 25 ? 0.4 : 0)) };
+    const { hunt } = this;
+    if (hunt.state !== 'jakt') return { tension: 0.2, hunted: false, heat: 0 };
+    const last = hunt.clock < 20;
+    const heat = Math.min(1, (hunt.round - 1) / 5 + (last ? 0.4 : 0));
+    if (this.beast) return { tension: last ? 0.9 : 0.5, hunted: this.pack.left.some((a) => a.state === 'flykter' && a.seen), heat };
+    const { head } = this.game;
+    const near = Math.min(20, ...this.pack.threats.map((t) => Math.hypot(t.x - head.x, t.z - head.z)));
+    return { tension: clamp(1 - near / 12, 0.25, 0.9), hunted: this.hunted, heat };
   }
 
-  // En ny runde. Apene får noen sekunder til å gjemme seg mens porten er stengt.
-  begin(round) {
-    const { game } = this;
-    this.round = round;
-    this.plan = roundOf(round);
-    Object.assign(this, { state: 'teller', wait: PREY.head, clock: this.plan.time + this.mercy, roared: 0, quiet: 0 });
+  // --- Det som skjer i reglene ---
+
+  // Det du trykket på skjermen.
+  press(what, kind) {
+    const { hunt, game } = this;
+    if (hunt.state === 'slutt') { if (what === 'klar' && !signing()) hunt.wait = 0; return; }
+    if (what === 'velg' ? hunt.choose(ME, kind) : hunt.ready(ME)) game.shudder?.(0.4, 40);
+  }
+
+  on_velger({ round }) {
+    const { game, hunt, pack, board, mine } = this;
+    board.show(true);
     this.gate.set(true);
     game.relock(new Set());
-    game.dress(this.beast.kind).catch((error) => console.warn(error));
-    this.prey.begin(this.plan.chimps);
+    if (game.wish && !mine.kind) hunt.choose(ME, game.wish); // det du var i speilet i lobbyen
+    pack.gather();
     game.cold = true;
-    if ((round > 1 || this.wish) && !this.over) game.say(`Round ${round}\nYou are ${this.beast.name}.`, 4);
+    if (round > 1) game.sound.once('ping');
   }
+
+  on_valgte({ who, kind }) {
+    const { game, board } = this;
+    const own = who.id === ME;
+    game.sound.from('knapp', board.root.position.toArray(), { level: own ? 0.9 : 0.5, rate: own ? 1 : 1.15, reach: 4 });
+    if (own) game.wish = kind;
+  }
+
+  on_klar({ who }) { this.game.sound.from('ping', this.board.root.position.toArray(), { level: who.id === ME ? 0.8 : 0.45, rate: who.id === ME ? 1 : 1.2, reach: 4 }); }
+
+  on_tell() { this.game.flat('klikk', 0.5); }
+
+  on_gjemmer() {
+    const { game, hunt, mine, pack, board } = this;
+    hunt.settle(BEASTS);
+    board.show(false);
+    // Figurene hentes mens de andre gjemmer seg.
+    for (const p of hunt.monsters) if (p.id !== ME && !game.monsters[0].figures[p.kind]) game.recruit(p.kind).then((learn) => { if (!this.gone) { learn(); game.cold = true; } }).catch((error) => console.warn(p.kind, error));
+    if (mine.monster) {
+      this.changed = mine.kind;
+      this.then = () => { pack.scatter(true); this.wear(); };
+      game.startTrip('hjem', { ...this.start, again: true });
+      return;
+    }
+    pack.scatter(false);
+    this.gate.set(false);
+    game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.75, reach: 6 });
+    game.shudder(0.5, 160);
+    game.say('Run and hide!', 3);
+  }
+
+  // Kroppen til monsteret du valgte.
+  wear() {
+    const { game, mine } = this;
+    this.changed = mine.kind;
+    this.fresh = FRESH;
+    game.dress(mine.kind).catch((error) => console.warn(error));
+  }
+
+  on_jakt() {
+    const { game, hunt, pack } = this;
+    this.gate.set(false);
+    this.quiet = this.roared = 0;
+    const bots = pack.bots.filter((b) => hunt.get(b.id)?.monster);
+    this.seekers = bots.slice(0, game.monsters.length).map((b, i) => {
+      const monster = game.monsters[i];
+      const { kind } = hunt.get(b.id);
+      const s = new Seeker(this, monster, b.id);
+      pack.flash(b, 2);
+      b.beast = true;
+      s.rise(monster.figures[kind] ? kind : 'vanlig', { x: b.x, z: b.z });
+      monster.voice.once('hyl2', 1);
+      return s;
+    });
+    game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.75, reach: 6 });
+    if (this.beast) {
+      game.shudder(0.6, 200);
+      game.say(this.told.has('jakt') ? 'Hunt!' : game.inVR ? 'Touch them!\nA to roar.' : 'Touch them!\nF to roar.', 4);
+      this.told.add('jakt');
+    } else {
+      game.sound.once('feltav');
+      game.shudder(0.5, 300);
+      game.say(this.told.has('skjul') ? 'Here it comes!' : 'Here it comes!\nCurtains hide you.', 3.5);
+      this.told.add('skjul');
+    }
+  }
+
+  on_igjen_tid({ seconds }) {
+    if (seconds === 30) this.game.say('30 seconds!', 2);
+    this.game.sound.once('alarm');
+  }
+
+  on_tatt({ who, by, left }) {
+    const { game, pack, hunt } = this;
+    if (who.id === ME) {
+      if (!game.scare) { pack.flash({ x: game.head.x, z: game.head.z }, 2.4); game.shudder?.(1, 300); game.sound.once('gjennom'); }
+      this.wear();
+      this.nook = null;
+      if (left) game.say(`${by?.name ?? 'It'} got you!\nNow you hunt too.`, 4);
+      return;
+    }
+    const b = pack.bots.find((o) => o.id === who.id);
+    if (!b) return;
+    pack.take(b);
+    const at = [b.x, 0.8, b.z];
+    game.sound.from('gjennom', at, { level: 0.8, rate: 1.7, reach: 4 });
+    game.sound.from('sjimp-klynk2', at, { level: 1.1, rate: 1.3, reach: 4 });
+    if (by?.id === ME) {
+      game.sound.once('bit');
+      game.shudder(0.9, 160);
+      this.marks.show(V(b.x, 1.1, b.z), `+${CATCH.points.take}`, '#ffd84a', game.head, { big: 1.1 });
+    }
+    if (left) game.say(`${by?.id === ME ? 'Got' : `${by?.name ?? 'It'} got`} ${b.name}!\n${left > 1 || this.beast ? `${left} left` : hunt.apes[0]?.id === ME ? 'Only you left!' : '1 left'}`, 2.4);
+  }
+
+  on_ferdig({ all, safe }) {
+    const { game, mine } = this;
+    const won = this.beast ? all : true;
+    for (const s of this.seekers) s.leave();
+    if (!won) game.sound.once('horn'); else game.sound.once('liv');
+    if (!this.beast) this.marks.show(game.head.clone().addScaledVector(game.forward, 2), `+${CATCH.points.safe}`, '#ffd84a', game.head, { big: 1.3 });
+    game.say(all ? (mine.first ? 'You got them all!' : 'Everyone is caught!') : this.beast ? `Time is up!\n${safe.length} got away.` : 'You made it!', 3.2);
+  }
+
+  on_hjem() { this.goHome(() => this.hunt.open()); }
+
+  on_slutt({ table }) {
+    this.save();
+    this.goHome(() => { this.pack.gather(); this.board.show(true); this.game.sound.once(table[0].id === ME ? 'liv' : 'ping'); });
+  }
+
+  on_igjen() { this.saved = false; this.hunt.open(); }
+
+  // Bildet blir mørkt, og alle står i startrommet igjen. then skjer mens det er mørkt.
+  goHome(then) {
+    const { game } = this;
+    this.then = () => {
+      for (const s of this.seekers) s.leave();
+      this.seekers = [];
+      this.changed = this.nook = null;
+      this.dark = 0;
+      this.gate.set(true);
+      game.dress(null);
+      then();
+    };
+    game.startTrip('hjem', { ...this.start, again: true });
+  }
+
+  // Kalles i hvert bilde mens du er på vei.
+  sheathe() {
+    if (!this.then || !this.game.trip?.moved) return;
+    const { then } = this;
+    this.then = null;
+    then();
+  }
+
+  save() {
+    const { mine, hunt } = this;
+    if (this.saved || !mine.score) return;
+    this.saved = true;
+    const row = { score: mine.score, caught: mine.got, hid: Math.round(mine.hid), safe: mine.safe, round: hunt.round };
+    beat('monsteret', { score: row.score, caught: row.caught });
+    enter('monsteret', row);
+  }
+
+  // --- Hvert bilde ---
 
   update(delta) {
-    const { game } = this;
+    const { game, hunt, pack, board } = this;
     this.time += delta;
-    this.over = Math.max(0, (this.over ?? 0) - delta);
+    this.fresh = Math.max(0, this.fresh - delta);
     this.roared = Math.max(0, this.roared - delta);
-    this.tint.set(1.1, 0.96, 0.88); // slik ser et monster
+    game.glimt = 60; // ingen falske skremsler her
+    if (hunt.state === 'hjem' && !this.then) this.wait(delta);
+    if (hunt.state === 'velger') { const b = pack.arrive(delta); if (b) hunt.join({ id: b.id, name: b.name, ape: b.who.ape }); }
+    this.sync();
+    if (!(hunt.state === 'slutt' && signing())) hunt.update(delta);
+    if (this.then) return; // på vei hjem
+    this.shine(delta);
     this.gate.update(delta);
-    if (this.state === 'henter') this.fetch();
-    if (this.state === 'teller') {
-      const before = Math.ceil(this.wait);
-      this.wait -= delta;
-      if (Math.ceil(this.wait) < before && this.wait > 0 && this.wait < 4) game.flat('klikk', 0.5);
-      if (this.wait <= 0) this.release();
-    } else if (this.state === 'jakt') this.hunt(delta);
-    else if (this.state === 'ferdig' && (this.wait -= delta) <= 0) this.goHome(this.round + 1);
-    this.prey.update(delta);
+    board.update(delta, hunt, ME);
+    this.feel(delta);
+    if (hunt.state === 'jakt') {
+      for (const s of this.seekers) s.update(delta);
+      if (this.beast) this.search(delta);
+    }
+    pack.update(delta);
     this.reach();
-    this.curtains.update(delta, [game.head, ...this.prey.walkers], game.sound);
+    this.curtains.update(delta, [game.head, ...pack.walkers, ...this.seekers.filter((s) => s.hunter.state === 'jager').map((s) => s.hunter)], game.sound);
+    this.marks.update(delta, game.head);
+    this.wearBadges(delta);
   }
 
-  // Venter på apene. Kommer ikke alle fram, begynner vi med dem som er her.
-  fetch() {
-    const { game, prey } = this;
-    if (prey.ready || (prey.here && (prey.fetched || this.time > WAITS))) { this.begin(1); return; }
-    if (this.alone || prey.here || !(prey.fetched || this.time > 2 * WAITS)) return;
-    this.alone = true;
-    game.unlock();
-    game.say('No apes came.\nTry again later.', 6);
+  // Venter på apene den første gangen. Kommer ikke alle fram, begynner vi med dem som er her.
+  wait(delta) {
+    const { pack, hunt, game } = this;
+    const b = pack.arrive(delta);
+    if (b) hunt.join({ id: b.id, name: b.name, ape: b.who.ape });
+    const late = this.time > WAITS;
+    if (pack.bots.length && !pack.waiting?.length && (pack.fetched || late)) hunt.open();
+    else if (!this.alone && !pack.bots.length && (pack.fetched || this.time > 2 * WAITS)) { this.alone = true; game.say('No apes came.\nTry again later.', 6); }
   }
 
-  release() {
+  // Reglene får vite hvor alle er.
+  sync() {
+    const { hunt, game, pack } = this;
+    Object.assign(this.mine, { x: game.head.x, z: game.head.z, head: game.head });
+    for (const b of pack.bots) { const p = hunt.get(b.id); if (p) Object.assign(p, { x: b.x, z: b.z }); }
+  }
+
+  shine(delta) {
     const { game } = this;
-    this.state = 'jakt';
-    this.gate.set(false);
-    game.unlock();
-    game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.75, reach: 6 });
-    game.shudder(0.6, 200);
-    game.say(this.told ? 'Hunt!' : game.inVR ? 'Touch them!\nA to roar.' : 'Touch them!\nF to roar.', 4);
-    this.told = true;
+    const hiding = this.state === 'jakt' && !this.beast;
+    this.dark += clamp((hiding ? 1 : 0) - this.dark, -delta / 1.2, delta / 1.2);
+    const calm = ['velger', 'hjem', 'slutt'].includes(this.state) ? BRIGHT : 1.12;
+    this.light += (calm - this.light) * Math.min(1, delta * 2);
+    game.world.setPower(1 - 0.94 * this.dark * (2 - this.dark));
+    game.world.setDim(1 - lerp(this.light, DARK, this.dark));
+    this.curtains.shade(lerp(1.15, 0.3, this.dark));
+    if (this.beast) this.tint.set(1.1, 0.96, 0.88); // slik ser et monster
   }
 
-  hunt(delta) {
+  // Er du skjult, og hvor mye rører du deg?
+  feel(delta) {
     const { game } = this;
-    const before = this.clock;
-    this.clock -= delta;
-    if (before > 20 && this.clock <= 20) { game.sound.once('alarm'); game.say('20 seconds!', 2); }
-    if (this.clock <= 0) { this.lost(); return; }
-    // Er det lenge siden du så noen, røper en av dem seg.
-    this.quiet = this.prey.left.some((b) => b.seen) ? 0 : this.quiet + delta;
+    const { head } = game;
+    const nook = this.beast ? null : this.curtains.at(head.x, head.z) ?? null;
+    // Så det deg gå inn, hjelper ikke forhenget.
+    if (nook !== this.nook) this.spotted = Boolean(nook) && (this.seekers.some((s) => s.after && s.hunter.lost < 1) || this.pack.team.some((b) => b.known?.who.you && b.sees(head, 6)));
+    if (!this.hunted) this.spotted = false;
+    this.nook = nook;
+    for (const c of this.curtains.list) c.stay = Math.max(0, c.stay + (c === nook && this.state === 'jakt' ? delta : -delta));
+    let moved = this.eye ? head.distanceTo(this.eye) / Math.max(delta, 0.001) : 0;
+    this.eye = (this.eye ?? V()).copy(head);
+    if (moved > 12) moved = 0; // du ble flyttet
+    this.pace = lerp(this.pace, moved, Math.min(1, delta * 8));
+    let waved = 0;
+    for (const [side, { position }] of Object.entries(game.hands())) {
+      const last = (this.held[side] ??= position.clone());
+      waved = Math.max(waved, position.distanceTo(last) / Math.max(delta, 0.001));
+      last.copy(position);
+    }
+    this.wave = lerp(this.wave, Math.min(waved, 6), Math.min(1, delta * 8));
+  }
+
+  // Er det lenge siden du så noen, røper en av dem seg.
+  search(delta) {
+    this.quiet = this.pack.left.some((b) => b.seen) ? 0 : this.quiet + delta;
     if (this.quiet < QUIET) return;
     this.quiet = QUIET - HINTS;
-    this.prey.giveAway(SHOWS);
+    this.pack.giveAway(SHOWS);
   }
 
-  lost() {
-    const { game, round, caught } = this;
-    this.last = { round, caught, better: caught > 0 && beat('monsteret', { caught, round }) };
-    this.over = OVER;
-    enter('monsteret', { caught, round });
-    this.caught = 0;
-    game.say(`${this.last.better ? 'New record!' : 'Time is up.'}\n${caught} ${caught === 1 ? 'ape' : 'apes'} caught`, 6);
-    game.sound.once('horn');
-    // Du får prøve den samme runden igjen, med litt bedre tid.
-    this.mercy = Math.min(PREY.most, this.mercy + PREY.mercy);
-    this.goHome(round);
+  wearBadges(delta) {
+    const { hunt, pack, badges } = this;
+    const on = hunt.state === 'velger';
+    if (!on && ![...badges.values()].some((b) => b.sprite.visible)) return;
+    const all = hunt.all;
+    for (const b of pack.bots) {
+      const p = hunt.get(b.id);
+      if (!p) continue;
+      if (!badges.has(b.id)) badges.set(b.id, new Badge(this.group));
+      const badge = badges.get(b.id);
+      if (p.kind) badge.set(p.kind, COLOURS[all.indexOf(p) % COLOURS.length]);
+      badge.update(delta, { x: b.x, y: 1.2 * b.size + 0.12, z: b.z }, on);
+    }
   }
 
-  // Bildet blir mørkt, og du står i rommet ditt igjen. sheathe kalles mens det er mørkt.
-  goHome(round) {
-    this.state = 'hjem';
-    this.next = round;
-    this.game.startTrip('hjem', { ...this.start, again: true });
-  }
-
-  sheathe() {
-    if (!this.next || !this.game.trip?.moved) return;
-    const round = this.next;
-    this.next = null;
-    this.begin(round);
-  }
-
-  // --- Det du kan gjøre ---
+  // --- Det du kan gjøre som monster ---
 
   // Brølet. Apene i nærheten skvetter, og et øyeblikk skinner de gjennom veggene.
   pressUse() {
-    const { game, beast } = this;
-    if (this.state !== 'jakt') return;
+    const { game } = this;
+    if (this.state !== 'jakt' || !this.beast) return;
     if (this.roared > 0) { game.flat('klikk', 0.5); return; }
+    const body = bodyOf(this.mine.kind);
     this.roared = ROAR;
-    game.flat('hyl2', 0.75, beast.pitch);
+    game.flat('hyl2', 0.75, body.pitch);
     game.shudder(0.9, 500);
-    this.prey.roar(beast.roar, SHOWS);
+    this.pack.roar(body.roar, SHOWS);
   }
 
   // På skjermen har du ingen hender. Da holder monsteret armene fram foran seg, og strekker dem når en ape er nær.
@@ -226,51 +440,37 @@ export class BeTheMonster {
   reach() {
     const { game } = this;
     const { head } = game;
-    const hands = game.inVR ? Object.values(game.hands()) : [];
     this.close = false;
-    if (this.state !== 'jakt') return;
-    for (const b of this.prey.left) {
+    if (this.state !== 'jakt' || !this.beast || this.fresh > 0) return;
+    const hands = game.inVR ? Object.values(game.hands()) : [];
+    const { reach } = bodyOf(this.mine.kind);
+    for (const b of this.pack.left) {
       const far = Math.hypot(b.x - head.x, b.z - head.z);
       if (far < 2.4 && b.seen) this.close = true;
       const touched = hands.some((h) => Math.hypot(h.position.x - b.x, h.position.z - b.z) < HAND && h.position.y < 1.9);
-      if ((far < this.beast.reach || touched) && !this.bane.wallsBetween(head.x, head.z, b.x, b.z)) this.take(b);
+      if ((far < reach || touched) && !this.bane.wallsBetween(head.x, head.z, b.x, b.z)) this.take(b.id, ME);
     }
   }
 
-  // Noen ble tatt, av deg eller av en på laget ditt. Nå jakter den sammen med dere.
-  take(b, by = null) {
-    const { game } = this;
-    if (b.team || this.state !== 'jakt') return;
-    this.prey.take(b);
-    this.caught++;
-    const { left } = this;
-    const at = [b.x, 0.8, b.z];
-    game.sound.from('gjennom', at, { level: 0.8, rate: 1.7, reach: 4 });
-    game.sound.from('sjimp-klynk2', at, { level: 1.1, rate: 1.3, reach: 4 });
-    if (!by) { game.sound.once('bit'); game.shudder(0.9, 160); }
-    if (left) {
-      this.clock += PREY.bonus;
-      game.say(by ? `${by.name} got ${b.name}!\n${left} left` : this.joined ? `Got ${b.name}!\n${left} left` : `Got ${b.name}!\n${b.name} hunts with you.`, 2.4);
-      this.joined = true;
-      return;
-    }
-    this.state = 'ferdig';
-    this.wait = 3.6;
-    this.mercy = 0;
-    beat('monsteret', { caught: this.caught, round: this.round });
-    game.sound.once('liv');
-    game.say('You got them all!', 2.6);
-  }
+  // id ble tatt av by.
+  take(id, by) { return this.hunt.take(id, by); }
 
-  // Ingen kan ta deg her.
-  lose() { return false; }
+  // Et av monstrene tok deg. Du er i startrommet når det blir lyst, og nå jakter du sammen med dem.
+  lose() {
+    const s = this.seekers.find((o) => o.monster === this.game.scare?.monster) ?? this.seekers[0];
+    if (s) { s.monster.prey = null; Object.assign(s.hunter, { state: 'lusker', goal: null, stun: 1 }); s.choose(); }
+    this.take(ME, s?.id);
+    return false;
+  }
 
   reset() {}
 
   leave() {
     this.gone = true;
-    if (this.caught) { beat('monsteret', { caught: this.caught, round: this.round }); enter('monsteret', { caught: this.caught, round: this.round }); }
-    this.prey.dispose();
+    this.save();
+    for (const badge of this.badges.values()) badge.dispose();
+    this.board.dispose();
+    this.pack.dispose();
     this.curtains.dispose();
     giveBack(this.quest);
   }
