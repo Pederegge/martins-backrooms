@@ -14,7 +14,7 @@ const SEEN = 'chimps-portfilm';
 const smooth = THREE.MathUtils.smoothstep;
 
 export class GateFilm {
-  constructor(game, city, { shots = SHOTS, seen = SEEN } = {}) {
+  constructor(game, city, { shots = SHOTS, seen = SEEN, dark = false } = {}) {
     Object.assign(this, { shots, seen, game, city, time: 0, shot: -1, pressed: 0, hits: 0, side: 'R', blow: 9, over: false, timed: false });
     this.was = { at: game.body.position.clone(), turn: game.body.rotation.y, camera: game.camera.rotation.clone(), low: game.low };
     this.skippable = Boolean(localStorage.getItem(seen));
@@ -22,7 +22,8 @@ export class GateFilm {
     city.sheathe();
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     game.veil.visible = true;
-    game.veil.material.opacity = 0;
+    game.veil.material.opacity = dark ? 1 : 0;
+    if (dark) this.time = FADE;
     this.leaving = 0;
   }
 

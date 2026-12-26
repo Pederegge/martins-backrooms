@@ -5,7 +5,7 @@ import { CELL } from './bane.js';
 import { PLACES, readTrip } from './lagret.js';
 import { DUEL_NAME, ORDER } from './lett.js';
 import { Buttons } from './knapper.js';
-import { anyLocked, firstVisit, hintOf, isOpen, letGuestIn } from './laaser.js';
+import { anyLocked, firstVisit, hintOf, isGift, isOpen, letGuestIn } from './laaser.js';
 import { BAD, DIM, LAMP, ON, blank, piece, write } from './teknikk.js';
 
 const STORE = 'chimps.rekorder';
@@ -55,7 +55,7 @@ export function noteOf(mode) {
   const going = mode.key === 'ettliv' && PLACES[readTrip(true)?.map];
   if (going) return `Continue: ${going}`;
   const best = mode.best(recordOf(mode.record ?? mode.key));
-  return best ? `Best: ${best}` : '';
+  return best ? `Best: ${best}` : isGift(mode.key) ? 'New! Try it' : '';
 }
 
 // --- Det du hadde med deg fra historien ---
@@ -117,6 +117,9 @@ const SURE = 5;              // sekunder du har på deg til å trykke en gang ti
 // Portalen ved tavla. Kommer du tilbake fra en modus, er det den du kommer ut av.
 export const leadsBack = (portal, key) => portal.to === key || (isMode(portal.to) && isMode(key));
 
+// Hva som er åpent akkurat nå, så tavla vet når den må tegnes på nytt.
+const opened = () => [...MODES.map((m) => m.key), 'jungel'].filter(isOpen).join();
+
 export class ModeBoard {
   constructor(quest, portal) {
     Object.assign(this, { quest, game: quest.game, portal });
@@ -159,7 +162,11 @@ export class ModeBoard {
     MODES.forEach((m, n) => { this.list[n].material.uniforms.uGlow.value = (m.key === chosen ? 1.3 : isOpen(m.key) ? 0.25 : 0) + this.list[n].down; });
     if (this.guests) this.list.at(-1).material.uniforms.uGlow.value = (this.sure > 0 ? 1.3 : 0.25) + this.list.at(-1).down;
     if (this.sure > 0 && (this.sure -= delta) <= 0) this.draw();
-    if (this.locked !== anyLocked()) this.draw();
+    if (this.open !== opened()) {
+      const before = this.open.includes('jungel');
+      this.draw();
+      if (!before && isOpen('jungel')) this.showJungle();
+    }
   }
 
   choose(i) {
@@ -181,16 +188,21 @@ export class ModeBoard {
     if (!(this.sure > 0)) { this.sure = SURE; this.draw(); return; }
     this.sure = 0;
     letGuestIn();
-    for (const t of game.bane.things) if (t.type === 'portal' && t.to === 'jungel') game.showOpen(t);
-    this.quest.lobby?.jungleSign();
     game.sound.once('nokkel');
     game.say('Everything is open!', 4);
     this.draw();
   }
 
+  // Det grønne lyset i skapet, når det åpnes mens du er her.
+  showJungle() {
+    for (const t of this.game.bane.things) if (t.type === 'portal' && t.to === 'jungel') this.game.showOpen(t);
+    this.quest.lobby?.jungleSign();
+  }
+
   draw() {
     const { pen, map } = this;
     this.locked = anyLocked();
+    this.open = opened();
     const s = DOTS / WIDE;
     blank(pen, DOTS, map.image.height, '255, 122, 90');
     write(pen, 'GAME MODES', DOTS / 2, 0.15 * s, 62, BAD, { align: 'center', weight: 800 });

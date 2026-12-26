@@ -58,7 +58,7 @@ function purse(here, there, base) {
 const STORES = {
   [`chimps.poeng${T}`]: purse,
   [`chimps.samlebok${T}`]: fields({ noted: all, seen: all }),
-  [`chimps.laaser${T}`]: fields({ open: all, all: any, counts: each(most) }),
+  [`chimps.laaser${T}`]: fields({ open: all, all: any, counts: each(most), time: most }),
   [`chimps.bananer${T}`]: all,
   [`chimps.stoff${T}`]: last,
   [`chimps.base${T}`]: last,

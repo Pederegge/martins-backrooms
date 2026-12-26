@@ -23,6 +23,9 @@ export const TITAN = {
   sweep: [17, 40],     // så fort flytter blikket seg når den leter, og når den jager
   close: 12,           // er du så nær, merker den deg uten å se rett på deg
   lost: 4.5,           // så lenge må du være i dekning før den mister deg
+  peep: 0.5,          // så lenge må den se deg for å finne deg igjen når du nettopp er kommet i dekning. Et glimt i kanten av taket holder ikke
+  leave: 22,           // har den mistet deg, går den vekk så lenge uten å kikke under takene
+  gone: [26, 44],      // og så langt fra deg leter den da
   search: 18,          // og så lenge leter den rundt der den så deg sist
   mild: 3,             // og så lenge etterpå er den treg til å få øye på deg igjen, så du rekker videre til neste tak
   patience: [9, 6],    // har du sittet så lenge på samme sted, kommer den og kikker inn. Kortere når strømmen er på
@@ -198,6 +201,8 @@ export class Titan {
     this.state = 'leter'; // leter, jager
     this.level = 0;       // hvor nær den er å oppdage deg, eller hvor lenge det er til den mister deg
     this.away = 0;        // sekunder du har vært i dekning
+    this.glimpse = 0;     // sekunder den har sett deg igjen etter det
+    this.leaving = 0;     // sekunder den holder seg unna etter at den mistet deg
     this.warm = 0;        // sekunder den fortsatt leter rundt der den så deg
     this.last = null;     // der den så deg sist
     this.fierce ??= 0;
@@ -223,6 +228,9 @@ export class Titan {
     this.calling = seconds;
     this.game.sound?.from('titanbrol', [this.at.x, 22, this.at.z], { level: 2.6, reach: 26 });
   }
+
+  // Jager den deg uten å se deg akkurat nå?
+  get blinded() { return this.state === 'jager' && this.away > 0.3; }
 
   // Er det fri sikt fra øynene til deg? Hus og tak er i veien.
   clear(head) {
@@ -284,6 +292,7 @@ export class Titan {
       if (!(this.bow.time >= 0) && !this.bow.check && flat(this.bow.at, head) > TITAN.slip) { this.bow = null; this.still = 0; }
       return;
     }
+    if (this.leaving > 0) { this.still = this.stuck = 0; return; }
     if (!this.nest || flat(this.nest, head) > 2.5) { this.nest = head.clone(); this.still = 0; }
     this.still += delta;
     const hidden = this.state === 'leter' && this.bane.covered(head.x, head.z) && this.still > mix(...TITAN.patience, this.fierce) * this.tired(head);
@@ -403,6 +412,7 @@ export class Titan {
       if (!this.aim || (flat(spot, this.aim) < 0.6 && this.pause < 0)) { this.aim = this.look(head, calm); this.pause = flat(spot, this.aim) / TITAN.sweep[0] + 0.7 + 0.8 * Math.random(); }
     }
     this.warm = Math.max(0, this.warm - delta);
+    this.leaving = Math.max(0, this.leaving - delta);
     this.mild = Math.max(0, (this.mild ?? 0) - delta);
     const far = flat(spot, this.aim);
     // Blikket har tyngde: det skyter fart og bremser mykt i stedet for å hoppe.
@@ -419,7 +429,7 @@ export class Titan {
       this.level = THREE.MathUtils.clamp(this.level + (seen ? 1.1 * GLANCE * (this.game.fierce ?? 1) * (this.mild > 0 ? 0.4 : 1) : -0.5) * delta, 0, 1);
       if (this.level < 1) return;
       this.state = 'jager';
-      this.away = 0;
+      this.away = this.glimpse = this.leaving = 0;
       this.stomps = 0;
       this.wait = Math.min(this.wait, 0.3);
       this.call();
@@ -427,12 +437,15 @@ export class Titan {
       return;
     }
     this.seen = open;
-    this.away = open ? 0 : this.away + delta;
+    this.glimpse = open ? this.glimpse + delta : 0;
+    this.away = open && (this.away < 0.3 || this.glimpse > TITAN.peep) ? 0 : this.away + delta;
     this.level = 1 - this.away / TITAN.lost;
     if (this.away < TITAN.lost || this.stomping) return;
     this.state = 'leter';
     this.level = 0;
-    this.warm = TITAN.search;
+    this.warm = 0;
+    this.leaving = TITAN.leave;
+    this.bow = null;
     this.mild = TITAN.mild;
     this.aim = null;
     this.onSeen(false);
@@ -442,7 +455,7 @@ export class Titan {
   look(head, calm) {
     const { area } = this;
     const near = this.warm > 0 && this.last ? this.last : head;
-    const [least, most] = this.warm > 0 ? [5, 13] : calm ? [30, 45] : [3, 17];
+    const [least, most] = this.leaving > 0 ? TITAN.gone : this.warm > 0 ? [5, 13] : calm ? [30, 45] : [3, 17];
     // Er du oppe på et hus uten noe over deg, synes du godt.
     if (TITAN.roofs && !calm && this.bane.perched(head.x, head.z) && this.clear(head) && Math.random() < 0.4) return { x: head.x + (Math.random() - 0.5) * 8, z: head.z + (Math.random() - 0.5) * 8 };
     let at = null;
@@ -457,7 +470,7 @@ export class Titan {
   // Lyset fra øynene. Gult når den leter, og rødt når den har sett deg.
   shine(delta) {
     const { spot, figure, beams, tint } = this;
-    tint.lerp(this.state === 'jager' || this.seen ? RED : PALE, 1 - Math.exp(-delta * 5));
+    tint.lerp((this.state === 'jager' && !this.blinded) || this.seen ? RED : PALE, 1 - Math.exp(-delta * 5));
     this.lit = Math.min(1, this.lit + delta);
     const ahead = spot.clone().sub(figure.head).normalize();
     const side = new THREE.Vector3(-ahead.z, 0, ahead.x).normalize().multiplyScalar(0.55);
@@ -543,6 +556,7 @@ export class Titan {
   // Løfter en fot over deg, om den har plass til å sette den ned der. Svarer sant når den gjør det.
   stomp(target) {
     const { feet, roads, at } = this;
+    if (this.away > 1.5) return false; // du er under et tak, og da ser den etter deg i stedet
     if (flat(at, target) > TITAN.reach * 0.75) return false;
     const to = this.landing(target.x, target.z);
     if (!to) return false;

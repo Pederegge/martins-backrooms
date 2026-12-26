@@ -1,4 +1,4 @@
-// De to tingene man kan finne i historien som åpner noe i lobbyen: spillkassetten til TV-en og gullkokosnøtten. Se laaser.js.
+// To ting man kan finne i historien: spillkassetten, som åpner spillene på TV-en i lobbyen, og gullkokosnøtten, som er en skatt i samleboka.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import * as look from './flater.js';

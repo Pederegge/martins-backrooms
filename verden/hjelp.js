@@ -1,12 +1,14 @@
 // Hjelpen når tiden er ute. Små lys driver den veien det du mangler ligger, og det lyser over det.
 // Først er det så svakt at du kan overse det, og så blir det tydeligere for hvert minutt. Det varer til du er ferdig med banen,
 // også når du har mistet et liv og fått ny tid.
-// Står du helt fast mens du fortsatt har tid, viser Mango vei med de samme lysene en liten stund. Den hjelper alltid, den lurer deg aldri.
+// Står du helt fast mens du fortsatt har tid, flyr Mango foran deg dit du skal, og de samme lysene ligger mellom dere. Den hjelper alltid, den lurer deg aldri.
 import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';
 import { stepsFrom } from './steder.js';
 import { pillar } from './strom.js';
+import { clear } from './snik.js';
+import { wasHome } from './lagret.js';
 import { nextTo } from './veiviser.js';
 
 const MANY = 7;             // små lys. De skal så vidt vise retningen, ikke være en sti
@@ -17,13 +19,21 @@ const FAINT = 0.3;          // og så tydelig er den i begynnelsen
 const [DRIFTS, RESTS] = [6, 9]; // så mange sekunder driver lysene forbi, og så lenge er det mørkt imellom
 const SOFT = 0.7;           // så sterke er lysene langs veien når tiden er ute. Når Mango viser vei, er de litt sterkere
 const WORDS = 5.5;          // sekunder til du får vite hva lysene er
-const [STUCK, AGAIN] = [150, 90]; // så mange sekunder uten å finne noe før Mango hjelper, og til den gjør det igjen
-const HARD = 90;            // og så lenge når du har mistet flere liv på banen
-const [SHOWN, CLEAR] = [9, 0.6]; // så lenge viser den vei, og så tydelig
+const [STUCK, AGAIN] = [60, 40]; // så mange sekunder uten å finne noe før Mango hjelper, og til den gjør det igjen
+const HARD = 35;            // og så lenge når du har mistet flere liv på banen, eller er helt ny i spillet
+const CALLED = 9;           // i arenaen vet du hva du skal ta, men ikke hvor det er, så der kommer den fort
+const SOON = 6;             // etter at du har mistet et liv
+const [SHOWN, CLEAR, MOST] = [12, 0.6, 45]; // så lenge viser den vei når du ikke følger etter, så tydelig, og så lenge når du gjør det
+const [FRONT, OVER] = [4.2, 0.5]; // så langt foran deg flyr Mango, og så høyt over tingen når du er framme
+const [LEADS, SITS] = [22, 14]; // når tiden er ute: så lenge flyr den foran, og så lenge hviler den imellom
+const GASP = 20;            // sekunder med luft igjen når Mango svømmer til boblene
+const SKIM = -2.5;          // så høyt oppe svømmer den over noe stort
+const WELL = -11;           // så dypt i boblene peker den, i meter
 const FOUND = 1.6;          // er du så nær, viser de ikke lenger vei
 const [WARM, GREEN] = [[1, 0.72, 0.3], [0.3, 1, 0.55]];
 
 const smooth = THREE.MathUtils.smoothstep;
+const ahead = new THREE.Vector3();
 
 // Runde, myke lys som alltid vender mot deg. place.w er hvor sterkt hvert av dem lyser.
 export const sparks = () => new THREE.ShaderMaterial({
@@ -45,7 +55,7 @@ export const sparks = () => new THREE.ShaderMaterial({
 
 export class Help {
   constructor(quest) {
-    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, left: 0, flow: 0, hinted: false });
+    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, left: 0, led: 0, flow: 0, hinted: false, lead: null });
   }
 
   // Hvor tydelig hjelpen er nå, fra 0 til 1.
@@ -57,12 +67,24 @@ export class Help {
   // Dit du skal gå nå, mens lysene er framme. Mango ser den veien.
   get ahead() { return this.goal && this.much > 0.1 ? this.path[0] ?? this.goal : null; }
 
+  // Du skal videre nå, og veien er ny. Mango flyr foran med en gang.
+  show() { this.still = Infinity; }
+
+  // Er du nesten tom for luft?
+  get gasping() { return Boolean(this.quest.dive && this.game.under && this.quest.dive.air < GASP); }
+
   // Stedene der det ligger noe du mangler. Banene med et eget kapittel vet det selv.
   get goals() {
     const { quest, bane } = this;
     const { chapter, dive, clues } = quest;
-    const gates = () => bane.things.filter((t) => t.type === 'portal' && t.locked).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
+    if (this.gasping) return dive.springs.map(([x, z]) => new THREE.Vector3(x, WELL, z));
+    const gates = () => bane.things.filter((t) => t.type === 'portal' && (t.locked || quest.core)).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
     if (chapter) return chapter.found ? gates() : chapter.wanted ?? [];
+    if (quest.fight) return quest.fight.wanted;
+    if (quest.needs) {
+      const cells = quest.items.filter((i) => i.kind === 'celle' && !i.taken);
+      return cells.length ? cells.map((i) => i.home) : quest.pod ? [quest.beside(quest.pod.position).setY(1)] : [];
+    }
     if (dive) {
       if (quest.unlocked) return []; // porten har sin egen søyle
       return dive.next ? [dive.next.home] : [];
@@ -95,33 +117,78 @@ export class Help {
     this.shine(goals.filter((g) => g !== quest.chapter?.door)); // buret på øya har sitt eget lys
     this.choose(goals);
     this.drift();
+    this.fly(this.goal && this.time % (LEADS + SITS) < LEADS);
     if (!this.goal) return;
-    if (!this.told && this.time > WORDS && !game.note.visible) { this.told = true; game.say('Follow the little lights.', 4); }
+    if (!this.told && this.time > WORDS && !game.note.visible) { this.told = true; game.say('Follow me!', 2.5); }
   }
 
   // Teller hvor lenge det er siden du fant noe eller gikk inn i et nytt hus. Tar det for lang tid, viser Mango vei en liten stund.
   nudge(delta) {
     const { quest, game } = this;
-    const goals = quest.fight || quest.needs ? [] : this.goals;
+    const { goals } = this;
     const found = `${goals.length},${quest.visited?.size}`;
-    if (found !== this.found) Object.assign(this, { found, still: 0, left: Math.min(this.left, 1) });
-    const scared = game.mate?.tense;
-    if (goals.length && !scared && !game.asleep) this.still += delta;
+    if (found !== this.found) Object.assign(this, { found, still: this.still === Infinity ? Infinity : 0, left: Math.min(this.left, 1) });
+    const { gasping } = this;
+    const scared = game.feeling?.hunted && !quest.dive; // i havet er det alltid noe etter deg
+    if (gasping && !this.left) this.still = Infinity;
+    const waits = quest.fight ? CALLED : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK;
+    if (quest.lives < this.lives) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
+    this.lives = quest.lives;
+    if (quest.way && !quest.way.done) this.still = 0; // du er ikke kommet ut av lobbyen ennå
+    else if (goals.length && !scared && !game.asleep) this.still += delta;
     if (!this.left) {
-      if (this.still < (game.mate?.struggling ? HARD : STUCK) || scared || game.note.visible) return;
+      this.lead = null;
+      if (this.still < waits || scared || (game.note.visible && !gasping)) return;
       this.choose(goals);
-      this.still = (game.mate?.struggling ? HARD : STUCK) - AGAIN;
+      this.still = waits - Math.min(AGAIN, waits + SHOWN);
       if (!this.goal || this.goal.distanceTo(game.head) < FOUND + 1) return; // du står ved det allerede
-      Object.assign(this, { left: SHOWN, hinted: true });
-      if (this.asks++) game.mate?.chirp(); else game.say('Stuck?\nFollow the little lights.', 4);
+      Object.assign(this, { left: SHOWN, led: 0, near: Infinity, hinted: true });
+      if (this.asks++) game.mate?.chirp(); else game.say('Follow me!', 2.5);
     }
     this.left = Math.max(0, this.left - delta);
+    this.led += delta;
     this.flow += delta;
     this.clock += delta;
     this.mesh ??= this.make();
     if (goals.length) this.choose(goals); else this.goal = null;
     this.drift();
+    // Kommer du nærmere, blir den med deg videre.
+    if (this.far < this.near - 0.5 && this.led < MOST) Object.assign(this, { near: this.far, left: Math.max(this.left, SHOWN * 0.7) });
+    this.fly(!scared && this.left > 0);
+    this.shine(this.left && this.goal !== quest.chapter?.door ? goals.filter((g) => this.goal && g.distanceTo(this.goal) < 0.1) : []);
     if (!this.left) this.mesh.visible = false;
+  }
+
+  // Der Mango skal være når den flyr foran: så langt fram langs veien som du kan se, og over tingen når du er nesten framme.
+  fly(on) {
+    const { game: { head }, bane, goal, path } = this;
+    if (!on || !goal) { this.lead = null; return; }
+    const up = head.y - bane.groundAt(head.x, head.z);
+    const spot = this.lead ??= new THREE.Vector3();
+    let left = FRONT;
+    let from = head;
+    spot.copy(head);
+    for (const p of path) {
+      const long = Math.hypot(p.x - from.x, p.z - from.z, this.open ? p.y - from.y : 0);
+      const steps = Math.max(1, Math.ceil(Math.min(long, left) / 0.4));
+      for (let i = 1; i <= steps; i++) {
+        const t = Math.min(1, (Math.min(long, left) * i) / steps / (long || 1));
+        ahead.lerpVectors(from, p, t);
+        ahead.y = this.open ? ahead.y : bane.groundAt(ahead.x, ahead.z) + up - 0.12;
+        if (!this.sees(ahead)) return;
+        spot.copy(ahead);
+      }
+      left -= long;
+      if (left <= 0) break;
+      from = p;
+    }
+    if (goal.distanceTo(spot) < 0.9) spot.set(goal.x, goal.y + OVER, goal.z);
+  }
+
+  sees(p) {
+    const { game: { head }, bane, quest } = this;
+    if (quest.chapter?.ways) return clear(bane, head, p);
+    return this.open || !bane.wallsBetween(head.x, head.z, p.x, p.z);
   }
 
   // Alt som mangler, får en stripe av lys opp i lufta der det er åpent over. Byen og havet har slike fra før.
@@ -155,11 +222,21 @@ export class Help {
     const open = this.open = Boolean(quest.dive || (quest.chapter && !quest.chapter.ways && bane.key !== 'kopiene'));
     let best = null;
     for (const goal of same ? [same] : goals) {
-      const way = open ? { far: goal.distanceTo(head), path: [goal] } : quest.chapter?.ways ? this.around(quest.chapter.ways, goal) : this.through(at, goal);
+      const way = open ? { far: goal.distanceTo(head), path: quest.dive ? this.over(goal) : [goal] } : quest.chapter?.ways ? this.around(quest.chapter.ways, goal) : this.through(at, goal);
       if (way && (!best || way.far < best.far)) best = { ...way, goal };
     }
     this.goal = best?.goal ?? (goals.length ? null : undefined);
     this.path = best?.path ?? [];
+    this.far = best?.far ?? Infinity;
+  }
+
+  // Ligger hvalen, hodet eller vraket i veien, svømmer Mango over.
+  over(goal) {
+    const { game: { head }, bane: { massive } } = this;
+    const clear = (a, b) => !massive || massive.sees(a, b);
+    if (clear(head, goal)) return [goal];
+    const above = new THREE.Vector3(goal.x, SKIM, goal.z);
+    return clear(head, above) ? [above, goal] : [new THREE.Vector3(head.x, SKIM, head.z), above, goal];
   }
 
   // Veien gjennom rutene på kartet.
