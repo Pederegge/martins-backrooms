@@ -35,6 +35,7 @@ const TOO_LONG = 30;            // sekunder i tunnelen før du sendes tilbake di
 const FLYING = 1.7;             // så mye fortere går det å fly enn å gå
 const [HANG, GRAVITY] = [0.5, 9.8]; // du henger et øyeblikk i lufta før du faller ned i havet
 const CLIMB = 1.5;            // farten opp en stamme på skjerm
+const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på kartene med kløfter
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 
 // Et svart slør foran øynene, til portaler og hull. Teksten vises bare når det er helt mørkt.
@@ -116,6 +117,8 @@ export class Game {
     this.arms = new Arms();
     this.gripping = { L: false, R: false };
     this.stuck = false; // et monster har tak i deg
+    this.slings = null; // tauene og ringene her, se slenge.js
+    this.gliding = null; // farten bortover når du har sluppet et tau, på skjerm
     this.journey = null; // den siste turen til et annet kart. Går du ut av spillet, er det ingen
     this.asleep = false; // brillene er tatt av, eller Meta-menyen er åpen
     this.shifted = 0;   // når lyset sist ble skrudd av eller på
@@ -302,6 +305,7 @@ export class Game {
     // På vei til et nytt kart går løkka videre. Startes den på nytt i brillene, går spillet dobbelt og mister hendene.
     if (!this.travelling) this.renderer.setAnimationLoop(null);
     this.running = false;
+    this.slings = null;
     this.quest?.finale?.dispose();
     if (this.quest) this.quest.finale = null;
     this.quest?.leave();
@@ -909,7 +913,15 @@ export class Game {
     const before = this.rushing;
     this.held = this.readHands();
     this.dragged = 0; // hvor fort du flyttes av noe annet enn dine egne armer
-    if (still || flying) this.arms.letGo();
+    const swung = this.slings?.update(delta, still || flying || swimming) ?? null;
+    if (swung) { // du henger i et tau, og da er det tauet som bestemmer
+      this.arms.letGo();
+      this.fallSpeed = 0;
+      this.gliding = null;
+      dx = swung.x;
+      dz = swung.z;
+      this.low += swung.y;
+    } else if (still || flying) this.arms.letGo();
     else if (this.inVR) {
       const palms = {};
       for (const [side, h] of Object.entries(this.held)) palms[side] = h.position.clone().addScaledVector(h.direction, PALM);
@@ -924,14 +936,22 @@ export class Game {
       this.low += pull.y;
     }
 
+    if (this.gliding && !swung) {
+      if (still || swimming || !this.fallSpeed) this.gliding = null;
+      else { dx = dx * (this.bane.leaps ? 0.8 : 0.5) + this.gliding.x * delta; dz = dz * (this.bane.leaps ? 0.8 : 0.5) + this.gliding.z * delta; }
+    }
+
     const fixed = this.collide(this.head.x + dx, this.head.z + dz);
+    if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
     // Traff du en vegg, mister du farten inn i den.
     if (Math.abs(fixed.x - this.head.x - dx) > 0.001) this.arms.velocity.x *= 0.2;
     if (Math.abs(fixed.z - this.head.z - dz) > 0.001) this.arms.velocity.z *= 0.2;
     this.body.position.x += fixed.x - this.head.x;
     this.body.position.z += fixed.z - this.head.z;
     if (flying && !still) this.hover(delta, fixed);
+    else if (swung) this.dangle(fixed);
     else if (!still) this.settle(delta, fixed, swimming);
+    this.slings?.draw();
     this.falls(before, still || flying || swimming);
     if (!still) this.dragged = Math.max(flying ? 0.8 : 0.65, 0) * Math.min(1, move.length()) + Math.min(1, this.rushing / 6);
     this.body.position.y = this.low;
@@ -1008,6 +1028,14 @@ export class Game {
     return null;
   }
 
+  // Når du henger i et tau, er det bare gulvet og taket som stopper deg.
+  dangle(at) {
+    const eyes = this.camera.position.y;
+    const bottom = this.baseAt(at.x, at.z);
+    this.low = Math.max(bottom, Math.min(this.low, Math.max(bottom, this.bane.headroomAt(at.x, at.z) - 0.15 - eyes)));
+    if (!this.inVR) this.camera.position.y += (EYES - eyes) * 0.2;
+  }
+
   // Holder kroppen over bakken og under taket.
   settle(delta, at, swimming) {
     const bottom = this.baseAt(at.x, at.z);
@@ -1016,16 +1044,23 @@ export class Game {
       // Hold V inntil en stamme for å klatre.
       const trunk = !swimming && this.keys.has('KeyV') && (trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5) ?? this.holdNear());
       const over = this.low - bottom;
-      const falling = !swimming && !trunk && over > (this.fallSpeed ? 0 : 0.35); // små kanter og bakker går du mykt ned
+      const falling = !swimming && !trunk && (this.fallSpeed < 0 || over > (this.fallSpeed ? 0 : 0.35)); // små kanter og bakker går du mykt ned
       this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * delta) : 0;
       if (swimming) this.float(delta, at, bottom);
       else if (trunk && !trunk.log) this.low += CLIMB * delta;
       else if (falling) {
         this.low = Math.max(bottom, this.low - this.fallSpeed * delta);
+        if (this.fallSpeed < 0) this.low = Math.min(this.low, Math.max(bottom, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
         if (this.low === bottom) this.fallSpeed = 0;
       } else this.low += (bottom - this.low) * Math.min(1, delta * 7);
+      // På kart der man må over kløfter, er hoppet på skjerm et ordentlig hopp.
+      if (this.bane.leaps && this.keys.has('KeyV') && !trunk && !this.leapt && Math.abs(over) < 0.12 && !this.fallSpeed) {
+        this.fallSpeed = -LEAP;
+        this.gliding = { x: 0, z: 0 };
+      }
+      this.leapt = this.keys.has('KeyV');
       // På skjerm dukker du med C og hopper med V. I brillene gjør du det selv.
-      this.hop = this.keys.has('KeyV') && !this.hop ? 0.75 : Math.max(0, (this.hop ?? 0) - delta);
+      this.hop = this.keys.has('KeyV') && !this.hop && !this.bane.leaps ? 0.75 : Math.max(0, (this.hop ?? 0) - delta);
       const goal = EYES + (swimming ? 0 : this.hop ? 0.5 * Math.sin((this.hop / 0.75) * Math.PI) : this.keys.has('KeyC') ? -0.35 : 0);
       this.camera.position.y += (goal - this.camera.position.y) * Math.min(1, delta * 14);
       return;
