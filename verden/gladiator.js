@@ -6,6 +6,7 @@ import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { clock, giveBack, setAside } from './moduser.js';
 import { SKILLS } from '../monstre/evner.js';
 import { sameJson } from './samme.js';
+import { Team } from './lagkamerater.js';
 
 const LIVES = 3;         // så mange liv begynner du med
 const FULL = 5;          // har du så mange, får du en evne i stedet for et liv
@@ -20,6 +21,7 @@ const TRIPLE = 8;        // og fra denne tre
 const STEADY = 2;        // fra denne bølgen fullfører de tunge slagene, også når du treffer dem. Da må du gå unna
 const HARD = 10;         // men den første bossen kan stoppes med sverdet
 const GATE = { x: 16, y: 23 };   // portalen tilbake til lobbyen
+const MORE = 1.5;        // så mange flere fiender er det fordi du har to med deg
 const CLEAR = 1.6;               // så langt fra den må du være før den åpner seg, i meter
 const START = { x: 16, y: 22 };
 const INSIDE = [9, 23];  // radene på kartet som er selve arenaen
@@ -55,9 +57,9 @@ export function paceOf(wave) {
 // ready er slagene som er hentet.
 export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES))) {
   const boss = wave % BOSS === 0 && ready.has('sag'); // bossen er bygget av den med saga
-  let left = 3 + 1.8 * (wave - 1);
+  let left = (3 + 1.8 * (wave - 1)) * MORE;
   const kinds = [];
-  if (boss) left = 2.5 * (wave / BOSS) - 0.5;
+  if (boss) left = 2.5 * (wave / BOSS) * MORE - 0.5;
   else {
     // Et nytt slag er alltid med den første gangen det kan komme.
     const fresh = Object.keys(FOES).find((k) => FOES[k].from === wave && ready.has(k));
@@ -169,6 +171,7 @@ export class Gladiator {
     this.ready = new Set(FIRSTS);
     this.waiting = [];   // slag som er hentet, men ikke satt inn ennå
     this.fetch();
+    this.team = new Team(this);
     this.begin();
   }
 
@@ -191,11 +194,13 @@ export class Gladiator {
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
     quest.lives = LIVES;
+    this.team.begin();
     game.unlock();
   }
 
   leave() {
     this.gone = true;
+    this.team.dispose();
     this.score();
     giveBack(this.quest);
     this.board.map.dispose();
@@ -217,6 +222,7 @@ export class Gladiator {
   update(delta) {
     const { game, state } = this;
     this.wait -= delta;
+    this.team.update(delta);
     if (this.shut && state !== 'slag') this.shut = !openGate(game);
     // Nye slag settes inn når ingen angriper, ett for hvert bilde.
     if (state !== 'slag' && this.waiting.length) {
@@ -278,6 +284,7 @@ export class Gladiator {
   beaten() {
     const { game, quest } = this;
     this.state = 'premie';
+    this.team.won();
     this.wait = NUDGE;
     this.cheer(7);
     this.score();
