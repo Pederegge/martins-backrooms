@@ -985,6 +985,7 @@ export class Game {
     let inside = null;
     for (const t of this.bane.things) {
       if (t.type !== 'portal' || this.isShut(t) || this.head.y - groundOf(this.bane, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL) > tall || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > wide) continue;
+      if (t.to && this.quest?.seized?.busy) continue;
       if (t.to) {
         inside = t;
         const [px, pz] = [(t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z];
