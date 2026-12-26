@@ -11,11 +11,10 @@ import { freeCells } from './steder.js';
 // Det lyser svakt av dem det er noe i. De tomme er mørke.
 const PLACES = {
   'martins-kart': { kinds: ['kasse', 'tonne'], share: { bit: 0.5, evne: 0.7, liv: 0.7 }, empty: 5 },
-  havet: { kinds: ['kiste'], share: { perle: 0.5, evne: 1, liv: 1 }, empty: 3 },
+  havet: { kinds: ['kiste'], share: { evne: 1, liv: 1 }, empty: 3 },
   bum: { kinds: ['tonne', 'kasse', 'kiste'], share: { evne: 0.7, liv: 0.7 }, empty: 6 },
   romskip: { kinds: ['skrin'], share: { celle: 0.5, evne: 0.7, liv: 0.7 }, empty: 3 },
 };
-const LURED = 2;         // den siste perla henger foran ålen, se hav.js, så den kan ikke ligge i en kiste
 const HIGH = { kasse: 0.62, tonne: 0.86, kiste: 0.5, skrin: 0.5 };
 const WALL = 0.5;      // så langt fra veggen står midten av dem, i meter
 const [HAND, BODY] = [0.52, 0.95]; // så nær en hånd eller hodet ditt må være
@@ -223,7 +222,7 @@ export class Hidden {
     const plan = PLACES[bane.key];
     if (!plan) return;
     for (const [kind, share] of Object.entries(plan.share)) {
-      const some = items.filter((i) => i.kind === kind && !i.taken && !(kind === 'perle' && i.id === LURED)).sort(() => Math.random() - 0.5);
+      const some = items.filter((i) => i.kind === kind && !i.taken).sort(() => Math.random() - 0.5);
       // Alltid minst én av hvert slag, så ingen tur er uten.
       for (const item of some.slice(0, Math.max(1, Math.round(some.length * share)))) this.put(pick(plan.kinds), item.home, item);
     }
