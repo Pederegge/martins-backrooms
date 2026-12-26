@@ -498,7 +498,8 @@ export class City {
     const { game } = this;
     if (this.can === 'ligger') {
       const hands = Object.values(game.hands());
-      if (this.canAt.distanceTo(head) > 1.5 && !hands.some((h) => h.position.distanceTo(this.canAt) < 0.6)) return;
+      const near = Math.hypot(this.canAt.x - head.x, this.canAt.z - head.z) < 1.4 && Math.abs(this.canAt.y - head.y) < 2; // også når du står oppå kisten ved siden av
+      if (!near && !hands.some((h) => h.position.distanceTo(this.canAt) < 0.6)) return;
       this.can = 'med';
       this.showCan();
       game.sound.once('metall');

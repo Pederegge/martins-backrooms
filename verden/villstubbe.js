@@ -265,6 +265,7 @@ export class Stump {
     const beam = smooth(t, BEAM, BEAM + 0.8);
     this.ufo.update(t, { spot: this.spot, ground: ground.at(this.spot.x, this.spot.y), come: smooth(t, COMES, OVER), beam, head });
     this.lay(beam);
+    this.chapter.night.haze(0.35 * smooth(t, COMES, OVER) + 0.65 * beam);
     if (beam) this.listen(beam);
     const lit = beam * smooth(3, 1, Math.hypot(head.x - this.spot.x, head.z - this.spot.y));
     game.me?.figure.uniforms.uAura.value.set(0.05 * lit, 0.24 * lit, 0.15 * lit);
@@ -382,6 +383,7 @@ export class Stump {
   go(more) {
     this.over = true;
     this.quiet();
+    this.chapter.night.haze(0);
     this.chapter.night.jump(0); // neste gang du kommer hit, er det dag igjen
     this.game.whisk({ to: 'martins-kart', dark: true, ...more });
   }
@@ -399,6 +401,7 @@ export class Stump {
     Object.assign(this, { taken: null, over: false, held: 0, leaving: 0, from: undefined, lifted: undefined, shove: null, holding: 0 });
     tag.gate.locked = false;
     tag.panic = null;
+    this.chapter.night.haze(0);
     for (const b of tag.bots) b.hide = null;
     this.ufo.show(false);
     this.shine.visible = false;
