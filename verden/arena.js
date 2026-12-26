@@ -24,7 +24,7 @@ const REACTIONS = {
   tapt: { file: 'publikum-buu', level: 1, boo: 4.5, rest: 6 },          // du ble tatt
 };
 const PLACE = 0.98;              // bredden på en sitteplass
-const SEAT = 3;                  // benken konsollen står på
+const SEAT = 3;                  // benken skjermen henger over
 
 // 0 er senator, 1 soldat, 2 hette og 3 patrisier.
 const kindOf = (r) => (r < 0.36 ? 0 : r < 0.66 ? 1 : r < 0.88 ? 2 : 3);
@@ -247,7 +247,7 @@ export class Arena {
           const t = (0.45 + (i + 0.5) * ((length - 0.9) / seats) + 0.16 * (roll(n + 0.4) - 0.5)) / length;
           const back = k ? 0 : roll(n + 0.8) < 0.45 ? -0.06 : 0.5;
           const [x, z] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * t - inward[c] * back);
-          if (Math.abs(x - MIDDLE) < 2.9 && z < MIDDLE && k <= SEAT + 2) continue; // her står konsollen
+          if (Math.abs(x - MIDDLE) < 2.9 && z < MIDDLE && k <= SEAT + 2) continue; // her henger skjermen
           const y = HEIGHT + k * RISE + (k ? 0 : back > 0 ? 0 : 0.55);
           const s = roll(n + 0.23);
           people.push({ place: [x, y, z, s], turn: Math.atan2(inward[0], inward[1]) + 0.5 * (roll(n + 0.5) - 0.5), stand: back > 0 ? 1 : 0, size: 1.12 + 0.24 * roll(n + 0.9), kind: kindOf(roll(n + 0.65)), fire: this.firelight(x, y + 0.8, z) });
@@ -260,7 +260,7 @@ export class Arena {
     sky.renderOrder = 10;
     meshes.push(this.people.group, sky);
     const spot = new THREE.Vector3(MIDDLE, HEIGHT + SEAT * RISE, MIDDLE - FLAT - (SEAT + 0.5) * DEEP);
-    this.illusion = new Illusion(spot, MIDDLE, along(0.3).map(({ x, z }) => [x, z]), [this.people.group, sky, ...meshes.filter((m) => m.geometry === cloths)]);
+    this.illusion = new Illusion(spot, MIDDLE, along(0.3).map(({ x, z }) => [x, z]), sky, [this.people.group, ...meshes.filter((m) => m.geometry === cloths)]);
     const arcade = gallery(bays, set[stone].uniforms.uMap.value, this.illusion.uBreak);
     this.illusion.fallers.push(arcade);
     meshes.push(arcade);
@@ -273,10 +273,10 @@ export class Arena {
   // floors er sanden, og tiles er bildet av gulvet som egentlig er der.
   prepare(walls, material, floors, sand, tiles) {
     const falling = crumbling(material, this.illusion.uBreak);
-    const clean = clearing(sand, tiles, this.illusion.uBreak, this.illusion.machine.position);
-    this.illusion.swap = (on) => {
-      for (const m of walls) m.material = on ? falling : material;
-      for (const m of floors) m.material = on ? clean : sand;
+    const clean = clearing(sand, tiles, this.illusion.uSand, this.illusion.spot);
+    this.illusion.swap = (torn, bare) => {
+      for (const m of walls) m.material = torn ? falling : material;
+      for (const m of floors) m.material = bare ? clean : sand;
     };
     // Den må være klar i skjermkortet før den trengs, så det ikke hakker akkurat da.
     const ready = new THREE.Mesh(walls[0].geometry, falling);

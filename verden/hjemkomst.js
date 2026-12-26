@@ -8,6 +8,7 @@ import { Cuddle } from './kos.js';
 import { Claps } from './klapp.js';
 import { Stone } from './steinen.js';
 import { Unlock } from './laas.js';
+import { Blossom } from './blomsten.js';
 import * as look from './flater.js';
 import { Jungle, START, STUMP, jungleMap, restJungle, roarAt } from './jungel.js';
 
@@ -72,6 +73,7 @@ export class Homecoming {
     this.lost = FRIENDS.filter((f) => !ids.includes(f.id));
     this.cuddle = new Cuddle(game, this.claps);
     this.unlock = new Unlock(game, (x, z) => bane.earthAt(x, z));
+    this.blossom = new Blossom(game, this.place);
     if (this.lost.length) this.memory();
     if (ids.length) loadApes().then((file) => {
       if (this.over) return;
@@ -93,10 +95,10 @@ export class Homecoming {
     this.last = head.clone();
     if (this.time > 1.4 && !this.said) { this.said = true; game.say(!this.lost.length ? 'Home!\nAll of us.' : ids.length ? 'Home.' : 'Home. Alone.', 4); }
     if (this.time > 6.5 && this.lost.length && !this.missed) { this.missed = true; game.say(`We miss ${this.lost.map((f) => f.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`.replace(/^We/, ids.length ? 'We' : 'You'), 5); }
-    if (this.time > LURES && !this.lured && this.taken === undefined) { this.lured = true; game.say('Climb the stump!', 4); }
+    if (this.time > LURES && !this.lured && !this.blossom.busy && this.taken === undefined) { this.lured = true; game.say('Climb the stump!', 4); }
     this.jungle.uniforms.uDusk.value = Math.max(EVENING * smooth(this.time, ...SINKS), this.taken === undefined ? 0 : smooth(this.taken, 0, COMES + 2));
     if (this.taken === undefined && head.y > STUMP.top + 0.6 && Math.hypot(head.x - STUMP.x, head.z - STUMP.z) < STUMP.r + 0.75) this.taken = 0; // i brillene holder det å henge over kanten
-    if (this.taken !== undefined) { this.unlock.update(delta, null); this.take(delta); return; }
+    if (this.taken !== undefined) { this.unlock.update(delta, null); if (this.blossom.busy) this.blossom.finish(); this.take(delta); return; }
     this.claps.update(delta);
     if (this.stone && this.rescue && this.time > MOURN) this.fetch ??= this.stone.update(delta);
     // De holder seg der du er, men gjør som de vil.
@@ -105,7 +107,8 @@ export class Homecoming {
     const sad = this.lost.length && this.time < MOURN;
     if (!sad) {
       this.unlock.update(delta, this.mates);
-      if (this.unlock.off) this.cuddle.update(delta, this.mates);
+      this.blossom.update(delta, this.mates, this.unlock.off);
+      if (this.unlock.off && !this.blossom.busy) this.cuddle.update(delta, this.mates);
     }
     const helper = sad ? null : this.unlock.helper(this.mates);
     for (const [i, m] of this.mates.entries()) {
@@ -116,6 +119,8 @@ export class Homecoming {
       }
       if (m === helper) { m.update(delta, head, this.unlock.wish(m)); continue; }
       if (['mourn', 'unpick'].includes(m.act?.name)) { const freed = m.act.name === 'unpick'; m.leave(); if (freed) m.begin('hop'); }
+      const wish = this.blossom.wish(m);
+      if (wish) { m.update(delta, head, wish); continue; }
       const far = Math.hypot(place.home.x - m.x, place.home.z - m.z);
       m.update(delta, head, far > 7.5 || (m.coming && far > 3) ? { ...place.home, close: 3 } : null);
     }
@@ -174,6 +179,7 @@ export class Homecoming {
     this.over = true;
     this.stone?.dispose();
     this.unlock.dispose();
+    this.blossom.dispose();
     for (const m of [...this.mates]) m.dispose();
     game.bane = before.bane;
     this.falls.stop();
