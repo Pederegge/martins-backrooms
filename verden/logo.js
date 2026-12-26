@@ -1,8 +1,8 @@
 // Logoen til spillet, brukt i introen og rulleteksten. Forsiden viser samme bilde.
 import * as THREE from 'three';
 
-const FILE = new URL('./bilder/logo.webp', import.meta.url).href;
-export const LOGO = 1581 / 417; // bredde delt på høyde
+const FILE = new URL('./bilder/logo-2.webp', import.meta.url).href;
+export const LOGO = 961 / 1080; // bredde delt på høyde
 
 export const logoImage = () => new THREE.ImageLoader().loadAsync(FILE);
 

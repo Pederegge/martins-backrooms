@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { canvasTexture } from './kosmos.js';
 import { LOGO, logoImage } from './logo.js';
 
-const LOGO_WIDE = 900;    // i bildepunkter
+const LOGO_WIDE = 560;    // i bildepunkter
+const HIGH = 2560;        // høyden på bildet alle skiltene tegnes i
 // Hvert skilt, som linjer med tekst og størrelse. Lisensene (CC BY) krever at de som tok opp apene og fiolinistene, er nevnt.
 const SIGNS = [
   null, // logoen
@@ -32,7 +33,7 @@ export class Credits {
     this.flight = flight;
     this.time = 0;
     this.next = 0;
-    const { pen, map } = canvasTexture(1024, 2048);
+    const { pen, map } = canvasTexture(1024, HIGH);
     this.map = map;
     map.anisotropy = 8;
     this.material = new THREE.ShaderMaterial({
@@ -72,7 +73,7 @@ export class Credits {
       }
       const g = new THREE.PlaneGeometry(wide * PIXEL, (y - top) * PIXEL);
       const { uv } = g.attributes;
-      for (let k = 0; k < 4; k++) uv.setXY(k, 0.5 + (uv.getX(k) - 0.5) * (wide / 1024), 1 - (y - uv.getY(k) * (y - top)) / 2048);
+      for (let k = 0; k < 4; k++) uv.setXY(k, 0.5 + (uv.getX(k) - 0.5) * (wide / 1024), 1 - (y - uv.getY(k) * (y - top)) / HIGH);
       const mesh = new THREE.Mesh(g, this.material);
       mesh.renderOrder = 5;
       mesh.frustumCulled = false;
