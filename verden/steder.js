@@ -33,7 +33,7 @@ export function newSpots(bane, random = Math.random) {
   const far = Math.max(...steps);
   const { far: most = far, apart = 9 } = REACH[bane.key] ?? {};
   const cells = [...steps.keys()].map((i) => ({ i, x: i % SIZE, y: Math.floor(i / SIZE) })).filter(({ i, x, y }) => steps[i] >= Math.min(8, far * 0.3) && steps[i] <= most
-    && !base.has(i) && bane.waterAt(x, y) !== 2 && !bane.cornerAt(x, y)
+    && !base.has(i) && !bane.furniture?.crowded(0.6).has(i) && bane.waterAt(x, y) !== 2 && !bane.cornerAt(x, y)
     && !bane.things.some((t) => STEADY.includes(t.type) && Math.hypot(t.x - x, t.y - y) < (t.type === 'monster' ? 4 : 1.5)));
   // Et hemmelig rom har fortsatt noe i seg. Evnene som er gjemt der, blir der.
   const sunk = bane.sea; // på havbunnen ligger alt nede i vannet
