@@ -81,7 +81,7 @@ function rib(parts, bane, vertical, x, y, into, cell) {
 // En tank med væske, og noe som sover i den. Går du nær, åpner det øyet.
 export function tank() {
   return new THREE.ShaderMaterial({
-    uniforms: look.shared, transparent: true, depthWrite: false,
+    uniforms: look.shared, transparent: true, // og de skriver dybde, så en tank lenger bak ikke tegnes oppå den foran
     vertexShader: /* glsl */`
       ${look.BILLBOARD}
       void main() {
@@ -108,7 +108,7 @@ export function tank() {
         for (int i = 0; i < 5; i++) {
           float k = float(i);
           float down = -0.25 - q.y;
-          float bend = -0.16 + k * 0.075 + (0.05 + 0.1 * down) * sin(down * 7.0 + t * 0.7 + k * 1.9);
+          float bend = -0.06 + (k - 2.0) * (0.045 + 0.05 * smoothstep(-0.1, 0.3, down)) + (0.05 + 0.1 * down) * sin(down * 7.0 + t * 0.7 + k * 1.9);
           float arm = (abs(q.x - bend) - 0.045 * (1.0 - down / (0.55 + 0.06 * k))) * 9.0;
           if (down > -0.12 && down < 0.55 + 0.06 * k) shape = min(shape, arm);
         }
