@@ -189,8 +189,8 @@ export function buildWalls(pile, iron, walls, ground) {
       const tone = 0.86 + 0.26 * roll(n * 7 + i);
       const low = Math.min(ground(...spot(i / parts)), ground(...spot((i + 1) / parts)), ground(x, z)) - 0.25;
       const high = top + 0.22 * roll(n * 3 + i * 5);
-      pile.box([x, (low + high) / 2, z], size(long / parts - 0.02, high - low, THICK), { tint: grey.map((c) => c * tone), under: false, skew: 0.012, seed: n + i, scale: 0.28 });
-      pile.box([x, low + 0.38, z], size(long / parts, 0.36, THICK + 0.12), { tint: dark, under: false, scale: 0.28 });
+      pile.box([x, (low + high) / 2, z], size(long / parts + 0.02, high - low, THICK), { tint: grey.map((c) => c * tone), under: false, skew: 0.012, seed: n + i, scale: 0.28 });
+      pile.box([x, low + 0.38, z], size(long / parts + 0.02, 0.36, THICK + 0.12), { tint: dark.map((c) => c * 0.8), under: false, scale: 0.28 });
       if (roll(n * 11 + i) > 0.62) for (let k = 0; k < 2; k++) {
         const o = (roll(n + i * 3 + k) - 0.5) * 1.2;
         const from = across ? [x + o, high - 0.1, z] : [x, high - 0.1, z + o];

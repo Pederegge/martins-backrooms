@@ -104,7 +104,7 @@ export const centre = ({ x, y }, up = 0) => new THREE.Vector3((x + 0.5) * CELL, 
 
 // --- Forhengene ---
 
-const FOLDS = 34;
+const FOLDS = 76;
 const CLOTH = 2.25;  // så høyt er forhenget
 let cloth = null;
 
@@ -115,7 +115,7 @@ function drape() {
   const { position } = g.attributes;
   for (let i = 0; i < position.count; i++) {
     const [x, y] = [position.getX(i), position.getY(i) / CLOTH];
-    position.setZ(i, (0.05 + 0.015 * y) * Math.sin(x * 26 + 0.7 * Math.sin(y * 3)) + 0.02 * Math.sin(x * 61));
+    position.setZ(i, (0.05 + 0.015 * y) * Math.sin(x * 26 + 0.7 * Math.sin(y * 3)) + 0.012 * Math.sin(x * 47 + 1.5 * Math.sin(y * 2.2)));
   }
   g.computeVertexNormals();
   cloth = g;
