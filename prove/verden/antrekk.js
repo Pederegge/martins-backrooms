@@ -1,0 +1,26 @@
+// Holder det du har kjøpt i butikken, på kroppen din på alle baner, og teller det du gjør for oppgavene.
+import { signing } from './navn.js';
+import { update as count, worn } from './oppgaver.js';
+import { live, wear } from './pynt-paa.js';
+import { HandTrail } from './haandspor.js';
+
+export class Outfit {
+  constructor(game) { this.game = game; }
+
+  update(delta) {
+    const { game } = this;
+    count(game, delta, signing());
+    const { me } = game;
+    if (!me) return;
+    const mine = worn();
+    const crowned = Boolean(me.crowned?.on);
+    const key = `${Object.values(mine)} ${Boolean(me.hat)} ${crowned}`;
+    if (me.wearing !== key) { // ny kropp, eller noe annet på
+      me.wearing = key;
+      wear(me, mine, { hatted: Boolean(me.hat), crowned });
+      game.cold = true;
+    }
+    live(me, delta);
+    if (mine.trail || this.trail) (this.trail ??= new HandTrail(game.scene)).update(delta, mine.trail, me.figure.bones, Boolean(game.trip || game.disguise?.on));
+  }
+}

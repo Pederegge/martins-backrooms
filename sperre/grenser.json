@@ -1,0 +1,29 @@
+{
+ "om": "Så mye kan tegnes på hvert sted, for begge øynene samlet. Satt litt over det utgaven 371e46c bruker, målt i simulerte briller. Heves bare når det nye er prøvd i ekte briller uten å hakke.",
+ "nytt": { "calls": 200, "tris": 1000000 },
+ "steder": {
+  "0-intro": { "calls": 140, "tris": 700000 },
+  "1-start": { "calls": 310, "tris": 500000 },
+  "2-the-crooked-houses": { "calls": 190, "tris": 650000 },
+  "3-the-sea": { "calls": 230, "tris": 650000 },
+  "4-the-ruined-city": { "calls": 190, "tris": 400000 },
+  "5-the-storm": { "calls": 210, "tris": 550000 },
+  "6-the-island": { "calls": 240, "tris": 500000 },
+  "7-the-copies": { "calls": 180, "tris": 750000 },
+  "8-the-arena": { "calls": 160, "tris": 850000 },
+  "9-the-spaceship": { "calls": 330, "tris": 1250000 },
+  "10-the-flight-home": { "calls": 160, "tris": 450000 },
+  "11-secret-treetops": { "calls": 120, "tris": 350000 },
+  "12-secret-blocks": { "calls": 170, "tris": 300000 },
+  "13-secret-lava": { "calls": 190, "tris": 400000 },
+  "14-the-big-jungle": { "calls": 210, "tris": 550000 },
+  "modus-be-a-thing": { "calls": 150, "tris": 400000 },
+  "modus-be-the-monster": { "calls": 120, "tris": 300000 },
+  "modus-boss-rush": { "calls": 130, "tris": 700000 },
+  "modus-coconut-throw": { "calls": 120, "tris": 400000 },
+  "modus-endless-halls": { "calls": 120, "tris": 300000 },
+  "modus-gladiator": { "calls": 130, "tris": 700000 },
+  "modus-hide-and-seek": { "calls": 140, "tris": 300000 },
+  "modus-one-life": { "calls": 280, "tris": 500000 }
+ }
+}

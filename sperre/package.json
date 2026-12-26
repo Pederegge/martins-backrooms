@@ -1,0 +1,6 @@
+{
+  "name": "sperre",
+  "private": true,
+  "description": "Prøver hele spillet før noe legges ut",
+  "dependencies": { "iwer": "2.10.0" }
+}

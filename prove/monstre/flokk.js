@@ -1,0 +1,267 @@
+// Når det er mange av dem: hvem som får angripe nå, hvor de andre venter, og varselet før et slag.
+// Bare én angriper om gangen, og alltid fra den siden du ser. Kommer noen bakfra, knurrer de og går rundt deg først.
+// Hvordan de angriper, står i angrep.js.
+import { ATTACKS, Attack, Shock, attackOf } from './angrep.js';
+import { LATE, weaponOf } from './duell.js';
+import { Rocks } from './stein.js';
+import { clamp, wrap } from '../verden/smaatt.js';
+
+const WAIT = 3.6;        // så langt fra deg går de som venter, i meter
+const SPIT = 6;          // og så langt unna holder den seg som spytter
+const BEHIND = 3.0;      // nærmere enn dette kommer ingen bakfra
+const SIGHT = 1.05;      // så langt til siden regnes som foran deg, i radianer
+const TURN = 6;          // så lenge kan én holde på før neste får prøve
+const BREAK = 1.6;       // pusterom mellom to angripere
+const MISS = 1.9;        // så lenge står det og tar seg inn etter en bom
+const STAGGER = 0.7;     // så lenge etter den første kan neste begynne, når de er flere om det
+const APART = 1.3;       // så langt holder de seg fra hverandre
+const QUICK = 0.68;      // varselet i historien, der bare ett monster er etter deg, er så mye kortere
+const PICKY = 4;         // så lenge venter en boss på å bruke det neste angrepet sitt før den tar et annet
+const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
+
+// Hvor hardt de presser på. together er hvor mange som kan angripe samtidig, pause og windup ganger pausene og varselet,
+// firm er hvor mye mer som skal til før de mister balansen,
+// og med steady over 0 fullfører de tunge slagene selv om du treffer dem etter at retningen er låst.
+export const CALM = { together: 1, pause: 1, windup: 1, steady: 0, firm: 1 };
+
+export class Crowd {
+  // slam(at) kalles når noen slår i bakken, så spillet kan sprute støv og riste i kontrolleren.
+  // onDust(sted, størrelse) er støv uten støt, og onShoot(monster, volley) sender av gårde skudd.
+  constructor(scene, slam = () => {}) {
+    this.onDust = this.onShoot = () => {};
+    this.rocks = new Rocks(scene, (o) => { if (o.rock) slam(o, true); });
+    this.active = [];
+    this.pace = { ...CALM };
+    this.clock = 0;
+    this.pause = 0;
+    this.scene = scene;
+    this.onSlam = slam;
+    this.shocks = [];
+  }
+
+  // Et nytt kart.
+  reset() {
+    this.pace = { ...CALM };
+    this.active.length = 0;
+    this.pause = 0;
+    // Bølgen lages før kampen, så det ikke hakker første gang noen slår i bakken.
+    if (!this.shocks.length) this.shocks.push(new Shock(this.scene));
+    for (const s of this.shocks) s.mesh.visible = false;
+    this.rocks.clear();
+  }
+
+  // På banene i historien jager de deg hver for seg. Men de slår først, så du ser armene komme og kan rekke unna.
+  alone(delta, m, reached, player, bane) {
+    const { hunter } = m;
+    this.bane = bane;
+    m.rest = Math.max(0, (m.rest ?? 0) - delta);
+    if (hunter.swimming || m.kind.shoots) { if (m.attack) this.stop(m); return reached; }
+    if (hunter.stun > 0 || m.away > 0 || m.sunk > 0 || !m.root.visible) { if (m.attack) this.stop(m); return false; }
+    if (!m.attack) {
+      if (hunter.state !== 'jager' || m.rest > 0 || player.hidden || player.sheltered) return false;
+      const far = Math.hypot(hunter.x - player.x, hunter.z - player.z);
+      const how = this.choose(m, far, delta);
+      if (!how || (far > how.from * m.kind.size && !reached)) return false;
+      if (hunter.bane.wallsBetween(hunter.x, hunter.z, player.x, player.z)) return false;
+      m.attack = new Attack(m, QUICK);
+      this.chosen(m);
+      hunter.held = true;
+      m.voice.once(how.tell, 1);
+    }
+    m.windup = m.attack.time + 0.0001;
+    const what = m.attack.update(delta, player, this);
+    if (what) { this.stop(m); m.rest = what === 'treff' ? 0 : 0.8; }
+    return what === 'treff';
+  }
+
+  // Bølgene i bakken, der ingen flokk styres.
+  ripple(delta) { for (const s of this.shocks) s.update(delta); this.rocks.update(delta); }
+
+  // Et merke på bakken der noe kommer til å smelle.
+  mark(x, z, wide, time, rock = false) { return this.rocks.mark(x, z, wide, time, this.bane.groundAt?.(x, z) ?? 0, rock); }
+
+  volley(m, how) { this.onShoot(m, how); }
+
+  // Hvilket angrep kommer nå? Bossene går gjennom sine etter tur, så to like aldri kommer rett etter hverandre.
+  // Passer ikke det neste med hvor langt unna du er, tar den etter en stund et annet.
+  choose(m, far, delta) {
+    const { set, more = [], size } = m.kind;
+    if (!set) return attackOf(m);
+    if (weaponOf(m) && !m.armed) { m.trick = null; return attackOf(m); }
+    const all = m.fury ? [...set, ...more] : set;
+    m.looked = (m.looked ?? 0) + delta;
+    for (let i = 0; i < (m.looked > PICKY ? all.length : 1); i++) {
+      const at = ((m.nth ?? 0) + i) % all.length;
+      const how = ATTACKS[all[at]];
+      if (far > how.from * size || far < (how.near ?? 0) * size) continue;
+      m.trick = all[at];
+      m.after = at + 1;
+      return how;
+    }
+    return null;
+  }
+
+  // Angrepet er i gang, så neste gang er det et annet sin tur.
+  chosen(m) { if (!m.kind.set) return; m.nth = m.after ?? 0; m.looked = 0; }
+
+  release(monsters) {
+    if (!this.used) return;
+    this.used = false;
+    this.active.length = 0;
+    for (const m of monsters) { m.hunter.ring = null; this.stop(m); }
+  }
+
+  // Avbryter et angrep.
+  stop(m) {
+    m.attack?.drop?.(); // slipper apen den holder i
+    if (m.attack && m.fury && m.kind.second) m.trick = m.trick ? null : m.kind.second; // en rasende boss veksler mellom to slag
+    if (m.attack && m.kind.tricks) m.trick = m.kind.tricks[Math.floor(Math.random() * m.kind.tricks.length)];
+    m.attack = null;
+    m.windup = m.tell = 0;
+    m.hunter.held = false;
+  }
+
+  // Tar en ut av kampen for denne gang.
+  leave(m, rest) {
+    this.stop(m);
+    m.rest = Math.max(m.rest ?? 0, rest);
+    this.active = this.active.filter((o) => o !== m);
+    this.pause = Math.max(this.pause, BREAK * this.pace.pause);
+  }
+
+  slam(at, far, speed) {
+    const { bane } = this;
+    let shock = this.shocks.find((s) => !s.mesh.visible);
+    if (!shock) this.shocks.push(shock = new Shock(this.scene));
+    shock.start(at, bane.groundAt?.(at.x, at.z) ?? 0, far, speed);
+    this.onSlam(at);
+  }
+
+  update(delta, monsters, player, look, bane) {
+    this.used = true;
+    this.bane = bane;
+    this.pause -= delta;
+    this.ripple(delta);
+    const pace = { ...CALM, ...this.pace };
+    const facing = Math.atan2(look.x, look.z);
+    const up = monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0);
+    // Et tungt slag som er på vei, lar seg ikke alltid stoppe.
+    for (const m of up) {
+      const { attack, hunter } = m;
+      const { brushed } = m;
+      m.brushed = false;
+      if (!attack) continue;
+      // Et vanlig treff stopper heller ikke det som tar sats. Treffer du når det lyser rødt, mister det balansen i stedet, se kampspill.js.
+      const firm = attack.locked ? pace.steady > 0 && attack.how.heavy : brushed && m.kind.health > 1;
+      if (firm && attack.stood && !attack.spent && !m.frozen && !(m.opened > 0) && hunter.stun > 0) {
+        hunter.stun = 0;
+        [hunter.x, hunter.z] = attack.stood;
+        m.slip?.set(0, 0, 0);
+      }
+      attack.stood = [hunter.x, hunter.z];
+    }
+    const ready = (m) => !m.kind.spits && !m.fetch && m.hunter.state === 'jager' && m.hunter.stun <= 0 && !(m.rest > 0);
+    const side = (m) => wrap(Math.atan2(m.hunter.x - player.x, m.hunter.z - player.z) - facing);
+    const gap = (m) => Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z);
+    for (const m of up) m.rest = Math.max(0, (m.rest ?? 0) - delta);
+    for (const m of [...this.active]) {
+      m.clock += delta;
+      const late = m.clock > TURN && up.length > this.active.length && !m.attack;
+      if (!up.includes(m) || !ready(m) || late) this.leave(m, late ? 2 : 0);
+    }
+    if (this.active.length < Math.max(1, pace.together) && this.pause <= 0) {
+      // Den som står foran deg og er nærmest, får prøve.
+      const next = up.filter((m) => ready(m) && !this.active.includes(m) && Math.abs(side(m)) < SIGHT).sort((a, b) => gap(a) - gap(b))[0];
+      if (next) {
+        this.active.push(next);
+        next.clock = 0;
+        this.pause = STAGGER;
+        next.voice.once('knurr', 1);
+      }
+    }
+    up.forEach((m, i) => {
+      const { hunter } = m;
+      const at = side(m);
+      const away = gap(m);
+      const behind = Math.abs(at) > SIGHT + 0.35;
+      if (m.attack) { hunter.ring = null; return; }
+      const turn = this.active.includes(m) && m.clock > GROWL;
+      if (m.kind.spits) this.keepAway(m, at, away, facing, player);
+      else if (m.fetch) hunter.ring = m.fetch; // på vei til våpenet sitt
+      else if (turn && !(behind && away < BEHIND + 0.6)) hunter.ring = null;
+      else if (hunter.state === 'jager' && (away < WAIT + 2.5 || turn)) {
+        // Et sted foran deg, litt til siden for de andre. Går dit i en bue, aldri tvers over deg.
+        const place = (i - (up.length - 1) / 2) * 0.75;
+        const step = clamp(wrap(place - at), -0.6, 0.6);
+        const angle = facing + at + step;
+        const far = WAIT * Math.max(0.9, m.kind.size * 0.85);
+        hunter.ring = { x: player.x + Math.sin(angle) * far, z: player.z + Math.cos(angle) * far };
+        if (behind) this.warn(delta, m, away);
+      } else hunter.ring = null;
+    });
+    // De går ikke oppå hverandre.
+    for (const a of up) {
+      for (const b of up) {
+        if (a === b) continue;
+        const [dx, dz] = [a.hunter.x - b.hunter.x, a.hunter.z - b.hunter.z];
+        const d = Math.hypot(dx, dz) || 0.01;
+        const room = APART * (a.kind.size + b.kind.size) / 2;
+        if (d >= room || this.active.includes(a)) continue;
+        const push = Math.min(room - d, delta * 2.5);
+        const [x, z] = [a.hunter.x + (dx / d) * push, a.hunter.z + (dz / d) * push];
+        if (a.hunter.clear(x, z)) { a.hunter.x = x; a.hunter.z = z; }
+      }
+      // Den som venter, viker når du kommer mot den.
+      if (!this.active.includes(a) && a.hunter.ring && !a.kind.spits) {
+        const [dx, dz] = [a.hunter.x - player.x, a.hunter.z - player.z];
+        const d = Math.hypot(dx, dz) || 0.01;
+        if (d < 1.9 && !a.fetch) {
+          const [x, z] = [a.hunter.x + (dx / d) * delta * 2.2, a.hunter.z + (dz / d) * delta * 2.2];
+          if (a.hunter.clear(x, z)) { a.hunter.x = x; a.hunter.z = z; }
+        }
+      }
+    }
+  }
+
+  // Den som spytter, holder seg et stykke unna, foran deg. Den er treg, så du kan ta den igjen.
+  keepAway(m, at, away, facing, player) {
+    if (m.hunter.state !== 'jager' || away > SPIT + 2) { m.hunter.ring = null; return; }
+    const angle = facing + at + clamp(wrap(-at), -0.4, 0.4) * (Math.abs(at) > 0.7 ? 1 : 0);
+    m.hunter.ring = { x: player.x + Math.sin(angle) * SPIT, z: player.z + Math.cos(angle) * SPIT };
+  }
+
+  // Noen står bak deg. Det hører du, fra riktig side.
+  warn(delta, m, away) {
+    m.growl = (m.growl ?? 0) - delta;
+    if (m.growl > 0 || away > 6) return;
+    m.growl = 2.2 + Math.random();
+    m.voice.once('knurr', 1);
+  }
+
+  // Svarer ja når slaget treffer. Først varsler det, og da kan du slå først eller komme deg unna.
+  strike(delta, m, reached, player) {
+    const { hunter } = m;
+    if (hunter.stun > 0 || m.away > 0 || m.sunk > 0) { if (m.attack) this.leave(m, 0); return false; }
+    if (!m.attack) {
+      if (!this.active.includes(m) || hunter.ring || m.rest > 0 || hunter.wait > 0 || m.clock <= GROWL || player.hidden || player.sheltered) return false;
+      const far = Math.hypot(hunter.x - player.x, hunter.z - player.z);
+      const how = this.choose(m, far, delta);
+      if (!how || far > how.from * m.kind.size || hunter.bane.wallsBetween(hunter.x, hunter.z, player.x, player.z)) return false;
+      // Et kast trenger fri bane.
+      if ((how.dash || how.charge) && far > 1 && !hunter.clear(hunter.x + (player.x - hunter.x) * 0.7, hunter.z + (player.z - hunter.z) * 0.7)) return false;
+      m.attack = new Attack(m, this.pace.windup ?? 1);
+      this.chosen(m);
+      hunter.held = true;
+      m.voice.once(how.tell, 1);
+    }
+    m.windup = m.attack.time + 0.0001;
+    const { attack } = m;
+    const what = attack.update(delta, player, this);
+    if (what) {
+      const dizzy = hunter.stun > 0; // parert, eller rett i veggen
+      this.leave(m, MISS);
+      if (what === 'ferdig' && attack.how.heavy && !dizzy) m.expose(LATE); // det tunge slaget bommet, og nå er det din tur
+    }
+    return what === 'treff';
+  }
+}

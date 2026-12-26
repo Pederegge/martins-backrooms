@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+// Sperrene. Kjøres på en ferdig commit før den legges ut, og svarer GRØNT eller RØDT. Se LESMEG.md.
+//   node sperre/sperre.cjs [commit]        alt, rundt fire minutter
+//   node sperre/sperre.cjs --raskt [commit] bare filene, noen sekunder
+const { execFileSync, spawn } = require('child_process');
+const { createHash } = require('crypto');
+const fs = require('fs'), path = require('path'), os = require('os');
+const args = process.argv.slice(2), fast = args.includes('--raskt'), ref = args.find((a) => !a.startsWith('--')) || 'HEAD';
+const REPO = path.join(__dirname, '..'), STORE = process.env.SPERRE || '/tmp/sperre';
+const LIMITS = JSON.parse(fs.readFileSync(path.join(__dirname, 'grenser.json'), 'utf8'));
+const GAME = ['verden', 'monstre', 'vendor', 'room']; // mappene spillet består av
+const FIXED = ['reserve/', 'trygg/'];                 // gamle utgaver som skal stå urørt
+const BINARY = /\.(webp|png|jpe?g|glb|mp3|ogg|wav|bin|ktx2|woff2?)$/i;
+const PRIVATE = /\.(jpe?g|heic|mov|mp4|wav|m4a)$/i;   // slik kommer bilder og opptak fra telefoner
+const BIG = 8, PAGES = 900;                           // MB per fil, og for hele nettstedet
+
+const git = (...a) => execFileSync('git', ['-C', REPO, ...a], { encoding: 'utf8', maxBuffer: 1e9 }).trim();
+const red = [], look = [];
+const stop = (gate, what) => { red.push(`${gate}: ${what}`); };
+
+// Henter ut selve spillet fra en commit, uten de gamle utgavene.
+function tree(sha) {
+  const dir = path.join(STORE, 'tre', sha.slice(0, 10));
+  if (!fs.existsSync(path.join(dir, 'ferdig'))) {
+    fs.mkdirSync(dir, { recursive: true });
+    execFileSync('bash', ['-c', 'set -o pipefail; git -C "$1" archive "$2" verden monstre vendor room | tar -x -C "$3"', '-', REPO, sha, dir]);
+    fs.writeFileSync(path.join(dir, 'ferdig'), '');
+  }
+  return dir;
+}
+// Kjører flere prøver samtidig. Hver er [navn, skript, argumenter, sekunder, ekstra miljø].
+const run = (root, jobs) => Promise.all(jobs.map(([name, script, argv, limit, env = {}]) => new Promise((ok) => {
+  const child = spawn('node', [path.join(__dirname, script), ...argv.map(String)], { env: { ...process.env, ROOT: root, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let text = '';
+  child.stdout.on('data', (b) => { text += b; }); child.stderr.on('data', (b) => { text += b; });
+  const clock = setTimeout(() => { text += '\nKRASJ brukte for lang tid'; child.kill('SIGKILL'); }, limit * 1000);
+  child.on('close', () => { clearTimeout(clock); ok({ name, text }); });
+})));
+
+function files(now, before) {
+  try { git('merge-base', '--is-ancestor', before, now); } catch { stop('Filer', 'siste main er ikke med. Slå sammen main først'); }
+  const changes = git('diff', '--name-status', '--no-renames', `${before}...${now}`).split('\n').filter(Boolean).map((l) => l.split('\t'));
+  for (const [how, file] of changes) {
+    if (FIXED.some((f) => file.startsWith(f))) stop('Filer', `${file} er en gammel utgave som skal stå urørt`);
+    if (!GAME.includes(file.split('/')[0])) continue;
+    if (how === 'M' && BINARY.test(file)) stop('Filer', `${file} er byttet under samme navn. Brillene kan ha den gamle, så gi den nytt navn`);
+    if (how === 'A' && PRIVATE.test(file)) stop('Filer', `${file} ser ut som et bilde eller opptak fra en telefon, og alt her er åpent for alle`);
+    if (how !== 'D' && +git('cat-file', '-s', `${now}:${file}`) > BIG * 1e6) stop('Filer', `${file} er over ${BIG} MB`);
+    if (how !== 'D' && /\.(js|mjs|html|css|json)$/.test(file)) {
+      const text = execFileSync('git', ['-C', REPO, 'show', `${now}:${file}`], { encoding: 'utf8', maxBuffer: 1e9 });
+      if (/^(<<<<<<<|>>>>>>>) /m.test(text)) stop('Filer', `${file} har rester etter en konflikt`);
+      if (/\.m?js$/.test(file)) {
+        const tmp = path.join(os.tmpdir(), `sperre-${process.pid}.mjs`); fs.writeFileSync(tmp, text);
+        try { execFileSync('node', ['--check', tmp], { stdio: 'pipe' }); } catch (e) { stop('Filer', `${file} kan ikke leses: ${String(e.stderr).split('\n').find((l) => /Error/.test(l))}`); }
+        fs.unlinkSync(tmp);
+      }
+      if (file.endsWith('.json')) try { JSON.parse(text); } catch { stop('Filer', `${file} er ikke gyldig JSON`); }
+    }
+  }
+  const size = git('ls-tree', '-r', '-l', now).split('\n').reduce((n, l) => n + (+l.split(/\s+/)[3] || 0), 0) / 1e6;
+  if (size > PAGES) stop('Filer', `nettstedet er ${size.toFixed(0)} MB, og grensen er ${PAGES}`);
+  console.log(`Filer: ${changes.length} endret, nettstedet er ${size.toFixed(0)} MB`);
+}
+
+// Måler alle stedene i en utgave og tar bilder. Gjøres én gang per commit.
+async function places(sha) {
+  // Endres prøven, må det gamle måles på nytt med den nye.
+  const how = createHash('sha1').update(['maal.cjs', 'lib.cjs', 'inni.js', 'briller.js'].map((f) => fs.readFileSync(path.join(__dirname, f))).join('')).digest('hex').slice(0, 6);
+  const dir = path.join(STORE, 'bilder', `${sha.slice(0, 10)}-${how}`);
+  if (fs.existsSync(path.join(dir, 'ferdig'))) return dir;
+  fs.rmSync(dir, { recursive: true, force: true });
+  const said = await run(tree(sha), [0, 1, 2, 3].map((part) => [part, 'maal.cjs', [part, 4, dir], 240]));
+  const crashed = said.map((s) => s.text.trim()).filter(Boolean);
+  if (crashed.length) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'krasj.txt'), crashed.join('\n')); } else fs.writeFileSync(path.join(dir, 'ferdig'), '');
+  return dir;
+}
+const read = (dir) => new Map(fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => { const p = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); return [p.name, p]; }));
+
+function weigh(dir, before) {
+  const now = read(dir), old = read(before);
+  if (fs.existsSync(path.join(dir, 'krasj.txt'))) stop('Steder', fs.readFileSync(path.join(dir, 'krasj.txt'), 'utf8').slice(0, 300));
+  for (const name of old.keys()) if (!now.has(name)) stop('Steder', `${name} finnes ikke lenger. Er det meningen, si fra til den som legger ut`);
+  for (const [name, p] of now) {
+    if (p.errors.length) { stop('Steder', `${name} gir feil: ${p.errors[0].slice(0, 200)}`); if (p.calls === undefined) continue; }
+    if (p.left === false) stop('Steder', `${name}: menyen kommer ikke tilbake når man går ut av brillene`);
+    if (p.sunk > 0.1) stop('Steder', `${name}: kroppen står ${p.sunk} m nede i gulvet når man huker seg`);
+    const most = LIMITS.steder[name] ?? LIMITS.nytt;
+    if (p.calls > most.calls) stop('Tyngde', `${name} har ${p.calls} tegnekall, og grensen er ${most.calls}. Før: ${old.get(name)?.calls ?? 'nytt sted'}`);
+    if (p.tris > most.tris) stop('Tyngde', `${name} har ${p.tris} trekanter, og grensen er ${most.tris}. Før: ${old.get(name)?.tris ?? 'nytt sted'}`);
+  }
+  const heavy = [...now.values()].filter((p) => p.calls).sort((a, b) => b.calls - a.calls)[0];
+  console.log(`Steder: ${now.size} åpnet i simulerte briller. Tyngst er ${heavy?.name} med ${heavy?.calls} tegnekall`);
+}
+
+function pictures(dir, before, sheet) {
+  const said = execFileSync('python3', [path.join(__dirname, 'bilder.py'), before, dir, sheet], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map((l) => l.split(' '));
+  for (const [name, , share, , flat] of said) {
+    if (+share >= 12) look.push(`${name} (${share} %)`);
+    if (flat === 'tomt') stop('Bilder', `${name} er helt ensfarget, og det var det ikke før`);
+  }
+  console.log(`Bilder: ${said.length} sammenlignet, ${look.length} er endret nok til å ses på`);
+}
+
+async function play(root, dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const story = (seed, env) => ['historien', 'hele.cjs', [seed, path.join(dir, 'historien')], 400, env];
+  const [told, ...modes] = await run(root, [story(212), ...[0, 1].map((part) => ['moduser', 'moduser.cjs', [part, 2, path.join(dir, 'moduser')], 240])]);
+  // Roboten er ikke perfekt. Stopper den, får den to nye forsøk fra samme bane. Tre stopp på rad er spillet.
+  let text = told.text, all = text;
+  for (const seed of [213, 214]) {
+    const at = text.match(/^STOPP (\S+)/m)?.[1];
+    if (!at) break;
+    [{ text }] = await run(root, [story(seed, { START: at })]);
+    all += text;
+  }
+  const at = text.match(/^STOPP (\S+)/m)?.[1];
+  if (at) stop('Historien', `roboten kommer ikke videre fra ${at} på tre forsøk. Se ${dir}/historien`);
+  else if (!/^OK +romskip/m.test(text)) stop('Historien', `den kom ikke til slutten. ${text.match(/KRASJ[^\n]*/)?.[0].slice(0, 250) ?? ''}`);
+  for (const m of all.matchAll(/^feil \[(.+)\]/gm)) stop('Historien', `feil underveis: ${m[1].slice(0, 250)}`);
+  let n = 0;
+  for (const { text } of modes) {
+    if (/^KRASJ.*/m.test(text)) stop('Moduser', text.match(/^KRASJ.*/m)[0].slice(0, 250));
+    if (/^feil [1-9].*/m.test(text)) stop('Moduser', text.match(/^feil [1-9].*/m)[0].slice(0, 250));
+    for (const m of text.matchAll(/^MODUS (.+?) \| inn (\S+) \| hjem (\S+)/gm)) { n++; if (m[3] !== 'martins-kart' && m[2] !== 'martins-kart') stop('Moduser', `${m[1]}: man kommer ikke hjem til lobbyen (${m[3]})`); }
+  }
+  console.log(`Historien: ${[...all.matchAll(/^OK +(\S+)/gm)].map((m) => m[1]).join(', ')}\nModuser: ${n} startet fra tavla`);
+  fs.writeFileSync(path.join(dir, 'sagt.txt'), [all, ...modes.map((m) => m.text)].join('\n'));
+}
+
+(async () => {
+  const start = Date.now();
+  git('fetch', '-q', 'origin', 'main');
+  const now = git('rev-parse', `${ref}^{commit}`), before = git('rev-parse', 'origin/main');
+  console.log(`Prøver ${now.slice(0, 7)} mot main ${before.slice(0, 7)}`);
+  files(now, before);
+  if (!fast && !red.length) {
+    if (!fs.existsSync(path.join(__dirname, 'node_modules/iwer'))) execFileSync('npm', ['ci', '--silent'], { cwd: __dirname, stdio: 'inherit' });
+    const old = await places(before), dir = await places(now), out = path.join(STORE, 'svar', now.slice(0, 10));
+    fs.mkdirSync(out, { recursive: true });
+    weigh(dir, old);
+    pictures(dir, old, path.join(out, 'ark.jpg'));
+    await play(tree(now), out);
+    if (look.length) console.log(`SE PÅ ${out}/ark.jpg: ${look.join(', ')}`);
+    fs.rmSync(path.join(STORE, 'tre'), { recursive: true, force: true });
+    fs.writeFileSync(path.join(out, 'svar.json'), JSON.stringify({ now, before, tree: git('rev-parse', `${now}^{tree}`), red, look }, null, 1));
+  }
+  for (const r of red) console.log(`  STOPP ${r}`);
+  console.log(`${red.length ? 'RØDT, skal ikke legges ut' : fast ? 'GRØNT for filene, resten er ikke prøvd' : 'GRØNT'} (${Math.round((Date.now() - start) / 1000)} s)`);
+  process.exit(red.length ? 1 : 0);
+})().catch((e) => { console.log(`RØDT, sperren selv stoppet: ${e.stack}`); process.exit(2); });
