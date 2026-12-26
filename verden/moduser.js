@@ -16,9 +16,10 @@ export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 export const MODES = [
   { key: 'gladiator', name: 'Gladiator', best: (r) => r.wave && `wave ${r.wave}` },
   { key: 'kokos', name: 'Coconut throw', best: (r) => r.score && `${r.score} points` },
+  { key: 'ting', name: 'Be a thing', best: (r) => r.score && `${r.score} points` },
   { key: 'monsteret', name: 'Be the monster', best: (r) => r.caught && `${r.caught} chimps` },
   { key: 'uendelig', name: 'Endless halls', best: (r) => r.floor && `floor ${r.floor}` },
-  { key: 'bossjakt', name: 'Boss rush', best: (r) => (r.time ? clock(r.time) : r.beaten && `${r.beaten} bosses`) },
+  { key: 'bossjakt', record: 'bossjakt9', name: 'Boss rush', best: (r) => (r.time ? clock(r.time) : r.beaten && `${r.beaten} bosses`) },
   { key: 'gjemsel', name: 'Hide and seek', best: (r) => r.night && `night ${r.night}` },
   { key: 'ettliv', name: 'One life', best: (r) => (r.time ? clock(r.time) : r.place && PLACES[ORDER[r.place]]) },
 ];
@@ -51,7 +52,7 @@ export function beat(key, now, less = []) {
 export function noteOf(mode) {
   const going = mode.key === 'ettliv' && PLACES[readTrip(true)?.map];
   if (going) return `Continue: ${going}`;
-  const best = mode.best(recordOf(mode.key));
+  const best = mode.best(recordOf(mode.record ?? mode.key));
   return best ? `Best: ${best}` : '';
 }
 
@@ -92,7 +93,7 @@ export function tensionOf(game, least = 0.2) {
 // --- Tavla i lobbyen ---
 
 let chosen = 'gladiator';
-const [WIDE, ROW, TOP] = [1.5, 0.235, 0.34]; // meter
+const [WIDE, ROW, TOP] = [1.5, 0.206, 0.34]; // meter
 const DOTS = 512;            // punkter i bredden
 const NEAR = 2.6;            // så nær må du stå for å velge
 
