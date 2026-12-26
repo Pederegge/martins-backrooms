@@ -1,5 +1,5 @@
 // UFO-en som kommer og tar deg og vennene dine. Strålen er på vei mot deg, men noen dytter deg ut av den. Den tar vennene, og så deg.
-// Er det ingen andre der, vil den bare ha deg. Brukes på utsiktspunktet i starten (utsikt.js) og på stubben i den store jungelen (villstubbe.js).
+// Er det ingen andre der, vil den bare ha deg. Brukes på toppen av trærne i starten (toppen.js) og på stubben i den store jungelen (villstubbe.js).
 import * as THREE from 'three';
 import { GLOWING, loadSpace, shader } from './kosmos.js';
 import { load } from './lyd.js';

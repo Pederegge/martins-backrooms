@@ -82,6 +82,7 @@ export class Intro extends Film {
       this.lessons = new Lessons(game, this.bane, this.world, fresh);
       this.hint = new SkipHint(game, { later: fresh ? 4 : 1, shown: fresh ? 40 : 6 });
       this.company();
+      game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
       this.titled = new Title(game, this.group);
       this.gather();
       game.trip.free = false;
@@ -253,7 +254,7 @@ export class Intro extends Film {
     this.group.position.copy(game.head);
     this.group.rotation.y = Math.atan2(-game.forward.x, -game.forward.z);
     this.group.updateMatrixWorld(true);
-    this.sun.copy(this.lightFrom).applyQuaternion(this.group.quaternion);
+    this.sun?.copy(this.lightFrom).applyQuaternion(this.group.quaternion);
   }
 
   update(delta) {
