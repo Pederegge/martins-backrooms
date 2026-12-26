@@ -451,11 +451,17 @@ export class FightGame extends ScareGame {
     if (this.dazed > 0) { if (this.blaster.owned) this.flat('klikk', 0.5); return; }
     if (this.blaster.owned && this.blaster.empty) {
       this.flat('klikk', 0.5);
-      if (this.inVR) this.say?.(this.blaster.spare ? 'Pull the slide back!' : 'No ammo!', 2);
+      if (this.inVR) this.say?.(this.blaster.spare ? 'Pull the slide\nor press Y!' : 'No ammo!', 2);
       else if (!this.blaster.reload()) this.say?.('No ammo!', 2);
       return;
     }
     this.fired(this.blaster.fire(this.aim));
+  }
+
+  // Y på venstre kontroller lader pistolen. Har du den ikke, er det lyset, som på B.
+  pressLoad() {
+    if (this.light || !this.blaster.root.visible) this.pressLight();
+    else if (!this.scare && !this.trip) this.blaster.reload();
   }
 
   releaseFire() {
@@ -529,11 +535,14 @@ export class FightGame extends ScareGame {
   // Blasteren lader opp et stort skudd, går tom, eller sluttstykket blir trukket.
   async blasterSound(what) {
     if (what !== 'lad') {
-      const [name, volume, pitch, feel] = { grep: ['klikk', 0.3, 0.8, 0.3], trekk: ['klikk', 0.8, 0.62, 0.8], ladet: ['klikk', 1, 1.15, 1], tom: ['klikk', 0.5, 0.8, 0.3], tomt: ['damp', 0.45, 1.3, 0.6] }[what];
+      const [name, volume, pitch, feel] = { ved: ['klikk', 0.12, 1.5, 0.35], grep: ['klikk', 0.5, 0.8, 0.6], trekk: ['klikk', 1, 0.62, 1], ladet: ['klikk', 1, 1.15, 1], tom: ['klikk', 0.5, 0.8, 0.3], tomt: ['damp', 0.45, 1.3, 0.6] }[what];
       this.flat(name, volume, pitch);
       if (what === 'ladet') this.flat('evne', 0.18, 1.7);
-      if (this.inVR) this.shudder(feel, what === 'ladet' ? 90 : 45, what === 'tomt' ? 'L' : 'R');
-      if (what === 'tomt') this.advise('lade', this.inVR ? 'Empty!\nPull the slide back.' : 'Empty!\nClick to reload.', 4);
+      if (this.inVR) {
+        if (what !== 'tomt') this.shudder(feel, what === 'ladet' ? 110 : what === 'ved' ? 25 : 60, 'R');
+        if (what !== 'ved' && what !== 'grep') this.shudder(feel, what === 'ladet' ? 110 : 45, 'L');
+      }
+      if (what === 'tomt') this.advise('lade', this.inVR ? 'Empty!\nPull the slide or press Y.' : 'Empty!\nClick to reload.', 4);
       return;
     }
     this.chargeSound?.stop();
@@ -550,7 +559,7 @@ export class FightGame extends ScareGame {
     blaster.carry(delta, hand, this.inVR || this.fullHands || this.loose.held ? null : this.camera, Math.sqrt(this.big));
     // Høyre hånd kan ta tak i sluttstykket. Da er sverdet borte så lenge.
     const free = this.inVR && blaster.root.visible && !this.fullHands && !this.arms.hands.R.hung;
-    this.racking = blaster.rack(free ? hands.R : null, free && this.pinching);
+    this.racking = blaster.rack(free ? hands.R : null, free && this.pinching, delta);
     if (this.racking) hands.R.hold = 1;
     this.shieldUp(delta, hands);
     this.gather(delta, hands);

@@ -17,11 +17,20 @@ export const STREAK = /* glsl */`
 export const STREAK_LIGHT = /* glsl */`
   vec3 streakLight(vec2 p, vec3 tint) {
     float out_ = max(1.0 - abs(p.x), 0.0);
-    float y = p.y / mix(0.1, 0.34, out_ * out_);
+    float y = p.y / mix(0.1, 0.24, out_ * out_);
     float line = exp(-y * y) * out_ * (0.4 + 0.6 * out_ * out_);
     float wide = exp(-p.y * p.y * 7.0) * pow(out_, 5.0) * 0.22;
     return (tint * (line + wide) + vec3(0.7) * line * pow(out_, 14.0)) * smoothstep(1.0, 0.7, abs(p.y));
   }`;
+
+// En stripe som kan slås sammen med en annen form, så den ikke koster en egen tegning. Hjørnene står i x og z, og y er så stor at skyggeleggingen kan kjenne den igjen.
+// Den har begge sider, for formen den hører til, kan bli tegnet fra innsiden.
+export const STRIP = 9;
+export function strip() {
+  const g = new THREE.PlaneGeometry(2, 2).rotateX(Math.PI / 2).translate(0, STRIP, 0);
+  g.setIndex([...g.index.array, ...[...g.index.array].reverse()]);
+  return g;
+}
 
 // Hver stripe: at er stedet, size er halve lengden og halve høyden som vinkel, tint er fargen. Med round er det en rund glød, og size er i meter.
 // pull er hvor mange meter nærmere deg den regnes å ligge når noe kan dekke den. kind sendes til level, som er GLSL og svarer med styrken akkurat nå.
@@ -36,7 +45,7 @@ export function streaks(list, { uniforms = {}, level = 'float level(vec3 at, flo
   add('tint', 3, (s) => s.tint);
   g.instanceCount = list.length;
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { uTime: shared.uTime, ...uniforms }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: shared.uTime, uTint: { value: new THREE.Color(1, 1, 1) }, uDim: { value: 1 }, ...uniforms }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */`
       uniform float uTime; attribute vec4 place, shape; attribute vec3 tint;
       varying vec2 vAt; varying vec3 vTint; varying float vRound;
@@ -52,10 +61,10 @@ export function streaks(list, { uniforms = {}, level = 'float level(vec3 at, flo
         gl_Position = on > 0.002 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0); // slukkede tegnes ikke
       }`,
     fragmentShader: /* glsl */`
-      varying vec2 vAt; varying vec3 vTint; varying float vRound;
+      uniform vec3 uTint; uniform float uDim; varying vec2 vAt; varying vec3 vTint; varying float vRound;
       ${STREAK_LIGHT}
       void main() {
-        gl_FragColor = vec4(vRound > 0.5 ? vTint * pow(max(1.0 - length(vAt), 0.0), 2.2) : streakLight(vAt, vTint), 1.0);
+        gl_FragColor = vec4((vRound > 0.5 ? vTint * pow(max(1.0 - length(vAt), 0.0), 2.2) : streakLight(vAt, vTint)) * uTint * uDim, 1.0);
         #include <colorspace_fragment>
       }`,
   }));
