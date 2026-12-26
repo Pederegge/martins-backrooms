@@ -24,6 +24,7 @@ const WORDS = {
   'Protect your friends!': 'Protect our friends!',
   'Your friend is here!\nStay out of the light.': 'Our friend is here!\nStay out of the light.',
   'Follow the little lights.': 'Follow my little lights!',
+  'Stuck?\nFollow the little lights.': 'Stuck?\nFollow my little lights!',
   'Follow your friend!': 'Follow our friend!',
   '1 stone left.\nFree your friend!': '1 stone left.\nFree our friend!',
   'Home. Alone.': 'Home.\nJust you and me.',
@@ -364,6 +365,7 @@ export class Companion {
     const shoulder = a.copy(SHOULDER).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.heading).add(head);
     const flying = talking && this.out < 1;
     const threat = this.nearest();
+    const ahead = !threat && game.quest?.help?.ahead; // viser den vei, ser den dit du skal
     let [lookYaw, lookNod] = [0, 0];
     if (talking) {
       camera.worldToLocal(shoulder);
@@ -378,8 +380,8 @@ export class Companion {
     } else {
       group.position.copy(shoulder);
       group.rotation.set(0, this.heading + Math.PI + 0.25, 0);
-      if (threat) {
-        b.copy(threat).sub(shoulder);
+      if (threat || ahead) {
+        b.copy(threat || ahead).sub(shoulder);
         lookYaw = clamp(wrap(Math.atan2(b.x, b.z) - group.rotation.y), -1.4, 1.4);
       } else {
         this.glance.left -= delta;
@@ -403,7 +405,7 @@ export class Companion {
     u.uShake.value = this.fear;
     u.uHop.value = chatting ? 0.018 * beat : 0;
     const { uTurn, uGaze } = u;
-    const tilt = talking ? 0.14 * Math.sin(this.time * 2.7) * (1 - this.fear) : threat ? 0 : this.glance.tilt;
+    const tilt = talking ? 0.14 * Math.sin(this.time * 2.7) * (1 - this.fear) : threat || ahead ? 0 : this.glance.tilt;
     uTurn.value.set(damp(uTurn.value.x, lookYaw, 10, delta), damp(uTurn.value.y, lookNod, 10, delta), damp(uTurn.value.z, tilt, 10, delta));
     uGaze.value.set(clamp(lookYaw * 0.4, -1, 1), 0);
     this.blink -= delta;
