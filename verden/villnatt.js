@@ -5,7 +5,7 @@ import { Fires } from './bakkelys.js';
 import * as look from './flater.js';
 import { shared } from './flater.js';
 import { SHAPES } from './byggedeler.js';
-import { Pile, gritMany, setMood } from './ruinlys.js';
+import { Pile, air, gritMany, setMood } from './ruinlys.js';
 import { rich } from './dagslys.js';
 import { DECKS, FIRE, MUSHROOMS, PIER, RUIN, ground } from './villmark.js';
 import { night } from './villstoff.js';
@@ -27,6 +27,7 @@ const NIGHT = 5;
 const HASTE = 20;   // så mye fortere går det når du slår på gongen
 const FOG = [[0.4, 0.42, 0.34], [0.05, 0.08, 0.105]];
 const LAMP = [2.2, 1.2, 0.48];
+const MIST = { thick: 1.1, low: new THREE.Vector3(0.022, 0.085, 0.085), glow: new THREE.Vector3(0.05, 0.19, 0.18) }; // disen når UFO-en er her: hvor mye tettere det blir, og fargen lyset gir den
 export const GONG = { x: 80.4, z: 86.4, turn: -2.07, high: 1.25 };
 
 // Lyktene langs stiene, på brygga og oppe i trærne: x, z, veien de peker, og høyden når de ikke står på bakken.
@@ -67,6 +68,13 @@ export class Nightfall {
 
   // Rett til et steg: 0 er dag, og 6 er begynnelsen på morgenen.
   jump(step) { where = { step, time: 0 }; this.haste = 0; this.hurried = false; this.light(); }
+
+  // Dis mellom trærne, fra 0 til 1. Den kommer og går med UFO-en, og lyset fra strålen gir den farge.
+  haze(much) {
+    if (much === (this.mist ?? 0)) return;
+    this.mist = much;
+    this.light();
+  }
 
   // Det blir natt på noen sekunder, og ingenting kan stoppe det. Er det på vei mot morgen, snur det.
   fall() {
@@ -137,6 +145,11 @@ export class Nightfall {
     const part = where.time / seconds;
     const smooth = part * part * (3 - 2 * part);
     setMood(a, b, smooth);
+    if (this.mist) {
+      air.uThick.value *= 1 + MIST.thick * this.mist;
+      air.uLow.value.lerp(MIST.low, this.mist);
+      air.uGlowing.value.lerp(MIST.glow, this.mist);
+    }
     night.value = from + (to - from) * smooth;
     const sun = where.step <= 3 || where.step > 7;
     const wanted = sun ? 'sun' : 'moon';
