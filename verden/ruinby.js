@@ -41,7 +41,10 @@ export const PARTS = [
   { x: 43, z: 63, h: -2.2, name: 'nede i kanalen' },
 ];
 // Der jerrykannen kan ligge på stranden.
-export const CANS = [[9, 21], [52, 22], [46, 13], [16, 13], [57, 15]];
+export const CANS = [[9.7, 22.9], [52.2, 23.9], [44.6, 12.6], [18.2, 13], [57, 15]];
+// Skurene og skrogene på stranden: x, z, hvilken vei de står, og hvor lange skrogene er.
+const SHEDS = [[10, 22.6, 0.3], [52, 23.6, -0.25]];
+const HULLS = [[47.4, 14.2, 0.5, 7], [15, 14.6, 2.4, 5.4], [58, 17, 1.4, 6]];
 export const STONES = [[29, 142], [35, 131], [9, 126], [47, 131], [56, 128], [15, 115], [21, 103], [36, 112], [27, 95], [9, 88], [45, 87], [57, 88], [55, 81], [51, 68], [29, 80], [36, 62], [19, 82], [19, 70], [15, 58], [24, 48], [43, 72], [45, 57], [44, 42], [30, 38], [12, 40], [8, 52], [56, 48]];
 
 // Småtak av betong og blikk: x og z midt på. De står tett nok til at du rekker fra det ene til det neste.
@@ -114,8 +117,8 @@ const PILLARS = [
 const base = bumps(WIDE, LONG, 2, (x, z) => {
   const wild = 0.16 * Math.sin(x * 0.61 + z * 0.23) + 0.13 * Math.sin(z * 0.47 - x * 0.31 + 2) + 0.12 * (roll(x * 3.1 + z * 7.7) - 0.5);
   if (z > WALL.z1) return wild * smooth(WALL.z1, 44, z);
-  // Stranden er en slak bakke ned mot vannet, med noen sanddyner.
-  return wild * 0.8 * smooth(SHORE, 20, z) * smooth(WALL.z1, 26, z) + 0.35 * smooth(16, 24, z) * smooth(WALL.z0 + 2, 25, z) - 0.55 * smooth(17, 7, z);
+  // Stranden er en slak bakke ned mot vannet, med noen sanddyner. Der brygga står, er det dypt nok til at sanden aldri kommer fram mellom bølgene.
+  return wild * 0.8 * smooth(SHORE, 20, z) * smooth(WALL.z1, 26, z) + 0.35 * smooth(16, 24, z) * smooth(WALL.z0 + 2, 25, z) - 0.55 * smooth(17, 7, z) - 1.6 * smooth(9, 1, z);
 });
 
 export async function map() {
@@ -128,8 +131,14 @@ export async function map() {
     ruin({}, x0, z0, x1, z1, floors, n * 31 + 3, more, solid);
     if (!more.low) rooms.push({ x0, z0, x1, z1, high: 2.9 });
   }
+  // Skurene har vegger på tre sider, og åpningen vender mot porten.
+  for (const [x, z, a] of SHEDS) {
+    const at = (u, v) => [x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a)];
+    for (const [p, q] of [[at(-2, -1.5), at(2, -1.5)], [at(-2, -1.5), at(-2, 1.5)], [at(2, -1.5), at(2, 1.5)]]) solid.walls.push([...p, ...q, base.at(x, z) - 0.5, base.at(x, z) + 2.2]);
+  }
   const trunks = [
     ...solid.posts,
+    ...HULLS.flatMap(([x, z, a, long]) => [-0.36, -0.12, 0.12, 0.36].map((t) => ({ x: x + Math.sin(a) * t * long, z: z + Math.cos(a) * t * long, r: Math.abs(t) > 0.2 ? 0.55 : 0.8, top: 1.2 }))),
     ...CLIFFS.map(([x, z, r]) => ({ x, z, r: r * 0.75, top: 9 })),
     ...POSTS.map(([x, z]) => ({ x, z, r: 0.17, top: 9 })),
     ...PILLARS.map(([x, z, top, r = 0.36]) => ({ x, z, r, top })),
@@ -177,7 +186,7 @@ export async function build(bane, renderer) {
   const rest = () => new Promise((done) => setTimeout(done));
   const names = ['puss', 'betong', 'grus', 'asfalt', 'rust'].flatMap((n) => [`by-${n}`, `by-${n}-r`]);
   const foam = loadFoam(renderer);
-  const [, , woodMap, cardMap, sandMap, ...maps] = await Promise.all([loadMaterials(renderer), loadRoom(renderer), picture('ruin-vegg', { renderer }), picture('ruin-kort', { repeat: false, renderer }), picture('sand', { renderer }),
+  const [, , woodMap, boardMap, cardMap, sandMap, ...maps] = await Promise.all([loadMaterials(renderer), loadRoom(renderer), picture('ruin-vegg', { renderer }), picture('hus-kledning', { renderer, along: 4 }), picture('ruin-kort', { repeat: false, renderer }), picture('sand', { renderer }),
     ...names.map((n) => picture(n, { renderer, colour: !n.endsWith('-r'), along: 4 }))]);
   const [puss, pussR, betong, betongR, grus, grusR, asfalt, asfaltR, rust, rustR] = maps;
   const group = new THREE.Group();
@@ -191,7 +200,8 @@ export async function build(bane, renderer) {
     cards: cards(cardMap, { sway: 0.5, bright: 0.42 }),
     iron: surface({ map: rust, relief: rustR, bright: 1.7, dust: 0.25, wet: 0.25, side: THREE.DoubleSide }),
     gear: surface({ map: rust, relief: rustR, bright: 2.1, dust: 0.2, wet: 0.4, lift: 0.55, side: THREE.DoubleSide }),
-    wood: grit(woodMap, { pale: 0.35, bright: 2.1 }),
+    wood: grit(boardMap, { pale: 0.45, bright: 1.8 }),
+    far: grit(woodMap, { pale: 0.35, bright: 2.1 }),
   };
   const piles = Array.from({ length: 5 }, () => ({ ground: new Pile(), wall: new Pile(), concrete: new Pile(), edge: new Pile(), cards: new Pile(), iron: new Pile(), wood: new Pile() }));
   const sand = new Pile();
@@ -238,7 +248,7 @@ export async function build(bane, renderer) {
   group.add(sand.mesh(mats.sand), rooms(inside, puss));
   const skyline = new Pile();
   for (const [n, [x, z, w, f]] of FAR.entries()) far(skyline, x, z, w, f, n * 17 + 5);
-  group.add(skyline.mesh(mats.wood));
+  group.add(skyline.mesh(mats.far));
   rubble(bane, mats.chips).forEach(([m, c]) => nearby(m, c, 34));
   await rest();
   const [titan, kraken] = await Promise.all([makeTitan(ruinlys), makeKraken(ruinlys)]);
@@ -490,20 +500,26 @@ function sheds(pile, iron) {
     for (const s of [-1, 1]) for (let i = 0; i < 5; i++) if (roll(i * s + x) > 0.2) put([s * 2, 1.05, -1.2 + i * 0.6], [0.08, 2.2, 0.54], wood.map((c) => c * (0.6 + 0.5 * roll(i + z))));
     put([0, 2.35, -0.2], [4.6, 0.1, 3.4], [0.62, 0.42, 0.34], new THREE.Matrix4().makeRotationX(0.14));
   };
-  shed(10, 22.6, 0.3);
-  shed(52, 23.6, -0.25);
-  // Skrog som ligger på siden i sanden.
-  for (const [x, z, a, long] of [[47.4, 14.2, 0.5, 7], [15, 14.6, 2.4, 5.4], [58, 17, 1.4, 6]]) {
-    const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.12, a, 0.75, 'YXZ'));
-    for (let i = 0; i < 9; i++) {
-      const t = i / 8 - 0.5;
-      const w = 1.25 * Math.sqrt(Math.max(0.05, 1 - (2 * Math.abs(t)) ** 2.6));
-      for (const s of [-1, 1]) {
-        const v = new THREE.Vector3(s * w * 0.8, 0.5, t * long).applyMatrix4(turn);
-        if (roll(i * 3 + s + x) < 0.84) pile.box([x + v.x, base.at(x, z) + v.y + 0.4, z + v.z], [0.09, 1.15, long / 8 + 0.03], { turn: turn.clone().multiply(new THREE.Matrix4().makeRotationZ(s * -0.35)), tint: s > 0 ? [0.55, 0.36, 0.3] : [0.42, 0.46, 0.5], skew: 0.08, seed: i });
-      }
-      iron.rod(new THREE.Vector3(-w, 0.75, t * long).applyMatrix4(turn).add(new THREE.Vector3(x, base.at(x, z) + 0.2, z)).toArray(), new THREE.Vector3(w, 0.3, t * long).applyMatrix4(turn).add(new THREE.Vector3(x, base.at(x, z) + 0.1, z)).toArray(), 0.05, [0.6, 0.45, 0.35], 4);
+  for (const at of SHEDS) shed(...at);
+  // Skrog som ligger på siden i sanden: bord langs spantene, og noen av bordene er slått ut.
+  for (const [n, [x, z, a, long]] of HULLS.entries()) {
+    const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.1, a, 0.7, 'YXZ')).setPosition(x, base.at(x, z) + 0.62, z);
+    const [parts, boards] = [9, 7];
+    const rib = (i, k, grow = 1) => {
+      const t = i / parts - 0.5;
+      const w = 1.15 * Math.sqrt(Math.max(0.004, 1 - Math.max(0, (t + 0.12) / 0.62) ** 2.3)) * grow; // spiss i den ene enden
+      const b = ((k / boards) * 2 - 1) * 1.45;
+      return new THREE.Vector3(Math.sin(b) * w, 0.35 - Math.cos(b) * 1.05 * grow * (0.45 + 0.55 * w / 1.15 / grow) + 0.3 * Math.max(0, t) ** 1.5, t * long).applyMatrix4(turn).toArray();
+    };
+    for (let i = 0; i < parts; i++) for (let k = 0; k < boards; k++) {
+      if (roll(n * 97 + i * 3.1 + k * 7.7) < (k > 4 ? 0.42 : 0.12)) continue;
+      const tone = 0.75 + 0.45 * roll(n + i * 5 + k * 3);
+      const c = (k === 0 || k === boards - 1 ? [0.5, 0.58, 0.6] : [0.66, 0.5, 0.38]).map((v) => v * tone);
+      const uv = [[k, i], [k, i + 1], [k + 1, i + 1], [k + 1, i]].map(([p, q]) => [q * long / parts * 0.3 + k * 0.37, (p + k + n) / 14]);
+      pile.quad(rib(i, k + 0.04), rib(i + 1, k + 0.04), rib(i + 1, k + 0.96), rib(i, k + 0.96), c, uv);
     }
+    for (let i = 0; i <= parts; i++) for (let k = 0; k < boards; k++) pile.rod(rib(i, k, 0.96), rib(i, k + 1, 0.96), 0.045, wood.map((c) => c * 0.62), 4);
+    for (const k of [0, boards / 2, boards]) for (let i = 0; i < parts; i++) pile.rod(rib(i, k, 1.01), rib(i + 1, k, 1.01), 0.06, wood.map((c) => c * 0.75), 4);
   }
   // Stolpene brygga står på, og plankene.
   for (let i = 0; i < 25; i++) pile.box([(JETTY.x0 + JETTY.x1) / 2 + 0.1 * (roll(i) - 0.5), JETTY.h - 0.02, 0.2 + i * 0.4], [4.1, 0.09, 0.36], { tint: wood.map((c) => c * (0.6 + 0.6 * roll(i * 3))), skew: 0.03, seed: i, scale: 0.6, turn: new THREE.Matrix4().makeRotationY(0.03 * (roll(i + 2) - 0.5)) });
