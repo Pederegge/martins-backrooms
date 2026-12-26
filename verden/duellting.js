@@ -52,27 +52,35 @@ function bake({ position: p, normal: n, tint }, light) {
 }
 
 // De høye stedene: et gulv av planker på bjelker, ramper opp til det og rekkverk rundt.
-export function decking(decks, fences, light, map) {
+export function decking(decks, fences, light, map, slopes = []) {
   const pile = new Pile();
   const [wood, beam, edge] = [[1.05, 0.9, 0.66], [0.62, 0.5, 0.36], [0.45, 1.05, 0.8]];
-  for (const { x, y, w, h, high, ramps } of decks) {
+  for (const { x, y, w, h, high, ramps, low = 0 } of decks) {
+    const [mid, tall] = [(high + low) / 2, high - low];
     // I biter, så lyset fra lampene blir jevnt.
-    for (let j = 0; j < h * 2; j++) for (let i = 0; i < w * 2; i++) pile.box([(x + i / 2 + 0.25) * 2, high / 2, (y + j / 2 + 0.25) * 2], [0.985, high, 0.985], { tint: (i + j) % 2 ? wood : wood.map((c) => c * 0.9), scale: 0.5, under: false });
+    for (let j = 0; j < h * 2; j++) for (let i = 0; i < w * 2; i++) pile.box([(x + i / 2 + 0.25) * 2, mid, (y + j / 2 + 0.25) * 2], [0.985, tall, 0.985], { tint: (i + j) % 2 ? wood : wood.map((c) => c * 0.9), scale: 0.5, under: false });
     for (const [rx, ry, way] of ramps) {
       const turn = { s: 0, ø: Math.PI / 2, n: Math.PI, v: -Math.PI / 2 }[way];
       const at = (u, v, up) => { const [sin, cos] = [Math.sin(turn), Math.cos(turn)]; return [(rx + 0.5) * 2 + u * cos + v * sin, up, (ry + 0.5) * 2 - u * sin + v * cos]; };
       const n = 8;
       for (let i = 0; i < n; i++) {
         const [a, b] = [-1 + 2 * i / n, -1 + 2 * (i + 1) / n - 0.02];
-        const up = (v) => 0.012 + (high - 0.012) * (v + 1) / 2;
+        const up = (v) => low + 0.012 + (tall - 0.012) * (v + 1) / 2;
         pile.quad(at(1, a, up(a)), at(-1, a, up(a)), at(-1, b, up(b)), at(1, b, up(b)), i % 2 ? wood : wood.map((c) => c * 0.86), null, 0.5);
       }
     }
   }
   // Rekkverket: tett nederst, så man kan gjemme seg bak det, og en malt planke øverst.
-  for (const { x, z, wide, deep, high } of fences) {
-    pile.box([x, high / 2, z], [wide - 0.04, high - 0.06, deep - 0.04], { tint: beam, scale: 0.5, under: false });
+  for (const { x, z, wide, deep, high, low = 0 } of fences) {
+    pile.box([x, (high + low) / 2, z], [wide - 0.04, high - low - 0.06, deep - 0.04], { tint: beam, scale: 0.5, under: false });
     pile.box([x, high - 0.045, z], [wide, 0.09, deep], { tint: edge, scale: 0.5 });
+  }
+  // Plankebruer mellom to høyder, langs x.
+  for (const { x0, x1, z0, z1, h0, h1 } of slopes) {
+    const n = 10;
+    const [at, up] = [(i) => x0 + (x1 - x0) * i / n, (i) => h0 + (h1 - h0) * i / n + 0.02];
+    for (let i = 0; i < n; i++) pile.quad([at(i), up(i), z1], [at(i + 1) - 0.02, up(i + 1), z1], [at(i + 1) - 0.02, up(i + 1), z0], [at(i), up(i), z0], i % 2 ? wood : wood.map((c) => c * 0.86), null, 0.5);
+    for (const [z, a, b] of [[z0, x1, x0], [z1, x0, x1]]) pile.quad([a, h0, z], [b, h0, z], [b, b === x1 ? h1 : h0, z], [a, a === x1 ? h1 : h0, z], beam, null, 0.5);
   }
   bake(pile, light);
   return pile.mesh(lit(map, { pale: 0.35, bright: 3 }));

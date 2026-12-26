@@ -45,7 +45,7 @@ export class Duel {
     openList('duell');
     setAside(quest);
     this.arm();
-    setMood('by');
+    setMood(bane.duel.mood);
     air.uDim.value = 1;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
@@ -75,7 +75,7 @@ export class Duel {
     const high = (x, z) => this.floor(x, z);
     const { ground } = this;
     this.group.add(crates(ground.crates, light, planks));
-    if (ground.decks.length) this.group.add(decking(ground.decks, ground.fences, light, planks));
+    if (ground.fences.length) this.group.add(decking(ground.decks, ground.fences, light, planks, ground.slopes));
     this.pickups = new Pickups(this.group, this.match.spots, light, planks, high);
     this.arms = new Arsenal(this, planks);
     this.throws = new Throws(this, this.arms.mats);
