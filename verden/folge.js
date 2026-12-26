@@ -48,7 +48,8 @@ const FLIGHT = 0.32;                   // sekunder fra skulderen til bobla
 const LETTERS = 34;                    // bokstaver i sekundet når den snakker rolig
 const SYLLABLE = 0.115;                // sekunder mellom stavelsene
 const [CLIPS, CLIP] = [10, 0.25];      // stavelsene i papegoye-prat.mp3
-const HUSH = 4;                        // minst så mange sekunder mellom hver gang den lager lyd
+const [SHORT, LATE] = [5, 2.5];         // så mange stavelser når det haster, og så mange sekunder for sent kan den begynne
+const HUSH = 1;                        // minst så mange sekunder mellom hver gang den lager lyd
 const [WIDE, TALL, LINE] = [1024, 256, 76];
 const PLATE = [18, 16, 13];
 
@@ -205,7 +206,7 @@ export class Companion {
   // Snakker den foran øynene dine nå? Da skal den ikke være med i speil.
   get front() { return this.group.visible && this.out > 0 ? this.group : null; }
 
-  // Er det så skummelt at den ikke tør å lage lyd?
+  // Er det så skummelt at den bare skriker kort?
   get tense() {
     const { feeling } = this.game;
     return Boolean(feeling?.hunted || (feeling?.tension ?? 0) >= 0.55);
@@ -278,8 +279,9 @@ export class Companion {
       this.span.value.set(left + 12, left + wide - 12);
       this.seen.value.w = first;
       this.write();
-      this.babble(game, Math.max(1, Math.round(this.chat / SYLLABLE)), /[?!]$/.test(text));
     }
+    const count = Math.max(2, Math.round(this.letters / LETTERS / SYLLABLE));
+    this.babble(game, this.chat ? count : Math.min(SHORT, count), /[?!]$/.test(text), danger);
     return true;
   }
 
@@ -294,23 +296,27 @@ export class Companion {
   }
 
   // Tullespråket: korte stavelser i ny rekkefølge hver gang. Spørsmål og rop går opp på slutten.
-  babble({ sound, context }, count, rises) {
-    if (!sound || !context || this.time - this.quiet < HUSH) return;
+  // Er det fare, er det et kort, lyst skrik.
+  babble(game, count, rises, danger = false) {
+    const { context } = game;
+    if (!game.sound || !context || this.time - this.quiet < HUSH) return;
     this.quiet = this.time;
     const from = context.currentTime + FLIGHT * 0.6;
     load(context, 'papegoye-prat').then((buffer) => {
-      if (sound.stopped || context.currentTime > from + 0.5) return;
-      sound.listen(count * SYLLABLE + 0.35);
-      const gain = new GainNode(context, { gain: 0.5 });
-      gain.connect(sound.master);
+      const { sound } = game; // kan være en ny bane siden lyden ble hentet
+      if (!sound || sound.stopped || context.currentTime > from + LATE) return;
+      const first = Math.max(context.currentTime, from);
+      sound.give(first - context.currentTime + count * SYLLABLE + 0.2);
+      const gain = new GainNode(context);
+      gain.connect(sound.talk);
       let before = -1;
       for (let i = 0; i < count; i++) {
         let pick = Math.floor(Math.random() * CLIPS);
         if (pick === before) pick = (pick + 3) % CLIPS;
         before = pick;
-        const source = new AudioBufferSourceNode(context, { buffer, playbackRate: 1.05 + 0.22 * Math.random() + (rises && i === count - 1 ? 0.25 : 0) });
+        const source = new AudioBufferSourceNode(context, { buffer, playbackRate: (danger ? 1.3 : 1.05) + 0.22 * Math.random() + (rises && i === count - 1 ? 0.25 : 0) });
         source.connect(gain);
-        source.start(Math.max(context.currentTime, from) + i * SYLLABLE, pick * CLIP, CLIP);
+        source.start(first + i * SYLLABLE, pick * CLIP, CLIP);
         if (i === count - 1) source.onended = () => gain.disconnect();
       }
     }).catch(() => {});
@@ -333,6 +339,7 @@ export class Companion {
     this.time += delta;
     u.uTime.value = this.time % 1000;
     const { note, camera, head, trip } = game;
+    if (game.context && !this.fetched) { this.fetched = true; load(game.context, 'papegoye-prat').catch(() => {}); } // klar før den første beskjeden
     if (this.lines) {
       this.spoken = Math.min(this.chat, this.spoken + delta);
       this.write();
