@@ -10,6 +10,7 @@ import { Lessons } from './ovelser.js';
 import { Puddle } from './pytt.js';
 import { HIGH, Ufo } from './ufo.js';
 import { FRIENDS, Mate } from './apeliv.js';
+import { Cuddle } from './kos.js';
 import { loadApes } from './ape.js';
 import { wood } from './hjemkomst.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
@@ -122,7 +123,8 @@ export class Intro extends Film {
     const { light } = this.game.me.figure;
     loadApes().then((file) => {
       if (this.over) return;
-      this.mates = FRIENDS.map(({ id, size }) => Object.assign(new Mate(file, light, this.world, this.place, { x: PLAY[id][0], z: PLAY[id][1], heading: id, size, legs: true, sound: this.game.sound }), { id }));
+      this.mates = FRIENDS.map((who) => { const { id } = who; return Object.assign(new Mate(file, light, this.world, this.place, { x: PLAY[id][0], z: PLAY[id][1], heading: id, who, legs: true, sound: this.game.sound }), { id }); });
+      this.cuddle = new Cuddle(this.game);
       this.game.cold = true;
     }).catch((error) => console.error(error)); // da er du alene i jungelen
   }
@@ -132,6 +134,7 @@ export class Intro extends Film {
     const { game: { head }, place } = this;
     if (!place) return;
     if (this.puddle?.done) Object.assign(place.home, { x: head.x, z: Math.max(17, head.z - 3), r: 4 });
+    if (this.puddle?.done && this.mates.length) this.cuddle.update(delta, this.mates);
     for (const m of this.mates) {
       const far = Math.hypot(place.home.x - m.x, place.home.z - m.z);
       m.update(delta, head, far > 8 || (m.coming && far > 3) ? { ...place.home, close: 3 } : null);

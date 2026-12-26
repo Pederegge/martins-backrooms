@@ -8,6 +8,7 @@ import { Chimp, PLAIN, SUBTLE, loadApes } from './ape.js';
 import { COPIES } from './lett.js';
 import { mouse, plate, pressed } from './plate.js';
 import { FRIENDS } from './apeliv.js';
+import { wear } from './pynt.js';
 import { Friends } from './venner.js';
 import { Trap } from './felle.js';
 import { load } from './lyd.js';
@@ -149,6 +150,7 @@ export class Copies {
     for (const room of this.rooms) for (const b of room.booths) {
       const { x, z } = b.middle;
       b.ape = new Chimp(file, game.figureLight, room.group, { x, z, heading: b.heading, extra: b.extra });
+      wear(b.ape, FRIENDS[room.i + 1].wears); // kopiene har kopiert det også
       b.ape.root.scale.setScalar(FRIENDS[room.i + 1].size); // så den er like stor når den blir med deg
       b.ape.home = { x, z, heading: b.heading };
       b.offset = Math.random() * 9;
