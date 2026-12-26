@@ -86,7 +86,7 @@ const PIECES = [
 ];
 
 // Alt innenfor murene er åpent. Det som er i veien, er veggene, søylene og kantene du ser.
-const OPEN = [[0, 32, WIDE, LONG], [GATE.x0, WALL.z0, GATE.x1, WALL.z1], [0, 8, WIDE, 28], [JETTY.x0, 0, JETTY.x1, 10]];
+const OPEN = [[0, 32, WIDE, LONG], [GATE.x0, WALL.z0, GATE.x1, WALL.z1], [0, 10, WIDE, 28], [JETTY.x0, 0, JETTY.x1, 10]];
 
 // Gatene, der titanen går og leter.
 const STREETS = [
@@ -140,7 +140,7 @@ export async function map() {
   }
   // Skurene har vegger på tre sider, og åpningen vender mot porten.
   for (const [x, z, a] of SHEDS) {
-    rooms.push({ x0: x - 2.1, z0: z - 1.8, x1: x + 2.1, z1: z + 1.8, high: base.at(x, z) + 2.3, open: true }); // under taket ser ikke titanen deg
+    rooms.push({ x0: x - 2.4, z0: z - 2, x1: x + 2.4, z1: z + 2, high: base.at(x, z) + 2.3, open: true }); // under taket ser ikke titanen deg
     const at = (u, v) => [x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a)];
     for (const [p, q] of [[at(-2, -1.5), at(2, -1.5)], [at(-2, -1.5), at(-2, 1.5)], [at(2, -1.5), at(2, 1.5)]]) solid.walls.push([...p, ...q, base.at(x, z) - 0.5, base.at(x, z) + 2.2]);
   }
