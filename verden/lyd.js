@@ -10,6 +10,7 @@ const HEARD = 20;       // så langt unna kan en lyd høres, i meter
 const AT_ONCE = 6;      // brillene får høyst så mange steder å regne på samtidig
 const DUCK = 0.3;       // så mye viker slagene og stemmene når musikken skinner. Teppet i atmos.js og det som står og surrer, viker mye mer
 const BESIDE = 0.35;    // og av lydene i rommet mens Mango snakker
+const CROWD = 8;        // så mange ganger kan den samme lyden gå på likt
 const ASIDE = 0.22;     // så mye er igjen av musikken mens noen snakker
 const FADING = 0.4;     // sekunder lyden bruker på å bli borte når banen lukkes
 const LOUDNESS = { vifte: 0.4, summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
@@ -153,7 +154,8 @@ export class Soundscape {
   // En lyd som bare spilles én gang, midt i hodet.
   once(name) {
     load(this.context, name).then((buffer) => {
-      if (!this.stopped) play(this.context, buffer, name, this.voiced(name));
+      if (this.stopped || this.crowded(name)) return;
+      this.count(name, play(this.context, buffer, name, this.voiced(name)));
     }).catch(() => {});
   }
 
@@ -213,10 +215,19 @@ export class Soundscape {
     return panner;
   }
 
+  // Går denne lyden alt mange ganger på likt? Da er det en feil et sted, og hundre like lyder oppå hverandre kveler alt annet.
+  crowded(name) { return (this.going?.get(name) ?? 0) >= CROWD; }
+
+  count(name, source, done) {
+    this.going ??= new Map();
+    this.going.set(name, (this.going.get(name) ?? 0) + 1);
+    source.onended = () => { this.going.set(name, this.going.get(name) - 1); done?.(); };
+  }
+
   // En lyd som spilles én gang fra et bestemt sted.
   from(name, at, { level = 1, rate = 1, reach = 3 } = {}) {
     load(this.context, take(name)).then((buffer) => {
-      if (this.stopped) return;
+      if (this.stopped || this.crowded(name)) return;
       const gain = this.context.createGain();
       gain.gain.value = level;
       const panner = this.way(at, reach);
@@ -226,7 +237,7 @@ export class Soundscape {
       else gain.connect(panner);
       const source = play(this.context, buffer, name, gain);
       source.playbackRate.value = rate;
-      source.onended = () => panner.disconnect();
+      this.count(name, source, () => panner.disconnect());
     }).catch(() => {});
   }
 
