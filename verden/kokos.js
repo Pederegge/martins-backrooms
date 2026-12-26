@@ -1,7 +1,6 @@
 // Kokosnøttkastingen: ett minutt på et dekk i tretoppene, og så mange blinker som mulig. Alle kaster samtidig, og den med flest poeng vinner.
 // Tallene står som COCONUTS i lett.js, og apene som kaster sammen med deg i kastere.js. Rundene er like vanskelige hver gang, så poengene kan sammenlignes.
 import * as THREE from 'three';
-import { CELL } from './bane.js';
 import * as look from './flater.js';
 import { Shade, leafy, mist, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, Steady, butterflies, idol, loadBeasts, pour } from './dyr.js';
@@ -16,6 +15,7 @@ import { enter, leaderOf, openList } from './toppliste.js';
 import { signing } from './navn.js';
 import { bush, leaf, planks } from './tretopp.js';
 import { outside } from './vakter.js';
+import { between, pick, rollB as roll } from './smaatt.js';
 
 const [WIDE, LONG] = [66, 64];
 const FAR = 260;
@@ -39,11 +39,8 @@ const SPOTS = [...STANDS.map((at) => ({ at: [at[0], at[1] + POST, at[2]], stand:
   .map((s) => ({ ...s, far: Math.hypot(s.at[0] - MIDDLE, s.at[2] - 46) })).sort((a, b) => a.far - b.far);
 const ABOVE = 7;           // så høyt over blinken går tauet
 
-const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
-const between = (a, b) => a + Math.random() * (b - a);
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export function map() {
   const [x0, x1, z0, z1, h] = DECK;

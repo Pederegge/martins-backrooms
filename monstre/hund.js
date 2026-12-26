@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Figure, litMaterial, loadFigure } from './figur.js';
 import { toon } from './strek.js';
+import { wrap } from '../verden/smaatt.js';
 
 const FILE = 'figurer/max.glb';
 export const loadMax = () => loadFigure(FILE);
@@ -34,7 +35,6 @@ const FIELDS = ['drop', 'tip', 'ahead', 'neck', 'head', 'fore', 'hind', 'wide'];
 
 const V = (...a) => new THREE.Vector3(...a);
 const { clamp, lerp, smoothstep: smooth } = THREE.MathUtils;
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const [v, w, to, pole, foot] = Array.from({ length: 5 }, () => V());
 const [q, back] = [new THREE.Quaternion(), new THREE.Quaternion()];
 const e = new THREE.Euler();

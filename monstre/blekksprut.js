@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { loadFigure } from './figur.js';
 import { Joints, PLAIN, hide } from './ledd.js';
+import { wrap } from '../verden/smaatt.js';
 
 export const ARMS = 8;
 export const SORE = 0.5;         // så langt ute på armen sitter det såre stedet, fra 0 til 1. Der ryker den
@@ -33,7 +34,6 @@ export function glide(at, v, goal, pace, delta) {
     at[k] = goal[k] + (off + push) * fade;
   }
 }
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // Våt hud: et skarpt lys fra himmelen, og en blek kant som skiller den fra mørket.
 const WET = /* glsl */`

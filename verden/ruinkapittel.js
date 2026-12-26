@@ -455,7 +455,7 @@ export class City {
 
   // Titanen slår på muren fra innsiden, så det drysser og dørene rister.
   pound(delta) {
-    const { game, world } = this;
+    const { game } = this;
     this.thump = (this.thump ?? 3) - delta;
     if (this.thump > 0) return;
     this.hits = (this.hits ?? 0) + 1;
@@ -519,14 +519,6 @@ export class City {
     quest.left = quest.tempo.begin('storm', TIMES.storm);
     quest.wasOpen = true;
     quest.finale = new Ride(game, this);
-  }
-
-  // Stormen tok det siste livet ditt, eller du er framme.
-  ashore() {
-    this.stage = 'strand';
-    this.can = 'ligger';
-    this.canMesh.visible = true;
-    this.showCan();
   }
 
   leave() {

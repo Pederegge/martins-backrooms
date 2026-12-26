@@ -22,7 +22,6 @@ const SHUT = [4.8, 5.7];  // når kalesjen legger seg over deg
 const START = [-2.4, -2.9, -10]; // der jageren er når du ser den først
 const LETGO = [0.5, 2.6]; // sekunder ut i tunnelen: når romvesenet mister taket, og når vingene begynner å slå seg ut
 const LATE = 24;          // finner du ikke jorda på så lenge, gjør jageren det
-const COMES = 1.2;        // sekunder fra du sitter der til romvesenet er ved ruta
 const [ROLLS, CREDITS] = [4, 34]; // sekunder ut i verdensrommet før rulleteksten begynner, og hvor lenge den varer
 const [AWAY, TALL] = [30, 60]; // hvor langt foran jageren den er, og hvor lang, i meter. Steiner som er nærmere, går foran den
 const [LOW, HIGH] = [-1.5, 15]; // den kommer opp bak dashbordet, og er borte så høyt oppe

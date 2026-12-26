@@ -17,6 +17,7 @@ import { BORROWED, Mimic, TRAPPED, WORDS } from './mimic.js';
 import { LAMP } from './teknikk.js';
 import { Hunter, CHOICES } from '../monstre/jeger.js';
 import { Voice } from '../monstre/stemme.js';
+import { shuffled } from './smaatt.js';
 
 const GATE = { x: 16, y: 21 };
 const START = { x: 16, y: 27, turn: 0 };
@@ -48,7 +49,6 @@ const SAYS = {
 
 const V = (...a) => new THREE.Vector3(...a);
 const clamp = THREE.MathUtils.clamp;
-const shuffled = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
 
 export async function map() {
   const bane = new Bane();

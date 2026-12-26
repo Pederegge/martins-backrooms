@@ -2,6 +2,7 @@
 // Cockpiten står stille rundt deg, og det er rommet utenfor som svinger. Slik blir ingen kvalme i brillene.
 import * as THREE from 'three';
 import { shader } from './kosmos.js';
+import { between } from './smaatt.js';
 
 const { clamp, lerp, smoothstep: smooth } = THREE.MathUtils;
 const [ROCKS, COMETS] = [80, 7];
@@ -13,11 +14,8 @@ const SLIM = 2.4;            // så bredt må det være klart rundt deg
 const ALONE = 5;             // rører du ikke stikka på så lenge, styrer den litt selv
 const LOCK = 0.085;          // så nær midten av siktet må jorda være, i radianer
 const HOLD = 1.4;            // og så lenge
-const HELP = 24;             // tar det lenger tid enn dette, finner den jorda selv
 export const NOSE = 0.21;     // siktet på glasset står litt over rett fram, og det er dit du flyr
 const TAIL = new THREE.Vector3(-0.55, -0.12, 0.83).normalize(); // halene peker bort fra sola
-
-const between = (a, b) => a + Math.random() * (b - a);
 
 // Steinene: en kule med bulker og groper, i lyset fra sola.
 function rocks() {

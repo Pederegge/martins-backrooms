@@ -1,7 +1,6 @@
 // Bølgene og skummet, som biter flere materialer kan bruke. De samme bølgene regnes ut her og i skjermkortet, så det som flyter, ligger riktig.
 // SWELL  er for vertex shaderen: swellAt() flytter et punkt på flaten, og sier hvor bratt det er og hvor mye bølgen folder seg.
 // WATER  er for fragment shaderen, etter DUSTY: ripples() er krusningene, lace() er skumnettet, og seaColour() er ferdig vann.
-import * as THREE from 'three';
 import { picture } from './ruinlys.js';
 
 // Retning (x, z), lengde i meter, høyde i full storm, og fart.

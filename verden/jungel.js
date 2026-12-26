@@ -5,6 +5,7 @@ import { mushrooms } from './sopp.js';
 import * as look from './flater.js';
 import { GLOWING } from './kosmos.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+import { roll } from './smaatt.js';
 
 export const START = { x: 15, y: 25, turn: 0 };
 const MIDDLE = 31;         // stien går nordover langs x = 31
@@ -15,8 +16,6 @@ const TALL = 30;
 const WIDE = 84;           // så mye av terrenget lages, i meter
 const FALLS = 5;           // z der fossen faller
 export const roarAt = [MIDDLE, 3, FALLS]; // og stedet lyden av den kommer fra
-
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 export function jungleMap() {
   const bane = new Bane();
