@@ -1055,6 +1055,15 @@ export class Game {
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
     this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
     const still = this.light || (this.trip && !free) || this.stuck;
+    // Er du en ting i Be a thing, flytter kapittelet både den og kameraet bak den, se styring.js.
+    if (!this.light && this.quest?.chapter?.steer?.(delta, move, fast)) {
+      this.arms.letGo();
+      this.body.updateMatrixWorld(true);
+      this.head.setFromMatrixPosition(this.camera.matrixWorld);
+      this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
+      this.held = this.readHands();
+      return;
+    }
     const heading = Math.atan2(-this.forward.x, -this.forward.z);
     const wading = this.bane.waterAt(Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL));
     const swimming = this.swims = wading > 1;

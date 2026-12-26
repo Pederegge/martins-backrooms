@@ -3,12 +3,13 @@
 // De vet aldri mer enn det de har sett og hørt, og de tar ofte feil.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
+import { Paths } from './finsti.js';
 import { centre, shuffled } from './ganger.js';
 import { DISGUISES } from './lett.js';
 import { Bot, Squad, between, gap, wrap } from './medspillere.js';
 import { KINDS } from './ting.js';
 
-const SIGHT = 7.5;       // så langt unna legger de merke til at noe er rart
+const SIGHT = 8.5;       // så langt unna legger de merke til at noe er rart
 const SURE = 1;          // så mistenksomme må de være for å gå bort og dunke
 const KNOCK = 0.55;      // sekunder fra de løfter hånda til de dunker
 const REACHES = 0.62;    // så nær tingen må de være, utenfor kanten av den
@@ -58,6 +59,15 @@ export class Pretenders extends Squad {
     super(game, group, { count: DISGUISES.apes, door: centre(bane.den), Kind: Pretender });
     Object.assign(this, { chapter, things: chapter.things, visits: new Map() });
     this.rooms = bane.inside.map((c) => centre(c));
+    this.paths = new Paths(bane);
+  }
+
+  // Veien rundt både vegger og møbler, regnet ut et par ganger i sekundet.
+  route(bot, goal) {
+    const way = (bot.way ??= {});
+    if (way.until > this.clock && gap(way.goal, goal) < 0.5 && gap(way.to, bot) > 0.15) return way.to;
+    Object.assign(way, { until: this.clock + between(0.25, 0.45), goal: { x: goal.x, z: goal.z }, to: this.paths.next(bot, goal) ?? goal });
+    return way.to;
   }
 
   get seekers() { return this.bots.filter((b) => b.role === 'seek'); }
@@ -77,6 +87,7 @@ export class Pretenders extends Squad {
   // En ny runde. seeking er hvor mange av dem som leter.
   begin(seeking) {
     this.visits.clear();
+    this.paths.chart();
     this.checked = new Set();
     const order = shuffled(this.bots);
     // De samme skal ikke lete hver gang.
@@ -282,7 +293,7 @@ export class Pretenders extends Squad {
     const { chapter } = this;
     const sharp = (chapter.plan.sharp ?? 0.8) * (0.6 + 0.7 * b.who.wits) * (b.found ? 0.5 : 1);
     for (const t of this.things.list) {
-      if (t.y > 0 || this.checked.has(t)) continue;
+      if ((t.y > 0 && t.fake !== 'you') || this.checked.has(t)) continue;
       const far = gap(b, t);
       if (far > SIGHT || !b.sees(t, SIGHT)) continue;
       const close = 1.25 - far / SIGHT;
@@ -296,30 +307,31 @@ export class Pretenders extends Squad {
   }
 
   seek(b, delta) {
-    const { chapter, game } = this;
-    const { head } = game;
+    const { chapter } = this;
     if (b.pause > 0) return null;
     if (chapter.state === 'gjem') return chapter.plan.you === 'hide' || !b.found ? { x: b.x, z: b.z, act: 'count' } : null;
     if (!this.hunting) return { x: b.x, z: b.z, act: chapter.happy ? 'hop' : 'sit' };
     if ((b.wait -= delta) > 0) return { x: b.x, z: b.z, act: 'search' };
     b.look = (b.look ?? 0) - delta;
     if (b.look <= 0) { b.look = 0.2; this.suspect(b, 0.2); }
-    // Du er deg selv, og den ser deg.
-    if (chapter.plan.you === 'hide' && !chapter.thing && chapter.safe <= 0) {
-      if (b.notices('deg', b.sees(head, 11), delta)) {
+    // En ting som går! Den som ser det, løper etter.
+    const you = chapter.plan.you === 'hide' && chapter.safe <= 0 ? chapter.thing : null;
+    if (you) {
+      const seen = b.sees(you, 11);
+      if (b.notices('deg', chapter.gliding && seen, delta) || (b.chase && seen)) {
         if (!b.chase) { b.cry('sjimp-rop', 1.2); this.game.sound.from('sjimp-rop', [b.x, 0.8, b.z], { level: 0.8, rate: b.rate, reach: 6 }); }
-        b.chase = { x: head.x, z: head.z, until: this.clock + 2.5 };
+        b.chase = { x: you.x, z: you.z, until: this.clock + 2.2 };
       }
       if (b.chase) {
-        if (this.clock > b.chase.until) { b.chase = null; b.stop('shrug', 0.8); return null; }
-        if (gap(b, head) < 1.15 && !this.bane.wallsBetween(b.x, b.z, head.x, head.z)) { b.chase = null; chapter.caught(b); return null; }
-        return { x: b.chase.x, z: b.chase.z, close: 0.4, speed: chapter.plan.run * (b.who.speed / 2.35), look: head };
+        // Du kom deg unna. Den ser nøye på det som står der den så deg sist.
+        if (this.clock > b.chase.until) { this.hears(b, b.chase, 0.75); b.chase = null; b.stop('shrug', 0.8); return null; }
+        if (gap(b, you) - Math.max(you.wide, you.deep) / 2 < 0.75 && seen) {
+          b.stop('knock', KNOCK + 0.1, { to: V(you.x, Math.min(0.9, you.y + you.high * 0.7), you.z), then: () => this.hit(b, you) });
+          return null;
+        }
+        return { x: b.chase.x, z: b.chase.z, close: 0.4, speed: chapter.plan.run * (b.who.speed / 2.35), look: V(you.x, you.y + you.high / 2, you.z) };
       }
-    } else if (b.chase) {
-      // Den så hvor du ble av, og ser nøye på det som står der.
-      this.hears(b, b.chase, 0.75);
-      b.chase = null;
-    }
+    } else b.chase = null;
     // Går bort til det den er mest mistenksom på.
     if (b.target && (this.checked.has(b.target) || !this.things.list.includes(b.target))) b.target = null;
     if (!b.target) {
@@ -335,7 +347,7 @@ export class Pretenders extends Squad {
       const near = gap(b, t) - Math.max(t.wide, t.deep) / 2;
       b.tries -= delta;
       if (b.tries < 0) { this.checked.add(t); b.target = null; return null; } // kommer ikke fram
-      if (near < (t.fake === 'you' ? 1.1 : REACHES) && !this.bane.wallsBetween(b.x, b.z, t.x, t.z)) {
+      if (near < REACHES && !this.bane.wallsBetween(b.x, b.z, t.x, t.z)) {
         b.stop('knock', KNOCK + 0.1, { to: V(t.x, Math.min(0.7, t.high * 0.7), t.z), then: () => this.hit(b, t) });
         return null;
       }
@@ -356,7 +368,7 @@ export class Pretenders extends Squad {
     }
     this.visits.set(Math.floor(b.z / CELL) * 32 + Math.floor(b.x / CELL), this.clock);
     if (gap(b, b.goal) < 0.4) { b.goal = null; b.stop('search', between(0.5, 1.4)); return null; }
-    return { x: b.goal.x, z: b.goal.z, close: 0.3, speed: 1.15 + 0.35 * b.who.restless };
+    return { x: b.goal.x, z: b.goal.z, close: 0.3, speed: 1.5 + 0.4 * b.who.restless };
   }
 
   // Hånda traff.
@@ -364,7 +376,7 @@ export class Pretenders extends Squad {
     const { chapter } = this;
     b.target = null;
     if (!this.things.list.includes(t)) { b.stop('shrug', 0.9); return; } // den rakk å stikke av
-    if (gap(b, t) - Math.max(t.wide, t.deep) / 2 > (t.fake === 'you' ? 1.1 : REACHES) + 0.35) { b.stop('oops', 1, { to: V(t.x, 0.4, t.z) }); return; }
+    if (gap(b, t) - Math.max(t.wide, t.deep) / 2 > REACHES + 0.4) { b.stop('oops', 1, { to: V(t.x, 0.4, t.z) }); return; }
     if (t.fake === 'you') { chapter.caught(b); return; }
     if (t.fake) { chapter.found(t.fake, b); b.stop('giggle', 1.4, { to: V(t.x, 0.6, t.z) }); return; }
     this.checked.add(t);
