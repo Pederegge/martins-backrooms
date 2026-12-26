@@ -104,6 +104,41 @@ export function rich(material, { relief = 0.02, moss = 0, worn = 0.3, shade = tr
   return material;
 }
 
+// Klosser: hver prikk i bildet er en liten forhøyning, og kantene på klossen er runde. tiles er hvor mange bilder det er bortover og nedover.
+export function blocky(material, [cols, rows], { shade = true, smooth = false } = {}) {
+  Object.assign(material.uniforms, own, { uNoise: shared.uNoise });
+  material.fragmentShader = /* glsl */`
+    uniform sampler2D uMap, uNoise; uniform float uBright; varying vec3 vN, vP, vTint; varying vec2 vUv;
+    ${DUSTY}
+    ${SHADE}
+    float high(vec2 at) { return dot(texture2D(uMap, at).rgb, vec3(0.35, 0.5, 0.15)); }
+    void main() {
+      vec3 n = normalize(vN), flat_ = n, v = cameraPosition - vP; float far = length(v); v /= far;
+      vec3 c = texture2D(uMap, vUv).rgb;
+      float line = 1.0;
+      ${smooth ? '' : `float near = smoothstep(24.0, 5.0, far);
+      if (near > 0.0) {
+        vec3 px = dFdx(vP), py = dFdy(vP); vec2 ux = dFdx(vUv), uy = dFdy(vUv);
+        vec3 a = cross(py, n), b = cross(n, px);
+        vec3 t = a * ux.x + b * uy.x, s = a * ux.y + b * uy.y;
+        float size = inversesqrt(max(max(dot(t, t), dot(s, s)), 1e-20));
+        const vec2 GRID = vec2(${cols.toFixed(1)}, ${rows.toFixed(1)});
+        vec2 dot_ = 1.0 / (GRID * 16.0), at = fract(vUv * GRID), room = step(vec2(0.07), at) * step(at, vec2(0.93));
+        vec2 slope = vec2(high(vUv + vec2(dot_.x, 0.0)) - high(vUv - vec2(dot_.x, 0.0)), high(vUv + vec2(0.0, dot_.y)) - high(vUv - vec2(0.0, dot_.y))) * room * 1.5;
+        vec2 rim = smoothstep(vec2(0.055), vec2(0.0), at) - smoothstep(vec2(0.945), vec2(1.0), at);
+        n = normalize(n - (t * (slope.x + rim.x * 0.7) + s * (slope.y + rim.y * 0.7)) * size * near);
+        line = 1.0 - 0.22 * near * smoothstep(0.03, 0.0, min(min(at.x, 1.0 - at.x), min(at.y, 1.0 - at.y)));
+      }`}
+      c *= vTint * uBright * line * (0.8 + 0.4 * texture2D(uNoise, vP.xz * 0.045 + vP.y * 0.03).r);
+      float open = ${shade ? 'mix(0.06, 1.0, reaches(vP, flat_))' : '1.0'};
+      vec3 light = uSoft * (0.75 + 0.35 * n.y) + uSunny * max(dot(n, uWay), 0.0) * open + gazeOn(vP, n);
+      c = c * light + 0.05 * uSunny * open * pow(max(dot(reflect(-uWay, n), v), 0.0), 20.0);
+      gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
+      #include <colorspace_fragment>
+    }`;
+  return material;
+}
+
 // Løv av flate kort. Normalen peker ut fra midten av busken, så den blir rund i lyset, og sola skinner gjennom bladene.
 export function leafy(map, { bright = 1.5, sway = 1 } = {}) {
   return new THREE.ShaderMaterial({
@@ -227,4 +262,16 @@ export function mist(y, middle, reach, tint, much = 0.8) {
   }));
   mesh.renderOrder = 2;
   return mesh;
+}
+
+// Lamper man kan se, som lyser på flatene rundt seg. Brukes på et materiale fra rich().
+export function lamplit(material, lamps, tint = [1.5, 0.8, 0.36]) {
+  material.uniforms.uLamps = { value: lamps.map((at) => new THREE.Vector3(...at)) };
+  material.fragmentShader = material.fragmentShader.replace('void main() {', `uniform vec3 uLamps[${lamps.length}];
+    void main() {`).replace('c *= light;', `for (int i = 0; i < ${lamps.length}; i++) {
+        vec3 d = uLamps[i] - vP; float q = dot(d, d);
+        if (q < 90.0) light += vec3(${tint.map((k) => k.toFixed(2)).join(', ')}) * (max(dot(n, d) * inversesqrt(q), 0.0) + 0.12) * max(0.0, 1.0 - q / 90.0) * 2.2 / (1.0 + 0.3 * q);
+      }
+      c *= light;`);
+  return material;
 }

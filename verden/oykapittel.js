@@ -113,18 +113,17 @@ export class Island {
     const { game, bane } = this;
     const shell = look.prop('#33241a', { light: [0.6, 0.58, 0.56], shine: 0.2 });
     const nut = new THREE.SphereGeometry(0.115, 14, 10).scale(1, 1.12, 1);
-    const spots = [];
+    const [spots, all] = [[], []];
     const hang = (at) => {
       spots.push(at);
-      const m = new THREE.Mesh(nut, shell);
-      m.position.copy(at);
-      this.group.add(m);
+      all.push(nut.clone().translate(at.x, at.y, at.z));
     };
     for (const [i, [x, z, h]] of PALMS.entries()) for (let k = 0; k < 4; k++) {
       const a = (k / 4) * Math.PI * 2 + i;
       hang(new THREE.Vector3(x + Math.sin(a) * 0.36, ground.at(x, z) + h - 0.08, z + Math.cos(a) * 0.36));
     }
     for (const [x, z] of LOOSE) hang(new THREE.Vector3(x, ground.at(x, z) + 0.09, z));
+    this.group.add(new THREE.Mesh(look.join(all), shell)); // alle i ett, for de tar aldri slutt
     this.group.add(look.billboards([
       ...PALMS.map(([x, z, h]) => ({ place: [x, ground.at(x, z) + h, z, 0], size: [1.9, 1.9], tint: [0.2, 0.145, 0.07, 0] })),
       ...LOOSE.map(([x, z]) => ({ place: [x, ground.at(x, z) + 0.15, z, 0], size: [0.9, 0.9], tint: [0.2, 0.145, 0.07, 0] })),
@@ -279,6 +278,9 @@ export class Island {
       this.unlocked = open;
       if (open) game.unlock(); else game.relock(new Set());
     }
+    // Runesteinene langt unna er bak murene uansett, så de tegnes ikke.
+    for (const i of this.quest.items) if (!i.taken && !i.flying) i.mesh.visible = i.halo.visible = Math.hypot(i.home.x - head.x, i.home.z - head.z) < 17;
+    this.world.fires.listen(game.sound, head);
     this.watch(delta, head);
     this.meet(delta);
     throwing.update(delta);
