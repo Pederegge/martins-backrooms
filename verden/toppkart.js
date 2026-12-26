@@ -15,7 +15,7 @@ export const DECKS = [
   [48, 64, 19, 32, 40],          // paviljongen
   [82, 92, 22, 34, 37.5],
   [82, 92, 52, 64, 35],          // øst
-  [53, 59, 9, 15, 43],           // reiret, øverst av alt
+  [83, 91, 9, 15, 42],           // reiret, øverst av alt. Det står til siden, så utsikten fra paviljongen er fri
   [37, 45, 74, 82, 32], [23, 31, 70, 78, 32],  // den lave veien i vest, med lianer
   [67, 75, 74, 82, 32], [81, 89, 70, 78, 32],  // og i øst
 ];
@@ -27,7 +27,7 @@ export const BRIDGES = [
   bridge(29.7, 48.3, 57.2, 58.8, 35, HIGH, 'x'), bridge(63.7, 82.3, 57.2, 58.8, HIGH, 35, 'x'),
   bridge(24.2, 25.8, 33.7, 52.3, 37.5, 35, 'z'), bridge(86.2, 87.8, 33.7, 52.3, 37.5, 35, 'z'),
   bridge(29.7, 48.3, 25.2, 26.8, 37.5, 40, 'x'), bridge(63.7, 82.3, 22.2, 23.8, 40, 37.5, 'x'),
-  bridge(55.2, 56.8, 14.7, 19.3, 43, 40, 'z'),
+  bridge(86.2, 87.8, 14.7, 22.3, 42, 37.5, 'z'),
   bridge(26.2, 27.8, 63.7, 70.3, 35, 32, 'z'), bridge(84.2, 85.8, 63.7, 70.3, 35, 32, 'z'),
 ];
 // Planken man stuper fra. Rett under enden er det et hull i løvet, og langt der nede er lagunen.
@@ -58,10 +58,10 @@ export const PIECES = [...FLOORS, ...BRIDGES, ...STAIRS, PLANK];
 const vine = (x, z, h, phase) => ({ x, y: h + 6.6, z, long: 6.45, wide: 2.8, way: [1, 0], phase, upper: true });
 export const ROPES = [
   vine(48, 80.4, 32, 0), vine(34, 76, 32, 1), vine(64, 80.4, 32, 2), vine(78, 76, 32, 3),
-  // Taubanene: fra paviljongen ned til midten, og fra reiret til hver side.
+  // Taubanene: fra paviljongen ned til midten, fra reiret, over hullet i løvet og helt inn til bålet, og den lange fra reiret over skogen til dekket i øst.
   { x: 50.6, y: 43.4, z: 32.3, long: 2.5, rail: [50.6, 37.3, 50.6], upper: true },
-  { x: 59.3, y: 46.4, z: 11.4, long: 2.5, rail: [83.6, 41.2, 23.6], upper: true },
-  { x: 52.7, y: 46.4, z: 11.4, long: 2.5, rail: [28.4, 41.2, 23.6], upper: true },
+  { x: 84.4, y: 45.4, z: 15.3, long: 2.5, rail: [62.4, 37.3, 54.2], upper: true },
+  { x: 89.8, y: 45.4, z: 15.3, long: 2.5, rail: [90.4, 38.8, 53.8], upper: true },
 ];
 export const CHIME = { x: 61.4, z: 51.6, high: 1.5 };
 export const FIRE = { x: 51.6, z: 53.4 };
@@ -122,5 +122,7 @@ export function sea(x, z) {
   const d = Math.hypot(x - MIDDLE.x, z - MIDDLE.z);
   let h = 27;
   for (const [a, b, top, r] of POINTS) h = Math.max(h, top - 1.5 - 0.3 * Math.max(0, Math.hypot(x - a, z - b) - r));
-  return h - 16 * Math.min(1, Math.max(0, (d - 90) / 190));
+  // Mot nord faller skogen brattere, så man ser rett ned på elva og innsjøen fra paviljongen.
+  const north = Math.min(1, Math.max(0, (17 - z) / 80));
+  return h - 16 * Math.min(1, Math.max(0, (d - 90) / 190)) - 15 * north * north * (3 - 2 * north);
 }

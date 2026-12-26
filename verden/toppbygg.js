@@ -4,7 +4,7 @@ import { SHAPES } from './byggedeler.js';
 import { Shade, trunk } from './dagslys.js';
 import { Bits, Parrots, butterflies } from './dyr.js';
 import * as look from './flater.js';
-import { country, crowns, farFalls, flock, heaven, lake, sky } from './kronehimmel.js';
+import { country, crowns, HAZE, farFalls, flock, heaven, lake, sky } from './kronehimmel.js';
 import { DUSTY, Pile, air, falling } from './ruinlys.js';
 import { rollB as roll } from './smaatt.js';
 import { MOON, NOON } from './toppdogn.js';
@@ -132,24 +132,70 @@ function forest() {
     if (!inside(x, z, 0)) list.push({ x, y: Math.min(38, sea(x, z) + 1) - r * 0.74, z, r, tint: hue(x, z, i + 90), seed: roll(i), far: 0 });
   }
   // Noen høye trær stikker opp over de andre.
-  for (const [x, z, up, r] of [[-6, 40, 9, 7], [36, 44, 3.5, 4.5], [73, 46, 3, 4.6], [112, 44, 8, 7], [36, 4, 7, 6], [84, 2, 8, 6.4], [2, 86, 7, 6.5], [108, 90, 7, 6.5], [56, 106, 6, 6], [40, 98, 3, 5], [73, 97, 3, 5]]) { const y = sea(x, z) + up - r * 0.74; list.push({ x, y, z, r, tint: hue(x, z, x + z), seed: roll(x + z), far: near(x, z) }); }
+  for (const [x, z, up, r] of [[-6, 40, 9, 7], [36, 44, 3.5, 4.5], [73, 46, 3, 4.6], [112, 44, 8, 7], [14, -2, 7, 6], [112, 2, 6, 6.4], [2, 86, 7, 6.5], [108, 90, 7, 6.5], [56, 106, 6, 6], [40, 98, 3, 5], [73, 97, 3, 5]]) { const y = sea(x, z) + up - r * 0.74; list.push({ x, y, z, r, tint: hue(x, z, x + z), seed: roll(x + z), far: near(x, z) }); }
   return list;
 }
 
-// Ekte løv ytterst på de nærmeste kronene, så kanten ikke er glatt.
-function fringe(green, list) {
+// Løvet utenpå kronene: små greiner tett i tett, alle i én tegning. De nærmeste kronene har flest.
+function fluff(list, map) {
+  const [place, out, tone] = [[], [], []];
   for (const [i, c] of list.entries()) {
-    const close = c.far < 9;
-    const many = close ? 15 : c.far < 26 ? 9 : 5;
-    const tint = c.tint.map((v, k) => v * LIFT[k]);
+    const many = c.far < 10 ? 120 : c.far < 24 ? 80 : c.far < 45 ? 46 : 26;
+    const size = c.far < 10 ? 0.4 : c.far < 24 ? 0.46 : 0.6;
     for (let k = 0; k < many; k++) {
-      const [a, up] = [k * 2.4 + i, 0.2 + 0.78 * roll(i * 3 + k)];
-      const out = c.r * Math.sqrt(1 - up * up) * 0.97;
-      const at = [c.x + Math.cos(a) * out, c.y + c.r * 0.76 * up, c.z + Math.sin(a) * out];
-      if (DECKS.some(([x0, x1, z0, z1, h]) => at[0] > x0 - 0.5 && at[0] < x1 + 0.5 && at[2] > z0 - 0.5 && at[2] < z1 + 0.5 && at[1] > h - 1.9)) continue;
-      bush(green, at, close ? 1.7 : 2, close ? 5 : 4, i * 31 + k * 7, 0.95, tint);
+      const up = 1 - 1.15 * ((k + 0.5) / many);
+      const a = k * 2.39996 + i;
+      const flat = Math.sqrt(1 - up * up);
+      const n = [Math.cos(a) * flat, up, Math.sin(a) * flat];
+      const [x, y, z] = [c.x + n[0] * c.r * 0.97, c.y + n[1] * c.r * 0.76, c.z + n[2] * c.r * 0.97];
+      if (DECKS.some(([x0, x1, z0, z1, h]) => x > x0 - 0.7 && x < x1 + 0.7 && z > z0 - 0.7 && z < z1 + 0.7 && y > h - 2.4)) continue;
+      if (BRIDGES.some((b) => x > b.x0 - 0.9 && x < b.x1 + 0.9 && z > b.z0 - 0.9 && z < b.z1 + 0.9 && y > (b.along === 'x' ? b.h0 + (b.h1 - b.h0) * (x - b.x0) / (b.x1 - b.x0) : b.h0 + (b.h1 - b.h0) * (z - b.z0) / (b.z1 - b.z0)) - 1.4)) continue;
+      place.push(x, y, z, c.r * size * (0.75 + 0.5 * roll(i * 3 + k)));
+      out.push(...n, roll(i * 7 + k * 3));
+      tone.push(...c.tint);
     }
   }
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute('place', new THREE.InstancedBufferAttribute(new Float32Array(place), 4));
+  g.setAttribute('out', new THREE.InstancedBufferAttribute(new Float32Array(out), 4));
+  g.setAttribute('tone', new THREE.InstancedBufferAttribute(new Float32Array(tone), 3));
+  g.instanceCount = place.length / 4;
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { ...air, ...sky, uNoise: look.shared.uNoise, uMap: { value: map } }, side: THREE.DoubleSide, alphaToCoverage: true,
+    vertexShader: /* glsl */`
+      attribute vec4 place, out_; attribute vec3 tone; uniform float uTime; varying vec3 vP, vN, vC; varying vec2 vUv;
+      void main() {
+        vec3 n = out_.xyz, side = normalize(cross(vec3(0.0, 1.0, 0.0) + 0.01, n)), up = cross(n, side);
+        float a = out_.w * 6.2832, lean = 0.55 + 0.5 * fract(out_.w * 7.3);
+        vec3 t = side * cos(a) + up * sin(a), b = normalize((up * cos(a) - side * sin(a)) + n * lean);
+        float wind = sin(uTime * 1.1 + place.x * 0.35 + place.z * 0.27 + out_.w * 4.0);
+        vP = place.xyz + (t * position.x + b * (position.y - 0.42) + n * 0.1 * wind * position.y * 0.5) * place.w;
+        vN = normalize(n + b * 0.35 * position.y + t * position.x * 0.5);
+        vUv = vec2(0.5 * (position.x + 0.5), 0.5 + 0.5 * position.y);
+        vC = tone * (0.75 + 0.6 * fract(out_.w * 13.7)) * (0.55 + 0.6 * position.y) * (0.62 + 0.38 * smoothstep(-0.2, 0.7, n.y));
+        gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+      }`.replaceAll('out_', 'outward'),
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise, uMap; varying vec3 vP, vN, vC; varying vec2 vUv;
+      ${DUSTY}
+      ${HAZE}
+      void main() {
+        vec4 m = texture2D(uMap, vUv);
+        if (m.a < 0.3) discard;
+        vec3 n = normalize(vN), to = normalize(vP - cameraPosition);
+        vec3 c = vC * (0.35 + 3.2 * m.g);
+        vec3 light = uSoft * (0.75 + 0.45 * n.y) + uSunny * (0.12 + 0.9 * max(dot(n, uWay) * 0.75 + 0.25, 0.0)) + firesOn(vP, n);
+        c = c * light + c * vec3(1.2, 1.05, 0.4) * uSunny * pow(max(dot(to, uWay), 0.0), 3.0) * 1.1; // sola skinner gjennom løvet når du ser mot den
+        gl_FragColor = vec4(tone(hazed(c, vP)), smoothstep(0.3, 0.6, m.a));
+        #include <colorspace_fragment>
+      }`,
+  }));
+  g.setAttribute('outward', g.getAttribute('out'));
+  g.deleteAttribute('out');
+  mesh.frustumCulled = false;
+  return mesh;
 }
 
 // Trappa, og løvet den går gjennom. Dette synes både nedenfra og ovenfra, og er så tett at man ikke ser at bildet bytter.
@@ -176,6 +222,12 @@ function stairs() {
     const at = [x + 0.8 + Math.sin(a) * out, y, z + 0.6 + Math.cos(a) * out];
     if (at[2] < 52 && Math.abs(at[0] - x) < 2.4 && y < 27) continue; // over planken er det åpent
     bush(green, at, out < 3 ? 1.1 : 1.9, 5 + Math.round(4 * thick), 8000 + i * 11, 0.9, GREENS[i % 5].map((v, k) => v * LIFT[k] * 0.95));
+  }
+  // En vegg av løv utenfor trappa, akkurat der bildet bytter.
+  for (let i = 0; i < 96; i++) {
+    const a = i * 2.39996;
+    const [out, y] = [7.6 + 1.2 * roll(i * 5 + 2), RISE - 1.6 + 4 * roll(i * 3 + 9)];
+    bush(green, [x + 0.8 + Math.sin(a) * out, y, z + 0.8 + Math.cos(a) * out], 2.5, 5, 9900 + i * 11, 0.85, GREENS[i % 5].map((v, k) => v * LIFT[k] * 0.9));
   }
   return { wood, green };
 }
@@ -238,7 +290,7 @@ function camp(wood, bark, green) {
   for (let i = 0; i < 3; i++) { const a = i * 2.09 + 0.5; bark.rod([nx + Math.cos(a) * 0.36, ny, nz - 1.4 + Math.sin(a) * 0.36], [nx, ny + 0.72, nz - 1.4], 0.028, [1.1, 0.95, 0.7], 6); }
   wood.tube([nx + 0.04, ny + 0.74, nz - 1], [nx - 0.03, ny + 0.86, nz - 1.8], 0.062, [2.2, 1.5, 0.5], 12, 0.088);
   for (let i = 0; i < 70; i++) { const a = roll(i) * 6.28; const e = 3.2 + 0.35 * roll(i * 3); const p = (b, y) => [nx + Math.cos(b) * e, y, nz + Math.sin(b) * e]; if (Math.sin(a) > 0.72 || Math.abs(Math.cos(a)) > 0.93) continue; bark.rod(p(a, ny - 0.42 + 0.4 * roll(i * 5)), p(a + 0.45, ny - 0.4 + 0.45 * roll(i * 7)), 0.03, [1.05, 0.9, 0.68], 4); }
-  for (const [n, [x, y, z]] of [[57.8, 43, 14], [62, h, 63], [22, 35, 54]].entries()) for (let i = 0; i < 26; i++) { const a = roll(i * 1.7 + n) * 6.28; const e = 0.4 + 0.3 * roll(i * 3 + n); leaf(green, i % 5 ? 'fern' : 'flower', [x + Math.cos(a) * e, y + 0.04 + 0.1 * roll(i), z + Math.sin(a) * e], [-Math.sin(a) + 0.4 * (roll(i * 5) - 0.5), 0.3 * roll(i * 7), Math.cos(a)], 0.6, [1.05, 1, 0.55], Math.PI / 2 + roll(i) * 0.8); }
+  for (const [n, [x, y, z]] of [[89.8, 42, 13.8], [62, h, 63], [22, 35, 54]].entries()) for (let i = 0; i < 26; i++) { const a = roll(i * 1.7 + n) * 6.28; const e = 0.4 + 0.3 * roll(i * 3 + n); leaf(green, i % 5 ? 'fern' : 'flower', [x + Math.cos(a) * e, y + 0.04 + 0.1 * roll(i), z + Math.sin(a) * e], [-Math.sin(a) + 0.4 * (roll(i * 5) - 0.5), 0.3 * roll(i * 7), Math.cos(a)], 0.6, [1.05, 1, 0.55], Math.PI / 2 + roll(i) * 0.8); }
 }
 
 
@@ -272,20 +324,23 @@ function pavilion(wood, bark, green) {
     bark.rod(at(a, 0.98, 2.93), at(b, 0.98, 2.93), 0.085, [1, 0.85, 0.65], 7);
     bark.rod(at(a, 0.55, 4.32), at(b, 0.55, 4.32), 0.075, [1.1, 0.92, 0.7], 7);
     if (i % 2 === 0) wood.rod(at(a, 0.55, 4.3), at(a, 0.47, 5.15), 0.035, GOLD, 6, 0.012);
-    // Spon i tre lag, hvert lag litt utenfor det over.
-    for (let k = 0; k < 4; k++) {
-      const [out, inn] = [1.13 - k * 0.15, 0.94 - k * 0.15 + (k === 3 ? 0.03 : 0)];
-      const y = (r, e) => (e + (4.42 - e) * ((1.13 - r) / 0.58) ** 1.25);
+    // Ribbene fra kanten og opp til ringen, og spon i to lag ytterst. Lenger inn er det åpent, med ranker mellom ribbene.
+    const slope = (r, e) => e + (4.4 - e) * ((1.13 - r) / 0.58) ** 1.25;
+    if (i % 2 === 0) for (let k = 0; k < 4; k++) { const [r, q] = [1.1 - k * 0.1375, 1.1 - (k + 1) * 0.1375]; bark.rod(at(a, r, slope(r, eave(i)) - 0.06), at(a, q, slope(q, eave(i)) - 0.06), 0.055, [1.25, 1.02, 0.76], 6); }
+    for (const r of [0.8, 0.67]) bark.rod(at(a, r, slope(r, eave(i)) - 0.02), at(b, r, slope(r, eave(i + 1)) - 0.02), 0.028, [1.2, 1, 0.74], 4);
+    for (let k = 0; k < 2; k++) {
+      const [out, inn] = [1.13 - k * 0.13, 0.96 - k * 0.13];
       for (let j = 0; j < 2; j++) {
         const [s, t] = [a + (b - a) * (j / 2), a + (b - a) * ((j + 1) / 2)];
         const lift = 0.05 * k + 0.02 * roll(i * 7 + j + k);
         const c = 0.8 + 0.55 * roll(i * 13 + j * 5 + k * 3);
-        const tint = [1.5 * c, 0.92 * c, 0.5 * c];
-        const [p0, p1, p2, p3] = [at(s, out, y(out, eave(i)) + lift), at(t, out, y(out, eave(i + 1)) + lift), at(t, inn, y(inn, eave(i + 1)) + lift + 0.05), at(s, inn, y(inn, eave(i)) + lift + 0.05)];
+        const tint = [1.7 * c, 1.02 * c, 0.54 * c];
+        const [p0, p1, p2, p3] = [at(s, out, slope(out, eave(i)) + lift), at(t, out, slope(out, eave(i + 1)) + lift), at(t, inn, slope(inn, eave(i + 1)) + lift + 0.05), at(s, inn, slope(inn, eave(i)) + lift + 0.05)];
         wood.quad(p0, p1, p2, p3, tint);
-        wood.quad(p3, p2, p1, p0, tint.map((v) => v * 0.55));
+        wood.quad(p3, p2, p1, p0, tint);
       }
     }
+    for (let k = 0; k < 3; k++) { const r = 0.6 + 0.24 * roll(i * 11 + k); bush(green, at(a + 0.1 * roll(k + i), r, slope(r, eave(i)) + 0.05), 0.75, 3, 5300 + i * 7 + k, 1, k ? warm(i * 31, k * 17, i) : [1.3, 1.1, 1]); if (roll(i * 5 + k) > 0.45) leaf(green, 'vine', at(a, r, slope(r, eave(i))), [0.05, -1, 0.05], 0.7 + 0.9 * roll(i + k * 3), [1, 1.1, 0.6], a + k); }
     // Blomster og ranker fra kanten.
     const edge = at(a, 1.12, eave(i) - 0.02);
     const gate = Math.min(...[0, 1, 2, 3].map((q) => Math.abs(((a - q * Math.PI / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI))) < 0.24;
@@ -379,13 +434,65 @@ function deep() {
       uniform sampler2D uNoise; varying vec3 vP;
       ${DUSTY}
       void main() {
-        float a = texture2D(uNoise, vP.xz * 0.05 + uTime * 0.01).r, b = texture2D(uNoise, vP.xz * 0.09 - uTime * 0.013).g;
-        vec3 c = mix(vec3(0.02, 0.2, 0.24), vec3(0.05, 0.42, 0.42), a) * (uSoft * 1.6 + uSunny * 0.35) + (uSunny * 0.5 + uSoft) * smoothstep(0.56, 0.7, a * 0.5 + b * 0.5);
+        float a = texture2D(uNoise, vP.xz * 0.043 + uTime * 0.006).r, b = texture2D(uNoise, vP.zx * 0.117 - uTime * 0.009).g;
+        vec3 c = mix(vec3(0.02, 0.2, 0.24), vec3(0.05, 0.42, 0.42), a) * (uSoft * 1.6 + uSunny * 0.35) + (uSunny * 0.5 + uSoft) * 0.5 * smoothstep(0.075, 0.0, abs(a - b)) * smoothstep(0.35, 0.6, a);
         gl_FragColor = vec4(tone(c), 1.0);
         #include <colorspace_fragment>
       }`,
   }));
   return mesh;
+}
+
+// Kronene deles i kakestykker, så det som er bak deg, ikke tegnes.
+const SLICES = 6;
+function sliced(list, make) {
+  const cut = Array.from({ length: SLICES }, () => []);
+  for (const c of list) cut[Math.floor((Math.atan2(c.x - MIDDLE.x, c.z - MIDDLE.z) / (Math.PI * 2) + 0.5) * SLICES) % SLICES].push(c);
+  return cut.filter((l) => l.length).map((l) => {
+    const mesh = make(l);
+    const box = new THREE.Box3();
+    for (const c of l) box.expandByPoint(new THREE.Vector3(c.x, c.y, c.z));
+    mesh.geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    mesh.geometry.boundingSphere.radius += 9;
+    mesh.frustumCulled = true;
+    return mesh;
+  });
+}
+
+// Skyggen langt nede i løvet, så man aldri ser tvers gjennom skogen. Den har et hull der stupet er.
+const HOLED = 8;
+function gloom() {
+  // Ringer ut fra hullet. Bunnen følger løvet nedover, så den alltid ligger skjult under kronene.
+  const [position, index, AROUND, OUT] = [[], [], 48, 16];
+  for (let k = 0; k <= OUT; k++) for (let i = 0; i <= AROUND; i++) {
+    const r = HOLED * (125 / HOLED) ** (k / OUT);
+    const a = ((i % AROUND) / AROUND) * Math.PI * 2;
+    const [x, z] = [WELL.x + Math.sin(a) * r, WELL.z + Math.cos(a) * r];
+    position.push(x, k ? Math.min(23.6, sea(x, z) - 6.5) : 23.6, z);
+    if (k < OUT && i < AROUND) { const n = k * (AROUND + 1) + i; index.push(n, n + 1, n + AROUND + 2, n, n + AROUND + 2, n + AROUND + 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setIndex(index);
+  // Veggene i sjakten ned mot lagunen.
+  const tube = new THREE.CylinderGeometry(HOLED, 17, 23.6, 28, 1, true).translate(WELL.x, 11.8, WELL.z);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { ...air, ...sky, uNoise: look.shared.uNoise }, side: THREE.DoubleSide,
+    vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; varying vec3 vP;
+      ${DUSTY}
+      ${HAZE}
+      void main() {
+        float a = texture2D(uNoise, vP.xz * 0.11 + vP.y * 0.05).r, b = texture2D(uNoise, vP.xz * 0.4 + vP.y * 0.17).g;
+        vec3 c = mix(vec3(0.012, 0.03, 0.012), vec3(0.06, 0.12, 0.03), smoothstep(0.4, 0.7, a * 0.6 + b * 0.4)) * (uSoft + uSunny * 0.2);
+        gl_FragColor = vec4(tone(hazed(c, vP)), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const [m, n] = [new THREE.Mesh(g, mat), new THREE.Mesh(tube, mat)];
+  m.add(n);
+  return m;
 }
 
 // below er haugen med det som bare synes nedenfra. Alt annet ligger i group, som er skjult til du er oppe.
@@ -400,7 +507,6 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   camp(wood, bark, green);
   const hung = pavilion(wood, bark, green);
   const list = forest();
-  fringe(green, list.filter((c) => c.far < 48));
   // Lykter på dekkene og langs hovedbrua. De lyser når det mørkner.
   const posts = [...DECKS.flatMap(([x0, x1, z0, z1, h], n) => (n === 4 ? [] : n === 0 || n === 7 ? [[x0 + 0.5, h, z0 + 0.6, 0]] : [[x0 + 0.5, h, z1 - 0.6, 0], [x1 - 0.5, h, z0 + 0.6, 2]]))];
   const lit = posts.map(([x, y, z, d]) => {
@@ -429,10 +535,13 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   const stars = heavens(MOON, 1300);
   const pollen = falling(140, { speed: 0.1, wide: 18, size: 0.022, tint: [1, 0.92, 0.7], alpha: 0.75, wind: [1.1, 0.3] });
   const spots = [...DECKS.map(([x0, , z0, z1, h], n) => [x0 + 0.8, h, z0 + (z1 - z0) * roll(n + 3)]), ...Array.from({ length: 30 }, (_, i) => { const a = i * 2.4; const r = 6 + 24 * roll(i * 3); const [x, z] = [56 + Math.sin(a) * r, 40 + Math.cos(a) * r]; return [x, Math.max(sea(x, z), 30) + 0.4, z]; })];
+  const { x: px, z: pz } = PAVILION;
+  for (let i = 0; i < 18; i++) { const a = i * 0.349; spots.push([px + Math.sin(a) * 8.6, 39.6 + 1.2 * roll(i), pz - Math.cos(a) * 7.4]); } // rundt paviljongen er det flest
+  for (let i = 0; i < 6; i++) spots.push([56 + (i % 2 ? 2 : -2), 34.5 + i, 47 - i * 2.6]);
   const flutter = butterflies(spots, 4);
   const birds = new Parrots(beasts, DECKS.flatMap(([x0, x1, z0, z1, h], n) => (n === 4 ? [] : [[x0 + 0.12, h + 0.93, z0 + 0.12], [x1 - 0.12, h + 0.93, z1 - 0.12]])), 8);
-  const sets = [[(c) => c.far < 16, 3], [(c) => c.far >= 16 && c.far < 60, 2], [(c) => c.far >= 60, 1]];
-  group.add(country(), lake(), farFalls(), ...sets.map(([f, detail]) => crowns(list.filter(f), detail)), ...meshes, birds.group, flutter, flock(), flies, pollen, adrift(), deep(), heaven(), stars);
+  const sets = [[(c) => c.far < 26, 2], [(c) => c.far >= 26 && c.far < 78, 1]];
+  group.add(country(98), lake(), farFalls(), ...sets.flatMap(([f, detail]) => sliced(list.filter(f), (l) => crowns(l, detail))), crowns(list.filter((c) => c.far >= 78), 0), ...meshes, ...sliced(list.filter((c) => c.far < 78), (l) => fluff(l, leaves)), birds.group, flutter, flock(), flies, pollen, adrift(), deep(), gloom(), heaven(), stars);
   const pipes = chimes(group, mats);
   const shade = new Shade(renderer, [...meshes, ...steps].map((m) => ({ geometry: m.geometry, ...((m === meshes[2] || m === steps[1]) && { map: leaves }) })), new THREE.Vector3(MIDDLE.x, 33, MIDDLE.z), NOON, 62);
   const bits = new Bits([[0.14, 0.3, 0.05], [0.5, 0.3, 0.05], [0.8, 0.4, 0.5]], { size: 0.055 });
