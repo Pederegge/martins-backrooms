@@ -445,7 +445,8 @@ export class SofaCorner {
       mesh.position.copy(this.group.worldToLocal(by.at(0, 0.37, 0.33)));
       mesh.rotation.set(-0.5, Math.PI, 0);
     }
-    if (!this.seated && eye < 1.9 && !this.hinted && !game.trip) { this.hinted = true; game.say(game.inVR ? 'Grab a pad to play.' : 'Click a pad to play.', 4); }
+    // Du begynner rett ved sofaen, så oppdraget skal få stå ferdig først.
+    if (!this.seated && eye < 1.9 && !this.hinted && !game.trip && !(game.noteLeft > 0)) { this.hinted = true; game.say(game.inVR ? 'Grab a pad to play.' : 'Click a pad to play.', 4); }
   }
 
   dispose() {
