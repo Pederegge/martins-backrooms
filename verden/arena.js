@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CELL, HEIGHT, SAND } from './bane.js';
 import { FIRE, STEADY } from './lys.js';
 import * as look from './flater.js';
+import { BAYS, TORCH, gallery, glows } from './galleri.js';
 import { Illusion, clearing, crumbling } from './illusjon.js';
 
 const MIDDLE = 16.5 * CELL;
@@ -163,7 +164,7 @@ export class Arena {
         const [ix, iz] = p[i].inward;
         const n = [ix * normal[0], normal[1], iz * normal[0]];
         const ids = [[p[i], ya, v0, shadeA], [p[i + 1], ya, v0, shadeA], [q[i + 1], yb, v1, shadeB], [q[i], yb, v1, shadeB]].map(([at, y, v, shade]) => parts.point(part, [at.x, y, at.z], [at.u / 2.7, v / 2.7], this.glow(at.x + ix * 0.05, y, at.z + iz * 0.05, ...n), shade));
-        if (normal[1] >= 0) part.index.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
+        if (normal[1] >= 0 && normal[0] >= 0) part.index.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
         else part.index.push(ids[0], ids[2], ids[1], ids[0], ids[3], ids[2]);
       }
     };
@@ -179,10 +180,9 @@ export class Arena {
     }
     sheet(stone, BACK, BACK, TOP - RISE, WALL, [1, 0], 0, WALL - TOP + RISE, 0.6, 0.55);
     sheet(stone, BACK, BACK + 1.2, WALL, WALL, [0, 1], 0, 1.2);
+    sheet(stone, BACK + 0.05, BACK + 0.05, HEIGHT - 0.1, WALL, [-1, 0], 0, WALL - HEIGHT, 0.25, 0.5); // og utsiden, som du ser fra rommet du kommer fra
 
     const meshes = [];
-    const black = new THREE.MeshBasicMaterial({ color: 0x010203 });
-    const arches = [];
     const push = (list, geometry, matrix) => { geometry.applyMatrix4(matrix); list.push(geometry); };
     const place = new THREE.Object3D();
     const at = (x, y, z, inward, tilt = 0) => {
@@ -192,29 +192,41 @@ export class Arena {
       place.updateMatrix();
       return place.matrix;
     };
-    // Buer i muren bakerst.
+    // Buegangen i muren bakerst, se galleri.js. Det brenner en fakkel på annenhver pilar, og noen har stilt seg i åpningene.
     const corners = ring(BACK);
-    const arch = () => {
-      const s = new THREE.Shape();
-      s.moveTo(-0.95, 0); s.lineTo(0.95, 0); s.lineTo(0.95, 2.3); s.absarc(0, 2.3, 0.95, 0, Math.PI, false); s.lineTo(-0.95, 0);
-      return new THREE.ShapeGeometry(s, 8);
-    };
+    const bays = [];
+    const fires = [];
+    const marks = [];
+    const guests = [];
     const cloth = [];
     for (let i = 0; i < 8; i++) {
       const [p, q] = [corners[i], corners[(i + 1) % 8]];
       const m = [MIDDLE - (p[0] + q[0]) / 2, MIDDLE - (p[1] + q[1]) / 2];
       const inward = m.map((c) => c / Math.hypot(...m));
-      for (let k = 0; k < 5; k++) {
-        const t = (k + 0.5) / 5;
-        const [x, z] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * t + inward[c] * 0.04);
-        push(arches, arch(), at(x, TOP + 0.4, z, inward));
+      const half = Math.hypot(q[0] - p[0], q[1] - p[1]) / BAYS / 2;
+      const way = (q[0] - p[0]) * inward[1] - (q[1] - p[1]) * inward[0] > 0 ? 1 : -1; // høyre er mot q når du ser utover
+      const lit = (k) => k === 1 || k === BAYS - 1;
+      for (let k = 0; k < BAYS; k++) {
+        const t = (k + 0.5) / BAYS;
+        const seed = roll(i * BAYS + k + 0.3);
+        const [x, z] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * t);
+        const next = [lit(k), lit(k + 1)];
+        bays.push({ x, y: TOP, z, inward, half, seed, torches: way > 0 ? next : next.reverse() });
+        const warm = next.some(Boolean) ? 1 : 0.55;
+        if (seed > 0.4) guests.push({ place: [x + inward[0] * 0.24, TOP + 0.4, z + inward[1] * 0.24, roll(seed * 90)], size: [1.35, 1.75], tint: [0.05 + 0.14 * warm, 0.05 + 0.07 * warm, 0.055 + 0.035 * warm, 0] });
+        if (!lit(k + 1)) continue;
+        const [fx, fz] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * ((k + 1) / BAYS));
+        fires.push({ place: [fx + inward[0] * TORCH.out, TOP + TORCH.up + 0.22, fz + inward[1] * TORCH.out, roll(fx)], size: [0.55, 0.85] });
+        marks.push({ x: fx + inward[0] * 0.03, y: TOP + TORCH.up + 0.1, z: fz + inward[1] * 0.03, inward });
       }
       // Lange faner ned langs veggen rundt sanden.
       const [f, g] = [ring(-0.12)[i], ring(-0.12)[(i + 1) % 8]];
       for (const t of [0.27, 0.73]) push(cloth, new THREE.PlaneGeometry(1, 2.3, 6, 14), at(f[0] + (g[0] - f[0]) * t, 1.95, f[1] + (g[1] - f[1]) * t, inward));
     }
-    const [holes, cloths] = [look.join(arches), look.join(cloth)];
-    meshes.push(new THREE.Mesh(holes, black), new THREE.Mesh(cloths, banner()));
+    const cloths = look.join(cloth);
+    this.torches = look.billboards(fires, set.flame);
+    this.glows = glows(marks);
+    meshes.push(this.torches, this.glows, new THREE.Mesh(cloths, banner()));
 
     // Søylene med ildfat.
     const pillars = [];
@@ -255,13 +267,16 @@ export class Arena {
       const size = 1.15 + 0.5 * roll(i + 0.9);
       people.push({ place: [x, HEIGHT + k * RISE, z, roll(i + 0.23)], size: [size, size * 1.3], tint: [0.05 + 0.17 * l[9], 0.05 + 0.105 * l[9], 0.055 + 0.065 * l[9], 0] });
     }
-    this.people = look.billboards(people, set.crowd);
+    this.people = look.billboards([...people, ...guests], set.crowd);
     const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
     sky.frustumCulled = false;
     sky.renderOrder = 10;
     meshes.push(this.people, sky);
     const spot = new THREE.Vector3(MIDDLE, HEIGHT + SEAT * RISE, MIDDLE - FLAT - (SEAT + 0.5) * DEEP);
-    this.illusion = new Illusion(spot, MIDDLE, along(0.3).map(({ x, z }) => [x, z]), [this.people, sky, ...meshes.filter((m) => m.geometry === cloths || m.geometry === holes)]);
+    this.illusion = new Illusion(spot, MIDDLE, along(0.3).map(({ x, z }) => [x, z]), [this.people, sky, ...meshes.filter((m) => m.geometry === cloths)]);
+    const arcade = gallery(bays, set[stone].uniforms.uMap.value, this.illusion.uBreak);
+    this.illusion.fallers.push(arcade);
+    meshes.push(arcade);
     this.people.material.uniforms.uBreak = this.illusion.uBreak;
     meshes.push(this.illusion.group);
     return meshes;
@@ -288,6 +303,7 @@ export class Arena {
 
   update(delta) {
     this.illusion.update(delta);
+    this.torches.visible = this.glows.visible = this.illusion.uBreak.value < 0.12; // de slukner først
     this.loud = Math.max(0, (this.loud ?? 0) - delta);
     const u = this.people.material.uniforms.uCheer;
     u.value += ((this.loud > 0 ? 1 : 0) - u.value) * Math.min(1, delta * 2.5);
