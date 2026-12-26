@@ -39,13 +39,16 @@ const NEED = { 'martins-kart': 2, havet: 2, bum: 1, oya: 3, kopiene: 1, romskip:
       T.calm();
       if (g.trip) { T.keys(); return; }
       help.still = Math.max(help.still, 1e6);
-      if (!help.lead || !mate.away) { T.keys(); return; }
+      // Er den så nær at Mango har satt seg, ser spilleren tingen selv.
+      const close = help.goal && help.goal.distanceTo(g.head) < 3;
+      const to = help.lead && mate.away ? mate.at : close ? help.goal : null;
+      if (!to) { T.keys(); return; }
       stuck = from && Math.hypot(g.head.x - from.x, g.head.z - from.z) < 0.01 ? stuck + dt : 0;
       from = { x: g.head.x, z: g.head.z };
       if (stuck > 0.8) { aside = 1.6; stuck = 0; T.side = T.side === 'KeyA' ? 'KeyD' : 'KeyA'; }
-      T.face(mate.at.x, mate.at.z, help.open ? mate.at.y : null);
+      T.face(to.x, to.z, help.open ? to.y : null);
       aside -= dt;
-      T.keys(aside > 1.2 ? 'KeyS' : aside > 0 ? T.side : mate.at.distanceTo(g.head) > 0.4 ? 'KeyW' : '');
+      T.keys(aside > 1.2 ? 'KeyS' : aside > 0 ? T.side : Math.hypot(to.x - g.head.x, to.z - g.head.z) > 0.3 || help.open ? 'KeyW' : '');
     };
   }, map);
   const began = Date.now();
