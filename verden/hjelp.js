@@ -83,7 +83,9 @@ export class Help {
     if (this.gasping) return dive.springs.map(([x, z]) => new THREE.Vector3(x, WELL, z));
     const gates = () => bane.things.filter((t) => t.type === 'portal' && (t.locked || quest.core || quest.key)).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
     if (chapter) return chapter.found ? gates() : chapter.wanted ?? [];
-    if (quest.fight) return quest.fight.wanted;
+    const stone = quest.fight?.state === 'sverd' && this.game.sword?.stone;
+    if (stone) return [stone.clone().setY(stone.y + 0.8)];
+    if (quest.fight) return quest.fight.wanted ?? [];
     if (quest.needs) {
       const cells = quest.items.filter((i) => i.kind === 'celle' && !i.taken);
       return cells.length ? cells.map((i) => i.home) : quest.pod ? [quest.beside(quest.pod.position).setY(1)] : [];
@@ -134,7 +136,7 @@ export class Help {
     const { gasping } = this;
     const scared = game.feeling?.hunted && !quest.dive; // i havet er det alltid noe etter deg
     if (gasping && !this.left) this.still = Infinity;
-    const waits = quest.fight ? CALLED : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK;
+    const waits = quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK;
     if (quest.lives < this.lives) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
     this.lives = quest.lives;
     if ((quest.way && !quest.way.done) || quest.chapter?.arrival) this.still = 0; // du er ikke kommet ut av lobbyen ennå, eller ser på lastebilen
