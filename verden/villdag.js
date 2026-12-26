@@ -67,7 +67,7 @@ export class Wilderness extends Secret {
   // --- Knappene ---
 
   pressUse() {
-    if (this.stump.on) return;
+    if (this.stump.on || this.stump.prints.click()) return;
     if (this.hut.on) this.hut.toggle();
     else if (this.night.near) this.night.strike();
     else if (this.tag.near) this.tag.beat();
