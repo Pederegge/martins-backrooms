@@ -8,6 +8,7 @@ import { Spring } from './fjaer.js';
 import { Weight } from './tyngde.js';
 import { Limp, crawler, walker } from '../verden/slapp.js';
 import { Elbowroom } from './plass.js';
+import { Chains } from './motorsag.js';
 import { GroundShadow } from './bakkeskygge.js';
 import { poiseOf, spotOf, weaponOf } from './duell.js';
 
@@ -38,6 +39,9 @@ export const KINDS = {
   spytter: { health: 2, size: 1.0, skull: [0.88, 1.06, 1.05], jaw: [1.4, 1.15, 1.25], pitch: 1.15, shoots: true, spits: true, choices: { walk: 1.2, chase: 1.6, sight: 20, reach: 1.0 } },
   // Den muterte apen. Den står og vinker som en venn til du er nær nok, eller til den er lei av å vente. Den går på to bein og har egne bevegelser.
   mutant: { health: 2, size: 1, pitch: 0.65, upright: true, lures: true, tricks: ['mutant', 'tramp', 'spis'], choices: { walk: 1.2, chase: 1.7, sight: 18, reach: 1.0 } },
+  // Saw monster, etter tegningen til Martin: høy og tynn, med ei motorsag på hver arm. Det spurter mot deg med sagene i vilden sky. chains er motorsagene.
+  // wet er hvor blank huden er, og dried hvor tørt og mørkt blodet på den er, der 1 er som de andre.
+  sagmann: { health: 2, size: 1.04, pitch: 0.95, upright: true, chains: true, wet: 0.2, dried: 0.3, tricks: ['sagmann', 'sagmann', 'saghugg'], choices: { walk: 1.3, chase: 2.6, sight: 20, hearing: 8, reach: 1.1 } },
   kjempe: { health: 4, size: 1.75, head: 0.8, skull: [1.1, 0.8, 1], jaw: [1.2, 1.08, 1.2], pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
 };
 const PLAIN = [1, 1, 1];
@@ -95,6 +99,9 @@ export class Monster {
     if (this.figures[name]) return;
     const figure = new Figure(file, this.light, { own: true, wet: 1 });
     figure.uniforms.uRim.value = 1.6; // så det synes mot mørket
+    figure.uniforms.uWet.value = KINDS[name]?.wet ?? 1;
+    figure.uniforms.uDried.value *= KINDS[name]?.dried ?? 1;
+    if (Chains.in(figure)) figure.chains = new Chains(figure);
     figure.spot = this.root.position;
     if (this.moves && !own && !KINDS[name]?.upright) {
       const [common, saw] = this.moves;
@@ -548,6 +555,7 @@ export class Monster {
 
   // Saga går sakte rundt til monsteret har sett deg. Da får den full fart.
   saw(delta, angry = false) {
+    if (this.figure.chains) { this.rev(delta, angry); return; }
     const { Sag } = this.figure.bones;
     if (!Sag || !this.armed) return;
     const fast = angry || this.hunter.state === 'jager';
@@ -558,6 +566,20 @@ export class Monster {
     if (this.whine > 0 || !this.root.visible || this.sunk > 0) return;
     this.whine = fast ? 1.5 : 4 + Math.random() * 5;
     this.voice.once('sag', fast ? 0.7 : 0.25, undefined, fast ? 1 : 0.6);
+  }
+
+  // Motorsagene. De går på tomgang med noen korte rykk i gassen, dure når det spurter, og hyler når det hogger. Mister det balansen, er de nær ved å stoppe.
+  rev(delta, angry) {
+    const { hunter, attack, time } = this;
+    this.blip = (this.blip ?? 2) - delta;
+    if (this.blip < -0.35) this.blip = 1.2 + 2.6 * Math.random();
+    let gas = this.blip < 0 ? 0.55 : 0;
+    if (hunter.state === 'jager' && hunter.speed > 0.4) gas = 0.6 + 0.15 * Math.sin(time * 5);
+    if (attack) gas = attack.done || attack.time > attack.wind - 0.5 ? 1 : 0.55 + 0.45 * Math.max(0, Math.sin(attack.time * 11)); // tre rykk i gassen som varsel
+    if (hunter.stun > 0 || this.opened > 0) gas = 0;
+    if (angry) gas = 1;
+    this.figure.chains.update(delta, gas);
+    if (this.root.visible && this.sunk < 1 && !angry) this.voice.engine(this.figure.chains.gas);
   }
 
   // Én lyd hver gang en hånd treffer gulvet eller vannet: to ganger per runde i bevegelsen.

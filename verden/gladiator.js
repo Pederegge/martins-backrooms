@@ -10,6 +10,7 @@ import { enter, openList } from './toppliste.js';
 import { Team } from './lagkamerater.js';
 import { Meal } from '../monstre/sluk.js';
 import { Colossus } from '../monstre/kjempekamp.js';
+import { Deep } from '../monstre/blekkampen.js';
 import { KINDS } from '../monstre/monster.js';
 
 const LIVES = 3;         // så mange liv begynner du med
@@ -34,18 +35,20 @@ const SAVED = 'martins-backrooms.gladiator';
 
 // Hva hvert slag teller i en bølge, og hvilken bølge det kan komme fra.
 const FOES = {
-  mutant: { cost: 2, from: 4 },
+  sagmann: { cost: 2, from: 6 }, mutant: { cost: 2, from: 4 },
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
   spytter: { cost: 1.5, from: 3 }, kriger: { cost: 2, from: 4 }, hornet: { cost: 2.5, from: 4 }, skjold: { cost: 2.5, from: 6 }, kjempe: { cost: 3.5, from: 7 },
 };
+const ALONE = { mutant: 5, sagmann: 8 }; // bare én av hver om gangen fram til denne bølgen
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
-const LATER = ['mutant', 'sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
+const LATER = ['sagmann', 'mutant', 'sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
 // Bossene på bølge 5, 10, 15 og så videre, og figuren hver av dem trenger. Etterpå er det tilfeldig hvem av de vanskeligste som kommer.
-// blows er hvor mange slag de tåler. titan er for stor til å være et vanlig monster, og har sin egen fil, monstre/kjempekamp.js.
+// blows er hvor mange slag de tåler. titan og kraken er for store til å være vanlige monstre, og har egne filer, se HUGE.
 const CHIEFS = [
-  { kind: 'golemboss', blows: 11 }, { kind: 'titan', blows: 32 }, { kind: 'edderkoppboss', blows: 18 }, { kind: 'bukkboss', blows: 21 }, { kind: 'bamseboss', blows: 22 }, { kind: 'ormboss', blows: 26 }, { kind: 'romboss', blows: 29 }, { kind: 'kjempeboss', blows: 36 }, { kind: 'titan', blows: 60 },
+  { kind: 'golemboss', blows: 11 }, { kind: 'titan', blows: 32 }, { kind: 'kraken', blows: 40 }, { kind: 'edderkoppboss', blows: 18 }, { kind: 'bukkboss', blows: 21 }, { kind: 'bamseboss', blows: 22 }, { kind: 'ormboss', blows: 26 }, { kind: 'romboss', blows: 29 }, { kind: 'kjempeboss', blows: 36 }, { kind: 'titan', blows: 60 }, { kind: 'kraken', blows: 66 },
 ];
+export const HUGE = { titan: Colossus, kraken: Deep };
 const BODIES = ['golem', 'edderkopp', 'bukk', 'bamse', 'orm', 'romvesen'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
 const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'sverddel'];
@@ -68,8 +71,8 @@ export function paceOf(wave) {
 // Hvem som er sjefen på denne bølgen. bodies er kroppene som er hentet. Mangler den, kommer den gamle med blasteren.
 export function chiefOf(wave, bodies, random = Math.random) {
   const nth = wave / BOSS - 1;
-  const chief = CHIEFS[nth] ?? CHIEFS[4 + Math.floor(random() * (CHIEFS.length - 4))];
-  if (chief.kind === 'titan' && !bodies.has('titan')) return chiefOf(wave + BOSS, bodies, random);
+  const chief = CHIEFS[nth] ?? CHIEFS[5 + Math.floor(random() * (CHIEFS.length - 5))];
+  if (chief.kind in HUGE && !bodies.has(chief.kind)) return chiefOf(wave + BOSS, bodies, random);
   return bodies.has(KINDS[chief.kind]?.figure ?? chief.kind) ? chief : { kind: 'miniboss', blows: TOUGH[0] + TOUGH[1] * (nth + 1) };
 }
 
@@ -79,15 +82,19 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
   const boss = wave % BOSS === 0 && (chief !== 'miniboss' || ready.has('sag')); // miniboss er bygget av den med saga
   let left = (3 + 1.8 * (wave - 1)) * MORE;
   const kinds = [];
-  if (boss) left = (2.5 * (wave / BOSS) * MORE - 0.5) * (chief === 'titan' ? 0.6 : 1); // rundt føttene til kjempen må det være plass
+  if (boss) left = (2.5 * (wave / BOSS) * MORE - 0.5) * (chief in HUGE ? 0.6 : 1); // rundt de største må det være plass
   else {
-    // Et nytt slag er alltid med den første gangen det kan komme.
-    const fresh = Object.keys(FOES).find((k) => FOES[k].from === wave && ready.has(k));
-    if (fresh) { kinds.push(fresh); left -= FOES[fresh].cost; }
+    // Et nytt slag er alltid med den første gangen det kan komme. De første bølgene får bare ett av dem, så de ikke blir hardere.
+    for (const k of Object.keys(FOES)) {
+      if (FOES[k].from !== wave || !ready.has(k) || FOES[k].cost > left) continue;
+      kinds.push(k);
+      left -= FOES[k].cost;
+      if (wave < 6) break;
+    }
   }
   while (left >= 1) {
     const spits = kinds.filter((k) => k === 'spytter').length;
-    const free = [...ready].filter((k) => FOES[k].from <= wave && FOES[k].cost <= left && !(k === 'spytter' && spits > 1) && !(k === 'mutant' && wave < 5 && kinds.includes(k))); // bare én mutert ape i de første bølgene
+    const free = [...ready].filter((k) => FOES[k].from <= wave && FOES[k].cost <= left && !(k === 'spytter' && spits > 1) && !(wave < ALONE[k] && kinds.includes(k)));
     // Trekker to og tar den tyngste, så de små blir sjeldnere etter hvert.
     const [a, b] = [0, 1].map(() => free[Math.floor(random() * free.length)]);
     const kind = wave > 5 && FOES[b].cost > FOES[a].cost ? b : a;
@@ -102,7 +109,7 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
     const from = other.length ? other : [...kinds.keys()];
     mixed.push(...kinds.splice(from[Math.floor(random() * from.length)], 1));
   }
-  if (boss && chief !== 'titan') mixed.push(chief);
+  if (boss && !(chief in HUGE)) mixed.push(chief);
   return mixed;
 }
 
@@ -191,6 +198,7 @@ export class Gladiator {
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
     this.ready = new Set(FIRSTS);
     this.bodies = new Set(); // og kroppene bossene trenger
+    this.giants = {};    // de som er for store til å være vanlige monstre
     this.waiting = [];   // slag som er hentet, men ikke satt inn ennå
     this.fetch();
     this.team = new Team(this);
@@ -205,10 +213,11 @@ export class Gladiator {
       if (this.gone) return;
       if (learn) this.waiting.push([kind, learn]);
     }
-    const titan = await Colossus.make(this.game).catch((error) => console.warn('titan', error));
-    if (!titan) return;
-    if (this.gone) titan.dispose();
-    else this.waiting.push(['titan', () => { this.titan = titan; }]);
+    for (const [name, Kind] of Object.entries(HUGE)) {
+      const one = await Kind.make(this.game).catch((error) => console.warn(name, error));
+      if (this.gone) { one?.dispose(); return; }
+      if (one) this.waiting.push([name, () => { this.giants[name] = one; }]);
+    }
   }
 
   // Alt er som første gang: sverdet står i vannet, og portalen hjem er åpen.
@@ -218,7 +227,7 @@ export class Gladiator {
     this.bane.settings.danger = 0;
     this.dropPrize();
     this.meal.reset();
-    this.titan?.clear();
+    this.huge?.clear();
     game.clearFoes();
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
@@ -229,7 +238,7 @@ export class Gladiator {
 
   leave() {
     this.gone = true;
-    this.titan?.dispose();
+    for (const o of Object.values(this.giants)) o.dispose();
     this.team.dispose();
     this.score();
     this.list();
@@ -238,7 +247,7 @@ export class Gladiator {
   }
 
   // Så mange som er igjen, med kjempen.
-  get foes() { return this.game.foes + (this.titan?.alive ? 1 : 0); }
+  get foes() { return this.game.foes + (this.huge?.alive ? 1 : 0); }
 
   // To korte linjer til klokka på håndleddet.
   get lines() {
@@ -258,7 +267,7 @@ export class Gladiator {
     this.wait -= delta;
     this.team.update(delta);
     this.meal.update(delta, state === 'slag');
-    this.titan?.update(delta);
+    this.huge?.update(delta);
     if (this.shut && state !== 'slag') this.shut = !openGate(game);
     // Nye slag settes inn når ingen angriper, ett for hvert bilde.
     if (state !== 'slag' && this.waiting.length) {
@@ -313,12 +322,14 @@ export class Gladiator {
     game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
     this.cheer(5);
     game.crowd.pace = paceOf(this.wave);
-    const huge = this.chief?.kind === 'titan';
+    this.huge?.clear();
+    this.huge = this.giants[this.chief?.kind] ?? null;
+    const { huge } = this;
     game.wave(kinds.length, kinds, huge ? 2 : CROWD[this.wave - 1] ?? CROWD.at(-1));
-    if (huge) this.titan.rouse(this.chief.blows, MIDDLE);
+    if (huge) huge.rouse(this.chief.blows, MIDDLE);
     this.before = this.foes;
     this.boss = this.chief?.blows ?? 0;
-    game.say(this.chief?.kind === 'miniboss' ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind]?.title ?? 'The titan'}!` : `Wave ${this.wave}`, boss ? 5 : 3);
+    game.say(this.chief?.kind === 'miniboss' ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind]?.title ?? HUGE[this.chief.kind].title}!` : `Wave ${this.wave}`, boss ? 5 : 3);
   }
 
   beaten() {

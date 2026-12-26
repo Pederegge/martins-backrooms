@@ -312,7 +312,7 @@ def colour(p, n, open_):
     c = f.mix(c, vec(0.060, 0.035, 0.035), smooth(1.22, 1.02, h))
     c = f.mix(c, BONE(p), smooth(0.004, 0.0015, bones_(p)) * np.where(p[:, 2] > 0.5, smooth(1.35, 1.15, h), 1))
     c = f.mix(c, vec(0.045, 0.038, 0.030), smooth(0.004, 0.0, claws(p)))
-    c = f.mix(c, vec(0.030, 0.011, 0.014), smooth(1.435, 1.455, p[:, 2]))   # halsen synes innerst i munnen
+    c = f.mix(c, vec(0.030, 0.011, 0.014), smooth(1.385, 1.415, p[:, 2]))   # halsen synes innerst i munnen
     return c * (open_ ** 1.05 * (0.80 + 0.20 * n[:, 2]))[:, None]
 
 
@@ -682,6 +682,18 @@ def bite():
     return {0: gape(4, 0, 0), 3: gape(38, -10, 6), 13: gape(40, -8, 8), 15: gape(2, 8, 4), 19: gape(36, -8, -8), 25: gape(38, -8, -8), 27: gape(2, 8, -4), 31: gape(40, -8, 3), 48: gape(42, -6, 0)}
 
 
+def hold():
+    """Holder deg opp foran ansiktet og ser på deg, først på skakke den ene veien, så med et rykk den andre. Hendene styres av spillet."""
+    look = lambda jaw, nod, tilt, roll=0: with_(REST, Hofte=(2, 0, 0), Bryst=(2, 0, 0), Hode=(nod, tilt, roll), Kjeve=(jaw, 0, 0), hånd_L=(0.30, -0.55, 1.25), hånd_R=(-0.46, -0.10, 0.70))
+    return {0: look(8, 14, 0), 8: look(3, 12, 6), 24: look(2, 2, 22), 32: look(3, 2, 24), 35: look(6, 0, -20), 44: look(5, 0, -22), 50: look(12, -4, 0), 56: look(16, -4, 0)}
+
+
+def swallow():
+    """Gapet går helt opp, og lukkes først når du er inni det (bilde 27)."""
+    gape = lambda jaw, nod: with_(REST, Hofte=(4, 0, 0), Bryst=(4, 0, 0), Hode=(nod, 0, 0), Kjeve=(jaw, 0, 0), hånd_L=(0.30, -0.50, 1.30), hånd_R=(-0.46, -0.10, 0.70))
+    return {0: gape(16, -4), 5: gape(40, -12), 22: gape(46, -14), 26: gape(2, 6), 48: gape(1, 4)}
+
+
 def wave():
     """Vinker som en venn. Hånden henger etter, og hodet ligger for langt over på siden."""
     out = {0: REST}
@@ -734,6 +746,8 @@ act('Klor', claw())
 act('Spis', eat())
 act('Vink', wave())
 act('Angrep', bite())
+act('Hold', hold())
+act('Svelg', swallow())
 bpy.context.scene.frame_end = 116
 s.note(HELP)
 s.save(OUT)

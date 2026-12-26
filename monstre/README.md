@@ -22,6 +22,8 @@
 - `skremsel.js`: jumpscarene.
 - `armband.js`: tek-armbåndet på høyre arm, der evnene settes inn som minnekort.
 - `evner.js`: evnene, hvor lenge de virker og hvor lenge de må hvile.
+- `kjempekamp.js`: titanen som fiende i arenaen. Merket i sanden viser hvor foten eller hånden kommer. Slå hånden når den ligger nede, og hodet når den er på kne.
+- `blekkampen.js`: blekkspruten i arenaen. Den bygger på `kjempekamp.js`, og kommer opp av vannet i midten. Tre avhogde armer, så synker hodet ned til deg.
 - `jaktspill.js`: setter alt sammen i spillet.
 - `kropp.js`: kroppen din, med armer som følger kontrollerne.
 - `strek.js`: tegneseriestilen på apen, med skygge i to trinn og mørk strek rundt. Gjelder figurer med `_STREK` på punktene.
