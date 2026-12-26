@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { air } from './ruinlys.js';
 import { Limp } from './slapp.js';
+import { Poise } from '../monstre/tyngde.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { Voice } from '../monstre/stemme.js';
 import { GroundShadow } from '../monstre/bakkeskygge.js';
@@ -73,6 +74,8 @@ export class Guard {
     this.root.add(this.sign);
     group.add(this.root);
     this.voice = new Voice(game.context, bane, game.sound.master, 0.9);
+    this.poise = real ? new Poise(this.figure, this.voice) : null;
+    if (real) { this.figure.uniforms.uSkin.value = 0.6; this.figure.uniforms.uWet.value = 0.3; } // huden skinner litt, og tåler nærbilde
     this.position = new THREE.Vector3(); // midt på kroppen, til kastene
     this.radius = 0.62;
     this.reset();
@@ -91,6 +94,7 @@ export class Guard {
     this.fall = 0;
     this.limp = null;
     this.root.visible = true;
+    this.poise?.reset();
     this.figure.play('Stå');
     this.place(0);
   }
@@ -206,9 +210,16 @@ export class Guard {
     this.sign.visible = this.up;
     this.position.set(this.x, this.y + 1.15, this.z);
     this.figure.update(delta, this.game.head);
+    if (this.up) this.poise?.update(delta, { x: this.x, y: this.y, z: this.z, heading: this.heading, look: this.watching(), eager: this.keen });
     this.shadow.lay(this.x, this.y, this.z, 0.8 * (this.state === 'nede' ? 1 - smooth(this.time, GUARD.gone - GUARD.sinks, GUARD.gone) : 1), this.figure);
     this.voice.update?.(root.position, this.game.head, { present: this.up && !this.game.light, chasing: this.state === 'jager' });
   }
+
+  // Er den etter deg?
+  get keen() { return ['brøl', 'jager', 'stikk', 'alarm'].includes(this.state); }
+
+  // Det den ser på: deg når den er etter deg, eller lyden den hørte.
+  watching() { return this.keen ? this.game.head : this.lure ? { x: this.lure.x, y: this.y + 1, z: this.lure.z } : null; }
 
   // Titanen tråkket på den.
   crush() { if (this.up) { this.hit({ x: 0, z: 1 }); this.root.visible = false; this.state = 'borte'; } }

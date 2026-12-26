@@ -22,6 +22,71 @@ const q = new THREE.Quaternion();
 const [v, w, way] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const [X, Y, Z] = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
 
+// Kjeven åpner seg når det kommer lyd ut av den.
+function speaks(voice, own) {
+  const { once } = voice;
+  voice.once = (name, volume, ...more) => {
+    const much = LOUD[name];
+    if (much) { own.mouth = Math.max(own.mouth, much * Math.min(1, 0.4 + volume)); own.said = name.startsWith('hyl') || name === 'uhyre' ? 0.9 : 0.45; }
+    return once.call(voice, name, volume, ...more);
+  };
+}
+
+// Det samme for vaktene, som går på to bein: de lener seg i farten og svingene, hodet følger deg, og kjeven og pusten lever.
+export class Poise {
+  constructor(figure, voice) {
+    this.figure = figure;
+    this.mouth = this.said = 0;
+    this.lean = new Spring(80, 11);
+    this.bank = new Spring(80, 10);
+    this.yaw = new Spring(80, 12);
+    this.nod = new Spring(80, 12);
+    this.jaw = new Spring(210, 17);
+    this.glance = { side: 0, wait: 1 };
+    this.air = Math.random() * 6;
+    speaks(voice, this);
+  }
+
+  reset() {
+    for (const s of [this.lean, this.bank, this.yaw, this.nod, this.jaw]) s.at = s.speed = 0;
+    this.last = null;
+    this.mouth = 0;
+  }
+
+  // look er stedet den ser på, om noe. eager er sant når den er på vei etter deg. Figuren retter ut knoklene selv før neste bevegelse.
+  update(delta, { x, y, z, heading, look = null, eager = false }) {
+    const { bones, now } = this.figure;
+    if (!now || delta <= 0 || !bones.Hode) return;
+    const was = this.last ?? { x, z, heading, speed: 0 };
+    const [dx, dz] = [x - was.x, z - was.z];
+    const ahead = Math.hypot(dx, dz) > 0.6 ? 0 : clamp((dx * Math.sin(heading) + dz * Math.cos(heading)) / delta, -6, 6);
+    const pace = lerp(was.speed, ahead, Math.min(1, delta * 10));
+    const spin = clamp(wrap(heading - was.heading) / delta, -5, 5);
+    this.last = { x, z, heading, speed: pace };
+    const lean = this.lean.step(delta, clamp(pace * 0.045 + ((pace - was.speed) / delta) * 0.012, -0.2, 0.28));
+    const bank = this.bank.step(delta, clamp(-spin * 0.05 * (0.4 + Math.min(1, Math.abs(pace))), -0.2, 0.2));
+    this.air += delta * (eager ? 4.6 : 1.7);
+    const breath = Math.sin(this.air) * (eager ? 0.035 : 0.018);
+    let [side, up] = [0, 0];
+    if (look) {
+      side = clamp(wrap(Math.atan2(look.x - x, look.z - z) - heading), -1, 1);
+      up = clamp(-Math.atan2(look.y - (y + 1.7), Math.max(0.5, Math.hypot(look.x - x, look.z - z))), -0.4, 0.5);
+    } else {
+      this.glance.wait -= delta;
+      if (this.glance.wait < 0) { this.glance.wait = 0.8 + Math.random() * 2.4; this.glance.side = Math.random() < 0.4 ? 0 : (Math.random() - 0.5) * 0.9; }
+      side = this.glance.side;
+    }
+    const [yaw, nod] = [this.yaw.step(delta, side), this.nod.step(delta, up)];
+    for (const [name, a, b, c] of [['Rygg', 0.5 * lean + breath * 0.5, 0, 0.5 * bank], ['Bryst', 0.5 * lean - breath, 0.25 * yaw, 0.5 * bank], ['Hode', nod - 0.7 * lean + breath * 0.5, 0.72 * yaw, -0.7 * bank]]) {
+      bones[name]?.quaternion.multiply(q.setFromAxisAngle(Y, b)).multiply(q.setFromAxisAngle(X, a)).multiply(q.setFromAxisAngle(Z, c));
+    }
+    this.said -= delta;
+    if (this.said < 0) this.mouth *= Math.exp(-7 * delta);
+    const open = this.jaw.step(delta, clamp(this.mouth * 0.34 + (eager ? 0.06 + 0.05 * Math.sin(this.air) : 0), 0, 0.42));
+    bones.Kjeve?.quaternion.multiply(q.setFromAxisAngle(X, open));
+  }
+}
+
 export class Weight {
   constructor(monster) {
     this.m = monster;
@@ -35,14 +100,7 @@ export class Weight {
     this.mouth = this.said = 0;
     this.feet = { L: { hold: 0, off: new THREE.Vector3() }, R: { hold: 0, off: new THREE.Vector3() } };
     this.glance = { side: 0, wait: 1 };
-    // Kjeven åpner seg når det kommer lyd ut av den.
-    const { voice } = monster;
-    const { once } = voice;
-    voice.once = (name, volume, ...more) => {
-      const much = LOUD[name];
-      if (much) { this.mouth = Math.max(this.mouth, much * Math.min(1, 0.4 + volume)); this.said = name.startsWith('hyl') || name === 'uhyre' ? 0.9 : 0.45; }
-      return once.call(voice, name, volume, ...more);
-    };
+    speaks(monster.voice, this);
   }
 
   // Nytt slag, nytt sted eller rett opp igjen: ingenting skal svinge videre fra før.
