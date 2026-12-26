@@ -21,7 +21,8 @@ const EYE = 0.75;
 
 // --- Kartet du kom fra, som skal være slik du forlot det ---
 
-const nameOf = (item) => `${item.kind} ${item.home.x.toFixed(1)} ${item.home.z.toFixed(1)}`;
+// from er stedet på kartet. Tingen kan ligge i en ny kiste hver gang, så home holder ikke.
+const nameOf = (item) => `${item.kind} ${item.from.x.toFixed(1)} ${item.from.z.toFixed(1)}`;
 
 export function pause(quest) {
   const { bane, items, left, tempo } = quest;

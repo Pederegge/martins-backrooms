@@ -68,6 +68,16 @@ export class Nightfall {
   // Rett til et steg: 0 er dag, og 6 er begynnelsen på morgenen.
   jump(step) { where = { step, time: 0 }; this.haste = 0; this.hurried = false; this.light(); }
 
+  // Det blir natt på noen sekunder, og ingenting kan stoppe det. Er det på vei mot morgen, snur det.
+  fall() {
+    this.locked = this.told = true;
+    if (where.step === NIGHT) return;
+    if (where.step === 0) where = { step: 1, time: 0 };
+    else if (where.step > NIGHT) { const back = DAY.length - where.step; where = { step: back, time: DAY[back][0] * (1 - where.time / DAY[where.step][0]) }; }
+    this.haste = NIGHT;
+    this.hurried = true;
+  }
+
   posts() {
     const pile = new Pile();
     SHAPES.lykt(pile);
@@ -144,7 +154,7 @@ export class Nightfall {
   get near() { const { head } = this.game; return Math.hypot(head.x - GONG.x, head.z - GONG.z) < 2.1; }
 
   strike(hard = 0.7) {
-    if (this.ring > 1.2 || (this.pace && where.step)) return;
+    if (this.locked || this.ring > 1.2 || (this.pace && where.step)) return;
     const { game } = this;
     const at = [GONG.x, this.gong.position.y + GONG.high, GONG.z];
     this.ring = 2.4;

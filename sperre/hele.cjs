@@ -11,11 +11,14 @@ const from = process.env.START;
   const loops = async (most, f) => { for (let i = 0; i < most; i++) { if (await f(i)) return true; } return false; };
   const play = {
     intro: async () => {
+      // Velg jungelen, klatre opp på stubben der, og la UFO-en ta deg til lobbyen.
       await s.run(20, { until: 'game.quest.finale' }); await s.run(4);
-      for (let i = 0; i < 4; i++) { await ev(() => T.keys('Space')); await s.run(0.45); await ev(() => T.keys()); await s.run(1.3); }
-      await s.run(4); await shot('valg'); await ev(() => T.keys('Digit2')); await s.run(0.3); await ev(() => T.keys());
-      await ev(() => { T.each = () => { T.keys('KeyW'); }; });
-      await s.run(260, { until: "!game.quest.finale && !game.trip && T.t > 20" }); await ev(() => { T.each = null; T.keys(); });
+      await shot('valg'); await ev(() => T.keys('Digit2')); await s.run(0.3); await ev(() => T.keys());
+      await loops(20, async () => { await s.run(2); return ev(() => T.game.bane.key === 'jungel' && !T.game.trip); }); await shot('jungelen');
+      await ev(async () => { const { STUMP } = await import('/verden/villstubbe.js'); T.each = () => { const g = T.game, st = g.quest.chapter?.stump; if (!st || st.on) { T.keys(); return; } const d = Math.hypot(STUMP.x - g.head.x, STUMP.z - g.head.z), low = g.head.y < st.top + .5; T.face(STUMP.x, STUMP.z, d < 1.5 && low ? g.head.y + .5 : null); T.keys(...(d > .3 || low ? ['KeyW'] : []), ...(d < 1.6 ? ['KeyV'] : [])); }; });
+      await s.run(60, { until: 'game.quest.chapter?.stump?.on' }); await s.run(9); await shot('straalen');
+      await loops(20, async () => { await s.run(2); return ev(() => Boolean(T.game.quest.finale)); }); await s.run(3); await shot('utenfra');
+      await s.run(200, { until: "game.bane.key === 'martins-kart' && !game.quest.finale && !game.trip" }); await ev(() => { T.each = null; T.keys(); });
     },
     'martins-kart': () => loops(70, async () => {
       const r = await ev(async () => { const g = T.game, q = g.quest; if (g.bane.key !== 'martins-kart') return 'ut'; let goal, what; const bits = q.items.filter((i) => i.kind === 'bit' && !i.taken); const len = (p) => T.path(p.x, p.z)?.length ?? 999;
