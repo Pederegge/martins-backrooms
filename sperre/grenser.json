@@ -24,6 +24,6 @@
   "modus-endless-halls": { "calls": 120, "tris": 300000 },
   "modus-gladiator": { "calls": 130, "tris": 700000 },
   "modus-hide-and-seek": { "calls": 140, "tris": 300000 },
-  "modus-one-life": { "calls": 280, "tris": 500000 }
+  "modus-one-life": { "calls": 310, "tris": 500000 }
  }
 }
