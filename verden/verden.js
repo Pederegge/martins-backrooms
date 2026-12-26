@@ -8,7 +8,8 @@ import { buildOutdoors } from './ute.js';
 import { DayAndNight } from './dogn.js';
 import { Sunshine } from './sol.js';
 import { furnish } from './stue.js';
-import { Arena, crowd } from './arena.js';
+import { Arena } from './arena.js';
+import { loadCrowd } from './publikum.js';
 import { buildShip, holo } from './skip.js';
 import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
@@ -68,7 +69,7 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), flowers: look.flowers(), crowd: crowd(), holo: holo() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), flowers: look.flowers(), holo: holo() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
       const outdoors = i === GRASS;
@@ -550,6 +551,7 @@ export async function buildWorld(bane, renderer) {
   if (bane.floor.includes(GRASS)) { group.add(...buildOutdoors(parts, bane, set)); furnish(parts, bane); }
   if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane, await loadDeep()));
   if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
+  if (arena) set.crowd = await loadCrowd();
   if (arena) group.add(...arena.build(parts, set, flames));
   const surfaces = parts.meshes(set);
   if (arena) {
@@ -659,7 +661,7 @@ export async function buildWorld(bane, renderer) {
     // Klokka på himmelen begynner forfra.
     morning() { sun.reset(); },
     update(time, delta, head) {
-      if (!safe) arena?.update(delta);
+      if (!safe) arena?.update(delta, head);
       sun.update(safe ? 0 : delta); // lyset er pause for sola også
       shine?.update(sun.low);
       if (head) watchers.update(delta, head, 1 - dim, sun.night);

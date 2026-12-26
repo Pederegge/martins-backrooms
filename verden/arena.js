@@ -4,6 +4,7 @@ import { CELL, HEIGHT, SAND } from './bane.js';
 import { FIRE, STEADY } from './lys.js';
 import * as look from './flater.js';
 import { BAYS, TORCH, gallery, glows } from './galleri.js';
+import { Crowd } from './publikum.js';
 import { Illusion, clearing, crumbling } from './illusjon.js';
 
 const MIDDLE = 16.5 * CELL;
@@ -13,9 +14,11 @@ const [ROWS, DEEP, RISE] = [7, 1.15, 0.72];
 const BACK = ROWS * DEEP;        // så langt ut går benkene
 const TOP = HEIGHT + ROWS * RISE;
 const WALL = TOP + 5;            // høyden på muren bak dem
-const CROWD = 400;
+const PLACE = 0.98;              // bredden på en sitteplass
 const SEAT = 3;                  // benken konsollen står på
 
+// 0 er senator, 1 soldat, 2 hette og 3 patrisier.
+const kindOf = (r) => (r < 0.36 ? 0 : r < 0.66 ? 1 : r < 0.88 ? 2 : 3);
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 // Hjørnene i åttekanten, d meter utenfor kanten av sanden.
@@ -41,96 +44,6 @@ function along(d) {
   return out;
 }
 
-// Romvesenene på benkene. De har kledd seg ut som romere: senatorer i toga, soldater med hjelmbusk og noen i hette.
-export function crowd() {
-  return new THREE.ShaderMaterial({
-    uniforms: { ...look.shared, uCheer: { value: 0 }, uBreak: { value: 0 } }, side: THREE.DoubleSide,
-    vertexShader: /* glsl */`
-      uniform float uTime, uCheer;
-      ${look.BILLBOARD}
-      varying float vHop;
-      void main() {
-        vUv = uv; vSeed = place.w; vTint = tint;
-        vHop = abs(sin(uTime * (2.2 + 1.6 * place.w) + place.w * 40.0));
-        vec3 at = place.xyz + vec3(0.05 * sin(uTime * 0.7 + place.w * 60.0), size.y * 0.42 + uCheer * (0.12 + 0.25 * vHop), 0.0);
-        gl_Position = projectionMatrix * viewMatrix * vec4(facing(at, position.xy * size, true), 1.0);
-      }`,
-    fragmentShader: /* glsl */`
-      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist, vHop;
-      uniform float uCheer, uBreak;
-      ${look.FINISH}
-      void main() {
-        vec2 p = vUv * 2.0 - 1.0;
-        float s = fract(vSeed * 7.3);
-        float kind = s < 0.42 ? 0.0 : s < 0.8 ? 1.0 : 2.0; // senator, soldat, hette
-        float tilt = 0.14 * sin(uTime * 0.5 + vSeed * 50.0);
-        // Hodet: høy panne, innhulte kinn og spiss hake.
-        vec2 q = p - vec2(0.0, 0.32);
-        q = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * q;
-        vec2 h = q / vec2(0.25, 0.35);
-        h.x /= 0.62 + 0.38 * smoothstep(-0.9, 0.25, h.y);
-        float r = length(h);
-        float up = atan(h.y, h.x);
-        bool head = r < 1.0;
-        float crest = kind == 1.0 && h.y > 0.0 ? smoothstep(1.72, 1.6, r + 0.07 * sin(up * 34.0)) : 0.0;
-        float hood = kind == 2.0 ? smoothstep(1.42, 1.36, length(h * vec2(1.0, 0.92))) * step(-1.1, h.y) : 0.0;
-        float neck = step(abs(p.x), 0.085) * step(p.y, 0.1);
-        float wide = 0.13 + 0.62 * smoothstep(0.12, -0.42, p.y);
-        bool body = abs(p.x) < wide && p.y < 0.1;
-        // Noen løfter en tynn arm når de roper.
-        float arm = step(0.55, fract(vSeed * 31.0)) * uCheer * step(abs(p.x - 0.62 - 0.07 * sin(p.y * 4.0)), 0.05) * step(p.y, 0.35 + 0.5 * vHop) * step(-0.5, p.y);
-        if (!head && !body && neck + arm + crest + hood < 0.5) discard;
-        vec3 fire = vTint.rgb;
-        vec3 c;
-        if (head && !(kind == 1.0 && (h.y > 0.36 || abs(h.x) > 0.8))) {
-          // Bleik hud som strammer over skallen.
-          c = vec3(1.25, 1.3, 1.1) * (0.42 + 0.35 * h.y + 0.3 * (1.0 - r)) * (0.8 + 0.4 * h.x);
-          float cheek = smoothstep(0.35, 0.0, length((vec2(abs(h.x), h.y) - vec2(0.62, -0.3)) / vec2(1.0, 1.6)));
-          c *= 1.0 - 0.75 * cheek;
-          vec2 e = vec2(abs(h.x) - 0.40, h.y - 0.02 - 0.28 * abs(h.x));
-          float socket = smoothstep(1.0, 0.55, length(e / vec2(0.36, 0.25)));
-          c = mix(c, vec3(0.0), socket);
-          // Kjeven henger lenger ned enn den skal når de roper.
-          float open = 0.05 + 0.32 * uCheer * (0.35 + 0.65 * vHop) + 0.06 * step(0.8, fract(vSeed * 13.0));
-          vec2 m = vec2(h.x / 0.34, (h.y + 0.55) / open);
-          float mouth = smoothstep(1.0, 0.8, length(m));
-          float teeth = step(0.42, abs(m.y)) * step(0.3, fract(h.x * 9.0));
-          c = mix(c, vec3(0.02, 0.0, 0.0) + vec3(0.7, 0.66, 0.5) * teeth, mouth);
-          c *= fire;
-          if (kind == 0.0 && abs(h.y - 0.52 - 0.12 * h.x * h.x) < 0.09) c = vec3(1.6, 1.05, 0.25) * fire * (0.6 + 0.8 * step(0.5, fract(h.x * 5.0 + h.y * 2.0))); // laurbærkrans i gull
-          float blink = step(0.05, fract(uTime * (0.1 + 0.1 * s) + vSeed * 9.0));
-          float pupil = smoothstep(1.0, 0.2, length(e / vec2(0.12, 0.09))) * blink;
-          c += mix(vec3(1.0, 0.42, 0.08), vec3(0.55, 1.0, 0.35), step(0.7, fract(vSeed * 3.1))) * pupil * (0.6 + 0.7 * uCheer);
-        } else if (head) {
-          c = vec3(1.5, 0.95, 0.4) * fire * (0.35 + 0.65 * smoothstep(0.7, -0.2, abs(h.x + 0.3))) * (0.75 + 0.4 * step(0.05, abs(h.y - 0.44))); // hjelmen
-        } else if (crest > 0.5) {
-          c = vec3(1.7, 0.12, 0.06) * fire * (0.45 + 0.55 * abs(sin(up * 26.0)));
-        } else if (hood > 0.5) {
-          c = vec3(0.5, 0.06, 0.09) * fire * (0.3 + 0.9 * smoothstep(1.0, 1.4, r));
-        } else if (body) {
-          float fold = 0.6 + 0.4 * sin(p.x * 22.0 + p.y * 9.0 + 5.0 * p.x * p.y);
-          if (kind == 0.0) {
-            c = vec3(1.35, 1.25, 1.05) * fold * fire;
-            if (abs(p.x * 0.75 - p.y - 0.38) < 0.1) c = vec3(0.75, 0.05, 0.16) * (0.5 + 0.7 * fold) * fire;
-          } else if (kind == 1.0) {
-            c = vec3(1.1, 0.72, 0.32) * (0.45 + 0.55 * step(0.2, fract(p.y * 5.5))) * (1.0 - 0.7 * abs(p.x)) * fire;
-            if (abs(p.x) > 0.42) c = vec3(1.1, 0.07, 0.05) * fold * fire;
-          } else c = vec3(0.45, 0.05, 0.08) * fold * fire;
-          c *= 0.45 + 0.55 * smoothstep(0.1, -0.35, p.y) + 0.1;
-        } else c = vec3(1.0, 1.05, 0.9) * 0.55 * fire;
-        // Når illusjonen ryker, er de bare lys, og så er de borte.
-        if (uBreak > 0.0) {
-          float line = fract(p.y * 9.0 + vSeed * 7.0);
-          if (line < uBreak * 2.2 - vSeed * 0.6) discard;
-          c = mix(c, vec3(0.1, 0.9, 0.7) * dot(c, vec3(1.6)), min(1.0, uBreak * 4.0));
-        }
-        c = mix(c, uFogColour * vTint.rgb, 0.6 * fogAmount(vDist));
-        gl_FragColor = vec4(finish(c), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
-
 export class Arena {
   constructor(bane, light) {
     // Et ildfat på hver søyle. De lyser opp både sanden og benkene.
@@ -151,6 +64,19 @@ export class Arena {
       out[9] += (7 * facing * Math.max(0, 1 - far / 22) ** 2) / (far * far * 0.6 + 3);
     }
     return out;
+  }
+
+  // Veien mot ilden for den som sitter her, og hvor sterkt den lyser.
+  firelight(x, y, z) {
+    const way = new THREE.Vector3(0, 0.02, 0);
+    for (const b of this.bowls) {
+      const d = new THREE.Vector3(b.x - x, b.y + 0.6 - y, b.z - z);
+      const far = d.length();
+      way.addScaledVector(d, Math.max(0, 1 - far / 22) ** 2 / (far * far * 0.6 + 3) / far);
+    }
+    way.normalize();
+    way.y += 0.25; // og litt fra faklene høyere oppe
+    return [...way.normalize().toArray(), 0.22 + this.glow(x, y, z, 0, 0.3, 0)[9]];
   }
 
   build(parts, set, flames) {
@@ -213,7 +139,7 @@ export class Arena {
         const next = [lit(k), lit(k + 1)];
         bays.push({ x, y: TOP, z, inward, half, seed, torches: way > 0 ? next : next.reverse() });
         const warm = next.some(Boolean) ? 1 : 0.55;
-        if (seed > 0.4) guests.push({ place: [x + inward[0] * 0.24, TOP + 0.4, z + inward[1] * 0.24, roll(seed * 90)], size: [1.35, 1.75], tint: [0.05 + 0.14 * warm, 0.05 + 0.07 * warm, 0.055 + 0.035 * warm, 0] });
+        if (seed > 0.4) guests.push({ place: [x + inward[0] * 0.2, TOP + 0.4, z + inward[1] * 0.2, roll(seed * 90)], turn: Math.atan2(...inward), stand: 1, size: 1.05, kind: kindOf(roll(seed * 31)), fire: [inward[0] * 0.5, 0.75, inward[1] * 0.5, warm * 0.75] });
         if (!lit(k + 1)) continue;
         const [fx, fz] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * ((k + 1) / BAYS));
         fires.push({ place: [fx + inward[0] * TORCH.out, TOP + TORCH.up + 0.22, fz + inward[1] * TORCH.out, roll(fx)], size: [0.55, 0.85] });
@@ -252,28 +178,37 @@ export class Arena {
     this.rock.position.set(MIDDLE, -0.2, MIDDLE);
     meshes.push(this.rock);
 
-    // Tilskuerne.
+    // Tilskuerne sitter på kanten av benkene med føttene på den under. Nederst sitter noen oppå brystningen, og andre står bak den.
     const people = [];
-    for (let i = 0; i < CROWD; i++) {
-      const k = Math.floor(roll(i + 0.1) * ROWS);
-      const d = (k + 0.5) * DEEP;
-      const side = ring(d);
-      const s = Math.floor(roll(i + 0.7) * 8);
-      const t = 0.04 + 0.92 * roll(i + 0.35);
-      const [p, q] = [side[s], side[(s + 1) % 8]];
-      const [x, z] = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-      const l = this.glow(x, HEIGHT + k * RISE + 0.5, z, 0, 0.3, 0);
-      if (Math.abs(x - MIDDLE) < 2.6 && z < MIDDLE && k <= SEAT + 1) continue; // her står konsollen
-      const size = 1.15 + 0.5 * roll(i + 0.9);
-      people.push({ place: [x, HEIGHT + k * RISE, z, roll(i + 0.23)], size: [size, size * 1.3], tint: [0.05 + 0.17 * l[9], 0.05 + 0.105 * l[9], 0.055 + 0.065 * l[9], 0] });
+    for (let k = 0; k < ROWS; k++) {
+      for (let side = 0; side < 8; side++) {
+        const corners = ring(k * DEEP + 0.2);
+        const [p, q] = [corners[side], corners[(side + 1) % 8]];
+        const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        const seats = Math.floor((length - 0.9) / PLACE);
+        const m = [2 * MIDDLE - p[0] - q[0], 2 * MIDDLE - p[1] - q[1]].map((c) => c / 2);
+        const inward = m.map((c) => c / Math.hypot(...m));
+        for (let i = 0; i < seats; i++) {
+          const n = k * 400 + side * 50 + i;
+          // De sitter i klynger, med tomme plasser imellom.
+          if (roll(n + 0.1) > 0.36 + 0.42 * roll(Math.floor(i / 4) + side * 7 + k * 61 + 0.6)) continue;
+          const t = (0.45 + (i + 0.5) * ((length - 0.9) / seats) + 0.16 * (roll(n + 0.4) - 0.5)) / length;
+          const back = k ? 0 : roll(n + 0.8) < 0.45 ? -0.06 : 0.5;
+          const [x, z] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * t - inward[c] * back);
+          if (Math.abs(x - MIDDLE) < 2.9 && z < MIDDLE && k <= SEAT + 2) continue; // her står konsollen
+          const y = HEIGHT + k * RISE + (k ? 0 : back > 0 ? 0 : 0.55);
+          const s = roll(n + 0.23);
+          people.push({ place: [x, y, z, s], turn: Math.atan2(inward[0], inward[1]) + 0.5 * (roll(n + 0.5) - 0.5), stand: back > 0 ? 1 : 0, size: 1.12 + 0.24 * roll(n + 0.9), kind: kindOf(roll(n + 0.65)), fire: this.firelight(x, y + 0.8, z) });
+        }
+      }
     }
-    this.people = look.billboards([...people, ...guests], set.crowd);
+    this.people = new Crowd(set.crowd, [...people, ...guests]);
     const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
     sky.frustumCulled = false;
     sky.renderOrder = 10;
-    meshes.push(this.people, sky);
+    meshes.push(this.people.group, sky);
     const spot = new THREE.Vector3(MIDDLE, HEIGHT + SEAT * RISE, MIDDLE - FLAT - (SEAT + 0.5) * DEEP);
-    this.illusion = new Illusion(spot, MIDDLE, along(0.3).map(({ x, z }) => [x, z]), [this.people, sky, ...meshes.filter((m) => m.geometry === cloths)]);
+    this.illusion = new Illusion(spot, MIDDLE, along(0.3).map(({ x, z }) => [x, z]), [this.people.group, sky, ...meshes.filter((m) => m.geometry === cloths)]);
     const arcade = gallery(bays, set[stone].uniforms.uMap.value, this.illusion.uBreak);
     this.illusion.fallers.push(arcade);
     meshes.push(arcade);
@@ -301,12 +236,11 @@ export class Arena {
   // Tilskuerne reiser seg og jubler en stund.
   cheer(seconds = 4) { this.loud = seconds; }
 
-  update(delta) {
+  update(delta, eye) {
     this.illusion.update(delta);
     this.torches.visible = this.glows.visible = this.illusion.uBreak.value < 0.12; // de slukner først
     this.loud = Math.max(0, (this.loud ?? 0) - delta);
-    const u = this.people.material.uniforms.uCheer;
-    u.value += ((this.loud > 0 ? 1 : 0) - u.value) * Math.min(1, delta * 2.5);
+    this.people.update(delta, this.loud > 0, eye);
   }
 }
 
