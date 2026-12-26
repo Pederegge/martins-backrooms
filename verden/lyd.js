@@ -34,7 +34,7 @@ export function load(context, name) {
   return buffers.get(name);
 }
 
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['publikum-sorl', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor', 'energi'].includes(name);
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['publikum-sorl', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor', 'energi', 'regn'].includes(name);
 
 export function play(context, buffer, name, output) {
   const source = context.createBufferSource();
@@ -120,7 +120,7 @@ export class Soundscape {
     }
     for (const f of bane.fittings?.fans ?? []) this.add('vifte', [f.x + 0.3 * Math.sin(f.turn), 2.05, f.z + 0.3 * Math.cos(f.turn)]);
     if (bane.fittings) load(context, 'banking').catch(() => {});
-    for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'gjennom', 'alarm', 'feltav', 'nokkel', 'kroppsfall', 'kroppsfall-2', 'kroppsfall-3', 'knapp', 'ping', 'metall', 'port', 'kast', 'knirk', ...(bane.sea ? ['gisp', 'bobler', 'hjerte', 'fallvind', 'plaskstor'] : [])] : ['stot']) load(context, name).catch(() => {});
+    for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'gjennom', 'alarm', 'feltav', 'nokkel', 'kroppsfall', 'kroppsfall-2', 'kroppsfall-3', 'knapp', 'ping', 'metall', 'port', 'kast', 'knirk', 'klapp', 'klapp-2', ...(bane.sea ? ['gisp', 'bobler', 'hjerte', 'fallvind', 'plaskstor'] : [])] : ['stot']) load(context, name).catch(() => {});
     this.addWater();
     this.score = new Score(context, bane.key ? this.music : this.master, bane, music);
     this.atmos = new Atmosphere(this);
