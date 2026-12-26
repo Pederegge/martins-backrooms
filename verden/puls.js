@@ -1,4 +1,4 @@
-// Hjertepulsen i Chimps. Hvert slag spilles i det øyeblikket det trengs, så musikken kan følge faren.
+// Hjertepulsen i APEduction. Hvert slag spilles i det øyeblikket det trengs, så musikken kan følge faren.
 // danger går fra 0 (hvile) til 1 (jakt). Pulsen stiger fort og roer seg sakte, som et ordentlig hjerte.
 // Hvert slag og hver basstone finnes i flere ulike opptak: [navn, antall].
 const TAKES = { lub: 8, dub: 6, bom: 2, tom: 4, 'bass-a': 4, 'bass-c': 3, 'bass-g': 2, 'bass-f': 3, 'bass-bb': 2, 'bass-e': 2, 'bass-d': 2, 'bass-fis': 2, 'pauke-a': 3, 'pauke-e': 3, tikk: 3, takk: 3, rist: 4, metall: 4, 'bongo-h': 4, 'bongo-l': 4, 'bongo-d': 4, conga: 4, tumba: 4, kjempe: 4 };

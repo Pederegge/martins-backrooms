@@ -26,3 +26,5 @@ python bake.py ../room 200
 ```
 
 Vegger og lamper står øverst i `tools/bake.py`. Kjør skriptene på nytt etter en endring.
+
+`teknikkprove/` er en egen side som finner ut hvor mye brillene rekker å tegne i nettleseren. Den hører ikke til spillet, og kan slettes når teknikken til butikkene er valgt.
