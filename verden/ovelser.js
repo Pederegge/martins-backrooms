@@ -6,10 +6,16 @@ import { Buttons } from './knapper.js';
 import { ghost, handShape } from './viserhender.js';
 
 const PATIENCE = [26, 14, 30, 40]; // sekunder før du får gå videre uten bananen
-const [LEARN, PLAY] = [0, 1];
-const ROAM = 12;               // sekunder du har jungelen for deg selv når du hopper over øvelsene
-const AFTER = 20;              // og så lenge får du leke når du har lært alt
-const ANSWER = 25;             // svarer du ikke, begynner spillet uten øvelser
+const AFTER = 2.5;             // sekunder etter den siste bananen før det blir mørkt, og du er i den store jungelen
+const ANSWER = 25;             // svarer du ikke, begynner øvelsene
+// Det første du velger. go er dit du skal: øvelsene her, den store jungelen eller rett til lobbyen.
+const CHOICES = [
+  { go: 'learn', words: ['LEARN', 'TO MOVE'], ink: '#ffd257', colour: '#ffc83a' },
+  { go: 'jungle', words: ['PLAY IN', 'THE JUNGLE'], ink: '#7dffb0', colour: '#35e07a' },
+  { go: 'lobby', words: ['SKIP TO', 'THE LOBBY'], ink: '#8fd0ff', colour: '#3aa0ff' },
+];
+const WIDE = 960;
+const across = (i) => (i - (CHOICES.length - 1) / 2) * 0.31; // meter fra midten av skiltet
 const AGAIN = 9;               // så ofte kommer beskjeden på nytt
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -60,38 +66,36 @@ export class Lessons {
     this.ask();
   }
 
-  // Først får du velge: lære å bevege deg, eller spille med en gang.
+  // Først får du velge: lære å bevege deg, leke i jungelen, eller hoppe rett til lobbyen.
   ask() {
-    const { pen, map } = canvasTexture(768, 420);
+    const { pen, map } = canvasTexture(WIDE, 440);
     pen.fillStyle = '#17120c';
-    pen.fillRect(0, 0, 768, 420);
+    pen.fillRect(0, 0, WIDE, 440);
     pen.strokeStyle = '#8a7347';
     pen.lineWidth = 8;
-    pen.strokeRect(14, 14, 740, 392);
+    pen.strokeRect(14, 14, WIDE - 28, 412);
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
     pen.fillStyle = '#f1e6cc';
-    pen.font = '800 58px system-ui, sans-serif';
-    pen.fillText('Do you know how to move?', 384, 84, 700);
-    pen.font = '800 50px system-ui, sans-serif';
-    pen.fillStyle = '#ffd257';
-    pen.fillText('TEACH ME', 200, 330);
-    pen.fillStyle = '#7dffb0';
-    pen.fillText('JUST PLAY', 568, 330);
-    if (!this.game.inVR) {
-      pen.font = '600 32px system-ui, sans-serif';
-      pen.fillStyle = '#b9a888';
-      pen.fillText('press 1', 200, 374);
-      pen.fillText('press 2', 568, 374);
-    }
+    pen.font = '800 62px system-ui, sans-serif';
+    pen.fillText('What do you want to do?', WIDE / 2, 78, WIDE - 80);
     const board = new THREE.Group();
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.46), new THREE.MeshBasicMaterial({ map }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.44), new THREE.MeshBasicMaterial({ map }));
     board.add(sign);
     const { game } = this;
-    this.choice = new Buttons(game, ['#ffc83a', '#35e07a'].map((colour, i) => {
+    this.choice = new Buttons(game, CHOICES.map(({ words, ink, colour }, i) => {
+      const x = WIDE / 2 + across(i) * 1000;
+      pen.fillStyle = ink;
+      pen.font = '800 44px system-ui, sans-serif';
+      words.forEach((word, k) => pen.fillText(word, x, 296 + 48 * k, 280));
+      if (!game.inVR) {
+        pen.font = '600 28px system-ui, sans-serif';
+        pen.fillStyle = '#b9a888';
+        pen.fillText(`press ${i + 1}`, x, 396);
+      }
       const material = solid(colour, { light: [0.7, 0.6, 0.4], shine: 1, glow: 0.35 });
       const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.056, 0.05, 24), material);
-      const place = new THREE.Vector3(i ? 0.2 : -0.2, 0, 0.035);
+      const place = new THREE.Vector3(across(i), 0.035, 0.035);
       mesh.rotation.x = Math.PI / 2;
       mesh.position.copy(place);
       board.add(mesh);
@@ -119,12 +123,12 @@ export class Lessons {
     }
     let answer = this.choice.read();
     this.choice.spring(delta);
-    if (answer < 0 && (this.waited > ANSWER || Math.hypot(game.head.x - board.position.x, game.head.z - board.position.z) > 2.6)) answer = PLAY;
+    if (answer < 0 && (this.waited > ANSWER || Math.hypot(game.head.x - board.position.x, game.head.z - board.position.z) > 2.6)) answer = 0;
     if (answer < 0) return;
     game.sound.once('knapp');
-    this.answer = answer;
     this.close();
-    if (answer === LEARN) this.group.visible = true;
+    this.answer = CHOICES[answer].go;
+    if (this.answer === 'learn') this.group.visible = true;
   }
 
   close() {
@@ -135,7 +139,7 @@ export class Lessons {
     this.choice = null;
   }
 
-  get done() { return this.now >= LESSONS.length && (this.answer === PLAY || this.free > AFTER); }
+  get done() { return this.now >= LESSONS.length && this.free > AFTER; }
 
   spot(l = LESSONS[this.now]) { return new THREE.Vector3(l.x, this.bane.earthAt(l.x, l.z) + l.up, l.z); }
 
@@ -144,12 +148,7 @@ export class Lessons {
     this.clock += delta;
     if (this.done) { this.group.visible = false; this.close(); return; }
     if (this.choice) { this.choose(delta); return; }
-    if (this.answer !== PLAY && this.now >= LESSONS.length) { this.free = (this.free ?? 0) + delta; this.group.visible = false; return; }
-    if (this.answer === PLAY) {
-      this.time += delta;
-      if (this.time > ROAM) this.now = Infinity;
-      return;
-    }
+    if (this.now >= LESSONS.length) { this.free = (this.free ?? 0) + delta; this.group.visible = false; return; }
     const l = LESSONS[this.now];
     this.time += delta;
     this.told += delta;

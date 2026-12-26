@@ -54,6 +54,12 @@ function nameTag(name) {
   return tag;
 }
 
+// Den svarte streken rundt en ape, av eller på.
+export function outlined(mate, on) {
+  if (!mate.lines) { mate.lines = []; mate.chimp.root.traverse((o) => { if (o.isMesh && / ?strek$/.test(o.name)) mate.lines.push(o); }); }
+  for (const o of mate.lines) o.visible = on;
+}
+
 export class Bot extends Mate {
   constructor(squad, file, who, at) {
     super(file, squad.light, squad.group, squad.place, { ...at, who: null, size: who.size, sound: squad.game.sound });
@@ -138,10 +144,7 @@ export class Bot extends Mate {
   }
 
   // Om omrisset skal tegnes. Uten det koster den et kall mindre.
-  inked(on) {
-    if (!this.lines) { this.lines = []; this.chimp.root.traverse((o) => { if (o.isMesh && / ?strek$/.test(o.name)) this.lines.push(o); }); }
-    for (const o of this.lines) o.visible = on;
-  }
+  inked(on) { outlined(this, on); }
 
   rise(delta) {
     if (this.risen >= 1) return;
