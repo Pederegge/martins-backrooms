@@ -28,6 +28,14 @@ export class FarCalls {
     return next ? { name: SOUND[next.kind], at: next.mesh.position } : null;
   }
 
+  // Den første gangen i lobbyen roper de rett utenfor døra, én etter én.
+  beckon(at) {
+    const name = ALL[this.turn = ((this.turn ?? -1) + 1) % ALL.length];
+    this.game.sound.from(name, at, { level: 1.1, rate: 0.94 + 0.12 * Math.random(), reach: 7 });
+    this.wait = Math.max(this.wait, FIRST);
+    this.last = name;
+  }
+
   update(delta) {
     const { game } = this;
     if (game.under || game.hunted || (game.hunters ?? []).some((h) => h.state === 'jager')) { this.wait = Math.max(this.wait, 8); return; }

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { chosenApe } from '../monstre/valgt.js';
 import { loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
+import { isNew } from './lagret.js';
 import { HATS, chosenHat, fitHat, fluff, hang, open } from './hatter.js';
 import { Cuddle } from './kos.js';
 import { CD, CRATE, CW, FALL, HOOP } from './leker.js';
@@ -357,6 +358,7 @@ export class Pals {
 
   // De ser ikke ut som deg.
   async load() {
+    if (isNew()) return; // de første gangene er det ingen her, se skumring.js
     const looks = PALS.map((p) => Object.keys(p.looks).find((k) => k !== chosenApe()));
     const files = await Promise.all(looks.map((k) => loadApes(k)));
     if (this.gone) return;
