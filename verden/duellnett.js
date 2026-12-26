@@ -340,7 +340,8 @@ export class DuelNet {
     }
     if (d.w === 'slutt') {
       match.state = 'slutt';
-      Object.assign(data, { table: match.table, awards: new Map((Array.isArray(d.l) ? d.l : []).map(([w, title]) => [this.local(w), String(title)])) });
+      // Står to likt, er rekkefølgen den samme hos alle.
+      Object.assign(data, { table: (d.r ?? []).map(([w]) => match.get(this.local(w))).filter(Boolean), awards: new Map((Array.isArray(d.l) ? d.l : []).map(([w, title]) => [this.local(w), String(title)])) });
     }
     range.happens(d.w, data);
   }
@@ -380,7 +381,7 @@ export class DuelNet {
     if (what === 'kjør') this.streamed = 0;
   }
 
-  get table() { return [...this.range.match.players.values()].map((p) => [this.wire(p.id), ...ROW.map((k) => short(p[k] ?? 0))]); }
+  get table() { return this.range.match.table.map((p) => [this.wire(p.id), ...ROW.map((k) => short(p[k] ?? 0))]); }
 
   get gold() {
     const { gold } = this.range.match;
