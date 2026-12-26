@@ -9,7 +9,8 @@ import { attackOf } from '../monstre/angrep.js';
 import { Max, hasMax } from './max.js';
 import { pick } from './smaatt.js';
 
-const HEALTH = 3;        // så mange slag tåler de før de ligger nede
+const HEALTH = 2;        // så mange slag tåler de før de blir liggende
+const DOWN = 1.6;        // det første slaget slår dem over ende så lenge, i sekunder
 const FORCE = 0.5;       // og så hardt slår de, der 1 er et vanlig slag med sverdet ditt
 const [WIND, SWING, DONE] = [0.42, 0.56, 0.95]; // sekunder i et slag: når det kommer, når det treffer, og når det er over
 const REACH = 1.15;      // så langt når de, i meter ut fra monsteret
@@ -387,7 +388,7 @@ export class Team extends Squad {
     b.cry(pick(['sjimp-skrik', 'sjimp-skrik2']), 1.2);
     b.forget();
     b.rest = between(1, 2);
-    if (b.health > 0) { b.stop('stumble', 0.8); return; }
+    if (b.health > 0) { b.stop('knocked', DOWN); return; }
     b.floored = true;
     b.helped = 0;
     b.leave();

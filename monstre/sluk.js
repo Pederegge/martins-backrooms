@@ -1,18 +1,25 @@
 // De store bossene griper av og til en av apene på laget og prøver å spise den. Du redder den ved å slå på hånden eller ved å treffe bossen to ganger.
+// Den går etter apen først, og apen stivner når den er framme, så du ser det komme. Noen av de vanlige fiendene gjør det også, se ALSO.
 // Rekker du det ikke, spytter den apen ut igjen, og den må hjelpes opp.
 import * as THREE from 'three';
 import { bendArm } from './kropp.js';
 import { wrap } from '../verden/smaatt.js';
 
-const FIRST = 22;            // sekunder ut i kampen før det kan skje
-const EVERY = [24, 36];      // og så lenge er det mellom hver gang
+const FIRST = 9;             // sekunder ut i kampen før det kan skje
+const EVERY = [14, 24];      // og så lenge er det mellom hver gang
 const [REACH, LIFT, HOLD] = [0.9, 0.9, 6.5]; // sekunder den strekker seg etter apen, løfter den, og holder den før den biter
 const NEAR = 1.6;            // så nær må apen være, i meter for en figur i vanlig størrelse
+const FAR = 10;              // så langt unna kan apen være når den blir valgt, i meter
+const CHASES = 9;            // så lenge går den etter apen før den gir opp
+const ALSO = { stor: ['hånd', 'R'], mutant: ['hånd', 'L'] };
 const BLOWS = 2;             // så mange treff må til når du ikke treffer hånden
 const FILLS = 0.06;          // så mye av livet får bossen tilbake om den rekker det
 
 const [mouth, hand, at, way] = Array.from({ length: 4 }, () => new THREE.Vector3());
 const smooth = THREE.MathUtils.smoothstep;
+const away = (m, b) => Math.hypot(b.x - m.hunter.x, b.z - m.hunter.z);
+
+const eats = (m) => m.kind.eats ?? ALSO[m.name]?.[0];
 
 // Oppfører seg som et angrep i angrep.js, men det er rettet mot apen, og du er ikke i fare av det.
 class Feast {
@@ -79,10 +86,10 @@ class Feast {
   swing() {
     const { m, mate } = this;
     const { bones } = m.figure;
-    if (m.kind.eats !== 'hånd') return;
+    if (eats(m) !== 'hånd') return;
     const goal = this.caught ? this.hold(at) : at.set(mate.x, mate.chimp.ground + 0.35, mate.z);
     const much = smooth(this.time, 0, REACH * 0.8);
-    const side = m.kind.grabs ?? 'R';
+    const side = m.kind.grabs ?? ALSO[m.name]?.[1] ?? 'R';
     bones[`Hånd${side}`].getWorldPosition(way);
     hand.copy(way).lerp(goal, much);
     hand.addScaledVector(way.set(Math.sin(m.hunter.turn), 0, Math.cos(m.hunter.turn)), -0.10 * m.kind.size * much);
@@ -153,27 +160,50 @@ class Feast {
 }
 
 export class Meal {
-  constructor(game, team) { Object.assign(this, { game, team, wait: FIRST, held: null }); }
+  constructor(game, team) { Object.assign(this, { game, team, wait: FIRST, held: null, stalk: null }); }
 
-  reset() { this.held?.drop(); this.held = null; this.wait = FIRST; }
+  reset() { this.held?.drop(); this.held = this.stalk = null; this.wait = FIRST; }
 
   update(delta, fighting) {
     const { game, team, held } = this;
     if (held) { if (held.m.attack !== held || held.over) held.drop(); else held.carry(); return; }
-    if (!fighting) { this.wait = FIRST; return; }
+    if (!fighting) { this.wait = FIRST; this.stalk = null; return; }
+    if (this.stalk) { this.follow(delta); return; }
     this.wait -= delta;
     if (this.wait > 0) return;
-    for (const m of game.monsters) {
-      if (!m.kind.eats || m.away > 0 || m.sunk > 0 || m.attack || m.roar > 0 || m.opened > 0 || m.hunter.stun > 0) continue;
-      const mate = team.bots.find((b) => !b.floored && Math.hypot(b.x - m.hunter.x, b.z - m.hunter.z) < NEAR * m.kind.size && !game.bane.wallsBetween(b.x, b.z, m.hunter.x, m.hunter.z));
-      if (!mate) continue;
-      if (m.prey) team.release(m);
-      m.attack = new Feast(this, m, mate);
-      m.hunter.held = true;
-      m.rest = 0;
-      m.voice.once('uhyre', 0.7, undefined, 1.1 * m.kind.pitch + 0.2);
-      this.wait = EVERY[0] + Math.random() * (EVERY[1] - EVERY[0]);
-      return;
+    const able = game.monsters.filter((m) => eats(m) && this.fit(m) && !m.prey);
+    const pairs = able.flatMap((m) => team.bots.filter((b) => !b.floored && !b.hunter).map((b) => [away(m, b) / m.kind.size, m, b])).filter(([d, m]) => d * m.kind.size < FAR).sort((a, b) => a[0] - b[0]);
+    if (!pairs.length) { this.wait = 1; return; }
+    const [, m, mate] = pairs[0];
+    // Den går etter apen på samme måte som de andre, se hunt i verden/lagkamerater.js.
+    mate.hunter = m;
+    m.hunter.ring = null;
+    m.prey = { mate, time: 0, had: m.health, at: { x: mate.x, z: mate.z, running: true, hidden: false, sheltered: false, lifted: false }, eye: new THREE.Vector3(mate.x, 0.62, mate.z), hit: () => team.hurt(mate, m) };
+    this.stalk = { m, mate, prey: m.prey, time: 0 };
+  }
+
+  fit(m) { return m.root.visible && m.away <= 0 && !(m.sunk > 0) && !m.attack && !(m.roar > 0) && !(m.opened > 0) && !(m.hunter.stun > 0) && !(m.friendly > 0); }
+
+  // Den er på vei mot apen. Slår du den imens, glemmer den apen.
+  follow(delta) {
+    const { game, team, stalk } = this;
+    const { m, mate } = stalk;
+    stalk.time += delta;
+    if (m.prey !== stalk.prey || mate.floored || stalk.time > CHASES || !this.fit(m)) { this.stalk = null; this.wait = 4; return; }
+    const reach = NEAR * m.kind.size;
+    const far = away(m, mate);
+    if (far < reach + 1.4 && !stalk.scared) {
+      stalk.scared = true;
+      mate.stop('freeze', 1.6, { fear: 1, to: new THREE.Vector3(m.hunter.x, m.root.position.y + 1.3 * m.kind.size, m.hunter.z) });
+      mate.cry('sjimp-skrik', 1.2);
     }
+    if (far > reach || game.bane.wallsBetween(mate.x, mate.z, m.hunter.x, m.hunter.z)) return;
+    this.stalk = null;
+    team.release(m);
+    m.attack = new Feast(this, m, mate);
+    m.hunter.held = true;
+    m.rest = 0;
+    m.voice.once('uhyre', 0.7, undefined, 1.1 * m.kind.pitch + 0.2);
+    this.wait = EVERY[0] + Math.random() * (EVERY[1] - EVERY[0]);
   }
 }

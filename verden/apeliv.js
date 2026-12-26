@@ -14,7 +14,7 @@ const CLEAR = 4;       // mens du slåss, holder de seg ute av synet ditt så la
 const ASIDE = 0.6;     // og så langt til siden, i radianer
 const BACK = 0.8;      // like langt ut fra ryggen din holder de seg også, så du kan rygge
 const FACE = 1.35;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem. place.room kan gi deg mer plass
-const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch']; // mens de gjør dette, blir de stående selv om du kommer
+const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch']; // mens de gjør dette, blir de stående selv om du kommer
 const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så lenge klemmen varer
 const AWAY = 2.3;        // og de slår seg ikke ned nærmere enn dette
 const HUG = 1.02;        // så nær kommer de når de gir deg en klem
@@ -43,7 +43,7 @@ const ACTS = {
 };
 
 // Ansiktet de har når de holder på med noe.
-const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', groom: 'busy', climb: 'happy', cower: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror' };
+const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', groom: 'busy', climb: 'happy', cower: 'horror', knocked: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror' };
 const NEAR = 4.5;        // så nær må et monster være før det synes på dem
 
 export class Mate {
@@ -100,7 +100,7 @@ export class Mate {
   }
 
   // Midt i noe med en annen.
-  get busy() { return ['tag', 'groom', 'flee', 'climb', 'seek', 'pat', 'mourn', 'reach'].includes(this.act?.name); }
+  get busy() { return ['tag', 'groom', 'flee', 'climb', 'seek', 'pat', 'mourn', 'reach', 'knocked'].includes(this.act?.name); }
 
   somewhere() {
     const { home, free } = this.place;
@@ -400,6 +400,15 @@ export class Mate {
     const [dx, dz] = [(eye.x - this.x) / (far || 1), (eye.z - this.z) / (far || 1)];
     const hand = (s) => this.at(s * 0.42, 0.62 + 0.04 * Math.sin(this.time * 5), 0.26).lerp(V(eye.x - dx * 0.16 + dz * s * 0.27, Math.min(eye.y - 0.36, this.chimp.ground + 0.6), eye.z - dz * 0.16 - dx * s * 0.27), hug);
     return { look: hug > 0.6 ? null : eye, roll: 0.3 * hug, hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Slått over ende. Den ligger der et øyeblikk, ser etter deg og kommer seg opp igjen.
+  knocked(delta, act, eye) {
+    const { length } = act;
+    this.chimp.spin = -1.35 * smooth(act.time, 0, 0.28) * (1 - smooth(act.time, length - 0.5, length));
+    act.high = 0.12 * Math.sin(Math.PI * Math.min(1, act.time / 0.3));
+    const kick = 0.06 * Math.sin(act.time * 11);
+    return { look: act.time > 0.5 ? eye : null, hands: { L: this.at(0.4, 0.12 + kick, -0.2), R: this.at(-0.4, 0.12 - kick, -0.2) } };
   }
 
   // Du klapper den på hodet. Den lukker øynene og lener seg inn i hånda.
