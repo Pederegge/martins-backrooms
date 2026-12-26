@@ -355,13 +355,20 @@ export class City {
     const here = Math.hypot(head.x - x + 2, head.z - z) < 5;
     if (here && !this.shown) {
       this.shown = true;
-      if (power.found < NEEDED) game.say('2 parts are missing.\nLook for the lights.', 6);
+      this.hint = 0;
+    }
+    // Finner du ingen på en stund, sies det igjen.
+    if (this.shown && power.found < NEEDED && (this.hint -= delta) < 0) {
+      this.hint = 40;
+      const left = NEEDED - power.found;
+      game.say(`${left} ${left > 1 ? 'parts are' : 'part is'} missing.\nLook for the light beams.`, 6);
     }
     if ((game.inVR ? here : Math.hypot(head.x - x, head.z - z) < NEAR) && power.parts.some((p) => p.state === 'med') && !this.helped) { this.helped = true; game.say(game.inVR ? 'Put the part in.' : 'Hold SPACE', 5); }
     if (event?.what === 'funnet') {
       game.sound.once('metall');
       game.shudder(0.7, 110);
       this.bane.arrival = MIDDLE;
+      this.hint = 40;
       game.say(power.found < NEEDED ? '1 left' : 'Back to the big machine!', 4);
     } else if (event?.what === 'satt inn') {
       world.gate.show(power.placed);
