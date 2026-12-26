@@ -51,6 +51,7 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `bakvegg.js`: tegner ikke det som står bak vegger på Martins kart. Hvilke ruter som ser hverandre, står i `rom/sikt.json`. Endrer du gulv eller vegger, kjør `node verden/verktoy/sikt.cjs`. Til det er gjort, tegnes alt.
 - `skjerming.js`: det samme på de andre innendørsbanene, men regnet ut mens du spiller. Figurer som er bak deg eller bak en vegg, tegnes heller ikke, på noen bane. Prøves med `likt.cjs`, som sammenligner bildene med og uten.
 - `ankomst.js`: nye ting midt i spillet får materialet sitt laget ved siden av, og vises når det er klart. Ellers stopper bildet.
+- `bildelager.js`: tar bildene fra forrige bane ut av skjermkortet når den nye er klar.
 - `eng.js`: gressbanen nær deg. Gresset flytter seg med deg, og her er også stiene mellom husene, blomstene, sommerfuglene, ildfluene, lyktene, postkassene og klesvasken.
 - `sand.js`: sanden i arenaen, som husker spor.
 - `lyskaster.js`: de to lyskasterne i arenaen, som følger monstrene nærmest deg.
@@ -79,7 +80,7 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `hav.js`: undervannsbanen med luft og perler.
 - `portaler.js`: portalene og tunnelen mellom dem.
 - `kamp.js`: bølgene i arenaen. Hvor mange fiender og hva slags står øverst i fila.
-- `kopiene.js`: banen mellom øya og arenaen. I hvert av tre rom sitter fire aper bak glass, og én er ekte. Kopiene er Mimicen til Martin. Hvem som er ekte, trekkes hver gang. Hvor farlige de er, står i `COPIES` i `lett.js`.
+- `kopiene.js`: banen mellom øya og arenaen. I hvert av tre rom sitter fire aper bak glass, og én er ekte. Kopiene er Mimicen til Martin. Hvem som er ekte, trekkes hver gang. Tar en kopi deg, er den tilbake bak glasset etterpå, og platen dens er slukket. «Continue» husker hvilke rom som er løst (`fri` og numrene i `stage`). Hvor farlige de er, står i `COPIES` i `lett.js`.
 - `mimic.js`: det kopiene sier høyt. De har en forvrengt, kopiert stemme i ti sekunder (`BORROWED`), og så ryker den og du hører deres egen. Bak glasset ryker den hvis du blir stående foran en kopi like lenge. Ordene lages med `verktoy/mimic.py` av talemodellen Kokoro (Apache 2.0). Stemmene er kunstige.
 - `ape.js`: apene i cellene og i hjemkomsten. Det en kopi kan ha for mye av, står i `EXTRAS`. Kroppen er `fange.glb`, en lett utgave av `spiller.glb` laget med `verktoy/fange.mjs`. Endres spilleren, må den lages på nytt.
 - `slenge.js`: tau, lianer og taubaner man griper med knappen på siden av kontrolleren, og slipper for å fly videre. På skjerm holder man V. Et kapittel setter `game.slings`. Kjettingene på de vanlige kartene står i `CHAINS` i `skjult.js`.

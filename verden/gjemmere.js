@@ -43,7 +43,7 @@ export class Hiders extends Squad {
       if (b.state === 'jubler') continue;
       if (b.state === 'ute') this.back(b);
       this.ready(b, between(0.4, 2.6));
-      if (b.last) b.wrong.add(b.last); // samme sted to ganger er for dumt
+      if (b.former) b.wrong.add(b.former); // samme sted to ganger er for dumt
     }
   }
 
@@ -81,7 +81,7 @@ export class Hiders extends Squad {
     }
     const { head } = this.game;
     for (const b of this.bots) {
-      if (b.state === 'ute') { b.chimp.root.visible = b.tag.visible = false; continue; }
+      if (b.state === 'ute') { b.chimp.root.visible = b.plate.visible = false; continue; }
       const nook = this.chapter.curtains.at(b.x, b.z) ?? null;
       if (nook !== b.nook) { b.nook = nook; if (nook && this.monster.prey?.mate === b && this.monster.hunter.lost < 0.6) b.spotted = true; }
       if (b.state !== 'flykter') b.spotted = false;
@@ -107,7 +107,7 @@ export class Hiders extends Squad {
     if (b.pause > 0) return null;
     b.wait -= delta;
     const here = { x: b.x, z: b.z };
-    if (b.state === 'jubler') return b.wait > 0 ? this.cheer(b, delta) : (this.ready(b, 0), b.wrong.add(b.last), here);
+    if (b.state === 'jubler') return b.wait > 0 ? this.cheer(b, delta) : (this.ready(b, 0), b.wrong.add(b.former), here);
     if (b.state === 'flykter') return this.run(b, delta);
     if (this.dark && this.fear(b, delta)) return here;
     if (b.state === 'leter') return this.look(b, delta) ?? here;
@@ -172,7 +172,7 @@ export class Hiders extends Squad {
       const far = steps[cellIndex(nook.x, nook.y)];
       if (far < 0 || b.wrong.has(nook) || taken.has(nook) || (this.dark && nook === this.chapter.nook)) continue;
       let cost = far * (1 + (1 - b.who.wits) * between(-0.6, 0.6)) + between(0, 4);
-      if (nook === b.last) cost += 6;
+      if (nook === b.former) cost += 6;
       if (known && b.heard) cost -= 0.8 * Math.min(8, gap(nook.middle, b.heard));
       if (!best || cost < best.cost) best = { cost, nook };
     }
@@ -255,7 +255,7 @@ export class Hiders extends Squad {
   bolt(b, first = 0, at = null) {
     if (first > 0.15) b.stop('freeze', first, { fear: 1, to: at });
     b.cry(Math.random() < 0.5 ? 'sjimp-skrik' : 'sjimp-skrik2', 1.2);
-    b.last = b.plan?.nook ?? b.last;
+    b.former = b.plan?.nook ?? b.former;
     Object.assign(b, { state: 'flykter', feeling: 'horror', plan: null, trip: between(1.2, 5) + 3 * b.who.nerve, fled: 0 });
   }
 
@@ -274,7 +274,7 @@ export class Hiders extends Squad {
     if (!b.plan) return this.away(b, hunter);
     if (gap(b, b.plan.at) < 0.25) {
       // Den er framme. Så ingen den, blir den her. Ellers må den videre.
-      if (chased && b.spotted) { b.last = b.plan.nook; b.plan = null; return null; }
+      if (chased && b.spotted) { b.former = b.plan.nook; b.plan = null; return null; }
       if (b.fled > 1.5 && !chased) {
         if (b.who.nerve < 0.6 || Math.random() < 0.5) b.stop('pant', between(1, 2));
         this.settle(b);
@@ -290,7 +290,7 @@ export class Hiders extends Squad {
   // Et sted å løpe til: den må komme dit før monsteret.
   escape(b, hunter) {
     const [mine, its] = [this.steps(b), this.steps(hunter)];
-    const spots = [...this.chapter.curtains.list.filter((c) => c !== b.last && c !== this.chapter.nook && !this.behind(c)).map((nook) => ({ nook, i: cellIndex(nook.x, nook.y), at: nook.middle.clone().addScaledVector(nook.out, -HOLD), front: nook.front })),
+    const spots = [...this.chapter.curtains.list.filter((c) => c !== b.former && c !== this.chapter.nook && !this.behind(c)).map((nook) => ({ nook, i: cellIndex(nook.x, nook.y), at: nook.middle.clone().addScaledVector(nook.out, -HOLD), front: nook.front })),
       ...this.corners.map((c) => ({ i: cellIndex(Math.floor(c.x / CELL), Math.floor(c.z / CELL)), at: c, front: c, corner: true }))];
     let best = null;
     for (const s of spots) {

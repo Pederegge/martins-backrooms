@@ -9,8 +9,11 @@ const TALL = 2;      // veggene i kjelleren stikker opp over de gule, så dem se
 const OFTEN = 0.15;  // sekunder mellom hver gang det sjekkes hvor løse ting er
 const WIDEST = 40;   // det som dekker flere ruter enn dette, tegnes alltid
 
+const GLOWS = 14;    // et skjær er bredere enn ruta det står i, så nærmere enn dette, i meter, tegnes det alltid
+
 const box = new THREE.Box3();
 const spot = new THREE.Vector3();
+const home = new THREE.Vector3();
 
 export async function loadSight(bane) {
   try {
@@ -43,12 +46,17 @@ export class BehindWalls {
     this.at = -1;     // ruta vi regnet ut for sist
     this.wait = 0;
     this.fixed = [];
+    this.loose = []; // det du kan ta med deg, som banhammeren og lekene. De er merket med userData.loose
     for (const root of [...world.children.filter((g) => g !== quest), ...(lobby ? [lobby] : [])]) {
       root.updateMatrixWorld(true);
       root.traverse((o) => {
         if (!o.isMesh) return;
         const cells = this.cellsOf(o);
-        if (cells) this.fixed.push({ o, cells });
+        if (!cells) return;
+        let top = o;
+        while (top && !top.userData.loose) top = top.parent;
+        if (top) this.loose.push({ o, cells, from: new THREE.Vector3().setFromMatrixPosition(o.matrixWorld) });
+        else this.fixed.push({ o, cells });
       });
     }
   }
@@ -56,7 +64,7 @@ export class BehindWalls {
   cellsOf(o) {
     if (o.userData.cells) return o.userData.cells;
     const { place } = o.geometry.attributes;
-    if (place) return o.geometry.instanceCount === 1 ? covered(place.getX(0), place.getX(0), place.getZ(0), place.getZ(0)) : null;
+    if (place) return o.geometry.instanceCount === 1 ? covered(place.getX(0), place.getX(0), place.getZ(0), place.getZ(0), 1) : null;
     if (o.isInstancedMesh || o.isSkinnedMesh || !o.frustumCulled) return null;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
@@ -65,7 +73,8 @@ export class BehindWalls {
   }
 
   // layers i stedet for visible, for tingene slår selv visible av og på.
-  static show(o, on) { o.layers.mask = on ? 1 : 0; }
+  // waits er det ankomst.js holder på å gjøre klart.
+  static show(o, on) { if (!o.userData.waits) o.layers.mask = on ? 1 : 0; }
 
   update(delta, head) {
     const here = cellOf(head.x, head.z);
@@ -77,13 +86,18 @@ export class BehindWalls {
       this.at = here;
       for (const { o, cells } of this.fixed) BehindWalls.show(o, sees(cells));
     }
+    // Er den tatt bort fra der den lå, sier de gamle rutene ingenting lenger.
+    for (const { o, cells, from } of this.loose) {
+      o.updateWorldMatrix(true, false);
+      BehindWalls.show(o, home.setFromMatrixPosition(o.matrixWorld).distanceToSquared(from) > 0.01 || sees(cells));
+    }
     for (const thing of this.quest.children) {
       if (thing === this.lobby) continue;
       const { place } = thing.geometry?.attributes ?? {};
       if (place && thing.geometry.instanceCount !== 1) continue;
       if (place) spot.set(place.getX(0), 0, place.getZ(0));
       else thing.getWorldPosition(spot);
-      const on = sees(covered(spot.x, spot.x, spot.z, spot.z, 1).filter((c) => this.sight.inside(c)).concat(cellOf(spot.x, spot.z)));
+      const on = (place && Math.hypot(spot.x - head.x, spot.z - head.z) < GLOWS) || sees(covered(spot.x, spot.x, spot.z, spot.z, 1).filter((c) => this.sight.inside(c)).concat(cellOf(spot.x, spot.z)));
       thing.traverse((o) => { if (o.isMesh) BehindWalls.show(o, on); });
     }
   }
@@ -92,7 +106,7 @@ export class BehindWalls {
   release() {
     if (this.at < 0) return;
     this.at = -1;
-    for (const { o } of this.fixed) BehindWalls.show(o, true);
+    for (const { o } of [...this.fixed, ...this.loose]) BehindWalls.show(o, true);
     this.quest.traverse((o) => BehindWalls.show(o, true));
   }
 }

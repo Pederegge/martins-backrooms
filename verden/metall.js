@@ -6,10 +6,20 @@ import * as look from './flater.js';
 const files = new Map();
 const here = (path) => new URL(path, import.meta.url).href;
 
+// Spillet legger skjermkortet inn her når det starter, så også de som ikke har det for hånden, får bildene sine klare på forhånd.
+export const card = { renderer: null };
+let queue = Promise.resolve();
+// Ett bilde om gangen, hvert i sitt øyeblikk. De største tar så lang tid at to på rad merkes.
+function send(renderer, map) {
+  queue = queue.then(() => new Promise((next) => setTimeout(next, 20))).then(() => renderer.initTexture(map)).catch((error) => console.error(error));
+  return queue;
+}
+
 async function picture(renderer, name, colour, more = {}) {
   const map = await new THREE.TextureLoader().loadAsync(here(`./bilder/${name}.webp`));
   Object.assign(map, { flipY: false, anisotropy: 8, colorSpace: colour ? THREE.SRGBColorSpace : THREE.NoColorSpace }, more);
-  renderer?.initTexture(map); // til skjermkortet nå, så det ikke hakker når det skal vises
+  const to = renderer ?? card.renderer;
+  if (to) { await map.image.decode?.().catch(() => {}); await send(to, map); } // til skjermkortet nå, så det ikke hakker når det skal vises
   return map;
 }
 

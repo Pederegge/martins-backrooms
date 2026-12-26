@@ -31,15 +31,15 @@ export const HULL = 7;         // så mange støt tåler båten
 export const PRANKS = 2;       // så mange av husene har noe som venter på deg
 
 // Kopiene av apene som slipper ut når du velger feil. health er slagene de tåler, chase farten når de jager, i meter i sekundet,
-// calm sekundene du får i fred etter et tap, og loose når de to siste bryter seg ut etter at porten har åpnet.
-export const COPIES = { health: 3, chase: 1.7, calm: 12, loose: [6.5, 20], stamina: 8, breath: 9 };
+// og loose når de to siste bryter seg ut etter at porten har åpnet.
+export const COPIES = { health: 3, chase: 1.7, loose: [6.5, 20], stamina: 8, breath: 9 };
 
 // Hvor mange monstre som er på hvert kart. Der det ikke står noe, bestemmer kartet selv.
 export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 3 };
 
 // Den første banen er den letteste: monstrene er trege, ser og hører dårlig, og gir seg fort. Se monstre/jeger.js.
-// Bare ett av dem jager deg om gangen. turns er sekunder de andre venter etterpå, og later hvor mye lenger hvert av dem går rundt før det bryr seg om deg.
-export const GENTLE = { 'martins-kart': { walk: 0.9, chase: 1.45, sight: 7, hearing: 2.5, memory: 2.5, stamina: 6, breath: 24, calm: 25, closer: 0.4, turns: 8, later: 35 } };
+// På romskipet får du litt mer fred, for der er det også hender ovenfra. Bare ett av dem jager deg om gangen. turns er sekunder de andre venter etterpå, og later hvor mye lenger hvert av dem går rundt før det bryr seg om deg.
+export const GENTLE = { 'martins-kart': { walk: 0.9, chase: 1.45, sight: 7, hearing: 2.5, memory: 2.5, stamina: 6, breath: 24, calm: 25, closer: 0.4, turns: 8, later: 35 }, romskip: { calm: 22, turns: 6 } };
 
 // Hvor raske, våkne og utholdende monstrene og ålen er på de andre banene, der 1 er vanlig.
 export const FIERCE = { bum: 0.8, havet: 0.85, kopiene: 1, romskip: 1.05 };
@@ -54,10 +54,10 @@ export const REACH = { 'martins-kart': { far: 20, apart: 5 }, romskip: { apart: 
 // Etter den siste runden i lista fortsetter det med de samme tallene, men med fem sekunder mindre for hver runde ned til least.
 export const PREY = {
   rounds: [
-    { chimps: 3, time: 120, run: 2.1 }, { chimps: 4, time: 125, run: 2.3 }, { chimps: 4, time: 110, run: 2.5 },
+    { chimps: 3, time: 150, run: 1.7 }, { chimps: 4, time: 140, run: 2 }, { chimps: 4, time: 125, run: 2.3 },
     { chimps: 5, time: 120, run: 2.6 }, { chimps: 6, time: 125, run: 2.7 },
   ],
-  least: 80, tired: 1.2, breath: 4.5, bonus: 5, head: 8,
+  least: 80, tired: 1.2, breath: 4.5, bonus: 5, head: 8, mercy: 15, most: 45, // mercy er sekunder ekstra for hver gang du taper runden, og most det meste du får
 };
 
 // De uendelige gangene. floors er hvor mange monstre og hvilke slag det er på hver etasje, og siste linje gjelder videre nedover.
@@ -86,15 +86,16 @@ export const BOSSES = {
 
 // Gjemsel. For hver natt: sekundene du har til å gjemme deg, sekundene det varer, monsteret, hvor fort det går og jager, hvor langt det ser i mørket,
 // hvor lenge det orker å jage og snuser på hvert sted, sekundene du kan bli på ett sted før det lukter deg, hvor gjerne det leter akkurat der du er,
-// og hvor mange andre steder det høyst snuser på før det er din tur.
+// og hvor mange andre steder det høyst snuser på før det er din tur. grace er sekundene du får på deg etter «Move!»,
+// og open hvor ofte det går rett mot deg når du ikke har gjemt deg.
 export const NIGHTS = {
   lives: 3,
   nights: [
-    { head: 25, time: 60, kind: 'vanlig', walk: 0.9, chase: 1.35, sight: 5, stamina: 5, sniff: 3, patience: 40, nose: 1, every: 2 },
-    { head: 20, time: 75, kind: 'vanlig', walk: 1, chase: 1.5, sight: 6, stamina: 6, sniff: 3.5, patience: 36, nose: 1.8, every: 2 },
-    { head: 18, time: 90, kind: 'kryper', walk: 1.1, chase: 1.6, sight: 6.5, stamina: 6, sniff: 4, patience: 33, nose: 1.6, every: 2 },
-    { head: 15, time: 100, kind: 'hornet', walk: 1.15, chase: 1.7, sight: 7, stamina: 7, sniff: 4.5, patience: 30, nose: 1.8, every: 1 },
-    { head: 13, time: 110, kind: 'kryper', walk: 1.25, chase: 1.8, sight: 7.5, stamina: 8, sniff: 5, patience: 27, nose: 2, every: 1 },
+    { head: 25, time: 60, kind: 'vanlig', walk: 0.9, chase: 1.35, sight: 5, stamina: 5, sniff: 3, patience: 40, nose: 1, every: 2, grace: 7, open: 0.45 },
+    { head: 20, time: 75, kind: 'vanlig', walk: 1, chase: 1.5, sight: 6, stamina: 6, sniff: 3.5, patience: 36, nose: 1.8, every: 2, grace: 6, open: 0.55 },
+    { head: 18, time: 90, kind: 'kryper', walk: 1.1, chase: 1.6, sight: 6.5, stamina: 6, sniff: 4, patience: 33, nose: 1.6, every: 2, grace: 5, open: 0.6 },
+    { head: 15, time: 100, kind: 'hornet', walk: 1.15, chase: 1.7, sight: 7, stamina: 7, sniff: 4.5, patience: 30, nose: 1.8, every: 1, grace: 4, open: 0.65 },
+    { head: 13, time: 110, kind: 'kryper', walk: 1.25, chase: 1.8, sight: 7.5, stamina: 8, sniff: 5, patience: 27, nose: 2, every: 1, grace: 3, open: 0.7 },
   ],
   more: { time: 10, most: 150 }, // og så mye lengre blir hver natt etter det
 };

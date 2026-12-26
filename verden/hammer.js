@@ -43,6 +43,7 @@ export class BanHammer {
   // model har neven i origo og hodet oppover y. home er kroken på veggen.
   constructor(game, bane, model, home) {
     Object.assign(this, { game, bane, model, home, side: null, was: { L: true, R: true }, speed: new THREE.Vector3(), rest: 0, swing: 0, struck: false });
+    model.userData.loose = true; // se bakvegg.js
     home.add(model);
     this.map = stamp();
     this.plane = new THREE.PlaneGeometry(0.62, 0.2325);
