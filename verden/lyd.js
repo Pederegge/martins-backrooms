@@ -12,6 +12,7 @@ const DUCK = 0.3;       // så mye viker slagene og stemmene når musikken skinn
 const BESIDE = 0.35;    // og av lydene i rommet mens Mango snakker
 const CROWD = 8;        // så mange ganger kan den samme lyden gå på likt
 const ASIDE = 0.22;     // så mye er igjen av musikken mens noen snakker
+const FADING = 0.4;     // sekunder lyden bruker på å bli borte når banen lukkes
 const LOUDNESS = { vifte: 0.4, summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
 
 // Beskjeder midt i hodet skal høres, men ikke være sterkere enn slagene og stemmene i rommet.
@@ -75,7 +76,8 @@ export function hush() {
 }
 
 export class Soundscape {
-  constructor(context, bane) {
+  // music er musikken fra banen du kom fra, når den skal spille videre her, se carry().
+  constructor(context, bane, music = null) {
     this.context = context;
     this.bane = bane;
     this.stopped = false;
@@ -94,8 +96,8 @@ export class Soundscape {
     this.talk = new GainNode(context, { gain: 1.25 }); // stemmen til Mango går utenom, så den alltid høres
     this.talk.connect(roof);
     this.music = context.createGain();
-    this.music.gain.value = 0;
-    this.music.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
+    this.music.gain.value = music ? 0.9 : 0;
+    if (!music) this.music.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
     this.aside = context.createGain(); // viker når noen snakker
     this.music.connect(this.aside).connect(roof);
     // Det som kommer fra et sted i rommet, klinger også i rommet. room følger med master, så stemmene til monstrene finner det.
@@ -120,7 +122,7 @@ export class Soundscape {
     if (bane.fittings) load(context, 'banking').catch(() => {});
     for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'gjennom', 'alarm', 'feltav', 'nokkel', 'kroppsfall', 'kroppsfall-2', 'kroppsfall-3', 'knapp', 'ping', 'metall', 'port', 'kast', 'knirk', ...(bane.sea ? ['gisp', 'bobler', 'hjerte', 'fallvind', 'plaskstor'] : [])] : ['stot']) load(context, name).catch(() => {});
     this.addWater();
-    this.score = new Score(context, bane.key ? this.music : this.master, bane);
+    this.score = new Score(context, bane.key ? this.music : this.master, bane, music);
     this.atmos = new Atmosphere(this);
   }
 
@@ -426,8 +428,18 @@ export class Soundscape {
     });
   }
 
+  // Musikken som spiller nå, tas ut herfra så den kan fortsette i neste bane uten et kutt.
+  carry() { return this.score.release(); }
+
+  // Lyden tones ut på et øyeblikk. Kuttes den tvert, høres det ut som noe gikk i stykker.
   stop() {
+    if (this.stopped) return;
     this.stopped = true;
+    this.end.gain.setTargetAtTime(0, this.context.currentTime, FADING / 4);
+    setTimeout(() => this.cut(), FADING * 1000);
+  }
+
+  cut() {
     this.score.stop();
     this.atmos.stop();
     this.klang.stop();

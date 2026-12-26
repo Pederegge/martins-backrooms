@@ -81,7 +81,7 @@ export class ApeWall {
     const { pen, map } = this;
     const { width: w, height: h } = map.image;
     blank(pen, w, h);
-    write(pen, 'YOUR CHIMP', w / 2, 40, 34, ON, { align: 'center', weight: 800 });
+    write(pen, 'YOUR APE', w / 2, 40, 34, ON, { align: 'center', weight: 800 });
     APES.forEach((name, i) => {
       const mine = name === chosenApe();
       const [x, y] = this.placeOf(i);

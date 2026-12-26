@@ -43,7 +43,7 @@ const from = process.env.START;
       await ev(() => { T.each = null; T.keys(); }); return done;
     },
     oya: () => loops(300, async () => { if (await at() !== 'oya') return true; await ev(() => C.turnO()); if (await ev(() => Boolean(T.game.trip))) await s.run(4); }),
-    kopiene: async () => { await ev(() => { Robot('middels'); const g = T.game; let read = 0; T.each = (dt) => { const c = g.quest.chapter; if (g.trip || g.scare || g.light || g.stuck || !c?.rooms) { T.keys(); return; } if (c.found) { T.robot.go(dt, 33, 43, true); return; }
+    kopiene: async () => { await ev(() => { Robot('middels'); const g = T.game; let read = 0; T.each = (dt) => { const c = g.quest.chapter; if (g.trip || g.scare || g.light || g.stuck || !c?.rooms) { T.keys(); return; } if (c.found) { T.keys(); return; }
         const b = c.rooms[c.freed].booths.find((b) => b.real && !b.friend); if (!b || b.open) { T.keys(); return; } const to = { x: b.at.x + Math.sin(b.heading) * 1.1, z: b.at.z + Math.cos(b.heading) * 1.1 };
         if (Math.hypot(to.x - g.head.x, to.z - g.head.z) > 0.45) { read = 0; T.robot.go(dt, to.x, to.z, false); return; } read += dt; const o = T.robot.face(dt, b.at.x, b.at.z, b.at.y); if (read < 2 || o > 0.12) T.keys(); else T.keys('Enter'); }; });
       await s.run(500, { until: "game.bane.key!=='kopiene'" }); await ev(() => { T.each = null; T.keys(); }); },
@@ -59,7 +59,7 @@ const from = process.env.START;
     await ev(() => { T.lost = []; });
     for (const f of ['rom', 'uten-ruter', 'byb', 'stormb', 'oyb', 'kamp']) await s.page.evaluate(fs.readFileSync(`${__dirname}/roboter/${f}.js`, 'utf8'));
     if (!from) { await play.intro(); j('introen ferdig', await s.state()); await shot('lobby'); }
-    const order = ['martins-kart', 'bum', 'havet', 'ruinbyen', 'oya', 'kopiene', 'arena', 'romskip']; const next = [...order.slice(1), 'martins-kart'];
+    const order = ['martins-kart', 'havet', 'bum', 'ruinbyen', 'oya', 'kopiene', 'arena', 'romskip']; const next = [...order.slice(1), 'martins-kart'];
     for (const key of order.slice(from ? order.indexOf(from) : 0)) {
       const t0 = (await s.state()).t; await s.run(2); await shot(key); saves[key] = await ev(() => localStorage.getItem('chimps.lagret'));
       const lives = await ev(() => T.game.quest.lives); await play[key](); await s.run(15, { until: '!game.travelling && game.trip?.kind !== "kart"' });

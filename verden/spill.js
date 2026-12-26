@@ -11,6 +11,7 @@ import { leadsBack } from './moduser.js';
 import { Quest } from './oppdrag.js';
 import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
+import { Mist } from './taake.js';
 import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
 import { Waking } from './vaakne.js';
@@ -42,8 +43,10 @@ const CALM = 400;              // millisekunder mellom hvert lysskifte, så knap
 // Sekunder til det er helt dekket, til det begynner å åpne seg, og til du er framme.
 const DARKNESS = [0.3, 0.4, 0.8];
 const TUNNEL = [0.45, 1.6, 2.3];
+const LINGER = 14;              // sekunder musikken fra kampen spiller videre etter at tåken har lagt seg
 const TOO_LONG = 30;            // sekunder i tunnelen før du sendes tilbake dit du kom fra
 const FLYING = 1.7;             // så mye fortere går det å fly enn å gå
+const THROWN = 7; // meter over sanden når romvesenene slipper deg i arenaen
 const [HANG, GRAVITY] = [0.5, 9.8]; // du henger et øyeblikk i lufta før du faller ned i havet
 const CLIMB = 1.5;            // farten opp en stamme på skjerm
 const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på kartene med kløfter
@@ -114,6 +117,7 @@ export class Game {
     this.traces = new Traces(this.scene);
 
     this.camera.add(this.veil, this.words, this.note);
+    this.mist = new Mist(this.scene);
     this.comfort = new Comfort(this.camera);
     this.arrivals = new Arrivals(this);
     this.pictures = new PictureStore(this.renderer);
@@ -247,12 +251,14 @@ export class Game {
       this.close();
     }
     this.pictures.begin();
+    let carried = null; // musikken som skal fortsette gjennom tåken
     const world = await buildWorld(bane, this.renderer);
     if (travelling) {
       if (this.trip !== travelling) {
         world.dispose();
         throw new Error('The game was closed on the way.');
       }
+      if (travelling.target.mist) carried = this.sound?.carry();
       this.close();
       bane.freeze(); // det kan være det samme rommet på nytt
     }
@@ -275,7 +281,8 @@ export class Game {
     // Lydsystemet må startes av et klikk, og det er nettopp det som har skjedd når vi kommer hit.
     this.context ??= new AudioContext();
     if (!this.asleep || !travelling) this.context.resume();
-    this.sound = new Soundscape(this.context, bane);
+    this.sound = new Soundscape(this.context, bane, carried);
+    if (carried) this.sound.shine('stor', LINGER);
     if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });
     this.humming = new Map(); // lyden fra portalene som er åpnet her
     // Fortsetter du en tur forbi rommene, er nøkkelen alt laget, og da står porten der åpen.
@@ -357,6 +364,7 @@ export class Game {
       this.world = null;
     }
     if (document.pointerLockElement && !this.travelling) document.exitPointerLock();
+    if (!this.travelling) this.mist.clear();
     this.travelling = null;
   }
 
@@ -573,6 +581,7 @@ export class Game {
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
     this.world.arena?.follow(this, delta);
+    if (!this.light) this.mist.update(delta, this.head);
     if (this.bane.sight) {
       this.walls ??= new BehindWalls(this.bane.sight, this.world.group, this.quest.group, this.quest.lobby?.group);
       if (this.trip || this.cold) this.walls.release();
@@ -763,6 +772,7 @@ export class Game {
       this.travelled = true;
     } catch (error) {
       if (this.journey !== trip) return; // du har gått ut av spillet
+      if (portal.mist) this.mist.lift(); // og så prøver den igjen, se kamp.js
       console.error(error);
       this.onTrouble(error);
       // Uten dette ble man hengende i tunnelen.
@@ -781,7 +791,9 @@ export class Game {
       this.resetSword?.({ owned: false, power: 0 });
       this.keepSkills?.([], []);
       this.wake();
-    } else this.arrive(trip.plain);
+    } else if (portal.mist) this.mist.lift(); // du står alt der, og ser det når tåken letter
+    else if (portal.thrown) this.throwIn();
+    else this.arrive(trip.plain);
   }
 
   // En ny UFO har tatt deg hjemme i jungelen. Du våkner på bordet i lobbyen igjen, uten introen.
@@ -823,10 +835,10 @@ export class Game {
   startTrip(kind, target, why = 'You fell into the hole') {
     if (kind === 'hull') this.write(why);
     // Gjennom en portal ser du tunnelen. Faller du, eller begynner alt på nytt, blir det bare mørkt.
-    const plain = kind === 'hull' || Boolean(target?.again);
+    const plain = kind === 'hull' || Boolean(target?.again || target?.mist || target?.thrown);
     this.trip = { kind, target, time: 0, moved: false, speed: 0, plain };
     if (!plain) this.passage.start(this.head, this.forward, this.doorColour());
-    this.sound?.once(plain ? 'fall' : 'gjennom');
+    if (!target?.mist) this.sound?.once(plain ? 'fall' : 'gjennom');
   }
 
   // Fargen på portalen du nettopp gikk inn i.
@@ -854,6 +866,31 @@ export class Game {
     this.veil.material.opacity = 1;
     this.passage.hide();
     this.sound?.once('fallvind');
+  }
+
+  // Dere kastes ned i arenaen, og lander i sanden så det støver.
+  throwIn() {
+    const top = this.low;
+    this.trip = { kind: 'kast', target: null, time: 0, speed: 0, top };
+    this.low = top + THROWN;
+    this.veil.visible = true;
+    this.veil.material.opacity = 1;
+    this.sound?.once('fallvind');
+  }
+
+  crash(delta, trip) {
+    trip.time += delta;
+    this.veil.material.opacity = THREE.MathUtils.clamp(1 - trip.time / 0.35, 0, 1);
+    this.veil.visible = this.veil.material.opacity > 0;
+    trip.speed += GRAVITY * delta;
+    this.low = Math.max(trip.top, this.low - trip.speed * delta);
+    this.carried = Math.min(1, trip.speed / 8);
+    if (this.low > trip.top) return;
+    this.sound?.once('kroppsfall');
+    this.shudder?.(1, 400);
+    this.crowd?.slam({ x: this.head.x, z: this.head.z }, 2.4, 5); // bare støv
+    this.world.arena?.react('tapt');
+    this.endTrip();
   }
 
   fallIn(delta, trip) {
@@ -893,7 +930,8 @@ export class Game {
 
   playTrip(delta) {
     const trip = this.trip;
-    if (trip.kind === 'slutt') return; // romjageren flyr, se flukt.js
+    if (trip.kind === 'slutt' || trip.kind === 'holdt') return; // romjageren flyr, se flukt.js, eller romvesenene har deg, se arrest.js
+    if (trip.kind === 'kast') { this.crash(delta, trip); return; }
     if (trip.kind === 'stup') { this.fallIn(delta, trip); return; }
     const fell = trip.kind === 'hull';
     const [shut, open, done] = fell ? [0.65, 2.3, 3] : trip.plain ? DARKNESS : TUNNEL;
@@ -913,9 +951,9 @@ export class Game {
     if (trip.kind === 'kart') trip.time = Math.min(trip.time, open); // mørkt til det nye kartet er klart
     const dark = trip.time < open ? trip.time / shut : 1 - (trip.time - open) / (done - open);
     const cover = THREE.MathUtils.clamp(dark, 0, 1);
-    this.veil.visible = Boolean(fell || trip.plain);
+    this.veil.visible = Boolean(fell || trip.plain) && !trip.target?.mist;
     this.veil.material.opacity = cover;
-    if (!this.veil.visible) {
+    if (!trip.plain) {
       // Ett blink når du går inn, og ett når du er framme. Det er alltid mer enn et sekund mellom dem.
       const blink = (at, wide) => Math.exp(-(((trip.time - at) / wide) ** 2));
       const flash = (trip.target ? blink(shut, 0.13) : 0) + (trip.kind === 'kart' ? 0 : blink(open + 0.12, 0.14));

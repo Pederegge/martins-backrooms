@@ -10,7 +10,7 @@ const FOLDED = 1.45;             // så langt opp er de brettet, i radianer
 const SPREAD = 0.36;             // og så mye peker de opp når den flyr
 const GROUND = 1.75;             // fra øynene ned til bakken den står på
 
-export const loadFighter = (renderer) => loadBaked('jager', renderer, true);
+export const loadFighter = (renderer) => loadBaked('jager', renderer, 2);
 
 // Lyset i rommet der den står: det som er i lufta, lampene over den, og blanke flater som speiler dem.
 const HALL = /* glsl */`

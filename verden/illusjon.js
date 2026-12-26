@@ -1,5 +1,5 @@
 // Slutten på arenaen. Hele stedet er et bilde romvesenene har laget. Konsollen på tribunen holder det oppe,
-// og når den er ødelagt, løser murene seg opp i ruter og raser sammen. Bak dem er hangaren du egentlig er i.
+// og når den er ødelagt, løser murene seg opp i ruter og blir til tåke. Bak dem er hangaren du egentlig er i.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { LAMP, WARN, piece } from './teknikk.js';
@@ -7,7 +7,6 @@ import { roll } from './smaatt.js';
 
 const FALL = 5.5;       // sekunder til alt har falt
 const LOW = 0.75;       // så høye ruiner står igjen. De viser hvor man fortsatt ikke kan gå
-const BLOCKS = 170;
 const NEARBY = 24;      // så langt unna skinner kula før du skal skyte den, i meter
 const CALM = new THREE.Color(LAMP); // lampene på konsollen, og fargen de får når den er skutt i stykker
 const HURT = new THREE.Color(WARN);
@@ -117,44 +116,7 @@ function hangar(uBreak) {
   });
 }
 
-// Steinene som faller. at er der de løsner, og uClock er sekunder siden konsollen gikk i stykker.
-function rubble(spots, uClock) {
-  const g = new THREE.InstancedBufferGeometry();
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  g.index = box.index;
-  g.setAttribute('position', box.attributes.position);
-  g.setAttribute('normal', box.attributes.normal);
-  g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(spots.flatMap((s, i) => [...s, roll(i + 0.4)])), 4));
-  g.instanceCount = spots.length;
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { ...look.shared, uClock },
-    vertexShader: /* glsl */`
-      attribute vec4 spot; uniform float uClock; varying vec3 vN, vWorld;
-      mat3 turn(vec3 a) { vec3 s = sin(a), c = cos(a); return mat3(c.y, 0.0, -s.y, 0.0, 1.0, 0.0, s.y, 0.0, c.y) * mat3(1.0, 0.0, 0.0, 0.0, c.x, s.x, 0.0, -s.x, c.x); }
-      void main() {
-        float t = max(0.0, uClock - spot.w * 3.0);
-        float size = 0.16 + 0.34 * fract(spot.w * 7.7);
-        float land = sqrt(max(0.0, spot.y - size * 0.3) / 4.9);
-        float s = min(t, land);
-        mat3 r = turn(vec3(spot.w * 9.0 + s * 3.0, spot.w * 30.0 + s * 1.5, 0.0));
-        vN = r * normal;
-        vec3 p = r * (position * size * vec3(1.0, 0.7, 1.3)) + vec3(spot.x, spot.y - 4.9 * s * s, spot.z);
-        vWorld = p;
-        gl_Position = t > 0.0 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
-      }`,
-    fragmentShader: /* glsl */`
-      varying vec3 vN, vWorld;
-      ${look.FINISH}
-      void main() {
-        vec3 c = vec3(0.3, 0.25, 0.18) * (0.35 + 0.4 * max(vN.y, 0.0) + 0.12 * vN.x);
-        gl_FragColor = vec4(finish(mix(c, uFogColour * 0.05, fogAmount(distance(vWorld, cameraPosition)))), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  }));
-  m.frustumCulled = false;
-  return m;
-}
-
+// Tåken som siver ut av murene mens de løser seg opp. uClock er sekunder siden konsollen gikk i stykker.
 function dust(uClock) {
   return new THREE.ShaderMaterial({
     uniforms: { ...look.shared, uClock }, transparent: true, depthWrite: false,
@@ -164,9 +126,9 @@ function dust(uClock) {
       varying float vA;
       void main() {
         vUv = uv; vSeed = place.w;
-        float t = max(0.0, uClock - 0.8 - place.w * 2.6);
-        vA = smoothstep(0.0, 0.5, t) * smoothstep(7.0, 2.0, t) * 0.5;
-        vec3 at = facing(place.xyz + vec3(0.0, 0.25 * t, 0.0), position.xy * size * (1.0 + 0.5 * t), true);
+        float t = max(0.0, uClock - place.w * 2.0);
+        vA = smoothstep(0.0, 1.6, t) * 0.55;
+        vec3 at = facing(place.xyz + vec3(0.0, 0.3 * t, 0.0), position.xy * size * (1.0 + 0.22 * t), true);
         vA *= smoothstep(1.0, 3.0, vDist);
         gl_Position = vA > 0.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
@@ -174,7 +136,7 @@ function dust(uClock) {
       uniform sampler2D uNoise; varying vec2 vUv; varying float vSeed, vA;
       void main() {
         float n = texture2D(uNoise, vUv * 0.5 + vSeed * 5.0).r;
-        gl_FragColor = vec4(vec3(0.16, 0.14, 0.11), vA * smoothstep(0.5, 0.1, distance(vUv, vec2(0.5))) * smoothstep(0.25, 0.7, n));
+        gl_FragColor = vec4(vec3(0.17, 0.2, 0.2), vA * smoothstep(0.5, 0.1, distance(vUv, vec2(0.5))) * smoothstep(0.25, 0.7, n));
         #include <colorspace_fragment>
       }`,
   });
@@ -210,7 +172,7 @@ function machine() {
 }
 
 export class Illusion {
-  // console er stedet på tribunen, walls er punkter der steinen løsner.
+  // console er stedet på tribunen, walls er punkter langs murene, der tåken kommer.
   constructor(spot, middle, walls, fallers) {
     this.group = new THREE.Group();
     this.uBreak = { value: 0 };
@@ -232,16 +194,11 @@ export class Illusion {
     this.hall = new THREE.Mesh(new THREE.SphereGeometry(48, 40, 24), hangar(this.uBreak));
     this.hall.position.set(middle, 0, middle);
     this.hall.renderOrder = 9; // rett før himmelen, som dekker den til illusjonen er borte
-    this.stones = rubble(Array.from({ length: BLOCKS }, (_, i) => {
-      const [x, z] = walls[Math.floor(roll(i + 0.2) * walls.length)];
-      const out = 1 + 0.32 * roll(i + 0.6) ** 2 - 0.035;
-      return [middle + (x - middle) * out, 1.4 + 7 * roll(i + 0.9), middle + (z - middle) * out];
-    }), this.uClock);
     this.cloud = look.billboards(Array.from({ length: 34 }, (_, i) => {
       const [x, z] = walls[Math.floor(((i + roll(i)) / 34) * walls.length)];
-      return { place: [middle + (x - middle) * 0.97, 1.1, middle + (z - middle) * 0.97, roll(i + 0.5)], size: [4.5, 3.2] };
+      return { place: [middle + (x - middle) * 0.97, 1.1, middle + (z - middle) * 0.97, roll(i + 0.5)], size: [7, 5] };
     }), dust(this.uClock));
-    this.group.add(this.hall, this.stones, this.cloud);
+    this.group.add(this.hall, this.cloud);
     this.mend();
   }
 
@@ -251,7 +208,7 @@ export class Illusion {
     this.hurt = 0;
     this.awake = false;
     this.uBreak.value = this.uClock.value = 0;
-    this.hall.visible = this.stones.visible = this.cloud.visible = false;
+    this.hall.visible = this.cloud.visible = false;
     this.machine.visible = this.halo.visible = true;
     this.machine.rotation.z = 0;
     for (const m of this.fallers) m.visible = true;
@@ -266,7 +223,7 @@ export class Illusion {
   shatter() {
     if (this.time >= 0) return;
     this.time = 0;
-    this.hall.visible = this.stones.visible = this.cloud.visible = true;
+    this.hall.visible = this.cloud.visible = true;
     this.halo.visible = false;
     this.swap?.(true);
   }

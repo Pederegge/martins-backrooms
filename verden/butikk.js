@@ -297,7 +297,7 @@ export class Shop {
     const mine = pick && owns(pick.id);
     write(pen, pick ? pick.name.toUpperCase() : 'TOUCH A THING', 34, y - 20, 40, pick ? GOLD : ON, { weight: 800 });
     const less = pick && !mine && have < pick.price;
-    write(pen, !pick ? 'THE CHIMP TRIES IT ON FOR YOU' : mine ? (worn()[pick.slot] === pick.id ? 'YOU HAVE IT ON' : 'IT IS YOURS') : less ? `YOU NEED ${pick.price - have} MORE` : `COSTS ${pick.price} POINTS`, 34, y + 26, 25, less ? '#ff9a7a' : '#58b486', { weight: 700 });
+    write(pen, !pick ? 'THE APE TRIES IT ON FOR YOU' : mine ? (worn()[pick.slot] === pick.id ? 'YOU HAVE IT ON' : 'IT IS YOURS') : less ? `YOU NEED ${pick.price - have} MORE` : `COSTS ${pick.price} POINTS`, 34, y + 26, 25, less ? '#ff9a7a' : '#58b486', { weight: 700 });
     if (pick) write(pen, mine ? (worn()[pick.slot] === pick.id ? 'OFF' : 'WEAR') : 'BUY', w - 0.185 * DOTS, y, 44, less ? DIM : ON, { align: 'right', weight: 800 });
     map.needsUpdate = true;
   }

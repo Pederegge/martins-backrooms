@@ -814,7 +814,7 @@ export class Lobby {
       if (!beasts.length) text('NONE ARE AWAKE', 60, 180, 44);
     } else if (this.show === 'YOU') {
       text('SUBJECT NO. 4,771', 60, 66, 46);
-      ['SPECIES: CHIMP', 'TAKEN FROM: THE JUNGLE', `LIVES LEFT: ${this.quest.lives}`, 'STATUS: AWAKE', 'THE OTHER 4,770: GONE'].forEach((l, i) => text(l, 60, 156 + i * 66, 38));
+      ['SPECIES: APE', 'TAKEN FROM: THE JUNGLE', `LIVES LEFT: ${this.quest.lives}`, 'STATUS: AWAKE', 'THE OTHER 4,770: GONE'].forEach((l, i) => text(l, 60, 156 + i * 66, 38));
     } else {
       text('WE SEE YOU', 512, 256, 120, BAD, 'center');
     }

@@ -20,7 +20,7 @@ function serve() {
   });
 }
 // Lagringen slik den skal være når man fortsetter på en bane. over kan bytte ut felter.
-const trip = (map, over = {}) => ({ map, lives: 5, core: map !== 'bum', friends: null, skills: ['fart'], waiting: [], time: 0, route: 4, sword: map === 'romskip' ? { owned: true, power: 3, blaster: true } : { owned: false, power: 0, blaster: false }, ...over });
+const trip = (map, over = {}) => ({ map, lives: 5, core: !['havet', 'bum'].includes(map), friends: null, skills: ['fart'], waiting: [], time: 0, route: 5, sword: map === 'romskip' ? { owned: true, power: 3, blaster: true } : { owned: false, power: 0, blaster: false }, ...over });
 
 // map: banen, over «Continue». save: en annen lagring i råform. fresh: introen fra start. mode: en spillmodus. seed: gjør tilfeldighetene like hver gang.
 async function open({ map, over, save, fresh, mode, seed = 1, vr, w = 960, h = 600, scale = +(process.env.SKALA || 1), quiet, prepare, query = '', base = '' } = {}) {

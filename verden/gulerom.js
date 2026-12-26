@@ -48,15 +48,13 @@ const flat = (...colours) => {
 
 // Hvordan flatene ser ut i hver av de to filene. walls er bildene fra verden.js, etter romtype.
 const LOOKS = {
-  gulerom: (walls, ceiling, room) => ({
+  gulerom: (walls, room) => ({
     vegg: surface(walls[1].wall, { ...room, damp: 1, relief: 0.35, shine: 0.25 }),
     feil: surface(walls[3].wall, { ...room, dirt: 0.4, bright: 1.5, relief: 1.1, shine: 0.3 }),
     gulv: surface(walls[1].floor, { ...room, damp: 2, relief: 0.8 }),
-    tak: surface(ceiling, { ...room, dirt: 0.8 }),
     list: surface(flat([122, 102, 62]), { ...room, dirt: 0.8 }),
-    stal: surface(flat([116, 116, 108]), { ...room, dirt: 0.5 }),
   }),
-  kjeller: (walls, ceiling, room) => ({
+  kjeller: (walls, room) => ({
     vegg1: surface(walls[1].wall, { ...room, damp: 1, relief: 0.35, shine: 0.25 }),
     vegg2: surface(walls[2].wall, { ...room, damp: 1, dirt: 0.7, bright: 1.15, relief: 0.5, shine: 1 }),
     gulv2: surface(walls[2].floor, { ...room, dirt: 0.8, bright: 1.1, relief: 0.5, shine: 1, gloss: 0.6 }),
@@ -69,6 +67,9 @@ const LOOKS = {
     ...Object.fromEntries(GLOWS.map((rgb, i) => [`glod${i}`, glowing(rgb)])),
   }),
 };
+
+// Takplatene og stålet de lå i. De er i fila, men de sto i veien for romvesenene som kikker ned på deg.
+const GONE = ['tak', 'stal'];
 
 // Bildene av betong og blikk dekker mer enn de to meterne det ble regnet med i Blender.
 const STRETCH = { vegg4: [2 / 2.4, 2 / 2.4], vegg3: [2 / 3.6, 2 / 3.6], feil: [2 / 3.6, 2 / 3.6], gulv3: [2 / 3, 2 / 3], gulv4: [2 / 3, 2 / 3] };
@@ -126,19 +127,18 @@ function load(name, renderer, walls, lamps) {
       else map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
       return map;
     };
-    const [gltf, ceiling, things, light, blink, thingLight, thingBlink] = await Promise.all([
-      new GLTFLoader().loadAsync(here(`./modeller/${name}.glb`)), loader.loadAsync(here('../room/ceiling.webp')),
+    const [gltf, things, light, blink, thingLight, thingBlink] = await Promise.all([
+      new GLTFLoader().loadAsync(here(`./modeller/${name}.glb`)),
       picture('ting', true, true), picture('lys'), picture('blink'), picture('ting-lys'), picture('ting-blink'),
     ]);
-    Object.assign(ceiling, { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
     const tinted = name === 'kjeller';
-    const looks = LOOKS[name](walls, ceiling, { baked: [light, blink], tinted });
+    const looks = LOOKS[name](walls, { baked: [light, blink], tinted });
     const ting = surface(things, { baked: [thingLight, thingBlink], tinted, dirt: 0.25, bright: tinted ? 1.25 : 1 });
     const meshes = [];
     const pieces = {};
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {
-      if (!o.isMesh) return;
+      if (!o.isMesh || GONE.includes(o.material.name)) return;
       const { uv, position } = o.geometry.attributes;
       if (position.normalized) {
         o.geometry.setAttribute('position', unpacked(position));
