@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { shared } from './flater.js';
 import { smooth } from './smaatt.js';
 
-const [DAY, SUNSET, NIGHT, DAWN] = [55, 18, 150, 14]; // sekunder
+const [DAY, SUNSET, NIGHT, DAWN] = [30, 14, 150, 14]; // sekunder
 const AROUND = DAY + SUNSET + NIGHT + DAWN;
 // Lyset ute er bakt som skumring. Dette er hva det ganges med når sola er oppe, når den går ned og om natta.
 const NOON = [2.45, 2.25, 1.8];
@@ -17,8 +17,10 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 export class DayAndNight {
   // Der det ikke er åpent, er det alltid natt.
-  constructor(outdoors) {
+  // always er sant der det skal være dag hele tiden.
+  constructor(outdoors, always = false) {
     this.outdoors = outdoors;
+    this.always = always;
     this.time = 0;
     this.night = 1;
     this.work();
@@ -46,7 +48,8 @@ export class DayAndNight {
 
   update(delta) {
     const t = this.time % AROUND;
-    if (!this.falling) this.time += delta;
+    if (this.always) this.time = 0;
+    else if (!this.falling) this.time += delta;
     else if (t < DAY + SUNSET || t > DAY + SUNSET + NIGHT) this.time += delta * 12;
     this.work();
     this.use();

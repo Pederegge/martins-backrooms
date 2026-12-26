@@ -88,48 +88,6 @@ const STORIES = {
       if (r.at(11.6)) pip.begin('seek'); // en klem
     },
   },
-  // Det du har prøvd å ikke tenke på. Du ser deg selv løpe.
-  radio: {
-    long: 9.2, you: { x: 31.9, z: 46.4 }, beam: { x: 30.2, z: 39.6 },
-    sit: { 1: [-1.7, -6.8], 0: [-1.7, -6.8], 2: [-1.7, -6.8] },
-    radio: [-0.6, -1.75],
-    talk: [[1.5, 'radio1', '“They went up.”', 1.6], [4.0, 'radio2', '“I ran the other way.”', 2.2], [7.0, 'radio3', '“I’m done running.”', 2]],
-    play(r, t, delta) {
-      const { game: { head, sound }, jungle: { uniforms: u }, story: { beam } } = r;
-      r.ufo ??= new Ufo(r.world);
-      if (r.at(0.05)) { sound.from('straale', [beam.x, 3, beam.z], { level: 0.9, reach: 9 }); r.you.begin('cower', { length: 9 }); }
-      const out = 1 - smooth(t, 6.4, 7);
-      r.spot ??= new THREE.Vector2(beam.x, beam.z);
-      u.uSpot.value.copy(r.spot);
-      u.uGlow.value = out;
-      u.uBeam.value = out;
-      u.uStorm.value = 0.7;
-      u.uDusk.value = 0.8;
-      r.ufo.update(40 + t, { spot: r.spot, ground: r.game.bane.earthAt(beam.x, beam.z), come: 1, beam: out, head, away: 0.02 * smooth(t, 6.6, 9.2) ** 2 });
-      // De henger i lyset og strekker seg etter deg, og blir borte én etter én.
-      for (const [i, m] of r.mates.filter((n) => n !== r.you).entries()) {
-        const { chimp } = m;
-        const rise = 0.5 + 0.95 * i + 0.75 * Math.min(t, 3 + i) + 3.4 * Math.max(0, t - 3 - i) ** 1.6;
-        chimp.x = beam.x + 0.65 * Math.sin(i * 2.1 + t * 0.3);
-        chimp.z = beam.z + 0.65 * Math.cos(i * 2.1 + t * 0.3);
-        chimp.ground = rise;
-        chimp.root.visible = rise < 9.5;
-        m.turn(delta, r.you.x, r.you.z, 4);
-        const hand = (s) => m.at(s * 0.2, 0.75 + 0.08 * Math.sin(t * 6 + s + i), 0.42);
-        chimp.update(delta, head, { look: new THREE.Vector3(r.you.x, 0.6, r.you.z), mood: 'horror', roll: 0.25 * Math.sin(t * 1.3 + i * 2), hands: { L: hand(1), R: hand(-1) } });
-      }
-      // Du ser opp på dem. Så snur du og løper, rett forbi der du står nå.
-      const { you } = r;
-      if (t > 2.1) {
-        if (r.at(2.15)) you.leave();
-        if (r.flee.length > 1 && gap(you, r.flee[0]) < 0.7) r.flee.shift();
-        if (gap(you, r.flee[0]) > 0.6) you.update(delta, head, { ...r.flee[0], close: 0.4, speed: 4.4 }); else you.chimp.root.visible = false;
-        r.steps = (r.steps ?? 0) - delta;
-        if (r.steps < 0 && t < 5.5) { r.steps = 0.19; r.noiseAt('steg', you, 0.9); }
-      } else you.update(delta, new THREE.Vector3(beam.x, 2.5, beam.z), { x: you.x, z: you.z, close: 1, act: 'cower' });
-    },
-    own: true,
-  },
   // Det samme en gang til, og nå ser du alt. Strålen var på vei mot deg, og tre par hender dyttet deg ut av den.
   door: {
     long: 10.2, you: { x: 31.9, z: 44.6 }, beam: { x: 30.2, z: 39.6 }, night: true,

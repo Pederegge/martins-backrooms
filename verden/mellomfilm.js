@@ -8,6 +8,7 @@ import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 import { keepsake } from './pynt.js';
+import { note } from './funn.js';
 
 const PATIENCE = 5; // så lenge ventes det på apene
 
@@ -140,7 +141,7 @@ const FILMS = {
       f.noise.set({ level: talks ? 0.3 : 0.9 });
       if (f.at(1.2)) { f.hear('husk-by1', radio.position, 1.7, 5); game.say('“Is anyone there?\nIt’s me, Pip!”', 2.7); }
       if (f.at(4.3)) { f.hear('husk-by2', radio.position, 1.7, 5); game.say('“I’m on an island.\nI’m scared.”', 2.7); }
-      if (f.at(7.3)) f.think('by3', '“Pip! I’m coming!”', 1.8);
+      if (f.at(7.3)) { f.think('by3', '“Pip! I’m coming!”', 1.8); note('minne-radio'); } // til samleboka
     }, end(f) { f.noise?.stop(); f.radio?.removeFromParent(); } },
     { long: 4.6, go(f) {
       const { chapter } = f.game.quest;

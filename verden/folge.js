@@ -55,12 +55,25 @@ const FEET = 0.2 * SIZE;               // så langt under midten er føttene
 const SHOULDER = new THREE.Vector3(-0.25, -0.235, 0.0);
 const FLIGHT = 0.32;                   // sekunder fra skulderen til bobla
 const LETTERS = 34;                    // bokstaver i sekundet når den snakker rolig
-const SYLLABLE = 0.115;                // sekunder mellom stavelsene
-const VOICE = 'papegoye-prat2';
-const [CLIPS, CLIP] = [12, 0.25];      // stavelsene først i lydfila
-const CALLS = ['skrik', 'kra', 'awak', 'floyt', 'opp', 'trille', 'hvin']; // og så de lengre lydene, i denne rekkefølgen
-const CALL = 0.5;
-const [SHORT, LATE] = [5, 2.5];         // så mange stavelser når det haster, og så mange sekunder for sent kan den begynne
+const VOICE = 'papegoye-ekte2';         // ekte papegøyer, laget av papegoye_ekte.py
+const SLOT = 0.9;                      // hver lyd har så mange sekunder i lydfila
+const CALLS = { skrik: [[0, 0.5], [1, 0.55], [2, 0.32]], rop: [[3, 0.47], [4, 0.44], [5, 0.49], [6, 0.45]], floyt: [[7, 0.86], [8, 0.7]] }; // plassen i fila, og hvor lenge den varer
+const [AKS, AK] = [8, 0.25];           // og så de korte stavelsene, klippet ut av de samme skrikene
+const [BEAT, BREATH, MOST] = [0.125, 0.07, 14]; // sekunder per stavelse, pausen mellom ordene, og flest stavelser
+const TUNES = [[1.2, 1.5, 1.2, 1.7], [1.6, 1.35, 1.15, 1.35], [1.15, 1.15, 1.55, 1.3, 1.8], [1.7, 1.2, 1.7, 1.25], [1.1, 1.3, 1.5, 1.75]]; // hvor lyst hver stavelse er
+const [LOUD, ROOM] = [3, 0.12];          // styrken, og så mye av den som går ut i rommet og kommer tilbake
+const CALLS_END = 9 * SLOT;
+const TOOTS = [[0, 0.2], [0.5, 0.42]].map(([from, long]) => ({ from: CALLS_END + AKS * AK + from, long })); // en kort og en lang plystretone
+// Små stubber den plystrer for seg selv: [halvtoner, lang eller kort, pause etterpå]
+const DITTIES = [
+  [[0, 0, 0.03], [4, 0, 0.03], [7, 0, 0.12], [4, 0, 0.03], [9, 1, 0]],
+  [[7, 0, 0.02], [5, 0, 0.02], [7, 0, 0.2], [0, 1, 0]],
+  [[0, 1, 0.05], [2, 0, 0.02], [0, 0, 0.02], [-3, 0, 0.1], [5, 1, 0]],
+  [[5, 0, 0.12], [5, 0, 0.12], [9, 0, 0.02], [7, 0, 0.02], [2, 1, 0]],
+  [[-3, 0, 0.02], [0, 0, 0.02], [4, 1, 0]],
+];
+const [CALM, SOFT] = [[45, 100], 0.4]; // så mange sekunder med ro før den plystrer for seg selv, og hvor svakt
+const LATE = 2.5;                      // så mange sekunder for sent kan den begynne
 const HUSH = 1;                        // minst så mange sekunder mellom hver gang den lager lyd
 const [WIDE, TALL, LINE] = [1024, 256, 76];
 const PLATE = [18, 16, 13];
@@ -196,6 +209,7 @@ export class Companion {
     this.lit = 0;       // sekunder til lyset måles igjen
     this.glow = [0.6, [1, 1, 1]];
     this.glance = { left: 0, yaw: 0, nod: 0, tilt: 0 };
+    this.calm = CALM[0]; // sekunder til den plystrer for seg selv
     this.spoke = -99;   // da den sist fløy fram
     this.here = { quest: null, lives: 0, lost: 0, told: [] }; // hva som har skjedd på denne banen
     try { this.heard = new Set(JSON.parse(localStorage.getItem(HEARD)) ?? []); } catch { this.heard = new Set(); }
@@ -249,7 +263,7 @@ export class Companion {
   get struggling() { return this.here.lost >= TIRED; }
 
   // Et lite pip fra skulderen, uten tekst.
-  chirp() { this.babble(this.game, 1, true); }
+  chirp() { this.call(this.game, 'hint'); }
 
   // Er det så skummelt at den bare skriker kort?
   get tense() {
@@ -325,8 +339,7 @@ export class Companion {
       this.seen.value.w = first;
       this.write();
     }
-    const count = Math.max(2, Math.round(this.letters / LETTERS / SYLLABLE));
-    this.babble(game, this.chat ? count : Math.min(SHORT, count), /[?!]$/.test(text), danger);
+    this.call(game, danger ? 'redd' : this.chat ? text : 'hei');
     return true;
   }
 
@@ -340,34 +353,69 @@ export class Companion {
     });
   }
 
-  // Tullespråket: noen få stavelser som gjentas i nytt mønster og ny tonehøyde hver gang, ofte med et skrik først og plystring eller nebbklikk til slutt.
-  // Er det fare, er det bare et redd hvin.
-  phrase(count, rises, danger) {
-    const any = (list) => list[Math.floor(Math.random() * list.length)];
-    const sound = (name, at, rate) => ({ from: CLIPS * CLIP + CALLS.indexOf(name) * CALL, long: CALL, at, rate });
-    if (danger) return [sound('hvin', 0, 1 + 0.15 * Math.random())];
+  // Den prater i takt med teksten: et lite «ak» for hver stavelse, i en liten melodi som er ny hver gang, og pause mellom ordene.
+  // Så kommer poenget: plystring som svinger opp etter et spørsmål, og et langt skrik etter et utrop. Er det fare, roper den to ganger.
+  phrase(text) {
     const said = [];
+    const any = (list) => list[Math.floor(Math.random() * list.length)];
     let at = 0;
-    if (Math.random() < 0.5) { said.push(sound(any(['skrik', 'kra', 'awak']), 0, 0.95 + 0.2 * Math.random())); at = 0.42; }
-    const words = Array.from({ length: 2 + Math.floor(Math.random() * 2) }, () => Math.floor(Math.random() * CLIPS));
-    const base = 0.92 + 0.2 * Math.random();
-    for (let i = 0; i < count; i++) {
-      const last = i === count - 1;
-      const pick = Math.random() < 0.25 ? Math.floor(Math.random() * CLIPS) : words[i % words.length];
-      said.push({ from: pick * CLIP, long: CLIP, at, rate: base * (1 + 0.16 * Math.sin(i * 1.9) + 0.08 * Math.random()) * (last && rises ? 1.3 : 1) });
-      at += SYLLABLE * (0.85 + 0.3 * Math.random() + (i % words.length === words.length - 1 ? 0.35 : 0));
+    const add = (name, rate, bend = 1, pause = 0.05) => {
+      const [slot, long] = any(CALLS[name]);
+      said.push({ from: slot * SLOT, long, at, rate, bend, last: long / (rate * (1 + bend) / 2) });
+      at += said.at(-1).last + pause;
+    };
+    if (text === 'redd') { add('rop', 1.1); add('rop', 1.25, 1.15); return said; }
+    if (text === 'hint') { add('floyt', 1.1, 1.25); return said; }
+    if (text === 'hei') { add('skrik', 1.2, 1.2); return said; }
+    const tune = any(TUNES);
+    const base = 0.95 + 0.12 * Math.random();
+    let n = 0;
+    for (const word of text.split(/\s+/)) {
+      const beats = Math.max(1, (word.replace(/e\b/i, '').match(/[aeiouy]+/gi) ?? []).length);
+      for (let i = 0; i < beats && n < MOST; i++, n++) {
+        const rate = base * tune[n % tune.length];
+        said.push({ from: CALLS_END + Math.floor(Math.random() * AKS) * AK, long: 0.2, at, rate, bend: i === beats - 1 ? 1.12 : 0.9, last: 0.16 / rate });
+        at += BEAT;
+      }
+      if (n < MOST) at += BREATH;
     }
-    if (Math.random() < 0.6) said.push(sound(rises ? any(['opp', 'floyt']) : any(['trille', 'floyt', 'kra']), at + 0.06, 0.95 + 0.15 * Math.random()));
+    at += 0.04;
+    if (/\?$/.test(text)) add('floyt', 1.05, 1.35);
+    else if (/!$/.test(text)) add('skrik', 1.15, 1.25);
+    else said.push(...this.ditty(at));
     return said;
   }
 
-  babble(game, count, rises, danger = false) {
-    if (this.time - this.quiet < HUSH) return;
-    this.quiet = this.time;
-    this.sing(game, this.phrase(count, rises, danger));
+  ditty(at = 0) {
+    const key = 1.05 + 0.2 * Math.random();
+    return DITTIES[Math.floor(Math.random() * DITTIES.length)].map(([tone, long, pause]) => {
+      const rate = key * 2 ** (tone / 12);
+      const { from, long: length } = TOOTS[long];
+      const note = { from, long: length, at, rate, bend: long ? 1.06 : 1, last: length / rate };
+      at += note.last + pause;
+      return note;
+    });
   }
 
-  sing(game, said) {
+  // Er det rolig og ingen har sagt noe på en stund, plystrer den litt for seg selv. Er det skummelt, begynner ventingen på nytt.
+  hum(delta, threat) {
+    const { game } = this;
+    if (this.tense) this.calm = CALM[0];
+    if (this.out || this.tense || threat || game.under || game.note.visible || this.time - this.quiet < 12) return;
+    this.calm -= delta;
+    if (this.calm > 0) return;
+    this.calm = CALM[0] + (CALM[1] - CALM[0]) * Math.random();
+    this.quiet = this.time;
+    this.sing(game, this.ditty(), SOFT);
+  }
+
+  call(game, text) {
+    if (this.time - this.quiet < HUSH) return;
+    this.quiet = this.time;
+    this.sing(game, this.phrase(text));
+  }
+
+  sing(game, said, soft = 0) {
     const { context } = game;
     if (!game.sound || !context) return;
     const from = context.currentTime + FLIGHT * 0.6;
@@ -375,18 +423,38 @@ export class Companion {
       const { sound } = game; // kan være en ny bane siden lyden ble hentet
       if (!sound || sound.stopped || context.currentTime > from + LATE) return;
       const first = Math.max(context.currentTime, from);
-      const end = Math.max(...said.map((s) => s.at + s.long / s.rate));
-      sound.give(first - context.currentTime + end);
-      const gain = new GainNode(context);
-      gain.connect(sound.talk);
+      const end = Math.max(...said.map((s) => s.at + s.last));
+      if (!soft) sound.give(first - context.currentTime + end); // alt annet viker når den sier noe, men ikke når den plystrer for seg selv
+      const gain = new GainNode(context, { gain: LOUD * (soft || 1) });
+      // Stemmen kommer derfra Mango er, og litt av den kastes tilbake av rommet. Den blir ikke svakere av avstanden.
+      const panner = new PannerNode(context, { panningModel: 'HRTF', rolloffFactor: 0 });
+      const room = new GainNode(context, { gain: ROOM });
+      gain.connect(panner).connect(sound.talk);
+      gain.connect(room).connect(sound.klang.in);
+      this.song = { said, first, end: first + end, panner };
+      this.place(context);
       let left = said.length;
       for (const s of said) {
         const source = new AudioBufferSourceNode(context, { buffer, playbackRate: s.rate });
+        source.playbackRate.setValueAtTime(s.rate, first + s.at);
+        source.playbackRate.linearRampToValueAtTime(s.rate * s.bend, first + s.at + s.last);
         source.connect(gain);
         source.start(first + s.at, s.from, s.long);
-        source.onended = () => { left--; if (!left) gain.disconnect(); };
+        source.onended = () => { left--; if (!left) for (const node of [gain, room, panner]) node.disconnect(); };
       }
     }).catch(() => {});
+  }
+
+  // Lyden følger med når den flyr. Svarer hvor åpent nebbet er akkurat nå.
+  place(context) {
+    const { song, group } = this;
+    if (!song) return 0;
+    const now = context.currentTime;
+    if (now > song.end) { this.song = null; return 0; }
+    group.getWorldPosition(a);
+    ['X', 'Y', 'Z'].forEach((axis, i) => { song.panner[`position${axis}`].value = a.getComponent(i); });
+    const note = song.said.find((s) => now >= song.first + s.at && now < song.first + s.at + s.last);
+    return note ? Math.sin(Math.PI * clamp((now - song.first - note.at) / note.last, 0, 1)) ** 0.5 : 0;
   }
 
   // Går noe galt med papegøya, forsvinner den, og teksten står der som før. Spillet skal aldri stoppe for dens skyld.
@@ -465,20 +533,20 @@ export class Companion {
         lookNod = this.glance.nod;
       }
     }
+    this.hum(delta, threat);
     this.sits.visible = !flying;
     this.flies.visible = flying;
     this.air.visible = Boolean(game.under);
 
-    const chatting = talking && !flying && this.spoken < this.chat;
-    const beat = chatting ? Math.abs(Math.sin((this.spoken / SYLLABLE) * Math.PI)) : 0;
+    const beat = game.context ? this.place(game.context) : 0;
     const scared = this.tense || (talking && this.danger);
     this.fear = damp(this.fear, scared ? 1 : 0, scared ? 9 : 2, delta);
-    u.uJaw.value = damp(u.uJaw.value, chatting ? 0.25 + 0.75 * beat : talking && this.danger ? 0.7 : 0, 30, delta);
+    u.uJaw.value = damp(u.uJaw.value, beat, 30, delta);
     u.uCrest.value = damp(u.uCrest.value, this.fear > 0.5 || (talking && this.excited) ? 1 : 0.15, 9, delta);
     u.uFlap.value = damp(u.uFlap.value, talking && !flying && this.excited && this.time - this.said < 1.3 ? 0.8 : 0, 10, delta);
     u.uWide.value = this.fear;
     u.uShake.value = this.fear;
-    u.uHop.value = chatting ? 0.018 * beat : 0;
+    u.uHop.value = flying ? 0 : 0.018 * beat;
     const { uTurn, uGaze } = u;
     const tilt = talking ? 0.14 * Math.sin(this.time * 2.7) * (1 - this.fear) : threat || ahead ? 0 : this.glance.tilt;
     uTurn.value.set(damp(uTurn.value.x, lookYaw, 10, delta), damp(uTurn.value.y, lookNod, 10, delta), damp(uTurn.value.z, tilt, 10, delta));

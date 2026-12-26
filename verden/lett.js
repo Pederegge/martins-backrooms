@@ -22,22 +22,24 @@ export const GUARDS = 5;       // så mange vakter går runder på øya
 export const HUNT = 6;         // sekunder du må holde deg skjult på øya før de slutter å lete etter deg
 export const RELIEF = 40;      // sekunder før en ny vakt tar over runden til en du har felt
 export const SEEN = 0.75;        // hvor fort du blir oppdaget på øya. Halvparten er dobbelt så snilt
-export const HEAD = 4;         // så mange raketter tåler hodet til blekkspruten når alle armene er skutt av. Hver arm tåler én
-export const LOADED = 3;       // så mange raketter ligger det i bazookaen når du finner den
-export const CRATE = 2;        // og så mange i hver kasse som driver i sjøen
-export const MOST_ROCKETS = 5; // flere får du ikke med deg
+export const HEAD = 4;         // så mange raketter tåler hodet til blekkspruten når alle armene er skutt av. En rakett tar to armer
+export const ROCKETS = 5;      // så mange raketter er det plass til. Det kommer alltid flere før du går tom
 export const HULL = 7;         // så mange støt tåler båten
 export const PRANKS = 2;       // så mange av husene har noe som venter på deg
 
 // Kopiene av apene som slipper ut når du velger feil. health er slagene de tåler, og chase farten når de jager, i meter i sekundet.
-export const COPIES = { health: 3, chase: 1.7, stamina: 8, breath: 9 };
+export const COPIES = { health: 3, chase: 2.2, stamina: 12, breath: 6 };
 
 // Hvor mange monstre som er på hvert kart. Der det ikke står noe, bestemmer kartet selv.
 export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 3 };
 
-// Den første banen er den letteste: monstrene er trege, ser og hører dårlig, og gir seg fort. Se monstre/jeger.js.
+// Den første banen er den letteste: monstrene er litt tregere der, og gir seg før. De skal likevel søke etter deg og følge etter. I brillene løper man 3,6 meter i sekundet, så alt under det halve føles som om de ikke bryr seg. Se monstre/jeger.js.
 // På romskipet får du litt mer fred, for der er det også hender ovenfra. Bare ett av dem jager deg om gangen. restless er hvor lenge det går uten å ha sett deg før det går dit du er. turns er sekunder de andre venter etterpå, og later hvor mye lenger hvert av dem går rundt før det bryr seg om deg.
-export const GENTLE = { 'martins-kart': { walk: 1, chase: 1.45, sight: 8, hearing: 3, memory: 3.5, stamina: 6, breath: 22, calm: 25, closer: 0.4, turns: 14, later: 25, restless: 42, notice: 1.6 }, bum: { calm: 14, breath: 12, restless: 20 }, romskip: { calm: 18, turns: 4, breath: 12, restless: 20 } };
+export const GENTLE = {
+  'martins-kart': { walk: 1.35, chase: 1.8, rush: 0.45, scent: 2, sight: 12, hearing: 6, memory: 6, stamina: 11, breath: 10, calm: 14, closer: 0.4, turns: 7, later: 12, restless: 14, notice: 1.2 },
+  bum: { walk: 1.6, chase: 2.7, rush: 0.4, scent: 2.5, sight: 16, hearing: 7, memory: 7, stamina: 16, breath: 8, calm: 8, restless: 12, notice: 0.9 },
+  romskip: { walk: 1.5, chase: 2.4, rush: 0.4, scent: 2.5, memory: 6, stamina: 14, calm: 12, turns: 3, breath: 8, restless: 13 },
+};
 
 // Hvor raske, våkne og utholdende monstrene og ålen er på de andre banene, der 1 er vanlig.
 export const FIERCE = { havet: 0.8, bum: 0.85, kopiene: 1, romskip: 1.05 };
@@ -49,24 +51,40 @@ export const EASIEST = 0.65;
 // de gule gangene, det mørke i sørvest, det våte i midten og de blå rommene innerst.
 export const REACH = { 'martins-kart': { apart: 9, zones: [[8, 27], [28, 52], [53, 77], [78, 110]] }, romskip: { apart: 14 } };
 
-// Spillmodusen der du er monsteret. For hver runde: hvor mange aper som gjemmer seg, sekundene du har, og hvor fort de løper mens de har krefter.
-// Etter den siste runden i lista fortsetter det med de samme tallene, men med fem sekunder mindre for hver runde ned til least.
-export const PREY = {
-  rounds: [
-    { chimps: 3, time: 150, run: 1.7 }, { chimps: 4, time: 140, run: 2 }, { chimps: 4, time: 125, run: 2.3 },
-    { chimps: 5, time: 120, run: 2.6 }, { chimps: 6, time: 125, run: 2.7 },
+// Be the monster. En omgang er rounds runder, og plans er rundene etter tur: hvor mange som er monster fra starten, sekundene, og hvor fort apene løper.
+// walk, chase, sight, stamina og sniff er for apene som er monstre. patience er sekunder før de lukter deg bak et forheng, nose hvor ofte de velger stedet ditt, og every hvor mange andre steder de tar først.
+export const CATCH = {
+  rounds: 4, apes: 5, most_bodies: 2,
+  pick: { first: 30, next: 18, all: 1.5 }, head: 12, after: 4, show: 25, // sekunder til å velge, til å gjemme seg, før neste runde, og med vinneren på skjermen
+  points: { take: 15, all: 20, safe: 15, second: 0.5 },                  // for hver du tar, for å ta alle, for å klare hele runden, og for hvert sekund du ikke er tatt
+  plans: [
+    { monsters: 1, time: 110, run: 1.75, walk: 1, chase: 1.45, sight: 5.5, stamina: 5, sniff: 3, patience: 36, nose: 1, every: 3, grace: 7, open: 0.4 },
+    { monsters: 1, time: 80, run: 2, walk: 1.1, chase: 1.5, sight: 6, stamina: 6, sniff: 3, patience: 32, nose: 1.4, every: 2, grace: 6, open: 0.5 },
+    { monsters: 2, time: 100, run: 2.3, walk: 1.15, chase: 1.65, sight: 6.5, stamina: 6, sniff: 3.2, patience: 30, nose: 1.6, every: 2, grace: 5, open: 0.55 },
+    { monsters: 2, time: 90, run: 2.4, walk: 1.2, chase: 1.7, sight: 7, stamina: 7, sniff: 3.5, patience: 27, nose: 1.8, every: 2, grace: 4, open: 0.6 },
+    { monsters: 2, time: 90, run: 2.6, walk: 1.25, chase: 1.8, sight: 7.5, stamina: 8, sniff: 4, patience: 25, nose: 2, every: 1, grace: 3.5, open: 0.65 },
+    { monsters: 2, time: 95, run: 2.7, walk: 1.3, chase: 1.85, sight: 7.5, stamina: 8, sniff: 4, patience: 24, nose: 2, every: 1, grace: 3, open: 0.7 },
   ],
-  least: 80, tired: 1.2, breath: 4.5, bonus: 5, head: 8, mercy: 15, most: 45, // mercy er sekunder ekstra for hver gang du taper runden, og most det meste du får
+  step: 2, more: 0.03, most: 0.18, // så mange trinn lenger ute begynner neste omgang, og så mye fortere går det etter det siste
+  tired: 1.2, breath: 4.5,
 };
 
 // De uendelige gangene. floors er hvor mange monstre og hvilke slag det er på hver etasje, og siste linje gjelder videre nedover.
 export const DEEPER = {
   lives: 3,
-  floors: [['vanlig'], ['liten'], ['sag'], ['vanlig', 'liten'], ['stor', 'kryper'], ['sag', 'hornet'], ['vanlig', 'kryper', 'stor'], ['sag', 'liten', 'hornet'], ['kjempe', 'kryper', 'sag']],
-  calm: (floor) => Math.max(8, 19 - 2 * floor),                  // sekunder du får i fred når du kommer
-  fierce: (floor) => Math.min(1.3, 0.82 + 0.055 * (floor - 1)), // hvor raske og våkne de er, der 1 er vanlig
+  time: 100,                                                      // sekunder på klokka når du begynner
+  bonus: (floor) => Math.max(28, 72 - 5 * floor),                // og så mange du får når du kommer ned hit
+  points: { floor: 25, banana: 5, gold: 50 },                     // og ett for hvert sekund du holder ut
+  bunches: (floor) => Math.min(11, 5 + floor),                    // klaser med bananer
+  floors: [['vanlig'], ['liten', 'vanlig'], ['sag', 'liten'], ['vanlig', 'liten', 'kryper'], ['stor', 'kryper', 'sag'], ['sag', 'hornet', 'liten'], ['vanlig', 'kryper', 'stor', 'liten'], ['sag', 'liten', 'hornet', 'kryper'], ['kjempe', 'kryper', 'sag', 'hornet']],
+  calm: (floor) => Math.max(3, 9 - floor),                        // sekunder du får i fred når du kommer
+  later: (floor) => Math.max(1, 5 - floor / 2),                   // og så mye lenger for hvert monster til
+  fierce: (floor) => Math.min(1.45, 0.86 + 0.07 * (floor - 1)),  // hvor raske og våkne de er, der 1 er vanlig
   restless: (floor) => Math.max(9, 20 - 1.5 * floor),           // sekunder uten å ha sett deg før et monster går dit du er
-  patience: (floor) => Math.max(75, 170 - 10 * floor),          // sekunder før alle vet hvor du er
+  nose: (floor) => Math.max(3.5, 11 - floor),                     // sekunder mellom hver gang ett av dem får teften av deg
+  rest: (floor) => Math.max(1.5, 7 - 0.7 * floor),                // lenger enn dette hviler de ikke etter en jakt
+  arrows: (floor) => Math.max(1, 7 - floor),                      // piler på veggene som viser veien
+  last: 4.2,                                                      // så fort kan de løpe når tiden er ute, i meter i sekundet
   size: (floor) => Math.min(23, 11 + floor),                    // hvor bredt gulvet er, i ruter
 };
 
@@ -91,22 +109,6 @@ export const BOSSES = {
   ],
 };
 
-// Gjemsel. For hver natt: sekundene du har til å gjemme deg, sekundene det varer, monsteret, hvor fort det går og jager, hvor langt det ser i mørket,
-// hvor lenge det orker å jage og snuser på hvert sted, sekundene du kan bli på ett sted før det lukter deg, hvor gjerne det leter akkurat der du er,
-// og hvor mange andre steder det høyst snuser på før det er din tur. grace er sekundene du får på deg etter «Move!»,
-// og open hvor ofte det går rett mot deg når du ikke har gjemt deg.
-export const NIGHTS = {
-  lives: 3,
-  nights: [
-    { head: 25, time: 60, kind: 'vanlig', walk: 0.9, chase: 1.35, sight: 5, stamina: 5, sniff: 3, patience: 40, nose: 1, every: 2, grace: 7, open: 0.45 },
-    { head: 20, time: 75, kind: 'vanlig', walk: 1, chase: 1.5, sight: 6, stamina: 6, sniff: 3.5, patience: 36, nose: 1.8, every: 2, grace: 6, open: 0.55 },
-    { head: 18, time: 90, kind: 'kryper', walk: 1.1, chase: 1.6, sight: 6.5, stamina: 6, sniff: 4, patience: 33, nose: 1.6, every: 2, grace: 5, open: 0.6 },
-    { head: 15, time: 100, kind: 'hornet', walk: 1.15, chase: 1.7, sight: 7, stamina: 7, sniff: 4.5, patience: 30, nose: 1.8, every: 1, grace: 4, open: 0.65 },
-    { head: 13, time: 110, kind: 'kryper', walk: 1.25, chase: 1.8, sight: 7.5, stamina: 8, sniff: 5, patience: 27, nose: 2, every: 1, grace: 3, open: 0.7 },
-  ],
-  more: { time: 10, most: 150 }, // og så mye lengre blir hver natt etter det
-};
-
 // Kokosnøttkastingen. Runden er lik hver gang, så poengene kan sammenlignes. Tallene i par går fra starten av runden til slutten.
 export const COCONUTS = {
   time: 60, apes: 3,
@@ -124,26 +126,38 @@ export const COCONUTS = {
 export const DISGUISES = {
   apes: 5, hearts: 3,
   rounds: [
-    { you: 'hide', seekers: 2, head: 22, time: 45, sharp: 0.7, run: 1.5 },
+    { you: 'hide', seekers: 2, head: 22, time: 50, sharp: 1.1, run: 1.6 },
     { you: 'seek', hiders: 4, head: 9, time: 100, sly: 0.3 },
-    { you: 'hide', seekers: 3, head: 18, time: 60, sharp: 1, run: 1.8 },
+    { you: 'hide', seekers: 3, head: 18, time: 65, sharp: 1.6, run: 1.9 },
     { you: 'seek', hiders: 5, head: 9, time: 95, sly: 0.7 },
   ],
+  hiccup: [8, 13],                       // sekunder mellom hver gang du hikker så de hører det. Når du er låst, holder du pusten dobbelt så lenge
   still: 1, near: [6, 1], close: [3, 3], // poeng i sekundet for å stå stille, og hvor mye mer når noen som leter er så nær
   dare: 10, daring: 9, lasted: 50,       // poeng for å lage lyd når noen er nærmere enn daring, og for å holde ut runden
   find: 40, wrong: 4,                    // poeng for hver du finner, og sekunder du mister når det bare var en ting
 };
 
-// Golden Ape: alle mot alle. Tidene er i sekunder, avstandene i meter, og liv og skade i hjerter.
+// Navnet på modusen der alle er mot alle. Det står bare her. Nøkkelen er duell, og den endres ikke, for den er i lagringen til folk.
+export const DUEL_NAME = 'Gun Ape PvP';
+// Alle mot alle. Tidene er i sekunder, avstandene i meter, og liv og skade i hjerter.
 export const DUEL = {
-  bots: 4, time: 240, health: 4,
+  bots: 3, time: 240, health: 4,
   heal: { after: 6, speed: 0.6 }, bananas: 3,   // så lenge etter et treff du begynner å bli bedre, og hva bananene gir
-  safe: 1.6, away: 3, quick: 4,                 // urørlig når du kommer inn, borte når du er dunket, og så tett må to dunk være for å telle som to på rad
-  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 2 }, self: 0.5,
-  rounds: { start: 24, box: 20, most: 40, heavy: 3 }, nuts: { start: 1, pile: 2, most: 4 }, rockets: 2,
-  again: { ammo: 14, nuts: 18, bazooka: 38, bananas: 22 },
-  blast: { nøtt: 2.3, rakett: 3, stor: 1.5 }, fuse: 1.1,
+  safe: 2.6, away: 4.5, quick: 4,                 // urørlig når du kommer inn, borte når du er dunket, og så tett må to dunk være for å telle som to på rad
+  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 1.5, sverd: 2, hammer: 4, spyd: 3, pil: 3, granat: 4, skjold: 1 }, self: 0.5,
+  rounds: { start: 24, box: 20, most: 40, heavy: 3 },
+  // Det du bærer i tillegg til pistolen: hva du begynner med, hva du får når du finner det, og det meste du kan ha.
+  carry: {
+    nuts: { start: 1, pile: 2, most: 4 }, pines: { start: 1, pile: 2, most: 3 }, spears: { start: 0, pile: 2, most: 3 }, arrows: { start: 0, pile: 4, most: 4 }, rockets: { start: 0, pile: 2, most: 2 },
+    sword: { start: 0, pile: 1, most: 1 }, hammer: { start: 0, pile: 1, most: 1 }, shield: { start: 0, pile: 1, most: 3 },
+  },
+  again: { ammo: 14, nuts: 18, bananas: 22, pines: 20, spears: 20, bow: 32, bazooka: 38, sword: 26, hammer: 34, shield: 30 },
+  blast: { nøtt: 2.3, granat: 3, rakett: 3, stor: 1.5, pil: 1.8 }, fuse: 1.1, pine: 2,   // pine er lunta på ananasen, fra den slippes
+  melee: { reach: 1.35, ready: 0.5 },             // så langt når et slag fra en av apene, og så lenge ser du at det kommer
   gold: { first: 55, again: 40, last: 20, lies: 22, lasts: 22, tough: 0.5, prize: 3 },
   // Slik skyter apene: farten på kulene, sekunder mellom skuddene og mellom rekkene, og hvor skjevt de sikter i radianer.
-  bolt: 12, shots: [2, 4], every: 0.42, rest: [0.9, 2.2], miss: [0.06, 0.18], onYou: 2,
+  bolt: 12, shots: [2, 4], every: 0.42, rest: [0.9, 2.2], miss: [0.06, 0.18], onYou: 1,
+  // Du skal rekke å se dem: de kommer inn så langt unna, i ruter å gå. Er de utenfor synet ditt, roper de og venter så lenge før de skyter, og da bommer de mer.
+  // calm er pausen du får etter at noen har skutt på deg.
+  fair: { far: 6, side: 0.95, warn: 1.7, miss: 1.7, calm: 1.1 },
 };
