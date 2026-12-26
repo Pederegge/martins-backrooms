@@ -13,6 +13,7 @@ import { MIDDLE, country, crowns, farFalls, flock, heaven, lake, sky } from './k
 import { MOODS, Pile, air, falling, grit, gritMany, picture, setMood } from './ruinlys.js';
 import { rollB as roll } from './smaatt.js';
 import { leaf } from './tretopp.js';
+import { ARRIVE, Lookout } from './utsikt.js';
 import { bush, planks } from './villbygg.js';
 import { fireflies, heavens, night } from './villstoff.js';
 
@@ -86,16 +87,17 @@ const CHIME = { x: 64.6, z: 60.4, high: 1.5 };
 const FIRE = { x: 60, z: 65 };
 const HOME = { x: 29, y: 47, turn: 0 };
 
-export function map() {
+// Kommer du rett fra starten av spillet, er portal.first sant, og da går alt av seg selv, se utsikt.js.
+export function map(portal) {
   const bane = new Height({
-    name: 'Above the trees', key: 'krone', wide: WIDE / 2, long: LONG / 2, kill: 5, roof: 44, open: [[4, 4, WIDE - 4, LONG - 4]], start: { x: 29, y: 45, turn: 0 },
+    name: 'Above the trees', key: 'krone', wide: WIDE / 2, long: LONG / 2, kill: 5, roof: 44, open: [[4, 4, WIDE - 4, LONG - 4]], start: portal?.first ? ARRIVE : { x: 29, y: 45, turn: 0 },
     pieces: [...DECKS.map(([x0, x1, z0, z1, h]) => ({ x0, x1, z0, z1, h0: h, h1: h, along: 'x', solid: false })), ...BRIDGES],
     trunks: [], things: [{ type: 'portal', ...HOME, colour: 'gronn', to: 'jungel' }],
   });
   bane.air = 'dag';
   bane.bare = true; // ingen armbånd her heller, som i jungelen
   bane.build = (renderer) => build(bane, renderer);
-  bane.chapter = (quest) => new Crown(quest);
+  bane.chapter = (quest) => new Crown(quest, Boolean(portal?.first));
   return bane;
 }
 
@@ -315,7 +317,7 @@ function camp(wood, bark, green) {
 let clock = { step: 0, time: 12 }; // du kommer mens sola er på vei opp, og tiden huskes når du går ut og inn
 
 class Crown extends Secret {
-  constructor(quest) {
+  constructor(quest, first = false) {
     const { bane } = quest;
     super(quest, { hello: '', nuggets: [], slings: { list: ROPES, ...bane.vines } });
     this.hello = 'Above the trees!\nHit the chimes to change the sky.';
@@ -328,9 +330,10 @@ class Crown extends Secret {
     this.fires = new Fires(this.group, [{ at: [FIRE.x, DECKS[1][4] + 0.1, FIRE.z], flame: 0.85, reach: 11, tint: [3, 1.3, 0.4] }, ...bane.scenery.lit.map((at) => ({ at, tint: [2.2, 1.2, 0.48], reach: 8 }))]);
     bane.relight = () => { this.shaded = null; this.light(); };
     this.light();
+    if (first) { this.hello = ''; this.first = new Lookout(this); }
   }
 
-  get mood() { return { tension: 0.1, hunted: false }; }
+  get mood() { return this.first?.mood ?? { tension: 0.1, hunted: false }; }
 
   get lines() { return ['Above', 'the trees']; }
 
@@ -362,7 +365,7 @@ class Crown extends Secret {
 
   get near() { const { head } = this.game; return Math.hypot(head.x - CHIME.x, head.z - CHIME.z) < 2.2 && Math.abs(head.y - DECKS[1][4] - 1) < 1.6; }
 
-  pressUse() { if (this.near) this.strike(); }
+  pressUse() { if (this.first) this.first.press(); else if (this.near) this.strike(); }
 
   // Tiden løper til neste vakre stund på dagen.
   strike(hard = 0.7) {
@@ -406,6 +409,7 @@ class Crown extends Secret {
   update(delta) {
     super.update(delta);
     const { game } = this;
+    this.first?.update(delta);
     const before = clock.step;
     clock.time += delta * (this.goal === undefined ? 1 : HASTE);
     while (clock.time >= HOURS[clock.step][0]) {
@@ -431,7 +435,7 @@ class Crown extends Secret {
     this.ring = Math.max(0, this.ring - delta);
     while (this.tones?.length && this.tones[0].at <= this.time) { const { rate, level } = this.tones.shift(); game.sound?.from('metall', [CHIME.x, DECKS[1][4] + CHIME.high, CHIME.z], { level, rate, reach: 9 }); }
     this.pipes.forEach((m, i) => { m.rotation.x = 0.02 * Math.sin(this.time * 0.9 + i) + 0.3 * (this.ring / 3) ** 1.6 * Math.sin(this.ring * 9 + i * 1.3); m.rotation.z = 0.02 * Math.sin(this.time * 0.7 + i * 2); });
-    if (!game.inVR || !this.near) { this.last = null; return; }
+    if (!game.inVR || !this.near || this.first) { this.last = null; return; }
     const at = new THREE.Vector3(CHIME.x, DECKS[1][4] + CHIME.high, CHIME.z);
     this.last ??= {};
     for (const [side, hand] of Object.entries(game.hands())) {
@@ -453,6 +457,7 @@ class Crown extends Secret {
   }
 
   leave() {
+    if (this.first) { this.first.leave(); clock = { step: 0, time: 12 }; }
     this.bane.relight = null;
     night.value = 0;
     sky.uAurora.value = 0;

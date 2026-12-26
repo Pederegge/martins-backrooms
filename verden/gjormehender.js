@@ -1,5 +1,6 @@
 // Håndavtrykk i gjørme på stubben. Vennene dine har satt sine, og det er plass til ditt. Er det satt, står det der alltid.
 import * as THREE from 'three';
+import { trunkShape } from './jungel.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.avtrykk${TESTING ? '.test' : ''}`;
@@ -43,6 +44,14 @@ export function picture() {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   return map;
+}
+
+// Stubben de sitter på, lagt til i en Pile. y er bakken, og toppen er en ren flate med årringer.
+export function addStub(trunk, { x, y, z, r, tall, roots = 0.4 }) {
+  trunk.add(trunkShape({ x, y, z, r, tall, sides: 30, rows: 10, roots, seed: 0.37, broken: 1 }), new THREE.Matrix4(), [0.95, 0.88, 0.78]);
+  const at = (up) => new THREE.Matrix4().makeTranslation(x, y + tall + up, z);
+  trunk.add(new THREE.CylinderGeometry(r * 1.03, r * 1.03, 0.04, 28), at(-0.02), [1.7, 1.35, 0.9], 0.6);
+  for (const k of [0.2, 0.42, 0.62, 0.8, 0.95]) trunk.add(new THREE.TorusGeometry(r * k, 0.007, 4, 30).rotateX(Math.PI / 2), at(0.001), [0.6, 0.42, 0.26]);
 }
 
 export class HandPrints {
