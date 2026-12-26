@@ -55,13 +55,14 @@ export class Hero {
     this.pose(delta, { high, spin: 2 * Math.PI * smooth(s, 0, FLIGHT + 0.45), nod: V(-0.1 * down, 0.6 * glance, 0), hands: { L: hand(1), R: hand(-1) }, mood: s < UP ? 'horror' : 'scared' });
   }
 
-  // Ligger på magen i vannkanten, hoster to ganger, og løfter seg opp på hendene. coughs er når den hoster, og wakes når den løfter seg.
+  // Ligger på ryggen i vannkanten, hoster to ganger, og setter seg opp. coughs er når den hoster, og wakes når den setter seg.
   washed(delta, t, coughs, wakes) {
-    const up = smooth(t, wakes, wakes + 1.1);
-    const jolt = coughs.reduce((sum, c) => sum + Math.exp(-(((t - c) / 0.11) ** 2)), 0);
-    const hand = (side) => this.at(side * 0.34, 0.05, 0.62 - 0.36 * up);
-    this.pose(delta, { high: -0.32 + 0.32 * up + 0.05 * jolt, spin: 1.42 - 1.25 * up - 0.16 * jolt, hands: { L: hand(1), R: hand(-1) }, nod: V(-0.35 * (1 - up) + 0.5 * jolt, 0, 0.2 * (1 - up)), mood: up > 0.6 ? 'scared' : 'sad' });
+    const up = smooth(t, wakes, wakes + 1);
+    const jolt = coughs.reduce((sum, c) => sum + Math.exp(-(((t - c) / 0.12) ** 2)), 0);
+    const hand = (side) => this.at(side * (0.5 - 0.2 * up), 0.3 - 0.22 * up, 0.05 + 0.25 * up);
+    this.pose(delta, { high: -0.2 * (1 - up) + 0.04 * jolt, spin: -1.3 * (1 - up) + 0.28 * jolt, hands: { L: hand(1), R: hand(-1) }, nod: V(0.35 * jolt, 0.35 * up * Math.sin((t - wakes) * 2), 0.12 * (1 - up)), mood: up > 0.6 ? 'scared' : 'sad' });
     this.chimp.closed = up < 0.35;
+    this.chimp.heading = this.heading - 1.1 * smooth(t, wakes + 0.5, wakes + 2); // og så ser den seg om
   }
 
   // Flyter i vannet og holder seg oppe med armene.

@@ -15,11 +15,11 @@ const SHOTS = {
     if (f.at(2.7)) f.hear('sjimp-rop', f.mate, 1.2, 40);
     if (f.at(3.4)) f.think('strand2', '“Hold on, Pip!”', 1.8);
   } },
-  // Deg selv i vannkanten, sett utenfra. Du hoster vann og kommer deg opp på hendene.
+  // Deg selv i vannkanten, sett utenfra. Du hoster vann og setter deg opp.
   washed: { long: 5.4, go(f) {
     const { bane } = f.game;
     const [x, z] = [(bane.start().x + 0.5) * 2, (bane.start().y + 0.5) * 2];
-    f.me = f.hero({ x, z, heading: Math.PI - 0.3 });
+    f.me = f.hero({ x, z, heading: Math.PI + 0.5 });
     f.stand(x + 2.1, z - 1.5, { x, z: z - 0.1 }, -0.24);
     f.raise(bane.groundAt(x, z) + 0.8);
   }, play(f, t, delta) {

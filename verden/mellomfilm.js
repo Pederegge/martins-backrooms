@@ -38,8 +38,8 @@ function sits(f, delta) {
 // Du tumler ut av portalen, sett utenfra. Er pals gitt, kommer de etter deg.
 const comesOut = ({ long = 3.6, far = 3.6, high = 0.85, colour = 'gronn', pals = [], hum = 'portal' } = {}) => ({ long, go(f) {
   const { game } = f;
-  const { x, z } = game.head;
-  const heading = Math.atan2(game.forward.x, game.forward.z);
+  const { x, z } = f.start;
+  const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
   const [s, c] = [Math.sin(heading), Math.cos(heading)];
   const y = game.bane.groundAt(x, z);
   f.door = f.doorway({ x, z, y, colour });
@@ -60,7 +60,7 @@ const FILMS = {
   havet: [
     // Alene i det mørke vannet.
     { long: 3.4, go(f) {
-      const { x, z } = f.game.head;
+      const { x, z } = f.start;
       const y = f.game.bane.groundAt(x, z); // vannflaten
       f.stand(x + 0.7, z - 2.2, { x, z }, -0.05);
       f.raise(y + 0.42);
@@ -72,7 +72,7 @@ const FILMS = {
     } },
     { long: 8.2, go(f) {
       const { game } = f;
-      const { x, z } = game.head;
+      const { x, z } = f.start;
       f.stand(x, z, { x, z: z - 10 }, 0.2);
       f.raise(f.was.at.y + game.camera.position.y + 0.25);
       f.ship = new PrisonShip(game, game.scene, look.prop('#6b4632', { light: [0.6, 0.66, 0.68], glow: 0.25 }), { up: -12, near: 0.5, shine: [0.36, 0.06, 0.12] });
@@ -94,7 +94,7 @@ const FILMS = {
   // Du tror du er hjemme, og at du har funnet Pip. Ingen av delene er sant.
   bum: [
     comesOut({ colour: 'gronn' }),
-    { long: 4.2, go(f) { const { x, z } = f.game.head; f.stand(x, z, { x: x + 1, z: z + 10 }, 0.12); }, play(f) { if (f.at(0.8)) f.think('bum1', '“Sun! Am I home?”', 2.4); } },
+    { long: 4.2, go(f) { const { x, z } = f.start; f.stand(x, z, { x: x + 1, z: z + 10 }, 0.12); }, play(f) { if (f.at(0.8)) f.think('bum1', '“Sun! Am I home?”', 2.4); } },
     { long: 11.2, go(f) {
       const { game } = f;
       const { fakes, traps, bane } = f.game.quest;
@@ -122,8 +122,8 @@ const FILMS = {
     comesOut({ long: 3.4 }),
     { long: 9.4, go(f) {
       const { game } = f;
-      const { x, z } = game.head;
-      const { forward: a } = game;
+      const { x, z } = f.start;
+      const { forward: a } = f.start;
       const [rx, rz] = [x + 1.05 * a.x, z + 1.05 * a.z];
       const y = game.bane.groundAt(rx, rz);
       f.radio = keepsake('radio', 0.5);
@@ -184,8 +184,8 @@ const FILMS = {
     // Dere er dømt, og kastes ned sammen.
     { long: 3.6, go(f) {
       const { game } = f;
-      const { x, z } = game.head;
-      const heading = Math.atan2(game.forward.x, game.forward.z);
+      const { x, z } = f.start;
+      const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
       const [s, c] = [Math.sin(heading), Math.cos(heading)];
       const y = game.bane.groundAt(x, z);
       f.outs = [null, ...(game.quest.fight.friends?.ids ?? [])].map((id, i) => f.hero({ x: x + [0, 1.25, -1.05][i] * c - (i ? 0.4 : 0) * s, z: z - [0, 1.25, -1.05][i] * s - (i ? 0.4 : 0) * c, y, heading, who: FRIENDS[id] }));
@@ -225,10 +225,10 @@ const FILMS = {
   romskip: [
     { long: 7.4, go(f) {
       const { game } = f;
-      const { x, z } = game.head;
+      const { x, z } = f.start;
       const mates = game.quest.friends?.mates ?? [];
-      f.stand(x, z, { x: x + game.forward.x, z: z + game.forward.z }, -0.1);
-      const { forward: a } = game;
+      f.stand(x, z, { x: x + f.start.forward.x, z: z + f.start.forward.z }, -0.1);
+      const { forward: a } = f.start;
       for (const [i, m] of mates.entries()) {
         const side = (i - (mates.length - 1) / 2) * 0.95;
         Object.assign(m.chimp, { x: x + 2 * a.x - side * a.z, z: z + 2 * a.z + side * a.x });

@@ -32,6 +32,7 @@ export class Glimpse {
     const { game } = this;
     game.body.updateMatrixWorld(true);
     game.head.setFromMatrixPosition(game.camera.matrixWorld);
+    game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
   }
 
   // Det du sier til deg selv.
