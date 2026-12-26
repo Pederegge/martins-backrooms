@@ -62,7 +62,7 @@ const [v, b, c, depth, depth2] = Array.from({ length: 5 }, () => new THREE.Vecto
 // Det som skal til for å starte motoren. Bensinen renner i av seg selv, og så er det bare snora. Gassen går fram når motoren fenger.
 const STEPS = [
   { part: 'tank', time: 1.5 },
-  { part: 'cord', times: 2, again: 3, vr: 'Pull the cord!', screen: 'Look at the cord,\npress SPACE' },
+  { part: 'cord', times: 2, again: 3, vr: 'Pull the red handle!', screen: 'Pull the red handle!\nPress SPACE' },
 ];
 const CORD = 1;                    // nummeret på snora i lista over
 const TAKE = 0.34;                 // så nær må hånden være for å ta tak i en del
@@ -212,9 +212,6 @@ export class Ride {
     this.group.add(this.kraken.root);
     this.arms = Array.from({ length: ARMS }, () => ({ tip: new THREE.Vector3(), power: 0, spit: 0, curl: 0, whip: 0, want: new THREE.Vector3(), speed: new THREE.Vector3() }));
     this.acid = new Acid(this.group);
-    this.pointer = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 12).rotateX(Math.PI), look.prop(LAMP, { glow: 0.8 }));
-    this.pointer.renderOrder = 8;
-    this.boat.body.add(this.pointer);
     this.canMesh = city.canMesh;
     this.weapon();
     this.sit();
@@ -552,14 +549,12 @@ export class Ride {
     this.cough(delta);
     if (step.part === 'tank') { this.pour(delta, step.time); return; }
     const part = model.parts.cord;
-    if (part.light) part.light.uniforms.uGlow.value = 0.65 + 0.35 * Math.sin(this.time * 5);
+    if (part.light) part.light.uniforms.uGlow.value = 0.3 + 0.2 * Math.sin(this.time * 5);
     this.told += delta;
     if (this.told > 9) { this.told = 0; game.say(game.inVR ? step.vr : step.screen, 5); }
-    const at = this.spot('cord');
     const hand = this.grasp();
     const held = game.keys.has('Space') || game.mouseDown;
-    const aimed = !game.inVR && at.clone().sub(game.head).normalize().dot(game.forward) > 0.94;
-    const press = aimed && held && !this.pressed;
+    const press = !game.inVR && held && !this.pressed; // på skjerm er det nok å være i båten
     this.pressed = held;
     let done = false;
     const goal = c.copy(part.home);
@@ -568,6 +563,8 @@ export class Ride {
     this.auto = Math.max(0, (this.auto ?? 0) - delta);
     if (press && !this.auto) this.auto = 0.55;
     if (this.auto > 0.25) goal.add(v.set(0.05, 0.1, 0.42));
+    // Ingen har tatt i det: håndtaket rykker litt mot deg, to ganger, så du ser hva som skal dras.
+    if (!hand && !this.auto) goal.add(v.set(0.01, 0.03, 0.09).multiplyScalar(Math.max(0, Math.sin(this.time * 9)) * (this.time % 2.2 < 0.7 ? 1 : 0)));
     part.root.position.lerp(goal, 1 - Math.exp(-delta * (hand ? 28 : 13)));
     const out = part.root.position.distanceTo(part.home);
     if (hand && this.slack.lengthSq() > 0.004) this.turned = out; // det er ikke et drag før den ligger i hånden
@@ -576,8 +573,6 @@ export class Ride {
     if (this.taut && out > 0.13 && out - this.turned > LINE[0]) { this.taut = false; this.turned = out; done = this.tug(step); }
     else if (!this.taut && (this.turned - out > LINE[1] || out < 0.1)) { this.taut = true; this.turned = out; }
     model.cord();
-    this.pointer.visible = true;
-    this.pointer.position.copy(this.knob('cord')).y += 0.2 + 0.025 * Math.sin(this.time * 6);
     if (!done) return;
     this.told = 99;
     game.shudder(0.8, 120);
@@ -649,7 +644,7 @@ export class Ride {
   go() {
     const { game } = this;
     for (const p of Object.values(this.boat.parts)) if (p.light) p.light.uniforms.uGlow.value = 0.08;
-    this.canMesh.visible = this.pointer.visible = false;
+    this.canMesh.visible = false;
     this.canMesh.scale.setScalar(1);
     this.stage = 'fart';
     this.boat.body.position.y = 0;
@@ -1181,7 +1176,6 @@ export class Ride {
     this.engine?.stop();
     this.kraken.root.visible = false;
     this.kraken.root.removeFromParent();
-    this.pointer.removeFromParent();
     this.group.traverse((o) => { if (o !== this.group) o.geometry?.dispose(); });
     this.group.removeFromParent();
     for (const c of [...this.town, ...this.cityThings]) c.visible = true;
