@@ -18,7 +18,7 @@ const LESSONS = [
   { show: 'walk', x: 31.4, z: 45, up: 0.75, vr: 'Pull yourself forward\nwith your hands!', screen: 'W A S D to walk' },
   { show: 'fast', x: 31, z: LOG + 1.9, up: 0.75, vr: 'Faster!\nLeft, right, left, right.', screen: 'Hold SHIFT to run' },
   { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Push down with both hands!', screen: 'V to jump' },
-  { show: 'climb', x: STUMP.x, z: STUMP.z, up: STUMP.top + 0.6, vr: 'Grab the tree\nand pull down!', screen: 'Hold V to climb' },
+  { show: 'climb', x: STUMP.x, z: STUMP.z, up: STUMP.top + 0.6, vr: 'Squeeze to hold on.\nPull yourself up!', screen: 'Hold V to climb' },
 ];
 
 function bananaShape() {

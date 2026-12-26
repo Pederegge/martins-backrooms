@@ -63,8 +63,8 @@ export function setAside(quest) {
   const { game } = quest;
   const { sword, skills, bracelet, blaster } = game;
   quest.aside ??= quest.fresh
-    ? { lives: quest.lives, sword: { owned: false, power: 0, blaster: false }, skills: [], waiting: [] }
-    : { lives: quest.lives, sword: { owned: sword.owned, power: sword.power, blaster: blaster.owned }, skills: [...skills.owned.keys()], waiting: [...bracelet.waiting] };
+    ? { lives: quest.lives, sword: { owned: false, power: 0, blaster: false, shield: 0 }, skills: [], waiting: [] }
+    : { lives: quest.lives, sword: { owned: sword.owned, power: sword.power, blaster: blaster.owned, shield: game.kite?.level ?? 0 }, skills: [...skills.owned.keys()], waiting: [...bracelet.waiting] };
   game.loseSkills();
   game.resetSword({ owned: false, power: 0 });
 }
