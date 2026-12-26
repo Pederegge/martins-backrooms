@@ -91,7 +91,7 @@ export class Alive {
       ear.time += delta;
       if (ear.wait < 0) { ear.wait = between(2.5, 8); ear.time = 0; }
       const much = ear.time < 0.6 ? Math.exp(-6 * ear.time) * Math.sin(ear.time * 30) * 0.28 : 0;
-      ear.bone.quaternion.copy(ear.home).multiply(q.setFromAxisAngle(Z, much * ear.way));
+      ear.bone.quaternion.copy(ear.home).multiply(q.setFromAxisAngle(Z, (much + (figure.sway?.ears.at ?? 0)) * ear.way));
     }
   }
 }
