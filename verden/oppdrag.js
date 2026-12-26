@@ -861,6 +861,9 @@ export class Quest {
     this.finale = new Finale(this.game, this.friends.ids);
   }
 
+  // Husene der noe venter på deg akkurat nå.
+  get traps() { return this.core || !this.clues ? [] : this.houses.filter((h) => !this.visited.has(h) && this.clues.secrets.get(h) === 'prank'); }
+
   // Går du inn i et prankhus, blir du spist.
   lookAround(cx, cy) {
     const house = this.houses.find((h) => inHouse(h, cx, cy));

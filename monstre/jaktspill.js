@@ -26,6 +26,7 @@ import { CASTING } from '../verden/kamp.js';
 import { FIERCE, GENTLE, MONSTERS } from '../verden/lett.js';
 import { Crowd } from './flokk.js';
 import { Effects } from './virkning.js';
+import { Lurkers } from './husgjest.js';
 import { Bears } from './bamser.js';
 import { Core, Guard, Lesson, Loose, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
 import { Marks, wayOf } from './treff.js';
@@ -250,6 +251,7 @@ export class HuntGame extends Game {
       this.scene.add(this.eel.root);
     }
     this.bears = bears ? new Bears(bearFile, light, bane, this.scene, this.sound.master, this.context, (...how) => this.shudder(...how)) : null;
+    this.lurkers = bears ? new Lurkers(files.vanlig, light, bane, this.scene, this.sound) : null;
     this.heart = 0;
     this.glimt = GLIMPSE[0] * (0.6 + 0.8 * Math.random());
     this.fright ??= new Fright(this.context);
@@ -319,6 +321,8 @@ export class HuntGame extends Game {
     this.giants?.dispose();
     this.eel?.dispose();
     this.bears?.dispose();
+    this.lurkers?.dispose();
+    this.lurkers = null;
     this.giants = this.eel = this.bears = null;
     this.monsters = [];
     this.me = null;
@@ -1588,6 +1592,7 @@ export class HuntGame extends Game {
       this.dive(delta);
       this.glimpse(delta);
       this.bears?.update(delta, { head: this.head, forward: this.forward, night: this.night, calm: Boolean(this.scare) });
+      this.lurkers?.update(delta, this.head, this.night > 0.5 && !this.scare ? this.quest?.traps ?? [] : []);
     }
     if (scare || trip) this.quest?.chapter?.sheathe?.();
     if (scare || trip) this.sword.root.visible = this.blaster.root.visible = this.bow.root.visible = false;
