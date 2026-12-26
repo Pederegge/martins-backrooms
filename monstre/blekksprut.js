@@ -197,7 +197,7 @@ function armMaterial({ DUSTY, air }) {
 }
 
 export async function makeKraken(look = PLAIN) {
-  const file = await loadFigure(new URL('./figurer/blekksprut.glb', import.meta.url).href);
+  const file = await loadFigure(new URL('./figurer/blekksprut-lett.glb', import.meta.url).href);
   const root = new THREE.Group();
   const body = file.scene;
   body.scale.setScalar(1);
