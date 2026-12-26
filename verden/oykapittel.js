@@ -10,6 +10,8 @@ import { Cage } from './bur.js';
 import { CageFilm } from './burfilm.js';
 import { pillar } from './strom.js';
 import { Friends } from './venner.js';
+import { answer } from './klapp.js';
+import { keepsake } from './pynt.js';
 import { Throwing } from './kast.js';
 import { Radar, Ways, bananaBox } from './leir.js';
 import { GUARDS, HUNT, RELIEF, SEEN } from './lett.js';
@@ -39,6 +41,10 @@ const EARS = 9;                        // så langt unna hører en vakt noe som 
 const CRATE = [30.6, 50.4];            // banankassen på stranden
 const LEAPS = 6.5;                     // så nær porten må du være før vennen din hopper gjennom den
 const LANTERN = [1, 0.66, 0.3];      // lyset over buret, så du ser fra stranden hvor vennen din er
+const CLAPS = 22;                      // så langt unna hører Pip at du klapper
+const CLOSE = 7;                       // og så nær må du være før du får vite at du kan
+const [ON, ALONE, LEFT] = [0.27, 10, 6]; // så nær ansiktet hans må brillene være, sekunder før han tar dem selv, og så langt bort kan du gå
+const HUG = [1.4, 5.5];                // sekunder etter klemmen, og uten den, før alarmen går
 const DUCK = [0.2, 0.12];              // så mye må du dukke i brillene før kassen er over deg, og før den er av igjen
 
 const clamp = THREE.MathUtils.clamp;
@@ -54,8 +60,8 @@ export class Island {
     bane.eyes = () => game.head.y;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
-    this.film = !quest.visit; // først ser du vennen din i buret
-    this.hello = 'Free your friend!\nStay out of the light.';
+    this.film = !quest.visit; // først ser du Pip i buret
+    this.hello = 'Free Pip!\nStay out of the light.';
     this.usual = game.me?.figure.light;
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
     this.bolts = new Lightning(this.group, game.sound);
@@ -244,8 +250,8 @@ export class Island {
   company(ways) {
     const { quest, bane } = this;
     const { x, z } = bane.cage;
-    this.friends = quest.friends = new Friends(quest, [[x, z]], {
-      home: { x, z, r: 2.6 }, ids: [0], ways, light: outside, perches: PALMS.map(([px, pz, h]) => ({ x: px, z: pz, r: 0.3, top: h - 0.6 })),
+    this.friends = quest.friends = new Friends(quest, { 2: [x, z] }, {
+      home: { x, z, r: 2.6 }, ids: [2], ways, light: outside, perches: PALMS.map(([px, pz, h]) => ({ x: px, z: pz, r: 0.3, top: h - 0.6 })),
     });
     this.friends.caged = true;
     this.friends.scares = () => this.guards.filter((g) => g.up);
@@ -261,9 +267,10 @@ export class Island {
       this.signal.visible = false;
       const { x, z } = cage.front;
       Object.assign(mate.chimp, { x, z });
-      mate.begin('hop');
-      this.flee();
+      this.fit(mate);
     }
+    if (this.fitting) { this.give(delta, mate); return; }
+    if (friends?.caged && mate) this.call(mate);
     if (!mate || friends.caged || mate.gone) return;
     // Den løper foran deg gjennom portene og ned til portalen, og venter på deg underveis.
     const gate = this.portal;
@@ -279,6 +286,75 @@ export class Island {
     this.left = mate;
     game.sound.from('gjennom', [gate.x, 1.2, gate.z], { level: 0.9, rate: 1.3, reach: 5 });
   }
+
+  // Klapper du to ganger, svarer han med ett lite klapp. Det tar litt tid før han tør.
+  call(mate) {
+    const { game, quest: { claps } } = this;
+    this.blind(mate);
+    const far = Math.hypot(mate.x - game.head.x, mate.z - game.head.z);
+    if (claps.twice && far < CLAPS && !this.alarm) {
+      answer(mate, { wait: 1.3 });
+      Object.assign(mate.act, { far: 9, loud: 1.4 });
+      this.knows ??= false;
+    } else if (!claps.ever && !this.hinted && far < CLOSE && !this.alarm && !game.note.visible) {
+      this.hinted = true;
+      game.say(game.inVR ? 'Clap twice.' : 'Clap twice. (K)', 3);
+    }
+    if (this.knows === false && mate.act?.name === 'clap' && mate.act.done) { this.knows = true; game.say('“Is it you?”', 2.5); }
+  }
+
+  // Brillene hans er det du som har.
+  blind(mate) { if (mate?.also && !this.seeing) mate.also.visible = false; }
+
+  // Han er ute og ser ingenting. Du holder brillene, og setter dem på ham. Er vaktene alt på vei, tar han dem selv i farten.
+  fit(mate) {
+    const { game, friends } = this;
+    if (this.alarm || !mate.also) { this.see(mate); mate.begin('hop'); this.flee(); return; }
+    const { x, z } = this.cage.front;
+    friends.post = () => ({ x, z, act: 'grope' });
+    const mesh = keepsake('glasses', 0.9);
+    this.group.add(mesh);
+    this.fitting = { mesh, time: 0, hugged: 0 };
+    game.say('Give Pip\nhis glasses!', 4);
+  }
+
+  give(delta, mate) {
+    const { game, friends, fitting: f } = this;
+    const { head } = game;
+    f.time += delta;
+    if (f.on) {
+      // Klemmen, og så går alarmen.
+      if (this.alarm || (f.hugged && f.time - f.hugged > HUG[0]) || f.time - f.on > HUG[1]) { this.fitting = null; this.flee(); }
+      return;
+    }
+    const face = mate.chimp.figure.bones.Hode.getWorldPosition(new THREE.Vector3());
+    face.y += 0.13 * mate.size;
+    const [side, hand] = Object.entries(game.inVR ? game.hands() : {}).sort((a, b) => a[1].position.distanceTo(face) - b[1].position.distanceTo(face))[0] ?? [];
+    const far = Math.hypot(mate.x - head.x, mate.z - head.z);
+    const turn = Math.atan2(head.x - face.x, head.z - face.z);
+    if (hand) f.mesh.position.copy(hand.position).addScaledVector(hand.direction, 0.09);
+    const go = hand ? 1 : THREE.MathUtils.smoothstep(f.near ?? 0, 0.5, 1.2); // på skjermen går de dit selv
+    if (!hand) f.mesh.position.set(0.1, -0.2, -0.6).applyMatrix4(game.camera.matrixWorld).lerp(face, go);
+    f.mesh.scale.setScalar(mate.size * (0.45 + 0.55 * go));
+    f.mesh.rotation.y = turn;
+    f.near = far < 2.2 ? (f.near ?? 0) + delta : 0;
+    const there = hand ? hand.position.distanceTo(face) < ON + 0.09 : f.near > 1.2;
+    if (!there && f.time < ALONE && far < LEFT && !this.alarm) return;
+    this.see(mate);
+    f.mesh.removeFromParent();
+    f.on = f.time;
+    friends.post = null;
+    friends.stay = { ...this.cage.front };
+    friends.place.home.r = 1;
+    if (this.alarm) return;
+    if (there) game.shudder(0.45, 90, side);
+    game.sound.from('knapp', face.toArray(), { level: 0.6, rate: 1.5, reach: 3 });
+    mate.cry('sjimp-glad', 1.3);
+    mate.onHug = () => { f.hugged = f.time; game.shudder(0.25, 500); };
+    mate.begin('seek', { length: 6 });
+  }
+
+  see(mate) { this.seeing = true; if (mate.also) mate.also.visible = true; }
 
   // Så mange meter er det å løpe fra buret til portalen, med omveier. Klokka kortes etter det.
   get run() { return 80; }
@@ -361,14 +437,15 @@ export class Island {
   aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
 
   // Det porten sier når den er stengt.
-  get shut() { return this.found ? '' : 'Free your friend first!'; }
+  get shut() { return this.found ? '' : 'Free Pip first!'; }
 
   get lines() {
     if (this.unlocked) return ['The portal', 'is open'];
     if (this.fleeing) return this.alarm && this.lost < 1 ? ['They saw', 'you! RUN'] : ['Get to', 'the beach'];
     if (this.alarm) return this.lost > 1 ? ['Searching', 'HIDE!'] : ['They saw', 'you! RUN'];
+    if (this.fitting) return ['Give Pip', 'his glasses'];
     const left = this.gates.filter((g) => !g.open).length;
-    return left ? ['Gates', `${this.gates.length - left} of ${this.gates.length}`] : ['Free your', 'friend'];
+    return left ? ['Gates', `${this.gates.length - left} of ${this.gates.length}`] : ['Free', 'Pip'];
   }
 
   get mood() { return { tension: this.alarm ? 1 : this.fleeing && !this.unlocked ? 0.85 : 0.35 + 0.6 * this.level, hunted: this.alarm && this.lost < 3 }; }

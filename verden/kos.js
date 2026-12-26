@@ -2,16 +2,19 @@
 import * as THREE from 'three';
 import { did } from './oppgaver.js';
 import { gap } from './smaatt.js';
+import { Claps, answer } from './klapp.js';
 
 const [FIRST, WAIT] = [15, [28, 45]]; // sekunder før den første kommer, og mellom hver gang
 const SEEN = 0.5;        // bare en du ser, kommer. Ellers står det plutselig noen inntil deg
 const STILL = 0.5;       // så sakte må du bevege deg, i meter i sekundet
 const TOUCH = 0.23;      // så nær hodet må hånda være
+const HEARS = 14;        // så langt unna hører de at du klapper, i meter
 const V = (...a) => new THREE.Vector3(...a);
 
 export class Cuddle {
-  constructor(game) {
-    Object.assign(this, { game, wait: FIRST, speed: 0, last: null, known: new Set() });
+  // claps er klappingen din når noen andre følger med på den. Ellers gjøres det her.
+  constructor(game, claps = null) {
+    Object.assign(this, { game, claps: claps ?? new Claps(game), own: !claps, wait: FIRST, speed: 0, last: null, known: new Set() });
   }
 
   update(delta, mates) {
@@ -20,6 +23,8 @@ export class Cuddle {
     if (this.last) this.speed += (gap(head, this.last) / Math.max(delta, 0.001) - this.speed) * Math.min(1, delta * 3);
     this.last = { x: head.x, z: head.z };
     const free = mates.filter((m) => m.who && !m.aloft && !m.coming && !m.busy && gap(m, head) < 9 && ((m.x - head.x) * forward.x + (m.z - head.z) * forward.z) / (gap(m, head) || 1) > SEEN * Math.hypot(forward.x, forward.z));
+    if (this.own) this.claps.update(delta);
+    if (this.claps.twice) this.reply(mates);
     if (game.inVR) this.pat(delta, mates);
     if (this.met && !game.note.visible) { this.name(this.met); this.met = null; }
     this.wait -= delta;
@@ -27,6 +32,15 @@ export class Cuddle {
     this.wait = WAIT[0] + Math.random() * (WAIT[1] - WAIT[0]);
     let left = Math.random() * free.reduce((sum, m) => sum + m.who.fond, 0);
     this.send(free.find((m) => (left -= m.who.fond) <= 0) ?? free[0]);
+  }
+
+  // Du klappet to ganger. Den nærmeste svarer med ett.
+  reply(mates) {
+    const { head } = this.game;
+    const [mate] = mates.filter((m) => m.who && !m.aloft && gap(m, head) < HEARS && !['seek', 'climb', 'knocked', 'reach', 'mourn'].includes(m.act?.name)).sort((a, b) => gap(a, head) - gap(b, head));
+    if (!mate) return;
+    answer(mate);
+    this.wait = Math.max(this.wait, 5);
   }
 
   send(mate) {
