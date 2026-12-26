@@ -105,7 +105,10 @@ function banana(pile, matrix, tint = [2.1, 1.5, 0.22]) {
   for (const s of [-1, 1]) pile.add(new THREE.SphereGeometry(0.022, 6, 5), matrix.clone().multiply(M().makeTranslation(s * 0.212, 0.108, 0)), [0.3, 0.2, 0.1]);
 }
 
-const SHAPES = {
+// En kniv, et blad eller et skaft fra a til b, langs z.
+const long = (p, at, a, b, r, tint, end) => p.add(new THREE.CylinderGeometry(end ?? r, r, a - b, 10).rotateX(-Math.PI / 2), at.clone().multiply(M().makeTranslation(0, 0, (a + b) / 2)), tint);
+
+export const SHAPES = {
   // En ammokasse med tre lysende patroner.
   ammo: (p) => {
     p.box([0, -0.03, 0], [0.34, 0.2, 0.22], { tint: [0.34, 0.62, 0.72], scale: 0.4 });
@@ -121,9 +124,70 @@ const SHAPES = {
     p.box([0.05, -0.12, 0], [0.05, 0.16, 0.05], { tint: [0.4, 0.28, 0.2] });
     p.box([-0.14, 0.1, 0], [0.12, 0.05, 0.05], { tint: [0.3, 0.3, 0.3] });
   },
+  // Ananasen: gul med ruter, en krone av blader og en glødende veke.
+  pine: (p, at) => {
+    const ball = new THREE.SphereGeometry(0.07, 24, 18);
+    const { position } = ball.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const k = 1 + 0.16 * Math.abs(Math.cos(Math.atan2(z, x) * 4 + y * 42) * Math.cos(Math.atan2(z, x) * 4 - y * 42)) * (1 - Math.abs(y) / 0.08);
+      position.setXYZ(i, x * k, y * 1.3, z * k);
+    }
+    ball.computeVertexNormals();
+    p.add(ball, at, [2.6, 1.5, 0.22], 0.02);
+    // Mørkere i sporene mellom rutene.
+    for (let i = 0; i < position.count; i++) { const far = Math.hypot(position.getX(i), position.getY(i) / 1.3, position.getZ(i)); const k = 0.45 + 1.3 * smooth(far, 0.07, 0.078); for (let c = 0; c < 3; c++) p.tint[p.tint.length - 3 * (position.count - i) + c] *= k; }
+    for (let i = 0; i < 9; i++) p.add(new THREE.ConeGeometry(0.018, i < 5 ? 0.09 : 0.12, 5).translate(0, 0.045, 0), at.clone().multiply(M().makeTranslation(0, 0.08, 0)).multiply(M().makeRotationY(i * 1.3)).multiply(M().makeRotationZ(i < 5 ? 0.75 : 0.3)), i % 2 ? [0.3, 0.95, 0.25] : [0.2, 0.7, 0.2]);
+    p.add(new THREE.TorusGeometry(0.083, 0.009, 6, 16).rotateX(Math.PI / 2), at, [0.5, 0.5, 0.52]);
+    p.add(new THREE.SphereGeometry(0.02, 8, 6), at.clone().multiply(M().makeTranslation(0, 0.18, 0)), [3.6, 1, 0.2]);
+  },
+  pines: (p) => { for (const [x, y, a] of [[-0.12, 0, 0.25], [0.12, 0.02, -0.25]]) SHAPES.pine(p, M().makeTranslation(x, y, 0).multiply(M().makeRotationZ(a)).multiply(M().makeScale(1.35, 1.35, 1.35))); },
+  // Spydet: treskaft, bånd og en flat steinspiss. Det peker mot minus z.
+  spear: (p, at) => {
+    long(p, at, 0.62, -0.5, 0.014, [0.8, 0.5, 0.26]);
+    long(p, at, -0.4, -0.5, 0.021, [0.95, 0.25, 0.15]);
+    p.add(new THREE.ConeGeometry(0.05, 0.24, 4).scale(1, 1, 0.35).rotateX(-Math.PI / 2), at.clone().multiply(M().makeTranslation(0, 0, -0.61)), [0.62, 0.95, 1.25]);
+    for (const s of [-1, 1]) p.add(new THREE.ConeGeometry(0.016, 0.14, 4).rotateX(Math.PI / 2), at.clone().multiply(M().makeTranslation(s * 0.02, -0.02, -0.38)), [0.9, 0.8, 0.3]);
+  },
+  spears: (p) => { for (const a of [-0.35, 0.35]) SHAPES.spear(p, M().makeRotationZ(a).multiply(M().makeTranslation(0, 0.12, 0)).multiply(M().makeRotationX(Math.PI / 2)).multiply(M().makeScale(0.85, 0.85, 0.85))); },
+  // Sverdet, stående med spissen opp.
+  sword: (p) => {
+    const at = M().makeTranslation(0, -0.05, 0).multiply(M().makeRotationX(Math.PI / 2));
+    p.box([0, 0.27, 0], [0.055, 0.6, 0.014], { tint: [0.75, 1.15, 1.45] });
+    p.box([0, 0.27, 0], [0.014, 0.58, 0.02], { tint: [0.6, 2, 3] });
+    p.add(new THREE.ConeGeometry(0.039, 0.1, 4).rotateY(Math.PI / 4).scale(1, 1, 0.26), M().makeTranslation(0, 0.62, 0), [0.75, 1.15, 1.45]);
+    p.box([0, -0.05, 0], [0.24, 0.04, 0.045], { tint: [0.5, 0.52, 0.6] });
+    long(p, at, 0.2, 0, 0.018, [0.35, 0.22, 0.14]);
+    p.add(new THREE.SphereGeometry(0.03, 10, 8), M().makeTranslation(0, -0.27, 0), [0.5, 0.52, 0.6]);
+  },
+  // Hammeren, med neven i origo og hodet oppover y, slik hammer.js vil ha den.
+  hammer: (p) => {
+    p.box([0, 0.79, 0], [0.62, 0.28, 0.28], { tint: [0.62, 0.66, 0.74], scale: 0.4 });
+    for (const s of [-1, 1]) p.box([s * 0.3, 0.79, 0], [0.09, 0.32, 0.32], { tint: [1.3, 0.2, 0.12], scale: 0.4 });
+    p.tube([0, -0.13, 0], [0, 0.66, 0], 0.044, [0.75, 0.48, 0.26], 12, 0.036);
+    p.tube([0, -0.13, 0], [0, 0.13, 0], 0.052, [1.1, 0.2, 0.12], 12);
+  },
+  bow: (p) => {
+    const curve = new THREE.CatmullRomCurve3([V(-0.12, 0.42, 0), V(-0.02, 0.32, 0), V(0.07, 0.12, 0), V(0.06, 0, 0), V(0.07, -0.12, 0), V(-0.02, -0.32, 0), V(-0.12, -0.42, 0)]);
+    p.add(new THREE.TubeGeometry(curve, 24, 0.018, 8), M(), [0.42, 0.44, 0.5]);
+    p.box([0.062, 0, 0], [0.045, 0.16, 0.04], { tint: [0.9, 0.3, 0.12] });
+    p.rod([-0.12, 0.42, 0], [-0.12, -0.42, 0], 0.004, [1.6, 1.5, 1.3]);
+    for (const y of [-0.05, 0.05]) { p.rod([-0.12, y, 0.03], [0.26, y, 0.03], 0.008, [0.6, 0.6, 0.6]); p.add(new THREE.SphereGeometry(0.03, 8, 6), M().makeTranslation(0.28, y, 0.03), [3.2, 0.9, 0.15]); }
+  },
+  // Skjoldet: spisst nede, av planker, med jernkant og en knott i midten.
+  shield: (p) => {
+    const edge = [[-0.2, 0.2], [0, 0.25], [0.2, 0.2], [0.19, -0.02], [0.11, -0.19], [0, -0.3], [-0.11, -0.19], [-0.19, -0.02]];
+    const plate = (k, z, deep, tint) => p.add(new THREE.ExtrudeGeometry(new THREE.Shape(edge.map(([x, y]) => new THREE.Vector2(x * k, y * k))), { depth: deep, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 }), M().makeTranslation(0, 0, z), tint);
+    plate(1.1, -0.02, 0.03, [0.5, 0.54, 0.62]);
+    plate(0.96, -0.005, 0.03, [1.05, 0.62, 0.3]);
+    for (const x of [-0.07, 0.07]) p.box([x, -0.02, 0.036], [0.008, 0.4, 0.01], { tint: [0.4, 0.22, 0.1] });
+    p.add(new THREE.SphereGeometry(0.06, 14, 8), M().makeTranslation(0, 0, 0.03), [1.2, 0.95, 0.35]);
+  },
   gull: (p) => goldNut(p, M().makeScale(1.35, 1.35, 1.35), [1.35, 0.72, 0.07]),
 };
-const HALO = { ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08] };
+const HALO = { ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08], pines: [0.65, 0.42, 0.05], spears: [0.15, 0.55, 0.6], sword: [0.15, 0.5, 0.85], hammer: [0.8, 0.1, 0.08], bow: [0.75, 0.28, 0.05], shield: [0.3, 0.42, 0.65] };
+// Høye ting må stå litt annerledes over gulvet enn de små.
+const STANDS = { hammer: [0.2, 0.62], sword: [0.36, 1.05], bow: [0.55, 0.9], spears: [0.62, 0.8], shield: [0.55, 1.05] };
 
 export class Pickups {
   constructor(group, spots, light, map) {
@@ -171,8 +235,9 @@ export class Pickups {
       const wide = p.size * (missing[p.spot.kind] ? 2.3 + 0.5 * Math.sin(this.time * 6) : 1.3);
       size.setXY(i, wide, wide);
       if (!p.mesh.visible) continue;
-      p.mesh.scale.setScalar(p.size);
-      p.mesh.position.set(p.spot.x, 0.45 + 0.05 * Math.sin(this.time * 2.2 + p.spot.id), p.spot.z);
+      const [low, big] = STANDS[p.spot.kind] ?? [0.45, 1];
+      p.mesh.scale.setScalar(p.size * big);
+      p.mesh.position.set(p.spot.x, low + 0.05 * Math.sin(this.time * 2.2 + p.spot.id), p.spot.z);
       p.mesh.rotation.y = this.time * 1.3 + p.spot.id;
     }
     size.needsUpdate = true;
@@ -249,53 +314,74 @@ export class Marks {
 
 // --- Liv og skudd ---
 
-// En liten plate over pistolen: hjertene, og nøttene eller rakettene. Skuddene står på pistolen selv. På skjermen står den nede i bildet.
+// En liten plate over pistolen: hjertene, og under dem alt du bærer, med det du holder i lys. Skuddene står på pistolen selv. På skjermen står den nede i bildet.
 export class Gauge {
   constructor(game, group) {
     this.game = game;
-    const canvas = Object.assign(document.createElement('canvas'), { width: 384, height: 80 });
+    const canvas = Object.assign(document.createElement('canvas'), { width: 384, height: 144 });
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.pen = canvas.getContext('2d');
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.168, 0.035), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false }));
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.168, 0.063), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false }));
     this.mesh.renderOrder = 901;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     group.add(this.mesh);
   }
 
-  update(on, p, gold) {
+  // list er det du bærer, og held det du har i høyre hånd.
+  update(on, p, gold, list, held) {
     const { game, mesh } = this;
-    const gun = game.blaster.root;
+    const gun = game.bow.owned ? game.bow.root : game.blaster.root;
     mesh.visible = on && !game.trip && (!game.inVR || gun.visible);
     if (!mesh.visible) return;
-    if (game.inVR) mesh.position.set(0, 0.19, 0.02).applyMatrix4(gun.matrixWorld);
+    if (game.inVR) mesh.position.set(0, 0.2, 0.02).applyMatrix4(gun.matrixWorld);
     else mesh.position.set(0, -0.235, -0.5).applyMatrix4(game.camera.matrixWorld);
     mesh.quaternion.setFromRotationMatrix(M().lookAt(game.head, mesh.position, V(0, 1, 0)));
-    const state = [Math.ceil(p.health * 2 - 0.01), p.nuts, p.rockets, gold].join();
+    const state = [Math.ceil(p.health * 2 - 0.01), gold, held, ...list.map((k) => p[k])].join();
     if (state === this.seen) return;
     this.seen = state;
     const { pen } = this;
-    pen.clearRect(0, 0, 384, 80);
+    pen.clearRect(0, 0, 384, 144);
     pen.fillStyle = gold ? 'rgba(74, 48, 4, .82)' : 'rgba(6, 10, 10, .72)';
     pen.beginPath();
-    pen.roundRect(2, 2, 380, 76, 26);
+    pen.roundRect(2, 2, 380, 140, 26);
     pen.fill();
     for (let i = 0; i < D.health; i++) {
       const full = p.health - i > 0.75 ? 1 : p.health - i > 0.2 ? 0.5 : 0;
       heart(pen, 38 + i * 60, 38, 25, 'rgba(255, 255, 255, .16)', 1);
       if (full) heart(pen, 38 + i * 60, 38, 25, gold ? GOLD : '#ff5a4a', full);
     }
-    const other = p.rockets || p.nuts;
-    write(pen, String(other), 324, 42, 54, other ? '#ffb35c' : '#6d6455', { align: 'right', weight: 800 });
-    pen.fillStyle = other ? '#ffb35c' : '#6d6455';
-    pen.beginPath();
-    if (p.rockets) { pen.moveTo(338, 58); pen.lineTo(338, 34); pen.lineTo(349, 16); pen.lineTo(360, 34); pen.lineTo(360, 58); } else pen.arc(349, 40, 16, 0, 7);
-    pen.fill();
+    // Hvor mange du har igjen av det du holder. Sverdet og hammeren tar aldri slutt.
+    const many = held && D.carry[held].most > 1 ? p[held] : 0;
+    if (many) write(pen, `x${many}`, 366, 42, 46, '#ffb35c', { align: 'right', weight: 800 });
+    const step = Math.min(52, 356 / Math.max(1, list.length));
+    list.forEach((kind, i) => {
+      const x = 192 + (i - (list.length - 1) / 2) * step;
+      if (kind === held) { pen.fillStyle = 'rgba(255, 201, 77, .95)'; pen.beginPath(); pen.roundRect(x - 24, 82, 48, 50, 12); pen.fill(); }
+      icon(pen, kind, x, 107, kind === held ? '#1c1204' : '#c9bfa8');
+    });
     this.map.needsUpdate = true;
   }
 
   dispose() { this.map.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+}
+
+// Små tegn for det du bærer, omtrent 40 punkter høye.
+function icon(pen, kind, x, y, colour) {
+  pen.save();
+  pen.translate(x, y);
+  Object.assign(pen, { fillStyle: colour, strokeStyle: colour, lineWidth: 5, lineCap: 'round', lineJoin: 'round' });
+  const line = (...p) => { pen.beginPath(); p.forEach(([a, b], i) => (i ? pen.lineTo(a, b) : pen.moveTo(a, b))); pen.stroke(); };
+  const ball = (a, b, rx, ry = rx) => { pen.beginPath(); pen.ellipse(a, b, rx, ry, 0, 0, 7); pen.fill(); };
+  if (kind === 'nuts') { ball(0, 3, 14); pen.globalCompositeOperation = 'destination-out'; for (const [a, b] of [[-5, 0], [5, 0], [0, 8]]) ball(a, b, 2.5); }
+  if (kind === 'pines') { ball(0, 6, 11, 14); for (const a of [-9, 0, 9]) line([0, -7], [a, -18]); }
+  if (kind === 'spears') { line([-13, 15], [8, -9]); pen.beginPath(); pen.moveTo(16, -18); pen.lineTo(12, -3); pen.lineTo(2, -12); pen.fill(); }
+  if (kind === 'sword') { line([-5, 5], [15, -16]); line([-12, -3], [2, 12]); line([-8, 8], [-15, 16]); }
+  if (kind === 'hammer') { pen.fillRect(-16, -17, 32, 15); line([0, 0], [0, 17]); }
+  if (kind === 'arrows') { pen.beginPath(); pen.arc(-8, 0, 19, -1.15, 1.15); pen.stroke(); line([0, -17], [-6, 0], [0, 17]); line([-12, 0], [16, 0]); }
+  if (kind === 'rockets') { pen.fillRect(-18, -6, 28, 12); pen.beginPath(); pen.moveTo(10, -10); pen.lineTo(19, 0); pen.lineTo(10, 10); pen.fill(); line([-4, 6], [-4, 15]); }
+  pen.restore();
 }
 
 function heart(pen, x, y, r, colour, part) {

@@ -1,14 +1,13 @@
 // Alle mot alle i fire minutter, og den med flest dunk vinner. Banen er betongrommene fra Martins eget kart, med kasser å gjemme seg bak.
 // Midt i runden dukker gullkokosnøtten opp. Den som tar den, blir gullapen: et treff er nok, men alle ser hvor den er.
-// Reglene er i duellregler.js, apene i duellanter.js, tingene i duellting.js, og tallene er DUEL i lett.js.
+// Reglene er i duellregler.js, apene i duellanter.js, våpnene i duellvaapen.js, tingene i duellting.js, og tallene er DUEL i lett.js.
 import * as THREE from 'three';
 import { Bane, CELL, HEIGHT, SIZE, cellIndex, edgeIndex } from './bane.js';
-import { Bazooka } from './bazooka.js';
 import { Match } from './duellregler.js';
 import { Duellists } from './duellanter.js';
-import { GOLD, Gauge, Marks, Pickups, Sign, Sting, crates, lightAt, lit } from './duellting.js';
-import { Throwing } from './kast.js';
-import { nut, reach } from './kokos.js';
+import { GOLD, Gauge, Marks, Pickups, Sign, Sting, crates } from './duellting.js';
+import { Arsenal, Throws } from './duellvaapen.js';
+import { reach } from './kokos.js';
 import { DUEL as D, DUEL_NAME } from './lett.js';
 import { beat, giveBack, recordOf, setAside } from './moduser.js';
 import { Furniture } from './moebler.js';
@@ -22,7 +21,11 @@ import { passes } from '../monstre/blaster.js';
 const V = (...a) => new THREE.Vector3(...a);
 const at = (x, y) => ({ x: (x + 0.5) * CELL, z: (y + 0.5) * CELL });
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const COLOUR = { pistol: '#fff3dc', stor: '#7fd8ff', nøtt: '#ffb35c', rakett: '#ff7a4a', dask: '#ff8fc4' };
+const COLOUR = { pistol: '#fff3dc', stor: '#7fd8ff', nøtt: '#ffb35c', rakett: '#ff7a4a', dask: '#ff8fc4', sverd: '#7fe4ff', hammer: '#ff5a48', spyd: '#8ff0c8', granat: '#ffd23c', pil: '#ff9a3c', skjold: '#c8d8ff' };
+// Det du ser når du finner noe, og når du dunker noen med det.
+const FOUND = { nuts: 'COCONUTS', pines: 'PINEAPPLES', spears: 'SPEARS', bow: 'BOW!', bazooka: 'BAZOOKA!', sword: 'SWORD!', hammer: 'BAN HAMMER!', shield: 'SHIELD!' };
+const GLOWS = { ammo: '#7fd8ff', nuts: '#ffb35c', bazooka: '#ff7a4a', bananas: '#ffe14a', pines: '#ffd23c', spears: '#8ff0c8', bow: '#ff9a3c', sword: '#7fe4ff', hammer: '#ff5a48', shield: '#c8d8ff' };
+const SAYS = { pistol: 'BONK!', dask: 'SLAP!', sverd: 'SWISH!', hammer: 'WHAM!', spyd: 'POKE!', skjold: 'CLONK!', granat: 'FRUIT SALAD!' };
 
 // --- Banen ---
 
@@ -40,7 +43,8 @@ const BOXES = [
   [37, 13, 0.2, LOW], [33.4, 17.6, 0.05, TALL], [36.4, 19.6, 0.6, LOW], [55.2, 14, -0.25, LOW], [57.4, 10.9, 0.1, TALL], [57, 18.6, 0.35, TALL], [60.8, 15.6, -0.1, LOW], [46.2, 8.8, 0.2, LOW], [55.4, 22.6, 0.15, LOW], [58.9, 25.2, -0.3, TALL], [42.6, 26.6, 0.1, LOW], [34.6, 9.2, 0.4, LOW], [53.6, 7, 0.2, LOW],
 ].map(([x, z, turn, size]) => ({ x, z, turn, deep: size.wide, ...size }));
 const PICKUPS = [
-  ['ammo', 18, 4], ['ammo', 28, 3], ['ammo', 24, 7], ['ammo', 21, 12], ['ammo', 28, 11], ['nuts', 16, 10], ['nuts', 22, 5], ['nuts', 29, 13], ['bananas', 17, 3], ['bananas', 25, 14], ['bananas', 30, 9], ['bazooka', 31, 7],
+  ['ammo', 18, 4], ['ammo', 28, 3], ['ammo', 24, 7], ['ammo', 21, 12], ['ammo', 28, 11], ['nuts', 16, 10], ['nuts', 22, 5], ['nuts', 26, 13], ['bananas', 17, 3], ['bananas', 25, 14], ['bananas', 30, 9],
+  ['bazooka', 31, 7], ['sword', 20, 4], ['hammer', 29, 14], ['bow', 15, 8], ['spears', 27, 4], ['pines', 20, 13], ['pines', 24, 10], ['shield', 24, 1],
 ].map(([kind, x, y]) => ({ kind, ...at(x, y) }));
 const PLACES = [[17, 4], [19, 5], [28, 4], [30, 8], [15, 9], [18, 10], [20, 13], [29, 14], [27, 12], [24, 5], [31, 6], [25, 10], [20, 9], [28, 9], [23, 13]].map((c) => at(...c));
 // Her kommer apene inn: ute i kantene av banen, og aldri rett ved deg.
@@ -72,134 +76,6 @@ export async function map() {
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
   bane.chapter = (quest) => new Duel(quest);
   return bane;
-}
-
-// --- Kokosnøttene og rakettene ---
-
-class Nuts extends Throwing {
-  constructor(range, mat) {
-    super(range.game, range.group, { make: () => new THREE.Mesh(nut(), mat), spots: [], floor: () => 0, spin: 8, sound: 'kokos' });
-    this.range = range;
-    this.busy = 'L'; // pistolen er i den hånden
-  }
-
-  get able() { const { range } = this; return range.playing && range.me.nuts > 0 && !range.me.rockets && !range.game.racking; }
-
-  // Bare avtrekkeren tar en nøtt. Grepet er til å klatre med.
-  pads() {
-    const out = { L: false, R: false };
-    for (const s of this.game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') out.R = Boolean(s.gamepad?.buttons[0]?.pressed);
-    return out;
-  }
-
-  within() { return this.able; }
-
-  get reachable() { return this.able; }
-
-  // På skjermen har du alltid en klar i hånden.
-  update(delta, hands) {
-    if (!this.able) for (const side of ['R', 'mus']) { this.held[side]?.removeFromParent(); this.held[side] = null; }
-    if (!this.game.inVR && this.able && !this.held.mus) this.take('mus');
-    super.update(delta, hands);
-    this.held.mus?.position.set(0.36, -0.34, -0.85).applyMatrix4(this.game.camera.matrixWorld);
-  }
-
-  launch(mesh, speed) {
-    const { game, range } = this;
-    const mouse = !game.inVR;
-    if (!mouse && speed.length() < 1.6) { mesh.removeFromParent(); return; } // du slapp den bare
-    if (!range.match.spend('you', 'nuts')) { mesh.removeFromParent(); return; }
-    game.sound.once('kast');
-    if (mouse) speed.copy(game.forward).multiplyScalar(13);
-    else speed.setLength(THREE.MathUtils.clamp(speed.length() * 1.9, 5, 15));
-    const quick = Math.max(6, Math.hypot(speed.x, speed.z));
-    let best = null;
-    for (const f of range.fighters) {
-      if (f.id === 'you' || f.down) continue;
-      const far = gap(f.at, mesh.position);
-      if (far > 14) continue;
-      const time = far / quick;
-      const to = f.chest.clone().addScaledVector(f.speed, time * 0.7);
-      const off = Math.abs(Math.atan2(Math.sin(Math.atan2(speed.x, speed.z) - Math.atan2(to.x - mesh.position.x, to.z - mesh.position.z)), Math.cos(Math.atan2(speed.x, speed.z) - Math.atan2(to.x - mesh.position.x, to.z - mesh.position.z))));
-      if (off < 0.16 + 0.5 / Math.max(1, far) && (!best || off < best.off)) best = { off, to, time };
-    }
-    if (best) speed.copy(reach(mesh.position, best.to, Math.max(0.2, best.time)));
-    else if (mouse) speed.y += 1.8;
-    this.toss(mesh, speed, 'you');
-  }
-
-  send(from, speed, who) {
-    const mesh = this.make();
-    mesh.position.copy(from);
-    this.group.add(mesh);
-    this.toss(mesh, speed, who);
-    this.game.sound.from('kast', from.toArray(), { level: 0.7, reach: 5 });
-  }
-
-  toss(mesh, speed, who) { this.flying.push({ mesh, speed: speed.clone(), who, left: 4, fuse: null, before: mesh.position.clone() }); }
-
-  // De spretter i vegger, kasser og gulv, og smeller når lunta er brukt opp eller de treffer noen.
-  fly(delta) {
-    const { range } = this;
-    for (const f of [...this.flying]) {
-      const { mesh, speed } = f;
-      f.left -= delta;
-      if (f.fuse !== null) f.fuse -= delta;
-      f.before.copy(mesh.position);
-      speed.y -= 9 * delta;
-      mesh.position.addScaledVector(speed, delta);
-      mesh.rotation.x += 8 * delta;
-      const p = mesh.position;
-      const bounce = (axis, keep = 0.5) => { p.copy(f.before); speed[axis] *= -keep; f.fuse ??= D.fuse; this.game.sound.from('kokos', p.toArray(), { level: 0.5, reach: 5 }); };
-      if (range.wall(f.before, p)) bounce(range.wall(f.before, { x: p.x, y: p.y, z: f.before.z }) ? 'x' : 'z');
-      if (p.y < 0.09) { p.y = 0.09; f.fuse ??= D.fuse; if (speed.y < -1.4) this.game.sound.from('kokos', p.toArray(), { level: 0.4, reach: 4 }); speed.set(speed.x * 0.62, Math.max(0, -speed.y * 0.34), speed.z * 0.62); }
-      if (p.y > HEIGHT - 0.12) { p.y = HEIGHT - 0.12; speed.y = -Math.abs(speed.y) * 0.4; }
-      f.spark = (f.spark ?? 0) - delta;
-      if (f.spark < 0) { f.spark = 0.05; range.puffs.puff(p.x, p.y + 0.1, p.z, 0.16, 0.35, 0, 0.3, 0); }
-      const met = f.left < 3.85 || f.who !== 'you' ? range.fighters.find((o) => o.id !== f.who && !o.down && !o.safe && range.touches(o, f.before, p, 0.1)) : null;
-      if (!met && f.left > 0 && !(f.fuse !== null && f.fuse <= 0)) continue;
-      mesh.removeFromParent();
-      this.flying.splice(this.flying.indexOf(f), 1);
-      range.blow(p.clone(), 'nøtt', f.who);
-    }
-  }
-}
-
-class Rockets extends Bazooka {
-  constructor(range, mat) {
-    super(range.game, range.group, { iron: mat }, { targets: () => range.prey, puffs: range.puffs, ground: () => 0, load: 0, most: D.rockets, onEmpty: () => {} });
-    this.range = range;
-  }
-
-  send(from, way, who) {
-    const mesh = new THREE.Mesh(this.rocket, this.mats.iron);
-    mesh.position.copy(from);
-    this.group.add(mesh);
-    this.flying.push({ mesh, way: way.clone(), goal: null, left: 3, who });
-    this.game.sound.from('bazooka', from.toArray(), { level: 1.4, reach: 10 });
-  }
-
-  // Som på havet, men her stopper vegger og kasser den, og den går saktere, så det går an å løpe.
-  fly(delta) {
-    const { range } = this;
-    for (const f of [...this.flying]) {
-      const p = f.mesh.position;
-      f.left -= delta;
-      f.who ??= 'you';
-      if (f.goal) f.way.lerp(V().copy(f.goal.position).sub(p).normalize(), Math.min(1, delta * 1.4)).normalize();
-      const before = p.clone();
-      p.addScaledVector(f.way, 15 * delta);
-      f.mesh.lookAt(p.clone().sub(f.way));
-      f.smoke = (f.smoke ?? 0) - delta;
-      if (f.smoke < 0) { f.smoke = 0.03; this.puffs.puff(before.x, before.y, before.z, 0.45, 0.8, 0, 0.3, 0); }
-      const met = range.fighters.find((o) => o.id !== f.who && !o.down && !o.safe && range.touches(o, before, p, 0.12));
-      if (!met && f.left > 0 && p.y > 0.05 && p.y < HEIGHT - 0.05 && !range.wall(before, p)) continue;
-      f.mesh.removeFromParent();
-      this.flying.splice(this.flying.indexOf(f), 1);
-      range.blow(before, 'rakett', f.who, met);
-    }
-    this.blasts.update(this.game.head);
-  }
 }
 
 // --- Runden ---
@@ -240,10 +116,8 @@ export class Duel {
     const light = this.light = this.game.figureLight;
     this.group.add(crates(BOXES, light, planks));
     this.pickups = new Pickups(this.group, this.match.spots, light, planks);
-    this.mat = lit(planks, { pale: 0.9, bright: 1.7, shine: 0.3 });
-    this.nuts = new Nuts(this, lit(planks, { pale: 0.3, bright: 2.2 }));
-    this.nuts.make().material.uniforms.uLit.value.setScalar(1.1);
-    this.rockets = new Rockets(this, this.mat);
+    this.arms = new Arsenal(this, planks);
+    this.throws = new Throws(this, this.arms.mats);
     this.apes = new Duellists(this, at(24, 4));
     this.game.cold = true;
   }
@@ -299,6 +173,7 @@ export class Duel {
     const { match, game } = this;
     if (match.state !== 'runde') return Boolean(game.trip);
     if (!this.playing) return true;
+    if (this.arms?.shown === 'arrows') return false; // buen har den samme knappen
     if (this.me.rounds > 0) return game.blaster.busy > 0 && game.blaster.empty; // midt i en lading skjer det ingenting
     // Helt tomt. Ammoen på banen lyser sterkere til du har funnet noe, og du kan alltids daske.
     game.flat('klikk', 0.5);
@@ -311,15 +186,16 @@ export class Duel {
     const { game } = this;
     this.palm = Math.max(0, (this.palm ?? 0) - delta);
     const blows = [];
+    const { full } = this;
     for (const side of ['L', 'R']) {
-      const h = game.inVR ? hands[side] : null;
+      const h = game.inVR && !(side === 'R' ? full : this.me.shield) ? hands[side] : null; // det du holder, slår på sin egen måte
       const before = this.fists?.[side];
       // Farten måles mot kroppen din, så det ikke er et slag å gå fort.
       const now = h ? h.position.clone().sub(game.head) : null;
       if (now && before && delta > 0 && now.distanceTo(before) / delta > 2.2) blows.push(h.position);
       (this.fists ??= {})[side] = now;
     }
-    if (!game.inVR && this.clicked && !this.me.nuts && !this.me.rockets) blows.push(game.head.clone().addScaledVector(game.forward, 0.8).setY(game.head.y - 0.5));
+    if (!game.inVR && this.clicked && !full) blows.push(game.head.clone().addScaledVector(game.forward, 0.8).setY(game.head.y - 0.5));
     if (this.palm > 0 || !blows.length || !this.playing) return;
     const f = this.fighters.find((o) => o.bot && !o.down && blows.some((p) => p.y > o.low - 0.15 && p.y < o.top + 0.2 && Math.hypot(p.x - o.at.x, p.z - o.at.z) < (game.inVR ? 0.42 : 0.8)));
     if (!f) return;
@@ -329,28 +205,39 @@ export class Duel {
     this.land(f, 'you', 'dask', game.head);
   }
 
-  pressSwing() { this.clicked = true; return true; }
+  // Er høyre hånd opptatt av noe du ikke kan daske med?
+  get full() { return ['sword', 'hammer', 'arrows', 'rockets'].includes(this.arms?.shown); }
 
-  // Bazookaen i høyre hånd.
+  // Står det noen så nær at et klikk er et dask?
+  close() { const { head, forward } = this.game; return !this.game.inVR && !this.full && this.fighters.some((f) => f.bot && !f.down && gap(f.at, { x: head.x + 0.7 * forward.x, z: head.z + 0.7 * forward.z }) < 0.7); }
+
+  // Sverdet og skjoldet svinges av spillet selv.
+  pressSwing() {
+    const { game, arms, me } = this;
+    if (this.playing && (arms?.shown === 'sword' || (me.shield && game.keys.has('KeyX')))) return false;
+    this.clicked = true;
+    return true;
+  }
+
+  // A tar det neste du bærer, og X det forrige.
+  pressUse() { this.arms?.step(1); }
+
+  pressNext() { this.arms?.step(-1); return true; }
+
+  sheathe() { this.arms?.sheathe(); }
+
+  // Kalles når hendene er på plass.
   armed(delta, hands, camera) {
-    const { rockets, me } = this;
-    if (!rockets) return;
+    if (!this.arms) return;
     this.slap(delta, hands);
-    const on = this.playing && me.rockets > 0;
-    const has = on || (rockets.owned && rockets.kick > 0 && this.playing);
-    if (rockets.load !== me.rockets) rockets.fill(me.rockets);
-    if (has && !rockets.owned) rockets.take(); // den ligger klar ladd når du finner den
-    else if (!has && rockets.owned) rockets.drop();
-    if (!rockets.owned) { rockets.root.visible = rockets.ring.visible = false; rockets.down = true; this.clicked = false; return; }
-    this.mat.uniforms.uLit.value.set(...lightAt(this.light, rockets.root.position.x, 0.7, rockets.root.position.z)).addScalar(0.2);
-    if (rockets.carry(delta, hands, camera, this.clicked)) this.match.spend('you', 'rockets');
+    this.arms.update(delta, hands, camera, this.clicked && !this.close());
     this.clicked = false;
   }
 
   // Et skudd fra en av apene.
   shot(b, from, way, how) {
     const { game } = this;
-    if (how === 'rakett') { this.rockets.send(from, way, b.name); return; }
+    if (how === 'rakett') { this.arms.rockets.send(from, way, b.name); return; }
     const { blaster } = game;
     blaster.send(from, way, false, D.bolt, 0.15, 0, { who: b });
     const bolt = blaster.bolts.findLast((o) => o.live && o.who === b && o.gone === 0);
@@ -360,21 +247,48 @@ export class Duel {
     near?.once('plasma', 0.55, undefined, 0.8 + 0.5 / b.size - 0.2);
   }
 
-  lobbed(b, from, to) {
+  lobbed(b, from, to, kind) {
     const far = from.distanceTo(to);
-    this.nuts.send(from, reach(from, to, Math.max(0.45, far / 9)), b.name);
+    this.throws.send(from, reach(from, to, Math.max(kind === 'spears' ? 0.2 : 0.45, far / (kind === 'spears' ? 15 : 9))), b.name, kind);
+  }
+
+  // En av apene slår. Skjoldet stopper det, og et sverd på tvers gjør det også.
+  whack(b, f, how) {
+    const { game, arms } = this;
+    game.sound.from('stot', f.chest.toArray(), { level: 1.1, rate: how === 'hammer' ? 0.7 : 1.3, reach: 6 });
+    if (f.id === 'you') {
+      if (this.blocks(f, b.chest, f.chest, how === 'hammer' ? 2 : 1)) return;
+      if (arms.shown === 'sword' && game.guard.meets({ root: { position: b.chest } }, game.sword, game.head, game.forward)) {
+        game.glint(game.sword.end, 24);
+        game.flat('etenn', 0.6, 1.3);
+        game.shudder(1, 120, 'R');
+        b.stop('flinch', 0.9, { from: game.head.clone() });
+        return;
+      }
+    }
+    this.land(f, b.name, how, b.chest);
+  }
+
+  // Er skjoldet ditt i veien for det som kommer?
+  blocks(f, from, to, much = 1) {
+    const { kite, head } = this.game;
+    if (f.id !== 'you' || !this.me.shield || !(kite.stops(from, to, passes, 0.12) || kite.meets(from, head))) return false;
+    this.game.shielded(kite.middle.clone(), much);
+    return true;
   }
 
   // Kulene spør om de har truffet noe. Svarer ja når de skal stoppe.
   impact(bolt, from, wall) {
     const to = bolt.at;
-    const by = bolt.mine ? 'you' : bolt.who?.name;
+    const by = bolt.mine || bolt.back ? 'you' : bolt.who?.name;
     if (this.match.state !== 'runde') {
       const { sign } = this;
       if (!bolt.mine || !sign.open || to.y > sign.root.position.y + 0.85 || passes(from, to, V(sign.root.position.x, to.y, sign.root.position.z)) > 0.9) return this.boxed(to);
       this.ring();
       return true;
     }
+    if (this.arms.parries(bolt)) return false;
+    if (by !== 'you' && this.playing && this.me.shield && this.game.kite.stops(from, to, passes, bolt.size)) { this.game.shielded(to.clone()); return true; }
     for (const f of this.fighters) {
       if (f.id === by || f.down || !this.touches(f, from, to, bolt.size * 0.6)) continue;
       if (wall && this.bane.wallsBetween(from.x, from.z, f.at.x, f.at.z)) continue; // den står på den andre siden
@@ -405,11 +319,12 @@ export class Duel {
     const { game } = this;
     const wide = D.blast[how];
     const big = how !== 'stor';
+    const huge = ['rakett', 'granat', 'pil'].includes(how);
     if (big) {
-      this.rockets.blasts.burst(p, how === 'rakett' ? 2.6 : 1.8, false);
+      this.arms.rockets.blasts.burst(p, huge ? 2.6 : 1.8, false);
       for (let i = 0; i < 7; i++) this.puffs.puff(p.x, p.y, p.z, wide * 0.4, 1.2, Math.cos(i * 0.9) * wide, 0.7, Math.sin(i * 0.9) * wide);
-      game.sound.from('eksplosjon', p.toArray(), { level: how === 'rakett' ? 2.2 : 1.5, rate: how === 'rakett' ? 0.95 : 1.35, reach: 9 });
-      game.shudder(Math.max(0.15, 1 - p.distanceTo(game.head) / 12), how === 'rakett' ? 260 : 160);
+      game.sound.from('eksplosjon', p.toArray(), { level: huge ? 2.2 : 1.5, rate: huge ? 0.95 : 1.35, reach: 9 });
+      game.shudder(Math.max(0.15, 1 - p.distanceTo(game.head) / 12), huge ? 260 : 160);
     } else game.sound.from('eksplosjon', p.toArray(), { level: 0.7, rate: 1.8, reach: 7 });
     for (const f of [...this.fighters]) {
       if (f.down || f.safe) continue;
@@ -485,8 +400,8 @@ export class Duel {
       return;
     }
     if (by !== me) return;
-    const words = said.includes('gull') ? `GOLDEN BONK +${D.gold.prize}` : said.includes('tre') ? 'TRIPLE BONK!' : said.includes('to') ? 'DOUBLE BONK!' : said.includes('hevn') ? 'REVENGE!' : said.includes('fem') ? 'ON FIRE!' : said.includes('første') ? 'FIRST BONK!' : how === 'pistol' ? 'BONK!' : how === 'dask' ? 'SLAP!' : 'KABONK!';
-    const loud = !['BONK!', 'SLAP!', 'KABONK!'].includes(words);
+    const words = said.includes('gull') ? `GOLDEN BONK +${D.gold.prize}` : said.includes('tre') ? 'TRIPLE BONK!' : said.includes('to') ? 'DOUBLE BONK!' : said.includes('hevn') ? 'REVENGE!' : said.includes('fem') ? 'ON FIRE!' : said.includes('første') ? 'FIRST BONK!' : SAYS[how] ?? 'KABONK!';
+    const loud = said.length > 0;
     this.marks.show(f.chest, words, golden ? GOLD : loud ? '#ff9a4a' : COLOUR[how], game.head, { big: loud ? 1.35 : 1, long: loud ? 1.6 : 1.1 });
     game.sound.once('ping');
     game.sound.from('stot', f.chest.toArray(), { level: 1, reach: 8 });
@@ -516,7 +431,7 @@ export class Duel {
     return best;
   }
 
-  took({ who, spot }) {
+  took({ who, spot, what, fresh }) {
     const { game } = this;
     const where = V(spot.x, 0.6, spot.z);
     if (who !== this.me) { game.sound.from('bit', where.toArray(), { level: 0.5, reach: 4 }); return; }
@@ -524,7 +439,9 @@ export class Duel {
     game.sound.once(kind === 'bananas' ? 'liv' : 'bit');
     game.shudder(0.5, 60);
     if (kind === 'ammo') { if (game.refill) game.refill(D.rounds.box); else game.blaster.reset(); }
-    this.marks.show(where, { ammo: `+${D.rounds.box} AMMO`, nuts: `+${D.nuts.pile} COCONUTS`, bazooka: 'BAZOOKA!', bananas: 'YUM!' }[kind], { ammo: '#7fd8ff', nuts: '#ffb35c', bazooka: '#ff7a4a', bananas: '#ffe14a' }[kind], game.head, { big: 0.9 });
+    if (kind === 'shield') game.gainShield(); else if (what) this.arms.got(what, fresh);
+    const words = { ammo: `+${D.rounds.box} AMMO`, bananas: 'YUM!' }[kind] ?? (/!$/.test(FOUND[kind]) ? FOUND[kind] : `+${D.carry[what].pile} ${FOUND[kind]}`);
+    this.marks.show(where, words, GLOWS[kind], game.head, { big: 0.9 });
     this.teach(kind);
   }
 
@@ -532,7 +449,10 @@ export class Duel {
   teach(kind) {
     this.taught ??= new Set();
     const { inVR } = this.game;
-    const words = { nuts: inVR ? 'Hold right trigger,\nthrow, let go!' : 'Left click to throw!', bazooka: inVR ? 'Right trigger!' : 'Left click!' }[kind];
+    // Har du nettopp fått noe å velge mellom, er det viktigst å vite hvordan du bytter.
+    if (this.arms.list.length > 2 && !this.told) { this.told = true; this.later = { left: 3.2, words: inVR ? 'A: switch weapon' : 'Wheel: switch weapon' }; }
+    const toss = inVR ? 'Hold right trigger,\nthrow, let go!' : 'Left click to throw!';
+    const words = { nuts: toss, pines: `Pineapple bomb!\nThrow it and run!`, spears: toss, bazooka: inVR ? 'Right trigger!' : 'Left click!', sword: inVR ? 'Swing it hard!' : 'Left click!', hammer: inVR ? 'Swing it hard!' : 'Left click!', bow: inVR ? 'Grab the string:\nright trigger. Let go!' : 'Hold right click.\nLet go to shoot!' }[kind];
     if (!words || this.taught.has(kind)) return;
     this.taught.add(kind);
     this.game.say(words, 3);
@@ -628,7 +548,7 @@ export class Duel {
     if (this.playing) this.gather();
     for (const b of this.apes?.bots ?? []) {
       if (match.state !== 'runde' || !match.up(b.name)) continue;
-      for (const s of match.spots) if (s.away <= 0 && gap(s, b) < 0.75) match.take(b.name, s);
+      for (const s of match.spots) if (s.away <= 0 && gap(s, b) < 0.75 && this.apes.uses(s)) match.take(b.name, s);
       if (match.gold && !match.gold.owner && match.gold.spot && gap(match.gold.spot, b) < 0.75) match.takeGold(b.name);
     }
     // Ligger du godt an, sikter de litt bedre på deg. Ligger du bak, bommer de mer.
@@ -636,15 +556,16 @@ export class Duel {
       const first = Math.max(0, ...match.table.filter((p) => p !== me).map((p) => p.score));
       this.apes.ease = THREE.MathUtils.clamp(1 + 0.1 * (first - me.score), 0.8, 1.9);
       this.apes.update(delta);
-      this.nuts.update(game.trip || (signing() && !game.inVR) ? 0 : delta);
-      this.rockets.fly(delta);
+      this.throws.update(game.trip || (signing() && !game.inVR) ? 0 : delta);
+      this.arms.rockets.fly(delta);
       const glow = this.goldAt;
       this.pickups.update(delta, match.state === 'runde', glow && !match.isGold('you') ? { at: glow, held: Boolean(match.gold.owner) } : null, head, me);
     }
     this.shine(delta);
     this.marks.update(delta);
     this.sting.update(delta);
-    this.gauge.update(match.state === 'runde' && me.down <= 0, me, match.isGold('you'));
+    if (this.later && (this.later.left -= delta) < 0) { game.say(this.later.words, 3); this.later = null; }
+    this.gauge.update(match.state === 'runde' && me.down <= 0, me, match.isGold('you'), this.arms?.list ?? [], this.arms?.held);
     this.cheers = Math.max(0, this.cheers - delta);
     this.board();
     this.sign.update(delta);
@@ -719,8 +640,8 @@ export class Duel {
   leave() {
     const { game } = this;
     this.gone = true;
-    this.nuts?.dispose();
-    this.rockets?.clear();
+    this.throws?.dispose();
+    this.arms?.dispose();
     this.apes?.dispose();
     this.pickups?.dispose();
     this.marks.dispose();

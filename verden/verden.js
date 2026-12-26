@@ -596,7 +596,7 @@ export async function buildWorld(bane, renderer) {
 
   const outside = bane.floor.includes(GRASS);
   const watchers = new Watchers(bane.key ? (outside ? 6 : 5) : Math.min(6, 2 + bane.things.filter((t) => t.type === 'oyne').length), outside ? 1.5 : 1);
-  group.add(watchers.mesh);
+  if (!bane.friendly) group.add(watchers.mesh);
   let lamps = null;
   const [glow, pools] = [glowMap(bane), poolMap(bane)];
   if (bane.water.some((w) => w === 1 || w === 2 || w === 4)) lamps = lampMap(bane);
