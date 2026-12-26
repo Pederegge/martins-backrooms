@@ -45,7 +45,7 @@ export const THEMES = {
   }))) },
 
   // Her er det du som er faren, og den vet det. Fagott, klarinett og saksofon på tå, med sving.
-  monsteret: { root: -2, pauke: ['a', -2], metal: false, skins: ['kasse', 'kant', 'kloss'], calm: 0.7, parts: [0, 1].map((step) => ({ tempo: 92, swing: 0.3,
+  monsteret: { root: -2, pauke: ['a', -2], metal: false, skins: ['kasse', 'kant', 'kloss'], calm: 0.95, parts: [0, 1].map((step) => ({ tempo: 92, swing: 0.3,
     lines: [bass(SNEAK, 'g', 'g', 'c', 'g'), bass(SNEAK, 'g', 'bb', 'c', 'd'), bass(SNEAK, 'g', 'f', 'g', 'd')],
     hands: [['kasse', 0.42, 0, '7.....4.6.......', '7.....4.6..4....'], ['kant', 0.3, 0, '....6.......6...', '....6..3....6.3.'], ['kloss', 0.18, 0, '..5...5...5..55.', '..5..5....5...5.'], ['bongo-d', 0.3, 0, '5.3.4.3.5.3.4.34', '5.3.4.3.5.343.45']].slice(0, 3 + step),
     calls: [['mon-rop1', 0.7], ['mon-rop2', 0.7], ['mon-rop3', 0.55]],
