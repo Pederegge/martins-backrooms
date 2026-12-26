@@ -79,14 +79,15 @@ export const BOSSES = {
     { kind: 'sagboss', name: 'The saw', danger: 0.1, pace: { pause: 0.7 }, prize: 'liv' },
     { kind: 'bamseboss', name: 'The teddy', danger: 0.15, pace: { pause: 0.6 }, prize: 'evne' },
     { kind: 'edderkoppboss', name: 'The spider', danger: 0.25, pace: { pause: 0.45, windup: 0.9, firm: 1.2 }, prize: 'sverddel' },
-    { kind: 'bukkboss', name: 'The ram', danger: 0.3, pace: { pause: 0.4, windup: 0.9, steady: 1, firm: 1.3 }, prize: 'liv' },
-    { kind: 'skjoldboss', name: 'The warrior', danger: 0.4, helpers: ['kryper'], pace: { pause: 0.35, windup: 0.85, steady: 1, together: 2, firm: 1.4 }, prize: 'evne' },
-    { kind: 'ormboss', name: 'The worm', danger: 0.5, pace: { pause: 0.3, windup: 0.8, steady: 1, firm: 1.6 }, prize: 'sverddel' },
-    { kind: 'mutantboss', name: 'The mutant', danger: 0.55, pace: { pause: 0.28, windup: 0.8, steady: 1, firm: 1.6 }, prize: 'evne' },
+    { kind: 'kraken', name: 'The kraken', blows: 32, danger: 0.25, pace: { pause: 0.7, windup: 1, steady: 1 }, prize: 'liv' }, // se monstre/blekkampen.js
+    { kind: 'bukkboss', name: 'The ram', danger: 0.3, pace: { pause: 0.4, windup: 0.9, steady: 1, firm: 1.3 }, prize: 'evne' },
+    { kind: 'skjoldboss', name: 'The warrior', danger: 0.4, helpers: ['kryper'], pace: { pause: 0.35, windup: 0.85, steady: 1, together: 2, firm: 1.4 }, prize: 'liv' },
+    { kind: 'sagmannboss', name: 'Saw monster', danger: 0.45, pace: { pause: 0.32, windup: 0.85, steady: 1, firm: 1.5 }, prize: 'sverddel' },
+    { kind: 'ormboss', name: 'The worm', danger: 0.5, pace: { pause: 0.3, windup: 0.8, steady: 1, firm: 1.6 }, prize: 'evne' },
+    { kind: 'mutantboss', name: 'The mutant', danger: 0.55, pace: { pause: 0.28, windup: 0.8, steady: 1, firm: 1.6 }, prize: 'liv' },
     { kind: 'romboss', name: 'The alien', danger: 0.6, helpers: ['kryper', 'kryper'], pace: { pause: 0.25, windup: 0.78, steady: 1, together: 2, firm: 1.7 }, prize: 'liv' },
-    { kind: 'kraken', name: 'The kraken', blows: 48, danger: 0.65, pace: { pause: 0.4, windup: 0.8, steady: 1 }, prize: 'liv' }, // se monstre/blekkampen.js
     { kind: 'kjempeboss', name: 'The giant', danger: 0.7, helpers: ['liten', 'kryper'], pace: { pause: 0.2, windup: 0.72, steady: 1, together: 2, firm: 2 }, prize: 'liv' },
-    { kind: 'titan', name: 'The titan', blows: 52, danger: 0.7, helpers: ['kryper'], pace: { pause: 0.4, windup: 0.8, steady: 1 } }, // se monstre/kjempekamp.js
+    { kind: 'titan', name: 'The titan', blows: 70, danger: 0.7, helpers: ['kryper'], pace: { pause: 0.4, windup: 0.8, steady: 1 } }, // se monstre/kjempekamp.js
   ],
 };
 
