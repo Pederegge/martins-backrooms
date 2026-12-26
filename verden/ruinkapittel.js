@@ -29,6 +29,8 @@ const HERE = [[33, 48], [8, 60], [55, 56], [33, 66], [8, 96], [33, 122], [54, 12
 const flat = (x, z, at) => Math.hypot(x - at.x, z - at.z);
 const pick = (list, n) => [...list].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, v]) => v);
 
+const HEAD_START = 7; // sekunder på stranden før titanen begynner å lete etter deg
+
 export class City {
   constructor(quest) {
     this.quest = quest;
@@ -93,6 +95,7 @@ export class City {
     this.film = false;
     this.hello = 'Find fuel for the boat.';
     this.titan.hide();
+    this.fresh = true;
     this.showCan();
   }
 
@@ -302,7 +305,7 @@ export class City {
   // Livet er borte, og du begynner på nytt et stykke tilbake.
   reset() {
     this.titan.hide();
-    this.fresh = this.stage === 'by'; // titanen settes ut igjen når du er på plass
+    this.fresh = this.stage !== 'båt'; // titanen settes ut igjen når du er på plass
     this.throwing?.drop();
     this.guards.forEach((g, i) => { if (this.power.parts[i]?.state === 'ligger') g.reset(); });
     this.aims();
@@ -334,7 +337,7 @@ export class City {
     world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
     this.thin(head);
     if (this.film && this.time > 0.8) { this.film = false; this.world.gate.group.visible = this.boat.root.visible = true; this.quest.finale = new GateFilm(game, this); return; }
-    if (this.fresh) { this.fresh = false; this.prowl(); }
+    if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else this.follow(HEAD_START); }
     if (this.taken) {
       if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }
       else titan.shine(delta);
@@ -350,7 +353,11 @@ export class City {
       titan.fierce = late ? 1 : this.power.placed / NEEDED;
       titan.update(delta, { blind, calm: this.wait > 0 });
       this.eye.update(delta, titan.level, titan.state === 'jager');
-    } else { this.eye.update(delta, 0, false); this.pound(delta); }
+    } else {
+      this.wait -= delta;
+      titan.update(delta, { blind, calm: this.wait > 0 });
+      this.eye.update(delta, titan.level, titan.state === 'jager');
+    }
     // Vaktene.
     for (const g of this.guards) {
       g.hungry = late;
@@ -427,7 +434,6 @@ export class City {
       this.stage = 'strand';
       this.bane.arrival = BEACH;
       this.quest.save('strand');
-      // Titanen er for stor for porten. Den blir igjen der inne og hamrer på muren.
       this.titan.hide();
       this.showCan();
       if (game.trip || this.quest.finale) this.outside();
@@ -435,7 +441,21 @@ export class City {
     }
   }
 
-  outside() { this.game.say('Find fuel for the boat.', 5); }
+  // Titanen er kommet ut på stranden. Du får et forsprang før den begynner å lete.
+  outside(running = false) {
+    this.game.say(running ? 'Get the fuel!\nStay out of its light.' : 'Find fuel for the boat.', 5);
+    this.follow(HEAD_START, 32);
+  }
+
+  // Titanen på stranden. Den går mellom porten og vannet, og leter med lyset. Begynner du på nytt her, er den på motsatt side av kannen.
+  follow(wait, x = this.canAt.x < 32 ? 50 : 14) {
+    const { titan, world } = this;
+    titan.roads = world.shore;
+    titan.area = { x0: 6, x1: WIDE - 6, z0: 11, z1: WALL.z0 - 2 };
+    titan.fierce = 0;
+    titan.appear(x, WALL.z0 - 4, Math.PI);
+    this.wait = wait;
+  }
 
   // Porten går tungt opp: låsene slipper, dørene rykker løs, og så ruller de jevnt til siden med støv under.
   opening(delta) {
@@ -459,17 +479,6 @@ export class City {
   }
 
   sparks(at) { for (let i = 0; i < 4; i++) this.world.puffs.puff(at.x, at.y, at.z, 0.5, 0.8, (Math.random() - 0.5) * 2, 0.8, -1); }
-
-  // Titanen slår på muren fra innsiden, så det drysser og dørene rister.
-  pound(delta) {
-    const { game } = this;
-    this.thump = (this.thump ?? 3) - delta;
-    if (this.thump > 0) return;
-    this.hits = (this.hits ?? 0) + 1;
-    this.thump = this.hits % 3 ? 1.6 + Math.random() : 6 + 5 * Math.random();
-    if (this.hits % 3 === 0) game.sound?.from('titanbrol', [32, 20, WALL.z0 + 10], { level: 2, rate: 0.9, reach: 20 });
-    this.slam(32 + (Math.random() - 0.5) * 16);
-  }
 
   // Ett slag i muren ved porten. Dørene rister, og det drysser.
   slam(x, much = 1) {
