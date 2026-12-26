@@ -13,7 +13,7 @@ import { foundIn } from './nuggets.js';
 import { hasPlace, owns } from './oppgaver.js';
 import { NUGGETS } from './skjult.js';
 import { topOf } from './toppliste.js';
-import { GOODS } from './varer.js';
+import { GOODS, PACKS, SHELF } from './varer.js';
 import { GOLD, goldFound } from './villfunn.js';
 import { SKILLS } from '../monstre/evner.js';
 
@@ -91,12 +91,17 @@ export const CHAPTERS = [
   ] },
   { key: 'jungel', name: 'JUNGLE', colour: '#2f8a4a', items: [
     ...part('ANIMALS', Object.entries(ANIMALS).map(([kind, [name, hint]]) => once(`dyr-${kind}`, name, hint))),
-    ...part('BUILD', PARTS.map((p) => once(`del-${p.kind}`, p.name, p.need ? `Find ${p.need} golden coconuts. Then build it.` : 'Build it in the big jungle.'))),
+    ...part('BUILD', PARTS.filter((p) => !p.pack).map((p) => once(`del-${p.kind}`, p.name, p.need ? `Find ${p.need} golden coconuts. Then build it.` : 'Build it in the big jungle.'))),
   ] },
   { key: 'spill', name: 'GAMES', colour: '#b5562c', items: GAMES },
   { key: 'klar', name: 'CLOTHES', colour: '#8456c4', pale: true, items: [
     ...HATS.map((h) => ({ id: `hatt-${h.kind}`, name: `${h.kind[0].toUpperCase()}${h.kind.slice(1)} hat`, hint: `Find ${h.needs} gold nuggets.`, of: 1, have: () => Number(open(h)) })),
-    ...GOODS.filter((g) => g.price && g.slot !== 'dog').map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),
+    ...SHELF.map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),
+    // Alt i pakkene fra butikken, med byggedelene.
+    ...PACKS.flatMap((pack) => part(pack.name.toUpperCase(), [
+      ...GOODS.filter((g) => g.pack === pack.id).map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: 'Look at the packs in the shop.', of: 1, have: () => Number(owns(g.id)) })),
+      ...PARTS.filter((p) => p.pack === pack.id).map((p) => once(`del-${p.kind}`, p.name, 'Look at the packs in the shop. Then build it in the jungle.')),
+    ])),
   ] },
   { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: Object.entries(TROPHIES).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {
     // Pokalen er din for alltid, også når runden faller ut av lista over de fem beste.

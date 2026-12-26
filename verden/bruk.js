@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { doorLeaf } from './byggedeler.js';
 import { downhill } from './hytte.js';
+import { nut } from './kokos.js';
 import { Pile } from './ruinlys.js';
 import { Terrain } from './terreng.js';
 
@@ -36,6 +37,13 @@ const WAYS = {
   krystall: { high: 0.55, wide: 0.35 },
   banan: { high: 1.1, wide: 0.45 },
   konge: { high: 1.2, wide: 0.5 },
+  // Fra pakkene i butikken.
+  skattekiste: { high: 0.6, wide: 0.6 },
+  skipsror: { high: 1, wide: 0.6 },
+  kanon: { high: 0.6, wide: 0.6 },
+  slikkepinne: { high: 1.4, wide: 0.5 },
+  robotape: { high: 1.2, wide: 0.55 },
+  plasmalampe: { high: 0.9, wide: 0.3 },
 };
 
 export class Use {
@@ -157,6 +165,45 @@ export class Use {
       for (const up of [0.2, 0.7]) game.world.puffs?.ring(at.x, at.y + up, at.z, 0.6, { many: 8, size: 0.25, seconds: 1.2, up: 0.9 });
       cheer(14);
     } else if (kind === 'benk') this.trade(sound, shake);
+    else if (kind === 'skattekiste') {
+      shake();
+      for (const [n, rate] of [1, 1.26, 1.5].entries()) this.later(n * 0.09, () => sound('nokkel', 0.7, rate, 8));
+      game.spark?.(at.clone().add(V(0, 0.2, 0)), 14);
+    } else if (kind === 'skipsror') { shake(); sound('knirk', 0.9, 0.8, 7); } else if (kind === 'kanon') this.fire(part, sound, shake);
+    else if (kind === 'slikkepinne') { shake(); for (const n of [0, 2, 4]) this.later(n * 0.05, () => sound('ping', 0.5, 1.6 * TONES[n], 7)); } else if (kind === 'robotape') {
+      shake();
+      for (const [n, rate] of [2.2, 3, 2.5, 3.6].entries()) this.later(n * 0.11, () => sound('ping', 0.45, rate * (n % 2 ? 1 : TONES[(i + j + k) % 4]), 8));
+      cheer(14);
+    } else if (kind === 'plasmalampe') { shake(); sound('feltav', 0.5, 1.6, 6); }
+  }
+
+  // Kanonen skyter en kokosnøtt i en bue. Den treffer ingen, det er bare moro.
+  fire(part, sound, shake) {
+    const { game } = this;
+    shake();
+    sound('kroppsfall', 1.3, 0.6, 18);
+    this.later(0.02, () => sound('metall', 0.35, 0.7, 14));
+    game.shudder?.(0.9, 180);
+    const [x, y, z] = part.pose.at;
+    const [ax, az] = [Math.sin(part.pose.turn), Math.cos(part.pose.turn)];
+    const from = V(x + ax * 0.85, y + 0.74, z + az * 0.85);
+    game.world.puffs?.ring(from.x, from.y, from.z, 0.2, { many: 9, size: 0.4, seconds: 0.9, up: 0.3 });
+    if (!this.ball) { this.ball = new THREE.Mesh(nut(), this.hut.material); this.ball.frustumCulled = false; this.chapter.group.add(this.ball); }
+    this.ball.visible = true;
+    this.shot = { at: from, way: V(ax * 11, 6.5, az * 11) };
+  }
+
+  fly(delta) {
+    const { shot, ball } = this;
+    if (!shot) return;
+    shot.way.y -= 9.8 * delta;
+    shot.at.addScaledVector(shot.way, delta);
+    const low = this.bane.groundAt(shot.at.x, shot.at.z);
+    if (shot.at.y > low) return void ball.position.copy(shot.at);
+    this.game.world.puffs?.ring(shot.at.x, low + 0.1, shot.at.z, 0.3, { many: 7, size: 0.35, seconds: 0.8, up: 0.4 });
+    this.game.sound?.from('kokos', [shot.at.x, low, shot.at.z], { level: 1, rate: 0.8, reach: 9 });
+    ball.visible = false;
+    this.shot = null;
   }
 
   // Du gir seks av det du har mest av, og får tre av det du har minst av.
@@ -368,6 +415,7 @@ export class Use {
     this.queue = this.queue?.filter((q) => !q.done);
     this.hinges(delta);
     this.touch(delta);
+    this.fly(delta);
     if (this.resting) this.lie(delta); else this.slide(delta);
     this.near = this.resting || hut.on || game.trip ? null : this.look();
     const press = this.near && WAYS[this.near[0]].press;

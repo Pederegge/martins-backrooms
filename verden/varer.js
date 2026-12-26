@@ -35,7 +35,26 @@ export const GOODS = [
   { id: 'galakse', slot: 'suit', name: 'Galaxy ape', book: 115 },
 
   { id: 'max', slot: 'dog', name: 'Max', price: 150 },
+
+  // Pakkene. Du kjøper hele pakken, og får alt som har pack med navnet på den, både her og blant byggedelene i pakkedeler.js.
+  // Alt vises før du kjøper, og ingenting er tilfeldig. sku er navnet pakken får i butikken til Meta den dagen den kan kjøpes for penger.
+  // Da skal den ha en pris i kroner i stedet for price, og aldri begge. Betalingen må sjekkes av en tjener, og så gir give() i oppgaver.js pakken. Ingenting er koblet på.
+  { id: 'godteri', slot: 'pack', name: 'Candy pack', price: 900, sku: 'pack_candy', tint: '#ff8fb8' },
+  { id: 'godteridrakt', slot: 'suit', name: 'Cupcake suit', pack: 'godteri' },
+  { id: 'sukkerstav', slot: 'blade', name: 'Candy sword', pack: 'godteri' },
+  { id: 'strossel', slot: 'trail', name: 'Sprinkle trail', pack: 'godteri' },
+
+  { id: 'pirat', slot: 'pack', name: 'Pirate pack', price: 1300, sku: 'pack_pirate', tint: '#ffb84a' },
+  { id: 'piratdrakt', slot: 'suit', name: 'Pirate suit', pack: 'pirat' },
+  { id: 'sabel', slot: 'blade', name: 'Ruby cutlass', pack: 'pirat' },
+  { id: 'mynter', slot: 'trail', name: 'Coin trail', pack: 'pirat' },
+
+  { id: 'robot', slot: 'pack', name: 'Robot pack', price: 2000, sku: 'pack_robot', tint: '#58e6dc' },
+  { id: 'robotdrakt', slot: 'suit', name: 'Robot suit', pack: 'robot' },
+  { id: 'kretsblad', slot: 'blade', name: 'Circuit sword', pack: 'robot' },
+  { id: 'piksler', slot: 'trail', name: 'Pixel trail', pack: 'robot' },
 ];
-export const SHELF = GOODS.filter((g) => g.price && g.slot !== 'dog'); // det som ligger på hylla
-export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'dog'];
+export const SHELF = GOODS.filter((g) => g.price && !['dog', 'pack'].includes(g.slot)); // det som ligger på hylla
+export const PACKS = GOODS.filter((g) => g.slot === 'pack');
+export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'blade', 'dog'];
 export const goodOf = (id) => GOODS.find((g) => g.id === id) ?? null;

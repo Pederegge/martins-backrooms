@@ -16,6 +16,7 @@ import { Disguise } from '../../monstre/forkledning.js';
 import { ARENA } from '../../monstre/kjempekamp.js';
 import { swordMesh } from '../../monstre/klinge.js';
 import { KINDS } from '../../monstre/monster.js';
+import { Sword } from '../../monstre/sverd.js';
 import { kiteMesh } from '../../monstre/ridderskjold.js';
 import { Chimp } from '../ape.js';
 import { SHAPES } from '../byggedeler.js';
@@ -169,6 +170,9 @@ const cup = () => built([
 const VIEWS = { face: { view: [0.79, 1.2, 0.83], turn: 0.3 }, suit: { view: [0.56, 2.3, 0.75], turn: 0.35 }, hands: { view: [0.05, 0.85, 0.2], turn: 0.5, side: 0.4, near: 0.95 } };
 // Det du har på deg, vises på apen, slik som i butikken.
 async function worn({ slot, id }) {
+  if (slot === 'blade') { const w = new Sword(); w.dress(id); w.model.update(100, 6); w.root.visible = true; await new Promise((r) => setTimeout(r, 300)); return { root: w.root, turn: 0.3, tilt: -0.75, glow: false }; }
+  const all = slot === 'pack' ? Object.fromEntries(GOODS.filter((g) => g.pack === id).map((g) => [g.slot, g.id])) : null; // hele pakken på én gang
+  if (all) slot = 'suit';
   if (slot === 'buddy') return { root: await model(id), turn: 0.5, high: 0.25 };
   const figure = new Figure(await loadFigure('./figurer/spiller.glb'), lit(0.75), { own: true });
   figure.uniforms.uFur.value = 1;
@@ -178,7 +182,7 @@ async function worn({ slot, id }) {
   scene.add(figure.root);
   figure.update(0.01, figure.root.position);
   figure.root.updateWorldMatrix(true, true);
-  wear({ figure, root: figure.root }, { [slot]: id }, { head: true });
+  wear({ figure, root: figure.root }, all ?? { [slot]: id }, { head: true, armed: Boolean(all) });
   figure.update(0.01, figure.root.position);
   return { root: figure.root, turn: VIEWS[slot].turn, own: VIEWS[slot] };
 }
@@ -220,8 +224,26 @@ function bounds() {
   return { l, t, r, b };
 }
 
+// Sporene etter hendene finnes bare i bevegelse, så de tegnes her.
+const TRAILS = {
+  'ting-mynter': (pen, r, k) => {
+    const wide = [1, 0.55, 0.9, 0.3][k % 4];
+    for (const [q, c] of [[1, '#b86a0c'], [0.88, '#ffd04a'], [0.66, '#e79a1e'], [0.58, '#ffd970']]) { pen.beginPath(); pen.ellipse(0, 0, r * q * wide, r * q, 0, 0, 7); pen.fillStyle = c; pen.fill(); }
+  },
+  'ting-strossel': (pen, r, k) => { pen.rotate(k * 2.1); pen.beginPath(); pen.roundRect(-r * 1.15, -r * 0.42, r * 2.3, r * 0.84, r * 0.42); pen.fillStyle = ['#ff4f8a', '#ffd23f', '#35c98a', '#3f86ff'][k % 4]; pen.fill(); },
+  'ting-piksler': (pen, r, k) => { for (const [q, c] of [[1.7, ['#1fe0d2', '#ff3fa4', '#ff9a1c'][k % 3]], [0.8, '#ffffff']]) { pen.fillStyle = c; pen.fillRect(-r * q / 2, -r * q / 2, r * q, r * q); } },
+};
+function trail(draw, cell) {
+  const c = Object.assign(document.createElement('canvas'), { width: cell, height: cell });
+  const pen = c.getContext('2d');
+  pen.scale(cell / 192, cell / 192);
+  for (let k = 0; k < 11; k++) { const t = k / 10; pen.save(); pen.translate(24 + 142 * t, 152 - 116 * t ** 1.4 + 20 * Math.sin(k * 2.3)); draw(pen, 9 + 15 * t, k); pen.restore(); }
+  return c.toDataURL('image/png');
+}
+
 // Svarer med bildet, eller null når tingen ikke kan tas bilde av her.
 window.shot = async (id, cell) => {
+  if (TRAILS[id]) return trail(TRAILS[id], cell);
   scene.clear();
   const got = await thing(id);
   if (!got) return null;
@@ -231,7 +253,7 @@ window.shot = async (id, cell) => {
   if (!own) { root.rotation.y += turn; holder.add(root); scene.add(holder); }
   scene.updateMatrixWorld(true);
   // Gløden er tegnet som lys oppå det som er bak, og det finnes ikke her. Den males på etterpå.
-  root.traverse((o) => { o.frustumCulled = false; if (id.startsWith('utstyr') && o.material?.blending === THREE.AdditiveBlending) o.visible = false; });
+  root.traverse((o) => { o.frustumCulled = false; if ((id.startsWith('utstyr') || got.glow === false) && o.material?.blending === THREE.AdditiveBlending) o.visible = false; });
   const look = (middle, far, side = 0, up = high) => { camera.position.set(middle.x + side, middle.y + far * up, middle.z + far); camera.lookAt(middle.x + side, middle.y, middle.z); renderer.render(scene, camera); };
   if (own) {
     camera.position.set(own.side ?? 0, own.view[2], own.view[1] * (own.near ?? 1.25));
