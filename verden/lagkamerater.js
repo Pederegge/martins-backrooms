@@ -16,6 +16,7 @@ const LIFTS = 0.7;       // sekunder det tar
 const PATIENCE = 11;     // så lenge er et monster etter en av dem før det velger på nytt
 const TURN = [3, 6];     // sekunder mellom hver gang et monster får lyst på en av dem
 const LINE = [4, 4.8];    // midt i kampen tegnes ikke omrisset lenger unna enn dette, for å spare brillene
+const ALONE = 0.3;       // så ofte lar det siste monsteret, eller en boss, dem være i fred når det kunne valgt en av dem
 const CLOSE = 5.5;       // så langt fra deg går de når ingen er etter dem
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -338,7 +339,7 @@ export class Team extends Squad {
     if (this.wait > 0 || !standing.length) return;
     this.wait = between(...TURN);
     // Er det flere av dem, går omtrent halvparten etter de andre. Er det bare én, er det helst deg.
-    if (busy >= Math.max(1, Math.floor(foes.length / 2)) || (foes.length < 2 && Math.random() < 0.6)) return;
+    if (busy >= Math.max(1, Math.floor(foes.length / 2)) || (foes.length < 2 && Math.random() < ALONE)) return;
     const able = foes.filter((m) => !m.prey && !m.attack && !m.kind.shoots && !m.kind.spits && m.sunk === 0 && m.hunter.stun <= 0 && m.hunter.state === 'jager');
     const [best] = able.flatMap((m) => standing.map((b) => [gap(m.hunter, b) - 0.5 * gap(m.hunter, game.head), m, b])).sort((a, b) => a[0] - b[0]);
     if (!best) return;

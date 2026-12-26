@@ -330,9 +330,10 @@ export class Gladiator {
   // Lagrer det som er bedre enn før. Svarer ja når noe er det.
   score() {
     const { record } = this;
-    let better = Boolean(this.improved);
-    for (const k of ['wave', 'time', 'felled']) if (this[k] > record[k]) { record[k] = this[k]; better = true; }
-    if (better) saveRecord(record);
+    // Bølgen teller først. Tiden og fiendene teller bare når du kom like langt.
+    const further = this.wave > record.wave;
+    if (further || (this.wave === record.wave && this.felled > record.felled)) { for (const k of ['wave', 'time', 'felled']) record[k] = this[k]; saveRecord(record); }
+    const better = Boolean(this.improved) || further; // det er bare en ny rekord når du kom lenger
     this.improved = better && this.wave > 0;
     return better;
   }
