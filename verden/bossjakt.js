@@ -74,7 +74,7 @@ export class BossRush {
 
   get mood() {
     const fighting = this.state === 'slag';
-    return { tension: fighting ? 0.7 + 0.05 * this.beaten : 0.2, hunted: fighting };
+    return { tension: fighting ? 0.7 + 0.05 * this.beaten : 0.2, hunted: fighting, heat: Math.min(1, this.beaten / (ALL - 1)) };
   }
 
   update(delta) {
