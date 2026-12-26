@@ -717,7 +717,7 @@ export class Quest {
     if (this.spin <= 0) return;
     if (Math.floor(before / 0.11) !== Math.floor(this.spin / 0.11)) { game.flat?.('klikk', 0.35); game.shudder(0.25, 25, 'L'); }
     this.slack = this.over * Math.max(0, 1 - this.spin / SPIN) ** 2;
-    if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; game.say('Hurry!', 2); }
+    if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; game.say('They are coming!\nHurry!', 3); }
   }
 
   // Kommer du til en stengt port, får du vite hva den venter på.
@@ -836,7 +836,7 @@ export class Quest {
       this.game.sound.once('nokkel');
       this.game.unlock();
       this.game.sound.shine('rolig', 25);
-      this.game.say('The gate is open!', 5);
+      this.game.say('The gate is open!\nFind the green portal.', 5);
     } else {
       this.game.sound.once('bit');
       this.game.say(`${this.count - this.placed.size} left`, 3);
