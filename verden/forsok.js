@@ -16,7 +16,8 @@ import { aim } from '../monstre/kropp.js';
 import { Fright } from '../monstre/stemme.js';
 
 const FILES = ['./figurer/romvesen-2.glb', './figurer/romvesen-arm.glb'];
-export const WORK = 36.4; // sekunder fra døra går opp til det blir svart
+export const WORK = 25.4;  // sekunder fra døra går opp til det blir svart. Laseren tennes, og mer enn det trenger du ikke å se
+const WHOLE = 36.4;        // så langt går bevegelsene, for den som vil ha resten tilbake
 // Når ting skjer.
 const [OUT, CREEP, PEEK, RISE, LEAN, SCAN, SCANNED, SHOW, PLAN, TOUCH, ARM, TEST, BURN, TURN, HALT, STARE, AGAIN, COVER] = [0.7, 1.5, 4.0, 7.2, 9.3, 11.0, 14.2, 14.6, 16.4, 18.8, 20.8, 23.0, 24.2, 27.4, 29.2, 29.6, 33.4, 34.2];
 const DARKER = [[OUT, RISE + 0.75], [LEAN, LEAN + 0.7]]; // da er lampa slukket. Når den tennes igjen, står det nærmere
@@ -400,7 +401,7 @@ export class Experiment {
     const { gantry } = this;
     // Armen kommer ned fra taket og stiller seg inn, med små rykk som en maskin.
     const down = smooth(t, ARM, ARM + 1.6);
-    const going = t < TURN ? this.lengths[0] * smooth(t, BURN, TURN) : this.lengths[0] + (this.lengths[1] - 0.008) * (0.62 * smooth(t, TURN + 0.4, HALT + 0.2) + 0.38 * smooth(t, AGAIN, WORK));
+    const going = t < TURN ? this.lengths[0] * smooth(t, BURN, TURN) : this.lengths[0] + (this.lengths[1] - 0.008) * (0.62 * smooth(t, TURN + 0.4, HALT + 0.2) + 0.38 * smooth(t, AGAIN, WHOLE));
     const target = this.along(going, V());
     if (t < TEST) target.x += 0.05 * Math.sin(Math.floor(t * 3) * 2.1) * (1 - smooth(t, TEST - 0.6, TEST - 0.1));
     const pulse = t > TEST && t < TEST + 0.25 ? 1 : 0;
@@ -409,7 +410,7 @@ export class Experiment {
     this.done.value = this.motor > 0 || t > TEST ? going : 0;
     this.trail.visible = t > TEST;
     const on = this.beam.visible = this.spot.visible = this.motor > 0.01;
-    const head = V(target.x + mix(0.18, 0.1, smooth(t, BURN, WORK)), mix(1.35, 0.12, down), target.z + 0.02);
+    const head = V(target.x + mix(0.18, 0.1, smooth(t, BURN, WHOLE)), mix(1.35, 0.12, down), target.z + 0.02);
     this.fold(head);
     this.muzzle.position.copy(head);
     this.muzzle.quaternion.setFromUnitVectors(a.set(0, -1, 0), b.copy(target).sub(head).normalize());
@@ -461,7 +462,7 @@ export class Experiment {
     const breath = Math.sin(t * 1.1);
     // Hodet går hit, og kroppen henger etter, på skrå bak det.
     const head = route(t, [[0, 0, 0.2, -1.6, -2.5], [PEEK, PEEK + 2.2, 0.1, -0.76, -2.3], [RISE, RISE + 0.1, 0.2, 0.34, -2.3], [LEAN, LEAN + 0.1, 0.12, 0.0, -1.62], [SCAN + 0.4, SCANNED, 0.12, 0.4, -1.95], [SHOW + 0.2, SHOW + 1.4, -0.12, 0.3, -1.85],
-      [TOUCH - 0.6, TOUCH + 0.6, -0.12, 0.14, -1.62], [ARM + 0.2, ARM + 1.5, -0.3, 0.32, -1.85], [STARE, STARE + 2.6, -0.05, -0.26, -0.8], [STARE + 2.6, WORK, -0.03, -0.27, -0.66]]);
+      [TOUCH - 0.6, TOUCH + 0.6, -0.12, 0.14, -1.62], [ARM + 0.2, ARM + 1.5, -0.3, 0.32, -1.85], [STARE, STARE + 2.6, -0.05, -0.26, -0.8], [STARE + 2.6, WHOLE, -0.03, -0.27, -0.66]]);
     head.y += 0.012 * breath;
     const over = 0.12 + 0.4 * smooth(t, LEAN, LEAN + 0.1) - 0.1 * smooth(t, SCAN, SCANNED) + 0.75 * smooth(t, STARE, STARE + 2.6);
     root.quaternion.setFromEuler(new THREE.Euler(over, 0.12 * Math.sin(t * 0.4), 0.05 * Math.sin(t * 0.63)));
@@ -523,7 +524,7 @@ export class Experiment {
   behind(arm, t) {
     const { claws } = arm;
     if (t < AGAIN - 0.9) return;
-    const hand = route(t, [[0, 0, 0.12, 0.95, 0.1], [AGAIN - 0.9, COVER + 0.4, 0.05, 0.42, -0.3], [COVER + 0.5, WORK - 0.2, 0.02, 0.1, -0.27]]);
+    const hand = route(t, [[0, 0, 0.12, 0.95, 0.1], [AGAIN - 0.9, COVER + 0.4, 0.05, 0.42, -0.3], [COVER + 0.5, WHOLE - 0.2, 0.02, 0.1, -0.27]]);
     hand.x += 0.006 * Math.sin(t * 3);
     claws.forEach((o, i) => o.quaternion.copy(arm.straight[i]).multiply(q.setFromAxisAngle(a.set(1, 0, 0), 0.25 + 0.2 * Math.sin(t * 2.2 - (i >> 1) * 0.7))));
     const [from, high] = [V(0.3, 0.5, 1.4), V(0.2, 1.1, 0.5)];

@@ -1,11 +1,12 @@
 // Håndavtrykk i gjørme på stubben. Vennene dine har satt sine, og det er plass til ditt. Er det satt, står det der alltid.
 import * as THREE from 'three';
 import { trunkShape } from './jungel.js';
+import { GLOWING, shader } from './kosmos.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.avtrykk${TESTING ? '.test' : ''}`;
 const TOUCH = 0.17;     // så nær må hånden være, i meter
-const REACH = 1.9;      // så nær må du være på skjerm
+const REACH = 2.4;      // så nær må du være på skjerm
 const SIZE = 0.23;
 const STEPS = 6;
 // Hvor de sitter: sidelengs langs barken og oppover, i meter, og hvor mye de er vridd, størrelsen og fargen. Det siste er ditt.
@@ -91,6 +92,7 @@ export class HandPrints {
     this.first = MINE * (STEPS + 1) ** 2;
     this.spot = new THREE.Vector3().fromArray(place, 3 * (this.first + Math.floor((STEPS + 1) ** 2 / 2)));
     this.dress();
+    this.time = 0;
   }
 
   // Ditt er et omriss til du har satt det.
@@ -115,17 +117,43 @@ export class HandPrints {
   // På skjerm: står du ved det og ser på det, setter du det med knappen for å bruke ting.
   click() {
     const { game, spot } = this;
-    if (this.mine || game.inVR || game.head.distanceTo(spot) > REACH || spot.clone().sub(game.head).normalize().dot(game.forward) < 0.85) return false;
+    if (this.mine || game.inVR || game.head.distanceTo(spot) > REACH || spot.clone().sub(game.head).normalize().dot(game.forward) < 0.75) return false;
     this.press();
     return true;
   }
 
-  update(dark) {
+  // call er sant når ditt skal lyse, så du ser hvor hånda skal.
+  update(dark, delta = 0, call = false) {
     this.material.color.setScalar(1 - 0.8 * dark);
+    if (call && !this.mine) this.beckon(delta); else if (this.halo) this.halo.visible = false;
     const { game } = this;
     if (this.mine || !game.inVR || Math.hypot(game.head.x - this.x, game.head.z - this.z) > 2.2) return;
     for (const h of Object.values(game.hands())) if (h && h.position.distanceTo(this.spot) < TOUCH) { this.press(); return; }
   }
 
-  dispose() { this.material.map.dispose(); this.material.dispose(); this.mesh.geometry.dispose(); this.mesh.removeFromParent(); }
+  // Et varmt lys som puster rundt omrisset.
+  beckon(delta) {
+    this.time += delta;
+    if (!this.halo) {
+      this.halo = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), shader({ uShow: { value: 0 } }, `uniform float uShow; void main() {
+        float r = length(vUv * 2.0 - 1.0);
+        gl_FragColor = vec4(vec3(1.0, 0.76, 0.3) * (0.9 * pow(max(1.0 - r, 0.0), 2.0) + 0.5 * smoothstep(0.07, 0.0, abs(r - 0.35 - 0.5 * fract(uTime * 0.6))) * (1.0 - fract(uTime * 0.6))) * uShow, 1.0);
+        #include <colorspace_fragment>
+      }`, GLOWING));
+      const out = new THREE.Vector3(this.spot.x - this.x, 0, this.spot.z - this.z).normalize();
+      this.halo.position.copy(this.spot).addScaledVector(out, 0.05);
+      this.halo.lookAt(this.halo.position.clone().add(out));
+      this.halo.frustumCulled = false;
+      this.mesh.parent.add(this.halo);
+    }
+    this.halo.visible = true;
+    this.halo.material.uniforms.uShow.value = Math.min(1, this.time) * (0.7 + 0.3 * Math.sin(this.time * 4));
+  }
+
+  dispose() {
+    this.halo?.removeFromParent();
+    this.halo?.geometry.dispose();
+    this.halo?.material.dispose();
+    this.material.map.dispose(); this.material.dispose(); this.mesh.geometry.dispose(); this.mesh.removeFromParent();
+  }
 }
