@@ -25,7 +25,7 @@ const WHEEL = 0.034;
 const [a, b, c, way] = Array.from({ length: 4 }, () => new THREE.Vector3());
 const [q, turned] = [new THREE.Quaternion(), new THREE.Matrix4()];
 const up = new THREE.Vector3(0, 1, 0);
-const { clamp, smoothstep: smooth, lerp } = THREE.MathUtils;
+const { clamp, lerp } = THREE.MathUtils;
 
 const steel = (map) => new THREE.ShaderMaterial({
   uniforms: { ...MIRROR_UNIFORMS, uMap: { value: map } },

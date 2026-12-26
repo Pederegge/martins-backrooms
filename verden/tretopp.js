@@ -5,6 +5,7 @@ import { Height, Secret, finish, sign } from './hemmelig.js';
 import { MOODS, Pile, falling, grit, gritMany, picture } from './ruinlys.js';
 import { Shade, leafy, mist, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, Steady, butterflies, idol, loadBeasts, pour } from './dyr.js';
+import { rollB as roll } from './smaatt.js';
 
 const [WIDE, LONG] = [68, 72];
 const START = { x: 16, y: 29, turn: 0 };
@@ -64,7 +65,6 @@ const PERCHES = [
 
 const DOWN = -64; // så langt ned går stammene. Er de kortere, ser du at de ender i løse lufta
 
-const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
 const LEAF = { branch: [0, 0.5, 0.5, 0.5], fern: [0.5, 0.5, 0.25, 0.5], broad: [0.75, 0.5, 0.25, 0.5], vine: [0, 0, 0.25, 0.5], flower: [0.25, 0, 0.25, 0.5] };
 
 export function map() {

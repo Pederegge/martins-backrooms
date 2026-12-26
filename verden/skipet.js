@@ -12,7 +12,6 @@ const FAST = 24;                // rakettene, i meter i sekundet
 const SIZE = 1.4;
 const TURN = 1.12;              // skipet ligger med siden til
 const smooth = THREE.MathUtils.smoothstep;
-const mix = THREE.MathUtils.lerp;
 const [a, b, c] = Array.from({ length: 3 }, () => new THREE.Vector3());
 
 const STEEL = [0.5, 0.54, 0.56];

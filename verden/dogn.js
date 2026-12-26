@@ -1,6 +1,7 @@
 // Dag og natt der det er åpent ute. Dagen er varm og solfylt, og sola smiler. Så går den ned, tåka kommer, og resten kommer med den.
 import * as THREE from 'three';
 import { shared } from './flater.js';
+import { smooth } from './smaatt.js';
 
 const [DAY, SUNSET, NIGHT, DAWN] = [55, 18, 150, 14]; // sekunder
 const AROUND = DAY + SUNSET + NIGHT + DAWN;
@@ -12,7 +13,6 @@ const DAY_FOG = [0.5, 0.72, 0.95];
 const NIGHT_FOG = [0.1, 0.17, 0.2];
 const LOW_FOG = [0.26, 0.135, 0.09];
 
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 export class DayAndNight {

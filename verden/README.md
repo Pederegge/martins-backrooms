@@ -11,6 +11,7 @@ Viktige filer i `verden/`:
 - `lys.js`: regner ut lyset én gang når rommet åpnes.
 - `verden.js` og `flater.js`: bygger rommet og bestemmer hvordan vegger, vann, ild og tåke ser ut.
 - `lyd.js`: musikk og lyder, med retning og demping bak vegger.
+- `smaatt.js`: små regnestykker som mange filer bruker, som `wrap`, `gap`, `between`, `pick` og `roll`. Bruk dem i stedet for å skrive dem på nytt.
 - `spill.js`: kollisjon, styrespaker, portaler og lyset (B, Y eller L), som også er pause.
 - `armer.js`: å gå med hendene i VR. Hendene er alltid der armene peker, men stopper foran vegger. Tallene øverst bestemmer hvor lett det er.
 - `rom/martins-kart.json`: kartet Martin tegnet på ark, gjort om til ruter. I rombyggeren ligger det under «Mine rom».

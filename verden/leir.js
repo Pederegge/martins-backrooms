@@ -1,10 +1,10 @@
 // Leiren til vaktene på øya: murene du gjemmer deg bak, hva de skjuler, og veien vaktene går rundt dem.
 // Alle murene er høyere enn en vakt, så det er enkelt å vite når du er trygg: er det en mur mellom dere, ser den deg ikke.
 import * as THREE from 'three';
+import { rollB as roll } from './smaatt.js';
 
 export const THICK = 0.34;      // så tykke er murene
 const ROOM = 0.42;              // så mye plass trenger en vakt fra midten av muren
-const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
 
 // Et hus uten tak: x0, z0, x1, z1 og åpningene, som [side, fra, til]. n og s er veggene mot nord og sør, v og o mot vest og øst.
 const HOUSES = [

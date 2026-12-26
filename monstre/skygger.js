@@ -4,7 +4,6 @@
 // Hver hånd viser hvor den lander: skyggen vokser på gulvet, og du hører den komme. Én følger deg, og stopper før den slår.
 // Den andre slår ned foran deg, litt til siden for dit du går. De treffer aldri på likt.
 import * as THREE from 'three';
-import { CELL } from '../verden/bane.js';
 import { shared } from '../verden/flater.js';
 import { Figure } from './figur.js';
 import { layArm } from './kjemper.js';

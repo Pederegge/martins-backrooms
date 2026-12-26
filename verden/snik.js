@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { air } from './ruinlys.js';
 import { behindWall, reach } from './leir.js';
 import { GUARD, Guard } from './vakter.js';
+import { gap as flat, wrap } from './smaatt.js';
 
 export const RUSH = 2.5;        // så fort løper vaktene når alarmen går. Du er raskere hvis du drar godt i
 export const SIGHT = 11;        // så langt ser en vakt
@@ -17,8 +18,6 @@ const [YELLOW, RED] = [new THREE.Color(1, 0.72, 0.25), new THREE.Color(1, 0.07, 
 
 const smooth = THREE.MathUtils.smoothstep;
 const clamp = THREE.MathUtils.clamp;
-const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // Er det fri sikt fra øyet til hodet ditt? Murer, steiner og kasser er i veien når de er høyere enn linjen mellom dere.
 export function clear(bane, from, to) {

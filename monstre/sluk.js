@@ -2,6 +2,7 @@
 // Rekker du det ikke, spytter den apen ut igjen, og den må hjelpes opp.
 import * as THREE from 'three';
 import { bendArm } from './kropp.js';
+import { wrap } from '../verden/smaatt.js';
 
 const FIRST = 22;            // sekunder ut i kampen før det kan skje
 const EVERY = [24, 36];      // og så lenge er det mellom hver gang
@@ -12,7 +13,6 @@ const FILLS = 0.06;          // så mye av livet får bossen tilbake om den rekk
 
 const [mouth, hand, at, way] = Array.from({ length: 4 }, () => new THREE.Vector3());
 const smooth = THREE.MathUtils.smoothstep;
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // Oppfører seg som et angrep i angrep.js, men det er rettet mot apen, og du er ikke i fare av det.
 class Feast {
