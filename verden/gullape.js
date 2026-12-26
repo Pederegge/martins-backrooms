@@ -318,7 +318,7 @@ export class Duel {
     }
     if (!game.inVR && this.clicked && !this.me.nuts && !this.me.rockets) blows.push(game.head.clone().addScaledVector(game.forward, 0.8).setY(game.head.y - 0.5));
     if (this.palm > 0 || !blows.length || !this.playing) return;
-    const f = this.fighters.find((o) => o.bot && !o.down && blows.some((p) => p.y > o.low && p.y < o.top + 0.2 && Math.hypot(p.x - o.at.x, p.z - o.at.z) < (game.inVR ? 0.42 : 0.8)));
+    const f = this.fighters.find((o) => o.bot && !o.down && blows.some((p) => p.y > o.low - 0.15 && p.y < o.top + 0.2 && Math.hypot(p.x - o.at.x, p.z - o.at.z) < (game.inVR ? 0.42 : 0.8)));
     if (!f) return;
     this.palm = 0.45;
     game.sound.from('stot', f.chest.toArray(), { level: 1.1, rate: 1.5, reach: 6 });
@@ -334,8 +334,10 @@ export class Duel {
     if (!rockets) return;
     this.slap(delta, hands);
     const on = this.playing && me.rockets > 0;
-    rockets.owned = on || (rockets.owned && rockets.kick > 0 && this.playing);
+    const has = on || (rockets.owned && rockets.kick > 0 && this.playing);
     if (rockets.load !== me.rockets) rockets.fill(me.rockets);
+    if (has && !rockets.owned) rockets.take(); // den ligger klar ladd når du finner den
+    else if (!has && rockets.owned) rockets.drop();
     if (!rockets.owned) { rockets.root.visible = rockets.ring.visible = false; rockets.down = true; this.clicked = false; return; }
     this.mat.uniforms.uLit.value.set(...lightAt(this.light, rockets.root.position.x, 0.7, rockets.root.position.z)).addScalar(0.2);
     if (rockets.carry(delta, hands, camera, this.clicked)) this.match.spend('you', 'rockets');
