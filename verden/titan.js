@@ -12,18 +12,19 @@ export const TITAN = {
   tall: 26,
   sole: [1.35, 2.3],   // halve bredden og lengden på fotsålen
   stride: 8.5,         // det lengste steget
-  walk: [1.2, 0.8],     // så lenge varer et steg når den leter, og når den jager
+  walk: [1.0, 0.65],    // så lenge varer et steg når den leter, og når den jager
   follow: 0.6,         // skyggen følger deg så lenge
-  locked: 1.6,         // og så lenge står den stille før foten kommer
+  locked: 1.35,        // og så lenge står den stille før foten kommer
   slam: 0.3,           // den siste delen av det, når foten faller
-  rest: [1.2, 0.8],    // pusten mellom hvert tramp, til å begynne med og når strømmen er på
-  reach: 14,           // så nær må den være for å trampe
+  rest: [0.45, 0.25],   // pusten mellom hvert tramp, til å begynne med og når strømmen er på
+  reach: 16,           // så nær må den være for å trampe
+  runs: 1.4,           // løper du fortere enn dette, sikter den dit du er på vei. Da må du svinge
   gaze: 6.5,           // så bredt er lyset fra øynene på bakken, i radius
-  sweep: [12, 34],     // så fort flytter blikket seg når den leter, og når den jager
-  close: 8,            // er du så nær, merker den deg uten å se rett på deg
-  lost: 3,             // så lenge må du være i dekning før den mister deg
-  search: 11,          // og så lenge leter den rundt der den så deg sist
-  mild: 6,             // og så lenge etterpå er den treg til å få øye på deg igjen, så du rekker videre til neste tak
+  sweep: [17, 40],     // så fort flytter blikket seg når den leter, og når den jager
+  close: 12,           // er du så nær, merker den deg uten å se rett på deg
+  lost: 4.5,           // så lenge må du være i dekning før den mister deg
+  search: 18,          // og så lenge leter den rundt der den så deg sist
+  mild: 3,             // og så lenge etterpå er den treg til å få øye på deg igjen, så du rekker videre til neste tak
   patience: [9, 6],    // har du sittet så lenge på samme sted, kommer den og kikker inn. Kortere når strømmen er på
   curious: [17, 9],    // så ofte kikker den under et tak i nærheten av deg, selv om den ikke vet hvor du er
   rests: [2, 0.7, 3],  // har den kikket så mange ganger der du holder til, venter den lenger for hver gang etterpå, så mye, og ikke mer enn så mange ganger
@@ -441,7 +442,7 @@ export class Titan {
   look(head, calm) {
     const { area } = this;
     const near = this.warm > 0 && this.last ? this.last : head;
-    const [least, most] = this.warm > 0 ? [5, 13] : calm ? [30, 45] : [6, 24];
+    const [least, most] = this.warm > 0 ? [5, 13] : calm ? [30, 45] : [3, 17];
     // Er du oppe på et hus uten noe over deg, synes du godt.
     if (TITAN.roofs && !calm && this.bane.perched(head.x, head.z) && this.clear(head) && Math.random() < 0.4) return { x: head.x + (Math.random() - 0.5) * 8, z: head.z + (Math.random() - 0.5) * 8 };
     let at = null;
@@ -550,7 +551,7 @@ export class Titan {
     for (let t = 0.15; t < 0.9; t += 0.1) if (roads.at(mix(at.x, to.x, t), mix(at.z, to.z, t)) > to.y + 1.5 + 9 * (1 - t)) return false;
     this.stomps++;
     this.stuck = 0;
-    const ahead = this.away === 0 && (this.fierce > 0.4 ? this.stomps % 3 !== 0 : this.stomps % 2 === 0); // noen tramp kommer der du er på vei, så da må du svinge
+    const ahead = this.away === 0 && (this.speed.length() > TITAN.runs || this.stomps % 2 === 0); // løper du rett fram, kommer foten der du er på vei
     const stand = feet[side === 'L' ? 'R' : 'L'];
     const way_ = Math.atan2(target.x - stand.x, target.z - stand.z);
     this.facing = Math.atan2(target.x - at.x, target.z - at.z);
