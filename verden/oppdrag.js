@@ -222,17 +222,19 @@ export class Quest {
     if (this.timed && !(this.table && this.started)) this.left = this.tempo.begin(bane.key, TIMES[bane.key] ?? TIME);
     const back = resume(this);
     this.refresh();
-    this.opening = bane.key === 'martins-kart' && this.fresh;
+    const { film, wakes, bed } = game.journey?.target ?? {};
+    this.opening = bane.key === 'martins-kart' && (film ?? (this.fresh && 'lek')); // hvor i introen du begynner
     this.fresh = false;
+    const met = back && !this.unmet; // kommer du rett fra jungelen i starten, vet du ikke hva du skal her
+    if (bane.key === 'martins-kart') this.unmet = false;
     if (this.opening) {
-      loadSpace(game.renderer);
       // Introen venter på bildene til jungelen, men aldri mer enn ti sekunder.
       this.ready = false;
-      Promise.race([loadJungle(game.renderer), new Promise((done) => { setTimeout(done, 10000); })]).then(() => { this.ready = true; });
+      Promise.race([Promise.all([loadJungle(game.renderer), film && loadSpace(game.renderer)]), new Promise((done) => { setTimeout(done, 10000); })]).then(() => { this.ready = true; });
       // Det er mørkt til brillene vet hvor du er, og så begynner introen.
       game.veil.visible = true;
       game.veil.material.opacity = 1;
-    } else if (!back && !game.journey?.target.wakes) this.greet();
+    } else if (!met && !wakes && !bed) this.greet();
   }
 
   // Det du hadde med deg da du kom til banen. Er alle livene brukt opp, begynner banen på nytt med akkurat dette.
@@ -628,9 +630,10 @@ export class Quest {
   update(delta) {
     const { game } = this;
     if (this.opening && this.ready && !game.entering && (!game.inVR || game.placed)) {
+      const from = this.opening;
       this.opening = false;
       game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
-      this.finale = new Intro(game);
+      this.finale = new Intro(game, from);
       game.cold = true; // skogen og UFO-en gjøres klare før de skal vises
     }
     if (this.opening) return;

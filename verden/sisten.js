@@ -236,7 +236,7 @@ export class Tag extends Squad {
   get near() { const { head } = this.game; return Math.hypot(head.x - DRUM.x, head.z - DRUM.z) < 1.9; }
 
   beat() {
-    if (this.clap > 0) return;
+    if (this.clap > 0 || this.panic) return;
     this.clap = 0.8;
     const { game } = this;
     const at = [DRUM.x, this.drum.position.y + 0.85, DRUM.z];
@@ -362,7 +362,7 @@ export class Tag extends Squad {
     if (this.on && !game.trip) this.play(delta);
     for (const b of this.bots) {
       b.cool = (b.cool ?? 0) - delta;
-      const wish = !this.on ? this.life.update(b, delta) : b.red ? this.hunt(b, delta) : this.run(b, delta);
+      const wish = this.panic ? this.panic(b, delta) : !this.on ? this.life.update(b, delta) : b.red ? this.hunt(b, delta) : this.run(b, delta);
       b.update(delta, head, b.tied || b.pause > 0 ? null : wish);
       this.colour(b, delta, head);
     }

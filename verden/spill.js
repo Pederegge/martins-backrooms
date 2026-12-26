@@ -793,15 +793,20 @@ export class Game {
       this.wake();
     } else if (portal.mist) this.mist.lift(); // du står alt der, og ser det når tåken letter
     else if (portal.thrown) this.throwIn();
+    else if (portal.film && this.bane !== from) return; // det er mørkt til filmen begynner, se oppdrag.js
+    else if (portal.bed && this.bane !== from) this.wake();
     else this.arrive(trip.plain);
   }
 
   // En ny UFO har tatt deg hjemme i jungelen. Du våkner på bordet i lobbyen igjen, uten introen.
-  wakeInLobby() {
+  wakeInLobby() { this.whisk({ to: 'martins-kart', again: true, wakes: true }); }
+
+  // Det er mørkt alt, og når det blir lyst, er du et annet sted. target er som en portal.
+  whisk(target) {
     this.quest.finale?.dispose();
     this.quest.finale = null;
-    this.startTrip('kart', { to: 'martins-kart', again: true, wakes: true });
-    this.trip.time = DARKNESS[0]; // det er mørkt alt
+    this.startTrip('kart', target);
+    this.trip.time = DARKNESS[0];
     this.veil.visible = true;
     this.veil.material.opacity = 1;
   }
@@ -811,7 +816,7 @@ export class Game {
     const portal = trip.target;
     const next = portal.again && !this.bane.key ? this.bane : await loadMap(portal.to, portal);
     // Fører en portal der tilbake hit, kommer man ut av den. Ellers begynner man på start.
-    const back = !portal.again && !next.single && this.bane.key && portal.to !== this.bane.key && next.things.find((t) => t.type === 'portal' && leadsBack(t, this.bane.key) && next.floorAt(t.x, t.y));
+    const back = !portal.again && !portal.dark && !next.single && this.bane.key && portal.to !== this.bane.key && next.things.find((t) => t.type === 'portal' && leadsBack(t, this.bane.key) && next.floorAt(t.x, t.y));
     if (back) next.arrival = this.front(back, next);
     if (this.trip !== trip) throw new Error('The game was closed on the way.');
     await this.open(next);
@@ -835,10 +840,10 @@ export class Game {
   startTrip(kind, target, why = 'You fell into the hole') {
     if (kind === 'hull') this.write(why);
     // Gjennom en portal ser du tunnelen. Faller du, eller begynner alt på nytt, blir det bare mørkt.
-    const plain = kind === 'hull' || Boolean(target?.again || target?.mist || target?.thrown);
+    const plain = kind === 'hull' || Boolean(target?.again || target?.mist || target?.thrown || target?.dark);
     this.trip = { kind, target, time: 0, moved: false, speed: 0, plain };
     if (!plain) this.passage.start(this.head, this.forward, this.doorColour());
-    if (!target?.mist) this.sound?.once(plain ? 'fall' : 'gjennom');
+    if (!target?.mist && !target?.dark) this.sound?.once(plain ? 'fall' : 'gjennom');
   }
 
   // Fargen på portalen du nettopp gikk inn i.
