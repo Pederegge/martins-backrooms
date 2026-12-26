@@ -12,7 +12,6 @@ import { Meal } from '../monstre/sluk.js';
 import { Colossus } from '../monstre/kjempekamp.js';
 import { Deep } from '../monstre/blekkampen.js';
 import { KINDS } from '../monstre/monster.js';
-import { STANDS } from '../monstre/spyd.js';
 
 const LIVES = 3;         // så mange liv begynner du med
 const FULL = 5;          // har du så mange, får du en evne i stedet for et liv
@@ -58,7 +57,7 @@ const BODIES = ['golem', 'edderkopp', 'bukk', 'bamse', 'orm', 'romvesen'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
 const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'liv', 'evne', 'sverddel', 'liv', 'evne', 'sverddel', 'evne', 'liv', 'sverddel'];
 const BOW = [6, 0.1]; // fra denne bølgen kan buen være premien, og så ofte. Høyst én gang i hver kamp
-const SHIELD = 4; // skjoldet ligger ved siden av premien etter den første bølgen, og en ny del så ofte. De ligger der til du tar dem
+const SHIELD = 3; // skjoldet ligger ved siden av premien etter den første bølgen, og en ny del så ofte. De ligger der til du tar dem
 const ROCKET = 6; // og en bazooka med fire raketter så ofte
 const HINTS = {
   sverddel: 'Take the sword part.', evne: 'Take the power card.', liv: 'An extra life!',
@@ -204,7 +203,6 @@ export class Gladiator {
     setAside(quest);
     this.board = standBoard(quest);
     const water = bane.things.find((t) => t.type === 'sverd');
-    this.spears = STANDS;
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
     this.ready = new Set(FIRSTS);
     this.bodies = new Set(); // og kroppene bossene trenger
