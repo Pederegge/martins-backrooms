@@ -127,7 +127,7 @@ export class Lookout extends Raid {
       const near = gap(game.head, STUB) < 3.4;
       m.update(delta, game.head, { x, z, close: 0.35, speed: 3.4, ...(m.id === PIP ? { act: 'touch', more: { at: prints.spot } } : { act: near ? 'sit' : 'beckon' }) });
     }
-    if (!prints.mine && !this.told && this.since > SHOWS) { this.told = true; game.say(game.inVR ? 'Put your hand here!' : 'Press F here!', 5); }
+    if (!prints.mine && !this.told && this.since > SHOWS) { this.told = true; game.say(game.inVR ? 'Press your hand here!' : 'Press F here!', 5); }
     if (prints.mine && this.had === undefined) this.had = this.since; // var det satt før, står du bare sammen litt
     if (this.had === undefined && this.since < WAITS) return;
     if (this.had !== undefined && this.since < 1.2) return;
