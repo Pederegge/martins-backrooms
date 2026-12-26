@@ -198,7 +198,7 @@ export class HideAndSeek {
     search.breath -= delta;
     if (search.breath <= 0) { search.breath = 0.85; monster.voice.once('pustnær', 1, undefined, 1.25); }
     const own = nook === this.nook;
-    if (own && !search.own && this.taught < 3) { this.taught++; game.say('Hold still!', 2.5); }
+    if (own && !search.own && this.smelled !== nook && this.taught < 3) { this.taught++; game.say('Hold still!', 2.5); }
     search.own = own;
     if (own) {
       if (search.time > START) this.noise = Math.max(0, this.noise + delta * (1.6 * Math.max(0, this.pace - 0.2) + 0.5 * Math.max(0, this.wave - 0.45) - 0.08));
