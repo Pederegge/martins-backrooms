@@ -113,3 +113,19 @@ export const COCONUTS = {
   power: 2.1, slowest: 10, fastest: 19, mouse: 17, // fart i meter i sekundet
   first: 420, par: 180,        // poengene de andre sikter mot før de vet hvor god du er, og det minste
 };
+
+// Be a thing. I hver runde er du enten en ting som gjemmer seg, eller den som leter. Resten av apene gjør det motsatte, eller er med deg.
+// seekers er hvor mange aper som leter mens du gjemmer deg, hiders hvor mange som gjemmer seg mens du leter, head sekunder til å gjemme seg,
+// sharp hvor fort de legger merke til noe, og run farten når de har sett deg.
+export const DISGUISES = {
+  apes: 5, hearts: 3,
+  rounds: [
+    { you: 'hide', seekers: 2, head: 22, time: 45, sharp: 0.7, run: 1.5 },
+    { you: 'seek', hiders: 4, head: 9, time: 100, sly: 0.3 },
+    { you: 'hide', seekers: 3, head: 18, time: 60, sharp: 1, run: 1.8 },
+    { you: 'seek', hiders: 5, head: 9, time: 95, sly: 0.7 },
+  ],
+  still: 1, near: [6, 1], close: [3, 3], // poeng i sekundet for å stå stille, og hvor mye mer når noen som leter er så nær
+  dare: 10, daring: 9, lasted: 50,       // poeng for å lage lyd når noen er nærmere enn daring, og for å holde ut runden
+  find: 40, wrong: 4,                    // poeng for hver du finner, og sekunder du mister når det bare var en ting
+};
