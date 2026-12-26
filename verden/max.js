@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Dog, loadMax } from '../monstre/hund.js';
 import { attackOf } from '../monstre/angrep.js';
 import { worn } from './oppgaver.js';
+import { between, gap, pick, wrap } from './smaatt.js';
 
 const HEALTH = 3;            // så mange slag tåler han før han må hvile
 const FORCE = 0.5;           // så hardt biter han, der 1 er et vanlig slag med sverdet ditt
@@ -24,10 +25,6 @@ const TURN = 6.5;            // så fort kan han snu seg, i radianer i sekundet
 
 const V = (...a) => new THREE.Vector3(...a);
 const { clamp } = THREE.MathUtils;
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
-const between = (a, b) => a + Math.random() * (b - a);
-const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export const SOUNDS = ['max-bjeff', 'max-bjeff2', 'max-knurr', 'max-klynk', 'max-pes', 'max-bitt'];
 

@@ -3,14 +3,13 @@
 import { CELL } from './bane.js';
 import { DECKS, GIANTS } from './villmark.js';
 import { Terrain } from './terreng.js';
+import { gap } from './smaatt.js';
 
 const STEP = 0.55;     // så høyt kan de gå opp uten å klatre
 const SCALE = 7;       // så høyt klatrer de i ett strekk
 const DROP = 14;       // så langt hopper de ned
 const SWIM = -0.45;   // høyden på føttene når de svømmer
 const LOOKS = 1600;    // så mange steder ser vi på før vi gir opp
-
-const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Ways {
   constructor(bane) {

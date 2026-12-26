@@ -6,13 +6,13 @@ import { AIR, SHORT } from './lett.js';
 import { BAD, DIM, cells, write } from './teknikk.js';
 import * as look from './flater.js';
 import { beacon, glowOf } from './dypet.js';
+import { rollC as roll } from './smaatt.js';
 
 export const PEARLS = 3;
 const LAST = PEARLS - 1; // den siste perlen er lyset på ålen, når den bor her
 const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
 const BREATH = 1.1;      // så nær en boblestrøm må munnen være
 const WELL = [0.045, 0.085, 0.095]; // skjæret i boblestrømmene
-const roll = (n) => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 const lift = /* glsl */`
   uniform float uTime;

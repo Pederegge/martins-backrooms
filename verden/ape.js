@@ -5,6 +5,7 @@ import { Figure, loadFigure } from '../monstre/figur.js';
 import { bendArm } from '../monstre/kropp.js';
 import { Alive } from '../monstre/liv.js';
 import { apeFile, chosenApe, smallApeFile } from '../monstre/valgt.js';
+import { wrap } from './smaatt.js';
 
 const STRIDE = 0.42;     // så langt kan hånda henge etter før den flyttes, i meter
 const MIDDLE = 0.34;     // så høyt oppe er magen
@@ -14,7 +15,6 @@ const LIFT = 0.17;       // sekunder hvert håndflytt tar
 const V = (...a) => new THREE.Vector3(...a);
 const clamp = THREE.MathUtils.clamp;
 const smooth = THREE.MathUtils.smoothstep;
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const [v, w] = [V(), V()];
 const turn = new THREE.Quaternion();
 const lean = new THREE.Euler();

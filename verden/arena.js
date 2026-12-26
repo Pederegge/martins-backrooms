@@ -8,6 +8,7 @@ import { Crowd } from './publikum.js';
 import { CRATER, Tracks } from './sand.js';
 import { Spotlights } from './lyskaster.js';
 import { Illusion, clearing, crumbling } from './illusjon.js';
+import { roll } from './smaatt.js';
 
 const MIDDLE = 16.5 * CELL;
 const FLAT = 15;                 // fra midten til de rette sidene, i meter
@@ -27,7 +28,6 @@ const SEAT = 3;                  // benken konsollen står på
 
 // 0 er senator, 1 soldat, 2 hette og 3 patrisier.
 const kindOf = (r) => (r < 0.36 ? 0 : r < 0.66 ? 1 : r < 0.88 ? 2 : 3);
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 // Hjørnene i åttekanten, d meter utenfor kanten av sanden.
 function ring(d) {

@@ -5,8 +5,8 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, SEA } from './bane.js';
 import * as look from './flater.js';
 import { Massive } from './massiv.js';
+import { rollC as roll } from './smaatt.js';
 
-const roll = (n) => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
 export const DROP = 25;       // så høyt over vannet du slippes, i meter
 
 // Skjelettet, apehodet, det havarerte skipet og porten. colour er lyset der, og reach er hvor langt det når.

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { loadFigure } from './figur.js';
 import { Joints, PLAIN, hide } from './ledd.js';
 import { Spring } from './fjaer.js';
+import { wrap } from '../verden/smaatt.js';
 
 const WHOLE = 10;            // figuren er 2,6 meter i Blender
 const SOLE = -0.055;         // midten av fotsålen, foran ankelen i hvilestillingen. Fram er pluss
@@ -25,7 +26,6 @@ const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
 const smooth = THREE.MathUtils.smoothstep;
 const near = (from, to, speed, delta) => mix(from, to, 1 - Math.exp(-speed * delta));
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // Støv i sprekkene på nært hold, så huden tåler at foten lander rett foran deg.
 const SKIN = /* glsl */`

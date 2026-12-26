@@ -67,7 +67,6 @@ const TAKE = 0.24;                 // så nær må hånden være for å ta tak i
 const SLIP = 0.62;                 // og så langt fra den før taket ryker, i meter
 const LINE = [0.17, 0.1];          // så langt må snora ut før det teller som et drag, og så langt inn igjen før neste. Målt fra der hånden snudde
 
-export const sphere = (r, material) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), material); m.frustumCulled = false; m.visible = false; return m; };
 
 // Merket i vannet som viser hvor det kommer: en lang stripe for en arm, og en sirkel for syre. Det ligger oppå bølgene og følger dem.
 export function marker(round, colour) {

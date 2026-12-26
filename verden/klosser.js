@@ -7,6 +7,7 @@ import { MOODS, Pile, grit, gritMany, picture } from './ruinlys.js';
 import { Shade, blocky } from './dagslys.js';
 import { Bits, Steady, pour } from './dyr.js';
 import { BlockKing, Hoppers } from './klossape.js';
+import { rollB as roll } from './smaatt.js';
 
 const [WIDE, LONG] = [60, 70];
 const START = { x: 14, y: 29, turn: 0 };
@@ -64,7 +65,6 @@ const NUGGETS = [
 ];
 const VINES = [{ x: 19, y: 14.6, z: 36, long: 6.45, wide: 2.8, way: [1, 0], thick: 0.05 }];
 
-const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
 const TILES = ['gress', 'gresskant', 'jord', 'stein', 'planke', 'stokk', 'stokktopp', 'lov', 'kake', 'krem', 'mur', 'sprukket', 'utrop', 'tom', 'sky', 'slag', 'pels', 'hud', 'oye', 'mork', 'gull', 'banan', 'vann', 'blad'];
 const ROWS = Math.ceil(TILES.length / 4);
 // Toppen og siden av hvert slag kloss.

@@ -20,6 +20,7 @@ import { MONSTERS, nameOf } from './slagene.js';
 import { leads } from './toppliste.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
+import { roll } from './smaatt.js';
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
 const HALF = [CELL / 2, HEIGHT / 2]; // speilet dekker hele ruta
@@ -51,8 +52,6 @@ const FITTINGS = [
   ['kasser', WIDE[1] - 0.02, 9.9, -Math.PI / 2, 1.3, 0.7], ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
 ];
 const HUNG = 2.27;              // så høyt henger bjelkene under taket
-
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 // Samler former etter farge, så hver farge tegnes i én omgang.
 class Kit {

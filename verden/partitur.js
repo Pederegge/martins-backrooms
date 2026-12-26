@@ -4,6 +4,7 @@ import { GRASS } from './bane.js';
 import { load, play } from './lyd.js';
 import { Pulse, loadPulse } from './puls.js';
 import { THEMES } from './tema.js';
+import { between } from './smaatt.js';
 
 const HUNTS = ['jakt', 'jakt2'];
 const SLOW = 0.62;      // så sakte går den glade sangen når sola er nede
@@ -18,8 +19,6 @@ const VISIT = [30, 40, 75]; // et besøk av fela og hjertet når alt er stille: 
 const RUSH = 60;        // så mange sekunder er igjen på klokka når musikken går for fullt
 const UNSEEN = 0.6;     // så langt opp går faren før noe har sett deg. Selve jakten kommer først da.
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
-
-const between = (a, b) => a + Math.random() * (b - a);
 
 export class Score {
   constructor(context, output, bane) {
