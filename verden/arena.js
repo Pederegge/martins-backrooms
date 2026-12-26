@@ -135,7 +135,7 @@ export class Arena {
   constructor(bane, light) {
     // Et ildfat på hver søyle. De lyser opp både sanden og benkene.
     this.bowls = ring(-0.55).map(([x, z]) => ({ x, z, y: 3.5 }));
-    for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, key: 2.6, down: null, corners: [[0, 0]] }); // key: figurene får mer av det enn sanden, så de synes mot mørket
+    for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, key: 3.4, down: null, corners: [[0, 0]] }); // key: figurene får mer av det enn sanden, så de synes mot mørket
     // Kaldt skjær fra vannet i midten.
     light.sources.push({ x: MIDDLE, y: 1.6, z: MIDDLE, rgb: [0.35, 0.75, 1], group: STEADY, power: 5, down: null, corners: [[0, 0]] });
   }
