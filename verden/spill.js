@@ -93,7 +93,7 @@ export class Game {
     container.append(this.renderer.domElement);
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0);
-    this.camera = new THREE.PerspectiveCamera(72, 1, 0.05, 90);
+    this.camera = new THREE.PerspectiveCamera(72, 1, 0.05, 170);
     this.camera.rotation.order = 'YXZ';
     this.body = new THREE.Group();
     this.body.add(this.camera);
