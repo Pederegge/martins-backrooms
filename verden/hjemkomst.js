@@ -14,6 +14,7 @@ const [EVENING, SINKS] = [0.42, [12, 80]]; // hvor mørkt det blir, der 1 er nat
 const REST = { x: 31.5, z: 45.6 }; // steinen der det som er igjen etter de andre, ligger
 const MOURN = 11;          // så lenge sitter de der når dere kommer hjem
 const WARNS = 24;          // sekunder hjemme før du får vite det
+const LURES = 60;          // og før du får vite hva du kan gjøre, hvis du ikke har klatret ennå
 const [COMES, OVER, BEAM, TAKES, GONE] = [1.2, 5.5, 5.5, 7, 11]; // sekunder etter at du kom opp på stubben: når UFO-en kommer, er over deg, slår på strålen, løfter deg, og er borte med deg
 const RISEN = 7;           // hvor høyt du løftes, i meter
 
@@ -83,7 +84,8 @@ export class Homecoming {
     this.last = head.clone();
     if (this.time > 1.4 && !this.said) { this.said = true; game.say(!this.lost.length ? 'Home!\nAll of us.' : ids.length ? 'Home.' : 'Home. Alone.', 4); }
     if (this.time > 6.5 && this.lost.length && !this.missed) { this.missed = true; game.say(`We miss ${this.lost.map((f) => f.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`.replace(/^We/, ids.length ? 'We' : 'You'), 5); }
-    if (this.time > WARNS && !this.warned) { this.warned = true; game.say('They know where you live.', 4); }
+    if (this.time > WARNS && !this.warned && this.taken === undefined) { this.warned = true; game.say('They know where you live.', 4); }
+    if (this.time > LURES && !this.lured && this.taken === undefined) { this.lured = true; game.say('Climb the stump!', 4); }
     this.jungle.uniforms.uDusk.value = Math.max(EVENING * smooth(this.time, ...SINKS), this.taken === undefined ? 0 : smooth(this.taken, 0, COMES + 2));
     if (this.taken === undefined && head.y > STUMP.top + 0.6 && Math.hypot(head.x - STUMP.x, head.z - STUMP.z) < STUMP.r + 0.5) this.taken = 0;
     if (this.taken !== undefined) { this.take(delta); return; }

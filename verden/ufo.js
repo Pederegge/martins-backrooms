@@ -96,6 +96,7 @@ export class Ufo {
     this.beam.material.uniforms.uBeam = uniforms.uBeam;
     this.beam.frustumCulled = false;
     this.column.add(this.beam, leaves(uniforms));
+    this.column.traverse((o) => { o.renderOrder = 3; }); // foran fossen og dammen, som også er gjennomsiktige
     group.add(this.ufo, this.halo, this.column);
     this.parts = [this.ufo, this.halo, this.column];
     this.show(false);
