@@ -14,11 +14,12 @@ import { bunch } from './uteting.js';
 import { LAMP, Pile, Puffs, air, falling, setMood } from './ruinlys.js';
 import { Lightning } from './uvaer.js';
 import { pillar } from './strom.js';
-import { LEVEL, boat, heightAt, hull, wet, wild } from './sjo.js';
+import { HOLE, LEVEL, boat, heightAt, hull, wet, wild } from './sjo.js';
 import { Breaker } from './brott.js';
-import { FOAM } from './bolger.js';
+import { FOAM, SWELL } from './bolger.js';
 import { Drowning } from './under.js';
 import { COMES, Chase } from './innhenting.js';
+import { Acid } from './syre.js';
 
 const SPEED = 8;                 // meter i sekundet
 const FIRST = -78;                 // der hindringene begynner
@@ -67,16 +68,30 @@ const LINE = [0.17, 0.1];          // så langt må snora ut før det teller som
 
 export const sphere = (r, material) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), material); m.frustumCulled = false; m.visible = false; return m; };
 
-// Merket i vannet som viser hvor det kommer: en lang stripe for en arm, og en sirkel for syre.
+// Merket i vannet som viser hvor det kommer: en lang stripe for en arm, og en sirkel for syre. Det ligger oppå bølgene og følger dem.
 export function marker(round, colour) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms: { ...air, uMuch: { value: 0 }, uTint: { value: new THREE.Vector3(...colour) } }, transparent: true, depthWrite: false, depthTest: false,
-    vertexShader: 'varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uMuch, uTime, uDim; uniform vec3 uTint; varying vec2 vAt;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 14, 30).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: { ...air, ...FOAM, uWild: wild, uBoat: boat, uHull: hull, uMuch: { value: 0 }, uTint: { value: new THREE.Vector3(...colour) } },
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
+    vertexShader: `uniform float uTime, uWild; uniform vec4 uBoat; varying vec2 vAt; varying vec3 vP;
+      ${SWELL}
       void main() {
-        float e = ${round ? 'length(vAt)' : 'max(abs(vAt.x), smoothstep(0.7, 1.0, abs(vAt.y)))'};
-        float a = smoothstep(1.0, 0.9, e) * (0.28 + 0.72 * smoothstep(0.7, 0.92, e)) * uMuch;
-        gl_FragColor = vec4(uTint * uDim, a * 0.8);
+        vAt = uv * 2.0 - 1.0;
+        vec2 p = (modelMatrix * vec4(position, 1.0)).xz;
+        float calm = uBoat.z > 0.0 ? 0.2 + 0.8 * smoothstep(5.0, 24.0, length((p - uBoat.xy) * vec2(1.0, 0.75))) : 1.0;
+        vP = vec3(p.x, ${(LEVEL + 0.07).toFixed(2)}, p.y) + swellAt(p, uTime, calm, distance(p, uBoat.xy), uWild).move;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+      }`,
+    fragmentShader: `uniform float uMuch, uTime, uDim; uniform vec3 uTint; uniform sampler2D uFoam; varying vec2 vAt; varying vec3 vP;
+      ${HOLE}
+      void main() {
+        if (inBoat(vP)) discard;
+        // Skummet i vannet lyser. Kanten er ujevn, men tydelig nok til at du ser hvor den går.
+        float froth = texture2D(uFoam, vP.xz * 0.16 + uTime * vec2(0.03, 0.05)).r * 0.6 + texture2D(uFoam, vP.xz * 0.43 - uTime * vec2(0.06, 0.02)).r * 0.4;
+        float e = ${round ? 'length(vAt)' : 'max(abs(vAt.x), smoothstep(0.7, 1.0, abs(vAt.y)))'} + 0.22 * (froth - 0.45);
+        float edge = smoothstep(0.6, 0.85, e);
+        float a = smoothstep(1.0, 0.88, e) * (0.22 + 0.5 * smoothstep(0.35, 0.7, froth) + edge * (0.45 + 0.4 * froth)) * uMuch${round ? '' : ' * smoothstep(1.0, 0.1, vAt.y)'};
+        gl_FragColor = vec4(uTint * (0.75 + 0.8 * froth) * uDim, min(a, 1.0) * 0.85);
         #include <colorspace_fragment>
       }`,
   }));
@@ -170,11 +185,10 @@ export class Ride {
     this.kraken.root.visible = false;
     this.group.add(this.kraken.root);
     this.arms = Array.from({ length: ARMS }, () => ({ tip: new THREE.Vector3(), power: 0, spit: 0, curl: 0, whip: 0, want: new THREE.Vector3(), speed: new THREE.Vector3() }));
-    this.strip = marker(false, [0.9, 0.05, 0.02]);
-    this.rings = [0, 1, 2].map(() => marker(true, [0.35, 0.95, 0.05]));
-    const goo = look.prop('#5d7a2c', { glow: 0.55, light: [0.4, 0.5, 0.4], shine: 1 });
-    this.globs = [0, 1, 2].map(() => sphere(0.5, goo));
-    this.group.add(this.strip, ...this.rings, ...this.globs);
+    this.strip = marker(false, [0.62, 0.05, 0.025]);
+    this.rings = [0, 1, 2].map(() => marker(true, [0.2, 0.45, 0.04]));
+    this.group.add(this.strip, ...this.rings);
+    this.acid = new Acid(this.group);
     this.pointer = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 12).rotateX(Math.PI), look.prop(LAMP, { glow: 0.8 }));
     this.pointer.renderOrder = 8;
     this.boat.body.add(this.pointer);
@@ -298,7 +312,7 @@ export class Ride {
     raft.rotation.set(0.06 * Math.sin(this.time * 1.3), 0.4, 0.07 * Math.sin(this.time * 1.7));
     this.raftRing.position.set(at.x, raft.position.y + 0.4, at.z);
     gun.lie(v.set(at.x, raft.position.y + 0.85, at.z), 0.9);
-    if (!at.near && at.z > this.z - 60) { at.near = true; game.say('Get the bazooka!', 3.5); }
+    if (!at.near && at.z > this.z - 60 && !(this.roar > 0)) { at.near = true; game.say('Get the bazooka!', 3.5); }
     const reached = Math.abs(at.x - this.x) < RAFT.reach && Math.abs(at.z - this.z + 1) < 3.4;
     const grabbed = Object.values(game.hands()).some((h) => h.position.distanceTo(gun.root.position) < 0.9);
     if (reached || grabbed) {
@@ -483,7 +497,13 @@ export class Ride {
 
   // --- Å starte motoren ---
 
-  spot(name) { return this.boat.parts[name].root.getWorldPosition(new THREE.Vector3()); }
+  // Der du tar i en del. På gasspaken er det kula øverst, og ikke foten.
+  knob(name) {
+    const { root } = this.boat.parts[name];
+    return new THREE.Vector3(0, name === 'gas' ? 0.28 : 0, 0).applyEuler(root.rotation).add(root.position);
+  }
+
+  spot(name) { return this.boat.body.localToWorld(this.knob(name)); }
 
   // Hånden tar tak i delen når den er nær nok, og holder til du trekker den godt unna. Svarer med hånden sett fra båten, eller null.
   grasp(step, home) {
@@ -491,11 +511,12 @@ export class Ride {
     const list = Object.entries(game.hands()).map(([side, h]) => ({ side, h, at: this.boat.body.worldToLocal(h.position.clone().addScaledVector(h.direction, 0.08)) }));
     let own = list.find((n) => n.side === this.grab);
     const root = this.boat.parts[step.part].root.position;
-    if (own && own.at.distanceTo(root) > SLIP) own = null;
+    const knob = this.knob(step.part);
+    if (own && own.at.distanceTo(knob) > SLIP) own = null;
     if (!own) {
       this.grab = null;
-      own = list.sort((a, b) => a.at.distanceTo(root) - b.at.distanceTo(root))[0];
-      if (!own || own.at.distanceTo(root) > (step.part === 'tank' ? TAKE * 1.3 : TAKE)) return null;
+      own = list.sort((a, b) => a.at.distanceTo(knob) - b.at.distanceTo(knob))[0];
+      if (!own || own.at.distanceTo(knob) > (step.part === 'tank' ? TAKE * 1.3 : TAKE)) return null;
       this.grab = own.side;
       this.from = own.at.clone().sub(root).add(home); // der hånden ville vært om delen sto i ro
       this.was = this.value;
@@ -557,7 +578,7 @@ export class Ride {
     if (step.kind !== 'pull') { model.parts.cord.root.position.lerp(model.parts.cord.home, 1 - Math.exp(-delta * 13)); model.cord(); }
     this.cough(delta);
     this.pointer.visible = true;
-    this.pointer.position.copy(part.root.position).y += (step.part === 'gas' ? 0.42 : 0.2) + 0.025 * Math.sin(this.time * 6);
+    this.pointer.position.copy(this.knob(step.part)).y += (step.part === 'gas' ? 0.15 : 0.2) + 0.025 * Math.sin(this.time * 6);
     if (!done) return;
     this.value = 0;
     this.told = 99;
@@ -686,7 +707,9 @@ export class Ride {
     else this.steer(delta);
     this.speed += ((this.wave ? 5 : SPEED) * (this.safe > SAFE - 0.5 ? 0.6 : 1) - this.speed) * Math.min(1, delta * 0.8);
     this.z -= this.speed * delta;
-    this.side = clamp(this.side + this.turn * STEER * smooth(this.speed, 1, 6) * delta, -SIDE, SIDE);
+    const push = (this.knock ?? 0) * (1 - Math.exp(-delta * 7));
+    this.knock = (this.knock ?? 0) - push;
+    this.side = clamp(this.side + push + this.turn * STEER * smooth(this.speed, 1, 6) * delta, -SIDE, SIDE);
     // Ved brygga går det rett ut først.
     this.x = this.home.x + this.side * smooth(-this.z, 4, 20);
     this.safe = Math.max(0, this.safe - delta);
@@ -701,7 +724,7 @@ export class Ride {
       if (Math.random() < delta * 0.7 && p.z > this.z - 50) this.spray.puff(p.x + (Math.random() - 0.5) * 3, 0.4, p.z + 1.5, 2.6, 1.3, 0, 2.2, 0);
       if (o.hit || Math.abs(p.x - this.x) > o.r + 0.75 || Math.abs(p.z - this.z) > o.r + 1.9) continue;
       o.hit = true;
-      this.side += Math.sign(this.x - p.x || 1) * 1.6;
+      this.knock = Math.sign(this.x - p.x || 1) * 1.6; // båten skyves unna, og ikke i ett rykk
       this.damage('skrogslag');
     }
     // Baugsprøyt.
@@ -860,6 +883,7 @@ export class Ride {
     if (this.gun.owned && !this.opened && (this.taught += delta) > 3.2) { this.opened = true; game.say('Shoot the arms!', 3.5); }
     this.pose(delta, body);
     if (a.kind) this.strike(delta, a);
+    this.acid.update(delta, game.head);
     kraken.update(delta, { at: body, heading: Math.atan2(this.x - body.x, this.z - body.z), look: game.head, mouth: end ? 1 - 0.6 * smooth(this.dead.time, 1.6, 3) : Math.max(Math.min(1, this.roar), this.left ? 0 : 0.55, a.gape ?? 0), hurt: Math.min(1, this.hurt * 1.6), dying: end ? smooth(this.dead.time, 0.7, 3) : 0, arms: this.arms });
     this.target.position.copy(kraken.head);
     this.target.position.y += 2.4; // midt i munnen
@@ -998,18 +1022,12 @@ export class Ride {
         arm.spit = smooth(t, 0.1, spit) * (1 - smooth(t, spit, spit + 0.4));
       } else a.gape = smooth(t, 0.1, spit) * (1 - smooth(t, spit + 0.2, spit + 0.8));
       const ring = this.rings[i];
-      ring.visible = t < hit + 0.05;
-      ring.position.set(x, this.y + 0.9, this.z - 1);
-      ring.scale.set(4.2, 1, 6);
-      ring.material.uniforms.uMuch.value = smooth(t, 0.1, 0.5);
-      const glob = this.globs[i];
-      glob.visible = t > spit && t < hit;
-      const k = clamp((t - spit) / (hit - spit), 0, 1);
-      if (glob.visible) {
-        glob.position.lerpVectors(arm ? arm.tip : this.target.position, new THREE.Vector3(x, this.y + 0.7, this.z - 1), k);
-        glob.position.y += 7 * Math.sin(Math.PI * k);
-        glob.scale.set(1 + 0.2 * Math.sin(t * 19), 1 + 0.2 * Math.cos(t * 17), 1);
-      }
+      ring.visible = true;
+      if (t < hit) ring.position.set(x, 0, this.z - 5); // etter treffet blir flekken liggende der den traff
+      ring.scale.set(4.6, 1, 17); // langt nok fram til at du ser det over baugen
+      ring.material.uniforms.uMuch.value = smooth(t, 0.1, 0.5) * (1 - smooth(t, hit, hit + 0.5));
+      if (t > spit && t < hit) this.acid.fly(i, arm ? arm.tip : this.target.position, b.set(x, this.y + 0.7, this.z - 1), (t - spit) / (hit - spit));
+      else if (t >= hit) this.acid.burst(i);
       if (t >= hit && !a.done) for (let n = 0; n < 5; n++) this.spray.puff(x + (Math.random() - 0.5) * 2, 0.4, this.z - 1 + (Math.random() - 0.5) * 2, 1.8, 1.4, 0, 2, 0);
     });
     if (t >= hit && !a.done) {
@@ -1026,7 +1044,8 @@ export class Ride {
     a.wait = PARTS[this.part].wait + more;
     if (this.monsterAt && Math.random() < 0.3) { this.roar = 1.6; this.sound.from('blekkbrol', [this.monsterAt.x, 12, this.monsterAt.z], { level: 2, rate: 1.1, reach: 18 }); }
     this.strip.visible = false;
-    for (const m of [...this.rings, ...this.globs]) m.visible = false;
+    for (const m of this.rings) m.visible = false;
+    this.acid.clear();
   }
 
   // --- Vær, hode og båt ---
@@ -1091,6 +1110,10 @@ export class Ride {
     game.head.setFromMatrixPosition(game.camera.matrixWorld);
     model.root.updateMatrixWorld(true);
     hull.value.copy(model.body.matrixWorld).invert();
+    // Hvor mye båten flytter deg nå. Det blir mørkt ytterst i synsfeltet når den svinger, løftes eller dyttes.
+    const lift = delta && this.high !== undefined ? Math.abs(this.y - this.high) / delta : 0;
+    this.high = this.y;
+    game.carried = this.stage === 'start' || this.stage === 'om bord' ? 0 : clamp(Math.max(Math.abs(this.turn) * 0.6, smooth(lift, 1, 6), Math.abs(this.knock ?? 0), on ? 0.8 : 0), 0, 1);
     v.set(LANTERN[0], LANTERN[1] + 0.2, LANTERN[2]).applyMatrix4(model.body.matrixWorld).toArray(this.lantern.at);
   }
 
@@ -1165,6 +1188,7 @@ export class Ride {
     this.group.removeFromParent();
     for (const c of [...this.town, ...this.cityThings]) c.visible = true;
     this.boat.root.position.copy(this.home);
+    game.carried = 0;
     this.under?.dispose();
     this.rumble?.stop();
     this.breaker.dispose();

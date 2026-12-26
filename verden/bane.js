@@ -368,7 +368,7 @@ export const martinsKart = () => loadMap('martins-kart');
 // Henter koden og kartene til alle banene mens forsiden står åpen, så hele turen blir med samme utgave.
 export const holdAll = () => Promise.allSettled([
   ...Object.values(MAPS).map((path) => (path.endsWith('.js') ? import(path) : sameJson(new URL(path, import.meta.url)))),
-  ...['gulerom', 'kjeller', 'sikt'].map((name) => sameJson(new URL(`./rom/${name}.json`, import.meta.url))), import('./gulerom.js'), import('./oykapittel.js'), import('./ruinkapittel.js'),
+  ...['gulerom', 'kjeller', 'sikt'].map((name) => sameJson(new URL(`./rom/${name}.json`, import.meta.url))), import('./gulerom.js'), import('./stueting.js'), import('./oykapittel.js'), import('./ruinkapittel.js'),
 ]);
 
 // portal er den du kom gjennom. Den kan si hvilken etasje det neste kartet er.
@@ -377,7 +377,7 @@ export async function loadMap(key, portal = null) {
   if (MAPS[key].endsWith('.js')) return (await import(MAPS[key])).map(portal);
   const bane = Bane.from(await sameJson(new URL(MAPS[key], import.meta.url)));
   bane.key = key;
-  if (key === 'bum') movePortal(bane);
+  if (key === 'bum') { movePortal(bane); (await import('./stueting.js')).moveIn(bane); }
   addSecrets(bane);
   if (key === 'martins-kart') await (await import('./gulerom.js')).furnish(bane);
   if (key === 'romskip') (await import('./innredning.js')).dressShip(bane);
