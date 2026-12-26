@@ -1,10 +1,9 @@
 // Forbindelsen til vennene dine: et rom med en kode på seks sifre. Alt går gjennom tjenesten i tjeneste/rom, så ingen ser hvor de andre er på nettet.
 // Rommet er av til ROOMS har en adresse, og da er heller ikke tavla i lobbyen der.
 // Her er ingen tekst fra andre. Det som kommer inn, er tall og valg fra faste lister, og resten kastes. Lyden er for seg, se tale.js.
-import { familyOnly } from './familie.js';
 import { isName, spell } from './satser.js';
 
-const ROOMS = globalThis.APE_ROOMS ?? familyOnly('wss://ape-rom.apeduction.workers.dev'); // adressen til tjenesten, bare for familien til videre. globalThis er bare for prøvene
+const ROOMS = globalThis.APE_ROOMS ?? '';   // adressen til tjenesten, wss://… globalThis er bare for prøvene
 const PROTO = 1;                            // den samme som i tjeneste/rom/rom.js
 export const SEATS = 4;
 
