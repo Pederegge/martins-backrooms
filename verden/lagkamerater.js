@@ -18,6 +18,7 @@ const PATIENCE = 11;     // så lenge er et monster etter en av dem før det vel
 const TURN = [3, 6];     // sekunder mellom hver gang et monster får lyst på en av dem
 const LINE = [4, 4.8];    // midt i kampen tegnes ikke omrisset lenger unna enn dette, for å spare brillene
 const ALONE = 0.3;       // så ofte lar det siste monsteret, eller en boss, dem være i fred når det kunne valgt en av dem
+const ROOM = 1.9;        // så langt fra deg holder de seg i kampen, så du kan svinge sverdet og rygge
 const CLOSE = 5.5;       // så langt fra deg går de når ingen er etter dem
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -138,6 +139,7 @@ export class Team extends Squad {
     const { game, quest } = chapter;
     super(game, quest.group, { count, door: { x: 16.5 * CELL, z: 21.4 * CELL }, Kind: Fighter });
     this.chapter = chapter;
+    this.place.yields = true;
     this.place.perches = (game.world.arena?.bowls ?? []).map(({ x, z }) => ({ x, z, r: 0.33, top: 2.2 }));
     this.block = (x, z) => this.place.perches.some((p) => gap(p, { x, z }) < p.r + 0.12);
     this.place.threat = (x, z) => (this.fighting ? Math.min(99, ...this.foes.map((m) => gap(m.hunter, { x, z }))) : 99);
@@ -187,6 +189,7 @@ export class Team extends Squad {
     if (this.waiting?.length && !this.fighting && (this.queue = (this.queue ?? 0.6) - delta) < 0) { this.queue = 0.9; this.admit(); }
     const foes = this.fighting ? this.foes : [];
     this.place.sight = foes.length && Math.hypot(forward.x, forward.z) > 0.2 ? { way: Math.atan2(forward.x, forward.z) } : null;
+    this.place.room = this.fighting ? ROOM : undefined;
     if (this.fighting) this.hunt(delta, foes); else this.calm();
     Object.assign(this.place.home, { x: head.x, z: head.z, r: 4 });
     for (const b of this.bots) {
@@ -308,7 +311,7 @@ export class Team extends Squad {
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * 2 * Math.PI;
       const at = { x: b.x + 2.4 * Math.sin(a), z: b.z + 2.4 * Math.cos(a) };
-      const good = Math.min(5, gap(at, from)) - 0.5 * Math.abs(gap(at, head) - 2.5);
+      const good = Math.min(5, gap(at, from)) - 0.5 * Math.abs(gap(at, head) - 3.2);
       if (good > best.good && this.free(at.x, at.z)) best = { ...at, good };
     }
     return best;

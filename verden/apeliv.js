@@ -5,13 +5,17 @@ import * as THREE from 'three';
 import { Chimp } from './ape.js';
 import { wear } from './pynt.js';
 import { Spring } from '../monstre/fjaer.js';
+import { Berth } from '../monstre/fri.js';
 
 const APART = 0.75;      // så langt fra hverandre holder de seg når de går
 const [STROLL, RUN, CATCH] = [1.5, 2.7, 4]; // meter i sekundet: når de rusler, leker og skal ta deg igjen
 const CLEAR = 4;       // mens du slåss, holder de seg ute av synet ditt så langt fra deg
 const ASIDE = 0.6;     // og så langt til siden, i radianer
-const FACE = 1.35;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem
+const BACK = 0.8;      // like langt ut fra ryggen din holder de seg også, så du kan rygge
+const FACE = 1.35;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem. place.room kan gi deg mer plass
+const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch']; // mens de gjør dette, blir de stående selv om du kommer
 const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så lenge klemmen varer
+const AWAY = 2.3;        // og de slår seg ikke ned nærmere enn dette
 const HUG = 1.02;        // så nær kommer de når de gir deg en klem
 const SPIN = 7;          // så fort kan de snu seg, i radianer i sekundet
 const DETOUR = 0.7;      // sekunder de holder på veien de valgte rundt noe
@@ -47,7 +51,7 @@ const NEAR = 4.5;        // så nær må et monster være før det synes på dem
 
 export class Mate {
   // place er stedet de er: ground(x, z) er høyden på bakken, free(x, z) om det går an å stå der, perches er stammer med { x, z, r, top },
-  // home er { x, z, r } der de holder seg, og pals er alle apene. route(mate, goal) kan finne en vei rundt vegger.
+  // home er { x, z, r } der de holder seg, yields er sant når de skal gå ut av veien for deg, og pals er alle apene. route(mate, goal) kan finne en vei rundt vegger.
   constructor(file, light, group, place, { x, z, heading = 0, who = null, size = who?.size ?? 1, legs = false, sound = null }) {
     this.chimp = new Chimp(file, light, group, { x, z, heading, legs, whole: true });
     this.chimp.root.scale.setScalar(size);
@@ -56,6 +60,7 @@ export class Mate {
     this.chimp.ground = place.ground(x, z, this);
     this.bounce = new Spring(260, 15); // kroppen strekker seg i spranget og trykkes sammen når den lander
     this.was = this.chimp.ground;
+    this.berth = new Berth();
     place.pals.push(this);
   }
 
@@ -105,6 +110,7 @@ export class Mate {
     for (let i = 0; i < 12; i++) {
       const [a, r] = [Math.random() * 2 * Math.PI, home.r * Math.sqrt(Math.random())];
       const at = { x: home.x + Math.sin(a) * r, z: home.z + Math.cos(a) * r };
+      if (this.eye && this.place.yields && gap(at, this.eye) < AWAY) continue; // ikke rett ved deg
       if (free(at.x, at.z, this)) return at;
     }
     return { x: this.x, z: this.z };
@@ -194,19 +200,21 @@ export class Mate {
       if (time > length || pose === null) this.leave();
     }
     const near = gap(eye, chimp);
-    if (near < FACE && near > 0.01 && !this.rude && this.act?.name !== 'seek' && !this.act?.held) {
-      const go = Math.min(FACE - near, 2.4 * delta) / near;
-      const [x, z] = [chimp.x + (chimp.x - eye.x) * go, chimp.z + (chimp.z - eye.z) * go];
-      if (place.free(x, z, this)) Object.assign(chimp, { x, z });
+    if (!this.rude && !this.act?.held && !this.aloft) {
+      const close = WITH.includes(this.act?.name);
+      const to = this.berth.step(delta, chimp, eye, close ? (this.act.name === 'seek' ? 0 : FACE * 0.8) : place.room ?? FACE, (x, z) => place.free(x, z, this), !close && Boolean(place.yields));
+      if (to) Object.assign(chimp, to);
     }
-    // Mens du slåss, går de ut av synsfeltet ditt, så de ikke står foran det du sikter på.
+    // Mens du slåss, går de ut av synsfeltet ditt og bort fra ryggen din, så de ikke står foran det du sikter på eller der du rygger.
     const { sight } = place;
     if (sight && near < CLEAR && near > 0.01 && !this.busy && !this.act?.held) {
       const [dx, dz] = [chimp.x - eye.x, chimp.z - eye.z];
       const off = wrap(Math.atan2(dx, dz) - sight.way);
-      const much = Math.max(0, 1 - Math.abs(off) / ASIDE);
+      const front = Math.max(0, 1 - Math.abs(off) / ASIDE);
+      const back = Math.max(0, 1 - (Math.PI - Math.abs(off)) / BACK);
+      const much = Math.max(front, back);
       if (much > 0) {
-        const go = (off < 0 ? -1 : 1) * Math.min(1, much * 3) * 2.6 * delta;
+        const go = (off < 0 ? -1 : 1) * (front ? 1 : -1) * Math.min(1, much * 3) * 2.6 * delta;
         const [x, z] = [chimp.x + (dz / near) * go, chimp.z - (dx / near) * go];
         if (place.free(x, z, this)) Object.assign(chimp, { x, z });
       }

@@ -1732,6 +1732,7 @@ export class HuntGame extends Game {
     // De som går etter en av vennene dine, er ikke med i køen etter deg. Se verden/venner.js.
     if (fair) this.crowd.update(delta, this.monsters.some((m) => m.prey) ? this.monsters.filter((m) => !m.prey) : this.monsters, player, this.forward, this.bane);
     else { this.crowd.release(this.monsters); this.crowd.ripple(delta); }
+    this.crowd.room(delta, this.monsters, player, this.forward);
     // På den første banen er det bare ett som jager om gangen.
     const turns = (this.bane.gentle ?? GENTLE[this.bane.key])?.turns;
     const first = turns && this.monsters.find((m) => m.hunter.state === 'jager');

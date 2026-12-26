@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Dog, loadMax } from '../monstre/hund.js';
 import { attackOf } from '../monstre/angrep.js';
 import { worn } from './oppgaver.js';
+import { Berth } from '../monstre/fri.js';
 
 const HEALTH = 3;            // så mange slag tåler han før han må hvile
 const FORCE = 0.5;           // så hardt biter han, der 1 er et vanlig slag med sverdet ditt
@@ -16,6 +17,7 @@ const REACH = 0.62;          // så nær må han være, i meter ut fra et monste
 const LANDS = 0.3;           // sekunder fra han starter til tennene treffer, se BITE i monstre/hund.js
 const [WALK, TROT, RUN] = [1.2, 2.2, 3.7]; // meter i sekundet
 const NEAR = 1.7;            // så langt fra deg slår han seg til ro
+const FIGHT = 1.6;           // så langt fra deg holder han seg i kampen
 const FACE = 0.85;           // og nærmere enn dette går han unna, så han ikke står i beina på deg
 const TOUCH = 0.24;          // så nær hodet må hånda være når du klapper ham
 const LOST = 9;              // er han lenger unna enn dette, løper han
@@ -46,6 +48,7 @@ export class Max extends Dog {
     super(file, light, group, at);
     Object.assign(this, { game, place, size: 1, act: null, pace: 0, still: 0, mood: 0.4, petted: 0, idle: between(4, 8), trick: null, health: HEALTH, wait: 1, foe: null, bout: null, floored: false, nap: 0, seen: new Map(), yelp: 0, puff: 0 });
     this.ground = place.ground(this.x, this.z);
+    this.berth = new Berth();
     this.click = (e) => { if (e.button === 0 && document.pointerLockElement) this.clicked = true; };
     addEventListener('mousedown', this.click);
     game.cold = true;
@@ -113,6 +116,10 @@ export class Max extends Dog {
   show(delta, how = {}) {
     const { head } = this.game;
     this.yelp = Math.max(0, this.yelp - delta);
+    // Han går ut av veien når du kommer, også når du rygger.
+    const calm = this.petted > 0 || this.floored;
+    const to = this.berth.step(delta, this, head, calm ? 0 : how.angry ? FIGHT : FACE, (x, z) => this.place.free(x, z, this), !calm);
+    if (to) Object.assign(this, to);
     if (this.again > 0 && (this.again -= delta) <= 0) this.woof();
     this.ground += (this.place.ground(this.x, this.z) + (this.lifted ?? 0) - this.ground) * Math.min(1, delta * 10);
     if (how.pant && (this.puff -= delta) < 0) { this.puff = 2.3; this.say('max-pes', 0.5); }
