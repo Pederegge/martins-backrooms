@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { STEADY } from './lys.js';
 import { join, prop, shared } from './flater.js';
+import { STREAK, STREAK_LIGHT, strip } from './striper.js';
 
 const WIDE = 2.6;      // radien på flekken
 const FAST = 5.5;      // meter i sekundet, saktere enn det raskeste monsteret
@@ -19,7 +20,7 @@ export class Spotlights {
     // Kjeglen, og den lysende linsa øverst i den. Begge blir WIDE ganger så brede. De to lyskasterne tegnes i ett.
     const cone = new THREE.CylinderGeometry(0.1, 1, 1, 28, 1, true).translate(0, -0.5, 0);
     const lens = new THREE.CircleGeometry(0.075, 20).rotateX(Math.PI / 2).translate(0, 0.01, 0);
-    const form = join([cone, lens]);
+    const form = join([cone, lens, strip()]); // og stripa over linsa
     const g = new THREE.InstancedBufferGeometry();
     g.index = form.index;
     for (const name of ['position', 'normal']) g.setAttribute(name, form.attributes[name]);
@@ -29,17 +30,31 @@ export class Spotlights {
     this.material = new THREE.ShaderMaterial({
       uniforms: { uNoise: shared.uNoise, uTime: shared.uTime, uMuch: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */`
-        attribute mat4 place; varying float vDown; varying vec3 vN, vAt;
+        attribute mat4 place; varying float vDown; varying vec3 vN, vAt; varying vec2 vStrip;
+        ${STREAK}
         void main() {
           vDown = -position.y;
           vec3 wide = vec3(length(place[0].xyz), length(place[1].xyz), length(place[2].xyz));
           vN = mat3(place) * (normal / (wide * wide));
           vec4 p = place * vec4(position, 1.0); vAt = p.xyz;
+          vStrip = position.xz;
+          if (position.y > 5.0) { // stripa er sterkest når lyset peker mot deg
+            vec3 lamp = place[3].xyz;
+            vN = vec3(streakSeen(lamp) * mix(0.45, 1.0, smoothstep(0.3, 0.95, dot(normalize(cameraPosition - lamp), -normalize(place[1].xyz)))));
+            p.xyz = streak(lamp, position.xz, vec2(0.6, 0.022));
+            p.xyz = cameraPosition + (p.xyz - cameraPosition) * 0.6; // den går foran publikum og muren, men ikke foran det som er nær deg
+          }
           gl_Position = projectionMatrix * viewMatrix * p;
         }`,
       fragmentShader: /* glsl */`
-        uniform sampler2D uNoise; uniform float uTime, uMuch; varying float vDown; varying vec3 vN, vAt;
+        uniform sampler2D uNoise; uniform float uTime, uMuch; varying float vDown; varying vec3 vN, vAt; varying vec2 vStrip;
+        ${STREAK_LIGHT}
         void main() {
+          if (vDown < -5.0) {
+            gl_FragColor = vec4(streakLight(vStrip, vec3(0.24, 0.46, 0.85)) * vN.x * 0.8 * uMuch, 1.0);
+            #include <colorspace_fragment>
+            return;
+          }
           vec3 to = cameraPosition - vAt; float far = length(to);
           float edge = abs(dot(normalize(vN), to / max(far, 1e-3))); // myk i kanten
           // Støv og røyk fra ildfatene driver gjennom lyset.
