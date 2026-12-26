@@ -148,7 +148,7 @@ export class ModeBoard {
   }
 
   draw() {
-    const { pen, map, high } = this;
+    const { pen, map } = this;
     const s = DOTS / WIDE;
     blank(pen, DOTS, map.image.height, '255, 122, 90');
     write(pen, 'GAME MODES', DOTS / 2, 0.19 * s, 62, BAD, { align: 'center', weight: 800 });

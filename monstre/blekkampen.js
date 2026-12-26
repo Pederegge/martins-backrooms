@@ -55,7 +55,7 @@ export class Deep extends Colossus {
     figure.root.visible = true;
     figure.whole();
     this.boss = { name: 'kraken', kind: { title: Deep.title, tall: 5.2, size: 1, health }, root: figure.root, health, whole: health, fury: false };
-    // Den som får sitt eget spytt i retur, se impact i jaktspill.js.
+    // Den som får sitt eget spytt i retur, se impact i kampspill.js.
     this.who = { away: 0, hunter: { x: home.x, z: home.z }, root: { position: new THREE.Vector3(home.x, 3, home.z) }, kind: { size: 1.4 } };
     Object.assign(this, { x: home.x, z: home.z, home, state: 'opp', time: 0, rest: 1.2, lost: 0, high: -DEPTH, mouth: 0, hurts: 0, dying: 0, mercy: 0, dust: 0, spits: 7 });
     this.heading = Math.atan2(game.head.x - home.x, game.head.z - home.z);
@@ -83,7 +83,7 @@ export class Deep extends Colossus {
   }
 
   update(delta) {
-    const { game, boss, figure } = this;
+    const { game, figure } = this;
     if (this.state === 'borte') return;
     this.rocks.update(delta);
     this.time += delta;

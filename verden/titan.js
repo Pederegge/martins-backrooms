@@ -545,7 +545,7 @@ export class Titan {
   landing(x, z) { return this.roads.foothold(x, z, (px, pz) => this.bane.topAt(px, pz), 1.7, null, 1.5); }
 
   move(delta) {
-    const { swing: w, feet, bane, game } = this;
+    const { swing: w, feet, bane } = this;
     w.time += delta;
     const foot = feet[w.side];
     if (w.kind === 'steg') {

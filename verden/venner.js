@@ -76,7 +76,7 @@ export class Friends {
     this.helped = new Set();  // hvem som har hjulpet deg i denne bølgen
     this.warn = 3;
     this.cuddle = new Cuddle(quest.game);
-    const { game, group } = this;
+    const { game } = this;
     const { bane } = quest;
     Object.assign(this, { ways, light });
     this.refresh();

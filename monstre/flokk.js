@@ -151,7 +151,7 @@ export class Crowd {
       const { brushed } = m;
       m.brushed = false;
       if (!attack) continue;
-      // Et vanlig treff stopper heller ikke det som tar sats. Treffer du når det lyser rødt, mister det balansen i stedet, se jaktspill.js.
+      // Et vanlig treff stopper heller ikke det som tar sats. Treffer du når det lyser rødt, mister det balansen i stedet, se kampspill.js.
       const firm = attack.locked ? pace.steady > 0 && attack.how.heavy : brushed && m.kind.health > 1;
       if (firm && attack.stood && !attack.spent && !m.frozen && !(m.opened > 0) && hunter.stun > 0) {
         hunter.stun = 0;

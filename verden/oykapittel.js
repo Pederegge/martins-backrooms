@@ -222,7 +222,7 @@ export class Island {
   }
 
   meet(delta) {
-    const { game, cage, friends, bane } = this;
+    const { game, cage, friends } = this;
     const [mate] = friends?.mates ?? [];
     const { head } = game;
     this.signal.material.uniforms.uMuch.value = 1 + this.quest.help.much;

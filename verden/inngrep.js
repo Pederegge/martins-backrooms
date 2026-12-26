@@ -182,7 +182,6 @@ export class Operation {
     ape.update(delta, ape.spot);
     dark(ape);
     ape.root.updateWorldMatrix(true, true);
-    const facing = Math.atan2(-root.matrixWorld.elements[8], -root.matrixWorld.elements[10]);
     for (const side of ['L', 'R']) bones[`Lår${side}`].scale.setScalar(LONG);
     ape.root.updateWorldMatrix(false, true);
     const way = (x, y, z) => V(x, y, z).normalize().transformDirection(root.matrixWorld);

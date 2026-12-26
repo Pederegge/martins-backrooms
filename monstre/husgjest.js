@@ -1,6 +1,6 @@
 // Noe står og venter i to av husene på gresset om natta. Du skal kunne merke det før du går inn:
 // gjennom døra ser du en rygg, og du hører den puste. Kommer du nærmere, snur den seg mot deg.
-// Er du nesten i døra, spretter den opp i taket. Går du inn likevel, tar den deg (ambush i jaktspill.js).
+// Er du nesten i døra, spretter den opp i taket. Går du inn likevel, tar den deg (ambush i skrekkspill.js).
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
 import { Figure } from './figur.js';
