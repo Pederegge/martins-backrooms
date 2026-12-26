@@ -183,6 +183,7 @@ export class Water {
     this.veil.visible = this.under && !game.trip;
     this.veil.position.copy(game.head);
     this.veil.material.color.setHex(game.world.murk?.veil ?? 0x0b4a55);
+    shared.uDeep.value = wet && game.world.murk ? 1 : 0;
     if (wet !== this.tinted) {
       if (wet) this.fog.copy(shared.uFogColour.value);
       else shared.uFogColour.value.copy(this.fog);

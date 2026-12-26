@@ -88,6 +88,9 @@ export class Underlag {
     return made.get(kind);
   }
 
+  // Én av lydene til et underlag, og hvor høyt den skal spilles. Til føttene på monstrene.
+  one(kind) { return [this.sounds(kind)[Math.floor(Math.random() * MANY)], LOUD[kind]]; }
+
   // side er hånden, at er stedet den traff, og force går fra 0 til 1.
   touch(side, kind, at, force, under = false) {
     const { context } = this.sound;

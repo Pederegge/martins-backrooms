@@ -32,6 +32,7 @@ export class Bears {
     this.voice = new Voice(context, bane, sound);
     this.bears = COLOURS.map((colour, i) => {
       const figure = new Figure(file, light, { own: true });
+      figure.uniforms.uPlush.value = 1;
       for (const mesh of figure.meshes) if (mesh.material.map) mesh.material.color.setRGB(...colour, THREE.LinearSRGBColorSpace).multiplyScalar(1.7);
       figure.uniforms.uTorch.value = 0.25;
       this.group.add(figure.root);

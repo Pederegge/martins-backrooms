@@ -6,7 +6,7 @@ import { shared } from './flater.js';
 import { Height, Secret, finish, sign } from './hemmelig.js';
 import { DUSTY, MOODS, Pile, air, falling, grit, gritMany, picture } from './ruinlys.js';
 import { lamplit, rich } from './dagslys.js';
-import { Bits, Salamanders, Spurts, Steady, idol, loadBeasts, pour, sounding } from './dyr.js';
+import { Bits, Salamanders, Spurts, Steady, idol, loadBeasts, pour } from './dyr.js';
 import { peel } from './tretopp.js';
 
 const [WIDE, LONG] = [60, 72];
@@ -144,7 +144,11 @@ function lavaMaterial() {
 function cave() {
   const [rows, cols] = [46, 150];
   const [position, uv, tint, index] = [[], [], [], []];
-  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+  // Bildet legges fra siden på veggene og ovenfra i taket. Raden de møtes i, står to ganger.
+  const turn = 21;
+  for (let row = 0; row <= rows + 1; row++) for (let i = 0; i <= cols; i++) {
+    const above = row > turn;
+    const j = above ? row - 1 : row;
     const a = (i / cols) * Math.PI * 2;
     const t = j / rows;
     const n = (i % cols) + j * 211;
@@ -152,12 +156,12 @@ function cave() {
     const ledge = (layer % 1) ** 3 * Math.max(0, 1 - t * 1.7); // hvert lag stikker litt lenger ut enn det under
     const bump = 2.4 * Math.sin(a * 5 + t * 9) * Math.sin(a * 3 - t * 6 + 1) + (1.1 * Math.sin(a * 13 + t * 17) + 0.4 * Math.sin(a * 29 - t * 31)) * Math.max(0.1, 1 - t * 1.4) + 1.8 * ledge + (1.2 - 0.9 * t) * roll(n);
     const r = (41 - bump * 1.2) * Math.max(0, Math.cos(Math.max(0, t - 0.15) * 1.84)) ** 0.8;
-    const y = -2 + 30 * Math.sin(t * 1.5) - (t > 0.5 ? 0.7 * roll(n + 7) + 0.9 * Math.sin(a * 5 + t * 12) * Math.sin(a * 3 - t * 19) : 0);
+    const y = -2 + 30 * Math.sin(t * 1.5) - (t > 0.5 ? 0.7 * Math.min(1, r / 30) ** 2 * roll(n + 7) + 0.9 * Math.min(1, r / 30) ** 2 * Math.sin(a * 5 + t * 12) * Math.sin(a * 3 - t * 19) : 0);
     position.push(30 + Math.sin(a) * r, y, 36 + Math.cos(a) * r * 1.1);
-    uv.push((i / cols) * 48, t * 16);
-    const k = (0.8 + 0.3 * roll(n * 3)) * (0.04 + 1.05 * Math.exp(-Math.max(0, y) * 0.17)) * (1 - 0.88 * Math.min(1, Math.max(0, t - 0.3) * 2.5)) * (1.15 - 0.6 * ledge);
+    if (above) uv.push(Math.sin(a) * r * 0.21, Math.cos(a) * r * 0.23); else uv.push((i / cols) * 56, y * 0.22);
+    const k = (0.8 + 0.3 * roll(n * 3)) * (0.04 + 1.05 * Math.exp(-Math.max(0, y) * 0.17)) * (1 - 0.88 * Math.min(1, Math.max(0, t - 0.3) * 2.5)) * (1.15 - 0.6 * ledge) * (0.12 + 0.88 * THREE.MathUtils.smoothstep(r, 4, 24));
     tint.push(k, k * 0.9, k * 0.88);
-    if (i < cols && j < rows) { const q = j * (cols + 1) + i; index.push(q, q + cols + 1, q + 1, q + 1, q + cols + 1, q + cols + 2); }
+    if (i < cols && row <= rows && row !== turn) { const q = row * (cols + 1) + i; index.push(q, q + cols + 1, q + 1, q + 1, q + cols + 1, q + cols + 2); }
   }
   const g = new THREE.BufferGeometry();
   for (const [name, list, size] of [['position', position, 3], ['uv', uv, 2], ['tint', tint, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
@@ -169,6 +173,14 @@ function cave() {
     const n = [0, 1, 2].map((c) => normal.array[i * 3 + c] + normal.array[(i + cols) * 3 + c]);
     const l = Math.hypot(...n) || 1;
     for (const k of [i, i + cols]) normal.setXYZ(k, n[0] / l, n[1] / l, n[2] / l);
+  }
+  // Oppe i taket er buktene svakere i lyset, ellers ser fjellet ut som tøy.
+  const v = new THREE.Vector3();
+  for (let i = 0; i < normal.count; i++) {
+    const [x, y, z] = position.slice(i * 3, i * 3 + 3);
+    const much = 0.72 * THREE.MathUtils.smoothstep(y, 8, 20);
+    v.fromBufferAttribute(normal, i).multiplyScalar(1 - much).addScaledVector(new THREE.Vector3(30 - x, 4 - y, 36 - z).normalize(), much).normalize();
+    normal.setXYZ(i, v.x, v.y, v.z);
   }
   return g;
 }
@@ -340,7 +352,7 @@ async function build(bane, renderer) {
     { at: [24, 5.01, 11], x: 1.4, z: 1.6 }, { at: [13.8, 5.01, 38], x: 1.4, z: 1.2 }, { at: [9.4, 5.01, 17], x: 0.9, z: 3 }, { at: [37, 6.52, 12], x: 4, z: 0.8 },
   ]);
   group.add(king, stream, spurts.mesh, lizards.mesh);
-  const rumble = new Steady('lavaelv', [kx, 4, 5], { level: 0.55, reach: 6 });
+  const rumble = new Steady('lavaelv', [kx, 4, 5], { level: 0.7, reach: 6 });
   belongings(iron, plate);
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2).translate(30, 0, 36), lavaMaterial());
   group.add(lava);
@@ -408,7 +420,7 @@ async function build(bane, renderer) {
       bane.next = (bane.next ?? 9) - delta;
       bane.wake = Math.max(0, (bane.wake ?? 0) - delta);
       const roar = bane.next < 0 ? Math.min(1, -bane.next / 0.5) * Math.min(1, (3.4 + bane.next) / 0.8) : 0;
-      if (bane.next < 0 && !bane.roars) { bane.roars = true; sounding(game.sound, 'steinape', [kx, ky, kz + 6], { level: 1.2, reach: 26 }); game.shudder(0.6, 900); }
+      if (bane.next < 0 && !bane.roars) { bane.roars = true; game.sound?.from('steinape', [kx, ky, kz + 6], { level: 1.2, reach: 26 }); game.shudder(0.6, 900); }
       if (bane.next < -3.4) { bane.roars = false; bane.next = ROAR; }
       const goal = Math.max(0.42, roar, bane.next < 2 ? 1 - Math.max(0, bane.next) / 2 : 0, bane.wake > 0 ? 0.9 : 0);
       awake.value += (goal - awake.value) * Math.min(1, delta * 4);
@@ -419,12 +431,12 @@ async function build(bane, renderer) {
       // Lavaen bobler og spruter et stykke unna deg, aldri der du står.
       splash -= delta;
       if (splash < 0) {
-        splash = 1.6 + 2.4 * Math.random();
+        splash = 2.6 + 3.4 * Math.random();
         const turn = Math.random() * 6.28;
         const far = 7 + 9 * Math.random();
         const [x, z] = [head.x + Math.sin(turn) * far, head.z + Math.cos(turn) * far];
         const roofed = bane.pieces.some((p) => x > p.x0 - 1.2 && x < p.x1 + 1.2 && z > p.z0 - 1.2 && z < p.z1 + 1.2);
-        if (!roofed && x > 0 && x < WIDE && z > 6 && z < LONG) { spurts.burst(x, 0, z, 7); sounding(game.sound, 'lavasprut', [x, 0.5, z], { level: 0.8, rate: 0.85 + 0.3 * Math.random(), reach: 5 }); if (far < 9) game.shudder(0.15, 80); }
+        if (!roofed && x > 0 && x < WIDE && z > 6 && z < LONG) { spurts.burst(x, 0, z, 7); game.sound?.from('lavasprut', [x, 0.5, z], { level: 0.8, rate: 0.85 + 0.3 * Math.random(), reach: 5 }); if (far < 9) game.shudder(0.15, 80); }
       }
     }
     for (const [p, m] of stones) m.position.y = p.h0;

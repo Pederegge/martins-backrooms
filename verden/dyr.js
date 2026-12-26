@@ -12,13 +12,6 @@ export function loadBeasts() {
     .catch((error) => { file = null; throw error; }));
 }
 
-// Lyder som ikke er laget ennå, lånes fra dem som finnes: navnet, og hvor fort den spilles. Ta bort linja når lyden er på plass.
-const LOANED = { papegoye: null, vinger: ['armslag', 1.7], foss: ['vann', 0.7], blader: ['armslag', 1.3], susing: ['vind', 1], klossdyr: ['bit', 1.6], lavasprut: ['bobler', 0.6], steinape: ['titanbrol', 0.75], lavaelv: ['vann', 0.45] };
-export function sounding(sound, name, at, { level = 1, rate = 1, reach = 3 } = {}) {
-  const [real, speed] = name in LOANED ? LOANED[name] ?? [] : [name, 1];
-  if (real) sound?.from(real, at, { level, rate: rate * speed, reach });
-}
-
 const { smoothstep, lerp } = THREE.MathUtils;
 const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
@@ -152,8 +145,8 @@ export class Parrots {
         bird.wait -= delta;
         const far = Math.hypot(x - head.x, y - head.y, z - head.z);
         if (bird.wait < 0 && far < noisy && this.scare(bird, head)) {
-          sounding(game.sound, 'papegoye', [x, y, z], { level: 0.9, rate: 0.9 + 0.3 * bird.seed, reach: 5 });
-          sounding(game.sound, 'vinger', [x, y, z], { level: 0.8, reach: 3 });
+          game.sound?.from('papegoye', [x, y, z], { level: 0.9, rate: 0.9 + 0.3 * bird.seed, reach: 5 });
+          game.sound?.from('vinger', [x, y, z], { level: 0.8, reach: 3 });
           if (far < 1.8) game.shudder?.(0.25, 60);
         }
       }
@@ -195,7 +188,7 @@ export class Salamanders {
         s.goal.copy(best[0]);
         s.wait = 1 + Math.random();
         s.quick = near ? 3.4 : 0.9;
-        if (near) sounding(game.sound, 'vinger', s.at.toArray(), { level: 0.3, rate: 1.5, reach: 2 });
+        if (near) game.sound?.from('skritt', s.at.toArray(), { level: 0.35, rate: 2.2, reach: 2 });
       }
       const moving = left > 0.05;
       s.wild += ((moving ? (s.quick > 2 ? 1 : 0.35) : 0) - s.wild) * Math.min(1, delta * 8);
@@ -334,8 +327,7 @@ export class Steady {
     if (!game?.sound || this.sound === game.sound) return;
     this.sound = game.sound;
     this.stop?.();
-    const [name] = this.name in LOANED ? LOANED[this.name] : [this.name];
-    const held = game.sound.hold(name, this.at, { reach: this.reach });
+    const held = game.sound.hold(this.name, this.at, { reach: this.reach });
     held.set({ level: this.level });
     this.set = held.set;
     this.stop = () => held.stop?.();

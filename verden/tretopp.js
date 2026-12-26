@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Height, Secret, finish, sign } from './hemmelig.js';
 import { MOODS, Pile, falling, grit, gritMany, picture } from './ruinlys.js';
 import { Shade, leafy, mist, rich, shafts, trunk } from './dagslys.js';
-import { Bits, Parrots, Steady, butterflies, idol, loadBeasts, pour, sounding } from './dyr.js';
+import { Bits, Parrots, Steady, butterflies, idol, loadBeasts, pour } from './dyr.js';
 
 const [WIDE, LONG] = [68, 72];
 const START = { x: 16, y: 29, turn: 0 };
@@ -222,7 +222,7 @@ async function build(bane, renderer) {
   const parrots = new Parrots(beasts, PERCHES, 11);
   group.add(parrots.group, butterflies(DECKS.slice(0, 9).flatMap(([x0, x1, z0, z1, h], n) => [[x0 + 0.6, h, z0 + (z1 - z0) * roll(n)], [x1 - 0.6, h, z0 + (z1 - z0) * roll(n + 5)]]), 2));
   group.add(shafts([[33, 10, 60], [30, 10, 44], [36, 10, 43], [54, 10, 44], [18, 10, 44], [33, 12.5, 21], [53, 14, 19], [18, 12.5, 18], [33, 14, 9], [44, 6, 34], [24, 6, 32], [45, 8, 56]].map((at, i) => ({ at, wide: 0.8 + 1.3 * roll(i * 3), long: 34 })), MOODS.tretopp.way, [1, 0.74, 0.4], 0.2));
-  const falls = new Steady('foss', [kx, ky - 8, kz + 6], { level: 0.7, reach: 7 });
+  const falls = new Steady('foss', [kx, ky - 8, kz + 6], { level: 0.9, reach: 7 });
   const shade = new Shade(renderer, [{ geometry: meshes[0].geometry }, { geometry: meshes[1].geometry }, { geometry: meshes[2].geometry, map: leaves }, { geometry: meshes[3].geometry }], new THREE.Vector3(34, 12, 36), MOODS.tretopp.way);
 
   const strong = sign(['APES + TREES', '= STRONG'], { wide: 1.8, high: 0.9 });
@@ -251,7 +251,7 @@ async function build(bane, renderer) {
     const { game } = bane;
     bits.burst(at, 7, 0.8);
     bits.burst({ x: game.head.x, y: Math.min(sling.top.y, game.head.y + 2.2), z: game.head.z }, 9 + Math.round(6 * hard), 0.7, 1);
-    sounding(game.sound, 'blader', at.toArray(), { level: 0.7, rate: 0.9 + 0.2 * Math.random(), reach: 2 });
+    game.sound?.from('blader', at.toArray(), { level: 0.7, rate: 0.9 + 0.2 * Math.random(), reach: 2 });
   };
   bane.vines = { grabbed, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   const world = await finish(bane, renderer, group, { mood: 'tretopp', fog: [0.42, 0.36, 0.22], dispose: () => { shade.dispose(); falls.dispose(); }, update: (delta) => {
