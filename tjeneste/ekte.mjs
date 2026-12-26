@@ -11,9 +11,9 @@ const post = async (path, body) => {
   return { status: answer.status, ...await answer.json() };
 };
 
-function join(path) {
+function join(path, again = '') {
   const all = [];
-  const ws = new WebSocket(`${ROM}/rom/${path}?v=${PROTO}`, { headers: { Origin } });
+  const ws = new WebSocket(`${ROM}/rom/${path}?v=${PROTO}${again}`, { headers: { Origin } });
   let closed = null;
   ws.onmessage = ({ data }) => { if (typeof data === 'string' && data[0] === '{') all.push(JSON.parse(data)); };
   ws.onclose = ({ code }) => { closed = code; };
@@ -53,13 +53,21 @@ try {
     await two.next('hei');
     one.send({ t: 'm', k: 'alle' });
     await two.next('m');
+    two.send({ t: 'm', k: 'tilbake' });
+    await one.next('m', (m) => m.k === 'tilbake');
     one.send({ t: 'bevis', b: pass });
     const named = await two.next('navn', (m) => m.f === hi.seat);
     assert.ok(named.name ?? named.n, `beviset ble ikke godtatt: ${JSON.stringify(named)}`);
     assert.ok(!named.talk, 'talen skal være av');
     const back = await post('/bevis', { id: b.id, key: b.key });
     assert.ok(back.pass);
-    one.ws.close(); two.ws.close();
+    // Den andre mister nettet og kommer tilbake til det samme rommet
+    two.ws.close();
+    const again = join(hi.code, '&igjen');
+    assert.equal((await again.next('hei')).code, hi.code);
+    one.send({ t: 'm', k: 'velkommen' });
+    await again.next('m', (m) => m.k === 'velkommen');
+    one.ws.close(); again.ws.close();
     console.log('Rommene virker, og begge tjenestene har samme BEVIS.');
   }
 } finally {
