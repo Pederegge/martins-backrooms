@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { playing } from './navn.js';
 import * as nett from './nett.js';
+import { block, blocked } from './sperret.js';
 import { between, pick } from './smaatt.js';
 
 const VOICE = globalThis.APE_TALE ?? new URLSearchParams(location.search).has('tale'); // vises på forsiden bare for dem som har lenken med ?tale, til reglene er godkjent
@@ -117,6 +118,7 @@ export class Voice {
     Object.assign(this, { together, room: together.room, speakers: new Map(), loud: new Map(), muted: new Set(), on: true, open: 0, noise: 0.004, kept: [], state: '', near: 0, rest: 0, stamp: 0, problem: '' });
     const { room } = this;
     room.on('inne', () => { this.muted.clear(); this.prove(); });
+    room.on('sperr', (them) => { block(them); this.silence(them.seat); });
     room.on('lyd', (seat, data) => this.hear(seat, data));
     room.on('snakk', ({ seat, on }) => { if (on) this.loud.set(seat, 0); else this.loud.delete(seat); });
     room.on('borte', ({ seat }) => this.forget(seat));
@@ -137,6 +139,8 @@ export class Voice {
 
   // Viser rommet hvem vi er. Navnet er fra ordlistene, og det er bare med konto.
   async prove() {
+    const list = blocked();
+    if (list.length) this.room.post({ t: 'sperret', list: list.map((b) => b.key) });
     const pass = await nett.pass();
     if (!pass || !this.room.inside) return;
     this.room.post({ t: 'bevis', b: pass });
@@ -153,8 +157,15 @@ export class Voice {
   mute(seat, on = !this.muted.has(seat)) {
     if (on) this.muted.add(seat); else this.muted.delete(seat);
     this.room.post({ t: 'demp', seat, on });
-    if (on) { this.speakers.get(seat)?.stop(); this.speakers.delete(seat); this.loud.delete(seat); }
+    if (on) this.silence(seat);
     this.stamp++;
+  }
+
+  silence(seat) {
+    this.muted.add(seat);
+    this.speakers.get(seat)?.stop();
+    this.speakers.delete(seat);
+    this.loud.delete(seat);
   }
 
   forget(seat) {

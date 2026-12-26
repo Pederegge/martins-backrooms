@@ -19,8 +19,15 @@ simple = { limit = 20, period = 60 }
 
 # Tale. Tom er av for alle, 'alle' er på for alle med konto og ja fra en voksen, og ellers en liste med spillere (feltet who i beviset).
 # Skal ikke åpnes for andre enn familien før Peder har sagt ja til reglene, se LESMEG.md. BEVIS er en hemmelighet: npx wrangler secret put BEVIS
+# STENGT er spillere som ikke får være i noe rom, skrevet på samme måte. De kommer fra meldingene, se LESMEG.md.
 [vars]
 TALE = ""
+STENGT = ""
+
+# Meldinger om spillere sendes til tjenesten med kontoene, som må være lagt ut først.
+[[services]]
+binding = "KONTO"
+service = "ape-toppliste"
 
 [observability]
 enabled = false # ingen logger, så IP-adresser aldri lagres av oss

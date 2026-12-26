@@ -13,6 +13,7 @@ const TRIES = 10;                     // koder man kan prøve om dagen
 const COUNTED = 1000;                 // lenger ned enn dette sies det bare 999+
 const BIG = 60000;                    // det meste en pakke kan være, i tegn
 const FORGET = 365 * 864e5;           // en spiller som ikke har vært innom på et år, slettes
+const REPORTS = 90 * 864e5;           // så lenge ligger en melding om en spiller
 const DEVICES = 8;                    // briller på én konto. Den som ikke er brukt på lengst, må ut når det blir flere
 const SAVE = 300000;                  // det meste en spiller kan ha lagret, i tegn
 const [BEFORE, BEFORE_WEEK] = [20000, 2500]; // det meste som kan være med fra før kontoen fantes, til sammen og i uka som er
@@ -139,6 +140,15 @@ async function pass(env, body, now) {
   const id = await who(env, body);
   const p = await env.DB.prepare('SELECT * FROM spiller WHERE id = ?').bind(id).first();
   return { pass: await makePass(env.BEVIS, { id, ...card(p) }, now) };
+}
+
+// En melding fra et av rommene om en spiller. Bare rommene kan segle den, så ingen kan sende den på egen hånd.
+async function report(env, { text, seal: given }, now) {
+  if (!env.BEVIS || typeof text !== 'string' || !same(given, await sign(env.BEVIS, `melding ${text}`))) throw new Refused(401, 'melding');
+  const { room, from, about, name: [a, b, n], why, at } = JSON.parse(text);
+  if (Math.abs(now - at) > 6e4) throw new Refused(400, 'melding');
+  await env.DB.prepare('INSERT INTO melding (tid, rom, fra, mot, a, b, n, grunn) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(at, room, from, about, a, b, n, why).run();
+  return { ok: true };
 }
 
 const row = (r, rank, id) => ({ name: [r.a, r.b, r.n], ape: r.ape, points: r.poeng, rank, ...(r.id === id ? { you: true } : {}) });
@@ -268,7 +278,8 @@ export default {
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Vary: 'Origin', ...(allowed ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } : {}) };
     const answer = (what, status = 200) => new Response(JSON.stringify(what), { status, headers });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
-    if (request.method !== 'POST' || !allowed) return answer({ why: 'nei' }, 403);
+    const inner = new URL(request.url).pathname === '/melding'; // fra rommene, som ikke er en nettside
+    if (request.method !== 'POST' || !(allowed || inner)) return answer({ why: 'nei' }, 403);
     try {
       const text = await request.text();
       const { pathname } = new URL(request.url);
@@ -285,6 +296,7 @@ export default {
         case '/lagring': return answer(await store(env, body));
         case '/tale': return answer(await voice(env, body));
         case '/bevis': return answer(await pass(env, body, now));
+        case '/melding': return answer(await report(env, body, now));
         case '/spill': return answer(await play(env, body, now));
         case '/gruppe': return answer(await friends(env, body, now));
         case '/ut': await who(env, body); await env.DB.prepare('DELETE FROM enhet WHERE id = ?').bind(body.id).run(); return answer({ ok: true });
@@ -304,6 +316,7 @@ export default {
     await env.DB.batch([
       env.DB.prepare('DELETE FROM uke WHERE uke < ?').bind(weekOf(now) - 4), env.DB.prepare('DELETE FROM liga WHERE uke < ?').bind(weekOf(now) - 4),
       env.DB.prepare('DELETE FROM dag WHERE dag < ?').bind(dayOf(now) - 7),
+      env.DB.prepare('DELETE FROM melding WHERE tid < ?').bind(now - REPORTS),
       ...['DELETE FROM enhet WHERE spiller IN', 'DELETE FROM lagring WHERE id IN'].map((q) => env.DB.prepare(`${q} (SELECT id FROM spiller WHERE sist < ?)`).bind(now - FORGET)),
       env.DB.prepare('DELETE FROM spiller WHERE sist < ?').bind(now - FORGET),
       env.DB.prepare('DELETE FROM gruppe WHERE laget < ? AND kode NOT IN (SELECT gruppe FROM spiller WHERE gruppe IS NOT NULL)').bind(now - 7 * 864e5),

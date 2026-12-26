@@ -30,4 +30,8 @@ CREATE INDEX IF NOT EXISTS liga_ledig ON liga (uke, trinn, folk);
 CREATE TABLE IF NOT EXISTS dag (dag INTEGER NOT NULL, id TEXT NOT NULL, poeng INTEGER NOT NULL, PRIMARY KEY (dag, id)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS dag_poeng ON dag (dag, poeng DESC);
 
+-- Meldinger fra rommene om en spiller. fra og mot er who i beviset, ikke kontoen. grunn er nummeret i WHY i verden/romtavle.js. Slettes etter 90 dager.
+CREATE TABLE IF NOT EXISTS melding (tid INTEGER NOT NULL, rom TEXT NOT NULL, fra TEXT, mot TEXT NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL, n INTEGER NOT NULL, grunn INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS melding_tid ON melding (tid);
+
 CREATE TABLE IF NOT EXISTS gruppe (kode TEXT PRIMARY KEY, laget INTEGER NOT NULL) WITHOUT ROWID;

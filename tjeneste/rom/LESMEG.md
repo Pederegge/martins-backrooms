@@ -17,7 +17,7 @@ Tjenesten er ikke lagt ut. Tavla «Play with friends» i lobbyen vises først n�
 
 ## Personvern
 
-- Ingenting lagres. Mens man er inne, husker rommet plassen, apen, hatten og klærne. Når den siste går, er alt borte.
+- Rommet lagrer ingenting, bortsett fra når noen melder fra om en spiller, se under. Mens man er inne, husker rommet plassen, apen, hatten og klærne. Når den siste går, er alt borte.
 - Rommene legges i EU. Cloudflare ser IP-adressen når noen kobler til. Hos oss brukes den bare til å telle forsøk i ett minutt.
 - Før den åpnes for andre enn familien: få den med i personvernerklæringen, sammen med topplista.
 
@@ -67,3 +67,19 @@ Får spillet en ny adresse, må den inn i `ORIGINS` i `rom.js`. Endres meldingen
 - `room.leads` er sant hos den ene som kjører botene og reglene.
 - `room.tell('navn', data)` sier noe til alle de andre, og `room.hear('navn', (data, seat) => {})` hører det. `seat` settes av tjenesten og kan ikke forfalskes.
 - `room.on('kom' | 'borte' | 'inne' | 'ut', …)` sier fra når noen kommer og går. Er `room.boss` en annen etter «borte», har noen tatt over.
+
+## Blokkere og melde fra
+
+Trykk på ! ved navnet på tavla i lobbyen. Det virker for spillere med konto. De uten har ikke noe som kan kjennes igjen, og dem kan man dempe eller la verten ta ut.
+
+- Blokkere: lyden stopper begge veier med en gang. Er det verten som blokkerer, må den andre ut, og rommet låses. Etterpå kommer de to aldri inn i samme rom. Den som kommer sist, får ikke bli. Den blokkerte får bare vite at rommet er låst.
+- Lista ligger på brillene og følger kontoen. Den oppheves på tavla, under «Blocked». Rommet får den når man går inn.
+- Melde fra: man velger en av fem grunner, og `ape-toppliste` lagrer hvem, hvilket rom, når og grunnen i tabellen `melding`. Ingen lyd og ingen tekst. Den slettes etter 90 dager. Hver spiller kan melde fra om den samme én gang så lenge de er inne.
+
+Se meldingene, de nyeste først. Grunnene er 0 stygge ord, 1 mobbing, 2 spurte om private ting, 3 voksenprat og 4 noe annet:
+
+`npx wrangler d1 execute ape-toppliste --remote --command "SELECT datetime(tid/1000,'unixepoch') AS naar, * FROM melding ORDER BY tid DESC LIMIT 50"`
+
+Steng ute en spiller ved å legge `mot` fra meldingen inn i `STENGT` i wrangler.toml, og kjør `npx wrangler deploy`. Den som er inne, blir der til den går ut.
+
+Ingen får beskjed når det kommer en melding. Noen må se etter. Før det åpnes for andre enn familien, må det avgjøres hvem det er og hvor ofte, eller settes opp en e-post til en adresse Peder velger. Det siste krever et eget domene hos Cloudflare.

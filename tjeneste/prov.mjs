@@ -127,7 +127,13 @@ else try {
   assert.equal((await post('/slett', await post('/inn', { code: fresh }))).ok, true);
   for (const t of ['spiller', 'uke', 'dag', 'lagring', 'enhet']) assert.equal((await db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${t === 'enhet' ? 'spiller' : 'id'} = ?`).bind(gone).first()).n, 0);
   assert.equal((await post('/inn', { code: fresh })).ok, false);
+  // Meldinger fra rommene: bare med segl, og de slettes etter 90 dager
+  const { sign } = await import('./bevis.js');
+  const tell = async (at, secret = 'også bare til prøver') => { const text = JSON.stringify({ room: '123456', from: null, about: 'abc', name: [1, 2, 3], why: 2, at }); return post('/melding', { text, seal: await sign(secret, `melding ${text}`), later: at - Date.now() }); };
+  assert.equal((await tell(Date.now(), 'feil')).status, 401); assert.equal((await post('/melding', { text: '{}' })).status, 401);
+  assert.equal((await tell(Date.now())).ok, true); assert.equal((await tell(Date.now() - 91 * 864e5)).ok, true);
   const worker = await mf.getWorker(); await worker.scheduled({});
+  assert.deepEqual((await db.prepare('SELECT rom, fra, mot, grunn FROM melding').all()).results, [{ rom: '123456', fra: null, mot: 'abc', grunn: 2 }]);
   assert.ok((await db.prepare('SELECT COUNT(*) AS n FROM spiller').first()).n > 60, 'ryddingen tar ikke dem som spiller');
   const made = await db.prepare('SELECT * FROM spiller LIMIT 1').first();
   console.log('Alle prøvene gikk. Dette er alt som lagres om en spiller:', made);
