@@ -10,6 +10,7 @@ import { Hut } from './hytte.js';
 import { Marks } from './kokos.js';
 import { beat, giveBack, setAside } from './moduser.js';
 import { did } from './oppgaver.js';
+import { note } from './funn.js';
 import { Pile, air, grit } from './ruinlys.js';
 import { Slings } from './slenge.js';
 import { Smithy } from './smie.js';
@@ -256,6 +257,7 @@ export class Survival extends Secret {
 
   beaten(foe) {
     const { x, z, h } = foe;
+    note(`monster-${foe.kind}`); // til samleboka
     this.marks.show(new THREE.Vector3(x, h + 1.4 * foe.size, z), '+1', '#ffe27a', this.game.head);
     this.stuff.give(foe.breed.boss ? [8, 6, 8] : [1, 1, 0]);
   }

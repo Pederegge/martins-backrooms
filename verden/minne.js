@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
 import { Glimpse } from './blikk.js';
+import { note } from './funn.js';
 import { wood } from './hjemkomst.js';
 import { Jungle, STUMP, jungleMap, loadJungle, restJungle } from './jungel.js';
 import { falling } from './ruinlys.js';
@@ -24,6 +25,8 @@ const STORIES = {
     claps: [7.6, 1, 0],     // Kiki klapper to ganger, og Bo svarer
   },
 };
+
+export const MEMORIES = Object.keys(STORIES);
 
 const GREY = `float grey_ = dot(gl_FragColor.rgb, vec3(0.3, 0.56, 0.14));
   gl_FragColor.rgb = vec3(0.94, 1.0, 1.05) * smoothstep(0.0, 1.15, pow(grey_, 0.82)) * 1.05;
@@ -74,6 +77,7 @@ export class Recall extends Glimpse {
   // kind er tingen du tok opp, se pynt.js.
   constructor(game, kind, done) {
     super(game, STORIES[kind].long, done, { clear: true });
+    note(`minne-${kind}`); // til samleboka
     Object.assign(this, { story: STORIES[kind], waited: 0, said: 0, mates: [], music: 'lobby' });
     game.sound.prepare('regn', 'klapp-2', ...this.story.talk.map(([, name]) => name));
     Promise.all([loadApes(), loadJungle(game.renderer)]).then(([file]) => { this.file = file; }).catch((error) => { console.error(error); this.waited = PATIENCE; });

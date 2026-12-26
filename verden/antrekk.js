@@ -4,6 +4,7 @@ import { update as count, worn } from './oppgaver.js';
 import { live, wear } from './pynt-paa.js';
 import { HandTrail } from './haandspor.js';
 import { Pops } from './plusser.js';
+import { Collector } from './samler.js';
 
 export class Outfit {
   constructor(game) { this.game = game; }
@@ -12,6 +13,7 @@ export class Outfit {
     const { game } = this;
     count(game, delta, signing());
     (this.pops ??= new Pops(game)).update(delta);
+    (this.collector ??= new Collector(game)).update(delta); // til samleboka i lobbyen
     const { me } = game;
     if (!me) return;
     const mine = worn();
