@@ -10,8 +10,10 @@ import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { Team } from './lagkamerater.js';
 import { SKILLS } from '../monstre/evner.js';
 import { CALM } from '../monstre/flokk.js';
+import { PACKED } from '../monstre/kampspill.js';
 import { Meal } from '../monstre/sluk.js';
 import { KINDS } from '../monstre/monster.js';
+import { Brood } from '../monstre/yngel.js';
 
 const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'kryper', 'bukk', 'kriger', 'sagmann', 'orm', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
 const ALL = BOSSES.order.length;
@@ -34,6 +36,7 @@ export class BossRush {
     this.fetch();
     this.team = new Team(this);
     this.meal = new Meal(game, this.team);
+    this.brood = new Brood(game);
     this.begin();
   }
 
@@ -60,6 +63,7 @@ export class BossRush {
     this.drop(this.shield);
     this.shield = null;
     this.meal.reset();
+    this.brood.stop();
     this.huge?.clear();
     game.clearFoes();
     game.loseSkills();
@@ -125,9 +129,10 @@ export class BossRush {
     this.huge?.clear();
     this.huge = this.giants[boss.kind] ?? null;
     const { huge } = this;
-    const kinds = [...(huge ? [] : [boss.kind]), ...(boss.helpers ?? []).filter((k) => this.ready.has(k))];
+    const kinds = huge ? [] : [boss.kind];
     game.crowd.pace = { ...CALM, ...boss.pace };
-    game.wave(kinds.length, kinds, 3);
+    game.wave(kinds.length, kinds, PACKED);
+    this.brood.begin(boss.brood && this.ready.has(KINDS[boss.brood.kind].figure ?? boss.brood.kind) ? boss.brood : null);
     if (huge) huge.rouse(boss.blows, MIDDLE);
     game.sound.once('horn');
     game.sound.shine('stor', 24);
@@ -139,18 +144,24 @@ export class BossRush {
     const { game, boss } = this;
     this.time += delta;
     const { huge } = this;
-    if (huge?.alive) { this.health = huge.boss.health / huge.boss.whole; return; }
+    if (huge?.alive) {
+      this.health = huge.boss.health / huge.boss.whole;
+      this.brood.update(delta, huge.state === 'opp' ? null : { x: huge.x, z: huge.z, angry: huge.boss.fury, wide: 2 });
+      return;
+    }
     const m = game.monsters.find((o) => o.name === boss.kind && o.away <= 0);
     if (m) {
       // Mister du et liv, er bossen like skadet når den kommer igjen.
       this.left = m.health = Math.min(m.health, this.left);
       this.health = Math.max(0, m.health / m.kind.health);
+      this.brood.update(delta, m.sunk > 0 ? null : { x: m.hunter.x, z: m.hunter.z, angry: m.fury, wide: 0.4 * m.kind.size });
       return;
     }
     if (game.queue.includes(boss.kind)) return;
     // Bossen er slått, og da gir de små seg også.
     this.dropPrize();
     game.queue.length = 0;
+    this.brood.stop();
     for (const o of game.monsters) if (o.away <= 0) game.fell(o, null, false);
     this.beaten++;
     this.team.won();
@@ -247,6 +258,7 @@ export class BossRush {
 
   leave() {
     this.gone = true;
+    this.brood.stop();
     for (const o of Object.values(this.giants)) o.dispose();
     this.team.dispose();
     if (this.beaten && this.state !== 'ferdig') this.list();

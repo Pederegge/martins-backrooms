@@ -71,23 +71,23 @@ export const DEEPER = {
 };
 
 // Bossjakt. bosses er bossene etter tur. kind er slaget i KINDS, og bossene står i monstre/bosser.js.
-// helpers er de små som er med, danger og pace hvor farlige og hissige de er.
+// brood er de små som kommer opp rundt dem underveis, se monstre/yngel.js. danger og pace er hvor farlige og hissige de er.
 export const BOSSES = {
   lives: 5, power: 1, rest: 6,
   order: [
-    { kind: 'golemboss', name: 'The rock', danger: 0.1, pace: { pause: 0.8 }, prize: 'sverddel' },
-    { kind: 'sagboss', name: 'The saw', danger: 0.1, pace: { pause: 0.7 }, prize: 'liv' },
-    { kind: 'bamseboss', name: 'The teddy', danger: 0.15, pace: { pause: 0.6 }, prize: 'evne' },
-    { kind: 'edderkoppboss', name: 'The spider', danger: 0.25, pace: { pause: 0.45, windup: 0.9, firm: 1.2 }, prize: 'sverddel' },
-    { kind: 'kraken', name: 'The kraken', blows: 32, danger: 0.25, pace: { pause: 0.7, windup: 1, steady: 1 }, prize: 'liv' }, // se monstre/blekkampen.js
-    { kind: 'bukkboss', name: 'The ram', danger: 0.3, pace: { pause: 0.4, windup: 0.9, steady: 1, firm: 1.3 }, prize: 'evne' },
-    { kind: 'skjoldboss', name: 'The warrior', danger: 0.4, helpers: ['kryper'], pace: { pause: 0.35, windup: 0.85, steady: 1, together: 2, firm: 1.4 }, prize: 'liv' },
-    { kind: 'sagmannboss', name: 'Saw monster', danger: 0.45, pace: { pause: 0.32, windup: 0.85, steady: 1, firm: 1.5 }, prize: 'sverddel' },
-    { kind: 'ormboss', name: 'The worm', danger: 0.5, pace: { pause: 0.3, windup: 0.8, steady: 1, firm: 1.6 }, prize: 'evne' },
-    { kind: 'mutantboss', name: 'The mutant', danger: 0.55, pace: { pause: 0.28, windup: 0.8, steady: 1, firm: 1.6 }, prize: 'liv' },
-    { kind: 'romboss', name: 'The alien', danger: 0.6, helpers: ['kryper', 'kryper'], pace: { pause: 0.25, windup: 0.78, steady: 1, together: 2, firm: 1.7 }, prize: 'liv' },
-    { kind: 'kjempeboss', name: 'The giant', danger: 0.7, helpers: ['liten', 'kryper'], pace: { pause: 0.2, windup: 0.72, steady: 1, together: 2, firm: 2 }, prize: 'liv' },
-    { kind: 'titan', name: 'The titan', blows: 70, danger: 0.7, helpers: ['kryper'], pace: { pause: 0.4, windup: 0.8, steady: 1 } }, // se monstre/kjempekamp.js
+    { kind: 'golemboss', name: 'The rock', danger: 0.1, brood: { kind: 'smaastein', first: 14, every: 12, most: 1 }, pace: { pause: 0.75 }, prize: 'sverddel' },
+    { kind: 'sagboss', name: 'The saw', danger: 0.15, brood: { kind: 'liten', first: 12, every: 11, most: 1 }, pace: { pause: 0.6 }, prize: 'liv' },
+    { kind: 'bamseboss', name: 'The teddy', danger: 0.2, brood: { kind: 'smaabamse', first: 12, every: 11, most: 2 }, pace: { pause: 0.5, windup: 0.95 }, prize: 'evne' },
+    { kind: 'edderkoppboss', name: 'The spider', danger: 0.3, brood: { kind: 'smaaedderkopp', first: 9, every: 10, most: 2 }, pace: { pause: 0.42, windup: 0.9, together: 2, firm: 1.3 }, prize: 'sverddel' },
+    { kind: 'kraken', name: 'The kraken', blows: 34, danger: 0.3, brood: { kind: 'kryper', first: 14, every: 12, most: 1 }, pace: { pause: 0.6, windup: 0.95, steady: 1 }, prize: 'liv' }, // se monstre/blekkampen.js
+    { kind: 'bukkboss', name: 'The ram', danger: 0.38, brood: { kind: 'liten', first: 10, every: 10, most: 2 }, pace: { pause: 0.36, windup: 0.86, steady: 1, together: 2, firm: 1.4 }, prize: 'evne' },
+    { kind: 'skjoldboss', name: 'The warrior', danger: 0.45, brood: { kind: 'kryper', first: 6, every: 10, most: 2 }, pace: { pause: 0.32, windup: 0.83, steady: 1, together: 2, firm: 1.5, tricks: true }, prize: 'liv' },
+    { kind: 'sagmannboss', name: 'Saw monster', danger: 0.52, brood: { kind: 'liten', first: 8, every: 9, most: 2 }, pace: { pause: 0.29, windup: 0.81, steady: 1, together: 2, firm: 1.6, tricks: true }, prize: 'sverddel' },
+    { kind: 'ormboss', name: 'The worm', danger: 0.58, brood: { kind: 'smaaorm', first: 7, every: 9, most: 2 }, pace: { pause: 0.26, windup: 0.78, steady: 1, together: 2, firm: 1.7, tricks: true }, prize: 'evne' },
+    { kind: 'mutantboss', name: 'The mutant', danger: 0.65, brood: { kind: 'kryper', first: 7, every: 9, most: 2 }, pace: { pause: 0.24, windup: 0.76, steady: 1, together: 2, firm: 1.8, tricks: true }, prize: 'liv' },
+    { kind: 'romboss', name: 'The alien', danger: 0.72, brood: { kind: 'smaaedderkopp', first: 6, every: 8, most: 3 }, pace: { pause: 0.21, windup: 0.74, steady: 1, together: 2, firm: 1.9, tricks: true }, prize: 'liv' },
+    { kind: 'kjempeboss', name: 'The giant', danger: 0.8, brood: { kind: 'smaastein', first: 6, every: 8, most: 3 }, pace: { pause: 0.18, windup: 0.7, steady: 1, together: 3, firm: 2.1, tricks: true }, prize: 'liv' },
+    { kind: 'titan', name: 'The titan', blows: 75, danger: 0.8, brood: { kind: 'smaastein', first: 10, every: 10, most: 2 }, pace: { pause: 0.35, windup: 0.75, steady: 1, tricks: true } }, // se monstre/kjempekamp.js
   ],
 };
 

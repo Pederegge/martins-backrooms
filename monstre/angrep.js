@@ -90,6 +90,12 @@ export const ATTACKS = {
   krigerto: { clip: 'Stikk', arms: ['R'], way: 'spyd', hits: [30, 45], end: 68, wind: 1.3, from: 1.4, reach: 1.9, wide: 0.36, step: 0.35, flurry: true, heavy: true, tell: 'sug' },
   hornklor: { clip: 'Klor', arms: ['R', 'L'], way: 'klo', hits: [31, 43], end: 64, wind: 1.35, from: 1.2, reach: 1.4, arc: 0.85, step: 0.35, heavy: true, tell: 'sug' },
   kjempesveip: { clip: 'Klor', arms: ['R', 'L'], way: 'klo', hits: [31, 46], end: 72, wind: 1.55, from: 1.1, reach: 1.3, arc: 1.1, step: 0.4, heavy: true, tell: 'knurr' },
+  // De små utgavene av bossene, se yngel.js. De er små, så tallene er større enn hos de andre.
+  smaahogg: { clip: 'Angrep', hits: [26], end: 48, wind: 1.15, from: 1.7, reach: 1.9, arc: 0.6, tell: 'knurr' },
+  smaahopp: { clip: 'Hopp', hits: [18], end: 18, wind: 0.95, near: 1.2, from: 6, leap: { far: 3.4, time: 0.55, high: 1.1, wide: 1.5, short: 0.75 }, tell: 'negler' },
+  smaaklem: { clip: 'Klem', hits: [24], end: 50, wind: 1.2, from: 1.8, dash: { far: 1.7, time: 0.3 }, wide: 0.45, tell: 'knurr' },
+  smaasprett: { clip: 'Vink', hits: [12], end: 12, wind: 0.95, near: 0.8, from: 4, leap: { far: 3.4, time: 0.6, high: 1.5, wide: 0.85, short: 0.75 }, tell: 'negler' },
+  smaagrav: { clip: 'Stå', hits: [24], end: 24, wind: 0.7, from: 8, burrow: { deep: 2.5, time: 1.4, speed: 3.6, warn: 0.9, wide: 1.1 }, tell: 'knurr' },
   // Den muterte apen klorer med den tynne armen, tramper så det går en bølge i bakken, og griper etter deg for å spise deg.
   mutant: { clip: 'Klor', arms: ['R'], way: 'klo', hits: [27], end: 56, wind: 1.3, from: 1.3, reach: 1.6, arc: 0.8, tell: 'knurr' },
   // Saw monster gir full gass, hogger fire ganger på rad og går mot deg imens. Hvert hogg kan du blokke uten at det stopper. Parerer du ett, er det slutt.
@@ -363,7 +369,7 @@ export class Attack {
     const { far, time, high, wide = 0.7 } = how.leap;
     if (!this.goal) {
       const away = Math.hypot(player.x - hunter.x, player.z - hunter.z);
-      const go = Math.min(far, Math.max(0, away - 0.45 * size));
+      const go = Math.min(far, Math.max(0, away - (how.leap.short ?? 0.45 * size)));
       this.goal = { x: hunter.x + Math.sin(hunter.turn) * go, z: hunter.z + Math.cos(hunter.turn) * go };
       this.start = { x: hunter.x, z: hunter.z };
       crowd.mark(this.goal.x, this.goal.z, wide * size, time);
