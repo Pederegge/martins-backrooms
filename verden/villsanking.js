@@ -22,6 +22,7 @@ const NEAR = 3.2;        // så nær må det være for at klubba kommer fram
 const ARM = 2.7;         // så langt rekker slaget på skjermen
 const HEAD = 0.52;       // fra neven til hodet på klubba
 const TILT = 0.75;
+const SEEN = 34;         // så langt unna tegnes det, og de siste meterne vokser det fram
 
 // hits er slag før den er løs, gives hvor mye man får, r og tall hvor stor den er.
 const KINDS = [
@@ -182,23 +183,28 @@ export class Gathering {
     return mesh;
   }
 
-  // Setter alt der det er nå. Det som er tatt, er lite.
+  // Setter alt der det er nå. Det som er tatt, er lite. Det som er langt unna, synes ikke gjennom løvet og tegnes ikke.
   place() {
+    const { head } = this.game;
+    this.seen = { x: head.x, z: head.z };
     const spin = new THREE.Quaternion();
     const matrix = new THREE.Matrix4();
     const [y, at, big] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Vector3()];
     for (const { mesh, cast, list } of this.kinds) {
       const { place, turn, tone } = mesh.geometry.attributes;
+      let many = 0;
       list.forEach((n, i) => {
+        cast.setMatrixAt(i, matrix.compose(at.set(n.x, n.y, n.z), spin.setFromAxisAngle(y, n.turn), big.setScalar(Math.max(0.001, n.size * n.up))));
+        const near = Math.min(1, (SEEN - gap(n, head)) / 6);
+        if (near <= 0 || n.up <= 0) return;
         const t = (this.time - n.shaken) / 0.4;
         const off = t < 1 ? 0.06 * (1 - t) * Math.sin(t * 24) : 0;
-        const size = n.size * n.up;
-        spin.setFromAxisAngle(y, n.turn);
-        place.setXYZW(i, n.x + off, n.y + (n.kind === 1 ? 5 * (1 - n.up) : 0), n.z + off * 0.6, size);
-        turn.setXYZW(i, spin.x, spin.y, spin.z, spin.w);
-        tone.setX(i, 0.85 + 0.3 * roll(i * 3));
-        cast.setMatrixAt(i, matrix.compose(at.set(n.x, n.y, n.z), spin, big.setScalar(Math.max(0.001, size))));
+        const size = n.size * n.up * near;
+        place.setXYZW(many, n.x + off, n.y + (n.kind === 1 ? 5 * (1 - n.up) : 0), n.z + off * 0.6, size);
+        turn.setXYZW(many, spin.x, spin.y, spin.z, spin.w);
+        tone.setX(many++, 0.85 + 0.3 * roll(i * 3));
       });
+      mesh.geometry.instanceCount = many;
       place.needsUpdate = turn.needsUpdate = tone.needsUpdate = cast.instanceMatrix.needsUpdate = true;
     }
   }
@@ -330,8 +336,8 @@ export class Gathering {
         if (n.up > 0) { n.up = Math.max(0, n.up - delta * 5); moved = true; } else if (this.time - n.gone > BACK && gap(n, head) > 4) this.regrow(n);
       } else if (n.up < 1) { n.up = Math.min(1, n.up + delta * 0.5); moved = true; }
     }
-    if (moved) this.place();
-    else if (this.moved) this.chapter.hut.redraw ||= this.chapter.hut.time + 0.3; // skyggene, når alt er rolig igjen
+    if (moved || gap(this.seen, head) > 1) this.place();
+    if (!moved && this.moved) this.chapter.hut.redraw ||= this.chapter.hut.time + 0.3; // skyggene, når alt er rolig igjen
     this.moved = moved;
   }
 
