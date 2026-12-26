@@ -10,7 +10,7 @@ import { place } from './ruinby.js';
 import { lump } from './ruinhus.js';
 import { boatModel } from './baat.js';
 import { loadFoam } from './bolger.js';
-import { Sea, boat, wild } from './sjo.js';
+import { Sea, boat, wet, wild } from './sjo.js';
 import { buildWalls, wallsOf } from './leir.js';
 import { CAGE } from './bur.js';
 import { Pile, Puffs, cards, falling, grit, gritMany, picture, skyDome, tuftsOfPalm } from './ruinlys.js';
@@ -91,6 +91,7 @@ async function build(bane, renderer) {
   const foam = loadFoam(renderer);
   const [, sandMap, wallMap, cardMap, concreteMap, barkMap, boardMap] = await Promise.all([loadMaterials(renderer), picture('sand', { renderer }), picture('ruin-vegg', { renderer }), picture('ruin-kort', { repeat: false, renderer }), picture('by-betong', { renderer, along: 4 }), picture('bark', { renderer }), picture('hus-kledning', { renderer, along: 4 })]);
   wild.value = 0.16;
+  wet.value = 0.8;
   boat.value.set(0, 0, 0, 0);
   const group = new THREE.Group();
   const mats = {

@@ -1,11 +1,13 @@
 // Sjøen utenfor stranden, i stormen og rundt øya. Bølgene og skummet står i bolger.js, og den store bølgen står i brott.js.
 import * as THREE from 'three';
 import { DUSTY, air } from './ruinlys.js';
+import { shared } from './flater.js';
 import { FOAM, SWELL, WATER, swellHeight } from './bolger.js';
 
 export const LEVEL = -0.32;   // vannflaten, i meter
 
 export const wild = { value: 0.07 };                     // 0.07 er rolig sjø, og 1 er full storm
+export const wet = { value: 0 };                         // hvor mye det regner på vannet, fra 0 til 1
 export const boat = { value: new THREE.Vector4(0, 0, 0, 0) }; // x, z, og hvor mye sjøen er dempet rundt båten, og hvor mye skum den drar med seg
 export const hull = { value: new THREE.Matrix4() };      // fra verden til båten, så det ikke er vann inne i den
 
@@ -32,6 +34,23 @@ export const HOLE = `
     return l.y > -0.5 && l.y < 1.6 && l.z < 2.4 && l.z > -2.95 && abs(l.x) < 0.99 * sqrt(max(0.0, 1.0 - pow(max(0.0, -l.z - 0.1) / 2.8, 2.4)));
   }`;
 
+// Ringene regnet lager i vannflaten nær deg. xy er hellingen, og z er den lyse kanten.
+const RINGS = `
+  uniform float uRain, uFine;
+  vec3 rings(vec2 q) {
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 2; i++) {
+      vec2 g = q * (i == 0 ? 2.3 : 3.4) + float(i) * 17.3, id = floor(g);
+      vec3 h = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9)))) * 43758.5453);
+      float t = fract(uTime * (0.8 + 0.4 * h.z) + h.x);
+      vec2 to = fract(g) - 0.5 - (h.yz - 0.5) * 0.3;
+      float r = length(to), k = (r - t * 0.24) / 0.028;
+      float ring = exp(-k * k) * (1.0 - t) * step(h.y, uRain * 0.6);
+      sum += vec3(to / max(r, 0.01) * k * ring, ring);
+    }
+    return sum;
+  }`;
+
 export class Sea {
   // depth er hvor dypt det er ved p, i meter, skrevet i GLSL. Der det er grunt, ser du bunnen, og bølgene legger skum langs kanten.
   constructor(noise, { depth = '50.0' } = {}) {
@@ -47,7 +66,7 @@ export class Sea {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
     g.setIndex(index);
-    this.uniforms = { ...air, ...FOAM, uNoise: noise, uWild: wild, uBoat: boat, uHull: hull, uWall: wall, uAt: { value: new THREE.Vector2() } };
+    this.uniforms = { ...air, ...FOAM, uNoise: noise, uWild: wild, uRain: wet, uFine: shared.uFine, uBoat: boat, uHull: hull, uWall: wall, uAt: { value: new THREE.Vector2() } };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, side: THREE.DoubleSide,
       vertexShader: /* glsl */`
@@ -67,12 +86,15 @@ export class Sea {
         ${WATER}
         ${HOLE}
         ${BEND}
+        ${RINGS}
         void main() {
           if (uBoat.z > 0.0 && inBoat(vP)) discard;
           float before = 100.0;
           if (uWall.y > 0.0) { before = vP.z - uWall.x - uWall.z - bendAt(vP.x); if (before < -5.0) discard; } // der tar den store bølgen over
           float d = distance(vP, cameraPosition);
           vec2 ripple = ripples(vFlat, d) * (0.4 + 0.75 * uWild);
+          float splash = 0.0;
+          if (uRain * uFine > 0.0 && d < 13.0) { vec3 drop = rings(vFlat) * smoothstep(13.0, 4.0, d) * uFine; ripple -= drop.xy * 0.55; splash = drop.z; }
           vec3 n = normalize(vec3(-vSlope.x - ripple.x, 1.0, -vSlope.y - ripple.y));
           vec3 v = normalize(cameraPosition - vP);
           float patches = texture2D(uNoise, vFlat * 0.011 + uTime * 0.004).r;
@@ -96,6 +118,7 @@ export class Sea {
           }
           float foam = lace(q, min(cover, 1.0)) * 0.94;
           vec3 c = seaColour(n, v, foam, smoothstep(0.1, 2.6, vFoam.z) * 0.9 + (1.0 - clear) * 0.7);
+          c += (uSoft * 0.2 + uSunny * 0.05) * splash * (1.0 - foam);
           float f = pow(1.0 - max(dot(n, v), 0.0), 4.0);
           gl_FragColor = vec4(tone(throughAir(c, vP)), max(mix(0.16, 0.99, clear), max(foam, f)));
           #include <colorspace_fragment>

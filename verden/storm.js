@@ -13,7 +13,7 @@ import { CRATE, HEAD, HULL, LOADED, MOST_ROCKETS } from './lett.js';
 import { LAMP, Pile, Puffs, air, falling, setMood } from './ruinlys.js';
 import { Lightning } from './uvaer.js';
 import { pillar } from './strom.js';
-import { LEVEL, boat, heightAt, hull, wild } from './sjo.js';
+import { LEVEL, boat, heightAt, hull, wet, wild } from './sjo.js';
 import { Breaker } from './brott.js';
 import { FOAM } from './bolger.js';
 import { Drowning } from './under.js';
@@ -334,7 +334,7 @@ export class Ride {
       gun.fill(gun.load + CRATE + (this.ease > 0.5 || !gun.load ? 1 : 0));
       this.sound.once('metall');
       game.shudder(0.7, 140);
-      game.say(`${gun.load} rockets`, 1.8);
+      if (!this.dead) game.say(`${gun.load} rockets`, 1.8);
       this.crateAt = null;
       this.crateWait = 5;
     } else if (at.z > this.z + 6) { this.crateAt = null; this.crateWait = 0.5; }
@@ -1020,6 +1020,7 @@ export class Ride {
     setMood('by', 'storm', part);
     if (this.chase?.dark) for (const c of [air.uSunny, air.uSoft]) c.value.multiplyScalar(1 - this.chase.dark);
     wild.value = mix(0.07, 0.5 + 1.1 * p, this.rough) * (1 - 0.75 * still);
+    wet.value = part * mix(0.6, 1, p);
     this.rain.material.uniforms.uMuch.value = part * mix(0.45, 1, p) * (1 - 0.6 * still);
     this.heavy.material.uniforms.uMuch.value = part * smooth(p, 0.35, 0.95) * (1 - still);
     // Tåka tetner, men du skal fortsatt rekke å se det du må styre unna.
@@ -1145,6 +1146,7 @@ export class Ride {
     game.camera.updateProjectionMatrix();
     boat.value.set(0, 0, 0, 0);
     wild.value = 0.07;
+    wet.value = 0;
     air.uBolt.value = 0;
     if (game.sound) game.sound.atmos.place = undefined;
     setMood('by');

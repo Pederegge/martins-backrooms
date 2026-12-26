@@ -11,7 +11,7 @@ import { Pipe, beat } from './ror.js';
 import { Guard, loadGuards, outside } from './vakter.js';
 import { boatModel, canModel } from './baat.js';
 import { Ride } from './storm.js';
-import { boat, wild } from './sjo.js';
+import { boat, wet, wild } from './sjo.js';
 import { PARTS as NEEDED, TIMES, TITAN as COMES } from './lett.js';
 import { Eye } from './snik.js';
 import { Lever, NEAR, PARTS, Power } from './strom.js';
@@ -40,6 +40,7 @@ export class City {
     bane.air = 'by';
     bane.gate(true);
     wild.value = 0.07;
+    wet.value = 0;
     boat.value.set(0, 0, 0, 0);
     this.world = game.world;
     this.group = new THREE.Group();
