@@ -15,6 +15,7 @@ import { saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
 import { LeftBehind } from './etterlatt.js';
+import { Help } from './hjelp.js';
 import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
 import { fighterModel } from './jager.js';
@@ -200,6 +201,7 @@ export class Quest {
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
     this.chapter = bane.chapter?.(this) ?? null;
     this.timed = Boolean(this.table) || bane.key in TIMES;
+    this.help = new Help(this); // når tiden er ute
     this.wasOpen = this.unlocked;
     // Kommer du tilbake til lobbyen etter at porten er åpnet, er det ingen ny runde.
     if (this.timed && !(this.table && this.started)) this.left = this.tempo.begin(bane.key, TIMES[bane.key] ?? TIME);
@@ -659,6 +661,7 @@ export class Quest {
     this.lobby?.update(delta);
     this.menu?.update(delta);
     this.traces?.update();
+    this.help.update(delta);
     if (this.needs || (this.table && this.key)) this.lead(delta, cx, cy);
     if (this.pod && !this.fight) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
@@ -880,7 +883,7 @@ export class Quest {
     const { clues, game } = this;
     this.visited.add(house);
     if (this.core) return;
-    if (clues.secrets.get(house) === 'kjerne' && !clues.dodge(this.visited)) {
+    if (clues.secrets.get(house) === 'kjerne' && (this.help.on || !clues.dodge(this.visited))) {
       // Først nå ser du den. Utenfra er alle husene like mørke.
       this.addItem('kjerne', this.middle(house, 0.6));
       game.sound.once('ping');
