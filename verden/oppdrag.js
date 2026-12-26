@@ -245,8 +245,9 @@ export class Quest {
     this.dive?.breathe();
     this.chapter?.reset();
     if (this.fight) {
+      const left = game.foesLeft;
       game.clearFoes?.();
-      this.fight.retry();
+      this.fight.retry(left);
     }
     game.world.morning();
   }
@@ -259,7 +260,8 @@ export class Quest {
     Object.assign(this, { key: a.key, core: a.core, left: a.left, started: a.started, nearExit: 0, wasDay: false });
     game.relock(a.opened);
     game.keepSkills?.(a.skills, a.waiting);
-    if (a.sword) game.resetSword?.(a.sword);
+    const waves = Math.max(0, (this.fight?.wave ?? 0) - 1); // i arenaen er bølgene du har slått, slått, og da er sverdet ditt også
+    if (a.sword && !this.fight?.wave) game.resetSword?.(a.sword);
     // Ekstra liv kommer ikke tilbake, ellers kunne man hente det samme om og om igjen.
     for (const item of this.items) if (item.kind !== 'liv' && item.kind !== 'nugget') this.show(item);
     for (const item of this.items) if (item.kind === 'bit' && (this.key || this.carried.has(item.id) || this.placed.has(item.id))) this.hide(item);
@@ -275,7 +277,7 @@ export class Quest {
       game.clearFoes?.();
       if (game.targets) game.targets.length = 0;
       this.fight.dispose();
-      this.fight = new Fight(this, this.fight.spot);
+      this.fight = new Fight(this, this.fight.spot, waves);
     }
     game.world.morning();
   }
@@ -889,8 +891,8 @@ export class Quest {
       this.eased.set(key, Math.max(EASIEST, (this.eased.get(key) ?? 1) * EASE));
       this.reset();
       game.relax?.();
-      // I havet og i ruinbyen beholder du det du har gjort.
-      game.say(this.dive || this.bane.key === 'ruinbyen' ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
+      // I havet, i ruinbyen og i arenaen beholder du det du har gjort.
+      game.say(this.dive || ['ruinbyen', 'arena'].includes(this.bane.key) ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
     }
     this.refresh();
   }

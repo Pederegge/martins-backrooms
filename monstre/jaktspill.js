@@ -877,6 +877,9 @@ export class HuntGame extends Game {
   // Hvor mange fiender som er igjen i bølgen.
   get foes() { return this.queue.length + (this.arena ? this.monsters.filter((m) => m.away <= 0).length : 0); }
 
+  // Og hvilke slag de er. Bossen er med til den er slått.
+  get foesLeft() { return [...this.monsters.filter((m) => m.away <= 0).map((m) => m.name), ...this.queue]; }
+
   fight(delta, hands) {
     const { sword } = this;
     const dazed = this.dazed ?? 0;
