@@ -120,9 +120,17 @@ export class City {
     const { game } = this;
     if (seen) {
       game.shudder(0.8, 400);
-      this.safe = false;
       if (!this.bane.covered(game.head.x, game.head.z)) game.say('Hide under a roof!', 3);
-    } else game.say('It lost you.', 2.5);
+    } else { this.safe = 2.5; game.say('It lost you!\nYou are safe.', 3); }
+  }
+
+  // Øyet er rødt når den ser deg. Under et tak tømmes det, og når den har mistet deg, blir det grønt et øyeblikk.
+  watched(delta) {
+    const { titan, game } = this;
+    if (titan.state !== 'jager') this.told = false;
+    else if (titan.blinded && !this.told && this.bane.covered(game.head.x, game.head.z)) { this.told = true; game.say('Good! Stay here.', 3); }
+    this.safe = titan.state === 'jager' ? 0 : Math.max(0, (this.safe ?? 0) - delta);
+    this.eye.update(delta, titan.blinded ? 0.65 * titan.level + 0.1 : titan.level, titan.state === 'jager' && !titan.blinded, this.safe > 0);
   }
 
   // Titanen har gått ned på huk for å se inn til deg. Du får tid til å løpe før hånden kommer.
@@ -348,14 +356,12 @@ export class City {
       else if (this.from === true) this.wait -= delta;
       titan.fierce = late || this.open ? 1 : 0.3 + 0.6 * (this.power.found / NEEDED);
       titan.update(delta, { blind, calm: this.wait > 0 });
-      this.eye.update(delta, titan.level, titan.state === 'jager');
+      this.watched(delta);
     } else {
       this.wait -= delta;
       titan.update(delta, { blind, calm: this.wait > 0 });
-      this.eye.update(delta, titan.level, titan.state === 'jager');
+      this.watched(delta);
     }
-    // Er du kommet under et tak mens den jager deg, får du vite at du er trygg der.
-    if (titan.state === 'jager' && !this.safe && this.bane.covered(head.x, head.z)) { this.safe = true; game.say('Safe! Stay here.', 2.5); }
     // Vaktene.
     for (const g of this.guards) {
       g.hungry = late;
