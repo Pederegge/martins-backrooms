@@ -45,8 +45,9 @@ export const FIERCE = { havet: 0.8, bum: 0.85, kopiene: 1, romskip: 1.05 };
 export const EASE = 0.88;
 export const EASIEST = 0.65;
 
-// Så langt fra start kan tingene ligge, i ruter, og så langt det skal være mellom to like.
-export const REACH = { 'martins-kart': { far: 20, apart: 5 }, romskip: { apart: 14 } };
+// Så langt skal det være mellom to like ting, i ruter. zones deler banen etter hvor langt det er å gå fra start, og hver nøkkeldel får sin del:
+// de gule gangene, det mørke i sørvest, det våte i midten og de blå rommene innerst.
+export const REACH = { 'martins-kart': { apart: 9, zones: [[8, 27], [28, 52], [53, 77], [78, 110]] }, romskip: { apart: 14 } };
 
 // Spillmodusen der du er monsteret. For hver runde: hvor mange aper som gjemmer seg, sekundene du har, og hvor fort de løper mens de har krefter.
 // Etter den siste runden i lista fortsetter det med de samme tallene, men med fem sekunder mindre for hver runde ned til least.

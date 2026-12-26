@@ -16,12 +16,13 @@ const WRECK = { colour: [0.35, 1, 0.6], reach: 13 };
 const GATE = { colour: [0.2, 1, 0.45], reach: 10 };
 const KINDS = [WHALE, IDOL, WRECK];
 
-// Perlene i kartet ligger ved hver sin ting, i den rekkefølgen de står i.
+// relics er stedene til skjelettet, hodet og vraket. Perlene har hver sin farge, og ligger ved et av dem eller for seg selv, se sinkPearls.
 function places(bane) {
   const at = (t) => new THREE.Vector3((t.x + 0.5) * CELL, -SEA, (t.y + 0.5) * CELL);
   const pearls = bane.things.filter((t) => t.type === 'perle').slice(0, KINDS.length).map((t, i) => ({ kind: KINDS[i], at: at(t) }));
   const gate = bane.things.find((t) => t.type === 'portal');
-  return { pearls, gate: gate && { kind: GATE, at: at(gate) } };
+  const relics = bane.relics?.map(at) ?? pearls.map((p) => p.at);
+  return { pearls, relics, gate: gate && { kind: GATE, at: at(gate) } };
 }
 
 // --- Svermene ---
@@ -231,7 +232,7 @@ const relic = (kind, at, { map, size = 2, colour = [1, 1, 1], blocks = 0, metal 
 
 // Steiner på bunnen, samlet i ett stykke.
 function rocks(bane, shapes) {
-  const cells = bane.things.filter((t) => ['perle', 'portal', 'bobler'].includes(t.type));
+  const cells = [...bane.things.filter((t) => ['perle', 'portal', 'bobler'].includes(t.type)), ...(bane.relics ?? [])];
   const out = [];
   for (let i = 0; i < 90; i++) {
     const [x, y] = [2 + 28 * roll(i + 0.1), 2 + 28 * roll(i + 0.7)];
@@ -251,11 +252,15 @@ export function buildDeep(bane, { shapes, stone, rust, bone }) {
     mesh.rotation.set(tilt[0], turn, tilt[1], 'YXZ');
     out.push(mesh);
   };
-  const [a, b, c] = all.pearls;
-  if (a) set(WHALE, 'hval', { map: bone, size: 1.3, colour: [1.75, 1.65, 1.35], grown: 0.35 }, a.at, 0.5);
-  // Hodet ser mot der du kommer fra, og perla ligger foran munnen.
-  if (b) set(IDOL, 'hode', { map: stone, size: 2.6, blocks: 1.25, eyes: true }, b.at, -0.75, { shift: [Math.sin(-0.75) * -6.6, Math.cos(-0.75) * -6.6], tilt: [0.03, 0.07] });
-  if (c) set(WRECK, 'vrak', { map: rust, size: 2.2, metal: true, colour: [1.3, 1.3, 1.3], grown: 0.5 }, c.at, 2.4, { shift: [-3.2, -4.4], tilt: [0.12, 0.44], lift: 3.1 });
+  const [a, b, c] = all.relics;
+  if (a) set(WHALE, 'hval', { map: bone, size: 1.3, colour: [1.75, 1.65, 1.35], grown: 0.35 }, a, 0.5);
+  // Hodet ser mot der du kommer fra, og det er plass til en perle foran munnen.
+  if (b) {
+    const from = bane.start();
+    const turn = Math.atan2((from.x + 0.5) * CELL - b.x, (from.y + 0.5) * CELL - b.z);
+    set(IDOL, 'hode', { map: stone, size: 2.6, blocks: 1.25, eyes: true }, b, turn, { shift: [Math.sin(turn) * -6.6, Math.cos(turn) * -6.6], tilt: [0.03, 0.07] });
+  }
+  if (c) set(WRECK, 'vrak', { map: rust, size: 2.2, metal: true, colour: [1.3, 1.3, 1.3], grown: 0.5 }, c, 2.4, { shift: [-3.2, -4.4], tilt: [0.12, 0.44], lift: 3.1 });
   if (all.gate) set(GATE, 'port', { map: stone, size: 1.8 }, all.gate.at, 0, { shift: [0, -0.6] });
   const stones = rocks(bane, shapes);
   if (stones.length) out.push(new THREE.Mesh(mergeGeometries(stones), relic(WHALE, new THREE.Vector3(0, 900, 0), { map: stone, size: 2, colour: [0.8, 0.85, 0.85] })));
