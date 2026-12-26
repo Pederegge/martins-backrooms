@@ -86,9 +86,7 @@ export class Help {
     }
     if (dive) {
       if (quest.unlocked) return []; // porten har sin egen søyle
-      const pearls = quest.items.filter((i) => i.kind === 'perle' && !dive.found.has(i.id));
-      const lying = pearls.filter((i) => !i.taken);
-      return (lying.length ? lying : pearls).map((i) => i.home); // den siste har den store fisken, og den kommer dit skjellet er tomt
+      return dive.next ? [dive.next.home] : [];
     }
     if (quest.table) {
       if (quest.key) return []; // da er det en stripe i gulvet

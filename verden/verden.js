@@ -662,6 +662,8 @@ export async function buildWorld(bane, renderer) {
       lock.halo ??= shineAround(portalPlace(bane, t), portalPlace(bane, t)[1] - middleOf(bane), LAMP_COLOURS[t.colour].rgb, set);
       group.add(lock.halo);
     },
+    // Skjuler en stengt portal til den kan brukes.
+    hidePortal(t, hidden) { const lock = locked.get(t); if (lock) lock.mesh.visible = !hidden; },
     // Banen begynner på nytt, og portalen er stengt igjen.
     closePortal(t) {
       const lock = locked.get(t);
@@ -691,6 +693,7 @@ export async function buildWorld(bane, renderer) {
     },
     // Klokka på himmelen begynner forfra.
     morning() { sun.reset(); },
+    dusk() { sun.fall(); },
     update(time, delta, head) {
       if (!safe) arena?.update(delta, head);
       sun.update(safe ? 0 : delta); // lyset er pause for sola også
