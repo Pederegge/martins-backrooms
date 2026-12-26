@@ -26,6 +26,7 @@ const nameOf = (item) => `${item.kind} ${item.from.x.toFixed(1)} ${item.from.z.t
 
 export function pause(quest) {
   const { bane, items, left, tempo } = quest;
+  if (isSecret(bane.key)) return; // fra et hemmelig sted til et annet. Det er fortsatt kartet før det du skal tilbake til
   quest.visit = {
     key: bane.key, left, loose: new Set(items.filter((i) => !i.taken).map(nameOf)),
     tempo: { key: tempo.key, usual: tempo.usual, used: tempo.used, spare: tempo.spare, guess: tempo.guess },
