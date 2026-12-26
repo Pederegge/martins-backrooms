@@ -1,12 +1,14 @@
 // Kampen i arenaen: trekk sverdet opp av vannet, slå bølge etter bølge, og ta delen som ligger igjen etter hver av dem.
-// Mellom bølge 2 og 3 kommer en boss med en blaster. Til slutt skyter du i stykker konsollen som holder illusjonen oppe.
-// Den letter som tåke, og bak den er romskipet du har vært i hele tiden. Vennene dine er med hele veien, og monstrene går etter dem også, se venner.js.
+// Mellom bølge 2 og 3 kommer en boss med en blaster. Til slutt hacker Pip en terminal, og du skyter ned de tre prosjektørene som holder illusjonen oppe.
+// Sanden letter som tåke, og bak den er romskipet du har vært i hele tiden. Vennene dine er med hele veien, og monstrene går etter dem også, se venner.js.
 import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
 import { earn } from './laaser.js';
 import { Max, hasMax } from './max.js';
 import { Offering } from './ofring.js';
+import { Projectors } from './prosjektorer.js';
+import { LONG, Terminal } from './terminal.js';
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
 // pace er hvor hissige de er til å angripe, se monstre/flokk.js. Gladiator er hissigere enn dette, se gladiator.js.
@@ -23,9 +25,8 @@ const MANY = WAVES.filter((w) => !w.boss).length;
 const THROWN = [0, 2]; // de som kastes ned sammen med deg, se FRIENDS i apeliv.js. Kiki henger i buret, se ofring.js
 const LANDS = [[-1.7, -1.1], [1.7, -0.9], [-0.7, -2.6], [1, -2.9]]; // der vennene havner når dere kastes ned, målt fra deg
 const REST = 7;       // sekunder mellom delen er tatt og neste bølge
-const SHOTS = 4;     // så mange treff tåler konsollen
 const NUDGE = 14;    // sekunder før du får et hint til
-const MARVEL = 4;    // sekunder du får se arenaen løse seg opp før tåken stiger
+const MARVEL = 4;    // så lenge til tåken prøver igjen
 // Hver gang du mister et liv i en bølge, går den litt roligere for seg: lengre varsel, lengre pauser og færre oppe samtidig.
 const MERCY = { windup: 0.2, pause: 0.5, most: 3 }; // og ikke roligere enn etter så mange liv
 
@@ -37,7 +38,7 @@ export class Fight {
     this.spot = spot;          // der delene til sverdet dukker opp
     this.storm = 3;            // det er tre deler til sverdet her, så lynet kommer med den siste
     this.wave = wave;          // hvor mange bølger som har begynt, med bossen
-    this.state = 'sverd';      // sverd, pause, slag, del, konsoll og ferdig
+    this.state = 'sverd';      // sverd, pause, valg, slag, del, hack, konsoll og ferdig
     this.wait = 0;
     this.falls = 0;            // liv du har mistet i denne bølgen
     this.left = null;          // fiendene som var igjen da du mistet det siste
@@ -57,7 +58,13 @@ export class Fight {
     const prize = owed && WAVES[wave - 1]?.prize;
     if (prize) Object.assign(this, { state: 'del', part: quest.addItem(prize, spot), wait: 6 });
     if (wave) this.offerShield();
-    quest.game.world.arena?.illusion.mend();
+    const { arena } = quest.game.world;
+    if (arena) {
+      const { illusion } = arena;
+      illusion.mend();
+      this.terminal = new Terminal(quest.game, quest.group, illusion.spot.clone().setY(illusion.spot.y + 2.6), illusion.turn);
+      this.projectors = new Projectors(quest.game, quest.group, illusion, (left) => this.struck(left));
+    }
     quest.game.world.setAlarm(false);
   }
 
@@ -93,7 +100,7 @@ export class Fight {
     const boss = WAVES[this.wave - 1]?.boss;
     return {
       sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], valg: ['Stop', 'the cage'], slag: [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, this.friends.ids.length ? `${this.friends.ids.length} friend${this.friends.ids.length > 1 ? 's' : ''}` : 'Alone'],
-      del: boss ? ['Take', 'the blaster'] : ['Take', 'the part'], konsoll: ['Shoot', 'the machine'], ferdig: ['It was', 'not real'],
+      del: boss ? ['Take', 'the blaster'] : ['Take', 'the part'], hack: this.terminal?.needs ? ['Open', 'the box'] : ['Pip is', 'hacking'], konsoll: ['Shoot the', 'projectors'], ferdig: ['It was', 'not real'],
     }[this.state];
   }
 
@@ -103,6 +110,8 @@ export class Fight {
     this.wait -= delta;
     this.friends.update(delta);
     this.offering?.update(delta);
+    this.terminal?.update(delta);
+    this.projectors?.update(delta);
     if (this.max) {
       if (state === 'slag') this.max.fight(delta, game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0)); else this.max.follow(delta);
     }
@@ -170,40 +179,36 @@ export class Fight {
     }
     if (state === 'konsoll' && this.wait <= 0) {
       this.wait = NUDGE;
-      game.say('Shoot the green orb!\nHold to charge.', 5);
+      game.say('Shoot the projectors!\nHold to charge.', 5);
     }
   }
 
   // Buret er stoppet. Den siste bølgen kommer med en gang.
   release() { Object.assign(this, { state: 'pause', wait: 0 }); }
 
-  // Alle er slått. Nå gjelder det maskinen oppe på tribunen.
+  // Alle er slått. Nå gjelder det det som holder alt dette oppe.
   showMachine() {
     const { game } = this.quest;
-    const { arena } = game.world;
-    this.state = 'konsoll';
-    this.wait = 8; // første gang kommer hintet litt før
-    if (!arena || !game.targets || !game.blaster?.owned) { this.win(); return; }
-    arena.illusion.awake = true;
-    this.friends.stay = { x: 33, z: 22 }; // de løper bort under maskinen, så de ikke står i siktet ditt
-    game.say('None of this is real!\nShoot the green orb!', 6);
-    let hits = 0;
-    const target = {
-      ...arena.illusion.target,
-      hit: (force = 1) => {
-        if (this.state !== 'konsoll') return;
-        hits += force; // et stort skudd teller som tre
-        this.wait = NUDGE;
-        arena.illusion.hit(Math.min(1, hits / SHOTS));
-        game.sound.once('metall');
-        if (hits < SHOTS) return;
-        game.targets.splice(game.targets.indexOf(target), 1);
-        arena.illusion.shatter();
-        game.sound.once('feltav');
-        this.win();
-      },
-    };
-    game.targets.push(target);
+    if (!this.terminal || !game.targets || !game.blaster?.owned) { this.win(); return; }
+    this.state = 'hack';
+    this.terminal.open(this.friends, () => {
+      this.state = 'konsoll';
+      this.wait = NUDGE;
+      this.friends.post = null;
+      this.friends.stay = { x: 33, z: 22 }; // så de ikke står i siktet ditt
+      this.projectors.show();
+      game.say(this.friends.ids.includes(2) ? '“Shoot the\nprojectors!”' : 'Shoot the projectors!', 5);
+    });
+  }
+
+  // En prosjektør er skutt ned, og left er igjen.
+  struck(left) {
+    this.wait = NUDGE;
+    this.terminal.count(left);
+    if (left) return;
+    this.win();
+    this.terminal.ask();
+    this.wait = LONG;
   }
 
   // Illusjonen er brutt. Musikken går videre helt til dere er framme.
@@ -237,6 +242,8 @@ export class Fight {
     if (this.quest.game.onBlock === this.block) this.quest.game.onBlock = null;
     this.max?.dispose();
     this.offering?.dispose();
+    this.terminal?.dispose();
+    this.projectors?.dispose();
     this.friends.dispose();
   }
 

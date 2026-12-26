@@ -1,15 +1,12 @@
-// Slutten på arenaen. Hele stedet er et bilde romvesenene har laget. Konsollen på tribunen holder det oppe,
-// og når den er ødelagt, løser murene seg opp i ruter og blir til tåke. Bak dem er hangaren du egentlig er i.
+// Slutten på arenaen. Hele stedet er et bilde romvesenene har laget, og tre prosjektører holder det oppe, se prosjektorer.js.
+// Den ene lager himmelen, den andre murene og publikum, og den tredje sanden. Ryker en av dem, løser den delen seg opp i ruter. Bak er hangaren du egentlig er i.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { LAMP, WARN, piece } from './teknikk.js';
 import { roll } from './smaatt.js';
 
-const FALL = 5.5;       // sekunder til alt har falt
+const FALLS = [3, 5.5, 5]; // sekunder til himmelen, murene og sanden er borte
 const LOW = 0.75;       // så høye ruiner står igjen. De viser hvor man fortsatt ikke kan gå
-const NEARBY = 24;      // så langt unna skinner kula før du skal skyte den, i meter
-const CALM = new THREE.Color(LAMP); // lampene på konsollen, og fargen de får når den er skutt i stykker
-const HURT = new THREE.Color(WARN);
+export const [SKY, WALLS, GROUND] = [0, 1, 2];
 
 // Et eget eksemplar uten uniforms, for de skal deles, og speilbildene i dem kan ikke kopieres.
 function twin(material) {
@@ -73,13 +70,27 @@ export function clearing(material, tiles, uBreak, from) {
   return m;
 }
 
+// Himmelen går i stykker ovenfra og ned.
+function tearing(m, uSky) {
+  m.uniforms = { ...m.uniforms, uSky };
+  m.fragmentShader = m.fragmentShader.replace('void main() {', `uniform float uSky;
+    void main() {
+      if (uSky > 0.0) {
+        vec3 to = normalize(vWay);
+        vec2 cell = floor(vec2(atan(to.z, to.x) * 8.0, to.y * 14.0));
+        float gone = uSky * 1.15 - 0.7 * (1.0 - clamp(to.y, 0.0, 1.0)) - 0.3 * fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        if (gone > 0.06) discard;
+        if (gone > 0.0) { gl_FragColor = vec4(0.12, 0.85, 0.7, 1.0); return; }
+      }`);
+}
+
 // Hangaren rundt: mørke plater, lysende striper og store vinduer der noen har sett på hele tiden.
-function hangar(uBreak) {
+function hangar(uShow) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...look.shared, uBreak }, side: THREE.BackSide, depthWrite: false,
+    uniforms: { ...look.shared, uShow }, side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform float uBreak;
+      uniform sampler2D uNoise; uniform float uShow;
       varying vec3 vWay;
       ${look.FINISH}
       void main() {
@@ -110,13 +121,13 @@ function hangar(uBreak) {
         // Taket er mørkt, med en ring av lys høyt oppe.
         c *= smoothstep(3.4, 1.0, up);
         c += vec3(0.1, 0.8, 0.65) * smoothstep(0.05, 0.0, abs(w.y - 0.93)) * 0.5;
-        gl_FragColor = vec4(finish(c * smoothstep(0.0, 0.25, uBreak)), 1.0);
+        gl_FragColor = vec4(finish(c * smoothstep(0.0, 0.25, uShow)), 1.0);
         #include <colorspace_fragment>
       }`,
   });
 }
 
-// Tåken som siver ut av murene mens de løser seg opp. uClock er sekunder siden konsollen gikk i stykker.
+// Tåken som siver ut av murene mens de løser seg opp. uClock er sekunder siden prosjektøren til sanden røk.
 function dust(uClock) {
   return new THREE.ShaderMaterial({
     uniforms: { ...look.shared, uClock }, transparent: true, depthWrite: false,
@@ -142,58 +153,21 @@ function dust(uClock) {
   });
 }
 
-// Konsollen: en tung maskin med pult foran, og en kule av strøm som holdes på plass av to armer.
-function machine() {
-  const root = new THREE.Group();
-  const body = piece('maskin', 'maskin', { light: [0.4, 0.42, 0.42], fade: 0.35, colour: CALM, glow: 1.6 });
-  root.add(body);
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.4, 32, 20), new THREE.ShaderMaterial({
-    uniforms: { ...look.shared, uHurt: { value: 0 }, uFlash: { value: 0 }, uAwake: { value: 0 } },
-    vertexShader: 'varying vec3 vP, vN, vV; void main() { vP = position; vec4 v = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-v.xyz); gl_Position = projectionMatrix * v; }',
-    fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform float uTime, uHurt, uFlash, uAwake; varying vec3 vP, vN, vV;
-      void main() {
-        vec2 uvN = vec2(atan(vP.z, vP.x) * 0.32, vP.y * 0.8);
-        float a = texture2D(uNoise, uvN + vec2(uTime * 0.09, 0.0)).r - texture2D(uNoise, uvN * 1.7 - vec2(0.0, uTime * 0.13)).g;
-        float bolt = smoothstep(0.05, 0.0, abs(a));
-        vec3 base = mix(vec3(0.16, 1.0, 0.68), vec3(1.0, 0.2, 0.06), uHurt);
-        float face = max(dot(normalize(vN), normalize(vV)), 0.0);
-        float core = pow(face, 9.0);                 // hvitglødende innerst, nesten svart glass utenfor
-        float mesh = smoothstep(0.93, 1.0, abs(sin(vP.y * 34.0))) * 0.25;
-        vec3 c = base * (0.03 + 0.5 * pow(1.0 - face, 3.0) + 1.3 * bolt + mesh * (1.0 - face)) * (0.4 + 0.6 * uAwake)
-          + mix(base, vec3(1.0), 0.35) * core * (0.5 + 1.1 * uAwake) + mix(base, vec3(0.7), 0.4) * bolt * face * uAwake + uFlash * vec3(0.7);
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  }));
-  orb.position.y = 2.15;
-  root.add(orb);
-  return { root, orb, body };
-}
-
 export class Illusion {
-  // console er stedet på tribunen, walls er punkter langs murene, der tåken kommer.
-  constructor(spot, middle, walls, fallers) {
+  // spot er stedet på tribunen der skjermen henger, walls er punkter langs murene, der tåken kommer, og fallers er det som blir borte sammen med dem.
+  constructor(spot, middle, walls, sky, fallers) {
     this.group = new THREE.Group();
+    this.uSky = { value: 0 };
     this.uBreak = { value: 0 };
+    this.uSand = { value: 0 };
+    this.uShow = { value: 0 };
     this.uClock = { value: 0 };
-    this.fallers = fallers;     // alt som blir borte sammen med illusjonen
-    this.time = -1;             // under null står alt som det skal
-    const { root, orb, body } = machine();
-    Object.assign(this, { machine: root, orb, body });
-    root.position.copy(spot);
-    root.rotation.y = Math.atan2(middle - spot.x, middle - spot.z);
-    this.group.add(root);
-    this.target = { position: new THREE.Vector3(spot.x, spot.y + 2.15, spot.z), radius: 0.95 };
-    this.halo = look.billboards([{ place: [spot.x, spot.y + 2.15, spot.z, 0], size: [7, 7], tint: [0.25, 2.9, 1.3, 0] }], look.halo());
-    // Skinn blir vanligvis borte på 24 meter. Dette må synes fra hele arenaen når det er kula du skal skyte.
-    const shine = this.halo.material;
-    shine.uniforms = { ...shine.uniforms, uFar: this.uFar = { value: NEARBY } };
-    shine.vertexShader = shine.vertexShader.replace('vDist < 24.0', 'vDist < uFar').replace('void main', 'uniform float uFar;\nvoid main');
-    this.group.add(this.halo);
-    this.hall = new THREE.Mesh(new THREE.SphereGeometry(48, 40, 24), hangar(this.uBreak));
+    Object.assign(this, { spot, middle, sky, fallers, times: [-1, -1, -1] }); // under null står den delen som den skal
+    this.turn = Math.atan2(middle - spot.x, middle - spot.z);
+    tearing(sky.material, this.uSky);
+    this.hall = new THREE.Mesh(new THREE.SphereGeometry(48, 40, 24), hangar(this.uShow));
     this.hall.position.set(middle, 0, middle);
-    this.hall.renderOrder = 9; // rett før himmelen, som dekker den til illusjonen er borte
+    this.hall.renderOrder = 9; // rett før himmelen, som dekker den til den er borte
     this.cloud = look.billboards(Array.from({ length: 34 }, (_, i) => {
       const [x, z] = walls[Math.floor(((i + roll(i)) / 34) * walls.length)];
       return { place: [middle + (x - middle) * 0.97, 1.1, middle + (z - middle) * 0.97, roll(i + 0.5)], size: [7, 5] };
@@ -204,44 +178,37 @@ export class Illusion {
 
   // Alt er helt igjen.
   mend() {
-    this.time = -1;
-    this.hurt = 0;
-    this.awake = false;
-    this.uBreak.value = this.uClock.value = 0;
+    this.times.fill(-1);
+    for (const u of [this.uSky, this.uBreak, this.uSand, this.uShow, this.uClock]) u.value = 0;
     this.hall.visible = this.cloud.visible = false;
-    this.machine.visible = this.halo.visible = true;
-    this.machine.rotation.z = 0;
+    this.sky.visible = true;
     for (const m of this.fallers) m.visible = true;
-    this.swap?.(false);
+    this.swap?.(false, false);
   }
 
-  hit(part) {
-    this.hurt = part;
-    this.orb.material.uniforms.uFlash.value = 0.8;
+  // Den delen forsvinner: SKY, WALLS eller GROUND.
+  drop(part) {
+    const { times } = this;
+    if (times[part] >= 0) return;
+    times[part] = 0;
+    this.hall.visible = true;
+    if (part === GROUND) this.cloud.visible = true;
+    this.swap?.(times[WALLS] >= 0, times[GROUND] >= 0);
   }
 
-  shatter() {
-    if (this.time >= 0) return;
-    this.time = 0;
-    this.hall.visible = this.cloud.visible = true;
-    this.halo.visible = false;
-    this.swap?.(true);
-  }
+  get broken() { return this.times.every((t) => t >= 0); }
 
   update(delta) {
-    const { uFlash, uHurt, uAwake } = this.orb.material.uniforms;
-    uFlash.value = Math.max(0, uFlash.value - delta * 2.5);
-    uHurt.value += (this.hurt - uHurt.value) * Math.min(1, delta * 5);
-    uAwake.value += ((this.awake ? 1 : 0) - uAwake.value) * Math.min(1, delta * 2);
-    this.uFar.value = this.awake ? 70 : NEARBY;
-    this.body.material.uniforms.uColour.value.copy(CALM).lerp(HURT, uHurt.value);
-    this.orb.scale.setScalar(this.time < 0 ? 1 + 0.04 * Math.sin(look.shared.uTime.value * 3) : Math.max(0.001, 1 - this.time * 1.4));
-    if (this.time < 0) return;
-    this.time += delta;
-    this.uClock.value = this.time;
-    this.uBreak.value = Math.min(1, this.time / FALL);
-    this.machine.rotation.z = -0.5 * Math.min(1, this.time * 0.8) ** 2;
-    this.machine.visible = this.time < 3.2;
+    const { times } = this;
+    if (times.every((t) => t < 0)) return;
+    for (const [i, u] of [this.uSky, this.uBreak, this.uSand].entries()) {
+      if (times[i] < 0) continue;
+      times[i] += delta;
+      u.value = Math.min(1, times[i] / FALLS[i]);
+    }
+    this.uClock.value = Math.max(0, times[GROUND]);
+    this.uShow.value = Math.max(this.uSky.value, this.uBreak.value, this.uSand.value);
+    if (this.uSky.value >= 1) this.sky.visible = false;
     if (this.uBreak.value >= 1) for (const m of this.fallers) m.visible = false;
   }
 }
