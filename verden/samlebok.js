@@ -33,8 +33,8 @@ const V = (...a) => new THREE.Vector3(...a);
 // Fra et punkt på tegningen til et sted på boka.
 const spot = (x, y) => V((x / W - 0.5) * WIDE, (0.5 - y / H) * HIGH, 0.045);
 
-// Deler tingene på så få sider som mulig, og like mange på hver. Bossene har sine egne.
-const SPREADS = CHAPTERS.map(({ name, items }) => [[name, items.filter((i) => !i.boss)], ['BOSSES', items.filter((i) => i.boss)]].flatMap(([title, list]) => {
+// Deler tingene på så få sider som mulig, og like mange på hver. Hver part har sine egne.
+const SPREADS = CHAPTERS.map(({ name, items }) => [...new Set(items.map((i) => i.part ?? name))].map((title) => [title, items.filter((i) => (i.part ?? name) === title)]).flatMap(([title, list]) => {
   const n = Math.ceil(list.length / MANY);
   return Array.from({ length: n }, (_, i) => ({ title, items: list.slice(Math.round((i * list.length) / n), Math.round(((i + 1) * list.length) / n)) }));
 }));
@@ -89,7 +89,7 @@ export class Book {
   async load() {
     const picture = async (name) => { const image = new Image(); image.src = new URL(`./bilder/${name}.webp`, import.meta.url).href; await image.decode(); return image; };
     const font = async () => { document.fonts.add(await new FontFace(FONT, `url(${new URL('./skrift/caesar-dressing.woff2', import.meta.url).href})`, { unicodeRange: 'U+20-2E, U+3A-FF' }).load()); };
-    const [icons, leaves] = await Promise.all([picture('bokbilder'), picture('bok-blader'), font()].map((p) => p.catch((error) => { console.warn('Boka mangler noe', error); return null; })));
+    const [icons, leaves] = await Promise.all([picture('bokbilder-2'), picture('bok-blader'), font()].map((p) => p.catch((error) => { console.warn('Boka mangler noe', error); return null; })));
     if (this.gone) return;
     Object.assign(this, { icons, leaves, ready: Boolean(icons), drawn: '' });
     if (leaves) this.back = paper(leaves);
@@ -289,7 +289,7 @@ export class Book {
     pen.save();
     stone(pen, x + 4, y + 4, w - 8, h - 8, seed);
     pen.clip();
-    if (chapter.wide) {
+    if (item.wide ?? chapter.wide) {
       const size = Math.max(w, h);
       if (known) this.icon(item.id, x + (w - size) / 2, y + (h - size) / 2, size, true); else this.unknown(x + w / 2, y + h / 2 + h * 0.03, h * 0.6);
     } else {

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { paint } from './formfarge.js';
-import { GLOW, H, LEAVES, TAB, W, WHOLE, dice, tabAt } from './samlebok-tegn.js';
+import { GLOW, H, LEAVES, SIDE, TAB, TALL, W, WHOLE, dice, tabAt } from './samlebok-tegn.js';
 
 export const [WIDE, HIGH] = [1.28, 0.8];    // sidene, i meter
 export const UP = 0.76;                     // midten av boka over gulvet, omtrent der øynene er
@@ -13,8 +13,8 @@ const V = (...a) => new THREE.Vector3(...a);
 
 // Sidene bukter seg opp fra ryggen og ned mot kanten.
 export const bulge = (x) => 0.02 + 0.045 * Math.sin(Math.PI * Math.min(1, Math.abs(x) / (WIDE / 2)) ** 0.55);
-// Der fanen står, på boka. De fire første er til venstre.
-export const tabSpot = (i) => V((i < 4 ? -1 : 1) * (WIDE / 2 + LEAF * 0.42), 0.285 - (i % 4) * 0.19, 0.04);
+// Der fanen står, på boka. Den første halvdelen er til venstre.
+export const tabSpot = (i) => V((i < SIDE ? -1 : 1) * (WIDE / 2 + LEAF * 0.42), 0.314 - (i % SIDE) * 0.157, 0.04);
 
 // Setter en form til å vise en firkant av tegningen.
 function show(g, [x, y, w, h]) {
@@ -39,13 +39,13 @@ export function pages() {
   const at = page.attributes.position;
   for (let i = 0; i < at.count; i++) at.setZ(i, bulge(at.getX(i)));
   parts.push(show(page, [0, 0, W, H]));
-  for (let i = 0; i < 8; i++) {
-    const side = i < 4 ? -1 : 1;
-    const g = new THREE.PlaneGeometry(LEAF, LEAF, 6, 1);
+  for (let i = 0; i < SIDE * 2; i++) {
+    const side = i < SIDE ? -1 : 1;
+    const g = new THREE.PlaneGeometry(LEAF, (LEAF * TALL) / TAB, 6, 1);
     const p = g.attributes.position;
     for (let k = 0; k < p.count; k++) p.setZ(k, 0.02 * Math.cos((p.getX(k) / LEAF) * 3)); // bladet krummer seg litt
     const [x, y] = tabAt(i);
-    parts.push(show(g.rotateY(-side * 0.16).rotateZ(-side * (i % 4 - 1.5) * 0.05).translate(...tabSpot(i).add(V(0, 0, -0.012))), [x, y, TAB, TAB]));
+    parts.push(show(g.rotateY(-side * 0.16).rotateZ(-side * (i % SIDE - 2) * 0.04).translate(...tabSpot(i).add(V(0, 0, -0.012))), [x, y, TAB, TALL]));
   }
   const card = (name, w, h, x, y, z, turn, lean = 0, flip = 1) => parts.push(show(new THREE.PlaneGeometry(w, h).translate(0, -h / 2, 0).scale(flip, 1, 1).rotateX(lean).rotateZ(turn).translate(x, y, z), LEAVES[name][1]));
   // Lianer over toppen og ned langs sidene, og bregner bak.

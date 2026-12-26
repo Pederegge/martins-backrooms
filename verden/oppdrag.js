@@ -9,6 +9,7 @@ import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
+import { noted } from './funn.js';
 import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } from './lett.js';
 import { hello, lost } from './ett-liv.js';
 import { earn, isOpen, sealed } from './laaser.js';
@@ -226,7 +227,7 @@ export class Quest {
       const wet = bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) === 4 ? SEA : 0;
       this.addItem('nugget', new THREE.Vector3(x, (bane.topAt?.(x, z) ?? bane.groundAt(x, z)) - wet + up, z), `${bane.key}-${i}`);
     }
-    if (bane.key === 'ruinbyen' && !isOpen('duell')) this.addItem('gullnott', new THREE.Vector3(GOLDEN.x, bane.topAt(GOLDEN.x, GOLDEN.z) + 0.75, GOLDEN.z));
+    if (bane.key === 'ruinbyen' && !(isOpen('duell') && noted('skatt-gullnott'))) this.addItem('gullnott', new THREE.Vector3(GOLDEN.x, bane.topAt(GOLDEN.x, GOLDEN.z) + 0.75, GOLDEN.z));
     if (CHAINS[bane.key]) game.slings = new Slings(game, this.group, CHAINS[bane.key], indoors(bane.key === 'romskip' ? [0.5, 0.54, 0.58] : undefined));
     this.lightPod();
     // Huset med portalen er aldri et prankhus.
@@ -1010,7 +1011,7 @@ export class Quest {
     const { clues, game } = this;
     this.visited.add(house);
     // Spillkassetten ligger i det andre trygge huset du går inn i, og blir liggende der til du tar den.
-    if (clues.secrets.get(house) !== 'prank' && ++this.safe === 2 && !isOpen('retro')) this.addItem('kassett', this.middle(house, 0.7).add(new THREE.Vector3(0.7, 0, 0.5)));
+    if (clues.secrets.get(house) !== 'prank' && ++this.safe === 2 && !(isOpen('retro') && noted('skatt-kassett'))) this.addItem('kassett', this.middle(house, 0.7).add(new THREE.Vector3(0.7, 0, 0.5)));
     if (this.core) return;
     if (clues.secrets.get(house) === 'kjerne' && (this.help.on || this.help.hinted || !clues.dodge(this.visited))) {
       // Først nå ser du den. Utenfra er alle husene like mørke.
