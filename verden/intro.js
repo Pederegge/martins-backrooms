@@ -294,6 +294,7 @@ export class Intro extends Film {
     if (puddle?.done) this.waited = (this.waited ?? 0) + delta;
     if (!asks && lessons.answer === 'learn') puddle?.update(delta);
     if (asks || !met) this.time = Math.min(t, 1.9); // klokka venter til du har valgt og sett deg selv
+    if (!asks && met) this.space();
     if (asks || met) lessons.update(delta);
     this.play(delta);
     this.dark = 1 - smooth(t, 0, 1.8);
@@ -303,6 +304,12 @@ export class Intro extends Film {
     else if (t < LONGEST && !lessons.done) return;
     else { this.exit = 'top'; this.game.sound.once('blader'); }
     this.leaving = delta;
+  }
+
+  // Mellomrom hopper og klatrer her, akkurat som V. Det er det alle prøver først, og du har ikke noe sverd å svinge ennå.
+  space() {
+    const { keys } = this.game;
+    if (keys.has('Space')) { keys.add('KeyV'); this.spaced = true; } else if (this.spaced) { keys.delete('KeyV'); this.spaced = false; }
   }
 
   // Hva står du på nå?
@@ -480,6 +487,7 @@ export class Intro extends Film {
   dispose() {
     const { game } = this;
     this.over = true;
+    if (this.spaced) game.keys.delete('KeyV');
     if (this.bay) this.bay.over = true;
     this.operation?.stop();
     this.hum?.stop();
