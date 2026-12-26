@@ -99,6 +99,7 @@ export class Quest {
     this.key = false;     // nøkkelen er satt sammen
     this.core = false;    // strømkjernen til romjageren
     this.survivors = null; // vennene som klarte seg i arenaen. Før det er alle med
+    this.midway = null;   // så langt var du i arenaen da du gikk ut av spillet
     this.lives = LIVES;
     this.single = false;  // modusen Ett liv, se ett-liv.js
     this.run = 0;         // sekunder du har spilt i den
@@ -170,7 +171,10 @@ export class Quest {
       if (t.type === 'perle') this.addItem('perle', at(t, 0.7), pearls++);
       if (t.type === 'celle') this.addItem('celle', at(t, 0.55), cells++);
       if (t.type === 'sverddel') this.addItem('sverddel', at(t, 0.6));
-      if (t.type === 'sverd' && game.wave && !bane.chapter) this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)));
+      if (t.type === 'sverd' && game.wave && !bane.chapter) {
+        this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)), this.midway?.wave, this.midway ?? {});
+        this.midway = null;
+      }
       if (t.type === 'portal' && isMode(t.to) && !isMode(bane.key)) this.group.add((this.menu = new ModeBoard(this, t)).mesh);
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') {
@@ -231,7 +235,7 @@ export class Quest {
     if (!key || key === 'martins-kart' || isMode(key) || isSecret(key)) return;
     const { sword } = game;
     saveTrip({
-      map: key, lives, core, stage, friends: this.survivors, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
+      map: key, lives, core, stage, friends: this.survivors, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
       sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned) },
     }, this.single);
   }
@@ -294,7 +298,7 @@ export class Quest {
     const goal = this.chapter?.hello ?? {
       'martins-kart': wasHome() ? 'Find the 4 key pieces.' : 'They took your friends!\nFind the 4 key pieces.',
       romskip: 'Find 2 fuel cells.',
-      arena: 'Keep your friends alive!\nPull out the sword.',
+      arena: `${this.fight?.friends.ids.length === 0 ? '' : 'Keep your friends alive!\n'}${this.fight?.wave ? 'Get ready!' : 'Pull out the sword.'}`,
       havet: 'Find the 3 pearls.',
       bum: 'One house hides the core.\nRemember the colours!',
     }[this.bane.key] ?? '';
