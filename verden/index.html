@@ -55,7 +55,7 @@
   #measured button { margin-top: 16px; font-size: 18px; font-weight: 400; padding: 10px 16px; }
   #measured .bad { color: #ff9a80; }
   #measured pre { margin: 16px 0 0; white-space: pre-wrap; font: 14px/1.4 monospace; color: #c9bf94; }
-  #older, #credits { align-self: center; padding: 16px 8px; color: #c9bf94; }
+  #older, .link { align-self: center; padding: 16px 8px; color: #c9bf94; }
   #version { font-size: 18px; color: #c9bf94; }
   #out { position: fixed; top: 16px; left: 16px; font-size: 18px; }
 </style>
@@ -73,7 +73,8 @@
       <button id="again" hidden>New game</button>
       <button id="map" hidden>Play APEduction</button>
       <a id="older" href="../trygg/verden/?old" hidden>Older version</a>
-      <a id="credits" href="credits.html">Credits</a>
+      <a class="link" href="parents.html">For parents</a>
+      <a class="link" href="credits.html">Credits</a>
     </div>
     <h2 id="stopsname" hidden>Test day</h2>
     <div id="stops" hidden></div>
@@ -97,6 +98,7 @@
 </main>
 <button id="out" hidden>Back</button>
 <script src="feil.js"></script>
+<script src="vrstart.js"></script>
 <script type="module" src="oppstart.js"></script>
 </body>
 </html>

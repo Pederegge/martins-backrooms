@@ -11,6 +11,15 @@ import { voiceSwitch } from './tale-side.js';
 
 isNew(); // spørres før spillet lagrer noe annet
 
+// Rom fra Macen og måleren er bare for oss. Åpne siden med ?family én gang, så husker brillene det.
+const FAMILY = 'chimps.familie';
+const family = (() => {
+  try {
+    if (new URLSearchParams(location.search).has('family')) localStorage.setItem(FAMILY, '1');
+    return Boolean(localStorage.getItem(FAMILY) ?? localStorage.getItem('chimps.maaler.paa') ?? localStorage.getItem('martins-backrooms.sistekode'));
+  } catch { return false; }
+})();
+
 const LAST_ROOM = 'martins-backrooms.siste';
 const LAST_CODE = 'martins-backrooms.sistekode';
 const LAST_MAP = 'martins-backrooms.kartet'; // utgaven av Martins kart som sist ble vist her
@@ -23,11 +32,14 @@ const logo = $('name').firstElementChild; // står der navnet på rommet ellers 
 // oppstart.js leser dette, så siden kan si hva den stoppet på.
 const at = (step) => { document.body.dataset.at = step; };
 
+$('mac').hidden = $('meter').hidden = !family && !TESTING;
+
 at('graphics');
 const game = new HuntGame($('view'));
 at('headset');
 const vr = await HuntGame.canVR();
 at('map');
+const phone = !vr && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; // uten tastatur kommer man ikke forbi introen
 let bane = null;
 let map = null; // Martins kart, slik det er nå
 const modes = {}; // kartene til spillmodusene, som har hver sin knapp
@@ -75,6 +87,8 @@ function drawPlay() {
   $('play').textContent = going ? 'Continue' : vr ? 'Enter VR' : 'Play';
   $('again').hidden = !going;
   if (bane === map) $('about').textContent = going ? PLACES[saved.trip.map] : wasHome() ? 'You got home! Play again?' : 'The aliens took you. Get home.';
+  $('play').hidden = phone;
+  if (phone) $('about').textContent = 'Open this page in the browser on a Meta Quest, or on a computer. It does not work on phones.';
 }
 
 // Kartet du slapp på, må være hentet før man trykker.
@@ -241,7 +255,7 @@ async function enter(bane, resume = null, then = null) {
     $('problem').textContent = '';
   } catch (error) {
     leave();
-    $('problem').textContent = `That did not work: ${error.message}`;
+    $('problem').textContent = navigator.onLine === false || /fetch/i.test(error.message) ? 'No internet. Check the wifi and try again.' : `That did not work: ${error.message}`;
   }
   setBusy(false);
 }
@@ -351,6 +365,7 @@ try { if (TESTING || localStorage.getItem(METER)) startMeter().catch(() => {}); 
 holdAll();
 await findSaved();
 await first();
+if (await window.appStart?.ready && window.appStart.session) $('play').click(); // appen går rett inn
 await fetchModes();
 HuntGame.prepare('gladiator').catch(() => {}); // så det er klart når man trykker
 fetchStops();
