@@ -366,7 +366,7 @@ export class Offering {
   leaving(head) {
     if (this.closed || Math.hypot(head.x - DOOR.x, head.z - DOOR.z) > 1.7) return;
     this.closed = true;
-    this.speak('minne-dor3', '“Not this time.”');
+    this.speak('husk-dor3', '“Not this time.”');
     this.noise('port', { x: DOOR.x, y: 1.5, z: DOOR.z }, { level: 1.8, reach: 9 });
   }
 

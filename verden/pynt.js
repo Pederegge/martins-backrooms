@@ -125,3 +125,45 @@ export function keepsake(kind, lamp = 0.6) {
   root.add(mesh);
   return root;
 }
+
+// Skjerfet ligger ikke knyttet, men slengt utover gulvet i en bue, med striper og frynser i endene.
+function looseScarf() {
+  const [long, wide, rows, columns] = [0.62, 0.075, 34, 5];
+  const position = [];
+  const colour = [];
+  const index = [];
+  const tones = ['#9c3b28', '#c9a878', '#7d2c1f'].map((c) => new THREE.Color(c));
+  for (let j = 0; j <= rows; j++) {
+    const t = j / rows;
+    const s = (t - 0.5) * long * 1.7;
+    const [cx, cz, turn] = [s * 0.8, 0.13 * Math.sin(t * 5.2), Math.atan2(0.13 * 5.2 * Math.cos(t * 5.2), long * 1.36)];
+    const end = t < 0.06 || t > 0.94;
+    for (let i = 0; i <= columns; i++) {
+      const u = i / columns - 0.5;
+      const w = wide * (0.8 + 0.25 * Math.sin(t * 11)) * 2;
+      const y = 0.012 + 0.028 * Math.abs(Math.sin(t * 9 + u * 5)) + (end ? -0.008 : 0.012 * Math.cos(u * 9 + t * 4));
+      position.push(cx - Math.sin(turn) * u * w, Math.max(0.006, y), cz + Math.cos(turn) * u * w);
+      const tone = end ? tones[i % 2 ? 1 : 0] : tones[Math.floor(t * 17) % 5 === 2 ? 1 : i === 0 || i === columns ? 2 : 0];
+      colour.push(tone.r, tone.g, tone.b);
+      if (i < columns && j < rows && !(end && i % 2)) {
+        const k = j * (columns + 1) + i;
+        index.push(k, k + 1, k + columns + 1, k + 1, k + columns + 2, k + columns + 1);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+// Tingen slik den ligger på bakken.
+export function lying(kind, big = 1) {
+  const root = keepsake(kind, 0.38);
+  const [mesh] = root.children;
+  if (kind === 'scarf') { mesh.geometry = looseScarf(); mesh.position.y = 0; mesh.rotation.set(0, 0, 0); }
+  root.scale.setScalar(big);
+  return root;
+}
