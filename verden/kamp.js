@@ -1,7 +1,7 @@
 // Kampen i arenaen: trekk sverdet opp av vannet, slå bølge etter bølge, og ta delen som ligger igjen etter hver av dem.
 // Mellom bølge 2 og 3 kommer en boss med en blaster. Til slutt skyter du i stykker konsollen som holder illusjonen oppe.
-// Bak den er en hangar, og jageren senkes ned til dere. Vennene dine er med hele veien, og monstrene går etter dem også, se venner.js.
-import { Vector3 } from 'three';
+// Bak den er romskipet, og porten dit åpner seg. Vennene dine er med hele veien, og monstrene går etter dem også, se venner.js.
+import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
 
@@ -20,8 +20,6 @@ const MANY = WAVES.filter((w) => !w.boss).length;
 const REST = 7;      // sekunder mellom delen er tatt og neste bølge
 const SHOTS = 4;     // så mange treff tåler konsollen
 const NUDGE = 14;    // sekunder før du får et hint til
-const BAYS = [[33, 23], [33, 41]]; // der jageren kan lande, i meter. Den velger den som er lengst fra deg
-const [AFTER, HIGH, SINK] = [2.4, 15, 5]; // sekunder fra maskinen er knust til den kommer, hvor høyt oppe den begynner, og hvor lenge den bruker
 
 export class Fight {
   constructor(quest, spot) {
@@ -49,7 +47,7 @@ export class Fight {
     const boss = WAVES[this.wave - 1]?.boss;
     return {
       sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], slag: [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, this.friends.ids.length ? `${this.friends.ids.length} friend${this.friends.ids.length > 1 ? 's' : ''}` : 'Alone'],
-      del: boss ? ['Take', 'the blaster'] : ['Take', 'the part'], konsoll: ['Shoot', 'the machine'], ferdig: this.landed ? ['Get in', 'the fighter'] : ['Get', 'out!'],
+      del: boss ? ['Take', 'the blaster'] : ['Take', 'the part'], konsoll: ['Shoot', 'the machine'], ferdig: ['Get', 'out!'],
     }[this.state];
   }
 
@@ -63,7 +61,6 @@ export class Fight {
       const { kinds, most, boss, pace } = WAVES[this.wave];
       this.wave++;
       this.state = 'slag';
-      if (this.wave === WAVES.length - 1) this.fetch();
       this.wait = 2;
       this.cheer(5);
       game.sound.once('horn');
@@ -83,19 +80,10 @@ export class Fight {
       } else this.showMachine();
     }
     if (state === 'del' && this.part.taken) this.rest(REST);
-    if (state === 'ferdig') this.land(delta);
     if (state === 'konsoll' && this.wait <= 0) {
       this.wait = NUDGE;
       game.say('Shoot the green orb!\nHold to charge.', 5);
     }
-  }
-
-  // Jageren hentes mens dere slåss, så den er klar når den trengs.
-  fetch() {
-    const { quest } = this;
-    if (quest.pod) return;
-    quest.makePod(new Vector3(BAYS[0][0], HIGH, BAYS[0][1]));
-    quest.pod.visible = false;
   }
 
   // Alle er slått. Nå gjelder det maskinen oppe på tribunen.
@@ -127,39 +115,19 @@ export class Fight {
     game.targets.push(target);
   }
 
+  // Illusjonen er borte, og bak den er romskipet. Vennene løper foran deg ut porten.
   win() {
-    const { game } = this.quest;
-    this.fetch();
-    this.state = 'ferdig';
-    this.over = 0;
-    game.world.setAlarm(true);
-    game.sound.shine('stor', 16);
-  }
-
-  // Jageren har stått over dere hele tiden. Nå senkes den ned, og vennene klatrer opp på den.
-  land(delta) {
     const { quest } = this;
-    const { game, pod } = quest;
-    if (this.landed) return;
-    const before = this.over;
-    this.over += delta;
-    if (before < AFTER && this.over >= AFTER) {
-      const [x, z] = [...BAYS].sort((a, b) => Math.hypot(b[0] - game.head.x, b[1] - game.head.z) - Math.hypot(a[0] - game.head.x, a[1] - game.head.z))[0];
-      pod.position.set(x, HIGH, z);
-      pod.visible = true;
-      game.sound.from('pod', [x, 6, z], { level: 1.8, reach: 14 });
-      game.say('Our way home!', 4);
-    }
-    if (this.over < AFTER) return;
-    const t = Math.min(1, (this.over - AFTER) / SINK);
-    pod.position.y = (quest.bane.groundAt?.(pod.position.x, pod.position.z) ?? 0) + HIGH * (1 - t) ** 2;
-    if (t < 1) return;
-    this.landed = true;
-    game.sound.from('metall', pod.position.toArray(), { level: 1.6, reach: 10 });
+    const { game } = quest;
+    this.state = 'ferdig';
+    quest.survivors = [...this.friends.ids];
+    game.unlock();
+    game.world.setAlarm(true);
     game.sound.once('nokkel');
-    game.shudder?.(0.5, 200);
-    quest.lightPod();
-    this.friends.aboard(pod);
+    game.sound.shine('stor', 16);
+    game.say('Get out!', 6);
+    const gate = quest.bane.things.find((t) => t.type === 'portal');
+    if (gate) this.friends.leave({ x: (gate.x + 0.5) * CELL, z: (gate.y + 0.5) * CELL });
   }
 
   // Du mistet et liv. Bølgen du var i, begynner på nytt, men de du har klart, er klart.

@@ -38,12 +38,12 @@ Rommene bak vinduene i `hus.js` og bildet `bilder/hus-rom.webp` bygger på [thre
 
 ## Oppdraget
 
-Rekkefølgen er jungelen, Martins kart, bum-kartet, romskipet, havet, ruinbyen, stormen, øya, kopiene, arenaen og romjageren, og så jungelen igjen.
+Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, øya, kopiene, arenaen, romskipet og romjageren, og så jungelen igjen.
 
 - `rist.js`: ristingen i portalene og i superfarten. Omgivelsene rister, kontrollerne dirrer og det rumler, men hodet ditt holdes i ro.
 - `lett.js`: hvor lett spillet er. Tid, liv, luft, antall monstre, vakter og håndtak, og hvor rolig monsteret på den første banen er.
 - `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og åtte minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
-- `flukt.js`: turen hjem. Nøkkelen, to spaker og fire knapper starter jageren mens et av de enorme romvesenene holder seg fast i nesa og slår på ruta, så kommer hangaren, galaksen, hyperfart, jorda, jungelen (`hjemkomst.js`) og rulleteksten. Teksten og tidene står øverst i fila. `cockpit.js` er selve cockpiten, og `jager.js` er jageren rundt den, både på romskipet og i lufta.
+- `flukt.js`: turen hjem. Nøkkelen, to spaker og fire knapper starter jageren mens et av de enorme romvesenene holder seg fast i nesa og slår på ruta, så kommer hangaren, galaksen, hyperfart, jorda, jungelen (`hjemkomst.js`). Rulleteksten går mellom kometene. Hjemme er man så lenge man vil, og på toppen av stubben tar en ny UFO deg til lobbyen. Teksten og tidene står øverst i fila. `cockpit.js` er selve cockpiten, og `jager.js` er jageren rundt den, både på romskipet og i lufta.
 - `gulerom.js` og `moebler.js`: de gule gangene med tykke vegger, rester av himling og møbler. Alt er bygget og lyssatt med `verktoy/gulerom.py` (Blender, rundt ti minutter, `--rask` gir et grovt utkast på ett). Endrer du gulv, vegger eller lamper i Martins kart, må skriptet kjøres på nytt. Til det er gjort, vises de gamle gangene. Møblene stopper deg, hendene og monstrene, og monstrene ser ikke gjennom dem.
 - `gjenskinn.js`: et lite bilde av alt rundt deg, som metall speiler. Bruk `AROUND` fra `flater.js` i nye materialer, eller `prop()` med `shine` på 0,6 eller mer. Det stopper når brillene ikke rekker mer.
 - Tøy: `WIND` i `flater.js` er vinden, den samme overalt. `prop()` med `cloth` gir tøy som er festet øverst.
