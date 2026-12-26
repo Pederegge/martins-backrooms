@@ -13,9 +13,18 @@ const HURT = new THREE.Color(WARN);
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
+// Et eget eksemplar uten uniforms, for de skal deles, og speilbildene i dem kan ikke kopieres.
+function twin(material) {
+  const { uniforms } = material;
+  material.uniforms = {};
+  const m = material.clone();
+  material.uniforms = uniforms;
+  return m;
+}
+
 // Som en vanlig vegg, men den går i oppløsning rute for rute, ovenfra og ned.
 export function crumbling(material, uBreak) {
-  const m = material.clone();
+  const m = twin(material);
   m.uniforms = { ...material.uniforms, uBreak };
   m.side = THREE.DoubleSide;
   m.fragmentShader = m.fragmentShader
@@ -37,7 +46,7 @@ export function crumbling(material, uBreak) {
 
 // Sanden på gulvet. Den blir til det blanke, hvite gulvet romvesenene har, flis for flis fra konsollen og utover.
 export function clearing(material, tiles, uBreak, from) {
-  const m = material.clone();
+  const m = twin(material);
   m.uniforms = { ...material.uniforms, uBreak, uTiles: { value: tiles }, uFrom: { value: new THREE.Vector2(from.x, from.z) } };
   m.fragmentShader = m.fragmentShader
     .replace('void main() {', `uniform float uBreak; uniform sampler2D uTiles; uniform vec2 uFrom;
