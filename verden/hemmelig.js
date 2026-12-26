@@ -178,6 +178,7 @@ export class Secret {
     this.far = game.camera.far;
     game.camera.far = FAR;
     game.camera.updateProjectionMatrix();
+    bane.game = game;
     bane.eyes = () => this.lift ?? game.head.y;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
@@ -191,7 +192,13 @@ export class Secret {
     this.safe = { x: (start.x + 0.5) * CELL, z: (start.y + 0.5) * CELL, h: bane.topAt((start.x + 0.5) * CELL, (start.y + 0.5) * CELL) };
   }
 
-  get mood() { return { tension: 0.12, hunted: false }; }
+  // Musikken stiger med hvor langt du har kommet, og med høyden under deg.
+  get mood() {
+    const { game, bane } = this;
+    const { x, z, y } = game.head;
+    const drop = Math.max(0, y - 1.6 - bane.topAt(x, z));
+    return { tension: Math.min(0.58, 0.16 + 0.3 * (foundIn(this.key) / NUGGETS[this.key]) + 0.03 * Math.min(8, drop) + (this.key === 'lava' ? 0.12 : 0)), hunted: false };
+  }
 
   get lines() { return ['Nuggets', `${foundIn(this.key)} of ${NUGGETS[this.key]}`]; }
 
@@ -254,6 +261,7 @@ export function takeNugget(quest, id) {
   const place = id.slice(0, id.lastIndexOf('-'));
   if (!keepNugget(id)) return '';
   const many = foundAll();
+  if (quest.bane?.game) quest.bane.wake = 2.4; // apekongen merker det
   game.sound?.once(foundIn(place) === NUGGETS[place] ? 'jubel' : 'nokkel');
   game.shudder?.(0.8, 160);
   const extra = many % EVERY ? '' : '\nExtra life!';
