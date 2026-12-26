@@ -336,10 +336,10 @@ export class City {
     this.boat.root.visible = head.z < 58 && beach; // bak muren til porten går opp
     if (this.can === 'ligger') this.canMesh.visible = beach;
     this.world.gate.group.visible = head.z < 95;
-    for (const g of this.guards) g.figure.root.visible = near(g.x, g.z, 50);
+    for (const g of this.guards) g.figure.root.visible = near(g.x, g.z, 30);
     this.power.main.group.visible = near(STATION.x, STATION.z);
     for (const p of this.power.parts) {
-      const close = near(p.at.x, p.at.z);
+      const close = near(p.at.x, p.at.z, 30);
       for (const m of p.home.children) if (m !== p.beam) m.visible = close;
       if (p.state === 'ligger') p.mesh.visible = p.glow.visible = close;
     }
