@@ -190,6 +190,31 @@ export function nut() {
   return shell.clone();
 }
 
+// Gullkokosnøtten legges i en Pile og er omtrent 0,4 meter høy. Den har krone på, så den kjennes igjen på formen også for den som ikke ser fargene så godt.
+export function goldNut(pile, matrix = new THREE.Matrix4(), tint = [2.6, 1.45, 0.16]) {
+  const put = (geometry, local, colour, scale) => pile.add(geometry, matrix.clone().multiply(local), colour, scale);
+  const move = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+  const ball = new THREE.SphereGeometry(0.135, 36, 14);
+  const at = ball.attributes.position;
+  for (let i = 0; i < at.count; i++) { // furer på langs, som på et skall
+    const k = 1 - 0.05 * Math.abs(Math.cos(4.5 * Math.atan2(at.getX(i), at.getZ(i)))) ** 6;
+    at.setXYZ(i, at.getX(i) * k, at.getY(i) * 1.12, at.getZ(i) * k);
+  }
+  ball.computeVertexNormals();
+  put(ball, move(0, 0, 0), tint, 0.3);
+  for (const [x, y] of [[-0.045, 0.035], [0.045, 0.035], [0, -0.04]]) put(new THREE.SphereGeometry(0.023, 8, 6), move(x, y, 0.12), [0.16, 0.08, 0.03]);
+  // Kronen: et bånd, fem tagger med kule på, og røde steiner.
+  const pale = tint.map((c) => c * 1.25);
+  put(new THREE.CylinderGeometry(0.098, 0.09, 0.05, 20, 1, false), move(0, 0.135, 0), pale, 0.3);
+  for (let i = 0; i < 5; i++) {
+    const a = (i * 2 * Math.PI) / 5;
+    const [x, z] = [Math.sin(a), Math.cos(a)];
+    put(new THREE.ConeGeometry(0.042, 0.1, 4), move(0.088 * x, 0.205, 0.088 * z), pale, 0.3);
+    put(new THREE.SphereGeometry(0.018, 8, 6), move(0.09 * x, 0.26, 0.09 * z), [3, 2.6, 1.6]);
+    put(new THREE.SphereGeometry(0.017, 8, 6), move(0.095 * x, 0.136, 0.095 * z), [2.4, 0.12, 0.1]);
+  }
+}
+
 // Blinkene lages av ringer med hver sin farge, så de får det samme lyset som resten av treverket.
 const RED = [2.4, 0.3, 0.16];
 const CREAM = [2.1, 1.85, 1.45];
@@ -206,20 +231,10 @@ function disc(rings, stand) {
 }
 const R = 0.74;
 
-function banana() {
+function goldTarget() {
   const pile = new Pile();
-  const curve = new THREE.CatmullRomCurve3([V(-0.42, 0.2, 0), V(-0.24, -0.06, 0), V(0, -0.16, 0), V(0.24, -0.06, 0), V(0.42, 0.2, 0)]);
-  const tube = new THREE.TubeGeometry(curve, 14, 0.12, 9);
-  const at = tube.attributes.position;
-  for (let i = 0; i < at.count; i++) {
-    const t = Math.floor(i / 10) / 14;
-    const c = curve.getPointAt(t);
-    const k = 0.28 + 0.8 * Math.sin(Math.PI * t) ** 0.55;
-    at.setXYZ(i, c.x + (at.getX(i) - c.x) * k, c.y + (at.getY(i) - c.y) * k, (at.getZ(i) - c.z) * k);
-  }
-  pile.add(tube, new THREE.Matrix4(), [3.4, 2.5, 0.3], 0.3);
-  for (const s of [-1, 1]) pile.rod([s * 0.4, 0.17, 0], [s * 0.45, 0.27, 0], 0.035, [0.4, 0.28, 0.14], 6);
-  pile.rod([0, -0.08, 0], [0, ABOVE, 0], 0.014, [1.4, 1.15, 0.8], 4);
+  goldNut(pile, new THREE.Matrix4().makeScale(2.7, 2.7, 2.7), [3.6, 2.3, 0.2]);
+  pile.rod([0, 0.4, 0], [0, ABOVE, 0], 0.014, [1.4, 1.15, 0.8], 4);
   return pile.geometry();
 }
 
@@ -239,7 +254,7 @@ function barrel(stand) {
 const KINDS = {
   red: { points: C.points.red, radius: R, shape: (stand) => disc([RED, CREAM, RED, GOLD], stand) },
   blue: { points: C.points.blue, radius: R, shape: (stand) => disc([BLUE, CREAM, BLUE, GOLD], stand) },
-  gold: { points: C.points.gold, radius: 0.52, shape: banana },
+  gold: { points: C.points.gold, radius: 0.52, shape: goldTarget },
   barrel: { points: C.points.barrel, radius: 0.55, shape: barrel },
 };
 

@@ -1,5 +1,5 @@
 // Apene du spiller mot i Golden Ape. De er ikke noe bedre enn andre spillere: de ser bare det som er foran dem, bruker tid på å reagere, bommer,
-// går tomme for skudd og løper etter bananen når de burde latt være. De kjenner bare reglene og det de selv har sett, så en ekte spiller kan ta plassen til en av dem.
+// går tomme for skudd og løper etter gullet når de burde latt være. De kjenner bare reglene og det de selv har sett, så en ekte spiller kan ta plassen til en av dem.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL } from './bane.js';
@@ -288,7 +288,7 @@ export class Duellists extends Squad {
       b.feeling = 'scared';
       if (b.load > 0 || Math.random() > 0.02) return { ...this.flight(b, foe.at), close: 0.4, speed: b.who.speed * 1.15 };
     }
-    // Ligger gullbananen og venter, er det nesten alltid verdt å løpe.
+    // Ligger gullkokosnøtten og venter, er det nesten alltid verdt å løpe.
     const loose = this.range.goldAt && !this.match.gold.owner && b.who.nerve > 0.3 && !(foe && gap(b, foe.at) < 4);
     if (foe) {
       const far = gap(b, foe.at);
@@ -353,7 +353,7 @@ export class Duellists extends Squad {
     return b.wary;
   }
 
-  // Ingen i sikte: gullbananen, noe den trenger, der den sist så noen, eller bare rundt i rommene.
+  // Ingen i sikte: gullkokosnøtten, noe den trenger, der den sist så noen, eller bare rundt i rommene.
   roam(b, p, head) {
     const gold = this.range.goldAt;
     if (gold && !this.match.gold?.owner && (b.who.nerve > 0.3 || gap(b, gold) < 8)) return { x: gold.x, z: gold.z, close: 0.2, speed: b.who.speed * 1.1 };
