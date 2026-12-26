@@ -5,7 +5,8 @@ import { Film } from './film.js';
 import { LENGTH, Operation } from './inngrep.js';
 import { Jungle, START, jungleMap, restJungle } from './jungel.js';
 import { load } from './lyd.js';
-import { GLOWING, Space, canvasTexture, earth, restSpace, shader, solid } from './kosmos.js';
+import { GLOWING, Space, earth, restSpace, shader, solid } from './kosmos.js';
+import { LOGO, logoTexture } from './logo.js';
 import { Lessons } from './ovelser.js';
 import { Puddle } from './pytt.js';
 import { HIGH, Ufo } from './ufo.js';
@@ -219,13 +220,8 @@ export class Intro extends Film {
   }
 
   title() {
-    const { pen, map } = canvasTexture(1024, 256);
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    pen.fillStyle = '#d8c25e';
-    pen.font = '800 104px ui-rounded, system-ui, sans-serif';
-    pen.fillText('Chimps', 512, 128, 980);
-    this.words = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+    const map = logoTexture();
+    this.words = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.8 / LOGO), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
     this.words.position.set(0, 0.05, -2.6);
     this.words.renderOrder = 995;
     this.words.visible = false;
