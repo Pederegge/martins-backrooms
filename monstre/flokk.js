@@ -82,6 +82,7 @@ export class Crowd {
   // Avbryter et angrep.
   stop(m) {
     if (m.attack && m.fury && m.kind.second) m.trick = m.trick ? null : m.kind.second; // en rasende boss veksler mellom to slag
+    if (m.attack && m.kind.tricks) m.trick = m.kind.tricks[Math.floor(Math.random() * m.kind.tricks.length)];
     m.attack = null;
     m.windup = m.tell = 0;
     m.hunter.held = false;

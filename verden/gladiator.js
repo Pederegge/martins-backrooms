@@ -30,12 +30,13 @@ const SAVED = 'martins-backrooms.gladiator';
 
 // Hva hvert slag teller i en bølge, og hvilken bølge det kan komme fra.
 const FOES = {
+  mutant: { cost: 2, from: 2 },
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
   spytter: { cost: 1.5, from: 3 }, kriger: { cost: 2, from: 4 }, hornet: { cost: 2.5, from: 4 }, skjold: { cost: 2.5, from: 6 }, kjempe: { cost: 3.5, from: 7 },
 };
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
-const LATER = ['sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
+const LATER = ['mutant', 'sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
 const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'sverddel'];
 const BOW = [6, 0.1]; // fra denne bølgen kan buen være premien, og så ofte. Høyst én gang i hver kamp

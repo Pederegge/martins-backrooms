@@ -190,7 +190,7 @@ export class Weight {
     const tremble = this.mouth > 0.3 ? 0.05 * Math.sin(m.time * 43) * this.mouth : 0;
     const jaw = this.jaw.step(delta, clamp(this.mouth * 0.34 + wide + (m.hurt > 0.2 ? 0.2 : 0) + (worn && !attack ? 0.08 * Math.sin(this.air) : 0), -0.3, 0.42)) + tremble;
     if (Kjeve) { bend(Kjeve); Kjeve.quaternion.multiply(q.setFromAxisAngle(X, jaw)); }
-    if (free && !hunter.swimming) this.stand(delta, eye);
+    if (free && !hunter.swimming && !m.kind.upright) this.stand(delta, eye);
     else for (const f of Object.values(this.feet)) { f.at = null; f.hold = 0; }
   }
 

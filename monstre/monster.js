@@ -6,7 +6,7 @@ import { Shield } from './skjold.js';
 import { Voice } from './stemme.js';
 import { Spring } from './fjaer.js';
 import { Weight } from './tyngde.js';
-import { Limp, crawler } from '../verden/slapp.js';
+import { Limp, crawler, walker } from '../verden/slapp.js';
 import { Elbowroom } from './plass.js';
 import { GroundShadow } from './bakkeskygge.js';
 import { poiseOf, spotOf, weaponOf } from './duell.js';
@@ -36,6 +36,8 @@ export const KINDS = {
   hornet: { health: 2, armour: 1, size: 1.2, head: 0.95, skull: [1.2, 0.92, 1.08], pitch: 0.6, choices: { walk: 1.1, chase: 1.65, reach: 1.1 } },
   // Holder avstand og spytter. Slå spyttet tilbake, eller gå bort til det.
   spytter: { health: 2, size: 1.0, skull: [0.88, 1.06, 1.05], jaw: [1.4, 1.15, 1.25], pitch: 1.15, shoots: true, spits: true, choices: { walk: 1.2, chase: 1.6, sight: 20, reach: 1.0 } },
+  // Den muterte apen. Den står og vinker som en venn til du er nær nok, eller til den er lei av å vente. Den går på to bein og har egne bevegelser.
+  mutant: { health: 3, size: 1, pitch: 0.65, upright: true, lures: true, tricks: ['mutant', 'tramp', 'spis'], choices: { walk: 1.2, chase: 1.7, sight: 18, reach: 1.0 } },
   kjempe: { health: 4, size: 1.75, head: 0.8, skull: [1.1, 0.8, 1], jaw: [1.2, 1.08, 1.2], pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
 };
 const PLAIN = [1, 1, 1];
@@ -44,6 +46,8 @@ const BIG = 10;    // de som tåler så mye, er bosser, og de blir ikke tøffere
 const DEEP = 2.3;  // så langt ned i bakken det ligger om dagen, i meter
 const DIG = 3.2;   // sekunder det bruker på å grave seg opp
 export const TORCH = 0.45; // så mye lyser du på det når det er nær
+const LURES = 4.5;   // så lenge later den muterte apen som om den er en venn, i sekunder
+const SNAPS = 3;     // og så nær kan du komme før den slutter med det, i meter
 const HALF = 0.5;   // en boss blir rasende når den har så mye igjen
 const STALL = 0.06;  // sekunder det står bom stille når du treffer
 const FALLS = 0.42;  // og så lenge bruker det på å velte
@@ -91,7 +95,7 @@ export class Monster {
     const figure = new Figure(file, this.light, { own: true, wet: 1 });
     figure.uniforms.uRim.value = 1.6; // så det synes mot mørket
     figure.spot = this.root.position;
-    if (this.moves) {
+    if (this.moves && !KINDS[name]?.upright) {
       const [common, saw] = this.moves;
       figure.teach(name === 'sag' ? saw : common);
       if (name === 'kriger') figure.carry(common.scene.getObjectByName('Spyd'));
@@ -128,6 +132,7 @@ export class Monster {
     this.armour = this.kind.armour ?? 0;
     this.poise = poiseOf(this.kind); // hvor mye som skal til før det mister balansen
     this.opened = this.roar = 0;
+    this.friendly = this.kind.lures ? LURES : 0;
     this.fury = this.due = false;
     this.trick = null;
     this.arm(true);
@@ -203,7 +208,7 @@ export class Monster {
     const base = hunter.y - (bane.groundAt?.(hunter.x, hunter.z) ?? 0);
     const [x, z] = [this.root.position.x, this.root.position.z];
     this.limp = new Limp(figure, tipWay.clone().multiplyScalar(3.2 + 0.8 * Math.random()).setY(0.7), tipWay.clone().multiplyScalar(0.4), {
-      build: crawler(figure.bones), size: kind.size, floor: (px, pz) => (bane.groundAt?.(px, pz) ?? 0) + base,
+      build: kind.upright ? walker : crawler(figure.bones), size: kind.size, floor: (px, pz) => (bane.groundAt?.(px, pz) ?? 0) + base,
       inside: (px, pz) => bane.isInside(px, pz) && !bane.wallsBetween(x, z, px, pz), onLand: () => this.onFall?.(this),
     });
   }
@@ -406,6 +411,7 @@ export class Monster {
     if (!this.root.visible || !this.dig(delta, night, eye, look)) return false;
     const { hunter, figure } = this;
     this.time += delta;
+    if (this.friendly > 0 && this.lure(delta, player)) { this.show(); this.draw(eye, look); figure.play('Vink'); this.pose(delta, eye); return false; }
     const caught = hunter.update(delta, player);
     this.opened = hunter.stun > 0 && !this.away ? Math.max(0, this.opened - delta) : 0;
     this.roar = Math.max(0, this.roar - delta);
@@ -430,6 +436,21 @@ export class Monster {
     }
     this.pose(delta, eye);
     return caught;
+  }
+
+  // Den vinker til deg, helt til du er for nær, har slått den, eller den er lei av å vente. Så skriker den og løper. Svarer ja så lenge den later som.
+  lure(delta, player) {
+    const { hunter } = this;
+    const [dx, dz] = [player.x - hunter.x, player.z - hunter.z];
+    this.friendly -= delta;
+    if (this.friendly > 0 && Math.hypot(dx, dz) > SNAPS && !(hunter.stun > 0) && !this.attack && this.health >= this.kind.health) {
+      hunter.turn = Math.atan2(dx, dz);
+      hunter.speed = 0;
+      return true;
+    }
+    this.friendly = 0;
+    this.voice.once('hyl2', 1);
+    return false;
   }
 
   // Monstre bak deg eller langt borte i tåka blir ikke tegnet. Da slipper brillene det arbeidet.
