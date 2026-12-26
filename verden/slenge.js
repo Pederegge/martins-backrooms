@@ -18,7 +18,7 @@ const RAIL = 4.6;          // farten på en ring som går langs en skinne
 const TIP = 2.4;           // så nær må du være før du får vite hvordan man griper
 const HAND = [0.42, 0.34]; // på skjerm: så langt foran og over øynene er hånden
 
-const WIND = 'vind';       // sløyfa som brukes til lufta forbi ørene
+const WIND = 'susing';      // sløyfa som brukes til lufta forbi ørene
 
 const clamp = THREE.MathUtils.clamp;
 const smooth = THREE.MathUtils.smoothstep;
@@ -57,7 +57,7 @@ class Rush {
     this.quiet = 0;
     const ahead = [game.head.x + game.forward.x * 0.7, game.head.y + 0.1, game.head.z + game.forward.z * 0.7];
     this.held ??= sound.hold(WIND, ahead, { reach: 3 });
-    this.held.set({ level: 0.75 * this.level ** 1.4, rate: 0.85 + 0.5 * this.level, at: ahead });
+    this.held.set({ level: 0.9 * this.level ** 1.4, rate: 0.85 + 0.5 * this.level, at: ahead });
   }
 
   stop() { this.held?.stop(); this.held = null; }
