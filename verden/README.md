@@ -19,7 +19,8 @@ Viktige filer i `verden/`:
 - `oppstart.js` og `nyeste.js`: sørger for at samme lenke alltid gir siste utgave. GitHub lar ellers nettleseren bruke lagrede filer i ti minutter. Stopper lastingen, prøver `oppstart.js` én gang til uten `nyeste.js`, og sier så hva som stoppet.
 - `feil.js`: viser feil og tider nederst på siden når noe går galt, for i brillene ser man ikke konsollen.
 - `maaler.js`: måleren bak «Meter: off» nederst på forsiden. Den viser bilder i sekundet mens du spiller, og en oppsummering per bane på forsiden etterpå. Tallene ligger bare i nettleseren. Er den av, lastes ikke fila. «Code» er tiden til JavaScript, og «Graphics» er skjermkortet. Har ikke brillene en klokke for skjermkortet, sier skarpheten fra `skarphet.js` om det er plass igjen.
-- `logo.js`: logoen til APEduction i introen og rulleteksten. Bildet er `bilder/logo-2.webp`, og ikonet i fanen er `bilder/ikon-2.webp`. Lagringen i nettleseren heter fortsatt `chimps`, så ingen mister det de har.
+- `logo.js`: logoen til APEduction som ett bilde, i introen og rulleteksten. Bildet er `bilder/logo-2.webp`, og ikonet i fanen er `bilder/ikon-2.webp`. Lagringen i nettleseren heter fortsatt `chimps`, så ingen mister det de har.
+- `tittel.js` og `tittel.css`: den levende logoen, der UFO-en tar apen og P-en. Den første er i brillene (`Title`), den andre er på forsiden. Begge bruker lagene i `bilder/tittel.webp`, med mål fra `tittel-lag.js`. Endres logoen, lages alle tre på nytt sammen. Jungelen bak forsiden er `bilder/forside.webp`.
 - `credits.html`: hvem som har laget lyder og bilder, med lenker til lisensene. Hentes noe nytt utenfra, skal det stå både her og i denne fila.
 - `overfor.js`: sender rommet til brillene med en kode på fire tall, via PeerJS.
 
