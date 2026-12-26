@@ -11,12 +11,13 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
   const loops = async (most, f) => { for (let i = 0; i < most; i++) { if (await f(i)) return true; } return false; };
   const play = {
     intro: async () => {
-      // Velg jungelen, klatre opp på stubben der, og la UFO-en ta deg til lobbyen.
-      await s.run(20, { until: 'game.quest.finale' }); await s.run(4);
-      await shot('valg'); await ev(() => T.keys('Digit2')); await s.run(0.3); await ev(() => T.keys());
-      await loops(20, async () => { await s.run(2); return ev(() => T.game.bane.key === 'jungel' && !T.game.trip); }); await shot('jungelen');
-      await ev(async () => { const { STUMP } = await import('/verden/villstubbe.js'); T.each = () => { const g = T.game, st = g.quest.chapter?.stump; if (!st || st.on) { T.keys(); return; } const d = Math.hypot(STUMP.x - g.head.x, STUMP.z - g.head.z), low = g.head.y < st.top + .5; T.face(STUMP.x, STUMP.z, d < 1.5 && low ? g.head.y + .5 : null); T.keys(...(d > .3 || low ? ['KeyW'] : []), ...(d < 1.6 ? ['KeyV'] : [])); }; });
-      await s.run(60, { until: 'game.quest.chapter?.stump?.on' }); await s.run(9); await shot('straalen');
+      // Bli med vennene gjennom aperiket, opp i treet og ut på utsiktspunktet. Sett hånda på stubben, og la UFO-en ta deg til lobbyen.
+      await s.run(20, { until: 'game.quest.finale' }); await s.run(4); await shot('pytten');
+      await s.run(40, { until: 'game.quest.finale?.leaders?.met' }); await shot('klemmen');
+      await ev(() => { const way = [[31.4, 45], [31, 39.9], [31, 37.3], [31, 30.55]]; T.each = () => { const g = T.game, l = g.quest.finale?.lessons; if (!l || l.now > 3) { T.keys(); return; } const [x, z] = way[l.now], d = Math.hypot(x - g.head.x, z - g.head.z), up = l.now === 3; T.face(x, up ? 29.5 : z, up ? g.head.y + .6 : null); T.keys('KeyW', ...((l.now === 2 && g.head.z < 39.6) || (up && d < .6) ? ['KeyV'] : [])); }; });
+      await loops(60, async () => { await s.run(2); return ev(() => T.game.bane.key === 'krone' && !T.game.trip); }); await shot('toppen');
+      await ev(() => { T.each = () => { const g = T.game, c = g.quest.chapter?.first; if (!c || c.on || c.part === 'sammen') { T.keys(); return; } if (c.part === 'bru') { T.face(g.head.x < 33 ? 34 : 55, 35); T.keys('KeyW'); return; } if (Math.hypot(57.6 - g.head.x, 31.7 - g.head.z) > .3) { T.face(57.6, 31.7); T.keys('KeyW'); return; } const p = c.prints.spot; T.face(p.x, p.z, p.y); T.keys(); if (c.since > 6) c.press(); }; });
+      await s.run(90, { until: 'game.quest.chapter?.first?.on' }); await shot('hendene'); await s.run(9); await shot('straalen');
       await loops(20, async () => { await s.run(2); return ev(() => Boolean(T.game.quest.finale)); }); await s.run(3); await shot('utenfra');
       await s.run(200, { until: "game.bane.key === 'martins-kart' && !game.quest.finale && !game.trip" }); await ev(() => { T.each = null; T.keys(); });
     },
