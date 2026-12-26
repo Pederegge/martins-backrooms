@@ -345,7 +345,8 @@ export class Island {
       if (this.lost > HUNT + 1) this.escaped();
     }
     this.eye.update(delta, this.level, this.alarm);
-    if (!this.told && this.time > 14 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw coconuts\nat the guards!' : 'Click to throw coconuts\nat the guards', 5); }
+    if (!this.aim && this.time > 10.5 && !this.alarm) { this.aim = true; if (!this.got) game.say(`Find ${RUNES} rune stones.`, 5); }
+    if (!this.told && this.time > 18 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw coconuts\nat the guards!' : 'Click to throw coconuts\nat the guards', 5); }
   }
 
   // Oppdaget. Sirenen går, og alle kommer.

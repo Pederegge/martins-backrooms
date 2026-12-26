@@ -312,7 +312,7 @@ export class Ride {
     raft.rotation.set(0.06 * Math.sin(this.time * 1.3), 0.4, 0.07 * Math.sin(this.time * 1.7));
     this.raftRing.position.set(at.x, raft.position.y + 0.4, at.z);
     gun.lie(v.set(at.x, raft.position.y + 0.85, at.z), 0.9);
-    if (!at.near && at.z > this.z - 60) { at.near = true; game.say('Get the bazooka!', 3.5); }
+    if (!at.near && at.z > this.z - 60 && !(this.roar > 0)) { at.near = true; game.say('Get the bazooka!', 3.5); }
     const reached = Math.abs(at.x - this.x) < RAFT.reach && Math.abs(at.z - this.z + 1) < 3.4;
     const grabbed = Object.values(game.hands()).some((h) => h.position.distanceTo(gun.root.position) < 0.9);
     if (reached || grabbed) {
@@ -497,7 +497,13 @@ export class Ride {
 
   // --- Å starte motoren ---
 
-  spot(name) { return this.boat.parts[name].root.getWorldPosition(new THREE.Vector3()); }
+  // Der du tar i en del. På gasspaken er det kula øverst, og ikke foten.
+  knob(name) {
+    const { root } = this.boat.parts[name];
+    return new THREE.Vector3(0, name === 'gas' ? 0.28 : 0, 0).applyEuler(root.rotation).add(root.position);
+  }
+
+  spot(name) { return this.boat.body.localToWorld(this.knob(name)); }
 
   // Hånden tar tak i delen når den er nær nok, og holder til du trekker den godt unna. Svarer med hånden sett fra båten, eller null.
   grasp(step, home) {
@@ -505,11 +511,12 @@ export class Ride {
     const list = Object.entries(game.hands()).map(([side, h]) => ({ side, h, at: this.boat.body.worldToLocal(h.position.clone().addScaledVector(h.direction, 0.08)) }));
     let own = list.find((n) => n.side === this.grab);
     const root = this.boat.parts[step.part].root.position;
-    if (own && own.at.distanceTo(root) > SLIP) own = null;
+    const knob = this.knob(step.part);
+    if (own && own.at.distanceTo(knob) > SLIP) own = null;
     if (!own) {
       this.grab = null;
-      own = list.sort((a, b) => a.at.distanceTo(root) - b.at.distanceTo(root))[0];
-      if (!own || own.at.distanceTo(root) > (step.part === 'tank' ? TAKE * 1.3 : TAKE)) return null;
+      own = list.sort((a, b) => a.at.distanceTo(knob) - b.at.distanceTo(knob))[0];
+      if (!own || own.at.distanceTo(knob) > (step.part === 'tank' ? TAKE * 1.3 : TAKE)) return null;
       this.grab = own.side;
       this.from = own.at.clone().sub(root).add(home); // der hånden ville vært om delen sto i ro
       this.was = this.value;
@@ -571,7 +578,7 @@ export class Ride {
     if (step.kind !== 'pull') { model.parts.cord.root.position.lerp(model.parts.cord.home, 1 - Math.exp(-delta * 13)); model.cord(); }
     this.cough(delta);
     this.pointer.visible = true;
-    this.pointer.position.copy(part.root.position).y += (step.part === 'gas' ? 0.42 : 0.2) + 0.025 * Math.sin(this.time * 6);
+    this.pointer.position.copy(this.knob(step.part)).y += (step.part === 'gas' ? 0.15 : 0.2) + 0.025 * Math.sin(this.time * 6);
     if (!done) return;
     this.value = 0;
     this.told = 99;
@@ -700,7 +707,9 @@ export class Ride {
     else this.steer(delta);
     this.speed += ((this.wave ? 5 : SPEED) * (this.safe > SAFE - 0.5 ? 0.6 : 1) - this.speed) * Math.min(1, delta * 0.8);
     this.z -= this.speed * delta;
-    this.side = clamp(this.side + this.turn * STEER * smooth(this.speed, 1, 6) * delta, -SIDE, SIDE);
+    const push = (this.knock ?? 0) * (1 - Math.exp(-delta * 7));
+    this.knock = (this.knock ?? 0) - push;
+    this.side = clamp(this.side + push + this.turn * STEER * smooth(this.speed, 1, 6) * delta, -SIDE, SIDE);
     // Ved brygga går det rett ut først.
     this.x = this.home.x + this.side * smooth(-this.z, 4, 20);
     this.safe = Math.max(0, this.safe - delta);
@@ -715,7 +724,7 @@ export class Ride {
       if (Math.random() < delta * 0.7 && p.z > this.z - 50) this.spray.puff(p.x + (Math.random() - 0.5) * 3, 0.4, p.z + 1.5, 2.6, 1.3, 0, 2.2, 0);
       if (o.hit || Math.abs(p.x - this.x) > o.r + 0.75 || Math.abs(p.z - this.z) > o.r + 1.9) continue;
       o.hit = true;
-      this.side += Math.sign(this.x - p.x || 1) * 1.6;
+      this.knock = Math.sign(this.x - p.x || 1) * 1.6; // båten skyves unna, og ikke i ett rykk
       this.damage('skrogslag');
     }
     // Baugsprøyt.
@@ -1101,6 +1110,10 @@ export class Ride {
     game.head.setFromMatrixPosition(game.camera.matrixWorld);
     model.root.updateMatrixWorld(true);
     hull.value.copy(model.body.matrixWorld).invert();
+    // Hvor mye båten flytter deg nå. Det blir mørkt ytterst i synsfeltet når den svinger, løftes eller dyttes.
+    const lift = delta && this.high !== undefined ? Math.abs(this.y - this.high) / delta : 0;
+    this.high = this.y;
+    game.carried = this.stage === 'start' || this.stage === 'om bord' ? 0 : clamp(Math.max(Math.abs(this.turn) * 0.6, smooth(lift, 1, 6), Math.abs(this.knock ?? 0), on ? 0.8 : 0), 0, 1);
     v.set(LANTERN[0], LANTERN[1] + 0.2, LANTERN[2]).applyMatrix4(model.body.matrixWorld).toArray(this.lantern.at);
   }
 
@@ -1175,6 +1188,7 @@ export class Ride {
     this.group.removeFromParent();
     for (const c of [...this.town, ...this.cityThings]) c.visible = true;
     this.boat.root.position.copy(this.home);
+    game.carried = 0;
     this.under?.dispose();
     this.rumble?.stop();
     this.breaker.dispose();

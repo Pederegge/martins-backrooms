@@ -264,7 +264,10 @@ function furnish(props) {
   for (const [n, [x, z]] of [[29, 52.6], [41.4, 50], [24.4, 49], [46.6, 47.6], [16.6, 41], [47.2, 41.4], [13.4, 31.6], [19.6, 12.6], [44, 11.6]].entries()) put('smaastein', x, z, { turn: n * 2, size: 0.62 + 0.3 * roll(n), up: -0.2, tint: 0.85 });
   for (let i = 0; i < 12; i++) { const [x, z] = [23 + 21 * roll(i * 7.1), 47.5 + 6 * roll(i * 3.7)]; put('skjell', x, z, { turn: i * 1.9, size: 1 + 0.6 * roll(i), floor: null, up: 0.02 }); }
   for (const [name, x, z, turn] of DRIFT) put(name, x, z, { turn, up: name === 'rot' ? -0.22 : -0.1, floor: ground.at, tint: 0.95 });
-  put('livboye', 35.4, 53.2, { turn: 0.6, tilt: -1.35, up: 0.1, floor: ground.at, wide: 0.5 });
+  // Livbøyen ligger flatt i skråningen, med toppen oppover bakken.
+  const [bx, bz] = [35.4, 53.2];
+  const [sx, sz] = [ground.at(bx + 0.4, bz) - ground.at(bx - 0.4, bz), ground.at(bx, bz + 0.4) - ground.at(bx, bz - 0.4)].map((d) => d / 0.8);
+  put('livboye', bx, bz, { turn: Math.atan2(-sx, -sz), tilt: Math.atan(Math.hypot(sx, sz)) - Math.PI / 2, up: 0.075, floor: null }); // skyggen ville ligget ved kanten og ikke under midten, og da ser den ut til å sveve
   put('botte', 39.6, 52.6, { turn: 2, tilt: 1.5, up: 0.16, floor: ground.at });
   // Bålene. Ovnene er gamle fat det brenner i.
   for (const [n, [x, z, kind]] of FIRES.entries()) {
