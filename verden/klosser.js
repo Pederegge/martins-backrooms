@@ -83,7 +83,7 @@ export function map() {
     pieces: [...BLOCKS.map(box), box([46, 54, 8, 15, 11, 16]), ...beats, ...crumbles, ...bonks, door],
     things: [{ type: 'portal', x: 14, y: 31, turn: 0, colour: 'varm', to: 'martins-kart' }, { type: 'portal', x: 15, y: 3, turn: 2, colour: 'varm', to: 'martins-kart' }],
   });
-  Object.assign(bane, { beats, crumbles, bonks, door, air: 'ute', pressed: 0 });
+  Object.assign(bane, { beats, crumbles, bonks, door, air: 'lek', pressed: 0 });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Secret(quest, { hello: 'Everything is blocks!', nuggets: NUGGETS, slings: { list: VINES, ...bane.vines }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
   return bane;
