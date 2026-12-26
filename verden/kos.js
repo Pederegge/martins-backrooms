@@ -4,7 +4,8 @@ import { did } from './oppgaver.js';
 import { gap } from './smaatt.js';
 import { Claps, answer } from './klapp.js';
 
-const [FIRST, WAIT] = [6, [13, 24]]; // sekunder før den første kommer, og mellom hver gang
+const [FIRST, WAIT] = [15, [28, 45]]; // sekunder før den første kommer, og mellom hver gang
+const SEEN = 0.5;        // bare en du ser, kommer. Ellers står det plutselig noen inntil deg
 const STILL = 0.5;       // så sakte må du bevege deg, i meter i sekundet
 const TOUCH = 0.23;      // så nær hodet må hånda være
 const HEARS = 14;        // så langt unna hører de at du klapper, i meter
@@ -18,10 +19,10 @@ export class Cuddle {
 
   update(delta, mates) {
     const { game } = this;
-    const { head } = game;
+    const { head, forward } = game;
     if (this.last) this.speed += (gap(head, this.last) / Math.max(delta, 0.001) - this.speed) * Math.min(1, delta * 3);
     this.last = { x: head.x, z: head.z };
-    const free = mates.filter((m) => m.who && !m.aloft && !m.coming && !m.busy && gap(m, head) < 9);
+    const free = mates.filter((m) => m.who && !m.aloft && !m.coming && !m.busy && gap(m, head) < 9 && ((m.x - head.x) * forward.x + (m.z - head.z) * forward.z) / (gap(m, head) || 1) > SEEN * Math.hypot(forward.x, forward.z));
     if (this.own) this.claps.update(delta);
     if (this.claps.twice) this.reply(mates);
     if (game.inVR) this.pat(delta, mates);
