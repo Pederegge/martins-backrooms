@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLANCE } from './lett.js';
 import { air } from './ruinlys.js';
 import { shared } from './flater.js';
+import { gap as flat } from './smaatt.js';
 
 // Alle tider er i sekunder, og avstander i meter.
 export const TITAN = {
@@ -40,7 +41,6 @@ const smooth = THREE.MathUtils.smoothstep;
 const way = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const mix = THREE.MathUtils.lerp;
-const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // Skyggen på bakken der foten kommer. Den legger seg etter bakken under.
 function warning() {

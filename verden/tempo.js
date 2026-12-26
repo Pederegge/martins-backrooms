@@ -1,6 +1,7 @@
 // Klokka følger spilleren. Den som er rask, får mindre tid neste gang, og den som strever, får mer, så de fleste
 // kommer seg ut i det siste minuttet. Tidene ligger bare på enheten.
 import { HURRY, SPARE } from './lett.js';
+import { clamp } from './smaatt.js';
 
 const STORE = 'chimps.tempo';
 const USUAL = 0.8;          // så stor del av tiden i lett.js regner vi med at en vanlig spiller bruker
@@ -8,7 +9,6 @@ const PACE = [0.55, 1.5];   // så rask og så treg kan du være
 const STEADY = 1.3;         // meter i sekundet når du går eller drar deg fram, med litt leting
 const BEND = 1.5;           // veien er så mye lengre enn luftlinjen
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const read = () => { try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; } };
 
 export class Tempo {

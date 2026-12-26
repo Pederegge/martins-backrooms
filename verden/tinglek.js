@@ -10,6 +10,7 @@ import { signing } from './navn.js';
 import { KINDS, Things } from './ting.js';
 import { Pretenders } from './tingaper.js';
 import { enter, leaderOf, openList } from './toppliste.js';
+import { wrap } from './smaatt.js';
 
 const REACH = 3.4;       // så langt unna kan du peke på en ting for å bli den
 const KNOCKS = 2.3;      // og så nær må du være for å dunke i en
@@ -22,7 +23,6 @@ const BRIGHT = 1.75;     // hvor lyst det er i huset, der 1 er vanlig
 const QUIET = 16;        // sekunder uten funn før en av apene gir deg et hint
 
 const V = (...a) => new THREE.Vector3(...a);
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const clamp = THREE.MathUtils.clamp;
 
 export async function map() {

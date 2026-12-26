@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as look from '../verden/flater.js';
 import { Rocks } from './stein.js';
 import { makeTitan } from './titan.js';
+import { wrap } from '../verden/smaatt.js';
 
 const SIZE = 3.2;                 // åtte meter høy
 const RISE = 4;                   // sekunder den bruker på å komme opp av sanden
@@ -42,7 +43,6 @@ export const ARENA = {
 };
 
 const [spot, from] = Array.from({ length: 2 }, () => new THREE.Vector3());
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 

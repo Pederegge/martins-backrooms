@@ -1,4 +1,5 @@
 // Apen gir lyd fra seg innimellom, så du hører hvordan den har det. Sjelden og lavt, og aldri den samme to ganger på rad.
+import { within as between } from './smaatt.js';
 const FIRST = 14;            // sekunder på en ny bane før den sier noe
 const GAP = 16;              // minst så lenge er den stille, også når det skjer noe
 const QUIET = [50, 95];      // og så lenge går det når ingenting skjer
@@ -14,7 +15,6 @@ const MOODS = {
   redd: [['sjimp-klynk2', 0.75, 1], ['sjimp-klynk', 0.65, 1.06], ['sjimp-klynk2', 0.7, 1.12]],
   lettet: [['pesing', 0.6, 1.15], ['sjimp-vaakne', 0.9, 1]],
 };
-const between = ([a, b]) => a + Math.random() * (b - a);
 
 export class ApeVoice {
   constructor(game) {

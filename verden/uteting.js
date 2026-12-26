@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { DUSTY, Pile, air, picture } from './ruinlys.js';
+import { rollB as roll } from './smaatt.js';
 
 // Plantene i bilder/planter.webp fra venstre, og hvor høye de er i forhold til bredden.
 export const PLANT = { bregne: [0, 0.3], busk: [1, 0.78], gress: [2, 0.42], kratt: [3, 0.57] };
@@ -27,8 +28,6 @@ export function loadThings(renderer) {
   });
   return Promise.all([shapes, map]).then(([s, m]) => ({ shapes: s, map: m }));
 }
-
-const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
 
 // Samler tingene i biter på piece meter. Bitene bak deg tegnes ikke, de langt unna tegnes grovere, og lenger unna enn gone er de borte i tåka.
 export class Things {

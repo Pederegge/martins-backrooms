@@ -1,7 +1,8 @@
 // Tennis sett fra siden, oppe i trekronene. Ballen går i bue over et nett, slik det aller første tennisspillet på en skjerm gjorde.
 // Spillet regner i faste skritt på en sekstidel, og bruker bare knappene og sitt eget frø. Derfor blir det likt overalt der det får de samme knappene.
 import { C, H, Pixels, W, blend, dice, drawApe, widthOf } from './piksler.js';
-import { STAND, cheer, idle, leap, lookOf, run, sulk } from './aper.js';
+import { cheer, idle, leap, lookOf, run, sulk } from './aper.js';
+import { clamp } from '../smaatt.js';
 
 const STEP = 1 / 60;
 const GROUND = 164;           // her er planken de står på
@@ -18,7 +19,6 @@ const HIGH = 62;              // og så høyt
 const WIN = 5;                // poeng for å vinne
 const SERVE = 9;              // sekunder før serven går av seg selv
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 let scenery = null;
 
 export class Tennis {

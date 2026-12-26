@@ -2,8 +2,8 @@
 // Alt samles med Parts, så et hus koster bare et par tegnekall. Møblene på gulvet står i stueting.js.
 import { CELL, HEIGHT, HOUSE } from './bane.js';
 import { pipes } from './stueting.js';
+import { roll } from './smaatt.js';
 
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 const FACE = 0.1;                              // så langt inne i rommet begynner veggen
 const [WHITE, WOOD, , DARK] = [0, 1, 2, 3];    // stripene i hus-list.webp
 const TRIM = `trim${HOUSE}`;

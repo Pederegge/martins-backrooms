@@ -10,6 +10,7 @@ import { CELL, SIZE, cellIndex } from '../verden/bane.js';
 import { shared } from '../verden/flater.js';
 import { Figure } from './figur.js';
 import { Voice } from './stemme.js';
+import { wrap } from '../verden/smaatt.js';
 
 export const EELS = {
   // chosen er hvor lenge før den stuper den har valgt retning, i sekunder. Da rekker du å svømme til siden. dash er hvor lenge stupet varer.
@@ -34,7 +35,6 @@ const { lerp: mix, smoothstep: smooth, clamp } = THREE.MathUtils;
 const up = new THREE.Vector3(0, 1, 0);
 const [a, b, c, right] = Array.from({ length: 4 }, () => new THREE.Vector3());
 const [m, q, m0] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Quaternion()];
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // Bare rutene der det er plass til å snu: de som er del av et åpent felt på wide ganger wide.
 function roomy(bane, cells, wide) {

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { ARMS, SORE, glide, makeKraken } from './blekksprut.js';
 import { ARENA, Colossus } from './kjempekamp.js';
+import { wrap } from '../verden/smaatt.js';
 
 const SMALL = 0.26;                // i stormen er det 24 meter. Her er det litt over seks
 const DEPTH = 27;                  // så langt nede er det før det kommer, i sine egne mål
@@ -25,7 +26,6 @@ const THICK = 1.35;                // så nær midten kommer du ikke, i meter
 const [at, spot, way] = Array.from({ length: 3 }, () => new THREE.Vector3());
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const near = (from, to, speed, delta) => mix(from, to, 1 - Math.exp(-speed * delta));
 
 export class Deep extends Colossus {

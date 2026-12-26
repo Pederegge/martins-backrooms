@@ -8,6 +8,7 @@ import { DUSTY, MOODS, Pile, air, falling, grit, gritMany, picture } from './rui
 import { lamplit, rich } from './dagslys.js';
 import { Bits, Salamanders, Spurts, Steady, idol, loadBeasts, pour } from './dyr.js';
 import { peel } from './tretopp.js';
+import { rollB as roll } from './smaatt.js';
 
 const [WIDE, LONG] = [60, 72];
 const START = { x: 13, y: 31, turn: 0 };
@@ -62,8 +63,6 @@ const CHAINS = [
   { x: 32.3, y: 8.6, z: 36, long: 2.5, rail: [45, 8, 36], thick: 0.05 },
   { x: 13.5, y: 17, z: 23.6, long: 2.5, rail: [23.2, 8.6, 14], thick: 0.05 },
 ];
-
-const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
 
 export function map() {
   const deck = ([x0, x1, z0, z1, h]) => ({ x0, x1, z0, z1, h0: h, h1: h, along: 'x', solid: false });

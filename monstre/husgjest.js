@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
 import { Figure } from './figur.js';
+import { wrap } from '../verden/smaatt.js';
 
 const FAR = 24;           // så langt unna du er når den kommer til syne
 const HEARD = 9;          // og så langt unna hører du pusten
@@ -16,7 +17,6 @@ const DARK = 0.12;        // den er nesten svart mot lyset i rommet
 const FRONT = 0.3;        // så langt foran lampa den står
 
 const { lerp: mix, clamp } = THREE.MathUtils;
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // Stedet rett innenfor døra, foran lampa, så gjesten står mørk mot lyset.
 function doorway(bane, h) {

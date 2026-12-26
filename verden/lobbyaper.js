@@ -9,6 +9,7 @@ import { Mate } from './apeliv.js';
 import { HATS, chosenHat, fitHat, fluff, hang, open } from './hatter.js';
 import { Cuddle } from './kos.js';
 import { CD, CRATE, CW, FALL, HOOP } from './leker.js';
+import { between, gap, pick } from './smaatt.js';
 
 const PALS = [
   { id: 'en', size: 1.02, fond: 1, likes: { beat: 2, tumble: 1.5, wander: 0.6 }, looks: { loeve: 'Duke', baby: 'Bean' }, at: [3.3, 6.6], arm: 0.72 },
@@ -26,9 +27,6 @@ const BUSY = ['couch', 'fetch', 'show', 'dress', 'preen', 'copy', 'greet'];
 const FACES = { show: 'happy', dress: 'busy', preen: 'brave', copy: 'laugh', greet: 'happy', bonk: 'laugh', fetch: 'happy' };
 
 const V = (...a) => new THREE.Vector3(...a);
-const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
-const between = (a, b) => a + Math.random() * (b - a);
 
 class Pal extends Mate {
   constructor(pals, ...rest) {
@@ -193,7 +191,6 @@ class Pal extends Mate {
     const press = pad.a || pad.b || pad.c ? 0.03 : 0;
     return { look: good < -0.4 ? this.at(0, 0.1, 0.5) : glass, roll: -act.lean, hands: { L: this.at(0.09, 0.36 + 0.3 * Math.abs(act.lean), 0.3), R: this.at(-0.09, 0.36 + press, 0.3) } };
   }
-
 
   // Vinker når den ser deg første gang.
   greet(delta, act, eye) {

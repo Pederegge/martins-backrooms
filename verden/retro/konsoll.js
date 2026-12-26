@@ -3,7 +3,7 @@
 // På hver plass sitter det noen: { name, ape, human, read }. read svarer med knappene som holdes akkurat nå, { x, y, a, b, c }.
 // Har den ingen read, er det en bot, og spillet tenker for den. Skal en ekte spiller et annet sted ta over for en bot, er det nok å
 // kalle join med en plass som leser knappene derfra. Spillene går i faste skritt og har eget frø, så begge sider regner ut det samme.
-import { C, H, Pixels, W, drawApe } from './piksler.js';
+import { C, Pixels, W, drawApe } from './piksler.js';
 import { cheer, idle, lookOf, sulk } from './aper.js';
 import { Brawl } from './slaass.js';
 import { Tennis } from './tennis.js';
