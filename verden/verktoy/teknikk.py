@@ -335,7 +335,7 @@ def teknikk():
     k.box('iron', (.06, .05, .012), (0, 0, -.015), bevel=.004)
     for i in range(3):
         k.box('lamp', (.006, .0024, .001), (.03 + i * .009, .0495, .0062), bevel=0, glow=1.0)
-    t.label('CHIMPS-7', .0056, (-.036, .0495, .0062))
+    t.label('APE-7', .0056, (-.036, .0495, .0062))
     p.finish(2048, bevel=.0028, dirt=.1, grain=2.2)
 
 

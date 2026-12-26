@@ -2,7 +2,9 @@
 // Veien går i ring, så det er alltid to steder å dra, og fra den går det små avstikkere til stedene der nuggetene ligger.
 import * as THREE from 'three';
 import { Height, Secret, finish, sign } from './hemmelig.js';
-import { MOODS, Pile, cards, falling, grit, gritMany, picture } from './ruinlys.js';
+import { MOODS, Pile, falling, grit, gritMany, picture } from './ruinlys.js';
+import { Shade, leafy, mist, rich, shafts, trunk } from './dagslys.js';
+import { Parrots, Steady, butterflies, idol, loadBeasts, pour } from './dyr.js';
 
 const [WIDE, LONG] = [68, 72];
 const START = { x: 16, y: 29, turn: 0 };
@@ -52,6 +54,14 @@ const ROPES = [
   { x: 47.7, y: 17.4, z: 19, long: 2.5, rail: [36.6, 16.2, 19] },
 ];
 
+// Apekongen i stein bak den nordre veggen av trær, med fossen ut av munnen.
+const KING = { at: [43, 19.5, 5], size: 7.2, turn: -0.12 };
+// Stedene papegøyene kan sitte.
+const PERCHES = [
+  [28.3, 10, 54.5], [37.6, 10, 65.4], [37.7, 10, 40.4], [28.4, 10, 47.6], [50.3, 10, 49.6], [57.6, 10, 38.5], [57.6, 14, 14.4], [48.4, 14, 23.6], [37.6, 12.5, 23.6], [28.4, 12.5, 14.4], [14.4, 12.5, 14.4], [21.6, 12.5, 23.7],
+  [14.3, 10, 47.6], [21.6, 10, 40.4], [6.4, 12.5, 22.6], [47.7, 10.4, 61.1], [53, 12.6, 28], [18, 11.8, 28], [36.9, 15.6, 46.6], [28.2, 11.42, 54.3], [16.6, 14.35, 14.3],
+];
+
 const DOWN = -64; // så langt ned går stammene. Er de kortere, ser du at de ender i løse lufta
 
 const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
@@ -67,7 +77,7 @@ export function map() {
     trunks: CLIMBS.map(([x, z, r, top, wide]) => ({ x, z, r, top, stand: true, wide })),
     things: [{ type: 'portal', x: 16, y: 32, turn: 0, colour: 'varm', to: 'martins-kart' }, { type: 'portal', x: 15, y: 7, turn: 2, colour: 'varm', to: 'martins-kart' }],
   });
-  bane.air = 'ute';
+  bane.air = 'tre';
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Secret(quest, { hello: 'Grab the vines!', nuggets: NUGGETS, slings: { list: ROPES, ...bane.vines } });
   return bane;
@@ -85,37 +95,30 @@ function leaf(pile, kind, at, out, size, tint, twist = 0) {
   pile.quad(p(-1, 0), p(1, 0), p(1, 1), p(-1, 1), tint, [[u + e, v + e], [u + w - e, v + e], [u + w - e, v + h - e], [u + e, v + h - e]]);
 }
 
-// En klynge med løv rundt et punkt.
+// En klynge med løv rundt et punkt. Den er mørk innerst og nederst, og lysere ut mot kantene.
 function bush(pile, [x, y, z], wide, count, seed, tone = 1) {
-  for (let i = 0; i < count; i++) {
+  const many = Math.round(count * 1.7);
+  for (let i = 0; i < many; i++) {
     const a = roll(seed + i * 1.7) * 6.28;
-    const up = roll(seed + i * 2.9) * 1.3 - 0.45;
-    const k = tone * (0.65 + 0.6 * roll(seed + i * 5.3));
-    const from = 0.25 * wide * roll(seed + i * 7.1);
-    leaf(pile, 'branch', [x + Math.cos(a) * from, y + up * from, z + Math.sin(a) * from], [Math.cos(a), up, Math.sin(a)], wide * (0.7 + 0.5 * roll(seed + i * 3.7)), [0.9 * k, 1.05 * k, 0.62 * k], (roll(seed + i) - 0.5) * 2.4);
-  }
-}
-
-// En stamme med røtter av dis nederst og litt sving på seg.
-function tree(pile, x, z, r, from, to, seed, sides = 9) {
-  const parts = Math.max(3, Math.round((to - from) / 6));
-  const at = (i) => [x + (i && i < parts ? (roll(seed + i) - 0.5) * r * 0.25 : 0), from + ((to - from) * i) / parts, z + (i && i < parts ? (roll(seed + i * 3) - 0.5) * r * 0.25 : 0)];
-  const wide = (i) => r * (1 + 0.55 * (1 - i / parts) ** 3);
-  for (let i = 0; i < parts; i++) {
-    const [a, b] = [at(i), at(i + 1)];
-    for (let k = 0; k < sides; k++) {
-      const p = (c, j, w) => { const t = (j / sides) * 6.2832; const ridge = 1 + 0.09 * Math.sin(j * 2.6 + seed); return [c[0] + Math.cos(t) * w * ridge, c[1], c[2] + Math.sin(t) * w * ridge]; };
-      const n = Math.max(2, Math.round(r * 3));
-      const [u0, u1, v0, v1] = [(k / sides) * n, ((k + 1) / sides) * n, a[1] * 0.22, b[1] * 0.22];
-      pile.quad(p(a, k + 1, wide(i)), p(a, k, wide(i)), p(b, k, wide(i + 1)), p(b, k + 1, wide(i + 1)), [1, 0.96, 0.88], [[u1, v0], [u0, v0], [u0, v1], [u1, v1]]);
+    const up = roll(seed + i * 2.9) * 1.5 - 0.5;
+    const k = tone * (0.75 + 0.5 * roll(seed + i * 5.3)) * (0.72 + 0.3 * up);
+    const from = 0.35 * wide * roll(seed + i * 7.1);
+    const at = pile.position.length / 3;
+    const dry = roll(seed + i * 9.7) > 0.93 ? 1.35 : 1;
+    leaf(pile, 'branch', [x + Math.cos(a) * from, y + up * from, z + Math.sin(a) * from], [Math.cos(a), up, Math.sin(a)], wide * (0.62 + 0.45 * roll(seed + i * 3.7)), [0.9 * k * dry, 1.05 * k, 0.55 * k], (roll(seed + i) - 0.5) * 2.4);
+    // Normalen peker ut fra midten, så hele klyngen er rund i lyset.
+    for (let v = at; v < pile.position.length / 3; v++) {
+      const d = [pile.position[v * 3] - x, (pile.position[v * 3 + 1] - y) * 1.2 + wide * 0.25, pile.position[v * 3 + 2] - z];
+      const l = Math.hypot(...d) || 1;
+      for (let c = 0; c < 3; c++) pile.normal[v * 3 + c] = d[c] / l;
     }
   }
 }
 
 async function build(bane, renderer) {
-  const [leaves, bark, plank] = await Promise.all([picture('jungel-blader', { repeat: false, renderer }), picture('bark', { renderer }), picture('hus-gulv', { renderer, along: 4 })]);
+  const [leaves, bark, plank, beasts] = await Promise.all([picture('jungel-blader', { repeat: false, renderer }), picture('bark', { renderer, along: 4 }), picture('hus-gulv', { renderer, along: 4 }), loadBeasts()]);
   const group = new THREE.Group();
-  const mats = { bark: grit(bark, { pale: 0.15, bright: 3.4, side: THREE.FrontSide }), wood: grit(plank, { pale: 0.6, bright: 1.75 }), leaf: cards(leaves, { sway: 1, pale: 0.05, bright: 1.5 }) };
+  const mats = { bark: rich(grit(bark, { pale: 0.25, bright: 3.4, side: THREE.FrontSide }), { relief: 0.05, moss: 0.6, worn: 0.4 }), wood: rich(grit(plank, { pale: 0.55, bright: 2.3 }), { relief: 0.022, moss: 0.24, worn: 0.35 }), leaf: leafy(leaves, { bright: 1.6 }) };
   const [trunks, wood, green] = [new Pile(), new Pile(), new Pile()];
 
   for (const [n, [x0, x1, z0, z1, h]] of DECKS.entries()) {
@@ -139,7 +142,7 @@ async function build(bane, renderer) {
     for (const s of [0.18, 0.82]) wood.box([x0 + w * s, h - 0.24, cz], [0.26, 0.28, d - 0.3], { tint: [0.45, 0.36, 0.28] });
     // Treet dekket hviler på.
     const r = Math.min(1.5, 0.3 + Math.min(w, d) * 0.11);
-    tree(trunks, cx, cz, r, DOWN, h - 0.3, n * 11, 9);
+    trunk(trunks, cx, cz, r, DOWN, h - 0.3, n * 11, { sides: 14 });
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) trunks.rod([cx + a * r * 0.6, h - 1.2 - r, cz + b * r * 0.6], [cx + a * w * 0.42, h - 0.3, cz + b * d * 0.42], 0.09 + r * 0.07, [0.9, 0.85, 0.76], 6);
     // Løv under kanten, så du ser hvor høyt det er.
     for (let i = 0; i < 3 + w * 0.5; i++) {
@@ -153,20 +156,20 @@ async function build(bane, renderer) {
     for (let i = 0; i < 5; i++) bush(green, [cx + (i % 2 ? 0.9 : -0.9), h0 + (h1 - h0) * (i + 0.7) / 5.4 - 0.7, z0 + ((z1 - z0) * (i + 0.7)) / 5.4], 0.8, 4, n * 90 + i * 13);
   }
   for (const [n, [x, z, r, top, wide]] of CLIMBS.entries()) {
-    tree(trunks, x, z, r, DOWN, top - 0.12, 200 + n, 12);
+    trunk(trunks, x, z, r, DOWN, top - 0.12, 200 + n, { sides: 20 });
     wood.add(new THREE.CylinderGeometry(r + wide, r + wide - 0.12, 0.16, 12), new THREE.Matrix4().makeTranslation(x, top - 0.08, z), [0.9, 0.8, 0.66], 0.34);
     for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28; trunks.rod([x + Math.cos(a) * r * 0.8, top - 1.1, z + Math.sin(a) * r * 0.8], [x + Math.cos(a) * (r + wide * 0.8), top - 0.16, z + Math.sin(a) * (r + wide * 0.8)], 0.07, [0.9, 0.85, 0.76], 5); }
     for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.28 + n; bush(green, [x + Math.cos(a) * (r + wide + 0.5), top - 0.6 - roll(i), z + Math.sin(a) * (r + wide + 0.5)], 1.5, 5, n * 70 + i * 17); }
   }
   // Skogen rundt. De nærmeste stammene er der lianene henger.
   const around = [];
-  for (let i = 0; i < 150 && around.length < 46; i++) {
+  for (let i = 0; i < 190 && around.length < 58; i++) {
     const [x, z] = [-22 + 112 * roll(i * 1.31), -26 + 118 * roll(i * 2.17 + 3)];
     const free = DECKS.every(([x0, x1, z0, z1]) => x < x0 - 3.4 || x > x1 + 3.4 || z < z0 - 3.4 || z > z1 + 3.4) && LOGS.every(([x0, x1, z0, z1]) => x < x0 - 3 || x > x1 + 3 || z < z0 - 3 || z > z1 + 3);
-    if (!free || around.some(([a, b]) => Math.hypot(a - x, b - z) < 7) || ROPES.some((s) => Math.hypot(s.x - x, s.z - z) < 5)) continue;
+    if (!free || around.some(([a, b]) => Math.hypot(a - x, b - z) < 6.4) || (Math.abs(x - 43) < 11 && z < 14) || Math.abs(x - 43 + (z - 5) * 0.17) < 4 + (60 - z) * 0.03 || ROPES.some((s) => Math.hypot(s.x - x, s.z - z) < 5)) continue;
     around.push([x, z]);
     const r = 0.8 + 1.1 * roll(i + 9);
-    tree(trunks, x, z, r, DOWN, 62, i, 8);
+    trunk(trunks, x, z, r, DOWN, 62, i, { sides: 14 });
     if (x > 3 && x < WIDE - 3 && z > 7 && z < LONG - 3) bane.trunks.push({ x, z, r: r * 1.05, top: 62, tree: true });
     for (let k = 0; k < 6; k++) {
       const a = roll(i * 3 + k) * 6.28;
@@ -196,7 +199,31 @@ async function build(bane, renderer) {
     const [x, z] = [roll(n + i * 9) < 0.5 ? x0 + 0.1 : x1 - 0.1, z0 + (z1 - z0) * roll(n * 3 + i)];
     for (let k = 0; k < 4; k++) leaf(green, k ? 'fern' : 'flower', [x, h, z], [Math.cos(k * 1.7 + i), 1.1, Math.sin(k * 1.7 + i)], 0.5 + 0.3 * roll(i + k), [0.9, 1, 0.75]);
   }
-  group.add(trunks.mesh(mats.bark), wood.mesh(mats.wood), green.mesh(mats.leaf));
+  // Et belte av løv dypt under deg, halvt nede i disen.
+  for (let i = 0; i < 90; i++) bush(green, [-8 + 84 * roll(i * 1.9), -5 - 7 * roll(i * 3.1), -8 + 88 * roll(i * 2.3)], 5.5, 5, i * 31 + 4000, 0.55);
+  dwell(wood, trunks, green);
+
+  // Apekongen står på en pilar av stein. Vinrankene har vokst over ham.
+  const [kx, ky, kz] = KING.at;
+  const rock = new Pile();
+  trunk(rock, kx, kz - 2.2, 6.2, DOWN, ky - 3.5, 77, { sides: 22, flare: 0.3, tint: [0.5, 0.47, 0.4] });
+  for (let i = 0; i < 9; i++) rock.add(new THREE.DodecahedronGeometry(1, 1), new THREE.Matrix4().compose(new THREE.Vector3(kx + (i - 4) * 1.75, ky - 6.6 - 1.6 * roll(i) - 0.16 * (i - 4) ** 2, kz + 0.6 + 1.3 * roll(i * 3)), new THREE.Quaternion().setFromEuler(new THREE.Euler(i, i * 2, i * 3)), new THREE.Vector3(1.9, 1.4 + roll(i * 5), 1.6)), [0.5, 0.47, 0.4], 0.3);
+  for (let i = 0; i < 26; i++) {
+    const s = i % 2 ? 1 : -1;
+    leaf(green, i % 4 ? 'vine' : 'fern', [kx + s * (3.6 + 3.4 * roll(i)), ky + 6.6 - 3.5 * roll(i * 3), kz + 1.6 + 1.4 * roll(i * 5)], [0.1 * s, -1, 0.1], 5 + 4 * roll(i * 7), [0.7, 0.85, 0.45], (roll(i * 5) - 0.5) + Math.PI / 2);
+  }
+  for (let i = 0; i < 13; i++) bush(green, [kx + (i - 6) * 1.35, ky + 7.6 - 0.09 * (i - 6) ** 2, kz - 2.5 - roll(i)], 2.6, 7, i * 19 + 5200);
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) bush(green, [kx + s * (7.4 + roll(i) * 2), ky - 7 + i * 2.5, kz - 1.5 + roll(i * 3)], 3, 7, i * 23 + 5600 + s * 40);
+  const king = idol(beasts, { ...KING, kind: 'stein' });
+  const meshes = [trunks.mesh(mats.bark), wood.mesh(mats.wood), green.mesh(mats.leaf), rock.mesh(mats.bark)];
+  group.add(...meshes, king);
+  group.add(pour([kx, ky - KING.size * 0.66, kz + KING.size * 0.72], { wide: 4.4, out: 3, fall: 60 }), mist(-1.5, [34, 36], 90, [0.62, 0.68, 0.55], 0.75), mist(-9, [34, 36], 90, [0.5, 0.56, 0.44], 0.9));
+  const spray = Array.from({ length: 7 }, (_, i) => ({ at: [kx + (i - 3) * 1.1, 1 + 2 * roll(i), kz + 6.5] }));
+  const parrots = new Parrots(beasts, PERCHES, 11);
+  group.add(parrots.group, butterflies(DECKS.slice(0, 9).flatMap(([x0, x1, z0, z1, h], n) => [[x0 + 0.6, h, z0 + (z1 - z0) * roll(n)], [x1 - 0.6, h, z0 + (z1 - z0) * roll(n + 5)]]), 2));
+  group.add(shafts([[33, 10, 60], [30, 10, 44], [36, 10, 43], [54, 10, 44], [18, 10, 44], [33, 12.5, 21], [53, 14, 19], [18, 12.5, 18], [33, 14, 9], [44, 6, 34], [24, 6, 32], [45, 8, 56]].map((at, i) => ({ at, wide: 0.8 + 1.3 * roll(i * 3), long: 34 })), MOODS.tretopp.way, [1, 0.74, 0.4], 0.2));
+  const falls = new Steady('foss', [kx, ky - 8, kz + 6], { level: 0.7, reach: 7 });
+  const shade = new Shade(renderer, [{ geometry: meshes[0].geometry }, { geometry: meshes[1].geometry }, { geometry: meshes[2].geometry, map: leaves }, { geometry: meshes[3].geometry }], new THREE.Vector3(34, 12, 36), MOODS.tretopp.way);
 
   const strong = sign(['APES + TREES', '= STRONG'], { wide: 1.8, high: 0.9 });
   strong.position.set(16, 13.9, 14.3);
@@ -211,11 +238,103 @@ async function build(bane, renderer) {
     post.box([s.position.x + (s === nothing ? -0.07 : 0), (y + s.position.y) / 2, s.position.z - (s === nothing ? 0 : 0.07)], [0.09, s.position.y - y + 0.5, 0.09], { tint: [0.6, 0.48, 0.36] });
     group.add(post.mesh(mats.wood));
   }
-  const pollen = falling(160, { speed: 0.12, wide: 15, size: 0.022, tint: [1, 0.85, 0.5], alpha: 0.8, wind: [0.9, 0.3] });
+  const pollen = falling(220, { speed: 0.12, wide: 15, size: 0.022, tint: [1, 0.85, 0.5], alpha: 0.8, wind: [0.9, 0.3] });
   group.add(pollen);
 
   const knot = new THREE.IcosahedronGeometry(0.085, 1);
   knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
   bane.vines = { rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
-  return finish(bane, renderer, group, { mood: 'tretopp', fog: [0.42, 0.36, 0.22] });
+  const world = await finish(bane, renderer, group, { mood: 'tretopp', fog: [0.42, 0.36, 0.22], dispose: () => { shade.dispose(); falls.dispose(); }, update: (delta) => {
+    const { game, wake = 0 } = bane;
+    if (!game) return;
+    parrots.update(delta, game);
+    falls.update(game);
+    // Kongen åpner øynene når du finner noe, og når du står rett foran ham.
+    const close = Math.hypot(game.head.x - 40, game.head.z - 18) < 9 ? 0.55 : 0.06;
+    bane.wake = Math.max(0, wake - delta * 0.35);
+    const eyes = king.material.uniforms.uAwake;
+    eyes.value += (Math.max(close, Math.min(1, bane.wake)) - eyes.value) * Math.min(1, delta * 1.6);
+    bane.splash = (bane.splash ?? 0) - delta;
+    if (bane.splash < 0) { bane.splash = 0.22; const [x, y, z] = spray[Math.floor(Math.random() * spray.length)].at; world.puffs.puff(x, y, z, 5, 3.4, (Math.random() - 0.5) * 2, 1.2, 1); }
+  } });
+  const { use } = world;
+  world.use = () => { use.call(world); shade.use(); };
+  return world;
+}
+
+// Sporene etter dem som bor her: flagg mellom trærne, reir av blader, bananskall, kasser og et rekkverk av tau.
+function dwell(wood, trunks, green) {
+  const string = (from, to, sag, seed) => {
+    const at = (t) => [0, 1, 2].map((k) => from[k] + (to[k] - from[k]) * t - (k === 1 ? sag * 4 * t * (1 - t) : 0));
+    const many = Math.round(Math.hypot(to[0] - from[0], to[2] - from[2]) / 0.55);
+    for (let i = 0; i < 12; i++) trunks.rod(at(i / 12), at((i + 1) / 12), 0.014, [0.7, 0.6, 0.45], 4);
+    for (let i = 1; i < many; i++) {
+      const [p, q] = [at((i - 0.3) / many), at((i + 0.3) / many)];
+      const low = at(i / many);
+      const c = [[2.2, 0.5, 0.3], [2.3, 1.6, 0.4], [0.5, 1.1, 1.5], [1.9, 1.8, 1.6], [0.7, 1.4, 0.5]][Math.floor(roll(seed + i) * 5)];
+      const drop = 0.3 + 0.06 * roll(i);
+      const lean = 0.05 * (roll(seed + i * 3) - 0.5);
+      wood.quad(p, q, [low[0] + lean, low[1] - drop, low[2] + lean], [low[0] + lean, low[1] - drop, low[2] + lean], c, null, 0.02);
+      wood.quad(q, p, [low[0] + lean, low[1] - drop, low[2] + lean], [low[0] + lean, low[1] - drop, low[2] + lean], c, null, 0.02);
+    }
+  };
+  // Flaggene henger over veien videre.
+  string([28.1, 13.2, 54.2], [28.1, 13, 47.6], 0.6, 1);
+  string([37.9, 13.2, 54.2], [37.9, 13, 47.6], 0.6, 20);
+  string([38, 12.8, 41], [50, 12.9, 39.2], 1, 40);
+  string([28, 12.8, 41], [22, 12.9, 40.8], 0.5, 60);
+  string([28.2, 15.6, 14.4], [37.8, 15.6, 14.4], 0.7, 80);
+  for (const [x, z, h, tall] of [[28.1, 54.2, 10, 3.2], [37.9, 54.2, 10, 3.2], [28.1, 47.6, 10, 3], [37.9, 47.6, 10, 3], [38, 41, 10, 2.9], [50.1, 39.2, 10, 3], [28, 41, 10, 2.9], [21.9, 40.8, 10, 3], [28.2, 14.4, 12.5, 3.2], [37.8, 14.4, 12.5, 3.2]]) {
+    trunks.rod([x, h - 0.3, z], [x, h + tall, z], 0.055, [0.85, 0.75, 0.6], 7);
+    for (const y of [0.1, 0.22, tall - 0.12]) trunks.add(new THREE.TorusGeometry(0.075, 0.02, 5, 10).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(x, h + y, z), [1.5, 1.25, 0.9], 0.3);
+  }
+  // Rekkverk av tau på de sidene der det ikke er noe å slenge seg til.
+  for (const [x0, z0, x1, z1, h] of [[28.1, 65.8, 37.9, 65.8, 10], [28.1, 55, 28.1, 65.8, 10], [57.8, 39.6, 57.8, 49.8, 10], [50.2, 49.8, 57.8, 49.8, 10], [57.8, 14.2, 57.8, 16.6, 14], [48.2, 14.2, 57.8, 14.2, 14], [14.2, 47.8, 21.8, 47.8, 10], [14.2, 40.4, 14.2, 47.8, 10], [15.4, 14.2, 21.8, 14.2, 12.5]]) {
+    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2.4));
+    for (let i = 0; i <= n; i++) {
+      const [x, z] = [x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n];
+      trunks.rod([x, h - 0.2, z], [x + 0.04 * (roll(i + x) - 0.5), h + 0.62, z], 0.045, [0.85, 0.75, 0.6], 6);
+      if (i === n) continue;
+      for (const y of [0.3, 0.56]) for (let k = 0; k < 5; k++) {
+        const at = (t) => [x + ((x1 - x0) / n) * t, h + y - 0.32 * t * (1 - t), z + ((z1 - z0) / n) * t];
+        trunks.rod(at(k / 5), at((k + 1) / 5), 0.017, [1.4, 1.15, 0.8], 5);
+      }
+    }
+  }
+  // Reir av blader, og det de har spist.
+  for (const [n, [x, h, z]] of [[35.6, 10, 63.8], [55.8, 10, 47.6], [20, 12.5, 16.2], [30, 10, 41.6]].entries()) {
+    for (let i = 0; i < 34; i++) {
+      const a = roll(i * 1.7 + n) * 6.28;
+      const far = 0.55 + 0.35 * roll(i * 3 + n);
+      leaf(green, i % 5 ? 'fern' : 'broad', [x + Math.cos(a) * far, h + 0.05 + 0.12 * roll(i), z + Math.sin(a) * far], [-Math.sin(a) + 0.4 * (roll(i * 5) - 0.5), 0.25 * roll(i * 7), Math.cos(a)], 0.7, [1.05, 0.95, 0.5], Math.PI / 2 + roll(i) * 0.8);
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = roll(i * 5 + n * 3) * 6.28;
+      const [bx, bz] = [x + Math.cos(a) * (1.1 + 0.6 * roll(i)), z + Math.sin(a) * (1.1 + 0.6 * roll(i))];
+      if (i < 3) wood.add(peel(), new THREE.Matrix4().makeRotationY(a * 3).setPosition(bx, h + 0.012, bz), [2.2, 1.7, 0.35], 0.02);
+      else trunks.add(new THREE.TorusGeometry(0.11, 0.028, 7, 9, 2), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.PI / 2, 0, a)).setPosition(bx, h + 0.03, bz), [5, 3.6, 0.6], 0.02);
+    }
+  }
+  // Kasser og en kurv ved starten.
+  for (const [x, z, s, turn] of [[29.2, 64.6, 0.62, 0.2], [29.9, 65.1, 0.5, 0.7], [29.4, 64.7, 0.42, 0.5]]) {
+    const y = s === 0.42 ? 10.62 : 10;
+    const m = new THREE.Matrix4().makeRotationY(turn);
+    wood.box([x, y + s / 2, z], [s, s, s], { turn: m, tint: [0.62, 0.52, 0.4], scale: 0.6 });
+    for (const k of [0.06, s - 0.06]) wood.box([x, y + k, z], [s + 0.05, 0.08, s + 0.05], { turn: m, tint: [0.95, 0.8, 0.6], scale: 0.6 });
+  }
+}
+
+// Et bananskall med fire fliker.
+function peel() {
+  const spots = [];
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.57 + 0.3 * roll(i);
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const p = (r, w, y) => [c * r - s * w, y, s * r + c * w];
+    for (const [r0, r1, w0, w1, y0, y1] of [[0.01, 0.07, 0.018, 0.026, 0.07, 0.045], [0.07, 0.15, 0.026, 0.012, 0.045, 0.004]]) spots.push(...p(r0, -w0, y0), ...p(r0, w0, y0), ...p(r1, w1, y1), ...p(r0, -w0, y0), ...p(r1, w1, y1), ...p(r1, -w1, y1));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
+  g.computeVertexNormals();
+  return g;
 }

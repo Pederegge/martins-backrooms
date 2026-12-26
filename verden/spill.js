@@ -22,6 +22,8 @@ const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
 export const EYES = 0.75;            // så høyt over bakken er øynene. Du har ikke bein, så kroppen ligger på gulvet
 const CREEP = 1.8;            // farten med styrespaken i VR. Det er fortere å bruke armene
+// Slik kjennes det å ta i forskjellige ting: hvor hardt støtet er, og hvor lenge det varer. Hardt er kort, mykt er langt.
+const FEEL = { metall: [1.25, 0.7], flis: [1.15, 0.75], betong: [1.15, 0.85], grus: [1, 1.3], tre: [1, 1.1], teppe: [0.75, 1.4], gress: [0.65, 1.6], sand: [0.6, 1.8], vann: [0.4, 2.2] };
 const PALM = 0.07;            // håndflaten er litt foran kontrolleren
 const CHEST = 0.45;           // så langt under øynene er brystet
 const BODY = 0.28;            // så nær en vegg man kommer
@@ -128,6 +130,7 @@ export class Game {
     this.asleep = false; // brillene er tatt av, eller Meta-menyen er åpen
     this.shifted = 0;   // når lyset sist ble skrudd av eller på
     this.fps = 0;
+    this.meter = null;  // måler hvor det hakker, se maaler.js. Slås på fra forsiden
     this.onLight = () => {};
     this.onLock = () => {};
     this.onEnd = () => {};
@@ -208,6 +211,7 @@ export class Game {
     if (this.asleep === on) return;
     this.asleep = on;
     if (on) {
+      this.meter?.save();
       this.keys.clear();
       this.context?.suspend();
     } else if (this.running) this.context?.resume();
@@ -423,7 +427,10 @@ export class Game {
       const hand = hands[source.handedness === 'left' ? 'L' : 'R'];
       if (!hand.fresh) continue;
       const force = hand.touch ? hand.force ?? 0.4 : 0.4;
-      source.gamepad?.hapticActuators?.[0]?.pulse?.(Math.min(1, 0.15 + 0.5 * force + 0.2 * this.arms.rhythm), 15 + 25 * force);
+      const side = source.handedness === 'left' ? 'L' : 'R';
+      if (this.felt?.[side]?.until > performance.now()) continue; // et slag går foran
+      const [hard, long] = FEEL[this.under ? 'vann' : this.ground?.[side]] ?? [1, 1];
+      source.gamepad?.hapticActuators?.[0]?.pulse?.(Math.min(1, hard * (0.18 + 0.6 * force + 0.2 * this.arms.rhythm)), long * (15 + 25 * force));
     }
     if (this.arms.leapt) { this.arms.leapt = false; this.shudder?.(0.45, 45); }
   }
@@ -435,7 +442,7 @@ export class Game {
     const hands = this.hands();
     for (const side of ['L', 'R']) {
       const hand = grips[side];
-      if (hand.fresh && hand.touch && hands[side]) this.sound.touch(side, hands[side].position, hand.force, { wall: hand.wall, trunk: hand.trunk ?? hand.over, under: this.under });
+      if (hand.fresh && hand.touch && hands[side]) (this.ground ??= {})[side] = this.sound.touch(side, hands[side].position, hand.force, { wall: hand.wall, trunk: hand.trunk ?? hand.over, under: this.under });
       if (hand.fresh && hand.touch && hands[side] && !this.under && !this.trip) {
         const trunk = hand.trunk ?? hand.over;
         this.traces.touch(this.world, this.bane, side, hands[side].position, hands[side].direction, hand.force, { against: trunk ? (trunk.stand ? 'vegg' : 'stamme') : hand.wall ? 'vegg' : null, from: this.head });
@@ -500,9 +507,11 @@ export class Game {
     const delta = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (this.asleep) {
+      this.meter?.rest();
       this.renderer.render(this.scene, this.camera);
       return;
     }
+    this.meter?.begin(now);
     this.count = (this.count ?? 0) + 1;
     if (now - (this.since ?? 0) > 1000) {
       this.fps = Math.round((this.count * 1000) / (now - (this.since ?? now - 1000)));
@@ -519,13 +528,16 @@ export class Game {
     this.comfort.update(delta, this.inVR && !this.trip && !this.light ? Math.min(1, this.dragged ?? 0) : 0);
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
+    this.world.arena?.follow(this);
     if (this.cold) this.warm();
     this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);
     if (!this.trip || this.quest.finale?.mirrored) this.quest.lobby?.mirror?.reflect(this);
     if (!this.light) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
+    this.meter?.draw();
     this.renderer.render(this.scene, this.camera);
+    this.meter?.end();
   }
 
   // Tegner alt i rommet én gang til et lite bilde ingen ser. Da er flater, bilder og figurer klare i skjermkortet,

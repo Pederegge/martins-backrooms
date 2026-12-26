@@ -1,3 +1,5 @@
+import { GRASS, LOBBY, SAND, SHIP } from './bane.js';
+
 // Rommet rundt lydene. En gang av betong, en hangar og en mark klinger ulikt, og det er det øret bruker til å kjenne at rommet er ekte.
 // Etterklangen regnes ut for hvert slags sted. Det er bare ett av stedene i gang om gangen, for brillene har ikke mye å gå på.
 
@@ -12,6 +14,11 @@ const PLACES = {
   by: { long: 1.2, dark: 1900, wait: 0.05, much: 0.2, slaps: [[0.13, 0.6], [0.21, 0.35]] },
   ute: { long: 0.6, dark: 1500, wait: 0.05, much: 0.08, slaps: [[0.16, 0.4]] },
   oy: { long: 0.6, dark: 1500, wait: 0.05, much: 0.07, slaps: [[0.18, 0.4]] },
+  hus: { long: 0.45, dark: 2400, wait: 0.004, much: 0.3 },
+  gang: { long: 0.65, dark: 3200, wait: 0.007, much: 0.27, slaps: [[0.034, 0.5], [0.068, 0.35], [0.102, 0.22]] },
+  tre: { long: 0.9, dark: 1700, wait: 0.06, much: 0.1, slaps: [[0.2, 0.35], [0.31, 0.2]] },
+  lek: { long: 0.35, dark: 3000, wait: 0.02, much: 0.07 },
+  smelte: { long: 1.9, dark: 1500, wait: 0.03, much: 0.34, slaps: [[0.07, 0.5], [0.12, 0.35]] },
   storm: { long: 0.5, dark: 1200, wait: 0.03, much: 0.07 },
 };
 const FADE = 0.12; // sekunder det tar å skru den ned før et bytte
@@ -45,17 +52,25 @@ function impulse(context, name) {
 
 // Stedene som finnes på et kart. De regnes ut mens kartet lastes, for det ville hakket om det skjedde mens du spiller.
 function placesOn(bane) {
-  if (bane.key === 'martins-kart') return ['bygg', 'lobby', 'skip']; // skipet er i introen
   if (bane.key === 'ruinbyen') return ['by', 'storm'];
   if (bane.air) return [bane.air];
   if (bane.sea) return ['hav'];
-  return { bum: ['ute'], arena: ['arena'], kopiene: ['skip'], romskip: ['skip'] }[bane.key] ?? [];
+  const names = new Set(bane.key === 'martins-kart' ? ['skip'] : []); // skipet er i introen
+  if (bane.floor.includes(LOBBY)) names.add('lobby');
+  if (bane.floor.includes(SAND)) names.add('arena');
+  if (bane.floor.includes(GRASS)) names.add('ute').add('hus');
+  else {
+    if (bane.floor.includes(SHIP)) names.add('skip');
+    names.add(bane.key === 'uendelig' ? 'gang' : 'bygg');
+  }
+  return [...names];
 }
 
 export class Klang {
   // Alt som sendes til this.in, kommer ut igjen i out.
   constructor(context, out, bane) {
     this.context = context;
+    this.bane = bane;
     this.in = context.createGain();
     this.wet = context.createGain();
     this.wet.gain.value = 0;
@@ -79,7 +94,9 @@ export class Klang {
   }
 
   // name er stedet slik atmos.js kaller det. Er det ukjent, er det helt tørt.
-  update(delta, name) {
+  update(delta, name, at = null) {
+    if (name === 'ute' && at && this.bane.roofAt(Math.floor(at.x / 2), Math.floor(at.z / 2))) name = 'hus';
+    if (name === 'bygg' && this.bane.key === 'uendelig') name = 'gang';
     if (this.swap > 0) {
       this.swap -= delta;
       if (this.swap > 0) return;

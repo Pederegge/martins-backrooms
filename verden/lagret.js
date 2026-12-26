@@ -1,8 +1,11 @@
 // Hvor langt spilleren er kommet. Skrives når du kommer til en ny bane, og brukes av «Continue» på forsiden.
 // Ligger bare i nettleseren.
-const STORE = 'chimps.lagret';
-const SINGLE = 'chimps.ettliv'; // turen i modusen Ett liv
-const HOME = 'chimps.hjemme';
+import { TESTING } from './tester.js';
+
+const own = (key) => (TESTING ? `${key}.test` : key); // på testdager røres ikke den vanlige turen
+const STORE = own('chimps.lagret');
+const SINGLE = own('chimps.ettliv'); // turen i modusen Ett liv
+const HOME = own('chimps.hjemme');
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* da begynner man forfra neste gang */ } };

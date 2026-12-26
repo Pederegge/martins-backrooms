@@ -11,6 +11,7 @@ import { Homecoming } from './hjemkomst.js';
 import { Crew } from './mannskap.js';
 import { loadJungle } from './jungel.js';
 import { loadApes } from './ape.js';
+import { LOGO, logoImage } from './logo.js';
 import { won } from './ett-liv.js';
 import { madeIt } from './lagret.js';
 
@@ -26,8 +27,10 @@ const [AWAY, TALL] = [30, 60]; // hvor langt foran jageren den er, og hvor lang,
 const [LOW, HIGH] = [-1.5, 15]; // den kommer opp bak dashbordet, og er borte så høyt oppe
 const SETTLED = 7;        // sekunder hjemme før den varme musikken kommer
 const PATIENCE = 22;      // gjør du ikke noe, tar jageren det trinnet selv
+const LOGO_WIDE = 860;    // logoen øverst i rulleteksten, i bildepunkter
+const LOGO_HIGH = 190;    // plassen den får, regnet som en linje tekst
 const TEXT = [
-  ['Chimps', 96], ['', 60],
+  ['', LOGO_HIGH],
   ['Ideas, maps and monsters', 44], ['Martin', 84], ['', 40],
   ['Made together with', 44], ['Dad', 84], ['', 40],
   ['Code, pictures and sound', 44], ['Claude', 84], ['', 40],
@@ -151,6 +154,7 @@ export class Finale extends Film {
     const { pen, map } = canvasTexture(1024, 2048);
     pen.textAlign = 'center';
     pen.lineJoin = 'round';
+    logoImage().then((logo) => { pen.drawImage(logo, 512 - LOGO_WIDE / 2, 20, LOGO_WIDE, LOGO_WIDE / LOGO); map.needsUpdate = true; }, () => {});
     let y = 20;
     for (const [text, size] of TEXT) {
       y += size * 1.15;
