@@ -303,6 +303,7 @@ export class Hut {
     this.chapter.relamp();
     this.redraw = this.time + 0.35;
     if (!save) return;
+    this.chapter.rebuilt();
     try { localStorage.setItem(STORE, JSON.stringify({ parts: [...this.parts.values()].map((p) => p.slice(0, 5)) })); } catch { /* da er basen borte neste gang, men du kan bygge videre nå */ }
   }
 

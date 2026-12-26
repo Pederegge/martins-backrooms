@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { Secret } from './hemmelig.js';
 import { Hut, PARTS } from './hytte.js';
 import { air } from './ruinlys.js';
+import { Tag } from './sisten.js';
 import { Slings } from './slenge.js';
 import { Bananas } from './villfunn.js';
-import { BANANAS, MUSHROOMS, ROPES } from './villmark.js';
+import { BANANAS, GLADE, MUSHROOMS, ROPES } from './villmark.js';
 import { Nightfall } from './villnatt.js';
 import { night } from './villstoff.js';
 
@@ -20,11 +21,12 @@ export class Wilderness extends Secret {
     this.hut = new Hut(this, this.bananas);
     this.hang(this.hut.swings);
     this.relamp();
+    this.tag = new Tag(this);
   }
 
-  get mood() { return { tension: 0.12 + 0.12 * night.value, hunted: false }; }
+  get mood() { return { tension: Math.max(0.12 + 0.12 * night.value, 0.6 * (this.tag?.heat ?? 0)), hunted: false }; }
 
-  get lines() { return ['Bananas', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
+  get lines() { return this.tag?.lines ?? ['Bananas', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
 
   // Huskene i basen er tau som alle andre, så tauene lages på nytt når det kommer en til.
   hang(swings) {
@@ -45,9 +47,22 @@ export class Wilderness extends Secret {
     this.quest.refresh();
   }
 
+  // Porten hjem er stengt mens dere leker.
+  get shut() { return 'Hit the drum to stop the game.'; }
+
   // --- Knappene ---
 
-  pressUse() { if (this.night.near && !this.hut.on) this.night.strike(); else this.hut.toggle(); }
+  pressUse() {
+    if (this.hut.on) this.hut.toggle();
+    else if (this.night.near) this.night.strike();
+    else if (this.tag.near) this.tag.beat();
+    else this.hut.toggle();
+  }
+
+  relit() { this.tag?.relit(); }
+
+  // Noe er bygget eller revet, så apene må finne nye veier der.
+  rebuilt() { this.tag?.ways.forget(GLADE.x / 2, GLADE.z / 2, GLADE.x / 2 + GLADE.n - 1, GLADE.z / 2 + GLADE.n - 1); }
 
   pressNext() { if (this.hut.on) this.hut.step(1); return this.hut.on; }
 
@@ -71,6 +86,7 @@ export class Wilderness extends Secret {
     this.bounce(delta);
     this.night.update(delta);
     this.bananas.update(delta);
+    this.tag.update(delta);
   }
 
   // Soppene kaster deg opp igjen, høyere jo fortere du kommer.
@@ -99,6 +115,7 @@ export class Wilderness extends Secret {
 
   leave() {
     this.bane.tick = null;
+    this.tag.dispose();
     this.night.leave();
     this.hut.dispose();
     super.leave();
