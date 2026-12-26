@@ -4,7 +4,7 @@
 // Kiki roper det samme som den gangen, og du husker resten. Så griper du kjettingen, og buret er tomt.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
-import { Chimp, loadApes } from './ape.js';
+import { Chimp, bodyOf, loadApes } from './ape.js';
 import { FRIENDS } from './apeliv.js';
 import * as look from './flater.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
@@ -147,9 +147,9 @@ export class Offering {
     game.sound.prepare?.('rop-kiki', 'kjetting', 'kokos', 'kast', 'metall', 'spenn', 'atmos-jungel', 'sjimp-skrik', 'sjimp-glad', 'port', 'ras');
     // En lyskaster følger henne, så du ser hvem det er. Romvesenene vil at alle skal se.
     const spot = { at: (x, y, z, nx, ny, nz) => new Float32Array(10).map((_, i) => (i < 3 ? [0.3, 0.29, 0.3][i] + [0.62, 0.55, 0.46][i] * (0.5 + 0.5 * (0.5 * ny + 0.8 * nz)) : 0)) };
-    loadApes(FRIENDS[1].look).then((file) => {
+    loadApes().then((file) => {
       if (this.gone) return;
-      this.kiki = new Chimp(file, spot, this.group, { x: X, z: Z, heading: 0, whole: true });
+      this.kiki = new Chimp(bodyOf(file, FRIENDS[1]), spot, this.group, { x: X, z: Z, heading: 0, whole: true });
       wear(this.kiki, FRIENDS[1].wears);
       this.kiki.root.scale.setScalar(FRIENDS[1].size);
       this.kiki.figure.uniforms.uAura.value.set(0.05, 0.045, 0.04); // så du ser henne der oppe i mørket
