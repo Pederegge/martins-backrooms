@@ -350,6 +350,8 @@ function shore(count, r, seed, fits) {
   return out;
 }
 
+const SEEN_AT = 34; // meter
+
 export class Critters {
   // herd: false er uten kapybaraene, der det er monstre på land.
   constructor(chapter, { herd = true } = {}) {
@@ -402,12 +404,22 @@ export class Critters {
     this.time += delta;
     const { head } = this.game;
     this.fish.material.uniforms.uWho.value.set(head.x, Math.min(head.y, -0.3), head.z);
-    this.fish.visible = lagoonAt(head.x, head.z) < 2.6;
+    this.fish.visible = lagoonAt(head.x, head.z) < 2;
+    const eel = this.eel.at;
+    this.shade.visible = this.animals.some((a) => this.sees(a));
+    this.mesh.visible = this.shade.visible || this.sees(eel);
     this.animals.forEach((a, i) => { this.live(delta, a); this.stand(a, i); });
     this.shade.geometry.attributes.place.needsUpdate = this.shade.geometry.attributes.shape.needsUpdate = true;
     this.swim(delta);
     this.pose();
     this.bones.needsUpdate = true;
+  }
+
+  // Dyr som er langt unna eller bak deg, tegnes ikke.
+  sees({ x, z }) {
+    const { head, forward } = this.game;
+    const far = Math.hypot(x - head.x, z - head.z);
+    return far < 3 || (far < SEEN_AT && (x - head.x) * forward.x + (z - head.z) * forward.z > 0.1 * far * Math.hypot(forward.x, forward.z));
   }
 
   live(delta, a) {
