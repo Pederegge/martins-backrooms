@@ -205,7 +205,7 @@ export class Duel {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, clock: 0, cheers: 0, out: 0, clicked: false, last: null, places: PLACES, around: { x: 52, z: 9.8 }, speed: V(0, 0, 0), was: null, prey: [], told: null });
+    Object.assign(this, { game, bane, clock: 0, cheers: 0, out: 0, clicked: false, last: null, places: PLACES, around: { x: 52, z: 9.8 }, drift: V(0, 0, 0), was: null, prey: [], told: null });
     this.best = recordOf('duell').score ?? 0;
     openList('duell');
     setAside(quest);
@@ -263,9 +263,9 @@ export class Duel {
   look(delta) {
     const { game, match, me } = this;
     const { head } = game;
-    if (this.was && delta > 0) this.speed.lerp(V(head.x - this.was.x, 0, head.z - this.was.z).divideScalar(delta).clampLength(0, 5), Math.min(1, delta * 6));
+    if (this.was && delta > 0) this.drift.lerp(V(head.x - this.was.x, 0, head.z - this.was.z).divideScalar(delta).clampLength(0, 5), Math.min(1, delta * 6));
     this.was = { x: head.x, z: head.z };
-    this.fighters = [{ id: 'you', at: { x: head.x, z: head.z }, low: head.y - 0.7, top: head.y + 0.1, chest: V(head.x, head.y - 0.22, head.z), speed: this.speed, down: me.down > 0 || Boolean(game.trip), safe: me.safe > 0, gold: match.isGold('you') }];
+    this.fighters = [{ id: 'you', at: { x: head.x, z: head.z }, low: head.y - 0.7, top: head.y + 0.1, chest: V(head.x, head.y - 0.22, head.z), speed: this.drift, down: me.down > 0 || Boolean(game.trip), safe: me.safe > 0, gold: match.isGold('you') }];
     for (const b of this.apes?.bots ?? []) {
       const p = match.get(b.name);
       if (!p) continue;
@@ -296,7 +296,7 @@ export class Duel {
     const { match, game } = this;
     if (match.state !== 'runde') return Boolean(game.trip);
     if (!this.playing) return true;
-    if (this.me.rounds > 0) return false;
+    if (this.me.rounds > 0) return game.blaster.busy > 0 && game.blaster.empty; // midt i en lading skjer det ingenting
     // Helt tomt. Ammoen på banen lyser sterkere til du har funnet noe, og du kan alltids daske.
     game.flat('klikk', 0.5);
     if (this.clock - (this.nagged ?? -9) > 5) { this.nagged = this.clock; game.say('Find ammo!', 1.6); }
