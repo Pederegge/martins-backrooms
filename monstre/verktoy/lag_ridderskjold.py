@@ -1,7 +1,7 @@
 """Lager skjoldene spilleren kan ha på armen. Hvert av dem er et høydekart, så form, skygger og farger kommer fra det samme.
 
 Alt er regnet ut her, og ingenting er hentet utenfra. Målene er i meter, med x langs armen, y opp og z ut fra den.
-Kjør: python lag_ridderskjold.py <navn> <ut.glb>, der navnet er engel, silverback, solkonge, lys, totem eller lava.
+Kjør: python lag_ridderskjold.py <navn> <ut.glb>, der navnet er tre, engel, silverback, solkonge, lys, totem eller lava.
 """
 import io
 import json
@@ -283,6 +283,51 @@ def engel():
     # Hva som blir gull når: .45 er stål hele tiden, .6 kanten, .75 slyngverket og ansiktet, .9 glorien og vingene
     zone=np.where(rimm>.5,.6,zone); zone=np.where((fm>.5)|gold|(lim>.5)|(on>.5),.75,zone); zone=np.where(hm|wm,.95,zone); zone=np.where(g|eye,0,zone)
     save('6',h,d,L,.11); made['zone']=zone.astype('f4')
+
+def tre():
+    # Det første skjoldet: planker, en kant av lær og et ansikt skåret i tre. Senere blir kanten, listene og ansiktet av jern.
+    p=spline([(0,.322),(.075,.312),(.145,.272),(.188,.195),(.200,.085),(.190,-.035),(.158,-.150),(.095,-.252),(0,-.335)],24)
+    d=sdf_poly(mirror(p)); h=np.zeros_like(X)
+    wide=.079; k=np.round(X/wide).astype(int); u=np.abs(X-k*wide)/(wide/2)      # fem planker, ingen helt like
+    r=np.random.default_rng(21); lift,tone=r.uniform(-.002,.002,9),r.uniform(0,1,9)
+    grain=noise(.007,4,50,.30,9); fine=noise(.0022,3,51,.5,16)
+    h+=.010+lift[k+4]-.0045*ss(u,.90,1.)+.0018*(grain-.5)+.0007*(fine-.5)
+    ends=np.exp(-((Y-np.array([.05,-.09,.02,.12,-.05,.08,-.02,.1,0])[k+4])/.0011)**2)*ss(np.abs(k),1.5,2.5); h-=.003*ends
+    crack=np.exp(-((noise(.05,4,52,.22,6)-.5)/.010)**2)*ss(noise(.08,3,53),.52,.64); h-=.0040*crack
+    knot=np.zeros_like(X)
+    for cx,cy,q in ((-.098,.165,.012),(.120,-.045,.010),(-.055,-.215,.009),(.070,.225,.008)):
+        w=np.hypot((X-cx)/q,(Y-cy)/(q*1.7)); knot=np.maximum(knot,np.exp(-w**2)*(.65+.35*np.cos(w*9)))
+    h-=.0022*knot
+    hack=np.zeros_like(X)                                                        # hakk etter gamle slag
+    for a,b in (((.055,.262),(.120,.170)),((-.150,.035),(-.085,-.035)),((.075,-.150),(.128,-.105)),((-.030,-.255),(.020,-.215))):
+        hack=np.maximum(hack,-groove(np.zeros_like(X),X,Y,[a,b],.0030,1))
+    h-=.0050*hack
+    # to lister som holder plankene sammen
+    bar=np.zeros_like(X,bool)
+    for y0 in (.205,-.165):
+        y1=y0-.35*X*X*(1 if y0>0 else -1); q=np.abs(Y-y1)/.0165; on_=(q<1)&(d>.02); z=.0145+.0055*np.sqrt(np.clip(1-q**4,0,1)); h=np.where(on_,z+.0010*(noise(.01,3,54)-.5),h); bar|=on_
+    # ansiktet
+    x,y=fromface(0,.030,.124); f,eye,cav,teeth=gorilla(x,y,0.)
+    f=groove(f,x,y,[(-.42,-.58),(-.2,-.515),(0,-.50),(.2,-.515),(.42,-.58)],.030,.17)
+    edge=np.clip(f,-1,3)*.040+.012; face=(edge>h)&(f>-.2); h=np.where(face,edge+.0006*(grain-.5),h)
+    ring=(np.hypot(x/1.02,(y+.06)/1.18)); rg=(np.abs(ring-1.0)<.075)&(~face); h=np.where(rg,np.maximum(h,.012+.008*np.sqrt(np.clip(1-((ring-1.)/.075)**2,0,1))),h); bar&=~face
+    # kanten
+    q=(d-.0115)/.0125; b=.004+.0165*np.sqrt(np.clip(1-q*q,0,1)); on_=np.abs(q)<1; h=np.where(on_,np.maximum(h*.3,b),h); rimm=ss(.0238-d,0,.0012)
+    C=np.array(mirror(p));C=np.r_[C,C[:1]];L_=np.r_[0,np.cumsum(np.hypot(*np.diff(C,axis=0).T))]; at=[]
+    for t in np.arange(.02,L_[-1],.066):
+        cx,cy=np.interp(t,L_,C[:,0]),np.interp(t,L_,C[:,1]); l=np.hypot(cx,cy); at.append((cx*(1-.0125/l),cy*(1-.0125/l)))
+    h,rv=rivets(h,at+[(sx*v,y0-.35*v*v*(1 if y0>0 else -1)) for y0,vs in ((.205,(.04,.118)),(-.165,(.04,.112))) for v in vs for sx in (-1,1)],.0066,.0048)
+    h*=ss(d,-.0005,.004)*.5+.5
+    L=Look('#6b4526',0,.62); L.put(tone[k+4]*.55,'#8a6036',0,.60); L.put((1-tone[k+4])*.35,'#4a2e1a',0,.66)
+    L.put(ss(grain,.45,.66)*.7,'#38200f',0,.70); L.put(ss(fine,.5,.72)*.45,'#a87a48',0,.55); L.put(knot,'#241208',0,.6)
+    L.put(ss(u,.90,.99)*.9,'#120a05',0,.85); L.put(np.clip(crack+ends,0,1)*.85,'#0e0703',0,.9); L.put(hack*.9,'#c09664',0,.6)
+    iron=np.clip(rimm+bar+rg+face+rv,0,1); L.put(iron,'#7b818b',1,.38); L.put(iron*ss(noise(.03,5,55),.50,.68)*.7,'#4b3a30',1,.62); L.put(rv*1.,'#a8adb6',1,.28)
+    cv=cavity_of(h,.004); L.put(ss(cv,.0007,.0022)*iron*.6,'#c6ccd4',1,.26); L.put(ss(cv,.0008,.0025)*(1-iron)*.5,'#b58a58',0,.5); L.put(ss(-cv,.0006,.0030)*.75,'#0d0805',.1,.85)
+    L.put(eye*1.,'#120804',0,.25)
+    zone=np.full_like(X,.1); zone=np.where(iron>.5,.75,zone); zone=np.where(rimm>.5,.6,zone); zone=np.where(eye,.1,zone)
+    save('7',h,d,L,.10); made['zone']=zone.astype('f4')
+    global ARM
+    ARM=ARM/.72                                                                  # skjoldet er mindre i spillet, men armen er like tykk
 
 def solkonge():
     R=np.hypot(X,Y);a=np.arctan2(X,Y);R0=.255
@@ -626,7 +671,7 @@ def write(path, shape, pictures):
 
 
 if __name__ == '__main__':
-    {'engel': engel, 'silverback': silverback, 'solkonge': solkonge, 'lys': lys, 'totem': totem, 'lava': lava}[sys.argv[1]]()
+    {'tre': tre, 'engel': engel, 'silverback': silverback, 'solkonge': solkonge, 'lys': lys, 'totem': totem, 'lava': lava}[sys.argv[1]]()
     points, faces, back = low()
     shape = Shape()
     shape.flat(points, faces[~back], lambda p: np.c_[p[:, 0] / (nx * STEP) + .5, .5 - p[:, 1] / (ny * STEP)])
