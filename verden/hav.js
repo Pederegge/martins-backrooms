@@ -5,8 +5,9 @@ import { CELL, SEA, SIZE } from './bane.js';
 import { AIR, SHORT } from './lett.js';
 import { BAD, DIM, cells, write } from './teknikk.js';
 import * as look from './flater.js';
-import { beacon, glowOf } from './dypet.js';
+import { beacon, glowOf, hush } from './dypet.js';
 import { rollC as roll } from './smaatt.js';
+import { EelFilm } from './aalfilm.js';
 
 export const PEARLS = 3;
 const LAST = PEARLS - 1; // den siste perlen er lyset på ålen, når den bor her
@@ -503,7 +504,6 @@ export class Dive {
     const hands = [...(this.game.grips?.() ?? [])].map((h) => h.position ?? h);
     if (!this.found.has(LAST) && eel.reached([this.game.head, ...hands])) {
       eel.lose();
-      this.game.shudder?.(1, 900);
       this.game.sound.once('bit');
       this.take(LAST);
     }
@@ -511,7 +511,7 @@ export class Dive {
 
   // Ålen har bitt eller stukket deg. Den slår luft ut av deg, men aldri den siste.
   sting(bitten, angry = false) {
-    this.air = Math.max(Math.min(this.air, SPARED), this.air - AIR * (bitten ? (angry ? 0.25 : 0.2) : 0.05));
+    this.air = Math.max(Math.min(this.air, SPARED), this.air - AIR * (bitten ? (angry ? 0.25 : 0.2) : 0.03));
     this.edge.material.uniforms.uSore.value = bitten ? 1 : 0.7;
     this.game.sound.once('bobler');
     if (bitten && !this.bit) { this.bit = true; this.game.say('It stings!\nYou lost some air.', 4); }
@@ -531,29 +531,35 @@ export class Dive {
     if (this.beacons[id]) this.beacons[id].visible = false;
     const left = PEARLS - this.found.size;
     this.openGate();
-    const owner = this.game.eels?.find((e) => e.pearl === id);
-    if (owner) { owner.wake(); this.alarm(owner); }
-    if (left === 1 && this.hung && !this.found.has(LAST)) {
-      this.game.say(owner ? 'It woke up!\nThe last one glows\non the giant fish.' : 'The last one glows\non the giant fish.', 5);
-      return;
-    }
-    if (!left) this.game.sound.shine('rolig', 25);
-    this.game.say(!left ? 'The gate is open!\nThey want them back!' : owner ? 'It woke up!\nSwim! Hide!' : `${left} left`, 4);
+    const owner = id === LAST ? this.game.eel : this.game.eels?.find((e) => e.pearl === id);
+    const tell = () => {
+      if (left === 1 && this.hung && !this.found.has(LAST)) { this.game.say(owner ? 'Swim! Hide!\nThe last one glows\non the giant fish.' : 'The last one glows\non the giant fish.', 5); return; }
+      if (!left) this.game.sound.shine('rolig', 25);
+      this.game.say(!left ? 'The gate is open!\nThey want them back!' : owner ? 'It woke up!\nSwim! Hide!' : `${left} left`, 4);
+    };
+    if (!owner?.big) { tell(); return; }
+    this.alarm(owner);
+    const { game } = this;
+    const chase = () => { owner.loose(game.head, game.forward); tell(); };
+    if (this.film === false) { chase(); return; }
+    this.quest.finale = new EelFilm(game, owner, { short: this.filmed, dust: this.dust }, () => { chase(); game.arrive(true); });
+    this.filmed = true;
   }
 
   // Den som eide perlen, våkner. Det høres og kjennes, og sanden virvler opp der den lå.
   alarm(eel) {
     this.game.shudder?.(1, 900);
     this.game.sound.from('titanloft', eel.at.toArray(), { level: 1.2, reach: 12 });
-    this.dust.at(eel.guard);
+    if (eel.guard) this.dust.at(eel.guard);
   }
 
   update(delta) {
     const { game } = this;
     const { head, sound } = game;
     this.dust.update(delta);
+    hush.value = Math.min(1, hush.value + delta * 0.25); // manetene våger å lyse igjen etter en stund
     // Har du lite luft, kretser de rundt deg uten å stupe, så du rekker boblene.
-    if (this.air < SHORT * 1.6) for (const eel of this.game.eels ?? []) eel.held = Math.max(eel.held ?? 0, 1.5);
+    if (this.air < SHORT * 2.4) for (const eel of this.game.eels ?? []) eel.held = Math.max(eel.held ?? 0, 1.5);
     this.knock();
     this.followEel();
     this.warn();
