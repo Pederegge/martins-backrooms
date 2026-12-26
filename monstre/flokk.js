@@ -1,6 +1,7 @@
 // Når det er mange av dem: hvem som får angripe nå, hvor de andre venter, og varselet før et slag.
 // Bare én angriper om gangen, og alltid fra den siden du ser. Kommer noen bakfra, knurrer de og går rundt deg først.
 // Hvordan de angriper, står i angrep.js.
+import * as THREE from 'three';
 import { ATTACKS, Attack, Shock, attackOf } from './angrep.js';
 import { LATE, weaponOf } from './duell.js';
 import { Rocks } from './stein.js';
@@ -20,9 +21,11 @@ const QUICK = 0.68;      // varselet i historien, der bare ett monster er etter 
 const PICKY = 4;         // så lenge venter en boss på å bruke det neste angrepet sitt før den tar et annet
 const HOLD = 0.95;       // så nær går det før det slår, ganget med størrelsen. Alle slag når fram herfra
 const PASSING = 1.5;     // så langt fra deg holder den seg som er etter en av de andre
+const SCORCH = 0.6;      // så lenge kan du stå i lava, i sekunder
 const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
 
 // Hvor hardt de presser på. together er hvor mange som kan angripe samtidig, pause og windup ganger pausene og varselet,
+// med tricks bruker de vanlige fiendene flere slag enn det ene de er kjent for,
 // firm er hvor mye mer som skal til før de mister balansen,
 // og med steady over 0 fullfører de tunge slagene selv om du treffer dem etter at retningen er låst.
 export const CALM = { together: 1, pause: 1, windup: 1, steady: 0, firm: 1 };
@@ -32,7 +35,7 @@ export class Crowd {
   // onDust(sted, størrelse) er støv uten støt, og onShoot(monster, volley) sender av gårde skudd.
   constructor(scene, slam = () => {}) {
     this.onDust = this.onShoot = () => {};
-    this.rocks = new Rocks(scene, (o) => { if (o.rock) slam(o, true); });
+    this.rocks = new Rocks(scene, (o) => { if (o.rock) slam(o, true); else if (o.burst) this.onDust(o, 0.8); });
     this.active = [];
     this.pace = { ...CALM };
     this.clock = 0;
@@ -91,10 +94,25 @@ export class Crowd {
   }
 
   // Bølgene i bakken, der ingen flokk styres.
-  ripple(delta) { for (const s of this.shocks) s.update(delta); this.rocks.update(delta); }
+  ripple(delta) { if (this.thread) this.thread.visible = false; for (const s of this.shocks) s.update(delta); this.rocks.update(delta); }
 
   // Et merke på bakken der noe kommer til å smelle.
-  mark(x, z, wide, time, rock = false) { return this.rocks.mark(x, z, wide, time, this.bane.groundAt?.(x, z) ?? 0, rock); }
+  mark(x, z, wide, time, rock = false, pool = 0) {
+    const one = this.rocks.mark(x, z, wide, time, this.bane.groundAt?.(x, z) ?? 0, rock, pool);
+    if (one) one.burst = true;
+    return one;
+  }
+
+  // Tråden edderkoppen klatrer i. Den vises så lenge noen kaller på den.
+  silk({ x, z }, y) {
+    if (!this.thread) {
+      this.thread = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 5, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xb9c0c4 }));
+      this.scene.add(this.thread);
+    }
+    this.thread.position.set(x, y + 0.6, z);
+    this.thread.scale.y = 40;
+    this.thread.visible = true;
+  }
 
   volley(m, how) { this.onShoot(m, how); }
 
@@ -131,6 +149,7 @@ export class Crowd {
   stop(m) {
     m.attack?.drop?.(); // slipper apen den holder i
     if (m.attack && m.fury && m.kind.second) m.trick = m.trick ? null : m.kind.second; // en rasende boss veksler mellom to slag
+    if (m.attack && m.kind.moves) m.trick = this.pace.tricks ? m.kind.moves[Math.floor(Math.random() * m.kind.moves.length)] : null;
     if (m.attack && m.kind.tricks) m.trick = m.kind.tricks[Math.floor(Math.random() * m.kind.tricks.length)];
     m.attack = null;
     m.windup = m.tell = 0;
@@ -160,6 +179,8 @@ export class Crowd {
     this.ripple(delta);
     const pace = { ...CALM, ...this.pace };
     const facing = Math.atan2(look.x, look.z);
+    // Du rekker å hoppe ut av lavaen før den tar deg.
+    this.burn = !player.lifted && this.rocks.burns(player) ? (this.burn ?? 0) + delta : 0;
     const up = monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0);
     // Et tungt slag som er på vei, lar seg ikke alltid stoppe.
     for (const m of up) {
@@ -186,8 +207,9 @@ export class Crowd {
       if (!up.includes(m) || !ready(m) || late) this.leave(m, late ? 2 : 0);
     }
     if (this.active.length < Math.max(1, pace.together) && this.pause <= 0) {
-      // Den som står foran deg og er nærmest, får prøve.
-      const next = up.filter((m) => ready(m) && !this.active.includes(m) && Math.abs(side(m)) < SIGHT).sort((a, b) => gap(a) - gap(b))[0];
+      // Den som står foran deg og er nærmest, får prøve. En boss går foran hjelperne sine.
+      const first = (m) => gap(m) - (m.kind.title ? 20 : 0);
+      const next = up.filter((m) => ready(m) && !this.active.includes(m) && Math.abs(side(m)) < SIGHT).sort((a, b) => first(a) - first(b))[0];
       if (next) {
         this.active.push(next);
         next.clock = 0;
@@ -257,6 +279,8 @@ export class Crowd {
   // Svarer ja når slaget treffer. Først varsler det, og da kan du slå først eller komme deg unna.
   strike(delta, m, reached, player) {
     const { hunter } = m;
+    // Det bossen har kastet, er like farlig når den er ferdig med slaget.
+    if (m.kind.title && m.away <= 0 && (this.burn > SCORCH || (!m.attack && this.rocks.hits(player)))) { this.burn = 0; this.stop(m); return true; }
     if (hunter.stun > 0 || m.away > 0 || m.sunk > 0) { if (m.attack) this.leave(m, 0); return false; }
     if (!m.attack) {
       if (!this.active.includes(m) || hunter.ring || m.rest > 0 || hunter.wait > 0 || m.clock <= GROWL || player.hidden || player.sheltered) return false;

@@ -20,8 +20,11 @@ const PULLED = 0.14;      // så langt må din egen hånd dra før taket teller 
 const GAIN = 0.26;        // så mye øker rytmen for hvert tak. Fire tak på rad gir full fart
 const BRISK = [0.8, 2.2];  // rolige tak bygger ikke fart, så du fortsatt kan gå forsiktig
 const REST = 1.1;         // sekunder uten nytt tak før rytmen går tapt
-const ROLL = 1.15;        // så fort mister du farten når du bare glir
-const BRAKE = 5;          // og når begge hendene holdes i ro mot bakken
+const ROLL = [6, 1.35];   // så fort mister du farten når du bare glir: etter ett rolig drag, og når du har fått opp rytmen
+const LULL = [0.55, 0.8];   // sekunder uten nytt tak før du bremser, også når du hadde rytmen inne
+const BRAKE = 14;         // og når en hånd holdes i ro mot bakken
+const PLANTED = 0.1;      // så lenge må den ha vært i ro, i sekunder
+const DRAGS = [5, 1];     // så mye holder en hånd igjen når den drar saktere enn du glir: uten og med rytmen inne
 const STILL = 0.5;        // saktere enn dette holder hånden igjen, i meter i sekundet
 const BACK = 0.15;        // så lite dytter du deg bakover når hånden skal fram igjen
 const PRESSED = [0.12, 0.22]; // holder du hånden så nær gulvet mens den går fram, er det fordi du vil rygge, og da virker taket helt
@@ -46,8 +49,10 @@ const RISE = 2.4;         // så fort kan armene løfte deg, og
 const LOWER = 1.6;        // så rolig kommer du ned igjen, i meter i sekundet
 const REACH = 0.12;       // så langt fra barken kan hånden være og fortsatt ha tak i en stamme
 const LOOSE = 0.3;        // og så langt ut må den før den slipper
-const CLIMB = 2.6;        // det raskeste du drar deg opp en stamme
-const FLING = 1.9;        // og farten du har med deg når du slipper
+const CLIMB = 5;          // det raskeste du drar deg opp en stamme
+const FLING = 3.4;        // og farten du har med deg når du slipper
+const FIRM = 45;          // så stivt sitter hånden fast. Lavere gjør skjelvingen mindre, men da henger kroppen etter
+const LEASH = 0.12;       // stopper noe kroppen, flytter taket seg med når hånden er så langt unna, i meter
 const FASTEST = 3.6;      // meter i sekundet, før du har fått opp rytmen
 const FASTEST_BACK = 2.6; // og bakover, der du ikke ser hvor du skal
 const FLYING = 1.1;       // og så mye fortere går det med full rytme
@@ -183,7 +188,10 @@ export class Arms {
     this.touching = false;
     this.perch = 0;       // høyden du sto i sist
     this.propped = false; // kroppen hviler på armene
-    this.climbing = false; // du henger i en stamme
+    this.climbing = false; // du holder deg fast i noe
+    this.blocked = false;  // noe stoppet kroppen mens du holdt deg fast
+    this.lead = null;      // hånden som bestemmer når du holder deg fast
+    this.groping = 0;      // så lenge du har prøvd å klatre uten å klemme, i sekunder
     this.idle = 9;        // sekunder siden sist svømmetak
     this.paddling = 0;    // så lenge du har hundesvømt, i sekunder
     this.rhythm = 0;      // 0 til 1. Bygges opp av tak på rad, og gjør at du går fortere og fortere
@@ -196,7 +204,7 @@ export class Arms {
 
   letGo() {
     this.backing = this.pulling = 0;
-    for (const h of Object.values(this.hands)) { h.touch = false; h.trunk = h.over = null; h.last = null; h.back = false; h.speed.set(0, 0, 0); }
+    for (const h of Object.values(this.hands)) { h.touch = h.hung = h.near = h.back = false; h.trunk = h.over = null; h.last = null; h.speed.set(0, 0, 0); }
     this.velocity.set(0, 0, 0);
     this.rhythm = 0;
     this.touching = false;
@@ -225,8 +233,9 @@ export class Arms {
 
   // palms er { L, R } med hendene sett fra stuegulvet, og eyes er øynene. matrix og turn sier hvor stuegulvet er i spillet.
   // look er veien du ser. low er høyden på stuegulvet i spillet, og standing er høyden øynene dine pleier å ha over det.
+  // squeeze er { L, R }: om knappen som holder hånden fast, er inne.
   // base er der low er når du står på bakken rett under deg. surface er høyden på vannflaten når du svømmer, ellers null. Svarer med hvor langt kroppen skal flyttes.
-  update(delta, bane, { palms, eyes, matrix, turn, head, look, low, standing, surface = null, busy = false, grounded, base = low }) {
+  update(delta, bane, { palms, eyes, matrix, turn, head, look, low, standing, surface = null, busy = false, grounded, base = low, squeeze = {} }) {
     const swimming = surface !== null;
     const above = low + standing - (surface ?? 0) - AFLOAT; // over 0 er du oppe av vannet
     nose(look, above > -0.3, course);
@@ -256,12 +265,13 @@ export class Arms {
     this.rested += delta;
     if (this.rested > REST) this.rhythm = Math.max(0, this.rhythm - delta * 1.2);
     let still = 0;
+    let dragging = false;
     for (const side of ['L', 'R']) {
       const hand = this.hands[side];
       const palm = palms[side];
       hand.fresh = false;
       hand.wall = false;
-      if (!palm) { hand.last = null; hand.touch = false; hand.trunk = null; hand.wet = false; hand.pulled = hand.pressed = 0; hand.speed.set(0, 0, 0); continue; }
+      if (!palm) { hand.last = null; hand.touch = false; hand.trunk = null; hand.wet = hand.hung = hand.near = false; hand.pulled = hand.pressed = 0; hand.speed.set(0, 0, 0); continue; }
       const long = stretch(palm, eyes);
       // Farten til hånden, sett fra hodet.
       const from = long.clone().sub(eyes);
@@ -273,29 +283,42 @@ export class Arms {
       hand.last = from;
       const at = long.applyMatrix4(matrix);
       const { y } = at;
+      const grip = Boolean(squeeze[side]);
+      const reached = (hand.raw ??= new THREE.Vector3()).copy(at); // der hånden ville vært uten vegger
+      if (!grip) hand.hung = false;
+      if (hand.hung) { // den slipper ikke før knappen slippes
+        hand.touch = hand.near = true;
+        hand.wet = false;
+        hand.held += delta;
+        holds.push(hand);
+        grips++;
+        continue;
+      }
       const wall = stopAt(bane, head, at);
       const met = stopAtTrunk(bane, head, at, hand.over);
-      // En løftet hånd får også tak i husvegger og kanter, der banen har slikt. En lav hånd drar deg bare fram, som før.
-      const trunk = met ?? trunkAt(bane, at.x, at.y, at.z, hand.trunk ? LOOSE : REACH) ?? (this.climbing || y > head.y - 0.3 ? bane.holdAt?.(at.x, at.y, at.z, Boolean(hand.trunk)) ?? null : null);
+      // En hånd som klemmer, får tak i stammer, husvegger og kanter uansett hvor lavt den er. Ellers legger den seg bare inntil.
+      const trunk = met ?? trunkAt(bane, at.x, at.y, at.z, grip || hand.trunk ? LOOSE : REACH) ?? (grip || y > head.y - 0.3 ? bane.holdAt?.(at.x, at.y, at.z, grip || Boolean(hand.trunk)) ?? null : null);
+      hand.near = Boolean(trunk);
       if (trunk) {
         hand.over = null;
         if (!hand.trunk) { hand.held = 0; this.met(hand); }
         hand.trunk = trunk;
         hand.held += delta;
-        // Står du på bakken, må hånden høyt opp før den løfter deg. Ellers ville du klatret når du bare går forbi.
-        if (this.climbing || y > head.y - 0.3) holds.push(hand);
         hand.touch = true;
-        grips++;
-        continue;
+        if (grip) { this.hang(hand, reached); holds.push(hand); grips++; continue; }
+        if (y > head.y - 0.3 && hand.speed.y < -0.5) this.groping += delta;
+        if (!swimming) { grips++; continue; }
       }
-      hand.trunk = null;
+      if (!trunk) hand.trunk = null;
       // Toppen av en stamme er som gulv for hendene.
       const stump = bane.trunks?.find((t) => (y > t.top - 0.3 || t === hand.over || (t.log && hand.over?.log)) && Math.hypot(at.x - t.x, at.z - t.z) < t.r + NEAR) ?? null;
       hand.over = stump;
       const ground = stump ? Math.max(stump.top, groundOf(bane, at.x, at.z)) : groundOf(bane, at.x, at.z);
       const wet = swimming && y < surface && y > ground;
-      hand.dip = wet && !hand.wet ? hand.speed.length() : 0; // så fort hånden gikk ned i vannet, til plasket
       hand.wet = wet;
+      // Kanten av vannet. Den kan du alltid holde i og dra deg opp på.
+      const rim = swimming && !wet && y - ground < SLIP && ground > surface - 0.4;
+      hand.near ||= rim;
       const touch = Boolean(wall) || y - ground < (hand.touch ? SLIP : TOUCH);
       hand.held = touch ? (hand.held ?? 0) + delta : 0;
       // Presser du hånden ned i bakken, løfter den kroppen like mye. Det regnes fra høyden du pleier å ha, så du fortsatt kan dukke.
@@ -311,12 +334,17 @@ export class Arms {
         if (!touch) { hand.touch = false; continue; }
       }
       hand.wall = Boolean(wall);
+      if (swimming && touch) hand.near = true;
       if (touch && !hand.touch) this.met(hand);
       hand.touch = touch;
       if (!touch) continue;
       grips++;
+      // Klemmer du mot bakken eller kanten, sitter hånden fast, og kroppen går dit du drar eller skyver.
+      if (grip && (!wall || (swimming && wall === CLIFF))) { this.hang(hand, reached); holds.push(hand); continue; }
       const gain = PULL * this.boost * (1 + RHYTHM * this.rhythm);
-      if (Math.hypot(hand.speed.x, hand.speed.z) < STILL) still++;
+      hand.calm = Math.hypot(hand.speed.x, hand.speed.z) < STILL ? (hand.calm ?? 0) + delta : 0;
+      if (hand.calm > PLANTED && hand.held > PLANTED) still++;
+      else if (hand.held > PLANTED) dragging = true;
       v.copy(hand.speed).multiplyScalar(-gain);
       v.y = 0;
       if (wall) {
@@ -350,7 +378,7 @@ export class Arms {
     if (!ahead) pushes = Math.min(0, ...moves.map((m) => m.f));
     this.touching = grips > 0;
     this.working = ahead > 0.4 && this.rhythm < 0.9 ? this.working + delta : this.rhythm >= 0.9 ? 0 : this.working;
-    if (this.climb(delta, holds, grounded)) return this.move;
+    if (this.climb(delta, holds)) return this.move;
 
     const glide = this.velocity;
     const leap = !swimming && (grounded || this.propped) && grips === 2 && down > LEAP;
@@ -368,7 +396,9 @@ export class Arms {
       let f = glide.x * front.x + glide.z * front.z;
       let s = glide.x * front.z - glide.z * front.x;
       // Hånden som drar mest, bestemmer. Drar du saktere enn du alt glir, glir du videre.
-      const slow = Math.exp(-(!stands ? 0 : still === 2 ? BRAKE : ROLL) * delta);
+      const roll = THREE.MathUtils.lerp(ROLL[0], ROLL[1], smooth(this.rhythm, 0.1, 0.6) * (1 - smooth(this.rested, ...LULL)));
+      const holding = dragging && ahead < f ? THREE.MathUtils.lerp(...DRAGS, this.rhythm) : 0;
+      const slow = Math.exp(-(!stands ? 0 : still && !(ahead > f * 0.5) ? BRAKE : roll + holding) * delta);
       f = ahead > Math.max(f, LEAST) ? ahead : f * slow;
       s = Math.abs(aside * SIDE) > Math.max(Math.abs(s), LEAST) ? aside * SIDE : s * slow * slow;
       if (ahead === 0 && pushes * BACK < f - 0.05 && f < 0.3) f = Math.min(f, pushes * BACK);
@@ -422,25 +452,39 @@ export class Arms {
     return { power, raw, speed: raw * gain * (PADDLE + (1 - PADDLE) * power), lift: down * gain * smooth(hand.pressed, ...PRESS) };
   }
 
-  // Henger du i en stamme, går kroppen motsatt vei av hånden, også opp og ned. Svarer nei når du ikke henger.
-  climb(delta, holds, grounded) {
+  // Hånden får fast tak der den er.
+  hang(hand, at) {
+    hand.hung = true;
+    hand.anchor = (hand.anchor ?? new THREE.Vector3()).copy(at);
+    if (!hand.fresh) this.met(hand);
+    this.lead = hand;
+    this.groping = 0;
+    if (hand.near) this.everHeld = true;
+  }
+
+  // Holder du deg fast, står hånden stille og kroppen flytter seg i stedet, alle veier. Svarer nei når du ikke holder i noe.
+  climb(delta, holds) {
     const glide = this.velocity;
     const was = this.climbing;
-    this.climbing = false;
-    if (!holds.length) {
-      if (was) glide.clampLength(0, FLING);
+    this.climbing = holds.length > 0;
+    if (!this.climbing) {
+      this.lead = null;
+      if (was) { glide.clampLength(0, FLING); this.flung = Math.hypot(glide.x, glide.z); }
       return false;
     }
-    // Hånden som drar mest nedover, bestemmer. Den andre kan flyttes opp imens. Drar ingen, bestemmer den som er mest i ro.
-    const [one, two] = holds.sort((a, b) => a.speed.y - b.speed.y);
-    const hand = two && two.speed.y - one.speed.y < 0.15 && two.speed.lengthSq() < one.speed.lengthSq() ? two : one;
-    v.copy(hand.speed).multiplyScalar(-this.boost);
-    if (grounded && v.y < LEAST) return false; // du bare holder i den mens du står
-    if (v.length() < LEAST) v.set(0, 0, 0);
-    glide.copy(v.clampLength(0, CLIMB * this.boost));
-    this.climbing = true;
+    if (!was) { this.rhythm = 0; this.flung = 0; }
+    // Den siste hånden som tok tak, bestemmer. Den andre blir med og kan slippe når som helst.
+    if (!holds.includes(this.lead)) { this.lead = holds[0]; this.lead.anchor.copy(this.lead.raw); }
+    for (const h of holds) if (h !== this.lead) h.anchor.copy(h.raw);
+    const { anchor, raw } = this.lead;
+    this.move.copy(anchor).sub(raw);
+    const flat = Math.hypot(this.move.x, this.move.z);
+    if (this.blocked && flat > LEASH) { this.move.x *= LEASH / flat; this.move.z *= LEASH / flat; }
+    if (this.blocked && Math.abs(this.move.y) > LEASH) this.move.y = Math.sign(this.move.y) * LEASH;
+    if (this.blocked) anchor.copy(raw).add(this.move);
+    this.move.multiplyScalar(1 - Math.exp(-FIRM * delta)).clampLength(0, CLIMB * Math.sqrt(this.boost) * delta);
+    glide.lerp(v.copy(this.move).divideScalar(delta), 1 - Math.exp(-18 * delta));
     this.propped = false;
-    this.move.copy(glide).multiplyScalar(delta);
     return true;
   }
 
