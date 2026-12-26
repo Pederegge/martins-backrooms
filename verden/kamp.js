@@ -5,6 +5,7 @@ import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
 import { Max, hasMax } from './max.js';
+import { STANDS } from '../monstre/spyd.js';
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
 // pace er hvor hissige de er til å angripe, se monstre/flokk.js. Gladiator er hissigere enn dette, se gladiator.js.
@@ -12,8 +13,8 @@ const WAVES = [
   { kinds: ['vanlig', 'liten', 'kryper'], most: 2, prize: 'sverddel', pace: { pause: 0.9, windup: 1.1 } },
   { kinds: ['kryper', 'sag', 'liten', 'stor', 'vanlig'], most: 3, prize: 'sverddel', pace: { pause: 0.7, windup: 1.05, steady: 1 } },
   { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true, pace: { pause: 1.1, windup: 1.15 } },
-  { kinds: ['spytter', 'kriger', 'kryper', 'stor', 'sag', 'liten'], most: 3, prize: 'sverddel', pace: { pause: 0.55, windup: 1, steady: 1, together: 2 } },
-  { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.7, windup: 1.1, steady: 1 } },
+  { kinds: ['spytter', 'kriger', 'kryper', 'stor', 'sag', 'liten'], most: 3, prize: 'sverddel', pace: { pause: 0.55, windup: 1, steady: 1, together: 2, tricks: true } },
+  { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.7, windup: 1.1, steady: 1, tricks: true } },
 ];
 // Alle slagene som trengs, så figurene er hentet før kampen begynner.
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');
@@ -31,6 +32,8 @@ export class Fight {
     wave = Math.min(wave, WAVES.length);
     this.quest = quest;
     this.spot = spot;          // der delene til sverdet dukker opp
+    this.spears = STANDS;
+    this.storm = 3;            // det er tre deler til sverdet her, så lynet kommer med den siste
     this.wave = wave;          // hvor mange bølger som har begynt, med bossen
     this.state = 'sverd';      // sverd, pause, slag, del, konsoll og ferdig
     this.wait = 0;

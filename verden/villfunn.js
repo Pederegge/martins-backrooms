@@ -1,7 +1,7 @@
 // Gullbananene som er gjemt i den store jungelen. De du har funnet, huskes i nettleseren, og de låser opp nye ting å bygge med.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { SHAPES } from './hytte.js';
+import { SHAPES } from './byggedeler.js';
 import { gritMany, Pile } from './ruinlys.js';
 import { banana } from './oppgaver.js';
 import { TESTING } from './tester.js';

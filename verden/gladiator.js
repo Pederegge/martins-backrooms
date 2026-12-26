@@ -12,6 +12,7 @@ import { Meal } from '../monstre/sluk.js';
 import { Colossus } from '../monstre/kjempekamp.js';
 import { Deep } from '../monstre/blekkampen.js';
 import { KINDS } from '../monstre/monster.js';
+import { STANDS } from '../monstre/spyd.js';
 
 const LIVES = 3;         // så mange liv begynner du med
 const FULL = 5;          // har du så mange, får du en evne i stedet for et liv
@@ -24,6 +25,7 @@ const CROWD = [2, 3, 3, 4]; // så mange kan være oppe samtidig i de første b�
 const DOUBLE = 2;        // fra denne bølgen kan to angripe samtidig
 const TRIPLE = 8;        // og fra denne tre
 const STEADY = 2;        // fra denne bølgen fullfører de tunge slagene, også når du treffer dem. Da må du gå unna
+const TRICKY = 4;        // og fra denne har de vanlige fiendene flere slag å velge mellom
 const HARD = 10;         // men den første bossen kan stoppes med sverdet
 const GATE = { x: 16, y: 23 };   // portalen tilbake til lobbyen
 const MORE = 1.5;        // så mange flere fiender er det fordi du har to med deg
@@ -45,13 +47,16 @@ const FIRSTS = ['vanlig', 'liten', 'kryper'];
 const LATER = ['sagmann', 'mutant', 'sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
 // Bossene på bølge 5, 10, 15 og så videre, og figuren hver av dem trenger. Etterpå er det tilfeldig hvem av de vanskeligste som kommer.
 // blows er hvor mange slag de tåler. titan og kraken er for store til å være vanlige monstre, og har egne filer, se HUGE.
+// På bølge 10 og 15 kommer de to største. Den du ikke møtte sist, kommer først, se chiefOf.
 const CHIEFS = [
-  { kind: 'golemboss', blows: 11 }, { kind: 'titan', blows: 32 }, { kind: 'kraken', blows: 40 }, { kind: 'edderkoppboss', blows: 18 }, { kind: 'bukkboss', blows: 21 }, { kind: 'bamseboss', blows: 22 }, { kind: 'ormboss', blows: 26 }, { kind: 'romboss', blows: 29 }, { kind: 'kjempeboss', blows: 36 }, { kind: 'titan', blows: 60 }, { kind: 'kraken', blows: 66 },
+  { kind: 'golemboss', blows: 11 }, null, null, { kind: 'edderkoppboss', blows: 18 }, { kind: 'bukkboss', blows: 21 }, { kind: 'bamseboss', blows: 22 }, { kind: 'ormboss', blows: 26 }, { kind: 'romboss', blows: 29 }, { kind: 'kjempeboss', blows: 36 }, { kind: 'titan', blows: 80 }, { kind: 'kraken', blows: 66 },
 ];
+const BIGGEST = { titan: [46, 54], kraken: [36, 44] }; // slagene de tåler på bølge 10 og på bølge 15
+const MET = 'martins-backrooms.sistekjempe';
 export const HUGE = { titan: Colossus, kraken: Deep };
 const BODIES = ['golem', 'edderkopp', 'bukk', 'bamse', 'orm', 'romvesen'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
-const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'sverddel'];
+const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'liv', 'evne', 'sverddel', 'liv', 'evne', 'sverddel', 'evne', 'liv', 'sverddel'];
 const BOW = [6, 0.1]; // fra denne bølgen kan buen være premien, og så ofte. Høyst én gang i hver kamp
 const SHIELD = 4; // skjoldet ligger ved siden av premien etter den første bølgen, og en ny del så ofte. De ligger der til du tar dem
 const HINTS = {
@@ -66,14 +71,16 @@ export const dangerOf = (wave) => Math.min(2.5, 0.2 + 0.2 * (wave - 1));
 // firm er hvor mye mer som skal til før de mister balansen, og hvor mye kortere de står åpne. Se monstre/flokk.js.
 export function paceOf(wave) {
   const k = Math.min(1, (wave - 1) / 7);
-  return { windup: 0.95 - 0.27 * k, pause: 0.45 - 0.3 * k, together: 1 + (wave >= DOUBLE) + (wave >= TRIPLE), firm: 1 + 0.9 * k, steady: wave < STEADY || (wave % BOSS === 0 && wave < HARD) ? 0 : 1 };
+  return { windup: 0.95 - 0.27 * k, pause: 0.45 - 0.3 * k, together: 1 + (wave >= DOUBLE) + (wave >= TRIPLE), firm: 1 + 0.9 * k, tricks: wave >= TRICKY, steady: wave < STEADY || (wave % BOSS === 0 && wave < HARD) ? 0 : 1 };
 }
 
 // Hvem som er sjefen på denne bølgen. bodies er kroppene som er hentet. Mangler den, kommer den gamle med blasteren.
-export function chiefOf(wave, bodies, random = Math.random) {
+export function chiefOf(wave, bodies, random = Math.random, met = 'titan') {
   const nth = wave / BOSS - 1;
-  const chief = CHIEFS[nth] ?? CHIEFS[5 + Math.floor(random() * (CHIEFS.length - 5))];
-  if (chief.kind in HUGE && !bodies.has(chief.kind)) return chiefOf(wave + BOSS, bodies, random);
+  const first = met === 'kraken' ? 'titan' : 'kraken';
+  const giant = nth === 1 ? first : nth === 2 ? (first === 'titan' ? 'kraken' : 'titan') : null;
+  const chief = giant ? { kind: giant, blows: BIGGEST[giant][nth - 1] } : CHIEFS[nth] ?? CHIEFS[5 + Math.floor(random() * (CHIEFS.length - 5))];
+  if (chief.kind in HUGE && !bodies.has(chief.kind)) return chiefOf(wave + BOSS, bodies, random, met);
   return bodies.has(KINDS[chief.kind]?.figure ?? chief.kind) ? chief : { kind: 'miniboss', blows: TOUGH[0] + TOUGH[1] * (nth + 1) };
 }
 
@@ -196,6 +203,7 @@ export class Gladiator {
     setAside(quest);
     this.board = standBoard(quest);
     const water = bane.things.find((t) => t.type === 'sverd');
+    this.spears = STANDS;
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
     this.ready = new Set(FIRSTS);
     this.bodies = new Set(); // og kroppene bossene trenger
@@ -224,6 +232,7 @@ export class Gladiator {
   // Alt er som første gang: sverdet står i vannet, og portalen hjem er åpen.
   begin() {
     const { game, quest } = this;
+    try { this.met = localStorage.getItem(MET) ?? undefined; } catch { /* da er det sjømonsteret som kommer først */ }
     Object.assign(this, { state: 'sverd', wave: 0, time: 0, felled: 0, wait: 0, before: 0, improved: false, bowed: false });
     this.bane.settings.danger = 0;
     this.dropPrize();
@@ -317,7 +326,8 @@ export class Gladiator {
     this.dropPrize();
     this.bane.settings.danger = dangerOf(this.wave);
     const boss = this.wave % BOSS === 0;
-    this.chief = boss ? chiefOf(this.wave, this.bodies) : null;
+    this.chief = boss ? chiefOf(this.wave, this.bodies, Math.random, this.met) : null;
+    if (this.wave === 2 * BOSS && this.chief.kind in HUGE) try { localStorage.setItem(MET, this.chief.kind); } catch { /* da kommer den samme først neste gang */ }
     const kinds = foesOf(this.wave, Math.random, this.ready, this.chief?.kind);
     shutGate(game);
     game.sound.once('horn');

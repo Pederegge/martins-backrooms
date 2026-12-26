@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Fires } from './bakkelys.js';
 import * as look from './flater.js';
 import { shared } from './flater.js';
-import { SHAPES } from './hytte.js';
+import { SHAPES } from './byggedeler.js';
 import { Pile, gritMany, setMood } from './ruinlys.js';
 import { rich } from './dagslys.js';
 import { DECKS, FIRE, MUSHROOMS, PIER, RUIN, ground } from './villmark.js';

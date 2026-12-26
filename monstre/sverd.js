@@ -1,4 +1,5 @@
 // Strømsverdet. Det står i vannet til du drar det opp, og blir sterkere for hver del du setter på.
+// Snurreangrepet, lynet og bølgene ligger i sverdkraft.js.
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
 import { swordMesh } from './klinge.js';
@@ -6,7 +7,7 @@ import { fistAt } from './kropp.js';
 
 export { swordMesh, swordPartMesh } from './klinge.js';
 
-export const MOST_POWER = 4;
+export const MOST_POWER = 6;
 const REACH = 0.3;        // så nær skaftet må hånden være, i meter
 const PULL = 0.4;         // så langt må det dras opp før det løsner
 const SWING = 3.6;        // så fort må bladet gå for å slå, i meter i sekundet
@@ -183,5 +184,6 @@ export class Sword {
   hit(who) {
     this.hits.set(who, AGAIN);
     this.flash = 0.8;
+    this.struck = true;  // spillet lager lyden, og setter den tilbake
   }
 }

@@ -16,7 +16,7 @@ const CREEP = 0.4;        // saktere enn dette er bare at hodet rører på seg, 
 
 // Oppgavene. Hver liste gås gjennom ovenfra og ned, så de blir vanskeligere. Vil man ha andre oppgaver, er det bare å bytte linjene her.
 // on er det som teller, goal hvor mye som skal til, og best betyr at alt må skje i én runde. Er lista ferdig, kommer de med again på nytt.
-// Det som kan telles: meter, hopp, opp, kurv, klem, nugget, banan, sted, hjem, leder, og det som er i ROUNDS.
+// Det som kan telles: meter, hopp, opp, kurv, klem, nugget, banan, sanket, bygd, sted, hjem, leder, og det som er i ROUNDS.
 export const LISTS = {
   move: [
     { id: 'gaa1', text: 'Move 100 metres', on: 'meter', goal: 100, points: 15 },
@@ -51,11 +51,14 @@ export const LISTS = {
     { id: 'klem1', text: 'Get a hug from an ape', on: 'klem', goal: 1, points: 15 },
     { id: 'nugget1', text: 'Find a gold nugget', on: 'nugget', goal: 1, points: 20 },
     { id: 'sted1', text: 'Story: reach a new place', on: 'sted', goal: 1, points: 25 },
+    { id: 'sank1', text: 'Jungle: gather 20 materials', on: 'sanket', goal: 20, points: 20 },
+    { id: 'bygg1', text: 'Jungle: build 10 parts', on: 'bygd', goal: 10, points: 20 },
     { id: 'banan1', text: 'Jungle: find a gold banana', on: 'banan', goal: 1, points: 20 },
     { id: 'nugget3', text: 'Find 3 gold nuggets', on: 'nugget', goal: 3, points: 40 },
     { id: 'sted3', text: 'Story: reach 3 new places', on: 'sted', goal: 3, points: 60 },
     { id: 'banan4', text: 'Jungle: find 4 gold bananas', on: 'banan', goal: 4, points: 50 },
     { id: 'hjem', text: 'Story: get back home', on: 'hjem', goal: 1, points: 150, again: true },
+    { id: 'bygg2', text: 'Jungle: build 60 parts', on: 'bygd', goal: 60, points: 50, again: true },
     { id: 'nugget5', text: 'Find 5 gold nuggets', on: 'nugget', goal: 5, points: 80 },
     { id: 'klem2', text: 'Get 5 hugs from the apes', on: 'klem', goal: 5, points: 25, again: true },
   ],
