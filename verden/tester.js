@@ -22,4 +22,5 @@ export const STOPS = [
   { name: 'Secret: blocks', map: 'klosser', trip: bring('klosser') },
   { name: 'Secret: lava', map: 'lava', trip: bring('lava', armed) },
   { name: 'The big jungle', map: 'jungel', trip: bring('jungel') },
+  { name: 'Above the trees', map: 'krone', trip: bring('krone') },
 ];
