@@ -1,14 +1,20 @@
-// Veien fra lobbyen og inn i historien. Du ser Kiki bli dratt ut døra, se utdratt.js, og skal etter. Til du har gått ut av døra, lyser det en stripe i gulvet fra føttene dine og dit,
-// døra skinner, vennene roper der ute, og Mango sier ifra. Alt er borte når du er ute, og kommer ikke igjen når du har funnet noe.
+// Veien fra lobbyen og inn i historien. Du ser Kiki bli dratt ut døra, se utdratt.js, og skal etter. Døra skinner, og vennene roper der ute.
+// Blir du stående, sier Mango ifra og det lyser en stripe i gulvet dit. Rett utenfor ligger blomsten hun hadde i håret, og der forteller Mango hva dere må gjøre.
+// Lyset er borte når du er ute, og kommer ikke igjen når du har funnet noe.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
+import { tell, telling } from './fortell.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
+import { lying } from './pynt.js';
+import { gap } from './smaatt.js';
 import { DraggedOut } from './utdratt.js';
 import { Trail } from './veiviser.js';
 
 const EVERY = [5, 8];     // sekunder mellom ropene
 const OUT = 4.5;          // så langt utenfor døra roper de, i meter
-const REMINDS = [14, 34]; // er du fortsatt her etter så lenge, sier Mango det igjen
+const REMINDS = [14, 34]; // er du fortsatt her etter så lenge, sier Mango det igjen, og da kommer stripa i gulvet
+const LIES = 2.3;         // så langt utenfor døra ligger blomsten, i meter
+const [NEAR, LATER, BIG] = [2.4, 6, 1.7]; // så nær må du være før Mango ser den, så lenge venter han ellers, og så stor er den
 const AMBER = [1, 0.66, 0.2];
 const STRONG = 1.1;
 
@@ -23,12 +29,37 @@ export class StartWay {
     this.goal = [{ x: Math.floor(door.x / CELL), y: Math.floor(door.z / CELL) }];
     this.shine = shineAround([at.x, at.y, at.z, 0.3], 0.02, [0.95, 0.66, 0.24], { rays: rays(), pool: pool(), specks: specks() });
     this.trail = new Trail(quest.bane, { colour: AMBER, strong: STRONG });
+    this.trail.mesh.visible = false;
     quest.group.add(this.shine, this.trail.mesh);
+    if (quest.dusk) this.leave();
+  }
+
+  // Blomsten hennes, i et svakt, varmt skjær på gulvet.
+  leave() {
+    const at = this.lobby.gate.localToWorld(new THREE.Vector3(0.35, 0, -LIES));
+    this.flower = lying('flower', BIG);
+    this.flower.position.set(at.x, 0, at.z);
+    this.gleam = shineAround([at.x, 0.35, at.z, 0.3], 0.02, [0.5, 0.26, 0.2], { rays: rays(), pool: pool(), specks: specks() });
+    this.quest.group.add(this.flower, this.gleam);
+  }
+
+  // Ute i gangen: først blomsten, så hva dere må gjøre. Aldri mens noe jager deg.
+  explain(delta) {
+    const { game, quest } = this;
+    if (this.part === 2 || game.trip || quest.finale) return;
+    this.outside = (this.outside ?? 0) + delta;
+    if (!this.part) {
+      if (gap(game.head, this.flower.position) > NEAR && this.outside < LATER) return;
+      this.part = 1;
+      tell(game, 'kiki-ting');
+      game.sound?.from('apeop-kiki', [this.flower.position.x, 1, this.flower.position.z], { level: 0.35, rate: 1.05, reach: 3 }); // som et minne om henne
+      game.shudder?.(0.3, 80);
+    } else if (!telling(game)) { this.part = 2; tell(game, 'nokkel'); }
   }
 
   update(delta) {
     const { game, lobby, quest } = this;
-    if (this.done) return;
+    if (this.done) { if (this.flower) this.explain(delta); return; }
     this.kiki?.update(delta);
     if (this.kiki?.over) { this.kiki.dispose(); this.kiki = null; game.say('Follow her!', 4); this.followed = true; }
     if (lobby.where() === 'ute' || quest.carried.size) { this.finish(); return; }
@@ -36,7 +67,7 @@ export class StartWay {
     this.time += delta;
     this.trail.update(delta, { x: Math.floor(head.x / CELL), y: Math.floor(head.z / CELL) }, this.goal, game.light || game.seated);
     if (game.seated) return;
-    if (this.time > REMINDS[this.told] && !game.note.visible) { this.told++; game.say(this.followed ? 'They took Kiki!\nFollow the lights.' : 'Our friends are out there!\nFollow the lights.', 5); }
+    if (this.time > REMINDS[this.told] && !game.note.visible) { this.told++; this.trail.mesh.visible = true; game.say(this.followed ? 'They took Kiki!\nOut that door!' : 'Our friends are out there!\nOut that door!', 5); }
     this.wait -= delta;
     if (this.wait > 0 || this.kiki) return;
     this.wait = EVERY[0] + (EVERY[1] - EVERY[0]) * Math.random();
@@ -47,8 +78,8 @@ export class StartWay {
   finish() {
     if (this.done) return;
     this.done = true;
-    if (!this.quest.carried.size) this.game.say(this.followed ? 'She is gone!\nFind the 4 key pieces.' : 'Find the 4 key pieces.', 5);
-    this.dispose();
+    if (!this.quest.carried.size && !this.flower) this.game.say('Find the 4 key pieces.', 5);
+    this.dim();
   }
 
   // Du våkner i lobbyen for første gang, og ser Kiki bli dratt ut. Senere er alt i rommet åpnet, og da blir det for mye å tegne med dem også.
@@ -57,10 +88,22 @@ export class StartWay {
   // Der du kommer på beina da, nær døra.
   get stands() { return this.kiki?.stands; }
 
-  dispose() {
+  // Lyset som viser veien ut, er borte. Blomsten blir liggende.
+  dim() {
     this.kiki?.dispose();
     this.kiki = null;
-    for (const o of [this.shine, this.trail.mesh]) {
+    this.clear(this.shine, this.trail.mesh);
+  }
+
+  dispose() {
+    if (!this.done) this.dim();
+    this.done = true;
+    if (this.flower) this.clear(this.flower, this.gleam);
+    this.flower = null;
+  }
+
+  clear(...things) {
+    for (const o of things) {
       o.removeFromParent();
       o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
     }

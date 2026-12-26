@@ -31,7 +31,7 @@ export const PRANKS = 2;       // så mange av husene har noe som venter på deg
 export const COPIES = { health: 3, chase: 2.2, stamina: 12, breath: 6 };
 
 // Hvor mange monstre som er på hvert kart. Der det ikke står noe, bestemmer kartet selv.
-export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 3 };
+export const MONSTERS = { 'martins-kart': 4, bum: 2, romskip: 3 };
 
 // Den første banen er den letteste: monstrene er litt tregere der, og gir seg før. De skal likevel søke etter deg og følge etter. I brillene løper man 3,6 meter i sekundet, så alt under det halve føles som om de ikke bryr seg. Se monstre/jeger.js.
 // På romskipet får du litt mer fred, for der er det også hender ovenfra. Bare ett av dem jager deg om gangen. restless er hvor lenge det går uten å ha sett deg før det går dit du er. turns er sekunder de andre venter etterpå, og later hvor mye lenger hvert av dem går rundt før det bryr seg om deg.

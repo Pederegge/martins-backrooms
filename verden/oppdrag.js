@@ -28,6 +28,7 @@ import { LampSmash } from './lampeknus.js';
 import { Lobby, TOP } from './lobby.js';
 import { Dusk } from './skumring.js';
 import { StartWay } from './startvei.js';
+import { Unease } from './uhygge.js';
 import { loadCockpit } from './cockpit.js';
 import { fighterModel } from './jager.js';
 import { Dive, nacre } from './hav.js';
@@ -168,6 +169,8 @@ export class Quest {
     this.friends = null;
     this.dusk?.dispose();
     this.dusk = null;
+    this.unease?.dispose();
+    this.unease = null;
     this.way?.dispose();
     this.way = null;
     this.lobby?.dispose();
@@ -259,6 +262,7 @@ export class Quest {
     this.fakes = bane.key === 'bum' ? new WindowApes(this) : null;
     this.calls = ['martins-kart', 'bum', 'oya'].includes(bane.key) && !wasHome() ? new FarCalls(this) : null;
     this.dusk = this.lobby && isNew() ? new Dusk(this) : null; // første gang er lobbyen mørk
+    this.unease = this.lobby && this.table ? new Unease(this) : null;
     this.way = this.lobby && this.table && !this.key && !this.carried.size && !this.placed.size ? new StartWay(this) : null;
     this.smash = this.table && bane.key === 'martins-kart' ? new LampSmash(this) : null; // kokosnøtter og lamper
     this.group.add(this.panel);
@@ -802,6 +806,7 @@ export class Quest {
     this.best?.update(delta);
     if (!this.opening) this.way?.update(delta);
     this.dusk?.update(delta); // etter tavlene, for den demper dem
+    this.unease?.update(delta);
     signIn(game, delta);
     this.outfit.update(delta);
     this.traces?.update(delta);
