@@ -1,7 +1,7 @@
-// Bot for øya: tar kassen, nøklene, vennen og flukten til portalen. Unngår vaktenes syn slik et barn med radar ville gjort.
+// Bot for øya: tar busken, nøklene, vennen og flukten til portalen. Unngår vaktenes syn slik et barn med radar ville gjort.
 C.log=[]; C.note=(w)=>C.log.push(T.t.toFixed(1)+' '+w); C.taken=0; C.alarms=0; C.stand=0;
 C.island=()=>{ const g=T.game,c=g.quest.chapter; C.c=c;
-  if(C.crate!==false&&!c.owned) return {what:'kasse',x:30.6,z:50.4,near:0.8};
+  if(C.crate!==false&&!c.owned) return {what:'busk',x:30.6,z:50.4,near:0.8};
   const head=g.head; const far=(p)=>Math.hypot(p.x-head.x,p.z-head.z);
   const n=c.gates.findIndex(q=>!q.open);
   if(n>=0) { const p=[...c.wanted].sort((a,b)=>far(a)-far(b))[0]; return {what:c.has(n)?'port':'nøkkel',x:p.x,z:p.z,near:c.has(n)?0.6:0.5}; }
