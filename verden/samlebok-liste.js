@@ -1,6 +1,6 @@
 // Alt som kan samles, side for side, og premiene. Vil man ha noe mer i boka, er det bare å legge til en linje her. Sperren (sperre/boka.cjs) sier fra når noe i spillet mangler.
 // name står under bildet, og hint er hjelpen du får når du mangler det. have svarer med hvor mange du har, og of er hvor mange det finnes.
-// Bildene ligger i bilder/bokbilder-4.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
+// Bildene ligger i bilder/bokbilder-6.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
 import { FRIENDS } from './apeliv.js';
 import { PARTS } from './byggedeler.js';
 import { note, noted } from './funn.js';
@@ -31,7 +31,7 @@ const FOES = [
   ['sag', 'The saw', 'You hear it before you see it.'], ['kriger', 'The warrior', 'It waits in the arena.'], ['skjold', 'The shield', 'Block it. Then strike.'],
   ['kryper', 'The crawler', 'Fastest of them all.'], ['hornet', 'The horned', 'Break the bones it wears.'], ['spytter', 'The spitter', 'Hit its spit back.'],
   ['kjempe', 'The giant', 'It comes late in Gladiator.'], ['mutant', 'The mutant', 'It waves like a friend.'], ['sagmann', 'Saw monster', 'Gladiator, after wave 6.'],
-  ['kopi', 'The mimic', 'It looks like your friend.'], ['vakt', 'The guard', 'Bonk one on the island.'], ['miniboss', 'The gunner', 'He shoots in the arena.'], ['aal', 'The deep eel', 'Take all the pearls. Then swim!', { wide: true }],
+  ['bamsejeger', 'The rotten teddy', 'It waves when the sun goes down.'], ['kopi', 'The mimic', 'It looks like your friend.'], ['vakt', 'The guard', 'Bonk one on the island.'], ['miniboss', 'The gunner', 'He shoots in the arena.'], ['aal', 'The deep eel', 'Take all the pearls. Then swim!', { wide: true }],
 ];
 const TROPHIES = {
   gladiator: ['Reach wave 5', (r) => r.wave >= 5], duell: ['Get 5 bonks in one round', (r) => r.score >= 5], overlev: ['Beat the giant', (r) => r.night >= 5],

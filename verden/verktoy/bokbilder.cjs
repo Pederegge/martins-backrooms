@@ -1,11 +1,11 @@
-// Lager bilder/bokbilder-4.webp og samlebok-bilder.js, bildene i samleboka. Kjøres når noe nytt er lagt til i samlebok-liste.js.
+// Lager bilder/bokbilder-6.webp og samlebok-bilder.js, bildene i samleboka. Kjøres når noe nytt er lagt til i samlebok-liste.js.
 // node verden/verktoy/bokbilder.cjs [mappe] [id ...]   (trenger playwright)
 // Uten id lages bare de som mangler. Steder, venner og spill kan ikke lages her: legg <id>.png i mappa. Finnes en fil der, går den foran.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '../..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
-const [SHEET, LIST] = ['bilder/bokbilder-4.webp', 'samlebok-bilder.js'].map((f) => path.join(ROOT, 'verden', f));
+const [SHEET, LIST] = ['bilder/bokbilder-6.webp', 'samlebok-bilder.js'].map((f) => path.join(ROOT, 'verden', f));
 const [folder, ...only] = process.argv.slice(2);
 
 (async () => {
@@ -53,7 +53,7 @@ const [folder, ...only] = process.argv.slice(2);
   fs.writeFileSync(SHEET, Buffer.from(url.split(',')[1], 'base64'));
   const rows = [];
   for (let i = 0; i < have.length; i += COLUMNS) rows.push(`  ${have.slice(i, i + COLUMNS).map((id) => `'${id}'`).join(', ')},`);
-  fs.writeFileSync(LIST, `// Laget av verktoy/bokbilder.cjs. Bildene i bilder/bokbilder-4.webp, i rekkefølgen de ligger.\nexport const [CELL, COLUMNS] = [${CELL}, ${COLUMNS}];\nexport const SHOWN = [\n${rows.join('\n')}\n];\n`);
+  fs.writeFileSync(LIST, `// Laget av verktoy/bokbilder.cjs. Bildene i bilder/bokbilder-6.webp, i rekkefølgen de ligger.\nexport const [CELL, COLUMNS] = [${CELL}, ${COLUMNS}];\nexport const SHOWN = [\n${rows.join('\n')}\n];\n`);
   console.log(`${have.length} bilder, ${Math.round(fs.statSync(SHEET).size / 1024)} kB. Mangler: ${missing.join(', ') || 'ingen'}`);
   await browser.close();
   server.close();
