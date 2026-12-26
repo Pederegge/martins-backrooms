@@ -623,6 +623,7 @@ export class Colossus {
     this.rocks.clear();
     Object.assign(this.hand, { much: 0, lies: false });
     this.boss.health = 0;
+    this.game.dropAmmo?.(this.figure.neck.clone().setY(0), 3);
     this.go('dør');
     game.slow(0.8, 0.25);
     this.voice(0.65, 1.6);
