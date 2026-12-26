@@ -25,8 +25,9 @@ const MARVEL = 4.5;  // sekunder du får se illusjonen rase før du blir bedt om
 const MERCY = { windup: 0.2, pause: 0.5, most: 3 }; // og ikke roligere enn etter så mange liv
 
 export class Fight {
-  // Med wave er de første bølgene alt slått, og sverdet er ditt.
-  constructor(quest, spot, wave = 0) {
+  // Med wave er de første bølgene alt slått, og sverdet er ditt. owed sier at delen etter den siste av dem ligger igjen, og friends er de som lever.
+  constructor(quest, spot, wave = 0, { owed = false, friends } = {}) {
+    wave = Math.min(wave, WAVES.length);
     this.quest = quest;
     this.spot = spot;          // der delene til sverdet dukker opp
     this.wave = wave;          // hvor mange bølger som har begynt, med bossen
@@ -36,10 +37,16 @@ export class Fight {
     this.left = null;          // fiendene som var igjen da du mistet det siste
     this.boss = Infinity;      // det bossen har igjen å gå på
     const { x, z } = quest.game.head;
-    this.friends = quest.friends = new Friends(quest, [[31.4, 56.8], [34.7, 57], [33.2, 55.4], [32.1, 58]], { home: { x, z, r: 4.5 } });
+    this.friends = quest.friends = new Friends(quest, [[31.4, 56.8], [34.7, 57], [33.2, 55.4], [32.1, 58]], { home: { x, z, r: 4.5 }, ids: friends });
+    this.kept = null;          // det som lagres, så du kan gå ut og fortsette etter den siste bølgen du slo
+    if (wave) this.keep(owed);
+    const prize = owed && WAVES[wave - 1]?.prize;
+    if (prize) Object.assign(this, { state: 'del', part: quest.addItem(prize, spot), wait: 6 });
     quest.game.world.arena?.illusion.mend();
     quest.game.world.setAlarm(false);
   }
+
+  keep(owed) { this.kept = { wave: this.wave, owed, friends: [...this.friends.ids] }; }
 
   get done() { return this.state === 'ferdig'; }
 
@@ -63,7 +70,10 @@ export class Fight {
     const { game } = quest;
     this.wait -= delta;
     this.friends.update(delta);
-    if (state === 'sverd' && game.sword?.owned) this.rest(6);
+    if (state === 'sverd' && game.sword?.owned) {
+      if (this.wave < WAVES.length) this.rest(6);
+      else this.showMachine();
+    }
     if (state === 'pause' && this.wait <= 0) {
       const { boss, pace: hard, ...w } = WAVES[this.wave];
       const kinds = this.left ?? w.kinds;
@@ -92,8 +102,14 @@ export class Fight {
         this.part = quest.addItem(prize, this.spot);
         this.wait = 0;
       } else this.showMachine();
+      this.keep(Boolean(prize));
+      quest.save();
     }
-    if (this.state === 'del' && this.part.taken) this.rest(REST);
+    if (this.state === 'del' && this.part.taken) {
+      this.keep(false);
+      quest.save();
+      this.rest(REST);
+    }
     else if (this.state === 'del' && this.wait <= 0) {
       this.wait = NUDGE;
       game.say(this.part.kind === 'blaster' ? 'Take his blaster.' : 'Take the sword part.', 4);
