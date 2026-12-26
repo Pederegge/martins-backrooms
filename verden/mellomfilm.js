@@ -61,10 +61,10 @@ const FILMS = {
     // Alene i det mørke vannet.
     { long: 3.4, go(f) {
       const { x, z } = f.game.head;
-      const y = f.was.at.y + f.game.camera.position.y;
+      const y = f.game.bane.groundAt(x, z); // vannflaten
       f.stand(x + 0.7, z - 2.2, { x, z }, -0.05);
-      f.raise(y - 0.05);
-      f.me = f.hero({ x, z, y: y - 0.75, heading: Math.PI - 0.6, light: MOON });
+      f.raise(y + 0.42);
+      f.me = f.hero({ x, z, y: y - 0.42, heading: Math.PI - 0.6, light: MOON });
     }, play(f, t, delta) {
       if (!f.me) return;
       f.me.to = new THREE.Vector3(f.me.x + 2 + 3 * Math.sin(t * 1.3), f.me.y + 1.8, f.me.z - 4);
