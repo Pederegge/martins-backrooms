@@ -248,7 +248,7 @@ export class Arena {
       spots.setXYZ(i, spots.getX(i) * k, spots.getY(i) * k * 0.62, spots.getZ(i) * k);
     }
     look.soften(rock);
-    this.rock = new THREE.Mesh(rock, look.prop('#5a5f63', { light: [0.35, 0.5, 0.6], shine: 0.7 }));
+    this.rock = new THREE.Mesh(rock, look.prop('#4d4a46', { light: [0.3, 0.33, 0.36], shine: 0.12 }));
     this.rock.position.set(MIDDLE, -0.2, MIDDLE);
     meshes.push(this.rock);
 
