@@ -12,6 +12,7 @@ export const PLANK = deck(55.2, 44, 56.8, 53, H, { plank: true }); // slutter p�
 const TOP = [
   deck(52, 53, 60, 59.8, H), deck(52, 59.8, 57.9, 62, H), deck(59.9, 59.8, 60.9, 62, H), PLANK,
 ];
+export const ARRIVE = { x: 67.6, z: 57.2, turn: 0.12 }; // her på stranda begynner historien, med lagunen og fossen foran deg, se oase.js
 export const DOOR = { x: 55, z: 60 }; // her holdes det fritt til døra opp til tretoppene
 
 export const NESTS = {

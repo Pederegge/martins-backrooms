@@ -9,11 +9,10 @@ import { Cuddle } from './kos.js';
 import { friends } from './leder.js';
 import { gap } from './smaatt.js';
 import { outside } from './vakter.js';
-import { CAPS, NESTS, TOWER, VINES } from './villferd.js';
+import { ARRIVE, CAPS, NESTS, TOWER, VINES } from './villferd.js';
 
 const [BO, KIKI, PIP] = [0, 1, 2];
 const GRAVITY = 9.8;
-export const ARRIVE = { x: 67.6, z: 57.2, turn: 0.12 }; // stranda, med lagunen og fossen foran deg
 const FROM = [[70.6, 54.6], [66.3, 54.2], [68.6, 53.9]]; // der vennene er da
 const mid = (p) => ({ x: (p.x0 + p.x1) / 2, z: (p.z0 + p.z1) / 2, h: p.h0 });
 const cap = (x, z) => { const [, , r, h] = CAPS.find(([a, b]) => a === x && b === z); return { x, z, r, h }; };
@@ -21,8 +20,8 @@ const [FIRST, SECOND] = [cap(77, 66.2), cap(57.6, 65.6)];  // de to soppene
 const [SHORE, BANK] = [mid(NESTS.strand), mid(NESTS.bakke)]; // og redene på hver side av lianen
 const LOW = { x: 57.4, z: 61.1, h: TOWER.low };
 const HIGH = { x: 57.6, z: 57.6, h: TOWER.high };
-const SWING = VINES.findIndex((v) => !v.rail && Math.hypot(v.x - (SHORE.x + BANK.x) / 2, v.z - (SHORE.z + BANK.z) / 2) < 2);
-const LIFT = VINES.findIndex((v) => v.lift);
+const SWING = VINES.find((v) => !v.rail && Math.hypot(v.x - (SHORE.x + BANK.x) / 2, v.z - (SHORE.z + BANK.z) / 2) < 2);
+const LIFT = VINES.find((v) => v.lift);
 
 // Veien, slik vennene tar den. at er stedet, how måten de kommer dit på, og stop hvilket av stedene over det er. Der venter de på deg.
 const WAY = [
@@ -34,7 +33,7 @@ const WAY = [
   { how: 'arc', at: SECOND },
   { how: 'arc', at: LOW, stop: 3 },
   { how: 'walk', at: { x: 58.5, z: 61.3, h: LOW.h } },
-  { how: 'ride', at: { x: VINES[LIFT].x, z: VINES[LIFT].z, h: HIGH.h + 0.3 } },
+  { how: 'ride', at: { x: LIFT.x, z: LIFT.z, h: HIGH.h + 0.3 } },
   { how: 'arc', at: HIGH, stop: 4 },
 ];
 const STOPS = [ARRIVE, SHORE, BANK, LOW, HIGH];
@@ -51,7 +50,6 @@ export class Oasis {
   constructor(chapter) {
     const { game, bane, group } = chapter;
     Object.assign(this, { chapter, game, bane, group, mates: [], time: 0, since: 0, stop: 0, cool: 0, blinks: 0, pace: 0 });
-    game.quest.opening = 'oase'; // tiden her er ikke spilletid
     chapter.bounce.after = () => null;
     this.hint = new SkipHint(game, { later: 2, shown: 6 });
     game.sound?.prepare('sjimp-glad', 'sjimp-rop', 'sjimp-klynk2', 'sjimp-skrik', 'sjimp-skrik2', 'torden', 'stot');
@@ -127,6 +125,7 @@ export class Oasis {
   reach() {
     const { game: { head }, landed, feet, stop } = this;
     if (!landed) return;
+    if (stop === 1 && feet < 2.6) { Object.assign(this, { stop: 2, since: 0, helped: 0 }); return; } // mistet du lianen, går du til den neste soppen
     for (let i = STOPS.length - 1; i > stop; i--) {
       const s = STOPS[i];
       if (gap(head, s) > (i > 2 ? 6 : 2.4) || Math.abs(feet - s.h) > 0.7) continue;
@@ -204,7 +203,7 @@ export class Oasis {
   vines(delta) {
     const { game, game: { head, slings, inVR, keys }, feet, stop } = this;
     if (!slings) return;
-    const [swing, lift] = [slings.list[SWING], slings.list[LIFT]];
+    const [swing, lift] = [SWING, LIFT].map((v) => slings.list[this.chapter.tied.indexOf(v)]);
     const { held } = slings;
     const mine = held?.sling === swing ? 'swing' : held?.sling === lift ? 'lift' : null;
     if (!mine) {
@@ -219,8 +218,12 @@ export class Oasis {
         swing.free = 0;
       }
       if (inVR || !(keys.has('KeyW') || keys.has('ArrowUp') || keys.has('KeyV'))) return;
-      const at = ready ? head.x < 68.7 : stop === 3 && gap(head, lift.end) < 0.9 && Math.abs(feet - LOW.h) < 0.5;
-      if (at) { keys.add('KeyV'); this.grabs = true; }
+      const rope = ready && head.x < 68.6 ? swing : stop === 3 && gap(head, lift.end) < 1 && Math.abs(feet - LOW.h) < 0.5 ? lift : null;
+      if (!rope || this.cool > 0) return;
+      keys.add('KeyV');
+      this.grabs = true;
+      const hand = head.clone().add({ x: 0, y: 0.34, z: 0 });
+      slings.grab('R', { sling: rope, long: Math.min(rope.long, hand.distanceTo(rope.top)) }, hand);
       return;
     }
     this.hung = (this.hung ?? 0) + delta;
@@ -244,7 +247,7 @@ export class Oasis {
     if (!leg || last >= ahead) return this.waits(m, last);
     const speed = RUN[0] + (RUN[1] - RUN[0]) * smooth(this.pace, 0.4, 3);
     if (leg.how === 'walk') {
-      if (gap(m, leg.at) > 0.7) return { ...leg.at, close: 0.5, speed: Math.max(speed, 3.8) };
+      if (gap(m, leg.at) > 1.3) return { ...leg.at, close: 0.5, speed: Math.max(speed, 3.8) };
       m.leg++;
       return { x: m.x, z: m.z };
     }

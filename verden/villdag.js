@@ -15,6 +15,7 @@ import { Bananas } from './villfunn.js';
 import { BANANAS, MUSHROOMS, ROPES } from './villmark.js';
 import { Nightfall } from './villnatt.js';
 import { Critters } from './villdyr.js';
+import { Oasis } from './oase.js';
 import { Race } from './villlop.js';
 import { CAPS, LANDS, VINES } from './villloype.js';
 import * as FERD from './villferd.js';
@@ -53,16 +54,19 @@ export class Wilderness extends Secret {
       reach: true,
       after: (spring) => this.race.after(spring, this.bounce.targets),
     });
-    this.stump = new Stump(this, Boolean(this.game.journey?.target.first)); // før apene, så de vet at den står der
+    this.first = Boolean(this.game.journey?.target.first); // historien begynner her, se oase.js
+    this.stump = new Stump(this); // før apene, så de vet at den står der
     this.tag = new Tag(this);
     this.critters = new Critters(this);
     this.race = new Race(this);
     this.plunge = new Plunge(this);
     this.plank = new Plank(this.game, this.group);
+    if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; }
   }
 
   // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.
   get mood() {
+    if (this.story) return this.story.mood;
     if (this.stump?.on) return { tension: 0.8, hunted: false, theme: 'spill' };
     const play = Math.max(this.tag?.heat ?? 0, this.race?.heat ?? 0);
     this.asleep = night.value > (this.asleep ? 0.4 : 0.6);
@@ -100,6 +104,7 @@ export class Wilderness extends Secret {
   // --- Knappene ---
 
   pressUse() {
+    if (this.story) return;
     if (this.use.resting) { this.use.press(); return; }
     if (this.stump.on || this.stump.prints.click()) return;
     if (this.race.on && !this.race.done) this.race.stop('Race stopped.');
@@ -130,13 +135,14 @@ export class Wilderness extends Secret {
   // Mens tavla er framme, er avtrekkerne til å bygge med.
   get building() { return this.hut.on; }
 
-  pressNext() { if (this.hut.on) this.hut.spin(); return this.hut.on; }
+  pressNext() { if (this.story) return true; if (this.hut.on) this.hut.spin(); return this.hut.on; }
 
-  pressSwing() { return this.hut.place() || this.gathering.click(); }
+  pressSwing() { return Boolean(this.story) || this.hut.place() || this.gathering.click(); }
 
-  pressFire() { return this.hut.remove(); }
+  pressFire() { return Boolean(this.story) || this.hut.remove(); }
 
   armed(delta, hands, camera) {
+    if (this.story) return;
     let down = false;
     for (const s of this.game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') down = Boolean(s.gamepad?.buttons[0]?.pressed);
     if (down && !this.down) this.hut.place();
@@ -153,6 +159,7 @@ export class Wilderness extends Secret {
     super.update(delta);
     if (this.bounce.stale) Object.assign(this.bounce, { stale: false, targets: this.springs });
     this.bounce.update(delta);
+    if (this.story) { this.night.update(delta); this.critters.update(delta); this.story.update(delta); return; } // bygging og leker venter til historien er spilt
     this.use.update(delta);
     this.course.update(delta);
     this.night.update(delta);
@@ -168,6 +175,7 @@ export class Wilderness extends Secret {
 
   leave() {
     this.bane.tick = null;
+    this.story?.leave();
     this.bounce.leave();
     this.stump.leave();
     this.critters.dispose();

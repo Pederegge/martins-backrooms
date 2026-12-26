@@ -787,7 +787,7 @@ export class Quest {
     this.boxes.update(delta);
     this.dive?.update(delta);
     this.chapter?.update(delta);
-    if (!this.opening && !game.trip) played(delta);
+    if (!this.opening && !game.trip && !this.chapter?.story) played(delta);
     this.lobby?.update(delta);
     this.menu?.update(delta);
     this.best?.update(delta);

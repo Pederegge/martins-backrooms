@@ -381,7 +381,7 @@ export async function wildMap({ name, key, start, gate, chapter }) {
   return bane;
 }
 
-export async function map() {
+export async function map(portal) {
   const { Wilderness } = await import('./villdag.js');
-  return wildMap({ name: 'The jungle', key: 'jungel', start: { x: 38, y: 42, turn: 0 }, gate: { x: 38, y: 46, turn: 0 }, chapter: (quest) => new Wilderness(quest) });
+  return wildMap({ name: 'The jungle', key: 'jungel', start: portal?.first ? { x: ferd.ARRIVE.x / CELL - 0.5, y: ferd.ARRIVE.z / CELL - 0.5, turn: ferd.ARRIVE.turn } : { x: 38, y: 42, turn: 0 }, gate: { x: 38, y: 46, turn: 0 }, chapter: (quest) => new Wilderness(quest) });
 }

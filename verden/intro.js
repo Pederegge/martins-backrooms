@@ -277,7 +277,7 @@ export class Intro extends Film {
   roam() { this.leave({ to: 'jungel', dark: true }); }
 
   // Opp over trekronene, der dere ser utover alt sammen. Der kommer UFO-en.
-  rise() { this.leave({ to: 'krone', dark: true, first: true }); }
+  rise() { this.leave({ to: 'jungel', dark: true, first: true }); }
 
   leave(target) {
     if (this.over) return;
