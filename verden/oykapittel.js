@@ -163,6 +163,7 @@ export class Island {
     const speed = this.was ? Math.hypot(head.x - this.was.x, head.z - this.was.z) / Math.max(delta, 0.001) : 0;
     this.was = { x: head.x, z: head.z };
     this.still = speed < 0.22 ? this.still + delta : 0;
+    if (boxed) game.ducking = 0.3; // spillet skal ikke tro at du er blitt lavere
     if (boxed !== this.boxed) {
       this.boxed = boxed;
       this.still = 0;
