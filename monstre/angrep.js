@@ -31,10 +31,6 @@ export const ATTACKS = {
   kriger: { clip: 'Stikk', arms: ['R'], way: 'spyd', hits: [30], end: 56, wind: 1.3, from: 1.4, reach: 2.0, wide: 0.38, heavy: true, tell: 'sug' },
   hornet: { clip: 'Stang', hits: [36], end: 40, wind: 1.6, from: 3.6, charge: { far: 5.5, speed: 5 }, wide: 0.55, heavy: true, tell: 'negler' },
   kjempe: { clip: 'Smell', arms: ['LR'], way: 'ned', hits: [40], end: 72, wind: 1.75, from: 1.0, ring: { ahead: 0.92, far: 1.2, speed: 4.2 }, heavy: true, tell: 'uhyre' },
-  // Den muterte apen klorer med den tynne armen, tramper så det går en bølge i bakken, og griper etter deg for å spise deg.
-  mutant: { clip: 'Klor', arms: ['R'], way: 'klo', hits: [27], end: 56, wind: 1.3, from: 1.3, reach: 1.6, arc: 0.8, tell: 'knurr' },
-  tramp: { clip: 'Tramp', hits: [32], end: 60, wind: 1.6, from: 1.2, ring: { ahead: 0.36, far: 1.5, speed: 3.6 }, heavy: true, tell: 'uhyre' },
-  spis: { clip: 'Spis', arms: ['L'], way: 'stikk', hits: [22], end: 36, wind: 1.5, from: 1.1, reach: 1.4, wide: 0.45, heavy: true, tell: 'sug' },
 
   // Steinkjempen
   steinslag: { clip: 'Angrep', hits: [26], end: 48, wind: 1.3, from: 1.2, reach: 1.4, arc: 0.95, heavy: true, tell: 'sug' },
@@ -73,6 +69,13 @@ export const ATTACKS = {
   kjempehopp: { clip: 'Smell', hits: [24], end: 24, wind: 1.3, near: 0.9, from: 3.4, leap: { far: 6, time: 0.85, high: 2 }, ring: { ahead: 0, far: 1.15, speed: 2.6 }, heavy: true, tell: 'uhyre' },
   kjempestorm: { clip: 'Smell', arms: ['LR'], way: 'ned', hits: [40, 68, 96], end: 124, wind: 1.75, from: 1.1, ring: { ahead: 0.92, far: 1.25, speed: 2.8 }, heavy: true, tell: 'uhyre' },
   hornstorm: { clip: 'Stang', hits: [36], end: 40, wind: 1.5, near: 0.6, from: 3.6, charge: { far: 7, speed: 5.4 }, again: 2, wide: 0.5, heavy: true, tell: 'uhyre' },
+  // Den muterte apen klorer med den tynne armen, tramper så det går en bølge i bakken, og griper etter deg for å spise deg.
+  mutant: { clip: 'Klor', arms: ['R'], way: 'klo', hits: [27], end: 56, wind: 1.3, from: 1.3, reach: 1.6, arc: 0.8, tell: 'knurr' },
+  tramp: { clip: 'Tramp', hits: [32], end: 60, wind: 1.6, from: 1.2, ring: { ahead: 0.36, far: 1.5, speed: 3.6 }, heavy: true, tell: 'uhyre' },
+  spis: { clip: 'Spis', arms: ['L'], way: 'stikk', hits: [22], end: 36, wind: 1.5, from: 1.1, reach: 1.4, wide: 0.45, heavy: true, tell: 'sug' },
+  // Og som boss løper den etter deg med armene ut, og tramper så det faller stein.
+  mutantjag: { clip: 'Løp', hits: [36], end: 40, wind: 1.3, near: 1.2, from: 5, charge: { far: 7, speed: 5.4 }, again: 1, wide: 0.45, heavy: true, tell: 'negler' },
+  mutantras: { clip: 'Tramp', hits: [32], end: 72, wind: 1.5, near: 1, from: 6, rain: { count: 6, wide: 0.8, time: 1.25, gap: 0.2 }, heavy: true, tell: 'uhyre' },
 };
 // Uten våpenet har det bare den andre kloa. Det slaget er kortere, og kan stoppes.
 const BARE = { ...ATTACKS.vanlig, arms: ['L'], wind: 1.35 };

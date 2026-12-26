@@ -82,10 +82,11 @@ class Feast {
     if (m.kind.eats !== 'hånd') return;
     const goal = this.caught ? this.hold(at) : at.set(mate.x, mate.chimp.ground + 0.35, mate.z);
     const much = smooth(this.time, 0, REACH * 0.8);
-    bones.HåndR.getWorldPosition(way);
+    const side = m.kind.grabs ?? 'R';
+    bones[`Hånd${side}`].getWorldPosition(way);
     hand.copy(way).lerp(goal, much);
     hand.addScaledVector(way.set(Math.sin(m.hunter.turn), 0, Math.cos(m.hunter.turn)), -0.10 * m.kind.size * much);
-    bendArm(bones, 'R', { position: hand, direction: way.clone().setY(0.25).normalize() }, m.hunter.turn, 1);
+    bendArm(bones, side, { position: hand, direction: way.clone().setY(0.25).normalize() }, m.hunter.turn, 1);
     m.stretched = true;
   }
 

@@ -2,7 +2,7 @@
 // Rekkefølgen og hvor vanskelig det er, står som BOSSES i lett.js, og hva hver av dem kan, i monstre/bosser.js.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
-import { arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
+import { MIDDLE, arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
 import { BOSSES } from './lett.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
 import { enter, openList } from './toppliste.js';
@@ -11,11 +11,12 @@ import { Team } from './lagkamerater.js';
 import { SKILLS } from '../monstre/evner.js';
 import { CALM } from '../monstre/flokk.js';
 import { Meal } from '../monstre/sluk.js';
+import { Colossus } from '../monstre/kjempekamp.js';
 import { KINDS } from '../monstre/monster.js';
 
-const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'kryper', 'bukk', 'kriger', 'orm', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
+const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'kryper', 'bukk', 'kriger', 'orm', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
 const ALL = BOSSES.order.length;
-const RECORD = 'bossjakt9'; // en ny rekord begynner når det blir flere bosser
+const RECORD = 'bossjakt11'; // en ny rekord begynner når det blir flere bosser
 const HINT = 14;         // sekunder før du får høre om sverdet igjen
 
 export const map = () => arenaMap('Boss rush', 'bossjakt', (quest) => new BossRush(quest));
@@ -44,6 +45,10 @@ export class BossRush {
       if (learn) this.waiting.push([kind, learn]);
       else this.ready.add(`uten ${kind}`);
     }
+    const titan = await Colossus.make(this.game).catch((error) => console.warn('titan', error));
+    if (this.gone) titan?.dispose();
+    else if (titan) this.waiting.push(['titan', () => { this.titan = titan; }]);
+    else this.ready.add('uten titan');
   }
 
   begin() {
@@ -51,6 +56,7 @@ export class BossRush {
     Object.assign(this, { state: 'sverd', beaten: 0, time: 0, wait: HINT, health: 1, best: recordOf(RECORD).time ?? 0 });
     this.dropPrize();
     this.meal.reset();
+    this.titan?.clear();
     game.clearFoes();
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
@@ -77,6 +83,7 @@ export class BossRush {
     this.wait -= delta;
     this.team.update(delta);
     this.meal.update(delta, state === 'slag');
+    this.titan?.update(delta);
     if (this.shut && state === 'ferdig') this.shut = !openGate(game);
     // Nye figurer settes inn når ingen slåss, én for hvert bilde.
     if (state !== 'slag' && this.waiting.length) {
@@ -102,7 +109,7 @@ export class BossRush {
   }
 
   next() {
-    const { figure = this.boss.kind } = KINDS[this.boss.kind];
+    const { figure = this.boss.kind } = KINDS[this.boss.kind] ?? {};
     if (this.ready.has(`uten ${figure}`)) { this.beaten++; if (this.beaten >= ALL) this.win(); return; }
     if (!this.ready.has(figure)) return; // ikke hentet ennå. Klokka står
     const { game, boss } = this;
@@ -111,9 +118,11 @@ export class BossRush {
     this.health = 1;
     this.bane.settings.danger = boss.danger;
     shutGate(game);
-    const kinds = [boss.kind, ...(boss.helpers ?? []).filter((k) => this.ready.has(k))];
+    const huge = boss.kind === 'titan';
+    const kinds = [...(huge ? [] : [boss.kind]), ...(boss.helpers ?? []).filter((k) => this.ready.has(k))];
     game.crowd.pace = { ...CALM, ...boss.pace };
     game.wave(kinds.length, kinds, 3);
+    if (huge) this.titan.rouse(boss.blows, MIDDLE);
     game.sound.once('horn');
     game.sound.shine('stor', 24);
     this.cheer(5);
@@ -123,6 +132,8 @@ export class BossRush {
   fight(delta) {
     const { game, boss } = this;
     this.time += delta;
+    const huge = boss.kind === 'titan' && this.titan;
+    if (huge?.alive) { this.health = huge.boss.health / huge.boss.whole; return; }
     const m = game.monsters.find((o) => o.name === boss.kind && o.away <= 0);
     if (m) {
       // Mister du et liv, er bossen like skadet når den kommer igjen.
@@ -224,6 +235,7 @@ export class BossRush {
 
   leave() {
     this.gone = true;
+    this.titan?.dispose();
     this.team.dispose();
     if (this.beaten && this.state !== 'ferdig') this.list();
     this.board.map.dispose();

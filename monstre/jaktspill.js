@@ -804,6 +804,7 @@ export class HuntGame extends Game {
     if (bolt.mine || bolt.back) {
       for (const t of this.targets) if (passes(from, at, t.position) < t.radius + bolt.size) { this.spark(at, 40); t.hit?.(bolt.heavy ? 3 : 1); return true; }
       if (this.eel?.root.visible && passes(from, at, this.eel.middle) < 0.75 * this.eel.kind.size + bolt.size) { this.spark(at, 30); this.eel.hurt(); return true; }
+      if (this.huge?.shot(from, at, bolt, passes)) { this.spark(at, 30); return true; }
       for (const m of this.monsters) {
         if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
         const { x, z } = m.hunter;
@@ -1671,7 +1672,7 @@ export class HuntGame extends Game {
     }
     if (scare || trip) this.quest?.chapter?.sheathe?.();
     if (scare || trip) this.sword.root.visible = this.blaster.root.visible = this.bow.root.visible = this.kite.group.visible = false;
-    this.bar.update(delta, scare || trip || !this.arena ? null : this.monsters.find((m) => m.kind.title && m.away <= 0 && m.sunk < 0.4) ?? null, this.head);
+    this.bar.update(delta, scare || trip || !this.arena ? null : this.huge?.boss ?? this.monsters.find((m) => m.kind.title && m.away <= 0 && m.sunk < 0.4) ?? null, this.head);
     if (scare || trip || this.light) this.takeAim(delta);
     if (!this.light) this.skills.update(delta);
 

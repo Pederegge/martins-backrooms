@@ -9,6 +9,7 @@ import { sameJson } from './samme.js';
 import { enter, openList } from './toppliste.js';
 import { Team } from './lagkamerater.js';
 import { Meal } from '../monstre/sluk.js';
+import { Colossus } from '../monstre/kjempekamp.js';
 import { KINDS } from '../monstre/monster.js';
 
 const LIVES = 3;         // så mange liv begynner du med
@@ -28,11 +29,12 @@ const MORE = 1.5;        // så mange flere fiender er det fordi du har to med d
 const CLEAR = 1.6;               // så langt fra den må du være før den åpner seg, i meter
 const START = { x: 16, y: 22 };
 const INSIDE = [9, 23];  // radene på kartet som er selve arenaen
+export const MIDDLE = { x: (START.x + 0.5) * CELL, z: ((INSIDE[0] + INSIDE[1]) / 2 + 0.5) * CELL };
 const SAVED = 'martins-backrooms.gladiator';
 
 // Hva hvert slag teller i en bølge, og hvilken bølge det kan komme fra.
 const FOES = {
-  mutant: { cost: 2, from: 2 },
+  mutant: { cost: 2, from: 4 },
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
   spytter: { cost: 1.5, from: 3 }, kriger: { cost: 2, from: 4 }, hornet: { cost: 2.5, from: 4 }, skjold: { cost: 2.5, from: 6 }, kjempe: { cost: 3.5, from: 7 },
 };
@@ -40,9 +42,9 @@ const FOES = {
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
 const LATER = ['mutant', 'sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
 // Bossene på bølge 5, 10, 15 og så videre, og figuren hver av dem trenger. Etterpå er det tilfeldig hvem av de vanskeligste som kommer.
-// blows er hvor mange slag de tåler.
+// blows er hvor mange slag de tåler. titan er for stor til å være et vanlig monster, og har sin egen fil, monstre/kjempekamp.js.
 const CHIEFS = [
-  { kind: 'golemboss', blows: 11 }, { kind: 'edderkoppboss', blows: 15 }, { kind: 'bukkboss', blows: 19 }, { kind: 'bamseboss', blows: 19 }, { kind: 'ormboss', blows: 25 }, { kind: 'romboss', blows: 28 }, { kind: 'kjempeboss', blows: 36 },
+  { kind: 'golemboss', blows: 11 }, { kind: 'titan', blows: 32 }, { kind: 'edderkoppboss', blows: 18 }, { kind: 'bukkboss', blows: 21 }, { kind: 'bamseboss', blows: 22 }, { kind: 'ormboss', blows: 26 }, { kind: 'romboss', blows: 29 }, { kind: 'kjempeboss', blows: 36 }, { kind: 'titan', blows: 60 },
 ];
 const BODIES = ['golem', 'edderkopp', 'bukk', 'bamse', 'orm', 'romvesen'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
@@ -66,8 +68,9 @@ export function paceOf(wave) {
 // Hvem som er sjefen på denne bølgen. bodies er kroppene som er hentet. Mangler den, kommer den gamle med blasteren.
 export function chiefOf(wave, bodies, random = Math.random) {
   const nth = wave / BOSS - 1;
-  const chief = CHIEFS[nth] ?? CHIEFS[3 + Math.floor(random() * (CHIEFS.length - 3))];
-  return bodies.has(KINDS[chief.kind].figure) ? chief : { kind: 'miniboss', blows: TOUGH[0] + TOUGH[1] * (nth + 1) };
+  const chief = CHIEFS[nth] ?? CHIEFS[4 + Math.floor(random() * (CHIEFS.length - 4))];
+  if (chief.kind === 'titan' && !bodies.has('titan')) return chiefOf(wave + BOSS, bodies, random);
+  return bodies.has(KINDS[chief.kind]?.figure ?? chief.kind) ? chief : { kind: 'miniboss', blows: TOUGH[0] + TOUGH[1] * (nth + 1) };
 }
 
 // Fiendene i en bølge, i den rekkefølgen de kommer. To like kommer sjelden etter hverandre, og bossen kommer sist.
@@ -76,7 +79,7 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
   const boss = wave % BOSS === 0 && (chief !== 'miniboss' || ready.has('sag')); // miniboss er bygget av den med saga
   let left = (3 + 1.8 * (wave - 1)) * MORE;
   const kinds = [];
-  if (boss) left = 2.5 * (wave / BOSS) * MORE - 0.5;
+  if (boss) left = (2.5 * (wave / BOSS) * MORE - 0.5) * (chief === 'titan' ? 0.6 : 1); // rundt føttene til kjempen må det være plass
   else {
     // Et nytt slag er alltid med den første gangen det kan komme.
     const fresh = Object.keys(FOES).find((k) => FOES[k].from === wave && ready.has(k));
@@ -99,7 +102,7 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
     const from = other.length ? other : [...kinds.keys()];
     mixed.push(...kinds.splice(from[Math.floor(random() * from.length)], 1));
   }
-  if (boss) mixed.push(chief);
+  if (boss && chief !== 'titan') mixed.push(chief);
   return mixed;
 }
 
@@ -202,6 +205,10 @@ export class Gladiator {
       if (this.gone) return;
       if (learn) this.waiting.push([kind, learn]);
     }
+    const titan = await Colossus.make(this.game).catch((error) => console.warn('titan', error));
+    if (!titan) return;
+    if (this.gone) titan.dispose();
+    else this.waiting.push(['titan', () => { this.titan = titan; }]);
   }
 
   // Alt er som første gang: sverdet står i vannet, og portalen hjem er åpen.
@@ -211,6 +218,7 @@ export class Gladiator {
     this.bane.settings.danger = 0;
     this.dropPrize();
     this.meal.reset();
+    this.titan?.clear();
     game.clearFoes();
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
@@ -221,6 +229,7 @@ export class Gladiator {
 
   leave() {
     this.gone = true;
+    this.titan?.dispose();
     this.team.dispose();
     this.score();
     this.list();
@@ -228,11 +237,14 @@ export class Gladiator {
     this.board.map.dispose();
   }
 
+  // Så mange som er igjen, med kjempen.
+  get foes() { return this.game.foes + (this.titan?.alive ? 1 : 0); }
+
   // To korte linjer til klokka på håndleddet.
   get lines() {
     return {
       sverd: ['Pull out', 'the sword'], pause: ['Get ready for', `Wave ${this.wave + 1}`], premie: ['Take', 'the prize'],
-      slag: [`Wave ${this.wave} / ${this.game.foes} left`, clock(this.time)],
+      slag: [`Wave ${this.wave} / ${this.foes} left`, clock(this.time)],
     }[this.state];
   }
 
@@ -246,13 +258,14 @@ export class Gladiator {
     this.wait -= delta;
     this.team.update(delta);
     this.meal.update(delta, state === 'slag');
+    this.titan?.update(delta);
     if (this.shut && state !== 'slag') this.shut = !openGate(game);
     // Nye slag settes inn når ingen angriper, ett for hvert bilde.
     if (state !== 'slag' && this.waiting.length) {
       const [kind, learn] = this.waiting.shift();
       learn();
       this.bodies.add(kind);
-      if (!BODIES.includes(kind)) this.ready.add(kind);
+      if (kind in FOES) this.ready.add(kind);
       if (kind === 'kriger') this.ready.add('skjold'); // samme figur, med skjold
     }
     if (state === 'sverd' && game.sword.owned) this.rest(FIRST);
@@ -260,7 +273,7 @@ export class Gladiator {
     else if (state === 'slag') {
       this.time += delta;
       this.wearDown();
-      const { foes } = game;
+      const { foes } = this;
       this.felled += Math.max(0, this.before - foes);
       this.before = foes;
       if (!foes) this.beaten();
@@ -300,10 +313,12 @@ export class Gladiator {
     game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
     this.cheer(5);
     game.crowd.pace = paceOf(this.wave);
-    game.wave(kinds.length, kinds, CROWD[this.wave - 1] ?? CROWD.at(-1));
-    this.before = kinds.length;
+    const huge = this.chief?.kind === 'titan';
+    game.wave(kinds.length, kinds, huge ? 2 : CROWD[this.wave - 1] ?? CROWD.at(-1));
+    if (huge) this.titan.rouse(this.chief.blows, MIDDLE);
+    this.before = this.foes;
     this.boss = this.chief?.blows ?? 0;
-    game.say(this.chief?.kind === 'miniboss' ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind].title}!` : `Wave ${this.wave}`, boss ? 5 : 3);
+    game.say(this.chief?.kind === 'miniboss' ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind]?.title ?? 'The titan'}!` : `Wave ${this.wave}`, boss ? 5 : 3);
   }
 
   beaten() {
