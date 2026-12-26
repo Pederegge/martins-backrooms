@@ -294,7 +294,7 @@ export class Bazooka {
 
   // hit er sant når raketten traff blekkspruten.
   burst(at, size, hit) {
-    const wet = !hit && at.y < 3;
+    const wet = this.sea !== false && !hit && at.y < 3; // i arenaen er det sand og ikke vann
     this.blasts.burst(at, size, hit);
     const { puffs } = this;
     for (let i = 0; i < 9; i++) { const a = i * 0.7; puffs.puff(at.x, at.y, at.z, size * 0.8, 2, Math.cos(a) * size * 1.2, 1 + 2 * Math.random(), Math.sin(a) * size * 1.2); }

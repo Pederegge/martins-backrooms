@@ -649,6 +649,10 @@ export class Lobby {
       pen.fillText('BAN', 128, 68);
     });
     this.hammer = new BanHammer(this.game, this.bane, model, home);
+    // Kom du tilbake med den, er det den samme som henger her, og du har den fortsatt.
+    const { banner } = this.game;
+    this.game.loseBanner?.();
+    if (banner?.side) this.hammer.take(banner.side);
   }
 
   // Den innerste fløyen til høyre: lista over spillerne. Foreløpig er det bare du som er her.
@@ -900,7 +904,12 @@ export class Lobby {
     this.loose?.removeFromParent();
     this.loose?.traverse((o) => o.geometry?.dispose());
     this.mirror.dispose();
-    this.hammer.dispose();
+    // Har du banhammeren i hånden når du går gjennom en portal, blir den med.
+    if (this.hammer.side && this.game.travelling && this.game.thump) {
+      this.game.loseBanner();
+      this.game.banner = this.hammer;
+      this.hammer.travel();
+    } else this.hammer.dispose();
     this.buttons.dispose();
     this.apes.dispose();
     this.hats.dispose();

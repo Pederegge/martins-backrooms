@@ -219,6 +219,7 @@ export class HuntGame extends FightGame {
       this.resume = null;
     }
     this.targets.length = 0;
+    this.loseBazooka();
     this.bow.reset();
     this.blaster.reset();
     this.queue.length = 0;
@@ -319,6 +320,8 @@ export class HuntGame extends FightGame {
     this.kite.reset();
     this.ammo.clear();
     this.might.clear();
+    this.loseBazooka();
+    if (!this.travelling) this.loseBanner();
     this.lesson.on = 0;
     this.lesson.group.visible = false;
     for (const c of this.cores) c.mesh.visible = false;
@@ -390,6 +393,7 @@ export class HuntGame extends FightGame {
     this.kite.level = shield;
     this.ammo.clear();
     this.might.clear();
+    this.launcher?.reset();
     this.bow.reset();
     this.blaster.owned = blaster;
     this.blaster.reset();
@@ -573,7 +577,7 @@ export class HuntGame extends FightGame {
       this.bears?.update(delta, { head: this.head, forward: this.forward, night: this.night, calm: Boolean(this.scare) });
       this.lurkers?.update(delta, this.head, this.night > 0.5 && !this.scare ? this.quest?.traps ?? [] : []);
     }
-    if (scare || trip) this.quest?.chapter?.sheathe?.();
+    if (scare || trip) { this.quest?.chapter?.sheathe?.(); this.launcher?.hide(); this.banner?.hide(); }
     if (scare || trip) this.sword.root.visible = this.blaster.root.visible = this.bow.root.visible = this.kite.group.visible = false;
     this.bar.update(delta, scare || trip || !this.arena ? null : this.huge?.boss ?? this.monsters.find((m) => m.kind.title && m.away <= 0 && m.sunk < 0.4) ?? null, this.head);
     if (scare || trip || this.light) this.takeAim(delta);
@@ -618,7 +622,7 @@ export class HuntGame extends FightGame {
     const player = {
       x: this.head.x, z: this.head.z, running: this.me.speed > 2.7,
       hidden: this.skills.active('usynlig') || Boolean(this.quest?.chapter?.unseen), sheltered: Boolean(this.bane.sheltered?.(...cell)),
-      guard: (m) => this.sword.owned && !this.bow.owned && this.parry(m),
+      guard: (m) => this.sword.owned && !this.laidDown && this.parry(m),
       lifted: this.head.y - (this.bane.groundAt?.(this.head.x, this.head.z) ?? 0) > EYES + 0.2, // du er i lufta
     };
     if (this.skills.active('armer')) this.punch(delta, hands);
