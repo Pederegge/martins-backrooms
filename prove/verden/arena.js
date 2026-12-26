@@ -1,0 +1,339 @@
+// Arenaen: tribuner i en åttekant rundt sanden, ildfat på søylene, og hundrevis av romvesener som ser på.
+import * as THREE from 'three';
+import { CELL, HEIGHT, SAND } from './bane.js';
+import { FIRE, STEADY } from './lys.js';
+import * as look from './flater.js';
+import { BAYS, TORCH, gallery, glows } from './galleri.js';
+import { Crowd } from './publikum.js';
+import { CRATER, Tracks } from './sand.js';
+import { Spotlights } from './lyskaster.js';
+import { Illusion, clearing, crumbling } from './illusjon.js';
+import { roll } from './smaatt.js';
+
+const MIDDLE = 16.5 * CELL;
+const FLAT = 15;                 // fra midten til de rette sidene, i meter
+const SLANT = 20 / Math.SQRT2;   // og til de skrå
+const [ROWS, DEEP, RISE] = [7, 1.15, 0.72];
+const BACK = ROWS * DEEP;        // så langt ut går benkene
+const TOP = HEIGHT + ROWS * RISE;
+const WALL = TOP + 5;            // høyden på muren bak dem
+// Hvordan publikum svarer. Tallene er styrke, og sekunder.
+const REACTIONS = {
+  felt: { file: 'publikum-bra', level: 0.9, cheer: 2.4, rest: 3 },     // noe falt
+  stor: { file: 'publikum-gisp', level: 0.9, rest: 3 },                 // en parering, eller en venn ble skadet
+  tapt: { file: 'publikum-buu', level: 1, boo: 4.5, rest: 6 },          // du ble tatt
+};
+const PLACE = 0.98;              // bredden på en sitteplass
+const SEAT = 3;                  // benken konsollen står på
+
+// 0 er senator, 1 soldat, 2 hette og 3 patrisier.
+const kindOf = (r) => (r < 0.36 ? 0 : r < 0.66 ? 1 : r < 0.88 ? 2 : 3);
+
+// Hjørnene i åttekanten, d meter utenfor kanten av sanden.
+function ring(d) {
+  const a = FLAT + d;
+  const b = (SLANT + d) * Math.SQRT2 - a;
+  return [[a, b], [b, a], [-b, a], [-a, b], [-a, -b], [-b, -a], [b, -a], [a, -b]].map(([x, z]) => [MIDDLE + x, MIDDLE + z]);
+}
+
+// Punkter langs åttekanten. Alle ringene får like mange, så de kan sys sammen.
+const STEPS = 9;
+function along(d) {
+  const corners = ring(d);
+  const out = [];
+  for (let i = 0; i < 8; i++) {
+    const [p, q] = [corners[i], corners[(i + 1) % 8]];
+    const m = [p[0] + q[0] - 2 * MIDDLE, p[1] + q[1] - 2 * MIDDLE];
+    const far = Math.hypot(...m);
+    const inward = [-m[0] / far, -m[1] / far];
+    const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    for (let j = 0; j <= STEPS; j++) out.push({ x: p[0] + ((q[0] - p[0]) * j) / STEPS, z: p[1] + ((q[1] - p[1]) * j) / STEPS, u: (length * j) / STEPS, side: i, inward });
+  }
+  return out;
+}
+
+export class Arena {
+  constructor(bane, light) {
+    // Et ildfat på hver søyle. De lyser opp både sanden og benkene.
+    this.bowls = ring(-0.55).map(([x, z]) => ({ x, z, y: 3.5 }));
+    for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, key: 3.4, down: null, corners: [[0, 0]] }); // key: figurene får mer av det enn sanden, så de synes mot mørket
+    this.bowls.forEach((b, i) => look.shared.uBowls.value[i].set(b.x, b.y + 0.4, b.z));
+    this.tracks = new Tracks(MIDDLE, 2 * FLAT + 4);
+    // Lyskasterne henger på muren bak benkene, på hver sin side.
+    this.spotlights = new Spotlights(light, MIDDLE, [[-1, 0.42], [1, -0.42]].map(([a, b]) => [MIDDLE + a * (FLAT + BACK - 0.9), WALL - 0.7, MIDDLE + b * FLAT]));
+    // Kaldt skjær fra vannet i midten.
+    light.sources.push({ x: MIDDLE, y: 1.6, z: MIDDLE, rgb: [0.35, 0.75, 1], group: STEADY, power: 5, down: null, corners: [[0, 0]] });
+  }
+
+  // Lyset på benkene. Veggen foran skygger ikke, for ildfatene henger over den.
+  glow(x, y, z, nx, ny, nz) {
+    const out = new Float32Array(10);
+    out.set([0.05, 0.07, 0.085].map((c) => c * (0.7 + 0.5 * ny)));
+    for (const b of this.bowls) {
+      const d = [b.x - x, b.y + 0.6 - y, b.z - z];
+      const far = Math.hypot(...d);
+      const facing = 0.25 + 0.75 * Math.max(0, (d[0] * nx + d[1] * ny + d[2] * nz) / far);
+      out[9] += (7 * facing * Math.max(0, 1 - far / 22) ** 2) / (far * far * 0.6 + 3);
+    }
+    return out;
+  }
+
+  // Det publikum gjør når noe skjer på sanden: lyden, hvor høyt, hvor lenge de jubler eller buer, og hvor lenge til neste gang.
+  react(what) {
+    const { file, level, cheer = 0, boo = 0, rest } = REACTIONS[what];
+    if (this.illusion.uBreak.value > 0 || this.rest > 0 && what !== 'tapt') return;
+    this.rest = rest;
+    if (cheer) this.loud = Math.max(this.loud ?? 0, cheer);
+    if (boo) { this.cross = boo; this.loud = 0; }
+    // Lyden kommer fra benkene på begge sider, ikke fra midt i hodet.
+    for (const s of [-1, 1]) this.sound?.from(file, [MIDDLE + s * (FLAT + 3), HEIGHT + 2, MIDDLE - 3 * s], { level, rate: 0.96 + 0.08 * Math.random(), reach: 12 });
+  }
+
+  // Alt som går på sanden, setter spor, og publikum mumler mens de venter.
+  follow(game, delta) {
+    const { tracks } = this;
+    this.shine = Math.max(0, Math.min(1, (this.shine ?? 0) + (this.illusion.uBreak.value > 0 ? -delta : delta * 0.5))); // de tennes rolig, og slukner når illusjonen faller
+    this.spotlights.update(delta, game, this.shine);
+    if (this.sound !== game.sound) {
+      this.sound = game.sound;
+      this.sound?.prepare(...Object.values(REACTIONS).map((r) => r.file), 'sandbrudd');
+      this.murmur = this.sound ? [-1, 1].map((s) => this.sound.hold('publikum-sorl', [MIDDLE + s * (FLAT + 3), HEIGHT + 2, MIDDLE], { reach: 9 })) : [];
+    }
+    const quiet = this.illusion.uBreak.value > 0 ? 0 : this.loud > 0 ? 0.2 : 0.34;
+    if (quiet !== this.hum) { this.hum = quiet; for (const m of this.murmur) m.set({ level: quiet }); }
+    const dry = (x, z) => Math.abs(game.bane.groundAt(x, z)) < 0.05;
+    const { body, head } = game;
+    if (Math.abs(body.position.y) < 0.35 && dry(head.x, head.z)) tracks.walk('deg', head.x, head.z, { size: 0.9 });
+    for (const m of game.monsters) {
+      const { x, z } = m.root.position;
+      if (!m.root.visible || m.away === Infinity && m.tip === null) { tracks.forget(m); continue; }
+      if (m.sunk > 0.05 || !dry(x, z)) continue;
+      if (m.tip === null) tracks.walk(m, x, z, { size: m.kind.size, stride: 0.6, drags: !m.kind.shoots && m.kind.size < 1.2 });
+      else if (!m.marked) { m.marked = true; tracks.stamp(CRATER, x, z, m.hunter.turn, 0.6 * m.kind.size, 0.9 * m.kind.size); }
+      if (m.tip === null) m.marked = false;
+    }
+    for (const f of game.quest?.fight?.friends?.left ?? []) if (!f.aloft && dry(f.x, f.z)) tracks.walk(f, f.x, f.z, { size: 0.75 * f.size });
+    tracks.render(game.renderer);
+  }
+
+  crater(x, z, wide) { this.tracks.stamp(CRATER, x, z, x * 7, wide); }
+
+  // Veien mot ilden for den som sitter her, og hvor sterkt den lyser.
+  firelight(x, y, z) {
+    const way = new THREE.Vector3(0, 0.02, 0);
+    for (const b of this.bowls) {
+      const d = new THREE.Vector3(b.x - x, b.y + 0.6 - y, b.z - z);
+      const far = d.length();
+      way.addScaledVector(d, Math.max(0, 1 - far / 22) ** 2 / (far * far * 0.6 + 3) / far);
+    }
+    way.normalize();
+    way.y += 0.25; // og litt fra faklene høyere oppe
+    return [...way.normalize().toArray(), 0.22 + this.glow(x, y, z, 0, 0.3, 0)[9]];
+  }
+
+  build(parts, set, flames) {
+    parts.base = 0;
+    const sheet = (material, a, b, ya, yb, normal, v0, v1, shadeA = 1, shadeB = 1) => {
+      const [p, q] = [along(a), along(b)];
+      for (let i = 0; i < p.length - 1; i++) {
+        if (p[i].side !== p[i + 1].side) continue;
+        const { x, z } = p[i];
+        const part = parts.get(material, Math.min(31, Math.max(0, x / CELL)), Math.min(31, Math.max(0, z / CELL)));
+        const [ix, iz] = p[i].inward;
+        const n = [ix * normal[0], normal[1], iz * normal[0]];
+        const ids = [[p[i], ya, v0, shadeA], [p[i + 1], ya, v0, shadeA], [q[i + 1], yb, v1, shadeB], [q[i], yb, v1, shadeB]].map(([at, y, v, shade]) => parts.point(part, [at.x, y, at.z], [at.u / 2.7, v / 2.7], this.glow(at.x + ix * 0.05, y, at.z + iz * 0.05, ...n), shade));
+        if (normal[1] >= 0 && normal[0] >= 0) part.index.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
+        else part.index.push(ids[0], ids[2], ids[1], ids[0], ids[3], ids[2]);
+      }
+    };
+    const stone = `wall${SAND}`;
+    // Brystningen nederst, benkene, og undersiden som er taket i gangene.
+    sheet(stone, 0, 0, HEIGHT, HEIGHT + 0.55, [1, 0], 0, 0.55);
+    sheet(stone, 0, 0.3, HEIGHT + 0.55, HEIGHT + 0.55, [0, 1], 0, 0.3);
+    sheet(stone, 0, BACK, HEIGHT, HEIGHT, [0, -1], 0, BACK, 0.4, 0.15);
+    for (let k = 0; k < ROWS; k++) {
+      const y = HEIGHT + k * RISE;
+      if (k) sheet(stone, k * DEEP, k * DEEP, y - RISE, y, [1, 0], 0, RISE, 0.45, 1);
+      sheet(stone, k * DEEP + (k ? 0 : 0.3), (k + 1) * DEEP, y, y, [0, 1], 0, DEEP, 1, 0.5);
+    }
+    sheet(stone, BACK, BACK, TOP - RISE, WALL, [1, 0], 0, WALL - TOP + RISE, 0.6, 0.55);
+    sheet(stone, BACK, BACK + 1.2, WALL, WALL, [0, 1], 0, 1.2);
+    sheet(stone, BACK + 0.05, BACK + 0.05, HEIGHT - 0.1, WALL, [-1, 0], 0, WALL - HEIGHT, 0.25, 0.5); // og utsiden, som du ser fra rommet du kommer fra
+
+    const meshes = [];
+    const push = (list, geometry, matrix) => { geometry.applyMatrix4(matrix); list.push(geometry); };
+    const place = new THREE.Object3D();
+    const at = (x, y, z, inward, tilt = 0) => {
+      place.position.set(x, y, z);
+      place.rotation.set(0, Math.atan2(inward[0], inward[1]), 0);
+      place.rotateX(tilt);
+      place.updateMatrix();
+      return place.matrix;
+    };
+    // Buegangen i muren bakerst, se galleri.js. Det brenner en fakkel på annenhver pilar, og noen har stilt seg i åpningene.
+    const corners = ring(BACK);
+    const bays = [];
+    const fires = [];
+    const marks = [];
+    const guests = [];
+    const cloth = [];
+    for (let i = 0; i < 8; i++) {
+      const [p, q] = [corners[i], corners[(i + 1) % 8]];
+      const m = [MIDDLE - (p[0] + q[0]) / 2, MIDDLE - (p[1] + q[1]) / 2];
+      const inward = m.map((c) => c / Math.hypot(...m));
+      const half = Math.hypot(q[0] - p[0], q[1] - p[1]) / BAYS / 2;
+      const way = (q[0] - p[0]) * inward[1] - (q[1] - p[1]) * inward[0] > 0 ? 1 : -1; // høyre er mot q når du ser utover
+      const lit = (k) => k === 1 || k === BAYS - 1;
+      for (let k = 0; k < BAYS; k++) {
+        const t = (k + 0.5) / BAYS;
+        const seed = roll(i * BAYS + k + 0.3);
+        const [x, z] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * t);
+        const next = [lit(k), lit(k + 1)];
+        bays.push({ x, y: TOP, z, inward, half, seed, torches: way > 0 ? next : next.reverse() });
+        const warm = next.some(Boolean) ? 1 : 0.55;
+        if (seed > 0.4) guests.push({ place: [x + inward[0] * 0.2, TOP + 0.4, z + inward[1] * 0.2, roll(seed * 90)], turn: Math.atan2(...inward), stand: 1, size: 1.05, kind: kindOf(roll(seed * 31)), fire: [inward[0] * 0.5, 0.75, inward[1] * 0.5, warm * 0.75] });
+        if (!lit(k + 1)) continue;
+        const [fx, fz] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * ((k + 1) / BAYS));
+        fires.push({ place: [fx + inward[0] * TORCH.out, TOP + TORCH.up + 0.22, fz + inward[1] * TORCH.out, roll(fx)], size: [0.55, 0.85] });
+        marks.push({ x: fx + inward[0] * 0.03, y: TOP + TORCH.up + 0.1, z: fz + inward[1] * 0.03, inward });
+      }
+      // Lange faner ned langs veggen rundt sanden.
+      const [f, g] = [ring(-0.12)[i], ring(-0.12)[(i + 1) % 8]];
+      for (const t of [0.27, 0.73]) push(cloth, new THREE.PlaneGeometry(1, 2.3, 6, 14), at(f[0] + (g[0] - f[0]) * t, 1.95, f[1] + (g[1] - f[1]) * t, inward));
+    }
+    const cloths = look.join(cloth);
+    this.torches = look.billboards(fires, set.flame);
+    this.glows = glows(marks);
+    meshes.push(this.torches, this.glows, new THREE.Mesh(cloths, banner()));
+
+    // Søylene med ildfat.
+    const pillars = [];
+    const irons = [];
+    for (const b of this.bowls) {
+      const inward = [MIDDLE - b.x, MIDDLE - b.z];
+      push(pillars, new THREE.CylinderGeometry(0.27, 0.33, b.y - 0.35, 10), at(b.x, (b.y - 0.35) / 2, b.z, inward));
+      push(pillars, new THREE.CylinderGeometry(0.42, 0.42, 0.2, 8), at(b.x, 0.1, b.z, inward));
+      push(irons, new THREE.CylinderGeometry(0.5, 0.2, 0.35, 10), at(b.x, b.y - 0.18, b.z, inward));
+      flames.push({ place: [b.x, b.y + 0.55, b.z, roll(b.x)], size: [1.35, 1.7] });
+    }
+    meshes.push(new THREE.Mesh(look.join(pillars), look.prop('#8d7a5c', { light: [0.42, 0.3, 0.2], shine: 0.1 })), new THREE.Mesh(look.join(irons), look.prop('#2a2522', { light: [0.8, 0.45, 0.2], shine: 0.6 })));
+
+    // Steinen sverdet står i, midt i vannet.
+    const rock = new THREE.DodecahedronGeometry(0.62, 1);
+    const spots = rock.attributes.position;
+    for (let i = 0; i < spots.count; i++) {
+      const k = 0.78 + 0.4 * roll(Math.round(spots.getX(i) * 50) + Math.round(spots.getY(i) * 50) * 3 + Math.round(spots.getZ(i) * 50) * 7);
+      spots.setXYZ(i, spots.getX(i) * k, spots.getY(i) * k * 0.62, spots.getZ(i) * k);
+    }
+    look.soften(rock);
+    this.rock = new THREE.Mesh(rock, look.prop('#4d4a46', { light: [0.3, 0.33, 0.36], shine: 0.12 }));
+    this.rock.position.set(MIDDLE, -0.2, MIDDLE);
+    meshes.push(this.rock);
+
+    // Tilskuerne sitter på kanten av benkene med føttene på den under. Nederst sitter noen oppå brystningen, og andre står bak den.
+    const people = [];
+    for (let k = 0; k < ROWS; k++) {
+      for (let side = 0; side < 8; side++) {
+        const corners = ring(k * DEEP + 0.2);
+        const [p, q] = [corners[side], corners[(side + 1) % 8]];
+        const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        const seats = Math.floor((length - 0.9) / PLACE);
+        const m = [2 * MIDDLE - p[0] - q[0], 2 * MIDDLE - p[1] - q[1]].map((c) => c / 2);
+        const inward = m.map((c) => c / Math.hypot(...m));
+        for (let i = 0; i < seats; i++) {
+          const n = k * 400 + side * 50 + i;
+          // De sitter i klynger, med tomme plasser imellom.
+          if (roll(n + 0.1) > 0.36 + 0.42 * roll(Math.floor(i / 4) + side * 7 + k * 61 + 0.6)) continue;
+          const t = (0.45 + (i + 0.5) * ((length - 0.9) / seats) + 0.16 * (roll(n + 0.4) - 0.5)) / length;
+          const back = k ? 0 : roll(n + 0.8) < 0.45 ? -0.06 : 0.5;
+          const [x, z] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * t - inward[c] * back);
+          if (Math.abs(x - MIDDLE) < 2.9 && z < MIDDLE && k <= SEAT + 2) continue; // her står konsollen
+          const y = HEIGHT + k * RISE + (k ? 0 : back > 0 ? 0 : 0.55);
+          const s = roll(n + 0.23);
+          people.push({ place: [x, y, z, s], turn: Math.atan2(inward[0], inward[1]) + 0.5 * (roll(n + 0.5) - 0.5), stand: back > 0 ? 1 : 0, size: 1.12 + 0.24 * roll(n + 0.9), kind: kindOf(roll(n + 0.65)), fire: this.firelight(x, y + 0.8, z) });
+        }
+      }
+    }
+    this.people = new Crowd(set.crowd, [...people, ...guests]);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
+    sky.frustumCulled = false;
+    sky.renderOrder = 10;
+    meshes.push(this.people.group, sky);
+    const spot = new THREE.Vector3(MIDDLE, HEIGHT + SEAT * RISE, MIDDLE - FLAT - (SEAT + 0.5) * DEEP);
+    this.illusion = new Illusion(spot, MIDDLE, along(0.3).map(({ x, z }) => [x, z]), [this.people.group, sky, ...meshes.filter((m) => m.geometry === cloths)]);
+    const arcade = gallery(bays, set[stone].uniforms.uMap.value, this.illusion.uBreak);
+    this.illusion.fallers.push(arcade);
+    meshes.push(arcade);
+    this.people.material.uniforms.uBreak = this.illusion.uBreak;
+    meshes.push(this.illusion.group, this.spotlights.group);
+    return meshes;
+  }
+
+  // walls er flatene av stein. De byttes med noen som kan løse seg opp.
+  // floors er sanden, og tiles er bildet av gulvet som egentlig er der.
+  prepare(walls, material, floors, sand, tiles) {
+    const falling = crumbling(material, this.illusion.uBreak);
+    const clean = clearing(sand, tiles, this.illusion.uBreak, this.illusion.machine.position);
+    this.illusion.swap = (on) => {
+      for (const m of walls) m.material = on ? falling : material;
+      for (const m of floors) m.material = on ? clean : sand;
+    };
+    // Den må være klar i skjermkortet før den trengs, så det ikke hakker akkurat da.
+    const ready = new THREE.Mesh(walls[0].geometry, falling);
+    const floor = new THREE.Mesh(floors[0].geometry, clean);
+    ready.visible = floor.visible = false;
+    this.illusion.group.add(ready, floor);
+  }
+
+  // Tilskuerne reiser seg og jubler en stund.
+  cheer(seconds = 4) { this.loud = seconds; }
+
+  update(delta, eye) {
+    this.illusion.update(delta);
+    this.torches.visible = this.glows.visible = this.illusion.uBreak.value < 0.12; // de slukner først
+    this.loud = Math.max(0, (this.loud ?? 0) - delta);
+    this.rest = Math.max(0, (this.rest ?? 0) - delta);
+    this.cross = Math.max(0, (this.cross ?? 0) - delta);
+    this.people.update(delta, this.loud > 0, this.cross > 0, eye);
+  }
+}
+
+// Røde faner med et øye på.
+function banner() {
+  return new THREE.ShaderMaterial({
+    uniforms: look.shared, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      varying vec2 vUv; varying vec3 vWorld, vN;
+      ${look.WIND}
+      void main() {
+        vUv = uv;
+        // Faste folder øverst, og vind som løfter duken nederst. Den går aldri inn i veggen.
+        vec3 blown = wind(position, 1.0 - uv.y);
+        float fold = 0.02 * sin(uv.x * 19.0 + uv.y * 2.0);
+        vec3 p = position + normal * (0.05 + fold + max(0.24 * blown.x, -0.02 - fold));
+        vN = normalize(normal - vec3(normal.z, 0.0, -normal.x) * (0.24 * blown.y + 0.38 * cos(uv.x * 19.0 + uv.y * 2.0)) - vec3(0.0, 0.24 * blown.z, 0.0));
+        vWorld = p;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv; varying vec3 vWorld, vN; uniform sampler2D uNoise; uniform vec4 uLevels;
+      ${look.FINISH}
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        if (vUv.y < 0.14 * abs(p.x) + 0.05 * texture2D(uNoise, vUv * vec2(2.0, 0.1)).r) discard;
+        vec2 e = vec2(p.x, (vUv.y - 0.62) * 4.6);
+        float shape = abs(e.y) - 0.42 * (1.0 - e.x * e.x * 1.7);
+        float eye = smoothstep(0.05, 0.0, abs(shape)) + smoothstep(0.2, 0.15, abs(length(e) - 0.1)) * step(shape, 0.0);
+        float edge = smoothstep(0.86, 0.9, abs(p.x)) * smoothstep(0.98, 0.94, abs(p.x));
+        // Ildfatene lyser ovenfra og fra siden, og silken har en glans som vandrer når den beveger seg.
+        vec3 n = normalize(vN), view = normalize(cameraPosition - vWorld), fire = normalize(vec3(view.x, 1.1, view.z));
+        float fold = 0.3 + 0.85 * max(dot(n, fire), 0.0);
+        float silk = pow(max(dot(n, normalize(fire + view)), 0.0), 14.0);
+        float weave = 0.85 + 0.3 * texture2D(uNoise, vUv * vec2(6.0, 14.0)).g;
+        vec3 c = mix(vec3(0.2, 0.014, 0.01), vec3(0.5, 0.33, 0.09), min(1.0, eye + edge)) * fold * weave * (0.35 + 0.75 * vUv.y);
+        c += vec3(0.5, 0.2, 0.08) * silk * 0.22 * uLevels.w * (1.0 + 2.0 * min(1.0, eye + edge));
+        gl_FragColor = vec4(finish(mix(c, uFogColour * 0.05, fogAmount(distance(vWorld, cameraPosition)))), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}

@@ -1,0 +1,658 @@
+// Det man ser i den store jungelen. Kartet står i villmark.js, og stoffene i villstoff.js.
+// Alt som står stille, ligger i store biter på 38 meter, så det som er bak deg ikke tegnes. Småplantene følger med deg rundt.
+import * as THREE from 'three';
+import { loadFoam, FOAM } from './bolger.js';
+import { Shade, leafy, rich, shafts, trunk } from './dagslys.js';
+import { Bits, Parrots, butterflies, idol, loadBeasts, pour } from './dyr.js';
+import { finish, sign } from './hemmelig.js';
+import { MOODS, Pile, falling, grit, gritMany, picture, tuftsOfPalm, cards } from './ruinlys.js';
+import { Terrain } from './terreng.js';
+import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
+import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
+import { leaf } from './tretopp.js';
+
+// Sola står fast mens den er oppe, og månen står et annet sted. Skyggene tegnes på nytt når de bytter, midt i skumringen.
+export const SUN = [-0.55, 0.62, -0.42];
+export const MOON = [0.5, 0.6, -0.55];
+MOODS.jungeldag = { low: [0.27, 0.42, 0.45], glow: [1.0, 0.84, 0.55], high: [0.1, 0.34, 0.72], sun: [2.7, 2.15, 1.35], soft: [0.33, 0.4, 0.4], way: SUN, thick: 0.0075 };
+MOODS.jungelkveld = { low: [0.3, 0.2, 0.24], glow: [1.3, 0.5, 0.2], high: [0.12, 0.13, 0.3], sun: [2.1, 0.9, 0.36], soft: [0.22, 0.2, 0.27], way: SUN, thick: 0.0095 };
+MOODS.jungelskumring = { low: [0.07, 0.085, 0.15], glow: [0.2, 0.13, 0.2], high: [0.025, 0.035, 0.1], sun: [0, 0, 0], soft: [0.11, 0.135, 0.22], way: SUN, thick: 0.011 };
+MOODS.jungelmorke = { ...MOODS.jungelskumring, way: MOON };
+MOODS.jungelnatt = { low: [0.03, 0.055, 0.085], glow: [0.075, 0.125, 0.18], high: [0.008, 0.016, 0.045], sun: [0.32, 0.46, 0.68], soft: [0.07, 0.1, 0.155], way: MOON, thick: 0.0115 };
+
+const CHUNK = 38;
+
+// En klynge med løv, mørk innerst og nederst. many er antall greiner.
+export function bush(pile, [x, y, z], wide, many, seed, tone = 1, tint = [0.9, 1.05, 0.55]) {
+  for (let i = 0; i < many; i++) {
+    const a = (i / many) * 6.28 * 2.4 + roll(seed + i * 1.7) * 1.2;
+    const up = roll(seed + i * 2.9) * 1.5 - 0.5;
+    const k = tone * (0.75 + 0.5 * roll(seed + i * 5.3)) * (0.72 + 0.3 * up);
+    const from = 0.35 * wide * roll(seed + i * 7.1);
+    const at = pile.position.length / 3;
+    leaf(pile, 'branch', [x + Math.cos(a) * from, y + up * from, z + Math.sin(a) * from], [Math.cos(a), up, Math.sin(a)], wide * (0.62 + 0.45 * roll(seed + i * 3.7)), tint.map((c) => c * k), (roll(seed + i) - 0.5) * 2.4);
+    for (let v = at; v < pile.position.length / 3; v++) {
+      const d = [pile.position[v * 3] - x, (pile.position[v * 3 + 1] - y) * 1.2 + wide * 0.25, pile.position[v * 3 + 2] - z];
+      const l = Math.hypot(...d) || 1;
+      for (let c = 0; c < 3; c++) pile.normal[v * 3 + c] = d[c] / l;
+    }
+  }
+}
+
+// Samler det som bygges, i biter etter hvor det står. of('bark', x, z) er haugen der.
+class Chunks {
+  constructor() { this.piles = new Map(); }
+
+  of(kind, x, z) {
+    const key = `${kind} ${Math.floor(x / CHUNK)} ${Math.floor(z / CHUNK)}`;
+    if (!this.piles.has(key)) this.piles.set(key, new Pile());
+    return this.piles.get(key);
+  }
+
+  meshes(mats) {
+    return [...this.piles].map(([key, pile]) => {
+      const kind = key.split(' ')[0];
+      const mesh = pile.mesh(mats[kind]);
+      mesh.name = key;
+      mesh.geometry.computeBoundingSphere();
+      if (kind === 'leaf') mesh.geometry.boundingSphere.radius += 0.5;
+      return mesh;
+    });
+  }
+}
+
+// En kampestein som fyller en firkant. Sidene er ujevne, men toppen er flat, for der skal du gå.
+function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.62, 0.6, 0.54], step = 1.1, rough = 0.34, flat = true } = {}) {
+  const [w, h, d] = [x1 - x0, top - low, z1 - z0];
+  const [nx, ny, nz] = [w, h, d].map((k) => Math.max(2, Math.round(k / step)));
+  const g = new THREE.BoxGeometry(w, h, d, nx, ny, nz);
+  const p = g.attributes.position;
+  const wave = (a, b, c) => Math.sin(a * 1.3 + seed) * Math.cos(b * 1.1 + seed * 2) + 0.6 * Math.sin(c * 1.9 + a * 0.7 + seed * 3) + 0.5 * Math.sin(b * 2.7 + c * 2.1);
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i) + (x0 + x1) / 2, p.getY(i) + (top + low) / 2, p.getZ(i) + (z0 + z1) / 2];
+    const high = (y - low) / h;
+    // Hylle etter hylle, som lag i fjellet. Øverst er kanten rett, så foten din aldri står i løse lufta.
+    const layer = Math.sin(y * 2.4 + 0.5 * wave(x, 0, z)) * 0.16;
+    const out = (rough * (0.35 + 0.35 * wave(x, y, z)) + layer + 0.22 * (1 - high)) * smooth(1.02, 0.86, high) + 0.04;
+    const [dx, dz] = [p.getX(i) / (w / 2), p.getZ(i) / (d / 2)];
+    const m = Math.max(Math.abs(dx), Math.abs(dz));
+    if (m > 0.99) p.setXYZ(i, x + (Math.abs(dx) > 0.99 ? Math.sign(dx) * out : 0), flat && high > 0.99 ? y - 0.02 : y, z + (Math.abs(dz) > 0.99 ? Math.sign(dz) * out : 0));
+    else p.setXYZ(i, x, high > 0.99 ? y + 0.03 * wave(x * 2, 1, z * 2) : y, z);
+  }
+  const loose = g.toNonIndexed();
+  loose.computeVertexNormals();
+  // Myke normaler nesten overalt, litt kantete der flatene møtes.
+  g.computeVertexNormals();
+  const [n, s] = [loose.attributes.normal, g.attributes.normal];
+  for (let i = 0; i < n.count; i++) { const k = g.index.getX(i); n.setXYZ(i, n.getX(i) + s.getX(k), n.getY(i) + s.getY(k), n.getZ(i) + s.getZ(k)); }
+  loose.normalizeNormals();
+  pile.add(loose, new THREE.Matrix4(), tint, 0.22);
+}
+
+function stone(pile, [x, y, z], size, seed, tint = [0.6, 0.58, 0.52]) {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const k = 0.82 + 0.3 * Math.sin(p.getX(i) * 2.6 + seed) * Math.cos(p.getZ(i) * 2.2 + seed * 2) + 0.12 * Math.sin(p.getY(i) * 5 + seed);
+    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k);
+  }
+  g.computeVertexNormals();
+  pile.add(g, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.4 * roll(seed), seed * 2, 0.4 * roll(seed + 3))), new THREE.Vector3(size, size * 0.72, size * (0.8 + 0.4 * roll(seed + 1)))), tint, 0.3);
+}
+
+// Planker på tvers, litt ulikt lange, med mørke sprekker imellom.
+export function planks(wood, { x0, x1, z0, z1, h0, h1, along = 'x' }, seed, { board = 0.42, thick = 0.1, tone = 1 } = {}) {
+  const sloped = Math.abs(h1 - h0) > 0.01;
+  const way = sloped ? along : x1 - x0 > z1 - z0 ? 'x' : 'z';
+  const [long, wide] = way === 'x' ? [x1 - x0, z1 - z0] : [z1 - z0, x1 - x0];
+  const count = Math.max(1, Math.round(long / board));
+  const tilt = sloped ? Math.atan2(h1 - h0, long) : 0;
+  const turn = new THREE.Matrix4();
+  if (way === 'x') turn.makeRotationZ(tilt); else turn.makeRotationX(-tilt);
+  const deep = long / count / Math.cos(tilt);
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    const k = tone * (0.72 + 0.4 * roll(seed * 31 + i));
+    const off = (roll(seed + i * 3) - 0.5) * 0.12;
+    const y = h0 + (h1 - h0) * t - thick / 2;
+    const w = wide + 0.12 * roll(i + seed * 7);
+    const from = wood.uv.length / 2;
+    if (way === 'x') wood.box([x0 + long * t, y, (z0 + z1) / 2 + off], [deep - 0.025, thick, w], { turn, tint: [k, k * 0.9, k * 0.76] });
+    else wood.box([(x0 + x1) / 2 + off, y, z0 + long * t], [w, thick, deep - 0.025], { turn, tint: [k, k * 0.9, k * 0.76] });
+    const pick = Math.floor(8 * roll(seed * 5 + i * 1.9));
+    for (let c = from; c < wood.uv.length / 2; c++) {
+      const [px, py, pz] = wood.position.slice(c * 3, c * 3 + 3);
+      const [across, down] = way === 'x' ? [px - (x0 + long * t), pz] : [pz - (z0 + long * t), px];
+      wood.uv[c * 2] = (pick + 0.5 + (across / deep) * 0.9 + (py - y) * 0.8) / 8;
+      wood.uv[c * 2 + 1] = down * 0.3 + pick * 0.37 + i * 0.13;
+      if (Math.abs(wood.normal[c * 3 + 1]) < 0.5) for (let e = 0; e < 3; e++) wood.tint[c * 3 + e] *= 0.42;
+    }
+  }
+}
+
+const rope = (pile, from, to, sag, r = 0.02, parts = 7, tint = [1.3, 1.08, 0.76]) => {
+  const at = (t) => [0, 1, 2].map((k) => from[k] + (to[k] - from[k]) * t - (k === 1 ? sag * 4 * t * (1 - t) : 0));
+  for (let i = 0; i < parts; i++) pile.rod(at(i / parts), at((i + 1) / parts), r, tint, 5);
+};
+
+function cliffs(chunks) {
+  for (const [n, p] of CLIFFS.entries()) {
+    const [cx, cz] = [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2];
+    const low = p.thick ? p.h0 - p.thick : Math.min(ground.at(p.x0, p.z0), ground.at(p.x1, p.z0), ground.at(p.x1, p.z1), ground.at(p.x0, p.z1), ground.at(cx, cz)) - 0.6;
+    boulder(chunks.of('stone', cx, cz), p, p.h0, low, n * 3.1 + 1, p.h0 < 1 ? { rough: 0.12 } : {});
+    const green = chunks.of('leaf', cx, cz);
+    // Løv og ranker langs kanten. De henger ned, og er lave nok til å gå gjennom.
+    const round = [[p.x0, p.z0, p.x1, p.z0], [p.x1, p.z0, p.x1, p.z1], [p.x1, p.z1, p.x0, p.z1], [p.x0, p.z1, p.x0, p.z0]];
+    if (p.h0 > 1.5) for (const [s, [ax, az, bx, bz]] of round.entries()) for (let i = 0; i < Math.hypot(bx - ax, bz - az) / 1.7; i++) {
+      const t = roll(n * 7 + s * 3 + i * 1.7);
+      const [x, z] = [ax + (bx - ax) * t, az + (bz - az) * t];
+      if (ground.at(x, z) > p.h0 || CLIFFS.some((q) => q !== p && q.h0 > p.h0 && x > q.x0 - 0.1 && x < q.x1 + 0.1 && z > q.z0 - 0.1 && z < q.z1 + 0.1)) continue;
+      const out = [[0, -1], [1, 0], [0, 1], [-1, 0]][s];
+      const long = Math.min(p.h0 - 0.6, 1.4 + 2.2 * roll(i * 5 + n));
+      if (i % 3) leaf(green, 'vine', [x + out[0] * 0.3, p.h0 + 0.05, z + out[1] * 0.3], [out[0] * 0.12, -1, out[1] * 0.12], long, [0.8, 0.95, 0.5], s % 2 ? Math.PI / 2 : 0);
+      else bush(green, [x, p.h0 + 0.05, z], 0.75, 5, n * 40 + i * 9 + s);
+    }
+  }
+  // Steiner rundt foten av klippene og langs vannet.
+  for (let i = 0; i < 150; i++) {
+    const near = CLIFFS[i % CLIFFS.length];
+    const side = Math.floor(roll(i * 3) * 4);
+    const t = roll(i * 7);
+    const [x, z] = [[near.x0 + (near.x1 - near.x0) * t, near.z1 + 0.5], [near.x1 + 0.5, near.z0 + (near.z1 - near.z0) * t], [near.x0 - 0.5, near.z0 + (near.z1 - near.z0) * t], [near.x0 + (near.x1 - near.x0) * t, near.z0 - 0.5]][side];
+    if (CLIFFS.some((q) => x > q.x0 - 0.2 && x < q.x1 + 0.2 && z > q.z0 - 0.2 && z < q.z1 + 0.2) || (Math.abs(x - 73) < 4 && z > 14 && z < 22)) continue;
+    stone(chunks.of('stone', x, z), [x, ground.at(x, z) - 0.05, z], 0.25 + 0.5 * roll(i * 5), i);
+  }
+}
+
+function temple(chunks) {
+  const { x: cx, z: cz } = RUIN;
+  const pile = chunks.of('stone', cx, cz);
+  const green = chunks.of('leaf', cx, cz);
+  const block = (at, size, seed) => {
+    const k = 0.62 + 0.3 * roll(seed);
+    pile.box(at, size, { tint: [k * 1.02, k, k * 0.88], skew: 0.035, seed, under: false, scale: 0.3 });
+  };
+  let seed = 1;
+  for (const p of TEMPLE) {
+    if (p.kind === 'trapp') continue;
+    const low = p.h0 - (p.thick ? Math.min(p.thick, STORY + 0.02) : STORY * (p.step + 1) + (p.step ? 0 : 0.4));
+    const from = Math.max(low, p.h0 - STORY - (p.step ? 0.02 : 0.4));
+    const courses = 2;
+    for (let c = 0; c < courses; c++) {
+      const [y0, y1] = [from + ((p.h0 - from) * c) / courses, from + ((p.h0 - from) * (c + 1)) / courses];
+      const inset = c ? 0 : 0.05;
+      for (const [ax, az, bx, bz] of [[p.x0, p.z0, p.x1, p.z0], [p.x0, p.z1, p.x1, p.z1], [p.x0, p.z0, p.x0, p.z1], [p.x1, p.z0, p.x1, p.z1]]) {
+        const long = Math.hypot(bx - ax, bz - az);
+        const n = Math.max(1, Math.round(long / 1.5));
+        for (let i = 0; i < n; i++) {
+          seed++;
+          const t = (i + 0.5 + (c ? 0 : 0.18 * Math.sin(seed))) / n;
+          const [w, d] = ax === bx ? [0.7, long / n - 0.03] : [long / n - 0.03, 0.7];
+          const [ox, oz] = ax === bx ? [(ax === p.x0 ? 1 : -1) * (0.33 + inset), 0] : [0, (az === p.z0 ? 1 : -1) * (0.33 + inset)];
+          block([ax + (bx - ax) * t + ox, (y0 + y1) / 2, az + (bz - az) * t + oz], [w, y1 - y0 - 0.015, d], seed);
+        }
+      }
+    }
+    // Hellene på toppen.
+    const [w, d] = [p.x1 - p.x0, p.z1 - p.z0];
+    const [nx, nz] = [Math.max(1, Math.round(w / 1.9)), Math.max(1, Math.round(d / 1.9))];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      seed++;
+      const [x, z] = [p.x0 + ((i + 0.5) * w) / nx, p.z0 + ((j + 0.5) * d) / nz];
+      const inside = TEMPLE.some((q) => q.kind === 'ruin' && q.step === p.step + 1 && x - w / nx / 2 > q.x0 + 0.2 && x + w / nx / 2 < q.x1 - 0.2 && z - d / nz / 2 > q.z0 + 0.2 && z + d / nz / 2 < q.z1 - 0.2);
+      if (inside) continue;
+      const k = 0.66 + 0.26 * roll(seed);
+      pile.box([x, p.h0 - 0.06, z], [w / nx - 0.02, 0.12, d / nz - 0.02], { tint: [k, k, k * 0.86], under: false, scale: 0.3 });
+    }
+    for (let i = 0; i < 7; i++) {
+      const [x, z] = roll(seed + i) < 0.5 ? [p.x0 + w * roll(i * 3 + seed), roll(i + seed * 2) < 0.5 ? p.z0 : p.z1] : [roll(i + seed * 2) < 0.5 ? p.x0 : p.x1, p.z0 + d * roll(i * 5 + seed)];
+      if (Math.abs(x - cx) < 2.4 && z < cz) continue;
+      const out = [Math.sign(x - cx) * (Math.abs(x - p.x0) < 0.01 || Math.abs(x - p.x1) < 0.01), Math.sign(z - cz) * (Math.abs(z - p.z0) < 0.01 || Math.abs(z - p.z1) < 0.01)];
+      if (Math.abs(z - cz) < 2 && out[0]) continue; // gangen skal være åpen
+      if (i % 2) leaf(green, 'vine', [x + out[0] * 0.08, p.h0 + 0.06, z + out[1] * 0.08], [out[0] * 0.06, -1, out[1] * 0.06], 1 + 1.6 * roll(i + seed), [0.8, 0.95, 0.5], out[0] ? Math.PI / 2 : 0);
+      else bush(green, [x, p.h0, z], 0.6, 4, seed + i * 9);
+    }
+  }
+  // Trappen opp på nordsiden.
+  const s = TEMPLE.find((p) => p.kind === 'trapp');
+  const steps = 26;
+  for (let i = 0; i < steps; i++) {
+    const [t, u] = [i / steps, (i + 1) / steps];
+    const [z, y] = [s.z0 + (s.z1 - s.z0) * (t + u) / 2, s.h0 + (s.h1 - s.h0) * u];
+    pile.box([cx, y - 0.32, z], [3.4, 0.6, (s.z1 - s.z0) / steps + 0.02], { tint: [0.78, 0.77, 0.68].map((c) => c * (0.85 + 0.25 * roll(i))), under: false, scale: 0.3 });
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 6; i++) {
+    const t = (i + 0.5) / 6;
+    block([cx + side * 1.95, s.h0 + (s.h1 - s.h0) * t - 0.4, s.z0 + (s.z1 - s.z0) * t], [0.5, 1.7, (s.z1 - s.z0) / 6], 300 + i + side);
+  }
+  // Inngangene til gangen: to stolper og en stor stein over.
+  for (const side of [-1, 1]) {
+    const x = cx + side * 13.1;
+    for (const k of [-1, 1]) pile.box([x, RUIN.base + 1.2, cz + k * 1.75], [0.7, 2.5, 0.6], { tint: [0.8, 0.78, 0.68], skew: 0.05, seed: side + k, scale: 0.3 });
+    pile.box([x, RUIN.base + 2.75, cz], [0.8, 0.62, 4.6], { tint: [0.86, 0.84, 0.72], skew: 0.05, seed: 9 + side, scale: 0.3 });
+    for (let i = 0; i < 8; i++) leaf(green, 'vine', [x + side * 0.42, RUIN.base + 3, cz - 1.4 + i * 0.4], [side * 0.05, -1, 0], 0.9 + 0.8 * roll(i * 3 + side), [0.8, 0.95, 0.5], Math.PI / 2);
+  }
+  // Taket over gangen, og steinene som er falt ned rundt ruinen.
+  for (let i = 0; i < 13; i++) pile.box([cx - 12.2 + i * 2.03, RUIN.base + STORY * 2 - 0.12 - 0.05 * roll(i), cz], [1.98, 0.26, 3.4], { tint: [0.55, 0.54, 0.48], skew: 0.03, seed: i, scale: 0.3 });
+  for (let i = 0; i < 26; i++) {
+    const a = roll(i * 3) * 6.28;
+    const r = 15 + 5 * roll(i * 7);
+    const [x, z] = [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
+    if (toPath(x, z) < 2 || Math.abs(z - cz) < 2.4) continue;
+    pile.box([x, ground.at(x, z) + 0.15, z], [0.9 + 0.5 * roll(i), 0.55, 0.7 + 0.5 * roll(i * 2)], { turn: new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.3 * roll(i), a * 3, 0.3 * roll(i * 5))), tint: [0.7, 0.69, 0.6], skew: 0.1, seed: i, scale: 0.3 });
+  }
+}
+
+function canopyTown(chunks) {
+  for (const [n, d] of DECKS.entries()) planks(chunks.of('wood', d.x0, d.z0), d, n * 3 + 5);
+  for (const [n, [x, z, h, r]] of GIANTS.entries()) {
+    const [bark, green, wood] = [chunks.of('bark', x, z), chunks.of('leaf', x, z), chunks.of('wood', x, z)];
+    trunk(bark, x, z, r, ground.at(x, z) - 0.5, 27, n * 11 + 3, { sides: 14 });
+    // Røttene, så høye at de ser ut som vegger nær stammen.
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * 6.28 + roll(n + i);
+      const far = r * (1.9 + 0.9 * roll(n * 3 + i));
+      const [ex, ez] = [x + Math.cos(a) * far, z + Math.sin(a) * far];
+      bark.rod([x + Math.cos(a) * r * 0.7, ground.at(x, z) + r * 1.1, z + Math.sin(a) * r * 0.7], [ex, ground.at(ex, ez) - 0.1, ez], r * 0.32, [0.92, 0.88, 0.8], 7);
+    }
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bark.rod([x + a * r * 0.6, h - 1.4 - r, z + b * r * 0.6], [x + a * 3.5, h - 0.2, z + b * 3.5], 0.16, [0.9, 0.85, 0.76], 7);
+    for (const s of [-3.9, 3.9]) { wood.box([x + s, h - 0.22, z], [0.2, 0.24, 8], { tint: [0.45, 0.36, 0.28] }); wood.box([x, h - 0.22, z + s], [8, 0.24, 0.2], { tint: [0.45, 0.36, 0.28] }); }
+    // Greiner og løv over dekket, og et tykt tak øverst.
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * 6.28 + n;
+      const y = Math.max(h + 6.5, 15) + 9 * roll(n * 5 + k);
+      const far = 3 + 2.6 * roll(k + n * 3);
+      bark.rod([x, y - 2, z], [x + Math.cos(a) * far, y, z + Math.sin(a) * far], 0.2, [0.9, 0.86, 0.78], 6);
+      bush(green, [x + Math.cos(a) * far, y, z + Math.sin(a) * far], 3.8, 15, n * 60 + k * 11, 0.95);
+    }
+    for (let k = 0; k < 10; k++) { // løv under kanten, så du ser hvor høyt det er
+      const a = (k / 10) * 6.28;
+      bush(green, [x + Math.cos(a) * 3.7, h - 0.8 - roll(n + k), z + Math.sin(a) * 3.7], 1.1, 5, n * 90 + k * 7, 0.8);
+    }
+    // Rekkverk i hjørnene. Midt på sidene er det åpent, der broene og lianene er.
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const [px, pz] = [x + a * 3.85, z + b * 3.85];
+      const near = [[px - a * 1.6, pz], [px, pz - b * 1.6]];
+      if (!DECKS.some((q) => px - a * 0.3 > q.x0 && px - a * 0.3 < q.x1 && pz - b * 0.3 > q.z0 && pz - b * 0.3 < q.z1 && q.giant === n)) continue;
+      bark.rod([px, h - 0.3, pz], [px, h + 0.95, pz], 0.07, [0.85, 0.75, 0.6], 7);
+      for (const [qx, qz] of near) {
+        if (BRIDGES.some((q) => qx > q.x0 - 0.5 && qx < q.x1 + 0.5 && qz > q.z0 - 0.5 && qz < q.z1 + 0.5)) continue;
+        bark.rod([qx, h - 0.3, qz], [qx, h + 0.8, qz], 0.055, [0.85, 0.75, 0.6], 6);
+        for (const y of [0.4, 0.75]) rope(wood, [px, h + y, pz], [qx, h + y - 0.05, qz], 0.08, 0.02, 4);
+      }
+    }
+  }
+  for (const [n, b] of BRIDGES.entries()) {
+    const [cx, cz] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+    const wood = chunks.of('wood', cx, cz);
+    planks(wood, b, n * 17 + 80, { board: 0.36, thick: 0.07 });
+    for (const s of [0, 1]) {
+      const a = b.along === 'x' ? [b.x0, b.h0, s ? b.z1 : b.z0] : [s ? b.x1 : b.x0, b.h0, b.z0];
+      const c = b.along === 'x' ? [b.x1, b.h1, s ? b.z1 : b.z0] : [s ? b.x1 : b.x0, b.h1, b.z1];
+      for (const y of [0.42, 0.82]) rope(wood, [a[0], a[1] + y, a[2]], [c[0], c[1] + y, c[2]], 0.12, 0.022, 9);
+      for (let i = 0; i <= 5; i++) { const t = i / 5; const p = a.map((k, j) => k + (c[j] - k) * t); wood.rod([p[0], p[1] - 0.05, p[2]], [p[0], p[1] + 0.84 - 0.45 * t * (1 - t), p[2]], i % 5 ? 0.014 : 0.06, [1.1, 0.9, 0.65], 5); }
+    }
+  }
+  for (const [n, p] of LOGS.entries()) {
+    const long = Math.hypot(p.x1 - p.x0, p.h1 - p.h0);
+    const [cx, cz] = [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2];
+    const r = (p.z1 - p.z0) / 2 + 0.12;
+    const g = new THREE.CylinderGeometry(r, r * 1.12, long + 0.6, 14, 7).rotateZ(-Math.PI / 2);
+    const at = g.attributes.position;
+    for (let i = 0; i < at.count; i++) { const a = Math.atan2(at.getY(i), at.getZ(i)); const k = 1 + 0.05 * Math.sin(a * 5 + at.getX(i)); at.setXYZ(i, at.getX(i), Math.min(at.getY(i) * k, r * 0.9), at.getZ(i) * k); }
+    g.computeVertexNormals();
+    chunks.of('bark', cx, cz).add(g, new THREE.Matrix4().makeRotationZ(Math.atan2(p.h1 - p.h0, p.x1 - p.x0)).setPosition(cx, (p.h0 + p.h1) / 2 - r * 0.9, cz), [1.05, 1, 0.9], 0.3);
+    for (let i = 0; i < 9; i++) bush(chunks.of('leaf', cx, cz), [p.x0 + ((p.x1 - p.x0) * (i + 0.6)) / 9.4, p.h0 + ((p.h1 - p.h0) * (i + 0.6)) / 9.4 - 0.45, i % 2 ? p.z1 + 0.15 : p.z0 - 0.15], 0.55, 5, n * 90 + i * 13);
+  }
+}
+
+function forest(chunks, palmBark, fronds) {
+  for (const t of TREES) {
+    const y = ground.at(t.x, t.z);
+    const [bark, green] = [chunks.of('bark', t.x, t.z), chunks.of('leaf', t.x, t.z)];
+    trunk(bark, t.x, t.z, t.r, y - 0.4, y + t.tall, t.seed, { sides: t.ring ? 6 : 9 });
+    const crowns = t.ring ? 4 : 5;
+    const tone = t.ring ? 0.7 : 0.95;
+    const hue = roll(t.seed + 31);
+    const tint = [0.78 + 0.35 * hue, 1.05, 0.5 + 0.15 * (1 - hue)];
+    for (let k = 0; k < crowns; k++) {
+      const a = (k / crowns) * 6.28 + t.seed;
+      const h = y + t.tall * (t.ring ? 0.35 + 0.6 * (k / crowns) : 0.62 + 0.36 * roll(t.seed + k * 3));
+      const far = t.r + 0.8 + 2.2 * roll(t.seed * 3 + k);
+      if (!t.ring) bark.rod([t.x, h - 1.8, t.z], [t.x + Math.cos(a) * far, h, t.z + Math.sin(a) * far], 0.05 + t.r * 0.16, [0.9, 0.86, 0.78], 5);
+      bush(green, [t.x + Math.cos(a) * far, h, t.z + Math.sin(a) * far], t.ring ? 4 : 2.9, t.ring ? 9 : 12, t.seed * 40 + k * 11, tone, tint);
+    }
+    bush(green, [t.x, y + t.tall + 0.3, t.z], t.ring ? 3.6 : 3, t.ring ? 7 : 11, t.seed * 40 + 99, tone * 1.05, tint);
+    if (t.ring) bush(green, [t.x, y + 0.7, t.z], 2.4, 7, t.seed * 7 + 3, 0.55);
+    else if (roll(t.seed + 8) > 0.55) for (let i = 0; i < 3; i++) { const a = roll(t.seed + i) * 6.28; leaf(green, 'vine', [t.x + Math.cos(a) * (t.r + 0.1), y + 5 + 3 * roll(i + t.seed), t.z + Math.sin(a) * (t.r + 0.1)], [0.03, -1, 0.02], 3.4, [0.8, 0.95, 0.5], a); }
+  }
+  for (const p of PALMS) tuftsOfPalm(palmBark, new THREE.Vector3(p.x, ground.at(p.x, p.z) - 0.15, p.z), p.tall, p.seed, { lean: 0.55, sides: 7, bark: [1.0, 0.86, 0.66], fronds });
+  // Trærne på byggeplassen har høye, rette stammer og kroner langt oppe, så det er plass til hytta.
+  for (const [n, [i, j, r]] of HOMES.entries()) {
+    const [x, z] = [GLADE.x + i * GLADE.tile, GLADE.z + j * GLADE.tile];
+    trunk(chunks.of('bark', x, z), x, z, r, GLADE.base - 0.5, 20, n * 7 + 500, { sides: 14 });
+    for (let k = 0; k < 6; k++) { const a = k * 1.05 + n; const far = 2.4 + 1.5 * roll(n * 3 + k); chunks.of('bark', x, z).rod([x, 13.5 + k * 0.7, z], [x + Math.cos(a) * far, 15.5 + k * 0.7, z + Math.sin(a) * far], 0.13, [0.9, 0.86, 0.78], 6); bush(chunks.of('leaf', x, z), [x + Math.cos(a) * far, 15.6 + k * 0.7, z + Math.sin(a) * far], 3.3, 13, n * 70 + k * 13 + 700); }
+  }
+}
+
+// Bål, stokker å sitte på, skilt og flagg i leiren, brygga og flåten.
+function camp(chunks, group) {
+  const wood = chunks.of('wood', CAMP.x, CAMP.z);
+  const bark = chunks.of('bark', CAMP.x, CAMP.z);
+  const rock = chunks.of('stone', CAMP.x, CAMP.z);
+  const base = ground.at(FIRE.x, FIRE.z);
+  for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.28; stone(rock, [FIRE.x + Math.cos(a) * 0.78, base + 0.06, FIRE.z + Math.sin(a) * 0.78], 0.2 + 0.06 * roll(i), i, [0.42, 0.4, 0.37]); }
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28; bark.rod([FIRE.x + Math.cos(a) * 0.52, base + 0.03, FIRE.z + Math.sin(a) * 0.52], [FIRE.x - Math.cos(a) * 0.08, base + 0.52, FIRE.z - Math.sin(a) * 0.08], 0.065, [0.3, 0.26, 0.22], 7); }
+  for (const [x, z, a] of [[73.4, 80, 1.75], [78.7, 80, -1.75], [76, 76.7, 0]]) {
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const y = ground.at(x, z) + 0.2;
+    bark.tube([x - c * 0.95, y, z + s * 0.95], [x + c * 0.95, y, z - s * 0.95], 0.22, [1, 0.95, 0.85], 12);
+  }
+  const post = (x, z, turn, lines, colour) => {
+    const y = ground.at(x, z);
+    wood.rod([x, y - 0.2, z], [x, y + 1.32, z], 0.055, [0.6, 0.48, 0.36], 8);
+    const board = sign(lines, { wide: 1.15, high: 0.36, tilt: 0.05 * (roll(x + z) - 0.5), ...(colour && { ink: colour }) });
+    board.position.set(x + Math.sin(turn) * 0.07, y + 1.12, z + Math.cos(turn) * 0.07);
+    board.rotation.y = turn;
+    group.add(board);
+  };
+  // Skiltene står der stiene begynner, vendt mot midten.
+  for (const [x, z, name, ink] of [[73.3, 75.4, 'LAGOON', '#9fe8ff'], [68.6, 81, 'BUILD HERE', '#ffe08a'], [82.4, 78.8, 'BIG TREES', '#b9f08a'], [81.4, 90, 'MUSHROOMS', '#ffb09a'], [70.4, 90.6, 'RUINS', '#e6dcc0']]) post(x, z, Math.atan2(CAMP.x - x, CAMP.z + 0.6 - z), [name], ink);
+  // Flagg mellom stolper rundt plassen.
+  const spots = [[69.5, 86.6], [70.8, 77.6], [79, 73.6], [83.6, 83.4]];
+  for (const [x, z] of spots) bark.rod([x, ground.at(x, z) - 0.2, z], [x, ground.at(x, z) + 3.3, z], 0.07, [0.85, 0.75, 0.6], 8);
+  for (let k = 0; k + 1 < spots.length; k++) {
+    const [[ax, az], [bx, bz]] = [spots[k], spots[k + 1]];
+    const at = (t) => [ax + (bx - ax) * t, ground.at(ax, az) + 3.2 - 2.4 * t * (1 - t), az + (bz - az) * t];
+    for (let i = 0; i < 12; i++) wood.rod(at(i / 12), at((i + 1) / 12), 0.014, [0.7, 0.6, 0.45], 4);
+    for (let i = 1; i < 16; i++) {
+      const [p, q, m] = [at((i - 0.3) / 16), at((i + 0.3) / 16), at(i / 16)];
+      const c = [[2.2, 0.5, 0.3], [2.3, 1.6, 0.4], [0.5, 1.1, 1.5], [1.9, 1.8, 1.6], [0.7, 1.4, 0.5]][i % 5];
+      wood.quad(p, q, [m[0], m[1] - 0.34, m[2]], [m[0], m[1] - 0.34, m[2]], c, null, 0.02);
+      wood.quad(q, p, [m[0], m[1] - 0.34, m[2]], [m[0], m[1] - 0.34, m[2]], c, null, 0.02);
+    }
+  }
+  for (const [n, p] of PIER.entries()) {
+    const pile = chunks.of('wood', p.x0, p.z0);
+    if (p.raft) { for (let i = 0; i < 9; i++) chunks.of('bark', p.x0, p.z0).tube([p.x0, p.h0 - 0.2, p.z0 + 0.24 + i * 0.44], [p.x1, p.h0 - 0.2, p.z0 + 0.24 + i * 0.44], 0.21, [1.1, 1, 0.85], 9); for (const x of [p.x0 + 0.5, p.x1 - 0.5]) pile.box([x, p.h0 + 0.02, (p.z0 + p.z1) / 2], [0.16, 0.06, 4], { tint: [0.8, 0.66, 0.5] }); continue; }
+    planks(pile, p, n * 23 + 40);
+    for (let z = p.z0 + 0.3; z < p.z1; z += 3) for (const x of [p.x0 + 0.12, p.x1 - 0.12]) pile.rod([x, ground.at(x, z) - 0.4, z], [x, p.h0 + 0.32, z], 0.1, [0.75, 0.62, 0.48], 8);
+  }
+  // Hjørnene av byggeplassen er merket med pæler.
+  const g = GLADE;
+  for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]]) {
+    const [x, z] = [g.x + i * g.n * g.tile, g.z + j * g.n * g.tile];
+    chunks.of('wood', x, z).rod([x, g.base - 0.2, z], [x, g.base + 0.6, z], 0.06, [1.1, 0.9, 0.66], 8);
+    chunks.of('wood', x, z).add(new THREE.SphereGeometry(0.1, 10, 7), new THREE.Matrix4().makeTranslation(x, g.base + 0.64, z), [2.2, 1.5, 0.4], 0.02);
+  }
+}
+
+// Bakken, med hva som ligger øverst hvert sted.
+function floor(material) {
+  const { n, rows, step, h } = ground;
+  const g = new THREE.BufferGeometry();
+  const [position, normal, mixed, index] = [new Float32Array(n * rows * 3), new Float32Array(n * rows * 3), new Float32Array(n * rows * 3), []];
+  const high = (i, j) => h[Math.min(rows - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i;
+    const [x, z] = [i * step, j * step];
+    position.set([x, h[k], z], k * 3);
+    const v = new THREE.Vector3(high(i - 1, j) - high(i + 1, j), step * 2, high(i, j - 1) - high(i, j + 1)).normalize();
+    normal.set(v.toArray(), k * 3);
+    const r = lagoonAt(x, z);
+    const shroom = smooth(20, 8, Math.hypot(x - GROVE.x, z - GROVE.z));
+    const rim = Math.min(x, z, WIDE - x, LONG - z);
+    mixed.set([smooth(1.42, 1.18, r), Math.max(smooth(2.6, 0.7, toPath(x, z)), smooth(6.5, 3.5, Math.hypot(x - CAMP.x, z - CAMP.z + 1)), 0.75 * smooth(17, 14, Math.hypot(x - RUIN.x, z - RUIN.z))), Math.max(0.15, smooth(14, 6, rim), 0.9 * shroom, 0.8 * smooth(96, 104, x) * smooth(104, 96, z))], k * 3);
+    if (i && j) index.push(k - n - 1, k - 1, k - n, k - n, k - 1, k);
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  g.setAttribute('mixed', new THREE.BufferAttribute(mixed, 3));
+  g.setIndex(index);
+  return new THREE.Mesh(g, material);
+}
+
+function water(material) {
+  const [nx, nz] = [72, 40];
+  const g = new THREE.PlaneGeometry(LAGOON.rx * 2.3, LAGOON.rz * 2.4, nx, nz).rotateX(-Math.PI / 2).translate(LAGOON.x, 0, LAGOON.z);
+  const p = g.attributes.position;
+  const deep = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) { p.setY(i, -0.07); deep[i] = -0.07 - ground.at(p.getX(i), p.getZ(i)); }
+  g.setAttribute('deep', new THREE.BufferAttribute(deep, 1));
+  // Bort med det som uansett er under land.
+  const keep = [];
+  for (let i = 0; i < g.index.count; i += 3) { const t = [0, 1, 2].map((k) => g.index.getX(i + k)); if (t.some((k) => deep[k] > -0.3)) keep.push(...t); }
+  g.setIndex(keep);
+  const mesh = new THREE.Mesh(g, material);
+  mesh.renderOrder = 3;
+  return mesh;
+}
+
+// --- Plantene rundt deg ---
+
+// Formene: en bregne med blader i ring, en gresstust, og store blader med en blomst iblant. De er én høye.
+function shapesOf() {
+  const fern = new Pile();
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.28; leaf(fern, 'fern', [0, 0, 0], [Math.cos(a), 0.75 + 0.35 * (i % 2), Math.sin(a)], 1, [0.85, 1, 0.55], 0.3 * (i % 3 - 1)); }
+  const broad = new Pile();
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28 + 0.4; leaf(broad, 'broad', [Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05], [Math.cos(a) * 0.62, 1, Math.sin(a) * 0.62], 0.85 + 0.2 * (i % 2), [0.72, 0.95, 0.6], 0.5 * (i % 2)); }
+  const flower = new Pile();
+  for (let i = 0; i < 5; i++) { const a = i * 1.26; leaf(flower, i < 2 ? 'flower' : 'fern', [0, 0, 0], [Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35], i < 2 ? 1 : 0.6, i < 2 ? [1.1, 1.05, 1] : [0.8, 1, 0.55], a); }
+  const low = new Pile();
+  for (let i = 0; i < 4; i++) bush(low, [0, 0.32, 0], 0.62, 3, i * 7, 1);
+  return [fern, broad, flower, low].map((p) => { for (let i = 0; i < p.normal.length; i += 3) { const n = new THREE.Vector3(p.normal[i] * 0.4, 1, p.normal[i + 2] * 0.4).normalize(); n.toArray(p.normal, i); } return p.geometry(); });
+}
+
+export class Meadow {
+  constructor(materials, reach) {
+    this.reach = reach;
+    this.cells = new Map();
+    this.kinds = [];
+    this.group = new THREE.Group();
+    const most = [620, 260, 90, 260];
+    const geometries = shapesOf();
+    for (const [k, base] of geometries.entries()) {
+      const g = new THREE.InstancedBufferGeometry();
+      g.index = base.index;
+      for (const [name, a] of Object.entries(base.attributes)) g.setAttribute(name, a);
+      for (const name of ['place', 'other']) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(most[k] * 4), 4).setUsage(THREE.DynamicDrawUsage));
+      g.instanceCount = 0;
+      const mesh = new THREE.Mesh(g, materials[k]);
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      this.kinds.push({ mesh, most: most[k] });
+    }
+    const hard = (x, z) => PIECES.some((p) => p.solid && x > p.x0 - 0.3 && x < p.x1 + 0.3 && z > p.z0 - 0.3 && z < p.z1 + 0.3);
+    for (let i = 0; i < 7600; i++) {
+      const [x, z] = [3 + (WIDE - 6) * roll(i * 1.37 + 9), 3 + (LONG - 6) * roll(i * 2.23 + 5)];
+      const y = ground.at(x, z);
+      const path = toPath(x, z);
+      if (y < 0.35 || path < 1.3 || hard(x, z) || lagoonAt(x, z) < 1.3 || Math.hypot(x - CAMP.x, z - CAMP.z) < 6.5) continue;
+      const glade = x > GLADE.x - 1 && x < GLADE.x + 25 && z > GLADE.z - 1 && z < GLADE.z + 25;
+      if (glade && roll(i + 77) > 0.25) continue;
+      const pick = roll(i * 3.3);
+      const kind = glade ? 0 : pick < 0.5 ? 0 : pick < 0.7 ? 1 : pick < 0.76 ? 2 : 3;
+      const size = (glade ? 0.28 : [0.62, 0.85, 0.85, 0.95][kind]) * (0.7 + 0.7 * roll(i * 5.1)) * (path < 3 ? 0.7 : 1);
+      const key = `${Math.floor(x / 8)} ${Math.floor(z / 8)}`;
+      if (!this.cells.has(key)) this.cells.set(key, []);
+      this.cells.get(key).push({ kind, x, y: y - 0.04, z, size, turn: roll(i) * 6.28, tone: 0.7 + 0.5 * roll(i * 7.7), tall: 0.8 + 0.4 * roll(i * 9.1) });
+    }
+  }
+
+  // Bytter ut plantene når du har gått et stykke.
+  update(head) {
+    if (this.at && Math.hypot(this.at.x - head.x, this.at.z - head.z) < 3) return;
+    this.at = { x: head.x, z: head.z };
+    const { reach } = this;
+    const near = [];
+    for (let j = Math.floor((head.z - reach) / 8); j <= Math.floor((head.z + reach) / 8); j++) for (let i = Math.floor((head.x - reach) / 8); i <= Math.floor((head.x + reach) / 8); i++) for (const p of this.cells.get(`${i} ${j}`) ?? []) {
+      const far = Math.hypot(p.x - head.x, p.z - head.z);
+      if (far < reach + 3) near.push([far, p]);
+    }
+    near.sort((a, b) => a[0] - b[0]);
+    const count = [0, 0, 0, 0];
+    for (const [, p] of near) {
+      const { mesh, most } = this.kinds[p.kind];
+      const k = count[p.kind];
+      if (k >= most) continue;
+      count[p.kind]++;
+      mesh.geometry.attributes.place.setXYZW(k, p.x, p.y, p.z, p.size);
+      mesh.geometry.attributes.other.setXYZW(k, p.turn, p.tone, p.tall, 0);
+    }
+    for (const [k, { mesh }] of this.kinds.entries()) {
+      mesh.geometry.instanceCount = count[k];
+      mesh.geometry.attributes.place.needsUpdate = mesh.geometry.attributes.other.needsUpdate = true;
+    }
+  }
+}
+
+// --- Soppene ---
+
+export class Mushrooms {
+  constructor() {
+    const cap = new THREE.LatheGeometry([[0.001, 0.0], [0.3, -0.018], [0.58, -0.07], [0.82, -0.17], [0.96, -0.3], [1.0, -0.4], [0.95, -0.44], [0.7, -0.33], [0.4, -0.24], [0.16, -0.22], [0.001, -0.21]].map(([x, y]) => new THREE.Vector2(x, y)), 26);
+    const stem = new THREE.LatheGeometry([[0.34, 0], [0.25, 0.12], [0.19, 0.4], [0.17, 0.75], [0.2, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 12);
+    const both = new Pile();
+    both.add(cap, new THREE.Matrix4(), [1, 1, 1]);
+    const caps = both.position.length / 3;
+    both.add(stem, new THREE.Matrix4(), [1, 1, 1]);
+    const base = both.geometry();
+    // LatheGeometry går fra midten og ut, så framsiden er på innsiden. Den snus.
+    for (let i = 0; i < base.index.count; i += 3) { const a = base.index.getX(i); base.index.setX(i, base.index.getX(i + 1)); base.index.setX(i + 1, a); }
+    base.computeVertexNormals();
+    const g = new THREE.InstancedBufferGeometry();
+    g.index = base.index;
+    g.setAttribute('position', base.attributes.position);
+    g.setAttribute('normal', base.attributes.normal);
+    g.setAttribute('cap', new THREE.Float32BufferAttribute(Array.from({ length: base.attributes.position.count }, (_, i) => (i < caps ? 1 : 0)), 1));
+    // Små sopper i klynger rundt de store. De er bare til å se på.
+    const small = [];
+    for (let i = 0; i < 90; i++) {
+      const [bx, bz, br] = MUSHROOMS[i % MUSHROOMS.length];
+      const a = roll(i * 3.1) * 6.28;
+      const r = br * 0.5 + 1.6 * roll(i * 5.7) + 0.35;
+      const [x, z] = [bx + Math.cos(a) * r, bz + Math.sin(a) * r];
+      small.push([x, z, 0.09 + 0.16 * roll(i * 7), 0.16 + 0.3 * roll(i * 9)]);
+    }
+    this.all = [...MUSHROOMS, ...small];
+    g.setAttribute('place', new THREE.InstancedBufferAttribute(new Float32Array(this.all.flatMap(([x, z, r]) => [x, ground.at(x, z) - 0.04, z, r])), 4));
+    this.shape = new THREE.InstancedBufferAttribute(new Float32Array(this.all.flatMap(([, , , h], i) => [h + 0.04, roll(i * 3 + 1), [0.1, 0.5, 0.9][Math.floor(3 * roll(i * 7 + 2))], -99])), 4);
+    g.setAttribute('shape', this.shape);
+    g.instanceCount = this.all.length;
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(GROVE.x, 3, GROVE.z), 24);
+    this.mesh = new THREE.Mesh(g, fungus());
+    this.shade = new THREE.InstancedMesh(base, new THREE.MeshBasicMaterial(), MUSHROOMS.length);
+    MUSHROOMS.forEach(([x, z, r, h], i) => this.shade.setMatrixAt(i, new THREE.Matrix4().makeScale(r, r, r).setPosition(x, ground.at(x, z) + h, z)));
+  }
+
+  hit(i, time) { this.shape.setW(i, time); this.shape.needsUpdate = true; }
+}
+
+// --- Alt sammen ---
+
+export async function build(bane, renderer) {
+  const [leaves, bark, plank, brick, grass, litter, sand, palm, beasts] = await Promise.all([
+    picture('jungel-blader', { repeat: false, renderer }), picture('bark', { renderer, along: 4 }), picture('hus-gulv', { renderer, along: 4 }), picture('stein-vegg', { renderer, along: 4 }),
+    picture('eng-gress', { renderer, along: 4 }), picture('jungel-bunn', { renderer, along: 4 }), picture('sand', { renderer, along: 4 }), picture('palme', { repeat: false, renderer }), loadBeasts(), loadFoam(renderer),
+  ]);
+  const group = new THREE.Group();
+  const mats = {
+    bark: rich(grit(bark, { pale: 0.25, bright: 3.2, side: THREE.FrontSide }), { relief: 0.05, moss: 0.65, worn: 0.4 }),
+    wood: rich(grit(plank, { pale: 0.5, bright: 2.3 }), { relief: 0.022, moss: 0.16, worn: 0.35 }),
+    stone: rich(grit(brick, { pale: 0.75, bright: 1.25, side: THREE.FrontSide }), { relief: 0.02, moss: 0.95, worn: 0.45 }),
+    leaf: leafy(leaves, { bright: 1.6 }),
+  };
+  // Fjellet har ikke murstein på seg, så det får barken sin struktur i grått.
+  mats.rock = rich(grit(bark, { pale: 0.92, bright: 3.4, side: THREE.FrontSide }), { relief: 0.09, moss: 0.95, worn: 0.4 });
+  const chunks = new Chunks();
+  const { of } = chunks;
+  chunks.of = function put(kind, x, z) { return of.call(this, kind === 'stone' && !(Math.abs(x - RUIN.x) < 21 && Math.abs(z - RUIN.z) < 21) ? 'rock' : kind, x, z); };
+  const [palmBark, fronds] = [new Pile(), new Pile()];
+  cliffs(chunks);
+  temple(chunks);
+  canopyTown(chunks);
+  forest(chunks, palmBark, fronds);
+  camp(chunks, group);
+  for (const [n, s] of ROPES.entries()) {
+    const [pile, green] = [chunks.of('bark', s.x, s.z), chunks.of('leaf', s.x, s.z)];
+    if (s.rail) {
+      const [x, y, z] = s.rail;
+      const way = new THREE.Vector3(x - s.x, y - s.y, z - s.z).normalize();
+      const [a, b] = [new THREE.Vector3(s.x, s.y + 0.25, s.z).addScaledVector(way, -2), new THREE.Vector3(x, y + 0.2, z).addScaledVector(way, 1.4)];
+      pile.rod(a.toArray(), b.toArray(), 0.03, [0.8, 0.75, 0.6], 6);
+      for (const p of [a, b]) { const low = Math.max(ground.at(p.x, p.z), ...PIECES.filter((q) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1).map((q) => Terrain.heightOf(q, p.x, p.z)).filter((h) => h < p.y)); pile.rod([p.x, low - 0.3, p.z], [p.x, p.y + 0.25, p.z], 0.13, [0.9, 0.86, 0.78], 8); }
+      continue;
+    }
+    // Greina den henger i, og en stamme i hver ende der det ikke er noe tre fra før.
+    const across = s.way[0] ? [0, 1] : [1, 0];
+    const e = 5;
+    pile.rod([s.x - across[0] * e, s.y + 0.4, s.z - across[1] * e], [s.x + across[0] * e, s.y + 0.1, s.z + across[1] * e], 0.2, [0.95, 0.9, 0.8], 8);
+    for (let i = 0; i < 5; i++) { const t = (i / 4 - 0.5) * 2 * e; bush(green, [s.x + across[0] * t, s.y + 0.7 + 0.6 * roll(i + n), s.z + across[1] * t], 1.9, 8, n * 60 + i * 19 + 900); }
+    const [x, z] = [s.x - across[0] * e, s.z - across[1] * e];
+    if (s.y < 13 && ground.at(x, z) > -0.4) trunk(pile, x, z, 0.3, ground.at(x, z) - 0.4, s.y + 1.6, n + 40, { sides: 8 });
+  }
+  const meshes = chunks.meshes(mats);
+  const palms = [palmBark.mesh(mats.bark), fronds.mesh(cards(palm, { sway: 1, pale: 0.05, bright: 2.1 }))];
+  const mushrooms = new Mushrooms();
+  // Krystallene i gangen under ruinen og i hulen bak fossen.
+  const crystal = new Pile();
+  const spike = (x, y, z, tall, lean, turn, tint) => crystal.add(new THREE.CylinderGeometry(0.001, tall * 0.2, tall, 6, 1).toNonIndexed(), new THREE.Matrix4().compose(new THREE.Vector3(x, y + tall * 0.4, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, turn, 0, 'YXZ')), new THREE.Vector3(1, 1, 1)), tint);
+  const glows = [];
+  const cluster = (x, y, z, tint, seed, many = 6) => { for (let i = 0; i < many; i++) spike(x + 0.35 * (roll(seed + i) - 0.5), y - 0.08, z + 0.35 * (roll(seed + i * 3) - 0.5), 0.35 + 0.65 * roll(seed + i * 5), 0.5 * roll(seed + i * 7), i * 1.3 + seed, tint); glows.push({ at: [x, y + 0.6, z], tint: tint.map((c) => c * 0.8), reach: 6, flame: 0, always: true }); };
+  for (const [x, s, tint] of [[29, 1, [0.25, 1.5, 1.7]], [36, -1, [1.4, 0.4, 1.7]], [43, 1, [0.25, 1.5, 1.7]]]) cluster(x, RUIN.base, RUIN.z + s * 1.2, tint, x);
+  cluster(70.7, 0.42, 12.2, [0.3, 1.7, 1.1], 3);
+  cluster(75.4, 0.42, 12.4, [0.3, 1.2, 1.9], 8);
+  const gems = crystal.mesh(gem());
+  // Fossen kommer ut over kanten og lander i lagunen.
+  const falls = pour([FALLS.x, FALLS.top + 0.05, 15.2], { wide: 4.6, out: 2.3, fall: FALLS.top + 0.1 });
+  const king = idol(beasts, { at: [RUIN.x, RUIN.base + STORY * 5 + 1.5, RUIN.z + 1.7], size: 1.9, kind: 'stein', turn: Math.PI });
+  const reach = 32;
+  const meadow = new Meadow([sprouts(leaves, { reach }), sprouts(leaves, { reach, bright: 1.5 }), sprouts(leaves, { reach, bright: 1.7 }), sprouts(leaves, { reach })], reach);
+  group.add(floor(soil({ grass, litter, sand })), ...meshes, ...palms, mushrooms.mesh, gems, falls, king, meadow.group, water(lagoon(FOAM.uFoam.value)));
+  // Papegøyer på kanter og stolper, og sommerfugler der det er blomster.
+  const perches = [...GIANTS.flatMap(([x, z, h]) => [[x - 3.8, h + 0.02, z - 1.2], [x + 3.8, h + 0.02, z + 1.4]]), [80.1, 0.82, 44.3], [82.3, 0.82, 56.3], [40, 11, 30], [57, 9, 17.5], [88, 9, 17], [RUIN.x - 3, RUIN.base + STORY * 5, RUIN.z - 3], [RUIN.x + 7.6, RUIN.base + STORY * 3, RUIN.z + 7.4], [73.4, 1.55, 80], [44, 5.2, 46.6]];
+  const parrots = new Parrots(beasts, perches, 9);
+  const flutter = butterflies([[72, 70], [64, 76], [46, 80], [40, 58], [86, 78], [90, 98], [60, 100], [100, 62], [66, 62], [84, 92], [30, 92], [104, 106]].map(([x, z]) => [x, ground.at(x, z), z]), 3);
+  const flies = fireflies();
+  const eyes = watchers(TREES.filter((t) => !t.ring).slice(0, 70).map((t, i) => { const a = roll(i * 3) * 6.28; const [x, z] = [t.x + Math.cos(a) * (t.r + 0.5), t.z + Math.sin(a) * (t.r + 0.5)]; return [x, ground.at(x, z) + (i % 4 ? 0.35 + 0.4 * roll(i) : 3 + 3 * roll(i)), z, roll(i * 5 + 1)]; }));
+  const rays = shafts([[76, 84], [66, 74], [50, 78], [90, 84], [62, 100], [44, 100], [108, 100], [112, 82], [128, 84], [98, 66], [34, 90], [88, 110]].map(([x, z], i) => ({ at: [x, ground.at(x, z), z], wide: 0.9 + 1.4 * roll(i * 3), long: 26 })), SUN, [1, 0.86, 0.56], 0.17);
+  const pollen = falling(160, { speed: 0.1, wide: 16, size: 0.02, tint: [1, 0.9, 0.6], alpha: 0.7, wind: [0.9, 0.3] });
+  const sky = heavens(MOON);
+  group.add(parrots.group, flutter, flies, eyes, rays, pollen, sky);
+
+  const casters = meshes.map((m) => ({ geometry: m.geometry, ...(m.name.startsWith('leaf') && { map: leaves }) }));
+  casters.push({ geometry: palms[0].geometry }, { geometry: palms[1].geometry, map: palm });
+  const middle = new THREE.Vector3(WIDE / 2, 4, LONG / 2);
+  const shades = { sun: new Shade(renderer, casters, middle, SUN, 92), moon: null };
+  shades.sun.scene.add(mushrooms.shade);
+  const knot = new THREE.IcosahedronGeometry(0.085, 1);
+  knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
+  const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
+  group.add(bits.mesh);
+  bane.shed = (at, many, wide) => bits.burst(at, many, 0.7, wide);
+  const grabbed = (at, sling, hard) => {
+    const { game } = bane;
+    bits.burst(at, 7, 0.8);
+    bits.burst({ x: game.head.x, y: Math.min(sling.top.y, game.head.y + 2.2), z: game.head.z }, 9 + Math.round(6 * hard), 0.7, 1);
+    game.sound?.from('blader', at.toArray(), { level: 0.7, rate: 0.9 + 0.2 * Math.random(), reach: 2 });
+  };
+  bane.vines = { grabbed, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
+  // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
+  Object.assign(bane, { scenery: { mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
+  let shade = shades.sun;
+  bane.shine = (which) => { // bytter mellom sola og månen
+    if (which === 'moon' && !shades.moon) { shades.moon = new Shade(renderer, [], middle, MOON, 92); shades.moon.scene = shades.sun.scene; }
+    shade = shades[which];
+    shade.use();
+  };
+  bane.reshade = () => { for (const s of [shades.sun, shades.moon]) if (s) s.drawn = false; shade.use(); };
+  bane.castToo = (object) => { shades.sun.scene.add(object); }; // månen bruker de samme tingene
+  const world = await finish(bane, renderer, group, { mood: 'jungeldag', fog: [0.4, 0.42, 0.34], dispose: () => { shades.sun.dispose(); shades.moon?.dispose(); }, update: (delta, head) => {
+    meadow.update(head);
+    if (bane.game) parrots.update(delta, bane.game);
+    bane.tick?.(delta, head);
+  } });
+  const { use } = world;
+  world.use = () => { use.call(world); shade.use(); bane.relight?.(); };
+  return world;
+}

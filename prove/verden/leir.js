@@ -1,0 +1,350 @@
+// Leiren til vaktene på øya: murene du gjemmer deg bak, hva de skjuler, og veien vaktene går rundt dem.
+// Alle murene er høyere enn en vakt, så det er enkelt å vite når du er trygg: er det en mur mellom dere, ser den deg ikke.
+import * as THREE from 'three';
+import { rollB as roll } from './smaatt.js';
+
+export const THICK = 0.34;      // så tykke er murene
+const ROOM = 0.42;              // så mye plass trenger en vakt fra midten av muren
+
+// Et hus uten tak: x0, z0, x1, z1 og åpningene, som [side, fra, til]. n og s er veggene mot nord og sør, v og o mot vest og øst.
+const HOUSES = [
+  [23, 33.5, 31, 38.5, [['s', 26, 27.8], ['o', 34.7, 36.4]]],
+  [37.5, 33.5, 43.5, 37.7, [['n', 39.4, 41.2], ['v', 35, 36.7]]],
+  [19.5, 23, 26, 27.2, [['s', 21.4, 23.2], ['o', 24.4, 26]]],
+  [35, 22.8, 42.4, 27.2, [['n', 37.4, 39.2], ['v', 24.2, 26]]],
+];
+// De lange murene tvers over øya, med åpninger. De går helt ut i vannet.
+export const ACROSS = [
+  { z: 30, gaps: [[27.4, 31], [46.6, 50]] },
+  { z: 20, gaps: [[19.8, 23.4], [43, 46.6]] },
+];
+// Murstubber å stå bak: [ax, az, bx, bz].
+const LOOSE = [
+  [15.6, 38.6, 18.6, 38.6], [16.4, 33.2, 16.4, 36], [34.3, 34.6, 34.3, 38], [47.6, 34.4, 47.6, 37.6],
+  [30.6, 23.2, 30.6, 27], [30.6, 25.1, 32, 25.1], [14.4, 23.6, 14.4, 27], [47, 22.6, 47, 26], [47, 26, 48.8, 26],
+  [24, 15.4, 28, 15.4], [24, 15.4, 24, 12.6], [38, 15.4, 42, 15.4], [42, 15.4, 42, 12.6],
+];
+
+// Alle murene som streker. island svarer med hvor langt ut på øya et sted er, der 1 er i vannkanten.
+export function wallsOf(ground, island, wide) {
+  const out = [];
+  const add = (ax, az, bx, bz, high) => { if (Math.hypot(bx - ax, bz - az) > 0.2) out.push([ax, az, bx, bz, Math.min(ground(ax, az), ground(bx, bz), ground((ax + bx) / 2, (az + bz) / 2)) + high]); };
+  const holed = (from, to, gaps, make) => { let at = from; for (const [a, b] of [...gaps].sort((p, q) => p[0] - q[0])) { make(at, a); at = b; } make(at, to); };
+  for (const { z, gaps } of ACROSS) {
+    let [from, to] = [0, wide];
+    while (island(from, z) > 1.02) from += 0.5;
+    while (island(to, z) > 1.02) to -= 0.5;
+    holed(from, to, gaps, (a, b) => add(a, z, b, z, 2.9));
+  }
+  for (const [x0, z0, x1, z1, doors] of HOUSES) {
+    const of = (side) => doors.filter(([s]) => s === side).map(([, a, b]) => [a, b]);
+    holed(x0, x1, of('n'), (a, b) => add(a, z0, b, z0, 2.5));
+    holed(x0, x1, of('s'), (a, b) => add(a, z1, b, z1, 2.5));
+    holed(z0, z1, of('v'), (a, b) => add(x0, a, x0, b, 2.5));
+    holed(z0, z1, of('o'), (a, b) => add(x1, a, x1, b, 2.5));
+  }
+  for (const w of LOOSE) add(...w, 2.15);
+  return out;
+}
+
+// Hvor langt du ser fra et sted i en retning før en mur er i veien, i meter.
+export function reach(walls, x, z, dx, dz, far) {
+  for (const [ax, az, bx, bz] of walls) {
+    const [wx, wz] = [bx - ax, bz - az];
+    const cross = dx * wz - dz * wx;
+    if (Math.abs(cross) < 1e-9) continue;
+    const t = ((ax - x) * wz - (az - z) * wx) / cross;
+    if (t <= 0 || t >= far) continue;
+    const u = ((ax - x) * dz - (az - z) * dx) / cross;
+    if (u >= 0 && u <= 1) far = t;
+  }
+  return far;
+}
+
+// Er det en mur mellom to punkter? Lyset fra tårnene går over murene når det faller bratt nok.
+export function behindWall(walls, from, to) {
+  const [dx, dz] = [to.x - from.x, to.z - from.z];
+  for (const [ax, az, bx, bz, top] of walls) {
+    const [wx, wz] = [bx - ax, bz - az];
+    const cross = dx * wz - dz * wx;
+    if (Math.abs(cross) < 1e-9) continue;
+    const t = ((ax - from.x) * wz - (az - from.z) * wx) / cross;
+    const u = ((ax - from.x) * dz - (az - from.z) * dx) / cross;
+    if (t > 0 && t < 1 && u >= 0 && u <= 1 && from.y + (to.y - from.y) * t < top) return true;
+  }
+  return false;
+}
+
+// Veien rundt murene, i ruter på én meter. wires er piggtråden, og middle er et sted alle skal kunne komme til. Kartet regnes ut én gang, og så fylles det avstand utover fra målet.
+const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+export class Ways {
+  constructor(bane, wide, long, wires, middle) {
+    Object.assign(this, { bane, wide, long, walls: [...bane.walls, ...wires] });
+    this.open = new Uint8Array(wide * long); // én bit for hver side du kan gå ut av ruta
+    const free = new Uint8Array(wide * long);
+    for (let z = 0; z < long; z++) for (let x = 0; x < wide; x++) {
+      const [px, pz] = [x + 0.5, z + 0.5];
+      free[z * wide + x] = bane.clearAt(px, pz, ROOM) && bane.earth(px, pz) > -0.35 && !bane.trunks.some((t) => Math.hypot(t.x - px, t.z - pz) < t.r + 0.4) ? 1 : 0;
+    }
+    for (let z = 0; z < long; z++) for (let x = 0; x < wide; x++) {
+      if (!free[z * wide + x]) continue;
+      for (const [k, [dx, dz]] of SIDES.entries()) {
+        const [i, j] = [x + dx, z + dz];
+        if (i < 0 || j < 0 || i >= wide || j >= long || !free[j * wide + i]) continue;
+        if (reach(this.walls, x + 0.5, z + 0.5, dx, dz, 1) === 1) this.open[z * wide + x] |= 1 << k;
+      }
+    }
+    this.queue = new Uint16Array(wide * long);
+    // Bare det som henger sammen med leiren teller, ikke lommer ute i vannkanten.
+    const { far } = this.to(...middle);
+    for (let i = 0; i < far.length; i++) if (far[i] < 0) this.open[i] = 0;
+  }
+
+  // Den nærmeste ruta det går an å stå i.
+  cell(x, z) {
+    let [best, near] = [-1, 9];
+    const [cx, cz] = [Math.floor(x), Math.floor(z)];
+    for (let j = cz - 3; j <= cz + 3; j++) for (let i = cx - 3; i <= cx + 3; i++) {
+      if (i < 0 || j < 0 || i >= this.wide || j >= this.long || !this.open[j * this.wide + i]) continue;
+      // En rute på den andre siden av en mur er ikke nær.
+      const far = Math.hypot(i + 0.5 - x, j + 0.5 - z);
+      const cost = far + (far > 0.1 && reach(this.walls, x, z, (i + 0.5 - x) / far, (j + 0.5 - z) / far, far) < far ? 4 : 0);
+      if (cost < near) { near = cost; best = j * this.wide + i; }
+    }
+    return best;
+  }
+
+  // Avstanden til målet fra alle rutene. field brukes om igjen når det er gitt.
+  to(x, z, field = null) {
+    const goal = this.cell(x, z);
+    if (field?.goal === goal) return field;
+    const f = field ?? { far: new Int16Array(this.wide * this.long) };
+    f.goal = goal;
+    f.far.fill(-1);
+    if (goal < 0) return f;
+    const { queue, open, wide } = this;
+    let [head, tail] = [0, 1];
+    queue[0] = goal;
+    f.far[goal] = 0;
+    while (head < tail) {
+      const c = queue[head++];
+      for (let k = 0; k < 4; k++) {
+        if (!(open[c] & (1 << k))) continue;
+        const n = c + SIDES[k][0] + SIDES[k][1] * wide;
+        if (f.far[n] >= 0) continue;
+        f.far[n] = f.far[c] + 1;
+        queue[tail++] = n;
+      }
+    }
+    return f;
+  }
+
+  // Kan en vakt gå rett dit, uten å komme borti noe?
+  straight(ax, az, bx, bz) {
+    const long = Math.hypot(bx - ax, bz - az);
+    if (long < 0.01) return true;
+    const [dx, dz] = [(bx - ax) / long, (bz - az) / long];
+    for (const s of [-0.36, 0.36]) if (reach(this.walls, ax - dz * s, az + dx * s, dx, dz, long) < long) return false;
+    for (const t of this.bane.trunks) {
+      const k = Math.min(long, Math.max(0, (t.x - ax) * dx + (t.z - az) * dz));
+      if (Math.hypot(ax + dx * k - t.x, az + dz * k - t.z) < t.r + 0.36) return false;
+    }
+    return true;
+  }
+
+  // Det neste stedet på veien for en som står i from og skal til to.
+  next(from, to, field) {
+    if (this.straight(from.x, from.z, to.x, to.z)) return to;
+    const { wide, open } = this;
+    let c = this.cell(from.x, from.z);
+    if (c < 0 || field.far[c] < 0) return to;
+    const at = (i) => ({ x: (i % wide) + 0.5, z: Math.floor(i / wide) + 0.5 });
+    let best = at(c);
+    for (let step = 0; step < 9 && field.far[c] > 0; step++) {
+      let n = -1;
+      for (let k = 0; k < 4; k++) if (open[c] & (1 << k)) { const m = c + SIDES[k][0] + SIDES[k][1] * wide; if (field.far[m] === field.far[c] - 1) { n = m; if ((step + k) % 2) break; } }
+      if (n < 0) break;
+      c = n;
+      const p = at(c);
+      if (step && !this.straight(from.x, from.z, p.x, p.z)) break;
+      best = p;
+    }
+    return best;
+  }
+}
+
+// --- Det du ser ---
+
+// Murene er støpt i biter, med slitt topp, stolper i endene og jern som stikker opp der noe er brukket av.
+export function buildWalls(pile, iron, walls, ground) {
+  const [grey, dark] = [[0.8, 0.8, 0.78], [0.56, 0.56, 0.56]];
+  for (const [n, [ax, az, bx, bz, top]] of walls.entries()) {
+    const long = Math.hypot(bx - ax, bz - az);
+    const across = Math.abs(bx - ax) > Math.abs(bz - az);
+    const parts = Math.max(1, Math.round(long / 1.9));
+    const size = (l, h, d) => (across ? [l, h, d] : [d, h, l]);
+    const spot = (t) => [ax + (bx - ax) * t, az + (bz - az) * t];
+    for (let i = 0; i < parts; i++) {
+      const [x, z] = spot((i + 0.5) / parts);
+      const tone = 0.86 + 0.26 * roll(n * 7 + i);
+      const low = Math.min(ground(...spot(i / parts)), ground(...spot((i + 1) / parts)), ground(x, z)) - 0.25;
+      const high = top + 0.22 * roll(n * 3 + i * 5);
+      pile.box([x, (low + high) / 2, z], size(long / parts + 0.02, high - low, THICK), { tint: grey.map((c) => c * tone), under: false, skew: 0.012, seed: n + i, scale: 0.28 });
+      foot(pile, spot(i / parts), spot((i + 1) / parts), low, dark.map((c) => c * 0.8));
+      if (roll(n * 11 + i) > 0.62) for (let k = 0; k < 2; k++) {
+        const o = (roll(n + i * 3 + k) - 0.5) * 1.2;
+        const from = across ? [x + o, high - 0.1, z] : [x, high - 0.1, z + o];
+        iron.rod(from, [from[0] + 0.2 * (roll(k + i) - 0.5), high + 0.25 + 0.25 * roll(i + k), from[2] + 0.2 * (roll(k * 3 + n) - 0.5)], 0.014, [0.75, 0.5, 0.4], 3);
+      }
+    }
+    for (const t of [0, 1]) {
+      const [x, z] = spot(t);
+      const low = ground(x, z) - 0.25;
+      post(pile, x, z, low, top + 0.12, dark.map((c) => c * 1.15), across);
+    }
+  }
+}
+
+// Foten av muren. Den skrår inn mot muren øverst, og er mørk der regn og sand har samlet seg, ellers lyser den smale kanten som en stripe.
+function foot(pile, [ax, az], [bx, bz], low, tint) {
+  const long = Math.hypot(bx - ax, bz - az) || 1;
+  const [nx, nz] = [-(bz - az) / long, (bx - ax) / long];
+  const dirt = tint.map((c) => c * 0.3);
+  for (const s of [1, -1]) {
+    const at = (x, z, out, y) => [x + nx * s * out, y, z + nz * s * out];
+    const [from, to] = s > 0 ? [[ax, az], [bx, bz]] : [[bx, bz], [ax, az]];
+    const [wide, thin] = [THICK / 2 + 0.06, THICK / 2 - 0.01];
+    pile.quad(at(...from, wide, low), at(...to, wide, low), at(...to, wide, low + 0.5), at(...from, wide, low + 0.5), tint, null, 0.28);
+    pile.quad(at(...from, wide, low + 0.5), at(...to, wide, low + 0.5), at(...to, thin, low + 0.64), at(...from, thin, low + 0.64), [dirt, dirt, tint, tint], null, 0.28);
+  }
+}
+
+// Stolpen i enden av en mur. Den stikker litt ut av muren, og hjørnene inn mot muren er i skygge.
+function post(pile, x, z, low, high, tint, across) {
+  const r = THICK / 2 + 0.08;
+  const [shade, dim] = [tint.map((c) => c * 0.22), tint.map((c) => c * 0.72)];
+  const p = [[-r, r], [r, r], [r, -r], [-r, -r]];
+  for (let i = 0; i < 4; i++) {
+    const [a, b] = [p[i], p[(i + 1) % 4]];
+    // Sidene på tvers av muren deles i tre, så bare kantene som stikker ut, er mørke der de møter muren.
+    const crossing = (i % 2 === 1) === across;
+    for (const [f, t] of crossing ? [[0, 0.17], [0.17, 0.83], [0.83, 1]] : [[0, 1]]) {
+      const at = (k, y) => [x + a[0] + (b[0] - a[0]) * k, y, z + a[1] + (b[1] - a[1]) * k];
+      const edge = crossing && (f === 0 || t === 1);
+      const inner = (k) => edge && (k === 0.17 || k === 0.83);
+      const [c, d] = [inner(f) ? shade : dim, inner(t) ? shade : dim];
+      pile.quad(at(f, low), at(t, low), at(t, high), at(f, high), [c, d, inner(t) ? shade : tint, inner(f) ? shade : tint], null, 0.28);
+    }
+  }
+  pile.quad(...p.map(([a, b]) => [x + a, high, z + b]), tint, null, 0.28);
+}
+
+// Bananer på en kasse, malt med sjablong.
+function label() {
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [256, 128];
+  const pen = c.getContext('2d');
+  pen.fillStyle = '#e0b040';
+  pen.font = '800 44px ui-monospace, monospace';
+  pen.textAlign = 'center';
+  pen.fillText('BANANAS', 128, 106);
+  pen.strokeStyle = '#e0b040';
+  pen.lineCap = 'round';
+  for (const [r, w] of [[52, 13], [36, 12]]) { pen.lineWidth = w; pen.beginPath(); pen.arc(128, 4, r, 0.35, Math.PI - 0.35); pen.stroke(); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const BOX = { wide: 1.06, high: 0.8, slit: [0.36, 0.56] };
+// Kassen uten bunn. Du ser ut gjennom sprekken hele veien rundt.
+export function bananaBox(pile, wood) {
+  const { wide, high, slit } = BOX;
+  const [w, t] = [wide / 2, 0.03];
+  const boards = [[0.09, 0.16], [0.27, 0.16], [slit[1] + 0.1, 0.18]];
+  for (const [x, z, a] of [[0, -w, true], [0, w, true], [-w, 0, false], [w, 0, false]]) {
+    for (const [i, [y, h]] of boards.entries()) pile.box([x, y, z], a ? [wide, h, t] : [t, h, wide], { tint: [0.86, 0.68, 0.46].map((c) => c * (0.85 + 0.25 * roll(i + x * 3 + z * 5))), scale: 0.9 });
+  }
+  for (const x of [-w, w]) for (const z of [-w, w]) pile.box([x * 0.95, high / 2, z * 0.95], [0.08, high, 0.08], { tint: [0.62, 0.48, 0.33], scale: 0.9 });
+  for (let i = 0; i < 5; i++) pile.box([0, high, -w + (i + 0.5) * (wide / 5)], [wide + 0.04, t, wide / 5 - 0.015], { tint: [0.86, 0.68, 0.46].map((c) => c * (0.85 + 0.25 * roll(i * 7))), scale: 0.9 });
+  const group = new THREE.Group();
+  group.add(pile.mesh(wood));
+  const paint = new THREE.MeshBasicMaterial({ map: label(), transparent: true, depthWrite: false, color: 0x6a6a6a, side: THREE.FrontSide });
+  for (const [x, z, a] of [[0, w + 0.02, 0], [0, -w - 0.02, Math.PI], [w + 0.02, 0, Math.PI / 2], [-w - 0.02, 0, -Math.PI / 2]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.31), paint);
+    m.position.set(x, 0.19, z);
+    m.rotation.y = a;
+    group.add(m);
+  }
+  return group;
+}
+
+// Radaren over klokka: murene rundt deg, vaktene og det de ser. Opp på skiven er alltid dit du ser.
+const [SIZE, FAR] = [288, 13]; // bredden i punkter, og hvor langt den ser i meter
+export class Radar {
+  constructor(walls, sight) {
+    Object.assign(this, { walls, sight, wait: 0 });
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = this.canvas.height = SIZE;
+    this.pen = this.canvas.getContext('2d');
+    this.screen = new THREE.CanvasTexture(this.canvas);
+    this.screen.colorSpace = THREE.SRGBColorSpace;
+    this.screen.generateMipmaps = false;
+    this.screen.minFilter = THREE.LinearFilter;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), new THREE.MeshBasicMaterial({ map: this.screen, transparent: true, depthTest: false, depthWrite: false }));
+    this.mesh.renderOrder = 901;
+    this.mesh.position.set(0, 0.118, 0);
+  }
+
+  update(delta, head, forward, guards, { alarm = false } = {}) {
+    this.wait -= delta;
+    if (this.wait > 0) return;
+    this.wait = 0.1;
+    const { pen } = this;
+    const k = SIZE / 2 / FAR;
+    const main = alarm ? '#ff5a4a' : '#7dffb8';
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, SIZE, SIZE);
+    pen.save();
+    pen.beginPath();
+    pen.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 5, 0, 7);
+    pen.fillStyle = alarm ? 'rgba(30, 5, 4, .86)' : 'rgba(3, 12, 8, .86)';
+    pen.fill();
+    pen.clip();
+    pen.translate(SIZE / 2, SIZE / 2);
+    pen.rotate(Math.atan2(forward.x, -forward.z) * -1);
+    pen.scale(k, k);
+    pen.translate(-head.x, -head.z);
+    pen.lineCap = 'round';
+    for (const g of guards) {
+      if (!g.up || Math.hypot(g.x - head.x, g.z - head.z) > FAR + this.sight) continue;
+      pen.fillStyle = g.strength || g.mad ? 'rgba(255, 70, 50, .6)' : 'rgba(255, 196, 80, .42)';
+      pen.beginPath();
+      pen.moveTo(g.x, g.z);
+      // Samme form som lyset på bakken, så det stopper mot murene her også.
+      for (const p of g.fan.edge) pen.lineTo(p[0], p[1]);
+      pen.fill();
+    }
+    pen.strokeStyle = main;
+    pen.lineWidth = 0.44;
+    pen.beginPath();
+    for (const [ax, az, bx, bz] of this.walls) { pen.moveTo(ax, az); pen.lineTo(bx, bz); }
+    pen.stroke();
+    for (const g of guards) if (g.up) { pen.fillStyle = '#ff4a38'; pen.beginPath(); pen.arc(g.x, g.z, 0.62, 0, 7); pen.fill(); }
+    pen.restore();
+    pen.fillStyle = '#ffffff';
+    pen.beginPath();
+    pen.moveTo(SIZE / 2, SIZE / 2 - 13);
+    pen.lineTo(SIZE / 2 + 9, SIZE / 2 + 10);
+    pen.lineTo(SIZE / 2 - 9, SIZE / 2 + 10);
+    pen.fill();
+    pen.strokeStyle = main;
+    pen.lineWidth = 5;
+    pen.beginPath();
+    pen.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 5, 0, 7);
+    pen.stroke();
+    this.screen.needsUpdate = true;
+  }
+
+  dispose() { this.screen.dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+}
