@@ -217,7 +217,7 @@ export class Intro extends Film {
 
   title() {
     const map = logoTexture();
-    this.words = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.8 / LOGO), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+    this.words = new THREE.Mesh(new THREE.PlaneGeometry(1.9 * LOGO, 1.9), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
     this.words.position.set(0, 0.05, -2.6);
     this.words.renderOrder = 995;
     this.words.visible = false;
