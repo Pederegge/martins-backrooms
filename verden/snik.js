@@ -59,7 +59,7 @@ export class Glow {
       fragmentShader: `uniform vec3 uTint; uniform float uMuch, uFan, uDim; varying vec2 vAt; varying float vLit;
         void main() {
           float round = (1.0 - smoothstep(0.75, 1.0, vAt.x)) * 0.8 + 0.5 * smoothstep(0.8, 0.9, vAt.x) * smoothstep(1.0, 0.95, vAt.x);
-          float fan = (1.0 - vAt.x * vAt.x) * (0.55 + 0.45 * smoothstep(0.8, 1.0, abs(vAt.y))) * smoothstep(0.0, 0.1, vAt.x);
+          float fan = (1.0 - vAt.x * vAt.x) * (0.55 + 0.45 * smoothstep(0.75, 0.93, abs(vAt.y))) * smoothstep(1.0, 0.93, abs(vAt.y)) * smoothstep(0.0, 0.1, vAt.x);
           gl_FragColor = vec4(uTint * mix(round, fan, uFan) * uMuch * uDim * vLit, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -320,7 +320,7 @@ export class Lamp {
     this.spot = new THREE.Vector3(path[0][0], 0, path[0][1]);
     this.pool = new Glow(group, ground, 0.28);
     this.ground = ground;
-    this.beam = new Beam(group, 0.11);
+    this.beam = new Beam(group, 0.045);
     this.head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff2cc, fog: false }));
     this.head.position.copy(this.top);
     group.add(this.head);

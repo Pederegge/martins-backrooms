@@ -111,7 +111,7 @@ export class Island {
   // Kokosnøttene henger i en krans under bladene, og noen har falt ned.
   nuts() {
     const { game, bane } = this;
-    const shell = look.prop('#5b3a20', { light: [0.8, 0.62, 0.46], shine: 0.35, glow: 0.03 });
+    const shell = look.prop('#33241a', { light: [0.6, 0.58, 0.56], shine: 0.2 });
     const nut = new THREE.SphereGeometry(0.115, 14, 10).scale(1, 1.12, 1);
     const spots = [];
     const hang = (at) => {
@@ -126,8 +126,8 @@ export class Island {
     }
     for (const [x, z] of LOOSE) hang(new THREE.Vector3(x, ground.at(x, z) + 0.09, z));
     this.group.add(look.billboards([
-      ...PALMS.map(([x, z, h]) => ({ place: [x, ground.at(x, z) + h, z, 0], size: [1.9, 1.9], tint: [0.5, 0.36, 0.16, 0] })),
-      ...LOOSE.map(([x, z]) => ({ place: [x, ground.at(x, z) + 0.15, z, 0], size: [0.9, 0.9], tint: [0.5, 0.36, 0.16, 0] })),
+      ...PALMS.map(([x, z, h]) => ({ place: [x, ground.at(x, z) + h, z, 0], size: [1.9, 1.9], tint: [0.2, 0.145, 0.07, 0] })),
+      ...LOOSE.map(([x, z]) => ({ place: [x, ground.at(x, z) + 0.15, z, 0], size: [0.9, 0.9], tint: [0.2, 0.145, 0.07, 0] })),
     ], look.halo()));
     this.throwing = new Throwing(game, this.group, {
       make: () => new THREE.Mesh(nut, shell), spots, floor: (x, z, eyes) => bane.floorFor(x, z, eyes), sound: 'kokos',
