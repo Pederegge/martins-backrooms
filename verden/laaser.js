@@ -1,7 +1,7 @@
 // Hva som er låst i lobbyen til du har gjort noe i historien, og hva som skal til. Bare Be the monster og Hide and seek er åpne fra begynnelsen.
 // Vil man bytte en oppgave, er det linja i LOCKS som endres, og så kalles earn('nøkkel') der det skjer i spillet.
 // Den som hadde spilt før låsene kom, beholder alt åpent. Når historien er fullført, er alt åpent for alle.
-import { wasHome } from './lagret.js';
+import { isNew, wasHome } from './lagret.js';
 import { tell } from './oppgaver.js';
 import { TESTING } from './tester.js';
 
@@ -50,6 +50,10 @@ function save() {
 export const earned = (key) => !Object.hasOwn(LOCKS, key) || mine.all || mine.open.has(key) || home;
 export const isOpen = (key) => guest || earned(lockOf(key));
 export const anyLocked = () => Object.keys(LOCKS).some((key) => !isOpen(key));
+
+// Har du ennå ikke vært lenger enn de gule gangene? Da er butikken, boka og lekene i lobbyen også stengt, se stengt.js.
+// Gjelder ikke gjester, testdager eller den som hadde spilt før låsene kom.
+export const firstVisit = () => isNew() && !guest && !mine.all;
 
 // Porten til den store jungelen står i lobbyen fra begynnelsen, men er stengt til historien er fullført.
 export const sealed = (portal) => portal.to === 'jungel' && !isOpen('jungel');
