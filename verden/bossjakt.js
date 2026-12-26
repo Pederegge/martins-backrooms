@@ -1,29 +1,21 @@
 // Bossjakt: de største monstrene etter hverandre i arenaen, på tid. Klokka går bare mens du slåss.
-// Rekkefølgen og hvor vanskelig det er, står som BOSSES i lett.js.
+// Rekkefølgen og hvor vanskelig det er, står som BOSSES i lett.js, og hva hver av dem kan, i monstre/bosser.js.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
 import { BOSSES } from './lett.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
+import { enter, openList } from './toppliste.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { Team } from './lagkamerater.js';
 import { SKILLS } from '../monstre/evner.js';
 import { CALM } from '../monstre/flokk.js';
+import { Meal } from '../monstre/sluk.js';
 import { KINDS } from '../monstre/monster.js';
 
-// De store utgavene. second er slaget de lærer når de blir rasende, se monstre/monster.js. figure er figuren de er bygget av. dizzy er hvor lenge de blir satt ut av et slag, der 1 er som de andre.
-const HARD = { dizzy: 0.35 };
-Object.assign(KINDS, {
-  storboss: { ...KINDS.stor, figure: 'stor', ...HARD, second: 'hornet', health: 15, size: 1.85, pitch: 0.5, choices: { ...KINDS.stor.choices, reach: 1.6 } },
-  sagboss: { ...KINDS.miniboss, ...HARD, calls: [], health: 17 },
-  kryperboss: { ...KINDS.kryper, figure: 'kryper', ...HARD, second: 'liten', calls: ['kryper'], health: 17, size: 1.6, pitch: 0.75, choices: { ...KINDS.kryper.choices, chase: 2, reach: 1.3 } },
-  hornboss: { ...KINDS.hornet, figure: 'hornet', ...HARD, second: 'kjempe', health: 18, armour: 5, size: 1.75, pitch: 0.45, choices: { ...KINDS.hornet.choices, reach: 1.5 } },
-  skjoldboss: { ...KINDS.skjold, ...HARD, second: 'stor', health: 19, shield: 7, size: 1.65, pitch: 0.55, choices: { ...KINDS.skjold.choices, reach: 1.4 } },
-  kjempeboss: { ...KINDS.kjempe, figure: 'kjempe', ...HARD, second: 'hornet', health: 32, size: 2.3, pitch: 0.38, choices: { ...KINDS.kjempe.choices, reach: 1.9 } },
-});
-
-const LATER = ['sag', 'kryper', 'liten', 'hornet', 'kriger', 'kjempe']; // hentes mens du spiller, i den rekkefølgen de trengs
+const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'kryper', 'bukk', 'kriger', 'orm', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
 const ALL = BOSSES.order.length;
+const RECORD = 'bossjakt9'; // en ny rekord begynner når det blir flere bosser
 const HINT = 14;         // sekunder før du får høre om sverdet igjen
 
 export const map = () => arenaMap('Boss rush', 'bossjakt', (quest) => new BossRush(quest));
@@ -33,12 +25,14 @@ export class BossRush {
     this.quest = quest;
     const { game, bane } = quest;
     Object.assign(this, { game, bane, grit: 1, waiting: [], ready: new Set(['vanlig', 'stor']), hello: 'Pull out the sword.\nBeat all the bosses!' });
+    openList('bossjakt');
     setAside(quest);
     this.board = standBoard(quest);
     const water = bane.things.find((t) => t.type === 'sverd');
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
     this.fetch();
     this.team = new Team(this);
+    this.meal = new Meal(game, this.team);
     this.begin();
   }
 
@@ -54,8 +48,9 @@ export class BossRush {
 
   begin() {
     const { game, quest } = this;
-    Object.assign(this, { state: 'sverd', beaten: 0, time: 0, wait: HINT, health: 1, best: recordOf('bossjakt').time ?? 0 });
+    Object.assign(this, { state: 'sverd', beaten: 0, time: 0, wait: HINT, health: 1, best: recordOf(RECORD).time ?? 0 });
     this.dropPrize();
+    this.meal.reset();
     game.clearFoes();
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
@@ -81,6 +76,7 @@ export class BossRush {
     const { game, state } = this;
     this.wait -= delta;
     this.team.update(delta);
+    this.meal.update(delta, state === 'slag');
     if (this.shut && state === 'ferdig') this.shut = !openGate(game);
     // Nye figurer settes inn når ingen slåss, én for hvert bilde.
     if (state !== 'slag' && this.waiting.length) {
@@ -156,15 +152,16 @@ export class BossRush {
 
   win() {
     const { game } = this;
-    const had = recordOf('bossjakt').time;
-    const better = beat('bossjakt', { time: this.time, beaten: ALL }, ['time']) && (!had || this.time < had);
+    const had = recordOf(RECORD).time;
+    const better = beat(RECORD, { time: this.time, beaten: ALL }, ['time']) && (!had || this.time < had);
+    const place = enter('bossjakt', { beaten: ALL, time: this.time });
     this.state = 'ferdig';
     this.last = { better };
-    this.best = recordOf('bossjakt').time;
+    this.best = recordOf(RECORD).time;
     this.shut = true;
     game.sound.shine('stor', 16);
     game.sound.once('nokkel');
-    game.say(`${better ? 'New record!' : 'You beat them all!'}\n${clock(this.time)}`, 9);
+    game.say(`${place === 1 ? 'New record!' : 'You beat them all!'}\n${clock(this.time)}`, 9);
   }
 
   // Svarer ja når det var det siste livet.
@@ -172,11 +169,17 @@ export class BossRush {
     const { game, quest } = this;
     quest.lives--;
     if (quest.lives > 0) { game.say(`${quest.lives} ${quest.lives > 1 ? 'lives' : 'life'} left`, 4); return false; }
-    beat('bossjakt', { beaten: this.beaten });
+    this.list();
     const { beaten } = this;
     this.begin();
     game.say(`${beaten} of ${ALL} beaten.\nTry again!`, 7);
     return true;
+  }
+
+  // Runden stoppet før alle var slått.
+  list() {
+    beat(RECORD, { beaten: this.beaten });
+    enter('bossjakt', { beaten: this.beaten, time: this.time });
   }
 
   reset() {}
@@ -213,7 +216,7 @@ export class BossRush {
     // En rute for hver boss.
     for (let i = 0; i < ALL; i++) {
       pen.fillStyle = i < beaten ? ON : DIM;
-      pen.fillRect(512 - (ALL * 92) / 2 + i * 92 + 8, 352, 76, 30);
+      pen.fillRect(80 + (i * 864) / ALL + 6, 352, 864 / ALL - 12, 30);
     }
     write(pen, best ? `BEST: ${clock(best)}` : 'NO RECORD YET', 512, 450, 64, '#ffc46a', { align: 'center', weight: 700 });
     map.needsUpdate = true;
@@ -222,7 +225,7 @@ export class BossRush {
   leave() {
     this.gone = true;
     this.team.dispose();
-    if (this.beaten) beat('bossjakt', { beaten: this.beaten });
+    if (this.beaten && this.state !== 'ferdig') this.list();
     this.board.map.dispose();
     giveBack(this.quest);
   }

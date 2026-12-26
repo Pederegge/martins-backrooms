@@ -8,6 +8,8 @@ const FPS = 24;
 export const LOCK = 0.5; // sekunder fra retningen er låst til slaget treffer
 const SWING = 0.17;      // så lenge bruker hånden på å komme fra siden og forbi ansiktet ditt
 const AFTER = 0.10;      // og så lenge ser du den etter at den traff, før det blir mørkt
+const WHIRL = 12.6;       // så fort snurrer den som snurrer, i radianer i sekundet
+const AGAIN = 0.95;       // sekunder fra den stopper til den stormer igjen
 const STRETCH = 1.25;    // så mye lengre enn vanlig kan armen bli i slaget
 
 // hits er bildene i bevegelsen der slaget treffer, og wind er sekundene fram til det første av dem.
@@ -16,6 +18,10 @@ const STRETCH = 1.25;    // så mye lengre enn vanlig kan armen bli i slaget
 // dash er et kast framover, der hele kroppen treffer. ring er en bølge langs bakken.
 // arms er hendene som slår, i tur og orden, og how de kommer: på skrå (klo), rett mot deg (stikk) eller ovenfra (ned).
 // heavy er de tunge slagene, som kan gjøres ustoppelige med pace.steady.
+// Bossene har flere, se bosser.js. near er hvor langt unna du må være for at det skal lønne seg.
+// leap er et hopp som lander der du sto. whirl er å snurre rundt mens det slår. again er hvor mange ganger det stormer på nytt.
+// rain er steiner som faller der det kommer et merke på bakken. volley er skudd: fan i bredden, og ett kast for hvert tall i hits.
+// burrow er å dykke ned i sanden og komme opp under deg.
 export const ATTACKS = {
   vanlig: { clip: 'Grip', hits: [28], end: 48, wind: 1.25, from: 1.1, reach: 1.3, arc: 0.7, arms: ['LR'], way: 'klo', tell: 'sug' },
   liten: { clip: 'Sprang', arms: ['LR'], way: 'stikk', hits: [26], end: 54, wind: 1.2, from: 2.6, dash: { far: 2.7, time: 0.28 }, wide: 0.5, tell: 'knurr' },
@@ -29,6 +35,44 @@ export const ATTACKS = {
   mutant: { clip: 'Klor', arms: ['R'], way: 'klo', hits: [27], end: 56, wind: 1.3, from: 1.3, reach: 1.6, arc: 0.8, tell: 'knurr' },
   tramp: { clip: 'Tramp', hits: [32], end: 60, wind: 1.6, from: 1.2, ring: { ahead: 0.36, far: 1.5, speed: 3.6 }, heavy: true, tell: 'uhyre' },
   spis: { clip: 'Spis', arms: ['L'], way: 'stikk', hits: [22], end: 36, wind: 1.5, from: 1.1, reach: 1.4, wide: 0.45, heavy: true, tell: 'sug' },
+
+  // Steinkjempen
+  steinslag: { clip: 'Angrep', hits: [26], end: 48, wind: 1.3, from: 1.2, reach: 1.4, arc: 0.95, heavy: true, tell: 'sug' },
+  steinsmell: { clip: 'Smell', hits: [30], end: 58, wind: 1.55, from: 1.4, ring: { ahead: 0.6, far: 1.75, speed: 3.2 }, heavy: true, tell: 'uhyre' },
+  steinhopp: { clip: 'Hopp', hits: [20], end: 20, wind: 1.1, near: 1.3, from: 5, leap: { far: 5.5, time: 0.75, high: 1.7 }, ring: { ahead: 0, far: 1.6, speed: 3.4 }, heavy: true, tell: 'uhyre' },
+  steinras: { clip: 'Smell', hits: [30], end: 80, wind: 1.5, from: 5, rain: { count: 6, wide: 0.85, time: 1.25, gap: 0.22 }, heavy: true, tell: 'uhyre' },
+  // Saga
+  virvel: { clip: 'Sveip', hits: [36, 48, 60, 72], end: 92, wind: 1.5, from: 1.7, reach: 1.45, arc: Math.PI, step: 0.42, whirl: true, heavy: true, tell: 'sag' },
+  // Bamsen
+  bamseklem: { clip: 'Klem', hits: [24], end: 50, wind: 1.25, from: 1.7, dash: { far: 1.5, time: 0.32 }, wide: 0.34, heavy: true, tell: 'knurr' },
+  bamseplask: { clip: 'Vink', hits: [12], end: 12, wind: 1.1, near: 0.6, from: 2.4, leap: { far: 5, time: 0.9, high: 2.2 }, ring: { ahead: 0, far: 0.95, speed: 1.7 }, heavy: true, tell: 'uhyre' },
+  bamserull: { clip: 'Klem', hits: [24], end: 28, wind: 1.3, from: 3, charge: { far: 5, speed: 4.6 }, again: 1, wide: 0.32, heavy: true, tell: 'negler' },
+  // Edderkoppen
+  edderhugg: { clip: 'Angrep', hits: [26], end: 48, wind: 1.15, from: 1.3, reach: 1.55, arc: 0.6, heavy: true, tell: 'negler' },
+  edderbyks: { clip: 'Hopp', hits: [18], end: 18, wind: 0.95, near: 1.2, from: 5, leap: { far: 6, time: 0.6, high: 1.2, wide: 0.8 }, heavy: true, tell: 'knurr' },
+  edderspinn: { clip: 'Sprut', hits: [24], end: 46, wind: 1.1, near: 1.4, from: 6, volley: { fan: 1, speed: 5.5, size: 0.17 }, tell: 'sug' },
+  eddernett: { clip: 'Sprut', hits: [24, 36, 48], end: 64, wind: 1.1, near: 1.2, from: 6, volley: { fan: 3, spread: 0.3, speed: 5, size: 0.11 }, tell: 'sug' },
+  // Bukken
+  bukkstang: { clip: 'Stang', hits: [36], end: 40, wind: 1.5, near: 1.2, from: 5, charge: { far: 7, speed: 6 }, wide: 0.5, heavy: true, tell: 'negler' },
+  bukkstorm: { clip: 'Stang', hits: [36], end: 40, wind: 1.4, near: 1, from: 6, charge: { far: 7, speed: 6.4 }, again: 2, wide: 0.5, heavy: true, tell: 'uhyre' },
+  bukkhorn: { clip: 'Angrep', hits: [24], end: 44, wind: 1.15, from: 1.3, reach: 1.5, arc: 1.0, heavy: true, tell: 'knurr' },
+  bukktramp: { clip: 'Smell', hits: [30], end: 54, wind: 1.4, from: 1.6, ring: { ahead: 0.5, far: 1.9, speed: 3.6 }, heavy: true, tell: 'uhyre' },
+  // Krigeren med skjoldet
+  skjoldstoet: { clip: 'Sprang', hits: [26], end: 54, wind: 1.15, near: 0.9, from: 2.4, dash: { far: 2.4, time: 0.3 }, wide: 0.45, heavy: true, tell: 'knurr' },
+  // Sandormen
+  ormbitt: { clip: 'Angrep', hits: [26], end: 48, wind: 1.25, from: 1.7, reach: 1.95, wide: 0.5, heavy: true, tell: 'sug' },
+  ormspytt: { clip: 'Sprut', hits: [24], end: 46, wind: 1.2, near: 1.2, from: 6, volley: { fan: 3, spread: 0.32, speed: 4.6, size: 0.13 }, tell: 'sug' },
+  ormslag: { clip: 'Smell', hits: [30], end: 56, wind: 1.55, from: 2.4, reach: 2.3, wide: 0.55, rain: { count: 5, wide: 0.8, time: 1.2, gap: 0.18 }, heavy: true, tell: 'uhyre' },
+  ormgrav: { clip: 'Stå', hits: [24], end: 24, wind: 0.8, from: 7, burrow: { deep: 2.5, time: 2.2, speed: 4.2, warn: 0.85, wide: 0.95 }, heavy: true, tell: 'uhyre' },
+  // Romvesenet
+  rombolger: { clip: 'Angrep', hits: [24, 50, 76], end: 100, wind: 1.4, from: 1.7, ring: { ahead: 0, far: 2.1, speed: 3.4 }, heavy: true, tell: 'uhyre' },
+  romvifte: { clip: 'Angrep', hits: [24, 44], end: 60, wind: 1.2, near: 0.8, from: 6, volley: { fan: 5, spread: 0.34, speed: 4.4, size: 0.11, plasma: true }, tell: 'sug' },
+  romregn: { clip: 'Angrep', hits: [24], end: 72, wind: 1.3, from: 6, rain: { count: 7, wide: 0.8, time: 1.3, gap: 0.2 }, heavy: true, tell: 'uhyre' },
+  romstorm: { clip: 'Angrep', hits: [24, 36, 48, 60], end: 78, wind: 1.2, from: 6, volley: { fan: 3, spread: 0.5, speed: 5, size: 0.11, plasma: true }, tell: 'uhyre' },
+  // Kjempen
+  kjempehopp: { clip: 'Smell', hits: [24], end: 24, wind: 1.3, near: 0.9, from: 3.4, leap: { far: 6, time: 0.85, high: 2 }, ring: { ahead: 0, far: 1.15, speed: 2.6 }, heavy: true, tell: 'uhyre' },
+  kjempestorm: { clip: 'Smell', arms: ['LR'], way: 'ned', hits: [40, 68, 96], end: 124, wind: 1.75, from: 1.1, ring: { ahead: 0.92, far: 1.25, speed: 2.8 }, heavy: true, tell: 'uhyre' },
+  hornstorm: { clip: 'Stang', hits: [36], end: 40, wind: 1.5, near: 0.6, from: 3.6, charge: { far: 7, speed: 5.4 }, again: 2, wide: 0.5, heavy: true, tell: 'uhyre' },
 };
 // Uten våpenet har det bare den andre kloa. Det slaget er kortere, og kan stoppes.
 const BARE = { ...ATTACKS.vanlig, arms: ['L'], wind: 1.35 };
@@ -68,6 +112,9 @@ export class Attack {
     this.done = 0;      // hvor mange av slagene som er slått
     this.locked = false;
     this.gone = 0;      // hvor langt det har kastet seg
+    this.runs = 0;      // og hvor mange ganger det har stormet
+    this.lift = 0;      // hvor høyt over bakken det er, eller hvor dypt nede
+    this.phase = null;  // for det som graver
     const { clip, hits } = this.how;
     this.clip = m.figure.actions[clip] ? clip : 'Angrep';
     this.pace = this.clip === clip ? hits[0] / FPS / this.wind : 0.39;
@@ -84,7 +131,8 @@ export class Attack {
     const what = this.run(delta, player, crowd);
     if (what !== 'treff') return what;
     // Bølgen i bakken og hornene i full fart går ikke an å ta imot. Dem må du unna.
-    if (!this.how.ring && !this.how.charge && player.guard?.(this.m)) return 'parert';
+    const { ring, charge, leap, burrow } = this.how;
+    if (!ring && !charge && !leap && !burrow && !this.rocky && player.guard?.(this.m)) return 'parert';
     this.landed = AFTER;
     return null;
   }
@@ -156,6 +204,7 @@ export class Attack {
     const { hunter } = m;
     this.time += delta;
     const left = this.wind - this.time;
+    const next = how.hits[this.done];
     if (!this.locked) {
       // Følger etter deg med blikket, men ikke fortere enn at du rekker å løpe rundt det.
       const turn = wrap(Math.atan2(player.x - hunter.x, player.z - hunter.z) - hunter.turn);
@@ -163,8 +212,14 @@ export class Attack {
       if (how.weave) this.slide(Math.cos(hunter.turn) * how.weave * Math.cos(this.time * 9) * delta * 4, -Math.sin(hunter.turn) * how.weave * Math.cos(this.time * 9) * delta * 4);
       if (left <= LOCK) { this.locked = true; this.lockedAt = { x: hunter.x, z: hunter.z }; }
     }
-    m.tell = this.done ? 0 : this.locked ? 1 : 0.35 * this.time / this.wind;
+    m.tell = this.done && !(how.whirl && next !== undefined) ? 0 : this.locked ? 1 : 0.35 * this.time / this.wind;
+    if (this.rain?.length && this.time >= this.rain[0].at) this.stone(this.rain.shift(), player, crowd);
+    this.rocky = Boolean(how.rain) && crowd.rocks.hits(player) && !this.shielded(player);
+    if (this.rocky) return 'treff';
     if (this.spent) return this.time > this.over ? 'ferdig' : null;
+    if (how.burrow) return this.dive(delta, player, crowd);
+    if (how.leap && left <= 0 && !this.done) return this.jump(delta, player, crowd);
+    if (how.whirl && left < 0.12 && next !== undefined) hunter.turn += delta * WHIRL;
     if (how.dash && this.done === 0 && left <= how.dash.time) return this.lunge((how.dash.far * size / how.dash.time) * delta, how.dash.far * size, player, left <= 0);
     if (how.charge && left <= 0) return this.lunge(how.charge.speed * delta, how.charge.far, player, this.gone >= how.charge.far);
     if (how.ring && this.wave !== undefined) {
@@ -172,20 +227,19 @@ export class Attack {
       const away = Math.hypot(player.x - this.at.x, player.z - this.at.z);
       if (!player.lifted && away < this.wave && away > this.wave - 0.9 && this.wave < how.ring.far * size && !this.shielded(player)) return 'treff';
     }
-    const next = how.hits[this.done];
     if (next !== undefined && this.time >= this.wind + ((next - how.hits[0]) / FPS)) {
       this.done++;
       m.voice.once(how.ring ? 'nedslag' : 'sving', how.ring ? 1 : 0.8, undefined, how.ring ? 0.7 : 0.8);
-      if (how.ring) {
-        this.at = this.ahead(how.ring.ahead * size);
-        this.wave = 0;
-        crowd.slam(this.at, how.ring.far * size, how.ring.speed * size);
-      } else if (this.covers(player)) return 'treff';
+      if (how.rain) this.shake(player);
+      if (how.volley) crowd.volley(m, how.volley);
+      else if (how.ring) this.wash(this.ahead(how.ring.ahead * size), crowd);
+      else if ((!how.rain || how.reach) && this.covers(player)) return 'treff';
       // Før neste klo snur det seg litt etter deg og tar et skritt.
       if (how.hits[this.done]) {
-        const turn = wrap(Math.atan2(player.x - hunter.x, player.z - hunter.z) - hunter.turn);
-        hunter.turn += Math.max(-0.5, Math.min(0.5, turn));
-        this.slide(Math.sin(hunter.turn) * how.step, Math.cos(hunter.turn) * how.step);
+        const to = Math.atan2(player.x - hunter.x, player.z - hunter.z);
+        if (!how.whirl) hunter.turn += Math.max(-0.5, Math.min(0.5, wrap(to - hunter.turn)));
+        const way = how.whirl ? to : hunter.turn;
+        if (how.step) this.slide(Math.sin(way) * how.step, Math.cos(way) * how.step);
       }
     }
     return this.time > this.wind + (how.end - how.hits[0]) / FPS ? 'ferdig' : null;
@@ -222,6 +276,97 @@ export class Attack {
     return true;
   }
 
+  // En bølge i bakken fra dette stedet.
+  wash(at, crowd) {
+    const { ring } = this.how;
+    const { size } = this;
+    this.at = at;
+    this.wave = 0;
+    crowd.slam(at, ring.far * size, ring.speed * size);
+  }
+
+  // Taket av himmelen løsner: den første steinen kommer der du er, og resten rundt deg.
+  shake() {
+    const { count, gap } = this.how.rain;
+    this.rain = Array.from({ length: count }, (_, i) => ({ at: this.time + i * gap, near: i % 3 === 0 }));
+  }
+
+  stone({ near }, player, crowd) {
+    const { wide, time } = this.how.rain;
+    const [way, far] = [Math.random() * 2 * Math.PI, near ? 0 : 1.2 + 1.8 * Math.random()];
+    crowd.mark(player.x + Math.sin(way) * far, player.z + Math.cos(way) * far, wide, time, true);
+  }
+
+  // Spretter opp og lander der du sto da retningen ble låst.
+  jump(delta, player, crowd) {
+    const { m, how, size } = this;
+    const { hunter } = m;
+    const { far, time, high, wide = 0.7 } = how.leap;
+    if (!this.goal) {
+      const away = Math.hypot(player.x - hunter.x, player.z - hunter.z);
+      const go = Math.min(far, Math.max(0, away - 0.45 * size));
+      this.goal = { x: hunter.x + Math.sin(hunter.turn) * go, z: hunter.z + Math.cos(hunter.turn) * go };
+      this.start = { x: hunter.x, z: hunter.z };
+      crowd.mark(this.goal.x, this.goal.z, wide * size, time);
+      m.voice.once('hyl2', 0.7, undefined, 0.8);
+      this.pace = 1;
+    }
+    const t = Math.min(1, (this.time - this.wind) / time);
+    this.lift = high * 4 * t * (1 - t);
+    this.slide(this.start.x + (this.goal.x - this.start.x) * t - hunter.x, this.start.z + (this.goal.z - this.start.z) * t - hunter.z);
+    if (t < 1) return null;
+    this.done = 1;
+    this.lift = 0;
+    m.voice.once('nedslag', 1, undefined, 0.75);
+    if (how.ring) this.wash({ x: hunter.x, z: hunter.z }, crowd);
+    else crowd.slam({ x: hunter.x, z: hunter.z }, wide * size, 4);
+    this.clip = 'Stå';
+    this.wind = this.time - 0.001;
+    this.how = { ...how, end: how.hits[0] + 26 };
+    return Math.hypot(player.x - hunter.x, player.z - hunter.z) < wide * size && !this.shielded(player) ? 'treff' : null;
+  }
+
+  // Dykker ned i sanden, følger etter deg der nede og kommer opp under deg. Merket viser hvor.
+  dive(delta, player, crowd) {
+    const { m, how, size } = this;
+    const { hunter } = m;
+    const { deep, time, speed, warn, wide } = how.burrow;
+    this.clock = (this.clock ?? 0) + delta;
+    const down = -deep * size;
+    if (!this.phase) {
+      this.lift = down * smooth(this.time, this.wind * 0.45, this.wind + 0.35);
+      if (this.time < this.wind + 0.35) return null;
+      this.phase = 'under';
+      this.clock = 0;
+    } else if (this.phase === 'under') {
+      const [dx, dz] = [player.x - hunter.x, player.z - hunter.z];
+      const away = Math.hypot(dx, dz) || 1;
+      const go = Math.min(away, speed * delta);
+      hunter.turn = Math.atan2(dx, dz);
+      const free = this.slide(dx / away * go, dz / away * go);
+      this.puff = (this.puff ?? 0) - delta;
+      if (this.puff < 0) { this.puff = 0.16; crowd.onDust({ x: hunter.x, z: hunter.z }, 0.5); }
+      if (away > 0.35 && free && this.clock < time) return null;
+      this.phase = 'varsel';
+      this.clock = 0;
+      crowd.mark(hunter.x, hunter.z, wide * size, warn);
+      m.voice.once('knurr', 1, m.voice.output, 0.5);
+    } else if (this.phase === 'varsel') {
+      m.tell = 1;
+      if (this.clock < warn) return null;
+      this.phase = 'opp';
+      this.clock = 0;
+      this.done = 1;
+      crowd.slam({ x: hunter.x, z: hunter.z }, wide * size, 5);
+      m.voice.once('uhyre', 1);
+      if (Math.hypot(player.x - hunter.x, player.z - hunter.z) < wide * size && !this.shielded(player)) { this.lift = down * 0.3; return 'treff'; }
+    } else {
+      this.lift = down * (1 - smooth(this.clock, 0, 0.22)) + 0.3 * Math.sin(Math.PI * smooth(this.clock, 0.1, 0.7));
+      return this.clock > 1.1 ? 'ferdig' : null;
+    }
+    return null;
+  }
+
   // Etter å ha løpt blir det stående og ta seg inn igjen, og da får du tid til å slå.
   breathe(seconds) {
     this.spent = true;
@@ -246,6 +391,17 @@ export class Attack {
     const free = go <= 0 || this.slide(Math.sin(hunter.turn) * go, Math.cos(hunter.turn) * go);
     const { ahead, side } = this.seen(player);
     if (ahead > -0.3 && ahead < Math.max(0.55 * size, 0.62) && Math.abs(side) < how.wide * size && !this.shielded(player)) return 'treff';
+    if ((last || !free) && how.charge && this.runs < (how.again ?? 0)) {
+      // Den snur og stormer en gang til.
+      this.runs++;
+      this.gone = 0;
+      this.locked = false;
+      this.wind = this.time + AGAIN;
+      this.clip = m.figure.actions[how.clip] ? how.clip : 'Angrep';
+      this.pace = how.hits[0] / FPS / AGAIN;
+      m.voice.once(how.tell, 0.8);
+      return null;
+    }
     if (!free && how.charge) {
       m.voice.once('dunk', 1, undefined, 0.7);
       this.breathe(1.5); // rett i veggen

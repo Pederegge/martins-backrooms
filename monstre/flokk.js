@@ -1,8 +1,9 @@
 // Når det er mange av dem: hvem som får angripe nå, hvor de andre venter, og varselet før et slag.
 // Bare én angriper om gangen, og alltid fra den siden du ser. Kommer noen bakfra, knurrer de og går rundt deg først.
 // Hvordan de angriper, står i angrep.js.
-import { Attack, Shock, attackOf } from './angrep.js';
-import { LATE } from './duell.js';
+import { ATTACKS, Attack, Shock, attackOf } from './angrep.js';
+import { LATE, weaponOf } from './duell.js';
+import { Rocks } from './stein.js';
 
 const WAIT = 3.6;        // så langt fra deg går de som venter, i meter
 const SPIT = 6;          // og så langt unna holder den seg som spytter
@@ -14,6 +15,7 @@ const MISS = 1.9;        // så lenge står det og tar seg inn etter en bom
 const STAGGER = 0.7;     // så lenge etter den første kan neste begynne, når de er flere om det
 const APART = 1.3;       // så langt holder de seg fra hverandre
 const QUICK = 0.68;      // varselet i historien, der bare ett monster er etter deg, er så mye kortere
+const PICKY = 4;         // så lenge venter en boss på å bruke det neste angrepet sitt før den tar et annet
 const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
 
 // Hvor hardt de presser på. together er hvor mange som kan angripe samtidig, pause og windup ganger pausene og varselet,
@@ -26,7 +28,10 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 export class Crowd {
   // slam(at) kalles når noen slår i bakken, så spillet kan sprute støv og riste i kontrolleren.
+  // onDust(sted, størrelse) er støv uten støt, og onShoot(monster, volley) sender av gårde skudd.
   constructor(scene, slam = () => {}) {
+    this.onDust = this.onShoot = () => {};
+    this.rocks = new Rocks(scene, (o) => { if (o.rock) slam(o, true); });
     this.active = [];
     this.pace = { ...CALM };
     this.clock = 0;
@@ -44,6 +49,7 @@ export class Crowd {
     // Bølgen lages før kampen, så det ikke hakker første gang noen slår i bakken.
     if (!this.shocks.length) this.shocks.push(new Shock(this.scene));
     for (const s of this.shocks) s.mesh.visible = false;
+    this.rocks.clear();
   }
 
   // På banene i historien jager de deg hver for seg. Men de slår først, så du ser armene komme og kan rekke unna.
@@ -55,11 +61,12 @@ export class Crowd {
     if (hunter.stun > 0 || m.away > 0 || m.sunk > 0 || !m.root.visible) { if (m.attack) this.stop(m); return false; }
     if (!m.attack) {
       if (hunter.state !== 'jager' || m.rest > 0 || player.hidden || player.sheltered) return false;
-      const how = attackOf(m);
       const far = Math.hypot(hunter.x - player.x, hunter.z - player.z);
-      if (far > how.from * m.kind.size && !reached) return false;
+      const how = this.choose(m, far, delta);
+      if (!how || (far > how.from * m.kind.size && !reached)) return false;
       if (hunter.bane.wallsBetween(hunter.x, hunter.z, player.x, player.z)) return false;
       m.attack = new Attack(m, QUICK);
+      this.chosen(m);
       hunter.held = true;
       m.voice.once(how.tell, 1);
     }
@@ -70,7 +77,34 @@ export class Crowd {
   }
 
   // Bølgene i bakken, der ingen flokk styres.
-  ripple(delta) { for (const s of this.shocks) s.update(delta); }
+  ripple(delta) { for (const s of this.shocks) s.update(delta); this.rocks.update(delta); }
+
+  // Et merke på bakken der noe kommer til å smelle.
+  mark(x, z, wide, time, rock = false) { return this.rocks.mark(x, z, wide, time, this.bane.groundAt?.(x, z) ?? 0, rock); }
+
+  volley(m, how) { this.onShoot(m, how); }
+
+  // Hvilket angrep kommer nå? Bossene går gjennom sine etter tur, så to like aldri kommer rett etter hverandre.
+  // Passer ikke det neste med hvor langt unna du er, tar den etter en stund et annet.
+  choose(m, far, delta) {
+    const { set, more = [], size } = m.kind;
+    if (!set) return attackOf(m);
+    if (weaponOf(m) && !m.armed) { m.trick = null; return attackOf(m); }
+    const all = m.fury ? [...set, ...more] : set;
+    m.looked = (m.looked ?? 0) + delta;
+    for (let i = 0; i < (m.looked > PICKY ? all.length : 1); i++) {
+      const at = ((m.nth ?? 0) + i) % all.length;
+      const how = ATTACKS[all[at]];
+      if (far > how.from * size || far < (how.near ?? 0) * size) continue;
+      m.trick = all[at];
+      m.after = at + 1;
+      return how;
+    }
+    return null;
+  }
+
+  // Angrepet er i gang, så neste gang er det et annet sin tur.
+  chosen(m) { if (!m.kind.set) return; m.nth = m.after ?? 0; m.looked = 0; }
 
   release(monsters) {
     if (!this.used) return;
@@ -81,6 +115,7 @@ export class Crowd {
 
   // Avbryter et angrep.
   stop(m) {
+    m.attack?.drop?.(); // slipper apen den holder i
     if (m.attack && m.fury && m.kind.second) m.trick = m.trick ? null : m.kind.second; // en rasende boss veksler mellom to slag
     if (m.attack && m.kind.tricks) m.trick = m.kind.tricks[Math.floor(Math.random() * m.kind.tricks.length)];
     m.attack = null;
@@ -108,7 +143,7 @@ export class Crowd {
     this.used = true;
     this.bane = bane;
     this.pause -= delta;
-    for (const s of this.shocks) s.update(delta);
+    this.ripple(delta);
     const pace = { ...CALM, ...this.pace };
     const facing = Math.atan2(look.x, look.z);
     const up = monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0);
@@ -211,12 +246,13 @@ export class Crowd {
     if (hunter.stun > 0 || m.away > 0 || m.sunk > 0) { if (m.attack) this.leave(m, 0); return false; }
     if (!m.attack) {
       if (!this.active.includes(m) || hunter.ring || m.rest > 0 || hunter.wait > 0 || m.clock <= GROWL || player.hidden || player.sheltered) return false;
-      const how = attackOf(m);
       const far = Math.hypot(hunter.x - player.x, hunter.z - player.z);
-      if (far > how.from * m.kind.size || hunter.bane.wallsBetween(hunter.x, hunter.z, player.x, player.z)) return false;
+      const how = this.choose(m, far, delta);
+      if (!how || far > how.from * m.kind.size || hunter.bane.wallsBetween(hunter.x, hunter.z, player.x, player.z)) return false;
       // Et kast trenger fri bane.
       if ((how.dash || how.charge) && far > 1 && !hunter.clear(hunter.x + (player.x - hunter.x) * 0.7, hunter.z + (player.z - hunter.z) * 0.7)) return false;
       m.attack = new Attack(m, this.pace.windup ?? 1);
+      this.chosen(m);
       hunter.held = true;
       m.voice.once(how.tell, 1);
     }

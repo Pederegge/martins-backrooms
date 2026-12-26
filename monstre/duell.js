@@ -30,6 +30,13 @@ const SPOTS = {
   sag: { bone: 'Hals0', ahead: 0.10, up: 0.02 },
   spytter: { bone: 'Bryst', ahead: 0.24, up: 0.16 },
   vanlig: { bone: 'Bryst', ahead: 0.20, up: 0.0 },
+  // Bossene med egne kropper
+  golem: { bone: 'Bryst', ahead: 0.44, up: 0.14 },
+  edderkopp: { bone: 'Hode', ahead: 0.26, up: 0.02 },
+  bukk: { bone: 'Hode', ahead: 0.24, up: 0.06 },
+  orm: { bone: 'Hode', ahead: 0.42, up: 0 },
+  bamse: { bone: 'Bryst', ahead: 0.20, up: 0 },
+  romvesen: { bone: 'Hode', ahead: 0.30, up: 0 },
 };
 // Våpnene som kan slås løs: knokkelen de sitter på, og hånden du må treffe.
 const ARMS = { kriger: { bone: 'HåndR', mesh: 'Spyd' }, sag: { bone: 'Sag' } };
