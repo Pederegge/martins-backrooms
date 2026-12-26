@@ -7,8 +7,6 @@ const LOOKS = 1.1;        // så mange sekunder fram i tid ser de hvor du er på
 const WIDE = 0.95;        // så bred er veien din til hver side, i meter
 const [NUDGE, STEP] = [2.4, 3.2]; // så fort flytter de seg når de er for nær, og når de er i veien, i meter i sekundet
 
-
-
 export class Berth {
   constructor() { Object.assign(this, { vx: 0, vz: 0, last: null, side: 0 }); }
 
