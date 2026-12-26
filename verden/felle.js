@@ -15,6 +15,7 @@ export class Trap {
     game.sound.once('loft');
     game.shudder?.(1, 500);
     game.say("It's a trap!", 3);
+    quest.slack = 0; // klokka spinner ikke mer, og ber deg ikke skynde deg
     quest.friends?.snatch();
   }
 
