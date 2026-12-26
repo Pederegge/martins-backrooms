@@ -50,6 +50,8 @@ const THROWN = 7; // meter over sanden når romvesenene slipper deg i arenaen
 const [HANG, GRAVITY] = [0.5, 9.8]; // du henger et øyeblikk i lufta før du faller ned i havet
 const CLIMB = 1.5;            // farten opp en stamme på skjerm
 const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på kartene med kløfter
+const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn der du er, for eksempel opp av vannet, i meter i sekundet
+const STEER = 0.15;           // så mye av styrespaken virker i lufta når du alt er på vei mot en sopp
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 
 // Et svart slør foran øynene, til portaler og hull. Teksten vises bare når det er helt mørkt.
@@ -137,6 +139,8 @@ export class Game {
     this.light = false; // lyset er på, og spillet har pause
     this.arms = new Arms();
     this.gripping = { L: false, R: false };
+    this.clinging = { L: false, R: false }; // avtrekkeren holder deg fast i stedet for å skyte
+    this.pulled = { L: false, R: false };
     this.stuck = false; // et monster har tak i deg
     this.slings = null; // tauene og ringene her, se slenge.js
     this.gliding = null; // farten bortover når du har sluppet et tau, på skjerm
@@ -416,16 +420,33 @@ export class Game {
         if (Math.abs(x) < 0.3) this.turned = false;
       }
       if (source.handedness === 'left' || source.handedness === 'right') this.gripping[source.handedness === 'left' ? 'L' : 'R'] = Boolean(pad.buttons[1]?.pressed);
+      if (source.handedness === 'left' || source.handedness === 'right') this.cling(source.handedness === 'left' ? 'L' : 'R', Boolean(pad.buttons[0]?.pressed));
       // B og Y er lyset. A bruker en evne, og X bytter evne.
       const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, 'pressLight'], ...(source.handedness === 'left' ? [[0, 'pressFire']] : [])];
       for (const [button, press] of names) {
-        const pressed = Boolean(pad.buttons[button]?.pressed);
+        const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging.L);
         const key = `${press}-${source.handedness}`;
         if (pressed && !this[key]) this[press]?.();
         if (!pressed && this[key] && press === 'pressFire') this.releaseFire?.();
         this[key] = pressed;
       }
     }
+  }
+
+  // Avtrekkeren holder deg også fast, men bare når hånden alt er inntil noe du kan klatre i idet du trykker. Ellers er den til våpenet.
+  cling(side, pressed) {
+    const { quest, bow } = this;
+    const { chapter } = quest ?? {};
+    const taken = chapter?.building || (side === 'R' && (bow?.owned || chapter?.gun?.owned));
+    if (!pressed) this.clinging[side] = false;
+    else if (!this.pulled[side] && this.arms.hands[side].near && !taken) this.clinging[side] = true;
+    this.pulled[side] = pressed;
+  }
+
+  // Har hånden noe i seg, holder den det og ikke deg.
+  laden(side) {
+    const { chapter, lobby, smash } = this.quest ?? {};
+    return Boolean(chapter?.throwing?.held?.[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hammer?.side === side || (side === 'L' && this.loose?.held));
   }
 
   // Hvor kontrollerne er akkurat nå, sett fra stuegulvet, og hvilken vei de peker.
@@ -1029,6 +1050,8 @@ export class Game {
     let dx = still ? 0 : (move.x * Math.cos(heading) + move.y * Math.sin(heading)) * speed;
     let dz = still ? 0 : (move.y * Math.cos(heading) - move.x * Math.sin(heading)) * speed;
 
+    if (this.homing) { dx *= STEER; dz *= STEER; } // på vei mot neste sopp, se sprett.js
+
     if (swimming && !still) {
       // Med styrespaken og tastene svømmer du også dit du ser. På skjerm dukker du med C og stiger med V.
       const way = nose(this.forward, this.head.y > surface - 0.1, new THREE.Vector3());
@@ -1071,7 +1094,8 @@ export class Game {
       }
       const pull = this.arms.update(delta, this.bane, {
         palms, eyes: this.camera.position, matrix: this.body.matrixWorld, turn: this.body.rotation.y, head: this.head,
-        look: this.forward, low: this.low, standing: this.standing, surface: swimming ? surface : null, busy: move.lengthSq() > 0, base: this.baseAt(this.head.x, this.head.z),
+        look: this.forward, low: this.low, standing: this.standing,
+        squeeze: { L: (this.gripping.L || this.clinging.L) && !this.laden('L'), R: (this.gripping.R || this.clinging.R) && !this.laden('R') }, surface: swimming ? surface : null, busy: move.lengthSq() > 0, base: this.baseAt(this.head.x, this.head.z),
         grounded: !swimming && this.low <= this.baseAt(this.head.x, this.head.z) + 0.04,
       });
       this.buzz();
@@ -1092,6 +1116,7 @@ export class Game {
     if (Math.abs(fixed.z - this.head.z - dz) > 0.001) this.arms.velocity.z *= 0.2;
     this.body.position.x += fixed.x - this.head.x;
     this.body.position.z += fixed.z - this.head.z;
+    const aimed = this.low;
     if (flying && !still) this.hover(delta, fixed);
     else if (swung) this.dangle(fixed);
     else if (!still) this.settle(delta, fixed, swimming);
@@ -1100,6 +1125,9 @@ export class Game {
     if (!still) this.dragged = Math.max(flying ? 0.8 : 0.65, 0) * Math.min(1, move.length()) + Math.min(1, this.rushing / 6);
     // Farten i et tau, og i lufta rett etterpå.
     if (!still && (swung || this.arms.flung)) this.dragged = Math.max(this.dragged, 0.7 * Math.min(1, (this.slings?.held?.speed ?? this.arms.velocity).length() / 6));
+    // Kom du ikke dit armene ville, flytter taket seg med.
+    const { arms } = this;
+    arms.blocked = arms.climbing && (Math.hypot(fixed.x - this.head.x - dx, fixed.z - this.head.z - dz) > 0.002 || Math.abs(this.low - aimed) > 0.002);
     this.body.position.y = this.low;
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
@@ -1250,13 +1278,15 @@ export class Game {
     if (this.fitting) this.standing = Math.max(0.3, this.standing + Math.sign(off) * Math.min(Math.abs(off), delta * 0.4));
     if (swimming) this.float(delta, at, bottom);
     else if (this.low <= bottom) {
-      this.low += (bottom - this.low) * slow;
+      const up = bottom - this.low;
+      if (this.arms.climbing && up < 0.2) this.low = bottom;
+      else this.low += up > 0.35 && this.head.y > bottom + this.standing - EYES ? Math.min(up * slow, HOIST * delta) : up * slow; // er hodet oppe, løftes du rolig
       if (this.arms.velocity.y < -3) this.low = bottom; // lander du, stopper du på bakken og ikke under den
       this.arms.rest();
     }
     const roof = this.bane.headroomAt(at.x, at.z) - 0.15;
     if (this.low + this.camera.position.y > roof) {
-      this.low = roof - this.camera.position.y;
+      this.low = swimming ? Math.max(roof - this.camera.position.y, this.low - HOIST * delta) : roof - this.camera.position.y; // under en brygge dukker du rolig
       this.arms.velocity.y = Math.min(0, this.arms.velocity.y);
     }
   }
@@ -1268,8 +1298,9 @@ export class Game {
     const cell = [Math.floor(at.x / CELL), Math.floor(at.z / CELL)];
     const lid = this.bane.airAt && !this.bane.airAt(...cell);
     const high = lid ? (this.bane.groundAt?.(at.x, at.z) ?? 0) - LID - eyes : top;
-    if (this.low > high && !this.arms.propped) {
+    if (this.low > high && !this.arms.propped && !this.arms.climbing) {
       if (!this.inVR || lid) this.low += (high - this.low) * Math.min(1, delta * 5);
+      else if (velocity.y > 1 || this.low - high > 0.06) return; // du drar deg opp eller slenger deg ut av vannet, og faller ned igjen som i luft
       else if (velocity.y >= 0) this.low = high;
       velocity.y = Math.min(0, velocity.y);
     }
