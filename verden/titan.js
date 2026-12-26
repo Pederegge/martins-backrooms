@@ -24,6 +24,7 @@ export const TITAN = {
   mild: 6,             // og så lenge etterpå er den treg til å få øye på deg igjen, så du rekker videre til neste tak
   patience: [9, 6],    // har du sittet så lenge på samme sted, kommer den og kikker inn. Kortere når strømmen er på
   curious: [17, 9],    // så ofte kikker den under et tak i nærheten av deg, selv om den ikke vet hvor du er
+  rests: [2, 0.7, 3],  // har den kikket så mange ganger der du holder til, venter den lenger for hver gang etterpå, så mye, og ikke mer enn så mange ganger
   peeks: 1.9,          // og så lenge ser den etter der
   // Fra den bøyer seg: ansiktet er nede, hånden kommer, og den når fram.
   down: 1.6, hand: 5.6, grab: 7,
@@ -165,6 +166,7 @@ export class Titan {
     this.blow = null;     // når den slår etter deg på et tak
     this.still = 0;       // sekunder du har sittet på samme sted under tak
     this.nest = null;     // og stedet
+    this.haunt = null;    // der den har kikket sist, og hvor mange ganger
     this.curious = 6;     // sekunder til den kikker under et tak på måfå
     this.stuck = 0;       // sekunder den har sett deg uten å komme til
     this.heading = heading;
@@ -264,14 +266,27 @@ export class Titan {
     }
     if (!this.nest || flat(this.nest, head) > 2.5) { this.nest = head.clone(); this.still = 0; }
     this.still += delta;
-    const hidden = this.state === 'leter' && this.bane.covered(head.x, head.z) && this.still > mix(...TITAN.patience, this.fierce);
+    const hidden = this.state === 'leter' && this.bane.covered(head.x, head.z) && this.still > mix(...TITAN.patience, this.fierce) * this.tired(head);
     if (!hidden && this.stuck < 2.5) { this.wonder(delta, head); return; }
     this.still = this.stuck = 0;
     const pose = this.roads.peep(head, this.at);
     if (!pose || flat(pose, this.at) > 60) return;
     this.bow = { pose, at: head.clone(), time: -1, much: 0, reach: 0 };
     this.last = head.clone();
+    this.visited(head);
     this.onPeek('kommer');
+  }
+
+  // Den har vært her og kikket. Holder du deg i det samme huset, blir den mindre ivrig, og kommer du et annet sted, er den som før.
+  visited(head) {
+    if (!this.haunt || flat(this.haunt.at, head) > 9) this.haunt = { at: head.clone(), times: 0 };
+    this.haunt.times++;
+  }
+
+  // Så mange ganger lengre er pausene akkurat her.
+  tired(head) {
+    const [free, more, most] = TITAN.rests;
+    return this.haunt && flat(this.haunt.at, head) <= 9 ? 1 + more * THREE.MathUtils.clamp(this.haunt.times - free, 0, most) : 1;
   }
 
   // Den kikker under takene i nærheten av deg også når den ikke vet hvor du er. Er du der inne, ser den deg.
@@ -290,7 +305,8 @@ export class Titan {
     }
     if (!best) return;
     this.bow = best;
-    this.curious = mix(...TITAN.curious, this.fierce) * (0.8 + 0.4 * Math.random());
+    this.visited(head);
+    this.curious = mix(...TITAN.curious, this.fierce) * this.tired(head) * (0.8 + 0.4 * Math.random());
   }
 
   // Den er framme: ansiktet ned foran åpningen, og så hånden.
