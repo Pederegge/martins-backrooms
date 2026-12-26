@@ -284,6 +284,14 @@ export class Monster {
     return this.health <= 0;
   }
 
+  // Et slag fra en av vennene dine. På en boss slår de svakere, og det siste slaget er ditt.
+  aid(x, z, power, force) {
+    if (this.kind.health < BIG) return this.strike(x, z, power, force, 0.3);
+    const had = this.health;
+    if (this.strike(x, z, power, 0.64 * force, 0.15)) this.health = Math.min(had, 0.5);
+    return false;
+  }
+
   // Det synker ned i bakken og er borte en stund. Uten seconds blir det der til noen henter det opp igjen.
   banish(seconds = Infinity) {
     this.away = seconds;

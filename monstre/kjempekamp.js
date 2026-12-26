@@ -32,6 +32,8 @@ const MOST = 0.27;                // så mye av livet tar du høyst før den rei
 const MERCY = 3;                  // sekunder du er i fred etter at den tok deg
 const BLOWS = 2;                  // så mange slag må til for å komme løs når den holder deg
 const MEAL = { first: 14, every: [20, 30], comes: 1.4, up: 1.1, holds: 9, saves: 2 }; // når den tar en av vennene dine. saves er treffene som får den til å slippe
+const FRIENDS = { force: 0.5, cut: 0.34, least: 0.06 }; // hva vennene dine gjør: hvor hardt de slår, hvor mye det teller mot å velte den, og livet de aldri tar
+const LURED = [0.25, 0.6];        // så ofte går den etter en venn som er nær, og etter en som nettopp slo den
 const SIDES = ['L', 'R'];
 const RED = new THREE.Color(1, 0.22, 0.08);
 const PALE = new THREE.Color(1, 0.82, 0.45);
@@ -88,7 +90,7 @@ export class Colossus {
   begin(x, z, health, home) {
     const { game, feet } = this;
     this.boss = { name: 'titanen', kind: { title: Colossus.title, tall: 2.5, size: SIZE, health }, root: this.figure.root, health, whole: health, fury: false };
-    Object.assign(this, { home, x, z, state: 'opp', time: 0, cuts: 0, falls: 0, foot: 'L', mercy: 0, rest: 1.2, turns: 0, peek: null, dust: 0, stepping: 0, meal: null, taken: null, hungry: MEAL.first });
+    Object.assign(this, { home, x, z, state: 'opp', time: 0, cuts: 0, falls: 0, foot: 'L', mercy: 0, rest: 1.2, turns: 0, peek: null, dust: 0, stepping: 0, meal: null, taken: null, hungry: MEAL.first, after: null, stung: null });
     this.heading = Math.atan2(game.head.x - x, game.head.z - z);
     for (const side of SIDES) this.under(side, feet[side], x, z);
     this.deep = DEPTH;
@@ -121,8 +123,9 @@ export class Colossus {
     if (this.taken) { this.holdYou(delta); return; }
     const { head } = game;
     const busy = Boolean(game.trip || game.scare);
-    const gap = flat(head, this);
-    const off = wrap(Math.atan2(head.x - this.x, head.z - this.z) - this.heading);
+    const goal = this.prize;
+    const gap = flat(goal, this);
+    const off = wrap(Math.atan2(goal.x - this.x, goal.z - this.z) - this.heading);
     this[{ opp: 'rise', gå: 'walk', fot: 'stomp', feie: 'sweep', grip: 'grasp', stein: 'throw', venn: 'feast', ned: 'lie', brøl: 'bellow', dør: 'die' }[this.state]](delta, gap, off, busy);
     if (this.state === 'borte') return;
     const roar = this.state === 'brøl' || (this.state === 'opp' && this.time > RISE * 0.6) || (this.state === 'dør' && this.time < 2) ? 1 : this.meal ? 0.5 : 0;
@@ -136,11 +139,52 @@ export class Colossus {
     this.glow.z = mix(this.glow.z, this.state === 'ned' ? 1 : 0, k);
     const feet = { L: this.feet.L.clone(), R: this.feet.R.clone() };
     for (const s of SIDES) feet[s].y -= this.deep;
-    this.figure.update(delta, { feet, heading: this.heading, look: head, roar, peek: this.peek, reach: this.hand.much > 0 ? this.hand : null, tint: this.eyes, sore: this.glow });
+    this.figure.update(delta, { feet, heading: this.heading, look: goal, roar, peek: this.peek, reach: this.hand.much > 0 ? this.hand : null, tint: this.eyes, sore: this.glow });
     if (this.meal) this.carry();
   }
 
   go(state) { this.state = state; this.time = 0; }
+
+  get team() { return this.game.quest.chapter?.team; }
+
+  // Den den går etter nå: du, eller en av vennene dine.
+  get prize() {
+    const { after } = this;
+    return after && !after.floored && !after.hunter && flat(after, this) < this.far ? after.head : this.game.head;
+  }
+
+  get far() { return FAR + 1; }
+
+  // Velger på nytt etter hvert slag. Den som nettopp slo den, får den lettest oppmerksomheten til.
+  choose() {
+    const { stung } = this;
+    const near = (this.team?.bots ?? []).filter((b) => !b.floored && !b.hunter && flat(b, this) < this.far - 1);
+    const mate = near.includes(stung) ? stung : near[Math.floor(Math.random() * near.length)];
+    this.after = mate && Math.random() < LURED[mate === stung ? 1 : 0] ? mate : null;
+    this.stung = null;
+  }
+
+  // Det en venn som står der, kan slå på: { what, at }. Ingenting når alt er for høyt oppe.
+  within(b) {
+    if (this.state === 'ned') return this.shook && this.time < this.until - 1 ? { what: 'nakke', at: this.figure.neck } : null;
+    if (!this.alive || this.state === 'opp') return null;
+    const foot = SIDES.map((s) => this.feet[s]).filter((f) => f.y < 0.4).sort((x, y) => flat(x, b) - flat(y, b))[0];
+    return foot ? { what: 'ankel', at: foot } : null;
+  }
+
+  // En av vennene traff. De hjelper til, men det er du som velter den, og du som slår den.
+  sting({ what }, mate) {
+    this.bite(what, mate);
+    if (what !== 'ankel') return;
+    if (this.meal) this.catch.blows += 0.5;
+    else this.cuts = Math.max(this.cuts, Math.min(TENDONS[this.mad] - 1, this.cuts + FRIENDS.cut));
+  }
+
+  bite(what, mate, much = HURTS[what]) {
+    const { boss } = this;
+    this.stung = mate;
+    boss.health = Math.max(Math.min(boss.health, FRIENDS.least * boss.whole), boss.health - much * FRIENDS.force);
+  }
 
   voice(rate = 1, level = 1.4) { this.game.sound.from('titanbrol', [this.x, 9, this.z], { level, rate, reach: 18 }); }
 
@@ -170,7 +214,7 @@ export class Colossus {
   }
 
   bellow() {
-    if (this.time > 1.6) this.go('gå');
+    if (this.time > 1.6) { this.choose(); this.go('gå'); }
   }
 
   walk(delta, gap, off, busy) {
@@ -223,7 +267,7 @@ export class Colossus {
 
   // Er du ved føttene, tramper den. Ellers feier den og griper annenhver gang. Merket ligger der du står nå.
   strike(gap) {
-    const { head } = this.game;
+    const head = this.prize;
     this.turns++;
     const what = gap < NEAR ? (this.turns % 3 ? 'fot' : 'grip') : this.turns % 2 ? 'feie' : 'grip';
     const far = Math.max(1.2, Math.min(gap, what === 'fot' ? 4 : FAR));
@@ -287,6 +331,7 @@ export class Colossus {
     hand.at.set(x, 0.45 + 2.5 * smooth(k, 0.92, 1), z);
     if (k < 1) {
       game.crowd.onDust({ x, z }, 0.8);
+      this.team?.smashed(hand.at, WIDE.feie, arc);
       if (!arc.hit && this.open && flat(hand.at, game.head) < WIDE.feie && !this.jumps) { arc.hit = true; this.take(false); return; }
       return;
     }
@@ -330,6 +375,7 @@ export class Colossus {
     Object.assign(this.hand, { much: 0, lies: false, hold: 0 });
     this.peek = null;
     this.rest = this.mad ? 0.9 : 1.6;
+    this.choose();
     this.stepping = 0;
     this.go('gå');
   }
@@ -370,6 +416,7 @@ export class Colossus {
       game.world.arena?.react('stor');
       game.sound.from('titantramp', [o.x, 0.3, o.z], { level: 1.3, rate: 1, reach: 12 });
     }
+    this.team?.smashed(o, o.wide * 0.9);
     if (!this.open || flat(game.head, o) > o.wide * 0.9) return;
     this.take(this.state === 'grip' && !o.rock);
   }
@@ -409,9 +456,8 @@ export class Colossus {
 
   // Er en av vennene dine nær nok? Da tar den den, og du får den løs ved å slå anklene.
   prey() {
-    const { game } = this;
+    const { game, team } = this;
     this.hungry = 4;
-    const team = game.quest.chapter?.team;
     const mate = team?.bots.filter((b) => !b.floored && !b.hunter).map((b) => [b, flat(b, this)]).filter(([, d]) => d > 2 && d < FAR + 1).sort((a, b) => a[1] - b[1])[0]?.[0];
     if (!mate) return false;
     const to = Math.atan2(mate.x - this.x, mate.z - this.z);
@@ -547,14 +593,14 @@ export class Colossus {
     this.roar(this.boss.fury ? 1.2 : 1);
   }
 
-  // Du kan ikke gå inn i leggene, eller i hodet når det ligger foran deg.
-  fend() {
-    const { head, body } = this.game;
+  // Du kan ikke gå inn i leggene, eller i hodet når det ligger foran deg. Det kan ikke vennene heller. move er det som flyttes.
+  fend(head = this.game.head, move = this.game.body.position) {
     const push = (o, wide) => {
       const away = flat(head, o);
       if (away >= wide || away < 0.01) return;
-      body.position.x += (head.x - o.x) * (wide / away - 1);
-      body.position.z += (head.z - o.z) * (wide / away - 1);
+      const [x, z] = [(head.x - o.x) * (wide / away - 1), (head.z - o.z) * (wide / away - 1)];
+      move.x += x;
+      move.z += z;
     };
     if (this.state === 'ned') { if (this.shook) { push(this.figure.head, 1.3); push(this.figure.neck, 0.9); } return; }
     way.set(Math.sin(this.heading), 0, Math.cos(this.heading));
