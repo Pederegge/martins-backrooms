@@ -10,9 +10,9 @@ import { CALM } from '../monstre/flokk.js';
 const WAVES = [
   { kinds: ['vanlig', 'liten', 'kryper'], most: 2, prize: 'sverddel', pace: { pause: 0.7, windup: 0.95 } },
   { kinds: ['kryper', 'sag', 'liten', 'stor', 'vanlig'], most: 3, prize: 'sverddel', pace: { pause: 0.5, windup: 0.9, steady: 1 } },
-  { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true, pace: { pause: 0.8 } },
+  { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true, pace: { pause: 1, windup: 1.1 } },
   { kinds: ['spytter', 'kriger', 'kryper', 'stor', 'sag', 'liten'], most: 3, prize: 'sverddel', pace: { pause: 0.4, windup: 0.85, steady: 1, together: 2 } },
-  { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.4, windup: 0.8, steady: 1, together: 2 } },
+  { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.5, windup: 0.9, steady: 1 } },
 ];
 // Alle slagene som trengs, så figurene er hentet før kampen begynner.
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');
@@ -31,7 +31,7 @@ export class Fight {
     this.state = 'sverd';      // sverd, pause, slag, del, konsoll og ferdig
     this.wait = 0;
     const { x, z } = quest.game.head;
-    this.friends = quest.friends = new Friends(quest, [[31.4, 56.8], [34.7, 57], [33.2, 55.4], [31.9, 54]], { home: { x, z, r: 4.5 } });
+    this.friends = quest.friends = new Friends(quest, [[31.4, 56.8], [34.7, 57], [33.2, 55.4], [32.1, 58]], { home: { x, z, r: 4.5 } });
     quest.game.world.arena?.illusion.mend();
     quest.game.world.setAlarm(false);
   }
