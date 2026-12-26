@@ -14,7 +14,7 @@ const WORDS = {
   'They found you. RUN!': 'They found us! RUN!',
   'They took your friends!\nFollow the lights.': 'They took our friends!\nFollow the lights.',
   'Keep your friends alive!\nPull out the sword.': 'Keep our friends alive!\nPull out the sword.',
-  'It is locked in with you.': 'It is locked in with us!',
+  'It is locked in with you.': 'A giant is in here\nwith us!',
   'They know where you are.': 'They know where we are!',
   'They know where you live.': 'They know where we live!',
   'It lost you.': 'Phew! It lost us.',
