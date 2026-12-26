@@ -1,11 +1,15 @@
-// De uendelige gangene: finn portalen ned til neste etasje. Hver etasje er ny, litt større og litt farligere. Hvor langt kommer du?
+// De uendelige gangene: finn portalen ned til neste etasje før tiden er ute. Hver etasje er ny, litt større og litt farligere.
+// Klokka går hele tiden, og hver etasje du klarer, gir mer tid. Poengene er sekundene du holder ut, etasjene og bananene du finner.
 // Tallene står som DEEPER i lett.js, og gangene lages i ganger.js.
 import * as THREE from 'three';
 import { SKILLS } from '../monstre/evner.js';
+import { dress } from './gangrom.js';
 import { Curtains, centre, halls, shuffled } from './ganger.js';
 import { DEEPER } from './lett.js';
+import { Marks } from './duellting.js';
+import { Bananas } from './frukt.js';
 import { Explorers } from './utforskere.js';
-import { beat, giveBack, setAside, tensionOf } from './moduser.js';
+import { beat, clock, giveBack, setAside, tensionOf } from './moduser.js';
 import { enter, openList } from './toppliste.js';
 
 // Slik ser etasjene ut etter tur.
@@ -20,6 +24,9 @@ const HIGHEST = 20;      // gulvet blir aldri dypere enn dette, i ruter
 const AWAY = 5;          // så langt fra start står det nærmeste monsteret, i ruter
 const LUCKY = 3;         // på hver tredje etasje ligger det et ekstra liv
 const MOST = 5;          // flere liv enn dette får du ikke
+const SHORT = 10;        // de siste sekundene tikker det
+const DARK = 0.35;       // så mye lys er det igjen i lampene når tiden er ute
+const SNEAKY = 0.35;     // så lukket må forhenget være før du er skjult bak det
 
 export async function map(portal = null) {
   const floor = portal?.floor ?? 1;
@@ -27,39 +34,64 @@ export async function map(portal = null) {
   const wide = DEEPER.size(floor);
   const bane = halls({
     wide, high: Math.min(HIGHEST, wide - 1), style, colour, pools, nooks: 3 + Math.floor(floor / 3), solid: 3 + Math.floor(floor / 2),
-    lamps: Math.max(0.45, 0.85 - 0.04 * floor), flicker: Math.min(0.5, 0.15 + 0.04 * floor), apart: wide > 17 ? 4 : 3,
+    lamps: Math.max(0.5, 0.95 - 0.04 * floor), flicker: Math.min(0.5, 0.15 + 0.04 * floor), apart: wide > 17 ? 4 : 3,
   });
   // Veien ned står blant de rutene som er lengst unna.
   const far = [...bane.inside].filter((c) => !bane.waterAt(c.x, c.y)).sort((a, b) => b.far - a.far);
   const exit = far[Math.floor(Math.random() * Math.min(5, far.length))];
-  bane.things.push({ type: 'portal', x: exit.x, y: exit.y, colour: 'gronn', turn: 2, to: 'uendelig', floor: floor + 1 });
+  bane.things.push({ type: 'portal', x: exit.x, y: exit.y, colour: 'gronn', turn: 2, to: 'uendelig', floor: floor + 1, glow: 6 });
   const free = shuffled(bane.inside.filter((c) => c.far >= AWAY && Math.hypot(c.x - exit.x, c.y - exit.y) > 1.5));
   for (const kind of DEEPER.floors[Math.min(floor, DEEPER.floors.length) - 1]) bane.things.push({ type: 'monster', kind, ...pick(free.splice(0, 1)[0]) });
   for (const sound of sounds) bane.things.push({ type: 'lyd', sound, ...pick(free.splice(0, 1)[0]) });
   if (floor > 1) bane.things.push({ type: 'take', ...pick(free.splice(0, 1)[0]) });
-  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { calm: DEEPER.calm(floor), later: 8, turns: floor < 7 ? 5 : 0 } });
+  // Bananene ligger i små klaser, og gullbananen i en krok langt fra veien ned.
+  const hidden = shuffled(bane.corners).sort((a, b) => Math.hypot(b.x - exit.x, b.y - exit.y) - Math.hypot(a.x - exit.x, a.y - exit.y)).slice(0, 4);
+  const gold = hidden[Math.floor(Math.random() * hidden.length)] ?? free[0];
+  const bunches = shuffled(free.filter((c) => c !== gold)).slice(0, DEEPER.bunches(floor));
+  bane.fruit = [...bunches.flatMap((c) => bunch(centre(c))), { ...flat(centre(gold)), gold: true }];
+  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { calm: DEEPER.calm(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
+  dress(bane, { goal: exit, arrows: DEEPER.arrows(floor) });
   bane.settings = { ...bane.settings, ...settings, darkness: Math.min(0.42, settings.darkness + 0.02 * floor), surprises: floor > 3 ? 2 : 1, danger: 0 };
   bane.chapter = (quest) => new Endless(quest);
   return bane;
 }
 
 const pick = ({ x, y }) => ({ x, y });
+const flat = ({ x, z }) => ({ x, z });
+
+// En til tre bananer på rad.
+function bunch({ x, z }) {
+  const [many, way] = [1 + Math.floor(Math.random() * 3), Math.random() * Math.PI];
+  return Array.from({ length: many }, (_, i) => ({ x: x + Math.cos(way) * 0.5 * (i - (many - 1) / 2), z: z + Math.sin(way) * 0.5 * (i - (many - 1) / 2) }));
+}
+
+const points = ({ time, cleared, fruit }) => Math.floor(time) + DEEPER.points.floor * cleared + fruit;
 
 export class Endless {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, floor: bane.level, time: 0, spent: 0 });
-    // Livene og evnene du finner, følger deg nedover. Bare den første etasjen begynner på nytt.
+    Object.assign(this, { game, bane, floor: bane.level, nose: 0, over: false });
+    // Livene, evnene, klokka og poengene følger deg nedover. Bare den første etasjen begynner på nytt.
     if (this.floor === 1 || !quest.aside) {
       setAside(quest);
       quest.lives = DEEPER.lives;
       this.before = quest.reached; // så langt kom du forrige gang
       quest.reached = null;
+      quest.run = { left: DEEPER.time, time: 0, cleared: 0, fruit: 0 };
+    } else {
+      this.bonus = DEEPER.bonus(this.floor);
+      quest.run.left += this.bonus;
+      quest.run.cleared++;
+      quest.lives = quest.run.lives ?? quest.lives;
+      quest.run.lives = null;
     }
+    this.run = quest.run;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     this.curtains = new Curtains(bane, this.group, [0.3, 0.3, 0.28]);
+    this.bananas = new Bananas(this.group, bane.fruit, game.world.light);
+    this.marks = new Marks(this.group);
     this.exit = centre(bane.exit, 1);
     const [first, second] = bane.treasure.map((c) => centre(c, 0.55));
     const free = Object.keys(SKILLS).filter((id) => !game.skills.owned.has(id) && !game.bracelet.waiting.includes(id));
@@ -70,38 +102,107 @@ export class Endless {
     beat('uendelig', { floor: this.floor });
   }
 
-  get hello() { return this.before ? `You got to floor ${this.before}.\nTry again!` : this.floor > 1 ? `Floor ${this.floor}` : 'Find the green portal.\nHow deep can you get?'; }
+  get score() { return points(this.run); }
 
-  // Hvor langt det er til portalen, i luftlinje. Da vet du om du går riktig vei.
-  get lines() {
-    const { head } = this.game;
-    return [`Floor ${this.floor}`, `${Math.round(Math.hypot(this.exit.x - head.x, this.exit.z - head.z))} m`];
+  get hello() {
+    if (this.before) return `${this.before.score} points!\nFloor ${this.before.floor}. Try again!`;
+    return this.floor > 1 ? `Floor ${this.floor}${this.bonus ? `\n+${this.bonus} seconds` : ''}` : 'Find the green portal\nbefore time runs out!';
   }
 
-  get late() { return this.time > DEEPER.patience(this.floor); }
+  // Klokka er størst. Ved siden av står poengene, og hvor langt det er til portalen i luftlinje. Da vet du om du går riktig vei.
+  get lines() {
+    const { head } = this.game;
+    return [`Floor ${this.floor}`, clock(Math.ceil(this.run.left)), `${Math.round(Math.hypot(this.exit.x - head.x, this.exit.z - head.z))} m`, `${this.score}`];
+  }
 
-  get mood() { return { ...tensionOf(this.game, Math.min(0.5, 0.2 + 0.03 * this.floor + (this.late ? 0.2 : 0))), heat: Math.min(1, (this.floor - 1) / 10) }; }
+  get hurry() { return this.run.left <= SHORT; }
+
+  // Når tiden er ute, vet alle hvor du er.
+  get late() { return this.run.left <= 0; }
+
+  get mood() { return { ...tensionOf(this.game, Math.min(0.5, 0.2 + 0.03 * this.floor + (this.hurry ? 0.2 : 0))), heat: Math.min(1, (this.floor - 1) / 8) }; }
+
+  // Bak et forheng som er falt igjen, ser de deg ikke. Så de deg gå inn, kommer de etter, og da glir det til side.
+  get unseen() {
+    const { head } = this.game;
+    const nook = this.curtains.at(head.x, head.z);
+    return Boolean(nook) && nook.open < SNEAKY;
+  }
 
   update(delta) {
-    const { game } = this;
-    const before = this.late;
-    this.time += delta;
-    this.spent += delta;
-    this.curtains.update(delta, [game.head, ...game.hunters, ...this.pals.walkers], game.sound);
+    const { game, run } = this;
+    const { head } = game;
+    if (!game.trip && !game.scare && !this.over) this.tick(delta);
+    this.curtains.update(delta, [head, ...game.hunters, ...this.pals.walkers], game.sound);
     this.pals.update(delta);
-    if (this.late && !before) { game.sound.once('alarm'); game.say('They found you. RUN!', 3); }
+    for (const b of this.bananas.update(delta, head, Object.values(game.hands()).map((h) => h.position))) this.pick(b);
+    this.marks.update(delta);
+    this.gloom = (this.gloom ?? 1) + ((this.late ? DARK : 1) - (this.gloom ?? 1)) * Math.min(1, delta * 1.6);
+    game.world.setPower(this.gloom);
     if (!this.over) return;
     // Alle livene er brukt. Nå begynner det på øverste etasje igjen.
     this.over = false;
-    this.quest.reached = this.floor;
+    this.quest.reached = { floor: this.floor, score: points(run) };
     game.startTrip('kart', { ...this.bane.den, to: 'uendelig', floor: 1, turn: 0 });
   }
 
-  // Et monster tok deg. Du begynner på etasjen igjen til livene er brukt opp.
+  tick(delta) {
+    const { game, run } = this;
+    if (this.late) {
+      // Du får fortsatt lov til å rekke portalen, men de blir raskere og raskere, og poengene står.
+      for (const { hunter } of game.monsters) { hunter.wait = Math.min(hunter.wait, 0.5); hunter.choices.chase = Math.min(DEEPER.last, hunter.choices.chase * (1 + 0.03 * delta)); }
+      return;
+    }
+    const before = run.left;
+    run.left = Math.max(0, run.left - delta);
+    run.time += before - run.left;
+    if (run.left < SHORT && Math.ceil(run.left) !== Math.ceil(before)) { game.sound.once('knapp'); game.shudder?.(0.2 + 0.04 * (SHORT - run.left), 40); }
+    if (run.left <= 0) {
+      // Nå har du bare ett liv å gå på. Rekker du portalen, får du de andre tilbake.
+      run.lives = this.quest.lives;
+      this.quest.lives = 1;
+      game.sound.once('alarm');
+      game.shudder?.(0.9, 500);
+      game.say('Time is up!\nRUN to the portal!', 4);
+      return;
+    }
+    this.prowl(delta);
+  }
+
+  // Med jevne mellomrom får ett av dem teften av deg og går dit du er. Jo dypere du er, jo oftere skjer det, og jo kortere hviler de.
+  prowl(delta) {
+    const { game } = this;
+    const rest = DEEPER.rest(this.floor);
+    for (const { hunter } of game.monsters) hunter.tired = Math.min(hunter.tired, rest);
+    this.nose += delta;
+    if (this.nose < DEEPER.nose(this.floor)) return;
+    this.nose = 0;
+    const far = (h) => Math.hypot(h.x - game.head.x, h.z - game.head.z);
+    const [near] = game.monsters.filter((m) => !m.prey && m.root.visible !== false && !m.sunk).map((m) => m.hunter)
+      .filter((h) => h.state === 'lusker' && h.wait <= 0 && h.tired <= 0 && h.stun <= 0 && far(h) > 4).sort((a, b) => far(a) - far(b));
+    const goal = near?.near(game.head, 0, 2);
+    if (goal) Object.assign(near, { goal, spotted: null });
+  }
+
+  pick(b) {
+    const { game, run } = this;
+    const worth = b.gold ? DEEPER.points.gold : DEEPER.points.banana;
+    run.fruit += worth;
+    // Tar du flere på rad, stiger tonen.
+    this.row = performance.now() - (this.last ?? 0) < 1800 ? Math.min(7, (this.row ?? 0) + 1) : 0;
+    this.last = performance.now();
+    const at = b.at.toArray();
+    game.sound.from(b.gold ? 'nokkel' : 'bit', at, { level: b.gold ? 0.9 : 0.5, rate: b.gold ? 1.15 : 1.25 * 2 ** (this.row / 12), reach: 4 });
+    game.shudder?.(b.gold ? 0.7 : 0.35, b.gold ? 220 : 60);
+    this.marks.show(b.at, `+${worth}`, b.gold ? '#ffd84a' : '#ffe9a0', game.head, { big: b.gold ? 1.3 : 0.8 });
+    if (b.gold) game.say('The golden banana!', 2.5);
+  }
+
+  // Et monster tok deg. Du begynner på etasjen igjen til livene er brukt opp, men klokka spoles ikke tilbake.
   lose() {
     const { game, quest } = this;
     quest.lives--;
-    this.time = 0;
+    this.nose = 0;
     if (quest.lives > 0) return;
     this.over = true;
     game.loseSkills();
@@ -110,13 +211,16 @@ export class Endless {
   reset() {}
 
   leave() {
-    // Tiden for hele turen følger med nedover. Lista får den når du er tatt eller går hjem.
-    const { quest } = this;
-    quest.delved = (this.floor === 1 ? 0 : quest.delved ?? 0) + this.spent;
+    // Lista får runden når du er tatt eller går hjem.
     const to = this.game.travelling?.target;
-    if (to?.to !== 'uendelig' || to.floor === 1) enter('uendelig', { floor: this.floor, time: quest.delved });
+    if (to?.to !== 'uendelig' || to.floor === 1) {
+      beat('uendelig', { score: this.score });
+      enter('uendelig', { floor: this.floor, score: this.score });
+    }
     this.pals.dispose();
     this.curtains.dispose();
+    this.bananas.dispose();
+    this.marks.dispose();
     giveBack(this.quest);
   }
 }

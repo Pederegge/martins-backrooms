@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { APES, chosenApe } from '../monstre/valgt.js';
 import { CELL } from './bane.js';
 import { PLACES } from './lagret.js';
-import { BOSSES, ORDER } from './lett.js';
+import { BOSSES, DEEPER, ORDER } from './lett.js';
 import { clock, recordOf } from './moduser.js';
 import { NOBODY, ask, playing } from './navn.js';
 import { round as reward } from './oppgaver.js';
@@ -15,6 +15,9 @@ const KEEP = 5;
 
 const most = (...keys) => (a, b) => keys.reduce((sum, k) => sum || (b[k] ?? 0) - (a[k] ?? 0), 0);
 const inRow = ({ wins }) => (wins ? `${wins} ${wins === 1 ? 'win' : 'wins'}` : '');
+
+// Rundene fra før klokka kom, har ingen poeng. De får det de ville fått for etasjene og tiden, så ingen mister plassen sin.
+const lasted = (r) => r.score ?? DEEPER.points.floor * ((r.floor ?? 1) - 1) + Math.round(Math.min(r.time ?? 0, DEEPER.time * (r.floor ?? 1)));
 
 // order sier hvilken av to runder som er best, og text er det som står på tavla: det viktigste, og litt til.
 export const LISTS = {
@@ -27,7 +30,7 @@ export const LISTS = {
   brawl: { name: 'Alley Apes', order: most('score', 'wins'), text: (r) => [`${r.score}`, inRow(r)], good: (r) => r.score > 0 },
   ting: { name: 'Be a thing', order: most('score'), text: (r) => [`${r.score}`, ''], good: (r) => r.score > 0 },
   monsteret: { name: 'Be the monster', order: most('caught', 'round'), text: (r) => [`${r.caught} ${r.caught === 1 ? 'ape' : 'apes'}`, `round ${r.round}`], good: (r) => r.caught > 0 },
-  uendelig: { name: 'Endless halls', order: (a, b) => b.floor - a.floor || (a.time ?? 9e9) - (b.time ?? 9e9), text: (r) => [`Floor ${r.floor}`, r.time ? clock(r.time) : ''], good: (r) => r.floor > 1 },
+  uendelig: { name: 'Endless halls', order: (a, b) => lasted(b) - lasted(a) || b.floor - a.floor, text: (r) => [`${lasted(r)}`, `floor ${r.floor}`], good: (r) => r.floor > 1 || r.score > 0 },
   gjemsel: { name: 'Hide and seek', order: most('night', 'time'), text: (r) => [`Night ${r.night}`, r.time ? clock(r.time) : ''], good: (r) => r.night > 0 },
   ettliv: { name: 'One life', order: (a, b) => (a.time ?? 9e9) - (b.time ?? 9e9) || (b.place ?? 0) - (a.place ?? 0), text: (r) => (r.time ? [clock(r.time), 'home'] : [PLACES[ORDER[r.place]] ?? '', '']), good: (r) => r.time > 0 || r.place > 0 },
 };

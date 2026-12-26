@@ -69,7 +69,7 @@ export const ROUNDS = {
   brawl: (r) => ({ counts: { tv: 1 }, points: 3 + 4 * (r.wins ?? 0) }),
   ting: () => ({ counts: { ting: 1 }, points: 8 }),
   monsteret: (r) => ({ counts: { tatt: r.caught }, points: 2 * r.caught }),
-  uendelig: (r) => ({ counts: { etasje: r.floor }, points: 4 * (r.floor - 1) }),
+  uendelig: (r) => ({ counts: { etasje: r.floor }, points: 4 * (r.floor - 1) + (r.score ?? 0) / 25 }),
   gjemsel: (r) => ({ counts: { natt: r.night }, points: 5 * r.night }),
   overlev: (r) => ({ counts: { overlevd: r.night }, points: 3 + 6 * r.night }),
   ettliv: (r) => (r.time ? { counts: { levende: 1 }, points: MOST } : { counts: {}, points: 5 * (r.place ?? 0) }),
@@ -103,7 +103,7 @@ export const DAILY = [
   { key: 'monsteret', name: 'Be the monster', score: (r) => r.caught, unit: 'caught', top: 300 },
   { key: 'bossjakt', name: 'Boss rush', score: (r) => r.beaten, unit: 'bosses', top: 13 },
   { key: 'brawl', name: 'Alley Apes', score: (r) => r.score, unit: 'points', top: 100000 },
-  { key: 'uendelig', name: 'Endless halls', score: (r) => r.floor, unit: 'floors', top: 60 },
+  { key: 'uendelig', name: 'Endless halls', score: (r) => r.score, unit: 'points', top: 20000 },
 ];
 export const dailyOf = (day = dayOf()) => DAILY[((day % DAILY.length) + DAILY.length) % DAILY.length];
 

@@ -91,7 +91,7 @@ export function crates(spots, light, map) {
 // --- Det man plukker opp ---
 
 // En banan langs x. size er halve lengden.
-function banana(pile, matrix, tint = [2.1, 1.5, 0.22]) {
+export function banana(pile, matrix, tint = [2.1, 1.5, 0.22]) {
   const curve = new THREE.CatmullRomCurve3([V(-0.21, 0.1, 0), V(-0.12, -0.03, 0), V(0, -0.08, 0), V(0.12, -0.03, 0), V(0.21, 0.1, 0)]);
   const tube = new THREE.TubeGeometry(curve, 12, 0.06, 8);
   const at = tube.attributes.position;
