@@ -1,5 +1,5 @@
 // Golden Ape: alle mot alle i fire minutter, og den med flest dunk vinner. Banen er betongrommene fra Martins eget kart, med kasser å gjemme seg bak.
-// Midt i runden dukker gullbananen opp. Den som tar den, blir gullapen: et treff er nok, men alle ser hvor den er.
+// Midt i runden dukker gullkokosnøtten opp. Den som tar den, blir gullapen: et treff er nok, men alle ser hvor den er.
 // Reglene er i duellregler.js, apene i duellanter.js, tingene i duellting.js, og tallene er DUEL i lett.js.
 import * as THREE from 'three';
 import { Bane, CELL, HEIGHT, SIZE, cellIndex, edgeIndex } from './bane.js';
@@ -430,7 +430,7 @@ export class Duel {
     this.last = null;
   }
 
-  happens(what, d) { this[{ tell: 'counts', kjør: 'goes', igjen: 'remains', tikk: 'ticks', treff: 'hit', dunk: 'bonk', tilbake: 'back', tok: 'took', ligger: 'lies', gullbanan: 'appears', gullape: 'crowned', gulltapt: 'dropped', gulltatt: 'faded', slutt: 'ends' }[what]]?.(d); }
+  happens(what, d) { this[{ tell: 'counts', kjør: 'goes', igjen: 'remains', tikk: 'ticks', treff: 'hit', dunk: 'bonk', tilbake: 'back', tok: 'took', ligger: 'lies', gullnøtt: 'appears', gullape: 'crowned', gulltapt: 'dropped', gulltatt: 'faded', slutt: 'ends' }[what]]?.(d); }
 
   counts({ n }) { this.game.sound.once('ping'); this.game.say(String(n), 0.9); }
 
@@ -528,7 +528,7 @@ export class Duel {
     const far = (s) => Math.min(...this.fighters.filter((f) => !f.down).map((f) => gap(f.at, s)));
     gold.spot = GOLDEN.map((s) => [far(s) + 2 * Math.random(), s]).sort((a, b) => b[0] - a[0])[0][1];
     this.game.sound.once('alarm');
-    this.game.say('The golden banana!\nFind the glow.', 3);
+    this.game.say('The golden coconut!\nFind the glow.', 3);
   }
 
   crowned({ who }) {
@@ -545,7 +545,7 @@ export class Duel {
     game.say(`${who.name} is the\nGOLDEN APE!`, 2.6);
   }
 
-  // Bananen ligger der gullapen falt.
+  // Gullnøtten ligger der gullapen falt.
   dropped({ gold }) {
     const f = this.find(gold.at);
     gold.spot = f ? { x: f.at.x, z: f.at.z } : GOLDEN[0];

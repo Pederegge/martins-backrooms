@@ -13,7 +13,7 @@ const STORE = 'chimps.hatt';
 
 // needs er hvor mange nuggets du må ha funnet. Hattene er laget slik at 1 er halve bredden på hodet, og bunnen er i null.
 export const HATS = [
-  { kind: 'party', needs: 0 }, { kind: 'propeller', needs: 0 }, { kind: 'cowboy', needs: 0 }, { kind: 'banana', needs: 0 },
+  { kind: 'party', needs: 0 }, { kind: 'propeller', needs: 0 }, { kind: 'cowboy', needs: 0 }, { kind: 'coconut', needs: 0 },
   { kind: 'top', needs: 0 }, { kind: 'pirate', needs: 5 }, { kind: 'wizard', needs: 10 }, { kind: 'viking', needs: 20 },
 ];
 
@@ -21,6 +21,7 @@ let mine;
 export function chosenHat() {
   if (mine === undefined) {
     try { mine = localStorage.getItem(STORE); } catch { /* da går du uten */ }
+    if (mine === 'banana') chooseHat('coconut'); // den gamle hatten på samme krok
     if (!HATS.some((h) => h.kind === mine && open(h))) mine = null;
   }
   return mine;
@@ -76,22 +77,19 @@ const SHAPES = {
     };
     return [paint(bend(lathe([[1.5, 0.03], [1.52, 0.06], [1.2, 0.05], [0.84, 0.07], [0.8, 0.2], [0.74, 0.6], [0.66, 0.84], [0.5, 0.94], [0.25, 0.97], [0, 0.97]], 48)), '#8a5a2f'), paint(ring(0.8, 0.05, 0.2, 1.8), '#3d2413'), paint(ball(0.09, 0, 0.2, 0.82), '#ffc53d', 0)];
   },
-  banana() {
-    // En skrelt banan med skallet hengende ned over hodet.
-    const parts = [paint(lathe([[0.36, 0], [0.38, 0.4], [0.34, 0.85], [0.22, 1.18], [0.08, 1.32], [0, 1.34]], 20), '#fff0bd', 0.05)];
-    for (let i = 0; i < 4; i++) {
-      const line = new THREE.CatmullRomCurve3([[0.3, 0.42], [0.62, 0.62], [0.98, 0.42], [1.16, -0.06], [1.2, -0.42]].map(([r, y]) => new THREE.Vector3(r, y, 0)));
-      const g = new THREE.PlaneGeometry(1, 1, 4, 18);
-      const at = g.attributes.position;
-      for (let k = 0; k < at.count; k++) {
-        const t = at.getY(k) + 0.5;
-        const p = line.getPoint(t);
-        const wide = 0.5 * Math.sin(Math.PI * (0.32 + 0.62 * t));
-        const side = at.getX(k) * 2;
-        at.setXYZ(k, p.x - 0.12 * side * side * wide, p.y - 0.12 * side * side, side * wide);
-      }
-      g.computeVertexNormals();
-      parts.push(paint(g.rotateY((i * Math.PI) / 2 + Math.PI / 4), (x, y) => (y < -0.38 ? '#5a4214' : '#ffd02e')));
+  coconut() {
+    // Et halvt kokosnøttskall med åpningen ned, tråder av bast og de tre merkene på toppen.
+    const bark = (x, y, z) => ['#6b4424', '#7d5230', '#5a381d'][Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 0.5 + 0.02 * Math.sin(y * 9)) * 33) % 3];
+    const parts = [
+      paint(new THREE.SphereGeometry(1, 66, 18, 0, 2 * Math.PI, 0, Math.PI / 2).scale(1, 0.98, 1).translate(0, 0.02, 0), bark),
+      paint(ring(0.955, 0.062, 0.02, 1.1), '#fbf5e6', 0.03), // kjøttet
+      paint(ring(1.0, 0.035, 0.07, 1.2), '#4a2e17', 0),
+    ];
+    for (const [a, r] of [[0.5, 0.2], [2.6, 0.2], [4.7, 0.21]]) parts.push(paint(new THREE.SphereGeometry(0.085, 12, 8).scale(1, 0.4, 1).translate(r * Math.sin(a), 0.985, r * Math.cos(a)), '#2a180c', 0));
+    for (let i = 0; i < 26; i++) {
+      const [a, up] = [i * 2.4, 0.25 + 0.95 * ((i * 0.618) % 1)];
+      const at = new THREE.Vector3().setFromSphericalCoords(0.99, up, a);
+      parts.push(paint(new THREE.CylinderGeometry(0.004, 0.014, 0.2, 5).translate(0, 0.08, 0).rotateX(up * 0.6 + 0.7).rotateY(a).translate(at.x, at.y, at.z), i % 2 ? '#b08a58' : '#8d6438', 0));
     }
     return parts;
   },
