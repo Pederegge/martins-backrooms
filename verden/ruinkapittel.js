@@ -135,13 +135,16 @@ export class City {
     } else { this.safe = 2.5; game.say('It lost you!\nYou are safe.', 3); }
   }
 
-  // Øyet er rødt når den ser deg. Under et tak tømmes det, og når den har mistet deg, blir det grønt et øyeblikk.
+  // Øyet er rødt når den ser deg, og grønt straks du er under et tak. Når den har mistet deg, lukker det seg.
   watched(delta) {
     const { titan, game } = this;
-    if (titan.state !== 'jager') this.told = false;
-    else if (titan.blinded && !this.told && this.bane.covered(game.head.x, game.head.z)) { this.told = true; game.say('Good! Stay here.', 3); }
-    this.safe = titan.state === 'jager' ? 0 : Math.max(0, (this.safe ?? 0) - delta);
-    this.eye.update(delta, titan.blinded ? 0.65 * titan.level + 0.1 : titan.level, titan.state === 'jager' && !titan.blinded, this.safe > 0);
+    const hunted = titan.state === 'jager';
+    const found = titan.bow?.time >= 0 && titan.seen; // den har bøyd seg ned og sett deg under taket
+    const roof = hunted && !found && this.bane.covered(game.head.x, game.head.z);
+    if (!hunted) this.told = false;
+    else if (roof && !this.told) { this.told = true; game.say('Good! Stay here.', 3); }
+    this.safe = hunted ? 0 : Math.max(0, (this.safe ?? 0) - delta);
+    this.eye.update(delta, titan.blinded ? 0.65 * titan.level + 0.1 : titan.level, found || (hunted && !roof && !titan.blinded), roof || this.safe > 0);
   }
 
   // Titanen har gått ned på huk for å se inn til deg. Du får tid til å løpe før hånden kommer.
