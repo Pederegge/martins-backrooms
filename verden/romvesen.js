@@ -54,7 +54,7 @@ function material() {
         float below = smoothstep(0.1, -0.85, p.y) * smoothstep(0.55, 0.93, r);
         float wrinkle = smoothstep(0.38, 0.62, ridge) * (0.35 + skin);
         vec3 c = vTint.rgb * glow * wrinkle * (0.035 * brow + 0.11 * cheek) * (0.4 + open);
-        c += vec3(0.022, 0.028, 0.022) * below * wrinkle + vec3(0.004, 0.005, 0.005) * skin;
+        c += vec3(0.05, 0.062, 0.05) * below * wrinkle + vec3(0.012, 0.015, 0.014) * skin;
         // Dype groper rundt øynene og ved nesen.
         c *= 1.0 - 0.9 * smoothstep(0.3, 0.0, abs(abs(q.y) - max(lid, 0.0))) * smoothstep(1.35, 0.7, abs(q.x));
         c *= 1.0 - 0.8 * smoothstep(0.05, 0.0, length(vec2(abs(p.x) - 0.045, (p.y + 0.43) * 0.5)));
@@ -84,7 +84,7 @@ function material() {
         // Et mørkt slør driver forbi. Man ser dem aldri helt, bare biter av gangen.
         vec2 drift = vUv * vec2(0.5, 0.38) + vSeed * 3.0 + uTime * vec2(0.011, 0.006);
         float veil = texture2D(uNoise, drift).r * 0.65 + texture2D(uNoise, drift * 2.3 - uTime * 0.009).g * 0.35;
-        c *= 0.05 + 0.62 * smoothstep(0.62, 0.36, veil);
+        c *= 0.2 + 0.62 * smoothstep(0.62, 0.36, veil);
 
         float edge = smoothstep(1.0, 0.72, r);
         gl_FragColor = vec4(finish(c * uShow), edge * uThere);

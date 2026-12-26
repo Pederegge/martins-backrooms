@@ -625,6 +625,7 @@ export class Colossus {
     this.boss.health = 0;
     this.game.dropAmmo?.(this.figure.neck.clone().setY(0), 3);
     this.go('dør');
+    game.onFell?.({ health: 80 }, { x: this.x, y: 4, z: this.z });
     game.slow(0.8, 0.25);
     this.voice(0.65, 1.6);
     game.world.arena?.cheer(8);

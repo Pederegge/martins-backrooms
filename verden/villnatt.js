@@ -43,8 +43,11 @@ const SHROOMS = [[1, [0.9, 0.35, 0.2]], [8, [0.15, 0.75, 0.95]], [12, [0.9, 0.6,
 let where = { step: 0, time: 0 }; // tiden på døgnet huskes når du går ut og inn igjen
 
 export class Nightfall {
-  constructor(chapter) {
+  // pace(steget) er hvor fort tiden går. Uten den går døgnet som det pleier, og fortsetter der det var sist.
+  constructor(chapter, pace = null) {
     const { game, bane } = chapter;
+    this.pace = pace;
+    if (pace) { this.usual = where; where = { step: 0, time: 0 }; }
     Object.assign(this, { chapter, game, bane, haste: 0, ring: 0, fires: null });
     this.lamps = this.posts();
     this.gong = this.makeGong();
@@ -56,6 +59,14 @@ export class Nightfall {
   }
 
   get dark() { return night.value; }
+
+  get step() { return where.step; }
+
+  // Sekunder til det begynner å bli mørkt.
+  get daylight() { return where.step ? 0 : (DAY[0][0] - where.time) / this.pace(0); }
+
+  // Rett til et steg: 0 er dag, og 6 er begynnelsen på morgenen.
+  jump(step) { where = { step, time: 0 }; this.haste = 0; this.hurried = false; this.light(); }
 
   posts() {
     const pile = new Pile();
@@ -133,7 +144,7 @@ export class Nightfall {
   get near() { const { head } = this.game; return Math.hypot(head.x - GONG.x, head.z - GONG.z) < 2.1; }
 
   strike(hard = 0.7) {
-    if (this.ring > 1.2) return;
+    if (this.ring > 1.2 || (this.pace && where.step)) return;
     const { game } = this;
     const at = [GONG.x, this.gong.position.y + GONG.high, GONG.z];
     this.ring = 2.4;
@@ -152,11 +163,11 @@ export class Nightfall {
     const { game } = this;
     if (this.hurried && where.step === this.haste) { this.hurried = false; this.haste = 0; }
     const before = where.step;
-    where.time += delta * (this.hurried ? HASTE : 1);
+    where.time += delta * (this.hurried ? HASTE : this.pace?.(where.step) ?? 1);
     while (where.time >= DAY[where.step][0]) { where.time -= DAY[where.step][0]; where.step = (where.step + 1) % DAY.length; if (this.hurried && where.step === this.haste) where.time = 0; }
     if (where.step !== before || (where.step !== 0 && where.step !== NIGHT)) this.light();
     if (before !== where.step) {
-      if (where.step === 2 && !this.told) { this.told = true; game.say('Night is coming!\nFollow the lights.', 4); }
+      if (where.step === 2 && !this.told) { this.told = true; game.say(this.pace ? 'Night is coming!\nGet up high.' : 'Night is coming!\nFollow the lights.', 4); }
       if (where.step === 9) game.sound?.from('papegoye', [game.head.x + 8, game.head.y + 6, game.head.z - 8], { level: 1.2, reach: 6 });
     }
     // Figurene får nytt lys når det skifter.
@@ -192,6 +203,7 @@ export class Nightfall {
 
   leave() {
     this.bane.relight = null;
+    if (this.usual) where = this.usual;
     night.value = 0;
     this.fires?.dispose();
   }

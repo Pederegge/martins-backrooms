@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CELL, SHIP, SIZE, cellIndex } from './bane.js';
 import * as look from './flater.js';
 import { Furniture } from './moebler.js';
-import { fan, fit, loadFittings, mover, panes } from './ombord.js';
+import { fan, fit, loadFittings, mover, panes, torn } from './ombord.js';
 
 const ROOF = 3.45;       // så høyt henger bjelkene. Lampene henger lavere
 const OFF = 0.105;       // tykkelsen på veggen
@@ -33,7 +33,7 @@ export function dressShip(bane, { keep = [], watched = 0.3 } = {}) {
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
     if (!ship(x, y)) continue;
     const [cx, cz] = [(x + 0.5) * CELL, (y + 0.5) * CELL];
-    places.push({ name: x % 3 ? 'tak-b' : 'tak-a', x: cx, y: ROOF, z: cz, turn: 0, out: 0 });
+    places.push({ name: x % 3 ? 'tak-b' : 'tak-a', x: cx, y: ROOF, z: cz, turn: 0, out: 0, own: 1.05 + 0.9 * roll(x * 3.1 + y * 17.3) });
     if (shut.has(cellIndex(x, y))) continue;
     // Hver side: veien inn i rommet, og streken på kartet.
     for (const [dx, dy, turn, vertical, ex, ey] of [[1, 0, Math.PI / 2, true, x, y], [-1, 0, -Math.PI / 2, true, x + 1, y], [0, 1, 0, false, x, y], [0, -1, Math.PI, false, x, y + 1]]) {
@@ -76,6 +76,7 @@ export function dressShip(bane, { keep = [], watched = 0.3 } = {}) {
 export async function buildFittings(bane, light, renderer) {
   const { places, windows, fans, arms, boxes } = bane.fittings;
   const parts = await loadFittings(renderer);
+  torn.value.set(0, 0, 0, 0);
   const group = new THREE.Group();
   group.add(...fit(parts, light, places));
   const glass = windows.length ? panes(windows) : null;
@@ -109,7 +110,10 @@ export async function buildFittings(bane, light, renderer) {
   };
   const made = {
     group,
+    // Noen river av taket over dette stedet.
+    tear({ x, z }, far) { torn.value.set(x, z, far, 0.001); },
     update(time, delta, head) {
+      if (torn.value.w) torn.value.w += delta;
       watch(delta, head);
       for (const { at, mesh, turn, seed } of moving) {
         mesh.visible = Math.hypot(at.x - head.x, at.z - head.z) < 22;

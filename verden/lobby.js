@@ -7,6 +7,7 @@ import { OwnerComputer } from './eier.js';
 import { ApeWall } from './figurrom.js';
 import { BanHammer } from './hammer.js';
 import { Shop } from './butikk.js';
+import { RankBoard } from './rangtavle.js';
 import { HatWall, letDown, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
 import { CD, CRATE, CW, FLOOR, Toys } from './leker.js';
@@ -48,7 +49,6 @@ const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skape
 
 // Det som er satt inn langs veggene: navn, x, z, retning og størrelsen på gulvet.
 const FITTINGS = [
-  ['konsoll', WIDE[0] + 0.02, 7.5, Math.PI / 2, 1.55, 0.6], ['skap', WIDE[0] + 0.02, 8.75, Math.PI / 2, 0.75, 0.55],
   ['kasser', WIDE[1] - 0.02, 9.9, -Math.PI / 2, 1.3, 0.7], ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
 ];
 const HUNG = 2.27;              // så høyt henger bjelkene under taket
@@ -323,6 +323,7 @@ export class Lobby {
     this.pals = new Pals(this);
     this.sofa = new SofaCorner(this);
     this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
+    this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
     this.nuggets = new NuggetBoard(this.wall(this.group, WIDE[0], 3, Math.PI / 2));
     this.max = new MaxCorner(this, this.wall(this.group, WIDE[0], 3, Math.PI / 2));
     // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
@@ -459,8 +460,6 @@ export class Lobby {
   makeFarWall() {
     const { dark } = this;
     const g = this.wall(this.group, 0, DEEP, Math.PI); // her er x motsatt vei
-    // Benken er flyttet til sofakroken, så flere kan se på.
-    this.wall(this.group, WIDE[0], 10.35, Math.PI / 2).add(piece('lobby', 'benk', { light: ROOM }));
     const cabinet = new THREE.Group();
     cabinet.position.set(-2, 0, 0);
     g.add(cabinet);
@@ -505,7 +504,7 @@ export class Lobby {
 
   // Noen har telt forsøkene på den ene veggen, og ripet inn en advarsel på den andre.
   makeWalls() {
-    this.board(this.wall(this.group, WIDE[0], 6.6, Math.PI / 2), [2.7, 0.874], [1024, 332], [0, 2.1, 0.12], (pen) => {
+    this.board(this.wall(this.group, WIDE[0], 5.2, Math.PI / 2), [2.7, 0.874], [1024, 332], [0, 2.1, 0.12], (pen) => {
       pen.lineCap = 'round';
       pen.lineJoin = 'round';
       pen.font = '900 128px "Marker Felt", "Comic Sans MS", system-ui, sans-serif';
@@ -818,7 +817,7 @@ export class Lobby {
       if (!beasts.length) text('NONE ARE AWAKE', 60, 180, 44);
     } else if (this.show === 'YOU') {
       text('SUBJECT NO. 4,771', 60, 66, 46);
-      ['SPECIES: CHIMP', 'TAKEN FROM: THE JUNGLE', `LIVES LEFT: ${this.quest.lives}`, 'STATUS: AWAKE', 'THE OTHER 4,770: GONE'].forEach((l, i) => text(l, 60, 156 + i * 66, 38));
+      ['SPECIES: APE', 'TAKEN FROM: THE JUNGLE', `LIVES LEFT: ${this.quest.lives}`, 'STATUS: AWAKE', 'THE OTHER 4,770: GONE'].forEach((l, i) => text(l, 60, 156 + i * 66, 38));
     } else {
       text('WE SEE YOU', 512, 256, 120, BAD, 'center');
     }
@@ -867,6 +866,7 @@ export class Lobby {
     this.sofa.update(delta);
     this.shop.update(delta);
     this.max.update(delta);
+    this.rank.update(delta);
     this.fan?.userData.spin(delta);
     wearHat(game.me, delta);
     crown(game.me, leads());
@@ -917,6 +917,7 @@ export class Lobby {
     this.sofa.dispose();
     this.shop.dispose();
     this.max.dispose();
+    this.rank.dispose();
     this.pals.dispose();
     this.toys.dispose();
     this.nuggets.dispose();

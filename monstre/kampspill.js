@@ -769,7 +769,9 @@ export class FightGame extends ScareGame {
     });
   }
 
-  fell(m, way = null) {
+  // yours er om det var du, eller Max, som gjorde det. Bare da gir det poeng.
+  fell(m, way = null, yours = true) {
+    if (yours && m.away <= 0) this.onFell?.(m.kind, { x: m.root.position.x, y: m.root.position.y + 1.4 * m.kind.size, z: m.root.position.z });
     if (m.shield > 0) { m.shield = 0; this.clang(m, true); }
     m.roar = 0;
     if (m.kind.health >= 10) this.finale(m);

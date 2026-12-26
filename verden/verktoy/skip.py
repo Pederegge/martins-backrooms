@@ -589,7 +589,7 @@ def jager():
         for z in (.75, 1.5, 2.25):
             b.box('dark', (.26, .2, .2), (s * (WING[0] - .06), WING[1] - .03, z), bevel=.03)
         with text.inside((s * 1.148, -.74, -.1), (0, s * PI / 2, 0)):
-            stick(text, signs.text('CHIMP-03', '#2a2c2c', None, 60), .17, (0, 0, .002))
+            stick(text, signs.text('APE-03', '#2a2c2c', None, 60), .17, (0, 0, .002))
             stick(text, signs.text('RESCUE', '#a8551c', None, 40), .06, (0, -.14, .002))
         for z in (-.7, 0, .7):
             lamp.box('lamp', (.02, .025, .16), (s * 1.18, -.42, z), bevel=.004)
@@ -634,7 +634,7 @@ def jager():
     print('trekanter', {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in solid}, flush=True)
     unwrap(solid, .0015)
     bake(solid, metal(bevel=.012, dirt=.4, grain=.7, chips=.75), 'jager', 1024 if FAST else 2048, f'{OUT}/bilder', samples=2 if FAST else 8)
-    signs.sheet.save(f'{OUT}/bilder/jager-skilt.webp', quality=92, method=5, exact=True)
+    signs.sheet.save(f'{OUT}/bilder/jager-skilt2.webp', quality=92, method=5, exact=True)
     export([*solid, wings[1], wings[3], text.object(), lamp.object()], f'{OUT}/modeller/jager.glb')
 
 
