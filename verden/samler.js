@@ -27,7 +27,7 @@ export class Collector {
     const key = quest.stage === 'strand' ? 'storm' : game.bane?.key;
     if (key) got.push(`sted-${key}`);
     if (sword?.owned) got.push('utstyr-sverd', ...SHARP.filter(([n]) => sword.power >= game[n]).map(([, id]) => id));
-    if (game.blaster?.owned) got.push('utstyr-pistol');
+    if (game.blaster?.owned) got.push('utstyr-pistol', ...Object.keys(game.blaster.extra).filter((k) => game.blaster.extra[k] > 0).map((k) => `utstyr-${k}`));
     for (let n = 1; n <= Math.min(4, kite?.level ?? 0); n++) got.push(`utstyr-skjold${n}`);
     if (game.bow?.owned) got.push('utstyr-bue');
     if (game.launcher?.owned || quest.chapter?.gun?.owned) got.push('utstyr-bazooka');

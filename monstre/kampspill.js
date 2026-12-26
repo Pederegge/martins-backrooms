@@ -10,6 +10,7 @@ import { SPIN, STORM } from './sverdkraft.js';
 import { ArenaBazooka } from './rakettror.js';
 import { BLAST, CARRY, passes } from './blaster.js';
 import { EACH } from './ammo.js';
+import { GIVES, LOADS } from './ladninger.js';
 import { HOLY, REACH } from './ridderskjold.js';
 import { Fright } from './stemme.js';
 import { Core, LATE, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
@@ -24,7 +25,8 @@ const STRIDE = 0.7; // så lenge etter at sverdhånden var i bakken, regnes den 
 
 const AIM = 0.010; // så mye ved siden av kan siktet ligge og likevel hjelpe deg, i radianer
 const BOW_AIM = 0.03; // og så mye med buen, som er tyngre å sikte med
-const DROPS = 0.5; // så ofte slipper en vanlig fiende plasma. De som tåler mer, slipper alltid
+const DROPS = 0.4; // så ofte slipper en vanlig fiende plasma. De som tåler mer, slipper alltid
+const RARE = 0.22; // og så ofte slipper de ild, strøm eller syre i tillegg. Bossene gjør det alltid
 const BASHED = 1.4; // sekunder en fiende er satt ut når du slår den med skjoldet
 const STAGGER = 1.6; // og så lenge er du det selv når skjoldet har tatt imot for mye
 
@@ -332,6 +334,7 @@ export class FightGame extends ScareGame {
     this.blaster.reset();
     this.kite.level = 0;
     this.ammo.clear();
+    this.charges.clear();
   }
 
   // Blasteren minibossen slapp. Den sitter på venstre hånd, og man kan fortsatt gå med den.
@@ -355,17 +358,30 @@ export class FightGame extends ScareGame {
   }
 
   // Fyller blasteren, for eksempel mellom to bosser. count er hvor mange skudd du får i reserve. Uten tall blir alt fylt.
-  refill(count) { if (count === undefined) this.blaster.refill(); else this.blaster.gain(count); }
+  refill(count) { if (count === undefined) this.blaster.refill(); else this.blaster.gain(count, 40); }
 
-  // Legger plasma til blasteren på bakken. count er hvor mange patroner.
-  dropAmmo(at, count = 1) { if (this.blaster.owned) this.ammo.drop(at, this.bane.groundAt?.(at.x, at.z) ?? 0, count); }
+  // Legger plasma til blasteren på bakken. count er hvor mange patroner, og load er ild, strom eller syre når det ikke er vanlig plasma.
+  dropAmmo(at, count = 1, load = null) { if (this.blaster.owned) this.ammo.drop(at, this.bane.groundAt?.(at.x, at.z) ?? 0, count, load); }
+
+  // Bytter mellom plasma, ild, strøm og syre.
+  pressSwap() {
+    if (!this.blaster.root.visible || this.light || this.scare || this.trip) return;
+    if (!this.blaster.swap()) { this.flat('klikk', 0.3, 0.8); return; }
+    const { loaded } = this.blaster;
+    this.say?.(loaded ? LOADS[loaded].name : 'PLASMA', 1);
+  }
 
   // Tar opp plasmaet du går bort til.
   gather(delta, hands) {
     this.ammo.update(delta, {
       head: this.head, hands: this.inVR ? Object.values(hands) : [], room: this.blaster.spare < CARRY, solid: (...way) => this.bane.wallsBetween(...way) > 0,
-      take: (at) => {
-        if (!this.blaster.gain(EACH)) return false;
+      take: (at, load) => {
+        if (load) {
+          if (!this.blaster.take(load, GIVES)) return false;
+          this.flat('evne', 0.4, 1.4);
+          this.say?.(this.advised.has('bytte') ? `${LOADS[load].name} AMMO!` : `${LOADS[load].name} AMMO!\n${this.inVR ? 'Click left stick to swap.' : 'B to swap.'}`, this.advised.has('bytte') ? 1.6 : 4);
+          this.advised.add('bytte');
+        } else if (!this.blaster.gain(EACH)) return false;
         this.hitVoice(at)?.once('klikk', 0.6, undefined, 1.6);
         this.shudder(0.4, 50, 'L');
         this.glint(at, 8);
@@ -564,14 +580,14 @@ export class FightGame extends ScareGame {
 
   fired(how) {
     if (!how) return;
-    this.flat(how === 'stor' ? 'plasmastor' : 'plasma', how === 'stor' ? 0.9 : 0.6, 0.95 + 0.1 * Math.random());
+    this.flat(how === 'stor' ? 'plasmastor' : 'plasma', how === 'stor' ? 0.9 : 0.6, (0.95 + 0.1 * Math.random()) * (LOADS[this.blaster.fired]?.pitch ?? 1));
     this.shudder(1, how === 'stor' ? 320 : 130, 'L');
   }
 
   // Blasteren lader opp et stort skudd, går tom, eller sluttstykket blir trukket.
   async blasterSound(what) {
     if (what !== 'lad') {
-      const [name, volume, pitch, feel] = { ved: ['klikk', 0.12, 1.5, 0.35], grep: ['klikk', 0.5, 0.8, 0.6], trekk: ['klikk', 1, 0.62, 1], ladet: ['klikk', 1, 1.15, 1], tom: ['klikk', 0.5, 0.8, 0.3], tomt: ['damp', 0.45, 1.3, 0.6] }[what];
+      const [name, volume, pitch, feel] = { ved: ['klikk', 0.12, 1.5, 0.35], grep: ['klikk', 0.5, 0.8, 0.6], trekk: ['klikk', 1, 0.62, 1], ladet: ['klikk', 1, 1.15, 1], tom: ['klikk', 0.5, 0.8, 0.3], tomt: ['damp', 0.45, 1.3, 0.6], bytte: ['klikk', 0.7, 1.35, 0.6] }[what];
       this.flat(name, volume, pitch);
       if (what === 'ladet') this.flat('evne', 0.18, 1.7);
       if (this.inVR) {
@@ -611,6 +627,7 @@ export class FightGame extends ScareGame {
     this.gold.fly(delta);
     this.smoulder(delta);
     this.embers.fly(delta);
+    this.charges.update(delta);
     this.marks.update(delta);
     this.loose.update(delta);
     this.handleLoose(delta, hands);
@@ -726,6 +743,7 @@ export class FightGame extends ScareGame {
         const force = bolt.back ? 3 : bolt.heavy ? 2.6 * bolt.heavy : 0.8;
         if (this.wound(m, this.boltPower(m), force, bolt.back || bolt.heavy ? 1.5 : 0.35, (p, r) => passes(from, at.clone().addScaledVector(bolt.way, m.kind.size), p) < 0.6 * r + bolt.size)) this.fell(m, bolt.way);
         if (bolt.heavy) this.blastAround(at, m);
+        if (bolt.load) this.charges.hit(bolt.load, at.clone(), m, bolt.heavy);
         return true;
       }
     } else {
@@ -757,6 +775,7 @@ export class FightGame extends ScareGame {
       if (bolt.mine) {
         this.sizzle(this.hitVoice(from), bolt);
         if (bolt.heavy) this.blastAround(from);
+        if (bolt.load === 'syre' || (bolt.load && bolt.heavy)) this.charges.hit(bolt.load, from.clone(), null, bolt.heavy);
       }
     }
     return false;
@@ -838,7 +857,8 @@ export class FightGame extends ScareGame {
       this.jolt('nådestøt');
     }
     this.world?.arena?.react('felt');
-    if (m.kind.health >= 2 || Math.random() < DROPS) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), m.kind.health >= 10 ? 4 : m.kind.health >= 4 ? 2 : 1);
+    if (m.kind.health >= 2 || Math.random() < DROPS) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), m.kind.health >= 10 ? 3 : m.kind.health >= 4 ? 2 : 1);
+    if (m.kind.health >= 10 || Math.random() < RARE) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), 1, Object.keys(LOADS)[Math.floor(3 * Math.random())]);
     if (way) this.behead(m, way);
     m.topple(way ?? v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).normalize());
     m.voice.once('hyl3', 0.5);
@@ -877,6 +897,7 @@ export class FightGame extends ScareGame {
   // Tastene som bare gjelder kampen.
   press(code) {
     if (code === 'KeyT') this.pressed = !this.banner?.toss() && !this.launcher?.press();
+    if (code === 'KeyB') this.pressSwap();
     if (code === 'KeyZ' && this.blaster.root.visible) this.blaster.reload();
   }
 
