@@ -97,6 +97,9 @@ export class Race {
 
   get done() { return Boolean(this.on) && this.passed === this.on.gates.length; }
 
+  // Hvor ivrig musikken er: den stiger for hver ring.
+  get heat() { return this.on ? 0.4 + (0.6 * this.passed) / this.on.gates.length : 0; }
+
   // Du slo på en av gongene.
   strike(run) {
     const i = RUNS.indexOf(run);
@@ -148,7 +151,7 @@ export class Race {
     this.left = 7;
     this.rest = REST;
     game.say(better && best ? `New best! ${exact(time)}` : place === 1 ? `Fastest of all! ${exact(time)}` : `Finished! ${exact(time)}`, 4);
-    game.sound?.once(better || place === 1 ? 'jubel' : 'nokkel');
+    game.sound?.once('jubel');
     game.shudder?.(1, 350);
     for (const x of [74.4, 76, 77.6]) game.world.puffs?.ring(x, PAD.h0 + 1.8, 99.8, 0.8, { many: 9, size: 0.35, seconds: 1.4, up: 1.2 });
     this.chapter.tag?.life.cheer(game.head, 30);
@@ -202,7 +205,7 @@ export class Race {
     const than = best?.splits[this.passed - 1];
     if (than) { const off = this.time - than; this.note = `${off < 0 ? '-' : '+'}${Math.abs(off).toFixed(1)}`; this.noted = 3; }
     const at = middle(p);
-    game.sound?.from('nokkel', [at.x, at.y + 1, at.z], { level: 0.8, rate: 1 + 0.07 * this.passed, reach: 6 });
+    game.sound?.from('kokos', [at.x, at.y + 1, at.z], { level: 1, rate: 1 + 0.07 * this.passed, reach: 6 });
     game.world.puffs?.ring(at.x, at.y + 1, at.z, 0.9, { many: 7, size: 0.3, seconds: 0.8, up: 0.5 });
     game.shudder?.(0.5, 90);
     if (this.done) game.say('Back to the gong!', 2.5);
