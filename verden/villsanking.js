@@ -21,6 +21,7 @@ const STROKE = 0.38;     // så lenge varer slaget på skjermen
 const NEAR = 3.2;        // så nær må det være for at klubba kommer fram
 const ARM = 2.7;         // så langt rekker slaget på skjermen
 const HEAD = 0.52;       // fra neven til hodet på klubba
+const POINT = 1.0;       // og til spissen på spydet
 const TILT = 0.75;
 const SEEN = 34;         // så langt unna tegnes det, og de siste meterne vokser det fram
 
@@ -156,6 +157,7 @@ export class Gathering {
     for (const n of this.nodes) { Object.assign(n, { left: KINDS[n.kind].hits, up: 1, shaken: -9, gone: 0, trunk: this.trunkOf(n) }); if (n.trunk) bane.plant(n.trunk); }
     this.place();
     this.tool = this.club();
+    this.long = HEAD;
     chapter.group.add(this.tool);
     this.marks = new Marks(chapter.group);
     stuff.onLack = (i) => this.marks.show(this.front(1.6), `Need ${NAMES[i]}`, '#ff9a7a', game.head);
@@ -178,6 +180,29 @@ export class Gathering {
     p.add(g, new THREE.Matrix4().makeTranslation(0, HEAD, 0), [0.62, 0.66, 0.7], 0.6);
     for (const s of [-1, 1]) p.tube([s * 0.045, HEAD - 0.075, 0.05 * s], [s * -0.045, HEAD + 0.085, 0.055 * s], 0.014, [1.6, 1.25, 0.7], 6);
     for (const y of [HEAD - 0.1, HEAD + 0.085]) p.tube([0, y, 0], [0, y + 0.03, 0], 0.034, [1.6, 1.25, 0.7], 8);
+    const mesh = p.mesh(rich(grit(this.bane.scenery.plank, { pale: 0.9, bright: 2.5 }), { relief: 0.015, moss: 0, worn: 0.3 }));
+    mesh.visible = false;
+    return mesh;
+  }
+
+  // Spydet er lengre, slår hardere og hogger fortere enn klubba.
+  sharpen(on = true) {
+    this.tool.removeFromParent();
+    this.tool.geometry.dispose();
+    this.sharp = on;
+    this.long = on ? POINT : HEAD;
+    this.tool = on ? this.spear() : this.club();
+    this.chapter.group.add(this.tool);
+  }
+
+  spear() {
+    const p = new Pile();
+    p.tube([0, -0.55, 0], [0, POINT - 0.14, 0], 0.019, [1.25, 1.1, 0.6], 9);
+    for (const y of [-0.4, -0.1, 0.2, 0.5]) p.rod([0, y, 0], [0, y + 0.02, 0], 0.023, [0.7, 0.6, 0.3], 8);
+    p.add(new THREE.ConeGeometry(0.052, 0.3, 4), new THREE.Matrix4().makeScale(1, 1, 0.42).setPosition(0, POINT, 0), [0.62, 0.66, 0.7], 0.6);
+    for (const y of [POINT - 0.22, POINT - 0.17]) p.tube([0, y, 0], [0, y + 0.035, 0], 0.03, [1.6, 1.25, 0.7], 8);
+    // Fjærene ved spissen.
+    for (const [a, c] of [[0.5, [2.2, 0.5, 0.25]], [2.6, [0.35, 1.2, 1.9]], [4.7, [2.4, 1.8, 0.35]]]) p.add(new THREE.ConeGeometry(0.02, 0.17, 5).rotateX(Math.PI), new THREE.Matrix4().makeTranslation(Math.cos(a) * 0.035, POINT - 0.3, Math.sin(a) * 0.035), c, 0.05);
     const mesh = p.mesh(rich(grit(this.bane.scenery.plank, { pale: 0.9, bright: 2.5 }), { relief: 0.015, moss: 0, worn: 0.3 }));
     mesh.visible = false;
     return mesh;
@@ -229,7 +254,8 @@ export class Gathering {
   // Slår på skjermen. Svarer ja når det var noe å slå på.
   click() {
     const { game } = this;
-    if (game.inVR || !this.wanted || this.swing) return this.wanted;
+    const ready = this.wanted || Boolean(this.chapter.wary);
+    if (game.inVR || !ready || this.swing || this.chapter.armedWith?.()) return ready;
     this.swing = STROKE;
     this.struck = false;
     game.sound?.once('kast');
@@ -239,7 +265,7 @@ export class Gathering {
   hit(n, at, force = 0.7) {
     const { game, bane } = this;
     const k = KINDS[n.kind];
-    n.left--;
+    n.left -= this.sharp ? 2 : 1;
     n.shaken = this.time;
     this.rest = REST;
     game.sound?.from(k.sound, at.toArray(), { level: 0.7 + 0.4 * force, rate: k.rate * (0.9 + 0.2 * Math.random()), reach: 4 });
@@ -282,7 +308,7 @@ export class Gathering {
       if (this.wanted && !this.told.chop) { this.told.chop = true; if (this.stuff.kept) game.say(game.inVR ? 'Hit bamboo, vines and rocks.\nThen press A to build!' : 'Click bamboo, vines and rocks.\nThen press F to build!', 5); }
     }
     const busy = game.trip || game.scare || game.slings?.hanging || this.chapter.armedWith?.();
-    const show = (this.wanted || building || this.swing > 0) && !busy && !(game.inVR && (!hands.R || game.arms.hands.R.hung));
+    const show = (this.wanted || this.chapter.wary || building || this.swing > 0) && !busy && !(game.inVR && (!hands.R || game.arms.hands.R.hung));
     this.out += ((show ? 1 : 0) - this.out) * Math.min(1, delta * 12);
     tool.visible = this.out > 0.05 && (!game.inVR || Boolean(hands.R));
     if (!tool.visible) { this.last = null; return; }
@@ -290,7 +316,7 @@ export class Gathering {
     if (game.inVR) this.grip(hands.R); else this.wield(delta, camera);
     if (building || !show) { this.last = null; return; }
     // Farten til hodet måles mot kroppen, så det ikke slår bare fordi du går.
-    const at = new THREE.Vector3(0, HEAD, 0).applyQuaternion(tool.quaternion).add(tool.position);
+    const at = new THREE.Vector3(0, this.long, 0).applyQuaternion(tool.quaternion).add(tool.position);
     const own = at.clone().sub(head);
     if (this.last) this.speed.lerp(own.clone().sub(this.last).divideScalar(Math.max(delta, 0.001)), 0.6);
     this.last = own;
@@ -298,10 +324,13 @@ export class Gathering {
     if (game.inVR) {
       const quick = this.speed.length();
       if (quick < FAST || quick > 30) return;
+      // Hele den ytterste delen av skaftet treffer, ikke bare tuppen.
+      for (const part of [0, 0.3, 0.55]) if (this.chapter.smite?.(at.clone().lerp(tool.position, part), this.speed, 0.22, Math.min(1.4, quick / 5))) { this.rest = REST; return; }
       const n = this.nearest(at, 0.16);
       if (n) this.hit(n, at, Math.min(1, quick / 6)); else this.fix(at.clone().addScaledVector(this.speed, -0.04), this.speed.clone().normalize(), 0.4);
     } else if (this.swing && !this.struck && this.swing < STROKE * 0.55) {
       this.struck = true;
+      if (this.chapter.smite?.(head.clone().addScaledVector(game.forward, 1.1), game.forward, this.sharp ? 1.6 : 1.1, 1)) return;
       const n = this.nearest(head, ARM, game.forward);
       if (n) this.hit(n, new THREE.Vector3(n.x, Math.min(n.y + KINDS[n.kind].tall * 0.7, Math.max(n.y + 0.3, head.y - 0.2)), n.z).lerp(head, 0.12)); else this.fix(head.clone(), game.forward.clone(), ARM);
     }

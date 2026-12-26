@@ -38,6 +38,7 @@ export const LISTS = {
     { id: 'boss1', text: 'Boss rush: beat 1 boss', on: 'boss', goal: 1, points: 30 },
     { id: 'etasje3', text: 'Endless halls: floor 3', on: 'etasje', goal: 3, best: true, points: 30 },
     { id: 'natt2', text: 'Hide and seek: night 2', on: 'natt', goal: 2, best: true, points: 30 },
+    { id: 'overlev2', text: 'Build to survive: 2 nights', on: 'overlevd', goal: 2, best: true, points: 40 },
     { id: 'bolge5', text: 'Gladiator: reach wave 5', on: 'bolge', goal: 5, best: true, points: 50 },
     { id: 'leder', text: 'Take the lead in a game', on: 'leder', goal: 1, points: 40 },
     { id: 'kokos2', text: 'Hit 60 coconut targets', on: 'treff', goal: 60, points: 50, again: true },
@@ -76,6 +77,7 @@ const ROUNDS = {
   monsteret: (r) => ({ counts: { tatt: r.caught }, points: 2 * r.caught }),
   uendelig: (r) => ({ counts: { etasje: r.floor }, points: 4 * (r.floor - 1) }),
   gjemsel: (r) => ({ counts: { natt: r.night }, points: 5 * r.night }),
+  overlev: (r) => ({ counts: { overlevd: r.night }, points: 3 + 6 * r.night }),
   ettliv: (r) => (r.time ? { counts: { levende: 1 }, points: MOST } : { counts: {}, points: 5 * (r.place ?? 0) }),
 };
 

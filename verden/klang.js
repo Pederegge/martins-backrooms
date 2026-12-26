@@ -55,7 +55,7 @@ function impulse(context, name) {
 // Stedene som finnes på et kart. De regnes ut mens kartet lastes, for det ville hakket om det skjedde mens du spiller.
 function placesOn(bane) {
   if (bane.key === 'ruinbyen') return ['by', 'storm'];
-  if (bane.key === 'jungel') return ['dag', 'jungelnatt'];
+  if (['jungel', 'overlev'].includes(bane.key)) return ['dag', 'jungelnatt'];
   if (bane.air) return [bane.air];
   if (bane.sea) return ['hav'];
   const names = new Set({ 'martins-kart': ['skip', 'dag'], romskip: ['dag'] }[bane.key] ?? []); // fra filmene på begynnelsen og slutten
