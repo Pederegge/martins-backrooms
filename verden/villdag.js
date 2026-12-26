@@ -23,7 +23,7 @@ export class Wilderness extends Secret {
 
   update(delta) {
     const { game, bane } = this;
-    bane.gather(game.head.x, game.head.z);
+    bane.gather(game.head.x, game.head.z, game.inVR ? undefined : game.head.y);
     super.update(delta);
     this.bounce(delta);
   }
@@ -38,7 +38,9 @@ export class Wilderness extends Secret {
     const base = bane.groundAt(head.x, head.z);
     if (game.low > game.baseAt(head.x, head.z) + 0.05) return;
     const spring = bane.springAt(head.x, head.z, base);
-    if (!spring || this.sink < 1.5) return;
+    // På skjerm er V et hopp fra soppen, ikke et tak i den.
+    const jump = !game.inVR && game.keys.has('KeyV');
+    if (!spring || (this.sink < 1.5 && !jump)) return;
     const up = THREE.MathUtils.clamp(this.sink * 0.72 + 3.2, 5, 9.6);
     this.sink = 0;
     game.low += 0.07;

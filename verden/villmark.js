@@ -90,7 +90,7 @@ export const GIANTS = [[104, 72, 5, 1.2], [104, 92, 5, 1.1], [120, 72, 8, 1.4], 
 const HALF = 4;
 export const DECKS = GIANTS.flatMap(([x, z, h], n) => {
   // En luke i det ene hjørnet, så man kan klatre rett opp langs stammen.
-  const [sx, sz] = [[1, 1], [1, -1], [-1, -1], [-1, 1], [-1, 1], [-1, -1], [1, 1]][n];
+  const [sx, sz] = [[1, 1], [1, -1], [-1, 1], [1, 1], [-1, -1], [-1, 1], [1, 1]][n];
   const [a, b] = sx > 0 ? [x - HALF, x + 0.3] : [x - 0.3, x + HALF];
   const [c, d] = sx > 0 ? [x + 0.3, x + HALF] : [x - HALF, x - 0.3];
   const [e, f] = sz > 0 ? [z - HALF, z + 0.4] : [z - 0.4, z + HALF];
@@ -130,9 +130,9 @@ export const ROPES = [
   { x: 49, y: 14.8, z: 37, long: 6.2, wide: 2.2, way: [1, 0], phase: 0.8 },      // fra toppen av klippen
   { x: 60, y: 9.6, z: 92, long: 7.2, wide: 2.6, way: [1, 0], phase: 2 },
   // Taubanene: fra toppen til stranden, fra kjempene til soppskogen, og fra klippen til byggeplassen.
-  { x: 115.2, y: 16.4, z: 55, long: 2.5, rail: [101, 4.7, 50.4] },
-  { x: 136, y: 14.4, z: 96.8, long: 2.5, rail: [129.6, 5, 113] },
-  { x: 37.4, y: 14.4, z: 36, long: 2.5, rail: [33.4, 5, 57.4] },
+  { x: 116.3, y: 16.4, z: 55, long: 2.5, rail: [101, 4.7, 50.4] },
+  { x: 136, y: 14.4, z: 95.7, long: 2.5, rail: [129.6, 5, 113] },
+  { x: 37.4, y: 14.4, z: 34.7, long: 2.5, rail: [33.4, 5, 57.4] },
 ];
 
 // De gylne bananene som er gjemt rundt omkring: x, z, hvor høyt over det øverste der, eller en bestemt høyde.
@@ -233,10 +233,11 @@ export class Wild extends Height {
   trunksNear(x, z, far) { return [...this.all].filter((t) => Math.hypot(t.x - x, t.z - z) < far + t.r); }
 
   // Kalles hvert bilde. Resten av spillet ser bare på stammene som er i nærheten.
-  gather(x, z) {
-    if (this.gathered && Math.hypot(this.gathered.x - x, this.gathered.z - z) < 2) return;
-    this.gathered = { x, z };
-    this.trunks = this.trunksNear(x, z, NEAR);
+  // over er høyden på øynene når du spiller på skjerm. Da er ikke soppen du står på, noe å klatre i.
+  gather(x, z, over = -Infinity) {
+    if (!this.gathered || Math.hypot(this.gathered.x - x, this.gathered.z - z) > 2) this.gathered = { x, z, list: this.trunksNear(x, z, NEAR) };
+    const { list } = this.gathered;
+    this.trunks = over > -Infinity ? list.filter((t) => !t.shroom || over < t.shroom + 0.4) : list;
   }
 
   // På brygga og flåten er det ikke vann, så lenge du er oppe på dem.
@@ -347,7 +348,7 @@ export function trunksOf() {
     ...PALMS.map((t) => ({ x: t.x, z: t.z, r: 0.24, top: land(t.x, t.z) + t.tall, stand: true, wide: 0.45 })),
     ...GIANTS.map(([x, z, , r]) => ({ x, z, r, top: 27, tree: true })),
     ...HOMES.map(([i, j, r]) => ({ x: GLADE.x + i * GLADE.tile, z: GLADE.z + j * GLADE.tile, r, top: 20, tree: true })),
-    ...MUSHROOMS.flatMap(([x, z, r, h]) => { const y = land(x, z); return [{ x, z, r: 0.12 + 0.13 * r, top: y + h - 0.35 * r, stem: true }, { x, z, r: r * 0.9, top: y + h, low: y + h - 0.42 * r - 0.1, stand: true, bounce: true, cap: true }]; }),
+    ...MUSHROOMS.flatMap(([x, z, r, h]) => { const y = land(x, z); return [{ x, z, r: 0.12 + 0.13 * r, top: y + h - 0.35 * r, shroom: y + h }, { x, z, r: r * 0.9, top: y + h, low: y + h - 0.42 * r - 0.1, stand: true, bounce: true, shroom: y + h }]; }),
   ];
 }
 
