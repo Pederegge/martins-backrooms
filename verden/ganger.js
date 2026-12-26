@@ -152,7 +152,8 @@ export class Curtains {
     for (const c of this.list) {
       const { x, z } = c.holder.position;
       c.holder.visible = Math.hypot(who[0].x - x, who[0].z - z) < 24;
-      const near = c.torn || who.some((w) => Math.hypot(w.x - x, w.z - z) < 0.75);
+      // Den som er kommet innenfor, trenger ikke gå helt inn til veggen før forhenget faller for.
+      const near = c.torn || who.some((w) => Math.hypot(w.x - x, w.z - z) < (this.at(w.x, w.z) === c ? 0.45 : 0.75));
       const before = c.open;
       c.open += ((near ? 1 : 0) - c.open) * Math.min(1, delta * (near ? 8 : 4));
       if (before < 0.1 && c.open >= 0.1) sound?.from('armslag', [x, 1.2, z], { level: 0.5, reach: 2 });

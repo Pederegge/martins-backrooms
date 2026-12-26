@@ -220,16 +220,21 @@ export class Chimp {
   crawl(delta) {
     const ahead = w.set(Math.sin(this.heading), 0, Math.cos(this.heading)).clone();
     let busy = this.own.filter((a) => a.step < 1).length;
+    // Når det går fort, flyttes hendene fortere og settes lenger fram, så ingen arm blir hengende igjen langt bak.
+    const speed = Math.min(5, Math.hypot(this.x - (this.was?.x ?? this.x), this.z - (this.was?.z ?? this.z)) / Math.max(delta, 0.001));
+    this.was = { x: this.x, z: this.z };
+    this.speed = (this.speed ?? 0) + (speed - (this.speed ?? 0)) * Math.min(1, delta * 8);
+    const lift = Math.min(LIFT, 0.3 / Math.max(this.speed, 0.1));
     this.own.forEach((arm, i) => {
       if (arm.at?.[1] > 0.6) { // armen fra brystet står ikke på gulvet. Den griper etter deg
         const grab = 0.08 * Math.sin(this.time * 5);
         this.hold(arm, this.spot(arm.out * 0.7 + grab, 1.15 + grab, 0.5), ahead);
         return;
       }
-      const goal = this.spot(arm.out * 1.25, 0.03, arm.ahead + STRIDE * 0.45);
+      const goal = this.spot(arm.out * 1.25, 0.03, arm.ahead + STRIDE * 0.45 + 0.06 * this.speed);
       if (!arm.foot) { arm.foot = goal.clone(); arm.step = 1; }
       if (arm.step < 1) {
-        arm.step = Math.min(1, arm.step + delta / LIFT);
+        arm.step = Math.min(1, arm.step + delta / lift);
         arm.foot.lerpVectors(arm.from, goal, smooth(arm.step, 0, 1)).setY(this.ground + 0.03 + 0.2 * Math.sin(Math.PI * arm.step));
       } else if (arm.foot.distanceTo(goal) > STRIDE && busy < Math.ceil(this.own.length / 2) && this.last !== i) {
         arm.from = arm.foot.clone();

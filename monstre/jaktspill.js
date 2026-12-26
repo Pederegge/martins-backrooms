@@ -222,6 +222,7 @@ export class HuntGame extends Game {
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
     this.giants = far ? new Shadows(giant, giantArm, light, bane, this.sound.master, this.context, {
       path: () => this.world?.path ?? [], onHit: (near) => { if (near > 0.05) this.shudder(near, 120 + 250 * near); },
+      onAim: () => { if (!this.advised.has('hånd')) { this.advised.add('hånd'); this.say?.('Watch the shadows!\nKeep moving.', 5); } },
     }) : null;
     if (far) this.scene.add(this.giants.group);
     this.eel = eel ? new Eel(eelFile, eel, light, bane, this.sound.master, this.context) : null;
@@ -1184,13 +1185,14 @@ export class HuntGame extends Game {
   }
 
   // De store romvesenene griper etter deg. Du kan dukke, hoppe, flytte deg eller slå hånden vekk.
+  // Svømmer du, lar de deg være, for i vannet rekker du ikke å flytte deg.
   dodge(delta) {
     const { giants } = this;
     if (!giants || this.scare) return;
     const cell = [Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL)];
     const what = giants.update(delta, {
       head: this.head, look: this.forward, floor: this.low + this.standing - EYES - Math.max(0, this.low - this.baseAt(this.head.x, this.head.z)),
-      danger: this.danger, hidden: this.skills.active('usynlig') || Boolean(this.bane.sheltered?.(...cell)), sword: this.sword.owned ? this.sword : null,
+      danger: this.danger, hidden: this.skills.active('usynlig') || Boolean(this.bane.sheltered?.(...cell)) || this.bane.waterAt(...cell) > 1, sword: this.sword.owned ? this.sword : null,
     });
     giants.light(delta, this.head);
     if (what === 'slått') this.flat('sjokk', 0.8);

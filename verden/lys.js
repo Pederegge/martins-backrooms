@@ -5,6 +5,7 @@ import { CELL, GRASS, HEIGHT, LAMP_COLOURS, SEA } from './bane.js';
 const BOUNCE = [null, [1, 0.8, 0.46], [0.86, 1, 0.98], [1, 0.97, 0.92], [1, 0.84, 0.72], [0.7, 1, 0.86], [0.7, 1, 0.6], [1, 0.8, 0.6], [1, 0.8, 0.55], [0.95, 1, 0.98]];
 const REACH = 11; // så langt når en lampe, i meter
 const CORNERS = [[-0.4, -0.2], [0.4, -0.2], [-0.4, 0.2], [0.4, 0.2]]; // fire punkter på lampen gir myke skygger
+const POOL = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]; // og flekken på gulvet under den er større
 
 const PEARLY = [[0.42, 0.88, 1], [1, 0.62, 0.88], [0.55, 1, 0.75]]; // perlene i havet, i samme rekkefølge som i dypet.js
 
@@ -13,6 +14,9 @@ export const STEADY = 0;
 export const FLICKER_A = 1;
 export const FLICKER_B = 2;
 export const FIRE = 3;
+
+// Fargen på væsken i en tank på romskipet. i er nummeret i bane.things.
+export const tankColour = (i) => (i % 3 ? [0.1, 0.62, 0.5] : [0.4, 0.2, 0.7]);
 
 export function lampGroup(lamp) {
   if (lamp.mode !== 'flimrer') return STEADY;
@@ -48,7 +52,7 @@ export class Light {
         if (sea && !bane.airAt(t.x, t.y)) continue;
         this.sources.push({ x, z: z - 0.25, y: ground + HEIGHT - 0.03, rgb, group, power: 7, down: true, corners: CORNERS });
         // Lyset spretter i gulvet og treffer taket og veggene nedenfra.
-        this.sources.push({ x, z, y: ground + 0.25, rgb: rgb.map((c, i) => c * tint[i]), group, power: 2.4, down: false, corners: [[0, 0]] });
+        this.sources.push({ x, z, y: ground + 0.25, rgb: rgb.map((c, i) => c * tint[i]), group, power: 2.4, down: false, corners: POOL });
       }
       // På havbunnen lyser perlene og boblene opp det som ligger rundt.
       // Fargen er den samme som på søylen over perlen. key og soft er slik at armene dine ikke blir hvite når du strekker dem mot den.
@@ -56,6 +60,7 @@ export class Light {
       if (t.type === 'portal') {
         this.sources.push({ x, z, y: low + 1.3, rgb: LAMP_COLOURS[t.colour].rgb, group: STEADY, power: sea ? 14 : 2.4, down: null, corners: [[0, 0]] });
       }
+      if (t.type === 'tank') this.sources.push({ x, z, y: low + 1, rgb: tankColour(bane.things.indexOf(t)), group: STEADY, power: 1.6, down: null, reach: 5, corners: [[0, 0]] });
       if (t.type === 'ild') {
         this.sources.push({ x, z, y: ground + 1.35, rgb: [1, 1, 1], group: FIRE, power: 4.2, down: null, corners: [[-0.15, 0], [0.15, 0]] });
       }
