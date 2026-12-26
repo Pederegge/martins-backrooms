@@ -1,0 +1,187 @@
+// Strømsverdet. Det står i vannet til du drar det opp, og blir sterkere for hver del du setter på.
+import * as THREE from 'three';
+import { CELL } from '../verden/bane.js';
+import { swordMesh } from './klinge.js';
+import { fistAt } from './kropp.js';
+
+export { swordMesh, swordPartMesh } from './klinge.js';
+
+export const MOST_POWER = 4;
+const REACH = 0.3;        // så nær skaftet må hånden være, i meter
+const PULL = 0.4;         // så langt må det dras opp før det løsner
+const SWING = 3.6;        // så fort må bladet gå for å slå, i meter i sekundet
+const ARM = 1.5;          // og så fort må selve hånden gå. Da holder det ikke å vifte med håndleddet
+const SWEEP = 0.3;        // så langt må hånden ha gått i samme retning, i meter
+const AGAIN = 0.4;        // sekunder før den samme fienden kan treffes på nytt
+const TILT = 0.95;        // bladet peker opp fra hånden, så du kan gå med det
+const GRIP = 0.055;      // så langt under hjaltet er midten av grepet
+const STROKE = 0.42;      // sekunder et slag varer på skjermen
+
+const up = new THREE.Vector3(0, 1, 0);
+const turned = new THREE.Matrix4();
+const [a, b, c] = Array.from({ length: 3 }, () => new THREE.Vector3());
+
+// Hvor nær et linjestykke er en loddrett strek. Begge ender er med.
+function gap(from, to, x, z, low, high) {
+  let best = Infinity;
+  for (let i = 0; i <= 6; i++) {
+    c.lerpVectors(from, to, i / 6);
+    const y = THREE.MathUtils.clamp(c.y, low, high);
+    best = Math.min(best, Math.hypot(c.x - x, c.y - y, c.z - z));
+  }
+  return best;
+}
+
+export class Sword {
+  constructor() {
+    this.model = swordMesh();
+    this.root = this.model.root;
+    this.root.visible = false;
+    this.owned = false;
+    this.power = 0;
+    this.stone = null;   // stedet det står i vannet, i meter
+    this.dead = false;   // du har fått støt, og bladet er slukket et øyeblikk
+    this.reset();
+  }
+
+  reset() {
+    this.held = null;    // hvor høyt hånden var da den tok tak
+    this.raised = 0;
+    this.tip = null;
+    this.flash = 0;
+    this.swing = 0;
+    this.speed = 0;
+    this.sweep = 0;      // hvor langt hånden har gått i dette slaget
+    this.palm = null;
+    this.pace = 0;
+    this.way = new THREE.Vector3();
+    this.hits = new Map();
+  }
+
+  // Finner sverdet på et nytt kart.
+  open(bane) {
+    this.reset();
+    const t = bane.things.find((o) => o.type === 'sverd');
+    this.stone = t && !this.owned ? new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL), (t.y + 0.5) * CELL) : null;
+  }
+
+  lose() {
+    this.owned = false;
+    this.power = 0;
+    this.reset();
+  }
+
+  // Svarer med «opp» i det øyeblikket sverdet løsner fra vannet.
+  pull(delta, hands, head) {
+    const { stone, root } = this;
+    root.visible = Boolean(stone);
+    if (!stone) return null;
+    root.quaternion.setFromAxisAngle(a.set(1, 0, 0), Math.PI); // bladet peker ned i vannet
+    const grip = Object.values(hands ?? {}).find((h) => h.position.distanceTo(b.copy(stone).setY(stone.y + 0.55 + this.raised)) < REACH * (this.held === null ? 1 : 2));
+    if (hands) {
+      if (!grip) this.held = null;
+      else {
+        this.held ??= grip.position.y - this.raised;
+        this.raised = Math.max(this.raised, Math.min(PULL, grip.position.y - this.held));
+      }
+      if (this.held === null) this.raised = Math.max(0, this.raised - delta * 0.5);
+    } else if (Math.hypot(head.x - stone.x, head.z - stone.z) < 1.7) this.raised += delta * 0.25; // på skjermen holder det å stå inntil
+    root.position.copy(stone);
+    root.position.y += 0.55 + this.raised + 0.01 * Math.sin(this.raised * 60);
+    this.model.update(delta, this.raised * 4, this.raised);
+    if (this.raised < PULL) return null;
+    this.stone = null;
+    this.owned = true;
+    this.flash = 1;
+    return 'opp';
+  }
+
+  slash() { if (this.owned && this.swing <= 0) this.swing = STROKE; }
+
+  // Holder sverdet i høyre hånd. camera brukes på skjermen, der sverdet svinges med museknappen.
+  carry(delta, hand, camera, big = 1) {
+    const { root } = this;
+    root.visible = this.owned && (Boolean(hand) || Boolean(camera));
+    if (!root.visible) { this.tip = null; return; }
+    if (hand) {
+      // Skaftet ligger i neven langs tommelen, og eggen peker dit knokene peker. Da følger bladet håndleddet hele veien rundt.
+      const lift = hand.up ?? up;
+      hand.thumb = a.copy(hand.direction).multiplyScalar(Math.cos(TILT)).addScaledVector(lift, Math.sin(TILT)).normalize().clone();
+      hand.fingers = b.copy(hand.direction).addScaledVector(hand.thumb, -b.dot(hand.thumb)).normalize().clone();
+      hand.hold = 1;
+      root.quaternion.setFromRotationMatrix(turned.makeBasis(hand.fingers, hand.thumb, c.crossVectors(hand.fingers, hand.thumb)));
+      fistAt('R', hand, hand.fingers, hand.thumb, big, root.position).addScaledVector(hand.thumb, GRIP * big);
+    } else {
+      this.swing = Math.max(0, this.swing - delta);
+      const t = this.swing > 0 ? 1 - this.swing / STROKE : 0;
+      const arc = Math.sin(Math.PI * t);
+      root.position.set(0.27 - 0.42 * arc, -0.26 + 0.10 * arc, -0.52 - 0.12 * arc).applyMatrix4(camera.matrixWorld);
+      root.quaternion.setFromEuler(new THREE.Euler(-0.35 - 1.0 * arc, 0, -0.25 + 1.9 * Math.sin(Math.PI * 2 * Math.min(0.75, t)), 'YXZ')).premultiply(camera.getWorldQuaternion(new THREE.Quaternion()));
+    }
+    root.scale.setScalar(big);
+    this.flash = Math.max(0, this.flash - delta * 2.2);
+    // Er det slukket, blafrer det bare så vidt.
+    this.model.update(delta, this.dead ? 0 : this.power, this.dead ? 0 : this.flash);
+    root.updateMatrixWorld(true);
+    this.from = root.position.clone();
+    const tip = new THREE.Vector3(0, 0.05 + this.model.length, 0).applyMatrix4(root.matrixWorld);
+    // Farten måles i forhold til kroppen, så det ikke slår bare fordi du går.
+    const own = tip.clone().sub(camera.getWorldPosition(b));
+    const now = this.tip ? own.distanceTo(this.tip) / delta : 0;
+    this.speed = now > 40 ? 0 : THREE.MathUtils.lerp(this.speed, now, 0.6);
+    this.tip = own;
+    if (hand) this.follow(delta, a.copy(hand.position).sub(b));
+    this.end = tip;
+    for (const [k, left] of this.hits) if (left <= delta) this.hits.delete(k); else this.hits.set(k, left - delta);
+  }
+
+  // Måler hvor langt og fort hånden går uten å snu. Snur den, begynner et nytt slag.
+  follow(delta, at) {
+    const last = this.palm ?? at.clone();
+    const move = at.clone().sub(last).divideScalar(delta);
+    this.palm = at.clone();
+    if (move.length() > 25) return; // brillene mistet kontrolleren et øyeblikk
+    this.pace = THREE.MathUtils.lerp(this.pace, move.length(), 0.6);
+    this.way.lerp(move, 0.35);
+    if (this.pace < 0.7 || move.dot(this.way) < 0) {
+      this.sweep = 0;
+      this.way.copy(move);
+    } else this.sweep += move.length() * delta;
+  }
+
+  get swinging() { return this.root.visible && this.tip !== null && (this.swing > 0 || (this.speed > SWING && this.pace > ARM && this.sweep > SWEEP)); }
+
+  // Hvor hardt slaget er. Et stort og fort slag gjør nesten dobbelt så mye.
+  get force() { return this.swing > 0 ? 1 : THREE.MathUtils.clamp(0.6 + this.sweep * 0.5 + this.speed * 0.05, 1, 1.9); }
+
+  // Treffer bladet noe loddrett, som et monster? radius er hvor tykt det er. Hver fiende treffes én gang per slag.
+  strikes(who, x, z, low, high, radius) {
+    if (!this.swinging || this.hits.has(who)) return false;
+    const reach = this.swing > 0 ? 0.5 : 0; // litt snillere på skjermen
+    if (gap(this.from, this.end, x, z, low, high) > radius + reach) return false;
+    this.hit(who);
+    return true;
+  }
+
+  // Hvor langt unna bladet et punkt er.
+  distance(p) { return gap(this.from, this.end, p.x, p.z, p.y, p.y); }
+
+  // Stedet på bladet som er nærmest noe loddrett.
+  contact(x, z, low, high, out = new THREE.Vector3()) {
+    let best = Infinity;
+    for (let i = 0; i <= 8; i++) {
+      c.lerpVectors(this.from, this.end, i / 8);
+      const d = Math.hypot(c.x - x, c.y - THREE.MathUtils.clamp(c.y, low, high), c.z - z);
+      if (d < best) { best = d; out.copy(c); }
+    }
+    return out;
+  }
+
+  // Treffer det et punkt, som en hånd eller en tentakel?
+  touches(who, point, radius) { return this.strikes(who, point.x, point.z, point.y, point.y, radius); }
+
+  hit(who) {
+    this.hits.set(who, AGAIN);
+    this.flash = 0.8;
+  }
+}
