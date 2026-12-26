@@ -31,10 +31,10 @@ import { Kite } from './ridderskjold.js';
 import { Effects } from './virkning.js';
 import { Lurkers } from './husgjest.js';
 import { Bears } from './bamser.js';
-import { Core, Guard, Lesson, Loose, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
+import { Core, Guard, LATE, Lesson, Loose, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
 import { Marks, wayOf } from './treff.js';
 
-const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', ...BOSS_FIGURES };
+const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
 const GIANT = './figurer/romvesen.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
@@ -1100,6 +1100,7 @@ export class HuntGame extends Game {
     if (how !== 'parert' && this.kite.meets(m.root.position, this.head)) {
       // Skjoldet tar det. Den som slo, spretter litt tilbake.
       this.shielded(this.kite.middle.clone());
+      if (m.attack?.goes) return true; // det hogger videre
       m.shove(this.head.x, this.head.z, 0.7);
       m.hunter.stun = Math.max(m.hunter.stun, 0.6);
       m.shaking = true;
@@ -1116,8 +1117,10 @@ export class HuntGame extends Game {
     else this.shudder(1, 110, 'R');
     if (this.guard.across && this.lesson.learn()) this.say?.('Great block!', 2);
     sword.flash = 1;
+    if (!clean && m.attack?.goes) return true; // det hogger videre, og sverdet slukner ikke av det
     m.shove(this.head.x, this.head.z, clean ? 0.5 : 0.8);
-    if (clean) {
+    if (!clean && m.attack?.how.flurry) this.throwOff(m, LATE); // du tok imot alle hoggene, og nå er det din tur
+    else if (clean) {
       this.world?.arena?.react('stor');
       this.throwOff(m);
       this.disarm(m);
@@ -1767,7 +1770,7 @@ export class HuntGame extends Game {
         this.say?.('Shock! Get away!', 2.5);
         continue;
       }
-      this.startScare(m, grabs ? 'spist' : undefined);
+      this.startScare(m, grabs ? 'spist' : m.kind.chains ? 'sagene' : undefined);
       return;
     }
     if (this.eel && !this.eel.big && ['lurer', 'sikter', 'stuper'].includes(this.eel.state)) near = Math.min(near, this.eel.near);

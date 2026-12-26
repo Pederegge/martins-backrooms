@@ -60,7 +60,7 @@ export function clutch(monster, eye, dir, u) {
 
 export function seize(monster, eye, dir, u) {
   const { bones } = monster.figure;
-  if (!bones.OverarmL || !bones.HåndL || u < 0) return;
+  if (!bones.OverarmL || !bones.HåndL || u < 0 || monster.kind?.chains) return; // med motorsager griper man ikke
   monster.root.updateWorldMatrix(true, true);
   out.crossVectors(dir, UP); // til høyre for deg
   const pull = BITES.reduce((sum, t) => sum + smooth(u, t - 0.05, t) * (1 - smooth(u, t + 0.05, t + 0.3)), 0);

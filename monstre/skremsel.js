@@ -77,6 +77,12 @@ export const SCARES = {
     path: (t, u) => ({ gap: maul(u, 0.6), up: 0.9 * (1 - smooth(u, 0, 0.08)), roll: 0.3 * (1 - smooth(u, 0.34, 0.5)) + 0.05 * Math.sin(t * 5) }),
   },
 
+  // Bare Saw monster: ansiktet er rett foran deg, og de to sagene kommer opp på hver sin side av det og lukker seg. Så blir det svart før noe treffer.
+  sagene: {
+    strike: NOW, scream: 'skrik3', before: [[0, 'motorsag', 1, -0.7, 1.12], [0, 'motorsag', 0.9, 0.7, 1.2]], only: 'sagmann', calm: true,
+    path: (t, u) => ({ gap: mix(mix(0.9, 0.34, smooth(u, 0, 0.07)), 0.16, smooth(u, 0.7, 1.3)), black: true, hidden: u > 1.38, roll: 0.05 * Math.sin(t * 7) }),
+  },
+
   // Bare et glimt. Ansiktet er der og borte igjen, og du mister ikke noe liv.
   glimt: { strike: NOW, scream: 'skrik3', harmless: 0.42, path: (t, u) => ({ gap: mix(0.8, 0.3, smooth(u, 0, 0.05)), roll: 0.2 * Math.sin(t * 40) * 0.2 }) },
 };
