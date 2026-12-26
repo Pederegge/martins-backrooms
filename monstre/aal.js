@@ -6,6 +6,7 @@
 // Når de andre perlene er funnet, glir den rolig rundt samme sted. Den ser bare det som er rett foran den, så kom ovenfra eller bakfra.
 // To til ligger i ring rundt hver sin perle og sover (guard). Tar du perlen, våkner den, og da er den sint (rage): fortere, tettere på og med flere stup.
 // Det samme gjelder den med agnet når du har tatt det. Bare én stuper om gangen, og mister de deg av syne, leter de en stund (LOST).
+// Den sinte er mørk, med røde øyne (mad). Den som sist ble vekket, jager deg: den ligger rett bak deg og stuper når den har siktet (CHASE).
 // En dyp puls går fortere jo nærmere den er. I de dype bassengene bor det en liten slektning, som bare biter om du blir for lenge.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
@@ -27,6 +28,7 @@ const RAGE = { swim: 3.5, dive: 8, turn: 1.15, aim: 1.7, again: 1.3, chosen: 0.7
 const GUARD = { size: 1.65, ring: 2.0, near: 9 };   // størrelsen på dem som sover, hvor stor ringen er i forhold til den, og når den ene merker deg
 const RISE = 2.6;      // sekunder fra du tar perlen til den er på vei
 const LOST = [4, 11];  // så lenge må du være ute av syne før den mister deg, og så lenge leter den
+const CHASE = { room: 3.6, gain: 0.6, most: 5, first: 5.5, far: [15, 24] }; // avstanden bak deg i forhold til størrelsen, hvor fort den tar igjen forspranget, toppfart, ro før første stup, og hvor langt unna den er når jakten begynner
 const PACK = 3.5;      // sekunder mellom stup fra to forskjellige
 const VIEW = Math.cos(1.2); // utenfor dette synes den ikke, og tegnes ikke
 const LURE = { slow: 0.75, ring: 5.5, high: -4.6, cone: 0.75, sees: 9, patience: 2.6, grab: 1.15 }; // høyt oppe, sakte og tålmodig, så agnet er mulig å ta
@@ -86,17 +88,26 @@ const DOTS = 30;
 function lanterns() {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((DOTS + 1) * 2 * 3), 3));
-  g.setAttribute('seed', new THREE.BufferAttribute(Float32Array.from({ length: (DOTS + 1) * 2 }, (_, i) => (i < DOTS * 2 ? Math.floor(i / 2) : -1)), 1));
+  g.setAttribute('seed', new THREE.BufferAttribute(Float32Array.from({ length: (DOTS + 1) * 2 }, (_, i) => (i < DOTS * 2 ? Math.floor(i / 2) : DOTS * 2 - 1 - i)), 1));
   const points = new THREE.Points(g, new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uOn: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute float seed; uniform float uTime, uOn; varying float vA; void main() {
+    uniforms: { uTime: { value: 0 }, uOn: { value: 1 }, uMad: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float seed; uniform float uTime, uOn, uMad; varying float vA, vEye; void main() {
+      vEye = seed < 0.0 ? seed + 1.5 : 0.0; // 0,5 er det ene øyet og -0,5 det andre
       vec4 w = modelViewMatrix * vec4(position, 1.0); float far = length(w.xyz);
       vA = (0.45 + 0.55 * smoothstep(-0.2, 1.0, sin(uTime * 0.6 - seed * 0.42))) * exp(-far * 0.055) * smoothstep(0.5, 2.0, far);
+      vA *= 1.0 - 0.8 * smoothstep(0.0, 0.25, uMad * 1.25 - 1.0 + seed / 30.0); // slukner fra halen og framover
       if (seed < 0.0) vA = (2.2 + 2.0 * uOn) * exp(-far * 0.045) * smoothstep(1.0, 3.0, far); // øynene synes lengst
-      gl_Position = projectionMatrix * w; gl_PointSize = clamp((150.0 + 70.0 * fract(seed * 0.618)) / max(far, 1.0), 2.0, 40.0); if (seed < 0.0) gl_PointSize = clamp(330.0 / max(far, 1.0), 6.0, 70.0); }`,
-    fragmentShader: `uniform float uOn; varying float vA; void main() {
-      float r = distance(gl_PointCoord, vec2(0.5)) * 2.0; float core = smoothstep(0.35, 0.0, r) + 0.35 * exp(-r * r * 5.0) * smoothstep(1.0, 0.7, r);
-      gl_FragColor = vec4(vec3(0.42, 0.72, 0.82) * core * vA * uOn, 1.0); }`,
+      gl_Position = projectionMatrix * w; gl_PointSize = clamp((150.0 + 70.0 * fract(seed * 0.618)) / max(far, 1.0), 2.0, 40.0); if (seed < 0.0) gl_PointSize = clamp(mix(330.0, 460.0, uMad) / max(far, 1.0), 6.0, mix(70.0, 200.0, uMad)); }`,
+    fragmentShader: `uniform float uOn, uMad; varying float vA, vEye; void main() {
+      vec2 at = gl_PointCoord * 2.0 - 1.0; float r = length(at); float core = smoothstep(0.35, 0.0, r) + 0.35 * exp(-r * r * 5.0) * smoothstep(1.0, 0.7, r);
+      vec3 c = vec3(0.42, 0.72, 0.82) * core;
+      if (abs(vEye) > 0.1) {
+        // Sint: et smalt, rødt øye med en loddrett spalte.
+        float lid = smoothstep(0.42, 0.28, length(at * vec2(0.8, 1.7))), slit = smoothstep(0.03, 0.10, abs(at.x) + 0.10 * abs(at.y));
+        vec3 red = (vec3(1.0, 0.16, 0.03) * lid * slit * 1.5 + vec3(0.5, 0.02, 0.0) * exp(-r * r * 5.0) * smoothstep(1.0, 0.7, r));
+        c = mix(c, red, uMad);
+      }
+      gl_FragColor = vec4(c * vA * uOn, 1.0); }`,
   }));
   points.frustumCulled = false;
   return points;
@@ -203,6 +214,10 @@ export class Eel {
       this.halo = halo();
       this.root.add(this.halo);
     }
+    // Huden blir mørk når den er sint. Øynene og tennene er som før.
+    this.skin = this.big ? this.figure.meshes.filter((o) => !/Øyne|Tenner|Perle|Tråder/.test(o.name.normalize('NFC'))).map(({ material }) => ({ material, colour: material.color.clone() })) : [];
+    this.mad = 0;
+    this.pace = 0;
     this.middle = new THREE.Vector3(); // der blasteren og sverdet kan treffe den
     this.track = [];
     this.at = new THREE.Vector3();     // halsen
@@ -238,12 +253,62 @@ export class Eel {
     this.goal = null;
     this.go('våkner');
     this.wait = 1.5;
+    this.pack.lead = this;
     this.voice.once('dyp', 1.3, undefined, 0.5);
     this.voice.once('brus', 1, undefined, 0.6);
   }
 
+  // Den spiller i filmen. to er det den ser på og svømmer mot.
+  perform(delta, { to, fast, bend, gape, mad, woken, head }) {
+    this.time += delta;
+    this.wave += delta * (0.8 + 0.4 * this.speed);
+    this.sway += ((fast > 2 ? 0 : 1) - this.sway) * Math.min(1, delta * 5);
+    this.top = Math.min(this.top, this.choices.top);
+    this.speed = fast;
+    this.swim(delta, to.x, to.y, to.z, fast, bend);
+    this.gape += (gape - this.gape) * Math.min(1, delta * 6);
+    [this.mad, this.woken] = [Math.max(this.mad, mad), woken];
+    this.gap = this.snout.distanceTo(head);
+    this.lay();
+    this.root.visible = true;
+    for (const { mesh } of this.fine) if (!mesh.userData.gone) mesh.visible = true;
+    this.paint(delta);
+    this.figure.update(0, head);
+    this.voice.update(this.at, head, { present: false, chasing: false });
+  }
+
+  // Etter filmen: den er et stykke unna, helst der du ser den, og på vei rett mot deg.
+  loose(head, look) {
+    this.wake();
+    let [best, most] = [null, -Infinity];
+    for (const i of this.cells) {
+      const [x, z] = [((i % SIZE) + 0.5) * CELL, (Math.floor(i / SIZE) + 0.5) * CELL];
+      const [dx, dz] = [x - head.x, z - head.z];
+      const far = Math.hypot(dx, dz);
+      if (far < CHASE.far[0] || far > CHASE.far[1]) continue;
+      b.set(x, 0, z);
+      if (!this.clear(b, head.x, head.z)) continue;
+      b.y = this.level(b, head.y + 2);
+      const back = this.inWater(x + dx * 0.4, z + dz * 0.4) ? 1 : 0;
+      const good = (dx * look.x + dz * look.z) / far + back + (!this.bane.massive || this.bane.massive.sees(b, head) ? 2 : 0);
+      if (good > most) { most = good; best = b.clone(); }
+    }
+    if (best) {
+      this.at.copy(best);
+      this.turn = Math.atan2(head.x - best.x, head.z - best.z);
+      [this.tilt, this.veer] = [0, 0];
+      this.straight();
+    }
+    this.mad = 1;
+    this.speed = CHASE.most;
+    this.go('jager');
+    this.wait = CHASE.first;
+    for (const o of this.pack) if (o !== this) o.held = CHASE.first + PACK;
+    this.lay();
+  }
+
   // Er den ute etter deg akkurat nå?
-  get hunting() { return this.angry && ['våkner', 'lurer', 'sikter', 'stuper', 'snur'].includes(this.state); }
+  get hunting() { return this.angry && ['våkner', 'jager', 'lurer', 'sikter', 'stuper', 'snur'].includes(this.state); }
 
   shape() { this.root.scale.setScalar(1); }
 
@@ -436,7 +501,7 @@ export class Eel {
       this.clock += delta;
       this.fear = Math.max(0, this.fear - delta);
       const prey = wet && !hidden && this.fear <= 0;
-      if (!prey && ['lurer', 'sikter', 'stuper', 'snur'].includes(this.state)) { this.go('sover'); this.goal = null; }
+      if (!prey && ['jager', 'lurer', 'sikter', 'stuper', 'snur'].includes(this.state)) { this.go('sover'); this.goal = null; }
       if (this.state === 'flykter' && this.fear <= 0) this.go('sover');
       if (this.tempt && this.lit && ['sover', 'lurer'].includes(this.state)) this.go('lokker');
       if (this.state === 'lokker' && !(this.tempt && this.lit)) this.go('sover');
@@ -455,24 +520,32 @@ export class Eel {
     for (const { mesh, far } of this.fine) if (!mesh.userData.gone) mesh.visible = this.gap < far;
     this.figure.spot = this.middle;
     this.middle.copy(this.snout).lerp(at, 0.5);
-    const { uTorch, uAura } = this.figure.uniforms;
     // Øynene og lysene våkner mens den sikter. Det er varselet.
     const lit = ['sikter', 'stuper', 'våkner'].includes(this.state) ? 1 : this.hunting ? 0.45 : this.stirred && this.state === 'vokter' ? 0.25 : 0;
     this.woken += (lit - this.woken) * Math.min(1, delta * (this.state === 'våkner' ? 4 : 1.5));
+    this.mad += clamp((this.big && this.angry ? 1 : 0) - this.mad, -delta, delta * 0.8);
+    this.paint(delta);
+    if (this.root.visible) this.figure.update(0, head);
+    this.voice.update(at, head, { present: false, chasing: false });
+    return caught;
+  }
+
+  // Fargen og lysene, etter hvor våken og hvor sint den er.
+  paint(delta) {
+    const { uTorch, uAura, uPale, uSpots } = this.figure.uniforms;
+    const { mad } = this;
     uTorch.value = this.big ? 0.3 : 1.1;
-    // Flekkene langs siden lyser svakt, i bølger.
-    this.figure.uniforms.uPale.value = this.big ? 0.92 : 0;
-    if (this.big) this.figure.uniforms.uSpots.value = 0.10 + 0.05 * Math.sin(this.time * 0.7) + 0.35 * this.woken;
+    // Flekkene langs siden lyser svakt, i bølger. De slukner når den blir sint.
+    uPale.value = this.big ? 0.92 - 0.25 * mad : 0;
+    if (this.big) uSpots.value = (0.10 + 0.05 * Math.sin(this.time * 0.7) + 0.35 * this.woken) * (1 - 0.9 * mad);
+    for (const { material, colour } of this.skin) material.color.copy(colour).multiplyScalar(1 - 0.72 * mad);
     if (this.stun > 0) uAura.value.set(0.02, 0.1, 0.22);
-    else if (this.big) uAura.value.set(0.004, 0.010, 0.014).multiplyScalar(0.35 + 0.8 * this.woken);
+    else if (this.big) uAura.value.set(mix(0.004, 0.016, mad), mix(0.010, 0.003, mad), mix(0.014, 0.003, mad)).multiplyScalar(0.35 + 0.8 * this.woken);
     else uAura.value.set(0, 0, 0);
     if (this.lure) {
       if (this.lit < 1) this.lit = Math.max(0, this.lit - delta * 1.2);
       this.gleam();
     }
-    if (this.root.visible) this.figure.update(0, head);
-    this.voice.update(at, head, { present: false, chasing: false });
-    return caught;
   }
 
   act(delta, head, surface) {
@@ -493,6 +566,25 @@ export class Eel {
       [x, y, z] = [head.x, head.y - surface + 2, head.z];
       [fast, bend, gape] = [1.3 + 1.4 * this.clock / RISE, choices.turn * 1.5, smooth(this.clock, 0.2, 1.1)];
       if (this.clock > RISE) this.go('lurer');
+    } else if (this.state === 'jager') {
+      // Rett etter deg, like fort som du svømmer og litt til. Har du et forsprang, tar den det igjen. Så sikter den.
+      this.wait -= delta;
+      const away = Math.hypot(head.x - at.x, head.z - at.z);
+      const room = CHASE.room * size + 1 + (this.held > 0 ? 7 : 0); // må du ha ro, blir den litt lenger bak
+      [x, y, z] = [head.x, head.y - surface - 0.3 * size, head.z];
+      fast = clamp(this.pace + (away - room) * CHASE.gain, 0.7, CHASE.most * this.fierce);
+      bend *= 1.3;
+      gape = 0.3 + 0.25 * Math.sin(this.time * 2.2);
+      const off = Math.abs(wrap(Math.atan2(head.x - at.x, head.z - at.z) - this.turn));
+      if (this.wait <= 0 && this.turnToDive() && off < 0.5 && away > 3.4 * size + 0.8 && away < room + 6 && this.clear(at, head.x, head.z) && this.sees(head)) {
+        this.go('sikter');
+        this.tries = 0;
+        this.voice.once('dyp', 1);
+      }
+      // Svømmer du rett mot den, glir den forbi og snur, i stedet for å bli liggende oppå deg.
+      if (away < 2.4 * size) { this.tries = 0; this.go('snur'); }
+      this.chew = (this.chew ?? 2) - delta;
+      if (this.chew <= 0) { this.chew = 1.8 + 1.5 * Math.random(); this.shut = 0.25; this.voice.once('glefs', 0.8, undefined, 0.8); }
     } else if (this.state === 'lokker') {
       // Glir rundt og rundt med lyset foran seg, høyt nok til at du når det ovenfra.
       const { tempt } = this;
@@ -558,7 +650,7 @@ export class Eel {
       const off = Math.abs(wrap(Math.atan2(head.x - at.x, head.z - at.z) - this.turn));
       const away = Math.hypot(head.x - at.x, head.z - at.z);
       if (away < 4.2 * size) { x = at.x + Math.sin(this.turn) * 5; z = at.z + Math.cos(this.turn) * 5; }
-      else if (off < 0.35 && this.clear(at, head.x, head.z) && this.sees(head)) this.go('sikter');
+      else if (off < 0.35 && this.clear(at, head.x, head.z) && this.sees(head)) this.go(this.tries ? 'sikter' : 'jager');
       if (this.clock > 6) { this.go('lurer'); this.tries = 0; }
     } else if (this.state === 'lurer') {
       // Rundt og rundt deg, litt nærmere etter hvert.
@@ -611,7 +703,16 @@ export class Eel {
     this.held = Math.max(0, (this.held ?? 0) - delta);
     if (!this.angry) return;
     this.lost = Math.max(0, this.lost - delta);
-    if (this.state !== 'lurer') return;
+    // Hvor fort du svømmer.
+    this.trail ??= head.clone();
+    this.pace += (Math.min(3.5, this.trail.distanceTo(head) / Math.max(delta, 1e-3)) - this.pace) * Math.min(1, delta * 2);
+    this.trail.copy(head);
+    // Én jager deg, og de andre kretser. Mister den deg, tar en annen over.
+    const { pack } = this;
+    if (!pack.lead || pack.lead.lost || !pack.lead.angry) pack.lead = this.lost ? null : this;
+    if (this.state === 'lurer' && pack.lead === this) this.go('jager');
+    if (this.state === 'jager' && pack.lead !== this) this.go('lurer');
+    if (!['lurer', 'jager'].includes(this.state)) return;
     this.peek = (this.peek ?? 0) - delta;
     if (this.peek <= 0) { this.peek = 0.5; this.seeing = this.gap < 60 && this.sees(head); } // synet er dyrt å regne ut
     this.unseen = this.seeing ? 0 : this.unseen + delta;
@@ -634,7 +735,7 @@ export class Eel {
     this.tries = 0;
     this.goal = null;
     this.calm = this.angry ? 4 : 7;
-    this.wait = mix(...this.choices.wait, 1) + (this.angry ? 1.5 : 3);
+    this.wait = mix(...this.choices.wait, 1) + 3;
     for (const o of this.pack) o.held = 5; // du får igjen pusten
     this.irked = 0;
     if (['sikter', 'stuper', 'snur'].includes(this.state)) this.go('lurer');
@@ -686,7 +787,7 @@ export class Eel {
     }
     const tilt = clamp(Math.atan2(y - at.y, Math.max(flat, 1)), -0.6, 0.6);
     this.tilt += clamp(tilt - this.tilt, -bend * 0.8 * delta, bend * 0.8 * delta);
-    this.speed += (fast - this.speed) * Math.min(1, delta * (this.state === 'stuper' ? (this.big ? 2.2 : 7) : this.big ? 0.9 : 2.5));
+    this.speed += (fast - this.speed) * Math.min(1, delta * (this.state === 'stuper' ? (this.big ? 2.2 : 7) : this.big ? (this.state === 'jager' ? 2 : 0.9) : 2.5));
     this.way(a);
     const go = this.speed * delta;
     const nx = at.x + a.x * go;
@@ -845,6 +946,7 @@ export class Eel {
     }
     position.needsUpdate = true;
     this.glow.material.uniforms.uTime.value = this.time;
+    this.glow.material.uniforms.uMad.value = this.mad;
     this.glow.material.uniforms.uOn.value = this.glow.visible ? 0.30 + 0.5 * this.woken : 0;
   }
 
