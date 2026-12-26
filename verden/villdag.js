@@ -44,6 +44,7 @@ export class Wilderness extends Secret {
     const part = PARTS.find((p) => p.need === many);
     this.game.say(many === BANANAS.length ? 'Every golden banana!' : part ? `Banana ${many} of ${BANANAS.length}\nYou can build: ${part.name}!` : `Banana ${many} of ${BANANAS.length}`, 3.5);
     if (part && this.hut.on) this.hut.drawBoard();
+    this.tag.life.cheer(this.game.head, 14);
     this.quest.refresh();
   }
 
