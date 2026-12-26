@@ -162,7 +162,7 @@ export class Warship {
     for (const r of this.shots ?? []) r.mesh.removeFromParent();
     this.shots = [];
     this.fired = 0;
-    this.broke = this.freed = false;
+    this.broke = this.freed = this.gripped = this.groaned = false;
     this.lights(false);
   }
 
@@ -234,7 +234,8 @@ export class Warship {
       if (this.fired < SHOTS.length && t > SHOTS[this.fired]) this.shoot();
     }
     this.fly(delta);
-    if (!this.grabs.length && t > LIFT) {
+    if (!this.gripped && t > LIFT) {
+      this.gripped = true;
       this.grabs = ride.arms.map((arm, i) => i).filter((i) => ride.limbs[i]).sort((i, j) => Math.abs(ride.arms[i].tip.x - x) - Math.abs(ride.arms[j].tip.x - x)).slice(0, 3).sort((i, j) => ride.arms[i].tip.x - ride.arms[j].tip.x);
       ride.hurt = 0;
       sound.from('titanloft', [x, 10, z], { level: 2.4, reach: 40 });
