@@ -13,8 +13,9 @@ const [STROLL, RUN, CATCH] = [1.5, 2.7, 4]; // meter i sekundet: når de rusler,
 const CLEAR = 4;       // mens du slåss, holder de seg ute av synet ditt så langt fra deg
 const ASIDE = 0.6;     // og så langt til siden, i radianer
 const BACK = 0.8;      // like langt ut fra ryggen din holder de seg også, så du kan rygge
+const ARMS = 1.12;       // men så nær går de når de rekker deg noe
 const FACE = 1.35;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem. place.room kan gi deg mer plass
-const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch', 'clap', 'grope', 'unpick', 'warn', 'peek', 'hold', 'shield']; // mens de gjør dette, blir de stående selv om du kommer
+const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch', 'clap', 'grope', 'unpick', 'warn', 'peek', 'hold', 'shield', 'offer']; // mens de gjør dette, blir de stående selv om du kommer
 const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så lenge klemmen varer
 const AWAY = 2.3;        // og de slår seg ikke ned nærmere enn dette
 const LEANS = 0.22;      // så mye kan du flytte hodet i en klem før den slipper og går unna
@@ -342,7 +343,19 @@ export class Mate {
     const palm = act.hand();
     const from = this.at(0, 0.5, 0);
     const near = from.clone().lerp(palm, Math.min(1, (0.72 * this.size) / Math.max(0.2, palm.distanceTo(from))));
-    return { look: eye, hands: { R: this.at(-0.16, 0.35, 0.2).lerp(near, smooth(act.time, 0, 0.35)) } };
+    return { look: eye, ...(act.mood && { mood: act.mood }), hands: { R: this.at(-0.16, 0.35, 0.2).lerp(near, smooth(act.time, 0, 0.35)) } };
+  }
+
+  // Rekker deg noe. act.palm er der hånda er. Er act.given sant, har du fått det, og den legger hodet på skakke og venter.
+  offer(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 6);
+    const { chimp } = this;
+    const far = gap(eye, chimp);
+    if (far > ARMS && far < 2) { const go = Math.min(far - ARMS, 0.6 * delta) / far; chimp.x += (eye.x - chimp.x) * go; chimp.z += (eye.z - chimp.z) * go; } // det siste skrittet
+    act.gave = Math.min(1, Math.max(0, (act.gave ?? 0) + (act.given ? 2 : -2) * delta));
+    const rest = this.at(-0.12, 0.42, 0.2);
+    act.palm = rest.clone().lerp(this.at(-0.17, 0.5, 0.44), smooth(act.time, 0, 0.6)).lerp(rest, act.gave);
+    return { look: eye, mood: act.gave > 0.5 ? 'cosy' : 'happy', roll: -0.2 * act.gave, hands: { R: act.palm, L: this.at(0.1, 0.42, 0.2) } };
   }
 
   // Stiller seg mellom deg og det som kommer, med armene ut.
@@ -514,6 +527,14 @@ export class Mate {
     if (!act.said) { act.said = true; this.cry('sjimp-skrik', 1.2); }
     const hand = (s) => this.at(s * 0.16, 1.05 + 0.05 * Math.sin(this.time * 9 + s), 0.34);
     return { look: to, hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Taster fort. act.at er tastene, og act.screen det den ser på.
+  type(delta, act) {
+    this.turn(delta, act.at.x, act.at.z, 8);
+    const side = V(Math.cos(this.chimp.heading), 0, -Math.sin(this.chimp.heading));
+    const hand = (s) => act.at.clone().addScaledVector(side, s * (0.1 + 0.04 * Math.sin(act.time * 7 + s))).setY(act.at.y + 0.05 + 0.04 * Math.abs(Math.sin(act.time * 15 + s * 1.3)));
+    return { look: act.screen, mood: 'busy', hands: { L: hand(1), R: hand(-1) } };
   }
 
   // Et sted på kroppen, målt i dens egen størrelse. Under haken er noen bredere enn andre.
