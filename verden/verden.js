@@ -501,6 +501,7 @@ export async function buildWorld(bane, renderer) {
   }
   const arena = bane.floor.includes(SAND) ? new Arena(bane, light) : null; // ildfatene må stå der før lyset regnes ut
   bane.freeze();
+  bane.drawn = bane.fast.edges; // veggene som blir tegnet. Glass og kraftfelt som settes inn senere, kan man se gjennom (skjerming.js)
   let began = performance.now();
   for (let y = 0; y <= SIZE; y++) {
     for (let x = 0; x <= SIZE; x++) {
