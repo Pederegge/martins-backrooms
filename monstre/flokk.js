@@ -87,9 +87,9 @@ export class Crowd {
       if (m.attack || !m.root.visible || m.sunk > 0 || m.away > 0 || hunter.stun > 0 || hunter.held || hunter.swimming || kind.shoots || m.friendly > 0) { m.berth = null; continue; }
       const behind = (hunter.x - player.x) * look.x + (hunter.z - player.z) * look.z < 0;
       m.berth ??= new Berth();
-      const to = m.berth.step(delta, hunter, player, m.prey ? Math.max(PASSING, HOLD * kind.size) : HOLD * kind.size, (x, z) => hunter.clear(x, z), behind && !player.hidden);
+      const to = m.berth.step(delta, hunter, player, m.prey ? Math.max(PASSING, HOLD * (kind.hold ?? kind.size)) : HOLD * (kind.hold ?? kind.size), (x, z) => hunter.clear(x, z), behind && !player.hidden);
       if (to) { hunter.x = to.x; hunter.z = to.z; }
-      if (Math.hypot(hunter.x - player.x, hunter.z - player.z) < HOLD * kind.size + 0.05) hunter.speed = 0; // den står klar og går ikke på stedet
+      if (Math.hypot(hunter.x - player.x, hunter.z - player.z) < HOLD * (kind.hold ?? kind.size) + 0.05) hunter.speed = 0; // den står klar og går ikke på stedet
     }
   }
 

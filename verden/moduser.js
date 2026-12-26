@@ -22,7 +22,7 @@ export const MODES = [
   { key: 'ting', name: 'Be a thing', best: (r) => r.score && `${r.score} points` },
   { key: 'monsteret', name: 'Be the monster', best: (r) => (r.score ? `${r.score} points` : r.caught && `${r.caught} apes`) },
   { key: 'uendelig', name: 'Endless halls', best: (r) => (r.score ? `${r.score} points` : r.floor && `floor ${r.floor}`) },
-  { key: 'bossjakt', record: 'bossjakt13', name: 'Boss rush', best: (r) => (r.time ? clock(r.time) : r.beaten && `${r.beaten} bosses`) },
+  { key: 'bossjakt', record: 'bossjakt15', name: 'Boss rush', best: (r) => (r.time ? clock(r.time) : r.beaten && `${r.beaten} bosses`) },
   { key: 'ettliv', name: 'One life', best: (r) => (r.time ? clock(r.time) : r.place && PLACES[ORDER[r.place]]) },
 ];
 
