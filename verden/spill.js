@@ -967,6 +967,9 @@ export class Game {
       const blink = (at, wide) => Math.exp(-(((trip.time - at) / wide) ** 2));
       const flash = (trip.target ? blink(shut, 0.13) : 0) + (trip.kind === 'kart' ? 0 : blink(open + 0.12, 0.14));
       this.shake.update(delta, Math.min(1, 0.85 * cover + 0.5 * flash));
+      // Du kan nettopp ha blitt flyttet, og da må tunnelen være med i det samme bildet.
+      this.body.updateMatrixWorld(true);
+      this.head.setFromMatrixPosition(this.camera.matrixWorld);
       this.passage.update(delta, this.head, cover, flash * 0.9);
       this.shake.move(this.passage.mesh, 0.02, 0.05);
     }

@@ -37,7 +37,7 @@ export async function map(portal = null) {
   for (const kind of DEEPER.floors[Math.min(floor, DEEPER.floors.length) - 1]) bane.things.push({ type: 'monster', kind, ...pick(free.splice(0, 1)[0]) });
   for (const sound of sounds) bane.things.push({ type: 'lyd', sound, ...pick(free.splice(0, 1)[0]) });
   if (floor > 1) bane.things.push({ type: 'take', ...pick(free.splice(0, 1)[0]) });
-  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { calm: DEEPER.calm(floor), later: 8, turns: floor < 7 ? 5 : 0 } });
+  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { calm: DEEPER.calm(floor), restless: DEEPER.restless(floor), later: 6, turns: floor < 7 ? 5 : 0 } });
   bane.settings = { ...bane.settings, ...settings, darkness: Math.min(0.42, settings.darkness + 0.02 * floor), surprises: floor > 3 ? 2 : 1, danger: 0 };
   bane.chapter = (quest) => new Endless(quest);
   return bane;
