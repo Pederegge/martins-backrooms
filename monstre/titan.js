@@ -4,7 +4,7 @@ import { loadFigure } from './figur.js';
 import { Joints, PLAIN, hide } from './ledd.js';
 import { Spring } from './fjaer.js';
 
-const SIZE = 10;             // figuren er 2,6 meter i Blender
+const WHOLE = 10;            // figuren er 2,6 meter i Blender
 const SOLE = -0.055;         // midten av fotsålen, foran ankelen i hvilestillingen. Fram er pluss
 const HAND = 0.23;           // fra håndleddet til midten av grepet
 const ANKLE = 0.13;          // så høyt er ankelen over sålen
@@ -60,7 +60,8 @@ const TEETH = /* glsl */`
     shine = light * lid; c = vec3(0.0);
   }`;
 
-export async function makeTitan(look = PLAIN) {
+// SIZE er hvor stor den er. I byen er den 26 meter, og i arenaen er en mindre slektning, se kjempekamp.js.
+export async function makeTitan(look = PLAIN, SIZE = WHOLE) {
   const file = await loadFigure(new URL('./figurer/titan-lett.glb', import.meta.url).href);
   const root = new THREE.Group();
   const body = file.scene;
@@ -93,6 +94,7 @@ export async function makeTitan(look = PLAIN) {
   return {
     root,
     head: new THREE.Vector3(), // der hodet er nå, til lyd
+    hands: { L: new THREE.Vector3(), R: new THREE.Vector3() }, // og fingrene
 
     // peek: { at, much } får den ned på huk med hendene i bakken, så den ser inn til at under et tak. Føttene står der de står.
     // reach: { side, at, much, hold, flat } strekker en hånd mot et sted. hold lukker den, og flat legger håndflaten ned på det.
@@ -261,6 +263,7 @@ export async function makeTitan(look = PLAIN) {
       joints.place('Kjeve').turn.copy(by.Hode.turn).multiply(q.setFromAxisAngle(X, 0.05 + 0.12 * fold + 0.05 * Math.sin(time * 1.1) + 0.50 * lean.roar));
       joints.apply();
       this.head.copy(by.Hode.at).applyQuaternion(root.quaternion).multiplyScalar(SIZE).add(root.position);
+      for (const [side] of SIDES) this.hands[side].copy(by[`Fingre${side}`].at).applyQuaternion(root.quaternion).multiplyScalar(SIZE).add(root.position);
       eyes.uAwake.value = lean.roar;
       eyes.uGlow.value.copy(tint);
       // Pupillen er framme før hodet er det, og den blunker sjelden og sakte.
