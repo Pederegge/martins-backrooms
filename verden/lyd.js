@@ -9,6 +9,7 @@ const PAD = 0.2;        // ekstra lyd i hver ende av en sløyfe. Samme tall stå
 const HEARD = 20;       // så langt unna kan en lyd høres, i meter
 const AT_ONCE = 6;      // brillene får høyst så mange steder å regne på samtidig
 const DUCK = 0.6;       // så mye viker alt annet når musikken skinner
+const ASIDE = 0.22;     // så mye er igjen av musikken mens noen snakker
 const LOUDNESS = { summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
 
 const buffers = new Map();
@@ -85,7 +86,8 @@ export class Soundscape {
     this.music = context.createGain();
     this.music.gain.value = 0;
     this.music.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
-    this.music.connect(roof);
+    this.aside = context.createGain(); // viker når noen snakker
+    this.music.connect(this.aside).connect(roof);
     // Det som kommer fra et sted i rommet, klinger også i rommet. room følger med master, så stemmene til monstrene finner det.
     this.klang = new Klang(context, this.master, bane);
     this.master.room = this.klang.in;
@@ -140,6 +142,15 @@ export class Soundscape {
     load(this.context, name).then((buffer) => {
       if (!this.stopped) play(this.context, buffer, name, this.master);
     }).catch(() => {});
+  }
+
+  // Noen sier noe du skal få med deg. Musikken går ned så lenge det varer, i sekunder.
+  listen(seconds) {
+    const { gain } = this.aside;
+    const now = this.context.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(ASIDE, now, 0.06);
+    gain.setTargetAtTime(1, now + seconds, 0.35);
   }
 
   // En vei ut til hodetelefonene fra et sted i rommet. reach er hvor nær den må være for å være på sitt høyeste.
@@ -355,6 +366,6 @@ export class Soundscape {
     this.klang.stop();
     this.wail?.stop();
     for (const e of this.emitters) if (e.live) this.close(e);
-    for (const node of [this.master, this.out, this.music, this.end]) node.disconnect();
+    for (const node of [this.master, this.out, this.music, this.aside, this.end]) node.disconnect();
   }
 }

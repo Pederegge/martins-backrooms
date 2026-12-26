@@ -22,6 +22,9 @@ import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
 import { Friends } from './venner.js';
 import { Trap } from './felle.js';
+import { hasNugget, nuggetMesh } from './nuggets.js';
+import { pause, resume, takeNugget } from './hemmelig.js';
+import { isSecret } from './skjult.js';
 import { ModeBoard, isMode } from './moduser.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
@@ -108,7 +111,9 @@ export class Quest {
 
   // Kalles når kartet lukkes.
   leave() {
-    if (this.wasOpen) this.tempo.finish();
+    // Går du inn i en hemmelig verden, står alt her stille til du er tilbake.
+    if (isSecret(this.game.travelling?.target.to)) pause(this);
+    else if (this.wasOpen) this.tempo.finish();
     if (!(this.table && this.started)) this.tempo.key = null;
     this.chapter?.leave();
     this.chapter = null;
@@ -186,6 +191,7 @@ export class Quest {
     this.wasOpen = this.unlocked;
     // Kommer du tilbake til lobbyen etter at porten er åpnet, er det ingen ny runde.
     if (this.timed && !(this.table && this.started)) this.left = this.tempo.begin(bane.key, TIMES[bane.key] ?? TIME);
+    const back = resume(this);
     this.refresh();
     this.opening = bane.key === 'martins-kart' && this.fresh;
     this.fresh = false;
@@ -197,7 +203,7 @@ export class Quest {
       // Det er mørkt til brillene vet hvor du er, og så begynner introen.
       game.veil.visible = true;
       game.veil.material.opacity = 1;
-    } else this.greet();
+    } else if (!back) this.greet();
   }
 
   // Det du hadde med deg da du kom til banen. Er alle livene brukt opp, begynner banen på nytt med akkurat dette.
@@ -214,7 +220,7 @@ export class Quest {
   // Hit kommer du med «Continue» på forsiden. stage er hvor langt du er på en bane som har flere deler.
   save(stage = this.stage) {
     const { bane: { key }, game, lives, core } = this;
-    if (!key || key === 'martins-kart' || isMode(key)) return;
+    if (!key || key === 'martins-kart' || isMode(key) || isSecret(key)) return;
     const { sword } = game;
     saveTrip({
       map: key, lives, core, stage, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
@@ -251,7 +257,7 @@ export class Quest {
     game.keepSkills?.(a.skills, a.waiting);
     if (a.sword) game.resetSword?.(a.sword);
     // Ekstra liv kommer ikke tilbake, ellers kunne man hente det samme om og om igjen.
-    for (const item of this.items) if (item.kind !== 'liv') this.show(item);
+    for (const item of this.items) if (item.kind !== 'liv' && item.kind !== 'nugget') this.show(item);
     for (const item of this.items) if (item.kind === 'bit' && (this.key || this.carried.has(item.id) || this.placed.has(item.id))) this.hide(item);
     this.fillSlots();
     this.lightPod();
@@ -291,7 +297,10 @@ export class Quest {
     const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#38b8ff', liv: '#ff2438', perle: '#e6f2ff', celle: '#ffa436', rune: '#8fd8a8' }[kind] ?? GREEN;
     const material = look.prop(colour, { glow: 0.55 });
     const mesh = new THREE.Group();
-    if (kind === 'bit') {
+    const old = kind === 'nugget' && hasNugget(id); // den fant du en annen gang
+    if (kind === 'nugget') {
+      mesh.add(nuggetMesh(old));
+    } else if (kind === 'bit') {
       const part = piece('teknikk', `bit-${id}`, { colour: GREEN, glow: 1.1, lit: 0, light: [0.5, 0.56, 0.52] });
       part.position.y = [-0.16, -0.16, 0.05, 0.22][id]; // alle er tegnet rundt midten av den ferdige nøkkelen
       mesh.add(part);
@@ -321,12 +330,13 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1], celle: [1, 0.55, 0.15], rune: [0.12, 0.4, 0.2] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1], celle: [1, 0.55, 0.15], rune: [0.12, 0.4, 0.2], nugget: [0.9, 0.6, 0.12] }[kind] ?? [0.2, 1, 0.4];
     const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
     this.items.push(item);
     if (kind === 'bit' && (this.key || this.carried.has(id) || this.placed.has(id))) this.hide(item);
+    if (old) { item.taken = true; halo.visible = false; }
     return item;
   }
 
@@ -743,10 +753,11 @@ export class Quest {
   reach() {
     const { game } = this;
     const hands = Object.entries(game.hands());
-    const near = (p, body = TOUCH, hand = GRAB) => (Math.hypot(p.x - game.head.x, p.z - game.head.z) < body && Math.abs(p.y - game.head.y) < 1.6) || hands.some(([, h]) => h.position.distanceTo(p) < hand);
+    const near = (p, body = TOUCH, hand = GRAB, tall = 1.6) => (Math.hypot(p.x - game.head.x, p.z - game.head.z) < body && Math.abs(p.y - game.head.y) < tall) || hands.some(([, h]) => h.position.distanceTo(p) < hand);
     for (const item of this.items) {
-      if (item.taken || !near(item.mesh.position) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
+      if (item.taken || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
+      if (item.kind === 'nugget') { game.say(takeNugget(this, item.id), 4); continue; }
       game.sound.once(item.kind === 'liv' ? 'liv' : 'bit');
       if (item.kind === 'bit') {
         this.carried.add(item.id);

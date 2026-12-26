@@ -170,6 +170,7 @@ export class Arms {
 
   reset() {
     this.velocity.set(0, 0, 0);
+    this.flung = 0;       // farten du slengte deg ut i lufta med, til du lander
     this.hands = { L: { touch: false, speed: new THREE.Vector3() }, R: { touch: false, speed: new THREE.Vector3() } };
     this.facing = null; // veien kroppen vender, sett fra stuegulvet
     this.touching = false;
@@ -333,7 +334,9 @@ export class Arms {
     if (swimming && !grips) this.swim(delta, stroke, lifts.length ? Math.min(...lifts) : 0, above, busy);
     else {
       const stands = grounded || prop || this.propped;
-      const top = this.boost > 1 ? FASTEST * this.boost : FASTEST + FLYING * this.rhythm; // superfarten er rask nok fra før
+      if (stands) this.flung = 0;
+      // Har du nettopp sluppet et tau, flyr du videre med den farten.
+      const top = Math.max(this.flung, this.boost > 1 ? FASTEST * this.boost : FASTEST + FLYING * this.rhythm); // superfarten er rask nok fra før
       let f = glide.x * front.x + glide.z * front.z;
       let s = glide.x * front.z - glide.z * front.x;
       // Hånden som drar mest, bestemmer. Drar du saktere enn du alt glir, glir du videre.
