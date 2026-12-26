@@ -7,6 +7,7 @@ import { PLACES } from './lagret.js';
 import { BOSSES, ORDER } from './lett.js';
 import { clock, recordOf } from './moduser.js';
 import { NOBODY, ask, playing } from './navn.js';
+import { round as reward } from './oppgaver.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 
 const STORE = 'chimps.toppliste';
@@ -71,6 +72,8 @@ export const leads = () => crowns().has(playing());
 export function enter(key, round) {
   const { order, good } = LISTS[key];
   if (!good(round)) return 0;
+  const [first] = topOf(key);
+  reward(key, round, Boolean(first) && order(round, first) < 0);
   const row = { ...round, ape: chosenApe(), at: Date.now() };
   const rows = [...topOf(key), row].sort(order).slice(0, KEEP);
   const place = rows.indexOf(row) + 1;

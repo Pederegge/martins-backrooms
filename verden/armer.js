@@ -351,6 +351,7 @@ export class Arms {
       if (leap) {
         glide.y = Math.min(HIGHEST, down * 0.9) * Math.sqrt(this.boost);
         this.leapt = true;
+        this.jumps = (this.jumps ?? 0) + 1; // telles i oppgaver.js
         this.propped = false;
       } else if (swimming && above < 0.05) glide.y = Math.max(glide.y * Math.exp(-2.5 * delta), Math.min(2, haul)); // vannet bærer deg også når du holder i noe
       else if (!grounded || glide.y > 0) glide.y = Math.max(-FALLS, glide.y - GRAVITY * delta);

@@ -1,0 +1,175 @@
+// Draktene og hendene du kan kjøpe i butikken. De males rett på apen i skyggeleggeren, så de koster ingen ekstra tegnekall.
+// Alt måles på figuren slik den står i Blender: x er ut mot venstre hånd, y er opp og z er fram. Armene henger da ned langs sidene.
+// uDress sier hva apen har på seg: x er drakten og y er hendene, der 0 er ingenting. Det som stikker ut, som froskeøynene, er i verden/pynt-paa.js.
+export const SUITS = ['', 'frosk', 'skjelett', 'ninja', 'romfarer', 'gull'];
+export const HANDS = ['', 'votter', 'regnbue', 'is', 'lava', 'gull'];
+
+const PAINT = /* glsl */`
+  uniform vec2 uDress; uniform float uTime;
+  vec3 dressGlow = vec3(0.0);
+  float dressGold = 0.0;
+  float edge_(float d) { float w = fwidth(d) + 0.0008; return smoothstep(w, -w, d); }              // 1 innenfor, 0 utenfor
+  float line_(vec2 p, vec2 a, vec2 b, float r) { vec2 k = b - a; return length(p - a - k * clamp(dot(p - a, k) / dot(k, k), 0.0, 1.0)) - r; }
+  float oval_(vec2 p, vec2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
+  float box_(vec2 p, vec2 r) { vec2 d = abs(p) - r; return max(d.x, d.y); }
+  vec3 hue_(float h) { return clamp(abs(fract(h + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
+
+  vec3 suit_(vec3 c, vec3 p, float head, float arm, float tail) {
+    float x = abs(p.x), front = step(0.0, p.z);
+    float face = edge_(oval_(p.xy - vec2(0.0, 0.715), vec2(0.168, 0.128))) * smoothstep(0.05, 0.1, p.z) * head;  // hullet i hetta
+    float body = (1.0 - head) * (1.0 - arm) * (1.0 - tail);
+    if (uDress.x < 1.5) {                                        // frosk
+      vec3 green = vec3(0.075, 0.42, 0.06);
+      vec2 g = vec2(p.x * 9.0 + p.z * 5.0, p.y * 9.0 - p.z * 3.0), id = floor(g);
+      vec2 r = fract(sin(vec2(dot(id, vec2(12.9, 78.2)), dot(id, vec2(39.3, 11.1)))) * 4375.8);
+      float spot = edge_((length(fract(g) - 0.3 - 0.4 * r) - 0.12 - 0.13 * r.y) * 0.1) * step(0.45, r.x);
+      vec3 to = mix(green, vec3(0.035, 0.24, 0.035), spot * (1.0 - front * head));
+      to = mix(to, vec3(0.75, 0.82, 0.28), body * front * edge_(oval_(p.xy - vec2(0.0, 0.29), vec2(0.105, 0.19))));
+      if (p.y < 0.035) to = mix(to, vec3(0.8, 0.36, 0.03), max(arm, body) * step(p.y, 0.0 + 0.035 * arm));       // tærne og fingrene
+      return mix(to, c, face);
+    }
+    if (uDress.x < 2.5) {                                        // skjelett
+      vec3 black = vec3(0.012, 0.011, 0.02), bone = vec3(0.86, 0.84, 0.72);
+      float d = 1.0;
+      if (arm > 0.5) {
+        vec2 q = vec2(x, p.y);
+        d = min(line_(q, vec2(0.172, 0.455), vec2(0.262, 0.286), 0.016), min(line_(q, vec2(0.272, 0.232), vec2(0.356, 0.04), 0.011), line_(q, vec2(0.297, 0.236), vec2(0.374, 0.05), 0.007)));
+        d = min(d, min(length(q - vec2(0.268, 0.268)) - 0.024, min(length(q - vec2(0.167, 0.466)) - 0.026, length(q - vec2(0.362, 0.034)) - 0.02)));
+        if (p.y < 0.02) d = max(abs(fract(p.z * 34.0 + 0.5) - 0.5) / 34.0 - 0.0085, min(abs(p.y + 0.066) , abs(p.y + 0.108)) < 0.005 ? 0.01 : -0.01);   // fingrene
+      } else if (body > 0.5) {
+        float up = p.y + 1.1 * x * x * (front > 0.5 ? 1.0 : -0.4);
+        float ribs = max(abs(fract(up * 17.0) - 0.5) / 17.0 - 0.0125, max(x - 0.125 + 0.35 * max(0.0, 0.34 - p.y), max(0.262 - p.y, p.y - 0.49)));
+        float spine = max(x - 0.016 - 0.006 * step(0.4, fract(p.y * 30.0)), max(0.1 - p.y, p.y - 0.5));
+        float hips = max(abs(oval_(vec2(x - 0.052, p.y - 0.13), vec2(0.05, 0.04))) - 0.012, -1.0);
+        d = min(ribs, min(spine, hips));
+        if (x > 0.09 && p.y < 0.24) d = min(max(abs(length(vec2(x - 0.13, p.y - 0.16)) - 0.03) - 0.014, -1.0), max(abs(fract(x * 42.0) - 0.5) / 42.0 - 0.0065, max(p.y - 0.05, -0.02)));
+      } else if (tail > 0.5) d = abs(fract(p.y * 21.0) - 0.5) / 21.0 - 0.015;
+      vec3 to = mix(black, bone, edge_(d));
+      dressGlow = bone * edge_(d) * 0.05 * (1.0 - head);
+      if (head > 0.5) {
+        // Hodeskallen: hvit foran, med svarte hull rundt øynene, nesehull og tenner.
+        float skull = edge_(min(oval_(p.xy - vec2(0.0, 0.79), vec2(0.176, 0.155)), box_(p.xy - vec2(0.0, 0.665), vec2(0.096, 0.052)) - 0.024)) * smoothstep(0.03, 0.07, p.z);
+        float holes = min(oval_(vec2(x - 0.083, p.y - 0.747), vec2(0.068, 0.076)), oval_(vec2(x - 0.012, p.y - 0.69), vec2(0.011, 0.02)));
+        float teeth = max(max(abs(p.y - 0.638) - 0.021, x - 0.082), min(abs(p.y - 0.638) - 0.003, abs(fract(p.x * 40.0) - 0.5) / 40.0 - 0.0022));
+        to = mix(to, bone, skull);
+        to = mix(to, black, skull * max(edge_(holes), edge_(teeth)));
+      }
+      return to;
+    }
+    if (uDress.x < 3.5) {                                        // ninja
+      vec3 cloth = vec3(0.018, 0.026, 0.07), dark = vec3(0.006, 0.008, 0.024), red = vec3(0.56, 0.018, 0.025);
+      vec3 to = mix(cloth, cloth * 1.7, 0.5 + 0.5 * sin((p.y + 0.4 * x) * 90.0 + 5.0 * sin(p.x * 21.0)) * 0.12);
+      if (arm > 0.5) {
+        float wrap = step(p.y, 0.21) * step(-0.05, p.y);
+        to = mix(to, mix(vec3(0.42, 0.42, 0.46), vec3(0.17, 0.17, 0.2), edge_(abs(fract((p.y + 0.35 * p.z) * 24.0) - 0.5) / 24.0 - 0.004)), wrap);
+        if (p.y < -0.05) to = c;                                 // fingertuppene er bare
+      }
+      if (body > 0.5) {
+        float slant = p.x * 0.8 + 0.52 - p.y - 0.09;               // jakka er lagt over fra den ene siden
+        to = mix(to, dark, front * edge_(abs(slant) - 0.012) * step(0.24, p.y));
+        to = mix(to, vec3(0.42, 0.42, 0.46), front * edge_(abs(slant + 0.02) - 0.006) * step(0.24, p.y));
+        to = mix(to, red, edge_(abs(p.y - 0.225) - 0.024));
+        to = mix(to, red * 0.55, edge_(abs(p.y - 0.225) - 0.002));
+        to = mix(to, red * 1.25, front * edge_(oval_(p.xy - vec2(0.045, 0.225), vec2(0.026, 0.032))));
+        if (p.y < 0.03) to = dark;
+      }
+      if (head > 0.5) {
+        float slit = edge_(box_(p.xy - vec2(0.0, 0.752), vec2(0.128, 0.034)) - 0.03) * smoothstep(0.05, 0.1, p.z);
+        to = mix(to, red, edge_(abs(p.y - 0.868 - 0.12 * p.z) - 0.024) * step(x, 0.205));
+        return mix(to, c, slit);
+      }
+      return to;
+    }
+    if (uDress.x < 4.5) {                                        // romfarer
+      if (head > 0.5) return c;
+      vec3 white = vec3(0.78, 0.81, 0.86), grey = vec3(0.2, 0.23, 0.28), orange = vec3(0.95, 0.2, 0.015);
+      vec3 to = white;
+      if (arm > 0.5) {
+        to = mix(to, orange, edge_(abs(p.y - 0.37) - 0.02));
+        to = mix(to, grey, max(edge_(abs(p.y - 0.265) - 0.01), edge_(abs(p.y - 0.075) - 0.016)));
+        to = mix(to, white * 0.62, max(edge_(abs(p.y - 0.285) - 0.003), edge_(abs(p.y - 0.245) - 0.003)));
+        if (p.y < 0.058) to = orange;
+      } else if (tail > 0.5) to = mix(white, orange, step(0.5, fract(p.y * 9.0)));
+      else {
+        to = mix(to, grey, edge_(0.505 - p.y));                    // kragen
+        to = mix(to, vec3(0.62, 0.65, 0.7), edge_(abs(p.y - 0.53) - 0.012));
+        to = mix(to, white * 0.6, max(edge_(abs(p.y - 0.2) - 0.004), edge_(abs(x - 0.118) - 0.003) * step(0.2, p.y)));
+        vec2 q = p.xy - vec2(0.0, 0.36);
+        to = mix(to, grey, front * edge_(box_(q, vec2(0.072, 0.052)) - 0.01));
+        to = mix(to, vec3(0.02, 0.3, 0.42), front * edge_(box_(q - vec2(-0.022, 0.018), vec2(0.04, 0.02))));
+        float beat = 0.02 + 0.012 * sin(q.x * 130.0 + uTime * 5.0) * smoothstep(0.02, 0.0, abs(fract(q.x * 9.0 - uTime * 0.6) - 0.5) - 0.2);
+        float trace = front * edge_(abs(q.y - beat) - 0.0022) * edge_(box_(q - vec2(-0.022, 0.018), vec2(0.036, 0.018)));
+        dressGlow += vec3(0.1, 0.9, 0.7) * trace * 0.6;
+        for (int i = 0; i < 3; i++) {
+          float on = front * edge_(length(q - vec2(-0.05 + 0.03 * float(i), -0.028)) - 0.0095);
+          vec3 lamp = i == 0 ? vec3(0.9, 0.06, 0.03) : i == 1 ? vec3(0.95, 0.6, 0.03) : vec3(0.08, 0.75, 0.2);
+          to = mix(to, lamp, on); dressGlow += lamp * on * 0.25;
+        }
+        to = mix(to, orange, front * edge_(box_(q - vec2(0.047, -0.004), vec2(0.014, 0.034))));
+        if (x > 0.06 && p.y < 0.24) to = mix(to, orange, edge_(abs(length(vec2(x - 0.14, p.y - 0.17)) - 0.028) - 0.01));
+        if (p.y < 0.045) to = grey;
+      }
+      return to;
+    }
+    dressGold = 1.0 - face;                                      // gull
+    return mix(vec3(0.95, 0.52, 0.045), c, face);
+  }
+
+  vec3 hands_(vec3 c, vec3 p) {
+    float ragged = 0.035 * texture2D(uNoise, vec2(p.x * 3.0 + p.z * 4.0, p.z * 5.0)).r;
+    float on = edge_(p.y - 0.13 - ragged + 0.017);
+    if (uDress.y < 1.5) {                                        // votter
+      on = edge_(p.y - 0.085);
+      float knit = 0.82 + 0.18 * sin(p.y * 520.0) * sin((p.z + p.x) * 420.0);
+      vec3 to = mix(vec3(0.72, 0.02, 0.03), vec3(0.93, 0.91, 0.85), step(0.05, p.y) + (1.0 - step(0.05, p.y)) * edge_(abs(p.y - 0.018 - 0.008 * abs(fract(p.z * 26.0) * 2.0 - 1.0)) - 0.004)) * knit;
+      return mix(c, to, on);
+    }
+    if (uDress.y < 2.5) {                                        // regnbue
+      vec3 to = pow(hue_(p.y * 3.4 + p.z * 1.2 - uTime * 0.12), vec3(1.6)) * 0.9 + 0.03;
+      dressGlow += to * on * 0.1;
+      return mix(c, to, on);
+    }
+    if (uDress.y < 3.5) {                                        // is
+      float crack = abs(texture2D(uNoise, p.xy * 2.3 + p.z * 1.7).r - 0.5) * 2.0, small = abs(texture2D(uNoise, p.zy * 4.1 + p.x).g - 0.5) * 2.0;
+      vec3 to = mix(vec3(0.75, 0.95, 1.0), vec3(0.1, 0.42, 0.72), smoothstep(0.0, 0.42, min(crack, small * 1.4)));
+      dressGlow += to * on * (0.08 + 0.35 * smoothstep(0.06, 0.0, crack));
+      return mix(c, to, on);
+    }
+    if (uDress.y < 4.5) {                                        // lava
+      vec2 q = vec2(p.x + p.z, p.y);
+      float slow = texture2D(uNoise, q * 1.6 + vec2(0.0, uTime * 0.02)).r * 0.25;
+      float crust = abs(texture2D(uNoise, q * 3.1 + slow + vec2(uTime * 0.012, 0.0)).r - 0.5) * 2.0;
+      float hot = smoothstep(0.3, 0.02, crust) * (0.8 + 0.2 * sin(uTime * 1.7 + p.y * 20.0));
+      dressGlow += on * mix(vec3(0.75, 0.05, 0.0), vec3(1.5, 0.62, 0.08), hot) * hot;
+      return mix(c, vec3(0.045, 0.02, 0.016), on);
+    }
+    dressGold = max(dressGold, on);                              // gull
+    return mix(c, vec3(0.95, 0.52, 0.045), on);
+  }`;
+
+export function dressing(shader, uTime) {
+  shader.uniforms.uTime ??= uTime;
+  shader.fragmentShader = shader.fragmentShader
+    // Støyen er alt deklarert for figurene, så malingen legges rett foran main.
+    .replace('void main() {', `${PAINT}\nvoid main() {`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      if (uDress.x + uDress.y > 0.5) {
+        vec3 p_ = vSpot;
+        float head_ = step(0.5, vHead);
+        float tail_ = (1.0 - head_) * step(p_.z, -0.105 - 0.14 * step(0.2, p_.y) * step(abs(p_.x), 0.13));
+        float arm_ = (1.0 - head_) * (1.0 - tail_) * step(0.13 + 0.25 * (0.509 - p_.y), abs(p_.x)) * step(p_.y, 0.6);
+        if (uDress.x > 0.5) diffuseColor.rgb = suit_(diffuseColor.rgb, p_, head_, arm_, tail_);
+        if (uDress.y > 0.5 && arm_ > 0.5) diffuseColor.rgb = hands_(diffuseColor.rgb, p_);
+      }`)
+    .replace('outgoingLight = film(outgoingLight);', `
+      if (dressGold > 0.0) { // polert gull: mørkt og lyst i brede felter, og en glans som følger blikket
+        vec3 r_ = reflect(normalize(vView), normalize(vWn));
+        float sky_ = r_.y + 0.22 * sin(r_.x * 5.0 + r_.z * 4.0);
+        vec3 shine_ = mix(vec3(0.2, 0.075, 0.006), vec3(0.82, 0.4, 0.03), smoothstep(-0.45, 0.35, sky_));
+        shine_ = mix(shine_, vec3(1.25, 0.88, 0.26), smoothstep(0.62, 0.8, sky_));
+        shine_ += vec3(1.0, 0.85, 0.5) * pow(max(0.0, 1.0 + dot(normalize(vView), normalize(vWn))), 3.0) * 0.22;
+        outgoingLight = mix(outgoingLight, shine_ * (0.1 + 0.85 * dot(vSix, vec3(0.33))), dressGold * (1.0 - uHazeMix));
+      }
+      outgoingLight += dressGlow * (1.0 - uHazeMix);
+      outgoingLight = film(outgoingLight);`);
+}
