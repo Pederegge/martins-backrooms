@@ -1,4 +1,4 @@
-// Laget av verktoy/bokbilder.cjs. Bildene i bilder/bokbilder-3.webp, i rekkefølgen de ligger.
+// Laget av verktoy/bokbilder.cjs. Bildene i bilder/bokbilder-4.webp, i rekkefølgen de ligger.
 export const [CELL, COLUMNS] = [256, 10];
 export const SHOWN = [
   'monster-vanlig', 'monster-liten', 'monster-stor', 'monster-sag', 'monster-kriger', 'monster-skjold', 'monster-kryper', 'monster-hornet', 'monster-spytter', 'monster-kjempe',
@@ -17,5 +17,7 @@ export const SHOWN = [
   'spill-uendelig', 'spill-bossjakt', 'spill-ettliv', 'spill-retro', 'spill-jungel', 'hatt-party', 'hatt-propeller', 'hatt-cowboy', 'hatt-coconut', 'hatt-top',
   'hatt-pirate', 'hatt-wizard', 'hatt-viking', 'ting-nese', 'ting-briller', 'ting-lapp', 'ting-band', 'ting-stjernebriller', 'ting-votter', 'ting-regnbue',
   'ting-is', 'ting-lava', 'ting-gullhender', 'ting-and', 'ting-bobler', 'ting-salamander', 'ting-stjerner', 'ting-drage', 'ting-frosk', 'ting-skjelett',
-  'ting-ninja', 'ting-romfarer', 'ting-gull', 'pokal', 'ting-monokkel', 'ting-sommerfugler', 'ting-romling', 'ting-galaksehender', 'ting-galakse',
+  'ting-ninja', 'ting-romfarer', 'ting-gull', 'ting-godteridrakt', 'ting-sukkerstav', 'ting-strossel', 'del-kjeksgulv', 'del-pepperkake', 'del-sukkerstang', 'del-slikkepinne',
+  'ting-piratdrakt', 'ting-sabel', 'ting-mynter', 'del-skipsvegg', 'del-skattekiste', 'del-kanon', 'del-skipsror', 'ting-robotdrakt', 'ting-kretsblad', 'ting-piksler',
+  'del-neongulv', 'del-stalvegg', 'del-robotape', 'del-plasmalampe', 'pokal', 'ting-monokkel', 'ting-sommerfugler', 'ting-romling', 'ting-galaksehender', 'ting-galakse',
 ];
