@@ -24,6 +24,7 @@ const RESTS = [MID + WIDE / 2 - 0.1, MID - WIDE / 2 + 0.1]; // kontrollerne ligg
 const GRAB = 0.26;                 // så nær må hånden være
 const NEAR = 2.6;                  // og så nær må du være på skjermen
 const IDLE = [18, 50];             // sekunder mellom hver gang apene spiller for seg selv
+const WATCHED = 6.5;              // så nær må du være for at bildet på TV-en skal tegnes
 const LATE = 6;                    // så lenge venter vi på at en ape setter seg
 const DEAD = 0.45;                 // så langt må stikka skyves
 
@@ -437,7 +438,8 @@ export class SofaCorner {
     machine.waiting = this.pads.some(({ by }) => by?.act?.name === 'couch' && !by.act.seated && by.act.time < LATE);
     const eye = game.head.distanceTo(this.group.localToWorld(V(MID, 0.8, SOFA)));
     if (pipes.plug(game.sound)) pipes.sing(machine.playing && eye < 7 ? machine.key : null);
-    if (machine.update(delta)) this.send();
+    const to = this.glass.getWorldPosition(spot).sub(game.head);
+    if (machine.update(delta, eye < WATCHED && to.dot(game.forward) > -0.5)) this.send();
     for (const { by, mesh } of this.pads) {
       if (!by?.act?.seated) continue;
       mesh.position.copy(this.group.worldToLocal(by.at(0, 0.37, 0.33)));

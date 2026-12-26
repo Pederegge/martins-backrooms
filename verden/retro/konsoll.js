@@ -63,14 +63,15 @@ export class Console {
 
   // --- Tida ---
 
-  update(delta) {
+  // watched er om noen er nær nok til å se bildet. Er de ikke det, tegnes det ikke, men kampen går videre.
+  update(delta, watched = true) {
     this.behind = Math.min(this.behind + delta, STEP * 5);
     while (this.behind >= STEP) {
       this.behind -= STEP;
       this.step();
       if (++this.ticks % 2 === 0) this.fresh = true; // bildet tegnes tretti ganger i sekundet
     }
-    if (!this.fresh) return false;
+    if (!this.fresh || !watched) return false;
     this.fresh = false;
     this.draw();
     return true;
