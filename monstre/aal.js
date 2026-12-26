@@ -204,12 +204,13 @@ export class Eel {
   // Pulsen: to like dype strøk og ett lysere. Den blir fortere og sterkere, og stopper brått når den stuper.
   pulse(delta) {
     const { dread } = this;
-    if (!this.big || dread <= 0.02 || this.state === 'stuper') { this.beat = 0.4; return; }
+    if (!this.big || dread <= 0.02 || this.state === 'stuper') { this.beat = 0.4; this.worn = 0; return; }
+    this.worn = this.state === 'sikter' ? 0 : (this.worn ?? 0) + delta; // ligger den lenge på lur, blir pulsen lavere, og full igjen når den sikter
     this.beat -= delta;
     if (this.beat > 0) return;
     this.step = ((this.step ?? -1) + 1) % 3;
     this.beat = mix(1.5, 0.2, dread ** 0.7) * (this.step === 2 ? 1.35 : 1);
-    this.voice.once(this.step === 2 ? 'jakt2' : 'jakt1', 0.35 + 0.6 * dread, this.voice.output, 1 + 0.26 * dread);
+    this.voice.once(this.step === 2 ? 'jakt2' : 'jakt1', (0.35 + 0.6 * dread) * (1 - 0.55 * smooth(this.worn, 12, 35)), this.voice.output, 1 + 0.26 * dread);
   }
 
   // Tilbake så langt unna deg som den kommer.

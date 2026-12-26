@@ -155,7 +155,7 @@ export class BeTheMonster {
     const { game } = this;
     this.state = 'jakt';
     this.gate.set(false);
-    game.sound.from('port', this.gate.mesh.position.toArray(), { level: 1.4, reach: 6 });
+    game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.75, reach: 6 });
     game.shudder(0.6, 200);
     game.say(this.told ? 'Hunt!' : game.inVR ? 'Touch them!\nA to roar.' : 'Touch them!\nF to roar.', 4);
     this.told = true;
