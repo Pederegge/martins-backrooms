@@ -125,7 +125,7 @@ export class House {
         }
       }
     }
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) this.board(sx * x - 0.1 + sx * 0.03, this.ghost ? -sunk : -0.5, sz * z - 0.1 + sz * 0.03, sx * x + 0.1 + sx * 0.03, top + 0.02, sz * z + 0.1 + sz * 0.03, WHITE, { skip: 'tb' });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) this.board(sx * x - 0.1 + sx * 0.03, this.ghost ? -sunk : -0.5, sz * z - 0.1 + sz * 0.03, sx * x + 0.1 + sx * 0.03, top - 0.1, sz * z + 0.1 + sz * 0.03, WHITE, { skip: 'tb' });
     this.roof();
   }
 
