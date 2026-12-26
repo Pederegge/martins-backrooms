@@ -100,6 +100,7 @@ function pane(vertical, x, y, n, material) {
   return m;
 }
 
+const SURE = 0.8; // så tydelig må hjelpen være før den viser hvem som er ekte
 const ACROSS = new THREE.Vector3(1, 0, 0);
 const tipped = new THREE.Quaternion();
 
@@ -199,6 +200,12 @@ export class Copies {
   get found() { return this.freed >= ROOMS.length; }
 
   get done() { return this.freed / ROOMS.length; }
+
+  // Rommene der en venn fortsatt sitter. Har du lett lenge nok, er det den ekte lysene går til.
+  get wanted() {
+    const sure = this.quest.help.much > SURE;
+    return this.rooms.filter((r) => !r.done).map((r) => (sure ? r.booths.find((b) => b.real).at : r.centre));
+  }
 
   get shut() { if (this.found) return ''; const n = ROOMS.length - this.freed; return `${n} chimp${n > 1 ? 's' : ''} left`; }
 
