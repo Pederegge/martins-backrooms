@@ -187,5 +187,5 @@ export class RunFilm extends GateFilm {
     this.pose(delta, roar);
   }
 
-  done() { this.city.outside(true); }
+  done() { this.city.outside(); }
 }

@@ -36,12 +36,10 @@ export const CABLES = [
   [[34, 143], [37.2, 138], [37.4, 126], [37.3, 112], [37.5, 98], [38.6, 91.8], [40.6, 91.4]],
   [[40.6, 90.9], [38.4, 90.4], [37.3, 86], [37.5, 74], [37.2, 60], [37.5, 46], [37.6, 37], [36.6, 33]],
 ];
-// Stedene en del kan ligge. To av dem brukes hver gang.
+// Stedene en del kan ligge: den første mellom starten og maskinen, og den neste like bortenfor. Alle er på bakken og synes fra gata.
 export const PARTS = [
-  { x: 17, z: 99, h: 0, name: 'inne i ruinen' },
-  { x: 53, z: 76, h: 4.4, name: 'på motorveien' },
-  { x: 15, z: 66, h: 6.4, name: 'øverst i parkeringshuset' },
-  { x: 43, z: 63, h: -2.2, name: 'nede i kanalen' },
+  [{ x: 44, z: 111, h: 0, name: 'ved veien' }, { x: 27, z: 114, h: 0, name: 'ved husveggen' }],
+  [{ x: 32, z: 77, h: 0, name: 'bortenfor maskinen' }, { x: 20, z: 88, h: 0, name: 'over gata' }],
 ];
 // Der jerrykannen kan ligge på stranden.
 export const CANS = [[9.7, 22.9], [52.2, 23.9], [44.6, 12.6], [18.2, 13], [57, 15]];
@@ -206,7 +204,7 @@ const FAR = [[-34, 118, 16, 15], [-22, 60, 14, 22], [-48, 84, 20, 12], [84, 110,
 // Rotet i gatene. Det ligger aldri der du må fram, på en rampe eller oppå noe annet.
 const rot = () => litter(HOUSES, base.at, (x, z) => x > 1.2 && x < WIDE - 1.2 && z > WALL.z1 + 1.5 && z < LONG - 1.5 && Math.hypot(x - 33, z - 147) > 4
   && !PIECES.some((p) => x > p.x0 - 0.6 && x < p.x1 + 0.6 && z > p.z0 - 0.6 && z < p.z1 + 0.6) && !HOUSES.some(([x0, z0, x1, z1, f]) => f && x > x0 - 0.2 && x < x1 + 0.2 && z > z0 - 0.2 && z < z1 + 0.2)
-  && ![...PARTS, STATION].some((p) => Math.hypot(p.x - x, p.z - z) < 2.4) && !CABLES.flat().some(([a, b]) => Math.hypot(a - x, b - z) < 0.9) && !STONES.some(([a, b]) => Math.hypot(a - x, b - z) < 0.8));
+  && ![...PARTS.flat(), STATION].some((p) => Math.hypot(p.x - x, p.z - z) < 2.4) && !CABLES.flat().some(([a, b]) => Math.hypot(a - x, b - z) < 0.9) && !STONES.some(([a, b]) => Math.hypot(a - x, b - z) < 0.8));
 
 const chunk = (z) => Math.min(4, Math.max(0, Math.floor(z / 31)));
 
