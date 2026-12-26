@@ -12,10 +12,12 @@ import { SKILLS } from '../monstre/evner.js';
 import { CALM } from '../monstre/flokk.js';
 import { Meal } from '../monstre/sluk.js';
 import { KINDS } from '../monstre/monster.js';
+import { STANDS } from '../monstre/spyd.js';
 
 const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'kryper', 'bukk', 'kriger', 'sagmann', 'orm', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
 const ALL = BOSSES.order.length;
 const RECORD = 'bossjakt13'; // en ny rekord begynner når det blir flere bosser
+const SHIELDS = [1, 4, 8]; // etter disse bossene ligger det en del til skjoldet i sanden
 const HINT = 14;         // sekunder før du får høre om sverdet igjen
 
 export const map = () => arenaMap('Boss rush', 'bossjakt', (quest) => new BossRush(quest));
@@ -29,6 +31,7 @@ export class BossRush {
     setAside(quest);
     this.board = standBoard(quest);
     const water = bane.things.find((t) => t.type === 'sverd');
+    this.spears = STANDS;
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
     this.fetch();
     this.team = new Team(this);
@@ -56,6 +59,8 @@ export class BossRush {
     const { game, quest } = this;
     Object.assign(this, { state: 'sverd', beaten: 0, time: 0, wait: HINT, health: 1, best: recordOf(RECORD).time ?? 0 });
     this.dropPrize();
+    this.drop(this.shield);
+    this.shield = null;
     this.meal.reset();
     this.huge?.clear();
     game.clearFoes();
@@ -148,7 +153,7 @@ export class BossRush {
     // Bossen er slått, og da gir de små seg også.
     this.dropPrize();
     game.queue.length = 0;
-    for (const o of game.monsters) if (o.away <= 0) game.fell(o);
+    for (const o of game.monsters) if (o.away <= 0) game.fell(o, null, false);
     this.beaten++;
     this.team.won();
     this.health = 0;
@@ -159,6 +164,8 @@ export class BossRush {
       const free = Object.keys(SKILLS).filter((id) => !game.skills.owned.has(id) && !game.bracelet.waiting.includes(id));
       this.prize = this.quest.addItem(boss.prize, this.spot, boss.prize === 'evne' ? free[Math.floor(Math.random() * free.length)] : undefined);
     }
+    // Ligger det en fra før, får den ligge. Den du ikke har tatt, er ikke borte.
+    if (game.gainShield && SHIELDS.includes(this.beaten) && (!this.shield || this.shield.taken)) this.shield = this.quest.addItem('skjold', this.spot.clone().add(new THREE.Vector3(1.6, 0.35, 0)));
     game.say(`${this.beaten} of ${ALL} beaten!`, 3);
     game.refill?.(); // fullt magasin til neste boss
     this.state = 'pause';
@@ -199,11 +206,14 @@ export class BossRush {
 
   reset() {}
 
+  drop(item) {
+    if (!item) return;
+    this.quest.group.remove(item.mesh, item.halo);
+    this.quest.items = this.quest.items.filter((i) => i !== item);
+  }
+
   dropPrize() {
-    const { quest, prize } = this;
-    if (!prize) return;
-    quest.group.remove(prize.mesh, prize.halo);
-    quest.items = quest.items.filter((i) => i !== prize);
+    this.drop(this.prize);
     this.prize = null;
   }
 

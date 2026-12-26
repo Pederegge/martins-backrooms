@@ -15,9 +15,10 @@ export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 // best gjør rekorden om til noen få ord. Er det ingen, svarer den med ingenting.
 export const MODES = [
   { key: 'gladiator', name: 'Gladiator', best: (r) => r.wave && `wave ${r.wave}` },
+  { key: 'overlev', name: 'Build to survive', best: (r) => r.night && `${r.night} ${r.night === 1 ? 'night' : 'nights'}` },
   { key: 'kokos', name: 'Coconut throw', best: (r) => r.score && `${r.score} points` },
   { key: 'ting', name: 'Be a thing', best: (r) => r.score && `${r.score} points` },
-  { key: 'monsteret', name: 'Be the monster', best: (r) => r.caught && `${r.caught} chimps` },
+  { key: 'monsteret', name: 'Be the monster', best: (r) => r.caught && `${r.caught} apes` },
   { key: 'uendelig', name: 'Endless halls', best: (r) => r.floor && `floor ${r.floor}` },
   { key: 'bossjakt', record: 'bossjakt13', name: 'Boss rush', best: (r) => (r.time ? clock(r.time) : r.beaten && `${r.beaten} bosses`) },
   { key: 'gjemsel', name: 'Hide and seek', best: (r) => r.night && `night ${r.night}` },
@@ -63,8 +64,8 @@ export function setAside(quest) {
   const { game } = quest;
   const { sword, skills, bracelet, blaster } = game;
   quest.aside ??= quest.fresh
-    ? { lives: quest.lives, sword: { owned: false, power: 0, blaster: false }, skills: [], waiting: [] }
-    : { lives: quest.lives, sword: { owned: sword.owned, power: sword.power, blaster: blaster.owned }, skills: [...skills.owned.keys()], waiting: [...bracelet.waiting] };
+    ? { lives: quest.lives, sword: { owned: false, power: 0, blaster: false, shield: 0 }, skills: [], waiting: [] }
+    : { lives: quest.lives, sword: { owned: sword.owned, power: sword.power, blaster: blaster.owned, shield: game.kite?.level ?? 0 }, skills: [...skills.owned.keys()], waiting: [...bracelet.waiting] };
   game.loseSkills();
   game.resetSword({ owned: false, power: 0 });
 }

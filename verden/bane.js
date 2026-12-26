@@ -2,7 +2,7 @@
 // Kartet består av ruter på 2 x 2 meter. Vegger står på strekene mellom rutene.
 import { sameJson } from './samme.js';
 import { addSecrets } from './skjult.js';
-import { movePortal } from './steder.js';
+import { movePortal, sinkPearls } from './steder.js';
 
 export const SIZE = 32;      // antall ruter i hver retning
 export const CELL = 2;       // meter per rute
@@ -78,7 +78,7 @@ export const THINGS = [
 ];
 
 // Kart en portal kan føre til, og hvor de ligger.
-export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', kopiene: './kopiene.js', gladiator: './gladiator.js', monsteret: './bli-monster.js', uendelig: './uendelig.js', bossjakt: './bossjakt.js', ettliv: './ett-liv.js', gjemsel: './gjemsel.js', kokos: './kokos.js', tretopp: './tretopp.js', klosser: './klosser.js', lava: './lava.js', jungel: './villmark.js', ting: './tinglek.js' };
+export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', kopiene: './kopiene.js', gladiator: './gladiator.js', monsteret: './bli-monster.js', uendelig: './uendelig.js', bossjakt: './bossjakt.js', ettliv: './ett-liv.js', gjemsel: './gjemsel.js', kokos: './kokos.js', tretopp: './tretopp.js', klosser: './klosser.js', lava: './lava.js', jungel: './villmark.js', overlev: './overlev.js', ting: './tinglek.js' };
 
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;
@@ -378,6 +378,7 @@ export async function loadMap(key, portal = null) {
   const bane = Bane.from(await sameJson(new URL(MAPS[key], import.meta.url)));
   bane.key = key;
   if (key === 'bum') { movePortal(bane); (await import('./stueting.js')).moveIn(bane); }
+  if (key === 'havet') sinkPearls(bane);
   addSecrets(bane);
   if (key === 'martins-kart') await (await import('./gulerom.js')).furnish(bane);
   if (key === 'romskip') (await import('./innredning.js')).dressShip(bane);

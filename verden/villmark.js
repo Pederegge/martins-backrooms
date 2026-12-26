@@ -352,14 +352,17 @@ export function trunksOf() {
   ];
 }
 
-export async function map() {
-  const [{ build }, { Wilderness }] = await Promise.all([import('./villbygg.js'), import('./villdag.js')]);
-  const bane = new Wild({
-    name: 'The jungle', key: 'jungel', start: { x: 38, y: 42, turn: 0 }, pieces: PIECES, trunks: trunksOf(),
-    things: [{ type: 'portal', x: 38, y: 46, turn: 0, colour: 'varm', to: 'martins-kart' }],
-  });
+// Jungelen som et kart. start og gate er rutene du begynner i og går hjem fra, og chapter lager det som skjer der.
+export async function wildMap({ name, key, start, gate, chapter }) {
+  const { build } = await import('./villbygg.js');
+  const bane = new Wild({ name, key, start, pieces: PIECES, trunks: trunksOf(), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
   bane.air = 'dag';
   bane.build = (renderer) => build(bane, renderer);
-  bane.chapter = (quest) => new Wilderness(quest);
+  bane.chapter = chapter;
   return bane;
+}
+
+export async function map() {
+  const { Wilderness } = await import('./villdag.js');
+  return wildMap({ name: 'The jungle', key: 'jungel', start: { x: 38, y: 42, turn: 0 }, gate: { x: 38, y: 46, turn: 0 }, chapter: (quest) => new Wilderness(quest) });
 }

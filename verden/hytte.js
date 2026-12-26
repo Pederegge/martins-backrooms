@@ -54,10 +54,10 @@ function tintOf(power, out) {
 }
 
 export class Hut {
-  // stuff er det man har samlet, med stock, has, pay og give. kept: false betyr at basen ikke lagres.
-  constructor(chapter, bananas, stuff, { kept = true, first = FIRST } = {}) {
+  // stuff er det man har samlet, med stock, has, pay og give. kept: false betyr at basen ikke lagres, first er den man begynner med, og clear stedene som må være åpne.
+  constructor(chapter, bananas, stuff, { kept = true, first = FIRST, clear = CLEAR } = {}) {
     const { game, bane } = chapter;
-    Object.assign(this, { chapter, game, bane, bananas, stuff, kept, parts: new Map(), power: new Map(), falling: [], on: false, chosen: 0, twist: 0, swings: [], lights: [], time: 0, wait: 0, since: 0 });
+    Object.assign(this, { chapter, game, bane, bananas, stuff, kept, clear, parts: new Map(), power: new Map(), falling: [], on: false, chosen: 0, twist: 0, swings: [], lights: [], time: 0, wait: 0, since: 0 });
     this.group = new THREE.Group();
     chapter.group.add(this.group);
     this.material = rich(gritMany(bane.scenery.plank, { pale: 0.84, bright: 3.1 }), { relief: 0.02, moss: 0.05, worn: 0.25 });
@@ -325,6 +325,15 @@ export class Hut {
     this.body(p);
   }
 
+  // Alt rives, og basen er slik den var da du begynte.
+  rebuild(first) {
+    for (const p of [...this.parts.values()]) this.drop(p);
+    this.falling = [];
+    for (const p of first) this.put([...p]);
+    this.weigh();
+    this.settle();
+  }
+
   // Det som ikke lenger bæres av noe, raser. Alt det kostet, kommer tilbake.
   collapse() {
     this.weigh();
@@ -437,7 +446,7 @@ export class Hut {
     if (at !== 'hjorne' && (this.parts.has(slot(type, i, j, k + 1)) || (k && this.parts.has(slot(type, i, j, k - 1))))) return 0;
     const [x, z] = [(i + (type === FLOOR || type === TILE || type === ACROSS ? 0.5 : 0)) * T, (j + (type === FLOOR || type === TILE || type === DOWN ? 0.5 : 0)) * T];
     const y = levelOf(k);
-    if (CLEAR.some(([a, b, r]) => Math.hypot(a - x, b - z) < r) && y < 6) return 0;
+    if (this.clear.some(([a, b, r]) => Math.hypot(a - x, b - z) < r) && y < 6) return 0;
     const { head } = this.game;
     if (at === 'flis' && ['pigger', 'totem', 'benk', 'konge', 'banan'].includes(kind) && Math.hypot(head.x - x, head.z - z) < 0.8 && head.y > y && head.y < y + 2.4) return 0; // ikke oppå deg selv
     return Math.max(0, this.held(part));
@@ -483,8 +492,8 @@ export class Hut {
 
   touches(part) { let any = false; this.bearers(part, (key) => { any ||= this.parts.has(key); }); return any; }
 
-  // Delen strålen treffer først.
-  struck(from, way, reach = REACH) {
+  // Delen strålen går gjennom først, som { p, far }.
+  crossed(from, way, reach) {
     const ray = new THREE.Ray(from.clone(), way.clone().normalize());
     const box = new THREE.Box3();
     const hit = new THREE.Vector3();
@@ -500,6 +509,12 @@ export class Hut {
       const far = hit.distanceTo(from) + (box.containsPoint(from) ? 3 : 0);
       if (far < reach && far < (best?.far ?? Infinity)) best = { p, far };
     }
+    return best;
+  }
+
+  // Delen du peker på.
+  struck(from, way, reach = REACH) {
+    let best = this.crossed(from, way, reach);
     if (best) return best.p;
     // Traff den ingen, tas den som er nærmest siktet.
     for (const p of this.parts.values()) {
@@ -657,6 +672,9 @@ export class Hut {
     for (const p of this.parts.values()) if (p.hurt) { const [x, , z] = p.pose.at; const far = Math.hypot(x - from.x, z - from.z); if (!best || far < best.far) best = { x, z, far }; }
     return best;
   }
+
+  // Står det noe på dette gulvet?
+  topped([, i, j, k]) { return this.parts.has(slot(TILE, i, j, k)); }
 
   // Er det bygget noe over dette stedet, nede ved bakken?
   covers(x, z) {

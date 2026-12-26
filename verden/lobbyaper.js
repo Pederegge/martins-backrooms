@@ -341,7 +341,7 @@ export class Pals {
       free: (x, z) => { const p = this.inside(V(x, 0, z)); return this.clear(p.x, p.z); },
       route: (mate, goal) => this.route(mate, goal),
       home: { ...this.outside(V(1.6, 0, 7.4)), r: 3.6 },
-      pals: [],
+      pals: [], yields: true,
     };
     lobby.toys.onGoal = (t) => {
       for (const m of this.mates) if (!m.busy) m.begin(t.by === m.who.id ? 'beat' : 'hop');
