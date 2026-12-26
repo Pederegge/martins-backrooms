@@ -248,7 +248,7 @@ export class Game {
       this.opened.clear();
       this.quest = new Quest(this, Boolean(travelling || single));
       const { resume } = this;
-      if ((!travelling || single) && resume) Object.assign(this.quest, { core: resume.core, survivors: resume.friends, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
+      if ((!travelling || single) && resume) Object.assign(this.quest, { core: resume.core, survivors: resume.friends, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
       if (single) Object.assign(this.quest, { single: true, lives: 1, run: resume?.time ?? 0 });
     }
     this.bane = bane;
