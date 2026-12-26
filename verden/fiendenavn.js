@@ -1,0 +1,6 @@
+// Hva fiendene heter når spillet skal si hvem som tok deg. De samme navnene står i samleboka, se FOES i samlebok-liste.js. Bossene har title i bosser.js.
+const NAMES = {
+  vanlig: 'The thin one', liten: 'The creep', stor: 'The big one', sag: 'The saw', kriger: 'The warrior', skjold: 'The shield', kryper: 'The crawler', hornet: 'The horned',
+  spytter: 'The spitter', kjempe: 'The giant', mutant: 'The mutant', sagmann: 'Saw monster', miniboss: 'The gunner', aal: 'The eel',
+};
+export const nameFor = (monster) => monster?.kind?.title ?? NAMES[monster?.name] ?? 'It';
