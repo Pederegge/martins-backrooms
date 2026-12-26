@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<link rel="icon" href="data:,">
-<title>Chimps</title>
+<link rel="icon" href="bilder/ikon.webp">
+<title>APEduction</title>
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -16,6 +16,7 @@
   main:has(#fetch:not([hidden])) { grid-template-columns: 1fr 380px; }
   @media (max-width: 800px) { main:has(#fetch:not([hidden])) { grid-template-columns: 1fr; } }
   h1 { margin: 0 0 8px; font-size: 40px; line-height: 1.1; overflow-wrap: anywhere; }
+  h1 img { display: block; width: 100%; max-width: 620px; height: auto; }
   h2 { margin: 0 0 12px; font-size: 24px; }
   p { margin: 0 0 20px; }
   button { font: inherit; font-weight: 700; border: 0; border-radius: 14px; background: #3a3524; color: inherit; cursor: pointer; padding: 16px 24px; }
@@ -55,13 +56,13 @@
 <div id="view" hidden></div>
 <main id="menu">
   <section>
-    <h1 id="name">Chimps</h1>
+    <h1 id="name"><img src="bilder/logo.webp" alt="APEduction" width="1581" height="417"></h1>
     <p id="about">Loading</p>
     <button class="main" id="play" disabled>Please wait</button>
     <p id="problem" role="alert"></p>
     <div id="more">
       <button id="again" hidden>New game</button>
-      <button id="map" hidden>Play Chimps</button>
+      <button id="map" hidden>Play APEduction</button>
       <a id="older" href="../trygg/verden/?old" hidden>Older version</a>
       <a id="credits" href="credits.html">Credits</a>
     </div>
