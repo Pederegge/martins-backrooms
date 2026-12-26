@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { loadApes } from './ape.js';
 import { FRIENDS, Mate } from './apeliv.js';
+import { gang, wasHome } from './lagret.js';
+import { Stone } from './steinen.js';
 import { heldSkip } from './film.js';
 import { HandPrints } from './gjormehender.js';
 import { sign } from './hemmelig.js';
@@ -26,6 +28,7 @@ const SHINE = 4.2;                             // så stor er lysflekken på bak
 const HIDE = 9;                                // så langt unna stubben løper vennene dine
 const TELLS = 14;                              // sekunder i jungelen før du får vite om stubben den første gangen
 const SHOWS = { near: 3.2, after: 5, again: 22, most: 3 }; // Kiki klapper for deg når du har vært så nær i så mange sekunder
+const REST = { x: 73.9, z: 76.6 };             // steinen for dem som ikke kom hjem
 const HOME = { x: 74.6, z: 81.6, r: 3.6 };     // der vennene leker
 const [COMES, OVER, BEAM] = [1.6, 7, 7.2];     // sekunder etter at du er oppe: skipet kommer, det er framme, og strålen slås på
 const [HOLDS, LIFT] = [2.2, 4.4];              // sekunder strålen står på deg før du løftes, og så til det er mørkt
@@ -48,17 +51,26 @@ export class Stump {
     this.top = this.low + STUMP.tall;
     bane.plant({ x: STUMP.x, z: STUMP.z, r: STUMP.r, top: this.top, stand: true });
     this.build(group);
-    if (first || !localStorage.getItem(SEEN)) this.company(group);
+    // Etterpå bor de som kom hjem, her, og steinen ligger her for de andre.
+    const { lost } = gang();
+    if (first || !localStorage.getItem(SEEN)) this.company(group, FRIENDS);
+    else if (wasHome()) {
+      this.company(group, FRIENDS.filter((f) => !lost.includes(f.id)));
+      if (lost.length) this.stone = new Stone(game, group, { ...REST, y: ground.at(REST.x, REST.z) }, lost.map((id) => FRIENDS[id]), game.quest.claps);
+      this.rescued = FRIENDS[game.journey?.target.rescued];
+      this.whole = !lost.length;
+    }
   }
 
   // Vennene dine, slik de var før romvesenene kom.
-  company(group) {
+  company(group, who) {
+    if (!who.length) return;
     this.friends = true;
     const { game, chapter } = this;
     const place = { home: { ...HOME }, pals: [], perches: [], ground: (x, z, m) => chapter.tag.ground(x, z, m), free: (x, z, m) => Math.hypot(x - STUMP.x, z - STUMP.z) > STUMP.r + 0.5 && chapter.tag.free(x, z, m) };
     loadApes().then((file) => {
       if (this.gone) return;
-      this.mates = FRIENDS.map((who, i) => new Mate(file, outside, group, place, { x: HOME.x + 1.8 * Math.sin(i * 1.7), z: HOME.z + 1.8 * Math.cos(i * 1.7), heading: i * 2, who, legs: true, sound: game.sound }));
+      this.mates = who.map((who, i) => new Mate(file, outside, group, place, { x: HOME.x + 1.8 * Math.sin(i * 1.7), z: HOME.z + 1.8 * Math.cos(i * 1.7), heading: i * 2, who, legs: true, sound: game.sound }));
       this.cuddle = new Cuddle(game, game.quest?.claps);
       this.cuddle.quiet = () => chapter.tag.on;
       game.cold = true;
@@ -156,6 +168,11 @@ export class Stump {
     if (this.first) {
       if (game.me) game.me.legs = true; // beina er dine til de tar dem
       if (this.time > TELLS && !this.told && !this.on && !chapter.tag.on) { this.told = true; game.say('Climb the stump\nto start the story.', 5); }
+    }
+    if (!this.on && !game.trip) {
+      if (this.rescued && this.time > 2.5) { game.say(this.whole ? 'All four of us.\nHome.' : `${this.rescued.name} is home.`, 5); this.rescued = null; }
+      const who = !chapter.tag.on && this.stone?.update(delta);
+      if (who) { this.chapter.night.jump(0); game.whisk({ to: 'henting', dark: true, friend: who.id }); return; }
     }
     if (!this.on) {
       if (!this.ufo && Math.hypot(head.x - STUMP.x, head.z - STUMP.z) < 5) this.ship();
@@ -395,6 +412,7 @@ export class Stump {
     this.quiet();
     for (const m of [...this.mates]) m.dispose();
     this.prints.dispose();
+    this.stone?.dispose();
     if (this.first && this.game.me) this.game.me.legs = false;
   }
 }
