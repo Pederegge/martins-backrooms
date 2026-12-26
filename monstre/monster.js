@@ -516,7 +516,7 @@ export class Monster {
   beat(sound, volume) {
     const action = this.figure.now;
     const foot = Math.floor((action.time / action.getClip().duration) * 2);
-    if (foot !== this.foot) { this.voice.once(sound, volume); if (sound === 'tramp') { this.weight.step(volume); this.stepped = volume; } } // se stepOf i jaktspill.js
+    if (foot !== this.foot) { if (!(this.voice.far > 24)) this.voice.once(sound, volume); if (sound === 'tramp') { this.weight.step(volume); this.stepped = volume; } } // se stepOf i jaktspill.js
     this.foot = foot;
   }
 

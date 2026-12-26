@@ -374,7 +374,7 @@ export class Copies {
     room.opening = true;
     room.gate.visible = false;
     this.edge(room.door, false);
-    this.game.sound.from('port', room.gate.position.toArray(), { level: 1.5, reach: 8 });
+    this.game.sound.from('port', room.gate.position.toArray(), { level: 0.8, reach: 8 });
     this.friends.refresh();
     for (const c of this.loose) c.hunter = Object.assign(this.walker(c.ape, c.hunter.choices.chase), { state: c.hunter.state, choices: c.hunter.choices, lair: c.hunter.lair, wait: c.hunter.wait });
   }
