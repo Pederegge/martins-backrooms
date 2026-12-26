@@ -32,7 +32,7 @@ export class Treetop {
     this.fires.off();
   }
 
-  get mood() { return { tension: 0.05, hunted: false }; }
+  get mood() { return { tension: 0.1, heat: 0.6, hunted: false, theme: 'tretopp' }; }
 
   get lines() { return ['Above', 'the trees']; }
 
