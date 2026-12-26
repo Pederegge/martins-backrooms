@@ -47,7 +47,7 @@ export class Island {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, world: game.world, time: 0, hushed: true, guards: [], level: 0, alarm: false, wire: 0 });
+    Object.assign(this, { game, bane, world: game.world, time: 0, guards: [], level: 0, alarm: false, wire: 0 });
     this.far = game.camera.far;
     game.camera.far = 320;
     game.camera.updateProjectionMatrix();
