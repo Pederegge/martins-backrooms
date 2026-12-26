@@ -6,6 +6,7 @@ const { open, ROOT } = require('./lib.cjs');
 
 const SKIP = {
   'ting:liv': 'et ekstra liv brukes opp med en gang',
+  'monster:smaa': 'de små rundt bossene er en del av bosskampen, og bossen står i boka', // gjelder alle som begynner slik, se monstre/yngel.js
 };
 // Det som ligger på banene, og hva det heter i boka. evne og nugget står i egne lister og telles der.
 const ITEMS = { sverddel: 'utstyr-sverd', blaster: 'utstyr-pistol', skjold: 'utstyr-skjold1', bue: 'utstyr-bue', evne: 'evne-fart', nugget: 'gull-havet' };
@@ -21,7 +22,7 @@ const ARMS = { Pipe: 'utstyr-ror' };                                            
       known: [...list.KNOWN],
       noPicture: list.ICONS.filter((id) => !bilder.SHOWN.includes(id)),
       wanted: [
-        ...ids('monster', [...Object.keys(monster.KINDS), ...lett.BOSSES.order.map((b) => b.kind), ...Object.keys(horde.BREEDS)]),
+        ...ids('monster', [...Object.keys(monster.KINDS).filter((k) => !k.startsWith('smaa')), ...lett.BOSSES.order.map((b) => b.kind), ...Object.keys(horde.BREEDS)]),
         ...ids('evne', Object.keys(evner.SKILLS)), ...ids('pokal', [...moduser.MODES.map((m) => m.key), ...Object.keys(topp.LISTS)]),
         ...ids('ting', varer.GOODS.filter((g) => g.price && g.slot !== 'dog').map((g) => g.id)), ...ids('hatt', hatter.HATS.map((h) => h.kind)),
         ...ids('del', deler.PARTS.map((p) => p.kind)), ...ids('spill', Object.keys(laaser.LOCKS)), ...ids('minne', minne.MEMORIES),
