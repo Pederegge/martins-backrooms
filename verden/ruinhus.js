@@ -110,7 +110,7 @@ export function column({ wall, iron }, x, z, low, high, r, seed, { tint = [1, 1,
 // Med solid får du bare vite hva som er i veien, så det du støter mot og klatrer på, er det samme som du ser: walls er [ax, az, bx, bz, lo, hi], der hver bit
 // av veggen er tett fra lo til hi, floors er etasjene, og posts er søylene. Høyere enn CLIMB regnes det ikke.
 export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0, worn = 1, open = [], firm = false } = {}, solid = null) {
-  const { wall, concrete, edge, iron } = piles;
+  const { wall, concrete, edge, iron, inside } = piles;
   const nx = Math.max(1, Math.round((x1 - x0) / 4));
   const nz = Math.max(1, Math.round((z1 - z0) / 4));
   const [dx, dz] = [(x1 - x0) / nx, (z1 - z0) / nz];
@@ -218,6 +218,9 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
       if (chip > 0.6) hole.splice(3, 1, [mix(a, b, 0.5), lintel + 0.05], [mix(a, b, 0.32), lintel + 0.24 * chip], [a - 0.12 * chip, lintel + 0.1], [a - 0.2 * chip, lintel - 0.35], [a, lintel - 0.6]);
       else if (chip > 0.35) hole.splice(1, 1, [mix(a, b, 0.4), sill - 0.1], [mix(a, b, 0.7), sill - 0.45 * chip], [b + 0.05, sill - 0.3 * chip], [b, sill + 0.3]);
       holes.push(hole);
+      // Høyt oppe er huset tomt inni. Der får hullet et rom som bare ses.
+      if (f > CLIMB && inside) inside.push({ at: new THREE.Vector3(...spot((a + b) / 2, (sill + lintel) / 2, 0.24)), across: [ux, uz], wide: b - a, high: lintel - sill,
+        room: long / wide.length, floor: (sill + lintel) / 2 - y0, roof: y1 - (sill + lintel) / 2, seed: roll(seed + k * 11 + f * 5 + n) * 50 });
     }
     // Mørkere rett under vinduene og nederst, der vannet har rent.
     sheet(wall, ring, holes, spot, { tint, depth: 0 });

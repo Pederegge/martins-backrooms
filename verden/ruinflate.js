@@ -45,7 +45,8 @@ export async function loadRoom(renderer) {
   renderer?.initTexture(t);
 }
 
-const LIT = /* glsl */`
+export const roomLight = room;
+export const LIT = /* glsl */`
   uniform highp sampler3D uRoom;
   vec2 litAt(vec3 p) {
     vec3 q = (p - vec3(${ROOM.x.toFixed(1)}, ${ROOM.y.toFixed(1)}, ${ROOM.z.toFixed(1)})) / (${ROOM.cell.toFixed(2)} * vec3(${ROOM.nx}.0, ${ROOM.ny}.0, ${ROOM.nz}.0));
@@ -116,6 +117,7 @@ export function surface({ map, relief, over = null, overRelief = null, bright = 
         vec3 light = uSoft * (0.78 + 0.34 * m.y + 0.42 * dot(m, round_)) * (0.21 + 1.1 * lit.r) * hollow;
         vec3 sunny = uSunny * lit.g * max(dot(m, uWay), 0.0) * (0.5 + 0.5 * r.b);
         light += sunny + uSunny * 0.05 * lit.r * max(-m.y + 0.3, 0.0);
+        light += uSunny * 0.032 * hollow * (0.7 + 0.3 * m.y); // støvet i lufta kaster litt varmt lys inn overalt, også i rommene
         light += uBolt * vec3(0.5, 0.6, 0.7) * lit.r;
         // Tak stopper lyset fra titanen. Lysrommet vet hvor det er tak.
         light += gazeOn(vP, m) * smoothstep(0.2, 0.5, lit.r) * (0.4 + 0.6 * r.b);

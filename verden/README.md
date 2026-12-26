@@ -60,7 +60,7 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, romskipet, havet, ruinbyen, 
 - `klang.js`: etterklangen på hvert sted. `underlag.js`: lyden av hendene mot gulv, gress, sand og metall, regnet ut i nettleseren.
 - `stov.js`: støv, pollen og ildfluer i lufta. `komfort.js`: synsfeltet snevres inn i ytterkanten når stikka flytter deg eller du faller, mot kvalme.
 - `atmos.js`: stemningslydene på hvert sted. `veiviser.js`: lysene i gulvet på romskipet. `dypet.js`: havdypet og fallet ned i det. Skjelettet, apehodet, romskipet, porten og steinene lages av `verktoy/dypet.py`, som også tar med hvor mye lys som slipper til i hvert hjørne.
-- `ruinby.js`, `ruinhus.js` og `ruinflate.js`: ruinbyen. `ruinhus.js` lager husene, dekkene, bilvrakene og steinene, og `ruinflate.js` er materialet med ruhet, sot og støv.
+- `ruinby.js`, `ruinhus.js` og `ruinflate.js`: ruinbyen. `ruinhus.js` lager husene, dekkene, bilvrakene og steinene, og `ruinflate.js` er materialet med ruhet, sot og støv. `ruinrom.js` er rommene man bare ser inn i, over der man kan klatre.
   Flatene er fotografert og kommer fra [Poly Haven](https://polyhaven.com) (CC0): Damaged Plaster, Rough Plaster Brick 04, Concrete Debris, Cracked Concrete og Rusty Metal 04. De pakkes med `verktoy/by_bilder.py`.
   Lys og skygge er regnet ut på forhånd og ligger i `bilder/by-lys.webp`. Flytter du noe stort i byen, må bildet lages på nytt med `verktoy/lysrom.js`.
 - `oya.js`, `oykapittel.js`, `snik.js` og `leir.js`: øya, en snikebane. `ROUTES` i `oya.js` er rundene til vaktene, og `HOUSES`, `ACROSS` og `LOOSE` i `leir.js` er murene. Alle murer er høyere enn vaktene, så er det en mur mellom dere, ser de deg ikke.
