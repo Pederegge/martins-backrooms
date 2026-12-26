@@ -339,10 +339,10 @@ export class Companion {
     const cast = !game.scare && !(trip && trip.kind !== 'slutt' && !game.note.visible);
     const speaks = this.who === 'fugl' && note.visible && game.noteLeft > FLIGHT * 0.6;
     this.out = clamp(this.out + (speaks ? delta : -delta) / FLIGHT, 0, 1);
-    // På skulderen sitter den bare når du styrer deg selv.
+    // På skulderen sitter den bare når du styrer deg selv, og ikke når du er gjort om til en ting.
     const rests = !trip || Boolean(trip.free);
     const film = Boolean(game.quest?.finale) && !trip?.free;
-    group.visible = Boolean(this.sits) && cast && !game.quest?.chapter?.disguised && (this.out > 0 || (rests && !film && !game.asleep));
+    group.visible = Boolean(this.sits) && cast && !game.quest?.chapter?.disguised && (this.out > 0 || (rests && !film && !game.asleep && !game.quest?.chapter?.thing));
     if (!group.visible) return;
 
     // Skulderen følger kroppen, ikke blikket, så du kan snu hodet og se på den. På skjerm er hodet og kroppen det samme.
