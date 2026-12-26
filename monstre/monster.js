@@ -85,6 +85,7 @@ export class Monster {
   learn(name, file) {
     if (this.figures[name]) return;
     const figure = new Figure(file, this.light, { own: true, wet: 1 });
+    figure.uniforms.uRim.value = 1.6; // så det synes mot mørket
     figure.spot = this.root.position;
     if (this.moves) {
       const [common, saw] = this.moves;
