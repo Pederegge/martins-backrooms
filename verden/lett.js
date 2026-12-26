@@ -49,24 +49,40 @@ export const EASIEST = 0.65;
 // de gule gangene, det mørke i sørvest, det våte i midten og de blå rommene innerst.
 export const REACH = { 'martins-kart': { apart: 9, zones: [[8, 27], [28, 52], [53, 77], [78, 110]] }, romskip: { apart: 14 } };
 
-// Spillmodusen der du er monsteret. For hver runde: hvor mange aper som gjemmer seg, sekundene du har, og hvor fort de løper mens de har krefter.
-// Etter den siste runden i lista fortsetter det med de samme tallene, men med fem sekunder mindre for hver runde ned til least.
-export const PREY = {
-  rounds: [
-    { chimps: 3, time: 150, run: 1.7 }, { chimps: 4, time: 140, run: 2 }, { chimps: 4, time: 125, run: 2.3 },
-    { chimps: 5, time: 120, run: 2.6 }, { chimps: 6, time: 125, run: 2.7 },
+// Be the monster. En omgang er rounds runder, og plans er rundene etter tur: hvor mange som er monster fra starten, sekundene, og hvor fort apene løper.
+// walk, chase, sight, stamina og sniff er for apene som er monstre. patience er sekunder før de lukter deg bak et forheng, nose hvor ofte de velger stedet ditt, og every hvor mange andre steder de tar først.
+export const CATCH = {
+  rounds: 4, apes: 5, most_bodies: 2,
+  pick: { first: 30, next: 18, all: 1.5 }, head: 12, after: 4, show: 25, // sekunder til å velge, til å gjemme seg, før neste runde, og med vinneren på skjermen
+  points: { take: 15, all: 20, safe: 15, second: 0.5 },                  // for hver du tar, for å ta alle, for å klare hele runden, og for hvert sekund du ikke er tatt
+  plans: [
+    { monsters: 1, time: 110, run: 1.75, walk: 1, chase: 1.45, sight: 5.5, stamina: 5, sniff: 3, patience: 36, nose: 1, every: 3, grace: 7, open: 0.4 },
+    { monsters: 1, time: 80, run: 2, walk: 1.1, chase: 1.5, sight: 6, stamina: 6, sniff: 3, patience: 32, nose: 1.4, every: 2, grace: 6, open: 0.5 },
+    { monsters: 2, time: 100, run: 2.3, walk: 1.15, chase: 1.65, sight: 6.5, stamina: 6, sniff: 3.2, patience: 30, nose: 1.6, every: 2, grace: 5, open: 0.55 },
+    { monsters: 2, time: 90, run: 2.4, walk: 1.2, chase: 1.7, sight: 7, stamina: 7, sniff: 3.5, patience: 27, nose: 1.8, every: 2, grace: 4, open: 0.6 },
+    { monsters: 2, time: 90, run: 2.6, walk: 1.25, chase: 1.8, sight: 7.5, stamina: 8, sniff: 4, patience: 25, nose: 2, every: 1, grace: 3.5, open: 0.65 },
+    { monsters: 2, time: 95, run: 2.7, walk: 1.3, chase: 1.85, sight: 7.5, stamina: 8, sniff: 4, patience: 24, nose: 2, every: 1, grace: 3, open: 0.7 },
   ],
-  least: 80, tired: 1.2, breath: 4.5, bonus: 5, head: 8, mercy: 15, most: 45, // mercy er sekunder ekstra for hver gang du taper runden, og most det meste du får
+  step: 2, more: 0.03, most: 0.18, // så mange trinn lenger ute begynner neste omgang, og så mye fortere går det etter det siste
+  tired: 1.2, breath: 4.5,
 };
 
 // De uendelige gangene. floors er hvor mange monstre og hvilke slag det er på hver etasje, og siste linje gjelder videre nedover.
 export const DEEPER = {
   lives: 3,
-  floors: [['vanlig'], ['liten'], ['sag'], ['vanlig', 'liten'], ['stor', 'kryper'], ['sag', 'hornet'], ['vanlig', 'kryper', 'stor'], ['sag', 'liten', 'hornet'], ['kjempe', 'kryper', 'sag']],
-  calm: (floor) => Math.max(8, 19 - 2 * floor),                  // sekunder du får i fred når du kommer
-  fierce: (floor) => Math.min(1.3, 0.82 + 0.055 * (floor - 1)), // hvor raske og våkne de er, der 1 er vanlig
+  time: 100,                                                      // sekunder på klokka når du begynner
+  bonus: (floor) => Math.max(28, 72 - 5 * floor),                // og så mange du får når du kommer ned hit
+  points: { floor: 25, banana: 5, gold: 50 },                     // og ett for hvert sekund du holder ut
+  bunches: (floor) => Math.min(11, 5 + floor),                    // klaser med bananer
+  floors: [['vanlig'], ['liten', 'vanlig'], ['sag', 'liten'], ['vanlig', 'liten', 'kryper'], ['stor', 'kryper', 'sag'], ['sag', 'hornet', 'liten'], ['vanlig', 'kryper', 'stor', 'liten'], ['sag', 'liten', 'hornet', 'kryper'], ['kjempe', 'kryper', 'sag', 'hornet']],
+  calm: (floor) => Math.max(3, 9 - floor),                        // sekunder du får i fred når du kommer
+  later: (floor) => Math.max(1, 5 - floor / 2),                   // og så mye lenger for hvert monster til
+  fierce: (floor) => Math.min(1.45, 0.86 + 0.07 * (floor - 1)),  // hvor raske og våkne de er, der 1 er vanlig
   restless: (floor) => Math.max(9, 20 - 1.5 * floor),           // sekunder uten å ha sett deg før et monster går dit du er
-  patience: (floor) => Math.max(75, 170 - 10 * floor),          // sekunder før alle vet hvor du er
+  nose: (floor) => Math.max(3.5, 11 - floor),                     // sekunder mellom hver gang ett av dem får teften av deg
+  rest: (floor) => Math.max(1.5, 7 - 0.7 * floor),                // lenger enn dette hviler de ikke etter en jakt
+  arrows: (floor) => Math.max(1, 7 - floor),                      // piler på veggene som viser veien
+  last: 4.2,                                                      // så fort kan de løpe når tiden er ute, i meter i sekundet
   size: (floor) => Math.min(23, 11 + floor),                    // hvor bredt gulvet er, i ruter
 };
 
@@ -89,22 +105,6 @@ export const BOSSES = {
     { kind: 'kjempeboss', name: 'The giant', danger: 0.7, helpers: ['liten', 'kryper'], pace: { pause: 0.2, windup: 0.72, steady: 1, together: 2, firm: 2 }, prize: 'liv' },
     { kind: 'titan', name: 'The titan', blows: 70, danger: 0.7, helpers: ['kryper'], pace: { pause: 0.4, windup: 0.8, steady: 1 } }, // se monstre/kjempekamp.js
   ],
-};
-
-// Gjemsel. For hver natt: sekundene du har til å gjemme deg, sekundene det varer, monsteret, hvor fort det går og jager, hvor langt det ser i mørket,
-// hvor lenge det orker å jage og snuser på hvert sted, sekundene du kan bli på ett sted før det lukter deg, hvor gjerne det leter akkurat der du er,
-// og hvor mange andre steder det høyst snuser på før det er din tur. grace er sekundene du får på deg etter «Move!»,
-// og open hvor ofte det går rett mot deg når du ikke har gjemt deg.
-export const NIGHTS = {
-  lives: 3,
-  nights: [
-    { head: 25, time: 60, kind: 'vanlig', walk: 0.9, chase: 1.35, sight: 5, stamina: 5, sniff: 3, patience: 40, nose: 1, every: 2, grace: 7, open: 0.45 },
-    { head: 20, time: 75, kind: 'vanlig', walk: 1, chase: 1.5, sight: 6, stamina: 6, sniff: 3.5, patience: 36, nose: 1.8, every: 2, grace: 6, open: 0.55 },
-    { head: 18, time: 90, kind: 'kryper', walk: 1.1, chase: 1.6, sight: 6.5, stamina: 6, sniff: 4, patience: 33, nose: 1.6, every: 2, grace: 5, open: 0.6 },
-    { head: 15, time: 100, kind: 'hornet', walk: 1.15, chase: 1.7, sight: 7, stamina: 7, sniff: 4.5, patience: 30, nose: 1.8, every: 1, grace: 4, open: 0.65 },
-    { head: 13, time: 110, kind: 'kryper', walk: 1.25, chase: 1.8, sight: 7.5, stamina: 8, sniff: 5, patience: 27, nose: 2, every: 1, grace: 3, open: 0.7 },
-  ],
-  more: { time: 10, most: 150 }, // og så mye lengre blir hver natt etter det
 };
 
 // Kokosnøttkastingen. Runden er lik hver gang, så poengene kan sammenlignes. Tallene i par går fra starten av runden til slutten.

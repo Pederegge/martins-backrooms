@@ -96,7 +96,8 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `moduser.js`: lista over spillmodusene, tavla i lobbyen der man velger, rekordene (bare i nettleseren), og det man hadde med fra historien, som legges til side og gis tilbake. En ny modus er en linje i lista, et kart i `MAPS` i `bane.js` og en fil med et kapittel.
 - `ganger.js`: lager ganger og rom som er nye hver gang, med forheng man kan gjemme seg bak og en port inn til startrommet.
 - `bli-monster.js`: Bli monsteret, der apene gjemmer seg og man leter etter dem. Tallene for rundene er `PREY` i `lett.js`.
-- `uendelig.js`: Uendelige ganger, der man leter etter portalen ned til neste etasje. Tallene er `DEEPER` i `lett.js`.
+- `uendelig.js`: Uendelige ganger, der man leter etter portalen ned til neste etasje før klokka er ute. Hver etasje gir mer tid, og poengene er sekunder, etasjer og bananer (`frukt.js`). Tallene er `DEEPER` i `lett.js`.
+- `gangrom.js`: innredningen i gangene fra `ganger.js`: tak med hull, karmer, rør, møbler, piler og spor på veggene. Kall `dress(bane, …)` når kartet er ferdig satt opp.
 - `gjemsel.js`: Gjemsel i mørket, der ett monster leter bak forhengene. Tallene er `NIGHTS` i `lett.js`.
 - `medspillere.js`: medspillere som styres av spillet, med hvert sitt navn, ape og lynne. `gjemmere.js` er det de gjør i Gjemsel.
 - `kokos.js`: kokosnøttkastingen. Ett minutt på et dekk i tretoppene, der du kaster på blinker om kapp med apene i `kastere.js`. Et kast mot gongen setter i gang runden. Tallene står som `COCONUTS` i `lett.js`, og musikken er laget fra grunnen til dette spillet.
