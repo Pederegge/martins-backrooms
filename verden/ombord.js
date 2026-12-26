@@ -17,15 +17,27 @@ export async function loadFittings(renderer) {
   return file.parts;
 }
 
+// Taket kan rives av, se arrest.js. Det er stedet på gulvet, hvor langt ut det går i meter, og sekundene siden det begynte.
+export const torn = { value: new THREE.Vector4(0, 0, 0, 0) };
+
 const LIGHT = /* glsl */`
   attribute vec3 lightS, lightA, lightB; attribute vec2 turned;
-  uniform vec4 uLevels; uniform float uGain; uniform vec3 uAmbient;
+  uniform vec4 uLevels, uTorn; uniform float uGain; uniform vec3 uAmbient;
   varying vec2 vUv; varying vec3 vWorld, vLight, vN; varying mat3 vTurn;
   void main() {
     vUv = uv;
     vec4 w = modelMatrix * vec4(position, 1.0);
+    // Hver bit av taket har sitt eget tall i lengden på turned, så de rives løs hver for seg.
+    float own = length(turned);
+    vec2 way = turned / own;
+    float far = distance(w.xz, uTorn.xy);
+    if (uTorn.w > 0.0 && own > 1.001 && far < uTorn.z) {
+      float t = max(0.0, uTorn.w - (own - 1.0) * 0.9);
+      w.y += 1.5 * t + 9.0 * t * t;
+      w.xz += (w.xz - uTorn.xy) * 0.9 * t * t + vec2(sin(own * 40.0), cos(own * 40.0)) * 2.0 * t * t;
+    }
     vWorld = w.xyz;
-    vTurn = mat3(modelMatrix) * mat3(turned.x, 0.0, -turned.y, 0.0, 1.0, 0.0, turned.y, 0.0, turned.x);
+    vTurn = mat3(modelMatrix) * mat3(way.x, 0.0, -way.y, 0.0, 1.0, 0.0, way.y, 0.0, way.x);
     vN = mat3(modelMatrix) * normal;
     vLight = (lightS * uLevels.x + lightA * uLevels.y + lightB * uLevels.z) * uGain + uAmbient;
     gl_Position = projectionMatrix * viewMatrix * w;
@@ -34,7 +46,7 @@ const LIGHT = /* glsl */`
 let solid, words;
 function materials() {
   solid ??= new THREE.ShaderMaterial({
-    uniforms: { ...look.shared, ...maps },
+    uniforms: { ...look.shared, ...maps, uTorn: torn },
     vertexShader: LIGHT,
     fragmentShader: /* glsl */`
       uniform sampler2D uMap, uForm, uData, uNoise; uniform vec4 uLevels;
@@ -65,7 +77,7 @@ function materials() {
       }`,
   });
   words ??= new THREE.ShaderMaterial({
-    uniforms: { ...look.shared, ...maps }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: { ...look.shared, ...maps, uTorn: torn }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: LIGHT,
     fragmentShader: /* glsl */`
       uniform sampler2D uSigns; varying vec2 vUv; varying vec3 vWorld, vLight;
@@ -97,7 +109,7 @@ function lightAround(light, { x, y = 0, z, turn = 0, out = 0.55 }, tall) {
   return LAYERS.filter((h, i) => !i || LAYERS[i - 1] < tall + y).map((h) => ({ h, sides: SIDES.map((n) => light.at(ax, Math.min(h, 3.5), az, ...n)) }));
 }
 
-// places er { name, x, y, z, turn, out, dim }. Svarer med ferdige former. live gir én form for seg selv som kan flyttes og snus.
+// places er { name, x, y, z, turn, out, dim, own }. own er over 1 for det som kan rives av. Svarer med ferdige former. live gir én form for seg selv som kan flyttes og snus.
 export function fit(parts, light, places, live = false) {
   const { solid: metal, words: print } = materials();
   const bins = new Map();
@@ -116,7 +128,7 @@ export function fit(parts, light, places, live = false) {
     const index = new (points > 65535 ? Uint32Array : Uint16Array)(corners);
     let [first, at] = [0, 0];
     for (const [p, g] of list) {
-      const { turn = 0, y = 0, dim = 1 } = p;
+      const { turn = 0, y = 0, dim = 1, own = 1 } = p;
       const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
       const { position, normal, uv } = g.attributes;
       g.boundingBox ?? g.computeBoundingBox();
@@ -130,7 +142,7 @@ export function fit(parts, light, places, live = false) {
         made.position.set(live ? [px, py, pz] : [p.x + px * cos + pz * sin, h, p.z + pz * cos - px * sin], k * 3);
         made.normal.set(live ? [nx, ny, nz] : n, k * 3);
         made.uv.set([uv.getX(i), uv.getY(i)], k * 2);
-        made.turned.set(live ? [1, 0] : [cos, sin], k * 2);
+        made.turned.set(live ? [1, 0] : [cos * own, sin * own], k * 2);
         // Mellom de to nærmeste høydene, og de tre sidene flaten vender mot.
         let j = 0;
         while (j < layers.length - 2 && layers[j + 1].h < h) j++;

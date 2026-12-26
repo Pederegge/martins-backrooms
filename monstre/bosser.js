@@ -5,7 +5,7 @@ import { KINDS } from './monster.js';
 // Kroppene som bare er bosser. De er bygget av verktoy/lag_bosser.py, og har sine egne bevegelser.
 export const BOSS_FIGURES = {
   golem: './figurer/boss-golem.glb', edderkopp: './figurer/boss-edderkopp.glb', bukk: './figurer/boss-bukk.glb', orm: './figurer/boss-orm.glb',
-  bamse: './figurer/bamse.glb', romvesen: './figurer/romvesen-2.glb',
+  bamse: './figurer/bamse-2.glb', romvesen: './figurer/romvesen-2.glb',
 };
 
 // dizzy er hvor lenge de blir satt ut av et slag, der 1 er som de andre.
@@ -18,7 +18,7 @@ const BODY = { ...HARD, own: true };
 Object.assign(KINDS, {
   golemboss: { title: 'The rock', tall: 1.75, eats: 'hånd', ...BODY, figure: 'golem', health: 18, size: 2.1, pitch: 0.38, glow: { Glød: [1, 0.42, 0.07] }, molten: [2.6, 0.95, 0.16], set: ['steinslag', 'steinsmell', 'steinhopp'], more: ['steinras'], stride: { Gå: 0.7, Løp: 1.8 }, choices: { walk: 1.0, chase: 1.5, sight: 30, memory: 30, reach: 2.1 } },
   sagboss: { title: 'The saw', tall: 1.5, ...KINDS.miniboss, ...HARD, calls: [], second: null, health: 21, size: 1.8, set: ['sag', 'virvel'], more: ['kjempe'] },
-  bamseboss: { title: 'The teddy', tall: 1.0, eats: 'hånd', ...BODY, figure: 'bamse', tint: { Kropp: [0.13, 0.075, 0.08] }, glow: { Øyne: [1.6, 0.12, 0.05] }, health: 24, size: 2.8, pitch: 0.6, set: ['bamseklem', 'bamseplask'], more: ['bamsefall', 'bamserull'], stride: { Gå: 0.5, Løp: 0.6 }, choices: { walk: 1.0, chase: 1.7, sight: 30, memory: 30, reach: 1.5 } },
+  bamseboss: { title: 'The teddy', tall: 1.0, eats: 'hånd', ...BODY, figure: 'bamse', tint: { Kropp: [1.25, 0.62, 0.22], Råtten: [1.35, 1.15, 0.95] }, glow: { RåttenØyne: [1.6, 0.12, 0.05] }, rots: { wait: 2.2, long: 4 }, health: 24, size: 2.8, pitch: 0.6, set: ['bamseklem', 'bamseplask'], more: ['bamsefall', 'bamserull'], stride: { Gå: 0.5, Løp: 0.6 }, choices: { walk: 1.0, chase: 1.7, sight: 30, memory: 30, reach: 1.5 } },
   edderkoppboss: { title: 'The spider', tall: 1.2, eats: 'munn', ...BODY, figure: 'edderkopp', health: 28, size: 2.0, pitch: 0.8, web: true, calls: ['kryper', 'kryper'], set: ['edderspinn', 'edderhugg', 'edderfall'], more: ['eddernett', 'edderbyks'], stride: { Gå: 0.9, Løp: 2.8 }, choices: { walk: 1.6, chase: 2.2, sight: 30, memory: 30, reach: 1.9 } },
   bukkboss: { title: 'The ram', tall: 1.55, ...BODY, figure: 'bukk', health: 32, size: 2.0, pitch: 0.48, set: ['bukkstang', 'bukkhorn', 'bukktramp'], more: ['bukkstorm'], stride: { Gå: 0.65, Løp: 3.6 }, choices: { walk: 1.2, chase: 2.2, sight: 30, memory: 30, reach: 2.0 } },
   skjoldboss: { title: 'The warrior', tall: 1.4, ...KINDS.skjold, moves: null, ...HARD, health: 32, shield: 7, size: 1.9, pitch: 0.52, set: ['kriger', 'skjoldstoet', 'skjoldtrippel'], more: ['hornet', 'kjempe'], choices: { ...KINDS.skjold.choices, reach: 1.4 } },

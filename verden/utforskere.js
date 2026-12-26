@@ -29,6 +29,7 @@ export class Explorers extends Squad {
       blind: (bot, at) => { const [a, b] = [curtains.at(bot.x, bot.z), curtains.at(at.x, at.z)]; return a !== b && ((a && a.open < 0.35 && gap(at, bot) > 3) || (b && b.open < 0.35)); } });
     crew = this.coming.map((p) => p.name);
     this.chapter = chapter;
+    this.place.yields = true;
     this.cells = bane.inside.map((c) => ({ i: cellIndex(c.x, c.y), at: centre(c) })).filter(({ at }) => gap(at, chapter.exit) > 1.4);
     this.nooks = curtains.list.map((nook) => {
       const out = nook.holder.position.clone().sub(nook.middle).setY(0).normalize();

@@ -79,12 +79,14 @@ const read = (dir) => new Map(fs.readdirSync(dir).filter((f) => f.endsWith('.jso
 function weigh(dir, before) {
   const now = read(dir), old = read(before);
   if (fs.existsSync(path.join(dir, 'krasj.txt'))) stop('Steder', fs.readFileSync(path.join(dir, 'krasj.txt'), 'utf8').slice(0, 300));
-  for (const name of old.keys()) if (!now.has(name)) stop('Steder', `${name} finnes ikke lenger. Er det meningen, si fra til den som legger ut`);
+  const bare = (name) => name.replace(/^\d+-/, ''); // nummeret er plassen på testsiden, og den kan byttes
+  const here = new Set([...now.keys()].map(bare));
+  for (const name of old.keys()) if (!here.has(bare(name))) stop('Steder', `${name} finnes ikke lenger. Er det meningen, si fra til den som legger ut`);
   for (const [name, p] of now) {
     if (p.errors.length) { stop('Steder', `${name} gir feil: ${p.errors[0].slice(0, 200)}`); if (p.calls === undefined) continue; }
     if (p.left === false) stop('Steder', `${name}: menyen kommer ikke tilbake når man går ut av brillene`);
     if (p.sunk > 0.1) stop('Steder', `${name}: kroppen står ${p.sunk} m nede i gulvet når man huker seg`);
-    const most = LIMITS.steder[name] ?? LIMITS.nytt;
+    const most = LIMITS.steder[bare(name)] ?? LIMITS.nytt;
     if (p.calls > most.calls) stop('Tyngde', `${name} har ${p.calls} tegnekall, og grensen er ${most.calls}. Før: ${old.get(name)?.calls ?? 'nytt sted'}`);
     if (p.tris > most.tris) stop('Tyngde', `${name} har ${p.tris} trekanter, og grensen er ${most.tris}. Før: ${old.get(name)?.tris ?? 'nytt sted'}`);
   }

@@ -1,45 +1,30 @@
 // Slutten: du setter deg i romjageren, starter den mens et romvesen prøver å knuse ruta, styrer den selv forbi kometene, finner jorda og setter hyperfart hjem.
-// De av vennene dine som klarte seg, sitter bak deg. Hjemme venter jungelen, og rulleteksten kommer mens dere leker der.
+// De av vennene dine som klarte seg, sitter bak deg. Hjemme venter jungelen, og rulleteksten henger i verdensrommet, så dere flyr forbi den, se rulletekst.js.
 import * as THREE from 'three';
 import { WindowAttack } from '../monstre/vindu.js';
 import { Cockpit } from './cockpit.js';
 import { Fighter } from './jager.js';
 import { Flight, NOSE } from './flytur.js';
 import { Film } from './film.js';
-import { Space, canvasTexture, earth, planet, ringOf, shader } from './kosmos.js';
+import { Space, earth, planet, ringOf, shader } from './kosmos.js';
 import { Homecoming } from './hjemkomst.js';
 import { Crew } from './mannskap.js';
 import { loadJungle } from './jungel.js';
 import { loadApes } from './ape.js';
-import { LOGO, logoImage } from './logo.js';
+import { Credits, LONG } from './rulletekst.js';
 import { won } from './ett-liv.js';
 import { madeIt } from './lagret.js';
-import { did } from './oppgaver.js';
+import { home as gotHome } from './oppgaver.js';
 
-const [CLIMB, TUNNEL, FLY, HYPER, HOME] = [7.5, 7, 40, 9, 11]; // sekunder i hver del av turen
+const ROLLS = 2.5;        // sekunder ut i verdensrommet før det første navnet dukker opp
+const [CLIMB, TUNNEL, FLY, HYPER, HOME] = [7.5, 7, ROLLS + LONG, 9, 11]; // sekunder i hver del av turen
 const RISES = [3.1, 4.7]; // når cockpiten løfter seg opp rundt deg
 const SHUT = [4.8, 5.7];  // når kalesjen legger seg over deg
 const START = [-2.4, -2.9, -10]; // der jageren er når du ser den først
 const LETGO = [0.5, 2.6]; // sekunder ut i tunnelen: når romvesenet mister taket, og når vingene begynner å slå seg ut
 const LATE = 24;          // finner du ikke jorda på så lenge, gjør jageren det
-const [ROLLS, CREDITS] = [4, 34]; // sekunder ut i verdensrommet før rulleteksten begynner, og hvor lenge den varer
-const [AWAY, TALL] = [30, 60]; // hvor langt foran jageren den er, og hvor lang, i meter. Steiner som er nærmere, går foran den
-const [LOW, HIGH] = [-1.5, 15]; // den kommer opp bak dashbordet, og er borte så høyt oppe
 const SETTLED = 7;        // sekunder hjemme før den varme musikken kommer
 const PATIENCE = 22;      // gjør du ikke noe, tar jageren det trinnet selv
-const LOGO_WIDE = 860;    // logoen øverst i rulleteksten, i bildepunkter
-const LOGO_HIGH = 190;    // plassen den får, regnet som en linje tekst
-const TEXT = [
-  ['', LOGO_HIGH],
-  ['Ideas, maps and monsters', 44], ['Martin', 84], ['', 40],
-  ['Made together with', 44], ['Dad', 84], ['', 40],
-  ['Code, pictures and sound', 44], ['Claude', 84], ['', 40],
-  // Lisensen (CC BY 4.0) krever at de som tok opp sjimpansene, er nevnt.
-  ['Wild chimpanzee recordings (changed)', 34], ['Schel et al. 2013, PLoS ONE, CC BY 4.0', 34], ['', 40],
-  // Lisensen krever at fiolinistene er nevnt.
-  ['Violin', 44], ['John Garner', 56], ['MinJi Kim', 56], ['Ko Donghwi (Team DR)', 56], ['Bach Violin Dataset, CC BY 3.0, edited', 32],
-];
-
 
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -106,7 +91,7 @@ export class Finale extends Film {
     this.fighter = new Fighter(game, this.cockpit.root);
     this.window = this.cockpit.window;
     this.crew = new Crew(game, this.cockpit.root, friends);
-    this.credits();
+    this.credits = new Credits(this.flight);
     for (const e of game.sound.emitters) game.sound.remove(e);
     // Nøkkelen først og den store knappen sist. Spakene og de andre knappene kommer i ny rekkefølge hver gang.
     const [key, left, right, a, b, c, launch] = this.cockpit.list;
@@ -147,35 +132,6 @@ export class Finale extends Film {
     this.group.updateMatrixWorld(true);
     // Lyset i verden følger retningen du satte deg i.
     this.turned = this.sun.clone();
-  }
-
-  // Rulleteksten stiger opp mellom kometene foran jageren.
-  credits() {
-    const { pen, map } = canvasTexture(1024, 2048);
-    pen.textAlign = 'center';
-    pen.lineJoin = 'round';
-    logoImage().then((logo) => { pen.drawImage(logo, 512 - LOGO_WIDE / 2, 20, LOGO_WIDE, LOGO_WIDE / LOGO); map.needsUpdate = true; }, () => {});
-    let y = 20;
-    for (const [text, size] of TEXT) {
-      y += size * 1.15;
-      pen.font = `800 ${size}px system-ui, sans-serif`;
-      // En mørk kant, så den kan leses mot løvet også.
-      Object.assign(pen, { fillStyle: '#ffe39a', strokeStyle: 'rgba(10, 16, 10, 0.75)', lineWidth: 6 + size * 0.1 });
-      if (text) { pen.strokeText(text, 512, y); pen.fillText(text, 512, y); }
-      y += size * 0.3;
-    }
-    this.lines = TALL * (y / 2048); // så langt ned på bildet det er tekst, i meter
-    map.anisotropy = 4;
-    this.crawl = new THREE.Mesh(new THREE.PlaneGeometry(TALL / 2, TALL), new THREE.ShaderMaterial({
-      uniforms: { uMap: { value: map }, uFrom: { value: 0 }, uTo: { value: 1 } }, transparent: true, depthWrite: false,
-      vertexShader: 'varying vec2 vUv; varying float vY; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vY = (modelMatrix[3].y + position.y); gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'uniform sampler2D uMap; uniform float uFrom, uTo; varying vec2 vUv; varying float vY; void main() { vec4 t = texture2D(uMap, vUv); gl_FragColor = vec4(t.rgb, t.a * smoothstep(uFrom, uFrom + 2.0, vY) * smoothstep(uTo, uTo - 4.0, vY));\n#include <colorspace_fragment>\n}',
-    }));
-    this.crawl.renderOrder = 5;
-    this.crawl.visible = false;
-    this.crawl.frustumCulled = false;
-    this.group.add(this.crawl);
-    this.crawlMap = map;
   }
 
   // Bryteren som skal tas i nå, eller null.
@@ -290,7 +246,7 @@ export class Finale extends Film {
     const { uOutside } = cockpit.uniforms;
     uOutside.value.set(0.05, 0.1, 0.08).lerp(warp > 0.2 ? new THREE.Vector3(0.35, 0.6, 1.1) : new THREE.Vector3(0.42, 0.38, 0.36), outside);
     const flying = part !== 'inn' && !busy;
-    cockpit.update(delta, { power: this.power, alarm, wanted: this.wanted(), waited: this.idle, open, sight: !flying || this.enemy ? 0 : this.crawl.visible ? 0.25 : 1, // svakt mens rulleteksten går, så den kan leses
+    cockpit.update(delta, { power: this.power, alarm, wanted: this.wanted(), waited: this.idle, open, sight: !flying || this.enemy ? 0 : this.credits.showing ? 0.25 : 1, // svakt mens rulleteksten går, så den kan leses
       speed: warp + 0.1, stick: part === 'tunnel' ? Number(time > LETGO[1]) : flown ? 1 : 0 });
     // Vingene slår seg ut når romvesenet er borte, og mens du fortsatt er i tunnelen.
     if (part === 'tunnel') this.once('metall', LETGO[1] + 0.4);
@@ -344,7 +300,7 @@ export class Finale extends Film {
       if (time > HYPER) {
         const { quest } = game;
         if (quest.single) game.say(won(quest), 8);
-        else { madeIt(); did('hjem'); }
+        else { madeIt(); gotHome(); }
         this.go('hjem');
       }
     }
@@ -375,7 +331,7 @@ export class Finale extends Film {
     this.sunny.applyQuaternion(flight.away.getWorldQuaternion(new THREE.Quaternion()));
     this.sun.copy(this.sunny);
     if (part === 'fly') {
-      this.roll(time - ROLLS);
+      if (time > ROLLS) this.credits.update(delta);
       if (time > FLY && !flight.threat()) this.find();
       return;
     }
@@ -391,17 +347,6 @@ export class Finale extends Film {
     game.sound.once('ping');
     game.shudder?.(0.6, 120);
     game.say('Hit LAUNCH!', 5);
-  }
-
-  // Teksten følger jageren, så den kan leses mens du styrer.
-  roll(t) {
-    const { crawl, group } = this;
-    crawl.visible = t > 0 && t < CREDITS;
-    if (!crawl.visible) return;
-    const span = this.lines + HIGH - LOW;
-    crawl.position.set(0, LOW - TALL / 2 + (t / CREDITS) * span, -AWAY);
-    crawl.material.uniforms.uFrom.value = group.position.y + LOW;
-    crawl.material.uniforms.uTo.value = group.position.y + HIGH;
   }
 
   // Steinene tynnes ut, og jorda dukker opp et stykke unna kursen din.
@@ -470,7 +415,7 @@ export class Finale extends Film {
     this.enemy?.stop();
     this.fighter.dispose();
     this.cockpit.dispose();
-    this.crawlMap?.dispose();
+    this.credits.dispose();
     super.dispose();
   }
 }

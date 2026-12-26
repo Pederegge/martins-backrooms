@@ -308,6 +308,7 @@ export class Deep extends Colossus {
     this.boss.health = 0;
     game.dropAmmo?.(this.face ?? new THREE.Vector3(this.x, 0, this.z), 3);
     this.go('dør');
+    game.onFell?.({ health: 80 }, { x: this.x, y: 4, z: this.z });
     game.slow(0.7, 0.3);
     game.sound.from('blekkbrol', [this.x, 3, this.z], { level: 1.6, rate: 0.7, reach: 14 });
     game.world.arena?.cheer(7);

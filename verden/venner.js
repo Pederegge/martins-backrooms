@@ -24,7 +24,8 @@ const [NEAR, STUNS] = [2.6, 2]; // når et monster er så nær deg, brøler Bo d
 const [BEHIND, WARNS] = [7, 9]; // så langt bak deg hører Pip et monster, og sekunder mellom hver gang den sier fra
 const SEATS = [[0.75, 0.6], [-0.75, 0.2], [0.3, -1.5], [-0.3, -2.3]]; // der de sitter på jageren, til siden og framover, i meter
 const LEAP = 0.7;
-const LEAPS = 7;             // så nær porten må du være før de hopper gjennom
+const DOWN = 2.2;             // så lenge ligger den som ble slått over ende
+const [ROOM, CALM] = [2.2, 1.6]; // så langt unna deg holder de seg når det er fare, så du kan svinge sverdet og rygge, og ellers
 
 const V = (...a) => new THREE.Vector3(...a);
 const down = V(0, -1, 0);
@@ -65,7 +66,8 @@ export class Beam {
 export class Friends {
   // spots er der de sitter når du kommer, som [x, z] i meter, eller null når de er rundt deg. ids er hvem av dem som er med.
   // ways er veien rundt murene på kart som ikke har ruter, light lyset på dem, og perches stammene de kan klatre i.
-  constructor(quest, spots, { home, ids = FRIENDS.map((f) => f.id), ways = null, light = null, perches = null }) {
+  // thrown betyr at de kastes ned fra lufta.
+  constructor(quest, spots, { home, ids = FRIENDS.map((f) => f.id), ways = null, light = null, perches = null, thrown = false }) {
     this.quest = quest;
     this.game = quest.game;
     this.mates = [];
@@ -96,6 +98,7 @@ export class Friends {
       this.file = file;
       for (const id of this.ids) if (!spots || spots[id]) this.add(id, ...(spots?.[id] ?? [home.x, home.z]));
       if (!spots) this.gather(home);
+      if (thrown) for (const [i, mate] of this.mates.entries()) mate.drop = { high: 9 + 2.5 * i, speed: 0 };
       game.cold = true;
     }).catch((error) => { console.error(error); game.onTrouble?.(error); });
   }
@@ -126,7 +129,7 @@ export class Friends {
       if (gap(mate, { x, z }) < beyond) continue;
       mate.leave();
       for (let k = 0; k < 16; k++) {
-        const [a, r] = [back + (i % 2 ? 1 : -1) * (0.55 + 0.9 * (i >> 1) + 0.25 * (k % 7)), 1.5 + 0.1 * k];
+        const [a, r] = [back + (i % 2 ? 1 : -1) * (1 + 0.7 * (i >> 1) + 0.25 * (k % 7)), 1.5 + 0.1 * k];
         const at = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r };
         if (!this.free(at.x, at.z)) continue;
         Object.assign(mate.chimp, at, { ground: this.place.ground(at.x, at.z) });
@@ -168,20 +171,22 @@ export class Friends {
     const { game } = this;
     if (!this.mates.length) return;
     this.clock += delta;
-    if (this.gate) this.pass();
     const fighting = this.quest.fight?.state === 'slag';
     if (this.hush > 0) this.hush -= delta;
     const { forward } = game;
     const foes = fighting || this.scares?.().some((s) => gap(s, game.head) < 9);
     this.place.sight = foes && Math.hypot(forward.x, forward.z) > 0.2 ? { way: Math.atan2(forward.x, forward.z) } : null;
+    this.place.yields = !this.caged && !this.ride && !this.gate;
+    this.place.room = foes ? ROOM : CALM;
     if (fighting) { this.grief = null; this.hunt(delta); this.help(delta); }
     else {
       this.wait = FIRST;
       this.calm();
-      if (!this.caged && !this.ride && !this.gate && !this.grief && this.quest.fight?.state !== 'konsoll' && !this.scares?.().some((s) => gap(s, game.head) < 9)) this.cuddle.update(delta, this.left);
+      if (!this.caged && !this.ride && !this.grief && this.quest.fight?.state !== 'konsoll' && !this.scares?.().some((s) => gap(s, game.head) < 9)) this.cuddle.update(delta, this.left);
     }
     for (const mate of [...this.mates]) {
       if (mate.taken !== undefined) { this.lift(delta, mate); continue; }
+      if (mate.drop) { this.plummet(delta, mate); continue; }
       if (this.ride && this.settle(delta, mate)) continue;
       mate.update(delta, game.head, this.wish(mate, fighting));
       const far = gap(mate, game.head);
@@ -194,8 +199,10 @@ export class Friends {
     const { game } = this;
     if (this.caged) return { x: this.place.home.x, z: this.place.home.z, close: 0.5 };
     if (this.ride) return { x: this.ride.x + 1.9 * Math.sign(SEATS[mate.id][0]), z: this.ride.z + SEATS[mate.id][1], close: 0.4, speed: 3 };
+    if (mate.act?.name === 'knocked') return { x: mate.x, z: mate.z, act: 'knocked' };
     if (this.hush > 0 && this.torn && !mate.hunter) return { x: mate.x, z: mate.z, act: 'reach', more: { to: this.torn } };
     if (mate.hunter && mate.chased > RUNS) return { x: mate.x, z: mate.z, act: 'cower' };
+    if (this.post) return { ...this.post(mate), close: 0.3 };
     const near = fighting ? game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0 && !m.prey).sort((a, b) => gap(a.hunter, mate) - gap(b.hunter, mate))[0] : null;
     const threat = mate.hunter ?? (near && gap(near.hunter, mate) < SCARY ? near : null);
     if (threat) return this.away(mate, threat.hunter);
@@ -325,7 +332,7 @@ export class Friends {
     game.spark?.(V(mate.x, mate.chimp.ground + 0.5, mate.z), 18);
     mate.cry('sjimp-skrik2', 1.8);
     game.world.arena?.react('stor');
-    if (mate.health > 0) { game.say(`${mate.who.name} is hurt!`, 2.5); return; }
+    if (mate.health > 0) { mate.begin('knocked', { length: DOWN }); game.say(`${mate.who.name} is hurt!`, 2.5); return; }
     this.lose(mate);
   }
 
@@ -356,13 +363,14 @@ export class Friends {
 
   lift(delta, mate) {
     const t = mate.taken += delta;
+    if (t < 0) { mate.chimp.update(delta, this.game.head, { look: this.game.head, mood: 'horror' }); return; } // den venter på tur
     const { chimp } = mate;
     if (mate.torn) { this.tear(delta, mate, t); return; }
     chimp.ground += delta * (0.4 + 3 * t);
     chimp.heading += delta * 2;
     chimp.root.scale.setScalar(mate.size * Math.max(0.01, 1 - THREE.MathUtils.smoothstep(t, 1.2, BEAMED)));
     chimp.update(delta, this.game.head, { hands: { L: mate.at(0.3, 1.0 + 0.1 * Math.sin(t * 17), 0.15), R: mate.at(-0.3, 1.0 - 0.1 * Math.sin(t * 17), 0.15) }, mood: 'horror' });
-    this.beam.set(Math.min(1, t * 4) * Math.min(1, (BEAMED + 0.5 - t) * 2), chimp.x, this.place.ground(chimp.x, chimp.z), chimp.z);
+    this.beam.set((this.soft ?? 1) * Math.min(1, t * 4) * Math.min(1, (BEAMED + 0.5 - t) * 2), chimp.x, this.place.ground(chimp.x, chimp.z), chimp.z);
     if (t < BEAMED + 0.5) return;
     this.remove(mate);
   }
@@ -417,29 +425,24 @@ export class Friends {
     this.game.say(`${momo.who.name} found you a life!`, 3.5);
   }
 
-  // Ut porten: de løper dit og venter på deg, og hopper gjennom når du kommer.
-  leave(gate) {
-    this.grief = null;
-    this.stay = { x: gate.x, z: gate.z + (gate.z < this.game.head.z ? 1.6 : -1.6) };
-    this.place.home.r = 0.8;
-    this.gate = gate;
-  }
-
-  pass() {
-    const { gate, game } = this;
-    if (gap(game.head, gate) > LEAPS) return;
-    for (const mate of [...this.left]) {
-      if (gap(mate, gate) > 5 || (this.passed ?? -9) > this.clock - 0.35) continue;
-      this.passed = this.clock;
-      for (const l of this.lost) l.mesh.visible = false; // de tar det med seg
-      this.mates.splice(this.mates.indexOf(mate), 1);
-      mate.dispose();
-      game.sound.from('gjennom', [gate.x, 1.2, gate.z], { level: 0.7, rate: 1.3, reach: 5 });
-    }
-  }
-
   // Alle sammen er i strålen, også du.
-  snatch() { for (const mate of this.left) { mate.leave(); mate.taken = 0.3 * mate.id; } }
+  // Tar gap sekunder fra den ene til den neste, ellers går det nesten på likt.
+  snatch(wait = 0) { this.soft = wait ? 0.55 : 1; for (const [i, mate] of this.left.entries()) { mate.leave(); mate.taken = wait ? -wait * i : 0.3 * mate.id; } }
+
+  // De kastes ned i arenaen sammen med deg, og ruller når de lander.
+  plummet(delta, mate) {
+    const { chimp, drop } = mate;
+    const floor = this.place.ground(chimp.x, chimp.z);
+    drop.speed += 9.8 * delta;
+    drop.high = Math.max(0, drop.high - drop.speed * delta);
+    chimp.ground = floor + drop.high;
+    const flap = 0.25 * Math.sin(this.clock * 19 + mate.id);
+    chimp.update(delta, this.game.head, { hands: { L: mate.at(0.35, 1.0 + flap, 0.1), R: mate.at(-0.35, 1.0 - flap, 0.1) }, mood: 'horror' });
+    if (drop.high) return;
+    mate.drop = null;
+    this.game.sound.from(`kroppsfall-${2 + mate.id % 2}`, [chimp.x, 0.3, chimp.z], { level: 1, rate: mate.rate, reach: 6 });
+    mate.begin('tumble');
+  }
 
   // Jageren er klar. pod er figuren de skal klatre opp på.
   aboard(pod) {

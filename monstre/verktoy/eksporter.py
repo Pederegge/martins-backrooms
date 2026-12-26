@@ -11,7 +11,7 @@ import bpy
 SOURCE, TARGET = (os.path.abspath(p) for p in sys.argv[1:3])
 KNOWN = {'Grip', 'Sprang', 'Pil', 'Klor', 'Stikk', 'Stang', 'Smell', 'Sveip', 'Jakt', 'Truffet', 'Fall', 'Stå', 'Gå', 'Løp', 'Angrep', 'Svøm', 'Vink', 'Klem', 'Sitt', 'Hopp', 'Sprut', 'Tramp', 'Spis', 'Hold', 'Svelg', 'Raseri', 'Hugg'}
 # Det kjempestore romvesenet går ikke. Armen dets og ålen beveges av spillet.
-NEEDED = {'angrep': {'Grip', 'Sprang', 'Pil', 'Klor', 'Stikk', 'Stang', 'Smell'}, 'angrep-sag': {'Sveip'}, 'vakt': {'Stå', 'Gå', 'Jakt', 'Angrep', 'Truffet', 'Fall'}, 'romvesen': {'Stå', 'Angrep'}, 'romvesen-2': {'Stå', 'Angrep'}, 'romvesen-arm': set(), 'max': set(), 'aal': set(), 'dypaal': set(), 'titan': set(), 'blekksprut': set(), 'blaster': set(), 'bue': set(), 'bamse': {'Stå', 'Gå', 'Vink', 'Klem', 'Sitt'}}.get(os.path.splitext(os.path.basename(TARGET))[0], {'Stå', 'Gå', 'Løp'})
+NEEDED = {'angrep': {'Grip', 'Sprang', 'Pil', 'Klor', 'Stikk', 'Stang', 'Smell'}, 'angrep-sag': {'Sveip'}, 'vakt': {'Stå', 'Gå', 'Jakt', 'Angrep', 'Truffet', 'Fall'}, 'romvesen': {'Stå', 'Angrep'}, 'romvesen-2': {'Stå', 'Angrep'}, 'romvesen-arm': set(), 'max': set(), 'aal': set(), 'dypaal': set(), 'titan': set(), 'blekksprut': set(), 'blaster': set(), 'bue': set(), 'bamse': {'Stå', 'Gå', 'Vink', 'Klem', 'Sitt'}, 'bamse-2': {'Stå', 'Gå', 'Vink', 'Klem', 'Sitt'}}.get(os.path.splitext(os.path.basename(TARGET))[0], {'Stå', 'Gå', 'Løp'})
 TRIANGLES = 20000  # mer enn dette kan bli tungt for Quest 2 sammen med rommet
 
 bpy.ops.wm.open_mainfile(filepath=SOURCE, use_scripts=False)
