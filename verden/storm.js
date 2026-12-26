@@ -10,10 +10,12 @@ import { SEAT } from './baat.js';
 import { Bazooka, HELP } from './bazooka.js';
 import { ARMS, SORE, glide } from '../monstre/blekksprut.js';
 import { CRATE, HEAD, HULL, LOADED, MOST_ROCKETS } from './lett.js';
-import { LAMP, Pile, Puffs, air, falling, setMood, tuftsOfPalm } from './ruinlys.js';
+import { LAMP, Pile, Puffs, air, falling, setMood } from './ruinlys.js';
 import { Lightning } from './uvaer.js';
 import { pillar } from './strom.js';
-import { LEVEL, boat, heightAt, wall, wild } from './sjo.js';
+import { LEVEL, boat, heightAt, hull, wild } from './sjo.js';
+import { Breaker } from './brott.js';
+import { FOAM } from './bolger.js';
 import { Drowning } from './under.js';
 import { COMES, Chase } from './innhenting.js';
 
@@ -32,9 +34,10 @@ const PARTS = [
 const WHOLE = ARMS + HEAD;         // så mange treff tåler den i alt
 const GUARD = 4;                   // så mange sekunder verger den seg når en arm har røket. Da lyser ikke de såre stedene, og du treffer dem ikke
 const FACE = 4.8;                  // så stort mål er hodet, i meter
-const COAST = 330;                 // så langt er det til land når den er død
-// Tsunamien: hvor høy den er (tjue etasjer), hvor lang bakken er opp og ned, og hvor langt unna den kommer til syne.
-const WAVE = { high: 60, up: 125, down: 110, far: 300, after: 4 };
+// Tsunamien: hvor høy den er (tjue etasjer), hvor langt unna foten kommer til syne, og hvor lenge etter at blekkspruten er død.
+// climb er sekundene båten bruker opp forsiden, top er hvor langt opp den kommer, og fall er sekundene fra den tipper til bølgen har slukt deg.
+const WAVE = { high: 66, far: 330, after: 4, climb: 5.4, top: 0.94, fall: 2.3 };
+const SIGHT = 900;                 // så langt ser du ute på havet
 const RAFT = { first: -205, next: 70, reach: 3.4 }; // der bazookaen flyter, hvor langt det er til den neste, og hvor nær du må kjøre
 const SIDE = 17;                 // så langt til sidene kan du styre
 const STEER = 7;                 // farten sideveis
@@ -126,7 +129,7 @@ export class Ride {
     this.cityThings = city.group.children.filter((c) => c !== this.boat.root && c.visible);
     this.home = this.boat.root.position.clone();
     this.shapes = shapes();
-    this.spray = new Puffs(shared.uNoise, 150, [0.75, 0.82, 0.86]);
+    this.spray = new Puffs(shared.uNoise, 190, [0.75, 0.86, 0.9], FOAM.uFoam);
     this.rain = falling(520, { speed: 11, wide: 18, size: 0.014, long: 28, tint: [0.7, 0.8, 0.86], alpha: 0.65, wind: [0.25, 0.35] });
     this.rain.material.uniforms.uMuch.value = 0;
     // Et tettere lag regn som kommer til når du nærmer deg øya.
@@ -134,6 +137,11 @@ export class Ride {
     this.heavy.material.uniforms.uMuch.value = 0;
     this.group.add(this.spray.mesh, this.rain, this.heavy);
     this.bolts = new Lightning(this.group, this.sound);
+    this.breaker = new Breaker(shared.uNoise);
+    this.group.add(this.breaker.group);
+    this.near = game.camera.far;
+    game.camera.far = SIGHT;
+    game.camera.updateProjectionMatrix();
     this.kraken = world.kraken; // hører til kartet, så den er klar hver gang du går om bord
     this.kraken.root.visible = false;
     this.group.add(this.kraken.root);
@@ -212,9 +220,6 @@ export class Ride {
 
   // Hvor mye av kampen er unnagjort? Klokka retter seg etter det.
   get done() { return this.progress / MOST; }
-
-  // Der øya ligger. Den finnes ikke før blekkspruten er død.
-  get shore() { return this.dead ? this.dead.z - COAST : -Infinity; }
 
   // --- Bazookaen ---
 
@@ -692,52 +697,65 @@ export class Ride {
     this.gun.carry(delta, game.hands(), game.camera, this.clicked);
   }
 
-  // Når blekkspruten er borte, blir det stille, og så reiser havet seg. Bølgen kommer forfra, løfter båten opp til toppen
-  // og slipper den ned på baksiden. Bildet er i vater hele veien, og det er båten under deg som heller.
+  // Når blekkspruten er borte, blir det stille, og så reiser havet seg. Bølgen kommer forfra og blir brattere og brattere.
+  // Båten kjører opp forsiden til den står på høykant, leppa krummer seg over deg, båten tipper bakover, og bølgen sluker deg.
+  // Bildet er i vater hele veien. Det er båten og vannet rundt deg som velter.
   tsunami(delta) {
-    const { game } = this;
+    const { game, breaker } = this;
     if (!this.wave) {
-      this.wave = { time: 0, gap: WAVE.far };
-      this.isle();
+      this.wave = { time: 0, gap: WAVE.far, climb: 0, fall: 0, seen: new Set() };
       this.rumble = this.sound.hold('fallvind', [this.x, 0, this.z - 60], { reach: 40 });
+      this.under = new Drowning(game);
     }
     const w = this.wave;
     w.time += delta;
-    const was = w.gap;
-    // Fort mens den er langt unna, seigt opp mot toppen, og så rett ned.
-    const fast = w.gap > WAVE.up ? 34 : w.gap > 0 ? mix(9, 21, smooth(w.gap, 0, WAVE.up * 0.55)) : mix(9, 27, smooth(-w.gap, 0, WAVE.down * 0.5));
-    w.gap -= fast * delta;
-    const past_ = (g) => was > g && w.gap <= g;
-    wall.value.set(this.z - w.gap, WAVE.high * smooth(w.time, 0, 5), WAVE.up, WAVE.down);
-    this.rumble?.set({ level: 2.2 * smooth(w.time, 0, 5), rate: 0.55, at: [this.x, 10, this.z - Math.max(8, Math.abs(w.gap) * 0.4)] });
-    if (past_(WAVE.up + 45)) game.say('HOLD ON!', 3);
-    if (past_(WAVE.up)) { this.sound.once('titanbrol'); game.shudder(0.8, 900); }
-    if (past_(2)) { this.sound.once('torden'); this.bolts.wait = 0; }
-    this.tick = (this.tick ?? 0) - delta;
-    if (this.tick < 0 && w.gap < WAVE.up) {
-      this.tick = 0.12;
-      game.shudder(0.3 + 0.4 * smooth(-w.gap, 0, 40), 90);
-      const s = Math.random() < 0.5 ? -1 : 1;
-      this.spray.puff(this.x + s * (1.3 + 2 * Math.random()), this.y + 0.5, this.z - 2 - 2 * Math.random(), 1.8, 0.9, s * 4, 3 + 3 * smooth(-w.gap, 0, 40), 4);
+    const once = (name, when, what) => { if (when && !w.seen.has(name)) { w.seen.add(name); what(); } };
+    const crash = (name, side, level, rate) => this.sound.from(name, [this.x + side, this.y + 12, this.z - 12], { level, rate, reach: 22 });
+    // Fort mens den er langt unna, og så seigt når den suger båten til seg.
+    if (w.gap > 0) w.gap = Math.max(0, w.gap - mix(17, 52, smooth(w.gap, 0, 170)) * delta);
+    else if (w.climb < 1) w.climb = Math.min(1, w.climb + delta / WAVE.climb);
+    else w.fall = Math.min(1, w.fall + delta / WAVE.fall);
+    const high = WAVE.high * smooth(w.time, 0, 4.5);
+    breaker.set(high, 0.5 * (1 - smooth(w.gap, 0, 150)) + 0.5 * w.climb ** 1.6 + 0.98 * w.fall ** 1.5, 1.7 - 0.6 * smooth(w.climb, 0.5, 1) - 0.5 * smooth(w.fall, 0, 0.5));
+    if (w.gap > 0) breaker.place(this.x, this.z - w.gap);
+    else {
+      // Den henger igjen øverst, og så mister den taket, tipper og faller ut fra veggen.
+      const s = WAVE.top * (1 - (1 - w.climb) ** 1.7);
+      const on = breaker.at(s, w.on ??= {});
+      const out = 7 * w.fall ** 2;
+      breaker.place(this.x, this.z, on.z + out);
+      on.high = LEVEL + on.y + 0.25 - 9 * w.fall ** 2.2;
+      on.pitch = mix(0.04, on.steep, smooth(w.climb, 0, 0.12)) + 1.15 * smooth(w.fall, 0.1, 0.95);
     }
-    // Vannrøyk fra kammen.
-    if (Math.random() < delta * 26 && w.gap > 15) { const z = this.z - w.gap; this.spray.puff(this.x + (Math.random() - 0.5) * 130, WAVE.high * smooth(w.time, 0, 5) + 1, z + 4, 13, 2.2, 0, 3, 9); }
-    if (w.gap > -WAVE.down * 0.8) return;
+    this.rumble?.set({ level: 1.2 * smooth(w.time, 0, 4) + 1.8 * (1 - smooth(w.gap, 0, 200)), rate: 0.5 + 0.3 * w.climb, at: [this.x, 14, this.z - Math.max(6, w.gap * 0.5)] });
+    this.engine?.set({ rate: 1.4 + 0.7 * w.climb - 1.2 * w.fall, level: 0.75 * (1 - w.fall), at: [this.x, this.y + 1, this.z + 2.4] });
+    once('se', w.gap < 230, () => { this.bolts.wait = 0; });
+    once('hold', w.gap < 95, () => game.say('HOLD ON!', 3));
+    once('nær', w.gap < 60, () => { this.bolts.wait = 0; this.sound.once('titanbrol'); game.shudder(0.8, 900); });
+    once('opp', w.climb > 0.02, () => crash('plaskstor', 0, 2, 0.8));
+    once('høyt', w.climb > 0.6, () => { this.bolts.wait = 0; crash('bolge', -14, 3, 0.5); crash('bolge', 14, 3, 0.6); });
+    once('tipper', w.fall > 0, () => { this.bolts.wait = 0; crash('titanbrol', 0, 2.4, 0.6); this.sound.once('skrogslag'); game.shudder(1, 700); });
+    once('slår', w.fall > 0.5, () => { for (const s of [-10, 0, 10]) crash('plaskstor', s, 3, 0.6 + 0.02 * s); game.shudder(1, 1200); });
+    this.tick = (this.tick ?? 0) - delta;
+    if (this.tick < 0 && w.gap < 40) {
+      this.tick = 0.07;
+      game.shudder(0.25 + 0.6 * w.climb, 80);
+      const s = Math.random() < 0.5 ? -1 : 1;
+      this.spray.puff(this.x + s * (1.2 + 2.5 * Math.random()), this.y + 0.4 + 2 * w.climb * Math.random(), this.z - 2 * (1 - w.climb) - Math.random(), 1.5 + 1.6 * Math.random(), 0.9, s * 4, 3 - 5 * w.climb, 5);
+    }
+    this.under.swallow(smooth(w.fall, 0.3, 0.85));
+    if (w.fall < 1) return;
     this.stage = 'velter';
     this.time = 0;
-    this.sound.once('plaskstor');
-    this.sound.once('skrogslag');
     game.shudder(1, 900);
-    for (let i = 0; i < 14; i++) this.spray.puff(this.x + (Math.random() - 0.5) * 7, this.y + 1.5 * Math.random(), this.z - 2.5 - Math.random(), 4, 1.2, (Math.random() - 0.5) * 6, 3, 5);
   }
 
-  // Båten går rundt. Det blir mørkt, og du er under vann en liten stund før du skylles i land.
+  // Du er inne i bølgen, og så under vann en liten stund før du skylles i land.
   capsize(delta) {
     const { game } = this;
     this.gun.sheathe();
-    this.rumble?.set({ level: 2 * (1 - smooth(this.time, 0, 2)), rate: 0.4 });
-    this.engine?.set({ level: 0.7 * (1 - smooth(this.time, 0, 0.3)) });
-    this.under ??= new Drowning(game);
+    this.rumble?.set({ level: 3 * (1 - smooth(this.time, 0.6, 2.6)), rate: 0.4 });
+    this.engine?.set({ level: 0 });
     if (!this.under.update(delta)) return;
     this.close();
     game.wrecked = true; // øya begynner med at du våkner ved vraket
@@ -1009,7 +1027,7 @@ export class Ride {
       this.banks = 0.22;
       this.spray.puff(this.x + (Math.random() - 0.5) * 44, 1.5 + 2 * Math.random(), this.z - 28 - 30 * Math.random(), 9 + 5 * Math.random(), 4.5, 1.5, 0.2, 1);
     }
-    this.bolts.update(delta, { every: mix(8, 2.3, p), strong: mix(0.22, 0.5, p), at: this, on: part > 0.5 });
+    this.bolts.update(delta, { every: mix(8, 2.3, p), strong: mix(0.22, this.wave ? 0.7 : 0.5, p), at: this, on: part > 0.5, far: this.wave ? 430 : 120 });
     const away = this.z < -120;
     if (away !== this.away) { this.away = away; for (const c of [...this.town, ...this.cityThings]) c.visible = !away; }
   }
@@ -1019,14 +1037,16 @@ export class Ride {
     boat.value.set(this.x, this.z, this.stage === 'start' || this.stage === 'om bord' ? 0 : smooth(-this.z, -4, 8), smooth(this.speed, 1, 7));
     // Høyden er jevnet ut, så båten glir over bølgene.
     const want = heightAt(this.x, this.z);
-    this.y += (want - this.y) * (delta && !this.wave ? Math.min(1, delta * 4) : 1);
+    this.y += (want - this.y) * (delta ? Math.min(1, delta * 4) : 1);
+    const on = this.wave?.on; // stedet på den store bølgen, når båten er på vei opp den
+    if (on) this.y = on.high;
     const steep = heightAt(this.x, this.z - 4) - heightAt(this.x, this.z + 4);
-    const pitch = this.wave ? 0.75 * Math.atan(steep / 8) : clamp(steep * 0.05, -0.05, 0.05);
+    const pitch = on ? on.pitch : clamp(steep * 0.05, -0.05, 0.05);
     const roll = clamp((heightAt(this.x + 2, this.z) - heightAt(this.x - 2, this.z)) * 0.07, -0.05, 0.05);
     this.jolt = Math.max(0, (this.jolt ?? 0) - delta * 2.2);
     const down = this.stage === 'synker' ? smooth(this.time, 0, 1.6) * 0.9 : 0;
     model.root.position.set(this.x, this.y - down, this.z);
-    const soft = Math.min(1, delta * 3 || 1);
+    const soft = Math.min(1, delta * (on ? 14 : 3) || 1);
     model.body.rotation.x += (pitch + 0.05 * this.jolt + 0.02 * smooth(this.speed, 0, 8) - model.body.rotation.x) * soft;
     model.body.rotation.z += (roll - this.turn * 0.05 - model.body.rotation.z) * soft;
     model.body.rotation.y += (-this.turn * 0.06 - model.body.rotation.y) * soft;
@@ -1034,22 +1054,15 @@ export class Ride {
     this.world.sea.mesh.visible = true;
     // Hodet: der setet er, og alltid i vater.
     const eye = v.copy(this.sat).applyEuler(game.body.rotation);
-    game.body.position.set(this.x + SEAT.x - eye.x, this.y + SEAT.y - down * 0.7 - eye.y, this.z + SEAT.z - eye.z);
+    // På den store bølgen sitter du fast i båten når den reiser seg, men du ser fortsatt rett fram.
+    const [co, si] = on ? [Math.cos(model.body.rotation.x), Math.sin(model.body.rotation.x)] : [1, 0];
+    const [up, back] = [SEAT.y * co - SEAT.z * si, SEAT.y * si + SEAT.z * co];
+    game.body.position.set(this.x + SEAT.x - eye.x, this.y + up - down * 0.7 - eye.y, this.z + back - eye.z);
     game.low = game.body.position.y;
     game.body.updateMatrixWorld(true);
     game.head.setFromMatrixPosition(game.camera.matrixWorld);
     model.root.updateMatrixWorld(true);
-  }
-
-  // Øya du kjører opp på.
-  isle() {
-    const mound = new Pile();
-    const at = (i, j) => { const [x, z] = [(i / 14 - 0.5) * 90, -(j / 10) * 46]; const h = -2.2 + 3.4 * smooth(-z, 0, 16) + 2.2 * smooth(-z, 12, 40) - 5 * smooth(Math.abs(x), 28, 45) + 0.4 * Math.sin(i * 2.1 + j); return [this.home.x + x, h, this.shore + 9 + z]; };
-    for (let j = 0; j < 10; j++) for (let i = 0; i < 14; i++) mound.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), [1, 0.95, 0.85], null, 1 / 2.8);
-    this.group.add(mound.mesh(this.world.mats.sand));
-    const palms = new Pile();
-    for (let n = 0; n < 9; n++) tuftsOfPalm(palms, new THREE.Vector3(this.home.x - 24 + n * 6 + Math.sin(n * 3), 1.6, this.shore - 14 - 5 * Math.abs(Math.sin(n * 2))), 6 + Math.sin(n * 5), n);
-    this.group.add(palms.mesh(this.world.mats.iron));
+    hull.value.copy(model.body.matrixWorld).invert();
   }
 
   // Båten går ned. Du mister et liv, og prøver stormen en gang til. Bazookaen beholder du, og armene du har skutt av, er borte.
@@ -1122,7 +1135,9 @@ export class Ride {
     this.boat.root.position.copy(this.home);
     this.under?.dispose();
     this.rumble?.stop();
-    wall.value.set(0, 0, 1, 1);
+    this.breaker.dispose();
+    game.camera.far = this.near;
+    game.camera.updateProjectionMatrix();
     boat.value.set(0, 0, 0, 0);
     wild.value = 0.07;
     air.uBolt.value = 0;

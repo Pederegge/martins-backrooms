@@ -218,7 +218,8 @@ export function falling(count, { speed = 0.35, wide = 16, size = 0.02, long = 1,
 
 // Støvskyer og sprut som velter ut og blir borte. puff(sted, størrelse, sekunder, fart ut).
 export class Puffs {
-  constructor(noise, count = 60, tint = [0.62, 0.5, 0.45]) {
+  // drops er skumbildet. Med det er skyene vannsprut og ikke støv.
+  constructor(noise, count = 60, tint = [0.62, 0.5, 0.45], drops = null) {
     this.count = count;
     this.next = 0;
     const g = new THREE.InstancedBufferGeometry();
@@ -233,7 +234,7 @@ export class Puffs {
     g.setAttribute('life', this.life);
     g.instanceCount = count;
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { ...air, uNoise: noise, uTint: { value: new THREE.Vector3(...tint) } }, transparent: true, depthWrite: false,
+      uniforms: { ...air, uNoise: noise, uDrops: drops ?? { value: null }, uTint: { value: new THREE.Vector3(...tint) } }, transparent: true, depthWrite: false,
       vertexShader: /* glsl */`
         attribute vec4 at, go; attribute vec2 life; uniform float uTime; varying vec2 vAt; varying float vAge, vSeed; varying vec3 vP;
         void main() {
@@ -249,12 +250,14 @@ export class Puffs {
           gl_Position = age > 0.0 && age < 1.0 ? projectionMatrix * viewMatrix * vec4(vP, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
         }`,
       fragmentShader: /* glsl */`
-        uniform sampler2D uNoise; uniform vec3 uTint; varying vec2 vAt; varying float vAge, vSeed; varying vec3 vP;
+        uniform sampler2D uNoise, uDrops; uniform vec3 uTint; varying vec2 vAt; varying float vAge, vSeed; varying vec3 vP;
         ${DUSTY}
         void main() {
           float r = length(vAt);
           float n = texture2D(uNoise, vAt * 0.22 + vSeed + vAge * 0.12).r;
           float a = smoothstep(1.0, 0.25, r + 0.9 * (0.5 - n)) * (1.0 - vAge) * smoothstep(0.0, 0.06, vAge) * smoothstep(0.4, 2.0, distance(vP, cameraPosition));
+          ${drops ? `float wet = texture2D(uDrops, vAt * 0.21 + vSeed * 1.7 + vec2(0.0, vAge * 0.16)).r, small = texture2D(uDrops, vAt * 0.6 + vSeed).r;
+          a *= smoothstep(0.15 + 0.35 * vAge, 0.75, wet * 0.7 + small * 0.5) * 1.15 + 0.12 * (1.0 - r);` : ''}
           vec3 c = uTint * (uSoft * 1.5 + uSunny * (0.35 + 0.3 * n) + uBolt * 0.6);
           gl_FragColor = vec4(tone(throughAir(c, vP)), a * 0.72);
           #include <colorspace_fragment>

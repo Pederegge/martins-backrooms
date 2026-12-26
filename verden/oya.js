@@ -8,6 +8,7 @@ import { opening, pool, rays, shineAround, specks } from './portaler.js';
 import { loadMaterials } from './verden.js';
 import { place } from './ruinby.js';
 import { boatModel } from './baat.js';
+import { loadFoam } from './bolger.js';
 import { Sea, boat, wild } from './sjo.js';
 import { buildWalls, wallsOf } from './leir.js';
 import { CAGE } from './bur.js';
@@ -84,6 +85,7 @@ export async function map() {
 }
 
 async function build(bane, renderer) {
+  const foam = loadFoam(renderer);
   const [, sandMap, wallMap, cardMap, concreteMap, barkMap] = await Promise.all([loadMaterials(renderer), picture('sand', { renderer }), picture('ruin-vegg', { renderer }), picture('ruin-kort', { repeat: false, renderer }), picture('by-betong', { renderer, along: 4 }), picture('bark', { renderer })]);
   wild.value = 0.16;
   boat.value.set(0, 0, 0, 0);
@@ -161,7 +163,8 @@ async function build(bane, renderer) {
   group.add(wreck.root);
   wreck.cord();
 
-  const sea = new Sea(shared.uNoise);
+  const sea = new Sea(shared.uNoise, { depth: '(length((vP.xz - vec2(32.0, 29.0)) / vec2(27.0, 30.0)) - 0.915) * 7.0' });
+  await foam;
   const sky = skyDome(shared.uNoise);
   const puffs = new Puffs(shared.uNoise, 40, [0.75, 0.66, 0.55]);
   const rain = falling(420, { speed: 11, wide: 17, size: 0.013, long: 26, tint: [0.7, 0.8, 0.86], alpha: 0.55, wind: [0.2, 0.25] });
