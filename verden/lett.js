@@ -70,7 +70,7 @@ export const DEEPER = {
   size: (floor) => Math.min(23, 11 + floor),                    // hvor bredt gulvet er, i ruter
 };
 
-// Bossjakt. bosses er bossene etter tur. kind er slaget i KINDS i monstre/monster.js, og de store utgavene står i bossjakt.js.
+// Bossjakt. bosses er bossene etter tur. kind er slaget i KINDS, og bossene står i monstre/bosser.js.
 // helpers er de små som er med, danger og pace hvor farlige og hissige de er.
 export const BOSSES = {
   lives: 5, power: 1, rest: 6,
