@@ -59,7 +59,7 @@ export class AimFilm extends Glimpse {
     island.sheathe();
     // Vennen står på siden av pulten, så du ser både den, rattet og portalen.
     mate?.leave();
-    if (mate) Object.assign(mate.chimp, { x: desk.at.x - 0.62, z: desk.at.z + 0.1, heading: Math.PI / 2, ground: game.bane.groundAt(desk.at.x - 0.62, desk.at.z + 0.1) });
+    if (mate) Object.assign(mate.chimp, { x: desk.at.x - 0.62, z: desk.at.z, heading: Math.PI / 2 });
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     const y = this.floor = portal.y + 0.42;
@@ -81,7 +81,7 @@ export class AimFilm extends Glimpse {
     this.bars.renderOrder = 6;
     this.group.add(this.bars);
     desk.lit = true;
-    this.stand(portal.x - 0.75, portal.z + 3.15, { x: portal.x - 1.05, z: portal.z }, 0.02);
+    this.stand(portal.x - 1.35, portal.z + 3.5, { x: portal.x - 1.2, z: portal.z }, 0);
     this.picture(0);
   }
 

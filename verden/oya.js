@@ -20,7 +20,7 @@ import { rollB as roll, smooth } from './smaatt.js';
 const [WIDE, LONG] = [64, 72];
 export const START = { x: 16, y: 26, turn: 0 };
 export const GATEWAY = { x: 19, y: 24 }; // ruta med portalen. Den står på stranden, så du må ut av leiren igjen med vennen din
-export const CONSOLE = [36.5, 50.1]; // og pulten der den stilles inn
+export const CONSOLE = [37, 50.4]; // og pulten der den stilles inn
 // Rundene vaktene går, i meter. De begynner forfra på det første stedet, så hver vakt går rundt sitt hus.
 export const ROUTES = [
   [[21.4, 39.9], [21.4, 31.9], [32.7, 31.9], [32.7, 39.9]],

@@ -6,7 +6,7 @@ import { Pile } from './ruinlys.js';
 const NEAR = 1.9;               // så nær porten må du være før nøkkelen går i låsen
 const [TURNS, SWINGS] = [0.6, 1.1]; // sekunder nøkkelen vrir seg, og så porten går opp
 const WIDE_OPEN = 1.75;         // radianer
-const SEEN = 34;                // lenger unna tegnes de ikke
+const [SEEN, CLOSE] = [34, 15]; // lenger unna tegnes de ikke, og låsene bare når du er nær
 const [LOCKED, FREE, ALARM] = [[0.5, 0.13, 0.06], [0.2, 0.44, 0.22], [1.3, 0.1, 0.05]];
 
 // En stor nøkkel i slitt messing. material er det den er laget av.
@@ -24,34 +24,37 @@ export function bigKey(material) {
 // Én mur med to porter. line er { z, gaps, high }.
 export class Gates {
   constructor(game, group, iron, ground, line) {
-    Object.assign(this, { game, z: line.z, open: false, time: 0, free: false, pulse: 0, leaves: [], keys: [] });
+    Object.assign(this, { game, z: line.z, open: false, time: 0, free: false, pulse: 0, leaves: [], keys: [], moving: new THREE.Group() });
     this.group = new THREE.Group();
     group.add(this.group);
     const brass = look.prop('#b58a3a', { light: [0.8, 0.74, 0.6], shine: 0.7 });
-    this.bulbs = [];
-    const lamps = [];
+    const [lamps, bulbs, locks] = [[], [], []];
     this.walls = line.gaps.map(([a, b]) => {
       const y = Math.min(ground(a, line.z), ground(b, line.z), ground((a + b) / 2, line.z));
       for (const s of [1, -1]) this.leaves.push(this.leaf(iron, s, s > 0 ? a : b, y, (b - a) / 2, line.high));
       const middle = (a + b) / 2;
       // Låsen henger midt på, på den siden du kommer fra.
-      const lock = new THREE.Mesh(look.join([new THREE.BoxGeometry(0.22, 0.24, 0.09), new THREE.TorusGeometry(0.075, 0.018, 8, 18, Math.PI).translate(0, 0.12, 0)]), brass);
-      lock.position.set(middle, y + 0.95, line.z + 0.12);
+      const lock = [middle, y + 0.95, line.z + 0.12];
+      locks.push(new THREE.BoxGeometry(0.22, 0.24, 0.09).translate(...lock), new THREE.TorusGeometry(0.075, 0.018, 8, 18, Math.PI).translate(lock[0], lock[1] + 0.12, lock[2]));
       const key = bigKey(brass);
       key.rotation.x = -Math.PI / 2; // skaftet peker inn i låsen
-      key.position.set(0, 0, 0.23);
+      key.position.set(lock[0], lock[1], lock[2] + 0.23);
       key.visible = false;
-      lock.add(key);
-      this.keys.push({ lock, key });
-      this.group.add(lock);
-      const at = [middle, y + line.high + 0.2, line.z];
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), new THREE.MeshBasicMaterial({ fog: false }));
-      bulb.position.set(a - 0.1, at[1], line.z + 0.1);
-      this.bulbs.push(bulb);
-      this.group.add(bulb);
-      lamps.push({ place: [...bulb.position.toArray(), 0], size: [1.9, 1.9], tint: [...LOCKED, 0] });
+      this.keys.push(key);
+      this.group.add(key);
+      const bulb = [a - 0.1, y + line.high + 0.2, line.z + 0.1];
+      bulbs.push(new THREE.SphereGeometry(0.075, 12, 8).translate(...bulb));
+      lamps.push({ place: [...bulb, 0], size: [1.9, 1.9], tint: [...LOCKED, 0] });
       return Object.assign([a, line.z, b, line.z, y + line.high], { gate: this });
     });
+    this.bulbs = new THREE.Mesh(look.join(bulbs), new THREE.MeshBasicMaterial({ fog: false }));
+    this.locks = new THREE.Mesh(look.join(locks), brass);
+    this.group.add(this.bulbs, this.locks);
+    // Portene er i ett når de står stille, stengt eller åpne. Hver del for seg tegnes bare mens de går opp.
+    this.still = [0, 1].map((t) => { this.swing(t); const all = new Pile(); all.swallow(this.moving); const mesh = all.mesh(iron); this.group.add(mesh); return mesh; });
+    this.group.add(this.moving);
+    this.swing(0);
+    this.show(0);
     this.glow = look.billboards(lamps, look.halo());
     this.glow.renderOrder = 5;
     this.group.add(this.glow);
@@ -71,13 +74,19 @@ export class Gates {
     const hinge = new THREE.Group();
     hinge.position.set(x, y, this.z);
     hinge.add(pile.mesh(iron));
-    this.group.add(hinge);
+    this.moving.add(hinge);
     return { hinge, s };
   }
 
+  // t er 0 når portene er stengt og 1 når de er åpne.
+  swing(t) { for (const { hinge, s } of this.leaves) hinge.rotation.y = s * WIDE_OPEN * t; this.moving.updateMatrixWorld(true); }
+
+  show(t) { this.still[0].visible = t <= 0; this.still[1].visible = t >= 1; this.moving.visible = t > 0 && t < 1; }
+
   paint(rgb) {
     const { tint } = this.glow.geometry.attributes;
-    for (let i = 0; i < this.bulbs.length; i++) { tint.setXYZW(i, ...rgb, 0); this.bulbs[i].material.color.setRGB(...rgb.map((c) => Math.min(1, c * 1.6 + 0.05))); }
+    for (let i = 0; i < tint.count; i++) tint.setXYZW(i, ...rgb, 0);
+    this.bulbs.material.color.setRGB(...rgb.map((c) => Math.min(1, c * 1.6 + 0.05)));
     tint.needsUpdate = true;
   }
 
@@ -92,13 +101,15 @@ export class Gates {
     const { head, sound } = this.game;
     const [at] = [...this.goals].sort((a, b) => Math.abs(a.x - head.x) - Math.abs(b.x - head.x));
     if (!key) return;
-    for (const { key: k } of this.keys) k.visible = true;
+    for (const k of this.keys) k.visible = true;
     sound.from('kjetting', [at.x, at.y, this.z], { level: 1, rate: 1.3, reach: 4 });
   }
 
   // Svarer ja akkurat når det går an å gå gjennom. alarm er sant når alle lampene skal blinke rødt.
   update(delta, alarm) {
-    this.group.visible = Math.abs(this.game.head.z - this.z) < SEEN;
+    const far = Math.abs(this.game.head.z - this.z);
+    this.group.visible = far < SEEN;
+    this.locks.visible = far < CLOSE && !(this.open && this.time >= TURNS);
     // Litt over ett blink i sekundet.
     this.pulse = alarm ? this.pulse + delta : 0;
     const state = alarm ? 1 + Math.floor(this.pulse * 2.4) % 2 : this.open ? 3 : 0;
@@ -106,10 +117,11 @@ export class Gates {
     if (!this.open || this.time > TURNS + SWINGS) return false;
     const before = this.time;
     this.time += delta;
-    for (const { lock, key } of this.keys) { key.rotation.y = Math.min(1, this.time / TURNS) * Math.PI / 2; lock.visible = this.time < TURNS; }
+    for (const key of this.keys) { key.rotation.y = Math.min(1, this.time / TURNS) * Math.PI / 2; key.visible = key.visible && this.time < TURNS; }
     if (before <= TURNS && this.time > TURNS) for (const g of this.goals) this.game.sound.from('porttung', [g.x, g.y, this.z], { level: 0.9, rate: 1.5, reach: 5 });
     const t = THREE.MathUtils.smoothstep(this.time, TURNS, TURNS + SWINGS);
-    for (const { hinge, s } of this.leaves) hinge.rotation.y = s * WIDE_OPEN * t;
+    this.swing(t);
+    this.show(t);
     if (this.free || t < 0.35) return false;
     this.free = true;
     return true;

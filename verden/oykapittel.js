@@ -382,6 +382,7 @@ export class Island {
     this.bolts.update(delta, { every: 14, strong: 0.26, at: head, ahead: 0 });
     if (this.quest.late && !this.alarm) this.raise(); // tiden er ute, og alle leter etter deg
     this.doors(delta, head);
+    this.console.group.visible = Math.hypot(head.x - CONSOLE[0], head.z - CONSOLE[1]) < 24;
     if (this.fleeing && !this.unlocked && !this.back && Math.hypot(head.x - this.portal.x, head.z - this.portal.z) < CALM && this.friends?.mates.length) { this.arrive(); return; }
     // Nøklene langt unna er bak murene uansett, så de tegnes ikke.
     for (const i of this.quest.items) if (!i.taken && !i.flying) i.mesh.visible = i.halo.visible = Math.hypot(i.home.x - head.x, i.home.z - head.z) < 17;
