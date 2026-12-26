@@ -284,6 +284,8 @@ export class Ride {
       this.sound.once('metall');
       game.shudder(0.9, 160);
       game.say(game.inVR ? 'Pull the trigger!' : 'Click to fire', 5);
+      this.taught = 0; // én beskjed om gangen
+      this.crateWait = 7;
     } else if (at.z > this.z + 6) { this.missed = true; this.float(this.z - RAFT.next); }
   }
 
@@ -562,7 +564,8 @@ export class Ride {
     this.game.say('The engine died!', 2.5);
     this.sound.from('motorhost', [this.x, 1, this.z + 2.4], { level: 2, rate: 0.7, reach: 4 });
     this.exhaust(9);
-    chase.time = Math.max(chase.time, COMES.out + chase.extra); // og nå kommer den
+    this.told = 5.6; // først hva som skjedde, så titanen, og så hva du skal gjøre
+    chase.time = Math.max(chase.time, COMES.out + chase.extra * 0.4 - 1.4); // og nå kommer den
     return true;
   }
 
@@ -833,7 +836,7 @@ export class Ride {
         a.wait = part.rest;
       } else this.begin(a, part.blows[a.next++]);
     }
-    if (this.gun.owned && !this.opened) { this.opened = true; game.say('Shoot the arms!', 3.5); }
+    if (this.gun.owned && !this.opened && (this.taught += delta) > 3.2) { this.opened = true; game.say('Shoot the arms!', 3.5); }
     this.pose(delta, body);
     if (a.kind) this.strike(delta, a);
     kraken.update(delta, { at: body, heading: Math.atan2(this.x - body.x, this.z - body.z), look: game.head, mouth: end ? 1 - 0.6 * smooth(this.dead.time, 1.6, 3) : Math.max(Math.min(1, this.roar), this.left ? 0 : 0.55, a.gape ?? 0), hurt: Math.min(1, this.hurt * 1.6), dying: end ? smooth(this.dead.time, 0.7, 3) : 0, arms: this.arms });
