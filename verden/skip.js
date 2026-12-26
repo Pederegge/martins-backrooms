@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { CELL, SHIP } from './bane.js';
 import * as look from './flater.js';
-import { baked, loadBaked } from './metall.js';
+import { buildTanks, foot, lid } from './tanker.js';
+import { tankColour } from './lys.js';
 
 const TALL = 4.1;       // så høyt går ribbene før de forsvinner i mørket
 const SPAN = 2;         // en ribbe for hver andre rute
@@ -32,10 +33,9 @@ export function buildShip(parts, bane, set) {
     const x = (t.x + 0.5) * CELL;
     const z = (t.y + 0.5) * CELL;
     if (t.type === 'tank') {
-      put(new THREE.CylinderGeometry(0.62, 0.78, 0.35, 10), x, 0.17, z);
-      put(new THREE.CylinderGeometry(0.72, 0.6, 0.32, 10), x, 2.72, z);
-      put(new THREE.CylinderGeometry(0.14, 0.2, 1.4, 8), x, 3.5, z);
-      tanks.push({ place: [x, 1.45, z, (i * 0.618) % 1], size: [1.16, 2.26], tint: [...(i % 3 ? [0.1, 0.9, 0.7] : [0.55, 0.2, 1]), 0] });
+      put(foot(), x, 0, z);
+      put(lid(), x, 0, z);
+      tanks.push({ place: [x, 1.45, z, (i * 0.618) % 1], tint: tankColour(i) });
     }
     if (t.type === 'hologram') {
       put(new THREE.CylinderGeometry(0.42, 0.58, 0.5, 6), x, 0.25, z);
@@ -44,8 +44,8 @@ export function buildShip(parts, bane, set) {
     }
   });
   const meshes = [];
-  if (iron.length) meshes.push(new THREE.Mesh(look.join(iron), look.prop('#34373a', { light: [0.35, 0.5, 0.6], shine: 1.2 })));
-  if (tanks.length) meshes.push(look.billboards(tanks, set.tank));
+  if (iron.length) meshes.push(new THREE.Mesh(look.join(iron), look.prop('#34373a', { light: [0.42, 0.47, 0.5], shine: 1.2 })));
+  if (tanks.length) meshes.push(...buildTanks(tanks));
   if (holos.length) meshes.push(look.billboards(holos, set.holo));
   return meshes;
 }
@@ -76,60 +76,6 @@ function rib(parts, bane, vertical, x, y, into, cell) {
       else part.index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
     }
   }
-}
-
-// En tank med væske, og noe som sover i den. Går du nær, åpner det øyet.
-export function tank() {
-  return new THREE.ShaderMaterial({
-    uniforms: look.shared, transparent: true, depthWrite: false,
-    vertexShader: /* glsl */`
-      ${look.BILLBOARD}
-      void main() {
-        vUv = uv; vSeed = place.w; vTint = tint;
-        gl_Position = projectionMatrix * viewMatrix * vec4(facing(place.xyz, position.xy * size, true), 1.0);
-      }`,
-    fragmentShader: /* glsl */`
-      uniform sampler2D uNoise;
-      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
-      ${look.FINISH}
-      void main() {
-        vec2 p = (vUv - 0.5) * vec2(1.0, 1.95);        // omtrent i meter
-        float t = uTime + vSeed * 50.0;
-        float round_ = sqrt(max(0.0, 1.0 - 4.0 * p.x * p.x));
-        float murk = texture2D(uNoise, p * vec2(0.6, 0.35) + vec2(vSeed, -t * 0.012)).r;
-        vec3 c = vTint.rgb * (0.1 + 0.34 * round_ * (0.4 + murk)) * (0.55 + 0.6 * smoothstep(0.9, -0.9, p.y));
-        // Skapningen: et stort hode bøyd over en krum rygg, med tentakler som driver.
-        vec2 q = p - vec2(0.03 * sin(t * 0.4), 0.05 * sin(t * 0.31));
-        float side = vSeed > 0.5 ? 1.0 : -1.0;
-        q.x *= side;
-        float head = length((q - vec2(0.03, 0.33)) / vec2(0.25, 0.3)) - 1.0;
-        float back = length((q - vec2(-0.06, -0.08)) / vec2(0.2, 0.34)) - 1.0;
-        float shape = min(head, back);
-        for (int i = 0; i < 5; i++) {
-          float k = float(i);
-          float down = -0.25 - q.y;
-          float bend = -0.16 + k * 0.075 + (0.05 + 0.1 * down) * sin(down * 7.0 + t * 0.7 + k * 1.9);
-          float arm = (abs(q.x - bend) - 0.045 * (1.0 - down / (0.55 + 0.06 * k))) * 9.0;
-          if (down > -0.12 && down < 0.55 + 0.06 * k) shape = min(shape, arm);
-        }
-        float body = smoothstep(0.06, -0.05, shape);
-        vec3 flesh = vTint.rgb * 0.05 + vec3(0.03, 0.022, 0.03) * murk + vTint.rgb * 0.35 * smoothstep(-0.3, 0.05, shape);
-        c = mix(c, flesh, body * 0.93);
-        float open = smoothstep(4.5, 2.4, vDist) * step(0.03, fract(t * 0.19));
-        vec2 e = (q - vec2(0.11, 0.27)) / vec2(0.075, 0.012 + 0.05 * open);
-        float ball = smoothstep(1.0, 0.8, length(e));
-        c = mix(c, vec3(1.0, 0.75, 0.25) * (0.15 + 1.1 * open) * smoothstep(0.12, 0.3, abs(e.x)), ball);
-        // Bobler, og glansen i glasset.
-        vec2 b = vec2(p.x * 9.0, p.y * 5.0 - t * 0.7);
-        vec2 id = floor(b);
-        float has = step(0.86, fract(sin(dot(id, vec2(12.9, 78.2)) + vSeed) * 437.5));
-        c += vTint.rgb * has * smoothstep(0.16, 0.1, abs(length(fract(b) - 0.5) - 0.18)) * 0.5;
-        c += vec3(0.5, 0.8, 0.9) * (0.5 * smoothstep(0.05, 0.0, abs(p.x + 0.36)) + 0.2 * smoothstep(0.02, 0.0, abs(p.x - 0.4)));
-        c = mix(c, uFogColour * vTint.rgb * 0.3, 0.7 * fogAmount(vDist));
-        gl_FragColor = vec4(finish(c), 0.93);
-        #include <colorspace_fragment>
-      }`,
-  });
 }
 
 // Hologrammer over sokler i gulvet: jorda, en hånd eller et kart. tint.a sier hvilket.

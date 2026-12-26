@@ -286,7 +286,8 @@ export class Finale extends Film {
     const { uOutside } = cockpit.uniforms;
     uOutside.value.set(0.05, 0.1, 0.08).lerp(warp > 0.2 ? new THREE.Vector3(0.35, 0.6, 1.1) : new THREE.Vector3(0.42, 0.38, 0.36), outside);
     const flying = part !== 'inn' && !busy;
-    cockpit.update(delta, { power: this.power, alarm, wanted: this.wanted(), waited: this.idle, open, sight: flying && !this.enemy ? 1 : 0, speed: warp + 0.1, stick: part === 'tunnel' ? Number(time > LETGO[1]) : flown ? 1 : 0 });
+    cockpit.update(delta, { power: this.power, alarm, wanted: this.wanted(), waited: this.idle, open, sight: !flying || this.enemy ? 0 : this.crawl.visible ? 0.25 : 1, // svakt mens rulleteksten går, så den kan leses
+      speed: warp + 0.1, stick: part === 'tunnel' ? Number(time > LETGO[1]) : flown ? 1 : 0 });
     // Vingene slår seg ut når romvesenet er borte, og mens du fortsatt er i tunnelen.
     if (part === 'tunnel') this.once('metall', LETGO[1] + 0.4);
     const space = outside > 0 && part !== 'tunnel' ? 1 : outside * 0.5;

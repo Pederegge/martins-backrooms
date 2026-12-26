@@ -14,11 +14,11 @@ const paint = (g, colour) => {
 
 // Rundt halsen er kroppen smalere fra side til side enn man tror. Alt er i meter på en ape i full størrelse.
 const THINGS = {
-  // Et gammelt skjerf med knute foran.
-  scarf() {
+  // Et gammelt skjerf med knute foran. Ligger det på bakken, ligger endene flatt utover.
+  scarf(lying) {
     const parts = [paint(new THREE.TorusGeometry(0.135, 0.038, 7, 22).rotateX(Math.PI / 2 - 0.12).scale(1, 0.85, 0.95), '#a8412c')];
     parts.push(paint(new THREE.SphereGeometry(0.036, 8, 6).translate(0.03, -0.02, 0.15), '#8f3424'));
-    for (const [x, turn, long] of [[0.0, -0.22, 0.17], [0.06, 0.25, 0.13]]) parts.push(paint(new THREE.CylinderGeometry(0.018, 0.04, long, 6).scale(1, 1, 0.35).translate(0, -long / 2, 0).rotateZ(turn).rotateX(-0.18).translate(x, -0.03, 0.155), '#a8412c'));
+    for (const [x, turn, long] of [[0.0, -0.22, 0.17], [0.06, 0.25, 0.13]]) parts.push(paint(new THREE.CylinderGeometry(0.018, 0.04, long, 6).scale(1, 1, 0.35).translate(0, -long / 2, 0).rotateZ(turn).rotateX(lying ? -1.5 : -0.18).translate(x, -0.03, 0.155), '#a8412c'));
     return parts;
   },
   // En oransje blomst ved øret.
@@ -56,16 +56,17 @@ const WORN = {
   acorn: ['Hode', [0, 0.3, -0.02], [-0.2, 0, 0.1]],
 };
 // Så høyt over bakken ligger det når det er mistet, og hvor mye det er vridd da.
-const LYING = { scarf: [0.05, [0.12, 0, 0]], beads: [0.03, [0, 0, 0]], flower: [0.04, [-1.3, 0, 0]], acorn: [0.02, [0, 0, 0.12]] };
+const LYING = { scarf: [0.05, [0.05, 0, 0]], beads: [0.03, [0, 0, 0]], flower: [0.04, [-1.3, 0, 0]], acorn: [0.02, [0, 0, 0.12]] };
 
 const shapes = new Map();
-function shape(kind) {
-  if (!shapes.has(kind)) shapes.set(kind, mergeGeometries(THINGS[kind]()));
-  return shapes.get(kind);
+function shape(kind, lying = false) {
+  const name = `${kind}${lying}`;
+  if (!shapes.has(name)) shapes.set(name, mergeGeometries(THINGS[kind](lying)));
+  return shapes.get(name);
 }
 
 // figure er figuren det skal lyses opp sammen med. Formen deles, så bare materialet må kastes.
-const make = (kind, figure) => new THREE.Mesh(shape(kind), litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), figure.uniforms));
+const make = (kind, figure, lying) => new THREE.Mesh(shape(kind, lying), litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), figure.uniforms));
 
 // Tar det på.
 export function wear(chimp, kind) {
@@ -85,7 +86,7 @@ export function keepsake(kind, lamp = 0.6) {
   const lit = new THREE.Vector3(1, 0.95, 0.88).multiplyScalar(lamp);
   const uniforms = figureUniforms();
   uniforms.uSix.value.forEach((v, i) => v.copy(lit).multiplyScalar(i === 2 ? 1.15 : i === 3 ? 0.4 : 0.8));
-  const mesh = make(kind, { uniforms });
+  const mesh = make(kind, { uniforms }, true);
   mesh.rotation.set(...turn);
   mesh.position.y = up;
   const root = new THREE.Group();

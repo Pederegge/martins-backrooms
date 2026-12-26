@@ -175,7 +175,7 @@ export class BeTheMonster {
     this.last = { round, caught, better: beat('monsteret', { caught, round }) };
     this.over = OVER;
     this.caught = 0;
-    game.say(`${this.last.better ? 'New record!' : 'Time is up.'}\n${caught} chimps caught`, 6);
+    game.say(`${this.last.better ? 'New record!' : 'Time is up.'}\n${caught} ${caught === 1 ? 'chimp' : 'chimps'} caught`, 6);
     game.sound.once('horn');
     this.goHome(1);
   }

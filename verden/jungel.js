@@ -573,7 +573,7 @@ export class Jungle {
       float body = smoothstep(0.25, 0.75, 0.55 * a + 0.45 * b + 0.25 * side);
       float alpha = clamp(side * 1.6, 0.0, 1.0) * smoothstep(0.18, 0.55, body + 0.3 * d) * smoothstep(16.5, 15.6, vP.y + 0.8 * a);
       vec3 c = mix(vec3(0.24, 0.42, 0.42), vec3(1.25, 1.22, 1.08), body * (0.6 + 0.6 * d));
-      c *= mix(vec3(1.0), vec3(0.05, 0.085, 0.1) + vec3(0.1, 0.4, 0.28) * uGlow * 0.5, uDusk);
+      c *= mix(vec3(1.0), vec3(0.05, 0.085, 0.1) + vec3(0.1, 0.4, 0.28) * (uGlow * 0.5 + 0.2 * uBeam), uDusk);
       gl_FragColor = vec4(haze(c), alpha);
       #include <colorspace_fragment>
     }`, { fade: 0.6, transparent: true, depthWrite: false, side: THREE.DoubleSide });
@@ -589,7 +589,7 @@ export class Jungle {
       float foam = smoothstep(4.5, 0.5, distance(w, vec2(${MIDDLE.toFixed(1)}, ${(FALLS - 1.6).toFixed(1)}))) * smoothstep(0.35, 0.6, a + 0.2 * b);
       float edge = smoothstep(1.0, 0.86, length(vUv * 2.0 - 1.0) + 0.16 * (a - 0.5));
       vec3 day = mix(vec3(0.05, 0.2, 0.17), vec3(0.75, 0.78, 0.6), pow(1.0 - max(-v.y, 0.0), 4.0) * (0.5 + 0.9 * (a - b) + 0.3)) + foam;
-      vec3 c = mix(day, day * vec3(0.03, 0.06, 0.08) + vec3(0.02, 0.1, 0.07) * uGlow, uDusk);
+      vec3 c = mix(day, day * vec3(0.03, 0.06, 0.08) + vec3(0.02, 0.1, 0.07) * (uGlow + 0.5 * uBeam * (0.6 + 0.8 * a)), uDusk);
       gl_FragColor = vec4(haze(c), edge * 0.94);
       #include <colorspace_fragment>
     }`, { fade: 0.7, transparent: true, depthWrite: false })), 1);

@@ -7,8 +7,9 @@ import * as look from './flater.js';
 import { buildOutdoors } from './ute.js';
 import { DayAndNight } from './dogn.js';
 import { Sunshine } from './sol.js';
+import { furnish } from './stue.js';
 import { Arena, crowd } from './arena.js';
-import { buildShip, holo, tank } from './skip.js';
+import { buildShip, holo } from './skip.js';
 import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
 import { buildDeep, loadDeep } from './dypet.js';
@@ -36,7 +37,7 @@ const LOOKS = [
   { wall: './bilder/metall-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.7, relief: [0.8, 0.8], shine: [0.9, 0.9], gloss: 0.45 },
   { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [4, 4], floorSize: 2, dirt: 0.35, bright: 1.35, relief: [0.5, 0.55], shine: [0.7, 1], gloss: 1 },
   { wall: './bilder/hus-kledning.webp', floor: './bilder/eng-gress.webp', roof: './bilder/hus-tak.webp', boards: './bilder/hus-list.webp', wallSize: [2, HEIGHT], floorSize: 2.6, dirt: 0.4, bright: 1.3, relief: [0.6, 0], shine: [0.15, 0] },
-  { wall: './bilder/hus-inne.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.6, relief: [0.7, 0.7], shine: [0.2, 0.5], gloss: 0.3 },
+  { wall: './bilder/hus-kledning.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', boards: './bilder/hus-list.webp', tint: [1.75, 1.2, 0.78], wallSize: [2, 2], floorSize: 2, dirt: 0.6, relief: [0.7, 0.7], shine: [0.2, 0.5], gloss: 0.3 },
   { wall: './bilder/stein-vegg.webp', floor: './bilder/sand.webp', wallSize: [2.7, 2.7], floorSize: 3.2, dirt: 0.5, floorBright: 1.7, relief: [1.7, 1.2], shine: [0.15, 0] },
   { wall: './bilder/lobby-vegg.webp', floor: './bilder/lobby-gulv.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.25, bright: 1.7, relief: [0.5, 0.5], shine: [0.7, 0.8], gloss: 0.8 },
 ];
@@ -67,15 +68,16 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), flowers: look.flowers(), crowd: crowd(), tank: tank(), holo: holo() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), flowers: look.flowers(), crowd: crowd(), holo: holo() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
       const outdoors = i === GRASS;
-      set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit, outdoors, paint: outdoors && 1, house: i === HOUSE, relief: style.relief[0], shine: style.shine[0] });
+      set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit, outdoors, paint: outdoors && 1, house: i === HOUSE, tint: style.tint, relief: style.relief[0], shine: style.shine[0] });
       set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, bright: style.floorBright, outdoors, lit: style.lit, relief: style.relief[1], shine: style.shine[1], gloss: style.gloss, finer: i === SAND });
       if (style.roof) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: outdoors ? 1.4 : 1, outdoors, paint: outdoors && 2 });
       if (style.boards) set[`trim${i}`] = look.surface(await load(style.boards), { dirt: 0.35, bright: 1.25, outdoors, paint: outdoors && 3 });
     }));
+    set.teppe = look.surface(await load('../room/carpet.webp'), { dirt: 0.9, bright: 0.8, tint: [1, 0.42, 0.3] });
     [set.rooms, set.tree] = await Promise.all([load('./bilder/hus-rom.webp'), load('./bilder/tre.webp')]);
     for (const part of ['vegg', 'gulv']) set[`hav${part}`] = look.surface(await load(part === 'vegg' ? './bilder/stein-vegg.webp' : './bilder/sand.webp'), { dirt: 0.8, sea: true, relief: 0.9 });
     return set;
@@ -270,7 +272,7 @@ function wallFace(parts, bane, { vertical, x, y, into, style, cell, offset, rows
   parts.sheet(parts.get(rows[0] === -SEA ? 'havvegg' : `wall${style}`, cx, cy), us, rows, vertical === into > 0, place,
     (u, v) => [((vertical ? -into : into) * (begin + u)) / wallSize[0], v / wallSize[1]],
     (u, v) => {
-      const along = begin + clamp(u, 0.14, CELL - 0.14);
+      const along = begin + clamp(u, before ? 0.14 : 0.015, CELL - (after ? 0.14 : 0.015)); // der veggen fortsetter, måles det helt ute i kanten, så det ikke blir en skjøt
       return vertical ? [lift, v, along] : [along, v, lift];
     }, normal, shade);
 }
@@ -545,7 +547,7 @@ export async function buildWorld(bane, renderer) {
       clouds.push({ place: [cx, low + 0.42, cz, Math.random()], size: [3.8, 1.15], tint: [...[0, 1, 2].map((c) => 0.12 + 1.5 * (l[c] + l[3 + c] + l[6 + c]) + [2, 0.9, 0.3][c] * l[9]), 0] });
     }
   }
-  if (bane.floor.includes(GRASS)) group.add(...buildOutdoors(parts, bane, set));
+  if (bane.floor.includes(GRASS)) { group.add(...buildOutdoors(parts, bane, set)); furnish(parts, bane); }
   if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane, await loadDeep()));
   if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
   if (arena) group.add(...arena.build(parts, set, flames));
@@ -586,7 +588,7 @@ export async function buildWorld(bane, renderer) {
 
   const sun = new DayAndNight(outside);
   // Husene, bakken og trærne kaster skygge når sola er oppe.
-  const casts = new Set([`wall${GRASS}`, `trim${GRASS}`, `roof${GRASS}`, `floor${GRASS}`].map((name) => set[name]));
+  const casts = new Set([`wall${GRASS}`, `trim${GRASS}`, `roof${GRASS}`, `floor${GRASS}`, `roof${HOUSE}`].map((name) => set[name]));
   const shine = outside ? new Sunshine(renderer, [...surfaces.filter((m) => casts.has(m.material)).map((m) => ({ geometry: m.geometry })), ...group.children.filter((m) => m.userData.shadow).map((m) => ({ geometry: m.geometry, material: m.userData.shadow }))], new THREE.Vector3(SIZE * CELL / 2, 1, SIZE * CELL / 2)) : null;
 
   const motes = new Motes(bane, group);
@@ -650,6 +652,7 @@ export async function buildWorld(bane, renderer) {
       look.shared.uShade.value.set(...shade);
       look.shared.uGrade.value.set(...bright);
       look.shared.uMoon.value = bane.sea ? 1 : 0;
+      set.water.depthWrite = !bane.sea; // ellers kutter havflaten skinnet fra ålen og manetene i en rett strek
       const houses = bane.things.filter((t) => t.type === 'hus');
       look.shared.uHouses.value.forEach((v, i) => (houses[i] ? v.set((houses[i].x + houses[i].w / 2) * CELL, (houses[i].y + houses[i].h / 2) * CELL, houses[i].w * CELL / 2, houses[i].h * CELL / 2) : v.set(-1000, -1000, 0, 0)));
     },

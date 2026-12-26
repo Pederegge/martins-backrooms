@@ -35,7 +35,7 @@ const ringShader = {
       float r = length(vAt);
       float wide = 0.15 + uAge * 0.8;
       float ring = smoothstep(0.1, 0.0, abs(r - wide)) + 0.5 * smoothstep(0.08, 0.0, abs(r - wide * 0.6));
-      gl_FragColor = vec4(vec3(0.6, 0.8, 0.85) * uLit, ring * max(0.0, 1.0 - uAge) * 0.6);
+      gl_FragColor = vec4(vec3(0.6, 0.8, 0.85) * uLit, ring * max(0.0, 1.0 - uAge) * smoothstep(0.0, 0.12, uAge) * 0.6);
       #include <colorspace_fragment>
     }`,
 };

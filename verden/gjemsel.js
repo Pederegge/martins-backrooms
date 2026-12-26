@@ -164,8 +164,8 @@ export class HideAndSeek {
   seek(delta) {
     const { game, monster, plan, nook } = this;
     const { hunter } = monster;
-    // Du har vært her for lenge.
-    if (nook && this.unseen && !this.smelled && !this.search && nook.stay > plan.patience && Math.hypot(hunter.x - game.head.x, hunter.z - game.head.z) > FAR) {
+    // Du har vært her for lenge. Helt på slutten av natta får du være i fred.
+    if (nook && this.unseen && !this.smelled && !this.search && this.wait > 8 && nook.stay > plan.patience && Math.hypot(hunter.x - game.head.x, hunter.z - game.head.z) > FAR) {
       this.smelled = this.target = nook;
       this.stray = null;
       game.sound.from('pust', [hunter.x, 1.6, hunter.z], { level: 1.6, reach: 8 });
@@ -198,7 +198,7 @@ export class HideAndSeek {
     search.breath -= delta;
     if (search.breath <= 0) { search.breath = 0.85; monster.voice.once('pustnær', 1, undefined, 1.25); }
     const own = nook === this.nook;
-    if (own && !search.own && this.taught < 3) { this.taught++; game.say('Hold still!', 2.5); }
+    if (own && !search.own && this.smelled !== nook && this.taught < 3) { this.taught++; game.say('Hold still!', 2.5); }
     search.own = own;
     if (own) {
       if (search.time > START) this.noise = Math.max(0, this.noise + delta * (1.6 * Math.max(0, this.pace - 0.2) + 0.5 * Math.max(0, this.wave - 0.45) - 0.08));
@@ -241,6 +241,8 @@ export class HideAndSeek {
     this.smelled = null;
     // Etter noen steder er det alltid din tur, så ingen natt er stille.
     if (nook && this.passed >= plan.every) { this.stray = null; this.target = nook; return; }
+    // Står du bare et sted uten å gjemme deg, kommer det dit også.
+    if (this.passed >= plan.every && (this.stray = hunter.near(this.game.head, 0, 2.5))) { this.passed = 0; return; }
     this.stray = Math.random() < 0.25 ? hunter.near(hunter, 3, 7) : null;
     const worth = (c) => (c === nook ? plan.nose : 1) * Math.min(1, (this.time - c.visited) / 40) * (0.4 + Math.random()) / (1 + Math.hypot(c.front.x - hunter.x, c.front.z - hunter.z) / 10);
     this.target = shuffled(this.curtains.list).map((c) => [worth(c), c]).sort((a, b) => b[0] - a[0])[0][1];

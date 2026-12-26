@@ -33,6 +33,7 @@ const TALK = 2.6;        // så nær glasset må du være for at apen sier noe
 const SHOWN = 19;        // rom lenger unna enn dette tegnes ikke, i meter
 const LUNGE = [0.5, 1.45]; // sekunder den samler seg, og så langt den når
 const TELLS = 1.5;       // sekunder fra glasset går opp til kopien viser hvem den er
+const STARTLED = 0.9;    // så lenge står den og skriker før den kommer, så du rekker å lese at du må løpe
 const HEARD = 14;        // og så nær må du være for at den snakker til deg
 const LOUD = 3.2;        // så høyt den snakker når den er ute
 const ALIVE = 24;        // skrittene i gulvet høres så langt unna
@@ -352,7 +353,7 @@ export class Copies {
     ape.update(delta, game.head, { look: game.head, roll: 0.6 * Math.min(1, b.since) });
     const words = b.mimic.next(delta);
     if (words) game.sound.from(words, [ape.x, 1, ape.z], { level: 1.6, reach: 3 });
-    if (b.since > TELLS) this.unleash(b);
+    if (b.since > TELLS) this.unleash(b).hunter.stun = STARTLED;
   }
 
   save(b) {
@@ -406,6 +407,7 @@ export class Copies {
     game.sound.from('sjimp-skrik2', [ape.x, 1, ape.z], { level: 1.8, rate: 0.62, reach: 6 });
     game.shudder(0.9, 400);
     if (!this.found) game.say('That is a copy! RUN!', 3);
+    return c;
   }
 
   chase(delta, c) {

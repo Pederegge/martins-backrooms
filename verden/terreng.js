@@ -88,7 +88,7 @@ export class Terrain extends Bane {
   holdAt(x, y, z, hung = false) {
     const reach = GRIP * (hung ? 2.2 : 1);
     if (this.grid && y > this.houses.top) return null;
-    for (const w of this.near('walls', x, z)) if (y > w[4] - 0.1 && y < w[5] + reach && Terrain.gap(w, x, z) < (w[6] ?? THICK) + reach) return w;
+    for (const w of this.near('walls', x, z)) if (!w.slick && y > w[4] - 0.1 && y < w[5] + reach && Terrain.gap(w, x, z) < (w[6] ?? THICK) + reach) return w;
     for (const f of this.near('floors', x, z)) if (Math.abs(y - f.at(x, z) + 0.12) < 0.16 + reach) return f;
     if (!this.climb) return null;
     for (const p of this.pieces) {

@@ -40,8 +40,9 @@ export class Tempo {
   }
 
   // Porten er åpen. Uansett hvor mye tid du hadde til overs, er det nå bare så vidt nok til å komme fram.
-  last(left, metres) {
-    const need = clamp((metres * BEND) / STEADY + 25, 45, 130);
+  // metres er luftlinjen, og walk er veien gjennom gangene hvis vi kjenner den.
+  last(left, metres, walk = 0) {
+    const need = clamp(Math.max(metres * BEND, walk) / STEADY + 25, 45, 130);
     return clamp(left, need, Math.max(need, HURRY + 5));
   }
 

@@ -17,7 +17,7 @@ import { Trail } from './veiviser.js';
 import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
 import { fighterModel } from './jager.js';
-import { Dive } from './hav.js';
+import { Dive, nacre } from './hav.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
 import { Friends } from './venner.js';
@@ -56,11 +56,11 @@ const TOO_LATE = {
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // En perle i et åpent skjell.
-function pearlShell(material) {
+function pearlShell() {
   const g = new THREE.Group();
-  const shell = look.prop('#7a5a86', { light: [0.45, 0.55, 0.6], shine: 1, side: THREE.DoubleSide });
+  const shell = nacre(true);
   for (const s of [-1, 1]) {
-    const half = new THREE.SphereGeometry(0.26, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const half = new THREE.SphereGeometry(0.26, 44, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     const { position } = half.attributes;
     for (let i = 0; i < position.count; i++) {
       const ribs = 1 + 0.07 * Math.cos(Math.atan2(position.getZ(i), position.getX(i)) * 11);
@@ -72,7 +72,7 @@ function pearlShell(material) {
     m.position.set(0, s > 0 ? 0 : 0.08, s > 0 ? 0 : -0.16);
     g.add(m);
   }
-  const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 12), material);
+  const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 28, 18), nacre());
   pearl.position.y = 0.03;
   g.add(pearl);
   return g;
@@ -136,6 +136,7 @@ export class Quest {
     const { game } = this;
     this.bane = bane;
     this.time = 0;
+    this.hurried = undefined;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     this.items = [];
@@ -207,7 +208,7 @@ export class Quest {
       // Det er mørkt til brillene vet hvor du er, og så begynner introen.
       game.veil.visible = true;
       game.veil.material.opacity = 1;
-    } else if (!back && !game.travelling?.target.wakes) this.greet();
+    } else if (!back && !game.journey?.target.wakes) this.greet();
   }
 
   // Det du hadde med deg da du kom til banen. Er alle livene brukt opp, begynner banen på nytt med akkurat dette.
@@ -245,8 +246,9 @@ export class Quest {
     this.dive?.breathe();
     this.chapter?.reset();
     if (this.fight) {
+      const left = game.foesLeft;
       game.clearFoes?.();
-      this.fight.retry();
+      this.fight.retry(left);
     }
     game.world.morning();
   }
@@ -259,7 +261,8 @@ export class Quest {
     Object.assign(this, { key: a.key, core: a.core, left: a.left, started: a.started, nearExit: 0, wasDay: false });
     game.relock(a.opened);
     game.keepSkills?.(a.skills, a.waiting);
-    if (a.sword) game.resetSword?.(a.sword);
+    const waves = Math.max(0, (this.fight?.wave ?? 0) - 1); // i arenaen er bølgene du har slått, slått, og da er sverdet ditt også
+    if (a.sword && !this.fight?.wave) game.resetSword?.(a.sword);
     // Ekstra liv kommer ikke tilbake, ellers kunne man hente det samme om og om igjen.
     for (const item of this.items) if (item.kind !== 'liv' && item.kind !== 'nugget') this.show(item);
     for (const item of this.items) if (item.kind === 'bit' && (this.key || this.carried.has(item.id) || this.placed.has(item.id))) this.hide(item);
@@ -275,7 +278,7 @@ export class Quest {
       game.clearFoes?.();
       if (game.targets) game.targets.length = 0;
       this.fight.dispose();
-      this.fight = new Fight(this, this.fight.spot);
+      this.fight = new Fight(this, this.fight.spot, waves);
     }
     game.world.morning();
   }
@@ -322,7 +325,7 @@ export class Quest {
       mesh.add(piece('teknikk', 'kjerne', { colour: '#ffa436', glow: 1.2, lit: 0, light: [0.5, 0.52, 0.54] }), plasma('#ffa436', 0.088, 0.25));
       mesh.scale.setScalar(1.25);
     } else if (kind === 'perle') {
-      mesh.add(pearlShell(material));
+      mesh.add(pearlShell());
     } else if (kind === 'rune') {
       mesh.add(runeStone(id, material));
     } else if (kind === 'liv') {
@@ -333,7 +336,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1], celle: [1, 0.55, 0.15], rune: [0.12, 0.4, 0.2], nugget: [0.9, 0.6, 0.12] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], rune: [0.12, 0.4, 0.2], nugget: [0.9, 0.6, 0.12] }[kind] ?? [0.2, 1, 0.4];
     const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
@@ -683,8 +686,26 @@ export class Quest {
     if (!out.length) return;
     const far = Math.min(...out.map((t) => Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z)));
     const before = this.left;
-    this.left = this.tempo.last(this.left, far);
+    this.left = this.tempo.last(this.left, far, this.table ? this.walk(out) : 0);
     if (before - this.left > 5) Object.assign(this, { slack: before - this.left, over: before - this.left, spin: -CALMLY });
+  }
+
+  // Meterne du må gå gjennom gangene til den nærmeste av tingene i goals. I Martins kart er omveien mange ganger luftlinjen. 0 er at det ikke finnes noen vei.
+  walk(goals) {
+    const { bane, game } = this;
+    const at = [Math.floor(game.head.x / CELL), Math.floor(game.head.z / CELL)];
+    const steps = new Map([[at.join(), 0]]);
+    for (const line = [at]; line.length;) {
+      const [x, y] = line.shift();
+      const far = steps.get(`${x},${y}`);
+      if (goals.some((t) => t.x === x && t.y === y)) return far * CELL * 0.8; // du skjærer hjørnene
+      for (const [nx, ny, open] of [[x - 1, y, bane.edge(true, x, y)], [x + 1, y, bane.edge(true, x + 1, y)], [x, y - 1, bane.edge(false, x, y)], [x, y + 1, bane.edge(false, x, y + 1)]]) {
+        if (open !== 0 || steps.has(`${nx},${ny}`) || !bane.floorAt(nx, ny) || bane.holeAt(nx, ny)) continue;
+        steps.set(`${nx},${ny}`, far + 1);
+        line.push([nx, ny]);
+      }
+    }
+    return 0;
   }
 
   // Klokka på hånda spinner ned til den nye tiden, så du ser at det skjer og at det haster.
@@ -696,7 +717,7 @@ export class Quest {
     if (this.spin <= 0) return;
     if (Math.floor(before / 0.11) !== Math.floor(this.spin / 0.11)) { game.flat?.('klikk', 0.35); game.shudder(0.25, 25, 'L'); }
     this.slack = this.over * Math.max(0, 1 - this.spin / SPIN) ** 2;
-    if (this.spin >= SPIN) { this.slack = 0; game.say('Hurry!', 2); }
+    if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; game.say('Hurry!', 2); }
   }
 
   // Kommer du til en stengt port, får du vite hva den venter på.
@@ -740,7 +761,7 @@ export class Quest {
     const before = this.left;
     this.left = Math.max(0, this.left - delta);
     if (before > HURRY && this.left <= HURRY) {
-      game.say('1 minute left!', 3);
+      if (!(this.time - this.hurried < 12)) game.say('1 minute left!', 3); // du har nettopp hørt at det haster
       game.sound.once('alarm');
     }
     if (this.left) return;
@@ -889,8 +910,8 @@ export class Quest {
       this.eased.set(key, Math.max(EASIEST, (this.eased.get(key) ?? 1) * EASE));
       this.reset();
       game.relax?.();
-      // I havet og i ruinbyen beholder du det du har gjort.
-      game.say(this.dive || this.bane.key === 'ruinbyen' ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
+      // I havet, i ruinbyen og i arenaen beholder du det du har gjort.
+      game.say(this.dive || ['ruinbyen', 'arena'].includes(this.bane.key) ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
     }
     this.refresh();
   }

@@ -6,6 +6,7 @@ import { CABLES, PARTS, STATION, base } from './ruinby.js';
 import { LAMP, Pile, WARN, air } from './ruinlys.js';
 
 const GRIP = 0.42;           // så nær håndtaket må hånden være
+export const NEAR = 2.8;     // og så nær du må stå på skjermen
 const PULL = 0.5;            // så langt må hånden ned, i meter
 const SNAP = 0.6;            // så nær holderen må delen være før den går på plass
 // Slitt industri: mørk maling, bart stål og gummi. Det som er klart til bruk, har én liten varm lampe, og fare er mørkerød.
@@ -88,7 +89,7 @@ export class Lever {
         this.value += (Math.min(1, Math.max(want, this.value)) - this.value) * (1 - Math.exp(-delta * 16));
         pulled = true;
       }
-    } else if (far < 2.1) {
+    } else if (far < NEAR) {
       const to = grip.clone().sub(game.head).normalize();
       if (game.keys.has('Space') || game.keys.has('Enter') || (game.mouseDown && to.dot(game.forward) > 0.8)) { this.value += delta / 0.8; pulled = true; }
     }
@@ -251,7 +252,7 @@ export class Power {
           mesh.rotation.set(0, Math.atan2(game.forward.x, game.forward.z), 0.15);
         }
         const socket = this.sockets.find((s) => s.kind === part.kind);
-        const reach = game.inVR ? h && mesh.position.distanceTo(socket.at) < SNAP : head.distanceTo(socket.at) < 2 && (game.keys.has('Space') || game.keys.has('Enter') || game.mouseDown) && !this.waits;
+        const reach = game.inVR ? h && mesh.position.distanceTo(socket.at) < SNAP : head.distanceTo(socket.at) < NEAR && (game.keys.has('Space') || game.keys.has('Enter') || game.mouseDown) && !this.waits;
         if (!reach) continue;
         this.waits = 0.5;
         part.state = 'inne';

@@ -190,7 +190,7 @@ export function buildWalls(pile, iron, walls, ground) {
       const low = Math.min(ground(...spot(i / parts)), ground(...spot((i + 1) / parts)), ground(x, z)) - 0.25;
       const high = top + 0.22 * roll(n * 3 + i * 5);
       pile.box([x, (low + high) / 2, z], size(long / parts + 0.02, high - low, THICK), { tint: grey.map((c) => c * tone), under: false, skew: 0.012, seed: n + i, scale: 0.28 });
-      pile.box([x, low + 0.38, z], size(long / parts + 0.02, 0.36, THICK + 0.12), { tint: dark.map((c) => c * 0.8), under: false, scale: 0.28 });
+      foot(pile, spot(i / parts), spot((i + 1) / parts), low, dark.map((c) => c * 0.8));
       if (roll(n * 11 + i) > 0.62) for (let k = 0; k < 2; k++) {
         const o = (roll(n + i * 3 + k) - 0.5) * 1.2;
         const from = across ? [x + o, high - 0.1, z] : [x, high - 0.1, z + o];
@@ -200,9 +200,43 @@ export function buildWalls(pile, iron, walls, ground) {
     for (const t of [0, 1]) {
       const [x, z] = spot(t);
       const low = ground(x, z) - 0.25;
-      pile.box([x, (low + top + 0.12) / 2, z], [THICK + 0.16, top + 0.12 - low, THICK + 0.16], { tint: dark.map((c) => c * 1.15), under: false, skew: 0.02, seed: n + t, scale: 0.28 });
+      post(pile, x, z, low, top + 0.12, dark.map((c) => c * 1.15), across);
     }
   }
+}
+
+// Foten av muren. Den skrår inn mot muren øverst, og er mørk der regn og sand har samlet seg, ellers lyser den smale kanten som en stripe.
+function foot(pile, [ax, az], [bx, bz], low, tint) {
+  const long = Math.hypot(bx - ax, bz - az) || 1;
+  const [nx, nz] = [-(bz - az) / long, (bx - ax) / long];
+  const dirt = tint.map((c) => c * 0.3);
+  for (const s of [1, -1]) {
+    const at = (x, z, out, y) => [x + nx * s * out, y, z + nz * s * out];
+    const [from, to] = s > 0 ? [[ax, az], [bx, bz]] : [[bx, bz], [ax, az]];
+    const [wide, thin] = [THICK / 2 + 0.06, THICK / 2 - 0.01];
+    pile.quad(at(...from, wide, low), at(...to, wide, low), at(...to, wide, low + 0.5), at(...from, wide, low + 0.5), tint, null, 0.28);
+    pile.quad(at(...from, wide, low + 0.5), at(...to, wide, low + 0.5), at(...to, thin, low + 0.64), at(...from, thin, low + 0.64), [dirt, dirt, tint, tint], null, 0.28);
+  }
+}
+
+// Stolpen i enden av en mur. Den stikker litt ut av muren, og hjørnene inn mot muren er i skygge.
+function post(pile, x, z, low, high, tint, across) {
+  const r = THICK / 2 + 0.08;
+  const [shade, dim] = [tint.map((c) => c * 0.22), tint.map((c) => c * 0.72)];
+  const p = [[-r, r], [r, r], [r, -r], [-r, -r]];
+  for (let i = 0; i < 4; i++) {
+    const [a, b] = [p[i], p[(i + 1) % 4]];
+    // Sidene på tvers av muren deles i tre, så bare kantene som stikker ut, er mørke der de møter muren.
+    const crossing = (i % 2 === 1) === across;
+    for (const [f, t] of crossing ? [[0, 0.17], [0.17, 0.83], [0.83, 1]] : [[0, 1]]) {
+      const at = (k, y) => [x + a[0] + (b[0] - a[0]) * k, y, z + a[1] + (b[1] - a[1]) * k];
+      const edge = crossing && (f === 0 || t === 1);
+      const inner = (k) => edge && (k === 0.17 || k === 0.83);
+      const [c, d] = [inner(f) ? shade : dim, inner(t) ? shade : dim];
+      pile.quad(at(f, low), at(t, low), at(t, high), at(f, high), [c, d, inner(t) ? shade : tint, inner(f) ? shade : tint], null, 0.28);
+    }
+  }
+  pile.quad(...p.map(([a, b]) => [x + a, high, z + b]), tint, null, 0.28);
 }
 
 // Bananer på en kasse, malt med sjablong.

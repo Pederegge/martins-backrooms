@@ -24,12 +24,15 @@ const RUNNING = /* glsl */`
   float run = 0.12 + 0.88 * pow(0.5 + 0.5 * cos((turn * 3.0 - uTime * 0.22) * 6.2832), 4.0);
   c += data.r * (r > 6.0 ? vec3(1.0, 0.8, 0.52) * 2.2 * run : vec3(0.4, 1.0, 0.75) * (0.25 + 1.4 * uOn));`;
 
-const ray = () => shader({ uBeam: { value: 0 } }, `uniform float uBeam;
+// Strålen er mykest ytterst og ved bakken, så den ser ut som lys og ikke som et rør. uFoot er der den står.
+const ray = () => shader({ uBeam: { value: 0 }, uFoot: { value: new THREE.Vector3() } }, `uniform float uBeam; uniform vec3 uFoot;
   void main() {
     float swirl = texture2D(uNoise, vec2(vUv.x * 2.0 + uTime * 0.03, vP.y * 0.05 - uTime * 0.14)).r;
     float fine = texture2D(uNoise, vec2(vUv.x * 7.0 - uTime * 0.02, vP.y * 0.02 - uTime * 0.3)).g;
     float rings = smoothstep(0.12, 0.0, abs(fract(vP.y * 0.33 - uTime * 0.45) - 0.5));
     float v = 0.05 + 0.22 * smoothstep(0.4, 0.75, swirl) + 0.12 * smoothstep(0.5, 0.8, fine) + 0.1 * rings;
+    float side = abs(dot(normalize(vP.xz), normalize(vP.xz + uFoot.xz - cameraPosition.xz)));
+    v *= smoothstep(0.0, 0.85, side) * smoothstep(-0.2, 1.1, vP.y);
     gl_FragColor = vec4(vec3(0.35, 1.0, 0.72) * v * uBeam, 1.0);
     #include <colorspace_fragment>
   }`, { ...GLOWING, side: THREE.DoubleSide });
@@ -96,6 +99,7 @@ export class Ufo {
     this.beam.material.uniforms.uBeam = uniforms.uBeam;
     this.beam.frustumCulled = false;
     this.column.add(this.beam, leaves(uniforms));
+    for (const m of this.column.children) m.renderOrder = 4; // etter fossen og disen, ellers blir de mørke hull i strålen
     group.add(this.ufo, this.halo, this.column);
     this.parts = [this.ufo, this.halo, this.column];
     this.show(false);
@@ -117,8 +121,10 @@ export class Ufo {
     }
     this.halo.position.copy(this.ufo.position);
     this.halo.lookAt(head);
+    this.halo.translateZ(-9); // bak hele skipet, ellers skjærer den skroget i to
     this.halo.visible = Math.hypot(this.ufo.position.x - head.x, this.ufo.position.z - head.z) > 6;
     this.column.position.set(spot.x, ground, spot.y);
+    this.beam.material.uniforms.uFoot.value.copy(this.column.position);
     this.column.visible = beam > 0;
     this.uniforms.uBeam.value = beam;
     this.on.value = beam;

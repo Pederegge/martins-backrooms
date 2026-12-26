@@ -140,10 +140,10 @@ const CLOUDS = /* glsl */`
 const LAMPS = '0.8'; // hvor sterkt lyset fra Blender er mot lyset i lys.js
 
 // Vegger, gulv og tak. baked er to bilder med ferdig lys, se gulerom.js. Uten dem ligger lyset i hjørnene.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, damp = 0, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, damp = 0, tint = null, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss }, ...(baked && { uBaked: { value: baked[0] }, uBlink: { value: baked[1] } }) },
-    defines: { DAMP: damp, ...(baked && { BAKED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
+    defines: { DAMP: damp, ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       #ifdef BAKED
         attribute vec2 uv1;
@@ -222,16 +222,25 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       #ifdef GLOSS
         uniform sampler2D uGleam, uPools; uniform vec4 uLevels; uniform float uGloss;
         ${AROUND}
-        // Er det fritt fra a til b? uPools vet hvor veggene står: på vestsiden av ruta i grønt, og på nordsiden i blått.
-        bool clearWay(vec2 a, vec2 b) {
+        // Hvor fritt det er fra a til b, fra 0 til 1. uPools vet hvor veggene står: på vestsiden av ruta i grønt, og på nordsiden i blått.
+        // Like ved enden av en vegg blir det gradvis mindre, så gjenskinnet ikke kuttes med en skarp strek i gulvet.
+        float pastWall(vec2 p, bool west) {
+          float along = fract(west ? p.y : p.x), side = along < 0.5 ? -1.0 : 1.0;
+          ivec2 at = ivec2(floor(p)), beside = at + (west ? ivec2(0, side) : ivec2(side, 0));
+          vec4 here = texelFetch(uPools, at, 0), next = texelFetch(uPools, beside, 0);
+          if ((west ? here.g : here.b) > 0.5) return 0.0;
+          return (west ? next.g : next.b) > 0.5 ? smoothstep(0.0, 0.45, min(along, 1.0 - along)) : 1.0;
+        }
+        float clearWay(vec2 a, vec2 b) {
           a /= ${CELL.toFixed(1)}; b /= ${CELL.toFixed(1)};
           vec2 d = b - a, from = floor(a), way = sign(d);
           ivec2 many = ivec2(abs(floor(b) - from));
-          for (int i = 0; i < 5; i++) {
-            if (i < many.x) { float x = from.x + (way.x > 0.0 ? 1.0 + float(i) : -float(i)); if (texelFetch(uPools, ivec2(x, floor(a.y + d.y * (x - a.x) / d.x)), 0).g > 0.5) return false; }
-            if (i < many.y) { float y = from.y + (way.y > 0.0 ? 1.0 + float(i) : -float(i)); if (texelFetch(uPools, ivec2(floor(a.x + d.x * (y - a.y) / d.y), y), 0).b > 0.5) return false; }
+          float clear = 1.0;
+          for (int i = 0; i < 5 && clear > 0.0; i++) {
+            if (i < many.x) { float x = from.x + (way.x > 0.0 ? 1.0 + float(i) : -float(i)); clear *= pastWall(vec2(x + 0.01, a.y + d.y * (x - a.x) / d.x), true); }
+            if (i < many.y) { float y = from.y + (way.y > 0.0 ? 1.0 + float(i) : -float(i)); clear *= pastWall(vec2(a.x + d.x * (y - a.y) / d.y, y + 0.01), false); }
           }
-          return true;
+          return clear;
         }
       #endif
       ${FINISH}
@@ -285,6 +294,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         vec4 stain = texture2D(uNoise, vWorld.xz * 0.047 + vWorld.y * vec2(0.071, 0.033));
         float dirt = stain.r;
         c *= uBright * mix(1.0, 0.62 + 0.62 * smoothstep(0.25, 0.7, dirt), uDirt);
+        #ifdef TINT
+          c *= TINT;
+        #endif
         #if DAMP == 1 // fukt som har rent ned fra taket, og skitt nederst
           c *= mix(1.0, 0.55, smoothstep(0.45, 0.78, texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.21, vWorld.y * 0.05)).g + 0.25 * smoothstep(1.4, 2.7, vWorld.y)));
           c *= mix(1.0, 0.55, smoothstep(0.55, 0.05, vWorld.y + stain.g * 0.5));
@@ -383,17 +395,28 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             vec2 hit = vWorld.xz + r.xz * far;
             vec4 lamp = texture2D(uGleam, hit / ${WORLD.toFixed(1)});
             lamp.rgb = 0.6 * lamp.rgb + 0.4 * texture2D(uGleam, (vWorld.xz + r.xz * far * 1.16) / ${WORLD.toFixed(1)}).rgb; // dratt ut mot deg, som på et vått gulv
-            if (max(lamp.r, max(lamp.g, lamp.b)) > 0.01 && clearWay(vWorld.xz, hit)) {
+            float free = max(lamp.r, max(lamp.g, lamp.b)) > 0.01 ? clearWay(vWorld.xz, hit) : 0.0;
+            if (free > 0.0) {
             float level = lamp.a > 0.9 ? uLevels.x : lamp.a > 0.6 ? uLevels.y : uLevels.z;
             float open = smoothstep(0.004, 0.06, dot(vLight, vec3(0.33))) * smoothstep(11.0, 5.0, far);
-            c += lamp.rgb * level * uGloss * uFine * fresnel * open * max(0.35 + 0.65 * smoothstep(0.4, 0.62, stain.g), damp) * smoothstep(0.02, 0.14, h) * 2.8;
+            c += lamp.rgb * free * level * uGloss * uFine * fresnel * open * max(0.35 + 0.65 * smoothstep(0.4, 0.62, stain.g), damp) * smoothstep(0.02, 0.14, h) * 2.8;
             }
           }
         #endif
         #ifdef HOUSE
           vec3 out_ = normalize(vWorld - cameraPosition); // gjennom ruta ser du åsene og himmelen
           float turn_ = atan(out_.z, out_.x);
-          vec3 seen = mix(vec3(0.075, 0.15, 0.03), mix(vec3(0.42, 0.6, 0.8), vec3(0.12, 0.3, 0.75), smoothstep(0.0, 0.6, out_.y)), smoothstep(-0.012, 0.012, out_.y - 0.05 - 0.03 * sin(turn_ * 7.0 + 4.0)));
+          // Åsene, en skogkant og himmelen. Alt blekner med avstanden, og glasset er gammelt og ujevnt.
+          float bend = 0.012 * (texture2D(uNoise, vWorld.yy * 0.6 + vWorld.xz * 0.8).r - 0.5);
+          float high_ = out_.y / max(length(out_.xz), 0.05) + bend;
+          float hill_ = 0.05 + 0.03 * sin(turn_ * 5.0 + 4.0) + 0.012 * sin(turn_ * 13.0);
+          float wood_ = hill_ + 0.055 * smoothstep(0.4, 0.7, texture2D(uNoise, vec2(turn_ * 0.32, 0.3)).g) * (0.55 + 0.9 * texture2D(uNoise, vec2(turn_ * 2.3, high_ * 1.5)).r);
+          vec3 seen = mix(vec3(0.44, 0.6, 0.76), vec3(0.14, 0.32, 0.74), smoothstep(0.0, 0.7, high_));
+          seen = mix(seen, vec3(0.85), 0.75 * smoothstep(0.5, 0.68, texture2D(uNoise, out_.xz / (max(out_.y, 0.0) + 0.25) * 0.11).r));
+          seen = mix(vec3(0.05, 0.1, 0.05), seen, smoothstep(-0.008, 0.008, high_ - wood_));
+          seen = mix(mix(vec3(0.05, 0.12, 0.02), vec3(0.1, 0.19, 0.05), smoothstep(-0.5, hill_, high_)) * (0.75 + 0.5 * texture2D(uNoise, out_.xz / max(-high_ + 0.12, 0.04) * 0.12).g), seen, smoothstep(-0.006, 0.006, high_ - hill_));
+          vec2 pane_ = vec2(fract(vUv.x) - 0.5, vUv.y * 2.0 - 1.46);
+          seen *= 0.55 + 0.45 * smoothstep(0.0, 0.07, min(0.4 - abs(pane_.x) * 2.0, 0.5 - abs(pane_.y))); // skyggen fra karmen
           seen = mix(seen, vec3(0.5, 0.2, 0.09), 0.8 * smoothstep(0.15, 0.55, uLow));
           c = mix(c, mix(vec3(0.006, 0.016, 0.018) * (0.6 + 0.4 * smoothstep(0.9, 2.0, vUv.y * 2.0)), seen * 0.8, uDay), glass);
         #endif
@@ -643,9 +666,9 @@ export function halo() {
   });
 }
 
-// Lyset under en lampe, slik det synes i støvet. En kjegle uten bunn, lysest øverst.
+// Lyset under en lampe, slik det synes i støvet. En kjegle uten bunn, lysest øverst. Den er smalere enn ruta, så den ikke stikker ut på den andre siden av veggen.
 export function beams(items) {
-  const cone = new THREE.CylinderGeometry(0.3, 1.25, 1, 18, 1, true).translate(0, -0.5, 0);
+  const cone = new THREE.CylinderGeometry(0.3, 0.88, 1, 18, 1, true).translate(0, -0.5, 0);
   const g = new THREE.InstancedBufferGeometry();
   g.index = cone.index;
   for (const name of ['position', 'normal']) g.setAttribute(name, cone.attributes[name]);

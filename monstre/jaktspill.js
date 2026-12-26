@@ -222,6 +222,7 @@ export class HuntGame extends Game {
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
     this.giants = far ? new Shadows(giant, giantArm, light, bane, this.sound.master, this.context, {
       path: () => this.world?.path ?? [], onHit: (near) => { if (near > 0.05) this.shudder(near, 120 + 250 * near); },
+      onAim: () => { if (!this.advised.has('hånd')) { this.advised.add('hånd'); this.say?.('Watch the shadows!\nKeep moving.', 5); } },
     }) : null;
     if (far) this.scene.add(this.giants.group);
     this.eel = eel ? new Eel(eelFile, eel, light, bane, this.sound.master, this.context) : null;
@@ -877,6 +878,9 @@ export class HuntGame extends Game {
   // Hvor mange fiender som er igjen i bølgen.
   get foes() { return this.queue.length + (this.arena ? this.monsters.filter((m) => m.away <= 0).length : 0); }
 
+  // Og hvilke slag de er. Bossen er med til den er slått.
+  get foesLeft() { return [...this.monsters.filter((m) => m.away <= 0).map((m) => m.name), ...this.queue]; }
+
   fight(delta, hands) {
     const { sword } = this;
     const dazed = this.dazed ?? 0;
@@ -1181,13 +1185,14 @@ export class HuntGame extends Game {
   }
 
   // De store romvesenene griper etter deg. Du kan dukke, hoppe, flytte deg eller slå hånden vekk.
+  // Svømmer du, lar de deg være, for i vannet rekker du ikke å flytte deg.
   dodge(delta) {
     const { giants } = this;
     if (!giants || this.scare) return;
     const cell = [Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL)];
     const what = giants.update(delta, {
       head: this.head, look: this.forward, floor: this.low + this.standing - EYES - Math.max(0, this.low - this.baseAt(this.head.x, this.head.z)),
-      danger: this.danger, hidden: this.skills.active('usynlig') || Boolean(this.bane.sheltered?.(...cell)), sword: this.sword.owned ? this.sword : null,
+      danger: this.danger, hidden: this.skills.active('usynlig') || Boolean(this.bane.sheltered?.(...cell)) || this.bane.waterAt(...cell) > 1, sword: this.sword.owned ? this.sword : null,
     });
     giants.light(delta, this.head);
     if (what === 'slått') this.flat('sjokk', 0.8);
@@ -1511,6 +1516,7 @@ export class HuntGame extends Game {
       const see = this.skills.active('radar');
       const { uFront, uAura } = m.figure.uniforms;
       uFront.value = see ? 1 : 0;
+      if (this.arena) m.figure.uniforms.uTorch.value = 1; // midt i arenaen er det langt til ilden, og her må du se hva de gjør
       if (m.frozen && m.hunter.stun > 0) uAura.value.set(0.03, 0.17, 0.24); // rim på dem som er frosset
       else if (m.hunter.fear > 0) uAura.value.set(0.16, 0.01, 0.01);
       else if (m.hunter.stun > 0 && m.shaking) uAura.value.set(0.015, 0.045, 0.10);

@@ -4,13 +4,14 @@ import { air } from './ruinlys.js';
 import { behindWall, reach } from './leir.js';
 import { GUARD, Guard } from './vakter.js';
 
-export const RUSH = 2.7;        // så fort løper vaktene når alarmen går. Du er raskere hvis du drar godt i
+export const RUSH = 2.5;        // så fort løper vaktene når alarmen går. Du er raskere hvis du drar godt i
 export const SIGHT = 11;        // så langt ser en vakt
 const WIDE = 0.6;        // og så bredt, i radianer til hver side
 const AWAKE = 0.85;             // det samme mens alarmen går
 const SEEKS = 7.5;              // og så langt ser den når den leter og ikke vet hvor du er
 const FEEL = 1.7;               // nærmere enn dette merker den deg uansett, hvis det ikke er en mur mellom dere
 const WALK = 1.05;
+const REACHES = 14;             // så langt fra tårnet leter en lyskaster etter deg
 const START = 1;                // så lenge brøler den før den løper, så du får et forsprang
 const [YELLOW, RED] = [new THREE.Color(1, 0.72, 0.25), new THREE.Color(1, 0.07, 0.03)];
 
@@ -59,7 +60,7 @@ export class Glow {
       fragmentShader: `uniform vec3 uTint; uniform float uMuch, uFan, uDim; varying vec2 vAt; varying float vLit;
         void main() {
           float round = (1.0 - smoothstep(0.75, 1.0, vAt.x)) * 0.8 + 0.5 * smoothstep(0.8, 0.9, vAt.x) * smoothstep(1.0, 0.95, vAt.x);
-          float fan = (1.0 - vAt.x * vAt.x) * (0.55 + 0.45 * smoothstep(0.8, 1.0, abs(vAt.y))) * smoothstep(0.0, 0.1, vAt.x);
+          float fan = (1.0 - vAt.x * vAt.x) * (0.55 + 0.45 * smoothstep(0.75, 0.93, abs(vAt.y))) * smoothstep(1.0, 0.93, abs(vAt.y)) * smoothstep(0.0, 0.1, vAt.x);
           gl_FragColor = vec4(uTint * mix(round, fan, uFan) * uMuch * uDim * vLit, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -220,7 +221,7 @@ export class Watch extends Guard {
     } else if (this.state === 'hører') {
       if (this.time < 0.8) this.look(Math.atan2(this.lure.x - this.x, this.lure.z - this.z), delta, 5);
       else if (this.time < 16 && flat(this, this.lure) > 1.1 && !this.there) {
-        if (this.doing !== 'Gå') this.play('Gå', { speed: 1.4 });
+        if (this.doing !== 'Gå') this.play('Gå', { speed: 1.6 });
         if (!this.walk(delta, this.lure, WALK * 1.4)) this.there = this.time;
       } else {
         if (!this.there) this.there = this.time;
@@ -230,12 +231,12 @@ export class Watch extends Guard {
       }
     } else if (this.state === 'alarm' && !this.ran) {
       this.look(Math.atan2(known.x - this.x, known.z - this.z), delta, 6);
-      if (this.time > START) { this.ran = true; this.play('Jakt', { fade: 0.15, speed: 1.1 }); }
+      if (this.time > START) { this.ran = true; this.play('Jakt', { fade: 0.15, speed: 0.8 }); }
     } else if (this.state === 'alarm') {
       if (lost < 1.5) this.lure = null;
       const goal = this.lure ?? known ?? head;
       if (flat(this, goal) > 0.9) {
-        if (this.doing !== 'Jakt') this.play('Jakt', { fade: 0.2, speed: 1.1 });
+        if (this.doing !== 'Jakt') this.play('Jakt', { fade: 0.2, speed: 0.8 });
         if (!this.walk(delta, goal, this.lure ? RUSH * 0.7 : RUSH)) this.lure = this.somewhere(known);
         this.there = 0;
       } else if (lost > 0.3) {
@@ -251,7 +252,7 @@ export class Watch extends Guard {
         this.stuck = true;
         if (flat(this, head) < GUARD.spear[1] + 0.3 && Math.abs(head.y - 0.7 - this.y) < 1.7 && !behindWall(this.bane.walls, this.position, head)) what = 'tatt';
       }
-      if (this.time > 1) { this.state = 'alarm'; this.time = 0; this.play('Jakt', { fade: 0.15, speed: 1.1 }); }
+      if (this.time > 1) { this.state = 'alarm'; this.time = 0; this.play('Jakt', { fade: 0.15, speed: 0.8 }); }
     }
     const sight = alarm && lost > 1 ? SEEKS : SIGHT;
     this.strength = this.up ? this.looks(head, alarm, sight) : 0;
@@ -320,7 +321,7 @@ export class Lamp {
     this.spot = new THREE.Vector3(path[0][0], 0, path[0][1]);
     this.pool = new Glow(group, ground, 0.28);
     this.ground = ground;
-    this.beam = new Beam(group, 0.11);
+    this.beam = new Beam(group, 0.045);
     this.head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff2cc, fog: false }));
     this.head.position.copy(this.top);
     group.add(this.head);
@@ -329,13 +330,14 @@ export class Lamp {
   reset() { this.next = 1; this.wait = 1; this.spot.set(this.path[0][0], 0, this.path[0][1]); }
 
   // Svarer med hvor tydelig du står i lyset.
-  // Mens alarmen går, lyser den der de tror du er.
+  // Mens alarmen går, leter de nærmeste tårnene der de tror du er. Lyset går saktere enn du løper, så du kan komme deg ut av det.
   update(delta, head, { bane, hidden, alarm = false, known = head, off = false }) {
     const { spot } = this;
+    alarm = alarm && Math.hypot(known.x - this.top.x, known.z - this.top.z) < REACHES;
     const [x, z] = alarm ? [known.x, known.z] : this.path[this.next];
     const far = Math.hypot(x - spot.x, z - spot.z);
     if (this.wait > 0 && !alarm) this.wait -= delta;
-    else if (far > 0.1) { const s = Math.min(1, (this.speed * (alarm ? 1.5 : 1) * Math.min(1, 0.25 + far * 0.6) * delta) / far); spot.x += (x - spot.x) * s; spot.z += (z - spot.z) * s; } else if (!alarm) { this.next = (this.next + 1) % this.path.length; this.wait = 1.3; }
+    else if (far > 0.1) { const s = Math.min(1, (this.speed * (alarm ? 0.8 : 1) * Math.min(1, 0.25 + far * 0.6) * delta) / far); spot.x += (x - spot.x) * s; spot.z += (z - spot.z) * s; } else if (!alarm) { this.next = (this.next + 1) % this.path.length; this.wait = 1.3; }
     spot.y = Math.max(0, this.ground(spot.x, spot.z));
     this.beam.mesh.visible = this.pool.mesh.visible = this.head.visible = !off;
     if (off) return 0;

@@ -2,7 +2,7 @@
 // De er nesten helt svarte, bare med lys nedenfra og to glør til øyne. Hendene suser ned der du går.
 //
 // Hver hånd viser hvor den lander: skyggen vokser på gulvet, og du hører den komme. Én følger deg, og stopper før den slår.
-// Den andre slår ned foran deg, litt til siden for veien. De treffer aldri på likt.
+// Den andre slår ned foran deg, litt til siden for dit du går. De treffer aldri på likt.
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
 import { Figure } from './figur.js';
@@ -21,9 +21,11 @@ const ARM = 2.6;          // hvor tykk armen er
 const SHOULDER = [0.72, 0.25, 0.10];
 const GRASP = 0.85;       // er du så nær midten av hånden når den slår ned, har den deg
 const HAND = 1.1;         // så nær må bladet komme
-const TIMES = { sikte: 2.0, slag: 0.32, ligger: 0.85, tilbake: 1.3, vekk: 0.8 };
+const TIMES = { sikte: 2.3, slag: 0.32, ligger: 0.85, tilbake: 1.3, vekk: 0.8 };
 const REST = [2.0, 3.8];
 const APART = 1.4;        // sekunder mellom to nedslag, minst
+const FIRST = 20;         // så lenge får du gå i fred når du kommer til skipet
+const AGAIN = 14;         // og når du begynner på nytt etter at noe har tatt deg
 const GONE = 9;           // så lenge lar de deg være når du har slått hendene vekk tre ganger
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -111,9 +113,9 @@ function spot(geometry, wall) {
 }
 
 export class Shadows {
-  // path() gir veien til poden som { x, z }, med to meter mellom. onHit(hvor nær) kalles når en hånd slår ned.
-  constructor(file, armFile, light, bane, sound, context, { path = () => [], onHit = () => {} } = {}) {
-    Object.assign(this, { bane, path, onHit });
+  // path() gir veien til poden som { x, z }, med to meter mellom. onHit(hvor nær) kalles når en hånd slår ned, og onAim() når en begynner å sikte.
+  constructor(file, armFile, light, bane, sound, context, { path = () => [], onHit = () => {}, onAim = () => {} } = {}) {
+    Object.assign(this, { bane, path, onHit, onAim });
     this.kind = { size: FACE };
     this.sunk = 0;
     this.group = new THREE.Group();
@@ -157,7 +159,8 @@ export class Shadows {
     this.shape();
     this.root.rotation.set(0, 0, 0);
     this.blocks = 0;
-    this.gone = 3;
+    this.gone = this.met ? AGAIN : FIRST;
+    this.met = false; // du har ikke sett en hånd siden du kom
     this.last = -9;
     this.pathAt = 0;
     for (const o of this.bodies) { o.there = 0; o.spot = null; o.figure.root.visible = o.back.visible = false; }
@@ -175,7 +178,7 @@ export class Shadows {
     this.bodies.forEach((o, i) => this.stand(delta, o, i, path, head, floor));
     let out = null;
     const calm = hidden || this.gone > 0;
-    for (const arm of this.arms) out = this.strike(delta, arm, { head, look, floor, danger, calm, sword, path }) ?? out;
+    for (const arm of this.arms) out = this.strike(delta, arm, { head, look, floor, danger, calm, sword }) ?? out;
     this.voice.update((this.loud ?? this.arms[0]).hand, head, { present: false, chasing: false });
     return out;
   }
@@ -239,7 +242,7 @@ export class Shadows {
     if (state !== 'sikte' && state !== 'slag') arm.ring.visible = false;
   }
 
-  strike(delta, arm, { head, look, floor, danger, calm, sword, path }) {
+  strike(delta, arm, { head, look, floor, danger, calm, sword }) {
     arm.clock += delta;
     const { hand, target, disc, ring } = arm;
     // Den kroppen som er kommet opp og står nærmest, eier hånden.
@@ -258,7 +261,7 @@ export class Shadows {
       const other = this.arms.find((o) => o !== arm);
       if (arm.wait <= 0 && owner && !calm && this.time - this.last > APART && other.state !== 'slag') {
         this.last = this.time;
-        this.aim(arm, other, { head, look, floor, path });
+        this.aim(arm, other, { head, look, floor });
       }
     } else if (arm.state === 'sikte') {
       const k = t / (TIMES.sikte * (1 - 0.15 * danger));
@@ -311,18 +314,20 @@ export class Shadows {
     return done;
   }
 
-  // Annenhver gang følger skyggen deg. Ellers kommer hånden ned foran deg, litt til siden for veien.
-  aim(arm, other, { head, look, floor, path }) {
+  // Annenhver gang følger skyggen deg. Ellers kommer hånden ned foran deg, litt til siden for dit du går.
+  aim(arm, other, { head, look, floor }) {
     this.count = (this.count ?? 0) + 1;
     arm.follows = this.count % 2 === 0 && !(other.state === 'sikte' && other.follows);
     if (!arm.follows) {
-      const p = path[Math.min(path.length - 1, this.pathAt + 2 + Math.floor(Math.random() * 2))];
-      const side = (Math.random() < 0.5 ? -1 : 1) * 1.1;
+      // Går du rett fram, bommer den så vidt. Den som svinger inn i skyggen, må stoppe eller løpe.
+      const side = (Math.random() < 0.5 ? -1 : 1) * 1.25;
       const flat = a.copy(look).setY(0).normalize();
-      if (p) arm.target.set(p.x - flat.z * side, floor, p.z + flat.x * side);
-      else arm.target.set(head.x + flat.x * 3.5 - flat.z * side, floor, head.z + flat.z * 3.5 + flat.x * side);
+      const far = 3.2 + 2 * Math.random();
+      arm.target.set(head.x + flat.x * far - flat.z * side, floor, head.z + flat.z * far + flat.x * side);
     } else arm.target.set(head.x, floor, head.z);
     arm.hit = undefined;
+    this.met = true;
+    this.onAim();
     this.go(arm, 'sikte');
     this.sound(arm, head, 'uhyre', 0.7, 0.8 + 0.2 * Math.random());
   }

@@ -2,6 +2,7 @@
 // Den går så fort at den nesten rekker deg: jo lenger du er kommet med motoren, jo nærmere er den.
 import * as THREE from 'three';
 import { WALL } from './ruinby.js';
+import { air } from './ruinlys.js';
 
 // Alt i sekunder. pounds er når den slår i muren, out når den bryter gjennom, walk hvor lenge den bruker til båten,
 // foot hvor lenge foten henger over deg, kinder hvor mye mer tid du får for hver gang den har tatt deg,
@@ -50,6 +51,10 @@ export class Chase {
     titan.spot.lerp(this.ride.boat.root.position, 1 - Math.exp(-delta * 2.5));
     titan.seen = true;
     titan.shine(delta);
+    // Lyset rekker ikke etter deg ut på havet.
+    const reach = 1 - smooth(-this.ride.z, 12, 55);
+    air.uGaze.value.multiplyScalar(reach);
+    for (const b of titan.beams) b.uniforms.uMuch.value *= reach;
   }
 
   inside() {

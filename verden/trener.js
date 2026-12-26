@@ -58,8 +58,9 @@ export class Coach {
       return;
     }
     if (!free || this.learned[kind] || this.times[kind] >= MOST) return;
+    if (game.byStick) return; // du bruker stikka, og da er rådet feil
     this.spent[kind] += delta;
-    if (this.wait[kind] > 0 || this.spent[kind] < FIRST[kind] || (kind === 'land' && this.times.land && arms.working < 6)) return;
+    if (this.wait[kind] > 0 || this.spent[kind] < FIRST[kind] || (kind === 'land' && arms.working < (this.times.land ? 6 : 2))) return;
     arms.working = 0;
     this.kind = kind;
     this.times[kind]++;

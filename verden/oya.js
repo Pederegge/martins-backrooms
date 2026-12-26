@@ -7,9 +7,10 @@ import { shared } from './flater.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 import { loadMaterials } from './verden.js';
 import { place } from './ruinby.js';
+import { lump } from './ruinhus.js';
 import { boatModel } from './baat.js';
 import { loadFoam } from './bolger.js';
-import { Sea, boat, wild } from './sjo.js';
+import { Sea, boat, wet, wild } from './sjo.js';
 import { buildWalls, wallsOf } from './leir.js';
 import { CAGE } from './bur.js';
 import { Pile, Puffs, cards, falling, grit, gritMany, picture, skyDome, tuftsOfPalm } from './ruinlys.js';
@@ -39,7 +40,7 @@ const CRATES = [[25.4, 41.1], [41.4, 41], [32.6, 26.7], [30.4, 18.6], [36.2, 18.
 // Palmene man kan klatre i: x, z, høyde.
 export const PALMS = [[24, 45, 3.6], [38, 44, 3.9], [19.2, 34.6, 4.2], [51, 36, 4.0], [11.8, 25.6, 4.1], [50.4, 24.6, 4.3], [32.2, 23.6, 4.0], [19.4, 16.4, 3.8]];
 // Buret med vennen din står ett av disse stedene, oppe ved porten: x, z og veien døra vender.
-const CAGES = [[26, 14, Math.PI / 2], [40, 14, -Math.PI / 2]];
+const CAGES = [[26, 14, Math.PI / 2], [40, 13.5, -Math.PI / 2]]; // det siste står litt lenger fra muren, så du kommer til platen
 const ROCKS = [[14, 48, 1.3, 1.2], [50, 47, 1.5, 1.5], [12.4, 35, 1.2, 1.3], [53, 30.6, 1.2, 1.3], [11.6, 21.6, 1.3, 1.4], [50, 17.5, 1.5, 1.6], [27.6, 10, 1.1, 1.8], [38.4, 10, 1.1, 1.8]];
 
 const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
@@ -68,6 +69,8 @@ export async function map() {
     ...CRATES.map(([x, z]) => ({ x, z, r: 0.72, top: ground.at(x, z) + 1.12, stand: true })),
     ...LAMPS.map(({ at: [x, z] }) => ({ x, z, r: 0.45, top: ground.at(x, z) + 6 })),
     ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, top: ground.at(x, z) + h, stand: true })),
+    ...[-1, 1].map((s) => ({ x: (GATEWAY.x + 0.5) * CELL + s * 1.75, z: (GATEWAY.y + 0.5) * CELL - 0.2, r: 0.42, top: 9 })), // stolpene i porten
+    ...[-1.7, -0.6, 0.6, 1.7].map((t) => ({ x: 37.5 + Math.sin(0.35) * t, z: 55 + Math.cos(0.35) * t, r: 0.6, top: ground.at(37.5, 55) + 0.95, stand: true })), // båten på stranden
     { x: cx, z: cz, r: CAGE, top: ground.at(cx, cz) + 1.45, stand: true },
   ];
   const bane = new Terrain({
@@ -86,8 +89,9 @@ export async function map() {
 
 async function build(bane, renderer) {
   const foam = loadFoam(renderer);
-  const [, sandMap, wallMap, cardMap, concreteMap, barkMap] = await Promise.all([loadMaterials(renderer), picture('sand', { renderer }), picture('ruin-vegg', { renderer }), picture('ruin-kort', { repeat: false, renderer }), picture('by-betong', { renderer, along: 4 }), picture('bark', { renderer })]);
+  const [, sandMap, wallMap, cardMap, concreteMap, barkMap, boardMap] = await Promise.all([loadMaterials(renderer), picture('sand', { renderer }), picture('ruin-vegg', { renderer }), picture('ruin-kort', { repeat: false, renderer }), picture('by-betong', { renderer, along: 4 }), picture('bark', { renderer }), picture('hus-kledning', { renderer, along: 4 })]);
   wild.value = 0.16;
+  wet.value = 0.8;
   boat.value.set(0, 0, 0, 0);
   const group = new THREE.Group();
   const mats = {
@@ -95,7 +99,8 @@ async function build(bane, renderer) {
     wall: grit(wallMap, { pale: 0.5, bright: 1.9 }),
     concrete: grit(concreteMap, { pale: 0.45, bright: 1.9, side: THREE.FrontSide }),
     wood: grit(barkMap, { pale: 0.3, bright: 5 }),
-    rock: grit(sandMap, { pale: 0.85, bright: 2.6 }), // grovkornet stein
+    rock: grit(concreteMap, { pale: 0.8, bright: 1.7 }), // grovkornet stein
+    boards: grit(boardMap, { pale: 0.45, bright: 1.7, side: THREE.FrontSide }),
     chips: gritMany(wallMap, { pale: 0.5, bright: 2 }),
     leaf: grit(wallMap, { pale: 0.9, bright: 1.9, wet: 0.25 }),
     iron: grit(wallMap, { pale: 0.9, bright: 0.75, wet: 0.35 }),
@@ -119,17 +124,18 @@ async function build(bane, renderer) {
   group.add(trees.mesh(mats.leaf));
   const stones = new Pile();
   const boulders = new Pile();
-  const rock = new THREE.DodecahedronGeometry(1, 1);
-  for (const [n, [x, z, r, h]] of ROCKS.entries()) boulders.add(rock, new THREE.Matrix4().compose(new THREE.Vector3(x, ground.at(x, z) + h * 0.3, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(n, n * 2, n)), new THREE.Vector3(r, h * 0.78, r)), [0.5, 0.5, 0.52], 0.3);
+  for (const [n, [x, z, r, h]] of ROCKS.entries()) boulders.add(lump(n * 7 + 3, 3), new THREE.Matrix4().compose(new THREE.Vector3(x, ground.at(x, z) + h * 0.3, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, n * 2, 0)), new THREE.Vector3(r * 1.15, h * 0.95, r * 1.15)), [0.6, 0.6, 0.6], 0.3);
   group.add(boulders.mesh(mats.rock));
   gateway(stones);
   group.add(stones.mesh(mats.wall));
   const camp = new Pile();
-  camps(camp);
+  const timber = new Pile();
+  camps(camp, timber);
   const concrete = new Pile();
   buildWalls(concrete, camp, bane.walls, ground.at);
   group.add(concrete.mesh(mats.concrete));
   group.add(camp.mesh(mats.iron));
+  group.add(timber.mesh(mats.boards));
   const plants = new Pile();
   for (let i = 0, n = 0; i < 900 && n < 170; i++) {
     const [x, z] = [6 + 52 * roll(i * 1.9), 3 + 46 * roll(i * 3.1 + 2)];
@@ -163,7 +169,7 @@ async function build(bane, renderer) {
   group.add(wreck.root);
   wreck.cord();
 
-  const sea = new Sea(shared.uNoise, { depth: '(length((vP.xz - vec2(32.0, 29.0)) / vec2(27.0, 30.0)) - 0.915) * 7.0' });
+  const sea = new Sea(shared.uNoise, { depth: '(length((vP.xz - vec2(32.0, 29.0)) / vec2(27.0, 30.0)) - 0.915) * 7.0', shore: 14 });
   await foam;
   const sky = skyDome(shared.uNoise);
   const puffs = new Puffs(shared.uNoise, 40, [0.75, 0.66, 0.55]);
@@ -192,7 +198,7 @@ async function build(bane, renderer) {
 }
 
 // Leiren til vaktene: piggtråd, tårn med lyskastere og kasser.
-function camps(pile) {
+function camps(pile, timber) {
   const [wood, wire] = [[0.62, 0.5, 0.4], [1.5, 1.45, 1.4]];
   const y = (x, z) => ground.at(x, z);
   for (const f of FENCES) {
@@ -202,7 +208,7 @@ function camps(pile) {
       const post = open(x + 0.01) || open(x - 0.01);
       if (!post) { last = null; continue; }
       const lean = 0.08 * Math.sin(x * 3 + f.z);
-      pile.box([x, y(x, f.z) + 0.6, f.z], [0.1, 1.5, 0.1], { tint: wood, skew: 0.1, seed: x, turn: new THREE.Matrix4().makeRotationZ(lean) });
+      timber.box([x, y(x, f.z) + 0.6, f.z], [0.1, 1.5, 0.1], { tint: wood, skew: 0.1, seed: x, turn: new THREE.Matrix4().makeRotationZ(lean) });
       if (last !== null && open(x - 1)) {
         for (const h of [0.35, 0.75, 1.15]) {
           const [a, m, b] = [[last, y(last, f.z) + h, f.z], [x - 1, y(x - 1, f.z) + h - 0.05, f.z + 0.03], [x, y(x, f.z) + h, f.z]];
@@ -219,15 +225,27 @@ function camps(pile) {
   }
   for (const { at: [x, z] } of LAMPS) {
     const b = y(x, z);
-    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pile.rod([x + i * 0.5, b - 0.2, z + j * 0.5], [x + i * 0.28, b + 5.1, z + j * 0.28], 0.06, wood, 5);
-    for (let k = 0; k < 4; k++) for (const s of [-1, 1]) { const [w, v] = [0.48 - k * 0.05, b + 0.3 + k * 1.2]; pile.rod([x - w, v, z + s * w], [x + w, v + 1.1, z + s * w], 0.03, wood, 4); pile.rod([x + s * w, v, z - w], [x + s * w, v + 1.1, z + w], 0.03, wood, 4); }
-    pile.box([x, b + 5.12, z], [0.95, 0.1, 0.95], { tint: wood });
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) timber.rod([x + i * 0.5, b - 0.2, z + j * 0.5], [x + i * 0.28, b + 5.1, z + j * 0.28], 0.06, wood, 5);
+    for (let k = 0; k < 4; k++) for (const s of [-1, 1]) { const [w, v] = [0.48 - k * 0.05, b + 0.3 + k * 1.2]; timber.rod([x - w, v, z + s * w], [x + w, v + 1.1, z + s * w], 0.03, wood, 4); timber.rod([x + s * w, v, z - w], [x + s * w, v + 1.1, z + w], 0.03, wood, 4); }
+    timber.box([x, b + 5.12, z], [0.95, 0.1, 0.95], { tint: wood });
     pile.rod([x, b + 5.4, z], [x, b + 5.75, z], 0.24, [0.5, 0.5, 0.52], 10);
   }
+  // Kassene er spikret av bord, med lister rundt kantene.
   for (const [n, [x, z]] of CRATES.entries()) {
+    const b = y(x, z) - 0.06;
     const turn = new THREE.Matrix4().makeRotationY(n * 1.3);
-    pile.box([x, y(x, z) + 0.5, z], [1.05, 1.15, 1.05], { tint: [0.75, 0.6, 0.42], turn, skew: 0.03, seed: n });
-    for (const h of [0.08, 0.98]) pile.box([x, y(x, z) + h, z], [1.12, 0.12, 1.12], { tint: [0.55, 0.44, 0.32], turn });
+    const at = (a, h, c) => { const v = new THREE.Vector3(a, h, c).applyMatrix4(turn); return [x + v.x, b + v.y, z + v.z]; };
+    const tone = (k) => [0.8, 0.68, 0.52].map((c) => c * (0.8 + 0.35 * roll(k + n * 9)));
+    timber.box(at(0, 0.55, 0), [0.98, 1.06, 0.98], { tint: [0.12, 0.1, 0.08], turn });
+    for (let i = 0; i < 6; i++) {
+      const h = 0.09 + i * 0.185;
+      for (const s of [-1, 1]) {
+        timber.box(at(0, h, s * 0.5), [1.02, 0.165, 0.04], { tint: tone(i + s), turn, seed: i, scale: 0.6 });
+        timber.box(at(s * 0.5, h, 0), [0.04, 0.165, 1.02], { tint: tone(i + s * 3), turn, seed: i, scale: 0.6 });
+      }
+      timber.box(at(-0.465 + i * 0.186, 1.1, 0), [0.17, 0.04, 1.08], { tint: tone(i + 5), turn, scale: 0.6 });
+    }
+    for (const i of [-1, 1]) for (const j of [-1, 1]) timber.box(at(i * 0.5, 0.55, j * 0.5), [0.11, 1.12, 0.11], { tint: [0.52, 0.43, 0.33], turn, scale: 0.6 });
   }
 }
 

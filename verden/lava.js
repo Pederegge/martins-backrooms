@@ -125,7 +125,8 @@ function lavaMaterial() {
         float crack = 1.0 - smoothstep(0.0, 0.16, abs(a * 0.65 + b * 0.35 - 0.5));
         float pool = smoothstep(0.54, 0.72, a);
         float heat = clamp(crack * 0.85 + pool, 0.0, 1.3) * (0.85 + 0.15 * sin(uTime * 0.8 + a * 20.0));
-        vec3 c = mix(vec3(0.05, 0.012, 0.008), vec3(1.5, 0.22, 0.02), smoothstep(0.05, 0.6, heat));
+        float rough = texture2D(uNoise, vP.xz * 0.31 + bend).g * 0.6 + texture2D(uNoise, vP.xz * 1.1).r * 0.4; // skorpa er sprukket og ujevn
+        vec3 c = mix(vec3(0.075, 0.018, 0.01) * (0.15 + 1.9 * smoothstep(0.3, 0.75, rough)), vec3(1.5, 0.22, 0.02), smoothstep(0.05, 0.6, heat));
         c = mix(c, vec3(2.6, 1.05, 0.2), smoothstep(0.6, 1.25, heat));
         gl_FragColor = vec4(tone(mix(airAt(normalize(vP - cameraPosition)), c, exp(-distance(vP, cameraPosition) * uThick * 0.8))), 1.0);
         #include <colorspace_fragment>
@@ -168,11 +169,40 @@ function basalt(size, deep, seed) {
   return pile.geometry();
 }
 
+// En kantete stein. Hver flate er for seg, så den fanger lyset ulikt.
+function boulder() {
+  const g = new THREE.DodecahedronGeometry(1, 1);
+  const { position, uv } = g.attributes;
+  const p = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i);
+    const [x, y, z] = p.toArray().map((v) => Math.round(v * 50)); // samme hjørne flyttes likt i alle flatene
+    p.multiplyScalar(0.74 + 0.42 * roll(x * 1.3 + y * 7.1 + z * 3.7));
+    position.setXYZ(i, p.x, p.y, p.z);
+  }
+  g.computeVertexNormals();
+  const { normal } = g.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [normal.getX(i), normal.getY(i), normal.getZ(i)].map(Math.abs);
+    if (y > x && y > z) uv.setXY(i, position.getX(i) * 1.4, position.getZ(i) * 1.4);
+    else uv.setXY(i, (x > z ? position.getZ(i) : position.getX(i)) * 1.4, position.getY(i) * 1.4);
+  }
+  return g;
+}
+
+// Det som står nær lavaen, gløder nederst og på undersiden.
+function heated(material) {
+  material.fragmentShader = material.fragmentShader.replace('gl_FragColor =', `vec3 raw = texture2D(uMap, vUv).rgb * vTint;
+        c += raw * vec3(9.0, 1.7, 0.2) * exp(-max(vP.y, 0.0) * 0.62) * (0.6 - 0.4 * n.y) * (0.9 + 0.1 * sin(uTime * 0.8 + vP.x * 0.3 + vP.z * 0.2));
+        gl_FragColor =`);
+  return material;
+}
+
 async function build(bane, renderer) {
   const [floor, rust, stone, concrete] = await Promise.all([picture('romskip-gulv', { renderer, along: 4 }), picture('metall-vegg', { renderer }), picture('by-grus', { renderer }), picture('by-betong', { renderer })]);
   const group = new THREE.Group();
   const mats = {
-    floor: grit(floor, { pale: 0.2, bright: 2.6, wet: 0.2 }), rust: grit(rust, { pale: 0.3, bright: 1.5 }), stone: grit(stone, { pale: 0.6, bright: 1.7 }), concrete: grit(concrete, { pale: 0.5, bright: 1.7 }),
+    floor: heated(grit(floor, { pale: 0.2, bright: 2.6, wet: 0.2 })), rust: heated(grit(rust, { pale: 0.3, bright: 1.5 })), stone: heated(grit(stone, { pale: 0.6, bright: 1.7 })), concrete: heated(grit(concrete, { pale: 0.5, bright: 1.7 })),
   };
   const [plate, iron, rock, block] = [new Pile(), new Pile(), new Pile(), new Pile()];
   const lamps = [];
@@ -242,7 +272,7 @@ async function build(bane, renderer) {
     for (const k of [-1, 1]) iron.rod([s.x + k * a * 0.4, s.y + 0.3, s.z + k * b * 0.4], [s.x + k * a * 0.4, 30, s.z + k * b * 0.4], 0.06, steel, 5);
   }
   // Steiner som stikker opp av lavaen, og søyler langs veggen.
-  const lump = new THREE.DodecahedronGeometry(1, 1);
+  const lump = boulder();
   for (let i = 0; i < 70; i++) {
     const a = roll(i * 1.7) * 6.28;
     const far = i < 44 ? 27 + 9 * roll(i * 2.3) : 6 + 22 * roll(i * 2.3);
@@ -252,7 +282,7 @@ async function build(bane, renderer) {
       const long = 3 + 6 * roll(i * 5);
       rock.add(new THREE.ConeGeometry(0.5 + long * 0.13, long, 7), new THREE.Matrix4().makeRotationX(Math.PI).setPosition(30 + Math.sin(a) * far * 0.8, 24 - long / 2 - (far > 26 ? 6 : 0), 36 + Math.cos(a) * far * 0.85), [0.24, 0.21, 0.2], 0.3);
     }
-    rock.add(lump, new THREE.Matrix4().compose(new THREE.Vector3(x, s * 0.1, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(i, i * 2, i)), new THREE.Vector3(s, s * (i < 44 ? 1.6 : 0.6), s)), [0.55, 0.48, 0.48], 0.3);
+    rock.add(lump, new THREE.Matrix4().compose(new THREE.Vector3(x, s * 0.1, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(i, i * 2, i)), new THREE.Vector3(s, s * (i < 44 ? 1.6 : 0.6), s)), [0.5, 0.45, 0.45], 1);
   }
   group.add(plate.mesh(mats.floor), iron.mesh(mats.rust), new THREE.Mesh(cave(), mats.stone), rock.mesh(mats.stone), block.mesh(mats.concrete));
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2).translate(30, 0, 36), lavaMaterial());
@@ -312,7 +342,7 @@ async function build(bane, renderer) {
       const at = turnOf(time, jet);
       const big = at < WARN ? 0.22 * Math.min(1, at / 0.2) : at < WARN + BURN ? Math.min(1, 0.22 + (at - WARN) * 7) : Math.max(0, 1 - (at - WARN - BURN) * 5);
       const base = BRIDGE[4] + ((BRIDGE[5] - BRIDGE[4]) * (jet[0] - BRIDGE[2])) / (BRIDGE[3] - BRIDGE[2]);
-      for (let k = 0; k < 5; k++) { size.setXY(i * 5 + k, 1.3 * (0.3 + 0.7 * big) * (big > 0.01), 3.1 * big); place.setY(i * 5 + k, base + 0.1); }
+      for (let k = 0; k < 5; k++) { size.setXY(i * 5 + k, 1.1 * (0.3 + 0.7 * big) * (big > 0.01), 2.2 * big); place.setY(i * 5 + k, base + 1.08 * big); }
     }
     size.needsUpdate = place.needsUpdate = true;
   } });

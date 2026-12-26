@@ -27,6 +27,7 @@ const CHEST = 0.45;           // så langt under øynene er brystet
 const BODY = 0.28;            // så nær en vegg man kommer
 const TURN = Math.PI / 6;     // hvor mye man snur seg per dytt på høyre styrespak
 const BED = 0.35;             // så nær bunnen kommer øynene når man dykker
+const SLIP = 1.1;             // farten du glir rundt noe på bunnen med
 const LID = 0.4;              // og så langt under flaten må de være der det er lokk over vannet
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // opp, høyre, ned og venstre på kartet
 const CALM = 400;              // millisekunder mellom hvert lysskifte, så knappene ikke kan lage blinking
@@ -892,6 +893,7 @@ export class Game {
         this.place(this.bane.start());
       }
       this.readControllers(move);
+      this.byStick = move.lengthSq() > 0;
     } else {
       const down = (...codes) => codes.some((c) => this.keys.has(c));
       move.set(down('KeyD') - down('KeyA'), down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp'));
@@ -926,7 +928,7 @@ export class Game {
     const swimming = this.swims = wading > 1;
     const flying = this.flying && !swimming && !this.trip;
     const surface = this.bane.groundAt?.(this.head.x, this.head.z) ?? 0;
-    const speed = (this.inVR ? CREEP : fast ? RUN : WALK) * (swimming ? 0.7 * (this.inVR ? 1 : this.me?.strokes?.surge ?? 1) : wading ? 0.6 : 1) * this.arms.boost * delta;
+    const speed = (this.inVR ? CREEP : fast ? RUN : WALK) * (swimming ? 0.7 * (this.inVR ? 1.35 : this.me?.strokes?.surge ?? 1) : wading ? 0.6 : 1) * this.arms.boost * delta;
     let dx = still ? 0 : (move.x * Math.cos(heading) + move.y * Math.sin(heading)) * speed;
     let dz = still ? 0 : (move.y * Math.cos(heading) - move.x * Math.sin(heading)) * speed;
 
@@ -939,6 +941,8 @@ export class Game {
       dz *= level;
       this.low -= way.y * move.y * speed;
       this.low += (climb * 1.2 + (this.inVR || climb || (move.y && way.y) ? 0 : 0.3)) * delta;
+      // I bassengene flyter du opp av deg selv når du bruker stikka og ikke ser ned. Ellers kommer du ikke over kanten.
+      if (this.inVR && !this.bane.sea && move.y < 0 && this.forward.y > -0.35) this.low += 0.6 * delta;
     }
 
     if (flying && !still) {
@@ -1013,11 +1017,13 @@ export class Game {
     const at = was.clone();
     const shove = this.shoved?.(at, BODY, delta);
     if (massive) {
-      massive.push(at, BODY);
+      const hit = massive.push(at, BODY);
       const chest = at.clone();
       chest.y -= CHEST;
       const from = chest.clone();
-      if (massive.push(chest, BODY)) at.add(chest.sub(from));
+      const low = massive.push(chest, BODY);
+      if (low) at.add(chest.sub(from));
+      this.slip(at, hit || low, delta);
     }
     const off = at.clone().sub(was);
     if (off.lengthSq() < 1e-8) return;
@@ -1031,6 +1037,30 @@ export class Game {
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
     // Du mister farten inn i det du traff, og glir videre langs det.
     if (!shove) velocity.addScaledVector(off.normalize(), -Math.min(0, velocity.dot(off)));
+  }
+
+  // Står du og svømmer rett mot et ribbein eller en stein, glir du sakte til den siden der det er fritt videre.
+  slip(at, hit, delta) {
+    const { massive } = this.bane;
+    this.wedged = THREE.MathUtils.clamp((this.wedged ?? 0) + (hit ? delta : -0.5 * delta), 0, 1);
+    if (this.wedged < 0.5) { this.slipWay = null; return; }
+    if (!hit && !this.slipWay) return;
+    this.slipLook = (this.slipLook ?? 0) - delta;
+    if (this.slipLook <= 0) {
+      this.slipLook = 0.4;
+      const side = new THREE.Vector3(-this.forward.z, 0, this.forward.x).normalize();
+      const up = side.clone().cross(this.forward);
+      this.slipWay = null;
+      for (const far of [0.5, 0.9, 1.4]) {
+        for (let i = 0; i < 8 && !this.slipWay; i++) {
+          const way = side.clone().multiplyScalar(Math.cos(i * Math.PI / 4)).addScaledVector(up, Math.sin(i * Math.PI / 4));
+          const beside = at.clone().addScaledVector(way, far);
+          if (massive.sees(at, beside) && massive.sees(beside, beside.clone().addScaledVector(this.forward, 2))) this.slipWay = way;
+        }
+        if (this.slipWay) break;
+      }
+    }
+    if (this.slipWay) at.addScaledVector(this.slipWay, SLIP * delta);
   }
 
   // Hvor fort du faller, i meter i sekundet. Når det tar slutt, har du landet. Bildet ristes aldri av det.

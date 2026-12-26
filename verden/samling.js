@@ -31,6 +31,7 @@ export class NuggetBoard {
     screen.position.set(0, MIDDLE, 0.127);
     parent.add(frame, screen);
     this.many = -1;
+    this.update(); // ellers er den svart mens du våkner
   }
 
   // Tegnes på nytt bare når du har funnet noe siden sist.
