@@ -7,7 +7,7 @@ const INK = new THREE.Color('#0b1030');
 
 // Skyggen har en tydelig kant i stedet for å gli over. Litt av det myke lyset blir igjen, så figuren hører hjemme i rommet.
 export function toon(shader) {
-  shader.fragmentShader = shader.fragmentShader.replace('outgoingLight = mix(outgoingLight * (vSix + torch)', `
+  shader.fragmentShader = shader.fragmentShader.replace('outgoingLight = mix(outgoingLight * (six + torch)', `
         vec3 around = (uSix[0] + uSix[1] + uSix[2] + uSix[3] + uSix[4] + uSix[5]) / 6.0;
         vec3 wn1 = normalize(vWn);
         float high = dot(vSix, vec3(0.33)) / max(dot(around, vec3(0.33)), 0.0001) + 0.16 * wn1.y;

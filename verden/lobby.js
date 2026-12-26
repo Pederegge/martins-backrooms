@@ -8,6 +8,7 @@ import { ApeWall } from './figurrom.js';
 import { BanHammer } from './hammer.js';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
+import { fan, fit, loadFittings } from './ombord.js';
 import { NuggetBoard, crown } from './samling.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
@@ -34,6 +35,13 @@ const SPECIMENS = ['vanlig', 'sag', 'stor', 'hornet']; // de du kan være
 const BUTTONS = [[LAMP, 'MAP'], [LAMP, 'THEM'], [LAMP, 'YOU'], [WARN, 'DO NOT PRESS']];
 
 const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skapene, de samme som i verktoy/teknikk.py
+
+// Det som er satt inn langs veggene: navn, x, z, retning og størrelsen på gulvet.
+const FITTINGS = [
+  ['konsoll', WIDE[0] + 0.02, 9.95, Math.PI / 2, 1.55, 0.6], ['flasker', WIDE[0] + 0.02, 11.4, Math.PI / 2, 1, 0.5], ['skap', WIDE[0] + 0.02, 8.75, Math.PI / 2, 0.75, 0.55],
+  ['kasser', WIDE[1] - 0.02, 9.9, -Math.PI / 2, 1.3, 0.7], ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
+];
+const HUNG = 2.27;              // så høyt henger bjelkene under taket
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
@@ -299,6 +307,37 @@ export class Lobby {
     this.makeHammer();
     this.makePlayers();
     this.makeComputer();
+    this.fittings().catch((error) => { console.error(error); });
+  }
+
+  // Rørene i taket, skapene, konsollen og vifta. De kommer på plass når fila er lastet.
+  async fittings() {
+    const { bane, game, group } = this;
+    const parts = await loadFittings(game.renderer);
+    if (this.gone) return;
+    const { light } = game.world;
+    const turned = group.rotation.y;
+    const at = (x, z) => { const p = group.localToWorld(new THREE.Vector3(x, 0, z)); return { x: p.x, z: p.z }; };
+    const places = FITTINGS.map(([name, x, z, turn]) => ({ name, ...at(x, z), turn: turn + turned }));
+    // Taket: kanalen går på langs av rommet, men ikke der lampene er.
+    for (let x = WIDE[0] + 1; x < WIDE[1]; x += 2) for (let z = 4; z < DEEP; z += 2) {
+      const p = at(x, z);
+      const lit = bane.things.some((t) => t.type === 'lampe' && [-0.9, 0.9].some((d) => { const q = at(x, z + d); return t.x === Math.floor(q.x / CELL) && t.y === Math.floor(q.z / CELL); }));
+      if (!lit) places.push({ name: x > 0 && x < 2 ? 'tak-a' : 'tak-b', ...p, y: HUNG, turn: turned, out: 0 });
+    }
+    places.push({ name: 'vifte', ...at(-0.7, DEEP - 0.1), turn: Math.PI + turned });
+    this.fan = fan(parts, light, { ...at(-0.7, DEEP - 0.1), turn: Math.PI + turned });
+    this.loose = new THREE.Group();
+    this.loose.add(...fit(parts, light, places), this.fan);
+    const side = (turn) => Math.abs(Math.sin(turn + turned)) > 0.5;
+    this.loose.add(look.contacts(FITTINGS.map(([, x, z, turn, wide, deep]) => { const p = at(x + Math.sin(turn) * deep / 2, z); return { at: [p.x, 0.012, p.z], wide: side(turn) ? [deep * 0.8, wide * 0.65] : [wide * 0.65, deep * 0.8] }; })));
+    game.world.group.add(this.loose);
+    const { furniture } = bane;
+    if (furniture && !furniture.lobby) {
+      furniture.lobby = true;
+      furniture.add(FITTINGS.map(([, x, z, turn, wide, deep]) => ({ ...at(x + Math.sin(turn) * deep / 2, z), turn: turn + turned, wide, deep, high: 1.4 })));
+    }
+    game.cold = true;
   }
 
   // Et sted ved en vegg. Der er x bortover veggen og z ut fra den.
@@ -767,6 +806,7 @@ export class Lobby {
     if (!this.group.visible) return;
     if (!this.masks && game.dress) this.makeMonsterBoard();
     this.nuggets.update();
+    this.fan?.userData.spin(delta);
     crown(game.me);
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
@@ -803,6 +843,9 @@ export class Lobby {
   }
 
   dispose() {
+    this.gone = true;
+    this.loose?.removeFromParent();
+    this.loose?.traverse((o) => o.geometry?.dispose());
     this.mirror.dispose();
     this.hammer.dispose();
     this.buttons.dispose();

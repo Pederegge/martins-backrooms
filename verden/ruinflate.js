@@ -120,7 +120,8 @@ export function surface({ map, relief, over = null, overRelief = null, bright = 
         light += uSunny * 0.032 * hollow * (0.7 + 0.3 * m.y); // støvet i lufta kaster litt varmt lys inn overalt, også i rommene
         light += uBolt * vec3(0.5, 0.6, 0.7) * lit.r;
         // Tak stopper lyset fra titanen. Lysrommet vet hvor det er tak.
-        light += gazeOn(vP, m) * smoothstep(0.2, 0.5, lit.r) * (0.4 + 0.6 * r.b);
+        light += firesOn(vP, m) * (0.4 + 0.6 * r.b);
+        light += titanOn(vP, m) * smoothstep(0.2, 0.5, lit.r) * (0.4 + 0.6 * r.b);
         c *= light;
         c += uWet * (uSunny * lit.g + uSoft * lit.r) * pow(max(dot(reflect(-uWay, m), normalize(cameraPosition - vP)), 0.0), 14.0) * 0.5;
         gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);

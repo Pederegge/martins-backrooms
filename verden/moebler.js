@@ -11,8 +11,14 @@ const AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 export class Furniture {
   // boxes er { x, z, turn, wide, deep, high }: midten, retningen og målene i meter.
   constructor(boxes) {
-    this.boxes = boxes.map((b) => ({ ...b, cos: Math.cos(b.turn), sin: Math.sin(b.turn), far: Math.hypot(b.wide, b.deep) / 2 }));
+    this.boxes = [];
+    this.add(boxes);
+  }
+
+  add(boxes) {
+    this.boxes.push(...boxes.map((b) => ({ ...b, cos: Math.cos(b.turn), sin: Math.sin(b.turn), far: Math.hypot(b.wide, b.deep) / 2 })));
     this.near = new Map();
+    this.full = this.steps = undefined;
   }
 
   // Bare møblene rundt ruta er verdt å se på.
