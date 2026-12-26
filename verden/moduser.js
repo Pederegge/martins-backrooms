@@ -15,6 +15,7 @@ export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 // best gjør rekorden om til noen få ord. Er det ingen, svarer den med ingenting.
 export const MODES = [
   { key: 'gladiator', name: 'Gladiator', best: (r) => r.wave && `wave ${r.wave}` },
+  { key: 'duell', name: 'Golden Ape', best: (r) => r.score && `${r.score} bonks` },
   { key: 'overlev', name: 'Build to survive', best: (r) => r.night && `${r.night} ${r.night === 1 ? 'night' : 'nights'}` },
   { key: 'kokos', name: 'Coconut throw', best: (r) => r.score && `${r.score} points` },
   { key: 'ting', name: 'Be a thing', best: (r) => r.score && `${r.score} points` },

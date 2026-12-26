@@ -1,0 +1,396 @@
+// Apene du spiller mot i Golden Ape. De er ikke noe bedre enn andre spillere: de ser bare det som er foran dem, bruker tid på å reagere, bommer,
+// går tomme for skudd og løper etter bananen når de burde latt være. De kjenner bare reglene og det de selv har sett, så en ekte spiller kan ta plassen til en av dem.
+import * as THREE from 'three';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+import { CELL } from './bane.js';
+import { DUEL as D } from './lett.js';
+import { Bot, Squad, between, gap } from './medspillere.js';
+import { Furniture } from './moebler.js';
+import { litMaterial } from '../monstre/figur.js';
+import { stars } from './duellting.js';
+import { pick } from './smaatt.js';
+
+const V = (...a) => new THREE.Vector3(...a);
+const smooth = THREE.MathUtils.smoothstep;
+const AIMS = 0.45;        // sekunder fra den løfter pistolen til det første skuddet, så du rekker å se det
+const TALL = 0.7;         // kasser høyere enn dette kan ingen se over
+const EASY = [2.6, 7.5];  // så langt unna liker de å stå når de skyter
+const FALLS = 1.9;        // sekunder den ligger der før den er borte
+const LINE = 6;           // omrisset tegnes ikke lenger unna enn dette
+
+// Fargen på pistolen og kulene til hver av dem, så du ser hvem som skyter.
+const COLOURS = { Zip: '#ff5fa8', Moss: '#7be04a', Pixel: '#b06bff', Bean: '#ff9a2e', Duke: '#ff4a30', Nova: '#ffe14a' };
+
+const paint = (g, colour) => {
+  const c = new THREE.Color(colour);
+  const flat = g.index ? g.toNonIndexed() : g;
+  flat.deleteAttribute('uv');
+  flat.setAttribute('color', new THREE.BufferAttribute(new Float32Array(flat.attributes.position.count * 3).map((_, i) => [c.r, c.g, c.b][i % 3]), 3));
+  return flat;
+};
+const tube = (r, end, long, z) => new THREE.CylinderGeometry(end, r, long, 10).rotateX(-Math.PI / 2).translate(0, 0, z);
+
+// En liten, tykk pistol. Løpet peker langs minus z.
+const pistol = (colour) => mergeGeometries([
+  paint(new THREE.BoxGeometry(0.07, 0.09, 0.24).translate(0, 0.05, -0.06), '#3c4048'),
+  paint(tube(0.036, 0.042, 0.14, -0.24).translate(0, 0.055, 0), colour),
+  paint(new THREE.BoxGeometry(0.05, 0.13, 0.06).rotateX(-0.3).translate(0, -0.04, 0.02), '#6b4a30'),
+  paint(new THREE.SphereGeometry(0.042, 10, 8).translate(0, 0.105, -0.03), colour),
+]);
+const launcher = () => mergeGeometries([
+  paint(tube(0.07, 0.07, 0.8, -0.1).translate(0, 0.08, 0), '#5d7a48'),
+  paint(tube(0.07, 0.11, 0.12, -0.54).translate(0, 0.08, 0), '#c8502a'),
+  paint(tube(0.1, 0.07, 0.12, 0.34).translate(0, 0.08, 0), '#c8502a'),
+  paint(new THREE.BoxGeometry(0.045, 0.14, 0.05).translate(0, -0.04, 0), '#6b4a30'),
+]);
+
+class Duellist extends Bot {
+  constructor(...how) {
+    super(...how);
+    this.tone = COLOURS[this.name] ?? '#ff4a30';
+    this.gun = this.hold(pistol(this.tone));
+    this.tubes = this.hold(launcher());
+    this.dizzy = stars();
+    this.dizzy.visible = false;
+    this.squad.group.add(this.dizzy);
+    Object.assign(this, { barrel: V(0, 0, 1), load: between(0.3, 1.5), foe: null, goal: null, rethink: 0, seenAt: new Map(), glow: 0, away: false, shape: 1 });
+  }
+
+  hold(geometry) {
+    const mesh = new THREE.Mesh(geometry, litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true }), this.chimp.figure.uniforms));
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    this.squad.group.add(mesh);
+    return mesh;
+  }
+
+  // Det en kule må treffe, og høyden på den.
+  get tall() { return 0.95 * this.size; }
+
+  get chest() { return V(this.x, this.chimp.ground + 0.5 * this.size, this.z); }
+
+  update(delta, eye, wish) {
+    super.update(delta, eye, wish);
+    const { chimp, squad } = this;
+    const golden = squad.match.isGold(this.name);
+    this.glow = Math.max(0, this.glow - delta * 5);
+    if (this.risen >= 1) {
+      const beat = golden ? 0.42 + 0.1 * Math.sin(this.time * 7) : 0;
+      chimp.figure.uniforms.uAura.value.set(beat + 1.1 * this.glow, 0.6 * beat + 0.8 * this.glow, 0.04 * beat + 0.7 * this.glow);
+    }
+    const lying = this.act?.name === 'bonked';
+    if (this.away) this.shape = Math.max(0.01, this.shape - delta * 5); else this.shape = 1;
+    if (this.shape < 1) chimp.root.scale.multiplyScalar(this.shape);
+    const seen = chimp.root.visible = this.shape > 0.02 && gap(this, eye) < 40;
+    this.secret = !seen || (squad.fighting && gap(this, eye) > 6 && !lying);
+    this.inked(gap(this, eye) < LINE);
+    this.dizzy.visible = lying && seen;
+    if (this.dizzy.visible) {
+      chimp.figure.bones.Hode.getWorldPosition(this.dizzy.position).y += 0.16;
+      this.dizzy.rotation.y = this.time * 5;
+    }
+    // Pistolen følger hånden. Går den på hendene, henger den på ryggen.
+    const rockets = squad.fighting && (squad.match.get(this.name)?.rockets ?? 0) > 0 && !golden;
+    this.gun.visible = seen && !lying && squad.armed && !rockets;
+    this.tubes.visible = seen && !lying && squad.armed && rockets;
+    const mesh = rockets ? this.tubes : this.gun;
+    if (!mesh.visible) return;
+    const root = V(this.x, chimp.ground, this.z);
+    const walking = chimp.pace > 0.3 && !this.aims;
+    const want = walking ? chimp.spot(0.3, 0.9, -0.3).sub(root) : this.aims ?? chimp.spot(-0.05, 0.25, 0.6).sub(root);
+    this.barrel.lerp(want.normalize(), Math.min(1, delta * (this.aims ? 24 : 9))).normalize();
+    if (walking) chimp.figure.bones.Bryst.getWorldPosition(mesh.position).add(chimp.spot(-0.06, 0.06, -0.17).sub(root));
+    else chimp.figure.bones.HåndR.getWorldPosition(mesh.position).addScaledVector(this.barrel, 0.04);
+    mesh.quaternion.setFromUnitVectors(V(0, 0, -1), this.barrel);
+    mesh.scale.setScalar(this.size * (golden ? 1.25 : 1));
+    this.aims = null;
+  }
+
+  // Skyter på noen: løfter våpenet, venter litt, og fyrer av en rekke skudd. Den flytter seg litt til siden mens den skyter.
+  shoot(delta, act) {
+    const { squad } = this;
+    const foe = squad.find(act.foe);
+    if (!foe || foe.down) return null;
+    this.turn(delta, foe.at.x, foe.at.z, act.time < AIMS ? 9 : 5);
+    act.way ??= pick([-1, 0, 1]) * between(0.4, 0.9);
+    const h = this.chimp.heading;
+    const go = act.way * delta;
+    const [x, z] = [this.x + Math.cos(h) * go, this.z - Math.sin(h) * go];
+    if (squad.free(x, z)) Object.assign(this.chimp, { x, z }); else act.way *= -1;
+    act.fired ??= 0;
+    const hand = this.at(-0.13, 0.56, 0.42 - 0.08 * smooth(act.time - (act.shotAt ?? -9), 0.12, 0));
+    this.aims = foe.chest.clone().sub(hand);
+    const next = AIMS * (act.how === 'rakett' ? 1.7 : 1) + act.fired * D.every;
+    if (act.time > next && act.fired < act.shots) {
+      act.fired++;
+      act.shotAt = act.time;
+      if (!squad.fire(this, foe, hand, act.how)) act.fired = act.shots;
+    }
+    if (act.fired >= act.shots && act.time > next + 0.25) act.length = act.time;
+    return { look: foe.chest, hands: { R: hand, L: act.how === 'rakett' ? this.at(0.05, 0.6, 0.5) : this.at(0.28, 0.4, 0.2) } };
+  }
+
+  // Kaster en kokosnøtt: armen bakover, og så over hodet.
+  lob(delta, act) {
+    const foe = this.squad.find(act.foe);
+    if (!foe) return null;
+    this.turn(delta, foe.at.x, foe.at.z, 8);
+    const go = smooth(act.time, 0.45, 0.62);
+    if (go > 0.6 && !act.done) { act.done = true; this.squad.toss(this, foe, this.at(-0.16, 0.95, 0.25)); }
+    return { look: foe.chest, hands: { R: this.at(-0.22, 0.7 + 0.3 * Math.sin(Math.PI * Math.min(1, act.time / 0.62)), -0.25 + 0.75 * go), L: this.at(0.24, 0.6, 0.35) } };
+  }
+
+  // Hopper til siden.
+  dodge(delta, act) {
+    const t = act.time / act.length;
+    const go = 4.6 * (1 - t) * delta;
+    const [x, z] = [this.x + Math.sin(act.way) * go, this.z + Math.cos(act.way) * go];
+    if (this.squad.free(x, z)) Object.assign(this.chimp, { x, z });
+    act.high = 0.24 * Math.sin(Math.PI * Math.min(1, t));
+    return { look: act.from ?? this.gaze, hands: { L: this.at(0.36, 0.7, 0.1), R: this.at(-0.36, 0.7, 0.1) } };
+  }
+
+  // Dunket: den flyr bakover i en bue, ruller, og ligger med stjerner rundt hodet til den er borte.
+  bonked(delta, act) {
+    const t = Math.min(1, act.time / 0.55);
+    const go = act.force * (1 - t) * delta;
+    const [x, z] = [this.x + act.dir.x * go, this.z + act.dir.z * go];
+    if (this.squad.free(x, z)) Object.assign(this.chimp, { x, z });
+    act.high = act.lift * Math.sin(Math.PI * t) - 0.14 * smooth(t, 0.6, 1);
+    this.chimp.spin = -act.rolls * smooth(t, 0, 1);
+    if (t === 1 && !act.landed) { act.landed = true; this.sound?.from('stot', [this.x, 0.2, this.z], { level: 0.8, rate: 1.3, reach: 5 }); }
+    if (act.time > FALLS && !this.away) { this.away = true; this.squad.flash(this, 0.9); }
+    return { hands: { L: this.at(0.42, 0.1, -0.2), R: this.at(-0.42, 0.1, -0.2) } };
+  }
+
+  // Den fikk en og må samle seg et øyeblikk.
+  flinch(delta, act) {
+    const k = Math.sin(Math.PI * Math.min(1, act.time / act.length));
+    this.chimp.spin = -0.3 * k;
+    return { look: act.from, hands: { L: this.at(0.3, 0.62, 0.22), R: this.at(-0.3, 0.62, 0.22) } };
+  }
+
+  face() {
+    if (this.act?.name === 'bonked') return 'sad';
+    if (['shoot', 'lob'].includes(this.act?.name)) return 'brave';
+    return super.face();
+  }
+
+  dispose() {
+    for (const m of [this.gun, this.tubes]) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
+    this.dizzy.removeFromParent();
+    this.dizzy.material.dispose();
+    super.dispose();
+  }
+}
+
+// Alle apene som styres av spillet. range er kapittelet: find(), fire() og toss() gjør det samme for dem som for deg.
+export class Duellists extends Squad {
+  constructor(range, door) {
+    super(range.game, range.group, { count: D.bots, door, Kind: Duellist, blind: (bot, at) => this.hidden(bot, at) });
+    Object.assign(this, { range, match: range.match, armed: true, ease: 1 });
+    this.place.free = (x, z) => this.free(x, z);
+  }
+
+  get fighting() { return this.match.state === 'runde'; }
+
+  hidden(a, b) { return this.bane.furniture.boxes.some((o) => o.high > TALL && Furniture.crosses(o, a.x, a.z, b.x, b.z)); }
+
+  // Går et skudd i brystehøyde fram herfra og dit? Lave kasser stopper det ikke, men høye gjør.
+  clear(a, b) { return !this.bane.wallsBetween(a.x, a.z, b.x, b.z) && !this.hidden(a, b); }
+
+  find(id) { return this.range.find(id); }
+
+  // Et ledig sted i nærheten av her.
+  near(at) {
+    for (let i = 0; i < 30; i++) {
+      const [a, r] = [Math.random() * 6.28, between(1, 2.6)];
+      const to = { x: at.x + Math.sin(a) * r, z: at.z + Math.cos(a) * r };
+      if (this.free(to.x, to.z) && !this.bane.wallsBetween(at.x, at.z, to.x, to.z) && gap(to, this.game.head) > 1.2) return to;
+    }
+    return { x: at.x, z: at.z };
+  }
+
+  // Kommer inn på banen et nytt sted.
+  enter(b, at) {
+    if (b.act) b.leave();
+    b.chimp.spin = 0;
+    Object.assign(b.chimp, { x: at.x, z: at.z, heading: at.heading ?? between(-3, 3) });
+    b.forget();
+    b.seenAt.clear();
+    Object.assign(b, { away: false, shape: 1, foe: null, goal: null, rethink: 0, load: between(0.5, 1.4), way: null, pause: 0, wary: null, shotBy: null });
+    b.join();
+  }
+
+  knock(b, from, how) {
+    const dir = V(b.x - from.x, 0, b.z - from.z);
+    if (dir.length() < 0.01) dir.set(1, 0, 0);
+    if (b.act) b.leave();
+    const hard = how === 'pistol' ? 0 : 1;
+    b.pause = 0;
+    b.begin('bonked', { length: 60, dir: dir.normalize(), force: 5 + 3 * hard, lift: 0.55 + 0.5 * hard, rolls: Math.PI * (hard ? 2.5 : 0.5) });
+    b.cry(pick(['sjimp-skrik', 'sjimp-skrik2']), 1.2);
+  }
+
+  // Den ble truffet, men står.
+  hurt(b, from, by) {
+    b.glow = 1;
+    b.cry('sjimp-klynk2', 0.9);
+    if (by && by !== b.name) b.shotBy = { id: by, at: this.clock };
+    if (b.act?.name !== 'dodge' && Math.random() < 0.45) b.stop('flinch', 0.28, { from: V(from.x, 0.6, from.z) });
+  }
+
+  update(delta) {
+    super.update(delta);
+    const { game, match } = this;
+    const { head } = game;
+    if (this.waiting?.length && match.state !== 'runde' && (this.queue = (this.queue ?? 0.5) - delta) < 0) {
+      this.queue = 0.7;
+      const b = this.admit();
+      if (b) match.join(b.name);
+    }
+    const around = this.range.around;
+    Object.assign(this.place.home, { x: around.x, z: around.z, r: 2.4 });
+    for (const b of this.bots) {
+      b.load -= delta;
+      const p = match.get(b.name);
+      const wish = !this.fighting ? this.relax(b, delta) : p.down > 0 ? { x: b.x, z: b.z } : this.think(b, p, delta);
+      b.update(delta, head, wish);
+    }
+  }
+
+  relax(b, delta) {
+    if (b.pause > 0) return null;
+    const { state } = this.match;
+    const here = { x: b.x, z: b.z };
+    if (state === 'teller') return { ...here, act: b.who.nerve > 0.7 ? 'beat' : 'hop' };
+    if (state === 'slutt' && this.range.cheers > 0) return { ...here, act: this.match.table[0].id === b.name ? 'beat' : b.who.nerve > 0.6 ? 'sit' : 'hop' };
+    if (this.greet(b, delta)) return null;
+    const { around } = this.range;
+    return gap(b, around) > 3.4 || (b.coming && gap(b, around) > 1.6) ? { ...around, close: 1.4, speed: b.who.speed * 0.9 } : null;
+  }
+
+  // --- Slik tenker de ---
+
+  think(b, p, delta) {
+    if (this.duck(b, delta) || b.pause > 0) return null;
+    const { head } = this.game;
+    const rivals = this.range.fighters.filter((f) => f.id !== b.name && !f.down);
+    const golden = this.match.isGold(b.name);
+    // Hvem den ser akkurat nå. Den husker hvor den sist så dem.
+    const seen = rivals.filter((f) => b.notices(f.id, b.sees(f.at, 17) || (b.shotBy?.id === f.id && this.clock - b.shotBy.at < 1 && this.clear(b, f.at)), delta));
+    for (const f of seen) b.seenAt.set(f.id, { x: f.at.x, z: f.at.z, time: this.clock });
+    b.feeling = p.health < 1.6 && !golden ? 'scared' : golden ? 'happy' : null;
+    if ((b.rethink -= delta) < 0 || (b.foe && !seen.some((f) => f.id === b.foe))) { b.rethink = between(1.2, 2.8); b.foe = this.target(b, seen); }
+    const foe = seen.find((f) => f.id === b.foe);
+    // Den andre er gullape. Da er det lurt å løpe, men ikke alle er lure.
+    if (foe?.gold && b.who.nerve < 0.75 && gap(b, foe.at) < 9) {
+      b.feeling = 'scared';
+      if (b.load > 0 || Math.random() > 0.02) return { ...this.flight(b, foe.at), close: 0.4, speed: b.who.speed * 1.15 };
+    }
+    // Ligger gullbananen og venter, er det nesten alltid verdt å løpe.
+    const loose = this.range.goldAt && !this.match.gold.owner && b.who.nerve > 0.3 && !(foe && gap(b, foe.at) < 4);
+    if (foe) {
+      const far = gap(b, foe.at);
+      if (b.load <= 0 && this.clear(b, foe.at)) {
+        b.load = between(...D.rest) * (golden ? 0.6 : 1.25 - 0.4 * b.who.nerve);
+        if (p.rockets && far > 3) { b.stop('shoot', 4, { foe: foe.id, shots: 1, how: 'rakett' }); return null; }
+        if (p.nuts && far > 3.4 && far < 9.5 && Math.random() < 0.4) { b.stop('lob', 0.95, { foe: foe.id }); return null; }
+        if (p.rounds) { b.stop('shoot', 4, { foe: foe.id, shots: Math.round(between(...D.shots)), how: 'pistol' }); return null; }
+      }
+      // Mellom rekkene flytter den seg rundt, nærmere eller lenger unna. Den som er skadet, ser etter bananer først.
+      if (!loose && (p.health > 1.6 || golden)) {
+        if (!b.wary || b.wary.until < this.clock || gap(b.wary, b) < 0.5) b.wary = { ...this.angle(b, foe.at, golden), until: this.clock + between(0.8, 1.7) };
+        return { x: b.wary.x, z: b.wary.z, close: 0.3, speed: b.who.speed, look: { x: foe.at.x, y: 0.6, z: foe.at.z } };
+      }
+    }
+    return this.roam(b, p, head);
+  }
+
+  // Kommer det en kule rett mot den, hopper den unna, om den rekker å se den.
+  duck(b, delta) {
+    if (b.pause > 0 && b.act?.name === 'dodge') return false;
+    const { bolts } = this.game.blaster;
+    const near = bolts.find((o) => o.live && !(o.who === b) && o.at.distanceTo(b.chest) < 5 && b.sees(o.at, 6) && V().subVectors(b.chest, o.at).normalize().dot(o.way) > 0.985);
+    if (!b.notices('kule', Boolean(near), delta, 0.45 + 1.1 * (1 - b.who.wits)) || !near) return false;
+    b.noticed.delete('kule');
+    if (Math.random() > 0.35 + 0.35 * b.who.wits) return false;
+    const side = Math.atan2(near.way.x, near.way.z) + (Math.PI / 2) * pick([-1, 1]);
+    const way = [side, side + Math.PI].find((w) => this.free(b.x + Math.sin(w) * 0.9, b.z + Math.cos(w) * 0.9));
+    if (way === undefined) return false;
+    b.stop('dodge', 0.42, { way, from: near.at.clone() });
+    return true;
+  }
+
+  // Hvem den går etter. Ingen får alle mot seg, og helst ikke du.
+  target(b, seen) {
+    const onYou = this.bots.filter((o) => o !== b && o.foe === 'you').length;
+    const leader = this.match.leader?.id;
+    const worth = (f) => 12 - gap(b, f.at) + (f.id === b.shotBy?.id ? 4 : 0) + (f.gold ? 6 * b.who.nerve : 0) + (f.id === leader ? 2 : 0) + (this.match.get(b.name).nemesis === f.id ? 3 : 0) - (f.id === 'you' && onYou >= D.onYou ? 9 : 0) + between(-3, 3);
+    return seen.filter((f) => !f.safe).map((f) => [worth(f), f.id]).sort((x, y) => y[0] - x[0])[0]?.[1] ?? null;
+  }
+
+  // Et nytt sted å skyte fra, i passe avstand og med fri sikt.
+  angle(b, at, bold) {
+    let best = { x: b.x, z: b.z, good: -99 };
+    const far = gap(b, at);
+    for (let i = 0; i < 9; i++) {
+      const [a, r] = [Math.random() * 6.28, between(1.2, 3.2)];
+      const to = { x: b.x + Math.sin(a) * r, z: b.z + Math.cos(a) * r };
+      if (!this.free(to.x, to.z) || this.bane.wallsBetween(b.x, b.z, to.x, to.z)) continue;
+      const d = gap(to, at);
+      const [low, high] = bold ? [1.5, 4] : EASY;
+      const good = -Math.max(0, low - d) - Math.max(0, d - high) + (this.clear(to, at) ? 2 : 0) - 0.3 * Math.abs(d - far) + Math.random();
+      if (good > best.good) best = { ...to, good };
+    }
+    return best;
+  }
+
+  flight(b, from) {
+    if (b.wary && b.wary.until > this.clock && gap(b.wary, b) > 0.6) return b.wary;
+    const spots = this.range.places.map((s) => [gap(s, from) - 0.6 * gap(s, b) + (this.clear(s, from) ? -4 : 2) + between(-1, 1), s]).sort((x, y) => y[0] - x[0]);
+    b.wary = { x: spots[0][1].x, z: spots[0][1].z, until: this.clock + 1.6 };
+    return b.wary;
+  }
+
+  // Ingen i sikte: gullbananen, noe den trenger, der den sist så noen, eller bare rundt i rommene.
+  roam(b, p, head) {
+    const gold = this.range.goldAt;
+    if (gold && !this.match.gold?.owner && (b.who.nerve > 0.3 || gap(b, gold) < 8)) return { x: gold.x, z: gold.z, close: 0.2, speed: b.who.speed * 1.1 };
+    if (b.goal && (gap(b, b.goal) < 0.7 || b.goal.until < this.clock || (b.goal.spot && b.goal.spot.away > 0))) b.goal = null;
+    if (!b.goal) {
+      const steps = this.steps(b);
+      const far = (s) => { const n = steps[Math.floor(s.z / CELL) * 32 + Math.floor(s.x / CELL)]; return n >= 0 ? n : 40; };
+      const need = { ammo: p.rounds < 6 ? 16 : p.rounds < 20 ? 5 : -9, bananas: (D.health - p.health) * 6 - 4, nuts: p.nuts < D.nuts.most ? 5 : -9, bazooka: p.rockets ? -9 : 9 };
+      const list = this.match.spots.filter((s) => s.away <= 0 && this.match.wants(b.name, s.kind)).map((s) => [need[s.kind] - far(s) * 0.8 + between(-3, 3), { x: s.x, z: s.z, spot: s }]);
+      for (const [, at] of b.seenAt) if (this.clock - at.time < 7) list.push([4 + 5 * b.who.nerve - far(at) * 0.6 + between(-2, 2), { x: at.x, z: at.z }]);
+      const s = pick(this.range.places);
+      list.push([between(-7, 1), { x: s.x, z: s.z }]);
+      b.goal = { ...list.sort((x, y) => y[0] - x[0])[0][1], until: this.clock + between(6, 10) };
+      b.seenAt.clear();
+    }
+    return { x: b.goal.x, z: b.goal.z, close: 0.25, speed: b.who.speed };
+  }
+
+  // Et skudd fra en av dem. Den sikter litt feil, og mer feil på en som er i fart.
+  fire(b, foe, from, how) {
+    const { match } = this;
+    if (how === 'pistol' && !match.spend(b.name, 'rounds')) { this.game.sound.from('knapp', from.toArray(), { level: 0.6, reach: 4 }); return false; }
+    if (how === 'rakett' && !match.spend(b.name, 'rockets')) return false;
+    const far = foe.chest.distanceTo(from);
+    const to = foe.chest.clone().addScaledVector(foe.speed, (far / D.bolt) * b.who.wits * between(0.4, 1.05));
+    const off = (D.miss[1] + (D.miss[0] - D.miss[1]) * b.who.wits) * (1 + 0.35 * foe.speed.length()) * (foe.id === 'you' ? this.ease : 1);
+    const way = to.sub(from).normalize();
+    const side = V(-way.z, 0, way.x);
+    way.addScaledVector(side, off * (Math.random() + Math.random() - 1) * 1.5).add(V(0, off * 0.5 * (Math.random() - 0.5), 0)).normalize();
+    this.range.shot(b, from.clone().addScaledVector(way, 0.24), way, how);
+    return true;
+  }
+
+  toss(b, foe, from) {
+    if (!this.match.spend(b.name, 'nuts')) return;
+    const at = foe.chest.clone().addScaledVector(foe.speed, 0.4 * b.who.wits).add(V(between(-0.6, 0.6), 0, between(-0.6, 0.6)));
+    this.range.lobbed(b, from, at);
+  }
+}
+

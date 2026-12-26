@@ -437,7 +437,7 @@ export class Game {
   cling(side, pressed) {
     const { quest, bow } = this;
     const { chapter } = quest ?? {};
-    const taken = chapter?.building || (side === 'R' && (bow?.owned || chapter?.gun?.owned));
+    const taken = chapter?.building || (side === 'R' && (bow?.owned || chapter?.gun?.owned || this.launcher?.owned));
     if (!pressed) this.clinging[side] = false;
     else if (!this.pulled[side] && this.arms.hands[side].near && !taken) this.clinging[side] = true;
     this.pulled[side] = pressed;
@@ -446,7 +446,7 @@ export class Game {
   // Har hånden noe i seg, holder den det og ikke deg.
   laden(side) {
     const { chapter, lobby, smash } = this.quest ?? {};
-    return Boolean(chapter?.throwing?.held?.[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hammer?.side === side || (side === 'L' && this.loose?.held));
+    return Boolean(chapter?.throwing?.held?.[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hammer?.side === side || this.banner?.side === side || (side === 'R' && this.launcher?.owned) || (side === 'L' && this.loose?.held));
   }
 
   // Hvor kontrollerne er akkurat nå, sett fra stuegulvet, og hvilken vei de peker.
