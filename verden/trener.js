@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { ghost, handShape } from './viserhender.js';
 
 const STORE = { land: 'chimps.fort', vann: 'chimps.svomt' };
+const HELD = 'chimps.holdt';
 const WORDS = { land: 'Pull faster!\nLeft, right, left, right.', vann: 'Reach out.\nPush the water back!' };
 const PRAISE = { land: 'Fast!', vann: 'Great swimming!' };
 const SHOW = 8;        // sekunder hendene er der
@@ -32,6 +33,8 @@ export class Coach {
     this.learned = { land: known('land'), vann: known('vann') };
     this.times = { land: 0, vann: 0 };
     this.spent = { land: 0, vann: 0 };
+    this.taught = 0;
+    this.held = (() => { try { return localStorage.getItem(HELD) === '1'; } catch { return false; } })();
     this.left = 0;
     this.wait = { land: 0, vann: 0 };
   }
@@ -42,6 +45,16 @@ export class Coach {
     if (this.left > 0 && this.kind === kind) { this.left = Math.min(this.left, 0.6); this.game.say(PRAISE[kind], 2); }
   }
 
+  // Drar du nedover en stamme uten å klemme, får du vite hva som mangler. Har du holdt deg fast én gang, kan du det.
+  holding(free) {
+    const { arms } = this.game;
+    if (arms.everHeld && !this.held) { this.held = true; try { localStorage.setItem(HELD, '1'); } catch { /* da kommer tipset igjen neste gang */ } }
+    if (this.held || !free || arms.groping < 0.35 || this.taught >= MOST) return;
+    arms.groping = -6; // så lenge må du prøve før du får høre det igjen
+    this.taught++;
+    this.game.say('Squeeze to hold on!', 4);
+  }
+
   // free er sant når du styrer selv og ingenting jager deg.
   update(delta, free) {
     const { game } = this;
@@ -50,6 +63,7 @@ export class Coach {
     if (!game.inVR) return;
     if (arms.rhythm >= FULL && !this.learned[kind]) this.learn(kind);
     for (const k of ['land', 'vann']) this.wait[k] -= delta;
+    this.holding(free);
     if (this.left > 0) {
       this.left -= delta;
       if (!free || this.kind !== kind) this.left = 0;
