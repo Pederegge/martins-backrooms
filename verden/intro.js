@@ -3,8 +3,10 @@
 // Da fortsetter filmen her, der du ser deg selv i strålen utenfra.
 import * as THREE from 'three';
 import { Film, heldSkip } from './film.js';
+import { SkipHint } from './hopp.js';
 import { LENGTH, Operation } from './inngrep.js';
 import { Jungle, START, STUMP, jungleMap, restJungle, roarAt } from './jungel.js';
+import { isNew } from './lagret.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, earth, restSpace, shader } from './kosmos.js';
 import { LOGO, logoTexture } from './logo.js';
@@ -77,7 +79,9 @@ export class Intro extends Film {
     for (const name of ['ufo', 'straale', 'straalejakt', 'ping', 'loft', 'avgang', 'pesing', 'verktoy', 'laser', 'skann', 'holo', 'varsel', 'servo', 'klikker', 'spenn', 'hyper', 'hjerte', 'hvisking', 'piping', 'bit', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'sjimp-klynk', 'sjimp-klynk2', 'sjimp-vaakne', 'sjimp-glad']) load(game.context, name).catch(() => {});
     this.outdoors();
     if (from === 'lek') {
-      this.lessons = new Lessons(game, this.bane, this.world);
+      const fresh = isNew() && !this.skippable;
+      this.lessons = new Lessons(game, this.bane, this.world, fresh);
+      if (fresh) this.hint = new SkipHint(game);
       this.company();
     } else {
       this.window();
@@ -292,6 +296,7 @@ export class Intro extends Film {
     this.dark = 1 - smooth(t, 0, 1.8);
     this.steps(delta);
     if (this.leaving || asks) return;
+    if (this.hint?.update(delta)) { this.hint.mesh.visible = false; this.game.sound.once('knapp'); this.exit = 'lobby'; this.leaving = delta; return; }
     if (lessons.answer !== 'learn') this.exit = lessons.answer;
     else if (t < LONGEST && !lessons.done) return;
     else this.exit = 'jungle';
@@ -479,6 +484,7 @@ export class Intro extends Film {
     this.operation?.stop();
     this.hum?.stop();
     this.lessons?.close();
+    this.hint?.dispose();
     this.puddle?.dispose();
     for (const m of [...(this.mates ?? [])]) m.dispose();
     this.ape?.dispose();

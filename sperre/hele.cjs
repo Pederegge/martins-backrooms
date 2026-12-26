@@ -2,7 +2,7 @@
 // Fra et senere sted: START=arena node hele.cjs 1 /tmp/x
 const { open } = require('./lib.cjs'); const fs = require('fs');
 const seed = +process.argv[2] || 1, D = process.argv[3] || '/tmp/hele' + seed; fs.mkdirSync(D, { recursive: true });
-const from = process.env.START;
+const from = process.env.START === 'martins-kart' ? undefined : process.env.START; // den første banen har ingenting å fortsette fra
 (async () => {
   const s = await open({ ...(from ? { map: from } : { fresh: true }), seed, quiet: true }); const saves = {}; let n = 0; const real = Date.now();
   const ev = s.ev, j = (...a) => console.log(...a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))));
