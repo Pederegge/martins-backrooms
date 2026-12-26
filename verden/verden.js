@@ -10,7 +10,7 @@ import { Arena, crowd } from './arena.js';
 import { buildShip, holo, tank } from './skip.js';
 import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
-import { buildDeep } from './dypet.js';
+import { buildDeep, loadDeep } from './dypet.js';
 import { guide } from './veiviser.js';
 import { YELLOW, yellowRooms } from './gulerom.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
@@ -543,7 +543,7 @@ export async function buildWorld(bane, renderer) {
     }
   }
   if (bane.floor.includes(GRASS)) group.add(...buildOutdoors(parts, bane, set));
-  if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane));
+  if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane, await loadDeep()));
   if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
   if (arena) group.add(...arena.build(parts, set, flames));
   const surfaces = parts.meshes(set);

@@ -1,5 +1,6 @@
 // Det store dypet: svermene av glassmaneter, det kjempestore som ligger på bunnen, og fallet ned i vannet.
 import * as THREE from 'three';
+import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, SEA } from './bane.js';
 import * as look from './flater.js';
@@ -130,165 +131,131 @@ function swarms(bane, { pearls, gate }) {
 }
 
 // --- Det som ligger på bunnen ---
+// Formene er laget på forhånd av verktoy/dypet.py. Fargen i hjørnene sier hvor lyst det er, hvor mye lys som slipper til,
+// hva det er laget av, og hvor mye det lyser av seg selv.
 
-// tint er fargen på steinen, og glow er hvor mye den lyser av seg selv.
-function part(geometry, tint, glow = 0) {
-  const g = geometry.index ? geometry.toNonIndexed() : geometry;
-  const n = g.attributes.position.count;
-  g.deleteAttribute('uv');
-  g.setAttribute('tint', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [...tint, glow]).flat(), 4));
-  return g;
+let files;
+export function loadDeep() {
+  return (files ??= (async () => {
+    const loader = new THREE.TextureLoader();
+    const picture = async (path) => Object.assign(await loader.loadAsync(new URL(path, import.meta.url).href), { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
+    const [gltf, stone, rust, bone] = await Promise.all([new GLTFLoader().loadAsync(new URL('./modeller/dypet.glb', import.meta.url).href), ...['by-betong', 'by-rust', 'by-puss'].map((name) => picture(`./bilder/${name}.webp`))]);
+    const shapes = Object.fromEntries(gltf.scene.children.map((mesh) => [mesh.name, mesh.geometry]));
+    return { shapes, stone, rust, bone };
+  })().catch((error) => { files = null; throw error; }));
 }
 
-const relic = (kind, at) => new THREE.ShaderMaterial({
-  uniforms: { ...look.shared, uGlow: { value: new THREE.Vector3(...kind.colour) }, uFrom: { value: at }, uReach: { value: kind.reach } },
-  side: THREE.DoubleSide,
+// size er hvor mange meter bildet dekker, og blocks er høyden på steinblokkene det er murt av.
+const relic = (kind, at, { map, size = 2, colour = [1, 1, 1], blocks = 0, metal = false, grown = 1, eyes = false }) => new THREE.ShaderMaterial({
+  uniforms: { ...look.shared, uMap: { value: map }, uSize: { value: 1 / size }, uGrown: { value: grown }, uTint: { value: new THREE.Vector3(...colour) }, uGlow: { value: new THREE.Vector3(...kind.colour) }, uFrom: { value: at }, uReach: { value: kind.reach } },
+  defines: { ...(blocks && { BLOCKS: blocks.toFixed(2) }), ...(metal && { METAL: '' }), ...(eyes && { EYES: '' }) },
+  side: metal ? THREE.DoubleSide : THREE.FrontSide,
   vertexShader: /* glsl */`
-    attribute vec4 tint; varying vec4 vTint; varying vec3 vWorld, vN;
-    void main() { vTint = tint; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    attribute vec4 color;
+    varying vec4 vMade; varying vec3 vWorld, vN, vAt, vFlat;
+    void main() { vMade = color; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; vAt = position; vFlat = normal; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D uNoise; uniform vec3 uGlow, uFrom; uniform float uReach;
-    varying vec4 vTint; varying vec3 vWorld, vN;
+    uniform sampler2D uNoise, uMap; uniform vec3 uGlow, uFrom, uTint; uniform float uReach, uSize, uFine, uGrown;
+    varying vec4 vMade; varying vec3 vWorld, vN, vAt, vFlat;
     ${look.FINISH}
+    ${look.AROUND}
     void main() {
       vec3 n = normalize(vN); vec3 view = vWorld - cameraPosition; float d = length(view); view /= d;
-      if (dot(n, view) > 0.0) n = -n;
-      float a = texture2D(uNoise, vWorld.xz * 0.11 + vWorld.y * vec2(0.13, 0.07)).r, b = texture2D(uNoise, vWorld.xy * 0.45 + vWorld.zz * 0.31).g;
-      n = normalize(n + 0.5 * (vec3(a, b, 1.0 - a) - 0.5));
-      vec3 to = uFrom - vWorld; float far = length(to);
-      float light = (0.25 + 0.75 * max(dot(n, to / far), 0.0)) * pow(max(1.0 - far / uReach, 0.0), 1.5) * 1.5;
+      if (!gl_FrontFacing) n = -n;
+      // Bildet legges på fra tre kanter, så det ikke trekkes ut noe sted.
+      vec3 side = pow(abs(normalize(vFlat)), vec3(4.0)); side /= side.x + side.y + side.z;
+      vec3 skin = texture2D(uMap, vAt.zy * uSize).rgb * side.x + texture2D(uMap, vAt.xz * uSize).rgb * side.y + texture2D(uMap, vAt.xy * uSize).rgb * side.z;
+      vec4 big = texture2D(uNoise, vAt.xz * 0.085 + vAt.y * vec2(0.11, 0.06));
+      vec4 small = texture2D(uNoise, vAt.xy * 0.31 + vAt.zz * vec2(0.23, 0.17));
+      float grey = dot(skin, vec3(0.333)), open = vMade.g * vMade.g, bulge = grey * 0.022 + small.g * 0.05, joint = 0.0;
+      #ifdef BLOCKS // fugene mellom steinblokkene, forskjøvet for hver rad
+        float row = vAt.y / BLOCKS + 0.12 * big.r, line = floor(row);
+        vec2 wall = side.x > side.z ? vAt.zy : vAt.xy;
+        float across = wall.x / (BLOCKS * 1.7) + 0.5 * mod(line, 2.0) + 0.06 * small.r;
+        float gap = min(abs(fract(row + 0.5) - 0.5) * BLOCKS, abs(fract(across + 0.5) - 0.5) * BLOCKS * 1.7 + side.y);
+        joint = smoothstep(0.045, 0.012, gap) * (1.0 - vMade.b);
+        bulge -= joint * 0.05;
+        grey *= 0.88 + 0.24 * fract(sin(line * 7.3 + floor(across) * 3.1) * 43.7);
+      #endif
+      #ifdef METAL // plater rundt hele skroget
+        float out_ = length(vAt.xz), ring = out_ / 1.25, turn = atan(vAt.z, vAt.x) * (out_ > 5.6 ? 7.003 : 3.5014);
+        float seam = min(abs(fract(ring) - 0.5) * 1.25, abs(fract(turn / 3.14159 + 0.25 * mod(floor(ring + 0.5), 2.0)) - 0.5) * out_ * (out_ > 5.6 ? 0.449 : 0.897));
+        joint = smoothstep(0.03, 0.008, seam) * step(vMade.b, 0.75);
+        bulge -= joint * 0.03;
+        float plate = fract(sin(floor(ring + 0.5) * 5.1 + floor(turn / 3.14159 + 0.25 * mod(floor(ring + 0.5), 2.0)) * 2.7) * 91.3);
+      #endif
+      // Ujevnhetene i bildet vrir flaten, så lyset fester seg i dem.
+      float close = smoothstep(11.0, 4.0, d) * uFine * step(vMade.b, 0.75);
+      if (close > 0.0) {
+        vec3 px = dFdx(vWorld), py = dFdy(vWorld), r1 = cross(py, n), r2 = cross(n, px);
+        float det = dot(px, r1);
+        vec3 slope = (dFdx(bulge) * r1 + dFdy(bulge) * r2) * sign(det) / max(abs(det), 1e-7);
+        n = normalize(n - clamp(slope, -1.4, 1.4) * close);
+      }
+      vec3 base = skin / max(dot(skin, vec3(0.333)), 0.04) * mix(0.16, grey, 0.8) * uTint * vMade.r * 1.5;
+      // Alger og avleiringer der lyset kommer til ovenfra, og små koraller i flekker.
+      float top = smoothstep(-0.1, 0.75, n.y), grown = smoothstep(0.42, 0.62, big.g + 0.22 * top + 0.12 * small.r - 0.05) * (1.0 - step(0.2, vMade.a)) * uGrown;
+      base = mix(base, vec3(0.055, 0.095, 0.04) * (0.6 + 1.3 * small.g), 0.8 * grown);
+      base = mix(base, vec3(0.3, 0.11, 0.09) * (0.5 + small.g), 0.75 * smoothstep(0.6, 0.68, texture2D(uNoise, vAt.zx * 0.19 + vAt.y * 0.27).r) * (1.0 - grown));
+      base = mix(base, vec3(0.2, 0.18, 0.13) * (0.7 + 0.5 * small.g), 0.6 * smoothstep(0.7, 0.95, n.y) * smoothstep(0.4, 0.6, big.b + 0.1));
+      base *= 1.0 - 0.75 * joint;
+      vec3 to = uFrom - vWorld; float far = length(to); to /= far;
+      float fall = pow(max(1.0 - far / uReach, 0.0), 1.5);
+      float light = (0.16 + 0.95 * max(dot(n, to), 0.0)) * fall * 2.6;
       // Alt du er helt inntil, ser du litt av, og kantene fanger lyset ovenfra.
-      float mine = 0.09 * max(dot(n, -view), 0.0) / (1.0 + 0.1 * d * d);
-      float rim = pow(1.0 - max(dot(n, -view), 0.0), 3.0);
-      vec3 c = vTint.rgb * (0.4 + 0.9 * a) * (0.6 + 0.8 * b) * (uGlow * light + vec3(0.7, 0.9, 1.0) * mine + vec3(0.02, 0.05, 0.07) * max(n.y, 0.0));
-      c += uGlow * rim * 0.05 * (0.3 + a) + uGlow * vTint.a * (0.75 + 0.25 * sin(uTime * 0.9 + vWorld.x));
+      float facing = max(dot(n, -view), 0.0), mine = 0.3 * facing / (1.0 + 0.1 * d * d), rim = pow(1.0 - facing, 3.0);
+      vec2 w = vWorld.xz * 0.17 + vWorld.y * vec2(0.19, 0.12);
+      float net = texture2D(uNoise, w + uTime * vec2(0.013, 0.009)).r - texture2D(uNoise, w.yx * 1.3 - uTime * vec2(0.011, 0.015)).g;
+      float dance = pow(max(1.0 - abs(net) * 6.0, 0.0), 2.0) * max(n.y, 0.0);
+      vec3 c = base * open * (uGlow * light * (1.0 + 0.9 * dance) + vec3(0.7, 0.9, 1.0) * mine + vec3(0.05, 0.12, 0.16) * (0.25 + max(n.y, 0.0)) * (1.0 + 2.0 * dance));
+      c += uGlow * rim * open * (0.012 + 0.1 * fall) * (0.3 + small.g);
+      #ifdef METAL
+        float bare = (1.0 - grown) * (0.35 + 0.65 * plate) * open, rough = 0.3 + 0.5 * small.g;
+        if (vMade.b > 0.75) { c *= 0.25; bare = open; rough = 0.1; }
+        c += bare * (0.06 + 0.3 * rim) * (min(around(reflect(view, n), rough), 1.0) * 0.8 + uGlow * pow(max(dot(reflect(view, n), to), 0.0), 14.0) * fall * 1.6);
+      #endif
+      c += uGlow * smoothstep(0.35, 0.75, vMade.a) * (0.9 + 0.4 * sin(uTime * 0.9 + vWorld.x));
+      #ifdef EYES // to kuler dypt inne i hodet, med smale pupiller
+        vec3 eye = vec3(abs(vAt.x) - 1.16, vAt.y - 5.46, vAt.z - 2.08);
+        float pupil = smoothstep(0.75, 1.15, length(eye.xy / vec2(0.09, 0.3)));
+        c += uGlow * smoothstep(0.56, 0.5, length(eye)) * pupil * (0.35 + 0.9 * exp(-dot(eye.xy, eye.xy) * 9.0)) * (1.0 + 0.2 * sin(uTime * 0.9));
+      #endif
       c *= exp(-pow(d * uFog * 0.72, 1.35));
       gl_FragColor = vec4(finish(c), 1.0);
       #include <colorspace_fragment>
     }`,
 });
 
-// Skjelettet av noe som var tjue meter langt. Man kan svømme inn mellom ribbeina.
-function whale() {
-  const bone = [0.62, 0.6, 0.5];
-  const out = [];
-  const spine = (k) => new THREE.Vector3(Math.sin(k * 2.4) * 1.6, 4.3 * Math.sin(Math.min(1, k * 1.25) * Math.PI * 0.62) + 0.5, (k - 0.42) * 21);
-  for (let i = 0; i < 22; i++) {
-    const k = i / 21;
-    const p = spine(k);
-    const size = 0.34 * (1 - 0.65 * k);
-    out.push(part(new THREE.CylinderGeometry(size, size * 1.1, 0.62, 7).rotateX(Math.PI / 2).translate(p.x, p.y, p.z), bone));
-    out.push(part(new THREE.BoxGeometry(0.09, 0.9 * (1 - 0.6 * k), 0.24).translate(p.x, p.y + 0.55 * (1 - 0.6 * k), p.z), bone));
-  }
-  for (let i = 0; i < 9; i++) {
-    const p = spine(0.14 + i * 0.058);
-    const r = 2.1 + 1.0 * Math.sin((i / 8) * Math.PI);
-    for (const s of [-1, 1]) {
-      if (i === 6 && s === 1) continue; // ett ribbein er borte
-      out.push(part(new THREE.TorusGeometry(r, 0.13, 6, 12, Math.PI * (0.74 - 0.05 * roll(i + s))).rotateZ(Math.PI / 2 + 0.1).scale(s, p.y / (r * 1.0), 1).translate(p.x, p.y - p.y * 0.98, p.z), bone));
-    }
-  }
-  const head = spine(0.02);
-  out.push(part(new THREE.SphereGeometry(1, 14, 9).scale(1.35, 0.95, 1.9).translate(head.x, 1.5, head.z - 1.7), bone));
-  out.push(part(new THREE.ConeGeometry(0.95, 4.6, 9).rotateX(-Math.PI / 2).scale(1, 0.5, 1).translate(head.x, 1.25, head.z - 4.9), bone));
-  for (const s of [-1, 1]) {
-    out.push(part(new THREE.CapsuleGeometry(0.17, 4.6, 3, 7).rotateX(Math.PI / 2).rotateY(s * 0.16).translate(head.x + s * 0.75, 0.35, head.z - 4), bone));
-    out.push(part(new THREE.SphereGeometry(0.42, 10, 7).translate(head.x + s * 1.1, 1.65, head.z - 2.1), [0.01, 0.01, 0.01], 0.35));
-  }
-  return out;
-}
-
-// Et apehode i stein, ti meter høyt, som noen har laget for lenge siden. Øynene lyser fortsatt.
-function idol() {
-  const stone = [0.5, 0.52, 0.48];
-  const ball = (x, y, z, sx, sy, sz, n = 18) => new THREE.SphereGeometry(1, n, Math.round(n * 0.7)).scale(sx, sy, sz).translate(x, y, z);
-  const out = [
-    part(ball(0, 5.4, -0.4, 3.5, 3.9, 3.4, 26), stone),
-    part(ball(0, 3.1, 1.9, 2.5, 1.9, 2.0, 22), stone),
-    part(ball(0, 6.35, 2.25, 2.55, 0.62, 0.95), stone),
-    part(ball(0, 4.45, 3.35, 0.95, 0.55, 0.7), stone),
-    part(ball(0, 1.0, 0, 2.7, 1.5, 2.4), stone),
-    part(ball(0, 2.25, 3.35, 1.75, 0.5, 0.75), [0.015, 0.012, 0.015]),
-    part(ball(0, 1.5, 3.1, 1.9, 0.5, 1.0), stone),
-  ];
-  for (const s of [-1, 1]) {
-    out.push(part(ball(s * 3.75, 5.3, -0.5, 0.55, 1.45, 1.15), stone), part(ball(s * 4.0, 5.3, -0.25, 0.4, 0.95, 0.75), [0.16, 0.16, 0.16]));
-    out.push(part(ball(s * 1.2, 5.5, 2.45, 0.78, 0.5, 0.55), [0.02, 0.02, 0.02]), part(ball(s * 1.15, 5.45, 2.83, 0.27, 0.27, 0.2, 10), stone, 1.1));
-    out.push(part(ball(s * 0.38, 4.4, 3.98, 0.2, 0.16, 0.16, 8), [0.01, 0.01, 0.01]));
-    for (let i = 0; i < 3; i++) out.push(part(new THREE.ConeGeometry(0.17, 0.62, 6).rotateX(Math.PI).translate(s * (0.4 + i * 0.42), 2.35, 3.85 - i * 0.16), stone));
-  }
-  return out;
-}
-
-// En UFO som falt ned for lenge siden.
-function wreck() {
-  const hull = [0.42, 0.5, 0.52];
-  const lathe = (list, n = 34) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), n);
-  const out = [
-    part(lathe([[0, 3], [1.7, 2.8], [2.9, 2.1], [3.3, 1.35], [6, 0.8], [8.2, 0.2], [8.5, 0], [7.8, -0.4], [4.8, -0.9], [2, -1], [0, -1]]), hull),
-    part(new THREE.TorusGeometry(3.32, 0.12, 6, 30).rotateX(Math.PI / 2).translate(0, 1.35, 0), hull),
-  ];
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * Math.PI * 2;
-    out.push(part(new THREE.BoxGeometry(0.5, 0.2, 0.3).translate(8.35, 0.05, 0).rotateY(a), hull, i % 3 === 0 ? 1.3 : i % 3 === 1 ? 0.25 : 0));
-    if (i % 2) out.push(part(new THREE.BoxGeometry(4.6, 0.07, 0.07).translate(5.6, 0.98, 0).rotateZ(-0.115).rotateY(a), hull));
-  }
-  const tilt = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.12, 0, 0.44));
-  return out.map((g) => g.applyMatrix4(tilt).translate(0, 3.1, 0));
-}
-
-function gateway() {
-  const stone = [0.45, 0.5, 0.5];
-  const out = [];
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < (s < 0 ? 7 : 5); i++) out.push(part(new THREE.CylinderGeometry(0.72, 0.76, 1.05, 11).rotateY(roll(i + s) * 3).translate(s * 2.9 + 0.1 * (roll(i * 3 + s) - 0.5), 0.55 + i * 1.07, 0.12 * (roll(i * 5 + s) - 0.5)), stone));
-    out.push(part(new THREE.BoxGeometry(2, 0.5, 2).translate(s * 2.9, 0.1, 0), stone));
-  }
-  out.push(part(new THREE.BoxGeometry(4.4, 1, 1.5).rotateZ(-0.62).translate(-1.6, 6.5, 0), stone));
-  out.push(part(new THREE.CylinderGeometry(0.72, 0.72, 2.4, 11).rotateZ(1.5).rotateY(0.7).translate(5.4, 0.5, 2), stone));
-  return out;
-}
-
-function rocks(bane) {
+// Steiner på bunnen, samlet i ett stykke.
+function rocks(bane, shapes) {
   const cells = bane.things.filter((t) => ['perle', 'portal', 'bobler'].includes(t.type));
   const out = [];
   for (let i = 0; i < 90; i++) {
     const [x, y] = [2 + 28 * roll(i + 0.1), 2 + 28 * roll(i + 0.7)];
     if (!bane.floorAt(Math.floor(x), Math.floor(y)) || cells.some((t) => Math.hypot(t.x + 0.5 - x, t.y + 0.5 - y) < 2.4)) continue;
     const size = 0.35 + 2.1 * roll(i + 0.4) ** 3;
-    const g = new THREE.IcosahedronGeometry(size, 1);
-    const { position } = g.attributes;
-    for (let k = 0; k < position.count; k++) {
-      const [a, b, c] = [position.getX(k), position.getY(k), position.getZ(k)];
-      const f = 0.72 + 0.5 * roll(Math.round(a * 50) + Math.round(b * 50) * 3 + Math.round(c * 50) * 7 + i);
-      position.setXYZ(k, a * f * 1.25, b * f * 0.8, c * f);
-    }
-    look.soften(g);
-    out.push(part(g.rotateY(roll(i) * 6).translate(x * CELL, -SEA + size * 0.15, y * CELL), [0.3, 0.33, 0.33]));
+    out.push(shapes[`stein${i % 4}`].clone().scale(size * 1.15, size * 0.85, size).rotateY(roll(i) * 6).translate(x * CELL, -SEA + size * 0.15, y * CELL));
   }
   return out;
 }
 
-export function buildDeep(bane) {
+export function buildDeep(bane, { shapes, stone, rust, bone }) {
   const all = places(bane);
   const out = [];
-  const set = (kind, parts, at, turn, shift = [0, 0]) => {
-    const mesh = new THREE.Mesh(mergeGeometries(parts), relic(kind, at.clone().add(new THREE.Vector3(...(kind.lamp ?? [0, 1.8, 0])))));
-    mesh.position.set(at.x + shift[0], -SEA, at.z + shift[1]);
-    mesh.rotation.y = turn;
+  const set = (kind, shape, made, at, turn, { shift = [0, 0], tilt = [0, 0], lift = 0 } = {}) => {
+    const mesh = new THREE.Mesh(shapes[shape], relic(kind, at.clone().add(new THREE.Vector3(...(kind.lamp ?? [0, 1.8, 0]))), made));
+    mesh.position.set(at.x + shift[0], -SEA + lift, at.z + shift[1]);
+    mesh.rotation.set(tilt[0], turn, tilt[1], 'YXZ');
     out.push(mesh);
   };
   const [a, b, c] = all.pearls;
-  if (a) set(WHALE, whale(), a.at, 0.5);
+  if (a) set(WHALE, 'hval', { map: bone, size: 1.3, colour: [1.75, 1.65, 1.35], grown: 0.35 }, a.at, 0.5);
   // Hodet ser mot der du kommer fra, og perla ligger foran munnen.
-  if (b) set(IDOL, idol(), b.at, -0.75, [Math.sin(-0.75) * -6.6, Math.cos(-0.75) * -6.6]);
-  if (c) set(WRECK, wreck(), c.at, 2.4, [-3.2, -4.4]);
-  if (all.gate) set(GATE, gateway(), all.gate.at, 0, [0, -0.6]);
-  const stones = rocks(bane);
-  if (stones.length) {
-    const mesh = new THREE.Mesh(mergeGeometries(stones), relic(WHALE, new THREE.Vector3(0, 900, 0)));
-    out.push(mesh);
-  }
+  if (b) set(IDOL, 'hode', { map: stone, size: 2.6, blocks: 1.25, eyes: true }, b.at, -0.75, { shift: [Math.sin(-0.75) * -6.6, Math.cos(-0.75) * -6.6], tilt: [0.03, 0.07] });
+  if (c) set(WRECK, 'vrak', { map: rust, size: 2.2, metal: true, colour: [1.3, 1.3, 1.3], grown: 0.5 }, c.at, 2.4, { shift: [-3.2, -4.4], tilt: [0.12, 0.44], lift: 3.1 });
+  if (all.gate) set(GATE, 'port', { map: stone, size: 1.8 }, all.gate.at, 0, { shift: [0, -0.6] });
+  const stones = rocks(bane, shapes);
+  if (stones.length) out.push(new THREE.Mesh(mergeGeometries(stones), relic(WHALE, new THREE.Vector3(0, 900, 0), { map: stone, size: 2, colour: [0.8, 0.85, 0.85] })));
   // Alt som ligger på bunnen, er fast. Hendene stopper også mot det.
   bane.massive = new Massive(out);
   bane.solidAt = (x, y, z) => bane.massive.touches(x, y, z, 0.05);
