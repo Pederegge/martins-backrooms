@@ -49,7 +49,7 @@ export class SkipHint {
 
   // Svarer ja når du har holdt knappen inne lenge nok.
   update(delta) {
-    this.time += delta;
+    if (!this.quiet) this.time += delta; // quiet: ikke vis teksten nå
     this.left -= delta;
     const down = padsDown(this.game);
     if (!down) this.down = false;
@@ -57,7 +57,7 @@ export class SkipHint {
     if (this.held > 0) this.left = LOOKS;
     const full = Math.min(1, this.held / HOLD);
     if (full !== this.drawn) this.write(full);
-    const want = this.left > 0 ? CLEAR : this.time > this.later && this.time < this.later + this.shown ? FAINT : 0;
+    const want = this.left > 0 ? CLEAR : !this.quiet && this.time > this.later && this.time < this.later + this.shown ? FAINT : 0;
     const { material } = this.mesh;
     material.opacity += (want - material.opacity) * Math.min(1, delta * (this.left > 0 ? 12 : 3));
     this.mesh.visible = material.opacity > 0.02;

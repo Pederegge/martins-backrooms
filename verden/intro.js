@@ -256,7 +256,8 @@ export class Intro extends Film {
     this.dark = 0;
     this[this.part](delta, this.time);
     if (!this.game.running || this.over) return;
-    if (!this.leaving && !this.lessons?.choice && this.hint.update(delta)) { this.hint.mesh.visible = false; game.sound.once('knapp'); this.exit = 'lobby'; this.leaving = delta; } // tavla i starten har sitt eget valg
+    this.hint.quiet = Boolean(this.lessons?.choice); // tavla i starten har sitt eget valg, men knappen virker der også
+    if (!this.leaving && this.hint.update(delta)) { this.hint.mesh.visible = false; game.sound.once('knapp'); this.exit = 'lobby'; this.leaving = delta; }
     else if (this.leaving) this.leaving += delta;
     const dark = Math.max(this.dark, Math.min(1, this.leaving / 0.5));
     game.veil.visible = dark > 0;
