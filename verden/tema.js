@@ -135,5 +135,38 @@ export const THEMES = {
   })) },
 };
 
-// Golden Ape: på tå til det smeller. Det rolige er fra Be a thing, og kampen er fra arenaen.
-THEMES.duell = { ...THEMES.ting, skins: [...new Set([...THEMES.ting.skins, ...THEMES.gladiator.skins])], calm: 0.72, parts: [...THEMES.ting.parts.slice(0, 2), ...THEMES.gladiator.parts.slice(2)] };
+// Golden Ape: en agent på tå i et betongrom. Dempet bass, metall som kveles med en gang, og kjølige synther som kommer nærmere mens tiden går.
+// kit betyr at trommesettet i hands tar over for hjertet. Rundene er skrevet i e, og hører til hver sin basslinje.
+const sneak = (root, ...lead) => [[0, root, 1.1, 1], [3, root, 0.8, 0.85], [6, root, 1.1, 0.95], [10, root, 0.8, 0.88], [12, lead[0], 0.8, 0.8], [14, lead[1], 1, 0.9]];
+const patrol = (root, lead) => [[0, root, 1.4, 1], [6, root, 0.8, 1], [14, lead, 0.9, 1]];
+const four = (play, ...list) => list.flatMap((tones, i) => play(...tones).map(([step, ...rest]) => [i * 16 + step, ...rest]));
+THEMES.duell = { root: -5, kit: true, skins: ['spark', 'smekk', 'hatt', 'brems', 'jern'], calm: 0.85, plays: [80, 130], rests: [5, 9], parts: ((calm, battle) => [calm, calm, battle, battle])({
+  tempo: 92, swing: 0, grows: true,
+  line: [four(patrol, ['e', 'd'], ['e', 'g'], ['g', 'fis'], ['fis', 'd']), four(patrol, ['e', 'd'], ['e', 'g'], ['c', 'c'], ['bb', 'd'])],
+  hands: [['hatt', 0.2, 0, '5...3...5...3.3.', '5...3...5.3.3...'], ['jern', 0.16, 0, '..........6.....', '..........6...4.'], ['spark', 0.4, 0, '7.........5.....', '7.....4...5.....']],
+  rounds: [
+    Object.assign([['duell-ro3', 0, 0.78], ['duell-plukk1', 0, 0.72]], { line: 0 }),
+    Object.assign([['duell-ro4', 0, 0.78], ['duell-plukk2', 0, 0.72]], { line: 1 }),
+    Object.assign([['duell-ro3', 0, 0.78], ['duell-ro1', 0, 0.78]], { line: 0 }),
+    Object.assign([['duell-ro2', 0, 0.72], ['duell-plukk1', 0, 0.59]], { line: 0 }),
+  ],
+}, {
+  tempo: 116, swing: 0, grows: true,
+  line: [
+    four(sneak, ['e', 'g', 'd'], ['e', 'd', 'fis'], ['g', 'g', 'fis'], ['fis', 'a', 'd']),
+    four(sneak, ['e', 'd', 'g'], ['e', 'g', 'd'], ['c', 'c', 'd'], ['bb', 'bb', 'd']),
+    four(sneak, ['a', 'g', 'fis'], ['e', 'g', 'd'], ['c', 'd', 'c'], ['fis', 'a', 'd']),
+  ],
+  hands: [
+    ['spark', 0.75, 0, '9.....6...8.....', '9.....6...8..5..', '9..5......8...6.'], ['smekk', 0.55, 0, '....8.......8...', '....8..3....8..4', '....8.......8.56'], ['hatt', 0.32, 0, '7.5.7.547.5.7.5.', '7.5.7.547.547.55'],
+    ['jern', 0.3, 0, '..6....6..6.....', '..6....6..6..6.7'], ['brems', 0.34, 0, '...........7....', '......5....7..6.'], ['bongo-d', 0.3, 0, '..5.5..5..5.5..5', '..5.5..5..5.5567'],
+  ],
+  rounds: [
+    Object.assign([['duell-sang1', 0, 1.04], ['duell-flate1', 0, 0.65], ['duell-rekke1', 0, 0.52, 0.5], ['duell-stot1', 0, 0.73, 0.7]], { line: 0 }),
+    Object.assign([['duell-sang2', 0, 1.04], ['duell-flate2', 0, 0.65], ['duell-rekke2', 0, 0.52, 0.5], ['duell-stot2', 0, 0.73, 0.7]], { line: 1 }),
+    Object.assign([['duell-sang3', 0, 0.98], ['duell-flate3', 0, 0.65], ['duell-rekke3', 0, 0.52, 0.5]], { line: 2 }),
+    Object.assign([['duell-rekke1', 0, 0.85], ['duell-stot1', 0, 0.92], ['duell-sug', 48, 0.5]], { line: 0 }),
+    Object.assign([['duell-rekke2', 0, 0.85], ['duell-stot2', 0, 0.92], ['duell-sug', 48, 0.5]], { line: 1 }),
+    Object.assign([['duell-rekke3', 0, 0.85], ['duell-flate3', 0, 0.59], ['duell-sug', 48, 0.5]], { line: 2 }),
+  ],
+}) };

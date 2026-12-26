@@ -4,7 +4,7 @@ import { THEMES } from './tema.js';
 // danger går fra 0 (hvile) til 1 (jakt). Pulsen stiger fort og roer seg sakte, som et ordentlig hjerte.
 // Hvert slag og hver basstone finnes i flere ulike opptak: [navn, antall].
 const TAKES = { lub: 8, dub: 6, bom: 2, tom: 4, 'bass-a': 4, 'bass-c': 3, 'bass-g': 2, 'bass-f': 3, 'bass-bb': 2, 'bass-e': 2, 'bass-d': 2, 'bass-fis': 2, 'pauke-a': 3, 'pauke-e': 3, tikk: 3, takk: 3, rist: 4, 'bongo-h': 4, 'bongo-l': 4, 'bongo-d': 4, conga: 4, tumba: 4, kjempe: 4 };
-const EXTRA = { stokk: 4, kloss: 3, kasse: 3, kant: 3, gong: 2 }; // trommer som bare modusene har, se skins i THEMES
+const EXTRA = { stokk: 4, kloss: 3, kasse: 3, kant: 3, gong: 2, spark: 3, smekk: 3, hatt: 4, brems: 3, jern: 3 }; // trommer som bare modusene har, se skins i THEMES
 const PAD = 0.2;
 // Faren har fire trinn: hvile, uro, fare og jakt. Tempoet er fast på hvert trinn og skifter på taktstreken, så takten aldri vakler.
 // Et trinn begynner når faren går over up, og slutter når den faller under down.
@@ -150,7 +150,7 @@ const offset = (step, beat, swing) => ((step % 4) + (step % 2 ? swing : 0)) * be
 
 const decoders = {};
 // 32 kHz sparer en tredjedel av minnet i brillene. Frasene til flukten og lobbyen har ingenting over 10 kHz og klarer seg med mindre.
-const rate = (name) => (/^(fly|hyper|hjem|laas|arena|start|lobby|ro|glad|boss|mon|gjem|gang|ett|kokos|ting)-/.test(name) ? 22050 : 32000);
+const rate = (name) => (/^(fly|hyper|hjem|laas|arena|duell|start|lobby|ro|glad|boss|mon|gjem|gang|ett|kokos|ting)-/.test(name) ? 22050 : 32000);
 const files = new Map(); // det som er hentet, brukes om igjen på alle kartene
 
 function fetchSound(name, type) {
@@ -406,9 +406,13 @@ export class Pulse {
     }
     // Trommene kommer og går. Det er flere av dem jo lenger runden har kommet, og alle i en runde uten melodi.
     const all = hands.map((hand) => (grows ? [hand[0], hand[1], 0, ...hand.slice(3)] : hand));
-    const most = grows ? Math.max(1, Math.round(all.length * (0.45 + 0.55 * Math.max(0, this.heat)) + Math.random() - 0.5)) : all.length;
+    const base = this.theme.kit && step >= 2 ? 3 : 1; // stortromma, skarpen og hatten holder takten i et trommesett
+    const most = grows ? Math.max(base, Math.round(all.length * (0.45 + 0.55 * Math.max(0, this.heat)) + Math.random() - 0.5)) : all.length;
     let some = breathes && step >= HUNT ? all : all.slice(0, most);
-    if (some.length > 2 && !breathes && Math.random() < 0.35) some = some.filter((_, i) => i !== 1 + Math.floor(Math.random() * (some.length - 1)) || i === 0);
+    if (some.length > base && some.length > 2 && !breathes && Math.random() < 0.35) {
+      const out = base + Math.floor(Math.random() * (some.length - base));
+      some = some.filter((_, i) => i !== out);
+    }
     // Bassen hopper over noen av de lette tonene, ulikt hver gang.
     return { phrases, line: bass.filter(([, , , force]) => force >= 0.88 || Math.random() > (breathes ? 0.6 : 0.16)), hands: some, turn: Math.floor(Math.random() * 2) };
   }
@@ -429,6 +433,7 @@ export class Pulse {
 
   drum(at, beat, n, calm, near, tones) {
     const { step } = this;
+    if (this.theme.kit && step < RUSH) return; // temaet har sitt eget trommesett i hands
     if (this.scene?.crash || this.scene?.scene === 'laast') { // paukene følger akkordene
       const [, root] = tones.find(([place]) => place === (n % 16) * 4) ?? [];
       const pauke = n % 4 === 0 && { a: 'a', f: 'a', d: 'a', fis: 'a', e: 'e', c: 'e' }[root];
