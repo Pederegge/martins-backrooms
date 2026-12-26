@@ -12,7 +12,7 @@ import { Radar, Ways, bananaBox } from './leir.js';
 import { GUARDS, HUNT, RELIEF, RUNES, SEEN } from './lett.js';
 import { beat } from './ror.js';
 import { Pile } from './ruinlys.js';
-import { shapes } from './storm.js';
+import { hull } from './baat.js';
 import { Eye, Lamp, SIGHT, Watch, clear } from './snik.js';
 import { Lightning } from './uvaer.js';
 import { loadGuards, outside } from './vakter.js';
@@ -77,10 +77,11 @@ export class Island {
     const { game } = this;
     const [px, pz] = [this.bane.first.x * CELL + 1, this.bane.first.y * CELL + 1];
     const { mats } = this.world;
-    const wreck = new THREE.Mesh(shapes()[1].g, mats.iron);
-    wreck.position.set(px - 4.6, ground.at(px - 4.6, pz - 1.5) - 0.5, pz - 1.5);
-    wreck.rotation.set(0.1, 0.9, 0.5);
-    wreck.scale.setScalar(0.62);
+    const broken = new Pile();
+    hull(broken);
+    const wreck = broken.mesh(mats.iron); // båten din, på siden og halvt begravd
+    wreck.position.set(px - 4.6, ground.at(px - 4.6, pz - 1.5) + 0.35, pz - 1.5);
+    wreck.rotation.set(0.1, 0.9, 0.85);
     const planks = new Pile();
     for (let i = 0; i < 9; i++) {
       const [a, b] = [px + 5.5 * Math.sin(i * 2.4), pz + 2.6 * Math.cos(i * 1.7)];

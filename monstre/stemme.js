@@ -110,7 +110,7 @@ export class Voice {
     this.panner.positionY.value = at.y + 1.5;
     this.panner.positionZ.value = at.z;
     const walls = this.bane.wallsBetween(at.x, at.z, ear.x, ear.z, 3);
-    this.filter.frequency.setTargetAtTime([18000, 1100, 550, 320][walls], now, 0.1);
+    this.filter.frequency.setTargetAtTime([18000, 2000, 1200, 800][walls], now, 0.1);
     this.breath.gain.setTargetAtTime(present ? (chasing ? 1 : 0.6) : 0, now, 0.15);
   }
 

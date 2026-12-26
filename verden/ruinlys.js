@@ -404,6 +404,17 @@ export class Pile {
     for (let i = 0; i < sides; i++) this.quad(at(from, i, 1), at(from, i + 1, 1), at(to, i + 1, 0.85), at(to, i, 0.85), tint);
   }
 
+  // Et glatt rør. Det rod() tegner, har kanter, og de synes når du holder det i hånden.
+  tube(a, b, r, tint = [1, 1, 1], sides = 20, end = r) {
+    const [from, to] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
+    const way = to.clone().sub(from);
+    const long = way.length();
+    const g = new THREE.CylinderGeometry(end, r, long, sides);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r * 6.3 * 0.45, uv.getY(i) * long * 0.45);
+    this.add(g, new THREE.Matrix4().compose(from.lerp(to, 0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize()), new THREE.Vector3(1, 1, 1)), tint);
+  }
+
   // Med scale legges bildet rett på hver side, så det ikke strekkes.
   add(geometry, matrix, tint = [1, 1, 1], scale = 0) {
     const k = this.position.length / 3;

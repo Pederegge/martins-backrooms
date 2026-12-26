@@ -5,6 +5,7 @@ import { Pile } from './ruinlys.js';
 import { heightAt } from './sjo.js';
 import { HULL } from './lett.js';
 import { LAMP, WARN } from './ruinlys.js';
+import { bunch } from './uteting.js';
 
 export const SEAT = { x: 0, y: 1.3, z: 0.62 }; // der øynene dine er i båten
 const smooth = THREE.MathUtils.smoothstep;
@@ -13,8 +14,8 @@ const RUST = [0.78, 0.46, 0.32];
 const IRON = [0.62, 0.55, 0.5];
 const PAINT = [0.44, 0.6, 0.62];
 
-function hull(pile) {
-  const n = 12;
+export function hull(pile) {
+  const n = 24;
   // t går fra akterspeilet til baugen.
   const rib = (t) => {
     const wide = 1.04 * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.42) / 0.58) ** 2.4)) + 0.015;
@@ -25,7 +26,7 @@ function hull(pile) {
   for (let i = 0; i < n; i++) {
     const [a, b] = [rib(i / n), rib((i + 1) / n)];
     for (const s of [-1, 1]) {
-      const tone = (c, k) => c.map((v) => v * (0.8 + 0.35 * ((i * 7 + k * 3 + (s > 0 ? 2 : 0)) % 5) / 5));
+      const tone = (c, k) => c.map((v) => v * (0.8 + 0.35 * (((i >> 1) * 7 + k * 3 + (s > 0 ? 2 : 0)) % 5) / 5));
       const side = (x) => s * x;
       // Utsiden: en malt stripe øverst, og rust under.
       const quads = [
@@ -39,7 +40,7 @@ function hull(pile) {
     }
     // Dørken, og dekket framme.
     const w = [a, b].map((r) => r.wide * 0.84);
-    if (i < 8) pile.quad([-w[0], 0.12, a.z], [w[0], 0.12, a.z], [w[1], 0.12, b.z], [-w[1], 0.12, b.z], [0.5, 0.42, 0.34].map((c) => c * (0.8 + 0.4 * (i % 2))));
+    if (i < 16) pile.quad([-w[0], 0.12, a.z], [w[0], 0.12, a.z], [w[1], 0.12, b.z], [-w[1], 0.12, b.z], [0.5, 0.42, 0.34].map((c) => c * (0.8 + 0.4 * ((i >> 1) % 2))));
     else pile.quad([-a.wide, a.top, a.z], [a.wide, a.top, a.z], [b.wide, b.top, b.z], [-b.wide, b.top, b.z], PAINT.map((c) => c * 0.85));
   }
   const back = rib(0);
@@ -63,7 +64,9 @@ export function canModel() {
   return g;
 }
 
-export function boatModel(mats) {
+export const LANTERN = [-0.56, 0.66, -1.3]; // lykta på dekket framme
+
+export function boatModel(mats, props = null) {
   const root = new THREE.Group();
   const body = new THREE.Group(); // det som vugger
   root.add(body);
@@ -73,8 +76,24 @@ export function boatModel(mats) {
   pile.box([0, 0.46, -0.34], [1.72, 0.7, 0.34], { tint: [0.4, 0.39, 0.37], turn: new THREE.Matrix4().makeRotationX(0.22) });
   pile.box([-0.6, 0.42, 0.02], [0.44, 0.44, 0.44], { tint: [0.36, 0.35, 0.33], skew: 0.04 });
   pile.box([0.6, 0.4, 0.02], [0.3, 0.42, 0.42], { tint: IRON, skew: 0.04 });
-  pile.rod([0, 0.62, -0.2], [0, 0.72, -0.02], 0.03, IRON, 6);
+  pile.tube([0, 0.62, -0.2], [0, 0.72, -0.02], 0.03, IRON, 14);
+  // Taukveilen, fortøyningspullerten og rekka langs dekket framme.
+  for (let i = 0; i < 9; i++) pile.add(new THREE.TorusGeometry(0.15 - 0.012 * (i % 3) + 0.004 * Math.sin(i * 5), 0.014, 7, 26).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(0.42 + 0.008 * Math.sin(i * 3), 0.66 + 0.011 * i, -1.42), [1.25, 1.02, 0.7]);
+  pile.tube([0, 0.63, -2.3], [0, 0.8, -2.3], 0.035, IRON, 14);
+  pile.tube([-0.1, 0.76, -2.3], [0.1, 0.76, -2.3], 0.018, IRON, 10);
+  for (const s of [-1, 1]) {
+    const line = [[0.98, 0.56, -0.7], [0.93, 0.74, -1.2], [0.72, 0.8, -1.8], [0.42, 0.82, -2.3], [0.06, 0.84, -2.72]].map(([x, y, z]) => [x * s, y, z]);
+    for (let i = 1; i < line.length; i++) pile.tube(line[i - 1], line[i], 0.014, [0.95, 0.88, 0.8], 10);
+    for (const [x, y, z] of line.slice(1)) pile.tube([x, 0.6, z], [x, y, z], 0.011, [0.95, 0.88, 0.8], 8);
+  }
   body.add(pile.mesh(mats.iron));
+  if (props) {
+    const kit = bunch(props, mats.things, [['lykt', LANTERN, { turn: 0.4, size: 0.75, tint: 1.3 }], ['ammo', [0.72, 0.15, 0.62], { turn: 0.1, size: 1.4 }], ['kanne', [-0.68, 0.15, 1.75], { turn: 1.4, size: 0.8 }], ['livboye', [0.0, 0.62, 2.28], { size: 0.62, tint: 0.8 }]], 9);
+    body.add(kit);
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10).scale(1, 1.35, 1), look.prop(LAMP, { glow: 1.1 }));
+    glass.position.set(LANTERN[0], LANTERN[1] + 0.17, LANTERN[2]);
+    body.add(glass);
+  }
 
   const metal = look.prop('#8b8178', { light: [0.6, 0.52, 0.48], shine: 0.9 });
   const make = (geometry, material, parent = body) => { const m = new THREE.Mesh(geometry, material); parent.add(m); return m; };
