@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, cellIndex } from './bane.js';
 import { DUEL as D } from './lett.js';
-import { Bot, Squad, between, gap } from './medspillere.js';
+import { Bot, PLAYERS, Squad, between, gap } from './medspillere.js';
+import { loadApes } from './ape.js';
 import { Furniture } from './moebler.js';
 import { litMaterial } from '../monstre/figur.js';
 import { SHAPES, stars } from './duellting.js';
@@ -22,7 +23,7 @@ const LINE = 6;           // omrisset tegnes ikke lenger unna enn dette
 // Fargen på pistolen og kulene til hver av dem, så du ser hvem som skyter.
 const COLOURS = { Zip: '#ff5fa8', Moss: '#7be04a', Pixel: '#b06bff', Bean: '#ff9a2e', Duke: '#ff4a30', Nova: '#ffe14a' };
 
-const paint = (g, colour) => {
+export const painted = (g, colour) => {
   const c = new THREE.Color(colour);
   const flat = g.index ? g.toNonIndexed() : g;
   flat.deleteAttribute('uv');
@@ -32,21 +33,21 @@ const paint = (g, colour) => {
 const tube = (r, end, long, z) => new THREE.CylinderGeometry(end, r, long, 10).rotateX(-Math.PI / 2).translate(0, 0, z);
 
 // En liten, tykk pistol. Løpet peker langs minus z.
-const pistol = (colour) => mergeGeometries([
-  paint(new THREE.BoxGeometry(0.07, 0.09, 0.24).translate(0, 0.05, -0.06), '#3c4048'),
-  paint(tube(0.036, 0.042, 0.14, -0.24).translate(0, 0.055, 0), colour),
-  paint(new THREE.BoxGeometry(0.05, 0.13, 0.06).rotateX(-0.3).translate(0, -0.04, 0.02), '#6b4a30'),
-  paint(new THREE.SphereGeometry(0.042, 10, 8).translate(0, 0.105, -0.03), colour),
+export const pistol = (colour) => mergeGeometries([
+  painted(new THREE.BoxGeometry(0.07, 0.09, 0.24).translate(0, 0.05, -0.06), '#3c4048'),
+  painted(tube(0.036, 0.042, 0.14, -0.24).translate(0, 0.055, 0), colour),
+  painted(new THREE.BoxGeometry(0.05, 0.13, 0.06).rotateX(-0.3).translate(0, -0.04, 0.02), '#6b4a30'),
+  painted(new THREE.SphereGeometry(0.042, 10, 8).translate(0, 0.105, -0.03), colour),
 ]);
-const launcher = () => mergeGeometries([
-  paint(tube(0.07, 0.07, 0.8, -0.1).translate(0, 0.08, 0), '#5d7a48'),
-  paint(tube(0.07, 0.11, 0.12, -0.54).translate(0, 0.08, 0), '#c8502a'),
-  paint(tube(0.1, 0.07, 0.12, 0.34).translate(0, 0.08, 0), '#c8502a'),
-  paint(new THREE.BoxGeometry(0.045, 0.14, 0.05).translate(0, -0.04, 0), '#6b4a30'),
+export const launcher = () => mergeGeometries([
+  painted(tube(0.07, 0.07, 0.8, -0.1).translate(0, 0.08, 0), '#5d7a48'),
+  painted(tube(0.07, 0.11, 0.12, -0.54).translate(0, 0.08, 0), '#c8502a'),
+  painted(tube(0.1, 0.07, 0.12, 0.34).translate(0, 0.08, 0), '#c8502a'),
+  painted(new THREE.BoxGeometry(0.045, 0.14, 0.05).translate(0, -0.04, 0), '#6b4a30'),
 ]);
 
 // Sverdet og hammeren ser ut som dem du finner, men er litt mindre i de små hendene. Skaftet er i origo, og de peker langs minus z.
-const blade = (kind, big) => {
+export const blade = (kind, big) => {
   const pile = new Pile();
   SHAPES[kind](pile);
   const g = pile.geometry();
@@ -58,6 +59,7 @@ const blade = (kind, big) => {
   return flat.translate(0, kind === 'sword' ? 0.15 : 0, 0).scale(big, big, big).rotateX(-Math.PI / 2);
 };
 // Buen og skjoldet lar de ligge til deg.
+const TOLD = ['shoot', 'lob', 'smack', 'dodge']; // det venner over nett også skal se
 const LEAVES = ['bow', 'shield'];
 
 class Duellist extends Bot {
@@ -124,6 +126,11 @@ class Duellist extends Bot {
     mesh.quaternion.setFromUnitVectors(V(0, 0, -1), this.barrel);
     mesh.scale.setScalar(this.size * (golden ? 1.25 : 1));
     this.aims = null;
+  }
+
+  begin(name, more = {}) {
+    super.begin(name, more);
+    if (TOLD.includes(name)) this.squad?.range?.net.acts(this, name, more);
   }
 
   // Skyter på noen: løfter våpenet, venter litt, og fyrer av en rekke skudd. Den flytter seg litt til siden mens den skyter.
@@ -225,7 +232,7 @@ class Duellist extends Bot {
 export class Duellists extends Squad {
   constructor(range, door) {
     super(range.game, range.group, { count: D.bots, door, Kind: Duellist, blind: (bot, at) => this.hidden(bot, at) });
-    Object.assign(this, { range, match: range.match, armed: true, ease: 1 });
+    Object.assign(this, { range, match: range.match, armed: true, ease: 1, aimed: new Map(), called: new Set() });
     this.place.free = (x, z) => this.free(x, z);
   }
 
@@ -292,19 +299,83 @@ export class Duellists extends Squad {
     super.update(delta);
     const { game, match } = this;
     const { head } = game;
-    if (this.waiting?.length && match.state !== 'runde' && (this.queue = (this.queue ?? 0.5) - delta) < 0) {
-      this.queue = 0.7;
-      const b = this.admit();
-      if (b) match.join(b.name);
-    }
+    const { net } = this.range;
+    if (net.leads) this.crew(delta); else this.follow();
     const around = this.range.around;
     Object.assign(this.place.home, { x: around.x, z: around.z, r: 2.4 });
     for (const b of this.bots) {
+      if (!net.leads) { this.puppet(b, delta); continue; }
       b.load -= delta;
       const p = match.get(b.name);
       const wish = !this.fighting ? this.relax(b, delta) : p.down > 0 ? { x: b.x, z: b.z } : this.think(b, p, delta);
       b.update(delta, head, wish);
     }
+  }
+
+  // Botene kommer inn én om gangen. En venn tar plassen til en av dem, og går vennen, kommer den tilbake.
+  crew(delta) {
+    const { net } = this.range;
+    const { match } = this;
+    const room = D.bots - net.pals.length;
+    if (net.company) this.shared = true;
+    if (this.bots.length > room) {
+      const looks = net.pals.map((p) => p.guest?.look?.ape);
+      const worth = (b) => (match.isGold(b.name) ? 99 : 0) + (match.get(b.name)?.score ?? 0) - (looks.includes(b.who.ape) ? 50 : 0);
+      this.part([...this.bots].sort((a, b) => worth(a) - worth(b))[0]);
+      return;
+    }
+    const playing = match.state === 'runde';
+    if (!this.waiting?.length || this.bots.length >= room || (playing && !this.shared) || (this.queue = (this.queue ?? 0.5) - delta) >= 0) return;
+    this.queue = 0.7;
+    const b = this.admit();
+    if (!b) return;
+    match.join(b.name);
+    if (playing) this.enter(b, this.range.door());
+  }
+
+  admit() {
+    const next = this.waiting?.[0];
+    const b = super.admit();
+    if (b) b.file = next;
+    return b;
+  }
+
+  part(b) {
+    if (this.range.net.leads) this.match.drop(b.name);
+    this.flash(b, 1.4);
+    b.dispose();
+    (this.waiting ??= []).push(b.file);
+  }
+
+  // Leder en venn, er det de samme botene her som der.
+  follow() {
+    const { names } = this.range.net;
+    for (const b of [...this.bots]) if (!names.includes(b.name)) this.part(b);
+    for (const name of names) {
+      if (this.bots.some((b) => b.name === name)) continue;
+      const i = this.waiting?.findIndex(([, who]) => who.name === name) ?? -1;
+      if (i >= 0) { this.waiting.unshift(...this.waiting.splice(i, 1)); this.admit(); return; }
+      const who = PLAYERS.find((p) => p.name === name);
+      if (!who || this.called.has(name)) continue;
+      this.called.add(name);
+      loadApes(who.ape).then((file) => { if (!this.gone) (this.waiting ??= []).push([file, who]); }, () => { setTimeout(() => this.called.delete(name), 5000); });
+    }
+  }
+
+  // En bot som tenker hos den som leder. Her går den bare dit den er der.
+  puppet(b, delta) {
+    const { head } = this.game;
+    const s = this.range.net.spots.get(b.name);
+    if (!s) { b.update(delta, head, { x: b.x, z: b.z }); return; }
+    const flying = b.act?.name === 'bonked';
+    const far = gap(b, s);
+    if (far > 2.5 && !flying) Object.assign(b.chimp, { x: s.x, z: s.z, heading: s.heading });
+    if (s.charges) b.charges = this.clock + 0.3;
+    const busy = b.pause > 0;
+    if (busy && !flying) { const k = Math.min(1, 4 * delta); b.chimp.x += (s.x - b.x) * k; b.chimp.z += (s.z - b.z) * k; }
+    const still = far < 0.15;
+    b.update(delta, head, busy ? null : still ? { x: b.x, z: b.z, ...(s.pose && { act: s.pose }) } : { x: s.x, z: s.z, close: 0.1, speed: THREE.MathUtils.clamp(far * 5, 0.8, 4) });
+    if (!busy && still) { const turn = s.heading - b.chimp.heading; b.chimp.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, 6 * delta); }
   }
 
   relax(b, delta) {
@@ -345,16 +416,16 @@ export class Duellists extends Squad {
       const far = gap(b, foe.at);
       const { weapon } = b;
       // Helt inntil slår den. Har den et sverd eller en hammer og er modig nok, løper den mot deg for å få brukt det.
-      if (far < D.melee.reach && b.load <= 0.5 && this.clear(b, foe.at) && (foe.id !== 'you' || this.fair(b))) {
+      if (far < D.melee.reach && b.load <= 0.5 && this.clear(b, foe.at) && this.fair(b, foe)) {
         b.load = between(...D.rest) * (weapon === 'hammer' ? 1.3 : 0.9);
         b.stop('smack', D.melee.ready + 0.45, { foe: foe.id, with: weapon });
         return null;
       }
-      if (weapon && far < 6 && b.who.nerve > 0.4 && (p.health > 1.6 || golden) && this.clear(b, foe.at) && (foe.id !== 'you' || !this.onYou || this.onYou.who === b || this.onYou.until < this.clock)) {
+      if (weapon && far < 6 && b.who.nerve > 0.4 && (p.health > 1.6 || golden) && this.clear(b, foe.at) && !this.taken(b, foe)) {
         b.charges = this.clock + 0.6;
         return { x: foe.at.x, z: foe.at.z, close: 1, speed: b.who.speed * 1.15, look: foe.chest };
       }
-      if (b.load <= 0 && this.clear(b, foe.at) && (foe.id !== 'you' || this.fair(b))) {
+      if (b.load <= 0 && this.clear(b, foe.at) && this.fair(b, foe)) {
         b.load = between(...D.rest) * (golden ? 0.6 : 1.25 - 0.4 * b.who.nerve);
         if (p.rockets && far > 3) { b.stop('shoot', 4, { foe: foe.id, shots: 1, how: 'rakett' }); return null; }
         const kind = pick(['nuts', 'pines', 'spears'].filter((k) => p[k] > 0));
@@ -370,21 +441,25 @@ export class Duellists extends Squad {
     return this.roam(b, p, head);
   }
 
+  // Er det en annen bot som skyter på denne spilleren nå?
+  taken(b, foe) { const a = this.aimed.get(foe.id); return Boolean(a) && a.who !== b && a.until > this.clock; }
+
   // Får den skyte på deg nå? Bare én om gangen, og ikke rett etter en annen. Ser du den ikke, roper den først og venter litt, så du rekker å snu deg.
-  fair(b) {
-    const { head, forward } = this.game;
-    if (this.onYou && this.onYou.who !== b && this.onYou.until > this.clock) return false;
+  fair(b, foe) {
+    if (foe.bot) return true;
+    const { head, forward } = foe.pal?.guest ?? this.game;
+    if (this.taken(b, foe)) return false;
     const off = Math.atan2(b.x - head.x, b.z - head.z) - Math.atan2(forward.x, forward.z);
     b.behind = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > D.fair.side;
     if (b.behind && !(b.warned && this.clock - b.warned < 5)) {
       b.warned = this.clock;
       b.load = D.fair.warn;
       b.cry('sjimp-rop', 1.2);
-      this.range.sting.warn(b);
-      this.onYou = { who: b, until: this.clock + D.fair.warn + 0.3 };
+      if (foe.pal) this.range.net.warn(foe.pal, b); else this.range.sting.warn(b);
+      this.aimed.set(foe.id, { who: b, until: this.clock + D.fair.warn + 0.3 });
       return false;
     }
-    this.onYou = { who: b, until: this.clock + AIMS + 3 * D.every + D.fair.calm };
+    this.aimed.set(foe.id, { who: b, until: this.clock + AIMS + 3 * D.every + D.fair.calm });
     return true;
   }
 
@@ -409,15 +484,15 @@ export class Duellists extends Squad {
   // Slaget er framme. Den som har rygget unna i tide, går fri.
   swing(b, foe, act) {
     this.game.sound.from('kast', b.chest.toArray(), { level: 0.8, rate: act.with === 'hammer' ? 0.7 : 1.3, reach: 5 });
-    if (foe.down || foe.safe || gap(b, foe.at) > D.melee.reach + 0.15 || !this.clear(b, foe.at)) return;
+    if (!this.range.net.leads || foe.down || foe.safe || gap(b, foe.at) > D.melee.reach + 0.15 || !this.clear(b, foe.at)) return;
     this.range.whack(b, foe, act.with === 'hammer' ? 'hammer' : act.with === 'sword' ? 'sverd' : 'dask');
   }
 
   // Hvem den går etter. Ingen får alle mot seg, og helst ikke du.
   target(b, seen) {
-    const rivals = this.bots.filter((o) => o !== b && o.foe === 'you').length;
+    const rivals = (f) => this.bots.filter((o) => o !== b && o.foe === f.id).length;
     const leader = this.match.leader?.id;
-    const worth = (f) => 12 - gap(b, f.at) + (f.id === b.shotBy?.id ? 4 : 0) + (f.gold ? 6 * b.who.nerve : 0) + (f.id === leader ? 2 : 0) + (this.match.get(b.name).nemesis === f.id ? 3 : 0) - (f.id === 'you' && rivals >= D.onYou ? 9 : 0) + between(-3, 3);
+    const worth = (f) => 12 - gap(b, f.at) + (f.id === b.shotBy?.id ? 4 : 0) + (f.gold ? 6 * b.who.nerve : 0) + (f.id === leader ? 2 : 0) + (this.match.get(b.name).nemesis === f.id ? 3 : 0) - (!f.bot && rivals(f) >= D.onYou ? 9 : 0) + between(-3, 3);
     return seen.filter((f) => !f.safe).map((f) => [worth(f), f.id]).sort((x, y) => y[0] - x[0])[0]?.[1] ?? null;
   }
 
@@ -465,12 +540,13 @@ export class Duellists extends Squad {
 
   // Et skudd fra en av dem. Den sikter litt feil, og mer feil på en som er i fart.
   fire(b, foe, from, how) {
+    if (!this.range.net.leads) return true; // skuddet kommer fra den som leder
     const { match } = this;
     if (how === 'pistol' && !match.spend(b.name, 'rounds')) { this.game.sound.from('knapp', from.toArray(), { level: 0.6, reach: 4 }); return false; }
     if (how === 'rakett' && !match.spend(b.name, 'rockets')) return false;
     const far = foe.chest.distanceTo(from);
     const to = foe.chest.clone().addScaledVector(foe.speed, (far / D.bolt) * b.who.wits * between(0.4, 1.05));
-    const off = (D.miss[1] + (D.miss[0] - D.miss[1]) * b.who.wits) * (1 + 0.35 * foe.speed.length()) * (foe.id === 'you' ? this.ease * (b.behind ? D.fair.miss : 1) : 1);
+    const off = (D.miss[1] + (D.miss[0] - D.miss[1]) * b.who.wits) * (1 + 0.35 * foe.speed.length()) * (foe.bot ? 1 : (foe.pal ? 1 : this.ease) * (b.behind ? D.fair.miss : 1));
     const way = to.sub(from).normalize();
     const side = V(-way.z, 0, way.x);
     way.addScaledVector(side, off * (Math.random() + Math.random() - 1) * 1.5).add(V(0, off * 0.5 * (Math.random() - 0.5), 0)).normalize();
@@ -479,7 +555,7 @@ export class Duellists extends Squad {
   }
 
   toss(b, foe, from, kind = 'nuts') {
-    if (!this.match.spend(b.name, kind)) return;
+    if (!this.range.net.leads || !this.match.spend(b.name, kind)) return;
     const at = foe.chest.clone().addScaledVector(foe.speed, 0.4 * b.who.wits).add(V(between(-0.6, 0.6), 0, between(-0.6, 0.6)));
     this.range.lobbed(b, from, at, kind);
   }

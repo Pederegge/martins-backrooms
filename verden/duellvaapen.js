@@ -10,6 +10,7 @@ import { nut, reach } from './kokos.js';
 import { DUEL as D } from './lett.js';
 import { Pile } from './ruinlys.js';
 import { passes } from '../monstre/blaster.js';
+import { DROP } from '../monstre/bue.js';
 import { REACH } from '../monstre/ridderskjold.js';
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -26,6 +27,9 @@ const THROWN = {
   spears: { how: 'spyd', quick: 2.6, speed: [9, 22], mouse: 21 },
 };
 
+// Pilene til en venn flyr også her. Dine egne er buens.
+const FLIES = { ...THROWN, arrows: { how: 'pil' } };
+
 // --- Det du kaster ---
 
 // Kokosnøtten smeller når den treffer noen. Ananasen spretter og smeller når lunta er brukt opp, så alle rekker å løpe. Spydet går rett fram og blir stående.
@@ -35,6 +39,7 @@ export class Throws extends Throwing {
     Object.assign(this, { range, busy: 'L', kind: 'nuts' }); // pistolen er i venstre hånd
     const one = (paint) => { const pile = new Pile(); paint(pile); return pile.geometry(); };
     this.shapes = { nuts: [nut(), mats.nut], pines: [one((p) => SHAPES.pine(p, new THREE.Matrix4())), mats.thing], spears: [one((p) => SHAPES.spear(p, new THREE.Matrix4())), mats.thing] };
+    this.shapes.arrows = this.shapes.spears;
     // Det som ligger klart i neven i brillene, så du ser hva du har.
     this.palm = Object.fromEntries(Object.keys(THROWN).map((kind) => { const m = this.build(kind); m.visible = false; m.scale.setScalar(kind === 'spears' ? 1 : 0.8); range.group.add(m); return [kind, m]; }));
   }
@@ -118,7 +123,7 @@ export class Throws extends Throwing {
     this.game.sound.from('kast', from.toArray(), { level: 0.7, reach: 5 });
   }
 
-  toss(mesh, speed, who, kind) { this.flying.push({ mesh, kind, speed: speed.clone(), who, left: 4, fuse: THROWN[kind].fuse ?? null, before: mesh.position.clone(), beep: 0 }); }
+  toss(mesh, speed, who, kind) { this.flying.push({ mesh, kind, speed: speed.clone(), who, left: 4, fuse: FLIES[kind].fuse ?? null, before: mesh.position.clone(), beep: 0 }); }
 
   // Ananasene som ligger og freser. De andre apene løper fra dem, og det bør du også.
   get ticking() { return this.flying.filter((f) => f.kind === 'pines').map((f) => f.mesh.position); }
@@ -134,6 +139,10 @@ export class Throws extends Throwing {
       speed.y -= 9 * delta;
       mesh.position.addScaledVector(speed, delta);
       const p = mesh.position;
+      if (f.kind === 'arrows') {
+        this.shaft(f, delta);
+        continue;
+      }
       if (f.kind === 'spears') this.pierce(f); else this.bounce(f, delta);
       if (f.stuck) continue;
       const met = f.left < 3.85 || f.who !== 'you' ? range.fighters.find((o) => o.id !== f.who && !o.down && !o.safe && range.touches(o, f.before, p, 0.1)) : null;
@@ -146,7 +155,7 @@ export class Throws extends Throwing {
       if (met && f.kind === 'pines') { p.copy(f.before); speed.multiplyScalar(-0.25); continue; } // den spretter av folk også
       if (!met && f.left > 0 && !(f.fuse !== null && f.fuse <= 0)) continue;
       this.gone(f);
-      range.blow(p.clone(), THROWN[f.kind].how, f.who);
+      range.blow(p.clone(), FLIES[f.kind].how, f.who);
     }
   }
 
@@ -162,6 +171,21 @@ export class Throws extends Throwing {
     Object.assign(f, { stuck: true, left: 3 });
     this.game.sound.from('metall', p.toArray(), { level: 0.6, rate: 1.6, reach: 6 });
     this.game.spark(p, 8);
+  }
+
+  // En pil smeller i det første den treffer. Den faller mindre enn det andre.
+  shaft(f, delta) {
+    const { range } = this;
+    const { mesh, speed, before } = f;
+    speed.y += (9 - DROP) * delta;
+    mesh.scale.setScalar(0.55);
+    mesh.quaternion.setFromUnitVectors(AHEAD, V().copy(speed).normalize());
+    const p = mesh.position;
+    const met = range.fighters.find((o) => o.id !== f.who && !o.down && !o.safe && range.touches(o, before, p, 0.05));
+    if (!met && f.left > 0 && !range.wall(before, p) && p.y > range.floor(p.x, p.z) && p.y < range.roof(p.x, p.z)) return;
+    this.gone(f);
+    if (met && range.blocks(met, before, p, 2)) return;
+    range.blow(before.clone(), 'pil', f.who, met);
   }
 
   // De runde spretter i vegger, kasser og gulv.
@@ -364,7 +388,7 @@ export class Arsenal {
     const { sword } = game;
     if (!sword.root.visible || !sword.swinging || game.dazed > 0 || (game.inVR && game.arms.hands.R.touch)) return; // en hånd i gulvet er et skritt
     for (const f of range.fighters) {
-      if (f.id === 'you' || f.down || f.safe || !sword.strikes(f.bot, f.at.x, f.at.z, f.low + 0.05, f.top, 0.3)) continue;
+      if (f.id === 'you' || f.down || f.safe || !sword.strikes(f.bot ?? f.pal, f.at.x, f.at.z, f.low + 0.05, f.top, 0.3)) continue;
       if (!range.apes.clear(game.head, f.at)) continue;
       const at = sword.contact(f.at.x, f.at.z, f.low + 0.05, f.top);
       game.glint(at, 18);
@@ -380,12 +404,12 @@ export class Arsenal {
     const { range } = this;
     const { game } = range;
     const { kite } = game;
-    const f = range.fighters.find((o) => o.bot && !o.down && !o.safe && gap(o.at, kite.middle) < REACH + 0.35 && kite.middle.y < o.top + 0.3);
+    const f = range.fighters.find((o) => o.id !== 'you' && !o.down && !o.safe && gap(o.at, kite.middle) < REACH + 0.35 && kite.middle.y < o.top + 0.3);
     if (!f) return;
     kite.hit();
     game.sound.from('dunk', f.chest.toArray(), { level: 1, rate: 0.75, reach: 6 });
     game.shudder(1, 160, 'L');
-    if (range.land(f, 'you', 'skjold', game.head) && range.match.up(f.id)) f.bot.stop('flinch', 0.7, { from: game.head.clone() });
+    if (range.land(f, 'you', 'skjold', game.head) && range.match.up(f.id)) f.bot?.stop('flinch', 0.7, { from: game.head.clone() });
   }
 
   // Slår du en kule med sverdet, går den tilbake til den som skjøt.

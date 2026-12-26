@@ -7,7 +7,7 @@ const NOBODY = { score: 0, bonks: 0, bonked: 0, best: 0, gold: 0, fired: 0, land
 // Hva du får av det som ligger på banen. Ammo og bananer er for seg.
 export const GIVES = { nuts: 'nuts', pines: 'pines', spears: 'spears', bow: 'arrows', bazooka: 'rockets', sword: 'sword', hammer: 'hammer', shield: 'shield' };
 const LOUD = ['nøtt', 'granat', 'rakett', 'stor', 'pil'];
-const NEAR = ['dask', 'sverd', 'hammer', 'skjold'];
+export const NEAR = ['dask', 'sverd', 'hammer', 'skjold'];
 
 export class Match {
   // spots er tingene man kan plukke opp: { kind, x, z }.
@@ -19,7 +19,7 @@ export class Match {
   // --- Spillerne ---
 
   join(id, name = id) {
-    const p = { id, name, ...NOBODY };
+    const p = { id, name, ...NOBODY, nemesis: null, by: {} };
     this.players.set(id, p);
     this.ready(p);
     return p;
@@ -149,14 +149,25 @@ export class Match {
   take(id, spot) {
     const p = this.get(id);
     if (this.state !== 'runde' || !this.up(id) || spot.away > 0 || !this.wants(id, spot.kind)) return false;
+    spot.away = D.again[spot.kind];
+    this.on('tok', { who: p, spot, ...this.gain(p, spot) });
+    return true;
+  }
+
+  // Det du får av det. what er hva det var, og fresh om det er det første av det slaget.
+  gain(p, spot) {
     if (spot.kind === 'ammo') p.rounds = Math.min(D.rounds.most, p.rounds + D.rounds.box);
     if (spot.kind === 'bananas') p.health = Math.min(D.health, p.health + D.bananas);
     const what = GIVES[spot.kind];
     const fresh = Boolean(what) && !p[what]; // det første av det slaget
     if (what) p[what] = Math.min(D.carry[what].most, p[what] + D.carry[what].pile);
-    spot.away = D.again[spot.kind];
-    this.on('tok', { who: p, spot, what, fresh });
-    return true;
+    return { what, fresh };
+  }
+
+  // Sekken er tom. Brukes for venner over nett, som selv holder rede på hva de har.
+  empty(p) {
+    p.rounds = 0;
+    for (const what of Object.keys(D.carry)) p[what] = 0;
   }
 
   // Bruker opp ett skudd. Svarer nei når det er tomt. Gullapen går aldri tom.

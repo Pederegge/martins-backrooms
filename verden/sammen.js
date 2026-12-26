@@ -1,7 +1,7 @@
 // Du og vennene dine: sender hvor hodet og hendene dine er, og viser de andre der de er. Rommet følger med fra kart til kart til du går ut av spillet.
 import { chosenApe } from '../monstre/valgt.js';
 import { chosenHat } from './hatter.js';
-import { Guest } from './gjest.js';
+import { Guest, placeOf } from './gjest.js';
 import { worn } from './oppgaver.js';
 import { Room } from './rom.js';
 
@@ -67,7 +67,7 @@ export class Together {
       pose.v = 1;
       pose.g = short(game.baseAt(head.x, head.z) + game.standing - 0.75);
     }
-    pose.k = game.bane.key ?? null;
+    pose.k = placeOf(game.bane);
     if (game.trip || game.travelling || game.quest?.finale) pose.s = 2; // på vei et sted, og ikke til å se
     const { last } = this;
     const still = last && last.k === pose.k && last.s === pose.s && ['h', 'l', 'r'].every((k) => pose[k]?.length === last[k]?.length && !pose[k]?.some((v, i) => Math.abs(v - last[k][i]) > MOVED));

@@ -22,6 +22,9 @@ const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
 const [turn, goal] = [new THREE.Quaternion(), new THREE.Quaternion()];
 const fine = (list, n) => Array.isArray(list) && list.length === n && list.every((x) => Number.isFinite(x) && Math.abs(x) < FAR);
 
+// Hvor du er. En modus med flere baner har én nøkkel for hver, så venner bare ser hverandre når de er på den samme.
+export const placeOf = (bane) => (bane.duel ? `${bane.key}:${bane.duel.key}` : bane.key ?? null);
+
 // Det en venn sier om hvordan den ser ut. Bare det som finnes i spillet, slipper gjennom.
 export function lookOf(me) {
   const wears = {};
@@ -79,7 +82,7 @@ export class Guest {
   }
 
   update(delta, now, game, me) {
-    const here = this.snaps.length > 0 && this.map === (game.bane.key ?? null) && !this.hidden;
+    const here = this.snaps.length > 0 && this.map === placeOf(game.bane) && !this.hidden && !this.ghost;
     if (this.body && (this.light !== game.figureLight || this.dressed !== JSON.stringify(me))) this.undress();
     if (here && me && !this.body && !this.loading) this.build(game, me);
     this.shown = Boolean(here && this.body);

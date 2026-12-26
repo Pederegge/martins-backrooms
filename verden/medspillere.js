@@ -12,7 +12,7 @@ import { chosenApe } from '../monstre/valgt.js';
 
 // nerve er hvor modig den er, wits hvor klokt den velger, og restless hvor vanskelig den har for å stå stille, alle fra 0 til 1.
 // plain er de som ligner mest på den vanlige apen. react er sekunder før den skjønner hva den ser, og speed farten når den løper, i meter i sekundet.
-const PLAYERS = [
+export const PLAYERS = [
   { name: 'Zip', ape: 'anime', plain: true, size: 0.94, nerve: 0.35, wits: 0.45, restless: 0.8, react: 0.3, speed: 2.6, likes: { tumble: 3, hop: 2.5, sit: 0.3 } },
   { name: 'Moss', ape: 'r4', plain: true, size: 1.04, nerve: 0.8, wits: 0.85, restless: 0.2, react: 0.5, speed: 2.1, likes: { sit: 2, scratch: 2 } },
   { name: 'Pixel', ape: 'natt', size: 0.98, nerve: 0.55, wits: 0.7, restless: 0.45, react: 0.35, speed: 2.4, likes: { scratch: 2, hop: 1.5 } },
