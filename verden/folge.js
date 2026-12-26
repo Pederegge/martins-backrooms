@@ -339,7 +339,7 @@ export class Companion {
     this.time += delta;
     u.uTime.value = this.time % 1000;
     const { note, camera, head, trip } = game;
-    if (game.context && !this.fetched) { this.fetched = true; load(game.context, 'papegoye-prat').catch(() => { this.fetched = false; }); } // klar før den første beskjeden
+    if (game.context && !this.fetched) { this.fetched = true; load(game.context, 'papegoye-prat').catch(() => {}); } // klar før den første beskjeden
     if (this.lines) {
       this.spoken = Math.min(this.chat, this.spoken + delta);
       this.write();
