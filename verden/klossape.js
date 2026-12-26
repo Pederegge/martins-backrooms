@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Pile, grit } from './ruinlys.js';
 import { blocky } from './dagslys.js';
+import { rounded } from './treklosser.js';
 
 const { clamp, smoothstep } = THREE.MathUtils;
 
@@ -84,21 +85,21 @@ export class BlockKing {
   }
 }
 
-// Et lite klossdyr: en rund liten kropp med store øyne, blader til ører og korte bein.
+// Et lite klossdyr av malt tre: en rund liten kropp med store øyne, blader til ører og korte bein.
 function shape([u, v]) {
   const pile = new Pile();
   const own = [];
-  const box = (at, size, tint, mine = 0) => { const from = pile.position.length; pile.box(at, size, { tint }); for (let i = from; i < pile.position.length; i += 3) own.push(mine); };
-  box([0, 0.29, 0], [0.42, 0.38, 0.4], [1, 1, 1], 1);
-  box([0, 0.5, -0.02], [0.32, 0.06, 0.3], [1, 1, 1], 1);
+  // Det minste er vanlige bokser, for det er mange dyr.
+  const box = (at, size, tint, mine = 0, soft = mine) => { const from = pile.position.length; pile.add(soft ? rounded(...size, { round: mine ? 0.13 : 0.04, steps: mine ? 2 : 1 }) : new THREE.BoxGeometry(...size), new THREE.Matrix4().makeTranslation(...at), tint); for (let i = from; i < pile.position.length; i += 3) own.push(mine); };
+  box([0, 0.3, 0], [0.44, 0.46, 0.38], [1, 1, 1], 1);
   box([0, 0.2, 0.2], [0.26, 0.17, 0.03], [1, 0.93, 0.8]);
   for (const s of [-1, 1]) {
     box([s * 0.11, 0.35, 0.205], [0.13, 0.15, 0.03], [1.1, 1.1, 1.05]);
     box([s * 0.095, 0.34, 0.222], [0.065, 0.085, 0.02], [0.03, 0.03, 0.04]);
     box([s * 0.08, 0.365, 0.234], [0.022, 0.022, 0.01], [1.2, 1.2, 1.2]);
     box([s * 0.12, 0.6, -0.02], [0.06, 0.16, 0.06], [0.3, 0.6, 0.2]);
-    box([s * 0.16, 0.7, -0.02], [0.13, 0.07, 0.1], [0.42, 0.78, 0.26]);
-    box([s * 0.12, 0.05, 0.05], [0.12, 0.1, 0.2], [0.95, 0.62, 0.2]);
+    box([s * 0.16, 0.7, -0.02], [0.13, 0.07, 0.1], [0.42, 0.78, 0.26], 0, true);
+    box([s * 0.12, 0.05, 0.05], [0.12, 0.1, 0.2], [0.95, 0.62, 0.2], 0, true);
   }
   box([0, 0.27, 0.225], [0.07, 0.05, 0.05], [1, 0.62, 0.18]);
   for (let i = 0; i < pile.uv.length; i += 2) { pile.uv[i] = u; pile.uv[i + 1] = v; }
