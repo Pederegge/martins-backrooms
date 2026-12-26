@@ -293,7 +293,7 @@ export class Deep extends Colossus {
 
   shot(a, b, bolt, passes) {
     if (!this.alive || this.state === 'opp' || !this.face) return false;
-    const force = bolt.back ? 3 : bolt.heavy ? 2.5 * bolt.heavy : 1;
+    const force = bolt.back ? 3 : bolt.kind === 'rakett' ? 3 : bolt.kind === 'spyd' ? 1.6 : bolt.heavy ? 1.2 * bolt.heavy : 0.35; // pistolen bare klør. Sverdet, spyd og raketter biter
     if (passes(a, b, this.face) < 1.1 + bolt.size) { this.hurt(this.state === 'nede' ? 'hode' : 'skudd', b, force * (this.state === 'nede' ? 0.6 : 1.6)); return true; }
     const y = Math.max(0.3, Math.min(this.face.y, b.y));
     if (passes(a, b, spot.set(this.x, y, this.z)) > 1 + bolt.size) return false;
@@ -306,6 +306,7 @@ export class Deep extends Colossus {
     this.rocks.clear();
     for (const arm of this.arms) arm.strike = null;
     this.boss.health = 0;
+    game.dropAmmo?.(this.face ?? new THREE.Vector3(this.x, 0, this.z), 3);
     this.go('dør');
     game.slow(0.7, 0.3);
     game.sound.from('blekkbrol', [this.x, 3, this.z], { level: 1.6, rate: 0.7, reach: 14 });

@@ -366,7 +366,7 @@ export class Island {
       this.level = clamp(this.level + (much ? much * SEEN * 0.75 : -0.45) * delta, 0, 1);
       // Halvveis oppdaget: den som ser deg, går bort for å sjekke.
       if (saw && before < 0.45 && this.level >= 0.45) saw.hear(head);
-      if (before < 0.12 && this.level >= 0.12) { game.sound.once('ping'); game.shudder(0.35, 80); if (!this.spotted) { this.spotted = true; game.say('Get behind a wall!', 4); } }
+      if (before < 0.12 && this.level >= 0.12) { if (this.time - (this.warned ?? -99) > 15) { this.warned = this.time; game.sound.once('ping'); } game.shudder(0.35, 80); if (!this.spotted) { this.spotted = true; game.say('Get behind a wall!', 4); } }
       if (this.level >= 1) this.raise();
     } else {
       this.lost = much ? 0 : this.lost + delta;

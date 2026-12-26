@@ -20,6 +20,8 @@ const RUSH = 60;        // så mange sekunder er igjen på klokka når musikken 
 const UNSEEN = 0.6;     // så langt opp går faren før noe har sett deg. Selve jakten kommer først da.
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
 
+const SPENT = 25; // sekunder musikken holder full fart etter at tiden er ute
+
 export class Score {
   constructor(context, output, bane) {
     this.context = context;
@@ -42,7 +44,8 @@ export class Score {
     this.bright = Boolean(music) && bane.floor.includes(GRASS);
     if (this.themes.length) this.voice(this.themes[0]);
     if (this.bright) this.voice('sol');
-    this.main = THEMES[bane.key] && bane.key !== 'ettliv' ? bane.key : 'spill'; // modusene har hvert sitt tema, se tema.js
+    const own = bane.key === 'arena' ? 'gladiator' : bane.key; // det er den samme arenaen
+    this.main = THEMES[own] && own !== 'ettliv' ? own : 'spill'; // modusene har hvert sitt tema, se tema.js
     this.span = 0; // sekunder igjen av det temaet holder på med: spille, eller hvile
     if (this.pulsing) this.heart(this.main);
     if (bane.key === 'romskip') this.heart('flukt'); // klar til du har funnet romjageren
@@ -133,11 +136,14 @@ export class Score {
     if (theme && this.pulsing && theme !== this.main) { this.main = theme; this.heart(theme); }
     const { main } = this;
     // Det siste minuttet går foran alt annet, til banen er klart eller du mister et liv. Er tiden ute, står left på 0.
-    if (this.pulsing && left !== null && left <= RUSH) {
+    // Da tikker klokka ikke lenger, og etter en stund er det bare uro igjen, til noe jager deg.
+    this.spent = left === 0 ? (this.spent ?? 0) + delta : 0;
+    if (this.spent > SPENT) tension = Math.max(tension, 0.6);
+    else if (this.pulsing && left !== null && left <= RUSH) {
       for (const name of this.voices.keys()) this.fade(name, 0, 1);
       this.moment = null;
       this.shining = 1;
-      this.beat(delta, main === 'ettliv' ? main : 'spill', 1, { rush: RUSH - left, level: SHINING[4] });
+      this.beat(delta, main === 'ettliv' ? main : 'spill', 1, { rush: RUSH - left, clock: left > 0, level: SHINING[4] });
       return false;
     }
     if (this.pulsing && ACTS[act]) { // flukten hjem har sin egen musikk hele veien, fra du løper mot romjageren
