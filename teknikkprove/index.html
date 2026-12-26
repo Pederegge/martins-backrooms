@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Teknikkprøve</title>
+<style>
+  body { margin: 0; min-height: 100vh; background: #1b190f; color: #f6eecb; font: 24px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px; }
+  h1 { margin: 0 0 12px; font-size: 40px; line-height: 1.1; }
+  button { font: inherit; font-size: 30px; font-weight: 700; border: 0; border-radius: 14px; background: #e9cb52; color: #1b190f; padding: 22px 36px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+  #result { white-space: pre-line; font-size: 28px; font-variant-numeric: tabular-nums; }
+  canvas { position: fixed; inset: 0; z-index: -1; opacity: 0; }
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+</head>
+<body>
+<main>
+  <h1>Teknikkprøve</h1>
+  <p>Finner ut hvor mye brillene klarer å tegne. Den går av seg selv og tar rundt ett minutt. Sitt gjerne, og se rolig rett fram. Det kan hakke litt mot slutten av hver del.</p>
+  <button id="start" disabled>Vent litt</button>
+  <p id="message" role="status"></p>
+  <div id="result" aria-live="polite"></div>
+</main>
+<script type="module" src="prove.js"></script>
+</body>
+</html>
