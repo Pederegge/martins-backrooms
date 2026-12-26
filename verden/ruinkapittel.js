@@ -15,7 +15,7 @@ import { boat, wet, wild } from './sjo.js';
 import { PARTS as NEEDED, TIMES, TITAN as COMES } from './lett.js';
 import { Eye } from './snik.js';
 import { Lever, NEAR, PARTS, Power } from './strom.js';
-import { GateFilm } from './portfilm.js';
+import { GateFilm, RunFilm } from './portfilm.js';
 
 const AWAKE = 4;      // så langt må du gå fra der du begynner før titanen leter etter deg
 const FAR = 320;
@@ -426,9 +426,12 @@ export class City {
       // Titanen er for stor for porten. Den blir igjen der inne og hamrer på muren.
       this.titan.hide();
       this.showCan();
-      game.say('Find fuel for the boat.', 5);
+      if (game.trip || this.quest.finale) this.outside();
+      else this.quest.finale = new RunFilm(game, this);
     }
   }
+
+  outside() { this.game.say('Find fuel for the boat.', 5); }
 
   // Porten går tungt opp: låsene slipper, dørene rykker løs, og så ruller de jevnt til siden med støv under.
   opening(delta) {

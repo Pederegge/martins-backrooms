@@ -57,15 +57,14 @@ const [v, b, c, depth, depth2] = Array.from({ length: 5 }, () => new THREE.Vecto
 
 // Det du må gjøre for å starte motoren. way er veien delen flyttes i båten når du drar i den, og throw hvor langt hånden må gå, i meter.
 const STEPS = [
-  { part: 'tank', kind: 'hold', time: 2.4, vr: 'Pour in the fuel.\nHold your hand on the tank.', screen: 'Pour in the fuel.\nLook at the tank, hold SPACE' },
-  { part: 'choke', kind: 'move', time: 0.9, way: [0, 0, 1], throw: 0.1, vr: 'Pull out the small knob!', screen: 'Look at the small knob,\nhold SPACE' },
-  { part: 'cord', kind: 'pull', times: 3, vr: 'Pull the cord hard!', screen: 'Look at the cord,\npress SPACE' },
-  { part: 'gas', kind: 'move', time: 0.8, way: [0, 0, -1], throw: 0.26, vr: 'Push the lever!', screen: 'Look at the lever,\nhold SPACE' },
+  { part: 'tank', kind: 'hold', time: 1.6, vr: 'Pour in the fuel.\nHold your hand on the tank.', screen: 'Pour in the fuel.\nLook at the tank, hold SPACE' },
+  { part: 'cord', kind: 'pull', times: 2, again: 3, vr: 'Pull the cord hard!', screen: 'Look at the cord,\npress SPACE' },
+  { part: 'gas', kind: 'move', time: 0.8, way: [0, 0, -1], throw: 0.2, vr: 'Push the lever!', screen: 'Look at the lever,\nhold SPACE' },
 ];
-const CORD = 2;                    // nummeret på snora i lista over
-const TAKE = 0.24;                 // så nær må hånden være for å ta tak i en del
-const SLIP = 0.62;                 // og så langt fra den før taket ryker, i meter
-const LINE = [0.17, 0.1];          // så langt må snora ut før det teller som et drag, og så langt inn igjen før neste. Målt fra der hånden snudde
+const CORD = 1;                    // nummeret på snora i lista over
+const TAKE = 0.34;                 // så nær må hånden være for å ta tak i en del
+const SLIP = 0.85;                 // og så langt fra den før taket ryker, i meter
+const LINE = [0.14, 0.08];          // så langt må snora ut før det teller som et drag, og så langt inn igjen før neste. Målt fra der hånden snudde
 
 
 // Merket i vannet som viser hvor det kommer: en lang stripe for en arm, og en sirkel for syre. Det ligger oppå bølgene og følger dem.
@@ -532,6 +531,7 @@ export class Ride {
       this.grab = own.side;
       this.from = own.at.clone().sub(root).add(home); // der hånden ville vært om delen sto i ro
       this.was = this.value;
+      this.slack = own.at.clone().sub(root); // snora glir inn i hånden i stedet for å hoppe dit
       game.shudder(0.4, 40);
       this.sound.from('metall', this.spot(step.part).toArray(), { level: 0.5, rate: 1.4, reach: 2 });
     }
@@ -556,16 +556,17 @@ export class Ride {
     let done = false;
     if (step.kind === 'pull') {
       const goal = c.copy(part.home);
-      if (hand) goal.add(v.copy(hand).sub(part.home).clampLength(0, 0.6));
+      if (hand) goal.add(v.copy(hand).sub(this.slack.multiplyScalar(Math.exp(-delta * 7))).sub(part.home).clampLength(0, 0.6));
       // På skjerm går draget av seg selv: ut, og inn igjen.
       this.auto = Math.max(0, (this.auto ?? 0) - delta);
       if (press && !this.auto) this.auto = 0.55;
       if (this.auto > 0.25) goal.add(v.set(0.05, 0.1, 0.42));
       part.root.position.lerp(goal, 1 - Math.exp(-delta * (hand ? 28 : 13)));
       const out = part.root.position.distanceTo(part.home);
+      if (hand && this.slack.lengthSq() > 0.004) this.turned = out; // det er ikke et drag før den ligger i hånden
       // Du kan dra flere ganger uten å slippe. Snora må bare inn igjen imellom.
       this.turned = this.taut ? Math.min(this.turned ?? 0, out) : Math.max(this.turned ?? 0, out);
-      if (this.taut && out > 0.2 && out - this.turned > LINE[0]) { this.taut = false; this.turned = out; done = this.tug(step); }
+      if (this.taut && out > 0.13 && out - this.turned > LINE[0]) { this.taut = false; this.turned = out; done = this.tug(step); }
       else if (!this.taut && (this.turned - out > LINE[1] || out < 0.1)) { this.taut = true; this.turned = out; }
       model.cord();
     } else {
@@ -582,7 +583,6 @@ export class Ride {
       const tooth = Math.floor(this.value * 8);
       if (on && tooth !== this.tooth) game.shudder(0.3, 30);
       this.tooth = tooth;
-      if (step.part === 'choke') part.root.position.z = part.home.z + 0.09 * this.value;
       if (step.part === 'gas') part.root.rotation.x = mix(0.5, -0.65, this.value);
       if (step.part === 'tank') this.pour();
       done = this.value >= 1;
@@ -599,6 +599,7 @@ export class Ride {
     this.step++;
     game.shudder(0.8, 120);
     this.sound.once('knapp');
+    if (this.stalled && step.part === 'cord') { this.go(); return; } // gassen står fram fra før, så båten går i det den fenger
     if (this.step < STEPS.length) return;
     if (this.stall()) return;
     this.go();
@@ -612,7 +613,6 @@ export class Ride {
     this.step = CORD;
     this.tugs = 0;
     this.spin = 0;
-    this.boat.parts.gas.root.rotation.x = 0.5;
     this.engine?.stop();
     this.engine = null;
     this.game.say('The engine died!', 2.5);
@@ -650,7 +650,7 @@ export class Ride {
     this.tugs = (this.tugs ?? 0) + 1;
     this.sound.once('startsnor');
     this.game.shudder(0.9, 160);
-    const last = this.tugs >= step.times;
+    const last = this.tugs >= (this.stalled ? step.again : step.times);
     this.spin = last ? 1 : 0.5 + 0.2 * this.tugs;
     setTimeout(() => { if (!this.gone) this.sound.from('motorhost', [this.x, 1, this.z + 2.4], { level: 1.6, rate: 0.8 + 0.12 * this.tugs, reach: 3 }); }, 160);
     this.exhaust(2);
