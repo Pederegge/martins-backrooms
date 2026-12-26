@@ -169,10 +169,20 @@ export class Offering {
 
   // Alt som skjer før den siste bølgen, begynner her.
   begin() {
+    const { game } = this;
     Object.assign(this, { phase: 'valg', clock: 0 });
-    this.game.world.arena?.cheer(4);
-    this.game.sound.once('horn');
+    game.world.arena?.cheer(4);
+    game.sound.once('horn');
+    if (game.leftDoor) { this.again(); return; }
     this.door();
+  }
+
+  // Du har sett dette før og døde i den siste bølgen. Da er det rett på kjettingen, uten dør og minne.
+  again() {
+    this.trap();
+    Object.assign(this, { clock: RECALLS, from: this.high, closed: true, away: true, swing: 0.09 });
+    this.noise('kjetting', this.cage.position, { level: 1.8, reach: 10 });
+    this.game.say('Grab the chain!', 5);
   }
 
   door() {
@@ -342,6 +352,7 @@ export class Offering {
         game.travelled = false; // ellers kastes du ned i sanden på nytt
         game.arrive(true);
         game.travelled = travelled;
+        game.leftDoor = true;
         this.away = true; // da du så bort, kom hun seg ut
         game.say('Grab the chain!', 5);
       });

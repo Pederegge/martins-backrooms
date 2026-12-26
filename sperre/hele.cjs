@@ -17,11 +17,12 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
       await ev(() => { const way = [[31.4, 45], [31, 39.9], [31, 37.3], [31, 29.5]]; T.each = () => { const g = T.game, l = g.quest.finale?.lessons; if (!l || l.now > 3) { T.keys(); return; } const [x, z] = way[l.now], d = Math.hypot(x - g.head.x, z - g.head.z); T.face(x, z); if (d < 0.35) { T.keys(); return; } const hop = l.now >= 1 && g.head.z < 39.7 && g.head.z > 38.8; T.keys('KeyW', ...(hop ? ['Space'] : [])); }; });
       await loops(60, async () => { await s.run(2); return ev(() => T.game.bane.key === 'jungel' && !T.game.trip); }); await s.run(3); await shot('lagunen'); await s.run(8);
       await ev(() => { const low = [[77, 66.2], [61.2, 67.7], [57.6, 65.6], [58.9, 60.9]], high = [[53, 60.6], [53, 54], [60.6, 54], [60.6, 61.5], [52.8, 61.5], [52.8, 56], [56, 50], [56, 41], [56, 31], [56, 26]];
-        T.each = () => { const c = T.game.quest.chapter?.story, y = c?.summit; if (!c || y?.on || y?.part === 'sammen' || y?.part === 'mat') { T.keys(); return; } const [x, z] = y ? high[Math.min(9, y.at + 1)] : low[Math.min(3, c.stop)]; T.face(x, z); T.keys('KeyW'); }; });
+        T.each = () => { const c = T.game.quest.chapter?.story, y = c?.summit; if (!c || y?.on || y?.part === 'sammen' || y?.part === 'mat') { T.keys(); return; } const [x, z] = y ? high[Math.min(9, y.at + 1)] : low[Math.min(3, c.stop)]; T.face(x, z); T.game.keys.add('KeyW'); }; }); // ikke T.keys, for grepet om lianen er også en tast
       await s.run(180, { until: 'game.quest.chapter?.story?.summit' }); await shot('kjempetreet');
       await s.run(120, { until: "game.quest.chapter?.story?.summit?.part === 'sammen'" }); await s.run(4); await shot('paviljongen');
       await s.run(60, { until: 'game.quest.chapter?.story?.summit?.on' }); await s.run(10); await shot('straalen');
       await loops(20, async () => { await s.run(2); return ev(() => Boolean(T.game.quest.finale)); }); await s.run(2); await shot('utenfra');
+      await s.run(20, { until: "game.quest.finale?.part === 'vindu'" });
       await s.run(200, { until: "game.bane.key === 'martins-kart' && !game.quest.finale && !game.trip" }); await ev(() => { T.each = null; T.keys(); });
     },
     'martins-kart': () => loops(70, async () => {
