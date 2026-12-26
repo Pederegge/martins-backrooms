@@ -516,6 +516,14 @@ export class Mate {
     return { look: to, hands: { L: hand(1), R: hand(-1) } };
   }
 
+  // Taster fort. act.at er tastene, og act.screen det den ser på.
+  type(delta, act) {
+    this.turn(delta, act.at.x, act.at.z, 8);
+    const side = V(Math.cos(this.chimp.heading), 0, -Math.sin(this.chimp.heading));
+    const hand = (s) => act.at.clone().addScaledVector(side, s * (0.1 + 0.04 * Math.sin(act.time * 7 + s))).setY(act.at.y + 0.05 + 0.04 * Math.abs(Math.sin(act.time * 15 + s * 1.3)));
+    return { look: act.screen, mood: 'busy', hands: { L: hand(1), R: hand(-1) } };
+  }
+
   // Et sted på kroppen, målt i dens egen størrelse. Under haken er noen bredere enn andre.
   at(right, up, ahead) {
     const { wide, deep } = this.chimp.build;
