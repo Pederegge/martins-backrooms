@@ -895,7 +895,7 @@ export class Quest {
     const { clues, game } = this;
     this.visited.add(house);
     if (this.core) return;
-    if (clues.secrets.get(house) === 'kjerne' && (this.help.on || !clues.dodge(this.visited))) {
+    if (clues.secrets.get(house) === 'kjerne' && (this.help.on || this.help.hinted || !clues.dodge(this.visited))) {
       // Først nå ser du den. Utenfra er alle husene like mørke.
       this.addItem('kjerne', this.middle(house, 0.6));
       game.sound.once('ping');
