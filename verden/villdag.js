@@ -63,7 +63,7 @@ export class Wilderness extends Secret {
 
   // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.
   get mood() {
-    if (this.stump?.on) return { tension: 0.8, hunted: false, theme: 'spill' };
+    if (this.stump?.on) return { tension: 0.8, hunted: false, theme: 'ufo' };
     const play = Math.max(this.tag?.heat ?? 0, this.race?.heat ?? 0);
     this.asleep = night.value > (this.asleep ? 0.4 : 0.6);
     return { tension: play ? 0.52 + 0.08 * play : 0, heat: 0.5 + 0.5 * play, hunted: false, theme: this.asleep && !play ? 'jungelnatt' : 'jungel' };
