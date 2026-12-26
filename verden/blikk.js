@@ -35,12 +35,9 @@ export class Glimpse {
     game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
   }
 
-  // Det du sier til deg selv.
-  think(name, text, seconds) {
-    const { game } = this;
-    const { head, forward: f } = game;
-    game.sound.from(`husk-${name}`, [head.x + 0.3 * f.x, head.y, head.z + 0.3 * f.z], { level: 1.5, reach: 4 });
-    game.say(text, seconds);
+  // Det du tenker, bare som tekst.
+  think(text, seconds) {
+    this.game.say(text, seconds);
   }
 
   // Når alt er klart. Den svarer usant så lenge det må være mørkt.
