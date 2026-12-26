@@ -13,7 +13,7 @@ const WORDS = {
   'That is you.': `That is you.\nI am ${NAME}!`,
   'They found you. RUN!': 'They found us! RUN!',
   'Keep your friends alive!\nPull out the sword.': 'Keep our friends alive!\nPull out the sword.',
-  'It is locked in with you.': 'It is locked in with us!',
+  'It is locked in with you.': 'A giant is in here\nwith us!',
   'They know where you are.': 'They know where we are!',
   'They know where you live.': 'They know where we live!',
   'It lost you.': 'Phew! It lost us.',

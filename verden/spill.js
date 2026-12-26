@@ -17,6 +17,7 @@ import { Mist } from './taake.js';
 import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
 import { Waking } from './vaakne.js';
+import { leapsIn } from './gaainn.js';
 import { Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
@@ -997,7 +998,7 @@ export class Game {
         const [px, pz] = [(t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z];
         const ahead = px * this.forward.x + pz * this.forward.z > 0.1;
         if (this.reversing || (this.shy === t && !ahead)) { this.shy = t; continue; }
-        this.startTrip('kart', t);
+        if (!(this.quest && leapsIn(this.quest, t))) this.startTrip('kart', t);
         return;
       }
       const other = this.bane.portalFrom(t);

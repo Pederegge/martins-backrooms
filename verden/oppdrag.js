@@ -13,7 +13,7 @@ import { Clues, note } from './spor.js';
 import { noted } from './funn.js';
 import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } from './lett.js';
 import { hello, lost } from './ett-liv.js';
-import { earn, isOpen, sealed } from './laaser.js';
+import { earn, gift, isOpen, played, sealed } from './laaser.js';
 import { cartridge, goldenNut } from './laasting.js';
 import { isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
@@ -245,7 +245,7 @@ export class Quest {
       const wet = bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) === 4 ? SEA : 0;
       this.addItem('nugget', new THREE.Vector3(x, (bane.topAt?.(x, z) ?? bane.groundAt(x, z)) - wet + up, z), `${bane.key}-${i}`);
     }
-    if (bane.key === 'ruinbyen' && !(isOpen('duell') && noted('skatt-gullnott'))) this.addItem('gullnott', new THREE.Vector3(GOLDEN.x, bane.topAt(GOLDEN.x, GOLDEN.z) + 0.75, GOLDEN.z));
+    if (bane.key === 'ruinbyen' && !noted('skatt-gullnott')) this.addItem('gullnott', new THREE.Vector3(GOLDEN.x, bane.topAt(GOLDEN.x, GOLDEN.z) + 0.75, GOLDEN.z));
     if (CHAINS[bane.key]) game.slings = new Slings(game, this.group, CHAINS[bane.key], indoors(bane.key === 'romskip' ? [0.5, 0.54, 0.58] : undefined));
     this.lightPod();
     // Huset med portalen er aldri et prankhus.
@@ -333,6 +333,7 @@ export class Quest {
       map: key, lives, core, stage, friends: this.survivors, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
       sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned), shield: game.kite?.level ?? 0 },
     }, this.single);
+    if (!this.single) gift(); // den første banen er klart
   }
 
   // Du begynner et stykke tilbake, og da skal du ha litt tid.
@@ -786,6 +787,7 @@ export class Quest {
     this.boxes.update(delta);
     this.dive?.update(delta);
     this.chapter?.update(delta);
+    if (!this.opening && !game.trip) played(delta);
     this.lobby?.update(delta);
     this.menu?.update(delta);
     this.best?.update(delta);
@@ -994,12 +996,12 @@ export class Quest {
     if (!game.trip) this.seized?.update(delta);
   }
 
-  // Det du fant, åpner noe i lobbyen, se laaser.js.
+  // Kassetten åpner spillene på TV-en, se laaser.js. Kokosnøtten er en skatt i samleboka.
   keepsake(kind) {
     const { game } = this;
     game.sound.once('nokkel');
     game.say(kind === 'kassett' ? 'A game for the TV!' : 'The golden coconut!', 3.5);
-    earn(kind === 'kassett' ? 'retro' : 'duell');
+    if (kind === 'kassett') earn('retro');
   }
 
   assemble() {

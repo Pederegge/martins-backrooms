@@ -2,7 +2,7 @@
 // Når sola går ned, vinker en av dem til deg, og så råtner den mens du ser på, vokser og jager deg. Slik fortsetter det hele natta,
 // høyst to om gangen og med en pause imellom. De kommer aldri inn i husene, men er du der inne, står det en og vinker utenfor døra når du kommer ut.
 // Resten sitter i gresset og følger deg med blikket. Ser du en annen vei, er de nærmere neste gang du ser.
-// Mister du et liv, er det morgen, og de er hele og snille igjen.
+// Når det blir dag igjen, eller du mister et liv, er de hele og snille.
 import * as THREE from 'three';
 import { CELL, SIZE } from '../verden/bane.js';
 import { Drops } from '../verden/vann.js';
@@ -22,7 +22,7 @@ const HUG = 2.4;             // så lenge varer den
 const POP = 0.45;            // sekunder den bruker på å sprette opp
 const DEEP = 1.4;
 const WALK = 0.7;
-const NEAR = 0.5;            // så nær øynene dine er magen når den klemmer
+const NEAR = 1.15;           // så langt unna står den når den klemmer, så du ser forbi den
 const DUSK = 0.05;
 const CREEP = [6, 11];       // sekunder mellom hver gang en av dem flytter seg om natta
 const CLOSEST = 3.4;         // nærmere enn dette kommer de aldri av seg selv
@@ -37,13 +37,15 @@ const BIGGER = 1.35;         // så stor blir den når den råtner
 const GAP = [7, 12];         // sekunder fra en av dem har begynt til den neste vinker
 const SOON = [3, 6];         // og fra en av dem har gitt seg
 const LEFT = 9;              // går du så langt fra den mens den vinker, dukker det opp en ny foran deg
-const SPARED = 25;           // så lenge er det dag igjen etter at en har tatt deg
+const HITS = 2.3;            // så langt når den når den kaster seg fram
 const [CLOSE, WIDE] = [2.9, 6]; // så langt unna kan den stå når den begynner
 const WAVES = 2;             // sekunder den vinker før det skjer noe
 const LOOKS = 6;             // og så lenge venter den på at du skal se på den
 const TURNS = 3.4;           // sekunder forvandlingen tar
 const STARES = 1.2;          // og så lenge står den med armene ute før den løper
 const LIT = 7;               // så mye lys faller på den imens
+const CALLS = [2.2, 6];      // den hyler så mange sekunder før den er framme hos deg, og ikke oftere enn så
+const HOLDS = 1.4;           // og så lenge etter hylet venter den minst før den slår
 const DONE = 4;              // har den ikke sett deg på så lenge, går den ned i gresset igjen
 KINDS.bamsejeger = {
   figure: 'bamse', own: true, health: 3, size: BIGGER, pitch: 0.75, moves: ['bamseklem'], glow: { RåttenØyne: [1.3, 1.45, 0.95] }, stride: { Gå: 0.5, Løp: 0.75 },
@@ -92,7 +94,6 @@ export class Bears {
   reset() {
     this.wait = FIRST;
     this.next = 0;
-    this.daylight = 0;
     this.turning = null;
     for (const m of this.hunters) { m.settle(); m.banish(); m.sunk = 1; m.root.visible = false; }
     this.hugging = null;
@@ -111,13 +112,12 @@ export class Bears {
     bear.figure.rot.set(0);
   }
 
-  // Skal sola gå ned nå? Har du møtt dem før, er dagen kort. Og har du det du kom for, venter de på deg på veien tilbake.
-  get dusk() { return this.hurried || (this.met && this.daylight > SPARED); }
+  // Skal sola gå ned nå? Har du det du kom for, venter de på deg på veien tilbake. Ellers følger de dagen og natta.
+  get dusk() { return this.hurried; }
 
   update(delta, { head, forward, night, calm, hurried = false }) {
     this.time += delta;
     this.hurried = hurried;
-    this.daylight += delta;
     const day = night < DUSK;
     if (day && this.turning) { Object.assign(this.turning, { state: 'går', clock: 0, big: 1, woken: false }); this.turning.figure.rot.turn({ goal: 0, long: HEALS }); this.turning = null; }
     for (const s of this.stars) s.fly(delta);
@@ -143,8 +143,8 @@ export class Bears {
     const flat = v.copy(forward).setY(0);
     if (flat.lengthSq() < 0.05) return;
     flat.normalize();
-    const x = head.x + flat.x * 1.5;
-    const z = head.z + flat.z * 1.5;
+    const x = head.x + flat.x * 2;
+    const z = head.z + flat.z * 2;
     if (!this.free(x, z) || this.bane.wallsBetween(head.x, head.z, x, z)) return;
     const rest = this.bears.filter((b) => b.state === 'borte');
     const far = (b) => Math.hypot(b.x - head.x, b.z - head.z);
@@ -200,7 +200,7 @@ export class Bears {
       bear.z += (dz / away) * go;
       this.face(bear, head.x, head.z, delta, 10);
     } else bear.clock = HUG;
-    if (away < 0.9 && !bear.squeezed) { bear.squeezed = true; this.buzz(0.5, 350); }
+    if (away < NEAR + 0.3 && !bear.squeezed) { bear.squeezed = true; this.buzz(0.5, 350); }
     if (bear.clock < HUG) return;
     bear.squeezed = false;
     bear.state = 'går';
@@ -335,6 +335,15 @@ export class Bears {
       m.idle = m.hunter.state === 'jager' ? 0 : (m.idle ?? 0) + delta;
       if (m.idle > DONE) { m.banish(); this.next = Math.min(this.next, mix(...SOON, Math.random())); }
     }
+    // Du skal alltid høre hvor den kommer fra i god tid før den tar deg.
+    for (const m of this.hunters) {
+      m.cried = (m.cried ?? 0) - delta;
+      if (m.cried > 0 || m.attack || !m.root.visible || m.away > 0 || m.sunk > 0 || m.hunter.state !== 'jager') continue;
+      if (Math.hypot(m.hunter.x - head.x, m.hunter.z - head.z) - HITS > CALLS[0] * Math.max(1, m.hunter.speed)) continue;
+      m.cried = CALLS[1];
+      m.rest = Math.max(m.rest ?? 0, HOLDS);
+      m.voice.once('hyl2', 1, undefined, 0.8);
+    }
     this.next -= delta;
     // Hvor fort du går. Er du på vei et sted, dukker den opp lenger framme, så du rekker å se den.
     this.pace = mix(this.pace ?? 0, this.was ? Math.min(4, Math.hypot(head.x - this.was.x, head.z - this.was.z) / Math.max(delta, 0.001)) : 0, soft(delta, 2));
@@ -422,7 +431,7 @@ export class Bears {
     m.rise('bamsejeger', bear);
     m.figure.rot.set(1);
     for (const o of m.figure.meshes) if (o.name === 'Råtten') o.material.color.copy(bear.figure.meshes.find((b) => b.name === 'Råtten').material.color);
-    Object.assign(m, { sunk: 0, idle: 0, rest: this.met ? 1 : 2.5 }); // den aller første gir deg litt bedre tid
+    Object.assign(m, { sunk: 0, idle: 0, rest: this.met ? 1 : 2.5, cried: 2 }); // den aller første gir deg litt bedre tid
     this.met = true;
     note('monster-bamsejeger');
     Object.assign(m.hunter, { turn: bear.turn, state: 'jager', lost: 0, notice: 0, goal: null });
