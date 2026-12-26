@@ -155,6 +155,7 @@ export class Game {
       if (e.code === 'Space' && !e.repeat) this.pressSwing?.();
       if (e.code === 'KeyR' && !e.repeat) this.pressFire?.();
       if (e.code === 'KeyG' && !e.repeat) this.pressNext?.();
+      if (!e.repeat) this.press?.(e.code);
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
     addEventListener('keyup', (e) => {

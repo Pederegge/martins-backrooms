@@ -1,4 +1,4 @@
-// Kopiene: avdelingen på romskipet der romvesenene lager kopier av apene de har fanget. Den ligger mellom de skeive husene og romskipet.
+// Kopiene: avdelingen på romskipet der romvesenene lager kopier av apene de har fanget. Den ligger mellom øya og arenaen.
 // I hvert av de tre rommene sitter det fire aper bak glass. Én er ekte, og resten er kopier. Slipper du ut en kopi, jager den deg.
 // Rommene åpner seg etter hverandre, og det blir vanskeligere å se forskjell. Porten står midt i hallen hele tiden.
 import * as THREE from 'three';
@@ -6,9 +6,13 @@ import * as look from './flater.js';
 import { Bane, CELL, HEIGHT, SHIP, cellIndex, edgeIndex } from './bane.js';
 import { Chimp, PLAIN, SUBTLE, loadApes } from './ape.js';
 import { COPIES } from './lett.js';
+import { mouse, plate, pressed } from './plate.js';
+import { FRIENDS } from './apeliv.js';
+import { Friends } from './venner.js';
+import { Trap } from './felle.js';
 import { load } from './lyd.js';
 import { BORROWED, Mimic, TRAPPED, WORDS } from './mimic.js';
-import { LAMP, blank, write } from './teknikk.js';
+import { LAMP } from './teknikk.js';
 import { Hunter, CHOICES } from '../monstre/jeger.js';
 import { Voice } from '../monstre/stemme.js';
 
@@ -21,10 +25,9 @@ const ROOMS = [
   { middle: [15, 6], cells: [12, 14, 16, 18].map((x) => [x, 2]), face: 's', hint: 'Copies copy you.', door: ['h', 16, 18, 1] },
 ];
 const TURNS = { s: 0, v: -Math.PI / 2 };   // veien apene ser, i radianer
-const SEATS = [[14.1, 19.2], [18.4, 19.2], [18.4, 23.2]]; // her venter de du har reddet, i ruter
-const HOLD = 0.9;        // sekunder hånda må ligge på platen
-const NEAR = 0.24;       // så nær platen må hånda være
-const CLOSE = 2.3;       // og så nær må du stå på skjermen
+const LEADS = { x: 33, z: 41 };   // hit løper vennen fra øya når du kommer, i meter
+const MET = 6;           // og der venter den til du er så nær
+const TRAP = 2.7;        // så nær porten går fella
 const TALK = 2.6;        // så nær glasset må du være for at apen sier noe
 const SHOWN = 19;        // rom lenger unna enn dette tegnes ikke, i meter
 const LUNGE = [0.5, 1.45]; // sekunder den samler seg, og så langt den når
@@ -64,7 +67,7 @@ export async function map() {
   room(3, 24, 1, 2); room(2, 26, 3, 3); across(3, 24, 1, 2);
 
   put('start', START.x, START.y, { turn: START.turn });
-  put('portal', GATE.x, GATE.y, { colour: 'gronn', turn: 2, to: 'romskip', locked: true });
+  put('portal', GATE.x, GATE.y, { colour: 'gronn', turn: 2, to: 'arena', locked: true });
   put('evne', 3, 27); lamp(2, 26, 'gronn', 'flimrer');
   for (const { cells } of ROOMS) for (const [x, y] of cells) lamp(x, y, 'hvit');
   for (const [x, y] of [[14, 19], [18, 19], [14, 23], [18, 23], [3, 20], [6, 22], [24, 7], [27, 11], [13, 5], [17, 7]]) lamp(x, y, 'hvit');
@@ -76,38 +79,6 @@ export async function map() {
   bane.settings = { ...bane.settings, darkness: 0.2, fog: 0.16, fogColour: 'bla', music: 'romskip', surprises: 1, danger: 0 };
   bane.chapter = (quest) => new Copies(quest);
   return bane;
-}
-
-// Platen ved siden av hver celle: et mørkt håndavtrykk i stål. Den fylles mens du holder hånda der.
-let face = null;
-function plateFace() {
-  if (face) return face;
-  const canvas = Object.assign(document.createElement('canvas'), { width: 128, height: 160 });
-  const pen = canvas.getContext('2d');
-  blank(pen, 128, 160);
-  pen.strokeStyle = pen.fillStyle = LAMP;
-  pen.lineCap = 'round';
-  pen.lineWidth = 11;
-  for (const [x, y, a, b] of [[44, 74, 34, 36], [57, 68, 53, 22], [71, 68, 74, 22], [84, 74, 93, 36], [44, 94, 22, 76]]) { pen.beginPath(); pen.moveTo(x, y); pen.lineTo(a, b); pen.stroke(); }
-  pen.beginPath(); pen.ellipse(64, 88, 25, 27, 0, 0, 7); pen.fill();
-  write(pen, 'HOLD', 64, 143, 24, LAMP, { align: 'center', weight: 700 });
-  face = new THREE.CanvasTexture(canvas);
-  face.colorSpace = THREE.SRGBColorSpace;
-  return face;
-}
-
-function plate(at, heading) {
-  const group = new THREE.Group();
-  group.position.copy(at);
-  group.rotation.y = heading;
-  const steel = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.07), look.prop('#43484a', { light: [0.6, 0.66, 0.68], shine: 0.9 }));
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.3375), new THREE.MeshBasicMaterial({ map: plateFace(), fog: false }));
-  front.position.z = 0.037;
-  const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.018).translate(0.135, 0, 0), new THREE.MeshBasicMaterial({ color: LAMP }));
-  bar.position.set(-0.135, -0.194, 0.038);
-  bar.scale.x = 0.001;
-  group.add(steel, front, bar);
-  return { group, front, bar };
 }
 
 // En flat rute av kraftfelt langs en strek på kartet.
@@ -126,15 +97,17 @@ export class Copies {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, freed: 0, time: 0, loose: [], friends: [], steps: 0 });
+    Object.assign(this, { game, bane, freed: 0, time: 0, loose: [], steps: 0 });
     this.group = new THREE.Group();
     game.world.group.add(this.group);
-    this.hello = 'Free 3 real chimps.\nDo not trust the copies!';
-    this.mouse = (e) => { if (e.button === 0) game.mouseDown = e.type === 'mousedown'; };
-    addEventListener('mousedown', this.mouse);
-    addEventListener('mouseup', this.mouse);
+    this.hello = 'Find our 3 friends.\nDo not trust the copies!';
+    this.unmouse = mouse(game);
     this.rooms = ROOMS.map((r, i) => this.build(r, i));
     this.bar();
+    // Vennen fra øya kom hit rett før deg, og løper foran inn i hallen.
+    const friends = this.friends = quest.friends = new Friends(quest, [[33.9, 49]], { home: { ...LEADS, r: 2.6 }, ids: [0] });
+    friends.stay = LEADS;
+    friends.scares = () => this.hunters.map((c) => c.hunter);
     if (Math.random() < 0.3) quest.addItem('liv', V(27 * CELL + 1, 0.55, 19 * CELL + 1));
     game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', ...WORDS); // så de er klare
     bane.freeze();
@@ -176,6 +149,7 @@ export class Copies {
     for (const room of this.rooms) for (const b of room.booths) {
       const { x, z } = b.middle;
       b.ape = new Chimp(file, game.figureLight, room.group, { x, z, heading: b.heading, extra: b.extra });
+      b.ape.root.scale.setScalar(FRIENDS[room.i + 1].size); // så den er like stor når den blir med deg
       b.ape.home = { x, z, heading: b.heading };
       b.offset = Math.random() * 9;
     }
@@ -201,7 +175,7 @@ export class Copies {
 
   get done() { return this.freed / ROOMS.length; }
 
-  get shut() { const n = ROOMS.length - this.freed; return `${n} chimp${n > 1 ? 's' : ''} left`; }
+  get shut() { if (this.found) return ''; const n = ROOMS.length - this.freed; return `${n} chimp${n > 1 ? 's' : ''} left`; }
 
   get overtime() { return 'They know where you are!'; }
 
@@ -236,9 +210,20 @@ export class Copies {
       room.group.visible = far < SHOWN;
       if (room.group.visible || room.booths.some((b) => b.open && !b.loose && !b.friend)) this.watch(delta, room, hands, far);
     }
-    for (const f of this.friends) this.guide(delta, f);
+    if (this.trap) { this.trap.update(delta); return; }
+    if (!this.found && this.friends.stay && Math.hypot(LEADS.x - head.x, LEADS.z - head.z) < MET) this.friends.stay = null; // nå blir den med deg
     for (const c of this.loose) this.chase(delta, c);
-    if (this.found) this.breakout(delta);
+    if (!this.found) return;
+    this.breakout(delta);
+    if (!game.trip && Math.hypot((GATE.x + 0.5) * CELL - head.x, (GATE.y + 0.5) * CELL - head.z) < TRAP) this.spring();
+  }
+
+  // Dere er framme ved porten alle sammen, og det var det romvesenene ventet på.
+  spring() {
+    const { game } = this;
+    this.friends.gather(game.head, 6);
+    for (const c of this.hunters) { c.hunter.stun = 9; c.voice.stop(); }
+    this.trap = new Trap(this.quest);
   }
 
   // Er du i dette rommet, ser apene på deg, og du kan bruke platene.
@@ -255,7 +240,7 @@ export class Copies {
       if (!ape || b.loose || b.friend) continue;
       if (b.open) { this.reveal(delta, b); continue; }
       if (far < 15) this.sit(delta, room, b, hands);
-      if (!room.done) this.press(delta, room, b, hands);
+      if (!room.done && pressed(delta, game, b, hands)) this.release(room, b);
       if (b !== nearest || room.done || gap(b) > TALK + 0.6 || far > 12) continue;
       if (!b.said) this.speak(room, b);
       if (!b.real) this.slip(delta, room, b);
@@ -329,24 +314,6 @@ export class Copies {
     } else if (!room.i && b.again <= 0 && b.stood < BORROWED - 2.5) this.pretend(b);
   }
 
-  // Hånda må ligge på platen litt, så du ikke åpner en celle ved et uhell mens du drar deg fram.
-  press(delta, room, b, hands) {
-    const { game } = this;
-    let on = null;
-    if (game.inVR) {
-      for (const [side, h] of Object.entries(hands)) if (Math.min(h.position.distanceTo(b.at), V().copy(h.position).addScaledVector(h.direction, 0.09).distanceTo(b.at)) < NEAR) on = side;
-    } else if (b.at.distanceTo(game.head) < CLOSE && (game.mouseDown || game.keys.has('Enter') || game.keys.has('Space'))) {
-      const ray = new THREE.Ray(game.head.clone(), game.forward.clone());
-      if (ray.distanceToPoint(b.at) < 0.3) on = 'R';
-    }
-    const before = b.held;
-    b.held = clamp(b.held + (on ? delta / HOLD : -delta * 2.5), 0, 1);
-    b.bar.scale.x = Math.max(0.001, b.held);
-    if (on && !before) game.sound.from('knapp', b.at.toArray(), { level: 0.8, reach: 2 });
-    if (on && Math.floor(b.held * 6) > Math.floor(before * 6)) game.shudder(0.2 + 0.4 * b.held, 30, on);
-    if (b.held >= 1) this.release(room, b);
-  }
-
   lift(b) {
     b.open = true;
     b.fade = 1;
@@ -392,12 +359,10 @@ export class Copies {
     game.sound.from('sjimp-glad', [b.middle.x, 1, b.middle.z], { level: 1.6, reach: 5 });
     game.sound.once('bit');
     this.lamps[n].material.color.set(LAMP);
-    const hunter = this.walker(b.ape, 2.4);
-    const [sx, sz] = SEATS[n];
-    this.friends.push({ ape: b.ape, hunter, seat: { x: sx * CELL, z: sz * CELL }, state: 'går' });
-    this.group.add(b.ape.root);
+    this.friends.join(n + 1, b.ape).begin('hop');
+    b.ape.root.visible = false;
     game.say(this.found ? 'All 3! To the gate!' : `${ROOMS.length - this.freed} left`, 3.5);
-    if (this.found) { game.unlock(); this.free = 0; }
+    if (this.found) { game.unlock(); this.free = 0; this.friends.stay = { x: (GATE.x + 0.5) * CELL, z: (GATE.y + 1.6) * CELL }; }
   }
 
   // Dørene mellom rommene.
@@ -407,7 +372,7 @@ export class Copies {
     room.gate.visible = false;
     this.edge(room.door, false);
     this.game.sound.from('port', room.gate.position.toArray(), { level: 1.5, reach: 8 });
-    for (const f of this.friends) f.hunter = this.walker(f.ape, 2.4);
+    this.friends.refresh();
     for (const c of this.loose) c.hunter = Object.assign(this.walker(c.ape, c.hunter.choices.chase), { state: c.hunter.state, choices: c.hunter.choices, lair: c.hunter.lair, wait: c.hunter.wait });
   }
 
@@ -416,53 +381,6 @@ export class Copies {
     const h = new Hunter(this.bane, { ...CHOICES, ...COPIES, chase }, null);
     Object.assign(h, { x: ape.x, z: ape.z, turn: ape.heading, state: 'lusker', wait: 0, lair: { x: ape.x, z: ape.z }, goal: null, lost: 0 });
     return h;
-  }
-
-  // En du har reddet, går til hallen og venter på deg der. Når porten er åpen og du er nær, går den først.
-  guide(delta, f) {
-    const { ape, hunter, seat } = f;
-    const { head } = this.game;
-    if (f.state === 'hjemme') return;
-    const gate = { x: (GATE.x + 0.5) * CELL, z: (GATE.y + 0.5) * CELL };
-    if (f.state === 'venter' && this.found && Math.hypot(head.x - gate.x, head.z - gate.z) < 9) f.state = 'hjem';
-    const goal = f.state === 'hjem' ? gate : seat;
-    const left = Math.hypot(goal.x - ape.x, goal.z - ape.z);
-    if (f.state === 'går' && left < 0.3) f.state = 'venter';
-    if (f.state === 'hjem' && left < 0.6) {
-      f.state = 'hjemme';
-      ape.root.visible = false;
-      this.game.sound.from('gjennom', [gate.x, 1.2, gate.z], { level: 0.7, rate: 1.4, reach: 4 });
-      return;
-    }
-    const moving = f.state !== 'venter';
-    if (moving) {
-      Object.assign(hunter, { x: ape.x, z: ape.z });
-      this.think(delta, f, goal);
-      const to = f.spot ?? goal;
-      const [dx, dz] = [to.x - ape.x, to.z - ape.z];
-      const far = Math.hypot(dx, dz) || 1;
-      const go = Math.min(far, 2.5 * delta);
-      ape.x += (dx / far) * go;
-      ape.z += (dz / far) * go;
-      const by = Math.atan2(dx, dz) - ape.heading;
-      ape.heading += Math.atan2(Math.sin(by), Math.cos(by)) * Math.min(1, delta * 8);
-    } else {
-      const by = Math.atan2(head.x - ape.x, head.z - ape.z) - ape.heading;
-      ape.heading += Math.atan2(Math.sin(by), Math.cos(by)) * Math.min(1, delta * 2);
-    }
-    const near = Math.hypot(head.x - ape.x, head.z - ape.z);
-    ape.root.visible = near < 26;
-    if (!ape.root.visible) { ape.place(); return; }
-    const cheer = !moving && near < 7 && Math.sin(this.time * 0.8 + ape.x) > 0.3;
-    ape.update(delta, head, { look: head, moving, hands: cheer ? { R: ape.spot(-0.32, 1.2 + 0.12 * Math.sin(this.time * 9), 0.2) } : null });
-  }
-
-  think(delta, f, goal) {
-    f.wait = (f.wait ?? 0) - delta;
-    if (f.wait > 0 && f.spot && Math.hypot(f.spot.x - f.ape.x, f.spot.z - f.ape.z) > 0.06) return;
-    f.wait = 0.15;
-    // Porten er stengt for monstre, så det siste stykket går de rett fram.
-    f.spot = Math.hypot(goal.x - f.ape.x, goal.z - f.ape.z) < 6 && !this.bane.wallsBetween(f.ape.x, f.ape.z, goal.x, goal.z) ? goal : f.hunter.next(goal);
   }
 
   // --- Kopien som er sluppet ut ---
@@ -630,14 +548,13 @@ export class Copies {
       Object.assign(c.ape, { x: home.x, z: home.z });
       for (const arm of c.ape.own) arm.foot = null;
     }
+    this.friends.gather({ x: (START.x + 0.5) * CELL, z: (START.y + 0.5) * CELL });
   }
 
   leave() {
     this.gone = true;
     const { game } = this;
-    removeEventListener('mousedown', this.mouse);
-    removeEventListener('mouseup', this.mouse);
-    game.mouseDown = false;
+    this.unmouse();
     if (game.targets) game.targets.length = 0;
     for (const c of this.loose) if (c.up) c.voice.stop();
     for (const room of this.rooms) for (const b of room.booths) b.ape?.dispose();

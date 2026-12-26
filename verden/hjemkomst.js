@@ -5,7 +5,7 @@ import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
 import { Jungle, START, jungleMap, restJungle } from './jungel.js';
 
-const SIT = [[29.6, 46.4], [32.6, 46], [31.2, 44.6]]; // der de er når du får se dem
+const SIT = [[29.6, 46.4], [32.6, 46], [31.2, 44.6], [33.6, 44.2]]; // der de er når du får se dem
 const EVENING = 0.42;      // hvor mørkt det blir før teksten er ferdig, der 1 er natt
 
 // Stedet slik apene i apeliv.js ser det. Brukes i introen også.

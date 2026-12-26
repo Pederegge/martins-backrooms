@@ -578,6 +578,7 @@ export class HuntGame extends Game {
 
   // Avtrekkeren på venstre hånd, eller høyre museknapp. Et trykk skyter. Holder du inne, lader den til et stort skudd.
   pressFire() {
+    if (this.loose.held) return;
     if (this.bow.owned) { this.bow.holding = !this.inVR && !this.light && !this.scare && !this.trip; return; }
     if (this.light || this.scare || this.trip) return;
     if (this.dazed > 0) { if (this.blaster.owned) this.flat('klikk', 0.5); return; }
@@ -664,9 +665,9 @@ export class HuntGame extends Game {
   // Kulene som er i lufta, dine og minibossens.
   shoot(delta, hands) {
     const { blaster, sword } = this;
-    const hand = this.inVR && !this.bow.owned ? hands.L : null;
+    const hand = this.inVR && !this.bow.owned && !this.loose.held ? hands.L : null;
     this.archery(delta, hands);
-    blaster.carry(delta, hand, this.inVR || this.bow.owned ? null : this.camera, Math.sqrt(this.big));
+    blaster.carry(delta, hand, this.inVR || this.bow.owned || this.loose.held ? null : this.camera, Math.sqrt(this.big));
     this.takeAim(delta);
     if (blaster.charge > 0.1) {
       this.tremble = (this.tremble ?? 0) - delta;
@@ -678,6 +679,7 @@ export class HuntGame extends Game {
     this.sparks.fly(delta);
     this.gold.fly(delta);
     this.loose.update(delta);
+    this.handleLoose(delta, hands);
     this.splinters.fly(delta);
     for (const m of this.monsters) {
       if (!m.kind.shoots || !m.root.visible || m.sunk > 0 || m.away > 0 || m.hunter.stun > 0) continue;
@@ -693,7 +695,9 @@ export class HuntGame extends Game {
         if (m.full > 0) m.hunter.turn = Math.atan2(this.head.x - m.hunter.x, this.head.z - m.hunter.z);
       }
       if (m.reload > 0 || gap < 2.5 || this.bane.wallsBetween(m.hunter.x, m.hunter.z, this.head.x, this.head.z)) continue;
-      m.reload = spits ? 4.6 + Math.random() * 2 : 3.4;
+      // En rasende boss skyter tre på rad.
+      m.salvo = m.fury && !spits ? ((m.salvo ?? 0) + 1) % 3 : 0;
+      m.reload = spits ? 4.6 + Math.random() * 2 : m.salvo ? 0.55 : 3.4;
       if (spits) {
         m.full = 0;
         const mouth = (m.figure.bones.Munn ?? m.figure.bones.Hode).getWorldPosition(new THREE.Vector3());
@@ -816,6 +820,9 @@ export class HuntGame extends Game {
 
   fell(m, way = null) {
     if (m.shield > 0) { m.shield = 0; this.clang(m, true); }
+    m.roar = 0;
+    if (m.kind.health >= 10) this.finale(m);
+    if (this.arena) this.scatter(m);
     if (way) this.behead(m, way);
     m.topple(way ?? v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).normalize());
     m.voice.once('hyl3', 0.5);
@@ -850,6 +857,9 @@ export class HuntGame extends Game {
       return;
     }
   }
+
+  // Tastene som bare gjelder kampen.
+  press(code) { if (code === 'KeyT') this.pressed = true; }
 
   // På skjermen slår du med museknappen eller mellomrom.
   pressSwing() { if (!this.bow.owned && !this.light && !this.scare && !this.trip) this.sword.slash(); }
@@ -893,6 +903,7 @@ export class HuntGame extends Game {
     this.striding = this.planted > 0;
     // Jo hardere du svinger, jo mer suser det.
     if (sword.swinging && !this.whoosh && !this.striding) this.hitVoice(sword.end)?.once('sving', 0.35 + 0.35 * (sword.force - 1), undefined, 0.88 + 0.14 * sword.force + 0.1 * Math.random());
+    if (sword.swinging && !this.whoosh && !this.striding) this.sidestep();
     this.scrape(delta);
     this.guard.update(delta, sword, this.forward);
     this.whoosh = sword.swinging && (this.whoosh || !this.striding);
@@ -1000,6 +1011,100 @@ export class HuntGame extends Game {
     m.voice.once('hyl2', 0.5, undefined, 1.2 * m.kind.pitch);
     this.shudder(1, 160);
     this.advise('våpen', 'Disarmed!', 2);
+  }
+
+  // Bossen har fått nok. Lyset slår ut av den til alle kanter.
+  finale(m) {
+    for (let i = 0; i < 4; i++) this.shine(v.copy(m.root.position).setY(m.root.position.y + (0.35 + 0.4 * i) * m.kind.size).clone(), 30);
+    this.sound?.from('eksplosjon', [m.root.position.x, m.root.position.y + 1, m.root.position.z], { level: 1.6, reach: 7 });
+    m.voice.once('uhyre', 0.9, undefined, 1.25);
+    this.shudder(1, 500);
+  }
+
+  // Faller en av de store, mister de små motet og løper.
+  scatter(fallen) {
+    if (fallen.kind.health < 2) return;
+    for (const m of this.monsters) {
+      if (m === fallen || m.kind.health > 1 || m.away > 0 || m.sunk > 0 || m.hunter.stun > 0) continue;
+      this.crowd.stop(m);
+      m.hunter.fear = 2.2 + Math.random();
+      m.voice.once('hyl2', 0.5, undefined, 1.5);
+    }
+  }
+
+  // De små og raske hopper unna når du svinger. Ikke hver gang, og aldri midt i et angrep.
+  sidestep() {
+    for (const m of this.monsters) {
+      if (m.kind.health > 1 || m.attack || m.away > 0 || m.sunk > 0 || m.hunter.stun > 0 || !m.root.visible) continue;
+      const { hunter } = m;
+      const [dx, dz] = [hunter.x - this.head.x, hunter.z - this.head.z];
+      const far = Math.hypot(dx, dz) || 1;
+      if (far > 2.6 || this.arena === false || m.time - (m.hopped ?? -9) < 3 || Math.random() < 0.5) continue;
+      const side = Math.random() < 0.5 ? 1 : -1;
+      for (const s of [side, -side]) {
+        const [x, z] = [hunter.x + (-dz / far) * s * 1.1 + (dx / far) * 0.3, hunter.z + (dx / far) * s * 1.1 + (dz / far) * 0.3];
+        if (!hunter.clear(x, z)) continue;
+        m.slip.x += hunter.x - x;
+        m.slip.z += hunter.z - z;
+        Object.assign(hunter, { x, z, spotted: null });
+        m.hopped = m.time;
+        m.voice.once('negler', 0.6, undefined, 1.4);
+        break;
+      }
+    }
+  }
+
+  // En boss har halvparten igjen. Den reiser seg og brøler, og etterpå slåss den hardere og på en ny måte.
+  rage(m) {
+    m.due = false;
+    this.crowd.stop(m);
+    m.opened = 0;
+    m.roar = 1.9;
+    m.hunter.stun = Math.max(m.hunter.stun, m.roar);
+    m.poise = Infinity; // teller på nytt når brølet er over
+    m.shaking = true;
+    m.trick = m.kind.second ?? null; // det nye slaget kommer først, så du ser det med en gang
+    m.voice.once('uhyre', 1.2, undefined, 1.1 * m.kind.pitch + 0.3);
+    m.voice.once('hyl3', 0.7, undefined, 0.8);
+    this.shudder(0.8, 900);
+    this.world.arena?.cheer(5);
+    this.crowd.slam({ x: m.hunter.x, z: m.hunter.z }, 2.2 * m.kind.size, 5); // bare støv og en bølge. Den skader ikke
+    const { pace } = this.crowd;
+    const again = pace.angry; // har du mistet et liv underveis, blir den ikke enda raskere
+    if (!again) Object.assign(pace, { angry: true, pause: 0.7 * pace.pause, windup: 0.92 * pace.windup });
+    const calls = again ? [] : m.kind.calls ?? [];
+    const free = calls.filter((k) => m.figures[k]);
+    if (free.length) { this.queue.push(...free); this.most = Math.min(PACKED, (this.most ?? 1) + free.length); }
+    this.say?.('Now it is angry!', 2.5);
+  }
+
+  // Spydet eller saga som ligger på bakken: venstre hånd tar det opp og kaster det. På skjermen trykker du T.
+  handleLoose(delta, hands) {
+    const { loose } = this;
+    for (const m of this.monsters) m.fetch = !m.armed && m.away <= 0 && m.hunter.stun <= 0 ? loose.wanted(m) : null;
+    if (!loose.things.length) { loose.gripped = this.gripping.L; this.pressed = false; return; }
+    const alive = this.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0);
+    const what = loose.handle(delta, {
+      hand: this.inVR ? hands.L : null, grip: this.gripping.L, press: this.pressed && !this.bow.owned, camera: this.camera, head: this.head, forward: this.forward,
+      targets: alive.filter((m) => !this.bane.wallsBetween(this.head.x, this.head.z, m.hunter.x, m.hunter.z)).map((m) => (m.opened > 0 ? m.weak.clone() : new THREE.Vector3(m.hunter.x, m.root.position.y + 0.8 * m.kind.size, m.hunter.z))),
+    });
+    this.pressed = false;
+    if (what === 'tatt') { this.shudder(0.7, 90, 'L'); this.flat('klikk', 0.5, 0.8); this.advise('kast', this.inVR ? 'Throw it!' : 'T: throw it!', 2.5); }
+    if (what === 'kastet') { this.flat('sving', 0.8, 0.8); this.shudder(0.8, 120, 'L'); }
+    loose.fly(delta, (from, to) => {
+      for (const m of alive) {
+        const y = THREE.MathUtils.clamp(to.y, m.root.position.y + 0.1, m.root.position.y + 1.7 * m.kind.size);
+        if (passes(from, to, v.set(m.hunter.x, y, m.hunter.z).clone()) > 0.45 * m.kind.size) continue;
+        this.spark(to, 30);
+        m.voice.once('slag', 1);
+        this.shudder(1, 200);
+        // Et kast slår ut av balanse det det ikke feller, også et skjold.
+        if (this.wound(m, this.boltPower(m), 3.4, 1.2, () => true)) this.fell(m, null);
+        else if (!(m.opened > 0) && !(m.roar > 0)) this.throwOff(m);
+        return true;
+      }
+      return false;
+    });
   }
 
   shine(at, count) {
@@ -1293,6 +1398,7 @@ export class HuntGame extends Game {
     if (this.scare || this.trip || this.light || !monster) return;
     this.lastScare = name;
     for (const c of this.cores) c.mesh.visible = false;
+    if (this.loose.held) this.loose.drop(this.loose.held);
     const from = (monster.snout ?? monster.root.position).clone();
     const flat = v.copy(this.forward).setY(0);
     // På skjermen snus blikket mot monsteret. I VR snur vi aldri hodet for deg. Da kommer monsteret dit du ser.
@@ -1412,6 +1518,9 @@ export class HuntGame extends Game {
       else if (m.tell > 0) uAura.value.set(0.19 * m.tell, 0.013 * m.tell, 0); // varselet før et slag
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
       if (m.hurt > 0) uAura.value.addScalar(0.07 * m.hurt * m.hurt); // et kort lysglimt i det du traff
+      if (m.due) this.rage(m);
+      if (m.roar > 0) uAura.value.set(0.3, 0.03, 0);
+      else if (m.poise === Infinity) m.poise = 5;
       if (m.hunter.stun <= 0) m.shaking = false;
       if (m.attack && !m.prey && this.sword.owned && this.arena) this.advise('blokk', this.inVR ? 'Sword sideways\nto block!' : 'Swing as it strikes!', 3);
       if (m.hunter.state === 'jager' && !m.prey) near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));

@@ -17,6 +17,7 @@ export const KINDS = {
   liten: { health: 1, size: 0.72, head: 1.2, pitch: 1.4, choices: { walk: 1.5, chase: 1.95, sight: 9, hearing: 8, reach: 0.8 } },
   // Tregt, men ser deg på langt hold og gir seg ikke.
   stor: { health: 2, size: 1.28, head: 0.92, pitch: 0.7, choices: { walk: 1.0, chase: 1.45, sight: 15, memory: 6, reach: 1.2 } },
+  // second er et slag det lærer når det blir rasende ved halv styrke, og calls er hjelperne det roper på da. De er bare for bossene.
   // Martins monster 2: tentakel ut av halsen, løst hode og robotarm med sag. Du hører saga før du ser det.
   sag: { size: 1.05, pitch: 0.8, health: 2, saw: true, choices: { walk: 1.2, chase: 1.75, hearing: 7, reach: 1.15 } },
   // Disse kommer i arenaen og på romskipet.
@@ -24,7 +25,7 @@ export const KINDS = {
   // Krigeren med skjold. shield er hvor mange slag skjoldet tåler forfra. Det er til side mens den stikker.
   skjold: { health: 2, shield: 3, size: 1.16, head: 0.95, pitch: 0.75, figure: 'kriger', choices: { walk: 1.3, chase: 1.6, reach: 1.0 } },
   // Minibossen i arenaen: et stort monster 2 med blaster. Den er redd kulene sine når de kommer i retur.
-  miniboss: { health: 12, size: 1.6, figure: 'sag', pitch: 0.55, saw: true, shoots: true, choices: { walk: 1.3, chase: 1.25, sight: 30, memory: 30, reach: 1.5 } },
+  miniboss: { health: 12, second: 'kjempe', calls: ['liten'], size: 1.6, figure: 'sag', pitch: 0.55, saw: true, shoots: true, choices: { walk: 1.3, chase: 1.25, sight: 30, memory: 30, reach: 1.5 } },
   // Lite og lavt, og det raskeste av dem. Ett slag er nok.
   kryper: { health: 1, size: 0.85, low: 0.72, head: 1.1, pitch: 1.6, choices: { walk: 1.7, chase: 2.15, hearing: 8, reach: 0.8 } },
   // Kledd i bein. armour er hvor mange slag panseret tåler før det ryker og du kommer til.
@@ -38,6 +39,7 @@ const BIG = 10;    // de som tåler så mye, er bosser, og de blir ikke tøffere
 const DEEP = 2.3;  // så langt ned i bakken det ligger om dagen, i meter
 const DIG = 3.2;   // sekunder det bruker på å grave seg opp
 export const TORCH = 0.45; // så mye lyser du på det når det er nær
+const HALF = 0.5;   // en boss blir rasende når den har så mye igjen
 const STALL = 0.06;  // sekunder det står bom stille når du treffer
 const FALLS = 0.42;  // og så lenge bruker det på å velte
 const LIES = 1.2;    // før det begynner å synke ned i bakken
@@ -114,7 +116,9 @@ export class Monster {
     this.health = this.kind.health * (this.kind.health < BIG ? this.grit : 1);
     this.armour = this.kind.armour ?? 0;
     this.poise = poiseOf(this.kind); // hvor mye som skal til før det mister balansen
-    this.opened = 0;
+    this.opened = this.roar = 0;
+    this.fury = this.due = false;
+    this.trick = null;
     this.arm(true);
     this.shield = this.guard ? this.kind.shield ?? 0 : 0;
     if (this.shield) { this.guard.aside = this.guard.kick = 0; this.guard.wear(this.shield, this.kind.shield); }
@@ -194,6 +198,7 @@ export class Monster {
 
   // Et slag med sverdet. Svarer ja når det har fått nok.
   strike(x, z, power, force = 1, dizzy = this.kind.dizzy ?? (this.kind.shoots && !this.kind.spits ? 0.45 : 1)) {
+    if (this.roar > 0) return false; // mens den brøler, biter ingenting på den
     if (this.blocks(x, z)) { this.dent(x, z, force); return false; }
     if (this.armour > 0) {
       // Panseret tar støyten. Et stort skudd sprenger det med en gang.
@@ -210,7 +215,14 @@ export class Monster {
       this.onArmour?.(this, true);
       return false;
     }
+    const boss = this.kind.health >= BIG;
+    const had = this.health;
     this.health -= (1 + power * 0.5) * force;
+    // En boss blir alltid rasende før den kan slås.
+    if (boss && !this.fury && this.health < HALF * this.kind.health) {
+      this.health = Math.max(this.health, Math.min(had, 0.8 * HALF * this.kind.health));
+      this.fury = this.due = true;
+    }
     this.shove(x, z, (0.75 + 0.12 * power) * dizzy); // ikke lenger enn at du kan slå en gang til
     this.hunter.stun = Math.max(this.hunter.stun, (0.42 + 0.06 * power) * dizzy);
     this.shaking = true;
@@ -359,6 +371,7 @@ export class Monster {
     this.time += delta;
     const caught = hunter.update(delta, player);
     this.opened = hunter.stun > 0 && !this.away ? Math.max(0, this.opened - delta) : 0;
+    this.roar = Math.max(0, this.roar - delta);
     if (this.stall > 0) this.stall -= delta;
     else this.slip.multiplyScalar(Math.exp(-13 * delta));
     this.show();
@@ -397,10 +410,10 @@ export class Monster {
 
   // Står det åpent, siger det bakover med brystet fram og hodet til side.
   slump(delta) {
-    this.lean += ((this.opened > 0 && this.tip === null ? 1 : 0) - this.lean) * (1 - Math.exp(-9 * delta));
+    this.lean += (((this.opened > 0 || this.roar > 0) && this.tip === null ? 1 : 0) - this.lean) * (1 - Math.exp(-9 * delta));
     if (this.lean < 0.01) return;
     const { Rygg, Bryst, Hode } = this.figure.bones;
-    const sway = 0.12 * Math.sin(this.time * 3.1);
+    const sway = this.roar > 0 ? 0.05 * Math.sin(this.time * 31) : 0.12 * Math.sin(this.time * 3.1);
     for (const [bone, x, z] of [[Rygg, -0.34, sway], [Bryst, -0.2, sway], [Hode, -0.25, 0.3 + sway]]) {
       if (!bone) continue;
       this.bent.push([bone, bone.quaternion.clone()]);

@@ -31,6 +31,7 @@ const BARE = { ...ATTACKS.vanlig, arms: ['L'], wind: 1.35 };
 const STUMP = { ...ATTACKS.vanlig, clip: 'Angrep', arms: ['R'], wind: 1.35 };
 export const attackOf = (m) => {
   const name = m.kind.figure ?? m.name;
+  if (m.trick) return ATTACKS[m.trick];
   if (m.armed === false && name === 'kriger') return BARE;
   if (m.armed === false && name === 'sag') return STUMP;
   return ATTACKS[name] ?? ATTACKS.vanlig;
