@@ -156,7 +156,6 @@ export function boatModel(mats, props = null) {
   const row = () => look.join(Array.from({ length: HULL }, (_, i) => new THREE.SphereGeometry(0.015, 10, 8).translate((i - (HULL - 1) / 2) * 0.09, 0.86, -0.37)));
   const [alight, out] = [make(row(), look.prop(LAMP, { glow: 0.8 })), make(row(), look.prop('#1a1512'))];
   const each = alight.geometry.index.count / HULL;
-  root.traverse((o) => { o.frustumCulled = false; });
   const from = new THREE.Vector3(0.28, 0.72, -0.24);
   return {
     root, body, parts, wheel, tilt,
