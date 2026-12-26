@@ -274,7 +274,7 @@ export async function build(bane, renderer) {
   for (const [c, p] of piles.entries()) for (const [kind, pile] of Object.entries(p)) if (!pile.empty) nearby(pile.mesh(mats[kind]), c, { iron: 48, cards: 48, edge: 48 }[kind] ?? 999);
   group.add(sand.mesh(mats.sand), rooms(inside, puss));
   // Det folk etterlot, med bål og lykter der det er trygt.
-  const things = new Things((await props).shapes, { piece: 24, near: 12, gone: 72 });
+  const things = new Things((await props).shapes, { piece: 32, near: 12, gone: 60 });
   for (const { name, x, y, z, floor = true, ...more } of rot().list) things.add(name, [x, y, z], { ...more, floor: floor ? base.at : null });
   beach(things);
   const fires = new Fires(group, [
