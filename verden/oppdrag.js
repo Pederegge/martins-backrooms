@@ -65,6 +65,8 @@ const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
 const FLIGHT = 0.24;     // sekunder tingen du tar, bruker på å fly inn i hånden
 const SLOT = 0.4;        // og så lenge bruker en nøkkelbit på å gli på plass
 const CLIMBS = 14;       // så nær jageren må du være før vennene klatrer opp på den, i meter
+const NEWCOMER = 40;     // sekunder monstrene venter på en som aldri har spilt, hvis ingenting er funnet
+const BREATHER = 12;     // og så lenge venter de etter hver nøkkeldel, og når du er tatt
 const FAR = 58;          // meter fra porten til romjageren i romskipet
 const GREEN = '#46ff8c';
 const CALMLY = 2.5;      // sekunder fra porten åpner til klokka spinner ned
@@ -342,6 +344,7 @@ export class Quest {
   // Du mistet et liv. Det du har funnet, er fortsatt ditt.
   retry() {
     const { game } = this;
+    this.quiet = this.time + 12; // du har ikke gått bort til en port, du ble satt her
     const fallen = this.table && !this.left;
     this.extend();
     Object.assign(this, { nearExit: 0, wasDay: false });
@@ -775,6 +778,12 @@ export class Quest {
     const { night } = game.world;
     if (this.wasDay && night > 0.02 && !this.late) game.say('The sun is going down.', 4);
     this.wasDay = night < 0.02;
+    // Er du helt ny, får du finne den første nøkkeldelen i fred, og litt pusterom etter hver del og hver gang du er tatt.
+    if (this.table && !this.single && !wasHome()) {
+      const now = `${this.carried.size} ${this.lives}`;
+      if (now !== this.breath) Object.assign(this, { breath: now, rested: this.time + (this.carried.size ? BREATHER : NEWCOMER) });
+      if (this.time < this.rested) for (const m of game.monsters ?? []) if (m.hunter.state !== 'jager') m.hunter.wait = Math.max(m.hunter.wait, 2);
+    }
     const cx = Math.floor(game.head.x / CELL);
     const cy = Math.floor(game.head.z / CELL);
     this.feelWall(cx, cy);
@@ -836,7 +845,7 @@ export class Quest {
     if (!out.length) return;
     const far = Math.min(...out.map((t) => Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z)));
     const before = this.left;
-    this.left = this.tempo.last(this.left, far, this.table ? this.walk(out) : this.chapter?.run ?? 0);
+    this.left = this.tempo.last(this.left, far, this.table || this.needs ? this.walk(out) : this.chapter?.run ?? 0);
     if (before - this.left > 5) Object.assign(this, { slack: before - this.left, over: before - this.left, spin: -CALMLY });
   }
 
@@ -882,7 +891,7 @@ export class Quest {
   // Kommer du til en stengt port, får du vite hva den venter på.
   knock() {
     const { bane, game } = this;
-    if (this.dive || this.time < 8 || (this.way && !this.way.done)) return; // havet sier det selv, og første gang i lobbyen er det bare døra det gjelder
+    if (this.dive || this.time < 8 || (this.quiet > this.time) || (this.way && !this.way.done)) return; // havet sier det selv, og første gang i lobbyen er det bare døra det gjelder
     let [near, shut] = [Infinity, false];
     for (const t of bane.things) {
       if (t.type !== 'portal' || !t.to || !game.isShut(t)) continue;
@@ -904,7 +913,7 @@ export class Quest {
   // Klokka går på alle kartene i spillet, men bare når du er utenfor det trygge området og det er noe som jager deg.
   tick(delta, cx, cy) {
     const { game, fight } = this;
-    if (this.unlocked && !this.wasOpen) this.hasten();
+    if (this.unlocked && !this.wasOpen) { this.hasten(); this.help?.show(); }
     this.wasOpen = this.unlocked;
     this.ticking = this.timed && !(fight && fight.state !== 'slag') && !this.bane.sheltered(cx, cy);
     if (!fight) for (const m of game.hunters ?? []) m.hungry = this.late;
@@ -951,6 +960,8 @@ export class Quest {
     const { game } = this;
     const hands = Object.entries(game.hands());
     const near = (p, body = TOUCH, hand = GRAB, tall = 1.6) => (Math.hypot(p.x - game.head.x, p.z - game.head.z) < body && Math.abs(p.y - game.head.y) < tall) || hands.some(([, h]) => h.position.distanceTo(p) < hand);
+    // Til du har sverdet, er det sverdet som skal lyse i arenaen.
+    if (this.fight) for (const item of this.items) if (item.kind === 'liv' && !item.taken && Boolean(item.stowed) !== (this.fight.state === 'sverd')) item.stowed = !(item.mesh.visible = item.halo.visible = this.fight.state !== 'sverd');
     for (const item of this.items) {
       if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
@@ -1103,12 +1114,15 @@ export class Quest {
       else if (!told) game.say(`${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
     } else {
       this.lives = LIVES;
+      this.quiet = this.time + 12;
+      const keeps = Boolean(this.table) && this.arrived; // nøkkeldelene du har funnet, beholder du
+      if (keeps) Object.assign(this.arrived, { carried: new Set(this.carried), placed: new Set(this.placed), key: this.key });
       const { key } = this.bane;
       this.eased.set(key, Math.max(EASIEST, (this.eased.get(key) ?? 1) * EASE));
       this.reset();
       game.relax?.();
       // I havet, i ruinbyen og i arenaen beholder du det du har gjort.
-      game.say(this.dive || ['ruinbyen', 'arena'].includes(this.bane.key) ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
+      game.say(this.dive || keeps || ['ruinbyen', 'arena'].includes(this.bane.key) ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
     }
     this.refresh();
   }

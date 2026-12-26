@@ -36,7 +36,9 @@ const HOLDS = [
 // Der du begynner igjen når du er tatt: under hvilken z det gjelder, og ruta. På flukten begynner du der du var kommet til på vei ut.
 const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const OUT = [[20, { x: 14, y: 5 }], [30, { x: 7, y: 11 }], [99, { x: 24, y: 16 }]];
-const GRACE = 6;                       // så lenge ser ingen deg etter at du er tatt, så du rekker å se deg om
+const KINDER = 0.35;                   // for hver gang du er tatt, bruker de så mye lenger tid på å se deg
+const OUTSIDE = 2.2;                   // så langt utenfor porten, i meter
+const GRACE = 9;                       // så lenge ser ingen deg etter at du er tatt, så du rekker å se deg om
 const AHEAD = 6;                       // så nær må du være før vennen din løper videre
 const CALM = 4;                        // så nær portalen begynner filmen, i meter
 const QUIET = 15;                      // sekunder mellom hver gang du hører at du blir sett
@@ -527,7 +529,7 @@ export class Island {
 
     if (!this.alarm) {
       const before = this.level;
-      this.level = clamp(this.level + (much ? much * SEEN * 0.75 : -0.45) * delta, 0, 1);
+      this.level = clamp(this.level + (much ? much * SEEN * 0.75 / (1 + KINDER * Math.min(4, this.caught ?? 0)) : -0.45) * delta, 0, 1);
       // Halvveis oppdaget: den som ser deg, går bort for å sjekke.
       if (saw && before < 0.45 && this.level >= 0.45) saw.hear(head);
       if (before < 0.12 && this.level >= 0.12) { game.shudder(0.35, 80); if (this.time - (this.heard ?? -99) > QUIET) { this.heard = this.time; game.sound.once('spenn'); } if (!this.spotted) { this.spotted = true; game.say('Get behind a wall!', 4); } }
@@ -575,9 +577,14 @@ export class Island {
     this.aims();
   }
 
-  // Der du begynner igjen: i den delen av leiren du var kommet til.
+  // Der du begynner igjen: ved den siste porten du åpnet, eller i den delen av leiren du var kommet til.
   get begin() {
     const { head } = this.game;
+    const last = this.gates.filter((g) => g.open).at(-1);
+    if (last && !this.fleeing) {
+      const at = last.goals.reduce((a, b) => (b.distanceTo(head) < a.distanceTo(head) ? b : a));
+      return { x: at.x / CELL - 0.5, y: (at.z + OUTSIDE) / CELL - 0.5 };
+    }
     return (this.fleeing ? OUT : BACK).find(([z]) => head.z < z)?.[1] ?? this.bane.start();
   }
 
@@ -592,6 +599,7 @@ export class Island {
   // Tatt. Det blir mørkt et øyeblikk, og så er du på stranden igjen.
   taken(why) {
     const { game } = this;
+    this.caught = (this.caught ?? 0) + 1;
     this.back = why;
     this.throwing.drop();
     game.shudder(1, 500);
@@ -607,6 +615,7 @@ export class Island {
     this.wire = 1;
     this.was = null;
     this.grace = GRACE;
+    this.quest.help.show(); // du ble satt et annet sted, og må finne veien igjen
     for (const g of this.guards) if (g.up) g.reset(Math.floor(Math.random() * g.route.length)); // aldri helt likt som sist
     for (const l of this.lamps) l.reset();
     this.aims();
