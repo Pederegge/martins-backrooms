@@ -154,7 +154,7 @@ class Mirror {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     // Speilet viser hodet ditt, men ikke tekst og slør foran øynene.
     const faces = (game.me?.figure.meshes ?? []).filter((m) => m.name.startsWith('Hodet'));
-    const off = [game.veil, game.words, game.note, game.curtain, game.text, game.quest.panel, game.skills?.panel, game.quest.finale?.lids, this.mesh].filter((o) => o?.visible);
+    const off = [game.veil, game.words, game.note, game.curtain, game.text, game.quest.panel, game.skills?.panel, game.quest.finale?.lids, game.meter?.board, this.mesh].filter((o) => o?.visible);
     for (const o of off) o.visible = false;
     for (const m of faces) m.visible = true;
     const back = [];
