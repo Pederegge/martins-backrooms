@@ -8,7 +8,7 @@ import { CELL, GRASS, HEIGHT, HOUSE, SAND, SIZE, cellIndex, edgeIndex } from './
 const RAYS = 360;
 const REACH = 0.35;        // så langt til siden for hodet begynner noen av strålene, for øynene står ikke midt i det, og du er i fart
 const EVERY = 0.1;         // sekunder mellom hver gang alt sjekkes
-const TOP = HEIGHT + 1.3;  // der veggene slutter når det ikke er noe tak
+const TOP = HEIGHT + 1.45; // rett over der veggene slutter når det ikke er noe tak
 const WAYS = Array.from({ length: RAYS }, (_, i) => [Math.cos((i / RAYS) * 2 * Math.PI), Math.sin((i / RAYS) * 2 * Math.PI)]);
 const FROM = [[0, 0], [REACH, 0], [-REACH, 0], [0, REACH], [0, -REACH]];
 const box = new THREE.Box3();
@@ -16,6 +16,7 @@ const sum = new THREE.Vector3();
 const one = new THREE.Vector3();
 const back = new THREE.Matrix4();
 const LOOSE = 0.25;        // luft rundt figurene, for pels og strek og det som svinger
+const AROUND = 1.2;        // så langt fra stedet sitt kan gnister og røyk drive
 const AWAY = new THREE.Sphere(new THREE.Vector3(0, -1e7, 0), 0); // en kule ingen kan se
 
 const lengths = new WeakMap(); // hvor langt ut fra hver knokkel figuren går
@@ -190,7 +191,9 @@ export class Screening {
     this.last.copy(head);
     this.look(head);
     for (const c of this.crowds) c.show((x, z) => this.sees({ i0: Math.floor(x / CELL), i1: Math.floor(x / CELL), j0: Math.floor(z / CELL), j1: Math.floor(z / CELL) }));
-    if (!this.bane.sight) this.group.traverse((o) => this.check(o));
+    if (this.bane.sight) return;
+    this.group.updateMatrixWorld(); // det som nettopp er satt ut eller flyttet, skal regnes der det står nå
+    this.group.traverse((o) => this.check(o));
   }
 
   wall(vertical, x, y) { return x < 0 || y < 0 || x > SIZE || y > SIZE ? 0 : this.bane.drawn[vertical ? 1 : 0][edgeIndex(x, y)]; }
@@ -236,14 +239,32 @@ export class Screening {
   fits(o) { return o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !o.geometry.isInstancedBufferGeometry && o.frustumCulled && o.material.depthTest !== false; }
 
   check(o) {
-    if (!this.fits(o)) return;
+    const lit = !this.fits(o) && this.glows(o);
+    if (!lit && !this.fits(o)) return;
     const mine = this.hidden.has(o);
     if (!o.layers.mask && !mine) return; // noen andre har skjult den
-    const hide = !this.reaches(o);
+    const hide = lit ? !this.shines(o) : !this.reaches(o);
     if (!hide && this.bits.has(o)) this.trim(o);
     if (hide === mine) return;
     o.layers.mask = hide ? 0 : 1;
     if (hide) this.hidden.add(o); else this.hidden.delete(o);
+  }
+
+  // Skinn, røyk og flammer: flater som vender seg mot deg, og som bare vet hvor de står og hvor store de er.
+  glows({ isMesh, geometry, matrixWorld }) {
+    const { place, size } = (isMesh && geometry.isInstancedBufferGeometry && geometry.attributes) || {};
+    return Boolean(place && size) && place.itemSize === 4 && size.itemSize === 2 && place.count === geometry.instanceCount && matrixWorld.equals(back.identity());
+  }
+
+  shines({ geometry: { attributes: { place, size } } }) {
+    for (let k = 0; k < place.count; k++) {
+      const [x, y, z] = [place.getX(k), place.getY(k), place.getZ(k)];
+      const r = Math.max(size.getX(k), size.getY(k), 2 * AROUND) / 2;
+      if (y + size.getY(k) / 2 > TOP) return true;
+      const at = { i0: Math.floor((x - r) / CELL), i1: Math.floor((x + r) / CELL), j0: Math.floor((z - r) / CELL), j1: Math.floor((z + r) / CELL) };
+      if (this.sees(at)) return true;
+    }
+    return false;
   }
 
   reaches(o) {
