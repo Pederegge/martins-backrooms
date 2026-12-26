@@ -6,7 +6,7 @@ import { shared } from './flater.js';
 import { Height, Secret, finish, sign } from './hemmelig.js';
 import { DUSTY, MOODS, Pile, air, falling, grit, gritMany, picture } from './ruinlys.js';
 import { lamplit, rich } from './dagslys.js';
-import { Bits, Salamanders, Spurts, Steady, idol, loadBeasts, pour, sounding } from './dyr.js';
+import { Bits, Salamanders, Spurts, Steady, idol, loadBeasts, pour } from './dyr.js';
 import { peel } from './tretopp.js';
 
 const [WIDE, LONG] = [60, 72];
@@ -352,7 +352,7 @@ async function build(bane, renderer) {
     { at: [24, 5.01, 11], x: 1.4, z: 1.6 }, { at: [13.8, 5.01, 38], x: 1.4, z: 1.2 }, { at: [9.4, 5.01, 17], x: 0.9, z: 3 }, { at: [37, 6.52, 12], x: 4, z: 0.8 },
   ]);
   group.add(king, stream, spurts.mesh, lizards.mesh);
-  const rumble = new Steady('lavaelv', [kx, 4, 5], { level: 0.55, reach: 6 });
+  const rumble = new Steady('lavaelv', [kx, 4, 5], { level: 0.7, reach: 6 });
   belongings(iron, plate);
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2).translate(30, 0, 36), lavaMaterial());
   group.add(lava);
@@ -420,7 +420,7 @@ async function build(bane, renderer) {
       bane.next = (bane.next ?? 9) - delta;
       bane.wake = Math.max(0, (bane.wake ?? 0) - delta);
       const roar = bane.next < 0 ? Math.min(1, -bane.next / 0.5) * Math.min(1, (3.4 + bane.next) / 0.8) : 0;
-      if (bane.next < 0 && !bane.roars) { bane.roars = true; sounding(game.sound, 'steinape', [kx, ky, kz + 6], { level: 1.2, reach: 26 }); game.shudder(0.6, 900); }
+      if (bane.next < 0 && !bane.roars) { bane.roars = true; game.sound?.from('steinape', [kx, ky, kz + 6], { level: 1.2, reach: 26 }); game.shudder(0.6, 900); }
       if (bane.next < -3.4) { bane.roars = false; bane.next = ROAR; }
       const goal = Math.max(0.42, roar, bane.next < 2 ? 1 - Math.max(0, bane.next) / 2 : 0, bane.wake > 0 ? 0.9 : 0);
       awake.value += (goal - awake.value) * Math.min(1, delta * 4);
@@ -431,12 +431,12 @@ async function build(bane, renderer) {
       // Lavaen bobler og spruter et stykke unna deg, aldri der du står.
       splash -= delta;
       if (splash < 0) {
-        splash = 1.6 + 2.4 * Math.random();
+        splash = 2.6 + 3.4 * Math.random();
         const turn = Math.random() * 6.28;
         const far = 7 + 9 * Math.random();
         const [x, z] = [head.x + Math.sin(turn) * far, head.z + Math.cos(turn) * far];
         const roofed = bane.pieces.some((p) => x > p.x0 - 1.2 && x < p.x1 + 1.2 && z > p.z0 - 1.2 && z < p.z1 + 1.2);
-        if (!roofed && x > 0 && x < WIDE && z > 6 && z < LONG) { spurts.burst(x, 0, z, 7); sounding(game.sound, 'lavasprut', [x, 0.5, z], { level: 0.8, rate: 0.85 + 0.3 * Math.random(), reach: 5 }); if (far < 9) game.shudder(0.15, 80); }
+        if (!roofed && x > 0 && x < WIDE && z > 6 && z < LONG) { spurts.burst(x, 0, z, 7); game.sound?.from('lavasprut', [x, 0.5, z], { level: 0.8, rate: 0.85 + 0.3 * Math.random(), reach: 5 }); if (far < 9) game.shudder(0.15, 80); }
       }
     }
     for (const [p, m] of stones) m.position.y = p.h0;
