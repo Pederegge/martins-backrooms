@@ -8,6 +8,7 @@ import { ghost, handShape } from './viserhender.js';
 const PATIENCE = [26, 14, 30, 40]; // sekunder før du får gå videre uten bananen
 const [LEARN, PLAY] = [0, 1];
 const ROAM = 12;               // sekunder du har jungelen for deg selv når du hopper over øvelsene
+const AFTER = 20;              // og så lenge får du leke når du har lært alt
 const ANSWER = 25;             // svarer du ikke, begynner spillet uten øvelser
 const AGAIN = 9;               // så ofte kommer beskjeden på nytt
 const smooth = THREE.MathUtils.smoothstep;
@@ -134,7 +135,7 @@ export class Lessons {
     this.choice = null;
   }
 
-  get done() { return this.now >= LESSONS.length; }
+  get done() { return this.now >= LESSONS.length && (this.answer === PLAY || this.free > AFTER); }
 
   spot(l = LESSONS[this.now]) { return new THREE.Vector3(l.x, this.bane.earthAt(l.x, l.z) + l.up, l.z); }
 
@@ -143,6 +144,7 @@ export class Lessons {
     this.clock += delta;
     if (this.done) { this.group.visible = false; this.close(); return; }
     if (this.choice) { this.choose(delta); return; }
+    if (this.answer !== PLAY && this.now >= LESSONS.length) { this.free = (this.free ?? 0) + delta; this.group.visible = false; return; }
     if (this.answer === PLAY) {
       this.time += delta;
       if (this.time > ROAM) this.now = Infinity;

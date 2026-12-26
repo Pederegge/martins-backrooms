@@ -115,6 +115,7 @@ export class Copies {
     this.bar();
     // Vennen fra øya kom hit rett før deg, og løper foran inn i hallen.
     const friends = this.friends = quest.friends = new Friends(quest, [[33.9, 49]], { home: { ...LEADS, r: 2.6 }, ids: [0] });
+    friends.cuddle.quiet = () => this.rooms?.some((r) => r.booths.some((b) => Math.hypot(b.middle.x - game.head.x, b.middle.z - game.head.z) < 5)); // ellers ser navnet ut til å gjelde den i cella
     friends.stay = LEADS;
     friends.scares = () => this.hunters.map((c) => c.hunter);
     if (Math.random() < 0.3) quest.addItem('liv', V(27 * CELL + 1, 0.55, 19 * CELL + 1));
@@ -371,7 +372,9 @@ export class Copies {
     this.lamps[n].material.color.set(LAMP);
     this.friends.join(n + 1, b.ape).begin('hop');
     b.ape.root.visible = false;
-    game.say(this.found ? 'All 3! To the gate!' : `${ROOMS.length - this.freed} left`, 3.5);
+    const { id, name } = FRIENDS[n + 1];
+    this.friends.cuddle.known.add(id);
+    game.say(this.found ? `${name}! That is all 3.\nTo the gate!` : `${name}! ${ROOMS.length - this.freed} left`, 3.5);
     if (this.found) { game.unlock(); this.free = 0; this.friends.stay = { x: (GATE.x + 0.5) * CELL, z: (GATE.y + 1.6) * CELL }; }
   }
 

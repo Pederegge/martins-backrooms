@@ -62,6 +62,11 @@ export function dressShip(bane, { keep = [], watched = 0.3 } = {}) {
       if (name === 'seng') arms.push({ name: 'arm', x: at.x + dx * 1.05, y: ROOF - 0.02, z: at.z + dy * 1.05, turn: turn + Math.PI, seed: roll(n + 0.9) });
     }
   }
+  // Tankene og bordene til hologrammene er faste, de også.
+  for (const t of bane.things) {
+    const wide = { tank: 1.2, hologram: 0.95 }[t.type];
+    if (wide) boxes.push({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL, turn: 0, wide, deep: wide, high: t.type === 'tank' ? 2.6 : 0.6, own: true });
+  }
   bane.fittings = { places, windows, fans, arms, boxes };
   bane.furniture = new Furniture(boxes);
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
@@ -77,7 +82,7 @@ export async function buildFittings(bane, light, renderer) {
   if (glass) group.add(glass);
   const seen = new Set();
   let [who, held, calm] = [null, 0, 6];
-  if (boxes.length) group.add(look.contacts(boxes.map((b) => ({ at: [b.x, 0.012, b.z], wide: Math.abs(Math.sin(b.turn)) > 0.5 ? [b.deep * 0.8, b.wide * 0.6] : [b.wide * 0.6, b.deep * 0.8] }))));
+  if (boxes.length) group.add(look.contacts(boxes.filter((b) => !b.own).map((b) => ({ at: [b.x, 0.012, b.z], wide: Math.abs(Math.sin(b.turn)) > 0.5 ? [b.deep * 0.8, b.wide * 0.6] : [b.wide * 0.6, b.deep * 0.8] }))));
   const moving = [
     ...fans.map((f) => ({ at: f, mesh: fan(parts, light, f) })),
     ...arms.map((a) => ({ at: a, mesh: mover(parts, light, a), turn: a.turn, seed: a.seed })),

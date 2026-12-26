@@ -11,7 +11,7 @@ import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
 import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, TIME, TIMES } from './lett.js';
 import { hello, lost } from './ett-liv.js';
-import { saveTrip } from './lagret.js';
+import { saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
 import { Lobby, TOP } from './lobby.js';
@@ -289,7 +289,7 @@ export class Quest {
   greet() {
     if (this.begun && !this.chapter && !this.fight) return;
     const goal = this.chapter?.hello ?? {
-      'martins-kart': 'Find the 4 key pieces.',
+      'martins-kart': wasHome() ? 'Find the 4 key pieces.' : 'They took your friends!\nFind the 4 key pieces.',
       romskip: 'Find 2 fuel cells.',
       arena: 'Keep your friends alive!\nPull out the sword.',
       havet: 'Find the 3 pearls.',
