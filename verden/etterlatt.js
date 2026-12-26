@@ -6,16 +6,21 @@ import * as look from './flater.js';
 import { STEADY } from './lys.js';
 import { keepsake } from './pynt.js';
 import { stepsFrom } from './steder.js';
+import { Recall } from './minne.js';
 
 // Hvor langt på veien fra lobbyen til porten de ligger, fra 0 til 1.
 const LEFT = [
-  { kind: 'scarf', at: 0.1, text: "Bo's scarf!\nThey came this way." },
+  { kind: 'scarf', at: 0.1, text: "Bo's scarf!", memory: true },
   { kind: 'flower', at: 0.36, text: "Kiki's flower.\nHold on, Kiki!" },
   { kind: 'acorn', at: 0.62, text: "Pip's little hat.\nI'm coming!" },
   { kind: 'beads', at: 0.92, text: "Momo's beads.\nThe gate is close." },
 ];
 const BIG = 1.35;   // litt større enn i virkeligheten, så de synes i mørket
 const FOUND = 1.7;  // så nær må du være, i meter
+const TOUCH = 0.42;  // og så nær må hånda være for at du tar den opp
+const BESIDE = 0.95; // på skjermen holder det å stå ved den så lenge, i meter og sekunder
+const PAUSE = 0.6;
+const ECHO = [1.6, 11]; // etter minnet: sekunder før noen klapper, og hvor langt borte
 const LAMP = 0.38;  // og bare så vidt lyst opp
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
@@ -102,15 +107,49 @@ export class LeftBehind {
     if (this.glow) group.add(this.glow);
   }
 
-  update() {
+  update(delta) {
     const { game } = this.quest;
+    if (this.echo > 0 && (this.echo -= delta) <= 0) this.far();
     for (const trace of this.traces) {
       const { position: p } = trace.mesh;
+      if (trace.memory && trace.found && this.taken(trace, delta)) { this.remember(trace); return; }
       if (trace.found || Math.hypot(p.x - game.head.x, p.z - game.head.z) > FOUND) continue;
       trace.found = true;
       game.say(trace.text, 4);
       game.sound.from('sjimp-rop', [p.x, 0.5, p.z], { level: 0.35, rate: 1.15, reach: 2.5 }); // som et minne om dem
       game.shudder?.(0.25, 50);
     }
+  }
+
+  // Har du tatt den opp? Ikke mens noe jager deg.
+  taken(trace, delta) {
+    const { game } = this.quest;
+    const { position: p } = trace.mesh;
+    const { head } = game;
+    const far = Math.hypot(p.x - head.x, p.z - head.z);
+    if (far > 2.5 || game.trip || game.scare || (game.hunters ?? []).some((h) => h.state === 'jager' && Math.hypot(h.x - head.x, h.z - head.z) < 14)) { trace.stood = 0; return false; }
+    if (game.inVR) return Object.values(game.hands()).some((h) => Math.hypot(h.position.x - p.x, h.position.z - p.z) < TOUCH && h.position.y < p.y + 0.35);
+    trace.stood = far < BESIDE ? (trace.stood ?? 0) + delta : 0;
+    return trace.stood > PAUSE;
+  }
+
+  // Minnet, og så er du tilbake i gangen.
+  remember(trace) {
+    const { quest } = this;
+    const { game } = quest;
+    trace.memory = false;
+    game.note.visible = false;
+    game.shudder?.(0.4, 160);
+    quest.finale = new Recall(game, trace.kind, () => { game.arrive(true); this.echo = ECHO[0]; });
+  }
+
+  // Langt borte klapper noen to ganger, der veien går videre. Så er det stille.
+  far() {
+    const { game } = this.quest;
+    const next = this.traces.find((t) => !t.found)?.mesh.position ?? { x: game.head.x, z: game.head.z - 9 };
+    const [dx, dz] = [next.x - game.head.x, next.z - game.head.z];
+    const l = Math.hypot(dx, dz) || 1;
+    const at = [game.head.x + (dx / l) * ECHO[1], 1, game.head.z + (dz / l) * ECHO[1]];
+    for (const i of [0, 1]) setTimeout(() => game.sound?.from('klapp-2', at, { level: 1.5, rate: 0.9, reach: 4 }), 430 * i);
   }
 }

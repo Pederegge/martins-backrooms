@@ -64,7 +64,7 @@ export class Beam {
 }
 
 export class Friends {
-  // spots er der de sitter når du kommer, som [x, z] i meter, eller null når de er rundt deg. ids er hvem av dem som er med.
+  // spots er der de sitter når du kommer, som [x, z] i meter for hver id, eller null når de er rundt deg. ids er hvem av dem som er med.
   // ways er veien rundt murene på kart som ikke har ruter, light lyset på dem, og perches stammene de kan klatre i.
   // thrown betyr at de kastes ned fra lufta.
   constructor(quest, spots, { home, ids = FRIENDS.map((f) => f.id), ways = null, light = null, perches = null, thrown = false }) {
@@ -77,7 +77,7 @@ export class Friends {
     this.lost = [];           // det som ligger igjen etter de andre
     this.helped = new Set();  // hvem som har hjulpet deg i denne bølgen
     this.warn = 3;
-    this.cuddle = new Cuddle(quest.game);
+    this.cuddle = new Cuddle(quest.game, quest.claps);
     const { game } = this;
     const { bane } = quest;
     Object.assign(this, { ways, light });

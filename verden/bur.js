@@ -61,6 +61,7 @@ export class Cage {
     if (!mate) return false;
     const far = Math.hypot(game.head.x - this.x, game.head.z - this.z);
     this.wait -= delta;
+    if (mate.act?.name === 'clap') this.wait = Math.max(this.wait, 2.5); // han svarer deg
     if (this.wait < 0 && far < HEARD && !quiet) {
       this.wait = CALLS[0] + Math.random() * (CALLS[1] - CALLS[0]);
       mate.cry(far < 6 ? 'sjimp-glad' : 'sjimp-klynk2', 1.5);

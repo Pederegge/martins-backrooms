@@ -15,6 +15,7 @@ import { saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
 import { LeftBehind } from './etterlatt.js';
+import { Claps } from './klapp.js';
 import { Help } from './hjelp.js';
 import { LampSmash } from './lampeknus.js';
 import { Lobby, TOP } from './lobby.js';
@@ -121,6 +122,7 @@ export class Quest {
     this.left = TIME;
     this.started = false;
     this.fresh = !again;  // spillet har nettopp begynt, og introen skal vises
+    this.claps = new Claps(game); // når du klapper i hendene, se klapp.js
     this.places = new Map(); // hvor tingene ligger på hvert kart
     this.makePanel();
   }
@@ -659,6 +661,7 @@ export class Quest {
     this.placePanel();
     if (game.light) return; // lyset er pause for alt
     this.time += delta;
+    if (!game.trip) this.claps.update(delta);
     for (const item of this.items) {
       if (item.taken || item.stowed) continue;
       item.mesh.rotation.y += delta * 1.1;
@@ -693,7 +696,7 @@ export class Quest {
     this.best?.update(delta);
     signIn(game, delta);
     this.outfit.update(delta);
-    this.traces?.update();
+    this.traces?.update(delta);
     this.help.update(delta);
     this.smash?.update(delta);
     if (this.needs || (this.table && this.key)) this.lead(delta, cx, cy);

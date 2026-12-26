@@ -14,7 +14,7 @@ const CLEAR = 4;       // mens du slåss, holder de seg ute av synet ditt så la
 const ASIDE = 0.6;     // og så langt til siden, i radianer
 const BACK = 0.8;      // like langt ut fra ryggen din holder de seg også, så du kan rygge
 const FACE = 1.35;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem. place.room kan gi deg mer plass
-const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch']; // mens de gjør dette, blir de stående selv om du kommer
+const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch', 'clap', 'grope']; // mens de gjør dette, blir de stående selv om du kommer
 const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så lenge klemmen varer
 const AWAY = 2.3;        // og de slår seg ikke ned nærmere enn dette
 const HUG = 1.02;        // så nær kommer de når de gir deg en klem
@@ -43,7 +43,7 @@ const ACTS = {
 };
 
 // Ansiktet de har når de holder på med noe.
-const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', groom: 'busy', climb: 'happy', cower: 'horror', knocked: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror' };
+const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', groom: 'busy', climb: 'happy', cower: 'horror', knocked: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror', clap: 'happy', grope: 'scared' };
 const NEAR = 4.5;        // så nær må et monster være før det synes på dem
 
 export class Mate {
@@ -53,6 +53,7 @@ export class Mate {
     this.chimp = new Chimp(file, light, group, { x, z, heading, legs, whole: true });
     this.chimp.root.scale.setScalar(size);
     if (who) wear(this.chimp, who.wears);
+    if (who?.also) this.also = wear(this.chimp, who.also);
     Object.assign(this, { who, place, size, sound, act: null, time: Math.random() * 20, call: between(2, 9), rate: 1.12 - 0.14 * size + 0.05 * Math.random(), last: null });
     this.chimp.ground = place.ground(x, z, this);
     this.bounce = new Spring(260, 15); // kroppen strekker seg i spranget og trykkes sammen når den lander
@@ -290,6 +291,34 @@ export class Mate {
     return { look: eye, hands: { L: hand(1), R: hand(-1) } };
   }
 
+  // Løfter hendene høyt og klapper så mange ganger den skal. Den tenker seg om først, så du rekker å se på den.
+  clap(delta, act, eye) {
+    const { wait = 0.5, times = 1 } = act;
+    if (gap(eye, this) < 26) this.turn(delta, eye.x, eye.z, 5);
+    const t = act.time - wait;
+    const beat = Math.floor(t / 0.45 + 0.5); // hvilket klapp som er nærmest
+    act.done ??= 0;
+    if (act.done < times && t >= act.done * 0.45) {
+      act.done++;
+      this.chimp.alive.say(0.3);
+      this.sound?.from('klapp-2', [this.x, this.chimp.ground + 0.7 * this.size, this.z], { level: act.loud ?? 1.1, rate: this.rate, reach: act.far ?? 5 });
+    }
+    // Åpne før hvert klapp, sammen akkurat når det smeller, og så et lite hopp.
+    const off = beat >= 0 && beat < times ? Math.abs(t - beat * 0.45) : t < 0 ? -t : t - (times - 1) * 0.45;
+    const wide = 0.03 + 0.3 * smooth(off, 0.02, 0.2);
+    act.high = act.done ? 0.05 * Math.max(0, 1 - Math.abs(t - (act.done - 1) * 0.45 - 0.1) / 0.1) : 0;
+    const up = smooth(act.time, 0, 0.25) * (1 - smooth(act.time, act.length - 0.3, act.length));
+    const hand = (s) => this.at(s * (0.16 + (wide - 0.16) * up), 0.35 + 0.17 * up, 0.2 + 0.13 * up);
+    return { look: eye, hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Ser nesten ingenting, og famler foran seg med hendene.
+  grope(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 3);
+    const hand = (s) => this.at(s * 0.16 + 0.1 * Math.sin(act.time * 2.3 + s), 0.42 + 0.07 * Math.sin(act.time * 3.1 + 2 * s), 0.36 + 0.05 * Math.sin(act.time * 2.7 - s));
+    return { look: this.chimp.spot(0.5 * Math.sin(act.time * 1.1), 0.65 * this.size, 1), roll: 0.08 * Math.sin(act.time * 1.6), hands: { L: hand(1), R: hand(-1) } };
+  }
+
   // En kollbøtte.
   tumble(delta, act) {
     const { chimp, place } = this;
@@ -453,6 +482,6 @@ export class Mate {
 export const FRIENDS = [
   { id: 0, name: 'Bo', size: 1.06, wears: 'scarf', fond: 1, likes: { beat: 4, climb: 1.4, sit: 0.7 } },        // stor og modig, og passer på
   { id: 1, name: 'Kiki', size: 0.92, wears: 'flower', fond: 1.4, likes: { tumble: 3, hop: 2.5, tag: 2, sit: 0.3 } }, // kan ikke sitte stille
-  { id: 2, name: 'Pip', size: 0.78, wears: 'acorn', fond: 2, likes: { sit: 2.5, climb: 1.5, beat: 0.1, tumble: 0.5 } }, // minst, og hører alt
+  { id: 2, name: 'Pip', size: 0.78, wears: 'acorn', also: 'glasses', fond: 2, likes: { sit: 2.5, climb: 1.5, beat: 0.1, tumble: 0.5 } }, // minst, og hører alt
   { id: 3, name: 'Momo', size: 0.86, wears: 'beads', fond: 3, likes: { groom: 7, sit: 1.5, beat: 0.2 } },         // vil helst stelle med de andre
 ];

@@ -37,6 +37,7 @@ const TELLS = 1.5;       // sekunder fra glasset går opp til kopien viser hvem 
 const STARTLED = 0.9;    // så lenge står den og skriker før den kommer, så du rekker å lese at du må løpe
 const HEARD = 14;        // og så nær må du være for at den snakker til deg
 const LOUD = 3.2;        // så høyt den snakker når den er ute
+const HELD = [1, 0, 3];  // hvem som sitter i hvert av rommene, se FRIENDS i apeliv.js. Pip er med fra øya
 const SAVED = 'fri';     // slik står det i lagringen hvilke rom du har løst
 const ALIVE = 24;        // skrittene i gulvet høres så langt unna
 
@@ -118,7 +119,7 @@ export class Copies {
     this.hello = `Find our ${left} friend${left > 1 ? 's' : ''}.\nDo not trust the copies!`;
     this.bar();
     // Vennen fra øya kom hit rett før deg, og løper foran inn i hallen.
-    const friends = this.friends = quest.friends = new Friends(quest, [[33.9, 49]], { home: { ...LEADS, r: 2.6 }, ids: [0] });
+    const friends = this.friends = quest.friends = new Friends(quest, { 2: [33.9, 49] }, { home: { ...LEADS, r: 2.6 }, ids: [2] });
     friends.cuddle.quiet = () => this.rooms?.some((r) => r.booths.some((b) => Math.hypot(b.middle.x - game.head.x, b.middle.z - game.head.z) < 5)); // ellers ser navnet ut til å gjelde den i cella
     friends.stay = LEADS;
     friends.scares = () => this.hunters.map((c) => c.hunter);
@@ -164,8 +165,8 @@ export class Copies {
     for (const room of this.rooms) for (const b of room.booths) {
       const { x, z } = b.middle;
       b.ape = new Chimp(file, game.figureLight, room.group, { x, z, heading: b.heading, extra: b.extra, whole: true });
-      wear(b.ape, FRIENDS[room.i + 1].wears); // kopiene har kopiert det også
-      b.ape.root.scale.setScalar(FRIENDS[room.i + 1].size); // så den er like stor når den blir med deg
+      wear(b.ape, FRIENDS[HELD[room.i]].wears); // kopiene har kopiert det også
+      b.ape.root.scale.setScalar(FRIENDS[HELD[room.i]].size); // så den er like stor når den blir med deg
       b.ape.home = { x, z, heading: b.heading };
       b.offset = Math.random() * 9;
     }
@@ -391,8 +392,8 @@ export class Copies {
   welcome(b, place = b.ape) {
     const n = this.freed++;
     this.lamps[n].material.color.set(LAMP);
-    const { id, name } = FRIENDS[n + 1];
-    const mate = this.friends.join(n + 1, place);
+    const { id, name } = FRIENDS[HELD[n]];
+    const mate = this.friends.join(id, place);
     b.ape.root.visible = false;
     this.friends.cuddle.known.add(id);
     return { mate, name };

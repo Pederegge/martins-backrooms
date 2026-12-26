@@ -36,6 +36,17 @@ const THINGS = {
     parts.push(paint(new THREE.CylinderGeometry(0.012, 0.02, 0.09, 6).rotateZ(-0.35).translate(0.016, 0.14, 0), '#4c3019'));
     return parts.map((g) => g.scale(1.38, 1.5, 1.38));
   },
+  // Hjemmelagde briller av ståltråd og tre. Det ene glasset er sprukket.
+  glasses() {
+    const parts = [];
+    for (const s of [-1, 1]) {
+      parts.push(paint(new THREE.TorusGeometry(0.078, 0.011, 7, 26).rotateY(s * 0.16).translate(s * 0.09, 0, 0), '#c79a5c'));
+      parts.push(paint(new THREE.CylinderGeometry(0.007, 0.007, 0.17, 5).rotateX(Math.PI / 2).rotateY(s * -0.3).translate(s * 0.19, 0.012, -0.09), '#8a6a3f'));
+    }
+    parts.push(paint(new THREE.TorusGeometry(0.016, 0.008, 6, 10, Math.PI).translate(0, 0.006, 0.006), '#8a6a3f'));
+    for (const [turn, long, y] of [[0.5, 0.12, 0.012], [-0.75, 0.08, -0.018]]) parts.push(paint(new THREE.BoxGeometry(0.004, long, 0.002).rotateZ(turn).rotateY(0.16).translate(0.096, y, 0), '#dfe6e2'));
+    return parts;
+  },
   // Trekuler på en snor, med en grønn stein foran.
   beads() {
     const parts = [];
@@ -54,9 +65,10 @@ const WORN = {
   beads: ['Bryst', [0, 0.2, 0.0], [0, 0, 0]],
   flower: ['Hode', [0.155, 0.285, 0.1], [-0.35, 0.65, -0.35]],
   acorn: ['Hode', [0, 0.3, -0.02], [-0.2, 0, 0.1]],
+  glasses: ['Hode', [0, 0.13, 0.238], [0, 0, 0]],
 };
 // Så høyt over bakken ligger det når det er mistet, og hvor mye det er vridd da.
-const LYING = { scarf: [0.05, [0.05, 0, 0]], beads: [0.03, [0, 0, 0]], flower: [0.04, [-1.3, 0, 0]], acorn: [0.02, [0, 0, 0.12]] };
+const LYING = { scarf: [0.05, [0.05, 0, 0]], beads: [0.03, [0, 0, 0]], flower: [0.04, [-1.3, 0, 0]], acorn: [0.02, [0, 0, 0.12]], glasses: [0, [0, 0, 0]] };
 
 const shapes = new Map();
 function shape(kind, lying = false) {
@@ -76,7 +88,7 @@ export function wear(chimp, kind) {
   mesh.rotation.set(...turn);
   mesh.frustumCulled = false;
   chimp.figure.bones[bone].add(mesh);
-  chimp.worn = mesh;
+  if (kind !== 'glasses') chimp.worn = mesh; // brillene blir med den som blir tatt
   return mesh;
 }
 
