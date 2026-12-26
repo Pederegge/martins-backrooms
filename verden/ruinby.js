@@ -1,5 +1,6 @@
 // Ruinbyen: kartet, og alt du ser der. Du kommer inn i sør (høy z) og skal nordover til porten i muren og stranden bak den.
 import * as THREE from 'three';
+import { rooms } from './ruinrom.js';
 import { CELL } from './bane.js';
 import { Terrain, bumps } from './terreng.js';
 import { shared } from './flater.js';
@@ -207,11 +208,12 @@ export async function build(bane, renderer) {
       [[x, z + 2], [x + 2, z + 2], [x + 2, z], [x, z]].map(([a, b]) => (beach ? [1, 1, 1].map((c) => c * (0.45 + 0.55 * smooth(SHORE - 1, SHORE + 6, b))) : shade(a, b))), null, beach ? 1 / 2.8 : 1 / 3.4);
   }
   await rest();
+  const inside = []; // rommene bak vinduene høyt oppe
   for (const [n, h] of HOUSES.entries()) {
     if (!h[4]) continue;
     const [x0, z0, x1, z1, floors, more = {}] = h;
     const pile = piles[chunk((z0 + z1) / 2)];
-    ruin(pile, x0, z0, x1, z1, floors, n * 31 + 3, more);
+    ruin({ ...pile, inside }, x0, z0, x1, z1, floors, n * 31 + 3, more);
     // Grus langs veggene, der man ikke går.
     if (!more.open) for (const [ax, az, bx, bz] of [[x1, z0 - 0.3, x0, z0 - 0.3], [x0, z1 + 0.3, x1, z1 + 0.3], [x0 - 0.3, z0, x0 - 0.3, z1], [x1 + 0.3, z1, x1 + 0.3, z0]]) {
       if (ax > 1 && ax < WIDE - 1) drift(pile.edge, ax, az, bx, bz, (x, z) => base.at(Math.min(WIDE, Math.max(0, x)), z), n * 7 + ax, 1.3, 0.55);
@@ -233,7 +235,7 @@ export async function build(bane, renderer) {
   const small = [];
   const nearby = (m, c, reach) => { group.add(m); small.push({ m, z0: c * 31, z1: c < 4 ? c * 31 + 31 : LONG, reach }); };
   for (const [c, p] of piles.entries()) for (const [kind, pile] of Object.entries(p)) if (!pile.empty) nearby(pile.mesh(mats[kind]), c, { iron: 48, cards: 48, edge: 48 }[kind] ?? 999);
-  group.add(sand.mesh(mats.sand));
+  group.add(sand.mesh(mats.sand), rooms(inside, puss));
   const skyline = new Pile();
   for (const [n, [x, z, w, f]] of FAR.entries()) far(skyline, x, z, w, f, n * 17 + 5);
   group.add(skyline.mesh(mats.wood));

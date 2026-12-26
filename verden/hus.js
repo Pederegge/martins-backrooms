@@ -240,7 +240,7 @@ export function windows(panes, rooms) {
     uniforms: { ...look.shared, uRooms: { value: rooms } },
     vertexShader: /* glsl */`
       attribute vec4 at; attribute vec3 across, up;
-      varying vec2 vUv; varying vec3 vWorld, vEye, vOut; varying float vSeed;
+      varying vec2 vUv; varying vec3 vWorld; flat varying vec3 vEye, vOut; flat varying float vSeed;
       void main() {
         vec3 w = at.xyz + across * position.x * ${PANE.wide.toFixed(2)} + up * position.y * ${PANE.high.toFixed(2)};
         vec3 out_ = cross(across, up), eye = cameraPosition - at.xyz;
@@ -250,7 +250,7 @@ export function windows(panes, rooms) {
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uRooms, uNoise; uniform float uDay, uLow; uniform vec3 uDaylight;
-      varying vec2 vUv; varying vec3 vWorld, vEye, vOut; varying float vSeed;
+      varying vec2 vUv; varying vec3 vWorld; flat varying vec3 vEye, vOut; flat varying float vSeed;
       ${look.SUN}
       ${look.FINISH}
       float hash(float n) { return fract(sin(n * 91.7) * 437.5); }
