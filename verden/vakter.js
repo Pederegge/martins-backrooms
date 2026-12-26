@@ -19,7 +19,7 @@ export const GUARD = {
   gone: 7,          // så lenge blir den liggende
   sinks: 1.4,       // og så lenge bruker den på å synke ned i støvet til slutt
 };
-const FILE = './figurer/vakt.glb';
+const FILE = './figurer/vakt-lett.glb';
 const STAND_IN = './figurer/romvesen.glb'; // til den ordentlige er ferdig
 const SMALL = 0.62;
 

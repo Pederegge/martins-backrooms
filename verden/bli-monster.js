@@ -110,7 +110,7 @@ export class BeTheMonster {
   }
 
   newApe() {
-    const chimp = new Chimp(this.file, this.game.figureLight, this.group, { x: 0, z: 0, heading: 0 });
+    const chimp = new Chimp(this.file, this.game.figureLight, this.group, { x: 0, z: 0, heading: 0, whole: true });
     const a = { chimp, state: 'gjemt', offset: Math.random() * 9 };
     chimp.onStep = (at) => { if (a.state === 'flykter' && at.distanceTo(this.game.head) < SHOWN) this.game.sound.from('steg', at.toArray(), { level: 0.4, rate: 1.6, reach: 3 }); };
     return a;

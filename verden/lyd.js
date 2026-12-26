@@ -203,7 +203,7 @@ export class Soundscape {
       gain.gain.value = level;
       const panner = this.way(at, reach);
       // Er det en vegg imellom, blir den dumpere. Det aller største høres gjennom alt.
-      const walls = this.ear && reach < 10 && Math.hypot(at[0] - this.ear.x, at[2] - this.ear.z) > 3 ? this.bane.wallsBetween(this.ear.x, this.ear.z, at[0], at[2], 3) : 0;
+      const walls = !this.ground && this.ear && reach < 10 && Math.hypot(at[0] - this.ear.x, at[2] - this.ear.z) > 3 ? this.bane.wallsBetween(this.ear.x, this.ear.z, at[0], at[2], 3) : 0;
       if (walls) gain.connect(new BiquadFilterNode(this.context, { type: 'lowpass', frequency: [0, 2400, 1500, 1000][walls] })).connect(panner);
       else gain.connect(panner);
       const source = play(this.context, buffer, name, gain);
@@ -213,8 +213,9 @@ export class Soundscape {
   }
 
   // En hånd treffer noe. side er 'L' eller 'R', wall og trunk sier hva den traff, og force går fra 0 til 1.
+  // ground settes av filmene som foregår et annet sted enn på kartet.
   touch(side, at, force, { wall = false, trunk = null, under = false } = {}) {
-    const kind = underlagAt(this.bane, at.x, at.z, trunk ? (trunk.stand ? 'vegg' : 'stamme') : wall ? 'vegg' : null);
+    const kind = this.ground ? (trunk || wall ? 'tre' : this.ground) : underlagAt(this.bane, at.x, at.z, trunk ? (trunk.stand ? 'vegg' : 'stamme') : wall ? 'vegg' : null);
     this.underlag.touch(side, kind, at, force, under);
     return kind;
   }

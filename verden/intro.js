@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { Film } from './film.js';
 import { LENGTH, Operation } from './inngrep.js';
-import { Jungle, START, jungleMap, restJungle } from './jungel.js';
+import { Jungle, START, jungleMap, restJungle, roarAt } from './jungel.js';
 import { load } from './lyd.js';
-import { GLOWING, Space, earth, restSpace, shader, solid } from './kosmos.js';
+import { GLOWING, Space, earth, restSpace, shader } from './kosmos.js';
 import { LOGO, logoTexture } from './logo.js';
 import { Lessons } from './ovelser.js';
 import { Puddle } from './pytt.js';
+import { Bay } from './skiprom.js';
 import { HIGH, Ufo } from './ufo.js';
 import { FRIENDS, Mate } from './apeliv.js';
 import { Cuddle } from './kos.js';
@@ -56,6 +57,14 @@ const behind = () => shader({ uShow: { value: 0 } }, `uniform float uShow;
     #include <colorspace_fragment>
   }`, GLOWING);
 
+// Står noen mellom deg og skiltet, eller like ved siden av det?
+function inFront(x, z, head, board) {
+  const [dx, dz] = [board.x - head.x, board.z - head.z];
+  const l = Math.hypot(dx, dz) || 1;
+  const along = ((x - head.x) * dx + (z - head.z) * dz) / l;
+  return along > -0.2 && along < l + 0.7 && Math.abs((x - head.x) * dz - (z - head.z) * dx) / l < 0.85;
+}
+
 export class Intro extends Film {
   constructor(game) {
     super(game, 700);
@@ -75,7 +84,12 @@ export class Intro extends Film {
     this.window();
     this.operation = new Operation(game, this.group);
     this.title();
-    game.sound.atmos.place = null;
+    game.sound.atmos.place = 'dag';
+    game.sound.ground = 'gress';
+    game.sound.underlag.ready(['gress', 'tre']);
+    game.sound.prepare('vinger', 'papegoye');
+    this.falls = game.sound.hold('foss', roarAt, { reach: 7 });
+    this.falls.set({ level: 1.2 });
     if (game.me) game.me.legs = true; // beina er dine til de tar dem
     if (this.skippable) game.say(game.inVR ? 'Hold A to skip' : 'Hold Enter to skip', 4);
   }
@@ -135,7 +149,17 @@ export class Intro extends Film {
     const { game: { head }, place } = this;
     if (!place) return;
     if (this.puddle?.done) Object.assign(place.home, { x: head.x, z: Math.max(17, head.z - 3), r: 4 });
-    if (this.puddle?.done && this.mates.length) this.cuddle.update(delta, this.mates);
+    // Mens du velger på skiltet, holder de seg unna det, så ingen står foran knappene.
+    const board = this.lessons?.choice && this.lessons.board.visible ? this.lessons.board.position : null;
+    this.open ??= place.free;
+    place.free = board ? (x, z) => this.open(x, z) && !inFront(x, z, head, board) : this.open;
+    if (board) {
+      for (const m of this.mates) {
+        if (m.act?.name === 'seek') m.leave();
+        const { chimp } = m;
+        if (inFront(chimp.x, chimp.z, head, board)) { const side = (chimp.x - head.x) * (board.z - head.z) - (chimp.z - head.z) * (board.x - head.x) > 0 ? 1 : -1; const l = Math.hypot(board.x - head.x, board.z - head.z) || 1; chimp.x += (side * (board.z - head.z) / l) * 1.6 * delta; chimp.z -= (side * (board.x - head.x) / l) * 1.6 * delta; }
+      }
+    } else if (this.puddle?.done && this.mates.length) this.cuddle.update(delta, this.mates);
     for (const m of this.mates) {
       const far = Math.hypot(place.home.x - m.x, place.home.z - m.z);
       m.update(delta, head, far > 8 || (m.coming && far > 3) ? { ...place.home, close: 3 } : null);
@@ -200,22 +224,10 @@ export class Intro extends Film {
     this.lightFrom = this.sun.clone();
     this.earth = earth(this.sun);
     this.room.add(this.earth);
-    const wall = solid('#4a555a', { light: [0.09, 0.13, 0.14], shine: 0.8 });
-    const metal = solid('#7d8a8e', { light: [0.12, 0.2, 0.2], shine: 1.4 });
-    const cyan = solid('#28f0d0', { glow: 0.9 });
-    const add = (g, m, z, x = 0, y = 0) => { const mesh = new THREE.Mesh(g, m); mesh.position.set(x, y, z); this.room.add(mesh); return mesh; };
-    add(new THREE.RingGeometry(1.75, 9, 48), wall, -2.6);
-    add(new THREE.TorusGeometry(1.8, 0.13, 12, 48), metal, -2.55);
-    add(new THREE.TorusGeometry(2.05, 0.02, 6, 48), cyan, -2.52);
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      add(new THREE.BoxGeometry(0.12, 0.3, 0.12), metal, -2.52, Math.cos(a) * 2.35, Math.sin(a) * 2.35).rotation.z = a - Math.PI / 2;
-    }
-    wall.side = THREE.DoubleSide;
-    add(new THREE.CylinderGeometry(4.2, 4.2, 12, 10, 1, true).rotateX(Math.PI / 2), wall, 3);
-    for (const z of [-1.4, 0.6, 2.6, 4.6]) add(new THREE.TorusGeometry(4.1, 0.16, 8, 10), metal, z);
-    for (const [x, y] of [[-3.3, 2.3], [3.3, 2.3], [-3.3, -2.3], [3.3, -2.3]]) add(new THREE.BoxGeometry(0.04, 0.04, 11), cyan, 3, x, y);
-    this.eyes = add(new THREE.PlaneGeometry(3.4, 3.4), behind(), -2.45);
+    this.bay = new Bay(this.room, this.game.renderer);
+    this.eyes = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), behind());
+    this.eyes.position.set(0, 0, -2.5);
+    this.room.add(this.eyes);
     this.room.visible = false;
   }
 
@@ -320,7 +332,9 @@ export class Intro extends Film {
     this.stand();
     const { game, spot } = this;
     const u = this.jungle.uniforms;
-    if (t < 0.1) spot.set(game.head.x, game.head.z - 13);
+    if (t < 0.1) { spot.set(game.head.x, game.head.z - 13); game.sound.atmos.place = null; } // alt som lever, blir stille på én gang
+    this.once('vinger', 0.15);
+    this.once('papegoye', 0.35);
     if (t > 1) { this.music = 'skog'; game.sound.atmos.place = 'natt'; }
     this.steps(delta);
     this.once('torden', 0.4);
@@ -475,6 +489,8 @@ export class Intro extends Film {
     game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
     this.world.visible = false;
     game.sound.atmos.place = 'skip';
+    game.sound.ground = null;
+    this.falls.stop();
     this.music = 'romskip';
     this.gather();
     this.go('vindu');
@@ -531,6 +547,9 @@ export class Intro extends Film {
     this.room.position.set(0, 0, 0);
     this.game.shake.move(this.room, 0.014, 0.006);
     this.space.update(delta, { show: 1, warp, speed: this.speed, galaxy: t > OUT - 1 ? 1 : 0, sun: t > OUT - 1 ? 1 : 0 });
+    // Lyset fra jorda, og så fra stjernene som strekker seg ut. Strømmen blir svakere mot slutten.
+    const [near, late] = [this.earth.visible ? 1 - 0.75 * away : 0, smooth(t, NIGHT - 5, NIGHT - 2)];
+    this.bay.update([0.05, 0.09, 0.13].map((c, i) => c + near * [0.42, 0.66, 0.9][i] + warp * [0.7, 0.9, 1.3][i] + 0.12 * (t > OUT ? [1.3, 0.8, 1.1][i] : 0)), 1 - 0.7 * late);
     // Noe står bak deg. Det synes i glasset, og kommer nærmere.
     const seen = Math.max(smooth(t, 6, 8.5) * (1 - smooth(t, LEAVE, WARP)), 1.3 * smooth(t, NIGHT - 4.5, NIGHT - 2));
     this.eyes.material.uniforms.uShow.value = seen;
@@ -563,7 +582,7 @@ export class Intro extends Film {
 
   dispose() {
     const { game } = this;
-    this.over = true;
+    this.over = this.bay.over = true;
     this.operation.stop();
     this.hum?.stop();
     this.lessons.close();
@@ -572,7 +591,8 @@ export class Intro extends Film {
     this.ape?.dispose();
     if (game.me) game.me.legs = false;
     this.wordsMap.dispose();
-    if (game.sound) { game.sound.emitters = this.emitters; game.sound.atmos.place = undefined; }
+    this.falls.stop();
+    if (game.sound) { game.sound.emitters = this.emitters; game.sound.atmos.place = undefined; game.sound.ground = null; }
     game.bane = this.home;
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
     game.scene.remove(this.world);

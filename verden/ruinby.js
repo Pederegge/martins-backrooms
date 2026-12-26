@@ -289,6 +289,10 @@ export async function build(bane, renderer) {
   rubble(bane, mats.chips).forEach(([m, c]) => nearby(m, c, 34));
   await rest();
   const [titan, kraken] = await Promise.all([makeTitan(ruinlys), makeKraken(ruinlys)]);
+  // Bildene til skjermkortet mens det er mørkt, ellers hakker det når de reiser seg. Ett om gangen.
+  const skins = new Set();
+  for (const { root } of [titan, kraken]) root.traverse((o) => { for (const { value } of Object.values(o.material?.uniforms ?? {})) if (value?.isTexture && value.image) skins.add(value); });
+  for (const skin of skins) { renderer?.initTexture(skin); await rest(); }
   const gate = theGate(mats);
   const breach = theBreach(lintel.mesh(mats.concrete), mats, gate);
   // Kråker på biler og sperringer, og måker ved vannet. De letter når du eller titanen kommer nær.
