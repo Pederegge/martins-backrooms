@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { GLANCE } from './lett.js';
 import { air } from './ruinlys.js';
-import { shared } from './flater.js';
+import { join, shared } from './flater.js';
 import { gap as flat } from './smaatt.js';
+import { STREAK, STREAK_LIGHT, strip } from './striper.js';
 
 // Alle tider er i sekunder, og avstander i meter.
 export const TITAN = {
@@ -82,12 +83,30 @@ function warning() {
 class Ray {
   constructor(scene) {
     this.uniforms = { ...air, uNoise: shared.uNoise, uTint: { value: PALE.clone() }, uFrom: { value: new THREE.Vector3() }, uTo: { value: new THREE.Vector3() }, uWide: { value: new THREE.Vector2(0.2, 5) }, uMuch: { value: 0 } };
-    this.mesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.06, 1, 20, 1, false).translate(0, 0.5, 0), new THREE.ShaderMaterial({
+    this.mesh = new THREE.Mesh(join([new THREE.CylinderGeometry(1, 0.06, 1, 20, 1, false).translate(0, 0.5, 0), strip()]), new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: 'varying vec3 vP; void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
-      fragmentShader: /* glsl */`
-        uniform sampler2D uNoise; uniform vec3 uTint, uFrom, uTo; uniform vec2 uWide; uniform float uMuch, uTime, uDim; varying vec3 vP;
+      vertexShader: /* glsl */`
+        uniform vec3 uFrom, uTo; varying vec3 vP, vStrip;
+        ${STREAK}
         void main() {
+          vP = (modelMatrix * vec4(position, 1.0)).xyz;
+          vStrip = vec3(position.xz, 0.0);
+          if (position.y > 5.0) { // stripa over øyet, sterkest når det ser mot deg
+            vStrip.z = 1.0 + streakSeen(uFrom) * mix(0.3, 1.0, smoothstep(0.2, 0.95, dot(normalize(cameraPosition - uFrom), normalize(uTo - uFrom)))) * smoothstep(6.0, 14.0, distance(uFrom, cameraPosition));
+            vP = streak(uFrom, position.xz, vec2(0.5, 0.018));
+            vP = cameraPosition + (vP - cameraPosition) * 0.94;
+          }
+          gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+        }`,
+      fragmentShader: /* glsl */`
+        uniform sampler2D uNoise; uniform vec3 uTint, uFrom, uTo; uniform vec2 uWide; uniform float uMuch, uTime, uDim; varying vec3 vP, vStrip;
+        ${STREAK_LIGHT}
+        void main() {
+          if (vStrip.z > 0.5) {
+            gl_FragColor = vec4(streakLight(vStrip.xy, uTint) * (vStrip.z - 1.0) * uMuch * 1.6 * uDim, 1.0);
+            #include <colorspace_fragment>
+            return;
+          }
           vec3 d = normalize(vP - cameraPosition), axis = uTo - uFrom, w = cameraPosition - uFrom;
           float long_ = length(axis); axis /= long_;
           float b = dot(d, axis), e = dot(axis, w), k = max(1.0 - b * b, 0.09);
