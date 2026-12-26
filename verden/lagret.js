@@ -6,6 +6,7 @@ const own = (key) => (TESTING ? `${key}.test` : key); // på testdager røres ik
 const STORE = own('chimps.lagret');
 const SINGLE = own('chimps.ettliv'); // turen i modusen Ett liv
 const HOME = own('chimps.hjemme');
+const GANG = own('chimps.gjengen'); // hvem av vennene som mangler
 const NEW = own('chimps.ny');        // sann til du er kommet forbi den første banen
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -51,6 +52,24 @@ export function readTrip(single = false) {
 export function madeIt() {
   write(HOME, true);
   dropTrip();
+}
+
+// Vennene som ikke kom med hjem, og om alle fire noen gang har kommet hjem uten at noen gikk tapt. Den som var hjemme før dette fantes, mangler ingen.
+export function gang() {
+  const g = read(GANG);
+  return { lost: Array.isArray(g?.lost) ? [0, 1, 2].filter((id) => g.lost.includes(id)) : [], gold: g?.gold === true };
+}
+
+// ids er dem du kom hjem med.
+export function cameHome(ids) {
+  const lost = [0, 1, 2].filter((id) => !ids.includes(id));
+  write(GANG, { lost, gold: gang().gold || !lost.length });
+}
+
+// Du hentet en av dem i arenaen, se hente.js.
+export function broughtBack(id) {
+  const g = gang();
+  write(GANG, { ...g, lost: g.lost.filter((other) => other !== id) });
 }
 
 export const wasHome = () => read(HOME) === true;

@@ -5,7 +5,8 @@ import { Ufo } from './ufo.js';
 import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
 import { Cuddle } from './kos.js';
-import { keepsake } from './pynt.js';
+import { Claps } from './klapp.js';
+import { Stone } from './steinen.js';
 import { Unlock } from './laas.js';
 import * as look from './flater.js';
 import { Jungle, START, STUMP, jungleMap, restJungle, roarAt } from './jungel.js';
@@ -31,10 +32,13 @@ export function wood(bane, home) {
 const smooth = THREE.MathUtils.smoothstep;
 
 export class Homecoming {
-  constructor(game, ids) {
+  // rescue er sant når du kan hente dem som mangler, se steinen.js.
+  constructor(game, ids, rescue = true) {
     this.game = game;
     this.time = 0;
     this.ids = ids;
+    this.rescue = rescue;
+    this.claps = new Claps(game);
     this.mates = [];
     this.before = { bane: game.bane, emitters: game.sound.emitters, light: game.me?.figure.light };
     game.sound.emitters = [];
@@ -66,7 +70,7 @@ export class Homecoming {
     if (game.me) { game.me.figure.samples = null; game.me.figure.light = light; }
     this.place = wood(bane, { x: 31, z: 45, r: 4 });
     this.lost = FRIENDS.filter((f) => !ids.includes(f.id));
-    this.cuddle = new Cuddle(game);
+    this.cuddle = new Cuddle(game, this.claps);
     this.unlock = new Unlock(game, (x, z) => bane.earthAt(x, z));
     if (this.lost.length) this.memory();
     if (ids.length) loadApes().then((file) => {
@@ -93,6 +97,8 @@ export class Homecoming {
     this.jungle.uniforms.uDusk.value = Math.max(EVENING * smooth(this.time, ...SINKS), this.taken === undefined ? 0 : smooth(this.taken, 0, COMES + 2));
     if (this.taken === undefined && head.y > STUMP.top + 0.6 && Math.hypot(head.x - STUMP.x, head.z - STUMP.z) < STUMP.r + 0.75) this.taken = 0; // i brillene holder det å henge over kanten
     if (this.taken !== undefined) { this.unlock.update(delta, null); this.take(delta); return; }
+    this.claps.update(delta);
+    if (this.stone && this.rescue && this.time > MOURN) this.fetch ??= this.stone.update(delta);
     // De holder seg der du er, men gjør som de vil.
     this.way ??= new THREE.Vector2(game.forward.x, game.forward.z).normalize();
     Object.assign(place.home, { x: head.x + 2.6 * this.way.x, z: head.z + 2.6 * this.way.y });
@@ -117,19 +123,8 @@ export class Homecoming {
 
   // En flat stein ved stien, med det de andre hadde på seg.
   memory() {
-    const y = this.bane.earthAt(REST.x, REST.z);
-    const stone = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 2).scale(1, 0.32, 0.8), look.prop('#6d6f64', { light: [0.5, 0.5, 0.42], shine: 0.1 }));
-    stone.position.set(REST.x, y + 0.03, REST.z);
-    stone.rotation.y = 0.5;
-    this.group.add(stone);
-    this.rest = new THREE.Vector3(REST.x, y + 0.14, REST.z);
-    this.lost.forEach((f, i) => {
-      const mesh = keepsake(f.wears, 0.75);
-      const n = this.lost.length;
-      mesh.position.set(REST.x + 0.2 * (i - (n - 1) / 2), y + 0.15 - 0.03 * Math.abs(i - (n - 1) / 2), REST.z + (i % 2 ? 0.07 : -0.04));
-      if (n > 1) mesh.scale.setScalar(0.8);
-      this.group.add(mesh);
-    });
+    this.stone = new Stone(this.game, this.group, { ...REST, y: this.bane.earthAt(REST.x, REST.z) }, this.lost, this.claps);
+    this.rest = this.stone.top;
   }
 
   // En ny UFO. Den vil bare ha deg, og vennene dine løper og gjemmer seg.
@@ -177,6 +172,7 @@ export class Homecoming {
   dispose() {
     const { game, before } = this;
     this.over = true;
+    this.stone?.dispose();
     this.unlock.dispose();
     for (const m of [...this.mates]) m.dispose();
     game.bane = before.bane;

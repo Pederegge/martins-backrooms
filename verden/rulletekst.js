@@ -20,15 +20,15 @@ const EVERY = 2.3;        // sekunder mellom dem
 const SET = 55;           // nærmere enn dette henger de stille. Før det følger de kursen din, så du alltid flyr forbi dem
 const ROOM = 7;           // så mange meter over deg går kanten av skiltet, så vennene på dashbordet ikke står foran
 const LEAN = 0.3;          // annethvert skilt er litt til venstre, og annethvert litt til høyre, i bredder
-export const LONG = SIGNS.length * EVERY + 4; // sekunder til det siste er bak deg
+export const LONG = (SIGNS.length + 1) * EVERY + 4; // sekunder til det siste er bak deg
 
 const [at, side, up] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const turned = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class Credits {
-  // flight er flyturen, se flytur.js. Skiltene står i det samme rommet som steinene.
-  constructor(flight) {
+  // flight er flyturen, se flytur.js. Skiltene står i det samme rommet som steinene. home er hvor mange av de fire som kommer hjem, med deg.
+  constructor(flight, home = 4) {
     this.flight = flight;
     this.time = 0;
     this.next = 0;
@@ -48,7 +48,8 @@ export class Credits {
     pen.textAlign = 'center';
     pen.lineJoin = 'round';
     let y = 0;
-    this.signs = SIGNS.map((lines, i) => {
+    const last = home === 4 ? [['Nobody', 92], ['gets left.', 92]] : [[home > 1 ? `${home} of 4` : 'Only you', 104], ['came home.', 72]];
+    this.signs = [...SIGNS, last].map((lines, i) => {
       const top = y;
       let wide = LOGO_WIDE;
       if (lines) {
