@@ -14,6 +14,7 @@ import { GLOWING, loadSpace, shader } from './kosmos.js';
 import { load } from './lyd.js';
 import { gap, outlined } from './medspillere.js';
 import { Pile } from './ruinlys.js';
+import { Shout } from './rop.js';
 import { HIGH, Ufo } from './ufo.js';
 import { outside } from './vakter.js';
 import { ground } from './villmark.js';
@@ -279,30 +280,12 @@ export class Stump {
 
   // Ropet står over den som roper.
   shout(m) {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 96 });
-    const pen = canvas.getContext('2d');
-    pen.font = '900 76px ui-rounded, system-ui, sans-serif';
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    pen.lineWidth = 12;
-    pen.strokeStyle = '#0b1512';
-    pen.strokeText('RUN!', 128, 50);
-    pen.fillStyle = '#ffe27a';
-    pen.fillText('RUN!', 128, 50);
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
-    this.call = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false }));
-    this.call.scale.set(1.1, 0.41, 1);
-    this.call.renderOrder = 6;
-    this.call.position.set(0, 1.25 / m.size, 0);
-    m.chimp.root.add(this.call);
+    this.call = new Shout(m.chimp.root, 1.25 / m.size);
   }
 
   hush() {
     if (!this.call) return;
-    this.call.removeFromParent();
-    this.call.material.map.dispose();
-    this.call.material.dispose();
+    this.call.dispose();
     this.call = null;
   }
 
