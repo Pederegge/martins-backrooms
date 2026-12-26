@@ -47,6 +47,17 @@ const THINGS = {
     for (const [turn, long, y] of [[0.5, 0.12, 0.012], [-0.75, 0.08, -0.018]]) parts.push(paint(new THREE.BoxGeometry(0.004, long, 0.002).rotateZ(turn).rotateY(0.16).translate(0.096, y, 0), '#dfe6e2'));
     return parts;
   },
+  // Radioen til Pip, laget av det han fant: en trekasse, en blikkboks til høyttaler, knapper og en bøyd antenne.
+  radio() {
+    const parts = [paint(new THREE.BoxGeometry(0.34, 0.2, 0.13).translate(0, 0.1, 0), '#8a5a34')];
+    parts.push(paint(new THREE.BoxGeometry(0.36, 0.018, 0.15).translate(0, 0.205, 0), '#6b4326'), paint(new THREE.BoxGeometry(0.36, 0.018, 0.15).translate(0, 0.006, 0), '#6b4326'));
+    parts.push(paint(new THREE.CylinderGeometry(0.072, 0.072, 0.03, 22).rotateX(Math.PI / 2).translate(-0.075, 0.105, 0.072), '#b9b2a2'), paint(new THREE.CylinderGeometry(0.06, 0.06, 0.006, 22).rotateX(Math.PI / 2).translate(-0.075, 0.105, 0.088), '#2d2b28'));
+    for (let i = -2; i < 3; i++) parts.push(paint(new THREE.BoxGeometry(0.1, 0.005, 0.004).translate(-0.075, 0.105 + i * 0.019, 0.093), '#b9b2a2'));
+    parts.push(paint(new THREE.BoxGeometry(0.12, 0.045, 0.012).translate(0.085, 0.145, 0.067), '#f2c66a'), paint(new THREE.BoxGeometry(0.004, 0.04, 0.004).translate(0.1, 0.145, 0.075), '#a02c1c'));
+    for (const x of [0.055, 0.12]) parts.push(paint(new THREE.CylinderGeometry(0.02, 0.023, 0.028, 14).rotateX(Math.PI / 2).translate(x, 0.07, 0.076), '#b3552e'));
+    parts.push(paint(new THREE.CylinderGeometry(0.004, 0.005, 0.2, 6).translate(0, 0.1, 0).rotateZ(-0.25).translate(0.13, 0.21, 0), '#c9c4b8'), paint(new THREE.CylinderGeometry(0.003, 0.004, 0.14, 6).translate(0, 0.07, 0).rotateZ(-0.95).translate(0.18, 0.4, 0), '#c9c4b8'));
+    return parts;
+  },
   // Trekuler på en snor, med en grønn stein foran.
   beads() {
     const parts = [];
@@ -68,7 +79,7 @@ const WORN = {
   glasses: ['Hode', [0, 0.13, 0.238], [0, 0, 0]],
 };
 // Så høyt over bakken ligger det når det er mistet, og hvor mye det er vridd da.
-const LYING = { scarf: [0.05, [0.05, 0, 0]], beads: [0.03, [0, 0, 0]], flower: [0.04, [-1.3, 0, 0]], acorn: [0.02, [0, 0, 0.12]], glasses: [0, [0, 0, 0]] };
+const LYING = { scarf: [0.05, [0.05, 0, 0]], beads: [0.03, [0, 0, 0]], flower: [0.04, [-1.3, 0, 0]], acorn: [0.02, [0, 0, 0.12]], glasses: [0.09, [-0.5, 0, 0.12]], radio: [0, [0, 0, 0]] };
 
 const shapes = new Map();
 function shape(kind, lying = false) {

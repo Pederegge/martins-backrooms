@@ -7,7 +7,9 @@ import { Glimpse } from './blikk.js';
 import { wood } from './hjemkomst.js';
 import { Jungle, STUMP, jungleMap, loadJungle, restJungle } from './jungel.js';
 import { falling } from './ruinlys.js';
+import { keepsake } from './pynt.js';
 import { gap } from './smaatt.js';
+import { Ufo } from './ufo.js';
 
 const YOU = { x: STUMP.x + 0.1, z: STUMP.z + 3.6 }; // der du sitter, ved foten av stubben
 const PATIENCE = 8;     // så lenge ventes det på jungelen og apene
@@ -15,13 +17,99 @@ const DUSK = 0.42;
 const smooth = THREE.MathUtils.smoothstep;
 
 // Hvert minne: hvem det handler om, hvor de andre sitter, og når ordene kommer. talk er [sekund, lyd, tekst, sekunder].
+// play er det de gjør i minnet. Den kalles i hvert bilde med minnet, sekundene og tiden siden sist, etter at apene er flyttet på.
 const STORIES = {
+  // Den største halvdelen av skjerfet.
   scarf: {
     who: 0, long: 12.4,
     sit: { 0: [0.06, -1.3], 2: [-0.85, -1.6], 1: [1.0, -1.5] }, // målt fra deg
     talk: [[1.1, 'minne-skjerf1', '“It was raining.”', 1.7], [3.2, 'minne-skjerf2', '“Bo gave me half his scarf.”', 2.4], [6.1, 'minne-skjerf3', '“The bigger half.”', 1.8], [9.4, 'minne-skjerf4', '“Nobody gets left,” he said.', 2.4]],
     gives: [2.6, 5.4],      // Bo rekker deg enden av skjerfet
-    claps: [7.6, 1, 0],     // Kiki klapper to ganger, og Bo svarer
+    play(r) { if (r.at(7.6)) { r.clap(1, 2); r.clap(0, 1, 1.0); } }, // Kiki klapper to ganger, og Bo svarer
+  },
+  // Kiki lærer deg klappespillet en gang til. Så faller Pip ned fra et tre.
+  flower: {
+    who: 1, long: 14.6,
+    sit: { 1: [0.06, -1.3], 0: [-1.15, -1.9], 2: [0.95, -1.75] },
+    talk: [[7.6, 'minne-blomst1', '“I was going to tell her something.”', 2.4], [10.6, 'minne-blomst2', '“Then Pip fell out of a tree.”', 2.4]],
+    play(r, t, delta) {
+      const pip = r.mates.find((m) => m.id === 2);
+      if (t < 9.9) { pip.up = true; pip.chimp.root.visible = false; }
+      if (r.at(0.8) || (r.at(4.4) && !r.clapped)) r.clap(1, 2);
+      if (r.at(2.6)) r.game.say('Clap twice.', 3);
+      const { claps } = r.game.quest;
+      claps.update(delta);
+      if (claps.twice && t < 9) { r.clapped = true; r.clap(1, 1); }
+      if (r.at(9.9)) {
+        pip.up = false;
+        pip.chimp.root.visible = true;
+        pip.chimp.ground += 3.4;
+        pip.cry('sjimp-skrik2', 1);
+      }
+      if (r.at(10.35)) { r.noiseAt('kroppsfall', pip, 0.9); r.game.shudder?.(0.3, 90); pip.begin('knocked', { length: 2.6 }); }
+      if (r.at(11.2)) { for (const m of r.mates) if (m !== pip) m.begin('hop', { length: 2.4 }); }
+    },
+  },
+  // Pip advarte dere om det som var på radioen. Da de er ferdige med å le, er det noen som svarer på den.
+  glasses: {
+    who: 2, long: 9.6,
+    sit: { 2: [-0.12, -1.3], 1: [0.95, -1.5], 0: [-1.1, -1.7] },
+    radio: [0.48, -1.2],
+    talk: [[1.0, 'minne-briller1', '“Pip said it was dangerous.”', 2.1], [3.9, 'minne-briller2', '“Pip says that about soup.”', 2.2]],
+    play(r, t) {
+      const pip = r.owner;
+      if (r.at(0.3)) { pip.begin('warn', { length: 3 }); r.mates.find((m) => m.id === 1).begin('unpick', { length: 6, at: r.radio.position.clone().add(new THREE.Vector3(0.05, 0.2, 0)) }); }
+      if (r.at(4.6)) r.mates.find((m) => m.id === 0).begin('hop', { length: 1.6 });
+      if (r.at(6.6)) {
+        r.game.sound.from('svar', r.radio.position.toArray(), { level: 1.6, reach: 5 });
+        r.game.shudder?.(0.4, 700);
+        for (const m of r.mates) m.leave();
+        pip.begin('cower', { length: 4 });
+      }
+      r.jungle.uniforms.uDusk.value = DUSK + 0.4 * smooth(t, 6.6, 9);
+    },
+  },
+  // Det du har prøvd å ikke tenke på. Du ser deg selv løpe.
+  radio: {
+    long: 9.2, you: { x: 31.9, z: 46.4 }, beam: { x: 30.2, z: 39.6 },
+    sit: { 1: [-1.7, -6.8], 0: [-1.7, -6.8], 2: [-1.7, -6.8] },
+    radio: [-0.6, -1.75],
+    talk: [[1.5, 'minne-radio1', '“They went up.”', 1.6], [4.0, 'minne-radio2', '“I ran the other way.”', 2.2], [7.0, 'minne-radio3', '“I’m done running.”', 2]],
+    play(r, t, delta) {
+      const { game: { head, sound }, jungle: { uniforms: u }, story: { beam } } = r;
+      r.ufo ??= new Ufo(r.world);
+      if (r.at(0.05)) { sound.from('straale', [beam.x, 3, beam.z], { level: 0.9, reach: 9 }); r.you.begin('cower', { length: 9 }); }
+      const out = 1 - smooth(t, 6.4, 7);
+      r.spot ??= new THREE.Vector2(beam.x, beam.z);
+      u.uSpot.value.copy(r.spot);
+      u.uGlow.value = out;
+      u.uBeam.value = out;
+      u.uStorm.value = 0.7;
+      u.uDusk.value = 0.8;
+      r.ufo.update(40 + t, { spot: r.spot, ground: r.game.bane.earthAt(beam.x, beam.z), come: 1, beam: out, head, away: 0.02 * smooth(t, 6.6, 9.2) ** 2 });
+      // De henger i lyset og strekker seg etter deg, og blir borte én etter én.
+      for (const [i, m] of r.mates.filter((n) => n !== r.you).entries()) {
+        const { chimp } = m;
+        const rise = 0.5 + 0.95 * i + 0.75 * Math.min(t, 3 + i) + 3.4 * Math.max(0, t - 3 - i) ** 1.6;
+        chimp.x = beam.x + 0.65 * Math.sin(i * 2.1 + t * 0.3);
+        chimp.z = beam.z + 0.65 * Math.cos(i * 2.1 + t * 0.3);
+        chimp.ground = rise;
+        chimp.root.visible = rise < 9.5;
+        m.turn(delta, r.you.x, r.you.z, 4);
+        const hand = (s) => m.at(s * 0.2, 0.75 + 0.08 * Math.sin(t * 6 + s + i), 0.42);
+        chimp.update(delta, head, { look: new THREE.Vector3(r.you.x, 0.6, r.you.z), mood: 'horror', roll: 0.25 * Math.sin(t * 1.3 + i * 2), hands: { L: hand(1), R: hand(-1) } });
+      }
+      // Du ser opp på dem. Så snur du og løper, rett forbi der du står nå.
+      const { you } = r;
+      if (t > 2.1) {
+        if (r.at(2.15)) you.leave();
+        if (r.flee.length > 1 && gap(you, r.flee[0]) < 0.7) r.flee.shift();
+        if (gap(you, r.flee[0]) > 0.6) you.update(delta, head, { ...r.flee[0], close: 0.4, speed: 4.4 }); else you.chimp.root.visible = false;
+        r.steps = (r.steps ?? 0) - delta;
+        if (r.steps < 0 && t < 5.5) { r.steps = 0.19; r.noiseAt('steg', you, 0.9); }
+      } else you.update(delta, new THREE.Vector3(beam.x, 2.5, beam.z), { x: you.x, z: you.z, close: 1, act: 'cower' });
+    },
+    own: true,
   },
 };
 
@@ -32,7 +120,7 @@ const GREY = `float grey_ = dot(gl_FragColor.rgb, vec3(0.3, 0.56, 0.14));
 // Tar fargene ut av alt i group, unntatt det som står i keep.
 function drain(group, keep) {
   group.traverse((o) => {
-    if (!o.material || o === keep) return;
+    if (!o.material || keep.includes(o)) return;
     for (const m of [o.material].flat()) {
       if (m.userData.grey) continue;
       m.userData.grey = true;
@@ -74,8 +162,8 @@ export class Recall extends Glimpse {
   // kind er tingen du tok opp, se pynt.js.
   constructor(game, kind, done) {
     super(game, STORIES[kind].long, done, { clear: true });
-    Object.assign(this, { story: STORIES[kind], waited: 0, said: 0, mates: [], music: 'lobby' });
-    game.sound.prepare('regn', 'klapp-2', ...this.story.talk.map(([, name]) => name));
+    Object.assign(this, { kind, story: STORIES[kind], waited: 0, said: 0, mates: [], music: 'lobby' });
+    game.sound.prepare('regn', 'klapp-2', 'kroppsfall', 'svar', 'skurr', 'straale', 'steg', ...this.story.talk.map(([, name]) => name));
     Promise.all([loadApes(), loadJungle(game.renderer)]).then(([file]) => { this.file = file; }).catch((error) => { console.error(error); this.waited = PATIENCE; });
   }
 
@@ -107,31 +195,51 @@ export class Recall extends Glimpse {
     this.world.add(this.rain);
     const light = { at: (x, y, z, nx, ny) => new Float32Array(10).map((_, i) => (i < 3 ? [0.2, 0.21, 0.22][i] + 0.42 * (0.5 + 0.5 * ny) + 0.12 * nx : 0)) };
     if (game.me) { game.me.figure.samples = null; game.me.figure.light = light; game.me.legs = true; }
-    const place = wood(bane, { ...YOU, r: 1 });
+    const you = this.spotted = story.you ?? YOU;
+    const place = wood(bane, { ...you, r: 1 });
     this.mates = Object.entries(story.sit).map(([id, [dx, dz]]) => {
-      const mate = new Mate(this.file, light, this.world, place, { x: YOU.x + dx, z: YOU.z + dz, heading: Math.atan2(-dx, -dz), who: FRIENDS[id], legs: true, sound: game.sound });
+      const mate = new Mate(this.file, light, this.world, place, { x: you.x + dx, z: you.z + dz, heading: Math.atan2(-dx, -dz), who: FRIENDS[id], legs: true, sound: game.sound });
       mate.call = Infinity; // ingen småprat nå
-      return Object.assign(mate, { id: Number(id), spot: { x: YOU.x + dx, z: YOU.z + dz } });
+      return Object.assign(mate, { id: Number(id), spot: { x: you.x + dx, z: you.z + dz } });
     });
+    // Det som beholder fargen: tingen du tok opp.
     this.owner = this.mates.find((m) => m.id === story.who);
-    drain(this.world, this.owner.chimp.worn);
-    this.end = band(this.owner.chimp.worn.material);
-    this.world.add(this.end);
-    this.owner.chimp.figure.uniforms.uAura.value.set(0, 0, 0);
+    this.keep = this.owner ? [this.owner.also && this.owner.who.also === this.kind ? this.owner.also : this.owner.chimp.worn] : [];
+    if (story.radio) {
+      const [x, z] = [you.x + story.radio[0], you.z + story.radio[1]];
+      this.radio = keepsake('radio', 0.5);
+      this.radio.position.set(x, bane.earthAt(x, z), z);
+      this.radio.rotation.y = Math.atan2(-story.radio[0], -story.radio[1]) + 0.3;
+      this.world.add(this.radio);
+      if (!this.owner) this.keep.push(...this.radio.children);
+    }
+    if (story.beam) {
+      // Du, slik du var den gangen.
+      this.you = new Mate(this.file, light, this.world, place, { x: story.beam.x + 0.5, z: story.beam.z + 2.6, heading: Math.PI, legs: true, sound: game.sound });
+      this.you.call = Infinity;
+      this.mates.push(this.you);
+      this.flee = [{ x: you.x + 1.7, z: you.z - 1.6 }, { x: you.x + 1.9, z: you.z + 5 }]; // utenom deg, og bort
+      place.threat = () => 1;
+    }
+    drain(this.world, this.keep);
+    if (story.gives) this.world.add(this.end = band(this.owner.chimp.worn.material));
+    this.owner?.chimp.figure.uniforms.uAura.value.set(0, 0, 0);
     game.sound.emitters = [];
     game.sound.atmos.place = null;
-    this.patter = game.sound.hold('regn', [YOU.x, 5, YOU.z], { reach: 12 });
+    this.patter = game.sound.hold('regn', [you.x, 5, you.z], { reach: 12 });
     this.patter.set({ level: 0.9 });
+    if (story.radio) { this.noise = game.sound.hold('skurr', this.radio.position.toArray(), { reach: 2 }); this.noise.set({ level: 0.5 }); }
     game.sound.listen(this.long);
     game.camera.far = 300;
     game.camera.updateProjectionMatrix();
-    this.stand(YOU.x, YOU.z, this.owner.spot, -0.12);
+    this.stand(you.x, you.z, this.owner?.spot ?? story.beam, this.owner ? -0.12 : 0.02);
     game.cold = true;
   }
 
   play(delta) {
     const { game, story, owner, time } = this;
     const { head } = game;
+    this.before_ = time - delta;
     const next = story.talk[this.said];
     if (next && time > next[0]) {
       this.said++;
@@ -139,10 +247,10 @@ export class Recall extends Glimpse {
       game.sound.from(next[1], [head.x + 0.3 * f.x, head.y, head.z + 0.3 * f.z], { level: 1.5, reach: 4 });
       game.say(next[2], next[3]);
     }
-    const [asks, first, second] = story.claps;
-    const clap = (id, times, wait = 0) => { this.mates.find((m) => m.id === id).begin('clap', { length: 1.6 + wait, times, wait: 0.35 + wait }); };
-    if (time > asks && !this.clapped) { this.clapped = true; clap(first, 2); clap(second, 1, 1.0); }
-    const [from, to] = story.gives;
+    story.play(this, time, delta);
+    drain(this.world, this.keep); // skipet kommer litt etter resten
+    if (story.own) return;
+    const [from, to] = story.gives ?? [99, 99];
     const give = smooth(time, from, from + 0.9) * (1 - smooth(time, to, to + 0.8));
     for (const m of this.mates) {
       if (m === owner && give > 0) {
@@ -155,12 +263,21 @@ export class Recall extends Glimpse {
         chimp.update(delta, head, { look: head, mood: 'cosy', roll: 0.08 * give, hands: { L: reach, R: m.at(-0.05, 0.5, 0.16) } });
         continue;
       }
-      if (m === owner) this.end.visible = false;
-      const sits = m.act?.name === 'clap' ? null : { ...m.spot, close: 0.3, act: 'sit' };
+      if (m === owner && this.end) this.end.visible = false;
+      if (m.up) continue;
+      const sits = m.act && m.act.name !== 'sit' ? null : { ...m.spot, close: 0.3, act: 'sit' };
       if (gap(m, m.spot) > 0.5) Object.assign(m.chimp, m.spot);
       m.update(delta, head, sits);
     }
   }
+
+  // Sant bare i det bildet tiden går forbi when.
+  at(when) { return this.before_ <= when && this.time > when; }
+
+  // En av vennene klapper.
+  clap(id, times, wait = 0) { this.mates.find((m) => m.id === id).begin('clap', { length: 1.6 + wait, times, wait: 0.35 + wait }); }
+
+  noiseAt(name, mate, level) { this.game.sound.from(name, [mate.x, mate.chimp.ground + 0.3, mate.z], { level, reach: 4 }); }
 
   dispose() {
     super.dispose();
@@ -169,6 +286,7 @@ export class Recall extends Glimpse {
     this.before = null;
     for (const m of [...this.mates]) m.dispose();
     this.patter?.stop();
+    this.noise?.stop();
     game.bane = before.bane;
     if (game.sound) { game.sound.emitters = before.emitters; game.sound.atmos.place = undefined; }
     if (game.me) { game.me.figure.samples = null; Object.assign(game.me.figure, { light: before.light }); game.me.legs = before.legs; }

@@ -216,7 +216,7 @@ export class Quest {
     this.houses = this.houses.filter((h) => !bane.things.some((t) => t.type === 'portal' && inHouse(h, t.x, t.y)));
     this.shuffle();
     if (this.table && this.left > 0) this.raiseField();
-    this.traces = this.table && bane.key === 'martins-kart' && !wasHome() ? new LeftBehind(this, bane) : null; // hjemme igjen er det ingen å lete etter
+    this.traces = (bane.key === 'martins-kart' ? this.table && !wasHome() : ['havet', 'bum'].includes(bane.key)) ? new LeftBehind(this, bane) : null; // hjemme igjen er det ingen å lete etter
     this.traces?.addTo(this.group);
     this.smash = this.table && bane.key === 'martins-kart' ? new LampSmash(this) : null; // kokosnøtter og lamper
     this.group.add(this.panel);

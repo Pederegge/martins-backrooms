@@ -1,8 +1,8 @@
-"""Lager lyden til minnene: stemmen din, som i en gammel detektivfilm, regnet og klappingen.
+"""Lager lyden til minnene: stemmen din, som i en gammel detektivfilm, regnet, klappingen, radioen og ropene til vennene.
 
 Ordene leses av talemodellen Kokoro (Apache 2.0) med en ferdig, kunstig stemme. Ingen ekte person er tatt opp.
-Installering og modell: se mimic.py. Kjør: python minner.py ../lyd mappe-med-modellen
-Navnene på filene står også i minne.js og klapp.js.
+Installering og modell: se mimic.py. Kjør: python minner.py ../lyd mappe-med-modellen [navn ...]
+Uten navn lages alt på nytt. Navnene på filene står også i minne.js, klapp.js og aperop.js.
 """
 import sys
 
@@ -14,7 +14,10 @@ import lyder
 from lyder import RATE, add, band, noise, save, slow, times
 
 WHO = 'am_onyx'
-SAID = {'skjerf': ['It was raining.', 'Bo gave me half his scarf.', 'The bigger half.', 'Nobody gets left, he said.']}
+SAID = {'skjerf': ['It was raining.', 'Bo gave me half his scarf.', 'The bigger half.', 'Nobody gets left, he said.'],
+        'blomst': ['I was going to tell her something.', 'Then Pip fell out of a tree.'],
+        'briller': ['Pip said it was dangerous.', 'Pip says that about soup.'],
+        'radio': ['They went up.', 'I ran the other way.', "I'm done running."]}
 
 
 def read(text, speed=0.86):
@@ -50,13 +53,77 @@ def klapp(low, long, seed):
     return out
 
 
+def skurr(seconds=6):
+    """Radio uten stasjon: sus som går opp og ned, knitring og noe som kunne vært en stemme. En sløyfe."""
+    n = int(seconds * RATE)
+    out = 0.35 * band(noise(n), 700, 4200) * slow(n, 4, 0.35, 1.0) * slow(n, 11, 0.7, 1.0)
+    out += 0.5 * band(noise(n), 260, 900) * np.maximum(0, slow(n, 17) * slow(n, 5) - 0.25)
+    for _ in range(int(seconds * 13)):
+        t = times(0.012)
+        add(out, lyder.rng.uniform(0, seconds), lyder.rng.normal(0, 1.1) * band(noise(len(t)), 500, 6000) * np.exp(-t * 420))
+    return out
+
+
+def svar(seconds=2.6):
+    """Noen svarer på radioen: tre dype støt med sus i."""
+    t = times(seconds)
+    out = np.zeros(len(t))
+    for i, start in enumerate((0.05, 0.75, 1.45)):
+        s = np.maximum(0, t - start)
+        shape = (t >= start) * np.minimum(1, s * 30) * np.exp(-s * 5)
+        out += shape * (np.sin(2 * np.pi * (96 - 9 * i) * t) + 0.5 * np.sin(2 * np.pi * (193 - 18 * i) * t) + 0.5 * band(noise(len(t)), 300, 2400))
+    return np.tanh(1.6 * out)
+
+
+def rop(notes, formants, breath, dark, seconds):
+    """En ape som roper langt borte. notes er [start, lengde, fra Hz, til Hz, styrke]."""
+    t = times(seconds)
+    out = np.zeros(len(t))
+    for start, long, low, high, level in notes:
+        u = np.clip((t - start) / long, 0, 1)
+        on = (t >= start) & (t < start + long)
+        pitch = low + (high - low) * np.sin(np.pi / 2 * u) + 0.012 * low * np.sin(2 * np.pi * 6.5 * t) * u
+        phase = 2 * np.pi * np.cumsum(pitch * on) / RATE
+        voice = np.zeros(len(t))
+        for k in range(1, 9):
+            f = pitch * k
+            loud = sum(np.exp(-((f - c) / w) ** 2) for c, w in formants) + 0.05
+            voice += loud * np.sin(k * phase + 0.3 * k) / k ** 0.6
+        shape = np.sin(np.pi * u) ** 0.6 * on
+        out += level * shape * (voice + breath * band(noise(len(t)), low * 1.5, high * 5))
+    return lyder.room(out / np.abs(out).max(), 1.9, 0.5, dark)
+
+
+ROP = {
+    # Pip piper, fort og oppover.
+    'rop-pip': lambda: rop([[0.05, 0.13, 900, 1350, 0.8], [0.27, 0.12, 980, 1500, 0.9], [0.47, 0.24, 1050, 1750, 1]], [(1400, 700), (2900, 900)], 0.25, 4200, 2.4),
+    # Bo brummer lavt, to toner.
+    'rop-bo': lambda: rop([[0.05, 0.75, 98, 116, 0.9], [0.95, 1.25, 112, 86, 1]], [(180, 130), (430, 180)], 0.12, 1300, 3.4),
+    # Kiki synger halvparten av en melodi, og så blir det stille.
+    'rop-kiki': lambda: rop([[0.05, 0.42, 440, 523, 0.7], [0.52, 0.36, 523, 659, 0.8], [0.94, 0.62, 659, 784, 1], [1.62, 0.3, 784, 698, 0.8], [1.96, 0.95, 587, 659, 0.8]], [(700, 380), (1500, 500)], 0.1, 3400, 4.4),
+}
+
+
 if __name__ == '__main__':
+    only = sys.argv[3:]
+    wanted = lambda name: not only or name in only
+    for name, make in ROP.items():
+        if wanted(name):
+            save(name, make(), False, 0.8, 80)
+    if wanted('skurr'):
+        save('skurr', skurr(), True, 0.5, 80)
+    if wanted('svar'):
+        save('svar', svar(), False, 0.8, 80)
     Kokoro_ = Kokoro(f'{sys.argv[2]}/kokoro-v1.0.onnx', f'{sys.argv[2]}/voices-v1.0.bin')
     for name, lines in SAID.items():
+        if not wanted(name):
+            continue
         for i, text in enumerate(lines):
             x = read(text)
             print(name, i + 1, round(len(x) / RATE, 2), text)
             save(f'minne-{name}{i + 1}', x, False, 0.85, 64)
+    if only:
+        sys.exit()
     save('regn', regn(), True, 0.5, 80)
     save('klapp', klapp(720, 62, 1), False, 0.85, 80)
     save('klapp-2', klapp(620, 56, 2), False, 0.85, 80)
