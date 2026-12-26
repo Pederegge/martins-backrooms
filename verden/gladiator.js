@@ -6,6 +6,7 @@ import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { clock, giveBack, setAside } from './moduser.js';
 import { SKILLS } from '../monstre/evner.js';
 import { sameJson } from './samme.js';
+import { enter, openList } from './toppliste.js';
 import { Team } from './lagkamerater.js';
 
 const LIVES = 3;         // så mange liv begynner du med
@@ -163,6 +164,7 @@ export class Gladiator {
     Object.assign(this, { game, bane });
     this.hello = 'Pull out the sword.';
     this.record = readRecord();
+    openList('gladiator');
     // Det du hadde med deg fra resten av spillet, får du tilbake når du går herfra. Her begynner alle likt.
     setAside(quest);
     this.board = standBoard(quest);
@@ -202,6 +204,7 @@ export class Gladiator {
     this.gone = true;
     this.team.dispose();
     this.score();
+    this.list();
     giveBack(this.quest);
     this.board.map.dispose();
   }
@@ -320,12 +323,15 @@ export class Gladiator {
     }
     const { wave, time, felled } = this;
     const better = this.score();
-    this.last = { wave, time, felled, better };
+    this.last = { wave, time, felled, better, place: this.list() };
     this.begin();
     game.sound.once('jubel');
-    game.say(`${better ? 'New record!' : 'Game over.'} \nWave ${wave}, ${clock(time)}`, 9);
+    game.say(`${better ? 'New record!' : this.last.place ? `Number ${this.last.place} on the list!` : 'Game over.'} \nWave ${wave}, ${clock(time)}`, 9);
     return true;
   }
+
+  // Hele runden settes inn i topplista når den er slutt.
+  list() { return enter('gladiator', { wave: this.wave, time: this.time, felled: this.felled }); }
 
   // Lagrer det som er bedre enn før. Svarer ja når noe er det.
   score() {
