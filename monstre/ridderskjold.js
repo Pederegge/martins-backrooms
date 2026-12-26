@@ -1,20 +1,22 @@
 // Skjoldet spilleren finner: et høyt ridderskjold med apeansikt, glorie og vinger, spent fast utenpå venstre underarm med to reimer.
 // Holder du det mellom deg og den som slår, tar det imot. Tar du imot for mye på rad, blir du slått ut av balanse selv.
 // Slår du med det, mister fienden pusten et øyeblikk. I brillene slår du med armen. På skjermen holder du X inne og klikker.
-// Det første er av jern og tåler lite. For hver del du finner, blir mer av det gull, og det tåler ett slag til.
-// Formen lages i verktoy/lag_ridderskjold.py. Der er x langs armen, y opp og z ut fra den, og armen ligger ARM bak skjoldet.
+// Det første er lite og av tre. Med neste del får det beslag av jern, så blir det av stål, og til slutt av stål og gull med hellig lys.
+// Lyset er kraften i det. Hvert slag tømmer det litt, og er det tomt, mister du balansen. Får det være i fred, lader det seg opp igjen.
+// Formene lages i verktoy/lag_ridderskjold.py. Der er x langs armen, y opp og z ut fra den, og armen ligger ARM bak skjoldet.
 import * as THREE from 'three';
 import * as look from '../verden/flater.js';
 import { loadFigure } from './figur.js';
 
-const FILE = './figurer/ridderskjold.glb';
+const FILES = { tre: './figurer/ridderskjold-tre.glb', stål: './figurer/ridderskjold.glb' };
+const SIZES = [0.62, 0.78, 0.9, 1]; // hvor stort det er for hver del. De to første er av tre
 const ARM = 0.066;       // fra midten av armen og ut til skjoldet, i meter
 const HOLDS = 1;         // så mange slag på rad tar det, og ett til for hver del du har funnet. Så mister du balansen
-const FULL = 4;          // så mange deler til det er ferdig pyntet. Etter det blir det bare sterkere
+export const HOLY = 4;   // så mange deler til det er ferdig og lyser. Etter det blir det bare sterkere
 const EACH = 3.2;        // sekunder uten slag før det tåler ett til
 const TIRED = 4.5;       // så lenge er armen nede når det ble for mye
 const SHOWN = 2.6;       // så lenge vises det fram foran deg når du får det, før det setter seg på armen
-const FACES = 0.6;       // så rett mot den som slår må det vende
+const FACES = 0.42;      // så rett mot den som slår må det vende
 const COVER = 0.42;      // så langt fra linja mellom øynene dine og den kan midten være
 const CATCH = 0.33;      // og så nær midten tar det kuler
 const BASH = 2.1;        // så fort må skjoldet gå for å slå noen, i meter i sekundet
@@ -33,7 +35,7 @@ const material = (uniforms) => new THREE.ShaderMaterial({
   vertexShader: `varying vec3 vN, vWorld; varying vec2 vAt; varying mat3 vTurn;
     void main() { vAt = uv; vTurn = mat3(modelMatrix); vN = vTurn * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D uMap, uWay, uKind, uNoise; uniform vec3 uSix[6]; uniform float uOn, uFlash, uLevel;
+    uniform sampler2D uMap, uWay, uKind, uNoise; uniform vec3 uSix[6]; uniform float uOn, uFlash, uLevel, uWood, uHoly;
     varying vec3 vN, vWorld; varying vec2 vAt; varying mat3 vTurn;
     ${look.FINISH}
     ${look.AROUND}
@@ -45,7 +47,16 @@ const material = (uniforms) => new THREE.ShaderMaterial({
         n = normalize(vTurn * (texture2D(uWay, vAt).xyz * 2.0 - 1.0));
         c = pow(texture2D(uMap, vAt).rgb, vec3(2.2));
         vec3 kind = texture2D(uKind, vAt).rgb;
-        metal = step(0.25, kind.r); rough = kind.g;
+        rough = kind.g;
+        if (uWood > 0.5) {
+          // Av tre: beslagene er lær og utskåret tre til du har funnet den andre delen.
+          float fit = smoothstep(0.45, 0.6, kind.r), hide = step(kind.r, 0.675);
+          metal = fit * step(1.5, uLevel);
+          float grey = dot(c, vec3(0.3, 0.6, 0.1));
+          c = mix(c, mix(vec3(0.62, 0.36, 0.18), vec3(0.30, 0.15, 0.075), hide) * (0.12 + 0.95 * grey), fit - metal);
+          rough = mix(rough, 0.6, fit - metal);
+        } else {
+        metal = step(0.25, kind.r);
         // Delene du ikke har ennå, er av jern: først blir kanten gull, så ansiktet og slyngene, og til slutt glorien og vingene.
         float iron = kind.r > 0.85 ? step(uLevel, 3.5) : kind.r > 0.675 ? step(uLevel, 2.5) : kind.r > 0.53 ? step(uLevel, 1.5) : 0.0;
         c = mix(c, (0.035 + 0.42 * dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.92, 0.95, 1.05), iron);
@@ -54,6 +65,10 @@ const material = (uniforms) => new THREE.ShaderMaterial({
         float glow = kind.b * kind.b;
         lit = c * glow * (2.6 * uOn * min(1.0, 0.03 + 0.11 * (uLevel - 1.0) * (uLevel - 1.0)) + 5.0 * uFlash);
         c *= 1.0 - min(1.0, glow * 8.0);
+        // Det hellige lyset: gullet gløder svakt, og et drag av lys går over det.
+        float sweep = exp(-pow((fract(vAt.y * 0.8 + vAt.x * 0.35 - uTime * 0.16) - 0.5) * 9.0, 2.0));
+        lit += c * metal * (1.0 - iron) * vec3(1.0, 0.86, 0.55) * uHoly * (0.35 + 1.5 * sweep);
+        }
       } else if (vAt.x < 3.5) {
         vec2 p = vAt * vec2(9.0, 6.0);
         float grain = texture2D(uNoise, p).r * 0.6 + texture2D(uNoise, p * 3.1).g * 0.4;
@@ -79,20 +94,55 @@ const material = (uniforms) => new THREE.ShaderMaterial({
     }`,
 });
 
-// Bare selve skjoldet, til å ligge på bakken før du tar det. level er hvor mange deler det har.
+// Skinnet rundt det ferdige skjoldet: en myk krans og stråler, og ingenting midt på, så det aldri dekker for det du ser etter.
+const aura = (uniforms) => {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.7).translate(0, 0, -0.03), new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    // Dybden skyves 16 cm bort fra øyet, så lyset alltid ligger bak skjoldet, både forfra og bakfra.
+    vertexShader: /* glsl */`
+      varying vec2 vAt;
+      void main() {
+        vAt = position.xy;
+        vec4 at = modelViewMatrix * vec4(position, 1.0);
+        vec4 away = projectionMatrix * vec4(at.xyz * (1.0 + 0.16 / max(length(at.xyz), 0.05)), 1.0);
+        gl_Position = projectionMatrix * at;
+        gl_Position.z = away.z / away.w * gl_Position.w;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uHoly, uTime, uFlash; varying vec2 vAt;
+      void main() {
+        vec2 p = vAt / vec2(0.215, 0.375);
+        float d = pow(pow(abs(p.x), 3.0) + pow(abs(p.y), 3.0), 1.0 / 3.0), a = atan(vAt.x, vAt.y - 0.105);
+        float rays = 0.5 + 0.28 * sin(a * 16.0 + uTime * 0.25) + 0.22 * sin(a * 9.0 - uTime * 0.4);
+        float ring = smoothstep(0.8, 0.98, d) * exp(-max(d - 1.0, 0.0) * 6.5);
+        float edge = smoothstep(1.0, 0.7, max(abs(vAt.x) / 0.75, abs(vAt.y) / 0.85));
+        float o = ring * mix(0.5, 1.0, rays) * edge * uHoly * (0.42 + 0.05 * sin(uTime * 1.7) + 0.5 * uFlash);
+        gl_FragColor = vec4(vec3(1.0, 0.80, 0.42) * o, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.renderOrder = 4;
+  return mesh;
+};
+
+const kindOf = (level) => (level < 3 ? 'tre' : 'stål');
+export const sizeOf = (level) => SIZES[Math.min(level, SIZES.length) - 1] ?? SIZES[0];
+
+// Bare selve skjoldet, i den størrelsen det har på armen. level er hvor mange deler det har.
 export function kiteMesh(level = 1, uniforms = kiteUniforms(level)) {
   const root = new THREE.Group();
-  loadFigure(FILE).then((file) => {
+  root.scale.setScalar(sizeOf(level));
+  loadFigure(FILES[kindOf(level)]).then((file) => {
     const from = file.scene.getObjectByName('Ridderskjold');
     const old = from.userData.original ??= from.material;
     for (const t of [old.map, old.normalMap, old.roughnessMap]) { t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; }
-    Object.assign(uniforms, { uMap: { value: old.map }, uWay: { value: old.normalMap }, uKind: { value: old.roughnessMap } });
-    root.add(new THREE.Mesh(from.geometry, material(uniforms)));
+    root.add(new THREE.Mesh(from.geometry, material({ ...uniforms, uMap: { value: old.map }, uWay: { value: old.normalMap }, uKind: { value: old.roughnessMap }, uWood: { value: Number(kindOf(level) === 'tre') } })));
+    if (level >= HOLY) root.add(aura(uniforms));
   }).catch(console.error);
   return root;
 }
 
-const kiteUniforms = (level = 1) => ({ ...look.shared, uSix: { value: SIX.map(() => new THREE.Vector3(0.3, 0.27, 0.23)) }, uOn: { value: 1 }, uFlash: { value: 0 }, uLevel: { value: level } });
+const kiteUniforms = (level = 1) => ({ ...look.shared, uSix: { value: SIX.map(() => new THREE.Vector3(0.3, 0.27, 0.23)) }, uOn: { value: 1 }, uFlash: { value: 0 }, uLevel: { value: Math.min(HOLY, level) }, uHoly: { value: Number(level >= HOLY) } });
 
 export class Kite {
   constructor(scene) {
@@ -107,8 +157,17 @@ export class Kite {
     this.reset();
   }
 
-  // Figuren hentes først når skjoldet er ditt.
-  dress() { if (!this.group.children.length) this.group.add(kiteMesh(this.level, this.uniforms)); }
+  // Figuren hentes først når skjoldet er ditt, og byttes når det får en ny del.
+  dress() {
+    const look_ = Math.min(HOLY, this.level);
+    if (this.look === look_) return;
+    this.look = look_;
+    for (const o of [...this.group.children]) { o.removeFromParent(); o.traverse((m) => m.material?.dispose()); }
+    this.group.add(kiteMesh(look_, this.uniforms));
+  }
+
+  // Er det lite, må du treffe bedre med det.
+  get cover() { return 0.45 + 0.55 * sizeOf(this.level); }
 
   get earned() { return this.level > 0; }
 
@@ -139,8 +198,13 @@ export class Kite {
     this.wait = Math.max(0, this.wait - delta);
     this.thrust = Math.max(0, this.thrust - delta);
     this.tired = Math.max(0, this.tired - delta);
-    if (this.idle > EACH && this.left < this.holds) { this.left++; this.idle = 0; }
-    uniforms.uLevel.value = Math.min(FULL, this.level);
+    // Så lenge armen er slått ned, lader det ikke.
+    if (this.tired > 0) this.idle = 0;
+    else if (this.left < 1) this.left = 1;
+    if (this.idle > EACH && this.left < this.holds) { this.left++; this.idle = 0; this.filled = this.left === this.holds && this.level >= HOLY; }
+    uniforms.uLevel.value = Math.min(HOLY, this.level);
+    const holy = this.level >= HOLY && !this.tired ? Math.max(0, this.left - 1 + Math.min(1, this.idle / EACH)) / this.holds : 0;
+    uniforms.uHoly.value += (Math.min(1, holy) - uniforms.uHoly.value) * (1 - Math.exp(-(this.tired ? 9 : 4) * delta));
     uniforms.uFlash.value *= Math.exp(-7 * delta);
     uniforms.uOn.value += ((this.tired > 0 ? 0 : 0.4 + 0.6 * Math.min(1, this.left / this.holds)) - uniforms.uOn.value) * Math.min(1, 5 * delta);
     group.visible = this.owned && Boolean(hand || !this.worn);
@@ -173,7 +237,7 @@ export class Kite {
     out.crossVectors(over, along).normalize();
     up.crossVectors(along, out).normalize();
     side.crossVectors(up, out);
-    group.position.copy(middle).addScaledVector(out, (ARM - kick) * group.scale.x).addScaledVector(up, -0.05 * group.scale.x);
+    group.position.copy(middle).addScaledVector(out, (this.level < 3 ? 0.0878 * sizeOf(this.level) : ARM * sizeOf(this.level)) * group.scale.x - kick * group.scale.x).addScaledVector(up, -0.05 * sizeOf(this.level) * group.scale.x);
     group.quaternion.setFromRotationMatrix(basis.makeBasis(side, up, out));
   }
 
@@ -237,11 +301,11 @@ export class Kite {
     if (this.facing.x * b.x + this.facing.z * b.z < FACES) return false;
     c.copy(this.middle).sub(head);
     const ahead = c.x * b.x + c.z * b.z;
-    return ahead > 0.08 && Math.hypot(c.x - b.x * ahead, c.z - b.z * ahead) < COVER && c.y > -0.62 && c.y < 0.35;
+    return ahead > 0.08 && Math.hypot(c.x - b.x * ahead, c.z - b.z * ahead) < COVER * this.cover && c.y > -0.62 && c.y < 0.35;
   }
 
   // Treffer kulen skjoldet på veien fra a til b?
-  stops(was, at, passes, size) { return this.ready && passes(was, at, this.middle) < CATCH + size; }
+  stops(was, at, passes, size) { return this.ready && passes(was, at, this.middle) < CATCH * this.cover + size; }
 
   // Tok støyten. Tunge slag teller for to. Svarer ja når det ble for mye, og du mister balansen.
   spend(much = 1) {
@@ -249,7 +313,7 @@ export class Kite {
     this.idle = 0;
     this.left -= much;
     if (this.left > 0) return false;
-    this.left = this.holds;
+    this.left = 0; // tomt. Det må lades fra bunnen av igjen
     this.tired = TIRED;
     return true;
   }

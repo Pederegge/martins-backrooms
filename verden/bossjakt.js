@@ -12,7 +12,6 @@ import { SKILLS } from '../monstre/evner.js';
 import { CALM } from '../monstre/flokk.js';
 import { Meal } from '../monstre/sluk.js';
 import { KINDS } from '../monstre/monster.js';
-import { STANDS } from '../monstre/spyd.js';
 
 const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'kryper', 'bukk', 'kriger', 'sagmann', 'orm', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
 const ALL = BOSSES.order.length;
@@ -31,7 +30,6 @@ export class BossRush {
     setAside(quest);
     this.board = standBoard(quest);
     const water = bane.things.find((t) => t.type === 'sverd');
-    this.spears = STANDS;
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
     this.fetch();
     this.team = new Team(this);
