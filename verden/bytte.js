@@ -1,9 +1,9 @@
-// Apene i Bli monsteret. De løper for å finne et sted når runden begynner, kikker ut når de ikke klarer å vente, erter deg på avstand,
-// mister nervene, snubler og flytter seg i det dummeste øyeblikket. Den du tar, blir med på laget ditt og jakter på de andre.
+// Apene i Be the monster. Først velger de monster ved skjermen sammen med deg. Er de ikke monster denne runden, løper de for å finne et sted, kikker ut når de ikke
+// klarer å vente, erter på avstand, mister nervene, snubler og flytter seg i det dummeste øyeblikket. Den som blir tatt, jakter på de andre, også på deg.
 import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import { centre, shuffled } from './ganger.js';
-import { PREY } from './lett.js';
+import { CATCH } from './lett.js';
 import { Bot, Squad, between, gap } from './medspillere.js';
 
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // nord, øst, sør og vest
@@ -17,14 +17,19 @@ const TOUCH = 0.7;       // så nær må en på laget ditt være for å ta en an
 const LUCK = 0.55;       // og så ofte får den tak når den prøver
 const SIGHT = 9;         // så langt ser de på laget ditt
 const TURNS = 1.7;       // sekunder det tar å bli med på laget
+const NEVER = 1e9;
+// Monstrene de kan velge. Figurene er laget for å gå i trange ganger.
+export const BEASTS = ['vanlig', 'liten', 'stor', 'sag', 'kryper', 'hornet', 'sagmann'];
 
 const V = (...a) => new THREE.Vector3(...a);
 const clamp = THREE.MathUtils.clamp;
 const smooth = THREE.MathUtils.smoothstep;
 
 class Runner extends Bot {
+  // Navnet den har i reglene.
+  get id() { return this.name; }
   // Skjult bak et forheng som er for?
-  get safe() { return Boolean(this.nook) && this.nook.open < 0.35; }
+  get safe() { return Boolean(this.nook) && this.nook.open < 0.35 && !this.spotted; }
 
   // Hendene foran øynene. Av og til kikker den mellom fingrene.
   cover(delta, act) {
@@ -51,7 +56,7 @@ class Runner extends Bot {
 
   label(eye) {
     super.label(eye);
-    if (this.team) this.plate.material.color.setRGB(1, 0.5, 0.32);
+    if (this.team || this.beast) this.plate.material.color.setRGB(1, 0.5, 0.32);
   }
 }
 
@@ -59,7 +64,7 @@ export class Prey extends Squad {
   constructor(chapter) {
     const { game, bane, group, curtains } = chapter;
     super(game, group, {
-      count: PREY.rounds.at(-1).chimps, all: true, door: centre(bane.den), Kind: Runner,
+      count: CATCH.apes, door: centre({ x: bane.den.x, y: bane.den.y + 0.4 }), Kind: Runner,
       // Et forheng som er for, skjuler det som er bak. Den som står bak det, ser ut gjennom sprekken når noen er nær.
       blind: (bot, at) => { const [a, b] = [curtains.at(bot.x, bot.z), curtains.at(at.x, at.z)]; return a !== b && ((a && a.open < 0.35 && gap(at, bot) > 3) || (b && b.open < 0.35)); },
     });
@@ -75,86 +80,138 @@ export class Prey extends Squad {
         return { nook: null, out: V(way[0], 0, way[1]), cell: cellIndex(c.x, c.y), at, front: at };
       }),
     ];
+    // Der det står noe i kroken, er det ikke plass til en ape.
+    this.places = this.places.filter((p) => p.nook || !bane.furniture?.touches(p.at.x, 0.1, p.at.z, 0.35));
     this.inside = bane.inside.map((c) => centre(c));
+    this.den = centre({ x: bane.den.x, y: bane.den.y + 0.5 });
   }
 
   get hunting() { return this.chapter.state === 'jakt'; }
-  get left() { return this.bots.filter((b) => !b.team); }
+  get left() { return this.bots.filter((b) => !b.team && !b.beast); }
   get team() { return this.bots.filter((b) => b.team); }
-  get walkers() { return this.bots; }
+  get walkers() { return this.bots.filter((b) => !b.beast); }
+
+  // Den som gjemmer seg bak dette forhenget.
+  behind(nook) { return this.left.find((b) => b.nook === nook); }
 
   // Alle som er farlige for en som ikke er tatt.
-  get threats() { return this.hunting ? [this.game.head, ...this.team.filter((b) => b.awake)] : []; }
-
-  // Er det nok aper hentet til å begynne?
-  get ready() { return this.here >= PREY.rounds[0].chimps; }
-  get here() { return this.bots.length + (this.waiting?.length ?? 0); }
-
-  // En ny runde. count er hvor mange som skal være med. De løper for å finne et sted mens porten er stengt.
-  begin(count) {
-    while (this.bots.length < count && this.waiting?.length) {
-      const [file, who] = this.waiting.shift();
-      new this.Kind(this, file, who, this.inside[0]).risen = 1; // den legger seg selv til i bots
-      this.game.cold = true;
-    }
-    this.extra = this.bots.splice(count).concat(this.extra ?? []);
-    while (this.bots.length < count && this.extra.length) this.bots.push(this.extra.shift());
-    for (const b of this.extra) b.chimp.root.visible = b.plate.visible = false;
-    const free = shuffled(this.places);
-    // De fleste vil helst bak et forheng i starten.
-    free.sort((a, b) => Boolean(b.nook) - Boolean(a.nook));
-    const cloths = Math.min(Math.ceil(count * 0.6), free.filter((p) => p.nook).length);
-    const chosen = shuffled([...free.slice(0, cloths), ...shuffled(free.slice(cloths)).slice(0, count - cloths)]);
-    this.count = count;
-    this.bots.forEach((b, i) => this.start(b, chosen[i % chosen.length]));
+  get threats() {
+    if (!this.hunting) return [];
+    const { chapter } = this;
+    return [...(chapter.beast ? [this.game.head] : []), ...chapter.seekers.filter((s) => s.monster.sunk < 0.5).map((s) => s.hunter), ...this.team.filter((b) => b.awake)];
   }
 
-  // Setter en ape et stykke unna stedet den vil gjemme seg.
-  start(b, plan) {
-    const steps = this.steps(plan.at);
-    const far = (p) => steps[cellIndex(Math.floor(p.x / CELL), Math.floor(p.z / CELL))];
-    const from = shuffled(this.inside).find((p) => far(p) > 2 && far(p) < 7 && this.free(p.x, p.z) && (!this.hunting || this.bane.wallsBetween(p.x, p.z, this.game.head.x, this.game.head.z))) ?? plan.at;
-    Object.assign(b.chimp, { x: from.x, z: from.z, heading: Math.random() * 6 });
+  // Er det nok aper hentet til å begynne?
+  get ready() { return this.fetched || this.bots.length >= CATCH.apes; }
+
+  // --- I startrommet, mens alle velger ---
+
+  // De kommer inn én om gangen den første gangen.
+  arrive(delta) {
+    if (!this.waiting?.length || (this.next = (this.next ?? 0) - delta) > 0) return null;
+    this.next = 0.5;
+    const b = this.admit();
+    if (b) this.home(b, this.bots.length - 1);
+    return b;
+  }
+
+  // Alle står i en halvsirkel rundt skjermen.
+  gather() { this.bots.forEach((b, i) => { this.home(b, i); Object.assign(b.chimp, { x: b.seat.x, z: b.seat.z, heading: Math.atan2(this.chapter.board.at.x - b.seat.x, this.chapter.board.at.z + 1 - b.seat.z) }); }); }
+
+  home(b, i) {
     b.leave();
     b.forget();
     for (const arm of b.chimp.own) arm.foot = null;
-    Object.assign(b, { team: false, awake: false, state: 'leter', plan, wait: between(0.2, 3.5) * (1.3 - b.who.wits * 0.5), feeling: null, shown: 0, peep: between(...PEEPS), breath: PREY.breath, tired: 0, pause: 0, nook: null, known: null, goal: null, mark: null, sneaks: false });
+    const { at } = this.chapter.board;
+    const [x, z] = [[-1.12, -0.05], [1.15, -0.1], [-1.75, 0.3], [1.75, -0.3], [-1.6, -0.6], [1.5, -0.85]][i % 6];
+    Object.assign(b, { state: 'velger', team: false, beast: false, awake: false, spotted: false, secret: false, shown: 0, red: 0, tired: 0, pause: 0, plan: null, known: null, goal: null, nook: null, feeling: null, seat: V(at.x + x, 0, at.z + z), thinks: between(1.2, 5.5), minds: Math.random() < 0.35 + 0.5 * b.who.restless ? 1 : 0, wish: null });
+    b.chimp.root.visible = true;
   }
 
-  // De som ble hentet for sent til å være med fra starten, kommer inn mens de andre gjemmer seg eller langt unna deg.
-  latecomers() {
-    if (!this.waiting?.length || this.bots.length >= this.count || !(this.hunting || this.chapter.state === 'teller')) return;
-    const { head } = this.game;
-    const plan = shuffled(this.places).find((p) => gap(p.at, head) > 10 && !this.left.some((o) => o.plan === p));
-    if (!plan) return;
-    const [file, who] = this.waiting.shift();
-    const b = new this.Kind(this, file, who, plan.at);
-    b.risen = 1;
-    this.game.cold = true;
-    this.start(b, plan);
+  // Den ser på skjermen, peker på det den vil ha, og ombestemmer seg iblant.
+  pick(b, delta) {
+    const { hunt, board } = this.chapter;
+    const p = hunt.get(b.id);
+    if (gap(b, b.seat) > 0.25) return { x: b.seat.x, z: b.seat.z, close: 0.15, speed: 1.4 };
+    const here = { x: b.x, z: b.z };
+    if (hunt.state !== 'velger' || !p) return { ...here, act: hunt.state === 'slutt' && hunt.table[0]?.id === b.id ? 'hop' : undefined };
+    if (p.ready) return { ...here, act: (b.calm = (b.calm ?? 0) - delta) < -3 && Math.random() < 0.01 ? 'scratch' : undefined };
+    b.thinks -= delta;
+    const hurry = hunt.wait < 4;
+    if (b.wish) {
+      if (b.thinks > 0 && !hurry) return { ...here, act: 'search' };
+      hunt.choose(b.id, b.wish);
+      b.wish = null;
+      b.thinks = between(1, 3.5);
+      return null;
+    }
+    if (b.thinks > 0 && !hurry) { b.turn(delta, board.at.x, board.at.z, 5); return { ...here, act: 'search' }; }
+    if (!p.kind || b.minds > 0) {
+      if (p.kind) b.minds--;
+      b.wish = shuffled(BEASTS.filter((k) => k !== p.kind))[0];
+      b.thinks = between(0.6, 1.1);
+      b.stop('point', between(0.8, 1.2), { to: board.placeOf(b.wish) });
+      return null;
+    }
+    hunt.ready(b.id);
+    b.stop(p.monster ? 'beat' : Math.random() < 0.5 ? 'hop' : 'wave', between(0.9, 1.4));
+    return null;
+  }
+
+  // --- Runden begynner ---
+
+  // Alle som ikke er monster, finner et sted. Er de sammen med deg i rommet, løper de ut. Ellers er de alt på vei.
+  scatter(away) {
+    const { hunt } = this.chapter;
+    const free = shuffled(this.places).sort((a, b) => Boolean(b.nook) - Boolean(a.nook));
+    const apes = this.bots.filter((b) => !hunt.get(b.id)?.monster);
+    const cloths = Math.min(Math.ceil(apes.length * 0.6), free.filter((p) => p.nook).length);
+    const chosen = shuffled([...free.slice(0, cloths), ...shuffled(free.slice(cloths)).slice(0, apes.length - cloths)]);
+    apes.forEach((b, i) => { this.start(b, chosen[i % chosen.length], away); });
+    for (const b of this.bots) if (!apes.includes(b)) { b.leave(); Object.assign(b, { state: 'teller', team: false, beast: false }); }
+  }
+
+  // away setter den et stykke unna stedet den vil gjemme seg.
+  start(b, plan, away) {
+    const steps = this.steps(plan.at);
+    const far = (p) => steps[cellIndex(Math.floor(p.x / CELL), Math.floor(p.z / CELL))];
+    const from = !away ? null : shuffled(this.inside).find((p) => far(p) > 2 && far(p) < 7 && this.free(p.x, p.z) && (!this.hunting || this.bane.wallsBetween(p.x, p.z, this.game.head.x, this.game.head.z))) ?? plan.at;
+    if (from) Object.assign(b.chimp, { x: from.x, z: from.z, heading: Math.random() * 6 });
+    b.leave();
+    b.forget();
+    for (const arm of b.chimp.own) arm.foot = null;
+    Object.assign(b, { team: false, awake: false, state: 'leter', plan, wait: between(0.2, away ? 3.5 : 1.6) * (1.3 - b.who.wits * 0.5), beast: false, spotted: false, nerves: 0, feeling: null, shown: 0, peep: between(...PEEPS), breath: CATCH.breath, tired: 0, pause: 0, nook: null, known: null, goal: null, mark: null, sneaks: false });
   }
 
   update(delta) {
     super.update(delta);
-    this.latecomers();
     const { head } = this.game;
     for (const c of this.chapter.curtains.list) c.shiver = 0;
     for (const b of this.bots) {
+      if (b.beast) { b.chimp.root.visible = b.plate.visible = false; continue; } // nå er den et monster, se leteren.js
       b.nook = this.chapter.curtains.at(b.x, b.z) ?? null;
+      if (b.state !== 'flykter') b.spotted = false;
       b.shown = Math.max(0, b.shown - delta);
       b.secret = !b.team && b.safe;
       this.draw(b, delta, head);
-      b.update(delta, head, (b.team ? this.stalk(b, delta) : this.think(b, delta)) ?? { x: b.x, z: b.z, act: b.state === 'flykter' && b.pause <= 0 ? 'freeze' : undefined });
+      b.update(delta, head, this.want(b, delta) ?? { x: b.x, z: b.z, act: b.state === 'flykter' && b.pause <= 0 ? 'freeze' : undefined });
       this.colour(b, delta, head);
     }
   }
 
+  want(b, delta) {
+    if (b.pause > 0) return null;
+    if (b.state === 'velger') return this.pick(b, delta);
+    if (b.state === 'teller') return { x: b.x, z: b.z, act: 'cover' }; // den teller med hendene foran øynene
+    return b.team ? this.stalk(b, delta) : this.think(b, delta);
+  }
+
   // Det som ikke kan ses, tegnes ikke.
   draw(b, delta, head) {
-    b.peek = (b.peek ?? 0) - delta;
+    b.spies = (b.spies ?? 0) - delta;
     const far = gap(b, head);
-    if (b.peek <= 0) {
-      b.peek = 0.1;
+    if (b.spies <= 0) {
+      b.spies = 0.1;
       const open = (dx, dz) => !this.bane.wallsBetween(head.x, head.z, b.x + dx, b.z + dz);
       const clear = far < SHOWN && open(0, 0);
       const cloth = b.nook && b.safe && this.chapter.curtains.at(head.x, head.z) !== b.nook;
@@ -162,7 +219,7 @@ export class Prey extends Squad {
       b.drawn = far < SHOWN && (clear || far < 4 || open(0.8, 0) || open(-0.8, 0) || open(0, 0.8) || open(0, -0.8));
     }
     b.chimp.root.visible = b.drawn || b.shown > 0;
-    b.inked(!b.team && far < (b.lined ? 5.5 : 4.5)); // gløden er omriss nok for dem på laget ditt
+    b.inked(!b.team && far < (b.state === 'velger' ? 1.8 : b.lined ? 5.5 : 4.5)); // gløden er omriss nok for dem på laget ditt
     b.lined = !b.team && far < 5.5 && (b.lined || far < 4.5);
   }
 
@@ -175,6 +232,15 @@ export class Prey extends Squad {
     b.red = (b.red ?? 0) + ((b.team ? 1 : 0) - (b.red ?? 0)) * Math.min(1, delta * 1.6);
     const red = b.red * (0.8 + 0.2 * Math.sin(b.time * 2.3)) + (b.act?.name === 'turned' ? 1.5 * Math.sin(Math.PI * Math.min(1, b.act.time / b.act.length)) : 0);
     uAura.value.set(0.5 * glow + 0.2 * red, 0.2 * glow + 0.025 * red, 0.03 * glow + 0.01 * red);
+  }
+
+  // Har den nerver til å stå stille mens det snuser? Svarer ja når den røper seg.
+  sniffed(b, delta, limit) {
+    b.nerves ||= Math.random() < 0.35 + 0.45 * (1 - b.who.nerve) + 0.25 * b.who.restless * Math.random() ? between(0.35, 0.95) * limit : NEVER;
+    b.sniffs = (b.sniffs ?? 0) + delta;
+    if (b.sniffs < b.nerves) return false;
+    b.sniffs = b.nerves = 0;
+    return true;
   }
 
   // Det farligste den vet om, som { at, near, seen }. Den må se det eller høre det.
@@ -226,13 +292,13 @@ export class Prey extends Squad {
     return { x: goal.x, z: goal.z, close: 0.15, speed: b.sneaks ? 1.15 : 0.95 * this.pace(b) };
   }
 
-  // Så fort løper den nå. Har du tapt runden, løper de litt saktere neste gang.
-  pace(b) { return this.chapter.plan.run * (b.who.speed / 2.35) * (1 - this.chapter.mercy / 180); }
+  // Så fort løper den nå.
+  pace(b) { return this.chapter.plan.run * (b.who.speed / 2.35) ; }
 
   settle(b) {
     const { round } = this.chapter;
     b.forget();
-    Object.assign(b, { state: 'gjemt', through: false, sneaks: false, wait: between(4, 11) * (1.3 - 0.7 * b.who.restless), stayed: 0, breath: PREY.breath, patience: between(22, 60) * (1.35 - b.who.restless), tease: Math.random() < 0.75 * b.who.nerve,
+    Object.assign(b, { state: 'gjemt', through: false, sneaks: false, wait: between(4, 11) * (1.3 - 0.7 * b.who.restless), stayed: 0, breath: CATCH.breath, patience: between(22, 60) * (1.35 - b.who.restless), tease: Math.random() < 0.75 * b.who.nerve,
       jumpy: Math.random() < clamp((0.25 + 0.12 * round) * (1.35 - b.who.nerve), 0, 0.8) ? 2.3 : 0 });
   }
 
@@ -342,7 +408,7 @@ export class Prey extends Squad {
     const worn = smooth(-b.breath, -0.5, 0.5);
     b.tired = 0; // her er det breath som bestemmer
     if (b.breath < 0 && gap(b, this.game.head) < 9 && (b.puff = (b.puff ?? 0) - delta) <= 0) { b.puff = 2.2; this.game.sound.from('pesing', [b.x, 0.9, b.z], { level: 0.7, rate: 1.2, reach: 3 }); }
-    return { x: plan.at.x, z: plan.at.z, close: 0.2, speed: this.pace(b) + (PREY.tired - this.pace(b)) * worn };
+    return { x: plan.at.x, z: plan.at.z, close: 0.2, speed: this.pace(b) + (CATCH.tired - this.pace(b)) * worn };
   }
 
   // Brølet. De skvetter, og et øyeblikk skinner de gjennom veggene. De på laget ditt svarer.
@@ -377,13 +443,21 @@ export class Prey extends Squad {
     this.flash(b, 1.6);
   }
 
+  // Alle som kan tas av en som er tatt. Du er en av dem når du ikke er monster.
+  get targets() {
+    const { chapter, game } = this;
+    if (chapter.beast || chapter.unseen) return this.left;
+    this.you ??= { id: chapter.me, you: true };
+    return [...this.left, Object.assign(this.you, { x: game.head.x, z: game.head.z, head: game.head, team: false })];
+  }
+
   stalk(b, delta) {
     if (b.pause > 0) return null;
     b.awake = true;
     b.tries -= delta;
     const here = { x: b.x, z: b.z };
-    if (!this.hunting) return { ...here, act: this.chapter.state === 'ferdig' ? (b.who.nerve > 0.7 ? 'beat' : 'hop') : 'sit' };
-    const seen = this.left.filter((o) => gap(o, b) < SIGHT && b.sees(o, SIGHT)).sort((p, q) => gap(p, b) - gap(q, b))[0];
+    if (!this.hunting) return { ...here, act: ['ferdig', 'slutt'].includes(this.chapter.state) ? (b.who.nerve > 0.7 ? 'beat' : 'hop') : 'sit' };
+    const seen = this.targets.filter((o) => gap(o, b) < SIGHT && b.sees(o, SIGHT)).sort((p, q) => gap(p, b) - gap(q, b))[0];
     if (b.notices('bytte', Boolean(seen), delta) && seen) {
       if (!b.known) {
         // De forsiktige roper på deg og peker før de løper etter.
@@ -396,11 +470,11 @@ export class Prey extends Squad {
     if (b.pause > 0) return null;
     if (b.known) {
       const { known } = b;
-      if (known.who.team || this.clock > known.until) { b.known = null; b.forget(); if (!known.who.team) b.stop('shrug', 0.9); return null; }
+      if (known.who.team || (known.who.you && (this.chapter.beast || this.chapter.unseen)) || this.clock > known.until) { b.known = null; b.forget(); if (!known.who.team) b.stop('shrug', 0.9); return null; }
       const near = gap(b, known.who);
       if (near < TOUCH && b.tries < 0 && !this.bane.wallsBetween(b.x, b.z, known.who.x, known.who.z)) {
         b.tries = between(1, 1.8);
-        if (Math.random() < LUCK) { this.chapter.take(known.who, b); b.known = null; b.stop('beat', 1.3); } else b.stop('stumble', 0.8);
+        if (Math.random() < LUCK) { this.chapter.take(known.who.id, b.id); b.known = null; b.stop('beat', 1.3); } else b.stop('stumble', 0.8);
         return null;
       }
       if (gap(b, known) < 0.5 && !seen) { b.known = null; b.stop('search', between(0.7, 1.4)); return null; }
@@ -428,10 +502,5 @@ export class Prey extends Squad {
       return null;
     }
     return { x: to.x, z: to.z, close: 0.25, speed: 1.25 + 0.5 * b.who.restless };
-  }
-
-  dispose() {
-    for (const b of this.extra ?? []) b.dispose();
-    super.dispose();
   }
 }

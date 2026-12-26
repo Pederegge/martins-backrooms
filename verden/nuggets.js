@@ -1,6 +1,7 @@
 // De gjemte gullnuggetene. De du har funnet, huskes i nettleseren, også når spillet begynner på nytt.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { onFresh } from './friskt.js';
 import { NUGGETS } from './skjult.js';
 
 const STORE = 'chimps.nuggets';
@@ -19,6 +20,7 @@ function read() {
   return mine;
 }
 
+onFresh(() => { mine = null; });
 export const hasNugget = (id) => read().has(id);
 export const foundIn = (place) => [...read()].filter((id) => id.startsWith(`${place}-`)).length;
 export const foundAll = () => read().size;

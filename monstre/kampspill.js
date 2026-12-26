@@ -10,6 +10,7 @@ import { SPIN, STORM } from './sverdkraft.js';
 import { ArenaBazooka } from './rakettror.js';
 import { BLAST, CARRY, passes } from './blaster.js';
 import { EACH } from './ammo.js';
+import { GIVES, LOADS } from './ladninger.js';
 import { HOLY, REACH } from './ridderskjold.js';
 import { Fright } from './stemme.js';
 import { Core, LATE, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
@@ -24,7 +25,8 @@ const STRIDE = 0.7; // så lenge etter at sverdhånden var i bakken, regnes den 
 
 const AIM = 0.010; // så mye ved siden av kan siktet ligge og likevel hjelpe deg, i radianer
 const BOW_AIM = 0.03; // og så mye med buen, som er tyngre å sikte med
-const DROPS = 0.5; // så ofte slipper en vanlig fiende plasma. De som tåler mer, slipper alltid
+const DROPS = 0.4; // så ofte slipper en vanlig fiende plasma. De som tåler mer, slipper alltid
+const RARE = 0.22; // og så ofte slipper de ild, strøm eller syre i tillegg. Bossene gjør det alltid
 const BASHED = 1.4; // sekunder en fiende er satt ut når du slår den med skjoldet
 const STAGGER = 1.6; // og så lenge er du det selv når skjoldet har tatt imot for mye
 
@@ -188,13 +190,16 @@ export class FightGame extends ScareGame {
     sword.flash = 1;
     this.flat('etenn', 0.9, 1 - 0.05 * sword.power);
     const { stormAt } = this;
-    if (sword.power === stormAt) this.say?.(this.inVR ? 'LIGHTNING SWORD!\nHold right trigger,\nraise the sword.' : 'LIGHTNING SWORD!\nHold click for lightning.', 7);
-    else if (sword.power === SPIN) this.say?.(this.inVR ? 'SPIN ATTACK!\nHold right trigger,\nthen swing.' : 'SPIN ATTACK!\nHold click, then let go.', 7);
+    if (sword.power === stormAt) this.say?.(this.inVR ? 'LIGHTNING SWORD!\nCharge, then raise it.\nHold for a gold slash.' : 'LIGHTNING SWORD!\nHold until gold: slash.\nHold longer: lightning.', 7);
+    else if (sword.power === this.spinAt) this.say?.(this.inVR ? 'SPIN ATTACK!\nHold right trigger.\nSwing when it rings!' : 'SPIN ATTACK!\nHold click.\nLet go when it rings!', 7);
     else this.say?.(sword.power < MOST_POWER ? 'Stronger sword!' : 'The sword is complete!', 4);
   }
 
   // Så mange deler må til for lyn. I historien er det færre deler å finne.
   get stormAt() { return this.quest?.chapter?.storm ?? this.quest?.fight?.storm ?? STORM; }
+
+  // Og så mange for å snurre.
+  get spinAt() { return this.quest?.chapter?.whirl ?? this.quest?.fight?.whirl ?? SPIN; }
 
   // Holdes høyre avtrekker inne? Holder hånden seg fast i noe, teller det ikke.
   get loading() {
@@ -208,27 +213,45 @@ export class FightGame extends ScareGame {
   unleash(delta) {
     const { might, sword, head } = this;
     const strong = sword.power >= this.stormAt;
-    const able = sword.owned && sword.root.visible && !this.laidDown && !this.dazed && sword.power >= SPIN && !this.kite.thrust;
+    const able = sword.owned && sword.root.visible && !this.laidDown && !this.dazed && sword.power >= this.spinAt && !this.kite.thrust;
     const high = able && sword.end.y - sword.from.y > 0.85 * sword.end.distanceTo(sword.from) && sword.from.y > head.y + 0.02;
     const what = might.load(delta, { down: able && this.loading, sword, high, storm: strong, vr: this.inVR });
-    if (might.charge > 0.15) {
-      sword.flash = Math.max(sword.flash, 0.55 * might.charge + (might.full ? 0.2 : 0));
+    if (might.charge > 0.12) {
+      sword.flash = Math.max(sword.flash, 0.4 * might.charge);
       this.thrill = (this.thrill ?? 0) - delta;
-      if (this.thrill < 0) { this.thrill = 0.1; this.shudder(0.1 + 0.3 * might.charge, 50, 'R'); }
+      if (this.thrill < 0) { this.thrill = 0.1; this.shudder(0.12 + 0.35 * might.charge + (might.golden ? 0.2 : 0), 50, 'R'); }
+      if (!this.rising) this.riseSound();
+    } else if (this.rising) { this.rising.stop?.(); this.rising = null; }
+    might.show(delta, sword.root.visible ? sword.from : null, sword.end, Math.sqrt(this.big), this.inVR ? 0.85 : 0.55);
+    if (what === 'ladd' || what === 'gyllent') {
+      // Kling! Det er klart. Den gylne klangen er lysere, og kjennes to ganger.
+      const gold = what === 'gyllent';
+      this.flat('sverdkling', gold ? 0.75 : 0.6, gold ? 1.335 : 1);
+      this.shudder(1, gold ? 160 : 110, 'R');
+      const taught = this.taught ??= { ladd: 0, gyllent: 0 };
+      if (taught[what]++ < 3) this.say?.(gold ? (this.inVR ? 'Swing to throw!' : 'Let go to throw!') : (this.inVR ? 'Swing!' : 'Let go!'), 1.4);
     }
-    if (what === 'ladd') { this.shudder(1, 90, 'R'); this.flat('klikk', 0.5, 1.4); }
     else if (what === 'ring') this.spin();
     else if (what === 'lyn') this.storm();
-    // Er sverdet sterkt nok, skyter hvert hardt slag en bølge framover.
-    if (strong && able && sword.swinging && !this.striding && !might.cut && (sword.swing > 0 || sword.force > 1.3)) {
+    else if (what === 'bølge') {
       const way = v.copy(this.forward).setY(0).normalize().clone();
-      if (this.inVR) way.lerp(this.eyeing(), 0.5).normalize();
-      if (might.shoot(sword.end.clone().lerp(sword.from, 0.4), way, sword.end.clone().sub(sword.from))) { this.flat('esving', 0.7, 1.15); this.shudder(0.8, 80, 'R'); }
+      if (this.inVR) way.lerp(this.eyeing(), 0.5).normalize(); else sword.slash();
+      might.shoot(sword.end.clone().lerp(sword.from, 0.4), way, sword.end.clone().sub(sword.from));
+      this.flat('esving', 1, 0.8);
+      this.flat('elyn', 0.25, 1.6);
+      this.shudder(1, 180, 'R');
     }
     might.update(delta, {
       solid: (...way) => this.bane.wallsBetween?.(...way) > 0,
       touch: (wave, from) => this.slice(wave, from),
     });
+  }
+
+  // Lyden som stiger mens sverdet lader. Den stanser når du slipper eller slår.
+  async riseSound() {
+    const mine = this.rising = {};
+    const sound = await this.voice?.once('sverdlad', 0.42, this.voice.output, 1);
+    if (this.rising === mine) mine.stop = () => sound?.stop(); else sound?.stop();
   }
 
   // Dit øynene ser.
@@ -255,9 +278,12 @@ export class FightGame extends ScareGame {
     const { might, sword, head, bane } = this;
     const far = 2.3 + 0.2 * sword.power;
     const floor = bane.groundAt?.(head.x, head.z) ?? 0;
-    might.spin(new THREE.Vector3(head.x, Math.max(floor + 0.35, head.y - 0.3), head.z), far, Math.atan2(this.forward.z, this.forward.x));
+    might.spin(new THREE.Vector3(head.x, Math.max(floor + 0.35, head.y - 0.3), head.z), far, Math.atan2(this.forward.z, this.forward.x), this.inVR && sword.way.dot(v.set(this.forward.z, 0, -this.forward.x)) > 0 ? -1 : 1);
     this.flat('espinn', 1);
-    this.shudder(1, 260);
+    this.flat('sveip', 0.5, 0.8);
+    this.shudder(1, 320);
+    this.slow(0.12, 0.35);
+    this.whirled(far, floor);
     if (!this.inVR) sword.slash();
     for (const m of [...this.monsters]) {
       if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
@@ -269,6 +295,15 @@ export class FightGame extends ScareGame {
       m.voice.once('slag', 0.8);
       if (this.wound(m, sword.power, 1.7, 1.8, () => true)) this.fell(m, at.clone().sub(head).setY(0.2).normalize());
     }
+  }
+
+  // Gnistene kastes ut fra virvelen, hele veien rundt.
+  whirled(far, floor) {
+    this.motes.burst(36, floor + 0.01, (d) => {
+      const w = Math.random() * 2 * Math.PI;
+      d.at.set(this.head.x + 0.6 * far * Math.cos(w), Math.max(floor + 0.3, this.head.y - 0.5 + 0.3 * Math.random()), this.head.z + 0.6 * far * Math.sin(w));
+      d.speed.set(-Math.sin(w) * 2.5 + Math.cos(w) * 2, 0.8 + 1.4 * Math.random(), Math.cos(w) * 2.5 + Math.sin(w) * 2);
+    });
   }
 
   // Lynet slår ned i dem som er nærmest, ett etter ett.
@@ -299,6 +334,7 @@ export class FightGame extends ScareGame {
     this.blaster.reset();
     this.kite.level = 0;
     this.ammo.clear();
+    this.charges.clear();
   }
 
   // Blasteren minibossen slapp. Den sitter på venstre hånd, og man kan fortsatt gå med den.
@@ -312,24 +348,40 @@ export class FightGame extends ScareGame {
   // Skjoldet lå på bakken, og nå spennes det fast på armen din. Har du det alt, blir det sterkere.
   gainShield() {
     this.kite.grow();
+    // I historien er det få deler, så den andre gir skjoldet av stål med en gang.
+    const solid = this.quest?.chapter?.solid ?? this.quest?.fight?.solid ?? 0;
+    while (this.kite.level > 1 && this.kite.level < solid) this.kite.grow();
     this.flat('evne', 0.8);
     if (this.kite.level === HOLY) this.say?.('Holy shield!\nHits drain its light.', 5);
     else if (this.kite.level > 1) this.say?.(`Stronger shield!\nIt holds ${this.kite.holds - 1} hits.`, 4);
-    else this.say?.(this.inVR ? 'Shield!\nBlock or punch with it.' : 'Hold X to block.\nClick to bash!', 5);
+    else this.say?.(this.inVR ? 'Shield! Raise your\narm to block.\nPunch with it too.' : 'Hold X to block.\nClick to bash!', 5);
   }
 
   // Fyller blasteren, for eksempel mellom to bosser. count er hvor mange skudd du får i reserve. Uten tall blir alt fylt.
-  refill(count) { if (count === undefined) this.blaster.refill(); else this.blaster.gain(count); }
+  refill(count) { if (count === undefined) this.blaster.refill(); else this.blaster.gain(count, 40); }
 
-  // Legger plasma til blasteren på bakken. count er hvor mange patroner.
-  dropAmmo(at, count = 1) { if (this.blaster.owned) this.ammo.drop(at, this.bane.groundAt?.(at.x, at.z) ?? 0, count); }
+  // Legger plasma til blasteren på bakken. count er hvor mange patroner, og load er ild, strom eller syre når det ikke er vanlig plasma.
+  dropAmmo(at, count = 1, load = null) { if (this.blaster.owned) this.ammo.drop(at, this.bane.groundAt?.(at.x, at.z) ?? 0, count, load); }
+
+  // Bytter mellom plasma, ild, strøm og syre.
+  pressSwap() {
+    if (!this.blaster.root.visible || this.light || this.scare || this.trip) return;
+    if (!this.blaster.swap()) { this.flat('klikk', 0.3, 0.8); return; }
+    const { loaded } = this.blaster;
+    this.say?.(loaded ? LOADS[loaded].name : 'PLASMA', 1);
+  }
 
   // Tar opp plasmaet du går bort til.
   gather(delta, hands) {
     this.ammo.update(delta, {
       head: this.head, hands: this.inVR ? Object.values(hands) : [], room: this.blaster.spare < CARRY, solid: (...way) => this.bane.wallsBetween(...way) > 0,
-      take: (at) => {
-        if (!this.blaster.gain(EACH)) return false;
+      take: (at, load) => {
+        if (load) {
+          if (!this.blaster.take(load, GIVES)) return false;
+          this.flat('evne', 0.4, 1.4);
+          this.say?.(this.advised.has('bytte') ? `${LOADS[load].name} AMMO!` : `${LOADS[load].name} AMMO!\n${this.inVR ? 'Click left stick to swap.' : 'B to swap.'}`, this.advised.has('bytte') ? 1.6 : 4);
+          this.advised.add('bytte');
+        } else if (!this.blaster.gain(EACH)) return false;
         this.hitVoice(at)?.once('klikk', 0.6, undefined, 1.6);
         this.shudder(0.4, 50, 'L');
         this.glint(at, 8);
@@ -528,14 +580,14 @@ export class FightGame extends ScareGame {
 
   fired(how) {
     if (!how) return;
-    this.flat(how === 'stor' ? 'plasmastor' : 'plasma', how === 'stor' ? 0.9 : 0.6, 0.95 + 0.1 * Math.random());
+    this.flat(how === 'stor' ? 'plasmastor' : 'plasma', how === 'stor' ? 0.9 : 0.6, (0.95 + 0.1 * Math.random()) * (LOADS[this.blaster.fired]?.pitch ?? 1));
     this.shudder(1, how === 'stor' ? 320 : 130, 'L');
   }
 
   // Blasteren lader opp et stort skudd, går tom, eller sluttstykket blir trukket.
   async blasterSound(what) {
     if (what !== 'lad') {
-      const [name, volume, pitch, feel] = { ved: ['klikk', 0.12, 1.5, 0.35], grep: ['klikk', 0.5, 0.8, 0.6], trekk: ['klikk', 1, 0.62, 1], ladet: ['klikk', 1, 1.15, 1], tom: ['klikk', 0.5, 0.8, 0.3], tomt: ['damp', 0.45, 1.3, 0.6] }[what];
+      const [name, volume, pitch, feel] = { ved: ['klikk', 0.12, 1.5, 0.35], grep: ['klikk', 0.5, 0.8, 0.6], trekk: ['klikk', 1, 0.62, 1], ladet: ['klikk', 1, 1.15, 1], tom: ['klikk', 0.5, 0.8, 0.3], tomt: ['damp', 0.45, 1.3, 0.6], bytte: ['klikk', 0.7, 1.35, 0.6] }[what];
       this.flat(name, volume, pitch);
       if (what === 'ladet') this.flat('evne', 0.18, 1.7);
       if (this.inVR) {
@@ -575,6 +627,7 @@ export class FightGame extends ScareGame {
     this.gold.fly(delta);
     this.smoulder(delta);
     this.embers.fly(delta);
+    this.charges.update(delta);
     this.marks.update(delta);
     this.loose.update(delta);
     this.handleLoose(delta, hands);
@@ -615,7 +668,8 @@ export class FightGame extends ScareGame {
     const { kite, inVR } = this;
     kite.owned = kite.earned && !this.fullHands && !this.disguised;
     kite.worn = inVR; // på armen, og ikke styrt med en knapp
-    kite.update(delta, inVR ? hands.L : null, this.camera, this.keys.has('KeyX'), Math.sqrt(this.big), { six: this.me?.figure.uniforms.uSix.value, head: this.head });
+    kite.update(delta, inVR ? hands.L : null, this.camera, this.keys.has('KeyX'), Math.sqrt(this.big), { six: this.me?.figure.uniforms.uSix.value, head: this.head, forward: this.forward, free: !this.arms.hands.L.hung && !this.clinging?.L });
+    if (kite.clicked) { kite.clicked = false; this.hitVoice(kite.middle)?.once('dunk', 0.35, undefined, 1.7); this.shudder(0.7, 70, 'L'); } // det låste seg i vakt
     if (kite.filled) { kite.filled = false; this.hitVoice(kite.middle)?.once('evne', 0.35, undefined, 1.5); this.shudder(0.35, 90, 'L'); } // lyset er helt tilbake
     if (kite.hits) this.bash();
   }
@@ -689,6 +743,7 @@ export class FightGame extends ScareGame {
         const force = bolt.back ? 3 : bolt.heavy ? 2.6 * bolt.heavy : 0.8;
         if (this.wound(m, this.boltPower(m), force, bolt.back || bolt.heavy ? 1.5 : 0.35, (p, r) => passes(from, at.clone().addScaledVector(bolt.way, m.kind.size), p) < 0.6 * r + bolt.size)) this.fell(m, bolt.way);
         if (bolt.heavy) this.blastAround(at, m);
+        if (bolt.load) this.charges.hit(bolt.load, at.clone(), m, bolt.heavy);
         return true;
       }
     } else {
@@ -720,6 +775,7 @@ export class FightGame extends ScareGame {
       if (bolt.mine) {
         this.sizzle(this.hitVoice(from), bolt);
         if (bolt.heavy) this.blastAround(from);
+        if (bolt.load === 'syre' || (bolt.load && bolt.heavy)) this.charges.hit(bolt.load, from.clone(), null, bolt.heavy);
       }
     }
     return false;
@@ -801,7 +857,8 @@ export class FightGame extends ScareGame {
       this.jolt('nådestøt');
     }
     this.world?.arena?.react('felt');
-    if (m.kind.health >= 2 || Math.random() < DROPS) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), m.kind.health >= 10 ? 4 : m.kind.health >= 4 ? 2 : 1);
+    if (m.kind.health >= 2 || Math.random() < DROPS) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), m.kind.health >= 10 ? 3 : m.kind.health >= 4 ? 2 : 1);
+    if (m.kind.health >= 10 || Math.random() < RARE) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), 1, Object.keys(LOADS)[Math.floor(3 * Math.random())]);
     if (way) this.behead(m, way);
     m.topple(way ?? v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).normalize());
     m.voice.once('hyl3', 0.5);
@@ -840,6 +897,7 @@ export class FightGame extends ScareGame {
   // Tastene som bare gjelder kampen.
   press(code) {
     if (code === 'KeyT') this.pressed = !this.banner?.toss() && !this.launcher?.press();
+    if (code === 'KeyB') this.pressSwap();
     if (code === 'KeyZ' && this.blaster.root.visible) this.blaster.reload();
   }
 

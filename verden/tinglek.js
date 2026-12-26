@@ -1,32 +1,34 @@
 // Be a thing: du og fem aper bytter på å gjøre dere til ting og å lete etter dem. En omgang er fire runder, se DISGUISES i lett.js.
-// Som ting får du poeng for hvert sekund du står stille, og flere jo nærmere de som leter er. Når du leter, koster det tid å dunke i noe som bare er en ting.
-// Tingene står i ting.js, og apene i tingaper.js.
+// Når dere gjemmer dere, er du en ting hele tiden. Du ser den bakfra og styrer den selv, se styring.js.
+// Du får poeng for hvert sekund du står stille, og flere jo nærmere de som leter er. Når du leter, er du deg selv, og det koster tid å dunke i noe som bare er en ting.
+// Huset er tinghus.js, tingene står i ting.js, og apene i tingaper.js.
 import * as THREE from 'three';
-import { Gate, halls } from './ganger.js';
-import { HOUSE } from './bane.js';
+import { Gate } from './ganger.js';
 import { DISGUISES as D } from './lett.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
 import { signing } from './navn.js';
-import { KINDS, Things } from './ting.js';
+import { Steering } from './styring.js';
+import { CLOSE, KINDS, TOPS, Things } from './ting.js';
+import { house } from './tinghus.js';
 import { Pretenders } from './tingaper.js';
 import { enter, leaderOf, openList } from './toppliste.js';
-import { wrap } from './smaatt.js';
+import { pick, shuffled, within } from './smaatt.js';
 
 const REACH = 3.4;       // så langt unna kan du peke på en ting for å bli den
 const KNOCKS = 2.3;      // og så nær må du være for å dunke i en
-const GLIDE = 0.34;      // så langt kan du lene deg før tingen flytter seg
-const SAFE = 3.2;        // sekunder de lar deg være etter at du ble funnet
+const SAFE = 3.5;        // sekunder de lar deg være etter at du ble funnet
+const CHANGE = 1.2;      // og hver gang du kan bli noe annet
 const TAUNT = 5;         // sekunder mellom hver gang du kan lage lyd
 const WAITS = 14;        // så lenge venter vi på apene før første runde
 const OVER = 10;         // sekunder resultatet står før en ny omgang
-const BRIGHT = 1.75;     // hvor lyst det er i huset, der 1 er vanlig
 const QUIET = 16;        // sekunder uten funn før en av apene gir deg et hint
 
 const V = (...a) => new THREE.Vector3(...a);
+const SMALL = [...TOPS, 'krakk', 'koffert', 'nisse']; // det du kan være når en runde begynner
 const clamp = THREE.MathUtils.clamp;
 
 export async function map() {
-  const bane = halls({ wide: 11, high: 10, style: HOUSE, nooks: 0, solid: 0, open: 0.3, lamps: 1, flicker: 0, apart: 2, colour: 'varm' });
+  const bane = await house();
   Object.assign(bane, { name: 'Be a thing', key: 'ting' });
   bane.settings = { ...bane.settings, darkness: 0, fog: 0.02, fogColour: 'gul', music: '', surprises: 0, danger: 0 };
   bane.chapter = (quest) => new BeAThing(quest);
@@ -47,16 +49,23 @@ export class BeAThing {
     this.start = { ...bane.den, y: bane.den.y + 1, turn: 0 };
     this.things = new Things(this.group, bane, () => game.figureLight);
     this.apes = new Pretenders(this);
+    this.steering = new Steering(this);
     this.things.load().then(() => { game.cold = true; }).catch((error) => { console.warn(error); this.broken = true; });
     this.click = (e) => { if (e.button === 0) this.clicked = true; };
     addEventListener('mousedown', this.click);
-    game.sound.prepare('ping', 'horn', 'jubel', 'gjennom', 'stot', 'kast', 'port', 'knapp', 'kokos', 'alarm', 'bit');
+    game.sound.prepare('ping', 'horn', 'jubel', 'gjennom', 'stot', 'kast', 'port', 'kokos', 'alarm', 'bit');
   }
 
   get hello() { return 'Turn into a thing.\nFool the others!'; }
 
   // Er du en ting, ser verken du eller andre apen din. Se jaktspill.js.
   get bodiless() { return Boolean(this.thing); }
+
+  // Der de andre ser deg: tingen når du er en, ellers deg selv.
+  get spot() { return this.thing ?? this.game.head; }
+
+  // Kalles av spill.js hvert bilde. Svarer ja når det er tingen som flyttes.
+  steer(delta, move, fast) { return this.steering.steer(delta, move, fast); }
 
   get below() { return this.plan.you === 'hide' && this.state !== 'slutt' ? `${'♥'.repeat(this.hearts)} ${Math.floor(this.score)}` : `${Math.floor(this.score)} points`; }
 
@@ -65,15 +74,15 @@ export class BeAThing {
     if (this.state === 'slutt') return ['Score', String(Math.floor(this.score))];
     const time = clock(Math.max(0, Math.ceil(this.wait)));
     if (this.plan.you === 'seek') return [this.state === 'gjem' ? 'They hide' : `${this.apes.hiders.length} left`, time];
-    return [!this.thing ? 'Hide!' : this.gliding ? 'Moving!' : this.fit < 0.3 ? 'Blends in' : this.fit < 0.6 ? 'A bit odd' : 'Stands out', time];
+    return [this.gliding ? 'Moving!' : this.steering.locked ? 'Locked' : this.fit < 0.3 ? 'Blends in' : this.fit < 0.6 ? 'A bit odd' : 'Stands out', time];
   }
 
   get mood() {
-    const { head } = this.game;
+    const { spot } = this;
     if (this.state !== 'leter') return { tension: 0.15, hunted: false, heat: 0 };
     const heat = Math.min(1, this.round / 4 + (this.wait < 20 ? 0.35 : 0));
     if (this.plan.you === 'seek') return { tension: this.wait < 20 ? 0.8 : 0.4, hunted: false, heat };
-    const near = Math.min(99, ...this.apes.seekers.map((b) => Math.hypot(b.x - head.x, b.z - head.z)));
+    const near = Math.min(99, ...this.apes.seekers.map((b) => Math.hypot(b.x - spot.x, b.z - spot.z)));
     return { tension: clamp(1.1 - near / 10, 0.25, 0.95), hunted: this.apes.seekers.some((b) => b.chase), heat };
   }
 
@@ -90,13 +99,39 @@ export class BeAThing {
     this.plan = D.rounds[round];
     const seek = this.plan.you === 'seek';
     this.shed();
-    Object.assign(this, { state: 'gjem', wait: this.plan.head, hearts: D.hearts, safe: 0, taunted: 0, quiet: 0, happy: false, aim: null, caughtAt: null });
+    Object.assign(this, { state: 'gjem', wait: this.plan.head, hearts: D.hearts, safe: 0, taunted: 0, quiet: 0, happy: false, fit: 1, changed: 0, hush: within(D.hiccup) });
     things.furnish();
     apes.gather(); // de som ble hentet etter at vi begynte
     apes.begin(seek ? Math.max(0, apes.bots.length - this.plan.hiders) : this.plan.seekers);
     this.gate.set(seek);
     game.cold = true;
-    game.say(seek ? 'They hide.\nThen you find them!' : `Round ${round + 1}\nPoint at a thing. ${game.inVR ? 'Pull the trigger.' : 'Click.'}`, 5);
+    if (seek) { game.say('They hide.\nThen you find them!', 5); return; }
+    const kind = this.first = pick(SMALL.filter((k) => things.meshes[k]));
+    // Er du alt på vei gjennom mørket, er du en ting når det blir lyst.
+    const wake = () => this.appear(round === 0);
+    if (game.trip) wake(); else this.steering.wink(wake);
+    game.say(`You are a ${KINDS[kind].name}!\n${game.inVR ? 'Stick moves. Grip locks.' : 'WASD moves. C locks.'}`, 5);
+  }
+
+  // Du dukker opp som en liten ting. first er første runde, og da står du midt i stua og ser mot peisen.
+  appear(first = false) {
+    const { bane, apes, things, steering } = this;
+    const { fire } = bane;
+    const far = (p) => Math.min(99, ...apes.seekers.map((b) => Math.hypot(b.x - p.x, b.z - p.z)));
+    let place = { x: fire.x, z: fire.z + 5.6 };
+    if (!first) {
+      const free = shuffled(things.vacant).slice(0, 16).map((p) => ({ x: p.wall[0] + p.out[0] * 0.9, z: p.wall[1] + p.out[1] * 0.9 }));
+      place = free.sort((a, b) => Math.min(12, far(b)) - Math.min(12, far(a)))[0] ?? place;
+    }
+    this.shed();
+    steering.stop();
+    // Du ser den veien det er lengst fri sikt.
+    const ways = [0, 1, 2, 3].map((n) => n * Math.PI / 2);
+    const open = (a) => { let d = 0; while (d < 9 && !bane.wallsBetween(place.x, place.z, place.x - Math.sin(a) * d, place.z - Math.cos(a) * d)) d += 0.5; return d + (first && a === 0 ? 20 : 0); };
+    const way = ways.sort((a, b) => open(b) - open(a))[0];
+    this.become(this.first ?? pick(SMALL.filter((k) => things.meshes[k])), place, way + Math.PI);
+    this.first = null;
+    steering.fresh(way);
   }
 
   go() {
@@ -107,7 +142,7 @@ export class BeAThing {
       this.gate.set(false);
       game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.7, reach: 6 });
       game.say(`Find the fakes!\n${game.inVR ? 'Trigger' : 'Click'} to knock.`, 4);
-    } else game.say(this.thing ? `They are coming!\n${game.inVR ? 'A' : 'F'} to tease them.` : 'They are coming!\nHide!', 3.5);
+    } else game.say(`They are coming!\n${game.inVR ? 'X' : 'F'} to tease them.`, 3.5);
   }
 
   // Runden er slutt. won er om det gikk din vei.
@@ -127,7 +162,6 @@ export class BeAThing {
     const record = beat('ting', { score });
     this.last = { score, record, place: enter('ting', { score }) };
     Object.assign(this, { state: 'slutt', wait: OVER, happy: true });
-    this.shed();
     game.sound.once('jubel');
     const first = leaderOf('ting');
     game.say(`${this.last.place === 1 ? 'The best ever!' : first ? `${first.who} leads with ${first.text}.` : 'Good game!'}\n${score} points`, 6);
@@ -151,7 +185,6 @@ export class BeAThing {
     const { game, apes, things } = this;
     this.time += delta;
     this.gate.update(delta);
-    game.world.setDim(1 - BRIGHT);
     game.glimt = 60; // ingen falske skremsler her
     if (this.state === 'venter') {
       const here = apes.gather();
@@ -162,8 +195,10 @@ export class BeAThing {
     if (this.state !== 'hjem' && !(this.state === 'slutt' && signing())) this.wait -= delta;
     this.safe = Math.max(0, this.safe - delta);
     this.taunted = Math.max(0, this.taunted - delta);
-    this.follow(delta);
+    if (this.thing) this.judge(delta); else this.gliding = false;
+    this.steering.beam.visible = false;
     this.point(delta);
+    this.steering.show(delta);
     if (this.state === 'gjem') {
       if (this.wait < 4 && Math.ceil(this.wait) < Math.ceil(this.wait + delta) && this.wait > 0) game.flat('klikk', 0.5);
       if (this.wait <= 0) this.go();
@@ -172,13 +207,13 @@ export class BeAThing {
     else if (this.state === 'slutt' && this.wait <= 0) this.travel(0);
     apes.update(delta);
     things.update(delta);
-    this.badge(delta);
   }
 
   play(delta) {
     const { game, plan, apes } = this;
     if (this.wait < 10 && Math.ceil(this.wait) < Math.ceil(this.wait + delta) && this.wait > 0) game.flat('klikk', 0.4);
     if (plan.you === 'hide') {
+      this.hiccup(delta);
       if (this.thing && !this.gliding) {
         const near = this.nearest;
         this.score += delta * (D.still + (near < D.close[0] ? D.close[1] : near < D.near[0] ? D.near[1] : 0));
@@ -198,24 +233,22 @@ export class BeAThing {
 
   // Hvor nær den nærmeste som leter er.
   get nearest() {
-    const { head } = this.game;
-    return Math.min(99, ...this.apes.seekers.map((b) => Math.hypot(b.x - head.x, b.z - head.z)));
+    const { spot } = this;
+    return Math.min(99, ...this.apes.seekers.map((b) => Math.hypot(b.x - spot.x, b.z - spot.z)));
   }
 
   // --- Å være en ting ---
 
-  become(kind) {
+  become(kind, at = this.thing, turn = at.turn) {
     const { game, things } = this;
-    const { head, forward } = game;
-    const turn = this.thing?.turn ?? Math.atan2(forward.x, forward.z);
+    const { y = 0 } = KINDS[kind].big ? {} : at;
     if (this.thing) things.remove(this.thing);
-    this.thing = things.add(kind, head.x, head.z, turn, { fake: 'you' });
+    this.thing = things.add(kind, at.x, at.z, turn, { y, fake: 'you' });
+    Object.assign(this.thing, this.steering.collide(this.thing, at.x, at.z, y));
     this.puff(this.thing, 0.7);
     game.shudder?.(0.6, 110);
-    this.lined = false;
-    this.told ??= {};
-    if (!this.told.thing) { this.told.thing = true; game.say(`You are a ${KINDS[kind].name}!\nBack to a wall. Stand still.`, 4); } else game.say(`You are a ${KINDS[kind].name}!`, 1.6);
-    this.line();
+    this.changed = this.time + CHANGE;
+    this.measure = 0;
   }
 
   shed() {
@@ -224,7 +257,7 @@ export class BeAThing {
     this.gliding = false;
   }
 
-  // Er du nær en vegg, stiller tingen seg pent inntil den, så du slipper å treffe på centimeteren.
+  // Slipper du stikka nær en vegg, stiller tingen seg pent inntil den, så du slipper å treffe på centimeteren.
   line() {
     const { thing: t, things } = this;
     let best = null;
@@ -238,40 +271,17 @@ export class BeAThing {
     t.goal = null;
     if (!best) return;
     const { p, along } = best;
-    const off = t.deep / 2 + 0.07;
-    t.goal = { x: p.wall[0] - p.out[1] * along + p.out[0] * off, z: p.wall[1] + p.out[0] * along + p.out[1] * off, turn: p.turn };
+    const off = t.deep / 2 + CLOSE;
+    const goal = { x: p.wall[0] - p.out[1] * along + p.out[0] * off, z: p.wall[1] + p.out[0] * along + p.out[1] * off, turn: p.turn };
+    const free = this.steering.collide(t, goal.x, goal.z);
+    if (Math.hypot(free.x - goal.x, free.z - goal.z) < 0.06) t.goal = goal;
   }
 
-  // Tingen følger etter deg når du går, og blir stående når du står.
-  follow(delta) {
-    const { thing: t, game } = this;
-    if (!t) { this.gliding = false; this.fit = 1; return; }
-    const { head, forward } = game;
-    this.eye ??= head.clone();
-    const pace = Math.hypot(head.x - this.eye.x, head.z - this.eye.z) / Math.max(delta, 0.001);
-    this.eye.copy(head);
-    this.pace = THREE.MathUtils.lerp(this.pace ?? 0, pace > 12 ? 0 : pace, Math.min(1, delta * 9));
-    const off = Math.hypot(head.x - (t.goal?.x ?? t.x), head.z - (t.goal?.z ?? t.z));
-    if (off > (this.gliding ? 0.12 : t.goal ? 0.75 : GLIDE) && this.pace > 0.18) {
-      if (!this.gliding) t.goal = null;
-      this.gliding = true;
-      this.rest = 0;
-    } else if (this.gliding && (this.rest = (this.rest ?? 0) + delta) > 0.25) { this.gliding = false; this.line(); }
-    const k = Math.min(1, delta * 9);
-    if (this.gliding) {
-      t.x += (head.x - t.x) * k;
-      t.z += (head.z - t.z) * k;
-      t.turn += wrap(Math.atan2(forward.x, forward.z) - t.turn) * Math.min(1, delta * 4);
-      this.hop = (this.hop ?? 0) + delta * 3.4 * Math.min(1.6, this.pace);
-      const was = t.hop;
-      t.hop = 0.05 * Math.abs(Math.sin(this.hop * Math.PI));
-      if (was > 0.012 && t.hop <= 0.012) game.sound.from('kokos', [t.x, 0.1, t.z], { level: 0.3, rate: 0.8, reach: 2 });
-    } else {
-      t.hop = Math.max(0, t.hop - delta * 0.6);
-      if (t.goal) { const s = Math.min(1, delta * 7); t.x += (t.goal.x - t.x) * s; t.z += (t.goal.z - t.z) * s; t.turn += wrap(t.goal.turn - t.turn) * s; }
-    }
+  // Hvor godt du passer inn der du står.
+  judge(delta) {
+    this.gliding = this.steering.moving;
     this.measure = (this.measure ?? 0) - delta;
-    if (this.measure <= 0) { this.measure = 0.3; this.fit = this.things.odd(t); }
+    if (this.measure <= 0) { this.measure = 0.3; this.fit = this.things.odd(this.thing); }
   }
 
   // Det du peker på lyser litt. Avtrekkeren eller et klikk gjør noe med det.
@@ -281,12 +291,12 @@ export class BeAThing {
     this.clicked = false;
     for (const t of things.list) t.glow = Math.max(0, t.glow - delta * 4);
     const hide = plan.you === 'hide';
-    if (game.trip || signing() || !(hide ? ['gjem', 'leter'] : ['leter']).includes(this.state)) return;
+    if (game.trip || signing() || (hide && !this.thing) || !(hide ? ['gjem', 'leter'] : ['leter']).includes(this.state)) return;
     const hands = game.inVR ? Object.entries(game.hands()) : [['mus', { position: game.head, direction: game.forward }]];
     const pressed = {};
     for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) { const side = { left: 'L', right: 'R' }[s.handedness]; if (side) pressed[side] = Boolean(s.gamepad?.buttons[0]?.pressed); }
     for (const [side, { position, direction }] of hands) {
-      const t = things.aimed(position, direction, hide ? REACH : KNOCKS, this.thing);
+      const t = things.aimed(position, direction, hide ? REACH : KNOCKS, this.thing, hide ? this.thing : null);
       const now = side === 'mus' ? clicked : pressed[side] && !this.held[side];
       this.held[side] = pressed[side];
       // I brillene kan du også slå på tingen med hånda.
@@ -295,13 +305,14 @@ export class BeAThing {
       this.was[side] = position.clone();
       const slapped = !hide && speed > 1.3 && speed < 12 ? things.list.find((o) => position.y < o.y + o.high + 0.12 && Math.hypot(position.x - o.x, position.z - o.z) < 0.12 + 0.5 * Math.min(o.wide, o.deep)) : null;
       const at = slapped ?? t;
+      if (hide && side === 'R') this.steering.aim(position, direction, at ? V(at.x, at.y + at.high / 2, at.z) : null);
       if (!at) {
         if (now && !hide && things.aimed(position, direction, 6, this.thing)) game.say('Get closer!', 1);
         continue;
       }
       at.glow = Math.max(at.glow, 0.45);
       if (!now && !slapped) continue;
-      if (hide) { if (at.kind !== this.thing?.kind) this.become(at.kind); } else this.knock(at, side);
+      if (hide) { if (at.kind !== this.thing?.kind && this.time > this.changed) { this.become(at.kind); this.loud(0.3); } } else this.knock(at, side);
       break;
     }
   }
@@ -336,34 +347,60 @@ export class BeAThing {
     game.say(`${b.name}! +${D.find}\n${n} left`, 2);
   }
 
-  // Noen fant deg. Du mister et hjerte og får et forsprang, og kan gjøre deg til noe annet.
+  // Noen fant deg. Du mister et hjerte, og dukker opp som noe annet et stykke unna.
   caught(b) {
-    const { game, apes } = this;
+    const { game, apes, thing } = this;
     if (this.state !== 'leter' || this.safe > 0) return;
     this.hearts--;
-    const { head } = game;
-    if (this.thing) this.puff(this.thing, 1);
-    this.shed();
     this.safe = SAFE;
     game.sound.once('bit');
     game.shudder?.(1, 250);
-    apes.laugh(head);
+    apes.laugh(thing);
     b.pause = 0;
-    b.stop('giggle', 2.6, { to: head.clone() });
-    if (this.hearts > 0) game.say(`${b.name} found you!\nRun and hide again.`, 2.8);
-    else this.finish(false, `${b.name} got you!`);
+    b.stop('giggle', 2.6, { to: V(thing.x, 0.7, thing.z) });
+    this.puff(thing, 1);
+    if (this.hearts <= 0) { this.finish(false, `${b.name} got you!`); return; }
+    this.steering.wink(() => this.appear());
+    game.say(`${b.name} found you!\nHide again.`, 2.8);
+  }
+
+  // I brillene er A å hoppe og X å erte. På skjermen er det mellomrom og F.
+  pressUse() { if (this.game.inVR) this.hop(); else this.tease(); }
+
+  pressNext() { if (this.plan.you !== 'hide') return false; if (this.game.inVR) this.tease(); return true; }
+
+  pressSwing() { this.hop(); return Boolean(this.thing); }
+
+  hop() { if (this.thing && ['gjem', 'leter'].includes(this.state)) this.steering.jump(); }
+
+  // Du klarer ikke å være helt stille du heller, akkurat som apene.
+  hiccup(delta) {
+    const { game, thing } = this;
+    this.hush = (this.hush ?? within(D.hiccup)) - delta * (this.steering.locked ? 0.5 : 1);
+    if (this.hush > 0 || !thing || this.safe > 0) return;
+    this.hush = within(D.hiccup);
+    game.sound.from('sjimp-klynk', [thing.x, 0.5, thing.z], { level: 0.8, rate: 1.7, reach: 4 });
+    game.shudder?.(0.3, 50);
+    thing.squash = 0.13;
+    this.loud(0.4);
+  }
+
+  // De som er nær nok, hører deg.
+  loud(much) {
+    const { apes, thing } = this;
+    if (this.state === 'leter') for (const b of apes.seekers) if (Math.hypot(b.x - thing.x, b.z - thing.z) < 12) apes.hears(b, thing, much);
   }
 
   // Lag lyd og ert dem. Tør du det når de er nær, får du poeng.
-  pressUse() {
-    const { game, apes, thing } = this;
+  tease() {
+    const { game, thing } = this;
     if (this.state !== 'leter' || this.plan.you !== 'hide' || !thing) return;
     if (this.taunted > 0) { game.flat('klikk', 0.4); return; }
     this.taunted = TAUNT;
     const near = this.nearest;
     game.sound.from(Math.random() < 0.5 ? 'sjimp-klynk2' : 'sjimp-glad', [thing.x, 0.5, thing.z], { level: 1.2, rate: 1.55, reach: 6 });
     thing.squash = 0.16;
-    for (const b of apes.seekers) if (Math.hypot(b.x - thing.x, b.z - thing.z) < 12) apes.hears(b, thing, 0.5);
+    this.loud(0.5);
     if (near < D.daring) { this.score += D.dare; game.sound.once('ping'); game.say(`Tease! +${D.dare}`, 1.2); } else game.say('Too far away.', 1.2);
   }
 
@@ -371,26 +408,6 @@ export class BeAThing {
     const { game } = this;
     game.spark?.(V(t.x, t.y + t.high * 0.6, t.z), Math.round(24 * much));
     game.sound.from('kast', [t.x, 0.6, t.z], { level: 0.7 * much + 0.2, rate: 0.8, reach: 4 });
-  }
-
-  // En liten utgave av det du er, over venstre håndledd eller nede i hjørnet.
-  badge(delta) {
-    const { game, thing, things } = this;
-    if (this.mini && this.mini.userData.kind !== thing?.kind) { this.mini.removeFromParent(); this.mini = null; }
-    if (!thing) return;
-    if (!this.mini) {
-      this.mini = new THREE.Mesh(things.meshes[thing.kind].geometry, things.material);
-      this.mini.userData.kind = thing.kind;
-      this.group.add(this.mini);
-    }
-    const { mini } = this;
-    const s = KINDS[thing.kind].size * 0.11 / Math.max(thing.high, thing.wide);
-    mini.scale.setScalar(s);
-    const hand = game.inVR ? game.hands().L : null;
-    if (hand) mini.position.copy(hand.position).y += 0.09;
-    else mini.position.set(0.36, -0.27, -0.7).applyMatrix4(game.camera.matrixWorld);
-    mini.rotation.y = this.time * 0.9;
-    mini.visible = !game.trip;
   }
 
   // Ingen monstre her.
@@ -404,6 +421,7 @@ export class BeAThing {
     const score = Math.floor(this.score);
     if (this.state !== 'slutt' && score > 0) { beat('ting', { score }); enter('ting', { score }); }
     this.apes.dispose();
+    this.steering.dispose();
     this.things.dispose();
     giveBack(this.quest);
   }

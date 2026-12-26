@@ -4,7 +4,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import * as look from './flater.js';
 
 const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-const joined = (parts) => {
+export const joined = (parts) => {
   const flat = parts.map((g) => { const out = g.index ? g.toNonIndexed() : g; for (const name of Object.keys(out.attributes)) if (!['position', 'normal', 'uv'].includes(name)) out.deleteAttribute(name); return out; });
   const all = mergeGeometries(flat);
   for (const g of [...parts, ...flat]) g.dispose();
@@ -34,7 +34,7 @@ export function cartridge() {
   return group;
 }
 
-// Den samme formen som gullkokosnøtten i Golden Ape: et skall med tre øyne og en krone.
+// Den samme formen som gullkokosnøtten i gullape.js: et skall med tre øyne og en krone.
 export function goldenNut() {
   const shell = new THREE.SphereGeometry(0.19, 32, 18);
   const at = shell.attributes.position;

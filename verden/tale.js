@@ -1,0 +1,337 @@
+// Prating med vennene i rommet. Av til en voksen har sagt ja på forsiden, se tale-side.js, og tjenesten har åpnet for spilleren.
+// Lyden går gjennom rommet, så ingen ser hvor de andre er på nettet. Den spilles av og blir borte. Ingenting tas opp eller lagres noe sted.
+// Mikrofonen er bare i bruk når det er noen i rommet som kan høre den. De uten tale hører apelyder når de andre prater, og lager sine egne med hånden foran munnen.
+import * as THREE from 'three';
+import { playing } from './navn.js';
+import * as nett from './nett.js';
+import { block, blocked } from './sperret.js';
+import { between, pick } from './smaatt.js';
+
+const VOICE = globalThis.APE_TALE ?? new URLSearchParams(location.search).has('tale'); // vises på forsiden bare for dem som har lenken med ?tale, til reglene er godkjent
+const SAID = 'chimps.tale';   // hvem en voksen har sagt ja for
+const RATE = 48000;
+const CODE = { codec: 'opus', sampleRate: RATE, numberOfChannels: 1 };
+const BITS = 24000;           // bit i sekundet
+const PIECE = 0.06;           // sekunder i hver pakke
+const [QUIET, OVER] = [0.01, 3]; // svakeste lyd som er en stemme, og hvor mye sterkere enn støyen i rommet den må være
+const HOLD = 0.5;             // sekunder mikrofonen holdes åpen etter siste lyd
+const BEFORE = 2;             // pakker fra rett før du begynte, så starten på ordet er med
+const [WAIT, LATE] = [0.12, 0.45]; // så lenge venter vi med å spille av, og så langt etter kan vi bli
+const MOUTH = 0.14;           // så nær munnen er hånden for et rop
+const HUNG = [-0.17, -0.15, -0.5]; // hvor merket er foran øynene
+
+const read = () => { try { return JSON.parse(localStorage.getItem(SAID)) ?? {}; } catch { return {}; } };
+
+export const voiceOpen = () => Boolean(VOICE);
+export const voiceWorks = () => Boolean(globalThis.AudioEncoder && globalThis.AudioDecoder && globalThis.AudioWorkletNode && navigator.mediaDevices?.getUserMedia);
+// Jaet står på kontoen, og hver brille må i tillegg ha fått lov til å bruke mikrofonen.
+export const mayTalk = () => VOICE && voiceWorks() && nett.voiceAllowed() && read()[playing() ?? ''] === true;
+// Svarer ja når det er lagret på kontoen, nei uten konto, og null når nettet svikter. Et nei gjelder her med en gang, uansett svar.
+export async function letTalk(on) {
+  const mark = () => {
+    const all = read();
+    if (on) all[playing() ?? ''] = true; else delete all[playing() ?? ''];
+    try { localStorage.setItem(SAID, JSON.stringify(all)); } catch { /* da gjelder det ikke neste gang */ }
+  };
+  if (!on) mark();
+  const saved = await nett.allowVoice(on);
+  if (on && saved) mark();
+  return saved;
+}
+export const microphone = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+
+// Merket for mikrofonen: på, i bruk, eller av med en strek over.
+function drawMic(pen, state) {
+  const colour = { on: '#cfe8d8', talking: '#5dff8f', off: '#ff6a5a' }[state];
+  pen.clearRect(0, 0, 128, 128);
+  pen.fillStyle = 'rgba(7, 8, 8, .6)';
+  pen.beginPath(); pen.arc(64, 64, 60, 0, 7); pen.fill();
+  Object.assign(pen, { strokeStyle: colour, fillStyle: colour, lineWidth: 8, lineCap: 'round' });
+  if (state === 'talking') { pen.beginPath(); pen.arc(64, 64, 55, 0, 7); pen.stroke(); }
+  pen.beginPath(); pen.roundRect(50, 26, 28, 46, 14); pen.fill();
+  pen.beginPath(); pen.arc(64, 58, 25, 0.2, Math.PI - 0.2); pen.stroke();
+  pen.beginPath(); pen.moveTo(64, 84); pen.lineTo(64, 98); pen.moveTo(50, 100); pen.lineTo(78, 100); pen.stroke();
+  if (state === 'off') { pen.beginPath(); pen.moveTo(30, 98); pen.lineTo(98, 28); pen.stroke(); }
+}
+
+// Stemmen til en av de andre. Den kommer fra munnen til apen, og er dere på hver deres bane, høres den som på radio.
+class Speaker {
+  constructor(context) {
+    Object.assign(this, { context, next: 0, level: 0, levels: [] });
+    this.gain = new GainNode(context, { gain: 1.5 });
+    this.near = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 1.6, rolloffFactor: 0.7 });
+    this.far = new BiquadFilterNode(context, { type: 'bandpass', frequency: 1500, Q: 0.8 });
+    this.roof = new DynamicsCompressorNode(context, { threshold: -10, ratio: 12 });
+    this.near.connect(this.roof);
+    this.far.connect(this.roof);
+    this.roof.connect(context.destination);
+    this.decoder = new AudioDecoder({ output: (sound) => this.play(sound), error: (error) => { console.warn(error); this.broken = true; } });
+    this.decoder.configure(CODE);
+  }
+
+  hear(data) {
+    if (this.broken) return;
+    this.decoder.decode(new EncodedAudioChunk({ type: 'key', timestamp: 0, data }));
+  }
+
+  play(sound) {
+    const { context } = this;
+    const samples = new Float32Array(sound.numberOfFrames);
+    sound.copyTo(samples, { planeIndex: 0, format: 'f32-planar' });
+    sound.close();
+    const now = context.currentTime;
+    if (this.next < now) this.next = now + WAIT;
+    if (this.next > now + LATE || !samples.length) return; // nettet hang, og vi hopper fram til det som sies nå
+    const buffer = context.createBuffer(1, samples.length, RATE);
+    buffer.copyToChannel(samples, 0);
+    const source = new AudioBufferSourceNode(context, { buffer });
+    source.connect(this.gain);
+    source.start(this.next);
+    this.levels.push([this.next, Math.sqrt(samples.reduce((a, x) => a + x * x, 0) / samples.length)]);
+    this.next += buffer.duration;
+  }
+
+  update(delta, guest) {
+    const now = this.context.currentTime;
+    let loud = 0;
+    while (this.levels.length && this.levels[0][0] < now - PIECE) this.levels.shift();
+    if (this.levels[0]?.[0] <= now) [[, loud]] = this.levels;
+    this.level += (Math.min(1, loud * 7) - this.level) * Math.min(1, delta * 18);
+    const here = Boolean(guest?.shown);
+    if (here !== this.here) {
+      this.here = here;
+      this.gain.disconnect();
+      this.gain.connect(here ? this.near : this.far);
+    }
+    if (here) for (const [axis, v] of [['X', guest.head.x], ['Y', guest.head.y - 0.1], ['Z', guest.head.z]]) this.near[`position${axis}`].value = v;
+  }
+
+  stop() {
+    if (this.decoder.state !== 'closed') this.decoder.close();
+    this.gain.disconnect();
+    this.roof.disconnect();
+  }
+}
+
+export class Voice {
+  constructor(together) {
+    Object.assign(this, { together, room: together.room, speakers: new Map(), loud: new Map(), muted: new Set(), on: true, open: 0, noise: 0.004, kept: [], state: '', near: 0, rest: 0, stamp: 0, problem: '' });
+    const { room } = this;
+    room.on('inne', () => { this.muted.clear(); this.prove(); });
+    room.on('sperr', (them) => { block(them); this.silence(them.seat); });
+    room.on('lyd', (seat, data) => this.hear(seat, data));
+    room.on('snakk', ({ seat, on }) => { if (on) this.loud.set(seat, 0); else this.loud.delete(seat); });
+    room.on('borte', ({ seat }) => this.forget(seat));
+    room.on('ut', () => this.close());
+    room.hear('rop', (d, seat) => this.call(together.guests.get(seat), d?.n));
+    addEventListener('keydown', (e) => { if (e.repeat || !room.inside || !together.game.running) return; if (e.code === 'KeyM') this.toggle(); if (e.code === 'KeyN') this.shout(); });
+  }
+
+  // Er det en voksen som har sagt ja, og har tjenesten åpnet?
+  get able() { return this.room.inside && this.room.talk; }
+
+  get talking() { return this.able && this.on && this.open > 0; }
+
+  // Noen som kan høre oss.
+  get heard() { return [...this.room.people.values()].some((p) => p.talk); }
+
+  isLoud(seat) { return this.loud.has(seat) || (this.speakers.get(seat)?.level ?? 0) > 0.05; }
+
+  // Viser rommet hvem vi er. Navnet er fra ordlistene, og det er bare med konto.
+  async prove() {
+    const list = blocked();
+    if (list.length) this.room.post({ t: 'sperret', list: list.map((b) => b.key) });
+    const pass = await nett.pass();
+    if (!pass || !this.room.inside) return;
+    this.room.post({ t: 'bevis', b: pass });
+  }
+
+  toggle() {
+    if (!this.able) return;
+    this.on = !this.on;
+    this.quiet();
+    this.stamp++;
+    this.together.game.sound?.once('knapp');
+  }
+
+  mute(seat, on = !this.muted.has(seat)) {
+    if (on) this.muted.add(seat); else this.muted.delete(seat);
+    this.room.post({ t: 'demp', seat, on });
+    if (on) this.silence(seat);
+    this.stamp++;
+  }
+
+  silence(seat) {
+    this.muted.add(seat);
+    this.speakers.get(seat)?.stop();
+    this.speakers.delete(seat);
+    this.loud.delete(seat);
+  }
+
+  forget(seat) {
+    this.speakers.get(seat)?.stop();
+    this.speakers.delete(seat);
+    this.loud.delete(seat);
+    this.muted.delete(seat);
+  }
+
+  hear(seat, data) {
+    const { context } = this.together.game;
+    if (!this.able || this.muted.has(seat) || !context) return;
+    let s = this.speakers.get(seat);
+    if (s?.broken) { s.stop(); s = null; }
+    if (!s) this.speakers.set(seat, s = new Speaker(context));
+    s.hear(data);
+  }
+
+  // --- Mikrofonen ---
+
+  async start() {
+    if (this.mic || this.starting || this.clock < (this.again ?? 0)) return;
+    this.starting = true;
+    let stream;
+    let context;
+    try {
+      stream = await microphone();
+      context = new AudioContext({ sampleRate: RATE });
+      await context.audioWorklet.addModule(new URL('./tale-mikrofon.js', import.meta.url));
+      const node = new AudioWorkletNode(context, 'mikrofon', { numberOfOutputs: 0 });
+      const encoder = new AudioEncoder({ output: (chunk) => this.packed(chunk), error: (error) => { console.warn(error); this.close(); } });
+      encoder.configure({ ...CODE, bitrate: BITS, opus: { frameDuration: PIECE * 1e6 } });
+      new MediaStreamAudioSourceNode(context, { mediaStream: stream }).connect(node);
+      node.port.onmessage = ({ data }) => this.listen(data);
+      this.mic = { stream, context, node, encoder, time: 0 };
+      this.problem = '';
+    } catch (error) {
+      console.warn(error);
+      this.problem = 'NO MICROPHONE';
+      this.again = this.clock + 15;
+      stream?.getTracks().forEach((t) => t.stop());
+      context?.close();
+    } finally { this.starting = false; this.stamp++; }
+    if (!this.wanted) this.close();
+  }
+
+  // Slipper mikrofonen helt, så brillene viser at den ikke er i bruk.
+  close() {
+    this.quiet();
+    const { mic } = this;
+    this.mic = null;
+    if (!mic) return;
+    mic.node.port.onmessage = null;
+    mic.stream.getTracks().forEach((t) => t.stop());
+    if (mic.encoder.state !== 'closed') mic.encoder.close();
+    mic.context.close();
+  }
+
+  quiet() {
+    if (this.open > 0) this.room.post({ t: 'snakk', on: false });
+    this.open = 0;
+    this.kept.length = 0;
+  }
+
+  // 60 ms fra mikrofonen. Bare når noen snakker, sendes det noe.
+  listen(samples) {
+    const { mic } = this;
+    if (!mic || !this.wanted || mic.encoder.state !== 'configured') return;
+    const level = Math.sqrt(samples.reduce((a, x) => a + x * x, 0) / samples.length);
+    this.noise = Math.min(level < this.noise ? level + 0.5 * (this.noise - level) : this.noise * 1.01 + 1e-6, 0.05);
+    const was = this.open > 0;
+    if (level > Math.max(QUIET, this.noise * OVER)) this.open = HOLD; else this.open = Math.max(0, this.open - PIECE);
+    if (this.open > 0 !== was) this.room.post({ t: 'snakk', on: !was });
+    const sound = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: samples.length, numberOfChannels: 1, timestamp: mic.time, data: samples });
+    mic.time += PIECE * 1e6;
+    mic.encoder.encode(sound);
+    sound.close();
+  }
+
+  packed(chunk) {
+    const data = new Uint8Array(chunk.byteLength);
+    chunk.copyTo(data);
+    this.kept.push(data);
+    if (this.open > 0) { for (const d of this.kept) this.room.voice(d); this.kept.length = 0; }
+    while (this.kept.length > BEFORE) this.kept.shift();
+  }
+
+  // --- Apelyder for dem uten tale ---
+
+  shout() {
+    if (this.rest > 0 || this.room.alone) return;
+    this.rest = 0.9;
+    const n = Math.floor(Math.random() * 3);
+    this.room.tell('rop', { n });
+    this.together.game.sound?.once(['sjimp-rop', 'sjimp-glad', 'sjimp-klynk'][n]);
+  }
+
+  call(guest, n) {
+    if (!guest?.shown || this.muted.has(guest.seat)) return;
+    this.together.game.sound?.from(['sjimp-rop', 'sjimp-glad', 'sjimp-klynk'][n] ?? 'sjimp-rop', guest.head.toArray(), { level: 1, reach: 6 });
+  }
+
+  // Hånden foran munnen er et rop.
+  gesture(delta) {
+    const { game } = this.together;
+    if (!game.inVR || game.trip) return;
+    const mouth = game.head.clone().addScaledVector(game.forward, 0.08);
+    mouth.y -= 0.1;
+    const there = Object.values(game.hands()).some((h) => h.position.distanceTo(mouth) < MOUTH);
+    this.near = there ? this.near + delta : 0;
+    if (this.near > 0.18 && !this.called) { this.called = true; this.shout(); }
+    if (!there) this.called = false;
+  }
+
+  // Stikka på venstre kontroller trykkes inn for å slå mikrofonen av og på.
+  stick() {
+    let down = false;
+    for (const s of this.together.game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'left') down = Boolean(s.gamepad?.buttons[3]?.pressed);
+    if (down && !this.pressed) this.toggle();
+    this.pressed = down;
+  }
+
+  // --- Hvert bilde ---
+
+  get wanted() { return this.able && this.on && this.heard && mayTalk() && this.together.game.running; }
+
+  update(delta) {
+    const { together, room } = this;
+    const { game } = together;
+    this.clock = (this.clock ?? 0) + delta;
+    this.rest -= delta;
+    if (this.wanted && !this.mic) this.start(); else if (!this.wanted && this.mic) this.close();
+    if (this.able && game.inVR) this.stick();
+    if (room.inside && !this.able) this.gesture(delta);
+    for (const [seat, s] of this.speakers) s.update(delta, together.guests.get(seat));
+    for (const [seat, left] of this.loud) {
+      const guest = together.guests.get(seat);
+      // Uten tale hører du at den prater, men ikke hva den sier.
+      if (this.able || !guest?.shown || this.muted.has(seat)) continue;
+      this.loud.set(seat, left - delta);
+      if (left > delta) continue;
+      this.loud.set(seat, between(0.35, 0.8));
+      game.sound?.from(pick(['sjimp-glad', 'sjimp-klynk', 'sjimp-rop']), guest.head.toArray(), { level: 0.6, rate: between(1.1, 1.45), reach: 4 });
+    }
+    for (const [seat, guest] of together.guests) guest.speaks = this.isLoud(seat) ? Math.max(0.25, this.speakers.get(seat)?.level ?? 0.4 + 0.4 * Math.sin(this.clock * 19)) : 0;
+    this.badge();
+  }
+
+  badge() {
+    const { camera } = this.together.game;
+    const state = !this.able ? '' : !this.on || this.problem ? 'off' : this.talking ? 'talking' : 'on';
+    if (state === this.state) return;
+    this.state = state;
+    if (!this.mark) {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
+      this.pen = canvas.getContext('2d');
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      this.mark = new THREE.Mesh(new THREE.PlaneGeometry(0.034, 0.034), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, fog: false }));
+      this.mark.position.set(...HUNG);
+      this.mark.renderOrder = 999;
+      camera.add(this.mark);
+    }
+    this.mark.visible = Boolean(state);
+    if (!state) return;
+    drawMic(this.pen, state);
+    this.mark.material.map.needsUpdate = true;
+  }
+}

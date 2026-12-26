@@ -82,17 +82,21 @@ function setWorld(bone, turn) {
 }
 
 export class PlayerBody {
-  constructor(file, light) {
-    this.figure = new Figure(file, light, { own: true });
+  // guest er en venn som er med over nett. Da synes hodet, og delene er sydd sammen så den er lett å tegne.
+  constructor(file, light, { guest = false, legs = false } = {}) {
+    const without = legs ? 'Stubb' : 'Bein';
+    this.figure = new Figure(file, light, { own: true, whole: guest && ((name) => !name.startsWith(without)) });
     this.figure.uniforms.uFur.value = 1;
     grow(this.figure);
     this.alive = new Alive(this.figure); // ansiktet ser du bare i speil
     this.root = this.figure.root;
-    for (const m of this.figure.meshes) if (m.name.startsWith(HIDDEN)) m.visible = false;
+    const { meshes } = this.figure;
+    if (guest) for (const m of meshes.filter((o) => o.name.startsWith(without))) { m.removeFromParent(); meshes.splice(meshes.indexOf(m), 1); }
+    else for (const m of meshes) if (m.name.startsWith(HIDDEN)) m.visible = false;
     this.root.updateWorldMatrix(true, true);
     this.height = this.figure.bones.Øyne.getWorldPosition(a).y; // knokkelen Øyne sitter i øyehøyde
     this.learnHands();
-    this.legs = false;
+    this.legs = legs;
     this.strokes = new Strokes();
     this.reset();
   }
@@ -157,8 +161,9 @@ export class PlayerBody {
   // big er hvor store armene er. 1 er vanlig.
   // swimming og under sier om du er i dypt vann, og om øynene er under flaten.
   // floor er bakken under deg, når du er på den eller over den.
+  // eye er den som ser på. Det er deg selv, om det ikke er en venn.
   // upward er veien issen peker. Ser du rett ned på deg selv, er det den som sier hvor du er vendt.
-  update(delta, { head, forward, upward = up, inVR, hands, big = 1, swimming = false, under = false, floor = null }) {
+  update(delta, { head, forward, upward = up, inVR, hands, big = 1, swimming = false, under = false, floor = null, eye = head }) {
     this.tick = delta;
     this.clock = (this.clock ?? 0) + delta;
     const heading = Math.atan2(forward.x - upward.x * forward.y, forward.z - upward.z * forward.y);
@@ -198,7 +203,7 @@ export class PlayerBody {
       const name = this.speed > 2.7 ? 'Løp' : 'Gå';
       this.figure.play(name, { speed: this.speed / STRIDE[name] });
     }
-    this.figure.update(delta, head);
+    this.figure.update(delta, eye);
     for (const side of ['L', 'R']) this.figure.bones[`Overarm${side}`]?.scale.setScalar(big);
     this.walk(delta);
     this.alive.update(delta);
