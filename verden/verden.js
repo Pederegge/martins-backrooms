@@ -631,6 +631,7 @@ export async function buildWorld(bane, renderer) {
     // Dypet er nesten svart. Veggene er så langt borte at du ikke ser dem.
     murk: bane.sea ? { colour: [0.006, 0.035, 0.05], thick: 0.062, veil: 0x04222c } : null,
     arena,
+    fittings,
     // 0 når det er dag ute, og 1 når det er natt. Inne er det alltid natt.
     get night() { return sun.night; },
     // Alarmen, med alt lyset på. I arenaen begynner den når illusjonen faller.
