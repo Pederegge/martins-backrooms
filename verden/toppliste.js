@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { APES, chosenApe } from '../monstre/valgt.js';
 import { CELL } from './bane.js';
 import { PLACES } from './lagret.js';
-import { BOSSES, DEEPER, ORDER } from './lett.js';
+import { BOSSES, DEEPER, CATCH, ORDER } from './lett.js';
 import { clock, recordOf } from './moduser.js';
 import { NOBODY, ask, playing } from './navn.js';
 import { round as reward } from './oppgaver.js';
@@ -19,6 +19,11 @@ const inRow = ({ wins }) => (wins ? `${wins} ${wins === 1 ? 'win' : 'wins'}` : '
 // Rundene fra før klokka kom, har ingen poeng. De får det de ville fått for etasjene og tiden, så ingen mister plassen sin.
 const lasted = (r) => r.score ?? DEEPER.points.floor * ((r.floor ?? 1) - 1) + Math.round(Math.min(r.time ?? 0, DEEPER.time * (r.floor ?? 1)));
 
+// Rundene fra da Be the monster og Hide and seek var to moduser. De får det de ville fått nå, men aldri mer enn en god omgang, så de kan slås.
+const { take, safe, second } = CATCH.points;
+const caught = (r) => r.score ?? Math.min(220, Math.round(r.night ? safe * r.night + second * (r.time ?? 0) : take * (r.caught ?? 0)));
+
+// joins er en liste fra før som er slått sammen med denne. Den blir liggende som den er.
 // order sier hvilken av to runder som er best, og text er det som står på tavla: det viktigste, og litt til.
 export const LISTS = {
   gladiator: { name: 'Gladiator', order: (a, b) => most('wave', 'felled')(a, b) || a.time - b.time, text: (r) => [`Wave ${r.wave}`, clock(r.time)], good: (r) => r.wave > 1 || r.felled > 0 },
@@ -29,9 +34,8 @@ export const LISTS = {
   tennis: { name: 'Treetop Tennis', order: most('score', 'wins'), text: (r) => [`${r.score}`, inRow(r)], good: (r) => r.score > 0 },
   brawl: { name: 'Alley Apes', order: most('score', 'wins'), text: (r) => [`${r.score}`, inRow(r)], good: (r) => r.score > 0 },
   ting: { name: 'Be a thing', order: most('score'), text: (r) => [`${r.score}`, ''], good: (r) => r.score > 0 },
-  monsteret: { name: 'Be the monster', order: most('caught', 'round'), text: (r) => [`${r.caught} ${r.caught === 1 ? 'ape' : 'apes'}`, `round ${r.round}`], good: (r) => r.caught > 0 },
+  monsteret: { name: 'Be the monster', joins: 'gjemsel', order: (a, b) => caught(b) - caught(a) || (b.caught ?? 0) - (a.caught ?? 0), text: (r) => [`${caught(r)}`, r.night ? `night ${r.night}` : `${r.caught ?? 0} caught`], good: (r) => caught(r) > 0 },
   uendelig: { name: 'Endless halls', order: (a, b) => lasted(b) - lasted(a) || b.floor - a.floor, text: (r) => [`${lasted(r)}`, `floor ${r.floor}`], good: (r) => r.floor > 1 || r.score > 0 },
-  gjemsel: { name: 'Hide and seek', order: most('night', 'time'), text: (r) => [`Night ${r.night}`, r.time ? clock(r.time) : ''], good: (r) => r.night > 0 },
   ettliv: { name: 'One life', order: (a, b) => (a.time ?? 9e9) - (b.time ?? 9e9) || (b.place ?? 0) - (a.place ?? 0), text: (r) => (r.time ? [clock(r.time), 'home'] : [PLACES[ORDER[r.place]] ?? '', '']), good: (r) => r.time > 0 || r.place > 0 },
 };
 
@@ -42,10 +46,15 @@ function read() {
 }
 
 export function topOf(key) {
-  const { order, good, record = key } = LISTS[key];
-  const saved = read()[key];
+  const { order, good, record = key, joins } = LISTS[key];
+  const all = read();
   // Finnes det ingen liste ennå, begynner den med rekorden fra før.
-  const rows = Array.isArray(saved) ? saved.filter((r) => r && typeof r === 'object') : [recordOf(record)];
+  const from = (name, best) => (Array.isArray(all[name]) ? all[name].filter((r) => r && typeof r === 'object') : [recordOf(best)]);
+  const rows = from(key, record);
+  if (joins) {
+    const had = new Set(rows.map((r) => JSON.stringify(r)));
+    rows.push(...from(joins, joins).filter((r) => !had.has(JSON.stringify(r))));
+  }
   return rows.filter(good).sort(order).slice(0, KEEP);
 }
 

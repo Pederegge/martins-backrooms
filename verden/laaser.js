@@ -1,4 +1,4 @@
-// Hva som er låst i lobbyen til du har gjort noe i historien, og hva som skal til. Bare Be the monster og Hide and seek er åpne fra begynnelsen.
+// Hva som er låst i lobbyen til du har gjort noe i historien, og hva som skal til. Bare Be the monster er åpen fra begynnelsen.
 // Vil man bytte en oppgave, er det linja i LOCKS som endres, og så kalles earn('nøkkel') der det skjer i spillet.
 // Den som hadde spilt før låsene kom, beholder alt åpent. Når historien er fullført, er alt åpent for alle.
 import { wasHome } from './lagret.js';

@@ -4,7 +4,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import * as look from './flater.js';
 
 const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-const joined = (parts) => {
+export const joined = (parts) => {
   const flat = parts.map((g) => { const out = g.index ? g.toNonIndexed() : g; for (const name of Object.keys(out.attributes)) if (!['position', 'normal', 'uv'].includes(name)) out.deleteAttribute(name); return out; });
   const all = mergeGeometries(flat);
   for (const g of [...parts, ...flat]) g.dispose();
