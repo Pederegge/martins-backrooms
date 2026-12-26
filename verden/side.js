@@ -41,6 +41,7 @@ const HELP = vr ? [
   ['Use a power', 'A'],
   ['Next power', 'X'],
   ['Reload', 'Y, or pull the slide'],
+  ['Swap ammo', 'Click the left stick'],
 ] : [
   ['Move', 'W A S D, faster with Shift'],
   ['Look', 'Mouse'],
@@ -48,6 +49,7 @@ const HELP = vr ? [
   ['Use a power', 'F'],
   ['Next power', 'G'],
   ['Reload', 'Z'],
+  ['Swap ammo', 'B'],
 ];
 $('help').replaceChildren(...HELP.map(([what, how]) => {
   const line = document.createElement('li');

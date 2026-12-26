@@ -18,7 +18,7 @@ import { Brood } from '../monstre/yngel.js';
 const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'krabbe', 'kryper', 'bukk', 'kriger', 'sagmann', 'orm', 'flaggermus', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
 const ALL = BOSSES.order.length;
 const RECORD = 'bossjakt15'; // en ny rekord begynner når det blir flere bosser
-const SHIELDS = [1, 4, 8]; // etter disse bossene ligger det en del til skjoldet i sanden
+const SHIELDS = [2, 6, 10]; // etter disse bossene ligger det en del til skjoldet i sanden, aldri samtidig med en sverddel
 const HINT = 14;         // sekunder før du får høre om sverdet igjen
 
 export const map = () => arenaMap('Boss rush', 'bossjakt', (quest) => new BossRush(quest));

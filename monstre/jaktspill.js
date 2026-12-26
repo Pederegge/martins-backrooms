@@ -26,6 +26,7 @@ import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
 import { Kite } from './ridderskjold.js';
 import { Ammo } from './ammo.js';
+import { Charges } from './ladninger.js';
 import { SwordPower } from './sverdkraft.js';
 import { Effects } from './virkning.js';
 import { Lurkers } from './husgjest.js';
@@ -158,6 +159,7 @@ export class HuntGame extends FightGame {
     this.bar = new BossBar(this.scene);
     this.kite = new Kite(this.scene);
     this.ammo = new Ammo(this.scene); // plasmaet fiendene slipper
+    this.charges = new Charges(this); // ild, strøm og syre fra pistolen
     this.might = new SwordPower(this.scene); // ringen, lynet og bølgene fra sverdet
     addEventListener('mousedown', (e) => { if (e.button === 0) this.bladeDown = document.pointerLockElement !== null; });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.bladeDown = false; });
@@ -321,6 +323,7 @@ export class HuntGame extends FightGame {
     this.guard.reset();
     this.kite.reset();
     this.ammo.clear();
+    this.charges.clear();
     this.might.clear();
     this.loseBazooka();
     if (!this.travelling) this.loseBanner();
@@ -394,6 +397,7 @@ export class HuntGame extends FightGame {
   resetSword({ owned, power, blaster = false, shield = 0 }) {
     this.kite.level = shield;
     this.ammo.clear();
+    this.charges.clear();
     this.might.clear();
     this.launcher?.reset();
     this.bow.reset();
