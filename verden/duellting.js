@@ -159,14 +159,17 @@ export class Pickups {
   }
 
   // on er om runden er i gang. gold er { at, held }: hvor gullet er, og om noen bærer det.
-  update(delta, on, gold, eye) {
+  // me er deg: det du mangler, lyser sterkere.
+  update(delta, on, gold, eye, me) {
     this.time += delta;
+    const missing = { ammo: me.rounds < 6, bananas: me.health < 1.6 };
     const { size } = this.halos.geometry.attributes;
     for (const [i, p] of this.list.entries()) {
       const here = on && p.spot.away <= 0;
       p.size += ((here ? 1 : 0) - p.size) * Math.min(1, delta * (here ? 7 : 16));
       p.mesh.visible = p.size > 0.03;
-      size.setXY(i, 1.3 * p.size, 1.3 * p.size);
+      const wide = p.size * (missing[p.spot.kind] ? 2.3 + 0.5 * Math.sin(this.time * 6) : 1.3);
+      size.setXY(i, wide, wide);
       if (!p.mesh.visible) continue;
       p.mesh.scale.setScalar(p.size);
       p.mesh.position.set(p.spot.x, 0.45 + 0.05 * Math.sin(this.time * 2.2 + p.spot.id), p.spot.z);

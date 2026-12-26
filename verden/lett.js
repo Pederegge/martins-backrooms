@@ -139,11 +139,11 @@ export const DUEL = {
   bots: 4, time: 240, health: 4,
   heal: { after: 6, speed: 0.6 }, bananas: 3,   // så lenge etter et treff du begynner å bli bedre, og hva bananene gir
   safe: 1.6, away: 3, quick: 4,                 // urørlig når du kommer inn, borte når du er dunket, og så tett må to dunk være for å telle som to på rad
-  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4 }, self: 0.5,
-  rounds: { start: 24, box: 16, most: 40, heavy: 3 }, nuts: { start: 1, pile: 2, most: 4 }, rockets: 2,
+  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 2 }, self: 0.5,
+  rounds: { start: 32, box: 24, most: 40, heavy: 3 }, nuts: { start: 1, pile: 2, most: 4 }, rockets: 2,
   again: { ammo: 14, nuts: 18, bazooka: 38, bananas: 22 },
   blast: { nøtt: 2.3, rakett: 3, stor: 1.5 }, fuse: 1.1,
   gold: { first: 55, again: 40, last: 20, lies: 22, lasts: 22, tough: 0.5, prize: 3 },
   // Slik skyter apene: farten på kulene, sekunder mellom skuddene og mellom rekkene, og hvor skjevt de sikter i radianer.
-  bolt: 12, shots: [2, 4], every: 0.42, rest: [0.9, 2.2], miss: [0.07, 0.19], onYou: 2,
+  bolt: 12, shots: [2, 4], every: 0.42, rest: [0.9, 2.2], miss: [0.08, 0.22], onYou: 2,
 };

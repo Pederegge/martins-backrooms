@@ -83,7 +83,7 @@ export class Match {
 
   // --- Treff ---
 
-  // by er den som gjorde det, og how hva det var: 'pistol', 'nøtt', 'rakett'. far er hvor langt unna den sto. Svarer ja når det gikk inn.
+  // by er den som gjorde det, og how hva det var: 'pistol', 'nøtt', 'rakett' eller 'dask'. far er hvor langt unna den sto. Svarer ja når det gikk inn.
   hurt(id, by, how, { far = 0, much = D.harm[how] } = {}) {
     const p = this.get(id);
     if (this.state !== 'runde' || !p || p.down > 0 || p.safe > 0) return false;
@@ -114,7 +114,7 @@ export class Match {
       from.streak++;
       from.best = Math.max(from.best, from.streak);
       from.longest = Math.max(from.longest, far);
-      if (how !== 'pistol') from.blasts++;
+      if (how !== 'pistol' && how !== 'dask') from.blasts++;
       from.quick = this.clock - from.last < D.quick ? from.quick + 1 : 1;
       from.last = this.clock;
       from.score += golden ? D.gold.prize : 1;

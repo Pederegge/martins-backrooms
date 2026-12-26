@@ -22,7 +22,7 @@ import { passes } from '../monstre/blaster.js';
 const V = (...a) => new THREE.Vector3(...a);
 const at = (x, y) => ({ x: (x + 0.5) * CELL, z: (y + 0.5) * CELL });
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const COLOUR = { pistol: '#fff3dc', stor: '#7fd8ff', nøtt: '#ffb35c', rakett: '#ff7a4a' };
+const COLOUR = { pistol: '#fff3dc', stor: '#7fd8ff', nøtt: '#ffb35c', rakett: '#ff7a4a', dask: '#ff8fc4' };
 
 // --- Banen ---
 
@@ -295,7 +295,35 @@ export class Duel {
   pressFire() {
     const { match, game } = this;
     if (match.state !== 'runde') return Boolean(game.trip);
-    return !this.playing;
+    if (!this.playing) return true;
+    if (this.me.rounds > 0) return false;
+    // Helt tomt. Ammoen på banen lyser sterkere til du har funnet noe, og du kan alltids daske.
+    game.flat('klikk', 0.5);
+    if (this.clock - (this.nagged ?? -9) > 5) { this.nagged = this.clock; game.say('Find ammo!', 1.6); }
+    return true;
+  }
+
+  // Et dask med hånden når du er helt nær. I brillene må du slå, og på skjermen er det venstre klikk uten noe i hånden.
+  slap(delta, hands) {
+    const { game } = this;
+    this.palm = Math.max(0, (this.palm ?? 0) - delta);
+    const blows = [];
+    for (const side of ['L', 'R']) {
+      const h = game.inVR ? hands[side] : null;
+      const before = this.fists?.[side];
+      // Farten måles mot kroppen din, så det ikke er et slag å gå fort.
+      const now = h ? h.position.clone().sub(game.head) : null;
+      if (now && before && delta > 0 && now.distanceTo(before) / delta > 2.2) blows.push(h.position);
+      (this.fists ??= {})[side] = now;
+    }
+    if (!game.inVR && this.clicked && !this.me.nuts && !this.me.rockets) blows.push(game.head.clone().addScaledVector(game.forward, 0.8).setY(game.head.y - 0.5));
+    if (this.palm > 0 || !blows.length || !this.playing) return;
+    const f = this.fighters.find((o) => o.bot && !o.down && blows.some((p) => p.y > o.low && p.y < o.top + 0.2 && Math.hypot(p.x - o.at.x, p.z - o.at.z) < (game.inVR ? 0.42 : 0.8)));
+    if (!f) return;
+    this.palm = 0.45;
+    game.sound.from('stot', f.chest.toArray(), { level: 1.1, rate: 1.5, reach: 6 });
+    game.shudder(1, 90);
+    this.land(f, 'you', 'dask', game.head);
   }
 
   pressSwing() { this.clicked = true; return true; }
@@ -304,6 +332,7 @@ export class Duel {
   armed(delta, hands, camera) {
     const { rockets, me } = this;
     if (!rockets) return;
+    this.slap(delta, hands);
     const on = this.playing && me.rockets > 0;
     rockets.owned = on || (rockets.owned && rockets.kick > 0 && this.playing);
     if (rockets.load !== me.rockets) rockets.fill(me.rockets);
@@ -454,8 +483,8 @@ export class Duel {
       return;
     }
     if (by !== me) return;
-    const words = said.includes('gull') ? `GOLDEN BONK +${D.gold.prize}` : said.includes('tre') ? 'TRIPLE BONK!' : said.includes('to') ? 'DOUBLE BONK!' : said.includes('hevn') ? 'REVENGE!' : said.includes('fem') ? 'ON FIRE!' : said.includes('første') ? 'FIRST BONK!' : how === 'pistol' ? 'BONK!' : 'KABONK!';
-    const loud = words !== 'BONK!' && words !== 'KABONK!';
+    const words = said.includes('gull') ? `GOLDEN BONK +${D.gold.prize}` : said.includes('tre') ? 'TRIPLE BONK!' : said.includes('to') ? 'DOUBLE BONK!' : said.includes('hevn') ? 'REVENGE!' : said.includes('fem') ? 'ON FIRE!' : said.includes('første') ? 'FIRST BONK!' : how === 'pistol' ? 'BONK!' : how === 'dask' ? 'SLAP!' : 'KABONK!';
+    const loud = !['BONK!', 'SLAP!', 'KABONK!'].includes(words);
     this.marks.show(f.chest, words, golden ? GOLD : loud ? '#ff9a4a' : COLOUR[how], game.head, { big: loud ? 1.35 : 1, long: loud ? 1.6 : 1.1 });
     game.sound.once('ping');
     game.sound.from('stot', f.chest.toArray(), { level: 1, reach: 8 });
@@ -587,12 +616,12 @@ export class Duel {
     // Ligger du godt an, sikter de litt bedre på deg. Ligger du bak, bommer de mer.
     if (this.apes) {
       const first = Math.max(0, ...match.table.filter((p) => p !== me).map((p) => p.score));
-      this.apes.ease = THREE.MathUtils.clamp(1.15 + 0.1 * (first - me.score), 0.8, 1.9);
+      this.apes.ease = THREE.MathUtils.clamp(1 + 0.1 * (first - me.score), 0.8, 1.9);
       this.apes.update(delta);
       this.nuts.update(game.trip || (signing() && !game.inVR) ? 0 : delta);
       this.rockets.fly(delta);
       const glow = this.goldAt;
-      this.pickups.update(delta, match.state === 'runde', glow && !match.isGold('you') ? { at: glow, held: Boolean(match.gold.owner) } : null, head);
+      this.pickups.update(delta, match.state === 'runde', glow && !match.isGold('you') ? { at: glow, held: Boolean(match.gold.owner) } : null, head, me);
     }
     this.shine(delta);
     this.marks.update(delta);
