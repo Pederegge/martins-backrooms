@@ -1,0 +1,26 @@
+# Sperrene
+
+Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen til repoet, på en ferdig commit der siste main er slått inn.
+
+1. `node sperre/sperre.cjs` prøver den commiten du står på mot det som ligger ute. Rundt fire minutter, og den bruker hele maskinen, så kjør ingenting annet samtidig. `--raskt` sjekker bare filene.
+2. Står det `SE PÅ …/ark.jpg`, åpner du arket. Venstre er før, høyre er nå. Endringer du ikke har laget selv, er en feil til det motsatte er vist. Venner og monstre som har flyttet seg, er i orden.
+3. `bash sperre/prove.sh` skriver ut en commit som legger utgaven på testlenken. Push den til din egen gren og slå den sammen med en vanlig pull request. Den endrer bare `prove/`.
+4. Prøv i ekte briller på https://pederegge.github.io/martins-backrooms/prove/verden/ (med `?test` bak får du en knapp per sted).
+5. Slå sammen selve endringen, og kjør `bash sperre/vakt.sh`. Er den rød, reverseres sammenslåingen.
+
+## Hva den stopper
+
+- Filer: siste main mangler, rester etter en konflikt, kode som ikke kan leses, bilder, lyder og modeller byttet under samme navn, bilder og opptak som ser private ut, filer over 8 MB, endringer i `reserve/` og `trygg/`.
+- Steder: et sted eller en modus som gir feil, ikke åpner seg eller ikke slipper deg ut igjen, og kroppen nede i gulvet når du huker deg.
+- Tyngde: flere tegnekall eller trekanter enn i `grenser.json`. Nye steder får 200 tegnekall til de får sin egen linje. En grense heves bare når stedet er prøvd i ekte briller uten å hakke.
+- Bilder: et bilde som er blitt helt ensfarget. Andre endringer kommer på arket og må ses på.
+- Historien: roboten kommer ikke fra introen og hjem igjen på tre forsøk.
+- Moduser: en modus på tavla starter ikke, eller har ingen vei hjem.
+
+## Hva den ikke ser
+
+Den simulerte brillen har ikke skjermkortet til en Quest 3. Hakking, kvalme, lyd, hvordan noe kjennes, og om en fiende står i veien der det finnes en omvei, må prøves av et menneske.
+
+## Når noe nytt kommer til
+
+Nye steder i `verden/tester.js` og nye moduser i `verden/moduser.js` prøves av seg selv. En ny bane i historien trenger en robot i `hele.cjs`. Endrer du hvordan en bane løses, må roboten endres i samme pull request.

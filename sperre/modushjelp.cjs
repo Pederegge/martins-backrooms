@@ -1,0 +1,12 @@
+const { open } = require('./lib.cjs');
+exports.boot = async (o = {}) => { const s = await open({ query: '?test', quiet: true, ...o });
+  await s.page.waitForFunction(() => document.querySelectorAll('#stops button:not([disabled])').length > 10 && document.querySelectorAll('#modes button').length > 5, null, { timeout: 60000 });
+  const wait = () => s.page.waitForFunction(() => T.game.running && T.game.quest && !document.querySelector('#play').disabled, null, { timeout: 90000 });
+  s.stop = async (n, sec = 6) => { await s.ev((i) => { T.each = null; document.querySelectorAll('#stops button')[i - 1].click(); }, n); await wait(); await s.run(sec); };
+  s.mode = async (i, sec = 6) => { await s.ev((i) => { T.each = null; document.querySelectorAll('#modes button')[i].click(); }, i); await wait(); await s.run(sec); };
+  s.click = async (sec = 6) => { await s.ev(() => { T.each = null; document.querySelector('#play').click(); }); await wait(); await s.run(sec); };
+  s.out = async () => { await s.ev(async () => { const x = T.game.renderer.xr.getSession?.(); if (x) await x.end(); else document.querySelector('#out').click(); }); await new Promise((r) => setTimeout(r, 1500)); return s.ev(() => ({ running: T.game.running, meny: !document.querySelector('#menu').hidden, play: document.querySelector('#play').textContent, om: document.querySelector('#about').textContent, problem: document.querySelector('#problem').textContent })); };
+  s.tp = (x, z) => s.ev(([x, z]) => { const g = T.game; g.body.position.x += x - g.head.x; g.body.position.z += z - g.head.z; g.low = g.baseAt(x, z); }, [x, z]);
+  s.st = () => s.ev(() => { const g = T.game, q = g.quest; return JSON.stringify({ t: +T.t.toFixed(0), map: g.bane?.key, h: g.head.toArray().map((v) => Number.isFinite(v) ? +v.toFixed(1) : 'NaN'), trip: g.trip?.kind, scare: !!g.scare, veil: g.veil.visible ? +g.veil.material.opacity.toFixed(2) : 0, liv: q?.lives, left: Math.round(q?.left ?? 0), sverd: g.sword.owned && g.sword.power, bl: g.blaster.owned, core: q?.core, key: q?.key, evner: [...g.skills.owned.keys()], venner: q?.friends?.ids, surv: q?.survivors, finale: q?.finale?.part, unl: q?.unlocked, lagret: JSON.parse(localStorage.getItem('chimps.lagret.test'))?.map, sagt: T.says.at(-1)?.[1] }); });
+  return s; };
+exports.go = async (o, f) => { const s = await exports.boot(o); const L = (...a) => console.log(...a); try { await f(s, L); } catch (e) { console.log('KRASJ', e.stack.slice(0, 600)); } finally { console.log('feil', s.errors.length, [...new Set(s.errors)].slice(0, 4)); await s.close(); } };
