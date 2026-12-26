@@ -3,10 +3,12 @@
 import * as THREE from 'three';
 import * as look from '../verden/flater.js';
 
-const MOST = 14;      // så mange merker og steiner kan det være samtidig
+const MOST = 22;      // så mange merker og steiner kan det være samtidig
 const HIGH = 9;       // steinene faller herfra, i meter
 const FALL = 0.55;    // og så lenge bruker de på det
 const STRUCK = 0.12;  // så lenge etter smellet kan det treffe deg
+const COOL = 0.8;     // så lenge bruker lavaen på å størkne
+const BURNS = 0.72;   // og så stor del av merket brenner
 const LIES = 0.9;     // så lenge ligger steinen før den smuldrer
 
 const [at, size, spin] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion()];
@@ -51,8 +53,20 @@ export class Rocks {
         ${look.FINISH}
         void main() {
           float r = length(vAt);
-          if (r > 1.0) discard;
           float rough = texture2D(uNoise, vWorld.xz * 0.9).r;
+          if (vFull > 1.5) {
+            // En pytt med lava: skorpe som sprekker opp, og gløden dør ut mot slutten.
+            float hot = vFull - 2.0;
+            float ragged = r + (rough - 0.5) * 0.45;
+            if (ragged > 0.92) discard;
+            float crust = texture2D(uNoise, vWorld.xz * 0.7 + vec2(uTime * 0.012, 0.0)).g;
+            float crack = smoothstep(0.11, 0.0, abs(crust - 0.5)) + smoothstep(0.75, 0.2, ragged) * 0.35;
+            vec3 lava = mix(vec3(0.05, 0.025, 0.018), mix(vec3(0.95, 0.16, 0.02), vec3(1.0, 0.72, 0.22), crack * 0.7), clamp(crack + 0.18, 0.0, 1.0) * hot);
+            gl_FragColor = vec4(finish(lava), smoothstep(0.92, 0.8, ragged) * smoothstep(0.0, 0.25, hot));
+            #include <colorspace_fragment>
+            return;
+          }
+          if (r > 1.0) discard;
           float edge = smoothstep(0.80, 0.90, r) * smoothstep(1.0, 0.95, r);
           float inside = smoothstep(vFull, vFull - 0.12, r) * (0.45 + 0.4 * rough);
           float dark = smoothstep(1.0, 0.5, r) * 0.45;
@@ -66,15 +80,19 @@ export class Rocks {
   }
 
   // Et merke på bakken. Etter time sekunder smeller det der. Med rock faller det en stein.
-  mark(x, z, wide, time, floor = 0, rock = false) {
+  // Med pool blir det liggende lava der så mange sekunder.
+  mark(x, z, wide, time, floor = 0, rock = false, pool = 0) {
     if (this.list.length >= MOST) return null;
-    const one = { x, z, wide, time, whole: time, floor, rock, turn: Math.random() * 6, gone: false };
+    const one = { x, z, wide, time, whole: time, floor, rock, pool, turn: Math.random() * 6, gone: false };
     this.list.push(one);
     return one;
   }
 
   // Ble du truffet av noe som nettopp smalt?
   hits(player) { return this.list.some((o) => o.time <= 0 && o.time > -STRUCK && Math.hypot(player.x - o.x, player.z - o.z) < o.wide * 0.92); }
+
+  // Står du i lavaen?
+  burns(player) { return this.list.some((o) => o.pool && o.time < -0.3 && o.time > COOL - o.pool && Math.hypot(player.x - o.x, player.z - o.z) < o.wide * BURNS); }
 
   clear() { this.list.length = 0; this.draw(); }
 
@@ -85,7 +103,7 @@ export class Rocks {
       o.time -= delta;
       if (was > 0 && o.time <= 0) this.onLand(o);
     }
-    this.list = this.list.filter((o) => !o.gone && o.time > (o.rock ? -LIES : -0.15));
+    this.list = this.list.filter((o) => !o.gone && o.time > -Math.max(o.pool, o.rock ? LIES : 0.15));
     this.draw();
   }
 
@@ -93,11 +111,12 @@ export class Rocks {
     const { list, rocks, marks } = this;
     let [r, n] = [0, 0];
     for (const o of list) {
-      if (o.time > -0.15) {
-        this.full.array[n] = Math.min(1, 1 - o.time / o.whole) + 0.02;
+      const pool = o.pool && o.time < 0;
+      if (o.time > -0.15 || pool) {
+        this.full.array[n] = pool ? 2 + Math.min(1, (o.pool + o.time) / COOL) : Math.min(1, 1 - o.time / o.whole) + 0.02;
         marks.setMatrixAt(n++, matrix.compose(at.set(o.x, o.floor + 0.03, o.z), spin.identity(), size.setScalar(o.wide)));
       }
-      if (!o.rock || o.time > FALL) continue;
+      if (!o.rock || o.time > FALL || o.time < -LIES) continue;
       const t = o.time / FALL;
       const gone = o.time > 0 ? 1 : Math.max(0.001, 1 - (o.time / -LIES) ** 3);
       const big = o.wide * 0.55 * gone;

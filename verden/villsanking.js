@@ -1,0 +1,352 @@
+// Det man samler for å bygge i den store jungelen: bambus, lianer og stein. Man slår det løs med klubba, og etter en stund har det vokst ut igjen.
+// Klubba kommer fram i høyre hånd når det er noe å slå på. Den reparerer også deler som er skadet.
+import * as THREE from 'three';
+import { fistAt } from '../monstre/kropp.js';
+import { rich } from './dagslys.js';
+import { Marks } from './kokos.js';
+import { did } from './oppgaver.js';
+import { Pile, grit, gritMany } from './ruinlys.js';
+import { gap, rollB as roll } from './smaatt.js';
+import { TESTING } from './tester.js';
+import { CAMP, GLADE, TREES, WIDE, LONG, ground, taken, toPath } from './villmark.js';
+
+const STORE = `chimps.stoff${TESTING ? '.test' : ''}`;
+const NAMES = ['bamboo', 'vine', 'stone'];
+const START = [30, 14, 6];
+const MOST = 400;
+const BACK = 80;         // sekunder før det har vokst ut igjen
+const FAST = 1.7;        // meter i sekundet før det blir et slag
+const REST = 0.28;       // sekunder mellom to slag
+const STROKE = 0.38;     // så lenge varer slaget på skjermen
+const NEAR = 3.2;        // så nær må det være for at klubba kommer fram
+const ARM = 2.7;         // så langt rekker slaget på skjermen
+const HEAD = 0.52;       // fra neven til hodet på klubba
+const TILT = 0.75;
+const SEEN = 34;         // så langt unna tegnes det, og de siste meterne vokser det fram
+
+// hits er slag før den er løs, gives hvor mye man får, r og tall hvor stor den er.
+const KINDS = [
+  { many: 40, hits: 3, gives: 5, r: 0.42, tall: 3.4, sound: 'kokos', rate: 0.95 },
+  { many: 30, hits: 1, gives: 4, r: 0.3, tall: 5, sound: 'blader', rate: 1 },
+  { many: 26, hits: 4, gives: 4, r: 0.5, tall: 0.75, sound: 'steinklakk', rate: 1 },
+];
+
+const CANE = [1.3, 1.2, 0.58];
+const LEAF = [0.62, 1.08, 0.3];
+const shade = (c, k) => c.map((v) => v * k);
+
+function blade(p, at, a, long, wide, drop, tint) {
+  const [cx, cz] = [Math.cos(a), Math.sin(a)];
+  const point = (t, s) => [at[0] + cx * long * t - cz * s * wide * Math.sin(Math.PI * (0.12 + 0.88 * t)), at[1] + 0.12 * Math.sin(t * 3) - drop * t * t, at[2] + cz * long * t + cx * s * wide * Math.sin(Math.PI * (0.12 + 0.88 * t))];
+  for (let i = 0; i < 2; i++) p.quad(point(i / 2, -1), point((i + 1) / 2, -1), point((i + 1) / 2, 1), point(i / 2, 1), tint);
+}
+
+const SHAPES = [
+  (p) => { // en klynge bambus
+    for (let i = 0; i < 6; i++) {
+      const [a, far] = [i * 2.4, i ? 0.16 + 0.12 * roll(i) : 0];
+      const [x, z, tall] = [Math.cos(a) * far, Math.sin(a) * far, 2.7 + 1.9 * roll(i * 3)];
+      const [dx, dz] = [Math.cos(a) * 0.12 * tall * 0.5, Math.sin(a) * 0.12 * tall * 0.5];
+      const c = shade(i % 2 ? CANE : [0.95, 1.15, 0.45], 0.8 + 0.35 * roll(i * 7));
+      p.tube([x, -0.25, z], [x + dx, tall, z + dz], 0.058, c, 7, 0.036);
+      for (let y = 0.3; y < tall; y += 0.48) { const t = y / tall; p.rod([x + dx * t, y, z + dz * t], [x + dx * t, y + 0.03, z + dz * t], 0.066 - 0.02 * t, shade(c, 0.6), 6); }
+      for (let k = 0; k < 7; k++) { const t = 0.5 + 0.5 * (k / 6); blade(p, [x + dx * t, tall * t, z + dz * t], a + k * 2.1, 0.5 + 0.3 * roll(i * 5 + k), 0.055, 0.3, shade(LEAF, 0.75 + 0.5 * roll(i + k * 3))); }
+    }
+  },
+  (p) => { // lianer som henger ned en stamme
+    for (let i = 0; i < 3; i++) {
+      const at = (t) => [0.13 * (i - 1) + 0.09 * Math.sin(t * 5 + i * 2), 5 - t * (4.1 + 0.5 * roll(i)), 0.07 * Math.sin(t * 7 + i)];
+      for (let k = 0; k < 7; k++) p.tube(at(k / 7), at((k + 1) / 7), 0.03, [0.72, 0.95, 0.38], 6);
+      for (let k = 0; k < 9; k++) { const c = at((k + 0.5) / 9); blade(p, c, k * 2.3 + i, 0.24, 0.085, 0.14, shade([0.55, 1.15, 0.28], 0.8 + 0.5 * roll(k + i * 9))); }
+    }
+  },
+  (p) => { // en stein med to små
+    for (const [x, z, s, n] of [[0, 0, 1, 1], [0.52, 0.2, 0.42, 2], [-0.38, 0.42, 0.34, 3]]) {
+      const g = new THREE.IcosahedronGeometry(0.5 * s, 2);
+      const at = g.attributes.position;
+      for (let i = 0; i < at.count; i++) { const k = 1 + 0.17 * Math.sin(at.getX(i) * 7 / s + n) * Math.cos(at.getZ(i) * 6 / s + n * 2) + 0.1 * Math.sin(at.getY(i) * 9 / s + n * 4); at.setXYZ(i, at.getX(i) * k, at.getY(i) * k * 0.85, at.getZ(i) * k); }
+      g.computeVertexNormals();
+      p.add(g, new THREE.Matrix4().makeTranslation(x, 0.22 * s, z), [0.72, 0.72, 0.68], 0.4);
+    }
+  },
+];
+
+// Der det vokser. Noe av hvert er alltid nær byggeplassen.
+const OUTSIDE = (x, z) => x < GLADE.x - 0.8 || z < GLADE.z - 0.8 || x > GLADE.x + 24.8 || z > GLADE.z + 24.8;
+function growths() {
+  const list = [];
+  const good = (x, z, far) => x > 11 && z > 9 && x < WIDE - 11 && z < LONG - 11 && ground.at(x, z) > 0.35 && toPath(x, z) > 1.7 && OUTSIDE(x, z) && !taken(x, z, 0.9)
+    && Math.hypot(x - CAMP.x, z - CAMP.z) > 8 && !TREES.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 1.1) && !list.some((n) => Math.hypot(n.x - x, n.z - z) < far);
+  for (const kind of [0, 2]) {
+    let many = 0;
+    for (let i = 0; i < 4000 && many < KINDS[kind].many; i++) {
+      const close = many < KINDS[kind].many * 0.3;
+      const [a, b] = [roll(i * 1.7 + kind * 40 + 3), roll(i * 2.9 + kind * 70 + 11)];
+      const [x, z] = close ? [12 + 40 * a, 52 + 42 * b] : [11 + (WIDE - 22) * a, 9 + (LONG - 18) * b];
+      if (!good(x, z, close ? 3 : 6)) continue;
+      list.push({ kind, x, z, y: ground.at(x, z), turn: roll(i) * 6.28, size: 0.85 + 0.35 * roll(i + 9) });
+      many++;
+    }
+  }
+  // Lianene henger på trærne, med de nærmeste først.
+  const trees = TREES.filter((t) => !t.ring).map((t, i) => ({ t, far: Math.hypot(t.x - 32, t.z - 72) + 60 * roll(i * 3.3) })).sort((a, b) => a.far - b.far).slice(0, KINDS[1].many);
+  trees.forEach(({ t }, i) => {
+    const a = Math.atan2(72 - t.z, 40 - t.x) + 1.6 * (roll(i) - 0.5);
+    const [x, z] = [t.x + Math.cos(a) * (t.r + 0.1), t.z + Math.sin(a) * (t.r + 0.1)];
+    list.push({ kind: 1, x, z, y: ground.at(x, z), turn: -a + Math.PI / 2, size: 1 });
+  });
+  return list;
+}
+
+// --- Det man har ---
+
+export class Stuff {
+  // kept: false betyr at det ikke lagres, og start er det man begynner med.
+  constructor({ kept = true, start = START } = {}) {
+    let old = null;
+    try { old = kept && JSON.parse(localStorage.getItem(STORE)); } catch { /* da begynner man på nytt */ }
+    this.kept = kept;
+    this.stock = start.map((v, i) => (Array.isArray(old) && Number.isFinite(old[i]) ? Math.min(MOST, Math.max(0, Math.floor(old[i]))) : v));
+    this.onChange = () => {};
+  }
+
+  has(cost) { return cost.every((c, i) => c <= this.stock[i]); }
+
+  pay(cost) {
+    if (!this.has(cost)) return false;
+    this.give(cost.map((c) => -c));
+    return true;
+  }
+
+  give(what) {
+    if (!what.some(Boolean)) return;
+    what.forEach((v, i) => { this.stock[i] = Math.min(MOST, Math.max(0, this.stock[i] + v)); });
+    if (this.kept) try { localStorage.setItem(STORE, JSON.stringify(this.stock)); } catch { /* da huskes det bare til siden lukkes */ }
+    this.onChange();
+  }
+
+  // Noe man ikke har nok av.
+  lacks(cost) { this.onLack?.(cost.findIndex((c, i) => c > this.stock[i])); }
+}
+
+export class Gathering {
+  constructor(chapter, stuff) {
+    const { game, bane } = chapter;
+    Object.assign(this, { chapter, game, bane, stuff, time: 0, rest: 0, swing: 0, out: 0, speed: new THREE.Vector3(), last: null, told: {} });
+    const { plank, bark } = bane.scenery;
+    const green = rich(gritMany(plank, { pale: 0.88, bright: 2.7 }), { relief: 0.015, moss: 0, worn: 0.2 });
+    const rock = rich(gritMany(bark, { pale: 0.92, bright: 3.4 }), { relief: 0.07, moss: 0.55, worn: 0.35 });
+    this.nodes = growths();
+    this.kinds = KINDS.map((k, kind) => {
+      const list = this.nodes.filter((n) => n.kind === kind);
+      const pile = new Pile();
+      SHAPES[kind](pile);
+      const base = pile.geometry();
+      const g = new THREE.InstancedBufferGeometry();
+      g.index = base.index;
+      for (const [name, a] of Object.entries(base.attributes)) g.setAttribute(name, a);
+      for (const [name, size] of [['place', 4], ['turn', 4], ['tone', 1]]) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(list.length * size), size));
+      const mesh = new THREE.Mesh(g, kind === 2 ? rock : green);
+      mesh.frustumCulled = false;
+      const cast = new THREE.InstancedMesh(base, new THREE.MeshBasicMaterial(), list.length);
+      bane.castToo(cast);
+      chapter.group.add(mesh);
+      return { mesh, cast, list };
+    });
+    for (const n of this.nodes) { Object.assign(n, { left: KINDS[n.kind].hits, up: 1, shaken: -9, gone: 0, trunk: this.trunkOf(n) }); if (n.trunk) bane.plant(n.trunk); }
+    this.place();
+    this.tool = this.club();
+    chapter.group.add(this.tool);
+    this.marks = new Marks(chapter.group);
+    stuff.onLack = (i) => this.marks.show(this.front(1.6), `Need ${NAMES[i]}`, '#ff9a7a', game.head);
+  }
+
+  // Bambus og stein er i veien, og steinen kan man stå på.
+  trunkOf(n) {
+    if (n.kind === 1) return null;
+    return n.kind ? { x: n.x, z: n.z, r: 0.42 * n.size, top: n.y + 0.6 * n.size, low: n.y - 1, stand: true } : { x: n.x, z: n.z, r: 0.26 * n.size, top: n.y + 2.8 * n.size, low: n.y - 1 };
+  }
+
+  club() {
+    const p = new Pile();
+    p.tube([0, -0.12, 0], [0, 0.62, 0], 0.021, [1.25, 1.1, 0.6], 9);
+    for (const y of [0.02, 0.24, 0.4]) p.rod([0, y, 0], [0, y + 0.02, 0], 0.025, [0.7, 0.6, 0.3], 8);
+    const g = new THREE.IcosahedronGeometry(0.1, 2);
+    const at = g.attributes.position;
+    for (let i = 0; i < at.count; i++) { const k = 1 + 0.12 * Math.sin(at.getX(i) * 31) * Math.cos(at.getY(i) * 27); at.setXYZ(i, at.getX(i) * k * 1.45, at.getY(i) * k * 0.8, at.getZ(i) * k * 0.72); }
+    g.computeVertexNormals();
+    p.add(g, new THREE.Matrix4().makeTranslation(0, HEAD, 0), [0.62, 0.66, 0.7], 0.6);
+    for (const s of [-1, 1]) p.tube([s * 0.045, HEAD - 0.075, 0.05 * s], [s * -0.045, HEAD + 0.085, 0.055 * s], 0.014, [1.6, 1.25, 0.7], 6);
+    for (const y of [HEAD - 0.1, HEAD + 0.085]) p.tube([0, y, 0], [0, y + 0.03, 0], 0.034, [1.6, 1.25, 0.7], 8);
+    const mesh = p.mesh(rich(grit(this.bane.scenery.plank, { pale: 0.9, bright: 2.5 }), { relief: 0.015, moss: 0, worn: 0.3 }));
+    mesh.visible = false;
+    return mesh;
+  }
+
+  // Setter alt der det er nå. Det som er tatt, er lite. Det som er langt unna, synes ikke gjennom løvet og tegnes ikke.
+  place() {
+    const { head } = this.game;
+    this.seen = { x: head.x, z: head.z };
+    const spin = new THREE.Quaternion();
+    const matrix = new THREE.Matrix4();
+    const [y, at, big] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Vector3()];
+    for (const { mesh, cast, list } of this.kinds) {
+      const { place, turn, tone } = mesh.geometry.attributes;
+      let many = 0;
+      list.forEach((n, i) => {
+        cast.setMatrixAt(i, matrix.compose(at.set(n.x, n.y, n.z), spin.setFromAxisAngle(y, n.turn), big.setScalar(Math.max(0.001, n.size * n.up))));
+        const near = Math.min(1, (SEEN - gap(n, head)) / 6);
+        if (near <= 0 || n.up <= 0) return;
+        const t = (this.time - n.shaken) / 0.4;
+        const off = t < 1 ? 0.06 * (1 - t) * Math.sin(t * 24) : 0;
+        const size = n.size * n.up * near;
+        place.setXYZW(many, n.x + off, n.y + (n.kind === 1 ? 5 * (1 - n.up) : 0), n.z + off * 0.6, size);
+        turn.setXYZW(many, spin.x, spin.y, spin.z, spin.w);
+        tone.setX(many++, 0.85 + 0.3 * roll(i * 3));
+      });
+      mesh.geometry.instanceCount = many;
+      place.needsUpdate = turn.needsUpdate = tone.needsUpdate = cast.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  front(far) { const { head, forward } = this.game; return head.clone().addScaledVector(forward, far); }
+
+  // Det nærmeste å slå på: fra et punkt, innen far, og helst dit way peker.
+  nearest(from, far, way = null) {
+    let best = null;
+    for (const n of this.nodes) {
+      if (n.left <= 0 || Math.abs(n.x - from.x) > far + 1 || Math.abs(n.z - from.z) > far + 1) continue;
+      const k = KINDS[n.kind];
+      if (from.y < n.y - 0.4 || from.y > n.y + k.tall + (way ? 1.6 : 0.3)) continue;
+      const off = Math.max(0, Math.hypot(n.x - from.x, n.z - from.z) - k.r * n.size);
+      if (off > far) continue;
+      if (way && off > 0.3 && ((n.x - from.x) * way.x + (n.z - from.z) * way.z) / (Math.hypot(n.x - from.x, n.z - from.z) * (Math.hypot(way.x, way.z) || 1)) < 0.75) continue;
+      if (!best || off < best.off) best = { n, off };
+    }
+    return best?.n ?? null;
+  }
+
+  // Slår på skjermen. Svarer ja når det var noe å slå på.
+  click() {
+    const { game } = this;
+    if (game.inVR || !this.wanted || this.swing) return this.wanted;
+    this.swing = STROKE;
+    this.struck = false;
+    game.sound?.once('kast');
+    return true;
+  }
+
+  hit(n, at, force = 0.7) {
+    const { game, bane } = this;
+    const k = KINDS[n.kind];
+    n.left--;
+    n.shaken = this.time;
+    this.rest = REST;
+    game.sound?.from(k.sound, at.toArray(), { level: 0.7 + 0.4 * force, rate: k.rate * (0.9 + 0.2 * Math.random()), reach: 4 });
+    game.shudder?.(0.5 + 0.4 * force, 60, 'R');
+    if (n.kind === 2) game.spark?.(at, 8); else bane.shed?.(at, n.kind ? 14 : 6, 0.3);
+    game.world.puffs?.ring(at.x, at.y, at.z, 0.3, { many: 3, size: 0.25, seconds: 0.6, up: 0.2 });
+    if (n.left > 0) return;
+    // Løs: alt er ditt med en gang.
+    n.gone = this.time;
+    if (n.trunk) { bane.plant(n.trunk, true); this.chapter.rebuilt?.(n.x, n.z); }
+    const what = [0, 0, 0];
+    what[n.kind] = k.gives;
+    this.stuff.give(what);
+    did('sanket', k.gives);
+    this.marks.show(at, `+${k.gives} ${NAMES[n.kind]}`, ['#e9e27a', '#9df07c', '#e4e6de'][n.kind], game.head);
+    game.sound?.once('ping');
+    if (n.kind === 0) bane.shed?.({ x: n.x, y: n.y + 2.2, z: n.z }, 16, 0.6);
+    this.chapter.tag?.life.cheer(n, 7);
+  }
+
+  // Slår på noe som er bygget og har fått skade.
+  fix(from, way, far) {
+    const part = this.chapter.hut?.struck(from, way, far);
+    if (!part || !this.chapter.hut.mend(part)) return false;
+    this.rest = REST;
+    this.game.shudder?.(0.7, 60, 'R');
+    return true;
+  }
+
+  // Klubba i hånden. building er om byggetavla er framme.
+  carry(delta, hands, camera, building) {
+    const { game, tool } = this;
+    this.rest = Math.max(0, this.rest - delta);
+    const { head } = game;
+    this.look = (this.look ?? 0) - delta;
+    if (this.look < 0) {
+      this.look = 0.15;
+      const worn = this.chapter.hut?.worn(head);
+      this.wanted = !building && Boolean(this.nearest(head, NEAR) || (worn && worn.far < NEAR));
+      if (this.wanted && !this.told.chop) { this.told.chop = true; if (this.stuff.kept) game.say(game.inVR ? 'Hit bamboo, vines and rocks.\nThen press A to build!' : 'Click bamboo, vines and rocks.\nThen press F to build!', 5); }
+    }
+    const busy = game.trip || game.scare || game.slings?.hanging || this.chapter.armedWith?.();
+    const show = (this.wanted || building || this.swing > 0) && !busy && !(game.inVR && (!hands.R || game.arms.hands.R.hung));
+    this.out += ((show ? 1 : 0) - this.out) * Math.min(1, delta * 12);
+    tool.visible = this.out > 0.05 && (!game.inVR || Boolean(hands.R));
+    if (!tool.visible) { this.last = null; return; }
+    tool.scale.setScalar(this.out);
+    if (game.inVR) this.grip(hands.R); else this.wield(delta, camera);
+    if (building || !show) { this.last = null; return; }
+    // Farten til hodet måles mot kroppen, så det ikke slår bare fordi du går.
+    const at = new THREE.Vector3(0, HEAD, 0).applyQuaternion(tool.quaternion).add(tool.position);
+    const own = at.clone().sub(head);
+    if (this.last) this.speed.lerp(own.clone().sub(this.last).divideScalar(Math.max(delta, 0.001)), 0.6);
+    this.last = own;
+    if (this.rest) return;
+    if (game.inVR) {
+      const quick = this.speed.length();
+      if (quick < FAST || quick > 30) return;
+      const n = this.nearest(at, 0.16);
+      if (n) this.hit(n, at, Math.min(1, quick / 6)); else this.fix(at.clone().addScaledVector(this.speed, -0.04), this.speed.clone().normalize(), 0.4);
+    } else if (this.swing && !this.struck && this.swing < STROKE * 0.55) {
+      this.struck = true;
+      const n = this.nearest(head, ARM, game.forward);
+      if (n) this.hit(n, new THREE.Vector3(n.x, Math.min(n.y + KINDS[n.kind].tall * 0.7, Math.max(n.y + 0.3, head.y - 0.2)), n.z).lerp(head, 0.12)); else this.fix(head.clone(), game.forward.clone(), ARM);
+    }
+  }
+
+  grip(hand) {
+    const lift = hand.up ?? new THREE.Vector3(0, 1, 0);
+    hand.thumb = hand.direction.clone().multiplyScalar(Math.cos(TILT)).addScaledVector(lift, Math.sin(TILT)).normalize();
+    hand.fingers = hand.direction.clone().addScaledVector(hand.thumb, -hand.direction.dot(hand.thumb)).normalize();
+    hand.hold = 1;
+    this.tool.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(hand.fingers, hand.thumb, new THREE.Vector3().crossVectors(hand.fingers, hand.thumb)));
+    fistAt('R', hand, hand.fingers, hand.thumb, 1, this.tool.position);
+  }
+
+  wield(delta, camera) {
+    this.swing = Math.max(0, this.swing - delta);
+    const t = this.swing ? 1 - this.swing / STROKE : 0;
+    const lean = t < 0.3 ? 0.7 * (t / 0.3) : t < 0.55 ? 0.7 - 2 * ((t - 0.3) / 0.25) : -1.3 * (1 - (t - 0.55) / 0.45);
+    this.tool.position.set(0.32, -0.42 + 0.12 * Math.sin(Math.PI * t), -0.52).applyMatrix4(camera.matrixWorld);
+    const q = camera.getWorldQuaternion(new THREE.Quaternion());
+    this.tool.quaternion.setFromEuler(new THREE.Euler(-0.4 + lean, 0, 0.14)).premultiply(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2));
+  }
+
+  update(delta) {
+    this.time += delta;
+    this.marks.update(delta);
+    const { head } = this.game;
+    let moved = false;
+    for (const n of this.nodes) {
+      if (this.time - n.shaken < 0.45) moved = true;
+      if (n.left <= 0) {
+        if (n.up > 0) { n.up = Math.max(0, n.up - delta * 5); moved = true; } else if (this.time - n.gone > BACK && gap(n, head) > 4) this.regrow(n);
+      } else if (n.up < 1) { n.up = Math.min(1, n.up + delta * 0.5); moved = true; }
+    }
+    if (moved || gap(this.seen, head) > 1) this.place();
+    if (!moved && this.moved) this.chapter.hut.redraw ||= this.chapter.hut.time + 0.3; // skyggene, når alt er rolig igjen
+    this.moved = moved;
+  }
+
+  // På en plass der det er bygget, vokser det ikke ut igjen.
+  regrow(n) {
+    if (this.chapter.hut?.covers(n.x, n.z)) { n.gone = this.time; return; }
+    n.left = KINDS[n.kind].hits;
+    if (n.trunk) { this.bane.plant(n.trunk); this.chapter.rebuilt?.(n.x, n.z); }
+  }
+
+  dispose() { for (const { mesh } of this.kinds) { mesh.removeFromParent(); mesh.geometry.dispose(); } this.tool.removeFromParent(); }
+}
