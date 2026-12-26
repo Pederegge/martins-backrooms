@@ -1,4 +1,4 @@
-// Hjelpen når tiden er ute. Små lys driver den veien det du mangler ligger, det lyser over det, og du hører det.
+// Hjelpen når tiden er ute. Små lys driver den veien det du mangler ligger, og det lyser over det.
 // Først er det så svakt at du kan overse det, og så blir det tydeligere for hvert minutt. Det varer til du er ferdig med banen,
 // også når du har mistet et liv og fått ny tid.
 // Står du helt fast mens du fortsatt har tid, viser Mango vei med de samme lysene en liten stund. Den hjelper alltid, den lurer deg aldri.
@@ -9,15 +9,17 @@ import { stepsFrom } from './steder.js';
 import { pillar } from './strom.js';
 import { nextTo } from './veiviser.js';
 
-const MANY = 16;            // små lys
+const MANY = 7;             // små lys. De skal så vidt vise retningen, ikke være en sti
 const [NEAR, LONG] = [0.9, 7.5]; // så langt foran deg begynner de, og så langt følger de veien
 const PACE = 1.25;          // meter i sekundet
 const GROWS = 70;           // sekunder til hjelpen er på det tydeligste
 const FAINT = 0.3;          // og så tydelig er den i begynnelsen
-const CALLS = [7, 3.5];     // sekunder mellom hver gang du hører det, først og til slutt
+const [DRIFTS, RESTS] = [6, 9]; // så mange sekunder driver lysene forbi, og så lenge er det mørkt imellom
+const SOFT = 0.7;           // så sterke er lysene langs veien når tiden er ute. Når Mango viser vei, er de litt sterkere
 const WORDS = 5.5;          // sekunder til du får vite hva lysene er
-const [STUCK, AGAIN] = [110, 60]; // så mange sekunder uten å finne noe før Mango hjelper, og til den gjør det igjen
-const [SHOWN, CLEAR] = [14, 0.6]; // så lenge viser den vei, og så tydelig
+const [STUCK, AGAIN] = [150, 90]; // så mange sekunder uten å finne noe før Mango hjelper, og til den gjør det igjen
+const HARD = 90;            // og så lenge når du har mistet flere liv på banen
+const [SHOWN, CLEAR] = [9, 0.6]; // så lenge viser den vei, og så tydelig
 const FOUND = 1.6;          // er du så nær, viser de ikke lenger vei
 const [WARM, GREEN] = [[1, 0.72, 0.3], [0.3, 1, 0.55]];
 
@@ -43,7 +45,7 @@ export const sparks = () => new THREE.ShaderMaterial({
 
 export class Help {
   constructor(quest) {
-    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], wait: 0, clock: 0, beams: new Map(), still: 0, left: 0, flow: 0, hinted: false });
+    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, left: 0, flow: 0, hinted: false });
   }
 
   // Hvor tydelig hjelpen er nå, fra 0 til 1.
@@ -97,10 +99,6 @@ export class Help {
     this.drift();
     if (!this.goal) return;
     if (!this.told && this.time > WORDS && !game.note.visible) { this.told = true; game.say('Follow the little lights.', 4); }
-    this.wait -= delta;
-    if (this.wait > 0) return;
-    this.wait = CALLS[0] + (CALLS[1] - CALLS[0]) * this.much;
-    game.sound.from('ping', this.goal.toArray(), { level: 0.25 + 0.45 * this.much, rate: 0.62, reach: 7 });
   }
 
   // Teller hvor lenge det er siden du fant noe eller gikk inn i et nytt hus. Tar det for lang tid, viser Mango vei en liten stund.
@@ -108,17 +106,16 @@ export class Help {
     const { quest, game } = this;
     const goals = quest.fight || quest.needs ? [] : this.goals;
     const found = `${goals.length},${quest.visited?.size}`;
-    if (found !== this.found) Object.assign(this, { found, still: 0, asks: 0, left: Math.min(this.left, 1) });
+    if (found !== this.found) Object.assign(this, { found, still: 0, left: Math.min(this.left, 1) });
     const scared = game.mate?.tense;
     if (goals.length && !scared && !game.asleep) this.still += delta;
     if (!this.left) {
-      if (this.still < STUCK || scared || game.note.visible) return;
+      if (this.still < (game.mate?.struggling ? HARD : STUCK) || scared || game.note.visible) return;
       this.choose(goals);
-      this.still = STUCK - AGAIN;
+      this.still = (game.mate?.struggling ? HARD : STUCK) - AGAIN;
       if (!this.goal || this.goal.distanceTo(game.head) < FOUND + 1) return; // du står ved det allerede
       Object.assign(this, { left: SHOWN, hinted: true });
-      game.say(this.asks++ ? 'This way!' : 'Stuck?\nFollow the little lights.', 4);
-      game.sound.from('ping', this.goal.toArray(), { level: 0.45, rate: 0.62, reach: 7 });
+      if (this.asks++) game.mate?.chirp(); else game.say('Stuck?\nFollow the little lights.', 4);
     }
     this.left = Math.max(0, this.left - delta);
     this.flow += delta;
@@ -205,7 +202,7 @@ export class Help {
   }
 
   make() {
-    const lights = Array.from({ length: MANY }, (_, i) => ({ place: [0, 0, 0, 0], size: i % 3 ? [0.09, 0.09] : [0.16, 0.16], tint: [...WARM, 0] }));
+    const lights = Array.from({ length: MANY }, (_, i) => ({ place: [0, 0, 0, 0], size: i % 3 ? [0.08, 0.08] : [0.13, 0.13], tint: [...WARM, 0] }));
     const mesh = look.billboards([...lights, { place: [0, 0, 0, 0], size: [1.5, 1.5], tint: [...GREEN.map((c) => c * 0.7), 0] }], sparks()); // den siste er skinnet rundt selve tingen
     this.quest.group.add(mesh);
     return mesh;
@@ -221,7 +218,8 @@ export class Help {
     const spans = path.map((p, i) => Math.hypot(p.x - points[i].x, p.z - points[i].z, this.open ? p.y - points[i].y : 0));
     const whole = spans.reduce((a, b) => a + b, 0);
     const run = Math.min(LONG, whole);
-    const shown = much * smooth(head.distanceTo(goal), FOUND, FOUND + 1.4);
+    const passing = this.on ? smooth(DRIFTS - (time % (DRIFTS + RESTS)), 0, 1.5) * smooth(time % (DRIFTS + RESTS), 0, 1.5) : 1;
+    const shown = (this.on ? SOFT : 1.2) * passing * much * smooth(head.distanceTo(goal), FOUND, FOUND + 1.4);
     const up = head.y - bane.groundAt(head.x, head.z);
     for (let i = 0; i < MANY; i++) {
       const part = (i / MANY + (time * PACE) / LONG + 0.03 * Math.sin(i * 5)) % 1;
@@ -234,7 +232,7 @@ export class Help {
       const y = (this.open ? a.y + (b.y - a.y) * t : bane.groundAt(x, z) + up) - 0.28 + 0.2 * Math.sin(time * 1.4 + i * 1.3);
       place.setXYZW(i, x, y, z, shown * Math.sin(Math.PI * part) * (0.75 + 0.25 * Math.sin(time * 3 + i * 2.1)));
     }
-    place.setXYZW(MANY, goal.x, goal.y, goal.z, much * (0.7 + 0.2 * Math.sin(time * 1.8)));
+    place.setXYZW(MANY, goal.x, goal.y, goal.z, 0.7 * much * (0.7 + 0.2 * Math.sin(time * 1.8)));
     place.needsUpdate = true;
   }
 }
