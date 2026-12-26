@@ -4,12 +4,14 @@ import { MODES, noteOf } from './moduser.js';
 import { HuntGame } from '../monstre/jaktspill.js';
 import { PLACES, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
+import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
 
 const LAST_ROOM = 'martins-backrooms.siste';
 const LAST_CODE = 'martins-backrooms.sistekode';
 const LAST_MAP = 'martins-backrooms.kartet'; // utgaven av Martins kart som sist ble vist her
 const CHOSEN = 'martins-backrooms.valgt'; // 'kart' eller 'eget', det som ble brukt sist
+const METER = 'chimps.maaler.paa'; // finnes bare når måleren er på
 const AWAY = 60_000;
 const $ = (id) => document.getElementById(id);
 const logo = $('name').firstElementChild; // står der navnet på rommet ellers står
@@ -185,11 +187,14 @@ addEventListener('keydown', (e) => {
 // --- Inn og ut av spillet ---
 
 function leave() {
+  game.meter?.save();
   newest();
   fetchModes();
+  fetchStops();
   findSaved();
   game.journey = null;
   game.close();
+  drawMeter();
   $('view').hidden = true;
   $('menu').hidden = false;
   $('out').hidden = true;
@@ -204,11 +209,12 @@ game.renderer.domElement.addEventListener('webglcontextlost', () => {
 $('out').addEventListener('click', leave);
 
 function setBusy(busy) {
-  for (const b of [$('play'), $('again'), ...$('modes').children]) b.disabled = busy;
+  for (const b of [$('play'), $('again'), ...$('modes').children, ...$('stops').children]) b.disabled = busy;
 }
 
-async function enter(bane, resume = null) {
+async function enter(bane, resume = null, then = null) {
   game.resume = resume;
+  game.meter?.start();
   $('problem').textContent = '';
   setBusy(true);
   $('problem').textContent = 'Loading …';
@@ -222,6 +228,7 @@ async function enter(bane, resume = null) {
       await game.open(bane);
       game.lock();
     }
+    then?.(game.quest);
     $('problem').textContent = '';
   } catch (error) {
     leave();
@@ -234,6 +241,49 @@ $('again').addEventListener('click', () => enter(map));
 $('mac').addEventListener('click', () => {
   $('fetch').hidden = !$('fetch').hidden;
   $('mac').ariaExpanded = String(!$('fetch').hidden);
+});
+
+// --- Måleren. Den er av til noen slår den på her, og da er ikke koden lastet heller. ---
+
+let measuring = null; // maaler.js
+
+function drawMeter() {
+  const on = Boolean(game.meter);
+  $('meter').textContent = on ? 'Meter: on' : 'Meter: off';
+  $('meter').ariaPressed = String(on);
+  $('measured').hidden = !on;
+  $('measured').replaceChildren(...(on ? [measuring.report(), wipe()] : []));
+}
+
+// Sletter tallene. Den må trykkes to ganger, så ingen gjør det uten å mene det.
+function wipe() {
+  const button = document.createElement('button');
+  button.textContent = 'Clear the numbers';
+  let sure = false;
+  button.addEventListener('click', () => {
+    if (!sure) { sure = true; button.textContent = 'Tap again to clear'; return; }
+    game.meter.wipe();
+    drawMeter();
+  });
+  return button;
+}
+
+async function startMeter() {
+  measuring ??= await import('./maaler.js');
+  game.meter ??= new measuring.Meter(game, () => $('version').textContent, TESTING); // på testdager er den alltid på, uten tall foran øynene
+  drawMeter();
+}
+
+$('meter').addEventListener('click', async () => {
+  const on = !game.meter;
+  try { on ? localStorage.setItem(METER, '1') : localStorage.removeItem(METER); } catch { /* da gjelder valget bare til siden lukkes */ }
+  if (on) {
+    await startMeter().catch(() => { $('problem').textContent = 'The meter did not load. Check the wifi.'; });
+  } else {
+    game.meter.dispose();
+    game.meter = null;
+    drawMeter();
+  }
 });
 
 // Kartene må være hentet før man trykker, for brillene slipper bare inn rett etter et trykk.
@@ -255,6 +305,20 @@ async function fetchModes() {
   $('modes').hidden = $('modesname').hidden = !$('modes').children.length;
 }
 
+// På testdager har hver bane sin knapp.
+async function fetchStops() {
+  if (!TESTING) return;
+  const banes = await Promise.all(STOPS.map(({ map: key }) => loadMap(key).catch(() => null)));
+  $('stops').replaceChildren(...STOPS.map(({ name, trip = null, then }, i) => {
+    const button = document.createElement('button');
+    button.textContent = `${i + 1}. ${name}`;
+    button.disabled = !banes[i];
+    button.addEventListener('click', () => enter(banes[i], trip, then));
+    return button;
+  }));
+  $('stops').hidden = $('stopsname').hidden = false;
+}
+
 // Ligger siden åpen i bakgrunnen, hentes siste utgave når man kommer tilbake til den.
 let left = 0;
 const idle = () => !game.running && !$('play').disabled && $('fetch').hidden;
@@ -265,7 +329,9 @@ document.addEventListener('visibilitychange', () => {
 });
 
 drawKeys();
+try { if (TESTING || localStorage.getItem(METER)) startMeter().catch(() => {}); } catch { /* da er den av */ }
 await findSaved();
 await first();
 await fetchModes();
 HuntGame.prepare('gladiator').catch(() => {}); // så det er klart når man trykker
+fetchStops();

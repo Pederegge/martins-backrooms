@@ -13,6 +13,9 @@ const PLACES = {
   lobby: { bed: 'atmos-lobby', level: 0.4, wait: [18, 40], far: [9, 14], events: ['tungeskritt', 'banking', 'kjetting', 'knirk'] },
   natt: { bed: 'atmos-natt', level: 0.7, wait: [6, 12], far: [10, 18], events: ['knirk', 'tungeskritt'] },
   by: { bed: 'atmos-by', level: 0.75, wait: [9, 20], far: [14, 26], events: ['ras', 'knirk', 'metall', 'kjetting'] },
+  tre: { bed: 'atmos-natt', level: 0.5, wait: [9, 20], far: [12, 20], events: ['knirk'] },
+  lek: { bed: 'atmos-natt', level: 0.3, wait: [90, 120], far: [16, 22], events: ['knirk'] },
+  smelte: { bed: 'atmos-by', level: 0.8, wait: [7, 15], far: [14, 26], events: ['ras', 'metall', 'kjetting', 'steinklakk'] },
   storm: { bed: 'atmos-storm', level: 0.9, wait: [6, 13], far: [20, 34], events: ['torden'] },
   oy: { bed: 'atmos-oy', level: 0.7, wait: [16, 34], far: [14, 22], events: ['knirk', 'hval'] },
 };
@@ -62,7 +65,7 @@ export class Atmosphere {
       if (p) { this.bed(p.bed); this.wait = between(p.wait) * 0.6; }
     }
     for (const [file, b] of this.beds) {
-      const level = file === p?.bed ? p.level * (1 - 0.35 * day) * (1 - 0.55 * this.sound.shining) : 0; // teppet viker for musikken
+      const level = file === p?.bed ? p.level * (1 - 0.35 * day) * (1 - 0.72 * this.sound.shining) : 0; // teppet viker for musikken
       if (Math.abs(level - b.level) < 0.02) continue;
       b.level = level;
       // Under og over vann skifter det med én gang. Ellers glir det over.

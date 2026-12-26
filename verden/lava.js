@@ -74,7 +74,7 @@ export function map() {
     walls: [[32, 10.95, 42, 10.95, 6.4], [32, 13.05, 42, 13.05, 6.4]],
     things: [{ type: 'portal', x: 13, y: 33, turn: 0, colour: 'varm', to: 'romskip' }, { type: 'portal', x: 13, y: 4, turn: 2, colour: 'varm', to: 'romskip' }],
   });
-  Object.assign(bane, { sinks, slides, air: 'bygg' });
+  Object.assign(bane, { sinks, slides, air: 'smelte' });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Secret(quest, { hello: 'The floor is lava!', nuggets: NUGGETS, slings: { list: CHAINS, ...bane.chains }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
   return bane;

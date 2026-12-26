@@ -1,0 +1,288 @@
+// Siden man åpner i brillene. Henter rom fra Macen og starter spillet.
+import { Bane, example, fromCode, loadMap, martinsKart } from './bane.js';
+import { MODES, noteOf } from './moduser.js';
+import { HuntGame } from '../monstre/jaktspill.js';
+import { PLACES, readTrip, wasHome } from './lagret.js';
+import { receive } from './overfor.js';
+import { STOPS, TESTING } from './tester.js';
+import { keepNew } from './utgave.js';
+
+const LAST_ROOM = 'martins-backrooms.siste';
+const LAST_CODE = 'martins-backrooms.sistekode';
+const LAST_MAP = 'martins-backrooms.kartet'; // utgaven av Martins kart som sist ble vist her
+const CHOSEN = 'martins-backrooms.valgt'; // 'kart' eller 'eget', det som ble brukt sist
+const AWAY = 60_000;
+const $ = (id) => document.getElementById(id);
+
+// oppstart.js leser dette, så siden kan si hva den stoppet på.
+const at = (step) => { document.body.dataset.at = step; };
+
+at('graphics');
+const game = new HuntGame($('view'));
+at('headset');
+const vr = await HuntGame.canVR();
+at('map');
+let bane = null;
+let map = null; // Martins kart, slik det er nå
+const modes = {}; // kartene til spillmodusene, som har hver sin knapp
+let typed = '';
+
+let saved = null; // der du slapp sist, og kartet som hører til
+
+const HELP = vr ? [
+  ['Move', 'Pull the floor with your hands'],
+  ['Turn', 'Right stick'],
+  ['Light', 'B or Y. It stops the game, but the monsters get closer'],
+  ['Use a power', 'A'],
+  ['Next power', 'X'],
+] : [
+  ['Move', 'W A S D, faster with Shift'],
+  ['Look', 'Mouse'],
+  ['Light', 'L. It stops the game, but the monsters get closer'],
+  ['Use a power', 'F'],
+  ['Next power', 'G'],
+];
+$('help').replaceChildren(...HELP.map(([what, how]) => {
+  const line = document.createElement('li');
+  const name = document.createElement('b');
+  name.textContent = what;
+  line.append(name, how);
+  return line;
+}));
+
+function show(next, about) {
+  bane = next;
+  drawSwitch();
+  $('name').textContent = bane === map ? 'Chimps' : bane.name;
+  $('about').textContent = about;
+  $('play').disabled = false;
+  drawPlay();
+}
+
+// Er du midt i spillet, er den store knappen «Continue», og en mindre begynner forfra.
+function drawPlay() {
+  const going = bane === map && saved;
+  $('play').textContent = going ? 'Continue' : vr ? 'Enter VR' : 'Play';
+  $('again').hidden = !going;
+  if (bane === map) $('about').textContent = going ? PLACES[saved.trip.map] : wasHome() ? 'You got home! Play again?' : 'The aliens took you. Get home.';
+}
+
+// Kartet du slapp på, må være hentet før man trykker.
+async function findSaved() {
+  const trip = readTrip();
+  saved = trip && Object.hasOwn(PLACES, trip.map) ? await loadMap(trip.map).then((bane) => ({ trip, bane }), () => null) : null;
+  if (bane) drawPlay();
+}
+
+function readSaved() {
+  try {
+    return Bane.from(JSON.parse(localStorage.getItem(LAST_ROOM)));
+  } catch {
+    return null;
+  }
+}
+
+function keep(room) {
+  localStorage.setItem(LAST_ROOM, JSON.stringify(room));
+  localStorage.setItem(CHOSEN, 'eget');
+  if (map) localStorage.setItem(LAST_MAP, JSON.stringify(map));
+}
+
+async function first() {
+  map = await martinsKart().catch(() => null);
+  const link = location.hash.slice(1);
+  if (link) {
+    try {
+      const room = await fromCode(link);
+      show(room, 'The room came with the link.');
+      keep(room);
+      // Bort med rommet fra adressen, så et bokmerke herfra ikke låser seg til det.
+      history.replaceState(null, '', location.pathname);
+      return;
+    } catch {
+      $('problem').textContent = 'The link is broken. Ask for a new one, or use the code.';
+    }
+  }
+  // Er Martins kart endret siden sist, vises det først. Det hentede rommet ligger fortsatt bak knappen.
+  const changed = map && localStorage.getItem(LAST_MAP) !== JSON.stringify(map);
+  const room = readSaved();
+  if (room && !changed && localStorage.getItem(CHOSEN) !== 'kart') openSaved();
+  else if (map) openMap();
+  else if (room) openSaved();
+  else show(example(), 'This is an example. Get your own room with the code from the Mac.');
+}
+
+function openMap() {
+  localStorage.setItem(LAST_MAP, JSON.stringify(map));
+  localStorage.setItem(CHOSEN, 'kart');
+  show(map, '');
+}
+
+function openSaved() {
+  localStorage.setItem(CHOSEN, 'eget');
+  show(readSaved(), 'This is the last room you fetched.');
+}
+
+// Knappen bytter mellom Martins kart og rommet som sist ble hentet fra Macen.
+function drawSwitch() {
+  const other = bane === map ? readSaved() : map;
+  $('map').hidden = !other;
+  if (!other) return;
+  $('map').textContent = other === map ? 'Play Chimps' : `Switch to “${other.name}”`;
+  $('map').onclick = other === map ? openMap : openSaved;
+}
+
+// --- Koden ---
+
+function drawCode() {
+  $('code').textContent = typed.padEnd(4, '·');
+}
+
+async function fetchRoom(code) {
+  $('message').textContent = 'Fetching the room …';
+  for (const b of $('keys').children) b.disabled = true;
+  try {
+    const room = await receive(code);
+    keep(room);
+    localStorage.setItem(LAST_CODE, code);
+    show(room, 'Just fetched from the Mac.');
+    $('message').textContent = 'The room is here!';
+  } catch (error) {
+    $('message').textContent = error.message;
+  }
+  typed = '';
+  for (const b of $('keys').children) b.disabled = false;
+  drawKeys();
+}
+
+function drawKeys() {
+  $('keys').replaceChildren(...['1', '2', '3', '4', '5', '6', '7', '8', '9', 'visk', '0', 'igjen'].map((key) => {
+    const button = document.createElement('button');
+    const last = localStorage.getItem(LAST_CODE);
+    button.textContent = key === 'visk' ? '⌫' : key === 'igjen' ? '↻' : key;
+    if (key === 'visk') button.ariaLabel = 'Delete';
+    if (key === 'igjen') {
+      button.ariaLabel = button.title = last ? `Fetch again with code ${last}` : 'Fetch again';
+      button.disabled = !last;
+    }
+    button.addEventListener('click', () => {
+      if (key === 'igjen') { typed = last; drawCode(); fetchRoom(last); return; }
+      typed = key === 'visk' ? typed.slice(0, -1) : (typed + key).slice(0, 4);
+      drawCode();
+      if (typed.length === 4) fetchRoom(typed);
+    });
+    return button;
+  }));
+}
+addEventListener('keydown', (e) => {
+  if ($('menu').hidden || $('fetch').hidden || e.metaKey || e.ctrlKey) return;
+  if (/^\d$/.test(e.key) || e.key === 'Backspace') {
+    const label = e.key === 'Backspace' ? '⌫' : e.key;
+    [...$('keys').children].find((b) => b.textContent === label)?.click();
+  }
+});
+
+// --- Inn og ut av spillet ---
+
+function leave() {
+  newest();
+  fetchModes();
+  fetchStops();
+  findSaved();
+  game.journey = null;
+  game.close();
+  $('view').hidden = true;
+  $('menu').hidden = false;
+  $('out').hidden = true;
+}
+game.onEnd = leave;
+// Det som går galt inne i brillene, står her når man kommer ut.
+game.onTrouble = (error) => { $('problem').textContent = `A place did not load: ${error.message}`; };
+game.renderer.domElement.addEventListener('webglcontextlost', () => {
+  leave();
+  $('problem').textContent = 'The headset ran out of memory. Reload the page and try again.';
+});
+$('out').addEventListener('click', leave);
+
+function setBusy(busy) {
+  for (const b of [$('play'), $('again'), ...$('modes').children, ...$('stops').children]) b.disabled = busy;
+}
+
+async function enter(bane, resume = null, then = null) {
+  game.resume = resume;
+  $('problem').textContent = '';
+  setBusy(true);
+  $('problem').textContent = 'Loading …';
+  try {
+    if (vr) {
+      await game.enterVR(bane);
+    } else {
+      $('view').hidden = false;
+      $('menu').hidden = true;
+      $('out').hidden = false;
+      await game.open(bane);
+      game.lock();
+    }
+    then?.(game.quest);
+    $('problem').textContent = '';
+  } catch (error) {
+    leave();
+    $('problem').textContent = `That did not work: ${error.message}`;
+  }
+  setBusy(false);
+}
+$('play').addEventListener('click', () => (bane === map && saved ? enter(saved.bane, saved.trip) : enter(bane)));
+$('again').addEventListener('click', () => enter(map));
+$('mac').addEventListener('click', () => {
+  $('fetch').hidden = !$('fetch').hidden;
+  $('mac').ariaExpanded = String(!$('fetch').hidden);
+});
+
+// Kartene må være hentet før man trykker, for brillene slipper bare inn rett etter et trykk.
+// Noen av dem er nye hver gang, så de hentes igjen når du kommer ut.
+async function fetchModes() {
+  await Promise.all(MODES.map(async ({ key }) => { modes[key] = await loadMap(key).catch(() => null); }));
+  $('modes').replaceChildren(...MODES.filter(({ key }) => modes[key]).map((mode) => {
+    const button = document.createElement('button');
+    const note = noteOf(mode);
+    button.textContent = mode.name;
+    if (note) {
+      const small = document.createElement('small');
+      small.textContent = note;
+      button.append(small);
+    }
+    button.addEventListener('click', () => enter(modes[mode.key]));
+    return button;
+  }));
+  $('modes').hidden = $('modesname').hidden = !$('modes').children.length;
+}
+
+// På testdager har hver bane sin knapp.
+async function fetchStops() {
+  if (!TESTING) return;
+  const banes = await Promise.all(STOPS.map(({ map: key }) => loadMap(key).catch(() => null)));
+  $('stops').replaceChildren(...STOPS.map(({ name, trip = null, then }, i) => {
+    const button = document.createElement('button');
+    button.textContent = `${i + 1}. ${name}`;
+    button.disabled = !banes[i];
+    button.addEventListener('click', () => enter(banes[i], trip, then));
+    return button;
+  }));
+  $('stops').hidden = $('stopsname').hidden = false;
+}
+
+// Ligger siden åpen i bakgrunnen, hentes siste utgave når man kommer tilbake til den.
+let left = 0;
+const idle = () => !game.running && !$('play').disabled && $('fetch').hidden;
+const newest = keepNew($('version'), idle);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) left = Date.now();
+  else if (left && Date.now() - left > AWAY && idle()) location.reload();
+});
+
+drawKeys();
+await findSaved();
+await first();
+await fetchModes();
+HuntGame.prepare('gladiator').catch(() => {}); // så det er klart når man trykker
+fetchStops();
