@@ -27,15 +27,29 @@ const move = new THREE.Vector3();
 const flat = new THREE.Vector3();
 let known = false; // du har fått det til én gang
 
+// En kjetting av ordentlige ledd, annethvert på tvers. Den er én høy langs y, og bredden er 1, så den bøyer seg som tauet.
+function chain(count = 56) {
+  const links = [];
+  for (let i = 0; i < count; i++) {
+    const link = new THREE.TorusGeometry(1, 0.32, 5, 9);
+    const at = link.attributes.position;
+    for (let k = 0; k < at.count; k++) at.setY(k, (i + 0.5 + at.getY(k) * 0.5) / count);
+    if (i % 2) link.rotateY(Math.PI / 2);
+    links.push(link);
+  }
+  return look.join(links);
+}
+
 // Tauet tegnes fra festet, gjennom hånden din og ned til enden. Alle tauene tegnes i én omgang.
-function ropes(material, count) {
+function ropes(material, count, links = false) {
   const rows = 14;
   const sides = 6;
-  const base = new THREE.CylinderGeometry(1, 1, 1, sides, rows, true).translate(0, 0.5, 0);
+  const base = links ? chain() : new THREE.CylinderGeometry(1, 1, 1, sides, rows, true).translate(0, 0.5, 0);
   const g = new THREE.InstancedBufferGeometry();
   g.index = base.index;
   g.setAttribute('position', base.attributes.position);
-  g.setAttribute('uv', base.attributes.uv);
+  if (links) g.setAttribute('normal', base.attributes.normal);
+  else g.setAttribute('uv', base.attributes.uv);
   for (const name of ['top', 'knee', 'end']) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4));
   g.instanceCount = count;
   // Materialene inne og ute heter det samme på hver sin måte.
@@ -52,7 +66,8 @@ function ropes(material, count) {
       vec3 way = normalize(b - a + vec3(0.0, -0.0001, 0.0));
       vec3 u = normalize(cross(way, vec3(0.31, 0.02, 0.95))), w = cross(way, u);
       vN = u * position.x + w * position.z;
-      vP = mix(a, b, up) + vN * top.w * (1.0 + 0.16 * sin(t * end.w * 9.0));
+      vP = mix(a, b, up) + vN * top.w * ${links ? '1.0' : '(1.0 + 0.16 * sin(t * end.w * 9.0))'};
+      ${links ? 'vN = u * normal.x + w * normal.z - way * normal.y;' : ''}
       ${give}
       gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
     }`;
@@ -71,15 +86,15 @@ export function indoors(light = [0.42, 0.44, 0.42]) {
       vAt = position; vOwn = normal; vNormal2 = spin(normal); vWorld = spin(position) + place.xyz;
       gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
     }`;
-  return { rope: look.prop('#8a8078', { light, shine: 0.7 }), grip: { geometry: new THREE.TorusGeometry(0.13, 0.028, 8, 18).translate(0, -0.1, 0), material } };
+  return { links: true, rope: look.prop('#8a8078', { light, shine: 0.9 }), grip: { geometry: new THREE.TorusGeometry(0.13, 0.028, 8, 18).translate(0, -0.1, 0), material } };
 }
 
 export class Slings {
   // list er tauene: { x, y, z, long, wide, way, phase, thick, rail }. x, y og z er festet, og long er lengden, alt i meter.
   // wide er hvor langt til hver side det svinger av seg selv, way er veien som [x, z], og phase når på runden det begynner.
   // rail er stedet festet går til når noen henger i det, som [x, y, z].
-  // rope er materialet på tauene. grip er det man holder i nederst: { geometry, material }.
-  constructor(game, group, list, { rope, grip = null }) {
+  // rope er materialet på tauene, og links gjør dem til kjettinger. grip er det man holder i nederst: { geometry, material }.
+  constructor(game, group, list, { rope, grip = null, links = false }) {
     this.game = game;
     this.time = 0;
     this.held = null;     // det du henger i nå: { sling, side, long, speed }
@@ -89,7 +104,7 @@ export class Slings {
       home: new THREE.Vector3(s.x, s.y, s.z), top: new THREE.Vector3(s.x, s.y, s.z), end: new THREE.Vector3(s.x, s.y - s.long, s.z), speed: new THREE.Vector3(), free: SETTLE, gone: 0,
       ...(s.rail && { rail: new THREE.Vector3(...s.rail) }),
     }));
-    this.mesh = ropes(rope, this.list.length);
+    this.mesh = ropes(rope, this.list.length, links);
     group.add(this.mesh);
     if (grip) {
       const g = new THREE.InstancedBufferGeometry();
