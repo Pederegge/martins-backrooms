@@ -12,6 +12,7 @@ import { Bananas } from './villfunn.js';
 import { BANANAS, MUSHROOMS, ROPES } from './villmark.js';
 import { Nightfall } from './villnatt.js';
 import { Gathering, Stuff } from './villsanking.js';
+import { Stump } from './villstubbe.js';
 import { night } from './villstoff.js';
 
 export class Wilderness extends Secret {
@@ -32,10 +33,11 @@ export class Wilderness extends Secret {
       targets: [...bane.all].filter((t) => t.bounce),
       hit: ({ x, z }) => { const i = MUSHROOMS.findIndex(([a, b]) => a === x && b === z); if (i >= 0) bane.scenery.mushrooms.hit(i, air.uTime.value); },
     });
+    this.stump = new Stump(this, Boolean(this.game.journey?.target.first)); // før apene, så de vet at den står der
     this.tag = new Tag(this);
   }
 
-  get mood() { return { tension: Math.max(0.12 + 0.12 * night.value, 0.6 * (this.tag?.heat ?? 0)), hunted: false }; }
+  get mood() { return this.stump?.on ? { tension: 0.8, hunted: false } : { tension: Math.max(0.12 + 0.12 * night.value, 0.6 * (this.tag?.heat ?? 0)), hunted: false }; }
 
   get lines() { return this.tag?.lines ?? ['Bananas', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
 
@@ -60,11 +62,12 @@ export class Wilderness extends Secret {
   }
 
   // Porten hjem er stengt mens dere leker.
-  get shut() { return 'Hit the drum to stop the game.'; }
+  get shut() { return this.stump.on ? '' : 'Hit the drum to stop the game.'; }
 
   // --- Knappene ---
 
   pressUse() {
+    if (this.stump.on || this.stump.prints.click()) return;
     if (this.hut.on) this.hut.toggle();
     else if (this.night.near) this.night.strike();
     else if (this.tag.near) this.tag.beat();
@@ -110,11 +113,13 @@ export class Wilderness extends Secret {
     this.bananas.update(delta);
     this.gathering.update(delta);
     this.tag.update(delta);
+    this.stump.update(delta);
   }
 
   leave() {
     this.bane.tick = null;
     this.bounce.leave();
+    this.stump.leave();
     this.tag.dispose();
     this.night.leave();
     this.hut.dispose();
