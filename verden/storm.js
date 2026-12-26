@@ -62,7 +62,7 @@ const [v, b, c, depth, depth2] = Array.from({ length: 5 }, () => new THREE.Vecto
 // Det som skal til for å starte motoren. Bensinen renner i av seg selv, og så er det bare snora. Gassen går fram når motoren fenger.
 const STEPS = [
   { part: 'tank', time: 1.5 },
-  { part: 'cord', times: 2, again: 3, vr: 'Pull the red handle!', screen: 'Pull the red handle!\nPress SPACE' },
+  { part: 'cord', times: 1, again: 2, easy: 1, vr: 'Pull the red handle!', screen: 'Pull the red handle!\nPress SPACE' },
 ];
 const CORD = 1;                    // nummeret på snora i lista over
 const TAKE = 0.34;                 // så nær må hånden være for å ta tak i en del
@@ -626,7 +626,7 @@ export class Ride {
     this.tugs = (this.tugs ?? 0) + 1;
     this.sound.once('startsnor');
     this.game.shudder(0.9, 160);
-    const last = this.tugs >= (this.stalled ? step.again : step.times);
+    const last = this.tugs >= (!this.stalled ? step.times : this.game.inVR ? step.again : step.easy) /* på skjerm er ett trykk nok */;
     this.spin = last ? 1 : 0.5 + 0.2 * this.tugs;
     setTimeout(() => { if (!this.gone) this.sound.from('motorhost', [this.x, 1, this.z + 2.4], { level: 1.6, rate: 0.8 + 0.12 * this.tugs, reach: 3 }); }, 160);
     this.exhaust(2);
