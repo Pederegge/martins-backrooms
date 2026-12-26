@@ -29,12 +29,15 @@ const DEAD = 0.45;                 // så langt må stikka skyves
 
 // Det som står i veien på gulvet: midten, størrelsen og høyden. Brukes av spilleren, lekene og apene.
 export const BLOCKS = [
-  { x: MID, z: SOFA - 0.03, wide: WIDE, deep: DEEP, high: 0.56 },
+  { x: MID, z: SOFA - 0.03, wide: WIDE, deep: DEEP, high: SEAT },
+  { x: MID, z: SOFA - 0.29, wide: WIDE, deep: 0.22, high: 0.56, over: true },
+  ...RESTS.map((x) => ({ x, z: SOFA - 0.01, wide: 0.18, deep: DEEP - 0.02, high: 0.4, over: true })),
   { x: MID, z: TV, wide: 1.5, deep: 0.56, high: 1.45 },
   { x: -2.76, z: 10.35, wide: 0.42, deep: 2.1, high: 0.4 },
 ];
 
 const V = (...a) => new THREE.Vector3(...a);
+const spot = V();
 const between = ([a, b]) => a + Math.random() * (b - a);
 
 // En boks med runde kanter.
@@ -178,7 +181,7 @@ export class SofaCorner {
     for (const p of this.pads) this.lay(p);
 
     const turned = Math.abs(Math.sin(this.group.rotation.y)) > 0.5;
-    this.shade = look.contacts(BLOCKS.map(({ x, z, wide, deep }) => { const [a, b] = [wide * 0.62, deep * 0.78]; return { at: this.group.localToWorld(V(x, 0.011, z)).toArray(), wide: turned ? [b, a] : [a, b] }; }));
+    this.shade = look.contacts(BLOCKS.filter((b) => !b.over).map(({ x, z, wide, deep }) => { const [a, b] = [wide * 0.62, deep * 0.78]; return { at: this.group.localToWorld(V(x, 0.011, z)).toArray(), wide: turned ? [b, a] : [a, b] }; }));
     this.group.parent?.add(this.shade);
   }
 
@@ -223,6 +226,8 @@ export class SofaCorner {
     this.stick = { x: 0, y: 0 };
     pads[side].by = 'you';
     game.seated = this;
+    this.words = game.note.position.y;
+    game.note.position.y = -0.52; // under skjermen
     game.stuck = true;
     game.arms.letGo();
     this.sword = game.sword?.root.visible ? game.sword.root : null;
@@ -251,6 +256,7 @@ export class SofaCorner {
     this.seated = null;
     game.seated = null;
     game.stuck = false;
+    game.note.position.y = this.words;
     this.lay(this.pads[side]);
     this.console.leave(side);
     this.free();
@@ -301,15 +307,22 @@ export class SofaCorner {
     const { console: machine, mates } = this;
     if (this.show) {
       this.show.time += delta;
-      const gone = mates.some((m) => m.act?.name !== 'couch');
+      // Den som blir ledig sist, kommer etter. Den første sitter og venter.
+      mates.forEach((m, side) => { if (!this.show.on[side] && !m.busy) this.seat(m, side); });
+      const gone = mates.some((m, side) => this.show.on[side] && m.act?.name !== 'couch');
       if (machine.state === 'result') this.show.over = (this.show.over ?? 0) + delta;
       if (gone || this.show.over > 4 || this.show.time > 240) { this.free(); this.rest = between(IDLE); }
       return;
     }
     this.rest -= delta;
-    if (this.rest > 0 || mates.length < 2 || mates.some((m) => m.busy) || this.lobby.panic > 0) return;
-    this.show = { time: 0 };
-    mates.forEach((m, side) => { machine.join(side, { name: m.who.name.toUpperCase(), ape: m.who.ape }); this.sit(m, side ? 2 : 0, side); });
+    if (this.rest > 0 || mates.length < 2 || mates.every((m) => m.busy) || this.lobby.panic > 0) return;
+    this.show = { time: 0, on: [false, false] };
+  }
+
+  seat(mate, side) {
+    this.show.on[side] = true;
+    this.console.join(side, { name: mate.who.name.toUpperCase(), ape: mate.who.ape });
+    this.sit(mate, side ? 2 : 0, side);
   }
 
   // Stedene apene trenger, i verdens mål: der de går opp, og der de sitter.
@@ -378,6 +391,9 @@ export class SofaCorner {
     }
   }
 
+  // Er hånden ved en ledig kontroller? Da skal den ta den, og ikke skyve deg vekk fra sofaen.
+  near(palm) { return !this.seated && this.pads.some((p) => p.mesh.getWorldPosition(spot).distanceTo(palm) < GRAB + 0.04); }
+
   // Kontrolleren ligger mellom hendene dine.
   hold(hands) {
     const { game, group } = this;
@@ -410,7 +426,7 @@ export class SofaCorner {
     if (this.seated) {
       if (this.sword) this.sword.visible = false;
       const at = this.group.worldToLocal(game.head.clone());
-      if ((!game.inVR && game.keys.has('KeyX')) || Math.hypot(at.x - MID, at.z - SOFA) > 1.3) this.leaving = true; // også om du går fra den i stua
+      if ((!game.inVR && game.keys.has('KeyX')) || (this.time - this.seated.since > 0.5 && Math.hypot(at.x - MID, at.z - SOFA) > 1.3)) this.leaving = true; // også om du går fra den i stua
       if (this.leaving || this.lobby.panic > 0) { this.leaving = false; this.getUp(); }
     } else this.pass(delta);
     if (this.lobby.panic > 0) { this.free(); this.rest = 20; }
@@ -433,7 +449,7 @@ export class SofaCorner {
   dispose() {
     removeEventListener('mousedown', this.down);
     removeEventListener('mouseup', this.up);
-    if (this.seated) { this.game.seated = null; this.game.stuck = false; if (this.sword) this.sword.visible = true; }
+    if (this.seated) { this.game.seated = null; this.game.stuck = false; this.game.note.position.y = this.words; if (this.sword) this.sword.visible = true; }
     this.seated = null;
     this.pipes.dispose();
     this.set.geometry.dispose();

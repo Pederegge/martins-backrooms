@@ -1014,7 +1014,10 @@ export class Game {
     } else if (still || flying) this.arms.letGo();
     else if (this.inVR) {
       const palms = {};
-      for (const [side, h] of Object.entries(this.held)) palms[side] = h.position.clone().addScaledVector(h.direction, PALM);
+      for (const [side, h] of Object.entries(this.held)) {
+        const palm = h.position.clone().addScaledVector(h.direction, PALM);
+        if (!this.quest?.lobby?.sofa.near(palm)) palms[side] = palm;
+      }
       const pull = this.arms.update(delta, this.bane, {
         palms, eyes: this.camera.position, matrix: this.body.matrixWorld, turn: this.body.rotation.y, head: this.head,
         look: this.forward, low: this.low, standing: this.standing, surface: swimming ? surface : null, busy: move.lengthSq() > 0, base: this.baseAt(this.head.x, this.head.z),

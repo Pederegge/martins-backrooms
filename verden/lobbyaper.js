@@ -157,7 +157,11 @@ class Pal extends Mate {
     act.way ??= sofa.way(act.spot);
     const { front, seat, glass } = act.way;
     if (!act.up) {
-      if (!this.walk(delta, front, WALK * 1.35, 0.3)) return { moving: true, look: glass };
+      // Kommer den bakfra eller står noe i veien, hopper den over ryggen på sofaen i stedet for å gi seg.
+      const { length } = act;
+      const there = this.walk(delta, front, WALK * 1.35, 0.3) || (act.time > 2.5 && gap(this, seat) < 1.5);
+      act.length = act.time > 14 ? 0 : length;
+      if (!there) return { moving: true, look: glass };
       act.up = 0.001;
       act.from = V(this.x, chimp.ground, this.z);
       act.held = true;
@@ -165,7 +169,7 @@ class Pal extends Mate {
     if (act.up < 1) {
       act.up = Math.min(1, act.up + delta * 2.2);
       const at = act.from.clone().lerp(seat, act.up);
-      Object.assign(chimp, { x: at.x, z: at.z, ground: at.y + 0.22 * Math.sin(Math.PI * act.up) });
+      Object.assign(chimp, { x: at.x, z: at.z, ground: at.y + (0.22 + 0.25 * Math.min(1, gap(act.from, seat))) * Math.sin(Math.PI * act.up) });
       this.turn(delta, glass.x, glass.z, 12);
       if (act.up < 1) return { look: glass };
     }
