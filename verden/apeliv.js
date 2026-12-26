@@ -2,7 +2,7 @@
 // plukker i pelsen til hverandre og dunker seg på brystet. Når noen ber dem gå et sted, går de dit, og finner på noe der også.
 // Brukes i jungelen i starten, i arenaen og hjemme igjen til slutt.
 import * as THREE from 'three';
-import { Chimp } from './ape.js';
+import { Chimp, bodyOf } from './ape.js';
 import { wear } from './pynt.js';
 import { Spring } from '../monstre/fjaer.js';
 import { Berth } from '../monstre/fri.js';
@@ -51,9 +51,10 @@ export class Mate {
   // place er stedet de er: ground(x, z) er høyden på bakken, free(x, z) om det går an å stå der, perches er stammer med { x, z, r, top },
   // home er { x, z, r } der de holder seg, yields er sant når de skal gå ut av veien for deg, og pals er alle apene. route(mate, goal) kan finne en vei rundt vegger.
   constructor(file, light, group, place, { x, z, heading = 0, who = null, size = who?.size ?? 1, legs = false, sound = null }) {
-    this.chimp = new Chimp(file, light, group, { x, z, heading, legs, whole: true });
+    this.chimp = new Chimp(bodyOf(file, who), light, group, { x, z, heading, legs, whole: true });
     this.chimp.root.scale.setScalar(size);
     if (who) wear(this.chimp, who.wears);
+    if (who?.also) this.also = wear(this.chimp, who.also);
     Object.assign(this, { who, place, size, sound, act: null, time: Math.random() * 20, call: between(2, 9), rate: 1.12 - 0.14 * size + 0.05 * Math.random(), last: null });
     this.chimp.ground = place.ground(x, z, this);
     this.bounce = new Spring(260, 15); // kroppen strekker seg i spranget og trykkes sammen når den lander
@@ -145,7 +146,8 @@ export class Mate {
     const push = V(to.x - chimp.x, 0, to.z - chimp.z).normalize();
     for (const p of place.pals) {
       const d = gap(p, chimp);
-      if (p !== this && d < APART && d > 0.01) push.add(V(chimp.x - p.x, 0, chimp.z - p.z).multiplyScalar((APART - d) * 1.6 / d));
+      const apart = APART + chimp.build.room + p.chimp.build.room;
+      if (p !== this && d < apart && d > 0.01) push.add(V(chimp.x - p.x, 0, chimp.z - p.z).multiplyScalar((apart - d) * 1.6 / d));
     }
     // Ikke midt i ansiktet ditt.
     const { eye } = this;
@@ -200,7 +202,7 @@ export class Mate {
     const near = gap(eye, chimp);
     if (!this.rude && !this.act?.held && !this.aloft) {
       const close = WITH.includes(this.act?.name);
-      const to = this.berth.step(delta, chimp, eye, close ? (this.act.name === 'seek' ? HUG * 0.94 : FACE * 0.8) : place.room ?? FACE, (x, z) => place.free(x, z, this), !close && Boolean(place.yields));
+      const to = this.berth.step(delta, chimp, eye, close ? (this.act.name === 'seek' ? (HUG + this.chimp.build.room) * 0.94 : FACE * 0.8) : (place.room ?? FACE) + this.chimp.build.room, (x, z) => place.free(x, z, this), !close && Boolean(place.yields));
       if (to) Object.assign(chimp, to);
     }
     // Mens du slåss, går de ut av synsfeltet ditt og bort fra ryggen din, så de ikke står foran det du sikter på eller der du rygger.
@@ -282,12 +284,12 @@ export class Mate {
     return { look: eye, hands: { L: hand(1), R: hand(-1) } };
   }
 
-  // Hopper opp og ned med armene i været.
+  // Hopper opp og ned med armene i været. act.low er når det er tak rett over.
   hop(delta, act, eye) {
     if (!act.said) { act.said = true; this.cry('sjimp-glad', 1); }
     if (gap(eye, this) < 8) this.turn(delta, eye.x, eye.z, 4);
-    act.high = 0.26 * Math.abs(Math.sin(act.time * 6.2));
-    const hand = (s) => this.at(s * 0.34, 1.02 + 0.1 * Math.sin(this.time * 13 + s), 0.1);
+    act.high = (act.low ? 0.09 : 0.26) * Math.abs(Math.sin(act.time * 6.2));
+    const hand = (s) => this.at(s * (act.low ? 0.22 : 0.34), (act.low ? 0.72 : 1.02) + 0.1 * Math.sin(this.time * 13 + s), 0.1);
     return { look: eye, hands: { L: hand(1), R: hand(-1) } };
   }
 
@@ -329,13 +331,14 @@ export class Mate {
   groom(delta, act) {
     const { pal } = act;
     if (pal.act?.name !== 'sit' && !act.there) return null;
-    const { heading, ground } = pal.chimp;
-    act.there ||= this.walk(delta, { x: pal.x - Math.sin(heading) * 0.55, z: pal.z - Math.cos(heading) * 0.55 }, STROLL, 0.2);
+    const { heading, ground, build } = pal.chimp;
+    const behind = 0.55 + build.room;
+    act.there ||= this.walk(delta, { x: pal.x - Math.sin(heading) * behind, z: pal.z - Math.cos(heading) * behind }, STROLL, 0.2);
     if (!act.there) return { moving: true };
     if (gap(pal, this) > 1.1) return null;
     this.turn(delta, pal.x, pal.z);
     const hand = (s) => V(pal.x, ground + (s > 0 ? 0.62 : 0.42) * pal.size + 0.03 * Math.sin(act.time * 7 + s), pal.z)
-      .add(V(this.x - pal.x, 0, this.z - pal.z).normalize().multiplyScalar(0.16 + 0.05 * Math.max(0, Math.sin(act.time * 5 + 2 * s))));
+      .add(V(this.x - pal.x, 0, this.z - pal.z).normalize().multiplyScalar((0.16 + build.deep) * (build.room ? pal.size : 1) + 0.05 * Math.max(0, Math.sin(act.time * 5 + 2 * s))));
     return { look: V(pal.x, ground + 0.5, pal.z), hands: { L: hand(1), R: hand(-1) } };
   }
 
@@ -354,7 +357,7 @@ export class Mate {
       act.held = true;
     }
     // Magen inntil stammen.
-    const close = perch.r + 0.17;
+    const close = perch.r + 0.17 + 1.5 * chimp.build.deep;
     chimp.x += (perch.x + (dx / far) * close - chimp.x) * Math.min(1, delta * 6);
     chimp.z += (perch.z + (dz / far) * close - chimp.z) * Math.min(1, delta * 6);
     this.turn(delta, perch.x, perch.z, 10);
@@ -377,7 +380,8 @@ export class Mate {
   // Redd: holder armene over hodet og skjelver.
   cower(delta, act) {
     const shake = 0.012 * Math.sin(this.time * 47);
-    return { hands: { L: this.at(0.09, 0.80 + shake, 0.12), R: this.at(-0.09, 0.80 - shake, 0.12) }, look: this.chimp.spot(0, 0.05, 0.5), roll: shake * 3 };
+    const { crown } = this.chimp.build;
+    return { hands: { L: this.at(0.09, crown + shake, 0.12), R: this.at(-0.09, crown - shake, 0.12) }, look: this.chimp.spot(0, 0.05, 0.5), roll: shake * 3 };
   }
 
   // Kommer bort til deg med åpne armer, og gir deg en klem hvis du blir stående.
@@ -385,7 +389,7 @@ export class Mate {
     const far = gap(eye, this);
     if (far > (act.there ? 1.5 : 12)) return null;
     if (!act.there) {
-      if (!this.walk(delta, eye, STROLL * 1.2, HUG)) return { moving: true, look: eye };
+      if (!this.walk(delta, eye, STROLL * 1.2, HUG + this.chimp.build.room)) return { moving: true, look: eye };
       act.there = true;
       act.since = 0;
       act.eye = V(eye.x, eye.y, eye.z);
@@ -401,8 +405,11 @@ export class Mate {
     this.chimp.closed = hug > 0.6;
     // Hendene går fra åpne armer til hver sin side av deg.
     const [dx, dz] = [(eye.x - this.x) / (far || 1), (eye.z - this.z) / (far || 1)];
-    const hand = (s) => this.at(s * 0.42, 0.62 + 0.04 * Math.sin(this.time * 5), 0.26).lerp(V(eye.x - dx * 0.16 + dz * s * 0.27, Math.min(eye.y - 0.36, this.chimp.ground + 0.6), eye.z - dz * 0.16 - dx * s * 0.27), hug);
-    return { look: hug > 0.6 ? null : eye, roll: 0.3 * hug, hands: { L: hand(1), R: hand(-1) } };
+    const wide = 0.27 + 0.5 * this.chimp.build.room;
+    const hand = (s) => this.at(s * 0.42, 0.62 + 0.04 * Math.sin(this.time * 5), 0.26).lerp(V(eye.x - dx * 0.16 + dz * s * wide, Math.min(eye.y - 0.36, this.chimp.ground + 0.6), eye.z - dz * 0.16 - dx * s * wide), hug);
+    // og fingrene legger seg rundt ryggen din.
+    const round = (s) => Object.assign(hand(s), { way: V(dx - 0.35 * dz * s, 0.35, dz + 0.35 * dx * s).multiplyScalar(hug).add(V(0, 1 - hug, 0)).normalize() });
+    return { look: hug > 0.6 ? null : eye, roll: 0.3 * hug, hands: { L: round(1), R: round(-1) } };
   }
 
   // Slått over ende. Den ligger der et øyeblikk, ser etter deg og kommer seg opp igjen.
@@ -441,8 +448,12 @@ export class Mate {
     return { look: to, hands: { L: hand(1), R: hand(-1) } };
   }
 
-  // Et sted på kroppen, målt i dens egen størrelse.
-  at(right, up, ahead) { return this.chimp.spot(right * this.size, up * this.size, ahead * this.size); }
+  // Et sted på kroppen, målt i dens egen størrelse. Under haken er noen bredere enn andre.
+  at(right, up, ahead) {
+    const { wide, deep } = this.chimp.build;
+    const low = 1 - smooth(up, 0.55, 0.75);
+    return this.chimp.spot(right * this.size * (1 + (wide - 1) * low), up * this.size, (ahead + (ahead > 0 ? deep * low : 0)) * this.size);
+  }
 
   dispose() {
     const { pals } = this.place;
@@ -452,10 +463,10 @@ export class Mate {
 }
 
 // De fire som var sammen med deg i jungelen. likes er hva de helst gjør, der 1 er som alle andre, fond hvor ofte de vil ha en klem,
-// og wears det de har på seg, se pynt.js. Hva de hjelper deg med i kampen, står i venner.js.
+// og wears og also det de har på seg, se pynt.js. Kroppene deres står i ape.js. Hva de hjelper deg med i kampen, står i venner.js.
 export const FRIENDS = [
-  { id: 0, name: 'Bo', size: 1.06, wears: 'scarf', fond: 1, likes: { beat: 4, climb: 1.4, sit: 0.7 } },        // stor og modig, og passer på
+  { id: 0, name: 'Bo', size: 1.22, wears: 'scarf', fond: 1, likes: { beat: 4, climb: 1.4, sit: 0.7 } },        // stor og modig, og passer på
   { id: 1, name: 'Kiki', size: 0.92, wears: 'flower', fond: 1.4, likes: { tumble: 3, hop: 2.5, tag: 2, sit: 0.3 } }, // kan ikke sitte stille
-  { id: 2, name: 'Pip', size: 0.78, wears: 'acorn', fond: 2, likes: { sit: 2.5, climb: 1.5, beat: 0.1, tumble: 0.5 } }, // minst, og hører alt
+  { id: 2, name: 'Pip', size: 0.7, wears: 'acorn', also: 'glasses', fond: 2, likes: { sit: 2.5, climb: 1.5, beat: 0.1, tumble: 0.5 } }, // minst, og hører alt
   { id: 3, name: 'Momo', size: 0.86, wears: 'beads', fond: 3, likes: { groom: 7, sit: 1.5, beat: 0.2 } },         // vil helst stelle med de andre
 ];

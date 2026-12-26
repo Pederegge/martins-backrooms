@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { FRIENDS } from './apeliv.js';
-import { Chimp } from './ape.js';
+import { Chimp, bodyOf } from './ape.js';
 import { Glimpse } from './blikk.js';
 import { wear } from './pynt.js';
 import { outside } from './vakter.js';
@@ -65,8 +65,8 @@ export class AimFilm extends Glimpse {
     const y = this.floor = portal.y + 0.42;
     for (const [x, id] of CELLS) {
       const who = FRIENDS[id];
-      const ape = new Chimp(island.friends.file, outside, this.group, { x: portal.x + x, z: portal.z + 0.3, heading: 0, whole: true });
-      wear(ape, who.wears);
+      const ape = new Chimp(bodyOf(island.friends.file, who), outside, this.group, { x: portal.x + x, z: portal.z + 0.3, heading: 0, whole: true });
+      for (const kind of [who.wears, who.also]) if (kind) wear(ape, kind);
       ape.ground = y;
       ape.root.scale.setScalar(who.size * SMALL);
       ape.figure.uniforms.uAura.value.set(0.05, 0.2, 0.24);
