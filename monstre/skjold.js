@@ -1,10 +1,9 @@
 // Skjoldet til vakten i arenaen. Forfra tar det alt, til plankene er slått av. Når vakten stikker, må skjoldet til side, og da kommer du til.
 import * as THREE from 'three';
-import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
-import * as look from '../verden/flater.js';
+import { litMaterial, loadFigure } from './figur.js';
 
-const WIDE = 0.43;    // halve bredden, i meter
 const PLANKS = 5;
+const PIECES = 16;    // hver planke er delt i to, se verktoy/lag_skjold.py
 const ORDER = [0, 4, 1, 3, 2]; // plankene ryker utenfra og innover
 const COVER = 1.15;   // så langt til siden for vakten dekker det, i radianer
 
@@ -22,49 +21,79 @@ function aim(bone, next, target, much) {
   bone.quaternion.slerp(turn.multiply(bone.quaternion), much);
 }
 
+// Hvilken vei fingrene peker fra håndleddet, i håndens eget rom. Figuren har ingen egne ledd i fingrene.
+function pointing(figure, name) {
+  const sum = new THREE.Vector3();
+  for (const mesh of figure.meshes) {
+    const at = mesh.skeleton?.bones.findIndex((b) => b.name === name) ?? -1;
+    if (at < 0) continue;
+    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+    const own = new THREE.Matrix4().multiplyMatrices(mesh.skeleton.boneInverses[at], mesh.bindMatrix);
+    for (let i = 0; i < position.count; i += 3) {
+      if (skinIndex.getX(i) === at && skinWeight.getX(i) > 0.8) sum.add(way.fromBufferAttribute(position, i).applyMatrix4(own));
+    }
+  }
+  return sum.normalize();
+}
+
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
-let parts = null;
-function shapes() {
-  if (parts) return parts;
-  const step = (2 * WIDE) / PLANKS;
-  const planks = Array.from({ length: PLANKS }, (_, i) => {
-    const x = -WIDE + (i + 0.5) * step;
-    const tall = Math.sqrt(Math.max(0.02, WIDE ** 2 - (Math.abs(x) - step * 0.2) ** 2)) * 2;
-    // Litt buet, så skjoldet ikke er flatt som en dør.
-    return new THREE.BoxGeometry(step * 0.95, tall, 0.035).rotateY(x * 0.9).translate(x, 0, -x * x * 0.55);
-  });
-  const nails = [];
-  for (const y of [-0.2, 0.2]) {
-    nails.push(new THREE.BoxGeometry(WIDE * 1.72, 0.05, 0.02).translate(0, y, 0.012));
-    for (const x of [-0.24, -0.08, 0.08, 0.24]) nails.push(new THREE.SphereGeometry(0.014, 6, 4).translate(x, y, 0.026));
-  }
-  const boss = new THREE.SphereGeometry(0.105, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.8).translate(0, 0, 0.015);
-  const ring = new THREE.TorusGeometry(0.115, 0.016, 6, 18).translate(0, 0, 0.022);
-  parts = { planks, iron: mergeGeometries([...nails, boss, ring]) };
-  return parts;
+// Bulkene i treet og jernet, og blankt metall. Delene som er slått av, samles i ett punkt.
+function worn(shader) {
+  Object.assign(shader.uniforms, this.extra);
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', `#include <common>\nattribute vec2 uv1;\nuniform float uGone[${PIECES}];\nvarying vec3 vAlong;`)
+    .replace('#include <fog_vertex>', '#include <fog_vertex>\nvAlong = normalize(mat3(modelMatrix) * vec3(1.0, 0.0, 0.0));')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (uGone[int(uv1.x + 0.5)] > 0.5) transformed = vec3(0.0);');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform sampler2D uForm;\nvarying vec3 vAlong;')
+    .replace('six = vSix;', `six = vSix;
+        vec3 form = texture2D(uForm, vMapUv).rgb;
+        vec2 slope_ = (form.xy - 0.5) * 2.0;
+        vec3 side_ = normalize(vAlong - wN * dot(vAlong, wN)), up_ = cross(wN, side_);
+        wN = normalize(wN + (side_ * slope_.x + up_ * slope_.y) * 1.25);
+        vec3 own_ = wN * wN;
+        six = own_.x * (wN.x > 0.0 ? uSix[0] : uSix[1]) + own_.y * (wN.y > 0.0 ? uSix[2] : uSix[3]) + own_.z * (wN.z > 0.0 ? uSix[4] : uSix[5]);`)
+    .replace('vec3 sheen = vec3(0.0);', `vec3 sheen = vec3(0.0);
+        if (form.z > 0.03) {
+          vec3 eye_ = normalize(vView), r_ = reflect(eye_, wN), rr_ = r_ * r_;
+          vec3 room_ = rr_.x * (r_.x > 0.0 ? uSix[0] : uSix[1]) + rr_.y * (r_.y > 0.0 ? uSix[2] : uSix[3]) + rr_.z * (r_.z > 0.0 ? uSix[4] : uSix[5]);
+          float out_ = 1.0 - max(-dot(eye_, wN), 0.0);
+          sheen += form.z * room_ * (0.10 + 0.5 * out_ * out_ * out_);
+        }`);
 }
 
 export class Shield {
-  constructor() {
-    const { planks, iron } = shapes();
-    this.wood = look.prop('#6b4226', { light: [0.62, 0.5, 0.36], shine: 0.12 });
-    this.metal = look.prop('#77746c', { light: [0.62, 0.56, 0.48], shine: 0.9 });
+  // figure er vakten som bærer det. Skjoldet får det samme lyset som den.
+  constructor(figure) {
     this.group = new THREE.Group();
-    this.planks = planks.map((g) => new THREE.Mesh(g, this.wood));
-    this.group.add(...this.planks, new THREE.Mesh(iron, this.metal));
     this.group.visible = false;
+    this.gone = { value: new Float32Array(PIECES) };
     this.aside = 0;  // 0 er foran kroppen, 1 er til side
     this.kick = 0;   // støtet når du treffer det
     this.arm = new THREE.Vector3();
     this.face = new THREE.Vector3();
     this.grip = new THREE.Vector3();
+    this.figure = figure;
+    this.ready = loadFigure('./figurer/skjold.glb').then((file) => {
+      const from = file.scene.getObjectByName('Skjold');
+      const look = from.userData.original ??= from.material;
+      const form = look.normalMap;
+      form.colorSpace = THREE.NoColorSpace;
+      look.map.anisotropy = form.anisotropy = 4;
+      const extra = worn.bind({ extra: { uGone: this.gone, uForm: { value: form } } });
+      Object.defineProperty(extra, 'name', { value: 'skjold' });
+      const plain = { uSkin: { value: 0 }, uDried: { value: 0 }, uWet: { value: 0 }, uSpots: { value: 0 }, uCut: { value: 0 } };
+      this.mesh = new THREE.Mesh(from.geometry, litMaterial(look, { ...figure.uniforms, ...plain }, extra));
+      this.group.add(this.mesh);
+    }).catch(console.error);
   }
 
   // left er hvor mange slag det tåler ennå, av whole.
   wear(left, whole) {
     const gone = left > 0 ? Math.min(PLANKS - 1, Math.floor(((whole - left) / whole) * PLANKS)) : PLANKS;
-    this.planks.forEach((p, i) => { p.visible = ORDER.indexOf(i) >= gone; });
+    // Resten av planken nederst blir hengende i båndet.
+    for (let i = 0; i < PLANKS; i++) this.gone.value[i + 1] = ORDER.indexOf(i) < gone ? 1 : 0;
   }
 
   // Er det mellom deg og vakten nå? turn er veien vakten ser, og x og z er der slaget kommer fra.
@@ -94,7 +123,14 @@ export class Shield {
     if (!delta) return;
     aim(upper, arm, group.localToWorld(this.grip.set(0.4, -0.12, -0.3)), 0.95 * (1 - a));
     aim(arm, hand, group.localToWorld(this.grip.set(-0.35, 0.02, -0.14)), 0.95 * (1 - a));
+    // Hånden bøyes ned langs baksiden av plankene, ellers stikker klørne gjennom dem.
+    if (this.fingers?.of !== hand) this.fingers = { of: hand, way: pointing(this.figure, hand.name) };
+    if (!this.fingers.way.lengthSq()) return;
+    hand.getWorldQuaternion(own);
+    to.set(0.9, -1, -0.5).normalize().transformDirection(group.matrixWorld).applyQuaternion(own.invert());
+    turn.setFromUnitVectors(this.fingers.way, to);
+    hand.quaternion.multiply(own.identity().slerp(turn, 0.95 * (1 - a)));
   }
 
-  dispose() { this.wood.dispose(); this.metal.dispose(); }
+  dispose() { this.mesh?.material.dispose(); }
 }
