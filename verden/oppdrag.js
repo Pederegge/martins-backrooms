@@ -41,6 +41,7 @@ import { bowMesh } from '../monstre/bue.js';
 import { memoryCard } from '../monstre/armband.js';
 import { SKILLS } from '../monstre/evner.js';
 import { BAD, DIM, ON, blank, cells, ghost, heart, piece, plasma, write } from './teknikk.js';
+import { bigKey } from './porter.js';
 import { clock } from './smaatt.js';
 
 const PIECES = 4;
@@ -326,8 +327,8 @@ export class Quest {
   }
 
   addItem(kind, position, id) {
-    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#38b8ff', liv: '#ff2438', perle: '#e6f2ff', celle: '#ffa436', rune: '#8fd8a8' }[kind] ?? GREEN;
-    const material = look.prop(colour, { glow: 0.55 });
+    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#38b8ff', liv: '#ff2438', perle: '#e6f2ff', celle: '#ffa436', nokkel: '#ffc04a' }[kind] ?? GREEN;
+    const material = kind === 'nokkel' ? look.prop(colour, { glow: 0.22, light: [1, 0.9, 0.7], shine: 0.9 }) : look.prop(colour, { glow: 0.55 });
     const mesh = new THREE.Group();
     const old = kind === 'nugget' && hasNugget(id); // den fant du en annen gang
     if (kind === 'nugget') {
@@ -354,8 +355,9 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     } else if (kind === 'perle') {
       mesh.add(pearlShell());
-    } else if (kind === 'rune') {
-      mesh.add(runeStone(id, material));
+    } else if (kind === 'nokkel') {
+      mesh.add(bigKey(material));
+      mesh.scale.setScalar(1.3);
     } else if (kind === 'liv') {
       mesh.add(piece('teknikk', 'ampulle', { light: [0.5, 0.52, 0.52] }), new THREE.Mesh(heartShape(0.024), material));
       mesh.scale.setScalar(2);
@@ -364,8 +366,10 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], rune: [0.12, 0.4, 0.2], nugget: [0.9, 0.6, 0.12] }[kind] ?? [0.2, 1, 0.4];
-    const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], nokkel: [1, 0.6, 0.14], nugget: [0.9, 0.6, 0.12] }[kind] ?? [0.2, 1, 0.4];
+    // Nøklene lyser sterkest, for de ligger ute i mørket.
+    const glows = kind === 'nokkel' ? [[4.6, 1.6], [1.3, 1.1]] : [[2.6, 2]];
+    const halo = look.billboards(glows.map(([wide, much]) => ({ place: [position.x, position.y, position.z, 0], size: [wide, wide], tint: [...rgb.map((c) => c * much), 0] })), look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
     this.items.push(item);
@@ -720,7 +724,7 @@ export class Quest {
     if (!out.length) return;
     const far = Math.min(...out.map((t) => Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z)));
     const before = this.left;
-    this.left = this.tempo.last(this.left, far, this.table ? this.walk(out) : 0);
+    this.left = this.tempo.last(this.left, far, this.table ? this.walk(out) : this.chapter?.run ?? 0);
     if (before - this.left > 5) Object.assign(this, { slack: before - this.left, over: before - this.left, spin: -CALMLY });
   }
 
@@ -839,7 +843,7 @@ export class Quest {
         this.lightPod();
       }
       else if (item.kind === 'perle') this.dive.take(item.id);
-      else if (item.kind === 'rune') this.chapter.take();
+      else if (item.kind === 'nokkel') this.chapter.take(item.id);
       else if (item.kind === 'evne') game.gainSkill?.(item.id);
       else if (item.kind === 'sverddel') game.gainSwordPart?.();
       else if (item.kind === 'blaster') game.gainBlaster();
@@ -999,19 +1003,3 @@ export class Quest {
 }
 
 const inHouse = (h, x, y) => x >= h.x && y >= h.y && x < h.x + h.w && y < h.y + h.h;
-
-// En flat, tung stein med et tegn hugget inn. Bare tegnet lyser.
-function runeStone(n, material) {
-  const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.15, 7).rotateX(Math.PI / 2).scale(0.82, 1.15, 1).toNonIndexed(), look.prop('#5d5f60', { light: [0.7, 0.72, 0.74], shine: 0.2 }));
-  stone.geometry.computeVertexNormals();
-  const group = new THREE.Group();
-  group.add(stone);
-  const lines = [[[0, -0.11, 0, 0.11], [0, 0.11, 0.07, 0.04], [0, 0.03, 0.07, -0.04]], [[-0.05, -0.11, -0.05, 0.11], [0.05, -0.11, 0.05, 0.11], [-0.05, 0.04, 0.05, -0.04]], [[0, -0.11, 0, 0.11], [-0.06, 0.02, 0, 0.11], [0.06, 0.02, 0, 0.11]]][n % 3];
-  for (const side of [1, -1]) for (const [x0, y0, x1, y1] of lines) {
-    const line = new THREE.Mesh(new THREE.BoxGeometry(0.013, Math.hypot(x1 - x0, y1 - y0), 0.012), material);
-    line.position.set((x0 + x1) / 2, (y0 + y1) / 2, side * 0.082);
-    line.rotation.z = -Math.atan2(x1 - x0, y1 - y0);
-    group.add(line);
-  }
-  return group;
-}

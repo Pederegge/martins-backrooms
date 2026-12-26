@@ -10,7 +10,7 @@ import { place } from './ruinby.js';
 import { boatModel } from './baat.js';
 import { loadFoam } from './bolger.js';
 import { Sea, boat, wet, wild } from './sjo.js';
-import { buildWalls, wallsOf } from './leir.js';
+import { ACROSS, buildWalls, wallsOf } from './leir.js';
 import { CAGE } from './bur.js';
 import { Fires } from './bakkelys.js';
 import { Things, loadThings, plant } from './uteting.js';
@@ -19,7 +19,8 @@ import { rollB as roll, smooth } from './smaatt.js';
 
 const [WIDE, LONG] = [64, 72];
 export const START = { x: 16, y: 26, turn: 0 };
-export const GATEWAY = { x: 16, y: 6 }; // ruta med portalen
+export const GATEWAY = { x: 19, y: 24 }; // ruta med portalen. Den står på stranden, så du må ut av leiren igjen med vennen din
+export const CONSOLE = [37, 50.4]; // og pulten der den stilles inn
 // Rundene vaktene går, i meter. De begynner forfra på det første stedet, så hver vakt går rundt sitt hus.
 export const ROUTES = [
   [[21.4, 39.9], [21.4, 31.9], [32.7, 31.9], [32.7, 39.9]],
@@ -36,22 +37,24 @@ export const LAMPS = [
 ];
 // Piggtråden mellom stranden og leiren. Gjennom den ser du hvor vaktene går før du sniker deg inn. gaps er åpningene, i meter.
 export const FENCES = [{ z: 42, gaps: [[18, 22], [42, 46]] }];
+// Murene og piggtråden med låste porter i, fra stranden og oppover. high er hvor høye portene er.
+export const LINES = [{ ...FENCES[0], high: 1.95 }, ...ACROSS.map((a) => ({ ...a, high: 2.6 }))];
 // Høyt gress du kan gjemme deg i: x, z og radius. Og kasser det går an å stå bak.
-export const GRASS = [[27, 47, 2.1], [41, 45, 1.7], [17.4, 36.4, 1.7], [49.6, 39, 1.8], [49.4, 32.8, 1.7], [18, 32.2, 1.5], [15.2, 22.2, 1.5], [49.6, 27.8, 1.7], [12.6, 28, 1.6], [20, 14.4, 1.8], [45.6, 14, 1.8]];
+export const GRASS = [[27, 47, 2.1], [48.4, 45.4, 1.6], [17.4, 36.4, 1.7], [49.6, 39, 1.8], [49.4, 32.8, 1.7], [18, 32.2, 1.5], [15.2, 22.2, 1.5], [49.6, 27.8, 1.7], [12.6, 28, 1.6], [20, 14.4, 1.8], [45.6, 14, 1.8]];
 const CRATES = [[25.4, 41.1], [41.4, 41], [32.6, 26.7], [30.4, 18.6], [36.2, 18.6], [33, 18.3], [41.6, 34.8], [24.4, 24.2]];
 // Palmene man kan klatre i: x, z, høyde.
 export const PALMS = [[24, 45, 3.6], [38, 44, 3.9], [19.2, 34.6, 4.2], [51, 36, 4.0], [11.8, 25.6, 4.1], [50.4, 24.6, 4.3], [32.2, 23.6, 4.0], [19.4, 16.4, 3.8]];
-// Buret med vennen din står ett av disse stedene, oppe ved porten: x, z og veien døra vender.
-const CAGES = [[26, 14, Math.PI / 2], [40, 13.5, -Math.PI / 2]]; // det siste står litt lenger fra muren, så du kommer til platen
+// Buret med vennen din står ett av disse stedene, innerst i leiren: x, z og veien døra vender.
+const CAGES = [[26, 14, Math.PI / 2], [33, 10.6, 0], [40, 13.5, -Math.PI / 2]]; // det siste står litt lenger fra muren, så du kommer til platen
 const ROCKS = [[14, 48, 1.3, 1.2], [50, 47, 1.5, 1.5], [12.4, 35, 1.2, 1.3], [53, 30.6, 1.2, 1.3], [11.6, 21.6, 1.3, 1.4], [50, 17.5, 1.5, 1.6], [27.6, 10, 1.1, 1.8], [38.4, 10, 1.1, 1.8]];
-// Bål i leiren: x, z og hva det brenner i. Hvert hus har sitt, så du ser lys i døra. De to siste står ved porten.
+// Bål i leiren: x, z og hva det brenner i. Hvert hus har sitt, så du ser lys i døra. De to siste står innerst.
 const FIRES = [[27.6, 36.2, 'baal'], [40.4, 35.7, 'ovn'], [22.6, 24.6, 'ovn'], [38.6, 25.4, 'baal'], [30, 14.3, 'ovn'], [36, 14.3, 'ovn']];
 // Lykter på stolper ved åpningene i piggtråden og murene, så du ser hvor det går an å komme gjennom.
 const LANTERNS = [[22.5, 41.6], [41.5, 41.6], [31.5, 29.4], [46.1, 29.4], [23.9, 19.4], [42.5, 19.4]];
 // Tømmer og drivved på stranden, og steinene i vannkanten.
 const DRIFT = [['stokk', 25.6, 52.4, 0.5], ['rot', 44.6, 50.6, 2.2], ['gren', 34.6, 48.6, 1.2], ['stokk', 48.6, 44.4, 1.9], ['gren', 21.6, 48.2, 2.6], ['rot', 18.2, 45.4, 0.7]];
 
-// Øya er rund, med en slak bakke opp mot portalen.
+// Øya er rund, med en slak bakke opp mot buret.
 const away = (x, z) => Math.hypot((x - 32) / 27, (z - 29) / 30);
 const ground = bumps(WIDE, LONG, 2, (x, z) => {
   const r = away(x, z);
@@ -79,6 +82,7 @@ export async function map() {
     ...FIRES.map(([x, z, kind]) => ({ x, z, r: kind === 'baal' ? 0.6 : 0.34, top: ground.at(x, z) + (kind === 'baal' ? 0.5 : 0.95) })),
     ...LANTERNS.map(([x, z]) => ({ x, z, r: 0.12, top: ground.at(x, z) + 1.9 })),
     ...DRIFT.filter(([kind]) => kind !== 'gren').flatMap(([kind, x, z, turn]) => [-0.9, 0, 0.9].map((t) => ({ x: x + Math.cos(turn) * t, z: z - Math.sin(turn) * t, r: 0.5, top: ground.at(x, z) + 0.7, stand: true }))),
+    { x: CONSOLE[0], z: CONSOLE[1], r: 0.3, top: ground.at(...CONSOLE) + 0.95 },
     { x: cx, z: cz, r: CAGE, top: ground.at(cx, cz) + 1.45, stand: true },
   ];
   const bane = new Terrain({
@@ -185,6 +189,7 @@ async function build(bane, renderer) {
   } });
   world.fires = fires;
   world.openPortal = () => { halo ??= shineAround(at, at[1] - 1.24, rgb, set); halo.children.forEach((m) => { m.renderOrder = 3; }); group.add(halo); };
+  world.tunePortal = (much) => { shut = much; paint(); }; // fra 1, som er stengt, til 0
   world.closePortal = () => { halo?.removeFromParent(); shut = 1; paint(); };
   return world;
 }
@@ -259,7 +264,7 @@ function furnish(props) {
     else if (i % 3 === 1) put('smaastein', x, z, { turn: i * 2.3, size: 0.8 + 0.4 * roll(i), up: -0.12, tint: 0.8 });
     else put(['flis', 'blokk'][i % 2], x, z, { turn: i, size: 0.5 + 0.5 * roll(i * 2), up: -0.3, tint: 0.7 });
   }
-  for (const [n, [x, z]] of [[29, 52.6], [41.4, 50], [24.4, 49], [46.6, 47.6], [16.6, 41], [47.2, 41.4], [13.4, 31.6], [19.6, 12.6], [44, 11.6]].entries()) put('smaastein', x, z, { turn: n * 2, size: 0.62 + 0.3 * roll(n), up: -0.2, tint: 0.85 });
+  for (const [n, [x, z]] of [[29, 52.6], [24.4, 49], [46.6, 47.6], [16.6, 41], [47.2, 41.4], [13.4, 31.6], [19.6, 12.6], [44, 11.6]].entries()) put('smaastein', x, z, { turn: n * 2, size: 0.62 + 0.3 * roll(n), up: -0.2, tint: 0.85 });
   for (let i = 0; i < 12; i++) { const [x, z] = [23 + 21 * roll(i * 7.1), 47.5 + 6 * roll(i * 3.7)]; put('skjell', x, z, { turn: i * 1.9, size: 1 + 0.6 * roll(i), floor: null, up: 0.02 }); }
   for (const [name, x, z, turn] of DRIFT) put(name, x, z, { turn, up: name === 'rot' ? -0.22 : -0.1, floor: ground.at, tint: 0.95 });
   // Livbøyen ligger flatt i skråningen, med toppen oppover bakken.
@@ -299,7 +304,7 @@ function green(pile, bane) {
   for (let i = 0, n = 0; i < 1500 && n < 300; i++) {
     const [x, z] = [6 + 52 * roll(i * 1.9), 3 + 46 * roll(i * 3.1 + 2)];
     const edge = away(x, z);
-    if (edge > 0.9 || Math.hypot(x - 33, z - 13) < 4) continue;
+    if (edge > 0.9 || Math.hypot(x - 33, z - 13) < 4 || Math.hypot(x - 38, z - 49.5) < 3) continue;
     if (edge < 0.7 && Math.sin(x * 0.4) + Math.sin(z * 0.33 + 1) < 0.35) continue;
     if (!bane.clearAt(x, z, 0.45) || bane.trunks.some((t) => t.r > 0.3 && Math.hypot(t.x - x, t.z - z) < t.r + 0.2) || onPath(x, z)) continue;
     const kind = edge > 0.76 ? ['kratt', 'busk', 'bregne'][n % 3] : ['gress', 'gress', 'bregne', 'gress'][n % 4];
