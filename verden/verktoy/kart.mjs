@@ -140,7 +140,7 @@ const tools = (bane) => ({
   hill(11, 34, 2.6, 3, 5, { ghost: true });
   hill(38, 34, 2.4, 3, 4.5, { ghost: true });
   put('start', 15, 2, { turn: 2 });
-  put('portal', 3, 5, { colour: 'gronn', turn: 2, to: 'arena', locked: true });
+  put('portal', 3, 5, { colour: 'gronn', turn: 2, to: 'ruinbyen', locked: true });
   put('evne', 5, 17); put('evne', 18, 17);
   for (const [x, y] of [[28, 27], [7, 22]]) put('monster', x, y);
   for (const [x, y, colour, mode] of [[4, 6, 'gronn', 'flimrer'], [11, 11, 'varm', 'flimrer'], [12, 12, 'varm', 'lyser'], [20, 7, 'varm', 'flimrer'], [23, 8, 'rod', 'flimrer'], [27, 13, 'varm', 'flimrer'], [22, 23, 'varm', 'lyser'], [4, 27, 'varm', 'flimrer']]) put('lampe', x, y, { colour, mode });
@@ -152,7 +152,7 @@ const tools = (bane) => ({
   save('bum', bane);
 }
 
-// --- Arenaen: en åttekant av sand, med vann i midten og en gang i hver ende ---
+// --- Arenaen: en åttekant av sand, med vann i midten. Dere blir kastet ned i den, og det er ingen vei ut ---
 {
   const bane = new Bane();
   bane.name = 'The arena';
@@ -167,16 +167,12 @@ const tools = (bane) => ({
       if (a <= 2 && b <= 2 && a + b <= 3) bane.water[cellIndex(x, y)] = 1;
     }
   }
-  room(16, 24, 1, 4, SAND); room(15, 28, 3, 3, SAND);   // der man kommer inn
-  room(16, 4, 1, 5, SAND); room(15, 1, 3, 3, SAND);     // porten til kopiene
-  put('start', 16, 29, { turn: 0 });
-  put('portal', 16, 2, { colour: 'gronn', turn: 2, to: 'kopiene', locked: true });
+  put('start', 16, 22, { turn: 0 });
   put('sverd', 16, 16);
   for (const [x, y] of [[11, 16], [21, 16], [12, 12], [20, 12], [12, 20], [20, 20], [16, 10], [18, 22]]) put('monster', x, y);
   for (const [x, y] of [[10, 13], [22, 13], [10, 19], [22, 19]]) put('ild', x, y);
-  put('lampe', 16, 29, { colour: 'rod', mode: 'flimrer' }); put('lampe', 16, 2, { colour: 'gronn', mode: 'lyser' });
-  for (const [x, y] of [[16, 26], [13, 10], [19, 21], [16, 6]]) put('take', x, y);
-  for (const [x, y] of [[15, 30], [23, 16], [9, 16], [14, 22]]) put('liv', x, y);
+  for (const [x, y] of [[13, 10], [19, 21]]) put('take', x, y);
+  for (const [x, y] of [[23, 16], [9, 16], [14, 22], [19, 11]]) put('liv', x, y);
   bane.settings = { darkness: 0.2, fog: 0.16, fogColour: 'gra', music: 'arena', surprises: 0, danger: 0.3 };
   save('arena', bane);
 }
@@ -188,7 +184,7 @@ const tools = (bane) => ({
   const { room, wet, put } = tools(bane);
   room(2, 2, 28, 28, 3); wet(2, 2, 28, 28, 4);
   put('start', 16, 25, { turn: 0 });
-  put('portal', 16, 4, { colour: 'gronn', turn: 2, to: 'ruinbyen', locked: true });
+  put('portal', 16, 4, { colour: 'gronn', turn: 2, to: 'bum', locked: true });
   // Hver perle ligger ved noe stort, i denne rekkefølgen: skjelettet, apehodet og det havarerte skipet. Se dypet.js.
   for (const [x, y] of [[6, 19], [25, 18], [10, 9]]) put('perle', x, y);
   // Bobler du kan puste i, ett sted ved hver av dem og ett midt imellom.

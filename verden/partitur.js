@@ -18,14 +18,21 @@ const CHASE = [20, 45]; // så lenge skinner musikken når en jakt begynner, og 
 const VISIT = [30, 40, 75]; // et besøk av fela og hjertet når alt er stille: lengde, og korteste og lengste vei til neste
 const RUSH = 60;        // så mange sekunder er igjen på klokka når musikken går for fullt
 const UNSEEN = 0.6;     // så langt opp går faren før noe har sett deg. Selve jakten kommer først da.
+const NEVER = { romskip: 0.6 }; // her er det aldri helt stille. Du kommer rett fra arenaen, og stillhet høres ut som en feil
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
 
+function silence(heart) {
+  heart.pulse?.stop();
+  heart.gain.disconnect();
+}
+
 export class Score {
-  constructor(context, output, bane) {
+  constructor(context, output, bane, carried = null) {
     this.context = context;
     this.output = output;
     const { music } = bane.settings;
     this.pulsing = Boolean(bane.key);
+    this.key = bane.key;
     this.silent = Boolean(bane.sea); // under vann er det stille til det siste minuttet
     this.themes = !this.pulsing && music ? [music] : [];
     this.hearts = new Map();
@@ -44,6 +51,10 @@ export class Score {
     if (this.bright) this.voice('sol');
     this.main = THEMES[bane.key] && bane.key !== 'ettliv' ? bane.key : 'spill'; // modusene har hvert sitt tema, se tema.js
     this.span = 0; // sekunder igjen av det temaet holder på med: spille, eller hvile
+    if (carried?.song === this.main) { // det spiller videre der det var
+      carried.heart.out.connect(output);
+      this.hearts.set(this.main, carried.heart);
+    } else if (carried) silence(carried.heart);
     if (this.pulsing) this.heart(this.main);
     if (bane.key === 'romskip') this.heart('flukt'); // klar til du har funnet romjageren
     else if (bane.things.some((t) => t.type === 'monster')) for (const name of ['puls', ...HUNTS]) load(context, `musikk-${name}`).catch(() => {});
@@ -70,7 +81,8 @@ export class Score {
     if (!h) {
       h = { gain: this.context.createGain(), target: 0, rest: 9 };
       h.gain.gain.value = 0;
-      h.gain.connect(new BiquadFilterNode(this.context, { type: 'highshelf', frequency: 250, gain: PRESENCE })).connect(this.output);
+      h.out = new BiquadFilterNode(this.context, { type: 'highshelf', frequency: 250, gain: PRESENCE });
+      h.gain.connect(h.out).connect(this.output);
       this.hearts.set(song, h);
       loadPulse(song).then((buffers) => {
         if (!this.stopped) h.pulse = new Pulse(this.context, buffers, h.gain, song);
@@ -186,7 +198,8 @@ export class Score {
       this.since += delta;
       if (chasing && this.since > CHASE[1]) this.shine('jakt', CHASE[0]);
       const theme = THEMES[main];
-      const low = chasing ? UNDER.jakt : theme ? this.under(delta, theme) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? UNDER.uro : 0;
+      const floor = NEVER[this.key] ?? 0;
+      const low = chasing ? UNDER.jakt : theme ? this.under(delta, theme) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? Math.max(UNDER.uro, floor) : floor;
       if (!theme && !this.moment && !low && dark && (this.visit -= delta) <= 0) this.shine('rolig', VISIT[0]);
       const kind = this.moment?.kind;
       if (kind === 'jakt') this.since = 0;
@@ -212,12 +225,18 @@ export class Score {
     return began;
   }
 
+  // Tar ut hjertet som slår nå, så neste bane kan ha det videre.
+  release() {
+    const heart = this.hearts.get(this.main);
+    if (!heart?.pulse) return null;
+    this.hearts.delete(this.main);
+    heart.out.disconnect();
+    return { song: this.main, heart };
+  }
+
   stop() {
     this.stopped = true;
-    for (const h of this.hearts.values()) {
-      h.pulse?.stop();
-      h.gain.disconnect();
-    }
+    for (const h of this.hearts.values()) silence(h);
     for (const v of this.voices.values()) {
       v.source?.stop();
       v.gain.disconnect();

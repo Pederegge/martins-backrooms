@@ -604,7 +604,7 @@ export async function buildWorld(bane, renderer) {
   // Kartene i spillet er dystre: lampene når kortere, og det ligger tåke i alle rom. Rommene Martin bygger selv, er som han har satt dem.
   // På skipet er illusjonen falt: alt lyset er på, alarmen går, og et lys viser veien ut.
   const exposed = bane.key === 'romskip';
-  const way = exposed || bane.key === 'arena' ? guide(bane) : null;
+  const way = exposed ? guide(bane) : null;
   if (way) group.add(way.mesh);
   const alarm = { level: exposed ? 1 : 0, goal: exposed ? 1 : 0 };
   if (bane.key && !bane.sea && !aboard) {

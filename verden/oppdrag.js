@@ -172,6 +172,7 @@ export class Quest {
     this.needs = bane.things.filter((t) => t.type === 'celle').length; // cellene romjageren mangler
     let cells = 0;
     if (pearlsIn(bane)) this.dive = new Dive(this);
+    if (bane.key === 'havet' && this.core) bane.things.find((t) => t.type === 'portal').to = 'ruinbyen'; // en eldre tur der husene er unnagjort
     for (const t of bane.things) {
       if (t.type === 'bit' && n < PIECES) this.addItem('bit', at(t, 0.55), n++);
       if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill);

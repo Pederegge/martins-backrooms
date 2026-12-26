@@ -59,7 +59,7 @@ const from = process.env.START;
     await ev(() => { T.lost = []; });
     for (const f of ['rom', 'uten-ruter', 'byb', 'stormb', 'oyb', 'kamp']) await s.page.evaluate(fs.readFileSync(`${__dirname}/roboter/${f}.js`, 'utf8'));
     if (!from) { await play.intro(); j('introen ferdig', await s.state()); await shot('lobby'); }
-    const order = ['martins-kart', 'bum', 'havet', 'ruinbyen', 'oya', 'kopiene', 'arena', 'romskip']; const next = [...order.slice(1), 'martins-kart'];
+    const order = ['martins-kart', 'havet', 'bum', 'ruinbyen', 'oya', 'kopiene', 'arena', 'romskip']; const next = [...order.slice(1), 'martins-kart'];
     for (const key of order.slice(from ? order.indexOf(from) : 0)) {
       const t0 = (await s.state()).t; await s.run(2); await shot(key); saves[key] = await ev(() => localStorage.getItem('chimps.lagret'));
       const lives = await ev(() => T.game.quest.lives); await play[key](); await s.run(15, { until: '!game.travelling && game.trip?.kind !== "kart"' });

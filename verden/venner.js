@@ -24,7 +24,6 @@ const [NEAR, STUNS] = [2.6, 2]; // når et monster er så nær deg, brøler Bo d
 const [BEHIND, WARNS] = [7, 9]; // så langt bak deg hører Pip et monster, og sekunder mellom hver gang den sier fra
 const SEATS = [[0.75, 0.6], [-0.75, 0.2], [0.3, -1.5], [-0.3, -2.3]]; // der de sitter på jageren, til siden og framover, i meter
 const LEAP = 0.7;
-const LEAPS = 7;             // så nær porten må du være før de hopper gjennom
 
 const V = (...a) => new THREE.Vector3(...a);
 const down = V(0, -1, 0);
@@ -168,7 +167,6 @@ export class Friends {
     const { game } = this;
     if (!this.mates.length) return;
     this.clock += delta;
-    if (this.gate) this.pass();
     const fighting = this.quest.fight?.state === 'slag';
     if (this.hush > 0) this.hush -= delta;
     const { forward } = game;
@@ -178,7 +176,7 @@ export class Friends {
     else {
       this.wait = FIRST;
       this.calm();
-      if (!this.caged && !this.ride && !this.gate && !this.grief && this.quest.fight?.state !== 'konsoll' && !this.scares?.().some((s) => gap(s, game.head) < 9)) this.cuddle.update(delta, this.left);
+      if (!this.caged && !this.ride && !this.grief && this.quest.fight?.state !== 'konsoll' && !this.scares?.().some((s) => gap(s, game.head) < 9)) this.cuddle.update(delta, this.left);
     }
     for (const mate of [...this.mates]) {
       if (mate.taken !== undefined) { this.lift(delta, mate); continue; }
@@ -415,27 +413,6 @@ export class Friends {
     const { x, z } = momo.chimp.spot(0, 0, 0.5);
     quest.addItem('liv', V(...(this.free(x, z) ? [x, this.place.ground(x, z) + 0.55, z] : [momo.x, this.place.ground(momo.x, momo.z) + 0.55, momo.z])));
     this.game.say(`${momo.who.name} found you a life!`, 3.5);
-  }
-
-  // Ut porten: de løper dit og venter på deg, og hopper gjennom når du kommer.
-  leave(gate) {
-    this.grief = null;
-    this.stay = { x: gate.x, z: gate.z + (gate.z < this.game.head.z ? 1.6 : -1.6) };
-    this.place.home.r = 0.8;
-    this.gate = gate;
-  }
-
-  pass() {
-    const { gate, game } = this;
-    if (gap(game.head, gate) > LEAPS) return;
-    for (const mate of [...this.left]) {
-      if (gap(mate, gate) > 5 || (this.passed ?? -9) > this.clock - 0.35) continue;
-      this.passed = this.clock;
-      for (const l of this.lost) l.mesh.visible = false; // de tar det med seg
-      this.mates.splice(this.mates.indexOf(mate), 1);
-      mate.dispose();
-      game.sound.from('gjennom', [gate.x, 1.2, gate.z], { level: 0.7, rate: 1.3, reach: 5 });
-    }
   }
 
   // Alle sammen er i strålen, også du.
