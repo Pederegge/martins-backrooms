@@ -6,11 +6,9 @@ const { open, ROOT } = require('./lib.cjs');
 
 const SKIP = {
   'ting:liv': 'et ekstra liv brukes opp med en gang',
-  'benk:piler': 'piler brukes opp',
 };
 // Det som ligger på banene, og hva det heter i boka. evne og nugget står i egne lister og telles der.
 const ITEMS = { sverddel: 'utstyr-sverd', blaster: 'utstyr-pistol', skjold: 'utstyr-skjold1', bue: 'utstyr-bue', evne: 'evne-fart', nugget: 'gull-havet' };
-const MADE = { bue: 'utstyr-bambusbue', spyd: 'utstyr-steinspyd' };                     // det man lager ved arbeidsbenken
 const ARMS = { Pipe: 'utstyr-ror' };                                                    // våpen som er bygget på sverdet
 
 (async () => {
@@ -41,7 +39,6 @@ const ARMS = { Pipe: 'utstyr-ror' };                                            
     for (const [, id] of code.matchAll(/(?<![\w.])note\('([\w-]+)'\)/g)) if (!has(id)) missing.push(`${id} (skrives ned i ${file})`);
     for (const [, kind] of code.matchAll(/addItem\('(\w+)'/g)) if (!SKIP[`ting:${kind}`] && !has(ITEMS[kind] ?? `skatt-${kind}`)) missing.push(`skatt-${kind} (ligger på en bane i ${file})`);
     for (const [, name] of code.matchAll(/class (\w+) extends Sword\b/g)) if (!has(ARMS[name])) missing.push(`våpenet ${name} i ${file}`);
-    if (file === 'smie.js') for (const [, key] of code.matchAll(/\{ key: '(\w+)', name:/g)) if (!SKIP[`benk:${key}`] && !has(MADE[key])) missing.push(`${key} fra arbeidsbenken`);
   }
   for (const id of new Set(missing)) console.log(`MANGLER ${id}`);
   for (const id of book.noPicture) console.log(`MANGLER bilde av ${id}`);

@@ -279,34 +279,132 @@ export const SHAPES = {
     p.add(new THREE.CylinderGeometry(0.27, 0.24, 0.12, 12), new THREE.Matrix4().makeTranslation(0, 1.76, 0.02), [4.2, 2.9, 0.45], 0.02);
     for (let i = 0; i < 6; i++) p.add(new THREE.ConeGeometry(0.07, 0.2, 5), new THREE.Matrix4().makeTranslation(Math.cos(i * 1.047) * 0.22, 1.9, 0.02 + Math.sin(i * 1.047) * 0.22), [4.2, 2.9, 0.45], 0.02);
   },
+  lian(p) { // en høy stolpe med en arm, og lianen henger midt i
+    log(p, [0.92, -0.05, 0], [0.86, 4.8, 0], 0.11, WOOD, 10);
+    log(p, [1.08, 4.62, 0], [-0.32, 4.62, 0], 0.085, DARK, 9);
+    p.tube([0.88, 3.7, 0], [0.2, 4.58, 0], 0.06, CANE, 8);
+    for (const [x, y] of [[0.865, 4.62], [0, 4.62]]) lash(p, [x, y, 0], 0.12, x ? 'y' : 'x');
+    for (let i = 0; i < 7; i++) frond(p, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.5, i * 0.898, 0, 'YXZ')).setPosition(0.86, 4.84, 0), 0.75, 0.15, i % 2 ? [0.5, 1.15, 0.35] : [0.7, 1.35, 0.4]);
+    for (let i = 0; i < 4; i++) p.tube([0.92, 0.12 + i * 0.09, 0], [0.92, 0.16 + i * 0.09, 0], 0.125, i % 2 ? TEAL : SUNNY, 10);
+  },
+  taubane(p) { // to skrå stolper med en bjelke, og kabelen går videre til den neste
+    for (const s of [-1, 1]) { log(p, [s * 0.95, -0.05, 0], [s * 0.72, 3.15, 0], 0.095, WOOD, 10); p.tube([s * 0.885, 0.9, 0], [s * 0.878, 1.0, 0], 0.108, CORAL, 10); lash(p, [s * 0.735, 2.95, 0], 0.125); }
+    log(p, [-0.95, 2.95, 0], [0.95, 2.95, 0], 0.075, DARK, 9);
+    p.add(new THREE.TorusGeometry(0.16, 0.045, 7, 18), new THREE.Matrix4().makeTranslation(0, 2.95, 0), SUNNY, 0.3);
+  },
+  sklie(p) { chute(p, 2); },
+  renne(p) { chute(p, 1); },
+  sopp(p) { // en stor sopp man spretter på
+    p.tube([0, 0, 0], [0, 0.5, 0], 0.24, [2.3, 2, 1.5], 12, 0.17);
+    const cap = [[0, 0.8], [0.3, 0.78], [0.58, 0.68], [0.76, 0.52], [0.8, 0.43], [0.72, 0.4], [0.2, 0.44], [0, 0.45]].map(([x, y]) => new THREE.Vector2(x, y));
+    p.add(new THREE.LatheGeometry(cap.reverse(), 24), new THREE.Matrix4(), CORAL, 0.4);
+    for (let i = 0; i < 9; i++) { const [a, r] = [i * 2.4, i ? 0.3 + 0.3 * (i % 2) : 0]; p.add(new THREE.SphereGeometry(0.085 + 0.03 * wob(i), 9, 6), new THREE.Matrix4().makeScale(1, 0.3, 1).setPosition(Math.cos(a) * r, 0.79 - 0.42 * r * r - (r > 0.5 ? 0.02 : 0), Math.sin(a) * r), [2.5, 2.2, 1.7], 0.2); }
+  },
+  bom(p) { // en smal stokk å balansere på, langs z
+    log(p, [0, -0.16, -1], [0, -0.16, 1], 0.17, WOOD, 12);
+    for (const z of [-0.8, 0, 0.8]) p.tube([0, -0.16, z - 0.05], [0, -0.16, z + 0.05], 0.182, z ? TEAL : SUNNY, 12);
+  },
+  stubbe(p) { // en stokk som står på høykant
+    p.tube([0, -0.1, 0], [0, 0.98, 0], 0.3, WOOD, 14, 0.34);
+    p.tube([0, 0.97, 0], [0, 1.0, 0], 0.28, PALE, 14);
+    p.tube([0, 1.0, 0], [0, 1.006, 0], 0.15, shade(WOOD, 0.9), 12);
+    p.tube([0, 0.72, 0], [0, 0.84, 0], 0.325, CORAL, 14);
+  },
+  ring(p) { // en ring man skal gjennom
+    p.add(new THREE.TorusGeometry(0.86, 0.075, 9, 32), new THREE.Matrix4().makeTranslation(0, 1.12, 0), SUNNY, 0.3);
+    for (let i = 0; i < 8; i++) { const a = i * 0.785; const at = (r) => [Math.cos(a) * r, 1.12 + Math.sin(a) * r, 0]; p.tube(at(0.78), at(0.94), 0.088, i % 2 ? CORAL : TEAL, 8); }
+    for (const s of [-1, 1]) log(p, [s * 0.55, -0.05, 0], [s * 0.66, 0.6, 0], 0.07, DARK, 8);
+  },
+  start(p) { gate(p, (x, y) => [[0.45, 1.7, 0.4], [2.4, 2.2, 1.7]][(x + y) % 2]); },
+  mal(p) { gate(p, (x, y) => [[0.1, 0.1, 0.11], [2.4, 2.3, 2.1]][(x + y) % 2]); },
+  klokke(p) { // en gullklokke i en galge
+    for (const s of [-1, 1]) log(p, [s * 0.62, -0.05, 0], [s * 0.5, 1.9, 0], 0.08, WOOD, 9);
+    log(p, [-0.75, 1.82, 0], [0.75, 1.82, 0], 0.085, DARK, 9);
+    const bell = [[0, 1.6], [0.1, 1.58], [0.16, 1.48], [0.19, 1.26], [0.26, 1.12], [0.29, 1.06], [0.25, 1.06], [0.1, 1.3], [0, 1.35]].map(([x, y]) => new THREE.Vector2(x, y));
+    p.add(new THREE.LatheGeometry(bell.reverse(), 20), new THREE.Matrix4(), GOLD, 0.6);
+    p.add(new THREE.TorusGeometry(0.245, 0.022, 6, 22).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(0, 1.14, 0), shade(GOLD, 0.6), 0.3);
+    p.tube([0, 1.58, 0], [0, 1.8, 0], 0.03, ROPE, 7);
+    p.rod([0, 1.3, 0], [0, 0.82, 0], 0.013, ROPE, 5);
+    knob(p, 0, 1.05, 0, 0.055, DARK);
+    knob(p, 0, 0.8, 0, 0.04, CORAL);
+  },
 };
+
+// Bladet i døra. Det henger i venstre side, og null er hengselet nede.
+export function doorLeaf(p) {
+  for (let i = 0; i < 5; i++) {
+    const x = 0.12 + i * 0.245;
+    const high = 1.2 + Math.sqrt(Math.max(0, 0.36 - (x - 0.61) ** 2)) - 0.03;
+    p.box([x, high / 2 + 0.02, 0], [0.235, high - 0.04, 0.05], { tint: shade(i % 2 ? CANE : WOOD, 0.85 + 0.2 * wob(i + 4)) });
+  }
+  for (const y of [0.35, 1.2]) p.box([0.61, y, 0], [1.14, 0.1, 0.075], { tint: DARK });
+  for (const s of [-1, 1]) { knob(p, 1.06, 0.82, s * 0.07, 0.05, GOLD); flower(p, 0.61, 0.78, s * 0.045, 0.12, CORAL); }
+}
+
+// Sklia: en glatt bunn med høye kanter, fra toppen ved minus z og ned til pluss z.
+function chute(p, high) {
+  const at = (x, t, up = 0) => [x, high * (1 - t) + 0.05 + up, -1 + 2 * t];
+  const row = [[-0.74, 0.3], [-0.6, 0.08], [-0.3, 0], [0.3, 0], [0.6, 0.08], [0.74, 0.3]];
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 5; k++) {
+    const q = [at(row[k][0], i / 4, row[k][1]), at(row[k][0], (i + 1) / 4, row[k][1]), at(row[k + 1][0], (i + 1) / 4, row[k + 1][1]), at(row[k + 1][0], i / 4, row[k + 1][1])];
+    const tint = k === 2 ? [2.7, 1.9, 0.55] : k % 4 ? [2.6, 1.45, 0.4] : CORAL;
+    p.quad(...q, tint);
+    p.quad(...q.reverse().map(([x, y, z]) => [x, y - 0.03, z]), shade(WOOD, 0.7));
+  }
+  for (const s of [-1, 1]) log(p, at(s * 0.76, 0, 0.3), at(s * 0.76, 1, 0.3), 0.06, TEAL, 9);
+  for (const t of [0.12, 0.5, 0.88]) log(p, at(-0.8, t, -0.09), at(0.8, t, -0.09), 0.055, DARK, 8);
+}
+
+// Porten der løypa begynner eller slutter, med ruter i fargen paint svarer med.
+function gate(p, paint) {
+  for (const s of [-1, 1]) { log(p, [s * 0.9, -0.05, 0], [s * 0.9, 2.55, 0], 0.085, WOOD, 10); knob(p, s * 0.9, 2.62, 0, 0.12, SUNNY); }
+  for (let x = 0; x < 8; x++) for (let y = 0; y < 3; y++) p.box([-0.77 + x * 0.22, 1.98 + y * 0.2, 0], [0.22, 0.2, 0.05], { tint: paint(x, y) });
+}
 
 // at er hvor delen hører til: et gulv, et hjørne mellom fire fliser, en kant mellom to, eller midt på en flis.
 // cost er bambus, lianer og stein. need er hvor mange gullkokosnøtter man må ha funnet. box er det man sikter på når den skal bort: bredde, og høyden fra og til.
 // tough er hvor mye den tåler når noen angriper.
+// Fanene på tavla. En fane uten noe man kan bygge, vises ikke. Deler man må kjøpe, har også pack, som er navnet på pakken i butikken.
+export const TABS = [
+  { key: 'hus', name: 'Build' },
+  { key: 'lek', name: 'Play' },
+  { key: 'pynt', name: 'Enjoy' },
+  { key: 'pakker', name: 'Packs' },
+];
 export const PARTS = [
-  { kind: 'gulv', name: 'Floor', at: 'gulv', cost: [2, 0, 0], tough: 5, box: [1, -0.15, 0.02], paint: true },
-  { kind: 'bro', name: 'Rope bridge', at: 'gulv', cost: [1, 2, 0], tough: 4, box: [1, -0.15, 0.1], paint: true },
-  { kind: 'stolpe', name: 'Pole', at: 'hjorne', cost: [1, 0, 0], tough: 6, box: [0.14, 0, 2], paint: true },
-  { kind: 'vegg', name: 'Wall', at: 'kant', cost: [3, 0, 0], tough: 8, box: [1, 0, 2], paint: true },
-  { kind: 'dor', name: 'Door', at: 'kant', cost: [2, 1, 0], tough: 7, box: [1, 0, 2] },
-  { kind: 'rekkverk', name: 'Fence', at: 'kant', cost: [1, 0, 0], tough: 4, box: [1, 0, 0.65], paint: true },
-  { kind: 'stige', name: 'Ladder', at: 'kant', cost: [1, 1, 0], tough: 4, box: [0.5, 0, 2.2], paint: true },
-  { kind: 'trapp', name: 'Stairs', at: 'flis', cost: [3, 0, 0], tough: 6, box: [1, 0, 1.6] },
-  { kind: 'tak', name: 'Leaf roof', at: 'flis', cost: [1, 2, 0], tough: 3, box: [1, 0, 1], paint: true },
-  { kind: 'pigger', name: 'Spikes', at: 'flis', cost: [3, 1, 0], tough: 9, box: [0.9, 0, 0.9], paint: true },
-  { kind: 'lykt', name: 'Lantern', at: 'flis', cost: [1, 1, 0], tough: 3, box: [0.4, 0, 1.3] },
-  { kind: 'huske', name: 'Swing', at: 'flis', cost: [3, 2, 0], tough: 5, box: [1, 0, 3.5] },
-  { kind: 'sprett', name: 'Trampoline', at: 'flis', cost: [2, 3, 0], tough: 5, box: [1, 0, 0.3] },
-  { kind: 'koye', name: 'Hammock', at: 'flis', cost: [2, 3, 0], tough: 3, box: [1, 0, 1.3] },
-  { kind: 'tonne', name: 'Barrel', at: 'flis', cost: [2, 1, 0], tough: 7, box: [0.4, 0, 0.9] },
-  { kind: 'bord', name: 'Table', at: 'flis', cost: [3, 1, 0], tough: 6, box: [0.8, 0, 0.8] },
-  { kind: 'vimpler', name: 'Bunting', at: 'kant', cost: [1, 2, 0], tough: 3, box: [1, 0, 1.8] },
-  { kind: 'flagg', name: 'Flag', at: 'flis', cost: [1, 1, 0], tough: 3, box: [0.4, 0, 2.6] },
-  { kind: 'totem', name: 'Ape totem', at: 'flis', cost: [3, 0, 2], tough: 14, box: [0.42, 0, 2.4] },
-  { kind: 'benk', name: 'Workbench', at: 'flis', cost: [3, 1, 2], tough: 9, box: [0.8, 0, 1] },
-  { kind: 'krystall', name: 'Crystal', at: 'flis', cost: [0, 0, 3], need: 3, tough: 9, box: [0.4, 0, 0.9] },
-  { kind: 'banan', name: 'Gold coconut', at: 'flis', cost: [0, 0, 4], need: 6, tough: 14, box: [0.42, 0, 1.9] },
-  { kind: 'konge', name: 'Ape king', at: 'flis', cost: [4, 0, 4], need: 9, tough: 20, box: [0.5, 0, 2] },
+  { kind: 'gulv', tab: 'hus', name: 'Floor', at: 'gulv', cost: [2, 0, 0], tough: 5, box: [1, -0.15, 0.02], paint: true },
+  { kind: 'bro', tab: 'hus', name: 'Rope bridge', at: 'gulv', cost: [1, 2, 0], tough: 4, box: [1, -0.15, 0.1], paint: true },
+  { kind: 'stolpe', tab: 'hus', name: 'Pole', at: 'hjorne', cost: [1, 0, 0], tough: 6, box: [0.14, 0, 2], paint: true },
+  { kind: 'vegg', tab: 'hus', name: 'Wall', at: 'kant', cost: [3, 0, 0], tough: 8, box: [1, 0, 2], paint: true },
+  { kind: 'dor', tab: 'hus', name: 'Door', at: 'kant', cost: [2, 1, 0], tough: 7, box: [1, 0, 2] },
+  { kind: 'rekkverk', tab: 'hus', name: 'Fence', at: 'kant', cost: [1, 0, 0], tough: 4, box: [1, 0, 0.65], paint: true },
+  { kind: 'stige', tab: 'hus', name: 'Ladder', at: 'kant', cost: [1, 1, 0], tough: 4, box: [0.5, 0, 2.2], paint: true },
+  { kind: 'trapp', tab: 'hus', name: 'Stairs', at: 'flis', cost: [3, 0, 0], tough: 6, box: [1, 0, 1.6] },
+  { kind: 'tak', tab: 'hus', name: 'Leaf roof', at: 'flis', cost: [1, 2, 0], tough: 3, box: [1, 0, 1], paint: true },
+  { kind: 'pigger', tab: 'hus', name: 'Spikes', at: 'flis', cost: [3, 1, 0], tough: 9, box: [0.9, 0, 0.9], paint: true },
+  { kind: 'start', tab: 'lek', name: 'Start', at: 'flis', cost: [2, 1, 0], tough: 6, box: [0.95, 0, 2.6] },
+  { kind: 'mal', tab: 'lek', name: 'Finish', at: 'flis', cost: [2, 1, 0], tough: 6, box: [0.95, 0, 2.6] },
+  { kind: 'ring', tab: 'lek', name: 'Ring', at: 'flis', cost: [1, 2, 0], tough: 4, box: [0.9, 0, 2] },
+  { kind: 'lian', tab: 'lek', name: 'Vine', at: 'flis', cost: [2, 3, 0], tough: 6, box: [0.9, 0, 4.8] },
+  { kind: 'taubane', tab: 'lek', name: 'Zip line', at: 'flis', cost: [3, 4, 0], tough: 6, box: [0.95, 0, 3.1] },
+  { kind: 'sklie', tab: 'lek', name: 'Slide', at: 'flis', cost: [3, 1, 0], tough: 6, box: [1, 0, 1.8] },
+  { kind: 'renne', tab: 'lek', name: 'Long slide', at: 'flis', cost: [3, 1, 0], tough: 6, box: [1, 0, 1], paint: true },
+  { kind: 'sopp', tab: 'lek', name: 'Mushroom', at: 'flis', cost: [1, 2, 0], tough: 6, box: [0.8, 0, 0.8] },
+  { kind: 'sprett', tab: 'lek', name: 'Trampoline', at: 'flis', cost: [2, 3, 0], tough: 5, box: [1, 0, 0.3] },
+  { kind: 'huske', tab: 'lek', name: 'Swing', at: 'flis', cost: [3, 2, 0], tough: 5, box: [1, 0, 3.5] },
+  { kind: 'bom', tab: 'lek', name: 'Beam', at: 'gulv', cost: [1, 0, 0], tough: 5, box: [0.5, -0.35, 0.02], paint: true },
+  { kind: 'stubbe', tab: 'lek', name: 'Stepping log', at: 'flis', cost: [1, 0, 0], tough: 7, box: [0.36, 0, 1] },
+  { kind: 'lykt', tab: 'pynt', name: 'Lantern', at: 'flis', cost: [1, 1, 0], tough: 3, box: [0.4, 0, 1.3] },
+  { kind: 'koye', tab: 'pynt', name: 'Hammock', at: 'flis', cost: [2, 3, 0], tough: 3, box: [1, 0, 1.3] },
+  { kind: 'bord', tab: 'pynt', name: 'Table', at: 'flis', cost: [3, 1, 0], tough: 6, box: [0.8, 0, 0.8] },
+  { kind: 'tonne', tab: 'pynt', name: 'Barrel', at: 'flis', cost: [2, 1, 0], tough: 7, box: [0.4, 0, 0.9] },
+  { kind: 'klokke', tab: 'pynt', name: 'Bell', at: 'flis', cost: [2, 1, 2], tough: 7, box: [0.6, 0, 1.9] },
+  { kind: 'vimpler', tab: 'pynt', name: 'Bunting', at: 'kant', cost: [1, 2, 0], tough: 3, box: [1, 0, 1.8] },
+  { kind: 'flagg', tab: 'pynt', name: 'Flag', at: 'flis', cost: [1, 1, 0], tough: 3, box: [0.4, 0, 2.6] },
+  { kind: 'totem', tab: 'pynt', name: 'Ape totem', at: 'flis', cost: [3, 0, 2], tough: 14, box: [0.42, 0, 2.4] },
+  { kind: 'benk', tab: 'pynt', name: 'Workbench', at: 'flis', cost: [3, 1, 2], tough: 9, box: [0.8, 0, 1] },
+  { kind: 'krystall', tab: 'pynt', name: 'Crystal', at: 'flis', cost: [0, 0, 3], need: 3, tough: 9, box: [0.4, 0, 0.9] },
+  { kind: 'banan', tab: 'pynt', name: 'Gold coconut', at: 'flis', cost: [0, 0, 4], need: 6, tough: 14, box: [0.42, 0, 1.9] },
+  { kind: 'konge', tab: 'pynt', name: 'Ape king', at: 'flis', cost: [4, 0, 4], need: 9, tough: 20, box: [0.5, 0, 2] },
 ];
 export const PART = Object.fromEntries(PARTS.map((p) => [p.kind, p]));
