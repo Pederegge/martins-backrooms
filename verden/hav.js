@@ -92,7 +92,9 @@ export function jelly() {
         float squeeze = sin(t * 1.7 - max(0.0, -p.y) * 0.5);
         p.xz *= 1.0 + 0.16 * squeeze * smoothstep(0.9, 0.0, p.y);
         p.xz += max(0.0, -p.y) * 0.2 * vec2(sin(t * 0.9 + p.y * 1.4), cos(t * 0.7 + p.y * 1.2));
-        vec3 at = place.xyz + vec3(sin(t * 0.13) * 1.2, sin(t * 0.21) * 0.7 + 0.08 * squeeze, cos(t * 0.11) * 1.2) + p * (0.18 + 1.5 * pow(fract(s * 11.0), 3.0));
+        vec3 at = place.xyz + vec3(sin(t * 0.13) * 1.2, sin(t * 0.21) * 0.7 + 0.08 * squeeze, cos(t * 0.11) * 1.2);
+        vec3 shy = at - cameraPosition; float gap = length(shy); // de glir unna når du kommer nær
+        at += shy / max(gap, 0.01) * 1.3 * smoothstep(3.0, 0.4, gap) + p * (0.18 + 1.5 * pow(fract(s * 11.0), 3.0));
         vTint = tint; vWorld = at; vNormal2 = normal; vLocal = position;
         gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
       }`,
@@ -109,6 +111,66 @@ export function jelly() {
         #include <colorspace_fragment>
       }`,
   });
+}
+
+// Små sølvfisker som svømmer i ring i flokk. Kommer du nær, åpner flokken seg rundt deg og lukker seg igjen bak deg.
+const [SHOALS, SHOAL] = [5, 34]; // hvor mange flokker, og hvor mange i hver
+function fishShape() {
+  // Kroppen er en flat dråpe med nesa mot +z, og halen er en trekant bak.
+  const body = new THREE.SphereGeometry(1, 6, 7).rotateX(Math.PI / 2).scale(0.24, 0.42, 1);
+  const tail = new THREE.PlaneGeometry(0.75, 0.9, 1, 1).rotateY(Math.PI / 2).translate(0, 0, -1.25);
+  const { position } = tail.attributes;
+  for (let i = 0; i < position.count; i++) if (position.getZ(i) > -1.2) position.setY(i, position.getY(i) * 0.15);
+  return look.join([body, tail]);
+}
+
+const fish = () => new THREE.ShaderMaterial({
+  uniforms: look.shared, side: THREE.DoubleSide,
+  vertexShader: /* glsl */`
+    ${lift}
+    varying vec3 vTint, vWorld, vN, vAt;
+    void main() {
+      float s = place.w, wide = 1.4 + 1.6 * fract(s * 7.13), pace = 0.42 + 0.06 * fract(s * 3.7);
+      float turn = uTime * pace + 1.9 * fract(s * 1.77) + 0.35 * sin(uTime * 0.31 + s);
+      vec3 at = place.xyz + vec3(cos(turn) * wide, 0.9 * (fract(s * 5.3) - 0.5) + 0.25 * sin(uTime * 0.5 + s * 2.0), sin(turn) * wide);
+      vec3 ahead = normalize(vec3(-sin(turn), 0.12 * cos(uTime * 0.5 + s * 2.0), cos(turn)));
+      vec3 shy = at - cameraPosition; float gap = length(shy), fear = smoothstep(2.6, 0.5, gap);
+      shy /= max(gap, 0.01);
+      at += shy * 1.7 * fear;
+      ahead = normalize(mix(ahead, shy, 0.75 * fear));
+      vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), ahead)), up = cross(ahead, side);
+      vec3 p = position; // halen slår, mest bakerst
+      p.x += 0.22 * sin(uTime * 9.0 + s * 40.0 + p.z * 1.6) * smoothstep(0.7, -1.5, p.z);
+      vAt = position; vTint = tint; vN = side * normal.x + up * normal.y + ahead * normal.z;
+      vWorld = at + (side * p.x + up * p.y + ahead * p.z) * (0.07 + 0.05 * fract(s * 11.0));
+      gl_Position = gap < 24.0 ? projectionMatrix * viewMatrix * vec4(vWorld, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+    }`,
+  fragmentShader: /* glsl */`
+    varying vec3 vTint, vWorld, vN, vAt;
+    ${look.FINISH}
+    void main() {
+      vec3 view = cameraPosition - vWorld; float d = length(view); view /= d;
+      vec3 n = normalize(vN); if (dot(n, view) < 0.0) n = -n;
+      float glint = pow(max(dot(n, normalize(view + vec3(0.3, 0.8, 0.1))), 0.0), 9.0);
+      vec3 skin = mix(vec3(0.42, 0.46, 0.44), vec3(0.05, 0.1, 0.11), smoothstep(-0.05, 0.28, vAt.y)); // blek buk og mørk rygg
+      vec3 light = vTint + vec3(0.05, 0.075, 0.08);
+      vec3 c = skin * light * (0.6 + 0.4 * n.y) + light * glint * 1.3;
+      c *= 1.0 - 0.9 * smoothstep(0.1, 0.06, length(vec2(vAt.y - 0.08, vAt.z - 0.66))); // øyet
+      gl_FragColor = vec4(finish(mix(c, uFogColour * 0.2, fogAmount(d))), 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+
+function shoals(bane, light) {
+  const out = [];
+  const spots = bane.things.filter((t) => t.type === 'bobler').slice(0, SHOALS); // der er det åpent vann, og de viser deg hvor lufta er
+  spots.forEach((t, k) => {
+    const [x, z, y] = [(t.x + 0.5) * CELL + 2.6 * Math.cos(k * 2.4), (t.y + 0.5) * CELL + 2.6 * Math.sin(k * 2.4), -SEA + 3 + 2.4 * roll(k + 60.5)];
+    const l = light.at(x, y, z, 0, 0, 0);
+    const tint = [0, 1, 2].map((c) => Math.min(1.1, 0.12 + 2.4 * (l[c] + l[3 + c] + l[6 + c])));
+    for (let i = 0; i < SHOAL; i++) out.push({ place: [x, y, z, 10 * roll(k * 50 + i + 0.37)], tint });
+  });
+  return out;
 }
 
 // Lyset som faller ned gjennom et hull i taket.
@@ -266,6 +328,7 @@ export function buildSea(bane, light) {
   for (let i = 0; i < blade.attributes.uv.count; i++) blade.attributes.uv.setXY(i, blade.attributes.uv.getY(i), blade.attributes.uv.getX(i));
   if (weed.length) out.push(instanced(blade, weed, kelp()));
   if (jellies.length) out.push(instanced(jellyShape(), jellies, jelly()));
+  out.push(instanced(fishShape(), shoals(bane, light), fish()));
   if (shafts.length) for (const wide of [0.75, 1.15]) out.push(instanced(new THREE.CylinderGeometry(wide, wide * 1.9, SEA, 24, 1, true).translate(0, -SEA / 2, 0), shafts, shaft()));
   if (air.length) out.push(look.billboards(air, bubbles()));
   out.push(dust());
