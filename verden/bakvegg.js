@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CELL, SIZE } from './bane.js';
 import { fingerprint } from './gulerom.js';
+import { sameJson } from './samme.js';
 
 const TALL = 2;      // veggene i kjelleren stikker opp over de gule, så dem ser man fra så mange ruter lenger unna
 const OFTEN = 0.15;  // sekunder mellom hver gang det sjekkes hvor løse ting er
@@ -13,7 +14,7 @@ const spot = new THREE.Vector3();
 
 export async function loadSight(bane) {
   try {
-    const { map, cells, seen } = await (await fetch(new URL('./rom/sikt.json', import.meta.url).href)).json();
+    const { map, cells, seen } = await sameJson(new URL('./rom/sikt.json', import.meta.url));
     if (map !== fingerprint(bane)) return null;
     const bits = Uint8Array.from(atob(seen), (c) => c.charCodeAt(0));
     const order = new Int16Array(SIZE * SIZE).fill(-1);

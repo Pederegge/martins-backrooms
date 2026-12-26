@@ -1,5 +1,6 @@
 // En bane er kartet Martin tegner. Denne filen vet hvordan den lagres, leses og deles.
 // Kartet består av ruter på 2 x 2 meter. Vegger står på strekene mellom rutene.
+import { sameJson } from './samme.js';
 import { addSecrets } from './skjult.js';
 import { movePortal } from './steder.js';
 
@@ -364,13 +365,17 @@ export async function fromCode(code) {
 // Kartet Martin tegnet på ark, gjort om til ruter.
 export const martinsKart = () => loadMap('martins-kart');
 
+// Henter koden og kartene til alle banene mens forsiden står åpen, så hele turen blir med samme utgave.
+export const holdAll = () => Promise.allSettled([
+  ...Object.values(MAPS).map((path) => (path.endsWith('.js') ? import(path) : sameJson(new URL(path, import.meta.url)))),
+  ...['gulerom', 'kjeller', 'sikt'].map((name) => sameJson(new URL(`./rom/${name}.json`, import.meta.url))), import('./gulerom.js'), import('./oykapittel.js'), import('./ruinkapittel.js'),
+]);
+
 // portal er den du kom gjennom. Den kan si hvilken etasje det neste kartet er.
 export async function loadMap(key, portal = null) {
   // Ruinbyen, øya og spillmodusene er laget i kode, se terreng.js og moduser.js.
   if (MAPS[key].endsWith('.js')) return (await import(MAPS[key])).map(portal);
-  const answer = await fetch(new URL(MAPS[key], import.meta.url));
-  if (!answer.ok) throw new Error(`Could not find the map ${key}.`);
-  const bane = Bane.from(await answer.json());
+  const bane = Bane.from(await sameJson(new URL(MAPS[key], import.meta.url)));
   bane.key = key;
   if (key === 'bum') movePortal(bane);
   addSecrets(bane);

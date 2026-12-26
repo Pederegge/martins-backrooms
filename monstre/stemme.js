@@ -1,7 +1,17 @@
 // Lydene til monsteret. De kommer fra der det står, og dempes bak vegger.
 const own = (name) => `./lyd/${name}.mp3`;
 const FILES = { pust: '../verden/lyd/pust.mp3', hvisk: '../verden/lyd/hvisking.mp3' };
-for (const name of ['hyl', 'hyl2', 'hyl3', 'tramp', 'plask', 'dunk', 'knurr', 'pustnær', 'hjerte', 'slag', 'sjokk', 'evne', 'klask', 'sving', 'uhyre', 'sveip', 'sag', 'skrik', 'skrik2', 'skrik3', 'sug', 'knas', 'negler', 'mumle', 'skudd', 'fnis', 'boing', 'spilledåse', 'dyp', 'smell', 'jakt1', 'jakt2', 'glefs', 'spytt', 'brus', 'plasma', 'plasmastor', 'plasmatreff', 'plasmasmell', 'lad', 'damp', 'klikk', 'nedslag']) FILES[name] = own(name.replace('æ', 'ae').replace('å', 'aa'));
+for (const name of ['hyl', 'hyl2', 'hyl3', 'tramp', 'plask', 'dunk', 'knurr', 'pustnær', 'hjerte', 'slag', 'sjokk', 'evne', 'klask', 'sving', 'uhyre', 'sveip', 'sag', 'skrik', 'skrik2', 'skrik3', 'sug', 'knas', 'negler', 'mumle', 'skudd', 'fnis', 'boing', 'spilledåse', 'dyp', 'smell', 'jakt1', 'jakt2', 'glefs', 'spytt', 'brus', 'plasma', 'plasmastor', 'plasmatreff', 'plasmasmell', 'lad', 'damp', 'klikk', 'nedslag', 'parade', 'lystreff', 'avvæpnet', 'nådestøt', 'bossfall']) FILES[name] = own(name.replace('æ', 'ae').replace('å', 'aa').replace('ø', 'oe'));
+const TAKES = { slag: 4, dunk: 3, sjokk: 3 }; // de som høres ofte, finnes i flere utgaver
+for (const [name, count] of Object.entries(TAKES)) for (let i = 2; i <= count; i++) FILES[`${name}-${i}`] = own(`${name}-${i}`);
+const last = {};
+function take(name) {
+  if (!TAKES[name]) return name;
+  let i = 1 + Math.floor(Math.random() * (TAKES[name] - 1));
+  if (i >= last[name]) i++; // aldri den samme to ganger på rad
+  last[name] = i;
+  return i > 1 ? `${name}-${i}` : name;
+}
 const PAD = 0.2; // sløyfene har litt ekstra lyd i hver ende, se verden/lyd.js
 
 const buffers = new Map();
@@ -77,7 +87,7 @@ export class Voice {
 
   // Uten egen tonehøyde blir den litt ulik hver gang, så det samme ikke høres helt likt ut.
   async once(name, volume, output = this.filter, pitch = this.pitch * (0.95 + 0.1 * Math.random())) {
-    const buffer = await load(this.context, name).catch(() => null);
+    const buffer = await load(this.context, take(name)).catch(() => null);
     return this.play(buffer, volume, output, pitch);
   }
 
@@ -100,7 +110,7 @@ export class Voice {
     this.panner.positionY.value = at.y + 1.5;
     this.panner.positionZ.value = at.z;
     const walls = this.bane.wallsBetween(at.x, at.z, ear.x, ear.z, 3);
-    this.filter.frequency.setTargetAtTime([18000, 1100, 550, 320][walls], now, 0.1);
+    this.filter.frequency.setTargetAtTime([18000, 2000, 1200, 800][walls], now, 0.1);
     this.breath.gain.setTargetAtTime(present ? (chasing ? 1 : 0.6) : 0, now, 0.15);
   }
 

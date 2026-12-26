@@ -2,7 +2,7 @@
 // og på stranden trenger du bensin til båten.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { BEACH, BLOCKS, CANS, LONG, STONES, SWITCH, WALL, WIDE, base } from './ruinby.js';
+import { BEACH, BLOCKS, CANS, LONG, STATION, STONES, SWITCH, WALL, WIDE, base } from './ruinby.js';
 import { Pile, many } from './ruinlys.js';
 import { Titan } from './titan.js';
 import { Taken } from '../monstre/grep.js';
@@ -293,10 +293,25 @@ export class City {
     if (this.can === 'med') { this.can = 'ligger'; this.showCan(); }
   }
 
+  // Smått som er for langt unna til å synes, tegnes ikke. Lysstrålene over delene ses alltid.
+  thin(head) {
+    const near = (x, z, far = 38) => Math.hypot(x - head.x, z - head.z) < far;
+    this.boat.root.visible = head.z < 58;
+    this.switch.group.visible = near(SWITCH.x, SWITCH.z);
+    this.power.main.group.visible = near(STATION.x, STATION.z);
+    for (const p of this.power.parts) {
+      const close = near(p.at.x, p.at.z);
+      for (const m of p.home.children) if (m !== p.beam) m.visible = close;
+      if (p.state === 'ligger') p.mesh.visible = p.glow.visible = close;
+    }
+  }
+
   update(delta) {
     const { game, titan, world } = this;
     const { head } = game;
     this.time += delta;
+    world.fires.listen(game.sound, head);
+    this.thin(head);
     if (this.film && this.time > 0.8) { this.film = false; this.quest.finale = new GateFilm(game, this); return; }
     if (this.fresh) { this.fresh = false; this.prowl(); }
     if (this.taken) {

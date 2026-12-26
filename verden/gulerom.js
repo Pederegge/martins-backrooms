@@ -6,6 +6,7 @@ import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { FINISH, shared, surface } from './flater.js';
 import { loadSight, reachOf } from './bakvegg.js';
 import { Furniture } from './moebler.js';
+import { sameJson } from './samme.js';
 
 export const YELLOW = 1;
 const CELLAR = [2, 3, 4]; // flis, betong og rust
@@ -28,7 +29,7 @@ export function fingerprint(bane) {
 // Kalles når kartet leses, før monstrene og tingene får plass.
 export async function furnish(bane) {
   try {
-    const [halls, cellar] = await Promise.all(['gulerom', 'kjeller'].map(async (name) => (await fetch(here(`./rom/${name}.json`))).json()));
+    const [halls, cellar] = await Promise.all(['gulerom', 'kjeller'].map((name) => sameJson(here(`./rom/${name}.json`))));
     const same = fingerprint(bane);
     if (halls.map !== same || cellar.map !== same) { console.warn('Kartet er endret. Kjør verktoy/gulerom.py og verktoy/kjeller.py for å få tilbake de nye rommene.'); return; }
     bane.sight = await loadSight(bane);

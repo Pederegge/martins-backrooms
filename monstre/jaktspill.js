@@ -8,6 +8,7 @@ import { Light } from '../verden/lys.js';
 import { loadFigure, looseHead } from './figur.js';
 import { apeFile } from './valgt.js';
 import { Coach } from '../verden/trener.js';
+import { underlagAt } from '../verden/underlag.js';
 import { Drops, SURFACE } from '../verden/vann.js';
 import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
@@ -25,7 +26,8 @@ import { FIERCE, GENTLE, MONSTERS } from '../verden/lett.js';
 import { Crowd } from './flokk.js';
 import { Effects } from './virkning.js';
 import { Bears } from './bamser.js';
-import { Core, Guard, Loose, OPEN, WEAK, WIDE, hitsWeapon } from './duell.js';
+import { Core, Guard, Loose, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
+import { Marks, wayOf } from './treff.js';
 
 const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb' };
 const GIANT = './figurer/romvesen.glb';
@@ -117,6 +119,16 @@ export const blasterItem = () => blasterMesh().root;
 // Og buen, til banene som gjemmer den. Hent den med game.gainBow().
 export const bowItem = () => bowMesh().root;
 
+// Hvert høydepunkt i kampen har sin egen vibrasjon: [styrke, millisekunder, pause etterpå].
+const JOLTS = {
+  parade: [[1, 40, 25], [1, 70]],
+  lystreff: [[1, 130, 20], [0.35, 70, 20], [0.35, 70]],
+  avvæpnet: [[1, 90, 60], [0.6, 60, 70], [0.35, 40]],
+  nådestøt: [[0.35, 140], [1, 320]],
+  bossfall: [[1, 260, 60], [0.8, 220, 50], [0.5, 200]],
+  brøl: [[0.35, 160], [0.6, 260], [0.35, 240]],
+};
+
 export class HuntGame extends Game {
   // Med unmarked: true kommer det et monster også på kart der ingen har satt det ut.
   constructor(container, { unmarked = false } = {}) {
@@ -156,6 +168,9 @@ export class HuntGame extends Game {
     this.gold = new Drops(this.scene, 120, [1, 0.72, 0.25], { lit: { value: 1.3 }, size: 0.02 }); // lyset som spruter fra det svake punktet
     this.guard = new Guard();
     this.loose = new Loose(this.scene);
+    this.marks = new Marks(this.scene);
+    this.embers = new Drops(this.scene, 70, [1, 0.3, 0.06], { lit: { value: 1.4 }, size: 0.032 }); // gnistene som stiger av en rasende boss
+    this.lag = { left: 0, much: 1 }; // et kort øyeblikk der monstrene går saktere
     this.cores = [];
     this.advised = new Set(); // rådene du har fått om kampen
     this.scene.add(this.skills.panel, this.bracelet.root, this.bracelet.loose, this.sword.root);
@@ -286,6 +301,9 @@ export class HuntGame extends Game {
     for (const h of [...this.heads]) this.drop(h);
     this.motes.clear();
     this.gold.clear();
+    this.embers.clear();
+    this.marks.clear();
+    this.lag.left = 0;
     this.loose.clear();
     this.guard.reset();
     for (const c of this.cores) c.mesh.visible = false;
@@ -679,6 +697,9 @@ export class HuntGame extends Game {
     this.charged = blaster.charge;
     this.sparks.fly(delta);
     this.gold.fly(delta);
+    this.smoulder(delta);
+    this.embers.fly(delta);
+    this.marks.update(delta);
     this.loose.update(delta);
     this.handleLoose(delta, hands);
     this.splinters.fly(delta);
@@ -887,6 +908,7 @@ export class HuntGame extends Game {
     const dazed = this.dazed ?? 0;
     this.dazed = Math.max(0, dazed - delta);
     sword.dead = this.dazed > 0;
+    const was = sword.end?.clone(); // der tuppen var i forrige bilde
     if (dazed > 0 && !this.dazed && (sword.owned || this.blaster.owned)) { sword.flash = 1; this.flat('evne', 0.25, 1.4); this.shudder(0.4, 60); } // klar igjen
     this.shoot(delta, hands);
     const hand = this.inVR && !this.bow.owned ? hands.R : null;
@@ -902,6 +924,7 @@ export class HuntGame extends Game {
     if (sword.stone) return;
     sword.carry(delta, hand, (this.inVR && !hand) || this.bow.owned ? null : this.camera, Math.sqrt(this.big));
     this.quest?.chapter?.armed?.(delta, hands, this.camera);
+    this.marks.trail.update(delta, sword.root.visible && sword.swinging && !this.striding && !sword.dead, sword.root.visible ? sword.from : null, sword.end, sword.force);
     if (!sword.owned || this.bow.owned || this.dazed > 0) return;
     // Går du med armene, går sverdet fram og tilbake for hvert skritt. Det skal ikke høres som et slag.
     this.planted = this.inVR && this.arms.hands.R.touch ? STRIDE : Math.max(0, (this.planted ?? 0) - delta);
@@ -911,6 +934,7 @@ export class HuntGame extends Game {
     if (sword.swinging && !this.whoosh && !this.striding) this.sidestep();
     this.scrape(delta);
     this.guard.update(delta, sword, this.forward);
+    this.brace(sword);
     this.whoosh = sword.swinging && (this.whoosh || !this.striding);
     if (sword.swinging && this.eel?.root.visible && !this.eel.fear && Math.min(sword.distance(this.eel.middle), sword.distance(this.eel.snout)) < 0.7 * this.eel.kind.size) {
       this.eel.hurt();
@@ -926,8 +950,12 @@ export class HuntGame extends Game {
       const blocked = m.blocks(this.head.x, this.head.z);
       if (!blocked) m.voice.once('slag', 0.9);
       m.voice.once('sjokk', 0.25 + 0.15 * sword.power);
-      if (blocked) this.spark(sword.contact(x, z, low + 0.1, low + 1.6 * m.kind.size), 22);
-      else this.glint(sword.contact(x, z, low + 0.1, low + 1.6 * m.kind.size), 14);
+      const at = sword.contact(x, z, low + 0.1, low + 1.6 * m.kind.size);
+      const hard = sword.force > 1.35;
+      const dull = blocked || m.armour > 0 || m.roar > 0;
+      if (dull) this.spark(at, 22);
+      else this.glint(at, hard ? 26 : 14);
+      if (dull || !(m.opened > 0)) this.marks.mark(dull ? 'matt' : hard ? 'hardt' : 'treff', at, { way: wayOf(sword, was), big: Math.sqrt(m.kind.size) });
       this.shudder(Math.min(1, 0.55 + 0.25 * sword.force), 90, 'R');
       // Treffer du i hodehøyde, gjør det mer vondt. Er det nok til å felle det, ryker hodet.
       const neck = m.figure.bones.Hode?.getWorldPosition(v).clone();
@@ -938,6 +966,7 @@ export class HuntGame extends Game {
       const loose = !blocked && hitsWeapon(m, sword);
       const lit = m.opened > 0;
       const dead = this.wound(m, sword.power, sword.force * (high && !lit ? 1.4 : 1), undefined, (p, r) => sword.distance(p) < r + (sword.swing > 0 ? 0.35 : 0));
+      if (!dead && !dull && hard) m.stall = Math.max(m.stall, 0.09); // et hardt slag biter seg fast et øyeblikk
       if (counter && !dead) this.throwOff(m);
       if (loose || counter) this.disarm(m);
       if (dead) this.fell(m, high && !lit ? sword.way : null);
@@ -956,6 +985,8 @@ export class HuntGame extends Game {
       m.opened = 0;
       m.shove(x, z, 1.3);
       m.stall = 0.13; // alt står stille et lite øyeblikk
+      this.slow(0.16, 0.25);
+      this.marks.mark('svakt', m.weak, { big: Math.sqrt(m.kind.size) });
       this.shine(m.weak, 46);
       m.voice.once('knas', 0.8, undefined, 0.75);
       this.hitVoice(m.weak)?.once('evne', 0.6, undefined, 1.5);
@@ -989,6 +1020,8 @@ export class HuntGame extends Game {
     const at = sword.from.clone().lerp(sword.end, 0.6);
     const clean = how === 'parert';
     this.spark(at, clean ? 34 : 16);
+    this.marks.mark(clean ? 'parert' : 'blokkert', at);
+    if (clean) this.slow(0.3, 0.22);
     this.hitVoice(at)?.once('dunk', clean ? 0.9 : 0.7, undefined, clean ? 1.7 : 1.25);
     this.hitVoice(at)?.once('sjokk', clean ? 0.7 : 0.35, undefined, 1.2);
     this.shudder(1, clean ? 180 : 110, 'R');
@@ -1011,6 +1044,9 @@ export class HuntGame extends Game {
   disarm(m) {
     if (!m.armed) return;
     const way = new THREE.Vector3(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z);
+    const grip = m.figure.bones[weaponOf(m).bone]?.getWorldPosition(new THREE.Vector3());
+    if (grip) { this.marks.mark('slått', grip); this.spark(grip, 26); }
+    this.slow(0.35, 0.3);
     this.loose.take(m, way, this.bane, (at) => this.sound?.from('metall', at.toArray(), { level: 0.8, rate: 0.8, reach: 3 }));
     m.arm(false);
     if (m.attack) this.crowd.stop(m);
@@ -1021,6 +1057,11 @@ export class HuntGame extends Game {
 
   // Bossen har fått nok. Lyset slår ut av den til alle kanter.
   finale(m) {
+    this.slow(0.9, 0.3);
+    const heart = new THREE.Vector3(m.root.position.x, m.root.position.y + 0.8 * m.kind.size, m.root.position.z);
+    this.marks.mark('falt', heart);
+    this.marks.mark('svakt', heart, { big: 1.6 * Math.sqrt(m.kind.size) });
+    this.crowd.slam({ x: m.hunter.x, z: m.hunter.z }, 3 * m.kind.size, 6);
     for (let i = 0; i < 4; i++) this.shine(v.copy(m.root.position).setY(m.root.position.y + (0.35 + 0.4 * i) * m.kind.size).clone(), 30);
     this.sound?.from('eksplosjon', [m.root.position.x, m.root.position.y + 1, m.root.position.z], { level: 1.6, reach: 7 });
     m.voice.once('uhyre', 0.9, undefined, 1.25);
@@ -1060,6 +1101,18 @@ export class HuntGame extends Game {
     }
   }
 
+  // En boss reiser seg og brøler mot deg før den går til angrep, så du får sett hvem du har foran deg.
+  greet(m) {
+    m.greeted = true;
+    if (m.kind.health < 10) return;
+    this.crowd.stop(m);
+    m.roar = 1.3;
+    m.hunter.stun = Math.max(m.hunter.stun, m.roar);
+    m.voice.once('uhyre', 1, undefined, 0.8 * m.kind.pitch + 0.3);
+    this.shudder(0.7, 600);
+    this.crowd.slam({ x: m.hunter.x, z: m.hunter.z }, 1.8 * m.kind.size, 4); // bare støv. Den skader ikke
+  }
+
   // En boss har halvparten igjen. Den reiser seg og brøler, og etterpå slåss den hardere og på en ny måte.
   rage(m) {
     m.due = false;
@@ -1069,6 +1122,7 @@ export class HuntGame extends Game {
     m.hunter.stun = Math.max(m.hunter.stun, m.roar);
     m.poise = Infinity; // teller på nytt når brølet er over
     m.shaking = true;
+    this.marks.mark('brøl', new THREE.Vector3(m.hunter.x, m.root.position.y + 1.1 * m.kind.size, m.hunter.z), { big: Math.sqrt(m.kind.size) });
     m.trick = m.kind.second ?? null; // det nye slaget kommer først, så du ser det med en gang
     m.voice.once('uhyre', 1.2, undefined, 1.1 * m.kind.pitch + 0.3);
     m.voice.once('hyl3', 0.7, undefined, 0.8);
@@ -1102,6 +1156,8 @@ export class HuntGame extends Game {
         const y = THREE.MathUtils.clamp(to.y, m.root.position.y + 0.1, m.root.position.y + 1.7 * m.kind.size);
         if (passes(from, to, v.set(m.hunter.x, y, m.hunter.z).clone()) > 0.45 * m.kind.size) continue;
         this.spark(to, 30);
+        this.marks.mark('hardt', to, { way: v.copy(to).sub(from).normalize(), big: 1.3 * Math.sqrt(m.kind.size) });
+        this.slow(0.14, 0.25);
         m.voice.once('slag', 1);
         this.shudder(1, 200);
         // Et kast slår ut av balanse det det ikke feller, også et skjold.
@@ -1111,6 +1167,36 @@ export class HuntGame extends Game {
       }
       return false;
     });
+  }
+
+  // Monstrene går saktere et lite øyeblikk, så du rekker å se hva du fikk til. Resten av rommet og du selv går som før.
+  slow(seconds, much) { if (seconds > this.lag.left) Object.assign(this.lag, { left: seconds, much }); }
+
+  // Bladet lyser når det er på tvers og et slag er på vei mot deg. Da vet du at det holder.
+  brace(sword) {
+    const due = this.guard.across && this.monsters.some((m) => m.attack && !m.attack.done && !m.prey && m.away <= 0 && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < 4);
+    if (due) sword.flash = Math.max(sword.flash, 0.5);
+    if (due && !this.braced) this.shudder(0.3, 40, 'R');
+    this.braced = due;
+  }
+
+  // Gnistene som stiger av en boss som er rasende, og skinnet på våpen du kan ta opp.
+  smoulder(delta) {
+    this.puff = (this.puff ?? 0) - delta;
+    const puff = this.puff <= 0;
+    if (puff) this.puff = 0.07;
+    for (const m of this.monsters) {
+      if (!puff || !m.fury || m.away > 0 || m.sunk > 0 || m.tip !== null || !m.root.visible) continue;
+      const { size } = m.kind;
+      const floor = this.bane.groundAt?.(m.hunter.x, m.hunter.z) ?? 0;
+      this.embers.burst(m.roar > 0 ? 6 : 2, floor, (d) => {
+        const w = Math.random() * 2 * Math.PI;
+        d.at.set(m.hunter.x + Math.cos(w) * 0.3 * size, floor + (0.5 + Math.random()) * size, m.hunter.z + Math.sin(w) * 0.3 * size);
+        d.speed.set(Math.cos(w) * 0.6, 2.4 + 1.6 * Math.random(), Math.sin(w) * 0.6);
+      });
+    }
+    this.pulse = ((this.pulse ?? 0) + delta) % 1.6;
+    for (const t of this.loose.things) if (t.down && t !== this.loose.held && !t.thrown) this.marks.gleam(t.hold.position, 0.5 + 0.5 * Math.sin(this.pulse / 1.6 * 2 * Math.PI));
   }
 
   shine(at, count) {
@@ -1294,6 +1380,7 @@ export class HuntGame extends Game {
     if (!spot) return;
     free.grit = this.grit;
     free.rise(this.queue.shift(), spot, true);
+    free.greeted = false;
     // Du hører hvor det kommer opp.
     if (this.arena) {
       this.sound?.from('kjetting', [spot.x, 0.6, spot.z], { level: 1.2, reach: 6 });
@@ -1392,8 +1479,37 @@ export class HuntGame extends Game {
   inFront(monster, order) { monster.root.traverse((o) => { o.renderOrder = order; }); }
 
   // Et dunk i kontrollerne. strong går fra 0 til 1, og side er 'L' eller 'R' når det bare er den ene.
+  // Et høydepunkt i kampen, i hendene. name står i JOLTS.
+  jolt(name, side = null) {
+    let after = 0;
+    for (const [strong, milliseconds, pause = 0] of JOLTS[name]) {
+      if (after) setTimeout(() => this.shudder(strong, milliseconds, side), after);
+      else this.shudder(strong, milliseconds, side);
+      after += milliseconds + pause;
+    }
+  }
+
+  // Et slag kjennes som et slag når det begynner hardt og dør ut, så de lange deles i tre. De svake er jevne.
   shudder(strong, milliseconds, side = null) {
-    for (const { gamepad, handedness } of this.renderer.xr.getSession?.()?.inputSources ?? []) if (!side || handedness === (side === 'L' ? 'left' : 'right')) gamepad?.hapticActuators?.[0]?.pulse?.(strong, milliseconds);
+    const now = performance.now();
+    // Musikken gir plass til et hardt slag, men ikke når det rister hele tiden.
+    if (strong >= 0.75 && now - (this.shook ?? -1e3) > 300) this.sound?.punch?.(strong);
+    this.shook = now;
+    this.felt ??= {};
+    for (const { gamepad, handedness } of this.renderer.xr.getSession?.()?.inputSources ?? []) {
+      const hand = handedness === 'left' ? 'L' : 'R';
+      const motor = gamepad?.hapticActuators?.[0];
+      if ((side && side !== hand) || !motor?.pulse) continue;
+      const felt = this.felt[hand];
+      if (felt && felt.until > now && felt.strong > strong) continue; // et svakt støt avbryter aldri et hardt
+      for (const timer of felt?.timers ?? []) clearTimeout(timer);
+      const mine = this.felt[hand] = { strong, until: now + Math.min(milliseconds, 60), timers: [] };
+      if (strong < 0.4 || milliseconds < 85) { motor.pulse(strong, milliseconds); continue; }
+      const first = Math.min(55, milliseconds * 0.45);
+      const rest = milliseconds * 1.15 - first;
+      motor.pulse(Math.min(1, strong * 1.15), first);
+      mine.timers.push(setTimeout(() => motor.pulse(strong * 0.6, rest * 0.45), first), setTimeout(() => motor.pulse(strong * 0.3, rest * 0.55), first + rest * 0.45));
+    }
   }
 
   // Hvor mange meter er det til nærmeste vegg den veien? Høyst seks.
@@ -1493,6 +1609,8 @@ export class HuntGame extends Game {
   }
 
   hunt(delta, hands) {
+    this.lag.left = Math.max(0, this.lag.left - delta);
+    if (this.lag.left > 0) delta *= this.lag.much;
     const cell = [Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL)];
     const player = {
       x: this.head.x, z: this.head.z, running: this.me.speed > 2.7,
@@ -1532,10 +1650,12 @@ export class HuntGame extends Game {
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
       if (m.hurt > 0) uAura.value.addScalar(0.07 * m.hurt * m.hurt); // et kort lysglimt i det du traff
       if (m.due) this.rage(m);
+      if (this.arena && m.greeted === false && m.sunk === 0 && m.away <= 0) this.greet(m);
       if (m.roar > 0) uAura.value.set(0.3, 0.03, 0);
       else if (m.poise === Infinity) m.poise = 5;
       if (m.hunter.stun <= 0) m.shaking = false;
       if (m.attack && !m.prey && this.sword.owned && this.arena) this.advise('blokk', this.inVR ? 'Sword sideways\nto block!' : 'Swing as it strikes!', 3);
+      if (m.stepped) this.stepOf(m);
       if (m.hunter.state === 'jager' && !m.prey) near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
       if (!caught) continue;
       if (this.skills.use('sjokk')) {
@@ -1557,7 +1677,19 @@ export class HuntGame extends Game {
     if (near < 9 && this.heart <= 0) {
       this.heart = THREE.MathUtils.mapLinear(near, 0, 9, 0.42, 1);
       this.flat('hjerte', THREE.MathUtils.mapLinear(near, 0, 9, 0.75, 0.25));
+      this.shudder(THREE.MathUtils.mapLinear(near, 0, 9, 0.38, 0.14), 45); // det kjennes i hendene også
     }
+  }
+
+  // Et monster satte ned en fot. Du hører hva det går på, og de tunge kjennes i hendene når de er nær.
+  stepOf(m) {
+    const { x, z } = m.hunter;
+    const { size } = m.kind;
+    const [buffer, loud] = this.sound.underlag.one(underlagAt(this.bane, x, z));
+    m.voice.play(buffer, 0.8 * loud * m.stepped * size, undefined, 0.85 / Math.sqrt(size));
+    m.stepped = 0;
+    const near = 1 - Math.hypot(x - this.head.x, z - this.head.z) / 8;
+    if (size > 1.2 && near > 0) this.shudder(Math.min(0.39, 0.45 * near * (size - 0.7)), 55);
   }
 
   // Sanden spruter der noe graver seg opp, og det kjennes i hendene når det er nær.

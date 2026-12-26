@@ -279,7 +279,7 @@ export class Copies {
     const wave = b.real && near < 6 && Math.sin(t * 0.9) > 0.1;
     const palms = wave ? { L: ape.spot(0.2 + 0.05 * Math.sin(t * 7), 0.95, 0.42) } : null;
     const target = seen ? head : V(middle.x + 3 * Math.sin(t * 0.6), 0.6, middle.z).add(ape.spot(0, 0, 2).sub(middle));
-    ape.update(delta, head, { look: target, hands: palms, roll: b.real ? 0.12 * Math.sin(t * 1.1) : 0.28 * Math.sin(t * 0.25) });
+    ape.update(delta, head, { look: target, hands: palms, mood: wave ? 'happy' : 'calm', roll: b.real ? 0.12 * Math.sin(t * 1.1) : 0.28 * Math.sin(t * 0.25) });
   }
 
   speak(room, b) {
@@ -343,14 +343,14 @@ export class Copies {
     const { ape } = b;
     b.since += delta;
     if (b.real) {
-      ape.update(delta, game.head, { look: game.head, hands: { L: ape.spot(0.3, 1.25 + 0.1 * Math.sin(this.time * 14), 0.15), R: ape.spot(-0.3, 1.25 - 0.1 * Math.sin(this.time * 14), 0.15) } });
+      ape.update(delta, game.head, { look: game.head, mood: 'laugh', hands: { L: ape.spot(0.3, 1.25 + 0.1 * Math.sin(this.time * 14), 0.15), R: ape.spot(-0.3, 1.25 - 0.1 * Math.sin(this.time * 14), 0.15) } });
       if (b.since < 0.5 || b.friend) return;
       b.friend = true;
       this.save(b);
       return;
     }
     // Først ser den bare på deg.
-    ape.update(delta, game.head, { look: game.head, roll: 0.6 * Math.min(1, b.since) });
+    ape.update(delta, game.head, { look: game.head, mood: 'grin', roll: 0.6 * Math.min(1, b.since) });
     const words = b.mimic.next(delta);
     if (words) game.sound.from(words, [ape.x, 1, ape.z], { level: 1.6, reach: 3 });
     if (b.since > TELLS) this.unleash(b).hunter.stun = STARTLED;
@@ -448,7 +448,7 @@ export class Copies {
     c.position.set(hunter.x, 0.75, hunter.z);
     ape.root.visible = gap() < SHOWN + 3;
     const reach = c.act ? { L: ape.spot(0.35, 1.45, 0.3), R: ape.spot(-0.35, 1.45, 0.3) } : null;
-    ape.update(delta, head, { look: head, moving: !c.act && hunter.speed > 0.2, hands: reach });
+    ape.update(delta, head, { look: head, mood: 'grin', moving: !c.act && hunter.speed > 0.2, hands: reach });
     c.voice.update(ape.root.position, head, { present: true, chasing: hunter.state === 'jager' });
     // De ti sekundene går bare når du er nær nok til å høre den.
     const words = gap() < HEARD ? c.mimic.next(delta, hunter.stun <= 0) : null;
