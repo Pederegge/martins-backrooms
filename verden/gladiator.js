@@ -167,14 +167,13 @@ function screen(wide, high, w, h) {
   return { mesh, map, pen: canvas.getContext('2d') };
 }
 
-// Tavla henger på tribunen, der maskinen med illusjonen ellers står.
+// Tavla henger på tribunen, der skjermen i historien ellers er.
 export function standBoard({ game, group }) {
   const { illusion } = game.world.arena;
   illusion.mend();
-  illusion.machine.visible = illusion.halo.visible = false;
   const board = screen(8, 4, 1024, 512);
-  board.mesh.position.copy(illusion.machine.position).y += 2.5;
-  board.mesh.rotation.y = illusion.machine.rotation.y;
+  board.mesh.position.copy(illusion.spot).y += 2.5;
+  board.mesh.rotation.y = illusion.turn;
   group.add(board.mesh);
   return board;
 }
