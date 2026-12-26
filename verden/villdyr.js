@@ -53,12 +53,12 @@ class Body {
     g.dispose();
   }
 
-  ball(bone, [x, y, z], [w, h, d], paint, { gloss = 0, fine = 14, turn = [0, 0, 0] } = {}) {
-    this.add(bone, new THREE.SphereGeometry(1, fine, Math.max(6, Math.round(fine * 0.7))), new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), V(w, h, d)), paint, gloss);
+  ball(bone, [x, y, z], [w, h, d], paint, { gloss = 0, fine = 12, turn = [0, 0, 0] } = {}) {
+    this.add(bone, new THREE.SphereGeometry(1, fine, Math.max(5, Math.round(fine * 0.6))), new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), V(w, h, d)), paint, gloss);
   }
 
   // En kropp trukket gjennom ovaler: [z, halv bredde, halv høyde, høyden på midten]. box under 1 gjør den mer firkantet.
-  loft(bone, profile, paint, { gloss = 0, box = 1, sides = 20, rings = 26 } = {}) {
+  loft(bone, profile, paint, { gloss = 0, box = 1, sides = 16, rings = 20 } = {}) {
     const curve = [1, 2, 3].map((c) => new THREE.CatmullRomCurve3(profile.map((p) => V(p[0], p[c], 0))));
     const [points, index] = [[], []];
     for (let i = 0; i <= rings; i++) {
@@ -106,8 +106,8 @@ function capybara(body, crown) {
   body.loft(head, [[-0.14, 0.01, 0.01, 0.03], [-0.1, 0.085, 0.09, 0.04], [0, 0.118, 0.125, 0.05], [0.09, 0.116, 0.12, 0.045], [0.18, 0.1, 0.103, 0.03], [0.25, 0.092, 0.095, 0.022], [0.29, 0.066, 0.072, 0.02], [0.305, 0.01, 0.01, 0.02]], face, { box: 0.72 });
   for (const s of [-1, 1]) {
     body.eye(head, [s * 0.108, 0.1, 0.085], 0.024);
-    body.ball(head, [s * 0.104, 0.119, 0.082], [0.022, 0.014, 0.03], shade(FUR, 1.05), { fine: 10 }); // et tungt øyelokk
-    body.ball(head, [s * 0.082, 0.165, -0.055], [0.03, 0.037, 0.02], [0.2, 0.105, 0.06], { fine: 10, turn: [0.2, s * 0.5, -s * 0.3] });
+    body.ball(head, [s * 0.104, 0.119, 0.082], [0.022, 0.014, 0.03], shade(FUR, 1.05), { fine: 8 }); // et tungt øyelokk
+    body.ball(head, [s * 0.082, 0.165, -0.055], [0.03, 0.037, 0.02], [0.2, 0.105, 0.06], { fine: 8, turn: [0.2, s * 0.5, -s * 0.3] });
     body.ball(head, [s * 0.036, 0.065, 0.286], [0.014, 0.011, 0.012], [0.03, 0.016, 0.012], { gloss: 1, fine: 8 });
     // Smilet.
     body.add(head, new THREE.TorusGeometry(0.05, 0.0045, 5, 10, 1.7), new THREE.Matrix4().compose(V(s * 0.037, 0.012, 0.266), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.15, s * 0.42, Math.PI + 0.72)), V(1, 1, 1)), [0.045, 0.02, 0.015]);
@@ -119,8 +119,8 @@ function capybara(body, crown) {
   const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([s, f]) => {
     const leg = body.bone();
     body.ball(leg, [0, -0.02, 0], [0.066, 0.12, f > 0 ? 0.07 : 0.095], shade(FUR, 0.8), { fine: 12 });
-    body.ball(leg, [0, -0.13, 0], [0.042, 0.1, 0.045], shade(FUR, 0.62), { fine: 10 });
-    body.ball(leg, [0, -0.215, 0.022], [0.048, 0.025, 0.062], [0.1, 0.06, 0.04], { fine: 10 });
+    body.ball(leg, [0, -0.13, 0], [0.042, 0.1, 0.045], shade(FUR, 0.62), { fine: 8 });
+    body.ball(leg, [0, -0.215, 0.022], [0.048, 0.025, 0.062], [0.1, 0.06, 0.04], { fine: 8 });
     return { bone: leg, at: V(s * 0.115, 0.24, f > 0 ? 0.2 : -0.27), step: s * f };
   });
   return { trunk, head, neck: V(0, 0.49, 0.3), legs, high: 0.62 };
@@ -137,12 +137,12 @@ function turtle(body) {
   body.add(trunk, new THREE.TorusGeometry(1, 0.1, 8, 26).rotateX(Math.PI / 2), new THREE.Matrix4().makeScale(0.186, 0.22, 0.226).setPosition(0, 0.078, 0), [0.56, 0.42, 0.14], 1);
   body.ball(trunk, [0, 0.066, 0], [0.17, 0.035, 0.21], [0.6, 0.5, 0.24], { fine: 14 });
   const skin = [0.26, 0.5, 0.16];
-  body.ball(head, [0, 0, 0.0], [0.035, 0.035, 0.08], shade(skin, 0.85), { gloss: 1, fine: 10 });
+  body.ball(head, [0, 0, 0.0], [0.035, 0.035, 0.08], shade(skin, 0.85), { gloss: 1, fine: 8 });
   body.ball(head, [0, 0.022, 0.08], [0.052, 0.046, 0.06], skin, { gloss: 1, fine: 14 });
   for (const s of [-1, 1]) body.eye(head, [s * 0.042, 0.036, 0.098], 0.016, shade(skin, 1.3));
   const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([s, f]) => {
     const leg = body.bone();
-    body.ball(leg, [s * 0.045, -0.018, f * 0.012], [0.062, 0.024, 0.036], skin, { gloss: 1, fine: 10, turn: [0, -s * f * 0.5, -s * 0.3] });
+    body.ball(leg, [s * 0.045, -0.018, f * 0.012], [0.062, 0.024, 0.036], skin, { gloss: 1, fine: 8, turn: [0, -s * f * 0.5, -s * 0.3] });
     return { bone: leg, at: V(s * 0.13, 0.055, f * 0.13), step: s * f };
   });
   return { trunk, head, neck: V(0, 0.085, 0.2), legs, high: 0.22 };
@@ -160,7 +160,7 @@ function frog(body, tint) {
   }
   const legs = [-1, 1].map((s) => {
     const leg = body.bone();
-    body.ball(leg, [s * 0.014, 0.004, 0.012], [0.02, 0.022, 0.044], tint, { gloss: 1, fine: 10, turn: [0, s * 0.45, 0] });
+    body.ball(leg, [s * 0.014, 0.004, 0.012], [0.02, 0.022, 0.044], tint, { gloss: 1, fine: 8, turn: [0, s * 0.45, 0] });
     body.ball(leg, [s * 0.02, -0.022, 0.018], [0.02, 0.007, 0.042], [0.95, 0.5, 0.12], { gloss: 1, fine: 8, turn: [0, s * 0.3, 0] });
     return { bone: leg, at: V(s * 0.046, 0.032, -0.04), step: s };
   });
@@ -198,7 +198,7 @@ function noodle(body) {
   for (const s of [-1, 1]) {
     body.eye(head, [s * 0.112, 0.092, 0.115], 0.05, [1.0, 0.95, 0.85]);
     body.ball(head, [s * 0.132, -0.03, 0.135], [0.026, 0.018, 0.026], [1.0, 0.2, 0.2], { gloss: 1, fine: 8 }); // røde kinn
-    body.ball(head, [s * 0.18, -0.03, -0.07], [0.075, 0.012, 0.05], BLUE, { gloss: 1, fine: 10, turn: [0.3, s * 0.6, -s * 0.4] });
+    body.ball(head, [s * 0.18, -0.03, -0.07], [0.075, 0.012, 0.05], BLUE, { gloss: 1, fine: 8, turn: [0.3, s * 0.6, -s * 0.4] });
   }
   body.add(head, new THREE.TorusGeometry(0.072, 0.007, 6, 16, 2.2), new THREE.Matrix4().compose(V(0, -0.012, 0.235), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35, 0, Math.PI + (Math.PI - 2.2) / 2)), V(1, 1, 1)), [0.25, 0.03, 0.03]);
   return { rings };
@@ -350,7 +350,7 @@ function shore(count, r, seed, fits) {
   return out;
 }
 
-const SEEN_AT = 34; // meter
+const SEEN_AT = { kapybara: 38, skilpadde: 24, frosk: 18, eel: 30 }; // meter
 
 export class Critters {
   // herd: false er uten kapybaraene, der det er monstre på land.
@@ -416,10 +416,10 @@ export class Critters {
   }
 
   // Dyr som er langt unna eller bak deg, tegnes ikke.
-  sees({ x, z }) {
+  sees({ x, z, kind = 'eel' }) {
     const { head, forward } = this.game;
     const far = Math.hypot(x - head.x, z - head.z);
-    return far < 3 || (far < SEEN_AT && (x - head.x) * forward.x + (z - head.z) * forward.z > 0.1 * far * Math.hypot(forward.x, forward.z));
+    return far < 3 || (far < SEEN_AT[kind] && (x - head.x) * forward.x + (z - head.z) * forward.z > 0.1 * far * Math.hypot(forward.x, forward.z));
   }
 
   live(delta, a) {
