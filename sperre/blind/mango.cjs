@@ -1,7 +1,7 @@
 // Kan man komme seg gjennom banen bare ved å følge Mango? Ingen jager, og roboten vet ingenting annet enn hvor fuglen er.
 // node sperre/blind/mango.cjs <bane> [frø] [sekunder]. Går ut med feil når den ikke finner det den skal.
 const { open } = require('../lib.cjs');
-const NEED = { 'martins-kart': 2, havet: 2, bum: 1, oya: 3, kopiene: 1, romskip: 2, ruinbyen: 3 }; // så mye skal den finne
+const NEED = { 'martins-kart': 5, havet: 2, bum: 1, oya: 3, kopiene: 1, romskip: 2, ruinbyen: 3 }; // så mye skal den finne
 (async () => {
   const [map, seed = 1, most = 260] = process.argv.slice(2);
   const first = map === 'martins-kart';
@@ -25,6 +25,7 @@ const NEED = { 'martins-kart': 2, havet: 2, bum: 1, oya: 3, kopiene: 1, romskip:
       if (g.quest.chapter) g.quest.chapter.grace = g.quest.chapter.wait = 9;
       if (g.quest.dive) g.quest.dive.breathe();
     };
+    const start = g.bane.key;
     T.got = () => {
       const { quest } = g, c = quest.chapter;
       if (map === 'oya') return c.gates.filter((o) => o.open).length;
@@ -32,6 +33,7 @@ const NEED = { 'martins-kart': 2, havet: 2, bum: 1, oya: 3, kopiene: 1, romskip:
       if (map === 'bum') return +quest.core;
       if (map === 'ruinbyen') return c.power.found + (c.power.found > 1 && Math.hypot(g.head.x - 42, g.head.z - 91) < 3 ? 1 : 0); // begge delene, og så fram til maskinen
       if (map === 'kopiene') return +c.rooms.some((r) => r.met);
+      if (g.bane.key !== start) return 5; // gjennom porten
       return quest.items.filter((i) => ['bit', 'celle'].includes(i.kind) && i.taken).length;
     };
     let from = null, stuck = 0, aside = 0;

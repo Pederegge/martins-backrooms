@@ -533,7 +533,7 @@ export class Companion {
     u.uFront.value = talking ? 1 : 0;
     const shoulder = a.copy(SHOULDER).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.heading).add(head);
     const threat = this.nearest();
-    const leads = this.scout(delta, threat || talking ? null : game.quest?.help?.lead, shoulder);
+    const leads = this.scout(delta, threat || talking ? null : game.beckon ?? game.quest?.help?.lead, shoulder);
     if (leads) group.scale.setScalar(SMALL + (LEADING - SMALL) * this.big);
     const flying = (talking && this.out < 1) || leads;
     const ahead = !threat && game.quest?.help?.ahead; // viser den vei, ser den dit du skal

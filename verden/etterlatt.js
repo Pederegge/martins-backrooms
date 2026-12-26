@@ -7,7 +7,7 @@ import { STEADY } from './lys.js';
 import { lying } from './pynt.js';
 import { stepsFrom } from './steder.js';
 import { Recall } from './minne.js';
-import { HandMarks, along as wayMarks } from './haandmerker.js';
+import { HandMarks, along } from './haandmerker.js';
 
 // Hvor langt på veien fra lobbyen til porten de ligger, fra 0 til 1.
 const LEFT = {
@@ -19,7 +19,8 @@ const LEFT = {
   bum: [{ kind: 'flower', at: 0.07, text: "Kiki's flower!", memory: true, big: 1.7, near: 2.6, glow: 1.6 }, { kind: 'glasses', house: true, text: "Pip's glasses!", memory: true, after: 'Who are you talking to?' }],
 };
 const BIG = 1.35;   // litt større enn i virkeligheten, så de synes i mørket
-const FOUND = 1.7;  // så nær må du være, i meter
+const FOUND = 2.6;  // så nær må du være, i meter
+const LOOKS = 0.88; // og så rett på må du se den, som cosinus av vinkelen, så ordene ikke kommer før du ser hva de handler om
 const TOUCH = 0.42;  // og så nær må hånda være for at du tar den opp
 const BESIDE = 0.95; // på skjermen holder det å stå ved den så lenge, i meter og sekunder
 const UP = 3.4;     // og så langt over den. I havet svømmer du ofte høyt over bunnen
@@ -50,7 +51,7 @@ export class LeftBehind {
     const list = LEFT[bane.key];
     if (!list || (!goal && !list.some((t) => t.house))) return;
     const [inside, along] = [list.some((t) => t.house) ? this.indoors() : [], goal ? route(bane, base, goal) : []];
-    if (goal && bane.key === 'martins-kart') this.marks = wayMarks(bane, base, goal);
+    if (goal && bane.key === 'martins-kart') this.gate = goal;
     const free = ([x, y]) => (!bane.waterAt(x, y) || bane.sea) && !bane.holeAt(x, y) && !bane.cornerAt(x, y) && !bane.furniture?.crowded(0.5).has(cellIndex(x, y)) && !bane.things.some((t) => t.x === x && t.y === y);
     for (const trace of list) {
       const way = trace.house ? inside : along;
@@ -80,17 +81,42 @@ export class LeftBehind {
   addTo(group) {
     for (const { mesh } of this.traces) group.add(mesh);
     if (this.glow) group.add(this.glow);
-    if (this.marks) this.hands = new HandMarks(this.quest.game, group, this.marks);
+    if (this.gate) this.hands = new HandMarks(this.quest.game, group);
+  }
+
+  // Håndmerkene viser samme vei som Mango: til en del du mangler, så til bordet, og til porten når nøkkelen er klar.
+  point() {
+    const { quest: { game, bane, help, items, table, key } } = this;
+    const left = items.filter((i) => i.kind === 'bit' && !i.taken);
+    const now = key ? 'port' : left.map((i) => i.id).join() || 'bord';
+    if (now === this.pointed) return;
+    const { goals } = help;
+    help.choose(goals);
+    const at = key ? null : help.goal ?? table.position;
+    const cell = ({ x, z }) => ({ x: Math.floor(x / CELL), y: Math.floor(z / CELL) });
+    const way = route(bane, cell(game.head), at ? cell(at) : this.gate);
+    if (!way.length) return; // du er i lufta eller oppe på noe. Prøv igjen
+    this.pointed = now;
+    this.hands.show(along(bane, way));
+  }
+
+  // Ser du rett på den, og er det ingen vegg imellom?
+  sees({ x, y, z }) {
+    const { game } = this.quest;
+    const { head, forward } = game;
+    const to = new THREE.Vector3(x, y + 0.1, z).sub(head);
+    const far = to.length();
+    return to.dot(forward) > LOOKS * far && !game.bane.wallsBetween(head.x, head.z, x, z);
   }
 
   update(delta) {
     const { game } = this.quest;
-    this.hands?.update();
+    if (this.hands) { this.point(); this.hands.update(); }
     if (this.echo > 0 && (this.echo -= delta) <= 0) this.far();
     for (const trace of this.traces) {
       const { position: p } = trace.mesh;
       if (trace.memory && trace.found && this.taken(trace, delta)) { this.remember(trace); return; }
-      if (trace.found || Math.hypot(p.x - game.head.x, p.z - game.head.z) > (trace.near ?? FOUND) || Math.abs(p.y + 0.8 - game.head.y) > UP) continue;
+      if (trace.found || Math.hypot(p.x - game.head.x, p.z - game.head.z) > (trace.near ?? FOUND) || Math.abs(p.y + 0.8 - game.head.y) > UP || !(this.sees(p) || Math.hypot(p.x - game.head.x, p.z - game.head.z) < 0.5)) continue;
       trace.found = true;
       game.say(trace.text, 4);
       game.sound.from('sjimp-rop', [p.x, p.y + 0.5, p.z], { level: 0.35, rate: 1.15, reach: 2.5 }); // som et minne om dem
