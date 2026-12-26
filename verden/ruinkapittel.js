@@ -15,10 +15,12 @@ import { boat, wet, wild } from './sjo.js';
 import { PARTS as NEEDED, TIMES, TITAN as COMES } from './lett.js';
 import { Eye } from './snik.js';
 import { Lever, NEAR, PARTS, Power } from './strom.js';
+import { PrisonShip } from './fangeskip.js';
 import { GateFilm, RunFilm } from './portfilm.js';
 
 const AWAKE = 4;      // så langt må du gå fra der du begynner før titanen leter etter deg
 const FAR = 320;
+const KIKI = 40;      // sekunder i byen før romskipet med Kiki kommer over takene
 const MIDDLE = { x: 16, y: 43, turn: 0 }; // hit kommer du tilbake når du har funnet en del. Det er rett ved transformatoren
 const PIPES = [[35, 138], [26, 98], [33, 60]]; // der jernrøret kan ligge: ved start, midtveis og ved muren
 export const MOORED = { x: 35.5, z: 4 };
@@ -363,6 +365,8 @@ export class City {
       this.die('The guard got you');
       return;
     }
+    if (!this.kiki && this.stage === 'by' && this.time > KIKI && titan.state !== 'jager') this.kiki = new PrisonShip(game, this.group, world.mats.iron);
+    this.kiki?.update(delta);
     if (this.throwing.targets.some((g) => !g.up)) this.aims();
     this.throwing.update(delta);
     if (this.stage === 'by') this.city(delta, world, head);
@@ -544,6 +548,7 @@ export class City {
     game.mouseDown = false;
     this.throwing.dispose();
     this.titan.dispose();
+    this.kiki?.dispose();
     this.eye.dispose();
     this.hum?.stop();
     for (const g of this.guards) g.dispose();
