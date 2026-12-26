@@ -1038,9 +1038,11 @@ export class Ride {
   ride(delta) {
     const { game, boat: model } = this;
     boat.value.set(this.x, this.z, this.stage === 'start' || this.stage === 'om bord' ? 0 : smooth(-this.z, -4, 8), smooth(this.speed, 1, 7));
-    // Høyden er jevnet ut, så båten glir over bølgene.
-    const want = heightAt(this.x, this.z);
-    this.y += (want - this.y) * (delta ? Math.min(1, delta * 4) : 1);
+    // Båten følger den store dønningen nøyaktig, ellers blir den hengende igjen under vannet. De små bølgene er jevnet ut, så den glir over dem.
+    const slow = heightAt(this.x, this.z, 1);
+    const small = Math.max(heightAt(this.x, this.z), heightAt(this.x, this.z - 2.6) - 0.3, heightAt(this.x, this.z + 2.2) - 0.3) - slow; // baugen skal også være over
+    this.bob = (this.bob ?? small) + (small - (this.bob ?? small)) * (delta ? Math.min(1, delta * 5) : 1);
+    this.y = slow + this.bob;
     const on = this.wave?.on; // stedet på den store bølgen, når båten er på vei opp den
     if (on) this.y = on.high;
     const steep = heightAt(this.x, this.z - 4) - heightAt(this.x, this.z + 4);
