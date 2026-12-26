@@ -267,15 +267,15 @@ export class Bot extends Mate {
 export class Squad {
   // count er hvor mange som er med, og door stedet de kommer inn, som { x, z }.
   // all tar også med den apen du har valgt selv, for når du er noe annet.
-  // names er de som skal være med, når det er bestemt.
+  // names er de som skal være med, når det er bestemt. guide finner veien, og trengs ikke der route, steps og free er noe annet.
   // blind(bot, at) sier om noe annet enn vegger er i veien for det den ser.
-  constructor(game, group, { count, door, blind = null, Kind = Bot, all = false, names = null }) {
+  constructor(game, group, { count, door, blind = null, Kind = Bot, all = false, names = null, guide = new Hunter(game.bane) }) {
     const { bane } = game;
-    Object.assign(this, { game, group, bane, blind, door, Kind, bots: [], flashes: [], clock: 0, guide: new Hunter(bane) });
+    Object.assign(this, { game, group, bane, blind, door, Kind, bots: [], flashes: [], clock: 0, guide });
     this.place = {
       home: { x: door.x, z: door.z, r: 4 }, pals: this.bots, perches: [],
-      ground: (x, z) => bane.groundAt?.(x, z) ?? 0,
-      free: (x, z) => this.free(x, z),
+      ground: (x, z, bot) => this.ground(x, z, bot),
+      free: (x, z, bot) => this.free(x, z, bot),
       route: (bot, goal) => this.route(bot, goal),
     };
     game.sound.prepare?.('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'gjennom', 'pesing', 'steg', 'kokos');
@@ -318,6 +318,8 @@ export class Squad {
     }
     return { x: this.door.x, z: this.door.z };
   }
+
+  ground(x, z) { return this.bane.groundAt?.(x, z) ?? 0; }
 
   free(x, z) {
     const { bane } = this;

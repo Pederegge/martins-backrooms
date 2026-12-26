@@ -22,7 +22,7 @@ const HANDS = 0.6;            // og så ofte klarer de det
 const COMPANY = 5;            // er du nærmere enn dette, vil de helst kaste til deg
 const HARD = 2.4;             // meter i sekundet før et dytt velter dem
 const ENOUGH = 14;            // sekunder de prøver før de gir opp
-const BUSY = ['fetch', 'show', 'dress', 'preen', 'copy', 'greet'];
+const BUSY = ['couch', 'fetch', 'show', 'dress', 'preen', 'copy', 'greet'];
 const FACES = { show: 'happy', dress: 'busy', preen: 'brave', copy: 'laugh', greet: 'happy', bonk: 'laugh', fetch: 'happy' };
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -40,7 +40,11 @@ class Pal extends Mate {
 
   get toy() { return this.pals.toys.held[this.who.id] ?? null; }
 
-  face() { return FACES[this.act?.name] ?? super.face(); }
+  face() {
+    if (this.act?.name !== 'couch') return FACES[this.act?.name] ?? super.face();
+    const good = this.pals.lobby.sofa.feels(this);
+    return good > 0.1 ? 'laugh' : good < -0.1 ? 'sad' : 'busy';
+  }
 
   // Kommer den ikke av flekken, gir den opp og finner på noe annet.
   walk(delta, ...rest) {
@@ -58,6 +62,8 @@ class Pal extends Mate {
   }
 
   leave() {
+    // Går den fra sofaen, hopper den ned foran den.
+    if (this.act?.held && this.act.name === 'couch') this.jump = { from: V(this.x, this.chimp.ground, this.z), to: this.act.way.front, time: 0 };
     if (this.toy && !this.keep) this.pals.toys.drop(this.who.id);
     super.leave();
   }
@@ -84,6 +90,7 @@ class Pal extends Mate {
     this.eye = eye;
     this.notice(delta, eye);
     super.update(delta, eye);
+    this.land(delta);
     const { toy } = this;
     if (toy) toy.at.copy(this.pals.inside(this.act?.held2 ?? this.at(0.02, 0.55, 0.36)));
     if (this.blades) this.blades.rotation.y += delta * 9;
@@ -94,6 +101,7 @@ class Pal extends Mate {
     const { pals, act } = this;
     const chest = this.at(0, 0.6, 0.1);
     if (pals.panic) { if (act?.name !== 'cower') this.begin('cower', { length: 3 }); return; }
+    if (act?.name === 'couch') return; // den spiller eller ser på
     if (this.lazy < 0) {
       for (const t of pals.toys.toys) {
         if (t === act?.toy || pals.toys.holder(t) || t.speed.length() < 1.4 || (t.by === this.who.id && t.speed.y > -1)) continue;
@@ -130,7 +138,62 @@ class Pal extends Mate {
     this.cry('sjimp-glad', 0.9);
   }
 
+  // På vei ned fra sofaen.
+  land(delta) {
+    const { jump, chimp } = this;
+    if (!jump) return;
+    jump.time = Math.min(1, jump.time + delta * 3);
+    const at = jump.from.clone().lerp(jump.to, jump.time);
+    Object.assign(chimp, { x: at.x, z: at.z, ground: at.y + 0.18 * Math.sin(Math.PI * jump.time) });
+    if (jump.time === 1) this.jump = null;
+  }
+
   // --- Det de finner på her ---
+
+  // Går bort til sofaen, hopper opp og spiller eller ser på. Se sofakrok.js.
+  couch(delta, act, eye) {
+    const { chimp, pals } = this;
+    const { sofa } = pals.lobby;
+    act.way ??= sofa.way(act.spot);
+    const { front, seat, glass } = act.way;
+    if (!act.up) {
+      // Kommer den bakfra eller står noe i veien, hopper den over ryggen på sofaen i stedet for å gi seg.
+      const { length } = act;
+      const there = this.walk(delta, front, WALK * 1.35, 0.3) || (act.time > 2.5 && gap(this, seat) < 1.5);
+      act.length = act.time > 14 ? 0 : length;
+      if (!there) return { moving: true, look: glass };
+      act.up = 0.001;
+      act.from = V(this.x, chimp.ground, this.z);
+      act.held = true;
+    }
+    if (act.up < 1) {
+      act.up = Math.min(1, act.up + delta * 2.2);
+      const at = act.from.clone().lerp(seat, act.up);
+      Object.assign(chimp, { x: at.x, z: at.z, ground: at.y + (0.22 + 0.25 * Math.min(1, gap(act.from, seat))) * Math.sin(Math.PI * act.up) });
+      this.turn(delta, glass.x, glass.z, 12);
+      if (act.up < 1) return { look: glass };
+    }
+    act.seated = true;
+    this.turn(delta, glass.x, glass.z, 6);
+    const good = sofa.feels(this);
+    const t = this.time;
+    const plays = this.pad === 0 || this.pad === 1;
+    if (good > 0.7) {
+      if (!act.said) { act.said = true; if (Math.random() < 0.6) this.cry('sjimp-glad', 0.6); }
+      chimp.ground = seat.y + 0.07 * Math.abs(Math.sin(t * 9));
+      const up = (s) => this.at(s * 0.3, 0.95 + 0.08 * Math.sin(t * 12 + s), 0.12);
+      return { look: glass, hands: { L: up(1), R: plays ? this.at(-0.1, 0.42, 0.28) : up(-1) } };
+    }
+    chimp.ground = seat.y;
+    if (good <= 0) act.said = false;
+    if (!plays) return { look: Math.sin(t * 0.5) > 0.93 ? eye : glass, roll: 0.06 * Math.sin(t * 0.8) };
+    // Hele kroppen blir med når den styrer.
+    const pad = sofa.console.minds[this.pad].pad ?? {};
+    act.lean = (act.lean ?? 0) + ((pad.x ?? 0) * 0.16 - (act.lean ?? 0)) * Math.min(1, delta * 7);
+    const press = pad.a || pad.b || pad.c ? 0.03 : 0;
+    return { look: good < -0.4 ? this.at(0, 0.1, 0.5) : glass, roll: -act.lean, hands: { L: this.at(0.09, 0.36 + 0.3 * Math.abs(act.lean), 0.3), R: this.at(-0.09, 0.36 + press, 0.3) } };
+  }
+
 
   // Vinker når den ser deg første gang.
   greet(delta, act, eye) {
@@ -305,7 +368,7 @@ export class Pals {
     this.mates = PALS.map(({ at, looks: names, ...who }, i) => {
       const { x, z } = this.outside(V(at[0], 0, at[1]));
       const mate = new Pal(this, files[i], game.figureLight, this.group, this.place, { x, z, size: who.size, sound: game.sound, heading: this.lobby.group.rotation.y + Math.PI });
-      mate.who = { ...who, name: names[looks[i]] };
+      mate.who = { ...who, name: names[looks[i]], ape: looks[i] };
       return mate;
     });
     game.cold = true;

@@ -130,7 +130,7 @@ export class Score {
   }
 
   // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. Svarer ja i det øyeblikket jakten begynner.
-  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null } = {}) {
+  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1 } = {}) {
     if (theme && this.pulsing && theme !== this.main) { this.main = theme; this.heart(theme); }
     const { main } = this;
     // Det siste minuttet går foran alt annet, til banen er klart eller du mister et liv. Er tiden ute, står left på 0.
@@ -166,7 +166,7 @@ export class Score {
       const lobby = only === 'lobby' && this.pulsing;
       this.moment = null;
       this.shining = lobby ? 0.85 : only === 'hjem' ? 0.7 : 0;
-      this.beat(delta, lobby ? 'lobby' : null, 0, { level: LOBBY });
+      this.beat(delta, lobby ? 'lobby' : null, 0, { level: LOBBY * quiet });
       for (const name of this.voices.keys()) if (name !== only) this.fade(name, 0, 2);
       if (!lobby) this.fade(only, only === 'hjem' ? 0.9 : 0.6, only === 'hjem' ? 1.5 : 4);
       return false;

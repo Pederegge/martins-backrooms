@@ -16,7 +16,7 @@ export class Fires {
       this.group.add(look.billboards(flames.flatMap((f) => [0, 1, 2].map((k) => ({ place: [f.at[0] + (k - 1) * f.flame * 0.22, f.at[1] + f.flame * 0.62, f.at[2] + 0.1 * Math.sin(k * 2.2 + f.seed), (f.seed * 0.37 + k * 0.31) % 1], size: [f.flame * (1 - 0.15 * k), f.flame * (1.5 - 0.2 * k)] }))), look.flame()));
       this.group.add(look.billboards(flames.flatMap((f) => Array.from({ length: 9 }, (_, k) => ({ place: [f.at[0], f.at[1] + 0.2, f.at[2], (k * 0.113 + f.seed * 0.19) % 1], size: [0.028, 0.028] }))), look.embers()));
     }
-    this.group.add(look.billboards(this.fires.map((f) => ({ place: [f.at[0], f.at[1] + f.flame * 0.5, f.at[2], 0], size: f.flame ? [3.4, 3] : [1.7, 1.7], tint: [...f.tint.map((c) => c * 0.55), 0] })), look.halo()));
+    this.group.add(look.billboards(this.fires.filter((f) => !f.bare).map((f) => ({ place: [f.at[0], f.at[1] + f.flame * 0.5, f.at[2], 0], size: f.flame ? [3.4, 3] : [1.7, 1.7], tint: [...f.tint.map((c) => c * 0.55), 0] })), look.halo()));
     for (const m of this.group.children) m.renderOrder = 5;
     group.add(this.group);
     if (wide) this.map = plan(this.fires, { wide, long, walls, blocks, paths });
