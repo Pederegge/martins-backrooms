@@ -16,7 +16,7 @@ const FAR = 4.4;                  // så langt når hånden
 const LIES = [3.6, 2.9];          // så lenge blir hånden liggende
 const BEND = 0.72;                // hvor langt den bøyer seg når hånden slår i bakken
 const SORE = 3;                   // så mange treff på hånden før den faller på kne
-const ROOM = 10.5;               // så langt fra midten av arenaen går den, i meter
+const ROOM = 12.5;               // så langt fra midten av arenaen går den, i meter
 const KNEEL = 8;                  // og så lenge ligger den der
 const HURTS = { fot: 0.3, hånd: 0.8, hode: 1.4, skudd: 0.35 }; // hvor mye hvert treff gjør
 const MOST = 0.28;                // så mye av livet tar du høyst før den reiser seg igjen
@@ -378,6 +378,7 @@ export class Colossus {
     this.state = 'borte';
     this.rocks.clear();
     this.peek = null;
+    Object.assign(this.hand, { much: 0, lies: false });
     if (this.figure) this.figure.root.visible = false;
     if (this.game.huge === this) this.game.huge = null;
   }
