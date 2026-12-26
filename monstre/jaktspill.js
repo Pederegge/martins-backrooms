@@ -207,7 +207,7 @@ export class HuntGame extends Game {
     this.queue.length = 0;
     this.arena = bane.things.some((t) => t.type === 'sverd');
     this.sword.open(bane);
-    const light = this.world.light ?? new Light(bane); // det samme lyset som i rommet, også ildfatene i arenaen
+    const light = new Light(bane);
     const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, { ...more, moves: this.moves, gentle: bane.gentle ?? GENTLE[bane.key], fierce: this.fierce });
     this.crowd.reset();
     this.effects.reset();

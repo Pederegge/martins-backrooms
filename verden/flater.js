@@ -24,10 +24,6 @@ export const shared = {
   uShade: { value: new THREE.Vector3(1, 1, 1) }, // fargen det mørke i bildet får på denne banen
   uGrade: { value: new THREE.Vector3(1, 1, 1) }, // og det lyse
   uFine: { value: 1 }, // 0 slår av relieffet når brillene ikke rekker det, se skarphet.js
-  uAround: { value: null }, // det du har rundt deg, som metall speiler, se gjenskinn.js. Det gamle bildet går over i det nye
-  uAroundOld: { value: null },
-  uAroundFade: { value: 1 },
-  uAroundOn: { value: 0 },
   uMoon: { value: 0 }, // 1 der månen skinner på vannet
   uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
 };
@@ -90,18 +86,6 @@ export const FILM = /* glsl */`
     return c * (1.92 * c + 0.89) / (c * (1.907 * c + 1.012) + 1.0);
   }`;
 
-// Det en blank flate speiler i retningen r. rough er hvor matt den er, fra 0 til 1.
-export const AROUND = /* glsl */`
-  uniform samplerCube uAround, uAroundOld;
-  uniform float uAroundFade, uAroundOn;
-  vec3 around(vec3 r, float rough) {
-    float blur = rough * 5.0;
-    vec3 c = pow(mix(textureLod(uAroundOld, r, blur).rgb, textureLod(uAround, r, blur).rgb, uAroundFade), vec3(2.2));
-    float most = max(c.r, max(c.g, c.b));
-    return c * (1.0 + 5.0 * most * most) * uAroundOn; // lampene er mye sterkere enn bildet kan vise
-  }`;
-export const AROUND_UNIFORMS = { uAround: shared.uAround, uAroundOld: shared.uAroundOld, uAroundFade: shared.uAroundFade, uAroundOn: shared.uAroundOn };
-
 export const FINISH = /* glsl */`
   ${FILM}
   uniform float uFog, uTime;
@@ -120,22 +104,14 @@ const CLOUDS = /* glsl */`
   #define CLOUDS(at) ((at) * 0.011 + uTime * vec2(0.0035, 0.002))
   float cloudShade(float puff) { return 0.7 + 0.5 * smoothstep(0.36, 0.62, puff); }`;
 
-const LAMPS = '0.8'; // hvor sterkt lyset fra Blender er mot lyset i lys.js
-
-// Vegger, gulv og tak. baked er to bilder med ferdig lys, se gulerom.js. Uten dem ligger lyset i hjørnene.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, damp = 0, ...rest } = {}) {
+// Vegger, gulv og tak.
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss }, ...(baked && { uBaked: { value: baked[0] }, uBlink: { value: baked[1] } }) },
-    defines: { DAMP: damp, ...(baked && { BAKED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
+    uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss } },
+    defines: { ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
-      #ifdef BAKED
-        attribute vec2 uv1;
-        varying vec2 vSpot; varying vec3 vWorld;
-      #else
-        ${LIT_VERTEX}
-        varying vec3 vLight, vWorld;
-      #endif
-      varying vec2 vUv;
+      ${LIT_VERTEX}
+      varying vec2 vUv; varying vec3 vLight, vWorld;
       #if PAINT > 0
         varying vec3 vPaint;
       #endif
@@ -144,11 +120,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       #endif
       void main() {
         vUv = uv;
-        #ifdef BAKED
-          vSpot = uv1;
-        #else
-          vLight = bakedLight();
-        #endif
+        vLight = bakedLight();
         vec4 w = modelMatrix * vec4(position, 1.0);
         vWorld = w.xyz;
         #ifdef INSIDE
@@ -177,27 +149,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         varying vec3 vPaint;
         uniform vec4 uHouses[8]; // midten og halve bredden
       #endif
-      varying vec2 vUv; varying vec3 vWorld;
-      #ifdef BAKED
-        // Lyset er regnet ut på forhånd: fargen på det som lyser hele tiden i det ene bildet, og i det andre styrken på
-        // de to gruppene med lamper som flimrer, og hvor mye av lyset i rommet som når inn i krokene.
-        uniform sampler2D uBaked, uBlink; uniform float uGain; uniform vec3 uAmbient;
-        varying vec2 vSpot;
-        vec3 vLight;
-        #ifndef GLOSS
-          uniform vec4 uLevels;
-        #endif
-        vec3 fromPicture() {
-          vec3 blink = texture2D(uBlink, vSpot).rgb;
-          vec3 steady = pow(texture2D(uBaked, vSpot).rgb, vec3(2.6)) * 4.0;
-          vec2 much = pow(blink.rg, vec2(2.6)) * 4.0;
-          // Den ene lampa som flimrer rødt, henger innerst i gangen mot sør.
-          vec3 warm = vec3(1.0, 0.88, 0.66), odd = mix(warm, vec3(1.0, 0.13, 0.05), smoothstep(45.0, 49.0, vWorld.z));
-          return (steady * uLevels.x + warm * much.x * uLevels.y + odd * much.y * uLevels.z) * uGain * ${LAMPS} + uAmbient * blink.b;
-        }
-      #else
-        varying vec3 vLight;
-      #endif
+      varying vec2 vUv; varying vec3 vLight, vWorld;
       #ifdef INSIDE
         varying float vPool;
       #endif
@@ -231,9 +183,6 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         }
       #endif
       void main() {
-        #ifdef BAKED
-          vLight = fromPicture();
-        #endif
         vec3 c = texture2D(uMap, vUv).rgb;
         #ifdef RELIEF
           float h = dot(c, vec3(0.33));
@@ -266,12 +215,6 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         vec4 stain = texture2D(uNoise, vWorld.xz * 0.047 + vWorld.y * vec2(0.071, 0.033));
         float dirt = stain.r;
         c *= uBright * mix(1.0, 0.62 + 0.62 * smoothstep(0.25, 0.7, dirt), uDirt);
-        #if DAMP == 1 // fukt som har rent ned fra taket, og skitt nederst
-          c *= mix(1.0, 0.55, smoothstep(0.45, 0.78, texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.21, vWorld.y * 0.05)).g + 0.25 * smoothstep(1.4, 2.7, vWorld.y)));
-          c *= mix(1.0, 0.55, smoothstep(0.55, 0.05, vWorld.y + stain.g * 0.5));
-        #elif DAMP == 2 // våte flekker i teppet
-          c *= mix(1.05, 0.5, smoothstep(0.5, 0.66, stain.r));
-        #endif
         #ifdef SEA // alger nederst og i flekker, og lyset fra bølgene som danser over alt
           float slime = smoothstep(0.35, 0.65, texture2D(uNoise, vWorld.xz * 0.09 + vWorld.y * vec2(0.13, 0.21)).g + 0.3 * smoothstep(-3.5, -7.0, vWorld.y));
           c = mix(c, dot(c, vec3(0.4)) * vec3(0.32, 0.62, 0.3), 0.75 * slime * step(vWorld.y, 0.0));
@@ -749,40 +692,16 @@ export function soften(g) {
   return g;
 }
 
-// Vinden som tar i tøy. Kastene driver gjennom rommet, så det som henger ved siden av hverandre, løftes etter tur.
-// loose er hvor løst tøyet henger: 0 øverst der det er festet, og 1 nederst. Svarer med hvor langt det flyttes, og hellingen bortover og oppover.
-export const WIND = /* glsl */`
-  uniform float uTime;
-  vec3 wind(vec3 at, float loose) {
-    float along = at.x + at.z;
-    float gust = 0.45 + 0.55 * sin(uTime * 0.37 - along * 0.16) * sin(uTime * 0.23 + along * 0.07);
-    float a = along * 2.6 + at.y * 1.4 - uTime * 1.7, b = along * 5.3 - at.y * 2.9 - uTime * 2.6;
-    float much = loose * loose * (0.35 + 0.65 * gust);
-    return much * vec3(0.65 * sin(a) + 0.35 * sin(b) + 0.5 * gust, 1.69 * cos(a) + 1.85 * cos(b), 0.91 * cos(a) - 1.0 * cos(b));
-  }`;
-
 // Løse ting: bordet, nøkkelen, poden. light er lyset der tingen står, glow er hvor mye den lyser selv.
-// Er shine 0,6 eller mer, er det metall som speiler rommet. cloth er hvor mange meter tøy flytter seg i vinden nederst.
-export function prop(colour, { glow = 0, light = [0.25, 0.3, 0.28], shine = 0.5, cloth = 0, ...rest } = {}) {
+export function prop(colour, { glow = 0, light = [0.25, 0.3, 0.28], shine = 0.5, ...rest } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...shared, uColour: { value: new THREE.Color(colour) }, uGlow: { value: glow }, uLight: { value: new THREE.Vector3(...light) }, uShine: { value: shine }, uSway: { value: cloth } },
-    defines: { ...(shine >= 0.6 && !glow && { METAL: '' }), ...(cloth && { CLOTH: '' }) },
+    uniforms: { ...shared, uColour: { value: new THREE.Color(colour) }, uGlow: { value: glow }, uLight: { value: new THREE.Vector3(...light) }, uShine: { value: shine } },
     vertexShader: /* glsl */`
       varying vec3 vNormal2, vWorld, vAt, vOwn;
-      #ifdef CLOTH
-        uniform float uSway;
-        ${WIND}
-      #endif
       void main() {
         vAt = position; vOwn = normal;
         vNormal2 = mat3(modelMatrix) * normal;
         vec4 w = modelMatrix * vec4(position, 1.0);
-        #ifdef CLOTH
-          vec3 out_ = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0));
-          vec3 blown = wind(w.xyz, smoothstep(2.2, 0.0, position.y));
-          w.xyz += out_ * blown.x * uSway;
-          vNormal2 -= (normalize(vec3(out_.z, 0.0, -out_.x)) * blown.y + vec3(0.0, blown.z, 0.0)) * uSway * sign(dot(vNormal2, out_));
-        #endif
         vWorld = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
@@ -790,9 +709,6 @@ export function prop(colour, { glow = 0, light = [0.25, 0.3, 0.28], shine = 0.5,
       uniform sampler2D uNoise; uniform vec3 uColour, uLight; uniform float uGlow, uShine;
       varying vec3 vNormal2, vWorld, vAt, vOwn;
       ${FINISH}
-      #ifdef METAL
-        ${AROUND}
-      #endif
       void main() {
         vec3 n = normalize(vNormal2);
         vec3 view = normalize(cameraPosition - vWorld);
@@ -807,14 +723,6 @@ export function prop(colour, { glow = 0, light = [0.25, 0.3, 0.28], shine = 0.5,
         float worn = uGlow > 0.0 ? 1.0 : 0.45 + 1.1 * smoothstep(0.25, 0.75, grit);
         spark *= uGlow > 0.0 ? 1.0 : grit;
         vec3 c = uColour * worn * uLight * top + uLight * (0.35 * rim + spark) * uShine;
-        #ifdef METAL
-          float dull = 0.65 - 0.4 * grit; // det slitte er mattest
-          c += around(reflect(-view, n), dull) * mix(uColour, vec3(1.0), rim) * min(uShine, 1.2) * (0.35 + 0.65 * grit);
-        #endif
-        #ifdef CLOTH // lyset bak skinner svakt gjennom, og veven synes når du står nær
-          c += uColour * uLight * 0.3 * (1.0 - abs(dot(n, view)));
-          c *= 1.0 + 0.3 * smoothstep(1.6, 0.4, distance(vWorld, cameraPosition)) * sin(vAt.y * 900.0) * sin(vAt.x * 900.0);
-        #endif
         float pulse = 0.82 + 0.18 * sin(uTime * 2.2);
         c += uColour * uGlow * pulse * (0.45 + 0.9 * rim);
         c = mix(c, uFogColour * uLight * 0.6, fogAmount(distance(vWorld, cameraPosition)) * (uGlow > 0.0 ? 0.5 : 1.0));

@@ -100,27 +100,6 @@ export class Light {
     return 1;
   }
 
-  // De to lampene som lyser sterkest på en figur her. De når lenger enn på vegger og gulv, så figurene skiller seg fra mørket.
-  strongest(x, y, z) {
-    const found = [];
-    for (const s of this.sources) {
-      if (s.down === false || s.y - y > 12) continue; // gjenskinnet fra gulvet er ingen lampe
-      const squared = (s.x - x) ** 2 + (s.y - y) ** 2 + (s.z - z) ** 2;
-      const reach = (s.reach ?? REACH) * 1.7;
-      if (squared > reach * reach) continue;
-      const amount = ((s.key ?? 1) * s.power * (1 - Math.sqrt(squared) / reach)) / (squared * 0.35 + 5);
-      if (amount > 0.02) found.push({ s, amount });
-    }
-    found.sort((a, b) => b.amount - a.amount);
-    const out = [];
-    for (const { s, amount } of found) {
-      if (this.bane.wallsBetween(x, z, s.x, s.z)) continue;
-      out.push({ x: s.x, y: s.y, z: s.z, group: s.group, amount, rgb: s.group === FIRE ? [1, 0.56, 0.26] : s.rgb });
-      if (out.length === 2) break;
-    }
-    return out;
-  }
-
   // Lyset i ett punkt på en flate. Svaret er [fast rgb, gruppe A rgb, gruppe B rgb, ild].
   at(x, y, z, nx, ny, nz) {
     const out = new Float32Array(10);

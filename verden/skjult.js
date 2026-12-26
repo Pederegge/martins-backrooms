@@ -2,10 +2,8 @@
 // Rutene er innerst i rommene bak de hemmelige veggene. Selve stedene er tretopp.js, klosser.js og lava.js, se hemmelig.js.
 export const SECRETS = {
   tretopp: { from: 'martins-kart', x: 0, y: 17, turn: 1 },
-  klosser: { from: 'martins-kart', x: 25, y: 30, turn: 0 },
-  lava: { from: 'romskip', x: 4, y: 9, turn: 2 },
 };
-export const NUGGETS = { tretopp: 5, klosser: 5, lava: 5 };
+export const NUGGETS = { tretopp: 5 };
 
 export const isSecret = (key) => Object.hasOwn(SECRETS, key ?? '');
 

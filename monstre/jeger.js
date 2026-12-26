@@ -19,7 +19,6 @@ export const CHOICES = {
 };
 
 const WIDTH = 0.42;
-const ROOM = 0.34; // så nær møblene går det
 const FLOAT = -1.2; // så langt under gulvet er rota på figuren når det svømmer. Da er bare øynene over vannet
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const THINK = 0.12; // sekunder mellom hver gang det velger vei på nytt
@@ -32,7 +31,6 @@ export class Hunter {
     this.home = home;
     this.choices = choices;
     this.fires = new Set(bane.things.filter((t) => t.type === 'ild').map((t) => cellIndex(t.x, t.y)));
-    this.full = bane.furniture?.crowded(ROOM) ?? new Set(); // møbler midt i ruta. Det går rundt dem
     // Hvor det kan stå, og hvilke sider som er åpne, regnes ut én gang. Å spørre kartet hver gang ga hakking i brillene.
     this.free = new Uint8Array(SIZE * SIZE);
     this.ways = new Uint8Array(SIZE * SIZE);
@@ -40,22 +38,11 @@ export class Hunter {
       for (let x = 0; x < SIZE; x++) {
         if (!bane.floorAt(x, y)) continue;
         const i = cellIndex(x, y);
-        this.free[i] = !this.fires.has(i) && !this.full.has(i) && !bane.holeAt?.(x, y) ? 1 : 0;
+        this.free[i] = !this.fires.has(i) && !bane.holeAt?.(x, y) ? 1 : 0;
         SIDES.forEach(([dx, dy], side) => {
           if (dx ? this.open(true, Math.max(x, x + dx), y) : this.open(false, x, Math.max(y, y + dy))) this.ways[i] |= 1 << side;
         });
       }
-    }
-    // Og der møbler på begge sider gjør det for trangt mellom to ruter, må det gå en annen vei.
-    if (bane.furniture) for (let i = 0; i < SIZE * SIZE; i++) {
-      if (!this.free[i]) continue;
-      const [x, y] = [i % SIZE, Math.floor(i / SIZE)];
-      const from = this.spot(x, y);
-      SIDES.forEach(([dx, dy], side) => {
-        if (!(this.ways[i] & (1 << side)) || !this.free[cellIndex(x + dx, y + dy)]) return;
-        const to = this.spot(x + dx, y + dy);
-        if (!bane.furniture.clear(from.x, from.z, to.x, to.z, ROOM)) this.ways[i] &= ~(1 << side);
-      });
     }
     for (const t of bane.things) if (t.type === 'portal') this.free[cellIndex(t.x, t.y)] = 0;
     this.x = this.z = this.y = this.turn = this.speed = 0;
@@ -72,12 +59,9 @@ export class Hunter {
     return x >= 0 && y >= 0 && x < SIZE && y < SIZE && this.free[cellIndex(x, y)] === 1 && !this.bane.sheltered?.(x, y);
   }
 
-  // Ild og møbler er i veien, men bare midt i ruta.
-  partly(x, y) { return this.fires.has(cellIndex(x, y)) || this.full.has(cellIndex(x, y)); }
-
-  // Hull, portaler og kraftfeltet. Ild og møbler teller ikke her.
+  // Hull, portaler og kraftfeltet. Ild teller ikke her.
   shut(x, y) {
-    return !this.walkable(x, y) && !(this.bane.floorAt(x, y) && this.partly(x, y) && !this.bane.sheltered?.(x, y));
+    return !this.walkable(x, y) && !(this.bane.floorAt(x, y) && this.fires.has(cellIndex(x, y)) && !this.bane.sheltered?.(x, y));
   }
 
   // Midten av ruta. I skrå ruter ligger midten på veggen, så da brukes et punkt lenger inn.
@@ -171,7 +155,6 @@ export class Hunter {
       if (this.shut(Math.floor(ax / CELL), Math.floor(az / CELL)) || !this.bane.isInside(ax, az)) return false;
     }
     if (this.shut(Math.floor(x / CELL), Math.floor(z / CELL))) return false;
-    if (this.bane.furniture && !this.bane.furniture.clear(this.x, this.z, x, z, ROOM)) return false;
     for (const f of this.fires) {
       const fx = ((f % SIZE) + 0.5) * CELL;
       const fz = (Math.floor(f / SIZE) + 0.5) * CELL;
@@ -210,14 +193,7 @@ export class Hunter {
     // Står det for skjevt til å komme rett til neste rute, går det innom midten av sin egen først.
     if (best && !this.clear(best.x, best.z, 0.05)) {
       const own = this.spot(Math.floor(this.x / CELL), Math.floor(this.z / CELL));
-      if (Math.hypot(own.x - this.x, own.z - this.z) > 0.05 && !this.partly(Math.floor(this.x / CELL), Math.floor(this.z / CELL))) return own;
-    }
-    // Klemt inne mellom møbler: da presser det seg forbi, heller enn å bli stående.
-    if (!best && this.bane.furniture) {
-      const [cx, cy] = [Math.floor(this.x / CELL), Math.floor(this.z / CELL)];
-      const ways = SIDES.filter((d, side) => this.ways[cellIndex(cx, cy)] & (1 << side) && this.walkable(cx + d[0], cy + d[1]) && steps[cellIndex(cx + d[0], cy + d[1])] >= 0);
-      const [way] = ways.sort((a, b) => steps[cellIndex(cx + a[0], cy + a[1])] - steps[cellIndex(cx + b[0], cy + b[1])]);
-      if (way) return this.spot(cx + way[0], cy + way[1]);
+      if (Math.hypot(own.x - this.x, own.z - this.z) > 0.05 && !this.fires.has(cellIndex(Math.floor(this.x / CELL), Math.floor(this.z / CELL)))) return own;
     }
     return best;
   }
@@ -227,7 +203,7 @@ export class Hunter {
     if (this.hungry) return true;
     const away = Math.hypot(player.x - this.x, player.z - this.z);
     if (away > this.choices.sight) return false;
-    if (this.bane.wallsBetween(this.x, this.z, player.x, player.z) || this.bane.furniture?.hides(this.x, this.z, player)) return player.running && away < this.choices.hearing;
+    if (this.bane.wallsBetween(this.x, this.z, player.x, player.z)) return player.running && away < this.choices.hearing;
     // Rygg mot deg: da må du være nær før det merker deg.
     const facing = (player.x - this.x) * Math.sin(this.turn) + (player.z - this.z) * Math.cos(this.turn);
     return facing > 0 || away < 3 || this.state === 'jager';

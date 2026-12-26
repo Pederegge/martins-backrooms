@@ -5,7 +5,6 @@
 //   3 kobberspoler på begge sider
 //   4 et rolig, glatt blad med en lysende linje langs hele eggen, og full strøm
 import * as THREE from 'three';
-import { AROUND, AROUND_UNIFORMS } from '../verden/flater.js';
 
 export const NOISE = /* glsl */`
   float rand(float n) { return fract(sin(n * 91.7) * 43758.5); }
@@ -14,15 +13,13 @@ export const NOISE = /* glsl */`
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(rand2(i), rand2(i + vec2(1, 0)), f.x), mix(rand2(i + vec2(0, 1)), rand2(i + 1.0), f.x), f.y); }
 `;
-// Metallet speiler et tenkt rom: mørkt under, lys ovenfra og en kald stripe fra siden. Oppå det kommer det som er rundt deg på ordentlig.
-export const MIRROR_UNIFORMS = AROUND_UNIFORMS;
+// Metallet speiler et tenkt rom: mørkt under, lys ovenfra og en kald stripe fra siden.
 export const MIRROR = /* glsl */`
-  ${AROUND}
   vec3 room(vec3 r) {
     vec3 c = mix(vec3(0.03, 0.035, 0.04), vec3(0.34, 0.37, 0.40), smoothstep(-0.25, 0.9, r.y));
     c += vec3(1.0, 0.93, 0.82) * 1.5 * pow(max(dot(r, normalize(vec3(0.35, 0.8, 0.45))), 0.0), 18.0);
     c += vec3(0.45, 0.65, 0.85) * 0.7 * pow(max(dot(r, normalize(vec3(-0.85, 0.25, -0.3))), 0.0), 10.0);
-    return c * (1.0 - 0.45 * uAroundOn) + around(r, 0.22) * 1.5;
+    return c;
   }
 `;
 
@@ -203,7 +200,7 @@ const VERTEX = /* glsl */`
 // Metallet på hjaltet og delene. tint er fargen, og glow gjør det lysende.
 export function metal(uniforms, glow = 0) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...MIRROR_UNIFORMS, ...uniforms, uGlow: { value: glow } },
+    uniforms: { ...uniforms, uGlow: { value: glow } },
     vertexShader: `attribute vec3 tint; varying vec3 vTint, vAt; ${VERTEX} void main() { vTint = tint; vAt = position; place(); }`,
     fragmentShader: /* glsl */`
       uniform float uTime, uPower, uFlash, uGlow; uniform vec3 uColour; varying vec3 vTint, vAt, vN, vWorld; ${NOISE} ${MIRROR}
@@ -221,7 +218,7 @@ export function metal(uniforms, glow = 0) {
 // Hele sverdet. Skaftet er i origo, og bladet peker langs Y.
 export function swordMesh() {
   const root = new THREE.Group();
-  const uniforms = { ...MIRROR_UNIFORMS, uTime: { value: 0 }, uPower: { value: 0 }, uFlash: { value: 0 }, uLive: { value: 0 }, uColour: { value: new THREE.Color() }, uScript: { value: carving() } };
+  const uniforms = { uTime: { value: 0 }, uPower: { value: 0 }, uFlash: { value: 0 }, uLive: { value: 0 }, uColour: { value: new THREE.Color() }, uScript: { value: carving() } };
   const steel = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: `varying vec2 vUv; ${VERTEX} void main() { vUv = uv; place(); }`,

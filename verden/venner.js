@@ -1,4 +1,4 @@
-// De tre vennene dine. De venter ved jageren i romskipet, og i arenaen må du passe på dem: monstrene går etter dem også.
+// Vennene dine. Den første slipper du ut av buret på øya, resten finner du i kopiverdenen, og i arenaen må du passe på alle: monstrene går etter dem også.
 // Den som blir tatt, hentes opp i en stråle og er borte. De som er igjen, klatrer opp på jageren og blir med hjem.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
@@ -15,7 +15,7 @@ const RUNS = 3.2;            // så lenge løper den som blir jaget, før den gj
 const PATIENCE = 16;         // får ikke monsteret tak i den på så lenge, gir det opp
 const SCARY = 3.4;           // kommer et monster nærmere enn dette, flytter de seg
 const BEAMED = 2.2;          // sekunder i strålen
-const SEATS = [[0.75, 0.6], [-0.75, 0.2], [0.3, -1.5]]; // der de sitter på jageren, til siden og framover, i meter
+const SEATS = [[0.75, 0.6], [-0.75, 0.2], [0.3, -1.5], [-0.3, -2.3]]; // der de sitter på jageren, til siden og framover, i meter
 const LEAP = 0.7;
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -57,7 +57,8 @@ export class Beam {
 
 export class Friends {
   // spots er der de sitter når du kommer, som [x, z] i meter, og ids hvem av dem som er med.
-  constructor(quest, spots, { home, ids = FRIENDS.map((f) => f.id) }) {
+  // ways er veien rundt murene på kart som ikke har ruter, light lyset på dem, og perches stammene de kan klatre i.
+  constructor(quest, spots, { home, ids = FRIENDS.map((f) => f.id), ways = null, light = null, perches = null }) {
     this.quest = quest;
     this.game = quest.game;
     this.mates = [];
@@ -66,27 +67,55 @@ export class Friends {
     this.ids = ids;           // de som er igjen
     const { game, group } = this;
     const { bane } = quest;
-    this.guide = new Hunter(bane);
+    Object.assign(this, { ways, light });
+    this.refresh();
     this.place = {
       home, pals: [],
       ground: (x, z) => bane.groundAt?.(x, z) ?? 0,
       free: (x, z) => this.free(x, z),
-      perches: (game.world.arena?.bowls ?? []).map(({ x, z }) => ({ x, z, r: 0.33, top: 2.2 })),
+      perches: perches ?? (game.world.arena?.bowls ?? []).map(({ x, z }) => ({ x, z, r: 0.33, top: 2.2 })),
       route: (mate, goal) => this.route(mate, goal),
     };
     this.beam = new Beam(quest.group);
     game.sound.prepare?.('sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'straale', 'loft');
     loadApes().then((file) => {
       if (this.gone) return;
-      for (const id of this.ids) {
-        const [x, z] = spots[id];
-        const mate = new Mate(file, game.figureLight, quest.group, this.place, { x, z, size: FRIENDS[id].size, sound: game.sound, heading: Math.atan2(game.head.x - x, game.head.z - z) });
-        Object.assign(mate, { id, health: HEALTH, hunter: null });
-        if (quest.fight) mate.chimp.figure.uniforms.uAura.value.set(0.012, 0.03, 0.05); // litt lys rundt dem, så du finner dem i mørket
-        this.mates.push(mate);
-      }
+      this.file = file;
+      for (const id of this.ids) if (spots[id]) this.add(id, ...spots[id]);
       game.cold = true;
     }).catch((error) => { console.error(error); game.onTrouble?.(error); });
+  }
+
+  add(id, x, z, heading = Math.atan2(this.game.head.x - x, this.game.head.z - z)) {
+    const mate = new Mate(this.file, this.light ?? this.game.figureLight, this.group, this.place, { x, z, size: FRIENDS[id].size, sound: this.game.sound, heading });
+    Object.assign(mate, { id, health: HEALTH, hunter: null });
+    if (this.quest.fight) mate.chimp.figure.uniforms.uAura.value.set(0.012, 0.03, 0.05); // litt lys rundt dem, så du finner dem i mørket
+    this.mates.push(mate);
+    return mate;
+  }
+
+  // En til er blitt med. Den står der du fant den.
+  join(id, { x, z, heading }) {
+    this.ids = [...this.ids, id];
+    return this.add(id, x, z, heading);
+  }
+
+  // Må gjøres når en dør har åpnet seg, for veien huskes.
+  refresh() { this.guide = this.ways ? null : new Hunter(this.quest.bane); }
+
+  // Du er flyttet, og de er med. De som er nærmere enn beyond, blir der de er.
+  gather({ x, z }, beyond = 0) {
+    for (const [i, mate] of this.mates.entries()) {
+      if (gap(mate, { x, z }) < beyond) continue;
+      mate.leave();
+      for (let k = 0; k < 16; k++) {
+        const [a, r] = [i * 1.7 + k * 0.8, 1.4 + 0.1 * k];
+        const at = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r };
+        if (!this.free(at.x, at.z)) continue;
+        Object.assign(mate.chimp, at, { ground: this.place.ground(at.x, at.z) });
+        break;
+      }
+    }
   }
 
   get group() { return this.quest.group; }
@@ -97,6 +126,7 @@ export class Friends {
   free(x, z) {
     const { bane } = this.quest;
     if (!bane.isInside(x, z)) return false;
+    if (this.ways) return bane.clearAt(x, z, 0.3) && !bane.trunks.some((t) => gap(t, { x, z }) < t.r + 0.12);
     const [cx, cy] = [Math.floor(x / CELL), Math.floor(z / CELL)];
     if (this.guide.shut(cx, cy) || bane.waterAt(cx, cy) > 1) return false;
     for (const [dx, dz] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (!bane.isInside(x + dx, z + dz) || bane.wallsBetween(x, z, x + dx, z + dz)) return false;
@@ -107,6 +137,11 @@ export class Friends {
   route(mate, goal) {
     const way = mate.way ??= {};
     if (way.until > this.clock && gap(way.goal, goal) < 0.6 && gap(way.to, mate) > 0.15) return way.to;
+    if (this.ways) {
+      way.field = this.ways.to(goal.x, goal.z, way.field);
+      Object.assign(way, { until: this.clock + 0.3, goal: { x: goal.x, z: goal.z }, to: this.ways.next(mate, goal, way.field) });
+      return way.to;
+    }
     Object.assign(this.guide, { x: mate.x, z: mate.z });
     Object.assign(way, { until: this.clock + 0.3, goal: { x: goal.x, z: goal.z }, to: this.guide.next(goal) ?? goal });
     return way.to;
@@ -131,11 +166,14 @@ export class Friends {
   // Hva vil den nå?
   wish(mate, fighting) {
     const { game } = this;
+    if (this.caged) return { x: this.place.home.x, z: this.place.home.z, close: 0.5 };
     if (this.ride) return { x: this.ride.x + 1.9 * Math.sign(SEATS[mate.id][0]), z: this.ride.z + SEATS[mate.id][1], close: 0.4, speed: 3 };
     if (mate.hunter && mate.chased > RUNS) return { x: mate.x, z: mate.z, act: 'cower' };
     const near = fighting ? game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0 && !m.prey).sort((a, b) => gap(a.hunter, mate) - gap(b.hunter, mate))[0] : null;
     const threat = mate.hunter ?? (near && gap(near.hunter, mate) < SCARY ? near : null);
     if (threat) return this.away(mate, threat.hunter);
+    const danger = this.scares?.().filter((s) => gap(s, mate) < SCARY).sort((a, b) => gap(a, mate) - gap(b, mate))[0];
+    if (danger) return this.away(mate, danger);
     // I kampen holder de seg i nærheten av deg. Ellers gjør de som de vil, og kommer etter når du går langt.
     if (fighting) return { x: game.head.x, z: game.head.z, close: 4.5 };
     Object.assign(this.place.home, this.stay ?? { x: game.head.x, z: game.head.z });

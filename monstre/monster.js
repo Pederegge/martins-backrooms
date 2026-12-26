@@ -4,7 +4,6 @@ import { Figure } from './figur.js';
 import { CHOICES, Hunter } from './jeger.js';
 import { Shield } from './skjold.js';
 import { Voice } from './stemme.js';
-import { Spring } from './fjaer.js';
 import { GroundShadow } from './bakkeskygge.js';
 import { poiseOf, spotOf, weaponOf } from './duell.js';
 
@@ -63,7 +62,6 @@ export class Monster {
     this.voice = new Voice(context, bane, sound);
     this.slip = new THREE.Vector3(); // hvor langt figuren henger etter når den blir slått bakover
     this.stall = 0;
-    this.jolt = { ahead: new Spring(150, 9), aside: new Spring(150, 9) }; // kroppen som rykker dit den ble truffet
     this.tip = null; // sekunder siden det begynte å velte
     this.tipWay = new THREE.Vector3(0, 0, 1);
     this.weak = new THREE.Vector3(); // stedet i brystet som lyser når det er åpent
@@ -161,12 +159,6 @@ export class Monster {
     slip.z += wasZ - hunter.z;
     this.stall = STALL;
     this.hurt = 1;
-    // Slaget kommer fra spilleren og går videre den veien det traff, sett fra kroppen.
-    const [dx, dz] = [hunter.x - x, hunter.z - z];
-    const [long, s, c] = [Math.hypot(dx, dz) || 1, Math.sin(hunter.turn), Math.cos(hunter.turn)];
-    const hard = 3 + 3 * Math.min(1.5, far);
-    this.jolt.ahead.speed += hard * (dx * s + dz * c) / long;
-    this.jolt.aside.speed += hard * (dx * c - dz * s) / long + (Math.random() - 0.5) * hard * 0.7;
   }
 
   // Det velter den veien du slo.
@@ -408,19 +400,6 @@ export class Monster {
     }
   }
 
-  // Brystet og hodet kastes den veien slaget gikk, og vugger seg på plass.
-  recoil(delta) {
-    const ahead = THREE.MathUtils.clamp(this.jolt.ahead.step(delta), -0.5, 0.5);
-    const aside = THREE.MathUtils.clamp(this.jolt.aside.step(delta), -0.5, 0.5);
-    if (Math.abs(ahead) + Math.abs(aside) < 0.004) return;
-    const { Rygg, Bryst, Hode } = this.figure.bones;
-    for (const [bone, much] of [[Rygg, 0.45], [Bryst, 0.6], [Hode, 1.1]]) {
-      if (!bone) continue;
-      if (!this.bent.some(([b]) => b === bone)) this.bent.push([bone, bone.quaternion.clone()]);
-      bone.quaternion.multiply(turn.setFromAxisAngle(axis.set(1, 0, 0), ahead * much)).multiply(turn.setFromAxisAngle(axis.set(0, 0, 1), -aside * much));
-    }
-  }
-
   // Bevegelsen, og rykkene i hodet som gjør at det aldri er helt til å stole på.
   pose(delta, eye) {
     const { Hode } = this.figure.bones;
@@ -429,7 +408,6 @@ export class Monster {
     this.bent.length = 0;
     this.figure.update(delta, eye);
     this.slump(delta);
-    this.recoil(delta);
     if (this.stretched) { for (const side of 'LR') this.figure.bones[`Overarm${side}`]?.scale.setScalar(1); this.stretched = false; for (const o of this.figure.meshes) if (o.userData.home) o.position.copy(o.userData.home); }
     if (this.attack && this.sunk === 0) { this.root.updateWorldMatrix(true, true); this.attack.swing(this.prey?.eye ?? eye); }
     this.bear(delta);

@@ -125,7 +125,7 @@ function drape() {
 export class Curtains {
   constructor(bane, group, light = [0.34, 0.3, 0.22], slit = 0) { // slit er hvor stor sprekk det er mellom dem
     this.slit = slit;
-    this.materials = ['#6d2a22', '#4b5038', '#5b4a2c'].map((c) => look.prop(c, { light, shine: 0.12, cloth: 0.06, side: THREE.DoubleSide }));
+    this.materials = ['#6d2a22', '#4b5038', '#5b4a2c'].map((c) => look.prop(c, { light, shine: 0.12, side: THREE.DoubleSide }));
     const rod = look.prop('#6b6d6a', { light, shine: 1 });
     this.materials.push(rod);
     this.list = bane.spots.map((s, i) => {
