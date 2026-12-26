@@ -33,8 +33,9 @@ export class Fires {
     this.crackle?.set({ level: 0.8 });
   }
 
+  // open er ute på sjøen, der ingen murer skygger.
   update(time, head) {
-    if (this.map) { air.uPlan.value = this.map; air.uPlanned.value.set(this.map.wide, this.map.long, 1); }
+    if (this.map) { air.uPlan.value = this.map; air.uPlanned.value.set(this.map.wide, this.map.long, this.open ? 0 : 1); }
     const near = this.fires.map((f) => ({ f, far: Math.hypot(f.at[0] - head.x, f.at[2] - head.z) })).sort((a, b) => a.far - b.far);
     const edge = near[NEAREST]?.far ?? 1e9; // det første som ikke får plass, så ingen lys slår seg av brått
     for (let i = 0; i < NEAREST; i++) {

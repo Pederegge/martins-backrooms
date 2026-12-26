@@ -211,7 +211,7 @@ export class City {
 
   // Båten ved brygga, og jerrykannen et sted på stranden.
   mooring() {
-    this.boat = boatModel(this.world.mats);
+    this.boat = boatModel(this.world.mats, this.world.props);
     this.boat.root.position.set(MOORED.x, 0, MOORED.z);
     this.group.add(this.boat.root);
     const [x, z] = CANS[Math.floor(Math.random() * CANS.length)];

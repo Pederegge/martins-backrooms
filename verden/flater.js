@@ -37,6 +37,7 @@ export const shared = {
   uSunWay: { value: new THREE.Vector3(0.2, 0.45, 0.87) }, // veien mot sola
   uSunOn: { value: 0 },
   uMoon: { value: 0 }, // 1 der månen skinner på vannet
+  uDeep: { value: 0 }, // 1 når du er under vann på havbanen, og ser månelyset gjennom vannet
   uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
 };
 
@@ -127,6 +128,19 @@ export const FINISH = /* glsl */`
   uniform float uFog, uTime;
   uniform vec3 uFogColour, uShade, uGrade;
   float fogAmount(float d) { return 1.0 - exp(-pow(d * uFog, 1.35)); }
+  uniform float uDeep;
+  // Fargen på vannet den veien du ser: lyst mot månen og flaten, og svart nedover. Alt langt unna går i ett med det, så du ser omrisset av det som er foran.
+  vec3 waterAt(vec3 way) {
+    float up = way.y * 0.5 + 0.5, down = clamp(-cameraPosition.y / 14.0, 0.0, 1.0);
+    vec3 c = mix(vec3(0.0015, 0.008, 0.014), vec3(0.012, 0.056, 0.08), pow(up, 2.6) * (1.0 - 0.35 * down));
+    c += vec3(0.04, 0.125, 0.145) * pow(max(dot(way, normalize(vec3(0.33, 0.62, -0.86))), 0.0), 5.0) * (1.0 - 0.4 * down);
+    return c * uDeep;
+  }
+  vec3 inSea(vec3 c, vec3 p) {
+    if (uDeep <= 0.0) return c;
+    vec3 to = p - cameraPosition; float d = length(to);
+    return c + waterAt(to / max(d, 0.01)) * (1.0 - exp(-pow(d * 0.05, 1.35)));
+  }
   vec3 finish(vec3 c) {
     c = film(c);
     c *= mix(uShade, uGrade, smoothstep(0.0, 0.3, dot(c, vec3(0.33))));
@@ -424,7 +438,11 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           float glint = step(0.98, lucky) * pow(max(dot(normalize(up_ + 0.5 * (vec3(fract(lucky * 71.0), 1.0, fract(lucky * 313.0)) - 0.5)), normalize(toward + normalize(most + vec3(0.0, 1e-3, 0.0)))), 0.0), 40.0);
           c *= 1.0 + 7.0 * glint * smoothstep(4.0, 1.0, reach) * uFine;
         #endif
+        #ifdef SEA // månelyset som slipper ned gjennom flaten, i et nett som beveger seg
+          c *= vLight + vec3(0.05, 0.135, 0.165) * uDeep * (0.22 + max(normalize(cross(dFdx(vWorld), dFdy(vWorld))).y, 0.0)) * (0.7 + 2.6 * pow(max(1.0 - abs(net) * 5.0, 0.0), 2.0)) * smoothstep(-24.0, 0.0, vWorld.y);
+        #else
         c *= vLight;
+        #endif
         #ifdef RELIEF
           c += wet;
         #endif
@@ -483,6 +501,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           f *= 1.0 - 0.45 * uDay; // fargen på husene er et spor, og skal synes på avstand om dagen
         #endif
         c = mix(c, haze, f);
+        #ifdef SEA
+          c = inSea(c, vWorld);
+        #endif
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -555,7 +576,7 @@ export function water() {
           if (uMoon > 0.0) {
             c = (1.0 - 0.8 * fogAmount(d)) * vec3(0.25, 0.5, 0.6) * (0.01 + 0.07 * soft + 0.5 * pow(max(dot(toPoint / d, MOON), 0.0), 26.0) * (0.25 + soft));
             // Fra dypet blir flaten borte i mørket, og den slutter ikke i en skarp kant.
-            c = mix(c, vec3(0.006, 0.035, 0.05) * 0.18, smoothstep(9.0, 26.0, d));
+            c = inSea(c * smoothstep(30.0, 9.0, d), vWorld);
             vec2 off = abs(vWorld.xz - 32.0);
             rim = smoothstep(31.0, 20.0, max(off.x, off.y));
           }
