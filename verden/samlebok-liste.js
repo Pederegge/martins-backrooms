@@ -41,7 +41,7 @@ const TROPHIES = {
   loype: ['Swing through the trees in under 0:45', (r) => r.time < 45], loype2: ['Take the high path in under 1:30', (r) => r.time < 90],
 };
 const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', loype: 'Vine Dash', loype2: 'Sky Dash' };
-const KEPT = { scarf: ["Bo's scarf", 'He lost it in the yellow rooms.'], flower: ["Kiki's flower", 'Look for it in the sea.'], glasses: ["Pip's glasses", 'Look in the crooked houses.'], radio: ['The radio', 'Someone left it on a boat.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
+const KEPT = { scarf: ["Bo's scarf", 'He lost it in the yellow rooms.'], flower: ["Kiki's flower", 'Look in the grass by the crooked houses.'], glasses: ["Pip's glasses", 'Look inside the crooked houses.'], radio: ['The radio', 'Listen in the ruined city.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
 const SPOTS = { krone: ['Above the trees', 'A gold portal high up in the big jungle.'], tretopp: ['The treetops', 'A gold portal behind a wrong picture.'], klosser: ['The blocks', 'A gold portal behind a wrong picture.'], lava: ['The smelter', 'A gold portal on the spaceship.'], jungel: ['The big jungle', 'The green light in the lobby.'] };
 const ROOMS = { 'martins-kart': 'Yellow rooms', havet: 'The sea', bum: 'Crooked houses', ruinbyen: 'Ruined city', oya: 'The island', romskip: 'The spaceship', tretopp: 'The treetops', klosser: 'The blocks', lava: 'The smelter' };
 const ANIMALS = { kapybara: ['Capybara', 'Pet one by the lagoon.'], skilpadde: ['Turtle', 'Pet one on the sand.'], frosk: ['Frog', 'Sneak up on one by the water.'], noodle: ['Noodle', 'Pet him when he swims by.'] };
@@ -74,7 +74,7 @@ export const CHAPTERS = [
     ...PALS, { id: 'venn-max', name: 'Max', hint: 'He waits in the lobby.', of: 1, have: () => Number(owns('max')) },
     // Den som hentes i arenaen etterpå, teller også.
     once('venn-alle', 'All together', 'Bring every friend home.', { have: () => Number(noted('venn-alle') || PALS.every((p) => p.have())) }),
-    ...MEMORIES.map((kind) => once(`minne-${kind}`, KEPT[kind]?.[0] ?? 'A memory', KEPT[kind]?.[1] ?? 'Something a friend has lost.', KEPT[kind]?.[2])),
+    ...[...MEMORIES, 'radio'].map((kind) => once(`minne-${kind}`, KEPT[kind]?.[0] ?? 'A memory', KEPT[kind]?.[1] ?? 'Something a friend has lost.', KEPT[kind]?.[2])),
   ] },
   { key: 'utstyr', name: 'GEAR', colour: '#5f6f86', items: [
     ...part('WEAPONS', [

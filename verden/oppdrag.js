@@ -1,4 +1,5 @@
 // Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom banene, redd vennene dine, og flykt fra arenaen i romjageren.
+import { Between, hasFilm } from './mellomfilm.js';
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
@@ -129,6 +130,7 @@ export class Quest {
     this.game = game;
     this.outfit = game.outfit ??= new Outfit(game); // det du har på deg fra butikken
     game.onFell ??= foe;
+    this.watched = new Set(); // filmene du har sett, se mellomfilm.js
     this.carried = new Set();
     this.placed = new Set();
     this.key = false;     // nøkkelen er satt sammen
@@ -279,7 +281,10 @@ export class Quest {
       // Det er mørkt til brillene vet hvor du er, og så begynner introen.
       game.veil.visible = true;
       game.veil.material.opacity = 1;
-    } else if (!met && !wakes && !bed) this.greet();
+    } else if (!met && !wakes && !bed) {
+      this.between = !this.single && !this.begun && hasFilm(bane.key) && !(this.fight && !this.fight.offering) && !this.watched.has(bane.key); // først en kort film om hvor du er
+      if (!this.between) this.greet();
+    }
   }
 
   // Alle livene er brukt opp. Det du ikke har tatt, ligger på nye steder når banen begynner på nytt.
@@ -382,6 +387,21 @@ export class Quest {
     game.world.morning();
   }
 
+  // Filmen når du kommer hit, og så får du vite hva du skal.
+  tell() {
+    const { game, bane: { key } } = this;
+    this.between = false;
+    this.watched.add(key);
+    this.finale = new Between(game, key, () => {
+      if (this.chapter?.film && this.chapter.premiere) { this.chapter.premiere(true); return; } // den neste filmen begynner i det samme mørket
+      const { travelled } = game;
+      game.travelled = false; // ellers falt du ned i havet en gang til
+      game.arrive(true);
+      game.travelled = travelled;
+      this.greet();
+    });
+  }
+
   // Har du alt gjort noe her? Da er oppgaven du fikk først, feil å gjenta.
   get begun() { return this.unlocked || this.done > 0 || this.carried.size > 0 || Boolean(this.fight && this.game.sword?.owned); }
 
@@ -391,7 +411,7 @@ export class Quest {
       'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() ? 'The story starts here!\nFollow the lights.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: `${this.fight?.friends.ids.length === 0 ? '' : 'Keep your friends alive!\n'}${this.fight?.wave ? 'Get ready!' : 'Pull out the sword.'}`,
-      havet: this.single ? 'Find the 3 pearls.' : 'Kiki is not here!\nFind the 3 pearls.',
+      havet: 'Find the 3 pearls.',
       bum: 'Look inside the houses.\nOne hides the core.',
     }[this.bane.key] ?? '';
     this.game.say(this.single && !this.greeted ? hello(goal) : goal, 6);
@@ -750,6 +770,7 @@ export class Quest {
     // Romvesenene har dere, eller dere er i lufta over arenaen. Da går bare det videre.
     if (['holdt', 'kast'].includes(game.trip?.kind)) { this.friends?.update(delta); this.chapter?.update(delta); }
     if (game.trip || game.scare) return;
+    if (this.between) { this.tell(); return; }
     const { night } = game.world;
     if (this.wasDay && night > 0.02 && !this.late) game.say('The sun is going down.', 4);
     this.wasDay = night < 0.02;
