@@ -10,11 +10,12 @@ import { shared } from './flater.js';
 import { GLOWING, shader } from './kosmos.js';
 import { Drops } from './vann.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
+import { gape } from '../monstre/gap.js';
 import { layArm } from '../monstre/kjemper.js';
 import { aim } from '../monstre/kropp.js';
 import { Fright } from '../monstre/stemme.js';
 
-const FILES = ['./figurer/romvesen.glb', './figurer/romvesen-arm.glb'];
+const FILES = ['./figurer/romvesen-2.glb', './figurer/romvesen-arm.glb'];
 export const WORK = 36.4; // sekunder fra døra går opp til det blir svart
 // Når ting skjer.
 const [OUT, CREEP, PEEK, RISE, LEAN, SCAN, SCANNED, SHOW, PLAN, TOUCH, ARM, TEST, BURN, TURN, HALT, STARE, AGAIN, COVER] = [0.7, 1.5, 4.0, 7.2, 9.3, 11.0, 14.2, 14.6, 16.4, 18.8, 20.8, 23.0, 24.2, 27.4, 29.2, 29.6, 33.4, 34.2];
@@ -23,6 +24,7 @@ export const VISIT = 5.6; // så lenge etter at lyset er tilbake, kommer ansikte
 const JOINTS = 10;
 const SIZE = 0.72;       // hodet er dobbelt så bredt som ditt
 const HAND = 0.3;
+const GLEAM = { Gap: 2.4, Tenner: 2.2 }; // hvor mye lysere gapet er enn huden
 const TAIL = 0.62;       // kroppen ender i en tykk tentakel ned i gulvet
 const SKIN = [0.05, 0.16, 0.11]; // lyset som skinner gjennom huden er grønt, ikke rødt
 const TOP = -0.612;      // så høyt ligger benken
@@ -467,7 +469,12 @@ export class Experiment {
     figure.spot.y -= 1.2;
     figure.update(delta, figure.spot);
     dark(figure);
+    // Når ansiktet er helt inntil deg, åpner gapet seg sakte, og tunga lukter på deg.
+    const wide = smooth(t, STARE + 1.4, STARE + 2.8) * (0.8 + 0.2 * Math.sin(t * 2.3)) * (1 - 0.7 * smooth(t, AGAIN + 0.3, AGAIN + 0.9));
+    gape(figure, wide, wide * (0.55 + 0.45 * Math.sin(t * 3.1)));
     figure.uniforms.uTorch.value = 0.07 * this.close;
+    // Ansiktet er i skygge, men det våte gapet fanger det lille lyset som er.
+    for (const o of figure.meshes) if (GLEAM[o.name]) o.material.color.setScalar(GLEAM[o.name] * (1 + 1.6 * this.close));
     root.visible = true;
     root.position.set(0, 0, 0);
     root.updateWorldMatrix(true, true);
