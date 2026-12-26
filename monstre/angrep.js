@@ -456,7 +456,7 @@ export class Attack {
     const free = go <= 0 || this.slide(Math.sin(hunter.turn) * go, Math.cos(hunter.turn) * go);
     const { ahead, side } = this.seen(player);
     if (ahead > -0.3 && ahead < Math.max(0.55 * size, (how.stop ?? 0.5) + 0.12) && Math.abs(side) < how.wide * size && !this.shielded(player)) return 'treff';
-    if ((last || (!free && !how.charge.crash)) && how.charge && this.runs < (how.again ?? 0)) {
+    if (how.charge && (last || (!free && !how.charge.crash)) && this.runs < (how.again ?? 0)) {
       // Den snur og stormer en gang til.
       this.runs++;
       this.gone = 0;
