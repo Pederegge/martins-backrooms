@@ -1,0 +1,290 @@
+// Spillerens egen kropp. Den følger hodet, og armene følger kontrollerne i VR.
+import * as THREE from 'three';
+import { Figure } from './figur.js';
+import { Alive } from './liv.js';
+import { grow } from './pels.js';
+import { Strokes } from './svommetak.js';
+
+const HIDDEN = 'Hodet';       // delen man ellers ville sett innsiden av
+const LONGEST = 2.3;          // så mye kan armene strekke seg for å nå fram til kontrolleren
+const BENT = 1.25;            // så langt fram kan kroppen bøye seg når du huker deg, i radianer
+const SMALLEST = 0.6;        // og så mye kryper den sammen først
+const STRIDE = { Gå: 2.0, Løp: 3.6 }; // farten bevegelsene er laget for
+
+const homes = new WeakMap(); // hvordan beina står i ro. Filen deles, så dette leses bare én gang
+
+const up = new THREE.Vector3(0, 1, 0);
+const [a, b, c, d, e] = Array.from({ length: 5 }, () => new THREE.Vector3());
+const [q, r] = [new THREE.Quaternion(), new THREE.Quaternion()];
+
+// Vrir en knokkel så den peker i retningen dir.
+export function aim(bone, dir) {
+  bone.getWorldQuaternion(q);
+  r.setFromUnitVectors(e.copy(up).applyQuaternion(q), dir).multiply(q);
+  bone.parent.getWorldQuaternion(q);
+  bone.quaternion.copy(q.invert().multiply(r));
+  bone.updateWorldMatrix(false, true);
+}
+
+// Bøyer armen så hånden havner der kontrolleren er.
+export function bendArm(bones, side, hand, facing, big = 1) {
+  const upper = bones[`Overarm${side}`];
+  const lower = bones[`Underarm${side}`];
+  const palm = bones[`Hånd${side}`];
+  if (!upper || !lower || !palm) return;
+  const shoulder = upper.getWorldPosition(a);
+  let l1 = shoulder.distanceTo(lower.getWorldPosition(b));
+  let l2 = b.distanceTo(palm.getWorldPosition(c));
+  const dir = c.copy(hand.position).sub(shoulder);
+  // Når ikke armen fram, blir den lengre. Da er hånden alltid der kontrolleren er.
+  const more = THREE.MathUtils.clamp(dir.length() / (l1 + l2 - 0.01), 1, LONGEST);
+  if (more > 1) {
+    upper.scale.setScalar(big * more);
+    l1 *= more;
+    l2 *= more;
+  }
+  const away = THREE.MathUtils.clamp(dir.length(), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002);
+  dir.normalize();
+  // Albuen peker ned, litt ut og litt bakover, om ikke hånden selv sier noe annet.
+  const out = side === 'L' ? 1 : -1;
+  const elbow = hand.elbow ? d.copy(hand.elbow) : d.set(Math.cos(facing) * out * 0.5 - Math.sin(facing) * 0.3, -1, -Math.sin(facing) * out * 0.5 - Math.cos(facing) * 0.3);
+  elbow.addScaledVector(dir, -elbow.dot(dir)).normalize();
+  const cos = THREE.MathUtils.clamp((l1 * l1 + away * away - l2 * l2) / (2 * l1 * away), -1, 1);
+  const target = b.copy(shoulder).addScaledVector(dir, away);
+  aim(upper, d.multiplyScalar(Math.sqrt(1 - cos * cos)).addScaledVector(dir, cos).normalize());
+  aim(lower, target.sub(lower.getWorldPosition(a)).normalize());
+  aim(palm, hand.direction);
+}
+
+// Midten av neven, målt fra håndleddet: så langt ut langs fingrene og så langt inn i håndflaten, i meter.
+const [ALONG, INTO] = [0.072, 0.026];
+// Hvor mye fingrene, tuppene og tommelen bøyes når hånden er helt lukket, i radianer.
+const CURL = { Fingre: 1.45, Tupper: 1.75, Tommel: 0.75 };
+const LOOSE = 0.22;   // og så lukket er en hånd som ikke holder noe
+const TWIST = 0.55;   // så mye av vridningen i håndleddet tar underarmen
+
+// Retningen inn i håndflaten når fingers er dit fingrene peker, og thumb dit tommelen peker.
+const inward = (side, fingers, thumb, out) => (side === 'R' ? out.crossVectors(thumb, fingers) : out.crossVectors(fingers, thumb));
+
+// Flytter punktet fra håndleddet til midten av neven. Det er der et skaft skal ligge.
+export function fistAt(side, hand, fingers, thumb, big, out) {
+  inward(side, fingers, thumb, out);
+  return out.multiplyScalar(INTO * big).addScaledVector(fingers, ALONG * big).add(hand.position);
+}
+
+const [frame, turned] = [new THREE.Matrix4(), new THREE.Matrix4()];
+const basis = (fingers, thumb, out) => out.setFromRotationMatrix(turned.makeBasis(e.crossVectors(thumb, fingers).normalize(), a.crossVectors(fingers, e).normalize(), b.copy(fingers).normalize()));
+
+function setWorld(bone, turn) {
+  bone.parent.getWorldQuaternion(q);
+  bone.quaternion.copy(q.invert().multiply(turn));
+  bone.updateWorldMatrix(false, true);
+}
+
+export class PlayerBody {
+  constructor(file, light) {
+    this.figure = new Figure(file, light, { own: true });
+    this.figure.uniforms.uFur.value = 1;
+    grow(this.figure);
+    this.alive = new Alive(this.figure); // ansiktet ser du bare i speil
+    this.root = this.figure.root;
+    for (const m of this.figure.meshes) if (m.name.startsWith(HIDDEN)) m.visible = false;
+    this.root.updateWorldMatrix(true, true);
+    this.height = this.figure.bones.Øyne.getWorldPosition(a).y; // knokkelen Øyne sitter i øyehøyde
+    this.learnHands();
+    this.legs = false;
+    this.strokes = new Strokes();
+    this.reset();
+  }
+
+  // Usynlig: du ser bare så vidt dine egne armer.
+  ghost(on) {
+    if (this.faint === on) return;
+    this.faint = on;
+    for (const { material } of this.figure.meshes) {
+      Object.assign(material, { transparent: on, opacity: on ? 0.16 : 1 });
+      material.needsUpdate = true;
+    }
+  }
+
+  // Husker hvordan hendene og fingrene står i Blender. Der peker fingrene ned og tommelen fram.
+  learnHands() {
+    const [rest, at] = [{}, {}];
+    for (const { skeleton } of this.figure.meshes) {
+      skeleton?.bones.forEach((bone, i) => {
+        if (rest[bone.name]) return;
+        rest[bone.name] = new THREE.Quaternion().setFromRotationMatrix(frame.copy(skeleton.boneInverses[i]).invert());
+        at[bone.name] = new THREE.Vector3().setFromMatrixPosition(frame);
+      });
+    }
+    const home = (way) => basis(way, new THREE.Vector3(0, 0, 1), new THREE.Quaternion()).invert();
+    this.rest = {};
+    this.curls = { L: [], R: [] };
+    this.closed = { L: LOOSE, R: LOOSE };
+    for (const side of ['L', 'R']) {
+      if (!rest[`Hånd${side}`]) continue;
+      this.rest[`Underarm${side}`] = home(at[`Hånd${side}`].clone().sub(at[`Underarm${side}`]).normalize()).multiply(rest[`Underarm${side}`]);
+      this.rest[`Hånd${side}`] = home(new THREE.Vector3(0, -1, 0)).multiply(rest[`Hånd${side}`]);
+      for (const [name, angle] of Object.entries(CURL)) {
+        const bone = this.figure.bones[name + side];
+        if (!bone) continue;
+        const above = rest[bone.parent.name].clone().invert();
+        // Fingrene bøyes rundt tommelens retning. Tommelen legger seg over dem.
+        const axis = new THREE.Vector3(0, name === 'Tommel' ? -1 : 0, name === 'Tommel' ? 0.35 : 1).normalize().multiplyScalar(side === 'R' ? 1 : -1).applyQuaternion(above);
+        this.curls[side].push({ bone, angle, axis, home: above.multiply(rest[bone.name]) });
+      }
+    }
+  }
+
+  // Med bein er det slik apen var før romvesenene tok ham. Uten er det to stubber med bandasje.
+  get legs() { return this.whole; }
+  set legs(on) {
+    this.whole = on;
+    for (const m of this.figure.meshes) {
+      if (m.name.startsWith('Bein')) m.visible = on;
+      if (m.name.startsWith('Stubber')) m.visible = !on;
+    }
+  }
+
+  reset() {
+    this.turn = null;
+    this.last = null;
+    this.speed = 0;
+    this.bent = 0;
+    this.small = 1;
+  }
+
+  // big er hvor store armene er. 1 er vanlig.
+  // swimming og under sier om du er i dypt vann, og om øynene er under flaten.
+  // floor er bakken under deg, når du er på den eller over den.
+  // upward er veien issen peker. Ser du rett ned på deg selv, er det den som sier hvor du er vendt.
+  update(delta, { head, forward, upward = up, inVR, hands, big = 1, swimming = false, under = false, floor = null }) {
+    this.tick = delta;
+    this.clock = (this.clock ?? 0) + delta;
+    const heading = Math.atan2(forward.x - upward.x * forward.y, forward.z - upward.z * forward.y);
+    if (this.turn === null) this.turn = heading;
+    if (this.last) {
+      const moved = Math.hypot(head.x - this.last.x, swimming ? head.y - this.last.y : 0, head.z - this.last.z) / Math.max(delta, 0.001);
+      this.speed += (Math.min(moved, 4) - this.speed) * Math.min(1, delta * 8);
+    }
+    this.last = { x: head.x, y: head.y, z: head.z };
+    const off = Math.atan2(Math.sin(heading - this.turn), Math.cos(heading - this.turn));
+    // I brillene kan du se deg litt til siden uten at kroppen blir med. Ser du ned på den, eller snur du deg mer, følger den helt etter,
+    // og den henger aldri så langt etter at du ser ryggen din eller ingenting når du snurrer rundt.
+    const slack = inVR && this.speed < 0.5 ? (forward.y < -0.5 ? 0.12 : 0.45) : 0;
+    if (Math.abs(off) > slack) this.turning = true;
+    else if (Math.abs(off) < 0.05) this.turning = false;
+    if (this.turning) this.turn += off * Math.min(1, delta * (inVR ? 9 : 20));
+    const lag = Math.atan2(Math.sin(heading - this.turn), Math.cos(heading - this.turn));
+    if (Math.abs(lag) > 0.5) this.turn += lag - Math.sign(lag) * 0.5;
+
+    // Kroppen står litt bak øynene, og mer når du ser ned, slik en ekte kropp gjør.
+    const back = 0.07 + 0.14 * Math.max(0, -forward.y);
+    // Den er like høy som øynene er over bakken når du er i ro. Huker du deg, kryper den sammen like mye, så du fortsatt ser den under deg.
+    // Er du helt nede, bøyer den seg fram i tillegg. Slik går den aldri ned i gulvet.
+    const low = floor === null ? 1 : Math.max(0, head.y - floor) / this.height;
+    const small = THREE.MathUtils.clamp(low, SMALLEST, 1);
+    const bent = Math.min(BENT, Math.acos(Math.min(1, low / small))) * THREE.MathUtils.smoothstep(small - low, 0, 0.1);
+    const soon = delta > 0 ? 1 - Math.exp(-20 * delta) : 0;
+    this.small += (small - this.small) * soon;
+    this.bent += (bent - this.bent) * soon;
+    this.root.scale.setScalar(this.small);
+    this.root.rotation.set(this.bent, this.turn, 0, 'YXZ');
+    // Kroppen henger under hodet.
+    this.root.position.set(0, -this.height * this.small, -back).applyEuler(this.root.rotation).add(head);
+
+    if (inVR || swimming || this.speed < 0.25) this.figure.play('Stå');
+    else {
+      const name = this.speed > 2.7 ? 'Løp' : 'Gå';
+      this.figure.play(name, { speed: this.speed / STRIDE[name] });
+    }
+    this.figure.update(delta, head);
+    for (const side of ['L', 'R']) this.figure.bones[`Overarm${side}`]?.scale.setScalar(big);
+    this.walk(delta);
+    this.alive.update(delta);
+    this.figure.bones.Hode?.rotateX(-this.bent).scale.setScalar(1 / this.small); // i speilet er hodet like stort og ser fortsatt fram
+    this.root.updateWorldMatrix(true, true);
+    for (const side of ['L', 'R']) if (hands[side]) this.reach(side, hands[side], big);
+    if (!inVR) this.swim(delta, head, forward, swimming, under, big);
+  }
+
+  // På skjerm svømmer apen selv, med crawl i flaten og brysttak under vann.
+  swim(delta, head, forward, swimming, under, big) {
+    const { strokes } = this;
+    const pitch = under ? Math.asin(THREE.MathUtils.clamp(forward.y, -0.8, 0.8)) : 0;
+    if (!strokes.update(delta, { swimming, under, speed: this.speed, pitch })) return;
+    for (const side of ['L', 'R']) {
+      const [position, direction] = [new THREE.Vector3(), new THREE.Vector3()];
+      position.copy(strokes.at[side]).applyAxisAngle(up, this.turn).add(head);
+      direction.copy(strokes.to[side]).applyAxisAngle(up, this.turn);
+      if (strokes.on < 1) {
+        const palm = this.figure.bones[`Hånd${side}`];
+        position.lerp(palm.getWorldPosition(a), 1 - strokes.on);
+      }
+      this.reach(side, { position, direction }, big);
+    }
+  }
+
+  // Beina følger med når du går, og stubbene rører litt på seg.
+  walk(delta) {
+    this.step = ((this.step ?? 0) + this.speed * delta * 3.2) % (2 * Math.PI);
+    const much = Math.min(1, this.speed / 1.5) * (this.whole ? 1 : 0.35);
+    for (const [side, half] of [['L', 0], ['R', Math.PI]]) {
+      const w = this.step + half;
+      const { [`Lår${side}`]: thigh, [`Legg${side}`]: shin, [`Fot${side}`]: foot } = this.figure.bones;
+      for (const [bone, angle] of [[thigh, 0.42 * Math.sin(w)], [shin, 0.5 * Math.max(0, Math.cos(w))], [foot, -0.3 * Math.max(0, Math.cos(w))]]) {
+        if (!bone) continue;
+        if (!homes.has(bone)) homes.set(bone, bone.quaternion.clone());
+        const home = homes.get(bone);
+        bone.quaternion.copy(home).multiply(q.setFromAxisAngle(e.set(1, 0, 0), angle * much));
+      }
+    }
+  }
+
+  // Hvor armbåndet skal sitte: fra albuen til håndleddet på høyre arm, og hvor tykk armen er nå.
+  forearm() {
+    const { UnderarmR: lower, HåndR: palm } = this.figure.bones;
+    if (!lower || !palm) return null;
+    return { from: lower.getWorldPosition(new THREE.Vector3()), to: palm.getWorldPosition(new THREE.Vector3()), size: lower.getWorldScale(e).x };
+  }
+
+  // Hvor fort hånden går i forhold til kroppen, jevnet ut.
+  pace(side, position) {
+    const p = (this.paces ??= {})[side] ??= { at: new THREE.Vector3(), fast: 0 };
+    const now = c.copy(position).sub(this.root.position);
+    if (this.tick > 0) p.fast += (Math.min(6, now.distanceTo(p.at) / this.tick) - p.fast) * Math.min(1, this.tick * 14);
+    p.at.copy(now);
+    return p.fast;
+  }
+
+  // Armen når fram til kontrolleren, og hånden vrir seg med håndleddet ditt. hand.fingers og hand.thumb er satt når den holder noe.
+  reach(side, hand, big) {
+    const { bones } = this.figure;
+    const palm = bones[`Hånd${side}`];
+    if (palm) palm.scale.setScalar(1);
+    bendArm(bones, side, hand, this.turn, big);
+    if (!palm) return;
+    const lower = bones[`Underarm${side}`];
+    palm.scale.setScalar(big / lower.getWorldScale(e).x); // en strukket arm skal ikke gi større hender
+    if (!hand.up) return;
+    const [fingers, thumb] = [hand.fingers ?? hand.direction, hand.thumb ?? hand.up];
+    // Underarmen tar en del av vridningen. I ro peker tommelen bort fra albuen.
+    const along = palm.getWorldPosition(new THREE.Vector3()).sub(lower.getWorldPosition(c)).normalize();
+    const away = bones[`Overarm${side}`].getWorldPosition(d).sub(c).negate();
+    away.addScaledVector(along, -away.dot(along)).negate();
+    const want = thumb.clone().addScaledVector(along, -thumb.dot(along));
+    if (away.lengthSq() > 1e-4 && want.lengthSq() > 1e-3) {
+      away.normalize();
+      const twist = Math.atan2(e.crossVectors(away, want).dot(along), away.dot(want));
+      setWorld(lower, basis(along, away.applyAxisAngle(along, twist * TWIST), r).multiply(this.rest[`Underarm${side}`]));
+    }
+    setWorld(palm, basis(fingers, thumb, r).multiply(this.rest[`Hånd${side}`]));
+    // Tomme hender lever litt: flate mot gulvet, rundt en stamme, og fingrene henger etter når hånden går fort.
+    const loose = this.pressing?.[side] ?? LOOSE + 0.035 * Math.sin(this.clock * 1.3 + (side === 'L' ? 0 : 2)) + Math.min(0.2, 0.05 * this.pace(side, hand.position));
+    this.closed[side] += ((hand.hold ?? loose) - this.closed[side]) * (1 - Math.exp(-(this.pressing?.[side] !== undefined ? 30 : 17) * this.tick));
+    for (const { bone, angle, axis, home } of this.curls[side]) bone.quaternion.setFromAxisAngle(axis, angle * this.closed[side]).multiply(home);
+    palm.updateWorldMatrix(false, true);
+  }
+
+  dispose() { this.figure.dispose(); }
+}
