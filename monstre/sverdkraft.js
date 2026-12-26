@@ -65,7 +65,7 @@ function crescentMesh() {
       float d = abs(vAt.y) / max(wide, 0.001);
       float n = soft(vec2(x * 7.0, vAt.y * 9.0 - uTime * 6.0));
       float core = exp(-9.0 * d * d), halo = exp(-2.2 * d * d) * (0.35 + 0.7 * n);
-      gl_FragColor = vec4((vec3(0.85, 0.95, 1.0) * core + vec3(0.10, 0.50, 1.0) * halo) * uOn * smoothstep(1.0, 0.8, abs(x)), 1.0);
+      gl_FragColor = vec4((vec3(0.85, 0.95, 1.0) * core + vec3(0.10, 0.50, 1.0) * halo) * uOn * smoothstep(1.0, 0.8, abs(x)) * smoothstep(0.48, 0.22, abs(vAt.y)), 1.0);
       END;
     }`);
   mesh.geometry = new THREE.PlaneGeometry(2, 1.0, 24, 6);
@@ -94,9 +94,9 @@ function boltMesh() {
         float g = abs(x - path(from, uSeed) - (float(i) * 2.0 - 1.0) * down * 1.9 - path(y, uSeed + 11.0 + float(i)) * 0.35 * step(0.0, down) * min(1.0, down * 6.0));
         light += step(0.0, down) * smoothstep(0.30, 0.0, down) * max(0.0, 0.007 / (g + 0.010) - 0.03);
       }
-      float foot = exp(-60.0 * (x * x * 0.4 + y * y)) * 0.9;
+      float foot = exp(-14.0 * x * x - 500.0 * y * y) * smoothstep(0.0, 0.012, y) * 0.9;
       float on = smoothstep(0.0, 0.10, uAge) * pow(1.0 - uAge, 1.6) * smoothstep(1.0, 0.75, abs(x));
-      gl_FragColor = vec4((vec3(0.35, 0.62, 1.0) * max(light, 0.0) + vec3(0.9, 0.95, 1.0) * smoothstep(0.7, 1.5, light) + vec3(0.2, 0.5, 1.0) * foot) * on, 1.0);
+      gl_FragColor = vec4((vec3(0.35, 0.62, 1.0) * max(light, 0.0) * smoothstep(0.0, 0.012, y) + vec3(0.9, 0.95, 1.0) * smoothstep(0.7, 1.5, light) + vec3(0.2, 0.5, 1.0) * foot) * on, 1.0);
       END;
     }`);
   mesh.geometry = new THREE.PlaneGeometry(2.4, 1, 1, 12).translate(0, 0.5, 0);

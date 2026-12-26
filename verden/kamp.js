@@ -31,6 +31,7 @@ export class Fight {
     wave = Math.min(wave, WAVES.length);
     this.quest = quest;
     this.spot = spot;          // der delene til sverdet dukker opp
+    this.storm = 3;            // det er tre deler til sverdet her, så lynet kommer med den siste
     this.wave = wave;          // hvor mange bølger som har begynt, med bossen
     this.state = 'sverd';      // sverd, pause, slag, del, konsoll og ferdig
     this.wait = 0;
