@@ -80,6 +80,7 @@ export class Lookout extends Raid {
     const { game, group } = this;
     const inside = (x, z) => [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([a, b]) => this.deck(x + a, z + b) !== null);
     const place = { home: { x: 57, z: 33.5, r: 3.6 }, pals: [], perches: [], ground: (x, z) => this.deck(x, z) ?? this.low, free: (x, z) => Math.hypot(x - STUB.x, z - STUB.z) > STUB.r + 0.25 && inside(x, z) };
+    place.route = (m, goal) => (m.x < 34.4 && goal.x > 34.4 && Math.abs(m.z - BRIDGE) > 0.35 ? { x: GATE.x - 0.9, z: BRIDGE } : goal); // midt foran brua først, så de ikke leter langs rekkverket
     loadApes().then((file) => {
       if (this.gone) return;
       this.mates = friends(file, outside, group, place, game.sound, FROM);
