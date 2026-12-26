@@ -282,7 +282,7 @@ export class Max extends Dog {
     const dull = m.blocks(this.x, this.z) || m.armour > 0 || m.roar > 0;
     if (dull) game.spark(at, 8); else game.glint(at, 8);
     m.voice.once(dull ? 'dunk' : 'slag', 0.5, undefined, 1.3);
-    const dead = m.strike(this.x, this.z, game.sword.power, FORCE, 0.3);
+    const dead = m.aid(this.x, this.z, game.sword.power, FORCE);
     if (m.prey) m.prey.had = m.health;
     if (!dead) return;
     game.fell(m, V(hunter.x - this.x, 0, hunter.z - this.z).normalize());

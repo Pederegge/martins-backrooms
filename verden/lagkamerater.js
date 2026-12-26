@@ -9,18 +9,23 @@ import { attackOf } from '../monstre/angrep.js';
 import { Max, hasMax } from './max.js';
 import { pick } from './smaatt.js';
 
-const HEALTH = 2;        // så mange slag tåler de før de blir liggende
+const HEALTH = 3;        // så mange slag tåler de før de blir liggende
 const DOWN = 1.6;        // det første slaget slår dem over ende så lenge, i sekunder
 const FORCE = 0.5;       // og så hardt slår de, der 1 er et vanlig slag med sverdet ditt
 const [WIND, SWING, DONE] = [0.42, 0.56, 0.95]; // sekunder i et slag: når det kommer, når det treffer, og når det er over
 const REACH = 1.15;      // så langt når de, i meter ut fra monsteret
 const HELP = 1.35;       // så nær må du være for å hjelpe en opp
+const WAITS = 5;         // så langt fra titanen eller sjømonsteret venter de når det ikke er noe å slå på, i meter
 const LIFTS = 0.7;       // sekunder det tar
 const PATIENCE = 11;     // så lenge er et monster etter en av dem før det velger på nytt
 const TURN = [3, 6];     // sekunder mellom hver gang et monster får lyst på en av dem
 const LINE = [4, 4.8];    // midt i kampen tegnes ikke omrisset lenger unna enn dette, for å spare brillene
 const ALONE = 0.3;       // så ofte lar det siste monsteret, eller en boss, dem være i fred når det kunne valgt en av dem
 const ROOM = 1.9;        // så langt fra deg holder de seg i kampen, så du kan svinge sverdet og rygge
+const BIG = 10;          // livet til dem som regnes som bosser
+const EASY = [0.3, 1.2]; // sekunder mellom slagene når det er en boss. Da slår de oftere og svakere, se aid i monstre/monster.js
+const SHY = 3.5;         // så lenge holder den som nettopp ble slått av en boss, seg unna
+const TEASE = 0.35;      // så ofte slår de seg på brystet for å lokke en stor en vekk fra deg, mens de venter på en åpning
 const CLOSE = 5.5;       // så langt fra deg går de når ingen er etter dem
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -103,6 +108,13 @@ class Fighter extends Bot {
     return { look: act.from, hands: { L: this.at(0.36, 0.7, 0.1), R: this.at(-0.36, 0.7, 0.1) } };
   }
 
+  // Hopper over det som feier langs bakken.
+  leap(delta, act) {
+    act.high = 0.75 * Math.sin(Math.PI * Math.min(1, act.time / act.length));
+    if (!act.said) { act.said = true; this.cry('sjimp-rop', 0.7); }
+    return { look: this.at(0, 0.8, 3), hands: { L: this.at(0.34, 0.85, 0.12), R: this.at(-0.34, 0.85, 0.12) } };
+  }
+
   // På vakt, med sverdet foran seg.
   guard(delta, act) {
     const m = act.foe;
@@ -134,6 +146,32 @@ class Fighter extends Bot {
   }
 }
 
+// Titanen og sjømonsteret er for store til å være vanlige monstre. For vennene er dette det de når av dem akkurat nå,
+// og det oppfører seg som et monster: en ankel, nakken, eller en arm som ligger i sanden.
+class Part {
+  constructor(huge, mate) {
+    Object.assign(this, { huge, mate, hit: null, away: 0, sunk: 0, armour: 0, roar: 0, opened: 0, attack: null, prey: null });
+    this.kind = { size: 1.6, health: huge.boss.whole };
+    this.hunter = { x: huge.x, z: huge.z, stun: 0 };
+    this.root = { visible: true, position: V(0, 0, 0) };
+    this.voice = { once: (...sound) => { if (this.hit) huge.game.hitVoice(this.hit.at)?.once(...sound); } };
+  }
+
+  get health() { return this.huge.boss.health; }
+
+  blocks() { return false; }
+
+  update() {
+    const { huge, hunter, root } = this;
+    this.hit = huge.within(this.mate);
+    const { x, y = 0, z } = this.hit?.at ?? huge;
+    Object.assign(hunter, { x, z });
+    root.position.y = this.hit ? Math.max(0, Math.min(y - 0.6, 0.8)) : 1.5;
+  }
+
+  aid() { if (this.hit) this.huge.sting(this.hit, this.mate); return false; }
+}
+
 export class Team extends Squad {
   // Har du med Max, er han med i stedet for den ene av dem. Da er dere like mange uansett.
   constructor(chapter, count = hasMax() ? 1 : 2) {
@@ -157,6 +195,15 @@ export class Team extends Squad {
   }
 
   get fighting() { return this.chapter.state === 'slag'; }
+  // Det av titanen eller sjømonsteret som b kan slå på, hvis en av dem er her.
+  part(b) {
+    const { huge } = this.chapter;
+    if (!huge?.alive || huge.state === 'opp') return b.part = null;
+    if (b.part?.huge !== huge) b.part = new Part(huge, b);
+    b.part.update();
+    return b.part;
+  }
+
   get foes() { return this.game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0); }
 
   // Alt begynner på nytt.
@@ -196,12 +243,16 @@ export class Team extends Squad {
     for (const b of this.bots) {
       b.armed = this.chapter.state !== 'sverd';
       b.rest -= delta;
-      b.update(delta, head, b.floored ? this.lie(b, delta) : this.fighting ? this.fight(b, delta, foes) ?? { x: b.x, z: b.z } : this.relax(b, delta));
+      b.shy = (b.shy ?? 0) - delta;
+      const part = this.fighting && this.part(b);
+      b.update(delta, head, b.floored ? this.lie(b, delta) : this.fighting ? this.fight(b, delta, foes, part) ?? { x: b.x, z: b.z } : this.relax(b, delta));
+      if (part && !b.floored && !b.hunter) part.huge.fend({ x: b.x, z: b.z }, b.chimp);
       b.chimp.root.visible = gap(b, head) < 34;
     }
     const { max } = this;
     if (!max) return;
-    if (this.fighting) max.fight(delta, foes, max.hunter); else max.follow(delta);
+    const part = this.fighting && this.part(max);
+    if (this.fighting) max.fight(delta, part?.hit ? [...foes, part] : foes, max.hunter); else max.follow(delta);
     max.root.visible = gap(max, head) < 34;
   }
 
@@ -235,9 +286,11 @@ export class Team extends Squad {
 
   // --- Kampen ---
 
-  fight(b, delta, foes) {
+  fight(b, delta, foes, part = null) {
     const { head } = this.game;
     if (b.pause > 0) return null;
+    const run = part && this.clear(b, delta, part.huge);
+    if (run) return run;
     // Et slag er på vei. Oppdager den det i tide, kaster den seg unna.
     const { hunter: mine } = b;
     if (mine?.attack && !mine.attack.done) {
@@ -263,14 +316,16 @@ export class Team extends Squad {
       this.lift(mate, delta);
       return { x: b.x, z: b.z, act: 'point', more: { to: mate.head, cry: 'sjimp-klynk2', said: true } };
     }
-    if (!b.foe || !foes.includes(b.foe) || (b.rethink -= delta) < 0) this.target(b, foes);
+    const all = part ? [...foes, part] : foes;
+    if (!b.foe || !all.includes(b.foe) || (b.rethink -= delta) < 0) this.target(b, all);
     const foe = b.foe;
     if (!foe) return gap(b, head) > CLOSE ? { x: head.x, z: head.z, close: 3, speed: b.who.speed } : { x: b.x, z: b.z, act: 'search' };
     const { hunter } = foe;
     const far = gap(b, hunter);
     const near = foes.filter((m) => gap(m.hunter, b) < 2.8).length;
     // Blir det for mange, eller er den skadet, trekker den seg mot deg.
-    if ((near > 1 && b.who.nerve < 0.6) || (b.health < 2 && near && b.who.nerve < 0.9)) {
+    const boss = foe.kind.health >= BIG;
+    if ((near > 1 && b.who.nerve < 0.6) || (boss ? b.shy > 0 : b.health < 2 && near && b.who.nerve < 0.9)) {
       b.feeling = 'scared';
       const at = this.retreat(b, hunter);
       return { ...at, close: 0.3, speed: b.who.speed * 1.1 };
@@ -279,22 +334,52 @@ export class Team extends Squad {
     const reach = REACH * 0.72 + 0.34 * foe.kind.size;
     if (b.rest <= 0) {
       // Den som er på vei til å slå, er farlig å gå inn på. Det ser ikke alle.
-      const wild = foe.attack && !foe.attack.done && b.sees(hunter) && Math.random() < b.who.wits;
+      const wild = foe === part && !part.hit ? true : foe.attack && !foe.attack.done && b.sees(hunter) && Math.random() < b.who.wits;
       if (far < reach + 0.2 && !wild) {
         b.stop('strike', DONE, { foe });
-        b.rest = between(0.7, 2.4) + (1 - b.who.nerve);
+        b.rest = boss ? DONE + between(...EASY) + 0.6 * (1 - b.who.nerve) : between(0.7, 2.4) + (1 - b.who.nerve);
         b.side = Math.random() < 0.5 ? 1 : -1;
         return null;
       }
       if (!wild) return { x: hunter.x, z: hunter.z, close: reach * 0.95, speed: b.who.speed * 1.05, look: { x: hunter.x, y: 1, z: hunter.z } };
     }
     // Mens den venter på en åpning, går den rundt monsteret.
-    const ring = 1.7 + 0.7 * foe.kind.size;
+    const ring = foe === part && !part.hit ? WAITS : 1.7 + 0.7 * foe.kind.size;
+    if (part && (b.tease = (b.tease ?? 3) - delta) < 0) {
+      b.tease = between(3, 6);
+      if (Math.random() < TEASE + 0.4 * b.who.nerve) { part.huge.stung = b; b.cry('sjimp-rop', 1.1); b.stop('beat', 1.1); return null; }
+    }
     if (Math.abs(far - ring) < 0.8 && Math.sin(b.time * 0.9 + b.size * 40) > -0.2) return { x: b.x, z: b.z, act: 'guard', more: { foe } };
     const a = Math.atan2(b.x - hunter.x, b.z - hunter.z) + 0.55 * (b.side ??= 1);
     const at = { x: hunter.x + Math.sin(a) * ring, z: hunter.z + Math.cos(a) * ring };
     if (!this.free(at.x, at.z)) { b.side *= -1; return { x: b.x, z: b.z, act: 'guard', more: { foe } }; }
     return { ...at, close: 0.25, speed: b.who.speed * 0.8, look: { x: hunter.x, y: 1, z: hunter.z } };
+  }
+
+  // Et merke på bakken: der kommer foten, hånden, armen eller en stein. Den som skjønner det i tide, løper ut av det, og en hånd som feier, hopper den over.
+  clear(b, delta, huge) {
+    const mark = huge.rocks.list.filter((o) => o.time > 0 && gap(o, b) < o.wide + 0.35).sort((x, y) => x.time - y.time)[0];
+    if (!b.notices('merke', Boolean(mark), delta, 1 + 1.6 * b.who.nerve)) return null;
+    if (!mark) return null;
+    if (mark.swept) {
+      if (mark.time > 0.22 || Math.random() > 0.5 + 0.5 * b.who.wits) return mark.time > 0.22 ? { x: b.x, z: b.z, act: 'guard', more: { foe: b.part } } : null;
+      b.stop('leap', 0.75);
+      return null;
+    }
+    const way = Math.atan2(b.x - mark.x, b.z - mark.z);
+    const out = [way, way + 0.8, way - 0.8, way + 1.6, way - 1.6].map((a) => ({ x: mark.x + Math.sin(a) * (mark.wide + 0.9), z: mark.z + Math.cos(a) * (mark.wide + 0.9) })).find((o) => this.free(o.x, o.z));
+    b.feeling = 'scared';
+    return out && { ...out, close: 0.2, speed: b.who.speed * 1.25 };
+  }
+
+  // Noe stort traff bakken her. once er slaget, så ingen blir truffet to ganger av det samme.
+  smashed(at, wide, once = null) {
+    for (const b of [...this.bots, this.max]) {
+      if (!b || b.floored || b.hunter || gap(b, at) > wide || b.act?.high > 0.15 || b.act?.name === 'knocked') continue;
+      if (once && (once.met ??= new Set()).has(b)) continue;
+      once?.met.add(b);
+      if (b !== this.max || Math.random() < 0.4) this.hurt(b);
+    }
   }
 
   // Velger hvem den går etter: den som er etter den, en som plager deg, eller den nærmeste den ser.
@@ -303,7 +388,7 @@ export class Team extends Squad {
     const { head } = this.game;
     const other = this.bots.find((o) => o !== b)?.foe;
     const worth = (m) => -gap(m.hunter, b) + (m === b.hunter ? 6 : 0) + (m.attack && !m.prey && gap(m.hunter, head) < 3 ? 3 * b.who.nerve : 0) - (m === other && foes.length > 1 ? 3 : 0) + (m.opened > 0 ? 2 : 0) + between(-2, 2) * (1.2 - b.who.wits);
-    b.foe = foes.filter((m) => m === b.hunter || b.sees(m.hunter, 16) || gap(m.hunter, b) < 4).map((m) => [worth(m), m]).sort((x, y) => y[0] - x[0])[0]?.[1] ?? null;
+    b.foe = foes.filter((m) => m === b.hunter || m === b.part || b.sees(m.hunter, 16) || gap(m.hunter, b) < 4).map((m) => [worth(m), m]).sort((x, y) => y[0] - x[0])[0]?.[1] ?? null;
   }
 
   retreat(b, from) {
@@ -322,7 +407,7 @@ export class Team extends Squad {
   land(b, m) {
     const { game } = this;
     const { hunter } = m;
-    if (m.away > 0 || m.sunk > 0.5 || !m.root.visible) return;
+    if (m.away > 0 || m.sunk > 0.5 || !m.root.visible || (m instanceof Part && !m.hit)) return;
     const off = Math.abs(wrap(Math.atan2(hunter.x - b.x, hunter.z - b.z) - b.chimp.heading));
     const hit = gap(b, hunter) < REACH + 0.42 * m.kind.size && off < 0.7 && Math.random() < 0.6 + 0.35 * b.who.wits;
     if (!hit) return;
@@ -330,7 +415,7 @@ export class Team extends Squad {
     const dull = m.blocks(b.x, b.z) || m.armour > 0 || m.roar > 0;
     if (dull) game.spark(at, 10); else game.glint(at, 9);
     m.voice.once(dull ? 'dunk' : 'slag', 0.6, undefined, 1.2);
-    const dead = m.strike(b.x, b.z, game.sword.power, FORCE, 0.3);
+    const dead = m.aid(b.x, b.z, game.sword.power, FORCE);
     if (m.prey) m.prey.had = m.health;
     if (!dead) return;
     game.fell(m, V(hunter.x - b.x, 0, hunter.z - b.z).normalize(), false);
@@ -379,11 +464,12 @@ export class Team extends Squad {
 
   calm() { for (const m of this.game.monsters ?? []) if (m.prey) this.release(m); }
 
-  hurt(b, m) {
+  hurt(b, m = null) {
     const { game } = this;
-    if (b === this.max) { this.release(m); b.hurt(); return; }
+    if (m) this.release(m);
+    if (b === this.max) { b.hurt(); return; }
     b.health--;
-    this.release(m);
+    b.shy = m && m.kind.health < BIG ? 0 : SHY + DOWN;
     game.spark(V(b.x, b.chimp.ground + 0.5, b.z), 16);
     b.cry(pick(['sjimp-skrik', 'sjimp-skrik2']), 1.2);
     b.forget();
@@ -412,7 +498,7 @@ export class Team extends Squad {
     if (b.helped < LIFTS) return;
     const { game } = this;
     this.heal(b);
-    b.health = 2;
+    b.health = HEALTH;
     b.stop('hop', 1);
     this.flash(b, 1.2);
     game.sound.from('liv', [b.x, 0.8, b.z], { level: 0.7, rate: 1.2, reach: 5 });
