@@ -216,6 +216,7 @@ export async function build(bane, renderer) {
     ground: surface({ map: asfalt, relief: asfaltR, over: grus, overRelief: grusR, bright: 1.9, deep: 1.1, dust: 0.25 }),
     sand: grit(sandMap, { pale: 0.42, bright: 1.15, side: THREE.FrontSide, relief: 0.05, ground: true }),
     things: surface({ map: (await props).map, bump: 0.03, bright: 1.6, dust: 0.3 }),
+    soaked: surface({ map: (await props).map, bump: 0.05, bright: 1.25, dust: 0, wet: 0.9 }), // det samme bildet, gjennomvått
     wall: surface({ map: puss, relief: pussR, bright: 1.55, streaks: 0.5, dust: 0.35, side: THREE.DoubleSide }),
     concrete: surface({ map: betong, relief: betongR, bright: 1.9, streaks: 0.45, dust: 0.35, side: THREE.DoubleSide }),
     edge: surface({ map: grus, relief: grusR, bright: 1.5, deep: 1.3, dust: 0.15, side: THREE.DoubleSide }),
@@ -294,7 +295,7 @@ export async function build(bane, renderer) {
   const ash = falling(260);
   const puffs = new Puffs(shared.uNoise);
   group.add(gate.group, breach.group, sky, ash, puffs.mesh);
-  return place(group, { gate, breach, puffs, ash, sky, sea, mats, titan, roads, kraken, mood: 'by', fires, dispose: () => { kraken.dispose(); fires.dispose(); }, update: (delta, head) => {
+  return place(group, { props: (await props).shapes, gate, breach, puffs, ash, sky, sea, mats, titan, roads, kraken, mood: 'by', fires, dispose: () => { kraken.dispose(); fires.dispose(); }, update: (delta, head) => {
     gate.update(delta);
     fires.update(air.uTime.value, head);
     breach.update(delta);
