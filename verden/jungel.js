@@ -148,7 +148,7 @@ function instanced(base, places, material, more = null) {
 }
 
 // En stamme med brettrøtter som brer seg ut over bakken. Røttene er skarpe nederst og går i ett med stammen lenger oppe.
-function trunkShape({ x, y, z, r, tall, sides, rows, roots, seed, broken = 0 }) {
+export function trunkShape({ x, y, z, r, tall, sides, rows, roots, seed, broken = 0 }) {
   const at = [];
   const uv = [];
   const ao = [];

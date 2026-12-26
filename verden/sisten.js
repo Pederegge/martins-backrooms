@@ -13,6 +13,7 @@ import { clock as mmss } from './smaatt.js';
 
 const STORE = `chimps.sisten${TESTING ? '.test' : ''}`;
 const PALS = 5;
+const FEWER = 2;         // når de fire vennene dine er her også, se villstubbe.js
 const HEAD = 9;          // sekunder forsprang
 const ROUND = 150;       // sekunder du må holde ut
 const REACH = 1.05;      // så nær må den være for å ta deg
@@ -143,7 +144,7 @@ class Player extends Resident {
 export class Tag extends Squad {
   constructor(chapter) {
     const { game, group, bane } = chapter;
-    super(game, group, { count: PALS, door: { x: CAMP.x, z: CAMP.z + 1 }, Kind: Player, guide: null, blind: (bot, at) => this.veiled(bot, at) });
+    super(game, group, { count: chapter.stump?.friends ? FEWER : PALS, door: { x: CAMP.x, z: CAMP.z + 1 }, Kind: Player, guide: null, blind: (bot, at) => this.veiled(bot, at) });
     Object.assign(this, { chapter, bane, ways: new Ways(bane), state: 'leir', left: 0, you: false, first: [], rounds: 0, safe: SAFE, clap: 0, wait: 1 });
     this.gate = bane.things.find((t) => t.type === 'portal');
     this.place.home = { x: CAMP.x, z: CAMP.z, r: 6 };
@@ -236,7 +237,7 @@ export class Tag extends Squad {
   get near() { const { head } = this.game; return Math.hypot(head.x - DRUM.x, head.z - DRUM.z) < 1.9; }
 
   beat() {
-    if (this.clap > 0) return;
+    if (this.clap > 0 || this.panic) return;
     this.clap = 0.8;
     const { game } = this;
     const at = [DRUM.x, this.drum.position.y + 0.85, DRUM.z];
@@ -362,7 +363,7 @@ export class Tag extends Squad {
     if (this.on && !game.trip) this.play(delta);
     for (const b of this.bots) {
       b.cool = (b.cool ?? 0) - delta;
-      const wish = !this.on ? this.life.update(b, delta) : b.red ? this.hunt(b, delta) : this.run(b, delta);
+      const wish = this.panic ? this.panic(b, delta) : !this.on ? this.life.update(b, delta) : b.red ? this.hunt(b, delta) : this.run(b, delta);
       b.update(delta, head, b.tied || b.pause > 0 ? null : wish);
       this.colour(b, delta, head);
     }
