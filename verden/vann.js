@@ -3,8 +3,12 @@ import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { shared } from './flater.js';
 
-const DROPS = 170;
+const DROPS = 420;
 export const SURFACE = -0.07;   // vannflaten tegnes så langt under kanten
+const SLAP = 0.7;        // så fort må hånden gå gjennom flaten før det spruter, i meter i sekundet
+const SKIM = 1.3;        // og så fort langs flaten før den drar med seg en skvett
+const NEAR = 0.14;       // så nær flaten er hånden når den skummer
+const AGAIN = 0.07;      // sekunder mellom hver skvett fra den samme hånden
 const FALL = 7;
 const MURK = [0.02, 0.2, 0.24];
 const THICK = 0.13;      // så tett er vannet å se gjennom
@@ -91,7 +95,7 @@ export class Water {
     this.lit = { value: 0.4 };
     this.drops = new Drops(scene, DROPS, [0.7, 0.9, 0.95], { lit: this.lit });
     const flat = new THREE.PlaneGeometry(2.4, 2.4).rotateX(-Math.PI / 2);
-    this.rings = Array.from({ length: 3 }, () => {
+    this.rings = Array.from({ length: 5 }, () => {
       const uniforms = { uLit: this.lit, uAge: { value: 1 } };
       return new THREE.Mesh(flat, new THREE.ShaderMaterial({ ...ringShader, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     });
@@ -140,23 +144,41 @@ export class Water {
       this.time = 0;
       this.splash(game, head.x + game.forward.x * 0.5, surface, head.z + game.forward.z * 0.5, 0.3);
     }
-    if (deep && !under) {
-      const hands = game.hands();
-      for (const [side, h] of Object.entries(hands)) {
-        const { dip } = arms.hands[side];
-        if (dip > 1.2) this.splash(game, h.position.x, surface, h.position.z, Math.min(0.4, dip / 12));
-      }
-    }
+    this.paddle(delta, game);
     this.fly(delta);
   }
 
-  // hard går fra 0 til 1.
-  splash(game, x, y, z, hard) {
+  // Hendene mot vannflaten, også der det er så grunt at du går. Slår du, spruter det opp, og stryker du bortover, går skvetten den veien.
+  paddle(delta, game) {
+    if (!game.inVR || this.under || delta <= 0) return;
+    for (const [side, h] of Object.entries(game.hands())) {
+      const p = h.position;
+      const was = (this.palms ??= {})[side];
+      const now = this.palms[side] = { at: p.clone(), wait: Math.max(0, (was?.wait ?? 0) - delta) };
+      if (!was || !game.bane.waterAt(Math.floor(p.x / CELL), Math.floor(p.z / CELL))) continue;
+      const surface = (game.bane.groundAt?.(p.x, p.z) ?? 0) + SURFACE;
+      const speed = p.clone().sub(was.at).divideScalar(delta);
+      if (speed.length() > 25 || now.wait > 0) continue;
+      const [low, high] = [Math.min(p.y, was.at.y), Math.max(p.y, was.at.y)];
+      const through = low < surface && high >= surface && Math.abs(speed.y) > SLAP;
+      const along = Math.hypot(speed.x, speed.z);
+      if (!through && !(along > SKIM && Math.abs(p.y - surface) < NEAR)) continue;
+      now.wait = AGAIN;
+      const force = through ? Math.max(-speed.y, 0.6 * speed.y, 0.5 * along) : 0.6 * along;
+      const hard = THREE.MathUtils.clamp(force / 7, 0.06, through ? 0.8 : 0.4);
+      this.splash(game, p.x, surface, p.z, hard, { x: speed.x * 0.55, z: speed.z * 0.55 });
+      game.shudder?.(0.15 + 0.5 * hard, 25 + 45 * hard, side);
+    }
+  }
+
+  // hard går fra 0 til 1. way er farten vannet tar med seg bortover.
+  splash(game, x, y, z, hard, push = null) {
     this.drops.burst(Math.round(12 + 110 * hard), y, (d) => {
       const way = Math.random() * Math.PI * 2;
       const out = (0.3 + Math.random()) * (0.4 + hard);
       d.at.set(x + Math.cos(way) * 0.25 * hard, y, z + Math.sin(way) * 0.25 * hard);
       d.speed.set(Math.cos(way) * out, (0.8 + Math.random() * 1.6) * (0.6 + hard), Math.sin(way) * out);
+      if (push) { const share = 0.5 + 0.5 * Math.random(); d.speed.x += THREE.MathUtils.clamp(push.x, -4, 4) * share; d.speed.z += THREE.MathUtils.clamp(push.z, -4, 4) * share; }
     });
     const ring = this.rings.reduce((a, b) => (a.material.uniforms.uAge.value > b.material.uniforms.uAge.value ? a : b));
     ring.position.set(x, y + 0.015, z);
