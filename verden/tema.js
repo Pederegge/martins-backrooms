@@ -135,7 +135,7 @@ export const THEMES = {
   })) },
 };
 
-// Golden Ape: en agent på tå i et betongrom. Dempet bass, metall som kveles med en gang, og kjølige synther som kommer nærmere mens tiden går.
+// Gun Ape PvP: en agent på tå i et betongrom. Dempet bass, metall som kveles med en gang, og kjølige synther som kommer nærmere mens tiden går.
 // kit betyr at trommesettet i hands tar over for hjertet. Rundene er skrevet i e, og hører til hver sin basslinje.
 const sneak = (root, ...lead) => [[0, root, 1.1, 1], [3, root, 0.8, 0.85], [6, root, 1.1, 0.95], [10, root, 0.8, 0.88], [12, lead[0], 0.8, 0.8], [14, lead[1], 1, 0.9]];
 const patrol = (root, lead) => [[0, root, 1.4, 1], [6, root, 0.8, 1], [14, lead, 0.9, 1]];

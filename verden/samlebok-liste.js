@@ -7,7 +7,7 @@ import { note, noted } from './funn.js';
 import { HATS, open } from './hatter.js';
 import { LOCKS, earned } from './laaser.js';
 import { PLACES } from './lagret.js';
-import { BOSSES, ORDER } from './lett.js';
+import { BOSSES, DUEL_NAME, ORDER } from './lett.js';
 import { MEMORIES } from './minne.js';
 import { foundIn } from './nuggets.js';
 import { hasPlace, owns } from './oppgaver.js';
@@ -40,7 +40,7 @@ const TROPHIES = {
   ettliv: ['Get home with one life', (r) => r.time > 0], tennis: ['Win a match on the TV', (r) => r.wins > 0], brawl: ['Win a fight on the TV', (r) => r.wins > 0],
   loype: ['Swing through the trees in under 0:45', (r) => r.time < 45], loype2: ['Take the high path in under 1:30', (r) => r.time < 90],
 };
-const CUPS = { gladiator: 'Gladiator', duell: 'Golden Ape', overlev: 'Build to survive', kokos: 'Coconut throw', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', loype: 'Vine Dash', loype2: 'Sky Dash' };
+const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', loype: 'Vine Dash', loype2: 'Sky Dash' };
 const KEPT = { scarf: ["Bo's scarf", 'He lost it in the yellow rooms.'], flower: ["Kiki's flower", 'Look for it in the sea.'], glasses: ["Pip's glasses", 'Look in the crooked houses.'], radio: ['The radio', 'Someone left it on a boat.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
 const SPOTS = { krone: ['Above the trees', 'A gold portal high up in the big jungle.'], tretopp: ['The treetops', 'A gold portal behind a wrong picture.'], klosser: ['The blocks', 'A gold portal behind a wrong picture.'], lava: ['The smelter', 'A gold portal on the spaceship.'], jungel: ['The big jungle', 'The green light in the lobby.'] };
 const ROOMS = { 'martins-kart': 'Yellow rooms', havet: 'The sea', bum: 'Crooked houses', ruinbyen: 'Ruined city', oya: 'The island', romskip: 'The spaceship', tretopp: 'The treetops', klosser: 'The blocks', lava: 'The smelter' };

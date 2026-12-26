@@ -1,8 +1,8 @@
-// Tingene i Golden Ape: kassene, det man plukker opp, skiltet, tallene som flyr opp, og viseren for liv og skudd.
+// Tingene i modusen der alle er mot alle: kassene, det man plukker opp, skiltet, tallene som flyr opp, og viseren for liv og skudd.
 // Reglene står i duellregler.js, og banen og runden i gullape.js.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { DUEL as D } from './lett.js';
+import { DUEL as D, DUEL_NAME } from './lett.js';
 import { Pile } from './ruinlys.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 import { goldNut, nut } from './kokos.js';
@@ -42,14 +42,58 @@ export function lightAt(light, x, y, z, n = [0, 0, 0]) {
   return [0, 1, 2].map((c) => 0.1 + 2.2 * (l[c] + l[3 + c] + l[6 + c]));
 }
 
+// Lyset fra lampene legges inn i hvert hjørne av det som står fast.
+function bake({ position: p, normal: n, tint }, light) {
+  for (let i = 0; i < p.length; i += 3) {
+    const l = lightAt(light, p[i] + n[i] * 0.1, p[i + 1], p[i + 2] + n[i + 2] * 0.1, [n[i], n[i + 1], n[i + 2]]);
+    const low = 0.5 + 0.5 * smooth(p[i + 1], 0, 0.4);
+    for (let c = 0; c < 3; c++) tint[i + c] *= l[c] * low;
+  }
+}
+
+// De høye stedene: et gulv av planker på bjelker, ramper opp til det og rekkverk rundt.
+export function decking(decks, fences, light, map, slopes = []) {
+  const pile = new Pile();
+  const [wood, beam, edge] = [[1.05, 0.9, 0.66], [0.62, 0.5, 0.36], [0.45, 1.05, 0.8]];
+  for (const { x, y, w, h, high, ramps, low = 0 } of decks) {
+    const [mid, tall] = [(high + low) / 2, high - low];
+    // I biter, så lyset fra lampene blir jevnt.
+    for (let j = 0; j < h * 2; j++) for (let i = 0; i < w * 2; i++) pile.box([(x + i / 2 + 0.25) * 2, mid, (y + j / 2 + 0.25) * 2], [0.985, tall, 0.985], { tint: (i + j) % 2 ? wood : wood.map((c) => c * 0.9), scale: 0.5, under: false });
+    for (const [rx, ry, way] of ramps) {
+      const turn = { s: 0, ø: Math.PI / 2, n: Math.PI, v: -Math.PI / 2 }[way];
+      const at = (u, v, up) => { const [sin, cos] = [Math.sin(turn), Math.cos(turn)]; return [(rx + 0.5) * 2 + u * cos + v * sin, up, (ry + 0.5) * 2 - u * sin + v * cos]; };
+      const n = 8;
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [-1 + 2 * i / n, -1 + 2 * (i + 1) / n - 0.02];
+        const up = (v) => low + 0.012 + (tall - 0.012) * (v + 1) / 2;
+        pile.quad(at(1, a, up(a)), at(-1, a, up(a)), at(-1, b, up(b)), at(1, b, up(b)), i % 2 ? wood : wood.map((c) => c * 0.86), null, 0.5);
+      }
+    }
+  }
+  // Rekkverket: tett nederst, så man kan gjemme seg bak det, og en malt planke øverst.
+  for (const { x, z, wide, deep, high, low = 0 } of fences) {
+    pile.box([x, (high + low) / 2, z], [wide - 0.04, high - low - 0.06, deep - 0.04], { tint: beam, scale: 0.5, under: false });
+    pile.box([x, high - 0.045, z], [wide, 0.09, deep], { tint: edge, scale: 0.5 });
+  }
+  // Plankebruer mellom to høyder, langs x.
+  for (const { x0, x1, z0, z1, h0, h1 } of slopes) {
+    const n = 10;
+    const [at, up] = [(i) => x0 + (x1 - x0) * i / n, (i) => h0 + (h1 - h0) * i / n + 0.02];
+    for (let i = 0; i < n; i++) pile.quad([at(i), up(i), z1], [at(i + 1) - 0.02, up(i + 1), z1], [at(i + 1) - 0.02, up(i + 1), z0], [at(i), up(i), z0], i % 2 ? wood : wood.map((c) => c * 0.86), null, 0.5);
+    for (const [z, a, b] of [[z0, x1, x0], [z1, x0, x1]]) pile.quad([a, h0, z], [b, h0, z], [b, b === x1 ? h1 : h0, z], [a, a === x1 ? h1 : h0, z], beam, null, 0.5);
+  }
+  bake(pile, light);
+  return pile.mesh(lit(map, { pale: 0.35, bright: 3 }));
+}
+
 // --- Kassene ---
 
-// spots er { x, z, turn, high, wide }. Lave kan du se over, høye skjuler deg helt.
+// spots er { x, z, turn, low, tall, wide }: low er gulvet, og tall er høyden på kassen. Lave kan du se over, høye skjuler deg helt.
 export function crates(spots, light, map) {
   const pile = new Pile();
-  for (const [i, { x, z, turn, wide, high }] of spots.entries()) {
+  for (const [i, { x, z, turn, wide, low, tall: high }] of spots.entries()) {
     const rot = M().makeRotationY(turn);
-    const at = (a, b, c) => V(a, b, c).applyMatrix4(rot).add(V(x, 0, z)).toArray();
+    const at = (a, b, c) => V(a, b, c).applyMatrix4(rot).add(V(x, low, z)).toArray();
     const wood = [[1.05, 0.9, 0.66], [0.95, 0.85, 0.7], [1.15, 0.92, 0.6]][i % 3];
     const edge = i % 2 ? [1.7, 0.55, 0.2] : [0.45, 1.05, 0.8]; // malte kanter, så de er lette å se
     const w = wide - 0.06;
@@ -63,17 +107,11 @@ export function crates(spots, light, map) {
     for (let s = 0; s < 4; s++) {
       const side = M().makeRotationY(turn + s * Math.PI / 2);
       const lean = side.clone().multiply(M().makeRotationZ(Math.atan2(high, wide) * (s % 2 ? 1 : -1)));
-      const mid = V(0, high / 2, wide / 2 - 0.02).applyMatrix4(side).add(V(x, 0, z));
+      const mid = V(0, high / 2, wide / 2 - 0.02).applyMatrix4(side).add(V(x, low, z));
       pile.box(mid.toArray(), [Math.hypot(high, wide) - 0.34, 0.13, 0.05], { turn: lean, tint: edge.map((c) => c * 0.9), scale: 0.6 });
     }
   }
-  // Lyset fra lampene legges inn i hvert hjørne.
-  const { position: p, normal: n, tint } = pile;
-  for (let i = 0; i < p.length; i += 3) {
-    const l = lightAt(light, p[i] + n[i] * 0.1, p[i + 1], p[i + 2] + n[i + 2] * 0.1, [n[i], n[i + 1], n[i + 2]]);
-    const low = 0.5 + 0.5 * smooth(p[i + 1], 0, 0.4);
-    for (let c = 0; c < 3; c++) tint[i + c] *= l[c] * low;
-  }
+  bake(pile, light);
   const mesh = pile.mesh(lit(map, { pale: 0.35, bright: 3 }));
   // Myke skygger under dem.
   const shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
@@ -81,7 +119,7 @@ export function crates(spots, light, map) {
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying vec2 vUv; void main() { vec2 e = smoothstep(vec2(1.0), vec2(0.45), abs(vUv)); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.6 * e.x * e.y); }',
   }), spots.length);
-  spots.forEach((s, i) => shade.setMatrixAt(i, M().compose(V(s.x, 0.012, s.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), s.turn), V(s.wide * 0.72, 1, s.wide * 0.72))));
+  spots.forEach((s, i) => shade.setMatrixAt(i, M().compose(V(s.x, s.low + 0.012, s.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), s.turn), V(s.wide * 0.72, 1, s.wide * 0.72))));
   shade.frustumCulled = false;
   const group = new THREE.Group();
   group.add(shade, mesh);
@@ -105,7 +143,10 @@ export function banana(pile, matrix, tint = [2.1, 1.5, 0.22]) {
   for (const s of [-1, 1]) pile.add(new THREE.SphereGeometry(0.022, 6, 5), matrix.clone().multiply(M().makeTranslation(s * 0.212, 0.108, 0)), [0.3, 0.2, 0.1]);
 }
 
-const SHAPES = {
+// En kniv, et blad eller et skaft fra a til b, langs z.
+const long = (p, at, a, b, r, tint, end) => p.add(new THREE.CylinderGeometry(end ?? r, r, a - b, 10).rotateX(-Math.PI / 2), at.clone().multiply(M().makeTranslation(0, 0, (a + b) / 2)), tint);
+
+export const SHAPES = {
   // En ammokasse med tre lysende patroner.
   ammo: (p) => {
     p.box([0, -0.03, 0], [0.34, 0.2, 0.22], { tint: [0.34, 0.62, 0.72], scale: 0.4 });
@@ -121,21 +162,84 @@ const SHAPES = {
     p.box([0.05, -0.12, 0], [0.05, 0.16, 0.05], { tint: [0.4, 0.28, 0.2] });
     p.box([-0.14, 0.1, 0], [0.12, 0.05, 0.05], { tint: [0.3, 0.3, 0.3] });
   },
+  // Ananasen: gul med ruter, en krone av blader og en glødende veke.
+  pine: (p, at) => {
+    const ball = new THREE.SphereGeometry(0.07, 24, 18);
+    const { position } = ball.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const k = 1 + 0.16 * Math.abs(Math.cos(Math.atan2(z, x) * 4 + y * 42) * Math.cos(Math.atan2(z, x) * 4 - y * 42)) * (1 - Math.abs(y) / 0.08);
+      position.setXYZ(i, x * k, y * 1.3, z * k);
+    }
+    ball.computeVertexNormals();
+    p.add(ball, at, [2.6, 1.5, 0.22], 0.02);
+    // Mørkere i sporene mellom rutene.
+    for (let i = 0; i < position.count; i++) { const far = Math.hypot(position.getX(i), position.getY(i) / 1.3, position.getZ(i)); const k = 0.45 + 1.3 * smooth(far, 0.07, 0.078); for (let c = 0; c < 3; c++) p.tint[p.tint.length - 3 * (position.count - i) + c] *= k; }
+    for (let i = 0; i < 9; i++) p.add(new THREE.ConeGeometry(0.018, i < 5 ? 0.09 : 0.12, 5).translate(0, 0.045, 0), at.clone().multiply(M().makeTranslation(0, 0.08, 0)).multiply(M().makeRotationY(i * 1.3)).multiply(M().makeRotationZ(i < 5 ? 0.75 : 0.3)), i % 2 ? [0.3, 0.95, 0.25] : [0.2, 0.7, 0.2]);
+    p.add(new THREE.TorusGeometry(0.083, 0.009, 6, 16).rotateX(Math.PI / 2), at, [0.5, 0.5, 0.52]);
+    p.add(new THREE.SphereGeometry(0.02, 8, 6), at.clone().multiply(M().makeTranslation(0, 0.18, 0)), [3.6, 1, 0.2]);
+  },
+  pines: (p) => { for (const [x, y, a] of [[-0.12, 0, 0.25], [0.12, 0.02, -0.25]]) SHAPES.pine(p, M().makeTranslation(x, y, 0).multiply(M().makeRotationZ(a)).multiply(M().makeScale(1.35, 1.35, 1.35))); },
+  // Spydet: treskaft, bånd og en flat steinspiss. Det peker mot minus z.
+  spear: (p, at) => {
+    long(p, at, 0.62, -0.5, 0.014, [0.8, 0.5, 0.26]);
+    long(p, at, -0.4, -0.5, 0.021, [0.95, 0.25, 0.15]);
+    p.add(new THREE.ConeGeometry(0.05, 0.24, 4).scale(1, 1, 0.35).rotateX(-Math.PI / 2), at.clone().multiply(M().makeTranslation(0, 0, -0.61)), [0.62, 0.95, 1.25]);
+    for (const s of [-1, 1]) p.add(new THREE.ConeGeometry(0.016, 0.14, 4).rotateX(Math.PI / 2), at.clone().multiply(M().makeTranslation(s * 0.02, -0.02, -0.38)), [0.9, 0.8, 0.3]);
+  },
+  spears: (p) => { for (const a of [-0.35, 0.35]) SHAPES.spear(p, M().makeRotationZ(a).multiply(M().makeTranslation(0, 0.12, 0)).multiply(M().makeRotationX(Math.PI / 2)).multiply(M().makeScale(0.85, 0.85, 0.85))); },
+  // Sverdet, stående med spissen opp.
+  sword: (p) => {
+    const at = M().makeTranslation(0, -0.05, 0).multiply(M().makeRotationX(Math.PI / 2));
+    p.box([0, 0.27, 0], [0.055, 0.6, 0.014], { tint: [0.75, 1.15, 1.45] });
+    p.box([0, 0.27, 0], [0.014, 0.58, 0.02], { tint: [0.6, 2, 3] });
+    p.add(new THREE.ConeGeometry(0.039, 0.1, 4).rotateY(Math.PI / 4).scale(1, 1, 0.26), M().makeTranslation(0, 0.62, 0), [0.75, 1.15, 1.45]);
+    p.box([0, -0.05, 0], [0.24, 0.04, 0.045], { tint: [0.5, 0.52, 0.6] });
+    long(p, at, 0.2, 0, 0.018, [0.35, 0.22, 0.14]);
+    p.add(new THREE.SphereGeometry(0.03, 10, 8), M().makeTranslation(0, -0.27, 0), [0.5, 0.52, 0.6]);
+  },
+  // Hammeren, med neven i origo og hodet oppover y, slik hammer.js vil ha den.
+  hammer: (p) => {
+    p.box([0, 0.79, 0], [0.62, 0.28, 0.28], { tint: [0.62, 0.66, 0.74], scale: 0.4 });
+    for (const s of [-1, 1]) p.box([s * 0.3, 0.79, 0], [0.09, 0.32, 0.32], { tint: [1.3, 0.2, 0.12], scale: 0.4 });
+    p.tube([0, -0.13, 0], [0, 0.66, 0], 0.044, [0.75, 0.48, 0.26], 12, 0.036);
+    p.tube([0, -0.13, 0], [0, 0.13, 0], 0.052, [1.1, 0.2, 0.12], 12);
+  },
+  bow: (p) => {
+    const curve = new THREE.CatmullRomCurve3([V(-0.12, 0.42, 0), V(-0.02, 0.32, 0), V(0.07, 0.12, 0), V(0.06, 0, 0), V(0.07, -0.12, 0), V(-0.02, -0.32, 0), V(-0.12, -0.42, 0)]);
+    p.add(new THREE.TubeGeometry(curve, 24, 0.018, 8), M(), [0.42, 0.44, 0.5]);
+    p.box([0.062, 0, 0], [0.045, 0.16, 0.04], { tint: [0.9, 0.3, 0.12] });
+    p.rod([-0.12, 0.42, 0], [-0.12, -0.42, 0], 0.004, [1.6, 1.5, 1.3]);
+    for (const y of [-0.05, 0.05]) { p.rod([-0.12, y, 0.03], [0.26, y, 0.03], 0.008, [0.6, 0.6, 0.6]); p.add(new THREE.SphereGeometry(0.03, 8, 6), M().makeTranslation(0.28, y, 0.03), [3.2, 0.9, 0.15]); }
+  },
+  // Skjoldet: spisst nede, av planker, med jernkant og en knott i midten.
+  shield: (p) => {
+    const edge = [[-0.2, 0.2], [0, 0.25], [0.2, 0.2], [0.19, -0.02], [0.11, -0.19], [0, -0.3], [-0.11, -0.19], [-0.19, -0.02]];
+    const plate = (k, z, deep, tint) => p.add(new THREE.ExtrudeGeometry(new THREE.Shape(edge.map(([x, y]) => new THREE.Vector2(x * k, y * k))), { depth: deep, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 }), M().makeTranslation(0, 0, z), tint);
+    plate(1.1, -0.02, 0.03, [0.5, 0.54, 0.62]);
+    plate(0.96, -0.005, 0.03, [1.05, 0.62, 0.3]);
+    for (const x of [-0.07, 0.07]) p.box([x, -0.02, 0.036], [0.008, 0.4, 0.01], { tint: [0.4, 0.22, 0.1] });
+    p.add(new THREE.SphereGeometry(0.06, 14, 8), M().makeTranslation(0, 0, 0.03), [1.2, 0.95, 0.35]);
+  },
   gull: (p) => goldNut(p, M().makeScale(1.35, 1.35, 1.35), [1.35, 0.72, 0.07]),
 };
-const HALO = { ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08] };
+const HALO = { ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08], pines: [0.65, 0.42, 0.05], spears: [0.15, 0.55, 0.6], sword: [0.15, 0.5, 0.85], hammer: [0.8, 0.1, 0.08], bow: [0.75, 0.28, 0.05], shield: [0.3, 0.42, 0.65] };
+// Høye ting må stå litt annerledes over gulvet enn de små.
+const STANDS = { hammer: [0.2, 0.62], sword: [0.36, 1.05], bow: [0.55, 0.9], spears: [0.62, 0.8], shield: [0.55, 1.05] };
 
 export class Pickups {
-  constructor(group, spots, light, map) {
+  // floor svarer med høyden på gulvet.
+  constructor(group, spots, light, map, floor) {
     Object.assign(this, { group, light, time: 0 });
     this.list = spots.map((spot) => {
+      const base = floor(spot.x, spot.z);
       const mesh = this.shape(spot.kind, map);
-      mesh.material.uniforms.uLit.value.set(...lightAt(light, spot.x, 0.6, spot.z)).addScalar(0.35);
+      mesh.material.uniforms.uLit.value.set(...lightAt(light, spot.x, base + 0.6, spot.z)).addScalar(0.35);
       group.add(mesh);
-      return { spot, mesh, size: 1 };
+      return { spot, mesh, base, size: 1 };
     });
     // Skinnet rundt alle sammen er ett kall.
-    this.halos = look.billboards(spots.map(({ kind, x, z }) => ({ place: [x, 0.5, z, 0], size: [1.3, 1.3], tint: [...HALO[kind], 0] })), look.halo());
+    this.halos = look.billboards(spots.map(({ kind, x, z }) => ({ place: [x, floor(x, z) + 0.5, z, 0], size: [1.3, 1.3], tint: [...HALO[kind], 0] })), look.halo());
     group.add(this.halos);
     // Gullkokosnøtten, og skinnet som synes gjennom veggene.
     this.gold = this.shape('gull', map, { pale: 0.35, bright: 1.3, glow: 0.12, shine: 0.6 });
@@ -171,8 +275,9 @@ export class Pickups {
       const wide = p.size * (missing[p.spot.kind] ? 2.3 + 0.5 * Math.sin(this.time * 6) : 1.3);
       size.setXY(i, wide, wide);
       if (!p.mesh.visible) continue;
-      p.mesh.scale.setScalar(p.size);
-      p.mesh.position.set(p.spot.x, 0.45 + 0.05 * Math.sin(this.time * 2.2 + p.spot.id), p.spot.z);
+      const [low, big] = STANDS[p.spot.kind] ?? [0.45, 1];
+      p.mesh.scale.setScalar(p.size * big);
+      p.mesh.position.set(p.spot.x, p.base + low + 0.05 * Math.sin(this.time * 2.2 + p.spot.id), p.spot.z);
       p.mesh.rotation.y = this.time * 1.3 + p.spot.id;
     }
     size.needsUpdate = true;
@@ -249,53 +354,74 @@ export class Marks {
 
 // --- Liv og skudd ---
 
-// En liten plate over pistolen: hjertene, og nøttene eller rakettene. Skuddene står på pistolen selv. På skjermen står den nede i bildet.
+// En liten plate over pistolen: hjertene, og under dem alt du bærer, med det du holder i lys. Skuddene står på pistolen selv. På skjermen står den nede i bildet.
 export class Gauge {
   constructor(game, group) {
     this.game = game;
-    const canvas = Object.assign(document.createElement('canvas'), { width: 384, height: 80 });
+    const canvas = Object.assign(document.createElement('canvas'), { width: 384, height: 144 });
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.pen = canvas.getContext('2d');
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.168, 0.035), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false }));
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.168, 0.063), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false }));
     this.mesh.renderOrder = 901;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     group.add(this.mesh);
   }
 
-  update(on, p, gold) {
+  // list er det du bærer, og held det du har i høyre hånd.
+  update(on, p, gold, list, held) {
     const { game, mesh } = this;
-    const gun = game.blaster.root;
+    const gun = game.bow.owned ? game.bow.root : game.blaster.root;
     mesh.visible = on && !game.trip && (!game.inVR || gun.visible);
     if (!mesh.visible) return;
-    if (game.inVR) mesh.position.set(0, 0.19, 0.02).applyMatrix4(gun.matrixWorld);
+    if (game.inVR) mesh.position.set(0, 0.2, 0.02).applyMatrix4(gun.matrixWorld);
     else mesh.position.set(0, -0.235, -0.5).applyMatrix4(game.camera.matrixWorld);
     mesh.quaternion.setFromRotationMatrix(M().lookAt(game.head, mesh.position, V(0, 1, 0)));
-    const state = [Math.ceil(p.health * 2 - 0.01), p.nuts, p.rockets, gold].join();
+    const state = [Math.ceil(p.health * 2 - 0.01), gold, held, ...list.map((k) => p[k])].join();
     if (state === this.seen) return;
     this.seen = state;
     const { pen } = this;
-    pen.clearRect(0, 0, 384, 80);
+    pen.clearRect(0, 0, 384, 144);
     pen.fillStyle = gold ? 'rgba(74, 48, 4, .82)' : 'rgba(6, 10, 10, .72)';
     pen.beginPath();
-    pen.roundRect(2, 2, 380, 76, 26);
+    pen.roundRect(2, 2, 380, 140, 26);
     pen.fill();
     for (let i = 0; i < D.health; i++) {
       const full = p.health - i > 0.75 ? 1 : p.health - i > 0.2 ? 0.5 : 0;
       heart(pen, 38 + i * 60, 38, 25, 'rgba(255, 255, 255, .16)', 1);
       if (full) heart(pen, 38 + i * 60, 38, 25, gold ? GOLD : '#ff5a4a', full);
     }
-    const other = p.rockets || p.nuts;
-    write(pen, String(other), 324, 42, 54, other ? '#ffb35c' : '#6d6455', { align: 'right', weight: 800 });
-    pen.fillStyle = other ? '#ffb35c' : '#6d6455';
-    pen.beginPath();
-    if (p.rockets) { pen.moveTo(338, 58); pen.lineTo(338, 34); pen.lineTo(349, 16); pen.lineTo(360, 34); pen.lineTo(360, 58); } else pen.arc(349, 40, 16, 0, 7);
-    pen.fill();
+    // Hvor mange du har igjen av det du holder. Sverdet og hammeren tar aldri slutt.
+    const many = held && D.carry[held].most > 1 ? p[held] : 0;
+    if (many) write(pen, `x${many}`, 366, 42, 46, '#ffb35c', { align: 'right', weight: 800 });
+    const step = Math.min(52, 356 / Math.max(1, list.length));
+    list.forEach((kind, i) => {
+      const x = 192 + (i - (list.length - 1) / 2) * step;
+      if (kind === held) { pen.fillStyle = 'rgba(255, 201, 77, .95)'; pen.beginPath(); pen.roundRect(x - 24, 82, 48, 50, 12); pen.fill(); }
+      icon(pen, kind, x, 107, kind === held ? '#1c1204' : '#c9bfa8');
+    });
     this.map.needsUpdate = true;
   }
 
   dispose() { this.map.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+}
+
+// Små tegn for det du bærer, omtrent 40 punkter høye.
+function icon(pen, kind, x, y, colour) {
+  pen.save();
+  pen.translate(x, y);
+  Object.assign(pen, { fillStyle: colour, strokeStyle: colour, lineWidth: 5, lineCap: 'round', lineJoin: 'round' });
+  const line = (...p) => { pen.beginPath(); p.forEach(([a, b], i) => (i ? pen.lineTo(a, b) : pen.moveTo(a, b))); pen.stroke(); };
+  const ball = (a, b, rx, ry = rx) => { pen.beginPath(); pen.ellipse(a, b, rx, ry, 0, 0, 7); pen.fill(); };
+  if (kind === 'nuts') { ball(0, 3, 14); pen.globalCompositeOperation = 'destination-out'; for (const [a, b] of [[-5, 0], [5, 0], [0, 8]]) ball(a, b, 2.5); }
+  if (kind === 'pines') { ball(0, 6, 11, 14); for (const a of [-9, 0, 9]) line([0, -7], [a, -18]); }
+  if (kind === 'spears') { line([-13, 15], [8, -9]); pen.beginPath(); pen.moveTo(16, -18); pen.lineTo(12, -3); pen.lineTo(2, -12); pen.fill(); }
+  if (kind === 'sword') { line([-5, 5], [15, -16]); line([-12, -3], [2, 12]); line([-8, 8], [-15, 16]); }
+  if (kind === 'hammer') { pen.fillRect(-16, -17, 32, 15); line([0, 0], [0, 17]); }
+  if (kind === 'arrows') { pen.beginPath(); pen.arc(-8, 0, 19, -1.15, 1.15); pen.stroke(); line([0, -17], [-6, 0], [0, 17]); line([-12, 0], [16, 0]); }
+  if (kind === 'rockets') { pen.fillRect(-18, -6, 28, 12); pen.beginPath(); pen.moveTo(10, -10); pen.lineTo(19, 0); pen.lineTo(10, 10); pen.fill(); line([-4, 6], [-4, 15]); }
+  pen.restore();
 }
 
 function heart(pen, x, y, r, colour, part) {
@@ -321,13 +447,14 @@ export class Sting {
     this.left = 0;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false,
-      uniforms: { uWay: { value: 0 }, uOn: { value: 0 } },
+      uniforms: { uWay: { value: 0 }, uOn: { value: 0 }, uSoft: { value: 0 } },
       vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uWay, uOn; varying vec2 vAt;
+      fragmentShader: `uniform float uWay, uOn, uSoft; varying vec2 vAt;
         void main() {
           float r = length(vAt), a = atan(vAt.x, vAt.y) - uWay; a = atan(sin(a), cos(a));
           float arc = smoothstep(0.62, 0.2, abs(a)) * smoothstep(0.7, 0.78, r) * smoothstep(0.98, 0.84, r);
           gl_FragColor = vec4(1.0, 0.32, 0.12, arc * uOn * 0.85);
+          if (uSoft > 0.5) gl_FragColor.rgb = vec3(1.0, 0.8, 0.25);
         }`,
     }));
     this.mesh.renderOrder = 899;
@@ -336,7 +463,16 @@ export class Sting {
     group.add(this.mesh);
   }
 
-  hit(from) { this.from = { x: from.x, z: from.z }; this.left = 0.9; }
+  hit(from) { this.show(from, 0.9, 0); }
+
+  // Noen sikter på deg fra et sted du ikke ser. Den er gul, og et treff er rødt.
+  warn(from) { if (!(this.left > 0 && !this.mesh.material.uniforms.uSoft.value)) this.show(from, 1.3, 1); }
+
+  show(from, left, soft) {
+    this.from = { x: from.x, z: from.z };
+    this.left = left;
+    this.mesh.material.uniforms.uSoft.value = soft;
+  }
 
   update(delta) {
     const { game, mesh } = this;
@@ -357,14 +493,14 @@ export class Sting {
 
 // Skiltet du skyter på for å begynne. Etter runden viser det tabellen og prisene.
 export class Sign {
-  constructor(group) {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 1024, height: 576 });
+  constructor(group, { size = [2.3, 1.29], dots = [1024, 576] } = {}) {
+    const canvas = Object.assign(document.createElement('canvas'), { width: dots[0], height: dots[1] });
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.anisotropy = 4;
     this.pen = canvas.getContext('2d');
     this.root = new THREE.Group();
-    const [w, h] = [2.3, 1.29];
+    const [w, h] = size;
     this.root.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, h + 0.1, 0.06).translate(0, 0, -0.036), new THREE.MeshBasicMaterial({ color: '#8a5f12' })), new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.map })));
     group.add(this.root);
     Object.assign(this, { shown: 1, want: 1, hit: 0, time: 0, position: V(0, 1.25, 0), radius: 0.75 });
@@ -397,11 +533,21 @@ export class Sign {
   // Før den første runden.
   welcome(best, leader, vr) {
     const pen = this.frame();
-    write(pen, 'GOLDEN APE', 512, 118, 132, GOLD, { align: 'center', weight: 900 });
+    write(pen, DUEL_NAME.toUpperCase(), 512, 118, 132, GOLD, { align: 'center', weight: 900 });
     write(pen, 'EVERY APE FOR ITSELF', 512, 224, 48, DIM, { align: 'center', weight: 700 });
     write(pen, 'SHOOT ME TO START', 512, 346, 82, ON, { align: 'center', weight: 900 });
     write(pen, vr ? 'LEFT TRIGGER' : 'RIGHT CLICK', 512, 434, 48, '#7fd8ff', { align: 'center', weight: 700 });
     write(pen, leader ? `LEADER ${leader.who} ${leader.text}` : best ? `BEST ${best}` : 'MOST BONKS WINS', 512, 524, 42, GOLD, { align: 'center', weight: 700 });
+    this.map.needsUpdate = true;
+  }
+
+  // Du har valgt en annen bane på tavla.
+  travel(name, vr) {
+    const pen = this.frame();
+    write(pen, 'NEXT STOP', 512, 118, 64, DIM, { align: 'center', weight: 800 });
+    write(pen, name, 512, 250, 124, GOLD, { align: 'center', weight: 900 });
+    write(pen, 'SHOOT ME TO GO', 512, 396, 82, ON, { align: 'center', weight: 900 });
+    write(pen, vr ? 'LEFT TRIGGER' : 'RIGHT CLICK', 512, 496, 48, '#7fd8ff', { align: 'center', weight: 700 });
     this.map.needsUpdate = true;
   }
 
@@ -423,4 +569,31 @@ export class Sign {
   }
 
   dispose() { this.map.dispose(); }
+}
+
+// Tavla ved siden av skiltet: banen sett ovenfra. Du skyter på den for å bla til den neste.
+export class Board extends Sign {
+  constructor(group) { super(group, { size: [1.3, 1.3], dots: [576, 576] }); }
+
+  show({ name, cells, lines, decks }, here) {
+    const { pen } = this;
+    blank(pen, 576, 576, '127, 216, 255');
+    write(pen, name, 288, 54, Math.min(64, 760 / name.length), here ? GOLD : ON, { align: 'center', weight: 900 });
+    const [xs, ys] = [cells.map((c) => c[0]), cells.map((c) => c[1])];
+    const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1];
+    const k = Math.min(500 / (x1 - x0), 372 / (y1 - y0));
+    pen.save();
+    pen.translate(288 - k * (x0 + x1) / 2, 290 - k * (y0 + y1) / 2);
+    const COLOURS = { 1: '#8d7a34', 3: '#5e6a72', 5: '#3d6f78', 6: '#4c7a34', 7: '#9a6a48', 8: '#b08f52' };
+    for (const [x, y, style] of cells) { pen.fillStyle = COLOURS[style] ?? '#5e6a72'; pen.fillRect(x * k - 0.5, y * k - 0.5, k + 1, k + 1); }
+    pen.fillStyle = '#ffc94d';
+    for (const d of decks) pen.fillRect(d.x * k, d.y * k, d.w * k, d.h * k);
+    Object.assign(pen, { strokeStyle: '#eafcff', lineWidth: 4, lineCap: 'round' });
+    pen.beginPath();
+    for (const [ax, ay, bx, by] of lines) { pen.moveTo(ax * k, ay * k); pen.lineTo(bx * k, by * k); }
+    pen.stroke();
+    pen.restore();
+    write(pen, 'SHOOT: NEXT MAP', 288, 526, 46, '#7fd8ff', { align: 'center', weight: 800 });
+    this.map.needsUpdate = true;
+  }
 }

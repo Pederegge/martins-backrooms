@@ -222,7 +222,7 @@ export class Quest {
         this.makePod(at(t));
         this.crew(at(t));
       }
-      if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
+      if (t.type === 'hus' && !bane.friendly && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
     }
     this.count = n;
     this.boxes = new Hidden(this);

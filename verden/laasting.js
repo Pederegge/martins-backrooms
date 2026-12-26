@@ -34,7 +34,7 @@ export function cartridge() {
   return group;
 }
 
-// Den samme formen som gullkokosnøtten i Golden Ape: et skall med tre øyne og en krone.
+// Den samme formen som gullkokosnøtten i gullape.js: et skall med tre øyne og en krone.
 export function goldenNut() {
   const shell = new THREE.SphereGeometry(0.19, 32, 18);
   const at = shell.attributes.position;

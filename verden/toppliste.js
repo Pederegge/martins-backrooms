@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { APES, chosenApe } from '../monstre/valgt.js';
 import { CELL } from './bane.js';
 import { PLACES } from './lagret.js';
-import { BOSSES, DEEPER, CATCH, ORDER } from './lett.js';
+import { BOSSES, CATCH, DEEPER, DUEL_NAME, ORDER } from './lett.js';
 import { clock, recordOf } from './moduser.js';
 import { NOBODY, ask, playing } from './navn.js';
 import { round as reward } from './oppgaver.js';
@@ -29,7 +29,7 @@ const caught = (r) => r.score ?? Math.min(220, Math.round(r.night ? safe * r.nig
 export const LISTS = {
   gladiator: { name: 'Gladiator', order: (a, b) => most('wave', 'felled')(a, b) || a.time - b.time, text: (r) => [`Wave ${r.wave}`, clock(r.time)], good: (r) => r.wave > 1 || r.felled > 0 },
   bossjakt: { name: 'Boss rush', record: 'bossjakt13', order: (a, b) => b.beaten - a.beaten || (a.time ?? 9e9) - (b.time ?? 9e9), text: (r) => (r.beaten >= BOSSES.order.length && r.time ? [clock(r.time), 'all beaten'] : [`${r.beaten} ${r.beaten === 1 ? 'boss' : 'bosses'}`, r.time ? clock(r.time) : '']), good: (r) => r.beaten > 0 },
-  duell: { name: 'Golden Ape', order: (a, b) => most('score')(a, b) || (a.bonked ?? 99) - (b.bonked ?? 99), text: (r) => [`${r.score} ${r.score === 1 ? 'bonk' : 'bonks'}`, ''], good: (r) => r.score > 0 },
+  duell: { name: DUEL_NAME, order: (a, b) => most('score')(a, b) || (a.bonked ?? 99) - (b.bonked ?? 99), text: (r) => [`${r.score} ${r.score === 1 ? 'bonk' : 'bonks'}`, ''], good: (r) => r.score > 0 },
   overlev: { name: 'Build to survive', order: most('night', 'felled'), text: (r) => [`${r.night} ${r.night === 1 ? 'wave' : 'waves'}`, `${r.felled} beaten`], good: (r) => r.night > 0 || r.felled > 0 },
   kokos: { name: 'Coconut throw', order: most('score'), text: (r) => [`${r.score}`, r.hits ? `${r.hits} hits` : ''], good: (r) => r.score > 0 },
   tennis: { name: 'Treetop Tennis', order: most('score', 'wins'), text: (r) => [`${r.score}`, inRow(r)], good: (r) => r.score > 0 },
@@ -67,6 +67,15 @@ function keep(key, rows) {
 
 // Kalles når modusen åpnes, så en rekord som settes underveis ikke blir med to ganger.
 export const openList = (key) => keep(key, topOf(key));
+
+// Runder som kommer fra andre briller når noen logger inn, se flytting.js.
+export function joinList(key, rows) {
+  if (!Object.hasOwn(LISTS, key)) return;
+  const { order, good } = LISTS[key];
+  const here = topOf(key);
+  const twin = (r) => here.some((h) => h.at === r.at && order(h, r) === 0);
+  keep(key, [...here, ...rows.filter((r) => good(r) && !twin(r))].sort(order).slice(0, KEEP));
+}
 
 // Den som leder nå, eller null: hvem, og hva det er å slå.
 export function leaderOf(key) {

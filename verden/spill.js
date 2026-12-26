@@ -10,6 +10,7 @@ import { Water } from './vann.js';
 import { sealed } from './laaser.js';
 import { leadsBack } from './moduser.js';
 import { Quest } from './oppdrag.js';
+import { Together } from './sammen.js';
 import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
 import { Mist } from './taake.js';
@@ -130,6 +131,7 @@ export class Game {
     this.travelling = null; // turen til et annet kart, mens det bygges
     this.opened = new Set(); // låste portaler som er åpnet, også i kart man har gått ut av
     this.scene.add(this.body);
+    this.together = new Together(this); // venner over nett
     this.mate = new Companion(this); // papegøya som snakker til deg
     this.passage = new Passage(this.scene); // tunnelen mellom portalene
     this.shake = new Shake(this);
@@ -365,7 +367,7 @@ export class Game {
       this.world = null;
     }
     if (document.pointerLockElement && !this.travelling) document.exitPointerLock();
-    if (!this.travelling) this.mist.clear();
+    if (!this.travelling) { this.mist.clear(); this.together.leave(); }
     this.travelling = null;
   }
 
@@ -575,6 +577,7 @@ export class Game {
     this.fadeNote(delta);
     if (!this.running) return;
     this.mate.update(delta);
+    this.together.update(delta);
     this.touches();
     this.traces.update(delta);
     this.pushGrass();

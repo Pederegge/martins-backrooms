@@ -1,0 +1,103 @@
+// Prøver rommene på maskinen din, uten konto og uten nett: npm install miniflare@4 esbuild ws i en mappe, og så
+// MODULER=<mappen> node tjeneste/rom/prov.mjs        kjører alle prøvene
+// MODULER=<mappen> node tjeneste/rom/prov.mjs 8898   lar den stå på http://localhost:8898, så spillet kan prøves mot den. Med BEVIS='også bare til prøver' og TALE=alle foran virker praten med kontoene fra ../prov.mjs 8899
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import { makePass, readPass } from '../bevis.js';
+
+const writePass = (secret, { who, name, voice }) => makePass(secret, { id: who, name, ape: 'natt', voice });
+const need = createRequire(`${process.env.MODULER ?? process.cwd()}/x.js`);
+const { Miniflare } = need('miniflare');
+const WS = need('ws');
+const { outputFiles: [code] } = await need('esbuild').build({ entryPoints: [fileURLToPath(new URL('rom.js', import.meta.url))], bundle: true, format: 'esm', write: false, external: ['cloudflare:workers'] });
+const family = (await Promise.all(['mor', 'far', 'venn'].map(async (who) => (await readPass('prove', await writePass('prove', { who, name: [1, 2, 3], voice: true }))).who))).join(' ');
+const port = Number(process.argv[2]) || 0;
+const make = (limit) => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family }, durableObjects: { ROM: { className: 'Rom', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+let mf = make(10000);
+let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
+
+// En spiller. next(t) venter på neste melding av den sorten.
+function join(path, { v = 1, origin = 'http://localhost:1' } = {}) {
+  const ws = new WS(`${url}/rom/${path}${path.includes('?') ? '&' : '?'}v=${v}`, { origin });
+  const p = { ws, all: [], closed: null, send: (m) => ws.send(typeof m === 'string' ? m : JSON.stringify(m)) };
+  const waits = [];
+  const check = () => { for (const w of [...waits]) { const i = p.all.findIndex(w.fits); if (i >= 0) { waits.splice(waits.indexOf(w), 1); w.ok(p.all.splice(i, 1)[0]); } } };
+  ws.on('message', (d, bytes) => { if (bytes) { p.all.push({ t: 'lyd', bytes: [...d] }); check(); return; } const s = String(d); p.all.push(s === 'pong' ? { t: 'pong' } : JSON.parse(s)); check(); });
+  p.end = new Promise((ok) => { ws.on('close', (c) => { p.closed = c; ok(c); }); ws.on('error', () => ok('feil')); });
+  p.next = (t, fits = () => true) => new Promise((ok, no) => { waits.push({ fits: (m) => m.t === t && fits(m), ok }); setTimeout(() => no(new Error(`fikk aldri ${t}`)), 3000); check(); });
+  return p;
+}
+const quiet = () => new Promise((ok) => setTimeout(ok, 120));
+
+if (port) console.log(`Rommene står på ${url}. Ctrl C stopper dem.`);
+else try {
+  const a = join('ny');
+  const hi = await a.next('hei');
+  assert.match(hi.code, /^\d{6}$/); assert.equal(hi.seat, 0); assert.equal(hi.boss, 0); assert.deepEqual(hi.who, []);
+  a.send({ t: 'jeg', me: { ape: 'natt' } }); await quiet();
+  // Den neste får vite hvem som er der, og den første får vite at noen kom
+  const b = join(hi.code);
+  const hib = await b.next('hei');
+  assert.equal(hib.seat, 1); assert.equal(hib.boss, 0); assert.deepEqual(hib.who, [{ seat: 0, me: { ape: 'natt' } }]);
+  assert.equal((await a.next('inn')).seat, 1);
+  // Plassering går til de andre og ikke tilbake, og ingen kan utgi seg for en annen
+  b.send({ t: 'p', f: 0, h: [1, 2, 3] });
+  assert.deepEqual(await a.next('p'), { t: 'p', f: 1, h: [1, 2, 3] });
+  await quiet(); assert.ok(!b.all.some((m) => m.t === 'p'));
+  const c = join(hi.code); await c.next('hei');
+  // Til bare én
+  a.send({ t: 'm', k: 'hemmelig', to: 2 }); assert.equal((await c.next('m')).k, 'hemmelig'); await quiet(); assert.ok(!b.all.some((m) => m.t === 'm'));
+  a.send({ t: 'm', k: 'alle' }); await Promise.all([b.next('m'), c.next('m')]);
+  a.send('ping'); await a.next('pong');
+  // Feil kode, fullt, gammel utgave og feil nettsted
+  assert.equal(await join(hi.code === '123456' ? '123457' : '123456').end, 4002);
+  const d = join(hi.code); assert.equal((await d.next('hei')).seat, 3);
+  assert.equal(await join(hi.code).end, 4001);
+  assert.equal(await join('ny', { v: 0 }).end, 4006);
+  assert.equal(await join('ny', { origin: 'https://ond.example' }).end, 'feil');
+  // Bare sjefen kan sette noen ut, og da låses rommet
+  b.send({ t: 'ut', seat: 2 }); await quiet(); assert.equal(c.closed, null);
+  a.send({ t: 'ut', seat: 2 }); assert.equal(await c.end, 4004);
+  assert.equal((await b.next('borte')).seat, 2); assert.equal((await b.next('las')).on, true);
+  assert.equal(await join(hi.code).end, 4003);
+  // Går sjefen, tar den neste over, og låsen følger med
+  a.ws.close(); const gone = await b.next('borte', (m) => m.seat === 0); assert.equal(gone.boss, 1);
+  await quiet(); assert.equal(await join(hi.code).end, 4003);
+  b.send({ t: 'las', on: false }); await d.next('las', (m) => !m.on);
+  const e = join(hi.code); const hie = await e.next('hei'); assert.equal(hie.seat, 0); assert.equal(hie.boss, 1);
+  // En forbindelse som ryker uten farvel
+  d.ws.terminate(); assert.equal((await b.next('borte', (m) => m.seat === 3)).boss, 1);
+  // Søppel, for lange og altfor mange meldinger
+  e.send('{'); assert.equal(await e.end, 4007);
+  const f = join(hi.code); await f.next('hei'); f.send({ t: 'm', x: 'x'.repeat(5000) }); assert.equal(await f.end, 4007);
+  const g = join(hi.code); await g.next('hei'); for (let i = 0; i < 400; i++) g.send({ t: 'p' }); assert.equal(await g.end, 4007);
+  // Tale: bare med ekte bevis, ja fra en voksen og åpnet for spilleren
+  const talks = []; for (let i = 0; i < 4; i++) { talks.push(join(i ? talks[0].code : 'ny')); talks[i].code = i ? talks[0].code : (await talks[0].next('hei')).code; if (i) await talks[i].next('hei'); }
+  const [m1, m2, m3, m4] = talks; const name = [1, 2, 3];
+  const heard = (p) => p.all.filter((x) => x.t === 'lyd').length;
+  m1.send({ t: 'bevis', b: 'tull.tull' }); m3.send({ t: 'bevis', b: await writePass('feil', { who: 'mor', name, voice: true }) }); m4.send({ t: 'bevis', b: await writePass('prove', { who: 'fremmed', name, voice: true }) });
+  assert.equal((await m4.next('navn')).talk, false);
+  m1.send({ t: 'bevis', b: await writePass('prove', { who: 'mor', name, voice: true }) }); m2.send({ t: 'bevis', b: await writePass('prove', { who: 'far', name, voice: true }) });
+  assert.deepEqual(await m3.next('navn', (x) => x.f === 0), { t: 'navn', f: 0, name, talk: true }); await m1.next('navn', (x) => x.f === 1);
+  m1.ws.send(new Uint8Array([7, 8])); assert.deepEqual((await m2.next('lyd')).bytes, [0, 7, 8]); await quiet(); assert.equal(heard(m1) + heard(m3) + heard(m4), 0);
+  m3.ws.send(new Uint8Array([1])); m4.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(m2) + heard(m1), 0);
+  m3.send({ t: 'bevis', b: await writePass('prove', { who: 'venn', name, voice: false }) }); assert.equal((await m3.next('navn', (x) => x.f === 2)).talk, false);
+  // Demping følger spilleren ut og inn igjen
+  m2.send({ t: 'demp', seat: 0, on: true }); await quiet(); m1.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(m2), 0);
+  m1.ws.close(); await m1.end; const back = join(m1.code); await back.next('hei'); back.send({ t: 'bevis', b: await writePass('prove', { who: 'mor', name, voice: true }) }); await back.next('navn');
+  back.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(m2), 0);
+  m2.send({ t: 'demp', seat: 0, on: false }); await quiet(); back.ws.send(new Uint8Array([1])); await m2.next('lyd');
+  back.send({ t: 'stille' }); await m2.next('navn', (x) => x.f === 0 && !x.talk); back.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(m2), 0);
+  m2.ws.send(new Uint8Array(2000)); assert.equal(await m2.end, 4007);
+  for (const p of [m3, m4, back]) p.ws.close();
+  // Når alle er gått, er rommet borte, men den som mistet nettet, kan åpne det igjen
+  b.ws.close(); await b.end; await quiet();
+  assert.equal(await join(hi.code).end, 4002);
+  const h = join(`${hi.code}?igjen`); assert.equal((await h.next('hei')).code, hi.code); h.ws.close();
+  // Fri gjetting stoppes
+  await mf.dispose(); mf = make(5); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
+  const ends = []; for (let i = 0; i < 9; i++) ends.push(await join(String(200000 + i)).end);
+  assert.ok(ends.filter((x) => x === 4005).length >= 3, ends.join());
+  console.log('Alt i orden.');
+} finally { await mf.dispose(); }
