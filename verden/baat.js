@@ -99,7 +99,7 @@ export function boatModel(mats, props = null) {
   }
   body.add(pile.mesh(mats.iron));
   if (props) {
-    const kit = bunch(props, mats.things, [['lykt', LANTERN, { turn: 0.4, size: 0.75, tint: 1.3 }], ['ammo', [0.72, 0.15, 0.62], { turn: 0.1, size: 1.4 }], ['kanne', [-0.68, 0.15, 1.75], { turn: 1.4, size: 0.8 }], ['livboye', [0.0, 0.62, 2.28], { size: 0.62, tint: 0.8 }]], 9);
+    const kit = bunch(props, mats.things, [['lykt', LANTERN, { turn: 0.4, size: 0.75, tint: 1.3 }], ['ammo', [0.72, 0.15, 0.62], { turn: 0.1, size: 1.4 }], ['livboye', [0.0, 0.62, 2.28], { size: 0.62, tint: 0.8 }]], 9);
     body.add(kit);
     const glass = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10).scale(1, 1.35, 1), look.prop(LAMP, { glow: 1.1 }));
     glass.position.set(LANTERN[0], LANTERN[1] + 0.17, LANTERN[2]);
@@ -135,7 +135,7 @@ export function boatModel(mats, props = null) {
   const wheel = new THREE.Group();
   tilt.add(wheel);
   make(new THREE.TorusGeometry(0.2, 0.02, 8, 28), parts.wheel = look.prop('#5a4a3e', { light: [0.7, 0.6, 0.52], shine: 0.7 }), wheel);
-  for (let i = 0; i < 3; i++) make(new THREE.CylinderGeometry(0.011, 0.011, 0.2, 6).translate(0, 0.1, 0).rotateZ((i / 3) * Math.PI * 2), metal, wheel);
+  make(look.join([0, 1, 2].map((i) => new THREE.CylinderGeometry(0.011, 0.011, 0.2, 10).translate(0, 0.1, 0).rotateZ((i / 3) * Math.PI * 2))), metal, wheel);
   // Målerne: farten til venstre og drivstoffet til høyre. Skivene lyser svakt.
   const [ink, dial] = [[], []];
   for (const s of [-1, 1]) {
@@ -152,18 +152,24 @@ export function boatModel(mats, props = null) {
     return m;
   });
   // Lampene som viser hvor mye skroget tåler.
-  const lamps = Array.from({ length: HULL }, (_, i) => {
-    const m = make(new THREE.SphereGeometry(0.015, 10, 8), look.prop(LAMP, { glow: 0.8 }));
-    m.position.set((i - (HULL - 1) / 2) * 0.09, 0.86, -0.37);
-    return m;
-  });
+  // Alle er ett stykke, tegnet i to omganger: de som lyser, og de som er sluknet.
+  const row = () => look.join(Array.from({ length: HULL }, (_, i) => new THREE.SphereGeometry(0.015, 10, 8).translate((i - (HULL - 1) / 2) * 0.09, 0.86, -0.37)));
+  const [alight, out] = [make(row(), look.prop(LAMP, { glow: 0.8 })), make(row(), look.prop('#1a1512'))];
+  const each = alight.geometry.index.count / HULL;
   root.traverse((o) => { o.frustumCulled = false; });
   const from = new THREE.Vector3(0.28, 0.72, -0.24);
   return {
-    root, body, parts, wheel, tilt, lamps,
+    root, body, parts, wheel, tilt,
+    flutter(much) { alight.material.uniforms.uGlow.value = 0.8 * much; },
     // Viserne går fra 0 til 1.
     gauge(speed, fuel) { needles.forEach((m, i) => { m.rotation.z = 2.2 - 4.4 * Math.min(1, Math.max(0, i ? fuel : speed)); }); },
-    show(left) { lamps.forEach((m, i) => m.material.uniforms.uColour.value.set(i < left ? (left < 3 ? WARN : LAMP) : '#1a1512')); },
+    show(left) {
+      alight.geometry.setDrawRange(0, left * each);
+      out.geometry.setDrawRange(left * each, Infinity);
+      alight.visible = left > 0;
+      out.visible = left < HULL;
+      alight.material.uniforms.uColour.value.set(left < 3 ? WARN : LAMP);
+    },
     cord() { const to = parts.cord.root.position; line.position.copy(from); line.scale.y = Math.max(0.01, from.distanceTo(to)); line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()); },
     // Ligger og vugger ved brygga.
     idle() {

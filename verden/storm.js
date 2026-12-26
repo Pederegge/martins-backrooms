@@ -593,10 +593,10 @@ export class Ride {
   // Motoren hoster etter hvert drag: røyken puffer, skroget skjelver og lampene blafrer, og så dør den ut igjen.
   cough(delta) {
     this.spin = Math.max(0, (this.spin ?? 0) - delta * (this.engine ? 0.15 : 0.9));
-    const { spin, boat: { body, lamps } } = this;
+    const { spin, boat: { body } } = this;
     this.shiver = spin * 0.012 * Math.sin(this.time * 47);
     body.position.y = this.shiver;
-    lamps.forEach((m, i) => { m.visible = !spin || this.engine || Math.sin(this.time * 14 + i * 2) > -0.4 * spin; });
+    this.boat.flutter(!spin || this.engine ? 1 : 0.55 + 0.45 * Math.sin(this.time * 14));
     if (spin > 0.1 && Math.random() < delta * 16 * spin) this.exhaust(1);
   }
 
@@ -641,7 +641,7 @@ export class Ride {
     this.stage = 'fart';
     this.boat.body.position.y = 0;
     this.boat.parts.cord.root.position.copy(this.boat.parts.cord.home);
-    for (const m of this.boat.lamps) m.visible = true;
+    this.boat.flutter(1);
     this.exhaust(6);
     this.chase?.flee();
     this.running();
