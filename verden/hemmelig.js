@@ -258,7 +258,7 @@ export function takeNugget(quest, id) {
   game.shudder?.(0.8, 160);
   const extra = many % EVERY ? '' : '\nExtra life!';
   if (extra) quest.lives++;
-  if (many === TOTAL) return `Every nugget!\nYou are the golden ape!${extra}`;
+  if (many === TOTAL) return `Every nugget!\nA crown for you!${extra}`;
   if (foundIn(place) === NUGGETS[place]) return `All ${NUGGETS[place]} here!${extra}`;
   return extra ? `${many} nuggets!${extra}` : `${foundIn(place)} of ${NUGGETS[place]}`;
 }

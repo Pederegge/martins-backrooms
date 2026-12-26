@@ -24,7 +24,8 @@ import { Friends } from './venner.js';
 import { Trap } from './felle.js';
 import { hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
-import { isSecret } from './skjult.js';
+import { CHAINS, HIDDEN, isSecret } from './skjult.js';
+import { Slings, indoors } from './slenge.js';
 import { ModeBoard, isMode } from './moduser.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
@@ -179,6 +180,11 @@ export class Quest {
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
     }
     this.count = n;
+    for (const [i, [x, z, up]] of (HIDDEN[bane.key] ?? []).entries()) {
+      const wet = bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) === 4 ? SEA : 0;
+      this.addItem('nugget', new THREE.Vector3(x, (bane.topAt?.(x, z) ?? bane.groundAt(x, z)) - wet + up, z), `${bane.key}-${i}`);
+    }
+    if (CHAINS[bane.key]) game.slings = new Slings(game, this.group, CHAINS[bane.key], indoors(bane.key === 'romskip' ? [0.5, 0.54, 0.58] : undefined));
     this.lightPod();
     // Huset med portalen er aldri et prankhus.
     this.houses = this.houses.filter((h) => !bane.things.some((t) => t.type === 'portal' && inHouse(h, t.x, t.y)));

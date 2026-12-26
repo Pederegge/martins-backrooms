@@ -8,6 +8,7 @@ import { ApeWall } from './figurrom.js';
 import { BanHammer } from './hammer.js';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
+import { NuggetBoard, crown } from './samling.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
@@ -288,6 +289,7 @@ export class Lobby {
     this.makeFarWall();
     this.makeWalls();
     this.makeApeWall();
+    this.nuggets = new NuggetBoard(this.wall(this.group, WIDE[0], 3, Math.PI / 2));
     // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
     this.hidden = new THREE.Group();
     this.group.add(this.hidden);
@@ -758,6 +760,8 @@ export class Lobby {
     this.group.visible = game.head.distanceTo(this.position) < FAR;
     if (!this.group.visible) return;
     if (!this.masks && game.dress) this.makeMonsterBoard();
+    this.nuggets.update();
+    crown(game.me);
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
     this.hidden.visible = z < 0.1;
@@ -797,6 +801,7 @@ export class Lobby {
     this.hammer.dispose();
     this.buttons.dispose();
     this.apes.dispose();
+    this.nuggets.dispose();
     this.computer.dispose();
     this.masks?.dispose();
     for (const map of this.boards) map.dispose();
