@@ -108,7 +108,7 @@ export class Duel {
     this.board.want = best ? 1 : 0;
     // De andre apene samler seg på den andre siden, så de ikke står foran skiltet.
     const other = best === spots[1] ? 1 : -1;
-    const places = [3.4, 2.6].map((far) => ({ x: p.x + Math.cos(way) * far * other + Math.sin(way) * 1.2, z: p.z - Math.sin(way) * far * other + Math.cos(way) * 1.2 }));
+    const places = [[3.4, 1.2], [2.6, 1.2], [-3.9, 0.9], [2.4, -1.5], [-3, -1.8], [0, -2.4]].map(([far, out]) => ({ x: p.x + Math.cos(way) * far * other + Math.sin(way) * out, z: p.z - Math.sin(way) * far * other + Math.cos(way) * out }));
     this.around = places.find(free) ?? { x: (p.x + eye.x) / 2, z: (p.z + eye.z) / 2 };
     if (best) this.board.put(V(best.x, this.floor(best.x, best.z) + 1.2, best.z), eye);
   }
