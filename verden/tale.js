@@ -27,11 +27,14 @@ export const voiceWorks = () => Boolean(globalThis.AudioEncoder && globalThis.Au
 export const mayTalk = () => VOICE && voiceWorks() && nett.voiceAllowed() && read()[playing() ?? ''] === true;
 // Svarer ja når det er lagret på kontoen, nei uten konto, og null når nettet svikter. Et nei gjelder her med en gang, uansett svar.
 export async function letTalk(on) {
+  const mark = () => {
+    const all = read();
+    if (on) all[playing() ?? ''] = true; else delete all[playing() ?? ''];
+    try { localStorage.setItem(SAID, JSON.stringify(all)); } catch { /* da gjelder det ikke neste gang */ }
+  };
+  if (!on) mark();
   const saved = await nett.allowVoice(on);
-  if (on && !saved) return saved;
-  const all = read();
-  if (on) all[playing() ?? ''] = true; else delete all[playing() ?? ''];
-  try { localStorage.setItem(SAID, JSON.stringify(all)); } catch { /* da gjelder det ikke neste gang */ }
+  if (on && saved) mark();
   return saved;
 }
 export const microphone = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });

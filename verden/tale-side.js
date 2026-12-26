@@ -48,7 +48,7 @@ export function voiceSwitch(button, panel) {
   button.addEventListener('click', async () => {
     if (!panel.hidden) { close(); return; }
     if (!mayTalk()) { ask(); return; }
-    await letTalk(false);
+    letTalk(false).then(draw);
     draw();
   });
   button.hidden = false;

@@ -1,6 +1,6 @@
 // Prøver rommene på maskinen din, uten konto og uten nett: npm install miniflare@4 esbuild ws i en mappe, og så
 // MODULER=<mappen> node tjeneste/rom/prov.mjs        kjører alle prøvene
-// MODULER=<mappen> node tjeneste/rom/prov.mjs 8898   lar den stå på http://localhost:8898, så spillet kan prøves mot den
+// MODULER=<mappen> node tjeneste/rom/prov.mjs 8898   lar den stå på http://localhost:8898, så spillet kan prøves mot den. Med BEVIS='også bare til prøver' og TALE=alle foran virker praten med kontoene fra ../prov.mjs 8899
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ const WS = need('ws');
 const { outputFiles: [code] } = await need('esbuild').build({ entryPoints: [fileURLToPath(new URL('rom.js', import.meta.url))], bundle: true, format: 'esm', write: false, external: ['cloudflare:workers'] });
 const family = (await Promise.all(['mor', 'far', 'venn'].map(async (who) => (await readPass('prove', await writePass('prove', { who, name: [1, 2, 3], voice: true }))).who))).join(' ');
 const port = Number(process.argv[2]) || 0;
-const make = (limit) => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: 'prove', TALE: family }, durableObjects: { ROM: { className: 'Rom', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+const make = (limit) => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family }, durableObjects: { ROM: { className: 'Rom', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
 let mf = make(10000);
 let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
 
