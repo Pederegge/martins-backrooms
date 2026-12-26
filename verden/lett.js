@@ -36,8 +36,8 @@ export const COPIES = { health: 3, chase: 1.7, stamina: 8, breath: 9 };
 export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 3 };
 
 // Den første banen er den letteste: monstrene er trege, ser og hører dårlig, og gir seg fort. Se monstre/jeger.js.
-// På romskipet får du litt mer fred, for der er det også hender ovenfra. Bare ett av dem jager deg om gangen. turns er sekunder de andre venter etterpå, og later hvor mye lenger hvert av dem går rundt før det bryr seg om deg.
-export const GENTLE = { 'martins-kart': { walk: 0.9, chase: 1.45, sight: 7, hearing: 2.5, memory: 2.5, stamina: 6, breath: 24, calm: 25, closer: 0.4, turns: 8, later: 35 }, romskip: { calm: 22, turns: 6 } };
+// På romskipet får du litt mer fred, for der er det også hender ovenfra. Bare ett av dem jager deg om gangen. restless er hvor lenge det går uten å ha sett deg før det går dit du er. turns er sekunder de andre venter etterpå, og later hvor mye lenger hvert av dem går rundt før det bryr seg om deg.
+export const GENTLE = { 'martins-kart': { walk: 1, chase: 1.45, sight: 8, hearing: 3, memory: 3.5, stamina: 6, breath: 22, calm: 25, closer: 0.4, turns: 14, later: 25, restless: 42, notice: 1.6 }, bum: { calm: 14, breath: 12, restless: 20 }, romskip: { calm: 18, turns: 4, breath: 12, restless: 20 } };
 
 // Hvor raske, våkne og utholdende monstrene og ålen er på de andre banene, der 1 er vanlig.
 export const FIERCE = { havet: 0.8, bum: 0.85, kopiene: 1, romskip: 1.05 };
@@ -63,8 +63,9 @@ export const PREY = {
 export const DEEPER = {
   lives: 3,
   floors: [['vanlig'], ['liten'], ['sag'], ['vanlig', 'liten'], ['stor', 'kryper'], ['sag', 'hornet'], ['vanlig', 'kryper', 'stor'], ['sag', 'liten', 'hornet'], ['kjempe', 'kryper', 'sag']],
-  calm: (floor) => Math.max(10, 28 - 3 * floor),                  // sekunder du får i fred når du kommer
-  fierce: (floor) => Math.min(1.25, 0.68 + 0.06 * (floor - 1)), // hvor raske og våkne de er, der 1 er vanlig
+  calm: (floor) => Math.max(8, 19 - 2 * floor),                  // sekunder du får i fred når du kommer
+  fierce: (floor) => Math.min(1.3, 0.82 + 0.055 * (floor - 1)), // hvor raske og våkne de er, der 1 er vanlig
+  restless: (floor) => Math.max(9, 20 - 1.5 * floor),           // sekunder uten å ha sett deg før et monster går dit du er
   patience: (floor) => Math.max(75, 170 - 10 * floor),          // sekunder før alle vet hvor du er
   size: (floor) => Math.min(23, 11 + floor),                    // hvor bredt gulvet er, i ruter
 };

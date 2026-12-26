@@ -64,7 +64,7 @@ export class Crowd {
     if (hunter.swimming || m.kind.shoots) { if (m.attack) this.stop(m); return reached; }
     if (hunter.stun > 0 || m.away > 0 || m.sunk > 0 || !m.root.visible) { if (m.attack) this.stop(m); return false; }
     if (!m.attack) {
-      if (hunter.state !== 'jager' || m.rest > 0 || player.hidden || player.sheltered) return false;
+      if (hunter.state !== 'jager' || hunter.notice > 0 || m.rest > 0 || player.hidden || player.sheltered) return false;
       const far = Math.hypot(hunter.x - player.x, hunter.z - player.z);
       const how = this.choose(m, far, delta);
       if (!how || (far > how.from * m.kind.size && !reached)) return false;
