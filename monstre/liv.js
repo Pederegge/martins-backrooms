@@ -10,7 +10,7 @@ const LID = 'vec3(0.86, 0.60, 0.46)';
 // Øyet er en blank kuppel med irisen innenfor. Glansen er festet i forhold til den som ser, så øynene alltid har liv.
 export function livingEye(shader) {
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform float uBlink;\nuniform vec4 uMood;\nuniform vec2 uGaze;\nfloat vLid;')
+    .replace('#include <common>', '#include <common>\nuniform float uBlink;\nuniform vec4 uMood;\nuniform vec2 uGaze;\nuniform float uWrong;\nfloat vLid;')
     .replace('#include <map_fragment>', `
       vec2 e = vec2(vMapUv.x * 2.0 - 1.0, 1.0 - vMapUv.y * 2.0); // opp er opp
       vec3 look = normalize(vView);
@@ -36,7 +36,10 @@ export function livingEye(shader) {
       float soft = fwidth(e.y) * 1.2;
       vLid = max(smoothstep(-soft, soft, e.y - upper), smoothstep(-soft, soft, lower - e.y));
       float lash = smoothstep(0.17, 0.05, abs(e.y - upper - 0.02));
-      diffuseColor.rgb = mix(diffuseColor.rgb, mix(${LID}, vec3(0.05, 0.02, 0.02), lash), vLid);`)
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(${LID}, vec3(0.05, 0.02, 0.02), lash), vLid);
+      // Kopien har svarte øyne med et lite, bleikt punkt som alltid er rettet mot deg.
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.004), uWrong);
+      vLid = max(vLid, uWrong);`)
     .replace('outgoingLight = film(outgoingLight);', `
       // Speilingen ligger utenpå kuppelen og flytter seg litt når du gjør det.
       vec2 glint = e - inward * vec2(0.22, -0.22);
@@ -44,7 +47,8 @@ export function livingEye(shader) {
       float small = length((glint - vec2(0.24, -0.27)) / vec2(0.08, 0.09));
       float lit = clamp(dot(vSix, vec3(0.45)) + 0.12, 0.12, 1.0);
       outgoingLight += (1.0 - vLid) * lit * (smoothstep(1.08, 0.88, big) + 0.55 * smoothstep(1.15, 0.75, small));
-      outgoingLight = film(outgoingLight);`);
+      outgoingLight = film(outgoingLight);
+      outgoingLight += uWrong * vec3(1.0, 0.86, 0.70) * smoothstep(0.13, 0.05, length(e - uGaze * 0.8 + inward * 0.25));`);
 }
 
 // Munnen til apene: [høyde midt på, halve bredden, hvor mye hjørnene er løftet, om den kan åpnes], målt på figuren i meter.
@@ -66,9 +70,9 @@ export function livingMouth(shader) {
       }
       if (vCut > 0.5)`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform vec4 uMood;\nuniform vec4 uMouth;')
+    .replace('#include <common>', '#include <common>\nuniform vec4 uMood;\nuniform vec4 uMouth;\nuniform float uWrong;')
     .replace('#include <map_fragment>', `#include <map_fragment>
-      if (uMood.w * uMouth.w > 0.02 && vSpot.z > 0.08) {
+      if (uMood.w * uMouth.w * (1.0 - uWrong) > 0.02 && vSpot.z > 0.08) {
         float side = vSpot.x / uMouth.y;
         float wide = mix(0.92, 0.62, uMood.y); // redd: en liten, rund munn
         float round = sqrt(max(0.0, 1.0 - (side * side) / (wide * wide)));
@@ -80,6 +84,31 @@ export function livingMouth(shader) {
         float tongue = smoothstep(-edge, edge, down - uMood.w * uMouth.y * ${OPENS.toFixed(2)} * (0.56 + 0.35 * side * side));
         vec3 colour = mix(vec3(0.105, 0.010, 0.014), vec3(0.62, 0.17, 0.18), tongue);
         diffuseColor.rgb = mix(diffuseColor.rgb, colour, inside);
+      }
+      // En kopi som har sluttet å late som: gliset går helt ut i kinnene, fullt av tynne tenner, og huden mister fargen.
+      if (uWrong > 0.01) {
+        float ash = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
+        diffuseColor.rgb = mix(diffuseColor.rgb, ash * vec3(0.74, 0.86, 0.90), 0.55 * uWrong);
+        vec2 hole = vec2(abs(vSpot.x) - 0.086, vSpot.y - 0.748);
+        if (vSpot.z > 0.05) {
+          float veins = abs(sin(atan(hole.y, hole.x) * 9.0 + 3.0 * sin(length(hole) * 60.0)));
+          float ring = length(hole * vec2(1.0, 0.8));
+          diffuseColor.rgb *= 1.0 - uWrong * (0.75 * smoothstep(0.085, 0.045, ring) + 0.5 * smoothstep(0.25, 0.0, veins) * smoothstep(0.13, 0.06, ring));
+          float wide = mix(uMouth.y, 0.158, uWrong), u = vSpot.x / wide;
+          if (abs(u) < 1.0) {
+            float gape = (0.030 + 0.030 * uMood.w) * uWrong * sqrt(1.0 - u * u) + 0.004 * uWrong;
+            float line = 0.648 + 0.055 * uWrong * u * u;
+            float top = line + 0.42 * gape, low = line - gape, y = vSpot.y, edge = fwidth(y) + 0.0002;
+            float inside = smoothstep(-edge, edge, top - y) * smoothstep(-edge, edge, y - low);
+            float a = abs(fract(vSpot.x * 62.0) - 0.5) * 2.0, b = abs(fract(vSpot.x * 62.0 + 0.5) - 0.5) * 2.0;
+            float upper = top - gape * 0.95 * (1.0 - pow(a, 1.6)), lower = low + gape * 0.75 * (1.0 - pow(b, 1.6));
+            float tooth = max(smoothstep(-edge, edge, y - upper), smoothstep(-edge, edge, lower - y));
+            vec3 bone = mix(vec3(0.80, 0.74, 0.52), vec3(0.34, 0.20, 0.13), smoothstep(0.35, 1.0, max((y - line) / (0.42 * gape), (line - y) / gape)));
+            vec3 gap = mix(vec3(0.012, 0.002, 0.003), bone, tooth);
+            diffuseColor.rgb = mix(diffuseColor.rgb, gap, inside);
+            diffuseColor.rgb *= 1.0 - 0.6 * uWrong * (1.0 - inside) * smoothstep(0.014, 0.0, max(y - top, low - y));
+          }
+        }
       }`);
 }
 

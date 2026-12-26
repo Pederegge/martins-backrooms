@@ -19,6 +19,7 @@ export const shared = {
   uTracks: { value: null }, // sporene i sanden på arenaen, se sand.js, og hvor i verden bildet ligger
   uTracksAt: { value: new THREE.Vector3(0, 0, 1) },
   uBowls: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -99, 0)) }, // ildfatene rundt sanden
+  uSpots: { value: [new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0)] }, // lyskasterne i arenaen: sted, radius og styrke, se lyskaster.js
   uPools: { value: null }, // hvor det er vann, ei rute i hvert punkt
   // Dag og natt ute, se dogn.js: hvor lyst det er, hvor langt ned sola har gått, og hva det bakte lyset ute ganges med.
   uDay: { value: 0 },
@@ -31,6 +32,8 @@ export const shared = {
   uAroundOld: { value: null },
   uAroundFade: { value: 1 },
   uAroundOn: { value: 0 },
+  uGround: { value: null }, // bakken på gressbanen: høyde, sti, gress og lys, se eng.js
+  uHead: { value: new THREE.Vector3() }, // der hodet ditt er. Kameraet er litt ulikt for hvert øye
   uPush: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, // kropper og hender som skyver gresset til side: sted og radius
   uSunMap: { value: null }, // skyggene fra sola på gresset, se sol.js
   uSunView: { value: new THREE.Matrix4() },
@@ -150,21 +153,24 @@ export const FINISH = /* glsl */`
   }`;
 
 // Skyggene fra skyene, som driver over gresset om dagen.
-const CLOUDS = /* glsl */`
+export const CLOUDS = /* glsl */`
   #define CLOUDS(at) ((at) * 0.011 + uTime * vec2(0.0035, 0.002))
   float cloudShade(float puff) { return 0.7 + 0.5 * smoothstep(0.36, 0.62, puff); }`;
 
 const LAMPS = '0.8'; // hvor sterkt lyset fra Blender er mot lyset i lys.js
 
 // Vegger, gulv og tak. baked er to bilder med ferdig lys, se gulerom.js. Uten dem ligger lyset i hjørnene.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, damp = 0, tint = null, sand = false, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss }, ...(baked && { uBaked: { value: baked[0] }, uBlink: { value: baked[1] } }) },
-    defines: { DAMP: damp, ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
+    defines: { DAMP: damp, ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       #ifdef BAKED
         attribute vec2 uv1;
         varying vec2 vSpot; varying vec3 vWorld;
+        #ifdef TINTED
+          attribute vec3 tintA, tintB; varying vec3 vTintA, vTintB;
+        #endif
       #else
         ${LIT_VERTEX}
         varying vec3 vLight, vWorld;
@@ -180,6 +186,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         vUv = uv;
         #ifdef BAKED
           vSpot = uv1;
+          #ifdef TINTED
+            vTintA = tintA; vTintB = tintB;
+          #endif
         #else
           vLight = bakedLight();
         #endif
@@ -195,6 +204,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uMap, uNoise;
+      #if defined(OUTDOORS) && PAINT == 0
+        uniform sampler2D uGround;
+      #endif
       uniform vec3 uTrim;
       uniform float uDirt, uBright, uLit;
       #ifdef RELIEF
@@ -213,7 +225,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         uniform vec4 uHouses[8]; // midten og halve bredden
       #endif
       #ifdef DUNES
-        uniform sampler2D uTracks; uniform vec3 uTracksAt, uBowls[8];
+        uniform sampler2D uTracks; uniform vec3 uTracksAt, uBowls[8]; uniform vec4 uSpots[2];
         // Høyden på sporene: det som er skjøvet opp, minus det som er trykket ned.
         float trodden(vec2 at) { vec2 t = texture2D(uTracks, at).rg; return t.g * 0.55 - t.r; }
       #endif
@@ -224,15 +236,20 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         uniform sampler2D uBaked, uBlink; uniform float uGain; uniform vec3 uAmbient;
         varying vec2 vSpot;
         vec3 vLight;
-        #ifndef GLOSS
-          uniform vec4 uLevels;
+        uniform vec4 uLevels;
+        #ifdef TINTED
+          varying vec3 vTintA, vTintB;
         #endif
         vec3 fromPicture() {
           vec3 blink = texture2D(uBlink, vSpot).rgb;
           vec3 steady = pow(texture2D(uBaked, vSpot).rgb, vec3(2.6)) * 4.0;
           vec2 much = pow(blink.rg, vec2(2.6)) * 4.0;
+          #ifdef TINTED
+            vec3 warm = vTintA, odd = vTintB;
+          #else
           // Den ene lampa som flimrer rødt, henger innerst i gangen mot sør.
           vec3 warm = vec3(1.0, 0.88, 0.66), odd = mix(warm, vec3(1.0, 0.13, 0.05), smoothstep(45.0, 49.0, vWorld.z));
+          #endif
           return (steady * uLevels.x + warm * much.x * uLevels.y + odd * much.y * uLevels.z) * uGain * ${LAMPS} + uAmbient * blink.b;
         }
       #else
@@ -242,7 +259,10 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         varying float vPool;
       #endif
       #ifdef GLOSS
-        uniform sampler2D uGleam, uPools; uniform vec4 uLevels; uniform float uGloss;
+        uniform sampler2D uGleam, uPools; uniform float uGloss;
+        #ifndef BAKED
+          uniform vec4 uLevels;
+        #endif
         ${AROUND}
         // Hvor fritt det er fra a til b, fra 0 til 1. uPools vet hvor veggene står: på vestsiden av ruta i grønt, og på nordsiden i blått.
         // Like ved enden av en vegg blir det gradvis mindre, så gjenskinnet ikke kuttes med en skarp strek i gulvet.
@@ -292,6 +312,24 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           float vivid = smoothstep(0.22, 0.5, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)));
           float beat = fract((vWorld.x + vWorld.z * 0.7 + vWorld.y * 0.5) * 0.09 - uTime * 0.16);
           vec3 strip = c * uLit * vivid * (0.4 + 1.5 * pow(beat, 6.0));
+        #endif
+        #if defined(OUTDOORS) && PAINT == 0
+          // Stiene: gresset er slitt bort der folk har gått, mest på midten.
+          vec2 lie = vWorld.xz / ${WORLD.toFixed(1)};
+          float trail = lie.x > 0.0 && lie.y > 0.0 && lie.x < 1.0 && lie.y < 1.0 ? texture2D(uGround, lie).g : 0.0;
+          trail = smoothstep(0.38, 0.62, trail + 0.9 * (texture2D(uNoise, vWorld.xz * 0.31).b - 0.5) + 0.7 * (texture2D(uNoise, vWorld.xz * 1.9).g - 0.5));
+          if (trail > 0.0) {
+            float grain = texture2D(uNoise, vWorld.xz * 1.7).r * 0.6 + texture2D(uNoise, vWorld.zx * 5.1).g * 0.4;
+            vec3 soil = mix(vec3(0.075, 0.048, 0.034), vec3(0.17, 0.115, 0.085), smoothstep(0.3, 0.72, grain));
+            // Småstein: hver rute har kanskje én, og den er lysest på den siden som vender mot himmelen.
+            vec2 bit_ = floor(vWorld.xz * 9.0), in_ = fract(vWorld.xz * 9.0) - 0.5;
+            vec3 luck = fract(sin(vec3(dot(bit_, vec2(12.9, 78.2)), dot(bit_, vec2(39.3, 11.1)), dot(bit_, vec2(73.2, 52.2)))) * 43758.5);
+            vec2 off_ = in_ - (luck.xy - 0.5) * 0.5; float size_ = 0.12 + 0.2 * luck.z * luck.z;
+            float stone = step(0.62, luck.x) * smoothstep(size_, size_ * 0.8, length(off_ * vec2(1.0, 0.8 + 0.6 * luck.y)));
+            soil = mix(soil * (1.0 - 0.45 * step(0.62, luck.x) * smoothstep(size_ * 1.5, size_, length(off_ - vec2(0.02, 0.05)))), vec3(0.2, 0.17, 0.17) * (0.7 + 0.5 * luck.y) * (1.0 - 1.3 * off_.y / size_ * 0.35), stone);
+            soil *= mix(vec3(1.0), vec3(0.78, 0.6, 1.25), uDay); // sola farger bakken grønn lenger nede, men ikke jorda
+            c = mix(c, soil, 0.94 * trail);
+          }
         #endif
         #if (defined(OUTDOORS) && PAINT == 0) || defined(FINER) // nær deg legges bakken på en gang til, i mindre målestokk og vridd, så den ikke er uskarp
           float close = smoothstep(9.0, 1.0, distance(vWorld, cameraPosition));
@@ -438,10 +476,22 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           float glint = step(0.98, lucky) * pow(max(dot(normalize(up_ + 0.5 * (vec3(fract(lucky * 71.0), 1.0, fract(lucky * 313.0)) - 0.5)), normalize(toward + normalize(most + vec3(0.0, 1e-3, 0.0)))), 0.0), 40.0);
           c *= 1.0 + 7.0 * glint * smoothstep(4.0, 1.0, reach) * uFine;
         #endif
+        #ifdef DUNES
+          // Lyskasterne. Lyset kommer skrått ovenfra, så sporene og bølgene får form i det også.
+          vec3 spots_ = vec3(0.0);
+          for (int i = 0; i < 2; i++) {
+            float in_ = length(vWorld.xz - uSpots[i].xy) / uSpots[i].z;
+            spots_ += uSpots[i].w * (0.16 * smoothstep(1.05, 0.78, in_) + 0.03 * exp(-in_ * in_ * 0.6)) * vec3(0.72, 0.9, 1.0);
+          }
+          spots_ *= c;
+        #endif
         #ifdef SEA // månelyset som slipper ned gjennom flaten, i et nett som beveger seg
           c *= vLight + vec3(0.05, 0.135, 0.165) * uDeep * (0.22 + max(normalize(cross(dFdx(vWorld), dFdy(vWorld))).y, 0.0)) * (0.7 + 2.6 * pow(max(1.0 - abs(net) * 5.0, 0.0), 2.0)) * smoothstep(-24.0, 0.0, vWorld.y);
         #else
         c *= vLight;
+        #endif
+        #ifdef DUNES
+          c += spots_;
         #endif
         #ifdef RELIEF
           c += wet;
@@ -1117,40 +1167,6 @@ export const PUSH = /* glsl */`
     float far = min(length(aside), 1.0);
     return vec3(aside * 0.42, -0.45 * far).xzy * up * up;
   }`;
-
-export function flowers() {
-  return new THREE.ShaderMaterial({
-    uniforms: shared, side: THREE.DoubleSide,
-    vertexShader: /* glsl */`
-      uniform float uTime, uDay;
-      ${BILLBOARD}
-      ${PUSH}
-      void main() {
-        vUv = uv; vSeed = place.w; vTint = tint;
-        vec3 at = facing(place.xyz + vec3(0.0, size.y * 0.5, 0.0), position.xy * size, true);
-        at.x += 0.05 * uv.y * sin(uTime * 1.3 + place.x);
-        at += pushed(place.xyz, uv.y) * size.y * 1.6;
-        gl_Position = vDist < 26.0 && uDay > 0.02 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
-      }`,
-    fragmentShader: /* glsl */`
-      uniform float uDay, uLow;
-      uniform vec3 uDaylight;
-      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
-      ${FINISH}
-      void main() {
-        vec2 p = (vUv - vec2(0.5, 0.72)) * vec2(2.0, 3.4);
-        float r = length(p);
-        float petal = (0.62 + 0.3 * cos(atan(p.y, p.x) * 5.0 + vSeed * 6.0)) * (0.25 + 0.75 * uDay);
-        float stem = step(abs(vUv.x - 0.5), 0.035) * step(vUv.y, 0.72);
-        if (r > petal && stem < 0.5) discard;
-        vec3 c = r > petal ? vec3(0.12, 0.35, 0.06) : r < 0.24 ? vec3(1.0, 0.65, 0.05) : vTint.rgb * (0.75 + 0.4 * r);
-        vec3 light = uDaylight * vec3(0.09, 0.135, 0.125);
-        c = mix(c * light, uFogColour * light * 0.6, fogAmount(vDist));
-        gl_FragColor = vec4(finish(c), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
 
 // Tuster av høyt gress. tint er lyset der de står.
 export function tufts() {

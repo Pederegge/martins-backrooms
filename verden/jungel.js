@@ -14,6 +14,7 @@ export const STUMP = { x: MIDDLE, z: 29.5, r: 0.62, top: 3.2 }; // stubben man k
 const TALL = 30;
 const WIDE = 84;           // så mye av terrenget lages, i meter
 const FALLS = 5;           // z der fossen faller
+export const roarAt = [MIDDLE, 3, FALLS]; // og stedet lyden av den kommer fra
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 

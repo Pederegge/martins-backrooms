@@ -1,7 +1,7 @@
 // Gjør et kart om til en verden i 3D.
 import * as THREE from 'three';
 import { SIZE, CELL, HEIGHT, HOLE, SEA, LID, GRASS, HOUSE, SAND, SHIP, LOBBY, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
-import { Light, lampGroup, FIRE } from './lys.js';
+import { Light, lampGroup, FIRE, STEADY } from './lys.js';
 import { Motes } from './stov.js';
 import * as look from './flater.js';
 import { buildOutdoors } from './ute.js';
@@ -16,7 +16,7 @@ import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
 import { buildDeep, loadDeep } from './dypet.js';
 import { guide } from './veiviser.js';
-import { YELLOW, yellowRooms } from './gulerom.js';
+import { isMade, madeRooms } from './gulerom.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
@@ -70,7 +70,7 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), flowers: look.flowers(), holo: holo() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), holo: holo() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
       const outdoors = i === GRASS;
@@ -169,7 +169,8 @@ const smooth = (a, b, x) => {
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 function buildFloor(parts, bane, x, y) {
-  if (parts.done?.(x, y)) return;
+  const done = parts.done?.(x, y);
+  if (done && !bane.waterAt(x, y)) return;
   const style = bane.floorAt(x, y);
   const size = LOOKS[style].floorSize;
   const x0 = x * CELL;
@@ -200,6 +201,12 @@ function buildFloor(parts, bane, x, y) {
     return [x0 + a, h, z0 + b];
   };
 
+  function waterSheet() {
+    parts.sheet(parts.get('water', x, y), [0, 1, 2], [0, 1, 2], true, (u, v) => [x0 + u, -0.07, z0 + v], () => [wet - 1, 0], sample(0), [0, 0, 0], () => 1, cut);
+  }
+
+  // I ferdige rom er det bare vannet som mangler.
+  if (done) { waterSheet(); return; }
   const sea = low === -SEA;
   if (!bane.holeAt(x, y)) parts.sheet(parts.get(sea ? 'havgulv' : `floor${style}`, x, y), sea ? COARSE : ACROSS, sea ? COARSE : ACROSS, true,
     (u, v) => [x0 + u, low, z0 + v], (u, v) => [(x0 + u) / size, (z0 + v) / size],
@@ -214,8 +221,7 @@ function buildFloor(parts, bane, x, y) {
     sample(LID - 0.1), [0, -1, 0], shade, cut);
 
   if (cut) slantedWall(parts, bane, x, y, cut);
-  if (wet && bane.airAt(x, y)) parts.sheet(parts.get('water', x, y), [0, 1, 2], [0, 1, 2], true,
-    (u, v) => [x0 + u, -0.07, z0 + v], () => [wet - 1, 0], sample(0), [0, 0, 0], () => 1, cut);
+  if (wet && bane.airAt(x, y)) waterSheet();
   // Kanten ned i vannet eller hullet.
   if (low < 0) for (const [vertical, side] of [[true, 0], [true, 1], [false, 0], [false, 1]]) {
     const ex = x + (vertical ? side : 0);
@@ -479,11 +485,16 @@ export async function buildWorld(bane, renderer) {
   const set = await loadMaterials(renderer);
   const group = new THREE.Group();
   const light = new Light(bane);
-  const parts = new Parts(light, bane.floor.includes(SAND) ? 99 : BLOCK);
-  // Rutene i de gule gangene hentes ferdige, med møbler og lys, se gulerom.js.
-  const [paper, carpet, concrete] = [set[`wall${YELLOW}`], set[`floor${YELLOW}`], set[`wall${WRONG[YELLOW]}`]].map((m) => m.uniforms.uMap.value);
-  const made = bane.furniture && !bane.fittings ? await yellowRooms(renderer, { wall: paper, floor: carpet, wrong: concrete }) : null;
-  if (made) parts.done = (x, y) => bane.floorAt(x, y) === YELLOW;
+  const parts = new Parts(light, bane.floor.includes(SAND) || bane.floor.includes(GRASS) ? 99 : BLOCK);
+  // Det meste av Martins kart hentes ferdig, med møbler og lys, se gulerom.js.
+  const pictures = LOOKS.map((style, i) => style && { wall: set[`wall${i}`].uniforms.uMap.value, floor: set[`floor${i}`].uniforms.uMap.value });
+  const lampsHere = bane.things.filter((t) => t.type === 'lampe' && t.mode !== 'odelagt').map((t) => ({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL, rgb: LAMP_COLOURS[t.colour].rgb, group: lampGroup(t) }));
+  const rooms = bane.furniture && !bane.fittings ? await Promise.all(['gulerom', 'kjeller'].map((name) => madeRooms(name, renderer, pictures, lampsHere))) : [];
+  const made = rooms.length && rooms.every(Boolean) ? rooms : null;
+  if (made) {
+    parts.done = (x, y) => isMade(bane.floorAt(x, y));
+    for (const g of bane.glows) light.sources.push({ ...g, group: STEADY, down: null, reach: g.under ? 6 : 9, soft: 2, corners: [[0, 0]] });
+  }
   const arena = bane.floor.includes(SAND) ? new Arena(bane, light) : null; // ildfatene må stå der før lyset regnes ut
   bane.freeze();
   let began = performance.now();
@@ -565,7 +576,7 @@ export async function buildWorld(bane, renderer) {
     const made = (material) => surfaces.filter((m) => m.material === material);
     arena.prepare(made(stone), stone, made(sand), sand, set[`floor${SHIP}`].uniforms.uMap.value);
   }
-  if (made) group.add(...made.meshes);
+  if (made) group.add(...made.flatMap((r) => r.meshes), look.billboards(bane.glows.map((g) => ({ place: [g.x, g.y, g.z, 0], size: g.under ? [1.5, 1.1] : [2.2, 1.8], tint: [...g.rgb, STEADY] })), set.halo));
   group.add(...surfaces, ...buildLamps(bane, set));
   if (flames.length) group.add(look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
   if (portals.length) group.add(look.billboards(portals, set.portal));
@@ -656,6 +667,7 @@ export async function buildWorld(bane, renderer) {
       look.shared.uFogColour.value.setRGB(...(bane.sea ? [0.03, 0.05, 0.065] : FOG_COLOURS[fogColour].rgb));
       sun.use();
       look.shared.uSunOn.value = 0;
+      look.shared.uGround.value = bane.ground ?? null;
       shine?.use();
       const [shade, bright] = GRADES[!bane.key ? 'egen' : bane.sea ? 'sjo' : bane.floor.includes(SAND) ? 'arena' : bane.floor.includes(GRASS) ? 'gress' : 'inne'];
       look.shared.uShade.value.set(...shade);
@@ -671,6 +683,7 @@ export async function buildWorld(bane, renderer) {
       if (!safe) arena?.update(delta, head);
       sun.update(safe ? 0 : delta); // lyset er pause for sola også
       shine?.update(sun.low);
+      if (head) look.shared.uHead.value.copy(head);
       if (head) fittings?.update(time, delta, head);
       if (head) watchers.update(delta, head, 1 - dim, sun.night);
       if (head) motes.update(delta, head, sun.night, !safe && dim < 0.5 && power.level > 0.3);
@@ -728,8 +741,10 @@ export async function buildWorld(bane, renderer) {
     },
     dispose() {
       arena?.tracks.dispose();
+      arena?.spotlights.dispose();
+      bane.ground?.dispose();
       group.traverse((o) => o.geometry?.dispose());
-      made?.release();
+      made?.forEach((r) => r.release());
       shine?.dispose();
       watchers.mesh.material.dispose();
       bane.thaw();

@@ -99,6 +99,9 @@ function pane(vertical, x, y, n, material) {
   return m;
 }
 
+const ACROSS = new THREE.Vector3(1, 0, 0);
+const tipped = new THREE.Quaternion();
+
 export class Copies {
   constructor(quest) {
     this.quest = quest;
@@ -154,7 +157,7 @@ export class Copies {
     const { game } = this;
     for (const room of this.rooms) for (const b of room.booths) {
       const { x, z } = b.middle;
-      b.ape = new Chimp(file, game.figureLight, room.group, { x, z, heading: b.heading, extra: b.extra });
+      b.ape = new Chimp(file, game.figureLight, room.group, { x, z, heading: b.heading, extra: b.extra, whole: true });
       wear(b.ape, FRIENDS[room.i + 1].wears); // kopiene har kopiert det også
       b.ape.root.scale.setScalar(FRIENDS[room.i + 1].size); // så den er like stor når den blir med deg
       b.ape.home = { x, z, heading: b.heading };
@@ -420,7 +423,16 @@ export class Copies {
     const { ape, hunter } = c;
     if (!c.up) {
       c.fall += delta;
-      if (c.fall < 1.6) { ape.root.scale.set(1 + 0.25 * c.fall, Math.max(0.02, 1 - c.fall / 1.3), 1 + 0.25 * c.fall); ape.figure.update(delta, head); } else ape.root.visible = false;
+      // Den velter bakover og går i oppløsning i lys.
+      if (c.fall < 1.7) {
+        const t = Math.min(1, c.fall / 0.55);
+        c.lay ??= ape.root.quaternion.clone();
+        ape.root.quaternion.copy(c.lay).multiply(tipped.setFromAxisAngle(ACROSS, -1.45 * t * t * (1 + 0.12 * Math.sin(Math.min(1, Math.max(0, c.fall - 0.55) / 0.3) * Math.PI))));
+        ape.root.position.y = ape.ground + 0.12 * t;
+        ape.figure.uniforms.uFade.value = THREE.MathUtils.smoothstep(c.fall, 0.45, 1.65);
+        ape.figure.update(delta, head);
+        if (ape.worn) ape.worn.visible = c.fall < 0.9;
+      } else ape.root.visible = false;
       return;
     }
     hunter.hungry = this.quest.late || this.found;

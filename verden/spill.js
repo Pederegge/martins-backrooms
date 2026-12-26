@@ -1,4 +1,5 @@
 // Lar deg gå rundt i en bane, både på skjermen og i VR.
+import { BehindWalls } from './bakvegg.js';
 import * as THREE from 'three';
 import { shared } from './flater.js';
 import { CELL, LAMP_COLOURS, LOBBY, POOL, loadMap } from './bane.js';
@@ -254,6 +255,7 @@ export class Game {
     for (const tint of [shared.uShade, shared.uGrade]) tint.value.set(1, 1, 1); // banen setter sin egen fargetone
     world.use();
     this.scene.add(world.group);
+    this.walls = null;
     // Lydsystemet må startes av et klikk, og det er nettopp det som har skjedd når vi kommer hit.
     this.context ??= new AudioContext();
     if (!this.asleep || !travelling) this.context.resume();
@@ -529,7 +531,12 @@ export class Game {
     this.comfort.update(delta, this.inVR && !this.trip && !this.light ? Math.min(1, this.dragged ?? 0) : 0);
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
-    this.world.arena?.follow(this);
+    this.world.arena?.follow(this, delta);
+    if (this.bane.sight) {
+      this.walls ??= new BehindWalls(this.bane.sight, this.world.group, this.quest.group, this.quest.lobby?.group);
+      if (this.trip || this.cold) this.walls.release();
+      else this.walls.update(delta, this.head);
+    }
     if (this.cold) this.warm();
     this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);
