@@ -124,11 +124,12 @@ export const COCONUTS = {
 export const DISGUISES = {
   apes: 5, hearts: 3,
   rounds: [
-    { you: 'hide', seekers: 2, head: 22, time: 45, sharp: 0.7, run: 1.5 },
+    { you: 'hide', seekers: 2, head: 22, time: 50, sharp: 1.1, run: 1.6 },
     { you: 'seek', hiders: 4, head: 9, time: 100, sly: 0.3 },
-    { you: 'hide', seekers: 3, head: 18, time: 60, sharp: 1, run: 1.8 },
+    { you: 'hide', seekers: 3, head: 18, time: 65, sharp: 1.6, run: 1.9 },
     { you: 'seek', hiders: 5, head: 9, time: 95, sly: 0.7 },
   ],
+  hiccup: [8, 13],                       // sekunder mellom hver gang du hikker så de hører det. Når du er låst, holder du pusten dobbelt så lenge
   still: 1, near: [6, 1], close: [3, 3], // poeng i sekundet for å stå stille, og hvor mye mer når noen som leter er så nær
   dare: 10, daring: 9, lasted: 50,       // poeng for å lage lyd når noen er nærmere enn daring, og for å holde ut runden
   find: 40, wrong: 4,                    // poeng for hver du finner, og sekunder du mister når det bare var en ting
