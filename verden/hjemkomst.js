@@ -36,6 +36,8 @@ export class Homecoming {
     const bane = jungleMap();
     game.bane = this.bane = bane;
     bane.eyes = () => game.head.y;
+    game.slings?.drop(false); // kjettingene på romskipet henger ikke her
+    game.slings = null;
     game.trip.free = true;
     game.place(START);
     game.body.updateMatrixWorld(true);

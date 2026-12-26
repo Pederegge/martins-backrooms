@@ -160,6 +160,7 @@ export class Finale extends Film {
       if (text) { pen.strokeText(text, 512, y); pen.fillText(text, 512, y); }
       y += size * 0.3;
     }
+    this.lines = TALL * (y / 2048); // så langt ned på bildet det er tekst, i meter
     map.anisotropy = 4;
     this.crawl = new THREE.Mesh(new THREE.PlaneGeometry(TALL / 2, TALL), new THREE.ShaderMaterial({
       uniforms: { uMap: { value: map }, uFrom: { value: 0 }, uTo: { value: 1 } }, transparent: true, depthWrite: false,
@@ -383,7 +384,7 @@ export class Finale extends Film {
     const { crawl, group } = this;
     crawl.visible = t > 0 && t < CREDITS;
     if (!crawl.visible) return;
-    const span = TALL + HIGH - LOW;
+    const span = this.lines + HIGH - LOW;
     crawl.position.set(0, LOW - TALL / 2 + (t / CREDITS) * span, -AWAY);
     crawl.material.uniforms.uFrom.value = group.position.y + LOW;
     crawl.material.uniforms.uTo.value = group.position.y + HIGH;

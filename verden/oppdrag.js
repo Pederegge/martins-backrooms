@@ -207,7 +207,7 @@ export class Quest {
       // Det er mørkt til brillene vet hvor du er, og så begynner introen.
       game.veil.visible = true;
       game.veil.material.opacity = 1;
-    } else if (!back) this.greet();
+    } else if (!back && !game.travelling?.target.wakes) this.greet();
   }
 
   // Det du hadde med deg da du kom til banen. Er alle livene brukt opp, begynner banen på nytt med akkurat dette.
