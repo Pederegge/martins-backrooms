@@ -1,6 +1,7 @@
 // Tau, lianer og ringer man kan slenge seg i. Hold inne knappen på siden av kontrolleren for å gripe, og slipp for å fly videre.
 // På skjerm holder man V inne og slipper den. Kroppen henger i hånden som en pendel, og du får fart dit du ser.
 import * as THREE from 'three';
+import * as look from './flater.js';
 
 const GRAVITY = 9.8;
 const REACH = 0.34;        // så nær tauet må hånden være for å få tak, i meter
@@ -37,9 +38,14 @@ function ropes(material, count) {
   g.setAttribute('uv', base.attributes.uv);
   for (const name of ['top', 'knee', 'end']) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4));
   g.instanceCount = count;
+  // Materialene inne og ute heter det samme på hver sin måte.
+  const [names, give] = material.uniforms.uColour
+    ? ['varying vec3 vNormal2, vWorld, vAt, vOwn;', 'vNormal2 = vOwn = vN; vWorld = vP; vAt = vec3(position.x * 0.1, t * end.w, position.z * 0.1);']
+    : ['varying vec3 vN, vP, vTint; varying vec2 vUv;', 'vTint = vec3(1.0); vUv = vec2(uv.x * 0.5, t * end.w * 0.8);'];
   material.vertexShader = /* glsl */`
-    attribute vec4 top, knee, end; varying vec3 vN, vP, vTint; varying vec2 vUv;
+    attribute vec4 top, knee, end; ${names}
     void main() {
+      ${material.uniforms.uColour ? 'vec3 vN, vP;' : ''}
       float t = 1.0 - position.y, k = knee.w;                 // 0 ved festet og 1 i enden
       float up = t < k ? t / max(k, 0.001) : (t - k) / max(1.0 - k, 0.001);
       vec3 a = t < k ? top.xyz : knee.xyz, b = t < k ? knee.xyz : end.xyz;
@@ -47,12 +53,25 @@ function ropes(material, count) {
       vec3 u = normalize(cross(way, vec3(0.31, 0.02, 0.95))), w = cross(way, u);
       vN = u * position.x + w * position.z;
       vP = mix(a, b, up) + vN * top.w * (1.0 + 0.16 * sin(t * end.w * 9.0));
-      vTint = vec3(1.0); vUv = vec2(uv.x * 0.5, t * end.w * 0.8);
+      ${give}
       gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
     }`;
   const mesh = new THREE.Mesh(g, material);
   mesh.frustumCulled = false;
   return mesh;
+}
+
+// Kjettingen og ringen inne i gangene og på romskipet, i det samme lyset som tingene der.
+export function indoors(light = [0.42, 0.44, 0.42]) {
+  const material = look.prop('#9a938a', { light, shine: 0.9 });
+  material.vertexShader = /* glsl */`
+    attribute vec4 place, turn; varying vec3 vNormal2, vWorld, vAt, vOwn;
+    vec3 spin(vec3 p) { return p + 2.0 * cross(turn.xyz, cross(turn.xyz, p) + turn.w * p); }
+    void main() {
+      vAt = position; vOwn = normal; vNormal2 = spin(normal); vWorld = spin(position) + place.xyz;
+      gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+    }`;
+  return { rope: look.prop('#8a8078', { light, shine: 0.7 }), grip: { geometry: new THREE.TorusGeometry(0.13, 0.028, 8, 18).translate(0, -0.1, 0), material } };
 }
 
 export class Slings {
@@ -268,6 +287,9 @@ export class Slings {
     if (x) this.held.speed.x *= -0.2;
     if (z) this.held.speed.z *= -0.2;
   }
+
+  // Beina dine tok i bakken. Da faller du ikke mer.
+  land() { if (this.held) this.held.speed.y = Math.max(0, this.held.speed.y); }
 
   // Første gang du kommer bort til et tau, får du vite hvordan man griper.
   hint() {

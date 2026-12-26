@@ -812,7 +812,7 @@ export class Game {
   }
 
   // Har du gått inn i en portal eller ut over kanten på et hull?
-  // aloft er sant når du flyr. Da faller du ikke i hullene.
+  // aloft er sant når du flyr, henger i noe eller er midt i et hopp. Da faller du ikke i hullene.
   lookForTrips(x, z, aloft = false) {
     // I havet fyller porten hele åpningen mellom søylene, for der svømmer man inn i alle høyder.
     const [wide, tall] = this.bane.sea ? [1.9, 7] : [0.7, 3.4];
@@ -918,7 +918,7 @@ export class Game {
     const before = this.rushing;
     this.held = this.readHands();
     this.dragged = 0; // hvor fort du flyttes av noe annet enn dine egne armer
-    const swung = this.slings?.update(delta, still || flying || swimming) ?? null;
+    const swung = this.slings?.update(delta, still || flying) ?? null;
     if (swung) { // du henger i et tau, og da er det tauet som bestemmer
       this.arms.letGo();
       this.fallSpeed = 0;
@@ -966,7 +966,7 @@ export class Game {
     if (this.trip?.kind === 'stup') this.water.feel(delta, this);
     if (!still) {
       this.water.feel(delta, this);
-      if (!free) this.lookForTrips(fixed.x, fixed.z, flying && this.low > this.baseAt(fixed.x, fixed.z) + 0.3);
+      if (!free) this.lookForTrips(fixed.x, fixed.z, this.slings?.hanging || this.low > this.baseAt(fixed.x, fixed.z) + (flying ? 0.3 : 0.12));
     }
   }
 
@@ -1037,6 +1037,7 @@ export class Game {
   dangle(at) {
     const eyes = this.camera.position.y;
     const bottom = this.baseAt(at.x, at.z);
+    if (this.low < bottom) this.slings.land();
     this.low = Math.max(bottom, Math.min(this.low, Math.max(bottom, this.bane.headroomAt(at.x, at.z) - 0.15 - eyes)));
     if (!this.inVR) this.camera.position.y += (EYES - eyes) * 0.2;
   }
