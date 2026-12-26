@@ -64,7 +64,8 @@ export class Beam {
 export class Friends {
   // spots er der de sitter når du kommer, som [x, z] i meter, eller null når de er rundt deg. ids er hvem av dem som er med.
   // ways er veien rundt murene på kart som ikke har ruter, light lyset på dem, og perches stammene de kan klatre i.
-  constructor(quest, spots, { home, ids = FRIENDS.map((f) => f.id), ways = null, light = null, perches = null }) {
+  // thrown betyr at de kastes ned fra lufta.
+  constructor(quest, spots, { home, ids = FRIENDS.map((f) => f.id), ways = null, light = null, perches = null, thrown = false }) {
     this.quest = quest;
     this.game = quest.game;
     this.mates = [];
@@ -95,6 +96,7 @@ export class Friends {
       this.file = file;
       for (const id of this.ids) if (!spots || spots[id]) this.add(id, ...(spots?.[id] ?? [home.x, home.z]));
       if (!spots) this.gather(home);
+      if (thrown) for (const [i, mate] of this.mates.entries()) mate.drop = { high: 9 + 2.5 * i, speed: 0 };
       game.cold = true;
     }).catch((error) => { console.error(error); game.onTrouble?.(error); });
   }
@@ -180,6 +182,7 @@ export class Friends {
     }
     for (const mate of [...this.mates]) {
       if (mate.taken !== undefined) { this.lift(delta, mate); continue; }
+      if (mate.drop) { this.plummet(delta, mate); continue; }
       if (this.ride && this.settle(delta, mate)) continue;
       mate.update(delta, game.head, this.wish(mate, fighting));
       const far = gap(mate, game.head);
@@ -354,6 +357,7 @@ export class Friends {
 
   lift(delta, mate) {
     const t = mate.taken += delta;
+    if (t < 0) { mate.chimp.update(delta, this.game.head, { look: this.game.head, mood: 'horror' }); return; } // den venter på tur
     const { chimp } = mate;
     if (mate.torn) { this.tear(delta, mate, t); return; }
     chimp.ground += delta * (0.4 + 3 * t);
@@ -416,7 +420,23 @@ export class Friends {
   }
 
   // Alle sammen er i strålen, også du.
-  snatch() { for (const mate of this.left) { mate.leave(); mate.taken = 0.3 * mate.id; } }
+  // Tar gap sekunder fra den ene til den neste, ellers går det nesten på likt.
+  snatch(wait = 0) { for (const [i, mate] of this.left.entries()) { mate.leave(); mate.taken = wait ? -wait * i : 0.3 * mate.id; } }
+
+  // De kastes ned i arenaen sammen med deg, og ruller når de lander.
+  plummet(delta, mate) {
+    const { chimp, drop } = mate;
+    const floor = this.place.ground(chimp.x, chimp.z);
+    drop.speed += 9.8 * delta;
+    drop.high = Math.max(0, drop.high - drop.speed * delta);
+    chimp.ground = floor + drop.high;
+    const flap = 0.25 * Math.sin(this.clock * 19 + mate.id);
+    chimp.update(delta, this.game.head, { hands: { L: mate.at(0.35, 1.0 + flap, 0.1), R: mate.at(-0.35, 1.0 - flap, 0.1) }, mood: 'horror' });
+    if (drop.high) return;
+    mate.drop = null;
+    this.game.sound.from(`kroppsfall-${2 + mate.id % 2}`, [chimp.x, 0.3, chimp.z], { level: 1, rate: mate.rate, reach: 6 });
+    mate.begin('tumble');
+  }
 
   // Jageren er klar. pod er figuren de skal klatre opp på.
   aboard(pod) {

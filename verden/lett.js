@@ -30,9 +30,8 @@ export const MOST_ROCKETS = 5; // flere får du ikke med deg
 export const HULL = 7;         // så mange støt tåler båten
 export const PRANKS = 2;       // så mange av husene har noe som venter på deg
 
-// Kopiene av apene som slipper ut når du velger feil. health er slagene de tåler, chase farten når de jager, i meter i sekundet,
-// og loose når de to siste bryter seg ut etter at porten har åpnet.
-export const COPIES = { health: 3, chase: 1.7, loose: [6.5, 20], stamina: 8, breath: 9 };
+// Kopiene av apene som slipper ut når du velger feil. health er slagene de tåler, og chase farten når de jager, i meter i sekundet.
+export const COPIES = { health: 3, chase: 1.7, stamina: 8, breath: 9 };
 
 // Hvor mange monstre som er på hvert kart. Der det ikke står noe, bestemmer kartet selv.
 export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 3 };

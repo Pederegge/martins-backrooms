@@ -37,7 +37,7 @@ const [a, b, c, e] = Array.from({ length: 4 }, () => new THREE.Vector3());
 const r = new THREE.Quaternion();
 
 // Svart figur med lys nedenfra. glow er for øynene.
-function shade(uniforms, { glow = 0, near = 0 } = {}) {
+export function shade(uniforms, { glow = 0, near = 0 } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...uniforms, uNoise: shared.uNoise, uFine: shared.uFine, uGlow: { value: glow }, uNear: { value: near } },
     vertexShader: `#include <skinning_pars_vertex>
@@ -89,7 +89,7 @@ function shade(uniforms, { glow = 0, near = 0 } = {}) {
 }
 
 // Et svakt skinn av tåke bak dem, så de svarte formene synes mot det svarte.
-function mist() {
+export function mist() {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
     uniforms: { uShow: { value: 0 }, uTime: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',

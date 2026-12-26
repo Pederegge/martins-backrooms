@@ -46,6 +46,7 @@ const TUNNEL = [0.45, 1.6, 2.3];
 const LINGER = 14;              // sekunder musikken fra kampen spiller videre etter at tåken har lagt seg
 const TOO_LONG = 30;            // sekunder i tunnelen før du sendes tilbake dit du kom fra
 const FLYING = 1.7;             // så mye fortere går det å fly enn å gå
+const THROWN = 7; // meter over sanden når romvesenene slipper deg i arenaen
 const [HANG, GRAVITY] = [0.5, 9.8]; // du henger et øyeblikk i lufta før du faller ned i havet
 const CLIMB = 1.5;            // farten opp en stamme på skjerm
 const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på kartene med kløfter
@@ -770,6 +771,7 @@ export class Game {
       this.keepSkills?.([], []);
       this.wake();
     } else if (portal.mist) this.mist.lift(); // du står alt der, og ser det når tåken letter
+    else if (portal.thrown) this.throwIn();
     else this.arrive(trip.plain);
   }
 
@@ -812,7 +814,7 @@ export class Game {
   startTrip(kind, target, why = 'You fell into the hole') {
     if (kind === 'hull') this.write(why);
     // Gjennom en portal ser du tunnelen. Faller du, eller begynner alt på nytt, blir det bare mørkt.
-    const plain = kind === 'hull' || Boolean(target?.again || target?.mist);
+    const plain = kind === 'hull' || Boolean(target?.again || target?.mist || target?.thrown);
     this.trip = { kind, target, time: 0, moved: false, speed: 0, plain };
     if (!plain) this.passage.start(this.head, this.forward, this.doorColour());
     if (!target?.mist) this.sound?.once(plain ? 'fall' : 'gjennom');
@@ -843,6 +845,31 @@ export class Game {
     this.veil.material.opacity = 1;
     this.passage.hide();
     this.sound?.once('fallvind');
+  }
+
+  // Dere kastes ned i arenaen, og lander i sanden så det støver.
+  throwIn() {
+    const top = this.low;
+    this.trip = { kind: 'kast', target: null, time: 0, speed: 0, top };
+    this.low = top + THROWN;
+    this.veil.visible = true;
+    this.veil.material.opacity = 1;
+    this.sound?.once('fallvind');
+  }
+
+  crash(delta, trip) {
+    trip.time += delta;
+    this.veil.material.opacity = THREE.MathUtils.clamp(1 - trip.time / 0.35, 0, 1);
+    this.veil.visible = this.veil.material.opacity > 0;
+    trip.speed += GRAVITY * delta;
+    this.low = Math.max(trip.top, this.low - trip.speed * delta);
+    this.carried = Math.min(1, trip.speed / 8);
+    if (this.low > trip.top) return;
+    this.sound?.once('kroppsfall');
+    this.shudder?.(1, 400);
+    this.crowd?.slam({ x: this.head.x, z: this.head.z }, 2.4, 5); // bare støv
+    this.world.arena?.react('tapt');
+    this.endTrip();
   }
 
   fallIn(delta, trip) {
@@ -882,7 +909,8 @@ export class Game {
 
   playTrip(delta) {
     const trip = this.trip;
-    if (trip.kind === 'slutt') return; // romjageren flyr, se flukt.js
+    if (trip.kind === 'slutt' || trip.kind === 'holdt') return; // romjageren flyr, se flukt.js, eller romvesenene har deg, se arrest.js
+    if (trip.kind === 'kast') { this.crash(delta, trip); return; }
     if (trip.kind === 'stup') { this.fallIn(delta, trip); return; }
     const fell = trip.kind === 'hull';
     const [shut, open, done] = fell ? [0.65, 2.3, 3] : trip.plain ? DARKNESS : TUNNEL;

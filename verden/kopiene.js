@@ -11,7 +11,7 @@ import { FRIENDS } from './apeliv.js';
 import { wear } from './pynt.js';
 import { dressShip } from './innredning.js';
 import { Friends } from './venner.js';
-import { Trap } from './felle.js';
+import { Arrest, prepare } from './arrest.js';
 import { load } from './lyd.js';
 import { BORROWED, Mimic, TRAPPED, WORDS } from './mimic.js';
 import { LAMP } from './teknikk.js';
@@ -30,7 +30,6 @@ const ROOMS = [
 const TURNS = { s: 0, v: -Math.PI / 2 };   // veien apene ser, i radianer
 const LEADS = { x: 33, z: 41 };   // hit løper vennen fra øya når du kommer, i meter
 const MET = 6;           // og der venter den til du er så nær
-const TRAP = 2.7;        // så nær porten går fella
 const TALK = 2.6;        // så nær glasset må du være for at apen sier noe
 const SHOWN = 19;        // rom lenger unna enn dette tegnes ikke, i meter
 const LUNGE = [0.5, 1.45]; // sekunder den samler seg, og så langt den når
@@ -125,6 +124,7 @@ export class Copies {
     friends.scares = () => this.hunters.map((c) => c.hunter);
     if (Math.random() < 0.3) quest.addItem('liv', V(27 * CELL + 1, 0.55, 19 * CELL + 1));
     game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', ...WORDS); // så de er klare
+    prepare().catch(() => {}); // sier fra selv hvis den mangler
     bane.freeze();
     loadApes().then((file) => { if (!this.gone) this.fill(file); }).catch((error) => { console.error(error); game.onTrouble(error); });
   }
@@ -211,7 +211,7 @@ export class Copies {
 
   get overtime() { return 'They know where you are!'; }
 
-  get lines() { return this.found ? ['The gate', 'is open'] : ['Real chimps', `${this.freed} of ${ROOMS.length}`]; }
+  get lines() { return this.found ? ['All your', 'friends'] : ['Real chimps', `${this.freed} of ${ROOMS.length}`]; }
 
   get hunters() { return this.loose.filter((c) => c.up); }
 
@@ -244,20 +244,16 @@ export class Copies {
       room.group.visible = far < SHOWN;
       if (room.group.visible || room.booths.some((b) => b.open && !b.loose && !b.friend)) this.watch(delta, room, hands, far);
     }
-    if (this.trap) { this.trap.update(delta); return; }
+    if (this.taken) { this.taken.update(delta); return; }
     if (!this.found && this.friends.stay && Math.hypot(LEADS.x - head.x, LEADS.z - head.z) < MET) this.friends.stay = null; // nå blir den med deg
     for (const c of this.loose) this.chase(delta, c);
-    if (!this.found) return;
-    this.breakout(delta);
-    if (!game.trip && Math.hypot((GATE.x + 0.5) * CELL - head.x, (GATE.y + 0.5) * CELL - head.z) < TRAP) this.spring();
   }
 
-  // Dere er framme ved porten alle sammen, og det var det romvesenene ventet på.
-  spring() {
-    const { game } = this;
-    this.friends.gather(game.head, 6);
-    for (const c of this.hunters) { c.hunter.stun = 9; c.voice.stop(); }
-    this.trap = new Trap(this.quest);
+  // Alle er ute. Kopiene som er løse, stivner. Alt under er arrest.js.
+  arrest() {
+    this.friends.gather(this.game.head, 9);
+    for (const c of this.hunters) { c.hunter.stun = 99; this.hush(c); c.voice.stop(); }
+    this.taken = new Arrest(this.quest);
   }
 
   // Er du i dette rommet, ser apene på deg, og du kan bruke platene.
@@ -410,8 +406,8 @@ export class Copies {
     quest.save();
     game.sound.from('sjimp-glad', [b.middle.x, 1, b.middle.z], { level: 1.6, reach: 5 });
     game.sound.once('bit');
-    game.say(this.found ? `${name}! That is all 3.\nTo the gate!` : `${name}! ${ROOMS.length - this.freed} left`, 3.5);
-    if (this.found) { game.unlock(); this.free = 0; this.friends.stay = { x: (GATE.x + 0.5) * CELL, z: (GATE.y + 1.6) * CELL }; }
+    game.say(this.found ? `${name}! All free!` : `${name}! ${ROOMS.length - this.freed} left`, 3);
+    if (this.found) this.arrest();
   }
 
   // Dørene mellom rommene.
@@ -578,23 +574,6 @@ export class Copies {
     this.quest.lose();
   }
 
-  // Når den siste er fri, slipper noen av kopiene seg løs selv. Aldri mer enn to om gangen.
-  breakout(delta) {
-    const { game } = this;
-    const before = this.free;
-    this.free += delta;
-    if (before < 2.2 && this.free >= 2.2) { game.world.setAlarm(true); game.sound.once('alarm'); }
-    for (const [i, when] of COPIES.loose.entries()) {
-      if (before >= when || this.free < when || this.hunters.length >= 2) continue;
-      // Den første kommer fra rommet bak deg, og den neste fra det første rommet.
-      const b = this.rooms[i ? 0 : 2].booths.find((o) => !o.real && !o.open && !o.known && o.ape);
-      if (!b) continue;
-      this.lift(b);
-      this.unleash(b);
-      if (!i) game.say('They are loose!', 3);
-    }
-  }
-
   // Du mistet et liv. De du har reddet, er fortsatt fri. Kopiene er tilbake bak glasset, og nå vet du hvem de er.
   // Uten sverd kan de ikke slås, så ellers kunne et feil valg jage deg resten av banen.
   reset() {
@@ -623,6 +602,7 @@ export class Copies {
 
   leave() {
     this.gone = true;
+    this.taken?.dispose();
     const { game } = this;
     this.quest.stage = undefined;
     this.unmouse();

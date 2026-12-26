@@ -661,6 +661,8 @@ export class Quest {
       power.value = Math.max(0, power.value - delta / 2.2);
       if (!power.value) { this.field.visible = false; this.falling = false; }
     }
+    // Romvesenene har dere, eller dere er i lufta over arenaen. Da går bare det videre.
+    if (['holdt', 'kast'].includes(game.trip?.kind)) { this.friends?.update(delta); this.chapter?.update(delta); }
     if (game.trip || game.scare) return;
     const { night } = game.world;
     if (this.wasDay && night > 0.02 && !this.late) game.say('The sun is going down.', 4);
@@ -714,7 +716,7 @@ export class Quest {
   // Porten har nettopp åpnet seg. Nå er det om å gjøre å rekke fram.
   hasten() {
     const { bane, game } = this;
-    if (!this.left || this.fight || this.chapter?.stage) return;
+    if (!this.left || this.fight || this.chapter?.stage || this.chapter?.taken) return;
     const out = bane.things.filter((t) => t.type === 'pod' || (t.type === 'portal' && t.locked));
     if (!out.length) return;
     const far = Math.min(...out.map((t) => Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z)));
