@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Film } from './film.js';
 import { LENGTH, Operation } from './inngrep.js';
-import { Jungle, START, jungleMap, restJungle } from './jungel.js';
+import { Jungle, START, jungleMap, restJungle, roarAt } from './jungel.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, earth, restSpace, shader, solid } from './kosmos.js';
 import { LOGO, logoTexture } from './logo.js';
@@ -75,7 +75,12 @@ export class Intro extends Film {
     this.window();
     this.operation = new Operation(game, this.group);
     this.title();
-    game.sound.atmos.place = null;
+    game.sound.atmos.place = 'dag';
+    game.sound.ground = 'gress';
+    game.sound.underlag.ready(['gress', 'tre']);
+    game.sound.prepare('vinger', 'papegoye');
+    this.falls = game.sound.hold('foss', roarAt, { reach: 7 });
+    this.falls.set({ level: 1.2 });
     if (game.me) game.me.legs = true; // beina er dine til de tar dem
     if (this.skippable) game.say(game.inVR ? 'Hold A to skip' : 'Hold Enter to skip', 4);
   }
@@ -320,7 +325,9 @@ export class Intro extends Film {
     this.stand();
     const { game, spot } = this;
     const u = this.jungle.uniforms;
-    if (t < 0.1) spot.set(game.head.x, game.head.z - 13);
+    if (t < 0.1) { spot.set(game.head.x, game.head.z - 13); game.sound.atmos.place = null; } // alt som lever, blir stille på én gang
+    this.once('vinger', 0.15);
+    this.once('papegoye', 0.35);
     if (t > 1) { this.music = 'skog'; game.sound.atmos.place = 'natt'; }
     this.steps(delta);
     this.once('torden', 0.4);
@@ -475,6 +482,8 @@ export class Intro extends Film {
     game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
     this.world.visible = false;
     game.sound.atmos.place = 'skip';
+    game.sound.ground = null;
+    this.falls.stop();
     this.music = 'romskip';
     this.gather();
     this.go('vindu');
@@ -572,7 +581,8 @@ export class Intro extends Film {
     this.ape?.dispose();
     if (game.me) game.me.legs = false;
     this.wordsMap.dispose();
-    if (game.sound) { game.sound.emitters = this.emitters; game.sound.atmos.place = undefined; }
+    this.falls.stop();
+    if (game.sound) { game.sound.emitters = this.emitters; game.sound.atmos.place = undefined; game.sound.ground = null; }
     game.bane = this.home;
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
     game.scene.remove(this.world);
