@@ -40,10 +40,10 @@ export function readTrip(single = false) {
   const map = t.route === ROUTE ? t.map : MOVED[t.route ?? 1]?.[t.map] ?? t.map;
   // Er du forbi de skeive husene, har du strømkjernen. I rute 3 og 4 var de unnagjort før havet, og da går porten der rett til byen, se oppdrag.js.
   const core = t.core === true || !EARLY.includes(map) || ([3, 4].includes(t.route) && t.map !== 'bum');
-  const friends = Array.isArray(t.friends) ? t.friends.filter((id) => [0, 1, 2, 3].includes(id)) : null; // de som klarte seg i arenaen
+  const friends = Array.isArray(t.friends) ? t.friends.filter((id) => [0, 1, 2].includes(id)) : null; // de som klarte seg i arenaen
   // Midt i arenaen: bølgene som er slått, om delen etter den siste ligger igjen, og hvem av vennene som lever.
   const f = map === 'arena' && sword?.owned && Number.isInteger(t.fight?.wave) && t.fight.wave > 0 ? t.fight : null;
-  const fight = f && { wave: f.wave, owed: f.owed === true, friends: Array.isArray(f.friends) ? f.friends.filter((id) => [0, 1, 2, 3].includes(id)) : [0, 1, 2, 3] };
+  const fight = f && { wave: f.wave, owed: f.owed === true, friends: Array.isArray(f.friends) ? f.friends.filter((id) => [0, 1, 2].includes(id)) : undefined };
   return { map, lives, time, core, friends, fight, sword: sword || null, stage: typeof t.stage === 'string' ? t.stage : null, skills: names(t.skills), waiting: names(t.waiting) };
 }
 

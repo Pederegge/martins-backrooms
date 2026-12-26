@@ -13,7 +13,6 @@ const LEFT = {
   'martins-kart': [
     { kind: 'scarf', at: 0.1, text: "Bo's scarf!", memory: true },
     { kind: 'acorn', at: 0.48, text: "Pip's little hat.\nI'm coming!" },
-    { kind: 'beads', at: 0.92, text: "Momo's beads.\nThe gate is close." },
   ],
   // Blomsten ligger på havbunnen på vei mot porten, med et skjær du ser langt unna.
   havet: [{ kind: 'flower', at: 0.3, text: "Kiki's flower!", memory: true, big: 2.2, near: 3.2, touch: 0.75, glow: 4.5 }],
@@ -67,7 +66,6 @@ function lying(kind, big = BIG) {
   const root = keepsake(kind, LAMP);
   const [mesh] = root.children;
   if (kind === 'scarf') { mesh.geometry = looseScarf(); mesh.position.y = 0; mesh.rotation.set(0, 0, 0); }
-  if (kind === 'beads') { mesh.position.y = 0.075; mesh.rotation.x = -0.25; } // de henger lavere foran, og skal ikke ned i gulvet
   root.scale.setScalar(big);
   return root;
 }

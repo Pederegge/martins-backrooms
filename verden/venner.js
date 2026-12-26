@@ -212,7 +212,7 @@ export class Friends {
     if (mate.act?.name === 'knocked') return { x: mate.x, z: mate.z, act: 'knocked' };
     if (this.hush > 0 && this.torn && !mate.hunter) return { x: mate.x, z: mate.z, act: 'reach', more: { to: this.torn } };
     if (mate.hunter && mate.chased > RUNS) return { x: mate.x, z: mate.z, act: 'cower' };
-    if (this.post) return { ...this.post(mate), close: 0.3 };
+    if (this.post) return { close: 0.3, ...this.post(mate) };
     const near = fighting ? game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0 && !m.prey).sort((a, b) => gap(a.hunter, mate) - gap(b.hunter, mate))[0] : null;
     const threat = mate.hunter ?? (near && gap(near.hunter, mate) < SCARY ? near : null);
     if (threat) return this.away(mate, threat.hunter);

@@ -14,7 +14,7 @@ const CLEAR = 4;       // mens du slåss, holder de seg ute av synet ditt så la
 const ASIDE = 0.6;     // og så langt til siden, i radianer
 const BACK = 0.8;      // like langt ut fra ryggen din holder de seg også, så du kan rygge
 const FACE = 1.35;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem. place.room kan gi deg mer plass
-const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch', 'clap', 'grope', 'unpick', 'warn']; // mens de gjør dette, blir de stående selv om du kommer
+const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch', 'clap', 'grope', 'unpick', 'warn', 'peek', 'hold', 'shield']; // mens de gjør dette, blir de stående selv om du kommer
 const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så lenge klemmen varer
 const AWAY = 2.3;        // og de slår seg ikke ned nærmere enn dette
 const LEANS = 0.22;      // så mye kan du flytte hodet i en klem før den slipper og går unna
@@ -44,7 +44,7 @@ const ACTS = {
 };
 
 // Ansiktet de har når de holder på med noe.
-const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', groom: 'busy', climb: 'happy', cower: 'horror', knocked: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror', clap: 'happy', grope: 'scared', unpick: 'busy', warn: 'horror' };
+const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', groom: 'busy', climb: 'happy', cower: 'horror', knocked: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror', clap: 'happy', grope: 'scared', unpick: 'busy', warn: 'horror', peek: 'scared', hold: 'scared', shield: 'brave' };
 const NEAR = 4.5;        // så nær må et monster være før det synes på dem
 
 export class Mate {
@@ -328,6 +328,30 @@ export class Mate {
     return { look: this.chimp.spot(0.7 * Math.sin(act.time * 9), 0.62 * this.size, 1), hands: { L: hand(1), R: hand(-1) } };
   }
 
+  // Bøyer seg inn i noe og ser, og ser så tilbake på deg. act.at er åpningen.
+  peek(delta, act, eye) {
+    const back = act.time > 1.3;
+    const to = back ? eye : act.at;
+    this.turn(delta, to.x, to.z, back ? 4 : 8);
+    return { look: to, roll: back ? 0.15 * Math.sin(act.time * 2.2) : 0, hands: back ? null : { L: this.at(0.2, 0.5, 0.42), R: this.at(-0.2, 0.5, 0.42) } };
+  }
+
+  // Tar deg i hånda og slipper ikke. act.hand() er der hånda di er.
+  hold(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 5);
+    const palm = act.hand();
+    const from = this.at(0, 0.5, 0);
+    const near = from.clone().lerp(palm, Math.min(1, (0.72 * this.size) / Math.max(0.2, palm.distanceTo(from))));
+    return { look: eye, hands: { R: this.at(-0.16, 0.35, 0.2).lerp(near, smooth(act.time, 0, 0.35)) } };
+  }
+
+  // Stiller seg mellom deg og det som kommer, med armene ut.
+  shield(delta, act, eye) {
+    this.turn(delta, act.from.x, act.from.z, 6);
+    const hand = (s) => this.at(s * 0.62, 0.62 + 0.03 * Math.sin(act.time * 2 + s), 0.16);
+    return { look: act.from, hands: { L: hand(1), R: hand(-1) } };
+  }
+
   // Fikler med låsen på armbåndet ditt. act.at er stedet.
   unpick(delta, act, eye) {
     this.turn(delta, eye.x, eye.z, 6);
@@ -512,5 +536,4 @@ export const FRIENDS = [
   { id: 0, name: 'Bo', size: 1.22, wears: 'scarf', fond: 1, likes: { beat: 4, climb: 1.4, sit: 0.7 } },        // stor og modig, og passer på
   { id: 1, name: 'Kiki', size: 0.92, wears: 'flower', fond: 1.4, likes: { tumble: 3, hop: 2.5, tag: 2, sit: 0.3 } }, // kan ikke sitte stille
   { id: 2, name: 'Pip', size: 0.7, wears: 'acorn', also: 'glasses', fond: 2, likes: { sit: 2.5, climb: 1.5, beat: 0.1, tumble: 0.5 } }, // minst, og hører alt
-  { id: 3, name: 'Momo', size: 0.86, wears: 'beads', fond: 3, likes: { groom: 7, sit: 1.5, beat: 0.2 } },         // vil helst stelle med de andre
 ];
