@@ -21,6 +21,7 @@ import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
 import { fighterModel } from './jager.js';
 import { Dive, nacre } from './hav.js';
+import { Hidden } from './gjemt.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
 import { Friends } from './venner.js';
@@ -197,6 +198,7 @@ export class Quest {
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
     }
     this.count = n;
+    this.boxes = new Hidden(this);
     for (const [i, [x, z, up]] of (HIDDEN[bane.key] ?? []).entries()) {
       const wet = bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) === 4 ? SEA : 0;
       this.addItem('nugget', new THREE.Vector3(x, (bane.topAt?.(x, z) ?? bane.groundAt(x, z)) - wet + up, z), `${bane.key}-${i}`);
@@ -292,6 +294,7 @@ export class Quest {
     this.fillSlots();
     this.lightPod();
     this.hideCore();
+    this.boxes.reset();
     this.dive?.reset();
     this.chapter?.reset();
     if (this.table && this.left > 0) this.raiseField();
@@ -647,7 +650,7 @@ export class Quest {
     if (game.light) return; // lyset er pause for alt
     this.time += delta;
     for (const item of this.items) {
-      if (item.taken) continue;
+      if (item.taken || item.stowed) continue;
       item.mesh.rotation.y += delta * 1.1;
       item.mesh.position.y = item.home.y + 0.05 * Math.sin(this.time * 1.7 + item.home.x);
     }
@@ -670,6 +673,7 @@ export class Quest {
     this.fight?.update(delta);
     if (!this.fight) this.friends?.update(delta);
     if (this.friends?.ready?.() && !this.friends.ride) this.friends.aboard(this.pod);
+    this.boxes.update(delta);
     this.dive?.update(delta);
     this.chapter?.update(delta);
     this.lobby?.update(delta);
@@ -818,7 +822,7 @@ export class Quest {
     const hands = Object.entries(game.hands());
     const near = (p, body = TOUCH, hand = GRAB, tall = 1.6) => (Math.hypot(p.x - game.head.x, p.z - game.head.z) < body && Math.abs(p.y - game.head.y) < tall) || hands.some(([, h]) => h.position.distanceTo(p) < hand);
     for (const item of this.items) {
-      if (item.taken || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
+      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
       if (item.kind === 'nugget') { game.say(takeNugget(this, item.id), 4); continue; }
       game.sound.once(item.kind === 'liv' ? 'liv' : 'bit');
