@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>APEduction</title>
+<!-- Spillet slik det er for en som aldri har åpnet det før, hver gang siden lastes.
+     Siden henter den vanlige forsiden og bytter ut lagringen med en som bare finnes til siden lukkes.
+     Den vanlige turen, poengene og samleboka blir verken lest eller endret. -->
+<script>
+const keep = ['martins-backrooms.forsok', 'martins-backrooms.byttet']; // teller bare nye forsøk på å laste siden, og må huskes for at den ikke skal laste om og om igjen
+function memory(real) {
+  const kept = new Map();
+  const mine = (key) => real && keep.includes(String(key));
+  return {
+    getItem: (key) => (mine(key) ? real.getItem(key) : kept.get(String(key)) ?? null),
+    setItem: (key, value) => { mine(key) ? real.setItem(key, value) : kept.set(String(key), String(value)); },
+    removeItem: (key) => { mine(key) ? real.removeItem(key) : kept.delete(String(key)); },
+    clear: () => kept.clear(),
+    key: (i) => [...kept.keys()][i] ?? null,
+    get length() { return kept.size; },
+  };
+}
+const session = (() => { try { return window.sessionStorage; } catch { return null; } })();
+Object.defineProperty(window, 'sessionStorage', { value: memory(session) });
+Object.defineProperty(window, 'localStorage', { value: memory(null) });
+fetch('../index.html', { cache: 'no-cache' }).then((answer) => { if (!answer.ok) throw new Error(answer.status); return answer.text(); }).then((page) => {
+  document.open();
+  document.write(page.replace('<head>', '<head>\n<base href="../">\n<style>#meter, #mac { display: none !important; }</style>'));
+  document.close();
+}).catch(() => { document.body.innerHTML = '<p>The game did not load. Check the wifi, and open the page again.</p>'; });
+</script>
+</head>
+<body></body>
+</html>
