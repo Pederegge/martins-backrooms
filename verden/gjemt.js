@@ -243,12 +243,7 @@ export class Hidden {
     mesh.position.set(at.x, floor, at.z);
     mesh.rotation.y = at.turn;
     group.add(mesh);
-    if (item) {
-      item.home.set(at.x, Math.max(item.home.y, floor + HIGH[kind] + 0.3), at.z);
-      item.mesh.position.copy(item.home);
-      const { place } = item.halo.geometry.attributes;
-      item.halo.position.set(at.x - place.getX(0), 0, at.z - place.getZ(0));
-    }
+    if (item) this.quest.move(item, at.x, Math.max(item.home.y, floor + HIGH[kind] + 0.3), at.z);
     this.list.push({ kind, item, mesh, floor, time: -1 });
     this.shut(this.list.at(-1));
   }
@@ -263,6 +258,16 @@ export class Hidden {
     if (!box.item) return;
     box.item.stowed = true;
     box.item.mesh.visible = box.item.halo.visible = false;
+  }
+
+  // Tingene får nye steder, og det de lå i, også.
+  dispose() {
+    for (const { item, mesh } of this.list) {
+      mesh.removeFromParent();
+      mesh.material.dispose();
+      if (item) item.stowed = false;
+    }
+    this.list = [];
   }
 
   // Banen begynner på nytt.

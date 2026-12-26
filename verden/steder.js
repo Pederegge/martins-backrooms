@@ -39,19 +39,22 @@ export function newSpots(bane, random = Math.random) {
   const steps = stepsFrom(bane, bane.things.find((t) => t.type === 'start') ?? bane.start());
   const base = bane.baseCells();
   const far = Math.max(...steps);
-  const { far: most = far, apart = 9 } = REACH[bane.key] ?? {};
-  const cells = [...steps.keys()].map((i) => ({ i, x: i % SIZE, y: Math.floor(i / SIZE) })).filter(({ i, x, y }) => steps[i] >= Math.min(8, far * 0.3) && steps[i] <= most
+  const { apart = 9, zones } = REACH[bane.key] ?? {};
+  const cells = [...steps.keys()].map((i) => ({ i, x: i % SIZE, y: Math.floor(i / SIZE) })).filter(({ i, x, y }) => steps[i] >= Math.min(8, far * 0.3)
     && !base.has(i) && !bane.furniture?.crowded(0.6).has(i) && bane.waterAt(x, y) !== 2 && !bane.cornerAt(x, y)
-    && !bane.things.some((t) => STEADY.includes(t.type) && Math.hypot(t.x - x, t.y - y) < (t.type === 'monster' ? 4 : t.type === 'perle' ? 5 : 1.5)));
+    && !bane.things.some((t) => STEADY.includes(t.type) && Math.hypot(t.x - x, t.y - y) < (t.type === 'monster' ? 4 : t.type === 'perle' ? 5 : 1.5)) && !bane.relics?.some((r) => Math.hypot(r.x - x, r.y - y) < 4));
   // Et hemmelig rom har fortsatt noe i seg. Evnene som er gjemt der, blir der.
   const sunk = bane.sea; // på havbunnen ligger alt nede i vannet
+  const parts = [...(zones ?? [])].sort(() => random() - 0.5); // delene av banen som venter på en nøkkeldel
   for (const t of moving) {
     if (sunk && t.type === 'perle') continue; // de har alt fått nye plasser, se sinkPearls
     if (t.type === 'evne' && steps[cellIndex(t.x, t.y)] < 0) continue;
     const taken = [...spots].map(([other, at]) => ({ ...at, need: other.type === t.type ? apart : 3 }));
+    const [from, to] = (t.type === 'bit' && parts.pop()) || [0, far];
+    const open = cells.filter(({ i }) => steps[i] >= from && steps[i] <= to);
     let best = null;
-    for (let i = 0; i < 40 && cells.length; i++) {
-      const c = cells[Math.floor(random() * cells.length)];
+    for (let i = 0; i < 40 && open.length; i++) {
+      const c = open[Math.floor(random() * open.length)];
       if (sunk && !bane.waterAt(c.x, c.y)) continue;
       const room = Math.min(1, ...taken.map((o) => Math.hypot(o.x - c.x, o.y - c.y) / o.need));
       if (!best || room > best.room) best = { x: c.x, y: c.y, room };
@@ -62,29 +65,49 @@ export function newSpots(bane, random = Math.random) {
   return spots;
 }
 
-// Perlene i havet ligger på nye steder hver gang, og hvalen, hodet og vraket flytter med. En kilde med luft er alltid like ved.
+// Perlene i havet ligger på nye steder hver gang, og det gjør hvalen, hodet og vraket også. Noen perler ligger ved et av dem og andre alene på sanden, så synet av hvalen lover ingenting.
+// En kilde med luft er alltid like ved. Det er åpent rundt hver perle, for ålene ligger i ring om dem og trenger plass.
+const RELICS = 3;
+// De er store og ligger ikke midt på stedet sitt, se dypet.js. Dette er rutene der hver av dem er tykkest.
+function bulk([whale, head, wreck], start) {
+  const back = 3.3 / Math.hypot(start.x - head.x, start.y - head.y);
+  const off = (at, ...spots) => spots.map(([x, y]) => ({ x: at.x + x, y: at.y + y }));
+  return [off(whale, [-3.2, -4.8], [-1.7, -2.2], [1.6, 0]), off(head, [(head.x - start.x) * back, (head.y - start.y) * back]), off(wreck, [0, -3.8], [-1, -0.8])];
+}
 export function sinkPearls(bane, random = Math.random) {
   const all = (type) => bane.things.filter((t) => t.type === type);
   const [start, gate] = [bane.start(), all('portal')[0]];
   const cell = (from, to) => from + Math.floor(random() * (to - from + 1));
   const clear = (at, list, far) => list.every((o) => Math.hypot(o.x - at.x, o.y - at.y) >= far);
   const [pearls, springs] = [all('perle'), all('bobler')];
-  // Prøver til alt får plass. Går det ikke, ligger de der de lå.
-  for (let turn = 0; turn < 60; turn++) {
-    const [spots, wells] = [[], []];
-    for (let i = 0; i < 400 && spots.length < pearls.length; i++) {
-      const at = { x: cell(6, 25), y: cell(7, 23) };
-      if (clear(at, spots, 11) && clear(at, [gate], 8) && clear(at, [start], 7)) spots.push(at);
+  const spread = (many, taken, fits) => {
+    const spots = [];
+    for (let i = 0; i < 300 && spots.length < many; i++) {
+      const at = { x: cell(6, 25), y: cell(6, 24) };
+      if (clear(at, [gate], 7) && clear(at, [start], 6) && fits(at, spots) && clear(at, taken, 6)) spots.push(at);
     }
-    if (spots.length < pearls.length) continue;
+    return spots;
+  };
+  // Prøver til alt får plass. Går det ikke, ligger de der de lå.
+  for (let turn = 0; turn < 400; turn++) {
+    const relics = spread(RELICS, [], (at, list) => clear(at, list, 8));
+    const beside = relics.filter(() => random() < 0.45); // her ligger det en perle
+    const alone = spread(pearls.length - beside.length, relics, (at, list) => clear(at, [...list, ...beside], 8));
+    const spots = [...beside, ...alone].sort(() => random() - 0.5);
+    if (relics.length < RELICS || spots.length < pearls.length) continue;
+    const bodies = bulk(relics, start);
+    const solid = bodies.flat();
+    if (alone.some((p) => !clear(p, solid, 4.2)) || bodies.some((b) => b.some((p) => !clear(p, [gate, start], 4.5) || bodies.some((o) => o !== b && !clear(p, o, 4))))) continue;
+    const wells = [];
     for (let i = 0; i < 900 && wells.length < springs.length; i++) {
-      const beside = spots[wells.length];
-      const at = beside ? { x: beside.x + cell(-3, 3), y: beside.y + cell(-3, 3) } : { x: cell(5, 26), y: cell(5, 24) };
-      if (clear(at, spots, 2.6) && clear(at, wells, 6) && clear(at, [gate, start], 3)) wells.push(at);
+      const by = spots[wells.length];
+      const at = by ? { x: by.x + cell(-3, 3), y: by.y + cell(-3, 3) } : { x: cell(5, 26), y: cell(5, 24) };
+      if (clear(at, spots, 2.6) && clear(at, solid, 2.8) && clear(at, wells, 6) && clear(at, [gate, start], 3)) wells.push(at);
     }
     if (wells.length < springs.length) continue;
-    pearls.forEach((t, i) => Object.assign(t, spots[i]));
+    pearls.forEach((t, i) => Object.assign(t, { x: spots[i].x, y: spots[i].y }));
     springs.forEach((t, i) => Object.assign(t, wells[i]));
+    bane.relics = relics;
     return;
   }
 }
