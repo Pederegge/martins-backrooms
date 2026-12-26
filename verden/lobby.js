@@ -13,6 +13,7 @@ import { CD, CRATE, CW, FLOOR, Toys } from './leker.js';
 import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
 import { Pals } from './lobbyaper.js';
+import { MaxCorner } from './makskrok.js';
 import { NuggetBoard, crown } from './samling.js';
 import { BLOCKS, SofaCorner } from './sofakrok.js';
 import { MONSTERS, nameOf } from './slagene.js';
@@ -324,6 +325,7 @@ export class Lobby {
     this.sofa = new SofaCorner(this);
     this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
     this.nuggets = new NuggetBoard(this.wall(this.group, WIDE[0], 3, Math.PI / 2));
+    this.max = new MaxCorner(this, this.wall(this.group, WIDE[0], 3, Math.PI / 2));
     // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
     this.hidden = new THREE.Group();
     this.group.add(this.hidden);
@@ -861,6 +863,7 @@ export class Lobby {
     this.nuggets.update();
     this.sofa.update(delta);
     this.shop.update(delta);
+    this.max.update(delta);
     this.fan?.userData.spin(delta);
     wearHat(game.me, delta);
     crown(game.me, leads());
@@ -905,6 +908,7 @@ export class Lobby {
     letDown();
     this.sofa.dispose();
     this.shop.dispose();
+    this.max.dispose();
     this.pals.dispose();
     this.toys.dispose();
     this.nuggets.dispose();

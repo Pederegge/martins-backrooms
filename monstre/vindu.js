@@ -3,6 +3,7 @@
 // Den ryker aldri helt. Cockpiten rister ikke heller, for det gjør folk kvalme i brillene. Kontrollerne rister i stedet.
 import * as THREE from 'three';
 import { Figure, loadFigure } from './figur.js';
+import { gape } from './gap.js';
 import { layArm } from './kjemper.js';
 import { Fright } from './stemme.js';
 
@@ -24,7 +25,7 @@ const mix = THREE.MathUtils.lerp;
 const DARK = { at: () => [0.05, 0.06, 0.07, 0, 0, 0, 0, 0, 0, 0] }; // ute i hangaren er det nesten ikke lys
 
 // Kalles på forhånd, så det ikke hakker når scenen begynner.
-export const loadWindowAttack = () => Promise.all(['./figurer/romvesen.glb', './figurer/romvesen-arm.glb'].map(loadFigure));
+export const loadWindowAttack = () => Promise.all(['./figurer/romvesen-2.glb', './figurer/romvesen-arm.glb'].map(loadFigure));
 
 function crackedGlass(width, height) {
   const at = Array.from({ length: CRACKS }, () => new THREE.Vector3(0, 0, 0)); // x, y og hvor stor sprekken er
@@ -127,6 +128,7 @@ export class WindowAttack {
     this.face.uniforms.uTorch.value = 2.6;
     this.face.uniforms.uUnder.value = 0.6;
     this.face.update(delta, head);
+    gape(this.face, Math.min(1, 0.25 + 0.6 * push + 0.5 * slip)); // det gaper mot deg når det slår
     this.face.uniforms.uHazeMix.value = 0; // tåka hører til banen du kom fra
     root.visible = true;
     root.updateWorldMatrix(true, true);

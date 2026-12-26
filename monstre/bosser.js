@@ -5,7 +5,7 @@ import { KINDS } from './monster.js';
 // Kroppene som bare er bosser. De er bygget av verktoy/lag_bosser.py, og har sine egne bevegelser.
 export const BOSS_FIGURES = {
   golem: './figurer/boss-golem.glb', edderkopp: './figurer/boss-edderkopp.glb', bukk: './figurer/boss-bukk.glb', orm: './figurer/boss-orm.glb',
-  bamse: './figurer/bamse.glb', romvesen: './figurer/romvesen.glb',
+  bamse: './figurer/bamse.glb', romvesen: './figurer/romvesen-2.glb',
 };
 
 // dizzy er hvor lenge de blir satt ut av et slag, der 1 er som de andre.

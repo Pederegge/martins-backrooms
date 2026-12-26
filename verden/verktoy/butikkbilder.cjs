@@ -24,7 +24,7 @@ const OWN = { salamander: { view: [0.04, 0.5, 0.24], turn: 0.7 }, drage: { view:
   await page.goto(`http://localhost:${server.address().port}/verden/verktoy/drakter.html`);
   await page.waitForFunction(() => window.ready);
   const url = await page.evaluate(async ([VIEWS, OWN, CELL, COLUMNS]) => {
-    const { GOODS } = await import('../varer.js');
+    const { SHELF: GOODS } = await import('../varer.js');
     const canvas = Object.assign(document.createElement('canvas'), { width: CELL * COLUMNS, height: CELL * Math.ceil(GOODS.length / COLUMNS) });
     const pen = canvas.getContext('2d');
     for (const [i, good] of GOODS.entries()) {

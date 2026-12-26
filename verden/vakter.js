@@ -20,7 +20,7 @@ export const GUARD = {
   sinks: 1.4,       // og så lenge bruker den på å synke ned i støvet til slutt
 };
 const FILE = './figurer/vakt-lett.glb';
-const STAND_IN = './figurer/romvesen.glb'; // til den ordentlige er ferdig
+const STAND_IN = './figurer/romvesen-2.glb'; // til den ordentlige er ferdig
 const SMALL = 0.62;
 
 const smooth = THREE.MathUtils.smoothstep;
