@@ -6,11 +6,11 @@ import { CELL, SIZE } from './bane.js';
 import { dusk, FIRE } from './lys.js';
 import { House } from './hus.js';
 import * as look from './flater.js';
+import { roll } from './smaatt.js';
 
 const WIDE = SIZE * CELL;
 const FINE = 256;          // punkter bortover i bildet av bakken
 const LAWN = { many: 3000, reach: 7 }; // så mange tuer, og så langt ut fra deg i meter
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 // --- Stiene ---
 // Ruta rett utenfor hver dør.

@@ -9,6 +9,7 @@ import { Max, hasMax } from './max.js';
 import { buy, owns, points, putOn, stamp } from './oppgaver.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 import { goodOf } from './varer.js';
+import { gap } from './smaatt.js';
 
 const GOLD = '#ffc94d';
 const BED = { x: 0.12, z: 0.62, r: 0.36, high: 0.055 }; // kurven, målt langs veggen og ut fra den
@@ -18,7 +19,6 @@ const [NEAR, SEEN] = [1.6, 7]; // så nær må du stå for å trykke, og så næ
 const FETCH = 14;            // sekunder han prøver å hente en leke før han gir opp
 
 const V = (...a) => new THREE.Vector3(...a);
-const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function furniture() {
   const parts = [

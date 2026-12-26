@@ -1,9 +1,10 @@
 // Noe står og venter i to av husene på gresset om natta. Du skal kunne merke det før du går inn:
 // gjennom døra ser du en rygg, og du hører den puste. Kommer du nærmere, snur den seg mot deg.
-// Er du nesten i døra, spretter den opp i taket. Går du inn likevel, tar den deg (ambush i jaktspill.js).
+// Er du nesten i døra, spretter den opp i taket. Går du inn likevel, tar den deg (ambush i skrekkspill.js).
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
 import { Figure } from './figur.js';
+import { wrap } from '../verden/smaatt.js';
 
 const FAR = 24;           // så langt unna du er når den kommer til syne
 const HEARD = 9;          // og så langt unna hører du pusten
@@ -16,7 +17,6 @@ const DARK = 0.12;        // den er nesten svart mot lyset i rommet
 const FRONT = 0.3;        // så langt foran lampa den står
 
 const { lerp: mix, clamp } = THREE.MathUtils;
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // Stedet rett innenfor døra, foran lampa, så gjesten står mørk mot lyset.
 function doorway(bane, h) {

@@ -7,6 +7,7 @@ import { Drops } from '../verden/vann.js';
 import { Figure } from './figur.js';
 import { Voice } from './stemme.js';
 import { GroundShadow } from './bakkeskygge.js';
+import { wrap } from '../verden/smaatt.js';
 
 const COLOURS = [[1.0, 0.13, 0.38], [1.0, 0.72, 0.03], [0.02, 0.70, 0.72], [0.38, 0.12, 1.0], [0.22, 0.85, 0.08]];
 const SIZES = [1, 0.85, 1.12, 0.92, 1.05];
@@ -25,7 +26,6 @@ const SHINE = [0.62, 0.7, 0.5]; // øynene i mørket
 const { lerp: mix, smoothstep: smooth } = THREE.MathUtils;
 const [v, w] = [new THREE.Vector3(), new THREE.Vector3()];
 const [q, r] = [new THREE.Quaternion(), new THREE.Quaternion()];
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const soft = (delta, fast) => 1 - Math.exp(-delta * fast);
 
 export class Bears {
