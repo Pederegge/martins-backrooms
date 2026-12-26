@@ -1,5 +1,6 @@
 // En bane er kartet Martin tegner. Denne filen vet hvordan den lagres, leses og deles.
 // Kartet består av ruter på 2 x 2 meter. Vegger står på strekene mellom rutene.
+import { addSecrets } from './skjult.js';
 import { movePortal } from './steder.js';
 
 export const SIZE = 32;      // antall ruter i hver retning
@@ -76,7 +77,7 @@ export const THINGS = [
 ];
 
 // Kart en portal kan føre til, og hvor de ligger.
-export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', kopiene: './kopiene.js', gladiator: './gladiator.js', monsteret: './bli-monster.js', uendelig: './uendelig.js', bossjakt: './bossjakt.js', ettliv: './ett-liv.js', gjemsel: './gjemsel.js' };
+export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', kopiene: './kopiene.js', gladiator: './gladiator.js', monsteret: './bli-monster.js', uendelig: './uendelig.js', bossjakt: './bossjakt.js', ettliv: './ett-liv.js', gjemsel: './gjemsel.js', tretopp: './tretopp.js' };
 
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;
@@ -372,6 +373,7 @@ export async function loadMap(key, portal = null) {
   const bane = Bane.from(await answer.json());
   bane.key = key;
   if (key === 'bum') movePortal(bane);
+  addSecrets(bane);
   return bane;
 }
 
