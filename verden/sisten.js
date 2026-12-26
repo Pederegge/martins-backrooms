@@ -2,15 +2,16 @@
 // Annenhver gang er det du som begynner med å ha den. Medspillerne er de samme som i modusene, se medspillere.js, og de klatrer og hopper som deg.
 import * as THREE from 'three';
 import { sign } from './hemmelig.js';
-import { Bot, Squad, between, gap } from './medspillere.js';
+import { Squad, between, gap } from './medspillere.js';
 import { Pile } from './ruinlys.js';
 import { TESTING } from './tester.js';
-import { CAMP, FIRE, GLADE, ground } from './villmark.js';
+import { CAMP, GLADE, ground } from './villmark.js';
 import { outside } from './vakter.js';
+import { Life, Resident } from './villliv.js';
 import { Ways } from './villvei.js';
 
 const STORE = `chimps.sisten${TESTING ? '.test' : ''}`;
-const PALS = 4;
+const PALS = 5;
 const HEAD = 9;          // sekunder forsprang
 const ROUND = 150;       // sekunder du må holde ut
 const REACH = 1.05;      // så nær må den være for å ta deg
@@ -33,7 +34,7 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const best = () => { try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; } };
 
-class Player extends Bot {
+class Player extends Resident {
   // Klatrer opp til kanten og drar seg over. act.to er stedet, og act.by er stammen, hvis det er en.
   scale(delta, act) {
     const { chimp } = this;
@@ -71,7 +72,7 @@ class Player extends Bot {
     chimp.ground = from.h - drop * t * t + 1.9 * (0.35 + 0.05 * Math.abs(drop)) * t * (1 - t);
     this.turn(delta, to.x, to.z, 12);
     if (!act.said) { act.said = true; if (Math.random() < 0.4) this.cry('sjimp-glad', 0.8); }
-    if (t === 1) { chimp.ground = to.h; if (gap(this, this.squad.game.head) < 12) this.sound?.from('steg', [to.x, to.h, to.z], { level: 0.7, rate: 1, reach: 3 }); return null; }
+    if (t === 1) { chimp.ground = to.h; if (to.h < -0.2) this.squad.life.splash(V(to.x, 0, to.z), 1.6); else if (gap(this, this.squad.game.head) < 12) this.sound?.from('steg', [to.x, to.h, to.z], { level: 0.7, rate: 1, reach: 3 }); return null; }
     return { hands: { L: this.at(0.42, 0.75, 0.1), R: this.at(-0.42, 0.75, 0.1) } };
   }
 
@@ -126,6 +127,9 @@ class Player extends Bot {
   // Noen er litt kjappere enn andre til å klatre.
   get nimble() { return 0.8 + 0.12 * this.who.speed; }
 
+  // Den som har den, skal helt inntil deg.
+  get rude() { return Boolean(this.red && this.squad.on); }
+
   // I lufta, i en stamme eller midt i et tak?
   get tied() { return Boolean(this.act?.held); }
 
@@ -145,6 +149,7 @@ export class Tag extends Squad {
     this.gate = bane.things.find((t) => t.type === 'portal');
     this.place.home = { x: CAMP.x, z: CAMP.z, r: 6 };
     this.makeDrum();
+    this.life = new Life(this);
   }
 
   get light() { return outside; }
@@ -188,15 +193,15 @@ export class Tag extends Squad {
       b.trail = b.straight ? [] : this.ways.find(from, to, dread).slice(1);
     }
     // Står den fast, hopper den videre til neste sted.
-    b.stuck = Math.hypot(b.x - (b.spot?.x ?? 99), b.z - (b.spot?.z ?? 99)) > 0.5 ? 0 : (b.stuck ?? 0) + delta;
-    if (!b.stuck) b.spot = { x: b.x, z: b.z };
-    if (b.straight) { if (b.stuck > 1) { b.stuck = 0; b.straight = false; b.trail = this.ways.find(from, to, dread).slice(1); } return { x: to.x, z: to.z, speed, close: 0.3 }; }
+    b.still = Math.hypot(b.x - (b.spot?.x ?? 99), b.z - (b.spot?.z ?? 99)) > 0.5 ? 0 : (b.still ?? 0) + delta;
+    if (!b.still) b.spot = { x: b.x, z: b.z };
+    if (b.straight) { if (b.still > 1) { b.still = 0; b.straight = false; b.trail = this.ways.find(from, to, dread).slice(1); } return { x: to.x, z: to.z, speed, close: 0.3 }; }
     while (b.trail.length > 1 && b.trail[0].how === 'go' && (gap(b.trail[0].to, from) < 0.7 || (b.trail[1].how === 'go' && gap(b.trail[1].to, from) < 5 && this.ways.clear(from, b.trail[1].to)))) b.trail.shift();
     const next = b.trail[0];
     if (!next) return { x: to.x, z: to.z, speed, close: 0.3 };
-    if (next.how !== 'go' || b.stuck > 1.2) {
+    if (next.how !== 'go' || b.still > 1.2) {
       b.trail.shift();
-      b.stuck = 0;
+      b.still = 0;
       const rise = next.to.h - from.h;
       if (rise > 0.5) b.begin('scale', { length: 30, to: next.to, by: next.by }); else b.begin('leap', { length: 9, to: next.to });
       return null;
@@ -248,9 +253,14 @@ export class Tag extends Squad {
   start() {
     const { game } = this;
     Object.assign(this, { state: 'teller', left: HEAD, you: this.rounds % 2 === 1, safe: SAFE, clock2: 0, caught: 0 });
+    for (const b of this.bots) {
+      this.life.drop(b);
+      b.leave();
+      // De som er langt unna når tromma går, kommer til leiren.
+      if (gap(b, DRUM) > 20) { const { x, z } = super.spawn(); Object.assign(b.chimp, { x, z, ground: ground.at(x, z) }); b.join(); }
+    }
     this.first = this.you ? [] : [...this.bots].sort(() => Math.random() - 0.5).slice(0, this.bots.length > 3 ? 2 : 1);
     for (const b of this.bots) {
-      b.leave();
       b.forget();
       Object.assign(b, { red: this.first.includes(b), trail: null, haven: null, tired: 0, pause: 0, wary: 0, cool: 0, target: null, freeze: 0 });
     }
@@ -264,7 +274,7 @@ export class Tag extends Squad {
   finish(words) {
     const { game } = this;
     const you = this.you;
-    for (const b of this.bots) { if (!b.tied) b.leave(); Object.assign(b, { red: false, trail: null, target: null, late: between(0, 2) }); }
+    for (const b of this.bots) { if (!b.tied) b.leave(); Object.assign(b, { red: false, trail: null, target: null, plan: null }); }
     this.gate.locked = false;
     Object.assign(this, { state: 'leir', you: false, wait: 3 });
     if (game.me) game.me.figure.uniforms.uAura.value.set(0, 0, 0);
@@ -348,15 +358,16 @@ export class Tag extends Squad {
     this.ways.warm();
     this.clap = Math.max(0, this.clap - delta);
     this.wait -= delta;
-    if (this.wait < 0 && this.waiting?.length && !this.on && !game.trip) { this.wait = 1.5; const b = this.admit(); if (b) { b.red = false; b.late = 0; } }
+    if (this.wait < 0 && this.waiting?.length && !this.on && !game.trip) { this.wait = 1.5; const b = this.admit(); if (b) { b.red = false; } }
     this.drumming(delta);
     if (this.on && !game.trip) this.play(delta);
     for (const b of this.bots) {
       b.cool = (b.cool ?? 0) - delta;
-      const wish = !this.on ? this.rest(b, delta) : b.red ? this.hunt(b, delta) : this.run(b, delta);
+      const wish = !this.on ? this.life.update(b, delta) : b.red ? this.hunt(b, delta) : this.run(b, delta);
       b.update(delta, head, b.tied || b.pause > 0 ? null : wish);
       this.colour(b, delta, head);
     }
+    this.life.tick();
     this.paint(delta);
   }
 
@@ -412,23 +423,11 @@ export class Tag extends Squad {
     }
   }
 
-  // --- Mellom rundene. Om natten sitter de rundt bålet ---
-
-  rest(b, delta) {
-    b.late = (b.late ?? 0) - delta;
-    if (b.late > 0) return null;
-    const dark = this.chapter.night.dark > 0.5;
-    const i = this.bots.indexOf(b);
-    const a = 0.9 + i * 1.35;
-    const seat = dark ? { x: FIRE.x + Math.sin(a) * 1.9, z: FIRE.z + Math.cos(a) * 1.9 } : null;
-    const home = seat ?? this.place.home;
-    if (gap(b, home) > (seat ? 0.7 : 9) || Math.abs(b.chimp.ground - ground.at(b.x, b.z)) > 1) { b.back = true; }
-    if (b.back) {
-      if (gap(b, home) < (seat ? 0.6 : 4)) { b.back = false; b.trail = null; return seat ? this.hold(b) : null; }
-      return this.go(b, delta, { x: home.x + (seat ? 0 : i - 1.5), z: home.z, h: ground.at(home.x, home.z) }, 2.2);
-    }
-    if (this.greet(b, delta)) return null;
-    return seat ? { x: b.x, z: b.z } : null;
+  // De som kommer, begynner rundt omkring. Er dere i en runde, kommer de inn ved tromma.
+  spawn() {
+    if (this.on) return super.spawn();
+    const spot = this.life.start();
+    return gap(spot, this.game.head) > 1.5 ? { ...spot, heading: Math.random() * 6.28 } : super.spawn();
   }
 
   // --- De som jakter ---
@@ -546,6 +545,7 @@ export class Tag extends Squad {
 
   dispose() {
     super.dispose();
+    this.life.dispose();
     if (this.game.me) this.game.me.figure.uniforms.uAura.value.set(0, 0, 0);
   }
 }

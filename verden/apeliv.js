@@ -61,6 +61,7 @@ export class Mate {
 
   get x() { return this.chimp.x; }
   get z() { return this.chimp.z; }
+  get rude() { return false; } // sant for den som skal helt bort til deg
   get aloft() { return this.chimp.ground > this.place.ground(this.x, this.z, this) + 0.3; }
 
   begin(name, more = {}) {
@@ -144,7 +145,7 @@ export class Mate {
     }
     // Ikke midt i ansiktet ditt.
     const { eye } = this;
-    const face = eye ? gap(eye, chimp) : 9;
+    const face = eye && !this.rude ? gap(eye, chimp) : 9;
     if (face < FACE + 0.25 && face > 0.01 && this.act?.name !== 'seek') push.add(V(chimp.x - eye.x, 0, chimp.z - eye.z).multiplyScalar((FACE + 0.25 - face) * 4 / face));
     // Veien endrer seg mykt. Trekker målet den én vei og du eller en venn en annen, blir den stående i stedet for å riste fram og tilbake.
     if (!this.going || this.time - this.gone > 0.3) this.going = push.clone();
@@ -193,7 +194,7 @@ export class Mate {
       if (time > length || pose === null) this.leave();
     }
     const near = gap(eye, chimp);
-    if (near < FACE && near > 0.01 && this.act?.name !== 'seek' && !this.act?.held) {
+    if (near < FACE && near > 0.01 && !this.rude && this.act?.name !== 'seek' && !this.act?.held) {
       const go = Math.min(FACE - near, 2.4 * delta) / near;
       const [x, z] = [chimp.x + (chimp.x - eye.x) * go, chimp.z + (chimp.z - eye.z) * go];
       if (place.free(x, z, this)) Object.assign(chimp, { x, z });
