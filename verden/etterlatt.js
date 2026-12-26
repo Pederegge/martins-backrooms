@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CELL, SEA, cellIndex } from './bane.js';
 import * as look from './flater.js';
 import { STEADY } from './lys.js';
-import { keepsake } from './pynt.js';
+import { lying } from './pynt.js';
 import { stepsFrom } from './steder.js';
 import { Recall } from './minne.js';
 
@@ -14,10 +14,8 @@ const LEFT = {
     { kind: 'scarf', at: 0.1, text: "Bo's scarf!", memory: true },
     { kind: 'acorn', at: 0.48, text: "Pip's little hat.\nI'm coming!" },
   ],
-  // Blomsten ligger på havbunnen på vei mot porten, med et skjær du ser langt unna.
-  havet: [{ kind: 'flower', at: 0.3, text: "Kiki's flower!", memory: true, big: 2.2, near: 3.2, touch: 0.75, glow: 4.5 }],
-  // Brillene ligger på gulvet i et av husene. Etterpå lurer Mango på hvem du snakker med.
-  bum: [{ kind: 'glasses', house: true, text: "Pip's glasses!", memory: true, after: 'Who are you talking to?' }],
+  // Blomsten ligger i gresset i sola, like ved der du kommer ut. Brillene ligger på gulvet i et av husene. Etterpå lurer Mango på hvem du snakker med.
+  bum: [{ kind: 'flower', at: 0.07, text: "Kiki's flower!", memory: true, big: 1.7, near: 2.6, glow: 1.6 }, { kind: 'glasses', house: true, text: "Pip's glasses!", memory: true, after: 'Who are you talking to?' }],
 };
 const BIG = 1.35;   // litt større enn i virkeligheten, så de synes i mørket
 const FOUND = 1.7;  // så nær må du være, i meter
@@ -26,49 +24,7 @@ const BESIDE = 0.95; // på skjermen holder det å stå ved den så lenge, i met
 const UP = 3.4;     // og så langt over den. I havet svømmer du ofte høyt over bunnen
 const PAUSE = 0.6;
 const ECHO = [1.6, 11]; // etter minnet: sekunder før noen klapper, og hvor langt borte
-const LAMP = 0.38;  // og bare så vidt lyst opp
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-
-// Skjerfet ligger ikke knyttet, men slengt utover gulvet i en bue, med striper og frynser i endene.
-function looseScarf() {
-  const [long, wide, rows, columns] = [0.62, 0.075, 34, 5];
-  const position = [];
-  const colour = [];
-  const index = [];
-  const tones = ['#9c3b28', '#c9a878', '#7d2c1f'].map((c) => new THREE.Color(c));
-  for (let j = 0; j <= rows; j++) {
-    const t = j / rows;
-    const s = (t - 0.5) * long * 1.7;
-    const [cx, cz, turn] = [s * 0.8, 0.13 * Math.sin(t * 5.2), Math.atan2(0.13 * 5.2 * Math.cos(t * 5.2), long * 1.36)];
-    const end = t < 0.06 || t > 0.94;
-    for (let i = 0; i <= columns; i++) {
-      const u = i / columns - 0.5;
-      const w = wide * (0.8 + 0.25 * Math.sin(t * 11)) * 2;
-      const y = 0.012 + 0.028 * Math.abs(Math.sin(t * 9 + u * 5)) + (end ? -0.008 : 0.012 * Math.cos(u * 9 + t * 4));
-      position.push(cx - Math.sin(turn) * u * w, Math.max(0.006, y), cz + Math.cos(turn) * u * w);
-      const tone = end ? tones[i % 2 ? 1 : 0] : tones[Math.floor(t * 17) % 5 === 2 ? 1 : i === 0 || i === columns ? 2 : 0];
-      colour.push(tone.r, tone.g, tone.b);
-      if (i < columns && j < rows && !(end && i % 2)) {
-        const k = j * (columns + 1) + i;
-        index.push(k, k + 1, k + columns + 1, k + 1, k + columns + 2, k + columns + 1);
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
-  g.setIndex(index);
-  g.computeVertexNormals();
-  return g;
-}
-
-function lying(kind, big = BIG) {
-  const root = keepsake(kind, LAMP);
-  const [mesh] = root.children;
-  if (kind === 'scarf') { mesh.geometry = looseScarf(); mesh.position.y = 0; mesh.rotation.set(0, 0, 0); }
-  root.scale.setScalar(big);
-  return root;
-}
 
 // Rutene fra start til goal, den korteste veien.
 function route(bane, start, goal) {
@@ -91,13 +47,14 @@ export class LeftBehind {
     const goal = bane.things.find((t) => t.type === 'portal' && t.locked);
     const base = bane.things.find((t) => t.type === (bane.key === 'martins-kart' ? 'base' : 'start')) ?? bane.start();
     const list = LEFT[bane.key];
-    if (!list || (!goal && !list[0].house)) return;
-    const way = list[0].house ? this.indoors() : route(bane, base, goal);
+    if (!list || (!goal && !list.some((t) => t.house))) return;
+    const [inside, along] = [list.some((t) => t.house) ? this.indoors() : [], goal ? route(bane, base, goal) : []];
     const free = ([x, y]) => (!bane.waterAt(x, y) || bane.sea) && !bane.holeAt(x, y) && !bane.cornerAt(x, y) && !bane.furniture?.crowded(0.5).has(cellIndex(x, y)) && !bane.things.some((t) => t.x === x && t.y === y);
     for (const trace of list) {
+      const way = trace.house ? inside : along;
       const cell = way.slice(Math.floor(way.length * (trace.at ?? 0))).find(free);
       if (!cell) continue;
-      const mesh = lying(trace.kind, trace.big);
+      const mesh = lying(trace.kind, trace.big ?? BIG);
       const [x, z] = [(cell[0] + 0.5) * CELL, (cell[1] + 0.5) * CELL];
       mesh.position.set(x, bane.key === 'martins-kart' ? 0 : bane.groundAt(x, z) - (bane.waterAt(...cell) === 4 ? SEA : 0), z);
       mesh.rotation.y = (trace.at ?? 0.1) * 40;

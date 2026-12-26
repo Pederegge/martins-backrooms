@@ -7,7 +7,7 @@ import * as look from './flater.js';
 import { CELL } from './bane.js';
 import { CONSOLE, FENCES, GATEWAY, GRASS, LAMPS, LINES, PALMS, ROUTES, ground } from './oya.js';
 import { Cage } from './bur.js';
-import { CageFilm } from './burfilm.js';
+import { ShoreFilm } from './strandfilm.js';
 import { pillar } from './strom.js';
 import { Friends } from './venner.js';
 import { answer } from './klapp.js';
@@ -120,26 +120,15 @@ export class Island {
     this.waking = 0;
   }
 
-  // Et kort blikk på vennen din, og så er du på stranden. Lå du bevisstløs, våkner du etterpå.
+  // Først filmen: hvor du er, hvem de har tatt, og hva du trenger. Så er du på stranden.
   show() {
     const { game } = this;
-    this.quest.finale = new CageFilm(game, this, () => {
+    this.quest.finale = new ShoreFilm(game, this, this.waking != null, () => {
       this.hello = this.after;
-      if (this.waking == null) { game.arrive(true); game.say(this.after, 6); } else game.trip = null; // da åpner øynene seg selv
+      this.waking = null;
+      game.arrive(true);
+      game.say(this.after, 6);
     });
-  }
-
-  // Øynene går opp to ganger før du er helt våken.
-  blink(delta) {
-    const { game } = this;
-    if (game.trip) return;
-    const t = this.waking += delta;
-    const shut = t < 0.6 ? 1 : t < 1.7 ? 1 - 0.55 * Math.sin((t - 0.6) / 1.1 * Math.PI) : Math.max(0, 1 - (t - 1.7) / 1.8);
-    game.veil.visible = shut > 0;
-    game.veil.material.opacity = shut;
-    if (t < 3.6) return;
-    this.waking = null;
-    game.say(this.after, 6);
   }
 
   // Kokosnøttene henger i en krans under bladene, og noen har falt ned.
@@ -456,7 +445,6 @@ export class Island {
     const { head } = game;
     if (this.film) { this.film = false; this.show(); return; }
     this.time += delta;
-    if (this.waking != null) this.blink(delta);
     this.bolts.update(delta, { every: 14, strong: 0.26, at: head, ahead: 0 });
     if (this.quest.late && !this.alarm) this.raise(); // tiden er ute, og alle leter etter deg
     this.doors(delta, head);

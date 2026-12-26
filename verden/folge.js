@@ -412,7 +412,7 @@ export class Companion {
       this.spoken = Math.min(this.chat, this.spoken + delta);
       this.write();
     }
-    const cast = !game.scare && !(trip && trip.kind !== 'slutt' && !game.note.visible);
+    const cast = !game.scare && !game.quest?.finale?.alone && !(trip && trip.kind !== 'slutt' && !game.note.visible);
     const speaks = this.who === 'fugl' && note.visible && game.noteLeft > FLIGHT * 0.6;
     this.out = clamp(this.out + (speaks ? delta : -delta) / FLIGHT, 0, 1);
     // På skulderen sitter den bare når du styrer deg selv, og ikke når du er gjort om til en ting.
