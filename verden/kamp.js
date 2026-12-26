@@ -131,6 +131,7 @@ export class Fight {
         this.wait = 0;
       } else this.showMachine();
       this.offerShield();
+      if (this.wave === WAVES.length - 1) game.offerBazooka?.(this.spot.clone().setX(this.spot.x - 1.9)); // til den siste bølgen
       this.keep(Boolean(prize));
       quest.save();
     }
