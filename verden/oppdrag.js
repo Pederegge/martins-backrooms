@@ -377,7 +377,7 @@ export class Quest {
     const glows = kind === 'nokkel' ? [[4.6, 1.6], [1.3, 1.1]] : [[2.6, 2]];
     const halo = look.billboards(glows.map(([wide, much]) => ({ place: [position.x, position.y, position.z, 0], size: [wide, wide], tint: [...rgb.map((c) => c * much), 0] })), look.halo());
     this.group.add(mesh, halo);
-    const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
+    const item = { kind, id, mesh, halo, from: position.clone(), home: position.clone(), taken: false };
     this.items.push(item);
     if (kind === 'bit' && (this.key || this.carried.has(id) || this.placed.has(id))) this.hide(item);
     if (old) { item.taken = true; halo.visible = false; }
