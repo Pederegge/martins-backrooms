@@ -68,6 +68,8 @@ export async function map() {
     ...CRATES.map(([x, z]) => ({ x, z, r: 0.72, top: ground.at(x, z) + 1.12, stand: true })),
     ...LAMPS.map(({ at: [x, z] }) => ({ x, z, r: 0.45, top: ground.at(x, z) + 6 })),
     ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, top: ground.at(x, z) + h, stand: true })),
+    ...[-1, 1].map((s) => ({ x: (GATEWAY.x + 0.5) * CELL + s * 1.75, z: (GATEWAY.y + 0.5) * CELL - 0.2, r: 0.42, top: 9 })), // stolpene i porten
+    ...[-1.7, -0.6, 0.6, 1.7].map((t) => ({ x: 37.5 + Math.sin(0.35) * t, z: 55 + Math.cos(0.35) * t, r: 0.6, top: ground.at(37.5, 55) + 0.95, stand: true })), // båten på stranden
     { x: cx, z: cz, r: CAGE, top: ground.at(cx, cz) + 1.45, stand: true },
   ];
   const bane = new Terrain({

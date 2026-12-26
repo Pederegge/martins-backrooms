@@ -88,6 +88,7 @@ export class Island {
       planks.box([a, ground.at(a, b) + 0.05, b], [0.2, 0.05, 1 + 0.6 * Math.sin(i * 5) ** 2], { turn: new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.12 * Math.sin(i * 3), i * 1.9, 0.1)), tint: [0.62, 0.5, 0.4], skew: 0.05, seed: i });
     }
     this.group.add(wreck, planks.mesh(mats.iron));
+    for (const t of [-1.4, 0, 1.4]) this.bane.trunks.push({ x: px - 4.6 + Math.sin(0.9) * t, z: pz - 1.5 + Math.cos(0.9) * t, r: 0.6, top: wreck.position.y + 1.6 });
     game.wrecked = false;
     this.waking = 0;
     this.after = this.hello;

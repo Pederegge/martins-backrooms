@@ -136,13 +136,19 @@ export async function map() {
     const at = (u, v) => [x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a)];
     for (const [p, q] of [[at(-2, -1.5), at(2, -1.5)], [at(-2, -1.5), at(-2, 1.5)], [at(2, -1.5), at(2, 1.5)]]) solid.walls.push([...p, ...q, base.at(x, z) - 0.5, base.at(x, z) + 2.2]);
   }
+  // Tårnene ved porten, på begge sider av muren.
+  for (const s of [-1, 1]) for (const [z, back] of [[32.85, 31.8], [27.15, 28.2]]) {
+    const [x0, x1] = [GATE.x0 + 4 + s * 5.9 - 1.55, GATE.x0 + 4 + s * 5.9 + 1.55];
+    solid.walls.push([x0, z, x1, z, -1, 42], [x0, back, x0, z, -1, 42], [x1, back, x1, z, -1, 42]);
+  }
   const trunks = [
     ...solid.posts,
-    ...HULLS.flatMap(([x, z, a, long]) => [-0.36, -0.12, 0.12, 0.36].map((t) => ({ x: x + Math.sin(a) * t * long, z: z + Math.cos(a) * t * long, r: Math.abs(t) > 0.2 ? 0.55 : 0.8, top: 1.2 }))),
-    ...CLIFFS.map(([x, z, r]) => ({ x, z, r: r * 0.75, top: 9 })),
+    ...HULLS.flatMap(([x, z, a, long]) => [-0.36, -0.12, 0.12, 0.36].map((t) => ({ x: x + Math.sin(a) * t * long, z: z + Math.cos(a) * t * long, r: Math.abs(t) > 0.2 ? 0.4 : 0.6, top: 1.2 }))),
+    ...CLIFFS.map(([x, z, r]) => ({ x, z, r: r * 1.02, top: 9 })),
     ...POSTS.map(([x, z]) => ({ x, z, r: 0.17, top: 9 })),
     ...PILLARS.map(([x, z, top, r = 0.36]) => ({ x, z, r, top })),
     ...[-0.8, 0, 0.8].map((s) => ({ x: STATION.x + s, z: STATION.z + 0.5, r: 0.62, top: 2.2 })),
+    ...[[STATION.x + 2.6, STATION.z - 0.2], [SWITCH.x, SWITCH.z]].map(([x, z]) => ({ x, z, r: 0.3, top: 1 })),
   ];
   // Bilvrakene og steinene er ikke i veien. Du går rett over dem.
   const mounds = [
@@ -159,8 +165,14 @@ export async function map() {
 
 // Porten er stengt til strømmen er på og bryteren er dratt ned.
 // gap er hvor langt hver dør har kommet fra midten, så du ikke går gjennom en dør som fortsatt er i veien.
+// Bak dørene er det stengt i alle høyder, så ingen klatrer over.
 Terrain.prototype.gate = function gate(shut, gap = 0) {
-  for (let x = GATE.x0 / CELL; x < GATE.x1 / CELL; x++) this.shut[shut && Math.max(Math.abs(x * CELL - 32), Math.abs((x + 1) * CELL - 32)) > gap + 0.45 ? 'add' : 'delete'](`h ${x} ${WALL.z1 / CELL}`);
+  for (let x = GATE.x0 / CELL; x < GATE.x1 / CELL; x++) this.shut[shut && Math.max(Math.abs(x * CELL - 32), Math.abs((x + 1) * CELL - 32)) > gap + 0.45 ? 'add' : 'delete'](`h ${x} ${(WALL.z1 - 2) / CELL}`);
+  if (!this.leaves) {
+    this.leaves = [-1, 1].map((s) => Object.assign([32, WALL.z1 - 0.95, 32 + s * 4.4, WALL.z1 - 0.95, -1, GATE.high], { slick: true }));
+    for (const w of this.leaves) for (let x = GATE.x0 / CELL - 1; x <= GATE.x1 / CELL; x++) for (let z = WALL.z1 / CELL - 2; z <= WALL.z1 / CELL; z++) this.grid[z * this.wide + x].walls.push(w);
+  }
+  this.leaves.forEach((w, i) => { w[0] = 32 + (i ? 1 : -1) * (shut ? Math.min(4.3, Math.max(0, gap)) : 4.3); });
 };
 
 // --- Alt du ser ---
