@@ -404,7 +404,7 @@ export class City {
       world.gate.goal = 1;
       game.sound.shine('stor', 16);
       this.titan.call(2.6);
-      game.say('The gate opens!\nRun to the beach!', 5);
+      game.say('The gate opens!\nGet to the boat!', 5);
     }
     if (this.open) this.opening(delta);
     if (this.open && head.z < WALL.z0 - 1) {
