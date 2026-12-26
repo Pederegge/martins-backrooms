@@ -98,6 +98,14 @@ export class Hut {
     return g;
   }
 
+  // Et gulv høyere enn hodet ditt, med to vegger og tak over.
+  get treehouse() {
+    const all = [...this.parts.values()];
+    const floors = all.filter(([kind, i, j, k]) => PART[kind].at === 'gulv' && levelOf(k) - ground.at((i + 0.5) * T, (j + 0.5) * T) > 1.8);
+    return floors.some(([, i, j, k]) => all.some(([kind, a, b, c]) => kind === 'tak' && a === i && b === j && c > k && c - k <= 2 * TALL)
+      && all.filter(([kind, a, b, c, d]) => BEARERS.has(kind) && c === k && (d ? b === j && (a === i || a === i + 1) : a === i && (b === j || b === j + 1))).length > 1);
+  }
+
   // Er det en del vi kjenner, på et sted som finnes? Fila kan være skrevet av en eldre utgave.
   sound(p) {
     if (!Object.hasOwn(PART, p[0]) || !p.slice(1).every(Number.isInteger)) return false;

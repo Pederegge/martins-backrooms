@@ -1,5 +1,6 @@
 // Spiller musikk og lyder. Hver lyd kommer fra et sted og blir dumpere når det er vegger imellom.
 import { CELL, LOOPING, SOUNDS } from './bane.js';
+import { sealed } from './laaser.js';
 import { Score } from './partitur.js';
 import { Atmosphere } from './atmos.js';
 import { Klang } from './klang.js';
@@ -115,7 +116,7 @@ export class Soundscape {
       if (t.type === 'lyd') this.add(t.sound, at).eerie = true; // høres bare om natta, der det er dag og natt
       if (t.type === 'musikk') this.add(`musikk-${t.music}`, at);
       if (t.type === 'ild') this.add('ild', at);
-      if (t.type === 'portal' && !t.locked) this.add('portal', at);
+      if (t.type === 'portal' && !t.locked && !sealed(t)) this.add('portal', at);
       if (t.type === 'lampe' && t.mode === 'flimrer') this.add('summing', [at[0], 2.6, at[2]]);
     }
     for (const f of bane.fittings?.fans ?? []) this.add('vifte', [f.x + 0.3 * Math.sin(f.turn), 2.05, f.z + 0.3 * Math.cos(f.turn)]);

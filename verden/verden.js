@@ -19,6 +19,7 @@ import { buildDeep, loadDeep } from './dypet.js';
 import { guide } from './veiviser.js';
 import { isMade, madeRooms } from './gulerom.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
+import { sealed } from './laaser.js';
 import { isNew } from './lagret.js';
 import { clamp } from './smaatt.js';
 
@@ -532,8 +533,8 @@ export async function buildWorld(bane, renderer) {
       // Første gang du er i lobbyen, skal ikke modusene rope høyere enn nøkkelbitene. Når du har vært videre, lyser porten deres for fullt.
       const asleep = Boolean(t.to) && !t.locked && bane.floorAt(t.x, t.y) === LOBBY && isNew();
       const rgb = LAMP_COLOURS[t.colour].rgb.map((v) => v * (asleep ? ASLEEP : 1));
-      const item = { place: [x, low + middleOf(bane), z, Math.random()], size: bane.sea ? [4.4, 5.8] : [2.3, 3.1], tint: [...rgb, t.locked ? 1 : asleep ? SHUT : 0] };
-      if (t.locked) {
+      const item = { place: [x, low + middleOf(bane), z, Math.random()], size: bane.sea ? [4.4, 5.8] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : asleep ? SHUT : 0] };
+      if (t.locked || sealed(t)) {
         const mesh = look.billboards([item], set.portal);
         locked.set(t, { mesh, shut: 1, opening: false });
         group.add(mesh);

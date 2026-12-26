@@ -7,6 +7,7 @@ import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
 import { AFLOAT, Arms, FALLS, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
 import { Water } from './vann.js';
+import { sealed } from './laaser.js';
 import { leadsBack } from './moduser.js';
 import { Quest } from './oppdrag.js';
 import { NameTag } from './eier.js';
@@ -729,12 +730,12 @@ export class Game {
 
   nameOf(portal) { return `${this.bane.key ?? ''}:${portal.x},${portal.y}`; }
 
-  isShut(portal) { return Boolean(portal.locked) && !this.opened.has(this.nameOf(portal)); }
+  isShut(portal) { return sealed(portal) || (Boolean(portal.locked) && !this.opened.has(this.nameOf(portal))); }
 
   // Kalles når gåten er løst. Åpner alle de låste portalene i kartet, eller bare dem med en bestemt farge.
   unlock(colour) {
     for (const t of this.bane.things) {
-      if (t.type !== 'portal' || !this.isShut(t) || (colour && t.colour !== colour)) continue;
+      if (t.type !== 'portal' || !this.isShut(t) || sealed(t) || (colour && t.colour !== colour)) continue;
       this.opened.add(this.nameOf(t));
       this.showOpen(t);
       // Du hører hvor porten er.

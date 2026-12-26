@@ -33,6 +33,8 @@
   #modesname, #stopsname { margin-top: 28px; }
   #modes, #stops { display: flex; flex-wrap: wrap; gap: 12px; }
   #modes small { display: block; font-size: 16px; font-weight: 400; color: #c9bf94; }
+  #modes .locked { background: none; border: 1px solid #4b4530; padding: 15px 23px; color: #a59c7c; cursor: default; }
+  #guest { margin-top: 16px; font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
   #help { list-style: none; margin: 32px 0; padding: 0; color: #c9bf94; }
   #help li { padding: 3px 0; }
   #help b { display: inline-block; min-width: 190px; padding-right: 12px; color: #f6eecb; }
@@ -70,6 +72,7 @@
     <div id="stops" hidden></div>
     <h2 id="modesname" hidden>Game modes</h2>
     <div id="modes" hidden></div>
+    <button id="guest" hidden>Just visiting? Open everything</button>
     <ul id="help"></ul>
     <p id="version"></p>
     <button id="mac" aria-expanded="false" aria-controls="fetch">Get a room from the Mac</button>
