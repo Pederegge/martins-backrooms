@@ -26,6 +26,7 @@ import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
 import { Kite } from './ridderskjold.js';
 import { Ammo } from './ammo.js';
+import { SwordPower } from './sverdkraft.js';
 import { Effects } from './virkning.js';
 import { Lurkers } from './husgjest.js';
 import { Bears } from './bamser.js';
@@ -156,6 +157,9 @@ export class HuntGame extends FightGame {
     this.bar = new BossBar(this.scene);
     this.kite = new Kite(this.scene);
     this.ammo = new Ammo(this.scene); // plasmaet fiendene slipper
+    this.might = new SwordPower(this.scene); // ringen, lynet og bølgene fra sverdet
+    addEventListener('mousedown', (e) => { if (e.button === 0) this.bladeDown = document.pointerLockElement !== null; });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.bladeDown = false; });
     this.targets = [];  // ting blasteren kan ødelegge: { position, radius, hit() }
     this.sparks = new Drops(this.scene, 90, [0.75, 0.3, 1], { lit: { value: 1.2 }, size: 0.018 });
     this.heads = [];    // hoder som går i oppløsning
@@ -311,6 +315,7 @@ export class HuntGame extends FightGame {
     this.guard.reset();
     this.kite.reset();
     this.ammo.clear();
+    this.might.clear();
     this.lesson.on = 0;
     this.lesson.group.visible = false;
     for (const c of this.cores) c.mesh.visible = false;
@@ -380,6 +385,7 @@ export class HuntGame extends FightGame {
   resetSword({ owned, power, blaster = false, shield = 0 }) {
     this.kite.level = shield;
     this.ammo.clear();
+    this.might.clear();
     this.bow.reset();
     this.blaster.owned = blaster;
     this.blaster.reset();

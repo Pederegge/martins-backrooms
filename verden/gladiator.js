@@ -51,7 +51,7 @@ const CHIEFS = [
 export const HUGE = { titan: Colossus, kraken: Deep };
 const BODIES = ['golem', 'edderkopp', 'bukk', 'bamse', 'orm', 'romvesen'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
-const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'sverddel'];
+const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'liv', 'evne', 'sverddel', 'liv', 'evne', 'sverddel', 'evne', 'liv', 'sverddel'];
 const BOW = [6, 0.1]; // fra denne bølgen kan buen være premien, og så ofte. Høyst én gang i hver kamp
 const SHIELD = 4; // skjoldet ligger ved siden av premien etter den første bølgen, og en ny del så ofte. De ligger der til du tar dem
 const HINTS = {

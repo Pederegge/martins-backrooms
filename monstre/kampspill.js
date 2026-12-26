@@ -6,6 +6,7 @@ import { HEIGHT } from '../verden/bane.js';
 import { looseHead } from './figur.js';
 import { SKILLS } from './evner.js';
 import { MOST_POWER } from './sverd.js';
+import { SPIN, STORM } from './sverdkraft.js';
 import { BLAST, CARRY, passes } from './blaster.js';
 import { EACH } from './ammo.js';
 import { REACH } from './ridderskjold.js';
@@ -167,7 +168,109 @@ export class FightGame extends ScareGame {
     sword.power = Math.min(MOST_POWER, sword.power + 1);
     sword.flash = 1;
     this.flat('sjokk', 0.8);
-    this.say?.(sword.power < MOST_POWER ? this.bane.key === 'gladiator' ? `Sword ${sword.power} of ${MOST_POWER}` : 'Stronger sword!' : 'The sword is complete!', 4);
+    const { stormAt } = this;
+    if (sword.power === stormAt) this.say?.(this.inVR ? 'LIGHTNING SWORD!\nHold right trigger,\nraise the sword.' : 'LIGHTNING SWORD!\nHold click for lightning.', 7);
+    else if (sword.power === SPIN) this.say?.(this.inVR ? 'SPIN ATTACK!\nHold right trigger,\nthen swing.' : 'SPIN ATTACK!\nHold click, then let go.', 7);
+    else this.say?.(sword.power < MOST_POWER ? 'Stronger sword!' : 'The sword is complete!', 4);
+  }
+
+  // Så mange deler må til for lyn. I historien er det færre deler å finne.
+  get stormAt() { return this.quest?.chapter?.storm ?? this.quest?.fight?.storm ?? STORM; }
+
+  // Holdes høyre avtrekker inne? Holder hånden seg fast i noe, teller det ikke.
+  get loading() {
+    if (!this.inVR) return Boolean(this.bladeDown) || this.keys.has('Space');
+    if (this.racking || this.clinging?.R || this.arms.hands.R.hung) return false;
+    for (const s of this.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') return Boolean(s.gamepad?.buttons[0]?.pressed);
+    return false;
+  }
+
+  // Kreftene i sverdet: lading, snurreangrep, lyn og bølger.
+  unleash(delta) {
+    const { might, sword, head } = this;
+    const strong = sword.power >= this.stormAt;
+    const able = sword.owned && sword.root.visible && !this.bow.owned && !this.dazed && sword.power >= SPIN && !this.kite.thrust;
+    const high = able && sword.end.y - sword.from.y > 0.85 * sword.end.distanceTo(sword.from) && sword.from.y > head.y + 0.02;
+    const what = might.load(delta, { down: able && this.loading, sword, high, storm: strong, vr: this.inVR });
+    if (might.charge > 0.15) {
+      sword.flash = Math.max(sword.flash, 0.55 * might.charge + (might.full ? 0.2 : 0));
+      this.thrill = (this.thrill ?? 0) - delta;
+      if (this.thrill < 0) { this.thrill = 0.1; this.shudder(0.1 + 0.3 * might.charge, 50, 'R'); }
+    }
+    if (what === 'ladd') { this.shudder(1, 90, 'R'); this.flat('klikk', 0.5, 1.4); }
+    else if (what === 'ring') this.spin();
+    else if (what === 'lyn') this.storm();
+    // Er sverdet sterkt nok, skyter hvert hardt slag en bølge framover.
+    if (strong && able && sword.swinging && !this.striding && !might.cut && (sword.swing > 0 || sword.force > 1.3)) {
+      const way = v.copy(this.forward).setY(0).normalize().clone();
+      if (this.inVR) way.lerp(this.gaze(), 0.5).normalize();
+      if (might.shoot(sword.end.clone().lerp(sword.from, 0.4), way, sword.end.clone().sub(sword.from))) { this.flat('esving', 0.7, 1.15); this.shudder(0.8, 80, 'R'); }
+    }
+    might.update(delta, {
+      solid: (...way) => this.bane.wallsBetween?.(...way) > 0,
+      touch: (wave, from) => this.slice(wave, from),
+    });
+  }
+
+  // Dit øynene ser.
+  gaze() { return this.camera.getWorldDirection(new THREE.Vector3()); }
+
+  // Bølgen går tvers gjennom dem den feller, og stopper i dem som tåler den.
+  slice(wave, from) {
+    if (this.huge?.shot(from, wave.at, { mine: true, kind: 'sverd', size: 0.5, heavy: 0, way: wave.way, at: wave.at }, passes)) { this.spark(wave.at, 30); return true; }
+    for (const m of this.monsters) {
+      if (!m.root.visible || m.sunk > 0.6 || m.away > 0 || wave.hit.has(m)) continue;
+      const middle = new THREE.Vector3(m.hunter.x, THREE.MathUtils.clamp(wave.at.y, m.root.position.y + 0.1, m.root.position.y + 1.7 * m.kind.size), m.hunter.z);
+      if (passes(from, wave.at, middle) > 0.4 * m.kind.size + 0.55) continue;
+      wave.hit.add(m);
+      this.glint(middle, 20);
+      m.voice.once('sjokk', 0.5);
+      if (!this.wound(m, this.sword.power, 0.8, 0.6, (p, r) => passes(from, wave.at, p) < r + 0.3)) return true;
+      this.fell(m, wave.way);
+    }
+    return false;
+  }
+
+  // Snurreangrepet: en ring av kraft som treffer alle rundt deg.
+  spin() {
+    const { might, sword, head, bane } = this;
+    const far = 2.3 + 0.2 * sword.power;
+    const floor = bane.groundAt?.(head.x, head.z) ?? 0;
+    might.spin(new THREE.Vector3(head.x, Math.max(floor + 0.35, head.y - 0.3), head.z), far, Math.atan2(this.forward.z, this.forward.x));
+    this.flat('espinn', 1);
+    this.shudder(1, 260);
+    if (!this.inVR) sword.slash();
+    for (const m of [...this.monsters]) {
+      if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
+      const { x, z } = m.hunter;
+      if (Math.hypot(x - head.x, z - head.z) > far + 0.3 * m.kind.size || bane.wallsBetween?.(head.x, head.z, x, z) > 0) continue;
+      const at = new THREE.Vector3(x, m.root.position.y + 0.8 * m.kind.size, z);
+      sword.hit(m); // bladet selv skal ikke treffe det samtidig
+      this.glint(at, 24);
+      m.voice.once('slag', 0.8);
+      if (this.wound(m, sword.power, 1.7, 1.8, () => true)) this.fell(m, at.clone().sub(head).setY(0.2).normalize());
+    }
+  }
+
+  // Lynet slår ned i dem som er nærmest, ett etter ett.
+  storm() {
+    const { might, head, sword } = this;
+    const near = this.monsters.filter((m) => m.root.visible && m.sunk < 0.6 && m.away <= 0 && Math.hypot(m.hunter.x - head.x, m.hunter.z - head.z) < 16)
+      .sort((m, n) => Math.hypot(m.hunter.x - head.x, m.hunter.z - head.z) - Math.hypot(n.hunter.x - head.x, n.hunter.z - head.z)).slice(0, 4);
+    this.flat('elyn', 1);
+    this.shudder(1, 420);
+    sword.flash = 1;
+    const ground = (x, z) => new THREE.Vector3(x, this.bane.groundAt?.(x, z) ?? 0, z);
+    might.strike(sword.end.clone(), 0, () => {}); // først ned i bladet ditt
+    if (!near.length) might.strike(ground(head.x + 5 * this.forward.x, head.z + 5 * this.forward.z), 0.15, () => {});
+    near.forEach((m, i) => might.strike(ground(m.hunter.x, m.hunter.z), 0.15 + 0.12 * i, () => {
+      if (m.away > 0 || !m.root.visible) return;
+      const at = new THREE.Vector3(m.hunter.x, m.root.position.y + 0.9 * m.kind.size, m.hunter.z);
+      this.spark(at, 40);
+      m.voice.once('sjokk', 0.8);
+      if (this.wound(m, sword.power, 2.4, 1.4, () => true)) this.fell(m, new THREE.Vector3(m.hunter.x - head.x, 0.4, m.hunter.z - head.z).normalize());
+    }));
+    this.huge?.zap?.(sword.power);
   }
 
   loseSword() {
@@ -698,6 +801,7 @@ export class FightGame extends ScareGame {
     sword.carry(delta, hand, (this.inVR && !hand) || this.bow.owned ? null : this.camera, Math.sqrt(this.big));
     this.quest?.chapter?.armed?.(delta, hands, this.camera);
     this.marks.trail.update(delta, sword.root.visible && sword.swinging && !this.striding && !sword.dead, sword.root.visible ? sword.from : null, sword.end, sword.force);
+    this.unleash(delta);
     if (!sword.owned || this.bow.owned || this.dazed > 0) return;
     // Går du med armene, går sverdet fram og tilbake for hvert skritt. Det skal ikke høres som et slag.
     this.planted = this.inVR && this.arms.hands.R.touch ? STRIDE : Math.max(0, (this.planted ?? 0) - delta);
