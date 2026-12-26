@@ -105,21 +105,38 @@ export class Prey extends Squad {
     free.sort((a, b) => Boolean(b.nook) - Boolean(a.nook));
     const cloths = Math.min(Math.ceil(count * 0.6), free.filter((p) => p.nook).length);
     const chosen = shuffled([...free.slice(0, cloths), ...shuffled(free.slice(cloths)).slice(0, count - cloths)]);
-    this.bots.forEach((b, i) => {
-      const plan = chosen[i % chosen.length];
-      const steps = this.steps(plan.at);
-      const far = (p) => steps[cellIndex(Math.floor(p.x / CELL), Math.floor(p.z / CELL))];
-      const from = shuffled(this.inside).find((p) => far(p) > 2 && far(p) < 7 && this.free(p.x, p.z)) ?? plan.at;
-      Object.assign(b.chimp, { x: from.x, z: from.z, heading: Math.random() * 6 });
-      b.leave();
-      b.forget();
-      for (const arm of b.chimp.own) arm.foot = null;
-      Object.assign(b, { team: false, awake: false, state: 'leter', plan, wait: between(0.2, 3.5) * (1.3 - b.who.wits * 0.5), feeling: null, shown: 0, peep: between(...PEEPS), breath: PREY.breath, tired: 0, pause: 0, nook: null, known: null, goal: null, mark: null, sneaks: false });
-    });
+    this.count = count;
+    this.bots.forEach((b, i) => this.start(b, chosen[i % chosen.length]));
+  }
+
+  // Setter en ape et stykke unna stedet den vil gjemme seg.
+  start(b, plan) {
+    const steps = this.steps(plan.at);
+    const far = (p) => steps[cellIndex(Math.floor(p.x / CELL), Math.floor(p.z / CELL))];
+    const from = shuffled(this.inside).find((p) => far(p) > 2 && far(p) < 7 && this.free(p.x, p.z) && (!this.hunting || this.bane.wallsBetween(p.x, p.z, this.game.head.x, this.game.head.z))) ?? plan.at;
+    Object.assign(b.chimp, { x: from.x, z: from.z, heading: Math.random() * 6 });
+    b.leave();
+    b.forget();
+    for (const arm of b.chimp.own) arm.foot = null;
+    Object.assign(b, { team: false, awake: false, state: 'leter', plan, wait: between(0.2, 3.5) * (1.3 - b.who.wits * 0.5), feeling: null, shown: 0, peep: between(...PEEPS), breath: PREY.breath, tired: 0, pause: 0, nook: null, known: null, goal: null, mark: null, sneaks: false });
+  }
+
+  // De som ble hentet for sent til å være med fra starten, kommer inn mens de andre gjemmer seg eller langt unna deg.
+  latecomers() {
+    if (!this.waiting?.length || this.bots.length >= this.count || !(this.hunting || this.chapter.state === 'teller')) return;
+    const { head } = this.game;
+    const plan = shuffled(this.places).find((p) => gap(p.at, head) > 10 && !this.left.some((o) => o.plan === p));
+    if (!plan) return;
+    const [file, who] = this.waiting.shift();
+    const b = new this.Kind(this, file, who, plan.at);
+    b.risen = 1;
+    this.game.cold = true;
+    this.start(b, plan);
   }
 
   update(delta) {
     super.update(delta);
+    this.latecomers();
     const { head } = this.game;
     for (const c of this.chapter.curtains.list) c.shiver = 0;
     for (const b of this.bots) {
