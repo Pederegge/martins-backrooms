@@ -48,7 +48,11 @@ export class Friend extends Mate {
     this.turn(delta, ...(t < LIFTED ? [rock.position.x, rock.position.z] : [to.x, to.z]), 6);
     act.from ??= rock.position.clone();
     const up = this.at(0, 1.5, 0.1);
-    if (t < TAKES) act.grip = 1;
+    if (t < TAKES) { // han går det siste steget inntil den
+      const step = Math.min(1, delta * 7);
+      this.chimp.x += (act.stand.x - this.chimp.x) * step;
+      this.chimp.z += (act.stand.z - this.chimp.z) * step;
+    }
     else if (t < THROWS) rock.position.lerpVectors(act.from, up, smooth(t, TAKES, LIFTED));
     else {
       act.left ??= rock.position.clone();
@@ -187,10 +191,10 @@ export class Leaders {
       return;
     }
     lessons.hold = true;
-    if (gap(bo, ROCK) > 1.35 && this.since < 9) return;
+    if (gap(bo, ROCK) > 2.1 && this.since < 9) return;
     present(cuddle, bo);
     bo.cry('sjimp-rop', 1.2);
-    bo.begin('heave', { length: 9, rock, to: new THREE.Vector3(THROWN.x, bane.earthAt(THROWN.x, THROWN.z) + 0.35, THROWN.z), onLand: () => {
+    bo.begin('heave', { length: 9, rock, stand: { x: ROCK.x + 0.5, z: ROCK.z - 0.9 }, to: new THREE.Vector3(THROWN.x, bane.earthAt(THROWN.x, THROWN.z) + 0.35, THROWN.z), onLand: () => {
       game.sound?.from('ras', [THROWN.x, 0.4, THROWN.z], { level: 0.8, rate: 1.2, reach: 6 });
       game.shudder?.(0.5, 200);
       lessons.hold = false;
@@ -218,7 +222,7 @@ export class Leaders {
     if (now >= 3) return this.tree(m, speed);
     let at;
     let act = 'beckon';
-    if (now === 0) at = [[32.2, 41.9], [head.x + 1.3, Math.max(44.4, head.z - 1.9)], [30, 44.4]][m.id];
+    if (now === 0) at = [[ROCK.x + 0.6, ROCK.z - 1.0], [head.x + 1.3, Math.max(44.4, head.z - 1.9)], [30, 44.4]][m.id];
     else if (now === 1 && !this.cleared) at = [[32.9, 43.8], [head.x + 1.5, Math.max(44, head.z - 1.2)], [29.3, 42.4]][m.id];
     else if (now === 1) at = [[33.2, LOG + 1.4], [head.x + 1.3, Math.max(LOG + 1.6, head.z - 2)], [29.8, Math.max(LOG + 1.5, head.z - 3.4)]][m.id];
     else { // Pip og Bo er over, og viser at det går. Kiki venter på deg.
