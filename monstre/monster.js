@@ -5,6 +5,8 @@ import { CHOICES, Hunter } from './jeger.js';
 import { Shield } from './skjold.js';
 import { Voice } from './stemme.js';
 import { Spring } from './fjaer.js';
+import { Weight } from './tyngde.js';
+import { Limp, crawler } from '../verden/slapp.js';
 import { GroundShadow } from './bakkeskygge.js';
 import { poiseOf, spotOf, weaponOf } from './duell.js';
 
@@ -71,6 +73,7 @@ export class Monster {
     this.weak = new THREE.Vector3(); // stedet i brystet som lyser når det er åpent
     this.opened = this.wide = this.lean = 0;
     this.shadow = new GroundShadow(this.root);
+    this.weight = new Weight(this);
     this.become(kind);
     this.foot = 0;
     this.sunk = 0; // 1 er nede i bakken, 0 er oppe
@@ -100,6 +103,7 @@ export class Monster {
 
   // Blir et annet slag monster.
   become(kind) {
+    this.gather();
     this.name = kind;
     this.kind = KINDS[kind] ?? KINDS.vanlig;
     this.voice.pitch = this.kind.pitch;
@@ -107,12 +111,14 @@ export class Monster {
     for (const f of Object.values(this.figures)) f.root.visible = f === this.figure;
     this.reload = 3;
     this.figure.uniforms.uCut.value = 0;
+    this.weight.reset();
     this.heal();
     this.harden(this.danger);
     this.shape();
   }
 
   heal() {
+    this.gather();
     this.health = this.kind.health * (this.kind.health < BIG ? this.grit : 1);
     this.armour = this.kind.armour ?? 0;
     this.poise = poiseOf(this.kind); // hvor mye som skal til før det mister balansen
@@ -179,6 +185,30 @@ export class Monster {
     this.tipWay.set(way?.x ?? 0, 0, way?.z ?? 0);
     if (this.tipWay.lengthSq() < 0.01) this.tipWay.set(-Math.sin(this.hunter.turn), 0, -Math.cos(this.hunter.turn));
     this.tipWay.normalize();
+    this.collapse();
+  }
+
+  // Kroppen faller av seg selv, fra den stillingen den er i. I vannet velter den i stedet.
+  collapse() {
+    const { figure, hunter, kind, tipWay } = this;
+    const { bane } = hunter;
+    if (hunter.swimming || !figure.now || !figure.bones.Rygg) return;
+    this.rest = Object.values(figure.bones).map((bone) => [bone, bone.position.clone(), bone.quaternion.clone()]);
+    this.bent.length = 0;
+    const base = hunter.y - (bane.groundAt?.(hunter.x, hunter.z) ?? 0);
+    const [x, z] = [this.root.position.x, this.root.position.z];
+    this.limp = new Limp(figure, tipWay.clone().multiplyScalar(3.2 + 0.8 * Math.random()).setY(0.7), tipWay.clone().multiplyScalar(0.4), {
+      build: crawler(figure.bones), size: kind.size, floor: (px, pz) => (bane.groundAt?.(px, pz) ?? 0) + base,
+      inside: (px, pz) => bane.isInside(px, pz) && !bane.wallsBetween(x, z, px, pz), onLand: () => this.onFall?.(this),
+    });
+  }
+
+  // Knoklene tilbake der de var før fallet, så bevegelsene kan ta over igjen.
+  gather() {
+    if (!this.limp) return;
+    for (const [bone, at, turned] of this.rest) { bone.position.copy(at); bone.quaternion.copy(turned); }
+    this.limp.figure.play('Stå');
+    this.limp = this.rest = null;
   }
 
   // Tar skjoldet et slag som kommer herfra?
@@ -268,9 +298,11 @@ export class Monster {
 
   // Står rett opp igjen, akkurat der det skal være.
   settle() {
+    this.gather();
     this.slip.set(0, 0, 0);
     this.stall = this.hurt = this.opened = this.lean = 0;
     this.tip = null;
+    this.weight.reset();
   }
 
   // Tilbake til plassen sin, med litt fred til spilleren.
@@ -293,7 +325,7 @@ export class Monster {
     root.position.set(hunter.x + this.slip.x, hunter.y - DEEP * this.sunk, hunter.z + this.slip.z);
     root.rotation.set(0, hunter.turn, 0);
     this.ground();
-    if (this.tip !== null) {
+    if (this.tip !== null && !this.limp) {
       // Faller fortere og fortere, og gir seg litt når det treffer bakken.
       const t = Math.min(1, this.tip / FALLS);
       const bump = this.tip > FALLS ? 0.07 * Math.exp(-(this.tip - FALLS) * 9) * Math.sin((this.tip - FALLS) * 22) : 0;
@@ -326,14 +358,14 @@ export class Monster {
     if (this.tip !== null) {
       const was = this.tip;
       this.tip += delta;
-      if (was < FALLS && this.tip >= FALLS) this.onFall?.(this);
+      if (!this.limp && was < FALLS && this.tip >= FALLS) this.onFall?.(this);
       if (this.tip < LIES) {
         this.time += delta;
         this.slip.multiplyScalar(Math.exp(-12 * delta));
         this.sunk = 0.001;
         this.show();
         this.draw(eye, look);
-        this.figure.play('Stå', { speed: 0.15 });
+        if (!this.limp) this.figure.play('Stå', { speed: 0.15 });
         this.pose(delta, eye);
         return false;
       }
@@ -358,7 +390,7 @@ export class Monster {
       this.root.rotation.z = Math.sin(this.time * 9) * 0.12 * this.sunk;
     }
     this.draw(eye, look);
-    this.figure.play('Stå', { speed: this.tip === null ? 2 : 0 });
+    if (!this.limp) this.figure.play('Stå', { speed: this.tip === null ? 2 : 0 });
     this.pose(delta, eye);
     return false;
   }
@@ -416,7 +448,7 @@ export class Monster {
     const sway = this.roar > 0 ? 0.05 * Math.sin(this.time * 31) : 0.12 * Math.sin(this.time * 3.1);
     for (const [bone, x, z] of [[Rygg, -0.34, sway], [Bryst, -0.2, sway], [Hode, -0.25, 0.3 + sway]]) {
       if (!bone) continue;
-      this.bent.push([bone, bone.quaternion.clone()]);
+      this.keep(bone);
       bone.quaternion.multiply(turn.setFromAxisAngle(axis.set(1, 0, 0), x * this.lean)).multiply(turn.setFromAxisAngle(axis.set(0, 0, 1), z * this.lean));
     }
   }
@@ -429,21 +461,32 @@ export class Monster {
     const { Rygg, Bryst, Hode } = this.figure.bones;
     for (const [bone, much] of [[Rygg, 0.45], [Bryst, 0.6], [Hode, 1.1]]) {
       if (!bone) continue;
-      if (!this.bent.some(([b]) => b === bone)) this.bent.push([bone, bone.quaternion.clone()]);
+      this.keep(bone);
       bone.quaternion.multiply(turn.setFromAxisAngle(axis.set(1, 0, 0), ahead * much)).multiply(turn.setFromAxisAngle(axis.set(0, 0, 1), -aside * much));
     }
   }
 
+  // Husker hvordan knokkelen står før den bøyes ekstra.
+  keep(bone) { if (bone && !this.bent.some(([b]) => b === bone)) this.bent.push([bone, bone.quaternion.clone()]); }
+
   // Bevegelsen, og rykkene i hodet som gjør at det aldri er helt til å stole på.
   pose(delta, eye) {
     const { Hode } = this.figure.bones;
+    if (this.limp) {
+      this.figure.update(delta, eye);
+      this.limp.deep = DEEP * this.sunk;
+      this.limp.update(delta);
+      this.bear(delta);
+      return;
+    }
     // Det som ble bøyd sist, rettes ut først. Ellers bøyes det mer for hvert bilde når bevegelsen står stille.
     for (const [bone, was] of this.bent) bone.quaternion.copy(was);
     this.bent.length = 0;
     this.figure.update(delta, eye);
+    if (this.stretched) { for (const side of 'LR') this.figure.bones[`Overarm${side}`]?.scale.setScalar(1); this.stretched = false; for (const o of this.figure.meshes) if (o.userData.home) o.position.copy(o.userData.home); }
     this.slump(delta);
     this.recoil(delta);
-    if (this.stretched) { for (const side of 'LR') this.figure.bones[`Overarm${side}`]?.scale.setScalar(1); this.stretched = false; for (const o of this.figure.meshes) if (o.userData.home) o.position.copy(o.userData.home); }
+    this.weight.update(delta, this.prey?.eye ?? eye, (bone) => this.keep(bone));
     if (this.attack && this.sunk === 0) { this.root.updateWorldMatrix(true, true); this.attack.swing(this.prey?.eye ?? eye); }
     this.bear(delta);
     spotOf(this, this.weak);
@@ -473,7 +516,7 @@ export class Monster {
   beat(sound, volume) {
     const action = this.figure.now;
     const foot = Math.floor((action.time / action.getClip().duration) * 2);
-    if (foot !== this.foot) this.voice.once(sound, volume);
+    if (foot !== this.foot) { this.voice.once(sound, volume); if (sound === 'tramp') this.weight.step(volume); }
     this.foot = foot;
   }
 
