@@ -44,6 +44,13 @@ const LIMBS = [
 
 const MAN = { points: POINTS, spear: SPEAR, fixed: FIXED, apart: APART, limbs: LIMBS, knees: true, low: ['fotL', 'fotR'] };
 
+// Den muterte apen går på to bein, og har ikke spyd eller egen knokkel i fingertuppene.
+const loose = (pair) => pair.some((n) => n in SPEAR);
+export const walker = {
+  ...MAN, points: { ...POINTS, tuppL: ['HåndL', 0.04, 0.4, null, 0.14] }, spear: {},
+  fixed: FIXED.filter(([x, y]) => !loose([x, y])), limbs: LIMBS.filter(([, , x, y]) => !loose([x, y])),
+};
+
 // Monstrene går på hendene og har ingen bein. De har en stump der hoftene er, og noen har en lang hals.
 const ARMS = ['L', 'R'].flatMap((s) => [[`Overarm${s}`, 'Bryst', `skulder${s}`, `albue${s}`], [`Underarm${s}`, `Overarm${s}`, `albue${s}`, `hand${s}`], [`Hånd${s}`, `Underarm${s}`, `hand${s}`, `tupp${s}`]]);
 export function crawler(bones) {
