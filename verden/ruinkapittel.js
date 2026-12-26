@@ -366,12 +366,12 @@ export class City {
     } else if (event?.what === 'satt inn') {
       world.gate.show(power.placed);
     } else if (event?.what === 'klikk') {
-      game.sound.from('spak', event.part.mesh.position.toArray(), { level: 1.8, reach: 4 });
+      game.sound.from('spak', event.part.mesh.position.toArray(), { level: 0.9, reach: 4 });
       game.shudder(1, 160);
       this.sparks(event.part.mesh.position);
       if (power.stage === 'bryter' || power.parts.every((p) => p.slide === 1)) game.say(game.inVR ? 'Pull the big lever!' : 'Hold SPACE by the lever', 4);
     } else if (event?.what === 'strøm') {
-      game.sound.from('loft', power.main.grip.toArray(), { level: 2, reach: 6 });
+      game.sound.from('loft', power.main.grip.toArray(), { level: 1.3, reach: 6 });
       game.shudder(1, 500);
       world.gate.show(3);
       this.switch.live = true;
@@ -388,7 +388,7 @@ export class City {
         this.open = true;
         world.gate.goal = 1;
         game.sound.shine('stor', 16);
-        game.sound.from('spak', [SWITCH.x, 1, SWITCH.z], { level: 1.8, reach: 5 });
+        game.sound.from('spak', [SWITCH.x, 1, SWITCH.z], { level: 0.9, reach: 5 });
         game.shudder(1, 220);
         this.titan.call(2.6);
         game.say('Run to the beach!', 5);

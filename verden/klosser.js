@@ -101,7 +101,7 @@ function tick({ game, bane, secret, delta, under }) {
   for (const p of bane.beats) {
     const before = p.gone;
     p.gone = present(time, p.off) === 0;
-    if (before && !p.gone && Math.hypot(head.x - 30, head.z - 49) < 14) game.sound.from('knapp', [p.x0 + 1.5, 8, p.z0 + 1.3], { level: 0.5, rate: p.off ? 1.2 : 0.9, reach: 5 });
+    if (before && !p.gone && Math.hypot(head.x - 30, head.z - 49) < 9) game.sound.from('knapp', [p.x0 + 1.5, 8, p.z0 + 1.3], { level: 0.5, rate: p.off ? 1.2 : 0.9, reach: 5 });
   }
   for (const p of bane.crumbles) {
     if (p.gone) { p.rest -= delta; if (p.rest <= 0) { p.gone = false; p.worn = 0; } continue; }
