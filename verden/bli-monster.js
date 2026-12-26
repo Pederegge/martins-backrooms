@@ -1,16 +1,19 @@
 // Be the monster: noen er monstre, resten er aper som gjemmer seg eller løper. Rollene går på omgang, og den som blir tatt, jakter på de andre.
 // Før hver runde velger alle et monster på skjermen i startrommet, og alle ser hva de andre velger.
 // Reglene står i jaktregler.js og vet ikke hvem som er ekte og hvem som er en ape her inne. Apene står i bytte.js, monsteret i leteren.js, skjermen i monstertavle.js.
+// Med venner over nett leder en av dere, se monsternett.js. Hos de andre går verken reglene, apene eller monstrene av seg selv.
 // En omgang er fire runder. Tallene står som CATCH i lett.js.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { Marks } from './duellting.js';
 import { dress } from './gangrom.js';
 import { Curtains, Gate, halls } from './ganger.js';
+import { newSeed, same } from './froe.js';
 import { BEASTS, Prey } from './bytte.js';
 import { Hunt } from './jaktregler.js';
 import { Seeker } from './leteren.js';
 import { CATCH } from './lett.js';
+import { ASIDE, MonsterNet, Puppet, figureOf, seenAs } from './monsternett.js';
 import { Badge, COLOURS, MonsterBoard } from './monstertavle.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
 import { playing, signing } from './navn.js';
@@ -50,12 +53,21 @@ const [BRIGHT, DARK] = [1.45, 0.52]; // hvor lyst det er mens alle velger, og i 
 const V = (...a) => new THREE.Vector3(...a);
 const { clamp, lerp } = THREE.MathUtils;
 
-export async function map() {
+// Stedet er nytt hver gang, men likt for alle som har det samme tallet.
+export async function map(portal = null) {
+  const seed = /^monsteret:\d{1,6}$/.test(portal?.ground) ? Number(portal.ground.split(':')[1]) : newSeed();
+  const bane = same(seed, () => make(`monsteret:${seed}`));
+  const start = bane.things.find((t) => t.type === 'start');
+  if (ASIDE[portal?.seat]) bane.arrival = { ...start, x: start.x + ASIDE[portal.seat] };
+  return bane;
+}
+
+function make(shared) {
   const { style, colour, ...settings } = PLACES[Math.floor(Math.random() * PLACES.length)];
   const bane = halls({ wide: 14, high: 13, style, colour, nooks: 8, solid: 3, open: 0.17, lamps: 0.95, flicker: 0.06 });
   // Kroppene til apene som er monstre. De ligger nede i gulvet til jakten begynner.
   for (const { x, y } of [...bane.inside].sort((a, b) => b.far - a.far).slice(0, CATCH.most_bodies)) bane.things.push({ type: 'monster', kind: 'vanlig', x, y });
-  Object.assign(bane, { name: 'Be the monster', key: 'monsteret', gentle: { calm: 0, closer: 0.5 } });
+  Object.assign(bane, { name: 'Be the monster', key: 'monsteret', shared, gentle: { calm: 0, closer: 0.5 } });
   dress(bane, { share: 0.28 });
   bane.settings = { ...bane.settings, ...settings, music: '', surprises: 0, danger: 0 };
   bane.chapter = (quest) => new BeTheMonster(quest);
@@ -82,8 +94,9 @@ export class BeTheMonster {
     this.marks = new Marks(this.group);
     this.start = { ...bane.den, y: bane.den.y + 1, turn: 0 };
     this.board = new MonsterBoard(game, this.group, { x: (this.start.x + 0.5) * 2, z: (this.start.y + 0.5) * 2 - 1.1 }, (what, kind) => this.press(what, kind));
-    this.hunt = new Hunt({ on: (what, data) => this[`on_${what.replace('-', '_')}`]?.(data) });
+    this.hunt = new Hunt({ on: (what, data) => { this.net?.told(what, data); this.happens(what, data); } });
     this.hunt.join({ id: ME, name: playing() ?? 'YOU', real: true });
+    this.net = new MonsterNet(this); // venner over nett
     this.pack = new Prey(this);
     for (const m of game.monsters) m.banish();
     game.dress(null);
@@ -92,6 +105,9 @@ export class BeTheMonster {
   }
 
   get hello() { return 'Pick your monster.\nThe others do too!'; }
+
+  // Det som skjer i reglene, vises her. Leder en venn, kommer det derfra.
+  happens(what, data) { this[`on_${what.replace('-', '_')}`]?.(data); }
 
   get mine() { return this.hunt.get(ME); }
   get state() { return this.hunt.state; }
@@ -109,6 +125,13 @@ export class BeTheMonster {
 
   // Monstrene som løper etter deg.
   get hunted() { return this.seekers.some((s) => s.awake && s.after) || (!this.beast && this.pack.team.some((b) => b.known?.who.you)); }
+
+  // Forhengene der noen som spiller selv, gjemmer seg, og de som ikke gjemmer seg.
+  get hideouts() { return [...(!this.beast && this.nook ? [this.nook] : []), ...this.pack.pals.filter((p) => !p.team && !p.beast && p.nook).map((p) => p.nook)]; }
+  get exposed() { return [...(!this.beast && !this.nook ? [this.game.head] : []), ...this.pack.pals.filter((p) => !p.team && !p.beast && !p.nook)]; }
+
+  // Er det mørkt, eller er du midt i en skremmer? Da må det som skjer hos vennene, vente litt.
+  get busy() { return Boolean(this.then || this.game.scare); }
 
   // Klokka på håndleddet.
   get lines() {
@@ -144,6 +167,7 @@ export class BeTheMonster {
   // Det du trykket på skjermen.
   press(what, kind) {
     const { hunt, game } = this;
+    if (!this.net.leads) { if (!signing()) this.net.tell(what, { k: kind }, this.net.boss); game.shudder?.(0.4, 40); return; }
     if (hunt.state === 'slutt') { if (what === 'klar' && !signing()) hunt.wait = 0; return; }
     if (what === 'velg' ? hunt.choose(ME, kind) : hunt.ready(ME)) game.shudder?.(0.4, 40);
   }
@@ -153,8 +177,8 @@ export class BeTheMonster {
     board.show(true);
     this.gate.set(true);
     game.relock(new Set());
-    if (game.wish && !mine.kind) hunt.choose(ME, game.wish); // det du var i speilet i lobbyen
-    pack.gather();
+    if (game.wish && !mine.kind) this.press('velg', game.wish); // det du var i speilet i lobbyen
+    if (this.net.leads) pack.gather();
     game.cold = true;
     if (round > 1) game.sound.once('ping');
   }
@@ -172,21 +196,33 @@ export class BeTheMonster {
 
   on_gjemmer() {
     const { game, hunt, mine, pack, board } = this;
-    hunt.settle(BEASTS);
+    if (this.net.leads) hunt.settle(BEASTS);
     board.show(false);
     // Figurene hentes mens de andre gjemmer seg.
-    for (const p of hunt.monsters) if (p.id !== ME && !game.monsters[0].figures[p.kind]) game.recruit(p.kind).then((learn) => { if (!this.gone) { learn(); game.cold = true; } }).catch((error) => console.warn(p.kind, error));
+    for (const p of hunt.monsters) if (p.id !== ME) this.fetch(figureOf(p.kind));
     if (mine.monster) {
       this.changed = mine.kind;
-      this.then = () => { pack.scatter(true); this.wear(); };
-      game.startTrip('hjem', { ...this.start, again: true });
+      this.then = () => { if (this.net.leads) pack.scatter(true); this.wear(); };
+      game.startTrip('hjem', { ...this.place, again: true });
       return;
     }
-    pack.scatter(false);
+    if (this.net.leads) pack.scatter(false);
     this.gate.set(false);
     game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.75, reach: 6 });
     game.shudder(0.5, 160);
     game.say('Run and hide!', 3);
+  }
+
+  fetch(figure) {
+    const { game } = this;
+    if (game.monsters.some((m) => m.figures[figure])) return;
+    game.recruit(figure).then((learn) => { if (!this.gone) { learn(); game.cold = true; } }).catch((error) => console.warn(figure, error));
+  }
+
+  // Der du står i startrommet. Er dere flere, står dere ved siden av hverandre.
+  get place() {
+    const { room, company } = this.net;
+    return { ...this.start, x: this.start.x + (company ? ASIDE[room.seat] : 0) };
   }
 
   // Kroppen til monsteret du valgte.
@@ -201,17 +237,9 @@ export class BeTheMonster {
     const { game, hunt, pack } = this;
     this.gate.set(false);
     this.quiet = this.roared = 0;
-    const bots = pack.bots.filter((b) => hunt.get(b.id)?.monster);
-    this.seekers = bots.slice(0, game.monsters.length).map((b, i) => {
-      const monster = game.monsters[i];
-      const { kind } = hunt.get(b.id);
-      const s = new Seeker(this, monster, b.id);
-      pack.flash(b, 2);
-      b.beast = true;
-      s.rise(monster.figures[kind] ? kind : 'vanlig', { x: b.x, z: b.z });
-      monster.voice.once('hyl2', 1);
-      return s;
-    });
+    for (const c of this.curtains.list) c.stay = 0;
+    this.embody();
+    for (const s of this.seekers) { pack.flash(s.hunter, 2); s.monster.voice.once('hyl2', 1); }
     game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.75, reach: 6 });
     if (this.beast) {
       game.shudder(0.6, 200);
@@ -225,6 +253,28 @@ export class BeTheMonster {
     }
   }
 
+  // Alle som er monster fra start, unntatt du, får en monsterkropp. Apene i spillet styres her hos den som leder, og vennene styrer sin egen.
+  embody() {
+    const { game, hunt, pack, net } = this;
+    for (const s of this.seekers) s.leave();
+    const free = [...game.monsters];
+    this.seekers = [];
+    for (const { id, kind } of hunt.monsters) {
+      if (id === ME) continue;
+      const who = this.find(id);
+      if (!free.length || !who || who.team || !hunt.get(id).first) continue;
+      const figure = figureOf(kind);
+      const monster = free.find((m) => m.figures[figure]) ?? free[0];
+      free.splice(free.indexOf(monster), 1);
+      const s = who.pal || !net.leads ? new Puppet(this, monster, id) : new Seeker(this, monster, id);
+      if (!who.pal) who.beast = true;
+      s.rise(monster.figures[figure] ? seenAs(kind) : 'vanlig', { x: who.x, z: who.z });
+      this.seekers.push(s);
+    }
+  }
+
+  find(id) { return id === ME ? this.mine : this.pack.everyone.find((o) => o.id === id); }
+
   on_igjen_tid({ seconds }) {
     if (seconds === 30) this.game.say('30 seconds!', 2);
     this.game.sound.once('alarm');
@@ -233,15 +283,16 @@ export class BeTheMonster {
   on_tatt({ who, by, left }) {
     const { game, pack, hunt } = this;
     if (who.id === ME) {
+      if (this.beast) return; // det vet vi alt
       if (!game.scare) { pack.flash({ x: game.head.x, z: game.head.z }, 2.4); game.shudder?.(1, 300); game.sound.once('gjennom'); }
       this.wear();
       this.nook = null;
       if (left) game.say(`${by?.name ?? 'It'} got you!\nNow you hunt too.`, 4);
       return;
     }
-    const b = pack.bots.find((o) => o.id === who.id);
+    const b = this.find(who.id);
     if (!b) return;
-    pack.take(b);
+    if (b.pal) pack.flash(b, 1.6); else pack.take(b);
     const at = [b.x, 0.8, b.z];
     game.sound.from('gjennom', at, { level: 0.8, rate: 1.7, reach: 4 });
     game.sound.from('sjimp-klynk2', at, { level: 1.1, rate: 1.3, reach: 4 });
@@ -262,14 +313,14 @@ export class BeTheMonster {
     game.say(all ? (mine.first ? 'You got them all!' : 'Everyone is caught!') : this.beast ? `Time is up!\n${safe.length} got away.` : 'You made it!', 3.2);
   }
 
-  on_hjem() { this.goHome(() => this.hunt.open()); }
+  on_hjem() { this.goHome(() => { if (this.net.leads) this.hunt.open(); }); }
 
   on_slutt({ table }) {
     this.save();
-    this.goHome(() => { this.pack.gather(); this.board.show(true); this.game.sound.once(table[0].id === ME ? 'liv' : 'ping'); });
+    this.goHome(() => { if (this.net.leads) this.pack.gather(); this.board.show(true); this.game.sound.once(table[0].id === ME ? 'liv' : 'ping'); });
   }
 
-  on_igjen() { this.saved = false; this.hunt.open(); }
+  on_igjen() { this.saved = false; if (this.net.leads) this.hunt.open(); }
 
   // Bildet blir mørkt, og alle står i startrommet igjen. then skjer mens det er mørkt.
   goHome(then) {
@@ -283,11 +334,107 @@ export class BeTheMonster {
       game.dress(null);
       then();
     };
-    game.startTrip('hjem', { ...this.start, again: true });
+    game.startTrip('hjem', { ...this.place, again: true });
+  }
+
+  // --- Når dere er flere ---
+
+  // Den som ledet, er borte, og nå går det her.
+  leads() {
+    const { hunt, pack } = this;
+    if (hunt.state === 'velger') pack.bots.forEach((b, i) => pack.home(b, i));
+    else for (const b of pack.bots) {
+      const p = hunt.get(b.id);
+      if (!p) { pack.part(b); continue; }
+      if (!p.monster) pack.start(b, null, false);
+      else if (p.first) b.state = 'teller';
+      else Object.assign(b, { team: true, state: 'jakter', known: null, goal: null, tries: 0, checked: new Set() });
+    }
+    if (hunt.state === 'jakt') this.embody();
+  }
+
+  // En annen leder. Alt vi holdt på med, kommer derfra nå.
+  follows() {
+    for (const s of this.seekers) s.leave();
+    this.seekers = [];
+  }
+
+  // Vi kom midt i. Da settes alt slik det er hos den som leder.
+  catchUp() {
+    const { hunt, mine, board, game } = this;
+    const { state } = hunt;
+    for (const s of this.seekers) s.leave();
+    this.seekers = [];
+    board.show(false);
+    for (const b of this.pack.bots) { const p = hunt.get(b.id); Object.assign(b, { beast: false, team: Boolean(p?.monster && !p.first && state !== 'velger') }); }
+    if (this.changed && !(mine.monster && ['jakt', 'ferdig'].includes(state))) { this.changed = null; game.dress(null); }
+    if (state === 'velger') this.on_velger(hunt);
+    if (state === 'gjemmer') this.on_gjemmer();
+    if (state === 'jakt') {
+      for (const p of hunt.monsters) if (p.id !== ME && p.first) this.fetch(figureOf(p.kind));
+      if (mine.monster && !this.beast) this.wear();
+      this.on_jakt();
+    }
+    if (state === 'slutt') { this.pack.bots.forEach((b, i) => this.pack.home(b, i)); board.show(true); }
+  }
+
+  // Apene som er med hos den som leder, er med her også.
+  match() {
+    const { pack, net, hunt } = this;
+    const b = pack.follow(net.names);
+    if (!b) return;
+    pack.home(b, pack.bots.indexOf(b));
+    const p = hunt.get(b.id);
+    if (hunt.state === 'jakt' && p?.monster && !p.first) b.team = true;
+    if (hunt.state === 'jakt' && p?.monster && p.first) this.embody();
+  }
+
+  // Det går videre hos vennene dine mens det er mørkt her, eller mens et monster tar deg. Monstrene venter så lenge.
+  behind(delta) {
+    const { game, hunt, net, pack } = this;
+    if (!net.company) return;
+    const { scare } = game;
+    if (scare && !this.beast && this.state === 'jakt' && !this.lost) {
+      // Den som ble tatt, sier fra med en gang.
+      this.lost = true;
+      const s = this.seekers.find((o) => o.monster === scare.monster);
+      if (!net.leads) net.tell('au', { b: s?.id }, net.boss);
+    }
+    this.sync();
+    if (!net.leads) this.count(delta); else if (!(scare && hunt.state === 'ferdig')) hunt.update(delta);
+    pack.update(delta);
+    this.curtains.update(delta, this.passers, game.sound);
+  }
+
+  // Klokka går her også, mellom hver gang vi får høre hvordan det står.
+  count(delta) {
+    const { hunt } = this;
+    if (hunt.state === 'jakt') hunt.clock = Math.max(0, hunt.clock - delta); else hunt.wait = Math.max(0, hunt.wait - delta);
+  }
+
+  get passers() { const { pack, seekers, game } = this; return [game.head, ...pack.walkers, ...pack.pals.filter((p) => !p.beast || this.state !== 'jakt'), ...seekers.filter((s) => s.pal || s.hunter.state === 'jager').map((s) => s.hunter)]; }
+
+  // Noe et monster gjør med deg. Hos den som leder, kommer det fra leteren.js, og ellers derfra over nettet.
+  smells({ hunter }) {
+    const { game } = this;
+    game.sound.from('pust', [hunter.x, 1.6, hunter.z], { level: 1.6, reach: 8 });
+    game.shudder?.(0.4, 200);
+    game.say('It smells you.\nMove!', 4);
+  }
+
+  sniffs() { if (this.taught < 3) { this.taught++; this.game.say('Hold still!', 2.5); } }
+
+  // En venn som er monster, brøler.
+  roarOf(pal, kind) {
+    const body = bodyOf(kind);
+    this.game.hitVoice(V(pal.x, 1.4, pal.z))?.once('hyl2', 1.2, undefined, body.pitch);
+    this.pack.roar(body.roar, SHOWS, pal);
   }
 
   // Kalles i hvert bilde mens du er på vei.
-  sheathe() {
+  sheathe(delta) {
+    this.net.update(delta);
+    this.behind(delta);
     if (!this.then || !this.game.trip?.moved) return;
     const { then } = this;
     this.then = null;
@@ -311,10 +458,13 @@ export class BeTheMonster {
     this.fresh = Math.max(0, this.fresh - delta);
     this.roared = Math.max(0, this.roared - delta);
     game.glimt = 60; // ingen falske skremsler her
-    if (hunt.state === 'hjem' && !this.then) this.wait(delta);
-    if (hunt.state === 'velger') { const b = pack.arrive(delta); if (b) hunt.join({ id: b.id, name: b.name, ape: b.who.ape }); }
+    this.net.update(delta);
+    if (!this.net.leads) { this.net.play(); this.match(); if (this.then) return; }
+    else if (hunt.state === 'hjem' && !this.then) this.wait(delta);
+    if (this.net.leads && hunt.state === 'velger') { const b = pack.arrive(delta); if (b) hunt.join({ id: b.id, name: b.name, ape: b.who.ape }); }
     this.sync();
-    if (!(hunt.state === 'slutt' && signing())) hunt.update(delta);
+    if (!this.net.leads) this.count(delta);
+    else if (this.net.company || !(hunt.state === 'slutt' && signing())) hunt.update(delta);
     if (this.then) return; // på vei hjem
     this.shine(delta);
     this.gate.update(delta);
@@ -326,7 +476,7 @@ export class BeTheMonster {
     }
     pack.update(delta);
     this.reach();
-    this.curtains.update(delta, [game.head, ...pack.walkers, ...this.seekers.filter((s) => s.hunter.state === 'jager').map((s) => s.hunter)], game.sound);
+    this.curtains.update(delta, this.passers, game.sound);
     this.marks.update(delta, game.head);
     this.wearBadges(delta);
   }
@@ -334,10 +484,11 @@ export class BeTheMonster {
   // Venter på apene den første gangen. Kommer ikke alle fram, begynner vi med dem som er her.
   wait(delta) {
     const { pack, hunt, game } = this;
+    if (this.net.asking) return; // kanskje en venn alt er i gang her
     const b = pack.arrive(delta);
     if (b) hunt.join({ id: b.id, name: b.name, ape: b.who.ape });
     const late = this.time > WAITS;
-    if (pack.bots.length && !pack.waiting?.length && (pack.fetched || late)) hunt.open();
+    if (pack.bots.length && (!pack.waiting?.length || pack.bots.length >= pack.room) && (pack.fetched || late)) hunt.open();
     else if (!this.alone && !pack.bots.length && (pack.fetched || this.time > 2 * WAITS)) { this.alone = true; game.say('No apes came.\nTry again later.', 6); }
   }
 
@@ -369,7 +520,8 @@ export class BeTheMonster {
     if (nook !== this.nook) this.spotted = Boolean(nook) && (this.seekers.some((s) => s.after && s.hunter.lost < 1) || this.pack.team.some((b) => b.known?.who.you && b.sees(head, 6)));
     if (!this.hunted) this.spotted = false;
     this.nook = nook;
-    for (const c of this.curtains.list) c.stay = Math.max(0, c.stay + (c === nook && this.state === 'jakt' ? delta : -delta));
+    const { hideouts } = this;
+    for (const c of this.curtains.list) c.stay = Math.max(0, c.stay + (hideouts.includes(c) && this.state === 'jakt' ? delta : -delta));
     let moved = this.eye ? head.distanceTo(this.eye) / Math.max(delta, 0.001) : 0;
     this.eye = (this.eye ?? V()).copy(head);
     if (moved > 12) moved = 0; // du ble flyttet
@@ -418,6 +570,7 @@ export class BeTheMonster {
     game.flat('hyl2', 0.75, body.pitch);
     game.shudder(0.9, 500);
     this.pack.roar(body.roar, SHOWS);
+    if (this.net.company) this.net.tell('brol', { k: this.mine.kind });
   }
 
   // På skjermen har du ingen hender. Da holder monsteret armene fram foran seg, og strekker dem når en ape er nær.
@@ -452,12 +605,22 @@ export class BeTheMonster {
     }
   }
 
-  // id ble tatt av by.
-  take(id, by) { return this.hunt.take(id, by); }
+  // id ble tatt av by. Leder en venn, er det der det avgjøres.
+  take(id, by) {
+    const { net, hunt } = this;
+    if (net.leads) return hunt.take(id, by);
+    if (by === ME && net.may(id)) net.tell('ta', { i: net.wire(id) }, net.boss);
+    return false;
+  }
 
   // Et av monstrene tok deg. Du er i startrommet når det blir lyst, og nå jakter du sammen med dem.
   lose() {
     const s = this.seekers.find((o) => o.monster === this.game.scare?.monster) ?? this.seekers[0];
+    this.lost = false;
+    if (!this.net.leads) {
+      if (!this.beast && this.state === 'jakt') { this.nook = null; this.wear(); this.game.say('It got you!\nNow you hunt too.', 4); }
+      return false;
+    }
     if (s) { s.monster.prey = null; Object.assign(s.hunter, { state: 'lusker', goal: null, stun: 1 }); s.choose(); }
     this.take(ME, s?.id);
     return false;
@@ -468,6 +631,8 @@ export class BeTheMonster {
   leave() {
     this.gone = true;
     this.save();
+    this.net.dispose();
+    for (const s of this.seekers) s.leave();
     for (const badge of this.badges.values()) badge.dispose();
     this.board.dispose();
     this.pack.dispose();
