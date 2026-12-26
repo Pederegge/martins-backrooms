@@ -76,14 +76,14 @@ export const SONGS = {
       [['uro-klar1', 32, 0.42]],
     ], rare: [[['uro-fele1', 22, 0.45], ['uro-tre', 0, 0.36]], [['uro-tre', 0, 0.4], ['uro-fele3', 28, 0.42]]] },
     { line: DANGER, hands: CREEP, rounds: [
-      [['fare-tre', 0, 0.55], ['fare-plukk', 0, 0.36]],
-      [['fare-tre', 0, 0.55], ['fare-varsel', 0, 0.45]],
+      [['fare-tre2', 0, 0.55], ['fare-plukk', 0, 0.36]],
+      [['fare-tre2', 0, 0.55], ['fare-varsel', 0, 0.45]],
       [['fare-plukk', 0, 0.42]],
       [['fare-klar1', 0, 0.42], ['fare-klar1', 48, 0.3]],
-      [['fare-tre', 0, 0.45], ['fare-fagott', 0, 0.5]],
-      [['fare-glass', 0, 0.4], ['fare-fagott', 48, 0.42]],
-      [['fare-tre', 0, 0.5], ['fare-stryk', 0, 0.34], ['fare-varsel', 0, 0.4]],
-    ], rare: [[['fare-tre', 0, 0.5], ['fare-plukk', 0, 0.3], ['fare-fele3', 28, 0.45]], [['fare-tre', 0, 0.5], ['fare-fele1', 38, 0.45]]] },
+      [['fare-tre2', 0, 0.45], ['fare-klar2', 0, 0.5]],
+      [['fare-glass', 0, 0.4], ['fare-klar2', 48, 0.42]],
+      [['fare-tre2', 0, 0.5], ['fare-stryk', 0, 0.34], ['fare-varsel', 0, 0.4]],
+    ], rare: [[['fare-tre2', 0, 0.5], ['fare-plukk', 0, 0.3], ['fare-fele3', 28, 0.45]], [['fare-tre2', 0, 0.5], ['fare-fele1', 38, 0.45]]] },
     // Hornene hører til hver sin akkordrekke, så line sier hvilken runden går på. bare er en runde med bare trommer og bass.
     { line: CHASE, hands: RUN, mixed: true, rounds: [
       Object.assign([['jakt-stryk1', 0, 0.55], ['jakt-horn1', 0, 0.75], ['opptakt', 48, 0.4]], { line: 0 }),
@@ -120,8 +120,8 @@ export const SONGS = {
   // Flukten har scener i stedet for trinn, og Finale i flukt.js bestemmer hvilken. like er trinnet den låner trommene fra.
   flukt: [
     { scene: 'start', like: 2, tempo: 94, loud: 0.5, hands: [['kjempe', 0.55, 0, '9...............', '9...........6.7.'], ...CREEP], line: [DANGER, up4(['a', 'a', 'd', 'a'])], rounds: [
-      [['fare-tre', 0, 0.5], ['fare-stryk', 0, 0.45], ['fare-varsel', 0, 0.35]],
-      [['fare-tre', 0, 0.5], ['start-horn', 0, 0.8]],
+      [['fare-tre2', 0, 0.5], ['fare-stryk', 0, 0.45], ['fare-varsel', 0, 0.35]],
+      [['fare-tre2', 0, 0.5], ['start-horn', 0, 0.8]],
     ] },
     { scene: 'ut', like: 3, tempo: 108, loud: 0.62, hands: RUN.slice(0, 3), line: CHASE, rounds: [
       [['jakt-stryk2', 0, 0.5], ['ut-drag', 0, 1.1]], // draget er tolv slag, og så er du ute
