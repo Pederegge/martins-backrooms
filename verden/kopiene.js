@@ -9,6 +9,7 @@ import { COPIES } from './lett.js';
 import { mouse, plate, pressed } from './plate.js';
 import { FRIENDS } from './apeliv.js';
 import { wear } from './pynt.js';
+import { dressShip } from './innredning.js';
 import { Friends } from './venner.js';
 import { Trap } from './felle.js';
 import { load } from './lyd.js';
@@ -79,6 +80,9 @@ export async function map() {
   for (const [x, y] of [[24, 22], [28, 19], [15, 11], [16, 16]]) put('take', x, y);
   for (const [x, y, sound] of [[28, 21, 'hvisking'], [14, 12, 'pust'], [2, 22, 'banking'], [25, 15, 'drypp']]) put('lyd', x, y, { sound });
   bane.settings = { ...bane.settings, darkness: 0.2, fog: 0.16, fogColour: 'bla', music: 'romskip', surprises: 1, danger: 0 };
+  // Foran cellene, i dørene og ved porten står det ingenting.
+  const front = ROOMS.flatMap(({ cells, face }) => cells.flatMap(([x, y]) => (face === 's' ? [[x, y], [x - 1, y], [x + 1, y], [x, y + 1], [x - 1, y + 1], [x + 1, y + 1]] : [[x, y], [x, y - 1], [x, y + 1], [x - 1, y], [x - 1, y - 1], [x - 1, y + 1]])));
+  dressShip(bane, { keep: [...front, [16, 13], [16, 14], [16, 15], [16, 16], [16, 17], [16, 9], [25, 14], [26, 14], [3, 23], [3, 24], [3, 25], [GATE.x, GATE.y], [15, 27], [17, 27]], watched: 0.85 });
   bane.chapter = (quest) => new Copies(quest);
   return bane;
 }
