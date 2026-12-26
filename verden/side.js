@@ -4,6 +4,7 @@ import { MODES, noteOf } from './moduser.js';
 import { HuntGame } from '../monstre/jaktspill.js';
 import { PLACES, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
+import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
 
 const LAST_ROOM = 'martins-backrooms.siste';
@@ -187,6 +188,7 @@ addEventListener('keydown', (e) => {
 function leave() {
   newest();
   fetchModes();
+  fetchStops();
   findSaved();
   game.journey = null;
   game.close();
@@ -204,10 +206,10 @@ game.renderer.domElement.addEventListener('webglcontextlost', () => {
 $('out').addEventListener('click', leave);
 
 function setBusy(busy) {
-  for (const b of [$('play'), $('again'), ...$('modes').children]) b.disabled = busy;
+  for (const b of [$('play'), $('again'), ...$('modes').children, ...$('stops').children]) b.disabled = busy;
 }
 
-async function enter(bane, resume = null) {
+async function enter(bane, resume = null, then = null) {
   game.resume = resume;
   $('problem').textContent = '';
   setBusy(true);
@@ -222,6 +224,7 @@ async function enter(bane, resume = null) {
       await game.open(bane);
       game.lock();
     }
+    then?.(game.quest);
     $('problem').textContent = '';
   } catch (error) {
     leave();
@@ -255,6 +258,20 @@ async function fetchModes() {
   $('modes').hidden = $('modesname').hidden = !$('modes').children.length;
 }
 
+// På testdager har hver bane sin knapp.
+async function fetchStops() {
+  if (!TESTING) return;
+  const banes = await Promise.all(STOPS.map(({ map: key }) => loadMap(key).catch(() => null)));
+  $('stops').replaceChildren(...STOPS.map(({ name, trip = null, then }, i) => {
+    const button = document.createElement('button');
+    button.textContent = `${i + 1}. ${name}`;
+    button.disabled = !banes[i];
+    button.addEventListener('click', () => enter(banes[i], trip, then));
+    return button;
+  }));
+  $('stops').hidden = $('stopsname').hidden = false;
+}
+
 // Ligger siden åpen i bakgrunnen, hentes siste utgave når man kommer tilbake til den.
 let left = 0;
 const idle = () => !game.running && !$('play').disabled && $('fetch').hidden;
@@ -269,3 +286,4 @@ await findSaved();
 await first();
 await fetchModes();
 HuntGame.prepare('gladiator').catch(() => {}); // så det er klart når man trykker
+fetchStops();
