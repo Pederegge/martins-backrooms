@@ -983,7 +983,7 @@ export class Quest {
     const where = this.left > 0 ? this.lobby?.where() : null;
     if (where === 'lobby' || where === 'bak') return { only: where === 'bak' ? 'uro' : 'lobby', quiet: game.seated ? 0.3 : 1 }; // TV-en har sin egen musikk
     // Når romjageren er klar og ingen jager deg, begynner musikken til flukten.
-    return { tension: Math.min(1, tension), hunted, act: this.unlocked && this.pod && !hunted ? 'inn' : null };
+    return { tension: Math.min(1, tension), hunted, act: this.unlocked && this.pod && !hunted ? 'inn' : null, heat: this.fight ? Math.min(1, this.fight.wave / 4) : 0 };
   }
 }
 

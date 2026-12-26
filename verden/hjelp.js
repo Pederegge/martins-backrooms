@@ -14,7 +14,7 @@ const [NEAR, LONG] = [0.9, 7.5]; // så langt foran deg begynner de, og så lang
 const PACE = 1.25;          // meter i sekundet
 const GROWS = 70;           // sekunder til hjelpen er på det tydeligste
 const FAINT = 0.3;          // og så tydelig er den i begynnelsen
-const CALLS = [7, 3.5];     // sekunder mellom hver gang du hører det, først og til slutt
+const CALL = 45;            // du hører det når lysene får et nytt mål, og ellers sjelden
 const WORDS = 5.5;          // sekunder til du får vite hva lysene er
 const [STUCK, AGAIN] = [110, 60]; // så mange sekunder uten å finne noe før Mango hjelper, og til den gjør det igjen
 const [SHOWN, CLEAR] = [14, 0.6]; // så lenge viser den vei, og så tydelig
@@ -98,9 +98,10 @@ export class Help {
     if (!this.goal) return;
     if (!this.told && this.time > WORDS && !game.note.visible) { this.told = true; game.say('Follow the little lights.', 4); }
     this.wait -= delta;
-    if (this.wait > 0) return;
-    this.wait = CALLS[0] + (CALLS[1] - CALLS[0]) * this.much;
-    game.sound.from('ping', this.goal.toArray(), { level: 0.25 + 0.45 * this.much, rate: 0.62, reach: 7 });
+    const at = this.goal.toArray();
+    if (this.wait > 0 && at.join() === this.called) return;
+    Object.assign(this, { wait: CALL, called: at.join() });
+    game.sound.from('ping', at, { level: 0.35, rate: 0.62, reach: 7 });
   }
 
   // Teller hvor lenge det er siden du fant noe eller gikk inn i et nytt hus. Tar det for lang tid, viser Mango vei en liten stund.

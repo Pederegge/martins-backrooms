@@ -183,5 +183,6 @@ export class Sword {
   hit(who) {
     this.hits.set(who, AGAIN);
     this.flash = 0.8;
+    this.struck = true;  // spillet lager lyden, og setter den tilbake
   }
 }
