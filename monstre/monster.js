@@ -545,6 +545,7 @@ export class Monster {
     this.recoil(delta);
     this.weight.update(delta, this.prey?.eye ?? eye, (bone) => this.keep(bone));
     if (this.attack && this.sunk === 0) { this.root.updateWorldMatrix(true, true); this.attack.swing(this.prey?.eye ?? eye); }
+    this.weight.tuck(delta, this.prey?.eye ?? eye);
     this.bear(delta);
     spotOf(this, this.weak);
     if (!Hode) return;

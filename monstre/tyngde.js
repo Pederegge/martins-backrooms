@@ -12,6 +12,8 @@ const BANK = 0.05;       // inn i svingen
 const DOWN = 0.10;       // så lavt må hånden være for å bære, i meter
 const SLIP = 0.75;       // så langt kan kroppen gå fra en hånd som står fast
 const REACH = 0.96;      // og så mye av armen kan være strukket ut
+const TUCKS = 14;        // så langt unna hendene passer seg for veggene, i meter
+const SPACE = 0.07;      // og så mye luft er det mellom hånden og veggen
 const LIFT = 0.18;       // sekunder fra hånden slipper til den er tilbake i bevegelsen
 const LOUD = { hyl: 1, hyl2: 1, hyl3: 1, uhyre: 1, knurr: 0.45, sug: 0.7, skrik: 1, skrik2: 1, skrik3: 1, glefs: 0.9, spytt: 0.8, mumle: 0.3 }; // hvor mye kjeven åpnes av hver lyd
 
@@ -229,6 +231,53 @@ export class Weight {
       if (arm[0].scale.x !== 1) arm[0].scale.setScalar(1);
       const much = smooth(foot.hold);
       arm.forEach((bone, i) => bone.quaternion.slerpQuaternions(was[i], bone.quaternion.clone(), much));
+    }
+  }
+
+  // Går en hånd gjennom en vegg eller et møbel, trekkes den inn til den er på denne siden. Slagene styrer armene selv.
+  tuck(delta, eye) {
+    const { m, feet } = this;
+    const { root, hunter, room } = m;
+    const { bones } = m.figure;
+    const calm = !m.attack && m.tip === null && m.sunk < 0.3 && !hunter.swimming && m.figure.meshes[0]?.visible && Math.hypot(root.position.x - eye.x, root.position.z - eye.z) < TUCKS;
+    if (!calm) { for (const f of Object.values(feet)) f.pull = f.fold = 0; return; }
+    root.updateWorldMatrix(true, true);
+    const { x, z } = hunter; // der den går, er det alltid gulv
+    for (const side of 'LR') {
+      const arm = ['Overarm', 'Underarm', 'Hånd'].map((name) => bones[`${name}${side}`]);
+      if (arm.some((bone) => !bone)) continue;
+      const foot = feet[side];
+      const palm = arm[2].getWorldPosition(v);
+      let free = 1;
+      if (room.solid(x, z, palm.x, palm.z)) {
+        // Leter seg fram til det ytterste stedet som er fritt.
+        let blocked = 1;
+        free = 0;
+        for (let i = 0; i < 5; i++) {
+          const mid = (free + blocked) / 2;
+          if (room.solid(x, z, x + (palm.x - x) * mid, z + (palm.z - z) * mid)) blocked = mid; else free = mid;
+        }
+        free = Math.max(0, free - SPACE / Math.max(0.2, Math.hypot(palm.x - x, palm.z - z)));
+      }
+      // Trekkes fort inn, og slippes rolig ut igjen.
+      const need = 1 - free;
+      foot.pull = need > (foot.pull ?? 0) ? lerp(foot.pull ?? 0, need, 1 - Math.exp(-22 * delta)) : lerp(foot.pull ?? 0, need, 1 - Math.exp(-5 * delta));
+      const shoulder = arm[0].getWorldPosition(new THREE.Vector3());
+      const elbow = arm[1].getWorldPosition(new THREE.Vector3());
+      // Er det albuen som er i veggen, brettes den inn over kroppen.
+      const jammed = room.solid(x, z, elbow.x + (elbow.x - x) * 0.12, elbow.z + (elbow.z - z) * 0.12) ? 1 : 0;
+      foot.fold = lerp(foot.fold ?? 0, jammed, 1 - Math.exp(-(jammed ? 22 : 4) * delta));
+      if (foot.pull < 0.01 && foot.fold < 0.01) continue;
+      w.set(x + (palm.x - x) * (1 - foot.pull), palm.y, z + (palm.z - z) * (1 - foot.pull));
+      way.set(0, 1, 0).applyQuaternion(arm[2].getWorldQuaternion(q)).normalize();
+      for (const bone of arm) m.keep(bone);
+      // Albuen bøyes opp og bakover, så den ikke går ut i veggen i stedet for hånden.
+      const bend = elbow.sub(shoulder.lerp(palm, 0.5)).normalize();
+      bend.lerp(new THREE.Vector3(-Math.sin(hunter.turn) * 0.7, 0.7, -Math.cos(hunter.turn) * 0.7), Math.min(1, foot.pull * 2));
+      const home = new THREE.Vector3(x - shoulder.x, 0, z - shoulder.z).normalize().setY(0.45);
+      bend.lerp(home, foot.fold);
+      bendArm(bones, side, { position: w, direction: way, elbow: bend }, hunter.turn, 1);
+      if (arm[0].scale.x !== 1) arm[0].scale.setScalar(1);
     }
   }
 }
