@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { PART, PARTS, SHAPES } from './byggedeler.js';
 import { Board } from './byggetavle.js';
 import { rich } from './dagslys.js';
+import { owns } from './oppgaver.js';
 import { Pile, gritMany } from './ruinlys.js';
 import { roll as wob } from './smaatt.js';
 import { Terrain } from './terreng.js';
@@ -24,6 +25,8 @@ const PACE = 0.2;        // sekunder mellom delene når du holder knappen inne
 const [SAFE, WEAK] = [100, 6]; // styrken til det som står på bakken, og det minste som holder
 const LONG_LEG = 2.3;    // så lange stolper får et gulv av seg selv
 
+let asked = false;
+
 const levelOf = (k) => 1 + k;
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 
@@ -42,6 +45,11 @@ const moved = ([kind, i, j, k, d]) => [kind, i + GLADE.x / T, j + GLADE.z / T, k
 const CLEAR = [[77, 93, 3.4], [77, 85, 2.6], [FIRE.x, FIRE.z, 2.6], [GONG.x, GONG.z, 1.8]];
 const STATIC = new Set(PIECES);
 const BEARERS = new Set(['vegg', 'dor']);
+const RISES = { trapp: TALL, sklie: TALL, renne: 1, tak: 1 }; // det som skråner, og hvor høyt det går
+const STEEP = new Set(['trapp', 'sklie', 'renne']);
+const UPHILL = [[0, -1], [1, 0], [0, 1], [-1, 0]];         // veien opp, etter hvordan den er snudd
+export const downhill = (d) => UPHILL[d].map((v) => -v);
+const [ZIP, FAR_ZIP] = [2.9, 34];                         // høyden på kabelen, og så langt kan den gå
 const GOLD = new THREE.Color();
 const up = new THREE.Vector3(0, 1, 0);
 
@@ -57,7 +65,7 @@ export class Hut {
   // stuff er det man har samlet, med stock, has, pay og give. kept: false betyr at basen ikke lagres, first er den man begynner med, og clear stedene som må være åpne.
   constructor(chapter, bananas, stuff, { kept = true, first = FIRST, clear = CLEAR } = {}) {
     const { game, bane } = chapter;
-    Object.assign(this, { chapter, game, bane, bananas, stuff, kept, clear, parts: new Map(), power: new Map(), falling: [], on: false, chosen: 0, twist: 0, swings: [], lights: [], time: 0, wait: 0, since: 0 });
+    Object.assign(this, { chapter, game, bane, bananas, stuff, kept, clear, parts: new Map(), power: new Map(), falling: [], on: false, chosen: 0, twist: 0, swings: [], lights: [], recent: {}, onChange: null, time: 0, wait: 0, since: 0 });
     this.group = new THREE.Group();
     chapter.group.add(this.group);
     this.material = rich(gritMany(bane.scenery.plank, { pale: 0.84, bright: 3.1 }), { relief: 0.02, moss: 0.05, worn: 0.25 });
@@ -76,6 +84,7 @@ export class Hut {
       this.kinds[kind] = { base, mesh, cast, list: [] };
     }
     this.posts = this.pole();
+    this.cables = this.pole(0.022, [0.75, 0.68, 0.5], 60);
     this.ghost = this.phantom();
     this.board = new Board(bane.scenery.renderer, this.kinds);
     this.group.add(this.board.mesh);
@@ -113,14 +122,14 @@ export class Hut {
     return i >= LOW && j >= LOW && i <= HIGH && j <= HIGH && k >= 0 && k < LEVELS && d >= 0 && d < (PART[kind].at === 'kant' ? 2 : 4);
   }
 
-  // Stolpene som bærer gulv og vegger ned til bakken.
-  pole() {
+  // Stolpene som bærer gulv og vegger ned til bakken, og kablene mellom taubanene.
+  pole(r = 0.085, tint = [1.05, 0.94, 0.5], many = 600) {
     const p = new Pile();
-    p.tube([0, 0, 0], [0, 1, 0], 0.085, [1.05, 0.94, 0.5], 9);
+    p.tube([0, 0, 0], [0, 1, 0], r, tint, r < 0.05 ? 5 : 9);
     const material = rich(gritMany(this.bane.scenery.plank, { pale: 0.5, bright: 2.3 }), { relief: 0.02, moss: 0.3, worn: 0.3 });
     // Her er place.w hvor lang stolpen er, og ikke hvor stor.
     material.vertexShader = material.vertexShader.replace('position * place.w', 'position * vec3(1.0, place.w, 1.0)');
-    const mesh = new THREE.Mesh(this.copies(p.geometry(), 600), material);
+    const mesh = new THREE.Mesh(this.copies(p.geometry(), many), material);
     mesh.frustumCulled = false;
     this.group.add(mesh);
     return mesh;
@@ -176,8 +185,13 @@ export class Hut {
       return h > y - 0.55 || this.tree(d ? x : x + 0.5, d ? z + 0.5 : z, d ? x : x + 1.5, d ? z + 1.5 : z, y) ? SAFE : 0;
     }
     const h = this.land(x + 1, z + 1, y + 0.5);
-    if (h === Infinity || (kind !== 'tak' && this.stem(x + 1, z + 1, y, kind === 'trapp' ? 0.5 : 0.35))) return -1;
-    return h > y - 0.5 ? SAFE : 0;
+    if (h === Infinity || (kind !== 'tak' && this.stem(x + 1, z + 1, y, STEEP.has(kind) ? 0.5 : 0.35))) return -1;
+    if (h > y - 0.5) return SAFE;
+    if (!STEEP.has(kind)) return 0;
+    // Toppen kan også hvile på et dekk som var der fra før.
+    const [ux, uz] = UPHILL[d];
+    const top = y + RISES[kind];
+    return Math.abs(this.land(x + 1 + 1.25 * ux, z + 1 + 1.25 * uz, top + 0.35) - top) < 0.35 ? SAFE : 0;
   }
 
   // Står det en stamme akkurat her?
@@ -195,7 +209,8 @@ export class Hut {
       around(FLOOR, k, kind === 'bro' ? 9 : 27);
       edges(low, 10);
       if (low >= 0) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) each(slot(CORNER, i + a, j + b, low), 7);
-      around(TILE, low, 27, 'trapp');
+      around(TILE, low, 27, STEEP);
+      around(TILE, k - 1, 27, 'renne');
     } else if (at === 'hjorne') {
       for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) each(slot(FLOOR, i + a, j + b, k), 8);
       if (low >= 0) each(slot(CORNER, i, j, low), 7);
@@ -214,7 +229,11 @@ export class Hut {
         if (low >= 0) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) each(slot(CORNER, i + a, j + b, low), 10);
         for (const h of [k, k - 1, k + 1]) around(TILE, h, 22, 'tak');
       }
-      if (kind === 'trapp') { around(FLOOR, k, 16); around(FLOOR, k + TALL, 16); around(TILE, low, 16, 'trapp'); }
+      if (STEEP.has(kind)) {
+        around(FLOOR, k, 16);
+        around(FLOOR, k + RISES[kind], 16);
+        for (const h of [k - 2, k - 1, k, k + 1, k + 2]) around(TILE, h, 12, STEEP);
+      }
     }
   }
 
@@ -264,7 +283,7 @@ export class Hut {
     const turn = -d * (Math.PI / 2);
     if (at === 'gulv') return { at: [x, this.lifted(i, j, k), z], turn };
     if (this.parts.has(slot(FLOOR, i, j, k))) return { at: [x, this.lifted(i, j, k), z], turn };
-    if (kind === 'tak' || kind === 'trapp') return { at: [x, y, z], turn };
+    if (RISES[kind]) return { at: [x, y, z], turn };
     const h = this.land(x, z, y + 0.5);
     return { at: [x, h > y - 0.5 && h < Infinity ? h : y, z], turn };
   }
@@ -287,11 +306,17 @@ export class Hut {
         gulv: () => [['lay', flat(y)]],
         bro: () => [['lay', flat(y - 0.03)], ['raise', rope(-1)], ['raise', rope(1)]],
         stolpe: () => [['plant', { x, z, r: 0.1, top: y + TALL, low: y - 0.1 }]],
+        bom: () => [['lay', { ...flat(y), ...(d % 2 ? { z0: z - 0.2, z1: z + 0.2 } : { x0: x - 0.2, x1: x + 0.2 }) }]],
         trapp: () => [['lay', slope(TALL)]],
         tak: () => [['lay', slope(1)]],
-        sprett: () => [['lay', { ...flat(y + 0.28), x0: x - 0.8, x1: x + 0.8, z0: z - 0.8, z1: z + 0.8, bounce: true }]],
+        sklie: () => [['lay', { ...slope(TALL), slide: true }]],
+        renne: () => [['lay', { ...slope(1), slide: true }]],
+        sprett: () => [['lay', { ...flat(y + 0.28), x0: x - 0.8, x1: x + 0.8, z0: z - 0.8, z1: z + 0.8, bounce: true, x, z, r: 0.8, top: y + 0.28 }]],
+        sopp: () => [['plant', { x, z, r: 0.68, top: y + 0.78, low: y - 0.1, stand: true, bounce: true }]],
+        stubbe: () => [['plant', { x, z, r: 0.28, top: y + 1, low: y - 0.1, stand: true }]],
+        tonne: () => [['plant', { x, z, r: 0.33, top: y + 0.84, low: y - 0.1, stand: true }]],
         vegg: () => [['raise', panel(-1, 1, wall, y + TALL, { over: 0.1 })]],
-        dor: () => [['raise', panel(-1, -0.62, wall, y + TALL)], ['raise', panel(0.62, 1, wall, y + TALL)]],
+        dor: () => [['raise', panel(-1, -0.62, wall, y + TALL)], ['raise', panel(0.62, 1, wall, y + TALL)], ...(part.open ? [] : [['raise', panel(-0.62, 0.62, y, y + 1.8, { leaf: true })]])],
         rekkverk: () => [['raise', panel(-1, 1, y, y + 0.6)]],
         stige: () => [['raise', panel(-0.42, 0.42, y, y + TALL, { ladder: true, more: 0.4 })]],
         totem: () => [['plant', { x, z, r: 0.36, top: y + 2.34, low: y - 0.1, stand: true }]],
@@ -333,6 +358,9 @@ export class Hut {
     this.body(p);
   }
 
+  // Trampolinene man har bygget. Soppene er stammer på kartet og kommer med derfra.
+  get springs() { return [...this.parts.values()].filter((p) => p[0] === 'sprett').map((p) => p.held[0][1]); }
+
   // Alt rives, og basen er slik den var da du begynte.
   rebuild(first) {
     for (const p of [...this.parts.values()]) this.drop(p);
@@ -343,7 +371,7 @@ export class Hut {
   }
 
   // Det som ikke lenger bæres av noe, raser. Alt det kostet, kommer tilbake.
-  collapse() {
+  collapse(refunded = true) {
     this.weigh();
     const loose = [...this.parts].filter(([key, p]) => !p.fast && this.power.get(key) < WEAK).map(([, p]) => p);
     if (!loose.length) return 0;
@@ -353,7 +381,7 @@ export class Hut {
       if (!p.lost) PART[p[0]].cost.forEach((c, i) => { refund[i] += c; });
       this.falling.push(Object.assign(p, { fell: this.time + 0.05 * Math.min(n, 12), low: Math.max(0, this.land(p.pose.at[0], p.pose.at[2], p.pose.at[1])) }));
     });
-    this.stuff.give(refund);
+    if (refunded) this.stuff.give(refund);
     const [x, y, z] = loose[0].pose.at;
     this.game.sound?.from('knirk', [x, y, z], { level: 1, rate: 0.7, reach: 7 });
     this.game.shudder?.(0.6, 220);
@@ -390,7 +418,7 @@ export class Hut {
       for (const a of [place, turn, tone, cast.instanceMatrix]) a.needsUpdate = true;
     }
     this.prop();
-    const lights = [...this.parts.values()].filter((p) => p[0] === 'lykt' || p[0] === 'krystall').map((p) => {
+    const lights = [...this.parts.values()].filter((p) => (p[0] === 'lykt' && !p.open) || p[0] === 'krystall').map((p) => {
       const [x, y, z] = p.pose.at;
       const lamp = p[0] === 'lykt';
       const out = lamp ? 0.3 : 0;
@@ -399,13 +427,45 @@ export class Hut {
     const alike = lights.length === this.lights.length && lights.every((l, i) => l.at.every((v, n) => v === this.lights[i].at[n]));
     this.lights = lights;
     if (!alike) this.chapter.relamp();
-    const swings = [...this.parts.values()].filter((p) => p[0] === 'huske').map((p) => ({ x: p.pose.at[0], y: p.pose.at[1] + 3.46, z: p.pose.at[2], long: 2.6, wide: 0.5, way: p[4] % 2 ? [1, 0] : [0, 1], phase: p[1] }));
-    const same = swings.length === this.swings.length && swings.every((s, i) => s.x === this.swings[i].x && s.y === this.swings[i].y && s.z === this.swings[i].z);
+    const swings = [...this.parts.values()].filter((p) => p[0] === 'huske' || p[0] === 'lian').map((p) => ({ x: p.pose.at[0], y: p.pose.at[1] + (p[0] === 'lian' ? 4.6 : 3.46), z: p.pose.at[2], ...(p[0] === 'lian' ? { long: 3.75, wide: 0.9 } : { long: 2.6, wide: 0.5 }), way: p[4] % 2 ? [1, 0] : [0, 1], phase: p[1] })).concat(this.zips());
+    const same = JSON.stringify(swings) === JSON.stringify(this.swings);
     this.swings = swings;
     if (!same) this.chapter.hang(swings);
+    this.changed?.();
     this.redraw = this.time + 0.35;
     if (!save || !this.kept) return;
-    try { localStorage.setItem(STORE, JSON.stringify({ v: 2, parts: [...this.parts.values()].map((p) => p.slice(0, 5)) })); } catch { /* da er basen borte neste gang, men du kan bygge videre nå */ }
+    if (!asked) { asked = true; navigator.storage?.persist?.().catch(() => {}); } // be nettleseren om å ikke rydde det bort når den mangler plass
+    try { localStorage.setItem(STORE, JSON.stringify(this.dump())); } catch { /* da er basen borte neste gang, men du kan bygge videre nå */ }
+  }
+
+  // Taubanene: hver av dem går til den nærmeste som står like høyt eller lavere. Er det ingen, henger håndtaket bare der.
+  zips() {
+    const all = [...this.parts.values()].filter((p) => p[0] === 'taubane');
+    const { place, turn, tone } = this.cables.geometry.attributes;
+    const spin = new THREE.Quaternion();
+    let n = 0;
+    const out = all.map((p) => {
+      const [x, y, z] = p.pose.at;
+      const far = ({ pose: { at } }) => Math.hypot(at[0] - x, at[2] - z);
+      const [to] = all.filter((o) => o !== p && o.pose.at[1] < y + 0.1 && far(o) > 3 && far(o) < FAR_ZIP).sort((a, b) => far(a) - far(b));
+      p.to = to ?? null;
+      const rope = { x, y: y + ZIP - 0.06, z, long: 1.9, phase: p[2] };
+      if (!to) return rope;
+      const [a, b] = [new THREE.Vector3(x, y + ZIP, z), new THREE.Vector3(to.pose.at[0], to.pose.at[1] + ZIP, to.pose.at[2])];
+      const way = b.clone().sub(a);
+      const long = way.length();
+      spin.setFromUnitVectors(up, way.divideScalar(long));
+      if (n < place.count) {
+        place.setXYZW(n, a.x, a.y, a.z, long);
+        turn.setXYZW(n, spin.x, spin.y, spin.z, spin.w);
+        tone.setX(n++, 1);
+      }
+      return { ...rope, rail: [b.x, b.y - 0.06, b.z] };
+    });
+    this.cables.geometry.instanceCount = n;
+    this.cables.visible = n > 0;
+    for (const a of [place, turn, tone]) a.needsUpdate = true;
+    return out;
   }
 
   // Skadde deler blir mørkere.
@@ -456,7 +516,7 @@ export class Hut {
     const y = levelOf(k);
     if (this.clear.some(([a, b, r]) => Math.hypot(a - x, b - z) < r) && y < 6) return 0;
     const { head } = this.game;
-    if (at === 'flis' && ['pigger', 'totem', 'benk', 'konge', 'banan'].includes(kind) && Math.hypot(head.x - x, head.z - z) < 0.8 && head.y > y && head.y < y + 2.4) return 0; // ikke oppå deg selv
+    if (at === 'flis' && ['pigger', 'totem', 'benk', 'konge', 'banan', 'sopp', 'stubbe', 'tonne'].includes(kind) && Math.hypot(head.x - x, head.z - z) < 0.8 && head.y > y && head.y < y + 2.4) return 0; // ikke oppå deg selv
     return Math.max(0, this.held(part));
   }
 
@@ -470,7 +530,8 @@ export class Hut {
   aimed(from, way) {
     const { kind, at } = PARTS[this.chosen];
     // Trapper og tak stiger bort fra deg, og X snur dem videre.
-    const facing = ((Math.abs(way.x) > Math.abs(way.z) ? (way.x > 0 ? 1 : 3) : way.z > 0 ? 2 : 0) + this.twist) % 4;
+    // En sklie går den andre veien, ned og bort fra deg.
+    const facing = ((Math.abs(way.x) > Math.abs(way.z) ? (way.x > 0 ? 1 : 3) : way.z > 0 ? 2 : 0) + this.twist + (kind === 'sklie' || kind === 'renne' ? 2 : 0)) % 4;
     const [ci, cj, r] = [Math.floor(from.x / T), Math.floor(from.z / T), Math.ceil(REACH / T)];
     const high = { gulv: 0, hjorne: 1, kant: kind === 'rekkverk' ? 0.3 : 0.9, flis: 0.35 }[at];
     const [k0, k1] = [Math.max(0, Math.floor(from.y - 1 - REACH)), Math.min(LEVELS - 1, Math.ceil(from.y - 1 + REACH))];
@@ -555,7 +616,10 @@ export class Hut {
     return Object.assign(g, { mesh, material });
   }
 
-  drawBoard() { this.board.draw(this.chosen, (n) => this.open(n), this.stuff.stock); }
+  drawBoard() { this.board.draw(this.chosen, (n) => this.open(n), this.stuff.stock, (n) => this.has(n)); }
+
+  // Deler fra en pakke er bare på tavla når du eier pakken. Det andre har bygget, tegnes uansett.
+  has(n) { return !PARTS[n].pack || owns(PARTS[n].pack); }
 
   open(n) { return (PARTS[n].need ?? 0) <= this.bananas.size; }
 
@@ -569,7 +633,18 @@ export class Hut {
     this.game.shudder?.(0.3, 25, 'R');
   }
 
-  step(by) { this.choose((this.chosen + by + PARTS.length) % PARTS.length); }
+  // Fanen på tavla. Du får igjen den delen du hadde sist der.
+  turnTo(tab) {
+    if (PARTS[this.chosen].tab === tab) return;
+    this.recent[PARTS[this.chosen].tab] = this.chosen;
+    this.choose(this.recent[tab] ?? PARTS.findIndex((p, n) => p.tab === tab && this.has(n)));
+  }
+
+  step(by) {
+    let n = this.chosen;
+    do n = (n + by + PARTS.length) % PARTS.length; while (!this.has(n));
+    this.choose(n);
+  }
 
   spin() {
     this.twist = (this.twist + 1) % 4;
@@ -606,6 +681,7 @@ export class Hut {
     this.put(part, true);
     this.weigh();
     this.settle(true);
+    this.onChange?.({ do: 'add', part: part.slice(0, 5) });
     this.since = 0;
     this.drawBoard();
     const [x, y, z] = this.middle(part);
@@ -630,6 +706,7 @@ export class Hut {
     this.stuff.give(PART[part[0]].cost);
     this.collapse();
     this.settle(true);
+    this.onChange?.({ do: 'drop', id: slotOf(part) });
     this.drawBoard();
     game.sound?.from('knirk', [x, y, z], { level: 0.7, rate: 1.4, reach: 4 });
     game.shudder?.(0.4, 40, game.inVR ? 'L' : undefined);
@@ -643,15 +720,21 @@ export class Hut {
     if (this.parts.get(slotOf(part)) !== part) return false;
     part.hurt += much / PART[part[0]].tough;
     part.shaken = this.time;
+    this.onChange?.({ do: 'hurt', id: slotOf(part), hurt: Math.min(1, part.hurt) });
     if (part.hurt < 1) { this.retone(part); return false; }
+    this.wreck(part);
+    return true;
+  }
+
+  // Den tålte ikke mer.
+  wreck(part, refunded = true) {
     part.lost = true;
     part.hurt = 1;
     this.drop(part);
     this.falling.push(Object.assign(part, { fell: this.time, low: Math.max(0, this.land(part.pose.at[0], part.pose.at[2], part.pose.at[1])) }));
-    this.collapse();
+    this.collapse(refunded);
     this.settle(true);
     if (this.on) this.drawBoard();
-    return true;
   }
 
   retone(part) {
@@ -668,10 +751,61 @@ export class Hut {
     part.hurt = 0;
     part.shaken = this.time;
     this.retone(part);
+    this.onChange?.({ do: 'hurt', id: slotOf(part), hurt: 0 });
     const [x, y, z] = this.middle(part);
     this.game.sound?.from('kokos', [x, y, z], { level: 0.8, rate: 1.1, reach: 4 });
     this.game.world.puffs?.ring(x, y, z, 0.5, { many: 5, size: 0.35, seconds: 0.7, up: 0.3 });
     return true;
+  }
+
+  // --- Når noen andre bygger på det samme ---
+  // onChange(endring) kalles når noe blir endret her: { do: 'add', part }, { do: 'drop', id }, { do: 'hurt', id, hurt } eller { do: 'use', id, open }.
+  // id er tallet for plassen. Det som raser fordi det mistet støtten, regner alle ut selv.
+
+  idOf(part) { return slotOf(part); }
+
+  // Gjør den samme endringen her. Ingen lyd, ingen betaling, og onChange kalles ikke. Svarer false hvis den ikke lot seg gjøre.
+  apply(change) {
+    if (change?.do === 'add') {
+      if (!Array.isArray(change.part) || change.part.length !== 5 || !this.sound(change.part) || !this.put([...change.part], true)) return false;
+      this.weigh();
+      this.settle(true);
+      return true;
+    }
+    const part = this.parts.get(change?.id);
+    if (!part) return false;
+    if (change.do === 'drop') {
+      this.drop(part);
+      this.collapse(false);
+      this.settle(true);
+    } else if (change.do === 'hurt' && change.hurt >= 0) {
+      part.hurt = Math.min(1, change.hurt);
+      part.shaken = this.time;
+      if (part.hurt < 1) this.retone(part); else this.wreck(part, false);
+    } else if (change.do === 'use') this.turn(part, Boolean(change.open), true);
+    else return false;
+    return true;
+  }
+
+  // Hele byggverket, slik det kan sendes og lagres.
+  dump() { return { v: 2, parts: [...this.parts.values()].map((p) => p.slice(0, 5)) }; }
+
+  load(data) {
+    if (data?.v !== 2 || !Array.isArray(data.parts)) return false;
+    this.rebuild(data.parts.filter((p) => Array.isArray(p) && p.length === 5 && this.sound(p)).slice(0, MOST));
+    for (const [key, p] of this.parts) if (this.power.get(key) < WEAK) p.fast = true;
+    this.weigh();
+    return true;
+  }
+
+  // Åpner eller lukker en dør, eller slår en lykt av og på.
+  turn(part, open, quiet = false) {
+    if (Boolean(part.open) === open) return;
+    this.body(part, true);
+    part.open = open;
+    this.body(part);
+    if (part[0] === 'lykt') this.settle();
+    if (!quiet) this.onChange?.({ do: 'use', id: slotOf(part), open });
   }
 
   // Den nærmeste delen som er skadet, som { x, z }.
@@ -712,7 +846,8 @@ export class Hut {
     this.board.hold(game, camera, hands.L);
     const pick = game.inVR && hands.L && hands.R ? this.board.touched(hands.R) : null;
     this.touching = pick !== null;
-    if (pick >= 0 && pick !== null) this.choose(pick);
+    if (typeof pick === 'string') this.turnTo(pick);
+    else if (pick >= 0 && pick !== null) this.choose(pick);
     const [from, way] = this.sight();
     this.wait -= delta;
     if (this.wait < 0 && from) { this.wait = 0.08; this.spot = this.aimed(from, way); }
