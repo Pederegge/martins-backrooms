@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { loadFigure } from './figur.js';
 import { Joints, PLAIN, hide } from './ledd.js';
+import { Spring } from './fjaer.js';
 
 const SIZE = 10;             // figuren er 2,6 meter i Blender
 const SOLE = -0.055;         // midten av fotsålen, foran ankelen i hvilestillingen. Fram er pluss
@@ -9,8 +10,10 @@ const HAND = 0.23;           // fra håndleddet til midten av grepet
 const ANKLE = 0.13;          // så høyt er ankelen over sålen
 const HIGH = 1.33;           // hoften når den står rett
 const NOSE = 0.52;           // så langt fra deg stopper ansiktet når den kikker, i figurens mål
-const LOW = 0.20;            // og så høyt over bakken er hodeleddet da
+const LOW = 0.25;            // og så høyt over bakken er hodeleddet da
 const TUCK = 0.05;           // så langt trekkes skuldrene inn
+const EYES = [0.054, 2.425, 0.398, 0.0085]; // øynene i hvilestillingen: til siden, opp, fram og radius
+const PALE = new THREE.Color(1, 0.82, 0.45);
 const SIDES = [['L', 1], ['R', -1]];
 
 const X = new THREE.Vector3(1, 0, 0);
@@ -30,10 +33,29 @@ const SKIN = /* glsl */`
   float close = smoothstep(26.0, 5.0, distance(cameraPosition, p));
   float fine = cloud(o * 95.0) * 0.55 + cloud(o * 260.0) * 0.45;
   c *= mix(1.0, 0.68 + 0.62 * fine, close);
-  c *= 1.0 - 0.35 * close * smoothstep(0.06, 0.0, abs(cloud(o * 46.0) - 0.5));`;
+  float crack = abs(cloud(o * 46.0) - 0.5);
+  c *= 1.0 - 0.35 * close * smoothstep(0.06, 0.0, crack);
+  // Rynker og sprekker som tar lyset, ikke bare farge.
+  if (close > 0.02) {
+    float folds = cloud(o * vec3(30.0, 74.0, 30.0));
+    float high = close * (0.034 * smoothstep(0.0, 0.34, crack) + 0.040 * folds + 0.008 * fine);
+    vec3 px = dFdx(p), py = dFdy(p), r1 = cross(py, n), r2 = cross(n, px);
+    float det = dot(px, r1);
+    n = normalize(abs(det) * n - sign(det) * (dFdx(high) * r1 + dFdy(high) * r2));
+    c *= 0.80 + 0.32 * smoothstep(0.25, 0.7, folds) * close + 0.20 * (1.0 - close);
+  }
+  // Øynene lyser opp hulene de ligger i.
+  vec3 hole = vec3(abs(o.x) - ${EYES[0]}, o.y - ${EYES[1]}, o.z - ${EYES[2]});
+  shine += uGlow * uLid * 0.55 * exp(-dot(hole, hole) * 900.0) * c;`;
 // Alfa 0 er øynene: to bleke lys dypt i hulene.
 const TEETH = /* glsl */`
-  if (hue.a < 0.5) { shine = vec3(0.80, 0.78, 0.66) * (0.7 + 0.3 * uAwake); c = vec3(0.0); }`;
+  if (hue.a < 0.5) {
+    vec2 e = (vec2(o.x - sign(o.x) * ${EYES[0]}, o.y - ${EYES[1]})) / ${EYES[3]};
+    float r = length(e - uLook * 0.45), lid = smoothstep(uLid * 1.1 + 0.06, uLid * 1.1 - 0.12, abs(e.y));
+    vec3 light = mix(uGlow * 0.8, vec3(1.0, 0.97, 0.88), 0.6 * smoothstep(0.85, 0.40, r)) * (0.75 + 0.25 * uAwake);
+    light *= mix(0.02, 1.0, smoothstep(0.20, 0.42, r)) * smoothstep(1.02, 0.5, length(e)) * smoothstep(0.62, 0.30, e.y + 0.25 * abs(e.x)); // en liten pupill som følger deg
+    shine = light * lid; c = vec3(0.0);
+  }`;
 
 export async function makeTitan(look = PLAIN) {
   const file = await loadFigure(new URL('./figurer/titan.glb', import.meta.url).href);
@@ -41,13 +63,14 @@ export async function makeTitan(look = PLAIN) {
   const body = file.scene;
   body.scale.setScalar(SIZE);
   root.add(body);
-  const awake = { value: 0 };
+  const eyes = { uAwake: { value: 0 }, uGlow: { value: PALE.clone() }, uLook: { value: new THREE.Vector2() }, uLid: { value: 1 } };
+  const EYE_LIGHT = 'uniform float uAwake, uLid; uniform vec3 uGlow; uniform vec2 uLook;\n';
   body.traverse((o) => {
     if (!o.isMesh) return;
     o.frustumCulled = false;
     const map = o.userData.skin ??= o.material.map ?? false; // figuren brukes om igjen når banen åpnes på nytt
-    o.material = map ? hide(look, { map, extra: SKIN }) : hide(look, { extra: TEETH, uniforms: { uAwake: awake }, side: THREE.DoubleSide });
-    if (!map) o.material.fragmentShader = `uniform float uAwake;\n${o.material.fragmentShader}`;
+    o.material = map ? hide(look, { map, extra: SKIN, uniforms: eyes }) : hide(look, { extra: TEETH, uniforms: eyes, side: THREE.DoubleSide });
+    o.material.fragmentShader = EYE_LIGHT + o.material.fragmentShader;
   });
   body.scale.setScalar(1);
   const joints = new Joints(body);
@@ -57,6 +80,9 @@ export async function makeTitan(look = PLAIN) {
 
   let time = 0;
   let fresh = true;
+  let blink = 4;
+  // Når en fot treffer bakken, synker hele kjempen sammen og reiser seg igjen. Hodet og armene kommer etter.
+  const [drop, nod, sway] = [new Spring(26, 5), new Spring(18, 3.6), new Spring(14, 2.6)];
   const hips = new THREE.Vector3();
   const lean = { down: 0, grab: 0, hold: 0, x: 0, z: 0, yaw: 0, roar: 0, headX: 0, headY: 0, speed: 0 };
   const feet = Object.fromEntries(SIDES.map(([side]) => [side, { yaw: 0, tilt: 0, was: new THREE.Vector3(), at: new THREE.Vector3(), swing: 0 }]));
@@ -67,7 +93,7 @@ export async function makeTitan(look = PLAIN) {
 
     // peek: { at, much } får den ned på huk med hendene i bakken, så den ser inn til at under et tak. Føttene står der de står.
     // reach: { side, at, much, hold, flat } strekker en hånd mot et sted. hold lukker den, og flat legger håndflaten ned på det.
-    update(delta, { feet: soles, heading, look, roar = 0, peek = null, reach: grab = null }) {
+    update(delta, { feet: soles, heading, look, roar = 0, peek = null, reach: grab = null, tint = PALE }) {
       const down = near(lean.down, clamp(peek?.much ?? 0, 0, 1), 7 * (fresh ? 1e6 : 1), delta);
       lean.down = down;
       const eye = face.copy(look);
@@ -90,6 +116,9 @@ export async function makeTitan(look = PLAIN) {
         foot.was.copy(soles[side]);
         local(soles[side], foot.at);
         const up = foot.at.y;
+        foot.high = Math.max(up, (foot.high ?? 0) * Math.exp(-2 * delta));
+        if (up < 0.004 && foot.fell < -1 && !fresh) { drop.speed -= 0.34 * Math.min(1.6, foot.high * 2); nod.speed += 0.55 * Math.min(1.6, foot.high * 2); sway.speed += 0.9 * Math.min(1.6, foot.high * 2); foot.high = 0; }
+        foot.fell = rising;
         weight[side] = 1 / (0.05 + up);
         // Foten vrir seg bare mens den er i lufta. Tærne henger når den løftes, og retter seg før den lander.
         if (fresh) foot.yaw = heading;
@@ -111,6 +140,7 @@ export async function makeTitan(look = PLAIN) {
         high = Math.min(high, at.y + ANKLE + Math.sqrt(Math.max(0.12, (reach * 0.985) ** 2 - away * away)));
       }
       hips.y = near(hips.y, high, (high < hips.y ? 9 : 2.5) * speed, delta);
+      if (delta > 0) { drop.step(delta, 0); nod.step(delta, 0); sway.step(delta, 0); }
       const spread = clamp((feet.L.at.z - feet.R.at.z) * 0.55, -0.5, 0.5);
       lean.yaw = near(lean.yaw, -spread, 3 * speed, delta);
       lean.z = near(lean.z, clamp((feet.L.at.y - feet.R.at.y) * 0.22, -0.12, 0.12), 3 * speed, delta);
@@ -125,12 +155,12 @@ export async function makeTitan(look = PLAIN) {
       rot.turn.identity();
       rot.at.copy(rot.rest);
       const hip = by.Hofte;
-      hip.at.copy(hip.rest).add(a.set(hips.x, hips.y - 1.32, hips.z));
-      hip.turn.setFromAxisAngle(Y, lean.yaw).multiply(q.setFromAxisAngle(Z, lean.z)).multiply(q.setFromAxisAngle(X, bow * 0.5 + 0.75 * fold));
+      hip.at.copy(hip.rest).add(a.set(hips.x, hips.y - 1.32 + Math.min(0.003, drop.at) * (1 - down), hips.z));
+      hip.turn.setFromAxisAngle(Y, lean.yaw).multiply(q.setFromAxisAngle(Z, lean.z)).multiply(q.setFromAxisAngle(X, bow * 0.5 + 0.75 * fold + 0.10 * nod.at * (1 - fold)));
       const spine = (name, x, y, z) => joints.place(name).turn.copy(by[name].parent.turn).multiply(q.setFromAxisAngle(Y, y)).multiply(q.setFromAxisAngle(X, x)).multiply(q.setFromAxisAngle(Z, z));
       const breath = 0.014 * Math.sin(time * 1.1);
       spine('Rygg', bow * 0.6 + 0.45 * fold, -lean.yaw * 0.7, -lean.z * 0.9);
-      spine('Bryst', bow * 0.9 + breath + 0.55 * fold, -lean.yaw * 0.8, -lean.z * 0.6);
+      spine('Bryst', bow * 0.9 + breath + 0.55 * fold + 0.35 * nod.at * (1 - fold), -lean.yaw * 0.8, -lean.z * 0.6);
       if (down > 0.001) {
         // Hoften flyttes dit den må for at hodet skal havne på rett sted, men aldri lenger enn bena rekker.
         joints.place('Hals');
@@ -174,8 +204,8 @@ export async function makeTitan(look = PLAIN) {
         const wide = m * (-0.10 + 0.22 * lean.roar);
         const upper = joints.place(`Overarm${side}`);
         upper.at.addScaledVector(a.set(-m * TUCK, 0, 0.02).applyQuaternion(by.Bryst.turn), 1);
-        upper.turn.copy(by.Hofte.turn).multiply(q.setFromAxisAngle(Z, wide + wave)).multiply(q.setFromAxisAngle(X, foot.swing * 0.8 + 0.02 + 0.35 * lean.roar));
-        const bent = -0.42 - 0.30 * Math.max(0, -foot.swing) - 0.55 * lean.roar;
+        upper.turn.copy(by.Hofte.turn).multiply(q.setFromAxisAngle(Z, wide + wave)).multiply(q.setFromAxisAngle(X, foot.swing * 0.8 + 0.02 - 0.45 * sway.at + 0.35 * lean.roar));
+        const bent = -0.42 - 0.6 * Math.abs(sway.at) - 0.30 * Math.max(0, -foot.swing) - 0.55 * lean.roar;
         joints.place(`Underarm${side}`).turn.copy(by[`Overarm${side}`].turn).multiply(q.setFromAxisAngle(X, bent)).multiply(q.setFromAxisAngle(Z, m * (-0.16 + 0.22 * lean.roar)));
         joints.place(`Hånd${side}`).turn.copy(by[`Underarm${side}`].turn).multiply(q.setFromAxisAngle(X, -0.12 + wave * 3 + 0.5 * lean.roar));
         joints.place(`Fingre${side}`).turn.copy(by[`Hånd${side}`].turn).multiply(q.setFromAxisAngle(X, -0.18 + 0.05 * Math.sin(time * 1.7 + m * 2) - 0.45 * lean.roar));
@@ -213,7 +243,7 @@ export async function makeTitan(look = PLAIN) {
       // Hodet følger deg. Det bøyer seg langt ned når du er nær.
       joints.place('Hals');
       a.copy(by.Hals.at).applyQuaternion(root.quaternion).multiplyScalar(SIZE).add(root.position);
-      a.y += 0.25 * SIZE;
+      a.y += 0.25 * SIZE * (1 - 0.95 * fold); // nede på huk er hodet på høyde med nakken
       b.subVectors(eye, a);
       const yaw = clamp(wrap(Math.atan2(b.x, b.z) - heading), -1.25, 1.25);
       const tilt = clamp(-Math.atan2(b.y, Math.hypot(b.x, b.z)), -0.3, 1.25);
@@ -222,13 +252,19 @@ export async function makeTitan(look = PLAIN) {
       // Små, brå rykk gjør at den aldri virker helt levende.
       const roll = 0.42 * fold * Math.sin(time * 0.5 + 0.8); // legger hodet på skakke for å se bedre
       const jerk = Math.max(0, Math.sin(time * 0.83) + Math.sin(time * 1.9) - 1.3) * Math.sin(time * 17) * 0.12;
-      const aim = (k, roll) => q.setFromAxisAngle(Y, lean.headY * k).multiply(new THREE.Quaternion().setFromAxisAngle(X, lean.headX * k)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, roll));
+      const aim = (k, roll, more = 0) => q.setFromAxisAngle(Y, lean.headY * k).multiply(new THREE.Quaternion().setFromAxisAngle(X, lean.headX * k + more)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, roll));
       by.Hals.turn.copy(aim(0.5, 0.03 * Math.sin(time * 0.7))).multiply(q.setFromAxisAngle(X, 1.35 * fold));
-      joints.place('Hode').turn.copy(aim(1, 0.07 * Math.sin(time * 0.6) + jerk * (1 - 0.6 * fold) + roll));
+      joints.place('Hode').turn.copy(aim(1, 0.07 * Math.sin(time * 0.6) + jerk * (1 - 0.6 * fold) + roll, 0.8 * nod.at * (1 - fold)));
       joints.place('Kjeve').turn.copy(by.Hode.turn).multiply(q.setFromAxisAngle(X, 0.05 + 0.12 * fold + 0.05 * Math.sin(time * 1.1) + 0.50 * lean.roar));
       joints.apply();
       this.head.copy(by.Hode.at).applyQuaternion(root.quaternion).multiplyScalar(SIZE).add(root.position);
-      awake.value = lean.roar;
+      eyes.uAwake.value = lean.roar;
+      eyes.uGlow.value.copy(tint);
+      // Pupillen er framme før hodet er det, og den blunker sjelden og sakte.
+      eyes.uLook.value.set(clamp((yaw - lean.headY) * 1.6, -1, 1), clamp((lean.headX - tilt) * 1.6, -1, 1));
+      blink -= delta;
+      if (blink < -0.42) blink = 3 + Math.random() * 6;
+      eyes.uLid.value = blink > 0 ? 1 + 0.2 * lean.roar : Math.abs(blink + 0.21) / 0.21;
       fresh = false;
     },
 

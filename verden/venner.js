@@ -277,7 +277,7 @@ export class Friends {
       rude.hunter.stun = STUNS;
       rude.shaking = true;
       bo.begin('beat', { length: 2 });
-      game.sound.from('sjimp-rop', [bo.x, bo.chimp.ground + 0.7, bo.z], { level: 2.4, rate: 0.8, reach: 8 });
+      game.sound.from('sjimp-rop', [bo.x, bo.chimp.ground + 0.7, bo.z], { level: 1.5, rate: 0.8, reach: 8 });
       game.say('Bo helps you!', 2);
     }
     // Pip hører det som kommer bakfra.

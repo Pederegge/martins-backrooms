@@ -19,6 +19,7 @@ import { KINDS, Monster } from './monster.js';
 import { MOST_POWER, Sword } from './sverd.js';
 import { BLAST, Blaster, blasterMesh, passes } from './blaster.js';
 import { BITES, SCARES, pick } from './skremsel.js';
+import { meet, seize } from './tak.js';
 import { Fright } from './stemme.js';
 import { Eel } from './aal.js';
 import { CASTING } from '../verden/kamp.js';
@@ -58,6 +59,7 @@ const smooth = THREE.MathUtils.smoothstep;
 const DISSOLVE = 1.5; // så lenge er et hode som løsner, på vei bort i lys
 const v = new THREE.Vector3();
 const toward = new THREE.Vector3();
+const mouth = new THREE.Vector3();
 const crown = new THREE.Vector3(); // veien issen din peker
 
 // Mørket som lukker seg rundt synsfeltet, og teksten etterpå. Sitter fast foran øynene.
@@ -1699,9 +1701,11 @@ export class HuntGame extends Game {
   stepOf(m) {
     const { x, z } = m.hunter;
     const { size } = m.kind;
-    const [buffer, loud] = this.sound.underlag.one(underlagAt(this.bane, x, z));
-    m.voice.play(buffer, 0.8 * loud * m.stepped * size, undefined, 0.85 / Math.sqrt(size));
+    const strong = m.stepped;
     m.stepped = 0;
+    if (m.voice.far > 14) return;
+    const [buffer, loud] = this.sound.underlag.one(underlagAt(this.bane, x, z));
+    m.voice.play(buffer, 0.8 * loud * strong * size, undefined, 0.85 / Math.sqrt(size));
     const near = 1 - Math.hypot(x - this.head.x, z - this.head.z) / 8;
     if (size > 1.2 && near > 0) this.shudder(Math.min(0.39, 0.45 * near * (size - 0.7)), 55);
   }
@@ -1771,11 +1775,13 @@ export class HuntGame extends Game {
       monster.bite?.(t, u);
       // Uansett hvor høyt du er, kommer munnen rett mot øynene dine.
       root.updateWorldMatrix(true, true);
-      (figure.bones.Munn ?? figure.bones.Hode).getWorldPosition(v).sub(root.position);
-      const x = this.head.x + dx * gap - v.x;
+      (figure.bones.Munn ?? figure.bones.Hode).getWorldPosition(v);
+      const back = meet(figure, v, mouth.set(dx, 0, dz), u); // først ser det deg inn i øynene
+      v.sub(root.position);
+      const x = this.head.x + dx * (gap + back) - v.x;
       const face = this.head.y + up - v.y;
       const y = floor === null ? face : THREE.MathUtils.lerp(this.low + this.standing - EYES + floor, face, lift);
-      const z = this.head.z + dz * gap - v.z;
+      const z = this.head.z + dz * (gap + back) - v.z;
       root.position.set(THREE.MathUtils.lerp(s.from.x, x, rush), THREE.MathUtils.lerp(s.from.y, y, rush), THREE.MathUtils.lerp(s.from.z, z, rush));
       // Det rykker og rister mens det har tak i deg. Du selv står stille, ellers blir man kvalm i brillene.
       if (u > 0) {
@@ -1784,6 +1790,7 @@ export class HuntGame extends Game {
         root.position.y += 0.026 * wild * Math.sin(t * 73);
         root.rotation.z += 0.022 * wild * Math.sin(t * 47);
       }
+      if (u > 0) seize(monster, this.head, mouth.set(dx, 0, dz), u);
       if (!this.inVR) {
         const want = Math.atan2(-s.dir.x, -s.dir.z);
         const off = Math.atan2(Math.sin(want - s.yaw), Math.cos(want - s.yaw));
