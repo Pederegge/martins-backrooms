@@ -39,19 +39,30 @@ export function kelp() {
       void main() {
         float s = fract(place.w), tall = 1.6 + 6.5 * fract(place.w * 7.31), up = uv.x;
         float turn = s * 6.283;
-        float wide = (0.05 + 0.07 * fract(place.w * 3.7)) * (1.0 - 0.8 * up * up) * (1.0 + 0.25 * sin(up * 30.0 + s * 20.0));
+        float wide = (0.05 + 0.07 * fract(place.w * 3.7)) * (1.35 - 1.1 * up * up);
         vec2 sway = vec2(sin(uTime * 0.7 + up * 2.6 + place.x), cos(uTime * 0.55 + up * 2.1 + place.z)) * 0.45 * up * up * (0.4 + tall * 0.25);
         vec3 at = place.xyz + vec3(cos(turn), 0.0, sin(turn)) * position.x * wide * 2.0 + vec3(0.0, up * tall, 0.0) + vec3(sway.x, 0.0, sway.y);
         vTint = tint; vUv = uv; vWorld = at; vSeed = s;
         gl_Position = distance(at, cameraPosition) < 22.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
+      uniform sampler2D uNoise;
       varying vec3 vTint, vWorld; varying vec2 vUv; varying float vSeed;
       ${look.FINISH}
       void main() {
-        float rib = 0.75 + 0.5 * abs(vUv.y - 0.5);
-        vec3 c = mix(vec3(0.05, 0.11, 0.05), vec3(0.32, 0.42, 0.13), vUv.x) * mix(vec3(1.0), vec3(1.5, 0.7, 0.45), step(0.72, vSeed)) * rib * (vTint * 2.2 + 0.012);
-        c = mix(c, uFogColour * (0.02 + vTint), fogAmount(distance(vWorld, cameraPosition)));
+        vec3 view = vWorld - cameraPosition; float d = length(view), off = abs(vUv.y - 0.5) * 2.0;
+        vec4 n = texture2D(uNoise, vec2(vUv.y * 0.35, vUv.x * 2.6) + vSeed * 7.0);
+        // Kanten er frynsete, og noen biter er spist av.
+        if (off > 0.82 + 0.35 * (n.g - 0.5) + 0.1 * sin(vUv.x * 90.0 + vSeed * 30.0) || n.r > 0.8 - 0.1 * off) discard;
+        float vein = abs(fract(vUv.x * 26.0 - off * 1.3) - 0.5), mid = smoothstep(0.16, 0.05, off);
+        float thick = 0.62 + 0.5 * n.g + 0.55 * mid - 0.22 * smoothstep(0.12, 0.0, vein);
+        vec3 c = mix(vec3(0.045, 0.075, 0.03), vec3(0.24, 0.27, 0.075), vUv.x * (0.7 + 0.6 * n.b)) * mix(vec3(1.0), vec3(1.45, 0.62, 0.42), step(0.72, vSeed));
+        // Lyset kommer gjennom bladet når det står mellom deg og lyset, mest der det er tynt.
+        vec3 face = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+        float through = pow(1.0 - abs(dot(face, view / d)), 1.5) * (1.3 - 0.7 * thick);
+        c = c * thick * (0.55 + 0.45 * abs(face.y + 0.4)) * (vTint * 1.7 + 0.012) + c * c * 5.0 * through * vTint;
+        c *= mix(0.45, 1.0, smoothstep(0.0, 0.25, vUv.x)) * mix(0.35, 1.0, smoothstep(0.4, 2.2, d));
+        c = mix(c, uFogColour * (0.02 + vTint), fogAmount(d));
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -217,7 +228,7 @@ export function buildSea(bane, light) {
     if (t.type === 'lampe' && bane.waterAt(t.x, t.y) === 4 && bane.airAt(t.x, t.y)) shafts.push({ place: [x, 0, z, 1], tint: [0.5, 0.95, 0.9] });
     if (t.type === 'bobler') for (let i = 0; i < 46; i++) air.push({ place: [x, -SEA, z, roll(n++)], size: Array(2).fill(0.03 + 0.12 * roll(n++) ** 2), tint: [0.55, 0.17, SEA - 0.1, 0] });
   }
-  const blade = new THREE.PlaneGeometry(1, 1, 1, 9);
+  const blade = new THREE.PlaneGeometry(1, 1, 1, 14);
   // Bladet er flatt i x, og uv.x er veien oppover.
   for (let i = 0; i < blade.attributes.uv.count; i++) blade.attributes.uv.setXY(i, blade.attributes.uv.getY(i), blade.attributes.uv.getX(i));
   if (weed.length) out.push(instanced(blade, weed, kelp()));

@@ -1,10 +1,23 @@
-// Under vann etter at båten er veltet: mørke, bobler og et svakt lys oppe ved flaten. Alt henger foran øynene og står stille,
+// Inne i bølgen og under vann etter at båten er veltet: først hvitt, kokende skum fra alle kanter, og så mørke, bobler og et svakt lys oppe ved flaten. Alt henger foran øynene og står stille,
 // og det er lyset og boblene som beveger seg, så ingen blir kvalm.
 import * as THREE from 'three';
+import { FOAM } from './bolger.js';
 
-const LONG = 5.6;     // sekunder til det er helt svart igjen
-const MANY = 110;
+const LONG = 7;       // sekunder til det er helt svart igjen
+const CHURN = 1.5;    // så lenge er du inne i skummet før det mørkner
+const MANY = 170;
 const smooth = THREE.MathUtils.smoothstep;
+
+// Omrisset av båten sett nedenfra, med spiss baug og motoren bak.
+function shadowOfBoat() {
+  const s = new THREE.Shape();
+  s.moveTo(0, 1.9);
+  s.bezierCurveTo(0.45, 1.25, 0.68, 0.5, 0.66, -0.3);
+  s.lineTo(0.58, -1.5);
+  for (const [x, y] of [[0.17, -1.5], [0.15, -1.85], [-0.15, -1.85], [-0.17, -1.5], [-0.58, -1.5], [-0.66, -0.3]]) s.lineTo(x, y);
+  s.bezierCurveTo(-0.68, 0.5, -0.45, 1.25, 0, 1.9);
+  return new THREE.ExtrudeGeometry(s, { depth: 0.4, bevelSize: 0.08, bevelThickness: 0.12, bevelSegments: 2 }).translate(0, 0, -0.2).rotateX(Math.PI / 2);
+}
 
 export class Drowning {
   constructor(game) {
@@ -26,7 +39,7 @@ export class Drowning {
           vec4 v = modelViewMatrix * vec4(p, 1.0);
           vMuch = smoothstep(0.0, 0.15, up) * smoothstep(1.0, 0.7, up);
           gl_Position = projectionMatrix * v;
-          gl_PointSize = (14.0 + 34.0 * fract(position.x * 9.1)) * projectionMatrix[1][1] / -v.z;
+          gl_PointSize = (4.0 + 17.0 * pow(fract(position.x * 9.1), 2.5)) * projectionMatrix[1][1] / -v.z;
         }`,
       fragmentShader: `uniform float uMuch; varying float vMuch;
         void main() {
@@ -52,11 +65,61 @@ export class Drowning {
     light.position.set(0, 2.1, -4.4);
     light.rotation.x = 0.3;
     this.light = light;
-    this.hull = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.7, 0.45, 1.7), new THREE.MeshBasicMaterial({ color: 0x010304, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    this.hull = new THREE.Mesh(shadowOfBoat(), new THREE.MeshBasicMaterial({ color: 0x010304, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
     [light, this.hull, bubbles].forEach((m, i) => { m.renderOrder = 992 + i; m.frustumCulled = false; this.group.add(m); });
+    this.group.visible = false;
     game.camera.add(this.group);
+    this.churn = this.foam();
+    game.scene.add(this.churn);
     this.veil = game.veil.material.color.clone();
-    this.cues = [[0.4, 'bobler', 1], [1.4, 'hjerte', 0.8], [2.4, 'bobler', 0.6], [2.6, 'hjerte', 0.7], [3.8, 'hjerte', 0.55], [4.9, 'hjerte', 0.4]];
+    this.cues = [[0.1, 'plaskstor', 1.2], [0.5, 'bobler', 1.4], [1.7, 'bobler', 1.1], [2.4, 'hjerte', 0.8], [3.4, 'bobler', 0.6], [3.6, 'hjerte', 0.7], [4.8, 'hjerte', 0.55], [6, 'hjerte', 0.4]];
+  }
+
+  // Skummet er et skall rundt hodet. Det følger deg, men snur seg ikke når du ser deg rundt. Det velter mot deg ovenfra og forfra.
+  foam() {
+    this.fill = { uFill: { value: 0 }, uDeep: { value: 0 }, uTime: this.uniforms.uTime, ...FOAM };
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1.6, 40, 24), new THREE.ShaderMaterial({
+      uniforms: this.fill, transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide,
+      vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */`
+        uniform sampler2D uFoam; uniform float uFill, uDeep, uTime; varying vec3 vWay;
+        const vec3 FROM = vec3(0.0, 0.64, -0.768), SIDE = vec3(1.0, 0.0, 0.0), UP = vec3(0.0, 0.768, 0.64);
+        // Skummet strømmer ut fra stedet bølgen kommer fra. To lag som bytter på, så det aldri hopper.
+        vec4 rush(vec2 p, float size, float pace, float off) {
+          vec4 o = vec4(0.0);
+          for (int i = 0; i < 2; i++) {
+            float t = fract(uTime * pace + off + 0.5 * float(i));
+            o += texture2D(uFoam, p * size * (1.5 - 1.1 * t) + off * 3.7 + 0.31 * float(i)) * (1.0 - abs(2.0 * t - 1.0));
+          }
+          return o;
+        }
+        void main() {
+          vec3 w = normalize(vWay);
+          float ahead = dot(w, FROM), r = acos(clamp(ahead, -1.0, 1.0)) / 3.14159;
+          vec2 p = vec2(dot(w, SIDE), dot(w, UP)) / (1.25 + ahead);
+          vec2 bend = vec2(textureLod(uFoam, p * 0.11 + uTime * 0.03, 4.5).r, textureLod(uFoam, p.yx * 0.13 - uTime * 0.04, 4.5).r) - 0.35;
+          float big = rush(p + bend * 1.6, 0.26, 0.8, 0.0).r, mid = rush(p - bend * 1.3, 0.6, 1.05, 0.4).r, fine = rush(p + bend * 0.7, 1.5, 1.3, 0.7).r;
+          float net = smoothstep(0.12, 0.78, big * 0.5 + mid * 0.42 + fine * 0.34);
+          float a = smoothstep(0.0, 0.16, uFill * 1.75 - r * 0.85 - (1.0 - net) * 0.55);
+          float hollow = smoothstep(0.55, 0.05, net + 0.35 * (0.4 - r));
+          vec3 white = vec3(0.36, 0.43, 0.445) * (0.2 + 1.1 * net * net) * (1.0 - 0.6 * r), green = vec3(0.012, 0.085, 0.085);
+          vec3 c = mix(mix(white, green, hollow * 0.85), green * (0.3 + net), uDeep * 0.8);
+          gl_FragColor = vec4(c, a * (1.0 - uDeep));
+          #include <colorspace_fragment>
+        }`,
+    }));
+    mesh.renderOrder = 996;
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    return mesh;
+  }
+
+  // Bølgen slår over deg. much går fra 0 til 1, og da er alt hvitt.
+  swallow(much) {
+    this.churn.visible = much > 0;
+    this.churn.position.copy(this.game.head);
+    this.fill.uFill.value = much;
+    this.uniforms.uTime.value = 0.9 * much;
   }
 
   // Svarer sant når det er over og helt svart.
@@ -64,22 +127,30 @@ export class Drowning {
     const { game } = this;
     const t = this.time += delta;
     while (this.cues.length && t > this.cues[0][0]) { const [, name, level] = this.cues.shift(); game.sound.from(name, game.head.toArray(), { level }); }
+    this.group.visible = true;
+    this.swallow(1);
+    this.fill.uDeep.value = smooth(t, CHURN * 0.6, CHURN + 1.1);
+    this.churn.visible = t < CHURN + 1.1;
     game.veil.visible = true;
-    game.veil.material.opacity = smooth(t, 0, 0.45);
+    game.veil.material.opacity = 1;
     game.veil.material.color.setRGB(0.002, 0.012, 0.016).multiplyScalar(1 - smooth(t, LONG - 1.6, LONG - 0.3));
-    this.uniforms.uTime.value = t;
-    this.uniforms.uMuch.value = smooth(t, 0.35, 1.1) * (1 - smooth(t, LONG - 1.8, LONG - 0.3));
+    this.uniforms.uTime.value = 0.9 + t;
+    this.uniforms.uMuch.value = smooth(t, CHURN * 0.5, CHURN + 0.8) * (1 - smooth(t, LONG - 1.8, LONG - 0.3));
     // Du synker sakte, så lyset blir mindre, og båten legger seg rundt der oppe.
     this.light.scale.setScalar(1.15 - 0.5 * smooth(t, 0, LONG));
-    this.hull.visible = t > 0.4 && t < LONG - 0.8;
-    this.hull.position.set(0.5 - 0.22 * t, 1.55 + 0.08 * t, -4.2 - 0.25 * t);
-    this.hull.rotation.set(0.5, 0.7 + 0.1 * t, Math.PI * (0.35 + 0.65 * smooth(t, 0, 3.6)));
-    this.hull.material.opacity = smooth(t, 0.4, 1);
+    this.hull.visible = t > CHURN && t < LONG - 0.8;
+    const s = Math.max(0, t - CHURN);
+    this.hull.position.set(0.5 - 0.22 * s, 1.55 + 0.08 * s, -4.2 - 0.25 * s);
+    this.hull.rotation.set(0.5, 0.7 + 0.1 * s, Math.PI * (0.35 + 0.65 * smooth(s, 0, 3.6)));
+    this.hull.material.opacity = smooth(s, 0, 0.8);
     return t >= LONG;
   }
 
   dispose() {
     this.group.removeFromParent();
+    this.churn.removeFromParent();
+    this.churn.geometry.dispose();
+    this.churn.material.dispose();
     this.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     this.game.veil.material.color.copy(this.veil);
   }

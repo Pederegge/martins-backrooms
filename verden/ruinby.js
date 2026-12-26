@@ -7,6 +7,7 @@ import { loadMaterials } from './verden.js';
 import * as ruinlys from './ruinlys.js';
 import { makeTitan } from '../monstre/titan.js';
 import { makeKraken } from '../monstre/blekksprut.js';
+import { loadFoam } from './bolger.js';
 import { Sea } from './sjo.js';
 import { loadRoom, surface } from './ruinflate.js';
 import { LAMP, WARN } from './ruinlys.js';
@@ -174,6 +175,7 @@ const chunk = (z) => Math.min(4, Math.max(0, Math.floor(z / 31)));
 export async function build(bane, renderer) {
   const rest = () => new Promise((done) => setTimeout(done));
   const names = ['puss', 'betong', 'grus', 'asfalt', 'rust'].flatMap((n) => [`by-${n}`, `by-${n}-r`]);
+  const foam = loadFoam(renderer);
   const [, , woodMap, cardMap, sandMap, ...maps] = await Promise.all([loadMaterials(renderer), loadRoom(renderer), picture('ruin-vegg', { renderer }), picture('ruin-kort', { repeat: false, renderer }), picture('sand', { renderer }),
     ...names.map((n) => picture(n, { renderer, colour: !n.endsWith('-r'), along: 4 }))]);
   const [puss, pussR, betong, betongR, grus, grusR, asfalt, asfaltR, rust, rustR] = maps;
@@ -240,8 +242,9 @@ export async function build(bane, renderer) {
   const [titan, kraken] = await Promise.all([makeTitan(ruinlys), makeKraken(ruinlys)]);
   const gate = theGate(mats);
   const breach = theBreach(lintel.mesh(mats.concrete), mats, gate);
+  await foam;
   const sky = skyDome(shared.uNoise);
-  const sea = new Sea(shared.uNoise);
+  const sea = new Sea(shared.uNoise, { depth: '(11.4 - vP.z) * 0.17' });
   group.add(sea.mesh);
   const ash = falling(260);
   const puffs = new Puffs(shared.uNoise);
