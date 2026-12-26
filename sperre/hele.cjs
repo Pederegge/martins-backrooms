@@ -21,12 +21,12 @@ const from = process.env.START;
       await s.run(200, { until: "game.bane.key === 'martins-kart' && !game.quest.finale && !game.trip" }); await ev(() => { T.each = null; T.keys(); });
     },
     'martins-kart': () => loops(70, async () => {
-      const r = await ev(async () => { const g = T.game, q = g.quest; if (g.bane.key !== 'martins-kart') return 'ut'; let goal, what; const bits = q.items.filter((i) => i.kind === 'bit' && !i.taken); const len = (p) => T.path(p.x, p.z)?.length ?? 999;
+      const r = await ev(async () => { const g = T.game, q = g.quest; if ((g.bane.key ?? 'martins-kart') !== 'martins-kart') return 'ut'; let goal, what; const bits = q.items.filter((i) => i.kind === 'bit' && !i.taken); const len = (p) => T.path(p.x, p.z)?.length ?? 999;
         if (q.key) { const p = g.bane.things.find((t) => t.type === 'portal' && t.locked); goal = { x: (p.x + .5) * 2, z: (p.y + .5) * 2 }; what = 'port'; } else if (bits.length) { bits.sort((a, b) => len(a.home) - len(b.home)); goal = bits[0].home; what = 'bit'; } else { goal = q.table.position; what = 'bord'; }
         const n0 = q.carried.size + q.placed.size; await N.go(goal.x, goal.z, { limit: 9, near: what === 'bord' ? 1.6 : 0.3, until: what === 'bit' ? `game.quest.carried.size+game.quest.placed.size>${n0}` : undefined }); });
       return r === 'ut'; }),
     bum: () => loops(40, async () => {
-      const r = await ev(async () => { const g = T.game, q = g.quest; if (g.bane.key !== 'bum') return 'ut'; T.skip ??= new Set(); if (q.core) { const t = g.bane.things.find((t) => t.type === 'portal'); await T.walk(t.x * 2 + 1, t.y * 2 + 1, { limit: 12, near: 0.1 }); return; }
+      const r = await ev(async () => { const g = T.game, q = g.quest; if ((g.bane.key ?? 'bum') !== 'bum') return 'ut'; T.skip ??= new Set(); if (q.core) { const t = g.bane.things.find((t) => t.type === 'portal'); await T.walk(t.x * 2 + 1, t.y * 2 + 1, { limit: 12, near: 0.1 }); return; }
         const know = q.clues.said; const hs = q.houses.filter((h) => !q.visited.has(h) && !T.skip.has(h)).map((h) => ({ h, fit: know.every((c) => c.fits(h)), d: Math.hypot((h.x + h.w / 2) * 2 - g.head.x, (h.y + h.h / 2) * 2 - g.head.z) })).sort((a, b) => (know.length >= 3 ? b.fit - a.fit : 0) || a.d - b.d);
         if (!hs.length) { T.skip.clear(); return; } const { h } = hs[0], lives = q.lives; await T.walk((h.x + h.w / 2) * 2, (h.y + h.h / 2) * 2, { limit: 60, near: 0.8, until: (g) => g.quest.lives < lives || g.quest.core }); T.skip.add(h); });
       await s.run(1); return r === 'ut'; }),
