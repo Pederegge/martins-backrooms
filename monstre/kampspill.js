@@ -83,11 +83,11 @@ export class FightGame extends ScareGame {
     if (id === 'brol') {
       this.flat('hyl2', 0.8);
       for (const m of near) m.hunter.fear = 7;
-      if (this.eel?.near < 14) this.eel.hurt();
+      for (const eel of this.eels) if (eel.near < 14) eel.hurt();
     }
     if (id === 'frys') for (const m of near) this.sparkle(m);
     if (id === 'frys') for (const m of this.monsters) m.hunter.stun = Math.max(m.hunter.stun, SKILLS.frys.time);
-    if (id === 'frys' && this.eel) this.eel.stun = SKILLS.frys.time;
+    if (id === 'frys') for (const eel of this.eels) eel.stun = SKILLS.frys.time;
     if (id === 'usynlig') for (const m of this.monsters) { m.hunter.state = m.hunter.state === 'borte' ? 'borte' : 'lusker'; m.hunter.goal = null; }
   }
 
@@ -244,7 +244,7 @@ export class FightGame extends ScareGame {
     this.shudder(0.35 + 0.65 * near, 320);
     this.spark(at, 40);
     for (const t of [...this.targets]) if (t.position.distanceTo(at) < t.radius + 1) t.hit?.(3);
-    if (this.eel?.root.visible && this.eel.middle.distanceTo(at) < BANG + this.eel.kind.size) this.eel.hurt();
+    for (const eel of this.eels) if (eel.root.visible && eel.middle.distanceTo(at) < BANG + eel.kind.size) eel.hurt();
     for (const m of this.monsters) {
       if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
       const gap = Math.max(0, Math.hypot(m.hunter.x - at.x, m.hunter.z - at.z) - 0.4 * m.kind.size);
@@ -321,7 +321,7 @@ export class FightGame extends ScareGame {
       if (m.opened > 0) list.push({ position: m.weak.clone(), radius: 0.2 * m.kind.size });
       for (const y of [0.6, 1.2]) list.push({ position: new THREE.Vector3(x, m.root.position.y + y * m.kind.size, z), radius: 0.33 * m.kind.size });
     }
-    if (this.eel?.root.visible) list.push({ position: this.eel.middle.clone(), radius: 0.6 * this.eel.kind.size });
+    for (const eel of this.eels) if (eel.root.visible) list.push({ position: eel.middle.clone(), radius: 0.6 * eel.kind.size });
     return list;
   }
 
@@ -419,7 +419,7 @@ export class FightGame extends ScareGame {
     const { at } = bolt;
     if (bolt.mine || bolt.back) {
       for (const t of this.targets) if (passes(from, at, t.position) < t.radius + bolt.size) { this.spark(at, 40); t.hit?.(bolt.heavy ? 3 : 1); return true; }
-      if (this.eel?.root.visible && passes(from, at, this.eel.middle) < 0.75 * this.eel.kind.size + bolt.size) { this.spark(at, 30); this.eel.hurt(); return true; }
+      for (const eel of this.eels) if (eel.root.visible && passes(from, at, eel.middle) < 0.75 * eel.kind.size + bolt.size) { this.spark(at, 30); eel.hurt(); return true; }
       if (this.huge?.shot(from, at, bolt, passes)) { this.spark(at, 30); return true; }
       for (const m of this.monsters) {
         if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
@@ -637,8 +637,9 @@ export class FightGame extends ScareGame {
     const foe = this.inVR && this.arena && this.monsters.find((m) => m.attack && !m.attack.done && !m.prey && m.away <= 0);
     this.lesson.update(delta, { foe: foe ? foe.hunter : null, head: this.head, across: this.guard.across });
     this.whoosh = sword.swinging && (this.whoosh || !this.striding);
-    if (sword.swinging && this.eel?.root.visible && !this.eel.fear && Math.min(sword.distance(this.eel.middle), sword.distance(this.eel.snout)) < 0.7 * this.eel.kind.size) {
-      this.eel.hurt();
+    for (const eel of this.eels) {
+      if (!sword.swinging || !eel.root.visible || eel.fear || Math.min(sword.distance(eel.middle), sword.distance(eel.snout)) >= 0.7 * eel.kind.size) continue;
+      eel.hurt();
       this.flat('slag', 0.9);
       this.shudder(0.9, 120, 'R');
       this.glint(sword.end, 20);

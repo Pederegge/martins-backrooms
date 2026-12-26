@@ -36,10 +36,13 @@ const PARTS = [
 ];
 const WHOLE = ARMS + HEAD;         // så mange treff tåler den i alt
 const GUARD = 4;                   // så mange sekunder verger den seg når en arm har røket. Da lyser ikke de såre stedene, og du treffer dem ikke
-const FACE = 4.8;                  // så stort mål er hodet, i meter
+const BIG = 2;                     // så mange ganger større er den ute på havet enn i arenaen. Den er nesten femti meter høy
+const AWAY = 50;                   // så langt foran båten er den
+const FACE = 4.8 * BIG;                  // så stort mål er hodet, i meter
 // Tsunamien: hvor høy den er (tjue etasjer), hvor langt unna foten kommer til syne, og hvor lenge etter at blekkspruten er død.
 // climb er sekundene båten bruker opp forsiden, top er hvor langt opp den kommer, og fall er sekundene fra den tipper til bølgen har slukt deg.
-const WAVE = { high: 66, far: 330, after: 4, climb: 5.4, top: 0.94, fall: 2.3 };
+const FALL = [1.1, 3.5];            // sekunder etter siste treff: da velter den bakover, og da treffer den vannet. Smellet lager tsunamien
+const WAVE = { high: 66, far: 300, after: 4.4, climb: 5.4, top: 0.94, fall: 2.3 };
 const SIGHT = 900;                 // så langt ser du ute på havet
 const RAFT = { first: -205, next: 70, reach: 3.4 }; // der bazookaen flyter, hvor langt det er til den neste, og hvor nær du må kjøre
 const SIDE = 17;                 // så langt til sidene kan du styre
@@ -66,6 +69,30 @@ const TAKE = 0.34;                 // så nær må hånden være for å ta tak i
 const SLIP = 0.85;                 // og så langt fra den før taket ryker, i meter
 const LINE = [0.14, 0.08];          // så langt må snora ut før det teller som et drag, og så langt inn igjen før neste. Målt fra der hånden snudde
 
+
+// Blekkspruten regner i sine egne mål. Her blir den stor: alt som går inn, deles, og alt som kommer ut, ganges.
+function giant(kraken, big) {
+  const { root } = kraken;
+  root.scale.setScalar(big);
+  const [at, look, fling] = [0, 0, 0].map(() => new THREE.Vector3());
+  const arms = Array.from({ length: ARMS }, () => ({ tip: new THREE.Vector3() }));
+  return {
+    root,
+    head: new THREE.Vector3(),
+    spot: (i, t, to) => kraken.spot(i, t, to).multiplyScalar(big),
+    sore: (much) => kraken.sore(much),
+    cut: (i, way) => kraken.cut(i, way && fling.copy(way).multiplyScalar(1.4 / big)),
+    whole: () => kraken.whole(),
+    // fall er hvor langt den har veltet bakover, i radianer.
+    update(delta, { fall = 0, ...how }) {
+      how.arms.forEach((arm, i) => { const own = arms[i]; for (const k of ['power', 'spit', 'curl', 'whip']) own[k] = arm[k]; own.tip.copy(arm.tip).divideScalar(big); });
+      kraken.update(delta, { ...how, at: at.copy(how.at).divideScalar(big), look: look.copy(how.look).divideScalar(big), arms });
+      this.head.copy(kraken.head).multiplyScalar(big);
+      root.rotation.set(-fall, 0, 0);
+      root.position.copy(how.at).sub(at.copy(how.at).applyQuaternion(root.quaternion));
+    },
+  };
+}
 
 // Merket i vannet som viser hvor det kommer: en lang stripe for en arm, og en sirkel for syre. Det ligger oppå bølgene og følger dem.
 export function marker(round, colour) {
@@ -180,7 +207,7 @@ export class Ride {
     this.near = game.camera.far;
     game.camera.far = SIGHT;
     game.camera.updateProjectionMatrix();
-    this.kraken = world.kraken; // hører til kartet, så den er klar hver gang du går om bord
+    this.kraken = giant(world.kraken, BIG); // hører til kartet, så den er klar hver gang du går om bord
     this.kraken.root.visible = false;
     this.group.add(this.kraken.root);
     this.arms = Array.from({ length: ARMS }, () => ({ tip: new THREE.Vector3(), power: 0, spit: 0, curl: 0, whip: 0, want: new THREE.Vector3(), speed: new THREE.Vector3() }));
@@ -279,7 +306,7 @@ export class Ride {
     this.raft.visible = false;
     this.group.add(this.raft, this.raftRing);
     this.target = { position: new THREE.Vector3(), radius: FACE, closed: true, hit: (at) => (this.target.closed ? this.shield(at) : this.wound(at)) };
-    this.sores = this.limbs.map((_, i) => ({ position: new THREE.Vector3(), radius: 1.7, hit: (at) => this.sever(i, at) }));
+    this.sores = this.limbs.map((_, i) => ({ position: new THREE.Vector3(), radius: 2.8, hit: (at) => this.sever(i, at) }));
     this.glow = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.ShaderMaterial({
       uniforms: { uMuch: { value: 0 }, uDim: air.uDim }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: 'varying vec3 vN, vV; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
@@ -696,7 +723,7 @@ export class Ride {
       let n = 0;
       this.hold ??= {};
       for (const [side, h] of Object.entries(game.hands())) {
-        if (side === 'R' && this.gun.owned) { this.hold[side] = null; continue; } // den hånden holder bazookaen
+        if ((side === 'R' && this.gun.owned) || (side === 'L' && this.gun.holding)) { this.hold[side] = null; continue; } // den hånden holder bazookaen
         const p = h.position.clone().addScaledVector(h.direction, 0.05).sub(centre);
         const angle = Math.atan2(p.x, p.y * 0.8 - p.z * 0.6);
         if (p.length() > (this.hold[side] ? 0.55 : 0.36)) { this.hold[side] = null; continue; }
@@ -869,24 +896,25 @@ export class Ride {
     // Den svømmer ved siden av båten, litt foran, så du ser den uten å snu deg.
     const end = Boolean(this.dead);
     if (end) this.dead.time += delta;
-    const sinking = end && this.dead.time > 1.4;
+    if (end && !this.dead.down && this.dead.time > FALL[1]) this.crash();
+    const sinking = end && this.dead.time > FALL[1] - 0.2;
     // Den kommer opp og går ned tungt, uten rykk i noen ende.
     const deep = depth.set(a.up, 0, 0);
     glide(deep, a.sink ??= new THREE.Vector3(), depth2.set(sinking ? 0 : 1, 0, 0), sinking ? 1.3 : 2.1, delta);
     a.up = deep.x;
     this.hurt = Math.max(0, (this.hurt ?? 0) - delta);
     a.across += (a.side - a.across) * Math.min(1, delta * 0.55); // den svømmer rolig over, foran båten
-    const at = v.set(this.home.x + this.side * 0.45 + a.across * 20 + (1.5 + 1.5 * this.part) * Math.sin(this.time * 0.8), 0, this.z - 34).clone();
+    const at = v.set(this.home.x + this.side * 0.45 + a.across * 24 + (1.5 + 1.5 * this.part) * Math.sin(this.time * 0.8), 0, this.z - AWAY).clone();
     const held = warship.at ? warship.held : 0;
-    if (held) { at.x = mix(at.x, warship.at.x - 5, held); at.z = mix(at.z, warship.at.z - 15, held); a.wait = Math.max(a.wait, 5); } // først skipet, så deg
-    at.y = LEVEL - 27 * (1 - a.up) + (heightAt(at.x, at.z, 2) - LEVEL) * 0.7;
+    if (held) { at.x = mix(at.x, warship.at.x - 9, held); at.z = mix(at.z, warship.at.z - 25, held); a.wait = Math.max(a.wait, 5); } // først skipet, så deg
+    at.y = LEVEL - 27 * BIG * (1 - a.up) + (heightAt(at.x, at.z, 2) - LEVEL) * 0.7;
     if (!this.monsterAt || a.up < 0.12) this.monsterAt = at.clone();
     this.monsterAt.x += (at.x - this.monsterAt.x) * Math.min(1, delta * 1.5);
     this.recoil = (this.recoil ?? 0) + ((end ? 1 : this.hurt) - (this.recoil ?? 0)) * Math.min(1, delta * (this.hurt > 0.5 ? 8 : 2)); // treffet skyver den bakover
     this.monsterAt.y = at.y;
     this.monsterAt.z = at.z - 5 * this.recoil;
     const body = this.monsterAt;
-    if (a.up < 0.95 && a.up > 0.05 && Math.random() < delta * 12) this.spray.puff(body.x + (Math.random() - 0.5) * 7, 0.6, body.z + 3, 4.5, 1.5, 0, 3, 0);
+    if (a.up < 0.95 && a.up > 0.05 && Math.random() < delta * 12) this.spray.puff(body.x + (Math.random() - 0.5) * 7 * BIG, 0.6, body.z + 3 * BIG, 4.5 * BIG, 1.9, 0, 4, 0);
     this.roar = Math.max(0, (this.roar ?? 0) - delta);
 
     a.wait -= delta * (game.quest.left ? 1 : 1.3) * (1 - 0.45 * this.ease); // er tiden ute, slår den litt oftere
@@ -904,9 +932,9 @@ export class Ride {
     this.pose(delta, body);
     if (a.kind) this.strike(delta, a);
     this.acid.update(delta, game.head);
-    kraken.update(delta, { at: body, heading: Math.atan2(this.x - body.x, this.z - body.z), look: held ? depth2.copy(game.head).lerp(depth.set(warship.at.x, 3, warship.at.z), held) : game.head, mouth: end ? 1 - 0.6 * smooth(this.dead.time, 1.6, 3) : Math.max(Math.min(1, this.roar), this.left ? 0 : 0.55, a.gape ?? 0), hurt: Math.min(1, this.hurt * 1.6), dying: end ? smooth(this.dead.time, 0.7, 3) : 0, arms: this.arms });
+    kraken.update(delta, { at: body, heading: Math.atan2(this.x - body.x, this.z - body.z), look: held ? depth2.copy(game.head).lerp(depth.set(warship.at.x, 3, warship.at.z), held) : game.head, mouth: end ? 1 - 0.6 * smooth(this.dead.time, 1.6, 3) : Math.max(Math.min(1, this.roar), this.left ? 0 : 0.55, a.gape ?? 0), hurt: Math.min(1, this.hurt * 1.6), dying: end ? smooth(this.dead.time, 0.7, 3) : 0, fall: end ? 1.45 * clamp((this.dead.time - FALL[0]) / (FALL[1] - FALL[0]), 0, 1) ** 2.4 : 0, arms: this.arms });
     this.target.position.copy(kraken.head);
-    this.target.position.y += 2.4; // midt i munnen
+    this.target.position.y += 2.4 * BIG; // midt i munnen
     this.target.closed = this.left > 0 && !end;
     this.sores.forEach((s, i) => kraken.spot(i, SORE, s.position));
     a.guard = Math.max(0, (a.guard ?? 0) - delta);
@@ -917,8 +945,22 @@ export class Ride {
     this.glow.visible = this.mouth > 0.02;
     this.glow.material.uniforms.uMuch.value = this.mouth * (0.75 + 0.2 * Math.sin(this.time * 5));
     c.subVectors(game.head, this.target.position).normalize();
-    this.glow.position.copy(this.target.position).addScaledVector(c, 3.2);
-    this.glow.scale.setScalar(2.6);
+    this.glow.position.copy(this.target.position).addScaledVector(c, 3.2 * BIG);
+    this.glow.scale.setScalar(2.6 * BIG);
+  }
+
+  // Den treffer vannet så tungt at havet reiser seg. Tsunamien begynner her.
+  crash() {
+    const { game, monsterAt: { x, z } } = this;
+    this.dead.down = true;
+    for (let i = 0; i < 46; i++) {
+      const back = 45 * Math.random();
+      const side = (Math.random() - 0.5) * (14 + back * 0.6);
+      this.spray.puff(x + side, 1 + 3 * Math.random(), z - 4 - back, 9 + 7 * Math.random(), 3 + 1.4 * Math.random(), side * 0.9, 16 + 20 * Math.random(), 3 * Math.random());
+    }
+    for (const [name, level, rate] of [['titantramp', 3, 0.5], ['plaskstor', 3, 0.5], ['skrogslag', 2.4, 0.5]]) this.sound.from(name, [x, 2, z - 20], { level, rate, reach: 60 });
+    game.shudder(1, 1100);
+    game.say('Its fall raised the sea!', 3);
   }
 
   // Et nytt angrep. Den bruker armene som er nærmest deg. Har den ikke nok av dem, spytter den fra munnen.
@@ -969,14 +1011,14 @@ export class Ride {
         r = 5.5;
         [pace, curl] = [5, 2.6];
       }
-      arm.want.set(body.x + Math.sin(turn) * r, body.y + high, body.z + Math.cos(turn) * r);
+      arm.want.set(body.x + Math.sin(turn) * r * BIG, body.y + high * BIG, body.z + Math.cos(turn) * r * BIG);
       if (!this.dead && !(this.hurt > 0) && !cut && left > 3 && Math.abs(n - (left - 1) / 2) < 1.1) {
         // De midterste armene holdes foran ansiktet som et skjold.
         const [tx, tz] = [this.x - body.x, this.z - body.z];
         const l = Math.hypot(tx, tz) || 1;
-        const o = (n - (left - 1) / 2) * 3.8;
-        const out = 8 - 2 * (this.flinch ?? 0);
-        arm.want.set(body.x + tx / l * out - tz / l * o, (this.kraken.head.y || body.y + 13) + 3.4 - 1.6 * Math.abs(n - (left - 1) / 2) + 0.6 * Math.sin(this.time * 1.4 + i), body.z + tz / l * out + tx / l * o);
+        const o = (n - (left - 1) / 2) * 3.8 * BIG;
+        const out = (8 - 2 * (this.flinch ?? 0)) * BIG;
+        arm.want.set(body.x + tx / l * out - tz / l * o, (this.kraken.head.y || body.y + 13 * BIG) + 3.4 * BIG - 3 * Math.abs(n - (left - 1) / 2) + 0.6 * Math.sin(this.time * 1.4 + i), body.z + tz / l * out + tx / l * o);
         [pace, curl] = [3.4, 1.1];
       }
       const grip = this.warship.arm(i, arm.want);
@@ -986,7 +1028,7 @@ export class Ride {
       arm.spit = Math.max(0, arm.spit - delta * 2);
       arm.curl = curl;
       arm.whip = 0;
-      if (arm.tip.distanceTo(body) > 45) { arm.tip.copy(arm.want); arm.speed.set(0, 0, 0); }
+      if (arm.tip.distanceTo(body) > 45 * BIG) { arm.tip.copy(arm.want); arm.speed.set(0, 0, 0); }
       glide(arm.tip, arm.speed, arm.want, pace, delta);
     });
   }

@@ -777,7 +777,7 @@ export class Quest {
     this.ticking = this.timed && !(fight && fight.state !== 'slag') && !this.bane.sheltered(cx, cy);
     if (!fight) for (const m of game.hunters ?? []) m.hungry = this.late;
     if (!this.ticking) return;
-    if (this.late && game.eel) game.eel.wait = Math.min(game.eel.wait, 5); // ålen kommer tett
+    if (this.late) for (const eel of game.eels ?? []) eel.wait = Math.min(eel.wait, 5); // ålen kommer tett
     if (this.table && !this.started) {
       this.started = true;
       this.game.say(`${clock(this.left)}. Go!`, 4);
@@ -981,7 +981,11 @@ export class Quest {
       if (m.state === 'jager') hunted = true;
       tension = Math.max(tension, 1 - Math.hypot(m.x - game.head.x, m.z - game.head.z) / 16);
     }
-    if (game.light || this.bane.sea) return { tension: 0, hunted: false }; // i havet er det stille til ålen kommer
+    if (game.light) return { tension: 0, hunted: false };
+    if (this.bane.sea) { // i havet er det stille til en ål jager deg
+      const dread = Math.max(0, ...(game.eels ?? []).filter((e) => e.hunting).map((e) => e.dread));
+      return { tension: dread, hunted: dread > 0.3 };
+    }
     // Lobbyen har sin egen musikk så lenge kraftfeltet holder. Bak speilet er den uhyggelig.
     const where = this.left > 0 ? this.lobby?.where() : null;
     if (where === 'lobby' || where === 'bak') return { only: where === 'bak' ? 'uro' : 'lobby', quiet: game.seated ? 0.3 : 1 }; // TV-en har sin egen musikk
