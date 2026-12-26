@@ -20,6 +20,7 @@ import { LeftBehind } from './etterlatt.js';
 import { Claps } from './klapp.js';
 import { WindowApes } from './vindusaper.js';
 import { FarCalls } from './aperop.js';
+import { Taken } from './bortfort.js';
 import { Help } from './hjelp.js';
 import { LampSmash } from './lampeknus.js';
 import { Lobby, TOP } from './lobby.js';
@@ -142,7 +143,8 @@ export class Quest {
     this.chapter?.leave();
     this.chapter = null;
     this.fakes?.dispose();
-    this.fakes = this.calls = null;
+    this.seized?.dispose();
+    this.fakes = this.calls = this.seized = null;
     if (this.fight) this.fight.dispose(); else this.friends?.dispose();
     this.friends = null;
     this.dusk?.dispose();
@@ -371,7 +373,7 @@ export class Quest {
       'martins-kart': wasHome() ? 'Find the 4 key pieces.' : 'They took your friends!\nFind the 4 key pieces.',
       romskip: 'Find 2 fuel cells.',
       arena: `${this.fight?.friends.ids.length === 0 ? '' : 'Keep your friends alive!\n'}${this.fight?.wave ? 'Get ready!' : 'Pull out the sword.'}`,
-      havet: 'Find the 3 pearls.',
+      havet: this.single ? 'Find the 3 pearls.' : 'Kiki is not here!\nFind the 3 pearls.',
       bum: 'One house hides the core.\nRemember the colours!',
     }[this.bane.key] ?? '';
     this.game.say(this.single && !this.greeted ? hello(goal) : goal, 6);
@@ -751,6 +753,7 @@ export class Quest {
     this.traces?.update(delta);
     this.fakes?.update(delta);
     this.calls?.update(delta);
+    this.seize(delta);
     this.help.update(delta);
     this.smash?.update(delta);
     if (this.needs || (this.table && this.key)) this.lead(delta, cx, cy);
@@ -935,6 +938,16 @@ export class Quest {
     }
     if (this.table && this.carried.size && near(this.table.position.clone().setY(game.head.y), TABLE, 0.6)) this.assemble();
     if (this.pod && near(this.beside(this.pod.position).setY(game.head.y), 2.2, 1.1)) this.board();
+  }
+
+  // Den første porten er åpen. På veien dit ser du hvem som ble tatt med gjennom den, se bortfort.js.
+  seize(delta) {
+    const { bane, game } = this;
+    if (bane.key !== 'martins-kart' || this.single) return;
+    const gate = this.unlocked && !this.seized && bane.things.find((t) => t.type === 'portal' && t.to === 'havet');
+    if (gate) this.seized = new Taken(this, gate);
+    else if (!this.unlocked && this.seized) { this.seized.dispose(); this.seized = null; } // banen begynte på nytt
+    if (!game.trip) this.seized?.update(delta);
   }
 
   // Det du fant, åpner noe i lobbyen, se laaser.js.
