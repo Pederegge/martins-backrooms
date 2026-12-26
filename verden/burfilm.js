@@ -69,6 +69,9 @@ export class CageFilm {
     return this.pressed >= HOLD;
   }
 
+  // Du går ut av spillet midt i filmen.
+  dispose() { this.over = true; }
+
   // Tilbake dit du var.
   finish() {
     if (this.over) return;
