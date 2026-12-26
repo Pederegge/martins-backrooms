@@ -1,5 +1,5 @@
 // Siden man åpner i brillene. Henter rom fra Macen og starter spillet.
-import { Bane, example, fromCode, loadMap, martinsKart } from './bane.js';
+import { Bane, holdAll, example, fromCode, loadMap, martinsKart } from './bane.js';
 import { MODES, noteOf } from './moduser.js';
 import { HuntGame } from '../monstre/jaktspill.js';
 import { PLACES, readTrip, wasHome } from './lagret.js';
@@ -330,6 +330,7 @@ document.addEventListener('visibilitychange', () => {
 
 drawKeys();
 try { if (TESTING || localStorage.getItem(METER)) startMeter().catch(() => {}); } catch { /* da er den av */ }
+holdAll();
 await findSaved();
 await first();
 await fetchModes();

@@ -42,6 +42,32 @@ const LIMBS = [
   ['OverarmR', 'Bryst', 'skulderR', 'albueR'], ['UnderarmR', 'OverarmR', 'albueR', 'handR'], ['HåndR', 'UnderarmR', 'bak', 'framme'],
 ];
 
+const MAN = { points: POINTS, spear: SPEAR, fixed: FIXED, apart: APART, limbs: LIMBS, knees: true, low: ['fotL', 'fotR'] };
+
+// Monstrene går på hendene og har ingen bein. De har en stump der hoftene er, og noen har en lang hals.
+const ARMS = ['L', 'R'].flatMap((s) => [[`Overarm${s}`, 'Bryst', `skulder${s}`, `albue${s}`], [`Underarm${s}`, `Overarm${s}`, `albue${s}`, `hand${s}`], [`Hånd${s}`, `Underarm${s}`, `hand${s}`, `tupp${s}`]]);
+export function crawler(bones) {
+  const neck = Object.keys(bones).filter((n) => /^Hals\d$/.test(n)).sort();
+  const chain = [...neck, 'Hode'];
+  const name = (i) => (i === 0 ? 'nakke' : `hals${i}`);
+  const top = name(chain.length - 1);
+  const points = { hofte: ['Hofte', 0.12, 3.2], larL: ['Hofte', 0.09, 1.6, [0.14, 0.02, 0]], larR: ['Hofte', 0.09, 1.6, [-0.14, 0.02, 0]], bryst: ['Bryst', 0.17, 3.4], isse: ['Hode', 0.13, 1.5, null, 0.3] };
+  chain.forEach((bone, i) => { points[name(i)] = [bone, 0.1, i ? 0.7 : 2]; });
+  for (const s of 'LR') Object.assign(points, { [`skulder${s}`]: [`Overarm${s}`, 0.1, 1.6], [`albue${s}`]: [`Underarm${s}`, 0.07, 1], [`hand${s}`]: [`Hånd${s}`, 0.05, 0.8], [`tupp${s}`]: [`Hånd${s}`, 0.03, 0.4, null, 0.18] });
+  return {
+    points, spear: {}, knees: false, low: ['hofte'],
+    fixed: [
+      ...TRUNK.flatMap((g) => g.flatMap((x, i) => g.slice(i + 1).map((y) => [x, y, 1]))),
+      ...['L', 'R'].flatMap((s) => [[`skulder${s}`, `albue${s}`, 1], [`albue${s}`, `hand${s}`, 1], [`hand${s}`, `tupp${s}`, 1]]),
+      ...chain.slice(1).map((_, i) => [name(i), name(i + 1), 1]), [top, 'isse', 1], ...chain.slice(2).map((_, i) => [name(i), name(i + 2), 0.12]),
+      ['larL', 'skulderL', 0.09], ['larR', 'skulderR', 0.09], ['larL', 'skulderR', 0.09], ['larR', 'skulderL', 0.09], ['hofte', 'nakke', 0.08],
+      ...(neck.length ? [] : [['isse', 'skulderL', 0.05], ['isse', 'skulderR', 0.05], ['isse', 'bryst', 0.08]]),
+    ],
+    apart: [['skulderL', 'handL', 0.4], ['skulderR', 'handR', 0.4], ['hofte', 'nakke', 0.8], ...(neck.length ? [] : [['isse', 'bryst', 0.8]]), ['handL', 'hofte', 0.4], ['handR', 'hofte', 0.4], ['albueL', 'bryst', 0.7], ['albueR', 'bryst', 0.7]],
+    limbs: [...chain.map((bone, i) => [bone, i ? chain[i - 1] : 'Bryst', name(i), i === chain.length - 1 ? 'isse' : name(i + 1)]), ...ARMS],
+  };
+}
+
 const [a, b, c, d] = Array.from({ length: 4 }, () => new THREE.Vector3());
 const [q, r] = [new THREE.Quaternion(), new THREE.Quaternion()];
 const m = new THREE.Matrix4();
@@ -56,28 +82,29 @@ function facing(left, right, low, high, out) {
 
 export class Limp {
   // push er farten kroppen får, i meter i sekundet, og along er farten den hadde fra før. floor(x, z, y) er høyden på bakken under et punkt.
-  constructor(figure, push, along, { floor, inside, trunks = [], at = null, onLand = () => {} }) {
-    Object.assign(this, { figure, floor, inside, onLand, left: 0, time: 0, calm: 0, landed: false });
+  constructor(figure, push, along, { floor, inside, trunks = [], at = null, build = MAN, size = 1, onLand = () => {} }) {
+    Object.assign(this, { figure, floor, inside, onLand, build, deep: 0, left: 0, time: 0, calm: 0, landed: false });
     const { bones } = figure;
     figure.root.updateWorldMatrix(true, true);
     this.points = {};
     figure.root.getWorldQuaternion(q);
     const point = (name, p, thick, heavy) => { this.points[name] = { at: p, before: p.clone(), thick, light: 1 / heavy }; };
-    for (const [name, [bone, thick, heavy, add]] of Object.entries(POINTS)) {
+    for (const [name, [bone, thick, heavy, add, along]] of Object.entries(build.points)) {
       const p = bones[bone].getWorldPosition(new THREE.Vector3());
-      if (add) p.add(a.fromArray(add).applyQuaternion(q));
-      point(name, p, thick, heavy);
+      if (add) p.add(a.fromArray(add).multiplyScalar(size).applyQuaternion(q));
+      if (along) p.add(a.set(0, along * size, 0).applyQuaternion(bones[bone].getWorldQuaternion(r)));
+      point(name, p, thick * size, heavy);
     }
-    for (const [name, spot] of Object.entries(SPEAR)) point(name, bones.HåndR.localToWorld(new THREE.Vector3(...spot)), 0.03, 2.2);
+    for (const [name, spot] of Object.entries(build.spear)) point(name, bones.HåndR.localToWorld(new THREE.Vector3(...spot)), 0.03, 2.2);
     const { points } = this;
     const gap = (x, y) => points[x].at.distanceTo(points[y].at);
-    this.fixed = FIXED.map(([x, y, hard]) => [points[x], points[y], gap(x, y), hard]);
-    this.apart = APART.map(([x, y, part]) => [points[x], points[y], gap(x, y) * part]);
+    this.fixed = build.fixed.map(([x, y, hard]) => [points[x], points[y], gap(x, y), hard]);
+    this.apart = build.apart.map(([x, y, part]) => [points[x], points[y], gap(x, y) * part]);
     this.trunks = trunks.filter((t) => Math.hypot(t.x - points.hofte.at.x, t.z - points.hofte.at.z) < t.r + 4);
     // Overkroppen tar imot mest. Punktene nær treffet får litt ekstra, så kroppen vrir seg.
-    const low = Math.min(points.fotL.at.y, points.fotR.at.y);
+    const low = Math.min(...build.low.map((n) => points[n].at.y));
     for (const p of Object.values(points)) {
-      const high = THREE.MathUtils.clamp((p.at.y - low) / 1.4, 0, 1.15);
+      const high = THREE.MathUtils.clamp((p.at.y - low) / (1.4 * size), 0, 1.15);
       const near = at ? 0.75 + 0.7 * Math.exp(-((p.at.distanceTo(at) / 0.4) ** 2)) : 1;
       p.before.addScaledVector(push, -STEP * (0.12 + 0.88 * high) * near).addScaledVector(along, -STEP * (0.4 + 0.6 * high));
     }
@@ -85,8 +112,9 @@ export class Limp {
     this.turned = Object.fromEntries(Object.entries(bones).map(([n, bone]) => [n, bone.getWorldQuaternion(new THREE.Quaternion())]));
     this.hips = facing(points.larL.at, points.larR.at, points.hofte.at, points.bryst.at, new THREE.Quaternion()).invert();
     this.chest = facing(points.skulderL.at, points.skulderR.at, points.bryst.at, points.nakke.at, new THREE.Quaternion()).invert();
-    this.ways = LIMBS.map(([, , x, y]) => points[y].at.clone().sub(points[x].at).normalize());
-    this.delta = Object.fromEntries(['Hofte', 'Rygg', 'Bryst', ...LIMBS.map(([n]) => n)].map((n) => [n, new THREE.Quaternion()]));
+    this.ways = build.limbs.map(([, , x, y]) => points[y].at.clone().sub(points[x].at).normalize());
+    this.names = ['Hofte', 'Rygg', 'Bryst', ...build.limbs.map(([n]) => n)];
+    this.delta = Object.fromEntries(this.names.map((n) => [n, new THREE.Quaternion()]));
     // Klippene skal ikke lenger styre knoklene. De små delene i ansiktet blir som de er.
     const face = ['Kjeve', 'Munn'].filter((n) => bones[n]).map((n) => [bones[n], bones[n].quaternion.clone()]);
     figure.mixer.stopAllAction();
@@ -98,7 +126,7 @@ export class Limp {
   get done() { return this.calm > 0.5 || this.time > 6; }
 
   update(delta) {
-    if (this.done) return;
+    if (this.done) { if (this.deep) this.pose(); return; }
     this.left = Math.min(this.left + delta, 0.1);
     while (this.left >= STEP) { this.left -= STEP; this.step(); }
     this.pose();
@@ -117,8 +145,7 @@ export class Limp {
       p.low = this.floor(p.at.x, p.at.z, p.before.y + 0.6) + p.thick;
     }
     for (let i = 0; i < ROUNDS; i++) {
-      this.bend('L');
-      this.bend('R');
+      if (this.build.knees) { this.bend('L'); this.bend('R'); }
       for (const [x, y, long, hard] of this.fixed) this.pull(x, y, long, hard);
       for (const [x, y, long] of this.apart) if (x.at.distanceToSquared(y.at) < long * long) this.pull(x, y, long, 0.6);
       for (const p of Object.values(points)) if (p.at.y < p.low) p.at.y = Math.min(p.low, p.at.y + 0.05);
@@ -168,20 +195,20 @@ export class Limp {
 
   // Flytter knoklene dit punktene er.
   pose() {
-    const { points, delta, figure } = this;
+    const { points, delta, figure, names, build } = this;
     const { bones } = figure;
     facing(points.larL.at, points.larR.at, points.hofte.at, points.bryst.at, delta.Hofte).multiply(this.hips);
     facing(points.skulderL.at, points.skulderR.at, points.bryst.at, points.nakke.at, delta.Bryst).multiply(this.chest);
     delta.Rygg.slerpQuaternions(delta.Hofte, delta.Bryst, 0.5);
-    LIMBS.forEach(([name, parent, x, y], i) => {
+    build.limbs.forEach(([name, parent, x, y], i) => {
       a.copy(this.ways[i]).applyQuaternion(delta[parent]);
       b.subVectors(points[y].at, points[x].at).normalize();
       delta[name].setFromUnitVectors(a, b).multiply(delta[parent]);
     });
     const hips = bones.Hofte;
     hips.parent.updateWorldMatrix(true, false);
-    hips.position.copy(hips.parent.worldToLocal(a.copy(points.hofte.at)));
-    for (const name of ['Hofte', 'Rygg', 'Bryst', ...LIMBS.map(([n]) => n)]) {
+    hips.position.copy(hips.parent.worldToLocal(a.copy(points.hofte.at).setY(points.hofte.at.y - this.deep)));
+    for (const name of names) {
       const bone = bones[name];
       bone.parent.getWorldQuaternion(q).invert();
       bone.quaternion.copy(q.multiply(r.copy(delta[name]).multiply(this.turned[name])));

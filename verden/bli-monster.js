@@ -354,11 +354,11 @@ export class BeTheMonster {
     chimp.root.visible = a.drawn || glow > 0;
     if (!chimp.root.visible) { chimp.place(); return; }
     const { head } = this.game;
-    if (a.state === 'flykter') { chimp.update(delta, head, { moving: true }); return; }
+    if (a.state === 'flykter') { chimp.update(delta, head, { moving: true, mood: 'horror' }); return; }
     // Hendene foran øynene. Av og til kikker den mellom fingrene.
     const peek = Math.sin(this.time * 0.8 + a.offset) > 0.55 || (a.seen && far < NOTICE) ? 0.13 : 0;
     const shake = 0.008 * Math.sin(this.time * 31 + a.offset);
-    chimp.update(delta, head, { look: a.seen ? head : null, hands: { L: chimp.spot(0.085 + peek * 0.6 + shake, 0.78 - peek * 1.6, 0.3), R: chimp.spot(-0.085 - peek * 0.6 + shake, 0.78 - peek * 1.6, 0.3) } });
+    chimp.update(delta, head, { look: a.seen ? head : null, mood: a.seen ? 'horror' : 'scared', hands: { L: chimp.spot(0.085 + peek * 0.6 + shake, 0.78 - peek * 1.6, 0.3), R: chimp.spot(-0.085 - peek * 0.6 + shake, 0.78 - peek * 1.6, 0.3) } });
   }
 
   // Du fikk tak i den, og den blir borte i et lite lysglimt.

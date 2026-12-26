@@ -225,7 +225,7 @@ export class Shadows {
     root.rotation.set(0.42 + 0.05 * sway, o.turn, 0.04 * Math.sin(this.time * 0.37 + i), 'YXZ');
     root.scale.setScalar(SIZE);
     figure.play('Stå', { speed: 0.35 });
-    figure.mixer.update(delta);
+    figure.move(delta);
     root.updateMatrixWorld(true);
     // Tåka står bak, sett fra deg.
     a.set(o.spot.x - head.x, 0, o.spot.z - head.z).normalize();
