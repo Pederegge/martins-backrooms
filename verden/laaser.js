@@ -48,7 +48,7 @@ function save() {
 }
 
 // Har spilleren åpnet den selv? Det gjester åpner, teller ikke.
-const earned = (key) => !Object.hasOwn(LOCKS, key) || mine.all || mine.open.has(key) || home;
+export const earned = (key) => !Object.hasOwn(LOCKS, key) || mine.all || mine.open.has(key) || home;
 export const isOpen = (key) => guest || earned(lockOf(key));
 export const anyLocked = () => Object.keys(LOCKS).some((key) => !isOpen(key));
 

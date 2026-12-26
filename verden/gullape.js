@@ -617,6 +617,11 @@ export class Duel {
 
   // --- Det resten av spillet spør om ---
 
+  // Samleboka ser etter hva du har brukt.
+  get nuts() { return this.throws; }
+
+  get gun() { return this.arms?.rockets; }
+
   get lines() {
     const { match, me } = this;
     if (match.state !== 'runde') return ['Shoot', 'the sign'];

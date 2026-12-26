@@ -90,6 +90,7 @@ export class Throws extends Throwing {
     const mouse = !game.inVR;
     if (!mouse && speed.length() < 1.6) { mesh.removeFromParent(); return; } // du slapp den bare
     if (!range.match.spend('you', kind)) { mesh.removeFromParent(); return; }
+    if (kind === 'nuts') this.thrown++; // samleboka teller dem
     game.sound.once('kast');
     if (mouse) speed.copy(game.forward).multiplyScalar(how.mouse);
     else speed.setLength(THREE.MathUtils.clamp(speed.length() * how.quick, ...how.speed));
