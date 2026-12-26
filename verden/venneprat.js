@@ -23,6 +23,7 @@ const LEVEL = { pip: 1, bo: 1.15, kiki: 1, deg: 0.6, mango: 0.8 };
 const [SAME, ANY] = [1.8, 0.7]; // så mange sekunder mellom hver gang den samme sier noe, og mellom to forskjellige. Rop om hjelp kommer alltid
 const LAUGHS = 0.45;            // så ofte ler en glad venn med sin egen latter i stedet for å rope som en ape
 const STAYS = 1.3;              // så lenge står ordene etter at den er ferdig
+const SPEAKS = new URLSearchParams(location.search).has('apesprak'); // av til Peder har sagt ja til lydene. Boblene og latteren er på uansett
 const SCREAM = 'sjimp-skrik';
 const said = new Map();
 let last = -99;
@@ -161,8 +162,9 @@ export function chatter(game, who, what, at = null) {
     if (!lines || !turn(sound, name, what === 'hjelp')) return false;
     const text = pick(lines);
     const said = phrase(name, text, what);
-    speak(sound, name, said, place);
-    if (what === 'hjelp' && name !== 'deg') sound.from(SCREAM, place, { level: 0.8, rate: { pip: 1.2, bo: 0.88, kiki: 1.08 }[name], reach: 5 });
+    if (SPEAKS) speak(sound, name, said, place);
+    else if (what === 'redd') sound.from('sjimp-klynk2', place, { level: 0.8, rate: { pip: 1.2, bo: 0.88, kiki: 1.08, deg: 1 }[name], reach: 5 });
+    if (what === 'hjelp') sound.from(SCREAM, place, { level: 0.8, rate: { pip: 1.2, bo: 0.88, kiki: 1.08, deg: 1 }[name], reach: 5 });
     if (mate) (bubble ??= new Bubble()).show(name, text, mate, said.long + STAYS);
   }
   (mate?.chimp ?? game.me)?.alive?.say(0.9);
@@ -170,4 +172,4 @@ export function chatter(game, who, what, at = null) {
 }
 
 // Når en venn er glad, ler den av og til. Brukes av cry() i apeliv.js.
-export const chuckle = (mate, name) => name === 'sjimp-glad' && mate.who?.id !== undefined && Math.random() < LAUGHS && laugh(mate.sound, NAMES[mate.who.id], [mate.x, mate.chimp.ground + 0.7, mate.z]);
+export const chuckle = (mate, name) => name === 'sjimp-glad' && NAMES[mate.who?.id] && Math.random() < LAUGHS && laugh(mate.sound, NAMES[mate.who.id], [mate.x, mate.chimp.ground + 0.7, mate.z]);
