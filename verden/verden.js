@@ -12,6 +12,7 @@ import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
 import { buildDeep } from './dypet.js';
 import { guide } from './veiviser.js';
+import { YELLOW, yellowRooms } from './gulerom.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
@@ -35,7 +36,7 @@ const LOOKS = [
   { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [4, 4], floorSize: 2, dirt: 0.35, bright: 1.35, relief: [0.5, 0.55], shine: [0.7, 1], gloss: 1 },
   { wall: './bilder/hus-utside.webp', floor: './bilder/gress.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, HEIGHT], floorSize: 2.6, dirt: 0.7, bright: 1.3, relief: [0.6, 0], shine: [0.15, 0] },
   { wall: './bilder/hus-inne.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.6, relief: [0.7, 0.7], shine: [0.2, 0.5], gloss: 0.3 },
-  { wall: './bilder/stein-vegg.webp', floor: './bilder/sand.webp', wallSize: [2.7, 2.7], floorSize: 3.2, dirt: 0.5, relief: [1.7, 1.2], shine: [0.15, 0] },
+  { wall: './bilder/stein-vegg.webp', floor: './bilder/sand.webp', wallSize: [2.7, 2.7], floorSize: 3.2, dirt: 0.5, floorBright: 1.7, relief: [1.7, 1.2], shine: [0.15, 0] },
   { wall: './bilder/lobby-vegg.webp', floor: './bilder/lobby-gulv.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.25, bright: 1.7, relief: [0.5, 0.5], shine: [0.7, 0.8], gloss: 0.8 },
 ];
 // relief er hvor dype sprekkene og fugene virker, og shine hvor blankt det er, først for veggen og så for gulvet. gloss er hvor mye lampene speiler seg i gulvet.
@@ -159,6 +160,7 @@ const smooth = (a, b, x) => {
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 function buildFloor(parts, bane, x, y) {
+  if (parts.done?.(x, y)) return;
   const style = bane.floorAt(x, y);
   const size = LOOKS[style].floorSize;
   const x0 = x * CELL;
@@ -245,6 +247,7 @@ const downwards = (v, rows) => (rows[0] === -SEA ? 1 : smooth(-1.7, 0.1, v));
 
 // Én side av en vegg.
 function wallFace(parts, bane, { vertical, x, y, into, style, cell, offset, rows, from = 0, to = CELL }) {
+  if (parts.done?.(...cell)) return; // de gule gangene er laget i Blender
   const { wallSize } = LOOKS[style];
   const line = (vertical ? x : y) * CELL + into * offset;
   const begin = (vertical ? y : x) * CELL;
@@ -292,6 +295,7 @@ function buildWall(parts, bane, vertical, x, y) {
     const style = bane.floorAt(cx, cy);
     wallFace(parts, bane, { vertical, x, y, into, style: type === 2 ? WRONG[style] : style, cell: [cx, cy], offset: THICK, rows: rows(cx, cy), from, to });
   }
+  if (sides.every(([cx, cy]) => parts.done?.(cx, cy))) return;
   // Enden av veggen, der den ikke fortsetter.
   const [cx, cy] = sides[0];
   const style = bane.floorAt(cx, cy);
@@ -466,6 +470,10 @@ export async function buildWorld(bane, renderer) {
   const group = new THREE.Group();
   const light = new Light(bane);
   const parts = new Parts(light);
+  // Rutene i de gule gangene hentes ferdige, med møbler og lys, se gulerom.js.
+  const [paper, carpet, concrete] = [set[`wall${YELLOW}`], set[`floor${YELLOW}`], set[`wall${WRONG[YELLOW]}`]].map((m) => m.uniforms.uMap.value);
+  const made = bane.furniture ? await yellowRooms(renderer, { wall: paper, floor: carpet, wrong: concrete }) : null;
+  if (made) parts.done = (x, y) => bane.floorAt(x, y) === YELLOW;
   const arena = bane.floor.includes(SAND) ? new Arena(bane, light) : null; // ildfatene må stå der før lyset regnes ut
   bane.freeze();
   let began = performance.now();
@@ -543,6 +551,7 @@ export async function buildWorld(bane, renderer) {
     const made = (material) => surfaces.filter((m) => m.material === material);
     arena.prepare(made(stone), stone, made(sand), sand, set[`floor${SHIP}`].uniforms.uMap.value);
   }
+  if (made) group.add(...made.meshes);
   group.add(...surfaces, ...buildLamps(bane, set));
   if (flames.length) group.add(look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
   if (portals.length) group.add(look.billboards(portals, set.portal));
@@ -585,6 +594,7 @@ export async function buildWorld(bane, renderer) {
 
   return {
     group,
+    light,
     sun,
     // Dypet er nesten svart. Veggene er så langt borte at du ikke ser dem.
     murk: bane.sea ? { colour: [0.006, 0.035, 0.05], thick: 0.062, veil: 0x04222c } : null,
@@ -695,6 +705,7 @@ export async function buildWorld(bane, renderer) {
     },
     dispose() {
       group.traverse((o) => o.geometry?.dispose());
+      made?.release();
       watchers.mesh.material.dispose();
       bane.thaw();
       lamps?.dispose();

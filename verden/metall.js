@@ -72,12 +72,15 @@ export function baked(maps, uniforms, lights, { frame = false, glow = '' } = {})
       varying vec2 vUv; varying vec3 vP, vV, vO; varying mat3 vTurn;
       ${look.FINISH}
       ${LIT}
+      ${frame ? '' : look.AROUND}
       ${lights}
       void main() {
         vec3 n = normalize(vTurn * (texture2D(uForm, vUv).xyz * 2.0 - 1.0)), v = normalize(vV);
         vec3 data = texture2D(uData, vUv).rgb, paint = texture2D(uMap, vUv).rgb;
         paint = mix(paint, paint * uColour, data.r * uTint);
         vec3 c = light(vP, n, v, paint * (1.0 - data.b), mix(vec3(0.045), paint * 1.3, data.b), clamp(data.g, 0.12, 1.0));
+        ${frame ? '' : `float rough = clamp(data.g, 0.12, 1.0), rim = pow(1.0 - max(dot(n, v), 0.0), 5.0);
+        c += around(reflect(-v, n), rough) * mix(mix(vec3(0.045), paint * 1.3, data.b), vec3(1.0), rim * (1.0 - rough)) * (1.0 - 0.5 * rough);`}
         c += uColour * uGlow * data.r * (0.55 + 0.45 * max(dot(n, v), 0.0));
         ${glow}
         gl_FragColor = vec4(film(c), 1.0);

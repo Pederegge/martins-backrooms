@@ -103,7 +103,7 @@ Titanen og blekkspruten er ti ganger så store i spillet som i Blender, og har i
 
 Knokkelen `Munn` på monsteret er stedet øynene dine havner når det biter. `Øyne` på spilleren er øyehøyden.
 
-`eksporter.py` sier fra hvis noe mangler eller figuren er for tung for Quest 2. Martins tegninger skal ikke legges i dette prosjektet.
+`eksporter.py` sier fra hvis noe mangler eller figuren er for tung for brillene. Martins tegninger skal ikke legges i dette prosjektet.
 
 ## Å være et monster
 

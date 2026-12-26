@@ -134,7 +134,7 @@ export class Arena {
   constructor(bane, light) {
     // Et ildfat på hver søyle. De lyser opp både sanden og benkene.
     this.bowls = ring(-0.55).map(([x, z]) => ({ x, z, y: 3.5 }));
-    for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, down: null, corners: [[0, 0]] });
+    for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, key: 2.6, down: null, corners: [[0, 0]] }); // key: figurene får mer av det enn sanden, så de synes mot mørket
     // Kaldt skjær fra vannet i midten.
     light.sources.push({ x: MIDDLE, y: 1.6, z: MIDDLE, rgb: [0.35, 0.75, 1], group: STEADY, power: 5, down: null, corners: [[0, 0]] });
   }
@@ -211,7 +211,7 @@ export class Arena {
       }
       // Lange faner ned langs veggen rundt sanden.
       const [f, g] = [ring(-0.12)[i], ring(-0.12)[(i + 1) % 8]];
-      for (const t of [0.27, 0.73]) push(cloth, new THREE.PlaneGeometry(1, 2.3, 1, 1), at(f[0] + (g[0] - f[0]) * t, 1.95, f[1] + (g[1] - f[1]) * t, inward));
+      for (const t of [0.27, 0.73]) push(cloth, new THREE.PlaneGeometry(1, 2.3, 6, 14), at(f[0] + (g[0] - f[0]) * t, 1.95, f[1] + (g[1] - f[1]) * t, inward));
     }
     const [holes, cloths] = [look.join(arches), look.join(cloth)];
     meshes.push(new THREE.Mesh(holes, black), new THREE.Mesh(cloths, banner()));
@@ -299,15 +299,20 @@ function banner() {
   return new THREE.ShaderMaterial({
     uniforms: look.shared, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
-      uniform float uTime; varying vec2 vUv; varying vec3 vWorld;
+      varying vec2 vUv; varying vec3 vWorld, vN;
+      ${look.WIND}
       void main() {
         vUv = uv;
-        vec3 p = position + normal * (0.05 + 0.05 * (1.0 - uv.y) * sin(uTime * 1.3 + position.x + position.z + uv.y * 4.0));
+        // Faste folder øverst, og vind som løfter duken nederst. Den går aldri inn i veggen.
+        vec3 blown = wind(position, 1.0 - uv.y);
+        float fold = 0.02 * sin(uv.x * 19.0 + uv.y * 2.0);
+        vec3 p = position + normal * (0.05 + fold + max(0.24 * blown.x, -0.02 - fold));
+        vN = normalize(normal - vec3(normal.z, 0.0, -normal.x) * (0.24 * blown.y + 0.38 * cos(uv.x * 19.0 + uv.y * 2.0)) - vec3(0.0, 0.24 * blown.z, 0.0));
         vWorld = p;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      varying vec2 vUv; varying vec3 vWorld; uniform sampler2D uNoise;
+      varying vec2 vUv; varying vec3 vWorld, vN; uniform sampler2D uNoise; uniform vec4 uLevels;
       ${look.FINISH}
       void main() {
         vec2 p = vUv * 2.0 - 1.0;
@@ -316,8 +321,13 @@ function banner() {
         float shape = abs(e.y) - 0.42 * (1.0 - e.x * e.x * 1.7);
         float eye = smoothstep(0.05, 0.0, abs(shape)) + smoothstep(0.2, 0.15, abs(length(e) - 0.1)) * step(shape, 0.0);
         float edge = smoothstep(0.86, 0.9, abs(p.x)) * smoothstep(0.98, 0.94, abs(p.x));
-        float fold = 0.65 + 0.35 * sin(vUv.x * 13.0 + vUv.y * 2.0);
-        vec3 c = mix(vec3(0.2, 0.014, 0.01), vec3(0.5, 0.33, 0.09), min(1.0, eye + edge)) * fold * (0.35 + 0.75 * vUv.y);
+        // Ildfatene lyser ovenfra og fra siden, og silken har en glans som vandrer når den beveger seg.
+        vec3 n = normalize(vN), view = normalize(cameraPosition - vWorld), fire = normalize(vec3(view.x, 1.1, view.z));
+        float fold = 0.3 + 0.85 * max(dot(n, fire), 0.0);
+        float silk = pow(max(dot(n, normalize(fire + view)), 0.0), 14.0);
+        float weave = 0.85 + 0.3 * texture2D(uNoise, vUv * vec2(6.0, 14.0)).g;
+        vec3 c = mix(vec3(0.2, 0.014, 0.01), vec3(0.5, 0.33, 0.09), min(1.0, eye + edge)) * fold * weave * (0.35 + 0.75 * vUv.y);
+        c += vec3(0.5, 0.2, 0.08) * silk * 0.22 * uLevels.w * (1.0 + 2.0 * min(1.0, eye + edge));
         gl_FragColor = vec4(finish(mix(c, uFogColour * 0.05, fogAmount(distance(vWorld, cameraPosition)))), 1.0);
         #include <colorspace_fragment>
       }`,

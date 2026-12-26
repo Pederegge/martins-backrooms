@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { HEIGHT } from '../verden/bane.js';
 import { loadFigure } from './figur.js';
 import { fistAt } from './kropp.js';
-import { MIRROR } from './klinge.js';
+import { MIRROR, MIRROR_UNIFORMS } from './klinge.js';
 
 const AGAIN = 0.36;      // sekunder mellom skuddene. Tettere blir det mer enn tre glimt i sekundet
 const SHOTS = 9;         // så mange skudd før den er varm
@@ -68,7 +68,7 @@ export function blasterMesh() {
       }`,
   });
   const armour = (map) => new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, uMap: { value: map } },
+    uniforms: { ...MIRROR_UNIFORMS, ...uniforms, uMap: { value: map } },
     vertexShader: 'varying vec2 vUv; varying vec3 vN, vWorld, vAt; void main() { vUv = uv; vAt = position; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform sampler2D uMap; uniform float uFlash, uHot, uCharge; varying vec2 vUv; varying vec3 vN, vWorld, vAt; ${MIRROR}
       void main() {
