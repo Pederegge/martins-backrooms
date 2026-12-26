@@ -939,6 +939,8 @@ export class Game {
       dz *= level;
       this.low -= way.y * move.y * speed;
       this.low += (climb * 1.2 + (this.inVR || climb || (move.y && way.y) ? 0 : 0.3)) * delta;
+      // I bassengene flyter du opp av deg selv når du bruker stikka og ikke ser ned. Ellers kommer du ikke over kanten.
+      if (this.inVR && !this.bane.sea && move.y < 0 && this.forward.y > -0.35) this.low += 0.6 * delta;
     }
 
     if (flying && !still) {
