@@ -124,7 +124,17 @@ async function build(bane, renderer) {
     const count = Math.round(d / 0.42);
     for (let i = 0; i < count; i++) {
       const k = 0.7 + 0.4 * roll(n * 31 + i);
-      wood.box([cx + (roll(n + i * 3) - 0.5) * 0.12, h - 0.05, z0 + ((i + 0.5) * d) / count], [w + 0.12 * roll(i + n * 7), 0.1, d / count - 0.025], { tint: [k, k * 0.9, k * 0.76], scale: 0.34 });
+      const from = wood.uv.length / 2;
+      const z = z0 + ((i + 0.5) * d) / count;
+      wood.box([cx + (roll(n + i * 3) - 0.5) * 0.12, h - 0.05, z], [w + 0.12 * roll(i + n * 7), 0.1, d / count - 0.025], { tint: [k, k * 0.9, k * 0.76] });
+      // Hver planke er ett av de åtte bordene i bildet, med årene på langs. Ellers ser gulvet ut som takstein.
+      const board = Math.floor(8 * roll(n * 5 + i * 1.9));
+      for (let c = from; c < wood.uv.length / 2; c++) {
+        const [x, y, at] = wood.position.slice(c * 3, c * 3 + 3);
+        wood.uv[c * 2] = (board + 0.5 + ((at - z) * count / d) * 0.9 + (y - h + 0.05) * 0.8) / 8;
+        wood.uv[c * 2 + 1] = x * 0.3 + board * 0.37 + i * 0.13;
+        if (wood.normal[c * 3 + 1] < 0.5) for (let e = 0; e < 3; e++) wood.tint[c * 3 + e] *= 0.4; // skyggen nede i sprekkene
+      }
     }
     for (const s of [0.18, 0.82]) wood.box([x0 + w * s, h - 0.24, cz], [0.26, 0.28, d - 0.3], { tint: [0.45, 0.36, 0.28] });
     // Treet dekket hviler på.
