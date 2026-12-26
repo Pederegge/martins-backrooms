@@ -1,0 +1,203 @@
+// Hjelpen når tiden er ute. Små lys driver den veien det du mangler ligger, det lyser over det, og du hører det.
+// Først er det så svakt at du kan overse det, og så blir det tydeligere for hvert minutt. Det varer til du er ferdig med banen,
+// også når du har mistet et liv og fått ny tid.
+import * as THREE from 'three';
+import { CELL, cellIndex } from './bane.js';
+import * as look from './flater.js';
+import { stepsFrom } from './steder.js';
+import { pillar } from './strom.js';
+import { nextTo } from './veiviser.js';
+
+const MANY = 16;            // små lys
+const [NEAR, LONG] = [0.9, 7.5]; // så langt foran deg begynner de, og så langt følger de veien
+const PACE = 1.25;          // meter i sekundet
+const GROWS = 70;           // sekunder til hjelpen er på det tydeligste
+const FAINT = 0.3;          // og så tydelig er den i begynnelsen
+const CALLS = [7, 3.5];     // sekunder mellom hver gang du hører det, først og til slutt
+const WORDS = 5.5;          // sekunder til du får vite hva lysene er
+const FOUND = 1.6;          // er du så nær, viser de ikke lenger vei
+const [WARM, GREEN] = [[1, 0.72, 0.3], [0.3, 1, 0.55]];
+
+const smooth = THREE.MathUtils.smoothstep;
+
+// Runde, myke lys som alltid vender mot deg. place.w er hvor sterkt hvert av dem lyser.
+const sparks = () => new THREE.ShaderMaterial({
+  uniforms: look.shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `${look.BILLBOARD}
+    void main() {
+      vUv = uv; vTint = vec4(tint.rgb * place.w, 1.0);
+      gl_Position = place.w > 0.002 ? projectionMatrix * viewMatrix * vec4(facing(place.xyz, position.xy * size, false), 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      vTint.a = smoothstep(0.25, 0.9, vDist);
+    }`,
+  fragmentShader: /* glsl */`
+    varying vec2 vUv; varying vec4 vTint;
+    void main() {
+      float g = max(0.0, 1.0 - 2.0 * distance(vUv, vec2(0.5)));
+      gl_FragColor = vec4(vTint.rgb * (g * g * g * 0.55 + 1.6 * smoothstep(0.72, 0.92, g)) * vTint.a, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+
+export class Help {
+  constructor(quest) {
+    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], wait: 0, clock: 0, beams: new Map() });
+  }
+
+  // Hvor tydelig hjelpen er nå, fra 0 til 1.
+  get much() { return this.on ? FAINT + (1 - FAINT) * smooth(this.time, 0, GROWS) : 0; }
+
+  // Stedene der det ligger noe du mangler. Banene med et eget kapittel vet det selv.
+  get goals() {
+    const { quest, bane } = this;
+    const { chapter, dive, clues } = quest;
+    const gates = () => bane.things.filter((t) => t.type === 'portal' && t.locked).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
+    if (chapter) return chapter.found ? gates() : chapter.wanted ?? [];
+    if (dive) {
+      if (quest.unlocked) return []; // porten har sin egen søyle
+      const pearls = quest.items.filter((i) => i.kind === 'perle' && !dive.found.has(i.id));
+      const lying = pearls.filter((i) => !i.taken);
+      return (lying.length ? lying : pearls).map((i) => i.home); // den siste har den store fisken, og den kommer dit skjellet er tomt
+    }
+    if (quest.table) {
+      if (quest.key) return []; // da er det en stripe i gulvet
+      const left = quest.items.filter((i) => i.kind === 'bit' && !i.taken);
+      return left.length ? left.map((i) => i.home) : [quest.table.position.clone().setY(0.9)];
+    }
+    if (clues) {
+      if (quest.core) return gates();
+      const core = quest.items.find((i) => i.kind === 'kjerne' && !i.taken);
+      return [core ? core.home : quest.middle(clues.house, 0.7)];
+    }
+    return [];
+  }
+
+  update(delta) {
+    const { quest, game } = this;
+    if (!this.on) {
+      if (!quest.timed || quest.fight || quest.needs || quest.left) return; // i arenaen er det ingenting å lete etter, og på romskipet er stripa der hele tiden
+      this.on = true;
+    }
+    this.time += delta;
+    this.clock += delta;
+    this.mesh ??= this.make();
+    const goals = this.goals;
+    this.shine(goals.filter((g) => g !== quest.chapter?.door)); // buret på øya har sitt eget lys
+    this.choose(goals);
+    this.drift();
+    if (!this.goal) return;
+    if (!this.told && this.time > WORDS && !game.note.visible) { this.told = true; game.say('Follow the little lights.', 4); }
+    this.wait -= delta;
+    if (this.wait > 0) return;
+    this.wait = CALLS[0] + (CALLS[1] - CALLS[0]) * this.much;
+    game.sound.from('ping', this.goal.toArray(), { level: 0.25 + 0.45 * this.much, rate: 0.62, reach: 7 });
+  }
+
+  // Alt som mangler, får en stripe av lys opp i lufta der det er åpent over. Byen og havet har slike fra før.
+  shine(goals) {
+    const { quest, bane, beams, much } = this;
+    if (quest.bane.key !== 'oya' && !quest.clues) return;
+    for (const [key, beam] of beams) if (!goals.some((g) => key === g.toArray().join())) { beam.removeFromParent(); beams.delete(key); }
+    for (const g of goals) {
+      const key = g.toArray().join();
+      if (!beams.has(key)) {
+        const beam = pillar(new THREE.Color(...GREEN));
+        beam.position.set(g.x, bane.groundAt(g.x, g.z) - 0.9, g.z);
+        beam.frustumCulled = false;
+        beams.set(key, beam);
+        quest.group.add(beam);
+      }
+      beams.get(key).material.uniforms.uMuch.value = 1.3 * much;
+    }
+  }
+
+  // Det nærmeste, målt slik du må gå. Lysene bytter ikke mål før det er funnet.
+  choose(goals) {
+    const { game, bane, quest } = this;
+    const { head } = game;
+    const at = { x: Math.floor(head.x / CELL), y: Math.floor(head.z / CELL) };
+    const same = this.goal && goals.find((g) => g.distanceTo(this.goal) < 0.1);
+    const cell = `${Math.floor(head.x)},${Math.floor(head.z)}`;
+    if (same && this.cell === cell && this.clock < 2) return;
+    this.clock = 0;
+    this.cell = cell;
+    const open = this.open = Boolean(quest.dive || (quest.chapter && !quest.chapter.ways && bane.key !== 'kopiene'));
+    let best = null;
+    for (const goal of same ? [same] : goals) {
+      const way = open ? { far: goal.distanceTo(head), path: [goal] } : quest.chapter?.ways ? this.around(quest.chapter.ways, goal) : this.through(at, goal);
+      if (way && (!best || way.far < best.far)) best = { ...way, goal };
+    }
+    this.goal = best?.goal ?? (goals.length ? null : undefined);
+    this.path = best?.path ?? [];
+  }
+
+  // Veien gjennom rutene på kartet.
+  through(at, goal) {
+    const { bane } = this;
+    const [x, y] = [Math.floor(goal.x / CELL), Math.floor(goal.z / CELL)];
+    const steps = stepsFrom(bane, { x, y });
+    const far = steps[cellIndex(at.x, at.y)];
+    if (far < 0) return null;
+    const path = [];
+    let last = -1;
+    for (let here = at; path.length < 6 && steps[cellIndex(here.x, here.y)] > 0;) {
+      const open = nextTo(bane, steps, here);
+      here = open.find((n) => n.turn === last) ?? open[0];
+      if (!here) break;
+      last = here.turn;
+      path.push(steps[cellIndex(here.x, here.y)] ? new THREE.Vector3((here.x + 0.5) * CELL, 0, (here.y + 0.5) * CELL) : goal);
+    }
+    return { far: far * CELL, path: path.length ? path : [goal] };
+  }
+
+  // Veien rundt murene på øya, der kartet ikke har ruter.
+  around(ways, goal) {
+    const { head } = this.game;
+    this.fields ??= new Map();
+    if (!this.fields.has(goal)) this.fields.set(goal, ways.to(goal.x, goal.z));
+    const field = this.fields.get(goal);
+    const from = ways.cell(head.x, head.z);
+    if (from < 0 || field.far[from] < 0) return { far: 500 + goal.distanceTo(head), path: [goal] };
+    const path = [];
+    for (let here = head; path.length < 5;) {
+      const next = ways.next(here, goal, field);
+      if (next === goal || Math.hypot(next.x - here.x, next.z - here.z) < 0.1) break;
+      path.push(new THREE.Vector3(next.x, 0, next.z));
+      here = next;
+    }
+    return { far: field.far[from], path: [...path, goal] };
+  }
+
+  make() {
+    const lights = Array.from({ length: MANY }, (_, i) => ({ place: [0, 0, 0, 0], size: i % 3 ? [0.09, 0.09] : [0.16, 0.16], tint: [...WARM, 0] }));
+    const mesh = look.billboards([...lights, { place: [0, 0, 0, 0], size: [1.5, 1.5], tint: [...GREEN.map((c) => c * 0.7), 0] }], sparks()); // den siste er skinnet rundt selve tingen
+    this.quest.group.add(mesh);
+    return mesh;
+  }
+
+  // Flytter lysene langs veien, fra like foran deg og framover.
+  drift() {
+    const { game: { head }, bane, mesh, goal, path, time, much } = this;
+    const { place } = mesh.geometry.attributes;
+    mesh.visible = Boolean(goal);
+    if (!goal) return;
+    const points = [head, ...path];
+    const spans = path.map((p, i) => Math.hypot(p.x - points[i].x, p.z - points[i].z, this.open ? p.y - points[i].y : 0));
+    const whole = spans.reduce((a, b) => a + b, 0);
+    const run = Math.min(LONG, whole);
+    const shown = much * smooth(head.distanceTo(goal), FOUND, FOUND + 1.4);
+    const up = head.y - bane.groundAt(head.x, head.z);
+    for (let i = 0; i < MANY; i++) {
+      const part = (i / MANY + (time * PACE) / LONG + 0.03 * Math.sin(i * 5)) % 1;
+      let s = Math.min(NEAR, run * 0.4) + part * Math.max(0.3, run - NEAR);
+      let k = 0;
+      while (k < spans.length - 1 && s > spans[k]) s -= spans[k++];
+      const t = spans[k] ? Math.min(1, s / spans[k]) : 1;
+      const [a, b] = [points[k], points[k + 1]];
+      const [x, z] = [a.x + (b.x - a.x) * t + 0.22 * Math.sin(time * 1.1 + i * 2.4), a.z + (b.z - a.z) * t + 0.22 * Math.cos(time * 0.9 + i * 1.7)];
+      const y = (this.open ? a.y + (b.y - a.y) * t : bane.groundAt(x, z) + up) - 0.28 + 0.2 * Math.sin(time * 1.4 + i * 1.3);
+      place.setXYZW(i, x, y, z, shown * Math.sin(Math.PI * part) * (0.75 + 0.25 * Math.sin(time * 3 + i * 2.1)));
+    }
+    place.setXYZW(MANY, goal.x, goal.y, goal.z, much * (0.7 + 0.2 * Math.sin(time * 1.8)));
+    place.needsUpdate = true;
+  }
+}

@@ -44,6 +44,9 @@ export class Throwing {
   // Står du ved noe du kan ta?
   get reachable() { return this.spots.some((s) => s.distanceTo(this.game.head) < NEAR); }
 
+  // Er hånden så nær at den får tak?
+  within(palm) { return this.spots.some((s) => s.distanceTo(palm) < GRAB); }
+
   get holding() { return Object.values(this.held).some(Boolean); }
 
   pads() {
@@ -75,7 +78,7 @@ export class Throwing {
         const trail = this.trail[side];
         trail.push({ at: palm, left: delta });
         while (trail.length > 7) trail.shift();
-        if (down[side] && !this.was[side] && !this.held[side] && this.busy !== side && this.spots.some((s) => s.distanceTo(palm) < GRAB)) this.take(side);
+        if (down[side] && !this.was[side] && !this.held[side] && this.busy !== side && this.within(palm)) this.take(side);
         const mesh = this.held[side];
         if (mesh) {
           mesh.position.copy(palm);
@@ -145,7 +148,8 @@ export class Throwing {
       for (const t of this.targets) {
         const k = long ? THREE.MathUtils.clamp(t.position.clone().sub(f.before).dot(path) / (long * long), 0, 1) : 0;
         if (done || t.position.distanceTo(f.before.clone().addScaledVector(path, k)) > t.radius) continue;
-        t.hit(f.speed, f.before.clone().addScaledVector(path, k));
+        t.hit(f.speed, f.before.clone().addScaledVector(path, k), f);
+        f.hit = true;
         this.game.sound?.from(this.sound, at.toArray(), { level: 1.6, reach: 5 });
         done = true;
       }
@@ -155,6 +159,7 @@ export class Throwing {
         if (f.speed.y < -2.5) { f.speed.set(f.speed.x * 0.4, -f.speed.y * 0.3, f.speed.z * 0.4); at.y = low + 0.07; f.left = Math.min(f.left, 1.2); this.game.sound?.from(this.sound, at.toArray(), { level: 0.5, reach: 3 }); } else done = true;
       }
       if (!done) continue;
+      if (!f.hit) this.missed?.(f);
       f.mesh.removeFromParent();
       this.flying.splice(this.flying.indexOf(f), 1);
     }

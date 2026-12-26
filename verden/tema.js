@@ -31,6 +31,19 @@ export const THEMES = {
     answers: [['glad-mot1', 0.8], ['glad-mot2', 0.7], ['glad-mot3', 0.75]], air: step === 2 ? 0.25 : 0.12,
   }))) },
 
+  // Marimba, kalimba og fløyte i D-dur over bongoer. Den blir fortere og fyldigere jo mindre tid du har igjen.
+  kokos: { root: -7, pauke: ['a', 5], metal: false, skins: ['stokk', 'kloss', 'kant'], calm: 0.85, parts: [0, 1].map((step) => ({ tempo: 96, swing: 0.12,
+    lines: [bass(SNEAK, 'd', 'd', 'g', 'd'), bass(SNEAK, 'd', 'c', 'g', 'a'), bass(LONELY, 'd', 'g', 'c', 'a')],
+    hands: [['conga', 0.34, 0, '6..4..5.6..4.45.', '6..4..5.6.44.45.'], ['stokk', 0.22, 0, '..5...4...5..4..', '..5...4...5.44..'], ['bongo-d', 0.26, 0, '5.3.4.3.5.3.4.34', '5.3.4.3.5.343.45']].slice(0, 2 + step),
+    calls: [['kokos-rop1', 0.6], ['kokos-rop2', 0.6], ['kokos-rop3', 0.45]],
+    answers: [['kokos-svar1', 0.5], ['kokos-svar2', 0.5], ['kokos-svar3', 0.45]], air: 0.18,
+  })).concat([2, 3].map((step) => ({ tempo: 120, swing: 0.08, toms: [6, 14],
+    lines: [bass(PROWL, 'd', 'd', 'g', 'a'), bass(PROWL, 'd', 'c', 'g', 'd'), bass(CHARGE, 'd', 'd', 'c', 'g'), bass(PROWL, 'g', 'a', 'd', 'd')],
+    hands: [['conga', 0.46, 0, '7..5.67.7..5.67.', '7..5.67.7..56767'], ['bongo-h', 0.42, 0, '7.547.547.547.54', '7.547.547.545678'], ['stokk', 0.36, 0, '7..7..7...7.7...', '7..7..7...7.7.7.'], ['kant', 0.34, 0, '....8..3....8..3', '....8..3....8.56'], ['tumba', 0.42, 0, '8.....6.8..6....', '8.....6.8..6..78'], ['rist', 0.26, 0, '6464646464646464']],
+    calls: step === 2 ? [['kokos-slag1', 0.6], ['kokos-slag2', 0.6], ['kokos-slag4', 0.45]] : [['kokos-slag1', 0.7], ['kokos-slag2', 0.7], ['kokos-slag3', 0.6]],
+    answers: [['kokos-mot1', 0.6], ['kokos-mot2', 0.5], ['kokos-mot3', 0.6], ['kokos-slag3', 0.5]], air: step === 2 ? 0.2 : 0.1,
+  }))) },
+
   // Én stor ting som kommer mot deg. Tungt og lavt, med en halvtone som gnager.
   bossjakt: { root: -5, pauke: ['e', 0], skins: ['gong', 'stokk'], calm: 0.7, parts: [0, 1].map((step) => ({ tempo: 77, swing: 0,
     lines: [bass(STOMP, 'e', 'e', 'f', 'e'), bass(HUSH, 'e', 'f', 'e', 'e'), bass(STOMP, 'e', 'g', 'f', 'e')],
