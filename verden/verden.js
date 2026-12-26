@@ -39,7 +39,7 @@ const LOOKS = [
   { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [4, 4], floorSize: 2, dirt: 0.35, bright: 1.35, relief: [0.5, 0.55], shine: [0.7, 1], gloss: 1 },
   { wall: './bilder/hus-kledning.webp', floor: './bilder/eng-gress.webp', roof: './bilder/hus-tak.webp', boards: './bilder/hus-list.webp', wallSize: [2, HEIGHT], floorSize: 2.6, dirt: 0.4, bright: 1.3, relief: [0.6, 0], shine: [0.15, 0] },
   { wall: './bilder/hus-kledning.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', boards: './bilder/hus-list.webp', tint: [1.75, 1.2, 0.78], wallSize: [2, 2], floorSize: 2, dirt: 0.6, relief: [0.7, 0.7], shine: [0.2, 0.5], gloss: 0.3 },
-  { wall: './bilder/stein-vegg.webp', floor: './bilder/sand.webp', wallSize: [2.7, 2.7], floorSize: 3.2, dirt: 0.5, floorBright: 1.7, relief: [1.7, 1.2], shine: [0.15, 0] },
+  { wall: './bilder/stein-vegg.webp', floor: './bilder/sand.webp', wallSize: [2.7, 2.7], floorSize: 3.2, sand: true, dirt: 0.5, floorBright: 1.7, relief: [1.7, 1.2], shine: [0.15, 0] },
   { wall: './bilder/lobby-vegg.webp', floor: './bilder/lobby-gulv.webp', roof: './bilder/metall-vegg.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.25, bright: 1.7, relief: [0.5, 0.5], shine: [0.7, 0.8], gloss: 0.8 },
 ];
 // relief er hvor dype sprekkene og fugene virker, og shine hvor blankt det er, først for veggen og så for gulvet. gloss er hvor mye lampene speiler seg i gulvet.
@@ -74,7 +74,7 @@ export function loadMaterials(renderer) {
       if (!style) return;
       const outdoors = i === GRASS;
       set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit, outdoors, paint: outdoors && 1, house: i === HOUSE, tint: style.tint, relief: style.relief[0], shine: style.shine[0] });
-      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, bright: style.floorBright, outdoors, lit: style.lit, relief: style.relief[1], shine: style.shine[1], gloss: style.gloss, finer: i === SAND });
+      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, bright: style.floorBright, outdoors, lit: style.lit, relief: style.relief[1], shine: style.shine[1], sand: style.sand, gloss: style.gloss, finer: i === SAND });
       if (style.roof) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: outdoors ? 1.4 : 1, outdoors, paint: outdoors && 2 });
       if (style.boards) set[`trim${i}`] = look.surface(await load(style.boards), { dirt: 0.35, bright: 1.25, outdoors, paint: outdoors && 3 });
     }));
@@ -88,14 +88,16 @@ export function loadMaterials(renderer) {
 
 // Samler flater som bruker samme bilde, så de kan tegnes samlet.
 export class Parts {
-  constructor(light) {
+  // block er hvor mange ruter som tegnes sammen. I et åpent rom ser du alt på en gang, og da er én stor bit raskest.
+  constructor(light, block = BLOCK) {
     this.light = light;
+    this.block = block;
     this.base = 0; // hvor høyt bakken ligger der det bygges nå
     this.all = new Map();
   }
 
   get(material, cx, cy) {
-    const key = `${material}|${Math.floor(cx / BLOCK)}|${Math.floor(cy / BLOCK)}`;
+    const key = `${material}|${Math.floor(cx / this.block)}|${Math.floor(cy / this.block)}`;
     if (!this.all.has(key)) this.all.set(key, { material, position: [], uv: [], s: [], a: [], b: [], f: [], index: [] });
     return this.all.get(key);
   }
@@ -476,7 +478,7 @@ export async function buildWorld(bane, renderer) {
   const set = await loadMaterials(renderer);
   const group = new THREE.Group();
   const light = new Light(bane);
-  const parts = new Parts(light);
+  const parts = new Parts(light, bane.floor.includes(SAND) ? 99 : BLOCK);
   // Rutene i de gule gangene hentes ferdige, med møbler og lys, se gulerom.js.
   const [paper, carpet, concrete] = [set[`wall${YELLOW}`], set[`floor${YELLOW}`], set[`wall${WRONG[YELLOW]}`]].map((m) => m.uniforms.uMap.value);
   const made = bane.furniture ? await yellowRooms(renderer, { wall: paper, floor: carpet, wrong: concrete }) : null;
@@ -553,6 +555,7 @@ export async function buildWorld(bane, renderer) {
   if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
   if (arena) set.crowd = await loadCrowd();
   if (arena) group.add(...arena.build(parts, set, flames));
+  if (arena) group.userData.skip = arena.people.group;
   const surfaces = parts.meshes(set);
   if (arena) {
     const [stone, sand] = [set[`wall${SAND}`], set[`floor${SAND}`]];
@@ -719,6 +722,7 @@ export async function buildWorld(bane, renderer) {
       look.shared.uLevels.value.set(...(safe ? [1, 1, 1] : [1, flicker[0].level, flicker[1].level].map((l) => l * power.level * fed)), fire);
     },
     dispose() {
+      arena?.tracks.dispose();
       group.traverse((o) => o.geometry?.dispose());
       made?.release();
       shine?.dispose();
