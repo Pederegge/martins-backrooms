@@ -7,6 +7,7 @@ import { looseHead } from './figur.js';
 import { SKILLS } from './evner.js';
 import { MOST_POWER } from './sverd.js';
 import { SPIN, STORM } from './sverdkraft.js';
+import { spearMesh } from './spyd.js';
 import { BLAST, CARRY, passes } from './blaster.js';
 import { EACH } from './ammo.js';
 import { REACH } from './ridderskjold.js';
@@ -221,7 +222,7 @@ export class FightGame extends ScareGame {
     // Er sverdet sterkt nok, skyter hvert hardt slag en bølge framover.
     if (strong && able && sword.swinging && !this.striding && !might.cut && (sword.swing > 0 || sword.force > 1.3)) {
       const way = v.copy(this.forward).setY(0).normalize().clone();
-      if (this.inVR) way.lerp(this.gaze(), 0.5).normalize();
+      if (this.inVR) way.lerp(this.eyeing(), 0.5).normalize();
       if (might.shoot(sword.end.clone().lerp(sword.from, 0.4), way, sword.end.clone().sub(sword.from))) { this.flat('esving', 0.7, 1.15); this.shudder(0.8, 80, 'R'); }
     }
     might.update(delta, {
@@ -231,7 +232,7 @@ export class FightGame extends ScareGame {
   }
 
   // Dit øynene ser.
-  gaze() { return this.camera.getWorldDirection(new THREE.Vector3()); }
+  eyeing() { return this.camera.getWorldDirection(new THREE.Vector3()); }
 
   // Bølgen går tvers gjennom dem den feller, og stopper i dem som tåler den.
   slice(wave, from) {
@@ -1049,8 +1050,24 @@ export class FightGame extends ScareGame {
   }
 
   // Spydet eller saga som ligger på bakken: venstre hånd tar det opp og kaster det. På skjermen trykker du T.
+  // Steder der det står spyd i sanden: [x, z] i meter. Kapitlet bestemmer.
+  get spears() { return this.quest?.chapter?.spears ?? this.quest?.fight?.spears ?? null; }
+
+  // Setter spydene på plass når du kommer, og igjen når alt er ryddet.
+  plantSpears() {
+    const { spears, loose, bane } = this;
+    if (!spears || loose.things.some((t) => t.mine)) return;
+    for (const [x, z] of spears) {
+      if (!bane.isInside(x, z)) continue;
+      loose.plant(spearMesh(), new THREE.Vector3(x, bane.groundAt?.(x, z) ?? 0, z), new THREE.Vector3(0.22 * Math.sin(x * 3), 1, 0.22 * Math.cos(z * 5)), bane);
+      loose.things.at(-1).onStick = (at) => this.hitVoice(at)?.once('dunk', 0.7, undefined, 1.5);
+    }
+  }
+
   handleLoose(delta, hands) {
     const { loose } = this;
+    this.plantSpears();
+    if (this.arena && loose.things.some((t) => t.mine && Math.hypot(t.hold.position.x - this.head.x, t.hold.position.z - this.head.z) < 1.8)) this.advise('spyd', this.inVR ? 'Grab the spear.\nThrow it!' : 'T: take the spear', 3);
     for (const m of this.monsters) m.fetch = !m.armed && m.away <= 0 && m.hunter.stun <= 0 ? loose.wanted(m) : null;
     if (!loose.things.length) { loose.gripped = this.gripping.L; this.pressed = false; return; }
     const alive = this.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0);
@@ -1062,6 +1079,7 @@ export class FightGame extends ScareGame {
     if (what === 'tatt') { this.shudder(0.7, 90, 'L'); this.flat('klikk', 0.5, 0.8); this.advise('kast', this.inVR ? 'Throw it!' : 'T: throw it!', 2.5); }
     if (what === 'kastet') { this.flat('sving', 0.8, 0.8); this.shudder(0.8, 120, 'L'); }
     loose.fly(delta, (from, to) => {
+      if (this.huge?.shot(from, to, { mine: true, kind: 'spyd', size: 0.25, heavy: 1.2, at: to, way: v.copy(to).sub(from).normalize().clone() }, passes)) { this.spark(to, 40); this.shudder(1, 200); return true; }
       for (const m of alive) {
         const y = THREE.MathUtils.clamp(to.y, m.root.position.y + 0.1, m.root.position.y + 1.7 * m.kind.size);
         if (passes(from, to, v.set(m.hunter.x, y, m.hunter.z).clone()) > 0.45 * m.kind.size) continue;

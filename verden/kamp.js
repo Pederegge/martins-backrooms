@@ -5,6 +5,7 @@ import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
 import { Max, hasMax } from './max.js';
+import { STANDS } from '../monstre/spyd.js';
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
 // pace er hvor hissige de er til å angripe, se monstre/flokk.js. Gladiator er hissigere enn dette, se gladiator.js.
@@ -31,6 +32,7 @@ export class Fight {
     wave = Math.min(wave, WAVES.length);
     this.quest = quest;
     this.spot = spot;          // der delene til sverdet dukker opp
+    this.spears = STANDS;
     this.storm = 3;            // det er tre deler til sverdet her, så lynet kommer med den siste
     this.wave = wave;          // hvor mange bølger som har begynt, med bossen
     this.state = 'sverd';      // sverd, pause, slag, del, konsoll og ferdig
