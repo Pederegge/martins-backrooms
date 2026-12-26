@@ -364,7 +364,7 @@ export class Friends {
     chimp.heading += delta * 2;
     chimp.root.scale.setScalar(mate.size * Math.max(0.01, 1 - THREE.MathUtils.smoothstep(t, 1.2, BEAMED)));
     chimp.update(delta, this.game.head, { hands: { L: mate.at(0.3, 1.0 + 0.1 * Math.sin(t * 17), 0.15), R: mate.at(-0.3, 1.0 - 0.1 * Math.sin(t * 17), 0.15) }, mood: 'horror' });
-    this.beam.set(Math.min(1, t * 4) * Math.min(1, (BEAMED + 0.5 - t) * 2), chimp.x, this.place.ground(chimp.x, chimp.z), chimp.z);
+    this.beam.set((this.soft ?? 1) * Math.min(1, t * 4) * Math.min(1, (BEAMED + 0.5 - t) * 2), chimp.x, this.place.ground(chimp.x, chimp.z), chimp.z);
     if (t < BEAMED + 0.5) return;
     this.remove(mate);
   }
@@ -421,7 +421,7 @@ export class Friends {
 
   // Alle sammen er i strålen, også du.
   // Tar gap sekunder fra den ene til den neste, ellers går det nesten på likt.
-  snatch(wait = 0) { for (const [i, mate] of this.left.entries()) { mate.leave(); mate.taken = wait ? -wait * i : 0.3 * mate.id; } }
+  snatch(wait = 0) { this.soft = wait ? 0.55 : 1; for (const [i, mate] of this.left.entries()) { mate.leave(); mate.taken = wait ? -wait * i : 0.3 * mate.id; } }
 
   // De kastes ned i arenaen sammen med deg, og ruller når de lander.
   plummet(delta, mate) {

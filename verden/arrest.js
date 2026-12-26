@@ -94,7 +94,7 @@ export class Arrest {
       game.say('Under arrest!', 3);
     }
     this.hold();
-    if (friends && this.time < CUFFS) friends.stay = { x: x + game.forward.x * AHEAD, z: z + game.forward.z * AHEAD, r: 0.9 };
+    if (friends && this.time < CUFFS) friends.stay = { x: x + game.forward.x * AHEAD, z: z + game.forward.z * AHEAD, r: 2 };
     if (this.now(TAKEN, delta)) {
       game.sound.once('straale');
       game.sound.once('loft');
