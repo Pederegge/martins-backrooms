@@ -222,6 +222,7 @@ export class HuntGame extends Game {
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
     this.giants = far ? new Shadows(giant, giantArm, light, bane, this.sound.master, this.context, {
       path: () => this.world?.path ?? [], onHit: (near) => { if (near > 0.05) this.shudder(near, 120 + 250 * near); },
+      onAim: () => { if (!this.advised.has('hånd')) { this.advised.add('hånd'); this.say?.('Watch the shadows!\nKeep moving.', 5); } },
     }) : null;
     if (far) this.scene.add(this.giants.group);
     this.eel = eel ? new Eel(eelFile, eel, light, bane, this.sound.master, this.context) : null;

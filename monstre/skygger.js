@@ -24,6 +24,8 @@ const HAND = 1.1;         // så nær må bladet komme
 const TIMES = { sikte: 2.0, slag: 0.32, ligger: 0.85, tilbake: 1.3, vekk: 0.8 };
 const REST = [2.0, 3.8];
 const APART = 1.4;        // sekunder mellom to nedslag, minst
+const FIRST = 20;         // så lenge får du gå i fred når du kommer til skipet
+const AGAIN = 14;         // og når du begynner på nytt etter at noe har tatt deg
 const GONE = 9;           // så lenge lar de deg være når du har slått hendene vekk tre ganger
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -111,9 +113,9 @@ function spot(geometry, wall) {
 }
 
 export class Shadows {
-  // path() gir veien til poden som { x, z }, med to meter mellom. onHit(hvor nær) kalles når en hånd slår ned.
-  constructor(file, armFile, light, bane, sound, context, { path = () => [], onHit = () => {} } = {}) {
-    Object.assign(this, { bane, path, onHit });
+  // path() gir veien til poden som { x, z }, med to meter mellom. onHit(hvor nær) kalles når en hånd slår ned, og onAim() når en begynner å sikte.
+  constructor(file, armFile, light, bane, sound, context, { path = () => [], onHit = () => {}, onAim = () => {} } = {}) {
+    Object.assign(this, { bane, path, onHit, onAim });
     this.kind = { size: FACE };
     this.sunk = 0;
     this.group = new THREE.Group();
@@ -157,7 +159,8 @@ export class Shadows {
     this.shape();
     this.root.rotation.set(0, 0, 0);
     this.blocks = 0;
-    this.gone = 3;
+    this.gone = this.met ? AGAIN : FIRST;
+    this.met = false; // du har ikke sett en hånd siden du kom
     this.last = -9;
     this.pathAt = 0;
     for (const o of this.bodies) { o.there = 0; o.spot = null; o.figure.root.visible = o.back.visible = false; }
@@ -323,6 +326,8 @@ export class Shadows {
       else arm.target.set(head.x + flat.x * 3.5 - flat.z * side, floor, head.z + flat.z * 3.5 + flat.x * side);
     } else arm.target.set(head.x, floor, head.z);
     arm.hit = undefined;
+    this.met = true;
+    this.onAim();
     this.go(arm, 'sikte');
     this.sound(arm, head, 'uhyre', 0.7, 0.8 + 0.2 * Math.random());
   }
