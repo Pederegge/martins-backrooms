@@ -2,8 +2,8 @@
 // Bildene lages av verktoy/kosmos.py.
 import * as THREE from 'three';
 import { prop, shared } from './flater.js';
+import { roll } from './smaatt.js';
 
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 export const GLOWING = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 const PLAIN = 'varying vec2 vUv; varying vec3 vP; void main() { vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 export const shader = (uniforms, fragmentShader, more = {}) => new THREE.ShaderMaterial({ uniforms: { ...shared, ...uniforms }, vertexShader: PLAIN, fragmentShader: `uniform sampler2D uNoise; uniform float uTime; varying vec2 vUv; varying vec3 vP;\n${fragmentShader}`, ...more });

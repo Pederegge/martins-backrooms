@@ -7,6 +7,7 @@ import { Bot, Squad, between, gap, wrap } from './medspillere.js';
 import { litMaterial } from '../monstre/figur.js';
 import { attackOf } from '../monstre/angrep.js';
 import { Max, hasMax } from './max.js';
+import { pick } from './smaatt.js';
 
 const HEALTH = 3;        // så mange slag tåler de før de ligger nede
 const FORCE = 0.5;       // og så hardt slår de, der 1 er et vanlig slag med sverdet ditt
@@ -23,7 +24,6 @@ const CLOSE = 5.5;       // så langt fra deg går de når ingen er etter dem
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
 const up = V(0, 1, 0);
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 // Et kort bronsesverd med skaft av tre.
 let shape = null;

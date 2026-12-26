@@ -3,6 +3,7 @@
 import { C, H, Pixels, W, blend, dice, drawApe, widthOf } from './piksler.js';
 import { cheer, idle, leap, run, sulk } from './aper.js';
 import { head } from './tennis.js';
+import { clamp } from '../smaatt.js';
 
 const STEP = 1 / 60;
 const GROUND = 168;
@@ -12,8 +13,6 @@ const APART = 21;            // så nær hverandre kan de stå
 const PULL = 520;
 const ROUND = 45;            // sekunder
 const COST = 50;             // så mye av måleren et spesialslag bruker
-
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // speed er farten, power hvor hardt de slår, og tough hvor mye de tåler.
 export const FIGHTERS = [

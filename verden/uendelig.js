@@ -2,7 +2,6 @@
 // Tallene står som DEEPER i lett.js, og gangene lages i ganger.js.
 import * as THREE from 'three';
 import { SKILLS } from '../monstre/evner.js';
-import { CELL } from './bane.js';
 import { Curtains, centre, halls, shuffled } from './ganger.js';
 import { DEEPER } from './lett.js';
 import { Explorers } from './utforskere.js';

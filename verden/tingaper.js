@@ -20,7 +20,6 @@ const SNEAK = 0.75;      // farten når en ting flytter seg, i meter i sekundet
 const V = (...a) => new THREE.Vector3(...a);
 const clamp = THREE.MathUtils.clamp;
 const smooth = THREE.MathUtils.smoothstep;
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 class Pretender extends Bot {
   // Løfter hånda og dunker i tingen. act.to er midten av den, og act.then det som skjer når den treffer.

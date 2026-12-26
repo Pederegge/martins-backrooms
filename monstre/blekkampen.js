@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { ARMS, SORE, glide, makeKraken } from './blekksprut.js';
 import { ARENA, Colossus } from './kjempekamp.js';
+import { wrap } from '../verden/smaatt.js';
 
 const SMALL = 0.26;                // i stormen er det 24 meter. Her er det litt over seks
 const DEPTH = 27;                  // så langt nede er det før det kommer, i sine egne mål
@@ -25,7 +26,6 @@ const THICK = 1.35;                // så nær midten kommer du ikke, i meter
 const [at, spot, way] = Array.from({ length: 3 }, () => new THREE.Vector3());
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const near = (from, to, speed, delta) => mix(from, to, 1 - Math.exp(-speed * delta));
 
 export class Deep extends Colossus {
@@ -55,7 +55,7 @@ export class Deep extends Colossus {
     figure.root.visible = true;
     figure.whole();
     this.boss = { name: 'kraken', kind: { title: Deep.title, tall: 5.2, size: 1, health }, root: figure.root, health, whole: health, fury: false };
-    // Den som får sitt eget spytt i retur, se impact i jaktspill.js.
+    // Den som får sitt eget spytt i retur, se impact i kampspill.js.
     this.who = { away: 0, hunter: { x: home.x, z: home.z }, root: { position: new THREE.Vector3(home.x, 3, home.z) }, kind: { size: 1.4 } };
     Object.assign(this, { x: home.x, z: home.z, home, state: 'opp', time: 0, rest: 1.2, lost: 0, high: -DEPTH, mouth: 0, hurts: 0, dying: 0, mercy: 0, dust: 0, spits: 7 });
     this.heading = Math.atan2(game.head.x - home.x, game.head.z - home.z);
@@ -83,7 +83,7 @@ export class Deep extends Colossus {
   }
 
   update(delta) {
-    const { game, boss, figure } = this;
+    const { game, figure } = this;
     if (this.state === 'borte') return;
     this.rocks.update(delta);
     this.time += delta;

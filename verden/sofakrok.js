@@ -13,6 +13,7 @@ import { Pipes } from './retro/pipelyd.js';
 import { COLOURS, H, W } from './retro/piksler.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { signing } from './navn.js';
+import { within as between } from './smaatt.js';
 
 const MID = -1.25;                 // midten av TV-en og sofaen
 const [SOFA, TV] = [10, 11.62];    // hvor langt ut i rommet de står
@@ -40,7 +41,6 @@ export const BLOCKS = [
 
 const V = (...a) => new THREE.Vector3(...a);
 const spot = V();
-const between = ([a, b]) => a + Math.random() * (b - a);
 
 // En boks med runde kanter.
 function soft(w, h, d, r, [x, y, z], turn = [0, 0, 0]) {
