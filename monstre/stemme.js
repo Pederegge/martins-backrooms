@@ -70,7 +70,7 @@ export class Voice {
     this.breath = new GainNode(context, { gain: 0 });
     this.filter.connect(this.panner).connect(output);
     if (output.room) this.panner.connect(output.room); // etterklangen, se verden/klang.js
-    this.breath.connect(this.filter);
+    this.wired = false; // se update
     this.loops = [];
     this.loop('pust', this.breath);
     for (const name of Object.keys(FILES)) load(context, name).catch(() => {});
@@ -109,9 +109,15 @@ export class Voice {
     this.panner.positionX.value = at.x;
     this.panner.positionY.value = at.y + 1.5;
     this.panner.positionZ.value = at.z;
+    this.far = Math.hypot(at.x - ear.x, at.z - ear.z);
     const walls = this.bane.wallsBetween(at.x, at.z, ear.x, ear.z, 3);
     this.filter.frequency.setTargetAtTime([18000, 2000, 1200, 800][walls], now, 0.1);
-    this.breath.gain.setTargetAtTime(present ? (chasing ? 1 : 0.6) : 0, now, 0.15);
+    // Pusten går hele tiden. Er den for langt unna til å høres, kobles den fra, for retningen koster brillene noe også når det er stille.
+    const breathes = present && this.far < (this.wired ? 22 : 19);
+    if (breathes && !this.wired) { this.breath.connect(this.filter); this.wired = true; }
+    this.breath.gain.setTargetAtTime(breathes ? (chasing ? 1 : 0.6) : 0, now, 0.15);
+    if (breathes || !this.wired) this.still = now;
+    else if (now - this.still > 1.5) { this.breath.disconnect(); this.wired = false; }
   }
 
   stop() {

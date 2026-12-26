@@ -665,7 +665,7 @@ export class Game {
       this.showOpen(t);
       // Du hører hvor porten er.
       const { sound } = this;
-      if (t.to) setTimeout(() => sound.from('port', [(t.x + 0.5) * CELL, (this.bane.groundAt?.((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) ?? 0) + 1.4, (t.y + 0.5) * CELL], { level: 1.7, rate: 0.8, reach: 9 }), 700);
+      if (t.to) setTimeout(() => sound.from('port', [(t.x + 0.5) * CELL, (this.bane.groundAt?.((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) ?? 0) + 1.4, (t.y + 0.5) * CELL], { level: 0.7, rate: 0.8, reach: 9 }), 700);
     }
   }
 

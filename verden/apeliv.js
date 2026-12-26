@@ -13,6 +13,9 @@ const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så l
 const FALL = 7;          // hvor fort de kommer ned hvis de slipper taket
 const CALLS = ['sjimp-klynk2', 'sjimp-glad', 'sjimp-rop'];
 
+const CHATTER = 5;         // så mange sekunder er det minst mellom to småprat, uansett hvem av dem det er. Skrik kommer alltid.
+const spoke = { at: -99, name: '' };
+
 const V = (...a) => new THREE.Vector3(...a);
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const between = (a, b) => a + Math.random() * (b - a);
@@ -103,6 +106,12 @@ export class Mate {
 
   cry(name = pick(CALLS), level = 1) {
     this.chimp.alive.say(name.includes('skrik') ? 0.9 : 0.5);
+    if (!name.includes('skrik') && this.sound) {
+      const now = this.sound.context.currentTime;
+      if (now < spoke.at) spoke.at = -99; // en ny lydklokke
+      if (now - spoke.at < (name === spoke.name ? 2 : 1) * CHATTER) return;
+      Object.assign(spoke, { at: now, name });
+    }
     this.sound?.from(name, [this.x, this.chimp.ground + 0.7, this.z], { level, rate: this.rate, reach: 4 });
   }
 
