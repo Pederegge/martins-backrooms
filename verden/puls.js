@@ -5,6 +5,7 @@ import { THEMES } from './tema.js';
 // Hvert slag og hver basstone finnes i flere ulike opptak: [navn, antall].
 const TAKES = { lub: 8, dub: 6, bom: 2, tom: 4, 'bass-a': 4, 'bass-c': 3, 'bass-g': 2, 'bass-f': 3, 'bass-bb': 2, 'bass-e': 2, 'bass-d': 2, 'bass-fis': 2, 'pauke-a': 3, 'pauke-e': 3, tikk: 3, takk: 3, rist: 4, 'bongo-h': 4, 'bongo-l': 4, 'bongo-d': 4, conga: 4, tumba: 4, kjempe: 4 };
 const EXTRA = { stokk: 4, kloss: 3, kasse: 3, kant: 3, gong: 2, spark: 3, smekk: 3, hatt: 4, brems: 3, jern: 3 }; // trommer som bare modusene har, se skins i THEMES
+const KIT = /^(spark|smekk|hatt|brems|jern)\d/; // trommesettet i Golden Ape ligger som mp3
 const PAD = 0.2;
 // Faren har fire trinn: hvile, uro, fare og jakt. Tempoet er fast på hvert trinn og skifter på taktstreken, så takten aldri vakler.
 // Et trinn begynner når faren går over up, og slutter når den faller under down.
@@ -171,7 +172,7 @@ const phrasesOf = ({ rounds = [], rare = [], calls = [], answers = [], pads = []
 export async function loadPulse(song) {
   const takes = Object.entries({ ...TAKES, ...Object.fromEntries((THEMES[song]?.skins ?? []).map((name) => [name, EXTRA[name]])) }).flatMap(([name, count]) => Array.from({ length: count }, (_, i) => name + (i + 1)));
   const long = ['grunn', 'stot', ...(song === 'flukt' ? ['krasj', 'braak'] : []), ...SONGS[song].flatMap(phrasesOf)];
-  const list = [...takes.map((name) => [name, 'wav']), ...[...new Set(long)].map((name) => [name, 'mp3'])];
+  const list = [...takes.map((name) => [name, KIT.test(name) ? 'mp3' : 'wav']), ...[...new Set(long)].map((name) => [name, 'mp3'])];
   // Bare hjertet i spillet og låten som skal spilles nå, blir liggende i minnet.
   const keep = new Set([...list.map(([name]) => name), ...SONGS.spill.flatMap(phrasesOf)]);
   for (const name of files.keys()) if (!keep.has(name)) files.delete(name);
