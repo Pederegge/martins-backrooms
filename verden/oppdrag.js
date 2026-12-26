@@ -592,7 +592,7 @@ export class Quest {
 
   placePanel() {
     const { game, panel } = this;
-    panel.visible = (!game.trip || Boolean(this.finale?.timed)) && !game.scare;
+    panel.visible = (!game.trip || Boolean(this.finale?.timed)) && !game.scare && !game.seated; // I sofaen skal klokka ikke ligge oppå TV-bildet.
     if (!panel.visible) return;
     const grip = game.inVR ? game.hands?.().L : null;
     if (game.inVR) {
@@ -768,7 +768,7 @@ export class Quest {
   // Teller ned. Alarmen går når det er ett minutt igjen.
   spend(delta) {
     const { game } = this;
-    if (!this.left) return;
+    if (!this.left || game.seated) return; // klokka står mens du spiller i sofakroken
     const before = this.left;
     this.left = Math.max(0, this.left - delta);
     if (before > HURRY && this.left <= HURRY) {
@@ -964,7 +964,7 @@ export class Quest {
     if (game.light || this.bane.sea) return { tension: 0, hunted: false }; // i havet er det stille til ålen kommer
     // Lobbyen har sin egen musikk så lenge kraftfeltet holder. Bak speilet er den uhyggelig.
     const where = this.left > 0 ? this.lobby?.where() : null;
-    if (where === 'lobby' || where === 'bak') return { only: where === 'bak' ? 'uro' : 'lobby' };
+    if (where === 'lobby' || where === 'bak') return { only: where === 'bak' ? 'uro' : 'lobby', quiet: game.seated ? 0.3 : 1 }; // TV-en har sin egen musikk
     // Når romjageren er klar og ingen jager deg, begynner musikken til flukten.
     return { tension: Math.min(1, tension), hunted, act: this.unlocked && this.pod && !hunted ? 'inn' : null };
   }

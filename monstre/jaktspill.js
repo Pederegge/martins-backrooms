@@ -923,6 +923,9 @@ export class HuntGame extends Game {
   get foesLeft() { return [...this.monsters.filter((m) => m.away <= 0).map((m) => m.name), ...this.queue]; }
 
   fight(delta, hands) {
+    const { sofa } = this.quest?.lobby ?? {};
+    sofa?.carry(delta, hands, !this.scare && !this.trip && this.quest.lobby.where() === 'lobby');
+    if (this.seated) return;
     const { sword } = this;
     const dazed = this.dazed ?? 0;
     this.dazed = Math.max(0, dazed - delta);

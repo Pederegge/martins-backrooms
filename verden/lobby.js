@@ -13,6 +13,7 @@ import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
 import { Pals } from './lobbyaper.js';
 import { NuggetBoard, crown } from './samling.js';
+import { BLOCKS, SofaCorner } from './sofakrok.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
 
@@ -41,7 +42,7 @@ const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skape
 
 // Det som er satt inn langs veggene: navn, x, z, retning og størrelsen på gulvet.
 const FITTINGS = [
-  ['konsoll', WIDE[0] + 0.02, 9.95, Math.PI / 2, 1.55, 0.6], ['flasker', WIDE[0] + 0.02, 11.4, Math.PI / 2, 1, 0.5], ['skap', WIDE[0] + 0.02, 8.75, Math.PI / 2, 0.75, 0.55],
+  ['konsoll', WIDE[0] + 0.02, 7.5, Math.PI / 2, 1.55, 0.6], ['flasker', WIDE[0] + 0.02, 5.3, Math.PI / 2, 1, 0.5], ['skap', WIDE[0] + 0.02, 8.75, Math.PI / 2, 0.75, 0.55],
   ['kasser', WIDE[1] - 0.02, 9.9, -Math.PI / 2, 1.3, 0.7], ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
 ];
 const HUNG = 2.27;              // så høyt henger bjelkene under taket
@@ -304,6 +305,7 @@ export class Lobby {
     this.hats = new HatWall(this.game, this.wall(this.group, 2.85, 0, 0));
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.pals = new Pals(this);
+    this.sofa = new SofaCorner(this);
     this.nuggets = new NuggetBoard(this.wall(this.group, WIDE[0], 3, Math.PI / 2));
     // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
     this.hidden = new THREE.Group();
@@ -342,7 +344,7 @@ export class Lobby {
     if (furniture && !furniture.lobby) {
       furniture.lobby = true;
       furniture.add(FITTINGS.map(([, x, z, turn, wide, deep]) => ({ ...at(x + Math.sin(turn) * deep / 2, z), turn: turn + turned, wide, deep, high: 1.4 })));
-      furniture.add([{ ...at(CRATE.x, CRATE.z), turn: turned, wide: CW * 2, deep: CD * 2, high: FLOOR }]);
+      furniture.add([{ ...at(CRATE.x, CRATE.z), turn: turned, wide: CW * 2, deep: CD * 2, high: FLOOR }, ...BLOCKS.map((b) => ({ ...b, ...at(b.x, b.z), turn: turned }))]);
     }
     game.cold = true;
   }
@@ -384,7 +386,7 @@ export class Lobby {
     const { z } = this.group.worldToLocal(this.position.clone());
     this.group.add(piece('lobby', 'bord', { light: ROOM }).translateZ(z));
     const turned = Math.abs(Math.sin(this.group.rotation.y)) > 0.5;
-    this.group.add(look.contacts([[0, z, 0.75, 1.5], [-0.78, z, 0.32, 1.1], [0.78, z, 0.32, 1.1], [-0.7, DEEP - 0.3, 1.1, 0.5], [2, DEEP - 0.3, 1.1, 0.45]].map(([x, along, a, b]) => ({ at: this.group.localToWorld(new THREE.Vector3(x, 0.012, along)).toArray(), wide: turned ? [b, a] : [a, b] }))));
+    this.group.add(look.contacts([[0, z, 0.75, 1.5], [-0.78, z, 0.32, 1.1], [0.78, z, 0.32, 1.1], [2, DEEP - 0.3, 1.1, 0.45]].map(([x, along, a, b]) => ({ at: this.group.localToWorld(new THREE.Vector3(x, 0.012, along)).toArray(), wide: turned ? [b, a] : [a, b] }))));
     for (const s of [-1, 1]) {
       const stool = piece('lobby', 'krakk', { light: ROOM });
       stool.position.set(s * 0.78, 0, z);
@@ -439,7 +441,8 @@ export class Lobby {
   makeFarWall() {
     const { dark } = this;
     const g = this.wall(this.group, 0, DEEP, Math.PI); // her er x motsatt vei
-    g.add(piece('lobby', 'benk', { light: ROOM }).translateX(0.7));
+    // Benken er flyttet til sofakroken, så flere kan se på.
+    this.wall(this.group, WIDE[0], 10.35, Math.PI / 2).add(piece('lobby', 'benk', { light: ROOM }));
     const cabinet = new THREE.Group();
     cabinet.position.set(-2, 0, 0);
     g.add(cabinet);
@@ -819,6 +822,7 @@ export class Lobby {
     if (!this.group.visible) return;
     if (!this.masks && game.dress) this.makeMonsterBoard();
     this.nuggets.update();
+    this.sofa.update(delta);
     this.fan?.userData.spin(delta);
     wearHat(game.me, delta);
     crown(game.me);
@@ -861,6 +865,7 @@ export class Lobby {
     this.apes.dispose();
     this.hats.dispose();
     letDown();
+    this.sofa.dispose();
     this.pals.dispose();
     this.toys.dispose();
     this.nuggets.dispose();
