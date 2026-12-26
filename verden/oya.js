@@ -169,7 +169,7 @@ async function build(bane, renderer) {
   group.add(wreck.root);
   wreck.cord();
 
-  const sea = new Sea(shared.uNoise, { depth: '(length((vP.xz - vec2(32.0, 29.0)) / vec2(27.0, 30.0)) - 0.915) * 7.0' });
+  const sea = new Sea(shared.uNoise, { depth: '(length((vP.xz - vec2(32.0, 29.0)) / vec2(27.0, 30.0)) - 0.915) * 7.0', shore: true });
   await foam;
   const sky = skyDome(shared.uNoise);
   const puffs = new Puffs(shared.uNoise, 40, [0.75, 0.66, 0.55]);

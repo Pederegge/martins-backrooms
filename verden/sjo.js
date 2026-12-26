@@ -53,7 +53,8 @@ const RINGS = `
 
 export class Sea {
   // depth er hvor dypt det er ved p, i meter, skrevet i GLSL. Der det er grunt, ser du bunnen, og bølgene legger skum langs kanten.
-  constructor(noise, { depth = '50.0' } = {}) {
+  // Med shore blir bølgene lave inn mot land, så sjøen ikke skyller over hele stranden.
+  constructor(noise, { depth = '50.0', shore = false } = {}) {
     const [rings, sides] = [104, 132];
     const position = [];
     const index = [];
@@ -77,7 +78,9 @@ export class Sea {
           float calm = uBoat.z > 0.0 ? 0.2 + 0.8 * smoothstep(5.0, 24.0, length((p - uBoat.xy) * vec2(1.0, 0.75))) : 1.0;
           Swell s = swellAt(p, uTime, calm, length(position.xz), uWild);
           vFlat = p; vSlope = s.slope / max(1.0 - s.fold, 0.3); vFoam = vec3(s.fold, s.trail, s.crest);
-          vP = vec3(p.x, ${LEVEL.toFixed(2)}, p.y) + s.move;
+          vP = vec3(p.x, ${LEVEL.toFixed(2)}, p.y);
+          ${shore ? `float near = 1.0 - smoothstep(0.0, 14.0, ${depth}); s.move *= 1.0 - 0.88 * near; vSlope *= 1.0 - 0.7 * near; vFoam *= 1.0 - near;` : ''}
+          vP += s.move;
           gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
         }`,
       fragmentShader: /* glsl */`
