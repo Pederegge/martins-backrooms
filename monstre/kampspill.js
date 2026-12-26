@@ -6,7 +6,9 @@ import { HEIGHT } from '../verden/bane.js';
 import { looseHead } from './figur.js';
 import { SKILLS } from './evner.js';
 import { MOST_POWER } from './sverd.js';
-import { BLAST, passes } from './blaster.js';
+import { BLAST, CARRY, passes } from './blaster.js';
+import { EACH } from './ammo.js';
+import { REACH } from './ridderskjold.js';
 import { Fright } from './stemme.js';
 import { Core, LATE, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
 import { wayOf } from './treff.js';
@@ -18,7 +20,11 @@ const HUM = [0.09, 0.7]; // hvor høyt sverdet freser i ro og midt i et slag
 const CLONK = 1.5; // sekunder mellom hver gang sverdet lager lyd mot en vegg
 const STRIDE = 0.7; // så lenge etter at sverdhånden var i bakken, regnes den som et skritt og ikke et slag
 
-const AIM = 0.045; // så mye ved siden av kan siktet ligge og likevel hjelpe deg, i radianer
+const AIM = 0.010; // så mye ved siden av kan siktet ligge og likevel hjelpe deg, i radianer
+const BOW_AIM = 0.03; // og så mye med buen, som er tyngre å sikte med
+const DROPS = 0.5; // så ofte slipper en vanlig fiende plasma. De som tåler mer, slipper alltid
+const BASHED = 1.4; // sekunder en fiende er satt ut når du slår den med skjoldet
+const STAGGER = 1.6; // og så lenge er du det selv når skjoldet har tatt imot for mye
 
 const smooth = THREE.MathUtils.smoothstep;
 const DISSOLVE = 1.5; // så lenge er et hode som løsner, på vei bort i lys
@@ -187,13 +193,44 @@ export class FightGame extends ScareGame {
     this.bow.reset();
     this.blaster.owned = false;
     this.blaster.reset();
+    this.kite.level = 0;
+    this.ammo.clear();
   }
 
   // Blasteren minibossen slapp. Den sitter på venstre hånd, og man kan fortsatt gå med den.
   gainBlaster() {
     this.blaster.owned = true;
+    this.blaster.refill();
     this.flat('evne', 0.8);
     this.say?.(this.inVR ? 'Left trigger to shoot.\nHold to charge.' : 'Right click to shoot.\nHold to charge.', 5);
+  }
+
+  // Skjoldet lå på bakken, og nå spennes det fast på armen din. Har du det alt, blir det sterkere.
+  gainShield() {
+    this.kite.grow();
+    this.flat('evne', 0.8);
+    if (this.kite.level > 1) this.say?.(`Stronger shield!\nIt holds ${this.kite.holds - 1} hits.`, 4);
+    else this.say?.(this.inVR ? 'Shield!\nBlock or punch with it.' : 'Hold X to block.\nClick to bash!', 5);
+  }
+
+  // Fyller blasteren, for eksempel mellom to bosser. count er hvor mange skudd du får i reserve. Uten tall blir alt fylt.
+  refill(count) { if (count === undefined) this.blaster.refill(); else this.blaster.gain(count); }
+
+  // Legger plasma til blasteren på bakken. count er hvor mange patroner.
+  dropAmmo(at, count = 1) { if (this.blaster.owned) this.ammo.drop(at, this.bane.groundAt?.(at.x, at.z) ?? 0, count); }
+
+  // Tar opp plasmaet du går bort til.
+  gather(delta, hands) {
+    this.ammo.update(delta, {
+      head: this.head, hands: this.inVR ? Object.values(hands) : [], room: this.blaster.spare < CARRY, solid: (...way) => this.bane.wallsBetween(...way) > 0,
+      take: (at) => {
+        if (!this.blaster.gain(EACH)) return false;
+        this.hitVoice(at)?.once('klikk', 0.6, undefined, 1.6);
+        this.shudder(0.4, 50, 'L');
+        this.glint(at, 8);
+        return true;
+      },
+    });
   }
 
   // Buen med sprengpiler. Så lenge du har den, er sverdet og blasteren borte.
@@ -260,6 +297,12 @@ export class FightGame extends ScareGame {
     if (this.bow.owned) { this.bow.holding = !this.inVR && !this.light && !this.scare && !this.trip; return; }
     if (this.light || this.scare || this.trip) return;
     if (this.dazed > 0) { if (this.blaster.owned) this.flat('klikk', 0.5); return; }
+    if (this.blaster.owned && this.blaster.empty) {
+      this.flat('klikk', 0.5);
+      if (this.inVR) this.say?.(this.blaster.spare ? 'Pull the slide back!' : 'No ammo!', 2);
+      else if (!this.blaster.reload()) this.say?.('No ammo!', 2);
+      return;
+    }
     this.fired(this.blaster.fire(this.aim));
   }
 
@@ -293,7 +336,7 @@ export class FightGame extends ScareGame {
       at.addScaledVector(way, 0.25);
       if (at.y < (this.bane.groundAt?.(at.x, at.z) ?? 0) || (at.y < HEIGHT && this.bane.wallsBetween(x, z, at.x, at.z))) break;
     }
-    let best = AIM;
+    let best = drawn ? BOW_AIM : AIM;
     for (const { position, radius } of this.aims()) {
       const to = v.copy(position).sub(from);
       const along = to.dot(way);
@@ -309,7 +352,7 @@ export class FightGame extends ScareGame {
       far = from.distanceTo(this.prey);
       way.copy(this.prey).sub(from).normalize();
     }
-    blaster.sight.update(delta, { on, from, way, far: Math.max(0.6, far - 0.05), locked: Boolean(this.prey), eyes: this.head, charge: drawn ? bow.draw : blaster.charge, hot: drawn ? 0 : blaster.hot, beam: this.inVR });
+    blaster.sight.update(delta, { on, from, way, far: Math.max(0.6, far - 0.05), locked: Boolean(this.prey), eyes: this.head, charge: drawn ? bow.draw : blaster.charge, hot: !drawn && blaster.empty, beam: this.inVR });
   }
 
   // Alt det går an å sikte på: fiender, ålen og ting som kan ødelegges.
@@ -331,9 +374,16 @@ export class FightGame extends ScareGame {
     this.shudder(1, how === 'stor' ? 320 : 130, 'L');
   }
 
-  // Blasteren lader, blir varm eller er klar igjen.
+  // Blasteren lader opp et stort skudd, går tom, eller sluttstykket blir trukket.
   async blasterSound(what) {
-    if (what !== 'lad') { this.flat(what === 'damp' ? 'damp' : 'klikk', what === 'damp' ? 0.7 : 0.5); return; }
+    if (what !== 'lad') {
+      const [name, volume, pitch, feel] = { grep: ['klikk', 0.3, 0.8, 0.3], trekk: ['klikk', 0.8, 0.62, 0.8], ladet: ['klikk', 1, 1.15, 1], tom: ['klikk', 0.5, 0.8, 0.3], tomt: ['damp', 0.45, 1.3, 0.6] }[what];
+      this.flat(name, volume, pitch);
+      if (what === 'ladet') this.flat('evne', 0.18, 1.7);
+      if (this.inVR) this.shudder(feel, what === 'ladet' ? 90 : 45, what === 'tomt' ? 'L' : 'R');
+      if (what === 'tomt') this.advise('lade', this.inVR ? 'Empty!\nPull the slide back.' : 'Empty!\nClick to reload.', 4);
+      return;
+    }
     this.chargeSound?.stop();
     const sound = await this.voice?.once('lad', 0.55, this.voice.output, 1);
     if (this.blaster.holding) this.chargeSound = sound;
@@ -346,7 +396,12 @@ export class FightGame extends ScareGame {
     const hand = this.inVR && !this.bow.owned && !this.loose.held ? hands.L : null;
     this.archery(delta, hands);
     blaster.carry(delta, hand, this.inVR || this.bow.owned || this.loose.held ? null : this.camera, Math.sqrt(this.big));
+    // Høyre hånd kan ta tak i sluttstykket. Da er sverdet borte så lenge.
+    const free = this.inVR && blaster.root.visible && !this.bow.owned && !this.arms.hands.R.hung;
+    this.racking = blaster.rack(free ? hands.R : null, free && this.pinching);
+    if (this.racking) hands.R.hold = 1;
     this.shieldUp(delta, hands);
+    this.gather(delta, hands);
     this.takeAim(delta);
     if (blaster.charge > 0.1) {
       this.tremble = (this.tremble ?? 0) - delta;
@@ -394,28 +449,66 @@ export class FightGame extends ScareGame {
     blaster.fly(delta, this.bane, (bolt, from, wall) => this.impact(bolt, from, wall));
   }
 
-  // Ridderskjoldet er på armen din så lenge du er i arenaen og har sverdet.
+  // Ridderskjoldet er på armen din når du har funnet det.
   shieldUp(delta, hands) {
     const { kite, inVR } = this;
-    kite.owned = Boolean(this.arena) && this.sword.owned && !this.bow.owned && !this.disguised;
+    kite.owned = kite.earned && !this.bow.owned && !this.disguised;
     kite.worn = inVR; // på armen, og ikke styrt med en knapp
-    kite.update(delta, inVR ? hands.L : null, this.camera, this.keys.has('KeyX'), Math.sqrt(this.big));
-    if (kite.owned && !inVR) this.advise('skjold', 'Hold X for the shield.', 3);
+    kite.update(delta, inVR ? hands.L : null, this.camera, this.keys.has('KeyX'), Math.sqrt(this.big), { six: this.me?.figure.uniforms.uSix.value, head: this.head });
+    if (kite.hits) this.bash();
+  }
+
+  // Skjoldet slår. Den det treffer, mister pusten et øyeblikk. De store får bare et rykk.
+  bash() {
+    const { kite, head } = this;
+    for (const m of this.monsters) {
+      if (!m.root.visible || m.sunk > 0.6 || m.away > 0 || m.roar > 0) continue;
+      const { x, z } = m.hunter;
+      const [dx, dz] = [x - kite.middle.x, z - kite.middle.z];
+      if (Math.hypot(dx, dz) > (REACH + 0.42 * m.kind.size) * Math.sqrt(this.big) || kite.middle.y > m.root.position.y + 1.9 * m.kind.size) continue;
+      if ((x - head.x) * this.forward.x + (z - head.z) * this.forward.z < 0 || (kite.worn && kite.way.x * (x - head.x) + kite.way.z * (z - head.z) < 0)) continue;
+      kite.hit();
+      const at = kite.middle.clone().lerp(v.set(x, kite.middle.y, z), 0.4);
+      this.spark(at, 24);
+      this.marks.mark('blokkert', at, { big: 1.2 });
+      this.hitVoice(at)?.once('dunk', 1, undefined, 0.75);
+      m.voice.once('slag', 0.8, undefined, 0.8);
+      this.shudder(1, 160, 'L');
+      this.slow(0.1, 0.25);
+      if (m.blocks(head.x, head.z)) { m.dent(head.x, head.z, 1); return; }
+      const again = m.time - (m.bashed ?? -9) < 4; // rett etterpå er den på vakt
+      m.bashed = m.time;
+      m.poise -= 1;
+      if (m.poise <= 0) { this.throwOff(m); return; }
+      if (m.kind.health >= 10) { m.shove(head.x, head.z, 0.25); m.stall = Math.max(m.stall, 0.2); return; }
+      this.crowd.stop(m);
+      m.shove(head.x, head.z, 1.1 / Math.sqrt(m.kind.size));
+      m.hunter.stun = Math.max(m.hunter.stun, again ? 0.45 * BASHED : BASHED);
+      m.shaking = true;
+      return;
+    }
   }
 
   // Noe traff skjoldet.
-  shielded(at) {
+  shielded(at, much = 1) {
     const { kite } = this;
     this.spark(at, 18);
     this.marks.mark('blokkert', at);
     this.hitVoice(at)?.once('dunk', 0.95, undefined, 1.1);
     this.shudder(1, 120, 'L');
-    if (!kite.spend()) return;
-    this.flat('damp', 0.5);
-    this.advise('sliten', 'Shield is tired!', 2);
+    if (!kite.spend(much)) return;
+    // For mange på rad: armen blir slått til side, og du mister balansen.
+    this.dazed = STAGGER;
+    this.flat('nedslag', 0.9);
+    this.flat('damp', 0.4);
+    this.shudder(1, 480);
+    this.say?.('Off balance!', 1.6);
   }
 
+  // En modus kan bestemme selv hvem som blir truffet, med impact() i kapitlet sitt. Svarer den ikke, gjelder det vanlige.
   impact(bolt, from, wall) {
+    const own = this.quest?.chapter?.impact?.(bolt, from, wall);
+    if (own !== undefined) return own;
     const { at } = bolt;
     if (bolt.mine || bolt.back) {
       for (const t of this.targets) if (passes(from, at, t.position) < t.radius + bolt.size) { this.spark(at, 40); t.hit?.(bolt.heavy ? 3 : 1); return true; }
@@ -430,7 +523,7 @@ export class FightGame extends ScareGame {
         m.voice.once('sjokk', 0.4);
         this.sizzle(m.voice, bolt);
         // En kule du har slått tilbake, gjør mye mer enn et vanlig skudd. Den store gjør mest, og tar dem som står rundt også.
-        const force = bolt.back ? 3 : bolt.heavy ? 3.2 * bolt.heavy : 1.2;
+        const force = bolt.back ? 3 : bolt.heavy ? 2.6 * bolt.heavy : 0.8;
         if (this.wound(m, this.boltPower(m), force, bolt.back || bolt.heavy ? 1.5 : 0.35, (p, r) => passes(from, at.clone().addScaledVector(bolt.way, m.kind.size), p) < 0.6 * r + bolt.size)) this.fell(m, bolt.way);
         if (bolt.heavy) this.blastAround(at, m);
         return true;
@@ -539,6 +632,7 @@ export class FightGame extends ScareGame {
       this.jolt('nådestøt');
     }
     this.world?.arena?.react('felt');
+    if (m.kind.health >= 2 || Math.random() < DROPS) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), m.kind.health >= 10 ? 4 : m.kind.health >= 4 ? 2 : 1);
     if (way) this.behead(m, way);
     m.topple(way ?? v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).normalize());
     m.voice.once('hyl3', 0.5);
@@ -575,10 +669,13 @@ export class FightGame extends ScareGame {
   }
 
   // Tastene som bare gjelder kampen.
-  press(code) { if (code === 'KeyT') this.pressed = true; }
+  press(code) {
+    if (code === 'KeyT') this.pressed = true;
+    if (code === 'KeyZ' && this.blaster.root.visible) this.blaster.reload();
+  }
 
   // På skjermen slår du med museknappen eller mellomrom.
-  pressSwing() { if (this.quest?.chapter?.pressSwing?.()) return; if (!this.bow.owned && !this.light && !this.scare && !this.trip) this.sword.slash(); }
+  pressSwing() { if (this.quest?.chapter?.pressSwing?.()) return; if (!this.bow.owned && !this.light && !this.scare && !this.trip && !this.kite.push()) this.sword.slash(); }
 
   // Slipper fiender opp av bakken. kinds er slagene som er med, og de brukes etter tur. Høyst tre er oppe samtidig.
   // most er hvor mange som kan være oppe samtidig.
@@ -607,7 +704,7 @@ export class FightGame extends ScareGame {
     const was = sword.end?.clone(); // der tuppen var i forrige bilde
     if (dazed > 0 && !this.dazed && (sword.owned || this.blaster.owned)) { sword.flash = 1; this.flat('etenn', 0.45, 1.15); this.shudder(0.4, 60); } // klar igjen
     this.shoot(delta, hands);
-    const hand = this.inVR && !this.bow.owned ? hands.R : null;
+    const hand = this.inVR && !this.bow.owned && !this.racking ? hands.R : null;
     if (sword.pull(delta, this.inVR ? hands : null, this.head) === 'opp') {
       this.gainSword();
       this.flat('etenn', 1);
@@ -718,10 +815,10 @@ export class FightGame extends ScareGame {
     const how = guard.meets(m, sword, this.head, this.forward);
     if (how !== 'parert' && this.kite.meets(m.root.position, this.head)) {
       // Skjoldet tar det. Den som slo, spretter litt tilbake.
-      this.shielded(this.kite.middle.clone());
+      this.shielded(this.kite.middle.clone(), m.attack?.how.heavy ? 2 : 1);
       if (m.attack?.goes) return true; // det hogger videre
-      m.shove(this.head.x, this.head.z, 0.7);
-      m.hunter.stun = Math.max(m.hunter.stun, 0.6);
+      m.shove(this.head.x, this.head.z, 0.5);
+      m.hunter.stun = Math.max(m.hunter.stun, 0.35);
       m.shaking = true;
       return true;
     }

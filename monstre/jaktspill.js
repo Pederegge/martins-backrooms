@@ -25,6 +25,7 @@ import { Crowd } from './flokk.js';
 import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
 import { Kite } from './ridderskjold.js';
+import { Ammo } from './ammo.js';
 import { Effects } from './virkning.js';
 import { Lurkers } from './husgjest.js';
 import { Bears } from './bamser.js';
@@ -154,6 +155,7 @@ export class HuntGame extends FightGame {
     };
     this.bar = new BossBar(this.scene);
     this.kite = new Kite(this.scene);
+    this.ammo = new Ammo(this.scene); // plasmaet fiendene slipper
     this.targets = [];  // ting blasteren kan ødelegge: { position, radius, hit() }
     this.sparks = new Drops(this.scene, 90, [0.75, 0.3, 1], { lit: { value: 1.2 }, size: 0.018 });
     this.heads = [];    // hoder som går i oppløsning
@@ -208,6 +210,7 @@ export class HuntGame extends FightGame {
         const { sword } = this.resume;
         if (sword) Object.assign(this.sword, { owned: sword.owned, power: Math.min(MOST_POWER, sword.power) });
         this.blaster.owned = Boolean(sword?.blaster);
+        this.kite.level = sword?.shield ?? 0;
       }
       this.resume = null;
     }
@@ -310,6 +313,7 @@ export class HuntGame extends FightGame {
     this.loose.clear();
     this.guard.reset();
     this.kite.reset();
+    this.ammo.clear();
     this.lesson.on = 0;
     this.lesson.group.visible = false;
     for (const c of this.cores) c.mesh.visible = false;
@@ -377,7 +381,9 @@ export class HuntGame extends FightGame {
   }
 
   // Sverdet slik det var da du kom til banen. Var det ikke ditt ennå, står det i vannet igjen.
-  resetSword({ owned, power, blaster = false }) {
+  resetSword({ owned, power, blaster = false, shield = 0 }) {
+    this.kite.level = shield;
+    this.ammo.clear();
     this.bow.reset();
     this.blaster.owned = blaster;
     this.blaster.reset();
@@ -575,6 +581,7 @@ export class HuntGame extends FightGame {
     this.me.root.visible = (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands)) && !this.quest?.chapter?.bodiless;
     this.me.pressing = this.inVR ? Object.fromEntries(['L', 'R'].filter((s) => this.arms.hands[s].touch).map((s) => [s, this.arms.hands[s].trunk || this.arms.hands[s].over ? 0.5 : 0.03])) : null;
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands, big: this.big, swimming: this.swims && !trip && !scare, under: this.under, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
+    if (this.inVR) this.kite.strap(this.me.forearm('L'), hands.L, this.camera, Math.sqrt(this.big));
     this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands: this.quest?.chapter?.paws?.(hands) ?? hands, on: !trip && !scare && (this.disguised || ['lobby', 'bak'].includes(this.quest?.lobby?.where())) });
     this.effects.update(this.light ? 0 : delta, { skills: this.skills, head: this.head, forward: this.forward, floor: this.bane.groundAt?.(this.head.x, this.head.z) ?? 0, inVR: this.inVR, plunge: this.rushing, output: this.sound?.master, calm: Boolean(scare || trip || this.light) });
     this.wearBracelet(delta, hands);

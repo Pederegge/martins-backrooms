@@ -60,7 +60,7 @@ window.Robot = (kind) => {
     if (s !== 'konsoll' && s !== 'slag' && g.blaster.holding) g.releaseFire();
     const near = (x, z, d) => Math.hypot(x - g.head.x, z - g.head.z) < d;
     if (s === 'sverd') { if (near(33, 33, 1.5)) { T.keys(); face(dt, 33, 33); } else go(dt, 33, 33); return; }
-    const item = q.items.find((i) => !i.taken && ['sverddel', 'blaster', 'liv', 'evne', 'bue'].includes(i.kind) && (i.kind !== 'liv' || q.lives < 7));
+    const item = q.items.find((i) => !i.taken && ['sverddel', 'blaster', 'liv', 'evne', 'bue', 'skjold'].includes(i.kind) && (i.kind !== 'liv' || q.lives < 7));
     if (item && s !== 'slag') { go(dt, item.home.x, item.home.z, false); return; }
     if (s === 'slag') { R.fight(dt); return; }
     if (s === 'konsoll') { const p = q.fight ? g.world.arena.illusion.target.position : null; if (Math.hypot(33 - g.head.x, 36 - g.head.z) > 5) { go(dt, 33, 36, false); return; } T.keys(); const o = face(dt, p.x + P.err * 2 * Math.sin(T.t * 1.3), p.z, p.y + P.err * Math.sin(T.t * 1.9)); if (g.blaster.holding) { if (T.t > R.rel) g.releaseFire(); } else if (o < 0.15 && T.t > (R.rel ?? 0) + 0.6) { g.pressFire(); R.rel = T.t + 0.3 + 0.7 * rnd(); } return; }

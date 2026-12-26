@@ -1,16 +1,26 @@
 // Plasmablasteren til venstre hånd: et kort, tungt våpen fullt av smeltet, lyseblått plasma.
 // Trykk, og den skyter med en gang. Hold inne, så lader den opp. Slipp når den synger, og det kommer en stor kule som sprenges.
-// Etter mange skudd er den glovarm. Da åpner lukene seg, dampen går, og den må hvile litt.
+// Magasinet har ROUNDS skudd. Er det tomt, blir sluttstykket stående åpent til du trekker det tilbake og slipper.
+// Fiendene slipper mer plasma, se ammo.js. På skjermen lader du med Z, eller ved å klikke når den er tom.
 // Minibossen skyter også. Kulene dens er store og trege, og du kan slå dem tilbake med sverdet.
 import * as THREE from 'three';
 import { HEIGHT } from '../verden/bane.js';
 import { loadFigure } from './figur.js';
 import { fistAt } from './kropp.js';
-import { MIRROR, MIRROR_UNIFORMS } from './klinge.js';
+import { DARK, Kit, MIRROR, MIRROR_UNIFORMS, STEEL } from './klinge.js';
 
 const AGAIN = 0.36;      // sekunder mellom skuddene. Tettere blir det mer enn tre glimt i sekundet
-const SHOTS = 9;         // så mange skudd før den er varm
-const COOL = 1.7;        // sekunder den hviler da
+export const ROUNDS = 8; // så mange skudd er det i magasinet
+export const SPARE = 16; // så mange har du i reserve når du får den
+export const CARRY = 40;         // og så mange kan du bære
+const COSTS = 4;         // et ladet skudd bruker så mange
+const DRY = 3.5;         // er du helt tom, lager den ett skudd selv hvert så mange sekunder, så du aldri står fast
+const TRAVEL = 0.10;     // så langt går sluttstykket bakover, i meter
+const HANDLE = [0, 0.165, 0.105]; // midten av håndtaket på det, målt fra hånden som holder
+const NEAR = 0.17;       // så nær må den andre hånden være for å få tak
+const PULLED = 0.065;    // og så langt må det trekkes for å lade
+const TUG = 0.02;        // står det alt åpent, holder det å dra så langt
+const QUICK = 0.75;      // sekunder ladingen tar på skjermen
 const PRESS = 0.22;      // så lenge må du holde før den begynner å lade
 const FULL = 1.0;        // og så lenge til den er fulladet
 const FAST = 21;         // farten på kulene dine, i meter i sekundet
@@ -44,6 +54,58 @@ const MOLTEN = `vec3 molten(float n, float heat) {
 const PLASMA = [0.12, 0.62, 1];       // lyset fra plasmaet
 const MUZZLE = [0, 0.088, -0.40];     // foran munningen, målt fra hånden
 const GUN = './figurer/blaster.glb';
+
+// Sluttstykket: en sal over bakre del av løpet, med et tverrgående håndtak å gripe i, og et lite vindu som viser hvor mange skudd du har.
+const GUNMETAL = [0.17, 0.19, 0.23]; // blåstål som resten av våpenet
+function slideMesh() {
+  const kit = new Kit();
+  const box = (at, size, tint, turn) => kit.add(new THREE.BoxGeometry(...size), tint, { at, turn });
+  box([0, 0.152, 0.075], [0.066, 0.018, 0.150], DARK);
+  for (const s of [-1, 1]) box([s * 0.047, 0.137, 0.075], [0.010, 0.040, 0.144], GUNMETAL, [0, 0, s * 0.42]);
+  for (let i = 0; i < 6; i++) box([0, 0.163, 0.020 + i * 0.012], [0.052, 0.006, 0.0055], STEEL);
+  // Håndtaket stikker ut på begge sider, riflet ytterst.
+  kit.add(new THREE.CylinderGeometry(0.0085, 0.0085, 0.150, 12), STEEL, { at: [0, 0.165, 0.112], turn: [0, 0, Math.PI / 2] });
+  for (const s of [-1, 1]) {
+    kit.add(new THREE.CylinderGeometry(0.0150, 0.0135, 0.030, 14), DARK, { at: [s * 0.078, 0.165, 0.112], turn: [0, 0, Math.PI / 2] });
+    for (const d of [-0.009, 0, 0.009]) kit.add(new THREE.TorusGeometry(0.0148, 0.0018, 5, 14), STEEL, { at: [s * 0.078 + d, 0.165, 0.112], turn: [0, Math.PI / 2, 0] });
+  }
+  box([0, 0.172, 0.132], [0.062, 0.042, 0.012], DARK, [-0.35, 0, 0]);
+  const root = kit.mesh(new THREE.ShaderMaterial({
+    uniforms: MIRROR_UNIFORMS,
+    vertexShader: 'attribute vec3 tint; varying vec3 vTint, vN, vWorld; void main() { vTint = tint; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 vTint, vN, vWorld; ${MIRROR}
+      void main() {
+        vec3 n = normalize(vN), view = normalize(cameraPosition - vWorld);
+        gl_FragColor = vec4(vTint * room(reflect(-view, n)) * 1.1 + vTint * (0.16 + 0.10 * n.y), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  const canvas = Object.assign(document.createElement('canvas'), { width: 128, height: 80 });
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.054, 0.034), new THREE.MeshBasicMaterial({ map }));
+  face.position.set(0, 0.1745, 0.1386);
+  face.rotation.x = -0.35;
+  root.add(face);
+  let shown = '';
+  // rounds er i magasinet, og spare er det du har i reserve.
+  root.userData.write = (rounds, spare) => {
+    if (shown === (shown = `${rounds}/${spare}`)) return;
+    const pen = canvas.getContext('2d');
+    pen.fillStyle = '#04080c';
+    pen.fillRect(0, 0, 128, 80);
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.fillStyle = rounds ? '#7fe4ff' : '#ff5a30';
+    pen.font = '800 58px system-ui, sans-serif';
+    pen.fillText(rounds, 42, 44);
+    pen.fillStyle = spare ? '#3f93b4' : '#ff5a30';
+    pen.font = '700 32px system-ui, sans-serif';
+    pen.fillText(spare, 98, 46);
+    map.needsUpdate = true;
+  };
+  return root;
+}
 
 // Våpenet er bygget i Blender (verktoy/lag_blaster.py). Løpet peker langs minus Z, og hånden er i origo.
 export function blasterMesh() {
@@ -97,18 +159,19 @@ export function blasterMesh() {
   const [orb, blob] = [boltMesh(PLASMA), blobMesh()];
   orb.position.set(...MUZZLE);
   blob.position.set(...MUZZLE);
-  root.add(orb, blob);
+  const slide = slideMesh();
+  slide.userData.write(ROUNDS, SPARE);
+  root.add(orb, blob, slide);
   return {
-    root, uniforms,
-    // heat er hvor varm den er, charge hvor mye den har ladet, og hot at den må hvile. Alt fra 0 til 1.
-    update(delta, { heat = 0, charge = 0, hot = 0, flash = 0, kick = 0 } = {}) {
+    root, uniforms, slide,
+    // spent er hvor mye av magasinet som er brukt, charge hvor mye den har ladet, og open hvor langt bak sluttstykket er. Alt fra 0 til 1.
+    update(delta, { spent = 0, charge = 0, open = 0, flash = 0, kick = 0 } = {}) {
       uniforms.uTime.value += delta * (1 + 2 * charge);
       uniforms.uFlash.value = flash;
       uniforms.uCharge.value = Math.max(charge, 0.35 * flash);
-      uniforms.uLeft.value = 1 - heat;
-      this.warm = mix(this.warm ?? 0, Math.max(hot, heat ** 3 * 0.45), Math.min(1, delta * 8));
-      uniforms.uHot.value = this.warm;
-      this.lid = mix(this.lid ?? 0, hot, Math.min(1, delta * 14));
+      uniforms.uLeft.value = mix(uniforms.uLeft.value, 1 - spent, Math.min(1, delta * 12));
+      slide.position.z = TRAVEL * Math.max(open, 0.55 * Math.min(1, kick) ** 2); // det slår bakover for hvert skudd
+      this.lid = mix(this.lid ?? 0, open, Math.min(1, delta * 14));
       const shake = charge > 0.9 ? 0.0014 * Math.sin(uniforms.uTime.value * 60) : 0;
       if (parts.Lop) parts.Lop.position.set(shake, 0, 0.042 * Math.min(1, kick) ** 2 - 0.012 * charge); // løpet slår bakover
       for (const [name, m] of [['LukeL', -1], ['LukeR', 1]]) parts[name]?.position.set(m * 0.014 * this.lid, 0.012 * this.lid, 0);
@@ -468,13 +531,31 @@ export class Blaster {
     this.reset();
   }
 
+  // Fullt magasin og litt i reserve, slik det er når du får den.
+  refill() {
+    this.rounds = ROUNDS;
+    this.spare = Math.max(this.spare ?? 0, SPARE);
+  }
+
+  // Du fant mer plasma. Svarer med hvor mye det ble plass til.
+  gain(n) {
+    const was = this.spare;
+    this.spare = Math.min(CARRY, was + n);
+    return this.spare - was;
+  }
+
   reset() {
-    this.wait = 0;
-    this.heat = 0;
+    this.spare = 0;
+    this.refill();
+    this.wait = this.dry = 0;
+    this.open = 0;          // hvor langt bak sluttstykket er, fra 0 til 1
+    this.grip = null;       // hvor den andre hånden tok tak i det
+    this.cocked = false;    // det er trukket langt nok til å lade
+    this.busy = 0;          // ladingen på skjermen
     this.flash = 0;
     this.kick = 0;
-    this.held = 0;
-    this.holding = this.hot = false;
+    this.held = this.paid = 0;
+    this.holding = false;
     this.splash.clear();
     this.globs.clear();
     for (const o of this.bolts) this.stop(o);
@@ -486,7 +567,64 @@ export class Blaster {
   }
 
   // Hvor mye den har ladet, fra 0 til 1.
-  get charge() { return this.holding && !this.hot ? clamp((this.held - PRESS) / FULL, 0, 1) : 0; }
+  get charge() { return this.holding && this.rounds + this.paid >= COSTS ? clamp((this.held - PRESS) / FULL, 0, 1) : 0; }
+
+  get empty() { return this.rounds <= 0; }
+
+  // Fyller magasinet fra reserven.
+  load() {
+    const more = Math.min(ROUNDS - this.rounds, this.spare);
+    this.rounds += more;
+    this.spare -= more;
+    return more;
+  }
+
+  // Den andre hånden trekker sluttstykket. pull er sann mens den griper. Svarer sant så lenge den har tak.
+  rack(hand, pull) {
+    const { root } = this;
+    if (!this.owned || !root.visible || !hand) { this.letGo(); return false; }
+    const at = root.worldToLocal(a.copy(hand.position).addScaledVector(hand.direction, 0.07));
+    if (this.grip === null) {
+      const near = pull && !this.pulling && at.distanceTo(b.set(...HANDLE).setZ(HANDLE[2] + TRAVEL * this.open)) < NEAR;
+      this.pulling = pull;
+      if (!near || (this.rounds === ROUNDS && !this.empty) || !(this.spare || this.empty)) return false;
+      this.grip = at.z;
+      this.from = this.open;
+      this.cocked = false;
+      this.onSound('grep');
+      return true;
+    }
+    this.pulling = pull;
+    if (!pull) { this.letGo(); return false; }
+    const pulled = at.z - this.grip;
+    this.open = clamp(this.from + pulled / TRAVEL, 0, 1);
+    // Står det alt åpent, er det nok å dra litt til og slippe.
+    if (!this.cocked && pulled > (this.from < 0.5 ? PULLED : TUG)) { this.cocked = true; this.onSound('trekk'); }
+    return true;
+  }
+
+  // Hånden slapp sluttstykket. Var det trukket langt nok, smeller det fram og magasinet er fullt.
+  letGo() {
+    if (this.grip === null) return;
+    this.grip = null;
+    if (this.cocked) this.shut();
+    this.cocked = false;
+  }
+
+  shut() {
+    const more = this.load();
+    this.wait = 0.12;
+    this.onSound(more ? 'ladet' : 'tom');
+  }
+
+  // Lader på skjermen.
+  reload() {
+    if (this.busy > 0 || this.rounds === ROUNDS || !this.spare || !this.owned) return false;
+    this.busy = QUICK;
+    this.holding = false;
+    this.onSound('trekk');
+    return true;
+  }
 
   // Holder den på venstre hånd, eller nede til venstre i bildet på skjermen.
   carry(delta, hand, camera, big = 1) {
@@ -495,10 +633,16 @@ export class Blaster {
     this.globs.update(delta);
     this.wait = Math.max(0, this.wait - delta);
     const was = this.held;
-    if (this.holding && this.owned && !this.hot) this.held += delta;
-    if (was < PRESS && this.held >= PRESS) this.onSound('lad');
-    this.heat = Math.max(0, this.heat - delta * (SHOTS / COOL) * (this.hot ? 1 : this.holding ? 0 : 0.3));
-    if (this.heat === 0 && this.hot) { this.hot = false; this.onSound('klar'); }
+    if (this.holding && this.owned) this.held += delta;
+    if (was < PRESS && this.held >= PRESS && this.rounds + this.paid >= COSTS) this.onSound('lad');
+    if (this.busy > 0) { this.busy -= delta; if (this.busy <= 0) this.shut(); }
+    this.dry = this.owned && this.empty && !this.spare ? this.dry + delta : 0;
+    if (this.dry > DRY) { this.rounds = 1; this.dry = 0; this.onSound('ladet'); }
+    // Er det tomt, står det åpent. Ellers smeller det fram igjen.
+    if (this.grip === null) {
+      const goal = this.busy > 0 ? Math.sin(Math.PI * clamp(this.busy / QUICK, 0, 1)) : this.empty ? 0.8 : 0;
+      this.open = this.busy > 0 ? Math.max(goal, this.empty ? 0.8 : 0) : mix(this.open, goal, Math.min(1, delta * 30));
+    }
     this.flash = Math.max(0, this.flash - delta * 6);
     this.kick = Math.max(0, this.kick - delta * 3.6);
     root.visible = this.owned && Boolean(hand || camera);
@@ -522,7 +666,8 @@ export class Blaster {
     root.rotateZ(0.05 * kick);
     root.scale.setScalar(big);
     root.updateMatrixWorld(true);
-    this.model.update(delta, { heat: this.heat / SHOTS, charge: this.charge, hot: this.hot ? 1 : 0, flash: this.flash, kick: this.kick });
+    this.model.slide.userData.write(this.rounds, this.spare);
+    this.model.update(delta, { spent: 1 - this.rounds / ROUNDS, charge: this.charge, open: this.open, flash: this.flash, kick: this.kick });
   }
 
   // Munningen og veien løpet peker.
@@ -531,12 +676,13 @@ export class Blaster {
     way.copy(ahead).applyQuaternion(this.root.quaternion);
   }
 
-  get ready() { return this.owned && this.root.visible && this.wait <= 0 && !this.hot; }
+  get ready() { return this.owned && this.root.visible && this.wait <= 0 && !this.empty && this.busy <= 0 && this.grip === null; }
 
   // Et trykk skyter med en gang, dit løpet peker. Svarer 'skudd' når det gikk av.
   fire(aim = null) {
     this.held = 0;
     this.holding = this.ready;
+    this.paid = this.ready ? 1 : 0; // det første skuddet er med i det store
     return this.ready ? this.shot(aim, 0) : false;
   }
 
@@ -545,7 +691,7 @@ export class Blaster {
     const { charge } = this;
     this.holding = false;
     this.held = 0;
-    return charge > 0.55 && this.owned && this.root.visible && !this.hot ? this.shot(aim, charge) : false;
+    return charge > 0.55 && this.owned && this.root.visible && this.grip === null ? this.shot(aim, charge) : false;
   }
 
   shot(aim, charge) {
@@ -555,8 +701,8 @@ export class Blaster {
     if (charge) this.send(from, way, true, HEAVY, 0.24 + 0.12 * charge, charge);
     else this.send(from, way, true);
     this.wait = charge ? 0.5 : AGAIN;
-    this.heat += charge ? 4 : 1;
-    if (this.heat >= SHOTS) { this.hot = true; this.onSound('damp'); }
+    this.rounds = Math.max(0, this.rounds - (charge ? COSTS - this.paid : 1));
+    if (this.empty) this.onSound('tomt');
     this.flash = 1;
     this.kick = charge ? 1.35 : 1;
     // Litt av plasmaet spruter ut av munningen sammen med kulen.
@@ -565,10 +711,10 @@ export class Blaster {
   }
 
   // who er den som skjøt, og spit er spytt i stedet for plasma.
-  send(from, way, mine, speed = mine ? FAST : SLOW, size = mine ? 0.12 : 0.26, heavy = 0, { who = null, spit = false } = {}) {
+  send(from, way, mine, speed = mine ? FAST : SLOW, size = mine ? 0.12 : 0.26, heavy = 0, { who = null, spit = false, kind = 'plasma' } = {}) {
     const bolt = this.bolts.find((o) => o.mine === mine && !o.live);
     if (!bolt) return;
-    Object.assign(bolt, { live: true, gone: 0, speed, size, back: false, heavy, who, spit });
+    Object.assign(bolt, { live: true, gone: 0, speed, size, back: false, heavy, who, spit, kind });
     bolt.at.copy(from);
     bolt.way.copy(way).normalize();
     const { uTail, uSize, uColour } = bolt.mesh.material.uniforms;
