@@ -4,10 +4,12 @@ import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { CELL } from '../verden/bane.js';
 import { FILM, shared } from '../verden/flater.js';
+import { Sway } from './fjaer.js';
 import { EYE, livingEye } from './liv.js';
 import { ink, toon } from './strek.js';
 
 const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const tone = new THREE.Vector3();
 const NIGHT = new THREE.Vector3(1, 1, 1);
 const FLESH = [0.2, 0.1, 0.07]; // fargen på lyset som skinner gjennom tynn hud. Dempet rødt, så det ikke ligner kjøtt
 const DRIED = 0.8;  // så mye av det røde i huden på monstrene som er tørket inn. 0 er friskt blod, slik figurene er malt
@@ -64,7 +66,7 @@ export function litMaterial(from, common, extra = null) {
         // Med uFront på 1 tegnes figuren foran alt annet, men skygger fortsatt riktig for seg selv.
         gl_Position.z = mix(gl_Position.z, gl_Position.z * 0.05 - gl_Position.w * 0.95, uFront);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `${FILM}\n#include <common>\nuniform vec3 uShade;\nuniform vec3 uFlesh;\nuniform float uDried;\nuniform float uFade;\nvarying vec3 vSpot;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;`)
+      .replace('#include <common>', `${FILM}\n#include <common>\nuniform vec3 uShade;\nuniform vec3 uFlesh;\nuniform float uDried;\nuniform float uFade;\nvarying vec3 vSpot;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uKey[2];\nuniform vec3 uKeyAt[2];\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;`)
       .replace('#include <opaque_fragment>', `
         // Det røde på monstrene er mørkt og tørt, ikke friskt blod.
         float raw = smoothstep(0.25, 0.7, (outgoingLight.r - max(outgoingLight.g, outgoingLight.b)) / (outgoingLight.r + 0.004));
@@ -98,6 +100,16 @@ export function litMaterial(from, common, extra = null) {
           float thin = 1.0 - clamp(-dot(view, n), 0.0, 1.0);
           sheen += uWet * behind * uFlesh * thin * thin;
         }
+        // De to sterkeste lampene i nærheten gir retning: lys på den ene siden, og en tynn kant av lys når de står bak.
+        vec3 keyed = vec3(0.0);
+        for (int i = 0; i < 2; i++) {
+          if (uKey[i].r + uKey[i].g + uKey[i].b < 0.002) continue;
+          vec3 to = normalize(uKeyAt[i] - cameraPosition - vView), n = normalize(vWn), eye = -normalize(vView);
+          float turned = dot(n, to), edge = 1.0 - max(dot(n, eye), 0.0);
+          float spot = pow(max(dot(n, normalize(to + eye)), 0.0), 26.0);
+          keyed += uKey[i] * (outgoingLight * max(turned, 0.0) * 2.2 + (0.09 + 0.3 * outgoingLight) * smoothstep(-0.25, 0.6, turned) * edge * edge * edge * 2.6 + (0.04 + 0.12 * uWet) * spot * step(0.0, turned));
+        }
+        sheen += keyed;
         outgoingLight = mix(outgoingLight * (vSix + torch) + sheen + uGlow, uHaze * (0.02 + vSix * 0.55), uHazeMix);
         outgoingLight = film(outgoingLight);
         outgoingLight *= mix(uShade, uGrade, smoothstep(0.0, 0.3, dot(outgoingLight, vec3(0.33))));
@@ -217,7 +229,7 @@ export class Figure {
     this.root.position.set(0, 0, 0);
     this.root.rotation.set(0, 0, 0);
     this.root.scale.setScalar(1);
-    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uUnder: { value: 0 }, uBlink: { value: 0 }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uNeck: { value: new THREE.Vector3() } };
+    this.uniforms = { uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uUnder: { value: 0 }, uBlink: { value: 0 }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() } };
     this.samples = null;
     this.wait = 0;
     this.bones = {};
@@ -235,6 +247,7 @@ export class Figure {
     this.mixer = new THREE.AnimationMixer(this.root);
     this.actions = Object.fromEntries(file.animations.map((clip) => [clip.name.normalize('NFC'), this.mixer.clipAction(clip)]));
     this.now = null;
+    if (this.bones.Hale1) this.sway = new Sway(this.root, this.bones);
   }
 
   // Lærer flere bevegelser fra en annen fil med samme skjelett.
@@ -268,7 +281,9 @@ export class Figure {
   }
 
   update(delta, eye) {
+    this.sway?.rest();
     this.mixer.update(delta);
+    this.sway?.update(delta);
     const p = this.spot ?? this.root.position; // spot er for det som er langt unna sin egen rot
     this.wait -= delta;
     if (this.wait <= 0 || !this.samples) {
@@ -276,11 +291,20 @@ export class Figure {
       const next = SIX.map((n) => this.light.at(p.x, p.y + 1.2, p.z, ...n));
       if (this.samples) this.target = next;
       else this.samples = this.target = next;
+      this.lights = this.light.strongest?.(p.x, p.y + 1.2, p.z);
     }
     const level = shared.uLevels.value;
     const gain = shared.uGain.value;
     const ambient = shared.uAmbient.value;
     const soft = Math.min(1, delta * 10);
+    this.uniforms.uKey.value.forEach((key, i) => {
+      const s = this.lights?.[i];
+      const at = this.uniforms.uKeyAt.value[i];
+      const much = s ? s.amount * gain * level.getComponent(s.group) : 0;
+      const first = key.lengthSq() < 1e-6;
+      if (s) { tone.set(...s.rgb).multiplyScalar(much); key.lerp(tone, first ? 1 : soft * 0.6); at.lerp(tone.set(s.x, s.y, s.z), first ? 1 : soft * 0.6); }
+      else key.multiplyScalar(1 - soft * 0.6);
+    });
     // Ute om dagen lyser sola på figuren.
     const outside = this.light.bane?.outdoorsAt?.(Math.floor(p.x / CELL), Math.floor(p.z / CELL));
     const day = (outside && shared.uDaylight?.value) || NIGHT;
