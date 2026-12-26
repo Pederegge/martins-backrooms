@@ -7,6 +7,7 @@ import { Curtains, centre, halls, shuffled } from './ganger.js';
 import { DEEPER } from './lett.js';
 import { Explorers } from './utforskere.js';
 import { beat, giveBack, setAside, tensionOf } from './moduser.js';
+import { enter, openList } from './toppliste.js';
 
 // Slik ser etasjene ut etter tur.
 const LOOKS = [
@@ -49,7 +50,7 @@ export class Endless {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, floor: bane.level, time: 0 });
+    Object.assign(this, { game, bane, floor: bane.level, time: 0, spent: 0 });
     // Livene og evnene du finner, følger deg nedover. Bare den første etasjen begynner på nytt.
     if (this.floor === 1 || !quest.aside) {
       setAside(quest);
@@ -66,6 +67,7 @@ export class Endless {
     if (first && free.length) quest.addItem('evne', first, shuffled(free)[0]);
     if (second && this.floor % LUCKY === 0 && quest.lives < MOST) quest.addItem('liv', second);
     this.pals = new Explorers(this);
+    if (this.floor === 1) openList('uendelig');
     beat('uendelig', { floor: this.floor });
   }
 
@@ -85,6 +87,7 @@ export class Endless {
     const { game } = this;
     const before = this.late;
     this.time += delta;
+    this.spent += delta;
     this.curtains.update(delta, [game.head, ...game.hunters, ...this.pals.walkers], game.sound);
     this.pals.update(delta);
     if (this.late && !before) { game.sound.once('alarm'); game.say('They found you. RUN!', 3); }
@@ -108,6 +111,11 @@ export class Endless {
   reset() {}
 
   leave() {
+    // Tiden for hele turen følger med nedover. Lista får den når du er tatt eller går hjem.
+    const { quest } = this;
+    quest.delved = (this.floor === 1 ? 0 : quest.delved ?? 0) + this.spent;
+    const to = this.game.travelling?.target;
+    if (to?.to !== 'uendelig' || to.floor === 1) enter('uendelig', { floor: this.floor, time: quest.delved });
     this.pals.dispose();
     this.curtains.dispose();
     giveBack(this.quest);
