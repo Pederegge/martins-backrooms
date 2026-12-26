@@ -154,7 +154,7 @@ export class Copies {
     const { game } = this;
     for (const room of this.rooms) for (const b of room.booths) {
       const { x, z } = b.middle;
-      b.ape = new Chimp(file, game.figureLight, room.group, { x, z, heading: b.heading, extra: b.extra });
+      b.ape = new Chimp(file, game.figureLight, room.group, { x, z, heading: b.heading, extra: b.extra, whole: true });
       wear(b.ape, FRIENDS[room.i + 1].wears); // kopiene har kopiert det også
       b.ape.root.scale.setScalar(FRIENDS[room.i + 1].size); // så den er like stor når den blir med deg
       b.ape.home = { x, z, heading: b.heading };

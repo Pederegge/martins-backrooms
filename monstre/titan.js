@@ -58,7 +58,7 @@ const TEETH = /* glsl */`
   }`;
 
 export async function makeTitan(look = PLAIN) {
-  const file = await loadFigure(new URL('./figurer/titan.glb', import.meta.url).href);
+  const file = await loadFigure(new URL('./figurer/titan-lett.glb', import.meta.url).href);
   const root = new THREE.Group();
   const body = file.scene;
   body.scale.setScalar(SIZE);
