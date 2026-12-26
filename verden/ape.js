@@ -80,6 +80,7 @@ export class Chimp {
     this.root.updateWorldMatrix(true, true);
     for (const e of EXTRAS[extra] ?? []) this.sprout(e);
     this.place();
+    this.figure.update(0, this.root.position); // så den har lys på seg fra det første bildet, også mens du er på vei inn
   }
 
   // Lar en del vokse ut en gang til. Den nye delen bruker de samme punktene som den første, bare med egne knokler.
