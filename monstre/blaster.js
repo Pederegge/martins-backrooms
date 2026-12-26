@@ -18,7 +18,7 @@ const HEAVY = 15;        // og på den store
 const SLOW = 3.4;        // og på dem som kommer mot deg
 const FAR = 40;
 const LEAN = 0.3;        // så mye heller grepet, i radianer
-const MANY = 10;         // så mange kuler kan være i lufta
+const MANY = 17;         // så mange kuler kan være i lufta
 export const BLAST = 2.2; // så langt ut den store kulen når når den sprenges
 
 const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
