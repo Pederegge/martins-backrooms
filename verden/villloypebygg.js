@@ -87,7 +87,7 @@ export function buildCourse(mats, leaves) {
   }
 
   const meshes = chunks.meshes(mats);
-  const caps = new Mushrooms(CAPS.map(([x, z, r, top]) => [x, z, r, top - ground.at(x, z)]), 0, new THREE.Sphere(new THREE.Vector3(76, 5, 118), 27));
+  const caps = new Mushrooms(CAPS.map(([x, z, r, top]) => [x, z, r, top - ground.at(x, z)]), 0, new THREE.Sphere(new THREE.Vector3(76, 5, 118), 27), 18);
   const group = new THREE.Group();
   group.add(...meshes, caps.mesh);
   return { group, caps, casters: meshes.map((m) => ({ geometry: m.geometry, ...(m.name.startsWith('leaf') && { map: leaves }) })) };

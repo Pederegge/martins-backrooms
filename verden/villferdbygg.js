@@ -23,7 +23,7 @@ function tower(of) {
     const a = i * 1.047 + 0.3;
     const far = r * (1.9 + 0.8 * roll(i + 5));
     const [ex, ez] = [x + Math.cos(a) * far, z + Math.sin(a) * far];
-    bark.rod([x + Math.cos(a) * r * 0.7, base + r * 1.1, z + Math.sin(a) * r * 0.7], [ex, ground.at(ex, ez) - 0.1, ez], r * 0.32, BARK, 7);
+    bark.rod([x + Math.cos(a) * r * 0.7, base + r * 1.1, z + Math.sin(a) * r * 0.7], [ex, ground.at(ex, ez) - 0.1, ez], r * 0.32, BARK, 5);
   }
   // Greiner på vei oppover, og kronen over utkikken. Mot vannet er det åpent.
   for (let k = 0; k < 11; k++) {
@@ -38,10 +38,10 @@ function tower(of) {
   for (const s of [-1, 1]) bush(green, [x + s * 3, high + 6.2, z - 1.5], 3, 9, 4400 + s, 1);
   bush(green, [x, top + 0.6, z], 4, 13, 4470, 1);
   // Stag under dekkene, og bjelken planken hviler på.
-  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bark.rod([x + a * r * 0.5, high - 3.6, z + b * r * 0.5], [x + a * 3.6, high - 0.2, z + b * 3.6 + 0.5], 0.17, BARK, 7);
-  for (const a of [-1, 1]) bark.rod([x + a * 0.7, low - 2.4, z + r * 0.6], [57.6 + a * 2.6, low - 0.2, 61.6], 0.15, BARK, 7);
-  bark.rod([x, high - 0.3, 53.6], [x, high - 0.28, PLANK.z0 + 0.3], 0.16, BARK, 8);
-  bark.rod([x, high - 4.6, z - r * 0.7], [x, high - 0.35, 49.4], 0.15, BARK, 7);
+  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bark.rod([x + a * r * 0.5, high - 3.6, z + b * r * 0.5], [x + a * 3.6, high - 0.2, z + b * 3.6 + 0.5], 0.17, BARK, 5);
+  for (const a of [-1, 1]) bark.rod([x + a * 0.7, low - 2.4, z + r * 0.6], [57.6 + a * 2.6, low - 0.2, 61.6], 0.15, BARK, 5);
+  bark.rod([x, high - 0.3, 53.6], [x, high - 0.28, PLANK.z0 + 0.3], 0.16, BARK, 6);
+  bark.rod([x, high - 4.6, z - r * 0.7], [x, high - 0.35, 49.4], 0.15, BARK, 5);
   // Rekkverk på sidene. Foran planken og ved luka er det åpent.
   const fence = (list) => list.forEach(([px, pz], i) => {
     wood.rod([px, high - 0.2, pz], [px, high + 0.95, pz], 0.06, [0.95, 0.8, 0.6], 7);
@@ -60,14 +60,14 @@ export function buildFerd(chunks) {
   for (const [n, p] of STANDS.entries()) {
     const [cx, cz] = [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2];
     const [wood, bark, green] = [of('wood', cx, cz), of('bark', cx, cz), of('leaf', cx, cz)];
-    planks(wood, p, n * 9 + 610, { tone: 1.08 });
+    planks(wood, p, n * 9 + 610, { tone: 1.08, board: 0.55 });
     if (p.kind === 'bro' || p.plank) continue;
     const h = p.h0;
     for (const z of [p.z0 + 0.1, p.z1 - 0.1]) wood.box([cx, h - 0.22, z], [p.x1 - p.x0, 0.24, 0.2], { tint: DARK });
     for (const x of [p.x0 + 0.1, p.x1 - 0.1]) wood.box([x, h - 0.22, cz], [0.2, 0.24, p.z1 - p.z0], { tint: DARK });
     if (p.nest) {
       const near = nearest(cx, cz);
-      for (const x of [p.x0 + 0.3, p.x1 - 0.3]) for (const z of [p.z0 + 0.3, p.z1 - 0.3]) bark.rod([near.x, Math.max(h - 2.4, ground.at(near.x, near.z) + 0.2), near.z], [x, h - 0.25, z], 0.1, BARK, 6);
+      for (const x of [p.x0 + 0.3, p.x1 - 0.3]) for (const z of [p.z0 + 0.3, p.z1 - 0.3]) bark.rod([near.x, Math.max(h - 2.4, ground.at(near.x, near.z) + 0.2), near.z], [x, h - 0.25, z], 0.1, BARK, 5);
     }
     for (let k = 0; k < 4; k++) { const a = k * 1.571 + n; bush(green, [cx + Math.cos(a) * (p.x1 - p.x0) * 0.46, h - 0.7 - 0.4 * roll(n + k), cz + Math.sin(a) * (p.z1 - p.z0) * 0.46], 0.8, 4, n * 90 + k * 7 + 5000, 0.85); }
   }
@@ -75,7 +75,7 @@ export function buildFerd(chunks) {
     const [bark, green] = [of('bark', s.x, s.z), of('leaf', s.x, s.z)];
     if (s.lift) { // greina over luka, og et løvkledd hjul lianen går over
       const [x, y, z] = s.rail;
-      bark.rod([TOWER.x, y - 0.6, TOWER.z], [x + 0.3, y + 0.35, z + 0.4], 0.22, BARK, 8);
+      bark.rod([TOWER.x, y - 0.6, TOWER.z], [x + 0.3, y + 0.35, z + 0.4], 0.22, BARK, 6);
       bush(green, [x + 0.2, y + 0.9, z], 1.3, 6, 5400, 1);
       for (let i = 0; i < 6; i++) leaf(green, 'vine', [x, s.y + 1 + i * 3, z + 0.4], [0.03, -1, 0.02], 1.6, [0.8, 0.95, 0.5], i);
       continue;
@@ -86,15 +86,15 @@ export function buildFerd(chunks) {
       bark.rod(a.toArray(), b.toArray(), 0.03, [1.3, 1.1, 0.75], 6);
       for (const p of [a, b]) {
         const low = Math.max(ground.at(p.x, p.z), ...PIECES.filter((q) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1).map((q) => Terrain.heightOf(q, p.x, p.z)));
-        bark.rod([p.x, low - 0.3, p.z], [p.x, p.y + 0.25, p.z], 0.13, BARK, 8);
+        bark.rod([p.x, low - 0.3, p.z], [p.x, p.y + 0.25, p.z], 0.13, BARK, 6);
       }
       continue;
     }
     const t = nearest(s.x, s.z);
     const out = V(s.x - t.x, 0, s.z - t.z).normalize();
     const [from, to] = [[t.x, s.y - 0.7, t.z], [s.x + out.x * 1.2, s.y + 0.25, s.z + out.z * 1.2]];
-    bark.rod(from, to, 0.2, BARK, 8);
+    bark.rod(from, to, 0.2, BARK, 6);
     for (let i = 0; i < 3; i++) { const k = 0.5 + 0.25 * i; bush(green, [from[0] + (to[0] - from[0]) * k, s.y + 0.8 + 0.4 * roll(i + n), from[2] + (to[2] - from[2]) * k], 1.5, 6, n * 60 + i * 19 + 5600); }
   }
-  return new Mushrooms(CAPS.map(([x, z, r, top]) => [x, z, r, top - ground.at(x, z)]), 0, new THREE.Sphere(new THREE.Vector3(78, 4, 86), 58));
+  return new Mushrooms(CAPS.map(([x, z, r, top]) => [x, z, r, top - ground.at(x, z)]), 0, new THREE.Sphere(new THREE.Vector3(78, 4, 86), 58), 18);
 }
