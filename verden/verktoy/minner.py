@@ -18,7 +18,12 @@ SAID = {'skjerf': ["That's Bo. My big friend.", 'I was cold. He shared his scarf
         'blomst': ["That's Kiki. She gave me a flower.", 'I wanted to tell her something nice.', 'Then Pip fell out of a tree!', 'I never told her.'],
         'briller': ["That's Pip. My best friend.", 'He can fix anything.', 'But he sees nothing without his glasses.', 'Hold on, Pip. I have them.'],
         'dor': ['She told me to run.', 'So I ran.', 'Not this time.'],
-        'strand': ['Where am I?', 'Is that Pip?', 'Pip!', 'They locked him up.', 'I need a key.']}
+        'strand': ['Where am I?', 'Is that Pip?', 'Pip!', 'They locked him up.', 'I need a key.'],
+        'havet': ['Where am I?', 'Kiki!', "I'm coming!", 'The gate needs three pearls.'],
+        'bum': ['Sun! Am I home?', 'Pip? Is that you?'],
+        'kopi': ['Bo?', 'And Bo? And Bo?', 'Which one is my friend?'],
+        'arena': ['I will get you down!', 'A sword!'],
+        'skip': ['All of us!', 'I am alone.', 'We are not all here.', 'That ship can take us home.']}
 
 
 def read(text, speed=0.78):
