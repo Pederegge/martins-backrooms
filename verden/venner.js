@@ -319,6 +319,7 @@ export class Friends {
     this.release(m);
     game.spark?.(V(mate.x, mate.chimp.ground + 0.5, mate.z), 18);
     mate.cry('sjimp-skrik2', 1.8);
+    game.world.arena?.react('stor');
     if (mate.health > 0) { game.say(`${mate.who.name} is hurt!`, 2.5); return; }
     this.lose(mate);
   }

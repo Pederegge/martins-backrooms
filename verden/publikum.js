@@ -17,13 +17,13 @@ export function loadCrowd() {
 
 function material() {
   return new THREE.ShaderMaterial({
-    uniforms: { ...look.shared, uCheer: { value: 0 }, uBreak: { value: 0 } },
+    uniforms: { ...look.shared, uCheer: { value: 0 }, uBoo: { value: 0 }, uBreak: { value: 0 } },
     vertexShader: /* glsl */`
       attribute vec4 color;  // stoff, hvor åpent det er, kroppsdel og kjeve
       attribute vec4 place;  // stedet de sitter, og et tilfeldig tall
       attribute vec4 pose;   // hvilken vei de ser, om de står, størrelsen og hva slags tilskuer det er
       attribute vec4 fire;   // veien mot ilden, og hvor sterk den er
-      uniform float uTime, uCheer;
+      uniform float uTime, uCheer, uBoo;
       varying vec3 vN, vWorld, vAt; varying float vOpen, vRim;
       flat varying float vMatter, vSeed, vKind, vBlink; flat varying vec4 vFire;
       mat2 turn(float a) { float s = sin(a), c = cos(a); return mat2(c, s, -s, c); }
@@ -36,17 +36,19 @@ function material() {
 
         // Jubelen brer seg bortover benkene, og ikke alle blir like ivrige.
         float joy = smoothstep(0.35 * more, 0.35 * more + 0.6, uCheer);
+        float cross = smoothstep(0.3 * more, 0.3 * more + 0.6, uBoo) * step(0.25, third);
         float beat = uTime * (5.0 + 2.4 * seed) + seed * 40.0;
-        float up = max(pose.y, joy * step(0.38, third));
+        float up = max(pose.y, max(joy * step(0.38, third), cross * step(0.6, third)));
         float hop = joy * up * abs(sin(beat * 0.6)) * 0.07;
 
         if (part == 1.0) {
-          p.y -= 0.045 * color.a * step(vMatter, 5.5 + step(6.5, vMatter) * 9.0) * (0.12 + joy * (0.7 + 0.3 * sin(beat)));
+          p.y -= 0.045 * color.a * step(vMatter, 5.5 + step(6.5, vMatter) * 9.0) * (0.12 + 0.6 * cross + joy * (0.7 + 0.3 * sin(beat)));
           // Hodet følger spilleren, så langt nakken rekker.
           vec3 to = cameraPosition - place.xyz - vec3(0.0, 0.8 + 0.6 * up, 0.0);
           float yaw = atan(to.x, to.z) - pose.x;
           yaw = clamp(atan(sin(yaw), cos(yaw)), -1.0, 1.0) * (0.75 + 0.25 * sin(uTime * 0.21 + seed * 50.0));
           float nod = clamp(atan(-to.y, length(to.xz)), -0.35, 0.6) + 0.05 * sin(uTime * 0.8 + seed * 30.0) - 0.12 * joy * sin(beat);
+          yaw += 0.35 * cross * sin(uTime * 5.0 + seed * 30.0); // de rister på hodet
           float tilt = 0.13 * sin(uTime * 0.37 + seed * 70.0);
           p.y -= 0.6;
           p.xy = turn(tilt) * p.xy; n.xy = turn(tilt) * n.xy;
@@ -61,13 +63,18 @@ function material() {
           else { lift = 2.35 + 0.22 * sin(beat); close = -0.35; straight = 0.9; }
           lift = lift * joy + 0.03 * sin(uTime * 0.9 + seed * 20.0) - 0.45 * up * (1.0 - joy);
           // Albuen rettes ut, og så svinger hele armen om skulderen.
+          // Misfornøyde strekker den ene hånda fram og vender den ned, som et romersk tommel ned.
+          float down = cross * step(0.5, side * (third > 0.6 ? 1.0 : -1.0) + 0.5);
+          straight = max(straight * joy, down * 0.9);
+          lift += down * (1.25 + 0.22 * sin(uTime * 6.0 + seed * 40.0));
           vec3 elbow = vec3(side * 0.275, 0.2, 0.09);
-          float bend = straight * joy * smoothstep(0.05, 0.13, p.z);
+          float bend = straight * smoothstep(0.05, 0.13, p.z);
           p -= elbow; p.yz = turn(bend) * p.yz; n.yz = turn(bend) * n.yz; p += elbow;
           vec3 joint = vec3(side * 0.2, 0.44, 0.0);
           p -= joint;
           p.yz = turn(-lift) * p.yz; n.yz = turn(-lift) * n.yz;
-          p.xz = turn(side * close * joy) * p.xz; n.xz = turn(side * close * joy) * n.xz;
+          float across = side * (close * joy - 1.05 * down);
+          p.xz = turn(across) * p.xz; n.xz = turn(across) * n.xz;
           float out_ = side * joy * smoothstep(1.2, 2.2, lift) * 0.42; // løftede armer går litt ut til siden, klar av busken
           p.xy = turn(-out_) * p.xy; n.xy = turn(-out_) * n.xy;
           p += joint;
@@ -198,9 +205,10 @@ export class Crowd {
     }
   }
 
-  update(delta, cheering, eye) {
-    const u = this.material.uniforms.uCheer;
-    u.value += ((cheering ? 1 : 0) - u.value) * Math.min(1, delta * 2.5);
+  update(delta, cheering, booing, eye) {
+    const { uCheer, uBoo } = this.material.uniforms;
+    uCheer.value += ((cheering ? 1 : 0) - uCheer.value) * Math.min(1, delta * 2.5);
+    uBoo.value += ((booing ? 1 : 0) - uBoo.value) * Math.min(1, delta * 2.5);
     if (!eye || !this.group.visible || this.at.distanceToSquared(eye) < STRIDE * STRIDE) return;
     this.at.copy(eye);
     this.sort(eye);
