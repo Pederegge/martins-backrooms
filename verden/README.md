@@ -32,6 +32,8 @@ Lydene og bildene er laget med skriptene i `verktoy/`. Bare stemmen til apen (`l
 Schel AM, Townsend SW, Machanda Z, Zuberbühler K, Slocombe KE (2013), [Chimpanzee Alarm Call Production Meets Key Criteria for Intentionality](https://doi.org/10.1371/journal.pone.0076674), PLoS ONE 8(10): e76674, Audio S2 og S3, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Vi har klippet dem og endret tonehøyde, lengde og klang med `verktoy/sjimpanse.py`. Kilden står også i rulleteksten i `flukt.js`, og den må bli stående.
 Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to blink i sekundet. Hold det under tre.
 
+Rommene bak vinduene i `hus.js` og bildet `bilder/hus-rom.webp` bygger på [three-fenestra](https://www.npmjs.com/package/three-fenestra) 0.3.0 av Edgar Perez, med MIT-lisens. Lisensen ligger i `bibliotek/three-fenestra-LICENSE.txt`. Kledningen, taket, gresset, listene og trærne på gressbanen er fra [Poly Haven](https://polyhaven.com) (CC0): Weathered Plank Siding, Raw Plank Wall, Grey Roof Tiles, Sparse Grass og Tree Small 02.
+
 `bibliotek/peerjs.min.js` er [PeerJS](https://peerjs.com) 1.5.5 med MIT-lisens.
 
 ## Oppdraget
@@ -45,6 +47,7 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, romskipet, havet, ruinbyen, 
 - `gulerom.js` og `moebler.js`: de gule gangene med tykke vegger, rester av himling og møbler. Alt er bygget og lyssatt med `verktoy/gulerom.py` (Blender, rundt ti minutter, `--rask` gir et grovt utkast på ett). Endrer du gulv, vegger eller lamper i Martins kart, må skriptet kjøres på nytt. Til det er gjort, vises de gamle gangene. Møblene stopper deg, hendene og monstrene, og monstrene ser ikke gjennom dem.
 - `gjenskinn.js`: et lite bilde av alt rundt deg, som metall speiler. Bruk `AROUND` fra `flater.js` i nye materialer, eller `prop()` med `shine` på 0,6 eller mer. Det stopper når brillene ikke rekker mer.
 - Tøy: `WIND` i `flater.js` er vinden, den samme overalt. `prop()` med `cloth` gir tøy som er festet øverst.
+- `hus.js`: husene på gresset sett utenfra, og rommene bak vinduene, som regnes ut i hver rute. `utenfor.js`: åsene og trærne utenfor kraftfeltet. `sol.js`: skyggene fra sola, tegnet én gang sett fra sola. Bildene pakkes med `verktoy/ute_bilder.py`.
 - `avtrykk.js`: støv, strå, sand og gnister der hendene treffer, og håndavtrykk i sanden. Hva som spruter fra hvert underlag, står i `KINDS`. `uPush` i `flater.js` er det som skyver gresset til side, og fylles i `pushGrass()` i `spill.js`.
 - Lys på figurer: de får lyset i rommet fra seks kanter, og i tillegg retning og kantlys fra de to sterkeste lampene (`strongest()` i `lys.js`). `key` på en lyskilde gjør den sterkere for figurer enn for vegger og gulv. Alle figurer på en bane skal bruke `world.light`, ellers mangler lyskildene banen har lagt til selv.
 - `../monstre/fjaer.js`: fjærer til haler og ører som svinger etter, og til kropper som rykker når de blir truffet.
