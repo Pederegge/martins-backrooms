@@ -29,7 +29,7 @@ const [SHOWN, CLEAR, MOST] = [22, 0.6, 150]; // så lenge viser den vei når du 
 const [FRONT, OVER] = [4.2, 0.5]; // så langt foran deg flyr Mango, og så høyt over tingen når du er framme
 const [LEADS, SITS] = [22, 14]; // når tiden er ute: så lenge flyr den foran, og så lenge hviler den imellom
 const GASP = 20;            // sekunder med luft igjen når Mango svømmer til boblene
-const [WARNS, WAITS] = [30, 7]; // så sjelden sier Mango at et monster står i veien, og så lenge venter den
+const [WARNS, WAITS] = [30, 15]; // så sjelden sier Mango at et monster står i veien, og så lenge venter den
 const SKIM = -2.5;          // så høyt oppe svømmer den over noe stort
 const WELL = -11;           // så dypt i boblene peker den, i meter
 const FOUND = 1.6;          // er du så nær, viser de ikke lenger vei
@@ -81,7 +81,7 @@ export class Help {
     const { quest, bane } = this;
     const { chapter, dive, clues } = quest;
     if (this.gasping) return dive.springs.map(([x, z]) => new THREE.Vector3(x, WELL, z));
-    const gates = () => bane.things.filter((t) => t.type === 'portal' && (t.locked || quest.core || quest.key)).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
+    const gates = () => bane.things.filter((t) => t.type === 'portal' && (t.locked || (quest.core && !quest.table))).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
     if (chapter) return chapter.found ? gates() : chapter.wanted ?? [];
     const stone = quest.fight?.state === 'sverd' && this.game.sword?.stone;
     if (stone) return [stone.clone().setY(stone.y + 0.8)];
@@ -339,7 +339,7 @@ export class Help {
     const whole = spans.reduce((a, b) => a + b, 0);
     const run = Math.min(LONG, whole);
     const passing = this.on ? smooth(DRIFTS - (time % (DRIFTS + RESTS)), 0, 1.5) * smooth(time % (DRIFTS + RESTS), 0, 1.5) : 1;
-    const shown = (this.on ? SOFT : 1.2) * passing * much * smooth(head.distanceTo(goal), FOUND, FOUND + 1.4);
+    const shown = (this.on ? SOFT : this.quest.table ? 0.5 : 1.2) * passing * much * smooth(head.distanceTo(goal), FOUND, FOUND + 1.4);
     const up = head.y - bane.groundAt(head.x, head.z);
     for (let i = 0; i < MANY; i++) {
       const part = (i / MANY + (time * PACE) / LONG + 0.03 * Math.sin(i * 5)) % 1;
