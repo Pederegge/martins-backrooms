@@ -15,6 +15,7 @@ import { DROP, Plunge } from './dypet.js';
 import { Waking } from './vaakne.js';
 import { Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
+import { Traces } from './avtrykk.js';
 import { Comfort } from './komfort.js';
 
 const WALK = 2.0;             // meter i sekundet
@@ -99,6 +100,7 @@ export class Game {
     Object.assign(this, makeVeil());
     Object.assign(this, makeNote());
     this.water = new Water(this.scene);
+    this.traces = new Traces(this.scene);
 
     this.camera.add(this.veil, this.words, this.note);
     this.comfort = new Comfort(this.camera);
@@ -259,6 +261,7 @@ export class Game {
     if (!travelling) this.setAsleep(false); // er brillene av mens du reiser, venter spillet til de er på igjen
     this.setLight(false);
     this.water.reset();
+    this.traces.clear();
     this.running = true;
     this.cold = true;
     this.resize();
@@ -432,7 +435,22 @@ export class Game {
     for (const side of ['L', 'R']) {
       const hand = grips[side];
       if (hand.fresh && hand.touch && hands[side]) this.sound.touch(side, hands[side].position, hand.force, { wall: hand.wall, trunk: hand.trunk ?? hand.over, under: this.under });
+      if (hand.fresh && hand.touch && hands[side] && !this.under && !this.trip) {
+        const trunk = hand.trunk ?? hand.over;
+        this.traces.touch(this.world, this.bane, side, hands[side].position, hands[side].direction, hand.force, { against: trunk ? (trunk.stand ? 'vegg' : 'stamme') : hand.wall ? 'vegg' : null, from: this.head });
+      }
     }
+  }
+
+  // Det som skyver gresset til side: deg selv, hendene dine og de monstrene som er nærmest.
+  pushGrass() {
+    const spots = shared.uPush.value;
+    const { x, y, z } = this.head;
+    spots[0].set(x, y - 0.55, z, 0.75);
+    const hands = this.inVR ? this.hands() : {};
+    ['L', 'R'].forEach((side, i) => { const p = hands[side]?.position; if (p) spots[1 + i].set(p.x, p.y, p.z, 0.42); else spots[1 + i].w = 0; });
+    const near = (this.monsters ?? []).filter((m) => m.root.visible && m.sunk < 0.9).sort((a, b) => a.root.position.distanceToSquared(this.head) - b.root.position.distanceToSquared(this.head));
+    for (let i = 0; i < 3; i++) { const m = near[i]; if (m) spots[3 + i].set(m.root.position.x, m.root.position.y + 0.2, m.root.position.z, 0.95 * m.kind.size); else spots[3 + i].w = 0; }
   }
 
   // De samme hendene ute i rommet, på enden av de lange armene. De stopper foran vegger og gulv.
@@ -495,6 +513,8 @@ export class Game {
     this.fadeNote(delta);
     if (!this.running) return;
     this.touches();
+    this.traces.update(delta);
+    this.pushGrass();
     this.comfort.update(delta, this.inVR && !this.trip && !this.light ? Math.min(1, this.dragged ?? 0) : 0);
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);

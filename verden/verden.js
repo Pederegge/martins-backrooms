@@ -174,9 +174,10 @@ function buildFloor(parts, bane, x, y) {
   // Det er mørkere inntil veggene, slik det er i ekte rom.
   const corner = (u, v) => Math.min(u - west, CELL - u - east, v - north, CELL - v - south, Bane.fromCorner(cut, u, v));
   const shade = (u, v) => 0.44 + 0.56 * smooth(-0.02, 0.6, corner(u, v));
-  // Lyset måles litt inne i ruta, så ikke veggene kommer i veien.
+  // Lyset måles litt inne i ruta, så ikke veggene kommer i veien. Der det er åpent, måles det helt ute i kanten, så naborutene blir enige.
+  const near = (wall) => (wall === Infinity ? 0.015 : 0.16);
   const inside = (u, v) => {
-    let [a, b] = [clamp(u, 0.16, CELL - 0.16), clamp(v, 0.16, CELL - 0.16)];
+    let [a, b] = [clamp(u, near(west), CELL - near(east)), clamp(v, near(north), CELL - near(south))];
     const short = 0.16 - Bane.fromCorner(cut, a, b);
     if (short > 0) {
       const [nx, nz] = AWAY[cut - 1];

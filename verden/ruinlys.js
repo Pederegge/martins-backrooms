@@ -1,7 +1,7 @@
 // Lyset og tåka i ruinbyen, i stormen og på øya. Alt der ute bruker det samme regnestykket, så figurer og hus hører sammen.
 // Sett DUSTY inn i en fragment shader, legg uniforms fra air til, og kall dusty(farge, normal, sted).
 import * as THREE from 'three';
-import { FILM } from './flater.js';
+import { FILM, PUSH, shared } from './flater.js';
 
 // Lampene på alt man tar i: varmhvitt når noe er klart, og mørkerødt når noe mangler eller er farlig.
 export const [LAMP, WARN] = ['#e8c890', '#b8402a'];
@@ -115,13 +115,15 @@ export function gritMany(map, more = {}) {
 // Flate kort med gjennomsiktig kant: gress, armeringsjern og palmeblader. De står på rekke i bildet, og uv peker ut hvilket.
 export function cards(map, { sway = 0, pale = 0.35, bright = 1.4 } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...air, uMap: { value: map }, uSway: { value: sway }, uPale: { value: pale }, uBright: { value: bright } },
+    uniforms: { ...air, uPush: shared.uPush, uMap: { value: map }, uSway: { value: sway }, uPale: { value: pale }, uBright: { value: bright } },
     side: THREE.DoubleSide, alphaToCoverage: true,
     vertexShader: /* glsl */`
       attribute vec3 tint; uniform float uTime, uSway; varying vec3 vP, vTint, vN; varying vec2 vUv;
+      ${PUSH}
       void main() {
         vec4 w = modelMatrix * vec4(position, 1.0);
         vN = mat3(modelMatrix) * normal;
+        w.xyz += pushed(vec3(w.x, w.y - uv.y * 0.5, w.z), uv.y) * min(1.0, uSway * 0.75);
         w.xz += uSway * uv.y * uv.y * vec2(sin(uTime * 1.7 + w.x * 0.8 + w.z * 0.5), cos(uTime * 1.3 + w.z * 0.7)) * 0.12;
         vP = w.xyz; vTint = tint; vUv = uv;
         gl_Position = projectionMatrix * viewMatrix * w;
@@ -338,8 +340,10 @@ export class Pile {
     this.position.push(...g.attributes.position.array);
     this.normal.push(...g.attributes.normal.array);
     const [p, n] = [g.attributes.position, g.attributes.normal];
+    // Hele trekanten må legges fra samme side, ellers blir bildet dratt ut i striper. De tre hjørnene deler derfor retning.
+    const way = (i, axis) => { const f = g.index ? i : i - (i % 3); return g.index ? n[axis](i) : n[axis](f) + n[axis](f + 1) + n[axis](f + 2); };
     if (scale) for (let i = 0; i < p.count; i++) {
-      const [ax, ay, az] = [n.getX(i), n.getY(i), n.getZ(i)].map(Math.abs);
+      const [ax, ay, az] = ['getX', 'getY', 'getZ'].map((axis) => Math.abs(way(i, axis)));
       this.uv.push((ax > ay && ax > az ? p.getZ(i) : p.getX(i)) * scale, (ay > ax && ay > az ? p.getZ(i) : p.getY(i)) * scale);
     } else this.uv.push(...(g.attributes.uv?.array ?? new Float32Array((g.attributes.position.count) * 2)));
     for (let i = 0; i < g.attributes.position.count; i++) this.tint.push(...tint);
