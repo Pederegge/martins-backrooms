@@ -13,7 +13,7 @@ import { loadJungle } from './jungel.js';
 import { loadApes } from './ape.js';
 import { Credits, LONG } from './rulletekst.js';
 import { won } from './ett-liv.js';
-import { madeIt } from './lagret.js';
+import { cameHome, madeIt } from './lagret.js';
 import { FRIENDS } from './apeliv.js';
 import { note } from './funn.js';
 import { finished } from './laaser.js';
@@ -101,7 +101,7 @@ export class Finale extends Film {
     this.fighter = new Fighter(game, this.cockpit.root);
     this.window = this.cockpit.window;
     this.crew = new Crew(game, this.cockpit.root, friends);
-    this.credits = new Credits(this.flight);
+    this.credits = new Credits(this.flight, 1 + friends.length);
     for (const e of game.sound.emitters) game.sound.remove(e);
     // Nøkkelen først og den store knappen sist. Spakene og de andre knappene kommer i ny rekkefølge hver gang.
     const [key, left, right, a, b, c, launch] = this.cockpit.list;
@@ -310,7 +310,7 @@ export class Finale extends Film {
       if (time > HYPER) {
         const { quest } = game;
         if (quest.single) game.say(won(quest), 8);
-        else { madeIt(); finished(); gotHome(); this.remember(); }
+        else { madeIt(); cameHome(this.friends); finished(); gotHome(); this.remember(); }
         this.go('hjem');
       }
     }
@@ -392,7 +392,7 @@ export class Finale extends Film {
     this.group.visible = false;
     this.music = 'jungel';
     this.crew.dispose();
-    this.home = new Homecoming(this.game, this.friends);
+    this.home = new Homecoming(this.game, this.friends, !this.game.quest.single);
   }
 
   visit(delta) {
@@ -402,7 +402,8 @@ export class Finale extends Film {
     home.update(delta);
     this.music = home.music ?? (this.time > SETTLED ? 'hjem' : 'jungel');
     this.fade(Math.max(1 - smooth(this.time, 0.4, 2.2), home.dark));
-    if (home.done) game.wakeInLobby();
+    if (home.fetch) game.whisk({ to: 'henting', dark: true, friend: home.fetch.id });
+    else if (home.done) game.wakeInLobby();
   }
 
   // Jorda kommer mot deg med natta først. Så går sola opp bak kanten, og du flyr inn over dagen.
