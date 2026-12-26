@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { bendArm } from '../monstre/kropp.js';
-import { Alive } from '../monstre/liv.js';
+import { Alive, mouthOf } from '../monstre/liv.js';
 import { apeFile, chosenApe, smallApeFile } from '../monstre/valgt.js';
 import { wrap } from './smaatt.js';
 
@@ -35,12 +35,35 @@ const EXTRAS = {
     { root: 'Hale1', parent: 'Hofte', place: [-0.09, 0.03, -0.1], turn: [0, 0, 1.5], scale: 1.25 },
   ],
 };
+// Bo har ingen hale, så han får to ører til. Hatten til Pip dekker pannen, så øyet hans sitter lavere.
+const OWN = {
+  bo: { haler: [{ root: 'ØreL', parent: 'Hode', place: [0.165, 0.265, 0.02], turn: [0, 0, 0.8], scale: 1.15 }, { root: 'ØreR', parent: 'Hode', place: [-0.165, 0.265, 0.02], turn: [0, 0, -0.8], scale: 1.15 }] },
+  pip: { oye: [{ ...EXTRAS.oye[0], place: [0.036, 0.146, 0.108] }] },
+};
 export const PLAIN = ['arm', 'armer', 'hode'];   // lett å se
 export const SUBTLE = ['oye', 'hand', 'haler'];  // da må du se nøye
 
+// Vennene har hver sin kropp, i samme rekkefølge som i FRIENDS i apeliv.js: Bo er gorilla, Kiki er samme slags ape som deg, og Pip er kapusiner.
+export const BODIES = ['bo', 'kiki', 'pip'];
+export const bodyOf = (file, who) => file.friends?.[who?.id] ?? file;
+
+// Målene som skiller dem fra den vanlige apen. wide er hvor mye bredere kroppen er, deep hvor mye lenger fram magen går, out hvor hendene
+// settes når den går, room hvor mye mer plass den trenger rundt seg, og crown hvor hendene ligger når den holder dem over hodet. Alt er i meter på en ape i full størrelse, og wide er ganger.
+const PLAIN_BUILD = { wide: 1, deep: 0, out: 0.3, room: 0, crown: 0.8 };
+const BUILDS = { bo: { wide: 1.6, deep: 0.06, out: 0.44, room: 0.22, crown: 0.68 }, pip: { wide: 0.86, deep: -0.02, out: 0.26, room: 0, crown: 0.8 } };
+
 // De ligner på apen du har valgt, så kopiene kan være kopier av deg. Medspillerne har valgt hver sin, se medspillere.js.
+// Uten navn er det den du har valgt, og da følger kroppene til vennene med, se bodyOf.
 const files = new Map();
-export function loadApes(ape = chosenApe()) {
+export function loadApes(ape = null) {
+  if (ape) return loadApe(ape);
+  return Promise.all([loadApe(chosenApe()), ...BODIES.map((b) => loadApe(b).catch((error) => { console.warn(b, error); return null; }))]).then(([mine, ...friends]) => {
+    mine.friends = friends;
+    return mine;
+  });
+}
+
+function loadApe(ape) {
   if (files.has(ape)) return files.get(ape);
   const file = Promise.all([smallApeFile(ape), apeFile(ape)].map(loadFigure)).then(([light, whole]) => {
     const looks = {};
@@ -55,6 +78,7 @@ export function loadApes(ape = chosenApe()) {
       body.parent.add(legs);
       legs.bind(body.skeleton, o.bindMatrix);
     });
+    light.ape = ape;
     return light;
   });
   files.set(ape, file);
@@ -66,6 +90,9 @@ export class Chimp {
   constructor(file, light, group, { x, z, heading, extra = null, legs = false, whole = false }) {
     this.figure = new Figure(file, light, { own: true, whole: whole && ((name) => !name.startsWith(legs ? 'Stubb' : 'Bein')) });
     this.figure.uniforms.uFur.value = 1;
+    this.ape = file.ape;
+    this.build = BUILDS[file.ape] ?? PLAIN_BUILD;
+    if (file.ape) this.figure.uniforms.uMouth.value = mouthOf(file.ape);
     // Med bein er de slik de var før romvesenene tok dem.
     const { meshes } = this.figure;
     for (const m of meshes.filter((m) => m.name.startsWith(legs ? 'Stubb' : 'Bein'))) { m.removeFromParent(); meshes.splice(meshes.indexOf(m), 1); }
@@ -75,11 +102,11 @@ export class Chimp {
     Object.assign(this, { x, z, heading, extra, height: 0, ground: 0, spin: 0, time: Math.random() * 20, grown: 1, pace: 0, nod: V(), limbs: [] });
     this.eyes = this.figure.meshes.filter((m) => m.name.includes('øyne'));
     const { bones } = this.figure;
-    this.own = ['L', 'R'].map((side) => ({ side, bones, out: side === 'L' ? 0.3 : -0.3, ahead: 0.16, big: 1 }));
+    this.own = ['L', 'R'].map((side) => ({ side, bones, out: side === 'L' ? this.build.out : -this.build.out, ahead: 0.16, big: 1 }));
     this.figure.play('Stå');
     this.figure.mixer.update(this.time);
     this.root.updateWorldMatrix(true, true);
-    for (const e of EXTRAS[extra] ?? []) this.sprout(e);
+    for (const e of OWN[file.ape]?.[extra] ?? EXTRAS[extra] ?? []) this.sprout(e);
     this.place();
     this.figure.update(0, this.root.position); // så den har lys på seg fra det første bildet, også mens du er på vei inn
   }
@@ -94,6 +121,7 @@ export class Chimp {
     pair(first, twin);
     figure.bones[parent].add(twin);
     twin.position.set(...place);
+    if (parent !== 'Hode') twin.position.multiply(v.set(this.build.wide, 1, 1 + 4 * this.build.deep)); // utenpå en bredere kropp
     if (parent === root) twin.quaternion.identity();
     twin.quaternion.multiply(turn.setFromEuler(lean.set(...way)));
     twin.scale.setScalar(scale);
@@ -205,7 +233,7 @@ export class Chimp {
       for (const arm of this.own) {
         arm.foot = null;
         const own = !arm.extra && hands?.[arm.side];
-        if (own) this.hold(arm, own, w.set(0, 1, 0), null, 'tak');
+        if (own) this.hold(arm, own, own.way ?? w.set(0, 1, 0), null, 'tak'); // way er dit fingrene peker
         else if (!arm.extra) this.loosen(arm);
         else if (arm.extra) {
           const sway = 0.04 * Math.sin(this.time * 1.3 + arm.out * 9);

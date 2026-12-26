@@ -65,7 +65,7 @@ export class Cage {
     if (this.wait < 0 && far < HEARD && !quiet) {
       this.wait = CALLS[0] + Math.random() * (CALLS[1] - CALLS[0]);
       mate.cry(far < 6 ? 'sjimp-glad' : 'sjimp-klynk2', 1.5);
-      if (far < 7) mate.begin('hop');
+      if (far < 7) mate.begin('hop', { low: true });
     }
     if (far > 4 || !pressed(delta, game, this.lock, game.hands())) return false;
     this.freed = true;
