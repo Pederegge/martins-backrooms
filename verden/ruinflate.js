@@ -1,7 +1,7 @@
 // Flatene i ruinbyen: fotograferte bilder med ruhet, og lys og skygge som er regnet ut på forhånd.
 import * as THREE from 'three';
 import { shared } from './flater.js';
-import { DUSTY, air } from './ruinlys.js';
+import { DUSTY, RELIEF, air } from './ruinlys.js';
 
 // Lysrommet: hvor mye himmel og hvor mye sol som når fram, for hver halve meter i byen.
 // Bildet lages med verktoy/lysrom.js, og må lages på nytt når noe stort flyttes i byen.
@@ -56,14 +56,15 @@ export const LIT = /* glsl */`
 
 // map er fargen og relief er ruheten. deep er hvor ru den er, streaks er regnstriper, dust er støv på det som vender opp.
 // lift er det minste lyset den får, til ting du må kunne se godt selv om de står i skyggen.
+// bump er til ting uten eget bilde av ruheten: da leses den ut av fargen, og tallet er hvor dyp den er i meter.
 // over er et bilde til som ligger i flekker oppå det første, slik grus ligger på asfalt.
-export function surface({ map, relief, over = null, overRelief = null, bright = 1.5, deep = 1, streaks = 0, dust = 0.3, wet = 0, copies = false, lift = 0, side = THREE.FrontSide }) {
+export function surface({ map, relief = null, bump = 0, over = null, overRelief = null, bright = 1.5, deep = 1, streaks = 0, dust = 0.3, wet = 0, copies = false, lift = 0, side = THREE.FrontSide }) {
   return new THREE.ShaderMaterial({
     uniforms: {
-      ...air, uRoom: room, uNoise: shared.uNoise, uMap: { value: map }, uRelief: { value: relief }, uOver: { value: over }, uOverRelief: { value: overRelief },
+      ...air, uFine: shared.uFine, uRoom: room, uNoise: shared.uNoise, uMap: { value: map }, uRelief: { value: relief }, uOver: { value: over }, uOverRelief: { value: overRelief },
       uBright: { value: bright }, uDeep: { value: deep }, uStreaks: { value: streaks }, uDust: { value: dust }, uWet: { value: wet }, uLift: { value: lift },
     },
-    defines: { ...(over && { OVER: 1 }), ...(copies && { COPIES: 1 }) },
+    defines: { ...(bump && { BUMP: bump.toFixed(4) }), ...(over && { OVER: 1 }), ...(copies && { COPIES: 1 }) },
     side,
     vertexShader: /* glsl */`
       attribute vec3 tint; varying vec3 vN, vP, vTint; varying vec2 vUv;
@@ -84,17 +85,24 @@ export function surface({ map, relief, over = null, overRelief = null, bright = 
       varying vec3 vN, vP, vTint; varying vec2 vUv;
       ${DUSTY}
       ${LIT}
+      ${RELIEF}
       void main() {
         vec3 n = normalize(vN);
         if (!gl_FrontFacing) n = -n;
         vec2 cloud = texture2D(uNoise, vP.xz * 0.031 + vP.y * vec2(0.043, 0.027)).rg;
-        vec3 c = texture2D(uMap, vUv).rgb, r = texture2D(uRelief, vUv).rgb;
+        vec3 c = texture2D(uMap, vUv).rgb;
+        #ifdef BUMP
+          vec3 r = vec3(0.5, 0.5, 1.0), m = rough(uMap, vUv, greyOf(c), vP, n, BUMP);
+        #else
+          vec3 r = texture2D(uRelief, vUv).rgb;
+        #endif
         #ifdef OVER
           vec2 other = vUv * 1.37 + 0.31;
           vec3 c2 = texture2D(uOver, other).rgb, r2 = texture2D(uOverRelief, other).rgb;
           float lies = smoothstep(-0.12, 0.12, cloud.r * 1.7 - 1.08 + (1.0 - min(vTint.r, 1.0)) * 1.5 + (dot(c2, vec3(0.33)) - dot(c, vec3(0.33))) * 0.6);
           c = mix(c, c2, lies); r = mix(r, r2, lies);
         #endif
+        #ifndef BUMP
         // Hvilken vei bildet ligger på flaten, så ruheten heller riktig.
         vec3 px = dFdx(vP), py = dFdy(vP); vec2 ux = dFdx(vUv), uy = dFdy(vUv);
         float s = sign(ux.x * uy.y - uy.x * ux.y);
@@ -102,6 +110,7 @@ export function surface({ map, relief, over = null, overRelief = null, bright = 
         float l = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
         vec2 tilt = (r.rg * 2.0 - 1.0) * uDeep;
         vec3 m = normalize(n + (T * tilt.x + B * tilt.y) * l);
+        #endif
         // Sot, regnstriper og støv.
         float up = max(n.y, 0.0), wall = 1.0 - abs(n.y);
         float run = texture2D(uNoise, vec2((vP.x + vP.z) * 0.21, vP.y * 0.017)).g;

@@ -30,9 +30,9 @@ export function loadThings(renderer) {
 
 const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
 
-// Samler tingene i biter på piece meter. Bitene bak deg tegnes ikke, og de langt unna tegnes grovere.
+// Samler tingene i biter på piece meter. Bitene bak deg tegnes ikke, de langt unna tegnes grovere, og lenger unna enn gone er de borte i tåka.
 export class Things {
-  constructor(shapes, { piece = 18, near = 11 } = {}) { Object.assign(this, { shapes, piece, near, bits: new Map(), shade: new Pile() }); }
+  constructor(shapes, { piece = 18, near = 11, gone = 0 } = {}) { Object.assign(this, { shapes, piece, near, gone, bits: new Map(), shade: new Pile() }); }
 
   // floor er høyden på bakken rundt tingen. Med den får tingen en myk skygge der den står.
   add(name, [x, y, z], { turn = 0, size = 1, tilt = 0, roll: lean = 0, tint = 1, floor = null, wide = null } = {}) {
@@ -80,6 +80,7 @@ export class Things {
       const wide = made[0].boundingSphere.radius;
       for (const g of made) { g.translate(-at.x, -at.y, -at.z); g.computeBoundingSphere(); }
       both.addLevel(new THREE.Mesh(made[0], material), 0).addLevel(new THREE.Mesh(made[1], material), Math.min(wide, this.piece * 0.7) + this.near, 0.06);
+      if (this.gone) both.addLevel(new THREE.Object3D(), this.gone, 0.03);
       both.position.copy(at);
       group.add(both);
     }

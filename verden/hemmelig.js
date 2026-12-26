@@ -237,8 +237,25 @@ export class Secret {
     // Et stykke inn på noe som ligger i ro, er et trygt sted å begynne igjen.
     if (under && !under.moves && Math.min(head.x - under.x0, under.x1 - head.x, head.z - under.z0, under.z1 - head.z) > 0.35) this.safe = { x: head.x, z: head.z, h: base };
     this.on = under;
+    this.touchdown(delta, under, base);
     this.tick?.({ game, bane, secret: this, delta, under });
     if (head.y < bane.kill) this.fall();
+  }
+
+  // Du lander: støv ut fra føttene, løse biter, og et dunk som er hardere jo lenger du har vært i lufta.
+  touchdown(delta, under, base) {
+    const { game, bane } = this;
+    const { head } = game;
+    if (game.trip) { this.aloft = 0; return; }
+    if (!under) { this.aloft = game.slings?.hanging ? 0.5 : (this.aloft ?? 0) + delta; return; }
+    const { aloft = 0 } = this;
+    this.aloft = 0;
+    if (aloft < 0.32) return;
+    const hard = THREE.MathUtils.clamp((aloft - 0.3) / 0.9, 0.15, 1);
+    game.world.puffs?.ring(head.x, base, head.z, 0.5 + 0.7 * hard, { many: 5 + Math.round(4 * hard), size: 0.35 + 0.5 * hard, seconds: 0.9, up: 0.25 });
+    bane.shed?.({ x: head.x, y: base + 0.1, z: head.z }, 4 + Math.round(8 * hard), 0.5);
+    game.sound?.from('steg', [head.x, base, head.z], { level: 0.5 + 0.6 * hard, rate: 0.8, reach: 2 });
+    game.shudder?.(0.2 + 0.4 * hard, 60 + 60 * hard);
   }
 
   // Det som skjer mens du er på vei tilbake, og når noe tar deg.

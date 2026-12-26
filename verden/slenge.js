@@ -18,6 +18,8 @@ const RAIL = 4.6;          // farten på en ring som går langs en skinne
 const TIP = 2.4;           // så nær må du være før du får vite hvordan man griper
 const HAND = [0.42, 0.34]; // på skjerm: så langt foran og over øynene er hånden
 
+const WIND = 'vind';       // sløyfa som brukes til lufta forbi ørene
+
 const clamp = THREE.MathUtils.clamp;
 const smooth = THREE.MathUtils.smoothstep;
 const hand = new THREE.Vector3();
@@ -38,6 +40,27 @@ function chain(count = 56) {
     links.push(link);
   }
   return look.join(links);
+}
+
+// Lufta forbi ørene når du slenger deg. Den stiger med farten og dør ut når du lander.
+class Rush {
+  update(game, delta, speed, side) {
+    const { sound } = game;
+    const much = smooth(speed, 2.2, SWIFT);
+    this.level = (this.level ?? 0) + (much - (this.level ?? 0)) * Math.min(1, delta * (much > (this.level ?? 0) ? 6 : 3.5));
+    // Et svakt sus i hånden du henger i, sterkest nederst i svingen der det går fortest.
+    this.beat = (this.beat ?? 0) - delta;
+    if (side && much > 0.1 && this.beat < 0) { this.beat = 0.07; game.shudder?.(0.05 + 0.22 * much * much, 30, side); }
+    if (!sound) return;
+    if (this.sound !== sound) { this.held?.stop(); this.held = null; this.sound = sound; }
+    if (this.level < 0.02) { if (this.held && (this.quiet = (this.quiet ?? 0) + delta) > 2) { this.held.stop(); this.held = null; } if (this.held) this.held.set({ level: 0 }); return; }
+    this.quiet = 0;
+    const ahead = [game.head.x + game.forward.x * 0.7, game.head.y + 0.1, game.head.z + game.forward.z * 0.7];
+    this.held ??= sound.hold(WIND, ahead, { reach: 3 });
+    this.held.set({ level: 0.75 * this.level ** 1.4, rate: 0.85 + 0.5 * this.level, at: ahead });
+  }
+
+  stop() { this.held?.stop(); this.held = null; }
 }
 
 // Tauet tegnes fra festet, gjennom hånden din og ned til enden. Alle tauene tegnes i én omgang.
@@ -94,8 +117,11 @@ export class Slings {
   // wide er hvor langt til hver side det svinger av seg selv, way er veien som [x, z], og phase når på runden det begynner.
   // rail er stedet festet går til når noen henger i det, som [x, y, z].
   // rope er materialet på tauene, og links gjør dem til kjettinger. grip er det man holder i nederst: { geometry, material }.
-  constructor(game, group, list, { rope, grip = null, links = false }) {
+  constructor(game, group, list, { rope, grip = null, links = false, grabbed = null }) {
     this.game = game;
+    this.links = links;
+    this.grabbed = grabbed; // det som drysser når du griper, kalles med stedet og tauet
+    this.rush = new Rush();
     this.time = 0;
     this.held = null;     // det du henger i nå: { sling, side, long, speed }
     this.hands = { L: {}, R: {} };
@@ -185,6 +211,8 @@ export class Slings {
   // Svarer med hvor kroppen skal flyttes, eller null når du ikke henger i noe.
   update(delta, still) {
     const { game } = this;
+    const { velocity, flung } = game.arms;
+    this.rush.update(game, delta, still ? 0 : this.held ? this.held.speed.length() : flung ? Math.hypot(velocity.x, velocity.y, velocity.z) : 0, this.held?.side);
     if (still) { this.drop(false); return null; }
     this.sway(delta);
     let active = null;
@@ -216,8 +244,10 @@ export class Slings {
     if (this.held && this.held.sling !== sling) this.leave(this.held.sling);
     this.held = { sling, side, long: Math.max(0.2, Math.min(long, sling.long)), speed: speed.clampLength(0, SWIFT), arm: new THREE.Vector3(), from: at.clone().sub(game.head), gone: 0 };
     known = true;
-    game.sound?.from('knirk', at.toArray(), { level: 0.55, rate: 1.5, reach: 2 });
-    game.shudder?.(0.5, 45, side);
+    const hard = smooth(speed.length(), 1, SWIFT); // jo fortere du kommer, jo hardere rykker det
+    game.sound?.from(this.links ? 'kjetting' : 'knirk', at.toArray(), { level: 0.45 + 0.4 * hard, rate: this.links ? 1.15 : 1.5, reach: 2 });
+    this.grabbed?.(at, sling, hard);
+    game.shudder?.(0.45 + 0.4 * hard, 45 + 60 * hard, side);
   }
 
   // Tauet du slapp, svinger videre av seg selv.
@@ -336,6 +366,6 @@ export class Slings {
     if (this.grips) for (const name of ['place', 'turn']) this.grips.geometry.attributes[name].needsUpdate = true;
   }
 
-  dispose() { if (this.game.slings === this) this.game.slings = null; }
+  dispose() { this.rush.stop(); if (this.game.slings === this) this.game.slings = null; }
 }
 
