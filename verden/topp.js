@@ -102,6 +102,7 @@ export class Treetop {
     }
     this.out ||= head.y > FLOOR + 0.35; // hodet er over løvet for første gang
     if (head.y < RISE && !game.trip && !this.arrive) {
+      if (head.y - this.bane.floorFor(head.x, head.z, head.y) < 1.2 && head.y < RISE - 3) { this.swap(false); return; } // du står trygt på bakken
       if (this.through(head.x, head.z)) { this.rustle(game.swims ? 1.2 : 0.5); this.swap(false); return; }
       this.rustle(1.2);
       chapter.fall(); // løvet tar imot deg, og du står der du sto

@@ -5,7 +5,7 @@ import { loadFoam, FOAM } from './bolger.js';
 import { Shade, leafy, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, butterflies, idol, loadBeasts, pour } from './dyr.js';
 import { finish, sign } from './hemmelig.js';
-import { MOODS, Pile, falling, grit, gritMany, picture, tuftsOfPalm, cards } from './ruinlys.js';
+import { MOODS, Pile, falling, grit, gritMany, picture, skyDome, tuftsOfPalm, cards } from './ruinlys.js';
 import { Terrain } from './terreng.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
 import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
@@ -13,6 +13,7 @@ import { leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildFerd } from './villferdbygg.js';
 import { buildTop } from './toppbygg.js';
+import { shared } from './flater.js';
 
 // Sola står fast mens den er oppe, og månen står et annet sted. Skyggene tegnes på nytt når de bytter, midt i skumringen.
 export const SUN = [-0.55, 0.62, -0.42];
@@ -661,7 +662,8 @@ export async function build(bane, renderer) {
   };
   bane.reshade = () => { for (const s of [shades.sun, shades.moon]) if (s) s.drawn = false; shade.use(); };
   bane.castToo = (object) => { shades.sun.scene.add(object); }; // månen bruker de samme tingene
-  const world = await finish(bane, renderer, all, { mood: 'jungeldag', fog: [0.4, 0.42, 0.34], dispose: () => { shades.sun.dispose(); shades.moon?.dispose(); top?.dispose(); }, update: (delta, head) => {
+  group.add(skyDome(shared.uNoise)); // toppen har sin egen himmel
+  const world = await finish(bane, renderer, all, { sky: false, mood: 'jungeldag', fog: [0.4, 0.42, 0.34], dispose: () => { shades.sun.dispose(); shades.moon?.dispose(); top?.dispose(); }, update: (delta, head) => {
     if (bane.aloft) return;
     meadow.update(head);
     if (bane.game) parrots.update(delta, bane.game);

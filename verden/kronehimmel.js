@@ -58,11 +58,12 @@ export function land(x, z) {
 }
 
 // Alt landet i ett: ringer som blir bredere jo lenger ut de er.
-export function country() {
+// from er hvor langt fra midten landet begynner. Innenfor er det bare trekroner.
+export function country(from = NEAR) {
   const [around, out] = [230, 118];
   const position = [];
   for (let j = 0; j <= out; j++) {
-    const r = NEAR * (FAR / NEAR) ** (j / out);
+    const r = from * (FAR / from) ** (j / out);
     for (let i = 0; i <= around; i++) {
       const a = ((i % around) / around) * Math.PI * 2;
       const [x, z] = [MIDDLE.x + Math.sin(a) * r, MIDDLE.z - Math.cos(a) * r];
@@ -196,6 +197,8 @@ export function heaven() {
         float a = texture2D(uNoise, q * vec2(0.05, 0.085) + uTime * vec2(0.0011, 0.0005)).r, b = texture2D(uNoise, q * vec2(0.13, 0.27) - uTime * vec2(0.0007, 0.0012)).g, e = texture2D(uNoise, q * vec2(0.4, 0.8) + uTime * 0.0016).r;
         return smoothstep(0.47, 0.86, a * 0.6 + b * 0.36 + e * 0.16);
       }
+      // De store, runde skyene som står langs horisonten.
+      float puff(vec2 q) { return 0.5 * texture2D(uNoise, q).r + 0.31 * texture2D(uNoise, q * vec2(3.0, 2.6) + 0.3).g + 0.19 * texture2D(uNoise, q * vec2(8.0, 7.0) + uTime * 0.0012).r; }
       // Et slør av nordlys. k skiller dem fra hverandre.
       vec3 curtain(vec3 w, float k) {
         float a = atan(w.x, -w.z), fold = texture2D(uNoise, vec2(a * 0.21 + k + uTime * 0.0021, k * 0.7 + uTime * 0.0013)).r - 0.5;
@@ -226,6 +229,18 @@ export function heaven() {
             vec3 from = normalize(vec3(r.x * 2.0 - 1.0, 0.45 + 0.4 * r.y, -0.3 - r.z)), go = normalize(cross(from, vec3(r.y - 0.5, 1.0, r.x)) + vec3(0.0, -0.45, 0.0));
             vec3 rel = w - from; float s = dot(rel, go), side = length(rel - go * s), tip = t * 0.75;
             c += vec3(0.8, 0.9, 1.0) * uNight * smoothstep(0.0035, 0.0008, side) * smoothstep(tip - 0.26, tip, s) * step(s, tip) * smoothstep(0.9, 0.5, t);
+          }
+        }
+        if (w.y > 0.02 && w.y < 0.62) {
+          vec2 q = vec2(atan(w.x, -w.z) * 0.47746 + uTime * 0.00035, w.y * 1.15), side = normalize(vec2(sign(dot(w, cross(vec3(0.0, 1.0, 0.0), uWay))) * -0.7, 0.8));
+          float tall = texture2D(uNoise, vec2(q.x * 0.6667 + 0.1, 0.37)).g; // hvor høyt de tårner seg opp her
+          float edge = 0.43 + 0.3 * smoothstep(0.05, 0.14 + 0.6 * smoothstep(0.4, 0.75, tall), w.y) + 0.12 * smoothstep(0.08, 0.02, w.y);
+          float body = puff(q) - edge, much = smoothstep(0.0, 0.03, body);
+          if (much > 0.0) {
+            float lit = clamp(0.52 + (puff(q) - puff(q + side * 0.03)) * 7.0 - body * 1.1, 0.0, 1.0);
+            vec3 dark = c * 0.42 + uSoft * 0.3, bright = c * 0.5 + uGlowing * (0.45 + 0.4 * near * near) + uSunny * (0.26 + 0.2 * near) + uSoft * 0.4;
+            vec3 cloud = mix(dark, bright, lit) + uSunny * 0.5 * pow(near, 6.0) * smoothstep(0.06, 0.0, body);
+            c = mix(c, mix(cloud, c, 0.35 * smoothstep(0.16, 0.03, w.y)), much * (0.94 - 0.55 * uNight));
           }
         }
         float up = smoothstep(0.015, 0.2, w.y);
