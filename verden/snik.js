@@ -221,7 +221,7 @@ export class Watch extends Guard {
     } else if (this.state === 'hører') {
       if (this.time < 0.8) this.look(Math.atan2(this.lure.x - this.x, this.lure.z - this.z), delta, 5);
       else if (this.time < 16 && flat(this, this.lure) > 1.1 && !this.there) {
-        if (this.doing !== 'Gå') this.play('Gå', { speed: 1.4 });
+        if (this.doing !== 'Gå') this.play('Gå', { speed: 1.6 });
         if (!this.walk(delta, this.lure, WALK * 1.4)) this.there = this.time;
       } else {
         if (!this.there) this.there = this.time;
@@ -231,12 +231,12 @@ export class Watch extends Guard {
       }
     } else if (this.state === 'alarm' && !this.ran) {
       this.look(Math.atan2(known.x - this.x, known.z - this.z), delta, 6);
-      if (this.time > START) { this.ran = true; this.play('Jakt', { fade: 0.15, speed: 1.1 }); }
+      if (this.time > START) { this.ran = true; this.play('Jakt', { fade: 0.15, speed: 0.8 }); }
     } else if (this.state === 'alarm') {
       if (lost < 1.5) this.lure = null;
       const goal = this.lure ?? known ?? head;
       if (flat(this, goal) > 0.9) {
-        if (this.doing !== 'Jakt') this.play('Jakt', { fade: 0.2, speed: 1.1 });
+        if (this.doing !== 'Jakt') this.play('Jakt', { fade: 0.2, speed: 0.8 });
         if (!this.walk(delta, goal, this.lure ? RUSH * 0.7 : RUSH)) this.lure = this.somewhere(known);
         this.there = 0;
       } else if (lost > 0.3) {
@@ -252,7 +252,7 @@ export class Watch extends Guard {
         this.stuck = true;
         if (flat(this, head) < GUARD.spear[1] + 0.3 && Math.abs(head.y - 0.7 - this.y) < 1.7 && !behindWall(this.bane.walls, this.position, head)) what = 'tatt';
       }
-      if (this.time > 1) { this.state = 'alarm'; this.time = 0; this.play('Jakt', { fade: 0.15, speed: 1.1 }); }
+      if (this.time > 1) { this.state = 'alarm'; this.time = 0; this.play('Jakt', { fade: 0.15, speed: 0.8 }); }
     }
     const sight = alarm && lost > 1 ? SEEKS : SIGHT;
     this.strength = this.up ? this.looks(head, alarm, sight) : 0;
