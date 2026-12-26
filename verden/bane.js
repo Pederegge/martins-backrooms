@@ -368,7 +368,7 @@ export const martinsKart = () => loadMap('martins-kart');
 // Henter koden og kartene til alle banene mens forsiden står åpen, så hele turen blir med samme utgave.
 export const holdAll = () => Promise.allSettled([
   ...Object.values(MAPS).map((path) => (path.endsWith('.js') ? import(path) : sameJson(new URL(path, import.meta.url)))),
-  sameJson(new URL('./rom/gulerom.json', import.meta.url)), import('./gulerom.js'), import('./oykapittel.js'), import('./ruinkapittel.js'),
+  ...['gulerom', 'kjeller', 'sikt'].map((name) => sameJson(new URL(`./rom/${name}.json`, import.meta.url))), import('./gulerom.js'), import('./oykapittel.js'), import('./ruinkapittel.js'),
 ]);
 
 // portal er den du kom gjennom. Den kan si hvilken etasje det neste kartet er.
