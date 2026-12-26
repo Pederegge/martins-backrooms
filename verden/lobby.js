@@ -334,6 +334,7 @@ export class Lobby {
     this.sofa = new SofaCorner(this);
     if (!closed) this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
     this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
+    if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, WIDE[1], 1.05, -Math.PI / 2));
     if (closed) {
       const shut = new Shutters(this);
       shut.add(this.wall(this.group, WIDE[0], 5.35, Math.PI / 2), 'SHOP', { x: -0.22, wide: 2.3 });
@@ -342,7 +343,6 @@ export class Lobby {
       this.toys.close();
       shut.lid(this.group);
     } else {
-      if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, WIDE[1], 1.05, -Math.PI / 2));
       this.book = new Book(this.game, this.wall(this.group, -2, 0, 0));
       this.max = new MaxCorner(this, this.wall(this.group, WIDE[0], 3, Math.PI / 2));
     }
