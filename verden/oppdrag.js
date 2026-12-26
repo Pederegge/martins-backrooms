@@ -388,7 +388,7 @@ export class Quest {
   greet() {
     if (this.begun && !this.chapter && !this.fight) return;
     const goal = this.chapter?.hello ?? {
-      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() ? 'The story starts here!\nFollow the lights.' : 'They took your friends!\nFollow the lights.',
+      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() ? 'The story starts here!\nFollow the lights.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: `${this.fight?.friends.ids.length === 0 ? '' : 'Keep your friends alive!\n'}${this.fight?.wave ? 'Get ready!' : 'Pull out the sword.'}`,
       havet: this.single ? 'Find the 3 pearls.' : 'Kiki is not here!\nFind the 3 pearls.',

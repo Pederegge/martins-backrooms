@@ -154,9 +154,11 @@ export class Lessons {
     if (this.choice) { this.choose(delta); return; }
     if (this.now >= LESSONS.length) { this.free = (this.free ?? 0) + delta; this.group.visible = false; return; }
     const l = LESSONS[this.now];
+    if (this.hold) { this.group.visible = false; return; } // Bo rydder veien først
+    this.group.visible = true;
     this.time += delta;
     this.told += delta;
-    if (this.told > AGAIN && this.time > 1.2) { this.told = 0; game.say(game.inVR ? l.vr : l.screen, 5); }
+    if (this.told > AGAIN && this.time > 1.2 && !game.note.visible) { this.told = 0; game.say(game.inVR ? l.vr : l.screen, 5); }
     const at = this.spot(l);
     this.banana.position.copy(at).y += 0.05 * Math.sin(this.clock * 2);
     this.banana.rotation.set(0.3, this.clock * 1.4, 0.2);
