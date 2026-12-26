@@ -18,6 +18,9 @@ export const FIRE = 3;
 // Fargen på væsken i en tank på romskipet. i er nummeret i bane.things.
 export const tankColour = (i) => (i % 3 ? [0.1, 0.62, 0.5] : [0.4, 0.2, 0.7]);
 
+// Fargen på lyset i rommet bak en rute. Den er den samme som i ombord.js.
+export const glassColour = (seed) => ((seed * 3.7) % 1 < 0.6 ? [0.5, 0.85, 0.8] : [0.85, 0.75, 0.5]);
+
 export function lampGroup(lamp) {
   if (lamp.mode !== 'flimrer') return STEADY;
   return (lamp.x * 7 + lamp.y * 13) % 2 ? FLICKER_A : FLICKER_B;
@@ -65,6 +68,12 @@ export class Light {
         this.sources.push({ x, z, y: ground + 1.35, rgb: [1, 1, 1], group: FIRE, power: 4.2, down: null, corners: [[-0.15, 0], [0.15, 0]] });
       }
     }
+    // Rommene bak rutene på skipet lyser inn, og så gjør viftene.
+    for (const w of bane.fittings?.windows ?? []) {
+      const out = [Math.sin(w.turn), Math.cos(w.turn)];
+      this.sources.push({ x: w.x + out[0] * 0.5, z: w.z + out[1] * 0.5, y: 1.45, rgb: w.view ? glassColour(w.seed) : [0.3, 0.42, 0.7], group: STEADY, power: w.view ? 2.6 : 1.1, down: null, reach: 7, corners: [[0, 0]] });
+    }
+    for (const f of bane.fittings?.fans ?? []) this.sources.push({ x: f.x + Math.sin(f.turn) * 0.7, z: f.z + Math.cos(f.turn) * 0.7, y: 1.7, rgb: [0.75, 0.88, 1], group: STEADY, power: 2.6, down: null, reach: 7, corners: [[0, 0]] });
     this.houses = bane.things.filter((t) => t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)).map((t) => ({
       x0: t.x * CELL, x1: (t.x + t.w) * CELL, z0: t.y * CELL, z1: (t.y + t.h) * CELL,
       top: bane.groundAt((t.x + t.w / 2) * CELL, (t.y + t.h / 2) * CELL) + t.floors * HEIGHT + 0.8,
