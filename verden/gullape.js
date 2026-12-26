@@ -553,12 +553,12 @@ export class Duel {
     if (who === this.me) {
       game.sound.once('jubel');
       game.shudder(1, 400);
-      game.say(`You are\n${DUEL_NAME.toUpperCase()}!`, 3);
+      game.say(`You are the\nCOCONUT KING!`, 3);
       return;
     }
     const b = this.find(who.id)?.bot;
     if (b) { b.stop('beat', 0.8); this.apes.flash(b, 2.4); }
-    game.say(`${who.name} is\n${DUEL_NAME.toUpperCase()}!`, 2.6);
+    game.say(`${who.name} is the\nCOCONUT KING!`, 2.6);
   }
 
   // Gullnøtten ligger der gullapen falt.
@@ -703,7 +703,7 @@ export class Duel {
     return [`${['1st', '2nd', '3rd', '4th', '5th'][place - 1]}  ${me.score}`, `${Math.floor(match.time / 60)}:${String(Math.floor(match.time % 60)).padStart(2, '0')}`];
   }
 
-  get below() { return this.match.isGold('you') ? `${DUEL_NAME}!` : this.best ? `Best ${this.best}` : 'Bonks'; }
+  get below() { return this.match.isGold('you') ? 'Coconut king!' : this.best ? `Best ${this.best}` : 'Bonks'; }
 
   get mood() {
     const { match } = this;

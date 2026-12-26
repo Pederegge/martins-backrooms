@@ -134,7 +134,7 @@ export const DISGUISES = {
 };
 
 // Navnet på modusen der alle er mot alle. Det står bare her. Nøkkelen er duell, og den endres ikke, for den er i lagringen til folk.
-export const DUEL_NAME = 'King Coconut';
+export const DUEL_NAME = 'Gun Ape PvP';
 // Alle mot alle. Tidene er i sekunder, avstandene i meter, og liv og skade i hjerter.
 export const DUEL = {
   bots: 3, time: 240, health: 4,
