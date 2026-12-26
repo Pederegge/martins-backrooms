@@ -184,14 +184,14 @@ export function fungus() {
           float dot_ = smoothstep(size, size - 0.07, length(q + (grain - 0.5) * 0.12));
           c = mix(skin * (0.7 + 0.6 * grain), vec3(0.78, 0.74, 0.62) * (0.8 + 0.4 * grain), dot_);
           c = mix(c, c * 0.55, smoothstep(0.8, 1.0, r));
-          glow = shine * (dot_ * (0.75 * uNight * beat + 1.4 * vHit) + 0.12 * uNight + 0.25 * vHit);
+          glow = shine * (dot_ * (1.9 * uNight * beat + 1.4 * vHit) + 0.26 * uNight + 0.25 * vHit);
         } else if (vCap > 0.5) {
           float gill = 0.5 + 0.5 * sin(atan(vAt.z, vAt.x) * 64.0);
           c = vec3(0.6, 0.52, 0.4) * (0.45 + 0.5 * gill) * (0.35 + 0.65 * r);
-          glow = shine * (0.3 + 0.55 * gill) * uNight * beat * (0.4 + 0.6 * (1.0 - r));
+          glow = shine * (0.7 + 1.1 * gill) * uNight * beat * (0.4 + 0.6 * (1.0 - r));
         } else {
           c = vec3(0.62, 0.56, 0.44) * (0.65 + 0.5 * texture2D(uNoise, vec2(atan(vAt.z, vAt.x) * 1.3, vP.y * 0.12) + vSeed).r) * (0.5 + 0.5 * smoothstep(0.0, 0.25, vAt.y));
-          glow = shine * 0.1 * uNight * smoothstep(0.5, 1.0, vAt.y);
+          glow = shine * 0.3 * uNight * smoothstep(0.5, 1.0, vAt.y);
         }
         float open = mix(0.12, 1.0, reaches(vP, n)), rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
         vec3 light = uSoft * (0.72 + 0.4 * n.y) + uSunny * max(dot(n, uWay) * 0.8 + 0.2, 0.0) * open + gazeOn(vP, n);

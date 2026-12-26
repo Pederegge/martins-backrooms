@@ -629,7 +629,8 @@ export async function build(bane, renderer) {
   const eyes = watchers(TREES.filter((t) => !t.ring).slice(0, 70).map((t, i) => { const a = roll(i * 3) * 6.28; const [x, z] = [t.x + Math.cos(a) * (t.r + 0.5), t.z + Math.sin(a) * (t.r + 0.5)]; return [x, ground.at(x, z) + (i % 4 ? 0.35 + 0.4 * roll(i) : 3 + 3 * roll(i)), z, roll(i * 5 + 1)]; }));
   const rays = shafts([[76, 84], [66, 74], [50, 78], [90, 84], [62, 100], [44, 100], [108, 100], [112, 82], [128, 84], [98, 66], [34, 90], [88, 110]].map(([x, z], i) => ({ at: [x, ground.at(x, z), z], wide: 0.9 + 1.4 * roll(i * 3), long: 26 })), SUN, [1, 0.86, 0.56], 0.17);
   const pollen = falling(160, { speed: 0.1, wide: 16, size: 0.02, tint: [1, 0.9, 0.6], alpha: 0.7, wind: [0.9, 0.3] });
-  group.add(parrots.group, flutter, flies, eyes, rays, pollen, heavens(MOON));
+  const sky = heavens(MOON);
+  group.add(parrots.group, flutter, flies, eyes, rays, pollen, sky);
 
   const casters = meshes.map((m) => ({ geometry: m.geometry, ...(m.name.startsWith('leaf') && { map: leaves }) }));
   casters.push({ geometry: palms[0].geometry }, { geometry: palms[1].geometry, map: palm });
@@ -649,15 +650,15 @@ export async function build(bane, renderer) {
   };
   bane.vines = { grabbed, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
-  Object.assign(bane, { scenery: { mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
+  Object.assign(bane, { scenery: { mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
   let shade = shades.sun;
   bane.shine = (which) => { // bytter mellom sola og månen
-    if (which === 'moon' && !shades.moon) { shades.moon = new Shade(renderer, casters, middle, MOON, 92); shades.moon.scene.add(mushrooms.shade.clone()); }
+    if (which === 'moon' && !shades.moon) { shades.moon = new Shade(renderer, [], middle, MOON, 92); shades.moon.scene = shades.sun.scene; }
     shade = shades[which];
     shade.use();
   };
   bane.reshade = () => { for (const s of [shades.sun, shades.moon]) if (s) s.drawn = false; shade.use(); };
-  bane.castToo = (object) => { for (const s of [shades.sun, shades.moon]) s?.scene.add(object); };
+  bane.castToo = (object) => { shades.sun.scene.add(object); }; // månen bruker de samme tingene
   const world = await finish(bane, renderer, group, { mood: 'jungeldag', fog: [0.4, 0.42, 0.34], dispose: () => { shades.sun.dispose(); shades.moon?.dispose(); }, update: (delta, head) => {
     meadow.update(head);
     if (bane.game) parrots.update(delta, bane.game);
