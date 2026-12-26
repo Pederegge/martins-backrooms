@@ -235,14 +235,35 @@ export function bubbles() {
   });
 }
 
-// Vannet bak alt annet. Det tegnes først, og bare når du er under.
+// Det som er bak alt annet: vannet når du er under, og nattehimmelen når du er oppe. Det tegnes først.
+// Himmelen er lysest nederst, så du ser hvor havet slutter. Rett under den er vannet svart.
 function depths() {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.ShaderMaterial({
     uniforms: look.shared, side: THREE.BackSide, depthTest: false, depthWrite: false,
-    vertexShader: `uniform float uDeep; varying vec3 vWay; void main() { vWay = position; gl_Position = uDeep > 0.0 ? projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0) : vec4(2.0, 2.0, 2.0, 1.0); }`,
-    fragmentShader: `varying vec3 vWay; ${look.FINISH} void main() { gl_FragColor = vec4(finish(waterAt(normalize(vWay))), 1.0);
-      #include <colorspace_fragment>
-    }`,
+    vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; varying vec3 vWay;
+      ${look.FINISH}
+      vec3 night(vec3 way) {
+        float moon = max(dot(way, normalize(vec3(${look.MOON.join(', ')}))), 0.0), up = max(way.y, 0.0);
+        vec3 c = mix(vec3(0.014, 0.024, 0.035), vec3(0.002, 0.005, 0.011), smoothstep(0.0, 0.55, up)) + vec3(0.022, 0.034, 0.042) * pow(moon, 5.0);
+        // Skyene ligger flatt over deg, så de blir tettere og lavere mot horisonten. De nær månen har lys kant.
+        vec2 at = way.xz / (up + 0.16);
+        float puff = texture2D(uNoise, at * 0.05 + vec2(uTime * 0.0011, 0.0)).r * 0.6 + texture2D(uNoise, at * 0.14 - vec2(uTime * 0.0016, 0.3)).g * 0.4;
+        float cloud = smoothstep(0.46, 0.68, puff);
+        vec2 cell = floor(at * 26.0), in_ = fract(at * 26.0) - 0.5;
+        vec3 h = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
+        c += vec3(0.20, 0.25, 0.30) * step(0.86, h.z) * smoothstep(0.085, 0.02, length(in_ - (h.xy - 0.5) * 0.7)) * (0.3 + h.x) * (1.0 - cloud) * smoothstep(0.08, 0.35, up);
+        vec3 lit = vec3(0.010, 0.017, 0.024) + vec3(0.075, 0.105, 0.125) * pow(moon, 7.0) * smoothstep(0.78, 0.5, puff) + vec3(0.010, 0.015, 0.018) * smoothstep(0.5, 0.8, puff);
+        c = mix(c, lit, cloud * 0.85 * smoothstep(0.0, 0.12, up));
+        // Langt ute speiler vannet himmelen, og nærmere er det svart.
+        return mix(vec3(0.0007, 0.0012, 0.0016) + vec3(0.007, 0.012, 0.018) * exp(way.y * 26.0), c, smoothstep(-0.004, 0.006, way.y));
+      }
+      void main() {
+        vec3 way = normalize(vWay);
+        gl_FragColor = vec4(finish(uDeep > 0.0 ? waterAt(way) : night(way)), 1.0);
+        #include <colorspace_fragment>
+      }`,
   }));
   mesh.renderOrder = -100;
   mesh.frustumCulled = false;

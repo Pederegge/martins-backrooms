@@ -62,7 +62,7 @@ export class Blasts {
         if (vFlash > 0.5) { float f = pow(max(1.0 - r, 0.0), 2.4) * (1.0 - vAge); gl_FragColor = vec4(vec3(1.0, 0.8, 0.5) * f * uDim * vNear, 0.0); }
         else {
           float n = texture2D(uNoise, vAt * 0.16 + vSeed - vec2(0.0, vAge * 0.09)).r * 0.65 + texture2D(uNoise, vAt * 0.43 - vSeed + vAge * 0.05).g * 0.35;
-          float shape = smoothstep(1.0, 0.35, r + (0.5 - n) * 1.1);
+          float shape = smoothstep(1.0, 0.35, r + (0.5 - n) * 1.1) * smoothstep(1.0, 0.7, r); // borte før kanten av flaten, ellers synes den som en rett strek
           float hot = clamp(1.25 - vAge * 2.6 + (n - 0.5) * 2.2 - r * 0.45, 0.0, 1.0);
           vec3 flame = mix(vec3(0.5, 0.05, 0.01), mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.86, 0.52), smoothstep(0.55, 1.0, hot)), smoothstep(0.05, 0.55, hot));
           vec3 smoke = vec3(0.10, 0.09, 0.09) + uSoft * 0.22 * n;

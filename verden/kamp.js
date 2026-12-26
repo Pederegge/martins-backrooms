@@ -20,6 +20,7 @@ const MANY = WAVES.filter((w) => !w.boss).length;
 const REST = 7;      // sekunder mellom delen er tatt og neste bølge
 const SHOTS = 4;     // så mange treff tåler konsollen
 const NUDGE = 14;    // sekunder før du får et hint til
+const MARVEL = 4.5;  // sekunder du får se illusjonen rase før du blir bedt om å løpe
 // Hver gang du mister et liv i en bølge, går den litt roligere for seg: lengre varsel, lengre pauser og færre oppe samtidig.
 const MERCY = { windup: 0.2, pause: 0.5, most: 3 }; // og ikke roligere enn etter så mange liv
 
@@ -89,10 +90,19 @@ export class Fight {
       if (prize) {
         this.state = 'del';
         this.part = quest.addItem(prize, this.spot);
-        game.say(prize === 'blaster' ? 'Take his blaster.' : 'Take the sword part.', 4);
+        this.wait = 0;
       } else this.showMachine();
     }
-    if (state === 'del' && this.part.taken) this.rest(REST);
+    if (this.state === 'del' && this.part.taken) this.rest(REST);
+    else if (this.state === 'del' && this.wait <= 0) {
+      this.wait = NUDGE;
+      game.say(this.part.kind === 'blaster' ? 'Take his blaster.' : 'Take the sword part.', 4);
+    }
+    // Først ser du arenaen gå i stykker, så får du beskjed om å løpe. Porten er åpen hele tiden.
+    if (state === 'ferdig' && this.wait <= 0) {
+      this.wait = Infinity;
+      game.say('Get out!', 6);
+    }
     if (state === 'konsoll' && this.wait <= 0) {
       this.wait = NUDGE;
       game.say('Shoot the green orb!\nHold to charge.', 5);
@@ -139,7 +149,7 @@ export class Fight {
     game.world.setAlarm(true);
     game.sound.once('nokkel');
     game.sound.shine('stor', 16);
-    game.say('Get out!', 6);
+    this.wait = MARVEL;
     const gate = quest.bane.things.find((t) => t.type === 'portal');
     if (gate) this.friends.leave({ x: (gate.x + 0.5) * CELL, z: (gate.y + 0.5) * CELL });
   }

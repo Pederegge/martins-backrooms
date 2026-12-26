@@ -23,7 +23,7 @@ export function buildOutdoors(parts, bane, set) {
   const lamps = lanterns(bane, parts.light);
   const meshes = [];
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (bane.outdoorsAt(x, y)) grassCell(parts, bane, x, y);
-  for (const hill of bane.hills) if (hill.ghost) ghostHill(parts, hill);
+  for (const hill of bane.hills) if (hill.ghost) ghostHill(parts, bane, hill);
   const glass = [];
   for (const [i, t] of bane.things.filter((thing) => thing.type === 'hus').entries()) new House(parts, bane, t, i, glass);
   if (glass.length) meshes.push(windows(glass, set.rooms));
@@ -81,21 +81,27 @@ function stitch(part, first, columns, rows, flip) {
   }
 }
 
+// Hvor høy bakken ser ut til å være. Spøkelsesbakkene har samme form som de ekte, men man går rett gjennom dem.
+const rise = (hill, far) => hill.h * THREE.MathUtils.smoothstep((hill.foot - far) / (hill.foot - hill.top), 0, 1);
+const seenAt = (bane, x, z) => bane.hills.reduce((high, b) => (b.ghost ? Math.max(high, rise(b, Math.hypot(x - b.x, z - b.z))) : high), bane.groundAt(x, z));
+
 // En bakke man kan gå rett gjennom. Den synes både utenfra og innenfra.
-function ghostHill(parts, hill) {
+function ghostHill(parts, bane, hill) {
   const part = parts.get(`floor${GRASS}`, Math.floor(hill.x / CELL), Math.floor(hill.z / CELL));
-  const [around, up] = [28, 9];
+  const [around, up] = [36, 12];
   for (const inside of [false, true]) {
     const first = part.position.length / 3;
     for (let j = 0; j <= up; j++) {
-      const a = (j / up) * Math.PI / 2;
+      const far = hill.foot * (1 - j / up);
+      const steep = (rise(hill, far - 0.05) - rise(hill, far + 0.05)) / 0.1;
+      const long = Math.hypot(steep, 1);
       for (let i = 0; i <= around; i++) {
         const b = (i / around) * Math.PI * 2;
-        const n = [Math.cos(b) * Math.cos(a), Math.sin(a), Math.sin(b) * Math.cos(a)];
-        const p = [hill.x + n[0] * hill.foot, n[1] * hill.h - 0.05, hill.z + n[2] * hill.foot];
-        const light = new Float32Array(10);
-        light.set(dusk(...n));
-        parts.point(part, p, [(p[0] + p[1]) / 2.6, (p[2] + p[1]) / 2.6], light, inside ? 0.35 : 0.9);
+        const [x, z] = [hill.x + Math.cos(b) * far, hill.z + Math.sin(b) * far];
+        // Kanten ligger så vidt over gresset, så den går i ett med det.
+        const p = [x, Math.max(rise(hill, far) + 0.012, bane.groundAt(x, z) + 0.012), z];
+        const n = [Math.cos(b) * steep / long, 1 / long, Math.sin(b) * steep / long];
+        parts.point(part, p, [x / 2.6, z / 2.6], dusk(...n, parts.light.open(x, p[1] + 0.2, z)).concat(0, 0, 0, 0, 0, 0, 0), inside ? 0.35 : 1);
       }
     }
     stitch(part, first, around, up, !inside);
@@ -152,7 +158,9 @@ function grassTufts(bane, light) {
     // Hele tufsen må stå ute, ellers kommer strå opp gjennom gulvet inne i husene.
     if (![[0, 0], [0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]].every(([a, b]) => bane.outdoorsAt(Math.floor((x + a) / CELL), Math.floor((z + b) / CELL)))) continue;
     const size = 0.26 + 0.34 * roll(i + 0.5);
-    out.push({ place: [x, bane.groundAt(x, z) - 0.04, z, roll(i + 0.9)], size: [size * 1.9, size], tint: [...dusk(...normalAt(bane, x, z), light.open(x, bane.groundAt(x, z) + 0.2, z)), 0] });
+    const seen = seenAt(bane, x, z);
+    const up = seen > bane.groundAt(x, z) + 0.05 ? seen + 0.03 : seen - 0.04; // røttene skal ikke synes inne i en spøkelsesbakke
+    out.push({ place: [x, up, z, roll(i + 0.9)], size: [size * 1.9, size], tint: [...dusk(...normalAt(bane, x, z), light.open(x, bane.groundAt(x, z) + 0.2, z)), 0] });
   }
   return out;
 }

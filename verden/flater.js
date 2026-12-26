@@ -657,6 +657,7 @@ export function water() {
           // Mot kanten av kartet går sjøen i ett med mørket.
           vec2 off = abs(vWorld.xz - ${(WORLD / 2).toFixed(1)});
           c *= smoothstep(28.0, 18.0, max(off.x, off.y));
+          if (toPoint.y < 0.0) c += vec3(0.007, 0.012, 0.018) * exp(toPoint.y / d * 26.0); // himmelen, helt ute mot kanten
         }
         gl_FragColor = vec4(finish(c), max(mix(thick, 0.96, fresnel), f));
         #include <colorspace_fragment>

@@ -1,6 +1,7 @@
 // Inne i husene på gresset: karmer rundt vinduene, bjelker i taket, en ramme rundt lampa, hyller og bilder på veggene, og et teppe.
-// Alt samles med Parts, så et hus koster bare et par tegnekall. Ingenting står på gulvet, for der drar du deg fram med hendene.
+// Alt samles med Parts, så et hus koster bare et par tegnekall. Møblene på gulvet står i stueting.js.
 import { CELL, HEIGHT, HOUSE } from './bane.js';
+import { pipes } from './stueting.js';
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 const FACE = 0.1;                              // så langt inne i rommet begynner veggen
@@ -15,6 +16,7 @@ class Room {
     this.beams();
     for (const lamp of bane.things) if (lamp.type === 'lampe' && this.has(lamp.x, lamp.y)) this.shade(lamp);
     this.rug();
+    for (const { x, z, from, to } of pipes(bane)) if (this.has(Math.floor(x / CELL), Math.floor(z / CELL))) this.box(x - 0.055, from, z - 0.055, x + 0.055, to, z + 0.055, DARK, { skip: 'tb', shade: 0.7 });
   }
 
   has(x, y) { const { t } = this; return x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h; }

@@ -14,6 +14,7 @@ from PIL import Image
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 CACHE = os.path.join(tempfile.gettempdir(), 'polyhaven')
 W, H = 4096, 2048
+NAME = 'uteting'
 FAR = 0.22  # så mange av trekantene er igjen på avstand
 
 # navn: (modell, delene som er med, trekanter, bredden i bildet)
@@ -170,10 +171,10 @@ def main():
         out += [o, far]
         print(f'{name}: {had} -> {count(o)} og {count(far)} trekanter, {[round(float(c), 2) for c in high - low]} m', flush=True)
     print(f'{len(sheet.free)} store plasser igjen i bildet')
-    sheet.image.save(os.path.join(OUT, 'bilder/uteting.webp'), quality=84, method=6)
+    sheet.image.save(os.path.join(OUT, f'bilder/{NAME}.webp'), quality=84, method=6)
     bpy.ops.object.select_all(action='DESELECT')
     for o in out: o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'modeller/uteting.glb'), use_selection=True, export_materials='PLACEHOLDER', export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f'modeller/{NAME}.glb'), use_selection=True, export_materials='PLACEHOLDER', export_yup=True)
 
 
 def plants():
@@ -265,6 +266,7 @@ def frond():
     Image.fromarray(a.astype('uint8')).save(os.path.join(OUT, 'bilder/palme.webp'), quality=88, method=6)
 
 
-if '--palme' in sys.argv: frond()
-elif '--planter' in sys.argv: plants()
-else: main()
+if __name__ == '__main__':
+    if '--palme' in sys.argv: frond()
+    elif '--planter' in sys.argv: plants()
+    else: main()

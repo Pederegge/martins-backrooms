@@ -525,7 +525,7 @@ export class HuntGame extends Game {
     sword.power = Math.min(MOST_POWER, sword.power + 1);
     sword.flash = 1;
     this.flat('sjokk', 0.8);
-    this.say?.(sword.power < MOST_POWER ? `Sword ${sword.power} of ${MOST_POWER}` : 'The sword is complete!', 4);
+    this.say?.(sword.power < MOST_POWER ? this.bane.key === 'gladiator' ? `Sword ${sword.power} of ${MOST_POWER}` : 'Stronger sword!' : 'The sword is complete!', 4);
   }
 
   loseSword() {
@@ -933,6 +933,7 @@ export class HuntGame extends Game {
     }
     const { lobby } = this.quest ?? {};
     lobby?.hammer?.carry(delta, hands, this.camera, !this.scare && !this.trip && lobby.where() !== 'ute');
+    lobby?.toys?.carry(delta, hands, this.camera, !this.scare && !this.trip && lobby.where() === 'lobby');
     if (sword.stone) return;
     sword.carry(delta, hand, (this.inVR && !hand) || this.bow.owned ? null : this.camera, Math.sqrt(this.big));
     this.quest?.chapter?.armed?.(delta, hands, this.camera);

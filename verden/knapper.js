@@ -9,8 +9,10 @@ export class Buttons {
   // Hver knapp har mesh, material, place og down. down er hvor langt inne den er, fra 0 til 1.
   // Knapper med wall sitter på en vegg og trykkes innover i stedet for ned.
   // reach er hvor nær hånden må være. I cockpiten er den større, for der har man det travelt.
-  constructor(game, list, reach = REACH) {
+  // digits er om talltastene virker. Står to tavler ved siden av hverandre, må bare den ene ha dem.
+  constructor(game, list, reach = REACH, digits = true) {
     this.game = game;
+    this.digits = digits;
     this.reach = reach;
     this.list = list;
     this.ready = {};    // en hånd må slippe knappen før den kan trykke på den igjen
@@ -38,7 +40,7 @@ export class Buttons {
         return best;
       }
     }
-    for (let i = 0; i < list.length; i++) {
+    for (let i = 0; this.digits && i < list.length; i++) {
       const held = game.keys.has(`Digit${i + 1}`);
       if (held && !ready[`key${i}`]) { ready[`key${i}`] = true; return i; }
       if (!held) ready[`key${i}`] = false;

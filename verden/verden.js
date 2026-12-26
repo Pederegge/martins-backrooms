@@ -9,6 +9,7 @@ import { DayAndNight } from './dogn.js';
 import { Sunshine } from './sol.js';
 import { buildFittings } from './innredning.js';
 import { furnish } from './stue.js';
+import { loadBelongings, placeBelongings } from './stueting.js';
 import { Arena } from './arena.js';
 import { loadCrowd } from './publikum.js';
 import { buildShip, holo } from './skip.js';
@@ -35,8 +36,8 @@ const LOOKS = [
   null,
   { wall: '../room/wallpaper.webp', floor: '../room/carpet.webp', wallSize: [2.4, 2.7], floorSize: 1.2, trim: 0x8f7a42, relief: [0.35, 0.8], shine: [0.25, 0] },
   { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', wallSize: [2, 2], floorSize: 2, relief: [0.5, 0.5], shine: [1, 1], gloss: 0.5 },
-  { wall: './bilder/betong-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.5, floorBright: 1.4, relief: [1.1, 1.1], shine: [0.3, 0.9], gloss: 0.45 },
-  { wall: './bilder/metall-vegg.webp', floor: './bilder/betong-gulv.webp', wallSize: [2, 2], floorSize: 2, dirt: 0.4, bright: 1.7, relief: [0.8, 0.8], shine: [0.9, 0.9], gloss: 0.45 },
+  { wall: './bilder/betong-vegg-foto.webp', floor: './bilder/betong-gulv-foto.webp', wallSize: [3.6, 3.6], floorSize: 3, dirt: 0.4, bright: 1.5, floorBright: 1.4, relief: [1.1, 1.1], shine: [0.3, 0.9], gloss: 0.45 },
+  { wall: './bilder/metall-vegg-foto.webp', floor: './bilder/betong-gulv-foto.webp', wallSize: [2.4, 2.4], floorSize: 3, dirt: 0.4, bright: 1.7, relief: [0.8, 0.8], shine: [0.9, 0.9], gloss: 0.45 },
   { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [4, 4], floorSize: 2, dirt: 0.35, bright: 1.35, relief: [0.5, 0.55], shine: [0.7, 1], gloss: 1 },
   { wall: './bilder/hus-kledning.webp', floor: './bilder/eng-gress.webp', roof: './bilder/hus-tak.webp', boards: './bilder/hus-list.webp', wallSize: [2, HEIGHT], floorSize: 2.6, dirt: 0.4, bright: 1.3, relief: [0.6, 0], shine: [0.15, 0] },
   { wall: './bilder/hus-kledning.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', boards: './bilder/hus-list.webp', tint: [1.75, 1.2, 0.78], wallSize: [2, 2], floorSize: 2, dirt: 0.6, relief: [0.7, 0.7], shine: [0.2, 0.5], gloss: 0.3 },
@@ -81,6 +82,9 @@ export function loadMaterials(renderer) {
     }));
     set.teppe = look.surface(await load('../room/carpet.webp'), { dirt: 0.9, bright: 0.8, tint: [1, 0.42, 0.3] });
     [set.rooms, set.tree] = await Promise.all([load('./bilder/hus-rom.webp'), load('./bilder/tre.webp')]);
+    const things = await load('./bilder/stueting.webp');
+    things.flipY = false; // koordinatene er regnet fra toppen
+    set.stueting = look.surface(things, { dirt: 0.25, bright: 1.8, relief: 0.35 });
     for (const part of ['vegg', 'gulv']) set[`hav${part}`] = look.surface(await load(part === 'vegg' ? './bilder/stein-vegg.webp' : './bilder/sand.webp'), { dirt: 0.8, sea: true, relief: 0.9 });
     return set;
   })();
@@ -489,7 +493,7 @@ export async function buildWorld(bane, renderer) {
   // Det meste av Martins kart hentes ferdig, med møbler og lys, se gulerom.js.
   const pictures = LOOKS.map((style, i) => style && { wall: set[`wall${i}`].uniforms.uMap.value, floor: set[`floor${i}`].uniforms.uMap.value });
   const lampsHere = bane.things.filter((t) => t.type === 'lampe' && t.mode !== 'odelagt').map((t) => ({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL, rgb: LAMP_COLOURS[t.colour].rgb, group: lampGroup(t) }));
-  const rooms = bane.furniture && !bane.fittings ? await Promise.all(['gulerom', 'kjeller'].map((name) => madeRooms(name, renderer, pictures, lampsHere))) : [];
+  const rooms = bane.glows ? await Promise.all(['gulerom', 'kjeller'].map((name) => madeRooms(name, renderer, pictures, lampsHere))) : [];
   const made = rooms.length && rooms.every(Boolean) ? rooms : null;
   if (made) {
     parts.done = (x, y) => isMade(bane.floorAt(x, y));
@@ -562,7 +566,7 @@ export async function buildWorld(bane, renderer) {
       clouds.push({ place: [cx, low + 0.42, cz, Math.random()], size: [3.8, 1.15], tint: [...[0, 1, 2].map((c) => 0.12 + 1.5 * (l[c] + l[3 + c] + l[6 + c]) + [2, 0.9, 0.3][c] * l[9]), 0] });
     }
   }
-  if (bane.floor.includes(GRASS)) { group.add(...buildOutdoors(parts, bane, set)); furnish(parts, bane); }
+  if (bane.floor.includes(GRASS)) { group.add(...buildOutdoors(parts, bane, set)); furnish(parts, bane); if (bane.belongings) group.add(placeBelongings(parts, bane, await loadBelongings())); }
   if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane, await loadDeep()));
   if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
   const fittings = bane.fittings ? await buildFittings(bane, light, renderer) : null;
