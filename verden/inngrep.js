@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { shader } from './kosmos.js';
-import { Experiment, VISIT, WORK, dark, loadExperiment } from './forsok.js';
+import { Experiment, WORK, dark } from './forsok.js';
 import { theatre } from './operasjonslys.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { theatreRoom } from './skiprom.js';
@@ -11,19 +11,19 @@ import { apeFile } from '../monstre/valgt.js';
 import { aim } from '../monstre/kropp.js';
 
 // Først ligger du flatt og ser rett opp i lampene. Så lukker du øynene, og når du åpner dem, er du reist halvt opp.
-const [LIDS, RAISED, AWAKE] = [5.6, 5.95, 6.1];
+const [LIDS, RAISED, AWAKE] = [3.4, 3.75, 3.9];
 const FLAT = -1.3; // så mye er rommet vippet mens du ligger, i radianer
-// Når ting skjer, i sekunder: du skjønner hvor du er, romvesenet kommer, det blir svart, og lyset kommer tilbake.
-// Hva romvesenet gjør, og hvor lenge det holder på, står i forsok.js.
-const [LAMP, ENTER] = [6.8, 8];
+// Når ting skjer, i sekunder: du skjønner hvor du er, forsøket begynner, det blir svart, og lyset kommer tilbake.
+// Hva de gjør, og hvor lenge det varer, står i forsok.js.
+const [LAMP, ENTER] = [4.5, 5.2];
 const CUT = ENTER + WORK;
-const [QUIET, BACK] = [CUT + 2.8, CUT + 4.4];
-export const LENGTH = BACK + 5; // ansiktet ovenfra (VISIT) ble for skummelt for de yngste, så det rekker ikke å komme
+const [QUIET, BACK] = [CUT + 1.6, CUT + 2.4];
+export const LENGTH = BACK + 4;
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 
 // Skyggene av romvesenene på det matte glasset. uNear er hvor nær de står.
-const glass = () => shader({ uOn: { value: 0 }, uNear: { value: 0 }, uEyes: { value: 0 } }, `uniform float uOn, uNear, uEyes;
+const glass = () => shader({ uOn: { value: 0 }, uNear: { value: 0 } }, `uniform float uOn, uNear;
   float blob(vec2 p, vec2 r) { return length(p / r) - 1.0; }
   float limb(vec2 p, vec2 a, vec2 b, float w) { vec2 d = b - a; float h = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); return length(p - a - d * h) - w * (1.0 - 0.45 * h); }
   float alien(vec2 p, float seed) {
@@ -55,11 +55,6 @@ const glass = () => shader({ uOn: { value: 0 }, uNear: { value: 0 }, uEyes: { va
     shade *= smoothstep(-soft * 0.4, soft, alien((p - vec2(1.25, mix(-0.35, -0.08, uNear))) / (size * 0.92), 0.7) * size);
     shade *= smoothstep(-soft, soft * 1.5, alien((p - vec2(0.1, mix(-0.5, 0.05, uNear))) / (size * 1.08), 1.3) * size);
     vec3 c = mix(vec3(0.05, 0.42, 0.36), vec3(0.5, 1.0, 0.82), back) * back * shade * (0.85 + 0.15 * fine) * uOn;
-    // To øyne helt inntil glasset når det er over.
-    vec2 e = vec2(abs(p.x - 0.1) - 0.36, p.y - 0.25); e = mat2(0.94, -0.34, 0.34, 0.94) * e;
-    float lid = smoothstep(1.0, 0.86, length(e / vec2(0.21, 0.1)));
-    float slit = smoothstep(0.012, 0.03, abs(e.x) * (1.0 + 3.0 * abs(e.y)));
-    c += vec3(1.0, 0.42, 0.1) * lid * slit * (0.4 + 0.6 * texture2D(uNoise, vec2(atan(e.y, e.x) * 0.8, 0.3)).r) * uEyes;
     gl_FragColor = vec4(c + vec3(0.003, 0.006, 0.006), 1.0);
     #include <colorspace_fragment>
   }`);
@@ -131,7 +126,6 @@ export class Operation {
     loadFigure(apeFile()).then((file) => { if (!this.over) { this.file = file; this.lie(file); } }).catch(console.error);
     // Lampene, røyken og støvet.
     theatre(add, u, black);
-    loadExperiment().catch(() => {});
     // Bordet med verktøyet deres.
     add(mergeGeometries([new THREE.BoxGeometry(0.5, 0.03, 0.8), new THREE.CylinderGeometry(0.02, 0.02, 0.75, 8).translate(0, -0.38, 0).toNonIndexed(), ...[-0.3, -0.12, 0.05, 0.24].map((z, i) => new THREE.BoxGeometry(0.3 - 0.04 * i, 0.012, 0.03 + 0.012 * i).rotateY(0.2 * (i - 1.5)).translate(0, 0.024, z))].map((g) => (g.index ? g.toNonIndexed() : g))).translate(-1.02, -0.52, -0.95), steel);
   }
@@ -172,8 +166,8 @@ export class Operation {
     }
   }
 
-  // fear er hvor mye tærne spreller, og grip hvor hardt romvesenet holder den venstre leggen.
-  pose(delta, t, fear = 0, grip = 0) {
+  // fear er hvor mye tærne spreller.
+  pose(delta, t, fear = 0) {
     const { ape, root } = this;
     const { bones } = ape;
     ape.root.quaternion.setFromAxisAngle(v.set(1, 0, 0), LEAN).multiply(turned.setFromAxisAngle(w.set(0, 1, 0), Math.PI));
@@ -186,12 +180,10 @@ export class Operation {
     ape.root.updateWorldMatrix(false, true);
     const way = (x, y, z) => V(x, y, z).normalize().transformDirection(root.matrixWorld);
     for (const [side, s] of [['L', -1], ['R', 1]]) {
-      const free = s < 0 ? 1 - 0.95 * grip : 1 + 0.6 * grip;
-      const kick = fear * free;
       for (const [name, [x, y, z]] of Object.entries(LEG)) {
         const bone = bones[`${name}${side}`];
         if (!bone) continue;
-        const much = { Lår: 0.12, Legg: 0.1, Fot: 1.6 }[name] * kick;
+        const much = { Lår: 0.12, Legg: 0.1, Fot: 1.6 }[name] * fear;
         aim(bone, way(s * x + 0.6 * much * Math.sin(t * 4.3 + s), y + much * Math.max(0, Math.sin(t * 6.1 + s * 1.3)), z));
       }
       const much = this.much?.[side] ?? 0;
@@ -268,15 +260,11 @@ export class Operation {
     this.once('stot', 0.5);
     this.once('knapp', 0.5);
     this.once('pesing', 2.2);
-    this.once('klikker', 3.6);               // noen bøyer seg over deg
     this.once('knirk', RAISED);              // ryggen på benken er reist
     this.once('metall', RAISED + 0.1);
-    this.once('port', ENTER);
-    this.once('sjimp-klynk', ENTER + 3.4);   // fingre over kanten
-    this.once('sjimp-rop', ENTER + 8);       // lampa tennes, og der står det
-    this.once('sjimp-klynk', ENTER + 12);    // lyset går over deg
-    this.once('sjimp-rop', ENTER + 18);      // beina er borte på hologrammet, og du skjønner planen
-    this.once('sjimp-klynk2', ENTER + 19.6); // det holder leggen din
+    this.once('port', ENTER - 0.4);
+    this.once('sjimp-klynk', ENTER + 1.6);   // lyset går over deg
+    this.once('sjimp-rop', ENTER + 7.6);     // beina er borte på hologrammet, og du skjønner planen
     // Mens du ligger flatt, er det rommet som er vippet. Byttet skjer mens øynene er lukket.
     this.root.rotation.x = this.time < RAISED ? FLAT : 0;
     this.root.updateWorldMatrix(true, false);
@@ -285,62 +273,45 @@ export class Operation {
         this.surgeon = new Experiment(this.root, this.game, { ...this.uniforms, ...this.metal }, { onCut: () => this.black() });
         if (this.file) this.surgeon.project(this.file);
       }
-      this.surgeon.lamp = uLamp.value;
       if (this.time > ENTER) this.surgeon.update(delta);
-      else this.surgeon.over(delta, this.time, RAISED);
       this.motor(this.surgeon.motor);
     }
     if (this.time >= CUT) this.black();
     const t = this.time;
     this.once('knapp', CUT);
-    this.once('sjimp-skrik2', CUT + 0.5);
     this.once('piping', QUIET - 0.4);
     this.once('knapp', BACK);
-    this.once('hvisking', BACK + 3);
-    this.once('sjimp-klynk2', BACK + 1.4);
+    this.once('sjimp-klynk2', BACK + 1);
     if (t > LAMP && !this.said) { this.said = true; this.game.say('You can not move.', 3); }
-    if (t > BACK + 1.6 && !this.told) { this.told = true; this.game.say('Your legs ...', 3.5); }
+    if (t > BACK + 1.2 && !this.told) { this.told = true; this.game.say('Your legs ...', 2.6); }
     // I mørket hører du laseren, og så slås den av. Benken skjelver litt av den.
-    const hum = t > CUT && t < QUIET ? 1 - smooth(t, QUIET - 2.2, QUIET - 1.2) : 0;
+    const hum = t > CUT && t < QUIET ? 1 - smooth(t, QUIET - 1.2, QUIET - 0.4) : 0;
     if (t >= CUT) this.motor(hum);
     this.game.shake?.update(delta, Math.max(0.3 * hum, this.gone ? 0 : 0.12 * (this.surgeon?.motor ?? 0)));
     this.pulse(delta, t);
     this.struggle(delta, t);
     const after = t >= CUT;
-    uLamp.value = after ? 0.7 * smooth(t, BACK, BACK + 1.6) * (t > LENGTH - 1.1 ? 0.15 : 1) : smooth(t, 0.4, 0.6) * (this.surgeon?.power ?? 1) * (1 - 0.35 * (this.surgeon?.motor ?? 0) * (0.8 + 0.2 * Math.sin(t * 8))); // laseren tar strøm fra lampa
+    uLamp.value = after ? 0.7 * smooth(t, BACK, BACK + 1.6) * (t > LENGTH - 1.1 ? 0.15 : 1) : smooth(t, 0.4, 0.6) * (1 - 0.35 * (this.surgeon?.motor ?? 0) * (0.8 + 0.2 * Math.sin(t * 8))); // laseren tar strøm fra lampa
     uBack.value = after ? 0.4 * smooth(t, BACK, BACK + 2) : 0.8 * smooth(t, 0.4, 2.4);
     this.uniforms.uGlare.value = t < RAISED ? mix(2.6, 1, smooth(t, 0.8, 3.2)) : 0.75; // øynene må venne seg til lyset
     const g = this.glass.material.uniforms;
     g.uOn.value = 0.26 * uBack.value; // det meste av rommet er mørkt
-    g.uNear.value = after ? 0 : smooth(t, RAISED, CUT - 6);
-    g.uEyes.value = smooth(t, BACK + 2.6, BACK + 4) * (1 - smooth(t, BACK + VISIT - 0.8, BACK + VISIT));
+    g.uNear.value = after ? 0 : smooth(t, RAISED, CUT - 4);
     if (after) this.surgeon?.after(delta, t < BACK ? 0 : 0.9 * smooth(t, BACK + 0.6, BACK + 2));
-    if (after) this.surgeon?.visit(delta, t - BACK);
     this.straps.visible = !after;
     this.open.visible = after;
     // Tærne spreller når du skjønner hva som skjer.
-    // Den venstre blir helt stille når det holder den fast.
-    const { grip = 0 } = this.surgeon ?? {};
     const fear = 0.05 + 0.2 * smooth(t, LAMP, ENTER + 2);
-    if (this.ape) this.pose(delta, t, after ? 0.25 * smooth(t, BACK + 1, BACK + 2) : fear, grip);
+    if (this.ape) this.pose(delta, t, after ? 0.25 * smooth(t, BACK + 1, BACK + 2) : fear);
   }
 
-  // Hjertet og pusten følger det som skjer: roligst når du ligger alene, og fortest når laseren går og ansiktet er inntil deg.
+  // Pusten følger det som skjer. Hjerteslagene er tatt bort, de gjorde det for skummelt.
   pulse(delta, t) {
-    const { motor = 0, close = 0, grip = 0 } = this.gone ? {} : this.surgeon ?? {};
-    const quiet = t > CUT && t < QUIET; // da er det bare laseren
-    const scared = this.gone ? 0.25 : Math.min(1, 0.15 * smooth(t, LAMP, ENTER) + 0.3 * smooth(t, ENTER, ENTER + 6) + 0.2 * grip + 0.3 * motor + 0.3 * close);
-    this.scared = scared;
-    this.beat = (this.beat ?? 1) - delta;
-    if (this.beat < 0 && t > 1) {
-      this.beat = mix(1.15, 0.5, scared);
-      if (!quiet) { this.game.sound.once('hjerte'); this.game.shudder?.(0.12 + 0.25 * scared, 60); }
-    }
+    this.scared = this.gone ? 0.25 : Math.min(1, 0.15 * smooth(t, LAMP, ENTER) + 0.3 * smooth(t, ENTER, ENTER + 6) + 0.3 * (this.surgeon?.motor ?? 0));
     this.breath = (this.breath ?? 1.6) - delta;
-    if (this.breath < 0) {
-      this.breath = mix(5.5, 2.6, scared);
-      if (!quiet) this.game.sound.once('pesing');
-    }
+    if (this.breath > 0) return;
+    this.breath = mix(5.5, 3.2, this.scared);
+    if (!(t > CUT && t < QUIET)) this.game.sound.once('pesing'); // da er det bare laseren
   }
 
   // Du drar i reimene, og de holder. Med kontrollerne rykker armen i takt med din egen, og på skjermen når du trykker på en tast.
@@ -372,7 +343,7 @@ export class Operation {
   motor(strength) {
     if (strength < 0.02) { this.engine?.set({ level: 0 }); return; }
     this.engine ??= this.game.sound.hold('laser', this.root.localToWorld(new THREE.Vector3(0.35, -0.4, -1)).toArray(), { reach: 3 });
-    this.engine.set({ level: 0.95 * strength, rate: 0.7 + 0.14 * smooth(this.time, ENTER + 24, CUT) });
+    this.engine.set({ level: 0.95 * strength, rate: 0.7 + 0.14 * smooth(this.time, CUT - 1.2, CUT) });
   }
 
   stop() {
@@ -382,7 +353,7 @@ export class Operation {
     this.surgeon?.stop();
   }
 
-  // Hvor mørkt er det? Mot slutten legger romvesenet hånden over øynene dine.
+  // Hvor mørkt er det? Mot slutten lukker du øynene.
   get dark() {
     const t = this.time;
     if (this.blind) return 1;
