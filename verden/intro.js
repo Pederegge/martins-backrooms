@@ -2,17 +2,17 @@
 // gjennom løvet og ut i den store jungelen, se leder.js. Der går turen videre opp til toppen av trærne, se oase.js og toppen.js, og der tar UFO-en dere.
 // Så fortsetter filmen her, ved vinduet inne i skipet.
 import * as THREE from 'three';
-import { Film } from './film.js';
+import { Film, padsDown } from './film.js';
 import { SkipHint } from './hopp.js';
 import { LENGTH, Operation } from './inngrep.js';
 import { Jungle, START, STUMP, jungleMap, restJungle, roarAt } from './jungel.js';
 import { isNew } from './lagret.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, earth, restSpace, shader } from './kosmos.js';
-import { LOGO, logoTexture } from './logo.js';
 import { Leaders, friends } from './leder.js';
 import { Lessons } from './ovelser.js';
 import { Puddle } from './pytt.js';
+import { Title } from './tittel.js';
 import { Bay } from './skiprom.js';
 import { HIGH, Ufo } from './ufo.js';
 import { Cuddle } from './kos.js';
@@ -31,7 +31,6 @@ const [INSIDE, SHUT, GONE, SEEN_IT] = [4.6, 5.1, 6.1, 7.6];
 const [ASIDE, ABOVE] = [11.5, 7.5]; // så langt unna og så høyt over bakken ser du det fra
 // Ved vinduet, i sekunder.
 const [LEAVE, WARP, OUT, NIGHT] = [2.8, 3.6, 7, 10];
-const TITLE = 3; // navnet står i mørket. Kort, for etterpå skal man få spille
 
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -65,7 +64,7 @@ export class Intro extends Film {
   // from er 'lek' når spillet begynner, 'sett' når UFO-en har tatt deg fra stubben i den store jungelen, og 'vindu' når du alt er i skipet.
   constructor(game, from = 'lek') {
     super(game, 700);
-    this.part = from; // lek, og så sett, vindu, benk og navn
+    this.part = from; // lek, og så sett, vindu og benk
     this.time = 0;
     this.done = new Set();
     this.music = 'jungel';
@@ -83,10 +82,12 @@ export class Intro extends Film {
       this.lessons = new Lessons(game, this.bane, this.world, fresh);
       this.hint = new SkipHint(game, { later: fresh ? 4 : 1, shown: fresh ? 40 : 6 });
       this.company();
+      this.titled = new Title(game, this.group);
+      this.gather();
+      game.trip.free = false;
     } else {
       this.window();
       this.operation = new Operation(game, this.group);
-      this.title();
       if (from === 'sett') this.night();
       this.hint = new SkipHint(game, { later: 1, shown: 8 });
     }
@@ -127,7 +128,7 @@ export class Intro extends Film {
         const lit = new Float32Array(10);
         const near = this.part === 'sett' ? 1 : 0;
         const day = 1 - u.uDusk.value;
-        const inside = ['vindu', 'benk', 'navn'].includes(this.part) ? 0 : 1;
+        const inside = ['vindu', 'benk'].includes(this.part) ? 0 : 1;
         lit.set([0.05, 0.08, 0.1].map((c, i) => c + inside * (day * [0.5, 0.42, 0.26][i] * (0.55 + 0.45 * ny) + near * [0.25, 0.8, 0.55][i] * (0.6 + 0.4 * ny))));
         return lit;
       } };
@@ -216,14 +217,19 @@ export class Intro extends Film {
     this.room.visible = false;
   }
 
-  title() {
-    const map = logoTexture();
-    this.words = new THREE.Mesh(new THREE.PlaneGeometry(1.9 * LOGO, 1.9), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
-    this.words.position.set(0, 0.05, -2.6);
-    this.words.renderOrder = 995;
-    this.words.visible = false;
-    this.group.add(this.words);
-    this.wordsMap = map;
+  // Logoen først. Når bladene glir til side, er du ved pytten.
+  opens(delta) {
+    const { game, titled } = this;
+    const down = padsDown(game); // knappen som startet spillet, kan være nede ennå
+    if (down && this.loose) titled.skip();
+    if (!down) this.loose = true;
+    titled.update(delta);
+    game.veil.visible = false;
+    if (!titled.over) return;
+    titled.dispose();
+    this.titled = null;
+    this.bright = true;
+    game.trip.free = true;
   }
 
   once(name, when) {
@@ -234,7 +240,7 @@ export class Intro extends Film {
   }
 
   // Armene dine synes helt til du ligger fast på benken.
-  get hands() { return !['sett', 'benk', 'navn'].includes(this.part); }
+  get hands() { return !['sett', 'benk'].includes(this.part); }
 
   go(part) {
     this.part = part;
@@ -253,6 +259,7 @@ export class Intro extends Film {
   update(delta) {
     const { game } = this;
     if (game.light) return; // lyset er pause her også
+    if (this.titled) { this.opens(delta); return; }
     this.time += delta;
     this.dark = 0;
     this[this.part](delta, this.time);
@@ -298,7 +305,7 @@ export class Intro extends Film {
     if (!asks && met) this.space();
     if (asks || met) lessons.update(delta);
     this.play(delta);
-    this.dark = 1 - smooth(t, 0, 1.8);
+    this.dark = this.bright ? 0 : 1 - smooth(t, 0, 1.8);
     this.steps(delta);
     if (this.leaving || asks) return;
     if (lessons.answer !== 'learn') this.exit = lessons.answer;
@@ -481,15 +488,7 @@ export class Intro extends Film {
     this.time = this.operation.time;
     if (t < LENGTH) return;
     this.operation.root.visible = false;
-    this.go('navn');
-  }
-
-  // Navnet står i mørket et øyeblikk, og så våkner du i lobbyen.
-  navn(delta, t) {
-    this.dark = 1;
-    this.words.material.opacity = smooth(t, 0.2, 1) * (1 - smooth(t, TITLE - 0.7, TITLE - 0.1));
-    this.words.visible = this.words.material.opacity > 0;
-    if (t > TITLE) this.finish();
+    this.finish();
   }
 
   dispose() {
@@ -505,7 +504,7 @@ export class Intro extends Film {
     for (const m of [...(this.mates ?? [])]) m.dispose();
     this.ape?.dispose();
     if (game.me) game.me.legs = false;
-    this.wordsMap?.dispose();
+    this.titled?.dispose();
     this.falls.stop();
     if (game.sound) { game.sound.emitters = this.emitters; game.sound.atmos.place = undefined; game.sound.ground = null; }
     game.bane = this.home;
