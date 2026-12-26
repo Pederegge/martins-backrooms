@@ -6,6 +6,7 @@ import * as look from './flater.js';
 import { BAYS, TORCH, gallery, glows } from './galleri.js';
 import { Crowd } from './publikum.js';
 import { CRATER, Tracks } from './sand.js';
+import { Spotlights } from './lyskaster.js';
 import { Illusion, clearing, crumbling } from './illusjon.js';
 
 const MIDDLE = 16.5 * CELL;
@@ -58,6 +59,8 @@ export class Arena {
     for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, key: 3.4, down: null, corners: [[0, 0]] }); // key: figurene får mer av det enn sanden, så de synes mot mørket
     this.bowls.forEach((b, i) => look.shared.uBowls.value[i].set(b.x, b.y + 0.4, b.z));
     this.tracks = new Tracks(MIDDLE, 2 * FLAT + 4);
+    // Lyskasterne henger på muren bak benkene, på hver sin side.
+    this.spotlights = new Spotlights(light, MIDDLE, [[-1, 0.42], [1, -0.42]].map(([a, b]) => [MIDDLE + a * (FLAT + BACK - 0.9), WALL - 0.7, MIDDLE + b * FLAT]));
     // Kaldt skjær fra vannet i midten.
     light.sources.push({ x: MIDDLE, y: 1.6, z: MIDDLE, rgb: [0.35, 0.75, 1], group: STEADY, power: 5, down: null, corners: [[0, 0]] });
   }
@@ -87,8 +90,10 @@ export class Arena {
   }
 
   // Alt som går på sanden, setter spor, og publikum mumler mens de venter.
-  follow(game) {
+  follow(game, delta) {
     const { tracks } = this;
+    this.shine = Math.max(0, Math.min(1, (this.shine ?? 0) + (this.illusion.uBreak.value > 0 ? -delta : delta * 0.5))); // de tennes rolig, og slukner når illusjonen faller
+    this.spotlights.update(delta, game, this.shine);
     if (this.sound !== game.sound) {
       this.sound = game.sound;
       this.sound?.prepare(...Object.values(REACTIONS).map((r) => r.file), 'sandbrudd');
@@ -260,7 +265,7 @@ export class Arena {
     this.illusion.fallers.push(arcade);
     meshes.push(arcade);
     this.people.material.uniforms.uBreak = this.illusion.uBreak;
-    meshes.push(this.illusion.group);
+    meshes.push(this.illusion.group, this.spotlights.group);
     return meshes;
   }
 
