@@ -169,6 +169,7 @@ export class Chimp {
   update(delta, eye, { look = null, hands = null, moving = false, roll = 0, nod = null, mood = 'calm' } = {}) {
     const { figure } = this;
     this.alive.mood = mood; // ansiktet, se MOODS i liv.js
+    if (this.bare) figure.uniforms.uWrong.value = Math.min(1, figure.uniforms.uWrong.value + delta * 1.7);
     this.time += delta;
     this.pace += ((moving ? 1 : 0) - this.pace) * Math.min(1, delta * 6);
     this.grown += ((this.bare ? 1.3 : 1) - this.grown) * Math.min(1, delta * 2.5);

@@ -171,6 +171,9 @@ export class Friends {
     if (this.gate) this.pass();
     const fighting = this.quest.fight?.state === 'slag';
     if (this.hush > 0) this.hush -= delta;
+    const { forward } = game;
+    const foes = fighting || this.scares?.().some((s) => gap(s, game.head) < 9);
+    this.place.sight = foes && Math.hypot(forward.x, forward.z) > 0.2 ? { way: Math.atan2(forward.x, forward.z) } : null;
     if (fighting) { this.grief = null; this.hunt(delta); this.help(delta); }
     else {
       this.wait = FIRST;

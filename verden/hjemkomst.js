@@ -7,7 +7,7 @@ import { loadApes } from './ape.js';
 import { Cuddle } from './kos.js';
 import { keepsake } from './pynt.js';
 import * as look from './flater.js';
-import { Jungle, START, STUMP, jungleMap, restJungle } from './jungel.js';
+import { Jungle, START, STUMP, jungleMap, restJungle, roarAt } from './jungel.js';
 
 const SIT = [[29.6, 46.4], [32.6, 46], [31.2, 44.6], [33.6, 44.2]]; // der de er når du får se dem
 const [EVENING, SINKS] = [0.42, [12, 80]]; // hvor mørkt det blir, der 1 er natt, og sekundene sola bruker på det
@@ -38,7 +38,11 @@ export class Homecoming {
     this.mates = [];
     this.before = { bane: game.bane, emitters: game.sound.emitters, light: game.me?.figure.light };
     game.sound.emitters = [];
-    game.sound.atmos.place = null;
+    game.sound.atmos.place = 'dag';
+    game.sound.ground = 'gress';
+    game.sound.underlag.ready(['gress', 'tre']);
+    this.falls = game.sound.hold('foss', roarAt, { reach: 7 });
+    this.falls.set({ level: 1.2 });
     game.sound.prepare('sjimp-glad', 'sjimp-klynk2', 'sjimp-rop', 'steg');
     const bane = jungleMap();
     game.bane = this.bane = bane;
@@ -170,7 +174,8 @@ export class Homecoming {
     this.over = true;
     for (const m of [...this.mates]) m.dispose();
     game.bane = before.bane;
-    if (game.sound) { game.sound.emitters = before.emitters; game.sound.atmos.place = undefined; }
+    this.falls.stop();
+    if (game.sound) { game.sound.emitters = before.emitters; game.sound.atmos.place = undefined; game.sound.ground = null; }
     if (game.me && before.light) { game.me.figure.light = before.light; game.me.figure.samples = null; }
     if (game.trip) game.trip.free = false;
     game.scene.remove(this.group);
