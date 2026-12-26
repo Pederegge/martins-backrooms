@@ -11,10 +11,10 @@ import { Pipe, beat } from './ror.js';
 import { Guard, loadGuards, outside } from './vakter.js';
 import { boatModel, canModel } from './baat.js';
 import { Ride } from './storm.js';
-import { boat, wild } from './sjo.js';
+import { boat, wet, wild } from './sjo.js';
 import { PARTS as NEEDED, TIMES, TITAN as COMES } from './lett.js';
 import { Eye } from './snik.js';
-import { Lever, PARTS, Power } from './strom.js';
+import { Lever, NEAR, PARTS, Power } from './strom.js';
 import { GateFilm } from './portfilm.js';
 
 const FAR = 320;
@@ -40,6 +40,7 @@ export class City {
     bane.air = 'by';
     bane.gate(true);
     wild.value = 0.07;
+    wet.value = 0;
     boat.value.set(0, 0, 0, 0);
     this.world = game.world;
     this.group = new THREE.Group();
@@ -336,7 +337,7 @@ export class City {
       this.shown = true;
       if (power.found < NEEDED) game.say('2 parts are missing.\nLook for the lights.', 6);
     }
-    if (here && power.parts.some((p) => p.state === 'med') && !this.helped) { this.helped = true; game.say(game.inVR ? 'Put the part in.' : 'Hold SPACE', 5); }
+    if ((game.inVR ? here : Math.hypot(head.x - x, head.z - z) < NEAR) && power.parts.some((p) => p.state === 'med') && !this.helped) { this.helped = true; game.say(game.inVR ? 'Put the part in.' : 'Hold SPACE', 5); }
     if (event?.what === 'funnet') {
       game.sound.once('metall');
       game.shudder(0.7, 110);
@@ -362,7 +363,7 @@ export class City {
       game.say('Follow the cable.', 5);
     }
     if (this.switch.live && !this.open && flat(SWITCH.x, SWITCH.z, head) < 4) {
-      if (!this.asked) { this.asked = true; game.say(game.inVR ? 'Pull the lever!' : 'Hold SPACE', 3); }
+      if (!this.asked && (game.inVR || this.switch.grip.distanceTo(head) < NEAR)) { this.asked = true; game.say(game.inVR ? 'Pull the lever!' : 'Hold SPACE', 3); }
       if (this.switch.update(delta, game)) {
         this.open = true;
         world.gate.goal = 1;

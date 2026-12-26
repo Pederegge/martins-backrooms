@@ -10,7 +10,7 @@ export const GUARD = {
   sees: 9,          // så langt ser den, i meter
   behind: 3,        // og så langt når du er bak den
   walk: 0.8,
-  run: 2.0,         // saktere enn du kan dra deg
+  run: 2.0,         // saktere enn du kan dra deg. Farten på gangen står der den spilles av, så føttene ikke glir
   leash: 11,        // så langt fra plassen sin løper den
   alarm: 1.5,       // så lenge stopper den og brøler før den løper
   stabs: 1.55,      // så nær må den være for å stikke etter deg
@@ -161,16 +161,16 @@ export class Guard {
       if (!blind && this.sees(head)) { this.state = 'brøl'; this.time = 0; this.voice.once('knurr', 1, undefined, 1.25); this.figure.play('Angrep', { once: true, fade: 0.1 }); } else {
         this.wait -= delta;
         if (this.goal && (!this.go(delta, this.goal, GUARD.walk) || flat(this, this.goal) < 0.2)) { this.goal = null; this.wait = 1.5 + Math.random() * 2.5; this.figure.play('Stå'); }
-        if (!this.goal && this.wait < 0) { const a = Math.random() * 6.28; this.goal = { x: this.home.x + Math.sin(a) * this.round, z: this.home.z + Math.cos(a) * this.round }; this.figure.play('Gå'); }
+        if (!this.goal && this.wait < 0) { const a = Math.random() * 6.28; this.goal = { x: this.home.x + Math.sin(a) * this.round, z: this.home.z + Math.cos(a) * this.round }; this.figure.play('Gå', { speed: 0.88 }); }
       }
     } else if (this.state === 'brøl') {
       show = 1;
       this.heading += Math.atan2(Math.sin(Math.atan2(head.x - this.x, head.z - this.z) - this.heading), Math.cos(Math.atan2(head.x - this.x, head.z - this.z) - this.heading)) * Math.min(1, delta * 8);
-      if (this.time > GUARD.alarm) { this.state = 'jager'; this.time = 0; this.figure.play('Jakt', { fade: 0.15 }); }
+      if (this.time > GUARD.alarm) { this.state = 'jager'; this.time = 0; this.figure.play('Jakt', { fade: 0.15, speed: 0.65 }); }
     } else if (this.state === 'jager') {
       show = 1;
       this.go(delta, head, GUARD.run);
-      if (blind || (!this.hungry && (flat(this, this.home) > GUARD.leash || flat(this, head) > GUARD.sees * 1.5)) || Math.abs(head.y - 0.7 - this.y) > 2.2) { this.state = 'hjem'; this.figure.play('Gå'); }
+      if (blind || (!this.hungry && (flat(this, this.home) > GUARD.leash || flat(this, head) > GUARD.sees * 1.5)) || Math.abs(head.y - 0.7 - this.y) > 2.2) { this.state = 'hjem'; this.figure.play('Gå', { speed: 1.22 }); }
       if (flat(this, head) < GUARD.stabs && Math.abs(head.y - 0.7 - this.y) < 1.5) { this.state = 'stikk'; this.time = 0; this.stuck = false; this.figure.play('Angrep', { once: true, fade: 0.08 }); this.voice.once('sving', 0.9); }
     } else if (this.state === 'stikk') {
       show = 1;
@@ -180,7 +180,7 @@ export class Guard {
         const off = Math.atan2(head.x - this.x, head.z - this.z) - this.heading;
         if (flat(this, head) < GUARD.spear[1] && Math.cos(off) > 0.5 && Math.abs(head.y - 0.7 - this.y) < 1.5) what = 'tatt';
       }
-      if (this.time > 1) { this.state = 'jager'; this.time = 1; this.figure.play('Jakt', { fade: 0.15 }); }
+      if (this.time > 1) { this.state = 'jager'; this.time = 1; this.figure.play('Jakt', { fade: 0.15, speed: 0.65 }); }
     } else if (this.state === 'hjem') {
       if (!this.go(delta, this.home, GUARD.walk * 1.4) || flat(this, this.home) < 0.3) { this.state = 'vakt'; this.wait = 1; this.goal = null; this.figure.play('Stå'); }
       if (!blind && this.time > 1.5 && (this.hungry || flat(this, this.home) < GUARD.leash * 0.6) && this.sees(head)) { this.state = 'brøl'; this.time = 0; }

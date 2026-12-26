@@ -13,7 +13,7 @@ import { CRATE, HEAD, HULL, LOADED, MOST_ROCKETS } from './lett.js';
 import { LAMP, Pile, Puffs, air, falling, setMood } from './ruinlys.js';
 import { Lightning } from './uvaer.js';
 import { pillar } from './strom.js';
-import { LEVEL, boat, heightAt, hull, wild } from './sjo.js';
+import { LEVEL, boat, heightAt, hull, wet, wild } from './sjo.js';
 import { Breaker } from './brott.js';
 import { FOAM } from './bolger.js';
 import { Drowning } from './under.js';
@@ -284,6 +284,8 @@ export class Ride {
       this.sound.once('metall');
       game.shudder(0.9, 160);
       game.say(game.inVR ? 'Pull the trigger!' : 'Click to fire', 5);
+      this.taught = 0; // én beskjed om gangen
+      this.crateWait = 7;
     } else if (at.z > this.z + 6) { this.missed = true; this.float(this.z - RAFT.next); }
   }
 
@@ -332,7 +334,7 @@ export class Ride {
       gun.fill(gun.load + CRATE + (this.ease > 0.5 || !gun.load ? 1 : 0));
       this.sound.once('metall');
       game.shudder(0.7, 140);
-      game.say(`${gun.load} rockets`, 1.8);
+      if (!this.dead) game.say(`${gun.load} rockets`, 1.8);
       this.crateAt = null;
       this.crateWait = 5;
     } else if (at.z > this.z + 6) { this.crateAt = null; this.crateWait = 0.5; }
@@ -562,7 +564,8 @@ export class Ride {
     this.game.say('The engine died!', 2.5);
     this.sound.from('motorhost', [this.x, 1, this.z + 2.4], { level: 2, rate: 0.7, reach: 4 });
     this.exhaust(9);
-    chase.time = Math.max(chase.time, COMES.out + chase.extra); // og nå kommer den
+    this.told = 5.6; // først hva som skjedde, så titanen, og så hva du skal gjøre
+    chase.time = Math.max(chase.time, COMES.out + chase.extra * 0.4 - 1.4); // og nå kommer den
     return true;
   }
 
@@ -833,7 +836,7 @@ export class Ride {
         a.wait = part.rest;
       } else this.begin(a, part.blows[a.next++]);
     }
-    if (this.gun.owned && !this.opened) { this.opened = true; game.say('Shoot the arms!', 3.5); }
+    if (this.gun.owned && !this.opened && (this.taught += delta) > 3.2) { this.opened = true; game.say('Shoot the arms!', 3.5); }
     this.pose(delta, body);
     if (a.kind) this.strike(delta, a);
     kraken.update(delta, { at: body, heading: Math.atan2(this.x - body.x, this.z - body.z), look: game.head, mouth: end ? 1 - 0.6 * smooth(this.dead.time, 1.6, 3) : Math.max(Math.min(1, this.roar), this.left ? 0 : 0.55, a.gape ?? 0), hurt: Math.min(1, this.hurt * 1.6), dying: end ? smooth(this.dead.time, 0.7, 3) : 0, arms: this.arms });
@@ -1017,6 +1020,7 @@ export class Ride {
     setMood('by', 'storm', part);
     if (this.chase?.dark) for (const c of [air.uSunny, air.uSoft]) c.value.multiplyScalar(1 - this.chase.dark);
     wild.value = mix(0.07, 0.5 + 1.1 * p, this.rough) * (1 - 0.75 * still);
+    wet.value = part * mix(0.6, 1, p);
     this.rain.material.uniforms.uMuch.value = part * mix(0.45, 1, p) * (1 - 0.6 * still);
     this.heavy.material.uniforms.uMuch.value = part * smooth(p, 0.35, 0.95) * (1 - still);
     // Tåka tetner, men du skal fortsatt rekke å se det du må styre unna.
@@ -1035,9 +1039,11 @@ export class Ride {
   ride(delta) {
     const { game, boat: model } = this;
     boat.value.set(this.x, this.z, this.stage === 'start' || this.stage === 'om bord' ? 0 : smooth(-this.z, -4, 8), smooth(this.speed, 1, 7));
-    // Høyden er jevnet ut, så båten glir over bølgene.
-    const want = heightAt(this.x, this.z);
-    this.y += (want - this.y) * (delta ? Math.min(1, delta * 4) : 1);
+    // Båten følger den store dønningen nøyaktig, ellers blir den hengende igjen under vannet. De små bølgene er jevnet ut, så den glir over dem.
+    const slow = heightAt(this.x, this.z, 1);
+    const small = Math.max(heightAt(this.x, this.z), heightAt(this.x, this.z - 2.6) - 0.3, heightAt(this.x, this.z + 2.2) - 0.3) - slow; // baugen skal også være over
+    this.bob = (this.bob ?? small) + (small - (this.bob ?? small)) * (delta ? Math.min(1, delta * 5) : 1);
+    this.y = slow + this.bob;
     const on = this.wave?.on; // stedet på den store bølgen, når båten er på vei opp den
     if (on) this.y = on.high;
     const steep = heightAt(this.x, this.z - 4) - heightAt(this.x, this.z + 4);
@@ -1140,6 +1146,7 @@ export class Ride {
     game.camera.updateProjectionMatrix();
     boat.value.set(0, 0, 0, 0);
     wild.value = 0.07;
+    wet.value = 0;
     air.uBolt.value = 0;
     if (game.sound) game.sound.atmos.place = undefined;
     setMood('by');

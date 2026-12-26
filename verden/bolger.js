@@ -7,7 +7,7 @@ import { picture } from './ruinlys.js';
 // Retning (x, z), lengde i meter, høyde i full storm, og fart.
 export const WAVES = [[0.12, 0.99, 130, 4, 9], [0.25, 0.97, 46, 2.3, 6.4], [-0.62, 0.78, 27, 1.25, 5.2], [0.86, 0.5, 15, 0.55, 4.0], [-0.95, 0.3, 8.3, 0.24, 3.0]];
 const PINCH = 0.8;      // hvor mye vannet trekkes inn mot toppen (Gerstner). Over 1 går flaten gjennom seg selv
-export const LONG = 100; // den lengste bølgen er selve havet som løfter seg, og tar båten med seg. Den dempes bare halvparten så mye rundt båten
+export const LONG = 100; // den lengste bølgen er selve havet som løfter seg, og tar båten med seg. Den dempes litt mindre rundt båten enn de andre
 
 const foam = { value: null };
 export const FOAM = { uFoam: foam };
@@ -21,7 +21,7 @@ function move(x, z, time, calm, some) {
     const [a, b, long, high, speed] = WAVES[i];
     const f = (a * x + b * z - speed * time) * (6.2832 / long);
     const s = 0.5 + 0.5 * Math.sin(f);
-    const lift = high * (long > LONG ? 0.5 + 0.5 * calm : calm);
+    const lift = high * (long > LONG ? 0.3 + 0.7 * calm : calm);
     out.h += lift * (2 * s * s - 0.75);
     out.x += lift * PINCH * a * Math.cos(f);
     out.z += lift * PINCH * b * Math.cos(f);
@@ -47,7 +47,7 @@ export const SWELL = /* glsl */`
       const vec2 way = vec2(${a.toFixed(3)}, ${b.toFixed(3)});
       float f = (dot(way, p) - ${speed.toFixed(2)} * time) * ${k.toFixed(5)}, si = sin(f), co = cos(f), s = 0.5 + 0.5 * si;
       float fine = 1.0 - smoothstep(${(long * 2.6).toFixed(1)}, ${(long * 6).toFixed(1)}, away);
-      float lift = ${high.toFixed(3)} * wild * fine * ${long > LONG ? '(0.5 + 0.5 * calm)' : 'calm'};
+      float lift = ${high.toFixed(3)} * wild * fine * ${long > LONG ? '(0.3 + 0.7 * calm)' : 'calm'};
       o.move += vec3(way.x * ${PINCH.toFixed(2)} * co, 2.0 * s * s - 0.75, way.y * ${PINCH.toFixed(2)} * co) * lift;
       o.slope += way * lift * 2.0 * s * co * ${k.toFixed(5)};
       o.fold += lift * ${(PINCH * k).toFixed(5)} * si;
