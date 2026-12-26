@@ -8,6 +8,7 @@ import { Strokes } from './svommetak.js';
 const HIDDEN = 'Hodet';       // delen man ellers ville sett innsiden av
 const LONGEST = 2.3;          // så mye kan armene strekke seg for å nå fram til kontrolleren
 const BENT = 1.25;            // så langt fram kan kroppen bøye seg når du huker deg, i radianer
+const SMALLEST = 0.6;        // og så mye kryper den sammen først
 const STRIDE = { Gå: 2.0, Løp: 3.6 }; // farten bevegelsene er laget for
 
 const homes = new WeakMap(); // hvordan beina står i ro. Filen deles, så dette leses bare én gang
@@ -150,6 +151,7 @@ export class PlayerBody {
     this.last = null;
     this.speed = 0;
     this.bent = 0;
+    this.small = 1;
   }
 
   // big er hvor store armene er. 1 er vanlig.
@@ -178,14 +180,18 @@ export class PlayerBody {
 
     // Kroppen står litt bak øynene, og mer når du ser ned, slik en ekte kropp gjør.
     const back = 0.07 + 0.14 * Math.max(0, -forward.y);
-    // Den er like høy som øynene er over bakken når du er i ro. Huker du deg, bøyer den seg fram, så hoftene blir bak deg og ikke går ned i gulvet.
-    const low = floor === null ? 1 : (head.y - floor) / this.height;
-    // Små dupp med hodet skal knapt synes.
-    const bent = low < 1 ? Math.min(BENT, Math.acos(Math.max(0, low))) * THREE.MathUtils.smoothstep(1 - low, 0, 0.2) : 0;
-    this.bent += (bent - this.bent) * (delta > 0 ? 1 - Math.exp(-20 * delta) : 0);
+    // Den er like høy som øynene er over bakken når du er i ro. Huker du deg, kryper den sammen like mye, så du fortsatt ser den under deg.
+    // Er du helt nede, bøyer den seg fram i tillegg. Slik går den aldri ned i gulvet.
+    const low = floor === null ? 1 : Math.max(0, head.y - floor) / this.height;
+    const small = THREE.MathUtils.clamp(low, SMALLEST, 1);
+    const bent = Math.min(BENT, Math.acos(Math.min(1, low / small))) * THREE.MathUtils.smoothstep(small - low, 0, 0.1);
+    const soon = delta > 0 ? 1 - Math.exp(-20 * delta) : 0;
+    this.small += (small - this.small) * soon;
+    this.bent += (bent - this.bent) * soon;
+    this.root.scale.setScalar(this.small);
     this.root.rotation.set(this.bent, this.turn, 0, 'YXZ');
     // Kroppen henger under hodet.
-    this.root.position.set(0, -this.height, -back).applyEuler(this.root.rotation).add(head);
+    this.root.position.set(0, -this.height * this.small, -back).applyEuler(this.root.rotation).add(head);
 
     if (inVR || swimming || this.speed < 0.25) this.figure.play('Stå');
     else {
@@ -196,7 +202,7 @@ export class PlayerBody {
     for (const side of ['L', 'R']) this.figure.bones[`Overarm${side}`]?.scale.setScalar(big);
     this.walk(delta);
     this.alive.update(delta);
-    if (this.bent > 0.001) this.figure.bones.Hode?.rotateX(-this.bent); // ansiktet ser fortsatt fram i speilet
+    this.figure.bones.Hode?.rotateX(-this.bent).scale.setScalar(1 / this.small); // i speilet er hodet like stort og ser fortsatt fram
     this.root.updateWorldMatrix(true, true);
     for (const side of ['L', 'R']) if (hands[side]) this.reach(side, hands[side], big);
     if (!inVR) this.swim(delta, head, forward, swimming, under, big);
