@@ -1,5 +1,6 @@
 // Husker hva du har funnet, slått og prøvd, til samleboka i lobbyen. Hva som finnes, står i samlebok-liste.js, og selve boka i samlebok.js.
 // Det som alt er lagret et annet sted, som nuggets, klær og rekorder, står ikke her. Alt ligger bare i nettleseren.
+import { onFresh } from './friskt.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.samlebok${TESTING ? '.test' : ''}`;
@@ -21,6 +22,7 @@ function save() {
   try { localStorage.setItem(STORE, JSON.stringify({ noted: [...mine.noted], seen: [...mine.seen] })); } catch { /* da huskes det bare til siden lukkes */ }
 }
 
+onFresh(() => { mine = null; version++; });
 export const stamp = () => version;
 export const noted = (id) => read().noted.has(id);
 export const seen = (id) => read().seen.has(id);

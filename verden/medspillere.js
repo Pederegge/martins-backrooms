@@ -1,6 +1,6 @@
 // Medspillere som styres av spillet, men skal oppføre seg som andre som er med. De har hvert sitt navn, sin egen ape og sitt eget lynne.
 // De vet bare det de har sett eller hørt, de bruker tid på å reagere, og de velger feil iblant.
-// Det de gjør når de ikke skal noe, kommer fra Mate i apeliv.js. Hva de vil i hver modus, står i gjemmere.js, lagkamerater.js, bytte.js og utforskere.js.
+// Det de gjør når de ikke skal noe, kommer fra Mate i apeliv.js. Hva de vil i hver modus, står i lagkamerater.js, bytte.js og utforskere.js.
 import * as THREE from 'three';
 import { loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
@@ -12,7 +12,7 @@ import { chosenApe } from '../monstre/valgt.js';
 
 // nerve er hvor modig den er, wits hvor klokt den velger, og restless hvor vanskelig den har for å stå stille, alle fra 0 til 1.
 // plain er de som ligner mest på den vanlige apen. react er sekunder før den skjønner hva den ser, og speed farten når den løper, i meter i sekundet.
-const PLAYERS = [
+export const PLAYERS = [
   { name: 'Zip', ape: 'anime', plain: true, size: 0.94, nerve: 0.35, wits: 0.45, restless: 0.8, react: 0.3, speed: 2.6, likes: { tumble: 3, hop: 2.5, sit: 0.3 } },
   { name: 'Moss', ape: 'r4', plain: true, size: 1.04, nerve: 0.8, wits: 0.85, restless: 0.2, react: 0.5, speed: 2.1, likes: { sit: 2, scratch: 2 } },
   { name: 'Pixel', ape: 'natt', size: 0.98, nerve: 0.55, wits: 0.7, restless: 0.45, react: 0.35, speed: 2.4, likes: { scratch: 2, hop: 1.5 } },
@@ -33,18 +33,20 @@ export const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const smooth = THREE.MathUtils.smoothstep;
 
 // Navnet over hodet.
-function nameTag(name) {
+export function nameTag(name, colour = '#ece6d4') {
   const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 64 });
   const pen = canvas.getContext('2d');
   pen.font = '700 40px ui-rounded, system-ui, sans-serif';
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
-  const wide = pen.measureText(name).width + 40;
+  const long = pen.measureText(name).width;
+  if (long > 212) pen.font = `700 ${Math.floor((40 * 212) / long)}px ui-rounded, system-ui, sans-serif`;
+  const wide = Math.min(long, 212) + 40;
   pen.fillStyle = 'rgba(7, 8, 8, .55)';
   pen.beginPath();
   pen.roundRect(128 - wide / 2, 5, wide, 54, 27);
   pen.fill();
-  pen.fillStyle = '#ece6d4';
+  pen.fillStyle = colour;
   pen.fillText(name, 128, 34);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;

@@ -7,6 +7,7 @@ import { PLACES, isNew, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
 import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
+import { voiceSwitch } from './tale-side.js';
 
 isNew(); // spørres før spillet lagrer noe annet
 
@@ -41,6 +42,7 @@ const HELP = vr ? [
   ['Use a power', 'A'],
   ['Next power', 'X'],
   ['Reload', 'Y, or pull the slide'],
+  ['Swap ammo', 'Click the left stick'],
 ] : [
   ['Move', 'W A S D, faster with Shift'],
   ['Look', 'Mouse'],
@@ -48,6 +50,7 @@ const HELP = vr ? [
   ['Use a power', 'F'],
   ['Next power', 'G'],
   ['Reload', 'Z'],
+  ['Swap ammo', 'B'],
 ];
 $('help').replaceChildren(...HELP.map(([what, how]) => {
   const line = document.createElement('li');
@@ -314,6 +317,8 @@ async function fetchModes() {
   $('guest').hidden = !anyLocked();
   $('modes').hidden = $('modesname').hidden = !$('modes').children.length;
 }
+
+voiceSwitch($('voice'), $('voicepanel'));
 
 $('guest').addEventListener('click', () => { letGuestIn(); fetchModes(); });
 

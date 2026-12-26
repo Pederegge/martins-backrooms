@@ -1,5 +1,6 @@
 // Bazookaen du finner blant vrakene i stormen. Den ligger på skulderen og sikter dit høyre hånd peker. Rakettene søker litt mot målet.
-// Etter hvert skudd er røret tomt. Da tar du en rakett fra stativet foran med venstre hånd og drar den bakover inn i luken.
+// Etter hvert skudd er røret tomt. Da lyser en rakett foran på siden, og et skinn av den glir bakover til luken og viser hva du skal gjøre.
+// Venstre hånd bort til den, og dra bakover. Ingen knapp må holdes. Gjør du ingenting, går den inn av seg selv etter en stund.
 import * as THREE from 'three';
 import { shared } from './flater.js';
 import { Pile } from './ruinlys.js';
@@ -7,9 +8,12 @@ import { Blasts } from './smell.js';
 
 const FAST = 34;       // meter i sekundet
 const AGAIN = 0.9;     // sekunder før den kan skyte igjen, om den er ladd
-const RACK = new THREE.Vector3(-0.12, 0.14, -0.42); // der rakettene sitter, sett fra høyre hånd
+const RACK = new THREE.Vector3(-0.145, 0.17, -0.31); // der rakettene sitter, sett fra høyre hånd
 const HATCH = new THREE.Vector3(-0.1, 0.13, -0.02); // og luken de skal inn i
-const REACH = { take: 0.2, load: 0.11, lose: 0.75 }; // så nær må venstre hånd være for å ta en og for å lade, og så langt unna mister du den
+const REACH = { take: 0.25, along: 0.18, pull: 0.09, load: 0.22, lose: 0.9 }; // så nær raketten må venstre hånd være, så langt fram og bak langs løpet det gjelder, så langt du må dra, så nær luken den går inn uansett, og så langt unna du mister den
+const SELF = 2.5;       // sekunder før den går inn av seg selv i brillene, når du ikke har gjort det
+const BIG = 0.8;       // størrelsen på rakettene i stativet
+const SHOW = 1.3;      // sekunder mellom hver gang den viser hvordan
 const ALONE = 1.3;     // sekunder det tar når det går av seg selv: på skjerm, eller når venstre hånd ikke er å se
 export const HELP = 0.12; // så skjevt kan du sikte og fortsatt treffe, i radianer
 
@@ -59,18 +63,46 @@ function model(mats) {
   return root;
 }
 
+// Skinnet av raketten som viser vei, og pilene som løper fra stativet til luken.
+function guide(rocket) {
+  const shine = (geometry, vertex, fragment) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uOn: { value: 0 } }, vertexShader: vertex, fragmentShader: `uniform float uTime, uOn; varying vec2 vAt; varying vec3 vN, vV; ${fragment}`,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    }));
+    mesh.visible = false;
+    mesh.renderOrder = 7;
+    return mesh;
+  };
+  const body = 'varying vec2 vAt; varying vec3 vN, vV; void main() { vAt = uv; vec4 w = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -w.xyz; gl_Position = projectionMatrix * w; }';
+  const lure = shine(rocket, body, `void main() {
+    float rim = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+    gl_FragColor = vec4(mix(vec3(1.0, 0.38, 0.02), vec3(1.0, 0.85, 0.35), rim) * (0.85 + 0.15 * sin(uTime * 9.0)), 0.9 * uOn);
+    #include <colorspace_fragment>
+  }`);
+  const long = HATCH.z - RACK.z + 0.2;
+  const arrows = shine(new THREE.PlaneGeometry(long, 0.12).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).rotateZ(0.7).translate(-0.2, 0.2, (HATCH.z + RACK.z) / 2), body, `void main() {
+    float k = fract(vAt.x * 3.0 + abs(vAt.y - 0.5) * 1.1 - uTime * 1.6);
+    float arrow = smoothstep(0.30, 0.40, k) * smoothstep(0.85, 0.75, k) * smoothstep(0.5, 0.42, abs(vAt.y - 0.5));
+    gl_FragColor = vec4(1.0, 0.55, 0.06, arrow * smoothstep(0.0, 0.15, vAt.x) * smoothstep(1.0, 0.85, vAt.x) * min(1.0, uOn));
+    #include <colorspace_fragment>
+  }`);
+  return { lure, arrows };
+}
+
 export class Bazooka {
   // targets() er en liste med { position, radius, hit(sted) }. load er rakettene du begynner med, og most er så mange du kan bære.
+  // self er hvor mange sekunder den venter før den lader seg selv i brillene.
   // onEmpty() kalles når du skyter uten å ha noen igjen, og onMiss() når raketten bommer.
-  constructor(game, group, mats, { targets, puffs, ground, load = 6, most = load, onEmpty = () => {}, onMiss = () => {} }) {
-    Object.assign(this, { game, group, targets, puffs, ground, most, onEmpty, onMiss, owned: false, wait: 0, flying: [], down: false, ready: true, empty: 0, opened: 0 });
+  constructor(game, group, mats, { targets, puffs, ground, load = 6, most = load, self = SELF, onEmpty = () => {}, onMiss = () => {} }) {
+    Object.assign(this, { game, group, targets, puffs, ground, most, self, onEmpty, onMiss, owned: false, wait: 0, flying: [], down: false, ready: true, empty: 0, opened: 0 });
     this.root = model(mats);
     group.add(this.root);
     const nose = new Pile();
-    nose.tube([0, 0, 0.16], [0, 0, -0.12], 0.045, [0.55, 0.62, 0.4], 16);
+    nose.tube([0, 0, 0.16], [0, 0, -0.12], 0.045, [1.25, 0.3, 0.16], 16);
     nose.tube([0, 0, -0.1], [0, 0, -0.13], 0.05, [1, 0.92, 0.8], 16);
-    for (let i = 0; i < 4; i++) nose.box([0, 0, 0.13], [0.15, 0.006, 0.07], { tint: [0.4, 0.4, 0.4], turn: new THREE.Matrix4().makeRotationZ(i * Math.PI / 4) });
-    nose.add(new THREE.ConeGeometry(0.05, 0.16, 16).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(0, 0, -0.2), [1.3, 0.4, 0.2]);
+    for (let i = 0; i < 4; i++) nose.box([0, 0, 0.13], [0.15, 0.006, 0.07], { tint: [1.1, 0.95, 0.7], turn: new THREE.Matrix4().makeRotationZ(i * Math.PI / 4) });
+    nose.add(new THREE.ConeGeometry(0.05, 0.16, 16).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(0, 0, -0.2), [1.3, 1.15, 0.9]);
     this.rocket = nose.geometry();
     this.mats = mats;
     // Siktet: en ring der raketten treffer. Den blir rød når den har målet.
@@ -89,16 +121,18 @@ export class Bazooka {
     });
     this.spare = Array.from({ length: most }, (_, i) => {
       const m = new THREE.Mesh(this.rocket, mats.iron);
-      m.scale.setScalar(0.62);
-      m.position.set(i % 2 ? 0.105 : -0.105, 0.2 - 0.062 * (i >> 1), RACK.z);
+      m.scale.setScalar(BIG);
+      m.position.set(i < 3 ? RACK.x : -RACK.x, RACK.y - 0.09 * (i % 3), RACK.z); // de tre første der du ser dem
       this.root.add(m);
       return m;
     });
     // Raketten du holder i venstre hånd mens du lader.
     this.shell = new THREE.Mesh(this.rocket, mats.iron);
-    this.shell.scale.setScalar(0.62);
+    this.shell.scale.setScalar(BIG);
     this.shell.visible = false;
     group.add(this.shell);
+    Object.assign(this, guide(this.rocket));
+    this.root.add(this.lure, this.arrows);
     this.blasts = new Blasts(group, shared.uNoise);
     this.fill(load);
   }
@@ -128,13 +162,14 @@ export class Bazooka {
   take() {
     this.owned = true;
     this.wait = 0.6;
+    this.fresh = 2.4; // rakettene lyser litt, så du ser hvor de sitter
     this.ready = this.load > 0;
     this.rack();
   }
 
   // Du har den ikke lenger. Modellen blir der den er, så den kan kastes.
   drop() {
-    this.owned = this.ring.visible = false;
+    this.owned = this.ring.visible = this.lure.visible = this.arrows.visible = false;
     this.let();
   }
 
@@ -148,6 +183,7 @@ export class Bazooka {
     this.opened += (open - this.opened) * (1 - Math.exp(-delta * 14));
     hatch.rotation.z = 2.3 * this.opened;
     gap.visible = this.opened > 0.05;
+    this.point(delta);
     if (this.ready || !this.load) { this.empty = 0; if (this.holding) this.let(); return; }
     this.empty += delta;
     if (!game.inVR || !hand) {
@@ -158,20 +194,45 @@ export class Bazooka {
       if (this.empty > ALONE) this.shut();
       return;
     }
-    if (!this.knows && this.empty > 0.5 && (this.asked = (this.asked ?? 0) - delta) < 0) { this.asked = 6; game.say('Grab a rocket.\nPull it back!', 4); }
+    if (!this.knows && this.empty > 0.5 && (this.asked = (this.asked ?? 0) - delta) < 0) { this.asked = 6; game.say('Pull a rocket back!', 3); }
+    if (this.empty > this.self) { this.shut(false); return; }
     const palm = hand.position.clone().addScaledVector(hand.direction, 0.06);
     const at = root.worldToLocal(palm.clone());
     if (!this.holding) {
-      if (at.distanceTo(RACK) > REACH.take) return;
+      const near = RACK.clone().setZ(THREE.MathUtils.clamp(at.z, RACK.z - REACH.along, RACK.z + REACH.along));
+      if (this.empty < 0.2 || at.distanceTo(near) > REACH.take) return;
       this.holding = true;
+      this.from = at.z;
       this.rack();
       game.sound?.from('metall', palm.toArray(), { level: 0.6, rate: 1.7, reach: 2 });
       game.shudder(0.4, 50);
     }
     hand.hold = 1;
     this.show(palm.clone().addScaledVector(shell.position.set(0, 0, -1).applyQuaternion(root.quaternion), 0.09)); // den stikker fram foran hånden
-    if (at.z > HATCH.z - REACH.load && at.distanceTo(HATCH) < REACH.load * 2.6) this.shut();
+    this.from = Math.min(this.from, at.z); // først fram og så bak er også greit
+    if (at.z - this.from > REACH.pull || at.distanceTo(HATCH) < REACH.load) this.shut();
     else if (at.distanceTo(RACK) > REACH.lose) this.let();
+  }
+
+  // Viser hvor rakettene sitter, og hvilken vei de skal.
+  point(delta) {
+    const { lure, arrows, game } = this;
+    this.fresh = Math.max(0, (this.fresh ?? 0) - delta);
+    const load = !this.ready && this.load > 0 && game.inVR;
+    lure.visible = (load && !this.holding) || (this.fresh > 0 && this.load > 0);
+    arrows.visible = load;
+    const { uTime, uOn } = lure.material.uniforms;
+    uTime.value += delta;
+    arrows.material.uniforms.uTime.value = uTime.value;
+    arrows.material.uniforms.uOn.value = this.holding ? 1 : 0.75;
+    const at = load ? (this.empty % SHOW) / SHOW : 0;
+    const t = THREE.MathUtils.smoothstep(at, 0.35, 0.85);
+    lure.position.lerpVectors(RACK, HATCH, t);
+    lure.position.x -= 0.05 * Math.sin(Math.PI * t) + 0.004;
+    lure.scale.setScalar(BIG * 1.06 + (at < 0.35 ? 0.1 * Math.sin((Math.PI * at) / 0.35) : 0));
+    uOn.value = load ? 1 - THREE.MathUtils.smoothstep(at, 0.85, 1) : Math.min(1, this.fresh * 2) * (0.5 + 0.5 * Math.sin(this.fresh * 8));
+    if (load && !this.holding && at < (this.was ?? 1)) game.sound?.from('metall', this.root.localToWorld(RACK.clone()).toArray(), { level: 0.45, rate: 2.1, reach: 2 });
+    this.was = load ? at : 1;
   }
 
   show(at) {
@@ -183,9 +244,11 @@ export class Bazooka {
   }
 
   // Luken smeller igjen, og den er klar.
-  shut() {
+  // yours er om du gjorde det selv.
+  shut(yours = true) {
     const { game } = this;
-    this.ready = this.knows = true;
+    this.ready = true;
+    if (yours) this.knows = true;
     this.wait = 0.15;
     this.let();
     game.sound?.from('metall', this.root.localToWorld(HATCH.clone()).toArray(), { level: 1.1, rate: 0.8, reach: 2 });

@@ -26,6 +26,7 @@ import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
 import { Kite } from './ridderskjold.js';
 import { Ammo } from './ammo.js';
+import { Charges } from './ladninger.js';
 import { SwordPower } from './sverdkraft.js';
 import { Effects } from './virkning.js';
 import { Lurkers } from './husgjest.js';
@@ -40,7 +41,7 @@ const COSTUMES = { ...FIGURES, vakt: './figurer/vakt-lett.glb', titan: './figure
 const GIANT = './figurer/romvesen-2.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
-const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], bossjakt: ['vanlig', 'stor'], henting: ['vanlig', 'liten', 'stor', 'sag', 'kriger', 'kryper'], gjemsel: ['vanlig', 'kryper', 'hornet'], andre: ['vanlig', 'liten', 'sag'] };
+const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], bossjakt: ['vanlig', 'stor'], henting: ['vanlig', 'liten', 'stor', 'sag', 'kriger', 'kryper'], andre: ['vanlig', 'liten', 'sag'] };
 const MOVES = ['./figurer/angrep.glb', './figurer/angrep-sag.glb']; // angrepene, for de vanlige og for den med saga
 const EEL = { hav: './figurer/dypaal.glb', basseng: './figurer/aal.glb' };
 const BEAR = './figurer/bamse-2.glb';
@@ -157,6 +158,7 @@ export class HuntGame extends FightGame {
     this.bar = new BossBar(this.scene);
     this.kite = new Kite(this.scene);
     this.ammo = new Ammo(this.scene); // plasmaet fiendene slipper
+    this.charges = new Charges(this); // ild, strøm og syre fra pistolen
     this.might = new SwordPower(this.scene); // ringen, lynet og bølgene fra sverdet
     addEventListener('mousedown', (e) => { if (e.button === 0) this.bladeDown = document.pointerLockElement !== null; });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.bladeDown = false; });
@@ -197,7 +199,7 @@ export class HuntGame extends FightGame {
     const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(bane.later ? cast : bane.key === 'arena' ? CASTING : fighting ? ['kriger', 'kjempe', 'sag', 'hornet'] : [])])].filter((k) => FIGURES[k]);
     const eel = Eel.kindFor(bane);
     const { travelling } = this;
-    const bears = Bears.livesOn(bane);
+    const bears = !bane.friendly && Bears.livesOn(bane);
     const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([apeFile(), ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL[eel], bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
     const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
     this.moves = fighting ? await Promise.all(MOVES.map(loadFigure)) : null;
@@ -234,7 +236,7 @@ export class HuntGame extends FightGame {
     if (!this.monsters.length && !sea) this.monsters = [make({ unmarked: this.unmarked })];
     while (this.arena && this.monsters.length < PACKED) this.monsters.push(make({ danger }));
     for (const m of this.monsters) { m.onArmour = (...how) => this.crack(...how); m.onFall = (o) => this.thud(o); m.onShield = (...how) => this.clang(...how); }
-    if (this.arena) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
+    if (this.arena || bane.friendly) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
     this.figureLight = light;
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
@@ -316,6 +318,7 @@ export class HuntGame extends FightGame {
     this.guard.reset();
     this.kite.reset();
     this.ammo.clear();
+    this.charges.clear();
     this.might.clear();
     this.loseBazooka();
     if (!this.travelling) this.loseBanner();
@@ -388,6 +391,7 @@ export class HuntGame extends FightGame {
   resetSword({ owned, power, blaster = false, shield = 0 }) {
     this.kite.level = shield;
     this.ammo.clear();
+    this.charges.clear();
     this.might.clear();
     this.launcher?.reset();
     this.bow.reset();
