@@ -10,7 +10,7 @@ export const SEATS = 4;
 // Navnene følger plassen i rommet. Ingen kan skrive sitt eget, så ingen kan røpe hvem de er.
 export const NAMES = [{ name: 'Rocket', colour: '#ff8a5c' }, { name: 'Biscuit', colour: '#ffd257' }, { name: 'Turbo', colour: '#7fd0ff' }, { name: 'Noodle', colour: '#c79bff' }];
 
-const WHY = { 4001: 'The room is full.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Wait a minute.', 4006: 'Restart the game to update.', 4007: 'Something went wrong.' };
+const WHY = { 4001: 'The room is full.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Wait a minute.', 4006: 'Restart the game to update.', 4007: 'Something went wrong.', 4008: 'You blocked someone there.' };
 const LOST = 'No contact. Try again.';
 const TRIES = [0.5, 1, 2, 4, 8, 8];         // sekunder mellom forsøkene når nettet ryker
 const PATIENCE = 12;                        // sekunder før et forsøk gis opp
@@ -127,6 +127,8 @@ export class Room {
         else if (known) Object.assign(this.people.get(m.f), this.known(m));
         this.shout('navn', { seat: m.f });
         break;
+      case 'sperr': if (this.people.has(m.seat) && isName(m.name)) this.shout('sperr', m); break;
+      case 'meldt': this.shout('meldt', m); break;
       case 'snakk': if (known) this.shout('snakk', { seat: m.f, on: m.on === true }); return;
       case 'jeg': if (known) { this.people.get(m.f).me = m.me; this.shout('jeg', { seat: m.f }); } break;
       case 'p': if (known) this.shout('p', m); return;
@@ -157,6 +159,10 @@ export class Room {
 
   lock(on) { if (this.leads) this.post({ t: 'las', on }); }
   remove(seat) { if (this.leads) this.post({ t: 'ut', seat }); }
+
+  // Blokkere en av de andre, og melde fra om den. Virker for dem som har konto. why er nummeret på grunnen.
+  block(seat) { if (this.inside) this.post({ t: 'sperr', seat }); }
+  report(seat, why) { if (this.inside) this.post({ t: 'meld', seat, why }); }
 
   // Svarer med en funksjon som slutter å lytte.
   on(what, f) {

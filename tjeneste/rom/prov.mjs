@@ -11,9 +11,11 @@ const need = createRequire(`${process.env.MODULER ?? process.cwd()}/x.js`);
 const { Miniflare } = need('miniflare');
 const WS = need('ws');
 const { outputFiles: [code] } = await need('esbuild').build({ entryPoints: [fileURLToPath(new URL('rom.js', import.meta.url))], bundle: true, format: 'esm', write: false, external: ['cloudflare:workers'] });
+const closed = (await readPass('prove', await writePass('prove', { who: 'stengt', name: [1, 2, 3], voice: true }))).who;
 const family = (await Promise.all(['mor', 'far', 'venn'].map(async (who) => (await readPass('prove', await writePass('prove', { who, name: [1, 2, 3], voice: true }))).who))).join(' ');
+const reports = []; // det rommene sender til tjenesten med kontoene
 const port = Number(process.argv[2]) || 0;
-const make = (limit) => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family }, durableObjects: { ROM: { className: 'Rom', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+const make = (limit) => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed }, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
 let mf = make(10000);
 let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
 
@@ -91,6 +93,21 @@ else try {
   back.send({ t: 'stille' }); await m2.next('navn', (x) => x.f === 0 && !x.talk); back.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(m2), 0);
   m2.ws.send(new Uint8Array(2000)); assert.equal(await m2.end, 4007);
   for (const p of [m3, m4, back]) p.ws.close();
+  // Blokkere: verten setter den andre ut. Den som kommer sist av to som ikke vil møtes, må gå, også i et nytt rom
+  const enter = async (code, who, list) => { const p = join(code); p.code = (await p.next('hei')).code; if (list) p.send({ t: 'sperret', list }); p.send({ t: 'bevis', b: await writePass('prove', { who, name, voice: true }) }); return p; };
+  const named = (p, seat) => p.next('navn', (x) => x.f === seat);
+  const o1 = await enter('ny', 'mor'); await named(o1, 0); const o2 = await enter(o1.code, 'far'); await named(o1, 1); const o3 = await enter(o1.code, 'venn'); await named(o1, 2);
+  o2.send({ t: 'sperr', seat: 2 }); const { key } = await o2.next('sperr'); assert.equal(key.length, 12); assert.equal(o3.closed, null);
+  o3.ws.send(new Uint8Array([1])); await o1.next('lyd'); o2.ws.send(new Uint8Array([1])); await o1.next('lyd'); await quiet(); assert.equal(heard(o2) + heard(o3), 0, 'ingen lyd mellom de to');
+  // Melde fra: én gang om hver, bare fra lista, og uten tekst
+  o2.send({ t: 'meld', seat: 2, why: 9 }); o2.send({ t: 'meld', seat: 2, why: 1 }); assert.equal((await o2.next('meldt')).ok, true); o2.send({ t: 'meld', seat: 2, why: 1 }); await quiet();
+  assert.equal(reports.length, 1); assert.deepEqual(Object.keys(reports[0]).sort(), ['about', 'at', 'from', 'name', 'room', 'why']); assert.equal(reports[0].room, o1.code); assert.equal(reports[0].about.slice(0, 12), key);
+  o1.send({ t: 'sperr', seat: 2 }); assert.equal(await o3.end, 4004); o1.send({ t: 'las', on: false }); await o1.next('las', (m) => !m.on);
+  assert.equal(await (await enter(o1.code, 'venn')).end, 4003);
+  const o4 = await enter('ny', 'venn'); await named(o4, 0); assert.equal(await (await enter(o4.code, 'far', [key])).end, 4008);
+  const full = Array.from({ length: 40 }, (_, i) => String(i).padStart(12, '0')); const o5 = await enter(o4.code, 'mor', full); o5.send({ t: 'jeg', me: { ape: 'x'.repeat(580) } }); await o4.next('jeg'); assert.equal(o5.closed, null, 'alt får plass');
+  assert.equal(await (await enter('ny', 'stengt')).end, 4004);
+  for (const p of [o1, o2, o4, o5]) p.ws.close();
   // Når alle er gått, er rommet borte, men den som mistet nettet, kan åpne det igjen
   b.ws.close(); await b.end; await quiet();
   assert.equal(await join(hi.code).end, 4002);

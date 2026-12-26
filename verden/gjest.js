@@ -14,6 +14,7 @@ const DELAY = 160;         // millisekunder etter vennen vi viser den, så det a
 const KEEP = 12;           // plasseringer vi husker
 const JUMP = 2.5;          // flytter den seg lenger enn dette på en gang, er det en portal
 const AWAY = 4000;         // millisekunder uten noe før vennen regnes som borte fra brillene
+const TOO_CLOSE = 0.3;     // meter mellom hodene
 const ABOVE = 0.42;        // så høyt over øynene er navnet
 const FAR = 500;           // meter fra midten av kartet. Alt utenfor er tull
 const WEARS = ['face', 'hands', 'buddy', 'suit'];
@@ -98,9 +99,11 @@ export class Guest {
     if (this.body && (this.light !== game.figureLight || this.dressed !== JSON.stringify(me))) this.undress();
     if (here && me && !this.body && !this.loading) this.build(game, me);
     this.shown = Boolean(here && this.body);
+    // Kommer dere fram på det samme stedet, står dere inne i hverandre. Da vises vennen først når en av dere har flyttet seg.
+    const inside = this.shown && this.head.distanceTo(game.head) < TOO_CLOSE;
     this.away = now - (this.heard ?? now) > AWAY;
-    if (this.body) this.body.root.visible = this.shown;
-    this.plate.visible = this.shown;
+    if (this.body) this.body.root.visible = this.shown && !inside;
+    this.plate.visible = this.shown && !inside;
     if (!this.shown) return;
     this.follow(now);
     this.body.update(delta, { head: this.head, forward: this.forward, upward: this.upward, inVR: this.inVR, hands: this.hands, floor: this.inVR ? this.floor : null, eye: game.head });

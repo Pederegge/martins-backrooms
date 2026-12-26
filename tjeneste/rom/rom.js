@@ -2,7 +2,7 @@
 // Alle kobler seg hit og aldri til hverandre, så ingen får se IP-adressen til de andre. Ingenting lagres: når den siste går, er rommet borte.
 // Den som har vært der lengst, er sjef. Hos sjefen kjører botene og reglene i en modus. Går sjefen, tar den neste over.
 import { DurableObject } from 'cloudflare:workers';
-import { readPass } from '../bevis.js';
+import { readPass, sign } from '../bevis.js';
 
 const ORIGINS = ['https://pederegge.github.io'];
 const SEATS = 4;               // så mange i hvert rom
@@ -13,9 +13,15 @@ const [EACH_SECOND, BURST] = [40, 120]; // meldinger fra én spiller
 // TALE i wrangler.toml avgjør hvem det er åpent for: tom er av for alle, 'alle' er på, og ellers er det en liste med spillere.
 const SOUND = 900;                    // byte i en pakke
 const [SOUNDS, SOUND_BURST] = [25, 60]; // pakker i sekundet fra én spiller
+const [BLOCKS, KEY] = [30, 12];       // så mange kan én ha blokkert, og så mye av who er merket til den som er blokkert
+const REASONS = 5;                    // så mange grunner å velge mellom når man melder fra, se verden/romtavle.js
 const MAKES = 8;                      // koder vi prøver før vi gir opp å finne en ledig
 // Hvorfor forbindelsen ble lukket. Spillet leser tallene, se WHY i verden/rom.js.
-const NO = { full: 4001, none: 4002, locked: 4003, kicked: 4004, many: 4005, old: 4006, rude: 4007 };
+const NO = { full: 4001, none: 4002, locked: 4003, kicked: 4004, many: 4005, old: 4006, rude: 4007, enemy: 4008 };
+
+const keyOf = (p) => p.who?.slice(0, KEY);
+// Har en av de to blokkert den andre?
+const apart = (a, b) => Boolean((a.who && b.blocked?.includes(keyOf(a))) || (b.who && a.blocked?.includes(keyOf(b))));
 
 // Nettleseren får ikke vite hvorfor en forbindelse nektes, så den slippes inn og lukkes med en grunn.
 function refuse(code) {
@@ -74,7 +80,7 @@ export class Rom extends DurableObject {
     const [theirs, ours] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(ours);
     const seat = [...Array(SEATS).keys()].find((i) => !here.some((p) => p.seat === i));
-    ours.serializeAttachment({ seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, locked: false });
+    ours.serializeAttachment({ seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, locked: false, room: code });
     ours.send(JSON.stringify({ t: 'hei', code, seat, boss: here[0]?.seat ?? seat, who: here.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk })) }));
     this.tell({ t: 'inn', seat }, ours);
     return new Response(null, { status: 101, webSocket: theirs });
@@ -104,12 +110,47 @@ export class Rom extends DurableObject {
     const out = new Uint8Array(data.byteLength + 1);
     out[0] = mine.seat;
     out.set(new Uint8Array(data), 1);
-    for (const p of this.people(ws)) if (p.talk && !p.muted?.includes(mine.who)) this.send(p.ws, out);
+    for (const p of this.people(ws)) if (p.talk && !p.muted?.includes(mine.who) && !apart(p, mine)) this.send(p.ws, out);
   }
 
-  allowed(who) {
-    const open = String(this.env.TALE ?? '').trim();
-    return open === 'alle' || open.split(/[ ,]+/).filter(Boolean).includes(who);
+  listed(list, who) { return String(list ?? '').split(/[ ,]+/).filter(Boolean).includes(who); }
+  allowed(who) { return String(this.env.TALE ?? '').trim() === 'alle' || this.listed(this.env.TALE, who); }
+
+  // To der den ene har blokkert den andre, kommer ikke inn i samme rom. Den som kom sist, må gå.
+  clash(ws) {
+    const mine = ws.deserializeAttachment();
+    for (const p of this.people(ws)) {
+      if (!apart(p, mine)) continue;
+      const [first, last] = p.order < mine.order ? [p, { ws, ...mine }] : [{ ws, ...mine }, p];
+      this.out(last.ws, last.blocked?.includes(keyOf(first)) ? NO.enemy : NO.locked);
+      if (last.ws === ws) return;
+    }
+  }
+
+  // Blokkerer en av de andre. Lista ligger hos spilleren, så den får merket tilbake. Er den som blokkerer vert, må den andre ut.
+  block(ws, mine, seat) {
+    const them = this.people(ws).find((p) => p.seat === seat);
+    if (!them?.who) return;
+    const key = keyOf(them);
+    ws.serializeAttachment({ ...mine, blocked: [...(mine.blocked ?? []).filter((k) => k !== key), key].slice(-BLOCKS) });
+    this.send(ws, JSON.stringify({ t: 'sperr', seat, key, name: them.name }));
+    if (this.people()[0]?.ws !== ws) return;
+    this.lock(ws, true);
+    this.out(them.ws, NO.kicked);
+  }
+
+  // Melder fra om en av de andre: hvem, hvor, når og hvorfor. Tjenesten til kontoene tar vare på det, se tjeneste.js. Ingen lyd og ingen tekst.
+  async report(ws, mine, { seat, why }) {
+    const them = this.people(ws).find((p) => p.seat === seat);
+    if (!them?.who || !Number.isInteger(why) || why < 0 || why >= REASONS || mine.told?.includes(keyOf(them))) return;
+    ws.serializeAttachment({ ...mine, told: [...(mine.told ?? []), keyOf(them)].slice(-8) });
+    let ok = false;
+    try {
+      const text = JSON.stringify({ room: mine.room, from: mine.who ?? null, about: them.who, name: them.name, why, at: Date.now() });
+      ok = (await this.env.KONTO.fetch('https://konto/melding', { method: 'POST', body: JSON.stringify({ text, seal: await sign(this.env.BEVIS, `melding ${text}`) }) })).ok;
+    } catch { /* spilleren får vite at det ikke gikk */ }
+    if (!ok) { const now = ws.deserializeAttachment(); ws.serializeAttachment({ ...now, told: now.told?.filter((k) => k !== keyOf(them)) }); }
+    this.send(ws, JSON.stringify({ t: 'meldt', seat, ok }));
   }
 
   // Kontoen til spilleren, signert av tjenesten til topplista. Da vises navnet på kontoen, og talen kan åpnes.
@@ -118,8 +159,11 @@ export class Rom extends DurableObject {
     const mine = ws.deserializeAttachment();
     if (!pass || mine.gone) return;
     const { who, name } = pass;
+    if (this.listed(this.env.STENGT, who)) { this.out(ws, NO.kicked); return; }
     const talk = pass.voice === true && this.allowed(who);
     ws.serializeAttachment({ ...mine, who, name, talk });
+    this.clash(ws);
+    if (ws.deserializeAttachment().gone) return;
     for (const p of this.people()) this.send(p.ws, JSON.stringify({ t: 'navn', f: mine.seat, name, talk }));
   }
 
@@ -164,6 +208,14 @@ export class Rom extends DurableObject {
         ws.serializeAttachment({ ...mine, muted: m.on === true ? [...muted, them].slice(-12) : muted });
         break;
       }
+      // De du har blokkert før. Sendes når du går inn.
+      case 'sperret':
+        if (!Array.isArray(m.list)) break;
+        ws.serializeAttachment({ ...mine, blocked: m.list.filter((k) => typeof k === 'string' && k.length === KEY).slice(-BLOCKS) });
+        this.clash(ws);
+        break;
+      case 'sperr': this.block(ws, mine, m.seat); break;
+      case 'meld': await this.report(ws, mine, m); break;
       case 'las': if (boss) this.lock(ws, Boolean(m.on)); break;
       // Den som blir satt ut, kan koden. Derfor låses rommet samtidig.
       case 'ut': {
