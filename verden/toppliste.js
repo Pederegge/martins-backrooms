@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { APES, chosenApe } from '../monstre/valgt.js';
 import { CELL } from './bane.js';
 import { PLACES } from './lagret.js';
-import { ORDER } from './lett.js';
+import { BOSSES, ORDER } from './lett.js';
 import { clock, recordOf } from './moduser.js';
 import { NOBODY, ask, playing } from './navn.js';
 import { DIM, ON, blank, write } from './teknikk.js';
@@ -17,6 +17,7 @@ const most = (...keys) => (a, b) => keys.reduce((sum, k) => sum || (b[k] ?? 0) -
 // order sier hvilken av to runder som er best, og text er det som står på tavla: det viktigste, og litt til.
 export const LISTS = {
   gladiator: { name: 'Gladiator', order: (a, b) => most('wave', 'felled')(a, b) || a.time - b.time, text: (r) => [`Wave ${r.wave}`, clock(r.time)], good: (r) => r.wave > 1 || r.felled > 0 },
+  bossjakt: { name: 'Boss rush', record: 'bossjakt9', order: (a, b) => b.beaten - a.beaten || (a.time ?? 9e9) - (b.time ?? 9e9), text: (r) => (r.beaten >= BOSSES.order.length && r.time ? [clock(r.time), 'all beaten'] : [`${r.beaten} ${r.beaten === 1 ? 'boss' : 'bosses'}`, r.time ? clock(r.time) : '']), good: (r) => r.beaten > 0 },
   kokos: { name: 'Coconut throw', order: most('score'), text: (r) => [`${r.score}`, r.hits ? `${r.hits} hits` : ''], good: (r) => r.score > 0 },
   monsteret: { name: 'Be the monster', order: most('caught', 'round'), text: (r) => [`${r.caught} ${r.caught === 1 ? 'chimp' : 'chimps'}`, `round ${r.round}`], good: (r) => r.caught > 0 },
   uendelig: { name: 'Endless halls', order: (a, b) => b.floor - a.floor || (a.time ?? 9e9) - (b.time ?? 9e9), text: (r) => [`Floor ${r.floor}`, r.time ? clock(r.time) : ''], good: (r) => r.floor > 1 },
@@ -31,10 +32,10 @@ function read() {
 }
 
 export function topOf(key) {
-  const { order, good } = LISTS[key];
+  const { order, good, record = key } = LISTS[key];
   const saved = read()[key];
   // Finnes det ingen liste ennå, begynner den med rekorden fra før.
-  const rows = Array.isArray(saved) ? saved.filter((r) => r && typeof r === 'object') : [recordOf(key)];
+  const rows = Array.isArray(saved) ? saved.filter((r) => r && typeof r === 'object') : [recordOf(record)];
   return rows.filter(good).sort(order).slice(0, KEEP);
 }
 

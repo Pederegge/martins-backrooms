@@ -5,6 +5,7 @@ import { CELL } from './bane.js';
 import { arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
 import { BOSSES } from './lett.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
+import { enter, openList } from './toppliste.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { Team } from './lagkamerater.js';
 import { SKILLS } from '../monstre/evner.js';
@@ -24,6 +25,7 @@ export class BossRush {
     this.quest = quest;
     const { game, bane } = quest;
     Object.assign(this, { game, bane, grit: 1, waiting: [], ready: new Set(['vanlig', 'stor']), hello: 'Pull out the sword.\nBeat all the bosses!' });
+    openList('bossjakt');
     setAside(quest);
     this.board = standBoard(quest);
     const water = bane.things.find((t) => t.type === 'sverd');
@@ -152,13 +154,14 @@ export class BossRush {
     const { game } = this;
     const had = recordOf(RECORD).time;
     const better = beat(RECORD, { time: this.time, beaten: ALL }, ['time']) && (!had || this.time < had);
+    const place = enter('bossjakt', { beaten: ALL, time: this.time });
     this.state = 'ferdig';
     this.last = { better };
     this.best = recordOf(RECORD).time;
     this.shut = true;
     game.sound.shine('stor', 16);
     game.sound.once('nokkel');
-    game.say(`${better ? 'New record!' : 'You beat them all!'}\n${clock(this.time)}`, 9);
+    game.say(`${place === 1 ? 'New record!' : 'You beat them all!'}\n${clock(this.time)}`, 9);
   }
 
   // Svarer ja når det var det siste livet.
@@ -166,11 +169,17 @@ export class BossRush {
     const { game, quest } = this;
     quest.lives--;
     if (quest.lives > 0) { game.say(`${quest.lives} ${quest.lives > 1 ? 'lives' : 'life'} left`, 4); return false; }
-    beat(RECORD, { beaten: this.beaten });
+    this.list();
     const { beaten } = this;
     this.begin();
     game.say(`${beaten} of ${ALL} beaten.\nTry again!`, 7);
     return true;
+  }
+
+  // Runden stoppet før alle var slått.
+  list() {
+    beat(RECORD, { beaten: this.beaten });
+    enter('bossjakt', { beaten: this.beaten, time: this.time });
   }
 
   reset() {}
@@ -216,7 +225,7 @@ export class BossRush {
   leave() {
     this.gone = true;
     this.team.dispose();
-    if (this.beaten) beat(RECORD, { beaten: this.beaten });
+    if (this.beaten && this.state !== 'ferdig') this.list();
     this.board.map.dispose();
     giveBack(this.quest);
   }
