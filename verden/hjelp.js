@@ -29,6 +29,7 @@ const [SHOWN, CLEAR, MOST] = [22, 0.6, 150]; // så lenge viser den vei når du 
 const [FRONT, OVER] = [4.2, 0.5]; // så langt foran deg flyr Mango, og så høyt over tingen når du er framme
 const [LEADS, SITS] = [22, 14]; // når tiden er ute: så lenge flyr den foran, og så lenge hviler den imellom
 const GASP = 20;            // sekunder med luft igjen når Mango svømmer til boblene
+const [WARNS, WAITS] = [30, 7]; // så sjelden sier Mango at et monster står i veien, og så lenge venter den
 const SKIM = -2.5;          // så høyt oppe svømmer den over noe stort
 const WELL = -11;           // så dypt i boblene peker den, i meter
 const FOUND = 1.6;          // er du så nær, viser de ikke lenger vei
@@ -156,9 +157,20 @@ export class Help {
     this.drift();
     // Kommer du nærmere, blir den med deg videre.
     if (this.far < this.near - 0.5 && this.led < MOST) Object.assign(this, { near: this.far, left: Math.max(this.left, SHOWN * 0.7) });
-    this.fly(!scared && this.left > 0);
+    this.fly(!scared && this.left > 0 && !this.wary(delta));
     this.shine(this.left && this.goal !== quest.chapter?.door ? goals.filter((g) => this.goal && g.distanceTo(this.goal) < 0.1) : []);
     if (!this.left) this.mesh.visible = false;
+  }
+
+  // Står det et monster i veien, venter Mango på skulderen din litt, i stedet for å lede deg rett i det.
+  wary(delta) {
+    const { quest, game, path } = this;
+    this.warned = Math.max(0, (this.warned ?? 0) - delta);
+    if (!quest.table) return false;
+    const there = (game.monsters ?? []).some(({ hunter: h }) => h.state !== 'ute' && h.state !== 'borte' && !(h.wait > 0) && Math.hypot(h.x - game.head.x, h.z - game.head.z) < 12
+      && path.slice(0, 5).some((p) => Math.hypot(p.x - h.x, p.z - h.z) < 3));
+    if (there && !this.warned) { this.warned = WARNS; game.say('Wait!\nMonster ahead.', 3); }
+    return there && this.warned > WARNS - WAITS;
   }
 
   // Der Mango skal være når den flyr foran: så langt fram langs veien som du kan se, og over tingen når du er nesten framme.
