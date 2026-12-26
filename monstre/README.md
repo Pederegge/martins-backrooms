@@ -4,6 +4,7 @@
 
 - `jeger.js`: hva et monster gjør. Fart, syn og hvor lenge det leter, står øverst i `CHOICES`.
 - `monster.js`: slagene av monstre, `vanlig`, `liten`, `stor`, `sag`, `kriger`, `kjempe`, `kryper`, `hornet` og `spytter`, og hva som skiller dem.
+- `duell.js`: parering, balanse, det svake punktet som lyser i brystet, og våpen som slås ut av hendene. Holder du sverdet på tvers, tar det imot slaget. Løfter du det rett før slaget, treffer du mens monsteret lyser rødt, eller slår du det nok ganger, mister det balansen og står åpent. Små fiender med ett liv stoppes alltid av et treff.
 - `flokk.js`: hvem som får angripe når de er mange, og varselet før et slag.
 - `skygger.js`: de enorme, mørke romvesenene over romskipet, der kartet har merket «romvesen».
 - `kjemper.js`: armen deres.

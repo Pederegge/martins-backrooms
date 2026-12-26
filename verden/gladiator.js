@@ -42,10 +42,11 @@ const HINTS = {
 // Hvor farlig det er, fra 0 og oppover. Monstrene blir fortere og mer utholdende av det.
 export const dangerOf = (wave) => Math.min(2.5, 0.2 + 0.2 * (wave - 1));
 
-// Hvor hissige de er til å angripe: kortere varsel og kortere pauser utover. Varselet blir aldri borte. Se monstre/flokk.js.
+// Hvor hissige de er til å angripe: kortere varsel og kortere pauser utover. Varselet blir aldri borte.
+// firm er hvor mye mer som skal til før de mister balansen, og hvor mye kortere de står åpne. Se monstre/flokk.js.
 export function paceOf(wave) {
   const k = Math.min(1, (wave - 1) / 7);
-  return { windup: 0.95 - 0.27 * k, pause: 0.45 - 0.3 * k, together: 1 + (wave >= DOUBLE) + (wave >= TRIPLE), steady: wave < STEADY || (wave % BOSS === 0 && wave < HARD) ? 0 : 1 };
+  return { windup: 0.95 - 0.27 * k, pause: 0.45 - 0.3 * k, together: 1 + (wave >= DOUBLE) + (wave >= TRIPLE), firm: 1 + 0.9 * k, steady: wave < STEADY || (wave % BOSS === 0 && wave < HARD) ? 0 : 1 };
 }
 
 // Fiendene i en bølge, i den rekkefølgen de kommer. To like kommer sjelden etter hverandre, og bossen kommer sist.

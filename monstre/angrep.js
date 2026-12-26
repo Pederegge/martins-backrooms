@@ -26,7 +26,15 @@ export const ATTACKS = {
   hornet: { clip: 'Stang', hits: [36], end: 40, wind: 1.6, from: 3.6, charge: { far: 5.5, speed: 5 }, wide: 0.55, heavy: true, tell: 'negler' },
   kjempe: { clip: 'Smell', arms: ['LR'], way: 'ned', hits: [40], end: 72, wind: 1.75, from: 1.0, ring: { ahead: 0.92, far: 1.2, speed: 4.2 }, heavy: true, tell: 'uhyre' },
 };
-export const attackOf = (m) => ATTACKS[m.kind.figure ?? m.name] ?? ATTACKS.vanlig;
+// Uten våpenet har det bare den andre kloa. Det slaget er kortere, og kan stoppes.
+const BARE = { ...ATTACKS.vanlig, arms: ['L'], wind: 1.35 };
+const STUMP = { ...ATTACKS.vanlig, clip: 'Angrep', arms: ['R'], wind: 1.35 };
+export const attackOf = (m) => {
+  const name = m.kind.figure ?? m.name;
+  if (m.armed === false && name === 'kriger') return BARE;
+  if (m.armed === false && name === 'sag') return STUMP;
+  return ATTACKS[name] ?? ATTACKS.vanlig;
+};
 
 // Hvor hånden begynner og slutter: ut til sin egen side, opp fra øynene dine, og hvor nær den ender.
 const PATHS = {
@@ -70,6 +78,8 @@ export class Attack {
     }
     const what = this.run(delta, player, crowd);
     if (what !== 'treff') return what;
+    // Bølgen i bakken og hornene i full fart går ikke an å ta imot. Dem må du unna.
+    if (!this.how.ring && !this.how.charge && player.guard?.(this.m)) return 'parert';
     this.landed = AFTER;
     return null;
   }
@@ -214,6 +224,7 @@ export class Attack {
     this.clip = 'Stå';
     this.pace = 0.4;
     this.over = this.time + seconds;
+    this.m.expose(seconds + 0.5); // da er brystet åpent
   }
 
   // Kaster seg rett fram. Hele kroppen treffer, til det er framme.
