@@ -17,8 +17,10 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 export class DayAndNight {
   // Der det ikke er åpent, er det alltid natt.
-  constructor(outdoors) {
+  // always er sant der det skal være dag hele tiden.
+  constructor(outdoors, always = false) {
     this.outdoors = outdoors;
+    this.always = always;
     this.time = 0;
     this.night = 1;
     this.work();
@@ -46,7 +48,8 @@ export class DayAndNight {
 
   update(delta) {
     const t = this.time % AROUND;
-    if (!this.falling) this.time += delta;
+    if (this.always) this.time = 0;
+    else if (!this.falling) this.time += delta;
     else if (t < DAY + SUNSET || t > DAY + SUNSET + NIGHT) this.time += delta * 12;
     this.work();
     this.use();
