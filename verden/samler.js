@@ -17,7 +17,7 @@ export class Collector {
     if (this.wait > 0 || !this.game.quest) return;
     this.wait = EVERY;
     this.watch();
-    this.news();
+    if (!this.game.feeling?.hunted) this.news(); // ikke midt i en kamp
   }
 
   watch() {
@@ -65,6 +65,8 @@ export class Collector {
 
   // Sier fra når en premie venter eller en side er full. Alt annet står i boka når du kommer hjem.
   news() {
+    const { quest } = this.game;
+    if (quest?.finale || quest?.chapter?.arrival) return; // ikke midt i en film
     let store = '';
     try { store = localStorage.getItem('chimps.toppliste')?.length ?? 0; } catch { /* da mangler pokalene */ }
     const now = `${stamp()} ${bought()} ${foundAll()} ${goldFound()} ${store}`;

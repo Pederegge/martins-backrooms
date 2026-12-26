@@ -5,7 +5,7 @@ import { FRIENDS } from './apeliv.js';
 import { PARTS } from './byggedeler.js';
 import { note, noted } from './funn.js';
 import { HATS, open } from './hatter.js';
-import { LOCKS, earned } from './laaser.js';
+import { FEATS, LOCKS, earned } from './laaser.js';
 import { PLACES } from './lagret.js';
 import { BOSSES, DUEL_NAME, ORDER } from './lett.js';
 import { MEMORIES } from './minne.js';
@@ -41,7 +41,7 @@ const TROPHIES = {
   loype: ['Swing through the trees in under 0:45', (r) => r.time < 45], loype2: ['Take the high path in under 1:30', (r) => r.time < 90],
 };
 const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', loype: 'Vine Dash', loype2: 'Sky Dash' };
-const KEPT = { scarf: ["Bo's scarf", 'He lost it in the yellow rooms.'], flower: ["Kiki's flower", 'Look for it in the sea.'], glasses: ["Pip's glasses", 'Look in the crooked houses.'], radio: ['The radio', 'Someone left it on a boat.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
+const KEPT = { scarf: ["Bo's scarf", 'He lost it in the yellow rooms.'], flower: ["Kiki's flower", 'Look in the grass by the crooked houses.'], glasses: ["Pip's glasses", 'Look inside the crooked houses.'], radio: ['The radio', 'Listen in the ruined city.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
 const SPOTS = { krone: ['Above the trees', 'A gold portal high up in the big jungle.'], tretopp: ['The treetops', 'A gold portal behind a wrong picture.'], klosser: ['The blocks', 'A gold portal behind a wrong picture.'], lava: ['The smelter', 'A gold portal on the spaceship.'], jungel: ['The big jungle', 'The green light in the lobby.'] };
 const ROOMS = { 'martins-kart': 'Yellow rooms', havet: 'The sea', bum: 'Crooked houses', ruinbyen: 'Ruined city', oya: 'The island', romskip: 'The spaceship', tretopp: 'The treetops', klosser: 'The blocks', lava: 'The smelter' };
 const ANIMALS = { kapybara: ['Capybara', 'Pet one by the lagoon.'], skilpadde: ['Turtle', 'Pet one on the sand.'], frosk: ['Frog', 'Sneak up on one by the water.'], noodle: ['Noodle', 'Pet him when he swims by.'] };
@@ -74,7 +74,7 @@ export const CHAPTERS = [
     ...PALS, { id: 'venn-max', name: 'Max', hint: 'He waits in the lobby.', of: 1, have: () => Number(owns('max')) },
     // Den som hentes i arenaen etterpå, teller også.
     once('venn-alle', 'All together', 'Bring every friend home.', { have: () => Number(noted('venn-alle') || PALS.every((p) => p.have())) }),
-    ...MEMORIES.map((kind) => once(`minne-${kind}`, KEPT[kind]?.[0] ?? 'A memory', KEPT[kind]?.[1] ?? 'Something a friend has lost.', KEPT[kind]?.[2])),
+    ...[...MEMORIES, 'radio'].map((kind) => once(`minne-${kind}`, KEPT[kind]?.[0] ?? 'A memory', KEPT[kind]?.[1] ?? 'Something a friend has lost.', KEPT[kind]?.[2])),
   ] },
   { key: 'utstyr', name: 'GEAR', colour: '#5f6f86', items: [
     ...part('WEAPONS', [
@@ -99,10 +99,10 @@ export const CHAPTERS = [
     ...HATS.map((h) => ({ id: `hatt-${h.kind}`, name: `${h.kind[0].toUpperCase()}${h.kind.slice(1)} hat`, hint: `Find ${h.needs} gold nuggets.`, of: 1, have: () => Number(open(h)) })),
     ...GOODS.filter((g) => g.price && g.slot !== 'dog').map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),
   ] },
-  { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: Object.entries(TROPHIES).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {
+  { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: [...Object.entries(TROPHIES).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {
     // Pokalen er din for alltid, også når runden faller ut av lista over de fem beste.
     icon: 'pokal', lock: key, have: () => Number(noted(`pokal-${key}`) || (key === 'monsteret' && noted('pokal-gjemsel')) || (topOf(key).some(good) && (note(`pokal-${key}`), true))),
-  })) },
+  })), ...part('BADGES', Object.entries(FEATS).map(([key, { name, hint, icon }]) => once(`merke-${key}`, name, `${hint}.`, { icon })))] },
 ];
 
 export const ALL = CHAPTERS.flatMap((c) => c.items);

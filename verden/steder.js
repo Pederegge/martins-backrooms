@@ -10,11 +10,12 @@ const STEADY = ['portal', 'monster', 'perle', 'base', 'pod', 'sverd', 'tank', 'h
 export function stepsFrom(bane, start) {
   const steps = new Int16Array(SIZE * SIZE).fill(-1);
   const queue = [[start.x, start.y]];
+  const tanks = new Set(bane.things.filter((t) => t.type === 'tank').map((t) => cellIndex(t.x, t.y))); // de fyller hele ruta
   steps[cellIndex(start.x, start.y)] = 0;
   for (const [x, y] of queue) {
     for (const [dx, dy] of SIDES) {
       const [nx, ny] = [x + dx, y + dy];
-      if (!bane.floorAt(nx, ny) || bane.holeAt(nx, ny) || steps[cellIndex(nx, ny)] >= 0) continue;
+      if (!bane.floorAt(nx, ny) || bane.holeAt(nx, ny) || tanks.has(cellIndex(nx, ny)) || steps[cellIndex(nx, ny)] >= 0) continue;
       if (bane.edge(dx !== 0, Math.max(x, nx), Math.max(y, ny))) continue;
       steps[cellIndex(nx, ny)] = steps[cellIndex(x, y)] + 1;
       queue.push([nx, ny]);

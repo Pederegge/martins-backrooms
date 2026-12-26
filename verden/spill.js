@@ -17,6 +17,7 @@ import { Mist } from './taake.js';
 import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
 import { Waking } from './vaakne.js';
+import { leapsIn } from './gaainn.js';
 import { Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
@@ -691,7 +692,7 @@ export class Game {
     if (this.inVR) this.gaze.slerp(now, 1 - Math.exp(-7 * delta));
     else this.gaze.copy(now);
     this.note.quaternion.copy(now).invert().multiply(this.gaze);
-    this.note.position.set(0, -0.28, -1.5).applyQuaternion(this.note.quaternion);
+    this.note.position.set(0, this.wordsAt ?? -0.28, -1.5).applyQuaternion(this.note.quaternion);
     this.note.visible = this.noteLeft > 0;
   }
 
@@ -712,6 +713,7 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.veil.visible = false;
+    this.quest.way?.wake();
     if (this.quest.lobby) this.quest.finale = new Waking(this);
     else this.up();
   }
@@ -721,8 +723,7 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.endTrip();
-    const start = this.bane.start();
-    this.place(start);
+    this.place(this.quest.way?.stands ?? this.bane.start()); // første gang står du nær døra, se utdratt.js
     // Du ser samme vei som du gjorde på bordet, også om hodet er vridd i stua.
     if (this.inVR) {
       const look = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -1000,7 +1001,7 @@ export class Game {
         const [px, pz] = [(t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z];
         const ahead = px * this.forward.x + pz * this.forward.z > 0.1;
         if (this.reversing || (this.shy === t && !ahead)) { this.shy = t; continue; }
-        this.startTrip('kart', t);
+        if (!(this.quest && leapsIn(this.quest, t))) this.startTrip('kart', t);
         return;
       }
       const other = this.bane.portalFrom(t);

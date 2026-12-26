@@ -97,6 +97,13 @@ export class City {
     this.showCan();
   }
 
+  // Filmen ved porten. dark er sant når den kommer rett etter en annen film, og det alt er mørkt.
+  premiere(dark = false) {
+    this.film = false;
+    this.world.gate.group.visible = this.boat.root.visible = true;
+    this.quest.finale = new GateFilm(this.game, this, { dark });
+  }
+
   // Filmen er slutt, og du er tilbake der du var.
   filmed() {
     this.film = false;
@@ -121,7 +128,16 @@ export class City {
     if (seen) {
       game.shudder(0.8, 400);
       game.say('Hide under a roof!', 3);
-    } else game.say('It lost you.', 2.5);
+    } else { this.safe = 2.5; game.say('It lost you!\nYou are safe.', 3); }
+  }
+
+  // Øyet er rødt når den ser deg. Under et tak tømmes det, og når den har mistet deg, blir det grønt et øyeblikk.
+  watched(delta) {
+    const { titan, game } = this;
+    if (titan.state !== 'jager') this.told = false;
+    else if (titan.blinded && !this.told && this.bane.covered(game.head.x, game.head.z)) { this.told = true; game.say('Good! Stay here.', 3); }
+    this.safe = titan.state === 'jager' ? 0 : Math.max(0, (this.safe ?? 0) - delta);
+    this.eye.update(delta, titan.blinded ? 0.65 * titan.level + 0.1 : titan.level, titan.state === 'jager' && !titan.blinded, this.safe > 0);
   }
 
   // Titanen har gått ned på huk for å se inn til deg. Du får tid til å løpe før hånden kommer.
@@ -331,7 +347,7 @@ export class City {
     world.fires.listen(game.sound, head);
     world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
     this.thin(head);
-    if (this.film && this.time > 0.8) { this.film = false; this.world.gate.group.visible = this.boat.root.visible = true; this.quest.finale = new GateFilm(game, this); return; }
+    if (this.film && this.time > 0.8) { this.premiere(); return; }
     if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else this.follow(HEAD_START); }
     if (this.taken) {
       if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }
@@ -347,11 +363,11 @@ export class City {
       else if (this.from === true) this.wait -= delta;
       titan.fierce = late || this.open ? 1 : 0.3 + 0.6 * (this.power.found / NEEDED);
       titan.update(delta, { blind, calm: this.wait > 0 });
-      this.eye.update(delta, titan.level, titan.state === 'jager');
+      this.watched(delta);
     } else {
       this.wait -= delta;
       titan.update(delta, { blind, calm: this.wait > 0 });
-      this.eye.update(delta, titan.level, titan.state === 'jager');
+      this.watched(delta);
     }
     // Vaktene.
     for (const g of this.guards) {

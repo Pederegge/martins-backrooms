@@ -1,17 +1,27 @@
 // Vennene dine leder deg gjennom aperiket i starten: Kiki gir deg en klem ved pytten, Pip løper foran og ser seg tilbake,
-// og Bo venter der noe skal læres. De gjør alt først, så du ser hvordan, og til slutt klatrer dere opp i trekronene sammen.
-// Det siste stykket, ute på utsiktspunktet, står i utsikt.js.
+// og Bo løfter bort steinen som ligger i veien. Du blir kjent med dem én om gangen, og hver av dem viser det den er god på.
+// De gjør alt først, så du ser hvordan, og til slutt klatrer dere opp i trekronene sammen. Pip får sin egen stund i utsikt.js, ute over trekronene.
 import * as THREE from 'three';
 import { FRIENDS, Mate } from './apeliv.js';
 import { LOG, TREE } from './jungel.js';
-import { gap } from './smaatt.js';
+import { solid } from './kosmos.js';
+import { gap, roll } from './smaatt.js';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 
 const [BO, KIKI, PIP] = [0, 1, 2];
 const MEETS = 7;           // sekunder ved pytten før Kiki kommer, om du ikke er ferdig med bananen da
 const HUGGED = 16;         // og så lenge venter vi på at klemmen er over
 const LEAP = 0.7;          // sekunder et sprang over stokken tar
+const NEAR = 2.3;          // så nær treet er du når Pip begynner å klatre
 const RUN = [2.6, 5.2];    // så fort løper de: når du står, og når du er på vei
 const UP = { [BO]: 5, [KIKI]: 4.2, [PIP]: 3.4 }; // så høyt sitter de i treet og venter
+// Slik presenteres de. Cuddle ville ellers bare sagt navnet.
+export const WHO = ['This is Bo.\nNobody is stronger!', 'This is Kiki.\nShe can do any trick!', 'This is Pip.\nYour best friend!'];
+const ROCK = { x: 31.1, z: 43, r: 0.62, top: 1.0 }; // steinen midt på stien
+const BESIDE = [{ x: 29.75, z: 42.8, r: 0.42 }, { x: 32.5, z: 42.85, r: 0.46 }]; // og de som blir liggende, så ingen går utenom
+const THROWN = { x: 26.6, z: 41.4 };              // og der Bo kaster den
+const AWAITS = [{ x: 28.9, z: 46.4, close: 0.6 }, { x: 32.6, z: 47.6, close: 0.6 }, { x: 31.2, z: 44.7, close: 0.6 }]; // der de er mens du ser i pytten
+const [TAKES, LIFTED, THROWS, LANDS] = [0.6, 1.3, 1.9, 2.6]; // sekunder: han får tak, den er over hodet, han kaster, og den lander
 const SIDE = { [BO]: 2.6, [KIKI]: 1.45, [PIP]: -1.45 }; // hvor på treet, sett fra der du kommer
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -29,6 +39,33 @@ export class Friend extends Mate {
     if (t >= 1) return null;
     const hand = (s) => this.at(s * 0.3, 0.75 + 0.2 * Math.sin(Math.PI * t), 0.25);
     return { moving: true, look: this.eye, hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Løfter en stein over hodet og kaster den bort. act.rock er steinen, og act.to der den lander.
+  heave(delta, act, eye) {
+    const { rock, to } = act;
+    const t = act.time;
+    this.turn(delta, ...(t < LIFTED ? [rock.position.x, rock.position.z] : [to.x, to.z]), 6);
+    act.from ??= rock.position.clone();
+    const up = this.at(0, 1.5, 0.1);
+    if (t < TAKES) { // han går det siste steget inntil den
+      const step = Math.min(1, delta * 7);
+      this.chimp.x += (act.stand.x - this.chimp.x) * step;
+      this.chimp.z += (act.stand.z - this.chimp.z) * step;
+    }
+    else if (t < THROWS) rock.position.lerpVectors(act.from, up, smooth(t, TAKES, LIFTED));
+    else {
+      act.left ??= rock.position.clone();
+      const k = Math.min(1, (t - THROWS) / (LANDS - THROWS));
+      rock.position.lerpVectors(act.left, to, k).y += 1.6 * Math.sin(Math.PI * k);
+      rock.rotation.set(5 * k, 0, 3 * k);
+      if (k >= 1 && !act.landed) { act.landed = true; act.onLand?.(); }
+    }
+    if (t > LANDS + 0.2) return null;
+    const free = smooth(t, THROWS, THROWS + 0.25);
+    const [sx, sz] = [Math.cos(this.chimp.heading), -Math.sin(this.chimp.heading)];
+    const hand = (s) => new THREE.Vector3(rock.position.x + 0.5 * s * sx, rock.position.y - 0.1, rock.position.z + 0.5 * s * sz).lerp(this.at(s * 0.36, 0.95, 0.3), free).lerp(this.at(s * 0.2, 0.4, 0.2), 1 - smooth(t, 0, 0.4));
+    return { look: t < THROWS ? rock.position : eye, mood: 'brave', hands: { L: hand(1), R: hand(-1) } };
   }
 
   // Legger hånda på act.at, og ser på deg innimellom.
@@ -52,17 +89,53 @@ export class Friend extends Mate {
 
 export const friends = (file, light, group, place, sound, spots) => FRIENDS.map((who) => Object.assign(new Friend(file, light, group, place, { x: spots[who.id][0], z: spots[who.id][1], heading: who.id, who, legs: true, sound }), { id: who.id }));
 
+// Den aller første gangen du møter en av dem, får du vite hvem det er.
+export function present(cuddle, m) {
+  if (cuddle.known.has(m.id)) return;
+  cuddle.known.add(m.id);
+  cuddle.game.say(WHO[m.id], 4);
+}
+
+// En stein med mose på toppen.
+function boulder(y) {
+  const g = new THREE.SphereGeometry(ROCK.r, 22, 16);
+  const at = g.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < at.count; i++) {
+    v.fromBufferAttribute(at, i).normalize();
+    const lump = Math.sin(v.x * 4.1 + 1) * Math.sin(v.y * 3.7) * Math.sin(v.z * 4.6 + 2) + 0.5 * Math.sin(v.x * 9 + v.z * 7) * Math.sin(v.y * 8);
+    v.multiplyScalar(ROCK.r * (1 + 0.13 * lump));
+    at.setXYZ(i, v.x * 1.05, v.y * 0.86, v.z);
+  }
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, solid('#7d7b68', { light: [0.62, 0.62, 0.4], shine: 0.15 }));
+  m.position.set(ROCK.x, y + 0.42, ROCK.z);
+  m.rotation.y = 6 * roll(3);
+  return m;
+}
+
 // En klem som hører til fortellingen. Den gir ikke poeng, for da ville det stått oppå bildet.
 export function embrace(cuddle, mate, then = null) {
-  mate.onHug = (m) => { cuddle.name(m); cuddle.game.shudder?.(0.18, 500); then?.(m); };
+  mate.onHug = (m) => { present(cuddle, m); cuddle.game.shudder?.(0.18, 500); then?.(m); };
   mate.begin('seek', { length: 14 });
 }
 
 export class Leaders {
   // mates er de tre vennene, cuddle det de gjør når du klapper dem, puddle pytten og lessons det du skal lære.
-  constructor(game, { mates, cuddle, puddle, lessons }) {
-    Object.assign(this, { game, mates, cuddle, puddle, lessons, time: 0, part: 'pytt', since: 0, last: -1 });
+  constructor(game, { mates, cuddle, puddle, lessons, bane, group }) {
+    Object.assign(this, { game, mates, cuddle, puddle, lessons, bane, time: 0, part: 'pytt', since: 0, last: -1 });
     cuddle.wait = Infinity; // hvem som gir deg en klem, og når, er bestemt her
+    this.rock = boulder(bane.earthAt(ROCK.x, ROCK.z));
+    group.add(this.rock);
+    this.block = { ...ROCK, top: bane.earthAt(ROCK.x, ROCK.z) + ROCK.top };
+    bane.trunks.push(this.block);
+    // Etterpå går de gjennom åpningen der steinen lå, og leter ikke langs de andre.
+    for (const m of mates) m.place.route = (who, goal) => (this.cleared && who.z > ROCK.z && goal.z < ROCK.z && Math.abs(who.x - ROCK.x) > 0.45 ? { x: ROCK.x, z: ROCK.z + 0.5 } : goal);
+    group.add(new THREE.Mesh(mergeGeometries(BESIDE.map((s, i) => {
+      const y = bane.earthAt(s.x, s.z);
+      bane.trunks.push({ ...s, top: y + s.r * 1.4 });
+      return this.rock.geometry.clone().scale(s.r / ROCK.r, s.r / ROCK.r, s.r / ROCK.r).rotateY(1 + 2 * i).translate(s.x, y + s.r * 0.6, s.z);
+    })), this.rock.material));
   }
 
   get met() { return this.part !== 'pytt'; }
@@ -77,6 +150,7 @@ export class Leaders {
     if (this.part === 'pytt') { this.meet(delta); return; }
     const { now } = lessons;
     if (now !== this.last) { this.last = now; this.cheer = now > 0 ? 1.1 : 0; if (now > 0) this.who(KIKI)?.cry('sjimp-glad', 1); }
+    if (now >= 1 && !this.cleared) this.clear();
     this.cheer = Math.max(0, this.cheer - delta);
     const quick = this.was ? gap(head, this.was) / Math.max(delta, 0.001) : 0;
     this.was = { x: head.x, z: head.z };
@@ -84,7 +158,7 @@ export class Leaders {
     for (const m of mates) m.update(delta, head, this.lead(m, now));
   }
 
-  // Kiki kommer bort til deg ved pytten og gir deg en klem. De andre leker rett bak henne.
+  // Kiki kommer bort til deg ved pytten og gir deg en klem. De andre holder seg litt bak henne.
   meet(delta) {
     const { game, game: { head }, mates, cuddle, puddle } = this;
     const kiki = this.who(KIKI);
@@ -97,12 +171,36 @@ export class Leaders {
       if (this.time - this.sent < HUGGED) kiki.begin('seek', { length: 14 });
     }
     if (this.sent !== undefined) this.face(delta, kiki);
-    for (const m of mates) m.update(delta, head, null);
+    for (const m of mates) m.update(delta, head, m === kiki ? (this.sent === undefined ? { ...AWAITS[KIKI], act: 'hop' } : null) : { ...AWAITS[m.id], act: Math.sin(this.time * 0.8 + m.id) > 0.3 ? (m.id === BO ? 'beat' : 'hop') : 'sit' });
     const over = this.hugged !== undefined ? kiki.act?.name !== 'seek' : this.time - (this.sent ?? this.time) > HUGGED;
     if (!over) return;
     if (!puddle.done) puddle.over ||= 0.01; // resten av bananen får være
     Object.assign(this, { part: 'vei', since: 0 });
     this.who(PIP)?.cry('sjimp-rop', 1.3);
+    this.who(KIKI)?.begin('tumble'); // og så en kollbøtte av bare glede
+  }
+
+  // Steinen ligger i veien. Bo tar seg av det.
+  clear() {
+    const { bane, cuddle, game, lessons, rock } = this;
+    const bo = this.who(BO);
+    if (!bo) { this.cleared = true; return; }
+    if (bo.act?.name === 'heave') {
+      const i = bane.trunks.indexOf(this.block);
+      if (i >= 0 && bo.act.time > THROWS) bane.trunks.splice(i, 1); // først nå er det fritt
+      return;
+    }
+    lessons.hold = true;
+    if (gap(bo, ROCK) > 2.1 && this.since < 9) return;
+    present(cuddle, bo);
+    bo.cry('sjimp-rop', 1.2);
+    bo.begin('heave', { length: 9, rock, stand: { x: ROCK.x + 0.5, z: ROCK.z - 0.9 }, to: new THREE.Vector3(THROWN.x, bane.earthAt(THROWN.x, THROWN.z) + 0.35, THROWN.z), onLand: () => {
+      game.sound?.from('ras', [THROWN.x, 0.4, THROWN.z], { level: 0.8, rate: 1.2, reach: 6 });
+      game.shudder?.(0.5, 200);
+      lessons.hold = false;
+      this.cleared = true;
+      this.cheer = 1.6;
+    } });
   }
 
   // På skjerm ser du ned i pytten. Da løfter du blikket og ser på den som kommer.
@@ -119,11 +217,13 @@ export class Leaders {
   lead(m, now) {
     const { head } = this.game;
     const speed = RUN[0] + (RUN[1] - RUN[0]) * smooth(this.pace, 0.4, 3);
-    if (m.act?.name === 'leap') return null;
+    if (['leap', 'heave', 'tumble'].includes(m.act?.name)) return null;
+    if (now >= 1 && !this.cleared && m.id === BO) return { x: ROCK.x + 0.55, z: ROCK.z - 0.95, close: 0.25, speed: 3.6 };
     if (now >= 3) return this.tree(m, speed);
     let at;
     let act = 'beckon';
-    if (now === 0) at = [[32.9, 43.8], [head.x + 1.3, Math.max(44.4, head.z - 1.9)], [30, 44.4]][m.id];
+    if (now === 0) at = [[ROCK.x + 0.6, ROCK.z - 1.0], [head.x + 1.3, Math.max(44.4, head.z - 1.9)], [30, 44.4]][m.id];
+    else if (now === 1 && !this.cleared) at = [[32.9, 43.8], [head.x + 1.5, Math.max(44, head.z - 1.2)], [29.3, 42.4]][m.id];
     else if (now === 1) at = [[33.2, LOG + 1.4], [head.x + 1.3, Math.max(LOG + 1.6, head.z - 2)], [29.8, Math.max(LOG + 1.5, head.z - 3.4)]][m.id];
     else { // Pip og Bo er over, og viser at det går. Kiki venter på deg.
       at = [[33, LOG - 2.2], [head.x + 1.5, Math.max(LOG + 1.2, head.z - 0.6)], [30, LOG - 1.9]][m.id];
@@ -158,6 +258,8 @@ export class Leaders {
     const at = { x: TREE.x + Math.sin(a) * 1.5, z: TREE.z + Math.cos(a) * 1.5 };
     const jump = this.over(m, at, speed);
     if (jump || m.act?.name === 'leap') return jump;
+    // Pip venter nederst og vinker til du er der, og klatrer opp rett foran deg.
+    if (m.id === PIP && gap(this.game.head, TREE) > NEAR && this.since < 90) return { x: TREE.x - 1.5, z: TREE.z + 1.7, close: 0.4, speed: Math.max(speed, 3.4), act: 'beckon' };
     if (gap(m, at) > 1.5) return { ...at, close: 0.5, speed: Math.max(speed, 3.4) };
     m.begin('climb', { perch: TREE, step: 'to', up: 0, length: Infinity });
     return null;
