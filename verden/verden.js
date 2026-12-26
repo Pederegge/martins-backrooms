@@ -8,7 +8,7 @@ import { buildOutdoors } from './ute.js';
 import { DayAndNight } from './dogn.js';
 import { Sunshine } from './sol.js';
 import { Arena, crowd } from './arena.js';
-import { buildShip, holo, tank } from './skip.js';
+import { buildShip, holo } from './skip.js';
 import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
 import { buildDeep, loadDeep } from './dypet.js';
@@ -67,7 +67,7 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), flowers: look.flowers(), crowd: crowd(), tank: tank(), holo: holo() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), flowers: look.flowers(), crowd: crowd(), holo: holo() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
       const outdoors = i === GRASS;

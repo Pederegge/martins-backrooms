@@ -87,7 +87,7 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `bossjakt.js`: Bossjakt, seks store monstre etter hverandre i arenaen, på tid. Rekkefølgen er `BOSSES` i `lett.js`.
 - `../monstre/skjold.js`: skjoldet til krigeren i den siste bølgen og i Gladiator. Det tar slag forfra til plankene er borte, og er til side når den stikker.
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.
-- `skip.js`: ribbene, tankene og hologrammene i romskipet.
+- `skip.js`: ribbene og hologrammene i romskipet. `tanker.js`: tankene, med det vanlige monsteret sovende i væsken.
 - `figurrom.js`: veggen ved siden av speilet i lobbyen, der man velger hvilken ape man er. Valget ligger i `monstre/valgt.js`.
 - `trener.js`: lysende hender og noen få ord som viser hvordan man går fort og svømmer. Den tier når man har fått det til én gang. Hendene lages i `viserhender.js`.
 - `lobby.js`: lobbyen der du våkner, etter tegningen til Martin: bordet med øksene, speilet, benken og det låste skapet. Bak speilet er en hemmelig gang med kontrollpult, monstertavle, bann-hammer og spillerliste. Hammeren (`hammer.js`) kan tas ned og svinges, og det du slår på, blir stemplet BANNED. Den blir i lobbyen. Lista gjør ingenting før flere kan spille sammen.

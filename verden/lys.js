@@ -12,6 +12,9 @@ export const FLICKER_A = 1;
 export const FLICKER_B = 2;
 export const FIRE = 3;
 
+// Fargen på væsken i en tank på romskipet. i er nummeret i bane.things.
+export const tankColour = (i) => (i % 3 ? [0.1, 0.62, 0.5] : [0.4, 0.2, 0.7]);
+
 export function lampGroup(lamp) {
   if (lamp.mode !== 'flimrer') return STEADY;
   return (lamp.x * 7 + lamp.y * 13) % 2 ? FLICKER_A : FLICKER_B;
@@ -52,6 +55,7 @@ export class Light {
       if (t.type === 'portal') {
         this.sources.push({ x, z, y: low + 1.3, rgb: LAMP_COLOURS[t.colour].rgb, group: STEADY, power: sea ? 14 : 2.4, down: null, corners: [[0, 0]] });
       }
+      if (t.type === 'tank') this.sources.push({ x, z, y: low + 1, rgb: tankColour(bane.things.indexOf(t)), group: STEADY, power: 1.6, down: null, reach: 5, corners: [[0, 0]] });
       if (t.type === 'ild') {
         this.sources.push({ x, z, y: ground + 1.35, rgb: [1, 1, 1], group: FIRE, power: 4.2, down: null, corners: [[-0.15, 0], [0.15, 0]] });
       }
