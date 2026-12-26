@@ -106,16 +106,16 @@ export class Board {
       pen.drawImage(shots[n], x + 8, y + 8);
       pen.globalAlpha = 1;
       if (open(n)) return;
-      // Låst: så mange gullbananer må du finne.
+      // Låst: så mange gullkokosnøtter må du finne.
       pen.fillStyle = '#ffd84a';
       pen.font = `900 52px ${FONT}`;
       pen.fillText(String(p.need), x + 50, y + 66);
-      pen.strokeStyle = '#ffd84a';
-      pen.lineWidth = 11;
-      pen.lineCap = 'round';
       pen.beginPath();
-      pen.arc(x + 74, y + 54, 22, -0.1, 1.5);
-      pen.stroke();
+      pen.arc(x + 88, y + 70, 17, 0, 7);
+      pen.fill();
+      pen.beginPath();
+      for (const [a, b] of [[-15, -13], [-19, -34], [-8, -25], [0, -37], [8, -25], [19, -34], [15, -13]]) pen.lineTo(x + 88 + a, y + 70 + b);
+      pen.fill();
     });
     const p = PARTS[chosen];
     const top = CELL_ * ROWS;

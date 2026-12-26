@@ -102,11 +102,13 @@ export const SHAPES = {
       const gap = Math.abs(y - mid) < open + 0.02 ? Math.sqrt(Math.max(0, (open + 0.02) ** 2 - (y - mid) ** 2)) : 0;
       if (gap) for (const s of [-1, 1]) p.tube([s, y, 0], [s * gap, y, 0], 0.128, c, 9); else p.tube([-1, y, 0], [1, y, 0], 0.128, c, 9);
     }
-    p.add(new THREE.TorusGeometry(open + 0.02, 0.075, 8, 22), new THREE.Matrix4().makeScale(1, 1, 1.9).setPosition(0, mid, 0), TEAL, 0.3);
+    // Karmen: en ring på hver side, og treet mellom dem.
+    for (const z of [-0.115, 0.115]) p.add(new THREE.TorusGeometry(open + 0.035, 0.06, 8, 24), new THREE.Matrix4().makeTranslation(0, mid, z), TEAL, 0.3);
+    for (let i = 0; i < 24; i++) { const at = (k, z) => [Math.cos(k * 0.2618) * open, mid + Math.sin(k * 0.2618) * open, z]; p.quad(at(i, 0.12), at(i, -0.12), at(i + 1, -0.12), at(i + 1, 0.12), shade(WOOD, 0.8)); }
     for (const s of [-1, 1]) log(p, [s * 0.93, 0, 0.13], [s * 0.93, 2, 0.13], 0.06, DARK, 7);
-    // Kassen henger på utsiden.
-    p.box([0, 0.66, 0.21], [0.78, 0.15, 0.17], { tint: CORAL });
-    for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.155; p.add(new THREE.SphereGeometry(0.085, 7, 5), new THREE.Matrix4().makeTranslation(x, 0.76, 0.2), [0.5, 1.2, 0.35], 0.2); flower(p, x + 0.03 * (wob(i) - 0.5), 0.82 + 0.05 * wob(i * 3), 0.28, 0.06, [[2.6, 2.4, 2.1], [2.6, 0.75, 1.0], SUNNY][i % 3]); }
+    // En kasse på hver side, for det er ikke gitt hvilken som er ute.
+    for (const s of [-1, 1]) p.box([0, 0.66, s * 0.21], [0.78, 0.15, 0.17], { tint: CORAL });
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 0.19; p.add(new THREE.SphereGeometry(0.09, 7, 5), new THREE.Matrix4().makeTranslation(x, 0.76, s * 0.2), [0.5, 1.2, 0.35], 0.2); flower(p, x, 0.82 + 0.05 * wob(i * 3 + s), s * 0.28, 0.06, [[2.6, 2.4, 2.1], [2.6, 0.75, 1.0], SUNNY][i % 3]); }
   },
   dor(p) { // en rund bue med blader og en lykke av skjell
     for (const s of [-1, 1]) { log(p, [s * 0.86, 0, 0], [s * 0.86, 1.98, 0], 0.13, WOOD, 10); p.tube([s * 0.86, 0.95, 0], [s * 0.86, 1.05, 0], 0.137, CORAL, 10); }
@@ -280,7 +282,7 @@ export const SHAPES = {
 };
 
 // at er hvor delen hører til: et gulv, et hjørne mellom fire fliser, en kant mellom to, eller midt på en flis.
-// cost er bambus, lianer og stein. need er hvor mange gullbananer man må ha funnet. box er det man sikter på når den skal bort: bredde, og høyden fra og til.
+// cost er bambus, lianer og stein. need er hvor mange gullkokosnøtter man må ha funnet. box er det man sikter på når den skal bort: bredde, og høyden fra og til.
 // tough er hvor mye den tåler når noen angriper.
 export const PARTS = [
   { kind: 'gulv', name: 'Floor', at: 'gulv', cost: [2, 0, 0], tough: 5, box: [1, -0.15, 0.02], paint: true },

@@ -313,7 +313,7 @@ function shoals() {
       }`,
   }));
   mesh.frustumCulled = false;
-  mesh.renderOrder = 1;
+  mesh.renderOrder = 4; // etter vannflaten, som er 3
   return mesh;
 }
 
@@ -371,7 +371,7 @@ export class Critters {
     this.bones = new THREE.DataTexture(this.data, body.bones * 4, 1, THREE.RGBAFormat, THREE.FloatType);
     this.mesh = new THREE.Mesh(body.geometry(), hide(this.bones));
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 1;
+    this.mesh.renderOrder = 4; // etter vannflaten, som er 3
     this.fish = shoals();
     this.shade = shadows(this.animals.length);
     group.add(this.mesh, this.fish, this.shade);
