@@ -20,6 +20,7 @@ import { Traces } from './avtrykk.js';
 import { Comfort } from './komfort.js';
 import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
+import { Companion, voiceOf } from './folge.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -118,6 +119,7 @@ export class Game {
     this.travelling = null; // turen til et annet kart, mens det bygges
     this.opened = new Set(); // låste portaler som er åpnet, også i kart man har gått ut av
     this.scene.add(this.body);
+    this.mate = new Companion(this); // papegøya som snakker til deg
     this.passage = new Passage(this.scene); // tunnelen mellom portalene
     this.shake = new Shake(this);
     this.keys = new Set();
@@ -530,6 +532,7 @@ export class Game {
     this.quest.update(delta);
     this.fadeNote(delta);
     if (!this.running) return;
+    this.mate.update(delta);
     this.touches();
     this.traces.update(delta);
     this.pushGrass();
@@ -545,7 +548,7 @@ export class Game {
     if (this.cold) this.warm();
     this.screening.update(delta, this.head, this.trip?.kind === 'slutt');
     this.arrivals.update(now);
-    this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
+    this.sound?.update(delta, this.head, this.forward, { ...(this.feeling = this.quest.mood()), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);
     if (!this.trip || this.quest.finale?.mirrored) this.quest.lobby?.mirror?.reflect(this);
     if (!this.light) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
@@ -588,6 +591,12 @@ export class Game {
   // Viser en beskjed foran spilleren. \n gir ny linje.
   say(text, seconds = 3) {
     if (!text) return;
+    if (this.mate.tell(this.notePen, voiceOf(text, this))) this.showNote(seconds);
+    else this.sayPlain(text, seconds);
+  }
+
+  // Teksten uten noen som sier den: beskjeder fra selve spillet, og replikker fra andre.
+  sayPlain(text, seconds) {
     const pen = this.notePen;
     pen.clearRect(0, 0, 1024, 256);
     pen.font = '700 58px ui-rounded, system-ui, sans-serif';
@@ -610,6 +619,10 @@ export class Game {
       pen.strokeText(line, 512, y, 1000);
       pen.fillText(line, 512, y, 1000);
     });
+    this.showNote(seconds);
+  }
+
+  showNote(seconds) {
     this.note.material.map.needsUpdate = true;
     if (!this.note.visible) { this.note.material.opacity = 0; this.gaze = null; }
     this.noteLeft = seconds;
