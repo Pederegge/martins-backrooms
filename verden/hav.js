@@ -11,6 +11,7 @@ export const PEARLS = 3;
 const LAST = PEARLS - 1; // den siste perlen er lyset på ålen, når den bor her
 const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
 const BREATH = 1.1;      // så nær en boblestrøm må munnen være
+const WELL = [0.045, 0.085, 0.095]; // skjæret i boblestrømmene
 const roll = (n) => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 const lift = /* glsl */`
@@ -216,7 +217,7 @@ export function bubbles() {
         float grow = (0.4 + 0.8 * life) * (1.0 + 0.12 * sin(uTime * 9.0 + s * 40.0));
         vec3 at = facing(centre, position.xy * size * grow, false);
         vSeed = smoothstep(0.0, 0.05, life) * smoothstep(1.0, 0.97, life);
-        gl_Position = vDist < 20.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+        gl_Position = vDist < 26.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
       varying vec2 vUv; varying float vSeed, vDist;
@@ -228,7 +229,7 @@ export function bubbles() {
         float edge = pow(r, 4.0);
         float spark = smoothstep(0.28, 0.0, distance(p, vec2(-0.38, 0.42)));
         vec3 c = vec3(0.35, 0.75, 0.8) * edge + vec3(1.0) * spark;
-        gl_FragColor = vec4(finish(c), (0.12 + 0.6 * edge + 0.8 * spark) * vSeed * (1.0 - fogAmount(vDist)));
+        gl_FragColor = vec4(finish(c), (0.16 + 0.95 * edge + 1.2 * spark) * vSeed * (1.0 - 0.6 * fogAmount(vDist)));
         #include <colorspace_fragment>
       }`,
   });
@@ -321,7 +322,7 @@ export function buildSea(bane, light) {
   for (const t of bane.things) {
     const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
     if (t.type === 'lampe' && bane.waterAt(t.x, t.y) === 4 && bane.airAt(t.x, t.y)) shafts.push({ place: [x, 0, z, 1], tint: [0.5, 0.95, 0.9] });
-    if (t.type === 'bobler') for (let i = 0; i < 46; i++) air.push({ place: [x, -SEA, z, roll(n++)], size: Array(2).fill(0.03 + 0.12 * roll(n++) ** 2), tint: [0.55, 0.17, SEA - 0.1, 0] });
+    if (t.type === 'bobler') for (let i = 0; i < 90; i++) air.push({ place: [x, -SEA, z, roll(n++)], size: Array(2).fill(0.05 + 0.2 * roll(n++) ** 2), tint: [0.55, 0.17, SEA - 0.1, 0] });
   }
   const blade = new THREE.PlaneGeometry(1, 1, 1, 14);
   // Bladet er flatt i x, og uv.x er veien oppover.
@@ -364,6 +365,9 @@ export class Dive {
     this.gate = gate && { at: [(gate.x + 0.5) * CELL, (gate.y + 0.5) * CELL], portal: gate, light: beacon((gate.x + 0.5) * CELL, (gate.y + 0.5) * CELL, [0.2, 1, 0.45]) };
     if (this.gate) quest.group.add(this.gate.light);
     quest.group.add(...this.beacons);
+    // Et blekt skjær i boblene. Det blir sterkere når du trenger luft, så du ser hvor du skal.
+    this.wells = this.springs.map(([x, z]) => beacon(x, z, WELL));
+    quest.group.add(...this.wells);
     this.reset();
   }
 
@@ -381,6 +385,7 @@ export class Dive {
   breathe() {
     this.air = AIR;
     this.asked = false;
+    this.wish = 0; // hvor gjerne du vil ha luft, fra 0 til 1
     this.beat = 0;
     this.puff = 3;
     this.told = false;
@@ -494,6 +499,9 @@ export class Dive {
     const goal = this.air < SHORT ? 1 - this.air / SHORT : 0;
     uShut.value += (goal - uShut.value) * Math.min(1, delta * 4);
     uAhead.value.copy(game.forward);
+    const need = 1 - THREE.MathUtils.smoothstep(this.air, SHORT, SHORT * 2.4);
+    for (const w of this.wells) w.material.uniforms.uTint.value.set(...WELL).multiplyScalar(1 + 5 * this.wish);
+    this.wish += (need - this.wish) * Math.min(1, delta);
     this.edge.position.copy(head);
     this.edge.visible = uShut.value > 0.01 || uSore.value > 0.01;
   }
