@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';
 import { picture } from './gjormehender.js';
-import { route } from './etterlatt.js';
 
 const HANDS = {
   bo: { size: 0.4, colour: [0.95, 0.5, 0.16] },
@@ -24,13 +23,13 @@ export function trail(from, to, who = ['bo', 'bo', 'bo', 'bo']) {
   });
 }
 
-// Små spor langs hele veien fra start til goal.
-export function along(bane, start, goal) {
-  const way = route(bane, start, goal);
+// Små spor langs hele veien. way er rutene, i rekkefølge.
+export function along(bane, way) {
   const marks = [];
-  for (let i = 4; i < way.length - 2; i++) {
+  const base = bane.baseCells(); // ikke inne i lobbyen
+  for (let i = 1; i < way.length - 2; i++) {
     const [[x, y], next] = [way[i], way[i + 1]];
-    if ([way[i], next].some(([a, b]) => bane.waterAt(a, b) || bane.holeAt(a, b) || bane.cornerAt(a, b) || bane.furniture?.crowded(0.6).has(cellIndex(a, b)))) continue;
+    if ([way[i], next].some(([a, b]) => base.has(cellIndex(a, b)) || bane.waterAt(a, b) || bane.holeAt(a, b) || bane.cornerAt(a, b) || bane.furniture?.crowded(0.6).has(cellIndex(a, b)))) continue;
     const [a, b] = [(x + 0.5) * CELL, (y + 0.5) * CELL];
     marks.push(...trail([a, b], [a + (next[0] - x) * LONG, b + (next[1] - y) * LONG], ['bo', 'kiki', 'pip']));
     i += APART - 1;
@@ -38,9 +37,31 @@ export function along(bane, start, goal) {
   return marks;
 }
 
+const paint = () => new THREE.ShaderMaterial({
+  uniforms: { ...look.shared, uMap: { value: picture() } },
+  vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+  vertexShader: 'varying vec2 vUv; varying vec3 vC, vW; void main() { vUv = uv; vC = color; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: /* glsl */`
+    uniform sampler2D uMap; varying vec2 vUv; varying vec3 vC, vW;
+    ${look.FINISH}
+    void main() {
+      gl_FragColor = vec4(finish(vC * 0.4), 0.9 * texture2D(uMap, vUv).a * (1.0 - 0.9 * fogAmount(distance(vW, cameraPosition))));
+      #include <colorspace_fragment>
+    }`,
+});
+
 export class HandMarks {
-  constructor(game, group, marks) {
-    Object.assign(this, { game, marks, said: false });
+  constructor(game, group, marks = []) {
+    Object.assign(this, { game, said: false });
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), paint());
+    group.add(this.mesh);
+    this.show(marks);
+  }
+
+  // Flytter merkene.
+  show(marks) {
+    this.marks = marks;
+    this.mesh.visible = marks.length > 0;
     if (!marks.length) return;
     const [place, uv, colour, index] = [[], [], [], []];
     for (const { who, right, turn, at } of marks) {
@@ -60,29 +81,18 @@ export class HandMarks {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
     g.setIndex(index);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { ...look.shared, uMap: { value: picture() } },
-      vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-      vertexShader: 'varying vec2 vUv; varying vec3 vC, vW; void main() { vUv = uv; vC = color; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: /* glsl */`
-        uniform sampler2D uMap; varying vec2 vUv; varying vec3 vC, vW;
-        ${look.FINISH}
-        void main() {
-          gl_FragColor = vec4(finish(vC * 0.4), 0.9 * texture2D(uMap, vUv).a * (1.0 - 0.9 * fogAmount(distance(vW, cameraPosition))));
-          #include <colorspace_fragment>
-        }`,
-    }));
-    group.add(this.mesh);
+    this.mesh.geometry.dispose();
+    this.mesh.geometry = g;
   }
 
   // Den første gangen du ser dem, skjønner apen hva de er.
   update() {
     const { game } = this;
-    if (this.said || !this.mesh || game.trip || game.note.visible) return;
+    if (this.said || !this.mesh.visible || game.trip || game.note.visible) return;
     if (!this.marks.some(({ at }) => at.distanceTo(game.head) < NEAR && at.clone().sub(game.head).normalize().dot(game.forward) > SEEN)) return;
     this.said = true;
     game.say('“Their hands!\nThey went this way!”', 3.5);
   }
 
-  dispose() { this.mesh?.material.uniforms.uMap.value.dispose(); this.mesh?.material.dispose(); this.mesh?.geometry.dispose(); this.mesh?.removeFromParent(); }
+  dispose() { this.mesh.material.uniforms.uMap.value.dispose(); this.mesh.material.dispose(); this.mesh.geometry.dispose(); this.mesh.removeFromParent(); }
 }

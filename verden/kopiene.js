@@ -43,6 +43,7 @@ const LOUD = 3.2;        // så høyt den snakker når den er ute
 const BO = FRIENDS[0];   // han sitter i alle rommene. Pip er med fra øya
 const HEARS = 9;         // så nær rommet må du stå for at de hører deg klappe
 const [THINKS, BEAT] = [0.55, 0.42]; // sekunder før de klapper tilbake, og mellom klappene
+const PUZZLED = 25;      // sekunder foran burene før du får høre hvordan du finner ham
 const RAISED = 3;        // så lenge holder Bo hånda oppe
 const JOY = 0.9;         // så lenge er han fri før strålen kommer
 const [HIGH, GONE] = [0.75, 2.8]; // så høyt henger han mens Pip jobber, og så lenge varer det når ingen stopper strålen
@@ -280,6 +281,9 @@ export class Copies {
     const { game } = this;
     const { head } = game;
     if (far < 8.5 && !room.met && !this.bane.wallsBetween(head.x, head.z, room.centre.x, room.centre.z)) { room.met = true; game.say(room.hint, 4); }
+    // Finner du ikke ut hvem som er ekte, kommer Mango på knepet dere har sammen.
+    if (room.met && !room.done && far < 8.5) room.puzzled = (room.puzzled ?? 0) + delta;
+    if (room.puzzled > PUZZLED && !room.asked && !game.note.visible) { room.puzzled = 0; game.say(game.inVR ? 'Clap twice!\nOnly Bo will wave.' : 'Press K twice to clap!\nOnly Bo will wave.', 5); }
     if (this.quest.claps?.twice && far < HEARS && !room.done) this.clapped(room);
     // Bare den du står nærmest, snakker. Ellers sier de alt i munnen på hverandre.
     const gap = (b) => Math.hypot(b.middle.x - head.x, b.middle.z - head.z);
@@ -381,7 +385,7 @@ export class Copies {
     for (const b of room.booths) {
       if (!b.ape || b.open) continue;
       if (!b.real) b.clap = { time: -0.13 * late++, done: 0, times: 2 };
-      else if (room.asked > 1) b.clap = { time: -0.7, done: 0, times: 0 };
+      else b.clap = { time: -0.7, done: 0, times: 0 };
     }
   }
 

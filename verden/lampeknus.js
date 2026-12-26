@@ -106,7 +106,7 @@ export class LampSmash {
     if (this.wait < 0 || throwing.flying.length) { this.wait = 0.25; if (throwing.holding || throwing.flying.length) this.aims(); }
     throwing.update(delta);
     const inside = this.bane.sheltered(Math.floor(head.x / CELL), Math.floor(head.z / CELL)); // haugene er ute, og ikke noe å snakke om før du er der
-    if (!this.told && !inside && this.quest.begun && !(game.hunters ?? []).some((m) => m.state === 'jager') && this.spots.some((s) => Math.hypot(s.x - head.x, s.z - head.z) < NEAR)) {
+    if (!this.told && !inside && this.quest.begun && !this.quest.help?.lead && !(game.hunters ?? []).some((m) => m.state === 'jager') && this.spots.some((s) => Math.hypot(s.x - head.x, s.z - head.z) < NEAR)) {
       this.told = true;
       game.say(game.inVR ? 'Throw coconuts\nat the lamps!' : 'Click to throw coconuts\nat the lamps!', 4);
     }
