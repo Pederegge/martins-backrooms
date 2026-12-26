@@ -195,7 +195,7 @@ async function build(bane, renderer) {
     const [cx, cy, cz] = [-50 + 160 * roll(i * 1.9), i < 15 ? -9 - 6 * roll(i) : 30 + 9 * roll(i), -50 + 170 * roll(i * 2.7)];
     for (let k = 0; k < 7; k++) {
       const size = 3.4 - 0.35 * Math.abs(k - 3) + 1.2 * roll(i * 7 + k);
-      lay(clouds, new THREE.SphereGeometry(1, 12, 8).scale(size * 1.15, size * 0.72, size), [cx + (k - 3) * 2.5, cy + 0.8 * roll(i + k * 3), cz + 3 * (roll(i * 3 + k) - 0.5)], '#ffffff');
+      lay(clouds, new THREE.SphereGeometry(1, 10, 6).scale(size * 1.15, size * 0.72, size), [cx + (k - 3) * 2.5, cy + 0.8 * roll(i + k * 3), cz + 3 * (roll(i * 3 + k) - 0.5)], '#ffffff');
     }
   }
   const ground = pile.mesh(mat);

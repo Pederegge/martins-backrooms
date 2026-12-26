@@ -201,16 +201,16 @@ export class Blocks {
   }
 }
 
-// En boks med ordentlig runde kanter, midt i null. faces er bildet på sidene, toppen og bunnen.
-export function rounded(wide, high, deep, { name = 'malt', round = ROUND, colour = '#ffffff' } = {}) {
+// En boks med ordentlig runde kanter, midt i null. name er bildet på den, og steps er hvor mange trinn hver kant har.
+export function rounded(wide, high, deep, { name = 'malt', round = ROUND, colour = '#ffffff', steps = 2 } = {}) {
   const size = [wide, high, deep];
   const r = Math.min(round, ...size.map((s) => s * 0.49));
-  const g = new THREE.BoxGeometry(1, 1, 1, 5, 5, 5);
+  const g = new THREE.BoxGeometry(1, 1, 1, 2 * steps + 1, 2 * steps + 1, 2 * steps + 1);
   const { position, normal, uv } = g.attributes;
-  const line = (t, long) => { const i = Math.round(t * 5); return [-long / 2, -long / 2 + r * 0.45, -long / 2 + r, long / 2 - r, long / 2 - r * 0.45, long / 2][i]; };
+  const line = (t, long) => { const i = Math.round(t * (2 * steps + 1)); const k = Math.min(i, 2 * steps + 1 - i); return (i > steps ? 1 : -1) * (long / 2 - r * [0, steps > 1 ? 0.45 : 1, 1][k]); };
   const [p, inner] = [new THREE.Vector3(), new THREE.Vector3()];
   for (let i = 0; i < position.count; i++) {
-    const side = Math.floor(i / 36);
+    const side = Math.floor(i / (2 * steps + 2) ** 2);
     const [a, b] = [[2, 1], [2, 1], [0, 2], [0, 2], [0, 1], [0, 1]][side];
     uv.setXY(i, ...spotOn(name, line(uv.getX(i), size[a]) / size[a] + 0.5, line(uv.getY(i), size[b]) / size[b] + 0.5));
     p.fromArray(size.map((s, k) => line(position.getComponent(i, k) + 0.5, s)));
