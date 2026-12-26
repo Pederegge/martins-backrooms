@@ -181,8 +181,9 @@ export class Lookout extends Raid {
   guide(delta) {
     const { game, prints: { spot } } = this;
     this.quiz = (this.quiz ?? 0) - delta;
-    if (this.quiz > 0) return;
     const close = game.head.distanceTo(spot) < 2.6;
+    if (this.quiz > 0 && close === this.close) return; // kommer du fram, får du vite det med en gang
+    this.close = close;
     if (!close && this.since < SHOWS) return;
     this.quiz = AGAIN;
     game.say(close ? (game.inVR ? 'Put your hand here!' : 'Your turn! Press F.') : 'Go to Pip!', AGAIN - 1);
