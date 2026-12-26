@@ -3,6 +3,10 @@ import { CELL, SIZE, cellIndex } from './bane.js';
 
 const LOW = 0.7;    // et møbel må være så høyt for å skjule deg
 const COVER = 1.3;  // og du må være så nær det, i meter
+const FINE = 0.3;   // så tett ligger punktene når noe skal rundt et møbel, i meter
+const NEARBY = 3.8; // og så langt unna leter det
+const WIDE = 512;   // flere punkter enn det er bortover et kart
+const AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 export class Furniture {
   // boxes er { x, z, turn, wide, deep, high }: midten, retningen og målene i meter.
@@ -74,6 +78,51 @@ export class Furniture {
       if (now < room && then > now) return Furniture.crosses(b, ax, az, bx, bz);
       return Furniture.crosses(b, ax, az, bx, bz, room);
     });
+  }
+
+  // Kan man gå herfra og ett punkt bortover? Svaret er alltid det samme, så det huskes.
+  step(bane, i, j, side, room) {
+    this.steps ??= new Map();
+    const key = (j * WIDE + i) * 4 + side;
+    let ok = this.steps.get(key);
+    if (ok === undefined) {
+      const [x, z] = [(i + AROUND[side][0]) * FINE, (j + AROUND[side][1]) * FINE];
+      const cell = [Math.floor(x / CELL), Math.floor(z / CELL)];
+      ok = bane.isInside(x, z) && !bane.holeAt(...cell) && !this.around(x, z).some((b) => Furniture.distance(b, x, z) < room)
+        && !bane.wallsBetween(i * FINE, j * FINE, x, z);
+      this.steps.set(key, ok);
+    }
+    return ok;
+  }
+
+  // Veien rundt et møbel det siste stykket fram til noen, i små skritt. Svarer med neste sted å gå, eller null. close er så nær det må.
+  way(bane, from, to, close, room) {
+    if (Math.hypot(to.x - from.x, to.z - from.z) > NEARBY) return null;
+    const [si, sj] = [Math.round(from.x / FINE), Math.round(from.z / FINE)];
+    const came = new Map([[sj * WIDE + si, null]]);
+    const queue = [[si, sj]];
+    for (const [i, j] of queue) {
+      const [x, z] = [i * FINE, j * FINE];
+      if (Math.hypot(to.x - x, to.z - z) < close && !bane.wallsBetween(x, z, to.x, to.z)) {
+        // Så langt fram langs veien som det går an å gå rett.
+        let at = [i, j];
+        for (let back = at; back; back = came.get(back[1] * WIDE + back[0])) {
+          at = back;
+          if (this.clear(from.x, from.z, at[0] * FINE, at[1] * FINE, room - 0.02) && !bane.wallsBetween(from.x, from.z, at[0] * FINE, at[1] * FINE)) break;
+          if (came.get(at[1] * WIDE + at[0])?.join() === `${si},${sj}`) break;
+        }
+        return { x: at[0] * FINE, z: at[1] * FINE };
+      }
+      for (let side = 0; side < 4; side++) {
+        const [ni, nj] = [i + AROUND[side][0], j + AROUND[side][1]];
+        const key = nj * WIDE + ni;
+        if (came.has(key) || Math.hypot(ni * FINE - from.x, nj * FINE - from.z) > NEARBY || !this.step(bane, i, j, side, room)
+          || bane.sheltered(Math.floor((ni * FINE) / CELL), Math.floor((nj * FINE) / CELL))) continue;
+        came.set(key, [i, j]);
+        queue.push([ni, nj]);
+      }
+    }
+    return null;
   }
 
   // Skjuler et møbel deg for den som står i (x, z)? Bare når du er tett bak det.

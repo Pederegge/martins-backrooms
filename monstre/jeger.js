@@ -189,6 +189,9 @@ export class Hunter {
     const gy = Math.floor(goal.z / CELL);
     const same = gx === Math.floor(this.x / CELL) && gy === Math.floor(this.z / CELL);
     if ((same && !this.shut(gx, gy)) || this.clear(goal.x, goal.z)) return goal;
+    // Du står inntil et møbel. Da er det siste stykket for trangt til å gå fra rute til rute.
+    const beside = this.bane.furniture?.way(this.bane, this, goal, this.choices.reach * 0.8, ROOM - 0.08);
+    if (beside) return beside;
     if (!this.map || this.map.gx !== gx || this.map.gy !== gy) this.map = { gx, gy, steps: this.distances(gx, gy) };
     const { steps } = this.map;
     let x = Math.floor(this.x / CELL);
