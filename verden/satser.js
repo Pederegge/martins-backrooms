@@ -98,7 +98,7 @@ export const DAILY = [
   { key: 'gladiator', name: 'Gladiator', score: (r) => r.felled, unit: 'beaten', top: 900 },
   { key: 'tennis', name: 'Treetop Tennis', score: (r) => r.score, unit: 'points', top: 3000 },
   { key: 'monsteret', name: 'Be the monster', score: (r) => r.caught, unit: 'caught', top: 300 },
-  { key: 'bossjakt', name: 'Boss rush', score: (r) => r.beaten, unit: 'bosses', top: 12 },
+  { key: 'bossjakt', name: 'Boss rush', score: (r) => r.beaten, unit: 'bosses', top: 13 },
   { key: 'brawl', name: 'Alley Apes', score: (r) => r.score, unit: 'points', top: 100000 },
   { key: 'uendelig', name: 'Endless halls', score: (r) => r.floor, unit: 'floors', top: 60 },
 ];
