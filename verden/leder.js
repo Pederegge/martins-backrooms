@@ -22,6 +22,7 @@ const BESIDE = [{ x: 29.75, z: 42.8, r: 0.42 }, { x: 32.5, z: 42.85, r: 0.46 }];
 const THROWN = { x: 26.6, z: 41.4 };              // og der Bo kaster den
 const AWAITS = [{ x: 28.9, z: 46.4, close: 0.6 }, { x: 32.6, z: 47.6, close: 0.6 }, { x: 31.2, z: 44.7, close: 0.6 }]; // der de er mens du ser i pytten
 const [TAKES, LIFTED, THROWS, LANDS] = [0.6, 1.3, 1.9, 2.6]; // sekunder: han får tak, den er over hodet, han kaster, og den lander
+const PROUD = 1.8;         // sekunder Bo er stolt etterpå
 const SIDE = { [BO]: 2.6, [KIKI]: 1.45, [PIP]: -1.45 }; // hvor på treet, sett fra der du kommer
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -150,7 +151,7 @@ export class Leaders {
     if (this.part === 'pytt') { this.meet(delta); return; }
     const { now } = lessons;
     if (now !== this.last) { this.last = now; this.cheer = now > 0 ? 1.1 : 0; if (now > 0) this.who(KIKI)?.cry('sjimp-glad', 1); }
-    if (now >= 1 && !this.cleared) this.clear();
+    if (now >= 1 && !this.cleared) this.clear(delta);
     this.cheer = Math.max(0, this.cheer - delta);
     const quick = this.was ? gap(head, this.was) / Math.max(delta, 0.001) : 0;
     this.was = { x: head.x, z: head.z };
@@ -181,11 +182,12 @@ export class Leaders {
   }
 
   // Steinen ligger i veien. Bo tar seg av det.
-  clear() {
+  clear(delta) {
     const { bane, cuddle, game, lessons, rock } = this;
     const bo = this.who(BO);
     if (!bo) { this.cleared = true; return; }
     if (bo.act?.name === 'heave') {
+      if (bo.act.time < THROWS) this.see(delta, bo); // så du ser hvem det er som presenteres
       const i = bane.trunks.indexOf(this.block);
       if (i >= 0 && bo.act.time > THROWS) bane.trunks.splice(i, 1); // først nå er det fritt
       return;
@@ -199,14 +201,20 @@ export class Leaders {
       game.shudder?.(0.5, 200);
       lessons.hold = false;
       this.cleared = true;
-      this.cheer = 1.6;
+      this.cheer = PROUD;
+      this.proud = this.time + PROUD;
     } });
   }
 
   // På skjerm ser du ned i pytten. Da løfter du blikket og ser på den som kommer.
   face(delta, m) {
+    if (this.hugged === undefined || this.time - this.hugged < 2) this.see(delta, m);
+  }
+
+  // Snur blikket rolig mot en av dem. I brillene ser du dit du vil.
+  see(delta, m) {
     const { game: { camera, head, forward, inVR }, game } = this;
-    if (inVR || this.hugged !== undefined && this.time - this.hugged > 2) return;
+    if (inVR) return;
     const off = Math.atan2(-(m.x - head.x), -(m.z - head.z)) - Math.atan2(-forward.x, -forward.z);
     const quick = Math.min(1, delta * 2.6);
     camera.rotation.x += (-0.12 - camera.rotation.x) * quick;
@@ -220,10 +228,11 @@ export class Leaders {
     if (['leap', 'heave', 'tumble'].includes(m.act?.name)) return null;
     if (now >= 1 && !this.cleared && m.id === BO) return { x: ROCK.x + 0.55, z: ROCK.z - 0.95, close: 0.25, speed: 3.6 };
     if (now >= 3) return this.tree(m, speed);
+    if (m.id === BO && this.time < this.proud) return { x: ROCK.x + 0.8, z: ROCK.z - 1.1, close: 0.6, speed: 3.6, act: 'beat' }; // han slår seg på brystet, så du ser ansiktet hans
     let at;
     let act = 'beckon';
     if (now === 0) at = [[ROCK.x + 0.6, ROCK.z - 1.0], [head.x + 1.3, Math.max(44.4, head.z - 1.9)], [30, 44.4]][m.id];
-    else if (now === 1 && !this.cleared) at = [[32.9, 43.8], [head.x + 1.5, Math.max(44, head.z - 1.2)], [29.3, 42.4]][m.id];
+    else if (now === 1 && !this.cleared) at = [[32.9, 43.8], [head.x + 1.6, Math.max(44.6, head.z + 0.5)], [29.3, 42.4]][m.id]; // Kiki holder seg ved siden av deg, så du ser Bo
     else if (now === 1) at = [[33.2, LOG + 1.4], [head.x + 1.3, Math.max(LOG + 1.6, head.z - 2)], [29.8, Math.max(LOG + 1.5, head.z - 3.4)]][m.id];
     else { // Pip og Bo er over, og viser at det går. Kiki venter på deg.
       at = [[33, LOG - 2.2], [head.x + 1.5, Math.max(LOG + 1.2, head.z - 0.6)], [30, LOG - 1.9]][m.id];

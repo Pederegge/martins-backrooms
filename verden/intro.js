@@ -28,10 +28,10 @@ const REACHES = 0.55;    // så nær stammen må du være før du kan klatre, i 
 const ALONE = 4;        // sekunder etter pytten før du går uten vennene, hvis de ikke er kommet
 const PLAY = [[29.1, 46.4], [33.1, 48.4], [30.9, 45.8]]; // der de leker i starten, i meter. Kiki er nærmest
 // Sett utenfra, i sekunder: apen går inn i skipet, strålen slukkes, og skipet skyter av gårde.
-const [INSIDE, SHUT, GONE, SEEN_IT] = [6, 6.5, 7.6, 9.6];
+const [INSIDE, SHUT, GONE, SEEN_IT] = [4.6, 5.1, 6.1, 7.6];
 const [ASIDE, ABOVE] = [11.5, 7.5]; // så langt unna og så høyt over bakken ser du det fra
 // Ved vinduet, i sekunder.
-const [LEAVE, WARP, OUT, NIGHT] = [4.6, 5.8, 10, 14.5];
+const [LEAVE, WARP, OUT, NIGHT] = [2.8, 3.6, 7, 10];
 const TITLE = 3; // navnet står i mørket. Kort, for etterpå skal man få spille
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -77,7 +77,7 @@ export class Intro extends Film {
     for (const e of game.sound.emitters) if (e.live) game.sound.close(e);
     this.emitters = game.sound.emitters;
     game.sound.emitters = [];
-    for (const name of ['ufo', 'straale', 'straalejakt', 'ping', 'loft', 'avgang', 'pesing', 'verktoy', 'laser', 'skann', 'holo', 'varsel', 'servo', 'klikker', 'spenn', 'hyper', 'hjerte', 'hvisking', 'piping', 'bit', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'sjimp-klynk', 'sjimp-klynk2', 'sjimp-vaakne', 'sjimp-glad']) load(game.context, name).catch(() => {});
+    for (const name of ['ufo', 'straale', 'straalejakt', 'ping', 'loft', 'avgang', 'pesing', 'verktoy', 'laser', 'skann', 'holo', 'varsel', 'servo', 'spenn', 'hyper', 'hvisking', 'piping', 'bit', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'sjimp-klynk', 'sjimp-klynk2', 'sjimp-vaakne', 'sjimp-glad']) load(game.context, name).catch(() => {});
     this.outdoors();
     if (from === 'lek') {
       const fresh = isNew() && !this.skippable;
@@ -388,7 +388,7 @@ export class Intro extends Film {
       ape.root.position.set(spot.x + 0.25 * Math.sin(t * 1.3), y, spot.y + 0.25 * Math.cos(t * 1.7));
       this.kick(t);
       this.cry('sjimp-skrik2', 0.3, 1.04);
-      this.cry('sjimp-skrik', 3, 1);
+      this.cry('sjimp-klynk2', 2.6, 1);
     }
     if (!game.inVR) {
       const up = Math.atan2(Math.min(y, floor + HIGH - 5) - game.head.y, ASIDE);
@@ -464,13 +464,12 @@ export class Intro extends Film {
     this.game.shake.move(this.room, 0.014, 0.006);
     this.space.update(delta, { show: 1, warp, speed: this.speed, galaxy: t > OUT - 1 ? 1 : 0, sun: t > OUT - 1 ? 1 : 0 });
     // Lyset fra jorda, og så fra stjernene som strekker seg ut. Strømmen blir svakere mot slutten.
-    const [near, late] = [this.earth.visible ? 1 - 0.75 * away : 0, smooth(t, NIGHT - 5, NIGHT - 2)];
+    const [near, late] = [this.earth.visible ? 1 - 0.75 * away : 0, smooth(t, NIGHT - 3, NIGHT - 1)];
     this.bay.update([0.05, 0.09, 0.13].map((c, i) => c + near * [0.42, 0.66, 0.9][i] + warp * [0.7, 0.9, 1.3][i] + 0.12 * (t > OUT ? [1.3, 0.8, 1.1][i] : 0)), 1 - 0.7 * late);
     // Noe står bak deg. Det synes i glasset, og kommer nærmere.
-    const seen = Math.max(smooth(t, 3, 4.4) * (1 - smooth(t, LEAVE, WARP)), 1.3 * smooth(t, NIGHT - 4.5, NIGHT - 2));
+    const seen = 0.8 * smooth(t, NIGHT - 2.4, NIGHT - 1.2);
     this.eyes.material.uniforms.uShow.value = seen;
-    this.eyes.scale.setScalar(t > OUT ? 1 + 0.5 * smooth(t, NIGHT - 3, NIGHT) : 1);
-    this.once('hvisking', NIGHT - 4);
+    this.once('hvisking', NIGHT - 2.4);
     this.dark = Math.max(1 - smooth(t, 0.2, 1.8), smooth(t, NIGHT - 0.5, NIGHT - 0.1));
     if (t < NIGHT) return;
     this.room.visible = false;
