@@ -9,8 +9,9 @@ fs.mkdirSync(out, { recursive: true });
 
 const rest = (ms) => new Promise((r) => setTimeout(r, ms));
 const plain = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// Lobbyen måles slik den er for en som har spilt før, for da er det mest i den. Den mørke, første gangen spilles i hele.cjs.
 const boot = async () => {
-  const s = await open({ vr: true, seed: 5, quiet: true, query: '?test', prepare: "localStorage.setItem('chimps.intro-3', '1');" });
+  const s = await open({ vr: true, seed: 5, quiet: true, query: '?test', prepare: "localStorage.setItem('chimps.intro-3', '1'); localStorage.setItem('chimps.ny.test', 'false');" });
   await s.page.waitForFunction(() => document.querySelectorAll('#stops button').length && ![...document.querySelectorAll('#stops button')].some((b) => b.disabled) && document.querySelectorAll('#modes button').length, null, { timeout: 60000 });
   return s;
 };

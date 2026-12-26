@@ -2,6 +2,8 @@
 // Man får poeng for hver runde i en modus, for hver fiende, for steder og ting man finner, og for oppgavene på tavla. Hva alt er verdt, og oppgavene, står i satser.js.
 // Det samme går til topplista i samlet.js. Der blir det stående, og her blir det brukt opp. Tre oppgaver er framme samtidig, én fra hver liste under.
 // Ingenting haster: oppgavene står til de er gjort, og kan byttes. Alt ligger bare i nettleseren, og alle som deler brillene, deler poengene.
+import { KINDS as BEASTS } from '../monstre/monster.js';
+import { note } from './funn.js';
 import { TOTAL, foundAll } from './nuggets.js';
 import * as sums from './samlet.js';
 import { EXTRAS, LISTS, scoreOf, worth } from './satser.js';
@@ -43,7 +45,7 @@ function read() {
   };
   const extra = foundAll() - mine.nuggets;
   if (extra > 0) { mine.points += extra * EXTRAS.nugget; mine.nuggets = foundAll(); dirty = true; }
-  sums.seed(s ? mine.points + owned.reduce((n, id) => n + goodOf(id).price, 0) - GIFT : 0);
+  sums.seed(s ? mine.points + owned.reduce((n, id) => n + (goodOf(id).price ?? 0), 0) - GIFT : 0);
   for (const kind of KINDS) if (!mine.now[kind]) next(kind);
   return mine;
 }
@@ -79,6 +81,9 @@ function next(kind, but = null) {
 
 export const stamp = () => version;
 export const points = () => read().points;
+export const hasPlace = (key) => read().places.includes(key);
+// En beskjed som venter til det er stille, se update().
+export const tell = (text, big = false) => news.push({ text, big });
 export const owns = (id) => read().owned.includes(id);
 export const worn = () => read().worn;
 
@@ -110,8 +115,12 @@ const extra = (what) => gain(EXTRAS[what], (loot) => { loot.extras[what] = (loot
 const pops = [];
 export const popped = () => pops.splice(0);
 
+// Navnet på et slag i KINDS, til samleboka. Noen kamper lager sin egen fiende, og sender med name selv.
+const nameOf = (kind) => Object.keys(BEASTS).find((k) => BEASTS[k] === kind) ?? 'ukjent';
+
 // En fiende er slått. kind er slaget i KINDS, og at er hvor den falt. Alle kampene i spillet kaller denne gjennom game.onFell.
 export function foe(kind, at = null) {
+  note(`monster-${kind.name ?? nameOf(kind)}`);
   const n = worth(kind);
   gain(n, (loot) => { loot.foes[n] = (loot.foes[n] ?? 0) + 1; });
   pops.push({ text: `+${n}`, big: n >= 10, at: at && { x: at.x, y: at.y, z: at.z } });
@@ -193,8 +202,18 @@ export function home() {
 
 export function buy(id) {
   const good = goodOf(id);
-  if (!good || owns(id) || read().points < good.price) return false;
+  if (!good?.price || owns(id) || read().points < good.price) return false;
   mine.points -= good.price;
+  mine.owned.push(id);
+  mine.worn[good.slot] = id;
+  changed();
+  return true;
+}
+
+// En premie fra samleboka. Den koster ingenting, og du får den på med en gang.
+export function grant(id) {
+  const good = goodOf(id);
+  if (!good?.book || owns(id)) return false;
   mine.owned.push(id);
   mine.worn[good.slot] = id;
   changed();

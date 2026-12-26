@@ -17,7 +17,8 @@ WHO = 'am_onyx'
 SAID = {'skjerf': ['It was raining.', 'Bo gave me half his scarf.', 'The bigger half.', 'Nobody gets left, he said.'],
         'blomst': ['I was going to tell her something.', 'Then Pip fell out of a tree.'],
         'briller': ['Pip said it was dangerous.', 'Pip says that about soup.'],
-        'radio': ['They went up.', 'I ran the other way.', "I'm done running."]}
+        'radio': ['They went up.', 'I ran the other way.', "I'm done running."],
+        'dor': ['She told me to run.', 'So I ran.', 'Not this time.']}
 
 
 def read(text, speed=0.86):

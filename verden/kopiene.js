@@ -1,16 +1,18 @@
 // Kopiene: avdelingen på romskipet der romvesenene lager kopier av apene de har fanget. Den ligger mellom øya og arenaen.
-// I hvert av de tre rommene sitter det fire aper bak glass. Én er ekte, og resten er kopier. Slipper du ut en kopi, jager den deg.
+// I hvert av de tre rommene sitter det fire som ser ut som Bo, bak glass. Én er ekte, og resten er kopier. Slipper du ut en kopi, jager den deg.
+// Velger du riktig, blir Bo dratt videre til neste rom rett foran deg. I det siste rommet slår Pip av strålen, og da er Bo fri.
+// Klapper du to ganger, klapper kopiene to ganger tilbake. Bo har sluttet å svare, for han har fått besøk av så mange kopier av deg. Klapp en gang til, så løfter han hånda.
 // Rommene åpner seg etter hverandre, og det blir vanskeligere å se forskjell. Porten står midt i hallen hele tiden.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { Bane, CELL, HEIGHT, SHIP, cellIndex, edgeIndex } from './bane.js';
-import { Chimp, PLAIN, SUBTLE, loadApes } from './ape.js';
+import { Chimp, PLAIN, SUBTLE, bodyOf, loadApes } from './ape.js';
 import { COPIES } from './lett.js';
 import { mouse, plate, pressed } from './plate.js';
 import { FRIENDS } from './apeliv.js';
 import { wear } from './pynt.js';
 import { dressShip } from './innredning.js';
-import { Friends } from './venner.js';
+import { Beam, Friends } from './venner.js';
 import { Arrest, prepare } from './arrest.js';
 import { load } from './lyd.js';
 import { BORROWED, Mimic, TRAPPED, WORDS } from './mimic.js';
@@ -23,7 +25,7 @@ const GATE = { x: 16, y: 21 };
 const START = { x: 16, y: 27, turn: 0 };
 // Rommene. cells er rutene apene sitter i, face er veien de ser, og door er strekene som er stengt til rommet før er løst.
 const ROOMS = [
-  { middle: [5, 20], cells: [1, 3, 5, 7].map((x) => [x, 16]), face: 's', hint: 'One is real.', door: null },
+  { middle: [5, 20], cells: [1, 3, 5, 7].map((x) => [x, 16]), face: 's', hint: 'Four Bos.\nOne is real.', door: null },
   { middle: [26, 9], cells: [6, 8, 10, 12].map((y) => [30, y]), face: 'v', hint: 'Look closer.', door: ['v', 20, 20, 2] },
   { middle: [15, 6], cells: [12, 14, 16, 18].map((x) => [x, 2]), face: 's', hint: 'Copies copy you.', door: ['h', 16, 18, 1] },
 ];
@@ -37,13 +39,19 @@ const TELLS = 1.5;       // sekunder fra glasset går opp til kopien viser hvem 
 const STARTLED = 0.9;    // så lenge står den og skriker før den kommer, så du rekker å lese at du må løpe
 const HEARD = 14;        // og så nær må du være for at den snakker til deg
 const LOUD = 3.2;        // så høyt den snakker når den er ute
-const HELD = [1, 0, 3];  // hvem som sitter i hvert av rommene, se FRIENDS i apeliv.js. Pip er med fra øya
+const BO = FRIENDS[0];   // han sitter i alle rommene. Pip er med fra øya
+const HEARS = 9;         // så nær rommet må du stå for at de hører deg klappe
+const [THINKS, BEAT] = [0.55, 0.42]; // sekunder før de klapper tilbake, og mellom klappene
+const RAISED = 3;        // så lenge holder Bo hånda oppe
+const JOY = 0.9;         // så lenge er han fri før strålen kommer
+const [HIGH, GONE] = [0.75, 2.8]; // så høyt henger han mens Pip jobber, og så lenge varer det når ingen stopper strålen
+const [WORKS, GIVES] = [1, 6]; // sekunder Pip bruker på platen, og så lenge venter vi på at han kommer dit
 const SAVED = 'fri';     // slik står det i lagringen hvilke rom du har løst
 const ALIVE = 24;        // skrittene i gulvet høres så langt unna
 
 // Kopiene sier det samme høyt, i samme rekkefølge som i verktoy/mimic.py.
 const SAYS = {
-  real: ['Ooh ooh!', 'Ooh? Banana?', 'Ooh! Aah!'],
+  real: ['Another one of you?', 'Hmpf.', 'Go away.'],
   copy: ['Let out me. Please. Me.', 'Friend. Friend. Friend.', 'I have two arms. Yes.', 'Hello same as me.'],
 };
 
@@ -115,16 +123,16 @@ export class Copies {
     this.rooms = ROOMS.map((r, i) => this.build(r, i));
     // Med «Continue» er de du alt har reddet, med deg.
     this.saved = ROOMS.map((_, i) => i).filter((i) => quest.stage?.startsWith(SAVED) && quest.stage.includes(i)).slice(0, ROOMS.length - 1);
-    const left = ROOMS.length - this.saved.length;
-    this.hello = `Find our ${left} friend${left > 1 ? 's' : ''}.\nDo not trust the copies!`;
+    this.hello = 'Find Bo.\nDo not trust the copies!';
     this.bar();
+    this.beam = new Beam(this.group, 0.8);
     // Vennen fra øya kom hit rett før deg, og løper foran inn i hallen.
     const friends = this.friends = quest.friends = new Friends(quest, { 2: [33.9, 49] }, { home: { ...LEADS, r: 2.6 }, ids: [2] });
     friends.cuddle.quiet = () => this.rooms?.some((r) => r.booths.some((b) => Math.hypot(b.middle.x - game.head.x, b.middle.z - game.head.z) < 5)); // ellers ser navnet ut til å gjelde den i cella
     friends.stay = LEADS;
     friends.scares = () => this.hunters.map((c) => c.hunter);
     if (Math.random() < 0.3) quest.addItem('liv', V(27 * CELL + 1, 0.55, 19 * CELL + 1));
-    game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', ...WORDS); // så de er klare
+    game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', 'straale', 'loft', 'kroppsfall', 'klapp-2', 'rop-bo', ...WORDS); // så de er klare
     prepare().catch(() => {}); // sier fra selv hvis den mangler
     bane.freeze();
     loadApes().then((file) => { if (!this.gone) this.fill(file); }).catch((error) => { console.error(error); game.onTrouble(error); });
@@ -164,9 +172,10 @@ export class Copies {
     const { game } = this;
     for (const room of this.rooms) for (const b of room.booths) {
       const { x, z } = b.middle;
-      b.ape = new Chimp(file, game.figureLight, room.group, { x, z, heading: b.heading, extra: b.extra, whole: true });
-      wear(b.ape, FRIENDS[HELD[room.i]].wears); // kopiene har kopiert det også
-      b.ape.root.scale.setScalar(FRIENDS[HELD[room.i]].size); // så den er like stor når den blir med deg
+      const who = BO;
+      b.ape = new Chimp(bodyOf(file, who), game.figureLight, room.group, { x, z, heading: b.heading, extra: b.extra, whole: true });
+      for (const kind of [who.wears, who.also]) if (kind) wear(b.ape, kind); // kopiene har kopiert det også
+      b.ape.root.scale.setScalar(who.size); // så den er like stor når den blir med deg
       b.ape.home = { x, z, heading: b.heading };
       b.offset = Math.random() * 9;
     }
@@ -178,12 +187,13 @@ export class Copies {
       b.mesh.visible = false;
       room.met = true;
       this.solve(room);
-      this.welcome(b, { x: LEADS.x, z: LEADS.z, heading: 0 });
+      b.ape.root.visible = false;
+      this.count();
     }
     game.cold = true;
   }
 
-  // Tre lamper over porten, én for hver du redder.
+  // Tre lamper over porten, én for hvert rom du løser.
   bar() {
     const [x, z] = [(GATE.x + 0.5) * CELL, (GATE.y + 0.5) * CELL];
     const steel = new THREE.Mesh(look.join([
@@ -202,17 +212,17 @@ export class Copies {
 
   get done() { return this.freed / ROOMS.length; }
 
-  // Rommene der en venn fortsatt sitter. Har du lett lenge nok, er det den ekte lysene går til.
+  // Rommene du ikke har løst. Har du lett lenge nok, er det den ekte lysene går til.
   get wanted() {
     const sure = this.quest.help.much > SURE;
     return this.rooms.filter((r) => !r.done).map((r) => (sure ? r.booths.find((b) => b.real).at : r.centre));
   }
 
-  get shut() { if (this.found) return ''; const n = ROOMS.length - this.freed; return `${n} ape${n > 1 ? 's' : ''} left`; }
+  get shut() { return this.found ? '' : 'Not without Bo!'; }
 
   get overtime() { return 'They know where you are!'; }
 
-  get lines() { return this.found ? ['All your', 'friends'] : ['Real apes', `${this.freed} of ${ROOMS.length}`]; }
+  get lines() { return this.found ? ['Bo is', 'free'] : ['Find the', 'real Bo']; }
 
   get hunters() { return this.loose.filter((c) => c.up); }
 
@@ -251,10 +261,13 @@ export class Copies {
   }
 
   // Alle er ute. Kopiene som er løse, stivner. Alt under er arrest.js.
-  arrest() {
+  arrest(b) {
     this.friends.gather(this.game.head, 9);
     for (const c of this.hunters) { c.hunter.stun = 99; this.hush(c); c.voice.stop(); }
-    this.taken = new Arrest(this.quest);
+    this.friends.post = this.friends.stay = null;
+    // Luftesjakten er i veggen ved siden av cella han satt i, og vaktene kommer inn døra bak deg.
+    const [x, y] = b.line.slice(1);
+    this.taken = new Arrest(this.quest, { hatch: { x: (x + 1.62) * CELL, z: y * CELL }, door: { x: 16.5 * CELL, z: 9.6 * CELL } });
   }
 
   // Er du i dette rommet, ser apene på deg, og du kan bruke platene.
@@ -262,6 +275,7 @@ export class Copies {
     const { game } = this;
     const { head } = game;
     if (far < 8.5 && !room.met && !this.bane.wallsBetween(head.x, head.z, room.centre.x, room.centre.z)) { room.met = true; game.say(room.hint, 4); }
+    if (this.quest.claps?.twice && far < HEARS && !room.done) this.clapped(room);
     // Bare den du står nærmest, snakker. Ellers sier de alt i munnen på hverandre.
     const gap = (b) => Math.hypot(b.middle.x - head.x, b.middle.z - head.z);
     const nearest = room.booths.reduce((a, b) => (gap(b) < gap(a) ? b : a));
@@ -269,7 +283,7 @@ export class Copies {
       const { ape } = b;
       if (b.fade > 0) { b.fade = Math.max(0, b.fade - delta * 1.6); b.glass.uniforms.uPower.value = b.fade; if (!b.fade) b.mesh.visible = false; }
       if (!ape || b.loose || b.friend) continue;
-      if (b.open) { this.reveal(delta, b); continue; }
+      if (b.open) { this.reveal(delta, room, b); continue; }
       if (far < 15) this.sit(delta, room, b, hands);
       if (!room.done && !b.known && pressed(delta, game, b, hands)) this.release(room, b);
       if (b !== nearest || room.done || gap(b) > TALK + 0.6 || far > 12) continue;
@@ -285,6 +299,7 @@ export class Copies {
     const { ape, middle } = b;
     const near = Math.hypot(middle.x - head.x, middle.z - head.z);
     const t = this.time + b.offset;
+    if (b.clap && this.reply(delta, b)) return;
     if (room.i === 2 && !b.real) {
       // Som i et speil: hodet, hendene og stedet du står.
       const side = clamp((head.x - middle.x) * 0.16, -0.38, 0.38);
@@ -301,13 +316,11 @@ export class Copies {
       ape.update(delta, head, { nod, hands: mirrored });
       return;
     }
-    // De ekte ser seg rundt og legger av og til en hånd på glasset. Kopiene slipper deg aldri med blikket.
+    // Bo har gitt opp og ser stort sett en annen vei. Kopiene slipper deg aldri med blikket.
     const restless = b.real ? Math.sin(t * 0.7) + Math.sin(t * 0.43 + 1) : 2;
-    const seen = near < 9 && restless > -0.5;
-    const wave = b.real && near < 6 && Math.sin(t * 0.9) > 0.1;
-    const palms = wave ? { L: ape.spot(0.2 + 0.05 * Math.sin(t * 7), 0.95, 0.42) } : null;
+    const seen = near < 9 && restless > (b.real ? 0.9 : -0.5);
     const target = seen ? head : V(middle.x + 3 * Math.sin(t * 0.6), 0.6, middle.z).add(ape.spot(0, 0, 2).sub(middle));
-    ape.update(delta, head, { look: target, hands: palms, mood: wave ? 'happy' : 'calm', roll: b.real ? 0.12 * Math.sin(t * 1.1) : 0.28 * Math.sin(t * 0.25) });
+    ape.update(delta, head, { look: target, mood: b.real ? 'sad' : 'calm', roll: b.real ? 0.12 * Math.sin(t * 1.1) : 0.28 * Math.sin(t * 0.25) });
   }
 
   speak(room, b) {
@@ -316,7 +329,7 @@ export class Copies {
     const at = [b.middle.x, 0.9, b.middle.z];
     const copy = !b.real;
     const odd = copy && room.i < 2;
-    game.sound.from(Math.random() < 0.5 ? 'sjimp-klynk' : 'sjimp-klynk2', at, { level: 1.3, rate: odd ? 0.58 : 1, reach: 3 });
+    game.sound.from('rop-bo', at, { level: 0.7, rate: odd ? 0.72 : 1, reach: 3 });
     if (odd && room.i) game.sound.from('hvisking', at, { level: 0.8, rate: 0.8, reach: 2 });
     if (room.i) return;
     if (copy) { this.pretend(b); return; }
@@ -356,11 +369,44 @@ export class Copies {
     this.game.sound.from('feltav', b.at.toArray(), { level: 1, rate: 1.2, reach: 4 });
   }
 
+  // Du klappet to ganger. Kopiene gjør det samme som deg. Bo tenker seg om til du har gjort det en gang til.
+  clapped(room) {
+    room.asked = (room.asked ?? 0) + 1;
+    let late = 0;
+    for (const b of room.booths) {
+      if (!b.ape || b.open) continue;
+      if (!b.real) b.clap = { time: -0.13 * late++, done: 0, times: 2 };
+      else if (room.asked > 1) b.clap = { time: -0.7, done: 0, times: 0 };
+    }
+  }
+
+  // Svaret deres. Sier fra når det er over.
+  reply(delta, b) {
+    const { game } = this;
+    const { ape, clap, middle } = b;
+    const s = BO.size;
+    clap.time += delta;
+    const t = clap.time - THINKS;
+    if (!clap.times) {
+      // Han kjenner deg igjen, og løfter hånda.
+      if (t >= 0 && !clap.done) { clap.done = 1; game.sound.from('rop-bo', [middle.x, 1, middle.z], { level: 1.4, reach: 5 }); }
+      const up = THREE.MathUtils.smoothstep(t, 0, 0.5) * (1 - THREE.MathUtils.smoothstep(t, RAISED, RAISED + 0.5));
+      ape.update(delta, game.head, { look: game.head, mood: 'happy', hands: up > 0.02 ? { L: ape.spot(0.36 * s, (0.4 + 0.95 * up) * s, 0.2 * s) } : null });
+      if (t > RAISED + 0.5) b.clap = null;
+      return true;
+    }
+    if (clap.done < clap.times && t >= clap.done * BEAT) { clap.done++; game.sound.from('klapp-2', [middle.x, 0.9, middle.z], { level: 1.3, reach: 5 }); }
+    const beat = clamp(Math.round(t / BEAT), 0, clap.times - 1);
+    const wide = 0.05 + 0.26 * THREE.MathUtils.smoothstep(Math.abs(t - beat * BEAT), 0.02, 0.2);
+    ape.update(delta, game.head, { look: game.head, mood: 'calm', hands: { L: ape.spot(wide * s, 0.55 * s, 0.4 * s), R: ape.spot(-wide * s, 0.55 * s, 0.4 * s) } });
+    if (t > clap.times * BEAT) b.clap = null;
+    return true;
+  }
+
   release(room, b) {
     this.lift(b);
     this.game.shudder(0.8, 120);
-    if (!b.real) return;
-    this.solve(room);
+    if (b.real) this.solve(room);
   }
 
   solve(room) {
@@ -370,15 +416,13 @@ export class Copies {
   }
 
   // Glasset er borte. Nå viser det seg hvem du slapp ut.
-  reveal(delta, b) {
+  reveal(delta, room, b) {
     const { game } = this;
     const { ape } = b;
     b.since += delta;
     if (b.real) {
-      ape.update(delta, game.head, { look: game.head, mood: 'laugh', hands: { L: ape.spot(0.3, 1.25 + 0.1 * Math.sin(this.time * 14), 0.15), R: ape.spot(-0.3, 1.25 - 0.1 * Math.sin(this.time * 14), 0.15) } });
-      if (b.since < 0.5 || b.friend) return;
-      b.friend = true;
-      this.save(b);
+      if (b.since < JOY) ape.update(delta, game.head, { look: game.head, mood: 'laugh', hands: { L: ape.spot(0.4, 1.3 + 0.1 * Math.sin(this.time * 14), 0.15), R: ape.spot(-0.4, 1.3 - 0.1 * Math.sin(this.time * 14), 0.15) } });
+      else this.drag(delta, room, b, b.since - JOY);
       return;
     }
     // Først ser den bare på deg.
@@ -388,27 +432,82 @@ export class Copies {
     if (b.since > TELLS) this.unleash(b).hunter.stun = STARTLED;
   }
 
-  // Den er med deg herfra. Svarer med hvem det er.
-  welcome(b, place = b.ape) {
-    const n = this.freed++;
-    this.lamps[n].material.color.set(LAMP);
-    const { id, name } = FRIENDS[HELD[n]];
-    const mate = this.friends.join(id, place);
-    b.ape.root.visible = false;
-    this.friends.cuddle.known.add(id);
-    return { mate, name };
+  // Strålen kommer ned i cella og tar ham. t er sekunder siden den kom.
+  drag(delta, room, b, t) {
+    const { game } = this;
+    const { head } = game;
+    const { ape, middle } = b;
+    const last = room.i === ROOMS.length - 1;
+    if (!b.beamed) {
+      b.beamed = true;
+      b.floor = ape.ground;
+      for (const name of ['straale', 'loft']) game.sound.from(name, [middle.x, 1.5, middle.z], { level: 1.5, reach: 7 });
+      game.sound.from('sjimp-skrik', [middle.x, 1, middle.z], { level: 1.6, rate: 0.8, reach: 6 });
+      game.shudder(0.6, 500);
+      if (last) this.fetch(b);
+    }
+    if (b.falls) { this.plump(delta, room, b); return; }
+    this.beam.set(Math.min(1, t * 4) * (last ? 1 : Math.min(1, Math.max(0, GONE - t) * 3)), ape.x, b.floor, ape.z);
+    if (last) ape.ground += (b.floor + HIGH + 0.05 * Math.sin(t * 3) - ape.ground) * Math.min(1, delta * 1.3);
+    else ape.ground += delta * (0.25 + 2.2 * Math.max(0, t - 1.2));
+    // Han rekker hånda ut mot deg så lenge han kan.
+    const s = BO.size;
+    ape.root.scale.setScalar(s * (last ? 1 : Math.max(0.01, 1 - THREE.MathUtils.smoothstep(t, GONE - 0.9, GONE - 0.2))));
+    ape.update(delta, head, { look: head, mood: 'horror', hands: { L: ape.spot(0.2 * s, 0.85 * s, 0.62 * s), R: ape.spot(-0.4 * s, (0.9 + 0.08 * Math.sin(t * 15)) * s, 0.2 * s) } });
+    if (!last && t > GONE) { this.moved(b); return; }
+    if (!last) return;
+    // Pip slår av strålen fra platen. Kommer han ikke fram, går det likevel.
+    const pip = this.friends.mates.find((m) => m.id === 2);
+    if (t < GIVES && !(pip?.act?.name === 'unpick' && pip.act.time > WORKS)) return;
+    b.falls = 0.01;
+    this.beam.set(0);
+    game.sound.from('feltav', b.at.toArray(), { level: 1.8, rate: 0.7, reach: 7 });
+    game.spark(b.at, 30);
+    pip?.cry('sjimp-glad', 1.6);
   }
 
-  save(b) {
+  // Pip løper til platen ved cella.
+  fetch(b) {
+    const { friends, game } = this;
+    friends.stay = null;
+    friends.gather(game.head, 7);
+    const s = b.at.clone().add(V(Math.sin(b.heading), 0, Math.cos(b.heading)).multiplyScalar(0.55));
+    friends.post = () => ({ x: s.x, z: s.z, act: 'unpick', more: { at: b.at }, speed: 3.4 });
+  }
+
+  // Han faller ned på gulvet, og er fri.
+  plump(delta, room, b) {
+    const { game } = this;
+    const { ape } = b;
+    b.falls += 9.8 * delta;
+    ape.ground = Math.max(b.floor, ape.ground - b.falls * delta);
+    ape.update(delta, game.head, { look: game.head, mood: 'horror', hands: { L: ape.spot(0.5, 1.2, 0.1), R: ape.spot(-0.5, 1.2, 0.1) } });
+    if (ape.ground > b.floor) return;
+    game.sound.from('kroppsfall', [ape.x, 0.3, ape.z], { level: 1.8, rate: 0.8, reach: 7 });
+    game.shudder(0.7, 160);
+    b.friend = true;
+    this.count();
+    this.arrest(b);
+    this.friends.join(BO.id, ape).begin('beat', { length: 1.8 });
+    ape.root.visible = false;
+    this.friends.cuddle.known.add(BO.id);
+    game.sound.once('bit');
+    game.say('“Easy. Get behind me.”', 3);
+  }
+
+  // Et rom til er løst.
+  count() { this.lamps[this.freed++].material.color.set(LAMP); }
+
+  // De har flyttet ham til neste rom, og døra dit går opp.
+  moved(b) {
     const { game, quest } = this;
-    const { mate, name } = this.welcome(b);
-    mate.begin('hop');
+    b.friend = true;
+    b.ape.root.visible = false;
+    this.beam.set(0);
+    this.count();
     quest.stage = SAVED + this.rooms.filter((r) => r.done).map((r) => r.i).join('');
     quest.save();
-    game.sound.from('sjimp-glad', [b.middle.x, 1, b.middle.z], { level: 1.6, reach: 5 });
-    game.sound.once('bit');
-    game.say(this.found ? `${name}! All free!` : `${name}! ${ROOMS.length - this.freed} left`, 3);
-    if (this.found) this.arrest();
+    game.say('They moved Bo!', 3);
   }
 
   // Dørene mellom rommene.
@@ -554,7 +653,7 @@ export class Copies {
     game.targets.splice(game.targets.indexOf(c), 1);
     game.sound.from('sjimp-skrik2', c.position.toArray(), { level: 1.6, rate: 0.45, reach: 5 });
     game.spark(c.position, 60);
-    game.onFell?.({ health: 3, size: 2 }, c.position);
+    game.onFell?.({ health: 3, size: 2, name: 'kopi' }, c.position);
     if (!this.found) game.say('Copy gone!', 2);
   }
 
@@ -605,6 +704,7 @@ export class Copies {
   leave() {
     this.gone = true;
     this.taken?.dispose();
+    this.beam.dispose();
     const { game } = this;
     this.quest.stage = undefined;
     this.unmouse();

@@ -32,11 +32,14 @@ function swarmShape() {
   return mergeGeometries([bell, ...threads]);
 }
 
+// Hvor mye manetene lyser. De slukner når en ål våkner, se aalfilm.js.
+export const hush = { value: 1 };
+
 // Hver sverm driver samlet, og hver manet pulserer for seg selv. Kommer du nær, viker de unna.
 const swarmLook = () => new THREE.ShaderMaterial({
-  uniforms: look.shared, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  uniforms: { ...look.shared, uHush: hush }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
   vertexShader: /* glsl */`
-    uniform float uTime, uFog;
+    uniform float uTime, uFog, uHush;
     attribute vec4 place, off; attribute vec3 tint;
     varying vec3 vLight;
     void main() {
@@ -53,14 +56,14 @@ const swarmLook = () => new THREE.ShaderMaterial({
       vec3 away = centre - cameraPosition;
       float d = length(away);
       centre += away / max(d, 0.01) * 1.6 * smoothstep(2.6, 0.3, d);
-      vec3 at = centre + p * (0.05 + 0.09 * fract(s * 11.0));
+      vec3 at = centre + p * (0.05 + 0.09 * fract(s * 11.0)) * uHush;
       vec3 n = normalize(normal);
       float rim = 1.0 - abs(dot(n, normalize(at - cameraPosition)));
       float bell = step(-0.2, position.y);
       // De lyser lenger enn vannet ellers slipper gjennom, så du ser svermene som stjerner langt der borte.
       float reach = exp(-pow(d * uFog * 0.6, 1.3));
       float pulse = 0.7 + 0.3 * sin(uTime * 0.8 + place.w * 20.0 + off.y);
-      vLight = tint * (bell * (0.25 + 0.95 * rim * rim) + (1.0 - bell) * 0.3 * smoothstep(-3.0, 0.0, position.y)) * reach * pulse * smoothstep(0.25, 0.8, d);
+      vLight = tint * (bell * (0.25 + 0.95 * rim * rim) + (1.0 - bell) * 0.3 * smoothstep(-3.0, 0.0, position.y)) * reach * pulse * smoothstep(0.25, 0.8, d) * uHush;
       gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
     }`,
   fragmentShader: /* glsl */`
@@ -73,9 +76,9 @@ const swarmLook = () => new THREE.ShaderMaterial({
 
 // Et lite lysskjær per manet, så en sverm langt unna blir en tåke av lys.
 const glowLook = () => new THREE.ShaderMaterial({
-  uniforms: look.shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { ...look.shared, uHush: hush }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: /* glsl */`
-    uniform float uTime, uFog;
+    uniform float uTime, uFog, uHush;
     attribute vec4 off; attribute vec4 place2; attribute vec3 tint;
     varying vec3 vLight;
     void main() {
@@ -83,7 +86,7 @@ const glowLook = () => new THREE.ShaderMaterial({
       vec3 heart = place2.xyz + vec3(sin(drift) * 3.0, sin(drift * 1.7) * 1.1, cos(drift * 0.8) * 3.0);
       vec3 at = heart + vec3(off.x * cos(turn) - off.z * sin(turn), off.y, off.x * sin(turn) + off.z * cos(turn));
       float d = distance(at, cameraPosition);
-      vLight = tint * 0.32 * exp(-pow(d * uFog * 0.6, 1.3)) * smoothstep(2.0, 6.0, d);
+      vLight = uHush * tint * 0.32 * exp(-pow(d * uFog * 0.6, 1.3)) * smoothstep(2.0, 6.0, d);
       gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
       gl_PointSize = clamp(420.0 / d, 3.0, 60.0);
     }`,

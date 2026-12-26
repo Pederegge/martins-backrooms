@@ -8,7 +8,7 @@ import { did } from './oppgaver.js';
 import { Pile, grit, gritMany } from './ruinlys.js';
 import { gap, rollB as roll } from './smaatt.js';
 import { TESTING } from './tester.js';
-import { CAMP, GLADE, TREES, WIDE, LONG, ground, taken, toPath } from './villmark.js';
+import { CAMP, GLADE, HOMES, PALMS, TREES, WIDE, LONG, ground, taken, toPath } from './villmark.js';
 
 const STORE = `chimps.stoff${TESTING ? '.test' : ''}`;
 const NAMES = ['bamboo', 'vine', 'stone'];
@@ -30,8 +30,17 @@ const KINDS = [
   { many: 40, hits: 3, gives: 5, r: 0.42, tall: 3.4, sound: 'kokos', rate: 0.95 },
   { many: 30, hits: 1, gives: 4, r: 0.3, tall: 5, sound: 'blader', rate: 1 },
   { many: 26, hits: 4, gives: 4, r: 0.5, tall: 0.75, sound: 'steinklakk', rate: 1 },
+  // Den store bambusen velter når den er hogd over.
+  { many: 13, hits: 6, gives: 20, r: 0.62, tall: 10, sound: 'kokos', rate: 0.72, of: 0, seen: 58 },
+  // Stammene til trærne og palmene. De blir stående, men flisene kan man bygge med.
+  { many: 0, hits: 4, gives: 3, r: 1, tall: 6, sound: 'kokos', rate: 0.6, of: 0 },
 ];
+const [GIANT, TIMBER] = [3, 4];
+const FELL = 1.5;        // sekunder den store bruker på å velte
+const LIE = 0.7;         // og så lenge den ligger
+const CLOSE = 1.2;       // så nær en stamme må du være for at klubba kommer fram
 
+const [TIP, SIDE] = [new THREE.Quaternion(), new THREE.Vector3()];
 const CANE = [1.3, 1.2, 0.58];
 const LEAF = [0.62, 1.08, 0.3];
 const shade = (c, k) => c.map((v) => v * k);
@@ -70,21 +79,34 @@ const SHAPES = [
       p.add(g, new THREE.Matrix4().makeTranslation(x, 0.22 * s, z), [0.72, 0.72, 0.68], 0.4);
     }
   },
+  (p) => { // stor bambus: tykke, grønne rør med ringer, og løv langt oppe
+    for (let i = 0; i < 6; i++) {
+      const [a, far] = [i * 2.4, i ? 0.24 + 0.22 * roll(i * 5) : 0];
+      const [x, z, tall] = [Math.cos(a) * far, Math.sin(a) * far, 8.2 + 3.2 * roll(i * 3 + 1)];
+      const [dx, dz] = [Math.cos(a) * 0.075 * tall, Math.sin(a) * 0.075 * tall];
+      const r = 0.105 + 0.03 * roll(i * 11);
+      const c = shade(i % 3 ? [1.0, 1.75, 0.5] : [1.7, 1.8, 0.6], 0.85 + 0.3 * roll(i * 7));
+      p.tube([x, -0.3, z], [x + dx, tall, z + dz], r, c, 8, r * 0.45);
+      for (let y = 0.35; y < tall; y += 0.9) { const t = y / tall; p.rod([x + dx * t, y, z + dz * t], [x + dx * t, y + 0.045, z + dz * t], r * (1.14 - 0.6 * t), shade([1.4, 1.45, 0.9], 0.75), 6); }
+      for (let k = 0; k < 13; k++) { const t = 0.5 + 0.5 * (k / 12); blade(p, [x + dx * t, tall * t, z + dz * t], a + k * 2.3, 1 + 0.5 * roll(i * 5 + k), 0.12, 0.7, shade(LEAF, 0.75 + 0.5 * roll(i + k * 3))); }
+    }
+  },
 ];
 
 // Der det vokser. Noe av hvert er alltid nær byggeplassen.
 const OUTSIDE = (x, z) => x < GLADE.x - 0.8 || z < GLADE.z - 0.8 || x > GLADE.x + 24.8 || z > GLADE.z + 24.8;
 function growths() {
+  const wide = (kind) => (kind === GIANT ? 1.5 : 1.1);
   const list = [];
-  const good = (x, z, far) => x > 11 && z > 9 && x < WIDE - 11 && z < LONG - 11 && ground.at(x, z) > 0.35 && toPath(x, z) > 1.7 && OUTSIDE(x, z) && !taken(x, z, 0.9)
-    && Math.hypot(x - CAMP.x, z - CAMP.z) > 8 && !TREES.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 1.1) && !list.some((n) => Math.hypot(n.x - x, n.z - z) < far);
-  for (const kind of [0, 2]) {
+  const good = (x, z, far, kind) => x > 11 && z > 9 && x < WIDE - 11 && z < LONG - 11 && ground.at(x, z) > 0.35 && toPath(x, z) > 1.7 && OUTSIDE(x, z) && !taken(x, z, 0.9)
+    && Math.hypot(x - CAMP.x, z - CAMP.z) > 8 && !TREES.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + wide(kind)) && !list.some((n) => Math.hypot(n.x - x, n.z - z) < far);
+  for (const kind of [GIANT, 0, 2]) {
     let many = 0;
     for (let i = 0; i < 4000 && many < KINDS[kind].many; i++) {
       const close = many < KINDS[kind].many * 0.3;
       const [a, b] = [roll(i * 1.7 + kind * 40 + 3), roll(i * 2.9 + kind * 70 + 11)];
       const [x, z] = close ? [12 + 40 * a, 52 + 42 * b] : [11 + (WIDE - 22) * a, 9 + (LONG - 18) * b];
-      if (!good(x, z, close ? 3 : 6)) continue;
+      if (!good(x, z, kind === GIANT ? 8 : close ? 3 : 6, kind)) continue;
       list.push({ kind, x, z, y: ground.at(x, z), turn: roll(i) * 6.28, size: 0.85 + 0.35 * roll(i + 9) });
       many++;
     }
@@ -98,6 +120,9 @@ function growths() {
   });
   return list;
 }
+
+const timber = () => [...TREES.filter((t) => !t.ring), ...PALMS.map((p) => ({ ...p, r: 0.2 })), ...HOMES.map(([i, j, r]) => ({ x: GLADE.x + i * GLADE.tile, z: GLADE.z + j * GLADE.tile, r }))]
+  .map(({ x, z, r }) => ({ kind: TIMBER, x, z, y: ground.at(x, z), size: r * 1.3, left: KINDS[TIMBER].hits, up: 1, shaken: -9, gone: 0 }));
 
 // --- Det man har ---
 
@@ -138,7 +163,8 @@ export class Gathering {
     const green = rich(gritMany(plank, { pale: 0.88, bright: 2.7 }), { relief: 0.015, moss: 0, worn: 0.2 });
     const rock = rich(gritMany(bark, { pale: 0.92, bright: 3.4 }), { relief: 0.07, moss: 0.55, worn: 0.35 });
     this.nodes = growths();
-    this.kinds = KINDS.map((k, kind) => {
+    this.timber = timber();
+    this.kinds = KINDS.slice(0, TIMBER).map((k, kind) => {
       const list = this.nodes.filter((n) => n.kind === kind);
       const pile = new Pile();
       SHAPES[kind](pile);
@@ -166,6 +192,7 @@ export class Gathering {
   // Bambus og stein er i veien, og steinen kan man stå på.
   trunkOf(n) {
     if (n.kind === 1) return null;
+    if (n.kind === GIANT) return { x: n.x, z: n.z, r: 0.44 * n.size, top: n.y + 9 * n.size, low: n.y - 1 };
     return n.kind ? { x: n.x, z: n.z, r: 0.42 * n.size, top: n.y + 0.6 * n.size, low: n.y - 1, stand: true } : { x: n.x, z: n.z, r: 0.26 * n.size, top: n.y + 2.8 * n.size, low: n.y - 1 };
   }
 
@@ -219,9 +246,10 @@ export class Gathering {
       const { place, turn, tone } = mesh.geometry.attributes;
       let many = 0;
       list.forEach((n, i) => {
-        cast.setMatrixAt(i, matrix.compose(at.set(n.x, n.y, n.z), spin.setFromAxisAngle(y, n.turn), big.setScalar(Math.max(0.001, n.size * n.up))));
-        const near = Math.min(1, (SEEN - gap(n, head)) / 6);
+        cast.setMatrixAt(i, matrix.compose(at.set(n.x, n.y, n.z), spin.setFromAxisAngle(y, n.turn).premultiply(this.lean(n)), big.setScalar(Math.max(0.001, n.size * n.up))));
+        const near = Math.min(1, ((KINDS[n.kind].seen ?? SEEN) - gap(n, head)) / 6);
         if (near <= 0 || n.up <= 0) return;
+        spin.setFromAxisAngle(y, n.turn).premultiply(this.lean(n));
         const t = (this.time - n.shaken) / 0.4;
         const off = t < 1 ? 0.06 * (1 - t) * Math.sin(t * 24) : 0;
         const size = n.size * n.up * near;
@@ -234,17 +262,23 @@ export class Gathering {
     }
   }
 
+  // Hvor langt over den store bambusen har veltet.
+  lean(n) {
+    const t = n.fell === undefined ? 0 : Math.min(1, (this.time - n.fell) / FELL);
+    return TIP.setFromAxisAngle(SIDE.set(Math.cos(n.way ?? 0), 0, -Math.sin(n.way ?? 0)), 1.5 * t * t * t);
+  }
+
   front(far) { const { head, forward } = this.game; return head.clone().addScaledVector(forward, far); }
 
   // Det nærmeste å slå på: fra et punkt, innen far, og helst dit way peker.
   nearest(from, far, way = null) {
     let best = null;
-    for (const n of this.nodes) {
+    for (const n of [this.nodes, this.timber].flat()) {
       if (n.left <= 0 || Math.abs(n.x - from.x) > far + 1 || Math.abs(n.z - from.z) > far + 1) continue;
       const k = KINDS[n.kind];
       if (from.y < n.y - 0.4 || from.y > n.y + k.tall + (way ? 1.6 : 0.3)) continue;
       const off = Math.max(0, Math.hypot(n.x - from.x, n.z - from.z) - k.r * n.size);
-      if (off > far) continue;
+      if (off > (n.kind === TIMBER && !way ? Math.min(far, CLOSE) : far)) continue;
       if (way && off > 0.3 && ((n.x - from.x) * way.x + (n.z - from.z) * way.z) / (Math.hypot(n.x - from.x, n.z - from.z) * (Math.hypot(way.x, way.z) || 1)) < 0.75) continue;
       if (!best || off < best.off) best = { n, off };
     }
@@ -277,11 +311,19 @@ export class Gathering {
     n.gone = this.time;
     if (n.trunk) { bane.plant(n.trunk, true); this.chapter.rebuilt?.(n.x, n.z); }
     const what = [0, 0, 0];
-    what[n.kind] = k.gives;
+    const of = k.of ?? n.kind;
+    what[of] = k.gives;
     this.stuff.give(what);
     did('sanket', k.gives);
-    this.marks.show(at, `+${k.gives} ${NAMES[n.kind]}`, ['#e9e27a', '#9df07c', '#e4e6de'][n.kind], game.head);
+    this.marks.show(at, `+${k.gives} ${NAMES[of]}`, ['#e9e27a', '#9df07c', '#e4e6de'][of], game.head);
     game.sound?.once('ping');
+    if (n.kind === TIMBER) { n.left = k.hits; return; }
+    if (n.kind === GIANT) {
+      // Den velter bort fra deg.
+      n.fell = this.time;
+      n.way = Math.atan2(n.x - game.head.x, n.z - game.head.z);
+      game.sound?.from('knirk', [n.x, n.y + 1, n.z], { level: 1.1, rate: 0.7, reach: 9 });
+    }
     if (n.kind === 0) bane.shed?.({ x: n.x, y: n.y + 2.2, z: n.z }, 16, 0.6);
     this.chapter.tag?.life.cheer(n, 7);
   }
@@ -362,7 +404,11 @@ export class Gathering {
     for (const n of this.nodes) {
       if (this.time - n.shaken < 0.45) moved = true;
       if (n.left <= 0) {
-        if (n.up > 0) { n.up = Math.max(0, n.up - delta * 5); moved = true; } else if (this.time - n.gone > BACK && gap(n, head) > 4) this.regrow(n);
+        const lying = n.fell === undefined ? 1 : this.time - n.fell - FELL;
+        if (lying < LIE) {
+          moved = true;
+          if (lying > 0 && !n.landed) this.landed(n);
+        } else if (n.up > 0) { n.up = Math.max(0, n.up - delta * 5); moved = true; } else if (this.time - n.gone > BACK && gap(n, head) > 4) this.regrow(n);
       } else if (n.up < 1) { n.up = Math.min(1, n.up + delta * 0.5); moved = true; }
     }
     if (moved || gap(this.seen, head) > 1) this.place();
@@ -370,10 +416,24 @@ export class Gathering {
     this.moved = moved;
   }
 
+  landed(n) {
+    n.landed = true;
+    const { game, bane } = this;
+    for (const far of [2.5, 5, 7.5]) {
+      const [x, z] = [n.x + Math.sin(n.way) * far, n.z + Math.cos(n.way) * far];
+      const y = bane.groundAt(x, z);
+      game.world.puffs?.ring(x, y + 0.2, z, 0.6, { many: 4, size: 0.5, seconds: 1, up: 0.3 });
+      bane.shed?.({ x, y: y + 0.6, z }, 12, 0.9);
+    }
+    game.sound?.from('kroppsfall', [n.x + Math.sin(n.way) * 4, n.y + 0.5, n.z + Math.cos(n.way) * 4], { level: 1.2, rate: 0.75, reach: 9 });
+    if (gap(n, game.head) < 9) game.shudder?.(0.8, 180);
+  }
+
   // På en plass der det er bygget, vokser det ikke ut igjen.
   regrow(n) {
     if (this.chapter.hut?.covers(n.x, n.z)) { n.gone = this.time; return; }
     n.left = KINDS[n.kind].hits;
+    n.fell = n.landed = undefined;
     if (n.trunk) { this.bane.plant(n.trunk); this.chapter.rebuilt?.(n.x, n.z); }
   }
 

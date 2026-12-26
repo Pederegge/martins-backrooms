@@ -144,9 +144,10 @@ export class Nightfall {
     const n = night.value;
     shared.uFogColour.value.setRGB(...FOG[0].map((c, i) => c + (FOG[1][i] - c) * n), THREE.LinearSRGBColorSpace);
     const { rays, pollen, flutter, parrots, flies, eyes, sky } = bane.scenery;
+    eyes.visible = Boolean(this.pace) && n > 0.01; // øyne i buskene er bare med der det kommer monstre
     rays.visible = where.step < 2 || where.step > 8;
     for (const m of [pollen, flutter, parrots.group]) m.visible = n < 0.6;
-    for (const m of [flies, eyes, sky]) m.visible = n > 0.01;
+    for (const m of [flies, sky]) m.visible = n > 0.01;
     bane.air = n > 0.5 ? 'jungelnatt' : 'dag';
   }
 

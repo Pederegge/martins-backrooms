@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { FRIENDS } from './apeliv.js';
-import { Chimp } from './ape.js';
+import { Chimp, bodyOf } from './ape.js';
 import { Glimpse } from './blikk.js';
 import { wear } from './pynt.js';
 import { outside } from './vakter.js';
@@ -12,7 +12,7 @@ const LONG = 11.6;
 const [FIRST, SHOWS, SECOND, OPENS] = [2.4, 3.6, 7.4, 8.6];
 const LINES = [[0.7, '“I know where they are!”', 2.6], [3.9, '“Look! They are locked up.”', 3.2], [OPENS + 0.2, '“Let us get them out!”', 2.8]];
 const CRIES = [[0.6, 'sjimp-rop'], [8.9, 'sjimp-glad']];
-const CELLS = [[-0.66, 1], [0, 0], [0.66, 3]];   // hvor i bildet hver av dem står, og hvem det er
+const CELLS = [[-0.42, 0], [0.5, 1]];   // hvor i bildet hver av dem står, og hvem det er
 const SMALL = 0.78;
 const BLUE = new THREE.Color(0.35, 0.95, 1);
 const smooth = THREE.MathUtils.smoothstep;
@@ -65,8 +65,8 @@ export class AimFilm extends Glimpse {
     const y = this.floor = portal.y + 0.42;
     for (const [x, id] of CELLS) {
       const who = FRIENDS[id];
-      const ape = new Chimp(island.friends.file, outside, this.group, { x: portal.x + x, z: portal.z + 0.3, heading: 0, whole: true });
-      wear(ape, who.wears);
+      const ape = new Chimp(bodyOf(island.friends.file, who), outside, this.group, { x: portal.x + x, z: portal.z + 0.3, heading: 0, whole: true });
+      for (const kind of [who.wears, who.also]) if (kind) wear(ape, kind);
       ape.ground = y;
       ape.root.scale.setScalar(who.size * SMALL);
       ape.figure.uniforms.uAura.value.set(0.05, 0.2, 0.24);

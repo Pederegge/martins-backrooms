@@ -9,11 +9,13 @@ import { HandPrints } from './gjormehender.js';
 import { sign } from './hemmelig.js';
 import { SEEN } from './intro.js';
 import { trunkShape } from './jungel.js';
+import { answer } from './klapp.js';
 import { Cuddle } from './kos.js';
 import { GLOWING, loadSpace, shader } from './kosmos.js';
 import { load } from './lyd.js';
 import { gap, outlined } from './medspillere.js';
 import { Pile } from './ruinlys.js';
+import { Shout } from './rop.js';
 import { HIGH, Ufo } from './ufo.js';
 import { outside } from './vakter.js';
 import { ground } from './villmark.js';
@@ -23,6 +25,7 @@ const POST = { x: 70.6, z: 79.7, turn: 0.87 }; // skiltet står ved siden av, s�
 const SHINE = 4.2;                             // så stor er lysflekken på bakken, i meter
 const HIDE = 9;                                // så langt unna stubben løper vennene dine
 const TELLS = 14;                              // sekunder i jungelen før du får vite om stubben den første gangen
+const SHOWS = { near: 3.2, after: 5, again: 22, most: 3 }; // Kiki klapper for deg når du har vært så nær i så mange sekunder
 const HOME = { x: 74.6, z: 81.6, r: 3.6 };     // der vennene leker
 const [COMES, OVER, BEAM] = [1.6, 7, 7.2];     // sekunder etter at du er oppe: skipet kommer, det er framme, og strålen slås på
 const [HOLDS, LIFT] = [2.2, 4.4];              // sekunder strålen står på deg før du løftes, og så til det er mørkt
@@ -56,7 +59,7 @@ export class Stump {
     loadApes().then((file) => {
       if (this.gone) return;
       this.mates = FRIENDS.map((who, i) => new Mate(file, outside, group, place, { x: HOME.x + 1.8 * Math.sin(i * 1.7), z: HOME.z + 1.8 * Math.cos(i * 1.7), heading: i * 2, who, legs: true, sound: game.sound }));
-      this.cuddle = new Cuddle(game);
+      this.cuddle = new Cuddle(game, game.quest?.claps);
       this.cuddle.quiet = () => chapter.tag.on;
       game.cold = true;
     }).catch((error) => console.error(error)); // da er du alene
@@ -180,6 +183,21 @@ export class Stump {
       outlined(m, gap(m, head) < LINED);
       m.update(delta, head, far > 7 || (m.coming && far > 3) ? { ...home, close: 3 } : null);
     }
+    this.clapping(delta);
+  }
+
+  // Kiki klapper to ganger for å vise leken. Har du klart det selv, trenger hun ikke det mer.
+  clapping(delta) {
+    const { game, game: { head }, cuddle, chapter } = this;
+    const kiki = this.mates.find((m) => m.who.name === 'Kiki');
+    if (!kiki || cuddle.claps.ever || (this.shown ?? 0) >= SHOWS.most || chapter.tag.on || chapter.hut.on) return;
+    if (gap(kiki, head) > SHOWS.near || kiki.busy || game.note?.visible) return;
+    this.beside = (this.beside ?? SHOWS.again - SHOWS.after) + delta;
+    if (this.beside < SHOWS.again) return;
+    this.beside = 0;
+    this.shown = (this.shown ?? 0) + 1;
+    answer(kiki, { times: 2 });
+    game.say(game.inVR ? 'Clap twice!' : 'Press K to clap!', 3.5);
   }
 
   // Vennene løper fra strålen, og den tar en om gangen. Svarer med den den er etter nå.
@@ -279,30 +297,12 @@ export class Stump {
 
   // Ropet står over den som roper.
   shout(m) {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 96 });
-    const pen = canvas.getContext('2d');
-    pen.font = '900 76px ui-rounded, system-ui, sans-serif';
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    pen.lineWidth = 12;
-    pen.strokeStyle = '#0b1512';
-    pen.strokeText('RUN!', 128, 50);
-    pen.fillStyle = '#ffe27a';
-    pen.fillText('RUN!', 128, 50);
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
-    this.call = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false }));
-    this.call.scale.set(1.1, 0.41, 1);
-    this.call.renderOrder = 6;
-    this.call.position.set(0, 1.25 / m.size, 0);
-    m.chimp.root.add(this.call);
+    this.call = new Shout(m.chimp.root, 1.25 / m.size);
   }
 
   hush() {
     if (!this.call) return;
-    this.call.removeFromParent();
-    this.call.material.map.dispose();
-    this.call.material.dispose();
+    this.call.dispose();
     this.call = null;
   }
 
