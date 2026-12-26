@@ -323,6 +323,26 @@ def atmos_oy():
     return out
 
 
+def beak(shapes, gap, rough, formants, rasp=0.6, bend=lambda x: 1.12 - 0.3 * x, wobble=31.0):
+    """Skrik fra en fugl: noen korte rop etter hverandre. shapes er lengde og grunntone for hvert rop."""
+    out = np.zeros(int((sum(s for s, _ in shapes) + gap * len(shapes) + 0.5) * RATE))
+    at = 0.0
+    for long, freq in shapes:
+        add(out, at, throat(long, freq, bend, rough, formants, wobble) * (1 + rasp * np.sign(np.sin(2 * np.pi * 74 * times(long)))) * np.minimum(1, times(long) * 60))
+        at += long + gap
+    return room(out, 0.9, 0.25)
+
+
+@sound(level=0.7)
+def kraake():
+    return beak([(0.26, 330), (0.24, 318), (0.3, 300)], 0.16, 0.5, [(1150, 1.35, 1.0), (1850, 1.25, 0.8), (3100, 1.3, 0.35)])
+
+
+@sound(level=0.6)
+def maake():
+    return beak([(0.42, 820), (0.26, 900), (0.24, 880), (0.22, 850)], 0.07, 0.01, [(1750, 1.3, 1.0), (2650, 1.2, 0.8), (3900, 1.2, 0.3)], 0.12, lambda x: 0.82 + 0.34 * np.sin(np.pi * np.minimum(1, x * 1.15) ** 0.6), 9.0)
+
+
 if __name__ == '__main__':
     for name in sys.argv[2:] or MADE:
         make, loop, level, kbps = MADE[name]

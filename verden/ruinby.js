@@ -16,6 +16,7 @@ import { Roads, tallest } from './titanvei.js';
 import { car, column, drift, lump, roll, ruin, slab, smooth } from './ruinhus.js';
 import { Fires } from './bakkelys.js';
 import { Things, loadThings } from './uteting.js';
+import { Parrots, loadBeasts } from './dyr.js';
 import { FIRES, LANTERNS, SHORELINE, litter } from './gaterot.js';
 import { Pile, Puffs, air, cards, falling, grit, many, picture, setMood, skyDome } from './ruinlys.js';
 
@@ -24,6 +25,7 @@ export const SHORE = 9;          // z der sjøen begynner
 export const BREACH = 29;                         // så høyt blir hullet når titanen bryter seg ut gjennom porten
 export const WALL = { z0: 28, z1: 32, high: 42 }; // titanen er 26 meter, og skal ikke komme over
 export const GATE = { x0: 28, x1: 36, high: 9 };
+const GULLS = [[30.1, 0, 1.18], [33.9, 5, 1.25], [30.1, 7.5, 1.3], [24.4, 12.6, 1.02], [39.8, 13.2, 0.9], [12.6, 9.6], [46.4, 13], [20, 16.4], [51.4, 14.2]]; // der måkene sitter: x, z og høyden
 export const JETTY = { x0: 30, x1: 34, z0: 0, z1: 10, h: 0.55 };
 export const START = { x: 16, y: 73, turn: 0 };
 export const BEACH = { x: 16, y: 12, turn: 0 };
@@ -208,6 +210,7 @@ export async function build(bane, renderer) {
   const names = ['puss', 'betong', 'grus', 'asfalt', 'rust'].flatMap((n) => [`by-${n}`, `by-${n}-r`]);
   const foam = loadFoam(renderer);
   const props = loadThings(renderer);
+  const beasts = loadBeasts();
   const [, , woodMap, boardMap, cardMap, sandMap, ...maps] = await Promise.all([loadMaterials(renderer), loadRoom(renderer), picture('ruin-vegg', { renderer }), picture('hus-kledning', { renderer, along: 4 }), picture('ruin-kort', { repeat: false, renderer }), picture('sand', { renderer }),
     ...names.map((n) => picture(n, { renderer, colour: !n.endsWith('-r'), along: 4 }))]);
   const [puss, pussR, betong, betongR, grus, grusR, asfalt, asfaltR, rust, rustR] = maps;
@@ -288,6 +291,19 @@ export async function build(bane, renderer) {
   const [titan, kraken] = await Promise.all([makeTitan(ruinlys), makeKraken(ruinlys)]);
   const gate = theGate(mats);
   const breach = theBreach(lintel.mesh(mats.concrete), mats, gate);
+  // Kråker på biler og sperringer, og måker ved vannet. De letter når du eller titanen kommer nær.
+  const seats = rot().trunks.filter((t, i) => t.stand && t.r < 0.9 && !bane.covered(t.x, t.z)).filter((t, i) => i % 2).map((t) => [t.x, t.top - 0.02, t.z]);
+  const crows = new Parrots(await beasts, seats, 9, { coat: 'kraake', call: 'kraake', shy: 4.2, size: 1.05, arc: 15, lean: 0.6 });
+  const gulls = new Parrots(await beasts, GULLS.map(([x, z, up]) => [x, up ?? base.at(x, z), z]), 4, { coat: 'maake', call: 'maake', shy: 3.4, size: 1.1, arc: 4, lean: 0.75 });
+  crows.group.visible = gulls.group.visible = false; // til de har fått plassene sine
+  group.add(crows.group, gulls.group);
+  const birds = (delta, game, titan) => {
+    crows.group.visible = game.head.z > 24;
+    gulls.group.visible = game.head.z < 40;
+    if (crows.group.visible) crows.update(delta, game, titan);
+    if (gulls.group.visible) gulls.update(delta, game);
+  };
+
   await foam;
   const sky = skyDome(shared.uNoise);
   const sea = new Sea(shared.uNoise, { depth: '(11.4 - vP.z) * 0.17', shore: 1 });
@@ -295,7 +311,7 @@ export async function build(bane, renderer) {
   const ash = falling(260);
   const puffs = new Puffs(shared.uNoise);
   group.add(gate.group, breach.group, sky, ash, puffs.mesh);
-  return place(group, { props: (await props).shapes, gate, breach, puffs, ash, sky, sea, mats, titan, roads, kraken, mood: 'by', fires, dispose: () => { kraken.dispose(); fires.dispose(); }, update: (delta, head) => {
+  return place(group, { birds, props: (await props).shapes, gate, breach, puffs, ash, sky, sea, mats, titan, roads, kraken, mood: 'by', fires, dispose: () => { kraken.dispose(); fires.dispose(); }, update: (delta, head) => {
     gate.update(delta);
     fires.update(air.uTime.value, head);
     breach.update(delta);

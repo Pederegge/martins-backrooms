@@ -311,6 +311,7 @@ export class City {
     const { head } = game;
     this.time += delta;
     world.fires.listen(game.sound, head);
+    world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
     this.thin(head);
     if (this.film && this.time > 0.8) { this.film = false; this.quest.finale = new GateFilm(game, this); return; }
     if (this.fresh) { this.fresh = false; this.prowl(); }
