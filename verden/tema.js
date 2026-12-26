@@ -170,3 +170,62 @@ THEMES.duell = { root: -5, kit: true, skins: ['spark', 'smekk', 'hatt', 'brems',
     Object.assign([['duell-rekke3', 0, 0.85], ['duell-flate3', 0, 0.59], ['duell-sug', 48, 0.5]], { line: 2 }),
   ],
 }) };
+
+// Den store jungelen: marimba, okarina, blokkfløyte og håndtrommer. Lunt, glad og litt tullete, med pauser der bare fuglene høres.
+// Vennetemaet er to korte toner og ett langt svar. Om natten er det en vuggevise, og i savn er det alene.
+// mild betyr at det ikke er noen mørk tone under, og ikke noe støt når tempoet skifter.
+const stroll = (root, fifth, lead) => [[0, root, 2.6, 1], [6, fifth, 1.4, 0.9], [8, root, 1.6, 0.85], [12, fifth, 1.4, 0.9], [14, lead, 1.4, 0.8]];
+const skip = (root, fifth, lead) => [[0, root, 1.6, 1], [3, root, 0.8, 0.8], [6, fifth, 1.4, 1], [8, root, 1.4, 0.9], [11, root, 0.8, 0.8], [12, fifth, 1.2, 0.95], [14, lead, 1.2, 0.9]];
+const rock = (root, fifth) => [[0, root, 6, 1], [8, fifth, 5, 0.9]];
+const WAYS = [[['c', 'g', 'e'], ['f', 'c', 'g'], ['a', 'e', 'g'], ['g', 'd', 'g']], [['f', 'c', 'f'], ['g', 'd', 'g'], ['c', 'g', 'e'], ['c', 'g', 'e']], [['a', 'e', 'g'], ['e', 'g', 'e'], ['f', 'c', 'f'], ['g', 'd', 'g']], [['d', 'a', 'd'], ['g', 'd', 'g'], ['c', 'g', 'c'], ['a', 'e', 'c']]];
+const over = (line, phrases, more = {}) => Object.assign(phrases, { line, ...more });
+THEMES.jungel = { mild: true, kit: true, skins: ['stokk'], calm: 1, plays: [75, 120], rests: [16, 28], parts: ((calm, game) => [calm, game, game])({
+  tempo: 104, swing: 0.24, grows: true,
+  line: WAYS.map((way) => four(stroll, ...way)),
+  hands: [['tumba', 0.4, 0, '6.....4...5...4.', '6.....4...5..34.'], ['rist', 0.2, 0, '5.3.4.3.5.3.4.3.', '5.3.4.3.5.3.4.34'], ['conga', 0.36, 0, '....5..4....5.5.', '..3.5..4....5...'], ['stokk', 0.2, 0, '......5...4.....', '......5.....4..4'], ['bongo-l', 0.28, 0, '..4....4..4....4', '..4....4..4..345']],
+  rounds: [
+    over(0, [['jungel-komp-a1', 0, 0.87], ['jungel-venn1', 0, 1.12]], { then: 1 }),
+    over(1, [['jungel-komp-b1', 0, 0.87], ['jungel-venn2', 0, 1.12]], { second: true }),
+    over(0, [['jungel-komp-a2', 0, 0.77], ['jungel-slag1', 0, 1.05]], { then: 3 }),
+    over(1, [['jungel-komp-b1', 0, 0.87], ['jungel-venn3', 0, 1.05]], { second: true }),
+    over(2, [['jungel-komp-c1', 0, 0.84], ['jungel-vandre1', 0, 1.05]]),
+    over(3, [['jungel-komp-d1', 0, 0.84], ['jungel-lek1', 0, 0.98]]),
+    over(2, [['jungel-komp-c1', 0, 0.77], ['jungel-vandre2', 0, 1.05]]),
+    over(0, [['jungel-komp-a2', 0, 0.98], ['jungel-klimp1', 0, 0.84]]),
+    over(1, [['jungel-tull1', 0, 1.19]]), // fagotten tusler rundt alene
+    over(3, [['jungel-tull2', 0, 1.19]]), // en trapp som ikke fører noe sted
+  ],
+}, { // når dere leker sisten
+  tempo: 122, swing: 0.24, grows: true,
+  line: [WAYS[0], WAYS[2]].map((way) => four(skip, ...way)),
+  hands: [['tumba', 0.45, 0, '8..5..6...7..5..', '8..5..6...7..567'], ['conga', 0.42, 0, '..6.7..6..6.7.6.', '..6.7..6..6.7.67'], ['rist', 0.24, 0, '6343634363436343'], ['stokk', 0.26, 0, '6..6..6...6..6..', '6..6..6...6..6.6'], ['bongo-h', 0.36, 0, '7.547.547.547.54', '7.547.547.545678'], ['bongo-l', 0.36, 0, '...7..6....7..7.', '...7..6....76...']],
+  rounds: [
+    over(0, [['leik-komp-a', 0, 0.81], ['leik-venn1', 0, 1.04]]),
+    over(1, [['leik-komp-c', 0, 0.81], ['leik-vandre', 0, 1.04]]),
+    over(0, [['leik-komp-a', 0, 0.72], ['leik-lop1', 0, 0.98]]),
+    over(1, [['leik-komp-c', 0, 0.72], ['leik-lop2', 0, 0.98]]),
+    over(0, [['leik-tull', 0, 1.1]]),
+  ],
+}) };
+THEMES.jungelnatt = { mild: true, kit: true, calm: 0.9, plays: [70, 110], rests: [22, 40], parts: [0, 1, 2].fill({
+  tempo: 70, swing: 0.12, grows: true,
+  line: [WAYS[0], WAYS[2], WAYS[1]].map((way) => four(rock, ...way.map(([root, fifth]) => [root, fifth]))),
+  hands: [['tumba', 0.26, 0, '4.........3.....', '4.........3...2.'], ['rist', 0.1, 0, '3...2...3...2...']],
+  rounds: [
+    over(0, [['natt-komp-a', 0, 0.92], ['natt-venn1', 0, 0.92]]),
+    over(1, [['natt-komp-c', 0, 0.92], ['natt-vandre1', 0, 0.92]]),
+    over(0, [['natt-komp-a', 0, 1.03]]),
+    over(2, [['natt-vibra1', 0, 1.03]]),
+  ],
+}) };
+// Når vennene er borte. En scene ber om det med theme: 'savn' i mood.
+THEMES.savn = { mild: true, kit: true, calm: 0.8, plays: [70, 110], rests: [14, 24], parts: [0, 1, 2].fill({
+  tempo: 62, swing: 0.12, grows: true,
+  line: [four(rock, ['a', 'e'], ['e', 'e'], ['f', 'c'], ['g', 'd']), four(rock, ['a', 'e'], ['e', 'e'], ['d', 'a'], ['a', 'e'])],
+  hands: [],
+  rounds: [
+    over(0, [['savn-komp1', 0, 0.8], ['savn-venn1', 0, 0.85]], { then: 1 }),
+    over(1, [['savn-komp2', 0, 0.8], ['savn-venn2', 0, 0.85]], { second: true }),
+    over(0, [['savn-komp1', 0, 0.8], ['savn-vibra1', 0, 0.8]]),
+  ],
+}) };

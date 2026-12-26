@@ -151,7 +151,7 @@ const offset = (step, beat, swing) => ((step % 4) + (step % 2 ? swing : 0)) * be
 
 const decoders = {};
 // 32 kHz sparer en tredjedel av minnet i brillene. Frasene til flukten og lobbyen har ingenting over 10 kHz og klarer seg med mindre.
-const rate = (name) => (/^(fly|hyper|hjem|laas|arena|duell|start|lobby|ro|glad|boss|mon|gjem|gang|ett|kokos|ting)-/.test(name) ? 22050 : 32000);
+const rate = (name) => (/^(fly|hyper|hjem|laas|arena|duell|start|lobby|ro|glad|boss|mon|gjem|gang|ett|kokos|ting|jungel|leik|natt|savn)-/.test(name) ? 22050 : 32000);
 const files = new Map(); // det som er hentet, brukes om igjen på alle kartene
 
 function fetchSound(name, type) {
@@ -272,7 +272,7 @@ export class Pulse {
       source.stop(at + 2);
     }
     this.playing.clear();
-    if (step > this.step) this.hit('stot', at, [0, 0.2, 0.34, 0.6, 0.7][step]);
+    if (step > this.step && !this.theme.mild) this.hit('stot', at, [0, 0.2, 0.34, 0.6, 0.7][step]);
     this.out.gain.setTargetAtTime(LOUD[step], at, 0.05);
     this.step = step;
     // Kommer du ut igjen fra et trygt sted midt i det siste minuttet, begynner musikken der klokka er.
@@ -353,7 +353,7 @@ export class Pulse {
     round = climbs && round >= rounds.length ? rounds.length - 2 + round % 2 : round % rounds.length;
     const near = [0, 0.3, 0.75, 1, 1][step];
     this.heart.frequency.setTargetAtTime(700 + 3300 * near, at, 0.4);
-    this.drone.gain.setTargetAtTime(calm || step >= HUNT ? 0 : 0.16 + 0.1 * near, at, 0.6);
+    this.drone.gain.setTargetAtTime(calm || step >= HUNT || this.theme.mild ? 0 : 0.16 + 0.1 * near, at, 0.6);
     if (step === RUSH && this.clock) this.tick(at, beat, n, round);
 
     const tones = drawn ? this.drawn.line : line[0][0] instanceof Array ? line[round % line.length] : line;
