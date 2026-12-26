@@ -101,6 +101,7 @@ export class Treetop {
       return;
     }
     this.out ||= head.y > FLOOR + 0.35; // hodet er over løvet for første gang
+    this.emerge(delta);
     if (head.y < RISE && !game.trip && !this.arrive) {
       if (head.y - this.bane.floorFor(head.x, head.z, head.y) < 1.2 && head.y < RISE - 3) { this.swap(false); return; } // du står trygt på bakken
       if (this.through(head.x, head.z)) { this.rustle(game.swims ? 1.2 : 0.5); this.swap(false); return; }
@@ -113,6 +114,29 @@ export class Treetop {
     this.fires.listen(game.sound, head);
     this.look.update(delta, chapter.time, game);
     this.sway(delta);
+  }
+
+  // Inne i løvet er det skygge. Så stikker du hodet opp: lyset kommer, bladene virvler, og alle sommerfuglene letter.
+  emerge(delta) {
+    const { game, look, chapter } = this;
+    const { x, y, z } = game.head;
+    const inside = y < FLOOR + 0.3 && y > RISE - 1 && this.through(x, z) && !game.swims;
+    const was = this.shut ?? 0;
+    this.shut = inside ? Math.min(1, was + delta * 1.4) : Math.max(0, was - delta * 2.2);
+    if (this.shut < 0.01) this.shut = 0;
+    if (this.shut !== was) this.light();
+    if (inside) this.hid = true;
+    look.rise.visible = chapter.time - (this.rose ?? -99) < 11;
+    if (!this.hid || inside || y < FLOOR + 0.3) return;
+    this.hid = false;
+    if (chapter.time - (this.rose ?? -99) < 12) return;
+    this.rose = chapter.time;
+    look.rise.visible = true;
+    look.rise.material.uniforms.uFrom.value.set(x, FLOOR + 0.7, z);
+    look.rise.material.uniforms.uStart.value = air.uTime.value;
+    for (let i = 0; i < 5; i++) look.bits.burst({ x: x + 1.4 * Math.cos(i * 1.26), y: FLOOR + 0.4, z: z + 1.4 * Math.sin(i * 1.26) }, 13, 0.9, 2.6);
+    game.sound?.from('blader', [x, y, z], { level: 1.5, rate: 0.62, reach: 6 });
+    game.shudder?.(0.35, 260);
   }
 
   // --- Døgnet ---
@@ -149,7 +173,8 @@ export class Treetop {
     const part = t * t * (3 - 2 * t);
     setMood(a, b, part);
     night.value = n0 + (n1 - n0) * part;
-    sky.uMist.value = m0 + (m1 - m0) * part;
+    sky.uMist.value = (m0 + (m1 - m0) * part) * 0.5; // mindre dis enn i dalen, så fargene står
+    if (this.shut) for (const k of ['uSoft', 'uSunny']) air[k].value.multiplyScalar(1 - 0.5 * this.shut); // det er skygge inne i løvet
     sky.uAurora.value = a0 + (a1 - a0) * part;
     const { uLow, uGlowing, uWay, uSunny } = air;
     shared.uFogColour.value.setRGB(...uLow.value.clone().lerp(uGlowing.value, 0.25).toArray(), THREE.LinearSRGBColorSpace);
