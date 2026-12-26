@@ -128,6 +128,7 @@ export class Game {
     this.asleep = false; // brillene er tatt av, eller Meta-menyen er åpen
     this.shifted = 0;   // når lyset sist ble skrudd av eller på
     this.fps = 0;
+    this.meter = null;  // måler hvor det hakker, se maaler.js. Slås på fra forsiden
     this.onLight = () => {};
     this.onLock = () => {};
     this.onEnd = () => {};
@@ -208,6 +209,7 @@ export class Game {
     if (this.asleep === on) return;
     this.asleep = on;
     if (on) {
+      this.meter?.save();
       this.keys.clear();
       this.context?.suspend();
     } else if (this.running) this.context?.resume();
@@ -500,9 +502,11 @@ export class Game {
     const delta = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (this.asleep) {
+      this.meter?.rest();
       this.renderer.render(this.scene, this.camera);
       return;
     }
+    this.meter?.begin(now);
     this.count = (this.count ?? 0) + 1;
     if (now - (this.since ?? 0) > 1000) {
       this.fps = Math.round((this.count * 1000) / (now - (this.since ?? now - 1000)));
@@ -519,13 +523,16 @@ export class Game {
     this.comfort.update(delta, this.inVR && !this.trip && !this.light ? Math.min(1, this.dragged ?? 0) : 0);
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
+    this.world.arena?.follow(this);
     if (this.cold) this.warm();
     this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);
     if (!this.trip || this.quest.finale?.mirrored) this.quest.lobby?.mirror?.reflect(this);
     if (!this.light) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
+    this.meter?.draw();
     this.renderer.render(this.scene, this.camera);
+    this.meter?.end();
   }
 
   // Tegner alt i rommet én gang til et lite bilde ingen ser. Da er flater, bilder og figurer klare i skjermkortet,

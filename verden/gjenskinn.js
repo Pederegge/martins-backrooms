@@ -62,14 +62,19 @@ export class Reflections {
     this.fresh = false;
   }
 
+  // skip er noe som er for tungt til å tegnes en gang til, og som ingen savner i et så lite bilde.
   draw(world, side) {
     const { renderer } = this;
+    const { skip } = world.userData;
+    const shown = skip?.visible;
+    if (skip) skip.visible = false;
     const { enabled } = renderer.xr;
     const before = renderer.getRenderTarget();
     renderer.xr.enabled = false;
     renderer.setRenderTarget(this.targets[2], side);
     renderer.render(world, this.camera.children[side]);
     renderer.setRenderTarget(before);
+    if (skip) skip.visible = shown;
     renderer.xr.enabled = enabled;
   }
 }

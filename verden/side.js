@@ -11,6 +11,7 @@ const LAST_ROOM = 'martins-backrooms.siste';
 const LAST_CODE = 'martins-backrooms.sistekode';
 const LAST_MAP = 'martins-backrooms.kartet'; // utgaven av Martins kart som sist ble vist her
 const CHOSEN = 'martins-backrooms.valgt'; // 'kart' eller 'eget', det som ble brukt sist
+const METER = 'chimps.maaler.paa'; // finnes bare når måleren er på
 const AWAY = 60_000;
 const $ = (id) => document.getElementById(id);
 const logo = $('name').firstElementChild; // står der navnet på rommet ellers står
@@ -186,12 +187,14 @@ addEventListener('keydown', (e) => {
 // --- Inn og ut av spillet ---
 
 function leave() {
+  game.meter?.save();
   newest();
   fetchModes();
   fetchStops();
   findSaved();
   game.journey = null;
   game.close();
+  drawMeter();
   $('view').hidden = true;
   $('menu').hidden = false;
   $('out').hidden = true;
@@ -211,6 +214,7 @@ function setBusy(busy) {
 
 async function enter(bane, resume = null, then = null) {
   game.resume = resume;
+  game.meter?.start();
   $('problem').textContent = '';
   setBusy(true);
   $('problem').textContent = 'Loading …';
@@ -237,6 +241,50 @@ $('again').addEventListener('click', () => enter(map));
 $('mac').addEventListener('click', () => {
   $('fetch').hidden = !$('fetch').hidden;
   $('mac').ariaExpanded = String(!$('fetch').hidden);
+});
+
+// --- Måleren. Den er av til noen slår den på her, og da er ikke koden lastet heller. ---
+
+const testing = new URLSearchParams(location.search).has('test'); // på testsiden er den alltid på, uten tall foran øynene
+let measuring = null; // maaler.js
+
+function drawMeter() {
+  const on = Boolean(game.meter);
+  $('meter').textContent = on ? 'Meter: on' : 'Meter: off';
+  $('meter').ariaPressed = String(on);
+  $('measured').hidden = !on;
+  $('measured').replaceChildren(...(on ? [measuring.report(), wipe()] : []));
+}
+
+// Sletter tallene. Den må trykkes to ganger, så ingen gjør det uten å mene det.
+function wipe() {
+  const button = document.createElement('button');
+  button.textContent = 'Clear the numbers';
+  let sure = false;
+  button.addEventListener('click', () => {
+    if (!sure) { sure = true; button.textContent = 'Tap again to clear'; return; }
+    game.meter.wipe();
+    drawMeter();
+  });
+  return button;
+}
+
+async function startMeter() {
+  measuring ??= await import('./maaler.js');
+  game.meter ??= new measuring.Meter(game, () => $('version').textContent, testing);
+  drawMeter();
+}
+
+$('meter').addEventListener('click', async () => {
+  const on = !game.meter;
+  try { on ? localStorage.setItem(METER, '1') : localStorage.removeItem(METER); } catch { /* da gjelder valget bare til siden lukkes */ }
+  if (on) {
+    await startMeter().catch(() => { $('problem').textContent = 'The meter did not load. Check the wifi.'; });
+  } else {
+    game.meter.dispose();
+    game.meter = null;
+    drawMeter();
+  }
 });
 
 // Kartene må være hentet før man trykker, for brillene slipper bare inn rett etter et trykk.
@@ -282,6 +330,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 drawKeys();
+try { if (testing || localStorage.getItem(METER)) startMeter().catch(() => {}); } catch { /* da er den av */ }
 await findSaved();
 await first();
 await fetchModes();
