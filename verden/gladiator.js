@@ -19,6 +19,7 @@ const TRIPLE = 8;        // og fra denne tre
 const STEADY = 2;        // fra denne bølgen fullfører de tunge slagene, også når du treffer dem. Da må du gå unna
 const HARD = 10;         // men den første bossen kan stoppes med sverdet
 const GATE = { x: 16, y: 23 };   // portalen tilbake til lobbyen
+const CLEAR = 1.6;               // så langt fra den må du være før den åpner seg, i meter
 const START = { x: 16, y: 22 };
 const INSIDE = [9, 23];  // radene på kartet som er selve arenaen
 const SAVED = 'martins-backrooms.gladiator';
@@ -147,6 +148,13 @@ export function shutGate(game) {
   for (const m of game.monsters) m.hunter.free[cellIndex(GATE.x, GATE.y)] = 1;
 }
 
+// Den åpner seg først når du er et stykke unna. Står du i den når bølgen er slutt, ble du ellers sendt ut av spillet. Svarer ja når den er åpen.
+export function openGate(game) {
+  if (Math.hypot((GATE.x + 0.5) * CELL - game.head.x, (GATE.y + 0.5) * CELL - game.head.z) < CLEAR) return false;
+  game.unlock();
+  return true;
+}
+
 export class Gladiator {
   constructor(quest) {
     this.quest = quest;
@@ -210,6 +218,7 @@ export class Gladiator {
   update(delta) {
     const { game, state } = this;
     this.wait -= delta;
+    if (this.shut && state !== 'slag') this.shut = !openGate(game);
     // Nye slag settes inn når ingen angriper, ett for hvert bilde.
     if (state !== 'slag' && this.waiting.length) {
       const [kind, learn] = this.waiting.shift();
@@ -273,7 +282,7 @@ export class Gladiator {
     this.wait = NUDGE;
     this.cheer(7);
     this.score();
-    game.unlock();
+    this.shut = true;
     const what = prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
     this.bowed ||= what === 'bue';
     this.prize = quest.addItem(what, this.spot, what === 'evne' ? this.newSkill() : undefined);
