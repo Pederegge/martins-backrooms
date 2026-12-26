@@ -268,7 +268,7 @@ export async function build(bane, renderer) {
   const breach = theBreach(lintel.mesh(mats.concrete), mats, gate);
   await foam;
   const sky = skyDome(shared.uNoise);
-  const sea = new Sea(shared.uNoise, { depth: '(11.4 - vP.z) * 0.17' });
+  const sea = new Sea(shared.uNoise, { depth: '(11.4 - vP.z) * 0.17', shore: 1 });
   group.add(sea.mesh);
   const ash = falling(260);
   const puffs = new Puffs(shared.uNoise);
