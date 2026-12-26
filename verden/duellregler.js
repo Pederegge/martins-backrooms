@@ -1,9 +1,13 @@
-// Reglene i Golden Ape: hvem som er med, hvem som er truffet, og hvem som leder. Tallene står som DUEL i lett.js.
+// Reglene i modusen der alle er mot alle: hvem som er med, hvem som er truffet, og hvem som leder. Tallene står som DUEL i lett.js.
 // Her er det bare tall og navn, og ingenting om bilder, lyd eller hender. Da kan de samme reglene brukes av en som ikke er i samme rom, om vi en gang skal spille mot andre.
 // Alle er et navn i players. on(hva, data) får vite alt som skjer, og det er det eneste resten av spillet trenger å høre på.
 import { DUEL as D } from './lett.js';
 
-const NOBODY = { score: 0, bonks: 0, bonked: 0, best: 0, gold: 0, fired: 0, landed: 0, blasts: 0, longest: 0, revenge: 0 };
+const NOBODY = { score: 0, bonks: 0, bonked: 0, best: 0, gold: 0, fired: 0, landed: 0, blasts: 0, close: 0, longest: 0, revenge: 0 };
+// Hva du får av det som ligger på banen. Ammo og bananer er for seg.
+export const GIVES = { nuts: 'nuts', pines: 'pines', spears: 'spears', bow: 'arrows', bazooka: 'rockets', sword: 'sword', hammer: 'hammer', shield: 'shield' };
+const LOUD = ['nøtt', 'granat', 'rakett', 'stor', 'pil'];
+export const NEAR = ['dask', 'sverd', 'hammer', 'skjold'];
 
 export class Match {
   // spots er tingene man kan plukke opp: { kind, x, z }.
@@ -15,7 +19,7 @@ export class Match {
   // --- Spillerne ---
 
   join(id, name = id) {
-    const p = { id, name, ...NOBODY };
+    const p = { id, name, ...NOBODY, nemesis: null, by: {} };
     this.players.set(id, p);
     this.ready(p);
     return p;
@@ -28,7 +32,8 @@ export class Match {
 
   // Slik alle begynner, hver gang de kommer inn på banen.
   ready(p) {
-    Object.assign(p, { health: D.health, down: 0, safe: D.safe, calm: 0, streak: 0, quick: 0, last: -99, rounds: D.rounds.start, nuts: D.nuts.start, rockets: 0 });
+    Object.assign(p, { health: D.health, down: 0, safe: D.safe, calm: 0, streak: 0, quick: 0, last: -99, rounds: D.rounds.start });
+    for (const [what, { start }] of Object.entries(D.carry)) p[what] = start;
   }
 
   get(id) { return this.players.get(id); }
@@ -83,7 +88,7 @@ export class Match {
 
   // --- Treff ---
 
-  // by er den som gjorde det, og how hva det var: 'pistol', 'nøtt', 'rakett' eller 'dask'. far er hvor langt unna den sto. Svarer ja når det gikk inn.
+  // by er den som gjorde det, og how hva det var, med navnene i D.harm. far er hvor langt unna den sto. Svarer ja når det gikk inn.
   hurt(id, by, how, { far = 0, much = D.harm[how] } = {}) {
     const p = this.get(id);
     if (this.state !== 'runde' || !p || p.down > 0 || p.safe > 0) return false;
@@ -114,7 +119,8 @@ export class Match {
       from.streak++;
       from.best = Math.max(from.best, from.streak);
       from.longest = Math.max(from.longest, far);
-      if (how !== 'pistol' && how !== 'dask') from.blasts++;
+      if (LOUD.includes(how)) from.blasts++;
+      if (NEAR.includes(how)) from.close++;
       from.quick = this.clock - from.last < D.quick ? from.quick + 1 : 1;
       from.last = this.clock;
       from.score += golden ? D.gold.prize : 1;
@@ -136,19 +142,32 @@ export class Match {
   // Kan den bruke dette nå?
   wants(id, kind) {
     const p = this.get(id);
-    return { ammo: p.rounds < D.rounds.most, nuts: p.nuts < D.nuts.most, bazooka: p.rockets < D.rockets, bananas: p.health < D.health - 0.05 }[kind];
+    const what = GIVES[kind];
+    return what ? p[what] < D.carry[what].most : { ammo: p.rounds < D.rounds.most, bananas: p.health < D.health - 0.05 }[kind];
   }
 
   take(id, spot) {
     const p = this.get(id);
     if (this.state !== 'runde' || !this.up(id) || spot.away > 0 || !this.wants(id, spot.kind)) return false;
-    if (spot.kind === 'ammo') p.rounds = Math.min(D.rounds.most, p.rounds + D.rounds.box);
-    if (spot.kind === 'nuts') p.nuts = Math.min(D.nuts.most, p.nuts + D.nuts.pile);
-    if (spot.kind === 'bazooka') p.rockets = D.rockets;
-    if (spot.kind === 'bananas') p.health = Math.min(D.health, p.health + D.bananas);
     spot.away = D.again[spot.kind];
-    this.on('tok', { who: p, spot });
+    this.on('tok', { who: p, spot, ...this.gain(p, spot) });
     return true;
+  }
+
+  // Det du får av det. what er hva det var, og fresh om det er det første av det slaget.
+  gain(p, spot) {
+    if (spot.kind === 'ammo') p.rounds = Math.min(D.rounds.most, p.rounds + D.rounds.box);
+    if (spot.kind === 'bananas') p.health = Math.min(D.health, p.health + D.bananas);
+    const what = GIVES[spot.kind];
+    const fresh = Boolean(what) && !p[what]; // det første av det slaget
+    if (what) p[what] = Math.min(D.carry[what].most, p[what] + D.carry[what].pile);
+    return { what, fresh };
+  }
+
+  // Sekken er tom. Brukes for venner over nett, som selv holder rede på hva de har.
+  empty(p) {
+    p.rounds = 0;
+    for (const what of Object.keys(D.carry)) p[what] = 0;
   }
 
   // Bruker opp ett skudd. Svarer nei når det er tomt. Gullapen går aldri tom.
@@ -201,7 +220,7 @@ export class Match {
     const all = [...this.players.values()];
     const aim = (p) => (p.fired > 7 ? p.landed / p.fired : 0);
     const LIST = [
-      ['GOLDEN HAND', (p) => p.gold, 2], ['UNSTOPPABLE', (p) => p.best, 3], ['BIGGEST BOOM', (p) => p.blasts, 2], ['EAGLE EYE', (p) => aim(p), 0.3], ['SWEET REVENGE', (p) => p.revenge, 2],
+      ['GOLDEN HAND', (p) => p.gold, 2], ['UNSTOPPABLE', (p) => p.best, 3], ['BIGGEST BOOM', (p) => p.blasts, 2], ['EAGLE EYE', (p) => aim(p), 0.3], ['SWEET REVENGE', (p) => p.revenge, 2], ['UP CLOSE', (p) => p.close, 3],
       ['LONG SHOT', (p) => p.longest, 12], ['BONK MAGNET', (p) => p.bonked, 4], ['TRIGGER HAPPY', (p) => p.fired, 30], ['SNEAKY MONKEY', (p) => 9 - p.bonked, 7], ['TRIED THEIR BEST', () => 1, 1],
     ];
     const out = new Map();

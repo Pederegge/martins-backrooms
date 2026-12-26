@@ -15,6 +15,10 @@ import { Bananas } from './villfunn.js';
 import { BANANAS, MUSHROOMS, ROPES } from './villmark.js';
 import { Nightfall } from './villnatt.js';
 import { Critters } from './villdyr.js';
+import { Race } from './villlop.js';
+import { CAPS, LANDS, VINES } from './villloype.js';
+import * as FERD from './villferd.js';
+import { Plunge } from './villstup.js';
 import { Gathering, Stuff } from './villsanking.js';
 import { Plank } from './villskilt.js';
 import { Stump } from './villstubbe.js';
@@ -24,7 +28,9 @@ export class Wilderness extends Secret {
   constructor(quest) {
     const { bane } = quest;
     bane.trunks = [];
-    super(quest, { hello: '', nuggets: [], slings: { list: ROPES, ...bane.vines } });
+    const lines = bane.race ? [...ROPES, ...VINES, ...FERD.VINES] : ROPES; // de nye veiene i trærne er bare her, ikke i de andre modusene
+    super(quest, { hello: '', nuggets: [], slings: { list: lines, ...bane.vines } });
+    this.tied = lines;
     this.hello = 'The jungle is yours!\nPlay, climb and build.';
     this.up = bane.things.find((t) => t.to === 'krone');
     if (this.up) this.up.low = bane.topAt((this.up.x + 0.5) * CELL, (this.up.y + 0.5) * CELL);
@@ -40,17 +46,30 @@ export class Wilderness extends Secret {
     this.relamp();
     this.bounce = new Bounce(this.game, bane, {
       targets: this.springs,
-      hit: ({ x, z }) => { const i = MUSHROOMS.findIndex(([a, b]) => a === x && b === z); if (i >= 0) bane.scenery.mushrooms.hit(i, air.uTime.value); },
+      hit: ({ x, z }) => {
+        const { mushrooms, course, ferd } = bane.scenery;
+        for (const [list, seen] of [[MUSHROOMS, mushrooms], [CAPS, course?.caps], [FERD.CAPS, ferd]]) { const i = list.findIndex(([a, b]) => a === x && b === z); if (i >= 0) seen?.hit(i, air.uTime.value); }
+      },
+      reach: true,
+      after: (spring) => this.race.after(spring, this.bounce.targets),
     });
     this.stump = new Stump(this, Boolean(this.game.journey?.target.first)); // før apene, så de vet at den står der
     this.tag = new Tag(this);
     this.critters = new Critters(this);
+    this.race = new Race(this);
+    this.plunge = new Plunge(this);
     this.plank = new Plank(this.game, this.group);
   }
 
-  get mood() { return this.stump?.on ? { tension: 0.8, hunted: false } : { tension: Math.max(0.12 + 0.12 * night.value, 0.6 * (this.tag?.heat ?? 0)), hunted: false }; }
+  // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.
+  get mood() {
+    if (this.stump?.on) return { tension: 0.8, hunted: false, theme: 'spill' };
+    const play = Math.max(this.tag?.heat ?? 0, this.race?.heat ?? 0);
+    this.asleep = night.value > (this.asleep ? 0.4 : 0.6);
+    return { tension: play ? 0.52 + 0.08 * play : 0, heat: 0.5 + 0.5 * play, hunted: false, theme: this.asleep && !play ? 'jungelnatt' : 'jungel' };
+  }
 
-  get lines() { return this.tag?.lines ?? this.course?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
+  get lines() { return this.tag?.lines ?? this.race?.lines ?? this.course?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
 
   // Huskene i basen er tau som alle andre, så tauene lages på nytt når det kommer en til.
   hang(swings) {
@@ -59,11 +78,11 @@ export class Wilderness extends Secret {
     slings.drop(false);
     slings.dispose();
     for (const m of [slings.mesh, slings.grips]) { m?.removeFromParent(); m?.geometry.dispose(); }
-    this.game.slings = this.slings = new Slings(this.game, this.group, [...ROPES, ...swings], this.bane.vines);
+    this.game.slings = this.slings = new Slings(this.game, this.group, [...this.tied, ...swings], this.bane.vines);
   }
 
   // Alt man kan sprette på: soppene som vokser her, og det man har bygget.
-  get springs() { return [...this.bane.all].filter((t) => t.bounce).concat(this.hut.springs); }
+  get springs() { return [...[...this.bane.all].filter((t) => t.bounce), ...(this.bane.race ? [...LANDS, ...FERD.LANDS] : []), ...this.hut.springs]; }
 
   relamp() { if (this.hut) this.night.relamp(this.hut.lights); }
 
@@ -83,7 +102,9 @@ export class Wilderness extends Secret {
   pressUse() {
     if (this.use.resting) { this.use.press(); return; }
     if (this.stump.on || this.stump.prints.click()) return;
-    if (this.hut.on) this.hut.toggle();
+    if (this.race.on && !this.race.done) this.race.stop('Race stopped.');
+    else if (this.race.near) this.race.strike(this.race.near);
+    else if (this.hut.on) this.hut.toggle();
     else if (this.night.near) this.night.strike();
     else if (this.tag.near) this.tag.beat();
     else if (!this.use.press()) this.hut.toggle();
@@ -140,7 +161,9 @@ export class Wilderness extends Secret {
     this.tag.update(delta);
     this.stump.update(delta);
     this.critters.update(delta);
-    this.plank.update(delta, { lines: this.lines, news: this.tag.lines || this.course.lines ? `${this.lines[0]}${this.course.lines ? '' : ` ${parseInt(this.lines[1], 10)}`}` : `${this.bananas.size}` });
+    this.race.update(delta);
+    this.plunge.update(delta);
+    this.plank.update(delta, { lines: this.lines, keep: Boolean(this.race.lines), news: this.tag.lines || (this.course.lines && !this.race.lines) ? `${this.lines[0]}${this.tag.lines ? ` ${parseInt(this.lines[1], 10)}` : ''}` : `${this.bananas.size}` });
   }
 
   leave() {
@@ -148,6 +171,8 @@ export class Wilderness extends Secret {
     this.bounce.leave();
     this.stump.leave();
     this.critters.dispose();
+    this.race.dispose();
+    this.plunge.leave();
     this.plank.dispose();
     this.tag.dispose();
     this.night.leave();
