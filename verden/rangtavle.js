@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { APES } from '../monstre/valgt.js';
 import { Buttons } from './knapper.js';
+import { isOpen } from './laaser.js';
 import { ask, playing, signing } from './navn.js';
 import * as nett from './nett.js';
 import { newName, profile, ranking, rival, score, stamp } from './samlet.js';
@@ -189,7 +190,7 @@ export class RankBoard {
     else if (this.sure) line = 'PRESS AGAIN TO DELETE YOU FROM THE WORLD';
     else if (tab === 'week' && score()) line = ahead ? `${many(ahead.points - score() + 1, 'POINT')} TO PASS ${ahead.name.toUpperCase()}` : 'YOU ARE IN THE LEAD!';
     else if (tab === 'week') line = 'PLAY ANYTHING TO GET ON THE LIST';
-    else if (tab === 'day') line = 'EVERYONE PLAYS THE SAME ONE TODAY';
+    else if (tab === 'day') line = isOpen(dailyOf().key) ? 'EVERYONE PLAYS THE SAME ONE TODAY' : 'LOCKED. LOOK AT THE GAME MODES';
     else if (tab === 'all' && profile()) line = `YOU ARE ${spell(profile().name).toUpperCase()}`;
     if (line) write(pen, line, 40, mid, line.length > 40 ? 32 : 40, '#e8e2cf', { weight: 700 });
   }

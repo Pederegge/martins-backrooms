@@ -4,6 +4,7 @@
 import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
+import { earn } from './laaser.js';
 import { Max, hasMax } from './max.js';
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
@@ -38,6 +39,7 @@ export class Fight {
     this.wait = 0;
     this.falls = 0;            // liv du har mistet i denne bølgen
     this.left = null;          // fiendene som var igjen da du mistet det siste
+    this.block = quest.game.onBlock = () => { if (this.state === 'slag') earn('gladiator'); };
     this.boss = Infinity;      // det bossen har igjen å gå på
     const from = quest.bane.start();
     const [x, z] = [(from.x + 0.5) * CELL, (from.y + 0.5) * CELL];
@@ -120,6 +122,7 @@ export class Fight {
     }
     if (state === 'slag') this.wearDown();
     if (state === 'slag' && this.wait <= 0 && game.foes === 0) {
+      if (WAVES[this.wave - 1].boss && !this.falls) earn('bossjakt');
       Object.assign(this, { falls: 0, left: null, boss: Infinity });
       this.cheer(7);
       this.friends.rest();
@@ -215,6 +218,7 @@ export class Fight {
   // Kampen lukkes eller begynner på nytt.
   dispose() {
     this.gone = true;
+    if (this.quest.game.onBlock === this.block) this.quest.game.onBlock = null;
     this.max?.dispose();
     this.friends.dispose();
   }

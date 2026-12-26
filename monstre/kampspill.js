@@ -644,6 +644,7 @@ export class FightGame extends ScareGame {
 
   // Noe traff skjoldet.
   shielded(at, much = 1) {
+    this.onBlock?.();
     const { kite } = this;
     this.spark(at, 18);
     this.marks.mark('blokkert', at);
@@ -990,6 +991,7 @@ export class FightGame extends ScareGame {
     const clean = how === 'parert';
     this.spark(at, clean ? 34 : 16);
     this.marks.mark(clean ? 'parert' : 'blokkert', at);
+    this.onBlock?.();
     if (clean) this.slow(0.3, 0.22);
     this.hitVoice(at)?.once(clean ? 'parade' : 'dunk', 0.6, undefined, clean ? 1 : 1.25);
     this.hitVoice(at)?.once('eparade', clean ? 0.9 : 0.55, undefined, clean ? 1 : 0.8);

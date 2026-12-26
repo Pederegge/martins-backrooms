@@ -7,6 +7,7 @@ import { paint } from './formfarge.js';
 import { look, stamp } from './funn.js';
 import { roomPaint } from './hatter.js';
 import { Buttons } from './knapper.js';
+import { hintOf, isOpen } from './laaser.js';
 import { grant, owns, putOn, stamp as bought, worn } from './oppgaver.js';
 import { CELL, COLUMNS, SHOWN } from './samlebok-bilder.js';
 import { CHAPTERS, PRIZES, TOTAL, countAll, countOf, sizeOf } from './samlebok-liste.js';
@@ -358,7 +359,7 @@ export class Book {
     if (!pick) { this.ink('THIS PAGE IS FULL!', W / 2, STRIP + 2, 42, '#fff6e0'); return; }
     const have = pick.have();
     const hidden = !have && SECRET.has(chapter.key);
-    const words = have >= pick.of ? 'You have it!' : pick.hint;
+    const words = have >= pick.of ? 'You have it!' : pick.lock && !isOpen(pick.lock) ? `Locked. ${hintOf(pick.lock)}.` : pick.hint;
     this.ink(hidden ? '???' : pick.name, left + 30, STRIP + 2, 36, '#fff6e0', { align: 'left', most: 600 });
     this.ink(words, right - 30, STRIP + 2, 36, '#fff6e0', { align: 'right', weight: 700, most: 720 });
   }

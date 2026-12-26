@@ -10,6 +10,7 @@ import { Shop } from './butikk.js';
 import { RankBoard } from './rangtavle.js';
 import { HatWall, letDown, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
+import { hintOf, isOpen } from './laaser.js';
 import { CD, CRATE, CW, FLOOR, Toys } from './leker.js';
 import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
@@ -492,15 +493,26 @@ export class Lobby {
     for (const s of [-1, 1]) parts.box(frame, [0.012, 0.6, 0.012], [s * 0.55, 2.8, 1.19]);
     parts.box(frame, [1.36, 0.32, 0.02], [0, 2.42, 1.185]);
     cabinet.add(...parts.meshes());
-    this.board(cabinet, [1.3, 0.26], [640, 128], [0, 2.42, 1.2], (pen) => {
-      pen.fillStyle = '#233018';
-      pen.fillRect(0, 0, 640, 128);
-      pen.fillStyle = '#c9f08a';
-      pen.font = '900 92px ui-rounded, system-ui, sans-serif';
-      pen.textAlign = 'center';
-      pen.textBaseline = 'middle';
-      pen.fillText('THE JUNGLE', 320, 68, 600);
-    });
+    this.jungle = this.board(cabinet, [1.3, 0.26], [640, 128], [0, 2.42, 1.2], () => {});
+    this.jungleSign();
+  }
+
+  // Skiltet over skapet. Er jungelen stengt, står det hva som skal til.
+  jungleSign() {
+    const { pen, map } = this.jungle;
+    pen.fillStyle = '#233018';
+    pen.fillRect(0, 0, 640, 128);
+    pen.fillStyle = '#c9f08a';
+    pen.font = '900 92px ui-rounded, system-ui, sans-serif';
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    if (isOpen('jungel')) { pen.fillText('THE JUNGLE', 320, 68, 600); map.needsUpdate = true; return; }
+    pen.font = '900 70px ui-rounded, system-ui, sans-serif';
+    pen.fillText('THE JUNGLE', 320, 46, 600);
+    pen.fillStyle = '#ffd257';
+    pen.font = '800 38px ui-rounded, system-ui, sans-serif';
+    pen.fillText(hintOf('jungel').toUpperCase(), 320, 100, 600);
+    map.needsUpdate = true;
   }
 
   // Noen har telt forsøkene på den ene veggen, og ripet inn en advarsel på den andre.

@@ -8,6 +8,7 @@ import { CELL } from './bane.js';
 import * as look from './flater.js';
 import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
+import { hintOf, isOpen } from './laaser.js';
 import { Console } from './retro/konsoll.js';
 import { Pipes } from './retro/pipelyd.js';
 import { COLOURS, H, W } from './retro/piksler.js';
@@ -104,6 +105,7 @@ export class SofaCorner {
     this.console = new Console({
       say: (name, more) => this.hear(name, more),
       leader: (key) => leaderOf(key),
+      empty: () => !isOpen('retro'),
       onRun: (key, run) => { openList(key); enter(key, run); },
     });
     this.pipes = new Pipes(group.localToWorld(V(MID, 0.8, TV - 0.3)).toArray());
@@ -155,9 +157,9 @@ export class SofaCorner {
     put(soft(0.42, 0.1, 0.27, 0.018, [cx, cy + 0.05, cz]), '#e4dcc8', 0.03);
     box([0.42, 0.022, 0.012], [cx, cy + 0.045, cz - 0.134], '#e0672a', 0);
     box([0.18, 0.03, 0.1], [cx, cy + 0.105, cz + 0.03], '#34343c', 0);
-    box([0.13, 0.09, 0.022], [cx, cy + 0.14, cz + 0.03], '#d8a02c', 0.02);
+    if (isOpen('retro')) box([0.13, 0.09, 0.022], [cx, cy + 0.14, cz + 0.03], '#d8a02c', 0.02);
     for (const [dx, c] of [[-0.15, '#c93a32'], [-0.1, '#4a4a55']]) box([0.03, 0.014, 0.012], [cx + dx, cy + 0.075, cz - 0.134], c, 0);
-    [['#2f7dc4', 0], ['#45a457', 0.05], ['#8a4fc0', -0.06]].forEach(([c, a], i) => put(new THREE.BoxGeometry(0.15, 0.022, 0.12).rotateY(a).translate(MID - 0.42, 0.092 + i * 0.024, TV - 0.1), c, 0.03));
+    if (isOpen('retro')) [['#2f7dc4', 0], ['#45a457', 0.05], ['#8a4fc0', -0.06]].forEach(([c, a], i) => put(new THREE.BoxGeometry(0.15, 0.022, 0.12).rotateY(a).translate(MID - 0.42, 0.092 + i * 0.024, TV - 0.1), c, 0.03));
     put(tube([[cx - 0.1, cy + 0.03, cz + 0.13], [cx - 0.3, 0.09, TV + 0.2], [MID - 0.1, 0.3, TV + 0.26]], 0.007), '#1c1a1a', 0);
     this.set = new THREE.Mesh(mergeGeometries(parts), roomPaint());
     this.group.add(this.set);
@@ -221,6 +223,7 @@ export class SofaCorner {
   take(side) {
     const { game, pads } = this;
     if (this.seated || game.trip || game.travelling) return;
+    if (!isOpen('retro')) { game.sound.once('knapp'); game.say(`No game in it.\n${hintOf('retro')}.`, 4); return; }
     this.show = null;
     this.release(side);
     this.seated = { side, since: this.time };
@@ -317,6 +320,7 @@ export class SofaCorner {
       return;
     }
     this.rest -= delta;
+    if (!isOpen('retro')) return;
     if (this.rest > 0 || mates.length < 2 || mates.every((m) => m.busy) || this.lobby.panic > 0) return;
     this.show = { time: 0, on: [false, false] };
   }

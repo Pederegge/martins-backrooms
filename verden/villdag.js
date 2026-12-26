@@ -3,6 +3,7 @@ import { CELL } from './bane.js';
 import { Secret } from './hemmelig.js';
 import { PARTS } from './byggedeler.js';
 import { Hut } from './hytte.js';
+import { earn } from './laaser.js';
 import { did } from './oppgaver.js';
 import { air } from './ruinlys.js';
 import { Bounce } from './sprett.js';
@@ -83,6 +84,7 @@ export class Wilderness extends Secret {
   built(part, fine) {
     const [x, , z] = part.pose.at;
     did('bygd');
+    if (this.hut.treehouse) earn('overlev');
     if (fine || Math.random() < 0.35) this.tag.life.cheer({ x, z });
   }
 
