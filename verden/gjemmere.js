@@ -81,7 +81,7 @@ export class Hiders extends Squad {
     }
     const { head } = this.game;
     for (const b of this.bots) {
-      if (b.state === 'ute') { b.chimp.root.visible = b.tag.visible = false; continue; }
+      if (b.state === 'ute') { b.chimp.root.visible = b.plate.visible = false; continue; }
       const nook = this.chapter.curtains.at(b.x, b.z) ?? null;
       if (nook !== b.nook) { b.nook = nook; if (nook && this.monster.prey?.mate === b && this.monster.hunter.lost < 0.6) b.spotted = true; }
       if (b.state !== 'flykter') b.spotted = false;

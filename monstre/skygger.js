@@ -5,6 +5,7 @@
 // Den andre slår ned foran deg, litt til siden for dit du går. De treffer aldri på likt.
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
+import { shared } from '../verden/flater.js';
 import { Figure } from './figur.js';
 import { layArm } from './kjemper.js';
 import { Voice } from './stemme.js';
@@ -39,10 +40,11 @@ const r = new THREE.Quaternion();
 // Svart figur med lys nedenfra. glow er for øynene.
 function shade(uniforms, { glow = 0, near = 0 } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, uGlow: { value: glow }, uNear: { value: near } },
+    uniforms: { ...uniforms, uNoise: shared.uNoise, uFine: shared.uFine, uGlow: { value: glow }, uNear: { value: near } },
     vertexShader: `#include <skinning_pars_vertex>
-      varying vec3 vN, vW;
+      varying vec3 vN, vW, vO;
       void main() {
+        vO = position;
         #include <beginnormal_vertex>
         #include <skinbase_vertex>
         #include <skinnormal_vertex>
@@ -53,16 +55,33 @@ function shade(uniforms, { glow = 0, near = 0 } = {}) {
         vN = normalize(mat3(modelMatrix) * objectNormal);
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
-    fragmentShader: `uniform float uTime, uGlow, uNear, uFloor; varying vec3 vN, vW;
+    fragmentShader: `uniform float uTime, uGlow, uNear, uFloor, uFine; uniform sampler2D uNoise; varying vec3 vN, vW, vO;
       void main() {
         vec3 n = normalize(vN), v = cameraPosition - vW; float far = length(v); v /= far;
         float high = max(0.0, vW.y - uFloor);
+        // Hendene er helt nær deg. Da må huden ha folder og årer som tar lyset. Det som er finere enn skjermen, flates ut.
+        float skin = uNear * uFine * smoothstep(16.0, 5.0, far), worn = 1.0;
+        if (skin > 0.01) {
+          vec2 s1 = vO.xy + vO.z * vec2(0.71, 0.62), s2 = vO.zy - vO.x * vec2(0.66, 0.74);
+          float folds = texture2D(uNoise, s1 * vec2(0.9, 2.3)).r + texture2D(uNoise, s2 * vec2(1.0, 2.1)).g;
+          float pores = texture2D(uNoise, s1 * 5.0).g + texture2D(uNoise, s2 * 4.6).b;
+          float crease = abs(folds - 1.0), fine = fwidth(folds), grit = fwidth(pores);
+          float line = smoothstep(0.0, 0.17 + 3.0 * fine, crease);
+          float high = 0.06 * 0.17 / (0.17 + 3.0 * fine) * line + 0.05 * folds + 0.012 * pores / (1.0 + 400.0 * grit * grit);
+          vec3 px = dFdx(vW), py = dFdy(vW), r1 = cross(py, n), r2 = cross(n, px);
+          float det = dot(px, r1);
+          vec3 slope = sign(det) * (dFdx(high) * r1 + dFdy(high) * r2) / max(abs(det), 1e-9);
+          n = normalize(n - skin * slope / (1.0 + 0.7 * length(slope)));
+          worn = mix(1.0, (0.45 + 0.55 * line) * (0.55 + 0.45 * pores), skin);
+        }
         // Lyset fra gangene under når bare den nederste delen.
         float under = max(0.0, 0.25 - n.y) * exp(-high * mix(0.07, 0.30, uNear));
         float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
         vec3 c = vec3(0.0006, 0.0008, 0.001) + mix(vec3(0.014, 0.019, 0.021), vec3(0.030, 0.038, 0.040), uNear) * under + vec3(0.007, 0.010, 0.011) * rim;
         c += vec3(0.022, 0.001, 0.001) * under * (0.5 + 0.5 * sin(uTime * 1.9));
         c += uNear * vec3(0.030, 0.029, 0.026) * max(dot(n, v), 0.0) / (1.0 + 0.10 * far * far);
+        c *= worn;
+        c += skin * vec3(0.05, 0.055, 0.055) * pow(max(dot(reflect(-v, n), normalize(vec3(0.2, -0.7, 0.3))), 0.0), 12.0); // fuktig hud speiler lampene i gangen
         c += uGlow * vec3(1.0, 0.20, 0.03) * (0.75 + 0.25 * sin(uTime * 0.7));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -168,7 +187,7 @@ export class Shadows {
     this.last = -9;
     this.pathAt = 0;
     for (const o of this.bodies) { o.there = 0; o.spot = null; o.figure.root.visible = o.back.visible = false; }
-    this.arms.forEach((o, i) => { this.go(o, 'venter'); o.wait = 2 + 2 * i; o.figure.root.visible = o.disc.visible = o.ring.visible = false; });
+    this.arms.forEach((o, i) => { this.go(o, 'venter'); o.wait = 2 + 2 * i; o.lost = true; o.figure.root.visible = o.disc.visible = o.ring.visible = false; });
   }
 
   // Svarer «tatt» når en hånd har deg, og «slått» når sverdet traff.
@@ -266,6 +285,8 @@ export class Shadows {
     const { root } = arm.owner.figure;
     const from = b.set(arm.side * SHOULDER[0], SHOULDER[1], SHOULDER[2]).applyMatrix4(root.matrixWorld);
     const hang = a.set(mix(from.x, head.x, 0.72), floor + 9 + 0.5 * Math.sin(this.time * 0.8 + arm.side * 2) - DEEP * (1 - smooth(arm.owner.there, 0, 1)), mix(from.z, head.z, 0.72));
+    // Etter en ny start begynner hånden hos eieren, og ikke der den tok deg.
+    if (arm.lost) { hand.copy(hang); arm.lost = false; }
     if (arm.state === 'venter') {
       hand.lerp(hang, 1 - Math.exp(-delta * 1.8));
       arm.wait -= delta;
