@@ -1,6 +1,6 @@
 // Kampen i arenaen: trekk sverdet opp av vannet, slå bølge etter bølge, og ta delen som ligger igjen etter hver av dem.
 // Mellom bølge 2 og 3 kommer en boss med en blaster. Til slutt skyter du i stykker konsollen som holder illusjonen oppe.
-// Bak den er romskipet, og porten dit åpner seg. Vennene dine er med hele veien, og monstrene går etter dem også, se venner.js.
+// Den letter som tåke, og bak den er romskipet du har vært i hele tiden. Vennene dine er med hele veien, og monstrene går etter dem også, se venner.js.
 import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
@@ -19,10 +19,11 @@ const WAVES = [
 // Alle slagene som trengs, så figurene er hentet før kampen begynner.
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');
 const MANY = WAVES.filter((w) => !w.boss).length;
-const REST = 7;      // sekunder mellom delen er tatt og neste bølge
+const LANDS = [[-1.7, -1.1], [1.7, -0.9], [-0.7, -2.6], [1, -2.9]]; // der vennene havner når dere kastes ned, målt fra deg
+const REST = 7;       // sekunder mellom delen er tatt og neste bølge
 const SHOTS = 4;     // så mange treff tåler konsollen
 const NUDGE = 14;    // sekunder før du får et hint til
-const MARVEL = 4.5;  // sekunder du får se illusjonen rase før du blir bedt om å løpe
+const MARVEL = 4;    // sekunder du får se arenaen løse seg opp før tåken stiger
 // Hver gang du mister et liv i en bølge, går den litt roligere for seg: lengre varsel, lengre pauser og færre oppe samtidig.
 const MERCY = { windup: 0.2, pause: 0.5, most: 3 }; // og ikke roligere enn etter så mange liv
 
@@ -40,8 +41,9 @@ export class Fight {
     this.falls = 0;            // liv du har mistet i denne bølgen
     this.left = null;          // fiendene som var igjen da du mistet det siste
     this.boss = Infinity;      // det bossen har igjen å gå på
-    const { x, z } = quest.game.head;
-    this.friends = quest.friends = new Friends(quest, [[31.4, 56.8], [34.7, 57], [33.2, 55.4], [32.1, 58]], { home: { x, z, r: 4.5 }, ids: friends });
+    const from = quest.bane.start();
+    const [x, z] = [(from.x + 0.5) * CELL, (from.y + 0.5) * CELL];
+    this.friends = quest.friends = new Friends(quest, LANDS.map(([a, b]) => [x + a, z + b]), { home: { x, z, r: 4.5 }, ids: friends, thrown: Boolean(quest.game.travelling?.target.thrown) });
     // Max er med hvis du har ham, men ikke i Ett liv, for der er det en toppliste.
     if (hasMax() && !quest.single) this.whistle({ x, z }).catch((error) => { console.error(error); });
     this.kept = null;          // det som lagres, så du kan gå ut og fortsette etter den siste bølgen du slo
@@ -85,7 +87,7 @@ export class Fight {
     const boss = WAVES[this.wave - 1]?.boss;
     return {
       sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], slag: [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, this.friends.ids.length ? `${this.friends.ids.length} friend${this.friends.ids.length > 1 ? 's' : ''}` : 'Alone'],
-      del: boss ? ['Take', 'the blaster'] : ['Take', 'the part'], konsoll: ['Shoot', 'the machine'], ferdig: ['Get', 'out!'],
+      del: boss ? ['Take', 'the blaster'] : ['Take', 'the part'], konsoll: ['Shoot', 'the machine'], ferdig: ['It was', 'not real'],
     }[this.state];
   }
 
@@ -143,10 +145,13 @@ export class Fight {
       this.wait = NUDGE;
       game.say(this.part.kind === 'blaster' ? 'Take his blaster.' : 'Take the sword part.', 4);
     }
-    // Først ser du arenaen gå i stykker, så får du beskjed om å løpe. Porten er åpen hele tiden.
+    // Tåken lukker seg rundt dere, og når den letter, er dere i romskipet. Kom ikke det fram, prøver den igjen.
     if (state === 'ferdig' && this.wait <= 0) {
-      this.wait = Infinity;
-      game.say('Get out!', 6);
+      if (!game.mist.on) game.mist.rise();
+      if (game.mist.full) {
+        this.wait = MARVEL;
+        game.startTrip('kart', { to: 'romskip', mist: true });
+      }
     }
     if (state === 'konsoll' && this.wait <= 0) {
       this.wait = NUDGE;
@@ -162,7 +167,7 @@ export class Fight {
     this.wait = 8; // første gang kommer hintet litt før
     if (!arena || !game.targets || !game.blaster?.owned) { this.win(); return; }
     arena.illusion.awake = true;
-    this.friends.stay = { x: 33, z: 22 }; // de løper bort til porten under maskinen, så de ikke står i siktet ditt
+    this.friends.stay = { x: 33, z: 22 }; // de løper bort under maskinen, så de ikke står i siktet ditt
     game.say('None of this is real!\nShoot the green orb!', 6);
     let hits = 0;
     const target = {
@@ -176,27 +181,22 @@ export class Fight {
         if (hits < SHOTS) return;
         game.targets.splice(game.targets.indexOf(target), 1);
         arena.illusion.shatter();
-        game.sound.once('ras');
-        game.sound.once('alarm');
+        game.sound.once('feltav');
         this.win();
       },
     };
     game.targets.push(target);
   }
 
-  // Illusjonen er borte, og bak den er romskipet. Vennene løper foran deg ut porten.
+  // Illusjonen er brutt. Musikken går videre helt til dere er framme.
   win() {
     const { quest } = this;
     const { game } = quest;
     this.state = 'ferdig';
     quest.survivors = [...this.friends.ids];
-    game.unlock();
-    game.world.setAlarm(true);
-    game.sound.once('nokkel');
-    game.sound.shine('stor', 16);
+    game.sound.shine('stor', 40);
     this.wait = MARVEL;
-    const gate = quest.bane.things.find((t) => t.type === 'portal');
-    if (gate) this.friends.leave({ x: (gate.x + 0.5) * CELL, z: (gate.y + 0.5) * CELL });
+    this.friends.stay = null; // de kommer bort til deg
   }
 
   // Bossen er like skadet når den kommer igjen etter at du mistet et liv.

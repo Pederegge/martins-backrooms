@@ -21,6 +21,7 @@ import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
 import { fighterModel } from './jager.js';
 import { Dive, nacre } from './hav.js';
+import { Hidden } from './gjemt.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
 import { Friends } from './venner.js';
@@ -177,6 +178,7 @@ export class Quest {
     this.needs = bane.things.filter((t) => t.type === 'celle').length; // cellene romjageren mangler
     let cells = 0;
     if (pearlsIn(bane)) this.dive = new Dive(this);
+    if (bane.key === 'havet' && this.core) bane.things.find((t) => t.type === 'portal').to = 'ruinbyen'; // en eldre tur der husene er unnagjort
     for (const t of bane.things) {
       if (t.type === 'bit' && n < PIECES) this.addItem('bit', at(t, 0.55), n++);
       if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill);
@@ -201,6 +203,7 @@ export class Quest {
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
     }
     this.count = n;
+    this.boxes = new Hidden(this);
     for (const [i, [x, z, up]] of (HIDDEN[bane.key] ?? []).entries()) {
       const wet = bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) === 4 ? SEA : 0;
       this.addItem('nugget', new THREE.Vector3(x, (bane.topAt?.(x, z) ?? bane.groundAt(x, z)) - wet + up, z), `${bane.key}-${i}`);
@@ -296,6 +299,7 @@ export class Quest {
     this.fillSlots();
     this.lightPod();
     this.hideCore();
+    this.boxes.reset();
     this.dive?.reset();
     this.chapter?.reset();
     if (this.table && this.left > 0) this.raiseField();
@@ -656,7 +660,7 @@ export class Quest {
     if (game.light) return; // lyset er pause for alt
     this.time += delta;
     for (const item of this.items) {
-      if (item.taken) continue;
+      if (item.taken || item.stowed) continue;
       item.mesh.rotation.y += delta * 1.1;
       item.mesh.position.y = item.home.y + 0.05 * Math.sin(this.time * 1.7 + item.home.x);
     }
@@ -667,6 +671,8 @@ export class Quest {
       power.value = Math.max(0, power.value - delta / 2.2);
       if (!power.value) { this.field.visible = false; this.falling = false; }
     }
+    // Romvesenene har dere, eller dere er i lufta over arenaen. Da går bare det videre.
+    if (['holdt', 'kast'].includes(game.trip?.kind)) { this.friends?.update(delta); this.chapter?.update(delta); }
     if (game.trip || game.scare) return;
     const { night } = game.world;
     if (this.wasDay && night > 0.02 && !this.late) game.say('The sun is going down.', 4);
@@ -679,6 +685,7 @@ export class Quest {
     this.fight?.update(delta);
     if (!this.fight) this.friends?.update(delta);
     if (this.friends?.ready?.() && !this.friends.ride) this.friends.aboard(this.pod);
+    this.boxes.update(delta);
     this.dive?.update(delta);
     this.chapter?.update(delta);
     this.lobby?.update(delta);
@@ -719,7 +726,7 @@ export class Quest {
   // Porten har nettopp åpnet seg. Nå er det om å gjøre å rekke fram.
   hasten() {
     const { bane, game } = this;
-    if (!this.left || this.fight || this.chapter?.stage) return;
+    if (!this.left || this.fight || this.chapter?.stage || this.chapter?.taken) return;
     const out = bane.things.filter((t) => t.type === 'pod' || (t.type === 'portal' && t.locked));
     if (!out.length) return;
     const far = Math.min(...out.map((t) => Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z)));
@@ -827,7 +834,7 @@ export class Quest {
     const hands = Object.entries(game.hands());
     const near = (p, body = TOUCH, hand = GRAB, tall = 1.6) => (Math.hypot(p.x - game.head.x, p.z - game.head.z) < body && Math.abs(p.y - game.head.y) < tall) || hands.some(([, h]) => h.position.distanceTo(p) < hand);
     for (const item of this.items) {
-      if (item.taken || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
+      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
       if (item.kind === 'nugget') { game.say(takeNugget(this, item.id), 4); continue; }
       game.sound.once(item.kind === 'liv' ? 'liv' : 'bit');

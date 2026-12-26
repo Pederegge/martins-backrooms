@@ -70,7 +70,7 @@ export class BeTheMonster {
     this.tint = look.shared.uGrade.value;
   }
 
-  get hello() { return 'You are the monster.\nFind the chimps!'; }
+  get hello() { return 'You are the monster.\nFind the apes!'; }
 
   get beast() {
     const turn = Math.max(1, this.round) - 1;
@@ -139,7 +139,7 @@ export class BeTheMonster {
     if (this.alone || prey.here || !(prey.fetched || this.time > 2 * WAITS)) return;
     this.alone = true;
     game.unlock();
-    game.say('No chimps came.\nTry again later.', 6);
+    game.say('No apes came.\nTry again later.', 6);
   }
 
   release() {
@@ -172,7 +172,7 @@ export class BeTheMonster {
     this.over = OVER;
     enter('monsteret', { caught, round });
     this.caught = 0;
-    game.say(`${this.last.better ? 'New record!' : 'Time is up.'}\n${caught} ${caught === 1 ? 'chimp' : 'chimps'} caught`, 6);
+    game.say(`${this.last.better ? 'New record!' : 'Time is up.'}\n${caught} ${caught === 1 ? 'ape' : 'apes'} caught`, 6);
     game.sound.once('horn');
     // Du får prøve den samme runden igjen, med litt bedre tid.
     this.mercy = Math.min(PREY.most, this.mercy + PREY.mercy);
