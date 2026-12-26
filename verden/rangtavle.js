@@ -197,7 +197,7 @@ export class RankBoard {
   grown() {
     const { pen, sum } = this;
     write(pen, 'ASK A GROWN-UP', W / 2, 80, 84, GOLD, { align: 'center', weight: 800 });
-    ['Your points go on a list for the whole world.', `Others see: ${spell(profile(true).name)}, your ape and your points.`, 'Never your real name. You can leave any time.'].forEach((line, i) => write(pen, line, W / 2, 190 + i * 58, 35, '#e8e2cf', { align: 'center', weight: 600 }));
+    ['Your points go on a list for the whole world.', 'Others see your ape, your points and the name', `${spell(profile(true).name)}. Never your real name.`, 'You can leave any time.'].forEach((line, i) => write(pen, line, W / 2, 170 + i * 50, 35, '#e8e2cf', { align: 'center', weight: 600 }));
     write(pen, `${sum.a} x ${sum.b} = ?`, W / 2, 430, 96, ON, { align: 'center', weight: 800 });
   }
 
