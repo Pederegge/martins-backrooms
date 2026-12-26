@@ -247,6 +247,9 @@ export class HuntGame extends FightGame {
       this.eel.tame(this.fierce);
       this.eel.wait = this.eel.choices.first;
       this.scene.add(this.eel.root);
+      // De andre perlene har også en som passer på, se Dive i verden/hav.js.
+      this.wardens = (this.quest?.dive?.guarded ?? []).map((guard) => Object.assign(new Eel(eelFile, eel, light, bane, this.sound.master, this.context, { guard, pack: this.eel.pack }), { pearl: guard.id }));
+      for (const w of this.wardens) { w.tame(this.fierce); this.scene.add(w.root); }
     }
     this.bears = bears ? new Bears(bearFile, light, bane, this.scene, this.sound.master, this.context, (...how) => this.shudder(...how)) : null;
     this.lurkers = bears ? new Lurkers(files.vanlig, light, bane, this.scene, this.sound) : null;
@@ -324,7 +327,8 @@ export class HuntGame extends FightGame {
     this.me?.dispose();
     this.dress(null);
     this.giants?.dispose();
-    this.eel?.dispose();
+    for (const eel of this.eels) eel.dispose();
+    this.wardens = [];
     this.bears?.dispose();
     this.lurkers?.dispose();
     this.lurkers = null;
@@ -350,7 +354,7 @@ export class HuntGame extends FightGame {
 
   // Monstrene går tilbake til plassene sine, og du får litt fred.
   restart(x, z) {
-    this.eel?.reset({ x, z });
+    for (const eel of this.eels) eel.reset({ x, z });
     this.bears?.reset();
     if (!this.arena) {
       for (const m of this.monsters) { m.grit = this.grit; m.restart(x, z, this.night); }
@@ -423,9 +427,11 @@ export class HuntGame extends FightGame {
 
   // Ålen i vannet.
   dive(delta) {
-    const { eel } = this;
     this.sore = Math.max(0, (this.sore ?? 0) - delta);
-    if (!eel || this.scare || !eel.update(delta, { head: this.head, look: this.forward, hidden: this.skills.active('usynlig') })) return;
+    if (this.scare) return;
+    let eel = null;
+    for (const e of this.eels) if (e.update(delta, { head: this.head, look: this.forward, hidden: this.skills.active('usynlig') })) eel = e;
+    if (!eel) return;
     if (this.skills.use('sjokk')) {
       this.flat('sjokk', 1);
       this.say?.('Shock! Get away!', 2.5);
@@ -435,12 +441,12 @@ export class HuntGame extends FightGame {
 
   // Den store ålen er fast. Er du borti den, svir det, og du blir dyttet ut til siden. Svarer ja når den dytter deg.
   shoved(at, r, delta) {
-    const { eel } = this;
     this.push ??= at.clone().set(0, 0, 0);
-    const hit = eel?.big && !this.scare && !this.light ? eel.touch(at, r) : null;
+    let [hit, eel] = [null, null];
+    if (!this.scare && !this.light) for (const e of this.eels) { const h = e.touch(at, r); if (h && !(hit?.deep > h.deep)) [hit, eel] = [h, e]; }
     if (hit) {
       at.addScaledVector(hit.away, Math.min(hit.deep, SHOVED * delta));
-      if (!this.sore) this.sting(hit);
+      if (!this.sore && eel.state !== 'vokter') this.sting(hit, eel); // den som sover, stikker ikke
     }
     if (!hit) at.addScaledVector(this.push, delta);
     this.push.multiplyScalar(Math.exp(-2.6 * delta));
@@ -449,8 +455,7 @@ export class HuntGame extends FightGame {
   }
 
   // Bitt av den når den stuper, eller stukket av piggene. Det koster luft, men aldri et liv.
-  sting({ away, front }) {
-    const { eel } = this;
+  sting({ away, front }, eel) {
     const bitten = front && eel.state === 'stuper';
     if (this.skills.use('sjokk')) {
       this.flat('sjokk', 1);
@@ -459,12 +464,12 @@ export class HuntGame extends FightGame {
       this.sore = SORE;
       return;
     }
-    this.sore = SORE;
+    this.sore = bitten ? SORE : 2.5 * SORE; // kroppen er lang, og den som streifer den skal ikke stikkes hele veien
     this.push.copy(away).multiplyScalar(bitten ? 3.6 : 2.2);
     this.arms.velocity.multiplyScalar(0.3);
     this.flat(bitten ? 'glefs' : 'klask', bitten ? 1 : 0.7, bitten ? 0.8 : 1.2);
     this.shudder(bitten ? 1 : 0.7, bitten ? 420 : 220);
-    this.quest?.dive?.sting(bitten);
+    this.quest?.dive?.sting(bitten, eel.angry);
     if (bitten) eel.sated();
   }
 
@@ -474,8 +479,11 @@ export class HuntGame extends FightGame {
   // Livene tok slutt, og banen er blitt litt lettere.
   relax() {
     for (const m of this.monsters) { m.fierce = this.fierce; m.harden(m.danger); }
-    this.eel?.tame(this.fierce);
+    for (const eel of this.eels) eel.tame(this.fierce);
   }
+
+  // Alle ålene på banen. this.eel er den med agnet, eller den lille i bassenget.
+  get eels() { return this.eel ? [this.eel, ...(this.wardens ?? [])] : []; }
 
   // Hvor mye mer de tåler enn vanlig. Bossjakt og de andre modusene kan ha sitt eget tall.
   get grit() { return this.sword.owned ? this.quest?.chapter?.grit ?? GRIT[0] + GRIT[1] * this.sword.power : 1; }
