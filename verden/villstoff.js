@@ -258,14 +258,14 @@ export function fireflies(count = 90, wide = 26) {
 }
 
 // Månen og stjernene. De ligger bak alt annet og kommer fram når det mørkner.
-export function heavens(way) {
+export function heavens(way, many = 420) {
   const g = new THREE.InstancedBufferGeometry();
   const plane = new THREE.PlaneGeometry(1, 1);
   g.index = plane.index;
   g.setAttribute('position', plane.attributes.position);
   const roll = (n) => { const s = Math.sin(n * 78.233 + 2) * 43758.5453; return s - Math.floor(s); };
   const spots = [...new THREE.Vector3(...way).normalize().toArray(), 1];
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < many; i++) {
     const [a, y] = [roll(i) * 6.2832, 0.06 + 0.94 * roll(i + 500)];
     const r = Math.sqrt(1 - y * y);
     spots.push(Math.cos(a) * r, y, Math.sin(a) * r, -0.15 - 0.85 * roll(i + 900) ** 4);

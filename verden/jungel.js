@@ -12,18 +12,20 @@ const MIDDLE = 31;         // stien går nordover langs x = 31
 const ROOM = { x: 9, y: 7, w: 13, h: 21 }; // rutene man kan gå i
 export const LOG = 38;     // z der stokken ligger over stien
 export const STUMP = { x: MIDDLE, z: 29.5, r: 0.62, top: 3.2 }; // stubben man klatrer opp på
+export const TREE = { x: MIDDLE, z: STUMP.z, r: 0.7, top: 30, tree: true }; // i starten står et høyt tre der i stedet, og det klatrer dere opp i
 const TALL = 30;
 const WIDE = 84;           // så mye av terrenget lages, i meter
 const FALLS = 5;           // z der fossen faller
 export const roarAt = [MIDDLE, 3, FALLS]; // og stedet lyden av den kommer fra
 
-export function jungleMap() {
+// Med tree er det starten av spillet.
+export function jungleMap({ tree = false } = {}) {
   const bane = new Bane();
   bane.name = 'The jungle';
   for (let y = ROOM.y; y < ROOM.y + ROOM.h; y++) for (let x = ROOM.x; x < ROOM.x + ROOM.w; x++) bane.floor[cellIndex(x, y)] = GRASS;
   // Bakken er litt ujevn, med noen større hauger på sidene.
   for (const [x, z, h, top, foot] of [[22, 46, 1.3, 1, 6], [41, 42, 1.6, 1.5, 6.5], [21, 33, 2.1, 2, 7], [42, 29, 1.9, 1, 7], [26, 24, 0.7, 1, 4.5], [37, 22, 1.1, 1, 5], [34.5, 50, 0.35, 0.4, 3], [27.5, 41, 0.4, 0.3, 3]]) bane.hills.push({ x, z, h, top, foot });
-  bane.trunks = [STUMP];
+  bane.trunks = [tree ? TREE : STUMP];
   // Den veltede stokken: korte stolper tett i tett, så hendene får tak oppå den.
   for (let x = 26.2; x < 36; x += 0.42) bane.trunks.push({ x, z: LOG + 0.05 * (x - MIDDLE), r: 0.34, top: 0.42, log: true });
   // Trærne inne på plassen. De er for høye til å komme helt opp i.
@@ -272,9 +274,10 @@ export class Jungle {
       this.crowns.push([x, z]);
       this.roots.push({ x, z, r: wide * 2.5, trunk: wide });
     }
-    const stump = trunkShape({ x: STUMP.x, y: 0, z: STUMP.z, r: STUMP.r, tall: STUMP.top, sides: 30, rows: 10, roots: 0.75, seed: 0.37, broken: 1 });
-    this.roots.push({ x: STUMP.x, z: STUMP.z, r: 1.7, trunk: STUMP.r });
-    const g = mergeGeometries([...near, ...far, ...limbs, stump]);
+    const cut = this.bane.trunks.includes(STUMP);
+    const stump = cut && trunkShape({ x: STUMP.x, y: 0, z: STUMP.z, r: STUMP.r, tall: STUMP.top, sides: 30, rows: 10, roots: 0.75, seed: 0.37, broken: 1 });
+    if (cut) this.roots.push({ x: STUMP.x, z: STUMP.z, r: 1.7, trunk: STUMP.r });
+    const g = mergeGeometries([...near, ...far, ...limbs, ...(cut ? [stump] : [])]);
     this.barkCode = `
       vec4 t = texture2D(uBark, vUv), big = texture2D(uBark, vUv * 0.31 + 0.4);
       float h = t.a * 0.75 + big.a * 0.25;
@@ -306,8 +309,8 @@ export class Jungle {
       c = mix(c, vec3(0.13, 0.2, 0.025) * (0.35 + 1.5 * fine), moss);
       c = lit(c, vP, vN, 0.0, 0.05, vec2(shadeAt(vP).x, 1.0), 1.0); ${DONE} }`));
     top.position.set(STUMP.x, STUMP.top, STUMP.z);
-    this.add(top);
-    this.fungi = mushrooms(this, [...this.bane.trunks.filter((t) => t.tree), { x: STUMP.x, z: STUMP.z, r: STUMP.r }, ...this.roots.slice(0, 60).filter((t) => t.trunk && Math.hypot(t.x - MIDDLE, t.z - 38) < 21).map((t) => ({ x: t.x, z: t.z, r: t.trunk }))].filter((t, i, all) => all.findIndex((o) => o.x === t.x && o.z === t.z) === i), instanced, DONE);
+    if (cut) this.add(top); else { top.geometry.dispose(); top.material.dispose(); }
+    this.fungi = mushrooms(this, [...this.bane.trunks.filter((t) => t.tree), ...(cut ? [{ x: STUMP.x, z: STUMP.z, r: STUMP.r }] : []), ...this.roots.slice(0, 60).filter((t) => t.trunk && Math.hypot(t.x - MIDDLE, t.z - 38) < 21).map((t) => ({ x: t.x, z: t.z, r: t.trunk }))].filter((t, i, all) => all.findIndex((o) => o.x === t.x && o.z === t.z) === i), instanced, DONE);
   }
 
   leaves() {
