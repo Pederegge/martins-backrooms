@@ -1,0 +1,456 @@
+// Lekene i lobbyen: en kasse med baller, bananer og en gummiand, og en kurv på veggen.
+// Ingenting må gjøres, og ingenting kan gå galt. Ta dem med håndtaket eller avtrekkeren, kast dem, eller dytt til dem med hendene.
+// Alt regnes ut i lobbyens egne mål: x er mot høyre når du ser i speilet, og z er utover i rommet.
+import * as THREE from 'three';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+import { paint, roomPaint } from './hatter.js';
+import * as look from './flater.js';
+import { DIM, ON, blank, write } from './teknikk.js';
+
+const ROOM = { min: new THREE.Vector3(-2.96, 0, 0.12), max: new THREE.Vector3(4.96, 2.25, 11.95) };
+export const CRATE = new THREE.Vector3(2.3, 0, 8.3);   // midten av kassa
+export const [CW, CD, CH] = [0.46, 0.34, 0.3];  // halve bredden, halve dybden og høyden
+export const FLOOR = 0.13;            // bunnen i kassa er hevet, så du når dem
+const HOOP = new THREE.Vector3(4.46, 1.42, 8.3); // midten av ringen
+const RING = 0.25;
+const FALL = 8;
+const POWER = 1.2;             // kastet går litt lenger enn hånden din skulle tilsi
+const FASTEST = 11;            // meter i sekundet
+const GRAB = 0.2;              // så nær må håndflaten være, utenom lekens egen størrelse
+const EARLY = 0.35;            // sekunder du kan ha lukket hånden før du når fram
+const SLAP = 2;                // så fort må hånden gå før den dytter, ellers ruller leken unna når du skal ta den
+const NEAR = 1.9;              // og så nær du må være på skjermen
+const AIM = 0.24;              // så skjevt kan du kaste og fortsatt få litt hjelp til å treffe, i radianer
+const LOST = 25;               // sekunder før en leke som ligger langt unna, er tilbake i kassa
+
+const [v, w, n] = Array.from({ length: 3 }, () => new THREE.Vector3());
+const turn = new THREE.Quaternion();
+
+const banana = () => {
+  const line = new THREE.CatmullRomCurve3([[-0.13, 0.045], [-0.085, 0], [0, -0.03], [0.085, 0], [0.135, 0.055]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+  const g = new THREE.TubeGeometry(line, 24, 1, 10);
+  const at = g.attributes.position;
+  for (let k = 0; k < at.count; k++) {
+    const t = Math.floor(k / 11) / 24;
+    const p = line.getPointAt(t);
+    const r = 0.006 + 0.03 * Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.9)) ** 0.6;
+    at.setXYZ(k, p.x + (at.getX(k) - p.x) * r, p.y + (at.getY(k) - p.y) * r, at.getZ(k) * r);
+  }
+  g.computeVertexNormals();
+  return [paint(g, (x) => (Math.abs(x) > 0.122 ? '#4d3a16' : '#ffcf2a'))];
+};
+
+const striped = (r, colours, bands) => [paint(new THREE.SphereGeometry(r, 48, 24), (x, y, z) => (Math.abs(y) > r * 0.94 ? colours[0] : colours[Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 0.5) * bands) % colours.length]), 0.04)];
+
+const duck = () => {
+  const yellow = '#ffd21f';
+  const parts = [paint(new THREE.SphereGeometry(0.075, 24, 16).scale(1, 0.78, 1.25).translate(0, -0.02, 0), yellow, 0.03), paint(new THREE.SphereGeometry(0.05, 20, 14).translate(0, 0.07, 0.045), yellow, 0.03)];
+  parts.push(paint(new THREE.SphereGeometry(0.024, 12, 8).scale(1.1, 0.4, 1.2).translate(0, 0.063, 0.1), '#f07a1a', 0));
+  parts.push(paint(new THREE.ConeGeometry(0.03, 0.07, 10).rotateX(-1).translate(0, 0.012, -0.1), yellow, 0.03));
+  for (const s of [-1, 1]) {
+    parts.push(paint(new THREE.SphereGeometry(0.009, 8, 6).translate(s * 0.024, 0.085, 0.086), '#17130c', 0));
+    parts.push(paint(new THREE.SphereGeometry(0.04, 12, 8).scale(0.35, 0.7, 1.2).translate(s * 0.07, -0.005, -0.01), '#f2bd12', 0.03));
+  }
+  return parts;
+};
+
+// r er størrelsen, spring hvor høyt den spretter, og air hvor mye lufta bremser.
+const TOYS = [
+  { make: () => striped(0.1, ['#d8402e', '#f4ead2'], 6), r: 0.1, spring: 0.78, voice: 'ball' },
+  { make: () => striped(0.17, ['#f4ead2', '#e2432f', '#f4ead2', '#2b7fd0', '#f4ead2', '#f3b921'], 12), r: 0.17, spring: 0.72, air: 1.1, voice: 'ball' },
+  { make: () => striped(0.075, ['#37b36b', '#d7f25a'], 4), r: 0.075, spring: 0.88, voice: 'ball' },
+  { make: banana, r: 0.055, spring: 0.3, voice: 'banan' },
+  { make: banana, r: 0.055, spring: 0.3, voice: 'banan' },
+  { make: duck, r: 0.075, spring: 0.5, voice: 'and' },
+];
+const HOMES = [[-0.28, 0.12], [0.22, 0.1], [-0.05, -0.18], [-0.32, -0.14], [0.02, 0.16], [0.3, -0.2]];
+
+// Det som står i veien: midten og halve størrelsen.
+const block = (x, y, z, a, b, c) => new THREE.Box3(new THREE.Vector3(x - a, y - b, z - c), new THREE.Vector3(x + a, y + b, z + c));
+
+export class Toys {
+  // lobby har gruppen alt ligger i. table er hvor langt ut bordet står.
+  constructor(lobby, table) {
+    const { game, group } = lobby;
+    Object.assign(this, { game, group, lobby, score: 0, shown: -1, clicked: false });
+    this.was = { L: true, R: true };
+    this.shut = { L: 9, R: 9 };
+    this.held = { L: null, R: null };
+    this.trail = { L: [], R: [] };
+    this.toys = TOYS.map((kind, i) => {
+      const mesh = new THREE.Mesh(mergeGeometries(kind.make()), roomPaint());
+      group.add(mesh);
+      return { ...kind, i, mesh, at: mesh.position, speed: new THREE.Vector3(), spin: new THREE.Vector3(), rest: 0, quiet: 0, last: 0 };
+    });
+    for (const t of this.toys) this.home(t);
+    this.boxes = [
+      block(0, 0.42, table, 0.75, 0.05, 1.5), block(-0.78, 0.13, table, 0.2, 0.13, 1), block(0.78, 0.13, table, 0.2, 0.13, 1),
+      block(4.6, 0.55, 9.9, 0.36, 0.55, 0.65), block(4.7, 1.05, 11.1, 0.28, 1.05, 0.38),
+      block(-2.7, 0.6, 9.95, 0.3, 0.6, 0.78), block(-2.7, 0.7, 11.4, 0.25, 0.7, 0.5), block(-2.7, 1.05, 8.75, 0.28, 1.05, 0.38),
+      block(3, 1.07, 11.65, 0.85, 1.07, 0.32), block(4.93, HOOP.y + 0.3, HOOP.z, 0.05, 0.36, 0.5),
+      ...[-1, 1].map((s) => block(CRATE.x + s * CW, CH / 2, CRATE.z, 0.02, CH / 2, CD)), ...[-1, 1].map((s) => block(CRATE.x, CH / 2, CRATE.z + s * CD, CW, CH / 2, 0.02)), block(CRATE.x, FLOOR / 2, CRATE.z, CW, FLOOR / 2, CD),
+    ];
+    this.build();
+    this.click = (e) => { if (e.button === 0 && document.pointerLockElement) this.clicked = true; };
+    addEventListener('mousedown', this.click);
+  }
+
+  home(t) {
+    const [x, z] = HOMES[t.i];
+    t.at.set(CRATE.x + x, FLOOR + t.r + 0.01, CRATE.z + z);
+    t.speed.set(0, 0, 0);
+    t.spin.set(0, 0, 0);
+    t.mesh.quaternion.setFromEuler(new THREE.Euler(0, t.i * 1.7, 0));
+    t.quiet = 0;
+  }
+
+  // Kassa, kurven og skyggene.
+  build() {
+    const parts = [];
+    let plank = 0;
+    const wood = () => ['#7a5430', '#6a4727', '#735030', '#614022'][plank % 4];
+    const put = (size, place, colour = wood) => parts.push(paint(new THREE.BoxGeometry(...size, 8, 1, 8).translate(...place), typeof colour === 'function' ? colour(plank++) : colour, 0.2));
+    for (const s of [-1, 1]) for (const y of [0.065, 0.2]) {
+      put([0.025, 0.115, CD * 2], [CRATE.x + s * CW, y, CRATE.z]);
+      put([CW * 2, 0.115, 0.025], [CRATE.x, y, CRATE.z + s * CD]);
+    }
+    put([CW * 2, 0.02, CD * 2], [CRATE.x, FLOOR - 0.01, CRATE.z], '#4c3620');
+    for (const a of [-1, 1]) for (const b of [-1, 1]) put([0.05, 0.29, 0.05], [CRATE.x + a * (CW - 0.01), 0.145, CRATE.z + b * (CD - 0.01)], '#4c5c60');
+    // Kurven: plate, ring og et nett av tau.
+    const back = 4.93;
+    put([0.04, 0.72, 1], [back, HOOP.y + 0.3, HOOP.z], '#3a4346');
+    parts.push(paint(new THREE.TorusGeometry(RING, 0.017, 8, 36).rotateX(Math.PI / 2).translate(...HOOP), '#ff6a1f', 0.03));
+    put([back - HOOP.x - RING, 0.03, 0.12], [(back + HOOP.x + RING) / 2, HOOP.y - 0.005, HOOP.z], '#ff6a1f');
+    const cord = (points) => parts.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 8, 0.006, 4), '#e9e0c8', 0));
+    const on = (a, y) => { const r = RING * (1 - 0.42 * y); return new THREE.Vector3(HOOP.x + r * Math.cos(a), HOOP.y - 0.34 * y, HOOP.z + r * Math.sin(a)); };
+    for (let i = 0; i < 12; i++) for (const s of [-1, 1]) cord([0, 0.35, 0.7, 1].map((y) => on((i * Math.PI) / 6 + s * y * 0.78, y)));
+    this.set = new THREE.Mesh(mergeGeometries(parts), roomPaint());
+    this.group.add(this.set);
+
+    const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 176 });
+    this.pen = canvas.getContext('2d');
+    this.map = new THREE.CanvasTexture(canvas);
+    this.map.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.6), new THREE.MeshBasicMaterial({ map: this.map }));
+    sign.rotation.y = -Math.PI / 2;
+    sign.position.set(back - 0.022, HOOP.y + 0.31, HOOP.z);
+    this.group.add(sign);
+    this.draw();
+
+    this.shade = look.contacts([...this.toys.map((t) => ({ at: [0, 0.014, 0], wide: [t.r, t.r] })), { at: [0, 0.013, 0], wide: [0.7, 0.7] }]);
+    this.group.parent?.add(this.shade);
+    v.copy(CRATE).setY(0.013).applyMatrix4(this.group.matrixWorld);
+    this.shade.geometry.attributes.place.setXYZ(this.toys.length, v.x, v.y, v.z);
+  }
+
+  draw() {
+    if (this.shown === this.score) return;
+    this.shown = this.score;
+    blank(this.pen, 256, 176);
+    write(this.pen, String(this.score), 128, 96, 120, this.score ? ON : DIM, { align: 'center', weight: 800 });
+    this.map.needsUpdate = true;
+  }
+
+  pads() {
+    const out = { L: false, R: false };
+    for (const s of this.game.renderer.xr.getSession?.()?.inputSources ?? []) {
+      const side = { left: 'L', right: 'R' }[s.handedness];
+      if (side) out[side] = Boolean(s.gamepad?.buttons[0]?.pressed || s.gamepad?.buttons[1]?.pressed);
+    }
+    return out;
+  }
+
+  // Kalles i hvert bilde når hendene er på plass. here er om du er i lobbyen.
+  carry(delta, hands, camera, here) {
+    if (!this.group.visible) { this.clicked = false; return; }
+    if (!this.shade.parent) this.group.parent?.add(this.shade);
+    const { game } = this;
+    const dt = Math.min(delta, 0.05);
+    const inside = (p, out) => this.group.worldToLocal(out.copy(p));
+    const head = inside(game.head, new THREE.Vector3());
+    const hitters = [];
+    if (game.inVR) {
+      const down = this.pads();
+      for (const side of ['L', 'R']) {
+        const hand = hands[side];
+        const busy = this.lobby.hammer?.side === side || (side === 'R' && game.sword?.owned);
+        if (!hand || !here || busy) { this.release(side, false); this.trail[side].length = 0; this.was[side] = true; continue; }
+        const palm = inside(v.copy(hand.position).addScaledVector(hand.direction, 0.09), new THREE.Vector3());
+        const trail = this.trail[side];
+        trail.push({ at: palm, left: delta });
+        while (trail.length > 7) trail.shift();
+        const t = this.held[side];
+        this.shut[side] = down[side] ? (this.was[side] ? this.shut[side] + delta : 0) : 9;
+        if (t) {
+          hand.hold = 1;
+          t.at.copy(palm);
+          t.mesh.quaternion.copy(turn.setFromUnitVectors(n.set(0, 0, 1), w.copy(hand.direction).applyQuaternion(this.group.quaternion.clone().invert())));
+          if (!down[side]) this.release(side, true, head);
+        } else if (this.shut[side] < EARLY) {
+          const near = this.toys.filter((o) => !Object.values(this.held).includes(o) && o.at.distanceTo(palm) < GRAB + o.r).sort((a, b) => a.at.distanceTo(palm) - b.at.distanceTo(palm))[0];
+          if (near) this.take(side, near);
+        } else if (trail.length > 2) hitters.push({ at: palm, r: 0.075, side, speed: this.pace(trail, 2) });
+        this.was[side] = down[side];
+      }
+      const { side, model } = this.lobby.hammer ?? {};
+      if (side && here) { // hammeren er også et balltre
+        const at = inside(v.set(0, 0.57, 0).applyQuaternion(model.quaternion).add(model.position), new THREE.Vector3());
+        if (this.bat) hitters.push({ at, r: 0.17, side, speed: at.clone().sub(this.bat).divideScalar(Math.max(delta, 0.001)) });
+        this.bat = at;
+      } else this.bat = null;
+    } else {
+      const t = this.held.R;
+      if (t) inside(v.set(0.22, -0.2, -0.5).applyMatrix4(camera.matrixWorld), t.at);
+      if (t && !here) this.release('R', false);
+      else if (this.clicked && here) {
+        if (t) {
+          this.held.R = null;
+          t.speed.copy(game.forward).multiplyScalar(6).add(v.set(0, 2.4, 0)).applyQuaternion(this.group.quaternion.clone().invert());
+          this.toss(t);
+        } else {
+          const ray = new THREE.Ray(head, w.copy(game.forward).applyQuaternion(this.group.quaternion.clone().invert()).clone());
+          const near = this.toys.filter((o) => o.at.distanceTo(head) < NEAR && ray.distanceToPoint(o.at) < o.r + 0.1).sort((a, b) => ray.distanceToPoint(a.at) - ray.distanceToPoint(b.at))[0];
+          if (near) this.take('R', near);
+        }
+      }
+    }
+    this.clicked = false;
+    const held = Object.values(this.held);
+    const steps = Math.ceil(dt / 0.012);
+    for (const t of this.toys) if (!held.includes(t)) {
+      for (const h of hitters) this.bump(t, h);
+      this.kick(t, head, dt);
+      if (!t.rest) for (let i = 0; i < steps; i++) this.move(t, dt / steps);
+      t.quiet = t.at.distanceTo(head) > 2.5 && t.at.distanceTo(CRATE) > 0.8 ? t.quiet + dt : 0;
+      if (t.quiet > LOST) { this.home(t); t.rest = 0; }
+    }
+    this.apart(held);
+    const { place } = this.shade.geometry.attributes;
+    const { shape } = this.shade.geometry.attributes;
+    this.toys.forEach((t, i) => {
+      v.copy(t.at).setY(this.under(t)).applyMatrix4(this.group.matrixWorld);
+      place.setXYZ(i, v.x, v.y, v.z);
+      const s = t.r * 1.25 * Math.max(0.25, 1 - 0.45 * (t.at.y - t.r - this.under(t)));
+      shape.setXYZW(i, s, s, 0, 0);
+    });
+    place.needsUpdate = shape.needsUpdate = true;
+  }
+
+  // Ligger den i kassa? Der skal hånden ta den, ikke slå den ut.
+  crated(t) { return Math.abs(t.at.x - CRATE.x) < CW && Math.abs(t.at.z - CRATE.z) < CD && t.at.y < 0.6; }
+
+  // Høyden på det skyggen faller på.
+  under(t) {
+    const onTable = Math.abs(t.at.x) < 0.75 && t.at.y > 0.46 && Math.abs(t.at.z - (this.boxes[0].min.z + this.boxes[0].max.z) / 2) < 1.5;
+    return onTable ? 0.475 : this.crated(t) ? FLOOR + 0.006 : 0.014;
+  }
+
+  // Farten til hånden, der den raskeste delen av svingen gjelder, for man slipper ofte litt sent.
+  pace(trail, from = 0) {
+    const best = new THREE.Vector3();
+    for (let i = Math.max(2, trail.length - (from || 9)); i < trail.length; i++) {
+      const s = w.copy(trail[i].at).sub(trail[i - 2].at).divideScalar(Math.max(trail[i].left + trail[i - 1].left, 0.001));
+      if (s.length() > best.length()) best.copy(s);
+    }
+    return best;
+  }
+
+  take(side, t) {
+    this.held[side] = t;
+    this.shut[side] = 9;
+    t.rest = 0;
+    t.quiet = 0;
+    this.trail[side].length = 0;
+    this.game.shudder?.(0.4, 40, side);
+    this.voice(t, 0.7);
+  }
+
+  release(side, thrown) {
+    const t = this.held[side];
+    if (!t) return;
+    this.held[side] = null;
+    t.speed.set(0, 0, 0);
+    t.free = this.lobby.time + 0.3; // hånden som slapp, skal ikke dytte til den etterpå
+    if (!thrown) return;
+    t.speed.copy(this.pace(this.trail[side])).multiplyScalar(POWER);
+    this.toss(t);
+  }
+
+  toss(t) {
+    if (t.speed.length() > FASTEST) t.speed.setLength(FASTEST);
+    if (t.speed.length() < 1.6) return;
+    t.spin.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(14);
+    this.game.sound?.once('kast');
+    // Er kastet på vei mot kurven, rettes det litt inn.
+    const [dx, dz] = [HOOP.x - t.at.x, HOOP.z - t.at.z];
+    const far = Math.hypot(dx, dz);
+    const flat = Math.hypot(t.speed.x, t.speed.z);
+    const off = Math.abs(Math.atan2(dx * t.speed.z - dz * t.speed.x, dx * t.speed.x + dz * t.speed.z));
+    if (far < 0.35 || far > 6 || flat < 1 || t.speed.y < 0 || off > AIM) return;
+    const rise = HOOP.y + 0.05 - t.at.y;
+    const best = Math.sqrt(FALL * (rise + Math.hypot(rise, far))); // den minste farten som når fram
+    const quick = THREE.MathUtils.clamp(t.speed.length(), best * 1.04, best * 1.3);
+    if (t.speed.length() < best * 0.62 || t.speed.length() > best * 2) return;
+    const up = Math.atan((quick * quick + Math.sqrt(Math.max(0, quick ** 4 - FALL * (FALL * far * far + 2 * rise * quick * quick)))) / (FALL * far));
+    t.speed.set((dx / far) * quick * Math.cos(up), quick * Math.sin(up), (dz / far) * quick * Math.cos(up));
+    t.sure = true; // og da skal lufta ikke bremse
+  }
+
+  // En hånd dytter til en leke.
+  bump(t, h) {
+    const gap = n.copy(t.at).sub(h.at).length();
+    if (h.speed.length() < SLAP || this.crated(t) || this.lobby.time < (t.free ?? 0) || gap > t.r + h.r || gap < 1e-4) return;
+    n.divideScalar(gap);
+    const into = h.speed.dot(n) - t.speed.dot(n);
+    t.at.addScaledVector(n, t.r + h.r - gap);
+    t.rest = 0;
+    if (into < 0.25) return;
+    t.speed.addScaledVector(n, Math.min(9, into * 1.35));
+    t.spin.set(n.z, 0, -n.x).multiplyScalar(into * 4);
+    this.game.shudder?.(Math.min(0.8, 0.15 + into * 0.12), 40, h.side);
+    this.voice(t, Math.min(1, into / 4));
+  }
+
+  // Kroppen din dytter det som ligger på gulvet.
+  kick(t, head, dt) {
+    if (t.at.y > 0.6) return;
+    const [dx, dz] = [t.at.x - head.x, t.at.z - head.z];
+    const far = Math.hypot(dx, dz);
+    const fast = this.wasAt ? Math.hypot(head.x - this.wasAt.x, head.z - this.wasAt.z) / Math.max(dt, 0.001) : 0;
+    if (t === this.toys.at(-1)) this.wasAt = { x: head.x, z: head.z };
+    if (far > 0.26 + t.r || far < 1e-3 || fast < 0.3) return;
+    if (this.crated(t)) return;
+    const push = Math.min(5, fast * 1.25);
+    if ((t.speed.x * dx + t.speed.z * dz) / far > push) return;
+    t.speed.set((dx / far) * push, Math.max(t.speed.y, 0.25 * push), (dz / far) * push);
+    t.rest = 0;
+    this.voice(t, Math.min(0.8, push / 5));
+  }
+
+  move(t, dt) {
+    const { at, speed } = t;
+    const before = at.y;
+    speed.y -= FALL * dt;
+    if (t.air && !t.sure) speed.multiplyScalar(Math.exp(-t.air * 0.5 * dt));
+    at.addScaledVector(speed, dt);
+    // Gjennom ringen, ovenfra.
+    if (before >= HOOP.y && at.y < HOOP.y && Math.hypot(at.x - HOOP.x, at.z - HOOP.z) < RING) this.goal(t);
+    // Veggene, gulvet og taket.
+    for (const axis of ['x', 'y', 'z']) {
+      const [low, high] = [ROOM.min[axis] + t.r, ROOM.max[axis] - t.r];
+      if (at[axis] < low) { at[axis] = low; this.bounce(t, n.set(0, 0, 0).setComponent('xyz'.indexOf(axis), 1)); }
+      if (at[axis] > high) { at[axis] = high; this.bounce(t, n.set(0, 0, 0).setComponent('xyz'.indexOf(axis), -1)); }
+    }
+    for (const b of this.boxes) {
+      b.clampPoint(at, v);
+      const gap = v.distanceTo(at);
+      if (gap >= t.r) continue;
+      if (gap < 1e-5) { at.y = b.max.y + t.r; this.bounce(t, n.set(0, 1, 0)); continue; }
+      n.copy(at).sub(v).divideScalar(gap);
+      at.addScaledVector(n, t.r - gap);
+      this.bounce(t, n);
+    }
+    // Kanten av ringen.
+    const out = Math.hypot(at.x - HOOP.x, at.z - HOOP.z);
+    if (out > 1e-3 && Math.abs(at.y - HOOP.y) < 0.3 && !t.sure) {
+      v.set(HOOP.x + ((at.x - HOOP.x) / out) * RING, HOOP.y, HOOP.z + ((at.z - HOOP.z) / out) * RING);
+      const gap = v.distanceTo(at);
+      if (gap < t.r * 0.8 && gap > 1e-4) { n.copy(at).sub(v).divideScalar(gap); at.addScaledVector(n, t.r * 0.8 - gap); this.bounce(t, n); }
+    }
+    const spin = t.spin.length();
+    if (spin > 0.05) t.mesh.quaternion.premultiply(turn.setFromAxisAngle(n.copy(t.spin).divideScalar(spin), spin * dt));
+  }
+
+  bounce(t, normal) {
+    const into = -t.speed.dot(normal);
+    if (into <= 0) return;
+    t.sure = false;
+    const spring = into > 0.5 ? t.spring : 0;
+    t.speed.addScaledVector(normal, into * (1 + spring));
+    if (into > 0.7) this.voice(t, Math.min(1, into / 6));
+    if (normal.y < 0.7) return;
+    // Den ruller bortover og stopper etter hvert.
+    const grip = into > 0.5 ? 0.94 : t.voice === 'ball' ? 0.994 : 0.95;
+    t.speed.x *= grip;
+    t.speed.z *= grip;
+    t.spin.set(t.speed.z / t.r, 0, -t.speed.x / t.r).multiplyScalar(t.voice === 'ball' ? 1 : 0.4);
+    if (t.speed.length() < 0.12) { t.speed.set(0, 0, 0); t.spin.set(0, 0, 0); t.rest = 1; }
+  }
+
+  // To leker kan ikke være på samme sted.
+  apart(held) {
+    const { toys } = this;
+    for (let i = 0; i < toys.length; i++) for (let k = i + 1; k < toys.length; k++) {
+      const [a, b] = [toys[i], toys[k]];
+      const far = n.copy(b.at).sub(a.at).length();
+      const deep = a.r + b.r - far;
+      if (deep <= 0 || far < 1e-4 || (a.rest && b.rest)) continue;
+      n.divideScalar(far);
+      const into = a.speed.dot(n) - b.speed.dot(n);
+      for (const [t, s] of [[a, -1], [b, 1]]) {
+        if (held.includes(t)) continue;
+        t.at.addScaledVector(n, (s * deep) / 2);
+        if (into > 0.2) { t.speed.addScaledVector(n, s * into * 0.8); t.rest = 0; }
+      }
+    }
+  }
+
+  goal(t) {
+    const { game } = this;
+    this.score++;
+    this.draw();
+    t.speed.x *= 0.25;
+    t.speed.z *= 0.25;
+    const at = v.copy(HOOP).applyMatrix4(this.group.matrixWorld).clone();
+    game.sound?.from('jubel', at.toArray(), { level: 0.7, reach: 5 });
+    game.sound?.once(this.score % 5 ? 'ping' : 'sjimp-glad');
+    game.shudder?.(0.5, 120);
+    game.sparks?.burst(22, 0, (d) => {
+      d.at.copy(at);
+      d.speed.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(4);
+    });
+  }
+
+  // Lyden når en leke treffer noe. Anda piper.
+  voice(t, force) {
+    const { sound } = this.game;
+    const now = this.lobby.time;
+    if (!sound || now - t.last < 0.07 || force < 0.08) return;
+    t.last = now;
+    const at = v.copy(t.at).applyMatrix4(this.group.matrixWorld).toArray();
+    if (t.voice === 'and') squeak(sound, at, force);
+    else if (t.voice === 'ball') boing(sound, at, force, t.r);
+    else sound.from('bit', at, { level: 0.5 * force, rate: 0.8 });
+  }
+
+  dispose() {
+    removeEventListener('mousedown', this.click);
+    for (const t of this.toys) t.mesh.geometry.dispose();
+    this.set.geometry.dispose();
+    this.map.dispose();
+    this.shade.geometry.dispose();
+    this.shade.removeFromParent();
+  }
+}
+
+// En tone som bøyer seg fra den ene høyden til den andre.
+function tone(sound, at, { type, from, to, long, level }) {
+  const { context } = sound;
+  if (!context || context.state === 'closed') return;
+  const [note, gain, now] = [new OscillatorNode(context, { type, frequency: from }), new GainNode(context, { gain: 0 }), context.currentTime];
+  note.frequency.exponentialRampToValueAtTime(to, now + long);
+  gain.gain.linearRampToValueAtTime(level, now + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0008, now + long);
+  const panner = sound.way(at, 3);
+  note.connect(gain).connect(panner);
+  note.start(now);
+  note.stop(now + long + 0.02);
+  note.onended = () => panner.disconnect();
+}
+
+const boing = (sound, at, force, r) => tone(sound, at, { type: 'sine', from: 34 / r, to: 15 / r, long: 0.16, level: 0.5 * force });
+
+function squeak(sound, at, force) {
+  tone(sound, at, { type: 'triangle', from: 900, to: 1750, long: 0.11, level: 0.3 * force });
+  setTimeout(() => { if (!sound.stopped) tone(sound, at, { type: 'triangle', from: 1650, to: 1000, long: 0.13, level: 0.22 * force }); }, 120);
+}

@@ -6,7 +6,9 @@ import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
 import { ApeWall } from './figurrom.js';
 import { BanHammer } from './hammer.js';
+import { HatWall, letDown, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
+import { CD, CRATE, CW, FLOOR, Toys } from './leker.js';
 import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
 import { NuggetBoard, crown } from './samling.js';
@@ -298,6 +300,8 @@ export class Lobby {
     this.makeFarWall();
     this.makeWalls();
     this.makeApeWall();
+    this.hats = new HatWall(this.game, this.wall(this.group, 2.85, 0, 0));
+    this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.nuggets = new NuggetBoard(this.wall(this.group, WIDE[0], 3, Math.PI / 2));
     // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
     this.hidden = new THREE.Group();
@@ -336,6 +340,7 @@ export class Lobby {
     if (furniture && !furniture.lobby) {
       furniture.lobby = true;
       furniture.add(FITTINGS.map(([, x, z, turn, wide, deep]) => ({ ...at(x + Math.sin(turn) * deep / 2, z), turn: turn + turned, wide, deep, high: 1.4 })));
+      furniture.add([{ ...at(CRATE.x, CRATE.z), turn: turned, wide: CW * 2, deep: CD * 2, high: FLOOR }]);
     }
     game.cold = true;
   }
@@ -807,6 +812,7 @@ export class Lobby {
     if (!this.masks && game.dress) this.makeMonsterBoard();
     this.nuggets.update();
     this.fan?.userData.spin(delta);
+    wearHat(game.me, delta);
     crown(game.me);
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
@@ -818,7 +824,7 @@ export class Lobby {
     this.cabinet.rotation.z = this.knock > 0 ? 0.012 * Math.sin(this.time * 41) * (this.knock % 0.55 > 0.35) : 0;
     this.panic = Math.max(0, this.panic - delta);
     this.screens.uniforms.uPanic.value = Math.min(1, this.panic, (5 - this.panic) * 2);
-    if (z > 0) this.apes.update(delta);
+    if (z > 0) { this.apes.update(delta); this.hats.update(delta); }
     if (z > 0 || this.where() !== 'bak') return;
     const wing = Math.abs(x) < 0.7 ? '' : `${z > -5 ? 'nær' : 'langt'} ${x > 0 ? 'høyre' : 'venstre'}`;
     for (const [buttons, place, act] of [[this.buttons, 'nær høyre', this.press], [this.masks, 'langt venstre', this.choose]]) {
@@ -850,6 +856,9 @@ export class Lobby {
     this.hammer.dispose();
     this.buttons.dispose();
     this.apes.dispose();
+    this.hats.dispose();
+    letDown();
+    this.toys.dispose();
     this.nuggets.dispose();
     this.computer.dispose();
     this.masks?.dispose();
