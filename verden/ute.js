@@ -6,6 +6,7 @@ import * as look from './flater.js';
 import { House, lid, windows } from './hus.js';
 import { country, trees } from './utenfor.js';
 import { buildMeadow, lanterns } from './eng.js';
+import { roll } from './smaatt.js';
 
 const FENCE = 7;        // høyden på kraftfeltet ytterst
 const TUFTS = 2300;
@@ -13,7 +14,6 @@ const BANKS = { many: 46, size: (r) => [7 + 5 * r, 1.7 + 1.3 * r], lift: 0.75 };
 const WAITING = { many: 16, size: (r) => [1, 2.3 + 0.5 * r], lift: 0 };
 
 // Like tall hver gang, så gresset står på samme sted.
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 // Fargene husene er malt i om dagen, i samme rekkefølge som i flater.js.
 export const HOUSE_COLOURS = ['yellow', 'red', 'blue', 'pink'];

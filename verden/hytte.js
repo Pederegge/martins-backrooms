@@ -232,7 +232,7 @@ export class Hut {
 
   // Det man kan stå på, gå i og klatre på.
   body(part, gone = false) {
-    const [kind, i, j, k, d] = part;
+    const [kind, , , , d] = part;
     const { bane } = this;
     const { at: [x, y, z] } = part.pose ?? this.pose(part);
     if (!gone) {

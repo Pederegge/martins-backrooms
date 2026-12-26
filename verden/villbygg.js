@@ -9,6 +9,7 @@ import { MOODS, Pile, falling, grit, gritMany, picture, tuftsOfPalm, cards } fro
 import { Terrain } from './terreng.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
 import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
+import { leaf } from './tretopp.js';
 
 // Sola står fast mens den er oppe, og månen står et annet sted. Skyggene tegnes på nytt når de bytter, midt i skumringen.
 export const SUN = [-0.55, 0.62, -0.42];
@@ -19,20 +20,7 @@ MOODS.jungelskumring = { low: [0.07, 0.085, 0.15], glow: [0.2, 0.13, 0.2], high:
 MOODS.jungelmorke = { ...MOODS.jungelskumring, way: MOON };
 MOODS.jungelnatt = { low: [0.03, 0.055, 0.085], glow: [0.075, 0.125, 0.18], high: [0.008, 0.016, 0.045], sun: [0.32, 0.46, 0.68], soft: [0.07, 0.1, 0.155], way: MOON, thick: 0.0115 };
 
-const LEAF = { branch: [0, 0.5, 0.5, 0.5], fern: [0.5, 0.5, 0.25, 0.5], broad: [0.75, 0.5, 0.25, 0.5], vine: [0, 0, 0.25, 0.5], flower: [0.25, 0, 0.25, 0.5] };
 const CHUNK = 38;
-
-// Et blad eller en grein fra arket, festet i at og med retningen out.
-export function leaf(pile, kind, at, out, size, tint, twist = 0) {
-  const [u, v, w, h] = LEAF[kind];
-  const way = new THREE.Vector3(...out).normalize();
-  const side = new THREE.Vector3(0, 1, 0).cross(way);
-  if (side.lengthSq() < 0.01) side.set(1, 0, 0);
-  side.normalize().applyAxisAngle(way, twist).multiplyScalar((size * w) / h / 2);
-  const p = (s, t) => [at[0] + side.x * s + way.x * size * t, at[1] + side.y * s + way.y * size * t, at[2] + side.z * s + way.z * size * t];
-  const e = 0.004;
-  pile.quad(p(-1, 0), p(1, 0), p(1, 1), p(-1, 1), tint, [[u + e, v + e], [u + w - e, v + e], [u + w - e, v + h - e], [u + e, v + h - e]]);
-}
 
 // En klynge med løv, mørk innerst og nederst. many er antall greiner.
 export function bush(pile, [x, y, z], wide, many, seed, tone = 1, tint = [0.9, 1.05, 0.55]) {

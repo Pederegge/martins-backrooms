@@ -39,6 +39,7 @@ import { bowMesh } from '../monstre/bue.js';
 import { memoryCard } from '../monstre/armband.js';
 import { SKILLS } from '../monstre/evner.js';
 import { BAD, DIM, ON, blank, cells, ghost, heart, piece, plasma, write } from './teknikk.js';
+import { clock } from './smaatt.js';
 
 const PIECES = 4;
 const MOST_LIVES = 7;    // så mange kan du ha hvis du er heldig
@@ -60,7 +61,6 @@ const KNOCK = 4.5;       // så nær en stengt port får du vite hva den venter 
 const TOO_LATE = {
   havet: 'It is coming!', storm: 'It is angry!', arena: 'More of them!',
 };
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // En perle i et åpent skjell.
 function pearlShell() {

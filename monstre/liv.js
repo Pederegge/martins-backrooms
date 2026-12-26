@@ -1,5 +1,6 @@
 // Det som gjør apen levende: øyne med dybde og glans, blunking, et blikk som søker deg, og ører som rykker til.
 import * as THREE from 'three';
+import { between } from '../verden/smaatt.js';
 
 export const EYE = 'Øye'; // materialet på øynene. Bildet på det er bare iris og pupill
 
@@ -118,7 +119,6 @@ export const MOODS = {
   scared: [0, 0.9, 0.35, 0.4], horror: [0, 1, 0.7, 0.95], sad: [0, 0, 1, 0], brave: [0, 0, -0.8, 0.45], grin: [0.3, 1, -1, 1], // en kopi som har sluttet å late som
 };
 
-const between = (a, b) => a + Math.random() * (b - a);
 const [v, w] = [new THREE.Vector3(), new THREE.Vector3()];
 const q = new THREE.Quaternion();
 const Z = new THREE.Vector3(0, 0, 1);

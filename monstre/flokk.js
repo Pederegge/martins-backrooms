@@ -4,6 +4,7 @@
 import { ATTACKS, Attack, Shock, attackOf } from './angrep.js';
 import { LATE, weaponOf } from './duell.js';
 import { Rocks } from './stein.js';
+import { clamp, wrap } from '../verden/smaatt.js';
 
 const WAIT = 3.6;        // så langt fra deg går de som venter, i meter
 const SPIT = 6;          // og så langt unna holder den seg som spytter
@@ -22,9 +23,6 @@ const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
 // firm er hvor mye mer som skal til før de mister balansen,
 // og med steady over 0 fullfører de tunge slagene selv om du treffer dem etter at retningen er låst.
 export const CALM = { together: 1, pause: 1, windup: 1, steady: 0, firm: 1 };
-
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 export class Crowd {
   // slam(at) kalles når noen slår i bakken, så spillet kan sprute støv og riste i kontrolleren.
@@ -153,7 +151,7 @@ export class Crowd {
       const { brushed } = m;
       m.brushed = false;
       if (!attack) continue;
-      // Et vanlig treff stopper heller ikke det som tar sats. Treffer du når det lyser rødt, mister det balansen i stedet, se jaktspill.js.
+      // Et vanlig treff stopper heller ikke det som tar sats. Treffer du når det lyser rødt, mister det balansen i stedet, se kampspill.js.
       const firm = attack.locked ? pace.steady > 0 && attack.how.heavy : brushed && m.kind.health > 1;
       if (firm && attack.stood && !attack.spent && !m.frozen && !(m.opened > 0) && hunter.stun > 0) {
         hunter.stun = 0;

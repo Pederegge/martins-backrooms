@@ -5,6 +5,7 @@ import * as look from './flater.js';
 import { CELL } from './bane.js';
 import { Furniture } from './moebler.js';
 import { loadBelongings } from './stueting.js';
+import { between, pick, wrap } from './smaatt.js';
 
 // size er hvor stor den er mot modellen, big om den trenger en hel vegg, often hvor ofte den står i rommene, og eyes hvor høyt oppe øynene sitter, fra 0 til 1.
 export const KINDS = {
@@ -32,9 +33,6 @@ const CLOSE = 0.07;      // så nær veggen står de, i meter
 const EYES = 14;         // så mange øyepar kan være åpne samtidig
 const LIT = 0.28;        // høyden lyset måles i, over tingen
 
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
-const between = (a, b) => a + Math.random() * (b - a);
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 export const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // nord, øst, sør og vest
 
 const matrix = new THREE.Matrix4();

@@ -24,7 +24,6 @@ export class Elbowroom {
   }
 
   push({ x, z }, size) {
-    const { bane } = this;
     const reach = Math.min(1.2, size);
     let [px, pz] = [0, 0];
     for (const [dx, dz] of AROUND) {

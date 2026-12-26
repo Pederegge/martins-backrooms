@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { LAMP, WARN, piece } from './teknikk.js';
+import { roll } from './smaatt.js';
 
 const FALL = 5.5;       // sekunder til alt har falt
 const LOW = 0.75;       // så høye ruiner står igjen. De viser hvor man fortsatt ikke kan gå
@@ -10,8 +11,6 @@ const BLOCKS = 170;
 const NEARBY = 24;      // så langt unna skinner kula før du skal skyte den, i meter
 const CALM = new THREE.Color(LAMP); // lampene på konsollen, og fargen de får når den er skutt i stykker
 const HURT = new THREE.Color(WARN);
-
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 // Et eget eksemplar uten uniforms, for de skal deles, og speilbildene i dem kan ikke kopieres.
 function twin(material) {

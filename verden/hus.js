@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { CELL, GRASS, HEIGHT } from './bane.js';
 import { dusk } from './lys.js';
 import * as look from './flater.js';
+import { roll } from './smaatt.js';
 
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 export const OUT = 0.1;                       // veggene på kartet er så tykke ut fra streken
 const EAVES = 0.45;                           // så langt stikker taket ut
 const [WHITE, WOOD, STONE, DARK] = [0, 1, 2, 3]; // stripene i hus-list.webp
