@@ -12,7 +12,7 @@ export const NAME = 'Mango'; // valgt av Peder og Martin
 const WORDS = {
   'That is you.': `That is you.\nI am ${NAME}!`,
   'They found you. RUN!': 'They found us! RUN!',
-  'They took your friends!\nFind the 4 key pieces.': 'They took our friends!\nFind the 4 key pieces.',
+  'They took your friends!\nFollow the lights.': 'They took our friends!\nFollow the lights.',
   'Keep your friends alive!\nPull out the sword.': 'Keep our friends alive!\nPull out the sword.',
   'It is locked in with you.': 'It is locked in with us!',
   'They know where you are.': 'They know where we are!',

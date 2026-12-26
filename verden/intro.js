@@ -1,5 +1,5 @@
-// Starten: du er en sjimpanse i jungelen, ser deg selv i en sølepytt og lærer å bevege deg. Tre venner leker rundt deg.
-// Etterpå er du i den store jungelen, og der blir du så lenge du vil. Klatrer du opp på stubben, se villstubbe.js, tar UFO-en deg.
+// Starten: du er en sjimpanse i jungelen, ser deg selv i en sølepytt, og Kiki kommer og gir deg en klem. Så leder de tre vennene dine deg
+// kjapt gjennom aperiket, se leder.js, og dere klatrer opp i trekronene. Utsiktspunktet der er på et annet kart, se utsikt.js. Der tar UFO-en dere.
 // Da fortsetter filmen her, der du ser deg selv i strålen utenfra.
 import * as THREE from 'three';
 import { Film, heldSkip } from './film.js';
@@ -10,11 +10,11 @@ import { isNew } from './lagret.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, earth, restSpace, shader } from './kosmos.js';
 import { LOGO, logoTexture } from './logo.js';
+import { Leaders, friends } from './leder.js';
 import { Lessons } from './ovelser.js';
 import { Puddle } from './pytt.js';
 import { Bay } from './skiprom.js';
 import { HIGH, Ufo } from './ufo.js';
-import { FRIENDS, Mate } from './apeliv.js';
 import { Cuddle } from './kos.js';
 import { loadApes } from './ape.js';
 import { wood } from './hjemkomst.js';
@@ -23,8 +23,9 @@ import { apeFile } from '../monstre/valgt.js';
 import { aim } from '../monstre/kropp.js';
 
 export const SEEN = 'chimps.intro-3'; // introen kan hoppes over når den er sett én gang. Får den nye scener, skal alle se dem
-const LONGEST = 129;    // sekunder før du er i den store jungelen uansett
-const PLAY = [[29.4, 45.6], [32.8, 44.8], [31.3, 42.6], [33.9, 42.4]]; // der de sitter i starten, i meter
+const LONGEST = 150;    // sekunder før du er oppe i trekronene uansett
+const ALONE = 4;        // sekunder etter pytten før du går uten vennene, hvis de ikke er kommet
+const PLAY = [[29.1, 46.4], [33.1, 48.4], [30.9, 45.8]]; // der de leker i starten, i meter. Kiki er nærmest
 // Sett utenfra, i sekunder: apen går inn i skipet, strålen slukkes, og skipet skyter av gårde.
 const [INSIDE, SHUT, GONE, SEEN_IT] = [6, 6.5, 7.6, 9.6];
 const [ASIDE, ABOVE] = [11.5, 7.5]; // så langt unna og så høyt over bakken ser du det fra
@@ -103,7 +104,7 @@ export class Intro extends Film {
   outdoors() {
     const { game } = this;
     this.home = game.bane;
-    const bane = jungleMap();
+    const bane = jungleMap({ tree: this.part === 'lek' });
     game.bane = this.bane = bane;
     bane.eyes = () => game.head.y;
     game.trip.free = true;
@@ -131,41 +132,33 @@ export class Intro extends Film {
     }
   }
 
-  // Pytten, og de fire vennene dine slik de var før romvesenene kom.
+  // Pytten, og de tre vennene dine slik de var før romvesenene kom.
   company() {
     this.mates = [];
     if (!this.game.me) return;
     this.puddle = new Puddle(this.game, this.bane, this.world, this.jungle.uniforms, this.game.me.figure.light);
-    this.place = wood(this.bane, { x: 31, z: 44.5, r: 3.5 });
+    this.place = wood(this.bane, { x: 31, z: 45.6, r: 2.6 });
     const { light } = this.game.me.figure;
     loadApes().then((file) => {
       if (this.over) return;
-      this.mates = FRIENDS.map((who) => { const { id } = who; return Object.assign(new Mate(file, light, this.world, this.place, { x: PLAY[id][0], z: PLAY[id][1], heading: id, who, legs: true, sound: this.game.sound }), { id }); });
+      this.place.perches = []; // de skal være der du er, og ikke oppe i et tre
+      this.mates = friends(file, light, this.world, this.place, this.game.sound, PLAY);
       this.cuddle = new Cuddle(this.game);
       this.game.cold = true;
     }).catch((error) => console.error(error)); // da er du alene i jungelen
   }
 
-  // Mens du lærer å gå, leker de der du er.
+  // Mens du velger på skiltet, leker de og holder seg unna det, så ingen står foran knappene. Etterpå leder de deg.
   play(delta) {
-    const { game: { head }, place } = this;
+    const { game, game: { head }, place, lessons, puddle } = this;
     if (!place) return;
-    if (this.puddle?.done) Object.assign(place.home, { x: head.x, z: Math.max(17, head.z - 3), r: 4 });
-    // Mens du velger på skiltet, holder de seg unna det, så ingen står foran knappene.
-    const board = this.lessons?.choice && this.lessons.board.visible ? this.lessons.board.position : null;
+    const board = lessons.choice && lessons.board.visible ? lessons.board.position : null;
     this.open ??= place.free;
     place.free = board ? (x, z) => this.open(x, z) && !inFront(x, z, head, board) : this.open;
-    if (board) {
-      for (const m of this.mates) {
-        if (m.act?.name === 'seek') m.leave();
-        const { chimp } = m;
-        if (inFront(chimp.x, chimp.z, head, board)) { const side = (chimp.x - head.x) * (board.z - head.z) - (chimp.z - head.z) * (board.x - head.x) > 0 ? 1 : -1; const l = Math.hypot(board.x - head.x, board.z - head.z) || 1; chimp.x += (side * (board.z - head.z) / l) * 1.6 * delta; chimp.z -= (side * (board.x - head.x) / l) * 1.6 * delta; }
-      }
-    } else if (this.puddle?.done && this.mates.length) this.cuddle.update(delta, this.mates);
-    for (const m of this.mates) {
-      const far = Math.hypot(place.home.x - m.x, place.home.z - m.z);
-      m.update(delta, head, far > 8 || (m.coming && far > 3) ? { ...place.home, close: 3 } : null);
-    }
+    if (lessons.choice) { for (const m of this.mates) m.update(delta, head, null); return; }
+    if (!this.mates.length) return;
+    this.leaders ??= new Leaders(game, { mates: this.mates, cuddle: this.cuddle, puddle, lessons });
+    this.leaders.update(delta);
   }
 
   // Slik er jungelen når strålen har deg.
@@ -266,7 +259,7 @@ export class Intro extends Film {
     const dark = Math.max(this.dark, Math.min(1, this.leaving / 0.5));
     game.veil.visible = dark > 0;
     game.veil.material.opacity = dark;
-    if (this.leaving > 0.6) { if (this.exit === 'jungle') this.roam(); else this.finish(); }
+    if (this.leaving > 0.6) { if (this.exit === 'jungle') this.roam(); else if (this.exit === 'top') this.rise(); else this.finish(); }
   }
 
   finish() {
@@ -276,22 +269,29 @@ export class Intro extends Film {
     this.game.wake();
   }
 
-  // Ut i den store jungelen. Der blir du til du klatrer opp på stubben, eller går gjennom porten til lobbyen.
-  roam() {
+  // Ut i den store jungelen, for den som har låst den opp.
+  roam() { this.leave({ to: 'jungel', dark: true }); }
+
+  // Opp over trekronene, der dere ser utover alt sammen. Der kommer UFO-en.
+  rise() { this.leave({ to: 'krone', dark: true, first: true }); }
+
+  leave(target) {
     if (this.over) return;
     this.over = true;
     this.game.quest.unmet = true;
-    this.game.whisk({ to: 'jungel', dark: true, first: true });
+    this.game.whisk(target);
   }
 
-  // Sol i jungelen. Først velger du hva du vil. Så ser du deg selv i pytten, og lærer å gå, skyve deg opp og klatre.
+  // Sol i jungelen. Du ser deg selv i pytten og får en klem, og så løper, hopper og klatrer du sammen med vennene dine.
   lek(delta, t) {
     this.stand();
     const { lessons, puddle } = this;
     const asks = Boolean(lessons.choice);
+    const met = !puddle || (puddle.done && (this.leaders?.met ?? this.waited > ALONE)); // vennene kan være trege å laste
+    if (puddle?.done) this.waited = (this.waited ?? 0) + delta;
     if (!asks && lessons.answer === 'learn') puddle?.update(delta);
-    if (asks || (puddle && !puddle.done)) this.time = Math.min(t, 1.9); // klokka venter til du har valgt og sett deg selv
-    if (asks || !puddle || puddle.done) lessons.update(delta);
+    if (asks || !met) this.time = Math.min(t, 1.9); // klokka venter til du har valgt og sett deg selv
+    if (asks || met) lessons.update(delta);
     this.play(delta);
     this.dark = 1 - smooth(t, 0, 1.8);
     this.steps(delta);
@@ -299,7 +299,7 @@ export class Intro extends Film {
     if (this.hint?.update(delta)) { this.hint.mesh.visible = false; this.game.sound.once('knapp'); this.exit = 'lobby'; this.leaving = delta; return; }
     if (lessons.answer !== 'learn') this.exit = lessons.answer;
     else if (t < LONGEST && !lessons.done) return;
-    else this.exit = 'jungle';
+    else { this.exit = 'top'; this.game.sound.once('blader'); }
     this.leaving = delta;
   }
 

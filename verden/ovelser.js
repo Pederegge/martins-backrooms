@@ -1,21 +1,23 @@
 // Øvelsene i jungelen: en banan å ta, og to lysende hender som viser hvordan du beveger deg.
 import * as THREE from 'three';
-import { LOG, STUMP } from './jungel.js';
+import { LOG, TREE } from './jungel.js';
+import { isOpen } from './laaser.js';
 import { GLOWING, canvasTexture, shader, solid } from './kosmos.js';
 import { Buttons } from './knapper.js';
 import { ghost, handShape } from './viserhender.js';
 
-const PATIENCE = [26, 14, 30, 40]; // sekunder før du får gå videre uten bananen
-const AFTER = 2.5;             // sekunder etter den siste bananen før det blir mørkt, og du er i den store jungelen
+const PATIENCE = [20, 12, 22, 34]; // sekunder før du får gå videre uten bananen
+const AFTER = 0.2;             // sekunder etter at du er oppe i løvet, før dere er på toppen
+const LEAVES = 2.3;            // så høyt må øynene dine opp fra bakken før løvet lukker seg rundt deg
 const ANSWER = 25;             // svarer du ikke, begynner øvelsene
-// Det første du velger. go er dit du skal: øvelsene her, den store jungelen eller rett til lobbyen.
+// Det første du velger når du ikke er ny. go er dit du skal: turen med vennene dine, den store jungelen eller rett til lobbyen.
 const CHOICES = [
-  { go: 'learn', words: ['LEARN', 'TO MOVE'], ink: '#ffd257', colour: '#ffc83a' },
+  { go: 'learn', words: ['PLAY', 'THE START'], ink: '#ffd257', colour: '#ffc83a' },
   { go: 'jungle', words: ['PLAY IN', 'THE JUNGLE'], ink: '#7dffb0', colour: '#35e07a' },
   { go: 'lobby', words: ['SKIP TO', 'THE LOBBY'], ink: '#8fd0ff', colour: '#3aa0ff' },
 ];
 const WIDE = 960;
-const across = (i) => (i - (CHOICES.length - 1) / 2) * 0.31; // meter fra midten av skiltet
+const across = (i, many) => (i - (many - 1) / 2) * 0.31; // meter fra midten av skiltet
 const AGAIN = 9;               // så ofte kommer beskjeden på nytt
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -24,7 +26,7 @@ const LESSONS = [
   { show: 'walk', x: 31.4, z: 45, up: 0.75, vr: 'Pull yourself forward\nwith your hands!', screen: 'W A S D to walk' },
   { show: 'fast', x: 31, z: LOG + 1.9, up: 0.75, vr: 'Faster!\nLeft, right, left, right.', screen: 'Hold SHIFT to run' },
   { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Push down with both hands!', screen: 'V to jump' },
-  { show: 'climb', x: STUMP.x, z: STUMP.z, up: STUMP.top + 0.6, vr: 'Squeeze to hold on.\nPull yourself up!', screen: 'Hold V to climb' },
+  { show: 'climb', x: TREE.x, z: TREE.z + TREE.r + 0.3, up: 2.9, vr: 'Squeeze to hold on.\nPull yourself up!', screen: 'Hold V to climb' },
 ];
 
 function bananaShape() {
@@ -67,7 +69,7 @@ export class Lessons {
     if (fresh) this.answer = 'learn'; else this.ask();
   }
 
-  // Først får du velge: lære å bevege deg, leke i jungelen, eller hoppe rett til lobbyen.
+  // Først får du velge. Den store jungelen står der bare når den er låst opp.
   ask() {
     const { pen, map } = canvasTexture(WIDE, 440);
     pen.fillStyle = '#17120c';
@@ -84,8 +86,9 @@ export class Lessons {
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.44), new THREE.MeshBasicMaterial({ map }));
     board.add(sign);
     const { game } = this;
-    this.choice = new Buttons(game, CHOICES.map(({ words, ink, colour }, i) => {
-      const x = WIDE / 2 + across(i) * 1000;
+    this.choices = CHOICES.filter(({ go }) => go !== 'jungle' || isOpen('jungel'));
+    this.choice = new Buttons(game, this.choices.map(({ words, ink, colour }, i, { length }) => {
+      const x = WIDE / 2 + across(i, length) * 1000;
       pen.fillStyle = ink;
       pen.font = '800 44px system-ui, sans-serif';
       words.forEach((word, k) => pen.fillText(word, x, 296 + 48 * k, 280));
@@ -96,7 +99,7 @@ export class Lessons {
       }
       const material = solid(colour, { light: [0.7, 0.6, 0.4], shine: 1, glow: 0.35 });
       const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.056, 0.05, 24), material);
-      const place = new THREE.Vector3(across(i), 0.035, 0.035);
+      const place = new THREE.Vector3(across(i, length), 0.035, 0.035);
       mesh.rotation.x = Math.PI / 2;
       mesh.position.copy(place);
       board.add(mesh);
@@ -128,7 +131,7 @@ export class Lessons {
     if (answer < 0) return;
     game.sound.once('knapp');
     this.close();
-    this.answer = CHOICES[answer].go;
+    this.answer = this.choices[answer].go;
     if (this.answer === 'learn') this.group.visible = true;
   }
 
@@ -161,7 +164,7 @@ export class Lessons {
     this.halo.lookAt(game.head);
     this.show(l, at);
     const hands = Object.values(game.hands()).map((h) => h.position);
-    const got = game.head.distanceTo(at) < 0.8 || hands.some((h) => h.distanceTo(at) < 0.38);
+    const got = l.show === 'climb' ? game.head.y > this.bane.earthAt(l.x, l.z) + LEAVES : game.head.distanceTo(at) < 0.8 || hands.some((h) => h.distanceTo(at) < 0.38);
     if (!got && this.time < PATIENCE[this.now]) return;
     if (got) {
       this.eaten++;
@@ -206,9 +209,9 @@ export class Lessons {
         const u = (t * 0.55 + i * 0.5) % 1;
         const pull = u < 0.55 ? smooth(u, 0, 0.55) : 1 - smooth(u, 0.55, 1);
         const out = u < 0.55 ? 0 : Math.sin(((u - 0.55) / 0.45) * Math.PI);
-        const low = this.bane.earthAt(STUMP.x, STUMP.z);
-        put(hand, side * 0.26, 0, STUMP.r + 0.1 + 0.16 * out, 1.35, new THREE.Vector3(STUMP.x, 0, STUMP.z));
-        const reach = Math.min(STUMP.top - 0.4, Math.max(1.5, head.y - low + 0.75));
+        const low = this.bane.earthAt(TREE.x, TREE.z);
+        put(hand, side * 0.26, 0, TREE.r + 0.1 + 0.16 * out, 1.35, new THREE.Vector3(TREE.x, 0, TREE.z));
+        const reach = Math.min(3.4, Math.max(1.5, head.y - low + 0.75));
         hand.position.y = low + reach - 0.75 * pull;
       }
     });

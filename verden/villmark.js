@@ -4,6 +4,7 @@
 // Alt er i meter. x går mot øst og z mot sør. Leiren er i midten, lagunen i nord, byggeplassen i vest, kjempetrærne i øst,
 // soppskogen i sørøst og ruinene i sørvest.
 import { CELL } from './bane.js';
+import { addSecrets } from './skjult.js';
 import { Height } from './hemmelig.js';
 import { Terrain, bumps } from './terreng.js';
 
@@ -305,7 +306,7 @@ export class Wild extends Height {
       const h = Terrain.heightOf(p, x, z);
       if (y < h - 0.02 && y > h - (p.thick ?? 50)) return true;
     }
-    for (const w of near.panels) if (!w.ladder && y > w.lo && y < w.hi && Terrain.gap([w.ax, w.az, w.bx, w.bz], x, z) < 0.07) return true;
+    for (const w of near.panels) if (!w.ladder && !w.leaf && y > w.lo && y < w.hi && Terrain.gap([w.ax, w.az, w.bx, w.bz], x, z) < 0.07) return true;
     return false;
   }
 
@@ -313,7 +314,7 @@ export class Wild extends Height {
     const near = this.close(x, z);
     if (!near) return null;
     const reach = hung ? 0.36 : 0.19;
-    for (const w of near.panels) if (y > w.lo - 0.1 && y < w.hi + reach + (w.more ?? 0) && Terrain.gap([w.ax, w.az, w.bx, w.bz], x, z) < 0.08 + reach) return w;
+    for (const w of near.panels) if (!w.leaf && y > w.lo - 0.1 && y < w.hi + reach + (w.more ?? 0) && Terrain.gap([w.ax, w.az, w.bx, w.bz], x, z) < 0.08 + reach) return w;
     for (const p of near.pieces) {
       if (x < p.x0 - reach || x > p.x1 + reach || z < p.z0 - reach || z > p.z1 + reach) continue;
       if (Math.min(x - p.x0, p.x1 - x, z - p.z0, p.z1 - z) > 0.3) continue;
@@ -359,6 +360,7 @@ export function trunksOf() {
 export async function wildMap({ name, key, start, gate, chapter }) {
   const { build } = await import('./villbygg.js');
   const bane = new Wild({ name, key, start, pieces: PIECES, trunks: trunksOf(), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
+  addSecrets(bane);
   bane.air = 'dag';
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = chapter;
