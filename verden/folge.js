@@ -33,11 +33,19 @@ const WORDS = {
 const THOUGHTS = { 'You can not move.': 'I can not move.', 'Your legs ...': 'My legs ...' };
 // Beskjeder fra selve spillet, og replikker fra andre, sies ikke av papegøya.
 const NOT_MINE = /^“|^Help me!$| to skip$|^You are the OWNER|^Name tag|did not load|^Look up and push|^V up, C down/;
+// Mango sier det som forklarer noe, og bare første gang på denne enheten. Resten er stille tekst: tall, navn, og alt du har hørt før.
+const HELPS = /\b(find|follow|look|stay|swim|hide|throw|shoot|swing|pull|take|climb|open|keep|free|squeeze|grab|eat|get|steer|dodge|duck|click|hold|touch|protect|save|run to|hit|use|press|space|needs?|remember|locked in|one house|that is you|going down|sleeps|know where|found you|lost|trap|home|catch|wait|back to)\b/i;
+const SCORE = /[+-]\d|points/;
+const HEARD = 'chimps.mango';          // det den har forklart
+const GAP = 5;                         // minst så mange sekunder mellom hver gang den flyr fram
+const TIRED = 2;                       // har du mistet så mange liv på en bane, forklarer den det banen handler om én gang til
+const same = (text) => text.replace(/\d+/g, '#');
 const DANGER = /\bRUN\b|HOLD ON|Hurry|^Shock/;
 
 export function voiceOf(text, game) {
   if (!COMPANION || NOT_MINE.test(text) || game.quest?.chapter?.disguised) return { who: null, text };
   if (THOUGHTS[text]) return { who: 'deg', text: THOUGHTS[text] };
+  if (game.mate && !game.mate.wants(text)) return { who: null, text };
   return { who: 'fugl', text: WORDS[text] ?? text.replace('\nYou are alone.', '\nIt is just us now.') };
 }
 
@@ -47,7 +55,10 @@ const SHOULDER = new THREE.Vector3(-0.25, -0.235, 0.0);
 const FLIGHT = 0.32;                   // sekunder fra skulderen til bobla
 const LETTERS = 34;                    // bokstaver i sekundet når den snakker rolig
 const SYLLABLE = 0.115;                // sekunder mellom stavelsene
-const [CLIPS, CLIP] = [10, 0.25];      // stavelsene i papegoye-prat.mp3
+const VOICE = 'papegoye-prat2';
+const [CLIPS, CLIP] = [12, 0.25];      // stavelsene først i lydfila
+const CALLS = ['skrik', 'kra', 'awak', 'floyt', 'opp', 'trille', 'hvin']; // og så de lengre lydene, i denne rekkefølgen
+const CALL = 0.5;
 const [SHORT, LATE] = [5, 2.5];         // så mange stavelser når det haster, og så mange sekunder for sent kan den begynne
 const HUSH = 1;                        // minst så mange sekunder mellom hver gang den lager lyd
 const [WIDE, TALL, LINE] = [1024, 256, 76];
@@ -185,6 +196,9 @@ export class Companion {
     this.lit = 0;       // sekunder til lyset måles igjen
     this.glow = [0.6, [1, 1, 1]];
     this.glance = { left: 0, yaw: 0, nod: 0, tilt: 0 };
+    this.spoke = -99;   // da den sist fløy fram
+    this.here = { quest: null, lives: 0, lost: 0, told: [] }; // hva som har skjedd på denne banen
+    try { this.heard = new Set(JSON.parse(localStorage.getItem(HEARD)) ?? []); } catch { this.heard = new Set(); }
     if (!COMPANION) return;
     game.scene.add(this.group);
     this.reveal(game.note.material);
@@ -205,6 +219,37 @@ export class Companion {
 
   // Snakker den foran øynene dine nå? Da skal den ikke være med i speil.
   get front() { return this.group.visible && this.out > 0 ? this.group : null; }
+
+  // Skal Mango si dette, eller holder det med teksten?
+  wants(text) {
+    this.notice();
+    const key = same(text);
+    if (text.startsWith('Stuck?')) return true; // du har stått fast lenge, og hjelp.js spør bare én gang på hver bane
+    if (!HELPS.test(text) || SCORE.test(text) || this.heard.has(key) || (this.time - this.spoke < GAP && !DANGER.test(text))) return false;
+    this.heard.add(key);
+    this.here.told.push({ key, at: this.time });
+    this.remember();
+    return true;
+  }
+
+  remember() { try { localStorage.setItem(HEARD, JSON.stringify([...this.heard])); } catch { /* da forklarer den det igjen neste gang */ } }
+
+  // Mister du flere liv på samme bane, får du høre det viktigste én gang til.
+  notice() {
+    const { quest } = this.game;
+    const { here } = this;
+    if (here.quest !== quest) { this.here = { quest, lives: quest?.lives, lost: 0, told: here.told.filter((t) => this.time - t.at < 3) }; return; }
+    if (quest && quest.lives < here.lives) {
+      here.lost++;
+      if (here.lost === TIRED) { for (const { key } of here.told) this.heard.delete(key); here.told = []; this.remember(); }
+    }
+    here.lives = quest?.lives;
+  }
+
+  get struggling() { return this.here.lost >= TIRED; }
+
+  // Et lite pip fra skulderen, uten tekst.
+  chirp() { this.babble(this.game, 1, true); }
 
   // Er det så skummelt at den bare skriker kort?
   get tense() {
@@ -270,7 +315,7 @@ export class Companion {
     const { game } = this;
     const danger = this.tense || DANGER.test(text);
     const again = text === this.last && this.time - this.said < 25;
-    Object.assign(this, { last: text, said: this.time, spoken: 0, letters: text.replace('\n', '').length, danger });
+    Object.assign(this, { last: text, said: this.time, spoke: this.time, spoken: 0, letters: text.replace('\n', '').length, danger });
     this.excited = text.includes('!') || danger;
     this.perch = [((left + 78) / WIDE - 0.5) * 1.1, (tall / 2 / TALL) * 0.275];
     this.chat = danger || again ? 0 : this.letters / LETTERS;
@@ -295,29 +340,51 @@ export class Companion {
     });
   }
 
-  // Tullespråket: korte stavelser i ny rekkefølge hver gang. Spørsmål og rop går opp på slutten.
-  // Er det fare, er det et kort, lyst skrik.
+  // Tullespråket: noen få stavelser som gjentas i nytt mønster og ny tonehøyde hver gang, ofte med et skrik først og plystring eller nebbklikk til slutt.
+  // Er det fare, er det bare et redd hvin.
+  phrase(count, rises, danger) {
+    const any = (list) => list[Math.floor(Math.random() * list.length)];
+    const sound = (name, at, rate) => ({ from: CLIPS * CLIP + CALLS.indexOf(name) * CALL, long: CALL, at, rate });
+    if (danger) return [sound('hvin', 0, 1 + 0.15 * Math.random())];
+    const said = [];
+    let at = 0;
+    if (Math.random() < 0.5) { said.push(sound(any(['skrik', 'kra', 'awak']), 0, 0.95 + 0.2 * Math.random())); at = 0.42; }
+    const words = Array.from({ length: 2 + Math.floor(Math.random() * 2) }, () => Math.floor(Math.random() * CLIPS));
+    const base = 0.92 + 0.2 * Math.random();
+    for (let i = 0; i < count; i++) {
+      const last = i === count - 1;
+      const pick = Math.random() < 0.25 ? Math.floor(Math.random() * CLIPS) : words[i % words.length];
+      said.push({ from: pick * CLIP, long: CLIP, at, rate: base * (1 + 0.16 * Math.sin(i * 1.9) + 0.08 * Math.random()) * (last && rises ? 1.3 : 1) });
+      at += SYLLABLE * (0.85 + 0.3 * Math.random() + (i % words.length === words.length - 1 ? 0.35 : 0));
+    }
+    if (Math.random() < 0.6) said.push(sound(rises ? any(['opp', 'floyt']) : any(['trille', 'floyt', 'kra']), at + 0.06, 0.95 + 0.15 * Math.random()));
+    return said;
+  }
+
   babble(game, count, rises, danger = false) {
-    const { context } = game;
-    if (!game.sound || !context || this.time - this.quiet < HUSH) return;
+    if (this.time - this.quiet < HUSH) return;
     this.quiet = this.time;
+    this.sing(game, this.phrase(count, rises, danger));
+  }
+
+  sing(game, said) {
+    const { context } = game;
+    if (!game.sound || !context) return;
     const from = context.currentTime + FLIGHT * 0.6;
-    load(context, 'papegoye-prat').then((buffer) => {
+    load(context, VOICE).then((buffer) => {
       const { sound } = game; // kan være en ny bane siden lyden ble hentet
       if (!sound || sound.stopped || context.currentTime > from + LATE) return;
       const first = Math.max(context.currentTime, from);
-      sound.give(first - context.currentTime + count * SYLLABLE + 0.2);
+      const end = Math.max(...said.map((s) => s.at + s.long / s.rate));
+      sound.give(first - context.currentTime + end);
       const gain = new GainNode(context);
       gain.connect(sound.talk);
-      let before = -1;
-      for (let i = 0; i < count; i++) {
-        let pick = Math.floor(Math.random() * CLIPS);
-        if (pick === before) pick = (pick + 3) % CLIPS;
-        before = pick;
-        const source = new AudioBufferSourceNode(context, { buffer, playbackRate: (danger ? 1.3 : 1.05) + 0.22 * Math.random() + (rises && i === count - 1 ? 0.25 : 0) });
+      let left = said.length;
+      for (const s of said) {
+        const source = new AudioBufferSourceNode(context, { buffer, playbackRate: s.rate });
         source.connect(gain);
-        source.start(first + i * SYLLABLE, pick * CLIP, CLIP);
-        if (i === count - 1) source.onended = () => gain.disconnect();
+        source.start(first + s.at, s.from, s.long);
+        source.onended = () => { left--; if (!left) gain.disconnect(); };
       }
     }).catch(() => {});
   }
@@ -337,9 +404,10 @@ export class Companion {
   move(delta) {
     const { game, uniforms: u, group } = this;
     this.time += delta;
+    this.notice();
     u.uTime.value = this.time % 1000;
     const { note, camera, head, trip } = game;
-    if (game.context && !this.fetched) { this.fetched = true; load(game.context, 'papegoye-prat').catch(() => {}); } // klar før den første beskjeden
+    if (game.context && !this.fetched) { this.fetched = true; load(game.context, VOICE).catch(() => {}); } // klar før den første beskjeden
     if (this.lines) {
       this.spoken = Math.min(this.chat, this.spoken + delta);
       this.write();
