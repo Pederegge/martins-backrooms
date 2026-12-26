@@ -5,7 +5,7 @@ import * as look from './flater.js';
 import { DUEL as D } from './lett.js';
 import { Pile } from './ruinlys.js';
 import { DIM, ON, blank, write } from './teknikk.js';
-import { nut } from './kokos.js';
+import { goldNut, nut } from './kokos.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
@@ -121,7 +121,7 @@ const SHAPES = {
     p.box([0.05, -0.12, 0], [0.05, 0.16, 0.05], { tint: [0.4, 0.28, 0.2] });
     p.box([-0.14, 0.1, 0], [0.12, 0.05, 0.05], { tint: [0.3, 0.3, 0.3] });
   },
-  gull: (p) => banana(p, M().makeScale(1.7, 1.7, 1.7), [3.2, 2.1, 0.35]),
+  gull: (p) => goldNut(p, M().makeScale(1.35, 1.35, 1.35), [1.35, 0.72, 0.07]),
 };
 const HALO = { ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08] };
 
@@ -137,8 +137,8 @@ export class Pickups {
     // Skinnet rundt alle sammen er ett kall.
     this.halos = look.billboards(spots.map(({ kind, x, z }) => ({ place: [x, 0.5, z, 0], size: [1.3, 1.3], tint: [...HALO[kind], 0] })), look.halo());
     group.add(this.halos);
-    // Gullbananen, og skinnet som synes gjennom veggene.
-    this.gold = this.shape('gull', map, { glow: 0.28, shine: 0.9 });
+    // Gullkokosnøtten, og skinnet som synes gjennom veggene.
+    this.gold = this.shape('gull', map, { pale: 0.35, bright: 1.3, glow: 0.12, shine: 0.6 });
     this.gold.visible = false;
     const canvas = Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
     const pen = canvas.getContext('2d');
@@ -183,7 +183,7 @@ export class Pickups {
     const far = gold.at.distanceTo(eye);
     this.beacon.position.copy(gold.at);
     this.beacon.scale.setScalar(beat * Math.max(gold.held ? 1.4 : 1.9, 0.2 * far));
-    this.beacon.material.opacity = gold.held ? 0.6 : 1;
+    this.beacon.material.opacity = gold.held ? 0.6 : THREE.MathUtils.clamp(far / 6, 0.3, 1); // helt nær skal du se nøtta og ikke bare lyset
     this.gold.position.copy(gold.at).y += 0.06 * Math.sin(this.time * 3);
     this.gold.rotation.y = this.time * 2.4;
     this.gold.material.uniforms.uLit.value.setScalar(1.1);
