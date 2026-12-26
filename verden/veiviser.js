@@ -109,7 +109,7 @@ export class Trail {
     const maps = goals.map((g) => this.stepsTo(g)).filter((steps) => steps[from] >= 0).sort((a, b) => a[from] - b[from]);
     const [steps] = maps;
     const { uOn } = this.uniforms;
-    uOn.value += ((steps && !paused ? 0.8 : 0) - uOn.value) * Math.min(1, delta * 2);
+    uOn.value += ((steps && !paused ? 0.4 : 0) - uOn.value) * Math.min(1, delta * 2);
     if (!steps || (this.last === from && this.steps === steps)) return;
     Object.assign(this, { last: from, steps });
     const { place, info } = mesh.geometry.attributes;

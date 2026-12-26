@@ -102,7 +102,7 @@ export class Chase {
       this.city.step(w.to, false, false);
       // Så lenge hviler den før det neste steget. Tiden den har igjen, og hvor langt du er kommet, bestemmer.
       const left = Math.max(1, Math.ceil((this.z - STOP) / LONG * 2));
-      const hurry = 1 + 0.35 * this.ride.step;
+      const hurry = 1 + 0.5 * this.ride.step;
       this.pause = Math.max(0.05, ((COMES.walk * (this.ride.stalled && !this.caught ? COMES.dead : 1) + this.extra - this.gone) / hurry) / left - 1.05);
       return;
     }
