@@ -23,7 +23,7 @@ const [turn, goal] = [new THREE.Quaternion(), new THREE.Quaternion()];
 const fine = (list, n) => Array.isArray(list) && list.length === n && list.every((x) => Number.isFinite(x) && Math.abs(x) < FAR);
 
 // Hvor du er. En modus med flere baner har én nøkkel for hver, så venner bare ser hverandre når de er på den samme.
-export const placeOf = (bane) => (bane.duel ? `${bane.key}:${bane.duel.key}` : bane.key ?? null);
+export const placeOf = (bane) => (bane.duel ? `${bane.key}:${bane.duel.id}` : bane.key ?? null);
 
 // Det en venn sier om hvordan den ser ut. Bare det som finnes i spillet, slipper gjennom.
 export function lookOf(me) {

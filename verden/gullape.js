@@ -3,7 +3,7 @@
 // Banene er i duellbaner.js, reglene i duellregler.js, apene i duellanter.js, våpnene i duellvaapen.js, tingene i duellting.js, og tallene er DUEL i lett.js.
 import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
-import { KEYS, build, choose, chosen, nameOf, plan } from './duellbaner.js';
+import { KEYS, build, choose, chosen, fresh, nameOf, plan } from './duellbaner.js';
 import { DuelNet } from './duellnett.js';
 import { Match } from './duellregler.js';
 import { Duellists } from './duellanter.js';
@@ -46,7 +46,7 @@ export class Duel {
     openList('duell');
     setAside(quest);
     this.arm();
-    setMood('by');
+    setMood(bane.duel.mood);
     air.uDim.value = 1;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
@@ -77,7 +77,7 @@ export class Duel {
     const high = (x, z) => this.floor(x, z);
     const { ground } = this;
     this.group.add(crates(ground.crates, light, planks));
-    if (ground.decks.length) this.group.add(decking(ground.decks, ground.fences, light, planks));
+    if (ground.fences.length) this.group.add(decking(ground.decks, ground.fences, light, planks, ground.slopes));
     this.pickups = new Pickups(this.group, this.match.spots, light, planks, high);
     this.arms = new Arsenal(this, planks);
     this.throws = new Throws(this, this.arms.mats);
@@ -110,7 +110,7 @@ export class Duel {
     this.board.want = best ? 1 : 0;
     // De andre apene samler seg på den andre siden, så de ikke står foran skiltet.
     const other = best === spots[1] ? 1 : -1;
-    const places = [3.4, 2.6].map((far) => ({ x: p.x + Math.cos(way) * far * other + Math.sin(way) * 1.2, z: p.z - Math.sin(way) * far * other + Math.cos(way) * 1.2 }));
+    const places = [[3.4, 1.2], [2.6, 1.2], [-3.9, 0.9], [2.4, -1.5], [-3, -1.8], [0, -2.4]].map(([far, out]) => ({ x: p.x + Math.cos(way) * far * other + Math.sin(way) * out, z: p.z - Math.sin(way) * far * other + Math.cos(way) * out }));
     this.around = places.find(free) ?? { x: (p.x + eye.x) / 2, z: (p.z + eye.z) / 2 };
     if (best) this.board.put(V(best.x, this.floor(best.x, best.z) + 1.2, best.z), eye);
   }
@@ -347,8 +347,9 @@ export class Duel {
     if (this.picked !== this.ground.key) {
       // Du har valgt en annen bane. Da går turen dit, og skiltet står klart der.
       choose(this.picked);
-      this.net.tell('reis', { g: this.picked });
-      game.startTrip('kart', { ...this.home, to: 'duell', ground: this.picked, turn: 0 });
+      const ground = fresh(this.picked);
+      this.net.tell('reis', { g: ground });
+      game.startTrip('kart', { ...this.home, to: 'duell', ground, turn: 0 });
       return;
     }
     this.opens();

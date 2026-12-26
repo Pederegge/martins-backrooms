@@ -3,7 +3,7 @@
 // I meldingene er en spiller s og plassen i rommet, og en bot er navnet sitt. Her hos oss er du «you» og en venn p og plassen.
 import * as THREE from 'three';
 import { blade, launcher, painted, pistol } from './duellanter.js';
-import { KEYS, choose } from './duellbaner.js';
+import { KEYS, choose, isGround } from './duellbaner.js';
 import { NEAR } from './duellregler.js';
 import { DUEL as D } from './lett.js';
 import { signing } from './navn.js';
@@ -100,7 +100,7 @@ export class DuelNet {
 
   get company() { return this.pals.length > 0; }
 
-  get ground() { return this.range.ground.key; }
+  get ground() { return this.range.ground.id; }
 
   tell(a, more = {}, to) { this.room.tell('duell', { a, ...more }, to); }
 
@@ -176,9 +176,9 @@ export class DuelNet {
   go(ground) {
     const { range } = this;
     const { game } = range;
-    if (this.moving || game.trip || signing() || !KEYS.includes(ground)) return;
+    if (this.moving || game.trip || signing() || !isGround(ground)) return;
     this.moving = true;
-    choose(ground);
+    choose(ground.split(':')[0]);
     game.startTrip('kart', { ...range.home, to: 'duell', ground, turn: 0 });
   }
 
@@ -210,7 +210,7 @@ export class DuelNet {
   }
 
   meet(d, seat) {
-    if (!KEYS.includes(d.g) || !NAMES[seat]) return;
+    if (!isGround(d.g) || !NAMES[seat]) return;
     let p = this.peers.get(seat);
     if (!p) {
       this.peers.set(seat, p = new Pal(this, seat));

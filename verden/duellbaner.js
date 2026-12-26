@@ -3,6 +3,7 @@
 // Alle mål her er i ruter: [24, 4] er ruta, og [23.1, 7.3] er et punkt inne i ei rute.
 import { Bane, CELL, SHIP, SIZE, cellIndex, edgeIndex } from './bane.js';
 import { DUEL_NAME } from './lett.js';
+import { Paths } from './duellvei.js';
 import { halls } from './ganger.js';
 import { Furniture } from './moebler.js';
 import { sameJson } from './samme.js';
@@ -12,6 +13,7 @@ const at = ([x, y]) => ({ x: (x + 0.5) * CELL, z: (y + 0.5) * CELL });
 // Kassene. De lave kan man se og skyte over, de høye skjuler alt.
 const LOW = { high: 0.52, wide: 1 };
 const TALL = { high: 1.15, wide: 1.1 };
+const HUGE = { high: 2.3, wide: 1.96 };
 const RAIL = 0.42;  // så høyt rekkverket er over det høye stedet. Man kan gjemme seg bak det og skyte over
 const THICK = 0.16;
 const CHOSEN = 'chimps.duellbane';
@@ -94,6 +96,36 @@ const GROUNDS = {
     places: [[13, 14], [19, 18], [16, 12], [11, 16], [21, 15], [16, 20], [12, 11], [18, 10]], golden: [[16, 16], [13, 17], [19, 15], [16, 9]],
     lamps: [],
   },
+  // De tre banene ute. land er hvordan de er laget, se duellute.js. plugs er store kasser som stenger der resten av banen begynte.
+  jungelen: {
+    name: 'JUNGLE', land: 'jungelen',
+    decks: [{ x: 14, y: 10, w: 2, h: 2, high: 1.1, ramps: [[13, 11, 'ø'], [16, 10, 'v']] }],
+    start: [16, 23, 0], home: [16, 25, 2], sign: [16, 21],
+    boxes: [[13, 22, 0.12, LOW], [18, 21, -0.18, TALL], [11, 20, 0.06, TALL], [20, 17, 0.12, LOW], [12, 15, -0.12, TALL], [17, 16, 0.18, LOW], [19, 13, 0.06, TALL], [11, 11, 0.2, LOW], [18, 9, -0.12, LOW], [13, 8, 0.06, TALL], [20, 24, 0.12, LOW], [10, 25, -0.06, LOW]],
+    pickups: { ammo: [[11, 24], [19, 22], [13, 17], [20, 14], [10, 9], [18, 8], [15, 19], [15, 14]], nuts: [[10, 21], [20, 20], [15, 9]], bananas: [[12, 26], [18, 18], [10, 13]], bazooka: [[20, 10]], sword: [[14, 20]], hammer: [[10, 17]], bow: [[15, 11]], spears: [[17, 24]], pines: [[16, 13], [20, 26]], shield: [[12, 7]] },
+    doors: [[9, 8], [21, 8], [15, 7], [9, 16], [21, 15], [10, 23], [21, 23], [18, 27]],
+    places: [[12, 12], [18, 12], [12, 18], [18, 17], [16, 16], [12, 23], [19, 25], [16, 8]], golden: [[15, 11], [15, 17], [10, 14], [20, 18]],
+    lamps: [],
+  },
+  ruinbyen: {
+    name: 'RUINED CITY', land: 'ruinbyen',
+    start: [15, 29, 0], home: [15, 31, 0], sign: [14.8, 27], plugs: Array.from({ length: 32 }, (_, x) => [x, 32]),
+    boxes: [[14, 25, 0.12, TALL], [18, 23, -0.12, LOW], [15, 20, 0.18, LOW], [4, 28, 0.12, TALL], [5, 22, -0.12, LOW], [3, 19, 0.2, TALL], [9, 20, 0.12, LOW], [12, 19, -0.18, TALL], [20, 20, 0.12, TALL], [24, 20, -0.12, LOW], [28, 20, 0.12, TALL], [24, 25, 0.06, LOW], [26, 23, -0.12, TALL], [29, 26, 0.18, LOW], [9, 26, 0.06, LOW], [10, 30, 0.12, TALL]],
+    pickups: { ammo: [[3, 24], [11, 28], [17, 21], [23, 22], [29, 22], [9, 18], [6, 26], [19, 26], [26, 25], [14, 24]], nuts: [[14, 28], [27, 18], [6, 30]], bananas: [[2, 18], [22, 26], [13, 22]], bazooka: [[27, 31]], sword: [[21, 24]], hammer: [[8, 23]], bow: [[16, 18]], spears: [[4, 31]], pines: [[19, 18], [11, 24]], shield: [[25, 27]] },
+    doors: [[2, 30], [2, 20], [9, 31], [13, 18], [21, 18], [29, 18], [29, 25], [18, 30]],
+    places: [[5, 25], [8, 28], [11, 21], [16, 23], [20, 19], [24, 23], [28, 23], [6, 18]], golden: [[22, 24], [9, 25], [16, 20], [26, 20]],
+    lamps: [],
+  },
+  oya: {
+    name: 'ISLAND', land: 'oya',
+    decks: [{ x: 16, y: 5, w: 2, h: 1, high: 1, ramps: [[15, 5, 'ø'], [18, 5, 'v']] }],
+    start: [20, 3, 3], home: [21, 3, 1], sign: [17.7, 3], plugs: [[9, 21], [10, 21], [21, 21], [22, 21]],
+    boxes: [[11, 16, 0.12, LOW], [22, 20, -0.12, TALL], [9, 19, 0.12, LOW], [24, 17, 0.12, LOW], [8, 13, -0.12, TALL], [16, 13, 0.12, LOW], [23, 13, 0.18, LOW], [13, 10.6, 0.12, LOW], [20, 9, -0.12, TALL], [13, 9, 0.12, TALL], [10, 7, 0.12, LOW], [22, 6, -0.18, LOW], [17, 8, 0.06, LOW]],
+    pickups: { ammo: [[13, 17], [20, 17], [8, 16], [24, 11], [14, 13], [12, 5], [16, 9], [22, 14], [16, 15]], nuts: [[25, 18], [11, 12], [21, 8]], bananas: [[9, 20], [19, 12], [16, 3]], bazooka: [[16, 11]], sword: [[14, 18]], hammer: [[25, 13]], bow: [[17, 5]], spears: [[7, 11]], pines: [[18, 14], [10, 8]], shield: [[20, 5]] },
+    doors: [[8, 18], [24, 19], [7, 13], [25, 14], [9, 6], [23, 6], [16, 4], [12, 14]],
+    places: [[12, 18], [20, 18], [17, 16], [11, 13], [19, 13], [15, 11], [13, 7], [20, 7]], golden: [[16, 13], [16, 6], [9, 12], [23, 16]],
+    lamps: [],
+  },
   // Gangene fra Endless halls. De er nye hver gang du kommer dit.
   uendelig: { name: 'ENDLESS HALLS', make: maze },
 };
@@ -157,20 +189,21 @@ export function choose(key) { try { localStorage.setItem(CHOSEN, key); } catch {
 // Hvor en rampe begynner og slutter: n er oppover mot mindre y, ø mot større x, s mot større y og v mot mindre x.
 const WAYS = { n: [0, -1], ø: [1, 0], s: [0, 1], v: [-1, 0] };
 function rise(deck, x, z) {
+  const foot = deck.low ?? 0; // ute står de ikke på et flatt gulv
   const [cx, cy] = [x / CELL, z / CELL];
   if (cx >= deck.x && cx <= deck.x + deck.w && cy >= deck.y && cy <= deck.y + deck.h) return deck.high;
   for (const [rx, ry, way] of deck.ramps) {
     if (cx < rx || cx > rx + 1 || cy < ry || cy > ry + 1) continue;
     const [dx, dy] = WAYS[way];
-    return deck.high * (dx ? (dx > 0 ? cx - rx : rx + 1 - cx) : dy > 0 ? cy - ry : ry + 1 - cy);
+    return foot + (deck.high - foot) * (dx ? (dx > 0 ? cx - rx : rx + 1 - cx) : dy > 0 ? cy - ry : ry + 1 - cy);
   }
-  return 0;
+  return -Infinity;
 }
 
 // Rekkverket rundt et høyt sted og langs rampene. Man kommer opp bare der rampene er.
-function rails({ x, y, w, h, high, ramps }) {
+function rails({ x, y, w, h, high, ramps, low }) {
   const list = [];
-  const put = (ax, ay, bx, by, top) => list.push({ x: (ax + bx) * CELL / 2, z: (ay + by) * CELL / 2, turn: 0, wide: Math.abs(bx - ax) * CELL + THICK, deep: Math.abs(by - ay) * CELL + THICK, high: top, rail: true });
+  const put = (ax, ay, bx, by, top) => list.push({ x: (ax + bx) * CELL / 2, z: (ay + by) * CELL / 2, turn: 0, wide: Math.abs(bx - ax) * CELL + THICK, deep: Math.abs(by - ay) * CELL + THICK, high: top, low, rail: true });
   const free = (cx, cy) => ramps.some(([rx, ry]) => rx === cx && ry === cy);
   for (let i = x; i < x + w; i++) { if (!free(i, y - 1)) put(i, y, i + 1, y, high + RAIL); if (!free(i, y + h)) put(i, y + h, i + 1, y + h, high + RAIL); }
   for (let j = y; j < y + h; j++) { if (!free(x - 1, j)) put(x, j, x, j + 1, high + RAIL); if (!free(x + w, j)) put(x + w, j, x + w, j + 1, high + RAIL); }
@@ -199,13 +232,39 @@ function around(bane, [sx, sy]) {
   return seen;
 }
 
-export async function build(key) {
+// Ute er bakken aldri flat, og murene følger ikke rutene.
+function outdoors(bane, land) {
+  bane.groundAt = land.earth;
+  bane.air = land.air;
+  bane.headroomAt = (x, z) => Math.min(land.roof?.(x, z) ?? Infinity, bane.groundAt(x, z) + 7);
+  const cells = bane.wallsBetween.bind(bane);
+  const { walls } = land;
+  // Er kanten av banen åpen, som mot havet, flyr kulene videre ut.
+  bane.wallsBetween = (ax, az, bx, bz, stop) => (land.open ? 0 : cells(ax, az, bx, bz, stop)) + (walls.some((w) => Furniture.crosses(w, ax, az, bx, bz)) ? 1 : 0);
+  bane.build = (renderer) => land.build(renderer, bane);
+}
+
+// En bane som lages på nytt hver gang, har et tall med seg, som «uendelig:4711». Samme tall gir samme bane, så venner kan stå på den samme.
+export const fresh = (key) => (GROUNDS[key].make ? `${key}:${1 + Math.floor(Math.random() * 999999)}` : key);
+export const isGround = (id) => typeof id === 'string' && /^[a-z]+(:\d{1,6})?$/.test(id) && Boolean(GROUNDS[id.split(':')[0]]);
+
+function same(seed, make) {
+  const { random } = Math;
+  let n = seed;
+  Math.random = () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  try { return make(); } finally { Math.random = random; }
+}
+
+export async function build(which) {
+  const id = which.includes(':') ? which : fresh(which);
+  const [key, seed] = id.split(':');
   const it = GROUNDS[key];
-  const g = it.make ? { name: it.name, ...it.make() } : it;
-  const all = g.all ?? (g.from === 'kopiene' ? new Bane() : Bane.from(await sameJson(new URL(`./rom/${g.from}.json`, import.meta.url))));
+  const g = it.make ? { name: it.name, ...same(Number(seed), it.make) } : it;
+  const land = g.land && await (await import('./duellute.js')).LANDS[g.land]();
+  const all = land?.all ?? g.all ?? (g.from === 'kopiene' ? new Bane() : Bane.from(await sameJson(new URL(`./rom/${g.from}.json`, import.meta.url))));
   const bane = new Bane();
   Object.assign(bane, { name: DUEL_NAME, key: 'duell', looks: g.ship ? 'kopiene' : null });
-  const inside = (x, y) => x >= 0 && y >= 0 && x < SIZE && y < SIZE && all.floorAt(x, y) > 0 && (!g.style || all.floorAt(x, y) === g.style) && g.keep(x, y, all.floorAt(x, y));
+  const inside = (x, y) => x >= 0 && y >= 0 && x < SIZE && y < SIZE && all.floorAt(x, y) > 0 && (!g.style || all.floorAt(x, y) === g.style) && (land || g.keep(x, y, all.floorAt(x, y)));
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (inside(x, y)) { bane.floor[cellIndex(x, y)] = all.floorAt(x, y); bane.corner[cellIndex(x, y)] = all.corner[cellIndex(x, y)]; }
   for (let y = 0; y <= SIZE; y++) for (let x = 0; x <= SIZE; x++) {
     const here = inside(x, y);
@@ -234,7 +293,12 @@ export async function build(key) {
 
   // Høydene: bakkene som var der, og de nye stedene med ramper.
   bane.hills = all.hills.filter((b) => !b.ghost);
-  const decks = g.decks ?? [];
+  if (land) outdoors(bane, land);
+  const decks = (g.decks ?? []).map((d) => {
+    if (!land) return d;
+    const spots = [[d.x, d.y], [d.x + d.w, d.y], [d.x, d.y + d.h], [d.x + d.w, d.y + d.h], ...d.ramps.map(([x, y]) => [x + 0.5, y + 0.5])].map(([x, y]) => bane.groundAt(x * CELL, y * CELL));
+    return { ...d, low: Math.min(...spots), high: Math.max(...spots) + d.high };
+  });
   if (decks.length) {
     const hills = bane.groundAt.bind(bane);
     // Gulvet i banen tegnes flatt, og plankene legges oppå. Derfor er de høye stedene av mens banen bygges, se Duel.
@@ -250,25 +314,27 @@ export async function build(key) {
     for (const w of bane.fittings.windows) w.view = 0; // ingen som banker på ruta mens du spiller
   }
   if (key === 'bum') (await import('./stueting.js')).moveIn(bane);
-  const crates = g.boxes.map(([x, y, side, size]) => { const p = { x: x * CELL, z: y * CELL }; const low = bane.groundAt(p.x, p.z); return { ...p, turn: side, deep: size.wide, wide: size.wide, tall: size.high, low, high: low + size.high }; });
-  const fences = decks.flatMap(rails);
+  const crates = [...g.boxes, ...(g.plugs ?? []).map(([x, y]) => [x + 0.5, y + 0.5, 0, HUGE])].map(([x, y, side, size]) => { const p = { x: x * CELL, z: y * CELL }; const low = bane.groundAt(p.x, p.z); return { ...p, turn: side, deep: size.wide, wide: size.wide, tall: size.high, low, high: low + size.high }; });
+  const fences = [...decks.flatMap(rails), ...(land?.fences ?? [])];
   // Det som sto der fra før, er målt fra gulvet. Her trengs høyden slik den er på banen.
   const old = (bane.furniture?.boxes ?? []).map((b) => ({ ...b, high: b.high + bane.groundAt(b.x, b.z) }));
-  bane.furniture = new Furniture([...old, ...crates, ...fences]);
+  bane.furniture = new Furniture([...old, ...crates, ...fences, ...(land ? [...land.walls, ...land.posts] : [])]);
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
   // Alt som ligger eller kommer inn et sted, må ha plass. Står det noe der, flyttes det til den nærmeste ledige ruta.
-  const steps = around(bane, g.start);
+  const guide = land && new Paths(bane);
+  const spare = guide ? guide.reached(...Object.values(at(g.start))) : [...around(bane, g.start)].map((i) => at([i % SIZE, Math.floor(i / SIZE)]));
   const taken = new Set();
   const settle = (p, alone) => {
-    const list = [...steps].filter((i) => !alone || !taken.has(i)).map((i) => ({ i, ...at([i % SIZE, Math.floor(i / SIZE)]) })).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-    if (alone) taken.add(list[0].i);
-    return Object.assign(p, { x: list[0].x, z: list[0].z });
+    const far = (o) => Math.hypot(o.x - p.x, o.z - p.z);
+    const best = spare.reduce((a, b) => ((alone && taken.has(b)) || (a && far(a) <= far(b)) ? a : b), null);
+    if (alone) taken.add(best);
+    return Object.assign(p, { x: best.x, z: best.z });
   };
   for (const p of pickups) settle(p, true);
   for (const p of Object.values(lists).flat()) settle(p, false);
   const spots = [...lists.places, ...lists.doors];
   bane.duel = {
-    key, name: g.name, crates, fences, decks, pickups, ...lists, places: spots, sign: at(g.sign), start: at(g.start),
+    key, id, name: g.name, guide, crates, fences, decks, slopes: land?.slopes ?? [], walls: land?.walls ?? [], mood: land?.mood ?? 'by', pickups, ...lists, places: spots, sign: at(g.sign), start: at(g.start),
     middle: { x: spots.reduce((s, p) => s + p.x, 0) / spots.length, z: spots.reduce((s, p) => s + p.z, 0) / spots.length },
   };
   bane.raised = false;
@@ -286,6 +352,7 @@ export function plan(key) {
       if (bane.edge(true, x, y)) lines.push([x, y, x, y + 1]);
       if (bane.edge(false, x, y)) lines.push([x, y, x + 1, y]);
     }
+    for (const w of bane.duel.walls) { const [a, b] = [Math.cos(w.turn) * w.wide / 2, -Math.sin(w.turn) * w.wide / 2]; lines.push([w.x - a, w.z - b, w.x + a, w.z + b].map((v) => v / CELL)); }
     return { name: bane.duel.name, cells, lines, decks: bane.duel.decks };
   }).catch((error) => { plans.delete(key); throw error; }));
   return plans.get(key);

@@ -231,7 +231,7 @@ class Duellist extends Bot {
 // Alle apene som styres av spillet. range er kapittelet: find(), fire() og toss() gjør det samme for dem som for deg.
 export class Duellists extends Squad {
   constructor(range, door) {
-    super(range.game, range.group, { count: D.bots, door, Kind: Duellist, blind: (bot, at) => this.hidden(bot, at) });
+    super(range.game, range.group, { ...(range.bane.duel.guide && { guide: range.bane.duel.guide }), count: D.bots, door, Kind: Duellist, blind: (bot, at) => this.hidden(bot, at) });
     Object.assign(this, { range, match: range.match, armed: true, ease: 1, aimed: new Map(), called: new Set() });
     this.place.free = (x, z) => this.free(x, z);
   }
