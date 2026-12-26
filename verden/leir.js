@@ -1,6 +1,7 @@
 // Leiren til vaktene på øya: murene du gjemmer deg bak, hva de skjuler, og veien vaktene går rundt dem.
 // Alle murene er høyere enn en vakt, så det er enkelt å vite når du er trygg: er det en mur mellom dere, ser den deg ikke.
 import * as THREE from 'three';
+import { Pile } from './ruinlys.js';
 import { rollB as roll } from './smaatt.js';
 
 export const THICK = 0.34;      // så tykke er murene
@@ -269,43 +270,40 @@ function post(pile, x, z, low, high, tint, across) {
   pile.quad(...p.map(([a, b]) => [x + a, high, z + b]), tint, null, 0.28);
 }
 
-// Bananer på en kasse, malt med sjablong.
-function label() {
-  const c = document.createElement('canvas');
-  [c.width, c.height] = [256, 128];
-  const pen = c.getContext('2d');
-  pen.fillStyle = '#e0b040';
-  pen.font = '800 44px ui-monospace, monospace';
-  pen.textAlign = 'center';
-  pen.fillText('BANANAS', 128, 106);
-  pen.strokeStyle = '#e0b040';
-  pen.lineCap = 'round';
-  for (const [r, w] of [[52, 13], [36, 12]]) { pen.lineWidth = w; pen.beginPath(); pen.arc(128, 4, r, 0.35, Math.PI - 0.35); pen.stroke(); }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-const BOX = { wide: 1.06, high: 0.8, slit: [0.36, 0.56] };
-// Kassen uten bunn. Du ser ut gjennom sprekken hele veien rundt.
-export function bananaBox(pile, wood) {
-  const { wide, high, slit } = BOX;
-  const [w, t] = [wide / 2, 0.03];
-  const boards = [[0.09, 0.16], [0.27, 0.16], [slit[1] + 0.1, 0.18]];
-  for (const [x, z, a] of [[0, -w, true], [0, w, true], [-w, 0, false], [w, 0, false]]) {
-    for (const [i, [y, h]] of boards.entries()) pile.box([x, y, z], a ? [wide, h, t] : [t, h, wide], { tint: [0.86, 0.68, 0.46].map((c) => c * (0.85 + 0.25 * roll(i + x * 3 + z * 5))), scale: 0.9 });
+// En busk av store blader som du holder over deg. De er bundet sammen øverst og henger ned rundt deg, og du ser ut mellom dem.
+const LEAVES = [
+  { many: 8, out: 0.62, top: 0.98, low: 0, wide: 0.21, full: 1.35, tone: 1, turn: Math.PI / 8 },        // helt ned til bakken
+  { many: 6, out: 0.74, top: 1.04, low: 0.5, wide: 0.21, full: 0.8, tone: 1.25, turn: 0.45 },   // og et lag oppå som bare går halvveis
+  { many: 5, out: 0.36, top: 1.0, low: 1.3, wide: 0.13, full: 0.8, tone: 1.4, turn: 0.2 },      // de korte som stikker opp
+];
+export function leafBush(leaf) {
+  const pile = new Pile();
+  const STEPS = 7;
+  for (const [n, l] of LEAVES.entries()) for (let i = 0; i < l.many; i++) {
+    const seed = n * 13 + i;
+    const even = l.turn + ((i + 0.3 * (roll(seed) - 0.5)) / l.many) * Math.PI * 2;
+    const way = even - 0.24 * Math.sin(even); // litt glissere foran, så du ser rett fram
+    const long = 0.92 + 0.16 * roll(seed + 5);
+    const [s, c] = [Math.sin(way), Math.cos(way)];
+    // Midtribben buer ut fra toppen og ned, og hver halvdel av bladet faller litt ned fra den.
+    const at = (t, side) => {
+      const r = l.out * long * Math.sin(Math.min(1, t * 1.25) * Math.PI / 2);
+      const y = l.top + (l.low - l.top) * t ** 1.9 + 0.05 * Math.sin(t * Math.PI);
+      const half = side * l.wide * Math.sin(Math.PI * (0.06 + 0.92 * t) ** l.full) * (1 + 0.1 * Math.sin(t * 19 + seed));
+      const drop = 0.22 * Math.abs(half);
+      return [s * (r - drop) + c * half, y - drop, c * (r - drop) - s * half];
+    };
+    const green = (t, k) => [0.36, 0.72, 0.24].map((v) => v * l.tone * k * (0.55 + 0.5 * t) * (0.85 + 0.3 * roll(seed + 9)));
+    for (let k = 0; k < STEPS; k++) for (const side of [1, -1]) {
+      const [a, b] = [k / STEPS, (k + 1) / STEPS];
+      const four = [at(a, 0), at(b, 0), at(b, side), at(a, side)];
+      const tints = [green(a, 1.35), green(b, 1.35), green(b, 0.8), green(a, 0.8)]; // lysest langs ribben
+      if (side > 0) pile.quad(...four, tints, null, 0.6); else pile.quad(four[0], four[3], four[2], four[1], [tints[0], tints[3], tints[2], tints[1]], null, 0.6);
+    }
+    for (let k = 0; k < STEPS - 1; k++) pile.rod(at(k / STEPS, 0), at((k + 1) / STEPS, 0), 0.011 * (1 - k / STEPS) + 0.003, green(1, 1.7), 4);
   }
-  for (const x of [-w, w]) for (const z of [-w, w]) pile.box([x * 0.95, high / 2, z * 0.95], [0.08, high, 0.08], { tint: [0.62, 0.48, 0.33], scale: 0.9 });
-  for (let i = 0; i < 5; i++) pile.box([0, high, -w + (i + 0.5) * (wide / 5)], [wide + 0.04, t, wide / 5 - 0.015], { tint: [0.86, 0.68, 0.46].map((c) => c * (0.85 + 0.25 * roll(i * 7))), scale: 0.9 });
   const group = new THREE.Group();
-  group.add(pile.mesh(wood));
-  const paint = new THREE.MeshBasicMaterial({ map: label(), transparent: true, depthWrite: false, color: 0x6a6a6a, side: THREE.FrontSide });
-  for (const [x, z, a] of [[0, w + 0.02, 0], [0, -w - 0.02, Math.PI], [w + 0.02, 0, Math.PI / 2], [-w - 0.02, 0, -Math.PI / 2]]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.31), paint);
-    m.position.set(x, 0.19, z);
-    m.rotation.y = a;
-    group.add(m);
-  }
+  group.add(pile.mesh(leaf));
   return group;
 }
 
