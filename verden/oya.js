@@ -125,7 +125,9 @@ async function build(bane, renderer) {
     const corners = [[x, z + 1], [x + 1, z + 1], [x + 1, z], [x, z]];
     sand.quad(...corners.map(([a, b]) => [a, ground.at(a, b), b]), corners.map(([a, b]) => shade(a, b)), null, 1 / 2.8);
   }
-  group.add(sand.mesh(mats.sand));
+  const beach = sand.mesh(mats.sand);
+  beach.renderOrder = -2;
+  group.add(beach);
   // Palmene. De du kan klatre i, er rette og har kokosnøtter. Resten står tett langs kanten.
   const [trees, fronds] = [new Pile(), new Pile()];
   for (const [n, [x, z, h]] of PALMS.entries()) tuftsOfPalm(trees, new THREE.Vector3(x, ground.at(x, z) - 0.1, z), h + 0.1, n * 3 + 1, { lean: 0, leaves: 13, sides: 8, fronds, bark: [1.1, 0.86, 0.62] });

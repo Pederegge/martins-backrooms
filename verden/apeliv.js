@@ -8,6 +8,8 @@ import { Spring } from '../monstre/fjaer.js';
 
 const APART = 0.75;      // så langt fra hverandre holder de seg når de går
 const [STROLL, RUN, CATCH] = [1.5, 2.7, 4]; // meter i sekundet: når de rusler, leker og skal ta deg igjen
+const CLEAR = 4;       // mens du slåss, holder de seg ute av synet ditt så langt fra deg
+const ASIDE = 0.6;     // og så langt til siden, i radianer
 const FACE = 0.98;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem
 const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så lenge klemmen varer
 const FALL = 7;          // hvor fort de kommer ned hvis de slipper taket
@@ -178,6 +180,18 @@ export class Mate {
       const go = Math.min(FACE - near, 2.4 * delta) / near;
       const [x, z] = [chimp.x + (chimp.x - eye.x) * go, chimp.z + (chimp.z - eye.z) * go];
       if (place.free(x, z)) Object.assign(chimp, { x, z });
+    }
+    // Mens du slåss, går de ut av synsfeltet ditt, så de ikke står foran det du sikter på.
+    const { sight } = place;
+    if (sight && near < CLEAR && near > 0.01 && !this.busy && !this.act?.held) {
+      const [dx, dz] = [chimp.x - eye.x, chimp.z - eye.z];
+      const off = wrap(Math.atan2(dx, dz) - sight.way);
+      const much = Math.max(0, 1 - Math.abs(off) / ASIDE);
+      if (much > 0) {
+        const go = (off < 0 ? -1 : 1) * Math.min(1, much * 3) * 2.6 * delta;
+        const [x, z] = [chimp.x + (dz / near) * go, chimp.z - (dx / near) * go];
+        if (place.free(x, z)) Object.assign(chimp, { x, z });
+      }
     }
     // Bakken under den. Den faller mykt hvis den har sluppet en stamme.
     if (!this.act?.held) {
