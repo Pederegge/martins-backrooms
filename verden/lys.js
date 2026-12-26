@@ -6,6 +6,8 @@ const BOUNCE = [null, [1, 0.8, 0.46], [0.86, 1, 0.98], [1, 0.97, 0.92], [1, 0.84
 const REACH = 11; // så langt når en lampe, i meter
 const CORNERS = [[-0.4, -0.2], [0.4, -0.2], [-0.4, 0.2], [0.4, 0.2]]; // fire punkter på lampen gir myke skygger
 
+const PEARLY = [[0.42, 0.88, 1], [1, 0.62, 0.88], [0.55, 1, 0.75]]; // perlene i havet, i samme rekkefølge som i dypet.js
+
 // Lamper som flimrer, er delt i to grupper, så de ikke blinker i takt.
 export const STEADY = 0;
 export const FLICKER_A = 1;
@@ -29,6 +31,7 @@ export class Light {
   constructor(bane) {
     this.bane = bane;
     this.sources = [];
+    let pearls = 0;
     for (const t of bane.things) {
       if (!bane.floorAt(t.x, t.y)) continue;
       const x = (t.x + 0.5) * CELL;
@@ -48,7 +51,8 @@ export class Light {
         this.sources.push({ x, z, y: ground + 0.25, rgb: rgb.map((c, i) => c * tint[i]), group, power: 2.4, down: false, corners: [[0, 0]] });
       }
       // På havbunnen lyser perlene og boblene opp det som ligger rundt.
-      if (sea && (t.type === 'perle' || t.type === 'bobler')) this.sources.push({ x, z, y: low + 1.6, rgb: t.type === 'perle' ? [0.55, 0.9, 1] : [0.2, 0.5, 0.6], group: STEADY, power: t.type === 'perle' ? 16 : 7, soft: 3, down: null, reach: 13, corners: [[0, 0]] });
+      // Fargen er den samme som på søylen over perlen. key og soft er slik at armene dine ikke blir hvite når du strekker dem mot den.
+      if (sea && (t.type === 'perle' || t.type === 'bobler')) this.sources.push({ x, z, y: low + 1.6, rgb: t.type === 'perle' ? PEARLY[pearls++ % 3] : [0.2, 0.5, 0.6], group: STEADY, power: t.type === 'perle' ? 20 : 7, soft: t.type === 'perle' ? 9 : 3, key: t.type === 'perle' ? 0.3 : 1, down: null, reach: 13, corners: [[0, 0]] });
       if (t.type === 'portal') {
         this.sources.push({ x, z, y: low + 1.3, rgb: LAMP_COLOURS[t.colour].rgb, group: STEADY, power: sea ? 14 : 2.4, down: null, corners: [[0, 0]] });
       }

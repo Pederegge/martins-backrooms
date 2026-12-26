@@ -650,6 +650,7 @@ export async function buildWorld(bane, renderer) {
       look.shared.uShade.value.set(...shade);
       look.shared.uGrade.value.set(...bright);
       look.shared.uMoon.value = bane.sea ? 1 : 0;
+      set.water.depthWrite = !bane.sea; // ellers kutter havflaten skinnet fra ålen og manetene i en rett strek
       const houses = bane.things.filter((t) => t.type === 'hus');
       look.shared.uHouses.value.forEach((v, i) => (houses[i] ? v.set((houses[i].x + houses[i].w / 2) * CELL, (houses[i].y + houses[i].h / 2) * CELL, houses[i].w * CELL / 2, houses[i].h * CELL / 2) : v.set(-1000, -1000, 0, 0)));
     },

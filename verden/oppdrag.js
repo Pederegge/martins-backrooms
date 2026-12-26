@@ -17,7 +17,7 @@ import { Trail } from './veiviser.js';
 import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
 import { fighterModel } from './jager.js';
-import { Dive } from './hav.js';
+import { Dive, nacre } from './hav.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
 import { Friends } from './venner.js';
@@ -56,11 +56,11 @@ const TOO_LATE = {
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // En perle i et åpent skjell.
-function pearlShell(material) {
+function pearlShell() {
   const g = new THREE.Group();
-  const shell = look.prop('#7a5a86', { light: [0.45, 0.55, 0.6], shine: 1, side: THREE.DoubleSide });
+  const shell = nacre(true);
   for (const s of [-1, 1]) {
-    const half = new THREE.SphereGeometry(0.26, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const half = new THREE.SphereGeometry(0.26, 44, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     const { position } = half.attributes;
     for (let i = 0; i < position.count; i++) {
       const ribs = 1 + 0.07 * Math.cos(Math.atan2(position.getZ(i), position.getX(i)) * 11);
@@ -72,7 +72,7 @@ function pearlShell(material) {
     m.position.set(0, s > 0 ? 0 : 0.08, s > 0 ? 0 : -0.16);
     g.add(m);
   }
-  const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 12), material);
+  const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 28, 18), nacre());
   pearl.position.y = 0.03;
   g.add(pearl);
   return g;
@@ -322,7 +322,7 @@ export class Quest {
       mesh.add(piece('teknikk', 'kjerne', { colour: '#ffa436', glow: 1.2, lit: 0, light: [0.5, 0.52, 0.54] }), plasma('#ffa436', 0.088, 0.25));
       mesh.scale.setScalar(1.25);
     } else if (kind === 'perle') {
-      mesh.add(pearlShell(material));
+      mesh.add(pearlShell());
     } else if (kind === 'rune') {
       mesh.add(runeStone(id, material));
     } else if (kind === 'liv') {
@@ -333,7 +333,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], liv: [1, 0.12, 0.15], perle: [0.75, 0.9, 1], celle: [1, 0.55, 0.15], rune: [0.12, 0.4, 0.2], nugget: [0.9, 0.6, 0.12] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], rune: [0.12, 0.4, 0.2], nugget: [0.9, 0.6, 0.12] }[kind] ?? [0.2, 1, 0.4];
     const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };

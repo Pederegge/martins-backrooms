@@ -200,6 +200,39 @@ function dust() {
   return points;
 }
 
+// Perlemor. På perlen glir fargene etter hvor du ser den fra. shell er skallet: grovt med ringer utenpå og blankt inni.
+export function nacre(shell = false) {
+  return new THREE.ShaderMaterial({
+    uniforms: look.shared, defines: shell ? { SHELL: '' } : {}, side: shell ? THREE.DoubleSide : THREE.FrontSide,
+    vertexShader: /* glsl */`
+      varying vec3 vN, vWorld, vAt;
+      void main() { vAt = position; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; varying vec3 vN, vWorld, vAt;
+      ${look.FINISH}
+      void main() {
+        vec3 view = cameraPosition - vWorld; float d = length(view); view /= d;
+        vec3 n = normalize(vN); if (dot(n, view) < 0.0) n = -n;
+        vec4 cloud = texture2D(uNoise, vAt.xz * 1.7 + vAt.y * 0.9);
+        float facing = max(dot(n, view), 0.0), rim = pow(1.0 - facing, 2.5);
+        // Tynne lag: rosa, gult og grønt etter hverandre mot kanten.
+        vec3 film_ = 0.5 + 0.5 * cos(6.283 * (facing * 1.3 + 0.55 * cloud.r + vec3(0.0, 0.33, 0.62)));
+        vec3 skin = mix(vec3(0.86, 0.84, 0.8), film_, 0.3 + 0.35 * rim);
+        float up = 0.5 + 0.5 * n.y, spark = pow(max(dot(n, normalize(view + vec3(0.25, 1.4, 0.2))), 0.0), 60.0);
+        #ifdef SHELL
+          float far = length(vAt.xz), rings = 0.86 + 0.14 * sin(far * 70.0 + 9.0 * cloud.g);
+          float ribs = 0.8 + 0.2 * cos(atan(vAt.z, vAt.x) * 11.0);
+          vec3 c = gl_FrontFacing ? mix(vec3(0.05, 0.025, 0.05), vec3(0.13, 0.085, 0.1), smoothstep(0.3, 0.7, cloud.b)) * rings * ribs * (0.3 + 0.8 * up) + vec3(0.03, 0.045, 0.055) * rim
+            : skin * vec3(0.26, 0.19, 0.29) * ribs * (0.3 + 0.7 * smoothstep(0.26, 0.02, far)) + 0.12 * spark;
+        #else // perlen lyser svakt innenfra, mest midt på
+          vec3 c = skin * (0.16 + 0.3 * up) + vec3(0.12, 0.15, 0.17) * facing * facing * (0.85 + 0.15 * sin(uTime * 1.3)) + 0.9 * spark;
+        #endif
+        gl_FragColor = vec4(finish(mix(c, uFogColour * 0.3, 0.6 * fogAmount(d))), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 // Alt som bor i vannet. Kalles mens kartet bygges.
 export function buildSea(bane, light) {
   const out = [];
