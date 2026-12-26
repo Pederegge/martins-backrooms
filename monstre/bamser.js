@@ -1,5 +1,6 @@
 // Bamsene på gresset. Om dagen spretter de opp foran deg, klemmer deg og forsvinner igjen. De tar aldri liv.
 // Når sola går ned, setter de seg. Så sitter de der hele natta og følger deg med blikket.
+// Ser du en annen vei, sitter de nærmere neste gang du ser. De gjør deg aldri noe.
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
 import { Drops } from '../verden/vann.js';
@@ -17,6 +18,9 @@ const DEEP = 1.4;
 const WALK = 0.7;
 const NEAR = 0.5;            // så nær øynene dine er magen når den klemmer
 const DUSK = 0.05;
+const CREEP = [6, 11];       // sekunder mellom hver gang en av dem flytter seg om natta
+const CLOSEST = 3.4;         // nærmere enn dette kommer de aldri av seg selv
+const SHINE = [0.62, 0.7, 0.5]; // øynene i mørket
 
 const { lerp: mix, smoothstep: smooth } = THREE.MathUtils;
 const [v, w] = [new THREE.Vector3(), new THREE.Vector3()];
@@ -36,11 +40,12 @@ export class Bears {
       for (const mesh of figure.meshes) if (mesh.material.map) mesh.material.color.setRGB(...colour, THREE.LinearSRGBColorSpace).multiplyScalar(1.7);
       figure.uniforms.uTorch.value = 0.25;
       this.group.add(figure.root);
-      return { figure, shadow: new GroundShadow(this.group), size: SIZES[i], x: 0, z: 0, turn: 0, state: 'borte', clock: 0, sunk: 1, colour };
+      return { figure, shadow: new GroundShadow(this.group), eyes: figure.meshes.filter((m) => !m.material.map).map((m) => m.material.userData.glow), shine: 0, size: SIZES[i], x: 0, z: 0, turn: 0, state: 'borte', clock: 0, sunk: 1, colour };
     });
     scene.add(this.group);
     this.stars = COLOURS.map((c) => new Drops(scene, 26, c, { lit: { value: 1 }, size: 0.03 }));
     this.wait = FIRST;
+    this.creep = CREEP[1];
     this.time = 0;
   }
 
@@ -70,6 +75,7 @@ export class Bears {
     this.wait -= day && !calm ? delta : 0;
     if (day && !calm && this.wait <= 0 && !this.hugging) this.surprise(head, forward);
     if (day) this.wander(head);
+    else if (!calm) this.sneak(delta, head, forward);
     for (const bear of this.bears) {
       if (bear.state === 'borte') { bear.figure.root.visible = false; continue; }
       bear.clock += delta;
@@ -198,6 +204,24 @@ export class Bears {
     if (bear.clock > 0) bear.figure.play('Sitt', { fade: 0.8 });
   }
 
+  // Den som ikke er i synsfeltet, flytter seg litt nærmere og sitter helt stille igjen.
+  sneak(delta, head, forward) {
+    this.creep -= delta;
+    if (this.creep > 0) return;
+    const long = Math.hypot(forward.x, forward.z) || 1;
+    const seen = (x, z) => ((x - head.x) * forward.x + (z - head.z) * forward.z) / (long * (Math.hypot(x - head.x, z - head.z) || 1)) > 0.2;
+    for (const bear of this.bears) {
+      const away = Math.hypot(bear.x - head.x, bear.z - head.z);
+      if (bear.state !== 'sitter' || bear.clock < 3 || away < CLOSEST + 1 || away > 24 || seen(bear.x, bear.z)) continue;
+      const near = Math.max(CLOSEST, away * 0.6) / away;
+      const [x, z] = [mix(head.x, bear.x, near), mix(head.z, bear.z, near)];
+      if (!this.free(x, z) || this.bane.wallsBetween(bear.x, bear.z, x, z) || this.bears.some((b) => b !== bear && b.state !== 'borte' && Math.hypot(b.x - x, b.z - z) < 1.5)) continue;
+      Object.assign(bear, { x, z, turn: Math.atan2(head.x - x, head.z - z), look: 0 });
+      this.creep = mix(...CREEP, Math.random());
+      return;
+    }
+  }
+
   show(delta, bear, head) {
     const { figure } = bear;
     const { root } = figure;
@@ -209,6 +233,9 @@ export class Bears {
     root.scale.setScalar(bear.size);
     if (!root.visible) return;
     figure.update(delta, head);
+    // Øynene fanger lyset i mørket, som på et dyr.
+    bear.shine = mix(bear.shine, bear.state === 'sitter' && bear.clock > 2 ? 1 : 0, soft(delta, 0.7));
+    for (const eye of bear.eyes) eye.setRGB(...SHINE).multiplyScalar(bear.shine);
     // Bare hodet følger etter deg, sakte, og så langt rundt at det ikke stemmer helt.
     const { Hode } = figure.bones;
     const want = bear.state === 'sitter' && bear.clock > 2 ? THREE.MathUtils.clamp(wrap(Math.atan2(head.x - bear.x, head.z - bear.z) - bear.turn), -2.4, 2.4) : 0;

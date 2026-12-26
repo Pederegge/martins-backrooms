@@ -260,6 +260,7 @@ export class Game {
     this.context ??= new AudioContext();
     if (!this.asleep || !travelling) this.context.resume();
     this.sound = new Soundscape(this.context, bane);
+    if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });
     this.humming = new Map(); // lyden fra portalene som er åpnet her
     for (const t of bane.things) if (this.opened.has(this.nameOf(t))) this.showOpen(t);
     this.endTrip();
@@ -528,7 +529,7 @@ export class Game {
     this.touches();
     this.traces.update(delta);
     this.pushGrass();
-    this.comfort.update(delta, this.inVR && !this.light ? Math.min(1, (this.trip ? this.carried : this.dragged) ?? 0) : 0);
+    this.comfort.update(delta, this.inVR && !this.light ? Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0)) : 0);
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
     this.world.arena?.follow(this, delta);
@@ -806,6 +807,7 @@ export class Game {
     if (trip.age < 0) {
       if (trip.time > HANG) trip.speed += GRAVITY * delta;
       this.low -= trip.speed * delta;
+      this.carried = Math.min(1, trip.speed / 8);
       this.plunging.update(-1, this.low - trip.top);
       if (this.low > trip.top) return;
       trip.age = 0;
@@ -818,6 +820,7 @@ export class Game {
     trip.age += delta;
     trip.speed *= Math.exp(-1.7 * delta);
     this.low -= trip.speed * delta;
+    this.carried = Math.min(1, trip.speed / 8);
     this.plunging.update(trip.age, 0);
     if (trip.age < 2.6) return;
     this.endTrip();
@@ -828,6 +831,7 @@ export class Game {
     this.plunging = null;
     this.passage.hide();
     this.trip = null;
+    this.carried = 0;
     this.veil.visible = this.words.visible = false;
   }
 

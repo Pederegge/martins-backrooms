@@ -189,6 +189,20 @@ def summing(seconds=6):
     save('summing', out * slow(n, 3, 0.85, 1), True, 0.5)
 
 
+def vifte(seconds=6):
+    """En stor, treg vifte i veggen: luft som hakkes opp av fem blader, og et lager som er litt slitt."""
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    chop = (0.5 + 0.5 * np.cos(2 * np.pi * 3 * t)) ** 2          # bladene går forbi tre ganger i sekundet
+    air = band(noise(n), 120, 900)
+    out = air / air.std() * (0.35 + 0.9 * chop)
+    out += 0.5 * sum(g * np.sin(2 * np.pi * f * t) for f, g in [(48, 1), (96, .6), (144, .25)])
+    for k in range(4):                                            # lageret knirker én gang per runde
+        s = times(0.2)
+        add(out, k * 1.5 + 0.2, 0.35 * np.sin(2 * np.pi * (410 - 300 * s) * s) * np.sin(np.pi * s / 0.2) ** 2)
+    save('vifte', room(out, 1.2, 0.25, 2500), True, 0.6, 80)
+
+
 def ild(seconds=10):
     n = int(seconds * RATE)
     rumble = band(noise(n), 45, 260)
@@ -1301,7 +1315,7 @@ def spenn(seconds=5.0):
     save('spenn', .75 * out + .25 * room(out, .5, .5, 4000) * (s < seconds), False, .55)
 
 
-STEMNING = (atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_arena, atmos_lobby, atmos_natt, straalejakt, laser, skann, holo, varsel, servo, klikker, spenn, sirene, ping, loft, avgang, pesing, plaskstor, fallvind, hval, port, horn, verktoy, tungeskritt, skriklangt, kjetting)
+STEMNING = (vifte, atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_arena, atmos_lobby, atmos_natt, straalejakt, laser, skann, holo, varsel, servo, klikker, spenn, sirene, ping, loft, avgang, pesing, plaskstor, fallvind, hval, port, horn, verktoy, tungeskritt, skriklangt, kjetting)
 
 ALL = (jungel, sag, morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
        torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, gisp2, buing, bra, sorl, sandbrudd, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler, hjerte) + STEMNING

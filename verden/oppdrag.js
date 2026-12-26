@@ -11,7 +11,7 @@ import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
 import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, TIME, TIMES } from './lett.js';
 import { hello, lost } from './ett-liv.js';
-import { saveTrip } from './lagret.js';
+import { saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
 import { Lobby, TOP } from './lobby.js';
@@ -289,7 +289,7 @@ export class Quest {
   greet() {
     if (this.begun && !this.chapter && !this.fight) return;
     const goal = this.chapter?.hello ?? {
-      'martins-kart': 'Find the 4 key pieces.',
+      'martins-kart': wasHome() ? 'Find the 4 key pieces.' : 'They took your friends!\nFind the 4 key pieces.',
       romskip: 'Find 2 fuel cells.',
       arena: 'Keep your friends alive!\nPull out the sword.',
       havet: 'Find the 3 pearls.',
@@ -717,7 +717,7 @@ export class Quest {
     if (this.spin <= 0) return;
     if (Math.floor(before / 0.11) !== Math.floor(this.spin / 0.11)) { game.flat?.('klikk', 0.35); game.shudder(0.25, 25, 'L'); }
     this.slack = this.over * Math.max(0, 1 - this.spin / SPIN) ** 2;
-    if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; game.say('Hurry!', 2); }
+    if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; game.say('They are coming!\nHurry!', 3); }
   }
 
   // Kommer du til en stengt port, får du vite hva den venter på.
@@ -836,7 +836,7 @@ export class Quest {
       this.game.sound.once('nokkel');
       this.game.unlock();
       this.game.sound.shine('rolig', 25);
-      this.game.say('The gate is open!', 5);
+      this.game.say('The gate is open!\nFind the green portal.', 5);
     } else {
       this.game.sound.once('bit');
       this.game.say(`${this.count - this.placed.size} left`, 3);
@@ -860,6 +860,9 @@ export class Quest {
     this.game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     this.finale = new Finale(this.game, this.friends.ids);
   }
+
+  // Husene der noe venter på deg akkurat nå.
+  get traps() { return this.core || !this.clues ? [] : this.houses.filter((h) => !this.visited.has(h) && this.clues.secrets.get(h) === 'prank'); }
 
   // Går du inn i et prankhus, blir du spist.
   lookAround(cx, cy) {

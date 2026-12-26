@@ -1,6 +1,7 @@
 // Jungelen i starten. Den er en ordentlig bane, så du går, hopper og klatrer med de samme armene som ellers i spillet.
 import * as THREE from 'three';
 import { Bane, CELL, GRASS, cellIndex } from './bane.js';
+import { mushrooms } from './sopp.js';
 import * as look from './flater.js';
 import { GLOWING } from './kosmos.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
@@ -283,6 +284,14 @@ export class Jungle {
       // Mosen vokser i furene, nederst og på den siden som vender fra sola.
       float grow = texture2D(uNoise, vec2(vUv.x * 0.21, vP.y * 0.13)).a + 0.32 * exp(-max(vP.y, 0.0) * 0.4) + 0.2 * dot(vN, vec3(0.5, 0.5, 0.6)) - 0.24 * h;
       float moss = smoothstep(0.42, 0.62, grow), fuzz = 0.75 * texture2D(uNoise, vUv.yx * 2.9 + 0.2 * t.a).b + 0.25 * big.a;
+      // Helt inntil ser du at mosen er små dotter, og at barken er ru.
+      float near = smoothstep(5.0, 1.0, distance(vP, cameraPosition));
+      if (near > 0.0) {
+        vec2 q = abs(vN.x) > abs(vN.z) ? vP.zy : vP.xy;
+        float tuft = texture2D(uNoise, q * 1.6).b, leaf = texture2D(uNoise, q * 4.3 + tuft * 0.1).g;
+        fuzz = mix(fuzz, clamp(fuzz * 0.6 + 1.5 * (tuft - 0.32) * (0.5 + leaf), 0.0, 1.4), near);
+        c *= 1.0 + near * 0.7 * (leaf - 0.5);
+      }
       c = mix(c, vec3(0.075, 0.105, 0.018) * (0.3 + 1.7 * fuzz) * (0.6 + 0.7 * h), moss * 0.88);
       n = normalize(n + moss * 0.35 * vec3(fuzz - 0.5, 0.2, 0.5 - fuzz));`;
     this.add(new THREE.Mesh(g, this.make('attribute float ao; void main() { vUv = uv; vSeed = ao; vN = normal; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', `void main() {
@@ -299,6 +308,7 @@ export class Jungle {
       c = lit(c, vP, vN, 0.0, 0.05, vec2(shadeAt(vP).x, 1.0), 1.0); ${DONE} }`));
     top.position.set(STUMP.x, STUMP.top, STUMP.z);
     this.add(top);
+    this.fungi = mushrooms(this, [...this.bane.trunks.filter((t) => t.tree), { x: STUMP.x, z: STUMP.z, r: STUMP.r }, ...this.roots.slice(0, 60).filter((t) => t.trunk && Math.hypot(t.x - MIDDLE, t.z - 38) < 21).map((t) => ({ x: t.x, z: t.z, r: t.trunk }))].filter((t, i, all) => all.findIndex((o) => o.x === t.x && o.z === t.z) === i), instanced, DONE);
   }
 
   leaves() {
