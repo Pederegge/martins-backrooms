@@ -6,10 +6,11 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { shared } from './flater.js';
-import { SEAT } from './baat.js';
+import { LANTERN, SEAT } from './baat.js';
 import { Bazooka, HELP } from './bazooka.js';
 import { ARMS, SORE, glide } from '../monstre/blekksprut.js';
 import { CRATE, HEAD, HULL, LOADED, MOST_ROCKETS } from './lett.js';
+import { bunch } from './uteting.js';
 import { LAMP, Pile, Puffs, air, falling, setMood } from './ruinlys.js';
 import { Lightning } from './uvaer.js';
 import { pillar } from './strom.js';
@@ -86,27 +87,46 @@ export function marker(round, colour) {
 }
 
 // Det som stikker opp av vannet: skjær, vrak og husene fra byen som sank.
-export function shapes() {
-  const [rock, wreck, tower] = [new Pile(), new Pile(), new Pile()];
-  const stone = new THREE.DodecahedronGeometry(1, 1);
-  for (const [x, y, z, a, b, c, t] of [[0, 0.6, 0, 2.1, 3.0, 2.2, 0.3], [1.5, 0, 1.1, 1.3, 1.6, 1.4, 1.2], [-1.4, 0, -0.9, 1.4, 1.9, 1.2, 2.2], [0.4, 1.8, -0.6, 1.1, 2.6, 1.0, 0.7]]) {
-    rock.add(stone, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2 * t, t, 0.25)), new THREE.Vector3(a, b, c)), [0.34, 0.35, 0.37], 0.3);
+// Hver av dem svarer til noe du kan kjenne igjen: en skute som går under med baugen til værs, en klippe, og et sjømerke av jern.
+export function shapes({ props, mats }) {
+  const iron = new Pile();
+  const [rust, bare] = [[0.62, 0.4, 0.3], [0.62, 0.6, 0.58]];
+  const lean = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.1, 0.3, -0.13));
+  const at = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(lean).toArray();
+  const leg = (y) => 1.75 - 0.125 * y; // så langt fra midten står beina
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (const [i, [x, z]] of corners.entries()) {
+    iron.tube(at(x * leg(-3), -3, z * leg(-3)), at(x * leg(7.6), 7.6, z * leg(7.6)), 0.13, rust, 12, 0.1);
+    const [p, q] = corners[(i + 1) % 4];
+    for (const y of [0.4, 2.8, 5.2]) {
+      iron.tube(at(x * leg(y), y, z * leg(y)), at(p * leg(y), y, q * leg(y)), 0.07, rust, 8);
+      if (y < 5 || i !== 2) iron.tube(at(x * leg(y), y, z * leg(y)), at(p * leg(y + 2.4), y + 2.4, q * leg(y + 2.4)), 0.045, bare, 7);
+      if (i !== 1 || y > 3) iron.tube(at(p * leg(y), y, q * leg(y)), at(x * leg(y + 2.4), y + 2.4, z * leg(y + 2.4)), 0.045, bare, 7);
+    }
+    const w = 1.15;
+    for (const h of [8.25, 8.75]) if (i !== 1) iron.tube(at(x * w, h, z * w), at(p * w, h, q * w), 0.03, bare, 7);
+    iron.tube(at(x * w, 7.6, z * w), at(x * w, 8.75, z * w), 0.035, bare, 7);
   }
-  const lean = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.5, 0.4, 0.35));
-  for (let i = 0; i < 9; i++) {
-    const t = i / 8 - 0.5;
-    const w = 1.7 * Math.sqrt(1 - (2 * Math.abs(t)) ** 2.4 * 0.9);
-    for (const s of [-1, 1]) wreck.box(new THREE.Vector3(s * w, 0.8, t * 7).applyMatrix4(lean).toArray(), [0.14, 3.0, 0.95], { turn: lean, tint: s > 0 ? [0.55, 0.3, 0.22] : [0.4, 0.42, 0.44], skew: 0.05, seed: i });
-    wreck.box(new THREE.Vector3(0, 1.6, t * 7).applyMatrix4(lean).toArray(), [w * 2, 0.1, 0.8], { turn: lean, tint: [0.4, 0.3, 0.24], skew: 0.05, seed: i });
-  }
-  wreck.rod([0, 0, 0], [1.2, 8.5, -2.4], 0.16, [0.5, 0.36, 0.28], 7);
-  wreck.rod([-0.6, 5.6, -1.2], [2.6, 5.9, -2.1], 0.09, [0.5, 0.36, 0.28], 5);
-  const tilt = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.12, 0.3, -0.16));
-  for (let f = 0; f < 4; f++) {
-    tower.box(new THREE.Vector3(0, f * 2.5, 0).applyMatrix4(tilt).toArray(), [4.4 - (f === 3 ? 1.4 : 0), 0.32, 4.4], { turn: tilt, tint: [0.5, 0.48, 0.46], skew: 0.05, seed: f });
-    if (f < 3) for (const [x, z] of [[-1.9, -1.9], [1.9, -1.9], [-1.9, 1.9], [1.9, 1.9], [0, 1.9]]) if (f < 2 || x < 1) tower.box(new THREE.Vector3(x, f * 2.5 + 1.25, z).applyMatrix4(tilt).toArray(), [0.4, 2.4, 0.4], { turn: tilt, tint: [0.42, 0.4, 0.39] });
-  }
-  return [{ g: rock.geometry(), r: 2.3, m: 'wall' }, { g: wreck.geometry(), r: 2.5, m: 'iron' }, { g: tower.geometry(), r: 2.6, m: 'wall' }];
+  iron.box(at(0, 7.65, 0), [2.4, 0.12, 2.4], { turn: lean, tint: rust, skew: 0.04 });
+  iron.box(at(0, 2.9, 0), [2.5, 0.08, 2.3], { turn: lean, tint: rust, skew: 0.06, seed: 3 });
+  for (let y = 0; y < 18; y++) iron.tube(at(-0.22, y * 0.42, leg(y * 0.42) + 0.08), at(0.22, y * 0.42, leg(y * 0.42) + 0.08), 0.02, bare, 6);
+  for (const x of [-0.22, 0.22]) iron.tube(at(x, -1, leg(-1) + 0.08), at(x, 7.6, leg(7.6) + 0.08), 0.025, bare, 6);
+  // Klokka som henger der, og lampehuset på toppen. Den har ikke lyst på lenge.
+  iron.tube(at(0, 9, 0), at(0, 10.1, 0), 0.34, [0.5, 0.48, 0.46], 16, 0.3);
+  iron.tube(at(0, 10.1, 0), at(0, 10.6, 0), 0.42, rust, 16, 0.05);
+  iron.tube(at(0, 7.7, 0), at(0, 9, 0), 0.09, rust, 10);
+  iron.tube(at(0, 6.3, 0), at(0, 6.9, 0), 0.42, [0.8, 0.66, 0.42], 18, 0.2);
+  const mark = new THREE.LOD();
+  mark.addLevel(iron.mesh(mats.iron), 0);
+  const make = (list, far) => bunch(props, mats.soaked, list, far);
+  const dark = [0.6, 0.74, 0.84];
+  return [
+    { mesh: make([['skute', [0, -3.7, 0.6], { size: 0.5, tilt: -1.12, turn: 0, roll: 0.16, tint: 1.35 }]], 34), r: 2.5 },
+    { mesh: make([['skute', [0.3, -4.2, 0], { size: 0.56, tilt: 0.86, turn: 0, roll: -0.34, tint: 1.35 }]], 34), r: 2.7 },
+    { mesh: make([['stein', [0, -2.6, 0], { size: 2.5, tilt: 1.35, turn: 0.3, tint: dark }], ['blokk', [1.3, -1.7, 0.7], { size: 1.45, turn: 2, tint: dark }], ['stein', [-1.4, -1.8, -0.6], { size: 1.7, tilt: 1.2, turn: 2.4, tint: dark }], ['strandstein', [0, -1.1, 1.3], { size: 1.1, turn: 1, tint: dark }]], 40), r: 2.4 },
+    { mesh: make([['blokk', [0, -1.6, 0], { size: 2.2, turn: 0.7, tint: dark }], ['stein', [0.7, -1.4, -0.7], { size: 2.1, tilt: 1.5, turn: 1.4, tint: dark }], ['blokk', [-1.5, -1.4, 0.8], { size: 1.2, turn: 4, tint: dark }]], 40), r: 2.4 },
+    { mesh: mark, r: 2.5 },
+  ];
 }
 
 export class Ride {
@@ -128,7 +148,11 @@ export class Ride {
     this.town = world.group.children.filter((c) => ![world.sea.mesh, world.sky, this.group, city.group].includes(c));
     this.cityThings = city.group.children.filter((c) => c !== this.boat.root && c.visible);
     this.home = this.boat.root.position.clone();
-    this.shapes = shapes();
+    this.shapes = shapes(world);
+    // Lykta på baugen lyser på dekket, på det du kjører forbi og på det du holder.
+    this.lantern = { at: [0, 0, 0], tint: [0.85, 0.56, 0.3], reach: 10, flame: 0, seed: 1, level: 1 };
+    world.fires.fires.push(this.lantern);
+    world.fires.open = true;
     this.spray = new Puffs(shared.uNoise, 190, [0.75, 0.86, 0.9], FOAM.uFoam);
     this.rain = falling(520, { speed: 11, wide: 18, size: 0.014, long: 28, tint: [0.7, 0.8, 0.86], alpha: 0.65, wind: [0.25, 0.35] });
     this.rain.material.uniforms.uMuch.value = 0;
@@ -200,7 +224,7 @@ export class Ride {
       const shut = LANES.map((_, i) => i).filter((i) => i !== free && i !== free + 1).sort(() => Math.random() - 0.5).slice(0, row < 6 || this.ease > 0.75 || (this.ease > 0.5 && row % 2) ? 1 : 2);
       for (const i of shut) {
         const shape = this.shapes[Math.floor(Math.random() * this.shapes.length)];
-        const mesh = new THREE.Mesh(shape.g, this.world.mats[shape.m]);
+        const mesh = shape.mesh.clone();
         const size = 0.85 + 0.25 * Math.random();
         mesh.scale.setScalar(size);
         mesh.rotation.y = Math.random() * 6.28;
@@ -228,12 +252,11 @@ export class Ride {
     const { game } = this;
     this.limbs = Array(ARMS).fill(true); // armene den har igjen
     this.skull = HEAD;                    // og det hodet tåler
-    const pile = new Pile();
-    for (let i = 0; i < 6; i++) pile.box([-1 + i * 0.4, 0.05 + 0.04 * Math.sin(i * 5), 0.1 * Math.sin(i * 3)], [0.36, 0.12, 2.3 + 0.4 * Math.sin(i * 7)], { tint: [0.6, 0.46, 0.34].map((c) => c * (0.8 + 0.3 * Math.abs(Math.sin(i * 2)))), skew: 0.04, seed: i });
-    for (const z of [-0.7, 0.7]) pile.box([0, 0.14, z], [2.5, 0.08, 0.2], { tint: [0.45, 0.35, 0.27] });
-    pile.box([0.1, 0.42, 0.1], [0.8, 0.5, 1.1], { tint: [0.42, 0.5, 0.3], skew: 0.02 });
+    const planks = new Pile();
+    for (let i = 0; i < 7; i++) planks.box([-1.1 + i * 0.37, 0.07 + 0.03 * Math.sin(i * 5), 0.1 * Math.sin(i * 3)], [0.34, 0.08, 2.3 + 0.4 * Math.sin(i * 7)], { tint: [1.0, 0.84, 0.68].map((c) => c * (0.75 + 0.3 * Math.abs(Math.sin(i * 4)))), skew: 0.05, seed: i });
+    for (const z of [-0.8, 0.75]) planks.tube([-1.35, -0.06, z], [1.4, -0.06, z], 0.13, [0.7, 0.58, 0.46], 12);
     this.raft = new THREE.Group();
-    this.raft.add(pile.mesh(this.world.mats.iron), pillar(new THREE.Color(LAMP)));
+    this.raft.add(planks.mesh(this.world.mats.wood), bunch(this.world.props, this.world.mats.things, [['vaapenkasse', [-0.1, 0.14, 0.5], { turn: 0.25, size: 0.95 }], ['tonne', [0.7, 0.12, -0.5], { turn: 1 }], ['rusttonne', [-0.62, 0.42, -0.62], { roll: 1.57, turn: 0.5 }]], 26), pillar(new THREE.Color(LAMP)));
     this.raftRing = marker(true, [0.8, 0.62, 0.38]);
     this.raftRing.material.uniforms.uMuch.value = 0.8;
     this.raftRing.scale.set(5, 1, 5);
@@ -296,12 +319,10 @@ export class Ride {
   // Kassen med raketter: en grønn trekasse som duver i sjøen, med lys over.
   supplies() {
     const pile = new Pile();
-    pile.box([0, 0.3, 0], [1.5, 0.8, 1], { tint: [0.42, 0.5, 0.3], skew: 0.02 });
-    for (const x of [-0.55, 0.55]) pile.box([x, 0.3, 0], [0.14, 0.86, 1.06], { tint: [0.3, 0.26, 0.2] });
-    for (let i = 0; i < 3; i++) pile.rod([-0.42 + i * 0.42, 0.8, 0.42], [-0.42 + i * 0.42, 0.8, -0.38], 0.09, [0.62, 0.72, 0.42], 8);
-    for (let i = 0; i < 3; i++) pile.add(new THREE.ConeGeometry(0.1, 0.26, 8).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(-0.42 + i * 0.42, 0.8, -0.5), [1.3, 0.4, 0.2]);
+    for (let i = 0; i < 3; i++) pile.tube([-0.42 + i * 0.42, 0.98, 0.42], [-0.42 + i * 0.42, 0.98, -0.38], 0.09, [0.62, 0.72, 0.42], 16);
+    for (let i = 0; i < 3; i++) pile.add(new THREE.ConeGeometry(0.1, 0.26, 16).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(-0.42 + i * 0.42, 0.98, -0.5), [1.3, 0.4, 0.2]);
     this.crate = new THREE.Group();
-    this.crate.add(pile.mesh(this.world.mats.iron), pillar(new THREE.Color(LAMP)));
+    this.crate.add(bunch(this.world.props, this.world.mats.things, [['vaapenkasse', [0, 0.02, 0], { size: 1.75 }], ['tonne', [-0.45, 0, 0.75], { tilt: 1.57, turn: 1.57, tint: 0.7 }], ['tonne', [-0.45, 0, -0.75], { tilt: 1.57, turn: 1.57, tint: 0.7 }]], 26), pile.mesh(this.world.mats.iron), pillar(new THREE.Color(LAMP)));
     this.crate.visible = false;
     this.group.add(this.crate);
     this.crateAt = null;
@@ -1069,6 +1090,7 @@ export class Ride {
     game.head.setFromMatrixPosition(game.camera.matrixWorld);
     model.root.updateMatrixWorld(true);
     hull.value.copy(model.body.matrixWorld).invert();
+    v.set(LANTERN[0], LANTERN[1] + 0.2, LANTERN[2]).applyMatrix4(model.body.matrixWorld).toArray(this.lantern.at);
   }
 
   // Båten går ned. Du mister et liv, og prøver stormen en gang til. Bazookaen beholder du, og armene du har skutt av, er borte.
@@ -1129,6 +1151,9 @@ export class Ride {
     this.chase?.dispose();
     this.chase = null;
     this.bolts.dispose();
+    const { fires } = this.world;
+    fires.fires = fires.fires.filter((f) => f !== this.lantern);
+    fires.open = false;
     const { game } = this;
     removeEventListener('mousedown', this.click);
     this.engine?.stop();
