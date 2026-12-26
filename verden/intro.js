@@ -56,6 +56,14 @@ const behind = () => shader({ uShow: { value: 0 } }, `uniform float uShow;
     #include <colorspace_fragment>
   }`, GLOWING);
 
+// Står noen mellom deg og skiltet, eller like ved siden av det?
+function inFront(x, z, head, board) {
+  const [dx, dz] = [board.x - head.x, board.z - head.z];
+  const l = Math.hypot(dx, dz) || 1;
+  const along = ((x - head.x) * dx + (z - head.z) * dz) / l;
+  return along > -0.2 && along < l + 0.7 && Math.abs((x - head.x) * dz - (z - head.z) * dx) / l < 0.85;
+}
+
 export class Intro extends Film {
   constructor(game) {
     super(game, 700);
@@ -135,7 +143,17 @@ export class Intro extends Film {
     const { game: { head }, place } = this;
     if (!place) return;
     if (this.puddle?.done) Object.assign(place.home, { x: head.x, z: Math.max(17, head.z - 3), r: 4 });
-    if (this.puddle?.done && this.mates.length) this.cuddle.update(delta, this.mates);
+    // Mens du velger på skiltet, holder de seg unna det, så ingen står foran knappene.
+    const board = this.lessons?.choice && this.lessons.board.visible ? this.lessons.board.position : null;
+    this.open ??= place.free;
+    place.free = board ? (x, z) => this.open(x, z) && !inFront(x, z, head, board) : this.open;
+    if (board) {
+      for (const m of this.mates) {
+        if (m.act?.name === 'seek') m.leave();
+        const { chimp } = m;
+        if (inFront(chimp.x, chimp.z, head, board)) { const side = (chimp.x - head.x) * (board.z - head.z) - (chimp.z - head.z) * (board.x - head.x) > 0 ? 1 : -1; const l = Math.hypot(board.x - head.x, board.z - head.z) || 1; chimp.x += (side * (board.z - head.z) / l) * 1.6 * delta; chimp.z -= (side * (board.x - head.x) / l) * 1.6 * delta; }
+      }
+    } else if (this.puddle?.done && this.mates.length) this.cuddle.update(delta, this.mates);
     for (const m of this.mates) {
       const far = Math.hypot(place.home.x - m.x, place.home.z - m.z);
       m.update(delta, head, far > 8 || (m.coming && far > 3) ? { ...place.home, close: 3 } : null);
