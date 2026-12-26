@@ -597,6 +597,7 @@ export class HuntGame extends FightGame {
     if (scare || trip) this.sword.root.visible = this.blaster.root.visible = this.bow.root.visible = this.kite.group.visible = false;
     this.bar.update(delta, scare || trip || !this.arena ? null : this.huge?.boss ?? this.monsters.find((m) => m.kind.title && m.away <= 0 && m.sunk < 0.4) ?? null, this.head);
     if (scare || trip || this.light) this.takeAim(delta);
+    this.skills.how = this.inVR ? 'A' : 'F'; // se pressUse
     if (!this.light) this.skills.update(delta);
 
     const speed = this.skills.active('fart') ? 1.7 : this.quest?.chapter?.speed ?? 1;

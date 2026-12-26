@@ -7,7 +7,7 @@ import * as look from './flater.js';
 import { CELL } from './bane.js';
 import { CONSOLE, FENCES, GATEWAY, GRASS, LAMPS, LINES, PALMS, ROUTES, ground } from './oya.js';
 import { Cage } from './bur.js';
-import { CageFilm } from './burfilm.js';
+import { ShoreFilm } from './strandfilm.js';
 import { pillar } from './strom.js';
 import { Friends } from './venner.js';
 import { answer } from './klapp.js';
@@ -17,6 +17,7 @@ import { Throwing } from './kast.js';
 import { Radar, Ways, leafBush } from './leir.js';
 import { GUARDS, HUNT, RELIEF, SEEN } from './lett.js';
 import { AimFilm, Console } from './peilefilm.js';
+import { Arrival } from './lastebil.js';
 import { Gates } from './porter.js';
 import { beat } from './ror.js';
 import { Pile } from './ruinlys.js';
@@ -35,6 +36,7 @@ const HOLDS = [
 // Der du begynner igjen når du er tatt: under hvilken z det gjelder, og ruta. På flukten begynner du der du var kommet til på vei ut.
 const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const OUT = [[20, { x: 14, y: 5 }], [30, { x: 7, y: 11 }], [99, { x: 24, y: 16 }]];
+const GRACE = 6;                       // så lenge ser ingen deg etter at du er tatt, så du rekker å se deg om
 const AHEAD = 6;                       // så nær må du være før vennen din løper videre
 const CALM = 4;                        // så nær portalen begynner filmen, i meter
 const QUIET = 15;                      // sekunder mellom hver gang du hører at du blir sett
@@ -120,26 +122,26 @@ export class Island {
     this.waking = 0;
   }
 
-  // Et kort blikk på vennen din, og så er du på stranden. Lå du bevisstløs, våkner du etterpå.
+  // Først filmen: øya, og deg selv i vannkanten. Så kommer lastebilen med Pip, og til slutt ser du hva du trenger.
   show() {
-    const { game } = this;
-    this.quest.finale = new CageFilm(game, this, () => {
-      this.hello = this.after;
-      if (this.waking == null) { game.arrive(true); game.say(this.after, 6); } else game.trip = null; // da åpner øynene seg selv
-    });
-  }
-
-  // Øynene går opp to ganger før du er helt våken.
-  blink(delta) {
-    const { game } = this;
-    if (game.trip) return;
-    const t = this.waking += delta;
-    const shut = t < 0.6 ? 1 : t < 1.7 ? 1 - 0.55 * Math.sin((t - 0.6) / 1.1 * Math.PI) : Math.max(0, 1 - (t - 1.7) / 1.8);
-    game.veil.visible = shut > 0;
-    game.veil.material.opacity = shut;
-    if (t < 3.6) return;
+    const { game, quest } = this;
+    const wrecked = this.waking != null;
     this.waking = null;
-    game.say(this.after, 6);
+    const keys = quest.items.filter((item) => item.kind === 'nokkel');
+    const last = () => {
+      this.arrival = null;
+      for (const item of keys) item.stowed = !(item.mesh.visible = item.halo.visible = true);
+      quest.finale = new ShoreFilm(game, this, ['cage', 'key'], () => {
+        this.hello = this.after;
+        game.arrive(true);
+        game.say(this.after, 6);
+      }, true);
+    };
+    quest.finale = new ShoreFilm(game, this, wrecked ? ['sea', 'washed'] : ['washed'], () => {
+      this.arrival = new Arrival(this, last);
+      for (const item of keys) item.stowed = !(item.mesh.visible = item.halo.visible = false); // nøkkelen kommer først når du vet hva den er til
+      game.arrive(true);
+    });
   }
 
   // Kokosnøttene henger i en krans under bladene, og noen har falt ned.
@@ -205,8 +207,9 @@ export class Island {
     }
     this.lid += ((covered ? 1 : 0) - this.lid) * Math.min(1, delta * 14);
     bush.visible = this.lid > 0.04;
+    // Mens lastebilen kjører forbi, henger de litt høyere, så du ser Pip.
     // De kommer ovenfra, så de aldri går gjennom ansiktet ditt.
-    bush.position.set(head.x, ground.at(head.x, head.z) + 1.1 * (1 - this.lid) + (speed > 0.22 && covered ? 0.05 : 0), head.z);
+    bush.position.set(head.x, ground.at(head.x, head.z) + 1.1 * (1 - this.lid) + (this.arrival ? 0.58 : 0) + (speed > 0.22 && covered ? 0.05 : 0), head.z);
   }
 
   // Tre murer med låste porter, og en nøkkel til hver.
@@ -455,8 +458,13 @@ export class Island {
     const { game, throwing } = this;
     const { head } = game;
     if (this.film) { this.film = false; this.show(); return; }
+    if (this.arrival) { // bare du og lastebilen. Klokka går ikke, og ingen leter etter deg
+      if (this.quest.left) this.quest.left += delta;
+      this.hide(delta, head);
+      this.arrival.update(delta);
+      return;
+    }
     this.time += delta;
-    if (this.waking != null) this.blink(delta);
     this.bolts.update(delta, { every: 14, strong: 0.26, at: head, ahead: 0 });
     if (this.quest.late && !this.alarm) this.raise(); // tiden er ute, og alle leter etter deg
     this.doors(delta, head);
@@ -475,7 +483,8 @@ export class Island {
     this.hide(delta, head);
     const blind = Boolean(game.skills?.active('usynlig'));
     const nowhere = { x: 0, y: 0, z: 999 };
-    const you = blind ? nowhere : head;
+    this.grace = Math.max(0, (this.grace ?? 0) - delta);
+    const you = blind || this.grace ? nowhere : head;
     const late = this.quest.late && !blind;
     if (this.alarm) {
       if (late) this.lost = 0;
@@ -597,6 +606,7 @@ export class Island {
     if (why) { this.game.say(why, 4); this.quest.extend(); }
     this.wire = 1;
     this.was = null;
+    this.grace = GRACE;
     for (const g of this.guards) if (g.up) g.reset(Math.floor(Math.random() * g.route.length)); // aldri helt likt som sist
     for (const l of this.lamps) l.reset();
     this.aims();
@@ -613,6 +623,7 @@ export class Island {
   leave() {
     const { game } = this;
     this.gone = true;
+    this.arrival?.dispose();
     this.calm();
     this.bolts.dispose();
     this.eye.dispose();

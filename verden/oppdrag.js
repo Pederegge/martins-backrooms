@@ -1,4 +1,5 @@
 // Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom banene, redd vennene dine, og flykt fra arenaen i romjageren.
+import { Between, hasFilm } from './mellomfilm.js';
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
@@ -99,6 +100,19 @@ function pearlShell() {
   return g;
 }
 
+// En fjerdedel av nøkkelen på skjermen, midt på høyden y. De fire rutene ved siden av hverandre blir en hel nøkkel.
+function keyPart(pen, i, x, y, colour) {
+  pen.strokeStyle = pen.fillStyle = colour;
+  pen.lineWidth = 9;
+  if (i) pen.fillRect(x, y - 5, i === 3 ? 62 : 78, 10);
+  if (i === 3) for (const at of [28, 50]) pen.fillRect(x + at, y, 12, 20);
+  if (i) return;
+  pen.beginPath();
+  pen.arc(x + 36, y, 15, 0, Math.PI * 2);
+  pen.stroke();
+  pen.fillRect(x + 52, y - 5, 26, 10);
+}
+
 const pearlsIn = (bane) => bane.things.some((t) => t.type === 'perle');
 
 function heartShape(size) {
@@ -116,6 +130,7 @@ export class Quest {
     this.game = game;
     this.outfit = game.outfit ??= new Outfit(game); // det du har på deg fra butikken
     game.onFell ??= foe;
+    this.watched = new Set(); // filmene du har sett, se mellomfilm.js
     this.carried = new Set();
     this.placed = new Set();
     this.key = false;     // nøkkelen er satt sammen
@@ -266,7 +281,10 @@ export class Quest {
       // Det er mørkt til brillene vet hvor du er, og så begynner introen.
       game.veil.visible = true;
       game.veil.material.opacity = 1;
-    } else if (!met && !wakes && !bed) this.greet();
+    } else if (!met && !wakes && !bed) {
+      this.between = !this.single && !this.begun && hasFilm(bane.key) && !(this.fight && !this.fight.offering) && !this.watched.has(bane.key); // først en kort film om hvor du er
+      if (!this.between) this.greet();
+    }
   }
 
   // Alle livene er brukt opp. Det du ikke har tatt, ligger på nye steder når banen begynner på nytt.
@@ -369,6 +387,21 @@ export class Quest {
     game.world.morning();
   }
 
+  // Filmen når du kommer hit, og så får du vite hva du skal.
+  tell() {
+    const { game, bane: { key } } = this;
+    this.between = false;
+    this.watched.add(key);
+    this.finale = new Between(game, key, () => {
+      if (this.chapter?.film && this.chapter.premiere) { this.chapter.premiere(true); return; } // den neste filmen begynner i det samme mørket
+      const { travelled } = game;
+      game.travelled = false; // ellers falt du ned i havet en gang til
+      game.arrive(true);
+      game.travelled = travelled;
+      this.greet();
+    });
+  }
+
   // Har du alt gjort noe her? Da er oppgaven du fikk først, feil å gjenta.
   get begun() { return this.unlocked || this.done > 0 || this.carried.size > 0 || Boolean(this.fight && this.game.sword?.owned); }
 
@@ -378,8 +411,8 @@ export class Quest {
       'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() ? 'The story starts here!\nFollow the lights.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: `${this.fight?.friends.ids.length === 0 ? '' : 'Keep your friends alive!\n'}${this.fight?.wave ? 'Get ready!' : 'Pull out the sword.'}`,
-      havet: this.single ? 'Find the 3 pearls.' : 'Kiki is not here!\nFind the 3 pearls.',
-      bum: 'One house hides the core.\nRemember the colours!',
+      havet: 'Find the 3 pearls.',
+      bum: 'Look inside the houses.\nOne hides the core.',
     }[this.bane.key] ?? '';
     this.game.say(this.single && !this.greeted ? hello(goal) : goal, 6);
     this.greeted = true;
@@ -427,7 +460,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], nokkel: [1, 0.6, 0.14], nugget: [0.9, 0.6, 0.12], kassett: [0.9, 0.55, 0.12], gullnott: [1, 0.68, 0.14] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], nokkel: [1, 0.6, 0.14], nugget: [0.4, 0.27, 0.06], kassett: [0.9, 0.55, 0.12], gullnott: [1, 0.68, 0.14] }[kind] ?? [0.2, 1, 0.4];
     // Nøklene lyser sterkest, for de ligger ute i mørket.
     const glows = kind === 'nokkel' ? [[4.6, 1.6], [1.3, 1.1]] : [[2.6, 2]];
     const halo = look.billboards(glows.map(([wide, much]) => ({ place: [position.x, position.y, position.z, 0], size: [wide, wide], tint: [...rgb.map((c) => c * much), 0] })), look.halo());
@@ -654,12 +687,12 @@ export class Quest {
         pen.strokeStyle = placed || carried ? ON : DIM;
         pen.lineWidth = 4;
         pen.strokeRect(x, 162, 78, 52);
-        pen.fillStyle = ON;
-        if (placed) pen.fillRect(x + 8, 170, 62, 36);
-        else if (carried) pen.fillRect(x + 8, 194, 62, 12);
+        pen.fillStyle = placed ? ON : '#0c1a12';
+        pen.fillRect(x + 2, 164, 74, 48);
+        keyPart(pen, i, x, 188, placed ? '#0b130e' : carried ? ON : DIM);
       }
     } else {
-      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
+      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['Gate is open', 'Hurry!'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
       write(pen, lines[0].toUpperCase(), 28, text ? 128 : 64, text ? 34 : 46, DIM, { weight: 700 });
       write(pen, lines[1].toUpperCase(), 28, text ? 194 : 144, lines[1].length > 9 ? 66 : 78, this.chapter?.hurry ? BAD : ON, { weight: 700 });
       // Noen moduser har to tall til, og de står til høyre.
@@ -737,6 +770,7 @@ export class Quest {
     // Romvesenene har dere, eller dere er i lufta over arenaen. Da går bare det videre.
     if (['holdt', 'kast'].includes(game.trip?.kind)) { this.friends?.update(delta); this.chapter?.update(delta); }
     if (game.trip || game.scare) return;
+    if (this.between) { this.tell(); return; }
     const { night } = game.world;
     if (this.wasDay && night > 0.02 && !this.late) game.say('The sun is going down.', 4);
     this.wasDay = night < 0.02;
@@ -846,7 +880,7 @@ export class Quest {
   // Kommer du til en stengt port, får du vite hva den venter på.
   knock() {
     const { bane, game } = this;
-    if (this.dive || this.time < 8) return; // havet sier det selv
+    if (this.dive || this.time < 8 || (this.way && !this.way.done)) return; // havet sier det selv, og første gang i lobbyen er det bare døra det gjelder
     let [near, shut] = [Infinity, false];
     for (const t of bane.things) {
       if (t.type !== 'portal' || !t.to || !game.isShut(t)) continue;
@@ -876,7 +910,7 @@ export class Quest {
     if (this.late) for (const eel of game.eels ?? []) eel.wait = Math.min(eel.wait, 5); // ålen kommer tett
     if (this.table && !this.started) {
       this.started = true;
-      this.game.say(`${clock(this.left)}. Go!`, 4);
+      if (!this.way) this.game.say(`${clock(this.left)}. Go!`, 4); // går du ut for første gang, er det nok å høre hva du leter etter
     }
     this.spend(delta * this.tempo.rate(delta, this.left, this.done));
   }
@@ -943,6 +977,7 @@ export class Quest {
         this.core = true;
         game.unlock();
         game.say('You have the core!\nFind the portal.', 5);
+        this.help.show();
       }
     }
     if (this.table && this.carried.size && near(this.table.position.clone().setY(game.head.y), TABLE, 0.6)) this.assemble();
@@ -1053,6 +1088,8 @@ export class Quest {
   lose(told = false) {
     const { game } = this;
     if (this.chapter?.lose) return this.chapter.lose();
+    // Faller du i gropa i arenaen når det ikke er kamp, er det bare et uhell.
+    if (this.fight && this.fight.state !== 'slag' && !this.single) { game.say('Careful!\nDo not fall in.', 3); return; }
     this.lives--;
     if (this.single) {
       if (!this.dead) lost(this);

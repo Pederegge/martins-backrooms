@@ -35,10 +35,11 @@ export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 3 };
 
 // Den første banen er den letteste: monstrene er litt tregere der, og gir seg før. De skal likevel søke etter deg og følge etter. I brillene løper man 3,6 meter i sekundet, så alt under det halve føles som om de ikke bryr seg. Se monstre/jeger.js.
 // På romskipet får du litt mer fred, for der er det også hender ovenfra. Bare ett av dem jager deg om gangen. restless er hvor lenge det går uten å ha sett deg før det går dit du er. turns er sekunder de andre venter etterpå, og later hvor mye lenger hvert av dem går rundt før det bryr seg om deg.
+// På romskipet kommer hendene først og monstrene etterpå, så du lærer én ting om gangen.
 export const GENTLE = {
   'martins-kart': { walk: 1.35, chase: 1.8, rush: 0.45, scent: 2, sight: 12, hearing: 6, memory: 6, stamina: 11, breath: 10, calm: 14, closer: 0.4, turns: 7, later: 12, restless: 14, notice: 1.2 },
   bum: { walk: 1.6, chase: 2.7, rush: 0.4, scent: 2.5, sight: 16, hearing: 7, memory: 7, stamina: 16, breath: 8, calm: 8, restless: 12, notice: 0.9 },
-  romskip: { walk: 1.5, chase: 2.4, rush: 0.4, scent: 2.5, memory: 6, stamina: 14, calm: 12, turns: 3, breath: 8, restless: 13 },
+  romskip: { walk: 1.5, chase: 2.4, rush: 0.4, scent: 2.5, memory: 6, stamina: 14, calm: 12, later: 30, turns: 3, breath: 8, restless: 13 },
 };
 
 // Hvor raske, våkne og utholdende monstrene og ålen er på de andre banene, der 1 er vanlig.
@@ -48,8 +49,8 @@ export const EASE = 0.88;
 export const EASIEST = 0.65;
 
 // Så langt skal det være mellom to like ting, i ruter. zones deler banen etter hvor langt det er å gå fra start, og hver nøkkeldel får sin del:
-// de gule gangene, det mørke i sørvest, det våte i midten og de blå rommene innerst.
-export const REACH = { 'martins-kart': { apart: 9, zones: [[8, 27], [28, 52], [53, 77], [78, 110]] }, romskip: { apart: 14 } };
+// den første like utenfor døra, så du lærer hva du leter etter, og så det mørke i sørvest, det våte i midten og de blå rommene innerst.
+export const REACH = { 'martins-kart': { apart: 9, zones: [[8, 15], [28, 52], [53, 77], [78, 110]] }, romskip: { apart: 14 } };
 
 // Be the monster. En omgang er rounds runder, og plans er rundene etter tur: hvor mange som er monster fra starten, sekundene, og hvor fort apene løper.
 // walk, chase, sight, stamina og sniff er for apene som er monstre. patience er sekunder før de lukter deg bak et forheng, nose hvor ofte de velger stedet ditt, og every hvor mange andre steder de tar først.

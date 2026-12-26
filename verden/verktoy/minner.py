@@ -1,4 +1,4 @@
-"""Lager lyden til minnene: stemmen din, som i en gammel detektivfilm, regnet, klappingen, radioen og ropene til vennene.
+"""Lager lyden til minnene: stemmen din, regnet, klappingen, radioen og ropene til vennene.
 
 Ordene leses av talemodellen Kokoro (Apache 2.0) med en ferdig, kunstig stemme. Ingen ekte person er tatt opp.
 Installering og modell: se mimic.py. Kjør: python minner.py ../lyd mappe-med-modellen [navn ...]
@@ -13,22 +13,32 @@ import subprocess
 import lyder
 from lyder import RATE, add, band, noise, save, slow, times
 
-WHO = 'am_onyx'
-SAID = {'skjerf': ['It was raining.', 'Bo gave me half his scarf.', 'The bigger half.', 'Nobody gets left, he said.'],
-        'blomst': ['I was going to tell her something.', 'Then Pip fell out of a tree.'],
-        'briller': ['Pip said it was dangerous.', 'Pip says that about soup.'],
-        'radio': ['They went up.', 'I ran the other way.', "I'm done running."],
-        'dor': ['She told me to run.', 'So I ran.', 'Not this time.']}
+WHO = 'am_puck'  # ung og vennlig, og litt lysere enn den er lest inn
+PIP = 'Pip: '    # disse sier Pip over radioen, med en annen og lysere stemme
+SAID = {'skjerf': ["That's Bo. My big friend.", 'I was cold. He shared his scarf.', 'Bo takes care of everyone.', 'Who takes care of Bo now?'],
+        'blomst': ["That's Kiki. She gave me a flower.", 'I wanted to tell her something nice.', 'Then Pip fell out of a tree!', 'I never told her.'],
+        'briller': ["That's Pip. My best friend.", 'He can fix anything.', 'But he sees nothing without his glasses.', 'Hold on, Pip. I have them.'],
+        'dor': ['She told me to run.', 'So I ran.', 'Not this time.'],
+        'strand': ['That is the island!', 'Hold on, Pip!', 'Someone is coming!', 'Pip!', 'They locked him up.', 'I need a key.'],
+        'by': [PIP + 'Is anyone there? It\'s me, Pip!', PIP + 'I\'m on an island. I\'m scared.', 'Pip! I\'m coming!', 'I need a boat.'],
+        'havet': ['Where am I?', 'Kiki!', "I'm coming!", 'The way to Kiki! It needs three pearls.'],
+        'bum': ['Sun! Am I home?', 'Pip? Is that you?', 'My Pip would answer me.'],
+        'kopi': ['Bo?', 'And Bo? And Bo?', 'Which one is my friend?'],
+        'arena': ['I will get you down!', 'A sword!'],
+        'skip': ['All of us!', 'I am alone.', 'We are not all here.', 'That ship can take us home.']}
 
 
-def read(text, speed=0.86):
-    x, rate = Kokoro_.create(text, voice=WHO, speed=speed, lang='en-us')
-    out = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(rate), '-ac', '1', '-i', '-', '-af', 'rubberband=pitch=0.94:formant=shifted', '-ar', str(RATE), '-f', 'f32le', '-'], input=x.astype('<f4').tobytes(), capture_output=True, check=True)
+def read(text, speed=0.78):
+    pip = text.startswith(PIP)
+    x, rate = Kokoro_.create(text.removeprefix(PIP), voice='bm_fable' if pip else WHO, speed=speed, lang='en-us')
+    out = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(rate), '-ac', '1', '-i', '-', '-af', f'rubberband=pitch={1.5 if pip else 1.16}:formant=shifted', '-ar', str(RATE), '-f', 'f32le', '-'], input=x.astype('<f4').tobytes(), capture_output=True, check=True)
     x = np.frombuffer(out.stdout, '<f4').astype(float)
     loud = np.flatnonzero(np.abs(x) > 0.02 * np.abs(x).max())
     x = x[max(0, loud[0] - 900):loud[-1] + 4000]
-    # Smal og varm, som fra en gammel film.
-    return band(np.tanh(1.5 * x / np.abs(x).max()), 170, 5200)
+    if pip:  # gjennom en liten høyttaler, med sus
+        x = np.tanh(2.6 * band(x, 480, 3300) / np.abs(x).max())
+        return 0.9 * x + 0.05 * band(noise(len(x)), 700, 4000)
+    return band(np.tanh(1.2 * x / np.abs(x).max()), 110, 9000)
 
 
 def regn(seconds=8):
@@ -122,7 +132,7 @@ if __name__ == '__main__':
         for i, text in enumerate(lines):
             x = read(text)
             print(name, i + 1, round(len(x) / RATE, 2), text)
-            save(f'minne-{name}{i + 1}', x, False, 0.85, 64)
+            save(f'husk-{name}{i + 1}', x, False, 0.85, 64)
     if only:
         sys.exit()
     save('regn', regn(), True, 0.5, 80)

@@ -162,6 +162,9 @@ export class Offering {
 
   noise(name, at, more) { this.game.sound.from(name, [at.x, at.y, at.z], more); }
 
+  // Kjettingen du skal gripe, så lenge buret faller.
+  get grip() { return this.away && !this.held ? this.hold ??= V(GRIP.x, 1.5, GRIP.z) : null; }
+
   get done() { return this.phase === 'ferdig'; }
 
   // Alt som skjer før den siste bølgen, begynner her.
@@ -366,7 +369,7 @@ export class Offering {
   leaving(head) {
     if (this.closed || Math.hypot(head.x - DOOR.x, head.z - DOOR.z) > 1.7) return;
     this.closed = true;
-    this.speak('minne-dor3', '“Not this time.”');
+    this.speak('husk-dor3', '“Not this time.”');
     this.noise('port', { x: DOOR.x, y: 1.5, z: DOOR.z }, { level: 1.8, reach: 9 });
   }
 

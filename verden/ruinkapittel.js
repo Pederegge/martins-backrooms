@@ -15,6 +15,7 @@ import { boat, wet, wild } from './sjo.js';
 import { PARTS as NEEDED, TIMES, TITAN as COMES } from './lett.js';
 import { Eye } from './snik.js';
 import { NEAR, PARTS, Power } from './strom.js';
+import { CityWays } from './byveier.js';
 import { PrisonShip } from './fangeskip.js';
 import { GateFilm, RunFilm } from './portfilm.js';
 
@@ -63,6 +64,7 @@ export class City {
       roads: this.world.roads, onPeek: (what, bow) => this.peeking(what, bow),
     });
     this.eye = new Eye(game);
+    this.map = new CityWays(bane, WIDE, LONG);
     this.power = new Power(game, bane, this.group, this.world.mats, PARTS.slice(0, NEEDED).map((spots) => pick(spots, 1)[0]));
     this.prowl();
     this.guards = [];
@@ -95,6 +97,13 @@ export class City {
     this.titan.hide();
     this.fresh = true;
     this.showCan();
+  }
+
+  // Filmen ved porten. dark er sant når den kommer rett etter en annen film, og det alt er mørkt.
+  premiere(dark = false) {
+    this.film = false;
+    this.world.gate.group.visible = this.boat.root.visible = true;
+    this.quest.finale = new GateFilm(this.game, this, { dark });
   }
 
   // Filmen er slutt, og du er tilbake der du var.
@@ -256,6 +265,9 @@ export class City {
   // Hvor mye av byen er unnagjort, fra 0 til 1? Klokka retter seg etter det.
   get done() { return this.stage === 'by' ? 0.5 * Math.min(1, this.power.found / NEEDED) + (this.open ? 0.2 : 0) : 0.8; }
 
+  // Veien Mango flyr langs, når kartet er ferdig.
+  get ways() { return this.map.ready ? this.map : null; }
+
   // Det ene du skal til nå.
   get wanted() {
     const { power } = this;
@@ -337,10 +349,11 @@ export class City {
     const { game, titan, world } = this;
     const { head } = game;
     this.time += delta;
+    this.map.grow();
     world.fires.listen(game.sound, head);
     world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
     this.thin(head);
-    if (this.film && this.time > 0.8) { this.film = false; this.world.gate.group.visible = this.boat.root.visible = true; this.quest.finale = new GateFilm(game, this); return; }
+    if (this.film && this.time > 0.8) { this.premiere(); return; }
     if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else this.follow(HEAD_START.again); }
     if (this.taken) {
       if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }
