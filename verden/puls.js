@@ -331,13 +331,16 @@ export class Pulse {
     if (wanted !== this.step && (wanted >= HUNT || this.step === RUSH || this.beat % (wanted > this.step ? 4 : 8) === 0)) this.move(wanted, at);
 
     const { step } = this;
-    const beat = 60 / this.tempo;
     const n = this.beat++;
     const part = this.scene ?? this.song[Math.min(step, this.song.length - 1)];
     const { line, rounds = [], climbs, hands = [] } = part;
     let round = Math.floor(n / 16);
     const drawn = !this.scene && !climbs; // flukten og det siste minuttet er skrevet i rekkefølge, resten trekkes
-    if (drawn && (n % 16 === 0 || !this.drawn)) this.drawn = this.draw(part);
+    if (drawn && (n % 16 === 0 || !this.drawn)) {
+      this.drawn = this.draw(part);
+      this.bed.playbackRate.setTargetAtTime(this.pitch * 2 ** ((this.theme.root ?? 0) / 12), at, 0.3);
+    }
+    const beat = 60 / this.tempo;
     const swing = part.swing ?? (step >= HUNT || this.scene?.scene === 'jorda' ? 0 : SWING); // jakten går helt rett fram
     this.hands(drawn ? this.drawn.hands : hands, at, beat, n, swing, drawn);
     round = climbs && round >= rounds.length ? rounds.length - 2 + round % 2 : round % rounds.length;
@@ -374,7 +377,7 @@ export class Pulse {
     const { step } = this;
     const { line, lines, rounds, rare, hands = [], calls, answers, pads = [], air = 0.12 } = part;
     this.count = (this.count ?? 0) + 1;
-    this.pitch = 2 ** (-Math.round((this.theme.sinks ?? 0) * this.heat) / 12); // dypere for hver etasje
+    this.pitch = 2 ** (-Math.round((this.theme.sinks ?? 0) * Math.max(0, this.heat)) / 12); // dypere for hver etasje
     // Med noen runders mellomrom trekker melodien pusten.
     this.breath = (this.breath ?? 3 + Math.floor(Math.random() * 3)) - 1;
     const breathes = this.breath <= 0;
@@ -384,7 +387,7 @@ export class Pulse {
     if (calls) {
       // Et rop i de to første taktene og et svar i de to siste. Iblant kommer bare det ene, og iblant bytter de plass.
       const call = this.pick(calls, `rop${step}`);
-      const answer = this.pick(answers, `svar${step}`);
+      const answer = this.pick(answers.filter(([name]) => name !== call[0]), `svar${step}`);
       const luck = Math.random();
       if (!breathes) phrases = luck < air ? [[answer[0], 0, answer[1]]] : luck < 2 * air ? [[call[0], 32, call[1]]] : [[call[0], 0, call[1]], [answer[0], 32, answer[1]]];
       if (pads.length && (breathes || Math.random() < 0.2 + 0.5 * this.heat)) { const pad = this.pick(pads, `teppe${step}`); phrases.push([pad[0], breathes ? 0 : 32, pad[1]]); }
@@ -396,7 +399,7 @@ export class Pulse {
     }
     // Trommene kommer og går. Det er flere av dem jo lenger runden har kommet, og alle i en runde uten melodi.
     const all = hands.map((hand) => (calls ? [hand[0], hand[1], 0, ...hand.slice(3)] : hand));
-    const most = calls ? Math.max(1, Math.round(all.length * (0.45 + 0.55 * this.heat) + Math.random() - 0.5)) : all.length;
+    const most = calls ? Math.max(1, Math.round(all.length * (0.45 + 0.55 * Math.max(0, this.heat)) + Math.random() - 0.5)) : all.length;
     let some = breathes && step >= HUNT ? all : all.slice(0, most);
     if (some.length > 2 && !breathes && Math.random() < 0.35) some = some.filter((_, i) => i !== 1 + Math.floor(Math.random() * (some.length - 1)) || i === 0);
     // Bassen hopper over noen av de lette tonene, ulikt hver gang.

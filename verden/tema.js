@@ -32,7 +32,7 @@ export const THEMES = {
   }))) },
 
   // Én stor ting som kommer mot deg. Tungt og lavt, med en halvtone som gnager.
-  bossjakt: { root: -5, pauke: ['e', 0], skins: ['gong', 'stokk'], calm: 0.62, parts: [0, 1].map((step) => ({ tempo: 77, swing: 0,
+  bossjakt: { root: -5, pauke: ['e', 0], skins: ['gong', 'stokk'], calm: 0.7, parts: [0, 1].map((step) => ({ tempo: 77, swing: 0,
     lines: [bass(STOMP, 'e', 'e', 'f', 'e'), bass(HUSH, 'e', 'f', 'e', 'e'), bass(STOMP, 'e', 'g', 'f', 'e')],
     hands: [['kjempe', 0.5, 0, '9...............', '9.......6.......'], ['gong', 0.3, 0, '7...............', '................', '................', '................'], ['tumba', 0.32, 0, '......4.....4...', '......4...4.4...']].slice(0, 2 + step),
     calls: [['boss-rop1', 0.8], ['boss-rop2', 0.8], ['boss-rop3', 0.65]],
@@ -58,7 +58,7 @@ export const THEMES = {
   }))) },
 
   // Du skal høre monsteret, så her er det nesten bare hjertet ditt. Lange pauser.
-  gjemsel: { skins: ['kloss'], calm: 0.6, plays: [28, 45], rests: [14, 26], parts: [0, 1, 2].map((step) => ({ tempo: 66, swing: 0,
+  gjemsel: { skins: ['kloss'], calm: 0.85, plays: [28, 45], rests: [14, 26], parts: [0, 1, 2].map((step) => ({ tempo: 66, swing: 0,
     lines: [bass(HUSH, 'a', 'a', 'a', 'a'), bass(HUSH, 'a', 'a', 'f', 'e'), bass(HUSH, 'a', 'a', 'bb', 'a')],
     hands: step < 2 ? [] : [['kloss', 0.12, 0, '5.......5.......', '5.......5...4...'], ['tumba', 0.26, 0, '......4.........', '......4.......3.']],
     calls: [['gjem-rop1', 0.6], ['gjem-rop2', 0.6], ['gjem-rop3', 0.5], ['gjem-rop4', 0.55]],
@@ -71,7 +71,7 @@ export const THEMES = {
   }]) },
 
   // Vibrafon i grupper på tre som aldri treffer takten likt, og alt blir dypere og saktere for hver etasje.
-  uendelig: { sinks: 5, skins: ['kloss'], calm: 0.62, parts: [0, 1, 2].map((step) => ({ tempo: 84, swing: 0,
+  uendelig: { sinks: 5, skins: ['kloss'], calm: 1, parts: [0, 1, 2].map((step) => ({ tempo: 84, swing: 0,
     lines: [bass(THREES, 'a', 'a', 'f', 'e'), bass(HUSH, 'a', 'c', 'f', 'e'), bass(THREES, 'a', 'g', 'f', 'g'), bass(HUSH, 'a', 'a', 'a', 'f')],
     hands: [['kloss', 0.13, 0, '5..5..5..5..5...', '5..5..5..5..5.4.'], ['tumba', 0.32, 0, '6.....4...4.....', '6.....4...4..3..'], ['conga', 0.26, 0, '...4..4.....4.5.', '...4..4..4..4...']].slice(0, 1 + step),
     calls: [['gang-rop1', 0.55], ['gang-rop2', 0.55], ['gang-rop3', 0.55], ['gang-rop4', 0.55]],
@@ -84,7 +84,7 @@ export const THEMES = {
   }]) },
 
   // Ett liv. Munnspillet er alene, og gitaren svarer et stykke unna. Faren, jakten og det siste minuttet er som i historien.
-  ettliv: { calm: 0.6, plays: [50, 80], rests: [15, 30], parts: [0, 1].map((step) => ({ tempo: 77,
+  ettliv: { calm: 0.95, plays: [50, 80], rests: [15, 30], parts: [0, 1].map((step) => ({ tempo: 77,
     lines: [bass(LONELY, 'a', 'a', 'f', 'g'), bass(LONELY, 'a', 'c', 'f', 'e'), bass(HUSH, 'a', 'g', 'f', 'e')],
     hands: step ? [['tumba', 0.3, 0, '5.....3...4.....', '5.....3...4..3..'], ['conga', 0.22, 0, '......4.....4.5.', '..3...4.....5...']] : [['tumba', 0.22, 0, '5.....3.........', '5.....3.....3...']],
     calls: [['ett-rop1', 0.5], ['ett-rop2', 0.5], ['ett-rop3', 0.45]],

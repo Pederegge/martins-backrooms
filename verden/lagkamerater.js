@@ -58,10 +58,8 @@ class Fighter extends Bot {
   update(delta, eye, wish) {
     super.update(delta, eye, wish);
     this.secret = this.squad.fighting && !this.floored; // navnet er borte mens de slåss
-    const line = this.outline ??= this.lines();
     const far = gap(this, eye);
-    if (!this.squad.fighting || far < LINE[0]) line.forEach((o) => { o.visible = true; });
-    else if (far > LINE[1]) line.forEach((o) => { o.visible = false; });
+    if (!this.squad.fighting || far < LINE[0]) this.inked(true); else if (far > LINE[1]) this.inked(false);
     // Bladet følger hånden. Går den på hendene, henger det på ryggen.
     const { sword, chimp } = this;
     sword.visible = this.armed && chimp.root.visible;
@@ -74,12 +72,6 @@ class Fighter extends Bot {
     sword.quaternion.setFromUnitVectors(up, this.edge);
     sword.scale.setScalar(this.size);
     this.aim = null;
-  }
-
-  lines() {
-    const found = [];
-    this.chimp.root.traverse((o) => { if (o.isMesh && / ?strek$/.test(o.name)) found.push(o); });
-    return found;
   }
 
   // Et slag: løfter sverdet over skulderen, og fører det ned foran seg.
