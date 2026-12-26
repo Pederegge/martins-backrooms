@@ -105,7 +105,7 @@ export class LampSmash {
     this.wait = (this.wait ?? 0) - delta;
     if (this.wait < 0 || throwing.flying.length) { this.wait = 0.25; if (throwing.holding || throwing.flying.length) this.aims(); }
     throwing.update(delta);
-    if (!this.told && !(game.hunters ?? []).some((m) => m.state === 'jager') && this.spots.some((s) => Math.hypot(s.x - head.x, s.z - head.z) < NEAR)) {
+    if (!this.told && this.quest.begun && !(game.hunters ?? []).some((m) => m.state === 'jager') && this.spots.some((s) => Math.hypot(s.x - head.x, s.z - head.z) < NEAR)) {
       this.told = true;
       game.say(game.inVR ? 'Throw coconuts\nat the lamps!' : 'Click to throw coconuts\nat the lamps!', 4);
     }

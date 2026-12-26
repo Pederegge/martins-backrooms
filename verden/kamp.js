@@ -91,6 +91,13 @@ export class Fight {
 
   keep(owed) { this.kept = { wave: this.wave, owed, friends: [...this.friends.ids] }; }
 
+  // Det du skal bort til nå, når det ikke er kamp. Mango flyr dit.
+  get wanted() {
+    if (this.state === 'del') return this.part.taken ? [] : [this.part.home];
+    const at = this.state === 'valg' ? this.offering?.grip : this.state === 'hack' ? this.terminal?.needs : null;
+    return at ? [at] : [];
+  }
+
   get done() { return this.state === 'ferdig'; }
 
   // Hvilken bølge er dette når bossen ikke teller med?

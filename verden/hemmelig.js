@@ -294,5 +294,5 @@ export function takeNugget(quest, id) {
   if (extra) quest.lives++;
   if (many === TOTAL) return `Every nugget!\nA crown for you!${extra}`;
   if (foundIn(place) === NUGGETS[place]) return `All ${NUGGETS[place]} here!${extra}`;
-  return extra ? `${many} nuggets!${extra}` : `Nugget ${foundIn(place)} of ${NUGGETS[place]}`;
+  return extra ? `${many} nuggets!${extra}` : `Bonus!\nNugget ${foundIn(place)} of ${NUGGETS[place]}`;
 }

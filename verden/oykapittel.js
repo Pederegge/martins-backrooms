@@ -35,6 +35,7 @@ const HOLDS = [
 // Der du begynner igjen når du er tatt: under hvilken z det gjelder, og ruta. På flukten begynner du der du var kommet til på vei ut.
 const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const OUT = [[20, { x: 14, y: 5 }], [30, { x: 7, y: 11 }], [99, { x: 24, y: 16 }]];
+const GRACE = 6;                       // så lenge ser ingen deg etter at du er tatt, så du rekker å se deg om
 const AHEAD = 6;                       // så nær må du være før vennen din løper videre
 const CALM = 4;                        // så nær portalen begynner filmen, i meter
 const QUIET = 15;                      // sekunder mellom hver gang du hører at du blir sett
@@ -475,7 +476,8 @@ export class Island {
     this.hide(delta, head);
     const blind = Boolean(game.skills?.active('usynlig'));
     const nowhere = { x: 0, y: 0, z: 999 };
-    const you = blind ? nowhere : head;
+    this.grace = Math.max(0, (this.grace ?? 0) - delta);
+    const you = blind || this.grace ? nowhere : head;
     const late = this.quest.late && !blind;
     if (this.alarm) {
       if (late) this.lost = 0;
@@ -597,6 +599,7 @@ export class Island {
     if (why) { this.game.say(why, 4); this.quest.extend(); }
     this.wire = 1;
     this.was = null;
+    this.grace = GRACE;
     for (const g of this.guards) if (g.up) g.reset(Math.floor(Math.random() * g.route.length)); // aldri helt likt som sist
     for (const l of this.lamps) l.reset();
     this.aims();

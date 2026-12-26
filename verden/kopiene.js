@@ -222,7 +222,7 @@ export class Copies {
 
   get overtime() { return 'They know where you are!'; }
 
-  get lines() { return this.found ? ['Bo is', 'free'] : ['Find the', 'real Bo']; }
+  get lines() { return this.found ? ['Bo is', 'free'] : ['Find Bo', `${this.freed} of ${ROOMS.length}`]; }
 
   get hunters() { return this.loose.filter((c) => c.up); }
 
@@ -406,7 +406,9 @@ export class Copies {
   release(room, b) {
     this.lift(b);
     this.game.shudder(0.8, 120);
-    if (b.real) this.solve(room);
+    if (!b.real) return;
+    this.game.say('That is Bo!', 2.2); // platen er ved siden av glasset, så du ser ham ikke alltid selv
+    this.solve(room);
   }
 
   solve(room) {
@@ -507,7 +509,8 @@ export class Copies {
     this.count();
     quest.stage = SAVED + this.rooms.filter((r) => r.done).map((r) => r.i).join('');
     quest.save();
-    game.say('They moved Bo!', 3);
+    game.say('They moved Bo!\nFind him again.', 3.5);
+    quest.help.show(); // rommet han er i nå, ligger et annet sted
   }
 
   // Dørene mellom rommene.

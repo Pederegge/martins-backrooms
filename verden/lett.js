@@ -46,8 +46,8 @@ export const EASE = 0.88;
 export const EASIEST = 0.65;
 
 // Så langt skal det være mellom to like ting, i ruter. zones deler banen etter hvor langt det er å gå fra start, og hver nøkkeldel får sin del:
-// de gule gangene, det mørke i sørvest, det våte i midten og de blå rommene innerst.
-export const REACH = { 'martins-kart': { apart: 9, zones: [[8, 27], [28, 52], [53, 77], [78, 110]] }, romskip: { apart: 14 } };
+// den første like utenfor døra, så du lærer hva du leter etter, og så det mørke i sørvest, det våte i midten og de blå rommene innerst.
+export const REACH = { 'martins-kart': { apart: 9, zones: [[8, 15], [28, 52], [53, 77], [78, 110]] }, romskip: { apart: 14 } };
 
 // Be the monster. En omgang er rounds runder, og plans er rundene etter tur: hvor mange som er monster fra starten, sekundene, og hvor fort apene løper.
 // walk, chase, sight, stamina og sniff er for apene som er monstre. patience er sekunder før de lukter deg bak et forheng, nose hvor ofte de velger stedet ditt, og every hvor mange andre steder de tar først.
