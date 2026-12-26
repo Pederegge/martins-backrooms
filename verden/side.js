@@ -317,6 +317,7 @@ async function fetchStops() {
     button.addEventListener('click', () => enter(banes[i], trip, then));
     return button;
   }));
+  $('stopsname').before($('modesname'), $('modes')); // modusene skal prøves først
   $('stops').hidden = $('stopsname').hidden = false;
 }
 
