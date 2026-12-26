@@ -33,7 +33,7 @@ export const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const smooth = THREE.MathUtils.smoothstep;
 
 // Navnet over hodet.
-function nameTag(name) {
+export function nameTag(name, colour = '#ece6d4') {
   const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 64 });
   const pen = canvas.getContext('2d');
   pen.font = '700 40px ui-rounded, system-ui, sans-serif';
@@ -44,7 +44,7 @@ function nameTag(name) {
   pen.beginPath();
   pen.roundRect(128 - wide / 2, 5, wide, 54, 27);
   pen.fill();
-  pen.fillStyle = '#ece6d4';
+  pen.fillStyle = colour;
   pen.fillText(name, 128, 34);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;

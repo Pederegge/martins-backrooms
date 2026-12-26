@@ -1,0 +1,21 @@
+name = "ape-rom"
+main = "rom.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "ROM"
+class_name = "Rom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Rom"] # den eneste sorten gratisutgaven har. Vi lagrer ingenting i den
+
+# Så mange ganger i minuttet kan noen prøve en kode eller åpne et rom fra samme nett.
+[[ratelimits]]
+name = "FORSOK"
+namespace_id = "4771"
+simple = { limit = 20, period = 60 }
+
+[observability]
+enabled = false # ingen logger, så IP-adresser aldri lagres av oss

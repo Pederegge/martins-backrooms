@@ -1,0 +1,100 @@
+// Du og vennene dine: sender hvor hodet og hendene dine er, og viser de andre der de er. Rommet følger med fra kart til kart til du går ut av spillet.
+import { chosenApe } from '../monstre/valgt.js';
+import { chosenHat } from './hatter.js';
+import { Guest } from './gjest.js';
+import { worn } from './oppgaver.js';
+import { Room } from './rom.js';
+
+const EVERY = 100;         // millisekunder mellom hver plassering når du rører deg
+const STILL = 600;         // og når du står helt stille
+const MOVED = 0.006;       // så mye må noe ha flyttet seg, i meter
+const CLAP = 0.17;         // så nær må to hender være for å slå i hverandre
+const APART = 0.34;        // og så langt fra hverandre før de kan det igjen
+
+const short = (v) => Math.round(v * 1000) / 1000;
+
+export class Together {
+  constructor(game) {
+    this.game = game;
+    this.room = new Room();
+    this.guests = new Map();
+    this.sent = -Infinity;
+    this.met = new Set();
+    const { room } = this;
+    room.on('p', (m) => this.guests.get(m.f)?.take(m, performance.now()));
+    room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : 'You are in!'); });
+    room.on('kom', ({ seat }) => { this.meet(seat); this.sent = -Infinity; this.cheer(`${room.nameOf(seat)} is here!`); });
+    room.on('borte', ({ seat }) => { this.guests.get(seat)?.dispose(); this.guests.delete(seat); });
+  }
+
+  meet(seat) {
+    this.guests.get(seat)?.dispose();
+    this.guests.set(seat, new Guest(seat));
+  }
+
+  cheer(words) {
+    const { game } = this;
+    if (!game.running || game.trip || game.quest?.finale) return;
+    game.sound?.once('sjimp-glad');
+    game.say(words, 3);
+  }
+
+  leave() { this.room.leave(); }
+
+  update(delta) {
+    const { room, game } = this;
+    if (!room.inside) return;
+    const now = performance.now();
+    const { face, hands, buddy, suit } = worn();
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit } });
+    this.send(now);
+    for (const [seat, guest] of this.guests) guest.update(delta, now, game, room.people.get(seat)?.me);
+    if (game.inVR) this.clap();
+  }
+
+  send(now) {
+    const { room, game } = this;
+    if (room.alone || now - this.sent < EVERY) return;
+    const { head, camera } = game;
+    const turn = camera.getWorldQuaternion(this.turn ??= camera.quaternion.clone());
+    const pose = { h: [head.x, head.y, head.z, turn.x, turn.y, turn.z, turn.w].map(short) };
+    if (game.inVR) {
+      const hands = game.hands();
+      for (const [side, name] of [['L', 'l'], ['R', 'r']]) {
+        const h = hands[side];
+        if (h?.up) pose[name] = [...h.position.toArray(), ...h.direction.toArray(), ...h.up.toArray()].map(short);
+      }
+      pose.v = 1;
+      pose.g = short(game.baseAt(head.x, head.z) + game.standing - 0.75);
+    }
+    pose.k = game.bane.key ?? null;
+    if (game.trip || game.travelling || game.quest?.finale) pose.s = 2; // på vei et sted, og ikke til å se
+    const { last } = this;
+    const still = last && last.k === pose.k && last.s === pose.s && ['h', 'l', 'r'].every((k) => pose[k]?.length === last[k]?.length && !pose[k]?.some((v, i) => Math.abs(v - last[k][i]) > MOVED));
+    if (still && now - this.sent < STILL) return;
+    // Begynner du å røre deg igjen, sies det først fra om at du stod stille helt til nå. Ellers ville det sett ut som du begynte for lenge siden.
+    if (!still && last && now - this.sent > 2 * EVERY) room.pose({ ...last, n: Math.round(now - EVERY) });
+    room.pose({ ...pose, n: Math.round(now) });
+    this.last = pose;
+    this.sent = now;
+  }
+
+  // Slår dere hendene sammen, smeller det. Begge merker det hver for seg.
+  clap() {
+    const { game, met } = this;
+    const mine = Object.entries(game.hands());
+    for (const guest of this.guests.values()) {
+      if (!guest.shown) continue;
+      for (const [side, h] of mine) for (const [other, g] of Object.entries(guest.hands)) {
+        const key = `${guest.seat}${side}${other}`;
+        const far = h.position.distanceTo(g.position);
+        if (far > APART) met.delete(key);
+        if (far > CLAP || met.has(key)) continue;
+        met.add(key);
+        game.sound?.from('kokos', g.position.toArray(), { level: 0.9, rate: 1.6, reach: 3 });
+        game.shudder?.(0.7, 70, side);
+        game.spark?.(g.position, 10);
+      }
+    }
+  }
+}
