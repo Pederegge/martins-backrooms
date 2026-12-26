@@ -25,6 +25,9 @@ export const air = {
   uDim: { value: 1 },   // slukker alt, til overganger
   // Lyset fra øynene til titanen: hvor det kommer fra, veien det går, hvor smalt det er (cosinus), og fargen. Svart når det er av.
   uGazeFrom: { value: colour(0, 0, 0) }, uGazeWay: { value: colour(0, -1, 0) }, uGazeTight: { value: 0.9 }, uGaze: { value: colour(0, 0, 0) },
+  // De fire nærmeste bålene og lyktene (bakkelys.js): sted og rekkevidde, farge, og bildet ovenfra som sier hvor murene skygger. uPlanned er målene, og 1 når bildet er i bruk.
+  uFires: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -99, 0, 1)) }, uFireTint: { value: Array.from({ length: 4 }, () => colour(0, 0, 0)) },
+  uPlan: { value: null }, uPlanned: { value: colour(1, 1, 0) },
 };
 
 const FROM = { uLow: 'low', uGlowing: 'glow', uHigh: 'high', uSunny: 'sun', uSoft: 'soft', uWay: 'way' };
@@ -40,6 +43,7 @@ setMood('by');
 
 export const DUSTY = /* glsl */`
   uniform float uTime, uThick, uBolt, uDim; uniform vec3 uLow, uGlowing, uHigh, uSunny, uSoft, uWay, uGazeFrom, uGazeWay, uGaze; uniform float uGazeTight;
+  uniform vec4 uFires[4]; uniform vec3 uFireTint[4], uPlanned; uniform sampler2D uPlan;
   vec3 airAt(vec3 way) {
     float side = max(dot(way, normalize(vec3(uWay.x, 0.12, uWay.z))), 0.0);
     vec3 c = mix(uLow, uGlowing, pow(side, 2.5) * 0.85 + 0.15 * (0.5 + 0.5 * dot(way, uWay)));
@@ -54,25 +58,56 @@ export const DUSTY = /* glsl */`
   vec3 lightOn(vec3 n) {
     return uSoft * (0.72 + 0.4 * n.y) + uSunny * max(dot(n, uWay), 0.0) + uBolt * vec3(0.5, 0.6, 0.7) * (0.6 + 0.4 * n.y);
   }
+  // Lyset fra bålene. Det måles litt ut fra flaten, så hver side av en mur får sitt eget.
+  vec3 firesOn(vec3 p, vec3 n) {
+    vec3 c = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      if (uFireTint[i].r <= 0.001) continue;
+      vec3 to = uFires[i].xyz - p; float d = length(to), k = d / uFires[i].w;
+      if (k >= 1.0) continue;
+      float fade = (1.0 - k * k); fade *= fade;
+      c += uFireTint[i] * fade / (0.5 + d * d * 0.32) * (0.12 + 0.88 * max(dot(n, to / max(d, 0.05)), 0.0));
+    }
+    if (uPlanned.z > 0.5 && c.r > 0.002) c *= texture2D(uPlan, (p.xz + n.xz * 0.3) / uPlanned.xy).r;
+    return c;
+  }
   // Lyskjeglen fra titanen på en flate. Den er lysest i midten og myk ut mot kanten.
-  vec3 gazeOn(vec3 p, vec3 n) {
+  vec3 titanOn(vec3 p, vec3 n) {
     if (uGaze.r <= 0.001) return vec3(0.0);
     vec3 to = p - uGazeFrom; to /= max(length(to), 0.01);
     float in_ = clamp((dot(to, uGazeWay) - uGazeTight) / (1.0 - uGazeTight), 0.0, 1.0);
     float soft = in_ * in_ * (3.0 - 2.0 * in_);
     return uGaze * (soft * 0.75 + pow(in_, 6.0) * 0.5 + 0.35 * smoothstep(0.0, 0.12, in_) * smoothstep(0.45, 0.12, in_)) * (0.25 + 0.75 * max(dot(n, -to), 0.0));
   }
+  vec3 gazeOn(vec3 p, vec3 n) { return titanOn(p, n) + firesOn(p, n); }
   vec3 throughAir(vec3 c, vec3 p) {
     vec3 to = p - cameraPosition; float d = length(to);
     float thick = d * uThick * (0.72 + 0.6 * exp(-max(p.y, 0.0) * 0.09));
     return mix(airAt(to / max(d, 0.01)), c, exp(-pow(thick, 1.35)));
   }
-  vec3 dusty(vec3 c, vec3 n, vec3 p) { return tone(throughAir(c * lightOn(n), p)); }`;
+  vec3 dusty(vec3 c, vec3 n, vec3 p) { return tone(throughAir(c * (lightOn(n) + firesOn(p, n)), p)); }`;
+
+// Ujevnheter lest rett ut av bildet, så lyset treffer hvert korn fra riktig side. Bare nær deg, og aldri når brillene sliter.
+export const RELIEF = /* glsl */`
+  uniform float uFine;
+  float greyOf(vec3 c) { return dot(c, vec3(0.35, 0.5, 0.15)); }
+  vec3 rough(sampler2D map, vec2 at, float here, vec3 p, vec3 n, float deep) {
+    float near = uFine * smoothstep(15.0, 7.0, distance(p, cameraPosition));
+    if (near <= 0.0) return n;
+    vec3 px = dFdx(p), py = dFdy(p); vec2 ux = dFdx(at), uy = dFdy(at);
+    vec3 r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1);
+    // Helt inntil flaten er et punkt i bildet større enn et punkt på skjermen. Da måles det lenger ut, så det ikke blir firkanter.
+    float far = max(1.0, 1.5 / (1024.0 * max(length(ux), length(uy)) + 1e-6));
+    float hx = greyOf(textureGrad(map, at + ux * far, ux, uy).rgb) - here, hy = greyOf(textureGrad(map, at + uy * far, ux, uy).rgb) - here;
+    return normalize(abs(det) * n - sign(det) * deep / far * near * (hx * r1 + hy * r2));
+  }`;
 
 // Et materiale med farge i hvert hjørne (tint) og et bilde lagt oppå. pale demper fargene i bildet.
-export function grit(map, { pale = 0.45, bright = 1.5, side = THREE.DoubleSide, wet = 0, ...rest } = {}) {
+// relief er hvor dype ujevnhetene er, i meter. ground: bakken, som er mørk inntil murer og nedtråkket der noen har gått.
+export function grit(map, { pale = 0.45, bright = 1.5, side = THREE.DoubleSide, wet = 0, relief = 0, ground = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...air, uMap: { value: map }, uPale: { value: pale }, uBright: { value: bright }, uWet: { value: wet } },
+    defines: { ...(relief ? { ROUGH: relief.toFixed(4) } : {}), ...(ground ? { GROUND: 1 } : {}) },
+    uniforms: { ...air, uFine: shared.uFine, uMap: { value: map }, uPale: { value: pale }, uBright: { value: bright }, uWet: { value: wet } },
     side,
     vertexShader: /* glsl */`
       attribute vec3 tint; varying vec3 vN, vP, vTint; varying vec2 vUv;
@@ -84,12 +119,23 @@ export function grit(map, { pale = 0.45, bright = 1.5, side = THREE.DoubleSide, 
     fragmentShader: /* glsl */`
       uniform sampler2D uMap; uniform float uPale, uBright, uWet; varying vec3 vN, vP, vTint; varying vec2 vUv;
       ${DUSTY}
+      ${RELIEF}
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
         if (!gl_FrontFacing) n = -n;
         vec3 c = texture2D(uMap, vUv).rgb;
-        c = mix(c, vec3(dot(c, vec3(0.35, 0.5, 0.15))), uPale) * vTint * uBright;
-        vec3 light = lightOn(n) + gazeOn(vP, n);
+        float grey = greyOf(c), open = 1.0;
+        #ifdef GROUND
+          // Samme bilde en gang til, større og på skrå, så det ikke gjentar seg.
+          vec3 wide = texture2D(uMap, vec2(vUv.x * 0.31 - vUv.y * 0.17, vUv.x * 0.17 + vUv.y * 0.31)).rgb;
+          c *= 0.35 + 2.9 * greyOf(wide);
+          if (uPlanned.z > 0.5) { vec3 plan = texture2D(uPlan, vP.xz / uPlanned.xy).rgb; open = plan.g; c *= 1.0 - 0.38 * plan.b * (0.6 + 0.8 * grey); }
+        #endif
+        #ifdef ROUGH
+          n = rough(uMap, vUv, grey, vP, n, ROUGH);
+        #endif
+        c = mix(c, vec3(greyOf(c)), uPale) * vTint * uBright;
+        vec3 light = lightOn(n) * open + gazeOn(vP, n);
         c *= light;
         c += uWet * light * pow(max(dot(reflect(-uWay, n), v), 0.0), 18.0) * 0.6;
         gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
@@ -387,6 +433,20 @@ export class Pile {
   }
 
   mesh(material) { return new THREE.Mesh(this.geometry(), material); }
+
+  // Tar med seg alt som er bygd under root, så noe som står stille kan tegnes i ett. Fargen kommer fra materialet.
+  swallow(root, tint = [1, 1, 1]) {
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const own = o.geometry.attributes.tint;
+      const c = o.material.uniforms?.uColour?.value;
+      const first = this.tint.length;
+      this.add(o.geometry, o.matrixWorld, c ? [c.r * 4, c.g * 4, c.b * 4] : tint);
+      if (own) for (let i = 0; i < own.array.length; i++) this.tint[first + i] = own.array[i];
+      o.geometry.dispose();
+    });
+  }
 }
 
 // Mange kopier av samme form. places er { at, size, turn, tone }.
@@ -419,8 +479,8 @@ export function picture(name, { repeat = true, renderer = null, colour = true, a
   return pictures[name];
 }
 
-// En palme sett på avstand eller nært: en bøyd stamme i ledd, og blader som henger ut fra toppen. Svarer med stedet der toppen er.
-export function tuftsOfPalm(pile, foot, tall, seed, { lean = 0.9, sides = 6, leaves = 9, bark = [0.62, 0.5, 0.38], green = [0.3, 0.42, 0.2] } = {}) {
+// En palme sett på avstand eller nært: en bøyd stamme i ledd, og blader som henger ut fra toppen. Med fronds, en egen haug for bilder/palme.webp, får bladene fliker. Svarer med stedet der toppen er.
+export function tuftsOfPalm(pile, foot, tall, seed, { lean = 0.9, sides = 6, leaves = 9, bark = [0.62, 0.5, 0.38], green = [0.3, 0.42, 0.2], fronds = null } = {}) {
   const r = (k) => { const s = Math.sin((seed + 1) * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
   const way = r(1) * Math.PI * 2;
   const at = (t) => new THREE.Vector3(foot.x + Math.cos(way) * lean * t * t, foot.y + tall * t, foot.z + Math.sin(way) * lean * t * t);
@@ -438,6 +498,17 @@ export function tuftsOfPalm(pile, foot, tall, seed, { lean = 0.9, sides = 6, lea
     const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
     const across = new THREE.Vector3(-out.z, 0, out.x);
     const mid = (t) => top.clone().addScaledVector(out, long * t).add(new THREE.Vector3(0, up * long * t - 0.62 * long * t * t * (1 + 0.4 * r(k)), 0));
+    if (fronds) {
+      const edge = (t, s) => mid(t).addScaledVector(across, s * 0.52).add(new THREE.Vector3(0, -0.1 - 0.34 * t, 0));
+      const old = r(k + 80) > 0.8;
+      for (let i = 0; i < 6; i++) for (const s of [-1, 1]) {
+        const [t0, t1] = [i / 6, (i + 1) / 6];
+        const tone = (old ? [1.25, 0.95, 0.6] : [1, 1, 1]).map((c) => c * (0.75 + 0.45 * r(k * 7)) * (i ? 1 : 0.7));
+        const u = 0.5 + s * 0.5;
+        fronds.quad(mid(t0).toArray(), edge(t0, s).toArray(), edge(t1, s).toArray(), mid(t1).toArray(), tone, [[0.5, t0], [u, t0], [u, t1], [0.5, t1]]);
+      }
+      continue;
+    }
     const wide = (t) => 0.42 * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08)) ** 0.7;
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
       const [t0, t1] = [i / 5, (i + 1) / 5];

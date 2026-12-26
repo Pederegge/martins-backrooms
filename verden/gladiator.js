@@ -5,6 +5,7 @@ import { Bane, CELL, cellIndex } from './bane.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { clock, giveBack, setAside } from './moduser.js';
 import { SKILLS } from '../monstre/evner.js';
+import { sameJson } from './samme.js';
 
 const LIVES = 3;         // så mange liv begynner du med
 const FULL = 5;          // har du så mange, får du en evne i stedet for et liv
@@ -103,9 +104,7 @@ function saveRecord(record) {
 
 // Arenaen uten gangene. name og key er modusen som skal bruke den, og chapter lager kapittelet.
 export async function arenaMap(name, key, chapter) {
-  const answer = await fetch(new URL('./rom/arena.json', import.meta.url));
-  if (!answer.ok) throw new Error('Could not find the arena.');
-  const bane = Bane.from(await answer.json());
+  const bane = Bane.from(await sameJson(new URL('./rom/arena.json', import.meta.url)));
   const inside = (y) => y >= INSIDE[0] && y <= INSIDE[1];
   Object.assign(bane, { name, key, chapter, later: true }); // later: resten av figurene hentes mens du spiller
   bane.floor.forEach((_, i) => { if (!inside(Math.floor(i / 32))) bane.floor[i] = 0; });
