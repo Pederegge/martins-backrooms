@@ -916,9 +916,15 @@ export class Game {
       this.startTrip('hull', this.bane.start());
       return;
     }
+    // Rygger du inn i porten bak deg, blir du ikke sendt av gårde. Du må gå inn i den med ansiktet først.
+    let inside = null;
     for (const t of this.bane.things) {
       if (t.type !== 'portal' || this.isShut(t) || this.head.y - groundOf(this.bane, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL) > tall || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > wide) continue;
       if (t.to) {
+        inside = t;
+        const [px, pz] = [(t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z];
+        const ahead = px * this.forward.x + pz * this.forward.z > 0.1;
+        if (this.reversing || (this.shy === t && !ahead)) { this.shy = t; continue; }
         this.startTrip('kart', t);
         return;
       }
@@ -927,6 +933,7 @@ export class Game {
       this.startTrip('portal', this.front(other));
       return;
     }
+    if (!inside) this.shy = null;
   }
 
   // Ruta foran portalen, med ryggen til den. Der kommer du ut.
@@ -1014,6 +1021,7 @@ export class Game {
     }
 
     const before = this.rushing;
+    this.reversing = false;
     this.held = this.readHands();
     this.dragged = 0; // hvor fort du flyttes av noe annet enn dine egne armer
     const swung = this.slings?.update(delta, still || flying) ?? null;
@@ -1047,6 +1055,7 @@ export class Game {
       else { dx = dx * (this.bane.leaps ? 0.8 : 0.5) + this.gliding.x * delta; dz = dz * (this.bane.leaps ? 0.8 : 0.5) + this.gliding.z * delta; }
     }
 
+    this.reversing = !swimming && !swung && dx * this.forward.x + dz * this.forward.z < -0.3 * Math.hypot(dx, dz) - 0.001;
     const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.collide(this.head.x + dx, this.head.z + dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
     // Traff du en vegg, mister du farten inn i den.

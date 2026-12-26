@@ -26,6 +26,7 @@ const STILL = 0.5;        // saktere enn dette holder hånden igjen, i meter i s
 const BACK = 0.15;        // så lite dytter du deg bakover når hånden skal fram igjen
 const PRESSED = [0.12, 0.22]; // holder du hånden så nær gulvet mens den går fram, er det fordi du vil rygge, og da virker taket helt
 const SHOVED = [0.05, 0.15]; // så langt må din egen hånd ha skjøvet først, når du står og når du er i fart framover. Da teller ikke det at hånden lander eller løftes
+const FLOW = 0.8;         // så lenge etter et tak framover regnes du for å være på vei fram, i sekunder. Da er en hånd som når veggen foran deg, ikke et skyv
 const LEVEL = 0.6;        // går hånden brattere enn dette, er den på vei ned til gulvet eller opp fra det
 const UNDER = 0.05;       // drar den ene hånden mens den andre skyver, bestemmer den som er så mye lavere
 const BACKING = 0.6;      // så lenge etter et slikt skyv regnes du for å rygge, i sekunder
@@ -48,6 +49,7 @@ const LOOSE = 0.3;        // og så langt ut må den før den slipper
 const CLIMB = 2.6;        // det raskeste du drar deg opp en stamme
 const FLING = 1.9;        // og farten du har med deg når du slipper
 const FASTEST = 3.6;      // meter i sekundet, før du har fått opp rytmen
+const FASTEST_BACK = 2.6; // og bakover, der du ikke ser hvor du skal
 const FLYING = 1.1;       // og så mye fortere går det med full rytme
 const LEAST = 0.12;       // saktere enn dette er bare skjelving på hånden
 const WILD = 14;          // fortere enn dette er brillene som har mistet kontrolleren et øyeblikk
@@ -188,11 +190,12 @@ export class Arms {
     this.rested = 9;      // sekunder siden sist tak
     this.working = 0;     // så lenge du har dratt deg fram uten å få opp farten
     this.backing = 0;     // over 0 når du rygger, i sekunder
+    this.pulling = 0;     // og når du nettopp har dratt deg framover
     this.hit = 0; // hvor hardt en hånd nettopp traff noe, til lyden
   }
 
   letGo() {
-    this.backing = 0;
+    this.backing = this.pulling = 0;
     for (const h of Object.values(this.hands)) { h.touch = false; h.trunk = h.over = null; h.last = null; h.back = false; h.speed.set(0, 0, 0); }
     this.velocity.set(0, 0, 0);
     this.rhythm = 0;
@@ -241,6 +244,7 @@ export class Arms {
     let retreat = 0;
     const moves = [];
     this.backing = Math.max(0, this.backing - delta);
+    this.pulling = Math.max(0, this.pulling - delta);
     let grips = 0;
     let stroke = 0;
     let haul = 0;
@@ -326,8 +330,8 @@ export class Arms {
       this.beat(hand, f / gain, delta);
       const s = v.x * front.z - v.z * front.x;
       // Skyver du framover med hånden mot gulvet eller veggen foran deg, rygger du. En hånd som bare er på vei fram til neste tak, er litt høyere.
-      const firm = swimming ? 0 : wall ? Number(wall[0] * front.x + wall[1] * front.z > 0.5) : 1 - smooth(y - ground, ...PRESSED);
-      hand.shoved = f < -LEAST && firm > 0.5 && Math.abs(hand.speed.y) < LEVEL * Math.hypot(hand.speed.x, hand.speed.z) ? (hand.shoved ?? 0) - (f / gain / LONG) * delta : 0;
+      const firm = swimming ? 0 : wall ? Number(!this.pulling && wall[0] * front.x + wall[1] * front.z > 0.5) : 1 - smooth(y - ground, ...PRESSED);
+      hand.shoved = f < -LEAST && firm > 0.5 && Math.abs(hand.speed.y) < LEVEL * Math.hypot(hand.speed.x, hand.speed.z) ? (hand.shoved ?? 0) + Math.min(0.03, (-f / gain / LONG) * delta) : 0;
       moves.push({ hand, f, firm, y: wall ? -1 : y - ground });
       if (Math.abs(s) > Math.abs(aside)) aside = s;
       if (wall && swimming) haul = Math.max(haul, -hand.speed.y);
@@ -335,13 +339,14 @@ export class Arms {
     }
     // Hvilken vei vil du? Mens du rygger, teller ikke hånden som er på vei tilbake til neste skyv.
     const quick = this.velocity.x * front.x + this.velocity.z * front.z > 0.3;
-    const shoves = moves.filter((m) => m.hand.shoved > SHOVED[Number(quick)]);
+    const shoves = moves.filter((m) => m.hand.shoved > SHOVED[Number(quick || this.pulling > 0)]);
     const pulls = moves.filter((m) => m.f > 0 && !(m.hand.back && this.backing > 0));
     const [shove, drag] = [shoves, pulls].map((list) => list.sort((a, b) => a.y - b.y)[0]);
     if (shove && (!drag || this.backing > 0 || shove.y < drag.y - UNDER)) {
-      retreat = Math.min(...shoves.map((m) => m.f * m.firm));
+      retreat = Math.max(-FASTEST_BACK, Math.min(...shoves.map((m) => m.f * m.firm)));
       for (const m of shoves) m.hand.back = true;
     } else for (const m of pulls) { ahead = Math.max(ahead, m.f); m.hand.back = false; }
+    if (ahead > 0.4) this.pulling = FLOW;
     if (!ahead) pushes = Math.min(0, ...moves.map((m) => m.f));
     this.touching = grips > 0;
     this.working = ahead > 0.4 && this.rhythm < 0.9 ? this.working + delta : this.rhythm >= 0.9 ? 0 : this.working;
