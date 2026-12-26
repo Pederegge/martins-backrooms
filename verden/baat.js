@@ -119,9 +119,11 @@ export function boatModel(mats, props = null) {
   make(new THREE.SphereGeometry(0.05, 14, 10), parts.choke.light, g);
   make(new THREE.CylinderGeometry(0.014, 0.014, 0.16, 8).rotateX(Math.PI / 2 - 0.25).translate(0, 0, -0.08), metal, g);
   // Startsnora.
-  g = part('cord', [0.28, 0.72, -0.14]);
-  make(new THREE.CapsuleGeometry(0.032, 0.13, 4, 10).rotateZ(Math.PI / 2), parts.cord.light, g);
-  const line = make(new THREE.CylinderGeometry(0.007, 0.007, 1, 5).translate(0, 0.5, 0), metal);
+  // Håndtaket er det eneste røde i båten, og stort nok til at du ser det med en gang.
+  g = part('cord', [0.27, 0.73, 0.08]);
+  parts.cord.light = look.prop('#8c2814', { light: [0.75, 0.62, 0.55], glow: 0.2, shine: 0.25 });
+  make(look.join([new THREE.CapsuleGeometry(0.036, 0.16, 6, 14).rotateZ(Math.PI / 2), new THREE.CylinderGeometry(0.03, 0.04, 0.07, 12).rotateX(Math.PI / 2).translate(0, 0, -0.05)]), parts.cord.light, g);
+  const line = make(new THREE.CylinderGeometry(0.013, 0.013, 1, 8).translate(0, 0.5, 0), look.prop('#c9b892', { light: [0.8, 0.72, 0.64], glow: 0.2 }));
   // Gassen: en spak du skyver fram.
   g = part('gas', [0.6, 0.6, 0.06]);
   make(new THREE.CylinderGeometry(0.016, 0.02, 0.26, 8).translate(0, 0.13, 0), metal, g);
@@ -156,7 +158,7 @@ export function boatModel(mats, props = null) {
   const row = () => look.join(Array.from({ length: HULL }, (_, i) => new THREE.SphereGeometry(0.015, 10, 8).translate((i - (HULL - 1) / 2) * 0.09, 0.86, -0.37)));
   const [alight, out] = [make(row(), look.prop(LAMP, { glow: 0.8 })), make(row(), look.prop('#1a1512'))];
   const each = alight.geometry.index.count / HULL;
-  const from = new THREE.Vector3(0.28, 0.72, -0.24);
+  const from = new THREE.Vector3(0.27, 0.84, -0.2);
   return {
     root, body, parts, wheel, tilt,
     flutter(much) { alight.material.uniforms.uGlow.value = 0.8 * much; },

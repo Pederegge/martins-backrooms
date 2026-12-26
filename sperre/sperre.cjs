@@ -132,7 +132,7 @@ async function play(root, dir) {
 
 // Kommer man fram bare ved å følge Mango? Blir det nei to ganger, vet ikke en ny spiller hvor den skal.
 async function guided(root) {
-  const maps = ['martins-kart', 'havet', 'oya', 'bum', 'kopiene', 'romskip'];
+  const maps = ['martins-kart', 'havet', 'ruinbyen', 'oya', 'bum', 'kopiene', 'romskip'];
   let left = maps, said = [];
   for (const seed of [3, 6]) {
     if (!left.length) break;
