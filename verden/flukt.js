@@ -16,6 +16,7 @@ import { won } from './ett-liv.js';
 import { madeIt } from './lagret.js';
 import { FRIENDS } from './apeliv.js';
 import { note } from './funn.js';
+import { finished } from './laaser.js';
 import { home as gotHome } from './oppgaver.js';
 
 const ROLLS = 2.5;        // sekunder ut i verdensrommet før det første navnet dukker opp
@@ -309,7 +310,7 @@ export class Finale extends Film {
       if (time > HYPER) {
         const { quest } = game;
         if (quest.single) game.say(won(quest), 8);
-        else { madeIt(); gotHome(); this.remember(); }
+        else { madeIt(); finished(); gotHome(); this.remember(); }
         this.go('hjem');
       }
     }

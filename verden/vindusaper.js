@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Chimp, bodyOf, loadApes } from './ape.js';
 import { FRIENDS } from './apeliv.js';
 import { CELL } from './bane.js';
+import { earn } from './laaser.js';
 import { gap } from './smaatt.js';
 import { wear } from './pynt.js';
 
@@ -106,7 +107,7 @@ export class WindowApes {
       this.time = before;
       claps.time += delta;
       const c = claps.time - THINKS;
-      if (claps.done < 2 && c >= claps.done * BEAT) { claps.done++; game.sound.from('klapp-2', from, { level: 1.4, reach: 5 }); }
+      if (claps.done < 2 && c >= claps.done * BEAT) { if (++claps.done === 2) earn('ting'); game.sound.from('klapp-2', from, { level: 1.4, reach: 5 }); }
       const open = c < 0 ? 1 : Math.min(1, Math.abs(c - Math.round(Math.min(c, BEAT) / BEAT) * BEAT) * 5);
       hands = hand(0.05 + 0.2 * open, 0.55);
       if (c > BEAT + 0.7) this.claps = null;

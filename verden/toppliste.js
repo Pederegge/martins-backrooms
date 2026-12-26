@@ -135,6 +135,9 @@ export class TopBoard {
     } else if (this.seen !== this.stamp()) this.draw();
   }
 
+  // Du har trykket på en modus på tavla, åpen eller låst.
+  look(key) { this.chosen = this.portal.to; if (LISTS[key]) this.turn(key, 12); }
+
   stamp() { try { return localStorage.getItem(STORE); } catch { return null; } }
 
   turn(page, seconds) {
