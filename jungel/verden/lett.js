@@ -1,0 +1,101 @@
+// Hvor lett spillet er. Alt som gjelder tid, liv, luft og hvor mange monstre det er, står her på ett sted.
+// Banene i den rekkefølgen de kommer. Det er enkelt i starten, og hver bane er litt vanskeligere enn den forrige.
+export const ORDER = ['martins-kart', 'bum', 'havet', 'ruinbyen', 'storm', 'oya', 'kopiene', 'arena', 'romskip'];
+// Hvor langt ut i spillet banen er, fra 0 til 1. Kart som ikke er med i historien, ligger midt i.
+export const step = (key) => (ORDER.includes(key) ? ORDER.indexOf(key) / (ORDER.length - 1) : 0.5);
+const climb = (first, last) => (key) => first + (last - first) * step(key);
+
+export const TIME = 480;       // sekunder kraftfeltet rundt lobbyen holder
+// Sekunder på klokka på de andre kartene, før tempo.js retter dem etter spilleren. I arenaen går den bare mens dere slåss, og gladiatorkampene har ingen.
+export const TIMES = { havet: 420, ruinbyen: 540, storm: 390, oya: 420, bum: 480, arena: 600, kopiene: 420, romskip: 420 };
+export const LEAST = climb(210, 120); // mister du et liv, har du minst så mange sekunder igjen
+export const HURRY = 60;       // da begynner det å haste, med alarm, rød klokke og full musikk
+export const SPARE = climb(50, 22);   // sekunder som er igjen når du kommer deg ut, hvis klokka treffer. Se tempo.js
+export const LIVES = 5;
+export const LUCK = climb(0.4, 0.15); // sjansen for at et ekstra liv ligger på plassen sin
+export const AIR = 85;         // sekunder du klarer deg under vann
+export const SHORT = 16;       // da begynner det å haste
+export const PARTS = 2;        // så mange deler mangler transformatoren i ruinbyen
+export const TITAN = 14;       // sekunder før titanen begynner å lete etter deg
+export const GLANCE = 0.9;       // hvor fort titanen oppdager deg. Halvparten er dobbelt så snilt
+export const RUNES = 5;        // så mange runesteiner mangler porten på øya. Den siste har vennen din i buret
+export const GUARDS = 5;       // så mange vakter går runder på øya
+export const HUNT = 6;         // sekunder du må holde deg skjult på øya før de slutter å lete etter deg
+export const RELIEF = 40;      // sekunder før en ny vakt tar over runden til en du har felt
+export const SEEN = 0.75;        // hvor fort du blir oppdaget på øya. Halvparten er dobbelt så snilt
+export const HEAD = 4;         // så mange raketter tåler hodet til blekkspruten når alle armene er skutt av. Hver arm tåler én
+export const LOADED = 3;       // så mange raketter ligger det i bazookaen når du finner den
+export const CRATE = 2;        // og så mange i hver kasse som driver i sjøen
+export const MOST_ROCKETS = 5; // flere får du ikke med deg
+export const HULL = 7;         // så mange støt tåler båten
+export const PRANKS = 2;       // så mange av husene har noe som venter på deg
+
+// Kopiene av apene som slipper ut når du velger feil. health er slagene de tåler, chase farten når de jager, i meter i sekundet,
+// og loose når de to siste bryter seg ut etter at porten har åpnet.
+export const COPIES = { health: 3, chase: 1.7, loose: [6.5, 20], stamina: 8, breath: 9 };
+
+// Hvor mange monstre som er på hvert kart. Der det ikke står noe, bestemmer kartet selv.
+export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 3 };
+
+// Den første banen er den letteste: monstrene er trege, ser og hører dårlig, og gir seg fort. Se monstre/jeger.js.
+// På romskipet får du litt mer fred, for der er det også hender ovenfra. Bare ett av dem jager deg om gangen. turns er sekunder de andre venter etterpå, og later hvor mye lenger hvert av dem går rundt før det bryr seg om deg.
+export const GENTLE = { 'martins-kart': { walk: 0.9, chase: 1.45, sight: 7, hearing: 2.5, memory: 2.5, stamina: 6, breath: 24, calm: 25, closer: 0.4, turns: 8, later: 35 }, romskip: { calm: 22, turns: 6 } };
+
+// Hvor raske, våkne og utholdende monstrene og ålen er på de andre banene, der 1 er vanlig.
+export const FIERCE = { bum: 0.8, havet: 0.85, kopiene: 1, romskip: 1.05 };
+// Brukes alle livene opp på en bane, blir den litt lettere neste gang, så ingen blir sittende fast.
+export const EASE = 0.88;
+export const EASIEST = 0.65;
+
+// Så langt fra start kan tingene ligge, i ruter, og så langt det skal være mellom to like.
+export const REACH = { 'martins-kart': { far: 20, apart: 5 }, romskip: { apart: 14 } };
+
+// Spillmodusen der du er monsteret. For hver runde: hvor mange aper som gjemmer seg, sekundene du har, og hvor fort de løper mens de har krefter.
+// Etter den siste runden i lista fortsetter det med de samme tallene, men med fem sekunder mindre for hver runde ned til least.
+export const PREY = {
+  rounds: [
+    { chimps: 3, time: 150, run: 1.7 }, { chimps: 4, time: 140, run: 2 }, { chimps: 4, time: 125, run: 2.3 },
+    { chimps: 5, time: 120, run: 2.6 }, { chimps: 6, time: 125, run: 2.7 },
+  ],
+  least: 80, tired: 1.2, breath: 4.5, bonus: 5, head: 8, mercy: 15, most: 45, // mercy er sekunder ekstra for hver gang du taper runden, og most det meste du får
+};
+
+// De uendelige gangene. floors er hvor mange monstre og hvilke slag det er på hver etasje, og siste linje gjelder videre nedover.
+export const DEEPER = {
+  lives: 3,
+  floors: [['vanlig'], ['liten'], ['sag'], ['vanlig', 'liten'], ['stor', 'kryper'], ['sag', 'hornet'], ['vanlig', 'kryper', 'stor'], ['sag', 'liten', 'hornet'], ['kjempe', 'kryper', 'sag']],
+  calm: (floor) => Math.max(10, 28 - 3 * floor),                  // sekunder du får i fred når du kommer
+  fierce: (floor) => Math.min(1.25, 0.68 + 0.06 * (floor - 1)), // hvor raske og våkne de er, der 1 er vanlig
+  patience: (floor) => Math.max(75, 170 - 10 * floor),          // sekunder før alle vet hvor du er
+  size: (floor) => Math.min(23, 11 + floor),                    // hvor bredt gulvet er, i ruter
+};
+
+// Bossjakt. bosses er bossene etter tur. kind er slaget i KINDS i monstre/monster.js, og de store utgavene står i bossjakt.js.
+// helpers er de små som er med, danger og pace hvor farlige og hissige de er.
+export const BOSSES = {
+  lives: 5, power: 1, rest: 6,
+  order: [
+    { kind: 'storboss', name: 'The big one', danger: 0.1, pace: { pause: 0.8 }, prize: 'sverddel' },
+    { kind: 'sagboss', name: 'The saw', danger: 0.1, pace: { pause: 0.7 }, prize: 'liv' },
+    { kind: 'kryperboss', name: 'The crawler', danger: 0.2, pace: { pause: 0.5, windup: 0.9 }, prize: 'sverddel' },
+    { kind: 'hornboss', name: 'The horned', danger: 0.3, pace: { pause: 0.45, windup: 0.9, steady: 1 }, prize: 'evne' },
+    { kind: 'skjoldboss', name: 'The warrior', danger: 0.4, helpers: ['kryper'], pace: { pause: 0.4, windup: 0.85, steady: 1, together: 2 }, prize: 'liv' },
+    { kind: 'kjempeboss', name: 'The giant', danger: 0.5, helpers: ['liten', 'kryper'], pace: { pause: 0.35, windup: 0.8, steady: 1, together: 2 } },
+  ],
+};
+
+// Gjemsel. For hver natt: sekundene du har til å gjemme deg, sekundene det varer, monsteret, hvor fort det går og jager, hvor langt det ser i mørket,
+// hvor lenge det orker å jage og snuser på hvert sted, sekundene du kan bli på ett sted før det lukter deg, hvor gjerne det leter akkurat der du er,
+// og hvor mange andre steder det høyst snuser på før det er din tur. grace er sekundene du får på deg etter «Move!»,
+// og open hvor ofte det går rett mot deg når du ikke har gjemt deg.
+export const NIGHTS = {
+  lives: 3,
+  nights: [
+    { head: 25, time: 60, kind: 'vanlig', walk: 0.9, chase: 1.35, sight: 5, stamina: 5, sniff: 3, patience: 40, nose: 1, every: 2, grace: 7, open: 0.45 },
+    { head: 20, time: 75, kind: 'vanlig', walk: 1, chase: 1.5, sight: 6, stamina: 6, sniff: 3.5, patience: 36, nose: 1.8, every: 2, grace: 6, open: 0.55 },
+    { head: 18, time: 90, kind: 'kryper', walk: 1.1, chase: 1.6, sight: 6.5, stamina: 6, sniff: 4, patience: 33, nose: 1.6, every: 2, grace: 5, open: 0.6 },
+    { head: 15, time: 100, kind: 'hornet', walk: 1.15, chase: 1.7, sight: 7, stamina: 7, sniff: 4.5, patience: 30, nose: 1.8, every: 1, grace: 4, open: 0.65 },
+    { head: 13, time: 110, kind: 'kryper', walk: 1.25, chase: 1.8, sight: 7.5, stamina: 8, sniff: 5, patience: 27, nose: 2, every: 1, grace: 3, open: 0.7 },
+  ],
+  more: { time: 10, most: 150 }, // og så mye lengre blir hver natt etter det
+};

@@ -1,0 +1,200 @@
+// Kampen i arenaen: trekk sverdet opp av vannet, slå bølge etter bølge, og ta delen som ligger igjen etter hver av dem.
+// Mellom bølge 2 og 3 kommer en boss med en blaster. Til slutt skyter du i stykker konsollen som holder illusjonen oppe.
+// Bak den er romskipet, og porten dit åpner seg. Vennene dine er med hele veien, og monstrene går etter dem også, se venner.js.
+import { CELL } from './bane.js';
+import { Friends } from './venner.js';
+import { CALM } from '../monstre/flokk.js';
+
+// kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
+// pace er hvor hissige de er til å angripe, se monstre/flokk.js. Gladiator er hissigere enn dette, se gladiator.js.
+const WAVES = [
+  { kinds: ['vanlig', 'liten', 'kryper'], most: 2, prize: 'sverddel', pace: { pause: 0.9, windup: 1.1 } },
+  { kinds: ['kryper', 'sag', 'liten', 'stor', 'vanlig'], most: 3, prize: 'sverddel', pace: { pause: 0.7, windup: 1.05, steady: 1 } },
+  { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true, pace: { pause: 1.1, windup: 1.15 } },
+  { kinds: ['spytter', 'kriger', 'kryper', 'stor', 'sag', 'liten'], most: 3, prize: 'sverddel', pace: { pause: 0.55, windup: 1, steady: 1, together: 2 } },
+  { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.7, windup: 1.1, steady: 1 } },
+];
+// Alle slagene som trengs, så figurene er hentet før kampen begynner.
+export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');
+const MANY = WAVES.filter((w) => !w.boss).length;
+const REST = 7;      // sekunder mellom delen er tatt og neste bølge
+const SHOTS = 4;     // så mange treff tåler konsollen
+const NUDGE = 14;    // sekunder før du får et hint til
+const MARVEL = 4.5;  // sekunder du får se illusjonen rase før du blir bedt om å løpe
+// Hver gang du mister et liv i en bølge, går den litt roligere for seg: lengre varsel, lengre pauser og færre oppe samtidig.
+const MERCY = { windup: 0.2, pause: 0.5, most: 3 }; // og ikke roligere enn etter så mange liv
+
+export class Fight {
+  // Med wave er de første bølgene alt slått, og sverdet er ditt. owed sier at delen etter den siste av dem ligger igjen, og friends er de som lever.
+  constructor(quest, spot, wave = 0, { owed = false, friends } = {}) {
+    wave = Math.min(wave, WAVES.length);
+    this.quest = quest;
+    this.spot = spot;          // der delene til sverdet dukker opp
+    this.wave = wave;          // hvor mange bølger som har begynt, med bossen
+    this.state = 'sverd';      // sverd, pause, slag, del, konsoll og ferdig
+    this.wait = 0;
+    this.falls = 0;            // liv du har mistet i denne bølgen
+    this.left = null;          // fiendene som var igjen da du mistet det siste
+    this.boss = Infinity;      // det bossen har igjen å gå på
+    const { x, z } = quest.game.head;
+    this.friends = quest.friends = new Friends(quest, [[31.4, 56.8], [34.7, 57], [33.2, 55.4], [32.1, 58]], { home: { x, z, r: 4.5 }, ids: friends });
+    this.kept = null;          // det som lagres, så du kan gå ut og fortsette etter den siste bølgen du slo
+    if (wave) this.keep(owed);
+    const prize = owed && WAVES[wave - 1]?.prize;
+    if (prize) Object.assign(this, { state: 'del', part: quest.addItem(prize, spot), wait: 6 });
+    quest.game.world.arena?.illusion.mend();
+    quest.game.world.setAlarm(false);
+  }
+
+  keep(owed) { this.kept = { wave: this.wave, owed, friends: [...this.friends.ids] }; }
+
+  get done() { return this.state === 'ferdig'; }
+
+  // Hvilken bølge er dette når bossen ikke teller med?
+  get number() { return WAVES.slice(0, this.wave).filter((w) => !w.boss).length; }
+
+  // Hvor mye av kampen er unnagjort, fra 0 til 1?
+  get share() { return this.done ? 1 : Math.max(0, this.wave - 1) / WAVES.length; }
+
+  // To korte linjer til klokka på håndleddet.
+  get lines() {
+    const boss = WAVES[this.wave - 1]?.boss;
+    return {
+      sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], slag: [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, this.friends.ids.length ? `${this.friends.ids.length} friend${this.friends.ids.length > 1 ? 's' : ''}` : 'Alone'],
+      del: boss ? ['Take', 'the blaster'] : ['Take', 'the part'], konsoll: ['Shoot', 'the machine'], ferdig: ['Get', 'out!'],
+    }[this.state];
+  }
+
+  update(delta) {
+    const { quest, state } = this;
+    const { game } = quest;
+    this.wait -= delta;
+    this.friends.update(delta);
+    if (state === 'sverd' && game.sword?.owned) {
+      if (this.wave < WAVES.length) this.rest(6);
+      else this.showMachine();
+    }
+    if (state === 'pause' && this.wait <= 0) {
+      const { boss, pace: hard, ...w } = WAVES[this.wave];
+      const kinds = this.left ?? w.kinds;
+      const falls = Math.min(MERCY.most, this.falls);
+      const most = falls > 1 ? Math.min(2, w.most) : w.most;
+      const pace = { ...hard, windup: hard.windup + MERCY.windup * falls, pause: hard.pause + MERCY.pause * falls, together: falls ? 1 : hard.together ?? 1, steady: falls > 1 ? 0 : hard.steady ?? 0 };
+      this.wave++;
+      this.state = 'slag';
+      this.wait = 2;
+      this.cheer(5);
+      game.sound.once('horn');
+      game.sound.shine(boss ? 'stor' : 'jakt', boss ? 24 : 14);
+      if (game.crowd) game.crowd.pace = { ...CALM, ...pace };
+      game.wave(kinds.length, kinds, most);
+      const name = this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number}`;
+      game.say(kinds.includes('miniboss') ? 'Hit his shots back\nwith the sword!' : falls ? `${name}\n${kinds.length} left` : name, boss ? 5 : 3);
+    }
+    if (state === 'slag') this.wearDown();
+    if (state === 'slag' && this.wait <= 0 && game.foes === 0) {
+      Object.assign(this, { falls: 0, left: null, boss: Infinity });
+      this.cheer(7);
+      this.friends.rest();
+      const { prize } = WAVES[this.wave - 1];
+      if (prize) {
+        this.state = 'del';
+        this.part = quest.addItem(prize, this.spot);
+        this.wait = 0;
+      } else this.showMachine();
+      this.keep(Boolean(prize));
+      quest.save();
+    }
+    if (this.state === 'del' && this.part.taken) {
+      this.keep(false);
+      quest.save();
+      this.rest(REST);
+    }
+    else if (this.state === 'del' && this.wait <= 0) {
+      this.wait = NUDGE;
+      game.say(this.part.kind === 'blaster' ? 'Take his blaster.' : 'Take the sword part.', 4);
+    }
+    // Først ser du arenaen gå i stykker, så får du beskjed om å løpe. Porten er åpen hele tiden.
+    if (state === 'ferdig' && this.wait <= 0) {
+      this.wait = Infinity;
+      game.say('Get out!', 6);
+    }
+    if (state === 'konsoll' && this.wait <= 0) {
+      this.wait = NUDGE;
+      game.say('Shoot the green orb!\nHold to charge.', 5);
+    }
+  }
+
+  // Alle er slått. Nå gjelder det maskinen oppe på tribunen.
+  showMachine() {
+    const { game } = this.quest;
+    const { arena } = game.world;
+    this.state = 'konsoll';
+    this.wait = 8; // første gang kommer hintet litt før
+    if (!arena || !game.targets || !game.blaster?.owned) { this.win(); return; }
+    arena.illusion.awake = true;
+    this.friends.stay = { x: 33, z: 22 }; // de løper bort til porten under maskinen, så de ikke står i siktet ditt
+    game.say('None of this is real!\nShoot the green orb!', 6);
+    let hits = 0;
+    const target = {
+      ...arena.illusion.target,
+      hit: (force = 1) => {
+        if (this.state !== 'konsoll') return;
+        hits += force; // et stort skudd teller som tre
+        this.wait = NUDGE;
+        arena.illusion.hit(Math.min(1, hits / SHOTS));
+        game.sound.once('metall');
+        if (hits < SHOTS) return;
+        game.targets.splice(game.targets.indexOf(target), 1);
+        arena.illusion.shatter();
+        game.sound.once('ras');
+        game.sound.once('alarm');
+        this.win();
+      },
+    };
+    game.targets.push(target);
+  }
+
+  // Illusjonen er borte, og bak den er romskipet. Vennene løper foran deg ut porten.
+  win() {
+    const { quest } = this;
+    const { game } = quest;
+    this.state = 'ferdig';
+    quest.survivors = [...this.friends.ids];
+    game.unlock();
+    game.world.setAlarm(true);
+    game.sound.once('nokkel');
+    game.sound.shine('stor', 16);
+    this.wait = MARVEL;
+    const gate = quest.bane.things.find((t) => t.type === 'portal');
+    if (gate) this.friends.leave({ x: (gate.x + 0.5) * CELL, z: (gate.y + 0.5) * CELL });
+  }
+
+  // Bossen er like skadet når den kommer igjen etter at du mistet et liv.
+  wearDown() {
+    for (const m of this.quest.game.monsters) if (m.name === 'miniboss' && m.away <= 0) this.boss = m.health = Math.min(m.health, this.boss);
+  }
+
+  // Du mistet et liv. Bølgen går videre med dem som er igjen. left er fiendene du ikke har slått.
+  retry(left) {
+    if (this.state !== 'slag') return;
+    this.wave--;
+    this.falls++;
+    this.left = left?.length ? left : null;
+    this.rest(REST);
+  }
+
+  // Kampen lukkes eller begynner på nytt.
+  dispose() { this.friends.dispose(); }
+
+  rest(seconds) {
+    this.state = 'pause';
+    this.wait = seconds;
+    this.cheer(4);
+  }
+
+  cheer(seconds) {
+    this.quest.game.world.arena?.cheer(seconds);
+    this.quest.game.sound.once('jubel');
+  }
+}
