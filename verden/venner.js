@@ -24,6 +24,7 @@ const [NEAR, STUNS] = [2.6, 2]; // når et monster er så nær deg, brøler Bo d
 const [BEHIND, WARNS] = [7, 9]; // så langt bak deg hører Pip et monster, og sekunder mellom hver gang den sier fra
 const SEATS = [[0.75, 0.6], [-0.75, 0.2], [0.3, -1.5], [-0.3, -2.3]]; // der de sitter på jageren, til siden og framover, i meter
 const LEAP = 0.7;
+const [BESIDE, BEHIND_YOU] = [1.6, 0.1]; // nærmere enn dette tegnes de alltid. Ellers må de være foran deg, og det er cosinus til vinkelen
 const DOWN = 2.2;             // så lenge ligger den som ble slått over ende
 const [ROOM, CALM] = [2.2, 1.6]; // så langt unna deg holder de seg når det er fare, så du kan svinge sverdet og rygge, og ellers
 
@@ -189,9 +190,17 @@ export class Friends {
       if (mate.drop) { this.plummet(delta, mate); continue; }
       if (this.ride && this.settle(delta, mate)) continue;
       mate.update(delta, game.head, this.wish(mate, fighting));
-      const far = gap(mate, game.head);
-      mate.chimp.root.visible = far < 30;
+      mate.chimp.root.visible = this.seen(mate);
     }
+  }
+
+  // Den som er langt unna eller bak deg, tegnes ikke. Ser du rett opp eller ned, tegnes alle.
+  seen(mate) {
+    const { head, forward } = this.game;
+    const far = gap(mate, head);
+    const flat = Math.hypot(forward.x, forward.z);
+    if (far > 30) return false;
+    return far < BESIDE || flat < 0.6 || ((mate.x - head.x) * forward.x + (mate.z - head.z) * forward.z) / (far * flat) > BEHIND_YOU;
   }
 
   // Hva vil den nå?
