@@ -19,6 +19,7 @@ export const shared = {
   uTracks: { value: null }, // sporene i sanden på arenaen, se sand.js, og hvor i verden bildet ligger
   uTracksAt: { value: new THREE.Vector3(0, 0, 1) },
   uBowls: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -99, 0)) }, // ildfatene rundt sanden
+  uSpots: { value: [new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0)] }, // lyskasterne i arenaen: sted, radius og styrke, se lyskaster.js
   uPools: { value: null }, // hvor det er vann, ei rute i hvert punkt
   // Dag og natt ute, se dogn.js: hvor lyst det er, hvor langt ned sola har gått, og hva det bakte lyset ute ganges med.
   uDay: { value: 0 },
@@ -210,7 +211,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         uniform vec4 uHouses[8]; // midten og halve bredden
       #endif
       #ifdef DUNES
-        uniform sampler2D uTracks; uniform vec3 uTracksAt, uBowls[8];
+        uniform sampler2D uTracks; uniform vec3 uTracksAt, uBowls[8]; uniform vec4 uSpots[2];
         // Høyden på sporene: det som er skjøvet opp, minus det som er trykket ned.
         float trodden(vec2 at) { vec2 t = texture2D(uTracks, at).rg; return t.g * 0.55 - t.r; }
       #endif
@@ -461,7 +462,19 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           float glint = step(0.98, lucky) * pow(max(dot(normalize(up_ + 0.5 * (vec3(fract(lucky * 71.0), 1.0, fract(lucky * 313.0)) - 0.5)), normalize(toward + normalize(most + vec3(0.0, 1e-3, 0.0)))), 0.0), 40.0);
           c *= 1.0 + 7.0 * glint * smoothstep(4.0, 1.0, reach) * uFine;
         #endif
+        #ifdef DUNES
+          // Lyskasterne. Lyset kommer skrått ovenfra, så sporene og bølgene får form i det også.
+          vec3 spots_ = vec3(0.0);
+          for (int i = 0; i < 2; i++) {
+            float in_ = length(vWorld.xz - uSpots[i].xy) / uSpots[i].z;
+            spots_ += uSpots[i].w * (0.16 * smoothstep(1.05, 0.78, in_) + 0.03 * exp(-in_ * in_ * 0.6)) * vec3(0.72, 0.9, 1.0);
+          }
+          spots_ *= c;
+        #endif
         c *= vLight;
+        #ifdef DUNES
+          c += spots_;
+        #endif
         #ifdef RELIEF
           c += wet;
         #endif
@@ -1133,40 +1146,6 @@ export const PUSH = /* glsl */`
     float far = min(length(aside), 1.0);
     return vec3(aside * 0.42, -0.45 * far).xzy * up * up;
   }`;
-
-export function flowers() {
-  return new THREE.ShaderMaterial({
-    uniforms: shared, side: THREE.DoubleSide,
-    vertexShader: /* glsl */`
-      uniform float uTime, uDay;
-      ${BILLBOARD}
-      ${PUSH}
-      void main() {
-        vUv = uv; vSeed = place.w; vTint = tint;
-        vec3 at = facing(place.xyz + vec3(0.0, size.y * 0.5, 0.0), position.xy * size, true);
-        at.x += 0.05 * uv.y * sin(uTime * 1.3 + place.x);
-        at += pushed(place.xyz, uv.y) * size.y * 1.6;
-        gl_Position = vDist < 26.0 && uDay > 0.02 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
-      }`,
-    fragmentShader: /* glsl */`
-      uniform float uDay, uLow;
-      uniform vec3 uDaylight;
-      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist;
-      ${FINISH}
-      void main() {
-        vec2 p = (vUv - vec2(0.5, 0.72)) * vec2(2.0, 3.4);
-        float r = length(p);
-        float petal = (0.62 + 0.3 * cos(atan(p.y, p.x) * 5.0 + vSeed * 6.0)) * (0.25 + 0.75 * uDay);
-        float stem = step(abs(vUv.x - 0.5), 0.035) * step(vUv.y, 0.72);
-        if (r > petal && stem < 0.5) discard;
-        vec3 c = r > petal ? vec3(0.12, 0.35, 0.06) : r < 0.24 ? vec3(1.0, 0.65, 0.05) : vTint.rgb * (0.75 + 0.4 * r);
-        vec3 light = uDaylight * vec3(0.09, 0.135, 0.125);
-        c = mix(c * light, uFogColour * light * 0.6, fogAmount(vDist));
-        gl_FragColor = vec4(finish(c), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
 
 // Tuster av høyt gress. tint er lyset der de står.
 export function tufts() {

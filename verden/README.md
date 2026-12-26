@@ -47,6 +47,11 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `oppdrag.js`: nøkkelen i fire biter, basen med kraftfelt og åtte minutter, husene på bum-kartet, strømkjernen og skjermen på håndleddet.
 - `flukt.js`: turen hjem. Nøkkelen, to spaker og fire knapper starter jageren mens et av de enorme romvesenene holder seg fast i nesa og slår på ruta, så kommer hangaren, galaksen, hyperfart, jorda, jungelen (`hjemkomst.js`). Rulleteksten går mellom kometene. Hjemme er man så lenge man vil, og på toppen av stubben tar en ny UFO deg til lobbyen. Teksten og tidene står øverst i fila. `cockpit.js` er selve cockpiten, og `jager.js` er jageren rundt den, både på romskipet og i lufta.
 - `gulerom.js` og `moebler.js`: de gule gangene med tykke vegger, rester av himling og møbler. Alt er bygget og lyssatt med `verktoy/gulerom.py` (Blender, rundt ti minutter, `--rask` gir et grovt utkast på ett). Endrer du gulv, vegger eller lamper i Martins kart, må skriptet kjøres på nytt. Til det er gjort, vises de gamle gangene. Møblene stopper deg, hendene og monstrene, og monstrene ser ikke gjennom dem.
+- Flisrommene, betonghallen og kjelerommet på samme kart bygges av `verktoy/kjeller.py` på samme måte (rundt 35 minutter, `--rask` gir et utkast). Tingene i dem er fra [Poly Haven](https://polyhaven.com) (CC0). Lampene under vann, nødlysene og arbeidslampene står i `rom/kjeller.json`.
+- `bakvegg.js`: tegner ikke det som står bak vegger på Martins kart. Hvilke ruter som ser hverandre, står i `rom/sikt.json`. Endrer du gulv eller vegger, kjør `node verden/verktoy/sikt.cjs`. Til det er gjort, tegnes alt.
+- `eng.js`: gressbanen nær deg. Gresset flytter seg med deg, og her er også stiene mellom husene, blomstene, sommerfuglene, ildfluene, lyktene, postkassene og klesvasken.
+- `sand.js`: sanden i arenaen, som husker spor.
+- `lyskaster.js`: de to lyskasterne i arenaen, som følger monstrene nærmest deg.
 - `gjenskinn.js`: et lite bilde av alt rundt deg, som metall speiler. Bruk `AROUND` fra `flater.js` i nye materialer, eller `prop()` med `shine` på 0,6 eller mer. Det stopper når brillene ikke rekker mer.
 - Tøy: `WIND` i `flater.js` er vinden, den samme overalt. `prop()` med `cloth` gir tøy som er festet øverst.
 - `vingestriper.js`: stripene fra vingespissene, ilden fra motorene og skallet av tåke rundt romjageren på flyturen hjem.

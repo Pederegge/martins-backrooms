@@ -69,7 +69,7 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), flowers: look.flowers(), holo: holo() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), holo: holo() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
       const outdoors = i === GRASS;
@@ -736,6 +736,7 @@ export async function buildWorld(bane, renderer) {
     },
     dispose() {
       arena?.tracks.dispose();
+      arena?.spotlights.dispose();
       bane.ground?.dispose();
       group.traverse((o) => o.geometry?.dispose());
       made?.forEach((r) => r.release());

@@ -137,7 +137,12 @@ function load(name, renderer, walls, lamps) {
     gltf.scene.traverse((o) => {
       if (!o.isMesh) return;
       const { uv, position } = o.geometry.attributes;
-      if (position.normalized) o.geometry.setAttribute('position', unpacked(position));
+      if (position.normalized) {
+        o.geometry.setAttribute('position', unpacked(position));
+        // Ytterkantene fra fila gjelder de pakkede tallene. Står de igjen, blir veggene borte når du snur deg.
+        o.geometry.computeBoundingBox();
+        o.geometry.computeBoundingSphere();
+      }
       if (tinted) tint(o.geometry, lamps);
       const look = looks[o.material.name];
       // Bildene til veggene er lagret opp ned i forhold til det Blender skriver.

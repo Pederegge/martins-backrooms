@@ -31,10 +31,13 @@ export function dusk(nx, ny, nz, open = 1) {
   return DUSK.map((c) => c * level);
 }
 
+const smooth = (v) => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t); };
+
 export class Light {
   constructor(bane) {
     this.bane = bane;
     this.sources = [];
+    this.spots = []; // lyskastere som flytter seg, se lyskaster.js
     let pearls = 0;
     for (const t of bane.things) {
       if (!bane.floorAt(t.x, t.y)) continue;
@@ -122,6 +125,10 @@ export class Light {
     }
     found.sort((a, b) => b.amount - a.amount);
     const out = [];
+    for (const s of this.spots) {
+      const amount = s.power * (1 - smooth((Math.hypot(x - s.at.x, z - s.at.z) / s.wide - 0.6) / 0.7));
+      if (amount > 0.05 && !out.length) out.push({ x: s.x, y: s.y, z: s.z, group: s.group, amount, rgb: s.rgb });
+    }
     for (const { s, amount } of found) {
       if (this.bane.wallsBetween(x, z, s.x, s.z)) continue;
       out.push({ x: s.x, y: s.y, z: s.z, group: s.group, amount, rgb: s.group === FIRE ? [1, 0.56, 0.26] : s.rgb });

@@ -530,7 +530,7 @@ export class Game {
     this.comfort.update(delta, this.inVR && !this.trip && !this.light ? Math.min(1, this.dragged ?? 0) : 0);
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
-    this.world.arena?.follow(this);
+    this.world.arena?.follow(this, delta);
     if (this.bane.sight) {
       this.walls ??= new BehindWalls(this.bane.sight, this.world.group, this.quest.group, this.quest.lobby?.group);
       if (this.trip || this.cold) this.walls.release();
