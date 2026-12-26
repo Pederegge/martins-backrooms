@@ -13,7 +13,7 @@ import { Friends } from './venner.js';
 import { answer } from './klapp.js';
 import { keepsake } from './pynt.js';
 import { Throwing } from './kast.js';
-import { Radar, Ways, bananaBox } from './leir.js';
+import { Radar, Ways, leafBush } from './leir.js';
 import { GUARDS, HUNT, RELIEF, SEEN } from './lett.js';
 import { AimFilm, Console } from './peilefilm.js';
 import { Gates } from './porter.js';
@@ -38,14 +38,14 @@ const AHEAD = 6;                       // så nær må du være før vennen din 
 const CALM = 4;                        // så nær portalen begynner filmen, i meter
 const QUIET = 15;                      // sekunder mellom hver gang du hører at du blir sett
 const EARS = 9;                        // så langt unna hører en vakt noe som faller
-const CRATE = [30.6, 50.4];            // banankassen på stranden
+const BUSH = [30.6, 50.4];             // busken av blader på stranden
 const LEAPS = 6.5;                     // så nær porten må du være før vennen din hopper gjennom den
 const LANTERN = [1, 0.66, 0.3];      // lyset over buret, så du ser fra stranden hvor vennen din er
 const CLAPS = 22;                      // så langt unna hører Pip at du klapper
 const CLOSE = 7;                       // og så nær må du være før du får vite at du kan
 const [ON, ALONE, LEFT] = [0.27, 10, 6]; // så nær ansiktet hans må brillene være, sekunder før han tar dem selv, og så langt bort kan du gå
 const HUG = [1.4, 5.5];                // sekunder etter klemmen, og uten den, før alarmen går
-const DUCK = [0.2, 0.12];              // så mye må du dukke i brillene før kassen er over deg, og før den er av igjen
+const DUCK = [0.2, 0.12];              // så mye må du dukke i brillene før bladene er over deg, og før de er av igjen
 
 const clamp = THREE.MathUtils.clamp;
 
@@ -66,9 +66,9 @@ export class Island {
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
     this.bolts = new Lightning(this.group, game.sound);
     this.eye = new Eye(game);
-    // Hvor godt du er gjemt for noen så langt unna, fra 0 til 1. Kassen er bare en kasse så lenge den står stille.
+    // Hvor godt du er gjemt for noen så langt unna, fra 0 til 1. Busken er bare en busk så lenge den står stille.
     this.veiled = (head, far) => {
-      if (this.boxed && far > 0.45) return this.still > 0.35 ? 1 : far > 6 ? 1 : 0.5;
+      if (this.covered && far > 0.45) return this.still > 0.35 ? 1 : far > 6 ? 1 : 0.5;
       return far > 1.7 && head.y - ground.at(head.x, head.z) < 1.05 && GRASS.some(([x, z, r]) => Math.hypot(head.x - x, head.z - z) < r) ? 1 : 0;
     };
     this.hidden = (head) => this.veiled(head, 5) >= 1;
@@ -77,7 +77,7 @@ export class Island {
     this.lamps = LAMPS.map((l) => new Lamp(this.group, ground.at, l));
     this.radar = new Radar(bane.walls, SIGHT);
     quest.panel.add(this.radar.mesh);
-    this.box();
+    this.leaves();
     this.nuts();
     this.locks();
     this.jail();
@@ -167,45 +167,45 @@ export class Island {
     });
   }
 
-  // Banankassen. Den ligger på stranden, og når du har den, er den over deg så lenge du dukker.
-  box() {
-    this.crate = bananaBox(new Pile(), this.world.mats.wood);
-    const [x, z] = CRATE;
-    this.crate.position.set(x, ground.at(x, z), z);
-    this.crate.rotation.set(0, 0.5, 0);
-    this.group.add(this.crate);
+  // Busken av store blader. Den ligger på stranden, og når du har den, holder du den over deg så lenge du dukker.
+  leaves() {
+    this.bush = leafBush(this.world.mats.leaf);
+    const [x, z] = BUSH;
+    this.bush.position.set(x, ground.at(x, z), z);
+    this.bush.rotation.set(0, 0.5, 0);
+    this.group.add(this.bush);
     this.shine = new THREE.Group();
     this.shine.add(look.billboards([{ place: [x, ground.at(x, z) + 0.5, z, 0], size: [2.6, 2.2], tint: [0.55, 0.4, 0.14, 0] }], look.halo()));
     this.group.add(this.shine);
-    Object.assign(this, { owned: false, boxed: false, still: 0, lid: 0, was: null });
+    Object.assign(this, { owned: false, covered: false, still: 0, lid: 0, was: null });
   }
 
-  // Dukker du, kommer kassen ned over deg. Står den stille, ser ingen forskjell på den og de andre kassene.
+  // Dukker du, kommer bladene ned over deg. Står du stille, ser ingen forskjell på dem og de andre buskene.
   hide(delta, head) {
-    const { game, crate } = this;
+    const { game, bush } = this;
     if (!this.owned) {
-      if (Math.hypot(head.x - CRATE[0], head.z - CRATE[1]) > 1.15) return;
+      if (Math.hypot(head.x - BUSH[0], head.z - BUSH[1]) > 1.15) return;
       this.owned = true;
       this.shine.visible = false;
       game.sound.once('bit');
-      game.say(game.inVR ? 'Duck to hide\nin the box!' : 'Hold C to hide\nin the box!', 5);
+      game.say(game.inVR ? 'Duck to hide\nunder the leaves!' : 'Hold C to hide\nunder the leaves!', 5);
     }
     const low = game.inVR ? (game.standing ?? 0) - game.camera.position.y : game.keys.has('KeyC') ? 1 : 0;
-    const boxed = !game.trip && low > DUCK[this.boxed ? 1 : 0] && head.y - ground.at(head.x, head.z) < 1;
+    const covered = !game.trip && low > DUCK[this.covered ? 1 : 0] && head.y - ground.at(head.x, head.z) < 1;
     const speed = this.was ? Math.hypot(head.x - this.was.x, head.z - this.was.z) / Math.max(delta, 0.001) : 0;
     this.was = { x: head.x, z: head.z };
     this.still = speed < 0.22 ? this.still + delta : 0;
-    if (boxed) game.ducking = 0.3; // spillet skal ikke tro at du er blitt lavere
-    if (boxed !== this.boxed) {
-      this.boxed = boxed;
+    if (covered) game.ducking = 0.3; // spillet skal ikke tro at du er blitt lavere
+    if (covered !== this.covered) {
+      this.covered = covered;
       this.still = 0;
-      game.sound.from('knirk', [head.x, head.y, head.z], { level: 0.8, rate: 1.5 });
-      if (boxed) crate.rotation.set(0, Math.atan2(-game.forward.x, -game.forward.z), 0);
+      game.sound.from('blader', [head.x, head.y, head.z], { level: 0.9 });
+      if (covered) bush.rotation.set(0, Math.atan2(-game.forward.x, -game.forward.z), 0);
     }
-    this.lid += ((boxed ? 1 : 0) - this.lid) * Math.min(1, delta * 14);
-    crate.visible = this.lid > 0.04;
-    // Kassen kommer ovenfra, så den aldri går gjennom ansiktet ditt.
-    crate.position.set(head.x, ground.at(head.x, head.z) + 1.1 * (1 - this.lid) + (speed > 0.22 && boxed ? 0.05 : 0), head.z);
+    this.lid += ((covered ? 1 : 0) - this.lid) * Math.min(1, delta * 14);
+    bush.visible = this.lid > 0.04;
+    // De kommer ovenfra, så de aldri går gjennom ansiktet ditt.
+    bush.position.set(head.x, ground.at(head.x, head.z) + 1.1 * (1 - this.lid) + (speed > 0.22 && covered ? 0.05 : 0), head.z);
   }
 
   // Tre murer med låste porter, og en nøkkel til hver.
@@ -430,7 +430,7 @@ export class Island {
   // Skjermen er mørk, eller noe annet tar over bildet.
   sheathe() {
     this.eye.mesh.visible = false;
-    this.crate.visible = !this.owned;
+    this.bush.visible = !this.owned;
     if (this.back && this.game.trip?.moved) this.restart();
   }
 
