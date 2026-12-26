@@ -14,6 +14,8 @@ import { loadApes } from './ape.js';
 import { Credits, LONG } from './rulletekst.js';
 import { won } from './ett-liv.js';
 import { madeIt } from './lagret.js';
+import { FRIENDS } from './apeliv.js';
+import { note } from './funn.js';
 import { home as gotHome } from './oppgaver.js';
 
 const ROLLS = 2.5;        // sekunder ut i verdensrommet før det første navnet dukker opp
@@ -70,6 +72,13 @@ const hatch = () => shader({ uOpen: { value: 0 }, uOn: { value: 0.15 } }, `unifo
 
 
 export class Finale extends Film {
+  // Vennene som kom hjem, kommer med i samleboka. Momo er på vei ut av historien og telles ikke.
+  remember() {
+    const crew = FRIENDS.filter((f) => f.name !== 'Momo');
+    const back = crew.filter((f) => this.friends.includes(f.id));
+    note(...back.map((f) => `venn-${f.name}`), ...(back.length === crew.length ? ['venn-alle'] : []));
+  }
+
   // friends er hvem av vennene som er med, se apeliv.js.
   constructor(game, friends = []) {
     super(game, 900); // galaksen er mye lenger unna enn noe annet i spillet
@@ -300,7 +309,7 @@ export class Finale extends Film {
       if (time > HYPER) {
         const { quest } = game;
         if (quest.single) game.say(won(quest), 8);
-        else { madeIt(); gotHome(); }
+        else { madeIt(); gotHome(); this.remember(); }
         this.go('hjem');
       }
     }

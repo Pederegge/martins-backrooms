@@ -1,11 +1,11 @@
-// Sporet hendene dine tegner i lufta når de går fort: bobler eller stjerner fra butikken. Alt tegnes i ett kall, og ingenting når det er tomt.
+// Sporet hendene dine tegner i lufta når de går fort: bobler eller stjerner fra butikken, og sommerfugler fra samleboka. Alt tegnes i ett kall, og ingenting når det er tomt.
 import * as THREE from 'three';
 
 const MANY = 110;
 const LIVES = 1.5;          // sekunder hver av dem synes
 const FAST = 1.1;           // meter i sekundet før hånden lager spor
 const GAP = 0.075;          // meter mellom hver
-const KINDS = { bobler: 0, stjerner: 1 };
+const KINDS = { bobler: 0, stjerner: 1, sommerfugler: 2 };
 const at = new THREE.Vector3();
 
 export class HandTrail {
@@ -26,10 +26,14 @@ export class HandTrail {
           vT = (uNow - spot.w) / ${LIVES.toFixed(1)}; vSeed = seed;
           float t = clamp(vT, 0.0, 1.0), size = mix(0.017, 0.034, seed) * smoothstep(0.0, 0.12, t);
           vec3 p = spot.xyz + 0.05 * t * vec3(sin(seed * 40.0 + t * 5.0), 0.0, cos(seed * 57.0 + t * 4.0));
-          p.y += uKind < 0.5 ? 0.42 * t * (0.6 + 0.6 * seed) : -0.2 * t * t;
-          if (uKind > 0.5) size *= 1.25 * (1.0 - 0.8 * t * t);
-          float a = uKind < 0.5 ? 0.0 : seed * 6.0 + t * 3.0;
+          p.y += uKind > 1.5 ? 0.0 : uKind < 0.5 ? 0.42 * t * (0.6 + 0.6 * seed) : -0.2 * t * t;
+          if (uKind > 1.5) {                                   // de flakser oppover i hver sin sving
+            p += 0.16 * t * vec3(sin(seed * 63.0 + t * 7.0), 1.1 + 0.5 * sin(t * 13.0 + seed * 9.0), cos(seed * 81.0 + t * 6.0));
+            size *= 1.7 * (1.0 - 0.6 * t * t);
+          } else if (uKind > 0.5) size *= 1.25 * (1.0 - 0.8 * t * t);
+          float a = uKind > 1.5 ? 0.7 * sin(seed * 30.0 + t * 4.0) : uKind < 0.5 ? 0.0 : seed * 6.0 + t * 3.0;
           vP = position.xy;
+          if (uKind > 1.5) vP.x /= 0.3 + 0.7 * abs(cos(t * 24.0 + seed * 20.0)); // vingene slår
           vec4 eye = viewMatrix * vec4(p, 1.0);
           size *= smoothstep(0.12, 0.3, -eye.z);               // ikke rett foran øynene
           eye.xy += mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy * size * (vT < 0.0 || vT > 1.0 ? 0.0 : 1.0);
@@ -42,6 +46,15 @@ export class HandTrail {
           if (uKind < 0.5) {
             float rim = smoothstep(1.0, 0.92, r) * smoothstep(0.55, 0.95, r), glint = smoothstep(0.2, 0.12, length(vP - vec2(-0.38, 0.42)));
             c = vec4(mix(vec3(0.55, 0.85, 1.0), vec3(1.0, 0.75, 0.95), 0.5 + 0.5 * sin(vSeed * 20.0 + vP.y * 3.0)) + glint, max(rim * 0.8, max(glint, 0.1 * step(r, 0.95))));
+          } else if (uKind > 1.5) {
+            // To vinger på hver side av en mørk kropp.
+            vec2 q = vec2(abs(vP.x), vP.y);
+            float up = length((q - vec2(0.48, 0.36)) * mat2(0.8, -0.6, 0.6, 0.8) / vec2(0.36, 0.52)) - 1.0;
+            float low = length((q - vec2(0.34, -0.38)) / vec2(0.31, 0.36)) - 1.0;
+            float wing = min(up, low), body = max(q.x - 0.055, abs(vP.y) - 0.5);
+            vec3 tone = 0.55 + 0.45 * cos(6.2832 * (vSeed + vec3(0.0, 0.33, 0.67)));
+            c = vec4(mix(tone, vec3(0.05, 0.03, 0.12), max(smoothstep(-0.26, -0.18, wing), step(body, 0.0))), smoothstep(0.05, -0.05, min(wing, body * 6.0)));
+            c.rgb += 0.5 * smoothstep(0.13, 0.08, length(q - vec2(0.55, 0.42)));
           } else {
             float a = atan(vP.x, vP.y), k = abs(fract(a / 1.2566 + 0.5) - 0.5) * 1.2566;     // fem tagger
             float d = r * cos(k) + r * sin(k) * 1.38 - 0.92;

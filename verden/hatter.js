@@ -177,6 +177,9 @@ export function roomPaint() {
   return still;
 }
 
+// Hatten for seg selv, til bildet i samleboka.
+export const hatMesh = (kind) => new THREE.Mesh(shape(kind), roomPaint());
+
 // --- På hodet ---
 
 // Hårtusten legges flat under hatten. Her er formen slik den var, så den spretter opp igjen når hatten er av.

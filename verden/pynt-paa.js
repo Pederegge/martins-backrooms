@@ -6,7 +6,7 @@ import { HANDS, SUITS } from '../monstre/drakt.js';
 import { litMaterial } from '../monstre/figur.js';
 import { paint } from './formfarge.js';
 
-const PAINTED = { gullhender: 'gull' }; // hendene som heter noe annet i drakt.js
+const PAINTED = { gullhender: 'gull', galaksehender: 'galakse' }; // hendene som heter noe annet i drakt.js
 const INK = '#0b1030';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const [ball, tube, move] = [
@@ -141,6 +141,33 @@ const SHAPES = {
     return [...parts, ...eyes(0.031, 0.154, 0.052, 0.0135)];
   },
 
+  // Premiene fra samleboka.
+  monokkel: (e) => {
+    const [x, y, z] = [-e.x - 0.002, e.y, e.z + 0.018];
+    const chain = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [x - 0.055 - 0.075 * t, y - 0.045 - 0.14 * t - 0.05 * Math.sin(Math.PI * t), z - 0.02 - 0.09 * t]; });
+    const parts = [paint(move(new THREE.TorusGeometry(0.074, 0.0105, 12, 40), [x, y, z]), '#ffb91f', 0), paint(move(new THREE.TorusGeometry(0.064, 0.003, 8, 36), [x, y, z + 0.008]), '#fff0b8', 0), paint(tube(chain, 0.0028, 40, 6), '#e89a0c', 0)];
+    for (let i = 0; i < 17; i++) parts.push(paint(ball(0.0056, new THREE.CatmullRomCurve3(chain.map((p) => V(...p))).getPoint(i / 16).toArray(), [1, 1, 1], 8), '#ffc94d', 0));
+    return parts;
+  },
+  // Romvesenbabyen: stort hode, tre øyne og to antenner.
+  romling: () => {
+    const [skin, dark] = ['#7be04a', '#4aa838'];
+    const parts = [
+      paint(ball(0.04, [0, 0.045, 0], [1, 1.1, 0.95]), skin, 0.03), paint(ball(0.028, [0, 0.042, 0.017], [0.95, 1.05, 0.9]), '#d8f7a8', 0.02),
+      paint(ball(0.066, [0, 0.135, 0.008], [1.16, 0.9, 0.98], 30), (x, y, z) => (z < 0.01 && Math.sin(x * 170) * Math.sin(y * 150 + z * 90) > 0.55 ? dark : skin), 0.03),
+      paint(tube([[-0.022, 0.104, 0.064], [0, 0.097, 0.069], [0.022, 0.104, 0.064]], 0.0028), '#1f4a1c', 0),
+    ];
+    for (const s of [-1, 1]) {
+      parts.push(paint(taper([[s * 0.026, 0.185, 0.004], [s * 0.043, 0.216, 0.0], [s * 0.054, 0.236, 0.01]], () => 0.0048, 12, 8), skin, 0), paint(ball(0.0135, [s * 0.056, 0.242, 0.012]), '#ff5fd0', 0));
+      parts.push(paint(taper([[s * 0.034, 0.062, 0.006], [s * 0.056, 0.05, 0.02], [s * 0.058, 0.03, 0.032]], (t) => 0.0115 - 0.003 * t, 12, 8), skin, 0), paint(ball(0.0125, [s * 0.058, 0.028, 0.034]), skin, 0));
+      parts.push(paint(ball(0.0185, [s * 0.02, 0.006, 0.012], [1, 0.55, 1.35]), dark, 0));
+    }
+    for (const [x, y, z, r] of [[-0.04, 0.138, 0.058, 0.0175], [0.04, 0.138, 0.058, 0.0175], [0, 0.158, 0.064, 0.0195]]) {
+      parts.push(paint(ball(r, [x, y, z]), '#fbfbf2', 0), paint(ball(r * 0.62, [x * 0.98, y, z + r * 0.52]), '#1b1030', 0), paint(ball(r * 0.22, [x + r * 0.2, y + r * 0.28, z + r * 1.03]), '#ffffff', 0));
+    }
+    return parts;
+  },
+
   // --- Det som hører til draktene ---
   froskehode: (e) => [-1, 1].flatMap((s) => {
     const at = [s * 0.098, e.y + 0.2, e.z - 0.1];
@@ -190,7 +217,7 @@ const BUDDY = 1.2;
 
 const made = new Map();
 function shape(name, e) {
-  const key = ['and', 'salamander', 'drage', 'romsekk', 'romring'].includes(name) ? name : `${name} ${e.x.toFixed(3)} ${e.y.toFixed(3)} ${e.z.toFixed(3)}`;
+  const key = ['and', 'salamander', 'drage', 'romling', 'romsekk', 'romring'].includes(name) ? name : `${name} ${e.x.toFixed(3)} ${e.y.toFixed(3)} ${e.z.toFixed(3)}`;
   if (!made.has(key)) made.set(key, mergeGeometries(SHAPES[name](e)));
   return made.get(key);
 }

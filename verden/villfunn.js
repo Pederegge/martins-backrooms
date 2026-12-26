@@ -8,6 +8,7 @@ import { TESTING } from './tester.js';
 import { BANANAS } from './villmark.js';
 
 const SEEN = 40; // lenger unna er det bare skinnet du ser, i meter
+export const GOLD = BANANAS.length; // så mange finnes det
 const STORE = `chimps.bananer${TESTING ? '.test' : ''}`;
 
 function read() {
@@ -16,6 +17,8 @@ function read() {
     return new Set((Array.isArray(list) ? list : []).filter((i) => Number.isInteger(i) && i >= 0 && i < BANANAS.length));
   } catch { return new Set(); }
 }
+
+export const goldFound = () => read().size;
 
 export class Bananas {
   // onFound kalles med hvor mange du har nå.

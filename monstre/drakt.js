@@ -1,8 +1,8 @@
 // Draktene og hendene du kan kjøpe i butikken. De males rett på apen i skyggeleggeren, så de koster ingen ekstra tegnekall.
 // Alt måles på figuren slik den står i Blender: x er ut mot venstre hånd, y er opp og z er fram. Armene henger da ned langs sidene.
 // uDress sier hva apen har på seg: x er drakten og y er hendene, der 0 er ingenting. Det som stikker ut, som froskeøynene, er i verden/pynt-paa.js.
-export const SUITS = ['', 'frosk', 'skjelett', 'ninja', 'romfarer', 'gull'];
-export const HANDS = ['', 'votter', 'regnbue', 'is', 'lava', 'gull'];
+export const SUITS = ['', 'frosk', 'skjelett', 'ninja', 'romfarer', 'gull', 'galakse'];
+export const HANDS = ['', 'votter', 'regnbue', 'is', 'lava', 'gull', 'galakse'];
 
 const PAINT = /* glsl */`
   uniform vec2 uDress; uniform float uTime;
@@ -13,6 +13,24 @@ const PAINT = /* glsl */`
   float oval_(vec2 p, vec2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
   float box_(vec2 p, vec2 r) { vec2 d = abs(p) - r; return max(d.x, d.y); }
   vec3 hue_(float h) { return clamp(abs(fract(h + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
+
+  // Tåke og stjerner som driver sakte forbi, som om apen var et vindu ut i rommet.
+  vec3 space_(vec3 p, out vec3 shine) {
+    vec2 q = vec2(p.x + 0.7 * p.z, p.y);
+    float a = texture2D(uNoise, q * 0.9 + vec2(uTime * 0.008, 0.0)).r, b = texture2D(uNoise, q * 1.7 - vec2(0.0, uTime * 0.011) + a * 0.25).r;
+    float arm = smoothstep(0.44, 0.8, a * 0.55 + b * 0.55);
+    vec3 cloud = mix(vec3(0.03, 0.02, 0.16), mix(vec3(0.42, 0.05, 0.5), vec3(0.03, 0.34, 0.66), smoothstep(0.4, 0.62, b)), arm);
+    float star = 0.0;
+    for (int i = 0; i < 2; i++) {
+      vec2 g = q * (i == 0 ? 17.0 : 31.0) + float(i) * 7.3, id = floor(g);
+      vec2 r = fract(sin(vec2(dot(id, vec2(12.9, 78.2)), dot(id, vec2(39.3, 11.1)))) * 4375.8);
+      vec2 d = abs(fract(g) - 0.25 - 0.5 * r);
+      float twinkle = 0.55 + 0.45 * sin(uTime * (1.5 + 2.0 * r.x) + r.y * 40.0);
+      star += step(0.62, r.x) * twinkle * (smoothstep(0.1, 0.02, length(d)) + 0.6 * smoothstep(0.03, 0.0, min(d.x, d.y)) * smoothstep(0.24, 0.05, max(d.x, d.y)));
+    }
+    shine = cloud * 0.35 * arm + vec3(0.95, 0.95, 1.0) * star;
+    return cloud;
+  }
 
   vec3 suit_(vec3 c, vec3 p, float head, float arm, float tail) {
     float x = abs(p.x), front = step(0.0, p.z);
@@ -111,6 +129,11 @@ const PAINT = /* glsl */`
       }
       return to;
     }
+    if (uDress.x > 5.5) {                                        // galakse, fra samleboka
+      vec3 shine, to = space_(p, shine);
+      dressGlow += shine * (1.0 - face);
+      return mix(to, c, face);
+    }
     dressGold = 1.0 - face;                                      // gull
     return mix(vec3(0.95, 0.52, 0.045), c, face);
   }
@@ -142,6 +165,11 @@ const PAINT = /* glsl */`
       float hot = smoothstep(0.3, 0.02, crust) * (0.8 + 0.2 * sin(uTime * 1.7 + p.y * 20.0));
       dressGlow += on * mix(vec3(0.75, 0.05, 0.0), vec3(1.5, 0.62, 0.08), hot) * hot;
       return mix(c, vec3(0.045, 0.02, 0.016), on);
+    }
+    if (uDress.y > 5.5) {                                        // galakse
+      vec3 shine, to = space_(p * 1.4, shine);
+      dressGlow += shine * on;
+      return mix(c, to, on);
     }
     dressGold = max(dressGold, on);                              // gull
     return mix(c, vec3(0.95, 0.52, 0.045), on);
