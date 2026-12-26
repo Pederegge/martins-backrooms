@@ -153,7 +153,7 @@ export class Intro extends Film {
         chimp.ground += delta * (1 + 9 * m.risen);
         chimp.heading += delta * 3;
         const arm = (s) => m.at(0.34 * s, 0.9 + 0.35 * Math.sin(m.risen * 13 + s), 0.2);
-        chimp.update(delta, game.head, { hands: { L: arm(1), R: arm(-1) } });
+        chimp.update(delta, game.head, { hands: { L: arm(1), R: arm(-1) }, mood: 'horror' });
         if (chimp.ground > HIGH) { mates.splice(mates.indexOf(m), 1); m.dispose(); }
         continue;
       }
