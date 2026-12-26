@@ -1,7 +1,9 @@
-// Hva som er låst i lobbyen til du har gjort noe i historien, og hva som skal til. Bare Be the monster og Hide and seek er åpne fra begynnelsen.
+// Hva som er låst i lobbyen til du har gjort noe i historien, og hva som skal til. Bare Be the monster er åpen fra begynnelsen.
 // Vil man bytte en oppgave, er det linja i LOCKS som endres, og så kalles earn('nøkkel') der det skjer i spillet.
 // Den som hadde spilt før låsene kom, beholder alt åpent. Når historien er fullført, er alt åpent for alle.
+import { onFresh } from './friskt.js';
 import { isNew, wasHome } from './lagret.js';
+import { DUEL_NAME } from './lett.js';
 import { tell } from './oppgaver.js';
 import { TESTING } from './tester.js';
 
@@ -11,7 +13,7 @@ const GUEST = 'chimps.gjest'; // et skilt i lobbyen lar gjester åpne alt. Det g
 // name er det som står i beskjeden, og hint det som står på tavla. many er hvor mange ganger det må gjøres.
 export const LOCKS = {
   gladiator: { name: 'Gladiator', hint: 'Block 10 hits in the arena', many: 10 },
-  duell: { name: 'Golden Ape', hint: 'Gold hides in the ruined city' },
+  duell: { name: DUEL_NAME, hint: 'Gold hides in the ruined city' },
   overlev: { name: 'Build to survive', hint: 'Tree house: walls and a roof' },
   kokos: { name: 'Coconut throw', hint: 'Bonk every guard on the island' },
   ting: { name: 'Be a thing', hint: 'Clap twice at a window face' },
@@ -32,15 +34,18 @@ const words = (list) => (Array.isArray(list) ? list.filter((k) => Object.hasOwn(
 let guest = false;
 try { guest = sessionStorage.getItem(GUEST) === '1'; } catch { /* da spørres det på nytt */ }
 
-let home = wasHome();
+let home = false;
 const mine = { open: new Set(), all: false, counts: {} };
-{
+function load() {
+  home = wasHome();
   let s = null;
   try { s = JSON.parse(get(STORE)); } catch { /* da begynner man med låsene på */ }
   if (s) Object.assign(mine, { open: new Set(words(s.open)), all: s.all === true, counts: Object.fromEntries(Object.entries(s.counts ?? {}).filter(([k, n]) => Object.hasOwn(LOCKS, k) && Number.isInteger(n) && n > 0)) });
   else if (TESTING) mine.all = true; // på testdager skal alt kunne prøves
   else { mine.all = TRACES.some((key) => get(key) !== null); save(); }
 }
+load();
+onFresh(load);
 
 function save() {
   try { localStorage.setItem(STORE, JSON.stringify({ open: [...mine.open], all: mine.all, counts: mine.counts })); } catch { /* da huskes det bare til siden lukkes */ }

@@ -135,5 +135,97 @@ export const THEMES = {
   })) },
 };
 
-// Golden Ape: på tå til det smeller. Det rolige er fra Be a thing, og kampen er fra arenaen.
-THEMES.duell = { ...THEMES.ting, skins: [...new Set([...THEMES.ting.skins, ...THEMES.gladiator.skins])], calm: 0.72, parts: [...THEMES.ting.parts.slice(0, 2), ...THEMES.gladiator.parts.slice(2)] };
+// Gun Ape PvP: en agent på tå i et betongrom. Dempet bass, metall som kveles med en gang, og kjølige synther som kommer nærmere mens tiden går.
+// kit betyr at trommesettet i hands tar over for hjertet. Rundene er skrevet i e, og hører til hver sin basslinje.
+const sneak = (root, ...lead) => [[0, root, 1.1, 1], [3, root, 0.8, 0.85], [6, root, 1.1, 0.95], [10, root, 0.8, 0.88], [12, lead[0], 0.8, 0.8], [14, lead[1], 1, 0.9]];
+const patrol = (root, lead) => [[0, root, 1.4, 1], [6, root, 0.8, 1], [14, lead, 0.9, 1]];
+const four = (play, ...list) => list.flatMap((tones, i) => play(...tones).map(([step, ...rest]) => [i * 16 + step, ...rest]));
+THEMES.duell = { root: -5, kit: true, skins: ['spark', 'smekk', 'hatt', 'brems', 'jern'], calm: 0.85, plays: [80, 130], rests: [5, 9], parts: ((calm, battle) => [calm, calm, battle, battle])({
+  tempo: 92, swing: 0, grows: true,
+  line: [four(patrol, ['e', 'd'], ['e', 'g'], ['g', 'fis'], ['fis', 'd']), four(patrol, ['e', 'd'], ['e', 'g'], ['c', 'c'], ['bb', 'd'])],
+  hands: [['hatt', 0.2, 0, '5...3...5...3.3.', '5...3...5.3.3...'], ['jern', 0.16, 0, '..........6.....', '..........6...4.'], ['spark', 0.4, 0, '7.........5.....', '7.....4...5.....']],
+  rounds: [
+    Object.assign([['duell-ro3', 0, 0.78], ['duell-plukk1', 0, 0.72]], { line: 0 }),
+    Object.assign([['duell-ro4', 0, 0.78], ['duell-plukk2', 0, 0.72]], { line: 1 }),
+    Object.assign([['duell-ro3', 0, 0.78], ['duell-ro1', 0, 0.78]], { line: 0 }),
+    Object.assign([['duell-ro2', 0, 0.72], ['duell-plukk1', 0, 0.59]], { line: 0 }),
+  ],
+}, {
+  tempo: 116, swing: 0, grows: true,
+  line: [
+    four(sneak, ['e', 'g', 'd'], ['e', 'd', 'fis'], ['g', 'g', 'fis'], ['fis', 'a', 'd']),
+    four(sneak, ['e', 'd', 'g'], ['e', 'g', 'd'], ['c', 'c', 'd'], ['bb', 'bb', 'd']),
+    four(sneak, ['a', 'g', 'fis'], ['e', 'g', 'd'], ['c', 'd', 'c'], ['fis', 'a', 'd']),
+  ],
+  hands: [
+    ['spark', 0.75, 0, '9.....6...8.....', '9.....6...8..5..', '9..5......8...6.'], ['smekk', 0.55, 0, '....8.......8...', '....8..3....8..4', '....8.......8.56'], ['hatt', 0.32, 0, '7.5.7.547.5.7.5.', '7.5.7.547.547.55'],
+    ['jern', 0.3, 0, '..6....6..6.....', '..6....6..6..6.7'], ['brems', 0.34, 0, '...........7....', '......5....7..6.'], ['bongo-d', 0.3, 0, '..5.5..5..5.5..5', '..5.5..5..5.5567'],
+  ],
+  rounds: [
+    Object.assign([['duell-sang1', 0, 1.04], ['duell-flate1', 0, 0.65], ['duell-rekke1', 0, 0.52, 0.5], ['duell-stot1', 0, 0.73, 0.7]], { line: 0 }),
+    Object.assign([['duell-sang2', 0, 1.04], ['duell-flate2', 0, 0.65], ['duell-rekke2', 0, 0.52, 0.5], ['duell-stot2', 0, 0.73, 0.7]], { line: 1 }),
+    Object.assign([['duell-sang3', 0, 0.98], ['duell-flate3', 0, 0.65], ['duell-rekke3', 0, 0.52, 0.5]], { line: 2 }),
+    Object.assign([['duell-rekke1', 0, 0.85], ['duell-stot1', 0, 0.92], ['duell-sug', 48, 0.5]], { line: 0 }),
+    Object.assign([['duell-rekke2', 0, 0.85], ['duell-stot2', 0, 0.92], ['duell-sug', 48, 0.5]], { line: 1 }),
+    Object.assign([['duell-rekke3', 0, 0.85], ['duell-flate3', 0, 0.59], ['duell-sug', 48, 0.5]], { line: 2 }),
+  ],
+}) };
+
+// Den store jungelen: marimba, okarina, blokkfløyte og håndtrommer. Lunt, glad og litt tullete, med pauser der bare fuglene høres.
+// Vennetemaet er to korte toner og ett langt svar. Om natten er det en vuggevise, og i savn er det alene.
+// mild betyr at det ikke er noen mørk tone under, og ikke noe støt når tempoet skifter.
+const stroll = (root, fifth, lead) => [[0, root, 2.6, 1], [6, fifth, 1.4, 0.9], [8, root, 1.6, 0.85], [12, fifth, 1.4, 0.9], [14, lead, 1.4, 0.8]];
+const skip = (root, fifth, lead) => [[0, root, 1.6, 1], [3, root, 0.8, 0.8], [6, fifth, 1.4, 1], [8, root, 1.4, 0.9], [11, root, 0.8, 0.8], [12, fifth, 1.2, 0.95], [14, lead, 1.2, 0.9]];
+const rock = (root, fifth) => [[0, root, 6, 1], [8, fifth, 5, 0.9]];
+const WAYS = [[['c', 'g', 'e'], ['f', 'c', 'g'], ['a', 'e', 'g'], ['g', 'd', 'g']], [['f', 'c', 'f'], ['g', 'd', 'g'], ['c', 'g', 'e'], ['c', 'g', 'e']], [['a', 'e', 'g'], ['e', 'g', 'e'], ['f', 'c', 'f'], ['g', 'd', 'g']], [['d', 'a', 'd'], ['g', 'd', 'g'], ['c', 'g', 'c'], ['a', 'e', 'c']]];
+const over = (line, phrases, more = {}) => Object.assign(phrases, { line, ...more });
+THEMES.jungel = { mild: true, kit: true, skins: ['stokk'], calm: 1, plays: [75, 120], rests: [16, 28], parts: ((calm, game) => [calm, game, game])({
+  tempo: 104, swing: 0.24, grows: true,
+  line: WAYS.map((way) => four(stroll, ...way)),
+  hands: [['tumba', 0.4, 0, '6.....4...5...4.', '6.....4...5..34.'], ['rist', 0.2, 0, '5.3.4.3.5.3.4.3.', '5.3.4.3.5.3.4.34'], ['conga', 0.36, 0, '....5..4....5.5.', '..3.5..4....5...'], ['stokk', 0.2, 0, '......5...4.....', '......5.....4..4'], ['bongo-l', 0.28, 0, '..4....4..4....4', '..4....4..4..345']],
+  rounds: [
+    over(0, [['jungel-2-komp-a1', 0, 0.87], ['jungel-2-venn1', 0, 1.12]], { then: 1 }),
+    over(1, [['jungel-2-komp-b1', 0, 0.87], ['jungel-2-venn2', 0, 1.12]], { second: true }),
+    over(0, [['jungel-2-komp-a2', 0, 0.77], ['jungel-2-slag1', 0, 1.05]], { then: 3 }),
+    over(1, [['jungel-2-komp-b1', 0, 0.87], ['jungel-2-venn3', 0, 1.05]], { second: true }),
+    over(2, [['jungel-2-komp-c1', 0, 0.84], ['jungel-2-vandre1', 0, 1.05]]),
+    over(3, [['jungel-2-komp-d1', 0, 0.84], ['jungel-2-lek1', 0, 0.98]]),
+    over(2, [['jungel-2-komp-c1', 0, 0.77], ['jungel-2-vandre2', 0, 1.05]]),
+    over(0, [['jungel-2-komp-a2', 0, 0.98], ['jungel-2-klimp1', 0, 0.84]]),
+    over(1, [['jungel-2-tull1', 0, 1.19]]), // fagotten tusler rundt alene
+    over(3, [['jungel-2-tull2', 0, 1.19]]), // en trapp som ikke fører noe sted
+  ],
+}, { // når dere leker sisten
+  tempo: 122, swing: 0.24, grows: true,
+  line: [WAYS[0], WAYS[2]].map((way) => four(skip, ...way)),
+  hands: [['tumba', 0.45, 0, '8..5..6...7..5..', '8..5..6...7..567'], ['conga', 0.42, 0, '..6.7..6..6.7.6.', '..6.7..6..6.7.67'], ['rist', 0.24, 0, '6343634363436343'], ['stokk', 0.26, 0, '6..6..6...6..6..', '6..6..6...6..6.6'], ['bongo-h', 0.36, 0, '7.547.547.547.54', '7.547.547.545678'], ['bongo-l', 0.36, 0, '...7..6....7..7.', '...7..6....76...']],
+  rounds: [
+    over(0, [['leik-2-komp-a', 0, 0.81], ['leik-2-venn1', 0, 1.04]]),
+    over(1, [['leik-2-komp-c', 0, 0.81], ['leik-2-vandre', 0, 1.04]]),
+    over(0, [['leik-2-komp-a', 0, 0.72], ['leik-2-lop1', 0, 0.98]]),
+    over(1, [['leik-2-komp-c', 0, 0.72], ['leik-2-lop2', 0, 0.98]]),
+    over(0, [['leik-2-tull', 0, 1.1]]),
+  ],
+}) };
+THEMES.jungelnatt = { mild: true, kit: true, calm: 0.9, plays: [70, 110], rests: [22, 40], parts: [0, 1, 2].fill({
+  tempo: 70, swing: 0.12, grows: true,
+  line: [WAYS[0], WAYS[2], WAYS[1]].map((way) => four(rock, ...way.map(([root, fifth]) => [root, fifth]))),
+  hands: [['tumba', 0.26, 0, '4.........3.....', '4.........3...2.'], ['rist', 0.1, 0, '3...2...3...2...']],
+  rounds: [
+    over(0, [['natt-2-komp-a', 0, 0.92], ['natt-2-venn1', 0, 0.92]]),
+    over(1, [['natt-2-komp-c', 0, 0.92], ['natt-2-vandre1', 0, 0.92]]),
+    over(0, [['natt-2-komp-a', 0, 1.03]]),
+    over(2, [['natt-2-vibra1', 0, 1.03]]),
+  ],
+}) };
+// Når vennene er borte. En scene ber om det med theme: 'savn' i mood.
+THEMES.savn = { mild: true, kit: true, calm: 0.8, plays: [70, 110], rests: [14, 24], parts: [0, 1, 2].fill({
+  tempo: 62, swing: 0.12, grows: true,
+  line: [four(rock, ['a', 'e'], ['e', 'e'], ['f', 'c'], ['g', 'd']), four(rock, ['a', 'e'], ['e', 'e'], ['d', 'a'], ['a', 'e'])],
+  hands: [],
+  rounds: [
+    over(0, [['savn-2-komp1', 0, 0.8], ['savn-2-venn1', 0, 0.85]], { then: 1 }),
+    over(1, [['savn-2-komp2', 0, 0.8], ['savn-2-venn2', 0, 0.85]], { second: true }),
+    over(0, [['savn-2-komp1', 0, 0.8], ['savn-2-vibra1', 0, 0.8]]),
+  ],
+}) };

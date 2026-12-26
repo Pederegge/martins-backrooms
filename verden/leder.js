@@ -218,7 +218,7 @@ export class Leaders {
     if (now >= 3) return this.tree(m, speed);
     let at;
     let act = 'beckon';
-    if (now === 0) at = [[32.9, 43.8], [head.x + 1.3, Math.max(44.4, head.z - 1.9)], [30, 44.4]][m.id];
+    if (now === 0) at = [[32.2, 41.9], [head.x + 1.3, Math.max(44.4, head.z - 1.9)], [30, 44.4]][m.id];
     else if (now === 1 && !this.cleared) at = [[32.9, 43.8], [head.x + 1.5, Math.max(44, head.z - 1.2)], [29.3, 42.4]][m.id];
     else if (now === 1) at = [[33.2, LOG + 1.4], [head.x + 1.3, Math.max(LOG + 1.6, head.z - 2)], [29.8, Math.max(LOG + 1.5, head.z - 3.4)]][m.id];
     else { // Pip og Bo er over, og viser at det går. Kiki venter på deg.

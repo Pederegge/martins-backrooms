@@ -10,6 +10,7 @@ import { Water } from './vann.js';
 import { sealed } from './laaser.js';
 import { leadsBack } from './moduser.js';
 import { Quest } from './oppdrag.js';
+import { Together } from './sammen.js';
 import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
 import { Mist } from './taake.js';
@@ -130,6 +131,7 @@ export class Game {
     this.travelling = null; // turen til et annet kart, mens det bygges
     this.opened = new Set(); // låste portaler som er åpnet, også i kart man har gått ut av
     this.scene.add(this.body);
+    this.together = new Together(this); // venner over nett
     this.mate = new Companion(this); // papegøya som snakker til deg
     this.passage = new Passage(this.scene); // tunnelen mellom portalene
     this.shake = new Shake(this);
@@ -365,7 +367,7 @@ export class Game {
       this.world = null;
     }
     if (document.pointerLockElement && !this.travelling) document.exitPointerLock();
-    if (!this.travelling) this.mist.clear();
+    if (!this.travelling) { this.mist.clear(); this.together.leave(); }
     this.travelling = null;
   }
 
@@ -423,7 +425,7 @@ export class Game {
       if (source.handedness === 'left' || source.handedness === 'right') this.gripping[source.handedness === 'left' ? 'L' : 'R'] = Boolean(pad.buttons[1]?.pressed);
       if (source.handedness === 'left' || source.handedness === 'right') this.cling(source.handedness === 'left' ? 'L' : 'R', Boolean(pad.buttons[0]?.pressed));
       // B og Y er lyset, men Y lader når du har pistolen. A bruker en evne, og X bytter evne.
-      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, source.handedness === 'left' && this.pressLoad ? 'pressLoad' : 'pressLight'], ...(source.handedness === 'left' ? [[0, 'pressFire']] : [])];
+      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, source.handedness === 'left' && this.pressLoad ? 'pressLoad' : 'pressLight'], ...(source.handedness === 'left' ? [[0, 'pressFire'], [3, 'pressSwap']] : [])];
       for (const [button, press] of names) {
         const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging.L);
         const key = `${press}-${source.handedness}`;
@@ -575,6 +577,7 @@ export class Game {
     this.fadeNote(delta);
     if (!this.running) return;
     this.mate.update(delta);
+    this.together.update(delta);
     this.touches();
     this.traces.update(delta);
     this.pushGrass();
@@ -1057,6 +1060,15 @@ export class Game {
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
     this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
     const still = this.light || (this.trip && !free) || this.stuck;
+    // Er du en ting i Be a thing, flytter kapittelet både den og kameraet bak den, se styring.js.
+    if (!this.light && this.quest?.chapter?.steer?.(delta, move, fast)) {
+      this.arms.letGo();
+      this.body.updateMatrixWorld(true);
+      this.head.setFromMatrixPosition(this.camera.matrixWorld);
+      this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
+      this.held = this.readHands();
+      return;
+    }
     const heading = Math.atan2(-this.forward.x, -this.forward.z);
     const wading = this.bane.waterAt(Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL));
     const swimming = this.swims = wading > 1;
@@ -1317,6 +1329,12 @@ export class Game {
     const lid = this.bane.airAt && !this.bane.airAt(...cell);
     const high = lid ? (this.bane.groundAt?.(at.x, at.z) ?? 0) - LID - eyes : top;
     if (this.low > high && !this.arms.propped && !this.arms.climbing) {
+      if (!this.inVR && !lid && this.low - high > 0.4) { // på skjerm faller du også ut over vannet som i luft
+        this.plummet = Math.min(FALLS, (this.plummet ?? 0) + GRAVITY * delta);
+        this.low = Math.max(high, this.low - this.plummet * delta);
+        return;
+      }
+      this.plummet = 0;
       if (!this.inVR || lid) this.low += (high - this.low) * Math.min(1, delta * 5);
       else if (velocity.y > 1 || this.low - high > 0.06) return; // du drar deg opp eller slenger deg ut av vannet, og faller ned igjen som i luft
       else if (velocity.y >= 0) this.low = high;

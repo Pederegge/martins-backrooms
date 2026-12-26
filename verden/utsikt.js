@@ -177,12 +177,12 @@ export class Lookout extends Raid {
     game.sound?.from('jubel', [STUB.x, this.low + 1, STUB.z], { level: 0.5, reach: 5 });
   }
 
-  // Beskjeden kommer når du ser på hendene, og kommer igjen til din er der. Ser du en annen vei, er det Pip du skal til.
+  // Beskjeden kommer når du er ved hendene, og kommer igjen til din er der. Er du et annet sted, er det Pip du skal til.
   guide(delta) {
     const { game, prints: { spot } } = this;
     this.quiz = (this.quiz ?? 0) - delta;
     if (this.quiz > 0) return;
-    const close = game.head.distanceTo(spot) < 2.6 && spot.clone().sub(game.head).normalize().dot(game.forward) > 0.6;
+    const close = game.head.distanceTo(spot) < 2.6;
     if (!close && this.since < SHOWS) return;
     this.quiz = AGAIN;
     game.say(close ? (game.inVR ? 'Put your hand here!' : 'Your turn! Press F.') : 'Go to Pip!', AGAIN - 1);

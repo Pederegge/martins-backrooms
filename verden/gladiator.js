@@ -57,7 +57,7 @@ const BODIES = ['golem', 'edderkopp', 'bukk', 'bamse', 'orm', 'romvesen'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
 const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'liv', 'evne', 'sverddel', 'liv', 'evne', 'sverddel', 'evne', 'liv', 'sverddel'];
 const BOW = [6, 0.1]; // fra denne bølgen kan buen være premien, og så ofte. Høyst én gang i hver kamp
-const SHIELD = 3; // skjoldet ligger ved siden av premien etter den første bølgen, og en ny del så ofte. De ligger der til du tar dem
+const SHIELDS = [2, 4, 7, 9]; // etter disse bølgene ligger skjoldet, og så en ny del til det, ved siden av premien. Aldri samtidig med en sverddel. De ligger der til du tar dem
 const ROCKET = 6; // og en bazooka med fire raketter så ofte
 const HINTS = {
   sverddel: 'Take the sword part.', evne: 'Take the power card.', liv: 'An extra life!',
@@ -354,7 +354,7 @@ export class Gladiator {
     const what = prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
     this.bowed ||= what === 'bue';
     this.prize = quest.addItem(what, this.spot, what === 'evne' ? this.newSkill() : undefined);
-    if (game.kite.level < 1 + Math.floor(this.wave / SHIELD) && (!this.shield || this.shield.taken)) this.shield = quest.addItem('skjold', this.spot.clone().add(new THREE.Vector3(1.5, 0.35, 0.4)));
+    if (game.kite.level < SHIELDS.filter((n) => n <= this.wave).length && (!this.shield || this.shield.taken)) this.shield = quest.addItem('skjold', this.spot.clone().add(new THREE.Vector3(1.5, 0.35, 0.4)));
     if (this.wave % ROCKET === 0) game.offerBazooka(this.spot.clone().add(new THREE.Vector3(-1.9, 0.1, 0.4)));
     game.say(this.wave === ROCKET ? 'A bazooka!' : HINTS[what], 4);
   }
