@@ -21,6 +21,7 @@ import { Comfort } from './komfort.js';
 import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
 import { card } from './metall.js';
+import { PictureStore } from './bildelager.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -112,6 +113,7 @@ export class Game {
     this.camera.add(this.veil, this.words, this.note);
     this.comfort = new Comfort(this.camera);
     this.arrivals = new Arrivals(this);
+    this.pictures = new PictureStore(this.renderer);
     card.renderer = this.renderer;
     this.tag = new NameTag(this.scene);
     this.flying = false; // slås på ved datamaskinen bak speilet
@@ -237,6 +239,7 @@ export class Game {
       this.journey = null;
       this.close();
     }
+    this.pictures.begin();
     const world = await buildWorld(bane, this.renderer);
     if (travelling) {
       if (this.trip !== travelling) {
@@ -589,6 +592,7 @@ export class Game {
       o.visible = visible;
       o.frustumCulled = culled;
     }
+    if (this.warmed !== this.world) this.pictures.tidy(scene, shared);
     this.warmed = this.world;
     this.arrivals.reset();
     target.dispose();

@@ -51,6 +51,7 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `bakvegg.js`: tegner ikke det som står bak vegger på Martins kart. Hvilke ruter som ser hverandre, står i `rom/sikt.json`. Endrer du gulv eller vegger, kjør `node verden/verktoy/sikt.cjs`. Til det er gjort, tegnes alt.
 - `skjerming.js`: det samme på de andre innendørsbanene, men regnet ut mens du spiller. Figurer som er bak deg eller bak en vegg, tegnes heller ikke, på noen bane. Prøves med `likt.cjs`, som sammenligner bildene med og uten.
 - `ankomst.js`: nye ting midt i spillet får materialet sitt laget ved siden av, og vises når det er klart. Ellers stopper bildet.
+- `bildelager.js`: tar bildene fra forrige bane ut av skjermkortet når den nye er klar.
 - `eng.js`: gressbanen nær deg. Gresset flytter seg med deg, og her er også stiene mellom husene, blomstene, sommerfuglene, ildfluene, lyktene, postkassene og klesvasken.
 - `sand.js`: sanden i arenaen, som husker spor.
 - `lyskaster.js`: de to lyskasterne i arenaen, som følger monstrene nærmest deg.
