@@ -60,7 +60,7 @@ function route(bane, goal) {
 }
 
 // Rutene ved siden av som er ett skritt nærmere målet.
-const nextTo = (bane, steps, { x, y }) => SIDES.map(([dx, dy], turn) => ({ x: x + dx, y: y + dy, turn, dx, dy }))
+export const nextTo = (bane, steps, { x, y }) => SIDES.map(([dx, dy], turn) => ({ x: x + dx, y: y + dy, turn, dx, dy }))
   .filter((n) => bane.floorAt(n.x, n.y) && steps[cellIndex(n.x, n.y)] === steps[cellIndex(x, y)] - 1 && !bane.edge(n.dx !== 0, Math.max(x, n.x), Math.max(y, n.y)));
 
 // Søylen over utgangen. Den synes over veggene, så du alltid vet hvor du skal.

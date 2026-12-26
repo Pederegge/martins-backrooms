@@ -65,6 +65,7 @@ export class Island {
       if (this.gone) return;
       const wires = FENCES.flatMap(({ z, gaps }) => [0, ...gaps.flat(), bane.wide * CELL].reduce((out, x, i, all) => (i % 2 ? out : [...out, [x, z, all[i + 1], z]]), []));
       const ways = new Ways(bane, bane.wide * CELL, bane.long * CELL, wires, ROUTES[0][0]);
+      this.ways = ways;
       this.company(ways);
       this.guards = ROUTES.slice(0, GUARDS).map((route) => new Watch(file, game, bane, this.group, route, { ground: ground.at, veiled: this.veiled, ways }));
       game.cold = true;
@@ -207,7 +208,7 @@ export class Island {
     const { game, cage, friends, bane } = this;
     const [mate] = friends?.mates ?? [];
     const { head } = game;
-    if (cage.update(delta, mate, this.alarm)) {
+    if (cage.update(delta, mate, this.alarm && !this.quest.help.on)) {
       friends.caged = false;
       const { x, z } = cage.front;
       Object.assign(mate.chimp, { x, z });
@@ -242,6 +243,13 @@ export class Island {
   }
 
   get found() { return this.got >= RUNES; }
+
+  // Der det ligger en stein du mangler, og buret så lenge vennen din sitter i det.
+  get wanted() {
+    const { cage, quest } = this;
+    this.door ??= new THREE.Vector3(cage.front.x, ground.at(cage.front.x, cage.front.z) + 0.8, cage.front.z);
+    return [...quest.items.filter((i) => i.kind === 'rune' && !i.taken).map((i) => i.home), ...(cage.freed ? [] : [this.door])];
+  }
 
   get done() { return this.got / RUNES; }
 

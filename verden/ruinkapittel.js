@@ -244,6 +244,18 @@ export class City {
   // Hvor mye av byen er unnagjort, fra 0 til 1? Klokka retter seg etter det.
   get done() { return this.stage === 'by' ? 0.5 * Math.min(1, this.power.found / NEEDED) + (this.open ? 0.2 : 0) : 0.8; }
 
+  // Det du må finne nå. Delene har lysstriper fra før.
+  get wanted() {
+    const { power } = this;
+    const lever = ({ x, z }) => new THREE.Vector3(x, base.at(x, z) + 1, z);
+    if (this.stage === 'strand') return [this.can === 'med' ? new THREE.Vector3(MOORED.x, 0.9, MOORED.z) : this.canAt];
+    if (this.stage !== 'by') return [];
+    if (this.open) return [new THREE.Vector3(32, base.at(32, WALL.z0) + 1, WALL.z0 - 2)];
+    if (power.stage === 'på') return [lever(SWITCH)];
+    if (power.found < NEEDED) return power.parts.filter((p) => p.state === 'ligger').map((p) => p.mesh.position);
+    return [lever(STATION)];
+  }
+
   get lines() {
     if (this.stage === 'by') {
       const { power } = this;
