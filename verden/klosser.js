@@ -5,7 +5,7 @@ import * as look from './flater.js';
 import { Height, Secret, finish, sign } from './hemmelig.js';
 import { MOODS, Pile, grit, gritMany, picture } from './ruinlys.js';
 import { Shade, blocky } from './dagslys.js';
-import { Steady, pour } from './dyr.js';
+import { Bits, Steady, pour, sounding } from './dyr.js';
 import { BlockKing, Hoppers } from './klossape.js';
 
 const [WIDE, LONG] = [60, 70];
@@ -387,7 +387,10 @@ async function build(bane, renderer) {
 
   const knot = new THREE.BoxGeometry(0.2, 0.2, 0.2);
   knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
-  bane.vines = { rope: grit(bark, { pale: 0.1, bright: 4.2 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.2 }) } };
+  const bits = new Bits([[0.2, 0.5, 0.07], [0.3, 0.6, 0.1], [0.38, 0.2, 0.09]], { size: 0.06, fall: 2 });
+  group.add(bits.mesh);
+  bane.shed = (at, many, wide) => bits.burst(at, many, 0.9, wide);
+  bane.vines = { grabbed: (at) => { bits.burst(at, 10, 0.9); sounding(bane.game.sound, 'blader', at.toArray(), { level: 0.6, reach: 2 }); }, rope: grit(bark, { pale: 0.1, bright: 4.2 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.2 }) } };
 
   const world = await finish(bane, renderer, group, { mood: 'klosser', fog: [0.6, 0.72, 0.84], dispose: () => { shade.dispose(); falls.dispose(); }, update: (delta) => {
     const time = bane.clock?.() ?? 0;

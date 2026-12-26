@@ -263,3 +263,15 @@ export function mist(y, middle, reach, tint, much = 0.8) {
   mesh.renderOrder = 2;
   return mesh;
 }
+
+// Lamper man kan se, som lyser på flatene rundt seg. Brukes på et materiale fra rich().
+export function lamplit(material, lamps, tint = [1.5, 0.8, 0.36]) {
+  material.uniforms.uLamps = { value: lamps.map((at) => new THREE.Vector3(...at)) };
+  material.fragmentShader = material.fragmentShader.replace('void main() {', `uniform vec3 uLamps[${lamps.length}];
+    void main() {`).replace('c *= light;', `for (int i = 0; i < ${lamps.length}; i++) {
+        vec3 d = uLamps[i] - vP; float q = dot(d, d);
+        if (q < 90.0) light += vec3(${tint.map((k) => k.toFixed(2)).join(', ')}) * (max(dot(n, d) * inversesqrt(q), 0.0) + 0.12) * max(0.0, 1.0 - q / 90.0) * 2.2 / (1.0 + 0.3 * q);
+      }
+      c *= light;`);
+  return material;
+}
