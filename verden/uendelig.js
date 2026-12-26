@@ -5,6 +5,7 @@ import { SKILLS } from '../monstre/evner.js';
 import { CELL } from './bane.js';
 import { Curtains, centre, halls, shuffled } from './ganger.js';
 import { DEEPER } from './lett.js';
+import { Explorers } from './utforskere.js';
 import { beat, giveBack, setAside, tensionOf } from './moduser.js';
 
 // Slik ser etasjene ut etter tur.
@@ -64,6 +65,7 @@ export class Endless {
     const free = Object.keys(SKILLS).filter((id) => !game.skills.owned.has(id) && !game.bracelet.waiting.includes(id));
     if (first && free.length) quest.addItem('evne', first, shuffled(free)[0]);
     if (second && this.floor % LUCKY === 0 && quest.lives < MOST) quest.addItem('liv', second);
+    this.pals = new Explorers(this);
     beat('uendelig', { floor: this.floor });
   }
 
@@ -83,7 +85,8 @@ export class Endless {
     const { game } = this;
     const before = this.late;
     this.time += delta;
-    this.curtains.update(delta, [game.head, ...game.hunters], game.sound);
+    this.curtains.update(delta, [game.head, ...game.hunters, ...this.pals.walkers], game.sound);
+    this.pals.update(delta);
     if (this.late && !before) { game.sound.once('alarm'); game.say('They found you. RUN!', 3); }
     if (!this.over) return;
     // Alle livene er brukt. Nå begynner det på øverste etasje igjen.
@@ -105,6 +108,7 @@ export class Endless {
   reset() {}
 
   leave() {
+    this.pals.dispose();
     this.curtains.dispose();
     giveBack(this.quest);
   }
