@@ -3,7 +3,7 @@
 //
 // Stedene er i lobbyens egne mål, som i leker.js. Apene selv går i verdens mål.
 import * as THREE from 'three';
-import { APES, chosenApe } from '../monstre/valgt.js';
+import { chosenApe } from '../monstre/valgt.js';
 import { loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
 import { HATS, chosenHat, fitHat, fluff, hang, open } from './hatter.js';
@@ -11,9 +11,9 @@ import { Cuddle } from './kos.js';
 import { CD, CRATE, CW, FALL, HOOP } from './leker.js';
 
 const PALS = [
-  { id: 'gus', name: 'Gus', size: 1.02, fond: 1, likes: { beat: 2, tumble: 1.5, wander: 0.6 }, looks: ['loeve', 'baby'], at: [3.3, 6.6], arm: 0.72 },
-  { id: 'lulu', name: 'Lulu', size: 0.84, fond: 1.6, likes: { hop: 2.5, tumble: 2, sit: 0.5, wander: 0.6 }, looks: ['stjerne', 'r4'], at: [1.7, 9.9], arm: 0.55 },
-]; // arm er hvor ofte de treffer kurven
+  { id: 'en', size: 1.02, fond: 1, likes: { beat: 2, tumble: 1.5, wander: 0.6 }, looks: { loeve: 'Duke', baby: 'Bean' }, at: [3.3, 6.6], arm: 0.72 },
+  { id: 'to', size: 0.84, fond: 1.6, likes: { hop: 2.5, tumble: 2, sit: 0.5, wander: 0.6 }, looks: { stjerne: 'Nova', r4: 'Moss' }, at: [1.7, 9.9], arm: 0.55 },
+]; // looks er slaget og navnet, de samme som i medspillere.js, så du kjenner dem igjen i modusene. arm er hvor ofte de treffer kurven
 const EDGE = { x: [-2.5, 4.45], z: [0.55, 11.4] };
 const WALK = 1.6;
 const PLAYS = [3, 8];         // sekunder mellom hver gang de finner på noe med en leke eller en hatt
@@ -297,15 +297,15 @@ export class Pals {
 
   // De ser ikke ut som deg.
   async load() {
-    const looks = PALS.map((p) => p.looks.find((k) => k !== chosenApe() && APES.includes(k)));
+    const looks = PALS.map((p) => Object.keys(p.looks).find((k) => k !== chosenApe()));
     const files = await Promise.all(looks.map((k) => loadApes(k)));
     if (this.gone) return;
     const { game } = this;
     this.game.world.group.add(this.group);
-    this.mates = PALS.map(({ at, ...who }, i) => {
+    this.mates = PALS.map(({ at, looks: names, ...who }, i) => {
       const { x, z } = this.outside(V(at[0], 0, at[1]));
       const mate = new Pal(this, files[i], game.figureLight, this.group, this.place, { x, z, size: who.size, sound: game.sound, heading: this.lobby.group.rotation.y + Math.PI });
-      mate.who = who;
+      mate.who = { ...who, name: names[looks[i]] };
       return mate;
     });
     game.cold = true;
