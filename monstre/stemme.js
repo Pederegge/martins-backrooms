@@ -1,7 +1,7 @@
 // Lydene til monsteret. De kommer fra der det står, og dempes bak vegger.
 const own = (name) => `./lyd/${name}.mp3`;
 const FILES = { pust: '../verden/lyd/pust.mp3', hvisk: '../verden/lyd/hvisking.mp3' };
-for (const name of ['hyl', 'hyl2', 'hyl3', 'tramp', 'plask', 'dunk', 'knurr', 'pustnær', 'hjerte', 'slag', 'sjokk', 'evne', 'klask', 'sving', 'uhyre', 'sveip', 'sag', 'skrik', 'skrik2', 'skrik3', 'sug', 'knas', 'negler', 'mumle', 'skudd', 'fnis', 'boing', 'spilledåse', 'dyp', 'smell', 'jakt1', 'jakt2', 'glefs', 'spytt', 'brus', 'plasma', 'plasmastor', 'plasmatreff', 'plasmasmell', 'lad', 'damp', 'klikk', 'nedslag', 'parade', 'lystreff', 'avvæpnet', 'nådestøt', 'bossfall']) FILES[name] = own(name.replace('æ', 'ae').replace('å', 'aa').replace('ø', 'oe'));
+for (const name of ['hyl', 'hyl2', 'hyl3', 'tramp', 'plask', 'dunk', 'knurr', 'pustnær', 'hjerte', 'slag', 'sjokk', 'evne', 'klask', 'sving', 'uhyre', 'sveip', 'sag', 'skrik', 'skrik2', 'skrik3', 'sug', 'knas', 'negler', 'mumle', 'skudd', 'fnis', 'boing', 'spilledåse', 'dyp', 'smell', 'jakt1', 'jakt2', 'glefs', 'spytt', 'brus', 'plasma', 'plasmastor', 'plasmatreff', 'plasmasmell', 'lad', 'damp', 'klikk', 'nedslag', 'parade', 'lystreff', 'avvæpnet', 'nådestøt', 'bossfall', 'motorsag', 'sagtomgang']) FILES[name] = own(name.replace('æ', 'ae').replace('å', 'aa').replace('ø', 'oe'));
 const TAKES = { slag: 4, dunk: 3, sjokk: 3 }; // de som høres ofte, finnes i flere utgaver
 for (const [name, count] of Object.entries(TAKES)) for (let i = 2; i <= count; i++) FILES[`${name}-${i}`] = own(`${name}-${i}`);
 const last = {};
@@ -12,6 +12,7 @@ function take(name) {
   last[name] = i;
   return i > 1 ? `${name}-${i}` : name;
 }
+const [IDLE, FULL] = [0.5, 0.85]; // hvor høyt motorsagene går på tomgang og på full gass
 const PAD = 0.2; // sløyfene har litt ekstra lyd i hver ende, se verden/lyd.js
 
 const buffers = new Map();
@@ -78,11 +79,12 @@ export class Voice {
 
   async loop(name, output) {
     const buffer = await load(this.context, name).catch(() => null);
-    if (!buffer || this.stopped) return;
+    if (!buffer || this.stopped) return null;
     const source = new AudioBufferSourceNode(this.context, { buffer, playbackRate: this.pitch, loop: true, loopStart: PAD, loopEnd: PAD + Math.round((buffer.duration - PAD * 2) * 10) / 10 });
     source.connect(output);
     source.start(0, PAD);
     this.loops.push(source);
+    return source;
   }
 
   // Uten egen tonehøyde blir den litt ulik hver gang, så det samme ikke høres helt likt ut.
@@ -101,6 +103,39 @@ export class Voice {
     return source;
   }
 
+  // Motoren i sagene. gas går fra 0, som er tomgang, til 1. Kalles for hvert bilde den går, og stilner av seg selv når ingen kaller.
+  engine(gas) {
+    const now = this.context.currentTime;
+    if (!this.motor) {
+      const { context } = this;
+      this.motor = ['sagtomgang', 'motorsag'].map((name) => {
+        const part = { gain: new GainNode(context, { gain: 0 }), source: null };
+        this.loop(name, part.gain).then((source) => { part.source = source; });
+        return part;
+      });
+    }
+    const [idle, full] = this.motor;
+    if (!this.running) for (const { gain } of this.motor) gain.connect(this.filter);
+    this.running = true;
+    this.choked = 0;
+    this.fired = now;
+    const loud = Math.min(1, gas * 1.6);
+    idle.gain.gain.setTargetAtTime(IDLE * (1 - loud), now, 0.05);
+    full.gain.gain.setTargetAtTime(FULL * loud * (0.7 + 0.3 * gas), now, 0.05);
+    idle.source?.playbackRate.setTargetAtTime(0.92 + 1.1 * gas, now, 0.06);
+    full.source?.playbackRate.setTargetAtTime(0.62 + 0.5 * gas, now, 0.07); // turtallet stiger med gassen
+  }
+
+  // Motoren stopper når ingen gir gass lenger.
+  choke(now) {
+    if (!this.running || now - this.fired < 0.15) return;
+    if (!this.choked) { this.choked = now; for (const { gain, source } of this.motor) { gain.gain.setTargetAtTime(0, now, 0.12); source?.playbackRate.setTargetAtTime(0.4, now, 0.2); } }
+    if (now - this.choked < 1) return;
+    for (const { gain } of this.motor) gain.disconnect();
+    this.running = false;
+    this.choked = 0;
+  }
+
   // En lyd midt i hodet.
   flat(name, volume) { return this.once(name, volume, this.output, 1); }
 
@@ -112,6 +147,7 @@ export class Voice {
     this.far = Math.hypot(at.x - ear.x, at.z - ear.z);
     const walls = this.bane.wallsBetween(at.x, at.z, ear.x, ear.z, 3);
     this.filter.frequency.setTargetAtTime([18000, 2000, 1200, 800][walls], now, 0.1);
+    this.choke(now);
     // Pusten går hele tiden. Er den for langt unna til å høres, kobles den fra, for retningen koster brillene noe også når det er stille.
     const breathes = present && this.far < (this.wired ? 22 : 19);
     if (breathes && !this.wired) { this.breath.connect(this.filter); this.wired = true; }

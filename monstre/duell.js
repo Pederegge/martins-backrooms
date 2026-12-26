@@ -28,6 +28,7 @@ export const poiseOf = (kind) => kind.poise ?? (kind.health >= 10 ? 5 : kind.hea
 // Hvor lyset sitter. bone er knokkelen, og resten er hvor langt fram og opp fra den, i meter for en figur i vanlig størrelse.
 const SPOTS = {
   sag: { bone: 'Hals0', ahead: 0.10, up: 0.02 },
+  sagmann: { bone: 'Bryst', ahead: 0.17, up: 0.10 },
   spytter: { bone: 'Bryst', ahead: 0.24, up: 0.16 },
   vanlig: { bone: 'Bryst', ahead: 0.20, up: 0.0 },
   // Bossene med egne kropper

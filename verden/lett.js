@@ -84,6 +84,7 @@ export const BOSSES = {
     { kind: 'ormboss', name: 'The worm', danger: 0.5, pace: { pause: 0.3, windup: 0.8, steady: 1, firm: 1.6 }, prize: 'sverddel' },
     { kind: 'mutantboss', name: 'The mutant', danger: 0.55, pace: { pause: 0.28, windup: 0.8, steady: 1, firm: 1.6 }, prize: 'evne' },
     { kind: 'romboss', name: 'The alien', danger: 0.6, helpers: ['kryper', 'kryper'], pace: { pause: 0.25, windup: 0.78, steady: 1, together: 2, firm: 1.7 }, prize: 'liv' },
+    { kind: 'kraken', name: 'The kraken', blows: 48, danger: 0.65, pace: { pause: 0.4, windup: 0.8, steady: 1 }, prize: 'liv' }, // se monstre/blekkampen.js
     { kind: 'kjempeboss', name: 'The giant', danger: 0.7, helpers: ['liten', 'kryper'], pace: { pause: 0.2, windup: 0.72, steady: 1, together: 2, firm: 2 }, prize: 'liv' },
     { kind: 'titan', name: 'The titan', blows: 52, danger: 0.7, helpers: ['kryper'], pace: { pause: 0.4, windup: 0.8, steady: 1 } }, // se monstre/kjempekamp.js
   ],

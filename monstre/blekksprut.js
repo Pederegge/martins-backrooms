@@ -150,6 +150,7 @@ function armMaterial({ DUSTY, air }) {
         vec3 n = side * position.x / 1.12 + up * position.y / 0.88;
         vN = normalize(mix(n, -up + side * (position.x - 0.46 * sign(position.x)) * 1.3 + along * (bump.x - 1.0), cup));
         vAt = vec4(position.xy, t, float(i)); vBump = vec2(cup, bump.y);
+        vP = (modelMatrix * vec4(vP, 1.0)).xyz; // i arenaen er hele dyret mindre, og står et annet sted
         gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
       }`,
     fragmentShader: /* glsl */`
@@ -247,7 +248,8 @@ export async function makeKraken(look = PLAIN) {
     },
 
     // Hvor mye det såre stedet på armene lyser, fra 0 til 1.
-    sore(much) { for (let i = 0; i < ARMS; i++) uPart.value[i].z = uPart.value[i].y < 1 ? 0 : much; },
+    // which sier om det gjelder arm nummer i.
+    sore(much, which = () => true) { for (let i = 0; i < ARMS; i++) uPart.value[i].z = uPart.value[i].y < 1 || !which(i) ? 0 : much; },
 
     // Armen ryker. Stumpen blir sittende, og resten virvler ned i sjøen. fling er veien den kastes.
     cut(i, fling = null) {

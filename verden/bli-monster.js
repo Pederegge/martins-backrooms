@@ -5,15 +5,19 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { Curtains, Gate, halls } from './ganger.js';
 import { Prey } from './bytte.js';
+import { nameOf } from './slagene.js';
+import { KINDS } from '../monstre/monster.js';
 import { PREY } from './lett.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
 import { enter, openList } from './toppliste.js';
 
-// Monstrene du er etter tur. speed er farten din, reach hvor langt unna du kan ta en ape, og roar hvor langt brølet når.
+// Monstrene du er etter tur. Har du valgt et på tavla i lobbyen, begynner du som det. speed er farten din, reach hvor langt unna du kan ta en ape, og roar hvor langt brølet når.
 const BEASTS = [
   { kind: 'vanlig', name: 'the thin one', speed: 1.1, reach: 1.15, roar: 12, pitch: 1.05 },
+  { kind: 'sagmann', name: 'Saw monster', speed: 1.4, reach: 1.25, roar: 13, pitch: 0.95 },
   { kind: 'sag', name: 'the saw', speed: 1.3, reach: 1, roar: 11, pitch: 0.9 },
   { kind: 'stor', name: 'the big one', speed: 1.1, reach: 1.3, roar: 18, pitch: 0.7 },
+  { kind: 'mutant', name: 'the mutant', speed: 1.2, reach: 1.1, roar: 13, pitch: 0.65 },
   { kind: 'hornet', name: 'the horned', speed: 1.2, reach: 1.1, roar: 15, pitch: 0.6 },
 ];
 const HAND = 0.5;        // så nær en ape må hånda di være
@@ -25,6 +29,11 @@ const HINTS = 8;         // og så lenge er det til neste gang
 const OVER = 9;          // sekunder resultatet står på hånda
 
 const V = (...a) => new THREE.Vector3(...a);
+
+// Det du valgte på tavla. De som ikke står i lista over, er omtrent som den store.
+function wishFor(kind) {
+  return BEASTS.find((b) => b.kind === kind) ?? { kind, name: nameOf(kind).toLowerCase(), speed: 1.2, reach: 1.25, roar: 15, pitch: Math.max(0.5, KINDS[kind]?.pitch ?? 0.6) };
+}
 
 // Hvor mange aper, hvor lang tid og hvor fort de løper i denne runden, som begynner på 1.
 export function roundOf(n) {
@@ -47,6 +56,7 @@ export class BeTheMonster {
     this.quest = quest;
     const { game, bane } = quest;
     Object.assign(this, { game, bane, disguised: true, mercy: 0, time: 0, state: 'henter', caught: 0, round: 0, roared: 0 });
+    if (game.wish) this.wish = wishFor(game.wish);
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     setAside(quest);
@@ -62,7 +72,12 @@ export class BeTheMonster {
 
   get hello() { return 'You are the monster.\nFind the chimps!'; }
 
-  get beast() { return BEASTS[(Math.max(1, this.round) - 1) % BEASTS.length]; }
+  get beast() {
+    const turn = Math.max(1, this.round) - 1;
+    const { wish } = this;
+    if (!wish) return BEASTS[turn % BEASTS.length];
+    return turn ? BEASTS.filter((b) => b.kind !== wish.kind)[(turn - 1) % (BEASTS.length - 1)] : wish;
+  }
 
   get speed() { return this.beast.speed; }
 
@@ -94,7 +109,7 @@ export class BeTheMonster {
     game.dress(this.beast.kind).catch((error) => console.warn(error));
     this.prey.begin(this.plan.chimps);
     game.cold = true;
-    if (round > 1 && !this.over) game.say(`Round ${round}\nYou are ${this.beast.name}.`, 4);
+    if ((round > 1 || this.wish) && !this.over) game.say(`Round ${round}\nYou are ${this.beast.name}.`, 4);
   }
 
   update(delta) {

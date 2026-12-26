@@ -5,7 +5,7 @@ import { ApeVoice } from '../verden/apelyd.js';
 import { CELL, HEIGHT, cellIndex } from '../verden/bane.js';
 import { EYES, Game } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
-import { loadFigure, looseHead } from './figur.js';
+import { dropFigure, loadFigure, looseHead } from './figur.js';
 import { apeFile } from './valgt.js';
 import { Coach } from '../verden/trener.js';
 import { underlagAt } from '../verden/underlag.js';
@@ -19,7 +19,7 @@ import { KINDS, Monster } from './monster.js';
 import { MOST_POWER, Sword } from './sverd.js';
 import { BLAST, Blaster, blasterMesh, passes } from './blaster.js';
 import { BITES, SCARES, pick } from './skremsel.js';
-import { meet, seize } from './tak.js';
+import { clutch, meet, seize } from './tak.js';
 import { Fright } from './stemme.js';
 import { Eel } from './aal.js';
 import { CASTING } from '../verden/kamp.js';
@@ -31,10 +31,11 @@ import { Kite } from './ridderskjold.js';
 import { Effects } from './virkning.js';
 import { Lurkers } from './husgjest.js';
 import { Bears } from './bamser.js';
-import { Core, Guard, Lesson, Loose, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
+import { Core, Guard, LATE, Lesson, Loose, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
 import { Marks, wayOf } from './treff.js';
 
-const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant.glb', ...BOSS_FIGURES };
+const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
+const COSTUMES = { ...FIGURES, vakt: './figurer/vakt-lett.glb', titan: './figurer/titan-lett.glb' }; // de du kan være
 const GIANT = './figurer/romvesen.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
@@ -1100,6 +1101,7 @@ export class HuntGame extends Game {
     if (how !== 'parert' && this.kite.meets(m.root.position, this.head)) {
       // Skjoldet tar det. Den som slo, spretter litt tilbake.
       this.shielded(this.kite.middle.clone());
+      if (m.attack?.goes) return true; // det hogger videre
       m.shove(this.head.x, this.head.z, 0.7);
       m.hunter.stun = Math.max(m.hunter.stun, 0.6);
       m.shaking = true;
@@ -1116,8 +1118,10 @@ export class HuntGame extends Game {
     else this.shudder(1, 110, 'R');
     if (this.guard.across && this.lesson.learn()) this.say?.('Great block!', 2);
     sword.flash = 1;
+    if (!clean && m.attack?.goes) return true; // det hogger videre, og sverdet slukner ikke av det
     m.shove(this.head.x, this.head.z, clean ? 0.5 : 0.8);
-    if (clean) {
+    if (!clean && m.attack?.how.flurry) this.throwOff(m, LATE); // du tok imot alle hoggene, og nå er det din tur
+    else if (clean) {
       this.world?.arena?.react('stor');
       this.throwOff(m);
       this.disarm(m);
@@ -1492,11 +1496,14 @@ export class HuntGame extends Game {
     this.disguise?.dispose();
     this.disguise = null;
     this.dressing = kind;
+    const old = this.costume;
+    const path = this.costume = kind ? COSTUMES[KINDS[kind]?.figure ?? kind] : null;
+    if (old && old !== path) dropFigure(old, this.scene); // bare én om gangen, det er tungt å ha alle framme
     if (!kind) return;
     const { bane } = this;
-    const file = await loadFigure(FIGURES[KINDS[kind].figure ?? kind]);
+    const file = await loadFigure(path);
     if (this.dressing !== kind || this.bane !== bane || !this.me) return; // du valgte noe annet imens
-    this.disguise = new Disguise(file, KINDS[kind], this.figureLight);
+    this.disguise = new Disguise(file, KINDS[kind] ?? {}, this.figureLight);
     this.scene.add(this.disguise.root);
   }
 
@@ -1620,6 +1627,7 @@ export class HuntGame extends Game {
     if (this.scare || this.trip || this.light || !monster) return;
     this.lastScare = name;
     for (const c of this.cores) c.mesh.visible = false;
+    this.marks.clear(); // ellers blir merket fra et slag hengende foran ansiktet
     if (this.loose.held) this.loose.drop(this.loose.held);
     const from = (monster.snout ?? monster.root.position).clone();
     const flat = v.copy(this.forward).setY(0);
@@ -1733,6 +1741,7 @@ export class HuntGame extends Game {
       m.frozen = this.skills.active('frys');
       const reached = m.hunt(delta, m.prey?.at ?? player, this.head, this.forward, this.night);
       if (m.prey && this.crowd.alone(delta, m, reached, m.prey.at, this.bane)) m.prey.hit();
+      const grabs = m.attack?.how.clip === 'Spis' && m.figure.actions.Svelg; // det er slaget der den løfter deg opp og spiser deg
       const caught = m.prey ? false : fair ? this.crowd.strike(delta, m, reached, player) : this.crowd.alone(delta, m, reached, player, this.bane);
       if (m.hunter.state !== before) this.onState(m.hunter.state);
       // Skjæret rundt monsteret viser hvilken evne som virker på det.
@@ -1766,7 +1775,7 @@ export class HuntGame extends Game {
         this.say?.('Shock! Get away!', 2.5);
         continue;
       }
-      this.startScare(m);
+      this.startScare(m, grabs ? 'spist' : m.kind.chains ? 'sagene' : undefined);
       return;
     }
     if (this.eel && !this.eel.big && ['lurer', 'sikter', 'stuper'].includes(this.eel.state)) near = Math.min(near, this.eel.near);
@@ -1825,7 +1834,7 @@ export class HuntGame extends Game {
     }
     if (u >= 0 && !s.struck) {
       s.struck = true;
-      figure.play('Angrep', { once: true, fade: 0.03 });
+      figure.play(s.clip ?? 'Angrep', { once: true, fade: s.clip ? 0.12 : 0.03 });
       this.fright.play('smell', 1);
       this.fright.play(s.scream, 1, 0, (monster.kind.pitch ?? 1) ** 0.4);
       this.shudder(1, 600);
@@ -1873,7 +1882,9 @@ export class HuntGame extends Game {
         root.position.y += 0.026 * wild * Math.sin(t * 73);
         root.rotation.z += 0.022 * wild * Math.sin(t * 47);
       }
-      if (u > 0) seize(monster, this.head, mouth.set(dx, 0, dz), u);
+      if (s.held && u > 0.7 && !s.eaten) { s.eaten = true; this.shudder(1, 260); } // gapet lukker seg rundt deg
+      if (s.held) clutch(monster, this.head, mouth.set(dx, 0, dz), t);
+      else if (u > 0) seize(monster, this.head, mouth.set(dx, 0, dz), u);
       if (!this.inVR) {
         const want = Math.atan2(-s.dir.x, -s.dir.z);
         const off = Math.atan2(Math.sin(want - s.yaw), Math.cos(want - s.yaw));

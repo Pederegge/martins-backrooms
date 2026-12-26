@@ -21,6 +21,7 @@ const STRETCH = 1.25;    // så mye lengre enn vanlig kan armen bli i slaget
 // Bossene har flere, se bosser.js. near er hvor langt unna du må være for at det skal lønne seg.
 // leap er et hopp som lander der du sto. whirl er å snurre rundt mens det slår. again er hvor mange ganger det stormer på nytt.
 // rain er steiner som faller der det kommer et merke på bakken. volley er skudd: fan i bredden, og ett kast for hvert tall i hits.
+// stop er hvor langt foran deg et kast stanser. flurry er flere hogg på rad som fortsetter selv om du blokker dem.
 // burrow er å dykke ned i sanden og komme opp under deg.
 export const ATTACKS = {
   vanlig: { clip: 'Grip', hits: [28], end: 48, wind: 1.25, from: 1.1, reach: 1.3, arc: 0.7, arms: ['LR'], way: 'klo', tell: 'sug' },
@@ -71,6 +72,10 @@ export const ATTACKS = {
   hornstorm: { clip: 'Stang', hits: [36], end: 40, wind: 1.5, near: 0.6, from: 3.6, charge: { far: 7, speed: 5.4 }, again: 2, wide: 0.5, heavy: true, tell: 'uhyre' },
   // Den muterte apen klorer med den tynne armen, tramper så det går en bølge i bakken, og griper etter deg for å spise deg.
   mutant: { clip: 'Klor', arms: ['R'], way: 'klo', hits: [27], end: 56, wind: 1.3, from: 1.3, reach: 1.6, arc: 0.8, tell: 'knurr' },
+  // Saw monster gir full gass, hogger fire ganger på rad og går mot deg imens. Hvert hogg kan du blokke uten at det stopper. Parerer du ett, er det slutt.
+  // Eller det springer fram og hogger begge sagene ned.
+  sagmann: { clip: 'Raseri', arms: ['R', 'L', 'R', 'LR'], way: 'blad', hits: [28, 40, 52, 66], end: 96, wind: 1.35, from: 1.55, reach: 1.7, arc: 0.95, step: 0.34, flurry: true, heavy: true, tell: 'hyl2' },
+  saghugg: { clip: 'Hugg', arms: ['LR'], way: 'kløyv', hits: [26], end: 56, wind: 1.25, near: 1, from: 3, dash: { far: 2.2, time: 0.3 }, stop: 1.0, wide: 0.5, heavy: true, tell: 'knurr' },
   tramp: { clip: 'Tramp', hits: [32], end: 60, wind: 1.6, from: 1.2, ring: { ahead: 0.36, far: 1.5, speed: 3.6 }, heavy: true, tell: 'uhyre' },
   spis: { clip: 'Spis', arms: ['L'], way: 'stikk', hits: [22], end: 36, wind: 1.5, from: 1.1, reach: 1.4, wide: 0.45, heavy: true, tell: 'sug' },
   // Og som boss løper den etter deg med armene ut, og tramper så det faller stein.
@@ -94,6 +99,9 @@ const PATHS = {
   stikk: [[0.34, 0.02, 0], [0.10, -0.10, 0.26]],
   spyd: [[0.40, 0.02, 0], [0.30, -0.04, 0]], // her er det odden som skal fram til deg, ikke hånden
   ned: [[0.26, 0.42, 0], [0.12, -0.30, 0.42]],
+  // Med ei lang sag på armen må hånden stoppe lenger unna, så det er bladet du ser foran deg.
+  blad: [[0.66, 0.20, 0.10], [-0.34, -0.26, 0.74]],
+  kløyv: [[0.24, 0.42, 0.12], [0.13, -0.42, 0.74]],
 };
 const TIP = 1.72;         // så langt foran neven er odden på spydet
 const GRIP = 0.75;        // og så langt fram på skaftet tar krigeren når den støter
@@ -135,10 +143,13 @@ export class Attack {
     if (what !== 'treff') return what;
     // Bølgen i bakken og hornene i full fart går ikke an å ta imot. Dem må du unna.
     const { ring, charge, leap, burrow } = this.how;
-    if (!ring && !charge && !leap && !burrow && !this.rocky && player.guard?.(this.m)) return 'parert';
+    if (!ring && !charge && !leap && !burrow && !this.rocky && player.guard?.(this.m)) return this.goes && !(this.m.hunter.stun > 0) ? null : 'parert';
     this.landed = AFTER;
     return null;
   }
+
+  // Har det flere hogg på vei, som en blokk ikke stopper?
+  get goes() { return Boolean(this.how.flurry) && this.how.hits[this.done] !== undefined; }
 
   // Bevegelsene fra Blender løfter armene over hodet på det, og der ser du dem ikke på nært hold.
   // Her føres hånden som slår, inn der du ser den: opp til siden for deg først, og så forbi ansiktet ditt.
@@ -179,6 +190,8 @@ export class Attack {
       // Fingrene peker mot deg, og kloa vris over når den slår.
       way.copy(away).multiplyScalar(-1).addScaledVector(across, -out * 0.9 * (how.way === 'klo' ? go : 0));
       way.y += how.way === 'ned' ? -0.6 * go : how.way === 'klo' ? 0.7 * (1 - go) - 0.35 * go : 0;
+      if (how.way === 'blad') way.copy(away).multiplyScalar(-0.75 - 0.35 * Math.sin(Math.PI * go)).addScaledVector(across, out * mix(0.55, -0.7, go)).setY(mix(1.0, -0.3, go)); // fra høyt ute til siden og på skrå over deg
+      if (how.way === 'kløyv') way.copy(away).multiplyScalar(mix(-0.15, -1, go)).addScaledVector(across, -out * 0.12 * go).setY(mix(1, -0.45, go));
       way.normalize();
       v.set(0, 1, 0).applyQuaternion(palm.getWorldQuaternion(q)).lerp(way, much).normalize();
       bendArm(bones, side, { position: hand, direction: v.clone() }, m.hunter.turn, 1);
@@ -215,7 +228,7 @@ export class Attack {
       if (how.weave) this.slide(Math.cos(hunter.turn) * how.weave * Math.cos(this.time * 9) * delta * 4, -Math.sin(hunter.turn) * how.weave * Math.cos(this.time * 9) * delta * 4);
       if (left <= LOCK) { this.locked = true; this.lockedAt = { x: hunter.x, z: hunter.z }; }
     }
-    m.tell = this.done && !(how.whirl && next !== undefined) ? 0 : this.locked ? 1 : 0.35 * this.time / this.wind;
+    m.tell = this.done && how.flurry && next !== undefined ? 0.45 : this.done && !(how.whirl && next !== undefined) ? 0 : this.locked ? 1 : 0.35 * this.time / this.wind;
     if (this.rain?.length && this.time >= this.rain[0].at) this.stone(this.rain.shift(), player, crowd);
     this.rocky = Boolean(how.rain) && crowd.rocks.hits(player) && !this.shielded(player);
     if (this.rocky) return 'treff';
@@ -236,14 +249,16 @@ export class Attack {
       if (how.rain) this.shake(player);
       if (how.volley) crowd.volley(m, how.volley);
       else if (how.ring) this.wash(this.ahead(how.ring.ahead * size), crowd);
-      else if ((!how.rain || how.reach) && this.covers(player)) return 'treff';
+      const got = !how.volley && !how.ring && (!how.rain || how.reach) && this.covers(player);
+      if (got && !how.flurry) return 'treff';
       // Før neste klo snur det seg litt etter deg og tar et skritt.
       if (how.hits[this.done]) {
         const to = Math.atan2(player.x - hunter.x, player.z - hunter.z);
         if (!how.whirl) hunter.turn += Math.max(-0.5, Math.min(0.5, wrap(to - hunter.turn)));
         const way = how.whirl ? to : hunter.turn;
-        if (how.step) this.slide(Math.sin(way) * how.step, Math.cos(way) * how.step);
+        if (how.step && !(got && how.flurry)) this.slide(Math.sin(way) * how.step, Math.cos(way) * how.step);
       }
+      if (got) return 'treff';
     }
     return this.time > this.wind + (how.end - how.hits[0]) / FPS ? 'ferdig' : null;
   }
@@ -387,13 +402,13 @@ export class Attack {
     if (!this.gone) m.voice.once(how.charge ? 'hyl2' : 'sving', 0.8);
     // Det stanser rett foran ansiktet ditt i stedet for å fly tvers gjennom deg.
     const before = this.seen(player);
-    const room = Math.abs(before.side) < how.wide * size && before.ahead > 0 ? Math.max(0, before.ahead - 0.5) : Infinity;
+    const room = Math.abs(before.side) < how.wide * size && before.ahead > 0 ? Math.max(0, before.ahead - (how.stop ?? 0.5)) : Infinity;
     const go = Math.min(step, Math.max(0, far - this.gone), room);
     this.gone += step;
     if (how.charge) { this.clip = 'Løp'; this.pace = 1.7; }
     const free = go <= 0 || this.slide(Math.sin(hunter.turn) * go, Math.cos(hunter.turn) * go);
     const { ahead, side } = this.seen(player);
-    if (ahead > -0.3 && ahead < Math.max(0.55 * size, 0.62) && Math.abs(side) < how.wide * size && !this.shielded(player)) return 'treff';
+    if (ahead > -0.3 && ahead < Math.max(0.55 * size, (how.stop ?? 0.5) + 0.12) && Math.abs(side) < how.wide * size && !this.shielded(player)) return 'treff';
     if ((last || !free) && how.charge && this.runs < (how.again ?? 0)) {
       // Den snur og stormer en gang til.
       this.runs++;

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { shared } from './flater.js';
 import { CELL, LAMP_COLOURS } from './bane.js';
+import { nugget as earned } from './oppgaver.js';
 import { EVERY, TOTAL, foundAll, foundIn, keepNugget } from './nuggets.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 import { place } from './ruinby.js';
@@ -282,6 +283,7 @@ export function takeNugget(quest, id) {
   const { game } = quest;
   const place = id.slice(0, id.lastIndexOf('-'));
   if (!keepNugget(id)) return '';
+  earned();
   const many = foundAll();
   if (quest.bane?.game) quest.bane.wake = 2.4; // apekongen merker det
   game.sound?.once(foundIn(place) === NUGGETS[place] ? 'jubel' : 'nokkel');

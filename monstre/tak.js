@@ -41,9 +41,26 @@ export function meet(figure, point, dir, u) {
   return much * at.length() * 0.62;
 }
 
+// Den tykke hånden er rundt livet ditt, og fingrene lukker seg foran brystet. much er hvor langt den har lukket seg.
+export function clutch(monster, eye, dir, u) {
+  const { bones } = monster.figure;
+  if (!bones.OverarmL || !bones.HåndL) return;
+  monster.root.updateWorldMatrix(true, true);
+  out.crossVectors(dir, UP);
+  const squeeze = 0.012 * Math.sin(u * 5) + 0.006 * Math.sin(u * 31);
+  at.copy(eye).addScaledVector(dir, 0.40).addScaledVector(out, 0.30 - squeeze);
+  at.y -= 0.36;
+  way.copy(out).multiplyScalar(-1).addScaledVector(dir, -0.35);
+  way.y += 0.12;
+  elbow.copy(out).multiplyScalar(0.8);
+  elbow.y -= 0.6;
+  bendArm(bones, 'L', { position: at, direction: way.normalize(), elbow: elbow.normalize() }, monster.root.rotation.y);
+  bones.OverarmL.scale.setScalar(1);
+}
+
 export function seize(monster, eye, dir, u) {
   const { bones } = monster.figure;
-  if (!bones.OverarmL || !bones.HåndL || u < 0) return;
+  if (!bones.OverarmL || !bones.HåndL || u < 0 || monster.kind?.chains) return; // med motorsager griper man ikke
   monster.root.updateWorldMatrix(true, true);
   out.crossVectors(dir, UP); // til høyre for deg
   const pull = BITES.reduce((sum, t) => sum + smooth(u, t - 0.05, t) * (1 - smooth(u, t + 0.05, t + 0.3)), 0);
