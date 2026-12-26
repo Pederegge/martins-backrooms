@@ -25,7 +25,10 @@ const ROUTE = 5;
 const MOVED = { 1: { bum: 'kopiene', arena: 'kopiene', romskip: 'arena' }, 2: { bum: 'kopiene', romskip: 'arena' }, 3: { romskip: 'havet', bum: 'havet' }, 4: { bum: 'havet' } };
 const EARLY = ['havet', 'bum']; // her har du ikke funnet strømkjernen ennå
 
-export const saveTrip = (trip, single = false) => write(storeOf(single), { ...trip, route: ROUTE });
+export function saveTrip(trip, single = false) {
+  write(storeOf(single), { ...trip, route: ROUTE });
+  isNew(); // du er kommet videre, og det skal huskes også om turen slettes
+}
 
 export function dropTrip(single = false) {
   try { localStorage.removeItem(storeOf(single)); } catch { /* ingenting å slette */ }
