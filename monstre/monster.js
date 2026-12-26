@@ -177,14 +177,14 @@ export class Monster {
   harden(more) {
     this.danger = more;
     const c = Object.assign(this.hunter.choices, CHOICES, this.kind.choices, this.gentle, { unmarked: this.hunter.choices.unmarked });
-    c.calm += this.place * (this.gentle?.later ?? 0);
+    c.later = this.place * (this.gentle?.later ?? 0);
     c.walk *= 1 + 0.4 * more;
     c.chase *= 1 + 0.3 * more;
     c.sight *= 1 + 0.6 * more;
     c.stamina *= 1 + 2 * more;
     c.breath /= 1 + 2 * more;
     for (const what of ['walk', 'chase', 'sight', 'hearing', 'memory', 'stamina']) c[what] *= this.fierce;
-    for (const what of ['breath', 'calm']) c[what] /= this.fierce;
+    for (const what of ['breath', 'calm', 'later', 'restless']) c[what] /= this.fierce;
   }
 
   // Dytter det bakover. Det står stille et lite øyeblikk først, og så glir det dit det skal.
