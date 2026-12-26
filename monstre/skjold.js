@@ -1,6 +1,7 @@
 // Skjoldet til vakten i arenaen. Forfra tar det alt, til plankene er slått av. Når vakten stikker, må skjoldet til side, og da kommer du til.
 import * as THREE from 'three';
 import { litMaterial, loadFigure } from './figur.js';
+import { wrap } from '../verden/smaatt.js';
 
 const PLANKS = 5;
 const PIECES = 16;    // hver planke er delt i to, se verktoy/lag_skjold.py
@@ -35,8 +36,6 @@ function pointing(figure, name) {
   }
   return sum.normalize();
 }
-
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // Bulkene i treet og jernet, og blankt metall. Delene som er slått av, samles i ett punkt.
 function worn(shader) {

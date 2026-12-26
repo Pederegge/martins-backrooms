@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as look from '../verden/flater.js';
 import { bendArm } from './kropp.js';
+import { wrap } from '../verden/smaatt.js';
 
 const FPS = 24;
 export const LOCK = 0.5; // sekunder fra retningen er låst til slaget treffer
@@ -109,8 +110,6 @@ const [away, across, hand, shoulder, way, v, w] = Array.from({ length: 7 }, () =
 const [q, turned] = [new THREE.Quaternion(), new THREE.Quaternion()];
 const mix = THREE.MathUtils.lerp;
 const smooth = THREE.MathUtils.smoothstep;
-
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // Ett angrep, fra varselet til det har hentet seg inn.
 export class Attack {

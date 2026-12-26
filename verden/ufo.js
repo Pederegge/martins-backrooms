@@ -3,10 +3,9 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { GLOWING, shader } from './kosmos.js';
 import { baked, loadBaked } from './metall.js';
+import { roll } from './smaatt.js';
 
 export const HIGH = 29;   // så høyt henger den, rett over trekronene
-
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 // Skroget får et svakt lys fra himmelen, og et sterkt et nedenfra når strålen er på. Lampene i kanten går sakte rundt.
 const NIGHT = /* glsl */`

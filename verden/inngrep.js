@@ -2,7 +2,7 @@
 // Selve inngrepet vises aldri, og det er ikke noe blod. Da er det helt svart, og etterpå har du to korte lår med ren bandasje.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
-import { GLOWING, shader } from './kosmos.js';
+import { shader } from './kosmos.js';
 import { Experiment, VISIT, WORK, dark, loadExperiment } from './forsok.js';
 import { theatre } from './operasjonslys.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
@@ -182,7 +182,6 @@ export class Operation {
     ape.update(delta, ape.spot);
     dark(ape);
     ape.root.updateWorldMatrix(true, true);
-    const facing = Math.atan2(-root.matrixWorld.elements[8], -root.matrixWorld.elements[10]);
     for (const side of ['L', 'R']) bones[`Lår${side}`].scale.setScalar(LONG);
     ape.root.updateWorldMatrix(false, true);
     const way = (x, y, z) => V(x, y, z).normalize().transformDirection(root.matrixWorld);

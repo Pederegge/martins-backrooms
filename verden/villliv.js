@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 import { Bot, between, gap } from './medspillere.js';
 import { Pile, air } from './ruinlys.js';
-import { CAMP, FIRE, MUSHROOMS, ground } from './villmark.js';
+import { FIRE, MUSHROOMS, ground } from './villmark.js';
+import { pick } from './smaatt.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 const NEAR = 24;         // så nær deg må minst to av dem være
 const [STROLL, JOG] = [1.7, 2.7];

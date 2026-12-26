@@ -24,7 +24,7 @@
 - `evner.js`: evnene, hvor lenge de virker og hvor lenge de må hvile.
 - `kjempekamp.js`: titanen som fiende i arenaen. Merket i sanden viser hvor foten eller hånden kommer. Slå hånden når den ligger nede, og hodet når den er på kne.
 - `blekkampen.js`: blekkspruten i arenaen. Den bygger på `kjempekamp.js`, og kommer opp av vannet i midten. Tre avhogde armer, så synker hodet ned til deg.
-- `jaktspill.js`: setter alt sammen i spillet.
+- `jaktspill.js`: setter alt sammen i spillet. Bygger på `kampspill.js` (evnene, sverdet, buen, blasteren, skjoldet og duellen), som bygger på `skrekkspill.js` (skremmene, teppet og risting i hendene).
 - `kropp.js`: kroppen din, med armer som følger kontrollerne.
 - `strek.js`: tegneseriestilen på apen, med skygge i to trinn og mørk strek rundt. Gjelder figurer med `_STREK` på punktene.
 - `drakt.js`: draktene og hanskene fra butikken, malt på apen i skyggekoden. De følger kroppen fordi de regnes ut fra formen i hvilestilling, så alle apene kan bruke dem.
@@ -77,7 +77,7 @@ Banen gir `figure.update` stedene føttene står. `peek` får den ned på huk, o
 
 ## Fra Blender til spillet
 
-Figurene lages i Blender 5.3. Spilleren har lange armer, og to korte lår med bandasje etter at beina er tatt. `laar.js` henter de samme lårene til operasjonsbenken. Hver fil har ett skjelett og bevegelsene `Stå`, `Gå` og `Løp`. Monsteret har også `Angrep` og `Svøm`. Navnene på knoklene og bevegelsene må ikke endres.
+Figurene lages i Blender 5.3. Spilleren har lange armer, og to korte lår med bandasje etter at beina er tatt. Hver fil har ett skjelett og bevegelsene `Stå`, `Gå` og `Løp`. Monsteret har også `Angrep` og `Svøm`. Navnene på knoklene og bevegelsene må ikke endres.
 
 ```
 python3.13 -m pip install bpy==5.3.1 numpy scipy scikit-image opencv-python-headless
