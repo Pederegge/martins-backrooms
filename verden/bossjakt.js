@@ -171,7 +171,8 @@ export class BossRush {
     if (this.beaten >= ALL) { this.win(); return; }
     if (boss.prize) {
       const free = Object.keys(SKILLS).filter((id) => !game.skills.owned.has(id) && !game.bracelet.waiting.includes(id));
-      this.prize = this.quest.addItem(boss.prize, this.spot, boss.prize === 'evne' ? free[Math.floor(Math.random() * free.length)] : undefined);
+      const prize = boss.prize === 'evne' && !free.length ? 'liv' : boss.prize; // har du alle evnene, får du et liv
+      this.prize = this.quest.addItem(prize, this.spot, prize === 'evne' ? free[Math.floor(Math.random() * free.length)] : undefined);
     }
     // Ligger det en fra før, får den ligge. Den du ikke har tatt, er ikke borte.
     if (game.gainShield && SHIELDS.includes(this.beaten) && (!this.shield || this.shield.taken)) this.shield = this.quest.addItem('skjold', this.spot.clone().add(new THREE.Vector3(1.6, 0.35, 0)));
