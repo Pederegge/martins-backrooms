@@ -368,8 +368,7 @@ class Crown extends Secret {
     if (this.ring > 1.6) return;
     this.ring = 3;
     const { game } = this;
-    const at = [CHIME.x, DECKS[1][4] + CHIME.high, CHIME.z];
-    for (const [i, rate] of [1.5, 1.88, 2.24, 2.98].entries()) game.sound?.from('metall', at, { level: 0.28 + 0.2 * hard, rate, reach: 9, wait: i * 0.11 });
+    this.tones = [1.5, 1.88, 2.24, 2.98].map((rate, i) => ({ rate, at: this.time + i * 0.13, level: 0.28 + 0.2 * hard }));
     game.shudder?.(0.5, 200);
     this.goal = STOPS[(STOPS.findIndex((s) => s > clock.step) + STOPS.length) % STOPS.length];
     if (!STOPS.some((s) => s > clock.step)) this.goal = STOPS[0];
@@ -429,6 +428,7 @@ class Crown extends Secret {
   sway(delta) {
     const { game } = this;
     this.ring = Math.max(0, this.ring - delta);
+    while (this.tones?.length && this.tones[0].at <= this.time) { const { rate, level } = this.tones.shift(); game.sound?.from('metall', [CHIME.x, DECKS[1][4] + CHIME.high, CHIME.z], { level, rate, reach: 9 }); }
     this.pipes.forEach((m, i) => { m.rotation.x = 0.02 * Math.sin(this.time * 0.9 + i) + 0.3 * (this.ring / 3) ** 1.6 * Math.sin(this.ring * 9 + i * 1.3); m.rotation.z = 0.02 * Math.sin(this.time * 0.7 + i * 2); });
     if (!game.inVR || !this.near) { this.last = null; return; }
     const at = new THREE.Vector3(CHIME.x, DECKS[1][4] + CHIME.high, CHIME.z);

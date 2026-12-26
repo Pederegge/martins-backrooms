@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { PART, PARTS, SHAPES } from './byggedeler.js';
 import { Board } from './byggetavle.js';
 import { rich } from './dagslys.js';
+import { owns } from './oppgaver.js';
 import { Pile, gritMany } from './ruinlys.js';
 import { roll as wob } from './smaatt.js';
 import { Terrain } from './terreng.js';
@@ -615,7 +616,10 @@ export class Hut {
     return Object.assign(g, { mesh, material });
   }
 
-  drawBoard() { this.board.draw(this.chosen, (n) => this.open(n), this.stuff.stock); }
+  drawBoard() { this.board.draw(this.chosen, (n) => this.open(n), this.stuff.stock, (n) => this.has(n)); }
+
+  // Deler fra en pakke er bare på tavla når du eier pakken. Det andre har bygget, tegnes uansett.
+  has(n) { return !PARTS[n].pack || owns(PARTS[n].pack); }
 
   open(n) { return (PARTS[n].need ?? 0) <= this.bananas.size; }
 
@@ -630,13 +634,17 @@ export class Hut {
   }
 
   // Fanen på tavla. Du får igjen den delen du hadde sist der.
-  turnTo(pack) {
-    if (PARTS[this.chosen].pack === pack) return;
-    this.recent[PARTS[this.chosen].pack] = this.chosen;
-    this.choose(this.recent[pack] ?? PARTS.findIndex((p) => p.pack === pack));
+  turnTo(tab) {
+    if (PARTS[this.chosen].tab === tab) return;
+    this.recent[PARTS[this.chosen].tab] = this.chosen;
+    this.choose(this.recent[tab] ?? PARTS.findIndex((p, n) => p.tab === tab && this.has(n)));
   }
 
-  step(by) { this.choose((this.chosen + by + PARTS.length) % PARTS.length); }
+  step(by) {
+    let n = this.chosen;
+    do n = (n + by + PARTS.length) % PARTS.length; while (!this.has(n));
+    this.choose(n);
+  }
 
   spin() {
     this.twist = (this.twist + 1) % 4;
