@@ -1,13 +1,13 @@
 // Det som er malt i samleboka: det gamle papiret, tegnene, bladene og steinene rundt bildene. Selve sidene settes sammen i samlebok.js.
 export const [W, H] = [1536, 960];          // de to sidene, i punkter
 export const WHOLE = 2048;                  // hele tegningen. Til høyre for sidene ligger fanene og bladene som boka er pyntet med
-export const TAB = 190;                     // så stor er en fane
-export const tabAt = (i) => [W + Math.floor(i / 4) * TAB, (i % 4) * TAB];
+export const [TAB, TALL, SIDE] = [190, 163, 5]; // så bred og høy er en fane, og hvor mange det er på hver side
+export const tabAt = (i) => [W + Math.floor(i / SIDE) * TAB, (i % SIDE) * TALL];
 // Bladene, først der de ligger i bilder/bok-blader.webp, så der de legges på tegningen.
 export const LEAVES = {
   vine: [[0, 0, 149, 480], [W + 2 * TAB, 0, 132, 425]],
   fern: [[151, 0, 116, 300], [W + 2 * TAB + 8, 428, 116, 300]],
-  bush: [[151, 302, 193, 180], [W, 4 * TAB + 8, 193, 180]],
+  bush: [[151, 302, 193, 180], [W, 5 * TALL + 6, 145, 135]],
 };
 export const GLOW = { green: [2030, 800], amber: [2030, 850] }; // to felt med én farge, til det som lyser
 export const [INK, FAINT, GREEN, AMBER, DARK] = ['#f6e9c0', '#c9bd92', '#7dffc4', '#ffc45a', '#12140d'];
@@ -57,6 +57,10 @@ const SIGNS = {
   utstyr: (p) => { line(p, [-0.6, -0.4], [0.6, -0.4], [0.5, 0.36], [0, 0.84], [-0.5, 0.36], [-0.6, -0.4]); line(p, [0, -0.94], [0, 0.5]); line(p, [-0.26, 0.14], [0.26, 0.14]); },
   // To aper side om side.
   venner: (p) => { for (const x of [-0.42, 0.42]) { arc(p, x, -0.3, 0.34); arc(p, x - 0.4, -0.38, 0.1, 1, 5.3); arc(p, x + 0.4, -0.38, 0.1, -2.1, 2.1); } line(p, [-0.86, 0.82], [-0.72, 0.3], [-0.42, 0.16], [0, 0.56], [0.42, 0.16], [0.72, 0.3], [0.86, 0.82]); },
+  // Et palmetre.
+  jungel: (p) => { p.moveTo(-0.3, 0.92); p.quadraticCurveTo(-0.2, 0.2, 0.1, -0.3); for (const [x, y, u, v] of [[-0.5, -0.62, -0.86, -0.06], [-0.3, -1, -0.62, -0.84], [0.3, -1.1, 0.66, -0.86], [0.7, -0.62, 0.94, -0.02], [0.3, 0, 0.4, 0.34]]) { p.moveTo(0.1, -0.3); p.quadraticCurveTo(x, y, u, v); } line(p, [-0.7, 0.92], [0.4, 0.92]); },
+  // En spillkontroll.
+  spill: (p) => { p.moveTo(-0.5, -0.36); p.lineTo(0.5, -0.36); p.bezierCurveTo(0.98, -0.36, 1.02, 0.66, 0.66, 0.62); p.quadraticCurveTo(0.44, 0.58, 0.3, 0.26); p.lineTo(-0.3, 0.26); p.quadraticCurveTo(-0.44, 0.58, -0.66, 0.62); p.bezierCurveTo(-1.02, 0.66, -0.98, -0.36, -0.5, -0.36); line(p, [-0.6, -0.04], [-0.26, -0.04]); line(p, [-0.43, -0.2], [-0.43, 0.12]); arc(p, 0.34, 0.06, 0.05); arc(p, 0.56, -0.12, 0.05); line(p, [0, -0.36], [0.1, -0.7], [0.3, -0.76]); },
   // En hatt med fjær.
   klar: (p) => { p.moveTo(-0.94, 0.42); p.quadraticCurveTo(0, 0.86, 0.94, 0.42); p.quadraticCurveTo(0, 0.24, -0.94, 0.42); line(p, [-0.48, 0.32], [-0.36, -0.36], [0.3, -0.36], [0.46, 0.32]); line(p, [0.3, -0.1], [0.66, -0.92]); line(p, [0.44, -0.4], [0.72, -0.4]); line(p, [0.52, -0.62], [0.8, -0.62]); },
   // En pokal.
@@ -108,7 +112,7 @@ export function paper(leaves) {
   // Små tegn langs ryggen og kanten nederst, som lyser svakt.
   pen.globalAlpha = 0.34;
   const keys = Object.keys(SIGNS);
-  for (const s of [0, 1]) for (let i = 0; i < 9; i++) sign(pen, keys[(i * 3 + s * 2) % 8], W * (s * 0.5) + 178 + i * 51, H - 42, 26, GREEN, 8);
+  for (const s of [0, 1]) for (let i = 0; i < 9; i++) sign(pen, keys[(i * 3 + s * 2) % keys.length], W * (s * 0.5) + 178 + i * 51, H - 42, 26, GREEN, 8);
   pen.globalAlpha = 1;
   if (leaves) {
     const put = (name, x, y, w, h, turn, flip = 1, light = 0.8) => {
@@ -143,11 +147,12 @@ export function paper(leaves) {
 // En fane er et stort blad med et tegn på. side er -1 for dem til venstre.
 export function tab(pen, i, { key, name, colour, count, full, on, fresh }) {
   const [x, y] = tabAt(i);
-  const side = i < 4 ? -1 : 1;
+  const side = i < SIDE ? -1 : 1;
   pen.save();
-  pen.clearRect(x, y, TAB, TAB);
-  pen.beginPath(); pen.rect(x, y, TAB, TAB); pen.clip();
-  pen.translate(x + TAB / 2, y + TAB / 2);
+  pen.clearRect(x, y, TAB, TALL);
+  pen.beginPath(); pen.rect(x, y, TAB, TALL); pen.clip();
+  pen.translate(x + TAB / 2, y + TALL / 2);
+  pen.scale(1, TALL / TAB);
   const leaf = new Path2D();
   const [root, tip] = [-side * 95, side * 88];
   leaf.moveTo(root, -62);
@@ -170,9 +175,9 @@ export function tab(pen, i, { key, name, colour, count, full, on, fresh }) {
   pen.stroke(leaf);
   pen.restore();
   const mid = x + TAB / 2 - side * 4;
-  sign(pen, key, mid, y + 66, 66, on ? '#fff4cf' : INK, on ? 14 : 0);
+  sign(pen, key, mid, y + 53, 58, on ? '#fff4cf' : INK, on ? 14 : 0);
   Object.assign(pen, { textAlign: 'center', textBaseline: 'middle', lineJoin: 'round', lineWidth: 6, strokeStyle: 'rgba(10, 12, 6, .8)' });
-  for (const [words, down, size, c] of [[name, 122, 31, on ? '#fff4cf' : INK], [count, 151, 25, full ? AMBER : on ? '#fff4cf' : '#d8cc9f']]) {
+  for (const [words, down, size, c] of [[name, 101, 31, on ? '#fff4cf' : INK], [count, 129, 25, full ? AMBER : on ? '#fff4cf' : '#d8cc9f']]) {
     pen.font = `400 ${size}px ${CARVED}`;
     const long = pen.measureText(words).width;
     if (long > 142) pen.font = `400 ${Math.floor((size * 142) / long)}px ${CARVED}`;

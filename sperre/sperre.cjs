@@ -106,7 +106,7 @@ function pictures(dir, before, sheet) {
 async function play(root, dir) {
   fs.mkdirSync(dir, { recursive: true });
   const story = (seed, env) => ['historien', 'hele.cjs', [seed, path.join(dir, 'historien')], 400, env];
-  const [told, ...modes] = await run(root, [story(212), ...[0, 1].map((part) => ['moduser', 'moduser.cjs', [part, 2, path.join(dir, 'moduser')], 240])]);
+  const [told, book, ...modes] = await run(root, [story(212), ['boka', 'boka.cjs', [], 120], ...[0, 1].map((part) => ['moduser', 'moduser.cjs', [part, 2, path.join(dir, 'moduser')], 240])]);
   // Roboten er ikke perfekt. Stopper den, får den to nye forsøk fra samme bane. Tre stopp på rad er spillet.
   let text = told.text, all = text;
   for (const seed of [213, 214]) {
@@ -119,13 +119,14 @@ async function play(root, dir) {
   if (at) stop('Historien', `roboten kommer ikke videre fra ${at} på tre forsøk. Se ${dir}/historien`);
   else if (!/^OK +romskip/m.test(text)) stop('Historien', `den kom ikke til slutten. ${text.match(/KRASJ[^\n]*/)?.[0].slice(0, 250) ?? ''}`);
   for (const m of all.matchAll(/^feil \[(.+)\]/gm)) stop('Historien', `feil underveis: ${m[1].slice(0, 250)}`);
+  if (!/^BOKA OK/m.test(book.text)) stop('Samleboka', book.text.match(/^(MANGLER|KRASJ).*/gm)?.map((l) => l.replace('MANGLER ', '')).join(', ').slice(0, 600) || 'prøven kom ikke i gang');
   let n = 0;
   for (const { text } of modes) {
     if (/^KRASJ.*/m.test(text)) stop('Moduser', text.match(/^KRASJ.*/m)[0].slice(0, 250));
     if (/^feil [1-9].*/m.test(text)) stop('Moduser', text.match(/^feil [1-9].*/m)[0].slice(0, 250));
     for (const m of text.matchAll(/^MODUS (.+?) \| inn (\S+) \| hjem (\S+)/gm)) { n++; if (m[3] !== 'martins-kart' && m[2] !== 'martins-kart') stop('Moduser', `${m[1]}: man kommer ikke hjem til lobbyen (${m[3]})`); }
   }
-  console.log(`Historien: ${[...all.matchAll(/^OK +(\S+)/gm)].map((m) => m[1]).join(', ')}\nModuser: ${n} startet fra tavla`);
+  console.log(`Historien: ${[...all.matchAll(/^OK +(\S+)/gm)].map((m) => m[1]).join(', ')}\nModuser: ${n} startet fra tavla\nSamleboka: ${/^BOKA OK/m.test(book.text) ? 'alt er med' : 'noe mangler'}`);
   fs.writeFileSync(path.join(dir, 'sagt.txt'), [all, ...modes.map((m) => m.text)].join('\n'));
 }
 

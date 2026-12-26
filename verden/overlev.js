@@ -49,6 +49,7 @@ const [SHADE, NIGHT, DAWN] = [2, 5, 6]; // stegene i DAY i villnatt.js
 // Forbedringene. most er hvor mange ganger du kan ta den.
 const PERKS = [
   { key: 'club', art: 'club', name: 'BIG CLUB', note: 'Hit harder', most: 3, take: (c) => { c.boost.club += 0.8; } },
+  { key: 'spear', art: 'spear', name: 'STONE SPEAR', note: 'Longer reach', most: 1, take: (c) => { c.gathering.sharpen(); c.boost.club += 0.5; } },
   { key: 'bow', art: 'bow', name: 'STRONG BOW', note: 'Arrows hurt more', most: 3, take: (c) => { c.boost.bow += 1; } },
   { key: 'fire', art: 'fire', name: 'FIRE ARROWS', note: 'They burn!', most: 2, take: (c) => { c.boost.fire += 3.5; } },
   { key: 'rate', art: 'speed', name: 'FAST TOWERS', note: 'Shoot faster', most: 3, take: (c) => { c.boost.rate *= 1.3; } },
@@ -186,6 +187,7 @@ export class Survival extends Secret {
     this.horde.plot(1);
     this.defence.reset();
     this.archery.reset();
+    if (this.gathering.sharp) this.gathering.sharpen(false);
     this.cards.hide();
     this.night.jump(SHADE);
   }

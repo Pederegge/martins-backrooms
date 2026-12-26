@@ -1,6 +1,7 @@
 // Plasmablasteren til venstre hånd: et kort, tungt våpen fullt av smeltet, lyseblått plasma.
 // Trykk, og den skyter med en gang. Hold inne, så lader den opp. Slipp når den synger, og det kommer en stor kule som sprenges.
 // Magasinet har ROUNDS skudd. Er det tomt, blir sluttstykket stående åpent til du trekker det tilbake og slipper.
+// Du trenger bare å få tak et sted ved det og dra litt, og Y på samme kontroller lader også.
 // Fiendene slipper mer plasma, se ammo.js. På skjermen lader du med Z, eller ved å klikke når den er tom.
 // Minibossen skyter også. Kulene dens er store og trege, og du kan slå dem tilbake med sverdet.
 import * as THREE from 'three';
@@ -17,10 +18,13 @@ const COSTS = 4;         // et ladet skudd bruker så mange
 const DRY = 3.5;         // er du helt tom, lager den ett skudd selv hvert så mange sekunder, så du aldri står fast
 const TRAVEL = 0.10;     // så langt går sluttstykket bakover, i meter
 const HANDLE = [0, 0.165, 0.105]; // midten av håndtaket på det, målt fra hånden som holder
-const NEAR = 0.17;       // så nær må den andre hånden være for å få tak
-const PULLED = 0.065;    // og så langt må det trekkes for å lade
+const NEAR = 0.25;       // så nær må den andre hånden være for å få tak. Armene forsterker, så det er 15 cm i stua
+const WIDE = 0.42;       // og så nær når den er tom (25 cm i stua). Da er det ladingen du vil
+const PULLED = 0.05;     // så langt må det trekkes for å lade, 3 cm i stua
 const TUG = 0.02;        // står det alt åpent, holder det å dra så langt
-const QUICK = 0.75;      // sekunder ladingen tar på skjermen
+const ASKEW = 0.7;       // drar du skjevt, teller så mye av veien
+const SNAP = 0.25;       // sekunder til det smeller fram av seg selv når det er trukket langt nok
+const QUICK = 0.75;      // sekunder ladingen tar med knappen
 const PRESS = 0.22;      // så lenge må du holde før den begynner å lade
 const FULL = 1.0;        // og så lenge til den er fulladet
 const FAST = 21;         // farten på kulene dine, i meter i sekundet
@@ -71,12 +75,12 @@ function slideMesh() {
   }
   box([0, 0.172, 0.132], [0.062, 0.042, 0.012], DARK, [-0.35, 0, 0]);
   const root = kit.mesh(new THREE.ShaderMaterial({
-    uniforms: MIRROR_UNIFORMS,
+    uniforms: { ...MIRROR_UNIFORMS, uCall: { value: 0 } },
     vertexShader: 'attribute vec3 tint; varying vec3 vTint, vN, vWorld; void main() { vTint = tint; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vTint, vN, vWorld; ${MIRROR}
+    fragmentShader: `uniform float uCall; varying vec3 vTint, vN, vWorld; ${MIRROR}
       void main() {
         vec3 n = normalize(vN), view = normalize(cameraPosition - vWorld);
-        gl_FragColor = vec4(vTint * room(reflect(-view, n)) * 1.1 + vTint * (0.16 + 0.10 * n.y), 1.0);
+        gl_FragColor = vec4(vTint * room(reflect(-view, n)) * 1.1 + vTint * (0.16 + 0.10 * n.y) + vec3(1.0, 0.46, 0.05) * uCall * (0.75 + 0.75 * pow(1.0 - abs(dot(n, view)), 2.0)), 1.0);
         #include <colorspace_fragment>
       }`,
   }));
@@ -87,6 +91,7 @@ function slideMesh() {
   face.position.set(0, 0.1745, 0.1386);
   face.rotation.x = -0.35;
   root.add(face);
+  root.userData.call = root.material.uniforms.uCall; // det lyser når det vil bli trukket
   let shown = '';
   // rounds er i magasinet, og spare er det du har i reserve.
   root.userData.write = (rounds, spare) => {
@@ -550,8 +555,9 @@ export class Blaster {
     this.wait = this.dry = 0;
     this.open = 0;          // hvor langt bak sluttstykket er, fra 0 til 1
     this.grip = null;       // hvor den andre hånden tok tak i det
-    this.cocked = false;    // det er trukket langt nok til å lade
-    this.busy = 0;          // ladingen på skjermen
+    this.cocked = 0;        // så lenge har det vært trukket langt nok til å lade
+    this.close = false;     // den andre hånden er nær nok til å ta tak
+    this.busy = 0;          // ladingen med knappen
     this.flash = 0;
     this.kick = 0;
     this.held = this.paid = 0;
@@ -571,6 +577,9 @@ export class Blaster {
 
   get empty() { return this.rounds <= 0; }
 
+  // Er den tom og den andre hånden nær? Da er grepet til å lade med, ikke til å klatre med.
+  get wants() { return this.close && this.empty; }
+
   // Fyller magasinet fra reserven.
   load() {
     const more = Math.min(ROUNDS - this.rounds, this.spare);
@@ -580,26 +589,34 @@ export class Blaster {
   }
 
   // Den andre hånden trekker sluttstykket. pull er sann mens den griper. Svarer sant så lenge den har tak.
-  rack(hand, pull) {
+  rack(hand, pull, delta = 0) {
     const { root } = this;
-    if (!this.owned || !root.visible || !hand) { this.letGo(); return false; }
+    if (!this.owned || !root.visible || !hand) { this.letGo(); this.close = false; return false; }
     const at = root.worldToLocal(a.copy(hand.position).addScaledVector(hand.direction, 0.07));
     if (this.grip === null) {
-      const near = pull && !this.pulling && at.distanceTo(b.set(...HANDLE).setZ(HANDLE[2] + TRAVEL * this.open)) < NEAR;
+      const able = this.busy <= 0 && this.rounds < ROUNDS && this.spare > 0;
+      const was = this.close;
+      this.close = able && at.distanceTo(b.set(...HANDLE).setZ(HANDLE[2] + TRAVEL * this.open)) < (this.empty ? WIDE : NEAR);
+      if (this.close && !was && this.empty) this.onSound('ved');
+      // Er den tom, gjør det ikke noe om hånden alt var lukket da den kom.
+      const takes = this.close && pull && (this.empty || !this.pulling);
       this.pulling = pull;
-      if (!near || (this.rounds === ROUNDS && !this.empty) || !(this.spare || this.empty)) return false;
-      this.grip = at.z;
+      if (!takes) return false;
+      this.grip = at.clone();
       this.from = this.open;
-      this.cocked = false;
+      this.cocked = 0;
       this.onSound('grep');
       return true;
     }
     this.pulling = pull;
     if (!pull) { this.letGo(); return false; }
-    const pulled = at.z - this.grip;
+    const back = at.z - this.grip.z;
+    const pulled = Math.max(back, ASKEW * at.distanceTo(this.grip));
     this.open = clamp(this.from + pulled / TRAVEL, 0, 1);
-    // Står det alt åpent, er det nok å dra litt til og slippe.
-    if (!this.cocked && pulled > (this.from < 0.5 ? PULLED : TUG)) { this.cocked = true; this.onSound('trekk'); }
+    // Står det alt åpent, er det nok å dra litt til.
+    if (this.cocked) this.cocked += delta;
+    else if (pulled > (this.from < 0.5 ? PULLED : TUG)) { this.cocked = 0.001; this.onSound('trekk'); }
+    if (this.cocked > SNAP) { this.letGo(); return false; }
     return true;
   }
 
@@ -608,7 +625,7 @@ export class Blaster {
     if (this.grip === null) return;
     this.grip = null;
     if (this.cocked) this.shut();
-    this.cocked = false;
+    this.cocked = 0;
   }
 
   shut() {
@@ -617,9 +634,9 @@ export class Blaster {
     this.onSound(more ? 'ladet' : 'tom');
   }
 
-  // Lader på skjermen.
+  // Lader med knappen.
   reload() {
-    if (this.busy > 0 || this.rounds === ROUNDS || !this.spare || !this.owned) return false;
+    if (this.busy > 0 || this.grip !== null || this.rounds === ROUNDS || !this.spare || !this.owned) return false;
     this.busy = QUICK;
     this.holding = false;
     this.onSound('trekk');
@@ -667,6 +684,10 @@ export class Blaster {
     root.scale.setScalar(big);
     root.updateMatrixWorld(true);
     this.model.slide.userData.write(this.rounds, this.spare);
+    // Er den tom, puster et gult lys i sluttstykket. Det lyser helt når hånden er nær nok.
+    this.calls = (this.calls ?? 0) + delta;
+    const calls = this.empty && this.spare && this.busy <= 0 && !this.cocked ? (this.close || this.grip !== null ? 1 : 0.4 + 0.25 * Math.sin(this.calls * 5)) : 0;
+    this.model.slide.userData.call.value = mix(this.model.slide.userData.call.value, calls, Math.min(1, delta * 14));
     this.model.update(delta, { spent: 1 - this.rounds / ROUNDS, charge: this.charge, open: this.open, flash: this.flash, kick: this.kick });
   }
 

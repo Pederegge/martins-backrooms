@@ -4,6 +4,7 @@ import { air } from './ruinlys.js';
 import { behindWall, reach } from './leir.js';
 import { GUARD, Guard } from './vakter.js';
 import { gap as flat, wrap } from './smaatt.js';
+import { streaks } from './striper.js';
 
 export const RUSH = 2.5;        // så fort løper vaktene når alarmen går. Du er raskere hvis du drar godt i
 export const SIGHT = 11;        // så langt ser en vakt
@@ -321,7 +322,8 @@ export class Lamp {
     this.pool = new Glow(group, ground, 0.28);
     this.ground = ground;
     this.beam = new Beam(group, 0.045);
-    this.head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff2cc, fog: false }));
+    // Selve lyset i lampa og stripa ut fra det. De får samme farge som strålen.
+    this.head = streaks([{ at: [0, 0, 0], size: [0.85, 0.85], tint: [1.7, 1.7, 1.7], pull: 0.4, round: true }, { at: [0, 0, 0], size: [0.55, 0.022], tint: [0.34, 0.44, 0.66], pull: 0.6 }], { uniforms: { uTint: this.beam.uniforms.uTint, uDim: air.uDim } });
     this.head.position.copy(this.top);
     group.add(this.head);
   }

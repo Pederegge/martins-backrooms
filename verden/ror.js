@@ -10,7 +10,7 @@ const NEAR = 1.4;      // og så nær du må gå på skjermen
 const RUST = [1.05, 0.62, 0.42];
 
 // Et rustent vannrør med en kobling og en brukket bit i enden. Hånden holder rett under origo.
-function pipeModel(mats) {
+export function pipeModel(mats) {
   const pile = new Pile();
   pile.rod([0, -0.2, 0], [0, LONG - 0.12, 0], 0.021, RUST, 9);
   pile.rod([0, -0.215, 0], [0, -0.17, 0], 0.026, [0.8, 0.55, 0.42], 9);
