@@ -126,7 +126,7 @@ export class Prey extends Squad {
       b.shown = Math.max(0, b.shown - delta);
       b.secret = !b.team && b.safe;
       this.draw(b, delta, head);
-      b.update(delta, head, (b.team ? this.stalk(b, delta) : this.think(b, delta)) ?? { x: b.x, z: b.z });
+      b.update(delta, head, (b.team ? this.stalk(b, delta) : this.think(b, delta)) ?? { x: b.x, z: b.z, act: b.state === 'flykter' && b.pause <= 0 ? 'freeze' : undefined });
       this.colour(b, delta, head);
     }
   }

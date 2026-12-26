@@ -1,6 +1,6 @@
 // Medspillere som styres av spillet, men skal oppføre seg som andre som er med. De har hvert sitt navn, sin egen ape og sitt eget lynne.
 // De vet bare det de har sett eller hørt, de bruker tid på å reagere, og de velger feil iblant.
-// Det de gjør når de ikke skal noe, kommer fra Mate i apeliv.js. Hva de vil i hver modus, står i gjemmere.js, lagkamerater.js og bytte.js.
+// Det de gjør når de ikke skal noe, kommer fra Mate i apeliv.js. Hva de vil i hver modus, står i gjemmere.js, lagkamerater.js, bytte.js og utforskere.js.
 import * as THREE from 'three';
 import { Chimp, loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
@@ -267,8 +267,9 @@ export class Bot extends Mate {
 export class Squad {
   // count er hvor mange som er med, og door stedet de kommer inn, som { x, z }.
   // all tar også med den apen du har valgt selv, for når du er noe annet.
+  // names er de som skal være med, når det er bestemt.
   // blind(bot, at) sier om noe annet enn vegger er i veien for det den ser.
-  constructor(game, group, { count, door, blind = null, Kind = Bot, all = false }) {
+  constructor(game, group, { count, door, blind = null, Kind = Bot, all = false, names = null }) {
     const { bane } = game;
     Object.assign(this, { game, group, bane, blind, door, Kind, bots: [], flashes: [], clock: 0, guide: new Hunter(bane) });
     this.place = {
@@ -280,7 +281,7 @@ export class Squad {
     game.sound.prepare?.('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'gjennom', 'pesing', 'steg', 'kokos');
     // Helst de som er lettest å kjenne fra hverandre, og aldri samme ape som du har valgt.
     const free = PLAYERS.filter((p) => all || p.ape !== chosenApe()).map((p) => [Math.random() + (p.plain ? 1 : 0), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
-    this.coming = free.slice(0, count);
+    this.coming = names ? names.map((name) => PLAYERS.find((p) => p.name === name)) : free.slice(0, count);
     this.fetch();
   }
 
