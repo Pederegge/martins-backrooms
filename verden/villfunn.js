@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { SHAPES } from './hytte.js';
 import { gritMany, Pile } from './ruinlys.js';
+import { banana } from './oppgaver.js';
 import { TESTING } from './tester.js';
 import { BANANAS } from './villmark.js';
 
@@ -68,6 +69,7 @@ export class Bananas {
   take(i) {
     const { game } = this;
     this.found.add(i);
+    banana(BANANAS.length - this.size);
     try { localStorage.setItem(STORE, JSON.stringify([...this.found])); } catch { /* da huskes den bare til siden lukkes */ }
     const [x, y, z] = this.spots[i];
     game.world.puffs?.ring(x, y, z, 0.6, { many: 8, size: 0.4, seconds: 1, up: 0.8 });

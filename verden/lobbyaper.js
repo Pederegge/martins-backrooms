@@ -14,7 +14,7 @@ const PALS = [
   { id: 'en', size: 1.02, fond: 1, likes: { beat: 2, tumble: 1.5, wander: 0.6 }, looks: { loeve: 'Duke', baby: 'Bean' }, at: [3.3, 6.6], arm: 0.72 },
   { id: 'to', size: 0.84, fond: 1.6, likes: { hop: 2.5, tumble: 2, sit: 0.5, wander: 0.6 }, looks: { stjerne: 'Nova', r4: 'Moss' }, at: [1.7, 9.9], arm: 0.55 },
 ]; // looks er slaget og navnet, de samme som i medspillere.js, så du kjenner dem igjen i modusene. arm er hvor ofte de treffer kurven
-const EDGE = { x: [-2.5, 4.45], z: [0.55, 11.4] };
+const EDGE = { x: [-2.15, 4.45], z: [0.55, 11.4] };
 const WALK = 1.6;
 const PLAYS = [3, 8];         // sekunder mellom hver gang de finner på noe med en leke eller en hatt
 const CATCH = 0.5;            // så nær brystet må en leke fly før de kan ta den

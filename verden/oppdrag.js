@@ -31,6 +31,8 @@ import { Slings, indoors } from './slenge.js';
 import { ModeBoard, isMode } from './moduser.js';
 import { TopBoard } from './toppliste.js';
 import { pack, signIn } from './navn.js';
+import { place } from './oppgaver.js';
+import { Outfit } from './antrekk.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
 import { bowMesh } from '../monstre/bue.js';
@@ -98,6 +100,7 @@ function heartShape(size) {
 export class Quest {
   constructor(game, again = false) { // uten introen når again er sant
     this.game = game;
+    this.outfit = game.outfit ??= new Outfit(game); // det du har på deg fra butikken
     this.carried = new Set();
     this.placed = new Set();
     this.key = false;     // nøkkelen er satt sammen
@@ -245,6 +248,7 @@ export class Quest {
     const { bane: { key }, game, lives, core } = this;
     if (!key || key === 'martins-kart' || isMode(key) || isSecret(key)) return;
     const { sword } = game;
+    place(key);
     saveTrip({
       map: key, lives, core, stage, friends: this.survivors, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
       sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned) },
@@ -671,6 +675,7 @@ export class Quest {
     this.menu?.update(delta);
     this.best?.update(delta);
     signIn(game, delta);
+    this.outfit.update(delta);
     this.traces?.update();
     this.help.update(delta);
     this.smash?.update(delta);

@@ -6,6 +6,7 @@ import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
 import { ApeWall } from './figurrom.js';
 import { BanHammer } from './hammer.js';
+import { Shop } from './butikk.js';
 import { HatWall, letDown, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
 import { CD, CRATE, CW, FLOOR, Toys } from './leker.js';
@@ -43,7 +44,7 @@ const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skape
 
 // Det som er satt inn langs veggene: navn, x, z, retning og størrelsen på gulvet.
 const FITTINGS = [
-  ['konsoll', WIDE[0] + 0.02, 7.5, Math.PI / 2, 1.55, 0.6], ['flasker', WIDE[0] + 0.02, 5.3, Math.PI / 2, 1, 0.5], ['skap', WIDE[0] + 0.02, 8.75, Math.PI / 2, 0.75, 0.55],
+  ['konsoll', WIDE[0] + 0.02, 7.5, Math.PI / 2, 1.55, 0.6], ['skap', WIDE[0] + 0.02, 8.75, Math.PI / 2, 0.75, 0.55],
   ['kasser', WIDE[1] - 0.02, 9.9, -Math.PI / 2, 1.3, 0.7], ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
 ];
 const HUNG = 2.27;              // så høyt henger bjelkene under taket
@@ -319,6 +320,7 @@ export class Lobby {
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.pals = new Pals(this);
     this.sofa = new SofaCorner(this);
+    this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
     this.nuggets = new NuggetBoard(this.wall(this.group, WIDE[0], 3, Math.PI / 2));
     // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
     this.hidden = new THREE.Group();
@@ -500,7 +502,7 @@ export class Lobby {
 
   // Noen har telt forsøkene på den ene veggen, og ripet inn en advarsel på den andre.
   makeWalls() {
-    this.board(this.wall(this.group, WIDE[0], 6.6, Math.PI / 2), [3.4, 1.1], [1024, 332], [0, 1.85, 0.12], (pen) => {
+    this.board(this.wall(this.group, WIDE[0], 6.6, Math.PI / 2), [2.7, 0.874], [1024, 332], [0, 2.1, 0.12], (pen) => {
       pen.lineCap = 'round';
       pen.lineJoin = 'round';
       pen.font = '900 128px "Marker Felt", "Comic Sans MS", system-ui, sans-serif';
@@ -836,6 +838,7 @@ export class Lobby {
     if (!this.masks && game.dress) this.makeMonsterBoard();
     this.nuggets.update();
     this.sofa.update(delta);
+    this.shop.update(delta);
     this.fan?.userData.spin(delta);
     wearHat(game.me, delta);
     crown(game.me, leads());
@@ -879,6 +882,7 @@ export class Lobby {
     this.hats.dispose();
     letDown();
     this.sofa.dispose();
+    this.shop.dispose();
     this.pals.dispose();
     this.toys.dispose();
     this.nuggets.dispose();

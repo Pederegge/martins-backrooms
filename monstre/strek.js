@@ -1,6 +1,8 @@
 // Tegneseriestilen: lys og skygge i to trinn, og en mørk strek rundt figuren.
 // Gjelder figurer som har _strek på punktene fra Blender. Tallet sier hvor tykk streken er der, og 0 er ingen strek.
 import * as THREE from 'three';
+import { shared } from '../verden/flater.js';
+import { dressing } from './drakt.js';
 import { litMaterial } from './figur.js';
 
 const INK = new THREE.Color('#0b1030');
@@ -14,6 +16,7 @@ export function toon(shader) {
         float kant = 1.0 - max(0.0, -dot(normalize(vView), wn1));
         vec3 flat2 = around * (mix(0.74, 1.12, smoothstep(0.90, 0.96, high)) + 0.16 * smoothstep(0.64, 0.70, kant) * smoothstep(0.90, 0.96, high));
         outgoingLight = mix(outgoingLight * (mix(flat2, vSix, 0.25) + torch)`);
+  dressing(shader, shared.uTime);
 }
 
 // Streken er baksiden av den samme formen, litt større. Den blir tykkere på avstand, så den ikke forsvinner.
