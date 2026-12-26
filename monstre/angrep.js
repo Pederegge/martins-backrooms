@@ -90,11 +90,27 @@ export const ATTACKS = {
   krigerto: { clip: 'Stikk', arms: ['R'], way: 'spyd', hits: [30, 45], end: 68, wind: 1.3, from: 1.4, reach: 1.9, wide: 0.36, step: 0.35, flurry: true, heavy: true, tell: 'sug' },
   hornklor: { clip: 'Klor', arms: ['R', 'L'], way: 'klo', hits: [31, 43], end: 64, wind: 1.35, from: 1.2, reach: 1.4, arc: 0.85, step: 0.35, heavy: true, tell: 'sug' },
   kjempesveip: { clip: 'Klor', arms: ['R', 'L'], way: 'klo', hits: [31, 46], end: 72, wind: 1.55, from: 1.1, reach: 1.3, arc: 1.1, step: 0.4, heavy: true, tell: 'knurr' },
+  // Krabben løper sidelengs, og knipser, klapper og graver.
+  krabbeklyp: { clip: 'Angrep', hits: [26], end: 48, wind: 1.2, from: 1.25, reach: 1.45, arc: 0.95, heavy: true, tell: 'negler' },
+  krabbestorm: { clip: 'Stang', hits: [36], end: 40, wind: 1.35, near: 1.0, from: 5, charge: { far: 7, speed: 6, crash: 2.6 }, wide: 0.6, heavy: true, tell: 'negler' },
+  krabbesmell: { clip: 'Smell', hits: [30], end: 72, wind: 1.5, from: 3.5, line: { rays: 2, spread: 0.42, count: 6, first: 1.0, step: 0.7, wide: 0.4, time: 0.85, gap: 0.14 }, heavy: true, tell: 'uhyre' }, // to sprekker, én fra hver klo. Stå mellom dem
+  krabbebobler: { clip: 'Sprut', hits: [24, 34], end: 50, wind: 1.2, near: 1.1, from: 6, volley: { fan: 5, spread: 0.3, speed: 3.6, size: 0.19 }, tell: 'sug' },
+  krabbegrav: { clip: 'Stå', hits: [24], end: 24, wind: 0.8, from: 7, burrow: { deep: 1.5, time: 1.7, speed: 4.2, warn: 0.85, wide: 0.75, again: 1 }, heavy: true, tell: 'uhyre' },
+  krabbevirvel: { clip: 'Sprut', hits: [24, 36, 48], end: 74, wind: 1.35, from: 1.8, reach: 1.35, arc: Math.PI, step: 0.5, whirl: true, heavy: true, tell: 'negler' },
+  // Flaggermusa stuper, klorer med føttene, skriker så lufta skjelver, og faller ned på deg fra mørket.
+  flaggstup: { clip: 'Stang', hits: [36], end: 40, wind: 1.3, near: 1.2, from: 6, charge: { far: 9, speed: 7.2 }, again: 1, wide: 0.5, heavy: true, tell: 'hyl2' },
+  flaggklo: { clip: 'Angrep', hits: [26], end: 48, wind: 1.15, from: 1.3, reach: 1.45, arc: 0.8, heavy: true, tell: 'negler' },
+  flaggskrik: { clip: 'Sprut', hits: [24, 33, 42], end: 56, wind: 1.2, near: 1.0, from: 7, ring: { ahead: 0, far: 2.6, speed: 3.6 }, heavy: true, tell: 'hyl2' }, // tre bølger på rad
+  flaggfall: { clip: 'Hopp', hits: [18], end: 18, wind: 1.0, from: 7, burrow: { deep: -6, time: 1.9, speed: 4.2, warn: 0.95, wide: 0.7, again: 1 }, heavy: true, tell: 'hyl2' },
+  flaggstorm: { clip: 'Stang', hits: [36], end: 40, wind: 1.2, near: 0.9, from: 7, charge: { far: 9, speed: 8 }, again: 3, wide: 0.5, heavy: true, tell: 'uhyre' },
+  flaggskrikstorm: { clip: 'Sprut', hits: [24, 34, 44], end: 58, wind: 1.2, near: 0.9, from: 7, volley: { fan: 5, spread: 0.32, speed: 5, size: 0.12, plasma: true }, tell: 'hyl2' },
   // De små utgavene av bossene, se yngel.js. De er små, så tallene er større enn hos de andre.
   smaahogg: { clip: 'Angrep', hits: [26], end: 48, wind: 1.15, from: 1.7, reach: 1.9, arc: 0.6, tell: 'knurr' },
   smaahopp: { clip: 'Hopp', hits: [18], end: 18, wind: 0.95, near: 1.2, from: 6, leap: { far: 3.4, time: 0.55, high: 1.1, wide: 1.5, short: 0.75 }, tell: 'negler' },
   smaaklem: { clip: 'Klem', hits: [24], end: 50, wind: 1.2, from: 1.8, dash: { far: 1.7, time: 0.3 }, wide: 0.45, tell: 'knurr' },
   smaasprett: { clip: 'Vink', hits: [12], end: 12, wind: 0.95, near: 0.8, from: 4, leap: { far: 3.4, time: 0.6, high: 1.5, wide: 0.85, short: 0.75 }, tell: 'negler' },
+  smaaloep: { clip: 'Stang', hits: [36], end: 40, wind: 1.0, near: 1.6, from: 7, charge: { far: 3.4, speed: 4.4 }, wide: 0.9, tell: 'negler' },
+  smaastup: { clip: 'Stang', hits: [36], end: 40, wind: 1.0, near: 1.6, from: 8, charge: { far: 5, speed: 5 }, again: 1, wide: 0.8, tell: 'hyl2' },
   smaagrav: { clip: 'Stå', hits: [24], end: 24, wind: 0.7, from: 8, burrow: { deep: 2.5, time: 1.4, speed: 3.6, warn: 0.9, wide: 1.1 }, tell: 'knurr' },
   // Den muterte apen klorer med den tynne armen, tramper så det går en bølge i bakken, og griper etter deg for å spise deg.
   mutant: { clip: 'Klor', arms: ['R'], way: 'klo', hits: [27], end: 56, wind: 1.3, from: 1.3, reach: 1.6, arc: 0.8, tell: 'knurr' },

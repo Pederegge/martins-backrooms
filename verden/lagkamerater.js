@@ -154,7 +154,7 @@ class Part {
     this.kind = { size: 1.6, health: huge.boss.whole };
     this.hunter = { x: huge.x, z: huge.z, stun: 0 };
     this.root = { visible: true, position: V(0, 0, 0) };
-    this.voice = { once: (...sound) => huge.game.hitVoice(this.hit?.at ?? huge)?.once(...sound) };
+    this.voice = { once: (...sound) => { if (this.hit) huge.game.hitVoice(this.hit.at)?.once(...sound); } };
   }
 
   get health() { return this.huge.boss.health; }
@@ -407,7 +407,7 @@ export class Team extends Squad {
   land(b, m) {
     const { game } = this;
     const { hunter } = m;
-    if (m.away > 0 || m.sunk > 0.5 || !m.root.visible) return;
+    if (m.away > 0 || m.sunk > 0.5 || !m.root.visible || (m instanceof Part && !m.hit)) return;
     const off = Math.abs(wrap(Math.atan2(hunter.x - b.x, hunter.z - b.z) - b.chimp.heading));
     const hit = gap(b, hunter) < REACH + 0.42 * m.kind.size && off < 0.7 && Math.random() < 0.6 + 0.35 * b.who.wits;
     if (!hit) return;

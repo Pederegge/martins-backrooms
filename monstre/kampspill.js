@@ -4,6 +4,7 @@ import { BANG } from './bue.js';
 import { ApeVoice } from '../verden/apelyd.js';
 import { HEIGHT } from '../verden/bane.js';
 import { looseHead } from './figur.js';
+import { KINDS } from './monster.js';
 import { SKILLS } from './evner.js';
 import { MOST_POWER } from './sverd.js';
 import { SPIN, STORM } from './sverdkraft.js';
@@ -1119,6 +1120,7 @@ export class FightGame extends ScareGame {
     const calls = again ? [] : m.kind.calls ?? [];
     const free = calls.filter((k) => m.figures[KINDS[k]?.figure ?? k]);
     if (free.length) { this.queue.push(...free); this.most = Math.min(PACKED, (this.most ?? 1) + free.length); }
+    if (m.kind.regrows && !again) m.regrow();
     // Skallet sprekker, og det er bare glød igjen.
     if (m.kind.molten) {
       for (const o of m.figure.meshes) if (o.name === 'Glød') o.material.userData.glow.setRGB(...m.kind.molten);

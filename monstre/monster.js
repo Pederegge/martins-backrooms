@@ -153,6 +153,12 @@ export class Monster {
     this.arm(true);
     this.shield = this.guard ? this.kind.shield ?? 0 : 0;
     if (this.shield) { this.guard.aside = this.guard.kick = 0; this.guard.wear(this.shield, this.kind.shield); }
+    for (const m of this.figure.meshes) if (m.name === 'Panser') m.material.visible = this.armour > 0 || Boolean(this.kind.shell);
+  }
+
+  // Skallet vokser ut igjen.
+  regrow() {
+    this.armour = this.kind.regrows ?? 0;
     for (const m of this.figure.meshes) if (m.name === 'Panser') m.material.visible = this.armour > 0;
   }
 
@@ -288,7 +294,7 @@ export class Monster {
   aid(x, z, power, force) {
     if (this.kind.health < BIG) return this.strike(x, z, power, force, 0.3);
     const had = this.health;
-    if (this.strike(x, z, power, 0.64 * force, 0.15)) this.health = Math.min(had, 0.5);
+    if (this.strike(x, z, power, 0.5 * force, 0.15)) this.health = Math.min(had, 0.5);
     return false;
   }
 
