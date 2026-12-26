@@ -13,15 +13,16 @@ const NEAR = 30;                                     // innenfor dette er det ba
 const FAR = 2700;
 
 // Hvor mye dis det ligger i dalene, og hvor mye nordlys det er.
-export const sky = { uMist: { value: 0 }, uAurora: { value: 0 } };
+// uShift flytter hele landet, så det passer til stedet man ser det fra.
+export const sky = { uMist: { value: 0 }, uAurora: { value: 0 }, uShift: { value: new THREE.Vector3() } };
 
 // Lufta mellom deg og det som er langt unna, og disen som ligger lavt i dalene.
 export const HAZE = /* glsl */`
-  uniform float uMist;
+  uniform float uMist; uniform vec3 uShift;
   vec3 hazed(vec3 c, vec3 p) {
     vec3 to = p - cameraPosition; float d = length(to); to /= max(d, 0.01);
     vec3 far = airAt(normalize(vec3(to.x, 0.03, to.z)));
-    float low = smoothstep(26.0, -34.0, p.y + 26.0 * (texture2D(uNoise, p.xz * 0.0024 + uTime * 0.0006).r - 0.5)) * smoothstep(70.0, 260.0, d);
+    float low = smoothstep(26.0, -34.0, p.y - uShift.y + 26.0 * (texture2D(uNoise, p.xz * 0.0024 + uTime * 0.0006).r - 0.5)) * smoothstep(70.0, 260.0, d);
     float drift = smoothstep(0.32, 0.62, texture2D(uNoise, p.xz * 0.0041 - uTime * vec2(0.0009, 0.0004)).g);
     c = mix(c, far * 0.72 + uSoft * 0.5 + uSunny * 0.1, low * uMist * (0.45 + 0.55 * drift) * 0.88);
     return mix(c, far, 1.0 - exp(-d * 0.00062 - max(0.0, d - 1200.0) * 0.0006));
@@ -84,7 +85,7 @@ export function country() {
   g.setIndex(index);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { ...air, ...sky, uNoise: shared.uNoise }, side: THREE.DoubleSide,
-    vertexShader: 'varying vec3 vP, vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'uniform vec3 uShift; varying vec3 vP, vN; void main() { vP = position + uShift; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise; varying vec3 vP, vN;
       ${DUSTY}
@@ -100,7 +101,7 @@ export function country() {
         vec2 slope = vec2(texture2D(uNoise, q + e.xy).r - h0, texture2D(uNoise, q + e.yx).r - h0) * 3.4 * fine
           + vec2(texture2D(uNoise, p * 0.011 + e.xy).r - h1, texture2D(uNoise, p * 0.011 + e.yx).r - h1) * 4.0 * wide;
         float steep = 1.0 - n.y;
-        float bare = smoothstep(0.2, 0.36, steep + (mid - 0.5) * 0.24) + smoothstep(230.0, 330.0, vP.y + 160.0 * (mid - 0.5));
+        float bare = smoothstep(0.2, 0.36, steep + (mid - 0.5) * 0.24) + smoothstep(230.0, 330.0, vP.y - uShift.y + 160.0 * (mid - 0.5));
         bare = min(bare, 1.0);
         vec3 leafy_n = normalize(n - vec3(slope.x, 0.0, slope.y) * (1.0 - bare));
         vec3 wood = mix(vec3(0.055, 0.115, 0.03), vec3(0.15, 0.2, 0.045), smoothstep(0.32, 0.68, h0 * 0.5 + mid * 0.5));
@@ -110,7 +111,7 @@ export function country() {
         // Berget har lag på tvers, og snø øverst.
         float layer = texture2D(uNoise, vec2(vP.y * 0.012 + mid * 0.3, (p.x + p.y) * 0.0016)).r;
         vec3 rock = mix(vec3(0.17, 0.15, 0.14), vec3(0.36, 0.3, 0.25), layer);
-        float snow = smoothstep(330.0, 420.0, vP.y + 210.0 * (mid - 0.5)) * smoothstep(0.62, 0.36, steep);
+        float snow = smoothstep(330.0, 420.0, vP.y - uShift.y + 210.0 * (mid - 0.5)) * smoothstep(0.62, 0.36, steep);
         vec3 c = mix(wood, mix(rock, vec3(0.8, 0.84, 0.9), snow), bare);
         float up = max(dot(leafy_n, uWay), 0.0);
         c *= uSoft * (0.75 + 0.45 * leafy_n.y) + uSunny * up + uSunny * vec3(0.7, 0.8, 0.2) * pow(max(dot(to, uWay), 0.0), 4.0) * 0.35 * (1.0 - bare);
@@ -127,7 +128,7 @@ export function lake() {
   const g = new THREE.PlaneGeometry(1000, 760, 1, 1).rotateX(-Math.PI / 2).translate(90, WATER, -360);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { ...air, ...sky, uNight: night, uNoise: shared.uNoise },
-    vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'uniform vec3 uShift; varying vec3 vP; void main() { vP = position + uShift; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise; uniform float uAurora; varying vec3 vP;
       ${DUSTY}
@@ -165,7 +166,7 @@ export function farFalls() {
   g.setIndex(index);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { ...air, ...sky, uNoise: shared.uNoise }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
-    vertexShader: 'attribute vec3 at; varying vec3 vP, vAt; void main() { vP = position; vAt = at; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'uniform vec3 uShift; attribute vec3 at; varying vec3 vP, vAt; void main() { vP = position + uShift; vAt = at; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise; varying vec3 vP, vAt;
       ${DUSTY}
@@ -308,7 +309,7 @@ export function flock(count = 22) {
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { ...air, ...sky, uNoise: shared.uNoise }, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
-      attribute float seed; uniform float uTime; varying vec3 vP;
+      attribute float seed; uniform float uTime; uniform vec3 uShift; varying vec3 vP;
       void main() {
         float group = step(0.5, seed), a = uTime * (0.045 + 0.012 * group) + group * 2.4 + seed * 0.55 + 0.06 * sin(uTime * 0.3 + seed * 40.0), r = 95.0 + 60.0 * group + 26.0 * fract(seed * 7.0);
         vec3 c = vec3(${MIDDLE.x.toFixed(1)} + sin(a) * r, 24.0 + 9.0 * group + 7.0 * fract(seed * 13.0) + 2.0 * sin(uTime * 0.4 + seed * 20.0), ${(MIDDLE.z - 70).toFixed(1)} - cos(a) * r);
@@ -317,7 +318,7 @@ export function flock(count = 22) {
         vec3 p = position; p.y = abs(p.x) * flap * (abs(p.x) > 1.5 ? 0.7 : 1.0); p.z -= 0.1 * abs(p.x);
         p.y += p.x * 0.25;
         float h = a + 1.5708; p.xz = vec2(p.x * cos(h) + p.z * sin(h), p.x * sin(h) - p.z * cos(h));
-        vP = c + p * 0.8;
+        vP = c + p * 0.8 + uShift;
         gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
       }`,
     fragmentShader: /* glsl */`
