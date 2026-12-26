@@ -164,8 +164,8 @@ export class HideAndSeek {
   seek(delta) {
     const { game, monster, plan, nook } = this;
     const { hunter } = monster;
-    // Du har vært her for lenge.
-    if (nook && this.unseen && !this.smelled && !this.search && nook.stay > plan.patience && Math.hypot(hunter.x - game.head.x, hunter.z - game.head.z) > FAR) {
+    // Du har vært her for lenge. Helt på slutten av natta får du være i fred.
+    if (nook && this.unseen && !this.smelled && !this.search && this.wait > 8 && nook.stay > plan.patience && Math.hypot(hunter.x - game.head.x, hunter.z - game.head.z) > FAR) {
       this.smelled = this.target = nook;
       this.stray = null;
       game.sound.from('pust', [hunter.x, 1.6, hunter.z], { level: 1.6, reach: 8 });
