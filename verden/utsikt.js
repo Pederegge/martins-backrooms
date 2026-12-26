@@ -3,10 +3,8 @@
 // og den tar først dem og så deg. Kartet er krone.js, og hva UFO-en gjør, står i ufojakt.js. Senere i spillet er stedet bare til å være på.
 import * as THREE from 'three';
 import { loadApes } from './ape.js';
-import { heldSkip } from './film.js';
 import { HandPrints, addStub } from './gjormehender.js';
 import { SkipHint } from './hopp.js';
-import { SEEN } from './intro.js';
 import { Cuddle } from './kos.js';
 import { embrace, friends, present } from './leder.js';
 import { Pile } from './ruinlys.js';
@@ -18,6 +16,7 @@ import { outside } from './vakter.js';
 const [BO, KIKI, PIP] = [0, 1, 2];
 export const ARRIVE = { x: 14.5, y: 17, turn: 1 };   // du står på dekket i vest og ser utover brua, i ruter
 export const STUB = { x: 57.5, z: 30.2, r: 0.62, tall: 1.6, turn: 0.05 }; // stubben med hendene. Ser du på dem, har du sola og innsjøen rett bak
+const ROOM = 0.18;                                    // så langt fra barken stopper du, så du ser hendene og ikke står inne i den
 const FROM = [[32.7, 37], [31.9, 33.3], [33.1, 34.6]];  // der vennene står når du kommer
 const AROUND = [[55.2, 31.7], [59.7, 32.7], [58.9, 31.1]]; // og rundt stubben
 const [DECK, BRIDGE] = [52.6, 35];  // der brua slutter i x, og midt på den i z
@@ -27,10 +26,11 @@ const [LOOKS, OPENS] = [1.6, 3.4];  // sekunder: Pip ser på låsen, og så er d
 const SPREAD = [4.6, 1.8, 3.2];     // så langt foran deg løper de
 const FIRST = [39.6, 36, 37.9];     // og så langt ut på brua går de med en gang, så de ikke står i veien
 const RUN = [2.6, 5.4];
-const [SHOWS, WAITS] = [5, 24];     // sekunder ved stubben før du får vite hva du skal, og før det går videre uansett
+const [SHOWS, AGAIN, WAITS] = [4, 6, 40]; // sekunder før Pip roper på deg, mellom hver gang du får vite hva du skal, og før det går videre uansett
 const HUG = 9;                      // sekunder dere har sammen etterpå
 const LONGEST = 75;                 // så lenge kan du gå rundt her før den kommer uansett
 const EVENING = [4, 18];            // hvor på døgnet det er, se HOURS i krone.js
+const AHEAD = 15;                   // så langt foran deg er strålen når den kommer
 const DARKENS = 7;                  // og dit går det når UFO-en kommer
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -40,14 +40,13 @@ export class Lookout extends Raid {
     super(game, group, { low: 20, floor: (x, z) => Math.max(this.deck(x, z) ?? 20, 12) });
     Object.assign(this, { chapter, bane, clicks: 0, time: 0, part: 'grind', since: 0 });
     chapter.jump(...EVENING);
-    bane.trunks.push({ x: STUB.x, z: STUB.z, r: STUB.r, top: this.low + STUB.tall, stand: true });
+    bane.trunks.push({ x: STUB.x, z: STUB.z, r: STUB.r + ROOM, top: this.low + STUB.tall, stand: true });
     const bark = new Pile();
     addStub(bark, { ...STUB, y: this.low, roots: 0.2 });
     const stem = bark.mesh(bane.scenery.mats.bark);
     group.add(stem);
     this.prints = new HandPrints(game, group, stem, { x: STUB.x, y: this.low, z: STUB.z, turn: STUB.turn });
-    this.skippable = Boolean(localStorage.getItem(SEEN));
-    if (!this.skippable) this.hint = new SkipHint(game);
+    this.hint = new SkipHint(game, { later: 3, shown: 6 }); // du har sett den i jungelen, så her er den kort
     game.sound?.prepare('sjimp-glad', 'sjimp-rop', 'sjimp-klynk2', 'sjimp-skrik', 'sjimp-skrik2', 'torden', 'stot');
     this.fence(stem.material);
     this.company();
@@ -109,15 +108,14 @@ export class Lookout extends Raid {
     if (this.over) return;
     if (game.me) game.me.legs = true; // beina er dine til de tar dem
     if (this.opened < 1) { this.opened = Math.min(1, this.opened + delta * 1.4); this.fenced.rotation.y = 1.75 * smooth(this.opened, 0, 1); }
-    this.prints.update(this.on ? 0.8 : 0.25);
+    this.prints.update(this.on ? 0.8 : 0.25, delta, this.part === 'hender');
     if (this.on) this.take(delta);
     else if (!game.trip) {
       this.since += delta;
       this[this.part](delta);
       if (this.time > LONGEST && !this.on) this.begin();
     }
-    const skip = this.hint ? this.hint.update(delta) : this.skippable && heldSkip(this, delta);
-    if (skip || this.leaving) this.leaving += delta;
+    if ((!this.leaving && this.hint.update(delta)) || this.leaving) this.leaving += delta;
     const dark = Math.max(this.dark, Math.min(1, this.leaving / 0.5));
     if (dark > 0) { game.veil.visible = true; game.veil.material.opacity = dark; }
     if (this.leaving > 0.6) this.go({ bed: true }); else if (this.carried) this.go({ film: 'sett' });
@@ -170,12 +168,70 @@ export class Lookout extends Raid {
       const near = gap(game.head, STUB) < 3.4;
       m.update(delta, game.head, { x, z, close: 0.35, speed: 3.4, ...(m.id === PIP ? { act: 'touch', more: { at: prints.spot } } : { act: near ? 'sit' : 'beckon' }) });
     }
-    if (!prints.mine && !this.told && this.since > SHOWS) { this.told = true; game.say(game.inVR ? 'Press your hand here!' : 'Press F here!', 5); }
+    this.look(delta, prints.spot, 1.5);
+    if (!prints.mine) this.guide(delta);
     if (prints.mine && this.had === undefined) this.had = this.since; // var det satt før, står du bare sammen litt
     if (this.had === undefined && this.since < WAITS) return;
     if (this.had !== undefined && this.since < 1.2) return;
     this.next('sammen');
     game.sound?.from('jubel', [STUB.x, this.low + 1, STUB.z], { level: 0.5, reach: 5 });
+  }
+
+  // Beskjeden kommer når du ser på hendene, og kommer igjen til din er der. Ser du en annen vei, er det Pip du skal til.
+  guide(delta) {
+    const { game, prints: { spot } } = this;
+    this.quiz = (this.quiz ?? 0) - delta;
+    if (this.quiz > 0) return;
+    const close = game.head.distanceTo(spot) < 2.6 && spot.clone().sub(game.head).normalize().dot(game.forward) > 0.6;
+    if (!close && this.since < SHOWS) return;
+    this.quiz = AGAIN;
+    game.say(close ? (game.inVR ? 'Put your hand here!' : 'Your turn! Press F.') : 'Go to Pip!', AGAIN - 1);
+    if (!close) this.who(PIP)?.cry('sjimp-glad', 1.4);
+  }
+
+  // På skjerm snus blikket mykt mot det som skjer, i så mange sekunder. I brillene er det lyden som viser vei.
+  look(delta, at, long = Infinity) {
+    const { game: { camera, head, forward, inVR }, game } = this;
+    if (inVR || this.since > long) return;
+    const off = Math.atan2(-(at.x - head.x), -(at.z - head.z)) - Math.atan2(-forward.x, -forward.z);
+    const quick = Math.min(1, delta * 2.4);
+    game.turnBody(Math.atan2(Math.sin(off), Math.cos(off)) * quick);
+    const up = Math.atan2(at.y - head.y, Math.hypot(at.x - head.x, at.z - head.z));
+    camera.rotation.x += (THREE.MathUtils.clamp(up, -0.6, 0.75) - camera.rotation.x) * quick;
+  }
+
+  // Den kommer imot deg, så du ser den, og det er ingen steder å løpe her oppe. Da roper ingen at du skal det.
+  get from() { return -AHEAD; }
+
+  shout() {}
+
+  // Vennene løper dit du kan se dem.
+  refuge(m) {
+    const { game: { head, forward }, mates } = this;
+    const face = Math.atan2(forward.x, forward.z);
+    const stub = Math.atan2(STUB.x - head.x, STUB.z - head.z);
+    const hides = gap(head, STUB) < 4;
+    let best = null;
+    for (let i = 0; i < 14; i++) {
+      const at = face + (Math.random() - 0.5) * 1.5;
+      const far = 3 + 3 * Math.random();
+      const spot = { x: head.x + Math.sin(at) * far, z: head.z + Math.cos(at) * far };
+      const behind = hides && Math.abs(Math.atan2(Math.sin(at - stub), Math.cos(at - stub))) < 0.5;
+      if (behind || !m.place.free(spot.x, spot.z) || mates.some((o) => o !== m && o.flight && gap(o.flight, spot) < 1)) continue;
+      best = spot;
+      break;
+    }
+    return best ?? m.somewhere();
+  }
+
+  take(delta) {
+    super.take(delta);
+    if (this.game.trip) return;
+    const { spot, phase } = this;
+    const risen = this.mates.find((m) => m.risen !== undefined);
+    if (phase === 'comes') { if (this.taken > 1.2) this.look(delta, { x: spot.x, y: this.low + 9, z: spot.y }); }
+    else if (risen) this.look(delta, { x: risen.x, y: Math.min(risen.chimp.ground + 0.6, this.low + 7), z: risen.z });
+    else if (phase === 'snatches') this.look(delta, { x: spot.x, y: this.low + 1.2, z: spot.y });
   }
 
   // Alle hopper, og så er det Pip som gir deg en klem. Bestevennen din.
@@ -211,7 +267,7 @@ export class Lookout extends Raid {
   leave() {
     this.gone = true;
     this.quiet();
-    this.hint?.dispose();
+    this.hint.dispose();
     for (const m of [...this.mates]) m.dispose();
     this.prints.dispose();
     if (this.game.me) this.game.me.legs = false;

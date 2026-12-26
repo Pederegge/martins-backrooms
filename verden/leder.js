@@ -12,6 +12,7 @@ const [BO, KIKI, PIP] = [0, 1, 2];
 const MEETS = 7;           // sekunder ved pytten før Kiki kommer, om du ikke er ferdig med bananen da
 const HUGGED = 16;         // og så lenge venter vi på at klemmen er over
 const LEAP = 0.7;          // sekunder et sprang over stokken tar
+const NEAR = 2.3;          // så nær treet er du når Pip begynner å klatre
 const RUN = [2.6, 5.2];    // så fort løper de: når du står, og når du er på vei
 const UP = { [BO]: 5, [KIKI]: 4.2, [PIP]: 3.4 }; // så høyt sitter de i treet og venter
 // Slik presenteres de. Cuddle ville ellers bare sagt navnet.
@@ -124,6 +125,8 @@ export class Leaders {
     group.add(this.rock);
     this.block = { ...ROCK, top: bane.earthAt(ROCK.x, ROCK.z) + ROCK.top };
     bane.trunks.push(this.block);
+    // Etterpå går de gjennom åpningen der steinen lå, og leter ikke langs de andre.
+    for (const m of mates) m.place.route = (who, goal) => (this.cleared && who.z > ROCK.z && goal.z < ROCK.z && Math.abs(who.x - ROCK.x) > 0.45 ? { x: ROCK.x, z: ROCK.z + 0.5 } : goal);
     group.add(new THREE.Mesh(mergeGeometries(BESIDE.map((s, i) => {
       const y = bane.earthAt(s.x, s.z);
       bane.trunks.push({ ...s, top: y + s.r * 1.4 });
@@ -251,6 +254,8 @@ export class Leaders {
     const at = { x: TREE.x + Math.sin(a) * 1.5, z: TREE.z + Math.cos(a) * 1.5 };
     const jump = this.over(m, at, speed);
     if (jump || m.act?.name === 'leap') return jump;
+    // Pip venter nederst og vinker til du er der, og klatrer opp rett foran deg.
+    if (m.id === PIP && gap(this.game.head, TREE) > NEAR && this.since < 90) return { x: TREE.x - 1.5, z: TREE.z + 1.7, close: 0.4, speed: Math.max(speed, 3.4), act: 'beckon' };
     if (gap(m, at) > 1.5) return { ...at, close: 0.5, speed: Math.max(speed, 3.4) };
     m.begin('climb', { perch: TREE, step: 'to', up: 0, length: Infinity });
     return null;

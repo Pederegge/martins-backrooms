@@ -11,14 +11,14 @@ import { apeFile } from '../monstre/valgt.js';
 import { aim } from '../monstre/kropp.js';
 
 // Først ligger du flatt og ser rett opp i lampene. Så lukker du øynene, og når du åpner dem, er du reist halvt opp.
-const [LIDS, RAISED, AWAKE] = [7.6, 7.95, 8.1];
+const [LIDS, RAISED, AWAKE] = [5.6, 5.95, 6.1];
 const FLAT = -1.3; // så mye er rommet vippet mens du ligger, i radianer
 // Når ting skjer, i sekunder: du skjønner hvor du er, romvesenet kommer, det blir svart, og lyset kommer tilbake.
 // Hva romvesenet gjør, og hvor lenge det holder på, står i forsok.js.
-const [LAMP, ENTER] = [8.8, 11.5];
+const [LAMP, ENTER] = [6.8, 8];
 const CUT = ENTER + WORK;
-const [QUIET, BACK] = [CUT + 5, CUT + 7.4];
-export const LENGTH = BACK + VISIT + 4;
+const [QUIET, BACK] = [CUT + 2.8, CUT + 4.4];
+export const LENGTH = BACK + 5; // ansiktet ovenfra (VISIT) ble for skummelt for de yngste, så det rekker ikke å komme
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 
@@ -277,9 +277,6 @@ export class Operation {
     this.once('sjimp-klynk', ENTER + 12);    // lyset går over deg
     this.once('sjimp-rop', ENTER + 18);      // beina er borte på hologrammet, og du skjønner planen
     this.once('sjimp-klynk2', ENTER + 19.6); // det holder leggen din
-    this.once('sjimp-skrik', ENTER + 27.8);  // laseren går
-    this.once('sjimp-klynk2', ENTER + 30.6); // den stoppet, og ansiktet kommer nærmere
-    this.once('sjimp-rop', ENTER + 33.7);    // den starter igjen
     // Mens du ligger flatt, er det rommet som er vippet. Byttet skjer mens øynene er lukket.
     this.root.rotation.x = this.time < RAISED ? FLAT : 0;
     this.root.updateWorldMatrix(true, false);

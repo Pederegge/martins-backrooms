@@ -1,16 +1,17 @@
-// Teksten nederst for den som er helt ny: du kan hoppe over introen med A, eller Enter på skjermen.
-// Man lærer å bruke hendene her, og da er det lett å komme borti A. Derfor må den trykkes to ganger.
+// Teksten nederst om at du kan hoppe over introen: hold A inne, eller Enter på skjermen, til ringen er full.
+// Man lærer å bruke hendene her, og da er det lett å komme borti A. Derfor holder det ikke med et trykk.
 import * as THREE from 'three';
 import { padsDown } from './film.js';
 import { canvasTexture } from './kosmos.js';
 
-const [LATER, SHOWN] = [4, 40]; // sekunder før teksten kommer, og så lenge den står. Knappen virker etterpå også
-const SURE = 3;                 // så lenge har du på deg til å trykke igjen
+const HOLD = 1.1;               // sekunder knappen må holdes
+const LOOKS = 2.5;              // så lenge står teksten tydelig etter at du slapp for tidlig
 const [FAINT, CLEAR] = [0.65, 1];
 
 export class SkipHint {
-  constructor(game) {
-    Object.assign(this, { game, time: 0, left: 0, down: true, asked: false }); // down: knappen som startet spillet, kan være nede ennå
+  // later er sekunder før teksten kommer, og shown så lenge den står. Knappen virker hele tiden.
+  constructor(game, { later = 4, shown = 40 } = {}) {
+    Object.assign(this, { game, later, shown, time: 0, held: 0, left: 0, down: true, drawn: -1 }); // down: knappen som startet spillet, kan være nede ennå
     const { pen, map } = canvasTexture(640, 64);
     Object.assign(this, { pen, map });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.072), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
@@ -23,39 +24,44 @@ export class SkipHint {
     this.write();
   }
 
-  write() {
-    const { pen, game, asked } = this;
-    const button = game.inVR ? 'A' : 'Enter';
+  // full er hvor mye av ringen som er fylt, fra 0 til 1.
+  write(full = 0) {
+    const { pen, game } = this;
+    const text = `Hold ${game.inVR ? 'A' : 'Enter'} to skip intro`;
     pen.clearRect(0, 0, 640, 64);
     pen.font = '600 36px ui-rounded, system-ui, sans-serif';
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
-    pen.lineWidth = 7;
     pen.lineJoin = 'round';
+    const at = 320 - pen.measureText(text).width / 2 - 12;
+    const ring = (much, wide, colour) => { pen.beginPath(); pen.arc(at, 32, 18, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * much); pen.lineWidth = wide; pen.strokeStyle = colour; pen.stroke(); };
+    ring(1, 12, 'rgba(8, 14, 10, 0.75)');
+    ring(1, 5, 'rgba(255, 255, 255, 0.35)');
+    if (full) ring(full, 7, '#ffd257');
+    pen.lineWidth = 7;
     pen.strokeStyle = 'rgba(8, 14, 10, 0.75)';
     pen.fillStyle = '#ffffff';
-    const text = asked ? `Press ${button} again to skip` : `Press ${button} to skip intro`;
-    pen.strokeText(text, 320, 32);
-    pen.fillText(text, 320, 32);
+    pen.strokeText(text, 345, 32);
+    pen.fillText(text, 345, 32);
+    this.drawn = full;
     this.map.needsUpdate = true;
   }
 
-  // Svarer ja når du har trykket to ganger.
+  // Svarer ja når du har holdt knappen inne lenge nok.
   update(delta) {
     this.time += delta;
     this.left -= delta;
     const down = padsDown(this.game);
-    const pressed = down && !this.down;
-    this.down = down;
-    if (pressed && this.asked) return true;
-    if (pressed) this.left = SURE;
-    const asked = this.left > 0;
-    if (asked !== this.asked) { this.asked = asked; this.write(); }
-    const want = asked ? CLEAR : this.time > LATER && this.time < LATER + SHOWN ? FAINT : 0;
+    if (!down) this.down = false;
+    this.held = down && !this.down ? this.held + delta : 0;
+    if (this.held > 0) this.left = LOOKS;
+    const full = Math.min(1, this.held / HOLD);
+    if (full !== this.drawn) this.write(full);
+    const want = this.left > 0 ? CLEAR : this.time > this.later && this.time < this.later + this.shown ? FAINT : 0;
     const { material } = this.mesh;
-    material.opacity += (want - material.opacity) * Math.min(1, delta * (asked ? 12 : 3));
+    material.opacity += (want - material.opacity) * Math.min(1, delta * (this.left > 0 ? 12 : 3));
     this.mesh.visible = material.opacity > 0.02;
-    return false;
+    return this.held >= HOLD;
   }
 
   dispose() {
