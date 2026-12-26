@@ -6,6 +6,8 @@ import * as look from './flater.js';
 import { CELL } from './bane.js';
 import { FENCES, GATEWAY, GRASS, LAMPS, PALMS, ROUTES, ground } from './oya.js';
 import { Cage } from './bur.js';
+import { CageFilm } from './burfilm.js';
+import { pillar } from './strom.js';
 import { Friends } from './venner.js';
 import { Throwing } from './kast.js';
 import { Radar, Ways, bananaBox } from './leir.js';
@@ -25,6 +27,7 @@ const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const EARS = 9;                        // så langt unna hører en vakt noe som faller
 const CRATE = [30.6, 50.4];            // banankassen på stranden
 const LEAPS = 6.5;                     // så nær porten må du være før vennen din hopper gjennom den
+const LANTERN = [1, 0.66, 0.3];      // lyset over buret, så du ser fra stranden hvor vennen din er
 const DUCK = [0.2, 0.12];              // så mye må du dukke i brillene før kassen er over deg, og før den er av igjen
 
 const clamp = THREE.MathUtils.clamp;
@@ -40,7 +43,8 @@ export class Island {
     bane.eyes = () => game.head.y;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
-    this.hello = 'Your friend is here!\nStay out of the light.';
+    this.film = !quest.visit; // først ser du vennen din i buret
+    this.hello = 'Free your friend!\nStay out of the light.';
     this.usual = game.me?.figure.light;
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
     this.bolts = new Lightning(this.group, game.sound);
@@ -60,6 +64,8 @@ export class Island {
     this.nuts();
     this.runes();
     this.jail();
+    this.after = this.hello;
+    if (this.film) this.hello = '';
     if (game.wrecked) this.wake();
     loadGuards().then((file) => {
       if (this.gone) return;
@@ -93,8 +99,15 @@ export class Island {
     for (const t of [-1.4, 0, 1.4]) this.bane.trunks.push({ x: px - 4.6 + Math.sin(0.9) * t, z: pz - 1.5 + Math.cos(0.9) * t, r: 0.6, top: wreck.position.y + 1.6 });
     game.wrecked = false;
     this.waking = 0;
-    this.after = this.hello;
-    this.hello = '';
+  }
+
+  // Et kort blikk på vennen din, og så er du på stranden. Lå du bevisstløs, våkner du etterpå.
+  show() {
+    const { game } = this;
+    this.quest.finale = new CageFilm(game, this, () => {
+      this.hello = this.after;
+      if (this.waking == null) { game.arrive(true); game.say(this.after, 6); } else game.trip = null; // da åpner øynene seg selv
+    });
   }
 
   // Øynene går opp to ganger før du er helt våken.
@@ -191,6 +204,10 @@ export class Island {
   jail() {
     const { x, z } = this.bane.cage;
     this.cage = new Cage(this.game, this.group, this.world.mats.iron, { ...this.bane.cage, y: ground.at(x, z) - 0.03 });
+    this.signal = pillar(new THREE.Color(...LANTERN));
+    this.signal.position.set(x, ground.at(x, z) - 0.9, z); // stripa begynner en meter over der den står
+    this.signal.frustumCulled = false;
+    this.group.add(this.signal);
   }
 
   // Den venter i buret til du slipper den ut. Så følger den etter deg, klatrer i palmene og holder seg unna vaktene.
@@ -208,8 +225,10 @@ export class Island {
     const { game, cage, friends, bane } = this;
     const [mate] = friends?.mates ?? [];
     const { head } = game;
+    this.signal.material.uniforms.uMuch.value = 1 + this.quest.help.much;
     if (cage.update(delta, mate, this.alarm && !this.quest.help.on)) {
       friends.caged = false;
+      this.signal.visible = false;
       const { x, z } = cage.front;
       Object.assign(mate.chimp, { x, z });
       mate.begin('hop');
@@ -278,6 +297,7 @@ export class Island {
   update(delta) {
     const { game, throwing } = this;
     const { head } = game;
+    if (this.film) { this.film = false; this.show(); return; }
     this.time += delta;
     if (this.waking != null) this.blink(delta);
     this.bolts.update(delta, { every: 14, strong: 0.26, at: head, ahead: 0 });
