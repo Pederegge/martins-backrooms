@@ -21,6 +21,7 @@ export const TITAN = {
   close: 8,            // er du så nær, merker den deg uten å se rett på deg
   lost: 3,             // så lenge må du være i dekning før den mister deg
   search: 11,          // og så lenge leter den rundt der den så deg sist
+  mild: 6,             // og så lenge etterpå er den treg til å få øye på deg igjen, så du rekker videre til neste tak
   patience: [9, 6],    // har du sittet så lenge på samme sted, kommer den og kikker inn. Kortere når strømmen er på
   curious: [17, 9],    // så ofte kikker den under et tak i nærheten av deg, selv om den ikke vet hvor du er
   peeks: 1.9,          // og så lenge ser den etter der
@@ -366,6 +367,7 @@ export class Titan {
       if (!this.aim || (flat(spot, this.aim) < 0.6 && this.pause < 0)) { this.aim = this.look(head, calm); this.pause = flat(spot, this.aim) / TITAN.sweep[0] + 0.7 + 0.8 * Math.random(); }
     }
     this.warm = Math.max(0, this.warm - delta);
+    this.mild = Math.max(0, (this.mild ?? 0) - delta);
     const far = flat(spot, this.aim);
     // Blikket har tyngde: det skyter fart og bremser mykt i stedet for å hoppe.
     const fast = TITAN.sweep[hunting ? 1 : 0] * Math.min(1, far * (hunting ? 0.5 : 0.28));
@@ -378,7 +380,7 @@ export class Titan {
     if (!hunting) {
       const seen = open && (flat(spot, head) < TITAN.gaze * 0.9 || flat(this.at, head) < TITAN.close);
       this.seen = seen;
-      this.level = THREE.MathUtils.clamp(this.level + (seen ? 1.1 * GLANCE * (this.game.fierce ?? 1) : -0.5) * delta, 0, 1);
+      this.level = THREE.MathUtils.clamp(this.level + (seen ? 1.1 * GLANCE * (this.game.fierce ?? 1) * (this.mild > 0 ? 0.4 : 1) : -0.5) * delta, 0, 1);
       if (this.level < 1) return;
       this.state = 'jager';
       this.away = 0;
@@ -395,6 +397,7 @@ export class Titan {
     this.state = 'leter';
     this.level = 0;
     this.warm = TITAN.search;
+    this.mild = TITAN.mild;
     this.aim = null;
     this.onSeen(false);
   }
