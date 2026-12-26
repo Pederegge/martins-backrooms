@@ -661,6 +661,8 @@ export async function buildWorld(bane, renderer) {
       lock.halo ??= shineAround(portalPlace(bane, t), portalPlace(bane, t)[1] - middleOf(bane), LAMP_COLOURS[t.colour].rgb, set);
       group.add(lock.halo);
     },
+    // Skjuler en stengt portal til den kan brukes.
+    hidePortal(t, hidden) { const lock = locked.get(t); if (lock) lock.mesh.visible = !hidden; },
     // Banen begynner på nytt, og portalen er stengt igjen.
     closePortal(t) {
       const lock = locked.get(t);
