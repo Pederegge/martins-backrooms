@@ -26,10 +26,12 @@ const SORE_LIGHT = new THREE.Color(1, 0.72, 0.25);
 const RED = new THREE.Color(1, 0.22, 0.08);
 const PALE = new THREE.Color(1, 0.82, 0.45);
 
-// Lyset i arenaen: varmt fra ilden rundt, kaldt ovenfra, og en kant av lys så du ser den mot natta.
-const ARENA = {
+// Begge de store får det herfra. Lyset i arenaen: varmt fra ilden rundt, kaldt ovenfra, og en kant av lys så du ser den mot natta.
+export const ARENA = {
   air: look.shared,
   DUSTY: /* glsl */`${look.FINISH}
+    const vec3 uSunny = vec3(0.55, 0.36, 0.2), uSoft = vec3(0.10, 0.11, 0.15), uWay = vec3(0.55, 0.62, 0.56);
+    const float uDim = 1.0, uBolt = 0.0;
     vec3 dusty(vec3 c, vec3 n, vec3 p) {
       vec3 eye = normalize(cameraPosition - p);
       float low = exp(-0.16 * max(p.y, 0.0));
@@ -45,6 +47,8 @@ const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 
 export class Colossus {
+  static title = 'The titan';
+
   static async make(game) {
     const one = new Colossus(game);
     one.figure = await makeTitan(ARENA, SIZE);
