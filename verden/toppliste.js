@@ -53,6 +53,15 @@ function keep(key, rows) {
 // Kalles når modusen åpnes, så en rekord som settes underveis ikke blir med to ganger.
 export const openList = (key) => keep(key, topOf(key));
 
+// Runder som kommer fra andre briller når noen logger inn, se flytting.js.
+export function joinList(key, rows) {
+  if (!Object.hasOwn(LISTS, key)) return;
+  const { order, good } = LISTS[key];
+  const here = topOf(key);
+  const twin = (r) => here.some((h) => h.at === r.at && order(h, r) === 0);
+  keep(key, [...here, ...rows.filter((r) => good(r) && !twin(r))].sort(order).slice(0, KEEP));
+}
+
 // Den som leder nå, eller null: hvem, og hva det er å slå.
 export function leaderOf(key) {
   const [first] = topOf(key);
