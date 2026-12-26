@@ -851,9 +851,14 @@ export class Quest {
       this.told = this.time;
       return;
     }
+    this.launch();
+  }
+
+  // Podden tar av, og flukten hjem begynner.
+  launch() {
     this.tempo.finish();
-    game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
-    this.finale = new Finale(game, this.friends.ids);
+    this.game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
+    this.finale = new Finale(this.game, this.friends.ids);
   }
 
   // Går du inn i et prankhus, blir du spist.
