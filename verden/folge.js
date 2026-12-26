@@ -345,12 +345,16 @@ export class Companion {
     group.visible = Boolean(this.sits) && cast && !game.quest?.chapter?.disguised && (this.out > 0 || (rests && !film && !game.asleep));
     if (!group.visible) return;
 
-    // Kroppen din snur seg etter hodet, så du kan se på skulderen din.
+    // Skulderen følger kroppen, ikke blikket, så du kan snu hodet og se på den. På skjerm er hodet og kroppen det samme.
     const yaw = Math.atan2(-game.forward.x, -game.forward.z);
+    const body = game.body.rotation.y;
+    this.heading += wrap(body - (this.body ?? body));
+    this.body = body;
     const off = wrap(yaw - this.heading);
-    if (Math.abs(off) > 2) this.heading = yaw;
-    else if (Math.abs(off) > 0.9) this.heading += off - Math.sign(off) * 0.9;
-    else if (Math.abs(off) < 0.5) this.heading += off * Math.min(1, delta * 1.5);
+    const moved = this.was ? this.was.distanceTo(head) / Math.max(delta, 0.001) : 0;
+    (this.was ??= new THREE.Vector3()).copy(head);
+    if (!game.inVR || Math.abs(off) > 1.9) this.heading = yaw;
+    else this.heading += off * Math.min(1, delta * (moved > 0.4 ? 2.5 : 0.4));
 
     const talking = this.out > 0;
     group.scale.setScalar(SMALL + (SIZE - SMALL) * smoothstep(this.out, 0, 1));
