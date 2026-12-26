@@ -136,6 +136,12 @@ export async function map() {
     ruin({}, x0, z0, x1, z1, floors, n * 31 + 3, more, solid);
     if (!more.low) rooms.push({ x0, z0, x1, z1, high: 2.9 });
   }
+  // Husene ytterst står inntil kanten av byen. Baksiden er tett i alle høyder, så ingen drar seg ut gjennom vinduene og blir sittende i den smale stripen bak.
+  for (const [x0, z0, x1, z1, floors] of HOUSES) {
+    if (!floors || (x0 > 1 && x1 < WIDE - 1)) continue;
+    const x = x0 > 1 ? x1 : x0;
+    solid.walls.push(Object.assign([x, z0, x, z1, -2, 42], { slick: true }));
+  }
   // Skurene har vegger på tre sider, og åpningen vender mot porten.
   for (const [x, z, a] of SHEDS) {
     const at = (u, v) => [x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a)];

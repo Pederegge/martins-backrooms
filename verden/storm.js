@@ -1,5 +1,5 @@
 // Turen fra stranden til øya: først starter du motoren, og så styrer du gjennom stormen mens blekkspruten er etter deg.
-// Blant vrakene flyter det en bazooka. Du kommer ikke til land før du har senket blekkspruten med den.
+// Et væpnet skip kjemper mot den før deg og går ned. Bazookaen flyter opp derfra. Du kommer ikke til land før du har senket blekkspruten med den.
 // Det er ett monster, og det er der hele tiden. Du skyter av armene én etter én, og når den ikke har flere, er hodet ubeskyttet.
 // Jo færre armer den har, jo sintere blir den, og havet vokser hele veien.
 // Hodet ditt holdes i vater hele veien, og bølgene er lave rett ved båten. Det er for at man ikke skal bli sjøsyk i brillene.
@@ -20,6 +20,7 @@ import { FOAM, SWELL } from './bolger.js';
 import { Drowning } from './under.js';
 import { COMES, Chase } from './innhenting.js';
 import { Acid } from './syre.js';
+import { Warship, badges } from './skipet.js';
 
 const SPEED = 8;                 // meter i sekundet
 const FIRST = -78;                 // der hindringene begynner
@@ -271,6 +272,9 @@ export class Ride {
     for (const z of [-0.8, 0.75]) planks.tube([-1.35, -0.06, z], [1.4, -0.06, z], 0.13, [0.7, 0.58, 0.46], 12);
     this.raft = new THREE.Group();
     this.raft.add(planks.mesh(this.world.mats.wood), bunch(this.world.props, this.world.mats.things, [['vaapenkasse', [-0.1, 0.14, 0.5], { turn: 0.25, size: 0.95 }], ['tonne', [0.7, 0.12, -0.5], { turn: 1 }], ['rusttonne', [-0.62, 0.42, -0.62], { roll: 1.57, turn: 0.5 }]], 26), pillar(new THREE.Color(LAMP)));
+    // Merket fra skipet, på lokket og langsidene av kassen.
+    const mark = badges([[[-0.1, 0.59, 0.5], 0.36, 0.25, -Math.PI / 2], [[-0.036, 0.36, 0.75], 0.32, 0.25], [[-0.164, 0.36, 0.25], 0.32, 0.25 + Math.PI]]);
+    this.raft.add(mark);
     this.raftRing = marker(true, [0.8, 0.62, 0.38]);
     this.raftRing.material.uniforms.uMuch.value = 0.8;
     this.raftRing.scale.set(5, 1, 5);
@@ -291,6 +295,7 @@ export class Ride {
     this.gun = new Bazooka(game, this.group, this.world.mats, { targets: () => (this.dead || !this.kraken.root.visible || this.attack.up < 0.5 ? [] : [...this.sores.filter((_, i) => this.limbs[i] && !(this.attack.guard > 0)), this.target]), puffs: this.spray, ground: () => LEVEL, load: LOADED, most: MOST_ROCKETS, onEmpty: () => game.say('Out of rockets!', 2), onMiss: () => { this.dry++; } });
     this.gun.root.visible = false;
     this.supplies();
+    this.warship = new Warship(this);
   }
 
   // Flåten ligger midt mellom to rader med vrak.
@@ -303,12 +308,19 @@ export class Ride {
   find(delta) {
     const { game, raft, gun } = this;
     if (gun.owned || this.dead) return;
-    if (!this.raftAt) { if (this.kraken.root.visible) this.float(Math.min(RAFT.first, this.z - 55)); return; }
+    const { warship } = this;
+    if (!this.raftAt) {
+      if (warship.at) { if (warship.freed) { this.raftAt = { ...warship.at, near: false, deep: 1 }; this.roar = 0; } } // kassen flyter opp der skipet gikk ned
+      else if (this.kraken.root.visible) this.float(Math.min(RAFT.first, this.z - 55));
+      return;
+    }
     const at = this.raftAt;
+    if (at.deep === 1) for (let i = 0; i < 9; i++) this.spray.puff(at.x + (Math.random() - 0.5) * 3, 0.4, at.z + (Math.random() - 0.5) * 3, 2.4, 1.5, (Math.random() - 0.5) * 3, 4, 0);
+    at.deep = Math.max(0, (at.deep ?? 0) - delta * 1.1);
     // Bommet du på den forrige, driver den neste mot deg.
     if (this.missed && at.z > this.z - 45) at.x += clamp(this.x - at.x, -1, 1) * Math.min(1, Math.abs(this.x - at.x)) * 4.5 * delta;
     raft.visible = this.raftRing.visible = true;
-    raft.position.set(at.x, heightAt(at.x, at.z) * 0.8 + 0.1, at.z);
+    raft.position.set(at.x, heightAt(at.x, at.z) * 0.8 + 0.1 - 2.6 * at.deep ** 2, at.z);
     raft.rotation.set(0.06 * Math.sin(this.time * 1.3), 0.4, 0.07 * Math.sin(this.time * 1.7));
     this.raftRing.position.set(at.x, raft.position.y + 0.4, at.z);
     gun.lie(v.set(at.x, raft.position.y + 0.85, at.z), 0.9);
@@ -337,6 +349,7 @@ export class Ride {
     for (let i = 0; i < 3; i++) pile.add(new THREE.ConeGeometry(0.1, 0.26, 16).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(-0.42 + i * 0.42, 0.98, -0.5), [1.3, 0.4, 0.2]);
     this.crate = new THREE.Group();
     this.crate.add(bunch(this.world.props, this.world.mats.things, [['vaapenkasse', [0, 0.02, 0], { size: 1.75 }], ['tonne', [-0.45, 0, 0.75], { tilt: 1.57, turn: 1.57, tint: 0.7 }], ['tonne', [-0.45, 0, -0.75], { tilt: 1.57, turn: 1.57, tint: 0.7 }]], 26), pile.mesh(this.world.mats.iron), pillar(new THREE.Color(LAMP)));
+    this.crate.add(badges([[[0, 0.42, 0.46], 0.56], [[0, 0.42, -0.46], 0.56, Math.PI]]));
     this.crate.visible = false;
     this.group.add(this.crate);
     this.crateAt = null;
@@ -705,7 +718,7 @@ export class Ride {
     if (this.dead?.time > WAVE.after) this.tsunami(delta);
     if (this.wave) this.turn *= Math.exp(-delta * 2);
     else this.steer(delta);
-    this.speed += ((this.wave ? 5 : SPEED) * (this.safe > SAFE - 0.5 ? 0.6 : 1) - this.speed) * Math.min(1, delta * 0.8);
+    this.speed += ((this.wave ? 5 : SPEED * (1 - 0.45 * this.warship.slow)) * (this.safe > SAFE - 0.5 ? 0.6 : 1) - this.speed) * Math.min(1, delta * 0.8);
     this.z -= this.speed * delta;
     const push = (this.knock ?? 0) * (1 - Math.exp(-delta * 7));
     this.knock = (this.knock ?? 0) - push;
@@ -835,15 +848,21 @@ export class Ride {
 
   monster(delta) {
     const { kraken, attack: a, game } = this;
-    const p = this.progress;
-    if (p < 0.16) return;
+    const { warship } = this;
     const { root } = kraken;
+    if (!root.visible && !this.gun.owned && !warship.at) {
+      const row = this.rows.find((r) => r.z < Math.min(RAFT.first, this.z - 150));
+      if (row) warship.place(this.home.x + row.x, row.z - 12);
+    }
+    warship.update(delta);
+    if (warship.at ? warship.time < 0 : this.progress < 0.16 && !root.visible) return;
     if (!root.visible) {
       root.visible = true;
       this.sound.shine('stor', 24);
       Object.assign(a, { side: -1, across: -1, up: 0, wait: 6, kind: null, next: 0 });
-      this.sound.from('blekkbrol', [this.x - 20, 10, this.z - 30], { level: 3, reach: 26 });
-      this.sound.from('armslag', [this.x - 20, 0, this.z - 30], { level: 2.4, reach: 20 });
+      const [bx, bz, reach] = warship.at ? [warship.at.x, warship.at.z, 44] : [this.x - 20, this.z - 30, 26];
+      this.sound.from('blekkbrol', [bx, 10, bz], { level: 3, reach });
+      this.sound.from('armslag', [bx, 0, bz], { level: 2.4, reach: reach * 0.8 });
       game.shudder(0.8, 700);
       game.say('What is THAT?!', 2.5);
       this.roar = 3;
@@ -859,6 +878,8 @@ export class Ride {
     this.hurt = Math.max(0, (this.hurt ?? 0) - delta);
     a.across += (a.side - a.across) * Math.min(1, delta * 0.55); // den svømmer rolig over, foran båten
     const at = v.set(this.home.x + this.side * 0.45 + a.across * 20 + (1.5 + 1.5 * this.part) * Math.sin(this.time * 0.8), 0, this.z - 34).clone();
+    const held = warship.at ? warship.held : 0;
+    if (held) { at.x = mix(at.x, warship.at.x - 5, held); at.z = mix(at.z, warship.at.z - 15, held); a.wait = Math.max(a.wait, 5); } // først skipet, så deg
     at.y = LEVEL - 27 * (1 - a.up) + (heightAt(at.x, at.z, 2) - LEVEL) * 0.7;
     if (!this.monsterAt || a.up < 0.12) this.monsterAt = at.clone();
     this.monsterAt.x += (at.x - this.monsterAt.x) * Math.min(1, delta * 1.5);
@@ -884,7 +905,7 @@ export class Ride {
     this.pose(delta, body);
     if (a.kind) this.strike(delta, a);
     this.acid.update(delta, game.head);
-    kraken.update(delta, { at: body, heading: Math.atan2(this.x - body.x, this.z - body.z), look: game.head, mouth: end ? 1 - 0.6 * smooth(this.dead.time, 1.6, 3) : Math.max(Math.min(1, this.roar), this.left ? 0 : 0.55, a.gape ?? 0), hurt: Math.min(1, this.hurt * 1.6), dying: end ? smooth(this.dead.time, 0.7, 3) : 0, arms: this.arms });
+    kraken.update(delta, { at: body, heading: Math.atan2(this.x - body.x, this.z - body.z), look: held ? depth2.copy(game.head).lerp(depth.set(warship.at.x, 3, warship.at.z), held) : game.head, mouth: end ? 1 - 0.6 * smooth(this.dead.time, 1.6, 3) : Math.max(Math.min(1, this.roar), this.left ? 0 : 0.55, a.gape ?? 0), hurt: Math.min(1, this.hurt * 1.6), dying: end ? smooth(this.dead.time, 0.7, 3) : 0, arms: this.arms });
     this.target.position.copy(kraken.head);
     this.target.position.y += 2.4; // midt i munnen
     this.target.closed = this.left > 0 && !end;
@@ -959,6 +980,8 @@ export class Ride {
         arm.want.set(body.x + tx / l * out - tz / l * o, (this.kraken.head.y || body.y + 13) + 3.4 - 1.6 * Math.abs(n - (left - 1) / 2) + 0.6 * Math.sin(this.time * 1.4 + i), body.z + tz / l * out + tx / l * o);
         [pace, curl] = [3.4, 1.1];
       }
+      const grip = this.warship.arm(i, arm.want);
+      if (grip) { ({ pace, curl } = grip); arm.power += (0.9 - arm.power) * Math.min(1, delta * 4); }
       if (a.kind && a.users.includes(i)) return;
       arm.power += (0.25 - arm.power) * Math.min(1, delta * 2);
       arm.spit = Math.max(0, arm.spit - delta * 2);
@@ -1138,6 +1161,7 @@ export class Ride {
     this.city.canMesh.visible = false;
     this.city.titan.hide();
     this.rest(this.attack);
+    this.warship.reset();
     this.kraken.root.visible = false;
     this.monsterAt = null;
     this.warned = this.missed = false;
@@ -1187,6 +1211,7 @@ export class Ride {
     this.group.traverse((o) => { if (o !== this.group) o.geometry?.dispose(); });
     this.group.removeFromParent();
     for (const c of [...this.town, ...this.cityThings]) c.visible = true;
+    this.warship.dispose();
     this.boat.root.position.copy(this.home);
     game.carried = 0;
     this.under?.dispose();

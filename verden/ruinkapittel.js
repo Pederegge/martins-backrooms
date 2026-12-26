@@ -17,6 +17,7 @@ import { Eye } from './snik.js';
 import { Lever, NEAR, PARTS, Power } from './strom.js';
 import { GateFilm } from './portfilm.js';
 
+const AWAKE = 4;      // så langt må du gå fra der du begynner før titanen leter etter deg
 const FAR = 320;
 const MIDDLE = { x: 16, y: 43, turn: 0 }; // hit kommer du tilbake når du har funnet en del. Det er rett ved transformatoren
 const PIPES = [[35, 138], [26, 98], [33, 60]]; // der jernrøret kan ligge: ved start, midtveis og ved muren
@@ -108,6 +109,7 @@ export class City {
     this.titan.fierce = this.titan.fierce ?? 0;
     this.titan.appear(x, z, Math.atan2(head.x - x, head.z - z));
     this.wait = COMES;
+    this.from = null; // der du begynner. Den leter ikke før du har gått litt derfra
   }
 
   // Titanen har fått øye på deg, eller den har mistet deg.
@@ -327,7 +329,10 @@ export class City {
     const { late } = this.quest; // tiden er ute, og alt leter etter deg
     const blind = Boolean(game.skills?.active('usynlig'));
     if (this.stage === 'by') {
-      this.wait = late ? 0 : this.wait - delta;
+      this.from ??= head.clone();
+      if (this.from !== true && Math.hypot(head.x - this.from.x, head.z - this.from.z) > AWAKE) this.from = true;
+      if (late) this.wait = 0;
+      else if (this.from === true) this.wait -= delta;
       titan.fierce = late ? 1 : this.power.placed / NEEDED;
       titan.update(delta, { blind, calm: this.wait > 0 });
       this.eye.update(delta, titan.level, titan.state === 'jager');

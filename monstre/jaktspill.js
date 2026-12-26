@@ -1303,6 +1303,8 @@ export class HuntGame extends Game {
       danger: this.danger, hidden: this.skills.active('usynlig') || Boolean(this.bane.sheltered?.(...cell)) || this.bane.waterAt(...cell) > 1, sword: this.sword.owned ? this.sword : null,
     });
     giants.light(delta, this.head);
+    // De andre lar deg også være til du har kommet i gang.
+    if (!giants.from.left) for (const m of this.monsters) m.hunter.wait = Math.max(m.hunter.wait, 4);
     if (what === 'slått') this.flat('sjokk', 0.8);
     if (what === 'tatt') this.startScare(giants, 'fanget');
   }
