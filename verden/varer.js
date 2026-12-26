@@ -27,8 +27,15 @@ export const GOODS = [
   { id: 'romfarer', slot: 'suit', name: 'Space suit', price: 1200 },
   { id: 'gull', slot: 'suit', name: 'Golden ape', price: 3000 },
 
+  // Disse kan ikke kjøpes. book er hvor mange funn du må ha i samleboka i lobbyen, se samlebok.js.
+  { id: 'monokkel', slot: 'face', name: 'Gold monocle', book: 15 },
+  { id: 'sommerfugler', slot: 'trail', name: 'Butterfly trail', book: 35 },
+  { id: 'romling', slot: 'buddy', name: 'Baby alien', book: 60 },
+  { id: 'galaksehender', slot: 'hands', name: 'Galaxy hands', book: 85 },
+  { id: 'galakse', slot: 'suit', name: 'Galaxy ape', book: 115 },
+
   { id: 'max', slot: 'dog', name: 'Max', price: 150 },
 ];
-export const SHELF = GOODS.filter((g) => g.slot !== 'dog'); // det som ligger på hylla
+export const SHELF = GOODS.filter((g) => g.price && g.slot !== 'dog'); // det som ligger på hylla
 export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'dog'];
 export const goodOf = (id) => GOODS.find((g) => g.id === id) ?? null;

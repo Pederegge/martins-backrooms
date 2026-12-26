@@ -169,6 +169,7 @@ function fuse(scene) {
 export class Eel {
   // Hva slags ål bor her, om noen?
   static kindFor(bane) {
+    if (bane.bare) return null; // jungelen har sin egen, snille ål, se verden/villdyr.js
     return ['hav', 'basseng'].find((k) => lake(bane, EELS[k].depth)) ?? null;
   }
 

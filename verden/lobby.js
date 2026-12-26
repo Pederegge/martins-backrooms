@@ -15,7 +15,8 @@ import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
 import { Pals } from './lobbyaper.js';
 import { MaxCorner } from './makskrok.js';
-import { NuggetBoard, crown } from './samling.js';
+import { Book } from './samlebok.js';
+import { crown } from './samling.js';
 import { BLOCKS, SofaCorner } from './sofakrok.js';
 import { MONSTERS, nameOf } from './slagene.js';
 import { leads } from './toppliste.js';
@@ -325,7 +326,7 @@ export class Lobby {
     this.sofa = new SofaCorner(this);
     this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
     this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
-    this.nuggets = new NuggetBoard(this.wall(this.group, WIDE[0], 3, Math.PI / 2));
+    this.book = new Book(this.game, this.wall(this.group, -2, 0, 0));
     this.max = new MaxCorner(this, this.wall(this.group, WIDE[0], 3, Math.PI / 2));
     // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
     this.hidden = new THREE.Group();
@@ -863,7 +864,6 @@ export class Lobby {
     this.pals.update(delta);
     if (!this.group.visible) return;
     if (!this.masks && game.dress) this.makeMonsterBoard();
-    this.nuggets.update();
     this.sofa.update(delta);
     this.shop.update(delta);
     this.max.update(delta);
@@ -876,7 +876,7 @@ export class Lobby {
     this.hidden.visible = z < 0.1;
     this.panic = Math.max(0, this.panic - delta);
     this.screens.uniforms.uPanic.value = Math.min(1, this.panic, (5 - this.panic) * 2);
-    if (z > 0) { this.apes.update(delta); this.hats.update(delta); }
+    if (z > 0) { this.apes.update(delta); this.hats.update(delta); this.book.update(delta); }
     if (z > 0 || this.where() !== 'bak') return;
     const wing = Math.abs(x) < 0.7 ? '' : `${z > -5 ? 'nær' : 'langt'} ${x > 0 ? 'høyre' : 'venstre'}`;
     for (const [buttons, place, act] of [[this.buttons, 'nær høyre', this.press], [this.masks, 'langt venstre', this.choose]]) {
@@ -921,7 +921,7 @@ export class Lobby {
     this.rank.dispose();
     this.pals.dispose();
     this.toys.dispose();
-    this.nuggets.dispose();
+    this.book.dispose();
     this.computer.dispose();
     this.masks?.dispose();
     for (const map of this.boards) map.dispose();

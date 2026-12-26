@@ -9,6 +9,7 @@ import { HandPrints } from './gjormehender.js';
 import { sign } from './hemmelig.js';
 import { SEEN } from './intro.js';
 import { trunkShape } from './jungel.js';
+import { answer } from './klapp.js';
 import { Cuddle } from './kos.js';
 import { GLOWING, loadSpace, shader } from './kosmos.js';
 import { load } from './lyd.js';
@@ -24,6 +25,7 @@ const POST = { x: 70.6, z: 79.7, turn: 0.87 }; // skiltet står ved siden av, s�
 const SHINE = 4.2;                             // så stor er lysflekken på bakken, i meter
 const HIDE = 9;                                // så langt unna stubben løper vennene dine
 const TELLS = 14;                              // sekunder i jungelen før du får vite om stubben den første gangen
+const SHOWS = { near: 3.2, after: 5, again: 22, most: 3 }; // Kiki klapper for deg når du har vært så nær i så mange sekunder
 const HOME = { x: 74.6, z: 81.6, r: 3.6 };     // der vennene leker
 const [COMES, OVER, BEAM] = [1.6, 7, 7.2];     // sekunder etter at du er oppe: skipet kommer, det er framme, og strålen slås på
 const [HOLDS, LIFT] = [2.2, 4.4];              // sekunder strålen står på deg før du løftes, og så til det er mørkt
@@ -57,7 +59,7 @@ export class Stump {
     loadApes().then((file) => {
       if (this.gone) return;
       this.mates = FRIENDS.map((who, i) => new Mate(file, outside, group, place, { x: HOME.x + 1.8 * Math.sin(i * 1.7), z: HOME.z + 1.8 * Math.cos(i * 1.7), heading: i * 2, who, legs: true, sound: game.sound }));
-      this.cuddle = new Cuddle(game);
+      this.cuddle = new Cuddle(game, game.quest?.claps);
       this.cuddle.quiet = () => chapter.tag.on;
       game.cold = true;
     }).catch((error) => console.error(error)); // da er du alene
@@ -181,6 +183,21 @@ export class Stump {
       outlined(m, gap(m, head) < LINED);
       m.update(delta, head, far > 7 || (m.coming && far > 3) ? { ...home, close: 3 } : null);
     }
+    this.clapping(delta);
+  }
+
+  // Kiki klapper to ganger for å vise leken. Har du klart det selv, trenger hun ikke det mer.
+  clapping(delta) {
+    const { game, game: { head }, cuddle, chapter } = this;
+    const kiki = this.mates.find((m) => m.who.name === 'Kiki');
+    if (!kiki || cuddle.claps.ever || (this.shown ?? 0) >= SHOWS.most || chapter.tag.on || chapter.hut.on) return;
+    if (gap(kiki, head) > SHOWS.near || kiki.busy || game.note?.visible) return;
+    this.beside = (this.beside ?? SHOWS.again - SHOWS.after) + delta;
+    if (this.beside < SHOWS.again) return;
+    this.beside = 0;
+    this.shown = (this.shown ?? 0) + 1;
+    answer(kiki, { times: 2 });
+    game.say(game.inVR ? 'Clap twice!' : 'Press K to clap!', 3.5);
   }
 
   // Vennene løper fra strålen, og den tar en om gangen. Svarer med den den er etter nå.

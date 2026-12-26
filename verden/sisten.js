@@ -1,6 +1,7 @@
-// Sisten som smitter, i den store jungelen. Den som har den, gløder rødt, og alle den tar, blir med og jakter. Sist igjen vinner.
+// Sisten i den store jungelen. Den som har den, har maling på seg, og alle den tar, får et håndavtrykk og blir med og jakter. Sist igjen vinner.
 // Annenhver gang er det du som begynner med å ha den. Medspillerne er de samme som i modusene, se medspillere.js, og de klatrer og hopper som deg.
 import * as THREE from 'three';
+import { picture } from './gjormehender.js';
 import { sign } from './hemmelig.js';
 import { Squad, between, gap } from './medspillere.js';
 import { Pile } from './ruinlys.js';
@@ -137,9 +138,25 @@ class Player extends Resident {
 
   label(eye) {
     super.label(eye);
-    if (this.red) this.plate.material.color.setRGB(1, 0.45, 0.3);
+    if (this.red) this.plate.material.color.setRGB(0.25, 1, 0.92);
+  }
+
+  // Den som har den, har fått et malt håndavtrykk. Det svever over hodet, så alle ser det på langt hold.
+  mark(on) {
+    if (!this.print) {
+      if (!on) return;
+      this.squad.paint_ ??= (() => { const map = picture(); map.repeat.set(0.5, 1); return new THREE.SpriteMaterial({ map, color: PAINT, transparent: true, depthWrite: false }); })();
+      this.print = new THREE.Sprite(this.squad.paint_);
+      this.print.scale.set(0.3, 0.3, 1);
+      this.squad.chapter.group.add(this.print);
+    }
+    this.print.visible = on && this.chimp.root.visible;
+    if (this.print.visible) this.print.position.copy(this.head).add(V(0, 0.62 + 0.03 * Math.sin(this.time * 3), 0));
   }
 }
+
+const NAME = 'HANDPRINT'; // navnet på leken, som står på skiltet. Martin velger det endelige
+const PAINT = '#3dffe6';
 
 export class Tag extends Squad {
   constructor(chapter) {
@@ -227,7 +244,7 @@ export class Tag extends Squad {
     this.drum = pile.mesh(mats.wood);
     this.drum.position.set(DRUM.x, ground.at(DRUM.x, DRUM.z), DRUM.z);
     this.drum.rotation.y = Math.atan2(CAMP.x + 1 - DRUM.x, CAMP.z + 1 - DRUM.z);
-    const board = sign(['PLAY TAG'], { wide: 1.15, high: 0.36, ink: '#ff8a6a' });
+    const board = sign([NAME], { wide: 1.15, high: 0.36, ink: '#6fffe9' });
     board.position.set(-0.75, 1.55, -0.12);
     this.drum.add(board);
     this.group.add(this.drum);
@@ -528,22 +545,26 @@ export class Tag extends Squad {
     b.chimp.root.visible = far < DRAWN;
     b.lined = far < (b.lined ? 5.5 : 4.5);
     b.inked(b.lined && !b.red);
+    b.mark(Boolean(b.red && this.on && b.risen >= 1));
     b.ember = (b.ember ?? 0) + ((b.red ? 1 : 0) - (b.ember ?? 0)) * Math.min(1, delta * 2);
     if (b.risen < 1) return;
     const k = b.ember * (0.85 + 0.15 * Math.sin(b.time * 2.3));
-    b.chimp.figure.uniforms.uAura.value.set(0.34 * k, 0.035 * k, 0.015 * k);
+    b.chimp.figure.uniforms.uAura.value.set(0.01 * k, 0.17 * k, 0.16 * k);
   }
 
-  // Du gløder også når du har den.
+  // Du har maling på deg når du har den.
   paint(delta) {
     const { me } = this.game;
     this.ember = (this.ember ?? 0) + ((this.you ? 1 : 0) - (this.ember ?? 0)) * Math.min(1, delta * 2);
-    if (me && this.ember > 0.01) me.figure.uniforms.uAura.value.set(0.3 * this.ember, 0.03 * this.ember, 0.012 * this.ember);
+    if (me && this.ember > 0.01) me.figure.uniforms.uAura.value.set(0.01 * this.ember, 0.15 * this.ember, 0.14 * this.ember);
   }
 
   relit() { for (const b of this.bots) b.chimp.figure.samples = null; }
 
   dispose() {
+    for (const b of this.bots) b.print?.removeFromParent();
+    this.paint_?.map.dispose();
+    this.paint_?.dispose();
     super.dispose();
     this.life.dispose();
     if (this.game.me) this.game.me.figure.uniforms.uAura.value.set(0, 0, 0);
