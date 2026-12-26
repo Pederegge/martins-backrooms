@@ -3,6 +3,8 @@
 // Det er ett monster, og det er der hele tiden. Du skyter av armene én etter én, og når den ikke har flere, er hodet ubeskyttet.
 // Jo færre armer den har, jo sintere blir den, og havet vokser hele veien.
 // Hodet ditt holdes i vater hele veien, og bølgene er lave rett ved båten. Det er for at man ikke skal bli sjøsyk i brillene.
+import { Recall } from './minne.js';
+import { keepsake } from './pynt.js';
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { shared } from './flater.js';
@@ -45,6 +47,7 @@ const FALL = [1.1, 3.5];            // sekunder etter siste treff: da velter den
 const WAVE = { high: 66, far: 300, after: 4.4, climb: 5.4, top: 0.94, fall: 2.3 };
 const SIGHT = 900;                 // så langt ser du ute på havet
 const RAFT = { first: -205, next: 70, reach: 3.4 }; // der bazookaen flyter, hvor langt det er til den neste, og hvor nær du må kjøre
+const RADIO = { from: -122, waits: 7, touch: 0.34, at: [0, 0.8, -0.38] }; // der den begynner å skurre, sekunder før den slår seg på selv, og hvor den står i båten
 const SIDE = 17;                 // så langt til sidene kan du styre
 const STEER = 7;                 // farten sideveis
 const LANES = [-13.5, -6.75, 0, 6.75, 13.5];
@@ -218,6 +221,11 @@ export class Ride {
     this.pointer = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 12).rotateX(Math.PI), look.prop(LAMP, { glow: 0.8 }));
     this.pointer.renderOrder = 8;
     this.boat.body.add(this.pointer);
+    this.radio = keepsake('radio', 0.3);
+    this.radio.scale.setScalar(0.72);
+    this.radio.position.set(...RADIO.at);
+    this.boat.body.add(this.radio);
+    this.sound.prepare('skurr');
     this.canMesh = city.canMesh;
     this.weapon();
     this.sit();
@@ -480,12 +488,19 @@ export class Ride {
   get mood() {
     if (this.wave) return { tension: 1, hunted: this.stage === 'fart' };
     if (this.stage !== 'fart') return { tension: 0.4, hunted: false };
+    if (this.recall) return this.recall.mood;
     return { tension: this.kraken.root.visible ? 1 : 0.6, hunted: this.kraken.root.visible };
   }
 
   update(delta) {
     const { game } = this;
     if (game.light) return;
+    if (this.recall) { this.recall.update(delta); return; }
+    if (this.waking > 0) {
+      this.waking = Math.max(0, this.waking - delta * 1.6);
+      game.veil.material.opacity = this.waking;
+      game.veil.visible = this.waking > 0;
+    }
     this.time += delta;
     if (this.stage === 'om bord') {
       game.veil.material.opacity = 1 - smooth(this.time, 0.15, 0.8);
@@ -497,13 +512,39 @@ export class Ride {
       this.chase.update(delta);
       if (this.stage === 'fart' && this.z < -115) { this.chase.dispose(); this.chase = null; }
     }
-    if (this.stage === 'fart') this.sail(delta);
+    if (this.stage === 'fart') { this.sail(delta); if (this.stage === 'fart') this.tune(delta); if (this.recall) return; }
     if (this.stage === 'synker') { this.sink(delta); if (!this.game.quest.finale) return; }
     if (this.stage === 'velter') { this.capsize(delta); if (!this.game.quest.finale) return; }
     this.weather(delta);
     this.gun.fly(delta);
     this.ride(delta);
     this.clicked = false;
+  }
+
+  // --- Radioen ---
+
+  // Radioen på dashbordet begynner å skurre når du har kjempen bak deg. Tar du i den, eller venter lenge nok, kommer minnet du har holdt unna.
+  tune(delta) {
+    const { game, radio } = this;
+    if (this.heard || this.z > RADIO.from) return;
+    const at = radio.getWorldPosition(new THREE.Vector3());
+    this.crackle = (this.crackle ?? 0) + delta;
+    this.noise ??= this.sound.hold('skurr', at.toArray(), { reach: 1.6 });
+    this.noise.set({ level: 1.3 * smooth(this.crackle, 0, 2), at: at.toArray() });
+    radio.rotation.z = 0.05 * Math.sin(this.crackle * 31) * Math.max(0, Math.sin(this.crackle * 3));
+    if (this.crackle < RADIO.waits && !Object.values(game.hands()).some((h) => game.inVR && h.position.distanceTo(at) < RADIO.touch)) return;
+    this.heard = true;
+    this.noise.stop();
+    this.noise = null;
+    radio.rotation.z = 0;
+    const { trip } = game;
+    this.recall = new Recall(game, 'radio', () => {
+      this.recall = null;
+      game.quest.finale = this;
+      game.trip = trip;
+      this.safe = SAFE; // du rekker å se deg for
+      this.waking = 1;
+    });
   }
 
   // --- Titanen rakk deg ---
@@ -1246,6 +1287,9 @@ export class Ride {
     const { game } = this;
     removeEventListener('mousedown', this.click);
     this.engine?.stop();
+    this.recall?.dispose();
+    this.noise?.stop();
+    this.radio.removeFromParent();
     this.kraken.root.visible = false;
     this.kraken.root.removeFromParent();
     this.pointer.removeFromParent();
