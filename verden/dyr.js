@@ -13,7 +13,7 @@ export function loadBeasts() {
 }
 
 // Lyder som ikke er laget ennå, lånes fra dem som finnes: navnet, og hvor fort den spilles. Ta bort linja når lyden er på plass.
-const LOANED = { papegoye: null, vinger: ['armslag', 1.7], foss: ['vann', 0.7], blader: ['armslag', 1.3], susing: ['vind', 1], klossdyr: ['bit', 1.6], lavasprut: ['bobler', 0.6], steinape: ['ras', 0.7] };
+const LOANED = { papegoye: null, vinger: ['armslag', 1.7], foss: ['vann', 0.7], blader: ['armslag', 1.3], susing: ['vind', 1], klossdyr: ['bit', 1.6], lavasprut: ['bobler', 0.6], steinape: ['titanbrol', 0.75], lavaelv: ['vann', 0.45] };
 export function sounding(sound, name, at, { level = 1, rate = 1, reach = 3 } = {}) {
   const [real, speed] = name in LOANED ? LOANED[name] ?? [] : [name, 1];
   if (real) sound?.from(real, at, { level, rate: rate * speed, reach });
@@ -212,7 +212,7 @@ export class Salamanders {
 }
 
 // Det store apeansiktet. kind er 'stein' eller 'jern'. uAwake er hvor våkent det er, fra 0 til 1, og da lyser øynene.
-export function idol(shapes, { at, size, turn = 0, kind = 'stein' }) {
+export function idol(shapes, { at, size, turn = 0, tilt = 0, kind = 'stein' }) {
   const stone = kind === 'stein';
   const material = new THREE.ShaderMaterial({
     uniforms: { ...air, uNoise: shared.uNoise, uAwake: { value: 0 } },
@@ -244,7 +244,7 @@ export function idol(shapes, { at, size, turn = 0, kind = 'stein' }) {
   });
   const mesh = new THREE.Mesh(shapes.ansikt, material);
   mesh.position.set(...at);
-  mesh.rotation.y = turn;
+  mesh.rotation.set(tilt, turn, 0, 'YXZ');
   mesh.scale.setScalar(size);
   mesh.updateMatrixWorld(true);
   return mesh;
@@ -274,9 +274,9 @@ export function pour(from, { turn = 0, wide = 2, out = 2, fall = 30, hot = false
         float speed = uTime * ${hot ? '0.16' : '0.75'};
         float a = texture2D(uNoise, vec2(vUv.x * ${(wide * 0.16).toFixed(2)}, run * 0.35 - speed)).r, b = texture2D(uNoise, vec2(vUv.x * ${(wide * 0.5).toFixed(2)} + 0.3, run * 0.8 - speed * 1.7)).g;
         float edge = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
-        ${hot ? `if (edge < 0.25 + 0.6 * a - 0.35) discard;
-        float heat = smoothstep(0.3, 0.7, a * 0.6 + b * 0.4) + 0.35 * uMore;
-        vec3 c = mix(vec3(1.0, 0.12, 0.012), vec3(2.8, 1.05, 0.2), heat) * (0.75 + 0.25 * edge);
+        ${hot ? `if (edge < 0.9 * b - 0.1) discard;
+        float heat = smoothstep(0.38, 0.68, a * 0.5 + b * 0.5) * (0.8 + 0.4 * uMore);
+        vec3 c = mix(vec3(0.5, 0.045, 0.006), vec3(1.35, 0.3, 0.03), smoothstep(0.0, 0.5, heat)); c = mix(c, vec3(2.4, 0.95, 0.18), smoothstep(0.55, 1.1, heat)) * (0.6 + 0.4 * edge);
         gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);` : `float foam = smoothstep(0.38, 0.66, a * 0.5 + b * 0.5 + 0.1 * t);
         vec3 light = uSoft * 1.6 + uSunny * (0.3 + 0.35 * abs(dot(normalize(vN), uWay)));
         vec3 c = mix(vec3(0.16, 0.27, 0.24), vec3(0.72, 0.78, 0.74), foam) * light;
@@ -343,4 +343,107 @@ export class Steady {
 
   // Resten av lydene i banen stopper av seg selv, men denne går i sløyfe.
   dispose() { this.stop?.(); this.stop = this.sound = null; }
+}
+
+// Klatter av lava som spruter opp og faller ned igjen. Banen regnes ut i skyggeleggeren.
+export class Spurts {
+  constructor(count = 40) {
+    const ball = new THREE.IcosahedronGeometry(1, 1);
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', ball.attributes.position);
+    this.from = new THREE.InstancedBufferAttribute(new Float32Array(count * 4).fill(-99), 4);
+    this.speed = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+    g.setAttribute('from', this.from);
+    g.setAttribute('speed', this.speed);
+    g.instanceCount = count;
+    this.next = 0;
+    this.count = count;
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { ...air },
+      vertexShader: /* glsl */`
+        attribute vec4 from, speed; uniform float uTime; varying vec3 vP, vN; varying float vAge;
+        void main() {
+          float t = uTime - from.w; vAge = t;
+          vec3 way = speed.xyz - vec3(0.0, 9.0 * t, 0.0), at = from.xyz + speed.xyz * t - vec3(0.0, 4.5 * t * t, 0.0);
+          vec3 along = normalize(way + 1e-4);
+          vec3 p = position * speed.w * smoothstep(0.0, 0.08, t); p += along * dot(p, along) * min(1.4, length(way) * 0.16);
+          if (t < 0.0 || at.y < -0.6) p *= 0.0;
+          vN = position; vP = at + p;
+          gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+        }`,
+      fragmentShader: /* glsl */`
+        varying vec3 vP, vN; varying float vAge;
+        ${DUSTY}
+        void main() {
+          float face = max(dot(normalize(vN), normalize(cameraPosition - vP)), 0.0);
+          vec3 c = mix(vec3(0.9, 0.09, 0.01), vec3(2.8, 1.1, 0.22), smoothstep(0.2, 1.0, face) * smoothstep(2.2, 0.2, vAge));
+          gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.mesh.frustumCulled = false;
+  }
+
+  burst(x, y, z, many, force = 1) {
+    for (let i = 0; i < many; i++) {
+      const [turn, out] = [Math.random() * 6.28, Math.random()];
+      this.from.setXYZW(this.next, x + Math.sin(turn) * 0.3, y, z + Math.cos(turn) * 0.3, air.uTime.value + 0.12 * Math.random());
+      this.speed.setXYZW(this.next, Math.sin(turn) * out * 1.8 * force, (3.4 + 3 * Math.random()) * force, Math.cos(turn) * out * 1.8 * force, 0.06 + 0.13 * Math.random() ** 2);
+      this.next = (this.next + 1) % this.count;
+    }
+    this.from.needsUpdate = this.speed.needsUpdate = true;
+  }
+}
+
+// Løse biter som drysser: blader fra en liane, gnister fra en kjetting, småklosser. tints er fargene, og glow er om de lyser selv.
+export class Bits {
+  constructor(tints, { count = 48, size = 0.07, fall = 0.9, glow = false } = {}) {
+    const paint = (i) => `vec3(${(tints[i] ?? tints[0]).map((k) => k.toFixed(3)).join(', ')})`;
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -1, 0.55, 0, 0, -0.55, 0, 0, 0.55, 0, 0, 0, 0, 1, -0.55, 0, 0], 3));
+    this.from = new THREE.InstancedBufferAttribute(new Float32Array(count * 4).fill(-99), 4);
+    this.speed = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+    g.setAttribute('from', this.from);
+    g.setAttribute('speed', this.speed);
+    g.instanceCount = count;
+    Object.assign(this, { count, next: 0 });
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { ...air }, side: THREE.DoubleSide,
+      vertexShader: /* glsl */`
+        attribute vec4 from, speed; uniform float uTime; varying vec3 vP, vN, vC;
+        void main() {
+          float t = uTime - from.w, seed = speed.w, life = ${glow ? '0.7' : '3.2'};
+          vec3 at = from.xyz + speed.xyz * (1.0 - exp(-2.6 * t)) / 2.6 - vec3(0.0, ${fall.toFixed(2)} * t * ${glow ? 't * 3.0' : 'smoothstep(0.0, 0.8, t)'}, 0.0);
+          at.xz += ${glow ? '0.0' : '0.16'} * vec2(sin(t * 3.1 + seed * 40.0), cos(t * 2.7 + seed * 70.0)) * smoothstep(0.2, 1.0, t);
+          float a = seed * 60.0 + t * (2.0 + 3.0 * seed), b = seed * 90.0 + t * 3.4;
+          vec3 p = position * ${size.toFixed(3)} * (0.7 + 0.6 * fract(seed * 17.0)), n = vec3(0.0, 1.0, 0.0);
+          mat2 u = mat2(cos(a), sin(a), -sin(a), cos(a)), w = mat2(cos(b), sin(b), -sin(b), cos(b));
+          p.yz = u * p.yz; n.yz = u * n.yz; p.xy = w * p.xy; n.xy = w * n.xy;
+          p *= smoothstep(0.0, 0.06, t) * smoothstep(life, life * 0.7, t) * step(0.0, t) * smoothstep(0.3, 0.9, distance(at, cameraPosition));
+          float k = fract(seed * 7.7);
+          vC = k < 0.34 ? ${paint(0)} : k < 0.67 ? ${paint(1)} : ${paint(2)};
+          vN = n; vP = at + p;
+          gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+        }`,
+      fragmentShader: /* glsl */`
+        varying vec3 vP, vN, vC;
+        ${DUSTY}
+        void main() {
+          vec3 c = vC * ${glow ? '1.0' : '(uSoft * 1.2 + uSunny * (0.2 + 0.5 * abs(dot(normalize(vN), uWay))))'};
+          gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.mesh.frustumCulled = false;
+  }
+
+  burst(at, many, force = 1, wide = 0.15) {
+    const any = () => Math.random() * 2 - 1;
+    for (let i = 0; i < many; i++) {
+      this.from.setXYZW(this.next, at.x + any() * wide, at.y + any() * wide, at.z + any() * wide, air.uTime.value + 0.1 * Math.random());
+      this.speed.setXYZW(this.next, any() * 1.6 * force, (0.4 + Math.random()) * force, any() * 1.6 * force, Math.random());
+      this.next = (this.next + 1) % this.count;
+    }
+    this.from.needsUpdate = this.speed.needsUpdate = true;
+  }
 }
