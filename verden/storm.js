@@ -18,7 +18,7 @@ import { Lightning } from './uvaer.js';
 import { pillar } from './strom.js';
 import { HOLE, LEVEL, boat, heightAt, hull, wet, wild } from './sjo.js';
 import { Breaker } from './brott.js';
-import { FOAM, SWELL } from './bolger.js';
+import { FOAM, SWELL, swellHeight } from './bolger.js';
 import { Drowning } from './under.js';
 import { COMES, Chase } from './innhenting.js';
 import { Acid } from './syre.js';
@@ -767,7 +767,10 @@ export class Ride {
       const on = breaker.at(s, w.on ??= {});
       const out = 7 * w.fall ** 2;
       breaker.place(this.x, this.z, on.z + out);
-      on.high = LEVEL + on.y + 0.25 - 9 * w.fall ** 2.2;
+      // Nede ved foten går dønningen fortsatt, slik brott.js tegner den. Følger ikke båten med, havner du under vannet og ser rett gjennom sjøen.
+      const swell = Math.max(...[-2.6, 0, 2.2].map((d) => swellHeight(this.x, this.z + d, air.uTime.value, 0.5, wild.value))) * (1 - smooth(on.y / high, 0.02, 0.2));
+      w.lift = w.lift === undefined ? swell : mix(w.lift, swell, Math.min(1, delta * 8));
+      on.high = LEVEL + on.y + 0.25 + w.lift - 9 * w.fall ** 2.2;
       on.pitch = mix(0.04, on.steep, smooth(w.climb, 0, 0.12)) + 1.15 * smooth(w.fall, 0.1, 0.95);
     }
     this.rumble?.set({ level: 1.2 * smooth(w.time, 0, 4) + 1.8 * (1 - smooth(w.gap, 0, 200)), rate: 0.5 + 0.3 * w.climb, at: [this.x, 14, this.z - Math.max(6, w.gap * 0.5)] });
