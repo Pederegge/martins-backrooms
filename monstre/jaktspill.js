@@ -19,7 +19,7 @@ import { KINDS, Monster } from './monster.js';
 import { MOST_POWER, Sword } from './sverd.js';
 import { BLAST, Blaster, blasterMesh, passes } from './blaster.js';
 import { BITES, SCARES, pick } from './skremsel.js';
-import { meet, seize } from './tak.js';
+import { clutch, meet, seize } from './tak.js';
 import { Fright } from './stemme.js';
 import { Eel } from './aal.js';
 import { CASTING } from '../verden/kamp.js';
@@ -1733,6 +1733,7 @@ export class HuntGame extends Game {
       m.frozen = this.skills.active('frys');
       const reached = m.hunt(delta, m.prey?.at ?? player, this.head, this.forward, this.night);
       if (m.prey && this.crowd.alone(delta, m, reached, m.prey.at, this.bane)) m.prey.hit();
+      const grabs = m.attack?.how.clip === 'Spis' && m.figure.actions.Svelg; // det er slaget der den løfter deg opp og spiser deg
       const caught = m.prey ? false : fair ? this.crowd.strike(delta, m, reached, player) : this.crowd.alone(delta, m, reached, player, this.bane);
       if (m.hunter.state !== before) this.onState(m.hunter.state);
       // Skjæret rundt monsteret viser hvilken evne som virker på det.
@@ -1766,7 +1767,7 @@ export class HuntGame extends Game {
         this.say?.('Shock! Get away!', 2.5);
         continue;
       }
-      this.startScare(m);
+      this.startScare(m, grabs ? 'spist' : undefined);
       return;
     }
     if (this.eel && !this.eel.big && ['lurer', 'sikter', 'stuper'].includes(this.eel.state)) near = Math.min(near, this.eel.near);
@@ -1825,7 +1826,7 @@ export class HuntGame extends Game {
     }
     if (u >= 0 && !s.struck) {
       s.struck = true;
-      figure.play('Angrep', { once: true, fade: 0.03 });
+      figure.play(s.clip ?? 'Angrep', { once: true, fade: s.clip ? 0.12 : 0.03 });
       this.fright.play('smell', 1);
       this.fright.play(s.scream, 1, 0, (monster.kind.pitch ?? 1) ** 0.4);
       this.shudder(1, 600);
@@ -1873,7 +1874,9 @@ export class HuntGame extends Game {
         root.position.y += 0.026 * wild * Math.sin(t * 73);
         root.rotation.z += 0.022 * wild * Math.sin(t * 47);
       }
-      if (u > 0) seize(monster, this.head, mouth.set(dx, 0, dz), u);
+      if (s.held && u > 0.7 && !s.eaten) { s.eaten = true; this.shudder(1, 260); } // gapet lukker seg rundt deg
+      if (s.held) clutch(monster, this.head, mouth.set(dx, 0, dz), t);
+      else if (u > 0) seize(monster, this.head, mouth.set(dx, 0, dz), u);
       if (!this.inVR) {
         const want = Math.atan2(-s.dir.x, -s.dir.z);
         const off = Math.atan2(Math.sin(want - s.yaw), Math.cos(want - s.yaw));

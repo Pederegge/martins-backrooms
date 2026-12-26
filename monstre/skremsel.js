@@ -58,6 +58,13 @@ export const SCARES = {
     path: (t, u) => ({ gap: u < 0 ? 5 : mix(5, 0.95, smooth(u, 0, 0.12)) - 0.75 * smooth(u, 0.75, 1.1), up: u < 0 ? -1.5 : mix(-1.5, 0, smooth(u, 0, 0.12)) }),
   },
 
+  // Den muterte apen har grepet deg med den tykke hånden. Den løfter deg opp til ansiktet, ser på deg, gaper og spiser deg.
+  // Det er apen som flyttes nedover i mørket. Bildet ditt flyttes aldri.
+  spist: {
+    strike: 2.2, scream: 'skrik2', before: [[0, 'smell', 1], [0, 'uhyre', 0.8], [1.45, 'sug', 1], [2.9, 'knas', 1], [3.3, 'knas', 0.7]], swallow: true, calm: true, held: true, clip: 'Svelg',
+    path: (t, u) => ({ gap: mix(mix(0.95, 0.4, smooth(t, 0.1, 1.2)), 0.03, smooth(u, 0.3, 0.72)), up: 0.95 * (1 - smooth(t, 0.1, 1.2)), size: 1 + 0.9 * smooth(u, 0.2, 0.72), black: true, hidden: u > 0.7, lit: u < 0 ? 2.4 : 1, move: 'Hold' }),
+  },
+
   // Ålen har deg i kjeften. Så blir det svart, for du er inni den.
   svelget: {
     strike: NOW, scream: 'skrik2', before: [[0, 'dyp', 1]], swallow: true,
