@@ -3,7 +3,7 @@
 // Er kartet endret siden lyset ble regnet ut, brukes de gamle gangene i stedet, så ingenting ser feil ut.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
-import { FINISH, shared, surface } from './flater.js';
+import { BROKEN, FINISH, shared, surface } from './flater.js';
 import { loadSight, reachOf } from './bakvegg.js';
 import { Furniture } from './moebler.js';
 import { sameJson } from './samme.js';
@@ -77,10 +77,10 @@ const STRETCH = { vegg4: [2 / 2.4, 2 / 2.4], vegg3: [2 / 3.6, 2 / 3.6], feil: [2
 function glowing(rgb) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uRgb: { value: new THREE.Vector3(...rgb) } },
-    vertexShader: `varying float vDist; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vDist = distance(p.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * p; }`,
-    fragmentShader: `uniform vec3 uRgb; uniform vec4 uLevels; varying float vDist;
+    vertexShader: `varying float vDist, vOn; ${BROKEN} void main() { vec4 p = modelMatrix * vec4(position, 1.0); vOn = lampOn(p.xz); vDist = distance(p.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * p; }`,
+    fragmentShader: `uniform vec3 uRgb; uniform vec4 uLevels; varying float vDist, vOn;
       ${FINISH}
-      void main() { gl_FragColor = vec4(finish(mix(uRgb, vec3(1.0), 0.35) * (0.08 + 1.5 * uLevels.x) * (1.0 - 0.7 * fogAmount(vDist))), 1.0);
+      void main() { gl_FragColor = vec4(finish(mix(uRgb, vec3(1.0), 0.35) * (0.08 + 1.5 * uLevels.x * vOn) * (1.0 - 0.7 * fogAmount(vDist))), 1.0);
       #include <colorspace_fragment>
       }`,
   });
