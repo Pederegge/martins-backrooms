@@ -153,16 +153,38 @@ export function skyDome(noise) {
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise; varying vec3 vWay;
       ${DUSTY}
+      // Hvor tett skyene er, fra 0 til 1. Store former, og mindre dotter som driver en annen vei.
+      float cloudAt(vec2 q) {
+        float a = texture2D(uNoise, q * 0.085 + uTime * vec2(0.0018, 0.0009)).r, b = texture2D(uNoise, q * 0.24 - uTime * vec2(0.0012, 0.0024)).g, e = texture2D(uNoise, q * 0.71 + uTime * 0.003).r;
+        return smoothstep(0.36, 0.82, a * 0.62 + b * 0.34 + e * 0.14);
+      }
       void main() {
         vec3 w = normalize(vWay);
         vec3 c = airAt(w);
-        vec2 q = w.xz / (abs(w.y) + 0.28);
-        float a = texture2D(uNoise, q * 0.13 + uTime * vec2(0.0022, 0.0011)).r, b = texture2D(uNoise, q * 0.37 - uTime * vec2(0.0015, 0.003)).g;
-        float cloud = smoothstep(0.32, 0.75, a * 0.7 + b * 0.35);
-        float up = smoothstep(0.02, 0.3, w.y);
-        c *= mix(1.0, 0.62 + 0.75 * cloud, up);
-        c += uGlowing * pow(max(dot(w, uWay), 0.0), 9.0) * (0.35 + 0.5 * cloud);
-        c += uBolt * vec3(0.4, 0.5, 0.62) * cloud * up * (0.4 + b);
+        float up = smoothstep(0.01, 0.26, w.y), near = max(dot(w, uWay), 0.0);
+        if (up > 0.0) {
+          vec2 q = w.xz / (abs(w.y) + 0.28);
+          float open = pow(near, 14.0); // skyene er tynne der sola står
+          float thick = cloudAt(q) * (1.0 - 0.85 * open);
+          // Hvor mye sky det er mellom dette stedet og sola. Det gir skyene en lys og en mørk side.
+          vec2 to = normalize(uWay.xz / (uWay.y + 0.28) - q + 1e-4);
+          float before = cloudAt(q + to * 0.16) * 0.65 + cloudAt(q + to * 0.42) * 0.5;
+          float lit = exp(-before * 2.1), body = smoothstep(0.03, 0.55, thick);
+          vec3 dark = c * (0.5 + 0.22 * lit), bright = c * 0.95 + uGlowing * (0.16 + 0.5 * near * near) + uSunny * 0.035;
+          vec3 cloud = mix(dark, bright, lit * (1.0 - 0.45 * thick));
+          // Tynne kanter mot sola lyser opp.
+          cloud += uGlowing * pow(near, 5.0) * body * (1.0 - body) * 2.2;
+          vec3 gap = c * 1.1;
+          c = mix(c, mix(gap, cloud, body), up);
+          c += uBolt * vec3(0.4, 0.5, 0.62) * thick * up * (0.35 + 0.9 * lit);
+        }
+        c += uGlowing * (pow(near, 9.0) * 0.55 + pow(near, 60.0) * 0.8);
+        // Stråler fra det lyse stedet i skyene. De er lengst der det er hull å slippe gjennom.
+        vec3 side = normalize(cross(uWay, vec3(0.0, 1.0, 0.0))), over = cross(side, uWay);
+        vec2 d = vec2(dot(w, side), dot(w, over));
+        float turn = atan(d.x, -d.y), far = length(d);
+        float ray = texture2D(uNoise, vec2(turn * 0.42 + 0.31, uTime * 0.0016)).r * 0.62 + texture2D(uNoise, vec2(turn * 1.1, 0.4 - uTime * 0.0023)).g * 0.38;
+        c += uGlowing * smoothstep(0.38, 0.8, ray) * smoothstep(0.08, 0.42, far) * exp(-far * 2.0) * smoothstep(-0.2, 0.5, dot(w, uWay)) * smoothstep(2.0, 0.6, abs(turn)) * 0.4;
         gl_FragColor = vec4(tone(c), 1.0);
         #include <colorspace_fragment>
       }`,

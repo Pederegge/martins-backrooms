@@ -75,7 +75,7 @@ function mist() {
         vec2 p = vUv * 2.0 - 1.0; float r = length(p * vec2(1.0, 1.0));
         float drift = 0.85 + 0.15 * sin(p.x * 4.0 + uTime * 0.23) * sin(p.y * 3.0 - uTime * 0.17);
         float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5) / 255.0;
-        gl_FragColor = vec4((vec3(0.062, 0.090, 0.098) + vec3(0.045, 0.0, 0.0) * (0.5 + 0.5 * sin(uTime * 1.9))) * smoothstep(1.0, 0.0, r) * drift * uShow + dither * smoothstep(1.0, 0.5, r) * uShow, 1.0);
+        gl_FragColor = vec4((vec3(0.062, 0.090, 0.098) + vec3(0.045, 0.0, 0.0) * (0.5 + 0.5 * sin(uTime * 1.9))) * pow(max(1.0 - r, 0.0), 1.7) * 1.25 * drift * (0.62 + 0.38 * sin(p.x * 7.0 + 2.0 * sin(p.y * 5.0 + uTime * 0.11)) * sin(p.y * 6.0 + 1.7 * sin(p.x * 4.0 - uTime * 0.09))) * uShow + dither * smoothstep(1.0, 0.5, r) * uShow, 1.0);
         #include <colorspace_fragment>
       }`,
   }));
