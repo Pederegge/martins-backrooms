@@ -18,7 +18,7 @@ from lyder import RATE, band, noise, save, times
 CAST = {'a': 'af_heart', 'b': 'am_puck'}  # to stemmer den kan ha stjålet
 OWN = 'am_onyx'
 # Det den sier bak glasset, og når den er ute og går mot deg. Tallet er hvor ødelagt stemmen er.
-GLASS = [('I am normal chimp.', 0.35), ('Let out me. Please. Me.', 0.5), ('Friend. Friend. Friend.', 0.6), ('I have two arms. Yes.', 0.45), ('Hello, same as me.', 0.4)]
+GLASS = [('Let out me. Please. Me.', 0.5), ('Friend. Friend. Friend.', 0.6), ('I have two arms. Yes.', 0.45), ('Hello, same as me.', 0.4)]
 LOOSE = [('Wait. Wait for me!', 0.4), ("It's me. Your friend.", 0.55), ("Don't run. I am the real one.", 0.75), ('Why are you running?', 0.9)]
 SWITCH = ("I'm your friend. Your friend.", 'Not. Your. Friend.')
 TRUE = ['You let me out.', 'I can see you.', 'I have your voice now.', 'Come back here.']
@@ -122,7 +122,7 @@ def write(name, x, level=0.8):
 
 
 for who in CAST:
-    for kind, lines in (('glass', GLASS), ('ute', LOOSE)):
+    for kind, lines in (('bak', GLASS), ('ute', LOOSE)):
         for i, (text, broken) in enumerate(lines):
             write(f'{kind}{i + 1}-{who}', copied(text, who, broken))
     write(f'skifte-{who}', switch(who), 0.9)

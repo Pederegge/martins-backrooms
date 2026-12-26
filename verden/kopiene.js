@@ -43,7 +43,7 @@ const ALIVE = 24;        // skrittene i gulvet høres så langt unna
 // Kopiene sier det samme høyt, i samme rekkefølge som i verktoy/mimic.py.
 const SAYS = {
   real: ['Ooh ooh!', 'Ooh? Banana?', 'Ooh! Aah!'],
-  copy: ['I am normal chimp.', 'Let out me. Please. Me.', 'Friend. Friend. Friend.', 'I have two arms. Yes.', 'Hello same as me.'],
+  copy: ['Let out me. Please. Me.', 'Friend. Friend. Friend.', 'I have two arms. Yes.', 'Hello same as me.'],
 };
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -207,11 +207,11 @@ export class Copies {
     return this.rooms.filter((r) => !r.done).map((r) => (sure ? r.booths.find((b) => b.real).at : r.centre));
   }
 
-  get shut() { if (this.found) return ''; const n = ROOMS.length - this.freed; return `${n} chimp${n > 1 ? 's' : ''} left`; }
+  get shut() { if (this.found) return ''; const n = ROOMS.length - this.freed; return `${n} ape${n > 1 ? 's' : ''} left`; }
 
   get overtime() { return 'They know where you are!'; }
 
-  get lines() { return this.found ? ['All your', 'friends'] : ['Real chimps', `${this.freed} of ${ROOMS.length}`]; }
+  get lines() { return this.found ? ['All your', 'friends'] : ['Real apes', `${this.freed} of ${ROOMS.length}`]; }
 
   get hunters() { return this.loose.filter((c) => c.up); }
 
@@ -328,7 +328,7 @@ export class Copies {
     if (!this.talk?.length) this.talk = shuffled(SAYS.copy.map((_, i) => i));
     const i = this.talk.pop();
     b.again = 4 + Math.random() * 1.5;
-    game.sound.from(`mimic-glass${i + 1}-${b.cast}`, [b.middle.x, 0.9, b.middle.z], { level: 1.5, reach: 3 });
+    game.sound.from(`mimic-bak${i + 1}-${b.cast}`, [b.middle.x, 0.9, b.middle.z], { level: 1.5, reach: 3 });
     if (!game.note.visible) game.say(`“${SAYS.copy[i]}”`, 2.6);
   }
 

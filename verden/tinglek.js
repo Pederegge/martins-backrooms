@@ -156,7 +156,7 @@ export class BeAThing {
     if (this.state === 'venter') {
       const here = apes.gather();
       if (things.ready && here && (here >= D.apes || apes.fetched || this.time > WAITS)) this.match();
-      else if (this.broken || (this.time > WAITS * 3 && !here)) { if (!this.alone) { this.alone = true; game.say('No chimps came.\nTry again later.', 6); } }
+      else if (this.broken || (this.time > WAITS * 3 && !here)) { if (!this.alone) { this.alone = true; game.say('No apes came.\nTry again later.', 6); } }
       return;
     }
     if (this.state !== 'hjem' && !(this.state === 'slutt' && signing())) this.wait -= delta;
