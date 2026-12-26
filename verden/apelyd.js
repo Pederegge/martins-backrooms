@@ -34,6 +34,7 @@ export class ApeVoice {
     this.still = GAP;
     this.wait = between(QUIET);
     this.mood = mood;
+    game.me?.alive?.say(0.6); // synes i speil
     // Lyden kommer fra din egen munn, rett under øynene.
     game.sound?.from(name, [game.head.x, game.head.y - 0.12, game.head.z], { level: LEVEL * level, rate: rate * (0.97 + 0.06 * Math.random()), reach: 2 });
     return true;
