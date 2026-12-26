@@ -14,9 +14,9 @@ import { Meal } from '../monstre/sluk.js';
 import { KINDS } from '../monstre/monster.js';
 import { STANDS } from '../monstre/spyd.js';
 
-const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'kryper', 'bukk', 'kriger', 'orm', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
+const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'kryper', 'bukk', 'kriger', 'sagmann', 'orm', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
 const ALL = BOSSES.order.length;
-const RECORD = 'bossjakt12'; // en ny rekord begynner når det blir flere bosser
+const RECORD = 'bossjakt13'; // en ny rekord begynner når det blir flere bosser
 const HINT = 14;         // sekunder før du får høre om sverdet igjen
 
 export const map = () => arenaMap('Boss rush', 'bossjakt', (quest) => new BossRush(quest));
@@ -162,6 +162,7 @@ export class BossRush {
       this.prize = this.quest.addItem(boss.prize, this.spot, boss.prize === 'evne' ? free[Math.floor(Math.random() * free.length)] : undefined);
     }
     game.say(`${this.beaten} of ${ALL} beaten!`, 3);
+    game.refill?.(); // fullt magasin til neste boss
     this.state = 'pause';
     this.wait = BOSSES.rest;
   }

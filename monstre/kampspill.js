@@ -652,6 +652,7 @@ export class FightGame extends ScareGame {
         this.flat(bolt.spit ? 'spytt' : 'sjokk', 0.9);
         this.shudder(1, bolt.spit ? 250 : 400);
         this.dazed = bolt.spit ? 0.9 : 1.6;
+        if (bolt.who?.kind.web) this.webbed = 2.6; // spinn: du går tungt en stund
         return true;
       }
     }
@@ -1046,6 +1047,11 @@ export class FightGame extends ScareGame {
     const calls = again ? [] : m.kind.calls ?? [];
     const free = calls.filter((k) => m.figures[k]);
     if (free.length) { this.queue.push(...free); this.most = Math.min(PACKED, (this.most ?? 1) + free.length); }
+    // Skallet sprekker, og det er bare glød igjen.
+    if (m.kind.molten) {
+      for (const o of m.figure.meshes) if (o.name === 'Glød') o.material.userData.glow.setRGB(...m.kind.molten);
+      for (let i = 0; i < 4; i++) this.crowd.onDust({ x: m.hunter.x + Math.sin(i * 1.57), z: m.hunter.z + Math.cos(i * 1.57) }, 1);
+    }
     this.say?.('Now it is angry!', 2.5);
   }
 
