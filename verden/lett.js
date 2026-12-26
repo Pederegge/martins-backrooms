@@ -70,17 +70,20 @@ export const DEEPER = {
   size: (floor) => Math.min(23, 11 + floor),                    // hvor bredt gulvet er, i ruter
 };
 
-// Bossjakt. bosses er bossene etter tur. kind er slaget i KINDS i monstre/monster.js, og de store utgavene står i bossjakt.js.
+// Bossjakt. bosses er bossene etter tur. kind er slaget i KINDS, og bossene står i monstre/bosser.js.
 // helpers er de små som er med, danger og pace hvor farlige og hissige de er.
 export const BOSSES = {
   lives: 5, power: 1, rest: 6,
   order: [
-    { kind: 'storboss', name: 'The big one', danger: 0.1, pace: { pause: 0.8 }, prize: 'sverddel' },
+    { kind: 'golemboss', name: 'The rock', danger: 0.1, pace: { pause: 0.8 }, prize: 'sverddel' },
     { kind: 'sagboss', name: 'The saw', danger: 0.1, pace: { pause: 0.7 }, prize: 'liv' },
-    { kind: 'kryperboss', name: 'The crawler', danger: 0.2, pace: { pause: 0.5, windup: 0.9 }, prize: 'sverddel' },
-    { kind: 'hornboss', name: 'The horned', danger: 0.3, pace: { pause: 0.45, windup: 0.9, steady: 1 }, prize: 'evne' },
-    { kind: 'skjoldboss', name: 'The warrior', danger: 0.4, helpers: ['kryper'], pace: { pause: 0.4, windup: 0.85, steady: 1, together: 2 }, prize: 'liv' },
-    { kind: 'kjempeboss', name: 'The giant', danger: 0.5, helpers: ['liten', 'kryper'], pace: { pause: 0.35, windup: 0.8, steady: 1, together: 2 } },
+    { kind: 'bamseboss', name: 'The teddy', danger: 0.15, pace: { pause: 0.6 }, prize: 'evne' },
+    { kind: 'edderkoppboss', name: 'The spider', danger: 0.25, pace: { pause: 0.45, windup: 0.9, firm: 1.2 }, prize: 'sverddel' },
+    { kind: 'bukkboss', name: 'The ram', danger: 0.3, pace: { pause: 0.4, windup: 0.9, steady: 1, firm: 1.3 }, prize: 'liv' },
+    { kind: 'skjoldboss', name: 'The warrior', danger: 0.4, helpers: ['kryper'], pace: { pause: 0.35, windup: 0.85, steady: 1, together: 2, firm: 1.4 }, prize: 'evne' },
+    { kind: 'ormboss', name: 'The worm', danger: 0.5, pace: { pause: 0.3, windup: 0.8, steady: 1, firm: 1.6 }, prize: 'sverddel' },
+    { kind: 'romboss', name: 'The alien', danger: 0.6, helpers: ['kryper', 'kryper'], pace: { pause: 0.25, windup: 0.78, steady: 1, together: 2, firm: 1.7 }, prize: 'liv' },
+    { kind: 'kjempeboss', name: 'The giant', danger: 0.7, helpers: ['liten', 'kryper'], pace: { pause: 0.2, windup: 0.72, steady: 1, together: 2, firm: 2 } },
   ],
 };
 
