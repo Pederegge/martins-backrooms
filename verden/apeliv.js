@@ -17,6 +17,7 @@ const FACE = 1.35;       // så langt fra ansiktet ditt holder de seg, når de i
 const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch']; // mens de gjør dette, blir de stående selv om du kommer
 const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så lenge klemmen varer
 const AWAY = 2.3;        // og de slår seg ikke ned nærmere enn dette
+const LEANS = 0.22;      // så mye kan du flytte hodet i en klem før den slipper og går unna
 const HUG = 1.02;        // så nær kommer de når de gir deg en klem
 const SPIN = 7;          // så fort kan de snu seg, i radianer i sekundet
 const DETOUR = 0.7;      // sekunder de holder på veien de valgte rundt noe
@@ -199,7 +200,7 @@ export class Mate {
     const near = gap(eye, chimp);
     if (!this.rude && !this.act?.held && !this.aloft) {
       const close = WITH.includes(this.act?.name);
-      const to = this.berth.step(delta, chimp, eye, close ? (this.act.name === 'seek' ? 0 : FACE * 0.8) : place.room ?? FACE, (x, z) => place.free(x, z, this), !close && Boolean(place.yields));
+      const to = this.berth.step(delta, chimp, eye, close ? (this.act.name === 'seek' ? HUG * 0.94 : FACE * 0.8) : place.room ?? FACE, (x, z) => place.free(x, z, this), !close && Boolean(place.yields));
       if (to) Object.assign(chimp, to);
     }
     // Mens du slåss, går de ut av synsfeltet ditt og bort fra ryggen din, så de ikke står foran det du sikter på eller der du rygger.
@@ -387,10 +388,12 @@ export class Mate {
       if (!this.walk(delta, eye, STROLL * 1.2, HUG)) return { moving: true, look: eye };
       act.there = true;
       act.since = 0;
+      act.eye = V(eye.x, eye.y, eye.z);
       act.length = Infinity;
       this.cry('sjimp-klynk2', 0.7);
     }
     act.since += delta;
+    if (act.eye.distanceTo(eye) > LEANS) return null; // du bøyer deg eller går, og da slipper den
     this.turn(delta, eye.x, eye.z, 8);
     const hug = smooth(act.since, ASKS, ASKS + 0.6);
     if (hug > 0 && !act.hugged) { act.hugged = true; this.onHug?.(this); }
