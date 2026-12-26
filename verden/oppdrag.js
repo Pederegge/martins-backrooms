@@ -392,7 +392,7 @@ export class Quest {
       romskip: 'Find 2 fuel cells.',
       arena: `${this.fight?.friends.ids.length === 0 ? '' : 'Keep your friends alive!\n'}${this.fight?.wave ? 'Get ready!' : 'Pull out the sword.'}`,
       havet: this.single ? 'Find the 3 pearls.' : 'Kiki is not here!\nFind the 3 pearls.',
-      bum: 'One house hides the core.\nRemember the colours!',
+      bum: 'Look inside the houses.\nOne hides the core.',
     }[this.bane.key] ?? '';
     this.game.say(this.single && !this.greeted ? hello(goal) : goal, 6);
     this.greeted = true;
@@ -672,7 +672,7 @@ export class Quest {
         keyPart(pen, i, x, 188, placed ? '#0b130e' : carried ? ON : DIM);
       }
     } else {
-      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
+      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['Gate is open', 'Hurry!'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
       write(pen, lines[0].toUpperCase(), 28, text ? 128 : 64, text ? 34 : 46, DIM, { weight: 700 });
       write(pen, lines[1].toUpperCase(), 28, text ? 194 : 144, lines[1].length > 9 ? 66 : 78, this.chapter?.hurry ? BAD : ON, { weight: 700 });
       // Noen moduser har to tall til, og de står til høyre.
@@ -956,6 +956,7 @@ export class Quest {
         this.core = true;
         game.unlock();
         game.say('You have the core!\nFind the portal.', 5);
+        this.help.show();
       }
     }
     if (this.table && this.carried.size && near(this.table.position.clone().setY(game.head.y), TABLE, 0.6)) this.assemble();

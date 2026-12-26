@@ -1,5 +1,5 @@
 // Lar en agent spille uten å se koden eller fasiten: bare bildet, beskjedene og hvilke lyder som høres hvorfra. Se LESMEG.md.
-// Start:  node sperre/blind/spiller.cjs <port> <bane, modus:navn, sted:navn i tester.js eller ny> [bildemappe] [frø]
+// Start:  node sperre/blind/spiller.cjs <port> <bane, modus:navn eller ny> [bildemappe] [frø]
 // Spill:  curl -s localhost:<port> -d 'turn 90, run 3, click, wait 2'
 const http = require('http'), fs = require('fs'), path = require('path');
 const { open } = require('../lib.cjs');

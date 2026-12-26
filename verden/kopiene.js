@@ -188,6 +188,7 @@ export class Copies {
       room.met = true;
       this.solve(room);
       b.ape.root.visible = false;
+      this.empty(room);
       this.count();
     }
     game.cold = true;
@@ -506,11 +507,22 @@ export class Copies {
     b.friend = true;
     b.ape.root.visible = false;
     this.beam.set(0);
+    this.empty(this.rooms.find((r) => r.booths.includes(b)));
     this.count();
     quest.stage = SAVED + this.rooms.filter((r) => r.done).map((r) => r.i).join('');
     quest.save();
     game.say('They moved Bo!\nFind him again.', 3.5);
     quest.help.show(); // rommet han er i nå, ligger et annet sted
+  }
+
+  // Rommet er ferdig. Cellene blir tomme, ellers står man og prøver platene der inne en gang til.
+  empty(room) {
+    for (const o of room.booths) {
+      if (o.loose || o.open) continue;
+      o.known = true;
+      o.fade = Math.min(o.fade || 1, 1);
+      if (o.ape) o.ape.root.visible = false;
+    }
   }
 
   // Dørene mellom rommene.

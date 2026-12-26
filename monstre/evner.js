@@ -91,7 +91,7 @@ export class Skills {
     const state = (id) => {
       const s = this.owned.get(id);
       if (s.left > 0) return `active, ${Math.ceil(s.left)} s`;
-      return s.rest > 0 ? `resting, ${Math.ceil(s.rest)} s` : 'ready';
+      return s.rest > 0 ? `resting, ${Math.ceil(s.rest)} s` : this.how && id !== 'sjokk' ? `press ${this.how}` : 'ready';
     };
     const lines = [];
     if (this.chosen) lines.push([SKILLS[this.chosen].name, state(this.chosen), this.ready(this.chosen) || this.active(this.chosen)]);

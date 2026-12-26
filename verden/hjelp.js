@@ -24,9 +24,10 @@ const HARD = 35;            // og så lenge når du har mistet flere liv på ban
 const CALLED = 9;           // i arenaen vet du hva du skal ta, men ikke hvor det er, så der kommer den fort
 const SOON = 6;             // etter at du har mistet et liv
 const [SHOWN, CLEAR, MOST] = [12, 0.6, 45]; // så lenge viser den vei når du ikke følger etter, så tydelig, og så lenge når du gjør det
-const [FRONT, OVER] = [3.2, 0.5]; // så langt foran deg flyr Mango, og så høyt over tingen når du er framme
+const [FRONT, OVER] = [4.2, 0.5]; // så langt foran deg flyr Mango, og så høyt over tingen når du er framme
 const [LEADS, SITS] = [22, 14]; // når tiden er ute: så lenge flyr den foran, og så lenge hviler den imellom
 const GASP = 20;            // sekunder med luft igjen når Mango svømmer til boblene
+const SKIM = -2.5;          // så høyt oppe svømmer den over noe stort
 const WELL = -11;           // så dypt i boblene peker den, i meter
 const FOUND = 1.6;          // er du så nær, viser de ikke lenger vei
 const [WARM, GREEN] = [[1, 0.72, 0.3], [0.3, 1, 0.55]];
@@ -77,7 +78,7 @@ export class Help {
     const { quest, bane } = this;
     const { chapter, dive, clues } = quest;
     if (this.gasping) return dive.springs.map(([x, z]) => new THREE.Vector3(x, WELL, z));
-    const gates = () => bane.things.filter((t) => t.type === 'portal' && t.locked).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
+    const gates = () => bane.things.filter((t) => t.type === 'portal' && (t.locked || quest.core)).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
     if (chapter) return chapter.found ? gates() : chapter.wanted ?? [];
     if (quest.fight) return quest.fight.wanted;
     if (quest.needs) {
@@ -154,6 +155,7 @@ export class Help {
     // Kommer du nærmere, blir den med deg videre.
     if (this.far < this.near - 0.5 && this.led < MOST) Object.assign(this, { near: this.far, left: Math.max(this.left, SHOWN * 0.7) });
     this.fly(!scared && this.left > 0);
+    this.shine(this.left && this.goal !== quest.chapter?.door ? goals.filter((g) => this.goal && g.distanceTo(this.goal) < 0.1) : []);
     if (!this.left) this.mesh.visible = false;
   }
 
@@ -220,12 +222,21 @@ export class Help {
     const open = this.open = Boolean(quest.dive || (quest.chapter && !quest.chapter.ways && bane.key !== 'kopiene'));
     let best = null;
     for (const goal of same ? [same] : goals) {
-      const way = open ? { far: goal.distanceTo(head), path: [goal] } : quest.chapter?.ways ? this.around(quest.chapter.ways, goal) : this.through(at, goal);
+      const way = open ? { far: goal.distanceTo(head), path: quest.dive ? this.over(goal) : [goal] } : quest.chapter?.ways ? this.around(quest.chapter.ways, goal) : this.through(at, goal);
       if (way && (!best || way.far < best.far)) best = { ...way, goal };
     }
     this.goal = best?.goal ?? (goals.length ? null : undefined);
     this.path = best?.path ?? [];
     this.far = best?.far ?? Infinity;
+  }
+
+  // Ligger hvalen, hodet eller vraket i veien, svømmer Mango over.
+  over(goal) {
+    const { game: { head }, bane: { massive } } = this;
+    const clear = (a, b) => !massive || massive.sees(a, b);
+    if (clear(head, goal)) return [goal];
+    const above = new THREE.Vector3(goal.x, SKIM, goal.z);
+    return clear(head, above) ? [above, goal] : [new THREE.Vector3(head.x, SKIM, head.z), above, goal];
   }
 
   // Veien gjennom rutene på kartet.
