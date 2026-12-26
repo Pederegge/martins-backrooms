@@ -43,6 +43,7 @@ const LOUD = 3.2;        // så høyt den snakker når den er ute
 const BO = FRIENDS[0];   // han sitter i alle rommene. Pip er med fra øya
 const HEARS = 9;         // så nær rommet må du stå for at de hører deg klappe
 const [THINKS, BEAT] = [0.55, 0.42]; // sekunder før de klapper tilbake, og mellom klappene
+const PUZZLED = 25;      // sekunder foran burene før du får høre hvordan du finner ham
 const RAISED = 3;        // så lenge holder Bo hånda oppe
 const JOY = 0.9;         // så lenge er han fri før strålen kommer
 const [HIGH, GONE] = [0.75, 2.8]; // så høyt henger han mens Pip jobber, og så lenge varer det når ingen stopper strålen
@@ -136,7 +137,7 @@ export class Copies {
     friends.stay = LEADS;
     friends.scares = () => this.hunters.map((c) => c.hunter);
     if (Math.random() < 0.3) quest.addItem('liv', V(27 * CELL + 1, 0.55, 19 * CELL + 1));
-    game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', 'straale', 'loft', 'kroppsfall', 'klapp-2', 'rop-bo', ...WORDS); // så de er klare
+    game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', 'straale', 'loft', 'kroppsfall', 'klapp-2', 'apeop-bo', ...WORDS); // så de er klare
     prepare().catch(() => {}); // sier fra selv hvis den mangler
     bane.freeze();
     loadApes().then((file) => { if (!this.gone) this.fill(file); }).catch((error) => { console.error(error); game.onTrouble(error); });
@@ -280,6 +281,9 @@ export class Copies {
     const { game } = this;
     const { head } = game;
     if (far < 8.5 && !room.met && !this.bane.wallsBetween(head.x, head.z, room.centre.x, room.centre.z)) { room.met = true; game.say(room.hint, 4); }
+    // Finner du ikke ut hvem som er ekte, kommer Mango på knepet dere har sammen.
+    if (room.met && !room.done && far < 8.5) room.puzzled = (room.puzzled ?? 0) + delta;
+    if (room.puzzled > PUZZLED && !room.asked && !game.note.visible) { room.puzzled = 0; game.say(game.inVR ? 'Clap twice!\nOnly Bo will wave.' : 'Press K twice to clap!\nOnly Bo will wave.', 5); }
     if (this.quest.claps?.twice && far < HEARS && !room.done) this.clapped(room);
     // Bare den du står nærmest, snakker. Ellers sier de alt i munnen på hverandre.
     const gap = (b) => Math.hypot(b.middle.x - head.x, b.middle.z - head.z);
@@ -334,7 +338,7 @@ export class Copies {
     const at = [b.middle.x, 0.9, b.middle.z];
     const copy = !b.real;
     const odd = copy && room.i < 2;
-    game.sound.from('rop-bo', at, { level: 0.7, rate: odd ? 0.72 : 1, reach: 3 });
+    game.sound.from('apeop-bo', at, { level: 0.7, rate: odd ? 0.72 : 1, reach: 3 });
     if (odd && room.i) game.sound.from('hvisking', at, { level: 0.8, rate: 0.8, reach: 2 });
     if (room.i) return;
     if (copy) { this.pretend(b); return; }
@@ -381,7 +385,7 @@ export class Copies {
     for (const b of room.booths) {
       if (!b.ape || b.open) continue;
       if (!b.real) b.clap = { time: -0.13 * late++, done: 0, times: 2 };
-      else if (room.asked > 1) b.clap = { time: -0.7, done: 0, times: 0 };
+      else b.clap = { time: -0.7, done: 0, times: 0 };
     }
   }
 
@@ -394,7 +398,7 @@ export class Copies {
     const t = clap.time - THINKS;
     if (!clap.times) {
       // Han kjenner deg igjen, og løfter hånda.
-      if (t >= 0 && !clap.done) { clap.done = 1; game.sound.from('rop-bo', [middle.x, 1, middle.z], { level: 1.4, reach: 5 }); }
+      if (t >= 0 && !clap.done) { clap.done = 1; game.sound.from('apeop-bo', [middle.x, 1, middle.z], { level: 1.4, reach: 5 }); }
       const up = THREE.MathUtils.smoothstep(t, 0, 0.5) * (1 - THREE.MathUtils.smoothstep(t, RAISED, RAISED + 0.5));
       ape.update(delta, game.head, { look: game.head, mood: 'happy', hands: up > 0.02 ? { L: ape.spot(0.36 * s, (0.4 + 0.95 * up) * s, 0.2 * s) } : null });
       if (t > RAISED + 0.5) b.clap = null;

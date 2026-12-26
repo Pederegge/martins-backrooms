@@ -1,5 +1,5 @@
 // Finner nye steder til tingene man samler på, så ingen runde er lik den forrige.
-import { SIZE, cellIndex } from './bane.js';
+import { CELL, SIZE, cellIndex } from './bane.js';
 import { REACH } from './lett.js';
 
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -47,12 +47,17 @@ export function newSpots(bane, random = Math.random) {
   // Et hemmelig rom har fortsatt noe i seg. Evnene som er gjemt der, blir der.
   const sunk = bane.sea; // på havbunnen ligger alt nede i vannet
   const parts = [...(zones ?? [])].sort(() => random() - 0.5); // delene av banen som venter på en nøkkeldel
+  // Den nærmeste nøkkeldelen skal man se med en gang man er ute av døra.
+  const door = zones && [...steps.keys()].filter((i) => steps[i] > 0 && !base.has(i)).sort((a, b) => steps[a] - steps[b])[0];
+  const middle = (i) => [(i % SIZE + 0.5) * CELL, (Math.floor(i / SIZE) + 0.5) * CELL];
   for (const t of moving) {
     if (sunk && t.type === 'perle') continue; // de har alt fått nye plasser, se sinkPearls
     if (t.type === 'evne' && steps[cellIndex(t.x, t.y)] < 0) continue;
     const taken = [...spots].map(([other, at]) => ({ ...at, need: other.type === t.type ? apart : 3 }));
     const [from, to] = (t.type === 'bit' && parts.pop()) || [0, far];
-    const open = cells.filter(({ i }) => steps[i] >= from && steps[i] <= to);
+    const near = cells.filter(({ i }) => steps[i] >= from && steps[i] <= to);
+    const seen = zones && t.type === 'bit' && from === zones[0][0] ? near.filter(({ i }) => !bane.wallsBetween(...middle(door), ...middle(i))) : [];
+    const open = seen.length ? seen : near;
     let best = null;
     for (let i = 0; i < 40 && open.length; i++) {
       const c = open[Math.floor(random() * open.length)];

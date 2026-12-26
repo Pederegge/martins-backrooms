@@ -7,8 +7,8 @@ import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
 import { AFLOAT, Arms, FALLS, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
 import { Water } from './vann.js';
-import { sealed } from './laaser.js';
-import { leadsBack } from './moduser.js';
+import { firstVisit, sealed } from './laaser.js';
+import { isMode, leadsBack } from './moduser.js';
 import { Quest } from './oppdrag.js';
 import { Together } from './sammen.js';
 import { NameTag } from './eier.js';
@@ -998,6 +998,11 @@ export class Game {
         const [px, pz] = [(t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z];
         const ahead = px * this.forward.x + pz * this.forward.z > 0.1;
         if (this.reversing || (this.shy === t && !ahead)) { this.shy = t; continue; }
+        if (isMode(t.to) && !isMode(this.bane.key) && firstVisit()) { // Kiki først, modusene etter den første banen
+          if (this.shy !== t) this.say('Find Kiki first!', 3);
+          this.shy = t;
+          continue;
+        }
         if (!(this.quest && leapsIn(this.quest, t))) this.startTrip('kart', t);
         return;
       }

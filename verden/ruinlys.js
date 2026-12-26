@@ -179,7 +179,8 @@ export function cards(map, { sway = 0, pale = 0.35, bright = 1.4 } = {}) {
       ${DUSTY}
       void main() {
         vec4 t = texture2D(uMap, vUv);
-        float a = (t.a - 0.4) / max(fwidth(t.a), 0.0001) + 0.5;
+        // Helt inntil øynene blir bladene borte, så du ser ut når du gjemmer deg i dem.
+        float a = (t.a - mix(1.05, 0.4, smoothstep(0.7, 2.1, distance(vP, cameraPosition)))) / max(fwidth(t.a), 0.0001) + 0.5;
         if (a < 0.05) discard;
         vec3 c = mix(t.rgb, vec3(dot(t.rgb, vec3(0.35, 0.5, 0.15))), uPale) * vTint * uBright * (0.35 + 0.65 * smoothstep(0.35, 0.95, t.a));
         vec3 n = normalize(vN);

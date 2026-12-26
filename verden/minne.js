@@ -1,5 +1,5 @@
 // Et minne. Du tar opp noe en av vennene har mistet, og et øyeblikk er du tilbake i jungelen, med bein og alt.
-// Det er ettermiddag og sol mellom trærne, og du ser hvem den vennen er. Stemmen er din egen. Hvert minne er koselig først og litt trist til slutt.
+// Det er ettermiddag og sol mellom trærne, og du ser hvem den vennen er. Det du husker, står som tekst. Hvert minne er koselig først og litt trist til slutt.
 import * as THREE from 'three';
 import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
@@ -18,30 +18,29 @@ const DUSK = 0.1;       // sola står lavt
 const NIGHT = 0.8;
 const smooth = THREE.MathUtils.smoothstep;
 
-// Hvert minne: hvem det handler om, hvor de andre sitter, og når ordene kommer. talk er [sekund, lyd, tekst, sekunder].
+// Hvert minne: hvem det handler om, hvor de andre sitter, og når ordene kommer. talk er [sekund, tekst, sekunder].
 // gone er når de blir borte, og bare tingen ligger igjen der vennen satt.
 // play er det de gjør i minnet. Den kalles i hvert bilde med minnet, sekundene og tiden siden sist, etter at apene er flyttet på.
 const STORIES = {
   // Bo er stor og passer på alle. Du fryser, og han rekker deg enden av skjerfet sitt.
   scarf: {
-    who: 0, long: 16.4, gone: 13.2,
+    who: 0, long: 8.8, gone: 6.1, // det første minnet, og da er du på vei ut. Det skal være over før du rekker å bli utålmodig
     sit: { 0: [0.06, -1.3], 2: [-1.0, -1.7], 1: [1.25, -1.75] }, // målt fra deg
-    talk: [[1.0, 'skjerf1', '“That’s Bo.\nMy big friend.”', 2.6], [4.4, 'skjerf2', '“I was cold.\nHe shared his scarf.”', 3], [8.6, 'skjerf3', '“Bo takes care\nof everyone.”', 2.6], [13.6, 'skjerf4', '“Who takes care\nof Bo now?”', 2.8]],
-    gives: [4.6, 7.8],      // Bo rekker deg enden av skjerfet
+    talk: [[0.5, '“That’s Bo.\nMy big friend.”', 2.2], [2.9, '“I was cold.\nHe shared his scarf.”', 2.7], [6.4, '“Who takes care\nof Bo now?”', 2.1]],
+    gives: [2.4, 5.4],      // Bo rekker deg enden av skjerfet
     play(r) {
-      if (r.at(0.7)) r.owner.begin('beat', { length: 2 });
-      if (r.at(8.6)) r.friend(2).begin('hop', { length: 1.6, low: true });
-      if (r.at(10.0)) r.friend(1).begin('tumble', { length: 1 });
+      if (r.at(0.4)) r.owner.begin('beat', { length: 1.6 });
+      if (r.at(3.6)) r.friend(2).begin('hop', { length: 1.6, low: true });
     },
   },
   // Kiki gir deg en blomst og klapper med deg. Du skal akkurat til å si noe, og så faller Pip ned fra et tre.
   flower: {
-    who: 1, long: 19.8, gone: 16.4,
+    who: 1, long: 15.6, gone: 13,
     sit: { 1: [0.06, -1.3], 0: [-1.15, -1.9], 2: [0.95, -1.75] },
-    talk: [[1.0, 'blomst1', '“That’s Kiki.\nShe gave me a flower.”', 3], [10.0, 'blomst2', '“I wanted to tell her\nsomething nice.”', 2.8], [13.4, 'blomst3', '“Then Pip fell\nout of a tree!”', 2.4], [16.9, 'blomst4', '“I never told her.”', 2.4]],
+    talk: [[1.0, '“That’s Kiki.\nShe gave me a flower.”', 3], [8.0, '“I wanted to tell her\nsomething nice.”', 2.6], [10.9, '“Then Pip fell\nout of a tree!”', 2], [13.3, '“I never told her.”', 2]],
     play(r, t, delta) {
       const [kiki, pip] = [r.owner, r.friend(2)];
-      if (t < 12.7) { pip.up = true; pip.chimp.root.visible = false; }
+      if (t < 10.3) { pip.up = true; pip.chimp.root.visible = false; }
       if (r.at(0.8)) { kiki.begin('offer', { length: 4.4 }); r.petal = keepsake('flower', 0.8); r.petal.scale.setScalar(0.55); r.world.add(r.petal); }
       if (r.petal) {
         // Den går fra hånda hennes og til deg.
@@ -52,47 +51,47 @@ const STORIES = {
         if (r.palm) r.petal.position.copy(r.palm).lerp(mine, smooth(t, 3.4, 4.3));
         r.petal.visible = Boolean(r.palm) && t < 5.4;
       }
-      if (r.at(5.5) || (r.at(8.0) && !r.clapped)) r.clap(1, 2);
-      if (r.at(6.3)) r.game.say('Clap with Kiki!\nTwo times.', 2.6);
+      if (r.at(4.4) || (r.at(6.6) && !r.clapped)) r.clap(1, 2);
+      if (r.at(5)) r.game.say('Clap with Kiki!\nTwo times.', 2.6);
       const { claps } = r.game.quest;
       claps.update(delta);
-      if (claps.twice && t > 5.5 && t < 9.6) { r.clapped = true; r.clap(1, 1); }
-      if (r.at(12.7)) {
+      if (claps.twice && t > 4.4 && t < 7.8) { r.clapped = true; r.clap(1, 1); }
+      if (r.at(10.3)) {
         pip.up = false;
         pip.chimp.root.visible = true;
         pip.chimp.ground += 3.4;
         pip.cry('sjimp-skrik2', 0.8);
       }
-      if (r.at(13.15)) { r.noiseAt('kroppsfall', pip, 0.7); r.game.shudder?.(0.3, 90); pip.begin('knocked', { length: 2.4 }); }
-      if (r.at(14.0)) for (const m of r.mates) if (m !== pip) m.begin('hop', { length: 1.9 });
+      if (r.at(10.75)) { r.noiseAt('kroppsfall', pip, 0.7); r.game.shudder?.(0.3, 90); pip.begin('knocked', { length: 2.4 }); }
+      if (r.at(11.3)) for (const m of r.mates) if (m !== pip) m.begin('hop', { length: 1.9 });
     },
   },
   // Pip er bestevennen din. Han får liv i den gamle radioen, og uten brillene finner han deg bare med hendene.
   glasses: {
-    who: 2, long: 20.4, gone: 16.8,
+    who: 2, long: 14.4, gone: 11.5,
     sit: { 2: [-0.12, -1.3], 1: [1.1, -1.7], 0: [-1.2, -1.8] },
     radio: [0.52, -1.62],
-    talk: [[1.0, 'briller1', '“That’s Pip.\nMy best friend.”', 2.8], [4.4, 'briller2', '“He can fix anything.”', 2.4], [8.6, 'briller3', '“But he sees nothing\nwithout his glasses.”', 3], [17.2, 'briller4', '“Hold on, Pip.\nI have them.”', 3]],
+    talk: [[1.0, '“That’s Pip.\nMy best friend.”', 2.8], [3.4, '“He can fix anything.”', 2.2], [6.8, '“But he sees nothing\nwithout his glasses.”', 3], [11.8, '“Hold on, Pip.\nI have them.”', 2.4]],
     play(r) {
       const pip = r.owner;
       if (r.at(0.6)) pip.begin('hop', { length: 1.8, low: true });
-      if (r.at(3.6)) pip.begin('unpick', { length: 3.6, at: r.radio.position.clone().add(new THREE.Vector3(-0.05, 0.2, 0)) });
-      if (r.at(6.9)) {
+      if (r.at(2.6)) pip.begin('unpick', { length: 2.6, at: r.radio.position.clone().add(new THREE.Vector3(-0.05, 0.2, 0)) });
+      if (r.at(4.9)) {
         // Den virker, og de to andre danser.
         r.noise?.set({ level: 0 });
         r.tune.set({ level: 0.9 });
-        for (const id of [0, 1]) r.friend(id).begin('hop', { length: 2.6 });
+        for (const id of [0, 1]) r.friend(id).begin('hop', { length: 2 });
       }
-      if (r.at(9.6)) r.tune.set({ level: 0 });
-      if (r.at(8.4)) { pip.also.visible = false; pip.begin('grope', { length: 3.4 }); }
-      if (r.at(11.6)) pip.begin('seek'); // en klem
+      if (r.at(7.2)) r.tune.set({ level: 0 });
+      if (r.at(6.7)) { pip.also.visible = false; pip.begin('grope', { length: 2.6 }); }
+      if (r.at(9.2)) pip.begin('seek'); // en klem
     },
   },
   // Det samme en gang til, og nå ser du alt. Strålen var på vei mot deg, og tre par hender dyttet deg ut av den.
   door: {
     long: 10.2, you: { x: 31.9, z: 44.6 }, beam: { x: 30.2, z: 39.6 }, night: true,
     sit: { 1: [-4.6, -4.2], 0: [-4.2, -7.8], 2: [-1.0, -8.6] },
-    talk: [[0.9, 'dor1', '“She told me to run.”', 2], [5.4, 'dor2', '“So I ran.”', 1.8], [8.1, 'dor3', '“Not this time.”', 2]],
+    talk: [[0.9, '“She told me to run.”', 2], [5.4, '“So I ran.”', 1.8], [8.1, '“Not this time.”', 2]],
     play(r, t, delta) {
       const { game: { head, sound }, jungle: { uniforms: u }, story: { beam }, you } = r;
       r.ufo ??= new Ufo(r.world);
@@ -192,7 +191,7 @@ export class Recall extends Glimpse {
     super(game, STORIES[kind].long, done, { clear: true });
     note(`minne-${kind}`); // til samleboka
     Object.assign(this, { kind, story: STORIES[kind], waited: 0, said: 0, mates: [], music: STORIES[kind].night ? 'lobby' : 'hjem' });
-    game.sound.prepare('regn', 'klapp-2', 'kroppsfall', 'musikk-radio', 'skurr', 'straale', 'steg', 'stot', ...this.story.talk.map(([, name]) => `husk-${name}`));
+    game.sound.prepare('regn', 'klapp-2', 'kroppsfall', 'musikk-radio', 'skurr', 'straale', 'steg', 'stot');
     Promise.all([loadApes(), loadJungle(game.renderer)]).then(([file]) => { this.file = file; }).catch((error) => { console.error(error); this.waited = PATIENCE; });
   }
 
