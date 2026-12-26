@@ -86,12 +86,13 @@ export class Monster {
   }
 
   // Ett slag til det kan bli.
-  learn(name, file) {
+  // own er de som har alle bevegelsene sine selv.
+  learn(name, file, own = false) {
     if (this.figures[name]) return;
     const figure = new Figure(file, this.light, { own: true, wet: 1 });
     figure.uniforms.uRim.value = 1.6; // så det synes mot mørket
     figure.spot = this.root.position;
-    if (this.moves) {
+    if (this.moves && !own) {
       const [common, saw] = this.moves;
       figure.teach(name === 'sag' ? saw : common);
       if (name === 'kriger') figure.carry(common.scene.getObjectByName('Spyd'));
@@ -100,6 +101,7 @@ export class Monster {
     // De som ikke vises, trenger ikke regnes ut.
     const { updateMatrixWorld } = figure.root;
     figure.root.updateMatrixWorld = function (force) { if (this.visible) updateMatrixWorld.call(this, force); };
+    figure.actions.Løp ??= figure.actions.Gå; // bamsen har bare én gange
     figure.root.visible = false;
     this.root.add(figure.root);
     this.figures[name] = figure;
@@ -116,6 +118,7 @@ export class Monster {
     for (const f of Object.values(this.figures)) f.root.visible = f === this.figure;
     this.reload = 3;
     this.figure.uniforms.uCut.value = 0;
+    for (const o of this.figure.meshes) { const tint = this.kind.tint?.[o.name]; if (tint) o.material.color.setRGB(...tint); const glow = this.kind.glow?.[o.name]; if (glow) o.material.userData.glow.setRGB(...glow); }
     this.weight.reset();
     this.heal();
     this.harden(this.danger);
@@ -125,11 +128,13 @@ export class Monster {
   heal() {
     this.gather();
     this.health = this.kind.health * (this.kind.health < BIG ? this.grit : 1);
+    this.whole = null; // hvor mye en boss begynte med, når det er mindre enn vanlig
     this.armour = this.kind.armour ?? 0;
     this.poise = poiseOf(this.kind); // hvor mye som skal til før det mister balansen
     this.opened = this.roar = 0;
     this.fury = this.due = false;
     this.trick = null;
+    this.nth = this.looked = this.high = 0; // hvilket angrep en boss er kommet til, og hvor høyt over bakken den er
     this.arm(true);
     this.shield = this.guard ? this.kind.shield ?? 0 : 0;
     if (this.shield) { this.guard.aside = this.guard.kick = 0; this.guard.wear(this.shield, this.kind.shield); }
@@ -197,7 +202,7 @@ export class Monster {
   collapse() {
     const { figure, hunter, kind, tipWay } = this;
     const { bane } = hunter;
-    if (hunter.swimming || !figure.now || !figure.bones.Rygg) return;
+    if (kind.own || hunter.swimming || !figure.now || !figure.bones.Rygg) return;
     this.stood = Object.values(figure.bones).map((bone) => [bone, bone.position.clone(), bone.quaternion.clone()]);
     this.bent.length = 0;
     const base = hunter.y - (bane.groundAt?.(hunter.x, hunter.z) ?? 0);
@@ -327,7 +332,8 @@ export class Monster {
 
   show() {
     const { hunter, root } = this;
-    root.position.set(hunter.x + this.slip.x + this.room.x, hunter.y - DEEP * this.sunk, hunter.z + this.slip.z + this.room.z);
+    const high = this.high - (this.kind.droop ?? 0) * this.lean - DEEP * this.sunk * (this.kind.own ? Math.max(1, this.kind.size) : 1);
+    root.position.set(hunter.x + this.slip.x + this.room.x, hunter.y + high, hunter.z + this.slip.z + this.room.z);
     root.rotation.set(0, hunter.turn, 0);
     this.ground();
     if (this.tip !== null && !this.limp) {
@@ -407,6 +413,9 @@ export class Monster {
     const { hunter, figure } = this;
     this.time += delta;
     const caught = hunter.update(delta, player);
+    // I et hopp eller under sanden. Blir det avbrutt, faller den på plass igjen.
+    this.high = this.attack?.lift || this.high * Math.exp(-9 * delta);
+    if (Math.abs(this.high) < 0.005) this.high = 0;
     this.opened = hunter.stun > 0 && !this.away ? Math.max(0, this.opened - delta) : 0;
     this.roar = Math.max(0, this.roar - delta);
     if (this.stall > 0) this.stall -= delta;
@@ -425,7 +434,7 @@ export class Monster {
     } else if (hunter.speed < 0.2) figure.play('Stå');
     else {
       const name = hunter.state === 'lusker' ? 'Gå' : 'Løp';
-      figure.play(name, { speed: hunter.speed / STRIDE[name] / this.kind.size });
+      figure.play(name, { speed: hunter.speed / (this.kind.stride ?? STRIDE)[name] / this.kind.size });
       this.beat('tramp', name === 'Løp' ? 0.9 : 0.5);
     }
     this.pose(delta, eye);
