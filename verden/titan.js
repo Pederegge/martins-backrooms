@@ -247,7 +247,7 @@ export class Titan {
     this.heading += Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)) * Math.min(1, delta * (this.state === 'jager' ? 1.4 : 0.9));
     const { bow, blow } = this;
     this.figure.update(delta, {
-      feet: this.feet, heading: this.heading, look: this.spot, roar: this.roar,
+      feet: this.feet, heading: this.heading, look: this.spot, roar: this.roar, tint: this.tint,
       peek: bow?.much ? { at: bow.at, much: bow.much } : blow?.lean ? { at: blow.at, much: blow.lean } : null,
       reach: bow?.reach ? { side: 'R', at: bow.at, much: bow.reach, hold: 0 } : blow ? { side: blow.side, at: blow.hand, much: blow.much, hold: 0, flat: true } : null,
     });

@@ -63,7 +63,7 @@ export function kelp() {
         float through = pow(1.0 - abs(dot(face, view / d)), 1.5) * (1.3 - 0.7 * thick);
         c = c * thick * (0.55 + 0.45 * abs(face.y + 0.4)) * (vTint * 1.7 + 0.012) + c * c * 5.0 * through * vTint;
         c *= mix(0.45, 1.0, smoothstep(0.0, 0.25, vUv.x)) * mix(0.35, 1.0, smoothstep(0.4, 2.2, d));
-        c = mix(c, uFogColour * (0.02 + vTint), fogAmount(d));
+        c = inSea(mix(c, uFogColour * (0.02 + vTint), fogAmount(d)), vWorld);
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -157,7 +157,7 @@ const fish = () => new THREE.ShaderMaterial({
       vec3 light = vTint + vec3(0.05, 0.075, 0.08);
       vec3 c = skin * light * (0.6 + 0.4 * n.y) + light * glint * 1.3;
       c *= 1.0 - 0.9 * smoothstep(0.1, 0.06, length(vec2(vAt.y - 0.08, vAt.z - 0.66))); // øyet
-      gl_FragColor = vec4(finish(mix(c, uFogColour * 0.2, fogAmount(d))), 1.0);
+      gl_FragColor = vec4(finish(inSea(c * (1.0 - fogAmount(d)), vWorld)), 1.0);
       #include <colorspace_fragment>
     }`,
 });
@@ -195,7 +195,7 @@ export function shaft() {
         float d = length(to);
         float thin = pow(abs(dot(normalize(vOut), to / d)), 1.5);
         float ray = texture2D(uNoise, vec2(vUv.x * 3.0 + uTime * 0.02, uTime * 0.03)).r * texture2D(uNoise, vec2(vUv.x * 7.0 - uTime * 0.03, 0.4)).g;
-        float light = thin * smoothstep(0.1, 0.45, ray) * pow(vUv.y, 1.3) * (1.0 - fogAmount(d)) * smoothstep(0.4, 2.5, d);
+        float light = thin * smoothstep(0.1, 0.45, ray) * pow(vUv.y, 1.3) * smoothstep(1.0, 0.8, vUv.y) * (1.0 - fogAmount(d)) * smoothstep(0.4, 2.5, d);
         gl_FragColor = vec4(vTint * light * 0.32, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -233,6 +233,20 @@ export function bubbles() {
         #include <colorspace_fragment>
       }`,
   });
+}
+
+// Vannet bak alt annet. Det tegnes først, og bare når du er under.
+function depths() {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.ShaderMaterial({
+    uniforms: look.shared, side: THREE.BackSide, depthTest: false, depthWrite: false,
+    vertexShader: `uniform float uDeep; varying vec3 vWay; void main() { vWay = position; gl_Position = uDeep > 0.0 ? projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0) : vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: `varying vec3 vWay; ${look.FINISH} void main() { gl_FragColor = vec4(finish(waterAt(normalize(vWay))), 1.0);
+      #include <colorspace_fragment>
+    }`,
+  }));
+  mesh.renderOrder = -100;
+  mesh.frustumCulled = false;
+  return mesh;
 }
 
 // Det som svever i vannet. Kornene følger med dit du er, så det alltid er noen rundt deg.
@@ -331,8 +345,15 @@ export function buildSea(bane, light) {
   if (jellies.length) out.push(instanced(jellyShape(), jellies, jelly()));
   out.push(instanced(fishShape(), shoals(bane, light), fish()));
   if (shafts.length) for (const wide of [0.75, 1.15]) out.push(instanced(new THREE.CylinderGeometry(wide, wide * 1.9, SEA, 24, 1, true).translate(0, -SEA / 2, 0), shafts, shaft()));
+  // Måneskinnet kommer på skrå ned gjennom flaten, i brede striper mellom de andre lysene.
+  const [slope, beams] = [new THREE.Matrix4().makeShear(0, 0, look.MOON[0] / 0.9, look.MOON[2] / 0.9, 0, 0), []];
+  for (let i = 0; i < 40 && beams.length < 11; i++) {
+    const [x, y] = [6 + (SIZE - 12) * roll(i * 3.1 + 0.2), 6 + (SIZE - 10) * roll(i * 5.7 + 0.6)];
+    if (bane.depthAt(Math.floor(x), Math.floor(y)) === SEA && !beams.some((b) => Math.hypot(b.place[0] - x * CELL, b.place[2] - y * CELL) < 9)) beams.push({ place: [x * CELL, 0, y * CELL, 0.7 + 0.9 * roll(i + 0.4)], tint: [0.075, 0.2, 0.235] });
+  }
+  if (beams.length) out.push(instanced(new THREE.CylinderGeometry(1, 1.5, SEA, 20, 1, true).translate(0, -SEA / 2, 0).applyMatrix4(slope), beams, shaft()));
   if (air.length) out.push(look.billboards(air, bubbles()));
-  out.push(dust());
+  out.push(dust(), depths());
   return out;
 }
 

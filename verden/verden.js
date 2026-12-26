@@ -7,6 +7,7 @@ import * as look from './flater.js';
 import { buildOutdoors } from './ute.js';
 import { DayAndNight } from './dogn.js';
 import { Sunshine } from './sol.js';
+import { buildFittings } from './innredning.js';
 import { furnish } from './stue.js';
 import { Arena } from './arena.js';
 import { loadCrowd } from './publikum.js';
@@ -488,7 +489,7 @@ export async function buildWorld(bane, renderer) {
   // Det meste av Martins kart hentes ferdig, med møbler og lys, se gulerom.js.
   const pictures = LOOKS.map((style, i) => style && { wall: set[`wall${i}`].uniforms.uMap.value, floor: set[`floor${i}`].uniforms.uMap.value });
   const lampsHere = bane.things.filter((t) => t.type === 'lampe' && t.mode !== 'odelagt').map((t) => ({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL, rgb: LAMP_COLOURS[t.colour].rgb, group: lampGroup(t) }));
-  const rooms = bane.furniture ? await Promise.all(['gulerom', 'kjeller'].map((name) => madeRooms(name, renderer, pictures, lampsHere))) : [];
+  const rooms = bane.furniture && !bane.fittings ? await Promise.all(['gulerom', 'kjeller'].map((name) => madeRooms(name, renderer, pictures, lampsHere))) : [];
   const made = rooms.length && rooms.every(Boolean) ? rooms : null;
   if (made) {
     parts.done = (x, y) => isMade(bane.floorAt(x, y));
@@ -564,6 +565,8 @@ export async function buildWorld(bane, renderer) {
   if (bane.floor.includes(GRASS)) { group.add(...buildOutdoors(parts, bane, set)); furnish(parts, bane); }
   if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane, await loadDeep()));
   if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
+  const fittings = bane.fittings ? await buildFittings(bane, light, renderer) : null;
+  if (fittings) group.add(fittings.group);
   if (arena) set.crowd = await loadCrowd();
   if (arena) group.add(...arena.build(parts, set, flames));
   if (arena) group.userData.skip = arena.people.group;
@@ -680,6 +683,7 @@ export async function buildWorld(bane, renderer) {
       sun.update(safe ? 0 : delta); // lyset er pause for sola også
       shine?.update(sun.low);
       if (head) look.shared.uHead.value.copy(head);
+      if (head) fittings?.update(time, delta, head);
       if (head) watchers.update(delta, head, 1 - dim, sun.night);
       if (head) motes.update(delta, head, sun.night, !safe && dim < 0.5 && power.level > 0.3);
       look.shared.uTime.value = time;

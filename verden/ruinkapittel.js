@@ -211,7 +211,7 @@ export class City {
 
   // Båten ved brygga, og jerrykannen et sted på stranden.
   mooring() {
-    this.boat = boatModel(this.world.mats);
+    this.boat = boatModel(this.world.mats, this.world.props);
     this.boat.root.position.set(MOORED.x, 0, MOORED.z);
     this.group.add(this.boat.root);
     const [x, z] = CANS[Math.floor(Math.random() * CANS.length)];
@@ -296,7 +296,11 @@ export class City {
   // Smått som er for langt unna til å synes, tegnes ikke. Lysstrålene over delene ses alltid.
   thin(head) {
     const near = (x, z, far = 38) => Math.hypot(x - head.x, z - head.z) < far;
-    this.boat.root.visible = head.z < 58;
+    const beach = this.open || head.z < WALL.z1;
+    this.boat.root.visible = head.z < 58 && beach; // bak muren til porten går opp
+    if (this.can === 'ligger') this.canMesh.visible = beach;
+    this.world.gate.group.visible = head.z < 95;
+    for (const g of this.guards) g.figure.root.visible = near(g.x, g.z, 50);
     this.switch.group.visible = near(SWITCH.x, SWITCH.z);
     this.power.main.group.visible = near(STATION.x, STATION.z);
     for (const p of this.power.parts) {
@@ -311,8 +315,9 @@ export class City {
     const { head } = game;
     this.time += delta;
     world.fires.listen(game.sound, head);
+    world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
     this.thin(head);
-    if (this.film && this.time > 0.8) { this.film = false; this.quest.finale = new GateFilm(game, this); return; }
+    if (this.film && this.time > 0.8) { this.film = false; this.world.gate.group.visible = this.boat.root.visible = true; this.quest.finale = new GateFilm(game, this); return; }
     if (this.fresh) { this.fresh = false; this.prowl(); }
     if (this.taken) {
       if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }
@@ -361,12 +366,12 @@ export class City {
     } else if (event?.what === 'satt inn') {
       world.gate.show(power.placed);
     } else if (event?.what === 'klikk') {
-      game.sound.from('spak', event.part.mesh.position.toArray(), { level: 1.8, reach: 4 });
+      game.sound.from('spak', event.part.mesh.position.toArray(), { level: 0.9, reach: 4 });
       game.shudder(1, 160);
       this.sparks(event.part.mesh.position);
       if (power.stage === 'bryter' || power.parts.every((p) => p.slide === 1)) game.say(game.inVR ? 'Pull the big lever!' : 'Hold SPACE by the lever', 4);
     } else if (event?.what === 'strøm') {
-      game.sound.from('loft', power.main.grip.toArray(), { level: 2, reach: 6 });
+      game.sound.from('loft', power.main.grip.toArray(), { level: 1.3, reach: 6 });
       game.shudder(1, 500);
       world.gate.show(3);
       this.switch.live = true;
@@ -383,7 +388,7 @@ export class City {
         this.open = true;
         world.gate.goal = 1;
         game.sound.shine('stor', 16);
-        game.sound.from('spak', [SWITCH.x, 1, SWITCH.z], { level: 1.8, reach: 5 });
+        game.sound.from('spak', [SWITCH.x, 1, SWITCH.z], { level: 0.9, reach: 5 });
         game.shudder(1, 220);
         this.titan.call(2.6);
         game.say('Run to the beach!', 5);

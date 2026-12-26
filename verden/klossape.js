@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { Pile, grit } from './ruinlys.js';
 import { blocky } from './dagslys.js';
-import { sounding } from './dyr.js';
 
 const { clamp, smoothstep } = THREE.MathUtils;
 
@@ -161,7 +160,7 @@ export class Hoppers {
         const scared = far < 1.7;
         // Den snur seg mot deg når du er i nærheten.
         if (far < 7 && !scared) { const want = Math.atan2(dx, dz); a.turn += Math.atan2(Math.sin(want - a.turn), Math.cos(want - a.turn)) * smoothstep(delta * 6, 0, 1.4); }
-        if (scared && !a.scared) { sounding(game.sound, 'klossdyr', [a.x, a.y + 0.4, a.z], { level: 0.6, rate: 0.9 + 0.4 * a.seed, reach: 3 }); if (far < 1.1) game.shudder?.(0.2, 40); }
+        if (scared && !a.scared) { game.sound?.from('klossdyr', [a.x, a.y + 0.4, a.z], { level: 0.5, rate: 0.9 + 0.3 * a.seed, reach: 3 }); if (far < 1.1) game.shudder?.(0.2, 40); }
         a.scared = scared;
         if (scared ? a.landed > 0.04 : a.wait < 0) {
           let turn = scared ? Math.atan2(-dx, -dz) + (Math.random() - 0.5) : Math.random() * 6.28;

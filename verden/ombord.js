@@ -5,7 +5,7 @@ import { CELL } from './bane.js';
 import * as look from './flater.js';
 import { loadBaked } from './metall.js';
 
-const FILE = 'ombord';
+const FILE = 'ombord2';
 const CHUNK = 14;         // så store biter deles det i, i meter
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const LAYERS = [0.35, 1.2, 2.2, 3.4]; // høydene lyset måles i
@@ -173,19 +173,20 @@ const SPACE = /* glsl */`
     float far = length(fract(p) - 0.25 - 0.5 * r);
     return step(0.86, r.x) * smoothstep(0.16, 0.02, far) * (0.3 + 0.7 * r.z);
   }
-  vec3 space(vec3 d) {
-    float a = uTime * 0.004; d.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * d.xz; // skipet dreier sakte
-    vec2 at = vec2(atan(d.z, d.x) * 0.159, d.y * 0.4);
-    float band = exp(-pow((d.y - 0.25 * d.x + 0.1) * 2.6, 2.0));
+  vec3 space(vec3 d, vec3 out_, float seed) {
+    vec3 sky = d;
+    float a = uTime * 0.004; sky.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * d.xz; // skipet dreier sakte
+    vec2 at = vec2(atan(sky.z, sky.x) * 0.159, sky.y * 0.4);
+    float band = 0.35 + 0.65 * exp(-pow((sky.y - 0.25 * sky.x + 0.1) * 2.6, 2.0));
     float cloud = texture2D(uNoise, at * 2.0).r * 0.6 + texture2D(uNoise, at * 5.0 + 0.3).g * 0.4;
-    vec3 c = band * smoothstep(0.35, 0.8, cloud) * mix(vec3(0.10, 0.16, 0.3), vec3(0.34, 0.2, 0.22), smoothstep(0.4, 0.7, cloud));
-    c += vec3(0.9, 0.95, 1.0) * (star(d, 60.0) + 0.6 * star(d.zxy, 110.0) * (0.4 + band));
-    // En stor, stripete planet med ring, lyst opp fra siden. Den er på begge sider av skipet, så alle vinduer har noe å vise.
-    for (int i = 0; i < 2; i++) {
-      vec3 way = i == 0 ? normalize(vec3(0.72, -0.12, -0.68)) : normalize(vec3(-0.6, 0.08, 0.8));
-      float big = i == 0 ? 0.46 : 0.2;
+    vec3 c = band * smoothstep(0.35, 0.8, cloud) * mix(vec3(0.14, 0.24, 0.46), vec3(0.5, 0.26, 0.3), smoothstep(0.4, 0.7, cloud));
+    c += vec3(1.4, 1.5, 1.6) * (star(sky, 60.0) + 0.7 * star(sky.zxy, 110.0) * (0.4 + band));
+    // En stor, stripete planet med ring, eller en liten og blå. Den ligger rett utenfor vinduet, litt til siden, så alle har noe å vise.
+    {
+      int i = seed < 0.6 ? 0 : 1;
+      vec3 way = normalize(out_ + vec3(out_.z, 0.0, -out_.x) * (fract(seed * 7.1) - 0.5) * 0.9 + vec3(0.0, 0.16 + 0.22 * fract(seed * 3.3), 0.0));
+      float big = i == 0 ? 0.34 : 0.17;
       vec3 side = normalize(cross(way, vec3(0.2, 1.0, 0.1))), up = cross(side, way);
-      if (dot(d, way) < 0.3) continue;
       vec2 q = vec2(dot(d, side), dot(d, up)) / dot(d, way) / big;
       float r = length(q);
       vec3 sun = normalize(vec3(-0.75, 0.45, 0.5));
@@ -273,7 +274,7 @@ export function panes(windows) {
         vec3 d = vWorld - cameraPosition; float far = length(d); d /= far;
         vec3 own = vec3(d.x * vTurn.x - d.z * vTurn.y, d.y, d.x * vTurn.y + d.z * vTurn.x); // sett rett på vinduet
         if (own.z > 0.0) discard;
-        vec3 c = vInfo.y < 0.5 ? space(d) : watched(own, vAt, vInfo.x);
+        vec3 c = vInfo.y < 0.5 ? space(d, -vec3(vTurn.y, 0.0, vTurn.x), vInfo.x) : watched(own, vAt, vInfo.x);
         // Tykt glass: rommet speiler seg svakt, og kanten er mørk.
         vec3 n = vec3(vTurn.y, 0.0, vTurn.x);
         float rim = pow(1.0 + own.z, 4.0);

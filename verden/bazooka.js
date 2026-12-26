@@ -12,18 +12,35 @@ function model(mats) {
   const pile = new Pile();
   const [green, dark, bare] = [[0.62, 0.72, 0.42], [0.3, 0.3, 0.32], [1.0, 0.92, 0.8]];
   // Løpet ligger langs z, og munningen er mot minus z. Hånden er ved origo.
-  pile.rod([0, 0.13, 0.62], [0, 0.13, -0.62], 0.068, green, 14);
-  pile.rod([0, 0.13, -0.56], [0, 0.13, -0.68], 0.088, dark, 14);
-  pile.rod([0, 0.13, 0.5], [0, 0.13, 0.72], 0.078, dark, 14);
-  for (const z of [-0.3, 0.06, 0.4]) pile.rod([0, 0.13, z + 0.018], [0, 0.13, z - 0.018], 0.077, bare, 14);
-  pile.box([0, 0.02, 0], [0.034, 0.15, 0.05], { tint: dark, turn: new THREE.Matrix4().makeRotationX(0.25) });
-  pile.box([0, 0.02, -0.24], [0.032, 0.13, 0.04], { tint: dark });
-  pile.box([0, 0.055, -0.06], [0.014, 0.012, 0.11], { tint: dark });
-  pile.box([0, 0.225, -0.2], [0.03, 0.05, 0.16], { tint: dark });
-  pile.box([0.085, 0.13, 0.16], [0.02, 0.07, 0.16], { tint: [1.3, 0.35, 0.2] });
+  pile.tube([0, 0.13, 0.62], [0, 0.13, -0.6], 0.066, green, 28);
+  // Munningen og trakten bakpå utvider seg.
+  pile.tube([0, 0.13, -0.56], [0, 0.13, -0.68], 0.07, dark, 28, 0.09);
+  pile.tube([0, 0.13, 0.56], [0, 0.13, 0.78], 0.07, dark, 28, 0.112);
+  for (const z of [-0.52, -0.3, 0.06, 0.4, 0.56]) pile.tube([0, 0.13, z + 0.014], [0, 0.13, z - 0.014], 0.074, bare, 28);
+  // Varmeskjoldet mot kinnet, med hull.
+  pile.tube([0, 0.133, 0.36], [0, 0.133, 0.1], 0.079, [0.5, 0.36, 0.26], 28);
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) pile.box([s * 0.068, 0.17, 0.13 + i * 0.05], [0.012, 0.012, 0.026], { tint: [0.08, 0.08, 0.08], turn: new THREE.Matrix4().makeRotationZ(s * -0.5) });
+  // Grepet, avtrekkeren og håndtaket foran.
+  pile.tube([0, 0.07, -0.004], [0, -0.065, 0.034], 0.02, dark, 14, 0.023);
+  pile.tube([0, 0.07, -0.24], [0, -0.05, -0.236], 0.018, dark, 14, 0.021);
+  pile.box([0, 0.066, -0.06], [0.022, 0.03, 0.2], { tint: dark });
+  pile.tube([0, 0.05, -0.05], [0, 0.018, -0.056], 0.006, bare, 8);
+  pile.tube([0, 0.012, -0.018], [0, 0.012, -0.09], 0.005, dark, 8);
+  pile.tube([0, 0.012, -0.09], [0, 0.05, -0.1], 0.005, dark, 8);
+  // Skulderstøtten.
+  pile.box([0, 0.035, 0.27], [0.05, 0.03, 0.17], { tint: [0.34, 0.27, 0.2] });
+  pile.box([0, 0.055, 0.2], [0.02, 0.05, 0.03], { tint: dark });
+  // Kikkerten.
+  pile.tube([-0.07, 0.215, -0.08], [-0.07, 0.215, -0.24], 0.021, dark, 18, 0.026);
+  pile.tube([-0.07, 0.215, -0.235], [-0.07, 0.215, -0.25], 0.031, bare, 18);
+  pile.box([-0.05, 0.19, -0.16], [0.05, 0.022, 0.05], { tint: dark });
+  // Siktet foran, og reima som henger under løpet.
+  pile.box([0, 0.215, -0.5], [0.006, 0.04, 0.008], { tint: bare });
+  let last = [0.03, 0.07, -0.46];
+  for (let i = 1; i <= 9; i++) { const t = i / 9, next = [0.03 + 0.03 * Math.sin(t * 3.14), 0.07 - 0.17 * Math.sin(t * 3.14), -0.46 + 0.96 * t]; pile.box(last.map((c, k) => (c + next[k]) / 2), [0.026, 0.005, Math.hypot(next[1] - last[1], next[2] - last[2]) + 0.006], { tint: [0.42, 0.36, 0.26], turn: new THREE.Matrix4().makeRotationX(-Math.atan2(next[1] - last[1], next[2] - last[2])) }); last = next; }
   const root = new THREE.Group();
   root.add(pile.mesh(mats.iron));
-  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.066, 16).rotateY(Math.PI).translate(0, 0.13, -0.683), new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.DoubleSide }));
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.08, 24).rotateY(Math.PI).translate(0, 0.13, -0.683), new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.DoubleSide }));
   root.add(hole);
   return root;
 }
@@ -36,8 +53,10 @@ export class Bazooka {
     this.root = model(mats);
     group.add(this.root);
     const nose = new Pile();
-    nose.rod([0, 0, 0.16], [0, 0, -0.12], 0.045, [0.55, 0.62, 0.4], 9);
-    nose.add(new THREE.ConeGeometry(0.05, 0.16, 9).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(0, 0, -0.2), [1.3, 0.4, 0.2]);
+    nose.tube([0, 0, 0.16], [0, 0, -0.12], 0.045, [0.55, 0.62, 0.4], 16);
+    nose.tube([0, 0, -0.1], [0, 0, -0.13], 0.05, [1, 0.92, 0.8], 16);
+    for (let i = 0; i < 4; i++) nose.box([0, 0, 0.13], [0.15, 0.006, 0.07], { tint: [0.4, 0.4, 0.4], turn: new THREE.Matrix4().makeRotationZ(i * Math.PI / 4) });
+    nose.add(new THREE.ConeGeometry(0.05, 0.16, 16).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(0, 0, -0.2), [1.3, 0.4, 0.2]);
     this.rocket = nose.geometry();
     this.mats = mats;
     // Siktet: en ring der raketten treffer. Den blir rød når den har målet.

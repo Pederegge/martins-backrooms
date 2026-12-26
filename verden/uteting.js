@@ -89,6 +89,15 @@ export class Things {
   }
 }
 
+// Én ting satt sammen av flere, til noe som flytter på seg. Den tegnes grovere når den er lenger unna enn far.
+export function bunch(shapes, material, list, far = 30) {
+  const things = new Things(shapes, { piece: Infinity });
+  for (const [name, at, how] of list) things.add(name, at, how);
+  const both = new THREE.LOD();
+  for (const [i, p] of [...things.bits.values()][0].entries()) both.addLevel(new THREE.Mesh(p.geometry(), material), i * far, 0.06);
+  return both;
+}
+
 // Myke skygger på bakken under tingene.
 function shadows() {
   return new THREE.ShaderMaterial({

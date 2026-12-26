@@ -207,7 +207,7 @@ const relic = (kind, at, { map, size = 2, colour = [1, 1, 1], blocks = 0, metal 
       vec2 w = vWorld.xz * 0.17 + vWorld.y * vec2(0.19, 0.12);
       float net = texture2D(uNoise, w + uTime * vec2(0.013, 0.009)).r - texture2D(uNoise, w.yx * 1.3 - uTime * vec2(0.011, 0.015)).g;
       float dance = pow(max(1.0 - abs(net) * 6.0, 0.0), 2.0) * max(n.y, 0.0);
-      vec3 c = base * open * (uGlow * light * (1.0 + 0.9 * dance) + vec3(0.7, 0.9, 1.0) * mine + vec3(0.05, 0.12, 0.16) * (0.25 + max(n.y, 0.0)) * (1.0 + 2.0 * dance));
+      vec3 c = base * open * (uGlow * light * (1.0 + 0.9 * dance) + vec3(0.7, 0.9, 1.0) * mine + vec3(0.05, 0.13, 0.17) * (1.0 + uDeep) * (0.25 + max(n.y, 0.0)) * (1.0 + 2.0 * dance));
       c += uGlow * rim * open * (0.012 + 0.1 * fall) * (0.3 + small.g);
       #ifdef METAL
         float bare = (1.0 - grown) * (0.35 + 0.65 * plate) * open, rough = 0.3 + 0.5 * small.g;
@@ -221,7 +221,7 @@ const relic = (kind, at, { map, size = 2, colour = [1, 1, 1], blocks = 0, metal 
         c += uGlow * smoothstep(0.56, 0.5, length(eye)) * pupil * (0.35 + 0.9 * exp(-dot(eye.xy, eye.xy) * 9.0)) * (1.0 + 0.2 * sin(uTime * 0.9));
       #endif
       c *= exp(-pow(d * uFog * 0.72, 1.35));
-      gl_FragColor = vec4(finish(c), 1.0);
+      gl_FragColor = vec4(finish(inSea(c, vWorld)), 1.0);
       #include <colorspace_fragment>
     }`,
 });
