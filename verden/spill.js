@@ -299,6 +299,7 @@ export class Game {
     // Du kan sitte eller stå i stua. Høyden din måles her, og øynene kommer like høyt over bakken uansett.
     this.standing = this.inVR ? Math.max(0.3, this.camera.position.y) : EYES;
     this.sinking = 0;
+    this.fitting = false;
     this.arms.reset();
     this.low = this.footing(start.x, start.y);
     this.lastSafe = null;
@@ -531,7 +532,7 @@ export class Game {
     this.touches();
     this.traces.update(delta);
     this.pushGrass();
-    this.comfort.update(delta, this.inVR && !this.trip && !this.light ? Math.min(1, this.dragged ?? 0) : 0);
+    this.comfort.update(delta, this.inVR && !this.light ? Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0)) : 0);
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
     this.world.arena?.follow(this, delta);
@@ -812,6 +813,7 @@ export class Game {
     if (trip.age < 0) {
       if (trip.time > HANG) trip.speed += GRAVITY * delta;
       this.low -= trip.speed * delta;
+      this.carried = Math.min(1, trip.speed / 8);
       this.plunging.update(-1, this.low - trip.top);
       if (this.low > trip.top) return;
       trip.age = 0;
@@ -824,6 +826,7 @@ export class Game {
     trip.age += delta;
     trip.speed *= Math.exp(-1.7 * delta);
     this.low -= trip.speed * delta;
+    this.carried = Math.min(1, trip.speed / 8);
     this.plunging.update(trip.age, 0);
     if (trip.age < 2.6) return;
     this.endTrip();
@@ -834,6 +837,7 @@ export class Game {
     this.plunging = null;
     this.passage.hide();
     this.trip = null;
+    this.carried = 0;
     this.veil.visible = this.words.visible = false;
   }
 
@@ -1024,6 +1028,8 @@ export class Game {
     this.slings?.draw();
     this.falls(before, still || flying || swimming);
     if (!still) this.dragged = Math.max(flying ? 0.8 : 0.65, 0) * Math.min(1, move.length()) + Math.min(1, this.rushing / 6);
+    // Farten i et tau, og i lufta rett etterpå.
+    if (!still && (swung || this.arms.flung)) this.dragged = Math.max(this.dragged, 0.7 * Math.min(1, (this.slings?.held?.speed ?? this.arms.velocity).length() / 6));
     this.body.position.y = this.low;
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
@@ -1164,8 +1170,12 @@ export class Game {
     }
     // Setter eller reiser du deg i stua, finner spillet rolig den nye høyden din.
     const off = this.camera.position.y - this.standing;
-    this.sinking = Math.abs(off) > 0.3 ? this.sinking + delta : 0;
-    if (this.sinking > 1.5) this.standing = Math.max(0.3, this.standing + Math.sign(off) * Math.min(Math.abs(off), delta * 0.4));
+    // Det gjelder også når en annen får brillene. Har den først begynt, går den helt fram. Er du gjemt i kassen, venter den.
+    this.ducking = Math.max(0, (this.ducking ?? 0) - delta);
+    if (this.ducking || Math.abs(off) < 0.03) this.fitting = false;
+    this.sinking = Math.abs(off) > 0.3 && !this.ducking ? this.sinking + delta : 0;
+    if (this.sinking > 1.5) this.fitting = true;
+    if (this.fitting) this.standing = Math.max(0.3, this.standing + Math.sign(off) * Math.min(Math.abs(off), delta * 0.4));
     if (swimming) this.float(delta, at, bottom);
     else if (this.low <= bottom) {
       this.low += (bottom - this.low) * slow;

@@ -163,6 +163,7 @@ export class Island {
     const speed = this.was ? Math.hypot(head.x - this.was.x, head.z - this.was.z) / Math.max(delta, 0.001) : 0;
     this.was = { x: head.x, z: head.z };
     this.still = speed < 0.22 ? this.still + delta : 0;
+    if (boxed) game.ducking = 0.3; // spillet skal ikke tro at du er blitt lavere
     if (boxed !== this.boxed) {
       this.boxed = boxed;
       this.still = 0;
@@ -345,7 +346,8 @@ export class Island {
       if (this.lost > HUNT + 1) this.escaped();
     }
     this.eye.update(delta, this.level, this.alarm);
-    if (!this.told && this.time > 14 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw coconuts\nat the guards!' : 'Click to throw coconuts\nat the guards', 5); }
+    if (!this.aim && this.time > 10.5 && !this.alarm) { this.aim = true; if (!this.got) game.say(`Find ${RUNES} rune stones.`, 5); }
+    if (!this.told && this.time > 18 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw coconuts\nat the guards!' : 'Click to throw coconuts\nat the guards', 5); }
   }
 
   // Oppdaget. Sirenen går, og alle kommer.

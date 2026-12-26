@@ -70,6 +70,9 @@ const LOOKS = {
   }),
 };
 
+// Bildene av betong og blikk dekker mer enn de to meterne det ble regnet med i Blender.
+const STRETCH = { vegg4: [2 / 2.4, 2 / 2.4], vegg3: [2 / 3.6, 2 / 3.6], feil: [2 / 3.6, 2 / 3.6], gulv3: [2 / 3, 2 / 3], gulv4: [2 / 3, 2 / 3] };
+
 // Ruta i en lampe. Den går ut når strømmen går, som de andre.
 function glowing(rgb) {
   return new THREE.ShaderMaterial({
@@ -146,7 +149,8 @@ function load(name, renderer, walls, lamps) {
       if (tinted) tint(o.geometry, lamps);
       const look = looks[o.material.name];
       // Bildene til veggene er lagret opp ned i forhold til det Blender skriver.
-      if (look) for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+      const [wide, tall] = STRETCH[o.material.name] ?? [1, 1];
+      if (look) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * wide, (1 - uv.getY(i)) * tall);
       const cells = reachOf(o.geometry, tinted && Boolean(look));
       if (look) { meshes.push({ name: o.material.name, near: o.geometry, look, cells }); return; }
       const [how, piece] = o.name.split('-');

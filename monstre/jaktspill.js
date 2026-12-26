@@ -26,6 +26,7 @@ import { CASTING } from '../verden/kamp.js';
 import { FIERCE, GENTLE, MONSTERS } from '../verden/lett.js';
 import { Crowd } from './flokk.js';
 import { Effects } from './virkning.js';
+import { Lurkers } from './husgjest.js';
 import { Bears } from './bamser.js';
 import { Core, Guard, Lesson, Loose, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
 import { Marks, wayOf } from './treff.js';
@@ -250,6 +251,7 @@ export class HuntGame extends Game {
       this.scene.add(this.eel.root);
     }
     this.bears = bears ? new Bears(bearFile, light, bane, this.scene, this.sound.master, this.context, (...how) => this.shudder(...how)) : null;
+    this.lurkers = bears ? new Lurkers(files.vanlig, light, bane, this.scene, this.sound) : null;
     this.heart = 0;
     this.glimt = GLIMPSE[0] * (0.6 + 0.8 * Math.random());
     this.fright ??= new Fright(this.context);
@@ -319,6 +321,8 @@ export class HuntGame extends Game {
     this.giants?.dispose();
     this.eel?.dispose();
     this.bears?.dispose();
+    this.lurkers?.dispose();
+    this.lurkers = null;
     this.giants = this.eel = this.bears = null;
     this.monsters = [];
     this.me = null;
@@ -525,7 +529,7 @@ export class HuntGame extends Game {
     sword.power = Math.min(MOST_POWER, sword.power + 1);
     sword.flash = 1;
     this.flat('sjokk', 0.8);
-    this.say?.(sword.power < MOST_POWER ? `Sword ${sword.power} of ${MOST_POWER}` : 'The sword is complete!', 4);
+    this.say?.(sword.power < MOST_POWER ? this.bane.key === 'gladiator' ? `Sword ${sword.power} of ${MOST_POWER}` : 'Stronger sword!' : 'The sword is complete!', 4);
   }
 
   loseSword() {
@@ -933,6 +937,7 @@ export class HuntGame extends Game {
     }
     const { lobby } = this.quest ?? {};
     lobby?.hammer?.carry(delta, hands, this.camera, !this.scare && !this.trip && lobby.where() !== 'ute');
+    lobby?.toys?.carry(delta, hands, this.camera, !this.scare && !this.trip && lobby.where() === 'lobby');
     if (sword.stone) return;
     sword.carry(delta, hand, (this.inVR && !hand) || this.bow.owned ? null : this.camera, Math.sqrt(this.big));
     this.quest?.chapter?.armed?.(delta, hands, this.camera);
@@ -1577,7 +1582,7 @@ export class HuntGame extends Game {
     if (trip?.kind === 'slutt') for (const m of this.monsters) m.root.visible = false;
     const hands = this.hands();
     if (scare) this.playScare(delta);
-    else if (this.light || trip) for (const m of this.monsters) m.figure.update(0, this.head); // står som statuer
+    else if (this.light || trip) for (const m of this.monsters) { m.figure.update(0, this.head); m.features?.(); } // står som statuer
     else {
       this.muster(delta);
       this.fight(delta, hands);
@@ -1588,6 +1593,7 @@ export class HuntGame extends Game {
       this.dive(delta);
       this.glimpse(delta);
       this.bears?.update(delta, { head: this.head, forward: this.forward, night: this.night, calm: Boolean(this.scare) });
+      this.lurkers?.update(delta, this.head, this.night > 0.5 && !this.scare ? this.quest?.traps ?? [] : []);
     }
     if (scare || trip) this.quest?.chapter?.sheathe?.();
     if (scare || trip) this.sword.root.visible = this.blaster.root.visible = this.bow.root.visible = false;
@@ -1771,6 +1777,7 @@ export class HuntGame extends Game {
       root.rotation.set(0, angle + Math.PI, roll * Math.PI);
       monster.time += delta;
       monster.figure.update(delta, this.head);
+      monster.features?.();
       monster.saw?.(delta, true);
       monster.bite?.(t, u);
       // Uansett hvor høyt du er, kommer munnen rett mot øynene dine.
