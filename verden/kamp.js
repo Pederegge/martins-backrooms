@@ -107,6 +107,7 @@ export class Fight {
     this.wait = 8; // første gang kommer hintet litt før
     if (!arena || !game.targets || !game.blaster?.owned) { this.win(); return; }
     arena.illusion.awake = true;
+    this.friends.stay = { x: 33, z: 22 }; // de løper bort til porten under maskinen, så de ikke står i siktet ditt
     game.say('None of this is real!\nShoot the green orb!', 6);
     let hits = 0;
     const target = {
