@@ -937,7 +937,9 @@ export class HuntGame extends Game {
     if (!sword.owned || this.bow.owned || this.dazed > 0) return;
     // Går du med armene, går sverdet fram og tilbake for hvert skritt. Det skal ikke høres som et slag.
     this.planted = this.inVR && this.arms.hands.R.touch ? STRIDE : Math.max(0, (this.planted ?? 0) - delta);
-    this.striding = this.planted > 0;
+    // Står det noen rett foran deg, og hånden ikke er i bakken akkurat nå, er det likevel et slag.
+    const met = this.monsters.some((m) => m.root.visible && m.away <= 0 && m.sunk < 0.6 && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < 1.4 + 1.2 * m.kind.size);
+    this.striding = this.planted > 0 && !(met && !this.arms.hands.R.touch);
     // Jo hardere du svinger, jo mer suser det.
     if (sword.swinging && !this.whoosh && !this.striding) this.hitVoice(sword.end)?.once('sving', 0.35 + 0.35 * (sword.force - 1), undefined, 0.88 + 0.14 * sword.force + 0.1 * Math.random());
     if (sword.swinging && !this.whoosh && !this.striding) this.sidestep();
