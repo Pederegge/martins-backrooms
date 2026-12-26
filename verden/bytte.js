@@ -87,7 +87,8 @@ export class Prey extends Squad {
   get threats() { return this.hunting ? [this.game.head, ...this.team.filter((b) => b.awake)] : []; }
 
   // Er det nok aper hentet til å begynne?
-  get ready() { return this.bots.length + (this.waiting?.length ?? 0) >= PREY.rounds[0].chimps; }
+  get ready() { return this.here >= PREY.rounds[0].chimps; }
+  get here() { return this.bots.length + (this.waiting?.length ?? 0); }
 
   // En ny runde. count er hvor mange som skal være med. De løper for å finne et sted mens porten er stengt.
   begin(count) {
@@ -208,8 +209,8 @@ export class Prey extends Squad {
     return { x: goal.x, z: goal.z, close: 0.15, speed: b.sneaks ? 1.15 : 0.95 * this.pace(b) };
   }
 
-  // Så fort løper den nå.
-  pace(b) { return this.chapter.plan.run * (b.who.speed / 2.35); }
+  // Så fort løper den nå. Har du tapt runden, løper de litt saktere neste gang.
+  pace(b) { return this.chapter.plan.run * (b.who.speed / 2.35) * (1 - this.chapter.mercy / 180); }
 
   settle(b) {
     const { round } = this.chapter;
@@ -338,6 +339,15 @@ export class Prey extends Squad {
       b.peep = 0.35 + 0.05 * far + 0.4 * Math.random();
       if (b.state === 'gjemt' && far < 5 && Math.random() < 0.6 * (1 - b.who.nerve)) this.bolt(b, { at: head, near: far });
     }
+  }
+
+  // Den nærmeste klynker og skinner et øyeblikk gjennom veggene.
+  giveAway(shows) {
+    const { head } = this.game;
+    const b = this.left.sort((p, q) => gap(p, head) - gap(q, head))[0];
+    if (!b) return;
+    b.shown = shows;
+    this.game.sound.from('sjimp-klynk2', [b.x, 0.9, b.z], { level: 1.6, rate: b.rate, reach: 8 });
   }
 
   // --- De som er tatt, og nå jakter sammen med deg ---

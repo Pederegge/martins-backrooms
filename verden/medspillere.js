@@ -294,6 +294,7 @@ export class Squad {
       if (this.gone) return;
       if (file) (this.waiting ??= []).push([file, who]);
     }
+    this.fetched = true;
   }
 
   // De som er hentet, kommer inn når det passer. Svarer med den som kom.

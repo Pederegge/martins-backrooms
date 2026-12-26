@@ -18,6 +18,9 @@ const BEASTS = [
 const HAND = 0.5;        // så nær en ape må hånda di være
 const ROAR = 11;         // sekunder før du kan brøle igjen
 const SHOWS = 3;         // og så lenge skinner apene gjennom veggene etterpå
+const WAITS = 15;        // sekunder før det begynner med de apene som er kommet
+const QUIET = 20;        // sekunder uten å se noen før en av dem røper seg
+const HINTS = 8;         // og så lenge er det til neste gang
 const OVER = 9;          // sekunder resultatet står på hånda
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -33,6 +36,7 @@ export async function map() {
   const bane = halls({ wide: 15, high: 14, nooks: 8, lamps: 0.9 });
   Object.assign(bane, { name: 'Be the monster', key: 'monsteret' });
   bane.settings = { ...bane.settings, darkness: 0.05, fog: 0.1, fogColour: 'gul', music: '', surprises: 0, danger: 0 };
+  bane.things.find((t) => t.type === 'portal').locked = true; // stengt mens apene gjemmer seg, så ingen går hjem ved et uhell
   bane.chapter = (quest) => new BeTheMonster(quest);
   return bane;
 }
@@ -41,7 +45,7 @@ export class BeTheMonster {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, disguised: true, time: 0, state: 'henter', caught: 0, round: 0, roared: 0 });
+    Object.assign(this, { game, bane, disguised: true, mercy: 0, time: 0, state: 'henter', caught: 0, round: 0, roared: 0 });
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     setAside(quest);
@@ -82,12 +86,13 @@ export class BeTheMonster {
     const { game } = this;
     this.round = round;
     this.plan = roundOf(round);
-    Object.assign(this, { state: 'teller', wait: PREY.head, clock: this.plan.time, roared: 0 });
+    Object.assign(this, { state: 'teller', wait: PREY.head, clock: this.plan.time + this.mercy, roared: 0, quiet: 0 });
     this.gate.set(true);
+    game.relock(new Set());
     game.dress(this.beast.kind).catch((error) => console.warn(error));
     this.prey.begin(this.plan.chimps);
     game.cold = true;
-    if (round > 1) game.say(`Round ${round}\nYou are ${this.beast.name}.`, 4);
+    if (round > 1 && !this.over) game.say(`Round ${round}\nYou are ${this.beast.name}.`, 4);
   }
 
   update(delta) {
@@ -97,7 +102,7 @@ export class BeTheMonster {
     this.roared = Math.max(0, this.roared - delta);
     this.tint.set(1.1, 0.96, 0.88); // slik ser et monster
     this.gate.update(delta);
-    if (this.state === 'henter' && this.prey.ready) this.begin(1);
+    if (this.state === 'henter') this.fetch();
     if (this.state === 'teller') {
       const before = Math.ceil(this.wait);
       this.wait -= delta;
@@ -110,10 +115,21 @@ export class BeTheMonster {
     this.curtains.update(delta, [game.head, ...this.prey.walkers], game.sound);
   }
 
+  // Venter på apene. Kommer ikke alle fram, begynner vi med dem som er her.
+  fetch() {
+    const { game, prey } = this;
+    if (prey.ready || (prey.here && (prey.fetched || this.time > WAITS))) { this.begin(1); return; }
+    if (this.alone || prey.here || !(prey.fetched || this.time > 2 * WAITS)) return;
+    this.alone = true;
+    game.unlock();
+    game.say('No chimps came.\nTry again later.', 6);
+  }
+
   release() {
     const { game } = this;
     this.state = 'jakt';
     this.gate.set(false);
+    game.unlock();
     game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.75, reach: 6 });
     game.shudder(0.6, 200);
     game.say(this.told ? 'Hunt!' : game.inVR ? 'Touch them!\nA to roar.' : 'Touch them!\nF to roar.', 4);
@@ -125,8 +141,12 @@ export class BeTheMonster {
     const before = this.clock;
     this.clock -= delta;
     if (before > 20 && this.clock <= 20) { game.sound.once('alarm'); game.say('20 seconds!', 2); }
-    if (this.clock > 0) return;
-    this.lost();
+    if (this.clock <= 0) { this.lost(); return; }
+    // Er det lenge siden du så noen, røper en av dem seg.
+    this.quiet = this.prey.left.some((b) => b.seen) ? 0 : this.quiet + delta;
+    if (this.quiet < QUIET) return;
+    this.quiet = QUIET - HINTS;
+    this.prey.giveAway(SHOWS);
   }
 
   lost() {
@@ -136,7 +156,9 @@ export class BeTheMonster {
     this.caught = 0;
     game.say(`${this.last.better ? 'New record!' : 'Time is up.'}\n${caught} ${caught === 1 ? 'chimp' : 'chimps'} caught`, 6);
     game.sound.once('horn');
-    this.goHome(1);
+    // Du får prøve den samme runden igjen, med litt bedre tid.
+    this.mercy = Math.min(PREY.most, this.mercy + PREY.mercy);
+    this.goHome(round);
   }
 
   // Bildet blir mørkt, og du står i rommet ditt igjen. sheathe kalles mens det er mørkt.
@@ -216,6 +238,7 @@ export class BeTheMonster {
     }
     this.state = 'ferdig';
     this.wait = 3.6;
+    this.mercy = 0;
     beat('monsteret', { caught: this.caught, round: this.round });
     game.sound.once('liv');
     game.say('You got them all!', 2.6);
