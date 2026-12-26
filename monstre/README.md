@@ -93,6 +93,7 @@ python3.13 lag_vakt.py <mappe>/vakt.blend
 python3.13 lag_bue.py <mappe>/bue.blend
 python3.13 lag_titan.py <mappe>/titan.blend
 python3.13 lag_blekksprut.py <mappe>/blekksprut.blend
+python3.13 lag_max.py <mappe>/max.blend
 python3.13 eksporter.py <mappe>/monster.blend ../figurer/monster.glb
 python3.13 eksporter.py <mappe>/spiller.blend ../figurer/spiller.glb
 python3.13 lyder.py ../lyd
@@ -105,6 +106,8 @@ Apene man kan velge ved speilet, står i `valgt.js`. Hver av dem har `figurer/sp
 `lag_monster.py`, `lag_monster2.py`, `lag_romvesen.py`, `lag_spiller.py`, `lag_aal.py`, `lag_bamse.py`, `lag_vakt.py`, `lag_titan.py` og `lag_blekksprut.py` bygger figurene fra bunnen av. Er en .blend-fil endret for hånd, skal bare `eksporter.py` kjøres, ellers forsvinner endringene.
 
 Titanen og blekkspruten er ti ganger så store i spillet som i Blender, og har ingen ferdige bevegelser. Armene til blekkspruten finnes bare i `blekksprut.js`.
+
+Hunden Max har heller ingen ferdige bevegelser. `hund.js` regner ut hvordan han går, løper, sitter, ligger og biter, og setter potene på bakken.
 
 Knokkelen `Munn` på monsteret er stedet øynene dine havner når det biter. `Øyne` på spilleren er øyehøyden.
 
