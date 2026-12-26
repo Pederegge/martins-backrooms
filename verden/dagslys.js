@@ -5,10 +5,10 @@ import { DUSTY, air } from './ruinlys.js';
 import { PUSH, shared } from './flater.js';
 
 const WIDE = 2048;
-const own = { uShadeMap: { value: null }, uShadeView: { value: new THREE.Matrix4() }, uShadeOn: { value: 0 } };
+export const shading = { uShadeMap: { value: null }, uShadeView: { value: new THREE.Matrix4() }, uShadeOn: { value: 0 } };
 
 // Hvor mye av sola som når fram til et sted, fra 0 til 1.
-const SHADE = /* glsl */`
+export const SHADE = /* glsl */`
   uniform highp sampler2DShadow uShadeMap; uniform mat4 uShadeView; uniform float uShadeOn;
   float reaches(vec3 p, vec3 n) {
     if (uShadeOn < 0.5) return 1.0;
@@ -51,23 +51,23 @@ export class Shade {
       renderer.setRenderTarget(before);
       renderer.xr.enabled = enabled;
     }
-    own.uShadeMap.value = this.target.depthTexture;
-    own.uShadeView.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
-    own.uShadeOn.value = 1;
+    shading.uShadeMap.value = this.target.depthTexture;
+    shading.uShadeView.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+    shading.uShadeOn.value = 1;
   }
 
   dispose() {
     this.scene.traverse((o) => o.material?.dispose());
     this.target.dispose();
     this.target.depthTexture.dispose();
-    if (own.uShadeMap.value === this.target.depthTexture) { own.uShadeMap.value = null; own.uShadeOn.value = 0; }
+    if (shading.uShadeMap.value === this.target.depthTexture) { shading.uShadeMap.value = null; shading.uShadeOn.value = 0; }
   }
 }
 
 // Bytter ut lyset i et materiale fra ruinlys.js (grit eller gritMany). relief er hvor dypt bildet er, i meter,
 // moss er hvor mye mose det er på det som vender opp, worn er hvor slitt og ujevnt det er, og warm er hvor mye av lyset som slippes gjennom i skyggen.
 export function rich(material, { relief = 0.02, moss = 0, worn = 0.3, shade = true, warm = 0.1 } = {}) {
-  Object.assign(material.uniforms, shade ? own : {}, { uNoise: shared.uNoise, uFine: shared.uFine });
+  Object.assign(material.uniforms, shade ? shading : {}, { uNoise: shared.uNoise, uFine: shared.uFine });
   material.fragmentShader = /* glsl */`
     uniform sampler2D uMap, uNoise; uniform float uPale, uBright, uWet, uFine; varying vec3 vN, vP, vTint; varying vec2 vUv;
     ${DUSTY}
@@ -106,7 +106,7 @@ export function rich(material, { relief = 0.02, moss = 0, worn = 0.3, shade = tr
 
 // Klosser: hver prikk i bildet er en liten forhøyning, og kantene på klossen er runde. tiles er hvor mange bilder det er bortover og nedover.
 export function blocky(material, [cols, rows], { shade = true, smooth = false } = {}) {
-  Object.assign(material.uniforms, own, { uNoise: shared.uNoise });
+  Object.assign(material.uniforms, shading, { uNoise: shared.uNoise });
   material.fragmentShader = /* glsl */`
     uniform sampler2D uMap, uNoise; uniform float uBright; varying vec3 vN, vP, vTint; varying vec2 vUv;
     ${DUSTY}
@@ -142,7 +142,7 @@ export function blocky(material, [cols, rows], { shade = true, smooth = false } 
 // Løv av flate kort. Normalen peker ut fra midten av busken, så den blir rund i lyset, og sola skinner gjennom bladene.
 export function leafy(map, { bright = 1.5, sway = 1 } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...air, ...own, uPush: shared.uPush, uMap: { value: map } },
+    uniforms: { ...air, ...shading, uPush: shared.uPush, uMap: { value: map } },
     side: THREE.DoubleSide, alphaToCoverage: true,
     vertexShader: /* glsl */`
       attribute vec3 tint; uniform float uTime; varying vec3 vP, vTint, vN; varying vec2 vUv; varying float vSun;
