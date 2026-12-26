@@ -21,7 +21,7 @@ import { aim } from '../monstre/kropp.js';
 
 const SEEN = 'chimps.intro-3'; // introen kan hoppes over når den er sett én gang. Får den nye scener, skal alle se dem
 const HOLD = 1.5;       // så lenge må A, X eller Enter holdes inne for å hoppe over. Et trykk mens man leker, skal ikke gjøre det
-const LONGEST = 109;    // sekunder før UFO-en kommer uansett
+const LONGEST = 129;    // sekunder før UFO-en kommer uansett
 // Jakten, i sekunder etter at det begynner å mørkne.
 const [COMES, OVER, BEAM, FAST] = [2.2, 8.5, 8, 17];
 const [SLOW, QUICK] = [1.5, 5.5]; // farten til strålen. Du går i rundt 2,2, så du kan løpe fra den en stund
@@ -347,7 +347,6 @@ export class Intro extends Film {
     u.uGlow.value = smooth(t, COMES, OVER);
     u.uStorm.value = 0.85 * smooth(t, COMES, OVER);
     u.uBeam.value = smooth(t, BEAM, BEAM + 1);
-    if (t > BEAM + 0.6 && !this.warned) { this.warned = true; game.say('RUN!', 3); }
     const prey = this.flee(delta, t);
     if (prey || this.holding > 0) {
       // Først vennene dine. Du ser hva strålen gjør, og rekker å komme deg et stykke unna.
@@ -366,6 +365,7 @@ export class Intro extends Film {
         }
       }
     } else if (t > BEAM + 1) {
+      if (!this.warned) { this.warned = true; game.say('RUN!', 3); } // nå er det deg den leter etter
       const gone = this.late ?? 0;
       const speed = SLOW + (QUICK - SLOW) * smooth(t, FAST + gone, FAST + gone + 5);
       const way = new THREE.Vector2(game.head.x, game.head.z).sub(spot);
@@ -532,6 +532,8 @@ export class Intro extends Film {
   // Jorda blir borte, stjernene strekker seg ut, og så er du langt inne i galaksen.
   vindu(delta, t) {
     this.room.visible = true;
+    // Herfra styrer du ingenting, så nå kan alle hoppe over.
+    if (t > 5.5 && !this.skippable) { this.skippable = true; this.game.say(this.game.inVR ? 'Hold A to skip' : 'Hold Enter to skip', 3.5); }
     this.once('hyper', WARP - 0.6);
     this.once('knapp', NIGHT - 1.4);
     const away = 1 - Math.exp(-t * 0.2);

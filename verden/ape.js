@@ -37,8 +37,7 @@ const EXTRAS = {
 export const PLAIN = ['arm', 'armer', 'hode'];   // lett å se
 export const SUBTLE = ['oye', 'hand', 'haler'];  // da må du se nøye
 
-// De ligner på apen du har valgt, så kopiene kan være kopier av deg.
-// Man kan også be om et bestemt slag, se APES i valgt.js.
+// De ligner på apen du har valgt, så kopiene kan være kopier av deg. Medspillerne har valgt hver sin, se medspillere.js.
 const files = new Map();
 export function loadApes(ape = chosenApe()) {
   if (files.has(ape)) return files.get(ape);
@@ -58,7 +57,7 @@ export function loadApes(ape = chosenApe()) {
     return light;
   });
   files.set(ape, file);
-  file.catch(() => files.delete(ape));
+  file.catch(() => { files.delete(ape); });
   return file;
 }
 

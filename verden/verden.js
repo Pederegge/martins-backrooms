@@ -501,6 +501,7 @@ export async function buildWorld(bane, renderer) {
   }
   const arena = bane.floor.includes(SAND) ? new Arena(bane, light) : null; // ildfatene må stå der før lyset regnes ut
   bane.freeze();
+  bane.drawn = bane.fast.edges; // veggene som blir tegnet. Glass og kraftfelt som settes inn senere, kan man se gjennom (skjerming.js)
   let began = performance.now();
   for (let y = 0; y <= SIZE; y++) {
     for (let x = 0; x <= SIZE; x++) {
@@ -631,6 +632,7 @@ export async function buildWorld(bane, renderer) {
     // Dypet er nesten svart. Veggene er så langt borte at du ikke ser dem.
     murk: bane.sea ? { colour: [0.006, 0.035, 0.05], thick: 0.062, veil: 0x04222c } : null,
     arena,
+    fittings,
     // 0 når det er dag ute, og 1 når det er natt. Inne er det alltid natt.
     get night() { return sun.night; },
     // Alarmen, med alt lyset på. I arenaen begynner den når illusjonen faller.

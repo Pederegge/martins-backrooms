@@ -62,6 +62,11 @@ export function dressShip(bane, { keep = [], watched = 0.3 } = {}) {
       if (name === 'seng') arms.push({ name: 'arm', x: at.x + dx * 1.05, y: ROOF - 0.02, z: at.z + dy * 1.05, turn: turn + Math.PI, seed: roll(n + 0.9) });
     }
   }
+  // Tankene og bordene til hologrammene er faste, de også.
+  for (const t of bane.things) {
+    const wide = { tank: 1.2, hologram: 0.95 }[t.type];
+    if (wide) boxes.push({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL, turn: 0, wide, deep: wide, high: t.type === 'tank' ? 2.6 : 0.6, own: true });
+  }
   bane.fittings = { places, windows, fans, arms, boxes };
   bane.furniture = new Furniture(boxes);
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
@@ -73,16 +78,39 @@ export async function buildFittings(bane, light, renderer) {
   const parts = await loadFittings(renderer);
   const group = new THREE.Group();
   group.add(...fit(parts, light, places));
-  if (windows.length) group.add(panes(windows));
-  if (boxes.length) group.add(look.contacts(boxes.map((b) => ({ at: [b.x, 0.012, b.z], wide: Math.abs(Math.sin(b.turn)) > 0.5 ? [b.deep * 0.8, b.wide * 0.6] : [b.wide * 0.6, b.deep * 0.8] }))));
+  const glass = windows.length ? panes(windows) : null;
+  if (glass) group.add(glass);
+  const seen = new Set();
+  let [who, held, calm] = [null, 0, 6];
+  if (boxes.length) group.add(look.contacts(boxes.filter((b) => !b.own).map((b) => ({ at: [b.x, 0.012, b.z], wide: Math.abs(Math.sin(b.turn)) > 0.5 ? [b.deep * 0.8, b.wide * 0.6] : [b.wide * 0.6, b.deep * 0.8] }))));
   const moving = [
     ...fans.map((f) => ({ at: f, mesh: fan(parts, light, f) })),
     ...arms.map((a) => ({ at: a, mesh: mover(parts, light, a), turn: a.turn, seed: a.seed })),
   ];
   group.add(...moving.map((m) => m.mesh));
-  return {
+  // Går du tett forbi et vindu der noen står, lener den seg inn mot glasset og banker. Én gang per vindu, og aldri tett.
+  const watch = (delta, head) => {
+    if (!glass) return;
+    calm -= delta;
+    if (!who && calm < 0) {
+      who = windows.find((w) => {
+        const [x, z] = [head.x - w.x, head.z - w.z];
+        const out = x * Math.sin(w.turn) + z * Math.cos(w.turn);
+        return w.view && !seen.has(w) && out > 0.3 && out < 3 && Math.abs(x * Math.cos(w.turn) - z * Math.sin(w.turn)) < 1.3;
+      }) ?? null;
+      if (who) { seen.add(who); held = 0; }
+    }
+    if (!who) return;
+    const { uPress } = glass.material.uniforms;
+    if (held < 0.35 && held + delta >= 0.35) made.onKnock?.([who.x, 1.5, who.z]);
+    held += delta;
+    uPress.value.set(who.seed, THREE.MathUtils.smoothstep(held, 0, 0.4) * (1 - THREE.MathUtils.smoothstep(held, 5, 7)));
+    if (held > 7) { who = null; calm = 18; }
+  };
+  const made = {
     group,
     update(time, delta, head) {
+      watch(delta, head);
       for (const { at, mesh, turn, seed } of moving) {
         mesh.visible = Math.hypot(at.x - head.x, at.z - head.z) < 22;
         if (!mesh.visible) continue;
@@ -91,4 +119,5 @@ export async function buildFittings(bane, light, renderer) {
       }
     },
   };
+  return made;
 }

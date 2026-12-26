@@ -20,7 +20,8 @@ export function chooseApe(name) {
   try { localStorage.setItem(STORE, name); } catch { /* da gjelder valget bare til du lukker spillet */ }
 }
 
-const file = (kind, ape) => `./figurer/${kind}${ape === APES[0] ? '' : `-${ape}`}.glb`;
+const file = (part, ape = chosenApe()) => `./figurer/${part}${ape === APES[0] ? '' : `-${ape}`}.glb`;
 
-export const apeFile = (ape = chosenApe()) => file('spiller', ape);      // hele figuren
-export const smallApeFile = (ape = chosenApe()) => file('fange', ape);   // en lettere utgave, når flere skal stå ved siden av hverandre
+// Uten ape er det den du har valgt.
+export const apeFile = (ape) => file('spiller', ape);      // hele figuren
+export const smallApeFile = (ape) => file('fange', ape);   // en lettere utgave, når flere skal stå ved siden av hverandre
