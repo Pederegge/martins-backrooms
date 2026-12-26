@@ -31,7 +31,7 @@ export function load(context, name) {
   return buffers.get(name);
 }
 
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor'].includes(name);
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || name === 'publikum-sorl' || ['ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor'].includes(name);
 
 export function play(context, buffer, name, output) {
   const source = context.createBufferSource();
@@ -228,7 +228,17 @@ export class Soundscape {
     gain.connect(panner);
     let source;
     let ended = false;
+    (this.held ??= new Set()).add(stop);
     load(context, name).then((buffer) => { if (!ended && !this.stopped) source = play(context, buffer, name, gain); }).catch(() => {});
+    const { held } = this;
+    function stop() {
+      if (ended) return;
+      ended = true;
+      held.delete(stop);
+      gain.gain.setTargetAtTime(0, context.currentTime, 0.15);
+      source?.stop(context.currentTime + 1);
+      setTimeout(() => panner.disconnect(), 1100);
+    }
     return {
       set({ level, rate, at: next }) {
         const now = context.currentTime;
@@ -236,13 +246,7 @@ export class Soundscape {
         if (rate !== undefined) source?.playbackRate.setTargetAtTime(rate, now, 0.1);
         if (next) ['X', 'Y', 'Z'].forEach((axis, i) => panner[`position${axis}`].setTargetAtTime(next[i], now, 0.04));
       },
-      stop() {
-        if (ended) return;
-        ended = true;
-        gain.gain.setTargetAtTime(0, context.currentTime, 0.15);
-        source?.stop(context.currentTime + 1);
-        setTimeout(() => panner.disconnect(), 1100);
-      },
+      stop,
     };
   }
 
@@ -399,7 +403,7 @@ export class Soundscape {
     this.score.stop();
     this.atmos.stop();
     this.klang.stop();
-    this.wail?.stop();
+    for (const end of [...(this.held ?? [])]) end();
     for (const e of this.emitters) if (e.live) this.close(e);
     for (const node of [this.master, this.out, this.music, this.aside, this.end]) node.disconnect();
   }

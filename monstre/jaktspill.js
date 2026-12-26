@@ -834,6 +834,7 @@ export class HuntGame extends Game {
     m.roar = 0;
     if (m.kind.health >= 10) this.finale(m);
     if (this.arena) this.scatter(m);
+    this.world?.arena?.react('felt');
     if (way) this.behead(m, way);
     m.topple(way ?? v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).normalize());
     m.voice.once('hyl3', 0.5);
@@ -1004,6 +1005,7 @@ export class HuntGame extends Game {
     sword.flash = 1;
     m.shove(this.head.x, this.head.z, clean ? 0.5 : 0.8);
     if (clean) {
+      this.world?.arena?.react('stor');
       this.throwOff(m);
       this.disarm(m);
     } else {
@@ -1303,7 +1305,11 @@ export class HuntGame extends Game {
     free.grit = this.grit;
     free.rise(this.queue.shift(), spot, true);
     // Du hører hvor det kommer opp.
-    if (this.arena) this.sound?.from('kjetting', [spot.x, 0.6, spot.z], { level: 1.8, reach: 6 });
+    if (this.arena) {
+      this.sound?.from('kjetting', [spot.x, 0.6, spot.z], { level: 1.2, reach: 6 });
+      this.sound?.from('sandbrudd', [spot.x, 0.3, spot.z], { level: 1.6, rate: 1.1 - 0.15 * free.kind.size, reach: 6 });
+      this.world.arena?.crater(spot.x, spot.z, 0.95 * free.kind.size);
+    }
   }
 
   // I en av spillmodusene er du monsteret selv.
@@ -1534,6 +1540,7 @@ export class HuntGame extends Game {
       lifted: this.head.y - (this.bane.groundAt?.(this.head.x, this.head.z) ?? 0) > EYES + 0.2, // du er i lufta
     };
     if (this.skills.active('armer')) this.punch(delta, hands);
+    if (this.arena) this.erupt(delta);
     let near = Infinity;
     // I arenaen og på romskipet angriper de etter tur, og aldri uten å gi lyd fra seg først.
     const fair = this.arena || this.danger >= 0.5;
@@ -1589,6 +1596,23 @@ export class HuntGame extends Game {
     if (near < 9 && this.heart <= 0) {
       this.heart = THREE.MathUtils.mapLinear(near, 0, 9, 0.42, 1);
       this.flat('hjerte', THREE.MathUtils.mapLinear(near, 0, 9, 0.75, 0.25));
+    }
+  }
+
+  // Sanden spruter der noe graver seg opp, og det kjennes i hendene når det er nær.
+  erupt(delta) {
+    this.spray = (this.spray ?? 0) - delta;
+    if (this.spray > 0) return;
+    for (const m of this.monsters) {
+      if (!m.root.visible || m.away > 0 || m.tip !== null || m.sunk <= 0.03 || m.sunk >= 1) continue;
+      this.spray = 0.09;
+      const { size } = m.kind;
+      const turn = Math.random() * 2 * Math.PI;
+      const at = new THREE.Vector3(m.hunter.x + Math.cos(turn) * 0.35 * size, 0, m.hunter.z + Math.sin(turn) * 0.35 * size);
+      at.y = (this.bane.groundAt?.(at.x, at.z) ?? 0) + 0.05;
+      this.traces?.touch(this.world, this.bane, 'L', at, at, 0.5 + 0.5 * m.sunk, { mark: false });
+      const close = 1 - Math.hypot(at.x - this.head.x, at.z - this.head.z) / 12;
+      if (close > 0) this.shudder(0.55 * close * m.sunk, 80);
     }
   }
 
@@ -1669,6 +1693,7 @@ export class HuntGame extends Game {
       if (this.quest) this.quest.lose(true);
       else this.loseSkills();
       this.onDeath();
+      this.world.arena?.react('tapt');
       this.place(this.bane.start());
       this.body.position.y = this.low;
       this.body.updateMatrixWorld(true);

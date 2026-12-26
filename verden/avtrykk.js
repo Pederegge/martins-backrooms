@@ -78,7 +78,7 @@ export class Traces {
   }
 
   // side er hånden, at er stedet den traff, way er dit fingrene peker, og force går fra 0 til 1.
-  touch(world, bane, side, at, way, force, { against = null, from = null } = {}) {
+  touch(world, bane, side, at, way, force, { against = null, from = null, mark = true } = {}) {
     const name = underlagAt(bane, at.x, at.z, against);
     const kind = KINDS[name];
     if (!kind || force < (kind.hard ?? 0.25)) return;
@@ -105,7 +105,7 @@ export class Traces {
     };
     for (let i = 0; i < kind.puffs * (0.4 + force); i++) cast(true);
     for (let i = 0; i < kind.grains * force; i++) cast(false);
-    if (name === 'sand' && !wall) this.press(bane, side, at, way);
+    if (name === 'sand' && !wall && mark) this.press(bane, side, at, way);
   }
 
   press(bane, side, at, way) {
