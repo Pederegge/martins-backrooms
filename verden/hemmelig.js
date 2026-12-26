@@ -178,6 +178,7 @@ export class Secret {
     this.far = game.camera.far;
     game.camera.far = FAR;
     game.camera.updateProjectionMatrix();
+    bane.game = game;
     bane.eyes = () => this.lift ?? game.head.y;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
@@ -260,6 +261,7 @@ export function takeNugget(quest, id) {
   const place = id.slice(0, id.lastIndexOf('-'));
   if (!keepNugget(id)) return '';
   const many = foundAll();
+  if (quest.bane?.game) quest.bane.wake = 2.4; // apekongen merker det
   game.sound?.once(foundIn(place) === NUGGETS[place] ? 'jubel' : 'nokkel');
   game.shudder?.(0.8, 160);
   const extra = many % EVERY ? '' : '\nExtra life!';
