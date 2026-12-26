@@ -425,7 +425,7 @@ export class Game {
       if (source.handedness === 'left' || source.handedness === 'right') this.gripping[source.handedness === 'left' ? 'L' : 'R'] = Boolean(pad.buttons[1]?.pressed);
       if (source.handedness === 'left' || source.handedness === 'right') this.cling(source.handedness === 'left' ? 'L' : 'R', Boolean(pad.buttons[0]?.pressed));
       // B og Y er lyset, men Y lader når du har pistolen. A bruker en evne, og X bytter evne.
-      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, source.handedness === 'left' && this.pressLoad ? 'pressLoad' : 'pressLight'], ...(source.handedness === 'left' ? [[0, 'pressFire']] : [])];
+      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, source.handedness === 'left' && this.pressLoad ? 'pressLoad' : 'pressLight'], ...(source.handedness === 'left' ? [[0, 'pressFire'], [3, 'pressSwap']] : [])];
       for (const [button, press] of names) {
         const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging.L);
         const key = `${press}-${source.handedness}`;

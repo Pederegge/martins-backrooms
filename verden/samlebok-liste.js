@@ -79,13 +79,13 @@ export const CHAPTERS = [
   { key: 'utstyr', name: 'GEAR', colour: '#5f6f86', items: [
     ...part('WEAPONS', [
       once('utstyr-sverd', 'The sword', 'Pull it out in Gladiator.'), once('utstyr-snurr', 'Spin attack', 'A sword with 2 parts.'), once('utstyr-lyn', 'Lightning', 'A sword with 4 parts.'),
-      once('utstyr-pistol', 'The blaster', 'Take it in the arena.'), once('utstyr-bue', 'The bow', 'Sometimes it lies in the story.'), once('utstyr-bazooka', 'The bazooka', 'It is on the boat in the storm.'),
+      once('utstyr-pistol', 'The blaster', 'Take it in the arena.'), once('utstyr-ild', 'Fire ammo', 'Monsters drop it when you have the blaster. It keeps burning.'), once('utstyr-strom', 'Shock ammo', 'Monsters drop it when you have the blaster. It jumps to the next one.'), once('utstyr-syre', 'Acid ammo', 'Monsters drop it when you have the blaster. It eats armour.'), once('utstyr-bue', 'The bow', 'Sometimes it lies in the story.'), once('utstyr-bazooka', 'The bazooka', 'It is on the boat in the storm.'),
       once('utstyr-spyd', 'The spear', 'Warriors drop it.'), once('utstyr-hammer', 'Ban hammer', 'Walk through the mirror.'), once('utstyr-ror', 'Iron pipe', 'It stands in the ruined city.'),
       once('utstyr-stein', 'The rock', 'Throw one in the ruined city.'), once('utstyr-kokos', 'The coconut', 'Throw one on the island.'), once('utstyr-klubbe', 'Stone club', 'Hit a tree in the jungle.'),
       once('utstyr-bambusbue', 'Bamboo bow', 'Shoot it in Build to survive.'), once('utstyr-steinspyd', 'Stone spear', 'Pick it in Build to survive.'),
     ]),
     ...part('SHIELDS', [
-      once('utstyr-skjold1', 'Wood shield', 'Gladiator, after wave 1.'), once('utstyr-skjold2', 'Iron shield', 'Gladiator, after wave 3.'), once('utstyr-skjold3', 'Steel shield', 'Gladiator, after wave 6.'),
+      once('utstyr-skjold1', 'Wood shield', 'Gladiator, after wave 2.'), once('utstyr-skjold2', 'Iron shield', 'Gladiator, after wave 4.'), once('utstyr-skjold3', 'Steel shield', 'Gladiator, after wave 7.'),
       once('utstyr-skjold4', 'Holy shield', 'Gladiator, after wave 9.'), once('utstyr-busk', 'Leaf cover', 'Hide under it on the island.'),
     ]),
     ...part('POWERS', POWERS),
