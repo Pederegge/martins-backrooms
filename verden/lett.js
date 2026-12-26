@@ -1,6 +1,6 @@
 // Hvor lett spillet er. Alt som gjelder tid, liv, luft og hvor mange monstre det er, står her på ett sted.
 // Banene i den rekkefølgen de kommer. Det er enkelt i starten, og hver bane er litt vanskeligere enn den forrige.
-export const ORDER = ['martins-kart', 'havet', 'ruinbyen', 'storm', 'oya', 'bum', 'kopiene', 'romskip', 'arena'];
+export const ORDER = ['martins-kart', 'bum', 'romskip', 'havet', 'ruinbyen', 'storm', 'oya', 'kopiene', 'arena'];
 // Hvor langt ut i spillet banen er, fra 0 til 1. Kart som ikke er med i historien, ligger midt i.
 export const step = (key) => (ORDER.includes(key) ? ORDER.indexOf(key) / (ORDER.length - 1) : 0.5);
 const climb = (first, last) => (key) => first + (last - first) * step(key);
@@ -18,7 +18,7 @@ export const SHORT = 16;       // da begynner det å haste
 export const PARTS = 2;        // så mange deler mangler transformatoren i ruinbyen
 export const TITAN = 14;       // sekunder før titanen begynner å lete etter deg
 export const GLANCE = 0.9;       // hvor fort titanen oppdager deg. Halvparten er dobbelt så snilt
-export const RUNES = 5;        // så mange runesteiner mangler porten på øya
+export const RUNES = 5;        // så mange runesteiner mangler porten på øya. Den siste har vennen din i buret
 export const GUARDS = 5;       // så mange vakter går runder på øya
 export const HUNT = 6;         // sekunder du må holde deg skjult på øya før de slutter å lete etter deg
 export const RELIEF = 40;      // sekunder før en ny vakt tar over runden til en du har felt
@@ -35,14 +35,14 @@ export const PRANKS = 2;       // så mange av husene har noe som venter på deg
 export const COPIES = { health: 3, chase: 1.7, calm: 12, loose: [4, 20], stamina: 8, breath: 9 };
 
 // Hvor mange monstre som er på hvert kart. Der det ikke står noe, bestemmer kartet selv.
-export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 3 };
+export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 2 };
 
 // Den første banen er den letteste: monstrene er trege, ser og hører dårlig, og gir seg fort. Se monstre/jeger.js.
 // Bare ett av dem jager deg om gangen. turns er sekunder de andre venter etterpå, og later hvor mye lenger hvert av dem går rundt før det bryr seg om deg.
 export const GENTLE = { 'martins-kart': { walk: 0.9, chase: 1.45, sight: 7, hearing: 2.5, memory: 2.5, stamina: 6, breath: 24, calm: 25, closer: 0.4, turns: 8, later: 35 } };
 
 // Hvor raske, våkne og utholdende monstrene og ålen er på de andre banene, der 1 er vanlig.
-export const FIERCE = { havet: 0.8, bum: 1, kopiene: 1, romskip: 1.05 };
+export const FIERCE = { bum: 0.8, romskip: 0.86, havet: 0.88, kopiene: 1.05 };
 // Brukes alle livene opp på en bane, blir den litt lettere neste gang, så ingen blir sittende fast.
 export const EASE = 0.88;
 export const EASIEST = 0.65;
@@ -73,7 +73,7 @@ export const DEEPER = {
 // Bossjakt. bosses er bossene etter tur. kind er slaget i KINDS i monstre/monster.js, og de store utgavene står i bossjakt.js.
 // helpers er de små som er med, danger og pace hvor farlige og hissige de er.
 export const BOSSES = {
-  lives: 3, power: 1, rest: 6,
+  lives: 5, power: 1, rest: 6,
   order: [
     { kind: 'storboss', name: 'The big one', danger: 0.1, pace: { pause: 0.8 }, prize: 'sverddel' },
     { kind: 'sagboss', name: 'The saw', danger: 0.1, pace: { pause: 0.7 }, prize: 'liv' },

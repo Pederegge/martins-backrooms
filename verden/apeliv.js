@@ -298,5 +298,5 @@ export class Mate {
   }
 }
 
-// De tre som var sammen med deg i jungelen. De er litt ulike i størrelse, så du kjenner dem igjen.
-export const FRIENDS = [{ id: 0, size: 1.06 }, { id: 1, size: 0.92 }, { id: 2, size: 0.78 }];
+// De fire som var sammen med deg i jungelen. De er litt ulike i størrelse, så du kjenner dem igjen.
+export const FRIENDS = [{ id: 0, size: 1.06 }, { id: 1, size: 0.92 }, { id: 2, size: 0.78 }, { id: 3, size: 0.86 }];

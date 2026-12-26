@@ -1,7 +1,7 @@
-// Fella ved jageren i romskipet. Idet du skal sette deg i den, tar strålen deg og vennene dine, og så våkner dere i arenaen.
+// Fella i kopiverdenen. Idet dere skal gå gjennom porten, slukker den, og strålen tar dere alle. Så våkner dere i arenaen.
 import { Beam } from './venner.js';
 
-const LONG = 2.8; // sekunder du står i strålen
+const LONG = 3.4; // sekunder du står i strålen
 
 export class Trap {
   constructor(quest) {
@@ -9,7 +9,7 @@ export class Trap {
     this.time = 0;
     const { game } = quest;
     this.beam = new Beam(quest.group, 1.1);
-    for (const h of game.hunters ?? []) h.stun = 9; // ingen skal ta deg akkurat nå
+    game.relock(new Set());
     game.sound.once('alarm');
     game.sound.once('straale');
     game.sound.once('loft');

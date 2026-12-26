@@ -36,7 +36,7 @@ Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to
 
 ## Oppdraget
 
-Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, kopiene, romskipet og romjageren, og så jungelen igjen.
+Rekkefølgen er jungelen, Martins kart, bum-kartet, romskipet, havet, ruinbyen, stormen, øya, kopiene, arenaen og romjageren, og så jungelen igjen.
 
 - `rist.js`: ristingen i portalene og i superfarten. Omgivelsene rister, kontrollerne dirrer og det rumler, men hodet ditt holdes i ro.
 - `lett.js`: hvor lett spillet er. Tid, liv, luft, antall monstre, vakter og håndtak, og hvor rolig monsteret på den første banen er.
@@ -66,11 +66,12 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, kopiene, rom
 - `hav.js`: undervannsbanen med luft og perler.
 - `portaler.js`: portalene og tunnelen mellom dem.
 - `kamp.js`: bølgene i arenaen. Hvor mange fiender og hva slags står øverst i fila.
-- `kopiene.js`: banen mellom arenaen og romskipet. I hvert av tre rom sitter fire aper bak glass, og én er ekte. Kopiene er Mimicen til Martin. Hvem som er ekte, trekkes hver gang. Hvor farlige de er, står i `COPIES` i `lett.js`.
+- `kopiene.js`: banen mellom øya og arenaen. I hvert av tre rom sitter fire aper bak glass, og én er ekte. Kopiene er Mimicen til Martin. Hvem som er ekte, trekkes hver gang. Hvor farlige de er, står i `COPIES` i `lett.js`.
 - `mimic.js`: det kopiene sier høyt. De har en forvrengt, kopiert stemme i ti sekunder (`BORROWED`), og så ryker den og du hører deres egen. Bak glasset ryker den hvis du blir stående foran en kopi like lenge. Ordene lages med `verktoy/mimic.py` av talemodellen Kokoro (Apache 2.0). Stemmene er kunstige.
 - `ape.js`: apene i cellene og i hjemkomsten. Det en kopi kan ha for mye av, står i `EXTRAS`. Kroppen er `fange.glb`, en lett utgave av `spiller.glb` laget med `verktoy/fange.mjs`. Endres spilleren, må den lages på nytt.
-- `slenge.js`: tau, lianer og taubaner man griper med knappen på siden av kontrolleren, og slipper for å fly videre. På skjerm holder man V. Et kapittel setter `game.slings`.
+- `slenge.js`: tau, lianer og taubaner man griper med knappen på siden av kontrolleren, og slipper for å fly videre. På skjerm holder man V. Et kapittel setter `game.slings`. Kjettingene på de vanlige kartene står i `CHAINS` i `skjult.js`.
 - `hemmelig.js`, `skjult.js` og `nuggets.js`: de hemmelige verdenene bak veggene med feil bilde. `skjult.js` sier hvor portalene står og hvor mange nuggets det er på hvert sted, `nuggets.js` husker dem du har funnet, og `hemmelig.js` er det stedene har felles. Å falle koster ingenting, og kartet du kom fra, står stille til du er tilbake.
+- `samling.js`: tavla i lobbyen med nuggetene du har funnet, og kronen apen får når du har alle. Nuggetene på de vanlige kartene står i `HIDDEN` i `skjult.js`.
 - `tretopp.js`, `klosser.js` og `lava.js`: tretoppene, klosseverdenen og smelteverket. Dekkene, tauene, fellene og nuggetene står øverst i hver fil. Bildene på klossene tegnes i koden. Stykker som flytter på seg eller forsvinner, har `moves`, så du aldri begynner igjen på et av dem.
 - `gladiator.js`: Gladiator, der man bare er i arenaen og overlever så lenge man kan. Bølgene, premiene og livene står øverst i fila. Man kommer dit fra portalen i lobbyen eller knappen på forsiden, og rekorden lagres bare i nettleseren.
 - `moduser.js`: lista over spillmodusene, tavla i lobbyen der man velger, rekordene (bare i nettleseren), og det man hadde med fra historien, som legges til side og gis tilbake. En ny modus er en linje i lista, et kart i `MAPS` i `bane.js` og en fil med et kapittel.

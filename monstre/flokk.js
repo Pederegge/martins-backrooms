@@ -81,6 +81,7 @@ export class Crowd {
 
   // Avbryter et angrep.
   stop(m) {
+    if (m.attack && m.fury && m.kind.second) m.trick = m.trick ? null : m.kind.second; // en rasende boss veksler mellom to slag
     m.attack = null;
     m.windup = m.tell = 0;
     m.hunter.held = false;
@@ -125,7 +126,7 @@ export class Crowd {
       }
       attack.stood = [hunter.x, hunter.z];
     }
-    const ready = (m) => !m.kind.spits && m.hunter.state === 'jager' && m.hunter.stun <= 0 && !(m.rest > 0);
+    const ready = (m) => !m.kind.spits && !m.fetch && m.hunter.state === 'jager' && m.hunter.stun <= 0 && !(m.rest > 0);
     const side = (m) => wrap(Math.atan2(m.hunter.x - player.x, m.hunter.z - player.z) - facing);
     const gap = (m) => Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z);
     for (const m of up) m.rest = Math.max(0, (m.rest ?? 0) - delta);
@@ -152,6 +153,7 @@ export class Crowd {
       if (m.attack) { hunter.ring = null; return; }
       const turn = this.active.includes(m) && m.clock > GROWL;
       if (m.kind.spits) this.keepAway(m, at, away, facing, player);
+      else if (m.fetch) hunter.ring = m.fetch; // på vei til våpenet sitt
       else if (turn && !(behind && away < BEHIND + 0.6)) hunter.ring = null;
       else if (hunter.state === 'jager' && (away < WAIT + 2.5 || turn)) {
         // Et sted foran deg, litt til siden for de andre. Går dit i en bue, aldri tvers over deg.
@@ -179,7 +181,7 @@ export class Crowd {
       if (!this.active.includes(a) && a.hunter.ring && !a.kind.spits) {
         const [dx, dz] = [a.hunter.x - player.x, a.hunter.z - player.z];
         const d = Math.hypot(dx, dz) || 0.01;
-        if (d < 1.9) {
+        if (d < 1.9 && !a.fetch) {
           const [x, z] = [a.hunter.x + (dx / d) * delta * 2.2, a.hunter.z + (dz / d) * delta * 2.2];
           if (a.hunter.clear(x, z)) { a.hunter.x = x; a.hunter.z = z; }
         }

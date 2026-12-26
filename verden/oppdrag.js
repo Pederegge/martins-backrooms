@@ -20,11 +20,11 @@ import { fighterModel } from './jager.js';
 import { Dive } from './hav.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
-import { Friends } from './venner.js';
-import { Trap } from './felle.js';
+import { Escape } from './nedskutt.js';
 import { hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
-import { isSecret } from './skjult.js';
+import { CHAINS, HIDDEN, isSecret } from './skjult.js';
+import { Slings, indoors } from './slenge.js';
 import { ModeBoard, isMode } from './moduser.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
@@ -118,7 +118,7 @@ export class Quest {
     this.chapter?.leave();
     this.chapter = null;
     this.friends?.dispose();
-    this.friends = this.trap = null;
+    this.friends = null;
     this.lobby?.dispose();
     this.lobby = null;
     this.menu?.dispose();
@@ -171,14 +171,15 @@ export class Quest {
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') {
         this.makePod(at(t));
-        // Vennene dine kom hit før deg, og venter ved jageren.
-        const { x, z } = at(t);
-        this.friends = new Friends(this, [[x + 2.4, z + 1.5], [x + 2.6, z + 3.8], [x + 2.2, z + 6]], { home: { x: x + 2, z: z + 3, r: 3 } });
-        this.friends.stay = { x: x + 2, z: z + 3 };
       }
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
     }
     this.count = n;
+    for (const [i, [x, z, up]] of (HIDDEN[bane.key] ?? []).entries()) {
+      const wet = bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) === 4 ? SEA : 0;
+      this.addItem('nugget', new THREE.Vector3(x, (bane.topAt?.(x, z) ?? bane.groundAt(x, z)) - wet + up, z), `${bane.key}-${i}`);
+    }
+    if (CHAINS[bane.key]) game.slings = new Slings(game, this.group, CHAINS[bane.key], indoors(bane.key === 'romskip' ? [0.5, 0.54, 0.58] : undefined));
     this.lightPod();
     // Huset med portalen er aldri et prankhus.
     this.houses = this.houses.filter((h) => !bane.things.some((t) => t.type === 'portal' && inHouse(h, t.x, t.y)));
@@ -285,7 +286,7 @@ export class Quest {
     const goal = this.chapter?.hello ?? {
       'martins-kart': 'Find the 4 key pieces.',
       romskip: 'Find 2 fuel cells.',
-      arena: 'They have your friends!\nPull out the sword.',
+      arena: 'Keep your friends alive!\nPull out the sword.',
       havet: 'Find the 3 pearls.',
       bum: 'One house hides the core.\nRemember the colours!',
     }[this.bane.key] ?? '';
@@ -631,7 +632,6 @@ export class Quest {
     this.knock();
     this.fight?.update(delta);
     if (!this.fight) this.friends?.update(delta);
-    this.trap?.update(delta);
     this.dive?.update(delta);
     this.chapter?.update(delta);
     this.lobby?.update(delta);
@@ -813,16 +813,15 @@ export class Quest {
 
   board() {
     const { game } = this;
-    if (this.trap || (this.fight && !this.fight.landed)) return;
+    if (this.fight && !this.fight.landed) return;
     if (!this.unlocked) {
       if (this.time - (this.told ?? -99) > 8) game.say(this.core ? 'Find the fuel cells!' : 'It needs a power core.', 4);
       this.told = this.time;
       return;
     }
-    if (!this.fight) { this.trap = new Trap(this); return; } // på romskipet kommer du ikke av gårde
     this.tempo.finish();
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
-    this.finale = new Finale(game, this.friends.ids);
+    this.finale = this.fight ? new Finale(game, this.friends.ids) : new Escape(game); // fra romskipet kommer du ikke langt
   }
 
   // Går du inn i et prankhus, blir du spist.

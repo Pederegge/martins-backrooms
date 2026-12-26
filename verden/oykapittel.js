@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { CELL } from './bane.js';
-import { FENCES, GRASS, LAMPS, PALMS, ROUTES, ground } from './oya.js';
+import { FENCES, GATEWAY, GRASS, LAMPS, PALMS, ROUTES, ground } from './oya.js';
+import { Cage } from './bur.js';
+import { Friends } from './venner.js';
 import { Throwing } from './kast.js';
 import { Radar, Ways, bananaBox } from './leir.js';
 import { GUARDS, HUNT, RELIEF, RUNES, SEEN } from './lett.js';
@@ -16,12 +18,13 @@ import { Lightning } from './uvaer.js';
 import { loadGuards, outside } from './vakter.js';
 
 const LOOSE = [[29.5, 49], [35, 46.5], [21, 43.6], [29.4, 37], [37, 32.6], [46.4, 36], [24.2, 31.4], [29.4, 24.6], [45.8, 24], [31.7, 18.4], [41.5, 18.8]]; // kokosnøtter på bakken
-// Runesteinene porten mangler: to i hver av de store gårdene, inne i et hus eller bak en mur, og én oppe ved porten. Hver ligger på ett av stedene i lista si.
-const HOLDS = [[[24.4, 36.4], [25, 34.8], [17.4, 34.6]], [[42.2, 36.4], [49.2, 36], [38.8, 34.8]], [[20.8, 24.4], [23.6, 25.6], [12.8, 25.2]], [[40.8, 26], [48.4, 24.2], [36.6, 24]], [[25.4, 13.6], [40.6, 13.6], [29.6, 11]]];
+// Runesteinene porten mangler: to i hver av de store gårdene, inne i et hus eller bak en mur. Vennen din i buret har den siste. Hver ligger på ett av stedene i lista si.
+const HOLDS = [[[24.4, 36.4], [25, 34.8], [17.4, 34.6]], [[42.2, 36.4], [49.2, 36], [38.8, 34.8]], [[20.8, 24.4], [23.6, 25.6], [12.8, 25.2]], [[40.8, 26], [48.4, 24.2], [36.6, 24]]];
 // Der du begynner igjen når du er tatt: under hvilken z det gjelder, og ruta.
 const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const EARS = 9;                        // så langt unna hører en vakt noe som faller
 const CRATE = [30.6, 50.4];            // banankassen på stranden
+const LEAPS = 6.5;                     // så nær porten må du være før vennen din hopper gjennom den
 const DUCK = [0.2, 0.12];              // så mye må du dukke i brillene før kassen er over deg, og før den er av igjen
 
 const clamp = THREE.MathUtils.clamp;
@@ -37,7 +40,7 @@ export class Island {
     bane.eyes = () => game.head.y;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
-    this.hello = `Find the ${RUNES} rune stones.\nStay out of the light.`;
+    this.hello = 'Your friend is here!\nStay out of the light.';
     this.usual = game.me?.figure.light;
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
     this.bolts = new Lightning(this.group, game.sound);
@@ -56,11 +59,13 @@ export class Island {
     this.box();
     this.nuts();
     this.runes();
+    this.jail();
     if (game.wrecked) this.wake();
     loadGuards().then((file) => {
       if (this.gone) return;
       const wires = FENCES.flatMap(({ z, gaps }) => [0, ...gaps.flat(), bane.wide * CELL].reduce((out, x, i, all) => (i % 2 ? out : [...out, [x, z, all[i + 1], z]]), []));
       const ways = new Ways(bane, bane.wide * CELL, bane.long * CELL, wires, ROUTES[0][0]);
+      this.company(ways);
       this.guards = ROUTES.slice(0, GUARDS).map((route) => new Watch(file, game, bane, this.group, route, { ground: ground.at, veiled: this.veiled, ways }));
       game.cold = true;
       this.aims();
@@ -172,16 +177,64 @@ export class Island {
   // Porten åpner seg først når alle steinene er funnet, så det hjelper ikke å løpe rett dit.
   runes() {
     this.got = 0;
-    for (const [i, spots] of HOLDS.slice(0, RUNES).entries()) {
+    for (const [i, spots] of HOLDS.slice(0, RUNES - 1).entries()) {
       const [x, z] = spots[Math.floor(Math.random() * spots.length)];
       this.quest.addItem('rune', new THREE.Vector3(x, ground.at(x, z) + 0.5, z), i);
     }
   }
 
-  take() {
+  // --- Vennen din ---
+
+  jail() {
+    const { x, z } = this.bane.cage;
+    this.cage = new Cage(this.game, this.group, this.world.mats.iron, { ...this.bane.cage, y: ground.at(x, z) - 0.03 });
+  }
+
+  // Den venter i buret til du slipper den ut. Så følger den etter deg, klatrer i palmene og holder seg unna vaktene.
+  company(ways) {
+    const { quest, bane } = this;
+    const { x, z } = bane.cage;
+    this.friends = quest.friends = new Friends(quest, [[x, z]], {
+      home: { x, z, r: 2.6 }, ids: [0], ways, light: outside, perches: PALMS.map(([px, pz, h]) => ({ x: px, z: pz, r: 0.3, top: h - 0.6 })),
+    });
+    this.friends.caged = true;
+    this.friends.scares = () => this.guards.filter((g) => g.up);
+  }
+
+  meet(delta) {
+    const { game, cage, friends, bane } = this;
+    const [mate] = friends?.mates ?? [];
+    const { head } = game;
+    if (cage.update(delta, mate, this.alarm)) {
+      friends.caged = false;
+      const { x, z } = cage.front;
+      Object.assign(mate.chimp, { x, z });
+      mate.begin('hop');
+      // Den siste steinen har den passet på.
+      const stone = this.quest.addItem('rune', new THREE.Vector3(x, ground.at(x, z) + 0.6, z), RUNES - 1);
+      this.quest.fetch(stone, null);
+      this.take('Your friend is free!');
+    }
+    if (!mate || friends.caged || mate.gone) return;
+    // Når porten er åpen, løper den først og venter på deg der.
+    const gate = { x: (GATEWAY.x + 0.5) * CELL, z: (GATEWAY.y + 0.5) * CELL };
+    friends.stay = this.unlocked ? { x: gate.x, z: gate.z + 1.4 } : null;
+    if (!this.unlocked) return;
+    if (!this.beckoned) { this.beckoned = true; game.say('Follow your friend!', 4); mate.cry('sjimp-rop', 2); }
+    const there = Math.hypot(mate.x - gate.x, mate.z - gate.z);
+    if (there > 2.6 || Math.hypot(head.x - gate.x, head.z - gate.z) > LEAPS) return;
+    mate.gone = true;
+    mate.leave();
+    mate.chimp.root.visible = false;
+    friends.mates.length = 0;
+    this.left = mate;
+    game.sound.from('gjennom', [gate.x, 1.2, gate.z], { level: 0.9, rate: 1.3, reach: 5 });
+  }
+
+  take(words = null) {
     this.got++;
     const left = RUNES - this.got;
-    this.game.say(left ? `${left} left` : 'The gate is open!', 4);
+    this.game.say(`${words ?? (left ? `${left} ${left > 1 ? 'stones' : 'stone'} left` : 'The gate is open!')}`, 4);
   }
 
   get found() { return this.got >= RUNES; }
@@ -224,6 +277,7 @@ export class Island {
       if (open) game.unlock(); else game.relock(new Set());
     }
     this.watch(delta, head);
+    this.meet(delta);
     throwing.update(delta);
   }
 
@@ -355,6 +409,7 @@ export class Island {
     for (const g of this.guards) if (g.up) g.reset(Math.floor(Math.random() * g.route.length)); // aldri helt likt som sist
     for (const l of this.lamps) l.reset();
     this.aims();
+    if (this.friends && !this.friends.caged) this.friends.gather(this.game.head);
   }
 
   // Banen begynner på nytt, for eksempel etter et fall.
@@ -371,6 +426,8 @@ export class Island {
     this.calm();
     this.bolts.dispose();
     this.eye.dispose();
+    this.cage.dispose();
+    this.left?.dispose();
     this.throwing.dispose();
     this.radar.dispose();
     for (const l of this.lamps) l.dispose();
