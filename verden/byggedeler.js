@@ -207,9 +207,9 @@ export const SHAPES = {
     p.tube([0, 0.62, 0], [0, 0.72, 0], 0.062, TEAL, 8);
     p.tube([-0.03, 1.22, 0], [0.32, 1.27, 0], 0.036, DARK, 7);
     p.tube([0.3, 1.24, 0], [0.3, 1.1, 0], 0.012, ROPE, 5);
-    p.add(new THREE.SphereGeometry(0.115, 14, 9), new THREE.Matrix4().makeScale(1, 0.92, 1).setPosition(0.3, 0.98, 0), [9, 5.2, 1.7], 0.05);
+    p.add(new THREE.SphereGeometry(0.115, 12, 7), new THREE.Matrix4().makeScale(1, 0.92, 1).setPosition(0.3, 0.98, 0), [9, 5.2, 1.7], 0.05);
     for (const [y, r] of [[1.085, 0.062], [0.876, 0.062]]) p.tube([0.3, y - 0.014, 0], [0.3, y + 0.014, 0], r, DARK, 9);
-    for (let i = 0; i < 6; i++) { const a = i * 1.047; for (let k = 0; k < 4; k++) { const q = (t) => { const w = (t - 0.5) * 2.5; return [0.3 + Math.cos(a) * 0.12 * Math.cos(w), 0.98 + 0.11 * Math.sin(w), Math.sin(a) * 0.12 * Math.cos(w)]; }; p.rod(q(k / 4), q((k + 1) / 4), 0.009, DARK, 4); } }
+    for (let i = 0; i < 6; i++) { const a = i * 1.047; for (let k = 0; k < 3; k++) { const q = (t) => { const w = (t - 0.5) * 2.5; return [0.3 + Math.cos(a) * 0.12 * Math.cos(w), 0.98 + 0.11 * Math.sin(w), Math.sin(a) * 0.12 * Math.cos(w)]; }; p.rod(q(k / 3), q((k + 1) / 3), 0.009, DARK, 3); } }
   },
   flagg(p) {
     p.tube([0, 0, 0], [0, 2.6, 0], 0.04, WOOD, 8);

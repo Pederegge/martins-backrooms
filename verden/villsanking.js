@@ -31,7 +31,7 @@ const KINDS = [
   { many: 30, hits: 1, gives: 4, r: 0.3, tall: 5, sound: 'blader', rate: 1 },
   { many: 26, hits: 4, gives: 4, r: 0.5, tall: 0.75, sound: 'steinklakk', rate: 1 },
   // Den store bambusen velter når den er hogd over.
-  { many: 13, hits: 6, gives: 20, r: 0.62, tall: 10, sound: 'kokos', rate: 0.72, of: 0, seen: 70 },
+  { many: 13, hits: 6, gives: 20, r: 0.62, tall: 10, sound: 'kokos', rate: 0.72, of: 0, seen: 58 },
   // Stammene til trærne og palmene. De blir stående, men flisene kan man bygge med.
   { many: 0, hits: 4, gives: 3, r: 1, tall: 6, sound: 'kokos', rate: 0.6, of: 0 },
 ];
@@ -86,9 +86,9 @@ const SHAPES = [
       const [dx, dz] = [Math.cos(a) * 0.075 * tall, Math.sin(a) * 0.075 * tall];
       const r = 0.105 + 0.03 * roll(i * 11);
       const c = shade(i % 3 ? [1.0, 1.75, 0.5] : [1.7, 1.8, 0.6], 0.85 + 0.3 * roll(i * 7));
-      p.tube([x, -0.3, z], [x + dx, tall, z + dz], r, c, 9, r * 0.45);
-      for (let y = 0.35; y < tall; y += 0.72) { const t = y / tall; p.rod([x + dx * t, y, z + dz * t], [x + dx * t, y + 0.045, z + dz * t], r * (1.14 - 0.6 * t), shade([1.4, 1.45, 0.9], 0.75), 9); }
-      for (let k = 0; k < 16; k++) { const t = 0.5 + 0.5 * (k / 15); blade(p, [x + dx * t, tall * t, z + dz * t], a + k * 2.3, 1 + 0.5 * roll(i * 5 + k), 0.12, 0.7, shade(LEAF, 0.75 + 0.5 * roll(i + k * 3))); }
+      p.tube([x, -0.3, z], [x + dx, tall, z + dz], r, c, 8, r * 0.45);
+      for (let y = 0.35; y < tall; y += 0.9) { const t = y / tall; p.rod([x + dx * t, y, z + dz * t], [x + dx * t, y + 0.045, z + dz * t], r * (1.14 - 0.6 * t), shade([1.4, 1.45, 0.9], 0.75), 6); }
+      for (let k = 0; k < 13; k++) { const t = 0.5 + 0.5 * (k / 12); blade(p, [x + dx * t, tall * t, z + dz * t], a + k * 2.3, 1 + 0.5 * roll(i * 5 + k), 0.12, 0.7, shade(LEAF, 0.75 + 0.5 * roll(i + k * 3))); }
     }
   },
 ];
