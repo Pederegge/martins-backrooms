@@ -16,6 +16,8 @@ import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
 import { LeftBehind } from './etterlatt.js';
 import { Claps } from './klapp.js';
+import { WindowApes } from './vindusaper.js';
+import { FarCalls } from './aperop.js';
 import { Help } from './hjelp.js';
 import { LampSmash } from './lampeknus.js';
 import { Lobby, TOP } from './lobby.js';
@@ -135,6 +137,8 @@ export class Quest {
     if (!(this.table && this.started)) this.tempo.key = null;
     this.chapter?.leave();
     this.chapter = null;
+    this.fakes?.dispose();
+    this.fakes = this.calls = null;
     if (this.fight) this.fight.dispose(); else this.friends?.dispose();
     this.friends = null;
     this.lobby?.dispose();
@@ -218,6 +222,8 @@ export class Quest {
     if (this.table && this.left > 0) this.raiseField();
     this.traces = (bane.key === 'martins-kart' ? this.table && !wasHome() : ['havet', 'bum'].includes(bane.key)) ? new LeftBehind(this, bane) : null; // hjemme igjen er det ingen å lete etter
     this.traces?.addTo(this.group);
+    this.fakes = bane.key === 'bum' ? new WindowApes(this) : null;
+    this.calls = ['martins-kart', 'bum', 'oya'].includes(bane.key) && !wasHome() ? new FarCalls(this) : null;
     this.smash = this.table && bane.key === 'martins-kart' ? new LampSmash(this) : null; // kokosnøtter og lamper
     this.group.add(this.panel);
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
@@ -700,6 +706,8 @@ export class Quest {
     signIn(game, delta);
     this.outfit.update(delta);
     this.traces?.update(delta);
+    this.fakes?.update(delta);
+    this.calls?.update(delta);
     this.help.update(delta);
     this.smash?.update(delta);
     if (this.needs || (this.table && this.key)) this.lead(delta, cx, cy);
