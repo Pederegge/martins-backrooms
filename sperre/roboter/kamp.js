@@ -63,7 +63,7 @@ window.Robot = (kind) => {
     const item = q.items.find((i) => !i.taken && ['sverddel', 'blaster', 'liv', 'evne', 'bue', 'skjold'].includes(i.kind) && (i.kind !== 'liv' || q.lives < 7));
     if (item && s !== 'slag') { go(dt, item.home.x, item.home.z, false); return; }
     if (s === 'slag') { R.fight(dt); return; }
-    if (s === 'konsoll') { const p = q.fight ? g.world.arena.illusion.target.position : null; if (Math.hypot(33 - g.head.x, 36 - g.head.z) > 5) { go(dt, 33, 36, false); return; } T.keys(); const o = face(dt, p.x + P.err * 2 * Math.sin(T.t * 1.3), p.z, p.y + P.err * Math.sin(T.t * 1.9)); if (g.blaster.holding) { if (T.t > R.rel) g.releaseFire(); } else if (o < 0.15 && T.t > (R.rel ?? 0) + 0.6) { g.pressFire(); R.rel = T.t + 0.3 + 0.7 * rnd(); } return; }
+    if (s === 'konsoll') { const p = q.fight ? g.world.arena.illusion.target.position : null; if (Math.hypot(33 - g.head.x, 36 - g.head.z) > 5) { go(dt, 33, 36, false); return; } T.keys(); const o = face(dt, p.x + P.err * 2 * Math.sin(T.t * 1.3), p.z, p.y + P.err * Math.sin(T.t * 1.9)); if (g.launcher?.owned) { if (o < 0.15 && T.t > (R.boom ?? 0)) { g.pressSwing(); R.boom = T.t + 1.6; } return; } if (g.blaster.holding) { if (T.t > R.rel) g.releaseFire(); } else if (o < 0.15 && T.t > (R.rel ?? 0) + 0.6) { g.pressFire(); R.rel = T.t + 0.3 + 0.7 * rnd(); } return; }
     if (s === 'valg') { // Kiki faller. Når minnet er over, griper du kjettingen ved gropa
       if (!q.fight.offering.away) { T.keys(); return; }
       if (near(35.1, 26.9, 1.5)) T.keys(); else go(dt, 35.1, 28.2);
