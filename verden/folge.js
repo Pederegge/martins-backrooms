@@ -55,7 +55,7 @@ const FEET = 0.2 * SIZE;               // så langt under midten er føttene
 const SHOULDER = new THREE.Vector3(-0.25, -0.235, 0.0);
 const FLIGHT = 0.32;                   // sekunder fra skulderen til bobla
 const LETTERS = 34;                    // bokstaver i sekundet når den snakker rolig
-const VOICE = 'papegoye-ekte';         // ekte papegøyer, laget av papegoye_ekte.py
+const VOICE = 'papegoye-ekte2';         // ekte papegøyer, laget av papegoye_ekte.py
 const SLOT = 0.9;                      // hver lyd har så mange sekunder i lydfila
 const CALLS = { skrik: [[0, 0.5], [1, 0.55], [2, 0.32]], rop: [[3, 0.47], [4, 0.44], [5, 0.49], [6, 0.45]], floyt: [[7, 0.86], [8, 0.7]] }; // plassen i fila, og hvor lenge den varer
 const [AKS, AK] = [8, 0.25];           // og så de korte stavelsene, klippet ut av de samme skrikene
@@ -63,6 +63,16 @@ const [BEAT, BREATH, MOST] = [0.125, 0.07, 14]; // sekunder per stavelse, pausen
 const TUNES = [[1.2, 1.5, 1.2, 1.7], [1.6, 1.35, 1.15, 1.35], [1.15, 1.15, 1.55, 1.3, 1.8], [1.7, 1.2, 1.7, 1.25], [1.1, 1.3, 1.5, 1.75]]; // hvor lyst hver stavelse er
 const [LOUD, ROOM] = [3, 0.12];          // styrken, og så mye av den som går ut i rommet og kommer tilbake
 const CALLS_END = 9 * SLOT;
+const TOOTS = [[0, 0.2], [0.5, 0.42]].map(([from, long]) => ({ from: CALLS_END + AKS * AK + from, long })); // en kort og en lang plystretone
+// Små stubber den plystrer for seg selv: [halvtoner, lang eller kort, pause etterpå]
+const DITTIES = [
+  [[0, 0, 0.03], [4, 0, 0.03], [7, 0, 0.12], [4, 0, 0.03], [9, 1, 0]],
+  [[7, 0, 0.02], [5, 0, 0.02], [7, 0, 0.2], [0, 1, 0]],
+  [[0, 1, 0.05], [2, 0, 0.02], [0, 0, 0.02], [-3, 0, 0.1], [5, 1, 0]],
+  [[5, 0, 0.12], [5, 0, 0.12], [9, 0, 0.02], [7, 0, 0.02], [2, 1, 0]],
+  [[-3, 0, 0.02], [0, 0, 0.02], [4, 1, 0]],
+];
+const [CALM, SOFT] = [[45, 100], 0.4]; // så mange sekunder med ro før den plystrer for seg selv, og hvor svakt
 const LATE = 2.5;                      // så mange sekunder for sent kan den begynne
 const HUSH = 1;                        // minst så mange sekunder mellom hver gang den lager lyd
 const [WIDE, TALL, LINE] = [1024, 256, 76];
@@ -199,6 +209,7 @@ export class Companion {
     this.lit = 0;       // sekunder til lyset måles igjen
     this.glow = [0.6, [1, 1, 1]];
     this.glance = { left: 0, yaw: 0, nod: 0, tilt: 0 };
+    this.calm = CALM[0]; // sekunder til den plystrer for seg selv
     this.spoke = -99;   // da den sist fløy fram
     this.here = { quest: null, lives: 0, lost: 0, told: [] }; // hva som har skjedd på denne banen
     try { this.heard = new Set(JSON.parse(localStorage.getItem(HEARD)) ?? []); } catch { this.heard = new Set(); }
@@ -371,8 +382,31 @@ export class Companion {
     at += 0.04;
     if (/\?$/.test(text)) add('floyt', 1.05, 1.35);
     else if (/!$/.test(text)) add('skrik', 1.15, 1.25);
-    else if (Math.random() < 0.5) add('floyt', 1.25, 0.8);
+    else said.push(...this.ditty(at));
     return said;
+  }
+
+  ditty(at = 0) {
+    const key = 1.05 + 0.2 * Math.random();
+    return DITTIES[Math.floor(Math.random() * DITTIES.length)].map(([tone, long, pause]) => {
+      const rate = key * 2 ** (tone / 12);
+      const { from, long: length } = TOOTS[long];
+      const note = { from, long: length, at, rate, bend: long ? 1.06 : 1, last: length / rate };
+      at += note.last + pause;
+      return note;
+    });
+  }
+
+  // Er det rolig og ingen har sagt noe på en stund, plystrer den litt for seg selv. Er det skummelt, begynner ventingen på nytt.
+  hum(delta, threat) {
+    const { game } = this;
+    if (this.tense) this.calm = CALM[0];
+    if (this.out || this.tense || threat || game.under || game.note.visible || this.time - this.quiet < 12) return;
+    this.calm -= delta;
+    if (this.calm > 0) return;
+    this.calm = CALM[0] + (CALM[1] - CALM[0]) * Math.random();
+    this.quiet = this.time;
+    this.sing(game, this.ditty(), SOFT);
   }
 
   call(game, text) {
@@ -381,7 +415,7 @@ export class Companion {
     this.sing(game, this.phrase(text));
   }
 
-  sing(game, said) {
+  sing(game, said, soft = 0) {
     const { context } = game;
     if (!game.sound || !context) return;
     const from = context.currentTime + FLIGHT * 0.6;
@@ -390,8 +424,8 @@ export class Companion {
       if (!sound || sound.stopped || context.currentTime > from + LATE) return;
       const first = Math.max(context.currentTime, from);
       const end = Math.max(...said.map((s) => s.at + s.last));
-      sound.give(first - context.currentTime + end);
-      const gain = new GainNode(context, { gain: LOUD });
+      if (!soft) sound.give(first - context.currentTime + end); // alt annet viker når den sier noe, men ikke når den plystrer for seg selv
+      const gain = new GainNode(context, { gain: LOUD * (soft || 1) });
       // Stemmen kommer derfra Mango er, og litt av den kastes tilbake av rommet. Den blir ikke svakere av avstanden.
       const panner = new PannerNode(context, { panningModel: 'HRTF', rolloffFactor: 0 });
       const room = new GainNode(context, { gain: ROOM });
@@ -499,6 +533,7 @@ export class Companion {
         lookNod = this.glance.nod;
       }
     }
+    this.hum(delta, threat);
     this.sits.visible = !flying;
     this.flies.visible = flying;
     this.air.visible = Boolean(game.under);
