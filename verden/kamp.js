@@ -8,11 +8,11 @@ import { CALM } from '../monstre/flokk.js';
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
 // pace er hvor hissige de er til å angripe, se monstre/flokk.js. Gladiator er hissigere enn dette, se gladiator.js.
 const WAVES = [
-  { kinds: ['vanlig', 'liten', 'kryper'], most: 2, prize: 'sverddel', pace: { pause: 0.7, windup: 0.95 } },
-  { kinds: ['kryper', 'sag', 'liten', 'stor', 'vanlig'], most: 3, prize: 'sverddel', pace: { pause: 0.5, windup: 0.9, steady: 1 } },
-  { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true, pace: { pause: 1, windup: 1.1 } },
-  { kinds: ['spytter', 'kriger', 'kryper', 'stor', 'sag', 'liten'], most: 3, prize: 'sverddel', pace: { pause: 0.4, windup: 0.85, steady: 1, together: 2 } },
-  { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.5, windup: 0.9, steady: 1 } },
+  { kinds: ['vanlig', 'liten', 'kryper'], most: 2, prize: 'sverddel', pace: { pause: 0.9, windup: 1.1 } },
+  { kinds: ['kryper', 'sag', 'liten', 'stor', 'vanlig'], most: 3, prize: 'sverddel', pace: { pause: 0.7, windup: 1.05, steady: 1 } },
+  { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true, pace: { pause: 1.1, windup: 1.15 } },
+  { kinds: ['spytter', 'kriger', 'kryper', 'stor', 'sag', 'liten'], most: 3, prize: 'sverddel', pace: { pause: 0.55, windup: 1, steady: 1, together: 2 } },
+  { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.7, windup: 1.1, steady: 1 } },
 ];
 // Alle slagene som trengs, så figurene er hentet før kampen begynner.
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');
@@ -20,14 +20,20 @@ const MANY = WAVES.filter((w) => !w.boss).length;
 const REST = 7;      // sekunder mellom delen er tatt og neste bølge
 const SHOTS = 4;     // så mange treff tåler konsollen
 const NUDGE = 14;    // sekunder før du får et hint til
+// Hver gang du mister et liv i en bølge, går den litt roligere for seg: lengre varsel, lengre pauser og færre oppe samtidig.
+const MERCY = { windup: 0.2, pause: 0.5, most: 3 }; // og ikke roligere enn etter så mange liv
 
 export class Fight {
-  constructor(quest, spot) {
+  // Med wave er de første bølgene alt slått, og sverdet er ditt.
+  constructor(quest, spot, wave = 0) {
     this.quest = quest;
     this.spot = spot;          // der delene til sverdet dukker opp
-    this.wave = 0;             // hvor mange bølger som har begynt, med bossen
+    this.wave = wave;          // hvor mange bølger som har begynt, med bossen
     this.state = 'sverd';      // sverd, pause, slag, del, konsoll og ferdig
     this.wait = 0;
+    this.falls = 0;            // liv du har mistet i denne bølgen
+    this.left = null;          // fiendene som var igjen da du mistet det siste
+    this.boss = Infinity;      // det bossen har igjen å gå på
     const { x, z } = quest.game.head;
     this.friends = quest.friends = new Friends(quest, [[31.4, 56.8], [34.7, 57], [33.2, 55.4], [32.1, 58]], { home: { x, z, r: 4.5 } });
     quest.game.world.arena?.illusion.mend();
@@ -58,7 +64,11 @@ export class Fight {
     this.friends.update(delta);
     if (state === 'sverd' && game.sword?.owned) this.rest(6);
     if (state === 'pause' && this.wait <= 0) {
-      const { kinds, most, boss, pace } = WAVES[this.wave];
+      const { boss, pace: hard, ...w } = WAVES[this.wave];
+      const kinds = this.left ?? w.kinds;
+      const falls = Math.min(MERCY.most, this.falls);
+      const most = falls > 1 ? Math.min(2, w.most) : w.most;
+      const pace = { ...hard, windup: hard.windup + MERCY.windup * falls, pause: hard.pause + MERCY.pause * falls, together: falls ? 1 : hard.together ?? 1, steady: falls > 1 ? 0 : hard.steady ?? 0 };
       this.wave++;
       this.state = 'slag';
       this.wait = 2;
@@ -67,9 +77,12 @@ export class Fight {
       game.sound.shine(boss ? 'stor' : 'jakt', boss ? 24 : 14);
       if (game.crowd) game.crowd.pace = { ...CALM, ...pace };
       game.wave(kinds.length, kinds, most);
-      game.say(boss ? 'Hit his shots back\nwith the sword!' : this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number}`, boss ? 5 : 3);
+      const name = this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number}`;
+      game.say(kinds.includes('miniboss') ? 'Hit his shots back\nwith the sword!' : falls ? `${name}\n${kinds.length} left` : name, boss ? 5 : 3);
     }
+    if (state === 'slag') this.wearDown();
     if (state === 'slag' && this.wait <= 0 && game.foes === 0) {
+      Object.assign(this, { falls: 0, left: null, boss: Infinity });
       this.cheer(7);
       this.friends.rest();
       const { prize } = WAVES[this.wave - 1];
@@ -94,6 +107,7 @@ export class Fight {
     this.wait = 8; // første gang kommer hintet litt før
     if (!arena || !game.targets || !game.blaster?.owned) { this.win(); return; }
     arena.illusion.awake = true;
+    this.friends.stay = { x: 33, z: 22 }; // de løper bort til porten under maskinen, så de ikke står i siktet ditt
     game.say('None of this is real!\nShoot the green orb!', 6);
     let hits = 0;
     const target = {
@@ -130,10 +144,17 @@ export class Fight {
     if (gate) this.friends.leave({ x: (gate.x + 0.5) * CELL, z: (gate.y + 0.5) * CELL });
   }
 
-  // Du mistet et liv. Bølgen du var i, begynner på nytt, men de du har klart, er klart.
-  retry() {
+  // Bossen er like skadet når den kommer igjen etter at du mistet et liv.
+  wearDown() {
+    for (const m of this.quest.game.monsters) if (m.name === 'miniboss' && m.away <= 0) this.boss = m.health = Math.min(m.health, this.boss);
+  }
+
+  // Du mistet et liv. Bølgen går videre med dem som er igjen. left er fiendene du ikke har slått.
+  retry(left) {
     if (this.state !== 'slag') return;
     this.wave--;
+    this.falls++;
+    this.left = left?.length ? left : null;
     this.rest(REST);
   }
 

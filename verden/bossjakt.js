@@ -2,7 +2,7 @@
 // Rekkefølgen og hvor vanskelig det er, står som BOSSES i lett.js.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
-import { arenaMap, shutGate, standBoard } from './gladiator.js';
+import { arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
 import { BOSSES } from './lett.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
@@ -77,6 +77,7 @@ export class BossRush {
   update(delta) {
     const { game, state } = this;
     this.wait -= delta;
+    if (this.shut && state === 'ferdig') this.shut = !openGate(game);
     // Nye figurer settes inn når ingen slåss, én for hvert bilde.
     if (state !== 'slag' && this.waiting.length) {
       const [kind, learn] = this.waiting.shift();
@@ -155,7 +156,7 @@ export class BossRush {
     this.state = 'ferdig';
     this.last = { better };
     this.best = recordOf('bossjakt').time;
-    game.unlock();
+    this.shut = true;
     game.sound.shine('stor', 16);
     game.sound.once('nokkel');
     game.say(`${better ? 'New record!' : 'You beat them all!'}\n${clock(this.time)}`, 9);

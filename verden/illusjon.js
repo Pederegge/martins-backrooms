@@ -7,14 +7,24 @@ import { LAMP, WARN, piece } from './teknikk.js';
 const FALL = 5.5;       // sekunder til alt har falt
 const LOW = 0.75;       // så høye ruiner står igjen. De viser hvor man fortsatt ikke kan gå
 const BLOCKS = 170;
+const NEARBY = 24;      // så langt unna skinner kula før du skal skyte den, i meter
 const CALM = new THREE.Color(LAMP); // lampene på konsollen, og fargen de får når den er skutt i stykker
 const HURT = new THREE.Color(WARN);
 
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
+// Et eget eksemplar uten uniforms, for de skal deles, og speilbildene i dem kan ikke kopieres.
+function twin(material) {
+  const { uniforms } = material;
+  material.uniforms = {};
+  const m = material.clone();
+  material.uniforms = uniforms;
+  return m;
+}
+
 // Som en vanlig vegg, men den går i oppløsning rute for rute, ovenfra og ned.
 export function crumbling(material, uBreak) {
-  const m = material.clone();
+  const m = twin(material);
   m.uniforms = { ...material.uniforms, uBreak };
   m.side = THREE.DoubleSide;
   m.fragmentShader = m.fragmentShader
@@ -36,7 +46,7 @@ export function crumbling(material, uBreak) {
 
 // Sanden på gulvet. Den blir til det blanke, hvite gulvet romvesenene har, flis for flis fra konsollen og utover.
 export function clearing(material, tiles, uBreak, from) {
-  const m = material.clone();
+  const m = twin(material);
   m.uniforms = { ...material.uniforms, uBreak, uTiles: { value: tiles }, uFrom: { value: new THREE.Vector2(from.x, from.z) } };
   m.fragmentShader = m.fragmentShader
     .replace('void main() {', `uniform float uBreak; uniform sampler2D uTiles; uniform vec2 uFrom;
@@ -190,7 +200,7 @@ function machine() {
         float core = pow(face, 9.0);                 // hvitglødende innerst, nesten svart glass utenfor
         float mesh = smoothstep(0.93, 1.0, abs(sin(vP.y * 34.0))) * 0.25;
         vec3 c = base * (0.03 + 0.5 * pow(1.0 - face, 3.0) + 1.3 * bolt + mesh * (1.0 - face)) * (0.4 + 0.6 * uAwake)
-          + mix(base, vec3(1.0), 0.7) * core * (0.5 + 1.1 * uAwake) + vec3(0.7) * bolt * face * uAwake + uFlash * vec3(0.7);
+          + mix(base, vec3(1.0), 0.35) * core * (0.5 + 1.1 * uAwake) + mix(base, vec3(0.7), 0.4) * bolt * face * uAwake + uFlash * vec3(0.7);
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -214,7 +224,11 @@ export class Illusion {
     root.rotation.y = Math.atan2(middle - spot.x, middle - spot.z);
     this.group.add(root);
     this.target = { position: new THREE.Vector3(spot.x, spot.y + 2.15, spot.z), radius: 0.95 };
-    this.halo = look.billboards([{ place: [spot.x, spot.y + 2.15, spot.z, 0], size: [7, 7], tint: [0.3, 2.6, 1.8, 0] }], look.halo());
+    this.halo = look.billboards([{ place: [spot.x, spot.y + 2.15, spot.z, 0], size: [7, 7], tint: [0.25, 2.9, 1.3, 0] }], look.halo());
+    // Skinn blir vanligvis borte på 24 meter. Dette må synes fra hele arenaen når det er kula du skal skyte.
+    const shine = this.halo.material;
+    shine.uniforms = { ...shine.uniforms, uFar: this.uFar = { value: NEARBY } };
+    shine.vertexShader = shine.vertexShader.replace('vDist < 24.0', 'vDist < uFar').replace('void main', 'uniform float uFar;\nvoid main');
     this.group.add(this.halo);
     this.hall = new THREE.Mesh(new THREE.SphereGeometry(48, 40, 24), hangar(this.uBreak));
     this.hall.position.set(middle, 0, middle);
@@ -263,6 +277,7 @@ export class Illusion {
     uFlash.value = Math.max(0, uFlash.value - delta * 2.5);
     uHurt.value += (this.hurt - uHurt.value) * Math.min(1, delta * 5);
     uAwake.value += ((this.awake ? 1 : 0) - uAwake.value) * Math.min(1, delta * 2);
+    this.uFar.value = this.awake ? 70 : NEARBY;
     this.body.material.uniforms.uColour.value.copy(CALM).lerp(HURT, uHurt.value);
     this.orb.scale.setScalar(this.time < 0 ? 1 + 0.04 * Math.sin(look.shared.uTime.value * 3) : Math.max(0.001, 1 - this.time * 1.4));
     if (this.time < 0) return;

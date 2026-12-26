@@ -877,6 +877,9 @@ export class HuntGame extends Game {
   // Hvor mange fiender som er igjen i bølgen.
   get foes() { return this.queue.length + (this.arena ? this.monsters.filter((m) => m.away <= 0).length : 0); }
 
+  // Og hvilke slag de er. Bossen er med til den er slått.
+  get foesLeft() { return [...this.monsters.filter((m) => m.away <= 0).map((m) => m.name), ...this.queue]; }
+
   fight(delta, hands) {
     const { sword } = this;
     const dazed = this.dazed ?? 0;
@@ -1511,6 +1514,7 @@ export class HuntGame extends Game {
       const see = this.skills.active('radar');
       const { uFront, uAura } = m.figure.uniforms;
       uFront.value = see ? 1 : 0;
+      if (this.arena) m.figure.uniforms.uTorch.value = 1; // midt i arenaen er det langt til ilden, og her må du se hva de gjør
       if (m.frozen && m.hunter.stun > 0) uAura.value.set(0.03, 0.17, 0.24); // rim på dem som er frosset
       else if (m.hunter.fear > 0) uAura.value.set(0.16, 0.01, 0.01);
       else if (m.hunter.stun > 0 && m.shaking) uAura.value.set(0.015, 0.045, 0.10);
