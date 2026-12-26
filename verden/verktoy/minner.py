@@ -1,45 +1,16 @@
-"""Lager lyden til minnene: stemmen din, regnet, klappingen, radioen og ropene til vennene.
+"""Lager lyden til minnene: regnet, klappingen, radioen og ropene til vennene.
 
-Ordene leses av talemodellen Kokoro (Apache 2.0) med en ferdig, kunstig stemme. Ingen ekte person er tatt opp.
-Installering og modell: se mimic.py. Kjør: python minner.py ../lyd mappe-med-modellen [navn ...]
+Ingen snakker med datastemme. Det du tenker, står bare som tekst, og vennene roper med ekte apelyder.
+Kjør: python minner.py ../lyd [navn ...]
 Uten navn lages alt på nytt. Navnene på filene står også i minne.js, klapp.js og aperop.js.
 """
 import sys
 
 import numpy as np
-from kokoro_onnx import Kokoro
 import subprocess
 
 import lyder
 from lyder import RATE, add, band, noise, save, slow, times
-
-WHO = 'am_puck'  # ung og vennlig, og litt lysere enn den er lest inn
-PIP = 'Pip: '    # disse sier Pip over radioen, med en annen og lysere stemme
-SAID = {'skjerf': ["That's Bo. My big friend.", 'I was cold. He shared his scarf.', 'Bo takes care of everyone.', 'Who takes care of Bo now?'],
-        'blomst': ["That's Kiki. She gave me a flower.", 'I wanted to tell her something nice.', 'Then Pip fell out of a tree!', 'I never told her.'],
-        'briller': ["That's Pip. My best friend.", 'He can fix anything.', 'But he sees nothing without his glasses.', 'Hold on, Pip. I have them.'],
-        'dor': ['She told me to run.', 'So I ran.', 'Not this time.'],
-        'strand': ['That is the island!', 'Hold on, Pip!', 'Someone is coming!', 'Pip!', 'They locked him up.', 'I need a key.'],
-        'by': [PIP + 'Is anyone there? It\'s me, Pip!', PIP + 'I\'m on an island. I\'m scared.', 'Pip! I\'m coming!', 'I need a boat.'],
-        'havet': ['Where am I?', 'Kiki!', "I'm coming!", 'The way to Kiki! It needs three pearls.'],
-        'bum': ['Sun! Am I home?', 'Pip? Is that you?', 'My Pip would answer me.'],
-        'kopi': ['Bo?', 'And Bo? And Bo?', 'Which one is my friend?'],
-        'arena': ['I will get you down!', 'A sword!'],
-        'skip': ['All of us!', 'I am alone.', 'We are not all here.', 'That ship can take us home.']}
-
-
-def read(text, speed=0.78):
-    pip = text.startswith(PIP)
-    x, rate = Kokoro_.create(text.removeprefix(PIP), voice='bm_fable' if pip else WHO, speed=speed, lang='en-us')
-    out = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(rate), '-ac', '1', '-i', '-', '-af', f'rubberband=pitch={1.5 if pip else 1.16}:formant=shifted', '-ar', str(RATE), '-f', 'f32le', '-'], input=x.astype('<f4').tobytes(), capture_output=True, check=True)
-    x = np.frombuffer(out.stdout, '<f4').astype(float)
-    loud = np.flatnonzero(np.abs(x) > 0.02 * np.abs(x).max())
-    x = x[max(0, loud[0] - 900):loud[-1] + 4000]
-    if pip:  # gjennom en liten høyttaler, med sus
-        x = np.tanh(2.6 * band(x, 480, 3300) / np.abs(x).max())
-        return 0.9 * x + 0.05 * band(noise(len(x)), 700, 4000)
-    return band(np.tanh(1.2 * x / np.abs(x).max()), 110, 9000)
-
 
 def regn(seconds=8):
     """Regn på blader. En sløyfe."""
@@ -86,53 +57,24 @@ def svar(seconds=2.6):
     return np.tanh(1.6 * out)
 
 
-def rop(notes, formants, breath, dark, seconds):
-    """En ape som roper langt borte. notes er [start, lengde, fra Hz, til Hz, styrke]."""
-    t = times(seconds)
-    out = np.zeros(len(t))
-    for start, long, low, high, level in notes:
-        u = np.clip((t - start) / long, 0, 1)
-        on = (t >= start) & (t < start + long)
-        pitch = low + (high - low) * np.sin(np.pi / 2 * u) + 0.012 * low * np.sin(2 * np.pi * 6.5 * t) * u
-        phase = 2 * np.pi * np.cumsum(pitch * on) / RATE
-        voice = np.zeros(len(t))
-        for k in range(1, 9):
-            f = pitch * k
-            loud = sum(np.exp(-((f - c) / w) ** 2) for c, w in formants) + 0.05
-            voice += loud * np.sin(k * phase + 0.3 * k) / k ** 0.6
-        shape = np.sin(np.pi * u) ** 0.6 * on
-        out += level * shape * (voice + breath * band(noise(len(t)), low * 1.5, high * 5))
-    return lyder.room(out / np.abs(out).max(), 1.9, 0.5, dark)
+def apeop(name, pitch):
+    """Vennen som roper langt borte: det ekte sjimpanseropet fra sjimpanse.py, dypere for Bo og lysere for Kiki og Pip."""
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{sys.argv[1]}/sjimp-rop.mp3', '-af', f'aresample=44100,asetrate={44100 * pitch:.0f},aresample=44100', '-b:a', '96k', f'{sys.argv[1]}/{name}.mp3'], check=True)
 
 
-ROP = {
-    # Pip piper, fort og oppover.
-    'rop-pip': lambda: rop([[0.05, 0.13, 900, 1350, 0.8], [0.27, 0.12, 980, 1500, 0.9], [0.47, 0.24, 1050, 1750, 1]], [(1400, 700), (2900, 900)], 0.25, 4200, 2.4),
-    # Bo brummer lavt, to toner.
-    'rop-bo': lambda: rop([[0.05, 0.75, 98, 116, 0.9], [0.95, 1.25, 112, 86, 1]], [(180, 130), (430, 180)], 0.12, 1300, 3.4),
-    # Kiki synger halvparten av en melodi, og så blir det stille.
-    'rop-kiki': lambda: rop([[0.05, 0.42, 440, 523, 0.7], [0.52, 0.36, 523, 659, 0.8], [0.94, 0.62, 659, 784, 1], [1.62, 0.3, 784, 698, 0.8], [1.96, 0.95, 587, 659, 0.8]], [(700, 380), (1500, 500)], 0.1, 3400, 4.4),
-}
+APEOP = {'apeop-bo': 0.8, 'apeop-kiki': 1.14, 'apeop-pip': 1.3}
 
 
 if __name__ == '__main__':
-    only = sys.argv[3:]
+    only = sys.argv[2:]
     wanted = lambda name: not only or name in only
-    for name, make in ROP.items():
+    for name, pitch in APEOP.items():
         if wanted(name):
-            save(name, make(), False, 0.8, 80)
+            apeop(name, pitch)
     if wanted('skurr'):
         save('skurr', skurr(), True, 0.5, 80)
     if wanted('svar'):
         save('svar', svar(), False, 0.8, 80)
-    Kokoro_ = Kokoro(f'{sys.argv[2]}/kokoro-v1.0.onnx', f'{sys.argv[2]}/voices-v1.0.bin')
-    for name, lines in SAID.items():
-        if not wanted(name):
-            continue
-        for i, text in enumerate(lines):
-            x = read(text)
-            print(name, i + 1, round(len(x) / RATE, 2), text)
-            save(f'husk-{name}{i + 1}', x, False, 0.85, 64)
     if only:
         sys.exit()
     save('regn', regn(), True, 0.5, 80)
