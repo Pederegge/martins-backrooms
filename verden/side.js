@@ -12,6 +12,7 @@ const LAST_MAP = 'martins-backrooms.kartet'; // utgaven av Martins kart som sist
 const CHOSEN = 'martins-backrooms.valgt'; // 'kart' eller 'eget', det som ble brukt sist
 const AWAY = 60_000;
 const $ = (id) => document.getElementById(id);
+const logo = $('name').firstElementChild; // står der navnet på rommet ellers står
 
 // oppstart.js leser dette, så siden kan si hva den stoppet på.
 const at = (step) => { document.body.dataset.at = step; };
@@ -52,7 +53,7 @@ $('help').replaceChildren(...HELP.map(([what, how]) => {
 function show(next, about) {
   bane = next;
   drawSwitch();
-  $('name').textContent = bane === map ? 'Chimps' : bane.name;
+  $('name').replaceChildren(bane === map ? logo : bane.name);
   $('about').textContent = about;
   $('play').disabled = false;
   drawPlay();
@@ -127,7 +128,7 @@ function drawSwitch() {
   const other = bane === map ? readSaved() : map;
   $('map').hidden = !other;
   if (!other) return;
-  $('map').textContent = other === map ? 'Play Chimps' : `Switch to “${other.name}”`;
+  $('map').textContent = other === map ? 'Play APEduction' : `Switch to “${other.name}”`;
   $('map').onclick = other === map ? openMap : openSaved;
 }
 
