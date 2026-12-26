@@ -5,7 +5,7 @@ export const MONSTERS = [
   ['sagmann', 'SAW MONSTER'], ['mutant', 'THE MUTANT'], ['vanlig', 'THE THIN ONE'], ['liten', 'THE CREEP'], ['stor', 'THE BIG ONE'],
   ['sag', 'THE SAW'], ['kriger', 'THE WARRIOR'], ['skjold', 'THE SHIELD'], ['kryper', 'THE CRAWLER'], ['hornet', 'THE HORNED'],
   ['spytter', 'THE SPITTER'], ['kjempe', 'THE GIANT'], ['vakt', 'THE GUARD'], ['golemboss', 'THE ROCK'], ['bamseboss', 'THE TEDDY'],
-  ['edderkoppboss', 'THE SPIDER'], ['bukkboss', 'THE RAM'], ['ormboss', 'THE WORM'], ['romboss', 'THE ALIEN'], ['titan', 'THE TITAN'],
+  ['edderkoppboss', 'THE SPIDER'], ['krabbeboss', 'THE CRAB'], ['bukkboss', 'THE RAM'], ['ormboss', 'THE WORM'], ['flaggermusboss', 'THE BAT'], ['romboss', 'THE ALIEN'], ['titan', 'THE TITAN'],
   ['sagboss', 'SAW BOSS'], ['skjoldboss', 'WARRIOR BOSS'], ['mutantboss', 'MUTANT BOSS'], ['kjempeboss', 'GIANT BOSS'],
 ];
 

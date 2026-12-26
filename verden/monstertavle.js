@@ -21,7 +21,7 @@ let atlas = null;
 function pictures() {
   if (atlas) return atlas;
   atlas = new Image();
-  atlas.src = new URL('./bilder/bokbilder-5.webp', import.meta.url).href;
+  atlas.src = new URL('./bilder/bokbilder-7.webp', import.meta.url).href;
   return atlas;
 }
 

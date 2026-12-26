@@ -365,6 +365,8 @@ class Crown extends Secret {
 
   get near() { const { head } = this.game; return Math.hypot(head.x - CHIME.x, head.z - CHIME.z) < 2.2 && Math.abs(head.y - DECKS[1][4] - 1) < 1.6; }
 
+  pressSwing() { return Boolean(this.first?.press()); }
+
   pressUse() { if (this.first) this.first.press(); else if (this.near) this.strike(); }
 
   // Tiden løper til neste vakre stund på dagen.

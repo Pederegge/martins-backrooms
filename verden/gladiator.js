@@ -48,12 +48,12 @@ const LATER = ['sagmann', 'mutant', 'sag', 'stor', 'spytter', 'kriger', 'hornet'
 // blows er hvor mange slag de tåler. titan og kraken er for store til å være vanlige monstre, og har egne filer, se HUGE.
 // På bølge 10 og 15 kommer de to største. Den du ikke møtte sist, kommer først, se chiefOf.
 const CHIEFS = [
-  { kind: 'golemboss', blows: 11 }, null, null, { kind: 'edderkoppboss', blows: 18 }, { kind: 'bukkboss', blows: 21 }, { kind: 'bamseboss', blows: 22 }, { kind: 'ormboss', blows: 26 }, { kind: 'romboss', blows: 29 }, { kind: 'kjempeboss', blows: 36 }, { kind: 'titan', blows: 80 }, { kind: 'kraken', blows: 66 },
+  { kind: 'golemboss', blows: 11 }, null, null, { kind: 'krabbeboss', blows: 17 }, { kind: 'edderkoppboss', blows: 18 }, { kind: 'bukkboss', blows: 21 }, { kind: 'bamseboss', blows: 22 }, { kind: 'ormboss', blows: 26 }, { kind: 'flaggermusboss', blows: 27 }, { kind: 'romboss', blows: 29 }, { kind: 'kjempeboss', blows: 36 }, { kind: 'titan', blows: 80 }, { kind: 'kraken', blows: 66 },
 ];
 const BIGGEST = { titan: [46, 54], kraken: [36, 44] }; // slagene de tåler på bølge 10 og på bølge 15
 const MET = 'martins-backrooms.sistekjempe';
 export const HUGE = { titan: Colossus, kraken: Deep };
-const BODIES = ['golem', 'edderkopp', 'bukk', 'bamse', 'orm', 'romvesen'];
+const BODIES = ['golem', 'edderkopp', 'bukk', 'bamse', 'orm', 'krabbe', 'flaggermus', 'romvesen'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
 const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'liv', 'evne', 'sverddel', 'liv', 'evne', 'sverddel', 'evne', 'liv', 'sverddel'];
 const BOW = [6, 0.1]; // fra denne bølgen kan buen være premien, og så ofte. Høyst én gang i hver kamp

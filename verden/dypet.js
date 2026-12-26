@@ -106,7 +106,6 @@ function swarms(bane, { pearls, gate }) {
   const hearts = [];
   // Svermene ligger som en sti av lys fra der du faller i, og ned til hver perle.
   for (const { kind, at } of pearls) for (const k of [0.36, 0.72, 0.98]) hearts.push({ at: from.clone().lerp(at.clone().setY(k > 0.9 ? -SEA + 5.5 : -SEA + 4), k), rgb: kind.colour, many: k > 0.9 ? 34 : 24, wide: k > 0.9 ? 4.5 : 2.6 });
-  if (gate) hearts.push({ at: gate.at.clone().setY(-SEA + 6), rgb: gate.kind.colour, many: 26, wide: 4 });
   hearts.push({ at: from.clone().setY(-7), rgb: [0.4, 0.7, 1], many: 30, wide: 5 });
   const [place, off, tint] = [[], [], []];
   let n = 5;

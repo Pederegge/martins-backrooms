@@ -6,6 +6,7 @@
 <body style="margin:0;background:#000"></body>
 <script type="module">
 import * as THREE from 'three';
+import '../../monstre/bamser.js';
 import { memoryCard } from '../../monstre/armband.js';
 import { makeKraken } from '../../monstre/blekksprut.js';
 import { BADGES, blasterMesh } from '../../monstre/blaster.js';
@@ -78,15 +79,16 @@ async function monster(kind) {
     return { root: group, top: 0.8 };
   }
   const file = await loadFigure(fileOf(kind));
-  const d = new Disguise(file, KINDS[kind] ?? {}, lit({ titan: 0.6, golemboss: 0.9, ormboss: 0.85, bukkboss: 0.8, bamseboss: 0.8, romboss: 0.95 }[kind] ?? 1.2));
+  const d = new Disguise(file, KINDS[kind] ?? {}, lit({ titan: 0.6, golemboss: 0.9, ormboss: 0.85, bukkboss: 0.8, bamseboss: 0.8, bamsejeger: 1.1, romboss: 0.95 }[kind] ?? 1.2));
   d.root.visible = true;
   d.figure.uniforms.uRim.value = 1.2;
+  if (kind === 'bamsejeger') d.figure.rot.set(1); // den er bare med som råtten
   if (d.figure.actions.Stå) { d.figure.play('Stå'); d.figure.mixer?.update(0.4); }
   if (kind === 'kriger') { const m = (await loadFigure('./figurer/angrep.glb')).scene.getObjectByName('Spyd'); d.figure.carry(m); }
   d.figure.update(0.01, d.root.position);
   if (d.shield) await new Promise((r) => setTimeout(r, 1500));
-  const whole = ['liten', 'kryper', 'edderkoppboss', 'bamseboss', 'golemboss'].includes(kind);
-  return { root: d.root, turn: { stor: -0.5, sagboss: -0.45, mutantboss: -0.4, kjempeboss: -0.45, sagmannboss: -0.4, skjoldboss: -0.35, ormboss: 0.6, edderkoppboss: 0.5, bukkboss: 0.6, kryper: 0.5 }[kind] ?? 0.32, top: whole ? 1 : { titan: 0.5, ormboss: 0.75, stor: 0.42, skjold: 0.85, skjoldboss: 0.85 }[kind] ?? 0.6 };
+  const whole = ['liten', 'kryper', 'edderkoppboss', 'bamseboss', 'bamsejeger', 'golemboss', 'krabbeboss', 'flaggermusboss'].includes(kind);
+  return { root: d.root, turn: { stor: -0.5, sagboss: -0.45, mutantboss: -0.4, kjempeboss: -0.45, sagmannboss: -0.4, skjoldboss: -0.35, ormboss: 0.6, edderkoppboss: 0.5, krabbeboss: 0.35, flaggermusboss: 0.3, bukkboss: 0.6, kryper: 0.5 }[kind] ?? 0.32, top: whole ? 1 : { titan: 0.5, ormboss: 0.75, stor: 0.42, skjold: 0.85, skjoldboss: 0.85 }[kind] ?? 0.6 };
 }
 
 // Former fra Pile har sine egne farger. De males om, så de kan tas bilde av i samme lys som resten.
