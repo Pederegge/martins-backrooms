@@ -1,7 +1,8 @@
 // Vennene dine i cockpiten på vei hjem. De gjemmer seg når noe går galt, ser ut av ruta og feirer når dere er framme.
 import * as THREE from 'three';
-import { Mate } from './apeliv.js';
+import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
+import { keepsake } from './pynt.js';
 
 // Der de sitter: til siden, opp fra øynene dine, bakover, veien de er vendt og hvor store de er, målt fra setet ditt.
 // De to minste sitter oppe på dashbordet og ser på deg, og de andre klemmer seg inn på hver side.
@@ -16,11 +17,20 @@ export class Crew {
     game.scene.add(this.group);
     const light = { at: (x, y, z, nx, ny, nz) => new Float32Array(10).map((_, i) => (i < 3 ? [0.16, 0.18, 0.2][i] * (0.8 + 0.4 * ny) + this.day * [0.2, 0.18, 0.15][i] : 0)) };
     this.day = 0;
+    // Det som er igjen etter de andre, ligger midt på dashbordet.
+    const lost = FRIENDS.filter((f) => !ids.includes(f.id));
+    this.things = lost.map((f, i) => {
+      const mesh = keepsake(f.wears, 0.4);
+      mesh.scale.setScalar(0.5);
+      mesh.position.set(0.17 * (i - (lost.length - 1) / 2), -0.2, -0.95);
+      seat.add(mesh);
+      return mesh;
+    });
     const place = { ground: () => this.floor ?? 0, free: () => false, home: { x: 0, z: 0, r: 0 }, pals: [] };
     if (ids.length) loadApes().then((file) => {
       if (this.gone) return;
       [...ids].sort((a, b) => b - a).forEach((id, i) => {
-        const mate = new Mate(file, light, this.group, { ...place, pals: [] }, { x: 0, z: 0, size: SEATS[i][4], sound: game.sound });
+        const mate = new Mate(file, light, this.group, { ...place, pals: [] }, { x: 0, z: 0, who: FRIENDS[id], size: SEATS[i][4], sound: game.sound });
         this.mates.push(Object.assign(mate, { seat: SEATS[i] }));
       });
       game.cold = true;
@@ -54,6 +64,7 @@ export class Crew {
     this.gone = true;
     for (const mate of this.mates) mate.dispose();
     this.mates.length = 0;
+    for (const m of this.things) m.removeFromParent();
     this.group.removeFromParent();
   }
 }

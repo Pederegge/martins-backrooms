@@ -174,6 +174,7 @@ export class Chimp {
     this.place();
     figure.update(delta, eye);
     this.alive.update(delta, { eye: look });
+    if (this.closed) figure.uniforms.uBlink.value = 1; // når den koser seg eller er lei seg
     for (const l of this.limbs) {
       if (l.size < 1) l.size = Math.min(1, l.size + delta * 1.6);
       l.twin.scale.setScalar(l.scale * l.size * (l.grows ? this.grown : 1));
@@ -241,5 +242,8 @@ export class Chimp {
     });
   }
 
-  dispose() { this.figure.dispose(); }
+  dispose() {
+    this.worn?.material.dispose();
+    this.figure.dispose();
+  }
 }
