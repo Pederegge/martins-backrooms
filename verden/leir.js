@@ -13,7 +13,7 @@ const HOUSES = [
   [19.5, 23, 26, 27.2, [['s', 21.4, 23.2], ['o', 24.4, 26]]],
   [35, 22.8, 42.4, 27.2, [['n', 37.4, 39.2], ['v', 24.2, 26]]],
 ];
-// De lange murene tvers over øya, med åpninger. De går helt ut i vannet.
+// De lange murene tvers over øya. I åpningene står det låste porter, se porter.js. De går helt ut i vannet.
 export const ACROSS = [
   { z: 30, gaps: [[27.4, 31], [46.6, 50]] },
   { z: 20, gaps: [[19.8, 23.4], [43, 46.6]] },
@@ -79,7 +79,8 @@ export function behindWall(walls, from, to) {
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 export class Ways {
   constructor(bane, wide, long, wires, middle) {
-    Object.assign(this, { bane, wide, long, walls: [...bane.walls, ...wires] });
+    // Portene regnes som åpne her, og stenges med shut() etterpå.
+    Object.assign(this, { bane, wide, long, walls: [...bane.walls.filter((w) => !w.gate), ...wires], version: 0 });
     this.open = new Uint8Array(wide * long); // én bit for hver side du kan gå ut av ruta
     const free = new Uint8Array(wide * long);
     for (let z = 0; z < long; z++) for (let x = 0; x < wide; x++) {
@@ -100,6 +101,34 @@ export class Ways {
     for (let i = 0; i < far.length; i++) if (far[i] < 0) this.open[i] = 0;
   }
 
+  // En port som er låst, står i veien til den åpnes. wall går på tvers av øya.
+  shut(wall) {
+    this.walls.push(wall);
+    this.version++;
+    const [ax, z, bx] = wall;
+    wall.cut = [];
+    for (let x = Math.floor(ax); x < bx; x++) for (const [i, k] of [[(z - 1) * this.wide + x, 1], [z * this.wide + x, 3]]) {
+      if (!(this.open[i] & (1 << k))) continue;
+      this.open[i] &= ~(1 << k);
+      wall.cut.push([i, k]);
+    }
+  }
+
+  unshut(wall) {
+    if (!wall.cut) return;
+    this.walls.splice(this.walls.indexOf(wall), 1);
+    this.version++;
+    for (const [i, k] of wall.cut) this.open[i] |= 1 << k;
+    wall.cut = null;
+  }
+
+  // Finnes det en vei fra a til b nå?
+  linked(a, b) {
+    this.reached = this.to(b.x, b.z, this.reached);
+    const c = this.cell(a.x, a.z);
+    return c >= 0 && this.reached.far[c] >= 0;
+  }
+
   // Den nærmeste ruta det går an å stå i.
   cell(x, z) {
     let [best, near] = [-1, 9];
@@ -117,9 +146,10 @@ export class Ways {
   // Avstanden til målet fra alle rutene. field brukes om igjen når det er gitt.
   to(x, z, field = null) {
     const goal = this.cell(x, z);
-    if (field?.goal === goal) return field;
+    if (field?.goal === goal && field.version === this.version) return field;
     const f = field ?? { far: new Int16Array(this.wide * this.long) };
     f.goal = goal;
+    f.version = this.version;
     f.far.fill(-1);
     if (goal < 0) return f;
     const { queue, open, wide } = this;

@@ -9,7 +9,8 @@ import { attackOf } from '../monstre/angrep.js';
 import { Max, hasMax } from './max.js';
 import { pick } from './smaatt.js';
 
-const HEALTH = 3;        // så mange slag tåler de før de ligger nede
+const HEALTH = 2;        // så mange slag tåler de før de blir liggende
+const DOWN = 1.6;        // det første slaget slår dem over ende så lenge, i sekunder
 const FORCE = 0.5;       // og så hardt slår de, der 1 er et vanlig slag med sverdet ditt
 const [WIND, SWING, DONE] = [0.42, 0.56, 0.95]; // sekunder i et slag: når det kommer, når det treffer, og når det er over
 const REACH = 1.15;      // så langt når de, i meter ut fra monsteret
@@ -19,6 +20,7 @@ const PATIENCE = 11;     // så lenge er et monster etter en av dem før det vel
 const TURN = [3, 6];     // sekunder mellom hver gang et monster får lyst på en av dem
 const LINE = [4, 4.8];    // midt i kampen tegnes ikke omrisset lenger unna enn dette, for å spare brillene
 const ALONE = 0.3;       // så ofte lar det siste monsteret, eller en boss, dem være i fred når det kunne valgt en av dem
+const ROOM = 1.9;        // så langt fra deg holder de seg i kampen, så du kan svinge sverdet og rygge
 const CLOSE = 5.5;       // så langt fra deg går de når ingen er etter dem
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -138,6 +140,7 @@ export class Team extends Squad {
     const { game, quest } = chapter;
     super(game, quest.group, { count, door: { x: 16.5 * CELL, z: 21.4 * CELL }, Kind: Fighter });
     this.chapter = chapter;
+    this.place.yields = true;
     this.place.perches = (game.world.arena?.bowls ?? []).map(({ x, z }) => ({ x, z, r: 0.33, top: 2.2 }));
     this.block = (x, z) => this.place.perches.some((p) => gap(p, { x, z }) < p.r + 0.12);
     this.place.threat = (x, z) => (this.fighting ? Math.min(99, ...this.foes.map((m) => gap(m.hunter, { x, z }))) : 99);
@@ -187,6 +190,7 @@ export class Team extends Squad {
     if (this.waiting?.length && !this.fighting && (this.queue = (this.queue ?? 0.6) - delta) < 0) { this.queue = 0.9; this.admit(); }
     const foes = this.fighting ? this.foes : [];
     this.place.sight = foes.length && Math.hypot(forward.x, forward.z) > 0.2 ? { way: Math.atan2(forward.x, forward.z) } : null;
+    this.place.room = this.fighting ? ROOM : undefined;
     if (this.fighting) this.hunt(delta, foes); else this.calm();
     Object.assign(this.place.home, { x: head.x, z: head.z, r: 4 });
     for (const b of this.bots) {
@@ -308,7 +312,7 @@ export class Team extends Squad {
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * 2 * Math.PI;
       const at = { x: b.x + 2.4 * Math.sin(a), z: b.z + 2.4 * Math.cos(a) };
-      const good = Math.min(5, gap(at, from)) - 0.5 * Math.abs(gap(at, head) - 2.5);
+      const good = Math.min(5, gap(at, from)) - 0.5 * Math.abs(gap(at, head) - 3.2);
       if (good > best.good && this.free(at.x, at.z)) best = { ...at, good };
     }
     return best;
@@ -329,7 +333,7 @@ export class Team extends Squad {
     const dead = m.strike(b.x, b.z, game.sword.power, FORCE, 0.3);
     if (m.prey) m.prey.had = m.health;
     if (!dead) return;
-    game.fell(m, V(hunter.x - b.x, 0, hunter.z - b.z).normalize());
+    game.fell(m, V(hunter.x - b.x, 0, hunter.z - b.z).normalize(), false);
     b.foe = null;
     b.rest = 1.5;
     b.stop(b.who.nerve > 0.75 ? 'beat' : 'hop', 1);
@@ -384,7 +388,7 @@ export class Team extends Squad {
     b.cry(pick(['sjimp-skrik', 'sjimp-skrik2']), 1.2);
     b.forget();
     b.rest = between(1, 2);
-    if (b.health > 0) { b.stop('stumble', 0.8); return; }
+    if (b.health > 0) { b.stop('knocked', DOWN); return; }
     b.floored = true;
     b.helped = 0;
     b.leave();

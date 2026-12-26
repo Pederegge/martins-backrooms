@@ -241,9 +241,9 @@ export class PlayerBody {
     }
   }
 
-  // Hvor armbåndet skal sitte: fra albuen til håndleddet på høyre arm, og hvor tykk armen er nå.
-  forearm() {
-    const { UnderarmR: lower, HåndR: palm } = this.figure.bones;
+  // Hvor armbåndet og skjoldet skal sitte: fra albuen til håndleddet, og hvor tykk armen er nå.
+  forearm(on = 'R') {
+    const { [`Underarm${on}`]: lower, [`Hånd${on}`]: palm } = this.figure.bones;
     if (!lower || !palm) return null;
     return { from: lower.getWorldPosition(new THREE.Vector3()), to: palm.getWorldPosition(new THREE.Vector3()), size: lower.getWorldScale(e).x };
   }

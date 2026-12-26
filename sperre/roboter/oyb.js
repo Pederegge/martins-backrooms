@@ -1,13 +1,12 @@
-// Bot for øya: tar kassen, steinene, vennen og porten. Unngår vaktenes syn slik et barn med radar ville gjort.
+// Bot for øya: tar kassen, nøklene, vennen og flukten til portalen. Unngår vaktenes syn slik et barn med radar ville gjort.
 C.log=[]; C.note=(w)=>C.log.push(T.t.toFixed(1)+' '+w); C.taken=0; C.alarms=0; C.stand=0;
 C.island=()=>{ const g=T.game,c=g.quest.chapter; C.c=c;
-  const items=g.quest.items.filter(i=>!i.taken);
   if(C.crate!==false&&!c.owned) return {what:'kasse',x:30.6,z:50.4,near:0.8};
   const head=g.head; const far=(p)=>Math.hypot(p.x-head.x,p.z-head.z);
-  const st=items.filter(i=>i.kind==='rune').map(i=>({what:'stein',x:(i.at??i.mesh?.position??i.group?.position).x,z:(i.at??i.mesh?.position??i.group?.position).z,near:0.5})).sort((a,b)=>far(a)+ (head.z>29&&a.z<30?20:0) -far(b)-(head.z>29&&b.z<30?20:0));
-  if(st.length) return st[0];
+  const n=c.gates.findIndex(q=>!q.open);
+  if(n>=0) { const p=[...c.wanted].sort((a,b)=>far(a)-far(b))[0]; return {what:c.has(n)?'port':'nøkkel',x:p.x,z:p.z,near:c.has(n)?0.6:0.5}; }
   if(!c.cage.freed) return {what:'bur',x:c.cage.lock.at.x+Math.sin(c.cage.heading)*0.9,z:c.cage.lock.at.z+Math.cos(c.cage.heading)*0.9,near:0.7};
-  return {what:'port',x:33,z:13,near:0.4}; };
+  return {what:'portal',x:c.portal.x,z:c.portal.z,near:0.4}; };
 C.risk=(x,z)=>{ let k=0; for(const w of C.c?.guards??[]) { if(!w.up) continue; const d=Math.hypot(x-w.x,z-w.z); if(d>12) continue; const a=Math.abs(Math.atan2(Math.sin(Math.atan2(x-w.x,z-w.z)-w.heading),Math.cos(Math.atan2(x-w.x,z-w.z)-w.heading))); if(d<2.6) k+=8; if(a<0.8&&!w.bane.walls.some(()=>false)) k+=C.sees(w,x,z)?5:0; }
   for(const l of C.c?.lamps??[]) if(Math.hypot(x-l.spot.x,z-l.spot.z)<3.2) k+=4; return k; };
 C.sees=(w,x,z)=>C.clear(w.bane,{x:w.x,y:w.y+1.65,z:w.z},{x,y:T.game.bane.earth(x,z)+0.75,z});
@@ -23,4 +22,4 @@ C.flee=async()=>{ const g=T.game,c=C.c,h=g.head; C.fled=(C.fled??0)+1; let best=
   if(!best) { await C.go(33,46,{limit:2}); return 'fast'; } const lives=C.taken; const r=await C.go(best.x,best.z,{near:0.7,limit:9,until:()=>g.trip||!c.alarm});
   if(!g.trip&&c.alarm&&c.lost>0.5){ C.hid=(C.hid??0)+1; if(T.vr){const d=T.vr.device.position; const y=d.y; T.each=()=>{T.vr.move({head:[d.x,y-0.55,d.z]});}; await T.run(4,{until:()=>g.trip||!c.alarm||c.lost<0.3}); T.vr.move({head:[d.x,y,d.z]});} else {T.each=()=>T.keys('KeyC'); await T.run(4,{until:()=>g.trip||!c.alarm||c.lost<0.3});} T.each=null;T.keys(); }
   if(!c.alarm&&!g.trip) C.escapes=(C.escapes??0)+1; return 'flukt'; };
-{ const was=C.turnO; C.turnO=async()=>{ if(!C.clear) C.clear=(await import('/verden/snik.js')).clear; if(C.c?.alarm&&!T.game.trip) return C.flee(); return was(); }; }
+{ const was=C.turnO; C.turnO=async()=>{ if(!C.clear) C.clear=(await import('/verden/snik.js')).clear; if(C.c?.alarm&&!T.game.trip&&!(C.c.fleeing&&C.c.lost>0.5)) return C.flee(); return was(); }; }

@@ -174,7 +174,7 @@ export class ScareGame extends Game {
     // De andre blir borte så lenge.
     for (const m of this.monsters) if (m !== monster) m.root.visible = false;
     if (this.giants) for (const o of this.giants.group.children) o.visible = o === monster.root;
-    if (this.eel && this.eel !== monster) this.eel.root.visible = false;
+    for (const eel of this.eels) if (eel !== monster) eel.root.visible = false;
     this.noteLeft = 0; // beskjeden skal ikke stå foran ansiktet dets
     this.onState('jumpscare');
   }

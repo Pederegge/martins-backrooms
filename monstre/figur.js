@@ -9,6 +9,7 @@ import { EYE, FACE, livingEye, livingMouth, mouthOf } from './liv.js';
 import { chosenApe } from './valgt.js';
 import { ink, toon } from './strek.js';
 import { sew } from './sy.js';
+import { Rot, rotOf } from './raate.js';
 
 const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const tone = new THREE.Vector3();
@@ -246,7 +247,7 @@ export function looseHead(figure) {
   const fade = bone.userData.fade = { value: 0 };
   for (const mesh of figure.meshes) {
     const { geometry } = mesh;
-    if (!mesh.material.visible) continue; // panser som er slått av
+    if (!mesh.material.visible || !mesh.visible) continue; // panser som er slått av, og den andre utgaven av bamsen
     const { head, position, normal, uv, color } = geometry.attributes;
     if (!head || !geometry.index) continue;
     const { index } = geometry;
@@ -295,7 +296,7 @@ export function looseHead(figure) {
 }
 
 // Lyset på en figur, og alt annet materialet trenger å vite om den.
-export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uPlush: { value: 0 }, uRim: { value: 0 }, uWrong: { value: 0 }, uFur: { value: 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() }, uDress: { value: new THREE.Vector2() } });
+export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uPlush: { value: 0 }, uRim: { value: 0 }, uWrong: { value: 0 }, uFur: { value: 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uRot: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() }, uDress: { value: new THREE.Vector2() } });
 
 export class Figure {
   // Med own: true får figuren sin egen kopi, så det kan være flere av samme slag i rommet.
@@ -315,6 +316,7 @@ export class Figure {
     this.bones = {};
     this.meshes = [];
     if (own && whole) sew(this.root, first, whole);
+    const rots = this.root.getObjectByName('Råtten');
     this.root.traverse((o) => {
       if (o.isBone) this.bones[o.name] = o;
       if (!o.isMesh) return;
@@ -322,9 +324,10 @@ export class Figure {
       if (o.isSkinnedMesh) markHead(o, this.uniforms.uNeck.value);
       o.frustumCulled = false; // boksen rundt figuren følger ikke med når den bøyer seg
       o.userData.original = first[this.meshes.length - 1];
-      o.material = litMaterial(o.userData.original, this.uniforms, o.userData.sewn ?? (o.geometry.attributes._strek ? toon : null));
+      o.material = litMaterial(o.userData.original, this.uniforms, o.userData.sewn ?? (rots && rotOf(o.name)) ?? (o.geometry.attributes._strek ? toon : null));
     });
     if (own) ink(this); // figurer som er tegnet med strek
+    this.rot = Rot.of(this);
     this.mixer = new THREE.AnimationMixer(this.root);
     this.actions = Object.fromEntries(file.animations.map((clip) => [clip.name.normalize('NFC'), this.mixer.clipAction(clip)]));
     this.now = null;
@@ -406,6 +409,7 @@ export class Figure {
     this.sway?.rest();
     this.move(delta);
     this.sway?.update(delta);
+    this.rot?.update(delta);
     const p = this.spot ?? this.root.position; // spot er for det som er langt unna sin egen rot
     this.wait -= delta;
     if (this.wait <= 0 || !this.samples) {

@@ -187,8 +187,8 @@ export class Help {
   around(ways, goal) {
     const { head } = this.game;
     this.fields ??= new Map();
-    if (!this.fields.has(goal)) this.fields.set(goal, ways.to(goal.x, goal.z));
-    const field = this.fields.get(goal);
+    const field = ways.to(goal.x, goal.z, this.fields.get(goal)); // regnes bare ut på nytt når en port har åpnet seg
+    this.fields.set(goal, field);
     const from = ways.cell(head.x, head.z);
     if (from < 0 || field.far[from] < 0) return { far: 500 + goal.distanceTo(head), path: [goal] };
     const path = [];

@@ -12,20 +12,20 @@ export const GOODS = [
   { id: 'votter', slot: 'hands', name: 'Red mittens', price: 60 },
   { id: 'regnbue', slot: 'hands', name: 'Rainbow hands', price: 180 },
   { id: 'is', slot: 'hands', name: 'Ice hands', price: 300 },
-  { id: 'lava', slot: 'hands', name: 'Lava hands', price: 450 },
-  { id: 'gullhender', slot: 'hands', name: 'Gold hands', price: 700 },
+  { id: 'lava', slot: 'hands', name: 'Lava hands', price: 500 },
+  { id: 'gullhender', slot: 'hands', name: 'Gold hands', price: 1000 },
 
   { id: 'and', slot: 'buddy', name: 'Duckling', price: 100 },
   { id: 'bobler', slot: 'trail', name: 'Bubble trail', price: 150 },
   { id: 'salamander', slot: 'buddy', name: 'Salamander', price: 250 },
-  { id: 'stjerner', slot: 'trail', name: 'Star trail', price: 400 },
-  { id: 'drage', slot: 'buddy', name: 'Baby dragon', price: 1000 },
+  { id: 'stjerner', slot: 'trail', name: 'Star trail', price: 450 },
+  { id: 'drage', slot: 'buddy', name: 'Baby dragon', price: 1800 },
 
   { id: 'frosk', slot: 'suit', name: 'Frog suit', price: 250 },
-  { id: 'skjelett', slot: 'suit', name: 'Skeleton suit', price: 400 },
-  { id: 'ninja', slot: 'suit', name: 'Ninja suit', price: 600 },
-  { id: 'romfarer', slot: 'suit', name: 'Space suit', price: 900 },
-  { id: 'gull', slot: 'suit', name: 'Golden ape', price: 1500 },
+  { id: 'skjelett', slot: 'suit', name: 'Skeleton suit', price: 500 },
+  { id: 'ninja', slot: 'suit', name: 'Ninja suit', price: 800 },
+  { id: 'romfarer', slot: 'suit', name: 'Space suit', price: 1200 },
+  { id: 'gull', slot: 'suit', name: 'Golden ape', price: 3000 },
 
   { id: 'max', slot: 'dog', name: 'Max', price: 150 },
 ];

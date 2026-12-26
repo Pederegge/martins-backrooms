@@ -1,0 +1,15 @@
+name = "ape-toppliste"
+main = "tjeneste.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ape-toppliste"
+database_id = "SETTES_INN_NAAR_DATABASEN_ER_LAGET"
+
+[triggers]
+crons = ["20 3 * * *"]
+
+[observability]
+enabled = false # ingen logger, så IP-adresser aldri lagres av oss

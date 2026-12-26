@@ -131,6 +131,8 @@ export class Monster {
     this.reload = 3;
     this.figure.uniforms.uCut.value = 0;
     for (const o of this.figure.meshes) { const tint = this.kind.tint?.[o.name]; if (tint) o.material.color.setRGB(...tint); const glow = this.kind.glow?.[o.name]; if (glow) o.material.userData.glow.setRGB(...glow); }
+    // Bamsen kommer snill, og råtner mens du ser på.
+    if (this.kind.rots && this.figure.rot) { this.figure.rot.set(0); this.figure.rot.turn(this.kind.rots); }
     this.weight.reset();
     this.heal();
     this.harden(this.danger);

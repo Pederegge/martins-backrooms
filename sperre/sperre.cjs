@@ -86,7 +86,7 @@ function weigh(dir, before) {
     if (p.errors.length) { stop('Steder', `${name} gir feil: ${p.errors[0].slice(0, 200)}`); if (p.calls === undefined) continue; }
     if (p.left === false) stop('Steder', `${name}: menyen kommer ikke tilbake når man går ut av brillene`);
     if (p.sunk > 0.1) stop('Steder', `${name}: kroppen står ${p.sunk} m nede i gulvet når man huker seg`);
-    const most = LIMITS.steder[name] ?? LIMITS.nytt;
+    const most = LIMITS.steder[bare(name)] ?? LIMITS.nytt;
     if (p.calls > most.calls) stop('Tyngde', `${name} har ${p.calls} tegnekall, og grensen er ${most.calls}. Før: ${old.get(name)?.calls ?? 'nytt sted'}`);
     if (p.tris > most.tris) stop('Tyngde', `${name} har ${p.tris} trekanter, og grensen er ${most.tris}. Før: ${old.get(name)?.tris ?? 'nytt sted'}`);
   }

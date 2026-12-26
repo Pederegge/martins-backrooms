@@ -14,7 +14,7 @@ import { loadApes } from './ape.js';
 import { Credits, LONG } from './rulletekst.js';
 import { won } from './ett-liv.js';
 import { madeIt } from './lagret.js';
-import { did } from './oppgaver.js';
+import { home as gotHome } from './oppgaver.js';
 
 const ROLLS = 2.5;        // sekunder ut i verdensrommet før det første navnet dukker opp
 const [CLIMB, TUNNEL, FLY, HYPER, HOME] = [7.5, 7, ROLLS + LONG, 9, 11]; // sekunder i hver del av turen
@@ -300,7 +300,7 @@ export class Finale extends Film {
       if (time > HYPER) {
         const { quest } = game;
         if (quest.single) game.say(won(quest), 8);
-        else { madeIt(); did('hjem'); }
+        else { madeIt(); gotHome(); }
         this.go('hjem');
       }
     }

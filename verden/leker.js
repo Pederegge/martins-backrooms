@@ -6,7 +6,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import * as look from './flater.js';
-import { did } from './oppgaver.js';
+import { bonus, did } from './oppgaver.js';
 import { BLOCKS } from './sofakrok.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 
@@ -431,7 +431,7 @@ export class Toys {
   goal(t) {
     const { game } = this;
     const mine = !t.by || t.by === 'you';
-    if (mine) { this.score++; did('kurv'); } else this.theirs++;
+    if (mine) { this.score++; bonus('kurv', v.copy(HOOP).applyMatrix4(this.group.matrixWorld)); did('kurv'); } else this.theirs++;
     this.onGoal?.(t);
     this.draw();
     t.speed.x *= 0.25;

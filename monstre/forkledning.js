@@ -30,6 +30,7 @@ export class Disguise {
       if (tint) o.material.color.setRGB(...tint);
       if (glow) o.material.userData.glow.setRGB(...glow);
     }
+    if (kind.rots) this.figure.rot?.turn(kind.rots);
     this.chains = Chains.in(this.figure) ? new Chains(this.figure) : null;
     if (this.figure.actions.Stå) this.figure.play('Stå'); // den største har ingen egne bevegelser
     this.figure.update(0, a.set(0, 0, 0));

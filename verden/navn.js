@@ -33,11 +33,16 @@ function remember(name) {
   try { localStorage.setItem(STORE, JSON.stringify({ now: name, recent: [name, ...recent.filter((n) => n !== name)].slice(0, KEEP) })); } catch { /* da spørres det på nytt */ }
 }
 
+const listeners = [];
+export function onNamed(f) { listeners.push(f); }
+
 let waiting = null;      // runden som mangler et navn
 let panel = null;
 
 // Kalles av toppliste.js når en runde kommer på lista. then(navn) får svaret.
-export function ask(place, then) { waiting = { place, then }; }
+// Er place 0, var det ingen runde: noen vil bare si hvem som spiller nå.
+export function ask(place, then = () => {}) { waiting = { place, then }; }
+export const asking = () => Boolean(waiting || panel);
 
 // Er panelet framme? Da skal det som ellers skjer når du klikker, vente.
 export const signing = () => Boolean(panel);
@@ -124,9 +129,10 @@ class Signer {
     this.closing = true;
     remember(name);
     this.what.then(name);
+    for (const f of listeners) f(name);
     const { game } = this;
     game.sound.once('nokkel');
-    game.say(this.what.place === 1 ? `${name} takes the lead!` : `${name} is number ${this.what.place}.`, 4);
+    if (this.what.place) game.say(this.what.place === 1 ? `${name} takes the lead!` : `${name} is number ${this.what.place}.`, 4);
     if (this.what.place === 1) for (let i = 0; i < 3; i++) game.spark?.(this.mesh.position.clone().add(new THREE.Vector3((i - 1) * 0.25, 0.25, 0)), 22);
   }
 
@@ -158,9 +164,9 @@ class Signer {
     const [x, y] = [(v) => (v + WIDE / 2) * s, (v) => (HIGH / 2 - v) * s];
     const first = what.place === 1;
     blank(pen, DOTS, map.image.height, first ? '255, 201, 77' : '125, 255, 184');
-    write(pen, first ? 'NEW LEADER!' : `NUMBER ${what.place}!`, DOTS / 2, y(0.193), 84, first ? GOLD : ON, { align: 'center', weight: 800 });
+    write(pen, first ? 'NEW LEADER!' : what.place ? `NUMBER ${what.place}!` : 'YOUR TURN!', DOTS / 2, y(0.193), 84, first ? GOLD : ON, { align: 'center', weight: 800 });
     if (this.page === 'pick') {
-      write(pen, 'WHO PLAYED?', DOTS / 2, y(0.115), 42, DIM, { align: 'center', weight: 700 });
+      write(pen, what.place ? 'WHO PLAYED?' : 'WHO IS PLAYING?', DOTS / 2, y(0.115), 42, DIM, { align: 'center', weight: 700 });
       this.recent.forEach((name, i) => write(pen, name, x((i % 2 ? 0.05 : -0.25) + 0.055), y(i < 2 ? 0.035 : -0.075), 84, ON, { weight: 800 }));
       write(pen, 'NEW PLAYER', x(-0.195), y(-0.185), 52, GOLD, { weight: 800 });
     } else {

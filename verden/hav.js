@@ -379,6 +379,34 @@ export function buildSea(bane, light) {
 }
 
 // Lufta, perlene og porten.
+// Sanden som virvler opp når en ål reiser seg fra bunnen. Den legger seg igjen etter noen sekunder.
+class Dust {
+  constructor() {
+    const many = 70;
+    const seeds = Float32Array.from({ length: many * 3 }, () => Math.random());
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(seeds, 3));
+    this.points = new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 9 } }, transparent: true, depthWrite: false,
+      vertexShader: `uniform float uTime; varying float vA; void main() {
+        float w = position.x * 6.2832, t = 1.0 - exp(-uTime * 0.9);
+        vec3 p = vec3(sin(w), 0.0, cos(w)) * (3.0 + (0.5 + 3.5 * position.y) * t);
+        p.y = (0.6 + 5.0 * position.z) * t;
+        vec4 c = modelViewMatrix * vec4(p, 1.0); float far = length(c.xyz);
+        vA = smoothstep(0.0, 0.5, uTime) * smoothstep(6.0, 1.5, uTime) * exp(-far * 0.06) * smoothstep(0.8, 3.0, far);
+        gl_Position = projectionMatrix * c; gl_PointSize = min(260.0, (900.0 + 900.0 * position.y) * (0.5 + t) / far); }`,
+      fragmentShader: `varying float vA; void main() {
+        float r = distance(gl_PointCoord, vec2(0.5)) * 2.0;
+        gl_FragColor = vec4(0.055, 0.085, 0.080, vA * 0.38 * exp(-r * r * 3.0) * smoothstep(1.0, 0.6, r)); }`,
+    }));
+    this.points.frustumCulled = this.points.visible = false;
+  }
+
+  at({ x, y, z }) { this.points.position.set(x, y, z); this.points.material.uniforms.uTime.value = 0; this.points.visible = true; }
+
+  update(delta) { if (this.points.visible) this.points.visible = (this.points.material.uniforms.uTime.value += delta) < 6; }
+}
+
 export class Dive {
   constructor(quest) {
     this.quest = quest;
@@ -410,6 +438,8 @@ export class Dive {
     // Et blekt skjær i boblene. Det blir sterkere når du trenger luft, så du ser hvor du skal.
     this.wells = this.springs.map(([x, z]) => beacon(x, z, WELL));
     quest.group.add(...this.wells);
+    this.dust = new Dust();
+    quest.group.add(this.dust.points);
     this.reset();
   }
 
@@ -435,6 +465,9 @@ export class Dive {
   }
 
   get many() { return PEARLS; }
+
+  // Perlene i skjellene. Det ligger en stor ål rundt hver av dem.
+  get guarded() { return this.quest.items.filter((i) => i.kind === 'perle' && i.id !== LAST).map((i) => ({ ...i.home, id: i.id })); }
 
   openGate() {
     const open = this.found.size >= PEARLS;
@@ -470,14 +503,15 @@ export class Dive {
     const hands = [...(this.game.grips?.() ?? [])].map((h) => h.position ?? h);
     if (!this.found.has(LAST) && eel.reached([this.game.head, ...hands])) {
       eel.lose();
+      this.game.shudder?.(1, 900);
       this.game.sound.once('bit');
       this.take(LAST);
     }
   }
 
   // Ålen har bitt eller stukket deg. Den slår luft ut av deg, men aldri den siste.
-  sting(bitten) {
-    this.air = Math.max(Math.min(this.air, SPARED), this.air - AIR * (bitten ? 0.2 : 0.05));
+  sting(bitten, angry = false) {
+    this.air = Math.max(Math.min(this.air, SPARED), this.air - AIR * (bitten ? (angry ? 0.25 : 0.2) : 0.05));
     this.edge.material.uniforms.uSore.value = bitten ? 1 : 0.7;
     this.game.sound.once('bobler');
     if (bitten && !this.bit) { this.bit = true; this.game.say('It stings!\nYou lost some air.', 4); }
@@ -485,8 +519,7 @@ export class Dive {
 
   // De to første gangene den sikter på deg, får du vite hva du skal gjøre.
   warn() {
-    const { eel } = this.game;
-    const aims = eel?.big && eel.state === 'sikter';
+    const aims = this.game.eels?.some((e) => e.big && e.state === 'sikter');
     if (aims && !this.aimed && (this.warned ??= 0) < 2) { this.warned++; this.game.say('It attacks!\nSwim to the side!', 3); }
     this.aimed = aims;
   }
@@ -498,17 +531,29 @@ export class Dive {
     if (this.beacons[id]) this.beacons[id].visible = false;
     const left = PEARLS - this.found.size;
     this.openGate();
+    const owner = this.game.eels?.find((e) => e.pearl === id);
+    if (owner) { owner.wake(); this.alarm(owner); }
     if (left === 1 && this.hung && !this.found.has(LAST)) {
-      this.game.say('The last one glows\non the giant fish.', 5);
+      this.game.say(owner ? 'It woke up!\nThe last one glows\non the giant fish.' : 'The last one glows\non the giant fish.', 5);
       return;
     }
     if (!left) this.game.sound.shine('rolig', 25);
-    this.game.say(left ? `${left} left` : 'The gate is open!', 4);
+    this.game.say(!left ? 'The gate is open!\nThey want them back!' : owner ? 'It woke up!\nSwim! Hide!' : `${left} left`, 4);
+  }
+
+  // Den som eide perlen, våkner. Det høres og kjennes, og sanden virvler opp der den lå.
+  alarm(eel) {
+    this.game.shudder?.(1, 900);
+    this.game.sound.from('titanloft', eel.at.toArray(), { level: 1.2, reach: 12 });
+    this.dust.at(eel.guard);
   }
 
   update(delta) {
     const { game } = this;
     const { head, sound } = game;
+    this.dust.update(delta);
+    // Har du lite luft, kretser de rundt deg uten å stupe, så du rekker boblene.
+    if (this.air < SHORT * 1.6) for (const eel of this.game.eels ?? []) eel.held = Math.max(eel.held ?? 0, 1.5);
     this.knock();
     this.followEel();
     this.warn();
