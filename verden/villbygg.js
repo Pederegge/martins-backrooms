@@ -522,7 +522,7 @@ export class Meadow {
 
 export class Mushrooms {
   constructor() {
-    const cap = new THREE.LatheGeometry([[0.001, 0.0], [0.3, -0.018], [0.58, -0.07], [0.82, -0.17], [0.96, -0.3], [1.0, -0.4], [0.95, -0.44], [0.7, -0.33], [0.4, -0.24], [0.16, -0.22]].map(([x, y]) => new THREE.Vector2(x, y)), 26);
+    const cap = new THREE.LatheGeometry([[0.001, 0.0], [0.3, -0.018], [0.58, -0.07], [0.82, -0.17], [0.96, -0.3], [1.0, -0.4], [0.95, -0.44], [0.7, -0.33], [0.4, -0.24], [0.16, -0.22], [0.001, -0.21]].map(([x, y]) => new THREE.Vector2(x, y)), 26);
     const stem = new THREE.LatheGeometry([[0.34, 0], [0.25, 0.12], [0.19, 0.4], [0.17, 0.75], [0.2, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 12);
     const both = new Pile();
     both.add(cap, new THREE.Matrix4(), [1, 1, 1]);

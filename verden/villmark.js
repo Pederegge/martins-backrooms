@@ -140,7 +140,7 @@ export const BANANAS = [
   { x: 72, z: 13.4, y: 1.5 },           // bak fossen
   { x: 38, z: 31.6 },                   // øverst på klippen
   { x: 62, z: 32 },                     // på flåten
-  { x: 72, z: 38, y: -3.2 },            // på bunnen av lagunen
+  { x: 64, z: 48.6, y: 2.8 },           // ute over lagunen, der lianen fra stranden når
   { x: 121.6, z: 54.4 },                // øverst i det høyeste treet
   { x: 120, z: 82, y: 9.4 },            // midt mellom lianene
   { x: 134.2, z: 94.6 },                // i det ytterste treet
