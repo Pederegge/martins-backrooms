@@ -23,12 +23,16 @@ const read = () => { try { return JSON.parse(localStorage.getItem(SAID)) ?? {}; 
 
 export const voiceOpen = () => Boolean(VOICE);
 export const voiceWorks = () => Boolean(globalThis.AudioEncoder && globalThis.AudioDecoder && globalThis.AudioWorkletNode && navigator.mediaDevices?.getUserMedia);
-export const mayTalk = () => VOICE && voiceWorks() && read()[playing() ?? ''] === true;
+// Jaet står på kontoen, og hver brille må i tillegg ha fått lov til å bruke mikrofonen.
+export const mayTalk = () => VOICE && voiceWorks() && nett.voiceAllowed() && read()[playing() ?? ''] === true;
+// Svarer ja når det er lagret på kontoen, nei uten konto, og null når nettet svikter. Et nei gjelder her med en gang, uansett svar.
 export async function letTalk(on) {
+  const saved = await nett.allowVoice(on);
+  if (on && !saved) return saved;
   const all = read();
   if (on) all[playing() ?? ''] = true; else delete all[playing() ?? ''];
   try { localStorage.setItem(SAID, JSON.stringify(all)); } catch { /* da gjelder det ikke neste gang */ }
-  await nett.allowVoice?.(on);
+  return saved;
 }
 export const microphone = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
 
@@ -130,7 +134,7 @@ export class Voice {
 
   // Viser rommet hvem vi er. Navnet er fra ordlistene, og det er bare med konto.
   async prove() {
-    const pass = await nett.pass?.().catch(() => null);
+    const pass = await nett.pass();
     if (!pass || !this.room.inside) return;
     this.room.post({ t: 'bevis', b: pass });
   }

@@ -4,13 +4,16 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { writePass } from '../bevis.js';
+import { makePass, readPass } from '../bevis.js';
+
+const writePass = (secret, { who, name, voice }) => makePass(secret, { id: who, name, ape: 'natt', voice });
 const need = createRequire(`${process.env.MODULER ?? process.cwd()}/x.js`);
 const { Miniflare } = need('miniflare');
 const WS = need('ws');
 const { outputFiles: [code] } = await need('esbuild').build({ entryPoints: [fileURLToPath(new URL('rom.js', import.meta.url))], bundle: true, format: 'esm', write: false, external: ['cloudflare:workers'] });
+const family = (await Promise.all(['mor', 'far', 'venn'].map(async (who) => (await readPass('prove', await writePass('prove', { who, name: [1, 2, 3], voice: true }))).who))).join(' ');
 const port = Number(process.argv[2]) || 0;
-const make = (limit) => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: 'prove', TALE: 'mor far venn stille' }, durableObjects: { ROM: { className: 'Rom', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+const make = (limit) => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: 'prove', TALE: family }, durableObjects: { ROM: { className: 'Rom', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
 let mf = make(10000);
 let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
 
