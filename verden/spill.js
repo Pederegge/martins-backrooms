@@ -166,6 +166,7 @@ export class Game {
     addEventListener('keydown', (e) => {
       if (!this.running || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select')) return;
       this.keys.add(e.code);
+      if (this.seated) { e.preventDefault(); return; }
       if (e.code === 'KeyL' && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat) this.pressUse?.();
       if (e.code === 'Space' && !e.repeat) this.pressSwing?.();
@@ -185,7 +186,7 @@ export class Game {
       else this.pressSwing?.();
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && this.running && !this.inVR) this.pressFire?.(); });
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && this.running && !this.inVR && !this.seated) this.pressFire?.(); });
     addEventListener('mouseup', (e) => { if (e.button === 2 && this.running && !this.inVR) this.releaseFire?.(); });
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
     document.addEventListener('pointerlockchange', () => this.onLock(document.pointerLockElement === canvas));
@@ -391,6 +392,7 @@ export class Game {
   }
 
   readControllers(move) {
+    if (this.seated) { this.seated.feel(this.renderer.xr.getSession().inputSources); return; } // du spiller på TV-en, se sofakrok.js
     for (const source of this.renderer.xr.getSession().inputSources) {
       const pad = source.gamepad;
       if (!pad) continue;
@@ -955,7 +957,7 @@ export class Game {
       const down = (...codes) => codes.some((c) => this.keys.has(c));
       move.set(down('KeyD') - down('KeyA'), down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp'));
       if (move.lengthSq() > 1) move.normalize();
-      const turn = down('ArrowLeft', 'KeyQ') - down('ArrowRight', 'KeyE');
+      const turn = this.seated ? 0 : down('ArrowLeft', 'KeyQ') - down('ArrowRight', 'KeyE');
       this.camera.rotation.y += turn * delta * 2;
       fast = down('ShiftLeft', 'ShiftRight');
     }
@@ -1025,7 +1027,10 @@ export class Game {
     } else if (still || flying) this.arms.letGo();
     else if (this.inVR) {
       const palms = {};
-      for (const [side, h] of Object.entries(this.held)) palms[side] = h.position.clone().addScaledVector(h.direction, PALM);
+      for (const [side, h] of Object.entries(this.held)) {
+        const palm = h.position.clone().addScaledVector(h.direction, PALM);
+        if (!this.quest?.lobby?.sofa.near(palm)) palms[side] = palm;
+      }
       const pull = this.arms.update(delta, this.bane, {
         palms, eyes: this.camera.position, matrix: this.body.matrixWorld, turn: this.body.rotation.y, head: this.head,
         look: this.forward, low: this.low, standing: this.standing, surface: swimming ? surface : null, busy: move.lengthSq() > 0, base: this.baseAt(this.head.x, this.head.z),
@@ -1042,7 +1047,7 @@ export class Game {
       else { dx = dx * (this.bane.leaps ? 0.8 : 0.5) + this.gliding.x * delta; dz = dz * (this.bane.leaps ? 0.8 : 0.5) + this.gliding.z * delta; }
     }
 
-    const fixed = this.collide(this.head.x + dx, this.head.z + dz);
+    const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.collide(this.head.x + dx, this.head.z + dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
     // Traff du en vegg, mister du farten inn i den.
     if (Math.abs(fixed.x - this.head.x - dx) > 0.001) this.arms.velocity.x *= 0.2;

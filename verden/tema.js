@@ -44,6 +44,19 @@ export const THEMES = {
     answers: [['kokos-mot1', 0.6], ['kokos-mot2', 0.5], ['kokos-mot3', 0.6], ['kokos-slag3', 0.5]], air: step === 2 ? 0.2 : 0.1,
   }))) },
 
+  // På tå gjennom et mørkt hus. Plukkede strenger, fagott og marimba som later som ingenting, til noen blir tatt på fersken.
+  ting: { root: -7, pauke: ['a', 5], metal: false, skins: ['kloss', 'kant', 'kasse'], calm: 0.8, parts: [0, 1].map((step) => ({ tempo: 88, swing: 0.24,
+    lines: [bass(SNEAK, 'd', 'd', 'g', 'd'), bass(SNEAK, 'd', 'f', 'g', 'a'), bass(HUSH, 'd', 'c', 'bb', 'a')],
+    hands: [['kloss', 0.18, 0, '5.....4.5...4...', '5.....4.5..44...'], ['bongo-d', 0.24, 0, '4...3..34...3.4.', '4...3..34..33.45']].slice(0, 1 + step),
+    calls: [['ting-rop1', 0.55], ['ting-rop2', 0.5], ['ting-rop3', 0.4]],
+    answers: [['ting-svar1', 0.45], ['ting-svar2', 0.42], ['ting-svar3', 0.38]], air: 0.28,
+  })).concat([2, 3].map((step) => ({ tempo: 116, swing: 0.14, toms: [6, 14],
+    lines: [bass(PROWL, 'd', 'd', 'g', 'a'), bass(PROWL, 'd', 'f', 'g', 'd'), bass(CHARGE, 'd', 'd', 'bb', 'a')],
+    hands: [['kasse', 0.42, 0, '8..5..6.7.5.....', '8..5..6.7.5..5.6'], ['kant', 0.34, 0, '....7..3....7...', '....7..3....7.56'], ['bongo-h', 0.36, 0, '7.547.547.547.54', '7.547.547.545678']].slice(0, step),
+    calls: step === 2 ? [['ting-slag1', 0.55], ['ting-slag3', 0.4], ['ting-mot2', 0.45]] : [['ting-slag1', 0.7], ['ting-slag2', 0.65], ['ting-slag3', 0.5]],
+    answers: [['ting-mot1', 0.55], ['ting-mot2', 0.5], ['ting-mot3', 0.5]], air: step === 2 ? 0.22 : 0.12,
+  }))) },
+
   // Én stor ting som kommer mot deg. Tungt og lavt, med en halvtone som gnager.
   bossjakt: { root: -5, pauke: ['e', 0], skins: ['gong', 'stokk'], calm: 0.7, parts: [0, 1].map((step) => ({ tempo: 77, swing: 0,
     lines: [bass(STOMP, 'e', 'e', 'f', 'e'), bass(HUSH, 'e', 'f', 'e', 'e'), bass(STOMP, 'e', 'g', 'f', 'e')],

@@ -4,6 +4,7 @@ export const SECRETS = {
   tretopp: { from: 'martins-kart', x: 0, y: 17, turn: 1 },
   klosser: { from: 'martins-kart', x: 25, y: 30, turn: 0 },
   lava: { from: 'romskip', x: 4, y: 9, turn: 2 },
+  jungel: { from: 'martins-kart', x: 10, y: 5, turn: 3, colour: 'gronn' }, // skapet i lobbyen, se makeFarWall i lobby.js. Der er det ingen nuggets
 };
 // Nuggetene på de vanlige kartene: x og z i meter, og hvor høyt over det som er øverst der. Noen av dem når du bare når du slenger deg.
 export const HIDDEN = {
@@ -32,6 +33,6 @@ export function addSecrets(bane) {
   for (const [to, s] of Object.entries(SECRETS)) {
     if (s.from !== bane.key || !bane.floorAt(s.x, s.y)) continue;
     bane.things = bane.things.filter((t) => t.x !== s.x || t.y !== s.y);
-    bane.things.push({ type: 'portal', x: s.x, y: s.y, colour: 'varm', turn: s.turn, to });
+    bane.things.push({ type: 'portal', x: s.x, y: s.y, colour: s.colour ?? 'varm', turn: s.turn, to });
   }
 }
