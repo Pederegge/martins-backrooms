@@ -11,6 +11,7 @@ import { Buttons } from './knapper.js';
 import { CD, CRATE, CW, FLOOR, Toys } from './leker.js';
 import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
+import { Pals } from './lobbyaper.js';
 import { NuggetBoard, crown } from './samling.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
@@ -302,6 +303,7 @@ export class Lobby {
     this.makeApeWall();
     this.hats = new HatWall(this.game, this.wall(this.group, 2.85, 0, 0));
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
+    this.pals = new Pals(this);
     this.nuggets = new NuggetBoard(this.wall(this.group, WIDE[0], 3, Math.PI / 2));
     // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
     this.hidden = new THREE.Group();
@@ -808,6 +810,7 @@ export class Lobby {
     this.time += delta;
     this.tick();
     this.group.visible = game.head.distanceTo(this.position) < FAR;
+    this.pals.update(delta);
     if (!this.group.visible) return;
     if (!this.masks && game.dress) this.makeMonsterBoard();
     this.nuggets.update();
@@ -858,6 +861,7 @@ export class Lobby {
     this.apes.dispose();
     this.hats.dispose();
     letDown();
+    this.pals.dispose();
     this.toys.dispose();
     this.nuggets.dispose();
     this.computer.dispose();
