@@ -49,7 +49,7 @@ export class Collector {
 
   // Det som bare finnes på én bane: ting å kaste og slå med, dyrene og det du bygger.
   places(got, chapter, key) {
-    const { throwing, guards, gathering, smithy, critters, hut } = chapter;
+    const { throwing, guards, gathering, archery, critters, hut } = chapter;
     if ((throwing?.thrown ?? chapter.nuts?.thrown) > 0) got.push(key === 'ruinbyen' ? 'utstyr-stein' : 'utstyr-kokos');
     if (chapter.pipe?.owned) got.push('utstyr-ror');
     if (key === 'oya') {
@@ -57,7 +57,7 @@ export class Collector {
       if (guards?.some((g) => !g.up)) got.push('monster-vakt');
     }
     if (gathering?.tool.visible) got.push(gathering.sharp ? 'utstyr-steinspyd' : 'utstyr-klubbe');
-    if (smithy?.has) got.push('utstyr-bambusbue');
+    if (archery?.drawn) got.push('utstyr-bambusbue');
     for (const a of critters?.animals ?? []) if (a.loved > 0) got.push(`dyr-${a.kind}`);
     if (critters?.eel.loved > 0) got.push('dyr-noodle');
     for (const p of hut?.parts.values() ?? []) if (p.born >= 0) got.push(`del-${p[0]}`); // de som sto der fra før, har du ikke bygget
