@@ -660,7 +660,7 @@ export class Ride {
     this.running();
     this.sound.atmos.place = 'storm';
     this.attack = { kind: null, wait: 5, side: 1, count: 0, up: 0 };
-    game.say(game.inVR ? 'Turn the wheel!\nDodge the wrecks.' : 'A and D to steer.\nDodge the wrecks.', 5);
+    game.say('Hold on, Pip!', 2.5);
   }
 
   // --- Fart ---
@@ -716,6 +716,7 @@ export class Ride {
     this.safe = Math.max(0, this.safe - delta);
     this.rough = past(this.z, -10, -120);
     this.engine?.set({ rate: 0.8 + 0.6 * (this.speed / SPEED), at: [this.x, 1, this.z + 2.4], level: 0.75 });
+    if (!this.warned && this.z < -14) { this.warned = true; game.say(game.inVR ? 'Turn the wheel!\nDodge the wrecks.' : 'A and D to steer.\nDodge the wrecks.', 5); }
     for (const o of this.course) {
       const { position: p } = o.mesh;
       o.mesh.visible = p.z < this.z + 25 && p.z > this.z - 130;
