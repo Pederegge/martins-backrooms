@@ -12,6 +12,7 @@ const FINDS = 9;         // så langt unna kjenner de igjen portalen
 const SPIES = 7.5;        // og så langt ser de et monster
 const HOLD = 0.4;        // så langt inn bak forhenget står de
 const TAKEN = 1.2;       // sekunder monsteret står igjen etter at det tok en av dem
+const SPARED = 14;        // og så lenge etterpå bryr det seg bare om deg
 
 const V = (...a) => new THREE.Vector3(...a);
 
@@ -64,7 +65,7 @@ export class Explorers extends Squad {
       b.update(delta, head, this.think(b, delta) ?? { x: b.x, z: b.z, act: b.state === 'flykter' && b.pause <= 0 ? 'freeze' : undefined });
       this.draw(b, delta, head);
     }
-    this.hunted();
+    this.hunted(delta);
   }
 
   draw(b, delta, head) {
@@ -214,7 +215,8 @@ export class Explorers extends Squad {
     return best;
   }
 
-  hunted() {
+  // De skal være med på moroa, men det er deg monstrene helst vil ha.
+  hunted(delta) {
     const { game } = this;
     const { head } = game;
     for (const m of game.monsters) {
@@ -224,11 +226,12 @@ export class Explorers extends Squad {
         Object.assign(prey.at, { x: b.x, z: b.z, hidden: b.safe || b.state === 'ute', running: b.pace > 1.8 });
         prey.eye.set(b.x, b.chimp.ground + 0.62 * b.size, b.z);
         // Kommer du i veien, er det deg det går etter.
-        const you = gap(hunter, head) < Math.min(gap(hunter, b), 6) && !this.bane.wallsBetween(hunter.x, hunter.z, head.x, head.z);
-        if (hunter.state !== 'jager' || you || b.state === 'ute' || m.sunk > 0) m.prey = null;
+        const you = gap(hunter, head) < Math.max(gap(hunter, b), 5) && gap(hunter, head) < 9 && !this.bane.wallsBetween(hunter.x, hunter.z, head.x, head.z);
+        if (hunter.state !== 'jager' || you || b.state === 'ute' || m.sunk > 0) { m.prey = null; m.fed = SPARED; }
         continue;
       }
-      if (hunter.state !== 'lusker' || m.sunk > 0 || m.away > 0 || hunter.wait > 0 || hunter.stun > 0) continue;
+      m.fed = (m.fed ?? 0) - delta;
+      if (m.fed > 0 || hunter.stalks || hunter.state !== 'lusker' || m.sunk > 0 || m.away > 0 || hunter.wait > 0 || hunter.stun > 0) continue;
       for (const b of this.left) {
         if (b.safe || !hunter.sees({ x: b.x, z: b.z, running: b.pace > 1.8 })) continue;
         m.prey = { mate: b, at: { x: b.x, z: b.z, running: true, hidden: false, sheltered: false, lifted: false }, eye: V(b.x, 0.62, b.z), hit: () => this.take(b, m) };
