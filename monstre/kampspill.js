@@ -8,6 +8,7 @@ import { SKILLS } from './evner.js';
 import { MOST_POWER } from './sverd.js';
 import { SPIN, STORM } from './sverdkraft.js';
 import { spearMesh } from './spyd.js';
+import { ArenaBazooka } from './rakettror.js';
 import { BLAST, CARRY, passes } from './blaster.js';
 import { EACH } from './ammo.js';
 import { REACH } from './ridderskjold.js';
@@ -168,7 +169,7 @@ export class FightGame extends ScareGame {
   // Sverdet freser så vidt når det er i ro, og bruser opp når det svinges. Jo flere deler, jo dypere. Hvert treff har sin egen utladning.
   hum(delta, sword) {
     const { sound } = this;
-    const on = Boolean(sound && sword.owned && sword.root.visible && sword.end && !sword.dead && !this.bow.owned && !this.scare && !this.trip);
+    const on = Boolean(sound && sword.owned && sword.root.visible && sword.end && !sword.dead && !this.laidDown && !this.scare && !this.trip);
     if (this.fizz && (!on || this.fizz.sound !== sound)) { this.fizz.loop.stop(); this.fizz = null; }
     if (sword.struck) {
       sword.struck = false;
@@ -208,7 +209,7 @@ export class FightGame extends ScareGame {
   unleash(delta) {
     const { might, sword, head } = this;
     const strong = sword.power >= this.stormAt;
-    const able = sword.owned && sword.root.visible && !this.bow.owned && !this.dazed && sword.power >= SPIN && !this.kite.thrust;
+    const able = sword.owned && sword.root.visible && !this.laidDown && !this.dazed && sword.power >= SPIN && !this.kite.thrust;
     const high = able && sword.end.y - sword.from.y > 0.85 * sword.end.distanceTo(sword.from) && sword.from.y > head.y + 0.02;
     const what = might.load(delta, { down: able && this.loading, sword, high, storm: strong, vr: this.inVR });
     if (might.charge > 0.15) {
@@ -344,6 +345,53 @@ export class FightGame extends ScareGame {
     this.say?.(this.inVR ? 'Grab the string: right trigger.\nPull, aim, let go!' : 'Hold right click to pull.\nLet go to shoot!', 5);
   }
 
+  // Er sverdet lagt bort fordi høyre hånd har noe annet?
+  get laidDown() { return this.bow.owned || Boolean(this.launcher?.owned) || this.banner?.side === 'R'; }
+
+  // Og er venstre hånd opptatt, så blasteren og skjoldet er borte?
+  get fullHands() { return this.bow.owned || Boolean(this.launcher?.owned) || this.banner?.side === 'L'; }
+
+  // Legger en bazooka på bakken, så du kan ta den. Har du en fra før, blir den fylt.
+  offerBazooka(at) {
+    this.launcher ??= new ArenaBazooka(this, this.scene);
+    if (this.launcher.owned) this.launcher.fill(Infinity); else this.launcher.offer(at);
+  }
+
+  loseBazooka() {
+    this.launcher?.dispose();
+    this.launcher = null;
+  }
+
+  // Banhammeren du tok med deg fra lobbyen.
+  loseBanner() {
+    this.banner?.dispose();
+    this.banner = null;
+  }
+
+  // Noe tungt og hardt slår rundt seg: en bazooka som kastes, eller banhammeren. hit er de som alt har fått sitt. Svarer med den som ble truffet.
+  thump(at, radius, force, hit) {
+    if (this.huge && !hit.has(this.huge) && this.huge.shot(at, at, { mine: true, kind: 'spyd', size: 0.3 + radius, heavy: force, at, way: this.forward }, (a, b, p) => p.distanceTo(b))) {
+      hit.add(this.huge);
+      this.spark(at, 40);
+      return this.huge;
+    }
+    for (const m of this.monsters) {
+      if (hit.has(m) || !m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
+      const y = THREE.MathUtils.clamp(at.y, m.root.position.y, m.root.position.y + 1.7 * m.kind.size);
+      if (Math.hypot(m.hunter.x - at.x, y - at.y, m.hunter.z - at.z) > radius + 0.42 * m.kind.size) continue;
+      hit.add(m);
+      const { x, z } = this.head;
+      this.spark(at, 26);
+      this.marks.mark('hardt', at, { big: 1.3 * Math.sqrt(m.kind.size) });
+      m.voice.once('slag', 1, undefined, 0.8);
+      const dead = this.wound(m, this.boltPower(m), force, 1.2, () => true);
+      if (dead) this.fell(m, new THREE.Vector3(m.hunter.x - x, 0.5, m.hunter.z - z).normalize());
+      else if (m.kind.health < 10) m.shove(x, z, 1.4);
+      return m;
+    }
+    return null;
+  }
+
   // Avtrekkeren på høyre hånd.
   get pinching() {
     for (const s of this.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') return Boolean(s.gamepad?.buttons[0]?.pressed || s.gamepad?.buttons[1]?.pressed);
@@ -379,8 +427,8 @@ export class FightGame extends ScareGame {
   }
 
   // Alle som står nær, får kjenne det. Du selv blir ikke skadet.
-  explode(at) {
-    this.sound?.from('eksplosjon', at.toArray(), { level: 2.4, reach: 7 });
+  explode(at, heard = false) {
+    if (!heard) this.sound?.from('eksplosjon', at.toArray(), { level: 2.4, reach: 7 });
     const near = 1 - Math.min(1, at.distanceTo(this.head) / 14);
     this.shudder(0.35 + 0.65 * near, 320);
     this.spark(at, 40);
@@ -397,7 +445,7 @@ export class FightGame extends ScareGame {
 
   // Avtrekkeren på venstre hånd, eller høyre museknapp. Et trykk skyter. Holder du inne, lader den til et stort skudd.
   pressFire() {
-    if (this.loose.held || this.quest?.chapter?.pressFire?.()) return;
+    if (this.loose.held || this.launcher?.owned || this.banner?.side === 'L' || this.quest?.chapter?.pressFire?.()) return;
     if (this.bow.owned) { this.bow.holding = !this.inVR && !this.light && !this.scare && !this.trip; return; }
     if (this.light || this.scare || this.trip) return;
     if (this.dazed > 0) { if (this.blaster.owned) this.flat('klikk', 0.5); return; }
@@ -497,11 +545,11 @@ export class FightGame extends ScareGame {
   // Kulene som er i lufta, dine og minibossens.
   shoot(delta, hands) {
     const { blaster } = this;
-    const hand = this.inVR && !this.bow.owned && !this.loose.held ? hands.L : null;
+    const hand = this.inVR && !this.fullHands && !this.loose.held ? hands.L : null;
     this.archery(delta, hands);
-    blaster.carry(delta, hand, this.inVR || this.bow.owned || this.loose.held ? null : this.camera, Math.sqrt(this.big));
+    blaster.carry(delta, hand, this.inVR || this.fullHands || this.loose.held ? null : this.camera, Math.sqrt(this.big));
     // Høyre hånd kan ta tak i sluttstykket. Da er sverdet borte så lenge.
-    const free = this.inVR && blaster.root.visible && !this.bow.owned && !this.arms.hands.R.hung;
+    const free = this.inVR && blaster.root.visible && !this.fullHands && !this.arms.hands.R.hung;
     this.racking = blaster.rack(free ? hands.R : null, free && this.pinching);
     if (this.racking) hands.R.hold = 1;
     this.shieldUp(delta, hands);
@@ -556,7 +604,7 @@ export class FightGame extends ScareGame {
   // Ridderskjoldet er på armen din når du har funnet det.
   shieldUp(delta, hands) {
     const { kite, inVR } = this;
-    kite.owned = kite.earned && !this.bow.owned && !this.disguised;
+    kite.owned = kite.earned && !this.fullHands && !this.disguised;
     kite.worn = inVR; // på armen, og ikke styrt med en knapp
     kite.update(delta, inVR ? hands.L : null, this.camera, this.keys.has('KeyX'), Math.sqrt(this.big), { six: this.me?.figure.uniforms.uSix.value, head: this.head });
     if (kite.hits) this.bash();
@@ -774,12 +822,12 @@ export class FightGame extends ScareGame {
 
   // Tastene som bare gjelder kampen.
   press(code) {
-    if (code === 'KeyT') this.pressed = true;
+    if (code === 'KeyT') this.pressed = !this.banner?.toss() && !this.launcher?.press();
     if (code === 'KeyZ' && this.blaster.root.visible) this.blaster.reload();
   }
 
   // På skjermen slår du med museknappen eller mellomrom.
-  pressSwing() { if (this.quest?.chapter?.pressSwing?.()) return; if (!this.bow.owned && !this.light && !this.scare && !this.trip && !this.kite.push()) this.sword.slash(); }
+  pressSwing() { if (this.quest?.chapter?.pressSwing?.()) return; if (this.launcher?.owned) { this.launching = true; return; } if (!this.laidDown && !this.light && !this.scare && !this.trip && !this.kite.push()) this.sword.slash(); }
 
   // Slipper fiender opp av bakken. kinds er slagene som er med, og de brukes etter tur. Høyst tre er oppe samtidig.
   // most er hvor mange som kan være oppe samtidig.
@@ -808,7 +856,6 @@ export class FightGame extends ScareGame {
     const was = sword.end?.clone(); // der tuppen var i forrige bilde
     if (dazed > 0 && !this.dazed && (sword.owned || this.blaster.owned)) { sword.flash = 1; this.flat('etenn', 0.45, 1.15); this.shudder(0.4, 60); } // klar igjen
     this.shoot(delta, hands);
-    const hand = this.inVR && !this.bow.owned && !this.racking ? hands.R : null;
     if (sword.pull(delta, this.inVR ? hands : null, this.head) === 'opp') {
       this.gainSword();
       this.flat('etenn', 1);
@@ -818,13 +865,17 @@ export class FightGame extends ScareGame {
     const { lobby } = this.quest ?? {};
     lobby?.hammer?.carry(delta, hands, this.camera, !this.scare && !this.trip && lobby.where() !== 'ute');
     lobby?.toys?.carry(delta, hands, this.camera, !this.scare && !this.trip && lobby.where() === 'lobby');
+    this.banner?.carry(delta, hands, this.camera, !this.scare && !this.trip);
+    this.launcher?.update(delta, hands, { clicked: Boolean(this.launching), grip: this.gripping.R, busy: this.dazed > 0 });
+    this.launching = false;
     if (sword.stone) return;
-    sword.carry(delta, hand, (this.inVR && !hand) || this.bow.owned ? null : this.camera, Math.sqrt(this.big));
+    const hand = this.inVR && !this.laidDown && !this.racking ? hands.R : null;
+    sword.carry(delta, hand, (this.inVR && !hand) || this.laidDown ? null : this.camera, Math.sqrt(this.big));
     this.quest?.chapter?.armed?.(delta, hands, this.camera);
     this.hum(delta, sword);
     this.marks.trail.update(delta, sword.root.visible && sword.swinging && !this.striding && !sword.dead, sword.root.visible ? sword.from : null, sword.end, sword.force);
     this.unleash(delta);
-    if (!sword.owned || this.bow.owned || this.dazed > 0) return;
+    if (!sword.owned || this.laidDown || this.dazed > 0) return;
     // Går du med armene, går sverdet fram og tilbake for hvert skritt. Det skal ikke høres som et slag.
     this.planted = this.inVR && this.arms.hands.R.touch ? STRIDE : Math.max(0, (this.planted ?? 0) - delta);
     // Står det noen rett foran deg, og hånden ikke er i bakken akkurat nå, er det likevel et slag.
@@ -1081,7 +1132,7 @@ export class FightGame extends ScareGame {
     if (!loose.things.length) { loose.gripped = this.gripping.L; this.pressed = false; return; }
     const alive = this.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0);
     const what = loose.handle(delta, {
-      hand: this.inVR ? hands.L : null, grip: this.gripping.L, press: this.pressed && !this.bow.owned, camera: this.camera, head: this.head, forward: this.forward,
+      hand: this.inVR ? hands.L : null, grip: this.gripping.L, press: this.pressed && !this.laidDown, camera: this.camera, head: this.head, forward: this.forward,
       targets: alive.filter((m) => !this.bane.wallsBetween(this.head.x, this.head.z, m.hunter.x, m.hunter.z)).map((m) => (m.opened > 0 ? m.weak.clone() : new THREE.Vector3(m.hunter.x, m.root.position.y + 0.8 * m.kind.size, m.hunter.z))),
     });
     this.pressed = false;
