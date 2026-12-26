@@ -143,7 +143,7 @@ export class Friends {
     if (!bane.isInside(x, z)) return false;
     if (this.ways) return bane.clearAt(x, z, 0.3) && !bane.trunks.some((t) => gap(t, { x, z }) < t.r + 0.12);
     const [cx, cy] = [Math.floor(x / CELL), Math.floor(z / CELL)];
-    if (this.guide.shut(cx, cy) || bane.waterAt(cx, cy) > 1) return false;
+    if (this.guide.shut(cx, cy) || bane.waterAt(cx, cy) > 1 || bane.furniture?.touches(x, 0.1, z, 0.22)) return false;
     for (const [dx, dz] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (!bane.isInside(x + dx, z + dz) || bane.wallsBetween(x, z, x + dx, z + dz)) return false;
     return !this.place.perches.some((p) => gap(p, { x, z }) < p.r + 0.12);
   }
