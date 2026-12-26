@@ -2,6 +2,7 @@
 // Bare én angriper om gangen, og alltid fra den siden du ser. Kommer noen bakfra, knurrer de og går rundt deg først.
 // Hvordan de angriper, står i angrep.js.
 import { Attack, Shock, attackOf } from './angrep.js';
+import { LATE } from './duell.js';
 
 const WAIT = 3.6;        // så langt fra deg går de som venter, i meter
 const SPIT = 6;          // og så langt unna holder den seg som spytter
@@ -16,8 +17,9 @@ const QUICK = 0.68;      // varselet i historien, der bare ett monster er etter 
 const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
 
 // Hvor hardt de presser på. together er hvor mange som kan angripe samtidig, pause og windup ganger pausene og varselet,
+// firm er hvor mye mer som skal til før de mister balansen,
 // og med steady over 0 fullfører de tunge slagene selv om du treffer dem etter at retningen er låst.
-export const CALM = { together: 1, pause: 1, windup: 1, steady: 0 };
+export const CALM = { together: 1, pause: 1, windup: 1, steady: 0, firm: 1 };
 
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -111,8 +113,12 @@ export class Crowd {
     // Et tungt slag som er på vei, lar seg ikke alltid stoppe.
     for (const m of up) {
       const { attack, hunter } = m;
+      const { brushed } = m;
+      m.brushed = false;
       if (!attack) continue;
-      if (pace.steady > 0 && attack.locked && attack.how.heavy && !attack.spent && !m.frozen && hunter.stun > 0) {
+      // Et vanlig treff stopper heller ikke det som tar sats. Treffer du når det lyser rødt, mister det balansen i stedet, se jaktspill.js.
+      const firm = attack.locked ? pace.steady > 0 && attack.how.heavy : brushed && m.kind.health > 1;
+      if (firm && attack.stood && !attack.spent && !m.frozen && !(m.opened > 0) && hunter.stun > 0) {
         hunter.stun = 0;
         [hunter.x, hunter.z] = attack.stood;
         m.slip?.set(0, 0, 0);
@@ -212,8 +218,13 @@ export class Crowd {
       m.voice.once(how.tell, 1);
     }
     m.windup = m.attack.time + 0.0001;
-    const what = m.attack.update(delta, player, this);
-    if (what) this.leave(m, MISS);
+    const { attack } = m;
+    const what = attack.update(delta, player, this);
+    if (what) {
+      const dizzy = hunter.stun > 0; // parert, eller rett i veggen
+      this.leave(m, MISS);
+      if (what === 'ferdig' && attack.how.heavy && !dizzy) m.expose(LATE); // det tunge slaget bommet, og nå er det din tur
+    }
     return what === 'treff';
   }
 }

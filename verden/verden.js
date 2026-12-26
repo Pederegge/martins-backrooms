@@ -12,6 +12,7 @@ import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
 import { buildDeep } from './dypet.js';
 import { guide } from './veiviser.js';
+import { YELLOW, yellowRooms } from './gulerom.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
@@ -159,6 +160,7 @@ const smooth = (a, b, x) => {
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 function buildFloor(parts, bane, x, y) {
+  if (parts.done?.(x, y)) return;
   const style = bane.floorAt(x, y);
   const size = LOOKS[style].floorSize;
   const x0 = x * CELL;
@@ -245,6 +247,7 @@ const downwards = (v, rows) => (rows[0] === -SEA ? 1 : smooth(-1.7, 0.1, v));
 
 // Én side av en vegg.
 function wallFace(parts, bane, { vertical, x, y, into, style, cell, offset, rows, from = 0, to = CELL }) {
+  if (parts.done?.(...cell)) return; // de gule gangene er laget i Blender
   const { wallSize } = LOOKS[style];
   const line = (vertical ? x : y) * CELL + into * offset;
   const begin = (vertical ? y : x) * CELL;
@@ -292,6 +295,7 @@ function buildWall(parts, bane, vertical, x, y) {
     const style = bane.floorAt(cx, cy);
     wallFace(parts, bane, { vertical, x, y, into, style: type === 2 ? WRONG[style] : style, cell: [cx, cy], offset: THICK, rows: rows(cx, cy), from, to });
   }
+  if (sides.every(([cx, cy]) => parts.done?.(cx, cy))) return;
   // Enden av veggen, der den ikke fortsetter.
   const [cx, cy] = sides[0];
   const style = bane.floorAt(cx, cy);
@@ -466,6 +470,10 @@ export async function buildWorld(bane, renderer) {
   const group = new THREE.Group();
   const light = new Light(bane);
   const parts = new Parts(light);
+  // Rutene i de gule gangene hentes ferdige, med møbler og lys, se gulerom.js.
+  const [paper, carpet, concrete] = [set[`wall${YELLOW}`], set[`floor${YELLOW}`], set[`wall${WRONG[YELLOW]}`]].map((m) => m.uniforms.uMap.value);
+  const made = bane.furniture ? await yellowRooms(renderer, { wall: paper, floor: carpet, wrong: concrete }) : null;
+  if (made) parts.done = (x, y) => bane.floorAt(x, y) === YELLOW;
   const arena = bane.floor.includes(SAND) ? new Arena(bane, light) : null; // ildfatene må stå der før lyset regnes ut
   bane.freeze();
   let began = performance.now();
@@ -543,6 +551,7 @@ export async function buildWorld(bane, renderer) {
     const made = (material) => surfaces.filter((m) => m.material === material);
     arena.prepare(made(stone), stone, made(sand), sand, set[`floor${SHIP}`].uniforms.uMap.value);
   }
+  if (made) group.add(...made.meshes);
   group.add(...surfaces, ...buildLamps(bane, set));
   if (flames.length) group.add(look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
   if (portals.length) group.add(look.billboards(portals, set.portal));
@@ -695,6 +704,7 @@ export async function buildWorld(bane, renderer) {
     },
     dispose() {
       group.traverse((o) => o.geometry?.dispose());
+      made?.release();
       watchers.mesh.material.dispose();
       bane.thaw();
       lamps?.dispose();

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { loadFigure } from './figur.js';
 import { fistAt } from './kropp.js';
-import { MIRROR } from './klinge.js';
+import { MIRROR, MIRROR_UNIFORMS } from './klinge.js';
 
 export const ARROWS = 4;
 const LONGEST = 0.50;    // så langt kan strengen dras, i meter
@@ -28,7 +28,7 @@ const up = new THREE.Vector3(0, 1, 0);
 const { clamp, smoothstep: smooth, lerp } = THREE.MathUtils;
 
 const steel = (map) => new THREE.ShaderMaterial({
-  uniforms: { uMap: { value: map } },
+  uniforms: { ...MIRROR_UNIFORMS, uMap: { value: map } },
   vertexShader: 'varying vec2 vUv; varying vec3 vN, vWorld; void main() { vUv = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
   fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying vec3 vN, vWorld; ${MIRROR}
     void main() {
