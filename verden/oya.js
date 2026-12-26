@@ -10,6 +10,7 @@ import { place } from './ruinby.js';
 import { boatModel } from './baat.js';
 import { Sea, boat, wild } from './sjo.js';
 import { buildWalls, wallsOf } from './leir.js';
+import { CAGE } from './bur.js';
 import { Pile, Puffs, cards, falling, grit, gritMany, picture, skyDome, tuftsOfPalm } from './ruinlys.js';
 
 const [WIDE, LONG] = [64, 72];
@@ -36,6 +37,8 @@ export const GRASS = [[27, 47, 2.1], [41, 45, 1.7], [17.4, 36.4, 1.7], [49.6, 39
 const CRATES = [[25.4, 41.1], [41.4, 41], [32.6, 26.7], [30.4, 18.6], [36.2, 18.6], [33, 18.3], [41.6, 34.8], [24.4, 24.2]];
 // Palmene man kan klatre i: x, z, høyde.
 export const PALMS = [[24, 45, 3.6], [38, 44, 3.9], [19.2, 34.6, 4.2], [51, 36, 4.0], [11.8, 25.6, 4.1], [50.4, 24.6, 4.3], [32.2, 23.6, 4.0], [19.4, 16.4, 3.8]];
+// Buret med vennen din står ett av disse stedene, oppe ved porten: x, z og veien døra vender.
+const CAGES = [[26, 14, Math.PI / 2], [40, 14, -Math.PI / 2]];
 const ROCKS = [[14, 48, 1.3, 1.2], [50, 47, 1.5, 1.5], [12.4, 35, 1.2, 1.3], [53, 30.6, 1.2, 1.3], [11.6, 21.6, 1.3, 1.4], [50, 17.5, 1.5, 1.6], [27.6, 10, 1.1, 1.8], [38.4, 10, 1.1, 1.8]];
 
 const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
@@ -55,6 +58,7 @@ const EDGE = Array.from({ length: 200 }, (_, i) => [4 + 56 * roll(i * 1.3), 2 + 
 
 export async function map() {
   const { Island } = await import('./oykapittel.js');
+  const [cx, cz, heading] = CAGES[Math.floor(Math.random() * CAGES.length)];
   const open = [];
   for (let y = 0; y < LONG / CELL; y++) for (let x = 0; x < WIDE / CELL; x++) if (ground.at(x * 2 + 1, y * 2 + 1) > -0.7) open.push([x * 2, y * 2, x * 2 + 2, y * 2 + 2]);
   const trunks = [
@@ -63,15 +67,17 @@ export async function map() {
     ...CRATES.map(([x, z]) => ({ x, z, r: 0.72, top: ground.at(x, z) + 1.12, stand: true })),
     ...LAMPS.map(({ at: [x, z] }) => ({ x, z, r: 0.45, top: ground.at(x, z) + 6 })),
     ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, top: ground.at(x, z) + h, stand: true })),
+    { x: cx, z: cz, r: CAGE, top: ground.at(cx, cz) + 1.45, stand: true },
   ];
   const bane = new Terrain({
     name: 'The island', key: 'oya', wide: WIDE / CELL, long: LONG / CELL, ground: ground.at, open, start: START, trunks,
     walls: wallsOf(ground.at, away, WIDE),
-    things: [{ type: 'portal', ...GATEWAY, turn: 2, colour: 'gronn', to: 'bum', locked: true }],
+    things: [{ type: 'portal', ...GATEWAY, turn: 2, colour: 'gronn', to: 'kopiene', locked: true }],
   });
   // Piggtråden er vegg mellom rutene, unntatt i åpningene.
   for (const f of FENCES) for (let x = 0; x < WIDE / CELL; x++) if (!f.gaps.some(([a, b]) => x * CELL >= a && x * CELL < b)) bane.shut.add(`h ${x} ${f.z / CELL}`);
   bane.air = 'oy';
+  bane.cage = { x: cx, z: cz, heading };
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Island(quest);
   return bane;

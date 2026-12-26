@@ -31,7 +31,7 @@ export class Fight {
     this.state = 'sverd';      // sverd, pause, slag, del, konsoll og ferdig
     this.wait = 0;
     const { x, z } = quest.game.head;
-    this.friends = quest.friends = new Friends(quest, [[31.4, 56.8], [34.7, 57], [33.2, 55.4]], { home: { x, z, r: 4.5 } });
+    this.friends = quest.friends = new Friends(quest, [[31.4, 56.8], [34.7, 57], [33.2, 55.4], [31.9, 54]], { home: { x, z, r: 4.5 } });
     quest.game.world.arena?.illusion.mend();
     quest.game.world.setAlarm(false);
   }

@@ -4,8 +4,8 @@ import { Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
 
 // Der de sitter: til siden, opp fra øynene dine, bakover, veien de er vendt og hvor store de er, målt fra setet ditt.
-// Den minste sitter oppe på dashbordet og ser på deg, og de to andre klemmer seg inn på hver side.
-const SEATS = [[0.56, -0.2, -0.93, Math.PI + 0.5, 0.5], [-0.66, -0.66, -0.02, -0.5, 0.6], [0.66, -0.66, 0.06, 0.5, 0.6]];
+// De to minste sitter oppe på dashbordet og ser på deg, og de andre klemmer seg inn på hver side.
+const SEATS = [[0.56, -0.2, -0.93, Math.PI + 0.5, 0.5], [-0.56, -0.2, -0.93, Math.PI - 0.5, 0.5], [-0.66, -0.66, -0.02, -0.5, 0.6], [0.66, -0.66, 0.06, 0.5, 0.6]];
 
 const at = new THREE.Vector3();
 

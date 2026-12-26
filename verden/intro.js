@@ -24,7 +24,7 @@ const [COMES, OVER, BEAM, FAST] = [2.2, 8.5, 8, 17];
 const [SLOW, QUICK] = [1.5, 5.5]; // farten til strålen. Du går i rundt 2,2, så du kan løpe fra den en stund
 const [SNATCH, HELD] = [7, 1.2];  // farten til strålen når den går etter vennene dine, og sekundene den bruker på hver av dem
 const LAST = 10;                  // sekunder etter BEAM er alle tatt uansett
-const PLAY = [[29.4, 45.6], [32.8, 44.8], [31.3, 42.6]]; // der de sitter i starten, i meter
+const PLAY = [[29.4, 45.6], [32.8, 44.8], [31.3, 42.6], [33.9, 42.4]]; // der de sitter i starten, i meter
 const [LIFT, RISEN] = [4.4, 8];  // sekunder du ser det selv, og hvor høyt du kommer, i meter
 // Sett utenfra, i sekunder: apen går inn i skipet, strålen slukkes, og skipet skyter av gårde.
 const [INSIDE, SHUT, GONE, SEEN_IT] = [6, 6.5, 7.6, 9.6];
@@ -115,7 +115,7 @@ export class Intro extends Film {
     }
   }
 
-  // De tre vennene dine, slik de var før romvesenene kom.
+  // De fire vennene dine, slik de var før romvesenene kom.
   company() {
     this.mates = [];
     this.place = wood(this.bane, { x: 31, z: 44.5, r: 3.5 });
@@ -403,6 +403,7 @@ export class Intro extends Film {
   // Strålen løfter deg opp mellom trærne.
   opp(delta, t) {
     const { game, spot, caught } = this;
+    this.flee(delta, Infinity); // den siste vennen er kanskje fortsatt på vei opp
     game.body.position.y = caught.y + RISEN * Math.min(1, t / LIFT) ** 1.7;
     this.hum?.set({ level: 1.5, rate: 1.55 + 0.5 * (t / LIFT), at: [spot.x, game.head.y - 1, spot.y] });
     spot.lerp(new THREE.Vector2(game.head.x, game.head.z), Math.min(1, delta * 3));
