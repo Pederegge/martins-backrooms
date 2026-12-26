@@ -1,0 +1,538 @@
+// Det som skjer i ruinbyen: titanen er stengt inne sammen med deg og leter. Du reparerer strømmen så porten kan åpnes,
+// og på stranden trenger du bensin til båten.
+import * as THREE from 'three';
+import * as look from './flater.js';
+import { BEACH, BLOCKS, CANS, LONG, STATION, STONES, SWITCH, WALL, WIDE, base } from './ruinby.js';
+import { Pile, many } from './ruinlys.js';
+import { Titan } from './titan.js';
+import { Taken } from '../monstre/grep.js';
+import { Throwing } from './kast.js';
+import { Pipe, beat } from './ror.js';
+import { Guard, loadGuards, outside } from './vakter.js';
+import { boatModel, canModel } from './baat.js';
+import { Ride } from './storm.js';
+import { boat, wet, wild } from './sjo.js';
+import { PARTS as NEEDED, TIMES, TITAN as COMES } from './lett.js';
+import { Eye } from './snik.js';
+import { Lever, NEAR, PARTS, Power } from './strom.js';
+import { GateFilm } from './portfilm.js';
+
+const AWAKE = 4;      // så langt må du gå fra der du begynner før titanen leter etter deg
+const FAR = 320;
+const MIDDLE = { x: 16, y: 43, turn: 0 }; // hit kommer du tilbake når du har funnet en del. Det er rett ved transformatoren
+const PIPES = [[35, 138], [26, 98], [33, 60]]; // der jernrøret kan ligge: ved start, midtveis og ved muren
+export const MOORED = { x: 35.5, z: 4 };
+
+const HERE = [[33, 48], [8, 60], [55, 56], [33, 66], [8, 96], [33, 122], [54, 128], [8, 126]]; // steder titanen kan komme fram
+const flat = (x, z, at) => Math.hypot(x - at.x, z - at.z);
+const pick = (list, n) => [...list].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, v]) => v);
+
+export class City {
+  constructor(quest) {
+    this.quest = quest;
+    const { game, bane } = quest;
+    this.game = game;
+    this.bane = bane;
+    this.far = game.camera.far;
+    game.camera.far = FAR;
+    game.camera.updateProjectionMatrix();
+    bane.eyes = () => game.head.y;
+    bane.arrival = null;
+    bane.air = 'by';
+    bane.gate(true);
+    wild.value = 0.07;
+    wet.value = 0;
+    boat.value.set(0, 0, 0, 0);
+    this.world = game.world;
+    this.group = new THREE.Group();
+    this.world.group.add(this.group);
+    this.stage = 'by';      // by, strand, båt
+    this.time = 0;
+    this.can = null;        // null, 'ligger' eller 'med'
+    this.gone = false;
+    this.hello = '';
+    this.film = true;      // først ser du at titanen er stengt inne sammen med deg
+    this.usual = game.me?.figure.light;
+    if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
+    this.titan = new Titan(game, bane, this.group, {
+      figure: this.world.titan, houses: BLOCKS, area: { x0: 5, x1: WIDE - 5, z0: WALL.z1 + 5, z1: LONG - 4 }, onStep: (...how) => this.step(...how), onSeen: (seen) => this.spotted(seen),
+      roads: this.world.roads, onPeek: (what, bow) => this.peeking(what, bow),
+    });
+    this.eye = new Eye(game);
+    this.power = new Power(game, bane, this.group, this.world.mats, pick(PARTS, NEEDED));
+    this.switch = new Lever({ ...SWITCH, h: 0 }, this.world.mats);
+    this.group.add(this.switch.group);
+    this.prowl();
+    this.guards = [];
+    loadGuards().then((file) => {
+      if (this.gone) return;
+      for (const p of this.power.parts) {
+        const g = new Guard(file, game, bane, this.group, this.beside(p), { round: 1.8 });
+        this.guards.push(g);
+        if (p.state !== 'ligger') g.crush();
+      }
+      game.cold = true; // gjør dem klare i skjermkortet
+      this.aims();
+    }).catch(console.error);
+    this.layStones();
+    this.pipe = new Pipe(game, this.group, this.world.mats, PIPES.map(([x, z]) => this.free(x, z)));
+    if (game.sword?.owned) this.pipe.drop(); // du har noe bedre
+    this.mooring();
+    this.mouse = (e) => { if (e.button === 0) game.mouseDown = e.type === 'mousedown'; };
+    addEventListener('mousedown', this.mouse);
+    addEventListener('mouseup', this.mouse);
+    if (quest.stage === 'strand') this.fromBeach();
+  }
+
+  // Du kom til stranden sist gang, og fortsetter der.
+  fromBeach() {
+    this.begins = this.bane.arrival = BEACH;
+    this.stage = 'strand';
+    this.film = false;
+    this.hello = 'Find fuel for the boat.';
+    this.titan.hide();
+    this.showCan();
+  }
+
+  // Filmen er slutt, og du er tilbake der du var.
+  filmed() {
+    this.film = false;
+    this.game.say('Follow the glowing cable.\nYou can climb the houses.', 5);
+    this.prowl();
+  }
+
+  // Titanen er i byen fra starten av, et godt stykke fra deg. calm er tiden før den begynner å lete.
+  prowl() {
+    const { head } = this.game;
+    const far = HERE.map(([x, z]) => [Math.abs(Math.hypot(x - head.x, z - head.z) - 55), x, z]).sort((a, b) => a[0] - b[0]);
+    const [, x, z] = far[Math.floor(Math.random() * 3)];
+    this.titan.fierce = this.titan.fierce ?? 0;
+    this.titan.appear(x, z, Math.atan2(head.x - x, head.z - z));
+    this.wait = COMES;
+    this.from = null; // der du begynner. Den leter ikke før du har gått litt derfra
+  }
+
+  // Titanen har fått øye på deg, eller den har mistet deg.
+  spotted(seen) {
+    const { game } = this;
+    if (seen) {
+      game.shudder(0.8, 400);
+      game.say('Hide under a roof!', 3);
+    } else game.say('It lost you.', 2.5);
+  }
+
+  // Titanen har gått ned på huk for å se inn til deg. Du får tid til å løpe før hånden kommer.
+  peeking(what, bow) {
+    const { game, titan } = this;
+    const at = [titan.at.x, 6, titan.at.z];
+    if (what === 'ned') { game.sound?.from('titanloft', at, { level: 1.6, rate: 0.6, reach: 12 }); game.shudder(0.6, 500); }
+    if (what === 'ser') { game.sound?.from('titanbrol', titan.figure.head.toArray(), { level: 0.9, rate: 0.6, reach: 6 }); game.shudder(0.8, 300); game.say('Run!', 2.5); }
+    if (what === 'hånd') game.sound?.from('titanloft', at, { level: 1.4, rate: 0.9, reach: 8 });
+    if (what === 'bom') { game.sound?.from('titansteg', [bow?.at.x ?? at[0], 1, bow?.at.z ?? at[2]], { level: 2, reach: 8 }); game.shudder(0.7, 200); }
+    if (what !== 'tatt' || game.trip || game.scare) return;
+    if (game.skills?.use?.('sjokk')) { game.say('Shock! Run!', 2.5); return; }
+    this.throwing.drop();
+    this.taken = new Taken(game, titan.figure, { feet: titan.feet, heading: titan.heading, side: 'R', much: bow.reach });
+  }
+
+  // Vakten står noen meter fra delen, på det samme dekket.
+  beside(l) {
+    const { bane } = this;
+    for (let i = 0; i < 40; i++) {
+      const [a, r] = [Math.random() * 6.28, 3.4 - i * 0.05];
+      const [x, z] = [l.place.x + Math.sin(a) * r, l.place.z + Math.cos(a) * r];
+      const y = bane.floorFor(x, z, l.y + 1.2);
+      if (bane.clearAt(x, z) && Math.abs(y - l.y) < 0.6 && !bane.trunks.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 0.5)) return { x, y, z };
+    }
+    return { x: l.place.x, y: l.y, z: l.place.z + 1 };
+  }
+
+  // Nærmeste ledige sted på bakken.
+  free(x, z) {
+    const { bane } = this;
+    for (let i = 0; i < 60; i++) {
+      const [px, pz] = [x + Math.sin(i * 2.4) * i * 0.08, z + Math.cos(i * 2.4) * i * 0.08];
+      const y = bane.floorFor(px, pz, base.at(px, pz) + 1.7);
+      if (bane.clearAt(px, pz) && Math.abs(y - base.at(px, pz)) < 0.3 && !bane.trunks.some((t) => Math.hypot(t.x - px, t.z - pz) < t.r + 0.6)) return new THREE.Vector3(px, y, pz);
+    }
+    return new THREE.Vector3(x, base.at(x, z), z);
+  }
+
+  // Kalles for hvert bilde med hendene som tegnes, så grepet følger hånden din.
+  armed(delta, hands, camera) {
+    const { game, pipe } = this;
+    if (this.stage === 'båt') return;
+    if (pipe.find(hands)) {
+      game.sound.once('metall');
+      game.shudder(0.7, 110);
+      game.say(game.inVR ? 'Swing it hard!' : 'Click to swing', 4);
+    }
+    this.throwing.busy = pipe.owned && game.inVR ? 'R' : null;
+    pipe.carry(delta, hands.R ?? null, game.inVR && !hands.R ? null : camera, Math.sqrt(game.big ?? 1));
+    // På skjermen slår du når du klikker, om du ikke holder en stein eller står ved en.
+    if (pipe.owned && !game.inVR && this.throwing.clicked && !this.throwing.holding && (this.guards.some((g) => g.up && flat(g.x, g.z, game.head) < 3) || !this.throwing.reachable)) {
+      this.throwing.clicked = false;
+      pipe.slash();
+    }
+    const weapon = pipe.owned ? pipe : game.sword;
+    if (pipe.owned && pipe.swinging && !pipe.whoosh) game.flat('sving', 0.4);
+    pipe.whoosh = pipe.swinging;
+    if (weapon?.owned && beat(game, weapon, this.guards)) this.aims();
+  }
+
+  // Når noe annet tar over bildet, er røret borte.
+  sheathe() { this.pipe.root.visible = this.eye.mesh.visible = false; this.power.sheathe(); }
+
+  aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
+
+  layStones() {
+    const { game, bane } = this;
+    const shape = () => { const p = new Pile(); p.add(new THREE.DodecahedronGeometry(0.1, 0), new THREE.Matrix4().makeScale(1.15, 0.85, 1), [1, 0.97, 0.92]); return p.geometry(); };
+    const spots = STONES.map(([x, z]) => new THREE.Vector3(x, base.at(x, z) + 0.09, z));
+    // Ved hver del ligger det tre steiner et stykke unna, på veien dit.
+    for (const l of this.power.parts) for (let i = 0; i < 3; i++) {
+      for (let tries = 0; tries < 30; tries++) {
+        const [a, r] = [Math.random() * 6.28, 6 + Math.random() * 4];
+        const [x, z] = [l.place.x + Math.sin(a) * r, l.place.z + Math.cos(a) * r];
+        const y = bane.floorFor(x, z, l.y + 1.2);
+        if (!bane.clearAt(x, z) || Math.abs(y - l.y) > 1.2) continue;
+        spots.push(new THREE.Vector3(x, y + 0.09, z));
+        break;
+      }
+    }
+    const { mats } = this.world;
+    this.throwing = new Throwing(game, this.group, {
+      make: () => new THREE.Mesh(shape(), mats.concrete), spots, floor: (x, z, eyes) => bane.floorFor(x, z, eyes),
+      onLand: (at) => this.world.puffs.puff(at.x, at.y, at.z, 0.5, 0.7, 0, 0.4, 0),
+    });
+    // Tre steiner i hver haug, og et svakt skinn så du finner dem.
+    const heap = shape();
+    this.heaps = many(heap, spots.flatMap((s, i) => [0, 1, 2].map((k) => ({ at: [s.x + 0.13 * Math.cos(k * 2.1 + i), s.y, s.z + 0.13 * Math.sin(k * 2.1 + i)], size: 0.8 + 0.4 * ((i * 7 + k * 3) % 5) / 5, turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(i + k, k * 2, i)), tone: 1.5 }))), mats.chips);
+    this.group.add(this.heaps, look.billboards(spots.map((s) => ({ place: [s.x, s.y + 0.1, s.z, 0], size: [0.9, 0.9], tint: [0.5, 0.42, 0.3, 0] })), look.halo()));
+  }
+
+  // Båten ved brygga, og jerrykannen et sted på stranden.
+  mooring() {
+    this.boat = boatModel(this.world.mats, this.world.props);
+    this.boat.root.position.set(MOORED.x, 0, MOORED.z);
+    this.group.add(this.boat.root);
+    const [x, z] = CANS[Math.floor(Math.random() * CANS.length)];
+    this.canAt = new THREE.Vector3(x, base.at(x, z), z);
+    this.canMesh = canModel();
+    this.canMesh.position.copy(this.canAt);
+    this.canMesh.rotation.set(0.2, 1, 0.12);
+    this.canGlow = look.billboards([{ place: [x, this.canAt.y + 0.3, z, 0], size: [2.6, 2.6], tint: [2, 0.6, 0.2, 0] }], look.halo());
+    this.boatGlow = look.billboards([{ place: [MOORED.x, 0.9, MOORED.z, 0], size: [3.4, 3.4], tint: [0.4, 1.6, 0.8, 0] }], look.halo());
+    this.canGlow.renderOrder = this.boatGlow.renderOrder = 3; // etter sjøen
+    this.group.add(this.canMesh, this.canGlow, this.boatGlow);
+    this.can = 'ligger';
+    this.showCan();
+  }
+
+  showCan() {
+    this.canGlow.visible = this.can === 'ligger' && this.stage === 'strand';
+    this.boatGlow.visible = this.can === 'med';
+    if (this.can === 'ligger') { this.canMesh.position.copy(this.canAt); this.canMesh.rotation.set(0.2, 1, 0.12); }
+  }
+
+  // Det som sies når tiden er ute. På stranden er det ingen som jager deg.
+  get overtime() { return this.stage === 'strand' ? 'Hurry!' : null; }
+
+  // Det porten sier når den er stengt.
+  get shut() { return 'It needs power.'; }
+
+  // Hvor mye av byen er unnagjort, fra 0 til 1? Klokka retter seg etter det.
+  get done() { return this.stage === 'by' ? 0.5 * Math.min(1, this.power.found / NEEDED) + (this.open ? 0.2 : 0) : 0.8; }
+
+  get lines() {
+    if (this.stage === 'by') {
+      const { power } = this;
+      if (this.open) return ['The gate', 'is open'];
+      if (power.stage === 'på') return ['Go to', 'the gate'];
+      if (power.stage === 'bryter') return ['Pull the', 'big lever'];
+      return power.found === NEEDED ? ['Fix the', 'power'] : ['Parts', `${power.found} of ${NEEDED}`];
+    }
+    if (this.stage === 'båt') return ['Cross', 'the sea'];
+    return this.can === 'med' ? ['Get to', 'the boat'] : ['Find the', 'fuel can'];
+  }
+
+
+  get mood() {
+    const { titan } = this;
+    return { tension: Math.max(0.25, titan.near * 0.7, titan.level), hunted: titan.state === 'jager' };
+  }
+
+  // En fot traff bakken.
+  step(at, heavy, hit) {
+    const { game, world } = this;
+    const far = flat(at.x, at.z, game.head);
+    game.sound?.from(heavy ? 'titantramp' : 'titansteg', [at.x, at.y + 0.5, at.z], { level: heavy ? 2.6 : 2, rate: 0.92 + 0.14 * Math.random(), reach: heavy ? 9 : 14 });
+    game.shudder(Math.min(1, (heavy ? 9 : 5) / Math.max(4, far)), heavy ? 260 : 110);
+    world.puffs.ring(at.x, at.y, at.z, heavy ? 5 : 3, heavy ? { many: 12, size: 4.2, seconds: 2.8, up: 1.4 } : { many: 6, size: 3, seconds: 2 });
+    // Er du under et dekk når det smeller over deg, drysser det.
+    if (heavy && far < 6 && this.bane.covered(game.head.x, game.head.z)) for (let i = 0; i < 5; i++) world.puffs.puff(game.head.x + (Math.random() - 0.5) * 4, game.head.y + 1.3, game.head.z + (Math.random() - 0.5) * 4, 1.1, 1.8, 0, -0.9, 0);
+    if (heavy) for (const g of this.guards) if (g.up && flat(at.x, at.z, g) < 1.7 && Math.abs(g.y - at.y) < 1) { g.crush(); this.aims(); }
+    if (hit) this.die('Flattened!');
+  }
+
+  die(why) {
+    const { game, bane } = this;
+    if (game.trip || game.scare) return;
+    if (game.skills?.use?.('sjokk')) { game.say('Shock! Run!', 2.5); for (const g of this.guards) if (flat(g.x, g.z, game.head) < 3) g.hit({ x: g.x - game.head.x, z: g.z - game.head.z }); this.aims(); return; }
+    this.throwing.drop();
+    game.shudder(1, 500);
+    game.flat('sjokk', 0.9);
+    game.startTrip('hull', bane.start(), why);
+  }
+
+  // Livet er borte, og du begynner på nytt et stykke tilbake.
+  reset() {
+    this.titan.hide();
+    this.fresh = this.stage === 'by'; // titanen settes ut igjen når du er på plass
+    this.throwing?.drop();
+    this.guards.forEach((g, i) => { if (this.power.parts[i]?.state === 'ligger') g.reset(); });
+    this.aims();
+    if (this.can === 'med') { this.can = 'ligger'; this.showCan(); }
+  }
+
+  // Smått som er for langt unna til å synes, tegnes ikke. Lysstrålene over delene ses alltid.
+  thin(head) {
+    const near = (x, z, far = 38) => Math.hypot(x - head.x, z - head.z) < far;
+    const beach = this.open || head.z < WALL.z1;
+    this.boat.root.visible = head.z < 58 && beach; // bak muren til porten går opp
+    if (this.can === 'ligger') this.canMesh.visible = beach;
+    this.world.gate.group.visible = head.z < 95;
+    for (const g of this.guards) g.figure.root.visible = near(g.x, g.z, 50);
+    this.switch.group.visible = near(SWITCH.x, SWITCH.z);
+    this.power.main.group.visible = near(STATION.x, STATION.z);
+    for (const p of this.power.parts) {
+      const close = near(p.at.x, p.at.z);
+      for (const m of p.home.children) if (m !== p.beam) m.visible = close;
+      if (p.state === 'ligger') p.mesh.visible = p.glow.visible = close;
+    }
+  }
+
+  update(delta) {
+    const { game, titan, world } = this;
+    const { head } = game;
+    this.time += delta;
+    world.fires.listen(game.sound, head);
+    world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
+    this.thin(head);
+    if (this.film && this.time > 0.8) { this.film = false; this.world.gate.group.visible = this.boat.root.visible = true; this.quest.finale = new GateFilm(game, this); return; }
+    if (this.fresh) { this.fresh = false; this.prowl(); }
+    if (this.taken) {
+      if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }
+      else titan.shine(delta);
+      return;
+    }
+    const { late } = this.quest; // tiden er ute, og alt leter etter deg
+    const blind = Boolean(game.skills?.active('usynlig'));
+    if (this.stage === 'by') {
+      this.from ??= head.clone();
+      if (this.from !== true && Math.hypot(head.x - this.from.x, head.z - this.from.z) > AWAKE) this.from = true;
+      if (late) this.wait = 0;
+      else if (this.from === true) this.wait -= delta;
+      titan.fierce = late ? 1 : this.power.placed / NEEDED;
+      titan.update(delta, { blind, calm: this.wait > 0 });
+      this.eye.update(delta, titan.level, titan.state === 'jager');
+    } else { this.eye.update(delta, 0, false); this.pound(delta); }
+    // Vaktene.
+    for (const g of this.guards) {
+      g.hungry = late;
+      if (g.update(delta, head, { blind }) !== 'tatt') continue;
+      this.die('The guard got you');
+      return;
+    }
+    if (this.throwing.targets.some((g) => !g.up)) this.aims();
+    this.throwing.update(delta);
+    if (this.stage === 'by') this.city(delta, world, head);
+    else this.beach(delta, head);
+    this.boat.idle();
+    if (this.can === 'med') this.carry();
+  }
+
+  city(delta, world, head) {
+    const { game, power } = this;
+    const hands = game.inVR ? game.hands() : {};
+    const event = power.update(delta, hands);
+    const { x, z } = power.main.place;
+    const here = Math.hypot(head.x - x + 2, head.z - z) < 5;
+    if (here && !this.shown) {
+      this.shown = true;
+      this.hint = 0;
+    }
+    // Finner du ingen på en stund, sies det igjen.
+    if (this.shown && power.found < NEEDED && (this.hint -= delta) < 0) {
+      this.hint = 40;
+      const left = NEEDED - power.found;
+      game.say(`${left} ${left > 1 ? 'parts are' : 'part is'} missing.\nLook for the light beams.`, 6);
+    }
+    if ((game.inVR ? here : Math.hypot(head.x - x, head.z - z) < NEAR) && power.parts.some((p) => p.state === 'med') && !this.helped) { this.helped = true; game.say(game.inVR ? 'Put the part in.' : 'Hold SPACE', 5); }
+    if (event?.what === 'funnet') {
+      game.sound.once('metall');
+      game.shudder(0.7, 110);
+      this.bane.arrival = MIDDLE;
+      this.hint = 40;
+      game.say(power.found < NEEDED ? '1 left' : 'Back to the big machine!', 4);
+    } else if (event?.what === 'satt inn') {
+      world.gate.show(power.placed);
+    } else if (event?.what === 'klikk') {
+      game.sound.from('spak', event.part.mesh.position.toArray(), { level: 0.9, reach: 4 });
+      game.shudder(1, 160);
+      this.sparks(event.part.mesh.position);
+      if (power.stage === 'bryter' || power.parts.every((p) => p.slide === 1)) game.say(game.inVR ? 'Pull the big lever!' : 'Hold SPACE by the lever', 4);
+    } else if (event?.what === 'strøm') {
+      game.sound.from('loft', power.main.grip.toArray(), { level: 1.3, reach: 6 });
+      game.shudder(1, 500);
+      world.gate.show(3);
+      this.switch.live = true;
+      this.switch.show();
+      this.sparks(power.main.grip);
+      this.hum ??= game.sound.hold('summing', [x - 2.6, 1, z], { reach: 3 });
+      this.hum.set({ level: 0.6 });
+      this.titan.call(2.6); // strømmen vekker den
+      game.say('Follow the cable.', 5);
+    }
+    if (this.switch.live && !this.open && flat(SWITCH.x, SWITCH.z, head) < 4) {
+      if (!this.asked && (game.inVR || this.switch.grip.distanceTo(head) < NEAR)) { this.asked = true; game.say(game.inVR ? 'Pull the lever!' : 'Hold SPACE', 3); }
+      if (this.switch.update(delta, game)) {
+        this.open = true;
+        world.gate.goal = 1;
+        game.sound.shine('stor', 16);
+        game.sound.from('spak', [SWITCH.x, 1, SWITCH.z], { level: 0.9, reach: 5 });
+        game.shudder(1, 220);
+        this.titan.call(2.6);
+        game.say('Run to the beach!', 5);
+      }
+    }
+    if (this.open) this.opening(delta);
+    if (this.open && head.z < WALL.z0 - 1) {
+      this.stage = 'strand';
+      this.bane.arrival = BEACH;
+      this.quest.save('strand');
+      // Titanen er for stor for porten. Den blir igjen der inne og hamrer på muren.
+      this.titan.hide();
+      this.showCan();
+      game.say('Find fuel for the boat.', 5);
+    }
+  }
+
+  // Porten går tungt opp: låsene slipper, dørene rykker løs, og så ruller de jevnt til siden med støv under.
+  opening(delta) {
+    const { game, world: { gate, puffs } } = this;
+    if (gate.open >= 1) return;
+    this.bane.gate(true, gate.gap - 0.25);
+    const far = Math.hypot(game.head.x - 32, game.head.z - WALL.z1);
+    if (!this.freed && gate.time > 0.9) {
+      this.freed = true;
+      game.sound.from('porttung', [32, 5, WALL.z1], { level: 3, reach: 24 });
+      game.shudder(Math.min(1, 12 / far), 260);
+      for (let i = 0; i < 8; i++) puffs.puff(28.5 + i, 0.4 + 8 * Math.random(), WALL.z1 - 0.6, 1.8, 2.2, 0, -0.6, 0.8);
+    }
+    if (!gate.speed) return;
+    this.rolled = (this.rolled ?? 0) - delta;
+    if (this.rolled > 0) return;
+    this.rolled = 0.16;
+    game.shudder(Math.min(0.35, 4 / far), 120);
+    const s = Math.random() < 0.5 ? -1 : 1;
+    puffs.puff(32 + s * (gate.gap + 0.3), 0.3, WALL.z1 - 0.7, 1.3, 1.8, s * 0.6, 0.3, 0.7);
+  }
+
+  sparks(at) { for (let i = 0; i < 4; i++) this.world.puffs.puff(at.x, at.y, at.z, 0.5, 0.8, (Math.random() - 0.5) * 2, 0.8, -1); }
+
+  // Titanen slår på muren fra innsiden, så det drysser og dørene rister.
+  pound(delta) {
+    const { game, world } = this;
+    this.thump = (this.thump ?? 3) - delta;
+    if (this.thump > 0) return;
+    this.hits = (this.hits ?? 0) + 1;
+    this.thump = this.hits % 3 ? 1.6 + Math.random() : 6 + 5 * Math.random();
+    if (this.hits % 3 === 0) game.sound?.from('titanbrol', [32, 20, WALL.z0 + 10], { level: 2, rate: 0.9, reach: 20 });
+    this.slam(32 + (Math.random() - 0.5) * 16);
+  }
+
+  // Ett slag i muren ved porten. Dørene rister, og det drysser.
+  slam(x, much = 1) {
+    const { game, world } = this;
+    const far = Math.max(6, Math.hypot(game.head.x - x, game.head.z - WALL.z0));
+    game.sound?.from('titantramp', [x, 12, WALL.z0 + 4], { level: 2.4 * much, rate: 0.7 + 0.12 * Math.random(), reach: 12 });
+    game.sound?.from('porttung', [32, 5, WALL.z0], { level: 1.2 * much, rate: 1.2, reach: 12 });
+    game.shudder(Math.min(0.6, (6 * much) / far), 200);
+    world.gate.rattle = much;
+    for (let i = 0; i < 7; i++) {
+      const out = i % 2 ? 1 : -1; // på begge sider av muren
+      world.puffs.puff(x + (Math.random() - 0.5) * 9, 3 + 16 * Math.random(), out > 0 ? WALL.z1 + 0.8 : WALL.z0 - 0.8, 3.2, 2.6, 0, -1.6, 1.2 * out);
+    }
+  }
+
+  beach(delta, head) {
+    const { game } = this;
+    if (this.can === 'ligger') {
+      const hands = Object.values(game.hands());
+      if (this.canAt.distanceTo(head) > 1.5 && !hands.some((h) => h.position.distanceTo(this.canAt) < 0.6)) return;
+      this.can = 'med';
+      this.showCan();
+      game.sound.once('metall');
+      game.shudder(0.6, 90);
+      game.say('Take it to the boat.', 4);
+    } else if (Math.hypot(head.x - MOORED.x, (head.z - MOORED.z) * 0.6) < 2.6) this.board();
+  }
+
+  // Kannen henger i hånden din.
+  carry() {
+    const { game, canMesh } = this;
+    const hands = game.hands();
+    const h = (this.pipe.owned ? hands.L : null) ?? hands.R ?? hands.L; // røret er i høyre hånd
+    if (h) {
+      canMesh.position.copy(h.position).add(new THREE.Vector3(0, -0.42, 0));
+      canMesh.rotation.set(0, Math.atan2(h.direction.x, h.direction.z), 0);
+    } else {
+      canMesh.position.set(0.36, -0.62, -0.62).applyMatrix4(game.camera.matrixWorld);
+      canMesh.rotation.set(0, Math.atan2(game.forward.x, game.forward.z), 0);
+    }
+  }
+
+  board() {
+    const { game, quest } = this;
+    if (game.trip) return;
+    this.stage = 'båt';
+    this.titan.hide();
+    this.throwing.drop();
+    this.sheathe();
+    this.canMesh.visible = this.canGlow.visible = this.boatGlow.visible = false;
+    game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
+    // Byen er unnagjort, og turen over havet får sin egen klokke.
+    if (quest.tempo.key === quest.bane.key) quest.tempo.finish();
+    quest.left = quest.tempo.begin('storm', TIMES.storm);
+    quest.wasOpen = true;
+    quest.finale = new Ride(game, this);
+  }
+
+  // Stormen tok det siste livet ditt, eller du er framme.
+  ashore() {
+    this.stage = 'strand';
+    this.can = 'ligger';
+    this.canMesh.visible = true;
+    this.showCan();
+  }
+
+  leave() {
+    const { game } = this;
+    this.quest.stage = undefined;
+    this.taken?.close(); // ellers sitter du fast på neste bane også
+    this.taken = null;
+    this.gone = true;
+    removeEventListener('mousedown', this.mouse);
+    removeEventListener('mouseup', this.mouse);
+    game.mouseDown = false;
+    this.throwing.dispose();
+    this.titan.dispose();
+    this.eye.dispose();
+    this.hum?.stop();
+    for (const g of this.guards) g.dispose();
+    if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
+    game.camera.far = this.far;
+    game.camera.updateProjectionMatrix();
+  }
+}

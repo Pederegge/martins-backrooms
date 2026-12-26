@@ -1,0 +1,294 @@
+// De hemmelige verdenene. Bak veggene med feil bilde står det en gyllen portal, og hver av dem fører til sitt eget sted i høyden.
+// Der er det gjemt fem nuggets. Faller du, begynner du igjen på det siste stedet du sto, og det koster ingenting.
+// Her står det de har felles. Selve stedene er tretopp.js, klosser.js og lava.js.
+import * as THREE from 'three';
+import * as look from './flater.js';
+import { shared } from './flater.js';
+import { CELL, LAMP_COLOURS } from './bane.js';
+import { EVERY, TOTAL, foundAll, foundIn, keepNugget } from './nuggets.js';
+import { opening, pool, rays, shineAround, specks } from './portaler.js';
+import { place } from './ruinby.js';
+import { Puffs, skyDome } from './ruinlys.js';
+import { NUGGETS, isSecret } from './skjult.js';
+import { Slings } from './slenge.js';
+import { Terrain } from './terreng.js';
+import { outside } from './vakter.js';
+import { loadMaterials } from './verden.js';
+
+const FAR = 260;
+const EYE = 0.75;
+
+// --- Kartet du kom fra, som skal være slik du forlot det ---
+
+const nameOf = (item) => `${item.kind} ${item.home.x.toFixed(1)} ${item.home.z.toFixed(1)}`;
+
+export function pause(quest) {
+  const { bane, items, left, tempo } = quest;
+  quest.visit = {
+    key: bane.key, left, loose: new Set(items.filter((i) => !i.taken).map(nameOf)),
+    tempo: { key: tempo.key, usual: tempo.usual, used: tempo.used, spare: tempo.spare, guess: tempo.guess },
+  };
+}
+
+// Kalles når et kart er åpnet. Svarer ja hvis du er tilbake der du var.
+export function resume(quest) {
+  const { visit } = quest;
+  if (!visit || isSecret(quest.bane.key)) return false;
+  quest.visit = null;
+  if (visit.key !== quest.bane.key) return false;
+  quest.left = visit.left;
+  Object.assign(quest.tempo, visit.tempo);
+  for (const item of quest.items) if (!item.taken && !visit.loose.has(nameOf(item))) quest.hide(item);
+  quest.lightPod();
+  return true;
+}
+
+// --- Et sted i høyden ---
+
+export class Height extends Terrain {
+  // kill er høyden der fallet er over. roof er så høyt du kan komme.
+  constructor({ kill, roof, ...more }) {
+    super({ ground: () => kill - 12, climb: true, ...more });
+    Object.assign(this, { kill, roof, leaps: true });
+  }
+
+  headroomAt(x, z) { return Math.min(this.ceilingAt(x, z), this.roof); }
+
+  // Kantene av det du kan stå på. Flatene kan flytte på seg, så de ligger ikke i noe rutenett.
+  wallsAt(x, z, eyes) {
+    const out = [];
+    for (const p of this.pieces) {
+      if (!p.solid || p.gone || x < p.x0 - 1 || x > p.x1 + 1 || z < p.z0 - 1 || z > p.z1 + 1) continue;
+      const h = Terrain.heightOf(p, x, z);
+      if (h - (eyes - EYE) < 0.45 || eyes < h - (p.thick ?? 50)) continue;
+      out.push([p.x0, p.z0, p.x1, p.z0], [p.x1, p.z0, p.x1, p.z1], [p.x1, p.z1, p.x0, p.z1], [p.x0, p.z1, p.x0, p.z0]);
+    }
+    return out.length ? out.concat(super.wallsAt(x, z, eyes)) : super.wallsAt(x, z, eyes);
+  }
+
+  // Hendene stopper mot sidene.
+  solidAt(x, y, z) {
+    return this.pieces.some((p) => p.solid && !p.gone && x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1 && y < Terrain.heightOf(p, x, z) - 0.02 && y > Terrain.heightOf(p, x, z) - (p.thick ?? 50));
+  }
+
+  edge(vertical, x, y) {
+    const a = vertical ? this.floorAt(x - 1, y) : this.floorAt(x, y - 1);
+    const b = this.floorAt(x, y);
+    return Boolean(a) === Boolean(b) ? 0 : 3;
+  }
+
+  // Et stykke du kan stå på. Det som er høyere enn øynene dine, står du under eller ved siden av.
+  floorFor(x, z, eyes) {
+    let high = -Infinity;
+    for (const p of this.pieces) {
+      if (p.gone || x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue;
+      const h = Terrain.heightOf(p, x, z);
+      if (eyes > h + (p.solid ? 0.1 : 0.3)) high = Math.max(high, h);
+    }
+    for (const k of this.trunks) if (k.stand && eyes - k.top > (k === this.on ? 0.25 : 0.5) && Math.hypot(x - k.x, z - k.z) < k.r + 0.1) high = Math.max(high, k.top);
+    return high > -Infinity ? high : this.earth(x, z);
+  }
+
+  ceilingAt(x, z) {
+    const eyes = this.eyes();
+    let low = Infinity;
+    for (const p of this.pieces) {
+      if (p.gone || x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue;
+      const h = Terrain.heightOf(p, x, z) - (p.thick ?? (p.solid ? 50 : 0.35));
+      if (h > eyes - 0.3) low = Math.min(low, h);
+    }
+    return low;
+  }
+
+  holdAt(x, y, z, hung = false) {
+    const reach = hung ? 0.36 : 0.17;
+    for (const p of this.pieces) {
+      if (p.gone || x < p.x0 - reach || x > p.x1 + reach || z < p.z0 - reach || z > p.z1 + reach) continue;
+      if (Math.min(x - p.x0, p.x1 - x, z - p.z0, p.z1 - z) > 0.3) continue;
+      const h = Terrain.heightOf(p, x, z);
+      if (y < h + reach && y > h - Math.min(p.thick ?? (p.solid ? 6 : 0.35), 6) - reach) return p;
+    }
+    return null;
+  }
+
+  // Stykket du står på, eller null.
+  under(x, z, feet) { return this.pieces.find((p) => !p.gone && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && Math.abs(Terrain.heightOf(p, x, z) - feet) < 0.2) ?? null; }
+}
+
+// Deler alle stedene har: portalene hjem, skyene av støv og lyset. fog er fargen på lufta rundt figurene.
+export async function finish(bane, renderer, group, { mood, fog, sky = true, update = () => {}, ...more }) {
+  await loadMaterials(renderer);
+  const set = { portal: opening(), rays: rays(), specks: specks(), pool: pool() };
+  for (const t of bane.things.filter((o) => o.type === 'portal')) {
+    const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
+    const low = bane.topAt(x, z);
+    const rgb = LAMP_COLOURS[t.colour].rgb.map((c, i) => c * [0.42, 0.34, 0.2][i]); // mot en lys himmel blir den ellers bare hvit
+    const door = look.billboards([{ place: [x, low + 1.3, z, 0.4], size: [2.3, 3.1], tint: [...rgb, 0] }], set.portal);
+    door.renderOrder = 12;
+    const halo = shineAround([x, low + 1.3, z], low + 0.03, rgb, set);
+    halo.children.forEach((m) => { m.renderOrder = 12; });
+    group.add(door, halo);
+  }
+  if (sky) group.add(skyDome(shared.uNoise));
+  const puffs = new Puffs(shared.uNoise, 40, [0.8, 0.78, 0.74]);
+  group.add(puffs.mesh);
+  const world = place(group, { ...more, puffs, mood, update });
+  const { use } = world;
+  world.use = () => { use.call(world); shared.uFogColour.value.setRGB(...fog, THREE.LinearSRGBColorSpace); };
+  return world;
+}
+
+// Et skilt på en stolpe eller en vegg. lines er teksten, og board fargene på brettet og skriften.
+export function sign(lines, { wide = 1.3, high = 0.7, board = '#7a5230', ink = '#f3e4bd', font = '900 {}px ui-rounded, system-ui, sans-serif', bright = 0.75, tilt = 0 } = {}) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: Math.round((512 * high) / wide) });
+  const pen = canvas.getContext('2d');
+  pen.fillStyle = board;
+  pen.fillRect(0, 0, 512, canvas.height);
+  for (let i = 0; i < 60; i++) { pen.fillStyle = `rgba(${i % 2 ? '0,0,0' : '255,235,200'},.05)`; pen.fillRect(0, (i * 53) % canvas.height, 512, 2 + (i % 5)); }
+  pen.strokeStyle = 'rgba(0, 0, 0, .45)';
+  pen.lineWidth = 14;
+  pen.strokeRect(7, 7, 498, canvas.height - 14);
+  pen.fillStyle = ink;
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  const size = Math.min(110, (canvas.height - 50) / lines.length / 1.05);
+  lines.forEach((line, i) => {
+    pen.font = font.replace('{}', size);
+    pen.fillText(line, 256, canvas.height / 2 + (i - (lines.length - 1) / 2) * size * 1.08, 450);
+  });
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  // Sidene og baksiden henter fargen fra kanten av bildet, så hele skiltet tegnes i ett.
+  const box = new THREE.BoxGeometry(wide, high, 0.06);
+  for (let i = 0; i < 24; i++) if (i < 16 || i > 19) box.attributes.uv.setXY(i, 0.5, 0.01);
+  const mesh = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ map, color: new THREE.Color(bright, bright, bright) }));
+  mesh.rotation.z = tilt;
+  return mesh;
+}
+
+// --- Det som skjer der ---
+
+export class Secret {
+  // slings er tauene og hvordan de ser ut, nuggets er stedene de ligger, og tick kalles hvert bilde med { game, bane, secret, delta }.
+  // En nugget med shut kommer ikke fram før reveal(nummeret).
+  constructor(quest, { hello, nuggets, slings = null, tick = null, setup = null }) {
+    this.quest = quest;
+    const { game, bane } = quest;
+    Object.assign(this, { game, bane, tick, time: 0, spots: nuggets, falls: 0 });
+    this.key = bane.key;
+    this.hello = `${hello}\n${NUGGETS[this.key]} hidden nuggets.`;
+    this.far = game.camera.far;
+    game.camera.far = FAR;
+    game.camera.updateProjectionMatrix();
+    bane.game = game;
+    // Huker du deg ned på noe du står på, er det fortsatt under deg.
+    bane.eyes = () => this.lift ?? Math.max(game.head.y, (this.stood ?? -Infinity) + 0.45);
+    this.group = new THREE.Group();
+    game.world.group.add(this.group);
+    this.usual = game.me?.figure.light;
+    if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
+    if (slings) game.slings = this.slings = new Slings(game, this.group, slings.list, slings);
+    nuggets.forEach((n, i) => { if (!n.shut) this.reveal(i); });
+    setup?.(this);
+    const start = bane.start();
+    this.lift = Infinity; // du skal stå øverst når du kommer
+    this.safe = { x: (start.x + 0.5) * CELL, z: (start.y + 0.5) * CELL, h: bane.topAt((start.x + 0.5) * CELL, (start.y + 0.5) * CELL) };
+  }
+
+  // Musikken stiger med hvor langt du har kommet, og med høyden under deg.
+  get mood() {
+    const { game, bane } = this;
+    const { x, z, y } = game.head;
+    const drop = Math.max(0, y - 1.6 - bane.topAt(x, z));
+    return { tension: Math.min(0.58, 0.16 + 0.3 * (foundIn(this.key) / NUGGETS[this.key]) + 0.03 * Math.min(8, drop) + (this.key === 'lava' ? 0.12 : 0)), hunted: false };
+  }
+
+  get lines() { return ['Nuggets', `${foundIn(this.key)} of ${NUGGETS[this.key]}`]; }
+
+  get done() { return null; }
+
+  reveal(i) {
+    const { at } = this.spots[i];
+    this.out ??= new Set();
+    if (this.out.has(i)) return null;
+    this.out.add(i);
+    return this.quest.addItem('nugget', new THREE.Vector3(...at), `${this.key}-${i}`);
+  }
+
+  // Bakken forsvant. Du kommer tilbake til det siste stedet du sto støtt.
+  fall(words = '') {
+    const { game, safe } = this;
+    if (game.trip) return;
+    this.falls++;
+    this.lift = safe.h + EYE + 0.4;
+    game.slings?.drop(false);
+    game.fallSpeed = 0;
+    const turn = -Math.atan2(-game.forward.x, -game.forward.z) / (Math.PI / 2); // du ser samme vei som før
+    game.trip = { kind: 'portal', target: { x: safe.x / CELL - 0.5, y: safe.z / CELL - 0.5, turn }, time: 0, moved: false, speed: 0, plain: true };
+    game.sound?.once('fall');
+    if (words) game.say(words, 2);
+  }
+
+  update(delta) {
+    const { game, bane } = this;
+    this.time += delta;
+    if (!game.trip && this.lift !== null && this.time > 0.3) { this.lift = null; }
+    const { head } = game;
+    const base = bane.groundAt(head.x, head.z);
+    bane.on = bane.trunks.find((t) => t.stand && Math.hypot(head.x - t.x, head.z - t.z) < t.r + 0.1 && Math.abs(base - t.top) < 0.01) ?? null;
+    const under = !game.slings?.hanging && Math.abs(game.low - game.baseAt(head.x, head.z)) < 0.06 ? bane.under(head.x, head.z, base) : null;
+    // Et stykke inn på noe som ligger i ro, er et trygt sted å begynne igjen.
+    if (under && !under.moves && Math.min(head.x - under.x0, under.x1 - head.x, head.z - under.z0, under.z1 - head.z) > 0.35) this.safe = { x: head.x, z: head.z, h: base };
+    this.on = under;
+    this.stood = under ? base : null;
+    this.touchdown(delta, under, base);
+    this.tick?.({ game, bane, secret: this, delta, under });
+    if (head.y < bane.kill) this.fall();
+  }
+
+  // Du lander: støv ut fra føttene, løse biter, og et dunk som er hardere jo lenger du har vært i lufta.
+  touchdown(delta, under, base) {
+    const { game, bane } = this;
+    const { head } = game;
+    if (game.trip) { this.aloft = 0; return; }
+    if (!under) { this.aloft = game.slings?.hanging ? 0.5 : (this.aloft ?? 0) + delta; return; }
+    const { aloft = 0 } = this;
+    this.aloft = 0;
+    if (aloft < 0.32) return;
+    const hard = THREE.MathUtils.clamp((aloft - 0.3) / 0.9, 0.15, 1);
+    game.world.puffs?.ring(head.x, base, head.z, 0.5 + 0.7 * hard, { many: 5 + Math.round(4 * hard), size: 0.35 + 0.5 * hard, seconds: 0.9, up: 0.25 });
+    bane.shed?.({ x: head.x, y: base + 0.1, z: head.z }, 4 + Math.round(8 * hard), 0.5);
+    game.sound?.from('steg', [head.x, base, head.z], { level: 0.5 + 0.6 * hard, rate: 0.8, reach: 2 });
+    game.shudder?.(0.2 + 0.4 * hard, 60 + 60 * hard);
+  }
+
+  // Det som skjer mens du er på vei tilbake, og når noe tar deg.
+  lose() {}
+
+  reset() {}
+
+  leave() {
+    const { game } = this;
+    this.slings?.dispose();
+    if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
+    game.camera.far = this.far;
+    game.camera.updateProjectionMatrix();
+  }
+}
+
+// Du fant en nugget. Svarer med det som skal stå.
+export function takeNugget(quest, id) {
+  const { game } = quest;
+  const place = id.slice(0, id.lastIndexOf('-'));
+  if (!keepNugget(id)) return '';
+  const many = foundAll();
+  if (quest.bane?.game) quest.bane.wake = 2.4; // apekongen merker det
+  game.sound?.once(foundIn(place) === NUGGETS[place] ? 'jubel' : 'nokkel');
+  game.shudder?.(0.8, 160);
+  const extra = many % EVERY ? '' : '\nExtra life!';
+  if (extra) quest.lives++;
+  if (many === TOTAL) return `Every nugget!\nA crown for you!${extra}`;
+  if (foundIn(place) === NUGGETS[place]) return `All ${NUGGETS[place]} here!${extra}`;
+  return extra ? `${many} nuggets!${extra}` : `Nugget ${foundIn(place)} of ${NUGGETS[place]}`;
+}

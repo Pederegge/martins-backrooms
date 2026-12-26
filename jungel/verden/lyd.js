@@ -1,0 +1,413 @@
+// Spiller musikk og lyder. Hver lyd kommer fra et sted og blir dumpere når det er vegger imellom.
+import { CELL, LOOPING, SOUNDS } from './bane.js';
+import { Score } from './partitur.js';
+import { Atmosphere } from './atmos.js';
+import { Klang } from './klang.js';
+import { Underlag, underlagAt, underlagOn } from './underlag.js';
+
+const PAD = 0.2;        // ekstra lyd i hver ende av en sløyfe. Samme tall står i verktoy/lyder.py.
+const HEARD = 20;       // så langt unna kan en lyd høres, i meter
+const AT_ONCE = 6;      // brillene får høyst så mange steder å regne på samtidig
+const DUCK = 0.3;       // så mye viker slagene og stemmene når musikken skinner. Teppet i atmos.js og det som står og surrer, viker mye mer
+const ASIDE = 0.22;     // så mye er igjen av musikken mens noen snakker
+const LOUDNESS = { vifte: 0.4, summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
+
+// Beskjeder midt i hodet skal høres, men ikke være sterkere enn slagene og stemmene i rommet.
+const NOTICE = { alarm: 0.5, metall: 0.6, bit: 0.7, nokkel: 0.75, jubel: 0.7, feltav: 0.6, gjennom: 0.65, ping: 0.65, port: 0.7, liv: 0.8, horn: 0.8, kast: 0.8, hvisking: 0.8, loft: 0.8, sirene: 0.6 };
+const TAKES = { kroppsfall: 3 }; // finnes i flere utgaver
+const take = (name) => { const i = TAKES[name] ? 1 + Math.floor(Math.random() * TAKES[name]) : 1; return i > 1 ? `${name}-${i}` : name; };
+
+const buffers = new Map();
+
+export function load(context, name) {
+  if (!buffers.has(name)) {
+    const url = new URL(`./lyd/${name}.mp3`, import.meta.url);
+    buffers.set(name, fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`Fant ikke lyden ${name}`);
+      return r.arrayBuffer();
+    }).then((data) => context.decodeAudioData(data)));
+    buffers.get(name).catch((error) => { buffers.delete(name); console.error(error); });
+  }
+  return buffers.get(name);
+}
+
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['publikum-sorl', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor'].includes(name);
+
+export function play(context, buffer, name, output) {
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.connect(output);
+  if (isLoop(name)) {
+    source.loop = true;
+    source.loopStart = PAD;
+    source.loopEnd = PAD + Math.round((buffer.duration - PAD * 2) * 10) / 10;
+    source.start(0, PAD + Math.random() * (source.loopEnd - PAD));
+  } else {
+    source.start();
+  }
+  return source;
+}
+
+// Spiller én lyd rett fram, til høreknappen i rombyggeren.
+let sample;
+export async function hear(context, name) {
+  sample?.stop();
+  sample = null;
+  context.resume();
+  const buffer = await load(context, name);
+  sample?.stop();
+  const gain = context.createGain();
+  gain.gain.value = 0.7 * (LOUDNESS[name] ?? 1);
+  gain.connect(context.destination);
+  const source = play(context, buffer, name, gain);
+  if (isLoop(name)) {
+    gain.gain.setValueAtTime(gain.gain.value, context.currentTime + 5);
+    gain.gain.linearRampToValueAtTime(0, context.currentTime + 6);
+    source.stop(context.currentTime + 6);
+  }
+  sample = source;
+}
+export function hush() {
+  sample?.stop();
+  sample = null;
+}
+
+export class Soundscape {
+  constructor(context, bane) {
+    this.context = context;
+    this.bane = bane;
+    this.stopped = false;
+    this.day = 0;
+    this.master = context.createGain();
+    this.master.gain.value = 0;
+    this.master.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
+    // Musikken har sin egen vei ut, så alt det andre kan vike når den skal skinne. Den blir heller ikke dempet under vann.
+    // Alt går gjennom et tak til slutt, så ingenting sprekker når mye skjer på en gang. Taket løfter litt, og det tas igjen med end.
+    const roof = new DynamicsCompressorNode(context, { threshold: -4, knee: 3, ratio: 20, attack: 0.002, release: 0.15 });
+    this.end = new GainNode(context, { gain: 0.8 });
+    roof.connect(this.end).connect(context.destination);
+    this.out = context.createGain();
+    this.master.connect(this.out).connect(roof);
+    this.music = context.createGain();
+    this.music.gain.value = 0;
+    this.music.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
+    this.aside = context.createGain(); // viker når noen snakker
+    this.music.connect(this.aside).connect(roof);
+    // Det som kommer fra et sted i rommet, klinger også i rommet. room følger med master, så stemmene til monstrene finner det.
+    this.klang = new Klang(context, this.master, bane);
+    this.master.room = this.klang.in;
+    this.underlag = new Underlag(this);
+    if (bane.key) this.underlag.ready(underlagOn(bane));
+    this.shining = 0;
+    this.emitters = [];
+    this.check = 0;
+    this.surprise = 6;
+    for (const t of bane.things) {
+      if (!bane.floorAt(t.x, t.y)) continue;
+      const at = [(t.x + 0.5) * CELL, 1.4, (t.y + 0.5) * CELL];
+      if (t.type === 'lyd') this.add(t.sound, at).eerie = true; // høres bare om natta, der det er dag og natt
+      if (t.type === 'musikk') this.add(`musikk-${t.music}`, at);
+      if (t.type === 'ild') this.add('ild', at);
+      if (t.type === 'portal' && !t.locked) this.add('portal', at);
+      if (t.type === 'lampe' && t.mode === 'flimrer') this.add('summing', [at[0], 2.6, at[2]]);
+    }
+    for (const f of bane.fittings?.fans ?? []) this.add('vifte', [f.x + 0.3 * Math.sin(f.turn), 2.05, f.z + 0.3 * Math.cos(f.turn)]);
+    if (bane.fittings) load(context, 'banking').catch(() => {});
+    for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'gjennom', 'alarm', 'feltav', 'nokkel', 'kroppsfall', 'kroppsfall-2', 'kroppsfall-3', 'knapp', 'ping', 'metall', 'port', 'kast', 'knirk', ...(bane.sea ? ['gisp', 'bobler', 'hjerte', 'fallvind', 'plaskstor'] : [])] : ['stot']) load(context, name).catch(() => {});
+    this.addWater();
+    this.score = new Score(context, bane.key ? this.music : this.master, bane);
+    this.atmos = new Atmosphere(this);
+  }
+
+  // Ett vannsted per 4 x 4 ruter, ellers blir det altfor mange lyder i et basseng.
+  addWater() {
+    const pools = new Map();
+    this.bane.water.forEach((wet, i) => {
+      const x = i % 32;
+      const y = Math.floor(i / 32);
+      if (!wet || wet === 3 || !this.bane.floorAt(x, y)) return;
+      const key = `${x >> 2},${y >> 2}`;
+      const pool = pools.get(key) ?? [0, 0, 0];
+      pools.set(key, [pool[0] + x, pool[1] + y, pool[2] + 1]);
+    });
+    for (const [x, y, n] of pools.values()) this.add('vann', [(x / n + 0.5) * CELL, 0, (y / n + 0.5) * CELL]);
+  }
+
+  // Alarmen på skipet uler så lenge lyset er på.
+  siren(level, at) {
+    if (!level && !this.wail) return;
+    this.wail ??= this.hold('sirene', at, { reach: 40 });
+    if (level > 0.05) this.wail.set({ level: 0.42 * level, at: [at[0], at[1] + 6, at[2]] });
+    else { this.wail.stop(); this.wail = null; }
+  }
+
+  // Et høydepunkt der musikken kommer helt fram: 'rolig', 'jakt' eller 'stor'. Bruk det sjelden, så det merkes.
+  shine(kind, seconds) { this.score.shine(kind, seconds); }
+
+  // En lyd som bare spilles én gang, midt i hodet.
+  once(name) {
+    load(this.context, name).then((buffer) => {
+      if (!this.stopped) play(this.context, buffer, name, this.voiced(name));
+    }).catch(() => {});
+  }
+
+  // Veien inn for en beskjed, med styrken den skal ha.
+  voiced(name) {
+    const level = NOTICE[name];
+    if (!level) return this.master;
+    this.notices ??= new Map();
+    if (!this.notices.has(level)) {
+      const gain = new GainNode(this.context, { gain: level });
+      gain.connect(this.master);
+      this.notices.set(level, gain);
+    }
+    return this.notices.get(level);
+  }
+
+  // Et slag som skal kjennes: musikken gir plass et kort øyeblikk. much går fra 0 til 1.
+  punch(much = 1) {
+    const now = this.context.currentTime;
+    if (this.quiet > now) return; // noen snakker, og da er den alt nede
+    const { gain } = this.aside;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(1 - 0.5 * much, now, 0.008);
+    gain.setTargetAtTime(1, now + 0.11, 0.12);
+  }
+
+  // Noen sier noe du skal få med deg. Musikken går ned så lenge det varer, i sekunder.
+  listen(seconds) {
+    const { gain } = this.aside;
+    const now = this.context.currentTime;
+    gain.cancelScheduledValues(now);
+    this.quiet = now + seconds;
+    gain.setTargetAtTime(ASIDE, now, 0.06);
+    gain.setTargetAtTime(1, now + seconds, 0.35);
+  }
+
+  // En vei ut til hodetelefonene fra et sted i rommet. reach er hvor nær den må være for å være på sitt høyeste.
+  way(at, reach) {
+    const panner = this.context.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = reach;
+    panner.rolloffFactor = 1.1;
+    ['X', 'Y', 'Z'].forEach((axis, i) => { panner[`position${axis}`].value = at[i]; });
+    panner.connect(this.master);
+    panner.connect(this.klang.in);
+    return panner;
+  }
+
+  // En lyd som spilles én gang fra et bestemt sted.
+  from(name, at, { level = 1, rate = 1, reach = 3 } = {}) {
+    load(this.context, take(name)).then((buffer) => {
+      if (this.stopped) return;
+      const gain = this.context.createGain();
+      gain.gain.value = level;
+      const panner = this.way(at, reach);
+      // Er det en vegg imellom, blir den dumpere. Det aller største høres gjennom alt.
+      const walls = !this.ground && this.ear && reach < 10 && Math.hypot(at[0] - this.ear.x, at[2] - this.ear.z) > 3 ? this.bane.wallsBetween(this.ear.x, this.ear.z, at[0], at[2], 3) : 0;
+      if (walls) gain.connect(new BiquadFilterNode(this.context, { type: 'lowpass', frequency: [0, 2400, 1500, 1000][walls] })).connect(panner);
+      else gain.connect(panner);
+      const source = play(this.context, buffer, name, gain);
+      source.playbackRate.value = rate;
+      source.onended = () => panner.disconnect();
+    }).catch(() => {});
+  }
+
+  // En hånd treffer noe. side er 'L' eller 'R', wall og trunk sier hva den traff, og force går fra 0 til 1.
+  // ground settes av filmene som foregår et annet sted enn på kartet.
+  touch(side, at, force, { wall = false, trunk = null, under = false } = {}) {
+    const kind = this.ground ? (trunk || wall ? 'tre' : this.ground) : underlagAt(this.bane, at.x, at.z, trunk ? (trunk.stand ? 'vegg' : 'stamme') : wall ? 'vegg' : null);
+    this.underlag.touch(side, kind, at, force, under);
+    return kind;
+  }
+
+  // En sløyfe som styres mens den går: styrke, fart og sted. Husk stop().
+  hold(name, at, { reach = 3 } = {}) {
+    const { context } = this;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    const panner = this.way(at, reach);
+    gain.connect(panner);
+    let source;
+    let ended = false;
+    (this.held ??= new Set()).add(stop);
+    load(context, name).then((buffer) => { if (!ended && !this.stopped) source = play(context, buffer, name, gain); }).catch(() => {});
+    const { held } = this;
+    function stop() {
+      if (ended) return;
+      ended = true;
+      held.delete(stop);
+      gain.gain.setTargetAtTime(0, context.currentTime, 0.15);
+      source?.stop(context.currentTime + 1);
+      setTimeout(() => panner.disconnect(), 1100);
+    }
+    return {
+      set({ level, rate, at: next }) {
+        const now = context.currentTime;
+        if (level !== undefined) gain.gain.setTargetAtTime(level, now, 0.08);
+        if (rate !== undefined) source?.playbackRate.setTargetAtTime(rate, now, 0.1);
+        if (next) ['X', 'Y', 'Z'].forEach((axis, i) => panner[`position${axis}`].setTargetAtTime(next[i], now, 0.04));
+      },
+      stop,
+    };
+  }
+
+  // Henter lyder som skal være klare når de trengs.
+  prepare(...names) { for (const name of names) load(this.context, name).catch(() => {}); }
+
+  add(name, at) {
+    const e = { name, at, wait: 1 + Math.random() * 9 };
+    this.emitters.push(e);
+    load(this.context, name).catch(() => {});
+    return e;
+  }
+
+  remove(e) {
+    this.emitters = this.emitters.filter((x) => x !== e);
+    if (e.live) this.close(e);
+  }
+
+  // Lydveien: kilde, dumpere bak vegger, retning, ut.
+  open(e) {
+    const c = this.context;
+    e.filter = c.createBiquadFilter();
+    e.filter.type = 'lowpass';
+    e.filter.frequency.value = 18000;
+    e.gain = c.createGain();
+    e.gain.gain.value = 0;
+    e.panner = c.createPanner();
+    e.panner.panningModel = 'HRTF';
+    e.panner.distanceModel = 'inverse';
+    e.panner.refDistance = 1.6;
+    e.panner.rolloffFactor = 1.3;
+    e.panner.positionX.value = e.at[0];
+    e.panner.positionY.value = e.at[1];
+    e.panner.positionZ.value = e.at[2];
+    e.filter.connect(e.gain).connect(e.panner).connect(this.master);
+    e.panner.connect(this.klang.in);
+    e.live = true;
+  }
+
+  close(e) {
+    e.source?.stop();
+    e.source = null;
+    e.panner.disconnect();
+    e.live = false;
+    e.loading = false;
+  }
+
+  async start(e) {
+    if (e.loading) return;
+    e.loading = true;
+    try {
+      const buffer = await load(this.context, e.name);
+      if (this.stopped || !e.live) return;
+      const source = play(this.context, buffer, e.name, e.filter);
+      e.source = source;
+      source.onended = () => { if (e.source === source) e.source = null; };
+    } catch {
+      e.wait = Infinity;
+    } finally {
+      e.loading = false;
+    }
+  }
+
+  muffle(e, x, z, now = false) {
+    const walls = this.bane.wallsBetween(x, z, e.at[0], e.at[2], 3);
+    const time = now ? 0.001 : 0.15;
+    e.filter.frequency.setTargetAtTime([18000, 1100, 550, 320][walls], this.context.currentTime, time);
+    e.gain.gain.setTargetAtTime((LOUDNESS[e.name] ?? 1) * (e.eerie ? 1 - this.day : 1) * [1, 0.75, 0.5, 0.35][walls] * (1 - 0.6 * this.shining), this.context.currentTime, time);
+  }
+
+  setSafe(on) {
+    for (const { gain } of [this.master, this.music]) {
+      gain.cancelScheduledValues(this.context.currentTime);
+      gain.setTargetAtTime(on ? 0 : 0.9, this.context.currentTime, 0.05);
+    }
+  }
+
+  // position er hodet, forward er dit du ser.
+  update(delta, position, forward, mood) {
+    this.day = mood?.day ?? 0;
+    this.ear = position;
+    if (this.score.update(delta, mood)) this.once('stot');
+    if (this.score.shining !== this.shining) {
+      this.shining = this.score.shining;
+      this.out.gain.setTargetAtTime(1 - DUCK * this.shining, this.context.currentTime, this.shining ? 0.25 : 1);
+    }
+    const ear = this.context.listener;
+    if (ear.positionX) {
+      ear.positionX.value = position.x;
+      ear.positionY.value = position.y;
+      ear.positionZ.value = position.z;
+      ear.forwardX.value = forward.x;
+      ear.forwardY.value = forward.y;
+      ear.forwardZ.value = forward.z;
+    } else { // eldre Safari
+      ear.setPosition(position.x, position.y, position.z);
+      ear.setOrientation(forward.x, forward.y, forward.z, 0, 1, 0);
+    }
+
+    this.check -= delta;
+    if (this.check <= 0) {
+      this.check = 0.2;
+      const far = (e) => Math.hypot(e.at[0] - position.x, e.at[2] - position.z);
+      const close = this.emitters.filter((e) => far(e) < HEARD).sort((a, b) => far(a) - far(b)).slice(0, AT_ONCE);
+      for (const e of this.emitters) {
+        const wanted = close.includes(e);
+        if (wanted && !e.live) {
+          this.open(e);
+          this.muffle(e, position.x, position.z, true);
+          if (isLoop(e.name)) this.start(e);
+        } else if (!wanted && e.live) this.close(e);
+        else if (wanted) this.muffle(e, position.x, position.z);
+      }
+    }
+
+    for (const e of this.emitters) {
+      if (!e.live || isLoop(e.name) || e.source) continue;
+      e.wait -= delta;
+      if (e.wait <= 0) {
+        e.wait = 4 + Math.random() * 14;
+        this.start(e);
+      }
+    }
+    this.atmos.update(delta, position, this.day);
+    this.klang.update(delta, this.atmos.place === undefined ? this.atmos.where(position) : this.atmos.place, position);
+    this.siren(mood?.alarm ?? 0, position.toArray());
+    if (!mood?.only && this.day < 0.5) this.surprises(delta, position);
+  }
+
+  // Lyder som dukker opp rundt deg uten at Martin har satt dem ut.
+  surprises(delta, position) {
+    const amount = this.bane.settings.surprises;
+    if (!amount) return;
+    this.surprise -= delta;
+    if (this.surprise > 0) return;
+    this.surprise = (amount === 2 ? 7 : 22) + Math.random() * (amount === 2 ? 12 : 35);
+    const names = Object.keys(SOUNDS).filter((n) => !LOOPING.has(n));
+    const turn = Math.random() * Math.PI * 2;
+    const distance = 4 + Math.random() * 8;
+    const e = {
+      name: names[Math.floor(Math.random() * names.length)],
+      at: [position.x + Math.cos(turn) * distance, 1.4, position.z + Math.sin(turn) * distance],
+    };
+    this.open(e);
+    this.muffle(e, position.x, position.z, true);
+    this.start(e).then(() => {
+      if (e.source) e.source.onended = () => this.close(e);
+      else this.close(e);
+    });
+  }
+
+  stop() {
+    this.stopped = true;
+    this.score.stop();
+    this.atmos.stop();
+    this.klang.stop();
+    for (const end of [...(this.held ?? [])]) end();
+    for (const e of this.emitters) if (e.live) this.close(e);
+    for (const node of [this.master, this.out, this.music, this.aside, this.end]) node.disconnect();
+  }
+}
