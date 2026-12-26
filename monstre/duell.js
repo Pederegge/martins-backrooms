@@ -2,6 +2,7 @@
 // Et monster åpner seg når du parerer det, treffer det midt i et angrep, eller slår det ut av balanse. Da lyser det i brystet, og et treff der gjør mye mer.
 import * as THREE from 'three';
 import { litMaterial } from './figur.js';
+import { ghost } from '../verden/viserhender.js';
 
 export const WEAK = 2.5;        // så mange ganger mer gjør et treff i lyset
 export const OPEN = 2.0;        // sekunder det er åpent etter en parering eller når det mister balansen
@@ -334,4 +335,47 @@ export class Loose {
   }
 
   clear() { for (const t of [...this.things]) this.drop(t); }
+}
+
+const KNOWN = 'chimps.blokk';
+const ENOUGH = 2;      // så mange slag må du ta imot før du ikke trenger hjelpen lenger
+const CLOSE = 3.6;     // så nær må monsteret være før den kommer
+const PATIENCE = 60;   // sekunder den viser seg i alt på samme tur
+
+// Et lysende sverd foran deg som viser hvordan du holder det for å ta imot et slag. Det kommer når noen vil slå deg, til du har fått det til.
+export class Lesson {
+  constructor(scene) {
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    this.glow = ghost();
+    const blade = new THREE.Shape([[-0.024, 0], [0.024, 0], [0.02, 0.62], [0, 0.72], [-0.02, 0.62]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const parts = [new THREE.ExtrudeGeometry(blade, { depth: 0.012, bevelEnabled: false }), new THREE.BoxGeometry(0.17, 0.026, 0.03), new THREE.CylinderGeometry(0.016, 0.016, 0.15, 10).translate(0, -0.08, 0)];
+    for (const g of parts) { const m = new THREE.Mesh(g, this.glow); m.frustumCulled = false; this.group.add(m); }
+    scene.add(this.group);
+    this.on = this.spent = this.done = 0;
+    try { this.known = localStorage.getItem(KNOWN) === '1'; } catch { this.known = false; }
+  }
+
+  // Svarer ja den gangen du har lært det.
+  learn() {
+    if (this.known || ++this.done < ENOUGH) return false;
+    this.known = true;
+    try { localStorage.setItem(KNOWN, '1'); } catch { /* da kommer hjelpen igjen neste gang */ }
+    return true;
+  }
+
+  // foe er den som vil slå deg, eller null. across er sant når du alt holder sverdet riktig.
+  update(delta, { foe, head, across }) {
+    const { group } = this;
+    const want = foe && !this.known && !across && this.spent < PATIENCE && Math.hypot(foe.x - head.x, foe.z - head.z) < CLOSE;
+    this.on = THREE.MathUtils.clamp(this.on + (want ? 5 : -5) * delta, 0, 1);
+    group.visible = this.on > 0;
+    if (!group.visible) return;
+    this.spent += delta;
+    if (foe) this.turn = Math.atan2(foe.x - head.x, foe.z - head.z);
+    this.glow.uniforms.uShow.value = 0.8 * this.on;
+    // Skaftet er til høyre, og bladet peker mot venstre.
+    group.rotation.set(0, (this.turn ?? 0) + Math.PI, 1.5, 'YXZ');
+    group.position.set(0.32, -0.14, -0.52).applyAxisAngle(c.set(0, 1, 0), group.rotation.y).add(head);
+  }
 }

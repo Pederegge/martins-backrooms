@@ -65,6 +65,7 @@ export function loadApes() {
 export class Chimp {
   constructor(file, light, group, { x, z, heading, extra = null, legs = false, whole = false }) {
     this.figure = new Figure(file, light, { own: true, whole: whole && ((name) => !name.startsWith(legs ? 'Stubb' : 'Bein')) });
+    this.figure.uniforms.uFur.value = 1;
     // Med bein er de slik de var før romvesenene tok dem.
     const { meshes } = this.figure;
     for (const m of meshes.filter((m) => m.name.startsWith(legs ? 'Stubb' : 'Bein'))) { m.removeFromParent(); meshes.splice(meshes.indexOf(m), 1); }

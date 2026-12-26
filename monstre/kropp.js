@@ -82,6 +82,7 @@ function setWorld(bone, turn) {
 export class PlayerBody {
   constructor(file, light) {
     this.figure = new Figure(file, light, { own: true });
+    this.figure.uniforms.uFur.value = 1;
     grow(this.figure);
     this.alive = new Alive(this.figure); // ansiktet ser du bare i speil
     this.root = this.figure.root;
@@ -153,6 +154,8 @@ export class PlayerBody {
   // swimming og under sier om du er i dypt vann, og om øynene er under flaten.
   // upward er veien issen peker. Ser du rett ned på deg selv, er det den som sier hvor du er vendt.
   update(delta, { head, forward, upward = up, inVR, hands, big = 1, swimming = false, under = false }) {
+    this.tick = delta;
+    this.clock = (this.clock ?? 0) + delta;
     const heading = Math.atan2(forward.x - upward.x * forward.y, forward.z - upward.z * forward.y);
     if (this.turn === null) this.turn = heading;
     if (this.last) {
@@ -230,6 +233,15 @@ export class PlayerBody {
     return { from: lower.getWorldPosition(new THREE.Vector3()), to: palm.getWorldPosition(new THREE.Vector3()), size: lower.getWorldScale(e).x };
   }
 
+  // Hvor fort hånden går i forhold til kroppen, jevnet ut.
+  pace(side, position) {
+    const p = (this.paces ??= {})[side] ??= { at: new THREE.Vector3(), fast: 0 };
+    const now = c.copy(position).sub(this.root.position);
+    if (this.tick > 0) p.fast += (Math.min(6, now.distanceTo(p.at) / this.tick) - p.fast) * Math.min(1, this.tick * 14);
+    p.at.copy(now);
+    return p.fast;
+  }
+
   // Armen når fram til kontrolleren, og hånden vrir seg med håndleddet ditt. hand.fingers og hand.thumb er satt når den holder noe.
   reach(side, hand, big) {
     const { bones } = this.figure;
@@ -252,7 +264,9 @@ export class PlayerBody {
       setWorld(lower, basis(along, away.applyAxisAngle(along, twist * TWIST), r).multiply(this.rest[`Underarm${side}`]));
     }
     setWorld(palm, basis(fingers, thumb, r).multiply(this.rest[`Hånd${side}`]));
-    this.closed[side] += ((hand.hold ?? LOOSE) - this.closed[side]) * 0.25;
+    // Tomme hender lever litt: flate mot gulvet, rundt en stamme, og fingrene henger etter når hånden går fort.
+    const loose = this.pressing?.[side] ?? LOOSE + 0.035 * Math.sin(this.clock * 1.3 + (side === 'L' ? 0 : 2)) + Math.min(0.2, 0.05 * this.pace(side, hand.position));
+    this.closed[side] += ((hand.hold ?? loose) - this.closed[side]) * (1 - Math.exp(-(this.pressing?.[side] !== undefined ? 30 : 17) * this.tick));
     for (const { bone, angle, axis, home } of this.curls[side]) bone.quaternion.setFromAxisAngle(axis, angle * this.closed[side]).multiply(home);
     palm.updateWorldMatrix(false, true);
   }
