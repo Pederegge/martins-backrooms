@@ -46,7 +46,13 @@ export class Wilderness extends Secret {
     this.plank = new Plank(this.game, this.group);
   }
 
-  get mood() { return this.stump?.on ? { tension: 0.8, hunted: false } : { tension: Math.max(0.12 + 0.12 * night.value, 0.6 * (this.tag?.heat ?? 0)), hunted: false }; }
+  // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.
+  get mood() {
+    if (this.stump?.on) return { tension: 0.8, hunted: false, theme: 'spill' };
+    const play = this.tag?.heat ?? 0;
+    this.asleep = night.value > (this.asleep ? 0.4 : 0.6);
+    return { tension: play ? 0.52 + 0.08 * play : 0, heat: 0.5 + 0.5 * play, hunted: false, theme: this.asleep && !play ? 'jungelnatt' : 'jungel' };
+  }
 
   get lines() { return this.tag?.lines ?? this.race?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
 

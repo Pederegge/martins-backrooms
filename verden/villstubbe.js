@@ -101,6 +101,7 @@ export class Stump {
   // UFO-en lages først når du går bort til stubben, så den er klar når du er oppe.
   ship() {
     const { group } = this.chapter;
+    this.game.sound?.score?.heart('spill'); // hentes nå, så musikken er klar når den kommer
     this.ufo = new Ufo(group);
     this.shine = new THREE.Mesh(new THREE.PlaneGeometry(2 * SHINE, 2 * SHINE, 10, 10).rotateX(-Math.PI / 2), shader({ uBeam: { value: 0 } }, `uniform float uBeam; void main() {
       float r = length(vUv * 2.0 - 1.0);
