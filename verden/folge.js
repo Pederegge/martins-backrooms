@@ -23,6 +23,7 @@ const WORDS = {
   'You sank it!': 'We sank it!',
   'Protect your friends!': 'Protect our friends!',
   'Your friend is here!\nStay out of the light.': 'Our friend is here!\nStay out of the light.',
+  'Follow the little lights.': 'Follow my little lights!',
   'Follow your friend!': 'Follow our friend!',
   '1 stone left.\nFree your friend!': '1 stone left.\nFree our friend!',
   'Home. Alone.': 'Home.\nJust you and me.',
@@ -30,7 +31,7 @@ const WORDS = {
 // På operasjonsbordet er det for skummelt for papegøya. Det er det du selv som tenker.
 const THOUGHTS = { 'You can not move.': 'I can not move.', 'Your legs ...': 'My legs ...' };
 // Beskjeder fra selve spillet, og replikker fra andre, sies ikke av papegøya.
-const NOT_MINE = /^“| to skip$|^You are the OWNER|^Name tag|did not load|^Look up and push|^V up, C down/;
+const NOT_MINE = /^“|^Help me!$| to skip$|^You are the OWNER|^Name tag|did not load|^Look up and push|^V up, C down/;
 const DANGER = /\bRUN\b|HOLD ON|Hurry|^Shock/;
 
 export function voiceOf(text, game) {
@@ -39,9 +40,9 @@ export function voiceOf(text, game) {
   return { who: 'fugl', text: WORDS[text] ?? text.replace('\nYou are alone.', '\nIt is just us now.') };
 }
 
-const [SMALL, SIZE] = [0.42, 0.62];    // på skulderen, og når den snakker. Modellen er en halv meter høy
+const [SMALL, SIZE] = [0.38, 0.62];    // på skulderen, og når den snakker. Modellen er en halv meter høy
 const FEET = 0.2 * SIZE;               // så langt under midten er føttene
-const SHOULDER = new THREE.Vector3(-0.23, -0.2, -0.02);
+const SHOULDER = new THREE.Vector3(-0.25, -0.235, 0.0);
 const FLIGHT = 0.32;                   // sekunder fra skulderen til bobla
 const LETTERS = 34;                    // bokstaver i sekundet når den snakker rolig
 const SYLLABLE = 0.115;                // sekunder mellom stavelsene
@@ -179,6 +180,8 @@ export class Companion {
     this.fear = 0;
     this.quiet = -99;   // da den sist lagde lyd
     this.blink = 2;
+    this.lit = 0;       // sekunder til lyset måles igjen
+    this.glow = [0.6, [1, 1, 1]];
     this.glance = { left: 0, yaw: 0, nod: 0, tilt: 0 };
     if (!COMPANION) return;
     game.scene.add(this.group);
@@ -279,6 +282,7 @@ export class Companion {
     return true;
   }
 
+  // Setter hvor langt teksten er kommet.
   write() {
     let left = this.spoken * LETTERS;
     this.lines.forEach((line, i) => {
@@ -311,8 +315,19 @@ export class Companion {
     }).catch(() => {});
   }
 
+  // Går noe galt med papegøya, forsvinner den, og teksten står der som før. Spillet skal aldri stoppe for dens skyld.
   update(delta) {
-    if (!COMPANION) return;
+    if (!COMPANION || this.broken) return;
+    try { this.move(delta); } catch (error) {
+      this.broken = true;
+      this.lines = null;
+      this.group.visible = false;
+      this.seen.value.set(9999, 9999, 9999, 0);
+      console.error(error);
+    }
+  }
+
+  move(delta) {
     const { game, uniforms: u, group } = this;
     this.time += delta;
     u.uTime.value = this.time % 1000;
@@ -407,8 +422,8 @@ export class Companion {
 
   // Lyset der du står. Når den snakker, er den alltid lys nok til at du ser ansiktet.
   shade(delta, talking) {
-    this.lit = (this.lit ?? 0) - delta;
-    if (this.lit < 0) {
+    this.lit -= delta;
+    if (this.lit <= 0) {
       this.lit = 0.25;
       const { figureLight, head } = this.game;
       const l = figureLight?.at(head.x, head.y, head.z, 0, 0, 0);
@@ -416,7 +431,7 @@ export class Companion {
       const most = Math.max(...sum, 0.001);
       this.glow = [clamp(most * 1.3, 0, 1.1), sum.map((c) => 0.6 + 0.4 * (c / most))];
     }
-    const level = Math.max(this.glow[0], talking ? 0.8 : 0.22);
+    const level = Math.max(this.glow[0], talking ? 0.8 : 0.42);
     this.uniforms.uLight.value.lerp(b.fromArray(this.glow[1]).multiplyScalar(level), Math.min(1, delta * 6));
   }
 }
