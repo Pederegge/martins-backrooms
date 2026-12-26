@@ -6,6 +6,7 @@ import { GLOWING, shader } from './kosmos.js';
 import { Experiment, VISIT, WORK, dark, loadExperiment } from './forsok.js';
 import { theatre } from './operasjonslys.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
+import { theatreRoom } from './skiprom.js';
 import { apeFile } from '../monstre/valgt.js';
 import { aim } from '../monstre/kropp.js';
 
@@ -112,6 +113,7 @@ export class Operation {
     this.glass.position.set(0, 0.2, -3.6);
     // Rommet: ribber, vegger og et tak som forsvinner i mørket.
     add(new THREE.BoxGeometry(7, 5, 9).translate(0, 0.6, 0.85), black);
+    theatreRoom(this.root, game.renderer, u, () => !this.over);
     for (const x of [-3.2, -1.07, 1.07, 3.2]) add(new THREE.BoxGeometry(0.09, 4, 0.14).translate(x, 0.2, -3.55), steel);
     // Benken.
     add(mergeGeometries([new THREE.BoxGeometry(0.86, 0.09, 1.9).translate(0, -0.66, -0.85), new THREE.BoxGeometry(0.05, 0.07, 1.9).translate(-0.45, -0.6, -0.85), new THREE.BoxGeometry(0.05, 0.07, 1.9).translate(0.45, -0.6, -0.85), new THREE.CylinderGeometry(0.16, 0.3, 1.2, 12).translate(0, -1.3, -0.9).toNonIndexed()].map((g) => g.index ? g.toNonIndexed() : g)), steel);
