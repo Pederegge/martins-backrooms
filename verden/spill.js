@@ -197,7 +197,7 @@ export class Game {
   }
 
   pressLight() {
-    if (performance.now() - this.shifted < CALM) return;
+    if (performance.now() - this.shifted < CALM || this.trip?.kind === 'hull') return; // midt i et fall ville det blitt helt svart
     this.setLight(!this.light);
   }
 
@@ -266,7 +266,12 @@ export class Game {
     this.sound = new Soundscape(this.context, bane);
     if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });
     this.humming = new Map(); // lyden fra portalene som er åpnet her
-    for (const t of bane.things) if (this.opened.has(this.nameOf(t))) this.showOpen(t);
+    // Fortsetter du en tur forbi rommene, er nøkkelen alt laget, og da står porten der åpen.
+    const solved = this.quest.key && bane.things.some((t) => t.type === 'base');
+    for (const t of bane.things) {
+      if (solved && t.type === 'portal' && t.locked) this.opened.add(this.nameOf(t));
+      if (this.opened.has(this.nameOf(t))) this.showOpen(t);
+    }
     this.endTrip();
     this.quest.enter(bane);
     this.place(this.quest.chapter?.begins ?? start);
@@ -720,7 +725,7 @@ export class Game {
       if (this.running && this.bane === from) {
         this.travelling = null;
         this.world.group.visible = true;
-        this.place(portal.again ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
+        this.place(portal.again || portal.x === undefined ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
       } else if (!(await this.goBack(trip, from))) return;
       this.say('That did not load. Try again.', 8);
     } finally {

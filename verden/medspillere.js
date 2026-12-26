@@ -60,8 +60,8 @@ export class Bot extends Mate {
     this.who = { id: -1, ...who };
     this.squad = squad;
     this.chimp.figure.uniforms.uMouth.value = mouthOf(who.ape);
-    this.tag = nameTag(who.name);
-    squad.group.add(this.tag);
+    this.plate = nameTag(who.name);
+    squad.group.add(this.plate);
     Object.assign(this, { noticed: new Map(), pace: 0, pause: 0, glance: 0, gaze: null, feeling: null, met: -99, risen: 0, tired: 0, call: Infinity });
     this.chimp.onStep = (foot) => { if (this.pace > 1.6 && foot.distanceTo(squad.game.head) < 14) this.sound?.from('steg', foot.toArray(), { level: 0.35, rate: 1.5, reach: 3 }); };
   }
@@ -146,18 +146,19 @@ export class Bot extends Mate {
   }
 
   label(eye) {
-    const { tag, squad } = this;
+    const { plate, squad } = this;
     const far = gap(this, eye);
     const { forward } = squad.game;
     const ahead = ((this.x - eye.x) * forward.x + (this.z - eye.z) * forward.z) / (far || 1);
-    const on = this.chimp.root.visible && !this.secret && far < TAG[1] && ahead > 0.8 ? smooth(far, 0.7, 1.1) * (1 - smooth(far, TAG[1] - 2.5, TAG[1])) : 0;
-    const m = tag.material;
+    const on = this.chimp.root.visible && !this.secret && far < (this.floored ? 3 : 1) * TAG[1] && ahead > 0.8 ? smooth(far, 0.7, 1.1) * (this.floored ? 1 : 1 - smooth(far, TAG[1] - 2.5, TAG[1])) : 0;
+    const m = plate.material;
+    m.color.setRGB(1, this.floored ? 0.35 : 1, this.floored ? 0.25 : 1); // rødt når den trenger hjelp
     m.opacity += (0.9 * on - m.opacity) * 0.15;
-    tag.visible = m.opacity > 0.02;
-    if (!tag.visible) return;
-    tag.position.set(this.x, this.chimp.root.position.y + 1.24 * this.size + (this.act?.name === 'hop' ? 0.1 : 0), this.z);
+    plate.visible = m.opacity > 0.02;
+    if (!plate.visible) return;
+    plate.position.set(this.x, this.chimp.root.position.y + 1.24 * this.size + (this.act?.name === 'hop' ? 0.1 : 0), this.z);
     const big = Math.max(1, far / TAG[0] / 1.6);
-    tag.scale.set(0.48 * big, 0.12 * big, 1);
+    plate.scale.set(0.48 * big, 0.12 * big, 1);
   }
 
   // --- Det de sier med kroppen ---
@@ -250,9 +251,9 @@ export class Bot extends Mate {
   }
 
   dispose() {
-    this.tag.removeFromParent();
-    this.tag.material.map.dispose();
-    this.tag.material.dispose();
+    this.plate.removeFromParent();
+    this.plate.material.map.dispose();
+    this.plate.material.dispose();
     super.dispose();
   }
 }
