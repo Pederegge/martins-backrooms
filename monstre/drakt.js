@@ -7,7 +7,7 @@ export const HANDS = ['', 'votter', 'regnbue', 'is', 'lava', 'gull', 'galakse'];
 const PAINT = /* glsl */`
   uniform vec2 uDress; uniform float uTime;
   vec3 dressGlow = vec3(0.0);
-  float dressGold = 0.0;
+  float dressGold = 0.0, dressSteel = 0.0;
   float edge_(float d) { float w = fwidth(d) + 0.0008; return smoothstep(w, -w, d); }              // 1 innenfor, 0 utenfor
   float line_(vec2 p, vec2 a, vec2 b, float r) { vec2 k = b - a; return length(p - a - k * clamp(dot(p - a, k) / dot(k, k), 0.0, 1.0)) - r; }
   float oval_(vec2 p, vec2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
@@ -130,12 +130,12 @@ const PAINT = /* glsl */`
       return to;
     }
     if (uDress.x > 8.5) {                                        // robot
-      vec3 metal = vec3(0.2, 0.235, 0.29), dark = vec3(0.055, 0.065, 0.09), orange = vec3(0.95, 0.22, 0.015), neon = vec3(0.05, 0.85, 0.8);
+      vec3 metal = vec3(0.2, 0.235, 0.29) * (arm > 0.5 ? 0.8 : 1.0), dark = vec3(0.055, 0.065, 0.09), orange = vec3(0.95, 0.22, 0.015), neon = vec3(0.05, 0.85, 0.8);
       float shade = 0.8 + 0.35 * smoothstep(0.35, 0.75, texture2D(uNoise, vec2(p.x + p.z, p.y) * 0.7).r);
       vec3 to = metal * shade;
       if (arm > 0.5) {
         to = mix(to, dark, max(edge_(abs(p.y - 0.268) - 0.026), edge_(abs(p.y - 0.068) - 0.016)));
-        to = mix(to, metal * 1.3, max(edge_(abs(p.y - 0.268) - 0.004), edge_(abs(p.y - 0.068) - 0.003)));
+        to = mix(to, metal * 1.5, max(edge_(abs(p.y - 0.268) - 0.004), edge_(abs(p.y - 0.068) - 0.003)));
         to = mix(to, orange, max(edge_(0.405 - p.y), step(p.y, 0.052)));
         float strip = edge_(abs(p.y - 0.17) - 0.009);
         to = mix(to, neon, strip); dressGlow += neon * strip * 0.5;
@@ -160,6 +160,7 @@ const PAINT = /* glsl */`
         to = mix(to, p.x > 0.0 ? orange : neon, light); dressGlow += (p.x > 0.0 ? orange : neon) * light * 0.5;
         if (p.y < 0.045) to = orange;
       }
+      dressSteel = (1.0 - face) * step(to.r, to.b) * step(to.g, 0.5);
       return mix(to, c, face);
     }
     if (uDress.x > 7.5) {                                        // godteri: vaffel nederst, rosa glasur som renner, og strøssel
@@ -282,6 +283,8 @@ export function dressing(shader, uTime) {
         shine_ += vec3(1.0, 0.85, 0.5) * pow(max(0.0, 1.0 + dot(normalize(vView), normalize(vWn))), 3.0) * 0.22;
         outgoingLight = mix(outgoingLight, shine_ * (0.1 + 0.85 * dot(vSix, vec3(0.33))), dressGold * (1.0 - uHazeMix));
       }
+      // Stål tar mindre farge av lyset enn pels, ellers blir roboten beige ved fakler.
+      outgoingLight = mix(outgoingLight, dot(outgoingLight, vec3(0.3, 0.59, 0.11)) * vec3(0.56, 0.67, 0.84), dressSteel * 0.8 * (1.0 - uHazeMix));
       outgoingLight += dressGlow * (1.0 - uHazeMix);
       outgoingLight = film(outgoingLight);`);
 }
