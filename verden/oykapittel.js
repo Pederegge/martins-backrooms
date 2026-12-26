@@ -11,7 +11,7 @@ import { CageFilm } from './burfilm.js';
 import { pillar } from './strom.js';
 import { Friends } from './venner.js';
 import { answer } from './klapp.js';
-import { earn } from './laaser.js';
+import { feat } from './laaser.js';
 import { keepsake } from './pynt.js';
 import { Throwing } from './kast.js';
 import { Radar, Ways, leafBush } from './leir.js';
@@ -502,7 +502,7 @@ export class Island {
     if (throwing.targets.some((g) => !g.up)) {
       this.aims();
       const left = throwing.targets.length;
-      if (!left) { this.calm(); game.say('All guards are down!', 4); earn('kokos'); } else if (!this.alarm) game.say('Bonk!', 2);
+      if (!left) { this.calm(); game.say('All guards are down!', 4); feat('vakter'); } else if (!this.alarm) game.say('Bonk!', 2);
     }
 
     // Piggtråden rasler når du kommer borti den.
