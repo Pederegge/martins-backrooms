@@ -7,7 +7,7 @@ import { ALL, CHAPTERS, KNOWN, PRIZES, TOTAL, countAll, countOf, sizeOf } from '
 import { goldFound } from './villfunn.js';
 
 const EVERY = 0.5; // sekunder mellom hver gang det sjekkes
-const SHARP = [[2, 'utstyr-snurr'], [4, 'utstyr-lyn']]; // deler på sverdet, og hva det kan da
+const SHARP = [['spinAt', 'utstyr-snurr'], ['stormAt', 'utstyr-lyn']]; // så mange deler må sverdet ha, og hva det kan da
 
 export class Collector {
   constructor(game) { Object.assign(this, { game, wait: 1, was: '', many: 0, full: null }); }
@@ -26,7 +26,7 @@ export class Collector {
     const got = [];
     const key = quest.stage === 'strand' ? 'storm' : game.bane?.key;
     if (key) got.push(`sted-${key}`);
-    if (sword?.owned) got.push('utstyr-sverd', ...SHARP.filter(([n]) => sword.power >= n).map(([, id]) => id));
+    if (sword?.owned) got.push('utstyr-sverd', ...SHARP.filter(([n]) => sword.power >= game[n]).map(([, id]) => id));
     if (game.blaster?.owned) got.push('utstyr-pistol');
     for (let n = 1; n <= Math.min(4, kite?.level ?? 0); n++) got.push(`utstyr-skjold${n}`);
     if (game.bow?.owned) got.push('utstyr-bue');

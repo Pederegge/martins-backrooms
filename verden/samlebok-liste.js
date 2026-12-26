@@ -84,7 +84,7 @@ export const CHAPTERS = [
       once('utstyr-bambusbue', 'Bamboo bow', 'Make it in Build to survive.'), once('utstyr-steinspyd', 'Stone spear', 'Make it in Build to survive.'),
     ]),
     ...part('SHIELDS', [
-      once('utstyr-skjold1', 'Wood shield', 'Gladiator, after wave 1.'), once('utstyr-skjold2', 'Iron shield', 'Gladiator, after wave 3.'), once('utstyr-skjold3', 'Steel shield', 'Gladiator, after wave 6.'),
+      once('utstyr-skjold1', 'Wood shield', 'Gladiator, after wave 2.'), once('utstyr-skjold2', 'Iron shield', 'Gladiator, after wave 4.'), once('utstyr-skjold3', 'Steel shield', 'Gladiator, after wave 7.'),
       once('utstyr-skjold4', 'Holy shield', 'Gladiator, after wave 9.'), once('utstyr-busk', 'Leaf cover', 'Hide under it on the island.'),
     ]),
     ...part('POWERS', POWERS),
