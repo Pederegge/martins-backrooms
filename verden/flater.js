@@ -16,6 +16,9 @@ export const shared = {
   uNoise: { value: null },
   uLamps: { value: null },
   uGleam: { value: null }, // lampene igjen, men utvisket, til gulv som er litt blanke
+  uTracks: { value: null }, // sporene i sanden på arenaen, se sand.js, og hvor i verden bildet ligger
+  uTracksAt: { value: new THREE.Vector3(0, 0, 1) },
+  uBowls: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -99, 0)) }, // ildfatene rundt sanden
   uPools: { value: null }, // hvor det er vann, ei rute i hvert punkt
   // Dag og natt ute, se dogn.js: hvor lyst det er, hvor langt ned sola har gått, og hva det bakte lyset ute ganges med.
   uDay: { value: 0 },
@@ -140,10 +143,10 @@ const CLOUDS = /* glsl */`
 const LAMPS = '0.8'; // hvor sterkt lyset fra Blender er mot lyset i lys.js
 
 // Vegger, gulv og tak. baked er to bilder med ferdig lys, se gulerom.js. Uten dem ligger lyset i hjørnene.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, damp = 0, tint = null, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, damp = 0, tint = null, sand = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss }, ...(baked && { uBaked: { value: baked[0] }, uBlink: { value: baked[1] } }) },
-    defines: { DAMP: damp, ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
+    defines: { DAMP: damp, ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       #ifdef BAKED
         attribute vec2 uv1;
@@ -194,6 +197,11 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       #if PAINT > 0
         varying vec3 vPaint;
         uniform vec4 uHouses[8]; // midten og halve bredden
+      #endif
+      #ifdef DUNES
+        uniform sampler2D uTracks; uniform vec3 uTracksAt, uBowls[8];
+        // Høyden på sporene: det som er skjøvet opp, minus det som er trykket ned.
+        float trodden(vec2 at) { vec2 t = texture2D(uTracks, at).rg; return t.g * 0.55 - t.r; }
       #endif
       varying vec2 vUv; varying vec3 vWorld;
       #ifdef BAKED
@@ -379,6 +387,42 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
               #endif
             #endif
           }
+        #endif
+        #ifdef DUNES
+          // Sanden er raket i ringer og blåst i små bølger. Ildfatene står lavt, så hver ujevnhet får en lys og en mørk side.
+          c = mix(dot(c, vec3(0.36)) * vec3(1.9, 1.32, 0.8), vec3(0.2, 0.135, 0.078) * uBright * (0.75 + 0.5 * dirt), 0.55) * 2.1;
+          vec2 spot = (vWorld.xz - uTracksAt.xy) * uTracksAt.z, mid = vWorld.xz - uTracksAt.xy - 0.5 / uTracksAt.z;
+          float from = length(mid) + 1e-3;
+          float clearly = smoothstep(17.0, 3.0, reach) * uFine;
+          vec2 tilt = vec2(0.0);
+          float print = 0.0;
+          if (clearly > 0.0) {
+            const float px_ = 1.0 / 1024.0;
+            float here = trodden(spot);
+            tilt = (vec2(trodden(spot + vec2(px_, 0.0)), trodden(spot + vec2(0.0, px_))) - here) * 4.5;
+            print = here;
+            float calm_ = 1.0 - smoothstep(0.05, 0.5, abs(here));
+            float rake = cos(from * 17.0 + (stain.g - 0.5) * 16.0 + 2.0 * dirt);
+            float blown = cos(dot(vWorld.xz, vec2(9.0, 5.0)) + (stain.b - 0.5) * 30.0);
+            tilt += calm_ * (mid / from * rake * 0.4 * (vWorld.y < -0.05 ? 0.35 : 1.0) * smoothstep(0.3, 0.5, stain.b) + vec2(0.87, 0.48) * blown * 0.26);
+            tilt *= clearly;
+          }
+          vec3 up_ = normalize(vec3(-tilt.x, 1.0, -tilt.y));
+          // Midt på sanden er det like langt til alle ildfatene, så der er det skjæret gjennom kuppelen som tegner formene.
+          const vec3 dome = vec3(0.52, 0.42, -0.74);
+          float bent = 0.05 * max(dot(up_, dome), 0.0), flat_ = 0.05 * dome.y; vec3 most = 0.02 * dome;
+          for (int i = 0; i < 8; i++) {
+            vec3 to = uBowls[i] - vWorld; float d2 = dot(to, to), w = 6.0 / (d2 * (4.0 + 0.09 * d2) + 20.0);
+            to *= inversesqrt(d2);
+            bent += w * max(dot(up_, to), 0.0); flat_ += w * to.y; most += to * w;
+          }
+          c *= clamp(bent / flat_, mix(0.45, 0.2, smoothstep(0.02, 0.3, abs(print))), 2.6) * (1.0 - 0.42 * clamp(-print, 0.0, 1.0));
+          // Korn som glimter når du flytter deg.
+          vec2 grain_ = floor(vWorld.xz * 150.0);
+          float lucky = fract(sin(dot(grain_, vec2(12.9898, 78.233))) * 43758.5453);
+          vec3 toward = (cameraPosition - vWorld) / reach;
+          float glint = step(0.98, lucky) * pow(max(dot(normalize(up_ + 0.5 * (vec3(fract(lucky * 71.0), 1.0, fract(lucky * 313.0)) - 0.5)), normalize(toward + normalize(most + vec3(0.0, 1e-3, 0.0)))), 0.0), 40.0);
+          c *= 1.0 + 7.0 * glint * smoothstep(4.0, 1.0, reach) * uFine;
         #endif
         c *= vLight;
         #ifdef RELIEF

@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { Height, Secret, finish, sign } from './hemmelig.js';
 import { MOODS, Pile, grit, gritMany, picture } from './ruinlys.js';
+import { Shade, blocky } from './dagslys.js';
+import { Steady, pour } from './dyr.js';
+import { BlockKing, Hoppers } from './klossape.js';
 
 const [WIDE, LONG] = [60, 70];
 const START = { x: 14, y: 29, turn: 0 };
@@ -29,7 +32,14 @@ const BLOCKS = [
   [27, 33, 10, 11, 19, 25, 'gress'], [24, 36, 12, 14, 5, 17, 'gress'],
   [26, 27, 14, 19, 8, 9, 'stokk'], [24, 29, 19, 20, 5, 9, 'lov'], [25, 28, 20, 21, 6, 9, 'lov'],
   [33, 35, 14, 15, 6, 9, 'stein'], [34, 35, 15, 16, 6, 8, 'stein'],
+  // Øya der den store klossapen sitter
+  [42, 58, 6, 8, 7, 24, 'gress'],
 ];
+// Klossapen: der den sitter, og hvor store klosser den er laget av.
+const KING = { at: [50, 8, 13.5], size: 0.6 };
+const POOL = [8, 10, 7, 8, 40, 42, 'vann']; // dammen i vest, som renner utfor kanten
+// Der de små klossdyrene hopper: x0, x1, høyden, z0, z1.
+const MEADOWS = [[25, 32, 8, 58, 65], [23, 29, 8, 38, 43], [46, 50, 9, 40.5, 42.5], [5, 13, 8, 28.6, 30.4], [25, 35, 14, 11, 16.4], [43, 57, 8, 20.6, 23.4], [27, 37, 8, 33.5, 36]];
 // Klossene som kommer og går: x0, x1, topp, z0, z1 og hvilket slag de er borte på.
 const BEATS = [[28.5, 31.5, 8, 50.6, 53.2, 0], [28.5, 31.5, 8, 47.6, 50.2, 1], [28.5, 31.5, 8, 44.6, 47.2, 0]];
 const [BEAT, STAYS] = [1.9, 2.7]; // sekunder mellom hvert slag, og hvor lenge en kloss blir stående
@@ -55,7 +65,8 @@ const NUGGETS = [
 const VINES = [{ x: 19, y: 14.6, z: 36, long: 6.45, wide: 2.8, way: [1, 0], thick: 0.05 }];
 
 const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
-const TILES = ['gress', 'gresskant', 'jord', 'stein', 'planke', 'stokk', 'stokktopp', 'lov', 'kake', 'krem', 'mur', 'sprukket', 'utrop', 'tom', 'sky', 'slag'];
+const TILES = ['gress', 'gresskant', 'jord', 'stein', 'planke', 'stokk', 'stokktopp', 'lov', 'kake', 'krem', 'mur', 'sprukket', 'utrop', 'tom', 'sky', 'slag', 'pels', 'hud', 'oye', 'mork', 'gull', 'banan', 'vann', 'blad'];
+const ROWS = Math.ceil(TILES.length / 4);
 // Toppen og siden av hvert slag kloss.
 const FACES = { gress: ['gress', 'gresskant', 'jord'], stokk: ['stokktopp', 'stokk', 'stokktopp'], kake: ['krem', 'kake', 'kake'] };
 
@@ -69,10 +80,10 @@ export function map() {
   const door = box(DOOR);
   const bane = new Height({
     name: 'Block world', key: 'klosser', wide: WIDE / 2, long: LONG / 2, kill: 0.5, roof: 26, open: [[2, 2, WIDE - 2, LONG - 2]], start: START,
-    pieces: [...BLOCKS.map(box), ...beats, ...crumbles, ...bonks, door],
+    pieces: [...BLOCKS.map(box), box([46, 54, 8, 15, 11, 16]), ...beats, ...crumbles, ...bonks, door],
     things: [{ type: 'portal', x: 14, y: 31, turn: 0, colour: 'varm', to: 'martins-kart' }, { type: 'portal', x: 15, y: 3, turn: 2, colour: 'varm', to: 'martins-kart' }],
   });
-  Object.assign(bane, { beats, crumbles, bonks, door, air: 'ute', pressed: 0 });
+  Object.assign(bane, { beats, crumbles, bonks, door, air: 'lek', pressed: 0 });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Secret(quest, { hello: 'Everything is blocks!', nuggets: NUGGETS, slings: { list: VINES, ...bane.vines }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
   return bane;
@@ -138,7 +149,7 @@ function tick({ game, bane, secret, delta, under }) {
 // Bildene på klossene, tegnet med 16 ganger 16 prikker hver.
 function atlas() {
   const [N, S] = [16, 4]; // prikker på en side, og hvor store de er i bildet
-  const canvas = Object.assign(document.createElement('canvas'), { width: N * S * 4, height: N * S * 4 });
+  const canvas = Object.assign(document.createElement('canvas'), { width: N * S * 4, height: N * S * ROWS });
   const pen = canvas.getContext('2d');
   const mix = (a, k) => `rgb(${a.map((c) => Math.round(Math.min(255, c * k))).join(',')})`;
   const paint = {
@@ -157,6 +168,14 @@ function atlas() {
     utrop: (x, y, r) => { const rim = x === 0 || y === 0 || x === 15 || y === 15; const mark = (x === 7 || x === 8) && ((y > 2 && y < 9) || y === 11 || y === 12); return rim ? '#6b4a1e' : mark ? '#5a3a12' : (x === 2 || x === 13) && (y === 2 || y === 13) ? '#7d5822' : mix([226, 172, 66], 0.92 + 0.12 * r); },
     tom: (x, y, r) => (x === 0 || y === 0 || x === 15 || y === 15 ? '#4a3a2a' : mix([142, 112, 78], 0.88 + 0.14 * r)),
     sky: (x, y, r) => mix([246, 248, 252], 0.97 + 0.04 * r),
+    pels: (x, y, r) => mix([172, 92, 42], (y % 5 === Math.floor(roll(x * 2.7) * 5) ? 0.68 : 0.88) + 0.26 * r),
+    hud: (x, y, r) => mix([232, 178, 132], 0.93 + 0.1 * r),
+    oye: (x, y, r) => mix([250, 248, 240], 0.98 + 0.02 * r),
+    mork: (x, y, r) => mix([38, 26, 28], 0.8 + 0.4 * r),
+    gull: (x, y, r) => (x === 0 || y === 0 ? '#ffe88a' : x === 15 || y === 15 ? '#a8741c' : mix([240, 184, 52], 0.92 + 0.14 * r)),
+    banan: (x, y, r) => mix(r > 0.95 ? [150, 104, 40] : [250, 214, 62], 0.88 + 0.14 * r),
+    vann: (x, y, r) => mix([72, 160, 214], (y + Math.floor(roll(Math.floor(x / 3)) * 5)) % 7 === 0 ? 1.4 : 0.9 + 0.14 * r),
+    blad: (x, y, r) => mix([84, 158, 60], 0.8 + 0.4 * r),
     slag: (x, y, r) => (x < 2 || y < 2 || x > 13 || y > 13 ? '#3d5f86' : mix([122, 176, 214], 0.94 + 0.1 * r)),
   };
   TILES.forEach((name, n) => {
@@ -176,15 +195,15 @@ function atlas() {
 function corners(name) {
   const n = TILES.indexOf(name);
   const e = 0.0025;
-  const [u, v] = [(n % 4) / 4, 1 - (Math.floor(n / 4) + 1) / 4];
-  return [[u + e, v + e], [u + 0.25 - e, v + e], [u + 0.25 - e, v + 0.25 - e], [u + e, v + 0.25 - e]];
+  const [u, v] = [(n % 4) / 4, 1 - (Math.floor(n / 4) + 1) / ROWS];
+  return [[u + e, v + e], [u + 0.25 - e, v + e], [u + 0.25 - e, v + 1 / ROWS - e], [u + e, v + 1 / ROWS - e]];
 }
 
 // Sidene på en kloss: veien ut, og de to veiene langs siden. De to siste ganget med hverandre peker ut.
 const SIDES = [[[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]]];
 
 // Bygger alle klossene, uten sidene ingen ser. Der klosser møtes, er det litt mørkere i hjørnet.
-class Blocks {
+export class Blocks {
   constructor() { this.all = new Map(); }
 
   put(x, y, z, kind) { const key = `${x},${y},${z}`; if (!this.all.has(key)) this.all.set(key, [x, y, z, kind]); }
@@ -250,11 +269,13 @@ async function build(bane, renderer) {
   const bark = await picture('bark', { renderer });
   const group = new THREE.Group();
   const map = atlas();
-  const mat = grit(map, { pale: 0, bright: 0.95, side: THREE.FrontSide });
+  const mat = blocky(grit(map, { pale: 0, bright: 1.05, side: THREE.FrontSide }), [4, ROWS]);
+  const airy = (bright) => blocky(grit(map, { pale: 0, bright, side: THREE.FrontSide }), [4, ROWS], { shade: false });
   const all = new Blocks();
+  all.fill(POOL);
   for (const b of BLOCKS) all.fill(b);
   // Undersiden av øyene, som smalner av nedover.
-  for (const [n, [x0, x1, y0, z0, z1]] of [[24, 36, 6, 54, 66], [22, 38, 3, 28, 44], [45, 56, 7, 29, 43], [4, 16, 6, 28, 42], [27, 33, 10, 19, 25], [24, 36, 12, 5, 17]].entries()) {
+  for (const [n, [x0, x1, y0, z0, z1]] of [[24, 36, 6, 54, 66], [22, 38, 3, 28, 44], [45, 56, 7, 29, 43], [4, 16, 6, 28, 42], [27, 33, 10, 19, 25], [24, 36, 12, 5, 17], [42, 58, 6, 7, 24]].entries()) {
     for (let d = 1; d < 9; d++) for (let x = x0; x < x1; x++) for (let z = z0; z < z1; z++) {
       const edge = Math.min(x - x0, x1 - 1 - x, z - z0, z1 - 1 - z);
       if (edge + 1.6 * roll(x * 3.1 + z * 7.7 + n) > d * 0.95) all.put(x, y0 - d, z, d + roll(x + z * 3) > 3 ? 'stein' : 'jord');
@@ -275,8 +296,8 @@ async function build(bane, renderer) {
   const tuft = (x, y, z, seed) => {
     const kind = roll(seed) > 0.6;
     const [w, h] = [0.05, kind ? 0.42 : 0.26 + 0.2 * roll(seed * 3)];
-    pile.box([x, y + h / 2, z], [w, h, w], { tint: [0.34, 0.62, 0.2], under: false });
-    if (kind) pile.box([x, y + h, z], [0.17, 0.12, 0.17], { tint: [[2.2, 0.7, 0.9], [2.4, 1.9, 0.5], [1.2, 1.4, 2.6]][Math.floor(roll(seed * 7) * 3)] });
+    pile.box([x, y + h / 2, z], [w, h, w], { tint: [0.17, 0.4, 0.07], under: false });
+    if (kind) pile.box([x, y + h, z], [0.17, 0.12, 0.17], { tint: [[1.6, 0.3, 0.5], [1.7, 1.1, 0.15], [0.5, 0.7, 1.9]][Math.floor(roll(seed * 7) * 3)] });
   };
   const first = pile.uv.length;
   for (const [n, [x0, x1, , y1, z0, z1, kind]] of BLOCKS.entries()) if (kind === 'gress') for (let i = 0; i < (x1 - x0) * (z1 - z0) * 0.35; i++) {
@@ -284,14 +305,21 @@ async function build(bane, renderer) {
     if (!all.has(Math.floor(x), y1, Math.floor(z)) && all.has(Math.floor(x), y1 - 1, Math.floor(z))) tuft(x, y1, z, i + n * 100);
   }
   // Dottene er ensfargede: alle hjørnene får den samme lyse prikken i bildet.
-  const [cu, cv] = [(TILES.indexOf('sky') % 4 + 0.5) / 4, 1 - (Math.floor(TILES.indexOf('sky') / 4) + 0.5) / 4];
+  const [cu, cv] = [(TILES.indexOf('sky') % 4 + 0.5) / 4, 1 - (Math.floor(TILES.indexOf('sky') / 4) + 0.5) / ROWS];
   for (let i = first; i < pile.uv.length; i += 2) { pile.uv[i] = cu; pile.uv[i + 1] = cv; }
   const clouds = new Blocks();
   for (let i = 0; i < 22; i++) {
     const [cx, cy, cz] = [Math.round(-50 + 160 * roll(i * 1.9)), i < 14 ? -9 - Math.round(6 * roll(i)) : 30 + Math.round(9 * roll(i)), Math.round(-50 + 170 * roll(i * 2.7))];
     for (const [k, [w, d]] of [[14, 9], [8, 5]].entries()) for (let x = 0; x < w; x++) for (let z = 0; z < d; z++) clouds.put(cx + x + k * 3, cy + k, cz + z + k * 2, 'sky');
   }
-  group.add(pile.mesh(mat), far.into(new Pile()).mesh(mat), clouds.into(new Pile()).mesh(grit(map, { pale: 0, bright: 1.15, side: THREE.FrontSide })));
+  const ground = pile.mesh(mat);
+  const sky = clouds.into(new Pile()).mesh(airy(1.15));
+  group.add(ground, far.into(new Pile()).mesh(airy(0.95)), sky);
+  const king = new BlockKing(KING, mat, Blocks);
+  const hoppers = new Hoppers(MEADOWS, [cu, cv], map);
+  const fallsAt = [9, 7.96, 42.02];
+  const falls = new Steady('foss', [9, 6, 42.5], { level: 0.35, reach: 3 });
+  group.add(king.group, hoppers.mesh, pour(fallsAt, { wide: 1.9, out: 1.1, fall: 45 }));
 
   const add = (p, name, step) => { const m = new THREE.Mesh(loose(p.x1 - p.x0, p.thick, p.z1 - p.z0, name, step), mat); m.position.set((p.x0 + p.x1) / 2, p.h0, (p.z0 + p.z1) / 2); group.add(m); return m; };
   const beats = bane.beats.map((p) => [p, add(p, 'slag')]);
@@ -353,14 +381,18 @@ async function build(bane, renderer) {
   group.add(posts.mesh(mat));
   const ends = new Blocks();
   for (const z of [27, 42]) { ends.fill([17, 21, 13, 16, z, z + 4, 'lov']); ends.fill([18, 20, 16, 17, z + 1, z + 3, 'lov']); }
-  group.add(ends.into(new Pile()).mesh(mat));
+  const crowns = ends.into(new Pile()).mesh(mat);
+  group.add(crowns);
+  const shade = new Shade(renderer, [ground, crowns, ...king.still].map(({ geometry }) => ({ geometry })), new THREE.Vector3(30, 9, 36), MOODS.klosser.way, 46);
 
   const knot = new THREE.BoxGeometry(0.2, 0.2, 0.2);
   knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
   bane.vines = { rope: grit(bark, { pale: 0.1, bright: 4.2 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.2 }) } };
 
-  return finish(bane, renderer, group, { mood: 'klosser', fog: [0.6, 0.72, 0.84], update: (delta) => {
+  const world = await finish(bane, renderer, group, { mood: 'klosser', fog: [0.6, 0.72, 0.84], dispose: () => { shade.dispose(); falls.dispose(); }, update: (delta) => {
     const time = bane.clock?.() ?? 0;
+    sky.position.x = 14 * Math.sin(time * 0.012);
+    if (bane.game) { king.update(delta, time, bane); hoppers.update(delta, bane.game); falls.update(bane.game); }
     for (const [p, m] of beats) { const k = present(time, p.off); m.visible = k > 0; m.scale.setScalar(0.4 + 0.6 * k); }
     for (const [p, m] of crumbles) {
       const t = p.gone ? 1 : 0;
@@ -376,4 +408,7 @@ async function build(bane, renderer) {
     pads.forEach(([m, h], i) => { const age = bane.sprung?.[0] === i ? time - bane.sprung[1] : 9; m.position.y = h + 0.17 + (age < 0.7 ? 0.4 * Math.exp(-age * 5) * Math.cos(age * 18) : 0); });
     plates.forEach((m, i) => { m.position.y = 9.04 - (i < bane.pressed ? 0.05 : 0); });
   } });
+  const { use } = world;
+  world.use = () => { use.call(world); shade.use(); };
+  return world;
 }

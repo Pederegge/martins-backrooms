@@ -5,6 +5,7 @@ import { FIRE, STEADY } from './lys.js';
 import * as look from './flater.js';
 import { BAYS, TORCH, gallery, glows } from './galleri.js';
 import { Crowd } from './publikum.js';
+import { CRATER, Tracks } from './sand.js';
 import { Illusion, clearing, crumbling } from './illusjon.js';
 
 const MIDDLE = 16.5 * CELL;
@@ -14,6 +15,12 @@ const [ROWS, DEEP, RISE] = [7, 1.15, 0.72];
 const BACK = ROWS * DEEP;        // så langt ut går benkene
 const TOP = HEIGHT + ROWS * RISE;
 const WALL = TOP + 5;            // høyden på muren bak dem
+// Hvordan publikum svarer. Tallene er styrke, og sekunder.
+const REACTIONS = {
+  felt: { file: 'publikum-bra', level: 0.9, cheer: 2.4, rest: 3 },     // noe falt
+  stor: { file: 'publikum-gisp', level: 0.9, rest: 3 },                 // en parering, eller en venn ble skadet
+  tapt: { file: 'publikum-buu', level: 1, boo: 4.5, rest: 6 },          // du ble tatt
+};
 const PLACE = 0.98;              // bredden på en sitteplass
 const SEAT = 3;                  // benken konsollen står på
 
@@ -49,6 +56,8 @@ export class Arena {
     // Et ildfat på hver søyle. De lyser opp både sanden og benkene.
     this.bowls = ring(-0.55).map(([x, z]) => ({ x, z, y: 3.5 }));
     for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, key: 3.4, down: null, corners: [[0, 0]] }); // key: figurene får mer av det enn sanden, så de synes mot mørket
+    this.bowls.forEach((b, i) => look.shared.uBowls.value[i].set(b.x, b.y + 0.4, b.z));
+    this.tracks = new Tracks(MIDDLE, 2 * FLAT + 4);
     // Kaldt skjær fra vannet i midten.
     light.sources.push({ x: MIDDLE, y: 1.6, z: MIDDLE, rgb: [0.35, 0.75, 1], group: STEADY, power: 5, down: null, corners: [[0, 0]] });
   }
@@ -65,6 +74,44 @@ export class Arena {
     }
     return out;
   }
+
+  // Det publikum gjør når noe skjer på sanden: lyden, hvor høyt, hvor lenge de jubler eller buer, og hvor lenge til neste gang.
+  react(what) {
+    const { file, level, cheer = 0, boo = 0, rest } = REACTIONS[what];
+    if (this.illusion.uBreak.value > 0 || this.rest > 0 && what !== 'tapt') return;
+    this.rest = rest;
+    if (cheer) this.loud = Math.max(this.loud ?? 0, cheer);
+    if (boo) { this.cross = boo; this.loud = 0; }
+    // Lyden kommer fra benkene på begge sider, ikke fra midt i hodet.
+    for (const s of [-1, 1]) this.sound?.from(file, [MIDDLE + s * (FLAT + 3), HEIGHT + 2, MIDDLE - 3 * s], { level, rate: 0.96 + 0.08 * Math.random(), reach: 12 });
+  }
+
+  // Alt som går på sanden, setter spor, og publikum mumler mens de venter.
+  follow(game) {
+    const { tracks } = this;
+    if (this.sound !== game.sound) {
+      this.sound = game.sound;
+      this.sound?.prepare(...Object.values(REACTIONS).map((r) => r.file), 'sandbrudd');
+      this.murmur = this.sound ? [-1, 1].map((s) => this.sound.hold('publikum-sorl', [MIDDLE + s * (FLAT + 3), HEIGHT + 2, MIDDLE], { reach: 9 })) : [];
+    }
+    const quiet = this.illusion.uBreak.value > 0 ? 0 : this.loud > 0 ? 0.2 : 0.34;
+    if (quiet !== this.hum) { this.hum = quiet; for (const m of this.murmur) m.set({ level: quiet }); }
+    const dry = (x, z) => Math.abs(game.bane.groundAt(x, z)) < 0.05;
+    const { body, head } = game;
+    if (Math.abs(body.position.y) < 0.35 && dry(head.x, head.z)) tracks.walk('deg', head.x, head.z, { size: 0.9 });
+    for (const m of game.monsters) {
+      const { x, z } = m.root.position;
+      if (!m.root.visible || m.away === Infinity && m.tip === null) { tracks.forget(m); continue; }
+      if (m.sunk > 0.05 || !dry(x, z)) continue;
+      if (m.tip === null) tracks.walk(m, x, z, { size: m.kind.size, stride: 0.6, drags: !m.kind.shoots && m.kind.size < 1.2 });
+      else if (!m.marked) { m.marked = true; tracks.stamp(CRATER, x, z, m.hunter.turn, 0.6 * m.kind.size, 0.9 * m.kind.size); }
+      if (m.tip === null) m.marked = false;
+    }
+    for (const f of game.quest?.fight?.friends?.left ?? []) if (!f.aloft && dry(f.x, f.z)) tracks.walk(f, f.x, f.z, { size: 0.75 * f.size });
+    tracks.render(game.renderer);
+  }
+
+  crater(x, z, wide) { this.tracks.stamp(CRATER, x, z, x * 7, wide); }
 
   // Veien mot ilden for den som sitter her, og hvor sterkt den lyser.
   firelight(x, y, z) {
@@ -240,7 +287,9 @@ export class Arena {
     this.illusion.update(delta);
     this.torches.visible = this.glows.visible = this.illusion.uBreak.value < 0.12; // de slukner først
     this.loud = Math.max(0, (this.loud ?? 0) - delta);
-    this.people.update(delta, this.loud > 0, eye);
+    this.rest = Math.max(0, (this.rest ?? 0) - delta);
+    this.cross = Math.max(0, (this.cross ?? 0) - delta);
+    this.people.update(delta, this.loud > 0, this.cross > 0, eye);
   }
 }
 
