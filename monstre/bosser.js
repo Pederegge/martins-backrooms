@@ -25,3 +25,6 @@ Object.assign(KINDS, {
   romboss: { title: 'The alien', tall: 1.7, eats: 'munn', ...BODY, figure: 'romvesen', health: 46, size: 1.6, pitch: 0.75, set: ['rombolger', 'romvifte', 'romregn'], more: ['romstorm', 'rombolger'], choices: { walk: 1.1, chase: 1.5, sight: 30, memory: 30, reach: 1.6 } },
   kjempeboss: { title: 'The giant', tall: 1.6, eats: 'hånd', ...KINDS.kjempe, figure: 'kjempe', ...HARD, health: 64, size: 2.3, pitch: 0.38, set: ['kjempe', 'hornet', 'kjempehopp'], more: ['steinras', 'kjempestorm', 'hornstorm'], choices: { ...KINDS.kjempe.choices, reach: 1.9 } },
 });
+
+// De andre gir opp og går hjem når de har jaget en stund. En boss gjør aldri det.
+for (const kind of Object.values(KINDS)) if (kind.title) kind.choices = { ...kind.choices, stamina: Infinity };

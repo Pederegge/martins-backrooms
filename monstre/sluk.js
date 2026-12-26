@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { bendArm } from './kropp.js';
 
-const FIRST = 14;            // sekunder ut i kampen før det kan skje
+const FIRST = 22;            // sekunder ut i kampen før det kan skje
 const EVERY = [24, 36];      // og så lenge er det mellom hver gang
 const [REACH, LIFT, HOLD] = [0.9, 0.9, 6.5]; // sekunder den strekker seg etter apen, løfter den, og holder den før den biter
 const NEAR = 1.6;            // så nær må apen være, i meter for en figur i vanlig størrelse
