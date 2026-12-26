@@ -285,7 +285,10 @@ export class Titan {
   }
 
   // Sitter du for lenge på samme sted, kommer den bort for å se etter. Det samme om den ser deg uten å komme til med foten.
+  // Med trust er alle tak trygge, og den kikker aldri inn.
   hunch(delta, head, off) {
+    if (this.trust) { this.bow = null; this.still = this.stuck = 0; return; }
+    if (this.blinded) this.stuck = 0; // at den ikke kom til før du gjemte deg, teller ikke når du er under et tak
     if (off) { this.still = 0; if (this.bow && !(this.bow.time >= 0)) this.bow = null; return; }
     if (this.bow) {
       // Har du flyttet deg før den er framme, gir den opp og leter videre.
