@@ -102,7 +102,8 @@ export class LeftBehind {
     const far = Math.hypot(p.x - head.x, p.z - head.z);
     if (far > 2.5 || head.y - p.y > UP || game.trip || game.scare || (game.hunters ?? []).some((h) => h.state === 'jager' && Math.hypot(h.x - head.x, h.z - head.z) < 14)) { trace.stood = 0; return false; }
     if (game.inVR) return Object.values(game.hands()).some((h) => Math.hypot(h.position.x - p.x, h.position.z - p.z) < (trace.touch ?? TOUCH) && h.position.y < p.y + 0.35);
-    trace.stood = far < BESIDE ? (trace.stood ?? 0) + delta : 0;
+    const seen = (p.x - head.x) * game.forward.x + (p.z - head.z) * game.forward.z > 0.3 * far; // ikke mens du ser en annen vei
+    trace.stood = far < BESIDE && (seen || far < 0.35) ? (trace.stood ?? 0) + delta : 0;
     return trace.stood > PAUSE;
   }
 

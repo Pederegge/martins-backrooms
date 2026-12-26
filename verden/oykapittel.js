@@ -17,6 +17,7 @@ import { Throwing } from './kast.js';
 import { Radar, Ways, leafBush } from './leir.js';
 import { GUARDS, HUNT, RELIEF, SEEN } from './lett.js';
 import { AimFilm, Console } from './peilefilm.js';
+import { Arrival } from './lastebil.js';
 import { Gates } from './porter.js';
 import { beat } from './ror.js';
 import { Pile } from './ruinlys.js';
@@ -120,14 +121,22 @@ export class Island {
     this.waking = 0;
   }
 
-  // Først filmen: hvor du er, hvem de har tatt, og hva du trenger. Så er du på stranden.
+  // Først filmen: øya, og deg selv i vannkanten. Så kommer lastebilen med Pip, og til slutt ser du hva du trenger.
   show() {
-    const { game } = this;
-    this.quest.finale = new ShoreFilm(game, this, this.waking != null, () => {
-      this.hello = this.after;
-      this.waking = null;
+    const { game, quest } = this;
+    const wrecked = this.waking != null;
+    this.waking = null;
+    const last = () => {
+      this.arrival = null;
+      quest.finale = new ShoreFilm(game, this, ['cage', 'key'], () => {
+        this.hello = this.after;
+        game.arrive(true);
+        game.say(this.after, 6);
+      }, true);
+    };
+    quest.finale = new ShoreFilm(game, this, wrecked ? ['sea', 'washed'] : ['washed'], () => {
+      this.arrival = new Arrival(this, last);
       game.arrive(true);
-      game.say(this.after, 6);
     });
   }
 
@@ -194,8 +203,9 @@ export class Island {
     }
     this.lid += ((covered ? 1 : 0) - this.lid) * Math.min(1, delta * 14);
     bush.visible = this.lid > 0.04;
+    // Mens lastebilen kjører forbi, henger de litt høyere, så du ser Pip.
     // De kommer ovenfra, så de aldri går gjennom ansiktet ditt.
-    bush.position.set(head.x, ground.at(head.x, head.z) + 1.1 * (1 - this.lid) + (speed > 0.22 && covered ? 0.05 : 0), head.z);
+    bush.position.set(head.x, ground.at(head.x, head.z) + 1.1 * (1 - this.lid) + (this.arrival ? 0.58 : 0) + (speed > 0.22 && covered ? 0.05 : 0), head.z);
   }
 
   // Tre murer med låste porter, og en nøkkel til hver.
@@ -444,6 +454,12 @@ export class Island {
     const { game, throwing } = this;
     const { head } = game;
     if (this.film) { this.film = false; this.show(); return; }
+    if (this.arrival) { // bare du og lastebilen. Klokka går ikke, og ingen leter etter deg
+      if (this.quest.left) this.quest.left += delta;
+      this.hide(delta, head);
+      this.arrival.update(delta);
+      return;
+    }
     this.time += delta;
     this.bolts.update(delta, { every: 14, strong: 0.26, at: head, ahead: 0 });
     if (this.quest.late && !this.alarm) this.raise(); // tiden er ute, og alle leter etter deg
@@ -601,6 +617,7 @@ export class Island {
   leave() {
     const { game } = this;
     this.gone = true;
+    this.arrival?.dispose();
     this.calm();
     this.bolts.dispose();
     this.eye.dispose();
