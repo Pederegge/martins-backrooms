@@ -241,6 +241,8 @@ export class HideAndSeek {
     this.smelled = null;
     // Etter noen steder er det alltid din tur, så ingen natt er stille.
     if (nook && this.passed >= plan.every) { this.stray = null; this.target = nook; return; }
+    // Står du bare et sted uten å gjemme deg, kommer det dit også.
+    if (this.passed >= plan.every && (this.stray = hunter.near(this.game.head, 0, 2.5))) { this.passed = 0; return; }
     this.stray = Math.random() < 0.25 ? hunter.near(hunter, 3, 7) : null;
     const worth = (c) => (c === nook ? plan.nose : 1) * Math.min(1, (this.time - c.visited) / 40) * (0.4 + Math.random()) / (1 + Math.hypot(c.front.x - hunter.x, c.front.z - hunter.z) / 10);
     this.target = shuffled(this.curtains.list).map((c) => [worth(c), c]).sort((a, b) => b[0] - a[0])[0][1];
