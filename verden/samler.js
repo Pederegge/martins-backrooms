@@ -17,7 +17,7 @@ export class Collector {
     if (this.wait > 0 || !this.game.quest) return;
     this.wait = EVERY;
     this.watch();
-    this.news();
+    if (!this.game.feeling?.hunted) this.news(); // ikke midt i en kamp
   }
 
   watch() {

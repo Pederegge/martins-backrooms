@@ -192,6 +192,7 @@ export class Copies {
       room.met = true;
       this.solve(room);
       b.ape.root.visible = false;
+      this.empty(room);
       this.count();
     }
     game.cold = true;
@@ -226,7 +227,7 @@ export class Copies {
 
   get overtime() { return 'They know where you are!'; }
 
-  get lines() { return this.found ? ['Bo is', 'free'] : ['Find the', 'real Bo']; }
+  get lines() { return this.found ? ['Bo is', 'free'] : ['Find Bo', `${this.freed} of ${ROOMS.length}`]; }
 
   get hunters() { return this.loose.filter((c) => c.up); }
 
@@ -410,7 +411,9 @@ export class Copies {
   release(room, b) {
     this.lift(b);
     this.game.shudder(0.8, 120);
-    if (b.real) this.solve(room);
+    if (!b.real) return;
+    this.game.say('That is Bo!', 2.2); // platen er ved siden av glasset, så du ser ham ikke alltid selv
+    this.solve(room);
   }
 
   solve(room) {
@@ -509,10 +512,22 @@ export class Copies {
     b.friend = true;
     b.ape.root.visible = false;
     this.beam.set(0);
+    this.empty(this.rooms.find((r) => r.booths.includes(b)));
     this.count();
     quest.stage = SAVED + this.rooms.filter((r) => r.done).map((r) => r.i).join('');
     quest.save();
     game.say("Bo is in the next room.\nFollow his hands.", 3.5);
+    quest.help.show(); // rommet han er i nå, ligger et annet sted
+  }
+
+  // Rommet er ferdig. Cellene blir tomme, ellers står man og prøver platene der inne en gang til.
+  empty(room) {
+    for (const o of room.booths) {
+      if (o.loose || o.open) continue;
+      o.known = true;
+      o.fade = Math.min(o.fade || 1, 1);
+      if (o.ape) o.ape.root.visible = false;
+    }
   }
 
   // Dørene mellom rommene.

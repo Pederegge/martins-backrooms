@@ -100,6 +100,19 @@ function pearlShell() {
   return g;
 }
 
+// En fjerdedel av nøkkelen på skjermen, midt på høyden y. De fire rutene ved siden av hverandre blir en hel nøkkel.
+function keyPart(pen, i, x, y, colour) {
+  pen.strokeStyle = pen.fillStyle = colour;
+  pen.lineWidth = 9;
+  if (i) pen.fillRect(x, y - 5, i === 3 ? 62 : 78, 10);
+  if (i === 3) for (const at of [28, 50]) pen.fillRect(x + at, y, 12, 20);
+  if (i) return;
+  pen.beginPath();
+  pen.arc(x + 36, y, 15, 0, Math.PI * 2);
+  pen.stroke();
+  pen.fillRect(x + 52, y - 5, 26, 10);
+}
+
 const pearlsIn = (bane) => bane.things.some((t) => t.type === 'perle');
 
 function heartShape(size) {
@@ -399,7 +412,7 @@ export class Quest {
       romskip: 'Find 2 fuel cells.',
       arena: `${this.fight?.friends.ids.length === 0 ? '' : 'Keep your friends alive!\n'}${this.fight?.wave ? 'Get ready!' : 'Pull out the sword.'}`,
       havet: 'Find the 3 pearls.',
-      bum: 'One house hides the core.\nRemember the colours!',
+      bum: 'Look inside the houses.\nOne hides the core.',
     }[this.bane.key] ?? '';
     this.game.say(this.single && !this.greeted ? hello(goal) : goal, 6);
     this.greeted = true;
@@ -447,7 +460,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], nokkel: [1, 0.6, 0.14], nugget: [0.9, 0.6, 0.12], kassett: [0.9, 0.55, 0.12], gullnott: [1, 0.68, 0.14] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], nokkel: [1, 0.6, 0.14], nugget: [0.4, 0.27, 0.06], kassett: [0.9, 0.55, 0.12], gullnott: [1, 0.68, 0.14] }[kind] ?? [0.2, 1, 0.4];
     // Nøklene lyser sterkest, for de ligger ute i mørket.
     const glows = kind === 'nokkel' ? [[4.6, 1.6], [1.3, 1.1]] : [[2.6, 2]];
     const halo = look.billboards(glows.map(([wide, much]) => ({ place: [position.x, position.y, position.z, 0], size: [wide, wide], tint: [...rgb.map((c) => c * much), 0] })), look.halo());
@@ -674,12 +687,12 @@ export class Quest {
         pen.strokeStyle = placed || carried ? ON : DIM;
         pen.lineWidth = 4;
         pen.strokeRect(x, 162, 78, 52);
-        pen.fillStyle = ON;
-        if (placed) pen.fillRect(x + 8, 170, 62, 36);
-        else if (carried) pen.fillRect(x + 8, 194, 62, 12);
+        pen.fillStyle = placed ? ON : '#0c1a12';
+        pen.fillRect(x + 2, 164, 74, 48);
+        keyPart(pen, i, x, 188, placed ? '#0b130e' : carried ? ON : DIM);
       }
     } else {
-      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
+      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['Gate is open', 'Hurry!'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
       write(pen, lines[0].toUpperCase(), 28, text ? 128 : 64, text ? 34 : 46, DIM, { weight: 700 });
       write(pen, lines[1].toUpperCase(), 28, text ? 194 : 144, lines[1].length > 9 ? 66 : 78, this.chapter?.hurry ? BAD : ON, { weight: 700 });
       // Noen moduser har to tall til, og de står til høyre.
@@ -867,7 +880,7 @@ export class Quest {
   // Kommer du til en stengt port, får du vite hva den venter på.
   knock() {
     const { bane, game } = this;
-    if (this.dive || this.time < 8) return; // havet sier det selv
+    if (this.dive || this.time < 8 || (this.way && !this.way.done)) return; // havet sier det selv, og første gang i lobbyen er det bare døra det gjelder
     let [near, shut] = [Infinity, false];
     for (const t of bane.things) {
       if (t.type !== 'portal' || !t.to || !game.isShut(t)) continue;
@@ -897,7 +910,7 @@ export class Quest {
     if (this.late) for (const eel of game.eels ?? []) eel.wait = Math.min(eel.wait, 5); // ålen kommer tett
     if (this.table && !this.started) {
       this.started = true;
-      this.game.say(`${clock(this.left)}. Go!`, 4);
+      if (!this.way) this.game.say(`${clock(this.left)}. Go!`, 4); // går du ut for første gang, er det nok å høre hva du leter etter
     }
     this.spend(delta * this.tempo.rate(delta, this.left, this.done));
   }
@@ -964,6 +977,7 @@ export class Quest {
         this.core = true;
         game.unlock();
         game.say('You have the core!\nFind the portal.', 5);
+        this.help.show();
       }
     }
     if (this.table && this.carried.size && near(this.table.position.clone().setY(game.head.y), TABLE, 0.6)) this.assemble();
@@ -1074,6 +1088,8 @@ export class Quest {
   lose(told = false) {
     const { game } = this;
     if (this.chapter?.lose) return this.chapter.lose();
+    // Faller du i gropa i arenaen når det ikke er kamp, er det bare et uhell.
+    if (this.fight && this.fight.state !== 'slag' && !this.single) { game.say('Careful!\nDo not fall in.', 3); return; }
     this.lives--;
     if (this.single) {
       if (!this.dead) lost(this);
