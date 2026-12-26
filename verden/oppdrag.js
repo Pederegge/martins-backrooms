@@ -380,6 +380,7 @@ export class Quest {
     this.between = false;
     this.watched.add(key);
     this.finale = new Between(game, key, () => {
+      if (this.chapter?.film && this.chapter.premiere) { this.chapter.premiere(true); return; } // den neste filmen begynner i det samme mørket
       const { travelled } = game;
       game.travelled = false; // ellers falt du ned i havet en gang til
       game.arrive(true);

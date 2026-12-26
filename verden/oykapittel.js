@@ -126,8 +126,10 @@ export class Island {
     const { game, quest } = this;
     const wrecked = this.waking != null;
     this.waking = null;
+    const keys = quest.items.filter((item) => item.kind === 'nokkel');
     const last = () => {
       this.arrival = null;
+      for (const item of keys) item.stowed = !(item.mesh.visible = item.halo.visible = true);
       quest.finale = new ShoreFilm(game, this, ['cage', 'key'], () => {
         this.hello = this.after;
         game.arrive(true);
@@ -136,6 +138,7 @@ export class Island {
     };
     quest.finale = new ShoreFilm(game, this, wrecked ? ['sea', 'washed'] : ['washed'], () => {
       this.arrival = new Arrival(this, last);
+      for (const item of keys) item.stowed = !(item.mesh.visible = item.halo.visible = false); // nøkkelen kommer først når du vet hva den er til
       game.arrive(true);
     });
   }

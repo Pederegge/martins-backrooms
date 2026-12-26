@@ -7,6 +7,7 @@ import { STEADY } from './lys.js';
 import { lying } from './pynt.js';
 import { stepsFrom } from './steder.js';
 import { Recall } from './minne.js';
+import { HandMarks, along as wayMarks } from './haandmerker.js';
 
 // Hvor langt på veien fra lobbyen til porten de ligger, fra 0 til 1.
 const LEFT = {
@@ -27,7 +28,7 @@ const ECHO = [1.6, 11]; // etter minnet: sekunder før noen klapper, og hvor lan
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 // Rutene fra start til goal, den korteste veien.
-function route(bane, start, goal) {
+export function route(bane, start, goal) {
   const steps = stepsFrom(bane, goal);
   const way = [];
   let [x, y] = [start.x, start.y];
@@ -49,6 +50,7 @@ export class LeftBehind {
     const list = LEFT[bane.key];
     if (!list || (!goal && !list.some((t) => t.house))) return;
     const [inside, along] = [list.some((t) => t.house) ? this.indoors() : [], goal ? route(bane, base, goal) : []];
+    if (goal && bane.key === 'martins-kart') this.marks = wayMarks(bane, base, goal);
     const free = ([x, y]) => (!bane.waterAt(x, y) || bane.sea) && !bane.holeAt(x, y) && !bane.cornerAt(x, y) && !bane.furniture?.crowded(0.5).has(cellIndex(x, y)) && !bane.things.some((t) => t.x === x && t.y === y);
     for (const trace of list) {
       const way = trace.house ? inside : along;
@@ -78,10 +80,12 @@ export class LeftBehind {
   addTo(group) {
     for (const { mesh } of this.traces) group.add(mesh);
     if (this.glow) group.add(this.glow);
+    if (this.marks) this.hands = new HandMarks(this.quest.game, group, this.marks);
   }
 
   update(delta) {
     const { game } = this.quest;
+    this.hands?.update();
     if (this.echo > 0 && (this.echo -= delta) <= 0) this.far();
     for (const trace of this.traces) {
       const { position: p } = trace.mesh;

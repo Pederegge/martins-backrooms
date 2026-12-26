@@ -97,6 +97,13 @@ export class City {
     this.showCan();
   }
 
+  // Filmen ved porten. dark er sant når den kommer rett etter en annen film, og det alt er mørkt.
+  premiere(dark = false) {
+    this.film = false;
+    this.world.gate.group.visible = this.boat.root.visible = true;
+    this.quest.finale = new GateFilm(this.game, this, { dark });
+  }
+
   // Filmen er slutt, og du er tilbake der du var.
   filmed() {
     this.film = false;
@@ -331,7 +338,7 @@ export class City {
     world.fires.listen(game.sound, head);
     world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
     this.thin(head);
-    if (this.film && this.time > 0.8) { this.film = false; this.world.gate.group.visible = this.boat.root.visible = true; this.quest.finale = new GateFilm(game, this); return; }
+    if (this.film && this.time > 0.8) { this.premiere(); return; }
     if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else this.follow(HEAD_START); }
     if (this.taken) {
       if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }

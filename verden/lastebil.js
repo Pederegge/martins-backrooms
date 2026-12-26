@@ -8,6 +8,7 @@ import { Pile } from './ruinlys.js';
 const ROAD = [[14.6, 45.6], [20, 47], [27, 47.6], [33, 47.3], [39, 45.8], [43, 43.6], [44, 40.5], [44, 34.5]]; // fra venstre, forbi busken og gjennom den høyre porten
 const GATE = 1;                      // hvilken av de to portene i piggtråden den kjører gjennom
 const [SLOW, FAST] = [2.3, 3.4];     // meter i sekundet når den er rett ved deg, og ellers
+const EAGER = 46.5; // går du mot porten med en gang, venter den ikke, z i meter
 const [WARN, ASK, AGAIN, GOES] = [0.9, 3, 10, 17]; // sekunder: når du hører den, når du får vite at du kan gjemme deg, når du får vite det igjen, og når den kjører uansett
 const READY = 1;                     // så lenge du må ligge gjemt før den kommer
 const [BLOCKS, PATIENT] = [2.9, 5];  // står du i veien, stopper den så langt foran deg, og så lenge venter den
@@ -148,7 +149,7 @@ export class Arrival {
     if (!this.going) {
       this.far = Math.max(5, this.far - delta * 0.9);
       this.motor.set({ level: 0.5 + 0.5 * smooth(time, 0, 5), rate: 0.8, at: [this.x - this.far, 1, this.z] });
-      if (time > ASK && (this.kept > READY || time > GOES)) { this.going = true; truck.root.visible = true; game.cold = true; }
+      if (time > ASK && (this.kept > READY || time > GOES || head.z < EAGER)) { this.going = true; truck.root.visible = true; game.cold = true; }
       return;
     }
     this.drive(delta, head);
