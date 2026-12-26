@@ -14,7 +14,7 @@ const CLEAR = 4;       // mens du slåss, holder de seg ute av synet ditt så la
 const ASIDE = 0.6;     // og så langt til siden, i radianer
 const BACK = 0.8;      // like langt ut fra ryggen din holder de seg også, så du kan rygge
 const FACE = 1.35;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem. place.room kan gi deg mer plass
-const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch', 'clap', 'grope']; // mens de gjør dette, blir de stående selv om du kommer
+const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch', 'clap', 'grope', 'unpick']; // mens de gjør dette, blir de stående selv om du kommer
 const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så lenge klemmen varer
 const AWAY = 2.3;        // og de slår seg ikke ned nærmere enn dette
 const LEANS = 0.22;      // så mye kan du flytte hodet i en klem før den slipper og går unna
@@ -44,7 +44,7 @@ const ACTS = {
 };
 
 // Ansiktet de har når de holder på med noe.
-const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', groom: 'busy', climb: 'happy', cower: 'horror', knocked: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror', clap: 'happy', grope: 'scared' };
+const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', groom: 'busy', climb: 'happy', cower: 'horror', knocked: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror', clap: 'happy', grope: 'scared', unpick: 'busy' };
 const NEAR = 4.5;        // så nær må et monster være før det synes på dem
 
 export class Mate {
@@ -318,6 +318,15 @@ export class Mate {
     this.turn(delta, eye.x, eye.z, 3);
     const hand = (s) => this.at(s * 0.16 + 0.1 * Math.sin(act.time * 2.3 + s), 0.42 + 0.07 * Math.sin(act.time * 3.1 + 2 * s), 0.36 + 0.05 * Math.sin(act.time * 2.7 - s));
     return { look: this.chimp.spot(0.5 * Math.sin(act.time * 1.1), 0.65 * this.size, 1), roll: 0.08 * Math.sin(act.time * 1.6), hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Fikler med låsen på armbåndet ditt. act.at er stedet.
+  unpick(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 6);
+    const up = smooth(act.time, 0, 0.6);
+    const near = this.at(0, 0.5, 0.3).lerp(act.at, Math.min(0.85, 0.75 / Math.max(0.5, act.at.distanceTo(this.at(0, 0.5, 0))))); // den når bare så langt
+    const hand = (s) => this.at(s * 0.16, 0.35, 0.2).lerp(near.clone().add(this.at(s * 0.06, 0.02 * Math.sin(act.time * 13 + 2 * s), 0).sub(this.at(0, 0, 0))), up);
+    return { look: act.at, hands: { L: hand(1), R: hand(-1) } };
   }
 
   // En kollbøtte.
