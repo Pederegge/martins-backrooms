@@ -632,7 +632,7 @@ export class Quest {
 
   placePanel() {
     const { game, panel } = this;
-    panel.visible = (!game.trip || Boolean(this.finale?.timed)) && !game.scare && !game.seated; // I sofaen skal klokka ikke ligge oppå TV-bildet.
+    panel.visible = (!game.trip || Boolean(this.finale?.timed)) && !game.scare && !game.seated && !this.bane?.bare; // I jungelen har man ikke klokke på. I sofaen skal klokka ikke ligge oppå TV-bildet.
     if (!panel.visible) return;
     const grip = game.inVR ? game.hands?.().L : null;
     if (game.inVR) {

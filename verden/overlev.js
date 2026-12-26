@@ -17,7 +17,9 @@ import { Bounce } from './sprett.js';
 import { enter, openList } from './toppliste.js';
 import { FIRE, MUSHROOMS, ROPES, wildMap } from './villmark.js';
 import { GONG, Nightfall } from './villnatt.js';
+import { Critters } from './villdyr.js';
 import { Gathering, Stuff } from './villsanking.js';
+import { Plank } from './villskilt.js';
 import { night } from './villstoff.js';
 
 const KEY = 'overlev';
@@ -50,7 +52,7 @@ export class Survival extends Secret {
     const { bane } = quest;
     bane.trunks = [];
     super(quest, { hello: '', nuggets: [], slings: { list: ROPES, ...bane.vines } });
-    this.hello = 'Guard the giant banana!\nMonsters come at night.';
+    this.hello = 'Guard the golden coconut!\nMonsters come at night.';
     setAside(quest);
     openList(KEY);
     this.night = new Nightfall(this, (step) => (step === NIGHT ? 0 : PACE));
@@ -63,6 +65,8 @@ export class Survival extends Secret {
     this.horde = new Horde(this, { hut: this.hut, core: this.core, onCore: (much, foe) => this.bitten(much, foe), onPlayer: (foe) => this.wounded(foe), onFell: (foe) => this.beaten(foe) });
     this.smithy = new Smithy(this, { stuff: this.stuff, hut: this.hut, gathering: this.gathering, horde: this.horde });
     this.marks = new Marks(this.group);
+    this.critters = new Critters(this, { herd: false });
+    this.plank = new Plank(this.game, this.group);
     this.bounce = new Bounce(this.game, bane, {
       targets: [...bane.all].filter((t) => t.bounce),
       hit: ({ x, z }) => { const i = MUSHROOMS.findIndex(([a, b]) => a === x && b === z); if (i >= 0) bane.scenery.mushrooms.hit(i, air.uTime.value); },
@@ -124,7 +128,7 @@ export class Survival extends Secret {
     core.hop = { x: core.x, z: core.z, h: core.h, to: best, time: 0 };
     core.fall = 0;
     this.game.sound?.from('sjimp-glad', [core.x, core.h, core.z], { level: 0.9, rate: 1.3, reach: 9 });
-    this.game.say('The banana jumps\nto your highest floor!', 3.5);
+    this.game.say('The coconut jumps\nto your highest floor!', 3.5);
   }
 
   hop(delta) {
@@ -155,7 +159,7 @@ export class Survival extends Secret {
     if (core.fall) {
       core.fall += delta * 9;
       core.h = Math.max(core.to, core.h - core.fall * delta);
-      if (core.h === core.to) { core.fall = 0; this.bitten(Math.min(30, 3 + 3 * (core.from - core.to))); game.sound?.from('kroppsfall', [core.x, core.h, core.z], { level: 1.3, rate: 0.7, reach: 9 }); this.horde.dust(core.x, core.h, core.z, 1.2); if (this.health > 0) game.say('The banana fell!', 3); }
+      if (core.h === core.to) { core.fall = 0; this.bitten(Math.min(30, 3 + 3 * (core.from - core.to))); game.sound?.from('kroppsfall', [core.x, core.h, core.z], { level: 1.3, rate: 0.7, reach: 9 }); this.horde.dust(core.x, core.h, core.z, 1.2); if (this.health > 0) game.say('The coconut fell!', 3); }
     }
     this.shiver = Math.max(0, (this.shiver ?? 0) - delta * 2.5);
     statue.position.set(core.x, core.h, core.z);
@@ -172,7 +176,7 @@ export class Survival extends Secret {
     this.shiver = 1;
     const { core, game } = this;
     if (foe) game.sound?.from('bit', [core.x, core.h + 0.8, core.z], { level: 1, rate: 0.9 + 0.2 * Math.random(), reach: 8 });
-    if (this.health > 0 && this.time - (this.warned ?? -99) > 14) { this.warned = this.time; game.say('They are eating the banana!', 2.5); }
+    if (this.health > 0 && this.time - (this.warned ?? -99) > 14) { this.warned = this.time; game.say('They are eating the coconut!', 2.5); }
     if (this.health <= 0) this.lost();
   }
 
@@ -211,7 +215,7 @@ export class Survival extends Secret {
     this.over = true;
     game.sound?.from('kroppsfall', [this.core.x, this.core.h, this.core.z], { level: 1.3, rate: 0.6, reach: 9 });
     const place = this.list();
-    const words = `${this.better ? 'New record!' : place ? `Number ${place} on the list!` : 'The banana is gone!'}\n${nights} ${nights === 1 ? 'night' : 'nights'}. Try again!`;
+    const words = `${this.better ? 'New record!' : place ? `Number ${place} on the list!` : 'The coconut is gone!'}\n${nights} ${nights === 1 ? 'night' : 'nights'}. Try again!`;
     this.better = false;
     // Alt begynner på nytt mens det er mørkt.
     this.safe = this.starting;
@@ -284,7 +288,7 @@ export class Survival extends Secret {
   }
 
   get lines() {
-    const banana = `banana ${Math.ceil(this.health)}`;
+    const banana = `coconut ${Math.ceil(this.health)}`;
     if (this.state === 'natt') return [banana, `${this.horde.left} left`];
     const s = Math.ceil(this.night.daylight);
     return [`Day ${this.nights + 1} ${banana}`, s ? `Dark in ${s}` : this.state === 'morgen' ? 'Well done' : 'Get ready'];
@@ -354,6 +358,13 @@ export class Survival extends Secret {
     this.marks.update(delta);
     this.horde.update(delta);
     this.settleCore(delta);
+    this.critters.update(delta);
+    // Skiltet kommer når noe er nytt, og står framme når du er hos bananen.
+    const dark = this.state === 'dag' && Math.ceil(this.night.daylight);
+    this.plank.update(delta, {
+      lines: this.lines, hearts: Math.max(0, this.hearts), most: HEARTS, news: `${this.state} ${this.hearts} ${Math.ceil(this.health / 10)} ${this.state === 'natt' ? this.horde.left : dark && dark < 16}`,
+      keep: Math.hypot(game.head.x - this.core.x, game.head.z - this.core.z) < 2.2 && Math.abs(game.head.y - this.core.h) < 3,
+    });
     this.hit = Math.max(0, this.hit - delta);
     // Det blir mørkt midt i fallet. Da settes alt opp på nytt.
     if (this.after && (!game.trip || game.trip.moved)) { this.after(); this.after = null; }
@@ -385,6 +396,8 @@ export class Survival extends Secret {
     this.hut.dispose();
     this.gathering.dispose();
     this.marks.dispose();
+    this.critters.dispose();
+    this.plank.dispose();
     giveBack(this.quest);
     super.leave();
   }

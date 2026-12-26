@@ -14,7 +14,7 @@ const MINE = PRINTS.length - 1;
 const placed = () => { try { return Boolean(localStorage.getItem(STORE)); } catch { return false; } };
 
 // To bilder ved siden av hverandre: et avtrykk, og omrisset av et som mangler.
-function picture() {
+export function picture() {
   const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: 256 });
   const pen = canvas.getContext('2d');
   const hand = (grow) => {
