@@ -10,13 +10,13 @@ import { Stone } from './steinen.js';
 import { Unlock } from './laas.js';
 import { Blossom } from './blomsten.js';
 import * as look from './flater.js';
-import { Jungle, START, STUMP, jungleMap, restJungle, roarAt } from './jungel.js';
+import { Jungle, LOG, START, STUMP, jungleMap, restJungle, roarAt } from './jungel.js';
 
 const SIT = [[29.6, 46.4], [32.6, 46], [31.2, 44.6], [33.6, 44.2]]; // der de er når du får se dem
 const [EVENING, SINKS] = [0.42, [12, 80]]; // hvor mørkt det blir, der 1 er natt, og sekundene sola bruker på det
 const REST = { x: 31.5, z: 45.6 }; // steinen der det som er igjen etter de andre, ligger
 const MOURN = 11;          // så lenge sitter de der når dere kommer hjem
-const LURES = 60;          // sekunder hjemme før du får vite hva du kan gjøre, hvis du ikke har klatret ennå
+const LURES = 40;          // sekunder hjemme før du får vite hva du kan gjøre, hvis du ikke har klatret ennå
 const [COMES, OVER, BEAM, TAKES, GONE] = [1.2, 5.5, 5.5, 7, 11]; // sekunder etter at du kom opp på stubben: når UFO-en kommer, er over deg, slår på strålen, løfter deg, og er borte med deg
 const RISEN = 7;           // hvor høyt du løftes, i meter
 
@@ -93,6 +93,8 @@ export class Homecoming {
       if (this.walked > 1.1) { this.walked = 0; game.sound.once('steg'); }
     }
     this.last = head.clone();
+    this.step();
+    this.beckon();
     if (this.time > 1.4 && !this.said) { this.said = true; game.say(!this.lost.length ? 'Home!\nAll of us.' : ids.length ? 'Home.' : 'Home. Alone.', 4); }
     if (this.time > 6.5 && this.lost.length && !this.missed) { this.missed = true; game.say(`We miss ${this.lost.map((f) => f.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`.replace(/^We/, ids.length ? 'We' : 'You'), 5); }
     if (this.time > LURES && !this.lured && !this.blossom.busy && this.taken === undefined) { this.lured = true; game.say('Climb the stump!', 4); }
@@ -124,6 +126,25 @@ export class Homecoming {
       const far = Math.hypot(place.home.x - m.x, place.home.z - m.z);
       m.update(delta, head, far > 7.5 || (m.coming && far > 3) ? { ...place.home, close: 3 } : null);
     }
+  }
+
+  // På skjerm klatrer du når du går rett på stokken eller stubben, eller trykker mellomrom.
+  step() {
+    const { game: { keys, head, inVR } } = this;
+    if (inVR) return;
+    const at = Math.abs(head.z - LOG) < 1 || Math.hypot(head.x - STUMP.x, head.z - STUMP.z) < STUMP.r + 0.9;
+    const up = this.taken === undefined && (keys.has('Space') || (at && keys.has('KeyW')));
+    if (up) { keys.add('KeyV'); this.raised = true; } else if (this.raised) { keys.delete('KeyV'); this.raised = false; }
+  }
+
+  // Mango flyr foran deg til stubben når du har hatt tid til å være hjemme litt.
+  beckon() {
+    const { game } = this;
+    const { head } = game;
+    if (!this.lured || this.taken !== undefined) { game.beckon = null; return; }
+    const far = Math.hypot(STUMP.x - head.x, STUMP.z - head.z);
+    const k = Math.min(1, 4.2 / far);
+    game.beckon = (this.guide ??= new THREE.Vector3()).set(head.x + (STUMP.x - head.x) * k, k < 1 ? head.y + 0.1 : STUMP.top + 0.7, head.z + (STUMP.z - head.z) * k);
   }
 
   // En flat stein ved stien, med det de andre hadde på seg.
@@ -177,6 +198,8 @@ export class Homecoming {
   dispose() {
     const { game, before } = this;
     this.over = true;
+    game.beckon = null;
+    if (this.raised) game.keys.delete('KeyV');
     this.stone?.dispose();
     this.unlock.dispose();
     this.blossom.dispose();

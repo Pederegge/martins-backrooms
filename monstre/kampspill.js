@@ -1038,7 +1038,7 @@ export class FightGame extends ScareGame {
     this.crowd.stop(m);
     m.expose((m.kind.health >= 10 ? 0.8 : 1) * seconds / Math.sqrt(this.crowd.pace.firm ?? 1));
     m.voice.once('hyl3', 0.35, undefined, 1.3 * m.kind.pitch);
-    this.advise('lys', 'Hit the light!', 2.5);
+    this.advise('lys', 'Hit its\nglowing chest!', 2.5);
   }
 
   // Slaget er framme. Tar sverdet det imot?

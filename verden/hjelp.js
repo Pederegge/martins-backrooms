@@ -19,14 +19,17 @@ const FAINT = 0.3;          // og så tydelig er den i begynnelsen
 const [DRIFTS, RESTS] = [6, 9]; // så mange sekunder driver lysene forbi, og så lenge er det mørkt imellom
 const SOFT = 0.7;           // så sterke er lysene langs veien når tiden er ute. Når Mango viser vei, er de litt sterkere
 const WORDS = 5.5;          // sekunder til du får vite hva lysene er
-const [STUCK, AGAIN] = [60, 40]; // så mange sekunder uten å finne noe før Mango hjelper, og til den gjør det igjen
-const HARD = 35;            // og så lenge når du har mistet flere liv på banen, eller er helt ny i spillet
+const [STUCK, AGAIN] = [40, 25]; // så mange sekunder uten å finne noe før Mango hjelper, og til den gjør det igjen
+const FIRST = 7;            // og så fort kommer den på den aller første banen, til en som aldri har spilt
+const [ASIDE, TURNS, BESIDE] = [0.75, 0.62, 2]; // ser du en annen vei enn dit du skal, i radianer, kommer den fram så langt til siden for det du ser på, og så nær
+const HARD = 18;            // og så lenge når du har mistet flere liv på banen, eller er helt ny i spillet
 const CALLED = 9;           // i arenaen vet du hva du skal ta, men ikke hvor det er, så der kommer den fort
 const SOON = 6;             // etter at du har mistet et liv
-const [SHOWN, CLEAR, MOST] = [12, 0.6, 45]; // så lenge viser den vei når du ikke følger etter, så tydelig, og så lenge når du gjør det
+const [SHOWN, CLEAR, MOST] = [22, 0.6, 150]; // så lenge viser den vei når du ikke følger etter, så tydelig, og så lenge når du gjør det
 const [FRONT, OVER] = [4.2, 0.5]; // så langt foran deg flyr Mango, og så høyt over tingen når du er framme
 const [LEADS, SITS] = [22, 14]; // når tiden er ute: så lenge flyr den foran, og så lenge hviler den imellom
 const GASP = 20;            // sekunder med luft igjen når Mango svømmer til boblene
+const [WARNS, WAITS] = [30, 15]; // så sjelden sier Mango at et monster står i veien, og så lenge venter den
 const SKIM = -2.5;          // så høyt oppe svømmer den over noe stort
 const WELL = -11;           // så dypt i boblene peker den, i meter
 const FOUND = 1.6;          // er du så nær, viser de ikke lenger vei
@@ -78,9 +81,11 @@ export class Help {
     const { quest, bane } = this;
     const { chapter, dive, clues } = quest;
     if (this.gasping) return dive.springs.map(([x, z]) => new THREE.Vector3(x, WELL, z));
-    const gates = () => bane.things.filter((t) => t.type === 'portal' && (t.locked || quest.core)).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
+    const gates = () => bane.things.filter((t) => t.type === 'portal' && (t.locked || (quest.core && !quest.table))).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
     if (chapter) return chapter.found ? gates() : chapter.wanted ?? [];
-    if (quest.fight) return quest.fight.wanted;
+    const stone = quest.fight?.state === 'sverd' && this.game.sword?.stone;
+    if (stone) return [stone.clone().setY(stone.y + 0.8)];
+    if (quest.fight) return quest.fight.wanted ?? [];
     if (quest.needs) {
       const cells = quest.items.filter((i) => i.kind === 'celle' && !i.taken);
       return cells.length ? cells.map((i) => i.home) : quest.pod ? [quest.beside(quest.pod.position).setY(1)] : [];
@@ -90,7 +95,7 @@ export class Help {
       return dive.next ? [dive.next.home] : [];
     }
     if (quest.table) {
-      if (quest.key) return []; // da er det en stripe i gulvet
+      if (quest.key) return gates();
       const left = quest.items.filter((i) => i.kind === 'bit' && !i.taken);
       return left.length ? left.map((i) => i.home) : [quest.table.position.clone().setY(0.9)];
     }
@@ -131,10 +136,10 @@ export class Help {
     const { gasping } = this;
     const scared = game.feeling?.hunted && !quest.dive; // i havet er det alltid noe etter deg
     if (gasping && !this.left) this.still = Infinity;
-    const waits = quest.fight ? CALLED : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK;
+    const waits = quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK;
     if (quest.lives < this.lives) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
     this.lives = quest.lives;
-    if (quest.way && !quest.way.done) this.still = 0; // du er ikke kommet ut av lobbyen ennå
+    if ((quest.way && !quest.way.done) || quest.chapter?.arrival) this.still = 0; // du er ikke kommet ut av lobbyen ennå, eller ser på lastebilen
     else if (goals.length && !scared && !game.asleep) this.still += delta;
     if (!this.left) {
       this.lead = null;
@@ -154,9 +159,20 @@ export class Help {
     this.drift();
     // Kommer du nærmere, blir den med deg videre.
     if (this.far < this.near - 0.5 && this.led < MOST) Object.assign(this, { near: this.far, left: Math.max(this.left, SHOWN * 0.7) });
-    this.fly(!scared && this.left > 0);
+    this.fly(!scared && this.left > 0 && !this.wary(delta));
     this.shine(this.left && this.goal !== quest.chapter?.door ? goals.filter((g) => this.goal && g.distanceTo(this.goal) < 0.1) : []);
     if (!this.left) this.mesh.visible = false;
+  }
+
+  // Står det et monster i veien, venter Mango på skulderen din litt, i stedet for å lede deg rett i det.
+  wary(delta) {
+    const { quest, game, path } = this;
+    this.warned = Math.max(0, (this.warned ?? 0) - delta);
+    if (!quest.table) return false;
+    const there = (game.monsters ?? []).some(({ hunter: h }) => h.state !== 'ute' && h.state !== 'borte' && !(h.wait > 0) && Math.hypot(h.x - game.head.x, h.z - game.head.z) < 12
+      && path.slice(0, 5).some((p) => Math.hypot(p.x - h.x, p.z - h.z) < 3));
+    if (there && !this.warned) { this.warned = WARNS; game.say('Wait!\nMonster ahead.', 3); }
+    return there && this.warned > WARNS - WAITS;
   }
 
   // Der Mango skal være når den flyr foran: så langt fram langs veien som du kan se, og over tingen når du er nesten framme.
@@ -175,7 +191,7 @@ export class Help {
         const t = Math.min(1, (Math.min(long, left) * i) / steps / (long || 1));
         ahead.lerpVectors(from, p, t);
         ahead.y = this.open ? ahead.y : bane.groundAt(ahead.x, ahead.z) + up - 0.12;
-        if (!this.sees(ahead)) return;
+        if (!this.sees(ahead)) { this.greet(); return; }
         spot.copy(ahead);
       }
       left -= long;
@@ -183,6 +199,35 @@ export class Help {
       from = p;
     }
     if (goal.distanceTo(spot) < 0.9) spot.set(goal.x, goal.y + OVER, goal.z);
+    this.skirt();
+    this.greet();
+  }
+
+  // Står det noe stort i veien, flyr Mango rundt det på den siden der du får plass, i stedet for over.
+  skirt() {
+    const { game: { head }, bane, lead } = this;
+    if (this.open || !bane.furniture || bane.furniture.clear(head.x, head.z, lead.x, lead.z, 0.3)) return;
+    const way = bane.furniture.way(bane, head, lead, 0.5, 0.36);
+    if (!way) return;
+    const [dx, dz] = [way.x - head.x, way.z - head.z];
+    const far = Math.max(1.3, Math.hypot(dx, dz)) / (Math.hypot(dx, dz) || 1);
+    lead.set(head.x + dx * far, lead.y, head.z + dz * far);
+  }
+
+  // Er veien bak deg, flyr Mango inn i kanten av det du ser. Snur du deg mot den, flytter den seg videre, og slik drar den deg rundt.
+  greet() {
+    const { game: { head, forward }, lead } = this;
+    const [dx, dz] = [lead.x - head.x, lead.z - head.z];
+    if (Math.hypot(dx, dz) < 0.6) return;
+    const facing = Math.atan2(forward.x, forward.z);
+    const off = Math.atan2(dx, dz) - facing;
+    const turn = Math.atan2(Math.sin(off), Math.cos(off));
+    if (Math.abs(turn) < ASIDE) return;
+    const at = facing + Math.sign(turn) * TURNS;
+    for (const far of [BESIDE, BESIDE * 0.55]) {
+      ahead.set(head.x + Math.sin(at) * far, head.y - 0.12, head.z + Math.cos(at) * far);
+      if (this.sees(ahead)) { lead.copy(ahead); return; }
+    }
   }
 
   sees(p) {
@@ -294,7 +339,7 @@ export class Help {
     const whole = spans.reduce((a, b) => a + b, 0);
     const run = Math.min(LONG, whole);
     const passing = this.on ? smooth(DRIFTS - (time % (DRIFTS + RESTS)), 0, 1.5) * smooth(time % (DRIFTS + RESTS), 0, 1.5) : 1;
-    const shown = (this.on ? SOFT : 1.2) * passing * much * smooth(head.distanceTo(goal), FOUND, FOUND + 1.4);
+    const shown = (this.on ? SOFT : this.quest.table ? 0.5 : 1.2) * passing * much * smooth(head.distanceTo(goal), FOUND, FOUND + 1.4);
     const up = head.y - bane.groundAt(head.x, head.z);
     for (let i = 0; i < MANY; i++) {
       const part = (i / MANY + (time * PACE) / LONG + 0.03 * Math.sin(i * 5)) % 1;

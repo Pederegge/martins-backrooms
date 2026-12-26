@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { readPass, sign } from '../bevis.js';
 
-const ORIGINS = ['https://pederegge.github.io'];
+const ORIGINS = ['https://pederegge.github.io', 'https://apeduction.com', 'https://www.apeduction.com', 'https://apeduction-prove.apeduction.workers.dev'];
 const SEATS = 4;               // så mange i hvert rom
 const PROTO = 1;               // økes når meldingene endres, så gamle og nye utgaver ikke havner i samme rom
 const LONGEST = 4000;                 // tegn i en melding
