@@ -5,13 +5,12 @@ import { dusk } from './lys.js';
 import * as look from './flater.js';
 import { House, lid, windows } from './hus.js';
 import { country, trees } from './utenfor.js';
+import { buildMeadow, lanterns } from './eng.js';
 
 const FENCE = 7;        // høyden på kraftfeltet ytterst
 const TUFTS = 2300;
-const FLOWERS = 700;
 const BANKS = { many: 46, size: (r) => [7 + 5 * r, 1.7 + 1.3 * r], lift: 0.75 };
 const WAITING = { many: 16, size: (r) => [1, 2.3 + 0.5 * r], lift: 0 };
-const PETALS = [[1, 0.95, 0.9], [1, 0.25, 0.45], [1, 0.8, 0.1], [0.55, 0.35, 1], [1, 0.45, 0.1]];
 
 // Like tall hver gang, så gresset står på samme sted.
 const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -21,6 +20,7 @@ export const HOUSE_COLOURS = ['yellow', 'red', 'blue', 'pink'];
 
 export function buildOutdoors(parts, bane, set) {
   parts.base = 0;
+  const lamps = lanterns(bane, parts.light);
   const meshes = [];
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (bane.outdoorsAt(x, y)) grassCell(parts, bane, x, y);
   for (const hill of bane.hills) if (hill.ghost) ghostHill(parts, hill);
@@ -32,10 +32,12 @@ export function buildOutdoors(parts, bane, set) {
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (bane.floorAt(x, y) && !bane.outdoorsAt(x, y) && !roofed(x, y)) lid(parts, bane, x, y);
   country(parts, bane, `floor${GRASS}`);
   meshes.push(trees(bane, set.tree));
+  const life = buildMeadow(parts, bane, set, lamps);
+  bane.ground = life.ground;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
   sky.frustumCulled = false;
   sky.renderOrder = 10; // etter alt som er tett, så brillene slipper å regne ut skyer bak hus og bakker
-  meshes.push(sky, look.billboards(grassTufts(bane, parts.light), set.tufts), look.billboards(meadow(bane), set.flowers), look.billboards(scatter(bane, BANKS, 3), look.banks()), look.billboards(scatter(bane, WAITING, 11), look.standing()));
+  meshes.push(sky, look.billboards(grassTufts(bane, parts.light), set.tufts), ...life.meshes, look.billboards(scatter(bane, BANKS, 3), look.banks()), look.billboards(scatter(bane, WAITING, 11), look.standing()));
   const fence = panes(bane, (x, y) => bane.outdoorsAt(x, y), (x, y) => !bane.floorAt(x, y), FENCE);
   if (fence) meshes.push(new THREE.Mesh(fence, look.field([0.12, 0.7, 0.35], 0.16)));
   return meshes;
@@ -136,20 +138,6 @@ function scatter(bane, { many, size, lift }, seed) {
     if (!bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL))) continue;
     const r = roll(i + seed + 0.77);
     out.push({ place: [x, bane.groundAt(x, z) + lift, z, roll(i + seed + 0.41)], size: size(r) });
-  }
-  return out;
-}
-
-// Blomster i små flokker.
-function meadow(bane) {
-  const out = [];
-  for (let i = 0; i < FLOWERS; i++) {
-    const flock = Math.floor(i / 7);
-    const x = roll(flock * 3 + 0.21) * SIZE * CELL + (roll(i * 5 + 0.4) - 0.5) * 3;
-    const z = roll(flock * 3 + 1.13) * SIZE * CELL + (roll(i * 5 + 2.6) - 0.5) * 3;
-    if (!bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL))) continue;
-    const size = 0.2 + 0.14 * roll(i + 0.77);
-    out.push({ place: [x, bane.groundAt(x, z) - 0.02, z, roll(i + 0.31)], size: [size, size * 1.7], tint: [...PETALS[flock % PETALS.length], 0] });
   }
   return out;
 }
