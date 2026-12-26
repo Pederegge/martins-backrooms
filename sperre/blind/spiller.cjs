@@ -1,18 +1,19 @@
 // Lar en agent spille uten å se koden eller fasiten: bare bildet, beskjedene og hvilke lyder som høres hvorfra. Se LESMEG.md.
-// Start:  node sperre/blind/spiller.cjs <port> <bane, modus:navn eller ny> [bildemappe] [frø]
+// Start:  node sperre/blind/spiller.cjs <port> <bane, modus:navn, flukt, ny eller ruinbyen:{"stage":"strand"}> [bildemappe] [frø]
 // Spill:  curl -s localhost:<port> -d 'turn 90, run 3, click, wait 2'
 const http = require('http'), fs = require('fs'), path = require('path');
 const { open } = require('../lib.cjs');
 const [port, what, dir = `/tmp/blind/${what}`, seed = 1] = process.argv.slice(2);
-const HELP = `forward/back/left/right <sek>, run <sek>, turn <grader, minus er venstre>, tilt <grader opp>, level, click, hold <sek>, rightclick, key <K> [sek], wait <sek>, around`;
+const HELP = `forward/back/left/right <sek>, run <sek>, turn <grader, minus er venstre>, tilt <grader opp>, level, click, hold <sek>, rightclick, key <K> [sek], wait <sek>, follow <sek> (gå etter fuglen, bare når du ser den fly), around`;
 const WALK = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD' };
 const code = (k) => (/^[a-z]$/i.test(k) ? `Key${k.toUpperCase()}` : /^\d$/.test(k) ? `Digit${k}` : { space: 'Space', shift: 'ShiftLeft', enter: 'Enter', esc: 'Escape' }[k.toLowerCase()] ?? k);
 const MOST = 20;                     // sekunder i ett steg
 
 (async () => {
   fs.mkdirSync(dir, { recursive: true });
-  const [kind, name] = what.split(':');
+  const [kind, name] = what === 'flukt' ? ['romskip'] : what.split(':');
   const s = await open({ ...(kind === 'modus' ? { mode: name } : what === 'ny' ? { fresh: true } : { map: kind, over: name ? JSON.parse(what.slice(kind.length + 1)) : {} }), seed: +seed, quiet: true });
+  if (what === 'flukt') await s.ev(() => T.game.quest.launch()); // flukten og hjemkomsten
   // Lydene får retning og avstand, slik du ville hørt dem i brillene.
   await s.ev(() => {
     T.heard = []; T.frames = [];
@@ -32,6 +33,8 @@ const MOST = 20;                     // sekunder i ett steg
     const wrap = (o, f, at) => { const was = o[f]; if (was) o[f] = function (n, p, ...r) { if (typeof n === 'string') put(n, at ? p : null); return was.call(this, n, p, ...r); }; };
     T.ears = () => { const o = g.sound; if (!o || o.listened) return; o.listened = true; wrap(o, 'from', true); wrap(o, 'hold', true); wrap(o, 'once'); wrap(o, 'voiced'); };
     T.ears();
+    // Monstrene har sin egen stemme utenom lydene over. Den høres når de er i gang i nærheten.
+    T.near = () => { for (const h of g.hunters ?? []) { const far = Math.hypot(h.x - g.head.x, h.z - g.head.z); if (far < 12 && h.state !== 'ute' && !(h.wait > 0)) put(h.state === 'jager' ? 'monsteret knurrer og løper' : 'monsterskritt', { x: h.x, z: h.z }); } };
     T.snap = async () => { const i = new Image(); i.src = T.draw(); await i.decode(); T.frames.push(i); };
     // Alle bildene fra dette steget på ett ark, i rekkefølge.
     T.sheet = () => {
@@ -47,7 +50,7 @@ const MOST = 20;                     // sekunder i ett steg
   let [n, said] = [0, 0], busy = Promise.resolve();
   const spend = async (sec, snaps) => { // går det lenge, tas det bilder underveis
     const parts = Math.max(1, Math.min(4, Math.round(sec / 3)));
-    for (let i = 0; i < parts; i++) { await s.run(sec / parts); await s.ev(() => T.ears()); if (snaps && i < parts - 1) await s.ev(() => T.snap()); }
+    for (let i = 0; i < parts; i++) { await s.run(sec / parts); await s.ev(() => T.ears()); await s.ev(() => T.near()); if (snaps && i < parts - 1) await s.ev(() => T.snap()); }
   };
   const act = async (line) => {
     const [word, one, two] = line.trim().split(/\s+/);
@@ -56,7 +59,20 @@ const MOST = 20;                     // sekunder i ett steg
     const mouse = async (b, sec) => { await s.ev((b) => { T.mouse('mousedown', b); if (!b) T.mouse('click', 0); }, b); await spend(sec); await s.ev((b) => T.mouse('mouseup', b), b); await s.run(0.3); };
     if (WALK[word]) await press([WALK[word]], sec);
     else if (word === 'run') await press(['KeyW', 'ShiftLeft'], sec);
-    else if (word === 'key') await press([code(one)], Math.min(MOST, +two || 0.15));
+    // Går etter fuglen slik øynene dine ville gjort: bare så lenge du ser den.
+    else if (word === 'follow') {
+      const seen = await s.ev(() => { T.lost = 0; T.trailed = 0; T.each = (dt) => {
+        const { head, forward, mate, bane } = T.game, to = mate?.at;
+        const far = to ? Math.hypot(to.x - head.x, to.z - head.z) : 99;
+        const see = mate?.away && far < 25 && ((to.x - head.x) * forward.x + (to.z - head.z) * forward.z) / (far || 1) > 0.55;
+        T.lost = see ? 0 : T.lost + dt;
+        if (!see) { if (T.lost > 0.6) T.keys(''); return; }
+        T.trailed += dt; T.face(to.x, to.z, T.game.under ? to.y : null); T.keys(far > 0.5 ? 'KeyW' : '', far > 3 ? 'ShiftLeft' : '');
+      }; return true; });
+      await spend(sec, true);
+      const t = await s.ev(() => { T.each = null; T.keys(''); return T.trailed; });
+      if (t < 0.3) return 'Du ser ikke fuglen fly noe sted nå.';
+    } else if (word === 'key') await press([code(one)], Math.min(MOST, +two || 0.15));
     else if (word === 'click') await mouse(0, 0.1);
     else if (word === 'hold') await mouse(0, sec);
     else if (word === 'rightclick') await mouse(2, 0.1);

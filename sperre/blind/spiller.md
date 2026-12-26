@@ -10,7 +10,7 @@ Du spiller et spill du aldri har sett før. Du får bare se bildene, lese beskje
 ## Slik spiller du
 `curl -s localhost:<port> -d 'turn 90, run 3, wait 2'` og så ser du på bildet i `bilde` med Read. Står det flere bilder på arket, er de i rekkefølge, 1 først. Du kan skrive flere ting etter hverandre med komma. `around` ser hele veien rundt: foran, høyre, bak, venstre.
 
-`forward/back/left/right <sek>`, `run <sek>`, `turn <grader>` (minus er venstre), `tilt <grader opp>`, `level`, `click`, `hold <sek>`, `rightclick`, `key <tast> [sek]`, `wait <sek>`.
+`forward/back/left/right <sek>`, `run <sek>`, `turn <grader>` (minus er venstre), `tilt <grader opp>`, `level`, `click`, `hold <sek>`, `rightclick`, `key <tast> [sek]`, `wait <sek>`. Ser du den gule fuglen fly foran deg og vil gå etter den, skriver du `follow <sek>`. Det virker bare så lenge du faktisk ser den.
 
 Prøven er på en skjerm, ikke i briller. At musa og tastene er rare, er ikke en feil i spillet. Verden står stille mens du tenker.
 Bruk høyst så mange kommandoer som du får beskjed om. Tar det slutt, stopper du der du er.
