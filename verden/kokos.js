@@ -12,7 +12,8 @@ import { COCONUTS as C } from './lett.js';
 import { beat, giveBack, recordOf, setAside } from './moduser.js';
 import { MOODS, Pile, falling, grit, picture } from './ruinlys.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
-import { enter, openList } from './toppliste.js';
+import { enter, leaderOf, openList } from './toppliste.js';
+import { signing } from './navn.js';
 import { bush, leaf, planks } from './tretopp.js';
 import { outside } from './vakter.js';
 
@@ -369,7 +370,7 @@ class Coconut extends Throwing {
 
   update(delta, hands) {
     this.wait -= delta;
-    if (!this.game.inVR && !this.held.mus && this.wait <= 0) this.take('mus');
+    if (!this.game.inVR && !this.game.entering && !this.held.mus && this.wait <= 0) this.take('mus');
     super.update(delta, hands);
     this.held.mus?.position.set(0.34, -0.3, -0.8).applyMatrix4(this.game.camera.matrixWorld);
   }
@@ -450,7 +451,15 @@ export class Coconuts {
     game.sound.prepare?.('kokos', 'kast', 'horn', 'jubel', 'ping', 'eksplosjon', 'metall', 'skrogslag', 'nokkel', 'publikum-gisp', 'publikum-bra');
   }
 
-  get hello() { return this.game.inVR ? 'Squeeze to grab a coconut.\nThrow it at the gong!' : 'Click to throw.\nHit the gong!'; }
+  get hello() { return ''; } // teach sier det når vi vet om du har briller på
+
+  // Hvordan man kaster. Starter du fra forsiden, er kapittelet laget før brillene er i gang.
+  teach() {
+    const { game } = this;
+    if (game.entering || this.told === game.inVR) return;
+    this.told = game.inVR;
+    if (this.state === 'klar') game.say(game.inVR ? 'Squeeze to grab a coconut.\nThrow it at the gong!' : 'Click to throw.\nHit the gong!', 6);
+  }
 
   fresh(name) { return { name, score: 0, streak: 0, hits: 0, thrown: 0 }; }
 
@@ -585,11 +594,12 @@ export class Coconuts {
     this.stood = bane.under(head.x, head.z, DECK[4]) ? DECK[4] : null;
     if (head.y < bane.kill) this.fall();
     this.group.visible = true;
-    this.throwing.update(game.trip ? 0 : delta);
+    this.throwing.update(game.trip || (signing() && !game.inVR) ? 0 : delta);
     this.apes.update(delta);
     for (const t of [...this.targets]) if (t.update(delta)) { t.remove(); this.targets.splice(this.targets.indexOf(t), 1); }
     this.marks.update(delta);
     this.swingGong(delta);
+    this.teach();
     if (this.state === 'teller') this.count(delta);
     else if (this.state === 'runde') this.play(delta);
     else if (this.state === 'slutt' && (this.wait -= delta) <= 0) this.state = 'klar';
@@ -663,7 +673,8 @@ export class Coconuts {
     const { board, state, you } = this;
     board.wait -= delta;
     const table = this.table;
-    const seen = [state, Math.ceil(this.time), you.streak, ...table.map((p) => p.name + p.score)].join();
+    this.first = leaderOf('kokos');
+    const seen = [state, this.first?.who, this.first?.text, Math.ceil(this.time), you.streak, ...table.map((p) => p.name + p.score)].join();
     if (seen === board.seen || board.wait > 0) return;
     board.seen = seen;
     board.wait = 0.2;
@@ -675,7 +686,7 @@ export class Coconuts {
     write(pen, running ? String(Math.ceil(this.time)) : over ? String(you.score) : '1 MIN', 34, 146, 130, running && this.time <= 10 ? BAD : ON, { weight: 800 });
     const times = this.times(you);
     write(pen, running ? (times > 1 ? `COMBO x${times}` : 'HIT 3 IN A ROW') : 'HIT THE GONG', 34, 252, times > 1 && running ? 58 : 40, running && times > 1 ? '#ff9a4a' : '#ffc94d', { weight: 800 });
-    write(pen, this.best ? `BEST ${this.best}` : 'NO RECORD YET', 34, 314, 38, DIM, { weight: 700 });
+    write(pen, this.first ? `LEADER ${this.first.who} ${this.first.text}` : 'NO LEADER YET', 34, 314, 34, this.first ? '#ffc94d' : DIM, { weight: 700 });
     pen.fillStyle = DIM;
     pen.fillRect(452, 26, 3, 300);
     table.forEach((p, i) => {

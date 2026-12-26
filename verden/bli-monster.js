@@ -7,6 +7,7 @@ import { Curtains, Gate, halls } from './ganger.js';
 import { Prey } from './bytte.js';
 import { PREY } from './lett.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
+import { enter, openList } from './toppliste.js';
 
 // Monstrene du er etter tur. speed er farten din, reach hvor langt unna du kan ta en ape, og roar hvor langt brølet når.
 const BEASTS = [
@@ -49,6 +50,7 @@ export class BeTheMonster {
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     setAside(quest);
+    openList('monsteret');
     this.curtains = new Curtains(bane, this.group);
     this.gate = new Gate(bane, this.group);
     this.gate.set(true);
@@ -153,6 +155,7 @@ export class BeTheMonster {
     const { game, round, caught } = this;
     this.last = { round, caught, better: caught > 0 && beat('monsteret', { caught, round }) };
     this.over = OVER;
+    enter('monsteret', { caught, round });
     this.caught = 0;
     game.say(`${this.last.better ? 'New record!' : 'Time is up.'}\n${caught} ${caught === 1 ? 'chimp' : 'chimps'} caught`, 6);
     game.sound.once('horn');
@@ -251,7 +254,7 @@ export class BeTheMonster {
 
   leave() {
     this.gone = true;
-    if (this.caught) beat('monsteret', { caught: this.caught, round: this.round });
+    if (this.caught) { beat('monsteret', { caught: this.caught, round: this.round }); enter('monsteret', { caught: this.caught, round: this.round }); }
     this.prey.dispose();
     this.curtains.dispose();
     giveBack(this.quest);

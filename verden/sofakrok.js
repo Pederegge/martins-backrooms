@@ -10,7 +10,8 @@ import { paint, roomPaint } from './hatter.js';
 import { Console } from './retro/konsoll.js';
 import { Pipes } from './retro/pipelyd.js';
 import { COLOURS, H, W } from './retro/piksler.js';
-import * as scores from './toppliste.js';
+import { enter, leaderOf, openList } from './toppliste.js';
+import { signing } from './navn.js';
 
 const MID = -1.25;                 // midten av TV-en og sofaen
 const [SOFA, TV] = [10, 11.62];    // hvor langt ut i rommet de står
@@ -97,8 +98,8 @@ export class SofaCorner {
     Object.assign(this, { game, group, lobby, time: 0, rest: 12, seated: null, show: null, buttons: {}, clicked: false, mood: [0, 0] });
     this.console = new Console({
       say: (name, more) => this.hear(name, more),
-      leader: (key) => scores.leaderOf?.(key),
-      onRun: (key, run) => { scores.openList(key); scores.enter(key, run); },
+      leader: (key) => leaderOf(key),
+      onRun: (key, run) => { openList(key); enter(key, run); },
     });
     this.pipes = new Pipes(group.localToWorld(V(MID, 0.8, TV - 0.3)).toArray());
     this.build();
@@ -408,10 +409,14 @@ export class SofaCorner {
     this.mood = this.mood.map((m) => m - Math.sign(m) * Math.min(Math.abs(m), delta * 0.6));
     if (this.seated) {
       if (this.sword) this.sword.visible = false;
-      if (!game.inVR && game.keys.has('KeyX')) this.leaving = true;
+      const at = this.group.worldToLocal(game.head.clone());
+      if ((!game.inVR && game.keys.has('KeyX')) || Math.hypot(at.x - MID, at.z - SOFA) > 1.3) this.leaving = true; // også om du går fra den i stua
       if (this.leaving || this.lobby.panic > 0) { this.leaving = false; this.getUp(); }
     } else this.pass(delta);
     if (this.lobby.panic > 0) { this.free(); this.rest = 20; }
+    // Mens du velger bokstavene til topplista, skal spillet vente. Knappen du trykker der, teller ikke her.
+    machine.paused = Boolean(this.seated) && signing();
+    if (machine.paused) { this.buttons = {}; machine.was = { a: true, b: true, c: true }; }
     // En ape som er på vei, skal rekke å sette seg før kampen begynner.
     machine.waiting = this.pads.some(({ by }) => by?.act?.name === 'couch' && !by.act.seated && by.act.time < LATE);
     const eye = game.head.distanceTo(this.group.localToWorld(V(MID, 0.8, SOFA)));
