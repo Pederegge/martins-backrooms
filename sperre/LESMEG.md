@@ -16,6 +16,7 @@ Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen t
 - Bilder: et bilde som er blitt helt ensfarget. Andre endringer kommer på arket og må ses på.
 - Historien: roboten kommer ikke fra introen og hjem igjen på tre forsøk.
 - Moduser: en modus på tavla starter ikke, eller har ingen vei hjem.
+- Samleboka: noe som kan samles, slås, bygges eller låses opp, er ikke med i boka i lobbyen, eller mangler bilde. Prøves alene med `node sperre/boka.cjs` på noen sekunder.
 
 ## Hva den ikke ser
 
@@ -24,3 +25,5 @@ Den simulerte brillen har ikke skjermkortet til en Quest 3. Hakking, kvalme, lyd
 ## Når noe nytt kommer til
 
 Nye steder i `verden/tester.js` og nye moduser i `verden/moduser.js` prøves av seg selv. En ny bane i historien trenger en robot i `hele.cjs`. Endrer du hvordan en bane løses, må roboten endres i samme pull request.
+
+Nytt som kan samles, trenger en linje i `verden/samlebok-liste.js` og et bilde fra `node verden/verktoy/bokbilder.cjs`. Skal det ikke være med, skrives det i `SKIP` i `boka.cjs` med en grunn.

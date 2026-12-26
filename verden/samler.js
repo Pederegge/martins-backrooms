@@ -3,13 +3,11 @@
 import { begun, blank, note, seen, stamp } from './funn.js';
 import { foundAll } from './nuggets.js';
 import { stamp as bought, tell } from './oppgaver.js';
-import { ALL, CHAPTERS, PRIZES, TOTAL, countAll, countOf, sizeOf } from './samlebok-liste.js';
+import { ALL, CHAPTERS, KNOWN, PRIZES, TOTAL, countAll, countOf, sizeOf } from './samlebok-liste.js';
 import { goldFound } from './villfunn.js';
 
 const EVERY = 0.5; // sekunder mellom hver gang det sjekkes
 const SHARP = [[2, 'utstyr-snurr'], [4, 'utstyr-lyn']]; // deler på sverdet, og hva det kan da
-
-const KNOWN = new Set(ALL.map((i) => i.id));
 
 export class Collector {
   constructor(game) { Object.assign(this, { game, wait: 1, was: '', many: 0, full: null }); }
@@ -36,7 +34,33 @@ export class Collector {
     if (game.loose?.held?.long) got.push('utstyr-spyd');
     if (game.banner || quest.lobby?.hammer?.side) got.push('utstyr-hammer');
     for (const id of skills?.owned?.keys() ?? []) got.push(`evne-${id}`);
+    this.story(got, quest);
+    if (quest.chapter) this.places(got, quest.chapter, key);
     note(...got.filter((id) => KNOWN.has(id)));
+  }
+
+  // Skattene i historien.
+  story(got, quest) {
+    for (const { kind, id, taken } of quest.items) if (taken) got.push(id === undefined ? `skatt-${kind}` : `skatt-${kind}-${id}`);
+    if (quest.core) got.push('skatt-kjerne');
+    for (const i of quest.dive?.found ?? []) got.push(`skatt-perle-${i}`);
+    if (quest.dive && quest.dive.found.size >= quest.dive.many) got.push('monster-aal');
+  }
+
+  // Det som bare finnes på én bane: ting å kaste og slå med, dyrene og det du bygger.
+  places(got, chapter, key) {
+    const { throwing, guards, gathering, smithy, critters, hut } = chapter;
+    if ((throwing?.thrown ?? chapter.nuts?.thrown) > 0) got.push(key === 'ruinbyen' ? 'utstyr-stein' : 'utstyr-kokos');
+    if (chapter.pipe?.owned) got.push('utstyr-ror');
+    if (key === 'oya') {
+      if (chapter.owned) got.push('utstyr-busk');
+      if (guards?.some((g) => !g.up)) got.push('monster-vakt');
+    }
+    if (gathering?.tool.visible) got.push(gathering.sharp ? 'utstyr-steinspyd' : 'utstyr-klubbe');
+    if (smithy?.has) got.push('utstyr-bambusbue');
+    for (const a of critters?.animals ?? []) if (a.loved > 0) got.push(`dyr-${a.kind}`);
+    if (critters?.eel.loved > 0) got.push('dyr-noodle');
+    for (const p of hut?.parts.values() ?? []) if (p.born >= 0) got.push(`del-${p[0]}`); // de som sto der fra før, har du ikke bygget
   }
 
   // Sier fra når en premie venter eller en side er full. Alt annet står i boka når du kommer hjem.

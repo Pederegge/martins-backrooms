@@ -27,7 +27,7 @@ const ROPE = [1.7, 1.35, 0.8];
 const FLINT = [0.62, 0.66, 0.7];
 
 // En bue av bambus og bast, med piler av bambus og stein. Den svarer på det samme som buen i bue.js.
-function bambooBow(material) {
+export function bambooBow(material) {
   const root = new THREE.Group();
   const grip = new Pile();
   grip.tube([0, -0.1, 0], [0, 0.12, 0], 0.021, ROPE, 9);
