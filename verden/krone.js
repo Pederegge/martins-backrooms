@@ -95,6 +95,7 @@ export function map(portal) {
     trunks: [], things: [{ type: 'portal', ...HOME, colour: 'gronn', to: 'jungel' }],
   });
   bane.air = 'dag';
+  bane.bare = true; // ingen armbånd her heller, som i jungelen
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Crown(quest, Boolean(portal?.first));
   return bane;

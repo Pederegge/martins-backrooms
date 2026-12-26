@@ -4,6 +4,7 @@
 // Alt er i meter. x går mot øst og z mot sør. Leiren er i midten, lagunen i nord, byggeplassen i vest, kjempetrærne i øst,
 // soppskogen i sørøst og ruinene i sørvest.
 import { CELL } from './bane.js';
+import { addSecrets } from './skjult.js';
 import { Height } from './hemmelig.js';
 import { Terrain, bumps } from './terreng.js';
 
@@ -359,6 +360,7 @@ export function trunksOf() {
 export async function wildMap({ name, key, start, gate, chapter }) {
   const { build } = await import('./villbygg.js');
   const bane = new Wild({ name, key, start, pieces: PIECES, trunks: trunksOf(), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
+  addSecrets(bane);
   bane.air = 'dag';
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = chapter;
