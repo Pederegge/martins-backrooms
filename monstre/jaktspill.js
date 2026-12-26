@@ -620,7 +620,7 @@ export class HuntGame extends FightGame {
     if (this.lag.left > 0) delta *= this.lag.much;
     const cell = [Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL)];
     const player = {
-      x: this.head.x, z: this.head.z, running: this.me.speed > 2.7,
+      x: this.head.x, z: this.head.z, running: this.me.speed > (this.inVR ? 2.2 : 2.7), // med armene i VR er man sjelden like rask som på skjermen
       hidden: this.skills.active('usynlig') || Boolean(this.quest?.chapter?.unseen), sheltered: Boolean(this.bane.sheltered?.(...cell)),
       guard: (m) => this.sword.owned && !this.laidDown && this.parry(m),
       lifted: this.head.y - (this.bane.groundAt?.(this.head.x, this.head.z) ?? 0) > EYES + 0.2, // du er i lufta
