@@ -157,7 +157,7 @@ export class Intro extends Film {
     place.free = board ? (x, z) => this.open(x, z) && !inFront(x, z, head, board) : this.open;
     if (lessons.choice) { for (const m of this.mates) m.update(delta, head, null); return; }
     if (!this.mates.length) return;
-    this.leaders ??= new Leaders(game, { mates: this.mates, cuddle: this.cuddle, puddle, lessons });
+    this.leaders ??= new Leaders(game, { mates: this.mates, cuddle: this.cuddle, puddle, lessons, bane: this.bane, group: this.world });
     this.leaders.update(delta);
   }
 
