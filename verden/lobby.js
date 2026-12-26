@@ -14,6 +14,7 @@ import { fan, fit, loadFittings } from './ombord.js';
 import { Pals } from './lobbyaper.js';
 import { NuggetBoard, crown } from './samling.js';
 import { BLOCKS, SofaCorner } from './sofakrok.js';
+import { MONSTERS, nameOf } from './slagene.js';
 import { leads } from './toppliste.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
@@ -35,8 +36,9 @@ const DECK = [0.5, 0.31, 0.28]; // rødt lys på maskinene bak speilet, litt lys
 const BLUE = [0.36, 0.42, 0.52];
 const GREEN = [0.38, 0.46, 0.38];
 
-const NAMES = { vanlig: 'THE THIN ONE', liten: 'THE CREEP', stor: 'THE BIG ONE', sag: 'THE SAW', kriger: 'THE WARRIOR', kjempe: 'THE GIANT', kryper: 'THE CRAWLER', hornet: 'THE HORNED', spytter: 'THE SPITTER' };
-const SPECIMENS = ['vanlig', 'sag', 'stor', 'hornet']; // de du kan være
+const ROW = 0.24;              // meter mellom linjene på monstertavla
+const DOTS = 683;              // og punkter per meter på den
+const [ROWS, COLUMNS] = [5, 2]; // så mange monstre står det på hver side av tavla
 const BUTTONS = [[LAMP, 'MAP'], [LAMP, 'THEM'], [LAMP, 'YOU'], [WARN, 'DO NOT PRESS']];
 
 const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skapene, de samme som i verktoy/teknikk.py
@@ -540,7 +542,7 @@ export class Lobby {
     this.apes = new ApeWall(this.game, this.wall(this.group, 1.5, 0, 0));
     this.apes.onChoose = () => {
       if (!this.mirror.mask) return;
-      this.mirror.mask = null;
+      this.mirror.mask = this.game.wish = null;
       this.game.dress(null);
       this.drawMonsters();
     };
@@ -676,53 +678,73 @@ export class Lobby {
     this.computerAt = new THREE.Vector2(2.7, -7.3);
   }
 
-  // Den innerste fløyen til venstre: tavla med monstrene. Velg ett, og se deg i speilet.
+  // Den innerste fløyen til venstre: tavla med alle monstrene, noen på hver side. Velg ett, og se deg i speilet.
   makeMonsterBoard() {
-    this.choices = [...SPECIMENS, null];
     const g = this.wall(this.hidden, -WING, -7, Math.PI / 2);
-    const tall = 0.3;
-    const top = 0.45 + this.choices.length * tall;
+    const top = 0.45 + (ROWS + 1) * ROW;
     const frame = piece('kontroll', 'ramme', { light: GREEN });
     frame.position.y = (top - 0.1) / 2 + 0.3;
     frame.scale.y = (top - 0.1) / 1.9;
     g.add(frame);
-    this.monsterBoard = this.board(g, [1.5, top - 0.1], [768, Math.round(512 * (top - 0.1))], [0, (top - 0.1) / 2 + 0.3, 0.04], () => {});
-    this.masks = new Buttons(this.game, this.choices.map((m, i) => {
-      const button = this.button(g, m ? WARN : LAMP, new THREE.Vector3(0.58, this.rowHeight(i), 0.062));
+    this.monsterBoard = this.board(g, [1.5, top - 0.1], [1024, Math.round(DOTS * (top - 0.1))], [0, (top - 0.1) / 2 + 0.3, 0.04], () => {});
+    // Knappene er de samme på alle sidene. De to nederste er deg selv og neste side.
+    const spots = Array.from({ length: ROWS * COLUMNS }, (_, i) => [WARN, Math.floor(i / ROWS), i % ROWS]);
+    this.masks = new Buttons(this.game, [...spots, [LAMP, 0, ROWS], [LAMP, 1, ROWS]].map(([colour, column, row]) => {
+      const button = this.button(g, colour, new THREE.Vector3(column ? 0.65 : -0.09, this.rowHeight(row), 0.062));
       button.mesh.rotation.x = Math.PI / 2;
       button.wall = true;
       return button;
     }));
+    this.leaf = 0;
     this.drawMonsters();
   }
 
-  rowHeight(i) { return 0.48 + (this.choices.length - 1 - i) * 0.3; }
+  rowHeight(row) { return 0.48 + (ROWS - row) * ROW; }
+
+  get leaves() { return Math.ceil(MONSTERS.length / (ROWS * COLUMNS)); }
+
+  // Monsteret på plass nummer i på siden som er framme.
+  specimen(i) { return MONSTERS[this.leaf * ROWS * COLUMNS + i]?.[0] ?? null; }
 
   drawMonsters() {
     const { pen, map } = this.monsterBoard;
     const { width: w, height: h } = map.image;
     blank(pen, w, h, '255, 122, 90');
-    write(pen, 'SPECIMENS', 40, 64, 56, BAD, { weight: 700 });
+    write(pen, 'SPECIMENS', 40, 62, 56, BAD, { weight: 700 });
+    write(pen, `${this.leaf + 1}/${this.leaves}`, w - 40, 62, 44, '#9a4a38', { weight: 700, align: 'right' });
     pen.fillStyle = '#6d3428';
-    pen.fillRect(40, 108, w - 80, 3);
-    this.choices.forEach((m, i) => {
-      const y = h - (this.rowHeight(i) - 0.3) * 512;
-      const on = this.mirror.mask === m;
+    pen.fillRect(40, 104, w - 80, 3);
+    const line = (column, row, text, small, on, lit = BAD) => {
+      const [x, y] = [column ? 530 : 24, h - (this.rowHeight(row) - 0.3) * DOTS];
       pen.fillStyle = on ? BAD : '#1a0a07';
-      pen.fillRect(40, y - 56, 580, 112);
-      write(pen, m ? `S-0${i + 1}` : 'YOU', 62, y + 3, 28, on ? '#1a0a07' : '#9a4a38');
-      write(pen, m ? NAMES[m] : 'YOURSELF', 156, y + 3, 46, on ? '#120403' : BAD, { weight: 700 });
-    });
+      pen.fillRect(x, y - 62, 385, 124);
+      write(pen, small, x + 16, y - 30, 24, on ? '#1a0a07' : '#9a4a38');
+      write(pen, text, x + 16, y + 18, 42, on ? '#120403' : lit, { weight: 700 });
+    };
+    for (let i = 0; i < ROWS * COLUMNS; i++) {
+      const kind = this.specimen(i);
+      this.masks.list[i].mesh.visible = Boolean(kind);
+      if (kind) line(Math.floor(i / ROWS), i % ROWS, nameOf(kind), `S-${String(this.leaf * ROWS * COLUMNS + i + 1).padStart(2, '0')}`, this.mirror.mask === kind);
+    }
+    line(0, ROWS, 'YOURSELF', 'YOU', !this.mirror.mask, ON);
+    line(1, ROWS, 'MORE', 'NEXT', false, ON);
     map.needsUpdate = true;
   }
 
   choose(i) {
     const { game } = this;
-    const m = this.choices[i];
+    const all = ROWS * COLUMNS;
+    if (i < all && !this.specimen(i)) return; // tom plass
     this.masks.list[i].down = 1;
-    this.mirror.mask = m;
-    game.dress(m);
     game.sound.once('knapp');
+    if (i > all) {
+      this.leaf = (this.leaf + 1) % this.leaves;
+      this.drawMonsters();
+      return;
+    }
+    const m = i < all ? this.specimen(i) : null;
+    this.mirror.mask = game.wish = m; // «Be the monster» begynner med det du valgte
+    game.dress(m).catch((error) => console.warn(error));
     if (m) game.sound.once('hvisking');
     game.say(m ? 'Look in the mirror.' : '', 4);
     this.drawMonsters();

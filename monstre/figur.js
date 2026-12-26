@@ -45,6 +45,25 @@ export function loadFigure(path) {
   return files.get(path);
 }
 
+// Slipper en figur som ingen bruker lenger, så den ikke tar plass i minnet. scene er alt som er i rommet nå.
+export async function dropFigure(path, scene) {
+  const file = await files.get(path)?.catch(() => null);
+  if (!file) return;
+  const mine = new Set();
+  file.scene.traverse((o) => { if (o.isMesh) mine.add(o.geometry); });
+  let used = false;
+  scene.traverse((o) => { if (o.isMesh && mine.has(o.geometry)) used = true; });
+  if (used) return;
+  files.delete(path);
+  file.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.dispose();
+    const look = o.userData.original ?? o.material;
+    look.map?.dispose();
+    look.dispose();
+  });
+}
+
 // Hud på nært hold: folder, porer og knuter som fanger lyset. Regnes ut fra stedet på kroppen, så ingen skjøter synes.
 // Bildet figuren er malt med, har for få punkter til å tåle at du står helt inntil. Bare de nærmeste får dette.
 const SKIN = `

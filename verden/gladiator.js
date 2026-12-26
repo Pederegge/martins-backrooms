@@ -34,11 +34,11 @@ const SAVED = 'martins-backrooms.gladiator';
 
 // Hva hvert slag teller i en bølge, og hvilken bølge det kan komme fra.
 const FOES = {
-  sagmann: { cost: 2, from: 3 }, mutant: { cost: 2, from: 4 },
+  sagmann: { cost: 2, from: 6 }, mutant: { cost: 2, from: 4 },
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
   spytter: { cost: 1.5, from: 3 }, kriger: { cost: 2, from: 4 }, hornet: { cost: 2.5, from: 4 }, skjold: { cost: 2.5, from: 6 }, kjempe: { cost: 3.5, from: 7 },
 };
-const ALONE = ['mutant', 'sagmann']; // bare én av hver i de første bølgene
+const ALONE = { mutant: 5, sagmann: 8 }; // bare én av hver om gangen fram til denne bølgen
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
 const LATER = ['sagmann', 'mutant', 'sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
@@ -82,13 +82,17 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
   const kinds = [];
   if (boss) left = (2.5 * (wave / BOSS) * MORE - 0.5) * (chief === 'titan' ? 0.6 : 1); // rundt føttene til kjempen må det være plass
   else {
-    // Et nytt slag er alltid med den første gangen det kan komme.
-    const fresh = Object.keys(FOES).find((k) => FOES[k].from === wave && ready.has(k));
-    if (fresh) { kinds.push(fresh); left -= FOES[fresh].cost; }
+    // Et nytt slag er alltid med den første gangen det kan komme. De første bølgene får bare ett av dem, så de ikke blir hardere.
+    for (const k of Object.keys(FOES)) {
+      if (FOES[k].from !== wave || !ready.has(k) || FOES[k].cost > left) continue;
+      kinds.push(k);
+      left -= FOES[k].cost;
+      if (wave < 6) break;
+    }
   }
   while (left >= 1) {
     const spits = kinds.filter((k) => k === 'spytter').length;
-    const free = [...ready].filter((k) => FOES[k].from <= wave && FOES[k].cost <= left && !(k === 'spytter' && spits > 1) && !(ALONE.includes(k) && wave < 5 && kinds.includes(k)));
+    const free = [...ready].filter((k) => FOES[k].from <= wave && FOES[k].cost <= left && !(k === 'spytter' && spits > 1) && !(wave < ALONE[k] && kinds.includes(k)));
     // Trekker to og tar den tyngste, så de små blir sjeldnere etter hvert.
     const [a, b] = [0, 1].map(() => free[Math.floor(random() * free.length)]);
     const kind = wave > 5 && FOES[b].cost > FOES[a].cost ? b : a;

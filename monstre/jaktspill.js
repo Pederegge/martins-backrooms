@@ -5,7 +5,7 @@ import { ApeVoice } from '../verden/apelyd.js';
 import { CELL, HEIGHT, cellIndex } from '../verden/bane.js';
 import { EYES, Game } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
-import { loadFigure, looseHead } from './figur.js';
+import { dropFigure, loadFigure, looseHead } from './figur.js';
 import { apeFile } from './valgt.js';
 import { Coach } from '../verden/trener.js';
 import { underlagAt } from '../verden/underlag.js';
@@ -35,6 +35,7 @@ import { Core, Guard, LATE, Lesson, Loose, OPEN, WEAK, WIDE, hitsWeapon, weaponO
 import { Marks, wayOf } from './treff.js';
 
 const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
+const COSTUMES = { ...FIGURES, vakt: './figurer/vakt-lett.glb', titan: './figurer/titan-lett.glb' }; // de du kan være
 const GIANT = './figurer/romvesen.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
@@ -1495,11 +1496,14 @@ export class HuntGame extends Game {
     this.disguise?.dispose();
     this.disguise = null;
     this.dressing = kind;
+    const old = this.costume;
+    const path = this.costume = kind ? COSTUMES[KINDS[kind]?.figure ?? kind] : null;
+    if (old && old !== path) dropFigure(old, this.scene); // bare én om gangen, det er tungt å ha alle framme
     if (!kind) return;
     const { bane } = this;
-    const file = await loadFigure(FIGURES[KINDS[kind].figure ?? kind]);
+    const file = await loadFigure(path);
     if (this.dressing !== kind || this.bane !== bane || !this.me) return; // du valgte noe annet imens
-    this.disguise = new Disguise(file, KINDS[kind], this.figureLight);
+    this.disguise = new Disguise(file, KINDS[kind] ?? {}, this.figureLight);
     this.scene.add(this.disguise.root);
   }
 
