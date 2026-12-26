@@ -5,8 +5,10 @@ import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { CELL } from '../verden/bane.js';
 import { FILM, shared } from '../verden/flater.js';
 import { Sway } from './fjaer.js';
-import { EYE, livingEye } from './liv.js';
+import { EYE, FACE, livingEye, livingMouth, mouthOf } from './liv.js';
+import { chosenApe } from './valgt.js';
 import { ink, toon } from './strek.js';
+import { sew } from './sy.js';
 
 const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const tone = new THREE.Vector3();
@@ -164,9 +166,10 @@ export function litMaterial(from, common, extra = null) {
         }
         #include <opaque_fragment>`);
     if (from.name === EYE && from.map) livingEye(shader);
+    if (from.name === FACE) livingMouth(shader);
     extra?.(shader);
   };
-  m.customProgramCacheKey = () => `figur ${from.name === EYE && Boolean(from.map)} ${extra?.name ?? ''}`;
+  m.customProgramCacheKey = () => `figur ${from.name === EYE && Boolean(from.map)} ${from.name === FACE} ${extra?.name ?? ''}`;
   return m;
 }
 
@@ -245,11 +248,12 @@ export function looseHead(figure) {
 }
 
 // Lyset på en figur, og alt annet materialet trenger å vite om den.
-export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uBlink: { value: 0 }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() } });
+export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() } });
 
 export class Figure {
   // Med own: true får figuren sin egen kopi, så det kan være flere av samme slag i rommet.
-  constructor(file, light, { own = false, wet = 0 } = {}) {
+  // whole syr delene som har strek sammen til én, så figuren tegnes med færre kall. Den svarer ja for delene som skal være med.
+  constructor(file, light, { own = false, wet = 0, whole = null } = {}) {
     this.light = light;
     // En kopi får ikke med seg materialet figuren kom med når den allerede er tatt i bruk et annet sted.
     const first = [];
@@ -263,6 +267,7 @@ export class Figure {
     this.wait = 0;
     this.bones = {};
     this.meshes = [];
+    if (own && whole) sew(this.root, first, whole);
     this.root.traverse((o) => {
       if (o.isBone) this.bones[o.name] = o;
       if (!o.isMesh) return;
@@ -270,7 +275,7 @@ export class Figure {
       if (o.isSkinnedMesh) markHead(o, this.uniforms.uNeck.value);
       o.frustumCulled = false; // boksen rundt figuren følger ikke med når den bøyer seg
       o.userData.original = first[this.meshes.length - 1];
-      o.material = litMaterial(o.userData.original, this.uniforms, o.geometry.attributes._strek ? toon : null);
+      o.material = litMaterial(o.userData.original, this.uniforms, o.userData.sewn ?? (o.geometry.attributes._strek ? toon : null));
     });
     if (own) ink(this); // figurer som er tegnet med strek
     this.mixer = new THREE.AnimationMixer(this.root);
