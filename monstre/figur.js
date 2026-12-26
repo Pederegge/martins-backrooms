@@ -74,6 +74,7 @@ export function litMaterial(from, common, extra = null) {
   if (Math.max(...uniforms.uGlow.value) > 0) uniforms.uDried = { value: 0 }; // øyne som lyser, beholder fargen
   if (from.name === EYE || Math.max(...uniforms.uGlow.value) > 0) uniforms.uSkin = { value: 0 }; // øyne er blanke
   const m = new THREE.MeshBasicMaterial({ color: from.color, map: from.map, vertexColors: from.vertexColors, side: from.side, alphaTest: from.alphaTest });
+  m.userData.glow = uniforms.uGlow.value;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
