@@ -65,6 +65,7 @@ const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
 const FLIGHT = 0.24;     // sekunder tingen du tar, bruker på å fly inn i hånden
 const SLOT = 0.4;        // og så lenge bruker en nøkkelbit på å gli på plass
 const CLIMBS = 14;       // så nær jageren må du være før vennene klatrer opp på den, i meter
+const NEWCOMER = 150;    // sekunder monstrene venter på en som aldri har spilt, hvis ingenting er funnet
 const FAR = 58;          // meter fra porten til romjageren i romskipet
 const GREEN = '#46ff8c';
 const CALMLY = 2.5;      // sekunder fra porten åpner til klokka spinner ned
@@ -341,6 +342,7 @@ export class Quest {
   // Du mistet et liv. Det du har funnet, er fortsatt ditt.
   retry() {
     const { game } = this;
+    this.quiet = this.time + 12; // du har ikke gått bort til en port, du ble satt her
     const fallen = this.table && !this.left;
     this.extend();
     Object.assign(this, { nearExit: 0, wasDay: false });
@@ -774,6 +776,8 @@ export class Quest {
     const { night } = game.world;
     if (this.wasDay && night > 0.02 && !this.late) game.say('The sun is going down.', 4);
     this.wasDay = night < 0.02;
+    // Er du helt ny, får du finne den første nøkkeldelen i fred.
+    if (this.table && !this.single && !wasHome() && !this.carried.size && this.time < NEWCOMER) for (const m of game.monsters ?? []) m.hunter.wait = Math.max(m.hunter.wait, 12);
     const cx = Math.floor(game.head.x / CELL);
     const cy = Math.floor(game.head.z / CELL);
     this.feelWall(cx, cy);
@@ -880,7 +884,7 @@ export class Quest {
   // Kommer du til en stengt port, får du vite hva den venter på.
   knock() {
     const { bane, game } = this;
-    if (this.dive || this.time < 8 || (this.way && !this.way.done)) return; // havet sier det selv, og første gang i lobbyen er det bare døra det gjelder
+    if (this.dive || this.time < 8 || (this.quiet > this.time) || (this.way && !this.way.done)) return; // havet sier det selv, og første gang i lobbyen er det bare døra det gjelder
     let [near, shut] = [Infinity, false];
     for (const t of bane.things) {
       if (t.type !== 'portal' || !t.to || !game.isShut(t)) continue;

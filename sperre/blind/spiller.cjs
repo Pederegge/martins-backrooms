@@ -33,6 +33,8 @@ const MOST = 20;                     // sekunder i ett steg
     const wrap = (o, f, at) => { const was = o[f]; if (was) o[f] = function (n, p, ...r) { if (typeof n === 'string') put(n, at ? p : null); return was.call(this, n, p, ...r); }; };
     T.ears = () => { const o = g.sound; if (!o || o.listened) return; o.listened = true; wrap(o, 'from', true); wrap(o, 'hold', true); wrap(o, 'once'); wrap(o, 'voiced'); };
     T.ears();
+    // Monstrene har sin egen stemme utenom lydene over. Den høres når de er i gang i nærheten.
+    T.near = () => { for (const h of g.hunters ?? []) { const far = Math.hypot(h.x - g.head.x, h.z - g.head.z); if (far < 12 && h.state !== 'ute' && !(h.wait > 0)) put(h.state === 'jager' ? 'monsteret knurrer og løper' : 'monsterskritt', { x: h.x, z: h.z }); } };
     T.snap = async () => { const i = new Image(); i.src = T.draw(); await i.decode(); T.frames.push(i); };
     // Alle bildene fra dette steget på ett ark, i rekkefølge.
     T.sheet = () => {
@@ -48,7 +50,7 @@ const MOST = 20;                     // sekunder i ett steg
   let [n, said] = [0, 0], busy = Promise.resolve();
   const spend = async (sec, snaps) => { // går det lenge, tas det bilder underveis
     const parts = Math.max(1, Math.min(4, Math.round(sec / 3)));
-    for (let i = 0; i < parts; i++) { await s.run(sec / parts); await s.ev(() => T.ears()); if (snaps && i < parts - 1) await s.ev(() => T.snap()); }
+    for (let i = 0; i < parts; i++) { await s.run(sec / parts); await s.ev(() => T.ears()); await s.ev(() => T.near()); if (snaps && i < parts - 1) await s.ev(() => T.snap()); }
   };
   const act = async (line) => {
     const [word, one, two] = line.trim().split(/\s+/);

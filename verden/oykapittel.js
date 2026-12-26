@@ -36,7 +36,8 @@ const HOLDS = [
 // Der du begynner igjen når du er tatt: under hvilken z det gjelder, og ruta. På flukten begynner du der du var kommet til på vei ut.
 const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const OUT = [[20, { x: 14, y: 5 }], [30, { x: 7, y: 11 }], [99, { x: 24, y: 16 }]];
-const GRACE = 6;                       // så lenge ser ingen deg etter at du er tatt, så du rekker å se deg om
+const OUTSIDE = 2.2;                   // så langt utenfor porten, i meter
+const GRACE = 9;                       // så lenge ser ingen deg etter at du er tatt, så du rekker å se deg om
 const AHEAD = 6;                       // så nær må du være før vennen din løper videre
 const CALM = 4;                        // så nær portalen begynner filmen, i meter
 const QUIET = 15;                      // sekunder mellom hver gang du hører at du blir sett
@@ -575,9 +576,14 @@ export class Island {
     this.aims();
   }
 
-  // Der du begynner igjen: i den delen av leiren du var kommet til.
+  // Der du begynner igjen: ved den siste porten du åpnet, eller i den delen av leiren du var kommet til.
   get begin() {
     const { head } = this.game;
+    const last = this.gates.filter((g) => g.open).at(-1);
+    if (last && !this.fleeing) {
+      const at = last.goals.reduce((a, b) => (b.distanceTo(head) < a.distanceTo(head) ? b : a));
+      return { x: at.x / CELL - 0.5, y: (at.z + OUTSIDE) / CELL - 0.5 };
+    }
     return (this.fleeing ? OUT : BACK).find(([z]) => head.z < z)?.[1] ?? this.bane.start();
   }
 
