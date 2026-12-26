@@ -6,15 +6,15 @@ import { HOUSE_COLOURS } from './ute.js';
 const floors = (h) => `${h.floors} floor${h.floors > 1 ? 's' : ''}`;
 // I denne rekkefølgen, fra vidt til smalt. Hver av dem får huset kjernen ligger i, og gir teksten på lappen,
 // det korte som blir stående på hånda, og om et annet hus også passer.
+// Bare spøkelseshuset heller så det synes, så lappene sier aldri noe om skjeve hus.
+const notThis = (house, said) => {
+  const others = HOUSE_COLOURS.filter((c) => c !== house.colour && said.every((s) => s.fits({ ...house, colour: c })));
+  const not = others[Math.floor(Math.random() * others.length)];
+  return { text: `Not a ${not} house`, short: `not ${not}`, fits: (h) => h.colour !== not };
+};
 const CLUES = [
-  (house) => {
-    const others = HOUSE_COLOURS.filter((c) => c !== house.colour);
-    const not = others[Math.floor(Math.random() * others.length)];
-    return { text: `Not a ${not} house`, short: `not ${not}`, fits: (h) => h.colour !== not };
-  },
-  (house) => (house.lean
-    ? { text: 'The house is crooked', short: 'crooked', fits: (h) => h.lean > 0 }
-    : { text: 'The house is straight', short: 'straight', fits: (h) => !h.lean }),
+  notThis,
+  notThis,
   (house) => ({ text: floors(house), short: floors(house), fits: (h) => h.floors === house.floors }),
   (house) => ({ text: `The house is ${house.colour}`, short: `${house.colour} house`, fits: (h) => h.colour === house.colour }),
 ];
@@ -42,7 +42,7 @@ export class Clues {
   // Teksten på den neste lappen, eller ingenting når alle er lest.
   next() {
     if (this.known >= CLUES.length) return null;
-    this.said.push(CLUES[this.known](this.house));
+    this.said.push(CLUES[this.known](this.house, this.said));
     return this.said.at(-1).text;
   }
 
