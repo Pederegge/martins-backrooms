@@ -170,7 +170,7 @@ export class Kite {
       group.quaternion.multiply(turn.setFromAxisAngle(a.set(0, 1, 0), Math.PI + 0.75 * (1 - r) + 0.15)).multiply(turn.setFromAxisAngle(a.set(0, 0, 1), 0.35 * (1 - r)));
     }
     if (this.age < SHOWN) this.show(camera, big);
-    group.scale.setScalar(big);
+    group.scale.setScalar(hand ? big : big * (1 - 0.28 * this.raised)); // på skjermen skal du se forbi det
     group.updateMatrixWorld(true);
     this.middle.set(0, 0.02, 0.01).applyMatrix4(group.matrixWorld);
     out.set(0, 0, 1).applyQuaternion(group.quaternion);

@@ -29,16 +29,18 @@ const MORE = 1.5;        // så mange flere fiender er det fordi du har to med d
 const CLEAR = 1.6;               // så langt fra den må du være før den åpner seg, i meter
 const START = { x: 16, y: 22 };
 const INSIDE = [9, 23];  // radene på kartet som er selve arenaen
+export const MIDDLE = { x: (START.x + 0.5) * CELL, z: ((INSIDE[0] + INSIDE[1]) / 2 + 0.5) * CELL };
 const SAVED = 'martins-backrooms.gladiator';
 
 // Hva hvert slag teller i en bølge, og hvilken bølge det kan komme fra.
 const FOES = {
+  mutant: { cost: 2, from: 2 },
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
   spytter: { cost: 1.5, from: 3 }, kriger: { cost: 2, from: 4 }, hornet: { cost: 2.5, from: 4 }, skjold: { cost: 2.5, from: 6 }, kjempe: { cost: 3.5, from: 7 },
 };
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
-const LATER = ['sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
+const LATER = ['mutant', 'sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
 // Bossene på bølge 5, 10, 15 og så videre, og figuren hver av dem trenger. Etterpå er det tilfeldig hvem av de vanskeligste som kommer.
 // blows er hvor mange slag de tåler. titan er for stor til å være et vanlig monster, og har sin egen fil, monstre/kjempekamp.js.
 const CHIEFS = [
@@ -313,18 +315,10 @@ export class Gladiator {
     game.crowd.pace = paceOf(this.wave);
     const huge = this.chief?.kind === 'titan';
     game.wave(kinds.length, kinds, huge ? 2 : CROWD[this.wave - 1] ?? CROWD.at(-1));
-    if (huge) this.rouse();
+    if (huge) this.titan.rouse(this.chief.blows, MIDDLE);
     this.before = this.foes;
     this.boss = this.chief?.blows ?? 0;
     game.say(this.chief?.kind === 'miniboss' ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind]?.title ?? 'The titan'}!` : `Wave ${this.wave}`, boss ? 5 : 3);
-  }
-
-  // Kjempen reiser seg på den andre siden av arenaen for der du står.
-  rouse() {
-    const { head } = this.game;
-    const home = { x: (START.x + 0.5) * CELL, z: ((INSIDE[0] + INSIDE[1]) / 2 + 0.5) * CELL };
-    const way = Math.atan2(home.x - head.x, home.z - head.z);
-    this.titan.begin(home.x + 5 * Math.sin(way), home.z + 5 * Math.cos(way), this.chief.blows, home);
   }
 
   beaten() {

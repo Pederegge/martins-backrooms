@@ -10,7 +10,7 @@ const RISE = 4;                   // sekunder den bruker på å komme opp av san
 const STEP = [1.25, 1.0];         // sekunder per skritt, først og når den er rasende
 const STRIDE = 1.5;               // og så langt er skrittet, i meter
 const TURN = 0.8;                 // hvor fort den snur seg, i radianer i sekundet
-const WARN = [1.9, 1.5];          // sekunder fra du ser hvor det kommer, til det smeller
+const WARN = [2.2, 1.7];          // sekunder fra du ser hvor det kommer, til det smeller
 const WIDE = { fot: 1.35, hånd: 1.5 };
 const FAR = 4.4;                  // så langt når hånden
 const LIES = [3.6, 2.9];          // så lenge blir hånden liggende
@@ -80,6 +80,13 @@ export class Colossus {
     this.figure.root.visible = true;
     game.sound.from('sandbrudd', [x, 0.3, z], { level: 1.4, rate: 0.6, reach: 9 });
     game.world.arena?.react('stor');
+  }
+
+  // Reiser seg på den andre siden av arenaen for der du står. home er midten av den.
+  rouse(health, home) {
+    const { head } = this.game;
+    const way = Math.atan2(home.x - head.x, home.z - head.z);
+    this.begin(home.x + 5 * Math.sin(way), home.z + 5 * Math.cos(way), health, home);
   }
 
   get mad() { return this.boss.fury ? 1 : 0; }

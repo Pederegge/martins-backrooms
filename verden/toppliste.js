@@ -18,7 +18,7 @@ const inRow = ({ wins }) => (wins ? `${wins} ${wins === 1 ? 'win' : 'wins'}` : '
 // order sier hvilken av to runder som er best, og text er det som står på tavla: det viktigste, og litt til.
 export const LISTS = {
   gladiator: { name: 'Gladiator', order: (a, b) => most('wave', 'felled')(a, b) || a.time - b.time, text: (r) => [`Wave ${r.wave}`, clock(r.time)], good: (r) => r.wave > 1 || r.felled > 0 },
-  bossjakt: { name: 'Boss rush', record: 'bossjakt9', order: (a, b) => b.beaten - a.beaten || (a.time ?? 9e9) - (b.time ?? 9e9), text: (r) => (r.beaten >= BOSSES.order.length && r.time ? [clock(r.time), 'all beaten'] : [`${r.beaten} ${r.beaten === 1 ? 'boss' : 'bosses'}`, r.time ? clock(r.time) : '']), good: (r) => r.beaten > 0 },
+  bossjakt: { name: 'Boss rush', record: 'bossjakt11', order: (a, b) => b.beaten - a.beaten || (a.time ?? 9e9) - (b.time ?? 9e9), text: (r) => (r.beaten >= BOSSES.order.length && r.time ? [clock(r.time), 'all beaten'] : [`${r.beaten} ${r.beaten === 1 ? 'boss' : 'bosses'}`, r.time ? clock(r.time) : '']), good: (r) => r.beaten > 0 },
   kokos: { name: 'Coconut throw', order: most('score'), text: (r) => [`${r.score}`, r.hits ? `${r.hits} hits` : ''], good: (r) => r.score > 0 },
   tennis: { name: 'Treetop Tennis', order: most('score', 'wins'), text: (r) => [`${r.score}`, inRow(r)], good: (r) => r.score > 0 },
   brawl: { name: 'Alley Apes', order: most('score', 'wins'), text: (r) => [`${r.score}`, inRow(r)], good: (r) => r.score > 0 },
