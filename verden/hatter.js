@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { figureUniforms, litMaterial } from '../monstre/figur.js';
+import { paint } from './formfarge.js';
 import { Buttons } from './knapper.js';
 import { foundAll } from './nuggets.js';
 import * as look from './flater.js';
@@ -33,24 +34,6 @@ function chooseHat(kind) {
 export const open = (hat) => foundAll() >= hat.needs;
 
 // --- Formene ---
-
-// Farger formen. Litt ujevnt, så det ser ut som stoff og ikke plast.
-export function paint(g, colour, uneven = 0.12) {
-  const flat = g.index ? g.toNonIndexed() : g;
-  flat.deleteAttribute('uv');
-  const at = flat.attributes.position;
-  const c = new THREE.Color();
-  const out = new Float32Array(at.count * 3);
-  for (let i = 0; i < at.count; i++) {
-    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
-    const k = i - (i % 3); // hver trekant har én farge, så kantene mellom fargene blir skarpe
-    const mid = (axis) => (at.getComponent(k, axis) + at.getComponent(k + 1, axis) + at.getComponent(k + 2, axis)) / 3;
-    c.set(typeof colour === 'function' ? colour(mid(0), mid(1), mid(2)) : colour).multiplyScalar(1 + uneven * Math.sin(x * 13 + z * 7) * Math.sin(y * 11 + x * 5 + 2));
-    c.toArray(out, i * 3);
-  }
-  flat.setAttribute('color', new THREE.BufferAttribute(out, 3));
-  return flat;
-}
 
 const lathe = (points, around = 36) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), around);
 const ring = (r, thick, y, flat = 1) => new THREE.TorusGeometry(r, thick, 8, 36).rotateX(Math.PI / 2).scale(1, flat, 1).translate(0, y, 0);
@@ -259,7 +242,7 @@ export function wearHat(me, delta = 0) {
   me.hatted = kind;
   for (const m of figure.meshes) if (m.name.startsWith('Hodet')) fluff(m.geometry);
   if (!kind) return;
-  const fit = fitHat(figure, me.root, figure.meshes.filter((m) => m.name.startsWith('Hodet')));
+  const fit = fitHat(figure, me.root, figure.meshes.filter((m) => m.name.startsWith('Hodet') && !m.userData.pynt));
   if (!fit) return;
   const put = (name) => {
     const mesh = hang(name, figure, fit);

@@ -1,5 +1,6 @@
 // Det du og vennene dine gjør når det er rolig: de kommer og gir deg en klem, og du kan klappe dem på hodet. Første gang får du vite hva de heter.
 import * as THREE from 'three';
+import { did } from './oppgaver.js';
 
 const [FIRST, WAIT] = [6, [13, 24]]; // sekunder før den første kommer, og mellom hver gang
 const STILL = 0.5;       // så sakte må du bevege deg, i meter i sekundet
@@ -31,6 +32,7 @@ export class Cuddle {
     mate.onHug = (m) => {
       this.name(m);
       m.hugs = (m.hugs ?? 0) + 1;
+      did('klem');
       this.game.shudder?.(0.18, 500);
     };
     mate.begin('seek', { length: 14 });

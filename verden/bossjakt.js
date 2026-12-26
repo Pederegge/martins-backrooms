@@ -2,7 +2,7 @@
 // Rekkefølgen og hvor vanskelig det er, står som BOSSES i lett.js, og hva hver av dem kan, i monstre/bosser.js.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
-import { MIDDLE, arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
+import { HUGE, MIDDLE, arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
 import { BOSSES } from './lett.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
 import { enter, openList } from './toppliste.js';
@@ -11,12 +11,11 @@ import { Team } from './lagkamerater.js';
 import { SKILLS } from '../monstre/evner.js';
 import { CALM } from '../monstre/flokk.js';
 import { Meal } from '../monstre/sluk.js';
-import { Colossus } from '../monstre/kjempekamp.js';
 import { KINDS } from '../monstre/monster.js';
 
 const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'kryper', 'bukk', 'kriger', 'orm', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
 const ALL = BOSSES.order.length;
-const RECORD = 'bossjakt11'; // en ny rekord begynner når det blir flere bosser
+const RECORD = 'bossjakt12'; // en ny rekord begynner når det blir flere bosser
 const HINT = 14;         // sekunder før du får høre om sverdet igjen
 
 export const map = () => arenaMap('Boss rush', 'bossjakt', (quest) => new BossRush(quest));
@@ -25,7 +24,7 @@ export class BossRush {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, grit: 1, waiting: [], ready: new Set(['vanlig', 'stor']), hello: 'Pull out the sword.\nBeat all the bosses!' });
+    Object.assign(this, { game, bane, grit: 1, giants: {}, waiting: [], ready: new Set(['vanlig', 'stor']), hello: 'Pull out the sword.\nBeat all the bosses!' });
     openList('bossjakt');
     setAside(quest);
     this.board = standBoard(quest);
@@ -45,10 +44,12 @@ export class BossRush {
       if (learn) this.waiting.push([kind, learn]);
       else this.ready.add(`uten ${kind}`);
     }
-    const titan = await Colossus.make(this.game).catch((error) => console.warn('titan', error));
-    if (this.gone) titan?.dispose();
-    else if (titan) this.waiting.push(['titan', () => { this.titan = titan; }]);
-    else this.ready.add('uten titan');
+    for (const [name, Kind] of Object.entries(HUGE)) {
+      const one = await Kind.make(this.game).catch((error) => console.warn(name, error));
+      if (this.gone) { one?.dispose(); return; }
+      if (one) this.waiting.push([name, () => { this.giants[name] = one; }]);
+      else this.ready.add(`uten ${name}`);
+    }
   }
 
   begin() {
@@ -56,7 +57,7 @@ export class BossRush {
     Object.assign(this, { state: 'sverd', beaten: 0, time: 0, wait: HINT, health: 1, best: recordOf(RECORD).time ?? 0 });
     this.dropPrize();
     this.meal.reset();
-    this.titan?.clear();
+    this.huge?.clear();
     game.clearFoes();
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
@@ -83,7 +84,7 @@ export class BossRush {
     this.wait -= delta;
     this.team.update(delta);
     this.meal.update(delta, state === 'slag');
-    this.titan?.update(delta);
+    this.huge?.update(delta);
     if (this.shut && state === 'ferdig') this.shut = !openGate(game);
     // Nye figurer settes inn når ingen slåss, én for hvert bilde.
     if (state !== 'slag' && this.waiting.length) {
@@ -118,11 +119,13 @@ export class BossRush {
     this.health = 1;
     this.bane.settings.danger = boss.danger;
     shutGate(game);
-    const huge = boss.kind === 'titan';
+    this.huge?.clear();
+    this.huge = this.giants[boss.kind] ?? null;
+    const { huge } = this;
     const kinds = [...(huge ? [] : [boss.kind]), ...(boss.helpers ?? []).filter((k) => this.ready.has(k))];
     game.crowd.pace = { ...CALM, ...boss.pace };
     game.wave(kinds.length, kinds, 3);
-    if (huge) this.titan.rouse(boss.blows, MIDDLE);
+    if (huge) huge.rouse(boss.blows, MIDDLE);
     game.sound.once('horn');
     game.sound.shine('stor', 24);
     this.cheer(5);
@@ -132,7 +135,7 @@ export class BossRush {
   fight(delta) {
     const { game, boss } = this;
     this.time += delta;
-    const huge = boss.kind === 'titan' && this.titan;
+    const { huge } = this;
     if (huge?.alive) { this.health = huge.boss.health / huge.boss.whole; return; }
     const m = game.monsters.find((o) => o.name === boss.kind && o.away <= 0);
     if (m) {
@@ -235,7 +238,7 @@ export class BossRush {
 
   leave() {
     this.gone = true;
-    this.titan?.dispose();
+    for (const o of Object.values(this.giants)) o.dispose();
     this.team.dispose();
     if (this.beaten && this.state !== 'ferdig') this.list();
     this.board.map.dispose();

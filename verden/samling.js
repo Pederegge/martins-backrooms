@@ -108,7 +108,7 @@ export function crown(me, leads = false) {
   me.crowned = { on: true };
   const { figure } = me;
   const bone = figure.bones.Hode ?? figure.bones.Hodet;
-  const heads = figure.meshes.filter((m) => m.name.startsWith('Hodet') && !m.name.includes('pels'));
+  const heads = figure.meshes.filter((m) => m.name.startsWith('Hodet') && !m.name.includes('pels') && !m.userData.pynt);
   if (!bone || !heads.length) return;
   me.root.updateMatrixWorld(true);
   const box = new THREE.Box3();

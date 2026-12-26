@@ -9,6 +9,7 @@ const PAD = 0.2;        // ekstra lyd i hver ende av en sløyfe. Samme tall stå
 const HEARD = 20;       // så langt unna kan en lyd høres, i meter
 const AT_ONCE = 6;      // brillene får høyst så mange steder å regne på samtidig
 const DUCK = 0.3;       // så mye viker slagene og stemmene når musikken skinner. Teppet i atmos.js og det som står og surrer, viker mye mer
+const BESIDE = 0.35;    // og av lydene i rommet mens Mango snakker
 const ASIDE = 0.22;     // så mye er igjen av musikken mens noen snakker
 const LOUDNESS = { vifte: 0.4, summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
 
@@ -87,7 +88,10 @@ export class Soundscape {
     this.end = new GainNode(context, { gain: 0.8 });
     roof.connect(this.end).connect(context.destination);
     this.out = context.createGain();
-    this.master.connect(this.out).connect(roof);
+    this.beside = context.createGain(); // lydene i rommet viker når Mango snakker
+    this.master.connect(this.out).connect(this.beside).connect(roof);
+    this.talk = new GainNode(context, { gain: 1.25 }); // stemmen til Mango går utenom, så den alltid høres
+    this.talk.connect(roof);
     this.music = context.createGain();
     this.music.gain.value = 0;
     this.music.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
@@ -182,6 +186,16 @@ export class Soundscape {
     this.quiet = now + seconds;
     gain.setTargetAtTime(ASIDE, now, 0.06);
     gain.setTargetAtTime(1, now + seconds, 0.35);
+  }
+
+  // Mango snakker. Da viker både musikken og lydene i rommet.
+  give(seconds) {
+    this.listen(seconds);
+    const { gain } = this.beside;
+    const now = this.context.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(BESIDE, now, 0.06);
+    gain.setTargetAtTime(1, now + seconds, 0.25);
   }
 
   // En vei ut til hodetelefonene fra et sted i rommet. reach er hvor nær den må være for å være på sitt høyeste.
@@ -408,6 +422,6 @@ export class Soundscape {
     this.klang.stop();
     for (const end of [...(this.held ?? [])]) end();
     for (const e of this.emitters) if (e.live) this.close(e);
-    for (const node of [this.master, this.out, this.music, this.aside, this.end]) node.disconnect();
+    for (const node of [this.master, this.out, this.beside, this.talk, this.music, this.aside, this.end]) node.disconnect();
   }
 }

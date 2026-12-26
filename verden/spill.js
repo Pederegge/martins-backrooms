@@ -1191,11 +1191,13 @@ export class Game {
       // På kart der man må over kløfter, er hoppet på skjerm et ordentlig hopp.
       if (this.bane.leaps && this.keys.has('KeyV') && !trunk && !this.leapt && Math.abs(over) < 0.12 && !this.fallSpeed) {
         this.fallSpeed = -LEAP;
+        this.jumps = (this.jumps ?? 0) + 1;
         this.gliding = { x: 0, z: 0 };
       }
       this.leapt = this.keys.has('KeyV');
       // På skjerm dukker du med C og hopper med V. I brillene gjør du det selv.
       this.hop = this.keys.has('KeyV') && !this.hop && !this.bane.leaps ? 0.75 : Math.max(0, (this.hop ?? 0) - delta);
+      if (this.hop === 0.75) this.jumps = (this.jumps ?? 0) + 1;
       const goal = EYES + (swimming ? 0 : this.hop ? 0.5 * Math.sin((this.hop / 0.75) * Math.PI) : this.keys.has('KeyC') ? -0.35 : 0);
       this.camera.position.y += (goal - this.camera.position.y) * Math.min(1, delta * 14);
       return;

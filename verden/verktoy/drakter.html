@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Drakter og pynt</title>
+<!-- Viser apen med det den har på seg, uten resten av spillet. Brukes av butikkbilder.cjs, som lager bildene til butikken. -->
+<script type="importmap">{ "imports": { "three": "../../vendor/three.module.js" } }</script>
+<body style="margin:0;background:#000"></body>
+<script type="module">
+import * as THREE from 'three';
+import { Figure, loadFigure } from '../../monstre/figur.js';
+import { Alive } from '../../monstre/liv.js';
+import { makeNoise, shared } from '../flater.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 20);
+const lit = (nx, ny, nz) => 0.62 + 0.3 * ny + 0.22 * nz + 0.12 * nx;
+const light = { at: (x, y, z, ...n) => { const v = lit(...n); return [v, v * 0.97, v * 0.92, 0, 0, 0, 0, 0, 0, 0]; } };
+shared.uLevels.value.set(1, 1, 1, 1);
+shared.uGain.value = 1;
+shared.uNoise.value = makeNoise();
+shared.uFog.value = 0;
+let pynt = null;
+try { pynt = await import('../pynt-paa.js'); } catch (error) { console.log(String(error)); }
+
+// wear er { face, hands, buddy, suit }, turn er hvor mye apen er snudd, og view er [midten i høyden, avstanden, høyden på kameraet].
+window.show = async ({ ape = '', wear = {}, turn = 0.4, view = [0.52, 2.7, 0.75], size = 512, rest = false, back = null, side = 0, thing = null }) => {
+  renderer.setSize(size, size);
+  renderer.setClearColor(back ?? 0, back === null ? 0 : 1);
+  scene.clear();
+  let figure = null;
+  if (thing) { const m = await pynt.model(thing); m.rotation.y = turn; scene.add(m); } else {
+    const file = await loadFigure(`./figurer/spiller${ape && ape !== 'blaa' ? `-${ape}` : ''}.glb`);
+    figure = new Figure(file, light, { own: true });
+    figure.uniforms.uFur.value = 1;
+    for (const m of figure.meshes) if (m.name.startsWith('Stubb')) m.visible = false;
+    const alive = new Alive(figure);
+    if (!rest) figure.play('Stå');
+    figure.root.rotation.y = turn;
+    scene.add(figure.root);
+    figure.update(0.01, figure.root.position);
+    alive.update(0.01);
+    figure.root.updateWorldMatrix(true, true);
+    pynt?.wear({ figure, root: figure.root }, wear, { head: true });
+    figure.update(0.01, figure.root.position);
+  }
+  camera.position.set(side, view[2], view[1]);
+  camera.lookAt(side, view[0], 0);
+  renderer.render(scene, camera);
+  if (figure) window.bones = Object.fromEntries(Object.entries(figure.bones).map(([k, b]) => { const i = figure.meshes.find((m) => m.skeleton?.bones.includes(b)); if (!i) return [k, null]; const p = new THREE.Vector3().setFromMatrixPosition(i.skeleton.boneInverses[i.skeleton.bones.indexOf(b)].clone().invert()); return [k, p.toArray().map((v) => +v.toFixed(3))]; }));
+  return renderer.domElement.toDataURL('image/png');
+};
+window.ready = true;
+</script>
