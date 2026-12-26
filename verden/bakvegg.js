@@ -13,6 +13,7 @@ const GLOWS = 14;    // et skjær er bredere enn ruta det står i, så nærmere 
 
 const box = new THREE.Box3();
 const spot = new THREE.Vector3();
+const home = new THREE.Vector3();
 
 export async function loadSight(bane) {
   try {
@@ -45,12 +46,17 @@ export class BehindWalls {
     this.at = -1;     // ruta vi regnet ut for sist
     this.wait = 0;
     this.fixed = [];
+    this.loose = []; // det du kan ta med deg, som banhammeren og lekene. De er merket med userData.loose
     for (const root of [...world.children.filter((g) => g !== quest), ...(lobby ? [lobby] : [])]) {
       root.updateMatrixWorld(true);
       root.traverse((o) => {
         if (!o.isMesh) return;
         const cells = this.cellsOf(o);
-        if (cells) this.fixed.push({ o, cells });
+        if (!cells) return;
+        let top = o;
+        while (top && !top.userData.loose) top = top.parent;
+        if (top) this.loose.push({ o, cells, from: new THREE.Vector3().setFromMatrixPosition(o.matrixWorld) });
+        else this.fixed.push({ o, cells });
       });
     }
   }
@@ -80,6 +86,11 @@ export class BehindWalls {
       this.at = here;
       for (const { o, cells } of this.fixed) BehindWalls.show(o, sees(cells));
     }
+    // Er den tatt bort fra der den lå, sier de gamle rutene ingenting lenger.
+    for (const { o, cells, from } of this.loose) {
+      o.updateWorldMatrix(true, false);
+      BehindWalls.show(o, home.setFromMatrixPosition(o.matrixWorld).distanceToSquared(from) > 0.01 || sees(cells));
+    }
     for (const thing of this.quest.children) {
       if (thing === this.lobby) continue;
       const { place } = thing.geometry?.attributes ?? {};
@@ -95,7 +106,7 @@ export class BehindWalls {
   release() {
     if (this.at < 0) return;
     this.at = -1;
-    for (const { o } of this.fixed) BehindWalls.show(o, true);
+    for (const { o } of [...this.fixed, ...this.loose]) BehindWalls.show(o, true);
     this.quest.traverse((o) => BehindWalls.show(o, true));
   }
 }
