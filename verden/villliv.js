@@ -1,6 +1,7 @@
 // Livet i den store jungelen når dere ikke leker sisten. Apene bader, stuper, spretter på sopp, bygger en flåte, løper etter hverandre,
 // sitter høyt oppe og ser utover, og kommer bort og blir med deg. Om natten samles de rundt bålet.
 import * as THREE from 'three';
+import { SURFACE } from './vann.js';
 import { Bot, between, gap } from './medspillere.js';
 import { Pile, air } from './ruinlys.js';
 import { FIRE, MUSHROOMS, ground } from './villmark.js';
@@ -408,7 +409,7 @@ export class Life {
   }
 
   splash(p, big = 1) {
-    this.game.world.puffs?.ring(p.x, Math.max(0.05, p.y), p.z, 0.5 * big, { many: Math.round(4 + 4 * big), size: 0.5 * big, seconds: 0.8, up: 1.3 * big });
+    if (gap(p, this.game.head) < 30) this.game.water.spray.burst(p.x, SURFACE, p.z, Math.min(1, 0.55 * big));
     if (gap(p, this.game.head) < 20) this.game.sound?.from('plaskstor', [p.x, 0, p.z], { level: 0.35 * big, rate: 1.9 - 0.7 * big + 0.2 * Math.random(), reach: 4 });
   }
 
