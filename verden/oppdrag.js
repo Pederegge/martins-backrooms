@@ -128,7 +128,7 @@ export class Quest {
     if (!(this.table && this.started)) this.tempo.key = null;
     this.chapter?.leave();
     this.chapter = null;
-    this.friends?.dispose();
+    if (this.fight) this.fight.dispose(); else this.friends?.dispose();
     this.friends = null;
     this.lobby?.dispose();
     this.lobby = null;

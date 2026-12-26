@@ -4,6 +4,7 @@
 import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
+import { Max, hasMax } from './max.js';
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
 // pace er hvor hissige de er til å angripe, se monstre/flokk.js. Gladiator er hissigere enn dette, se gladiator.js.
@@ -38,12 +39,24 @@ export class Fight {
     this.boss = Infinity;      // det bossen har igjen å gå på
     const { x, z } = quest.game.head;
     this.friends = quest.friends = new Friends(quest, [[31.4, 56.8], [34.7, 57], [33.2, 55.4], [32.1, 58]], { home: { x, z, r: 4.5 }, ids: friends });
+    // Max er med hvis du har ham, men ikke i Ett liv, for der er det en toppliste.
+    if (hasMax() && !quest.single) this.whistle({ x, z }).catch((error) => { console.error(error); });
     this.kept = null;          // det som lagres, så du kan gå ut og fortsette etter den siste bølgen du slo
     if (wave) this.keep(owed);
     const prize = owed && WAVES[wave - 1]?.prize;
     if (prize) Object.assign(this, { state: 'del', part: quest.addItem(prize, spot), wait: 6 });
     quest.game.world.arena?.illusion.mend();
     quest.game.world.setAlarm(false);
+  }
+
+  async whistle({ x, z }) {
+    const { game, group } = this.quest;
+    const { place } = this.friends;
+    const spots = [1.4, -1.4, 2.2, -2.2, 3.1].map((a) => ({ x: x + 1.5 * Math.sin(a), z: z + 1.5 * Math.cos(a), heading: a + Math.PI }));
+    const max = await Max.make(game, group, place, spots.find((s) => place.free(s.x, s.z)) ?? { x, z });
+    if (this.gone) { max.dispose(); return; }
+    this.max = max;
+    max.cheer();
   }
 
   keep(owed) { this.kept = { wave: this.wave, owed, friends: [...this.friends.ids] }; }
@@ -70,6 +83,9 @@ export class Fight {
     const { game } = quest;
     this.wait -= delta;
     this.friends.update(delta);
+    if (this.max) {
+      if (state === 'slag') this.max.fight(delta, game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0)); else this.max.follow(delta);
+    }
     if (state === 'sverd' && game.sword?.owned) {
       if (this.wave < WAVES.length) this.rest(6);
       else this.showMachine();
@@ -96,6 +112,7 @@ export class Fight {
       Object.assign(this, { falls: 0, left: null, boss: Infinity });
       this.cheer(7);
       this.friends.rest();
+      this.max?.cheer();
       const { prize } = WAVES[this.wave - 1];
       if (prize) {
         this.state = 'del';
@@ -185,7 +202,11 @@ export class Fight {
   }
 
   // Kampen lukkes eller begynner på nytt.
-  dispose() { this.friends.dispose(); }
+  dispose() {
+    this.gone = true;
+    this.max?.dispose();
+    this.friends.dispose();
+  }
 
   rest(seconds) {
     this.state = 'pause';

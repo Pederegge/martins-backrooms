@@ -6,6 +6,7 @@ import { CELL } from './bane.js';
 import { Bot, Squad, between, gap, wrap } from './medspillere.js';
 import { litMaterial } from '../monstre/figur.js';
 import { attackOf } from '../monstre/angrep.js';
+import { Max, hasMax } from './max.js';
 
 const HEALTH = 3;        // så mange slag tåler de før de ligger nede
 const FORCE = 0.5;       // og så hardt slår de, der 1 er et vanlig slag med sverdet ditt
@@ -132,7 +133,8 @@ class Fighter extends Bot {
 }
 
 export class Team extends Squad {
-  constructor(chapter, count = 2) {
+  // Har du med Max, er han med i stedet for den ene av dem. Da er dere like mange uansett.
+  constructor(chapter, count = hasMax() ? 1 : 2) {
     const { game, quest } = chapter;
     super(game, quest.group, { count, door: { x: 16.5 * CELL, z: 21.4 * CELL }, Kind: Fighter });
     this.chapter = chapter;
@@ -141,6 +143,14 @@ export class Team extends Squad {
     this.place.threat = (x, z) => (this.fighting ? Math.min(99, ...this.foes.map((m) => gap(m.hunter, { x, z }))) : 99);
     this.wait = 4;
     this.idle = 0;
+    if (hasMax()) this.whistle().catch((error) => { console.error(error); });
+  }
+
+  async whistle() {
+    const max = await Max.make(this.game, this.group, this.place, this.spawn());
+    if (this.gone) { max.dispose(); return; }
+    this.max = max;
+    max.cheer();
   }
 
   get fighting() { return this.chapter.state === 'slag'; }
@@ -151,6 +161,7 @@ export class Team extends Squad {
     this.calm();
     this.idle = 0;
     for (const b of this.bots) this.heal(b);
+    this.max?.heal();
   }
 
   heal(b) {
@@ -161,6 +172,7 @@ export class Team extends Squad {
   // Bølgen er slått. De som ligger nede, kommer seg opp igjen, og alle feirer.
   won() {
     this.calm();
+    this.max?.cheer();
     for (const b of this.bots) {
       if (b.floored) { this.heal(b); b.stop('pant', between(1.5, 2.5)); }
       b.health = HEALTH;
@@ -183,6 +195,10 @@ export class Team extends Squad {
       b.update(delta, head, b.floored ? this.lie(b, delta) : this.fighting ? this.fight(b, delta, foes) ?? { x: b.x, z: b.z } : this.relax(b, delta));
       b.chimp.root.visible = gap(b, head) < 34;
     }
+    const { max } = this;
+    if (!max) return;
+    if (this.fighting) max.fight(delta, foes, max.hunter); else max.follow(delta);
+    max.root.visible = gap(max, head) < 34;
   }
 
   // --- Når det er rolig ---
@@ -335,7 +351,7 @@ export class Team extends Squad {
       Object.assign(prey.at, { x: mate.x, z: mate.z, lifted: (mate.act?.high ?? 0) > 0.15 });
       prey.eye.set(mate.x, mate.chimp.ground + 0.62 * mate.size, mate.z);
     }
-    const standing = this.bots.filter((b) => !b.floored && !b.hunter);
+    const standing = [...this.bots, this.max].filter((b) => b && !b.floored && !b.hunter);
     if (this.wait > 0 || !standing.length) return;
     this.wait = between(...TURN);
     // Er det flere av dem, går omtrent halvparten etter de andre. Er det bare én, er det helst deg.
@@ -361,6 +377,7 @@ export class Team extends Squad {
 
   hurt(b, m) {
     const { game } = this;
+    if (b === this.max) { this.release(m); b.hurt(); return; }
     b.health--;
     this.release(m);
     game.spark(V(b.x, b.chimp.ground + 0.5, b.z), 16);
@@ -399,6 +416,7 @@ export class Team extends Squad {
 
   dispose() {
     this.calm();
+    this.max?.dispose();
     super.dispose();
   }
 }

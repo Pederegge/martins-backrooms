@@ -1,6 +1,7 @@
 // Det du kan kjøpe for poeng i butikken i lobbyen. Priser og navn endres her, og ingen andre steder.
 // slot er hvor den sitter. Du kan ha én av hver slot på samtidig. Bildene ligger i bilder/butikk.webp i samme rekkefølge, fem bortover.
-// Ingenting her gjør deg sterkere eller raskere, og alt du har kjøpt, er ditt for alltid.
+// Ingenting her gjør deg sterkere eller raskere, og alt du har kjøpt, er ditt for alltid. Max er unntaket: han slåss sammen med deg, se max.js.
+// Han står ikke på hylla, men har sin egen plass ved siden av, se makskrok.js.
 export const GOODS = [
   { id: 'nese', slot: 'face', name: 'Clown nose', price: 20 },
   { id: 'briller', slot: 'face', name: 'Big glasses', price: 40 },
@@ -25,6 +26,9 @@ export const GOODS = [
   { id: 'ninja', slot: 'suit', name: 'Ninja suit', price: 600 },
   { id: 'romfarer', slot: 'suit', name: 'Space suit', price: 900 },
   { id: 'gull', slot: 'suit', name: 'Golden ape', price: 1500 },
+
+  { id: 'max', slot: 'dog', name: 'Max', price: 150 },
 ];
-export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit'];
+export const SHELF = GOODS.filter((g) => g.slot !== 'dog'); // det som ligger på hylla
+export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'dog'];
 export const goodOf = (id) => GOODS.find((g) => g.id === id) ?? null;

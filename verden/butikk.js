@@ -11,7 +11,7 @@ import { Buttons } from './knapper.js';
 import { KINDS, buy, owns, points, putOn, stamp, swap, task, worn } from './oppgaver.js';
 import { live, wear } from './pynt-paa.js';
 import { DIM, ON, blank, write } from './teknikk.js';
-import { GOODS } from './varer.js';
+import { SHELF as GOODS } from './varer.js';
 
 const GOLD = '#ffc94d';
 const DOTS = 640;                       // punkter per meter
