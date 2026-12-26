@@ -10,6 +10,7 @@ import { Terrain } from './terreng.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
 import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
 import { leaf } from './tretopp.js';
+import { buildCourse } from './villloypebygg.js';
 
 // Sola står fast mens den er oppe, og månen står et annet sted. Skyggene tegnes på nytt når de bytter, midt i skumringen.
 export const SUN = [-0.55, 0.62, -0.42];
@@ -40,7 +41,7 @@ export function bush(pile, [x, y, z], wide, many, seed, tone = 1, tint = [0.9, 1
 }
 
 // Samler det som bygges, i biter etter hvor det står. of('bark', x, z) er haugen der.
-class Chunks {
+export class Chunks {
   constructor() { this.piles = new Map(); }
 
   of(kind, x, z) {
@@ -357,7 +358,7 @@ function camp(chunks, group) {
     group.add(board);
   };
   // Skiltene står der stiene begynner, vendt mot midten.
-  for (const [x, z, name, ink] of [[73.3, 75.4, 'LAGOON', '#9fe8ff'], [68.6, 81, 'BUILD HERE', '#ffe08a'], [82.4, 78.8, 'BIG TREES', '#b9f08a'], [81.4, 90, 'MUSHROOMS', '#ffb09a'], [70.4, 90.6, 'RUINS', '#e6dcc0']]) post(x, z, Math.atan2(CAMP.x - x, CAMP.z + 0.6 - z), [name], ink);
+  for (const [x, z, name, ink] of [[73.3, 75.4, 'LAGOON', '#9fe8ff'], [68.6, 81, 'BUILD HERE', '#ffe08a'], [82.4, 78.8, 'BIG TREES', '#b9f08a'], [81.4, 90, 'MUSHROOMS', '#ffb09a'], [70.4, 90.6, 'RUINS', '#e6dcc0'], [78.6, 90.4, 'TREE RACE', '#ffd257']]) post(x, z, Math.atan2(CAMP.x - x, CAMP.z + 0.6 - z), [name], ink);
   // Flagg mellom stolper rundt plassen.
   const spots = [[69.5, 86.6], [70.8, 77.6], [79, 73.6], [83.6, 83.4]];
   for (const [x, z] of spots) bark.rod([x, ground.at(x, z) - 0.2, z], [x, ground.at(x, z) + 3.3, z], 0.07, [0.85, 0.75, 0.6], 8);
@@ -509,7 +510,8 @@ export class Meadow {
 // --- Soppene ---
 
 export class Mushrooms {
-  constructor() {
+  // list er soppene: x, z, bredden på hatten og hvor høyt over bakken den er. tiny er hvor mange små det står rundt dem, og around kula de er inni.
+  constructor(list = MUSHROOMS, tiny = 90, around = new THREE.Sphere(new THREE.Vector3(GROVE.x, 3, GROVE.z), 24)) {
     const cap = new THREE.LatheGeometry([[0.001, 0.0], [0.3, -0.018], [0.58, -0.07], [0.82, -0.17], [0.96, -0.3], [1.0, -0.4], [0.95, -0.44], [0.7, -0.33], [0.4, -0.24], [0.16, -0.22], [0.001, -0.21]].map(([x, y]) => new THREE.Vector2(x, y)), 26);
     const stem = new THREE.LatheGeometry([[0.34, 0], [0.25, 0.12], [0.19, 0.4], [0.17, 0.75], [0.2, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 12);
     const both = new Pile();
@@ -527,22 +529,22 @@ export class Mushrooms {
     g.setAttribute('cap', new THREE.Float32BufferAttribute(Array.from({ length: base.attributes.position.count }, (_, i) => (i < caps ? 1 : 0)), 1));
     // Små sopper i klynger rundt de store. De er bare til å se på.
     const small = [];
-    for (let i = 0; i < 90; i++) {
-      const [bx, bz, br] = MUSHROOMS[i % MUSHROOMS.length];
+    for (let i = 0; i < tiny; i++) {
+      const [bx, bz, br] = list[i % list.length];
       const a = roll(i * 3.1) * 6.28;
       const r = br * 0.5 + 1.6 * roll(i * 5.7) + 0.35;
       const [x, z] = [bx + Math.cos(a) * r, bz + Math.sin(a) * r];
       small.push([x, z, 0.09 + 0.16 * roll(i * 7), 0.16 + 0.3 * roll(i * 9)]);
     }
-    this.all = [...MUSHROOMS, ...small];
+    this.all = [...list, ...small];
     g.setAttribute('place', new THREE.InstancedBufferAttribute(new Float32Array(this.all.flatMap(([x, z, r]) => [x, ground.at(x, z) - 0.04, z, r])), 4));
     this.shape = new THREE.InstancedBufferAttribute(new Float32Array(this.all.flatMap(([, , , h], i) => [h + 0.04, roll(i * 3 + 1), [0.1, 0.5, 0.9][Math.floor(3 * roll(i * 7 + 2))], -99])), 4);
     g.setAttribute('shape', this.shape);
     g.instanceCount = this.all.length;
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(GROVE.x, 3, GROVE.z), 24);
+    g.boundingSphere = around;
     this.mesh = new THREE.Mesh(g, fungus());
-    this.shade = new THREE.InstancedMesh(base, new THREE.MeshBasicMaterial(), MUSHROOMS.length);
-    MUSHROOMS.forEach(([x, z, r, h], i) => this.shade.setMatrixAt(i, new THREE.Matrix4().makeScale(r, r, r).setPosition(x, ground.at(x, z) + h, z)));
+    this.shade = new THREE.InstancedMesh(base, new THREE.MeshBasicMaterial(), list.length);
+    list.forEach(([x, z, r, h], i) => this.shade.setMatrixAt(i, new THREE.Matrix4().makeScale(r, r, r).setPosition(x, ground.at(x, z) + h, z)));
   }
 
   hit(i, time) { this.shape.setW(i, time); this.shape.needsUpdate = true; }
@@ -594,6 +596,7 @@ export async function build(bane, renderer) {
   const meshes = chunks.meshes(mats);
   const palms = [palmBark.mesh(mats.bark), fronds.mesh(cards(palm, { sway: 1, pale: 0.05, bright: 2.1 }))];
   const mushrooms = new Mushrooms();
+  const course = bane.race ? buildCourse(mats, leaves) : null;
   // Krystallene i gangen under ruinen og i hulen bak fossen.
   const crystal = new Pile();
   const spike = (x, y, z, tall, lean, turn, tint) => crystal.add(new THREE.CylinderGeometry(0.001, tall * 0.2, tall, 6, 1).toNonIndexed(), new THREE.Matrix4().compose(new THREE.Vector3(x, y + tall * 0.4, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, turn, 0, 'YXZ')), new THREE.Vector3(1, 1, 1)), tint);
@@ -608,7 +611,7 @@ export async function build(bane, renderer) {
   const king = idol(beasts, { at: [RUIN.x, RUIN.base + STORY * 5 + 1.5, RUIN.z + 1.7], size: 1.9, kind: 'stein', turn: Math.PI });
   const reach = 32;
   const meadow = new Meadow([sprouts(leaves, { reach }), sprouts(leaves, { reach, bright: 1.5 }), sprouts(leaves, { reach, bright: 1.7 }), sprouts(leaves, { reach })], reach);
-  group.add(floor(soil({ grass, litter, sand })), ...meshes, ...palms, mushrooms.mesh, gems, falls, king, meadow.group, water(lagoon(FOAM.uFoam.value)));
+  group.add(floor(soil({ grass, litter, sand })), ...meshes, ...palms, mushrooms.mesh, ...(course ? [course.group] : []), gems, falls, king, meadow.group, water(lagoon(FOAM.uFoam.value)));
   // Papegøyer på kanter og stolper, og sommerfugler der det er blomster.
   const perches = [...GIANTS.flatMap(([x, z, h]) => [[x - 3.8, h + 0.02, z - 1.2], [x + 3.8, h + 0.02, z + 1.4]]), [80.1, 0.82, 44.3], [82.3, 0.82, 56.3], [40, 11, 30], [57, 9, 17.5], [88, 9, 17], [RUIN.x - 3, RUIN.base + STORY * 5, RUIN.z - 3], [RUIN.x + 7.6, RUIN.base + STORY * 3, RUIN.z + 7.4], [73.4, 1.55, 80], [44, 5.2, 46.6]];
   const parrots = new Parrots(beasts, perches, 9);
@@ -621,10 +624,12 @@ export async function build(bane, renderer) {
   group.add(parrots.group, flutter, flies, eyes, rays, pollen, sky);
 
   const casters = meshes.map((m) => ({ geometry: m.geometry, ...(m.name.startsWith('leaf') && { map: leaves }) }));
+  if (course) casters.push(...course.casters);
   casters.push({ geometry: palms[0].geometry }, { geometry: palms[1].geometry, map: palm });
   const middle = new THREE.Vector3(WIDE / 2, 4, LONG / 2);
   const shades = { sun: new Shade(renderer, casters, middle, SUN, 92), moon: null };
   shades.sun.scene.add(mushrooms.shade);
+  if (course) shades.sun.scene.add(course.caps.shade);
   const knot = new THREE.IcosahedronGeometry(0.085, 1);
   knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
@@ -638,7 +643,7 @@ export async function build(bane, renderer) {
   };
   bane.vines = { grabbed, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
-  Object.assign(bane, { scenery: { mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
+  Object.assign(bane, { scenery: { course, mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
   let shade = shades.sun;
   bane.shine = (which) => { // bytter mellom sola og månen
     if (which === 'moon' && !shades.moon) { shades.moon = new Shade(renderer, [], middle, MOON, 92); shades.moon.scene = shades.sun.scene; }

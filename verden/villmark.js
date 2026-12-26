@@ -6,6 +6,7 @@
 import { CELL } from './bane.js';
 import { Height } from './hemmelig.js';
 import { Terrain, bumps } from './terreng.js';
+import * as course from './villloype.js';
 
 export const [WIDE, LONG] = [152, 152];
 export const CAMP = { x: 76, z: 84 };
@@ -109,7 +110,7 @@ export const LOGS = [
 // De følger rutene, for det er rutene som sier hvor det er vann.
 export const PIER = [deck(80, 44, 82, 58, 0.5, { kind: 'brygge' }), deck(78, 40, 84, 44, 0.5, { kind: 'brygge' }), deck(60, 30, 64, 34, 0.18, { kind: 'brygge', raft: true })];
 
-export const PIECES = [...CLIFFS, ...TEMPLE, ...DECKS, ...BRIDGES, ...LOGS, ...PIER];
+export const PIECES = [...CLIFFS, ...TEMPLE, ...DECKS, ...BRIDGES, ...LOGS, ...PIER, ...course.STANDS];
 
 // Soppen man spretter på: x, z, bredden på hatten og hvor høyt den står.
 export const MUSHROOMS = [
@@ -158,7 +159,7 @@ export const HOMES = [[3, 3, 0.62], [8, 2, 0.55], [6, 6, 0.75], [2, 9, 0.55], [9
 
 const open = (x, z) => x > 10 && z > 8 && x < WIDE - 10 && z < LONG - 10;
 export const taken = (x, z, far) => PIECES.some((p) => x > p.x0 - far && x < p.x1 + far && z > p.z0 - far && z < p.z1 + far)
-  || MUSHROOMS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + far) || ROPES.some((s) => Terrain.gap([s.x, s.z, s.rail?.[0] ?? s.x + 0.01, s.rail?.[2] ?? s.z], x, z) < 4.4);
+  || MUSHROOMS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + far) || ROPES.some((s) => Terrain.gap([s.x, s.z, s.rail?.[0] ?? s.x + 0.01, s.rail?.[2] ?? s.z], x, z) < 4.4) || course.inWay(x, z);
 
 // Vanlige trær: { x, z, r, tall, seed, ring }. De i ringen står utenfor det man kan gå på.
 export const TREES = [];
@@ -344,21 +345,28 @@ export class Wild extends Height {
   }
 }
 
-export function trunksOf() {
+// En sopp man spretter på: stilken, og hatten du lander på.
+const shroom = (x, z, r, top) => [{ x, z, r: 0.12 + 0.13 * r, top: top - 0.35 * r, shroom: top }, { x, z, r: r * 0.9, top, low: top - 0.42 * r - 0.1, stand: true, bounce: true, shroom: top }];
+
+// race er sant når hinderløypa er med.
+export function trunksOf(race = true) {
   const land = (x, z) => ground.at(x, z);
   return [
     ...TREES.filter((t) => !t.ring).map((t) => ({ x: t.x, z: t.z, r: t.r, top: land(t.x, t.z) + t.tall, tree: true })),
     ...PALMS.map((t) => ({ x: t.x, z: t.z, r: 0.24, top: land(t.x, t.z) + t.tall, stand: true, wide: 0.45 })),
     ...GIANTS.map(([x, z, , r]) => ({ x, z, r, top: 27, tree: true })),
     ...HOMES.map(([i, j, r]) => ({ x: GLADE.x + i * GLADE.tile, z: GLADE.z + j * GLADE.tile, r, top: 20, tree: true })),
-    ...MUSHROOMS.flatMap(([x, z, r, h]) => { const y = land(x, z); return [{ x, z, r: 0.12 + 0.13 * r, top: y + h - 0.35 * r, shroom: y + h }, { x, z, r: r * 0.9, top: y + h, low: y + h - 0.42 * r - 0.1, stand: true, bounce: true, shroom: y + h }]; }),
+    ...MUSHROOMS.flatMap(([x, z, r, h]) => shroom(x, z, r, land(x, z) + h)),
+    ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true }))] : []),
   ];
 }
 
 // Jungelen som et kart. start og gate er rutene du begynner i og går hjem fra, og chapter lager det som skjer der.
 export async function wildMap({ name, key, start, gate, chapter }) {
   const { build } = await import('./villbygg.js');
-  const bane = new Wild({ name, key, start, pieces: PIECES, trunks: trunksOf(), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
+  const race = key === 'jungel'; // i de andre modusene her er løypa borte, så de har plass til sitt
+  const bane = new Wild({ name, key, start, pieces: race ? PIECES : PIECES.filter((p) => !p.course), trunks: trunksOf(race), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
+  bane.race = race;
   bane.air = 'dag';
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = chapter;

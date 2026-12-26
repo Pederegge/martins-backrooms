@@ -13,6 +13,7 @@ const WAIT = 3.2;         // sekunder i lufta før rekka er brutt
 const DRIFT = 0.7;        // farten du må ha bortover for at du skal fly videre
 const FAR = 12;           // så langt unna kan den neste soppen være, i meter
 const AIM = 0.85;         // og så nær midten av det du ser på. Dette er cosinus av vinkelen
+const LOOSE = 0.2;        // den neste i en løype treffer du nesten uansett hvor du ser framover
 const SWIFT = 7.5;        // fortere bortover enn dette flyr du aldri
 const CLEAR = 0.9;        // så høyt over den neste soppen skal du være på toppen
 
@@ -20,8 +21,9 @@ const { clamp } = THREE.MathUtils;
 
 export class Bounce {
   // targets er soppene: { x, z, r, top }. hit(spring) kalles når du spretter på noe.
-  constructor(game, bane, { targets = [], hit = () => {} } = {}) {
-    Object.assign(this, { game, bane, targets, hit, sink: 0, streak: 0, aloft: 9, drift: new THREE.Vector2(), push: 0, pull: 0 });
+  // after(spring) gir den neste i en løype, som du treffer også når du sikter dårlig.
+  constructor(game, bane, { targets = [], hit = () => {}, after = () => null } = {}) {
+    Object.assign(this, { game, bane, targets, hit, after, sink: 0, streak: 0, aloft: 9, drift: new THREE.Vector2(), push: 0, pull: 0 });
   }
 
   // Farten du kommer med, og det armene gjør. Når du lander, er farten alt borte, så den huskes fra lufta.
@@ -46,15 +48,17 @@ export class Bounce {
     const { forward } = this.game;
     const level = Math.hypot(forward.x, forward.z);
     if (level < 0.35) return null; // du ser rett opp eller ned
-    let best = null;
+    let [best, spare] = [null, null];
+    const planned = this.after(from);
     for (const t of this.targets) {
       const far = Math.hypot(t.x - x, t.z - z);
       if (t === from || far < 1.5 || far > FAR) continue;
       const straight = ((t.x - x) * forward.x + (t.z - z) * forward.z) / (far * level);
-      const score = straight - far * 0.012;
+      const score = straight - far * 0.012 + (t === planned ? 0.1 : 0);
       if (straight > AIM && score > (best?.score ?? -1)) best = { t, far, score };
+      if (t === planned && straight > LOOSE) spare = { t, far };
     }
-    return best;
+    return best ?? spare;
   }
 
   leave() { this.game.homing = false; }
