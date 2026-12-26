@@ -85,8 +85,8 @@ export class BeTheMonster {
   get below() { return `Round ${Math.max(1, this.round)}`; }
 
   get mood() {
-    if (this.state !== 'jakt') return { tension: 0.25, hunted: false };
-    return { tension: this.clock < 25 ? 0.9 : 0.5, hunted: this.apes.some((a) => a.state === 'flykter' && a.seen) };
+    if (this.state !== 'jakt') return { tension: 0.25, hunted: false, heat: 0 };
+    return { tension: this.clock < 25 ? 0.9 : 0.5, hunted: this.apes.some((a) => a.state === 'flykter' && a.seen), heat: Math.min(1, (this.round - 1) / 6 + (this.clock < 25 ? 0.4 : 0)) };
   }
 
   // En ny runde. Apene får noen sekunder til å gjemme seg mens porten er stengt.

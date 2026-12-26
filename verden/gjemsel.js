@@ -72,10 +72,10 @@ export class HideAndSeek {
   }
 
   get mood() {
-    if (this.state === 'lys') return { tension: 0.15, hunted: false };
+    if (this.state === 'lys') return { tension: 0.15, hunted: false, heat: 0 };
     const { hunter } = this.monster;
     const { head } = this.game;
-    return { tension: clamp(1 - Math.hypot(hunter.x - head.x, hunter.z - head.z) / 12, 0.25, 0.9), hunted: this.hunted };
+    return { tension: clamp(1 - Math.hypot(hunter.x - head.x, hunter.z - head.z) / 12, 0.25, 0.9), hunted: this.hunted, heat: Math.min(1, (this.night - 1) / 5) };
   }
 
   // Lyset er på, og du leter etter et sted. Monsteret er ikke her ennå.

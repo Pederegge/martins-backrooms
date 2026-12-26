@@ -77,7 +77,7 @@ export class Endless {
 
   get late() { return this.time > DEEPER.patience(this.floor); }
 
-  get mood() { return tensionOf(this.game, Math.min(0.5, 0.2 + 0.03 * this.floor + (this.late ? 0.2 : 0))); }
+  get mood() { return { ...tensionOf(this.game, Math.min(0.5, 0.2 + 0.03 * this.floor + (this.late ? 0.2 : 0))), heat: Math.min(1, (this.floor - 1) / 10) }; }
 
   update(delta) {
     const { game } = this;

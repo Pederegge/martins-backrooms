@@ -216,7 +216,7 @@ export class Gladiator {
 
   get mood() {
     const hunted = this.state === 'slag' && this.game.hunters.some((h) => h.state === 'jager');
-    return { tension: this.state === 'slag' ? Math.min(1, 0.5 + 0.05 * this.wave) : 0.2, hunted };
+    return { tension: this.state === 'slag' ? Math.min(1, 0.5 + 0.05 * this.wave) : 0.2, hunted, heat: Math.min(1, (this.wave - 1) / 9) };
   }
 
   update(delta) {

@@ -937,7 +937,7 @@ export class Quest {
   // Hvor spent er det nå? Brukes av musikken. left er sekundene som er igjen på klokka, eller null når den står.
   mood() {
     const going = this.game.trip?.kind === 'slutt' ? this.finale?.timed : this.ticking;
-    return { ...this.feel(), left: going && !this.game.light ? this.left : null };
+    return { ...this.feel(), left: going && !this.game.light ? this.left : null, theme: this.single ? 'ettliv' : null };
   }
 
   feel() {
