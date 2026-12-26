@@ -8,6 +8,7 @@ import { apeFile, chosenApe, smallApeFile } from '../monstre/valgt.js';
 
 const STRIDE = 0.42;     // så langt kan hånda henge etter før den flyttes, i meter
 const MIDDLE = 0.34;     // så høyt oppe er magen
+const SOFT = 9;          // hvor fort hendene glir over når den begynner med noe nytt
 const LIFT = 0.17;       // sekunder hvert håndflytt tar
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -197,12 +198,15 @@ export class Chimp {
     this.nod.lerp(want, Math.min(1, delta * (nod ? 12 : 4)));
     Hode.quaternion.multiply(turn.setFromEuler(lean.set(this.nod.x, this.nod.y, this.nod.z, 'YXZ')));
 
+    this.back = turn.copy(this.root.quaternion).invert().clone();
+    this.tick = delta;
     if (moving || this.pace > 0.3) this.crawl(delta);
     else {
       for (const arm of this.own) {
         arm.foot = null;
         const own = !arm.extra && hands?.[arm.side];
-        if (own) this.hold(arm, own, w.set(0, 1, 0));
+        if (own) this.hold(arm, own, w.set(0, 1, 0), null, 'tak');
+        else if (!arm.extra) this.loosen(arm);
         else if (arm.extra) {
           const sway = 0.04 * Math.sin(this.time * 1.3 + arm.out * 9);
           this.hold(arm, this.spot(arm.at[0] + sway, arm.at[1] + sway, arm.at[2]), w.set(0, arm.at[1] > 0.6 ? 1 : -1, 0.3).normalize());
@@ -212,7 +216,35 @@ export class Chimp {
     Hode.updateWorldMatrix(false, true);
   }
 
-  hold(arm, position, direction, elbow = null) {
+  // Ingen har bestemt hvor hånda skal være. Da henger den slik den er tegnet, og glir dit fra der den var.
+  loosen(arm) {
+    const palm = arm.bones[`Hånd${arm.side}`];
+    if (!palm) return;
+    if (arm.kind !== 'ro' || arm.off?.lengthSq() > 1e-5) this.hold(arm, palm.getWorldPosition(V()), V(0, 1, 0).applyQuaternion(palm.getWorldQuaternion(turn)), null, 'ro');
+    else arm.at0 = this.near(palm.getWorldPosition(arm.at0 ?? V()));
+  }
+
+  // Et sted sett fra kroppen, og tilbake igjen.
+  near(p) { return p.sub(this.root.position).applyQuaternion(this.back); }
+
+  // Hopper målet for hånda, begynner den der den var og glir over til det nye.
+  soften(arm, position, direction, kind) {
+    const goal = this.near(position.clone());
+    if (arm.at0) {
+      const jump = arm.kind !== kind || (kind === 'tak' && goal.distanceTo(arm.goal ?? goal) > Math.max(0.05, 5 * this.tick));
+      if (jump) (arm.off ??= V()).copy(arm.at0).sub(goal);
+    }
+    arm.kind = kind;
+    arm.goal = goal.clone();
+    if (arm.off) goal.add(arm.off.multiplyScalar(Math.exp(-SOFT * this.tick)));
+    arm.at0 = goal.clone();
+    const way = direction.clone().applyQuaternion(this.back);
+    arm.way = arm.way ? arm.way.lerp(way, 1 - Math.exp(-1.5 * SOFT * this.tick)).normalize() : way;
+    return { position: goal.applyQuaternion(this.root.quaternion).add(this.root.position), direction: arm.way.clone().applyQuaternion(this.root.quaternion) };
+  }
+
+  hold(arm, position, direction, elbow = null, kind = 'gå') {
+    if (!arm.extra) ({ position, direction } = this.soften(arm, position, direction, kind));
     // Armen begynner i vanlig lengde hver gang, og bendArm strekker den hvis den må.
     if (!arm.extra) arm.bones[`Overarm${arm.side}`].scale.setScalar(arm.big);
     bendArm(arm.bones, arm.side, { position, direction, elbow }, this.heading, arm.big * (arm.extra ? arm.extra.size * this.grown : 1));

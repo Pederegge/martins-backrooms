@@ -7,6 +7,7 @@ import { Voice } from './stemme.js';
 import { Spring } from './fjaer.js';
 import { Weight } from './tyngde.js';
 import { Limp, crawler } from '../verden/slapp.js';
+import { Elbowroom } from './plass.js';
 import { GroundShadow } from './bakkeskygge.js';
 import { poiseOf, spotOf, weaponOf } from './duell.js';
 
@@ -67,6 +68,7 @@ export class Monster {
     for (const [name, file] of Object.entries(files)) this.learn(name, file);
     this.hunter = new Hunter(bane, { ...CHOICES, unmarked }, home);
     this.voice = new Voice(context, bane, sound);
+    this.room = new Elbowroom(bane); // så ikke armene går inn i veggen
     this.slip = new THREE.Vector3(); // hvor langt figuren henger etter når den blir slått bakover
     this.stall = 0;
     this.jolt = { ahead: new Spring(150, 9), aside: new Spring(150, 9) }; // kroppen som rykker dit den ble truffet
@@ -325,7 +327,7 @@ export class Monster {
 
   show() {
     const { hunter, root } = this;
-    root.position.set(hunter.x + this.slip.x, hunter.y - DEEP * this.sunk, hunter.z + this.slip.z);
+    root.position.set(hunter.x + this.slip.x + this.room.x, hunter.y - DEEP * this.sunk, hunter.z + this.slip.z + this.room.z);
     root.rotation.set(0, hunter.turn, 0);
     this.ground();
     if (this.tip !== null && !this.limp) {
@@ -409,6 +411,7 @@ export class Monster {
     this.roar = Math.max(0, this.roar - delta);
     if (this.stall > 0) this.stall -= delta;
     else this.slip.multiplyScalar(Math.exp(-13 * delta));
+    this.room.update(delta, hunter, this.kind.size, Math.hypot(player.x - hunter.x, player.z - hunter.z), Boolean(this.attack) || hunter.held || hunter.stun > 0 || hunter.swimming);
     this.show();
     this.draw(eye, look);
     if (hunter.stun > 0 && this.frozen) { this.figure.update(0, eye); this.bear(0); return false; } // tiden står stille
