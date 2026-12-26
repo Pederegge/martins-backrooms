@@ -12,7 +12,8 @@ import { COCONUTS as C } from './lett.js';
 import { beat, giveBack, recordOf, setAside } from './moduser.js';
 import { MOODS, Pile, falling, grit, picture } from './ruinlys.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
-import { enter, openList } from './toppliste.js';
+import { enter, leaderOf, openList } from './toppliste.js';
+import { signing } from './navn.js';
 import { bush, leaf, planks } from './tretopp.js';
 import { outside } from './vakter.js';
 
@@ -593,7 +594,7 @@ export class Coconuts {
     this.stood = bane.under(head.x, head.z, DECK[4]) ? DECK[4] : null;
     if (head.y < bane.kill) this.fall();
     this.group.visible = true;
-    this.throwing.update(game.trip ? 0 : delta);
+    this.throwing.update(game.trip || (signing() && !game.inVR) ? 0 : delta);
     this.apes.update(delta);
     for (const t of [...this.targets]) if (t.update(delta)) { t.remove(); this.targets.splice(this.targets.indexOf(t), 1); }
     this.marks.update(delta);
@@ -672,7 +673,8 @@ export class Coconuts {
     const { board, state, you } = this;
     board.wait -= delta;
     const table = this.table;
-    const seen = [state, Math.ceil(this.time), you.streak, ...table.map((p) => p.name + p.score)].join();
+    this.first = leaderOf('kokos');
+    const seen = [state, this.first?.who, this.first?.text, Math.ceil(this.time), you.streak, ...table.map((p) => p.name + p.score)].join();
     if (seen === board.seen || board.wait > 0) return;
     board.seen = seen;
     board.wait = 0.2;
@@ -684,7 +686,7 @@ export class Coconuts {
     write(pen, running ? String(Math.ceil(this.time)) : over ? String(you.score) : '1 MIN', 34, 146, 130, running && this.time <= 10 ? BAD : ON, { weight: 800 });
     const times = this.times(you);
     write(pen, running ? (times > 1 ? `COMBO x${times}` : 'HIT 3 IN A ROW') : 'HIT THE GONG', 34, 252, times > 1 && running ? 58 : 40, running && times > 1 ? '#ff9a4a' : '#ffc94d', { weight: 800 });
-    write(pen, this.best ? `BEST ${this.best}` : 'NO RECORD YET', 34, 314, 38, DIM, { weight: 700 });
+    write(pen, this.first ? `LEADER ${this.first.who} ${this.first.text}` : 'NO LEADER YET', 34, 314, 34, this.first ? '#ffc94d' : DIM, { weight: 700 });
     pen.fillStyle = DIM;
     pen.fillRect(452, 26, 3, 300);
     table.forEach((p, i) => {

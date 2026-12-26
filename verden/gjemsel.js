@@ -8,6 +8,7 @@ import { Curtains, halls, shuffled } from './ganger.js';
 import { Hiders } from './gjemmere.js';
 import { NIGHTS } from './lett.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
+import { enter, openList } from './toppliste.js';
 
 const [BRIGHT, DARK] = [1.7, 0.48]; // hvor lyst det er mellom lampene før natta og når de er slukket, der 1 er vanlig
 const SLIT = 0.09;      // sprekken midt i forhenget, som du kan kikke ut gjennom
@@ -43,6 +44,8 @@ export class HideAndSeek {
     const { game, bane } = quest;
     Object.assign(this, { game, bane, time: 0, dark: 0, noise: 0, taught: 0, hands: {}, eye: null });
     setAside(quest);
+    openList('gjemsel');
+    this.lasted = 0; // sekunder du har holdt deg skjult
     quest.lives = NIGHTS.lives;
     this.before = quest.reached;
     quest.reached = null;
@@ -127,6 +130,7 @@ export class HideAndSeek {
     game.world.setDim(1 - THREE.MathUtils.lerp(BRIGHT, DARK, this.dark));
     this.curtains.shade(THREE.MathUtils.lerp(1.3, 0.28, this.dark));
     this.wait -= delta;
+    if (this.state === 'natt') this.lasted += delta;
     this.feel(delta);
     const { monster } = this;
     const chasing = this.state === 'natt' && monster.hunter.state === 'jager';
@@ -274,6 +278,8 @@ export class HideAndSeek {
   reset() {}
 
   leave() {
+    // Den siste natta er den du ikke klarte, eller gikk fra.
+    if (this.lasted > 5) enter('gjemsel', { night: this.night, time: this.lasted });
     this.pals.dispose();
     this.curtains.dispose();
     giveBack(this.quest);

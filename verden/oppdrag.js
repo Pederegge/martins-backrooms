@@ -28,6 +28,7 @@ import { CHAINS, HIDDEN, isSecret } from './skjult.js';
 import { Slings, indoors } from './slenge.js';
 import { ModeBoard, isMode } from './moduser.js';
 import { TopBoard } from './toppliste.js';
+import { pack, signIn } from './navn.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
 import { bowMesh } from '../monstre/bue.js';
@@ -130,6 +131,7 @@ export class Quest {
     this.menu = null;
     this.best?.dispose();
     this.best = null;
+    pack();
   }
 
   // Kalles hver gang et kart åpnes.
@@ -661,6 +663,8 @@ export class Quest {
     this.chapter?.update(delta);
     this.lobby?.update(delta);
     this.menu?.update(delta);
+    this.best?.update(delta);
+    signIn(game, delta);
     this.traces?.update();
     if (this.needs || (this.table && this.key)) this.lead(delta, cx, cy);
     if (this.pod && !this.fight) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
