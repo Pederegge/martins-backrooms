@@ -15,6 +15,8 @@ import { CD, CRATE, CW, FLOOR, Toys } from './leker.js';
 import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
 import { Pals } from './lobbyaper.js';
+import { Portrait } from './bildet.js';
+import { gang, isNew, wasHome } from './lagret.js';
 import { MaxCorner } from './makskrok.js';
 import { Book } from './samlebok.js';
 import { crown } from './samling.js';
@@ -24,7 +26,7 @@ import { leads } from './toppliste.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
 import { roll } from './smaatt.js';
-import { isNew } from './lagret.js';
+
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
 const HALF = [CELL / 2, HEIGHT / 2]; // speilet dekker hele ruta
@@ -329,6 +331,12 @@ export class Lobby {
     this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
     this.book = new Book(this.game, this.wall(this.group, -2, 0, 0));
     this.max = new MaxCorner(this, this.wall(this.group, WIDE[0], 3, Math.PI / 2));
+    if (wasHome()) {
+      const spot = this.wall(this.group, WIDE[0], 3, Math.PI / 2);
+      spot.position.y = 1.72;
+      spot.translateZ(0.14);
+      this.portrait = new Portrait(this.game, spot, gang());
+    }
     // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
     this.hidden = new THREE.Group();
     this.group.add(this.hidden);
@@ -879,6 +887,7 @@ export class Lobby {
     this.sofa.update(delta);
     this.shop.update(delta);
     this.max.update(delta);
+    this.portrait?.update(delta);
     this.rank.update(delta);
     this.fan?.userData.spin(delta);
     wearHat(game.me, delta);
@@ -930,6 +939,7 @@ export class Lobby {
     this.sofa.dispose();
     this.shop.dispose();
     this.max.dispose();
+    this.portrait?.dispose();
     this.rank.dispose();
     this.pals.dispose();
     this.toys.dispose();

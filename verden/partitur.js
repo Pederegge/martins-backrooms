@@ -50,7 +50,7 @@ export class Score {
     this.bright = Boolean(music) && bane.floor.includes(GRASS);
     if (this.themes.length) this.voice(this.themes[0]);
     if (this.bright) this.voice('sol');
-    const own = bane.key === 'arena' ? 'gladiator' : bane.key; // det er den samme arenaen
+    const own = ['arena', 'henting'].includes(bane.key) ? 'gladiator' : bane.key; // det er den samme arenaen
     this.main = THEMES[own] && own !== 'ettliv' ? own : 'spill'; // modusene har hvert sitt tema, se tema.js
     this.span = 0; // sekunder igjen av det temaet holder på med: spille, eller hvile
     if (carried) { // det spiller videre der det var. Har banen et annet tema, toner det gamle ut under det nye
