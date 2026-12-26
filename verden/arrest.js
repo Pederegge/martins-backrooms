@@ -19,6 +19,7 @@ const FAR = 14;         // meter fra deg til kjempene
 const HIGH = 0.5;       // midten av kroppen, over gulvet
 const DEEP = 18;
 const WIDE = 15;        // så langt ut rives taket av, i meter
+const SPREAD = 0.42;    // radianer mellom dem
 const AHEAD = 2.7;      // og så langt foran deg stiller vennene seg, så du ser dem bli tatt
 const AROUND = [0.62, -0.7, 2.7]; // der de står, målt fra veien du ser
 
@@ -94,7 +95,13 @@ export class Arrest {
       game.say('Under arrest!', 3);
     }
     this.hold();
-    if (friends && this.time < CUFFS) friends.stay = { x: x + game.forward.x * AHEAD, z: z + game.forward.z * AHEAD, r: 2 };
+    if (friends && this.time < CUFFS) {
+      const way = Math.atan2(game.forward.x, game.forward.z);
+      friends.post = (mate) => { // side om side, så ingen står foran en annen
+        const a = way + SPREAD * (friends.mates.indexOf(mate) - (friends.mates.length - 1) / 2);
+        return { x: x + Math.sin(a) * AHEAD, z: z + Math.cos(a) * AHEAD };
+      };
+    }
     if (this.now(TAKEN, delta)) {
       game.sound.once('straale');
       game.sound.once('loft');

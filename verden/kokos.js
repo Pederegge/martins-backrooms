@@ -298,7 +298,7 @@ class Target {
 }
 
 // Tallene som flyr opp der du treffer.
-class Marks {
+export class Marks {
   constructor(group) {
     this.list = Array.from({ length: 6 }, () => {
       const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 96 });

@@ -590,6 +590,7 @@ export class HuntGame extends FightGame {
   }
 
   hunt(delta, hands) {
+    this.webbed = Math.max(0, (this.webbed ?? 0) - delta);
     this.lag.left = Math.max(0, this.lag.left - delta);
     if (this.lag.left > 0) delta *= this.lag.much;
     const cell = [Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL)];
