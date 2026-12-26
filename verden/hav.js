@@ -12,7 +12,7 @@ import { EelFilm } from './aalfilm.js';
 export const PEARLS = 3;
 
 const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
-const BREATH = 1.1;      // så nær en boblestrøm må munnen være
+const BREATH = 2;      // så nær en boblestrøm må munnen være
 const WELL = [0.045, 0.085, 0.095]; // skjæret i boblestrømmene
 
 const lift = /* glsl */`
@@ -426,7 +426,6 @@ export class Dive {
   // Full av luft igjen.
   breathe() {
     this.air = AIR;
-    this.asked = false;
     this.wish = 0; // hvor gjerne du vil ha luft, fra 0 til 1
     this.beat = 0;
     this.puff = 3;
@@ -436,21 +435,17 @@ export class Dive {
 
   get many() { return PEARLS; }
 
+  // Perlen du skal til nå. Den har den sterkeste søylen av lys, og de andre er svake til det er deres tur.
+  get next() { return this.quest.items.find((i) => i.kind === 'perle' && !this.found.has(i.id)); }
+
+  // Porten synes først når den er åpen.
   openGate() {
     const open = this.found.size >= PEARLS;
+    const { next } = this;
+    this.beacons.forEach((b, i) => b.material.uniforms.uTint.value.set(...glowOf(i)).multiplyScalar(i === next?.id ? 9 : 0.4));
+    if (this.gate) this.game.world?.hidePortal?.(this.gate.portal, !open);
     if (this.gate) this.gate.light.visible = open;
     if (open) this.game.unlock();
-  }
-
-  // Kommer du til porten for tidlig, får du vite hva som mangler.
-  knock() {
-    if (!this.gate) return;
-    const far = Math.hypot(this.gate.at[0] - this.game.head.x, this.gate.at[1] - this.game.head.z);
-    if (far > 12) this.asked = false;
-    if (far > 6 || this.asked || !this.game.isShut(this.gate.portal)) return;
-    this.asked = true;
-    const left = PEARLS - this.found.size;
-    this.game.say(`${left} more ${left > 1 ? 'pearls' : 'pearl'}!`, 5);
   }
 
   // Den store ålen glir rolig rundt til du tar den første perlen. Har du tatt en før, er den sint fra starten av.
@@ -510,7 +505,6 @@ export class Dive {
     hush.value = Math.min(1, hush.value + delta * 0.25); // manetene våger å lyse igjen etter en stund
     // Har du lite luft, kretser de rundt deg uten å stupe, så du rekker boblene.
     if (this.air < SHORT * 2.4) for (const eel of this.game.eels ?? []) eel.held = Math.max(eel.held ?? 0, 1.5);
-    this.knock();
     this.keepEel();
     this.warn();
     const spring = game.under && this.springs.some(([x, z]) => Math.hypot(x - head.x, z - head.z) < BREATH);
@@ -524,8 +518,8 @@ export class Dive {
       this.air = Math.max(0, this.air - delta);
       this.puff -= delta;
       if (this.puff <= 0) { this.puff = 5 + Math.random() * 4; sound.once('bobler'); }
+      if (this.air < SHORT * 2 && !this.told) { this.told = true; game.say('You need air!\nSwim into the bubbles.', 4); }
       if (this.air < SHORT) {
-        if (!this.told) { this.told = true; game.say('You need air!\nSwim into the bubbles.', 4); }
         // Hjertet slår fortere og fortere.
         this.beat -= delta;
         if (this.beat <= 0) { this.beat = 0.42 + 0.06 * this.air; sound.once('hjerte'); }
@@ -543,7 +537,7 @@ export class Dive {
     uShut.value += (goal - uShut.value) * Math.min(1, delta * 4);
     uAhead.value.copy(game.forward);
     const need = 1 - THREE.MathUtils.smoothstep(this.air, SHORT, SHORT * 2.4);
-    for (const w of this.wells) w.material.uniforms.uTint.value.set(...WELL).multiplyScalar(1 + 5 * this.wish);
+    for (const w of this.wells) w.material.uniforms.uTint.value.set(...WELL).multiplyScalar(1 + 14 * this.wish);
     this.wish += (need - this.wish) * Math.min(1, delta);
     this.edge.position.copy(head);
     this.edge.visible = uShut.value > 0.01 || uSore.value > 0.01;

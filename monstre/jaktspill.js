@@ -251,7 +251,8 @@ export class HuntGame extends FightGame {
       this.eel.wait = this.eel.choices.first;
       this.scene.add(this.eel.root);
     }
-    this.bears = bears ? new Bears(bearFile, light, bane, this.scene, this.sound.master, this.context, (...how) => this.shudder(...how)) : null;
+    this.bears = bears ? new Bears(bearFile, light, bane, this.scene, this.sound.master, this.context, (...how) => this.shudder(...how), this.fierce) : null;
+    if (this.bears) { this.monsters.push(...this.bears.hunters); this.scene.add(...this.bears.hunters.map((m) => m.root)); }
     this.lurkers = bears ? new Lurkers(files.vanlig, light, bane, this.scene, this.sound) : null;
     this.heart = 0;
     this.glimt = GLIMPSE[0] * (0.6 + 0.8 * Math.random());
@@ -357,9 +358,9 @@ export class HuntGame extends FightGame {
   // Monstrene går tilbake til plassene sine, og du får litt fred.
   restart(x, z) {
     for (const eel of this.eels) eel.reset({ x, z });
-    this.bears?.reset();
     if (!this.arena) {
       for (const m of this.monsters) { m.grit = this.grit; m.restart(x, z, this.night); }
+      this.bears?.reset();
       // Ruinbyen og øya har sine egne fiender, se verden/ruinkapittel.js. Der får ikke dette monsteret være med.
       // Spillmodusene i gangene har prowled, for der er det de vanlige monstrene som går rundt.
       if (this.bane.chapter && !this.bane.prowled) for (const m of this.monsters) { m.banish(); m.sunk = 1; }
@@ -574,7 +575,8 @@ export class HuntGame extends FightGame {
       this.dodge(delta);
       this.dive(delta);
       this.glimpse(delta);
-      this.bears?.update(delta, { head: this.head, forward: this.forward, night: this.night, calm: Boolean(this.scare) });
+      this.bears?.update(delta, { head: this.head, forward: this.forward, night: this.night, calm: Boolean(this.scare), hurried: Boolean(this.quest?.core) });
+      if (this.bears?.dusk) this.world.dusk?.();
       this.lurkers?.update(delta, this.head, this.night > 0.5 && !this.scare ? this.quest?.traps ?? [] : []);
     }
     if (scare || trip) { this.quest?.chapter?.sheathe?.(); this.launcher?.hide(); this.banner?.hide(); }
