@@ -451,7 +451,7 @@ export class SofaCorner {
       mesh.rotation.set(-0.5, Math.PI, 0);
     }
     // Du begynner rett ved sofaen, så oppdraget skal få stå ferdig først.
-    if (!this.seated && eye < 1.9 && !this.hinted && !game.trip && !(game.quest.way && !game.quest.way.done) && !(game.noteLeft > 0)) { this.hinted = true; game.say(game.inVR ? 'Grab a pad to play.' : 'Click a pad to play.', 4); }
+    if (!this.seated && eye < 1.9 && !this.hinted && isOpen('retro') && !game.trip && !(game.quest.way && !game.quest.way.done) && !(game.noteLeft > 0)) { this.hinted = true; game.say(game.inVR ? 'Grab a pad to play.' : 'Click a pad to play.', 4); }
   }
 
   dispose() {
