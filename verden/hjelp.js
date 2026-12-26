@@ -21,7 +21,7 @@ const [WARM, GREEN] = [[1, 0.72, 0.3], [0.3, 1, 0.55]];
 const smooth = THREE.MathUtils.smoothstep;
 
 // Runde, myke lys som alltid vender mot deg. place.w er hvor sterkt hvert av dem lyser.
-const sparks = () => new THREE.ShaderMaterial({
+export const sparks = () => new THREE.ShaderMaterial({
   uniforms: look.shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: `${look.BILLBOARD}
     void main() {

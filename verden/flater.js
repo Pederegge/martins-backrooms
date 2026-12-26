@@ -20,6 +20,7 @@ export const shared = {
   uTracksAt: { value: new THREE.Vector3(0, 0, 1) },
   uBowls: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -99, 0)) }, // ildfatene rundt sanden
   uSpots: { value: [new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0)] }, // lyskasterne i arenaen: sted, radius og styrke, se lyskaster.js
+  uBroken: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, 0)) }, // lampene du har knust: sted, og hvor mørkt det er blitt fra 0 til 1, se lampeknus.js
   uPools: { value: null }, // hvor det er vann, ei rute i hvert punkt
   // Dag og natt ute, se dogn.js: hvor lyst det er, hvor langt ned sola har gått, og hva det bakte lyset ute ganges med.
   uDay: { value: 0 },
@@ -76,6 +77,20 @@ export function makeNoise(size = 256) {
   texture.needsUpdate = true;
   return texture;
 }
+
+// Lampene du har knust. lightLeft er hvor mye lys som er igjen på et sted, og lampOn om en bestemt lampe fortsatt lyser.
+export const BROKEN = /* glsl */`
+  uniform vec3 uBroken[6];
+  float lightLeft(vec2 at) {
+    float left = 1.0;
+    for (int i = 0; i < 6 && uBroken[i].z > 0.0; i++) left *= 1.0 - 0.8 * uBroken[i].z * smoothstep(5.2, 1.0, distance(at, uBroken[i].xy));
+    return left;
+  }
+  float lampOn(vec2 at) {
+    float on = 1.0;
+    for (int i = 0; i < 6 && uBroken[i].z > 0.0; i++) if (distance(at, uBroken[i].xy) < 0.95) on *= 1.0 - uBroken[i].z;
+    return on;
+  }`;
 
 const LIT_VERTEX = /* glsl */`
   attribute vec3 lightS, lightA, lightB;
@@ -240,6 +255,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #ifdef TINTED
           varying vec3 vTintA, vTintB;
         #endif
+        ${BROKEN}
         vec3 fromPicture() {
           vec3 blink = texture2D(uBlink, vSpot).rgb;
           vec3 steady = pow(texture2D(uBaked, vSpot).rgb, vec3(2.6)) * 4.0;
@@ -250,7 +266,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           // Den ene lampa som flimrer rødt, henger innerst i gangen mot sør.
           vec3 warm = vec3(1.0, 0.88, 0.66), odd = mix(warm, vec3(1.0, 0.13, 0.05), smoothstep(45.0, 49.0, vWorld.z));
           #endif
-          return (steady * uLevels.x + warm * much.x * uLevels.y + odd * much.y * uLevels.z) * uGain * ${LAMPS} + uAmbient * blink.b;
+          return (steady * uLevels.x + warm * much.x * uLevels.y + odd * much.y * uLevels.z) * uGain * ${LAMPS} * lightLeft(vWorld.xz) + uAmbient * blink.b;
         }
       #else
         varying vec3 vLight;
@@ -510,6 +526,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             float free = max(lamp.r, max(lamp.g, lamp.b)) > 0.01 ? clearWay(vWorld.xz, hit) : 0.0;
             if (free > 0.0) {
             float level = lamp.a > 0.9 ? uLevels.x : lamp.a > 0.6 ? uLevels.y : uLevels.z;
+            #ifdef BAKED
+              level *= lampOn(hit);
+            #endif
             float open = smoothstep(0.004, 0.06, dot(vLight, vec3(0.33))) * smoothstep(11.0, 5.0, far);
             c += lamp.rgb * free * level * uGloss * uFine * fresnel * open * max(0.35 + 0.65 * smoothstep(0.4, 0.62, stain.g), damp) * smoothstep(0.02, 0.14, h) * 2.8;
             }
@@ -567,11 +586,12 @@ export function lampPanel(map) {
     vertexShader: /* glsl */`
       attribute vec4 glow; // farge og gruppe
       uniform vec4 uLevels;
+      ${BROKEN}
       varying vec2 vUv; varying vec3 vGlow, vWorld;
       void main() {
         vUv = uv;
         float level = glow.a < 0.5 ? uLevels.x : glow.a < 1.5 ? uLevels.y : glow.a < 2.5 ? uLevels.z : glow.a < 3.5 ? uLevels.w : 0.04;
-        vGlow = glow.rgb * (0.03 + level);
+        vGlow = glow.rgb * (0.03 + level * lampOn(position.xz));
         vWorld = position;
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }`,
@@ -760,9 +780,11 @@ export function halo() {
     vertexShader: /* glsl */`
       uniform vec4 uLevels;
       ${BILLBOARD}
+      ${BROKEN}
       void main() {
         vUv = uv;
         float level = tint.a < 0.5 ? uLevels.x : tint.a < 1.5 ? uLevels.y : tint.a < 2.5 ? uLevels.z : uLevels.w;
+        if (place.y > 1.7) level *= lampOn(place.xz); // bare lampene i taket
         vTint = vec4(tint.rgb * level, 1.0);
         vec3 at = facing(place.xyz, position.xy * size, false);
         gl_Position = vDist < 24.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
@@ -800,11 +822,12 @@ export function beam() {
     vertexShader: /* glsl */`
       attribute vec4 place, tint; // place.w er høyden
       uniform vec4 uLevels;
+      ${BROKEN}
       varying vec3 vAt, vN, vTint; varying float vDown;
       void main() {
         float level = tint.a < 0.5 ? uLevels.x : tint.a < 1.5 ? uLevels.y : uLevels.z;
         float d = distance(place.xz, cameraPosition.xz);
-        vTint = tint.rgb * level * smoothstep(1.4, 3.2, d) * smoothstep(16.0, 11.0, d); // borte når du står i den
+        vTint = tint.rgb * level * lampOn(place.xz) * smoothstep(1.4, 3.2, d) * smoothstep(16.0, 11.0, d); // borte når du står i den
         vAt = place.xyz + position * vec3(1.0, place.w, 0.7);
         vN = normal; vDown = -position.y;
         gl_Position = dot(vTint, vec3(1.0)) > 0.001 ? projectionMatrix * viewMatrix * vec4(vAt, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);

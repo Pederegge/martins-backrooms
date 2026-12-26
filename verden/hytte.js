@@ -566,12 +566,14 @@ export class Hut {
     if (this.parts.size >= MOST) { game.say('Your base is full!', 2.5); return true; }
     if (!spot || !this.fits(spot)) return true;
     const part = [...spot];
+    const fine = Boolean(PARTS[this.chosen].need); // noe du har funnet bananer for
     this.put(part, true);
     this.settle(true);
     const [x, y, z] = this.middle(part);
     game.sound?.from('kokos', [x, y, z], { level: 0.9, rate: 0.7 + 0.2 * Math.random(), reach: 4 });
     game.shudder?.(0.6, 60, 'R');
     game.world.puffs?.ring(x, y - 0.2, z, 0.9, { many: 7, size: 0.5, seconds: 0.9, up: 0.3 });
+    if (Math.random() < 0.4 || fine) this.chapter.tag.life.cheer({ x, z });
     this.spot = null;
     this.wait = 0;
     return true;
