@@ -25,7 +25,7 @@ const FOES = [
   ['kopi', 'The mimic', 'It looks like your friend.'],
 ];
 const TROPHIES = {
-  gladiator: ['Reach wave 5', (r) => r.wave >= 5], duell: ['Get 5 bonks in one round', (r) => r.score >= 5], overlev: ['Survive 3 nights', (r) => r.night >= 3],
+  gladiator: ['Reach wave 5', (r) => r.wave >= 5], duell: ['Get 5 bonks in one round', (r) => r.score >= 5], overlev: ['Beat the giant', (r) => r.night >= 5],
   kokos: ['Hit 20 targets in one round', (r) => r.hits >= 20], ting: ['Get 60 points', (r) => r.score >= 60], monsteret: ['Catch 5 apes', (r) => r.caught >= 5],
   uendelig: ['Reach floor 4', (r) => r.floor >= 4], bossjakt: ['Beat 5 bosses in one run', (r) => r.beaten >= 5], gjemsel: ['Reach night 3', (r) => r.night >= 3],
   ettliv: ['Get home with one life', (r) => r.time > 0], tennis: ['Win a match on the TV', (r) => r.wins > 0], brawl: ['Win a fight on the TV', (r) => r.wins > 0],

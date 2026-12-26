@@ -1,50 +1,66 @@
-// Build to survive: jungelen for deg selv, med en kjempebanan å passe på. Om dagen samler du og bygger, og om natten kommer horden.
-// Klarer du natten, blir den neste verre. Er bananen spist opp, er det slutt. Byggingen er i hytte.js, horden i horde.js og våpnene i smie.js.
+// Build to survive: forsvar gullkokosnøtten fra en borg i trærne. Monstrene kommer i korte bølger langs tre stier.
+// Du slåss med klubbe og bue, slipper stokkene i portene, og bruker bananene du tjener på feller og tårn. Etter hver bølge velger du én forbedring.
+// Borgen og stiene er i borg.js, feller og tårn i forsvar.js, monstrene i horde.js, kortene i kort.js og buen i bambusbue.js.
 import * as THREE from 'three';
+import { Archery } from './bambusbue.js';
 import { CELL } from './bane.js';
-import { PART, SHAPES } from './byggedeler.js';
+import { BASE, CORE, LANES, TORCHES, VINES, castle } from './borg.js';
+import { SHAPES } from './byggedeler.js';
 import { rich } from './dagslys.js';
+import { Defence } from './forsvar.js';
+import { note } from './funn.js';
 import { Secret } from './hemmelig.js';
-import { Horde } from './horde.js';
+import { FIRST, Horde } from './horde.js';
 import { Hut } from './hytte.js';
 import { Marks } from './kokos.js';
+import { Cards } from './kort.js';
 import { beat, giveBack, setAside } from './moduser.js';
 import { did } from './oppgaver.js';
-import { note } from './funn.js';
 import { Pile, air, grit } from './ruinlys.js';
 import { Slings } from './slenge.js';
-import { Smithy } from './smie.js';
+import { gap, shuffled } from './smaatt.js';
 import { Bounce } from './sprett.js';
 import { enter, openList } from './toppliste.js';
-import { FIRE, MUSHROOMS, ROPES, wildMap } from './villmark.js';
-import { GONG, Nightfall } from './villnatt.js';
+import { MUSHROOMS, wildMap } from './villmark.js';
+import { Nightfall } from './villnatt.js';
 import { Critters } from './villdyr.js';
 import { Gathering, Stuff } from './villsanking.js';
 import { Plank } from './villskilt.js';
 import { night } from './villstoff.js';
 
 const KEY = 'overlev';
-const GATE = { x: 21, y: 38, turn: 3 };
-const START = { x: 18, y: 34, turn: 3 };
-const STOCK = [36, 16, 8];
-const GIFT = [14, 8, 6];  // det du får for hver natt du klarer
-const WHOLE = 100;        // så mye tåler bananen
+const GATE = { x: 21, y: 31, turn: 2 };
+const START = { x: 15, y: 36, turn: 2 };
+const PURSE = 60;         // bananene du begynner med
+const BONUS = [12, 3];    // det du får for en bølge, og så mye mer for hver
+const MINE = 1;           // ekstra når det var du som slo den
+const CHAIN = [3, 4];     // slår du så mange på så mange sekunder, får du mer
+const WHOLE = 100;        // så mye tåler kokosnøtten
 const HEARTS = 5;         // så mange slag tåler du før du går i bakken
-const MEND = 14;          // sekunder uten et slag før du får et hjerte tilbake
-const SAFE = 1.6;         // sekunder du er i fred etter et slag
-const AWAKE = 6;          // sekunder du er i fred når du har vært nede
-const DOWN = 12;          // så mye mister bananen når du går i bakken
-const PACE = 2.9;         // så mye fortere går dagen her enn ellers i jungelen
-const LEAP = 14;           // så langt kan bananen hoppe til et høyere gulv
-const [DUSK, NIGHT, DAWN] = [4, 5, 6]; // stegene i DAY i villnatt.js
-const HOME = { x: 27, z: 67.1 }; // der bananen står når du begynner
+const MEND = 12;          // sekunder uten et slag før du får et hjerte tilbake
+const SAFE = 1.4;         // sekunder du er i fred etter et slag
+const AWAKE = 5;          // sekunder du er i fred når du har vært nede
+const DOWN = 10;          // så mye mister kokosnøtten når du går i bakken
+const [READY, PAUSE] = [30, 16]; // sekunder før den første bølgen, og mellom de andre
+const ASKED = 9;          // sekunder kortene er framme når du ber om dem midt i en bølge
+const LOOK = 11;          // så langt unna kan du sette noe på en plass
+const [SHADE, NIGHT, DAWN] = [2, 5, 6]; // stegene i DAY i villnatt.js
 
-// Slik er borgen første gang: et dekk rundt treet, med stige, lykt og arbeidsbenk, og noen pigger foran.
-const FIRST = [
-  ...[11, 12, 13].flatMap((i) => [32, 33].map((j) => ['gulv', i, j, 2, 0])),
-  ['stige', 14, 32, 0, 1], ['lykt', 11, 33, 2, 0], ['benk', 15, 34, 0, 0],
-  ['rekkverk', 11, 32, 2, 0], ['rekkverk', 12, 32, 2, 0], ['rekkverk', 13, 32, 2, 0], ['rekkverk', 11, 32, 2, 1], ['pigger', 14, 33, 0, 0],
+// Forbedringene. most er hvor mange ganger du kan ta den.
+const PERKS = [
+  { key: 'club', art: 'club', name: 'BIG CLUB', note: 'Hit harder', most: 3, take: (c) => { c.boost.club += 0.8; } },
+  { key: 'bow', art: 'bow', name: 'STRONG BOW', note: 'Arrows hurt more', most: 3, take: (c) => { c.boost.bow += 1; } },
+  { key: 'fire', art: 'fire', name: 'FIRE ARROWS', note: 'They burn!', most: 2, take: (c) => { c.boost.fire += 3.5; } },
+  { key: 'rate', art: 'speed', name: 'FAST TOWERS', note: 'Shoot faster', most: 3, take: (c) => { c.boost.rate *= 1.3; } },
+  { key: 'traps', art: 'spikes', name: 'SHARP TRAPS', note: 'Traps work better', most: 3, take: (c) => { c.boost.traps *= 1.5; } },
+  { key: 'logs', art: 'log', name: 'QUICK LOGS', note: 'Ready sooner', most: 2, take: (c) => { c.boost.reload *= 0.6; } },
+  { key: 'heart', art: 'heart', name: 'MORE HEART', note: 'One extra heart', most: 3, take: (c) => { c.most++; c.hearts = c.most; } },
+  { key: 'heal', art: 'nut', name: 'FIX COCONUT', note: 'Heals 40', most: 99, able: (c) => c.health < WHOLE - 15, take: (c) => { c.health = Math.min(WHOLE, c.health + 40); } },
+  { key: 'bananas', art: 'bananas', name: 'BANANAS', note: '40 right now', most: 99, take: (c) => { c.bananas += 40; } },
 ];
+
+// Det du får vite første gang et nytt slag kommer.
+const NEWS = { kryper: 'Climbers!\nThey jump over walls.', stor: 'Big ones!\nWatch out for rocks.', hornet: 'Horned ones!\nHit them yourself.', kjempe: 'THE GIANT!\nDrop the logs on it!' };
 
 export const map = () => wildMap({ name: 'Build to survive', key: KEY, start: START, gate: GATE, chapter: (quest) => new Survival(quest) });
 
@@ -52,19 +68,27 @@ export class Survival extends Secret {
   constructor(quest) {
     const { bane } = quest;
     bane.trunks = [];
-    super(quest, { hello: '', nuggets: [], slings: { list: ROPES, ...bane.vines } });
-    this.hello = 'Guard the golden coconut!\nMonsters come at night.';
+    super(quest, { hello: '', nuggets: [], slings: { list: VINES, ...bane.vines } });
+    this.hello = 'Guard the golden coconut!\nLook at a plate to build.';
     setAside(quest);
     openList(KEY);
-    this.night = new Nightfall(this, (step) => (step === NIGHT ? 0 : PACE));
-    this.stuff = new Stuff({ kept: false, start: STOCK });
-    const middle = (c) => [(c.x + 0.5) * CELL, (c.y + 0.5) * CELL];
-    this.hut = new Hut(this, { size: 99 }, this.stuff, { kept: false, first: FIRST, clear: [[...middle(GATE), 3], [FIRE.x, FIRE.z, 2.6], [GONG.x, GONG.z, 1.8]] });
-    this.gathering = new Gathering(this, this.stuff);
-    this.stuff.onChange = () => { if (this.hut.on) this.hut.drawBoard(); };
-    this.core = { x: HOME.x, z: HOME.z, h: 3, fall: 0 };
-    this.horde = new Horde(this, { hut: this.hut, core: this.core, onCore: (much, foe) => this.bitten(much, foe), onPlayer: (foe) => this.wounded(foe), onFell: (foe) => this.beaten(foe) });
-    this.smithy = new Smithy(this, { stuff: this.stuff, hut: this.hut, gathering: this.gathering, horde: this.horde });
+    // Det mørkner mens bølgene kommer, og blir morgen når kjempen er slått.
+    this.night = new Nightfall(this, (step) => (step === NIGHT ? 0 : step >= DAWN || step === 0 ? 3 : 0.42));
+    this.night.told = true;
+    this.stuff = new Stuff({ kept: false });
+    this.hut = new Hut(this, { size: 0 }, this.stuff, { kept: false, first: BASE });
+    this.gathering = new Gathering(this, this.stuff, { idle: true });
+    this.core = { ...CORE, h: bane.earth(CORE.x, CORE.z) };
+    this.group.add(castle(bane.scenery));
+    this.clear();
+    this.horde = new Horde(this, {
+      hut: this.hut, core: this.core, onCore: (much, foe) => this.bitten(much, foe), onPlayer: (foe) => this.wounded(foe), onFell: (foe) => this.beaten(foe),
+      wallAt: (foe) => this.defence.wallAt(foe), onWall: (wall, much) => this.defence.batter(wall, much),
+    });
+    this.boost = {};
+    this.defence = new Defence(this, { horde: this.horde, purse: this, boost: this.boost });
+    this.archery = new Archery(this, { horde: this.horde, onHit: (foe, way, full, at) => this.shot(foe, way, full, at) });
+    this.cards = new Cards(this.game, this.group);
     this.marks = new Marks(this.group);
     this.critters = new Critters(this, { herd: false });
     this.plank = new Plank(this.game, this.group);
@@ -73,17 +97,30 @@ export class Survival extends Secret {
       hit: ({ x, z }) => { const i = MUSHROOMS.findIndex(([a, b]) => a === x && b === z); if (i >= 0) bane.scenery.mushrooms.hit(i, air.uTime.value); },
     });
     this.makeCore();
-    this.hang(this.hut.swings);
     this.relamp();
-    this.begin(true);
+    this.begin();
   }
 
-  // --- Bananen ---
+  // Det som står så langt borte at trærne skjuler det, tegnes ikke. Da er det plass til flere monstre.
+  clear() {
+    for (const o of this.game.world.group.children) {
+      const [kind, i] = o.name.split(' ');
+      if ({ rock: 2, wood: 1, bark: 3, leaf: 3 }[kind] <= Number(i) || ['leaf 2 0', 'bark 2 0'].includes(o.name)) o.visible = false;
+    }
+    for (const n of [1, 2]) this.gathering.kinds[n].mesh.visible = false;
+    this.night.gong.visible = false;
+    const { king, parrots, pollen } = this.bane.scenery;
+    for (const o of [king, parrots.group, pollen]) o.traverse((q) => q.layers.disableAll());
+  }
+
+  // --- Kokosnøtten ---
 
   makeCore() {
     const { plank } = this.bane.scenery;
     const p = new Pile();
-    // Et rede av bambus og blader, med bananen stående oppi.
+    // En stubbe med et rede av bambus og blader på, og kokosnøtten oppi.
+    p.tube([0, -0.55, 0], [0, 0.06, 0], 0.62, [1.1, 0.7, 0.36], 14, 0.55);
+    p.tube([0, 0.05, 0], [0, 0.07, 0], 0.5, [2.1, 1.6, 1.0], 14);
     for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; p.tube([Math.cos(a) * 0.5, 0.07 + 0.05 * (i % 2), Math.sin(a) * 0.5], [Math.cos(a + 0.62) * 0.5, 0.14 + 0.05 * (i % 2), Math.sin(a + 0.62) * 0.5], 0.045, i % 3 ? [1.35, 1.1, 0.5] : [0.8, 1.2, 0.4], 7); }
     const nest = p.mesh(rich(grit(plank, { pale: 0.86, bright: 2.7 }), { relief: 0.02, moss: 0.05, worn: 0.25 }));
     const g = new Pile();
@@ -92,83 +129,39 @@ export class Survival extends Secret {
     gold.computeBoundingBox();
     const size = gold.boundingBox.getSize(new THREE.Vector3());
     const big = 1.35 / Math.max(size.x, size.y, size.z);
-    this.banana = new THREE.Mesh(gold, rich(grit(plank, { pale: 1, bright: 3.4 }), { relief: 0.004, moss: 0, worn: 0.05 }));
-    this.banana.scale.setScalar(big);
-    this.banana.position.y = 0.82;
+    this.nut = new THREE.Mesh(gold, rich(grit(plank, { pale: 1, bright: 3.4 }), { relief: 0.004, moss: 0, worn: 0.05 }));
+    this.nut.scale.setScalar(big);
+    this.nut.position.y = 0.82;
     this.statue = new THREE.Group();
-    this.statue.add(nest, this.banana);
-    // Streken over viser hvor mye som er igjen.
-    const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.13), new THREE.ShaderMaterial({
-      uniforms: { uLeft: { value: 1 }, uHit: { value: 0 } }, transparent: true, depthWrite: false,
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uLeft, uHit; varying vec2 vUv; void main() {
-        vec2 p = abs(vUv - 0.5) * vec2(1.1, 0.13); float edge = length(max(p - vec2(0.55 - 0.065, 0.0), 0.0)); if (edge > 0.065) discard;
-        vec3 full = mix(vec3(0.85, 0.16, 0.06), vec3(1.0, 0.72, 0.1), smoothstep(0.15, 0.6, uLeft));
-        vec3 c = edge > 0.05 ? vec3(0.03, 0.02, 0.01) : vUv.x < 0.045 + 0.91 * uLeft ? full * (0.8 + 0.4 * vUv.y) + uHit * 0.5 : vec3(0.09, 0.06, 0.04);
-        gl_FragColor = vec4(c, 0.95); }`,
-    }));
-    bar.position.y = 1.85;
-    bar.renderOrder = 13;
-    this.bar = bar;
-    this.statue.add(bar);
+    this.statue.add(nest, this.nut);
+    this.bar = bar();
+    this.bar.position.y = 1.85;
+    this.statue.position.set(this.core.x, this.core.h + 0.5, this.core.z);
+    this.statue.add(this.bar);
     this.group.add(this.statue);
+    // Kjempen har også en strek.
+    this.rage = bar(1.5);
+    this.rage.visible = false;
+    this.group.add(this.rage);
   }
 
-  // Når det skumrer, hopper bananen opp på det høyeste gulvet du har bygget i nærheten, så det lønner seg å bygge i høyden.
-  hoist() {
-    const { core, hut } = this;
-    let best = null;
-    for (const p of hut.parts.values()) {
-      if (PART[p[0]].at !== 'gulv' || hut.topped(p)) continue;
-      const [x, y, z] = p.pose.at;
-      const far = Math.hypot(x - core.x, z - core.z);
-      if (far > LEAP || y < core.h + 0.6 || (best && y < best.y + 0.2 && (y < best.y - 0.2 || far > best.far))) continue;
-      best = { x, y, z, far };
-    }
-    if (!best) return;
-    core.hop = { x: core.x, z: core.z, h: core.h, to: best, time: 0 };
-    core.fall = 0;
-    this.game.sound?.from('sjimp-glad', [core.x, core.h, core.z], { level: 0.9, rate: 1.3, reach: 9 });
-    this.game.say('The coconut jumps\nto your highest floor!', 3.5);
-  }
-
-  hop(delta) {
-    const { core } = this;
-    const { hop } = core;
-    hop.time = Math.min(1, hop.time + delta / 1.3);
-    const t = hop.time;
-    const top = Math.max(1.5, hop.to.y - hop.h) + 1;
-    core.x = hop.x + (hop.to.x - hop.x) * t;
-    core.z = hop.z + (hop.to.z - hop.z) * t;
-    core.h = hop.h + (hop.to.y - hop.h) * t + 4 * (top - (hop.to.y - hop.h) / 2) * 0.5 * t * (1 - t);
-    if (t < 1) return;
-    core.h = hop.to.y;
-    core.hop = null;
-    this.horde.dust(core.x, core.h, core.z, 1);
-  }
-
-  // Bananen står på det som er under den. Ryker det, faller den.
-  settleCore(delta) {
-    const { core, statue, bar, game } = this;
-    if (core.hop) this.hop(delta);
-    this.probe = (this.probe ?? 0) - delta;
-    if (this.probe < 0 && !core.fall && !core.hop) {
-      this.probe = 0.25;
-      const h = this.horde.ways.floor(core.x, core.z, core.h);
-      if (h < core.h - 0.25) { core.to = h; core.from = core.h; core.fall = 0.01; game.sound?.from('knirk', [core.x, core.h, core.z], { level: 1.2, rate: 0.7, reach: 9 }); } else core.h = h;
-    }
-    if (core.fall) {
-      core.fall += delta * 9;
-      core.h = Math.max(core.to, core.h - core.fall * delta);
-      if (core.h === core.to) { core.fall = 0; this.bitten(Math.min(30, 3 + 3 * (core.from - core.to))); game.sound?.from('kroppsfall', [core.x, core.h, core.z], { level: 1.3, rate: 0.7, reach: 9 }); this.horde.dust(core.x, core.h, core.z, 1.2); if (this.health > 0) game.say('The coconut fell!', 3); }
-    }
+  sway(delta) {
+    const { game, rage } = this;
     this.shiver = Math.max(0, (this.shiver ?? 0) - delta * 2.5);
-    statue.position.set(core.x, core.h, core.z);
-    this.banana.rotation.y = this.time * 0.5;
-    this.banana.rotation.z = 0.2 * this.shiver * Math.sin(this.time * 34);
-    bar.lookAt(game.head.x, bar.getWorldPosition(new THREE.Vector3()).y, game.head.z);
-    bar.material.uniforms.uLeft.value += (this.health / WHOLE - bar.material.uniforms.uLeft.value) * Math.min(1, delta * 8);
-    bar.material.uniforms.uHit.value = this.shiver;
+    this.nut.rotation.y = this.time * 0.5;
+    this.nut.rotation.z = 0.2 * this.shiver * Math.sin(this.time * 34);
+    fill(this.bar, this.health / WHOLE, delta, this.shiver, game.head);
+    const boss = this.horde.foes.find((f) => f.there && f.breed.boss);
+    rage.visible = Boolean(boss);
+    if (!boss) return;
+    rage.position.copy(boss.middle()).y += 1.15 * boss.size;
+    fill(rage, boss.life / boss.full, delta, boss.m.hurt, game.head);
+    // Når den er halvveis, roper den på hjelp.
+    if (boss.life > boss.full / 2 || boss.called) return;
+    boss.called = true;
+    boss.m.voice.once('uhyre', 1.6);
+    this.horde.queue.push('liten', 'liten', 'liten', 'liten');
+    game.say('It calls for help!', 2.5);
   }
 
   bitten(much, foe = null) {
@@ -183,48 +176,76 @@ export class Survival extends Secret {
 
   // --- Runden ---
 
-  begin(first = false) {
-    Object.assign(this, { nights: 0, health: WHOLE, hearts: HEARTS, state: 'dag', played: 0, over: false, calm: 0, hit: 0, warned: -99 });
+  begin() {
+    this.most = HEARTS;
+    Object.assign(this, { waves: 0, health: WHOLE, hearts: HEARTS, bananas: PURSE, state: 'pause', left: READY, played: 0, over: false, calm: 0, hit: 0, warned: -99, asked: 0, perks: {}, offer: null, streak: [], better: false });
+    Object.assign(this.boost, { club: 0, bow: 0, fire: 0, rate: 1, traps: 1, towers: 1, reload: 1 });
     this.horde.clear();
     this.horde.felled = 0;
-    Object.assign(this.core, { ...HOME, h: 3, fall: 0, hop: null });
-    if (first) return;
-    this.hut.rebuild(FIRST);
-    this.stuff.stock.splice(0, 3, ...STOCK);
-    this.stuff.onChange();
-    this.smithy.reset();
-    this.night.jump(0);
+    this.horde.lanes = [];
+    this.horde.plot(1);
+    this.defence.reset();
+    this.archery.reset();
+    this.cards.hide();
+    this.night.jump(SHADE);
   }
 
-  // Natten er over når den siste er slått.
+  send() {
+    const { game } = this;
+    const wave = this.waves + 1;
+    this.state = 'bølge';
+    this.asked = 0;
+    this.cards.hide();
+    this.horde.send(wave);
+    game.sound?.once('horn');
+    const fresh = Object.keys(NEWS).find((k) => this.horde.queue.includes(k) && !this.met?.has(k));
+    if (fresh) (this.met ??= new Set()).add(fresh);
+    game.say(fresh ? NEWS[fresh] : `Wave ${wave}\nHere they come!`, 4);
+  }
+
+  // Bølgen er over når den siste er slått.
   survived() {
     const { game } = this;
-    this.nights++;
-    this.state = 'morgen';
-    this.night.jump(DAWN);
-    this.stuff.give(GIFT.map((n) => n + 2 * this.nights));
-    this.health = Math.min(WHOLE, this.health + 25);
-    this.hearts = HEARTS;
-    this.better = beat(KEY, { night: this.nights }) || this.better;
-    did('overlevd', this.nights);
+    this.waves++;
+    const gift = BONUS[0] + BONUS[1] * this.waves;
+    Object.assign(this, { state: 'pause', left: PAUSE, asked: 0, bananas: this.bananas + gift, hearts: this.most });
+    this.better = beat(KEY, { night: this.waves }) || this.better;
+    did('overlevd', this.waves);
+    this.defence.mend();
+    this.horde.plot(this.waves + 1);
     game.sound?.once('jubel');
-    game.say(`Night ${this.nights} done!\nMore materials for you.`, 5);
+    const saved = this.waves % FIRST === 0;
+    if (saved) { this.night.jump(DAWN); this.health = Math.min(WHOLE, this.health + 30); }
+    game.say(saved ? 'You beat the giant!\nThe coconut is safe... for now.' : `Wave ${this.waves} done!\n+${gift} bananas. Pick one!`, 4.5);
+    const able = PERKS.filter((p) => (this.perks[p.key] ?? 0) < p.most && (!p.able || p.able(this)));
+    this.offer = shuffled(able).slice(0, 3).map((p) => ({ ...p, can: true }));
+    this.offered = 1.3;
+  }
+
+  choose(perk) {
+    const { game } = this;
+    perk.take(this);
+    this.perks[perk.key] = (this.perks[perk.key] ?? 0) + 1;
+    this.offer = null;
+    this.cards.hide();
+    game.sound?.once('nokkel');
+    game.say(`${perk.name}!`, 1.8);
   }
 
   lost() {
-    const { game, nights } = this;
+    const { game, waves } = this;
     this.over = true;
+    this.cards.hide();
     game.sound?.from('kroppsfall', [this.core.x, this.core.h, this.core.z], { level: 1.3, rate: 0.6, reach: 9 });
     const place = this.list();
-    const words = `${this.better ? 'New record!' : place ? `Number ${place} on the list!` : 'The coconut is gone!'}\n${nights} ${nights === 1 ? 'night' : 'nights'}. Try again!`;
-    this.better = false;
+    const words = `${this.better ? 'New record!' : place ? `Number ${place} on the list!` : 'They ate the coconut!'}\n${waves} ${waves === 1 ? 'wave' : 'waves'}. Try again!`;
     // Alt begynner på nytt mens det er mørkt.
     this.safe = this.starting;
     this.fall();
-    this.after = () => { this.begin(); game.say(words, 7); };
+    this.after = () => { this.begin(); game.say(words, 6); };
   }
 
-  list() { return enter(KEY, { night: this.nights, felled: this.horde.felled, time: this.played }); }
+  list() { return enter(KEY, { night: this.waves, felled: this.horde.felled, time: this.played }); }
 
   // Noen slo deg, eller en stein traff.
   wounded(foe) {
@@ -238,43 +259,46 @@ export class Survival extends Secret {
     game.sound?.from('stot', [x, y - 0.3, z], { level: 1, rate: 0.8, reach: 3 });
     if (this.hearts > 0) { game.say(this.hearts === 1 ? 'One heart left!\nGet away!' : `${this.hearts} hearts left`, 2); return; }
     if (foe) foe.rest = 2;
-    this.hearts = HEARTS;
-    this.safe = this.shelter();
+    this.hearts = this.most;
+    this.safe = this.starting;
     this.fall('Knocked out!');
     this.hit = AWAKE;
     this.bitten(DOWN);
   }
 
-  // Et gulv du har bygget uten noen i nærheten, helst høyt oppe. Finnes det ikke, våkner du der du begynte.
-  shelter() {
-    let best = null;
-    for (const p of this.hut.parts.values()) {
-      if (PART[p[0]].at !== 'gulv' || this.hut.topped(p)) continue;
-      const [x, y, z] = p.pose.at;
-      if (this.horde.ways.floor(x, z, y) < y - 0.3 || !this.horde.ways.open(x, z, y)) continue;
-      const near = Math.min(...this.horde.foes.filter((f) => f.there).map((f) => Math.hypot(f.x - x, f.z - z) + 2 * Math.abs(f.h - y)), 9);
-      const score = near + 0.3 * y;
-      if (near > 4 && (!best || score > best.score)) best = { x, z, h: y, score };
-    }
-    return best ?? this.starting;
-  }
-
   beaten(foe) {
-    const { x, z, h } = foe;
+    const { x, z, h, breed } = foe;
+    const { game } = this;
     note(`monster-${foe.kind}`); // til samleboka
-    this.marks.show(new THREE.Vector3(x, h + 1.4 * foe.size, z), '+1', '#ffe27a', this.game.head);
-    this.stuff.give(foe.breed.boss ? [8, 6, 8] : [1, 1, 0]);
+    const mine = ['du', 'ild', 'stokk'].includes(foe.by);
+    const pay = breed.pays + (mine ? MINE : 0);
+    this.bananas += pay;
+    this.marks.show(new THREE.Vector3(x, h + 1.4 * foe.size, z), `+${pay}`, mine ? '#ffe27a' : '#e6d9b8', game.head);
+    if (!mine) return;
+    // Flere på rad gir mer.
+    this.streak = [...this.streak.filter((t) => this.time - t < CHAIN[1]), this.time];
+    if (this.streak.length < CHAIN[0]) return;
+    this.streak = [];
+    this.bananas += 5;
+    this.marks.show(new THREE.Vector3(x, h + 2.1 * foe.size, z), 'COMBO +5', '#8dfbe0', game.head);
+    game.sound?.once('ping');
   }
 
-  // Treff med klubba eller spydet: stedet det traff, og veien det svingte.
+  // Treff med klubba: stedet det traff, og veien det svingte.
   smite(at, way, far, force) {
     const foe = this.horde.at(at, far);
     if (!foe) return false;
     const push = new THREE.Vector3(way.x, 0, way.z).normalize();
-    foe.hurt((this.gathering.sharp ? 2 : 1) * (force > 1.1 ? 1.5 : 1), push, 1);
+    foe.hurt((1.2 + this.boost.club) * (force > 1.1 ? 1.5 : 1), push, 1.2);
     this.struck(at);
     this.game.shudder?.(0.9, 90, 'R');
     return true;
+  }
+
+  shot(foe, way, full, at) {
+    if (this.boost.fire) foe.burning = this.boost.fire;
+    foe.hurt((full ? 2 : 1.2) + this.boost.bow, way, 0.9);
+    this.struck(at);
   }
 
   struck(at) {
@@ -285,15 +309,14 @@ export class Survival extends Secret {
   // --- Det resten av spillet spør om ---
 
   get mood() {
-    const fight = this.state === 'natt' && !this.over;
-    return { tension: fight ? 0.55 : 0.12 + 0.3 * night.value, hunted: fight && this.horde.near(this.game.head, 13), heat: Math.min(1, this.nights / 8) };
+    const fight = this.state === 'bølge' && !this.over;
+    return { tension: fight ? 0.6 : 0.2 + 0.15 * night.value, hunted: fight && this.horde.near(this.game.head, 13), heat: Math.min(1, this.waves / 6) };
   }
 
   get lines() {
-    const banana = `coconut ${Math.ceil(this.health)}`;
-    if (this.state === 'natt') return [banana, `${this.horde.left} left`];
-    const s = Math.ceil(this.night.daylight);
-    return [`Day ${this.nights + 1} ${banana}`, s ? `Dark in ${s}` : this.state === 'morgen' ? 'Well done' : 'Get ready'];
+    const purse = `${this.bananas} bananas`;
+    if (this.state === 'bølge') return [`Wave ${this.waves + 1}   ${purse}`, `${this.horde.left} left`];
+    return [`${purse}`, this.offer ? 'Pick one!' : `Wave ${this.waves + 1} in ${Math.ceil(this.left)}`];
   }
 
   // Hjertene er livene på klokka.
@@ -302,51 +325,84 @@ export class Survival extends Secret {
   set hearts(n) { this.quest.lives = n; }
 
   // Er det noen å slå på i nærheten?
-  get wary() { return this.state === 'natt' && !this.smithy.drawn && this.horde.near(this.game.head, 12); }
+  get wary() { return this.state === 'bølge' && !this.archery.drawn && !this.cards.open && this.horde.near(this.game.head, 12); }
 
-  armedWith() { return this.smithy.drawn && !this.gathering.wanted; }
-
-  get building() { return this.hut.on; }
+  armedWith() { return this.archery.drawn; }
 
   get shut() { return ''; }
 
   get done() { return null; }
 
-  hang(swings) {
-    if (!this.hut) return;
-    const { slings } = this;
-    slings.drop(false);
-    slings.dispose();
-    for (const m of [slings.mesh, slings.grips]) { m?.removeFromParent(); m?.geometry.dispose(); }
-    this.game.slings = this.slings = new Slings(this.game, this.group, [...ROPES, ...swings], this.bane.vines);
-  }
+  // Huskene i den frie byggingen. Her er lianene faste.
+  hang() {}
 
-  relamp() { if (this.hut) this.night.relamp(this.hut.lights); }
+  relamp() { if (this.hut) this.night.relamp([...this.hut.lights, ...TORCHES]); }
 
   relit() { for (const f of this.horde?.foes ?? []) f.m.figure.samples = null; }
 
-  rebuilt(x, z) { const [i, j] = [Math.floor(x / CELL), Math.floor(z / CELL)]; this.horde?.ways.forget(i - 1, j - 1, i + 1, j + 1); }
+  rebuilt() {}
 
-  built() { did('bygd'); }
+  built() {}
 
   // --- Knappene ---
 
-  pressUse() { if (!this.hut.on && this.night.near) this.night.strike(); else this.hut.toggle(); }
+  // A: send neste bølge med en gang, eller få fram kortene midt i en bølge.
+  pressUse() {
+    if (this.over || this.offer) return;
+    if (this.state === 'bølge') { this.asked = this.asked ? 0 : ASKED; if (!this.asked) this.cards.hide(); return; }
+    if (this.horde.ready && this.played > 2) { this.bananas += Math.floor(this.left / 3); this.left = 0; }
+  }
 
-  pressNext() { if (this.hut.on) this.hut.spin(); else this.smithy.swap(); return true; }
+  pressNext() { this.archery.swap(); return true; }
 
-  pressSwing() { return this.hut.place() || this.smithy.click() || this.gathering.click(); }
+  pressSwing() {
+    if (this.game.inVR) return false;
+    const card = this.cards.click();
+    if (card >= 0) { this.take(card); return true; }
+    const log = this.defence.handle();
+    if (log && this.defence.pull(log)) return true;
+    return this.archery.pull() || this.gathering.click();
+  }
 
-  pressFire() { return this.hut.remove() || this.smithy.pull(); }
+  pressFire() { return this.archery.pull(); }
+
+  // Et kort ble valgt.
+  take(i) {
+    if (this.offer) { this.choose(this.offer[i]); return; }
+    const { spot } = this;
+    if (!spot) return;
+    if (this.defence.buy(spot, this.cards.list[i])) { this.cards.hide(); this.spot = null; this.rested = 0.7; } else this.cards.show(this.defence.cards(spot), null, this.cards.tag);
+  }
+
+  // Hvilke kort som henger foran deg nå.
+  deal(delta) {
+    const { cards, defence, game } = this;
+    this.asked = Math.max(0, this.asked - delta);
+    this.rested = Math.max(0, (this.rested ?? 0) - delta);
+    const free = !this.over && !game.trip && !game.slings?.hanging;
+    if (this.offer) {
+      this.offered -= delta;
+      defence.eyed = null;
+      if (!free || this.offered > 0) { cards.hide(); return; }
+      if (cards.left) cards.hide(); // de kommer etter deg
+      if (!cards.open) cards.show(this.offer, null, 'valg');
+      return;
+    }
+    if (!free || (this.state === 'bølge' && !this.asked)) { cards.hide(); defence.eyed = this.spot = null; return; }
+    if (cards.open && (cards.left || gap(this.spot, game.head) > LOOK + 1)) { cards.hide(); this.spot = null; }
+    const seen = this.rested ? null : defence.look(LOOK);
+    if (!cards.open && seen) { this.spot = seen; cards.show(defence.cards(seen), { x: seen.x - game.head.x, z: seen.z - game.head.z }, `plass${seen.x}`); }
+    defence.eyed = cards.open ? this.spot : null;
+  }
 
   armed(delta, hands, camera) {
-    let down = false;
-    for (const s of this.game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') down = Boolean(s.gamepad?.buttons[0]?.pressed);
-    if (down && !this.down) this.hut.place();
-    this.down = down;
-    this.smithy.carry(delta, hands, camera);
-    this.gathering.carry(delta, hands, camera, this.hut.on);
-    this.hut.update(delta, hands, camera, down);
+    this.deal(delta);
+    const card = this.cards.update(delta, hands);
+    if (card >= 0) this.take(card);
+    if (this.game.inVR && !this.game.trip) this.defence.reach(hands);
+    this.archery.carry(delta, hands, camera, this.cards.open);
+    this.gathering.carry(delta, hands, camera, false);
+    this.hut.update(delta, hands, camera);
   }
 
   update(delta) {
@@ -359,13 +415,13 @@ export class Survival extends Secret {
     this.gathering.update(delta);
     this.marks.update(delta);
     this.horde.update(delta);
-    this.settleCore(delta);
+    this.defence.update(delta);
+    this.sway(delta);
     this.critters.update(delta);
-    // Skiltet kommer når noe er nytt, og står framme når du er hos bananen.
-    const dark = this.state === 'dag' && Math.ceil(this.night.daylight);
+    // Skiltet kommer når noe er nytt, og står framme når du er hos kokosnøtten.
     this.plank.update(delta, {
-      lines: this.lines, hearts: Math.max(0, this.hearts), most: HEARTS, news: `${this.state} ${this.hearts} ${Math.ceil(this.health / 10)} ${this.state === 'natt' ? this.horde.left : dark && dark < 16}`,
-      keep: Math.hypot(game.head.x - this.core.x, game.head.z - this.core.z) < 2.2 && Math.abs(game.head.y - this.core.h) < 3,
+      lines: this.lines, hearts: Math.max(0, this.hearts), most: this.most, news: `${this.state} ${this.hearts} ${Math.ceil(this.health / 10)} ${this.state === 'pause' ? `${this.left < 6} ${this.bananas}` : this.horde.left}`,
+      keep: gap(game.head, this.core) < 2.2,
     });
     this.hit = Math.max(0, this.hit - delta);
     // Det blir mørkt midt i fallet. Da settes alt opp på nytt.
@@ -373,18 +429,11 @@ export class Survival extends Secret {
     if (this.over) return;
     this.played += delta;
     this.calm += delta;
-    if (this.calm > MEND && this.hearts < HEARTS) { this.calm = 0; this.hearts++; }
-    const { step } = this.night;
-    if (this.state === 'morgen' && step === 0) this.state = 'dag';
-    if (this.state === 'dag' && step === DUSK - 1 && this.before < DUSK - 1) this.hoist();
-    this.before = step;
-    if (this.state === 'dag' && step >= DUSK && step <= NIGHT && this.horde.ready) {
-      this.state = 'natt';
-      this.horde.send(this.nights + 1);
-      game.sound?.once('horn');
-      game.say(`Night ${this.nights + 1}\nHere they come!`, 4);
-    }
-    if (this.state === 'natt' && step === NIGHT && !this.horde.left) this.survived();
+    if (this.calm > MEND && this.hearts < this.most) { this.calm = 0; this.hearts++; }
+    if (this.state === 'pause') {
+      if (!this.offer) this.left = Math.max(0, this.left - delta);
+      if (!this.left && this.horde.ready) this.send();
+    } else if (!this.horde.left) this.survived();
     this.quest.refresh?.();
   }
 
@@ -394,7 +443,9 @@ export class Survival extends Secret {
     this.bounce.leave();
     this.night.leave();
     this.horde.dispose();
-    this.smithy.dispose();
+    this.archery.dispose();
+    this.defence.dispose();
+    this.cards.dispose();
     this.hut.dispose();
     this.gathering.dispose();
     this.marks.dispose();
@@ -405,3 +456,24 @@ export class Survival extends Secret {
   }
 }
 
+// En strek som viser hvor mye som er igjen.
+function bar(wide = 1.1) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, 0.13), new THREE.ShaderMaterial({
+    uniforms: { uLeft: { value: 1 }, uHit: { value: 0 }, uWide: { value: wide } }, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uLeft, uHit, uWide; varying vec2 vUv; void main() {
+      vec2 p = abs(vUv - 0.5) * vec2(uWide, 0.13); float edge = length(max(p - vec2(uWide * 0.5 - 0.065, 0.0), 0.0)); if (edge > 0.065) discard;
+      vec3 full = mix(vec3(0.85, 0.16, 0.06), vec3(1.0, 0.72, 0.1), smoothstep(0.15, 0.6, uLeft));
+      vec3 c = edge > 0.05 ? vec3(0.03, 0.02, 0.01) : vUv.x < 0.045 + 0.91 * uLeft ? full * (0.8 + 0.4 * vUv.y) + uHit * 0.5 : vec3(0.09, 0.06, 0.04);
+      gl_FragColor = vec4(c, 0.95); }`,
+  }));
+  mesh.renderOrder = 13;
+  return mesh;
+}
+
+function fill(mesh, left, delta, hit, head) {
+  const { uLeft, uHit } = mesh.material.uniforms;
+  uLeft.value += (left - uLeft.value) * Math.min(1, delta * 8);
+  uHit.value = hit;
+  mesh.lookAt(head.x, mesh.getWorldPosition(new THREE.Vector3()).y, head.z);
+}

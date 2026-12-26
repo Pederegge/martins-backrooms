@@ -156,9 +156,10 @@ export class Stuff {
 }
 
 export class Gathering {
-  constructor(chapter, stuff) {
+  // idle betyr at det bare vokser der, og at klubba er til å slåss med.
+  constructor(chapter, stuff, { idle = false } = {}) {
     const { game, bane } = chapter;
-    Object.assign(this, { chapter, game, bane, stuff, time: 0, rest: 0, swing: 0, out: 0, speed: new THREE.Vector3(), last: null, told: {} });
+    Object.assign(this, { chapter, game, bane, stuff, idle, time: 0, rest: 0, swing: 0, out: 0, speed: new THREE.Vector3(), last: null, told: {} });
     const { plank, bark } = bane.scenery;
     const green = rich(gritMany(plank, { pale: 0.88, bright: 2.7 }), { relief: 0.015, moss: 0, worn: 0.2 });
     const rock = rich(gritMany(bark, { pale: 0.92, bright: 3.4 }), { relief: 0.07, moss: 0.55, worn: 0.35 });
@@ -272,6 +273,7 @@ export class Gathering {
 
   // Det nærmeste å slå på: fra et punkt, innen far, og helst dit way peker.
   nearest(from, far, way = null) {
+    if (this.idle) return null;
     let best = null;
     for (const n of [this.nodes, this.timber].flat()) {
       if (n.left <= 0 || Math.abs(n.x - from.x) > far + 1 || Math.abs(n.z - from.z) > far + 1) continue;
@@ -330,6 +332,7 @@ export class Gathering {
 
   // Slår på noe som er bygget og har fått skade.
   fix(from, way, far) {
+    if (this.idle) return false;
     const part = this.chapter.hut?.struck(from, way, far);
     if (!part || !this.chapter.hut.mend(part)) return false;
     this.rest = REST;
@@ -345,7 +348,7 @@ export class Gathering {
     this.look = (this.look ?? 0) - delta;
     if (this.look < 0) {
       this.look = 0.15;
-      const worn = this.chapter.hut?.worn(head);
+      const worn = !this.idle && this.chapter.hut?.worn(head);
       this.wanted = !building && Boolean(this.nearest(head, NEAR) || (worn && worn.far < NEAR));
       if (this.wanted && !this.told.chop) { this.told.chop = true; if (this.stuff.kept) game.say(game.inVR ? 'Hit bamboo, vines and rocks.\nThen press A to build!' : 'Click bamboo, vines and rocks.\nThen press F to build!', 5); }
     }
