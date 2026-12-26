@@ -2,7 +2,7 @@
 // kjapt gjennom aperiket, se leder.js, og dere klatrer opp i trekronene. Utsiktspunktet der er på et annet kart, se utsikt.js. Der tar UFO-en dere.
 // Da fortsetter filmen her, der du ser deg selv i strålen utenfra.
 import * as THREE from 'three';
-import { Film, heldSkip } from './film.js';
+import { Film } from './film.js';
 import { SkipHint } from './hopp.js';
 import { LENGTH, Operation } from './inngrep.js';
 import { Jungle, START, STUMP, jungleMap, restJungle, roarAt } from './jungel.js';
@@ -30,7 +30,7 @@ const PLAY = [[29.1, 46.4], [33.1, 48.4], [30.9, 45.8]]; // der de leker i start
 const [INSIDE, SHUT, GONE, SEEN_IT] = [6, 6.5, 7.6, 9.6];
 const [ASIDE, ABOVE] = [11.5, 7.5]; // så langt unna og så høyt over bakken ser du det fra
 // Ved vinduet, i sekunder.
-const [LEAVE, WARP, OUT, NIGHT] = [9.5, 11, 17.5, 26];
+const [LEAVE, WARP, OUT, NIGHT] = [4.6, 5.8, 10, 14.5];
 const TITLE = 3; // navnet står i mørket. Kort, for etterpå skal man få spille
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -70,7 +70,6 @@ export class Intro extends Film {
     this.done = new Set();
     this.music = 'jungel';
     this.skippable = Boolean(localStorage.getItem(SEEN));
-    this.held = 0;      // hvor lenge knappen for å hoppe over er holdt inne
     this.exit = 'lobby'; // dit du kommer når det blir mørkt
     this.leaving = 0;
     // Lydene fra lobbyen skal ikke høres i jungelen.
@@ -82,13 +81,14 @@ export class Intro extends Film {
     if (from === 'lek') {
       const fresh = isNew() && !this.skippable;
       this.lessons = new Lessons(game, this.bane, this.world, fresh);
-      if (fresh) this.hint = new SkipHint(game);
+      this.hint = new SkipHint(game, { later: fresh ? 4 : 1, shown: fresh ? 40 : 6 });
       this.company();
     } else {
       this.window();
       this.operation = new Operation(game, this.group);
       this.title();
       this.night();
+      this.hint = new SkipHint(game, { later: 1, shown: 8 });
     }
     game.sound.atmos.place = from === 'lek' ? 'dag' : 'natt';
     game.sound.ground = 'gress';
@@ -97,13 +97,14 @@ export class Intro extends Film {
     this.falls = game.sound.hold('foss', roarAt, { reach: 7 });
     this.falls.set({ level: 1.2 });
     if (game.me) game.me.legs = true; // beina er dine til de tar dem
-    if (this.skippable && from !== 'lek') game.say(game.inVR ? 'Hold A to skip' : 'Hold Enter to skip', 4); // tavla i starten har sitt eget valg
   }
 
   // Jungelen ligger der den er i verden, og du styrer deg selv i den.
   outdoors() {
     const { game } = this;
     this.home = game.bane;
+    this.under = game.world; // kartet under kan ellers miste strømmen, og da blir vennene svarte her
+    if (this.under) this.under.steady = true;
     const bane = jungleMap({ tree: this.part === 'lek' });
     game.bane = this.bane = bane;
     bane.eyes = () => game.head.y;
@@ -157,7 +158,7 @@ export class Intro extends Film {
     place.free = board ? (x, z) => this.open(x, z) && !inFront(x, z, head, board) : this.open;
     if (lessons.choice) { for (const m of this.mates) m.update(delta, head, null); return; }
     if (!this.mates.length) return;
-    this.leaders ??= new Leaders(game, { mates: this.mates, cuddle: this.cuddle, puddle, lessons });
+    this.leaders ??= new Leaders(game, { mates: this.mates, cuddle: this.cuddle, puddle, lessons, bane: this.bane, group: this.world });
     this.leaders.update(delta);
   }
 
@@ -255,7 +256,9 @@ export class Intro extends Film {
     this.dark = 0;
     this[this.part](delta, this.time);
     if (!this.game.running || this.over) return;
-    if (this.leaving || (this.skippable && heldSkip(this, delta))) this.leaving += delta;
+    this.hint.quiet = Boolean(this.lessons?.choice); // tavla i starten har sitt eget valg, men knappen virker der også
+    if (!this.leaving && this.hint.update(delta)) { this.hint.mesh.visible = false; game.sound.once('knapp'); this.exit = 'lobby'; this.leaving = delta; }
+    else if (this.leaving) this.leaving += delta;
     const dark = Math.max(this.dark, Math.min(1, this.leaving / 0.5));
     game.veil.visible = dark > 0;
     game.veil.material.opacity = dark;
@@ -296,7 +299,6 @@ export class Intro extends Film {
     this.dark = 1 - smooth(t, 0, 1.8);
     this.steps(delta);
     if (this.leaving || asks) return;
-    if (this.hint?.update(delta)) { this.hint.mesh.visible = false; this.game.sound.once('knapp'); this.exit = 'lobby'; this.leaving = delta; return; }
     if (lessons.answer !== 'learn') this.exit = lessons.answer;
     else if (t < LONGEST && !lessons.done) return;
     else { this.exit = 'top'; this.game.sound.once('blader'); }
@@ -427,8 +429,6 @@ export class Intro extends Film {
   // Jorda blir borte, stjernene strekker seg ut, og så er du langt inne i galaksen.
   vindu(delta, t) {
     this.room.visible = true;
-    // Herfra styrer du ingenting, så nå kan alle hoppe over.
-    if (t > 5.5 && !this.skippable) { this.skippable = true; this.game.say(this.game.inVR ? 'Hold A to skip' : 'Hold Enter to skip', 3.5); }
     this.once('hyper', WARP - 0.6);
     this.once('knapp', NIGHT - 1.4);
     const away = 1 - Math.exp(-t * 0.2);
@@ -448,7 +448,7 @@ export class Intro extends Film {
     const [near, late] = [this.earth.visible ? 1 - 0.75 * away : 0, smooth(t, NIGHT - 5, NIGHT - 2)];
     this.bay.update([0.05, 0.09, 0.13].map((c, i) => c + near * [0.42, 0.66, 0.9][i] + warp * [0.7, 0.9, 1.3][i] + 0.12 * (t > OUT ? [1.3, 0.8, 1.1][i] : 0)), 1 - 0.7 * late);
     // Noe står bak deg. Det synes i glasset, og kommer nærmere.
-    const seen = Math.max(smooth(t, 6, 8.5) * (1 - smooth(t, LEAVE, WARP)), 1.3 * smooth(t, NIGHT - 4.5, NIGHT - 2));
+    const seen = Math.max(smooth(t, 3, 4.4) * (1 - smooth(t, LEAVE, WARP)), 1.3 * smooth(t, NIGHT - 4.5, NIGHT - 2));
     this.eyes.material.uniforms.uShow.value = seen;
     this.eyes.scale.setScalar(t > OUT ? 1 + 0.5 * smooth(t, NIGHT - 3, NIGHT) : 1);
     this.once('hvisking', NIGHT - 4);
@@ -493,6 +493,7 @@ export class Intro extends Film {
     this.falls.stop();
     if (game.sound) { game.sound.emitters = this.emitters; game.sound.atmos.place = undefined; game.sound.ground = null; }
     game.bane = this.home;
+    if (this.under) this.under.steady = false;
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
     game.scene.remove(this.world);
     this.world.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
