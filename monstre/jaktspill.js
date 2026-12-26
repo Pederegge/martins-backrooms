@@ -8,6 +8,7 @@ import { Light } from '../verden/lys.js';
 import { loadFigure, looseHead } from './figur.js';
 import { apeFile } from './valgt.js';
 import { Coach } from '../verden/trener.js';
+import { underlagAt } from '../verden/underlag.js';
 import { Drops, SURFACE } from '../verden/vann.js';
 import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
@@ -1654,6 +1655,7 @@ export class HuntGame extends Game {
       else if (m.poise === Infinity) m.poise = 5;
       if (m.hunter.stun <= 0) m.shaking = false;
       if (m.attack && !m.prey && this.sword.owned && this.arena) this.advise('blokk', this.inVR ? 'Sword sideways\nto block!' : 'Swing as it strikes!', 3);
+      if (m.stepped) this.stepOf(m);
       if (m.hunter.state === 'jager' && !m.prey) near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
       if (!caught) continue;
       if (this.skills.use('sjokk')) {
@@ -1675,7 +1677,19 @@ export class HuntGame extends Game {
     if (near < 9 && this.heart <= 0) {
       this.heart = THREE.MathUtils.mapLinear(near, 0, 9, 0.42, 1);
       this.flat('hjerte', THREE.MathUtils.mapLinear(near, 0, 9, 0.75, 0.25));
+      this.shudder(THREE.MathUtils.mapLinear(near, 0, 9, 0.38, 0.14), 45); // det kjennes i hendene også
     }
+  }
+
+  // Et monster satte ned en fot. Du hører hva det går på, og de tunge kjennes i hendene når de er nær.
+  stepOf(m) {
+    const { x, z } = m.hunter;
+    const { size } = m.kind;
+    const [buffer, loud] = this.sound.underlag.one(underlagAt(this.bane, x, z));
+    m.voice.play(buffer, 0.8 * loud * m.stepped * size, undefined, 0.85 / Math.sqrt(size));
+    m.stepped = 0;
+    const near = 1 - Math.hypot(x - this.head.x, z - this.head.z) / 8;
+    if (size > 1.2 && near > 0) this.shudder(Math.min(0.39, 0.45 * near * (size - 0.7)), 55);
   }
 
   // Sanden spruter der noe graver seg opp, og det kjennes i hendene når det er nær.
