@@ -1,31 +1,41 @@
-// Kjempen i Gladiator: en slektning av den i byen, så stor at du bare når føttene. Den reiser seg av sanden, tramper og slår hånden i bakken.
-// Et merke viser hvor det kommer, i god tid. Hånden blir liggende litt, og da kan du slå den. Får den nok, faller den på kne, og du når ansiktet.
+// Titanen i Gladiator og Boss rush, seksten meter høy. Den reiser seg av sanden, og du når bare føttene.
+// Den tramper, feier med armen, griper etter deg og vennene dine, og kaster stein når du holder deg unna. Et merke viser hvor det kommer.
+// Baksiden av anklene gløder. Slår du dem nok, velter den fram på hendene, og da når du nakken. Skudd gjør nesten ingenting, unntatt i øynene.
 import * as THREE from 'three';
 import * as look from '../verden/flater.js';
+import { wrap } from '../verden/smaatt.js';
+import { Taken } from './grep.js';
 import { Rocks } from './stein.js';
 import { makeTitan } from './titan.js';
-import { wrap } from '../verden/smaatt.js';
 
-const SIZE = 3.2;                 // åtte meter høy
-const RISE = 4;                   // sekunder den bruker på å komme opp av sanden
-const STEP = [1.25, 1.0];         // sekunder per skritt, først og når den er rasende
-const STRIDE = 1.5;               // og så langt er skrittet, i meter
-const TURN = 0.8;                 // hvor fort den snur seg, i radianer i sekundet
-const WARN = [2.2, 1.7];          // sekunder fra du ser hvor det kommer, til det smeller
-const WIDE = { fot: 1.35, hånd: 1.5 };
-const FAR = 4.4;                  // så langt når hånden
-const LIES = [3.6, 2.9];          // så lenge blir hånden liggende
-const BEND = 0.72;                // hvor langt den bøyer seg når hånden slår i bakken
-const SORE = 3;                   // så mange treff på hånden før den faller på kne
-const ROOM = 12.5;               // så langt fra midten av arenaen går den, i meter
-const KNEEL = 8;                  // og så lenge ligger den der
-const HURTS = { fot: 0.3, hånd: 0.8, hode: 1.4, skudd: 0.35 }; // hvor mye hvert treff gjør
-const MOST = 0.28;                // så mye av livet tar du høyst før den reiser seg igjen
+const SIZE = 6;                   // figuren er 2,6 meter høy i Blender
+const DEPTH = 17;                 // så langt nede i sanden er den før den kommer
+const RISE = 5;                   // sekunder den bruker på å komme opp
+const STEP = [1.5, 1.15];         // sekunder per skritt, først og når den er rasende
+const STRIDE = 2.8;               // og så langt er skrittet, i meter
+const TURN = 0.6;                 // hvor fort den snur seg, i radianer i sekundet
+const WARN = { fot: [2.0, 1.55], feie: [2.1, 1.65], grip: [2.2, 1.75], stein: [1.5, 1.2] }; // sekunder fra du ser hvor det kommer, til det smeller
+const WIDE = { fot: 2.1, feie: 1.5, grip: 1.7, stein: 1.0 };
+const FAR = 8.4;                  // så langt når hånden, i meter
+const NEAR = 3.6;                 // nærmere enn dette tramper den helst
+const SWEEP = [1.25, 0.85];       // hvor bredt til hver side den feier, i radianer, og hvor mange sekunder det tar
+const LIES = [2.6, 2.0];          // så lenge blir hånden liggende etter at den slo
+const BEND = 0.5;                 // hvor langt den bøyer seg når hånden er i bakken
+const TENDONS = [4, 5];           // så mange treff på anklene før den velter
+const ROOM = 10;                  // så langt fra midten av arenaen går den, i meter
+const DOWN = 8.5;                 // sekunder den ligger der
+const FALLS = 1.1;                // og så lenge bruker den på å velte
+const THICK = 0.8;                // så nær midten av leggen kommer du, i meter
+const HURTS = { ankel: 0.5, hånd: 0.4, nakke: 2.3, øye: 0.5, skudd: 0.05 }; // hvor mye hvert treff gjør
+const SHARP = { spyd: 1.2, rakett: 3 }; // hvor mye det som ikke er vanlige skudd, gjør
+const MOST = 0.27;                // så mye av livet tar du høyst før den reiser seg igjen
 const MERCY = 3;                  // sekunder du er i fred etter at den tok deg
+const BLOWS = 2;                  // så mange slag må til for å komme løs når den holder deg
+const MEAL = { first: 14, every: [20, 30], comes: 1.4, up: 1.1, holds: 9, saves: 2 }; // når den tar en av vennene dine. saves er treffene som får den til å slippe
 const SIDES = ['L', 'R'];
-const SORE_LIGHT = new THREE.Color(1, 0.72, 0.25);
 const RED = new THREE.Color(1, 0.22, 0.08);
 const PALE = new THREE.Color(1, 0.82, 0.45);
+const SORE_LIGHT = new THREE.Color(1, 0.72, 0.25);
 
 // Begge de store får det herfra. Lyset i arenaen: varmt fra ilden rundt, kaldt ovenfra, og en kant av lys så du ser den mot natta.
 export const ARENA = {
@@ -42,9 +52,10 @@ export const ARENA = {
     }`,
 };
 
-const [spot, from] = Array.from({ length: 2 }, () => new THREE.Vector3());
+const [spot, from, way] = Array.from({ length: 3 }, () => new THREE.Vector3());
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Colossus {
   static title = 'The titan';
@@ -63,41 +74,41 @@ export class Colossus {
     this.feet = { L: new THREE.Vector3(), R: new THREE.Vector3() };
     this.hand = { at: new THREE.Vector3(), side: 'R', much: 0, hold: 0, flat: true };
     this.eyes = PALE.clone();
-    this.parts = { fot: {}, hånd: {}, hode: {} }; // det sverdet kan treffe
+    this.glow = new THREE.Vector3(); // anklene og nakken
+    this.parts = { ankel: {}, hånd: {}, nakke: {} }; // det sverdet kan treffe
     this.state = 'borte';
   }
 
   get alive() { return !['borte', 'dør'].includes(this.state); }
 
+  get mad() { return this.boss.fury ? 1 : 0; }
+
   // Kommer opp av sanden på dette stedet, vendt mot deg.
   // home er midten av arenaen.
   begin(x, z, health, home) {
     const { game, feet } = this;
-    this.home = home;
-    this.boss = { name: 'titanen', kind: { title: 'The titan', tall: 2.5, size: SIZE, health }, root: this.figure.root, health, whole: health, fury: false };
-    Object.assign(this, { x, z, state: 'opp', time: 0, sore: 0, step: 0, foot: 'L', roar: 0, mercy: 0, rest: 1.5, turns: 0, peek: null, dust: 0 });
+    this.boss = { name: 'titanen', kind: { title: Colossus.title, tall: 2.5, size: SIZE, health }, root: this.figure.root, health, whole: health, fury: false };
+    Object.assign(this, { home, x, z, state: 'opp', time: 0, cuts: 0, falls: 0, foot: 'L', mercy: 0, rest: 1.2, turns: 0, peek: null, dust: 0, stepping: 0, meal: null, taken: null, hungry: MEAL.first });
     this.heading = Math.atan2(game.head.x - x, game.head.z - z);
     for (const side of SIDES) this.under(side, feet[side], x, z);
-    this.deep = 9;
-    this.hand.much = 0;
+    this.deep = DEPTH;
+    Object.assign(this.hand, { much: 0, hold: 0, flat: true, lies: false });
     game.huge = this;
     this.figure.root.visible = true;
-    game.sound.from('sandbrudd', [x, 0.3, z], { level: 1.4, rate: 0.6, reach: 9 });
+    game.sound.from('sandbrudd', [x, 0.3, z], { level: 1.5, rate: 0.5, reach: 12 });
     game.world.arena?.react('stor');
   }
 
   // Reiser seg på den andre siden av arenaen for der du står. home er midten av den.
   rouse(health, home) {
     const { head } = this.game;
-    const way = Math.atan2(home.x - head.x, home.z - head.z);
-    this.begin(home.x + 5 * Math.sin(way), home.z + 5 * Math.cos(way), health, home);
+    const turn = Math.atan2(home.x - head.x, home.z - head.z);
+    this.begin(home.x + 6 * Math.sin(turn), home.z + 6 * Math.cos(turn), health, home);
   }
-
-  get mad() { return this.boss.fury ? 1 : 0; }
 
   // Der en fot hører hjemme når kroppen står i (x, z).
   under(side, out, x = this.x, z = this.z) {
-    const m = side === 'L' ? 0.15 * SIZE : -0.15 * SIZE;
+    const m = side === 'L' ? 0.17 * SIZE : -0.17 * SIZE;
     return out.set(x + Math.cos(this.heading) * m, 0, z - Math.sin(this.heading) * m);
   }
 
@@ -107,41 +118,55 @@ export class Colossus {
     this.rocks.update(delta);
     this.time += delta;
     this.mercy -= delta;
+    if (this.taken) { this.holdYou(delta); return; }
     const { head } = game;
     const busy = Boolean(game.trip || game.scare);
-    const gap = Math.hypot(head.x - this.x, head.z - this.z);
+    const gap = flat(head, this);
     const off = wrap(Math.atan2(head.x - this.x, head.z - this.z) - this.heading);
-    let roar = 0;
-    this[{ opp: 'rise', gå: 'walk', fot: 'stomp', hånd: 'slam', kne: 'kneel', brøl: 'bellow', dør: 'die' }[this.state]](delta, gap, off, busy);
+    this[{ opp: 'rise', gå: 'walk', fot: 'stomp', feie: 'sweep', grip: 'grasp', stein: 'throw', venn: 'feast', ned: 'lie', brøl: 'bellow', dør: 'die' }[this.state]](delta, gap, off, busy);
     if (this.state === 'borte') return;
-    if (this.state === 'brøl' || (this.state === 'opp' && this.time > RISE * 0.6) || (this.state === 'dør' && this.time < 2)) roar = 1;
-    if (this.alive && this.state !== 'opp' && !busy) this.struck();
-    this.eyes.lerp(this.state === 'kne' || this.hand.lies ? SORE_LIGHT : boss.fury ? RED : PALE, 1 - Math.exp(-5 * delta));
+    const roar = this.state === 'brøl' || (this.state === 'opp' && this.time > RISE * 0.6) || (this.state === 'dør' && this.time < 2) ? 1 : this.meal ? 0.5 : 0;
+    if (this.alive && this.state !== 'opp' && !busy) { this.struck(); this.fend(); }
+    this.eyes.lerp(this.state === 'ned' ? SORE_LIGHT : boss.fury ? RED : PALE, 1 - Math.exp(-5 * delta));
+    // Anklene gløder når de er til å nå, og sterkere for hvert treff. Nakken når den ligger.
+    const heels = ['gå', 'fot', 'feie', 'grip', 'stein', 'venn'].includes(this.state) ? 0.45 + 0.55 * this.cuts / TENDONS[this.mad] : 0;
+    const k = 1 - Math.exp(-6 * delta);
+    this.glow.x = mix(this.glow.x, this.feet.L.y < 0.3 ? heels : 0, k);
+    this.glow.y = mix(this.glow.y, this.feet.R.y < 0.3 ? heels : 0, k);
+    this.glow.z = mix(this.glow.z, this.state === 'ned' ? 1 : 0, k);
     const feet = { L: this.feet.L.clone(), R: this.feet.R.clone() };
     for (const s of SIDES) feet[s].y -= this.deep;
-    this.figure.update(delta, { feet, heading: this.heading, look: head, roar, peek: this.peek, reach: this.hand.much > 0 ? this.hand : null, tint: this.eyes });
-    boss.root = this.figure.root;
+    this.figure.update(delta, { feet, heading: this.heading, look: head, roar, peek: this.peek, reach: this.hand.much > 0 ? this.hand : null, tint: this.eyes, sore: this.glow });
+    if (this.meal) this.carry();
   }
 
   go(state) { this.state = state; this.time = 0; }
 
+  voice(rate = 1, level = 1.4) { this.game.sound.from('titanbrol', [this.x, 9, this.z], { level, rate, reach: 18 }); }
+
   rise(delta) {
     const t = Math.min(1, this.time / RISE);
-    this.deep = 9 * (1 - smooth(t, 0, 1));
+    this.deep = DEPTH * (1 - smooth(t, 0, 1));
     this.cloud(delta);
     if (t < 1) return;
     this.deep = 0;
+    this.roar(0.95);
+  }
+
+  roar(rate) {
     this.go('brøl');
-    this.game.sound.from('titanbrol', [this.x, 6, this.z], { level: 1.3, rate: 1.1, reach: 14 });
+    this.voice(rate);
+    this.game.shudder(0.7, 900);
+    this.game.world.arena?.react('stor');
   }
 
   // Sand som spruter rundt den mens den går opp eller ned.
   cloud(delta) {
     this.game.shudder(0.25, 60);
     if ((this.dust -= delta) > 0) return;
-    this.dust = 0.16;
+    this.dust = 0.12;
     const a = Math.random() * 7;
-    this.game.crowd.onDust({ x: this.x + 1.2 * Math.sin(a), z: this.z + 1.2 * Math.cos(a) }, 1.1);
+    this.game.crowd.onDust({ x: this.x + 2 * Math.sin(a), z: this.z + 2 * Math.cos(a) }, 1.4);
   }
 
   bellow() {
@@ -151,65 +176,82 @@ export class Colossus {
   walk(delta, gap, off, busy) {
     this.heading += Math.max(-TURN * delta, Math.min(TURN * delta, off));
     this.rest -= delta;
-    const long = STEP[this.mad];
+    this.hungry -= delta;
     // Ett skritt om gangen: foten løftes, og kroppen følger etter.
     if (!this.stepping) {
-      if (this.rest <= 0 && !busy && gap < FAR && Math.abs(off) < 0.5) { this.strike(gap); return; }
-      if (gap < 3.2 && Math.abs(off) < 0.6) return;
+      if (!busy && this.rest <= 0) {
+        if (this.hungry <= 0 && this.prey()) return;
+        if (gap < FAR + 0.6 && (Math.abs(off) < 0.7 || gap < NEAR)) { this.strike(gap); return; }
+        if (gap >= FAR + 0.6 && this.rest < -2.5) { this.hurl(); return; } // du holder deg unna
+      }
+      if (gap < NEAR && Math.abs(off) < 0.6) return;
       this.foot = this.foot === 'L' ? 'R' : 'L';
-      const far = Math.max(0, Math.min(STRIDE, gap - 3)) * Math.max(0, Math.cos(off));
+      const far = Math.max(0, Math.min(STRIDE, gap - 4)) * Math.max(0, Math.cos(off));
       const [x, z] = this.inside(this.x + Math.sin(this.heading) * far, this.z + Math.cos(this.heading) * far);
       this.goal = { x, z, was: { x: this.x, z: this.z }, foot: this.feet[this.foot].clone() };
       this.stepping = delta;
       return;
     }
     this.stepping += delta;
-    const t = Math.min(1, this.stepping / long);
+    const t = Math.min(1, this.stepping / STEP[this.mad]);
     const { was, foot } = this.goal;
     const k = smooth(t, 0, 1);
     this.x = mix(was.x, this.goal.x, k);
     this.z = mix(was.z, this.goal.z, k);
     this.under(this.foot, spot, this.goal.x + (this.goal.x - was.x) * 0.5, this.goal.z + (this.goal.z - was.z) * 0.5);
-    this.feet[this.foot].lerpVectors(foot, spot, k).y = 0.75 * Math.sin(Math.PI * t) ** 0.8;
+    this.feet[this.foot].lerpVectors(foot, spot, k).y = 1.3 * Math.sin(Math.PI * t) ** 0.8;
     if (t < 1) return;
     this.feet[this.foot].y = 0;
     this.stepping = 0;
-    this.thud(this.feet[this.foot], 0.5);
+    this.thud(this.feet[this.foot], 0.6);
   }
 
   // Holder den unna veggene.
   inside(x, z) {
     const { home } = this;
-    const away = Math.hypot(x - home.x, z - home.z);
-    const k = Math.min(1, ROOM / Math.max(away, 0.01));
+    const k = Math.min(1, ROOM / Math.max(Math.hypot(x - home.x, z - home.z), 0.01));
     return [home.x + (x - home.x) * k, home.z + (z - home.z) * k];
   }
 
   thud(at, much) {
     const { game } = this;
-    const near = Math.max(0, 1 - Math.hypot(at.x - game.head.x, at.z - game.head.z) / 14);
-    game.crowd.onDust(at, 0.7 + 0.7 * much);
-    game.sound.from('titansteg', [at.x, 0.3, at.z], { level: 0.6 + 0.6 * much, rate: 1.25, reach: 8 });
-    if (near > 0) game.shudder(Math.min(1, (0.3 + 0.7 * much) * near), 110);
+    const near = Math.max(0, 1 - flat(at, game.head) / 18);
+    game.crowd.onDust(at, 1 + 0.9 * much);
+    game.sound.from('titansteg', [at.x, 0.3, at.z], { level: 0.7 + 0.7 * much, rate: 1.0, reach: 12 });
+    if (near > 0) game.shudder(Math.min(1, (0.35 + 0.75 * much) * near), 140);
   }
 
-  // Velger annethvert: en fot når du er nær, ellers hånden. Merket ligger der du står nå.
+  // Er du ved føttene, tramper den. Ellers feier den og griper annenhver gang. Merket ligger der du står nå.
   strike(gap) {
     const { head } = this.game;
-    const what = gap < 3.4 && this.turns % 3 !== 1 ? 'fot' : 'hånd';
     this.turns++;
-    const far = Math.min(gap, what === 'fot' ? 2.6 : FAR);
-    const way = Math.atan2(head.x - this.x, head.z - this.z);
-    this.aim = new THREE.Vector3(this.x + Math.sin(way) * far, 0, this.z + Math.cos(way) * far);
-    const side = wrap(way - this.heading) > 0 ? 'L' : 'R';
-    this.foot = side;
-    this.lifted = this.feet[side].clone();
-    Object.assign(this.hand, { side, lies: 0, much: 0 });
-    this.warn = WARN[this.mad];
-    this.hit = false;
-    this.rocks.mark(this.aim.x, this.aim.z, WIDE[what], this.warn);
-    this.game.sound.from('titanloft', [this.x, 5, this.z], { level: 1.2, rate: 1.2, reach: 10 });
+    const what = gap < NEAR ? (this.turns % 3 ? 'fot' : 'grip') : this.turns % 2 ? 'feie' : 'grip';
+    const far = Math.max(1.2, Math.min(gap, what === 'fot' ? 4 : FAR));
+    const to = Math.atan2(head.x - this.x, head.z - this.z);
+    this.aim = new THREE.Vector3(this.x + Math.sin(to) * far, 0, this.z + Math.cos(to) * far);
+    const side = wrap(to - this.heading) > 0 ? 'L' : 'R';
+    this.warn = WARN[what][this.mad];
+    this.arc = { to, far: Math.max(3, far), sign: side === 'L' ? -1 : 1, hit: false };
+    if (what === 'fot') { this.foot = side; this.lifted = this.feet[side].clone(); }
+    Object.assign(this.hand, { side, lies: false, much: 0, hold: 0, flat: true });
+    if (what === 'feie') {
+      // En rad med merker, i den rekkefølgen hånden kommer. Hopp over den, løp ut, eller løp inn mellom beina.
+      for (let i = 0; i < 6; i++) {
+        const [x, z] = this.along(i / 5);
+        const o = this.rocks.mark(x, z, WIDE.feie, this.warn + SWEEP[1] * i / 5);
+        if (o) o.swept = true;
+      }
+      this.game.advise('titanfeie', 'Jump over it!', 2.5);
+    } else this.rocks.mark(this.aim.x, this.aim.z, WIDE[what], this.warn);
+    this.game.sound.from('titanloft', [this.x, 8, this.z], { level: 1.3, rate: what === 'feie' ? 0.8 : 1, reach: 14 });
     this.go(what);
+  }
+
+  // Der hånden er når den har feid så langt, fra 0 til 1.
+  along(t) {
+    const { to, far, sign } = this.arc;
+    const a = to + sign * mix(-SWEEP[0], SWEEP[0], t);
+    return [this.x + Math.sin(a) * far, this.z + Math.cos(a) * far];
   }
 
   stomp(delta) {
@@ -217,8 +259,7 @@ export class Colossus {
     const t = this.time / this.warn;
     if (t < 1) {
       // Opp og ut over deg, en stille stund, og så ned.
-      const over = smooth(t, 0.05, 0.6);
-      foot.lerpVectors(this.lifted, this.aim, over).y = 2.0 * smooth(t, 0, 0.55) * (1 - smooth(t, 0.86, 1) ** 2);
+      foot.lerpVectors(this.lifted, this.aim, smooth(t, 0.05, 0.6)).y = 3.4 * smooth(t, 0, 0.55) * (1 - smooth(t, 0.86, 1) ** 2);
       return;
     }
     foot.copy(this.aim);
@@ -230,72 +271,294 @@ export class Colossus {
     this.back();
   }
 
-  slam(delta) {
+  // Armen bak og ut til siden, og så langs bakken.
+  sweep() {
+    const { hand, game, arc } = this;
+    const t = this.time / this.warn;
+    if (t < 1) {
+      const [x, z] = this.along(-0.08);
+      hand.much = smooth(t, 0, 0.35);
+      hand.at.set(x, mix(5.5, 0.5, smooth(t, 0.72, 1)), z);
+      this.peek = { at: this.aim, much: BEND * smooth(t, 0.5, 1) };
+      return;
+    }
+    const k = Math.min(1, (this.time - this.warn) / SWEEP[1]);
+    const [x, z] = this.along(k);
+    hand.at.set(x, 0.45 + 2.5 * smooth(k, 0.92, 1), z);
+    if (k < 1) {
+      game.crowd.onDust({ x, z }, 0.8);
+      if (!arc.hit && this.open && flat(hand.at, game.head) < WIDE.feie && !this.jumps) { arc.hit = true; this.take(false); return; }
+      return;
+    }
+    this.lower(this.warn + SWEEP[1]);
+  }
+
+  // Er du i lufta?
+  get jumps() { const { head, bane } = this.game; return head.y - (bane.groundAt?.(head.x, head.z) ?? 0) > 1.85; }
+
+  // Kan den ta deg nå?
+  get open() { return this.mercy <= 0 && !this.game.trip && !this.game.scare; }
+
+  // Hånden kommer ned over deg. Står du der, blir du tatt. Ellers blir den liggende litt.
+  grasp() {
     const { hand, aim } = this;
     const t = this.time / this.warn;
     if (t < 1) {
       hand.much = smooth(t, 0, 0.35);
+      hand.flat = false;
       const down = smooth(t, 0.84, 1) ** 2;
       from.set(mix(this.x, aim.x, 0.7), 0, mix(this.z, aim.z, 0.7));
-      hand.at.lerpVectors(from, aim, down).y = 7 * (1 - down);
+      hand.at.lerpVectors(from, aim, down).y = 9 * (1 - down) + 0.2;
       this.peek = { at: aim, much: BEND * smooth(t, 0.72, 1) }; // den bøyer seg ned etter hånden
       return;
     }
-    hand.at.copy(aim);
-    const lies = LIES[this.mad];
-    hand.lies = this.time < this.warn + lies;
-    if (hand.lies) return;
-    hand.much = 1 - smooth(this.time, this.warn + lies, this.warn + lies + 0.8);
-    this.peek.much = BEND * hand.much;
+    hand.at.copy(aim).y = 0.2;
+    hand.hold = smooth(this.time, this.warn, this.warn + 0.4);
+    hand.lies = this.time < this.warn + LIES[this.mad];
+    if (!hand.lies) this.lower(this.warn + LIES[this.mad]);
+  }
+
+  // Hånden tilbake til siden.
+  lower(since) {
+    const { hand } = this;
+    hand.much = 1 - smooth(this.time, since, since + 0.8);
+    if (this.peek) this.peek.much = BEND * hand.much;
     if (hand.much <= 0.01) this.back();
   }
 
   back() {
-    Object.assign(this.hand, { much: 0, lies: false });
+    Object.assign(this.hand, { much: 0, lies: false, hold: 0 });
     this.peek = null;
-    this.rest = this.mad ? 1.2 : 2;
+    this.rest = this.mad ? 0.9 : 1.6;
     this.stepping = 0;
     this.go('gå');
   }
 
-  // Merket ble fullt: foten eller hånden er nede.
+  // Du står langt unna. Den slår neven i bakken, og så regner det stein.
+  hurl() {
+    const { head } = this.game;
+    this.warn = WARN.stein[this.mad];
+    const to = this.heading;
+    this.aim = new THREE.Vector3(this.x + Math.sin(to) * 4.5, 0, this.z + Math.cos(to) * 4.5);
+    Object.assign(this.hand, { side: 'R', lies: false, much: 0, hold: 1, flat: false });
+    for (let i = 0; i < 5 + 2 * this.mad; i++) {
+      const [a, far] = [Math.random() * 7, i % 3 ? 1.4 + 2.4 * Math.random() : 0];
+      this.rocks.mark(head.x + Math.sin(a) * far, head.z + Math.cos(a) * far, WIDE.stein, this.warn + 0.8 + i * 0.28, 0, true);
+    }
+    this.voice(1.2, 1);
+    this.go('stein');
+  }
+
+  throw() {
+    const { hand, aim } = this;
+    const t = this.time / this.warn;
+    hand.much = smooth(t, 0, 0.4);
+    hand.at.copy(aim).y = 8 * (1 - smooth(t, 0.8, 1) ** 2);
+    this.peek = { at: aim, much: 0.35 * smooth(t, 0.7, 1) };
+    if (t < 1) return;
+    if (!hand.lies) { hand.lies = true; this.thud(aim, 1); this.game.world.arena?.react('stor'); }
+    if (this.time > this.warn + 2.2) this.back();
+  }
+
+  // Merket ble fullt: foten, hånden eller steinen er nede.
   landed(o) {
     const { game } = this;
     if (!this.alive) return;
-    this.thud(o, 1);
-    game.world.arena?.react('stor');
-    game.sound.from('titantramp', [o.x, 0.3, o.z], { level: 1.2, rate: 1.2, reach: 9 });
-    const { head } = game;
-    if (this.mercy > 0 || game.trip || game.scare || Math.hypot(head.x - o.x, head.z - o.z) > o.wide * 0.9) return;
-    this.mercy = MERCY + 3;
-    game.startTrip('hull', game.bane.start(), 'It got you!');
+    if (o.swept) return; // hånden selv avgjør, se sweep
+    if (o.rock) { game.crowd.onDust(o, 0.9); game.sound.from('titansteg', [o.x, 0.3, o.z], { level: 0.6, rate: 1.5, reach: 7 }); } else {
+      this.thud(o, 1.2);
+      game.world.arena?.react('stor');
+      game.sound.from('titantramp', [o.x, 0.3, o.z], { level: 1.3, rate: 1, reach: 12 });
+    }
+    if (!this.open || flat(game.head, o) > o.wide * 0.9) return;
+    this.take(this.state === 'grip' && !o.rock);
   }
 
-  fall() {
-    const { head } = this.game;
-    const way = this.heading;
-    this.sore = 0;
+  // Den fikk tak i deg. Med hånden løfter den deg opp foran ansiktet, og da kan du slå deg løs. Ellers er det slutt med en gang.
+  take(up) {
+    const { game } = this;
+    this.mercy = MERCY + 3;
+    if (!up || !game.sword.owned) { game.startTrip('hull', game.bane.start(), 'It got you!'); return; }
     this.rocks.clear();
-    Object.assign(this.hand, { much: 0, lies: false });
+    this.taken = new Taken(game, this.figure, { feet: this.feet, heading: this.heading, side: this.hand.side, much: 1, peek: BEND, scale: SIZE / 10, blows: BLOWS });
+    this.taken.onBlow = (left) => {
+      const at = game.sword.end.clone();
+      game.marks.mark(left ? 'hardt' : 'svakt', at, { big: 1.4 });
+      game.glint(at, 40);
+      game.hitVoice(at)?.once('lystreff', 1);
+      game.shudder(1, 160);
+      this.boss.health = Math.max(1, this.boss.health - 1);
+    };
+    game.say('Hit it!\nBreak free!', 5);
+  }
+
+  holdYou(delta) {
+    const { game, taken } = this;
+    for (const m of game.monsters) if (m.attack) game.crowd.leave(m, 1); // ingen andre slår mens den holder deg
+    if (!taken.update(delta)) return;
+    taken.close();
+    this.taken = null;
+    this.mercy = MERCY;
+    this.back();
+    if (!taken.free) { game.startTrip('hull', game.bane.start(), 'It ate you!'); return; }
+    game.noteLeft = 0;
+    this.rest = 3;
+    game.world.arena?.cheer(5);
+    this.voice(1.15);
+  }
+
+  // Er en av vennene dine nær nok? Da tar den den, og du får den løs ved å slå anklene.
+  prey() {
+    const { game } = this;
+    this.hungry = 4;
+    const team = game.quest.chapter?.team;
+    const mate = team?.bots.filter((b) => !b.floored && !b.hunter).map((b) => [b, flat(b, this)]).filter(([, d]) => d > 2 && d < FAR + 1).sort((a, b) => a[1] - b[1])[0]?.[0];
+    if (!mate) return false;
+    const to = Math.atan2(mate.x - this.x, mate.z - this.z);
+    if (Math.abs(wrap(to - this.heading)) > 1.3) return false;
+    Object.assign(this.hand, { side: wrap(to - this.heading) > 0 ? 'L' : 'R', lies: false, much: 0, hold: 0, flat: false });
+    this.catch = { mate, blows: 0 };
+    game.sound.from('titanloft', [this.x, 8, this.z], { level: 1.2, rate: 1.1, reach: 14 });
+    this.go('venn');
+    return true;
+  }
+
+  feast(delta) {
+    const { hand, game } = this;
+    const { mate } = this.catch;
+    const { comes, up, holds, saves } = MEAL;
+    const t = this.time;
+    if (!this.meal) {
+      hand.much = smooth(t, 0, comes * 0.5);
+      const down = smooth(t, comes * 0.5, comes);
+      hand.at.set(mate.x, 7 * (1 - down) + 0.4, mate.z);
+      this.peek = { at: spot.set(mate.x, 0, mate.z).clone(), much: BEND * smooth(t, comes * 0.4, comes) };
+      if (t < comes) return;
+      if (mate.floored || mate.hunter || flat(mate, this) > FAR + 2) { this.back(); return; }
+      this.meal = { mate, from: hand.at.clone(), time: 0 };
+      this.catch.blows = 0;
+      mate.forget();
+      mate.hunter = this.boss;
+      mate.stop('fallen', up + holds + 1);
+      mate.cry('sjimp-skrik', 1.5);
+      game.world.arena?.react('stor');
+      game.say(`Save ${mate.name}!\nHit its feet!`, 3.5);
+      return;
+    }
+    const { meal } = this;
+    meal.time += delta;
+    hand.hold = 1;
+    // Opp foran ansiktet, og så nærmere og nærmere munnen.
+    const { head } = this.figure;
+    const close = smooth(meal.time, up + 2, up + holds);
+    way.set(Math.sin(this.heading), 0, Math.cos(this.heading));
+    from.copy(head).addScaledVector(way, SIZE * (0.62 - 0.3 * close)).y -= SIZE * 0.1;
+    from.y += 0.12 * Math.sin(meal.time * 9);
+    hand.at.lerpVectors(meal.from, from, smooth(meal.time, 0, up));
+    this.peek.much = BEND * (1 - smooth(meal.time, 0, up));
+    if ((this.growl = (this.growl ?? 0) - delta) < 0) { this.growl = 2; mate.cry('sjimp-klynk', 1.2); }
+    if (this.catch.blows >= saves) { this.drop(true); this.voice(1.3); this.back(); return; }
+    if (meal.time < up + holds) return;
+    this.drop(false);
+    this.back();
+  }
+
+  // Apen følger neven.
+  carry() {
+    const { mate } = this.meal;
+    const at = this.figure.hands[this.hand.side];
+    Object.assign(mate.chimp, { x: at.x, z: at.z });
+    mate.chimp.root.position.set(at.x, at.y - 0.35, at.z);
+    if (mate.sword) mate.sword.visible = false;
+  }
+
+  // Slipper vennen. Uten hjelp får den en tygg, og må hjelpes opp.
+  drop(saved) {
+    const { game, meal } = this;
+    if (!meal) return;
+    const { mate } = meal;
+    this.meal = null;
+    this.hungry = MEAL.every[0] + Math.random() * (MEAL.every[1] - MEAL.every[0]);
+    if (mate.hunter === this.boss) mate.hunter = null;
+    mate.leave();
+    const team = game.quest.chapter?.team;
+    for (let i = 0; i < 16; i++) {
+      const a = this.heading + (i % 2 ? 1 : -1) * 0.4 * Math.ceil(i / 2);
+      const [x, z] = [this.x + Math.sin(a) * 4.5, this.z + Math.cos(a) * 4.5];
+      if (!team?.free(x, z)) continue;
+      Object.assign(mate.chimp, { x, z });
+      break;
+    }
+    mate.pause = 0;
+    if (saved) {
+      mate.stop('hop', 1.2);
+      mate.cry('sjimp-glad', 1.2);
+      game.say(`${mate.name} is free!`, 2);
+      game.world.arena?.react('felt');
+      return;
+    }
+    game.hitVoice?.(this.figure.head)?.once('knas', 1, undefined, 0.5);
+    Object.assign(mate, { health: 0, floored: true, helped: 0 });
+    mate.cry('sjimp-skrik2', 1.2);
+    game.say(`Yuck! It spat out ${mate.name}.\nGo and help.`, 3.5);
+  }
+
+  // Beina gir etter. Den velter fram på hendene, og hodet havner foran føttene.
+  fall() {
+    const { game } = this;
+    this.drop(true);
+    this.cuts = 0;
+    this.falls++;
+    this.rocks.clear();
+    Object.assign(this.hand, { much: 0, lies: false, hold: 0 });
     for (const s of SIDES) this.feet[s].y = 0;
     this.stepping = 0;
-    this.kneels = new THREE.Vector3(this.x + Math.sin(way) * 4, Math.min(head.y, 1), this.z + Math.cos(way) * 4);
-    this.peek = { at: this.kneels, much: 0 };
+    const far = SIZE * 1.45;
+    // Den vrir seg i fallet hvis hodet ellers ville havnet i veggen.
+    const inside = (a) => Math.hypot(this.x + Math.sin(a) * far - this.home.x, this.z + Math.cos(a) * far - this.home.z) < ROOM + 1.5;
+    this.tumble = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7].map((i) => this.heading + i * 0.42).find(inside) ?? this.heading;
+    this.lands = new THREE.Vector3(this.x + Math.sin(this.tumble) * far, 0.6, this.z + Math.cos(this.tumble) * far);
+    this.peek = { at: this.lands, much: this.peek?.much ?? 0, low: 0.09 };
+    this.sunk = this.peek.much;
+    this.shook = false;
     this.had = this.boss.health;
-    this.until = KNEEL;
-    this.go('kne');
-    this.game.sound.from('blekkbrol', [this.x, 3, this.z], { level: 1.1, rate: 0.9, reach: 12 });
-    this.game.slow(0.4, 0.4);
-    this.game.advise('titan', 'Hit its head!', 3);
+    this.until = DOWN;
+    this.go('ned');
+    this.voice(0.8, 1.2);
+    game.slow(0.5, 0.35);
+    game.world.arena?.cheer(5);
+    game.advise('titannakke', 'Hit its neck!', 3.5);
   }
 
-  kneel(delta) {
-    this.peek.much = Math.min(smooth(this.time, 0, 0.9), 1 - smooth(this.time, this.until - 1.2, this.until));
+  lie(delta) {
+    const t = this.time;
+    this.heading += (this.tumble - this.heading) * (1 - Math.exp(-4 * delta));
+    this.peek.much = Math.min(mix(this.sunk, 1, smooth(t, 0, FALLS) ** 1.6), 1 - smooth(t, this.until - 1.3, this.until));
     for (const s of SIDES) this.feet[s].lerp(this.under(s, spot), 1 - Math.exp(-3 * delta));
-    if (this.time > 0.75 && !this.kneels.done) { this.kneels.done = true; this.thud(this.figure.head, 1); }
-    if (this.time < this.until) return;
+    if (t > FALLS && !this.shook) {
+      this.shook = true;
+      this.thud(this.figure.head, 1.4);
+      for (const s of SIDES) this.thud(this.figure.hands[s], 1);
+      this.game.sound.from('titantramp', [this.lands.x, 0.3, this.lands.z], { level: 1.4, rate: 0.8, reach: 14 });
+    }
+    if (t < this.until) return;
     this.back();
-    if (!this.boss.fury && this.boss.health < this.boss.whole / 2) this.rage();
+    if (!this.boss.fury && this.boss.health < this.boss.whole / 2) this.boss.fury = true;
+    this.roar(this.boss.fury ? 1.2 : 1);
+  }
+
+  // Du kan ikke gå inn i leggene, eller i hodet når det ligger foran deg.
+  fend() {
+    const { head, body } = this.game;
+    const push = (o, wide) => {
+      const away = flat(head, o);
+      if (away >= wide || away < 0.01) return;
+      body.position.x += (head.x - o.x) * (wide / away - 1);
+      body.position.z += (head.z - o.z) * (wide / away - 1);
+    };
+    if (this.state === 'ned') { if (this.shook) { push(this.figure.head, 1.3); push(this.figure.neck, 0.9); } return; }
+    way.set(Math.sin(this.heading), 0, Math.cos(this.heading));
+    for (const s of SIDES) if (this.feet[s].y < 1.2) { push(this.feet[s], THICK); push(spot.copy(this.feet[s]).addScaledVector(way, 0.8), THICK); }
   }
 
   // Traff sverdet noe av det du når?
@@ -303,82 +566,79 @@ export class Colossus {
     const { game, parts, hand, figure } = this;
     const { sword } = game;
     if (!sword.swinging || game.striding) return;
-    if (this.state === 'kne' && this.peek.much > 0.6) {
-      const { x, y, z } = figure.head;
-      const ahead = 0.18 * SIZE;
-      if (sword.strikes(parts.hode, x + Math.sin(this.heading) * ahead, z + Math.cos(this.heading) * ahead, 0.1, y + 0.8, 0.8)) this.hurt('hode');
+    if (this.state === 'ned') {
+      const { neck } = figure;
+      if (this.time > FALLS && this.peek.much > 0.6 && sword.strikes(parts.nakke, neck.x, neck.z, 0.2, neck.y + 0.4, 1.15)) this.hurt('nakke');
       return;
     }
-    const palm = figure.hands[hand.side];
-    if (hand.lies && sword.strikes(parts.hånd, palm.x, palm.z, 0, 1, 0.8)) { this.hurt('hånd'); return; }
     for (const s of SIDES) {
       const f = this.feet[s];
-      if (f.y < 0.4 && sword.strikes(parts.fot, f.x, f.z, 0, 1.6, 0.5)) { this.hurt('fot'); return; }
+      if (f.y < 0.4 && sword.strikes(parts.ankel, f.x, f.z, 0, 2.2, 0.95)) { this.hurt('ankel'); return; }
     }
+    const palm = figure.hands[hand.side];
+    if (hand.lies && sword.strikes(parts.hånd, palm.x, palm.z, 0, 1.4, 1.2)) this.hurt('hånd');
   }
 
   hurt(what, at = null, force = this.game.sword.force) {
     const { game, boss } = this;
-    const big = what === 'hode';
+    const big = what === 'nakke';
     const where = at ?? game.sword.end.clone();
     if (!at) {
-      game.marks.mark(big ? 'svakt' : what === 'fot' ? 'matt' : 'hardt', where, { big: 1.3 });
-      game.glint(where, big ? 40 : 18);
-      game.hitVoice(where)?.once(big ? 'lystreff' : 'slag', 1, undefined, big ? 0.9 : 0.7);
-      game.shudder(Math.min(1, 0.6 + 0.2 * force), 100, 'R');
-      if (big) game.slow(0.14, 0.3);
-    }
+      game.marks.mark(big ? 'svakt' : 'hardt', where, { big: big ? 1.8 : 1.3 });
+      game.glint(where, big ? 60 : 22);
+      game.hitVoice(where)?.once(big ? 'lystreff' : 'slag', 1, undefined, big ? 0.8 : 0.6);
+      game.shudder(Math.min(1, 0.6 + 0.2 * force), 120, 'R');
+      if (big) game.slow(0.16, 0.3);
+    } else if (what === 'øye') { game.marks.mark('treff', where, { big: 1.4 }); game.glint(where, 30); }
     boss.health -= HURTS[what] * (at ? 1 : 1 + 0.5 * game.sword.power) * force;
-    if (big && boss.health > 0 && this.had - boss.health > MOST * boss.whole) this.until = Math.min(this.until, this.time + 1.2);
+    if (big && boss.health > 0 && this.had - boss.health > MOST * boss.whole) this.until = Math.min(this.until, this.time + 1.4);
     if (boss.health <= 0) { this.end(); return; }
-    if (what === 'fot') game.advise('titanhånd', 'Dodge!\nThen hit its hand.', 3);
-    if (what === 'hånd' && ++this.sore >= SORE) { this.fall(); return; }
-    if (!boss.fury && boss.health < boss.whole / 2 && this.state !== 'kne') this.rage();
+    if (this.meal && what !== 'skudd') this.catch.blows++;
+    if (what !== 'ankel') return;
+    game.advise('titanankel', 'Keep hitting its heels!', 2.5);
+    if (++this.cuts >= TENDONS[this.mad]) this.fall();
   }
 
-  rage() {
-    this.boss.fury = true;
-    this.rocks.clear();
-    for (const s of SIDES) this.feet[s].y = 0;
-    this.back();
-    this.go('brøl');
-    this.game.sound.from('titanbrol', [this.x, 6, this.z], { level: 1.3, rate: 1.25, reach: 14 });
-    this.game.world.arena?.react('stor');
-  }
-
-  // Et skudd. Det gjør litt overalt, og mer i ansiktet når den er på kne. Skuddet er borte etterpå.
+  // Et skudd preller av huden. I øynene kjennes det, og da slipper den det den holder.
+  // Spyd og raketter går inn, se bolt.kind.
   shot(a, b, bolt, passes) {
-    if (!this.alive || this.state === 'opp') return false;
-    const { head } = this.figure;
-    const force = bolt.heavy ? 2.5 * bolt.heavy : 1;
-    if (passes(a, b, head) < 0.75 + bolt.size) { this.hurt(this.state === 'kne' ? 'hode' : 'skudd', b, force * (this.state === 'kne' ? 0.6 : 1.6)); return true; }
-    const y = Math.max(0.4, Math.min(head.y - 0.8, b.y));
-    if (passes(a, b, spot.set(this.x, y, this.z)) > 0.7 + bolt.size) return false;
-    this.hurt('skudd', b, force);
+    if (!this.alive || this.state === 'opp' || this.taken) return false;
+    const { head, neck } = this.figure;
+    const sharp = bolt.kind in SHARP;
+    const force = SHARP[bolt.kind] ?? (bolt.heavy ? 1 + bolt.heavy : 1);
+    const down = this.state === 'ned';
+    if (down && passes(a, b, neck) < 1 + bolt.size) { this.hurt('nakke', b, force * (sharp ? 0.5 : 0.12)); return true; }
+    if (passes(a, b, head) < 0.13 * SIZE + bolt.size) { this.hurt('øye', b, force); return true; }
+    const y = Math.max(0.4, Math.min(head.y - 1, b.y));
+    if (down || passes(a, b, spot.set(this.x, y, this.z)) > 0.2 * SIZE + bolt.size) return false;
+    // Et spyd eller en rakett i leggen teller som et slag mot ankelen.
+    if (sharp && b.y < 3.2) this.hurt('ankel', b, force); else this.hurt('skudd', b, sharp ? force * 12 : force);
     return true;
   }
 
   end() {
     const { game } = this;
+    if (this.state !== 'ned') { this.fall(); }
+    this.drop(true);
     this.rocks.clear();
-    this.hand.much = 0;
-    this.hand.lies = false;
+    Object.assign(this.hand, { much: 0, lies: false });
     this.boss.health = 0;
-    if (!this.peek) this.fall();
     this.go('dør');
-    game.slow(0.7, 0.3);
-    game.sound.from('titanbrol', [this.x, 4, this.z], { level: 1.4, rate: 0.75, reach: 14 });
-    game.world.arena?.cheer(7);
+    game.slow(0.8, 0.25);
+    this.voice(0.65, 1.6);
+    game.world.arena?.cheer(8);
   }
 
   // Den synker sammen og ned i sanden den kom fra.
   die(delta) {
-    this.peek.much = Math.max(this.peek.much, smooth(this.time, 0, 1));
-    if (this.time > 1.6) { this.deep = 9 * smooth(this.time, 1.6, 6) ; this.cloud(delta); }
-    if (this.time > 6) this.clear();
+    this.peek.much = Math.max(this.peek.much, smooth(this.time, 0, FALLS));
+    if (this.time > 2.2) { this.deep = 9 * smooth(this.time, 2.2, 7); this.cloud(delta); }
+    if (this.time > 7) this.clear();
   }
 
   clear() {
+    if (this.taken) { this.taken.close(); this.taken = null; }
+    this.drop?.(true);
     this.state = 'borte';
     this.rocks.clear();
     this.peek = null;
