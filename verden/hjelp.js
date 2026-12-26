@@ -100,7 +100,7 @@ export class Help {
     this.wait -= delta;
     if (this.wait > 0) return;
     this.wait = CALLS[0] + (CALLS[1] - CALLS[0]) * this.much;
-    game.sound.from('ping', this.goal.toArray(), { level: 0.25 + 0.45 * this.much, rate: 0.62, reach: 7 });
+    if (!quest.chapter?.hushed) game.sound.from('ping', this.goal.toArray(), { level: 0.25 + 0.45 * this.much, rate: 0.62, reach: 7 });
   }
 
   // Teller hvor lenge det er siden du fant noe eller gikk inn i et nytt hus. Tar det for lang tid, viser Mango vei en liten stund.
@@ -118,7 +118,7 @@ export class Help {
       if (!this.goal || this.goal.distanceTo(game.head) < FOUND + 1) return; // du står ved det allerede
       Object.assign(this, { left: SHOWN, hinted: true });
       game.say(this.asks++ ? 'This way!' : 'Stuck?\nFollow the little lights.', 4);
-      game.sound.from('ping', this.goal.toArray(), { level: 0.45, rate: 0.62, reach: 7 });
+      if (!quest.chapter?.hushed) game.sound.from('ping', this.goal.toArray(), { level: 0.45, rate: 0.62, reach: 7 });
     }
     this.left = Math.max(0, this.left - delta);
     this.flow += delta;
@@ -190,8 +190,8 @@ export class Help {
   around(ways, goal) {
     const { head } = this.game;
     this.fields ??= new Map();
-    if (!this.fields.has(goal)) this.fields.set(goal, ways.to(goal.x, goal.z));
-    const field = this.fields.get(goal);
+    const field = ways.to(goal.x, goal.z, this.fields.get(goal)); // regnes bare ut på nytt når en port har åpnet seg
+    this.fields.set(goal, field);
     const from = ways.cell(head.x, head.z);
     if (from < 0 || field.far[from] < 0) return { far: 500 + goal.distanceTo(head), path: [goal] };
     const path = [];
