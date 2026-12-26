@@ -683,8 +683,26 @@ export class Quest {
     if (!out.length) return;
     const far = Math.min(...out.map((t) => Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z)));
     const before = this.left;
-    this.left = this.tempo.last(this.left, far);
+    this.left = this.tempo.last(this.left, far, this.table ? this.walk(out) : 0);
     if (before - this.left > 5) Object.assign(this, { slack: before - this.left, over: before - this.left, spin: -CALMLY });
+  }
+
+  // Meterne du må gå gjennom gangene til den nærmeste av tingene i goals. I Martins kart er omveien mange ganger luftlinjen. 0 er at det ikke finnes noen vei.
+  walk(goals) {
+    const { bane, game } = this;
+    const at = [Math.floor(game.head.x / CELL), Math.floor(game.head.z / CELL)];
+    const steps = new Map([[at.join(), 0]]);
+    for (const line = [at]; line.length;) {
+      const [x, y] = line.shift();
+      const far = steps.get(`${x},${y}`);
+      if (goals.some((t) => t.x === x && t.y === y)) return far * CELL * 0.8; // du skjærer hjørnene
+      for (const [nx, ny, open] of [[x - 1, y, bane.edge(true, x, y)], [x + 1, y, bane.edge(true, x + 1, y)], [x, y - 1, bane.edge(false, x, y)], [x, y + 1, bane.edge(false, x, y + 1)]]) {
+        if (open !== 0 || steps.has(`${nx},${ny}`) || !bane.floorAt(nx, ny) || bane.holeAt(nx, ny)) continue;
+        steps.set(`${nx},${ny}`, far + 1);
+        line.push([nx, ny]);
+      }
+    }
+    return 0;
   }
 
   // Klokka på hånda spinner ned til den nye tiden, så du ser at det skjer og at det haster.
