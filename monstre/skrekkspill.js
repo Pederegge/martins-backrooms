@@ -77,7 +77,7 @@ export class ScareGame extends Game {
     // Helst akkurat idet du snur deg for å se etter noe.
     if (this.glimt > 0 || (turned < 1.6 && this.glimt > -25)) return;
     this.glimt = GLIMPSE[0] + Math.random() * (GLIMPSE[1] - GLIMPSE[0]);
-    const m = monsters.reduce((a, b) => (Math.hypot(b.hunter.x - this.head.x, b.hunter.z - this.head.z) > Math.hypot(a.hunter.x - this.head.x, a.hunter.z - this.head.z) ? b : a));
+    const m = monsters.filter((o) => !o.teddy).reduce((a, b) => (Math.hypot(b.hunter.x - this.head.x, b.hunter.z - this.head.z) > Math.hypot(a.hunter.x - this.head.x, a.hunter.z - this.head.z) ? b : a));
     this.startScare(m, 'glimt');
   }
 

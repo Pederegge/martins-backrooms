@@ -690,6 +690,7 @@ export async function buildWorld(bane, renderer) {
     },
     // Klokka på himmelen begynner forfra.
     morning() { sun.reset(); },
+    dusk() { sun.fall(); },
     update(time, delta, head) {
       if (!safe) arena?.update(delta, head);
       sun.update(safe ? 0 : delta); // lyset er pause for sola også
