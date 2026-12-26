@@ -219,7 +219,8 @@ export class Life {
     if (!b.plan || (b.plan.time > b.plan.long && !b.plan.busy)) { this.drop(b); b.plan = { time: 0, there: false, tries: 0, ...this.choose(b) }; b.did = b.plan.kind; b.trail = null; }
     const { plan } = b;
     if (!plan.at || plan.there) plan.time += delta; else if ((plan.tries += delta) > 75) { this.drop(b); return null; } // kom ikke fram
-    return this[plan.kind](b, plan, delta);
+    const wish = this[plan.kind](b, plan, delta);
+    return plan.kind === 'along' ? wish : this.skirt(b, wish);
   }
 
   // Slutter med det den holdt på med.
@@ -230,10 +231,31 @@ export class Life {
     if (!b.tied && b.act?.length === Infinity) b.leave();
   }
 
+  // Står du eller en annen i veien, går den rundt.
+  skirt(b, wish) {
+    if (!wish || gap(wish, b) < 0.3) return wish;
+    const pal = this.tag.bots.find((o) => o !== b && !o.moved && gap(o, b) < 1.2 && gap(o, b) < gap(wish, b));
+    return this.round(b, wish, this.game.head, 2.2, 1.9) ?? (pal && this.round(b, wish, pal, 1.2, 1)) ?? wish;
+  }
+
+  // Et sted ved siden av who, når den er nærmere enn near og ligger på veien. wide er hvor langt til siden.
+  round(b, wish, who, near, wide) {
+    const [dx, dz] = [who.x - b.x, who.z - b.z];
+    const far = Math.hypot(dx, dz);
+    const [wx, wz] = [wish.x - b.x, wish.z - b.z];
+    if (far > near || far < 0.01 || (dx * wx + dz * wz) / (far * Math.hypot(wx, wz)) < 0.45) return null;
+    if (b.past?.who !== who) b.past = { who, side: dx * wz - dz * wx > 0 ? 1 : -1 };
+    for (const side of [b.past.side, -b.past.side]) {
+      const spot = { x: who.x + (dz / far) * side * wide, z: who.z - (dx / far) * side * wide };
+      if (this.tag.free(b.x + (spot.x - b.x) * 0.3, b.z + (spot.z - b.z) * 0.3, b)) { b.past.side = side; return { ...wish, ...spot }; }
+    }
+    return null;
+  }
+
   // Går til stedet. Svarer med null når den er framme.
   toward(b, plan, delta, speed = STROLL) {
     if (plan.there) return null;
-    if (gap(b, plan.at) < 0.65 && Math.abs(b.chimp.ground - plan.at.h) < 0.7 || (b.still > 1 && gap(b, plan.at) < 2)) { plan.there = true; b.trail = null; return null; }
+    if (gap(b, plan.at) < 0.65 && Math.abs(b.chimp.ground - plan.at.h) < 0.7 || (b.still > 0.8 && gap(b, plan.at) < 1.6)) { plan.there = true; b.trail = null; return null; }
     return this.tag.go(b, delta, plan.at, speed * (0.85 + 0.12 * b.who.speed)) ?? { x: b.x, z: b.z };
   }
 
@@ -313,7 +335,7 @@ export class Life {
       if (this.carrier && this.carrier !== b) { plan.wait = (plan.wait ?? 0) + delta; if (plan.wait > 25) plan.time = Infinity; return this.stay(b); }
       this.carrier = b;
       this.load.visible = true;
-      const s = Math.random() < 0.5 ? 1 : -1;
+      const s = this.tag.bots.some((o) => o !== b && o.plan?.side === 1 && o.plan.kind === 'build') ? -1 : 1; // hver sin side
       Object.assign(plan, { step: 'carry', there: false, tries: 0, side: s, at: at(RAFT.x + s * 1.75 * Math.cos(RAFT.turn), RAFT.z - s * 1.75 * Math.sin(RAFT.turn)) });
       return null;
     }
