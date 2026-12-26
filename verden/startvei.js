@@ -5,7 +5,6 @@ import { CELL } from './bane.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
 import { DraggedOut } from './utdratt.js';
 import { Trail } from './veiviser.js';
-import { wasHome } from './lagret.js';
 
 const EVERY = [5, 8];     // sekunder mellom ropene
 const OUT = 4.5;          // så langt utenfor døra roper de, i meter
@@ -17,7 +16,7 @@ export class StartWay {
   constructor(quest) {
     const { lobby } = quest;
     Object.assign(this, { quest, game: quest.game, lobby, time: 0, wait: 2.5, told: 0, done: false });
-    this.kiki = wasHome() ? null : new DraggedOut(quest); // er alle hjemme, er det bare å begynne på nytt
+    this.kiki = null;
     const at = lobby.gate.localToWorld(new THREE.Vector3(0, 1.15, 0.25));
     this.out = lobby.gate.localToWorld(new THREE.Vector3(0, 1.4, -OUT)).toArray();
     const door = lobby.gate.localToWorld(new THREE.Vector3(0, 0, -0.6 * CELL));
@@ -52,7 +51,10 @@ export class StartWay {
     this.dispose();
   }
 
-  // Der du kommer på beina når Kiki skal dras ut døra.
+  // Du våkner i lobbyen for første gang, og ser Kiki bli dratt ut. Senere er alt i rommet åpnet, og da blir det for mye å tegne med dem også.
+  wake() { if (this.quest.dusk) this.kiki ??= new DraggedOut(this.quest); }
+
+  // Der du kommer på beina da, nær døra.
   get stands() { return this.kiki?.stands; }
 
   dispose() {

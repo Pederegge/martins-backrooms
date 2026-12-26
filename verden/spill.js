@@ -709,6 +709,7 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.veil.visible = false;
+    this.quest.way?.wake();
     if (this.quest.lobby) this.quest.finale = new Waking(this);
     else this.up();
   }
