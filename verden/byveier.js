@@ -1,7 +1,7 @@
 // Veien gjennom ruinbyen og ned på stranda for en som går på bakken: rundt husene, over haugene og opp ramper, i ruter på én meter.
 // Mango flyr langs den. Svarer på det samme som Ways i leir.js, som er laget for flat mark med murer.
 const STEP = 0.5;      // så høyt stiger man på en halv meter
-const FALL = 1.2;      // og så langt ned går man
+const FALL = 0.8;      // og så langt ned går man
 const BODY = 0.42;     // så mye plass trenger man til siden
 const HEAD = 0.9;      // så mye må det være under et dekk
 const REACH = 4;       // så langt unna leter vi etter en rute å stå i

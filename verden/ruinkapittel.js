@@ -2,7 +2,7 @@
 // og på stranden trenger du bensin til båten.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { BEACH, BLOCKS, CANS, LONG, STATION, STONES, WALL, WIDE, base } from './ruinby.js';
+import { BEACH, BLOCKS, CANS, JETTY, LONG, STATION, STONES, WALL, WIDE, base } from './ruinby.js';
 import { Pile, many } from './ruinlys.js';
 import { Titan } from './titan.js';
 import { Taken } from '../monstre/grep.js';
@@ -30,7 +30,7 @@ const HERE = [[33, 48], [8, 60], [55, 56], [33, 66], [8, 96], [33, 122], [54, 12
 const flat = (x, z, at) => Math.hypot(x - at.x, z - at.z);
 const pick = (list, n) => [...list].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, v]) => v);
 
-const HEAD_START = { film: 5, again: 10 }; // sekunder på stranden før titanen begynner å lete etter deg: rett etter filmen, og når du begynner på nytt der
+const HEAD_START = { film: 5, again: [16, 40, 75] }; // sekunder på stranden før titanen begynner å lete etter deg: rett etter filmen, og når den har tatt deg der én, to og flere ganger
 
 export class City {
   constructor(quest) {
@@ -96,6 +96,7 @@ export class City {
     this.hello = 'Get the fuel can!';
     this.titan.hide();
     this.fresh = true;
+    this.falls = 0;        // så mange ganger titanen har tatt deg på stranden
     this.showCan();
   }
 
@@ -115,6 +116,7 @@ export class City {
 
   // Titanen er i byen fra starten av, et godt stykke fra deg. calm er tiden før den begynner å lete.
   prowl() {
+    this.titan.trust = false;
     const { head } = this.game;
     const far = HERE.map(([x, z]) => [Math.abs(Math.hypot(x - head.x, z - head.z) - 55), x, z]).sort((a, b) => a[0] - b[0]);
     const [, x, z] = far[Math.floor(Math.random() * 3)];
@@ -272,7 +274,7 @@ export class City {
   get wanted() {
     const { power } = this;
     const lever = ({ x, z }) => new THREE.Vector3(x, base.at(x, z) + 1, z);
-    if (this.stage === 'strand') return [this.can === 'med' ? new THREE.Vector3(MOORED.x, 0.9, MOORED.z) : this.canAt];
+    if (this.stage === 'strand') return [this.can === 'med' ? new THREE.Vector3(JETTY.x1 - 0.7, JETTY.h + 0.75, MOORED.z) : this.canAt] /* ytterst på brygga, for båten ligger utenfor kanten */;
     if (this.stage !== 'by') return [];
     if (this.open) return [new THREE.Vector3(32, base.at(32, WALL.z0) + 1, WALL.z0 - 2)];
     if (power.next) return [power.next.mesh.position];
@@ -354,7 +356,7 @@ export class City {
     world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
     this.thin(head);
     if (this.film && this.time > 0.8) { this.premiere(); return; }
-    if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else this.follow(HEAD_START.again); }
+    if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else this.follow(HEAD_START.again[Math.min(this.falls++, 2)]); }
     if (this.taken) {
       if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }
       else titan.shine(delta);
@@ -448,7 +450,8 @@ export class City {
     const { titan, world } = this;
     titan.roads = world.shore;
     titan.area = { x0: 6, x1: WIDE - 6, z0: 11, z1: WALL.z0 - 2 };
-    titan.fierce = 0.7;
+    titan.fierce = this.falls > 1 ? 0.2 : 0.7;
+    titan.trust = true; // skurene er trygge
     titan.appear(x, WALL.z0 - 4, Math.PI);
     this.wait = wait;
   }
@@ -529,7 +532,7 @@ export class City {
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     // Byen er unnagjort, og turen over havet får sin egen klokke.
     if (quest.tempo.key === quest.bane.key) quest.tempo.finish();
-    quest.left = quest.tempo.begin('storm', TIMES.storm);
+    quest.left = Math.max(quest.left, quest.tempo.begin('storm', TIMES.storm)); // klokka skal aldri hoppe nedover
     quest.wasOpen = true;
     quest.finale = new Ride(game, this);
   }
