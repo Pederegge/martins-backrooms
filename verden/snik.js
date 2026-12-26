@@ -4,13 +4,14 @@ import { air } from './ruinlys.js';
 import { behindWall, reach } from './leir.js';
 import { GUARD, Guard } from './vakter.js';
 
-export const RUSH = 2.7;        // så fort løper vaktene når alarmen går. Du er raskere hvis du drar godt i
+export const RUSH = 2.5;        // så fort løper vaktene når alarmen går. Du er raskere hvis du drar godt i
 export const SIGHT = 11;        // så langt ser en vakt
 const WIDE = 0.6;        // og så bredt, i radianer til hver side
 const AWAKE = 0.85;             // det samme mens alarmen går
 const SEEKS = 7.5;              // og så langt ser den når den leter og ikke vet hvor du er
 const FEEL = 1.7;               // nærmere enn dette merker den deg uansett, hvis det ikke er en mur mellom dere
 const WALK = 1.05;
+const REACHES = 14;             // så langt fra tårnet leter en lyskaster etter deg
 const START = 1;                // så lenge brøler den før den løper, så du får et forsprang
 const [YELLOW, RED] = [new THREE.Color(1, 0.72, 0.25), new THREE.Color(1, 0.07, 0.03)];
 
@@ -329,13 +330,14 @@ export class Lamp {
   reset() { this.next = 1; this.wait = 1; this.spot.set(this.path[0][0], 0, this.path[0][1]); }
 
   // Svarer med hvor tydelig du står i lyset.
-  // Mens alarmen går, lyser den der de tror du er.
+  // Mens alarmen går, leter de nærmeste tårnene der de tror du er. Lyset går saktere enn du løper, så du kan komme deg ut av det.
   update(delta, head, { bane, hidden, alarm = false, known = head, off = false }) {
     const { spot } = this;
+    alarm = alarm && Math.hypot(known.x - this.top.x, known.z - this.top.z) < REACHES;
     const [x, z] = alarm ? [known.x, known.z] : this.path[this.next];
     const far = Math.hypot(x - spot.x, z - spot.z);
     if (this.wait > 0 && !alarm) this.wait -= delta;
-    else if (far > 0.1) { const s = Math.min(1, (this.speed * (alarm ? 1.5 : 1) * Math.min(1, 0.25 + far * 0.6) * delta) / far); spot.x += (x - spot.x) * s; spot.z += (z - spot.z) * s; } else if (!alarm) { this.next = (this.next + 1) % this.path.length; this.wait = 1.3; }
+    else if (far > 0.1) { const s = Math.min(1, (this.speed * (alarm ? 0.8 : 1) * Math.min(1, 0.25 + far * 0.6) * delta) / far); spot.x += (x - spot.x) * s; spot.z += (z - spot.z) * s; } else if (!alarm) { this.next = (this.next + 1) % this.path.length; this.wait = 1.3; }
     spot.y = Math.max(0, this.ground(spot.x, spot.z));
     this.beam.mesh.visible = this.pool.mesh.visible = this.head.visible = !off;
     if (off) return 0;
