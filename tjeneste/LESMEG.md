@@ -1,8 +1,9 @@
-# Topplista for hele verden
+# Kontoene og topplista for hele verden
 
 Tjenesten er ikke lagt ut, og spillet sender ingenting før `SERVER` i `verden/nett.js` har en adresse. Da får tavla i lobbyen knappen «Play the world».
 
 - `tjeneste.js`: tjenesten, en Cloudflare Worker. Den bruker satsene i `verden/satser.js`, de samme som spillet.
+- `bevis.js`: beviset en spiller viser i rommene i `rom/`.
 - `skjema.sql`: databasen (Cloudflare D1).
 - `wrangler.toml`: oppsettet.
 - `prov.mjs`: prøver alt lokalt uten konto. Se øverst i fila.
@@ -14,14 +15,40 @@ Tjenesten er ikke lagt ut, og spillet sender ingenting før `SERVER` i `verden/n
 - Alle tider: de tre øverste, deg selv og dem rundt deg.
 - Venner: en gruppe på høyst 30, med en kode på seks sifre som man gir til hverandre selv.
 
+## Kontoen
+
+- En konto er et navn fra ordlistene, apen, poengene og det spilleren har samlet. Ingen e-post og ikke noe passord.
+- Koden på tolv sifre er måten å logge inn på nye briller. Den kan vises igjen under «My account» så lenge man er logget inn ett sted. Er den borte, og brillene også, er kontoen borte.
+- «New code» gir en ny kode og logger ut alle andre briller. Høyst åtte briller kan være inne samtidig.
+- Det man har fra før, blir med når kontoen lages: høyst 20 000 poeng til sammen og 2500 i uka. Det slutter 1. februar 2027 (`BEFORE_ENDS`), så ingen kan finne på en fortid.
+- På egne briller følger tingene med: pungen, butikktingene, samleboka, rekordene, låsene, trehytta, materialene og historien. `verden/flytting.js` sier hva og hvordan. Hos en venn teller bare poengene.
+- Har to briller endret noe hver for seg, legges alt man har samlet sammen. Det det bare kan være én av, som trehytta, blir den som ble lagret sist.
+- Flere på de samme brillene kan ha hver sin konto. De deler fortsatt pung og ting der.
+
+Meta: `/meta` knytter kontoen til Meta-kontoen og logger inn med den. Den er av til hemmeligheten `META` er satt til `OC|appnummer|hemmelighet`. Den krever et engangstall fra Meta, og det gir Meta i dag bare til vanlige apper. En nettapp i butikken får bare et nummer uten bevis, og det er ikke nok til å logge inn. Kilder: https://developers.meta.com/horizon/documentation/native/ps-ownership og https://developers.meta.com/horizon/documentation/web/ps-iap/
+
+Rommene: `pass()` i `verden/nett.js` gir et bevis som varer i ti minutter, og `readPass(env.BEVIS, tekst)` i `bevis.js` gir `{ who, name, ape, voice }`. `voice` er sant når en voksen har sagt ja til tale med `allowVoice(true)`.
+
 ## Personvern
 
-- Navnene settes sammen av ordlistene i `satser.js`. Ingen kan skrive noe selv, så ingen kan røpe hvem de er. Bokstavene fra lobbyen sendes aldri.
-- Lagret om en spiller: en tilfeldig id, tallene bak navnet, apen, poeng, gruppekoden og når den sist var innom. Ingen e-post og ingen IP-adresse lagres av oss. Cloudflare ser IP-adressen når noen kobler til.
-- En voksen må si ja først. Regnestykket holder små barn unna, men beviser ikke at det er en voksen.
-- «Leave the world» sletter spilleren med en gang. Den som ikke har spilt på et år, slettes av seg selv.
+Dette lagres, og ikke noe mer:
+
+| Hva | Hvorfor | Hvor lenge |
+| --- | --- | --- |
+| Tilfeldig nummer, tallene bak navnet, apen | så lista kan vise deg | til du sletter kontoen, eller ett år etter sist du var innom |
+| Poeng til sammen | alle tider-lista | det samme |
+| Poeng i uka og i dagens utfordring | ukelista og dagslista | fem uker og åtte dager |
+| Gruppekoden | vennelista | til du går ut |
+| Det du har samlet og rekordene | så det følger med til nye briller | som kontoen |
+| Hvilke briller som er logget inn, som tilfeldige numre | så de kan logges ut | til de logges ut |
+| Koden, forseglet, og om en voksen har sagt ja til tale | innlogging og rommene | som kontoen |
+
+- Navnene settes sammen av ordlistene i `satser.js`. Ingen kan skrive noe selv. Bokstavene fra lobbyen sendes aldri, heller ikke de i rekordlistene.
+- Ingen e-post, alder eller IP-adresse lagres av oss. Cloudflare ser IP-adressen når noen kobler til, og den brukes til å telle forsøk i ett minutt.
+- En voksen må si ja først. Regnestykket holder små barn unna, men beviser ikke at det er en voksen. `samtykke` i databasen sier hvordan det ble gitt, og `alder` er en gruppe, begge klare til en ordentlig løsning.
+- «Delete account» sletter alt med en gang, på alle briller.
 - Databasen lages med `--jurisdiction=eu`, så den blir liggende i EU. Det kan bare velges når den lages.
-- Før den åpnes for andre enn familien: lag en kort personvernerklæring, og la noen som kan jussen, se på samtykke for barn. Aldersgrensen i Norge er 13 år, og den er foreslått hevet til 15.
+- Før andre enn familien får lage konto: et nøytralt spørsmål om aldersgruppe, et samtykke som holder, en kort personvernerklæring, og noen som kan jussen. Aldersgrensen i Norge er 13 år, og den er foreslått hevet til 15.
 
 ## Juks
 
@@ -29,7 +56,9 @@ Spillet kjører hos spilleren, og koden er åpen, så juks kan ikke stoppes helt
 
 - Spillet sender hva som er gjort, ikke poeng. Tjenesten regner selv, med tak på hver runde.
 - Hver spiller får bare plass til 40 nye poeng i minuttet, og høyst 2500 på en gang.
-- Hver pakke har et nummer og telles én gang. Nøkkelen til hver spiller er signert av tjenesten.
+- Hver pakke har et nummer og telles én gang. Nøkkelen til hver brille er signert av tjenesten.
+- Koder kan gjettes ti ganger i minuttet fra samme nett, og det finnes tusen milliarder av dem.
+- Det man har samlet, kan jukses med. Det synes bare hos en selv og gir ikke plass på lista.
 - Dagens utfordring avviser tall ingen kan få.
 - Ligaene er små og nye hver uke, så en som jukser, ødelegger bare for noen få i noen dager. Ingen premier har verdi utenfor spillet.
 
@@ -47,7 +76,8 @@ Kontoen må lages av den som eier spillet. Resten kjøres i mappen `tjeneste/`:
 2. `npx wrangler@latest d1 create ape-toppliste --jurisdiction=eu`, og sett `database_id` fra svaret inn i `wrangler.toml`.
 3. `npx wrangler@latest d1 execute ape-toppliste --remote --file=skjema.sql`
 4. `npx wrangler@latest deploy`. Den skriver adressen, som slutter på `workers.dev`.
-5. `openssl rand -hex 32 | npx wrangler@latest secret put HEMMELIG`
-6. Sett adressen inn som `SERVER` i `verden/nett.js`, prøv på testlenken, og legg ut som vanlig.
+5. `openssl rand -hex 32 | npx wrangler@latest secret put HEMMELIG`. Den må aldri byttes, for da slutter alle koder og innlogginger å virke.
+6. Lag en `BEVIS` på samme måte, og legg den samme verdien inn i `rom/` også.
+7. Sett adressen inn som `SERVER` i `verden/nett.js`, prøv på testlenken, og legg ut som vanlig.
 
 `PROVE` skal aldri settes på den ekte tjenesten. Den slipper inn prøvene.

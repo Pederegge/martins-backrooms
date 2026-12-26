@@ -1,6 +1,7 @@
 // Hva som er låst i lobbyen til du har gjort noe i historien, og hva som skal til. Bare Be the monster og Hide and seek er åpne fra begynnelsen.
 // Vil man bytte en oppgave, er det linja i LOCKS som endres, og så kalles earn('nøkkel') der det skjer i spillet.
 // Den som hadde spilt før låsene kom, beholder alt åpent. Når historien er fullført, er alt åpent for alle.
+import { onFresh } from './friskt.js';
 import { wasHome } from './lagret.js';
 import { DUEL_NAME } from './lett.js';
 import { tell } from './oppgaver.js';
@@ -33,15 +34,18 @@ const words = (list) => (Array.isArray(list) ? list.filter((k) => Object.hasOwn(
 let guest = false;
 try { guest = sessionStorage.getItem(GUEST) === '1'; } catch { /* da spørres det på nytt */ }
 
-let home = wasHome();
+let home = false;
 const mine = { open: new Set(), all: false, counts: {} };
-{
+function load() {
+  home = wasHome();
   let s = null;
   try { s = JSON.parse(get(STORE)); } catch { /* da begynner man med låsene på */ }
   if (s) Object.assign(mine, { open: new Set(words(s.open)), all: s.all === true, counts: Object.fromEntries(Object.entries(s.counts ?? {}).filter(([k, n]) => Object.hasOwn(LOCKS, k) && Number.isInteger(n) && n > 0)) });
   else if (TESTING) mine.all = true; // på testdager skal alt kunne prøves
   else { mine.all = TRACES.some((key) => get(key) !== null); save(); }
 }
+load();
+onFresh(load);
 
 function save() {
   try { localStorage.setItem(STORE, JSON.stringify({ open: [...mine.open], all: mine.all, counts: mine.counts })); } catch { /* da huskes det bare til siden lukkes */ }

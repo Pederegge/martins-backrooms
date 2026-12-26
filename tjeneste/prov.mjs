@@ -4,19 +4,23 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 const need = createRequire(`${process.env.MODULER ?? process.cwd()}/x.js`);
 const { Miniflare } = need('miniflare');
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
 const { outputFiles: [code] } = await need('esbuild').build({ entryPoints: [here('tjeneste.js')], bundle: true, format: 'esm', write: false });
 const port = Number(process.argv[2]) || 0;
-const mf = new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, d1Databases: ['DB'], bindings: { HEMMELIG: 'bare til prøver', PROVE: '1' } });
+// En liksom-Meta som går god for engangstallet «ekte»
+const fake = createServer((q, r) => { let t = ''; q.on('data', (d) => { t += d; }).on('end', () => r.end(JSON.stringify({ is_valid: new URLSearchParams(t).get('nonce') === 'ekte' }))); });
+await new Promise((go) => { fake.listen(0, '127.0.0.1', go); });
+const mf = new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, d1Databases: ['DB'], bindings: { HEMMELIG: 'bare til prøver', BEVIS: 'også bare til prøver', PROVE: '1', META: 'OC|1|prøve', META_URL: `http://127.0.0.1:${fake.address().port}` }, ratelimits: { FORSOK: { namespace_id: '4772', simple: { limit: 4000, period: 60 } } } });
 const db = await mf.getD1Database('DB');
 for (const q of readFileSync(here('skjema.sql'), 'utf8').replace(/--.*$/gm, '').split(';').map((s) => s.trim()).filter(Boolean)) await db.prepare(q).run();
 const url = String(await mf.ready).replace(/\/$/, '');
 const post = async (path, body, origin = 'http://localhost:1') => { const r = await fetch(url + path, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) }); return { status: r.status, ...(await r.json()) }; };
 const loot = (o = {}) => ({ rounds: [], foes: {}, extras: {}, tasks: [], ...o });
-const make = async (i = 0) => ({ ...(await post('/ny', {})), name: [i % 32, (i * 7) % 32, 1 + (i % 99)], ape: 'natt', seq: 0 });
+const make = async (i = 0, more = {}) => { const me = { name: [i % 32, (i * 7) % 32, 1 + (i % 99)], ape: 'natt' }; return { ...(await post('/ny', { ...me, ...more })), ...me, seq: 0 }; };
 const send = (p, l, more = {}) => post('/spill', { id: p.id, key: p.key, name: p.name, ape: p.ape, seq: ++p.seq, loot: l, day: null, ...more });
 const mine = (b) => b?.rows.find((r) => r.you);
 
@@ -31,7 +35,7 @@ else try {
   a.seq--; r = await send(a, loot({ foes: { 1: 10 } })); assert.equal(mine(r.week).points, 80);
   // Falsk nøkkel, feil sted, søppel og ugyldig navn
   assert.equal((await send({ ...a, key: '0'.repeat(40) }, loot())).status, 401);
-  assert.equal((await post('/ny', {}, 'https://ond.example')).status, 403);
+  assert.equal((await post('/ny', { name: [1, 1, 1] }, 'https://ond.example')).status, 403);
   assert.equal((await post('/spill', '{')).status, 400);
   assert.equal((await post('/spill', 'null')).status, 400);
   assert.equal((await send({ ...a, name: ['Peder', 1, 1] }, loot())).status, 400);
@@ -68,11 +72,63 @@ else try {
   assert.equal((await post('/gruppe', { ...many[1], what: 'ut' })).ok, true);
   // Ny uke: man begynner på null, men beholder det man har til sammen
   r = await send(many[5], loot({ foes: { 1: 4 } }), { later: 7 * 864e5 }); assert.equal(mine(r.week).points, 4); assert.equal(mine(r.all).points, 19);
-  // Sletting tar alt
-  assert.equal((await post('/slett', a)).ok, true);
-  for (const t of ['spiller', 'uke', 'dag']) assert.equal((await db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE id = ?`).bind(a.id).first()).n, 0);
+  // Kontoen: koden logger inn på nye briller, og begge teller hver sine pakker
+  const { readPass } = await import('./bevis.js');
+  const k = await make(9, { before: { total: 4200, week: 300 } });
+  assert.match(k.code, /^\d{12}$/);
+  assert.equal((await post('/kode', k)).code, k.code);
+  r = await send(k, loot({ foes: { 1: 5 } })); assert.equal(mine(r.all).points, 4205); assert.equal(mine(r.week).points, 305); assert.equal(r.me.total, 4205);
+  assert.equal((await post('/inn', { code: '000000000000' })).ok, false);
+  assert.equal((await post('/inn', { code: 'x' })).status, 400);
+  const k2 = { ...(await post('/inn', { code: k.code })), seq: 0 };
+  assert.equal(k2.ok, true); assert.notEqual(k2.id, k.id); assert.deepEqual(k2.name, k.name); assert.equal(k2.total, 4205);
+  r = await send({ ...k2, name: undefined }, loot({ foes: { 1: 7 } })); assert.equal(r.me.total, 4212);
+  r = await send(k, loot({ foes: { 1: 2 } })); assert.equal(r.me.total, 4214);
+  // Et navn som er byttet på det ene stedet, kommer til det andre
+  r = await send({ ...k2, seq: 5, name: [3, 3, 3] }, loot()); assert.deepEqual(r.me.name, [3, 3, 3]);
+  r = await send({ ...k, seq: 5, name: undefined }, loot()); assert.deepEqual(r.me.name, [3, 3, 3]); assert.equal(r.rev, 0);
+  // Fra før er det tak, og etter fristen gjelder det ikke
+  assert.equal((await send(await make(10, { before: { total: 1e9, week: 1e9 } }), loot())).me.total, 20000);
+  assert.equal((await send(await make(11, { before: { total: 500 }, later: 60 * 864e5 }), loot())).me.total, 0);
+  // Lagringen: den som kommer med en gammel utgave, får den nye tilbake
+  assert.deepEqual(await post('/lagring', { ...k, rev: 0 }), { status: 200, ok: false, rev: 0, data: null });
+  assert.equal((await post('/lagring', { ...k, rev: 0, data: { a: 1 } })).rev, 1);
+  r = await post('/lagring', { ...k2, rev: 0, data: { a: 2 } }); assert.equal(r.ok, false); assert.deepEqual(r.data, { a: 1 });
+  r = await post('/lagring', { ...k2, rev: 1, data: { a: 3 } }); assert.equal(r.ok, true); assert.equal(r.rev, 2);
+  assert.equal((await post('/lagring', { ...k, rev: 1, data: { a: 4 } })).ok, false);
+  assert.equal((await post('/lagring', { ...k, rev: 2, data: { a: 'x'.repeat(300500) } })).status, 413);
+  assert.equal((await post('/lagring', { ...k, rev: 'x', data: {} })).status, 400);
+  // Beviset til rommene
+  let pass = (await post('/bevis', k)).pass;
+  let seen = await readPass('også bare til prøver', pass);
+  assert.deepEqual(seen.name, [3, 3, 3]); assert.equal(seen.ape, 'natt'); assert.equal(seen.voice, false); assert.ok(!pass.includes(k.id));
+  assert.equal((await post('/tale', { ...k, on: true })).voice, true);
+  const { who } = seen; pass = (await post('/bevis', k2)).pass; seen = await readPass('også bare til prøver', pass); assert.equal(seen.voice, true); assert.equal(seen.who, who);
+  assert.equal(await readPass('også bare til prøver', pass.replace(/^./, (c) => (c === 'a' ? 'b' : 'a'))), null);
+  assert.equal(await readPass('feil', pass), null); assert.equal(await readPass('også bare til prøver', pass, Date.now() + 11 * 6e4), null); assert.equal(await readPass(undefined, pass), null);
+  // Meta: uten et ekte engangstall skjer ingenting
+  assert.equal((await post('/meta', { user: '77', nonce: 'falsk' })).status, 401);
+  assert.equal((await post('/meta', { user: '77', nonce: 'ekte' })).ok, false);
+  assert.equal((await post('/meta', { ...k, user: '77', nonce: 'ekte' })).ok, true);
+  r = await post('/meta', { user: '77', nonce: 'ekte' }); assert.equal(r.ok, true); assert.equal(r.total, 4214);
+  assert.equal((await post('/meta', { ...many[3], user: '77', nonce: 'ekte' })).ok, false, 'en annens Meta-konto');
+  // Ny kode: den gamle virker ikke, og de andre brillene er ute
+  const fresh = (await post('/kode', { ...k, fresh: true })).code; assert.notEqual(fresh, k.code);
+  assert.equal((await post('/inn', { code: k.code })).ok, false);
+  assert.equal((await post('/kode', k2)).status, 401); assert.equal((await post('/kode', k)).code, fresh);
+  // Høyst åtte briller, og å logge ut én rører ikke resten
+  for (let i = 0; i < 9; i++) await post('/inn', { code: fresh });
+  const devices = async () => (await db.prepare('SELECT COUNT(*) AS n FROM enhet WHERE spiller = (SELECT id FROM spiller WHERE a = 3 AND b = 3 AND n = 3)').first()).n;
+  assert.equal(await devices(), 8);
+  const last = await post('/inn', { code: fresh }); assert.equal((await post('/ut', last)).ok, true); assert.equal((await post('/kode', last)).status, 401); assert.equal(await devices(), 7);
+  assert.ok(!JSON.stringify((await db.prepare('SELECT * FROM spiller').all()).results).includes(fresh), 'koden ligger ikke åpent i databasen');
+  // Sletting tar alt, på alle brillene
+  const gone = (await db.prepare('SELECT id FROM spiller WHERE a = 3 AND b = 3 AND n = 3').first()).id;
+  assert.equal((await post('/slett', await post('/inn', { code: fresh }))).ok, true);
+  for (const t of ['spiller', 'uke', 'dag', 'lagring', 'enhet']) assert.equal((await db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${t === 'enhet' ? 'spiller' : 'id'} = ?`).bind(gone).first()).n, 0);
+  assert.equal((await post('/inn', { code: fresh })).ok, false);
   const worker = await mf.getWorker(); await worker.scheduled({});
   assert.ok((await db.prepare('SELECT COUNT(*) AS n FROM spiller').first()).n > 60, 'ryddingen tar ikke dem som spiller');
   const made = await db.prepare('SELECT * FROM spiller LIMIT 1').first();
   console.log('Alle prøvene gikk. Dette er alt som lagres om en spiller:', made);
-} finally { await mf.dispose(); }
+} finally { await mf.dispose(); fake.close(); }
