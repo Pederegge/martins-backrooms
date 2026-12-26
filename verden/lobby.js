@@ -95,6 +95,9 @@ export function axeMesh() {
   return axe;
 }
 
+const WHOLE = 14;         // så langt unna ser du det, i meter. Det er hele rommet
+const [CLOSE, SMOOTH, SPARE] = [2.6, 69, 15000]; // meter, bilder i sekundet og millisekunder, se reflect()
+
 // Et speil som virker. Rommet tegnes én gang til, sett fra den andre siden, til et lite bilde.
 class Mirror {
   // room er gruppen alt i lobbyen ligger i. Speilet henger i veggen der z er null.
@@ -102,7 +105,7 @@ class Mirror {
     this.room = room;
     this.centre = new THREE.Vector3(0, HALF[1], 0.1);
     this.mask = null;     // slaget du er, hvis du har valgt et monster på tavla
-    this.target = new THREE.WebGLRenderTarget(512, 640, { samples: 4 });
+    this.target = new THREE.WebGLRenderTarget(864, 1080, { samples: 4 });
     this.target.texture.colorSpace = THREE.SRGBColorSpace;
     this.target.texture.internalFormat = 'RGBA8';
     this.target.isXRRenderTarget = true; // samme fargeregning som ellers, så ingen programmer lages på nytt
@@ -114,7 +117,7 @@ class Mirror {
         void main() {
           vec3 c = pow(texture2D(uMap, vec2(1.0 - vUv.x, vUv.y)).rgb, vec3(2.2));
           float old = smoothstep(0.5, 0.8, texture2D(uNoise, vUv * vec2(0.7, 0.9)).r + 0.35 * smoothstep(0.32, 0.5, max(abs(vUv.x - 0.5), abs(vUv.y - 0.5))));
-          c = c * vec3(1.1, 1.2, 1.17) * (1.0 - 0.7 * old) + vec3(0.004, 0.006, 0.006);
+          c = c * vec3(1.16, 1.2, 1.18) * (1.0 - 0.45 * old) + vec3(0.004, 0.006, 0.006);
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -136,7 +139,7 @@ class Mirror {
   // Ser du mot speilet, og er du på riktig side av det?
   seen(game) {
     const { eye, gaze, away } = this.look(game);
-    return away >= 0.06 && away <= NEAR && gaze.z < 0.5 && Math.abs(eye.x) < 5.5;
+    return away >= 0.06 && away <= WHOLE && gaze.z < 0.5 && Math.abs(eye.x) < 5.5;
   }
 
   watch(delta, game) {
@@ -153,10 +156,19 @@ class Mirror {
 
   reflect(game) {
     this.turn++;
-    if (!this.seen(game) || (game.inVR && this.turn % 2)) return; // annethvert bilde holder i brillene
+    if (!this.seen(game)) return;
+    // Langt unna er noen få bilder i sekundet nok, men det skal aldri stå stille med et gammelt bilde.
+    const { away } = this.look(game);
+    if (away > NEAR && this.turn % 6) return;
+    // Står du foran det, tegnes det i hvert bilde, så du følger med uten å hakke. Klarer ikke brillene det, blir det annethvert en stund.
+    if (game.inVR) {
+      const now = performance.now();
+      if (game.fps && game.fps < SMOOTH) this.spare = now + SPARE;
+      if (this.turn % 2 && (this.spare > now || away > CLOSE)) return;
+    }
     const { centre, camera, target, room } = this;
     const { renderer, scene, head } = game;
-    const { eye, away } = this.look(game);
+    const { eye } = this.look(game);
     room.localToWorld(camera.position.set(eye.x, eye.y, centre.z - away));
     camera.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.PI + room.rotation.y);
     camera.updateMatrixWorld(true);
