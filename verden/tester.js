@@ -4,7 +4,7 @@ export const TESTING = new URLSearchParams(location.search).has('test');
 
 // Det du ville hatt med deg hit i historien.
 const bring = (map, more = {}) => ({ map, lives: 5, time: 0, core: !['havet', 'bum'].includes(map), friends: null, sword: null, stage: null, skills: ['fart'], waiting: [], ...more });
-const armed = { friends: [0, 1, 2, 3], sword: { owned: true, power: 3, blaster: true } };
+const armed = { friends: [0, 1, 2], sword: { owned: true, power: 3, blaster: true } };
 
 // Uten trip begynner stedet uten noe fra før. then er det som skal skje når du er framme.
 export const STOPS = [

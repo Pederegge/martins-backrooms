@@ -2,7 +2,7 @@
 // Men den gjør nøyaktig det samme om og om igjen, og klapper du to ganger, klapper den to ganger tilbake. En venn hadde svart med ett.
 // Bare ett vindu om gangen, det nærmeste.
 import * as THREE from 'three';
-import { Chimp, loadApes } from './ape.js';
+import { Chimp, bodyOf, loadApes } from './ape.js';
 import { FRIENDS } from './apeliv.js';
 import { CELL } from './bane.js';
 import { gap } from './smaatt.js';
@@ -37,7 +37,7 @@ export class WindowApes {
     const id = WHO[this.order.indexOf(house) % WHO.length];
     if (!this.apes.has(id)) {
       const who = FRIENDS[id];
-      const chimp = new Chimp(this.file, this.game.figureLight, this.group, { x: 0, z: 0, heading: 0, whole: true });
+      const chimp = new Chimp(bodyOf(this.file, who), this.game.figureLight, this.group, { x: 0, z: 0, heading: 0, whole: true });
       wear(chimp, who.wears);
       if (who.also) wear(chimp, who.also);
       chimp.root.visible = false;

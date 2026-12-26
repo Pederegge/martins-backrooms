@@ -183,7 +183,7 @@ export class Friends {
     else {
       this.wait = FIRST;
       this.calm();
-      if (!this.caged && !this.ride && !this.grief && this.quest.fight?.state !== 'konsoll' && !this.scares?.().some((s) => gap(s, game.head) < 9)) this.cuddle.update(delta, this.left);
+      if (!this.caged && !this.netted && !this.ride && !this.grief && this.quest.fight?.state !== 'konsoll' && !this.scares?.().some((s) => gap(s, game.head) < 9)) this.cuddle.update(delta, this.left);
     }
     for (const mate of [...this.mates]) {
       if (mate.taken !== undefined) { this.lift(delta, mate); continue; }
@@ -206,12 +206,13 @@ export class Friends {
   // Hva vil den nå?
   wish(mate, fighting) {
     const { game } = this;
+    if (this.netted) return { x: mate.x, z: mate.z, act: 'cower' }; // garnet i arenaen, se ofring.js
     if (this.caged) return { x: this.place.home.x, z: this.place.home.z, close: 0.5 };
     if (this.ride) return { x: this.ride.x + 1.9 * Math.sign(SEATS[mate.id][0]), z: this.ride.z + SEATS[mate.id][1], close: 0.4, speed: 3 };
     if (mate.act?.name === 'knocked') return { x: mate.x, z: mate.z, act: 'knocked' };
     if (this.hush > 0 && this.torn && !mate.hunter) return { x: mate.x, z: mate.z, act: 'reach', more: { to: this.torn } };
     if (mate.hunter && mate.chased > RUNS) return { x: mate.x, z: mate.z, act: 'cower' };
-    if (this.post) return { ...this.post(mate), close: 0.3 };
+    if (this.post) return { close: 0.3, ...this.post(mate) };
     const near = fighting ? game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0 && !m.prey).sort((a, b) => gap(a.hunter, mate) - gap(b.hunter, mate))[0] : null;
     const threat = mate.hunter ?? (near && gap(near.hunter, mate) < SCARY ? near : null);
     if (threat) return this.away(mate, threat.hunter);
@@ -267,7 +268,7 @@ export class Friends {
       m.prey.eye.set(mate.x, mate.chimp.ground + 0.62 * mate.size, mate.z);
     }
     const { left } = this;
-    if (this.wait > 0 || busy >= (this.quest.fight.wave > 4 ? 2 : 1) || !left.length) return;
+    if (this.netted || this.wait > 0 || busy >= (this.quest.fight.wave > 4 ? 2 : 1) || !left.length) return;
     const free = left.filter((f) => !f.hunter && !f.aloft);
     const able = game.monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0 && !m.prey && !m.attack && !m.kind.shoots && !m.kind.spits && m.hunter.stun <= 0 && m.hunter.state === 'jager');
     const pairs = able.flatMap((m) => free.map((f) => [gap(m.hunter, f), m, f])).sort((a, b) => a[0] - b[0]);
@@ -286,6 +287,7 @@ export class Friends {
   help(delta) {
     const { game } = this;
     const { head, forward } = game;
+    if (this.netted) return;
     const ready = (id) => this.left.find((m) => m.id === id && !m.hunter);
     const close = game.monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0 && !m.prey && m.hunter.stun <= 0);
     // Bo brøler til det som er helt inntil deg. Bossen bryr seg ikke.
@@ -419,19 +421,19 @@ export class Friends {
   }
 
   // Du klarte en bølge. De som ble slått, kommer seg.
-  // Ble en av dem tatt, er det ingen som jubler. Og Momo finner et liv til deg når du trenger det, én gang i hver kamp.
+  // Ble en av dem tatt, er det ingen som jubler. Og Pip finner et liv til deg når du trenger det, én gang i hver kamp.
   rest() {
     const { quest } = this;
     this.helped.clear();
     this.grief = this.lost.find((l) => l.fresh) ?? null;
     for (const l of this.lost) l.fresh = false;
     for (const mate of this.left) { mate.health = HEALTH; if (!mate.aloft && !this.grief) mate.begin('hop'); }
-    const momo = this.left.find((m) => m.id === 3);
-    if (!momo || this.gave || quest.lives >= LIVES) return;
+    const pip = this.left.find((m) => m.id === 2);
+    if (!pip || this.gave || quest.lives >= LIVES) return;
     this.gave = true;
-    const { x, z } = momo.chimp.spot(0, 0, 0.5);
-    quest.addItem('liv', V(...(this.free(x, z) ? [x, this.place.ground(x, z) + 0.55, z] : [momo.x, this.place.ground(momo.x, momo.z) + 0.55, momo.z])));
-    this.game.say(`${momo.who.name} found you a life!`, 3.5);
+    const { x, z } = pip.chimp.spot(0, 0, 0.5);
+    quest.addItem('liv', V(...(this.free(x, z) ? [x, this.place.ground(x, z) + 0.55, z] : [pip.x, this.place.ground(pip.x, pip.z) + 0.55, pip.z])));
+    this.game.say(`${pip.who.name} found you a life!`, 3.5);
   }
 
   // Alle sammen er i strålen, også du.
