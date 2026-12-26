@@ -24,6 +24,8 @@ const PACE = 0.2;        // sekunder mellom delene når du holder knappen inne
 const [SAFE, WEAK] = [100, 6]; // styrken til det som står på bakken, og det minste som holder
 const LONG_LEG = 2.3;    // så lange stolper får et gulv av seg selv
 
+let asked = false;
+
 const levelOf = (k) => 1 + k;
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 
@@ -405,6 +407,7 @@ export class Hut {
     if (!same) this.chapter.hang(swings);
     this.redraw = this.time + 0.35;
     if (!save || !this.kept) return;
+    if (!asked) { asked = true; navigator.storage?.persist?.().catch(() => {}); } // be nettleseren om å ikke rydde det bort når den mangler plass
     try { localStorage.setItem(STORE, JSON.stringify({ v: 2, parts: [...this.parts.values()].map((p) => p.slice(0, 5)) })); } catch { /* da er basen borte neste gang, men du kan bygge videre nå */ }
   }
 

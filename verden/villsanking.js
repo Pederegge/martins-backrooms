@@ -36,6 +36,9 @@ const KINDS = [
   { many: 0, hits: 4, gives: 3, r: 1, tall: 6, sound: 'kokos', rate: 0.6, of: 0 },
 ];
 const [GIANT, TIMBER] = [3, 4];
+const LOADS = 2;         // så mange ganger man får noe av en stamme før den er tom
+const SLOW = 240;        // og sekunder før det er mer å ta der
+const drained = new Map(); // de tomme stammene og når det skjedde. De er tomme også om du går ut og inn igjen
 const FELL = 1.5;        // sekunder den store bruker på å velte
 const LIE = 0.7;         // og så lenge den ligger
 const CLOSE = 1.2;       // så nær en stamme må du være for at klubba kommer fram
@@ -121,8 +124,9 @@ function growths() {
   return list;
 }
 
+const spot = (n) => `${n.x.toFixed(1)} ${n.z.toFixed(1)}`;
 const timber = () => [...TREES.filter((t) => !t.ring), ...PALMS.map((p) => ({ ...p, r: 0.2 })), ...HOMES.map(([i, j, r]) => ({ x: GLADE.x + i * GLADE.tile, z: GLADE.z + j * GLADE.tile, r }))]
-  .map(({ x, z, r }) => ({ kind: TIMBER, x, z, y: ground.at(x, z), size: r * 1.3, left: KINDS[TIMBER].hits, up: 1, shaken: -9, gone: 0 }));
+  .map(({ x, z, r }) => ({ kind: TIMBER, x, z, y: ground.at(x, z), size: r * 1.3, left: KINDS[TIMBER].hits, loads: LOADS, up: 1, shaken: -9, gone: 0 }));
 
 // --- Det man har ---
 
@@ -165,6 +169,7 @@ export class Gathering {
     const rock = rich(gritMany(bark, { pale: 0.92, bright: 3.4 }), { relief: 0.07, moss: 0.55, worn: 0.35 });
     this.nodes = growths();
     this.timber = timber();
+    for (const n of this.timber) if (drained.has(spot(n))) n.left = n.loads = 0;
     this.kinds = KINDS.slice(0, TIMBER).map((k, kind) => {
       const list = this.nodes.filter((n) => n.kind === kind);
       const pile = new Pile();
@@ -319,7 +324,13 @@ export class Gathering {
     did('sanket', k.gives);
     this.marks.show(at, `+${k.gives} ${NAMES[of]}`, ['#e9e27a', '#9df07c', '#e4e6de'][of], game.head);
     game.sound?.once('ping');
-    if (n.kind === TIMBER) { n.left = k.hits; return; }
+    if (n.kind === TIMBER) {
+      n.loads--;
+      if (n.loads > 0) { n.left = k.hits; return; }
+      drained.set(spot(n), Date.now());
+      this.marks.show(at.clone().setY(at.y + 0.35), 'Empty!', '#ffd08a', game.head);
+      return;
+    }
     if (n.kind === GIANT) {
       // Den velter bort fra deg.
       n.fell = this.time;
@@ -404,6 +415,12 @@ export class Gathering {
     this.marks.update(delta);
     const { head } = this.game;
     let moved = false;
+    for (const [key, when] of drained) {
+      if (Date.now() - when < SLOW * 1000) continue;
+      drained.delete(key);
+      const n = this.timber.find((t) => spot(t) === key);
+      if (n) Object.assign(n, { left: KINDS[TIMBER].hits, loads: LOADS });
+    }
     for (const n of this.nodes) {
       if (this.time - n.shaken < 0.45) moved = true;
       if (n.left <= 0) {
