@@ -6,6 +6,8 @@ import * as look from './flater.js';
 import { Bane, CELL, HEIGHT, SHIP, cellIndex, edgeIndex } from './bane.js';
 import { Chimp, PLAIN, SUBTLE, loadApes } from './ape.js';
 import { COPIES } from './lett.js';
+import { load } from './lyd.js';
+import { BORROWED, Mimic, TRAPPED, WORDS } from './mimic.js';
 import { LAMP, blank, write } from './teknikk.js';
 import { Hunter, CHOICES } from '../monstre/jeger.js';
 import { Voice } from '../monstre/stemme.js';
@@ -27,8 +29,11 @@ const TALK = 2.6;        // så nær glasset må du være for at apen sier noe
 const SHOWN = 19;        // rom lenger unna enn dette tegnes ikke, i meter
 const LUNGE = [0.5, 1.45]; // sekunder den samler seg, og så langt den når
 const TELLS = 1.5;       // sekunder fra glasset går opp til kopien viser hvem den er
+const HEARD = 14;        // og så nær må du være for at den snakker til deg
+const LOUD = 3.2;        // så høyt den snakker når den er ute
 const ALIVE = 24;        // skrittene i gulvet høres så langt unna
 
+// Kopiene sier det samme høyt, i samme rekkefølge som i verktoy/mimic.py.
 const SAYS = {
   real: ['Ooh ooh!', 'Ooh? Banana?', 'Ooh! Aah!'],
   copy: ['I am normal chimp.', 'Let out me. Please. Me.', 'Friend. Friend. Friend.', 'I have two arms. Yes.', 'Hello same as me.'],
@@ -131,7 +136,7 @@ export class Copies {
     this.rooms = ROOMS.map((r, i) => this.build(r, i));
     this.bar();
     if (Math.random() < 0.3) quest.addItem('liv', V(27 * CELL + 1, 0.55, 19 * CELL + 1));
-    game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg'); // så de er klare
+    game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', ...WORDS); // så de er klare
     bane.freeze();
     loadApes().then((file) => { if (!this.gone) this.fill(file); }).catch((error) => { console.error(error); game.onTrouble(error); });
   }
@@ -156,7 +161,7 @@ export class Copies {
       const at = r.face === 's' ? V((x + 1) * CELL + 0.45, 0.82, (y + 1) * CELL + 0.04) : V(x * CELL - 0.04, 0.82, (y + 1) * CELL + 0.45);
       const button = plate(at, heading);
       room.group.add(mesh, button.group);
-      return { line, mesh, glass, at, heading, ...button, middle: V((x + 0.5) * CELL, 0, (y + 0.5) * CELL), real: n === real, extra: n === real ? null : tells.pop() ?? null, held: 0, open: false };
+      return { line, mesh, glass, at, heading, ...button, middle: V((x + 0.5) * CELL, 0, (y + 0.5) * CELL), real: n === real, extra: n === real ? null : tells.pop() ?? null, cast: n % 2 ? 'b' : 'a', stood: 0, held: 0, open: false };
     });
     if (r.door) {
       this.edge(r.door, true);
@@ -241,6 +246,9 @@ export class Copies {
     const { game } = this;
     const { head } = game;
     if (far < 8.5 && !room.met && !this.bane.wallsBetween(head.x, head.z, room.centre.x, room.centre.z)) { room.met = true; game.say(room.hint, 4); }
+    // Bare den du står nærmest, snakker. Ellers sier de alt i munnen på hverandre.
+    const gap = (b) => Math.hypot(b.middle.x - head.x, b.middle.z - head.z);
+    const nearest = room.booths.reduce((a, b) => (gap(b) < gap(a) ? b : a));
     for (const b of room.booths) {
       const { ape } = b;
       if (b.fade > 0) { b.fade = Math.max(0, b.fade - delta * 1.6); b.glass.uniforms.uPower.value = b.fade; if (!b.fade) b.mesh.visible = false; }
@@ -248,7 +256,9 @@ export class Copies {
       if (b.open) { this.reveal(delta, b); continue; }
       if (far < 15) this.sit(delta, room, b, hands);
       if (!room.done) this.press(delta, room, b, hands);
-      if (!b.said && !room.done && Math.hypot(b.middle.x - head.x, b.middle.z - head.z) < TALK + 0.6 && far < 12) this.speak(room, b);
+      if (b !== nearest || room.done || gap(b) > TALK + 0.6 || far > 12) continue;
+      if (!b.said) this.speak(room, b);
+      if (!b.real) this.slip(delta, room, b);
     }
   }
 
@@ -291,11 +301,32 @@ export class Copies {
     const copy = !b.real;
     const odd = copy && room.i < 2;
     game.sound.from(Math.random() < 0.5 ? 'sjimp-klynk' : 'sjimp-klynk2', at, { level: 1.3, rate: odd ? 0.58 : 1, reach: 3 });
-    if (odd) game.sound.from('hvisking', at, { level: 0.8, rate: 0.8, reach: 2 });
-    if (room.i || game.note.visible) return;
-    const list = SAYS[copy ? 'copy' : 'real'];
-    this.talk ??= shuffled(SAYS.copy);
-    game.say(`“${copy ? this.talk.pop() ?? list[0] : list[Math.floor(Math.random() * list.length)]}”`, 2.6);
+    if (odd && room.i) game.sound.from('hvisking', at, { level: 0.8, rate: 0.8, reach: 2 });
+    if (room.i) return;
+    if (copy) { this.pretend(b); return; }
+    if (!game.note.visible) game.say(`“${SAYS.real[Math.floor(Math.random() * SAYS.real.length)]}”`, 2.6);
+  }
+
+  // Kopien prøver seg med stemmen den har stjålet.
+  pretend(b) {
+    const { game } = this;
+    if (!this.talk?.length) this.talk = shuffled(SAYS.copy.map((_, i) => i));
+    const i = this.talk.pop();
+    b.again = 4 + Math.random() * 1.5;
+    game.sound.from(`mimic-glass${i + 1}-${b.cast}`, [b.middle.x, 0.9, b.middle.z], { level: 1.5, reach: 3 });
+    if (!game.note.visible) game.say(`“${SAYS.copy[i]}”`, 2.6);
+  }
+
+  // Blir du stående lenge nok foran en kopi, klarer den ikke å holde på stemmen. Da kan du høre hva den er, i alle rommene.
+  slip(delta, room, b) {
+    const { game } = this;
+    const before = b.stood;
+    b.stood += delta;
+    b.again = (b.again ?? 0) - delta;
+    if (before < BORROWED && b.stood >= BORROWED) {
+      game.sound.from(`mimic-fanget${1 + Math.floor(Math.random() * TRAPPED)}`, [b.middle.x, 0.9, b.middle.z], { level: 1.7, reach: 3 });
+      game.shudder(0.4, 200);
+    } else if (!room.i && b.again <= 0 && b.stood < BORROWED - 2.5) this.pretend(b);
   }
 
   // Hånda må ligge på platen litt, så du ikke åpner en celle ved et uhell mens du drar deg fram.
@@ -320,6 +351,7 @@ export class Copies {
     b.open = true;
     b.fade = 1;
     b.since = 0;
+    if (!b.real) b.mimic = new Mimic(b.cast);
     b.front.material.color.setScalar(0.18);
     b.bar.visible = false;
     this.edge(b.line, false);
@@ -349,6 +381,8 @@ export class Copies {
     }
     // Først ser den bare på deg.
     ape.update(delta, game.head, { look: game.head, roll: 0.6 * Math.min(1, b.since) });
+    const words = b.mimic.next(delta);
+    if (words) game.sound.from(words, [ape.x, 1, ape.z], { level: 1.6, reach: 3 });
     if (b.since > TELLS) this.unleash(b);
   }
 
@@ -442,7 +476,7 @@ export class Copies {
     this.group.add(ape.root);
     const hunter = this.walker(ape, COPIES.chase);
     const c = {
-      ape, booth: b, hunter, health: COPIES.health, up: true, fall: 0, act: null, position: V(ape.x, 0.7, ape.z), radius: 0.45,
+      ape, booth: b, hunter, mimic: b.mimic, health: COPIES.health, up: true, fall: 0, act: null, position: V(ape.x, 0.7, ape.z), radius: 0.45,
       voice: new Voice(game.context, bane, game.sound.master, 1.25),
       hit: (power) => this.wound(c, power),
     };
@@ -494,7 +528,24 @@ export class Copies {
     const reach = c.act ? { L: ape.spot(0.35, 1.45, 0.3), R: ape.spot(-0.35, 1.45, 0.3) } : null;
     ape.update(delta, head, { look: head, moving: !c.act && hunter.speed > 0.2, hands: reach });
     c.voice.update(ape.root.position, head, { present: true, chasing: hunter.state === 'jager' });
+    // De ti sekundene går bare når du er nær nok til å høre den.
+    const words = gap() < HEARD ? c.mimic.next(delta, hunter.stun <= 0) : null;
+    if (words) this.talkTo(c, words);
     this.strike(c);
+  }
+
+  // Stemmen følger den som snakker, og blir dempet bak vegger.
+  async talkTo(c, name) {
+    const buffer = await load(this.game.context, name).catch(() => null);
+    if (!c.up || this.gone) return;
+    c.words = c.voice.play(buffer, LOUD);
+    if (c.words) this.game.sound.listen(buffer.duration);
+  }
+
+  hush(c) {
+    c.words?.stop();
+    c.words = null;
+    c.mimic.pause();
   }
 
   // Sverdet og kjempearmene virker på dem.
@@ -518,6 +569,7 @@ export class Copies {
     hunter.wait = 0;
     c.act = null;
     hunter.held = false;
+    this.hush(c);
     c.voice.once('slag', 1);
     game.shudder(1, 150);
     game.spark(c.position, 24);
@@ -535,6 +587,7 @@ export class Copies {
     const { game } = this;
     if (game.skills?.use?.('sjokk')) { c.hunter.stun = 4; game.spark(c.position, 40); game.say('Shock!', 2.5); return; }
     this.back = c;
+    this.hush(c);
     game.shudder(1, 500);
     game.flat('sjokk', 0.9);
     game.flat('skrik2', 0.6);
@@ -571,6 +624,8 @@ export class Copies {
     for (const c of hunters) {
       const { home } = c.ape;
       c.act = null;
+      this.hush(c);
+      c.mimic = new Mimic(c.booth.cast); // neste gang prøver den seg som venn igjen
       Object.assign(c.hunter, { x: home.x, z: home.z, state: 'lusker', goal: null, spotted: null, held: false, stun: 0, chased: 0, wait: COPIES.calm });
       Object.assign(c.ape, { x: home.x, z: home.z });
       for (const arm of c.ape.own) arm.foot = null;

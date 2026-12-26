@@ -5,6 +5,7 @@ import { CHOICES, Hunter } from './jeger.js';
 import { Shield } from './skjold.js';
 import { Voice } from './stemme.js';
 import { GroundShadow } from './bakkeskygge.js';
+import { poiseOf, spotOf, weaponOf } from './duell.js';
 
 // Slagene av monstre. De er bygget av samme figur, men er ulike å møte.
 // Hvert slag har sin egen figur fra Blender, med samme skjelett og bevegelser.
@@ -52,6 +53,7 @@ export class Monster {
     this.grit = 1; // så mye mer de tåler når du har sverdet
     this.danger = danger;
     this.root = new THREE.Group();
+    this.bent = []; // knokler som er bøyd litt ekstra i dette bildet
     // Alle lages med en gang, så det ikke hakker når det blir et annet slag midt i kampen.
     this.light = light;
     this.figures = {};
@@ -62,6 +64,8 @@ export class Monster {
     this.stall = 0;
     this.tip = null; // sekunder siden det begynte å velte
     this.tipWay = new THREE.Vector3(0, 0, 1);
+    this.weak = new THREE.Vector3(); // stedet i brystet som lyser når det er åpent
+    this.opened = this.wide = this.lean = 0;
     this.shadow = new GroundShadow(this.root);
     this.become(kind);
     this.foot = 0;
@@ -107,9 +111,29 @@ export class Monster {
   heal() {
     this.health = this.kind.health * (this.kind.health < BIG ? this.grit : 1);
     this.armour = this.kind.armour ?? 0;
+    this.poise = poiseOf(this.kind); // hvor mye som skal til før det mister balansen
+    this.opened = 0;
+    this.arm(true);
     this.shield = this.guard ? this.kind.shield ?? 0 : 0;
     if (this.shield) { this.guard.aside = this.guard.kick = 0; this.guard.wear(this.shield, this.kind.shield); }
     for (const m of this.figure.meshes) if (m.name === 'Panser') m.material.visible = this.armour > 0;
+  }
+
+  // Med eller uten våpenet i hånden.
+  arm(on) {
+    const how = weaponOf(this);
+    this.armed = Boolean(how) && on;
+    if (!how) return;
+    if (how.mesh) for (const m of this.figure.meshes) { if (m.name === how.mesh) m.material.visible = on; }
+    else this.figure.bones[how.bone]?.scale.setScalar(on ? 1 : 0.001);
+  }
+
+  // Det mister balansen og står åpent så lenge.
+  expose(seconds) {
+    this.poise = poiseOf(this.kind);
+    this.opened = this.wide = seconds;
+    this.hunter.stun = Math.max(this.hunter.stun, seconds);
+    this.shaking = false;
   }
 
   // Jo farligere det er her, fra 0 til 1, jo fortere, våknere og mer utholdende er de.
@@ -179,8 +203,8 @@ export class Monster {
       return false;
     }
     this.health -= (1 + power * 0.5) * force;
-    this.shove(x, z, (1.4 + 0.5 * power) * dizzy);
-    this.hunter.stun = Math.max(this.hunter.stun, (0.7 + 0.15 * power) * dizzy);
+    this.shove(x, z, (0.75 + 0.12 * power) * dizzy); // ikke lenger enn at du kan slå en gang til
+    this.hunter.stun = Math.max(this.hunter.stun, (0.42 + 0.06 * power) * dizzy);
     this.shaking = true;
     return this.health <= 0;
   }
@@ -225,7 +249,7 @@ export class Monster {
   // Står rett opp igjen, akkurat der det skal være.
   settle() {
     this.slip.set(0, 0, 0);
-    this.stall = this.hurt = 0;
+    this.stall = this.hurt = this.opened = this.lean = 0;
     this.tip = null;
   }
 
@@ -326,6 +350,7 @@ export class Monster {
     const { hunter, figure } = this;
     this.time += delta;
     const caught = hunter.update(delta, player);
+    this.opened = hunter.stun > 0 && !this.away ? Math.max(0, this.opened - delta) : 0;
     if (this.stall > 0) this.stall -= delta;
     else this.slip.multiplyScalar(Math.exp(-13 * delta));
     this.show();
@@ -359,16 +384,34 @@ export class Monster {
 
   // Skjoldet følger med.
   bear(delta) {
-    this.guard?.update(delta, { root: this.root, bones: this.figure.bones, open: Boolean(this.attack?.locked), shown: this.shield > 0 && this.tip === null && Boolean(this.figure.meshes[0]?.visible) });
+    this.guard?.update(delta, { root: this.root, bones: this.figure.bones, open: Boolean(this.attack?.locked) || this.opened > 0, shown: this.shield > 0 && this.tip === null && Boolean(this.figure.meshes[0]?.visible) });
+  }
+
+  // Står det åpent, siger det bakover med brystet fram og hodet til side.
+  slump(delta) {
+    this.lean += ((this.opened > 0 && this.tip === null ? 1 : 0) - this.lean) * (1 - Math.exp(-9 * delta));
+    if (this.lean < 0.01) return;
+    const { Rygg, Bryst, Hode } = this.figure.bones;
+    const sway = 0.12 * Math.sin(this.time * 3.1);
+    for (const [bone, x, z] of [[Rygg, -0.34, sway], [Bryst, -0.2, sway], [Hode, -0.25, 0.3 + sway]]) {
+      if (!bone) continue;
+      this.bent.push([bone, bone.quaternion.clone()]);
+      bone.quaternion.multiply(turn.setFromAxisAngle(axis.set(1, 0, 0), x * this.lean)).multiply(turn.setFromAxisAngle(axis.set(0, 0, 1), z * this.lean));
+    }
   }
 
   // Bevegelsen, og rykkene i hodet som gjør at det aldri er helt til å stole på.
   pose(delta, eye) {
     const { Hode } = this.figure.bones;
+    // Det som ble bøyd sist, rettes ut først. Ellers bøyes det mer for hvert bilde når bevegelsen står stille.
+    for (const [bone, was] of this.bent) bone.quaternion.copy(was);
+    this.bent.length = 0;
     this.figure.update(delta, eye);
+    this.slump(delta);
     if (this.stretched) { for (const side of 'LR') this.figure.bones[`Overarm${side}`]?.scale.setScalar(1); this.stretched = false; for (const o of this.figure.meshes) if (o.userData.home) o.position.copy(o.userData.home); }
     if (this.attack && this.sunk === 0) { this.root.updateWorldMatrix(true, true); this.attack.swing(this.prey?.eye ?? eye); }
     this.bear(delta);
+    spotOf(this, this.weak);
     if (!Hode) return;
     this.saw(delta);
     if (this.kind.head) Hode.scale.setScalar(this.kind.head);
@@ -380,7 +423,7 @@ export class Monster {
   // Saga går sakte rundt til monsteret har sett deg. Da får den full fart.
   saw(delta, angry = false) {
     const { Sag } = this.figure.bones;
-    if (!Sag) return;
+    if (!Sag || !this.armed) return;
     const fast = angry || this.hunter.state === 'jager';
     this.spin = (this.spin ?? 0) + ((fast ? 34 : 5) - (this.spin ?? 0)) * Math.min(1, delta * 3);
     this.blade = ((this.blade ?? 0) + this.spin * delta) % (2 * Math.PI);

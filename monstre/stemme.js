@@ -78,6 +78,11 @@ export class Voice {
   // Uten egen tonehøyde blir den litt ulik hver gang, så det samme ikke høres helt likt ut.
   async once(name, volume, output = this.filter, pitch = this.pitch * (0.95 + 0.1 * Math.random())) {
     const buffer = await load(this.context, name).catch(() => null);
+    return this.play(buffer, volume, output, pitch);
+  }
+
+  // En lyd som er hentet et annet sted, for eksempel ordene til Mimicen i verden/mimic.js.
+  play(buffer, volume, output = this.filter, pitch = 1) {
     if (!buffer || this.stopped) return null;
     const source = new AudioBufferSourceNode(this.context, { buffer, playbackRate: pitch });
     const gain = new GainNode(this.context, { gain: volume });
