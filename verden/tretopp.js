@@ -77,7 +77,7 @@ export function map() {
     trunks: CLIMBS.map(([x, z, r, top, wide]) => ({ x, z, r, top, stand: true, wide })),
     things: [{ type: 'portal', x: 16, y: 32, turn: 0, colour: 'varm', to: 'martins-kart' }, { type: 'portal', x: 15, y: 7, turn: 2, colour: 'varm', to: 'martins-kart' }],
   });
-  bane.air = 'ute';
+  bane.air = 'tre';
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Secret(quest, { hello: 'Grab the vines!', nuggets: NUGGETS, slings: { list: ROPES, ...bane.vines } });
   return bane;
