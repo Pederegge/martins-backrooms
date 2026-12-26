@@ -26,6 +26,9 @@ const REST = [2.0, 3.8];
 const APART = 1.4;        // sekunder mellom to nedslag, minst
 const FIRST = 20;         // så lenge får du gå i fred når du kommer til skipet
 const AGAIN = 14;         // og når du begynner på nytt etter at noe har tatt deg
+const SETTLE = 7;         // de begynner ikke før du har kommet deg så langt fra der du startet, i meter
+const HEADS = 5;          // og da får du minst så mange sekunder til
+const KIND = { sight: 0.18, rest: 0.6, most: 3 }; // for hver gang en hånd har tatt deg, sikter de litt lenger og hviler mer, opp til most ganger
 const GONE = 9;           // så lenge lar de deg være når du har slått hendene vekk tre ganger
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -160,6 +163,7 @@ export class Shadows {
     this.root.rotation.set(0, 0, 0);
     this.blocks = 0;
     this.gone = this.met ? AGAIN : FIRST;
+    this.from = null;
     this.met = false; // du har ikke sett en hånd siden du kom
     this.last = -9;
     this.pathAt = 0;
@@ -171,6 +175,11 @@ export class Shadows {
   update(delta, { head, look, floor, danger, hidden, sword }) {
     this.time += delta;
     this.gone -= delta;
+    // Den som står og ser seg rundt der banen begynner, får være i fred. Blir du flyttet, begynner det på nytt.
+    if (!this.from || Math.hypot(head.x - this.was.x, head.z - this.was.z) > 3) this.from = { x: head.x, z: head.z, left: false };
+    this.was = { x: head.x, z: head.z };
+    this.from.left ||= Math.hypot(head.x - this.from.x, head.z - this.from.z) > SETTLE;
+    if (!this.from.left) this.gone = Math.max(this.gone, HEADS);
     this.uniforms.uTime.value = this.time;
     this.uniforms.uFloor.value = floor;
     const path = this.path();
@@ -182,6 +191,8 @@ export class Shadows {
     this.voice.update((this.loud ?? this.arms[0]).hand, head, { present: false, chasing: false });
     return out;
   }
+
+  get mercy() { return Math.min(KIND.most, this.taken ?? 0); }
 
   // Hvor på veien er du?
   follow(path, head) {
@@ -264,7 +275,7 @@ export class Shadows {
         this.aim(arm, other, { head, look, floor });
       }
     } else if (arm.state === 'sikte') {
-      const k = t / (TIMES.sikte * (1 - 0.15 * danger));
+      const k = t / (TIMES.sikte * (1 - 0.15 * danger) * (1 + KIND.sight * this.mercy));
       if (arm.follows && k < 0.5) target.set(head.x, floor, head.z);
       // Hånden løfter seg over stedet, og skyggen blir mindre og mørkere.
       hand.lerp(c.copy(target).setY(floor + 8.5 + 1.5 * smooth(k, 0.6, 1)), 1 - Math.exp(-delta * 4));
@@ -287,7 +298,7 @@ export class Shadows {
         const near = Math.hypot(hand.x - head.x, hand.z - head.z);
         this.sound(arm, head, 'nedslag', 1, 1);
         this.onHit(1 - smooth(near, 1, 9));
-        if (near < GRASP && head.y < floor + 2.2) done = 'tatt';
+        if (near < GRASP && head.y < floor + 2.2) { done = 'tatt'; this.taken = (this.taken ?? 0) + 1; }
       }
     } else if (arm.state === 'ligger') {
       curl = 0.75;
@@ -297,7 +308,7 @@ export class Shadows {
       hand.lerp(hang, 1 - Math.exp(-delta * (arm.state === 'vekk' ? 5 : 2)));
       if (t > TIMES[arm.state]) {
         this.go(arm, 'venter');
-        arm.wait = mix(...REST, Math.random()) * (1 - 0.35 * danger);
+        arm.wait = mix(...REST, Math.random()) * (1 - 0.35 * danger) * (1 + KIND.rest * this.mercy);
       }
     }
     if (arm.hit !== undefined && arm.hit < 1) {
