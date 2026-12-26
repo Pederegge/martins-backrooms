@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Chimp } from './ape.js';
 import { wear } from './pynt.js';
+import { Spring } from '../monstre/fjaer.js';
 
 const APART = 0.75;      // så langt fra hverandre holder de seg når de går
 const [STROLL, RUN, CATCH] = [1.5, 2.7, 4]; // meter i sekundet: når de rusler, leker og skal ta deg igjen
@@ -32,15 +33,21 @@ const ACTS = {
   groom: { often: 1, long: [8, 10], far: true },
 };
 
+// Ansiktet de har når de holder på med noe.
+const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', groom: 'busy', climb: 'happy', cower: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror' };
+const NEAR = 4.5;        // så nær må et monster være før det synes på dem
+
 export class Mate {
   // place er stedet de er: ground(x, z) er høyden på bakken, free(x, z) om det går an å stå der, perches er stammer med { x, z, r, top },
   // home er { x, z, r } der de holder seg, og pals er alle apene. route(mate, goal) kan finne en vei rundt vegger.
   constructor(file, light, group, place, { x, z, heading = 0, who = null, size = who?.size ?? 1, legs = false, sound = null }) {
-    this.chimp = new Chimp(file, light, group, { x, z, heading, legs });
+    this.chimp = new Chimp(file, light, group, { x, z, heading, legs, whole: true });
     this.chimp.root.scale.setScalar(size);
     if (who) wear(this.chimp, who.wears);
     Object.assign(this, { who, place, size, sound, act: null, time: Math.random() * 20, call: between(2, 9), rate: 1.12 - 0.14 * size + 0.05 * Math.random(), last: null });
     this.chimp.ground = place.ground(x, z);
+    this.bounce = new Spring(260, 15); // kroppen strekker seg i spranget og trykkes sammen når den lander
+    this.was = this.chimp.ground;
     place.pals.push(this);
   }
 
@@ -95,6 +102,7 @@ export class Mate {
   }
 
   cry(name = pick(CALLS), level = 1) {
+    this.chimp.alive.say(name.includes('skrik') ? 0.9 : 0.5);
     this.sound?.from(name, [this.x, this.chimp.ground + 0.7, this.z], { level, rate: this.rate, reach: 4 });
   }
 
@@ -168,7 +176,27 @@ export class Mate {
       chimp.ground = chimp.ground > floor + 0.4 ? Math.max(floor, chimp.ground - FALL * delta) : chimp.ground + (floor - chimp.ground) * Math.min(1, delta * 12);
     }
     if (this.call < 0) { this.call = between(8, 20); this.cry(undefined, 0.8); }
-    chimp.update(delta, eye, pose ?? {});
+    chimp.update(delta, eye, { mood: this.face(), ...pose });
+    this.stretch(delta);
+  }
+
+  // Er et monster nær, blir de redde, og Bo setter opp sitt modigste fjes. Er noen borte, er de triste.
+  face() {
+    const { place, act, who } = this;
+    if (!act?.said && (place.threat?.(this.x, this.z) ?? 99) < NEAR && !['beat', 'reach', 'cower'].includes(act?.name)) return who?.id === 0 ? 'brave' : 'scared';
+    if (place.sad?.() && !['pat', 'seek', 'reach'].includes(act?.name)) return 'sad';
+    return FACES[act?.name] ?? 'calm';
+  }
+
+  stretch(delta) {
+    const { chimp, bounce, size } = this;
+    if (delta <= 0) return;
+    const fast = Math.max(-4, Math.min(4, (chimp.ground - this.was) / delta));
+    this.was = chimp.ground;
+    const k = Math.max(-0.13, Math.min(0.13, bounce.step(delta, chimp.spin ? 0 : 0.045 * Math.abs(fast) - (fast < 0 && this.down ? 0.02 : 0))));
+    if (this.down && Math.abs(fast) < 0.6) bounce.speed -= 1.3; // den lander
+    this.down = fast < -1.1;
+    chimp.root.scale.set(size * (1 - 0.5 * k), size * (1 + k), size * (1 - 0.5 * k));
   }
 
   travelling(wish) { return gap(wish, this) > (this.coming ? wish.close ?? 0.4 : (wish.close ?? 0.4) + 0.9); }
