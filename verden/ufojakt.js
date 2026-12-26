@@ -26,6 +26,12 @@ export class Raid {
     Object.assign(this, { game, group, floor, low, taken: null, held: 0, leaving: 0, mates: [], phase: 'comes', spot: new THREE.Vector2() });
   }
 
+  // Så langt bak deg strålen begynner.
+  get from() { return BEHIND; }
+
+  // Dit en venn løper.
+  refuge(m) { return m.somewhere(); }
+
   get on() { return this.taken !== null; }
 
   // Hvor mye dis det er i lufta mens den er her.
@@ -92,7 +98,7 @@ export class Raid {
         continue;
       }
       if (this.taken < COMES) { m.update(delta, head, { x: m.x, z: m.z, act: 'sit' }); continue; }
-      if (!m.flight || gap(m.flight, m) < 0.6) m.flight = m.somewhere();
+      if (!m.flight || gap(m.flight, m) < 0.6) m.flight = this.refuge(m);
       if (!m.cried) { m.cried = true; m.cry('sjimp-skrik2', 1.2); }
       m.update(delta, head, { ...m.flight, close: 0.4, speed: 3 });
     }
@@ -133,7 +139,7 @@ export class Raid {
   // Skipet er på vei. Er vennene her, begynner strålen bak deg.
   comes(delta, prey) {
     const { game: { head, forward, sound }, spot } = this;
-    const back = prey ? BEHIND / (Math.hypot(forward.x, forward.z) || 1) : 0;
+    const back = prey ? this.from / (Math.hypot(forward.x, forward.z) || 1) : 0;
     if (this.taken < OVER - 1.5) spot.set(head.x - forward.x * back, head.z - forward.z * back);
     else if (!prey) this.toward(head, 9, delta);
     if (this.taken < BEAM) return;
@@ -217,7 +223,7 @@ export class Raid {
     game.sound?.once('loft');
     game.sound?.once('sjimp-skrik');
     game.shudder?.(1, 400);
-    this.from = game.low;
+    this.stood = game.low;
     this.lifted = 0;
     this.next('lifts');
   }
@@ -226,7 +232,7 @@ export class Raid {
     const { game } = this;
     this.lifted += delta;
     this.toward(game.head, 6, delta);
-    game.low = this.from + RISEN * Math.min(1, this.lifted / LIFT) ** 1.7;
+    game.low = this.stood + RISEN * Math.min(1, this.lifted / LIFT) ** 1.7;
     game.body.position.y = game.low;
   }
 
