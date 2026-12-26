@@ -43,16 +43,22 @@ export const outside = {
   },
 };
 
-// Et skilt over hodet: gult når den hører deg, rødt når den kommer.
+// Et øye over hodet, det samme som du ser foran deg når du blir oppdaget. Gult og på gløtt når den hører deg, rødt og vidåpent når den kommer.
 const sign = () => {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.ShaderMaterial({
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.5), new THREE.ShaderMaterial({
     uniforms: { ...air, uRed: { value: 0 }, uMuch: { value: 0 } }, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy; gl_Position = projectionMatrix * c; }',
+    vertexShader: 'varying vec2 vAt; void main() { vAt = (uv * 2.0 - 1.0) * vec2(1.7, 1.0); vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy; gl_Position = projectionMatrix * c; }',
     fragmentShader: `uniform float uRed, uMuch; varying vec2 vAt;
       void main() {
-        float bar = smoothstep(0.17, 0.12, abs(vAt.x) + 0.06 * (1.0 - vAt.y)) * step(-0.25, vAt.y) * step(vAt.y, 0.9);
-        float dot_ = smoothstep(0.19, 0.14, length(vAt - vec2(0.0, -0.6)));
-        gl_FragColor = vec4(mix(vec3(1.0, 0.75, 0.1), vec3(1.0, 0.08, 0.03), uRed), max(bar, dot_) * uMuch);
+        float inside = mix(0.5, 0.82, uRed) * uMuch * (1.0 - vAt.x * vAt.x / 2.2) - abs(vAt.y);
+        float soft = fwidth(vAt.y) * 1.5;
+        float line = smoothstep(0.13 + soft, 0.13, abs(inside)) * step(abs(vAt.x), 1.5);
+        float ball = smoothstep(0.48 + soft, 0.48, length(vAt)) * smoothstep(0.0, soft, inside);
+        float slit = smoothstep(0.12, 0.12 - soft, abs(vAt.x) + 0.16 * abs(vAt.y));
+        float a = max(line, ball * (1.0 - slit));
+        float back = 0.6 * smoothstep(-0.12, 0.1, inside);
+        vec3 tone = mix(vec3(1.0, 0.75, 0.1), vec3(1.0, 0.08, 0.03), uRed);
+        gl_FragColor = vec4(tone * a / max(max(a, back), 0.001), max(a, back) * smoothstep(0.02, 0.2, uMuch));
         #include <colorspace_fragment>
       }`,
   }));
@@ -70,7 +76,7 @@ export class Guard {
     this.shadow = new GroundShadow(this.root);
     this.figure.root.scale.setScalar(real ? 1 : SMALL);
     this.sign = sign();
-    this.sign.position.y = 2.35;
+    this.sign.position.y = 2.4;
     this.root.add(this.sign);
     group.add(this.root);
     this.voice = new Voice(game.context, bane, game.sound.master, 0.9);
