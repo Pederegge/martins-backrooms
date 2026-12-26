@@ -7,11 +7,10 @@ import { looseHead } from './figur.js';
 import { SKILLS } from './evner.js';
 import { MOST_POWER } from './sverd.js';
 import { SPIN, STORM } from './sverdkraft.js';
-import { spearMesh } from './spyd.js';
 import { ArenaBazooka } from './rakettror.js';
 import { BLAST, CARRY, passes } from './blaster.js';
 import { EACH } from './ammo.js';
-import { REACH } from './ridderskjold.js';
+import { HOLY, REACH } from './ridderskjold.js';
 import { Fright } from './stemme.js';
 import { Core, LATE, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
 import { wayOf } from './treff.js';
@@ -314,7 +313,8 @@ export class FightGame extends ScareGame {
   gainShield() {
     this.kite.grow();
     this.flat('evne', 0.8);
-    if (this.kite.level > 1) this.say?.(`Stronger shield!\nIt holds ${this.kite.holds - 1} hits.`, 4);
+    if (this.kite.level === HOLY) this.say?.('Holy shield!\nHits drain its light.', 5);
+    else if (this.kite.level > 1) this.say?.(`Stronger shield!\nIt holds ${this.kite.holds - 1} hits.`, 4);
     else this.say?.(this.inVR ? 'Shield!\nBlock or punch with it.' : 'Hold X to block.\nClick to bash!', 5);
   }
 
@@ -607,6 +607,7 @@ export class FightGame extends ScareGame {
     kite.owned = kite.earned && !this.fullHands && !this.disguised;
     kite.worn = inVR; // på armen, og ikke styrt med en knapp
     kite.update(delta, inVR ? hands.L : null, this.camera, this.keys.has('KeyX'), Math.sqrt(this.big), { six: this.me?.figure.uniforms.uSix.value, head: this.head });
+    if (kite.filled) { kite.filled = false; this.hitVoice(kite.middle)?.once('evne', 0.35, undefined, 1.5); this.shudder(0.35, 90, 'L'); } // lyset er helt tilbake
     if (kite.hits) this.bash();
   }
 
@@ -773,6 +774,12 @@ export class FightGame extends ScareGame {
   fell(m, way = null, yours = true) {
     if (yours && m.away <= 0) this.onFell?.(m.kind, { x: m.root.position.x, y: m.root.position.y + 1.4 * m.kind.size, z: m.root.position.z });
     if (m.shield > 0) { m.shield = 0; this.clang(m, true); }
+    // Spydet faller ut av hånden, og nå er det ditt.
+    if (m.armed && weaponOf(m)?.mesh === 'Spyd') {
+      this.loose.take(m, v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).clone(), this.bane, (at) => this.sound?.from('metall', at.toArray(), { level: 0.3, rate: 1.3, reach: 2 }));
+      m.arm(false);
+    }
+    this.loose.orphan(m);
     m.roar = 0;
     if (m.kind.health >= 10) this.finale(m);
     if (this.arena) this.scatter(m);
@@ -1110,24 +1117,9 @@ export class FightGame extends ScareGame {
   }
 
   // Spydet eller saga som ligger på bakken: venstre hånd tar det opp og kaster det. På skjermen trykker du T.
-  // Steder der det står spyd i sanden: [x, z] i meter. Kapitlet bestemmer.
-  get spears() { return this.quest?.chapter?.spears ?? this.quest?.fight?.spears ?? null; }
-
-  // Setter spydene på plass når du kommer, og igjen når alt er ryddet.
-  plantSpears() {
-    const { spears, loose, bane } = this;
-    if (!spears || loose.things.some((t) => t.mine)) return;
-    for (const [x, z] of spears) {
-      if (!bane.isInside(x, z)) continue;
-      loose.plant(spearMesh(), new THREE.Vector3(x, bane.groundAt?.(x, z) ?? 0, z), new THREE.Vector3(0.22 * Math.sin(x * 3), 1, 0.22 * Math.cos(z * 5)), bane);
-      loose.things.at(-1).onStick = (at) => this.hitVoice(at)?.once('dunk', 0.7, undefined, 1.5);
-    }
-  }
-
   handleLoose(delta, hands) {
     const { loose } = this;
-    this.plantSpears();
-    if (this.arena && loose.things.some((t) => t.mine && Math.hypot(t.hold.position.x - this.head.x, t.hold.position.z - this.head.z) < 1.8)) this.advise('spyd', this.inVR ? 'Grab the spear.\nThrow it!' : 'T: take the spear', 3);
+    if (this.arena && loose.things.some((t) => t.long && t.down && !t.thrown && Math.hypot(t.hold.position.x - this.head.x, t.hold.position.z - this.head.z) < 1.8)) this.advise('spyd', this.inVR ? 'Grab the spear.\nThrow it!' : 'T: take the spear', 3);
     for (const m of this.monsters) m.fetch = !m.armed && m.away <= 0 && m.hunter.stun <= 0 ? loose.wanted(m) : null;
     if (!loose.things.length) { loose.gripped = this.gripping.L; this.pressed = false; return; }
     const alive = this.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0);
