@@ -19,9 +19,9 @@ const STAGGER = 0.7;     // så lenge etter den første kan neste begynne, når 
 const APART = 1.3;       // så langt holder de seg fra hverandre
 const QUICK = 0.68;      // varselet i historien, der bare ett monster er etter deg, er så mye kortere
 const PICKY = 4;         // så lenge venter en boss på å bruke det neste angrepet sitt før den tar et annet
-const SCORCH = 0.6;      // så lenge kan du stå i lava, i sekunder
 const HOLD = 0.95;       // så nær går det før det slår, ganget med størrelsen. Alle slag når fram herfra
 const PASSING = 1.5;     // så langt fra deg holder den seg som er etter en av de andre
+const SCORCH = 0.6;      // så lenge kan du stå i lava, i sekunder
 const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
 
 // Hvor hardt de presser på. together er hvor mange som kan angripe samtidig, pause og windup ganger pausene og varselet,

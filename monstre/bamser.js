@@ -1,6 +1,7 @@
 // Bamsene på gresset. Om dagen spretter de opp foran deg, klemmer deg og forsvinner igjen. De tar aldri liv.
-// Når sola går ned, setter de seg. Så sitter de der hele natta og følger deg med blikket.
-// Ser du en annen vei, sitter de nærmere neste gang du ser. De gjør deg aldri noe.
+// Når sola går ned, setter de seg, og så råtner de. De blir der hele natta og følger deg med blikket.
+// Ser du en annen vei, er de nærmere neste gang du ser, og de nærmeste har reist seg og vil ha en klem. De gjør deg aldri noe.
+// Når sola står opp, blir de hele og snille igjen.
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
 import { Drops } from '../verden/vann.js';
@@ -21,6 +22,9 @@ const NEAR = 0.5;            // så nær øynene dine er magen når den klemmer
 const DUSK = 0.05;
 const CREEP = [6, 11];       // sekunder mellom hver gang en av dem flytter seg om natta
 const CLOSEST = 3.4;         // nærmere enn dette kommer de aldri av seg selv
+const ROTS = 7;              // sekunder den bruker på å råtne
+const HEALS = 2.5;           // og på å bli hel igjen
+const STANDS = 8;            // nærmere enn dette står den med armene ute
 const SHINE = [0.62, 0.7, 0.5]; // øynene i mørket
 
 const { lerp: mix, smoothstep: smooth } = THREE.MathUtils;
@@ -37,10 +41,12 @@ export class Bears {
     this.bears = COLOURS.map((colour, i) => {
       const figure = new Figure(file, light, { own: true });
       figure.uniforms.uPlush.value = 1;
-      for (const mesh of figure.meshes) if (mesh.material.map) mesh.material.color.setRGB(...colour, THREE.LinearSRGBColorSpace).multiplyScalar(1.7);
+      const part = (name) => figure.meshes.find((m) => m.name === name).material;
+      part('Kropp').color.setRGB(...colour.map((c) => 0.10 + 0.88 * c), THREE.LinearSRGBColorSpace).multiplyScalar(1.5);
+      part('Råtten').color.setRGB(...colour.map((c) => 1.35 + 0.35 * c), THREE.LinearSRGBColorSpace); // litt av fargen er igjen
       figure.uniforms.uTorch.value = 0.25;
       this.group.add(figure.root);
-      return { figure, shadow: new GroundShadow(this.group), eyes: figure.meshes.filter((m) => !m.material.map).map((m) => m.material.userData.glow), shine: 0, size: SIZES[i], x: 0, z: 0, turn: 0, state: 'borte', clock: 0, sunk: 1, colour };
+      return { figure, shadow: new GroundShadow(this.group), eyes: [part('RåttenØyne').userData.glow], shine: 0, size: SIZES[i], x: 0, z: 0, turn: 0, state: 'borte', clock: 0, sunk: 1, colour };
     });
     scene.add(this.group);
     this.stars = COLOURS.map((c) => new Drops(scene, 26, c, { lit: { value: 1 }, size: 0.03 }));
@@ -54,7 +60,7 @@ export class Bears {
   reset() {
     this.wait = FIRST;
     this.hugging = null;
-    for (const b of this.bears) { b.state = 'borte'; b.sunk = 1; b.figure.root.visible = b.shadow.mesh.visible = false; }
+    for (const b of this.bears) { b.state = 'borte'; b.sunk = 1; b.open = false; b.figure.rot.set(0); b.figure.root.visible = b.shadow.mesh.visible = false; }
     for (const s of this.stars) s.clear();
   }
 
@@ -165,7 +171,14 @@ export class Bears {
   walk(delta, bear, head, day) {
     bear.sunk = Math.max(0, bear.sunk - delta * 1.6);
     const away = Math.hypot(head.x - bear.x, head.z - bear.z);
-    if (!day && away > 1.2) { bear.state = 'sitter'; bear.clock = -Math.random() * 3; return; }
+    if (!day && away > 1.2) {
+      bear.state = 'sitter';
+      bear.clock = -Math.random() * 3;
+      bear.figure.rot.turn({ wait: 1.5 - bear.clock + Math.random() * 3, long: ROTS });
+      // Spilledåsa i den første går tom.
+      if (this.bears.filter((b) => b.state === 'sitter').length === 1) this.voice.once('spilledåse', 0.45, undefined, 0.42);
+      return;
+    }
     if (away > 17) { bear.state = 'ned'; bear.clock = 0; return; }
     if (bear.clock > 0 && away < 5 && !bear.waved) { bear.waved = 2.5; }
     if (bear.waved > 0) {
@@ -200,8 +213,13 @@ export class Bears {
   sit(delta, bear, head, day) {
     if (bear === this.hugging) this.hugging = null;
     bear.sunk = Math.max(0, bear.sunk - delta * 1.6);
-    if (day) { bear.state = 'går'; bear.clock = 0; return; }
-    if (bear.clock > 0) bear.figure.play('Sitt', { fade: 0.8 });
+    if (day) {
+      Object.assign(bear, { state: 'går', clock: 0, open: false });
+      bear.figure.rot.turn({ goal: 0, long: HEALS });
+      return;
+    }
+    if (bear.open) bear.figure.play('Klem', { speed: 0, fade: 0 });
+    else if (bear.clock > 0) bear.figure.play('Sitt', { fade: 0.8 });
   }
 
   // Den som ikke er i synsfeltet, flytter seg litt nærmere og sitter helt stille igjen.
@@ -216,7 +234,7 @@ export class Bears {
       const near = Math.max(CLOSEST, away * 0.6) / away;
       const [x, z] = [mix(head.x, bear.x, near), mix(head.z, bear.z, near)];
       if (!this.free(x, z) || this.bane.wallsBetween(bear.x, bear.z, x, z) || this.bears.some((b) => b !== bear && b.state !== 'borte' && Math.hypot(b.x - x, b.z - z) < 1.5)) continue;
-      Object.assign(bear, { x, z, turn: Math.atan2(head.x - x, head.z - z), look: 0 });
+      Object.assign(bear, { x, z, turn: Math.atan2(head.x - x, head.z - z), look: 0, open: away * near < STANDS });
       this.creep = mix(...CREEP, Math.random());
       return;
     }
@@ -236,6 +254,8 @@ export class Bears {
     // Øynene fanger lyset i mørket, som på et dyr.
     bear.shine = mix(bear.shine, bear.state === 'sitter' && bear.clock > 2 ? 1 : 0, soft(delta, 0.7));
     for (const eye of bear.eyes) eye.setRGB(...SHINE).multiplyScalar(bear.shine);
+    // Den råtne løfter hodet, så du ser munnen.
+    if (!bear.open) figure.bones.Hode.rotateX(-0.42 * figure.rot.value);
     // Bare hodet følger etter deg, sakte, og så langt rundt at det ikke stemmer helt.
     const { Hode } = figure.bones;
     const want = bear.state === 'sitter' && bear.clock > 2 ? THREE.MathUtils.clamp(wrap(Math.atan2(head.x - bear.x, head.z - bear.z) - bear.turn), -2.4, 2.4) : 0;
