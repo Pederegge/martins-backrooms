@@ -179,7 +179,8 @@ export class Secret {
     game.camera.far = FAR;
     game.camera.updateProjectionMatrix();
     bane.game = game;
-    bane.eyes = () => this.lift ?? game.head.y;
+    // Huker du deg ned på noe du står på, er det fortsatt under deg.
+    bane.eyes = () => this.lift ?? Math.max(game.head.y, (this.stood ?? -Infinity) + 0.45);
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     this.usual = game.me?.figure.light;
@@ -237,6 +238,7 @@ export class Secret {
     // Et stykke inn på noe som ligger i ro, er et trygt sted å begynne igjen.
     if (under && !under.moves && Math.min(head.x - under.x0, under.x1 - head.x, head.z - under.z0, under.z1 - head.z) > 0.35) this.safe = { x: head.x, z: head.z, h: base };
     this.on = under;
+    this.stood = under ? base : null;
     this.touchdown(delta, under, base);
     this.tick?.({ game, bane, secret: this, delta, under });
     if (head.y < bane.kill) this.fall();
@@ -285,5 +287,5 @@ export function takeNugget(quest, id) {
   if (extra) quest.lives++;
   if (many === TOTAL) return `Every nugget!\nA crown for you!${extra}`;
   if (foundIn(place) === NUGGETS[place]) return `All ${NUGGETS[place]} here!${extra}`;
-  return extra ? `${many} nuggets!${extra}` : `${foundIn(place)} of ${NUGGETS[place]}`;
+  return extra ? `${many} nuggets!${extra}` : `Nugget ${foundIn(place)} of ${NUGGETS[place]}`;
 }
