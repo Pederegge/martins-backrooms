@@ -87,7 +87,7 @@ export class Homecoming {
     if (this.time > WARNS && !this.warned && this.taken === undefined) { this.warned = true; game.say('They know where you live.', 4); }
     if (this.time > LURES && !this.lured && this.taken === undefined) { this.lured = true; game.say('Climb the stump!', 4); }
     this.jungle.uniforms.uDusk.value = Math.max(EVENING * smooth(this.time, ...SINKS), this.taken === undefined ? 0 : smooth(this.taken, 0, COMES + 2));
-    if (this.taken === undefined && head.y > STUMP.top + 0.6 && Math.hypot(head.x - STUMP.x, head.z - STUMP.z) < STUMP.r + 0.5) this.taken = 0;
+    if (this.taken === undefined && head.y > STUMP.top + 0.6 && Math.hypot(head.x - STUMP.x, head.z - STUMP.z) < STUMP.r + 0.75) this.taken = 0; // i brillene holder det å henge over kanten
     if (this.taken !== undefined) { this.take(delta); return; }
     // De holder seg der du er, men gjør som de vil.
     this.way ??= new THREE.Vector2(game.forward.x, game.forward.z).normalize();
