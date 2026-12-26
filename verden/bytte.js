@@ -151,10 +151,10 @@ export class Prey extends Squad {
 
   // Det som ikke kan ses, tegnes ikke.
   draw(b, delta, head) {
-    b.peek = (b.peek ?? 0) - delta;
+    b.spies = (b.spies ?? 0) - delta;
     const far = gap(b, head);
-    if (b.peek <= 0) {
-      b.peek = 0.1;
+    if (b.spies <= 0) {
+      b.spies = 0.1;
       const open = (dx, dz) => !this.bane.wallsBetween(head.x, head.z, b.x + dx, b.z + dz);
       const clear = far < SHOWN && open(0, 0);
       const cloth = b.nook && b.safe && this.chapter.curtains.at(head.x, head.z) !== b.nook;

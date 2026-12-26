@@ -68,9 +68,9 @@ export class Explorers extends Squad {
   }
 
   draw(b, delta, head) {
-    b.peek = (b.peek ?? 0) - delta;
-    if (b.peek > 0) return;
-    b.peek = 0.1;
+    b.spies = (b.spies ?? 0) - delta;
+    if (b.spies > 0) return;
+    b.spies = 0.1;
     const open = (dx, dz) => !this.bane.wallsBetween(head.x, head.z, b.x + dx, b.z + dz);
     const far = gap(b, head);
     b.chimp.root.visible = far < 4 || (far < 22 && (open(0, 0) || open(0.8, 0) || open(-0.8, 0) || open(0, 0.8) || open(0, -0.8)));
