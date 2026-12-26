@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Height, Secret, finish, sign } from './hemmelig.js';
 import { MOODS, Pile, falling, grit, gritMany, picture } from './ruinlys.js';
 import { Shade, leafy, mist, rich, shafts, trunk } from './dagslys.js';
-import { Parrots, Steady, butterflies, idol, loadBeasts, pour } from './dyr.js';
+import { Bits, Parrots, Steady, butterflies, idol, loadBeasts, pour, sounding } from './dyr.js';
 
 const [WIDE, LONG] = [68, 72];
 const START = { x: 16, y: 29, turn: 0 };
@@ -243,7 +243,17 @@ async function build(bane, renderer) {
 
   const knot = new THREE.IcosahedronGeometry(0.085, 1);
   knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
-  bane.vines = { rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
+  // Blader drysser når du griper en liane, og når du lander.
+  const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
+  group.add(bits.mesh);
+  bane.shed = (at, many, wide) => bits.burst(at, many, 0.7, wide);
+  const grabbed = (at, sling, hard) => {
+    const { game } = bane;
+    bits.burst(at, 7, 0.8);
+    bits.burst({ x: game.head.x, y: Math.min(sling.top.y, game.head.y + 2.2), z: game.head.z }, 9 + Math.round(6 * hard), 0.7, 1);
+    sounding(game.sound, 'blader', at.toArray(), { level: 0.7, rate: 0.9 + 0.2 * Math.random(), reach: 2 });
+  };
+  bane.vines = { grabbed, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   const world = await finish(bane, renderer, group, { mood: 'tretopp', fog: [0.42, 0.36, 0.22], dispose: () => { shade.dispose(); falls.dispose(); }, update: (delta) => {
     const { game, wake = 0 } = bane;
     if (!game) return;
@@ -325,7 +335,7 @@ function dwell(wood, trunks, green) {
 }
 
 // Et bananskall med fire fliker.
-function peel() {
+export function peel() {
   const spots = [];
   for (let i = 0; i < 4; i++) {
     const a = i * 1.57 + 0.3 * roll(i);
