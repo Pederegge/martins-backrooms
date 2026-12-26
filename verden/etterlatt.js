@@ -97,7 +97,7 @@ export class LeftBehind {
     const way = route(bane, cell(game.head), at ? cell(at) : this.gate);
     if (!way.length) return; // du er i lufta eller oppe på noe. Prøv igjen
     this.pointed = now;
-    this.hands.show(along(bane, way));
+    this.hands.show(along(bane, way).filter((_, i) => i % 4 < 2)); // et par her og der er nok, for Mango viser også vei
   }
 
   // Ser du rett på den, og er det ingen vegg imellom?
@@ -111,7 +111,7 @@ export class LeftBehind {
 
   update(delta) {
     const { game } = this.quest;
-    if (this.hands) { this.point(); this.hands.update(); }
+    if (this.hands) { this.point(); if (!this.quest.way?.tells) this.hands.update(); }
     if (this.echo > 0 && (this.echo -= delta) <= 0) this.far();
     for (const trace of this.traces) {
       const { position: p } = trace.mesh;

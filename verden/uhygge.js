@@ -4,9 +4,9 @@
 import { between, pick, smooth } from './smaatt.js';
 
 const [FIRST, REST] = [[13, 18], [24, 46]]; // sekunder ute i gangene før det første skjer, og mellom hver gang etterpå
-const DUSK = 0.56;                          // så mye av lampene er igjen
+const DUSK = 0.5;                           // så mye av lampene er igjen
 const [OUT, BLACK, BACK] = [0.35, 2.6, 1.5]; // lampene dør, det er mørkt, og de kommer tilbake, i sekunder
-const DEEP = 0.12;                          // så lite lys er det da
+const DEEP = 0.03;                          // så lite lys er det da
 const AWAY = [7, 10];                       // så langt unna er det du hører, i meter
 // Hva du hører: [lyd, styrke, fart, hvor mange ganger, sekunder mellom, og om det går rundt deg]
 const NOISES = [

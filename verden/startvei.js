@@ -3,6 +3,7 @@
 // Lyset er borte når du er ute, og kommer ikke igjen når du har funnet noe.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
+import * as look from './flater.js';
 import { tell, telling } from './fortell.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
 import { lying } from './pynt.js';
@@ -13,8 +14,8 @@ import { Trail } from './veiviser.js';
 const EVERY = [5, 8];     // sekunder mellom ropene
 const OUT = 4.5;          // så langt utenfor døra roper de, i meter
 const REMINDS = [14, 34]; // er du fortsatt her etter så lenge, sier Mango det igjen, og da kommer stripa i gulvet
-const LIES = 2.3;         // så langt utenfor døra ligger blomsten, i meter
-const [NEAR, LATER, BIG] = [2.4, 6, 1.7]; // så nær må du være før Mango ser den, så lenge venter han ellers, og så stor er den
+const [LIES, ASIDE] = [3.6, 1.15];        // så langt utenfor døra og så langt til siden ligger blomsten, i meter
+const [NEAR, LATER, BIG] = [3.2, 5, 2.3]; // så nær må du være før Mango ser den, så lenge venter han ellers, og så stor er den
 const AMBER = [1, 0.66, 0.2];
 const STRONG = 1.1;
 
@@ -36,10 +37,14 @@ export class StartWay {
 
   // Blomsten hennes, i et svakt, varmt skjær på gulvet.
   leave() {
-    const at = this.lobby.gate.localToWorld(new THREE.Vector3(0.35, 0, -LIES));
+    const at = this.lobby.gate.localToWorld(new THREE.Vector3(ASIDE, 0, -LIES));
+    const door = this.lobby.gate.localToWorld(new THREE.Vector3(0, 0, 0));
     this.flower = lying('flower', BIG);
-    this.flower.position.set(at.x, 0, at.z);
-    this.gleam = shineAround([at.x, 0.35, at.z, 0.3], 0.02, [0.5, 0.26, 0.2], { rays: rays(), pool: pool(), specks: specks() });
+    this.flower.children[0].material.uniforms?.uLamp?.value.set(1.4, 1.1, 0.8); // et lite, varmt lys rett over
+    this.flower.children[0].material.uniforms?.uLampAt?.value.set(at.x, 0.7, at.z);
+    this.flower.position.set(at.x, 0.1, at.z);
+    this.flower.rotation.set(0.75, Math.atan2(door.x - at.x, door.z - at.z), 0, 'YXZ'); // den lener seg mot døra, så du ser hva det er
+    this.gleam = look.billboards([{ place: [at.x, 0.02, at.z, 0.3], size: [2.4, 2.4], tint: [1.6, 0.85, 0.45, 0] }], pool());
     this.quest.group.add(this.flower, this.gleam);
   }
 
@@ -84,6 +89,9 @@ export class StartWay {
 
   // Du våkner i lobbyen for første gang, og ser Kiki bli dratt ut. Senere er alt i rommet åpnet, og da blir det for mye å tegne med dem også.
   wake() { if (this.quest.dusk) this.kiki ??= new DraggedOut(this.quest); }
+
+  // Mango har noe å fortelle først. Så lenge venter alt annet som vil si noe.
+  get tells() { return Boolean(this.flower) && (this.part !== 2 || telling(this.game) !== null); }
 
   // Der du kommer på beina da, nær døra.
   get stands() { return this.kiki?.stands; }
