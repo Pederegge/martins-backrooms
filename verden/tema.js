@@ -117,3 +117,6 @@ export const THEMES = {
     answers: [['ett-svar1', 0.5], ['ett-svar2', 0.5], ['ett-svar3', 0.45], ['ett-svar4', 0.5]], air: 0.22,
   })) },
 };
+
+// Golden Ape: på tå til det smeller. Det rolige er fra Be a thing, og kampen er fra arenaen.
+THEMES.duell = { ...THEMES.ting, skins: [...new Set([...THEMES.ting.skins, ...THEMES.gladiator.skins])], calm: 0.72, parts: [...THEMES.ting.parts.slice(0, 2), ...THEMES.gladiator.parts.slice(2)] };

@@ -29,7 +29,7 @@ export function lit(map, { pale = 0.2, bright = 1.6, shine = 0.1, glow = 0 } = {
         vec3 t = texture2D(uMap, vUv).rgb;
         vec3 c = mix(t, vec3(dot(t, vec3(0.35, 0.5, 0.15))), uPale) * vTint * uBright;
         c = c * uLit * (0.68 + 0.32 * n.y + 0.1 * n.x) + uLit * uShiny * pow(max(dot(reflect(-view, n), normalize(vec3(0.2, 1.0, 0.15))), 0.0), 14.0) + vTint * uOwn;
-        c = mix(c, uFogColour * 0.35, fogAmount(distance(vW, cameraPosition)));
+        c = mix(c, uFogColour * vTint * uLit * 0.4, fogAmount(distance(vW, cameraPosition)));
         gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -50,8 +50,8 @@ export function crates(spots, light, map) {
   for (const [i, { x, z, turn, wide, high }] of spots.entries()) {
     const rot = M().makeRotationY(turn);
     const at = (a, b, c) => V(a, b, c).applyMatrix4(rot).add(V(x, 0, z)).toArray();
-    const wood = [[1, 0.86, 0.62], [0.9, 0.8, 0.66], [1.1, 0.88, 0.56]][i % 3];
-    const edge = i % 2 ? [0.95, 0.42, 0.2] : [0.4, 0.62, 0.45]; // malte kanter, så de er lette å se
+    const wood = [[1.05, 0.9, 0.66], [0.95, 0.85, 0.7], [1.15, 0.92, 0.6]][i % 3];
+    const edge = i % 2 ? [1.7, 0.55, 0.2] : [0.45, 1.05, 0.8]; // malte kanter, så de er lette å se
     const w = wide - 0.06;
     pile.box(at(0, high / 2, 0), [w, high - 0.04, w], { turn: rot, tint: wood, scale: 0.55, under: false });
     for (const a of [-1, 1]) for (const b of [-1, 1]) {
@@ -74,7 +74,7 @@ export function crates(spots, light, map) {
     const low = 0.5 + 0.5 * smooth(p[i + 1], 0, 0.4);
     for (let c = 0; c < 3; c++) tint[i + c] *= l[c] * low;
   }
-  const mesh = pile.mesh(lit(map));
+  const mesh = pile.mesh(lit(map, { pale: 0.35, bright: 3 }));
   // Myke skygger under dem.
   const shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
@@ -112,7 +112,7 @@ const SHAPES = {
     p.box([0, 0.085, 0], [0.37, 0.04, 0.25], { tint: [0.24, 0.42, 0.5], scale: 0.4 });
     for (const x of [-0.1, 0, 0.1]) { p.tube([x, 0.09, 0], [x, 0.2, 0], 0.036, [0.5, 1.6, 2.6], 10); p.add(new THREE.SphereGeometry(0.036, 10, 6), M().makeTranslation(x, 0.2, 0), [0.9, 2.2, 3]); }
   },
-  nuts: (p) => { for (const [x, y, z] of [[-0.1, -0.06, 0.04], [0.11, -0.06, 0.02], [0, 0.11, 0]]) { p.add(nut(), M().makeTranslation(x, y, z), [1.5, 1.05, 0.68], 0.4); p.tube([x, y + 0.1, z], [x + 0.03, y + 0.18, z], 0.014, [2, 1.6, 1], 6); p.add(new THREE.SphereGeometry(0.026, 7, 5), M().makeTranslation(x + 0.03, y + 0.19, z), [3.4, 1.2, 0.25]); } },
+  nuts: (p) => { for (const [x, y, z] of [[-0.1, -0.06, 0.04], [0.11, -0.06, 0.02], [0, 0.11, 0]]) { p.add(nut(), M().makeTranslation(x, y, z), [0.85, 0.5, 0.27], 0.4); p.tube([x, y + 0.1, z], [x + 0.03, y + 0.18, z], 0.014, [2, 1.6, 1], 6); p.add(new THREE.SphereGeometry(0.026, 7, 5), M().makeTranslation(x + 0.03, y + 0.19, z), [3.4, 1.2, 0.25]); } },
   bananas: (p) => { for (const a of [-0.5, 0, 0.5]) banana(p, M().makeRotationY(a).multiply(M().makeRotationX(0.5 * a)).multiply(M().makeTranslation(0, 0.05 * Math.cos(a), 0.05 * a))); },
   bazooka: (p) => {
     p.tube([-0.42, 0, 0], [0.42, 0, 0], 0.075, [0.42, 0.55, 0.32], 16);
@@ -131,10 +131,12 @@ export class Pickups {
     this.list = spots.map((spot) => {
       const mesh = this.shape(spot.kind, map);
       mesh.material.uniforms.uLit.value.set(...lightAt(light, spot.x, 0.6, spot.z)).addScalar(0.35);
-      const halo = look.billboards([{ place: [spot.x, 0.5, spot.z, 0], size: [1.3, 1.3], tint: [...HALO[spot.kind], 0] }], look.halo());
-      group.add(mesh, halo);
-      return { spot, mesh, halo, size: 1 };
+      group.add(mesh);
+      return { spot, mesh, size: 1 };
     });
+    // Skinnet rundt alle sammen er ett kall.
+    this.halos = look.billboards(spots.map(({ kind, x, z }) => ({ place: [x, 0.5, z, 0], size: [1.3, 1.3], tint: [...HALO[kind], 0] })), look.halo());
+    group.add(this.halos);
     // Gullbananen, og skinnet som synes gjennom veggene.
     this.gold = this.shape('gull', map, { glow: 0.28, shine: 0.9 });
     this.gold.visible = false;
@@ -159,24 +161,26 @@ export class Pickups {
   // on er om runden er i gang. gold er { at, held }: hvor gullet er, og om noen bærer det.
   update(delta, on, gold, eye) {
     this.time += delta;
-    for (const p of this.list) {
+    const { size } = this.halos.geometry.attributes;
+    for (const [i, p] of this.list.entries()) {
       const here = on && p.spot.away <= 0;
       p.size += ((here ? 1 : 0) - p.size) * Math.min(1, delta * (here ? 7 : 16));
-      p.mesh.visible = p.halo.visible = p.size > 0.03;
+      p.mesh.visible = p.size > 0.03;
+      size.setXY(i, 1.3 * p.size, 1.3 * p.size);
       if (!p.mesh.visible) continue;
       p.mesh.scale.setScalar(p.size);
       p.mesh.position.set(p.spot.x, 0.45 + 0.05 * Math.sin(this.time * 2.2 + p.spot.id), p.spot.z);
       p.mesh.rotation.y = this.time * 1.3 + p.spot.id;
-      p.halo.visible = p.size > 0.6;
     }
+    size.needsUpdate = true;
     this.beacon.visible = Boolean(gold);
     this.gold.visible = Boolean(gold) && !gold.held;
     if (!gold) return;
     const beat = 1 + 0.14 * Math.sin(this.time * 6);
     const far = gold.at.distanceTo(eye);
     this.beacon.position.copy(gold.at);
-    this.beacon.scale.setScalar(beat * Math.max(gold.held ? 1.2 : 1.6, 0.13 * far));
-    this.beacon.material.opacity = gold.held ? 0.5 : 0.8;
+    this.beacon.scale.setScalar(beat * Math.max(gold.held ? 1.4 : 1.9, 0.2 * far));
+    this.beacon.material.opacity = gold.held ? 0.6 : 1;
     this.gold.position.copy(gold.at).y += 0.06 * Math.sin(this.time * 3);
     this.gold.rotation.y = this.time * 2.4;
     this.gold.material.uniforms.uLit.value.setScalar(1.1);
@@ -242,15 +246,15 @@ export class Marks {
 
 // --- Liv og skudd ---
 
-// En liten plate over pistolen: hjertene, skuddene og nøttene. På skjermen står den nede i bildet.
+// En liten plate over pistolen: hjertene, og nøttene eller rakettene. Skuddene står på pistolen selv. På skjermen står den nede i bildet.
 export class Gauge {
   constructor(game, group) {
     this.game = game;
-    const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 128 });
+    const canvas = Object.assign(document.createElement('canvas'), { width: 384, height: 80 });
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.pen = canvas.getContext('2d');
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.075), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false }));
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.168, 0.035), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false }));
     this.mesh.renderOrder = 901;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
@@ -262,34 +266,28 @@ export class Gauge {
     const gun = game.blaster.root;
     mesh.visible = on && !game.trip && (!game.inVR || gun.visible);
     if (!mesh.visible) return;
-    if (game.inVR) mesh.position.set(0, 0.165, 0.0).applyMatrix4(gun.matrixWorld);
-    else mesh.position.set(-0.2, -0.13, -0.5).applyMatrix4(game.camera.matrixWorld);
+    if (game.inVR) mesh.position.set(0, 0.19, 0.02).applyMatrix4(gun.matrixWorld);
+    else mesh.position.set(0, -0.235, -0.5).applyMatrix4(game.camera.matrixWorld);
     mesh.quaternion.setFromRotationMatrix(M().lookAt(game.head, mesh.position, V(0, 1, 0)));
-    const state = [Math.ceil(p.health * 2 - 0.01), p.rounds, p.nuts, p.rockets, gold].join();
+    const state = [Math.ceil(p.health * 2 - 0.01), p.nuts, p.rockets, gold].join();
     if (state === this.seen) return;
     this.seen = state;
     const { pen } = this;
-    pen.clearRect(0, 0, 256, 128);
+    pen.clearRect(0, 0, 384, 80);
     pen.fillStyle = gold ? 'rgba(74, 48, 4, .82)' : 'rgba(6, 10, 10, .72)';
     pen.beginPath();
-    pen.roundRect(2, 2, 252, 124, 26);
+    pen.roundRect(2, 2, 380, 76, 26);
     pen.fill();
     for (let i = 0; i < D.health; i++) {
       const full = p.health - i > 0.75 ? 1 : p.health - i > 0.2 ? 0.5 : 0;
       heart(pen, 38 + i * 60, 38, 25, 'rgba(255, 255, 255, .16)', 1);
       if (full) heart(pen, 38 + i * 60, 38, 25, gold ? GOLD : '#ff5a4a', full);
     }
-    const low = !gold && p.rounds < 5;
-    write(pen, gold ? '∞' : String(p.rounds), 84, 97, 50, low ? '#ff6a4a' : '#7fd8ff', { align: 'right', weight: 800 });
-    pen.fillStyle = low ? '#ff6a4a' : '#7fd8ff';
-    pen.beginPath();
-    pen.roundRect(94, 80, 12, 32, 6);
-    pen.fill();
     const other = p.rockets || p.nuts;
-    write(pen, String(other), 190, 97, 50, other ? '#ffb35c' : '#6d6455', { align: 'right', weight: 800 });
+    write(pen, String(other), 324, 42, 54, other ? '#ffb35c' : '#6d6455', { align: 'right', weight: 800 });
     pen.fillStyle = other ? '#ffb35c' : '#6d6455';
     pen.beginPath();
-    if (p.rockets) { pen.moveTo(202, 112); pen.lineTo(202, 92); pen.lineTo(212, 76); pen.lineTo(222, 92); pen.lineTo(222, 112); } else pen.arc(214, 97, 15, 0, 7);
+    if (p.rockets) { pen.moveTo(338, 58); pen.lineTo(338, 34); pen.lineTo(349, 16); pen.lineTo(360, 34); pen.lineTo(360, 58); } else pen.arc(349, 40, 16, 0, 7);
     pen.fill();
     this.map.needsUpdate = true;
   }
