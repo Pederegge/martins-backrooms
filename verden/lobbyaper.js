@@ -327,7 +327,7 @@ export class Pals {
     const { game } = lobby;
     Object.assign(this, { lobby, game, mates: [], toys: lobby.toys, waving: false });
     this.group = new THREE.Group();
-    this.cuddle = new Cuddle(game);
+    this.cuddle = new Cuddle(game, game.quest?.claps);
     const [table, ...others] = lobby.toys.boxes;
     const seats = others.splice(0, 2); // krakkene går i ett med bordet, ellers blir de stående i kroken mellom dem
     const set = seats.reduce((all, b) => all.union(b), table.clone());

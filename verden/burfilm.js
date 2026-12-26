@@ -16,7 +16,7 @@ export class CageFilm extends Glimpse {
   // Mørkt til apen er der.
   ready(delta) {
     [this.mate] = this.island.friends?.mates ?? [];
-    if (this.mate) return true;
+    if (this.mate) { this.island.blind(this.mate); return true; }
     this.waited += delta;
     if (this.waited > PATIENCE) this.finish();
     return false;

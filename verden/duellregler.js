@@ -161,13 +161,13 @@ export class Match {
     return true;
   }
 
-  // --- Gullbananen ---
+  // --- Gullkokosnøtten ---
 
   golden(delta) {
     const { gold } = this;
     if (!gold) {
       this.next -= delta;
-      if (this.next <= 0 && this.time > D.gold.last) { this.gold = { owner: null, at: null, left: D.gold.lies }; this.on('gullbanan', { gold: this.gold }); }
+      if (this.next <= 0 && this.time > D.gold.last) { this.gold = { owner: null, at: null, left: D.gold.lies }; this.on('gullnøtt', { gold: this.gold }); }
       return;
     }
     gold.left -= delta;
@@ -188,7 +188,7 @@ export class Match {
     return true;
   }
 
-  // Gullapen ble slått ned. Bananen ligger igjen, og alle kan ta den.
+  // Gullapen ble slått ned. Gullnøtten ligger igjen, og alle kan ta den.
   loseGold() {
     this.gold = { owner: null, at: this.gold.owner, left: D.gold.lies };
     this.on('gulltapt', { gold: this.gold });
@@ -201,7 +201,7 @@ export class Match {
     const all = [...this.players.values()];
     const aim = (p) => (p.fired > 7 ? p.landed / p.fired : 0);
     const LIST = [
-      ['GOLDEN HAND', (p) => p.gold, 2], ['UNSTOPPABLE', (p) => p.best, 3], ['BIG BADA BOOM', (p) => p.blasts, 2], ['EAGLE EYE', (p) => aim(p), 0.3], ['SWEET REVENGE', (p) => p.revenge, 2],
+      ['GOLDEN HAND', (p) => p.gold, 2], ['UNSTOPPABLE', (p) => p.best, 3], ['BIGGEST BOOM', (p) => p.blasts, 2], ['EAGLE EYE', (p) => aim(p), 0.3], ['SWEET REVENGE', (p) => p.revenge, 2],
       ['LONG SHOT', (p) => p.longest, 12], ['BONK MAGNET', (p) => p.bonked, 4], ['TRIGGER HAPPY', (p) => p.fired, 30], ['SNEAKY MONKEY', (p) => 9 - p.bonked, 7], ['TRIED THEIR BEST', () => 1, 1],
     ];
     const out = new Map();

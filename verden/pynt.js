@@ -75,7 +75,7 @@ const FITS = {
   pip: { acorn: [[0, 0.345, -0.03], [-0.12, 0, 0.12], [1.12, 1.12, 1.12]] },
 };
 // Så høyt over bakken ligger det når det er mistet, og hvor mye det er vridd da.
-const LYING = { scarf: [0.05, [0.05, 0, 0]], beads: [0.03, [0, 0, 0]], flower: [0.04, [-1.3, 0, 0]], acorn: [0.02, [0, 0, 0.12]], glasses: [0.02, [-1.45, 0, 0]] };
+const LYING = { scarf: [0.05, [0.05, 0, 0]], beads: [0.03, [0, 0, 0]], flower: [0.04, [-1.3, 0, 0]], acorn: [0.02, [0, 0, 0.12]], glasses: [0, [0, 0, 0]] };
 
 const shapes = new Map();
 function shape(kind, lying = false) {
