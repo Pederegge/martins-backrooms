@@ -38,7 +38,7 @@ export const CABLES = [
 ];
 // Stedene en del kan ligge: den første mellom starten og maskinen, og den neste like bortenfor. Alle er på bakken og synes fra gata.
 export const PARTS = [
-  [{ x: 44, z: 111, h: 0, name: 'ved veien' }, { x: 31.5, z: 105.5, h: 0, name: 'på grushaugen' }],
+  [{ x: 44, z: 111, h: 0, name: 'ved veien' }, { x: 27, z: 114, h: 0, name: 'ved husveggen' }],
   [{ x: 32, z: 77, h: 0, name: 'bortenfor maskinen' }, { x: 20, z: 88, h: 0, name: 'over gata' }],
 ];
 // Der jerrykannen kan ligge på stranden.
