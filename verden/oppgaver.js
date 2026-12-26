@@ -4,6 +4,7 @@
 // Ingenting haster: oppgavene står til de er gjort, og kan byttes. Alt ligger bare i nettleseren, og alle som deler brillene, deler poengene.
 import { KINDS as BEASTS } from '../monstre/monster.js';
 import { note } from './funn.js';
+import { isOpen } from './laaser.js';
 import { TOTAL, foundAll } from './nuggets.js';
 import * as sums from './samlet.js';
 import { EXTRAS, LISTS, scoreOf, worth } from './satser.js';
@@ -58,7 +59,9 @@ function save() {
 function changed() { version++; save(); }
 
 const left = { nugget: () => TOTAL - foundAll(), banan: () => mine.bananas ?? Infinity, sted: () => PLACES - mine.places.length };
-const possible = (t) => (left[t.on]?.() ?? Infinity) >= t.goal;
+// Det du blir bedt om, må være åpent. Her står det som hører til noe som kan være låst.
+const NEEDS = { treff: 'kokos', bolge: 'gladiator', tv: 'retro', ting: 'ting', boss: 'bossjakt', etasje: 'uendelig', overlevd: 'overlev', levende: 'ettliv', sanket: 'jungel', bygd: 'jungel', banan: 'jungel' };
+const possible = (t) => (left[t.on]?.() ?? Infinity) >= t.goal && (!NEEDS[t.on] || isOpen(NEEDS[t.on]));
 
 // Finner neste oppgave i lista. but er den som nettopp var framme.
 function next(kind, but = null) {

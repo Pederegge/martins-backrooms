@@ -70,7 +70,7 @@ export const CHAPTERS = [
   ] },
   { key: 'pokaler', name: 'TROPHIES', does: 'WIN THEM', colour: '#3f8f4f', items: Object.entries(TROPHIES).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {
     // Pokalen er din for alltid, også når runden faller ut av lista over de fem beste.
-    icon: 'pokal', have: () => Number(noted(`pokal-${key}`) || (topOf(key).some(good) && (note(`pokal-${key}`), true))),
+    icon: 'pokal', lock: key, have: () => Number(noted(`pokal-${key}`) || (topOf(key).some(good) && (note(`pokal-${key}`), true))),
   })) },
 ];
 

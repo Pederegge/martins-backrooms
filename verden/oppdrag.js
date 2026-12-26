@@ -11,6 +11,8 @@ import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
 import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } from './lett.js';
 import { hello, lost } from './ett-liv.js';
+import { earn, isOpen, sealed } from './laaser.js';
+import { cartridge, goldenNut } from './laasting.js';
 import { isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
@@ -63,6 +65,7 @@ const FAR = 58;          // meter fra porten til romjageren i romskipet
 const GREEN = '#46ff8c';
 const CALMLY = 2.5;      // sekunder fra porten åpner til klokka spinner ned
 const SPIN = 1.1;        // og så lenge spinner den
+const GOLDEN = { x: 56, z: 97 }; // gullkokosnøtten i ruinbyen ligger ytterst på den brukne motorveien
 const KNOCK = 4.5;       // så nær en stengt port får du vite hva den venter på
 
 // Det som sies når tiden er ute. Fra da av vet alt som jager på kartet hvor du er, til du mister et liv eller kommer deg videre.
@@ -204,7 +207,10 @@ export class Quest {
         this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)), this.midway?.wave, this.midway ?? {});
         this.midway = null;
       }
-      if (t.type === 'portal' && isMode(t.to) && !isMode(bane.key)) this.group.add((this.menu = new ModeBoard(this, t)).mesh, (this.best = new TopBoard(t)).mesh);
+      if (t.type === 'portal' && isMode(t.to) && !isMode(bane.key)) {
+        this.group.add((this.menu = new ModeBoard(this, t)).mesh, (this.best = new TopBoard(t)).mesh);
+        this.menu.onLook = (key) => this.best.look(key);
+      }
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') {
         this.makePod(at(t));
@@ -218,6 +224,7 @@ export class Quest {
       const wet = bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) === 4 ? SEA : 0;
       this.addItem('nugget', new THREE.Vector3(x, (bane.topAt?.(x, z) ?? bane.groundAt(x, z)) - wet + up, z), `${bane.key}-${i}`);
     }
+    if (bane.key === 'ruinbyen' && !isOpen('duell')) this.addItem('gullnott', new THREE.Vector3(GOLDEN.x, bane.topAt(GOLDEN.x, GOLDEN.z) + 0.75, GOLDEN.z));
     if (CHAINS[bane.key]) game.slings = new Slings(game, this.group, CHAINS[bane.key], indoors(bane.key === 'romskip' ? [0.5, 0.54, 0.58] : undefined));
     this.lightPod();
     // Huset med portalen er aldri et prankhus.
@@ -376,7 +383,9 @@ export class Quest {
     const material = kind === 'nokkel' ? look.prop(colour, { glow: 0.22, light: [1, 0.9, 0.7], shine: 0.9 }) : look.prop(colour, { glow: 0.55 });
     const mesh = new THREE.Group();
     const old = kind === 'nugget' && hasNugget(id); // den fant du en annen gang
-    if (kind === 'nugget') {
+    if (kind === 'kassett') mesh.add(cartridge());
+    else if (kind === 'gullnott') mesh.add(goldenNut());
+    else if (kind === 'nugget') {
       mesh.add(nuggetMesh(old));
     } else if (kind === 'bit') {
       const part = piece('teknikk', `bit-${id}`, { colour: GREEN, glow: 1.1, lit: 0, light: [0.5, 0.56, 0.52] });
@@ -411,7 +420,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], nokkel: [1, 0.6, 0.14], nugget: [0.9, 0.6, 0.12] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], nokkel: [1, 0.6, 0.14], nugget: [0.9, 0.6, 0.12], kassett: [0.9, 0.55, 0.12], gullnott: [1, 0.68, 0.14] }[kind] ?? [0.2, 1, 0.4];
     // Nøklene lyser sterkest, for de ligger ute i mørket.
     const glows = kind === 'nokkel' ? [[4.6, 1.6], [1.3, 1.1]] : [[2.6, 2]];
     const halo = look.billboards(glows.map(([wide, much]) => ({ place: [position.x, position.y, position.z, 0], size: [wide, wide], tint: [...rgb.map((c) => c * much), 0] })), look.halo());
@@ -490,6 +499,7 @@ export class Quest {
     for (const sheet of this.notes ?? []) sheet.removeFromParent();
     this.notes = [];
     this.visited = new Set();
+    this.safe = 0;
     this.clues.reset();
   }
 
@@ -722,6 +732,7 @@ export class Quest {
     this.wasDay = night < 0.02;
     const cx = Math.floor(game.head.x / CELL);
     const cy = Math.floor(game.head.z / CELL);
+    this.feelWall(cx, cy);
     this.tick(delta, cx, cy);
     this.spinDown(delta);
     this.knock();
@@ -811,16 +822,29 @@ export class Quest {
     if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; game.say('They are coming!\nHurry!', 3); }
   }
 
+  // Gikk du nettopp gjennom en vegg som ikke er en vegg? Speilet i lobbyen teller ikke.
+  feelWall(cx, cy) {
+    const { bane, stood } = this;
+    this.stood = { cx, cy, bane };
+    if (bane.key !== 'martins-kart' || stood?.bane !== bane || Math.abs(cx - stood.cx) + Math.abs(cy - stood.cy) !== 1) return;
+    if (bane.floorAt(cx, cy) === LOBBY && bane.floorAt(stood.cx, stood.cy) === LOBBY) return;
+    if (bane.edge(cx !== stood.cx, Math.max(cx, stood.cx), Math.max(cy, stood.cy)) === 2) earn('uendelig');
+  }
+
   // Kommer du til en stengt port, får du vite hva den venter på.
   knock() {
     const { bane, game } = this;
     if (this.dive || this.time < 8) return; // havet sier det selv
-    let near = Infinity;
-    for (const t of bane.things) if (t.type === 'portal' && t.to && game.isShut(t)) near = Math.min(near, Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z));
+    let [near, shut] = [Infinity, false];
+    for (const t of bane.things) {
+      if (t.type !== 'portal' || !t.to || !game.isShut(t)) continue;
+      const far = Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z);
+      if (far < near) [near, shut] = [far, sealed(t)];
+    }
     if (near > KNOCK * 2) this.knocked = false;
     if (near > KNOCK || this.knocked || game.note.visible) return;
     this.knocked = true;
-    const words = this.chapter ? this.chapter.shut : this.fight ? 'Beat them all first!' : this.table ? 'It needs the key.' : this.clues ? 'It needs the core.' : '';
+    const words = shut ? 'Finish the story first.' : this.chapter ? this.chapter.shut : this.fight ? 'Beat them all first!' : this.table ? 'It needs the key.' : this.clues ? 'It needs the core.' : '';
     if (!words) return;
     game.flat?.('klikk', 0.5);
     game.say(words, 3.5);
@@ -883,6 +907,7 @@ export class Quest {
       if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
       if (item.kind === 'nugget') { game.say(takeNugget(this, item.id), 4); continue; }
+      if (item.kind === 'kassett' || item.kind === 'gullnott') { this.keepsake(item.kind); continue; }
       game.sound.once(item.kind === 'liv' ? 'liv' : 'bit');
       if (item.kind === 'bit') {
         this.carried.add(item.id);
@@ -910,6 +935,14 @@ export class Quest {
     }
     if (this.table && this.carried.size && near(this.table.position.clone().setY(game.head.y), TABLE, 0.6)) this.assemble();
     if (this.pod && near(this.beside(this.pod.position).setY(game.head.y), 2.2, 1.1)) this.board();
+  }
+
+  // Det du fant, åpner noe i lobbyen, se laaser.js.
+  keepsake(kind) {
+    const { game } = this;
+    game.sound.once('nokkel');
+    game.say(kind === 'kassett' ? 'A game for the TV!' : 'The golden coconut!', 3.5);
+    earn(kind === 'kassett' ? 'retro' : 'duell');
   }
 
   assemble() {
@@ -963,6 +996,8 @@ export class Quest {
     if (!house || this.visited.has(house)) return;
     const { clues, game } = this;
     this.visited.add(house);
+    // Spillkassetten ligger i det andre trygge huset du går inn i, og blir liggende der til du tar den.
+    if (clues.secrets.get(house) !== 'prank' && ++this.safe === 2 && !isOpen('retro')) this.addItem('kassett', this.middle(house, 0.7).add(new THREE.Vector3(0.7, 0, 0.5)));
     if (this.core) return;
     if (clues.secrets.get(house) === 'kjerne' && (this.help.on || this.help.hinted || !clues.dodge(this.visited))) {
       // Først nå ser du den. Utenfra er alle husene like mørke.

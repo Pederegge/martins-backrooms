@@ -3,7 +3,7 @@
 // På hver plass sitter det noen: { name, ape, human, read }. read svarer med knappene som holdes akkurat nå, { x, y, a, b, c }.
 // Har den ingen read, er det en bot, og spillet tenker for den. Skal en ekte spiller et annet sted ta over for en bot, er det nok å
 // kalle join med en plass som leser knappene derfra. Spillene går i faste skritt og har eget frø, så begge sider regner ut det samme.
-import { C, Pixels, W, drawApe } from './piksler.js';
+import { C, H, Pixels, W, drawApe } from './piksler.js';
 import { cheer, idle, lookOf, sulk } from './aper.js';
 import { Brawl } from './slaass.js';
 import { Tennis } from './tennis.js';
@@ -17,9 +17,9 @@ const REST = 5;             // sekunder mellom kampene når bare botene spiller
 const NOTHING = {};
 
 export class Console {
-  // say får navnet på alt som skjer og skal høres. onRun får { key, score, wins } når en rekke med seire er over.
-  constructor({ say = () => {}, onRun = () => {}, leader = () => null } = {}) {
-    Object.assign(this, { say, onRun, leader, seats: [null, null], minds: [{}, {}], screen: new Pixels(), time: 0, behind: 0, ticks: 0, state: 'title', pick: 0, wait: 0, run: { score: 0, wins: 0 }, losses: 0, was: {}, paused: false, waiting: false });
+  // say får navnet på alt som skjer og skal høres. empty svarer ja når det ikke står noen kassett i. onRun får { key, score, wins } når en rekke med seire er over.
+  constructor({ say = () => {}, onRun = () => {}, leader = () => null, empty = () => false } = {}) {
+    Object.assign(this, { say, onRun, leader, empty, seats: [null, null], minds: [{}, {}], screen: new Pixels(), time: 0, behind: 0, ticks: 0, state: 'title', pick: 0, wait: 0, run: { score: 0, wins: 0 }, losses: 0, was: {}, paused: false, waiting: false });
     this.key = GAMES[0].key;
     this.draw();
   }
@@ -91,6 +91,7 @@ export class Console {
   step() {
     this.time += STEP;
     this.wait += STEP;
+    if (this.empty()) return;
     const ready = this.seats.every(Boolean) && !this.waiting;
     if (this.state === 'play') {
       if (!this.seats.every(Boolean)) return;
@@ -146,7 +147,8 @@ export class Console {
 
   draw() {
     const { screen: s } = this;
-    if (this.state === 'play') this.game.draw(s);
+    if (this.empty()) this.drawEmpty(s);
+    else if (this.state === 'play') this.game.draw(s);
     else if (this.state === 'menu') this.drawMenu(s);
     else if (this.state === 'result') this.drawResult(s);
     else this.drawTitle(s);
@@ -156,6 +158,22 @@ export class Console {
     s.clear(a);
     const move = (this.time * 14) % 32;
     for (let y = -1; y < 7; y++) for (let x = -1; x < 9; x++) if ((x + y) & 1) s.rect(x * 32 + move, y * 32 + move, 32, 32, b);
+  }
+
+  // Uten kassett er det bare snø på skjermen.
+  drawEmpty(s) {
+    s.clear(C.ink);
+    const t = Math.floor(this.time * 12);
+    for (let i = 0; i < 520; i++) {
+      const n = Math.abs(Math.sin((i + 1) * 12.9898 + t * 78.233) * 43758.5453) % 1;
+      const m = Math.abs(Math.sin((i + 1) * 39.346 + t * 11.135) * 24634.6345) % 1;
+      s.rect(Math.floor(n * W), Math.floor(m * H), 2 + (i % 5), 1, i % 3 ? C.slate : C.steel);
+    }
+    s.rect(28, 56, W - 56, 80, C.ink);
+    s.frame(28, 56, W - 56, 80, C.steel);
+    s.text('NO GAME', W / 2 + 1, 70, C.gold, { size: 4, align: 'center', shadow: C.wine });
+    s.text('SOMEONE LEFT IT IN', W / 2, 108, C.white, { align: 'center' });
+    s.text('A CROOKED HOUSE', W / 2, 120, C.white, { align: 'center' });
   }
 
   drawTitle(s) {

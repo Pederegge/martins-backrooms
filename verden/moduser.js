@@ -5,6 +5,7 @@ import { CELL } from './bane.js';
 import { PLACES, readTrip } from './lagret.js';
 import { ORDER } from './lett.js';
 import { Buttons } from './knapper.js';
+import { anyLocked, hintOf, isOpen, letGuestIn } from './laaser.js';
 import { BAD, DIM, LAMP, ON, blank, piece, write } from './teknikk.js';
 
 const STORE = 'chimps.rekorder';
@@ -92,12 +93,27 @@ export function tensionOf(game, least = 0.2) {
   return { tension: Math.min(1, tension), hunted };
 }
 
+// En liten hengelås, midt på x og y.
+function padlock(pen, x, y, colour) {
+  pen.fillStyle = pen.strokeStyle = colour;
+  pen.lineWidth = 5;
+  pen.beginPath();
+  pen.arc(x, y - 6, 9, Math.PI, 0);
+  pen.lineTo(x + 9, y + 1);
+  pen.moveTo(x - 9, y - 6);
+  pen.lineTo(x - 9, y + 1);
+  pen.stroke();
+  pen.fillRect(x - 15, y - 1, 30, 20);
+}
+
 // --- Tavla i lobbyen ---
 
-let chosen = 'gladiator';
-const [WIDE, ROW, TOP] = [1.5, 0.183, 0.34]; // meter
+let chosen = isOpen('gladiator') ? 'gladiator' : 'monsteret';
+const [WIDE, ROW, TOP] = [1.5, 0.183, 0.3]; // meter
+const HIGHEST = 2.47;        // så høyt når tavla. Over den går det en bjelke
 const DOTS = 512;            // punkter i bredden
 const NEAR = 2.6;            // så nær må du stå for å velge
+const SURE = 5;              // sekunder du har på deg til å trykke en gang til på skiltet for gjester
 
 // Portalen ved tavla. Kommer du tilbake fra en modus, er det den du kommer ut av.
 export const leadsBack = (portal, key) => portal.to === key || (isMode(portal.to) && isMode(key));
@@ -106,7 +122,10 @@ export class ModeBoard {
   constructor(quest, portal) {
     Object.assign(this, { quest, game: quest.game, portal });
     portal.to = chosen;
-    const high = TOP + MODES.length * ROW + 0.06;
+    // Nederst står skiltet for gjester, så lenge noe er låst.
+    this.guests = anyLocked();
+    const rows = MODES.length + (this.guests ? 1 : 0);
+    const high = TOP + rows * ROW + 0.04;
     const canvas = Object.assign(document.createElement('canvas'), { width: DOTS, height: Math.round((DOTS * high) / WIDE) });
     this.pen = canvas.getContext('2d');
     this.map = new THREE.CanvasTexture(canvas);
@@ -117,8 +136,8 @@ export class ModeBoard {
     const back = new THREE.Mesh(new THREE.BoxGeometry(WIDE + 0.1, high + 0.1, 0.05), new THREE.MeshBasicMaterial({ color: 0x0b0d0e }));
     back.position.z = -0.03;
     this.mesh.add(back, face);
-    this.mesh.position.set((portal.x + 0.5) * CELL + 2.05, 0.42 + high / 2, portal.y * CELL + 0.08);
-    this.list = MODES.map((_, i) => {
+    this.mesh.position.set((portal.x + 0.5) * CELL + 2.05, HIGHEST - high / 2, portal.y * CELL + 0.08);
+    this.list = Array.from({ length: rows }, (_, i) => {
       const mesh = piece('kontroll', 'knapp', { colour: LAMP, glow: 0.5, lit: 0, light: [0.4, 0.42, 0.4] });
       const place = new THREE.Vector3(WIDE / 2 - 0.14, high / 2 - TOP - (i + 0.5) * ROW, 0.022);
       mesh.position.copy(place);
@@ -138,32 +157,64 @@ export class ModeBoard {
     if (!near) buttons.clicked = false;
     if (i >= 0) this.choose(i);
     buttons.spring(delta);
-    MODES.forEach((m, n) => { this.list[n].material.uniforms.uGlow.value = (m.key === chosen ? 1.3 : 0.25) + this.list[n].down; });
+    MODES.forEach((m, n) => { this.list[n].material.uniforms.uGlow.value = (m.key === chosen ? 1.3 : isOpen(m.key) ? 0.25 : 0) + this.list[n].down; });
+    if (this.guests) this.list.at(-1).material.uniforms.uGlow.value = (this.sure > 0 ? 1.3 : 0.25) + this.list.at(-1).down;
+    if (this.sure > 0 && (this.sure -= delta) <= 0) this.draw();
+    if (this.locked !== anyLocked()) this.draw();
   }
 
   choose(i) {
     this.list[i].down = 1;
     this.game.sound.once('knapp');
-    chosen = this.portal.to = MODES[i].key;
+    if (i === MODES.length) { this.welcome(); return; }
+    const { key, name } = MODES[i];
+    this.onLook?.(key); // topplista for det du ser på, også når det er låst
+    if (!isOpen(key)) { this.game.say(`${name} is locked.\n${hintOf(key)}.`, 5); return; }
+    chosen = this.portal.to = key;
     this.draw();
-    this.game.say(`${MODES[i].name}\nWalk into the red portal.`, 4);
+    this.game.say(`${name}\nWalk into the red portal.`, 4);
+  }
+
+  // Gjester får slippe å spille seg fram. Man må trykke to ganger, så ingen gjør det ved et uhell.
+  welcome() {
+    const { game } = this;
+    if (!anyLocked()) return;
+    if (!(this.sure > 0)) { this.sure = SURE; this.draw(); return; }
+    this.sure = 0;
+    letGuestIn();
+    for (const t of game.bane.things) if (t.type === 'portal' && t.to === 'jungel') game.showOpen(t);
+    this.quest.lobby?.jungleSign();
+    game.sound.once('nokkel');
+    game.say('Everything is open!', 4);
+    this.draw();
   }
 
   draw() {
     const { pen, map } = this;
+    this.locked = anyLocked();
     const s = DOTS / WIDE;
     blank(pen, DOTS, map.image.height, '255, 122, 90');
-    write(pen, 'GAME MODES', DOTS / 2, 0.19 * s, 62, BAD, { align: 'center', weight: 800 });
+    write(pen, 'GAME MODES', DOTS / 2, 0.15 * s, 62, BAD, { align: 'center', weight: 800 });
     pen.fillStyle = DIM;
     pen.fillRect(28, (TOP - 0.03) * s, DOTS - 56, 3);
     MODES.forEach((m, i) => {
       const y = (TOP + (i + 0.5) * ROW) * s;
       const on = m.key === chosen;
-      const note = noteOf(m);
+      const open = isOpen(m.key);
+      const note = open ? noteOf(m) : hintOf(m.key);
       if (on) { pen.fillStyle = '#123524'; pen.fillRect(14, y - 0.43 * ROW * s, DOTS - 28, 0.86 * ROW * s); }
-      write(pen, m.name.toUpperCase(), 30, note ? y - 14 : y, 35, on ? ON : '#58b486', { weight: 700 });
-      if (note) write(pen, note.toUpperCase(), 30, y + 21, 23, on ? '#ffc46a' : '#a07c46');
+      write(pen, m.name.toUpperCase(), 30, note ? y - 11 : y, note ? 32 : 35, on ? ON : open ? '#58b486' : '#7d8583', { weight: 700 });
+      if (note) write(pen, note.toUpperCase(), 30, y + 17, open ? 23 : 21, on ? '#ffc46a' : open ? '#a07c46' : '#e0b45c');
+      if (!open) padlock(pen, DOTS - 104, y - 12, '#7d8583');
     });
+    if (this.guests) {
+      const y = (TOP + (MODES.length + 0.5) * ROW) * s;
+      pen.fillStyle = DIM;
+      pen.fillRect(28, y - 0.5 * ROW * s, DOTS - 56, 3);
+      const [big, small] = !this.locked ? ['WELCOME!', 'EVERYTHING IS OPEN'] : this.sure > 0 ? ['SURE?', 'PRESS ONE MORE TIME'] : ['JUST VISITING?', 'OPEN EVERYTHING FOR NOW'];
+      write(pen, big, 30, y - 8, 32, ON, { weight: 700 });
+      write(pen, small, 30, y + 20, 23, '#a07c46');
+    }
     map.needsUpdate = true;
   }
 

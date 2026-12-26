@@ -10,6 +10,7 @@ import * as look from './flater.js';
 import { shared } from './flater.js';
 import { LANTERN, SEAT } from './baat.js';
 import { Bazooka, HELP } from './bazooka.js';
+import { earn } from './laaser.js';
 import { ARMS, SORE, glide } from '../monstre/blekksprut.js';
 import { CRATE, HEAD, HULL, LOADED, MOST_ROCKETS } from './lett.js';
 import { bunch } from './uteting.js';
@@ -481,6 +482,7 @@ export class Ride {
     this.sound.once('jubel');
     game.shudder(1, 500);
     game.say('You sank it!', 4);
+    if (!this.sunk) earn('bossjakt');
   }
 
   get timed() { return this.stage === 'start' || (this.stage === 'fart' && !this.dead); } // klokka går til blekkspruten er død
@@ -1234,6 +1236,7 @@ export class Ride {
     game.words.visible = this.time > 1.4 && this.time < 3.2;
     if (this.time < 3.2) return;
     game.quest.lose();
+    this.sunk = true;
     this.restart();
   }
 
