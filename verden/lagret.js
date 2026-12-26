@@ -8,16 +8,16 @@ const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } ca
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* da begynner man forfra neste gang */ } };
 
 // Stedene i historien, med ord spilleren kjenner igjen.
-export const PLACES = { bum: 'The crooked houses', romskip: 'The spaceship', havet: 'The sea', ruinbyen: 'The ruined city', storm: 'The storm', oya: 'The island', kopiene: 'The copies', arena: 'The arena' };
+export const PLACES = { bum: 'The crooked houses', havet: 'The sea', ruinbyen: 'The ruined city', storm: 'The storm', oya: 'The island', kopiene: 'The copies', arena: 'The arena', romskip: 'The spaceship' };
 
 const names = (list) => (Array.isArray(list) ? list.filter((s) => typeof s === 'string') : []);
 
 const storeOf = (single) => (single ? SINGLE : STORE);
 
-// Rekkefølgen på banene er endret to ganger, og hver tur er merket med den den ble lagret i. Uten tall er den fra før 25. desember 2026.
-// Her står hvor turen fortsetter nå, så du aldri må gjennom noe du alt har klart. De skeive husene og romskipet lå før etter øya.
-const ROUTE = 3;
-const MOVED = { 1: { bum: 'kopiene', arena: 'kopiene', romskip: 'arena' }, 2: { bum: 'kopiene', romskip: 'arena' } };
+// Rekkefølgen på banene er endret tre ganger, og hver tur er merket med den den ble lagret i. Uten tall er den fra før 25. desember 2026.
+// Her står hvor turen fortsetter nå, så du aldri må gjennom noe du alt har klart. De skeive husene lå først etter øya, og romskipet har ligget både før havet og før arenaen.
+const ROUTE = 4;
+const MOVED = { 1: { bum: 'kopiene', arena: 'kopiene', romskip: 'arena' }, 2: { bum: 'kopiene', romskip: 'arena' }, 3: { romskip: 'havet' } };
 
 export const saveTrip = (trip, single = false) => write(storeOf(single), { ...trip, route: ROUTE });
 
@@ -33,7 +33,10 @@ export function readTrip(single = false) {
   const sword = t.sword && { owned: t.sword.owned === true, power: Number.isInteger(t.sword.power) ? t.sword.power : 0, blaster: t.sword.blaster === true };
   const time = Number.isFinite(t.time) && t.time > 0 ? t.time : 0; // sekunder du har spilt, bare i Ett liv
   const map = t.route === ROUTE ? t.map : MOVED[t.route ?? 1]?.[t.map] ?? t.map;
-  return { map, lives, time, core: t.core === true, sword: sword || null, stage: typeof t.stage === 'string' ? t.stage : null, skills: names(t.skills), waiting: names(t.waiting) };
+  // Er du forbi de skeive husene, har du strømkjernen. I eldre turer kom de senere.
+  const core = t.core === true || map !== 'bum';
+  const friends = Array.isArray(t.friends) ? t.friends.filter((id) => [0, 1, 2, 3].includes(id)) : null; // de som klarte seg i arenaen
+  return { map, lives, time, core, friends, sword: sword || null, stage: typeof t.stage === 'string' ? t.stage : null, skills: names(t.skills), waiting: names(t.waiting) };
 }
 
 // Du kom deg hjem. Neste gang begynner spillet forfra.

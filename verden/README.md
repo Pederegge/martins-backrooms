@@ -36,7 +36,7 @@ Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to
 
 ## Oppdraget
 
-Rekkefølgen er jungelen, Martins kart, bum-kartet, romskipet, havet, ruinbyen, stormen, øya, kopiene, arenaen og romjageren, og så jungelen igjen.
+Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, øya, kopiene, arenaen, romskipet og romjageren, og så jungelen igjen.
 
 - `rist.js`: ristingen i portalene og i superfarten. Omgivelsene rister, kontrollerne dirrer og det rumler, men hodet ditt holdes i ro.
 - `lett.js`: hvor lett spillet er. Tid, liv, luft, antall monstre, vakter og håndtak, og hvor rolig monsteret på den første banen er.

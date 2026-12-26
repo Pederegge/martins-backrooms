@@ -14,15 +14,17 @@ import { loadApes } from './ape.js';
 import { won } from './ett-liv.js';
 import { madeIt } from './lagret.js';
 
-const [CLIMB, TUNNEL, FLY, HYPER, HOME, CREDITS] = [7.5, 7, 32, 9, 11, 34]; // sekunder i hver del av turen. CREDITS er rulleteksten
+const [CLIMB, TUNNEL, FLY, HYPER, HOME] = [7.5, 7, 40, 9, 11]; // sekunder i hver del av turen
 const RISES = [3.1, 4.7]; // når cockpiten løfter seg opp rundt deg
 const SHUT = [4.8, 5.7];  // når kalesjen legger seg over deg
 const START = [-2.4, -2.9, -10]; // der jageren er når du ser den først
 const LETGO = [0.5, 2.6]; // sekunder ut i tunnelen: når romvesenet mister taket, og når vingene begynner å slå seg ut
 const LATE = 24;          // finner du ikke jorda på så lenge, gjør jageren det
 const COMES = 1.2;        // sekunder fra du sitter der til romvesenet er ved ruta
-const ROLLS = 7;          // sekunder hjemme før rulleteksten begynner
-const [AWAY, TALL] = [4.8, 10]; // hvor langt foran deg den er, og hvor lang, i meter
+const [ROLLS, CREDITS] = [4, 34]; // sekunder ut i verdensrommet før rulleteksten begynner, og hvor lenge den varer
+const [AWAY, TALL] = [30, 60]; // hvor langt foran jageren den er, og hvor lang, i meter. Steiner som er nærmere, går foran den
+const [LOW, HIGH] = [-1.5, 15]; // den kommer opp bak dashbordet, og er borte så høyt oppe
+const SETTLED = 7;        // sekunder hjemme før den varme musikken kommer
 const PATIENCE = 22;      // gjør du ikke noe, tar jageren det trinnet selv
 const TEXT = [
   ['Chimps', 96], ['', 60],
@@ -32,9 +34,7 @@ const TEXT = [
   // Lisensen (CC BY 4.0) krever at de som tok opp sjimpansene, er nevnt.
   ['Wild chimpanzee recordings (changed)', 34], ['Schel et al. 2013, PLoS ONE, CC BY 4.0', 34], ['', 40],
   // Lisensen krever at fiolinistene er nevnt.
-  ['Violin', 44], ['John Garner', 56], ['MinJi Kim', 56], ['Ko Donghwi (Team DR)', 56], ['Bach Violin Dataset, CC BY 3.0, edited', 32], ['', 90],
-  ['You made it home.', 64], ['', 30],
-  ['But they know where you live.', 64],
+  ['Violin', 44], ['John Garner', 56], ['MinJi Kim', 56], ['Ko Donghwi (Team DR)', 56], ['Bach Violin Dataset, CC BY 3.0, edited', 32],
 ];
 
 
@@ -103,6 +103,7 @@ export class Finale extends Film {
     this.fighter = new Fighter(game, this.cockpit.root);
     this.window = this.cockpit.window;
     this.crew = new Crew(game, this.cockpit.root, friends);
+    this.credits();
     for (const e of game.sound.emitters) game.sound.remove(e);
     // Nøkkelen først og den store knappen sist. Spakene og de andre knappene kommer i ny rekkefølge hver gang.
     const [key, left, right, a, b, c, launch] = this.cockpit.list;
@@ -145,7 +146,7 @@ export class Finale extends Film {
     this.turned = this.sun.clone();
   }
 
-  // Rulleteksten stiger opp mellom trærne foran deg mens dere er hjemme.
+  // Rulleteksten stiger opp mellom kometene foran jageren.
   credits() {
     const { pen, map } = canvasTexture(1024, 2048);
     pen.textAlign = 'center';
@@ -161,13 +162,14 @@ export class Finale extends Film {
     }
     map.anisotropy = 4;
     this.crawl = new THREE.Mesh(new THREE.PlaneGeometry(TALL / 2, TALL), new THREE.ShaderMaterial({
-      uniforms: { uMap: { value: map }, uFrom: { value: 0 }, uTo: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false,
-      vertexShader: 'varying vec2 vUv; varying float vY; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'uniform sampler2D uMap; uniform float uFrom, uTo; varying vec2 vUv; varying float vY; void main() { vec4 t = texture2D(uMap, vUv); gl_FragColor = vec4(t.rgb, t.a * smoothstep(uFrom, uFrom + 0.35, vY) * smoothstep(uTo, uTo - 0.6, vY));\n#include <colorspace_fragment>\n}',
+      uniforms: { uMap: { value: map }, uFrom: { value: 0 }, uTo: { value: 1 } }, transparent: true, depthWrite: false,
+      vertexShader: 'varying vec2 vUv; varying float vY; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vY = (modelMatrix[3].y + position.y); gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform sampler2D uMap; uniform float uFrom, uTo; varying vec2 vUv; varying float vY; void main() { vec4 t = texture2D(uMap, vUv); gl_FragColor = vec4(t.rgb, t.a * smoothstep(uFrom, uFrom + 2.0, vY) * smoothstep(uTo, uTo - 4.0, vY));\n#include <colorspace_fragment>\n}',
     }));
-    this.crawl.renderOrder = 890;
+    this.crawl.renderOrder = 5;
     this.crawl.visible = false;
-    this.home.group.add(this.crawl);
+    this.crawl.frustumCulled = false;
+    this.group.add(this.crawl);
     this.crawlMap = map;
   }
 
@@ -358,6 +360,7 @@ export class Finale extends Film {
     this.sunny.applyQuaternion(flight.away.getWorldQuaternion(new THREE.Quaternion()));
     this.sun.copy(this.sunny);
     if (part === 'fly') {
+      this.roll(time - ROLLS);
       if (time > FLY && !flight.threat()) this.find();
       return;
     }
@@ -373,6 +376,17 @@ export class Finale extends Film {
     game.sound.once('ping');
     game.shudder?.(0.6, 120);
     game.say('Hit LAUNCH!', 5);
+  }
+
+  // Teksten følger jageren, så den kan leses mens du styrer.
+  roll(t) {
+    const { crawl, group } = this;
+    crawl.visible = t > 0 && t < CREDITS;
+    if (!crawl.visible) return;
+    const span = TALL + HIGH - LOW;
+    crawl.position.set(0, LOW - TALL / 2 + (t / CREDITS) * span, -AWAY);
+    crawl.material.uniforms.uFrom.value = group.position.y + LOW;
+    crawl.material.uniforms.uTo.value = group.position.y + HIGH;
   }
 
   // Steinene tynnes ut, og jorda dukker opp et stykke unna kursen din.
@@ -409,32 +423,16 @@ export class Finale extends Film {
     this.music = 'jungel';
     this.crew.dispose();
     this.home = new Homecoming(this.game, this.friends);
-    this.credits();
   }
 
   visit(delta) {
-    const { game, crawl } = this;
+    const { game, home } = this;
     if (game.light) return; // lyset er pause her også
     this.time += delta;
-    this.home.update(delta);
-    const text = this.time - ROLLS;
-    this.home.evening(smooth(text, 0, CREDITS * 0.8));
-    if (text > 0) {
-      // Teksten står fast der du så da den begynte, så du kan gå og leke mens den går.
-      if (!crawl.visible) {
-        crawl.visible = true;
-        this.music = 'hjem';
-        const way = Math.atan2(game.forward.x, game.forward.z);
-        crawl.position.set(game.head.x + AWAY * Math.sin(way), 0, game.head.z + AWAY * Math.cos(way));
-        crawl.rotation.y = way + Math.PI;
-        this.floor = game.head.y - 0.55;
-        crawl.material.uniforms.uFrom.value = this.floor;
-        crawl.material.uniforms.uTo.value = this.floor + 3;
-      }
-      crawl.position.y = this.floor - TALL / 2 + (text / (CREDITS - 4)) * (TALL + 1);
-    }
-    this.fade(Math.max(1 - smooth(this.time, 0.4, 2.2), smooth(text, CREDITS - 2, CREDITS - 0.2)));
-    if (text > CREDITS) game.finish();
+    home.update(delta);
+    this.music = home.music ?? (this.time > SETTLED ? 'hjem' : 'jungel');
+    this.fade(Math.max(1 - smooth(this.time, 0.4, 2.2), home.dark));
+    if (home.done) game.wakeInLobby();
   }
 
   // Jorda kommer mot deg med natta først. Så går sola opp bak kanten, og du flyr inn over dagen.

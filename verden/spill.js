@@ -239,7 +239,7 @@ export class Game {
       this.opened.clear();
       this.quest = new Quest(this, Boolean(travelling || single));
       const { resume } = this;
-      if ((!travelling || single) && resume) Object.assign(this.quest, { core: resume.core, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
+      if ((!travelling || single) && resume) Object.assign(this.quest, { core: resume.core, survivors: resume.friends, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
       if (single) Object.assign(this.quest, { single: true, lives: 1, run: resume?.time ?? 0 });
     }
     this.bane = bane;
@@ -698,7 +698,22 @@ export class Game {
       clearTimeout(late);
       if (this.travelling === trip) this.travelling = null;
     }
-    this.arrive(trip.plain);
+    if (portal.wakes) {
+      // Alt begynner på nytt, og de har tatt det du hadde med deg.
+      this.resetSword?.({ owned: false, power: 0 });
+      this.keepSkills?.([], []);
+      this.wake();
+    } else this.arrive(trip.plain);
+  }
+
+  // En ny UFO har tatt deg hjemme i jungelen. Du våkner på bordet i lobbyen igjen, uten introen.
+  wakeInLobby() {
+    this.quest.finale?.dispose();
+    this.quest.finale = null;
+    this.startTrip('kart', { to: 'martins-kart', again: true, wakes: true });
+    this.trip.time = DARKNESS[0]; // det er mørkt alt
+    this.veil.visible = true;
+    this.veil.material.opacity = 1;
   }
 
   // Henter kartet en portal fører til, og åpner det.

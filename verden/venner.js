@@ -17,6 +17,7 @@ const SCARY = 3.4;           // kommer et monster nærmere enn dette, flytter de
 const BEAMED = 2.2;          // sekunder i strålen
 const SEATS = [[0.75, 0.6], [-0.75, 0.2], [0.3, -1.5], [-0.3, -2.3]]; // der de sitter på jageren, til siden og framover, i meter
 const LEAP = 0.7;
+const LEAPS = 7;             // så nær porten må du være før de hopper gjennom
 
 const V = (...a) => new THREE.Vector3(...a);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -56,7 +57,7 @@ export class Beam {
 }
 
 export class Friends {
-  // spots er der de sitter når du kommer, som [x, z] i meter, og ids hvem av dem som er med.
+  // spots er der de sitter når du kommer, som [x, z] i meter, eller null når de er rundt deg. ids er hvem av dem som er med.
   // ways er veien rundt murene på kart som ikke har ruter, light lyset på dem, og perches stammene de kan klatre i.
   constructor(quest, spots, { home, ids = FRIENDS.map((f) => f.id), ways = null, light = null, perches = null }) {
     this.quest = quest;
@@ -81,7 +82,8 @@ export class Friends {
     loadApes().then((file) => {
       if (this.gone) return;
       this.file = file;
-      for (const id of this.ids) if (spots[id]) this.add(id, ...spots[id]);
+      for (const id of this.ids) if (!spots || spots[id]) this.add(id, ...(spots?.[id] ?? [home.x, home.z]));
+      if (!spots) this.gather(home);
       game.cold = true;
     }).catch((error) => { console.error(error); game.onTrouble?.(error); });
   }
@@ -151,6 +153,7 @@ export class Friends {
     const { game } = this;
     if (!this.mates.length) return;
     this.clock += delta;
+    if (this.gate) this.pass();
     const fighting = this.quest.fight?.state === 'slag';
     if (fighting) this.hunt(delta);
     else { this.wait = FIRST; this.calm(); }
@@ -277,6 +280,25 @@ export class Friends {
 
   // Du klarte en bølge. De som ble slått, kommer seg.
   rest() { for (const mate of this.left) { mate.health = HEALTH; if (!mate.aloft) mate.begin('hop'); } }
+
+  // Ut porten: de løper dit og venter på deg, og hopper gjennom når du kommer.
+  leave(gate) {
+    this.stay = { x: gate.x, z: gate.z + (gate.z < this.game.head.z ? 1.6 : -1.6) };
+    this.place.home.r = 0.8;
+    this.gate = gate;
+  }
+
+  pass() {
+    const { gate, game } = this;
+    if (gap(game.head, gate) > LEAPS) return;
+    for (const mate of [...this.left]) {
+      if (gap(mate, gate) > 5 || (this.passed ?? -9) > this.clock - 0.35) continue;
+      this.passed = this.clock;
+      this.mates.splice(this.mates.indexOf(mate), 1);
+      mate.dispose();
+      game.sound.from('gjennom', [gate.x, 1.2, gate.z], { level: 0.7, rate: 1.3, reach: 5 });
+    }
+  }
 
   // Alle sammen er i strålen, også du.
   snatch() { for (const mate of this.left) { mate.leave(); mate.taken = 0.3 * mate.id; } }

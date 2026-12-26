@@ -20,7 +20,7 @@ import { fighterModel } from './jager.js';
 import { Dive } from './hav.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
-import { Escape } from './nedskutt.js';
+import { Friends } from './venner.js';
 import { hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
 import { CHAINS, HIDDEN, isSecret } from './skjult.js';
@@ -42,6 +42,7 @@ const GRAB = 0.4;        // og så nær en hånd
 const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
 const FLIGHT = 0.24;     // sekunder tingen du tar, bruker på å fly inn i hånden
 const SLOT = 0.4;        // og så lenge bruker en nøkkelbit på å gli på plass
+const CLIMBS = 14;       // så nær jageren må du være før vennene klatrer opp på den, i meter
 const FAR = 58;          // meter fra porten til romjageren i romskipet
 const GREEN = '#46ff8c';
 const CALMLY = 2.5;      // sekunder fra porten åpner til klokka spinner ned
@@ -96,6 +97,7 @@ export class Quest {
     this.placed = new Set();
     this.key = false;     // nøkkelen er satt sammen
     this.core = false;    // strømkjernen til romjageren
+    this.survivors = null; // vennene som klarte seg i arenaen. Før det er alle med
     this.lives = LIVES;
     this.single = false;  // modusen Ett liv, se ett-liv.js
     this.run = 0;         // sekunder du har spilt i den
@@ -171,6 +173,7 @@ export class Quest {
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') {
         this.makePod(at(t));
+        this.crew(at(t));
       }
       if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
     }
@@ -224,7 +227,7 @@ export class Quest {
     if (!key || key === 'martins-kart' || isMode(key) || isSecret(key)) return;
     const { sword } = game;
     saveTrip({
-      map: key, lives, core, stage, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
+      map: key, lives, core, stage, friends: this.survivors, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
       sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned) },
     }, this.single);
   }
@@ -271,7 +274,6 @@ export class Quest {
       this.items = this.items.filter((i) => !['sverddel', 'blaster'].includes(i.kind));
       game.clearFoes?.();
       if (game.targets) game.targets.length = 0;
-      if (this.pod) this.pod.visible = false;
       this.fight.dispose();
       this.fight = new Fight(this, this.fight.spot);
     }
@@ -496,6 +498,15 @@ export class Quest {
     this.lightPod();
   }
 
+  // Vennene som klarte seg i arenaen, er med deg gjennom skipet. Er jageren klar, løper de foran og klatrer opp på den.
+  crew(pod) {
+    const { game, bane } = this;
+    const { x, y } = bane.start();
+    this.friends = new Friends(this, null, { home: { x: (x + 0.5) * CELL, z: (y + 0.5) * CELL, r: 3 }, ids: this.survivors ?? undefined });
+    this.friends.scares = () => game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0).map((m) => m.hunter);
+    this.friends.ready = () => this.unlocked && Math.hypot(pod.x - game.head.x, pod.z - game.head.z) < CLIMBS;
+  }
+
   // Det stedet på jageren som er nærmest deg. Den er lang, med nesa mot +z.
   beside({ x, y, z }) { return new THREE.Vector3(x, y, THREE.MathUtils.clamp(this.game.head.z, z - 3, z + 5)); }
 
@@ -632,6 +643,7 @@ export class Quest {
     this.knock();
     this.fight?.update(delta);
     if (!this.fight) this.friends?.update(delta);
+    if (this.friends?.ready?.() && !this.friends.ride) this.friends.aboard(this.pod);
     this.dive?.update(delta);
     this.chapter?.update(delta);
     this.lobby?.update(delta);
@@ -813,7 +825,6 @@ export class Quest {
 
   board() {
     const { game } = this;
-    if (this.fight && !this.fight.landed) return;
     if (!this.unlocked) {
       if (this.time - (this.told ?? -99) > 8) game.say(this.core ? 'Find the fuel cells!' : 'It needs a power core.', 4);
       this.told = this.time;
@@ -821,7 +832,7 @@ export class Quest {
     }
     this.tempo.finish();
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
-    this.finale = this.fight ? new Finale(game, this.friends.ids) : new Escape(game); // fra romskipet kommer du ikke langt
+    this.finale = new Finale(game, this.friends.ids);
   }
 
   // Går du inn i et prankhus, blir du spist.
