@@ -52,7 +52,7 @@ export class Survival extends Secret {
     const { bane } = quest;
     bane.trunks = [];
     super(quest, { hello: '', nuggets: [], slings: { list: ROPES, ...bane.vines } });
-    this.hello = 'Guard the giant banana!\nMonsters come at night.';
+    this.hello = 'Guard the golden coconut!\nMonsters come at night.';
     setAside(quest);
     openList(KEY);
     this.night = new Nightfall(this, (step) => (step === NIGHT ? 0 : PACE));
@@ -128,7 +128,7 @@ export class Survival extends Secret {
     core.hop = { x: core.x, z: core.z, h: core.h, to: best, time: 0 };
     core.fall = 0;
     this.game.sound?.from('sjimp-glad', [core.x, core.h, core.z], { level: 0.9, rate: 1.3, reach: 9 });
-    this.game.say('The banana jumps\nto your highest floor!', 3.5);
+    this.game.say('The coconut jumps\nto your highest floor!', 3.5);
   }
 
   hop(delta) {
@@ -159,7 +159,7 @@ export class Survival extends Secret {
     if (core.fall) {
       core.fall += delta * 9;
       core.h = Math.max(core.to, core.h - core.fall * delta);
-      if (core.h === core.to) { core.fall = 0; this.bitten(Math.min(30, 3 + 3 * (core.from - core.to))); game.sound?.from('kroppsfall', [core.x, core.h, core.z], { level: 1.3, rate: 0.7, reach: 9 }); this.horde.dust(core.x, core.h, core.z, 1.2); if (this.health > 0) game.say('The banana fell!', 3); }
+      if (core.h === core.to) { core.fall = 0; this.bitten(Math.min(30, 3 + 3 * (core.from - core.to))); game.sound?.from('kroppsfall', [core.x, core.h, core.z], { level: 1.3, rate: 0.7, reach: 9 }); this.horde.dust(core.x, core.h, core.z, 1.2); if (this.health > 0) game.say('The coconut fell!', 3); }
     }
     this.shiver = Math.max(0, (this.shiver ?? 0) - delta * 2.5);
     statue.position.set(core.x, core.h, core.z);
@@ -176,7 +176,7 @@ export class Survival extends Secret {
     this.shiver = 1;
     const { core, game } = this;
     if (foe) game.sound?.from('bit', [core.x, core.h + 0.8, core.z], { level: 1, rate: 0.9 + 0.2 * Math.random(), reach: 8 });
-    if (this.health > 0 && this.time - (this.warned ?? -99) > 14) { this.warned = this.time; game.say('They are eating the banana!', 2.5); }
+    if (this.health > 0 && this.time - (this.warned ?? -99) > 14) { this.warned = this.time; game.say('They are eating the coconut!', 2.5); }
     if (this.health <= 0) this.lost();
   }
 
@@ -215,7 +215,7 @@ export class Survival extends Secret {
     this.over = true;
     game.sound?.from('kroppsfall', [this.core.x, this.core.h, this.core.z], { level: 1.3, rate: 0.6, reach: 9 });
     const place = this.list();
-    const words = `${this.better ? 'New record!' : place ? `Number ${place} on the list!` : 'The banana is gone!'}\n${nights} ${nights === 1 ? 'night' : 'nights'}. Try again!`;
+    const words = `${this.better ? 'New record!' : place ? `Number ${place} on the list!` : 'The coconut is gone!'}\n${nights} ${nights === 1 ? 'night' : 'nights'}. Try again!`;
     this.better = false;
     // Alt begynner på nytt mens det er mørkt.
     this.safe = this.starting;
@@ -288,7 +288,7 @@ export class Survival extends Secret {
   }
 
   get lines() {
-    const banana = `banana ${Math.ceil(this.health)}`;
+    const banana = `coconut ${Math.ceil(this.health)}`;
     if (this.state === 'natt') return [banana, `${this.horde.left} left`];
     const s = Math.ceil(this.night.daylight);
     return [`Day ${this.nights + 1} ${banana}`, s ? `Dark in ${s}` : this.state === 'morgen' ? 'Well done' : 'Get ready'];

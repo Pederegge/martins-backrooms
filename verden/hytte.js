@@ -590,7 +590,7 @@ export class Hut {
     const { game, spot } = this;
     const { need, cost, paint } = PARTS[this.chosen];
     if (held && !paint) return true;
-    if (!this.open(this.chosen)) { if (!held) game.say(`Find ${need} golden bananas first!`, 2.5); return true; }
+    if (!this.open(this.chosen)) { if (!held) game.say(`Find ${need} golden coconuts first!`, 2.5); return true; }
     if (this.parts.size >= MOST) { if (!held) game.say('Your base is full!', 2.5); return true; }
     if (!spot || !this.fits(spot)) return true;
     if (!this.stuff.pay(cost)) { if (!held) { game.sound?.once('knapp'); game.shudder?.(0.2, 60, 'R'); this.short = this.time + 0.5; this.stuff.lacks(cost); } return true; }

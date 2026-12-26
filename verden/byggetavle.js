@@ -122,7 +122,7 @@ export class Board {
     pen.fillStyle = '#ffeec4';
     pen.textAlign = 'left';
     pen.font = `800 44px ${FONT}`;
-    pen.fillText(open(chosen) ? p.name : `Find ${p.need} bananas`, 22, top + 40, stock && open(chosen) ? 300 : W - 40);
+    pen.fillText(open(chosen) ? p.name : `Find ${p.need} coconuts`, 22, top + 40, stock && open(chosen) ? 300 : W - 40);
     if (stock) {
       // Det den koster, til høyre for navnet. Det du mangler, er rødt.
       let x = W - 24;

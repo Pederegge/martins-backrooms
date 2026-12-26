@@ -43,7 +43,7 @@ export class Wilderness extends Secret {
 
   get mood() { return this.stump?.on ? { tension: 0.8, hunted: false } : { tension: Math.max(0.12 + 0.12 * night.value, 0.6 * (this.tag?.heat ?? 0)), hunted: false }; }
 
-  get lines() { return this.tag?.lines ?? ['Bananas', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
+  get lines() { return this.tag?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
 
   // Huskene i basen er tau som alle andre, så tauene lages på nytt når det kommer en til.
   hang(swings) {
@@ -59,7 +59,7 @@ export class Wilderness extends Secret {
 
   foundBanana(many) {
     const part = PARTS.find((p) => p.need === many);
-    this.game.say(many === BANANAS.length ? 'Every golden banana!' : part ? `Banana ${many} of ${BANANAS.length}\nYou can build: ${part.name}!` : `Banana ${many} of ${BANANAS.length}`, 3.5);
+    this.game.say(many === BANANAS.length ? 'Every golden coconut!' : part ? `Coconut ${many} of ${BANANAS.length}\nYou can build: ${part.name}!` : `Coconut ${many} of ${BANANAS.length}`, 3.5);
     if (part && this.hut.on) this.hut.drawBoard();
     this.tag.life.cheer(this.game.head, 14);
     this.quest.refresh();
