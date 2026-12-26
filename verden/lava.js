@@ -144,7 +144,11 @@ function lavaMaterial() {
 function cave() {
   const [rows, cols] = [46, 150];
   const [position, uv, tint, index] = [[], [], [], []];
-  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+  // Bildet legges fra siden på veggene og ovenfra i taket. Raden de møtes i, står to ganger.
+  const turn = 21;
+  for (let row = 0; row <= rows + 1; row++) for (let i = 0; i <= cols; i++) {
+    const above = row > turn;
+    const j = above ? row - 1 : row;
     const a = (i / cols) * Math.PI * 2;
     const t = j / rows;
     const n = (i % cols) + j * 211;
@@ -154,10 +158,10 @@ function cave() {
     const r = (41 - bump * 1.2) * Math.max(0, Math.cos(Math.max(0, t - 0.15) * 1.84)) ** 0.8;
     const y = -2 + 30 * Math.sin(t * 1.5) - (t > 0.5 ? 0.7 * roll(n + 7) + 0.9 * Math.sin(a * 5 + t * 12) * Math.sin(a * 3 - t * 19) : 0);
     position.push(30 + Math.sin(a) * r, y, 36 + Math.cos(a) * r * 1.1);
-    uv.push((i / cols) * 48, t * 16);
-    const k = (0.8 + 0.3 * roll(n * 3)) * (0.04 + 1.05 * Math.exp(-Math.max(0, y) * 0.17)) * (1 - 0.88 * Math.min(1, Math.max(0, t - 0.3) * 2.5)) * (1.15 - 0.6 * ledge);
+    if (above) uv.push(Math.sin(a) * r * 0.21, Math.cos(a) * r * 0.23); else uv.push((i / cols) * 56, y * 0.22);
+    const k = (0.8 + 0.3 * roll(n * 3)) * (0.04 + 1.05 * Math.exp(-Math.max(0, y) * 0.17)) * (1 - 0.88 * Math.min(1, Math.max(0, t - 0.3) * 2.5)) * (1.15 - 0.6 * ledge) * (0.12 + 0.88 * THREE.MathUtils.smoothstep(r, 4, 24));
     tint.push(k, k * 0.9, k * 0.88);
-    if (i < cols && j < rows) { const q = j * (cols + 1) + i; index.push(q, q + cols + 1, q + 1, q + 1, q + cols + 1, q + cols + 2); }
+    if (i < cols && row <= rows && row !== turn) { const q = row * (cols + 1) + i; index.push(q, q + cols + 1, q + 1, q + 1, q + cols + 1, q + cols + 2); }
   }
   const g = new THREE.BufferGeometry();
   for (const [name, list, size] of [['position', position, 3], ['uv', uv, 2], ['tint', tint, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
@@ -169,6 +173,14 @@ function cave() {
     const n = [0, 1, 2].map((c) => normal.array[i * 3 + c] + normal.array[(i + cols) * 3 + c]);
     const l = Math.hypot(...n) || 1;
     for (const k of [i, i + cols]) normal.setXYZ(k, n[0] / l, n[1] / l, n[2] / l);
+  }
+  // Oppe i taket er buktene svakere i lyset, ellers ser fjellet ut som tøy.
+  const v = new THREE.Vector3();
+  for (let i = 0; i < normal.count; i++) {
+    const [x, y, z] = position.slice(i * 3, i * 3 + 3);
+    const much = 0.72 * THREE.MathUtils.smoothstep(y, 8, 20);
+    v.fromBufferAttribute(normal, i).multiplyScalar(1 - much).addScaledVector(new THREE.Vector3(30 - x, 4 - y, 36 - z).normalize(), much).normalize();
+    normal.setXYZ(i, v.x, v.y, v.z);
   }
   return g;
 }
