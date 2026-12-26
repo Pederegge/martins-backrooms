@@ -116,12 +116,15 @@ export class Friends {
   refresh() { this.guide = this.ways ? null : new Hunter(this.quest.bane); }
 
   // Du er flyttet, og de er med. De som er nærmere enn beyond, blir der de er.
+  // De står ved siden av deg og bak, så du ser hvor du er.
   gather({ x, z }, beyond = 0) {
+    const { forward } = this.game;
+    const back = Math.atan2(-forward.x, -forward.z);
     for (const [i, mate] of this.mates.entries()) {
       if (gap(mate, { x, z }) < beyond) continue;
       mate.leave();
       for (let k = 0; k < 16; k++) {
-        const [a, r] = [i * 1.7 + k * 0.8, 1.4 + 0.1 * k];
+        const [a, r] = [back + (i % 2 ? 1 : -1) * (0.55 + 0.9 * (i >> 1) + 0.25 * (k % 7)), 1.5 + 0.1 * k];
         const at = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r };
         if (!this.free(at.x, at.z)) continue;
         Object.assign(mate.chimp, at, { ground: this.place.ground(at.x, at.z) });

@@ -136,6 +136,7 @@ export class Quest {
     const { game } = this;
     this.bane = bane;
     this.time = 0;
+    this.hurried = undefined;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     this.items = [];
@@ -207,7 +208,7 @@ export class Quest {
       // Det er mørkt til brillene vet hvor du er, og så begynner introen.
       game.veil.visible = true;
       game.veil.material.opacity = 1;
-    } else if (!back && !game.travelling?.target.wakes) this.greet();
+    } else if (!back && !game.journey?.target.wakes) this.greet();
   }
 
   // Det du hadde med deg da du kom til banen. Er alle livene brukt opp, begynner banen på nytt med akkurat dette.
@@ -716,7 +717,7 @@ export class Quest {
     if (this.spin <= 0) return;
     if (Math.floor(before / 0.11) !== Math.floor(this.spin / 0.11)) { game.flat?.('klikk', 0.35); game.shudder(0.25, 25, 'L'); }
     this.slack = this.over * Math.max(0, 1 - this.spin / SPIN) ** 2;
-    if (this.spin >= SPIN) { this.slack = 0; game.say('Hurry!', 2); }
+    if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; game.say('Hurry!', 2); }
   }
 
   // Kommer du til en stengt port, får du vite hva den venter på.
@@ -760,7 +761,7 @@ export class Quest {
     const before = this.left;
     this.left = Math.max(0, this.left - delta);
     if (before > HURRY && this.left <= HURRY) {
-      game.say('1 minute left!', 3);
+      if (!(this.time - this.hurried < 12)) game.say('1 minute left!', 3); // du har nettopp hørt at det haster
       game.sound.once('alarm');
     }
     if (this.left) return;

@@ -893,6 +893,7 @@ export class Game {
         this.place(this.bane.start());
       }
       this.readControllers(move);
+      this.byStick = move.lengthSq() > 0;
     } else {
       const down = (...codes) => codes.some((c) => this.keys.has(c));
       move.set(down('KeyD') - down('KeyA'), down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp'));

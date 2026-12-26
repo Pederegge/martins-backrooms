@@ -7,7 +7,7 @@ import { wear } from './pynt.js';
 
 const APART = 0.75;      // så langt fra hverandre holder de seg når de går
 const [STROLL, RUN, CATCH] = [1.5, 2.7, 4]; // meter i sekundet: når de rusler, leker og skal ta deg igjen
-const FACE = 0.72;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem
+const FACE = 0.98;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem
 const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så lenge klemmen varer
 const FALL = 7;          // hvor fort de kommer ned hvis de slipper taket
 const CALLS = ['sjimp-klynk2', 'sjimp-glad', 'sjimp-rop'];
@@ -158,7 +158,7 @@ export class Mate {
     }
     const near = gap(eye, chimp);
     if (near < FACE && near > 0.01 && this.act?.name !== 'seek' && !this.act?.held) {
-      const go = Math.min(FACE - near, 1.2 * delta) / near;
+      const go = Math.min(FACE - near, 2.4 * delta) / near;
       const [x, z] = [chimp.x + (chimp.x - eye.x) * go, chimp.z + (chimp.z - eye.z) * go];
       if (place.free(x, z)) Object.assign(chimp, { x, z });
     }

@@ -309,9 +309,10 @@ export class Slings {
   // Første gang du kommer bort til et tau, får du vite hvordan man griper.
   hint() {
     const { game } = this;
-    if (known || this.told > this.time || game.note.visible) return;
+    if (known || this.tips >= 2 || this.told > this.time || game.note.visible) return;
     if (!this.list.some((s) => Math.hypot(s.end.x - game.head.x, s.end.z - game.head.z) < TIP && Math.abs(s.end.y - game.head.y) < 2.5)) return;
     this.told = this.time + 14;
+    this.tips = (this.tips ?? 0) + 1;
     game.say(game.inVR ? 'Squeeze the side button\nto grab. Let go to fly!' : 'Hold V to grab.\nLet go to fly!', 5);
   }
 
