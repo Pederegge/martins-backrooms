@@ -369,7 +369,7 @@ class Coconut extends Throwing {
 
   update(delta, hands) {
     this.wait -= delta;
-    if (!this.game.inVR && !this.held.mus && this.wait <= 0) this.take('mus');
+    if (!this.game.inVR && !this.game.entering && !this.held.mus && this.wait <= 0) this.take('mus');
     super.update(delta, hands);
     this.held.mus?.position.set(0.34, -0.3, -0.8).applyMatrix4(this.game.camera.matrixWorld);
   }
@@ -450,7 +450,15 @@ export class Coconuts {
     game.sound.prepare?.('kokos', 'kast', 'horn', 'jubel', 'ping', 'eksplosjon', 'metall', 'skrogslag', 'nokkel', 'publikum-gisp', 'publikum-bra');
   }
 
-  get hello() { return this.game.inVR ? 'Squeeze to grab a coconut.\nThrow it at the gong!' : 'Click to throw.\nHit the gong!'; }
+  get hello() { return ''; } // teach sier det når vi vet om du har briller på
+
+  // Hvordan man kaster. Starter du fra forsiden, er kapittelet laget før brillene er i gang.
+  teach() {
+    const { game } = this;
+    if (game.entering || this.told === game.inVR) return;
+    this.told = game.inVR;
+    if (this.state === 'klar') game.say(game.inVR ? 'Squeeze to grab a coconut.\nThrow it at the gong!' : 'Click to throw.\nHit the gong!', 6);
+  }
 
   fresh(name) { return { name, score: 0, streak: 0, hits: 0, thrown: 0 }; }
 
@@ -590,6 +598,7 @@ export class Coconuts {
     for (const t of [...this.targets]) if (t.update(delta)) { t.remove(); this.targets.splice(this.targets.indexOf(t), 1); }
     this.marks.update(delta);
     this.swingGong(delta);
+    this.teach();
     if (this.state === 'teller') this.count(delta);
     else if (this.state === 'runde') this.play(delta);
     else if (this.state === 'slutt' && (this.wait -= delta) <= 0) this.state = 'klar';
