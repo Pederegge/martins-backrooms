@@ -20,6 +20,8 @@ import { Traces } from './avtrykk.js';
 import { Comfort } from './komfort.js';
 import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
+import { card } from './metall.js';
+import { PictureStore } from './bildelager.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -111,6 +113,8 @@ export class Game {
     this.camera.add(this.veil, this.words, this.note);
     this.comfort = new Comfort(this.camera);
     this.arrivals = new Arrivals(this);
+    this.pictures = new PictureStore(this.renderer);
+    card.renderer = this.renderer;
     this.tag = new NameTag(this.scene);
     this.flying = false; // slås på ved datamaskinen bak speilet
     this.quest = null; // oppdraget følger med fra kart til kart
@@ -235,6 +239,7 @@ export class Game {
       this.journey = null;
       this.close();
     }
+    this.pictures.begin();
     const world = await buildWorld(bane, this.renderer);
     if (travelling) {
       if (this.trip !== travelling) {
@@ -547,6 +552,7 @@ export class Game {
       if (this.trip || this.cold) this.walls.release();
       else this.walls.update(delta, this.head);
     }
+    if (this.cold && this.warmed === this.world && !(this.veil.visible && this.veil.material.opacity > 0.95)) { this.cold = false; this.arrivals.search(now); } // midt i spillet: litt om gangen
     if (this.cold) this.warm();
     this.screening.update(delta, this.head, this.trip?.kind === 'slutt');
     this.arrivals.update(now);
@@ -586,6 +592,8 @@ export class Game {
       o.visible = visible;
       o.frustumCulled = culled;
     }
+    if (this.warmed !== this.world) this.pictures.tidy(scene, shared);
+    this.warmed = this.world;
     this.arrivals.reset();
     target.dispose();
   }

@@ -1,5 +1,6 @@
 // Regner ut hvilke ruter på Martins kart som ser hverandre, til bakvegg.js. Kjøres når gulv eller vegger er endret:
 //     node verden/verktoy/sikt.cjs        (trenger playwright)
+// 26.12.2026 ble 392 par lagt til for hånd etter å ha sammenlignet bilder med og uten skjuling fra alle rutene. Lages fila på nytt, må det gjøres igjen.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '../..');

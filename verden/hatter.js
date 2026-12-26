@@ -280,10 +280,15 @@ export function fitHat(figure, root, meshes) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3();
   const points = [];
-  for (const head of heads) for (let i = 0; i < head.geometry.attributes.position.count; i += 3) {
-    if (!onHead(head, bone, i)) continue;
-    points.push(bone.worldToLocal(head.localToWorld(head.getVertexPosition(i, new THREE.Vector3()))));
-    box.expandByPoint(points.at(-1));
+  const inBone = bone.matrixWorld.clone().invert();
+  for (const head of heads) {
+    const way = inBone.clone().multiply(head.matrixWorld); // én gang per del, for dette er tusenvis av punkter
+    const at = head.name.startsWith('Hodet') ? -1 : head.skeleton?.bones.indexOf(bone) ?? -1;
+    for (let i = 0; i < head.geometry.attributes.position.count; i += 3) {
+      if (!onHead(head, at, i)) continue;
+      points.push(head.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(way));
+      box.expandByPoint(points.at(-1));
+    }
   }
   if (!points.length) return null;
   const r = 0.4 * Math.min(box.max.x - box.min.x, box.max.z - box.min.z);
@@ -297,9 +302,8 @@ export function fitHat(figure, root, meshes) {
 }
 
 // Er hele kroppen sydd sammen til én form, er det bare det som følger hodet som skal måles.
-function onHead(mesh, bone, i) {
-  const at = mesh.skeleton?.bones.indexOf(bone) ?? -1;
-  if (at < 0 || mesh.name.startsWith('Hodet')) return true;
+function onHead(mesh, at, i) {
+  if (at < 0) return true;
   const { skinIndex, skinWeight } = mesh.geometry.attributes;
   for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === at && skinWeight.getComponent(i, k) > 0.6) return true;
   return false;
@@ -351,6 +355,7 @@ export class HatWall {
     }), 0.13, false);
     this.at = new THREE.Vector3();
     this.many = -1;
+    for (const kind of [...HATS.map((h) => h.kind), 'blades']) shape(kind); // nå, mens det er mørkt, for det tar tid første gang
     this.lent = new Map(); // hatter en av apene har på seg, og hvem
   }
 

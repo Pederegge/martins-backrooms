@@ -373,6 +373,7 @@ def furnish():
     bpy.ops.object.join()
     things = bpy.context.view_layer.objects.active
     things.name = 'ting'
+    boxes.append({'x': 15.3, 'z': 16.45, 'turn': 0.0, 'wide': 0.8, 'deep': 0.9, 'high': 0.68})  # usynlig: tetter lomma mellom reolen og stolen utenfor lobbyen, der man satte seg fast
     return things, boxes
 
 
