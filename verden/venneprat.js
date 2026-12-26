@@ -1,10 +1,12 @@
-// Latter og små utrop fra de fire apene, hver med sin egen stemme, og latteren til Mango. Lydene heter venn-<hvem>-<hva>.mp3.
+// Latteren til de fire apene, hver med sin egen, og latteren til Mango. Bare ekte opptak, aldri datastemmer. Lydene heter venn-<hvem>-latter<nr>.mp3.
+// Er de redde eller roper om hjelp, hører du ekte apeskrik. Alt annet er stille til vennene har fått ordentlige lyder.
 // chatter(game, 'pip', 'latter', stedet) eller chatter(game, vennen, 'latter'). Fra deg selv kommer det fra din egen munn.
 import * as THREE from 'three';
 
 const NAMES = ['bo', 'kiki', 'pip']; // samme nummer som i FRIENDS i apeliv.js
-const SAYS = ['latter', 'hei', 'jubel', 'kom', 'undring', 'redd', 'hjelp'];
-const HAS = { pip: SAYS, bo: SAYS, kiki: SAYS, deg: ['latter', 'jubel', 'undring', 'redd', 'hjelp'], mango: ['latter'] };
+const VOICES = ['pip', 'bo', 'kiki', 'deg', 'mango'];
+const APES = { redd: 'sjimp-klynk2', hjelp: 'sjimp-skrik' };
+const PITCH = { pip: 1.2, bo: 0.88, kiki: 1.08, deg: 1 };
 const LEVEL = { pip: 1, bo: 1.15, kiki: 1, deg: 0.6, mango: 0.8 };
 const [SAME, ANY] = [1.8, 0.7]; // så mange sekunder mellom hver gang den samme sier noe, og mellom to forskjellige. Rop om hjelp kommer alltid
 const LAUGHS = 0.45;            // så ofte ler en glad venn med sin egen latter i stedet for å rope som en ape
@@ -14,18 +16,17 @@ let last = -99;
 export const nameOf = (id) => NAMES[id];
 
 // Henter lydene, så de kommer med en gang.
-export function readyVoices(game, who = Object.keys(HAS)) {
-  game.sound?.prepare(...who.flatMap((w) => HAS[w].flatMap((what) => (what === 'latter' ? [`venn-${w}-latter1`, `venn-${w}-latter2`] : [`venn-${w}-${what}`]))));
-}
+export function readyVoices(game) { game.sound?.prepare(...VOICES.flatMap((w) => [`venn-${w}-latter1`, `venn-${w}-latter2`]), ...Object.values(APES)); }
 
-function speak(sound, who, what, at, rate = 1) {
-  if (!sound || !HAS[who]?.includes(what)) return false;
+function speak(sound, who, what, at) {
+  const ape = PITCH[who] && APES[what];
+  if (!sound || !VOICES.includes(who) || !(ape || what === 'latter')) return false;
   const now = sound.context.currentTime;
   if (now < last) { last = -99; said.clear(); } // en ny lydklokke
   if (what !== 'hjelp' && (now - last < ANY || now - (said.get(who) ?? -99) < SAME)) return false;
   last = now;
   said.set(who, now);
-  sound.from(`venn-${who}-${what}${what === 'latter' ? 1 + Math.floor(Math.random() * 2) : ''}`, at, { level: LEVEL[who], rate: rate * (0.97 + 0.06 * Math.random()), reach: who === 'deg' || who === 'mango' ? 2 : 5 });
+  sound.from(ape || `venn-${who}-latter${1 + Math.floor(Math.random() * 2)}`, at, { level: LEVEL[who], rate: (ape ? PITCH[who] : 1) * (0.97 + 0.06 * Math.random()), reach: who === 'deg' || who === 'mango' ? 2 : 5 });
   return true;
 }
 
