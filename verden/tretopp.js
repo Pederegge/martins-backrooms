@@ -45,11 +45,14 @@ const ROPES = [
   { x: 46.8, y: 17, z: 44, long: 6.8, wide: 2.8, way: [1, 0], phase: Math.PI },
   { x: 25, y: 16.6, z: 44, long: 6.45, wide: 2.8, way: [1, 0], phase: 1 },
   { x: 25, y: 19.1, z: 20, long: 6.45, wide: 2.8, way: [1, 0], phase: 2 },
-  { x: 41.2, y: 16.8, z: 59.7, long: 6.6, wide: 2.8, way: [1, 0], phase: 3 },
+  { x: 41.2, y: 16.8, z: 59.7, long: 6.6, wide: 3.1, // videre enn de andre, så du når det igjen fra den lille plassen
+    way: [1, 0], phase: 3 },
   { x: 12.5, y: 18.6, z: 19.4, long: 5.6, wide: 1.75, way: [1, 0], phase: 1.5 },
   // Taubanen fra øst til det store treet.
   { x: 47.7, y: 17.4, z: 19, long: 2.5, rail: [36.6, 16.2, 19] },
 ];
+
+const DOWN = -64; // så langt ned går stammene. Er de kortere, ser du at de ender i løse lufta
 
 const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
 const LEAF = { branch: [0, 0.5, 0.5, 0.5], fern: [0.5, 0.5, 0.25, 0.5], broad: [0.75, 0.5, 0.25, 0.5], vine: [0, 0, 0.25, 0.5], flower: [0.25, 0, 0.25, 0.5] };
@@ -95,7 +98,7 @@ function bush(pile, [x, y, z], wide, count, seed, tone = 1) {
 
 // En stamme med røtter av dis nederst og litt sving på seg.
 function tree(pile, x, z, r, from, to, seed, sides = 9) {
-  const parts = Math.max(3, Math.round((to - from) / 4));
+  const parts = Math.max(3, Math.round((to - from) / 6));
   const at = (i) => [x + (i && i < parts ? (roll(seed + i) - 0.5) * r * 0.25 : 0), from + ((to - from) * i) / parts, z + (i && i < parts ? (roll(seed + i * 3) - 0.5) * r * 0.25 : 0)];
   const wide = (i) => r * (1 + 0.55 * (1 - i / parts) ** 3);
   for (let i = 0; i < parts; i++) {
@@ -126,7 +129,7 @@ async function build(bane, renderer) {
     for (const s of [0.18, 0.82]) wood.box([x0 + w * s, h - 0.24, cz], [0.26, 0.28, d - 0.3], { tint: [0.45, 0.36, 0.28] });
     // Treet dekket hviler på.
     const r = Math.min(1.5, 0.3 + Math.min(w, d) * 0.11);
-    tree(trunks, cx, cz, r, -14, h - 0.3, n * 11, 9);
+    tree(trunks, cx, cz, r, DOWN, h - 0.3, n * 11, 9);
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) trunks.rod([cx + a * r * 0.6, h - 1.2 - r, cz + b * r * 0.6], [cx + a * w * 0.42, h - 0.3, cz + b * d * 0.42], 0.09 + r * 0.07, [0.9, 0.85, 0.76], 6);
     // Løv under kanten, så du ser hvor høyt det er.
     for (let i = 0; i < 3 + w * 0.5; i++) {
@@ -140,7 +143,7 @@ async function build(bane, renderer) {
     for (let i = 0; i < 5; i++) bush(green, [cx + (i % 2 ? 0.9 : -0.9), h0 + (h1 - h0) * (i + 0.7) / 5.4 - 0.7, z0 + ((z1 - z0) * (i + 0.7)) / 5.4], 0.8, 4, n * 90 + i * 13);
   }
   for (const [n, [x, z, r, top, wide]] of CLIMBS.entries()) {
-    tree(trunks, x, z, r, -14, top - 0.12, 200 + n, 12);
+    tree(trunks, x, z, r, DOWN, top - 0.12, 200 + n, 12);
     wood.add(new THREE.CylinderGeometry(r + wide, r + wide - 0.12, 0.16, 12), new THREE.Matrix4().makeTranslation(x, top - 0.08, z), [0.9, 0.8, 0.66], 0.34);
     for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28; trunks.rod([x + Math.cos(a) * r * 0.8, top - 1.1, z + Math.sin(a) * r * 0.8], [x + Math.cos(a) * (r + wide * 0.8), top - 0.16, z + Math.sin(a) * (r + wide * 0.8)], 0.07, [0.9, 0.85, 0.76], 5); }
     for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.28 + n; bush(green, [x + Math.cos(a) * (r + wide + 0.5), top - 0.6 - roll(i), z + Math.sin(a) * (r + wide + 0.5)], 1.5, 5, n * 70 + i * 17); }
@@ -153,7 +156,7 @@ async function build(bane, renderer) {
     if (!free || around.some(([a, b]) => Math.hypot(a - x, b - z) < 7) || ROPES.some((s) => Math.hypot(s.x - x, s.z - z) < 5)) continue;
     around.push([x, z]);
     const r = 0.8 + 1.1 * roll(i + 9);
-    tree(trunks, x, z, r, -16, 62, i, 8);
+    tree(trunks, x, z, r, DOWN, 62, i, 8);
     if (x > 3 && x < WIDE - 3 && z > 7 && z < LONG - 3) bane.trunks.push({ x, z, r: r * 1.05, top: 62, tree: true });
     for (let k = 0; k < 6; k++) {
       const a = roll(i * 3 + k) * 6.28;
