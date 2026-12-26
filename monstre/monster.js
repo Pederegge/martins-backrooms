@@ -193,7 +193,7 @@ export class Monster {
     const { figure, hunter, kind, tipWay } = this;
     const { bane } = hunter;
     if (hunter.swimming || !figure.now || !figure.bones.Rygg) return;
-    this.rest = Object.values(figure.bones).map((bone) => [bone, bone.position.clone(), bone.quaternion.clone()]);
+    this.stood = Object.values(figure.bones).map((bone) => [bone, bone.position.clone(), bone.quaternion.clone()]);
     this.bent.length = 0;
     const base = hunter.y - (bane.groundAt?.(hunter.x, hunter.z) ?? 0);
     const [x, z] = [this.root.position.x, this.root.position.z];
@@ -206,9 +206,9 @@ export class Monster {
   // Knoklene tilbake der de var før fallet, så bevegelsene kan ta over igjen.
   gather() {
     if (!this.limp) return;
-    for (const [bone, at, turned] of this.rest) { bone.position.copy(at); bone.quaternion.copy(turned); }
+    for (const [bone, at, turned] of this.stood) { bone.position.copy(at); bone.quaternion.copy(turned); }
     this.limp.figure.play('Stå');
-    this.limp = this.rest = null;
+    this.limp = this.stood = null;
   }
 
   // Tar skjoldet et slag som kommer herfra?
