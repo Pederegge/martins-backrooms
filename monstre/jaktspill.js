@@ -1627,6 +1627,7 @@ export class HuntGame extends Game {
     if (this.scare || this.trip || this.light || !monster) return;
     this.lastScare = name;
     for (const c of this.cores) c.mesh.visible = false;
+    this.marks.clear(); // ellers blir merket fra et slag hengende foran ansiktet
     if (this.loose.held) this.loose.drop(this.loose.held);
     const from = (monster.snout ?? monster.root.position).clone();
     const flat = v.copy(this.forward).setY(0);
