@@ -49,6 +49,8 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `gulerom.js` og `moebler.js`: de gule gangene med tykke vegger, rester av himling og møbler. Alt er bygget og lyssatt med `verktoy/gulerom.py` (Blender, rundt ti minutter, `--rask` gir et grovt utkast på ett). Endrer du gulv, vegger eller lamper i Martins kart, må skriptet kjøres på nytt. Til det er gjort, vises de gamle gangene. Møblene stopper deg, hendene og monstrene, og monstrene ser ikke gjennom dem.
 - Flisrommene, betonghallen og kjelerommet på samme kart bygges av `verktoy/kjeller.py` på samme måte (rundt 35 minutter, `--rask` gir et utkast). Tingene i dem er fra [Poly Haven](https://polyhaven.com) (CC0). Lampene under vann, nødlysene og arbeidslampene står i `rom/kjeller.json`.
 - `bakvegg.js`: tegner ikke det som står bak vegger på Martins kart. Hvilke ruter som ser hverandre, står i `rom/sikt.json`. Endrer du gulv eller vegger, kjør `node verden/verktoy/sikt.cjs`. Til det er gjort, tegnes alt.
+- `skjerming.js`: det samme på de andre innendørsbanene, men regnet ut mens du spiller. Figurer som er bak deg eller bak en vegg, tegnes heller ikke, på noen bane. Prøves med `likt.cjs`, som sammenligner bildene med og uten.
+- `ankomst.js`: nye ting midt i spillet får materialet sitt laget ved siden av, og vises når det er klart. Ellers stopper bildet.
 - `eng.js`: gressbanen nær deg. Gresset flytter seg med deg, og her er også stiene mellom husene, blomstene, sommerfuglene, ildfluene, lyktene, postkassene og klesvasken.
 - `sand.js`: sanden i arenaen, som husker spor.
 - `lyskaster.js`: de to lyskasterne i arenaen, som følger monstrene nærmest deg.
@@ -92,6 +94,7 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `bli-monster.js`: Bli monsteret, der apene gjemmer seg og man leter etter dem. Tallene for rundene er `PREY` i `lett.js`.
 - `uendelig.js`: Uendelige ganger, der man leter etter portalen ned til neste etasje. Tallene er `DEEPER` i `lett.js`.
 - `gjemsel.js`: Gjemsel i mørket, der ett monster leter bak forhengene. Tallene er `NIGHTS` i `lett.js`.
+- `medspillere.js`: medspillere som styres av spillet, med hvert sitt navn, ape og lynne. `gjemmere.js` er det de gjør i Gjemsel.
 - `ett-liv.js`: Ett liv, hele historien uten å dø. Turen lagres for seg, og historien er ellers den samme.
 - `bossjakt.js`: Bossjakt, seks store monstre etter hverandre i arenaen, på tid. Rekkefølgen er `BOSSES` i `lett.js`.
 - `../monstre/skjold.js`: skjoldet til krigeren i den siste bølgen og i Gladiator. Det tar slag forfra til plankene er borte, og er til side når den stikker.

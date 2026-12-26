@@ -165,7 +165,7 @@ export class Mate {
     if (wish && this.travelling(wish)) {
       if (this.act) this.leave();
       this.coming = !this.walk(delta, wish, wish.speed ?? CATCH, wish.close ?? 0.4);
-      pose = { moving: true, look: eye };
+      pose = { moving: true, look: this.gaze ?? eye };
     } else {
       this.coming = false;
       if (wish?.act && this.act?.name !== wish.act) this.begin(wish.act, { length: Infinity, ...wish.more });
