@@ -4,11 +4,14 @@
 // Det som skjer på toppen, står i toppen.js.
 import * as THREE from 'three';
 import { loadApes } from './ape.js';
+import { tell, telling } from './fortell.js';
 import { SkipHint } from './hopp.js';
 import { Cuddle } from './kos.js';
 import { friends } from './leder.js';
 import { gap } from './smaatt.js';
+import { Summit } from './toppen.js';
 import { outside } from './vakter.js';
+import { chatter, readyVoices } from './venneprat.js';
 import { ARRIVE, CAPS, NESTS, TOWER, VINES } from './villferd.js';
 
 const [BO, KIKI, PIP] = [0, 1, 2];
@@ -19,7 +22,7 @@ const cap = (x, z) => { const [, , r, h] = CAPS.find(([a, b]) => a === x && b ==
 const [FIRST, SECOND] = [cap(77, 66.2), cap(57.6, 65.6)];  // de to soppene
 const [SHORE, BANK] = [mid(NESTS.strand), mid(NESTS.bakke)]; // og redene på hver side av lianen
 const LOW = { x: 57.4, z: 61.1, h: TOWER.low };
-const HIGH = { x: 57.6, z: 57.6, h: TOWER.high };
+const HIGH = { x: 53, z: 61.5, h: TOWER.high }; // like ved trappa opp gjennom løvet
 const SWING = VINES.find((v) => !v.rail && Math.hypot(v.x - (SHORE.x + BANK.x) / 2, v.z - (SHORE.z + BANK.z) / 2) < 2);
 const LIFT = VINES.find((v) => v.lift);
 
@@ -43,20 +46,24 @@ const [LOOKS, FOLLOW] = [9, 2.6]; // sekunder ved oasen før de løper, og så l
 const [HELPS, STUCK] = [13, 50]; // sekunder på samme sted før du får vite hva du skal, og før du flyttes videre
 const FELL = 3;               // sekunder du kan være nede etter å ha falt fra toppen
 const RUN = [3, 5.4];
-const HELP = ['Jump on the\nmushroom!', 'Grab the vine\nand swing!', 'Jump to the\nmushroom!', 'Grab the vine.\nGoing up!'];
+const HELP = ['sopp', 'liane', 'sopp', 'heis']; // det Mango sier da, se fortell.js
 const smooth = THREE.MathUtils.smoothstep;
 
 export class Oasis {
   constructor(chapter) {
-    const { game, bane, group } = chapter;
+    const { game, bane, top: { both: group } } = chapter; // vennene synes både på bakken og på toppen
     Object.assign(this, { chapter, game, bane, group, mates: [], time: 0, since: 0, stop: 0, cool: 0, blinks: 0, pace: 0 });
     chapter.bounce.after = () => null;
     this.hint = new SkipHint(game, { later: 2, shown: 6 });
     game.sound?.prepare('sjimp-glad', 'sjimp-rop', 'sjimp-klynk2', 'sjimp-skrik', 'sjimp-skrik2', 'torden', 'stot');
+    readyVoices(game);
     this.company();
   }
 
-  get mood() { return { tension: this.stop ? 0.56 : 0.2, heat: this.stop ? 0.8 : 0.5, hunted: false, theme: 'jungel' }; }
+  get mood() {
+    if (this.summit) return this.summit.mood;
+    return { tension: this.stop ? 0.56 : 0.2, heat: this.stop ? 0.8 : 0.5, hunted: false, theme: 'jungel' };
+  }
 
   who(id) { return this.mates.find((m) => m.id === id); }
 
@@ -75,6 +82,7 @@ export class Oasis {
       for (const m of this.mates) m.leg = 0;
       this.cuddle = new Cuddle(game, game.quest?.claps);
       this.cuddle.wait = Infinity;
+      for (const id of [BO, KIKI, PIP]) this.cuddle.known.add(id); // du har møtt dem alt
       game.cold = true;
     }).catch((error) => console.error(error)); // da går du alene
   }
@@ -95,14 +103,30 @@ export class Oasis {
       this.was = { x: game.head.x, z: game.head.z };
       this.pace += (quick - this.pace) * Math.min(1, delta * 2);
       this.cool -= delta;
-      this.reach();
-      this.help(delta);
-      this.vines(delta);
-      this.springs();
+      if (!this.summit) this.climb(delta);
     }
     this.cuddle?.update(delta, this.mates);
-    for (const m of this.mates) m.update(delta, game.head, this.lead(m));
+    if (this.summit) this.summit.update(delta);
+    else for (const m of this.mates) m.update(delta, game.head, this.lead(m));
     this.veil(delta);
+  }
+
+  // Det første stykket: fra stranda og opp i kjempetreet.
+  climb(delta) {
+    this.talk();
+    this.reach();
+    this.help(delta);
+    this.vines(delta);
+    this.springs();
+    if (this.stop === STOPS.length - 1 && !this.summit) this.summit = new Summit(this.chapter, this);
+  }
+
+  // Mango forteller underveis, og vennene ler og roper.
+  talk() {
+    const { game, mates } = this;
+    const say = (name) => { if (this.told?.has(name)) return; (this.told ??= new Set()).add(name); tell(game, name, { mates }); };
+    if (this.time > 1.2 && mates.length) say('oasen');
+    if (this.time > LOOKS && !telling(game)) say('loypa');
   }
 
   // Det blir mørkt når du flyttes, og når du hopper over.
@@ -110,7 +134,7 @@ export class Oasis {
     const { game } = this;
     if ((!this.leaving && this.hint.update(delta)) || this.leaving) this.leaving = (this.leaving ?? 0) + delta;
     if (this.leaving > 0.6) { this.go({ bed: true }); return; }
-    let dark = Math.min(1, (this.leaving ?? 0) / 0.5);
+    let dark = Math.max(this.summit?.dark ?? 0, Math.min(1, (this.leaving ?? 0) / 0.5));
     if (this.moving) {
       this.moving.time += delta;
       const { time, to } = this.moving;
@@ -123,7 +147,7 @@ export class Oasis {
 
   // Hvilket sted du er kommet til.
   reach() {
-    const { game: { head }, landed, feet, stop } = this;
+    const { game, game: { head }, landed, feet, stop } = this;
     if (!landed) return;
     if (stop === 1 && feet < 2.6) { Object.assign(this, { stop: 2, since: 0, helped: 0 }); return; } // mistet du lianen, går du til den neste soppen
     for (let i = STOPS.length - 1; i > stop; i--) {
@@ -131,7 +155,9 @@ export class Oasis {
       if (gap(head, s) > (i > 2 ? 6 : 2.4) || Math.abs(feet - s.h) > 0.7) continue;
       Object.assign(this, { stop: i, since: 0, helped: 0 });
       this.cheer = this.time + 1.4;
-      this.who(KIKI)?.cry('sjimp-glad', 1);
+      const near = this.mates.filter((m) => gap(m, head) < 6);
+      if (near.length) chatter(game, near[i % near.length], i % 2 ? 'jubel' : 'latter');
+      chatter(game, 'deg', 'latter');
       return;
     }
   }
@@ -140,7 +166,7 @@ export class Oasis {
   help(delta) {
     const { game, stop, since, feet } = this;
     if (stop >= STOPS.length - 1) return;
-    if (since > HELPS * ((this.helped ?? 0) + 1) + (stop ? 0 : LOOKS) && !game.note.visible) { this.helped = (this.helped ?? 0) + 1; game.say(HELP[stop], 4); }
+    if (since > HELPS * ((this.helped ?? 0) + 1) + (stop ? 0 : LOOKS) && !telling(game)) { this.helped = (this.helped ?? 0) + 1; tell(game, HELP[stop], { mates: this.mates }); }
     this.fell = stop > 2 && feet < STOPS[stop].h - 2.5 && this.landed ? (this.fell ?? 0) + delta : 0;
     if (this.moving) return;
     if (this.fell > FELL) this.moving = { time: 0, to: STOPS[stop] };
@@ -288,6 +314,7 @@ export class Oasis {
 
   leave() {
     this.gone = true;
+    this.summit?.quiet();
     if (this.grabs) this.game.keys.delete('KeyV');
     this.hint.dispose();
     for (const m of [...this.mates]) m.dispose();

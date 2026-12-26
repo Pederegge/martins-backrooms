@@ -1,11 +1,11 @@
 // Starten: du er en sjimpanse i jungelen, ser deg selv i en sølepytt, og Kiki kommer og gir deg en klem. Så leder de tre vennene dine deg
-// kjapt gjennom aperiket, se leder.js, og dere klatrer opp i trekronene. Utsiktspunktet der er på et annet kart, se utsikt.js. Der tar UFO-en dere.
-// Da fortsetter filmen her, der du ser deg selv i strålen utenfra.
+// gjennom løvet og ut i den store jungelen, se leder.js. Der går turen videre opp til toppen av trærne, se oase.js og toppen.js, og der tar UFO-en dere.
+// Så fortsetter filmen her, ved vinduet inne i skipet.
 import * as THREE from 'three';
 import { Film } from './film.js';
 import { SkipHint } from './hopp.js';
 import { LENGTH, Operation } from './inngrep.js';
-import { Jungle, START, STUMP, TREE, jungleMap, restJungle, roarAt } from './jungel.js';
+import { Jungle, START, STUMP, jungleMap, restJungle, roarAt } from './jungel.js';
 import { isNew } from './lagret.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, earth, restSpace, shader } from './kosmos.js';
@@ -23,8 +23,7 @@ import { apeFile } from '../monstre/valgt.js';
 import { aim } from '../monstre/kropp.js';
 
 export const SEEN = 'chimps.intro-3'; // introen kan hoppes over når den er sett én gang. Får den nye scener, skal alle se dem
-const LONGEST = 150;    // sekunder før du er oppe i trekronene uansett
-const REACHES = 0.55;    // så nær stammen må du være før du kan klatre, i meter
+const LONGEST = 150;    // sekunder før du er gjennom løvet uansett
 const ALONE = 4;        // sekunder etter pytten før du går uten vennene, hvis de ikke er kommet
 const PLAY = [[29.1, 46.4], [33.1, 48.4], [30.9, 45.8]]; // der de leker i starten, i meter. Kiki er nærmest
 // Sett utenfra, i sekunder: apen går inn i skipet, strålen slukkes, og skipet skyter av gårde.
@@ -63,7 +62,7 @@ function inFront(x, z, head, board) {
 }
 
 export class Intro extends Film {
-  // from er 'lek' når spillet begynner, og 'sett' når UFO-en har tatt deg fra den store jungelen.
+  // from er 'lek' når spillet begynner, 'sett' når UFO-en har tatt deg fra stubben i den store jungelen, og 'vindu' når du alt er i skipet.
   constructor(game, from = 'lek') {
     super(game, 700);
     this.part = from; // lek, og så sett, vindu, benk og navn
@@ -88,7 +87,7 @@ export class Intro extends Film {
       this.window();
       this.operation = new Operation(game, this.group);
       this.title();
-      this.night();
+      if (from === 'sett') this.night();
       this.hint = new SkipHint(game, { later: 1, shown: 8 });
     }
     game.sound.atmos.place = from === 'lek' ? 'dag' : 'natt';
@@ -97,6 +96,7 @@ export class Intro extends Film {
     game.sound.prepare('vinger', 'papegoye');
     this.falls = game.sound.hold('foss', roarAt, { reach: 7 });
     this.falls.set({ level: 1.2 });
+    if (from === 'vindu') this.aboard();
     if (game.me) game.me.legs = true; // beina er dine til de tar dem
   }
 
@@ -276,7 +276,7 @@ export class Intro extends Film {
   // Ut i den store jungelen, for den som har låst den opp.
   roam() { this.leave({ to: 'jungel', dark: true }); }
 
-  // Opp over trekronene, der dere ser utover alt sammen. Der kommer UFO-en.
+  // Gjennom løvet og ut ved oasen i den store jungelen.
   rise() { this.leave({ to: 'jungel', dark: true, first: true }); }
 
   leave(target) {
@@ -307,21 +307,10 @@ export class Intro extends Film {
     this.leaving = delta;
   }
 
-  // Mellomrom hopper og klatrer her, akkurat som V. Det er det alle prøver først, og du har ikke noe sverd å svinge ennå.
+  // Mellomrom hopper her, akkurat som V. Det er det alle prøver først, og du har ikke noe sverd å svinge ennå.
   space() {
     const { keys } = this.game;
     if (keys.has('Space')) { keys.add('KeyV'); this.spaced = true; } else if (this.spaced) { keys.delete('KeyV'); this.spaced = false; }
-    this.climb();
-  }
-
-  // Den første klatreturen skal alle få til på skjerm. Ett trykk ved stammen holder, eller å gå rett på den, og så klatrer du til du er oppe.
-  climb() {
-    const { game: { keys, head, inVR }, lessons } = this;
-    if (inVR) return;
-    const at = lessons.climbs && Math.hypot(head.x - TREE.x, head.z - TREE.z) < TREE.r + REACHES;
-    if (at && !keys.has('KeyS') && (keys.has('KeyV') || keys.has('KeyW'))) this.climbs = true;
-    if (!this.climbs) return;
-    if (at && !keys.has('KeyS')) keys.add('KeyV'); else { this.climbs = false; keys.delete('KeyV'); }
   }
 
   // Hva står du på nå?
@@ -401,6 +390,14 @@ export class Intro extends Film {
     this.dark = Math.max(1 - smooth(t, 0, 0.5), smooth(t, SEEN_IT - 0.7, SEEN_IT));
     if (t < SEEN_IT) return;
     if (ape) ape.root.visible = false;
+    this.aboard();
+  }
+
+  // Inn i skipet, til vinduet. Jungelen er borte.
+  aboard() {
+    const { game } = this;
+    game.trip.free = false;
+    game.arms.letGo();
     if (!game.inVR) game.camera.rotation.x = 0;
     game.body.updateMatrixWorld(true);
     game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
@@ -498,7 +495,7 @@ export class Intro extends Film {
   dispose() {
     const { game } = this;
     this.over = true;
-    if (this.spaced || this.climbs) game.keys.delete('KeyV');
+    if (this.spaced) game.keys.delete('KeyV');
     if (this.bay) this.bay.over = true;
     this.operation?.stop();
     this.hum?.stop();

@@ -18,6 +18,10 @@ const [SLOW, QUICK, TIRES] = [1.5, 5.5, 7];    // så fort jakter den på deg, o
 const RISEN = 8;                               // så høyt kommer du, i meter
 
 const smooth = THREE.MathUtils.smoothstep;
+// En figur i strålen tegnes etter den, så den ikke drukner i lyset.
+export function inBeam(chimp) {
+  for (const m of chimp.figure.meshes) { m.material.transparent = true; m.renderOrder = 5; }
+}
 const SOUNDS = ['ufo', 'ping', 'hjerte', 'sjimp-rop', 'straale', 'straalejakt', 'loft', 'avgang', 'hyper', 'sjimp-skrik', 'sjimp-skrik2'];
 
 export class Raid {
@@ -33,6 +37,9 @@ export class Raid {
   refuge(m) { return m.somewhere(); }
 
   get on() { return this.taken !== null; }
+
+  // Så mye høyere den henger når dere er høyt over bakken.
+  get up() { return 0; }
 
   // Hvor mye dis det er i lufta mens den er her.
   haze() {}
@@ -88,19 +95,20 @@ export class Raid {
     for (const m of [...mates]) {
       const { chimp } = m;
       if (m.risen !== undefined) {
+        if (!m.shown) { m.shown = true; inBeam(chimp); }
         // Oppover i strålen, mens den spreller.
         m.risen += delta;
         chimp.ground += delta * (1 + 9 * m.risen);
         chimp.heading += delta * 3;
         const arm = (s) => m.at(0.34 * s, 0.9 + 0.35 * Math.sin(m.risen * 13 + s), 0.2);
         chimp.update(delta, head, { hands: { L: arm(1), R: arm(-1) }, mood: 'horror' });
-        if (chimp.ground > this.low + HIGH) { mates.splice(mates.indexOf(m), 1); m.dispose(); }
+        if (chimp.ground > this.ufo.ufo.position.y - 1) { mates.splice(mates.indexOf(m), 1); m.dispose(); }
         continue;
       }
       if (this.taken < COMES) { m.update(delta, head, { x: m.x, z: m.z, act: 'sit' }); continue; }
       if (!m.flight || gap(m.flight, m) < 0.6) m.flight = this.refuge(m);
       if (!m.cried) { m.cried = true; m.cry('sjimp-skrik2', 1.2); }
-      m.update(delta, head, { ...m.flight, close: 0.4, speed: 3 });
+      m.update(delta, head, { close: 0.4, speed: 3, ...m.flight });
     }
     const free = mates.filter((m) => m.risen === undefined);
     if (this.phase === 'snatches' && this.since > LAST) for (const m of free) m.risen = 0;
@@ -128,7 +136,7 @@ export class Raid {
     this[this.phase](delta, prey);
     this.stumble(delta);
     const beam = smooth(t, BEAM, BEAM + 0.8);
-    this.ufo.update(t, { spot: this.spot, ground: this.floor(this.spot.x, this.spot.y), come: smooth(t, COMES, OVER), beam, head });
+    this.ufo.update(t, { spot: this.spot, ground: this.floor(this.spot.x, this.spot.y), come: smooth(t, COMES, OVER), beam, head, up: this.up });
     this.lay(beam);
     this.haze(0.35 * smooth(t, COMES, OVER) + 0.65 * beam);
     if (beam) this.listen(beam);

@@ -10,7 +10,6 @@ export const NAME = 'Mango'; // valgt av Peder og Martin
 
 // Det papegøya sier på sin egen måte. Den er med deg, så det er «vi» og «oss».
 const WORDS = {
-  'That is you.': `That is you.\nI am ${NAME}!`,
   'They found you. RUN!': 'They found us! RUN!',
   'Keep your friends alive!\nPull out the sword.': 'Keep our friends alive!\nPull out the sword.',
   'It is locked in with you.': 'A giant is in here\nwith us!',

@@ -1,0 +1,446 @@
+// Slik ser toppen av den store jungelen ut: dekkene og bruene, paviljongen, og havet av løv de ligger i. Kartet står i toppkart.js.
+import * as THREE from 'three';
+import { SHAPES } from './byggedeler.js';
+import { Shade, trunk } from './dagslys.js';
+import { Bits, Parrots, butterflies } from './dyr.js';
+import * as look from './flater.js';
+import { country, crowns, farFalls, flock, heaven, lake, sky } from './kronehimmel.js';
+import { DUSTY, Pile, air, falling } from './ruinlys.js';
+import { rollB as roll } from './smaatt.js';
+import { MOON, NOON } from './toppdogn.js';
+import { BRIDGES, CHIME, DECKS, FIRE, FLOORS, MAIN, MIDDLE, PLANK, RISE, ROPES, STAIRS, WELL, opening, rails, sea } from './toppkart.js';
+import { leaf } from './tretopp.js';
+import { TOWER } from './villferd.js';
+import { bush, planks } from './villbygg.js';
+import { fireflies, heavens } from './villstoff.js';
+
+const SHIFT = new THREE.Vector3(-4, 20, -10); // så langt landskapet i kronehimmel.js flyttes for å passe hit
+
+const line = (from, to, sag) => (t) => [0, 1, 2].map((k) => from[k] + (to[k] - from[k]) * t - (k === 1 ? sag * 4 * t * (1 - t) : 0));
+function rope(pile, from, to, sag, r = 0.02, parts = 6, tint = [1.4, 1.12, 0.78]) {
+  const at = line(from, to, sag);
+  for (let i = 0; i < parts; i++) pile.rod(at(i / parts), at((i + 1) / parts), r, tint, 5);
+}
+
+// Rekkverk av tau mellom stolper, med blomster og løv langs kanten, og ranker som henger ned utenfor.
+function fences(wood, bark, green) {
+  for (const { p, q, m, h, n, i, many, at, side } of rails()) {
+    for (const [x, z] of [p, q]) { bark.rod([x, h - 0.35, z], [x, h + 0.86, z], 0.055, [1, 0.86, 0.68], 6); bark.add(new THREE.SphereGeometry(0.075, 6, 4), new THREE.Matrix4().makeTranslation(x, h + 0.87, z), [1.3, 1.1, 0.82], 0.3); }
+    for (const y of [0.42, 0.78]) rope(wood, [p[0], h + y, p[1]], [q[0], h + y, q[1]], 0.09, 0.02, 3);
+    for (let k = 0; k < 3; k++) {
+      const [x, z] = at((i + roll(n * 9 + i * 3 + k)) / many);
+      const kind = roll(n + i * 5 + k * 7);
+      leaf(green, kind > 0.55 ? 'flower' : 'fern', [x + side[0] * 0.16, h - 0.04, z + side[1] * 0.16], [side[0] * 0.5 + 0.7 * (roll(i + k) - 0.5), 1, side[1] * 0.5 + 0.7 * (roll(i * 3 + k) - 0.5)], 0.42 + 0.3 * roll(i * 7 + k), kind > 0.55 ? [1.25, 1.1, 1] : [0.95, 1.1, 0.6]);
+    }
+    if (i % 2) leaf(green, 'vine', [m[0] + side[0] * 0.2, h - 0.05, m[1] + side[1] * 0.2], [side[0] * 0.1, -1, side[1] * 0.1], 1.4 + 1.2 * roll(n * 3 + i), [0.85, 1, 0.5], side[0] ? Math.PI / 2 : 0);
+  }
+}
+
+function deckOf(n, [x0, x1, z0, z1, h], wood, bark, green) {
+  const [cx, cz, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
+  FLOORS.filter((p) => p.deck === n).forEach((p, i) => planks(wood, p, n * 23 + 5 + i, { board: 0.4, thick: 0.11 }));
+  // Stammen, og armene som bærer dekket. Midtdekket ligger rundt kjempetreet, og der går trappa.
+  if (n !== 1) {
+    for (const s of [0.16, 0.84]) wood.box([x0 + w * s, h - 0.26, cz], [0.28, 0.3, d - 0.2], { tint: [0.5, 0.4, 0.3] });
+    const r = Math.min(1.5, 0.5 + Math.min(w, d) * 0.07);
+    trunk(bark, cx, cz, r, h - 9, h - 0.2, n * 11 + 3, { sides: 10 });
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bark.rod([cx + a * r * 0.6, h - 1.4 - r, cz + b * r * 0.6], [cx + a * w * 0.43, h - 0.3, cz + b * d * 0.43], 0.1 + r * 0.08, [0.95, 0.88, 0.78], 6);
+  }
+  // Løvet står opp rundt kanten, så dekket ligger nede i det.
+  const around = Math.round((w + d) * 1.1);
+  for (let i = 0; i < around; i++) {
+    const t = (i / around) * 4;
+    const [s, k] = [Math.floor(t), (t % 1) * 2 - 1];
+    const [ex, ez] = [[k, -1], [1, k], [-k, 1], [-1, -k]][s];
+    const [x, z] = [cx + ex * (w / 2 + 0.75) , cz + ez * (d / 2 + 0.75)];
+    if (Math.hypot(x - WELL.x, z - WELL.z) < WELL.r) continue;
+    const open = opening(x, z, h) || opening(x - Math.sign(ex) * 0.8, z - Math.sign(ez) * 0.8, h);
+    bush(green, [x, h - (open ? 1.7 : 0.75) - 0.7 * roll(n * 3 + i), z], 1.55, 8, n * 50 + i * 9, 1, warm(x, z, i));
+  }
+}
+
+// Bruene henger litt, med tau å holde i på hver side.
+function bridges(wood) {
+  planks(wood, PLANK, 777, { board: 0.4, thick: 0.1 });
+  for (const [n, b] of BRIDGES.entries()) {
+    planks(wood, b, n * 17 + 80, { board: 0.36, thick: 0.07 });
+    for (const s of [0, 1]) {
+      const a = b.along === 'x' ? [b.x0, b.h0, s ? b.z1 : b.z0] : [s ? b.x1 : b.x0, b.h0, b.z0];
+      const c = b.along === 'x' ? [b.x1, b.h1, s ? b.z1 : b.z0] : [s ? b.x1 : b.x0, b.h1, b.z1];
+      const long = Math.hypot(c[0] - a[0], c[2] - a[2]);
+      const lift = (y) => [[a[0], a[1] + y, a[2]], [c[0], c[1] + y, c[2]]];
+      rope(wood, ...lift(0.84), 0.16, 0.026, 10);
+      rope(wood, ...lift(0.44), 0.1, 0.017, 8);
+      const many = Math.round(long / 1.3);
+      for (let i = 0; i <= many; i++) { const t = i / many; const p = a.map((k, j) => k + (c[j] - k) * t); wood.rod([p[0], p[1] - 0.06, p[2]], [p[0], p[1] + 0.85 - 0.64 * t * (1 - t), p[2]], i % many ? 0.013 : 0.065, [1.15, 0.94, 0.68], 5); }
+    }
+  }
+}
+
+// Det lianene og taubanene henger i: et tre ved siden av med en grein ut over, og stolper med en kabel.
+function hangers(bark, green) {
+  for (const [n, s] of ROPES.entries()) {
+    if (s.rail) {
+      const [ex, ey, ez] = s.rail;
+      const way = new THREE.Vector3(ex - s.x, 0, ez - s.z).normalize();
+      const ends = [[s.x - way.x * 2.2, s.y + 0.45, s.z - way.z * 2.2], [ex + way.x * 1.6, ey - 0.15, ez + way.z * 1.6]];
+      bark.rod(...ends, 0.034, [0.8, 0.75, 0.6], 5);
+      for (const [x, y, z] of ends) for (const k of [-1, 1]) bark.rod([x + way.z * 0.9 * k, y - 3.9, z - way.x * 0.9 * k], [x - way.z * 0.1 * k, y + 0.35, z + way.x * 0.1 * k], 0.085, [1, 0.88, 0.7], 7);
+      continue;
+    }
+    const z = s.z + 4.6;
+    trunk(bark, s.x, z, 0.62, s.y - 14, s.y + 1.6, 300 + n, { sides: 9 });
+    const at = [[s.x, s.y - 1.4, z], [s.x, s.y + 0.4, z - 2], [s.x, s.y + 0.55, z - 3.8], [s.x, s.y + 0.1, z - 5.6]];
+    for (let i = 0; i < 3; i++) bark.rod(at[i], at[i + 1], 0.24 - i * 0.05, [0.98, 0.9, 0.78], 8);
+    for (let i = 0; i < 6; i++) bush(green, [s.x + 2.2 * (roll(n + i) - 0.5), s.y + 1.1 + roll(n * 3 + i), z - i * 1.05], 1.9, 11, n * 70 + i * 13, 1, [0.95, 1.1, 0.5]);
+  }
+}
+
+// Fargene i løvet: grønt i mange toner, og store drag av trær som blomstrer i rav og rosa.
+const GREENS = [[0.13, 0.22, 0.05], [0.18, 0.25, 0.05], [0.09, 0.2, 0.07], [0.22, 0.24, 0.05], [0.1, 0.18, 0.04]];
+const AMBER = [[0.46, 0.27, 0.04], [0.52, 0.2, 0.035], [0.4, 0.3, 0.06]];
+const ROSE = [[0.5, 0.17, 0.2], [0.55, 0.26, 0.24], [0.42, 0.13, 0.2]];
+const drift = (x, z, k) => Math.sin(x * 0.047 + k) * Math.cos(z * 0.041 - k * 1.3) + 0.6 * Math.sin((x + z) * 0.083 + k * 2.1);
+function hue(x, z, seed) {
+  const off = 0.9 * (roll(seed * 3 + 1) - 0.5);
+  const list = drift(x, z, 1) + off > 0.62 ? AMBER : drift(x, z, 4.2) + off > 0.78 ? ROSE : GREENS;
+  return list[Math.floor(roll(seed * 7 + 2) * list.length)];
+}
+const LIFT = [5.2, 4.6, 7]; // løvet i bildet er grønt, så fargen må løftes for å bli den samme som på kronene
+const warm = (x, z, seed) => hue(x, z, seed).map((v, k) => v * LIFT[k]);
+
+const inside = (x, z, r) => DECKS.some(([a, b, c, d]) => x > a + r && x < b - r && z > c + r && z < d - r);
+const near = (x, z) => Math.min(...DECKS.map(([a, b, c, d]) => Math.hypot(Math.max(a - x, 0, x - b), Math.max(c - z, 0, z - d))), ...BRIDGES.map((b) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1))));
+
+// Kronene rundt: tett i tett rett under dekkene, og videre utover til landskapet tar over. De nærmeste har mest form.
+function forest() {
+  const list = [];
+  const COUNT = 1500;
+  for (let i = 0; i < COUNT; i++) {
+    const r = 5 + 225 * Math.sqrt((i + 0.5) / COUNT);
+    const a = i * 2.39996;
+    const [x, z] = [MIDDLE.x + Math.sin(a) * r + 2 * (roll(i) - 0.5), MIDDLE.z - Math.cos(a) * r + 2 * (roll(i * 3) - 0.5)];
+    const size = 4.2 + 2.6 * roll(i * 5 + 1) + Math.max(0, r - 60) * 0.012;
+    if (inside(x, z, size * 0.7) || Math.hypot(x - TOWER.x, z - TOWER.z) < size * 0.8 + 6.4 || Math.hypot(x - WELL.x, z - WELL.z) < WELL.r + size * 0.95) continue;
+    const y = sea(x, z) - size * 0.74 - 1.5 * roll(i * 7 + 2) + 0.4 + Math.min(1, near(x, z) / 12) * 1.7 * Math.sin(x * 0.07) * Math.cos(z * 0.06);
+    list.push({ x, y, z, r: size, tint: hue(x, z, i), seed: roll(i * 13), far: near(x, z) });
+  }
+  // Ringen av kroner rundt hullet i løvet.
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * 6.28 + 0.35;
+    const [x, z, r] = [WELL.x + Math.sin(a) * (WELL.r + 2.9), WELL.z + Math.cos(a) * (WELL.r + 2.9), 3.1];
+    if (!inside(x, z, 0)) list.push({ x, y: Math.min(38, sea(x, z) + 1) - r * 0.74, z, r, tint: hue(x, z, i + 90), seed: roll(i), far: 0 });
+  }
+  // Noen høye trær stikker opp over de andre.
+  for (const [x, z, up, r] of [[-6, 40, 9, 7], [36, 44, 3.5, 4.5], [73, 46, 3, 4.6], [112, 44, 8, 7], [36, 4, 7, 6], [84, 2, 8, 6.4], [2, 86, 7, 6.5], [108, 90, 7, 6.5], [56, 106, 6, 6], [40, 98, 3, 5], [73, 97, 3, 5]]) { const y = sea(x, z) + up - r * 0.74; list.push({ x, y, z, r, tint: hue(x, z, x + z), seed: roll(x + z), far: near(x, z) }); }
+  return list;
+}
+
+// Ekte løv ytterst på de nærmeste kronene, så kanten ikke er glatt.
+function fringe(green, list) {
+  for (const [i, c] of list.entries()) {
+    const close = c.far < 9;
+    const many = close ? 15 : c.far < 26 ? 9 : 5;
+    const tint = c.tint.map((v, k) => v * LIFT[k]);
+    for (let k = 0; k < many; k++) {
+      const [a, up] = [k * 2.4 + i, 0.2 + 0.78 * roll(i * 3 + k)];
+      const out = c.r * Math.sqrt(1 - up * up) * 0.97;
+      const at = [c.x + Math.cos(a) * out, c.y + c.r * 0.76 * up, c.z + Math.sin(a) * out];
+      if (DECKS.some(([x0, x1, z0, z1, h]) => at[0] > x0 - 0.5 && at[0] < x1 + 0.5 && at[2] > z0 - 0.5 && at[2] < z1 + 0.5 && at[1] > h - 1.9)) continue;
+      bush(green, at, close ? 1.7 : 2, close ? 5 : 4, i * 31 + k * 7, 0.95, tint);
+    }
+  }
+}
+
+// Trappa, og løvet den går gjennom. Dette synes både nedenfra og ovenfra, og er så tett at man ikke ser at bildet bytter.
+function stairs() {
+  const [wood, green] = [new Pile(), new Pile()];
+  const { x, z } = TOWER;
+  for (const [n, s] of STAIRS.entries()) {
+    planks(wood, s, 900 + n * 7, { board: 0.34, thick: 0.09, tone: 1.1 });
+    if (s.landing) continue;
+    const across = s.along === 'x';
+    for (const k of [0, 1]) {
+      const [p, q] = across ? [[s.x0, s.h0, k ? s.z1 : s.z0], [s.x1, s.h1, k ? s.z1 : s.z0]] : [[k ? s.x1 : s.x0, s.h0, s.z0], [k ? s.x1 : s.x0, s.h1, s.z1]];
+      const up = (e, y) => [e[0], e[1] + y, e[2]];
+      rope(wood, up(p, 0.84), up(q, 0.84), 0.05, 0.026, 6);
+      wood.rod(up(p, -0.12), up(q, -0.12), 0.07, [0.6, 0.48, 0.34], 6);
+      for (let i = 0; i <= 4; i++) { const at = p.map((v, j) => v + (q[j] - v) * (i / 4)); wood.rod(up(at, -0.1), up(at, 0.86), 0.04, [1.15, 0.94, 0.68], 5); }
+    }
+  }
+  for (let i = 0; i < 150; i++) {
+    const a = i * 2.39996;
+    const y = 25.6 + 6.6 * (i / 150);
+    const thick = 1 - Math.min(1, Math.abs(y - RISE) / 4);
+    const out = i % 4 === 0 ? 1.6 + 0.9 * roll(i) : 6.3 + 1.7 * roll(i * 3);
+    const at = [x + 0.8 + Math.sin(a) * out, y, z + 0.6 + Math.cos(a) * out];
+    if (at[2] < 52 && Math.abs(at[0] - x) < 2.4 && y < 27) continue; // over planken er det åpent
+    bush(green, at, out < 3 ? 1.1 : 1.9, 5 + Math.round(4 * thick), 8000 + i * 11, 0.9, GREENS[i % 5].map((v, k) => v * LIFT[k] * 0.95));
+  }
+  return { wood, green };
+}
+
+// Det man ser av dekkene og bruene nede fra jungelen.
+function undersides() {
+  const [wood, green] = [new Pile(), new Pile()];
+  for (const [n, [x0, x1, z0, z1, h]] of DECKS.entries()) {
+    wood.box([(x0 + x1) / 2, h - 0.2, (z0 + z1) / 2], [x1 - x0, 0.35, z1 - z0], { tint: [0.62, 0.5, 0.36] });
+    if (n === 1) continue;
+    for (let i = 0; i < 9; i++) { const a = i * 0.7; bush(green, [(x0 + x1) / 2 + Math.cos(a) * (x1 - x0) * 0.46, h - 1.4, (z0 + z1) / 2 + Math.sin(a) * (z1 - z0) * 0.46], 3.2, 4, n * 70 + i * 9, 0.85); }
+  }
+  for (const b of [...BRIDGES, PLANK]) {
+    const [p, q] = b.along === 'x' ? [[b.x0, b.h0, (b.z0 + b.z1) / 2], [b.x1, b.h1, (b.z0 + b.z1) / 2]] : [[(b.x0 + b.x1) / 2, b.h0, b.z0], [(b.x0 + b.x1) / 2, b.h1, b.z1]];
+    wood.rod(p, q, 0.5, [0.7, 0.56, 0.4], 4);
+  }
+  return { wood, green };
+}
+
+// Det som gjør det til et sted å være: bålet med stokker rundt, hengekøyer, flagg, og en kikkert øverst.
+function camp(wood, bark, green) {
+  const h = DECKS[1][4];
+  for (let i = 0; i < 13; i++) { const a = (i / 13) * 6.28; bark.add(new THREE.DodecahedronGeometry(0.17 + 0.05 * roll(i), 0), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(i, i * 2, i)).setPosition(FIRE.x + Math.cos(a) * 0.72, h + 0.08, FIRE.z + Math.sin(a) * 0.72), [0.7, 0.7, 0.72], 0.5); }
+  for (let i = 0; i < 5; i++) { const a = i * 1.26; bark.rod([FIRE.x + Math.cos(a) * 0.46, h + 0.04, FIRE.z + Math.sin(a) * 0.46], [FIRE.x - Math.cos(a) * 0.06, h + 0.36, FIRE.z - Math.sin(a) * 0.06], 0.055, [0.45, 0.36, 0.28], 7); }
+  for (const a of [0.5, 2.1, 3.7, 5.2]) {
+    const [x, z] = [FIRE.x + Math.cos(a) * 2.5, FIRE.z + Math.sin(a) * 2.5];
+    const [dx, dz] = [-Math.sin(a) * 0.75, Math.cos(a) * 0.75];
+    bark.tube([x - dx, h + 0.2, z - dz], [x + dx, h + 0.2, z + dz], 0.21, [1.1, 0.98, 0.8], 12);
+  }
+  // Hengekøyer mellom to stolper.
+  for (const [x, z, y, turn] of [[50.6, 63.4, h, 0], [23.4, 30, 37.5, 1], [88.8, 30, 37.5, 1]]) {
+    const [ux, uz] = turn ? [0, 1] : [1, 0];
+    const long = 1.6;
+    for (const s of [-1, 1]) bark.rod([x + ux * long * s * 1.1, y - 0.1, z + uz * long * s * 1.1], [x + ux * long * s * 1.2, y + 1.7, z + uz * long * s * 1.2], 0.075, [1, 0.88, 0.7], 8);
+    const at = (t, s) => [x + ux * long * (t * 2 - 1) * 1.1 + uz * s * 0.42 * Math.sin(Math.PI * t), y + 1.4 - 0.95 * Math.sin(Math.PI * t) ** 0.8 + 0.17 * s * s, z + uz * long * (t * 2 - 1) * 1.1 + ux * s * 0.42 * Math.sin(Math.PI * t)];
+    for (let i = 0; i < 12; i++) for (let k = -2; k < 2; k++) {
+      const c = i % 4 < 2 ? [2.1, 0.75, 0.35] : [2.3, 1.75, 0.95];
+      wood.quad(at(i / 12, k / 2), at((i + 1) / 12, k / 2), at((i + 1) / 12, (k + 1) / 2), at(i / 12, (k + 1) / 2), c);
+    }
+  }
+  // Flagg i tau over dekkene.
+  const flags = (from, to, sag, seed) => {
+    const at = line(from, to, sag);
+    rope(wood, from, to, sag, 0.013, 12);
+    const many = Math.round(Math.hypot(to[0] - from[0], to[2] - from[2]) / 0.6);
+    for (let i = 1; i < many; i++) {
+      const [p, q, m] = [at((i - 0.32) / many), at((i + 0.32) / many), at(i / many)];
+      const c = [[2.4, 0.6, 0.35], [2.5, 1.7, 0.4], [0.5, 1.3, 1.6], [2.2, 2, 1.7], [0.8, 1.6, 0.6]][Math.floor(roll(seed + i) * 5)];
+      const low = [m[0], m[1] - 0.34, m[2]];
+      wood.quad(p, q, low, low, c, null, 0.02);
+      wood.quad(q, p, low, low, c, null, 0.02);
+    }
+  };
+  for (const [x, z] of [[48.3, 49.3], [63.7, 49.3], [48.3, 64.7], [63.7, 64.7]]) bark.rod([x, h - 0.3, z], [x, h + 3.7, z], 0.07, [1, 0.88, 0.7], 8);
+  flags([48.3, h + 3.6, 49.3], [63.7, h + 3.6, 49.3], 0.9, 1);
+  flags([48.3, h + 3.6, 64.7], [63.7, h + 3.6, 64.7], 0.9, 30);
+  // Kikkerten i reiret, og en krans av greiner rundt det.
+  const [[x0, x1, z0, z1, ny]] = [DECKS[7]];
+  const [nx, nz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  for (let i = 0; i < 3; i++) { const a = i * 2.09 + 0.5; bark.rod([nx + Math.cos(a) * 0.36, ny, nz - 1.4 + Math.sin(a) * 0.36], [nx, ny + 0.72, nz - 1.4], 0.028, [1.1, 0.95, 0.7], 6); }
+  wood.tube([nx + 0.04, ny + 0.74, nz - 1], [nx - 0.03, ny + 0.86, nz - 1.8], 0.062, [2.2, 1.5, 0.5], 12, 0.088);
+  for (let i = 0; i < 70; i++) { const a = roll(i) * 6.28; const e = 3.2 + 0.35 * roll(i * 3); const p = (b, y) => [nx + Math.cos(b) * e, y, nz + Math.sin(b) * e]; if (Math.sin(a) > 0.72 || Math.abs(Math.cos(a)) > 0.93) continue; bark.rod(p(a, ny - 0.42 + 0.4 * roll(i * 5)), p(a + 0.45, ny - 0.4 + 0.45 * roll(i * 7)), 0.03, [1.05, 0.9, 0.68], 4); }
+  for (const [n, [x, y, z]] of [[57.8, 43, 14], [62, h, 63], [22, 35, 54]].entries()) for (let i = 0; i < 26; i++) { const a = roll(i * 1.7 + n) * 6.28; const e = 0.4 + 0.3 * roll(i * 3 + n); leaf(green, i % 5 ? 'fern' : 'flower', [x + Math.cos(a) * e, y + 0.04 + 0.1 * roll(i), z + Math.sin(a) * e], [-Math.sin(a) + 0.4 * (roll(i * 5) - 0.5), 0.3 * roll(i * 7), Math.cos(a)], 0.6, [1.05, 1, 0.55], Math.PI / 2 + roll(i) * 0.8); }
+}
+
+
+// Paviljongen: åtte utskårne søyler i ring, et bredt tak av spon som er åpent mot himmelen i midten, og blomster som henger ned fra kanten.
+export const PAVILION = { x: 56, z: 25.4, rx: 6.7, rz: 5.3, high: 40 };
+function pavilion(wood, bark, green) {
+  const { x, z, rx, rz, high: h } = PAVILION;
+  const at = (a, k, y) => [x + Math.sin(a) * rx * k, h + y, z - Math.cos(a) * rz * k];
+  const GOLD = [2.5, 1.6, 0.5];
+  const lamps = [];
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * Math.PI * 2;
+    // Søylen er smal på midten, med ringer, og deler seg i to armer som bærer taket.
+    const [foot, top] = [at(a, 0.94, 0), at(a, 0.94, 2.7)];
+    bark.tube(at(a, 0.94, -0.1), at(a, 0.94, 0.35), 0.26, [0.95, 0.8, 0.6], 12, 0.2);
+    bark.tube(at(a, 0.94, 0.3), top, 0.17, [1.1, 0.95, 0.74], 12, 0.14);
+    for (const y of [0.36, 1.45, 2.3]) wood.tube(at(a, 0.94, y), at(a, 0.94, y + 0.09), 0.205, GOLD, 12);
+    for (const s of [-1, 1]) { bark.rod(at(a, 0.94, 2.1), at(a + s * 0.2, 0.98, 2.95), 0.075, [1, 0.86, 0.66], 7); bark.rod(at(a, 0.94, 2.4), at(a + s * 0.1, 0.62, 4), 0.07, [1, 0.86, 0.66], 7); }
+    // En ranke rundt søylen, og en lykt på innsiden.
+    for (let k = 0; k < 9; k++) { const b = k * 1.5; leaf(green, k % 3 ? 'fern' : 'flower', [foot[0] + Math.cos(b) * 0.17, h + 0.2 + k * 0.29, foot[2] + Math.sin(b) * 0.17], [Math.cos(b), 0.7, Math.sin(b)], 0.34, k % 3 ? [0.9, 1.1, 0.55] : [1.3, 1.1, 1]); }
+    const lamp = at(a, 0.8, 2.02);
+    wood.rod([lamp[0], h + 2.9, lamp[2]], [lamp[0], h + 2.2, lamp[2]], 0.014, [0.9, 0.8, 0.6], 4);
+    wood.tube([lamp[0], h + 1.9, lamp[2]], [lamp[0], h + 2.2, lamp[2]], 0.1, [2.6, 1.7, 0.7], 8, 0.05);
+    lamps.push([lamp[0], h + 2.0, lamp[2]]);
+  }
+  // Ringene: en ved kanten av taket og en rundt åpningen.
+  const RINGS = 32;
+  const eave = (i) => 2.92 + 0.34 * Math.abs(Math.cos((i / RINGS) * Math.PI * 8)) ** 6; // hjørnene løfter seg
+  for (let i = 0; i < RINGS; i++) {
+    const [a, b] = [(i / RINGS) * 6.2832, ((i + 1) / RINGS) * 6.2832];
+    bark.rod(at(a, 0.98, 2.93), at(b, 0.98, 2.93), 0.085, [1, 0.85, 0.65], 7);
+    bark.rod(at(a, 0.55, 4.32), at(b, 0.55, 4.32), 0.075, [1.1, 0.92, 0.7], 7);
+    if (i % 2 === 0) wood.rod(at(a, 0.55, 4.3), at(a, 0.47, 5.15), 0.035, GOLD, 6, 0.012);
+    // Spon i tre lag, hvert lag litt utenfor det over.
+    for (let k = 0; k < 4; k++) {
+      const [out, inn] = [1.13 - k * 0.15, 0.94 - k * 0.15 + (k === 3 ? 0.03 : 0)];
+      const y = (r, e) => (e + (4.42 - e) * ((1.13 - r) / 0.58) ** 1.25);
+      for (let j = 0; j < 2; j++) {
+        const [s, t] = [a + (b - a) * (j / 2), a + (b - a) * ((j + 1) / 2)];
+        const lift = 0.05 * k + 0.02 * roll(i * 7 + j + k);
+        const c = 0.8 + 0.55 * roll(i * 13 + j * 5 + k * 3);
+        const tint = [1.5 * c, 0.92 * c, 0.5 * c];
+        const [p0, p1, p2, p3] = [at(s, out, y(out, eave(i)) + lift), at(t, out, y(out, eave(i + 1)) + lift), at(t, inn, y(inn, eave(i + 1)) + lift + 0.05), at(s, inn, y(inn, eave(i)) + lift + 0.05)];
+        wood.quad(p0, p1, p2, p3, tint);
+        wood.quad(p3, p2, p1, p0, tint.map((v) => v * 0.55));
+      }
+    }
+    // Blomster og ranker fra kanten.
+    const edge = at(a, 1.12, eave(i) - 0.02);
+    const gate = Math.min(...[0, 1, 2, 3].map((q) => Math.abs(((a - q * Math.PI / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI))) < 0.24;
+    leaf(green, 'vine', edge, [Math.sin(a) * 0.12, -1, -Math.cos(a) * 0.12], gate ? 0.5 : 0.9 + 0.8 * roll(i * 3), [1, 1.05, 0.6], a);
+    leaf(green, 'flower', edge, [Math.sin(a), 0.1, -Math.cos(a)], 0.55, [1.35, 1.1, 1.05], a);
+    bush(green, at(a, 1.0 - 0.3 * roll(i), 3.55 + 0.5 * roll(i * 5)), 0.6, 2, 5200 + i * 5, 1, warm(a * 40, i * 9, i));
+  }
+  // Benkene langs kanten, og en sol lagt inn i gulvet.
+  for (const q of [1, 3, 5, 7]) for (let k = -3; k < 3; k++) {
+    const [a, b] = [q * Math.PI / 4 + k * 0.075, q * Math.PI / 4 + (k + 1) * 0.075];
+    wood.quad(at(a, 0.88, 0.42), at(b, 0.88, 0.42), at(b, 0.8, 0.42), at(a, 0.8, 0.42), [1.4, 1.1, 0.74]);
+    wood.quad(at(b, 0.8, 0), at(a, 0.8, 0), at(a, 0.8, 0.42), at(b, 0.8, 0.42), [0.8, 0.62, 0.42]);
+  }
+  for (let i = 0; i < 24; i++) {
+    const [a, b, m] = [(i / 24) * 6.2832, ((i + 1) / 24) * 6.2832, ((i + 0.5) / 24) * 6.2832];
+    const p = (t, r) => [x + Math.sin(t) * r, h + 0.012, z - Math.cos(t) * r];
+    wood.quad(p(a, 1.5), p(b, 1.5), p(b, 1.72), p(a, 1.72), GOLD);
+    if (i % 2) wood.quad(p(a, 0.62), p(m, 0.62), p(m, 1.42), p(m, 1.42), [2.4, 1.2, 0.4]);
+    wood.quad(p(a, 0.05), p(b, 0.05), p(b, 0.5), p(a, 0.5), [2.6, 1.9, 0.8]);
+  }
+  return lamps;
+}
+
+// Blader og kronblader som driver med vinden rundt deg.
+function adrift(count = 90) {
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -1, 0.42, 0.12, -0.1, 0, 0, 1, 0, 0, 1, -0.42, 0.12, -0.1, 0, 0, -1], 3));
+  g.setAttribute('seed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count * 4 }, (_, i) => roll(i * 1.7 + 3)), 4));
+  g.instanceCount = count;
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { ...air, ...sky, uNoise: look.shared.uNoise }, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      attribute vec4 seed; uniform float uTime; varying vec3 vP, vC;
+      void main() {
+        const float W = 30.0;
+        vec3 at = seed.xyz * W + uTime * vec3(0.9, -0.12 + 0.2 * (seed.w - 0.5), 0.45) * (0.7 + 0.6 * seed.w) + 0.7 * sin(uTime * vec3(0.5, 0.8, 0.6) + seed.wxy * 40.0);
+        at = cameraPosition + mod(at - cameraPosition, W) - 0.5 * W;
+        float d = distance(at, cameraPosition), size = (0.035 + 0.045 * seed.w) * smoothstep(0.5 * W, 0.38 * W, d) * smoothstep(0.3, 1.0, d);
+        vec3 t = uTime * vec3(1.3, 0.9, 1.7) * (0.5 + seed.w) + seed.zxy * 30.0, c = cos(t), s = sin(t), p = position * size;
+        p.yz = vec2(p.y * c.x - p.z * s.x, p.y * s.x + p.z * c.x); p.xz = vec2(p.x * c.y + p.z * s.y, p.z * c.y - p.x * s.y); p.xy = vec2(p.x * c.z - p.y * s.z, p.x * s.z + p.y * c.z);
+        vP = at + p;
+        vC = seed.x < 0.4 ? vec3(0.75, 0.36, 0.06) : seed.x < 0.75 ? vec3(0.85, 0.4, 0.42) : vec3(0.4, 0.5, 0.1);
+        gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vP, vC; uniform sampler2D uNoise;
+      ${DUSTY}
+      void main() {
+        vec3 n = normalize(cross(dFdx(vP), dFdy(vP))), to = normalize(vP - cameraPosition);
+        vec3 light = uSoft + uSunny * (0.25 + 0.5 * abs(dot(n, uWay)) + 0.8 * pow(max(dot(to, uWay), 0.0), 3.0)) + firesOn(vP, n);
+        gl_FragColor = vec4(tone(vC * light), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+// Klokkespillet: rør av bambus som henger i en ring, og en stein som slår mot dem.
+function chimes(group, mats) {
+  const stand = new THREE.Group();
+  const p = new Pile();
+  for (const s of [-1, 1]) p.tube([s * 0.8, -0.2, 0], [s * 0.7, 2.35, 0], 0.06, [1, 0.88, 0.7], 10);
+  p.tube([-1, 2.28, 0], [1, 2.28, 0], 0.065, [1.05, 0.9, 0.7], 10);
+  stand.add(p.mesh(mats.bark));
+  const pipes = [];
+  const shine = look.prop('#e0a347', { glow: 0.12, light: [0.8, 0.66, 0.4], shine: 1.6 });
+  for (let i = 0; i < 6; i++) {
+    const q = new Pile();
+    const long = 1.12 - i * 0.12;
+    q.rod([0, 0, 0], [0, -0.26, 0], 0.007, [1.6, 1.4, 1], 4);
+    q.tube([0, -0.26 - long, 0], [0, -0.26, 0], 0.042, [2.4, 1.75, 0.75], 12);
+    for (const k of [0.1, 0.9]) q.rod([0, -0.26 - long * k, 0], [0, -0.29 - long * k, 0], 0.046, [1.2, 0.8, 0.35], 10);
+    const mesh = q.mesh(shine);
+    mesh.position.set((i - 2.5) * 0.2, 2.24, 0);
+    stand.add(mesh);
+    pipes.push(mesh);
+  }
+  stand.position.set(CHIME.x, DECKS[1][4], CHIME.z);
+  stand.rotation.y = -0.75;
+  group.add(stand);
+  return pipes;
+}
+
+// Bunnen av hullet i løvet: lagunen langt der nede.
+function deep() {
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(30, 40).rotateX(-Math.PI / 2).translate(WELL.x + 4, 0, WELL.z + 4), new THREE.ShaderMaterial({
+    uniforms: { ...air, ...sky, uNoise: look.shared.uNoise },
+    vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; varying vec3 vP;
+      ${DUSTY}
+      void main() {
+        float a = texture2D(uNoise, vP.xz * 0.05 + uTime * 0.01).r, b = texture2D(uNoise, vP.xz * 0.09 - uTime * 0.013).g;
+        vec3 c = mix(vec3(0.02, 0.2, 0.24), vec3(0.05, 0.42, 0.42), a) * (uSoft * 1.6 + uSunny * 0.35) + (uSunny * 0.5 + uSoft) * smoothstep(0.56, 0.7, a * 0.5 + b * 0.5);
+        gl_FragColor = vec4(tone(c), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  return mesh;
+}
+
+// below er haugen med det som bare synes nedenfra. Alt annet ligger i group, som er skjult til du er oppe.
+export function buildTop(renderer, { mats, leaves, beasts }) {
+  const [group, always, below] = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
+  const [bark, wood, green] = [new Pile(), new Pile(), new Pile()];
+  trunk(bark, TOWER.x, TOWER.z, TOWER.r, 24, DECKS[1][4] - 0.2, 77, { sides: 14, flare: 0 });
+  for (const [n, d] of DECKS.entries()) deckOf(n, d, wood, bark, green);
+  fences(wood, bark, green);
+  bridges(wood);
+  hangers(bark, green);
+  camp(wood, bark, green);
+  const hung = pavilion(wood, bark, green);
+  const list = forest();
+  fringe(green, list.filter((c) => c.far < 48));
+  // Lykter på dekkene og langs hovedbrua. De lyser når det mørkner.
+  const posts = [...DECKS.flatMap(([x0, x1, z0, z1, h], n) => (n === 4 ? [] : n === 0 || n === 7 ? [[x0 + 0.5, h, z0 + 0.6, 0]] : [[x0 + 0.5, h, z1 - 0.6, 0], [x1 - 0.5, h, z0 + 0.6, 2]]))];
+  const lit = posts.map(([x, y, z, d]) => {
+    const p = new Pile();
+    SHAPES.lykt(p);
+    const a = (d * Math.PI) / 2;
+    wood.add(p.geometry(), new THREE.Matrix4().makeRotationY(a).scale(new THREE.Vector3(1.25, 1.25, 1.25)).setPosition(x, y, z), [1, 1, 1]);
+    return [x + Math.cos(a) * 0.375, y + 1.225, z - Math.sin(a) * 0.375];
+  });
+  for (const t of [0.14, 0.38, 0.62, 0.86]) for (const s of [-1, 1]) {
+    const [x, y, z] = [56 + s * 1.02, MAIN.h0 + (MAIN.h1 - MAIN.h0) * t, MAIN.z0 + (MAIN.z1 - MAIN.z0) * t];
+    bark.rod([x, y - 0.2, z], [x, y + 1.25, z], 0.05, [1.05, 0.9, 0.68], 7);
+    wood.tube([x, y + 1.25, z], [x, y + 1.5, z], 0.075, [2.6, 1.7, 0.7], 8, 0.1);
+    lit.push([x, y + 1.36, z]);
+  }
+  lit.push(...hung);
+  const meshes = [bark.mesh(mats.bark), wood.mesh(mats.wood), green.mesh(mats.leaf)];
+  const step = stairs();
+  const steps = [step.wood.mesh(mats.wood), step.green.mesh(mats.leaf)];
+  for (const m of steps) m.geometry.computeBoundingSphere();
+  always.add(...steps);
+  const under = undersides();
+  below.add(under.wood.mesh(mats.wood), under.green.mesh(mats.leaf));
+  const flies = fireflies(120, 30);
+  flies.material.vertexShader = flies.material.vertexShader.replace('0.3 + 3.2 * seed.y * seed.y', '-3.0 + 7.5 * seed.y');
+  const stars = heavens(MOON, 1300);
+  const pollen = falling(140, { speed: 0.1, wide: 18, size: 0.022, tint: [1, 0.92, 0.7], alpha: 0.75, wind: [1.1, 0.3] });
+  const spots = [...DECKS.map(([x0, , z0, z1, h], n) => [x0 + 0.8, h, z0 + (z1 - z0) * roll(n + 3)]), ...Array.from({ length: 30 }, (_, i) => { const a = i * 2.4; const r = 6 + 24 * roll(i * 3); const [x, z] = [56 + Math.sin(a) * r, 40 + Math.cos(a) * r]; return [x, Math.max(sea(x, z), 30) + 0.4, z]; })];
+  const flutter = butterflies(spots, 4);
+  const birds = new Parrots(beasts, DECKS.flatMap(([x0, x1, z0, z1, h], n) => (n === 4 ? [] : [[x0 + 0.12, h + 0.93, z0 + 0.12], [x1 - 0.12, h + 0.93, z1 - 0.12]])), 8);
+  const sets = [[(c) => c.far < 16, 3], [(c) => c.far >= 16 && c.far < 60, 2], [(c) => c.far >= 60, 1]];
+  group.add(country(), lake(), farFalls(), ...sets.map(([f, detail]) => crowns(list.filter(f), detail)), ...meshes, birds.group, flutter, flock(), flies, pollen, adrift(), deep(), heaven(), stars);
+  const pipes = chimes(group, mats);
+  const shade = new Shade(renderer, [...meshes, ...steps].map((m) => ({ geometry: m.geometry, ...((m === meshes[2] || m === steps[1]) && { map: leaves }) })), new THREE.Vector3(MIDDLE.x, 33, MIDDLE.z), NOON, 62);
+  const bits = new Bits([[0.14, 0.3, 0.05], [0.5, 0.3, 0.05], [0.8, 0.4, 0.5]], { size: 0.055 });
+  always.add(bits.mesh);
+  group.visible = false;
+  return {
+    group, always, below, shade, bits, lit, pipes, shift: SHIFT, daily: [pollen, flutter, birds.group], nightly: [flies, stars],
+    update(delta, time, game) { if (birds.group.visible) birds.update(delta, game); flies.material.uniforms.uLow.value = game.low; },
+    dispose() { shade.dispose(); },
+  };
+}

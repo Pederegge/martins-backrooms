@@ -11,8 +11,9 @@ export const START = { x: 15, y: 25, turn: 0 };
 const MIDDLE = 31;         // stien går nordover langs x = 31
 const ROOM = { x: 9, y: 7, w: 13, h: 21 }; // rutene man kan gå i
 export const LOG = 38;     // z der stokken ligger over stien
+export const CURTAIN = 33.4; // og der løvet henger tett over den. Bak det er den store jungelen
 export const STUMP = { x: MIDDLE, z: 29.5, r: 0.62, top: 3.2 }; // stubben man klatrer opp på
-export const TREE = { x: MIDDLE, z: STUMP.z, r: 0.7, top: 30, tree: true }; // i starten står et høyt tre der i stedet, og det klatrer dere opp i
+export const TREE = { x: MIDDLE, z: STUMP.z, r: 0.7, top: 30, tree: true }; // i starten står et høyt tre der i stedet, bak løvet
 const TALL = 30;
 const WIDE = 84;           // så mye av terrenget lages, i meter
 const FALLS = 5;           // z der fossen faller
@@ -329,6 +330,8 @@ export class Jungle {
       if (Math.abs(x - MIDDLE) < 5 && z > 8) continue;
       hang(x, 8 + 15 * roll(i + 0.35) ** 0.8, z, 4.6 + 3.6 * roll(i + 0.55), i + 500);
     }
+    // I starten går dere rett gjennom løvet her.
+    if (bane.trunks.includes(TREE)) for (let i = 0; i < 150; i++) hang(MIDDLE + (roll(i + 0.2) - 0.5) * 15, 0.1 + 5.4 * roll(i + 0.4), CURTAIN - 0.9 - 1.3 * roll(i + 0.8), 1.5 + 1.1 * roll(i + 0.7), i + 900);
     const at = (tile, v = 'uv') => `vUv = ${vec(TILE[tile].slice(0, 2))} + ${v} * ${vec(TILE[tile].slice(2))};`;
     this.add(instanced(bunch, places, this.make(`attribute vec4 place, extra;
       void main() {

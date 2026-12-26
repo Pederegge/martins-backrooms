@@ -1,9 +1,10 @@
 // Vennene dine leder deg gjennom aperiket i starten: Kiki gir deg en klem ved pytten, Pip løper foran og ser seg tilbake,
 // og Bo løfter bort steinen som ligger i veien. Du blir kjent med dem én om gangen, og hver av dem viser det den er god på.
-// De gjør alt først, så du ser hvordan, og til slutt klatrer dere opp i trekronene sammen. Pip får sin egen stund i utsikt.js, ute over trekronene.
+// De gjør alt først, så du ser hvordan, og til slutt løper dere gjennom løvet og ut i den store jungelen, se oase.js.
 import * as THREE from 'three';
 import { FRIENDS, Mate } from './apeliv.js';
-import { LOG, TREE } from './jungel.js';
+import { tell } from './fortell.js';
+import { CURTAIN, LOG } from './jungel.js';
 import { solid } from './kosmos.js';
 import { gap, roll } from './smaatt.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
@@ -12,18 +13,14 @@ const [BO, KIKI, PIP] = [0, 1, 2];
 const MEETS = 7;           // sekunder ved pytten før Kiki kommer, om du ikke er ferdig med bananen da
 const HUGGED = 16;         // og så lenge venter vi på at klemmen er over
 const LEAP = 0.7;          // sekunder et sprang over stokken tar
-const NEAR = 2.3;          // så nær treet er du når Pip begynner å klatre
+const NEAR = 2.6;          // så nær løvet er du når Pip løper gjennom
 const RUN = [2.6, 5.2];    // så fort løper de: når du står, og når du er på vei
-const UP = { [BO]: 5, [KIKI]: 4.2, [PIP]: 3.4 }; // så høyt sitter de i treet og venter
-// Slik presenteres de. Cuddle ville ellers bare sagt navnet.
-export const WHO = ['This is Bo.\nNobody is stronger!', 'This is Kiki.\nShe can do any trick!', 'This is Pip.\nYour best friend!'];
 const ROCK = { x: 31.1, z: 43, r: 0.62, top: 1.0 }; // steinen midt på stien
 const BESIDE = [{ x: 29.75, z: 42.8, r: 0.42 }, { x: 32.5, z: 42.85, r: 0.46 }]; // og de som blir liggende, så ingen går utenom
 const THROWN = { x: 26.6, z: 41.4 };              // og der Bo kaster den
 const AWAITS = [{ x: 28.9, z: 46.4, close: 0.6 }, { x: 32.6, z: 47.6, close: 0.6 }, { x: 31.2, z: 44.7, close: 0.6 }]; // der de er mens du ser i pytten
 const [TAKES, LIFTED, THROWS, LANDS] = [0.6, 1.3, 1.9, 2.6]; // sekunder: han får tak, den er over hodet, han kaster, og den lander
 const PROUD = 1.8;         // sekunder Bo er stolt etterpå
-const SIDE = { [BO]: 2.6, [KIKI]: 1.45, [PIP]: -1.45 }; // hvor på treet, sett fra der du kommer
 const smooth = THREE.MathUtils.smoothstep;
 
 // En venn som også kan hoppe over ting og legge hånda på noe.
@@ -123,11 +120,11 @@ export class Friend extends Mate {
 
 export const friends = (file, light, group, place, sound, spots) => FRIENDS.map((who) => Object.assign(new Friend(file, light, group, place, { x: spots[who.id][0], z: spots[who.id][1], heading: who.id, who, legs: true, sound }), { id: who.id }));
 
-// Den aller første gangen du møter en av dem, får du vite hvem det er.
+// Den aller første gangen du møter en av dem, forteller Mango hvem det er, se fortell.js.
 export function present(cuddle, m) {
   if (cuddle.known.has(m.id)) return;
   cuddle.known.add(m.id);
-  cuddle.game.say(WHO[m.id], 4);
+  tell(cuddle.game, ['bo', 'kiki', 'pip'][m.id], { mates: [m] });
 }
 
 // En stein med mose på toppen.
@@ -260,7 +257,7 @@ export class Leaders {
     const speed = RUN[0] + (RUN[1] - RUN[0]) * smooth(this.pace, 0.4, 3);
     if (['leap', 'heave', 'tumble'].includes(m.act?.name)) return null;
     if (now >= 1 && !this.cleared && m.id === BO) return { x: ROCK.x + 0.55, z: ROCK.z - 0.95, close: 0.25, speed: 3.6 };
-    if (now >= 3) return this.tree(m, speed);
+    if (now >= 3) return this.through(m, speed);
     if (m.id === BO && this.time < this.proud) return { x: ROCK.x + 0.8, z: ROCK.z - 1.1, close: 0.6, speed: 3.6, act: 'beat' }; // han slår seg på brystet, så du ser ansiktet hans
     let at;
     let act = 'beckon';
@@ -288,22 +285,12 @@ export class Leaders {
     return null;
   }
 
-  // Opp i treet, en på hver side av der du skal klatre. Der henger de og vinker på deg.
-  tree(m, speed) {
-    const { act } = m;
-    if (act?.name === 'climb') {
-      if (act.step !== 'to') Object.assign(act, { top: UP[m.id], length: Infinity });
-      if (act.step === 'hang') act.wait = 2;
-      return null;
-    }
-    const a = SIDE[m.id];
-    const at = { x: TREE.x + Math.sin(a) * 1.5, z: TREE.z + Math.cos(a) * 1.5 };
+  // Gjennom løvet. Pip venter foran det og vinker til du er der. De andre er alt på den andre siden.
+  through(m, speed) {
+    const waits = m.id === PIP && this.game.head.z > CURTAIN + NEAR && this.since < 90;
+    const at = { x: 31 + 1.2 * (m.id - 1), z: waits ? CURTAIN + 0.3 : CURTAIN - 2.6 };
     const jump = this.over(m, at, speed);
     if (jump || m.act?.name === 'leap') return jump;
-    // Pip venter nederst og vinker til du er der, og klatrer opp rett foran deg.
-    if (m.id === PIP && gap(this.game.head, TREE) > NEAR && this.since < 90) return { x: TREE.x - 1.5, z: TREE.z + 1.7, close: 0.4, speed: Math.max(speed, 3.4), act: 'beckon' };
-    if (gap(m, at) > 1.5) return { ...at, close: 0.5, speed: Math.max(speed, 3.4) };
-    m.begin('climb', { perch: TREE, step: 'to', up: 0, length: Infinity });
-    return null;
+    return { ...at, close: 0.4, speed: Math.max(speed, 3.6), act: waits ? 'beckon' : 'hop' };
   }
 }

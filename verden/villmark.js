@@ -9,6 +9,7 @@ import { Height } from './hemmelig.js';
 import { Terrain, bumps } from './terreng.js';
 import * as course from './villloype.js';
 import * as ferd from './villferd.js';
+import * as topp from './toppkart.js';
 
 export const [WIDE, LONG] = [152, 152];
 export const CAMP = { x: 76, z: 84 };
@@ -19,6 +20,8 @@ export const RUIN = { x: 36, z: 122, base: 1.2 };
 export const GROVE = { x: 118, z: 122 };                            // soppskogen
 export const FIRE = { x: 76, z: 79.4 };
 export const ROOF = 34;
+const UPPER = 80;    // det samme når du er på toppen
+const UNDER = ferd.TOWER.high - 0.1; // er øynene lavere enn dette, ser og hører spillet ingenting til toppen
 
 export const roll = (n) => { const s = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -200,7 +203,7 @@ export class Wild extends Height {
     super({ kill: -40, roof: ROOF, ground: ground.at, wide: WIDE / CELL, long: LONG / CELL, open: [], ...more });
     for (let y = 0; y < this.long; y++) for (let x = 0; x < this.wide; x++) if (open(x * CELL + 1, y * CELL + 1)) this.cells[y * this.wide + x] = 3;
     this.deep = new Uint8Array(this.wide * this.long); // rutene der man svømmer
-    this.nest = Array.from({ length: this.wide * this.long }, () => ({ pieces: [], trunks: [], panels: [] }));
+    this.nest = Array.from({ length: this.wide * this.long }, () => ({ pieces: [], trunks: [], panels: [], uppers: [], rails: [] }));
     this.all = new Set();   // alle stammene. trunks er bare de som er nær deg
     for (let y = 0; y < this.long; y++) for (let x = 0; x < this.wide; x++) if (ground.at(x * CELL + 1, y * CELL + 1) < -0.5 && !CLIFFS.some((p) => p.x0 < x * CELL + 1 && p.x1 > x * CELL + 1 && p.z0 < y * CELL + 1 && p.z1 > y * CELL + 1)) this.deep[y * this.wide + x] = 1;
     this.decked = new Float32Array(this.wide * this.long);
@@ -210,6 +213,19 @@ export class Wild extends Height {
     this.trunks = [];
     this.gathered = null;
   }
+
+  // Legger toppen oppå jungelen. Den er bare med for den som er høyt nok oppe, så apene og monstrene på bakken går som før.
+  crown() {
+    this.crowned = true;
+    for (const p of topp.PIECES) this.put('uppers', p, p.x0, p.z0, p.x1, p.z1);
+    for (const w of topp.guards()) this.put('rails', w, Math.min(w.ax, w.bx), Math.min(w.az, w.bz), Math.max(w.ax, w.bx), Math.max(w.az, w.bz));
+  }
+
+  up(eyes) { return this.crowned && eyes > UNDER && (eyes < 900 || this.landing); } // landing: du skal komme rett opp på toppen
+
+  headroomAt(x, z) { return Math.min(this.ceilingAt(x, z), this.up(this.eyes()) ? UPPER : this.roof); }
+
+  topAt(x, z) { return this.up(this.eyes()) ? this.floorFor(x, z, 899) : super.topAt(x, z); }
 
   // Her har man ingen armbånd på. Det man må vite, står på et treskilt, se villskilt.js.
   get bare() { return true; }
@@ -241,6 +257,9 @@ export class Wild extends Height {
     return i < 0 || j < 0 || i >= this.wide || j >= this.long ? null : this.nest[j * this.wide + i];
   }
 
+  // Det man kan stå på i denne ruta, sett fra der øynene er.
+  around(x, z, eyes) { const near = this.close(x, z); return !near ? NONE : this.up(eyes) ? near.pieces.concat(near.uppers) : near.pieces; }
+
   trunksNear(x, z, far) { return [...this.all].filter((t) => Math.hypot(t.x - x, t.z - z) < far + t.r); }
 
   // Kalles hvert bilde. Resten av spillet ser bare på stammene som er i nærheten.
@@ -254,6 +273,7 @@ export class Wild extends Height {
   // På brygga og flåten er det ikke vann, så lenge du er oppe på dem.
   waterAt(x, y) {
     if (x < 0 || y < 0 || x >= this.wide || y >= this.long) return 0;
+    if (this.up(this.eyes()) && this.floorOf((x + 0.5) * CELL, (y + 0.5) * CELL, this.eyes() + 1) > UNDER) return 0; // litt ekstra, for bruene stiger
     const i = y * this.wide + x;
     return this.deep[i] && !(this.decked[i] && this.eyes() > this.decked[i] + 0.3) ? 2 : 0;
   }
@@ -265,7 +285,7 @@ export class Wild extends Height {
     const near = this.close(x, z);
     let high = -Infinity;
     if (!near) return high;
-    for (const p of near.pieces) {
+    for (const p of this.up(eyes) ? near.pieces.concat(near.uppers) : near.pieces) {
       if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue;
       const h = Terrain.heightOf(p, x, z);
       if (h > high && eyes > h + (p.solid ? 0.1 : 0.3)) high = h;
@@ -283,7 +303,7 @@ export class Wild extends Height {
 
   ceilingAt(x, z, eyes = this.eyes()) {
     let low = Infinity;
-    for (const p of this.close(x, z)?.pieces ?? NONE) {
+    for (const p of this.around(x, z, eyes)) {
       if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue;
       const h = Terrain.heightOf(p, x, z) - (p.thick ?? (p.solid ? 50 : 0.35));
       if (h > eyes - 0.3 && h < low) low = h;
@@ -302,6 +322,7 @@ export class Wild extends Height {
       out.push([p.x0, p.z0, p.x1, p.z0], [p.x1, p.z0, p.x1, p.z1], [p.x1, p.z1, p.x0, p.z1], [p.x0, p.z1, p.x0, p.z0]);
     }
     for (const w of near.panels) if (eyes > w.lo && eyes < w.hi + (w.over ?? 0.35)) out.push([w.ax, w.az, w.bx, w.bz]);
+    if (this.up(eyes)) for (const w of near.rails) if (eyes > w.lo && eyes < w.hi + w.over) out.push([w.ax, w.az, w.bx, w.bz]);
     return out;
   }
 
@@ -322,7 +343,7 @@ export class Wild extends Height {
     if (!near) return null;
     const reach = hung ? 0.36 : 0.19;
     for (const w of near.panels) if (!w.leaf && y > w.lo - 0.1 && y < w.hi + reach + (w.more ?? 0) && Terrain.gap([w.ax, w.az, w.bx, w.bz], x, z) < 0.08 + reach) return w;
-    for (const p of near.pieces) {
+    for (const p of this.around(x, z, y)) {
       if (x < p.x0 - reach || x > p.x1 + reach || z < p.z0 - reach || z > p.z1 + reach) continue;
       if (Math.min(x - p.x0, p.x1 - x, z - p.z0, p.z1 - z) > 0.3) continue;
       const h = Terrain.heightOf(p, x, z);
@@ -338,7 +359,7 @@ export class Wild extends Height {
   }
 
   under(x, z, feet) {
-    for (const p of this.close(x, z)?.pieces ?? NONE) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && Math.abs(Terrain.heightOf(p, x, z) - feet) < 0.2) return p;
+    for (const p of this.around(x, z, feet + 0.6)) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && Math.abs(Terrain.heightOf(p, x, z) - feet) < 0.2) return p;
     return null;
   }
 
@@ -374,6 +395,7 @@ export async function wildMap({ name, key, start, gate, chapter }) {
   const race = key === 'jungel'; // i de andre modusene her er løypa borte, så de har plass til sitt
   const bane = new Wild({ name, key, start, pieces: race ? PIECES : PIECES.filter((p) => !p.course), trunks: trunksOf(race), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
   bane.race = race;
+  if (race) bane.crown();
   addSecrets(bane);
   bane.air = 'dag';
   bane.build = (renderer) => build(bane, renderer);
