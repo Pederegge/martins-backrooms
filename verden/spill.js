@@ -18,6 +18,8 @@ import { Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
 import { Comfort } from './komfort.js';
+import { Screening } from './skjerming.js';
+import { Arrivals } from './ankomst.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -108,6 +110,7 @@ export class Game {
 
     this.camera.add(this.veil, this.words, this.note);
     this.comfort = new Comfort(this.camera);
+    this.arrivals = new Arrivals(this);
     this.tag = new NameTag(this.scene);
     this.flying = false; // slås på ved datamaskinen bak speilet
     this.quest = null; // oppdraget følger med fra kart til kart
@@ -194,7 +197,7 @@ export class Game {
   }
 
   pressLight() {
-    if (performance.now() - this.shifted < CALM) return;
+    if (performance.now() - this.shifted < CALM || this.trip?.kind === 'hull') return; // midt i et fall ville det blitt helt svart
     this.setLight(!this.light);
   }
 
@@ -252,6 +255,7 @@ export class Game {
     this.sharp.reset();
     this.around.reset();
     this.world = world;
+    this.screening = new Screening(bane, world, this); // det som står bak vegger, tegnes ikke
     for (const tint of [shared.uShade, shared.uGrade]) tint.value.set(1, 1, 1); // banen setter sin egen fargetone
     world.use();
     this.scene.add(world.group);
@@ -260,8 +264,14 @@ export class Game {
     this.context ??= new AudioContext();
     if (!this.asleep || !travelling) this.context.resume();
     this.sound = new Soundscape(this.context, bane);
+    if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });
     this.humming = new Map(); // lyden fra portalene som er åpnet her
-    for (const t of bane.things) if (this.opened.has(this.nameOf(t))) this.showOpen(t);
+    // Fortsetter du en tur forbi rommene, er nøkkelen alt laget, og da står porten der åpen.
+    const solved = this.quest.key && bane.things.some((t) => t.type === 'base');
+    for (const t of bane.things) {
+      if (solved && t.type === 'portal' && t.locked) this.opened.add(this.nameOf(t));
+      if (this.opened.has(this.nameOf(t))) this.showOpen(t);
+    }
     this.endTrip();
     this.quest.enter(bane);
     this.place(this.quest.chapter?.begins ?? start);
@@ -528,7 +538,7 @@ export class Game {
     this.touches();
     this.traces.update(delta);
     this.pushGrass();
-    this.comfort.update(delta, this.inVR && !this.light ? Math.min(1, (this.trip ? this.carried : this.dragged) ?? 0) : 0);
+    this.comfort.update(delta, this.inVR && !this.light ? Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0)) : 0);
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
     this.world.arena?.follow(this, delta);
@@ -538,6 +548,8 @@ export class Game {
       else this.walls.update(delta, this.head);
     }
     if (this.cold) this.warm();
+    this.screening.update(delta, this.head, this.trip?.kind === 'slutt');
+    this.arrivals.update(now);
     this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);
     if (!this.trip || this.quest.finale?.mirrored) this.quest.lobby?.mirror?.reflect(this);
@@ -574,6 +586,7 @@ export class Game {
       o.visible = visible;
       o.frustumCulled = culled;
     }
+    this.arrivals.reset();
     target.dispose();
   }
 
@@ -712,7 +725,7 @@ export class Game {
       if (this.running && this.bane === from) {
         this.travelling = null;
         this.world.group.visible = true;
-        this.place(portal.again ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
+        this.place(portal.again || portal.x === undefined ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
       } else if (!(await this.goBack(trip, from))) return;
       this.say('That did not load. Try again.', 8);
     } finally {
@@ -806,6 +819,7 @@ export class Game {
     if (trip.age < 0) {
       if (trip.time > HANG) trip.speed += GRAVITY * delta;
       this.low -= trip.speed * delta;
+      this.carried = Math.min(1, trip.speed / 8);
       this.plunging.update(-1, this.low - trip.top);
       if (this.low > trip.top) return;
       trip.age = 0;
@@ -818,6 +832,7 @@ export class Game {
     trip.age += delta;
     trip.speed *= Math.exp(-1.7 * delta);
     this.low -= trip.speed * delta;
+    this.carried = Math.min(1, trip.speed / 8);
     this.plunging.update(trip.age, 0);
     if (trip.age < 2.6) return;
     this.endTrip();
@@ -828,6 +843,7 @@ export class Game {
     this.plunging = null;
     this.passage.hide();
     this.trip = null;
+    this.carried = 0;
     this.veil.visible = this.words.visible = false;
   }
 

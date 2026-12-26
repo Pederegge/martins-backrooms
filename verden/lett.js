@@ -32,7 +32,7 @@ export const PRANKS = 2;       // så mange av husene har noe som venter på deg
 
 // Kopiene av apene som slipper ut når du velger feil. health er slagene de tåler, chase farten når de jager, i meter i sekundet,
 // calm sekundene du får i fred etter et tap, og loose når de to siste bryter seg ut etter at porten har åpnet.
-export const COPIES = { health: 3, chase: 1.7, calm: 12, loose: [4, 20], stamina: 8, breath: 9 };
+export const COPIES = { health: 3, chase: 1.7, calm: 12, loose: [6.5, 20], stamina: 8, breath: 9 };
 
 // Hvor mange monstre som er på hvert kart. Der det ikke står noe, bestemmer kartet selv.
 export const MONSTERS = { 'martins-kart': 3, bum: 2, romskip: 3 };

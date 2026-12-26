@@ -30,7 +30,7 @@ function chooseHat(kind) {
   try { if (kind) localStorage.setItem(STORE, kind); else localStorage.removeItem(STORE); } catch { /* da gjelder valget bare til du lukker spillet */ }
 }
 
-const open = (hat) => foundAll() >= hat.needs;
+export const open = (hat) => foundAll() >= hat.needs;
 
 // --- Formene ---
 
@@ -202,7 +202,7 @@ export function roomPaint() {
 const loose = new Map();
 const seenAs = new THREE.Matrix4();
 
-function fluff(geometry) {
+export function fluff(geometry) {
   const was = loose.get(geometry);
   if (!was) return;
   geometry.attributes.position.array.set(was);
@@ -259,37 +259,60 @@ export function wearHat(me, delta = 0) {
   me.hatted = kind;
   for (const m of figure.meshes) if (m.name.startsWith('Hodet')) fluff(m.geometry);
   if (!kind) return;
+  const fit = fitHat(figure, me.root, figure.meshes.filter((m) => m.name.startsWith('Hodet')));
+  if (!fit) return;
+  const put = (name) => {
+    const mesh = hang(name, figure, fit);
+    mesh.name = 'Hodet hatt';
+    mesh.visible = false;
+    figure.meshes.push(mesh);
+    return mesh;
+  };
+  me.hat = put(kind);
+  if (kind === 'propeller') me.blades = put('blades');
+}
+
+// Finner stedet på hodet der en hatt skal sitte, og legger hårtusten flatt. meshes er delene hodet er en del av.
+export function fitHat(figure, root, meshes) {
   const bone = figure.bones.Hode ?? figure.bones.Hodet;
-  const heads = figure.meshes.filter((m) => m.name.startsWith('Hodet') && !m.name.includes('pels'));
-  if (!bone || !heads.length) return;
-  me.root.updateMatrixWorld(true);
+  const heads = meshes.filter((m) => !m.name.includes('pels'));
+  if (!bone || !heads.length) return null;
+  root.updateMatrixWorld(true);
   const box = new THREE.Box3();
   const points = [];
   for (const head of heads) for (let i = 0; i < head.geometry.attributes.position.count; i += 3) {
+    if (!onHead(head, bone, i)) continue;
     points.push(bone.worldToLocal(head.localToWorld(head.getVertexPosition(i, new THREE.Vector3()))));
     box.expandByPoint(points.at(-1));
   }
+  if (!points.length) return null;
   const r = 0.4 * Math.min(box.max.x - box.min.x, box.max.z - box.min.z);
   box.getCenter(spot);
   // Hatten hviler på selve hodet, ikke på hårtusten. Derfor måles høyden et stykke ut fra midten.
   const around = points.filter((p) => p.y > spot.y && Math.abs(Math.hypot(p.x - spot.x, p.z - spot.z) / r - 0.72) < 0.14).map((p) => p.y).sort((x, y) => x - y);
   spot.y = (around[Math.floor(around.length * 0.6)] ?? box.max.y - r * 0.6) - 0.08 * r;
   const middle = spot.clone();
-  for (const m of figure.meshes) if (m.name.startsWith('Hodet')) flatten(m, bone, middle, r);
-  const put = (name) => {
-    const mesh = new THREE.Mesh(shape(name), litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), figure.uniforms));
-    mesh.name = 'Hodet hatt';
-    mesh.visible = false;
-    mesh.position.copy(middle);
-    mesh.scale.setScalar(r);
-    mesh.rotation.x = -0.1;
-    mesh.frustumCulled = false;
-    bone.add(mesh);
-    figure.meshes.push(mesh);
-    return mesh;
-  };
-  me.hat = put(kind);
-  if (kind === 'propeller') me.blades = put('blades');
+  for (const m of meshes) flatten(m, bone, middle, r);
+  return { bone, middle, r };
+}
+
+// Er hele kroppen sydd sammen til én form, er det bare det som følger hodet som skal måles.
+function onHead(mesh, bone, i) {
+  const at = mesh.skeleton?.bones.indexOf(bone) ?? -1;
+  if (at < 0 || mesh.name.startsWith('Hodet')) return true;
+  const { skinIndex, skinWeight } = mesh.geometry.attributes;
+  for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === at && skinWeight.getComponent(i, k) > 0.6) return true;
+  return false;
+}
+
+export function hang(name, figure, { bone, middle, r }) {
+  const mesh = new THREE.Mesh(shape(name), litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), figure.uniforms));
+  mesh.position.copy(middle);
+  mesh.scale.setScalar(r);
+  mesh.rotation.x = -0.1;
+  mesh.frustumCulled = false;
+  bone.add(mesh);
+  return mesh;
 }
 
 // --- Veggen ---
@@ -328,6 +351,7 @@ export class HatWall {
     }), 0.13, false);
     this.at = new THREE.Vector3();
     this.many = -1;
+    this.lent = new Map(); // hatter en av apene har på seg, og hvem
   }
 
   placeOf(i) { return [((i % COLUMNS) - (COLUMNS - 1) / 2) * GAP_X, LOW + (i < COLUMNS ? GAP_Y : 0)]; }
@@ -351,6 +375,7 @@ export class HatWall {
       return;
     }
     const off = chosenHat() === hat.kind;
+    this.onTake?.(hat.kind, this.lent.get(hat.kind)); // har en ape den på seg, tar du den fra den
     chooseHat(off ? null : hat.kind);
     game.sound.once('knapp');
     if (!off) { game.sound.once('sjimp-glad'); game.say('Look in the mirror!', 3); }
@@ -373,7 +398,7 @@ export class HatWall {
       pen.fillRect(px - 62, py + 44, 124, 5);
       if (worn) write(pen, 'ON', px, py, 40, DIM, { align: 'center', weight: 700 });
       if (!open(hat)) write(pen, `${hat.needs} NUGGETS`, px, py + 78, 20, '#ffc53d', { align: 'center', weight: 700 });
-      if (worn) return;
+      if (worn || this.lent.has(hat.kind)) return;
       for (const name of hat.kind === 'propeller' ? ['propeller', 'blades'] : [hat.kind]) {
         const g = shape(name).clone();
         if (!open(hat)) { const c = g.attributes.color; for (let k = 0; k < c.array.length; k++) c.array[k] = 0.03 + 0.07 * c.array[k]; }

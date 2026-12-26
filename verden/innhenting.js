@@ -78,12 +78,12 @@ export class Chase {
       this.world.breach.break();
       const { puffs } = this.world;
       for (let i = 0; i < 26; i++) puffs.puff(32 + (Math.random() - 0.5) * 9, 1 + 26 * Math.random(), WALL.z0 - 1, 5 + 3 * Math.random(), 3.4, (Math.random() - 0.5) * 6, -1.5, -5 - 4 * Math.random());
-      game.sound?.from('ras', [32, 8, WALL.z0], { level: 3.4, rate: 0.8, reach: 30 });
+      game.sound?.from('ras', [32, 8, WALL.z0], { level: 2, rate: 0.8, reach: 30 });
       game.sound?.from('eksplosjon', [32, 8, WALL.z0], { level: 2.2, rate: 0.6, reach: 30 });
       game.shudder(1, 900);
       game.say('It broke through!', 3);
     } else game.say('It is coming!', 2.5);
-    game.sound?.from('titanbrol', [32, 20, WALL.z0 + 6], { level: 3, reach: 30 });
+    game.sound?.from('titanbrol', [32, 20, WALL.z0 + 6], { level: 1.9, reach: 30 });
   }
 
   walk(delta) {
@@ -195,7 +195,7 @@ export class Chase {
     if (this.roars > 0) return;
     this.roars = 5;
     this.roar = 2.2;
-    game.sound?.from('titanbrol', [this.ride.home.x, 20, 14], { level: 3, reach: 30 });
+    game.sound?.from('titanbrol', [this.ride.home.x, 20, 14], { level: 1.9, reach: 30 });
   }
 
   dispose() {

@@ -211,6 +211,8 @@ const SPACE = /* glsl */`
 
 // Et opplyst rom bak matt glass, der noen står og ser på deg.
 const WATCHED = /* glsl */`
+  uniform vec2 uPress; // hvilket vindu noen lener seg inn mot, og hvor mye
+  float press;
   float blob(vec2 p, vec2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
   float limb(vec2 p, vec2 a, vec2 b, float w) { vec2 d = b - a; float h = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); return length(p - a - d * h) - w * (1.0 - 0.45 * h); }
   float alien(vec2 p, float seed) {
@@ -220,13 +222,15 @@ const WATCHED = /* glsl */`
     d = min(d, min(limb(p, vec2(0.0, 0.45), vec2(0.0, -0.2), 0.09), min(blob(p + vec2(0.0, 0.12), vec2(0.27, 0.13)), limb(p, vec2(0.0, -0.1), vec2(0.0, -1.5), 0.21))));
     for (int i = 0; i < 2; i++) {
       float s = i == 0 ? -1.0 : 1.0, up = 0.5 + 0.5 * sin(uTime * 0.5 + seed * 5.0 + s);
-      vec2 elbow = vec2(s * 0.46, -0.5 + 0.15 * up), hand = vec2(s * 0.4, -0.75 + (seed * s > 0.4 ? 1.0 : 0.15) * up);
+      up = mix(up, 1.0, press);
+      vec2 elbow = vec2(s * 0.46, -0.5 + 0.15 * up), hand = vec2(s * 0.4, -0.75 + mix(seed * s > 0.4 ? 1.0 : 0.15, 0.95, press) * up);
       d = min(d, min(limb(p, vec2(s * 0.22, -0.1), elbow, 0.07), limb(p, elbow, hand, 0.055)));
       for (int f = 0; f < 3; f++) d = min(d, limb(p, hand, hand + vec2((float(f) - 1.0) * 0.09, 0.16), 0.018));
     }
     return d;
   }
   vec3 watched(vec3 d, vec2 at, float seed) {
+    float close = abs(seed - uPress.x) < 0.0001 ? uPress.y : 0.0;
     // Tre dyp bak glasset: noen helt inntil, noen lenger bak, og veggen med lampene.
     vec2 q = at + d.xy / max(-d.z, 0.2) * 1.6;
     vec3 tint = mix(vec3(0.5, 0.85, 0.8), vec3(0.85, 0.75, 0.5), step(0.6, fract(seed * 3.7)));
@@ -234,17 +238,25 @@ const WATCHED = /* glsl */`
     vec3 c = tint * (0.16 + 0.2 * smoothstep(-1.2, 0.9, q.y) + 0.9 * lamp);
     c *= 0.75 + 0.25 * step(0.06, abs(fract(q.x * 0.9) - 0.5));
     for (int i = 0; i < 2; i++) {
-      float back = i == 0 ? 1.0 : 0.16, own = seed + float(i) * 0.37;
+      press = i == 0 ? 0.0 : close;
+      float back = i == 0 ? 1.0 : mix(0.16, 0.02, close), own = seed + float(i) * 0.37;
       vec2 p = at + d.xy / max(-d.z, 0.2) * back;
       p.x -= (fract(own * 7.3) - 0.5) * 0.9 + 0.12 * sin(uTime * 0.11 + own * 20.0);
-      float edge = i == 0 ? 0.09 : 0.03;
-      c = mix(c, tint * 0.02, (i == 0 ? 0.65 : 0.93) * smoothstep(edge, -edge, alien((p + vec2(0.0, 0.22)) * (i == 0 ? 1.25 : 1.05), own)));
+      float edge = i == 0 ? 0.09 : mix(0.03, 0.008, close);
+      c = mix(c, tint * 0.02, (i == 0 ? 0.65 : 0.93) * smoothstep(edge, -edge, alien((p + vec2(0.0, 0.22)) * (i == 0 ? 1.25 : mix(1.05, 0.74, close)), own)));
+      // Helt inntil glasset ser du øynene.
+      if (i == 1 && close > 0.0) {
+        vec2 e = (p + vec2(0.0, 0.22)) * mix(1.05, 0.74, close) - vec2(0.02, 0.56);
+        e.x += 0.05 * sin(uTime * 0.6 + own * 7.0) * 1.6;
+        e = mat2(0.95, -0.31, 0.31, 0.95) * vec2(abs(e.x) - 0.085, e.y);
+        c += vec3(1.0, 0.42, 0.1) * smoothstep(1.0, 0.7, length(e / vec2(0.052, 0.026))) * smoothstep(0.003, 0.009, abs(e.x) * (1.0 + 8.0 * abs(e.y))) * close * 0.8;
+      }
     }
     float dew = texture2D(uNoise, at * 0.8 + seed).r;
     return c * (0.6 + 0.6 * dew) * (0.35 + 0.65 * uLevels.x);
   }`;
 
-const PANE = [1.36, 1.16];
+const PANE = [1.5, 1.3];
 // windows er { x, y, z, turn, seed, view }. view er 0 for verdensrommet og 1 for rommet med tilskuerne.
 export function panes(windows) {
   const g = new THREE.InstancedBufferGeometry();
@@ -255,7 +267,7 @@ export function panes(windows) {
   g.setAttribute('info', new THREE.InstancedBufferAttribute(new Float32Array(windows.flatMap((w) => [w.seed ?? 0, w.view ?? 0])), 2));
   g.instanceCount = windows.length;
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: look.shared,
+    uniforms: { ...look.shared, uPress: { value: new THREE.Vector2(-1, 0) } },
     vertexShader: /* glsl */`
       attribute vec4 place; attribute vec2 info; varying vec2 vAt, vInfo; varying vec3 vWorld; varying vec2 vTurn;
       void main() {

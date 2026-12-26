@@ -52,7 +52,7 @@ export class Cuddle {
   }
 
   name(m) {
-    if (this.known.has(m.who.id)) return;
+    if (this.known.has(m.who.id) || this.quiet?.()) return;
     if (this.game.note.visible) { this.met = m; return; } // navnet kommer når det andre er lest
     this.known.add(m.who.id);
     this.game.say(m.who.name, 2);

@@ -14,28 +14,30 @@ import { poiseOf, spotOf, weaponOf } from './duell.js';
 // Hvert slag har sin egen figur fra Blender, med samme skjelett og bevegelser.
 export const KINDS = {
   // health er hvor mange slag med sverdet de tåler.
+  // skull er formen på hodet i bredden, høyden og dybden, og jaw er kjeven. Slik er de lette å skille på avstand.
   vanlig: { size: 1, pitch: 1, health: 2, choices: {} },
   // Fort og hører godt, men ser dårlig.
-  liten: { health: 1, size: 0.72, head: 1.2, pitch: 1.4, choices: { walk: 1.5, chase: 1.95, sight: 9, hearing: 8, reach: 0.8 } },
+  liten: { health: 1, size: 0.72, head: 1.2, skull: [1.3, 1, 1.15], jaw: [0.72, 0.72, 0.85], pitch: 1.4, choices: { walk: 1.5, chase: 1.95, sight: 9, hearing: 8, reach: 0.8 } },
   // Tregt, men ser deg på langt hold og gir seg ikke.
-  stor: { health: 2, size: 1.28, head: 0.92, pitch: 0.7, choices: { walk: 1.0, chase: 1.45, sight: 15, memory: 6, reach: 1.2 } },
+  stor: { health: 2, size: 1.28, head: 0.92, skull: [0.88, 1.2, 0.95], pitch: 0.7, choices: { walk: 1.0, chase: 1.45, sight: 15, memory: 6, reach: 1.2 } },
   // second er et slag det lærer når det blir rasende ved halv styrke, og calls er hjelperne det roper på da. De er bare for bossene.
   // Martins monster 2: tentakel ut av halsen, løst hode og robotarm med sag. Du hører saga før du ser det.
   sag: { size: 1.05, pitch: 0.8, health: 2, saw: true, choices: { walk: 1.2, chase: 1.75, hearing: 7, reach: 1.15 } },
   // Disse kommer i arenaen og på romskipet.
-  kriger: { health: 2, size: 1.12, head: 0.95, pitch: 0.85, choices: { walk: 1.5, chase: 1.85, reach: 1.0 } },
+  kriger: { health: 2, size: 1.12, head: 0.95, skull: [1.16, 0.88, 1.08], pitch: 0.85, choices: { walk: 1.5, chase: 1.85, reach: 1.0 } },
   // Krigeren med skjold. shield er hvor mange slag skjoldet tåler forfra. Det er til side mens den stikker.
   skjold: { health: 2, shield: 3, size: 1.16, head: 0.95, pitch: 0.75, figure: 'kriger', choices: { walk: 1.3, chase: 1.6, reach: 1.0 } },
   // Minibossen i arenaen: et stort monster 2 med blaster. Den er redd kulene sine når de kommer i retur.
   miniboss: { health: 12, second: 'kjempe', calls: ['liten'], size: 1.6, figure: 'sag', pitch: 0.55, saw: true, shoots: true, choices: { walk: 1.3, chase: 1.25, sight: 30, memory: 30, reach: 1.5 } },
   // Lite og lavt, og det raskeste av dem. Ett slag er nok.
-  kryper: { health: 1, size: 0.85, low: 0.72, head: 1.1, pitch: 1.6, choices: { walk: 1.7, chase: 2.15, hearing: 8, reach: 0.8 } },
+  kryper: { health: 1, size: 0.85, low: 0.72, head: 1.1, skull: [0.82, 1.38, 1], pitch: 1.6, choices: { walk: 1.7, chase: 2.15, hearing: 8, reach: 0.8 } },
   // Kledd i bein. armour er hvor mange slag panseret tåler før det ryker og du kommer til.
-  hornet: { health: 2, armour: 1, size: 1.2, head: 0.95, pitch: 0.6, choices: { walk: 1.1, chase: 1.65, reach: 1.1 } },
+  hornet: { health: 2, armour: 1, size: 1.2, head: 0.95, skull: [1.2, 0.92, 1.08], pitch: 0.6, choices: { walk: 1.1, chase: 1.65, reach: 1.1 } },
   // Holder avstand og spytter. Slå spyttet tilbake, eller gå bort til det.
-  spytter: { health: 2, size: 1.0, pitch: 1.15, shoots: true, spits: true, choices: { walk: 1.2, chase: 1.6, sight: 20, reach: 1.0 } },
-  kjempe: { health: 4, size: 1.75, head: 0.8, pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
+  spytter: { health: 2, size: 1.0, skull: [0.88, 1.06, 1.05], jaw: [1.4, 1.15, 1.25], pitch: 1.15, shoots: true, spits: true, choices: { walk: 1.2, chase: 1.6, sight: 20, reach: 1.0 } },
+  kjempe: { health: 4, size: 1.75, head: 0.8, skull: [1.1, 0.8, 1], jaw: [1.2, 1.08, 1.2], pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
 };
+const PLAIN = [1, 1, 1];
 const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
 const BIG = 10;    // de som tåler så mye, er bosser, og de blir ikke tøffere av at du har sverdet
 const DEEP = 2.3;  // så langt ned i bakken det ligger om dagen, i meter
@@ -472,6 +474,19 @@ export class Monster {
 
   // Bevegelsen, og rykkene i hodet som gjør at det aldri er helt til å stole på.
   pose(delta, eye) {
+    this.move(delta, eye);
+    this.features();
+  }
+
+  // Bevegelsene setter knoklene tilbake til vanlig størrelse for hvert bilde.
+  features() {
+    const { Hode, Kjeve } = this.figure.bones;
+    const { head = 1, skull = PLAIN, jaw = PLAIN } = this.kind;
+    if (Hode && Hode.scale.x > 0.01) Hode.scale.set(...skull).multiplyScalar(head);
+    if (Kjeve) Kjeve.scale.set(...jaw);
+  }
+
+  move(delta, eye) {
     const { Hode } = this.figure.bones;
     if (this.limp) {
       this.figure.update(delta, eye);
@@ -493,7 +508,6 @@ export class Monster {
     spotOf(this, this.weak);
     if (!Hode) return;
     this.saw(delta);
-    if (this.kind.head) Hode.scale.setScalar(this.kind.head);
     const t = this.time * 0.9;
     const jerk = Math.max(0, Math.sin(t) + Math.sin(t * 2.3) - 1.25) * 1.4;
     if (jerk > 0) Hode.quaternion.multiply(turn.setFromAxisAngle(axis.set(0, 0, 1), jerk * Math.sin(this.time * 19) * 0.35));
