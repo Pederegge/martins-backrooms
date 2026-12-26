@@ -372,6 +372,7 @@ export async function loadMap(key, portal = null) {
   const bane = Bane.from(await answer.json());
   bane.key = key;
   if (key === 'bum') movePortal(bane);
+  if (key === 'martins-kart') await (await import('./gulerom.js')).furnish(bane);
   return bane;
 }
 

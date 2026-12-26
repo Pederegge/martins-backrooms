@@ -14,6 +14,7 @@ import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
 import { Waking } from './vaakne.js';
 import { Sharpness } from './skarphet.js';
+import { Reflections } from './gjenskinn.js';
 import { Comfort } from './komfort.js';
 
 const WALK = 2.0;             // meter i sekundet
@@ -85,6 +86,7 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
+    this.around = new Reflections(this.renderer); // det metallet speiler
     this.sharp = new Sharpness(this.renderer); // så skarpt som brillene rekker å tegne
     container.append(this.renderer.domElement);
     this.scene = new THREE.Scene();
@@ -236,6 +238,7 @@ export class Game {
     }
     this.bane = bane;
     this.sharp.reset();
+    this.around.reset();
     this.world = world;
     for (const tint of [shared.uShade, shared.uGrade]) tint.value.set(1, 1, 1); // banen setter sin egen fargetone
     world.use();
@@ -494,6 +497,7 @@ export class Game {
     this.sound?.update(delta, this.head, this.forward, { ...this.quest.mood(), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);
     if (!this.trip || this.quest.finale?.mirrored) this.quest.lobby?.mirror?.reflect(this);
+    if (!this.light) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
     this.renderer.render(this.scene, this.camera);
   }
@@ -1111,6 +1115,7 @@ export class Game {
       for (const [ax, az, bx, bz] of walls) push(ax, az, bx, bz, 0.15 + BODY);
       // Stammer stopper deg til du er oppe over kanten.
       for (const t of this.bane.trunks ?? []) if (!this.bane.above?.(t)) push(t.x, t.z, t.x, t.z, t.r + BODY);
+      if (this.bane.furniture) ({ x, z } = this.bane.furniture.push(x, z, BODY));
       for (const t of this.bane.things) {
         // Bordet i lobbyen er to meter langt, med en krakk på hver side.
         if (t.type === 'base' && this.bane.floorAt(t.x, t.y) === LOBBY) push((t.x + 0.5) * CELL - 0.3, (t.y + 0.5) * CELL, (t.x + 0.5) * CELL + 0.3, (t.y + 0.5) * CELL, BODY + 0.75);
