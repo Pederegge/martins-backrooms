@@ -33,7 +33,7 @@ export class Island {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, world: game.world, time: 0, guards: [], level: 0, alarm: false, wire: 0 });
+    Object.assign(this, { game, bane, world: game.world, time: 0, lead: 0, guards: [], level: 0, alarm: false, wire: 0 });
     this.far = game.camera.far;
     game.camera.far = 320;
     game.camera.updateProjectionMatrix();
@@ -215,13 +215,15 @@ export class Island {
       const stone = this.quest.addItem('rune', new THREE.Vector3(x, ground.at(x, z) + 0.6, z), RUNES - 1);
       this.quest.fetch(stone, null);
       this.take('Your friend is free!');
+      this.lead = 2.5; // beskjeden får stå litt før den neste
     }
     if (!mate || friends.caged || mate.gone) return;
     // Når porten er åpen, løper den først og venter på deg der.
     const gate = { x: (GATEWAY.x + 0.5) * CELL, z: (GATEWAY.y + 0.5) * CELL };
     friends.stay = this.unlocked ? { x: gate.x, z: gate.z + 1.4 } : null;
+    this.lead -= delta;
     if (!this.unlocked) return;
-    if (!this.beckoned) { this.beckoned = true; game.say('Follow your friend!', 4); mate.cry('sjimp-rop', 2); }
+    if (!this.beckoned && !(this.lead > 0)) { this.beckoned = true; game.say('Follow your friend!', 4); mate.cry('sjimp-rop', 2); }
     const there = Math.hypot(mate.x - gate.x, mate.z - gate.z);
     if (there > 2.6 || Math.hypot(head.x - gate.x, head.z - gate.z) > LEAPS) return;
     mate.gone = true;
@@ -235,7 +237,7 @@ export class Island {
   take(words = null) {
     this.got++;
     const left = RUNES - this.got;
-    this.game.say(`${words ?? (left ? `${left} ${left > 1 ? 'stones' : 'stone'} left` : 'The gate is open!')}`, 4);
+    this.game.say(words ?? (left > 1 ? `${left} stones left` : left && !this.cage.freed ? '1 stone left.\nFree your friend!' : left ? '1 stone left' : 'The gate is open!'), 4);
   }
 
   get found() { return this.got >= RUNES; }
@@ -258,7 +260,7 @@ export class Island {
   aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
 
   // Det porten sier når den er stengt.
-  get shut() { if (this.found) return 'Lose the guards first!'; const left = RUNES - this.got; return `${left} rune ${left > 1 ? 'stones' : 'stone'} left`; }
+  get shut() { if (this.found) return 'Lose the guards first!'; const left = RUNES - this.got; return left > 1 || this.cage.freed ? `${left} rune ${left > 1 ? 'stones' : 'stone'} left` : 'Free your friend first!'; }
 
   get lines() { return this.alarm ? (this.lost > 1 ? ['Searching', 'HIDE!'] : ['They saw', 'you! RUN']) : this.found ? ['The gate', 'is open'] : ['Rune stones', `${this.got} of ${RUNES}`]; }
 
