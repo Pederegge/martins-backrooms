@@ -5,7 +5,7 @@ import { FRIENDS } from './apeliv.js';
 import { PARTS } from './byggedeler.js';
 import { note, noted } from './funn.js';
 import { HATS, open } from './hatter.js';
-import { LOCKS, earned } from './laaser.js';
+import { FEATS, LOCKS, earned } from './laaser.js';
 import { PLACES } from './lagret.js';
 import { BOSSES, DUEL_NAME, ORDER } from './lett.js';
 import { MEMORIES } from './minne.js';
@@ -99,10 +99,10 @@ export const CHAPTERS = [
     ...HATS.map((h) => ({ id: `hatt-${h.kind}`, name: `${h.kind[0].toUpperCase()}${h.kind.slice(1)} hat`, hint: `Find ${h.needs} gold nuggets.`, of: 1, have: () => Number(open(h)) })),
     ...GOODS.filter((g) => g.price && g.slot !== 'dog').map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),
   ] },
-  { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: Object.entries(TROPHIES).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {
+  { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: [...Object.entries(TROPHIES).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {
     // Pokalen er din for alltid, også når runden faller ut av lista over de fem beste.
     icon: 'pokal', lock: key, have: () => Number(noted(`pokal-${key}`) || (key === 'monsteret' && noted('pokal-gjemsel')) || (topOf(key).some(good) && (note(`pokal-${key}`), true))),
-  })) },
+  })), ...part('BADGES', Object.entries(FEATS).map(([key, { name, hint, icon }]) => once(`merke-${key}`, name, `${hint}.`, { icon })))] },
 ];
 
 export const ALL = CHAPTERS.flatMap((c) => c.items);

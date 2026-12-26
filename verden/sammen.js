@@ -2,6 +2,7 @@
 import { chosenApe } from '../monstre/valgt.js';
 import { chosenHat } from './hatter.js';
 import { Guest, placeOf } from './gjest.js';
+import { joinIn } from './laaser.js';
 import { worn } from './oppgaver.js';
 import { Room } from './rom.js';
 import { Voice } from './tale.js';
@@ -52,7 +53,10 @@ export class Together {
     const { face, hands, buddy, suit } = worn();
     room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit } });
     this.send(now);
-    for (const [seat, guest] of this.guests) guest.update(delta, now, game, room.people.get(seat)?.me);
+    for (const [seat, guest] of this.guests) {
+      guest.update(delta, now, game, room.people.get(seat)?.me);
+      joinIn(guest.map?.split(':')[0]);
+    }
     if (game.inVR) this.clap();
   }
 
