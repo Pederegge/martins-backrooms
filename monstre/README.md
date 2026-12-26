@@ -6,7 +6,7 @@
 - `tyngde.js`: tyngden i monstrene. De lener seg i farten og svingene, hendene står fast i gulvet, hodet finner deg før kroppen snur, og kjeven følger stemmen.
 - `monster.js`: slagene av monstre, `vanlig`, `liten`, `stor`, `sag`, `kriger`, `kjempe`, `kryper`, `hornet` og `spytter`, og hva som skiller dem.
 - `duell.js`: parering, balanse, det svake punktet som lyser i brystet, og våpen som slås ut av hendene. Holder du sverdet på tvers, tar det imot slaget. Løfter du det rett før slaget, treffer du mens monsteret lyser rødt, eller slår du det nok ganger, mister det balansen og står åpent. Små fiender med ett liv stoppes alltid av et treff. Våpen på bakken kan du ta opp med venstre hånd og kaste (T på skjermen), og eieren går og henter det etter noen sekunder. Bossene blir rasende ved halv styrke: de brøler, lærer slaget i `second` og roper på `calls` i `KINDS`. Små fiender hopper unna når du svinger, og løper når en stor faller.
-- `treff.js`: det du ser når noe treffer. Lys som henger etter bladet, merker der det traff, ring ved parering og avvæpning. `game.slow(sekunder, hvor mye)` lar monstrene gå saktere et øyeblikk uten at spilleren merker det i egne bevegelser.
+- `treff.js`: det du ser når noe treffer. Lys som henger etter bladet, merker der det traff, ring ved parering og avvæpning. `game.slow(sekunder, hvor mye)` lar monstrene gå saktere et øyeblikk uten at spilleren merker det i egne bevegelser. `Lesson` i `duell.js` er det lysende sverdet som viser hvordan man blokkerer, til man har fått det til to ganger (`chimps.blokk` i nettleseren).
 - `flokk.js`: hvem som får angripe når de er mange, og varselet før et slag.
 - `skygger.js`: de enorme, mørke romvesenene over romskipet, der kartet har merket «romvesen».
 - `kjemper.js`: armen deres.
