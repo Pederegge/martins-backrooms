@@ -19,8 +19,8 @@ SAID = {'skjerf': ["That's Bo. My big friend.", 'I was cold. He shared his scarf
         'briller': ["That's Pip. My best friend.", 'He can fix anything.', 'But he sees nothing without his glasses.', 'Hold on, Pip. I have them.'],
         'dor': ['She told me to run.', 'So I ran.', 'Not this time.'],
         'strand': ['Where am I?', 'Is that Pip?', 'Pip!', 'They locked him up.', 'I need a key.'],
-        'havet': ['Where am I?', 'Kiki!', "I'm coming!", 'The gate needs three pearls.'],
-        'bum': ['Sun! Am I home?', 'Pip? Is that you?'],
+        'havet': ['Where am I?', 'Kiki!', "I'm coming!", 'The way to Kiki! It needs three pearls.'],
+        'bum': ['Sun! Am I home?', 'Pip? Is that you?', 'My Pip would answer me.'],
         'kopi': ['Bo?', 'And Bo? And Bo?', 'Which one is my friend?'],
         'arena': ['I will get you down!', 'A sword!'],
         'skip': ['All of us!', 'I am alone.', 'We are not all here.', 'That ship can take us home.']}

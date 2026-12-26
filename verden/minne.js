@@ -322,7 +322,7 @@ export class Recall extends Glimpse {
         const { chimp } = m;
         m.leave();
         m.turn(delta, head.x, head.z, 5);
-        const reach = m.at(0.12, 0.4, 0.2).lerp(m.at(0.3, 0.42, 0.44), give); // ut til siden, så du ser både ansiktet og skjerfet
+        const reach = m.at(0.12, 0.4, 0.2).lerp(m.at(0.3, 0.26, 0.44), give); // ut til siden, så du ser både ansiktet og skjerfet
         stretch(this.end, m.at(0.03, 0.56, 0.17), reach, give);
         chimp.update(delta, head, { look: head, mood: 'cosy', roll: 0.08 * give, hands: { L: reach, R: m.at(-0.16, 0.3, 0.22) } });
         continue;
@@ -340,6 +340,7 @@ export class Recall extends Glimpse {
     this.dip = 1 - smooth(Math.abs(this.time - when), 0.12, 0.6);
     if (this.time < when || this.empty) return;
     this.empty = true;
+    this.game.wordsAt = 0.16; // over tingen, så du ser den
     const { owner, game } = this;
     for (const m of this.mates) m.chimp.root.visible = false;
     if (this.end) this.end.visible = false;

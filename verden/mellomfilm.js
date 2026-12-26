@@ -21,6 +21,15 @@ function near(bane, at, far, want = 0) {
 const middle = (t) => ({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL });
 const gateOf = (bane) => middle(bane.things.find((t) => t.type === 'portal'));
 
+// Kopiene stirrer på deg. Den ekte Bo ser en annen vei.
+function sits(f, delta) {
+  const { chapter } = f.game.quest;
+  const [room] = chapter.rooms;
+  room.group.visible = true;
+  chapter.time += delta;
+  for (const b of room.booths) chapter.sit(delta, room, b, {});
+}
+
 const FILMS = {
   // Du mister sporet av Kiki, men hun lever.
   havet: [
@@ -37,18 +46,18 @@ const FILMS = {
       if (f.at(3.6)) f.think('havet2', '“KIKI!”', 1.8);
       if (f.at(6.0)) f.think('havet3', '“I’m coming!”', 1.8);
     } },
-    { long: 4.4, go(f) {
+    { long: 4.8, go(f) {
       f.ship.dispose();
       const { bane } = f.game;
       const at = gateOf(bane);
       f.stand(...near(bane, at, 6), at, 0.04);
       f.raise(bane.groundAt(at.x, at.z) - SEA + 1.4);
-    }, play(f) { if (f.at(0.7)) f.think('havet4', '“The gate needs\n3 pearls.”', 2.6); } },
+    }, play(f) { if (f.at(0.7)) f.think('havet4', '“The way to Kiki!\nIt needs 3 pearls.”', 3); } },
   ],
   // Du tror du er hjemme, og at du har funnet Pip. Ingen av delene er sant.
   bum: [
     { long: 4.2, go(f) { const { x, z } = f.game.head; f.stand(x, z, { x: x + 1, z: z + 10 }, 0.12); }, play(f) { if (f.at(0.8)) f.think('bum1', '“Sun! Am I home?”', 2.4); } },
-    { long: 9.6, go(f) {
+    { long: 11.2, go(f) {
       const { game } = f;
       const { fakes, traps, bane } = f.game.quest;
       for (const house of traps) for (const p of bane.glass ?? []) {
@@ -67,25 +76,28 @@ const FILMS = {
       fakes.update(delta);
       // Den roper to ganger, helt likt. En venn hadde svart deg.
       if (f.at(3.6)) f.think('bum2', '“Pip? Is that you?”', 2.4);
+      if (f.at(8.4)) f.think('bum3', '“My Pip\nwould answer me.”', 2.6);
     } },
   ],
   // Fire Bo, og bare én av dem er vennen din.
   kopiene: [
-    { long: 7.8, go(f) {
-      const { rooms } = f.game.quest.chapter;
-      const { booths, group } = rooms[0];
-      group.visible = true;
+    // Først ser det ut som han sitter der helt alene.
+    { long: 3.4, go(f) {
+      const { booths } = f.game.quest.chapter.rooms[0];
+      const { middle: c } = booths.find((b) => !b.real);
+      f.stand(c.x, c.z + 2.9, c, -0.1);
+    }, play(f, t, delta) {
+      sits(f, delta);
+      if (f.at(1.3)) f.think('kopi1', '“Bo?”', 1.6);
+    } },
+    { long: 6, go(f) {
+      const { booths } = f.game.quest.chapter.rooms[0];
       const c = booths.reduce((s, b) => s.add(b.middle), new THREE.Vector3()).divideScalar(booths.length);
       f.stand(c.x, c.z + 7.4, c, -0.04);
     }, play(f, t, delta) {
-      // Kopiene stirrer på deg. Bo ser en annen vei.
-      const { chapter } = f.game.quest;
-      chapter.rooms[0].group.visible = true;
-      chapter.time += delta;
-      for (const b of chapter.rooms[0].booths) chapter.sit(delta, chapter.rooms[0], b, {});
-      if (f.at(1.3)) f.think('kopi1', '“Bo?”', 1.2);
-      if (f.at(2.8)) f.think('kopi2', '“And Bo? And Bo?”', 2);
-      if (f.at(5.0)) f.think('kopi3', '“Which one\nis my friend?”', 2.4);
+      sits(f, delta);
+      if (f.at(0.7)) f.think('kopi2', '“And Bo? And Bo?”', 2);
+      if (f.at(3.2)) f.think('kopi3', '“Which one\nis my friend?”', 2.4);
     } },
   ],
   // Kiki er rett foran deg, og så drar de buret opp. Dere må slåss for henne.
@@ -113,7 +125,7 @@ const FILMS = {
   ],
   // Dere er sammen igjen, og nå skal dere hjem.
   romskip: [
-    { long: 4.6, go(f) {
+    { long: 7.4, go(f) {
       const { game } = f;
       const { x, z } = game.head;
       const mates = game.quest.friends?.mates ?? [];
@@ -123,12 +135,13 @@ const FILMS = {
         const side = (i - (mates.length - 1) / 2) * 0.95;
         Object.assign(m.chimp, { x: x + 2 * a.x - side * a.z, z: z + 2 * a.z + side * a.x });
         m.chimp.ground = game.bane.groundAt(m.x, m.z);
-        m.begin(i === 1 ? 'hop' : 'beat', { length: 4 });
+        m.begin(i === 1 || mates.length < 2 ? 'hop' : 'beat', { length: 2.4 });
       }
     }, play(f, t, delta) {
       const { quest: { friends }, head } = f.game;
       const mates = friends?.mates ?? [];
       for (const m of mates) { m.chimp.root.visible = true; m.update(delta, head, m.act ? null : { x: m.x, z: m.z, act: 'sit' }); }
+      if (f.at(2.5)) mates.at(mates.length > 1 ? 1 : 0)?.begin('seek'); // og en klem
       if (f.at(1.0)) { if (mates.length > 2) f.think('skip1', '“All of us!”', 2.2); else if (!mates.length) f.think('skip2', '“I am alone.”', 2.2); else f.think('skip3', '“We are not all here.”', 2.4); }
     } },
     { long: 4.4, go(f) {
