@@ -117,6 +117,16 @@ export const blasterItem = () => blasterMesh().root;
 // Og buen, til banene som gjemmer den. Hent den med game.gainBow().
 export const bowItem = () => bowMesh().root;
 
+// Hvert høydepunkt i kampen har sin egen vibrasjon: [styrke, millisekunder, pause etterpå].
+const JOLTS = {
+  parade: [[1, 40, 25], [1, 70]],
+  lystreff: [[1, 130, 20], [0.35, 70, 20], [0.35, 70]],
+  avvæpnet: [[1, 90, 60], [0.6, 60, 70], [0.35, 40]],
+  nådestøt: [[0.35, 140], [1, 320]],
+  bossfall: [[1, 260, 60], [0.8, 220, 50], [0.5, 200]],
+  brøl: [[0.35, 160], [0.6, 260], [0.35, 240]],
+};
+
 export class HuntGame extends Game {
   // Med unmarked: true kommer det et monster også på kart der ingen har satt det ut.
   constructor(container, { unmarked = false } = {}) {
@@ -1386,6 +1396,16 @@ export class HuntGame extends Game {
   inFront(monster, order) { monster.root.traverse((o) => { o.renderOrder = order; }); }
 
   // Et dunk i kontrollerne. strong går fra 0 til 1, og side er 'L' eller 'R' når det bare er den ene.
+  // Et høydepunkt i kampen, i hendene. name står i JOLTS.
+  jolt(name, side = null) {
+    let after = 0;
+    for (const [strong, milliseconds, pause = 0] of JOLTS[name]) {
+      if (after) setTimeout(() => this.shudder(strong, milliseconds, side), after);
+      else this.shudder(strong, milliseconds, side);
+      after += milliseconds + pause;
+    }
+  }
+
   // Et slag kjennes som et slag når det begynner hardt og dør ut, så de lange deles i tre. De svake er jevne.
   shudder(strong, milliseconds, side = null) {
     const now = performance.now();
