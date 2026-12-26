@@ -326,7 +326,8 @@ export class City {
     this.titan.hide();
     this.fresh = this.stage !== 'båt'; // titanen settes ut igjen når du er på plass
     this.throwing?.drop();
-    this.guards.forEach((g, i) => { if (this.power.parts[i]?.state === 'ligger') g.reset(); });
+    // En vakt som jager, må også hjem når delen er tatt, ellers står den over deg og dreper deg igjen og igjen.
+    this.guards.forEach((g, i) => { if (g.up || this.power.parts[i]?.state === 'ligger') g.reset(); });
     this.aims();
     if (this.can === 'med') { this.can = 'ligger'; this.showCan(); }
   }
