@@ -1,4 +1,4 @@
-// Golden Ape: alle mot alle i fire minutter, og den med flest dunk vinner. Banen er betongrommene fra Martins eget kart, med kasser å gjemme seg bak.
+// Alle mot alle i fire minutter, og den med flest dunk vinner. Banen er betongrommene fra Martins eget kart, med kasser å gjemme seg bak.
 // Midt i runden dukker gullkokosnøtten opp. Den som tar den, blir gullapen: et treff er nok, men alle ser hvor den er.
 // Reglene er i duellregler.js, apene i duellanter.js, tingene i duellting.js, og tallene er DUEL i lett.js.
 import * as THREE from 'three';
@@ -9,7 +9,7 @@ import { Duellists } from './duellanter.js';
 import { GOLD, Gauge, Marks, Pickups, Sign, Sting, crates, lightAt, lit } from './duellting.js';
 import { Throwing } from './kast.js';
 import { nut, reach } from './kokos.js';
-import { DUEL as D } from './lett.js';
+import { DUEL as D, DUEL_NAME } from './lett.js';
 import { beat, giveBack, recordOf, setAside } from './moduser.js';
 import { Furniture } from './moebler.js';
 import { signing } from './navn.js';
@@ -43,12 +43,14 @@ const PICKUPS = [
   ['ammo', 18, 4], ['ammo', 28, 3], ['ammo', 24, 7], ['ammo', 21, 12], ['ammo', 28, 11], ['nuts', 16, 10], ['nuts', 22, 5], ['nuts', 29, 13], ['bananas', 17, 3], ['bananas', 25, 14], ['bananas', 30, 9], ['bazooka', 31, 7],
 ].map(([kind, x, y]) => ({ kind, ...at(x, y) }));
 const PLACES = [[17, 4], [19, 5], [28, 4], [30, 8], [15, 9], [18, 10], [20, 13], [29, 14], [27, 12], [24, 5], [31, 6], [25, 10], [20, 9], [28, 9], [23, 13]].map((c) => at(...c));
+// Her kommer apene inn: ute i kantene av banen, og aldri rett ved deg.
+const DOORS = [[17, 4], [30, 8], [15, 9], [29, 14], [20, 13], [28, 4], [23, 13], [19, 5]].map((c) => at(...c));
 const GOLDEN = [[23, 8], [21, 7], [26, 6], [24, 10], [19, 7]].map((c) => at(...c));
 
 export async function map() {
   const all = Bane.from(await sameJson(new URL('./rom/martins-kart.json', import.meta.url)));
   const bane = new Bane();
-  Object.assign(bane, { name: 'Golden Ape', key: 'duell' });
+  Object.assign(bane, { name: DUEL_NAME, key: 'duell' });
   const inside = (x, y) => x >= PART.x && y <= PART.bottom && all.floorAt(x, y) === PART.style;
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (inside(x, y)) bane.floor[cellIndex(x, y)] = PART.style;
   for (let y = 0; y <= SIZE; y++) for (let x = 0; x <= SIZE; x++) {
@@ -65,6 +67,7 @@ export async function map() {
     bane.things.push({ type: 'lampe', x, y, colour, mode: '' });
   }
   bane.settings = { darkness: 0.1, fog: 0.08, fogColour: 'gra', music: '', surprises: 0, danger: 0 };
+  bane.friendly = true; // ingen monstre og ingen skremmer her
   bane.furniture = new Furniture(BOXES);
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
   bane.chapter = (quest) => new Duel(quest);
@@ -440,12 +443,9 @@ export class Duel {
     game.shudder(0.6, 120);
     game.say('Go!', 1);
     // Apene er spredt rundt på banen fra begynnelsen.
-    const taken = [game.head];
     for (const b of apes.bots) {
       if (!match.get(b.name)) match.join(b.name);
-      const place = match.spawn(PLACES, taken, (a, e) => apes.clear(a, e));
-      taken.push(place);
-      apes.enter(b, place);
+      apes.enter(b, this.door());
     }
   }
 
@@ -497,7 +497,23 @@ export class Duel {
   back({ who }) {
     if (who === this.me) { this.arm(); return; }
     const b = this.apes.bots.find((o) => o.name === who.id);
-    if (b) this.apes.enter(b, this.match.spawn(PLACES, this.fighters.filter((f) => f.id !== who.id && !f.down).map((f) => f.at), (a, e) => this.apes.clear(a, e)));
+    if (!b) return;
+    this.apes.enter(b, this.door());
+    b.cry('sjimp-rop', 1); // du hører hvor den kommer fra
+  }
+
+  // Inngangen til den neste apen: et stykke å gå fra deg, utenfor synet ditt, og ikke den samme som sist.
+  door() {
+    const { apes, game } = this;
+    const steps = apes.steps(game.head);
+    const worth = (p) => {
+      const n = steps[cellIndex(Math.floor(p.x / CELL), Math.floor(p.z / CELL))];
+      const near = Math.min(...apes.bots.filter((b) => !b.away).map((b) => gap(b, p)), 9);
+      return Math.min(n < 0 ? 0 : n, D.fair.far) * 3 - (apes.clear(p, game.head) ? 12 : 0) - 4 * (p.used ?? 0) + 0.4 * near + 2 * Math.random();
+    };
+    const best = DOORS.map((p) => [worth(p), p]).sort((a, b) => b[0] - a[0])[0][1];
+    for (const p of DOORS) p.used = p === best ? 2 : Math.max(0, (p.used ?? 0) - 1);
+    return best;
   }
 
   took({ who, spot }) {
@@ -537,12 +553,12 @@ export class Duel {
     if (who === this.me) {
       game.sound.once('jubel');
       game.shudder(1, 400);
-      game.say('You are the\nGOLDEN APE!', 3);
+      game.say(`You are\n${DUEL_NAME.toUpperCase()}!`, 3);
       return;
     }
     const b = this.find(who.id)?.bot;
     if (b) { b.stop('beat', 0.8); this.apes.flash(b, 2.4); }
-    game.say(`${who.name} is the\nGOLDEN APE!`, 2.6);
+    game.say(`${who.name} is\n${DUEL_NAME.toUpperCase()}!`, 2.6);
   }
 
   // Gullnøtten ligger der gullapen falt.
@@ -687,7 +703,7 @@ export class Duel {
     return [`${['1st', '2nd', '3rd', '4th', '5th'][place - 1]}  ${me.score}`, `${Math.floor(match.time / 60)}:${String(Math.floor(match.time % 60)).padStart(2, '0')}`];
   }
 
-  get below() { return this.match.isGold('you') ? 'Golden Ape!' : this.best ? `Best ${this.best}` : 'Bonks'; }
+  get below() { return this.match.isGold('you') ? `${DUEL_NAME}!` : this.best ? `Best ${this.best}` : 'Bonks'; }
 
   get mood() {
     const { match } = this;

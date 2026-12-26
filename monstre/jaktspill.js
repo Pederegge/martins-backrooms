@@ -234,7 +234,7 @@ export class HuntGame extends FightGame {
     if (!this.monsters.length && !sea) this.monsters = [make({ unmarked: this.unmarked })];
     while (this.arena && this.monsters.length < PACKED) this.monsters.push(make({ danger }));
     for (const m of this.monsters) { m.onArmour = (...how) => this.crack(...how); m.onFall = (o) => this.thud(o); m.onShield = (...how) => this.clang(...how); }
-    if (this.arena) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
+    if (this.arena || bane.friendly) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
     this.figureLight = light;
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));

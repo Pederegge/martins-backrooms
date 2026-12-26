@@ -135,5 +135,5 @@ export const THEMES = {
   })) },
 };
 
-// Golden Ape: på tå til det smeller. Det rolige er fra Be a thing, og kampen er fra arenaen.
+// Alle mot alle: på tå til det smeller. Det rolige er fra Be a thing, og kampen er fra arenaen.
 THEMES.duell = { ...THEMES.ting, skins: [...new Set([...THEMES.ting.skins, ...THEMES.gladiator.skins])], calm: 0.72, parts: [...THEMES.ting.parts.slice(0, 2), ...THEMES.gladiator.parts.slice(2)] };

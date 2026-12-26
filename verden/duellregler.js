@@ -1,4 +1,4 @@
-// Reglene i Golden Ape: hvem som er med, hvem som er truffet, og hvem som leder. Tallene står som DUEL i lett.js.
+// Reglene i modusen der alle er mot alle: hvem som er med, hvem som er truffet, og hvem som leder. Tallene står som DUEL i lett.js.
 // Her er det bare tall og navn, og ingenting om bilder, lyd eller hender. Da kan de samme reglene brukes av en som ikke er i samme rom, om vi en gang skal spille mot andre.
 // Alle er et navn i players. on(hva, data) får vite alt som skjer, og det er det eneste resten av spillet trenger å høre på.
 import { DUEL as D } from './lett.js';

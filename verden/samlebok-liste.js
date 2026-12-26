@@ -5,7 +5,7 @@ import { FRIENDS } from './apeliv.js';
 import { note, noted } from './funn.js';
 import { HATS, open } from './hatter.js';
 import { PLACES } from './lagret.js';
-import { BOSSES, ORDER } from './lett.js';
+import { BOSSES, DUEL_NAME, ORDER } from './lett.js';
 import { MEMORIES } from './minne.js';
 import { foundIn } from './nuggets.js';
 import { hasPlace, owns } from './oppgaver.js';
@@ -30,7 +30,7 @@ const TROPHIES = {
   uendelig: ['Reach floor 4', (r) => r.floor >= 4], bossjakt: ['Beat 5 bosses in one run', (r) => r.beaten >= 5], gjemsel: ['Reach night 3', (r) => r.night >= 3],
   ettliv: ['Get home with one life', (r) => r.time > 0], tennis: ['Win a match on the TV', (r) => r.wins > 0], brawl: ['Win a fight on the TV', (r) => r.wins > 0],
 };
-const CUPS = { gladiator: 'Gladiator', duell: 'Golden Ape', overlev: 'Build to survive', kokos: 'Coconut throw', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', gjemsel: 'Hide and seek', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes' };
+const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', gjemsel: 'Hide and seek', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes' };
 const KEPT = { scarf: ["Bo's scarf", 'He lost it in the yellow rooms.'], flower: ["Kiki's flower", 'Look for it in the sea.'], glasses: ["Pip's glasses", 'Look in the crooked houses.'], radio: ['The radio', 'Someone left it on a boat.'] };
 const SPOTS = { tretopp: ['The treetops', 'A gold portal behind a wrong picture.'], klosser: ['The blocks', 'A gold portal behind a wrong picture.'], lava: ['The smelter', 'A gold portal on the spaceship.'], jungel: ['The big jungle', 'The green light in the lobby.'] };
 const ROOMS = { 'martins-kart': 'Yellow rooms', havet: 'The sea', bum: 'Crooked houses', ruinbyen: 'Ruined city', oya: 'The island', romskip: 'The spaceship', tretopp: 'The treetops', klosser: 'The blocks', lava: 'The smelter' };

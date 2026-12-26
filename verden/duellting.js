@@ -1,8 +1,8 @@
-// Tingene i Golden Ape: kassene, det man plukker opp, skiltet, tallene som flyr opp, og viseren for liv og skudd.
+// Tingene i modusen der alle er mot alle: kassene, det man plukker opp, skiltet, tallene som flyr opp, og viseren for liv og skudd.
 // Reglene står i duellregler.js, og banen og runden i gullape.js.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { DUEL as D } from './lett.js';
+import { DUEL as D, DUEL_NAME } from './lett.js';
 import { Pile } from './ruinlys.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 import { goldNut, nut } from './kokos.js';
@@ -321,13 +321,14 @@ export class Sting {
     this.left = 0;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false,
-      uniforms: { uWay: { value: 0 }, uOn: { value: 0 } },
+      uniforms: { uWay: { value: 0 }, uOn: { value: 0 }, uSoft: { value: 0 } },
       vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uWay, uOn; varying vec2 vAt;
+      fragmentShader: `uniform float uWay, uOn, uSoft; varying vec2 vAt;
         void main() {
           float r = length(vAt), a = atan(vAt.x, vAt.y) - uWay; a = atan(sin(a), cos(a));
           float arc = smoothstep(0.62, 0.2, abs(a)) * smoothstep(0.7, 0.78, r) * smoothstep(0.98, 0.84, r);
           gl_FragColor = vec4(1.0, 0.32, 0.12, arc * uOn * 0.85);
+          if (uSoft > 0.5) gl_FragColor.rgb = vec3(1.0, 0.8, 0.25);
         }`,
     }));
     this.mesh.renderOrder = 899;
@@ -336,7 +337,16 @@ export class Sting {
     group.add(this.mesh);
   }
 
-  hit(from) { this.from = { x: from.x, z: from.z }; this.left = 0.9; }
+  hit(from) { this.show(from, 0.9, 0); }
+
+  // Noen sikter på deg fra et sted du ikke ser. Den er gul, og et treff er rødt.
+  warn(from) { if (!(this.left > 0 && !this.mesh.material.uniforms.uSoft.value)) this.show(from, 1.3, 1); }
+
+  show(from, left, soft) {
+    this.from = { x: from.x, z: from.z };
+    this.left = left;
+    this.mesh.material.uniforms.uSoft.value = soft;
+  }
 
   update(delta) {
     const { game, mesh } = this;
@@ -397,7 +407,7 @@ export class Sign {
   // Før den første runden.
   welcome(best, leader, vr) {
     const pen = this.frame();
-    write(pen, 'GOLDEN APE', 512, 118, 132, GOLD, { align: 'center', weight: 900 });
+    write(pen, DUEL_NAME.toUpperCase(), 512, 118, 132, GOLD, { align: 'center', weight: 900 });
     write(pen, 'EVERY APE FOR ITSELF', 512, 224, 48, DIM, { align: 'center', weight: 700 });
     write(pen, 'SHOOT ME TO START', 512, 346, 82, ON, { align: 'center', weight: 900 });
     write(pen, vr ? 'LEFT TRIGGER' : 'RIGHT CLICK', 512, 434, 48, '#7fd8ff', { align: 'center', weight: 700 });

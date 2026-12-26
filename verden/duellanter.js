@@ -1,4 +1,4 @@
-// Apene du spiller mot i Golden Ape. De er ikke noe bedre enn andre spillere: de ser bare det som er foran dem, bruker tid på å reagere, bommer,
+// Apene du spiller mot når alle er mot alle. De er ikke noe bedre enn andre spillere: de ser bare det som er foran dem, bruker tid på å reagere, bommer,
 // går tomme for skudd og løper etter gullet når de burde latt være. De kjenner bare reglene og det de selv har sett, så en ekte spiller kan ta plassen til en av dem.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
@@ -218,7 +218,7 @@ export class Duellists extends Squad {
     Object.assign(b.chimp, { x: at.x, z: at.z, heading: at.heading ?? between(-3, 3) });
     b.forget();
     b.seenAt.clear();
-    Object.assign(b, { away: false, shape: 1, foe: null, goal: null, rethink: 0, load: between(0.5, 1.4), way: null, pause: 0, wary: null, shotBy: null });
+    Object.assign(b, { away: false, shape: 1, foe: null, goal: null, rethink: 0, load: between(0.5, 1.4), way: null, pause: 0, wary: null, shotBy: null, warned: 0 });
     b.join();
   }
 
@@ -292,7 +292,7 @@ export class Duellists extends Squad {
     const loose = this.range.goldAt && !this.match.gold.owner && b.who.nerve > 0.3 && !(foe && gap(b, foe.at) < 4);
     if (foe) {
       const far = gap(b, foe.at);
-      if (b.load <= 0 && this.clear(b, foe.at)) {
+      if (b.load <= 0 && this.clear(b, foe.at) && (foe.id !== 'you' || this.fair(b))) {
         b.load = between(...D.rest) * (golden ? 0.6 : 1.25 - 0.4 * b.who.nerve);
         if (p.rockets && far > 3) { b.stop('shoot', 4, { foe: foe.id, shots: 1, how: 'rakett' }); return null; }
         if (p.nuts && far > 3.4 && far < 9.5 && Math.random() < 0.4) { b.stop('lob', 0.95, { foe: foe.id }); return null; }
@@ -305,6 +305,24 @@ export class Duellists extends Squad {
       }
     }
     return this.roam(b, p, head);
+  }
+
+  // Får den skyte på deg nå? Bare én om gangen, og ikke rett etter en annen. Ser du den ikke, roper den først og venter litt, så du rekker å snu deg.
+  fair(b) {
+    const { head, forward } = this.game;
+    if (this.onYou && this.onYou.who !== b && this.onYou.until > this.clock) return false;
+    const off = Math.atan2(b.x - head.x, b.z - head.z) - Math.atan2(forward.x, forward.z);
+    b.behind = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > D.fair.side;
+    if (b.behind && !(b.warned && this.clock - b.warned < 5)) {
+      b.warned = this.clock;
+      b.load = D.fair.warn;
+      b.cry('sjimp-rop', 1.2);
+      this.range.sting.warn(b);
+      this.onYou = { who: b, until: this.clock + D.fair.warn + 0.3 };
+      return false;
+    }
+    this.onYou = { who: b, until: this.clock + AIMS + 3 * D.every + D.fair.calm };
+    return true;
   }
 
   // Kommer det en kule rett mot den, hopper den unna, om den rekker å se den.
@@ -324,9 +342,9 @@ export class Duellists extends Squad {
 
   // Hvem den går etter. Ingen får alle mot seg, og helst ikke du.
   target(b, seen) {
-    const onYou = this.bots.filter((o) => o !== b && o.foe === 'you').length;
+    const rivals = this.bots.filter((o) => o !== b && o.foe === 'you').length;
     const leader = this.match.leader?.id;
-    const worth = (f) => 12 - gap(b, f.at) + (f.id === b.shotBy?.id ? 4 : 0) + (f.gold ? 6 * b.who.nerve : 0) + (f.id === leader ? 2 : 0) + (this.match.get(b.name).nemesis === f.id ? 3 : 0) - (f.id === 'you' && onYou >= D.onYou ? 9 : 0) + between(-3, 3);
+    const worth = (f) => 12 - gap(b, f.at) + (f.id === b.shotBy?.id ? 4 : 0) + (f.gold ? 6 * b.who.nerve : 0) + (f.id === leader ? 2 : 0) + (this.match.get(b.name).nemesis === f.id ? 3 : 0) - (f.id === 'you' && rivals >= D.onYou ? 9 : 0) + between(-3, 3);
     return seen.filter((f) => !f.safe).map((f) => [worth(f), f.id]).sort((x, y) => y[0] - x[0])[0]?.[1] ?? null;
   }
 
@@ -379,7 +397,7 @@ export class Duellists extends Squad {
     if (how === 'rakett' && !match.spend(b.name, 'rockets')) return false;
     const far = foe.chest.distanceTo(from);
     const to = foe.chest.clone().addScaledVector(foe.speed, (far / D.bolt) * b.who.wits * between(0.4, 1.05));
-    const off = (D.miss[1] + (D.miss[0] - D.miss[1]) * b.who.wits) * (1 + 0.35 * foe.speed.length()) * (foe.id === 'you' ? this.ease : 1);
+    const off = (D.miss[1] + (D.miss[0] - D.miss[1]) * b.who.wits) * (1 + 0.35 * foe.speed.length()) * (foe.id === 'you' ? this.ease * (b.behind ? D.fair.miss : 1) : 1);
     const way = to.sub(from).normalize();
     const side = V(-way.z, 0, way.x);
     way.addScaledVector(side, off * (Math.random() + Math.random() - 1) * 1.5).add(V(0, off * 0.5 * (Math.random() - 0.5), 0)).normalize();
