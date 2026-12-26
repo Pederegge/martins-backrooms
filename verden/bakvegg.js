@@ -67,7 +67,8 @@ export class BehindWalls {
   }
 
   // layers i stedet for visible, for tingene slår selv visible av og på.
-  static show(o, on) { o.layers.mask = on ? 1 : 0; }
+  // waits er det ankomst.js holder på å gjøre klart.
+  static show(o, on) { if (!o.userData.waits) o.layers.mask = on ? 1 : 0; }
 
   update(delta, head) {
     const here = cellOf(head.x, head.z);
