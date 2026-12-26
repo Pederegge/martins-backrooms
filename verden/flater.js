@@ -627,6 +627,9 @@ export function halo() {
         vTint = vec4(tint.rgb * level, 1.0);
         vec3 at = facing(place.xyz, position.xy * size, false);
         gl_Position = vDist < 24.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+        // Skinnet ligger i lufta foran tingen også, så gulvet og bakken skjærer det ikke av.
+        vec4 front = projectionMatrix * viewMatrix * vec4(at - normalize(at - cameraPosition) * min(min(size.x * 0.3, 0.7), vDist * 0.5), 1.0);
+        gl_Position.z = front.z / front.w * gl_Position.w;
       }`,
     fragmentShader: /* glsl */`
       varying vec2 vUv; varying vec4 vTint; varying float vDist;
