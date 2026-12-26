@@ -5,7 +5,7 @@ import { Cuts } from './klipp.js';
 
 const PATIENCE = 6;                  // så lenge ventes det på at apen er hentet
 const SEA = { x: 31.5, z: 65.5, high: 0.75 };
-const DRAG = { from: [35, 49.8], to: [24, 46.4], fast: 1.15 }; // vakten drar ham gjennom den første åpningen i piggtråden
+const DRAG = { from: [34.2, 49.6], to: [24, 46.4], fast: 1.15 }; // vakten drar ham gjennom den første åpningen i piggtråden
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);
 

@@ -25,7 +25,7 @@ const STORIES = {
   // Bo er stor og passer på alle. Du fryser, og han rekker deg enden av skjerfet sitt.
   scarf: {
     who: 0, long: 16.4, gone: 13.2,
-    sit: { 0: [0.06, -1.3], 2: [-0.95, -1.7], 1: [1.05, -1.6] }, // målt fra deg
+    sit: { 0: [0.06, -1.3], 2: [-1.0, -1.7], 1: [1.25, -1.75] }, // målt fra deg
     talk: [[1.0, 'skjerf1', '“That’s Bo.\nMy big friend.”', 2.6], [4.4, 'skjerf2', '“I was cold.\nHe shared his scarf.”', 3], [8.6, 'skjerf3', '“Bo takes care\nof everyone.”', 2.6], [13.6, 'skjerf4', '“Who takes care\nof Bo now?”', 2.8]],
     gives: [4.6, 7.8],      // Bo rekker deg enden av skjerfet
     play(r) {
@@ -322,7 +322,7 @@ export class Recall extends Glimpse {
         const { chimp } = m;
         m.leave();
         m.turn(delta, head.x, head.z, 5);
-        const reach = m.at(0.12, 0.4, 0.2).lerp(m.at(0.5, 0.5, 0.42), give); // ut til siden, så du ser både ansiktet og skjerfet
+        const reach = m.at(0.12, 0.4, 0.2).lerp(m.at(0.3, 0.42, 0.44), give); // ut til siden, så du ser både ansiktet og skjerfet
         stretch(this.end, m.at(0.03, 0.56, 0.17), reach, give);
         chimp.update(delta, head, { look: head, mood: 'cosy', roll: 0.08 * give, hands: { L: reach, R: m.at(-0.16, 0.3, 0.22) } });
         continue;
