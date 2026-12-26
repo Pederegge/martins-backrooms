@@ -43,7 +43,8 @@ function bananaShape() {
 }
 
 export class Lessons {
-  constructor(game, bane, group) {
+  // Er du helt ny, er det ingenting å velge. Da begynner det bare.
+  constructor(game, bane, group, fresh = false) {
     Object.assign(this, { game, bane, now: 0, time: 0, clock: 0, told: 99, eaten: 0 });
     this.banana = new THREE.Mesh(bananaShape(), solid('#ffcf2a', { light: [0.75, 0.6, 0.35], shine: 0.9, glow: 0.35 }));
     this.halo = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), shader({ uShow: { value: 1 } }, `uniform float uShow; void main() {
@@ -63,7 +64,7 @@ export class Lessons {
     this.group.add(this.banana, this.halo, ...this.hands);
     group.add(this.group);
     this.turn = 0;
-    this.ask();
+    if (fresh) this.answer = 'learn'; else this.ask();
   }
 
   // Først får du velge: lære å bevege deg, leke i jungelen, eller hoppe rett til lobbyen.
