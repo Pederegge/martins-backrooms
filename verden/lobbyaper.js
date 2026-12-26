@@ -1,0 +1,432 @@
+// To aper som holder til i lobbyen. De kaster ball med deg, prøver hattene, ser seg i speilet, hermer etter hendene dine og jubler når du treffer.
+// De er ikke vennene fra jungelen, for dem må du finne selv. Det de finner på når ingenting skjer, står i apeliv.js.
+//
+// Stedene er i lobbyens egne mål, som i leker.js. Apene selv går i verdens mål.
+import * as THREE from 'three';
+import { APES, chosenApe } from '../monstre/valgt.js';
+import { loadApes } from './ape.js';
+import { Mate } from './apeliv.js';
+import { HATS, chosenHat, fitHat, fluff, hang, open } from './hatter.js';
+import { Cuddle } from './kos.js';
+import { CD, CRATE, CW, FALL, HOOP } from './leker.js';
+
+const PALS = [
+  { id: 'gus', name: 'Gus', size: 1.02, fond: 1, likes: { beat: 2, tumble: 1.5, wander: 0.6 }, looks: ['loeve', 'baby'], at: [3.3, 6.6], arm: 0.72 },
+  { id: 'lulu', name: 'Lulu', size: 0.84, fond: 1.6, likes: { hop: 2.5, tumble: 2, sit: 0.5, wander: 0.6 }, looks: ['stjerne', 'r4'], at: [1.7, 9.9], arm: 0.55 },
+]; // arm er hvor ofte de treffer kurven
+const EDGE = { x: [-2.5, 4.45], z: [0.55, 11.4] };
+const WALK = 1.6;
+const PLAYS = [3, 8];         // sekunder mellom hver gang de finner på noe med en leke eller en hatt
+const CATCH = 0.5;            // så nær brystet må en leke fly før de kan ta den
+const HANDS = 0.6;            // og så ofte klarer de det
+const COMPANY = 5;            // er du nærmere enn dette, vil de helst kaste til deg
+const HARD = 2.4;             // meter i sekundet før et dytt velter dem
+const ENOUGH = 14;            // sekunder de prøver før de gir opp
+const BUSY = ['fetch', 'show', 'dress', 'preen', 'copy', 'greet'];
+const FACES = { show: 'happy', dress: 'busy', preen: 'brave', copy: 'laugh', greet: 'happy', bonk: 'laugh', fetch: 'happy' };
+
+const V = (...a) => new THREE.Vector3(...a);
+const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const between = (a, b) => a + Math.random() * (b - a);
+
+class Pal extends Mate {
+  constructor(pals, ...rest) {
+    super(...rest);
+    Object.assign(this, { pals, next: between(2, 5), met: false, hat: null, lazy: 0 });
+  }
+
+  get busy() { return super.busy || BUSY.includes(this.act?.name); }
+
+  get toy() { return this.pals.toys.held[this.who.id] ?? null; }
+
+  face() { return FACES[this.act?.name] ?? super.face(); }
+
+  // Kommer den ikke av flekken, gir den opp og finner på noe annet.
+  walk(delta, ...rest) {
+    const there = super.walk(delta, ...rest);
+    const { act } = this;
+    if (there || !act) return there;
+    act.tries = (act.tries ?? 0) + delta;
+    act.from ??= { x: this.x, z: this.z };
+    if (act.tries > 2.5) {
+      if (gap(act.from, this) < 0.2) act.length = 0;
+      act.tries = 0;
+      act.from = null;
+    }
+    return false;
+  }
+
+  leave() {
+    if (this.toy && !this.keep) this.pals.toys.drop(this.who.id);
+    super.leave();
+  }
+
+  // Går videre til noe annet uten å miste det den holder.
+  then(name, more) { this.keep = true; this.begin(name, { length: ENOUGH, ...more }); this.keep = false; }
+
+  // Er det tid for det, blir det en leke eller en hatt. Ellers finner den på det aper finner på.
+  choose(near) {
+    if (this.next < 0) {
+      this.next = between(...PLAYS);
+      const { pals } = this;
+      const hat = pals.freeHat();
+      if (hat && Math.random() < (this.hat ? 0.12 : 0.3) && !pals.mates.some((m) => m.act?.name === 'dress')) { this.begin('dress', { length: ENOUGH, hat }); return; }
+      const toy = pals.looseToy(this);
+      if (toy) { this.begin('fetch', { length: ENOUGH, toy }); return; }
+    }
+    super.choose(near);
+  }
+
+  update(delta, eye) {
+    this.next -= delta;
+    this.lazy -= delta;
+    this.eye = eye;
+    this.notice(delta, eye);
+    super.update(delta, eye);
+    const { toy } = this;
+    if (toy) toy.at.copy(this.pals.inside(this.act?.held2 ?? this.at(0.02, 0.55, 0.36)));
+    if (this.blades) this.blades.rotation.y += delta * 9;
+  }
+
+  // Det som skjer rundt den: noe flyr mot den, noen slår, eller du løfter hendene.
+  notice(delta, eye) {
+    const { pals, act } = this;
+    const chest = this.at(0, 0.6, 0.1);
+    if (pals.panic) { if (act?.name !== 'cower') this.begin('cower', { length: 3 }); return; }
+    if (this.lazy < 0) {
+      for (const t of pals.toys.toys) {
+        if (t === act?.toy || pals.toys.holder(t) || t.speed.length() < 1.4 || (t.by === this.who.id && t.speed.y > -1)) continue;
+        const at = pals.outside(t.at);
+        if (at.distanceTo(chest) > CATCH + t.r) continue;
+        this.lazy = 0.8;
+        if (!this.toy && Math.random() < HANDS) {
+          pals.toys.lend(this.who.id, t);
+          this.cry('sjimp-glad', 0.7);
+          this.then('show', { plan: pals.plan(this) });
+        } else {
+          // Rett i magen. Den spretter av, og apen ler.
+          t.speed.multiplyScalar(-0.45).setY(1.6);
+          this.bonk();
+        }
+        return;
+      }
+      for (const h of pals.toys.hitters ?? []) {
+        const at = pals.outside(h.at);
+        if (h.speed.length() < HARD || (at.distanceTo(chest) > 0.36 && at.distanceTo(this.at(0, 0.85, 0)) > 0.3)) continue;
+        this.lazy = 1.2;
+        pals.game.shudder?.(0.5, 60, h.side);
+        this.bonk();
+        return;
+      }
+    }
+    if (!this.met && gap(eye, this) < 4.5) { this.met = true; this.begin('greet', { length: 2.6 }); return; }
+    if (this.lazy < 0 && !this.busy && pals.waving && gap(eye, this) < 3.2) this.begin('copy', { length: Infinity });
+  }
+
+  bonk() {
+    this.begin('tumble');
+    this.chimp.heading = Math.atan2(this.x - this.eye.x, this.z - this.eye.z); // den ruller bort fra deg
+    this.cry('sjimp-glad', 0.9);
+  }
+
+  // --- Det de finner på her ---
+
+  // Vinker når den ser deg første gang.
+  greet(delta, act, eye) {
+    if (!act.said) { act.said = true; this.cry('sjimp-glad', 0.9); }
+    this.turn(delta, eye.x, eye.z);
+    return { look: eye, hands: { L: this.at(0.36 + 0.09 * Math.sin(act.time * 11), 1.02, 0.1) } };
+  }
+
+  // Går bort til en leke og tar den.
+  fetch(delta, act, eye) {
+    const { pals } = this;
+    const { toy } = act;
+    if (pals.toys.holder(toy)) return null; // noen kom først
+    const at = pals.outside(toy.at);
+    if (!act.there) {
+      const goal = pals.toys.crated(toy) ? pals.besideCrate(this) : at;
+      if (toy.speed.length() > 2.5) { this.turn(delta, at.x, at.z); return { look: at }; }
+      if (!this.walk(delta, goal, WALK, goal !== at ? 0.2 : gap(at, eye) < 1.2 ? 0.9 : 0.42)) return { moving: true, look: at };
+      act.there = true;
+      act.since = 0;
+    }
+    if (gap(at, this) > 1.2) { act.there = false; return {}; }
+    act.since += delta;
+    this.turn(delta, at.x, at.z, 9);
+    if (act.since < 0.45) return { look: at, hands: { L: at.clone().lerp(this.at(0.1, 0.5, 0.3), 1 - Math.min(1, act.since / 0.4)), R: this.at(-0.14, 0.08, 0.2) } };
+    pals.toys.lend(this.who.id, toy);
+    this.then('show', { plan: pals.plan(this) });
+    return {};
+  }
+
+  // Holder leken, stiller seg der den skal kaste fra, sikter og kaster. plan er hvem eller hva den kaster til.
+  show(delta, act, eye) {
+    const { toy, pals } = this;
+    if (!toy) { // du tok den fra den
+      this.begin('hop');
+      return {};
+    }
+    const { plan } = act;
+    if (plan === 'you' && gap(eye, this) > COMPANY + 1.5) act.plan = 'hoop';
+    const pal = plan === 'pal' && pals.mates.find((m) => m !== this);
+    const aim = plan === 'you' ? eye : pal ? V(pal.x, 0.7, pal.z) : pals.outside(HOOP);
+    act.spot ??= plan === 'hoop' ? pals.shootFrom() : null;
+    const both = (up, out) => { act.held2 = this.at(0, up, out); return { L: this.at(0.12, up, out - 0.02), R: this.at(-0.12, up, out - 0.02) }; };
+    if (!act.aimed) {
+      const far = gap(aim, this);
+      const ready = act.spot ? this.walk(delta, act.spot, WALK, 0.25) : far < 2.8 ? true : this.walk(delta, aim, WALK, 2.2);
+      if (!ready) { act.held2 = this.at(0.03, 0.62, 0.34); return { moving: true, look: aim }; }
+      act.aimed = 0.001;
+    }
+    act.aimed += delta;
+    this.turn(delta, aim.x, aim.z, 8);
+    const t = act.aimed;
+    // Viser den fram, tar sats, og kaster.
+    if (t < 1.05) return { look: aim, hands: both(0.62 + 0.05 * Math.sin(t * 9), 0.34) };
+    if (t < 1.35) return { look: aim, hands: both(0.62 + 1.0 * (t - 1.05), 0.34 - 0.5 * (t - 1.05)) };
+    this.throw(toy, plan, plan === 'you' ? V(eye.x, eye.y - 0.16, eye.z) : aim);
+    act.thrown = true;
+    this.begin('sit', { length: 1.4, look: { at: aim, wait: 1.4 } });
+    return { look: aim };
+  }
+
+  throw(toy, plan, to) {
+    const { pals } = this;
+    const goal = pals.inside(to);
+    const sure = plan !== 'hoop' || Math.random() < this.who.arm;
+    if (plan === 'hoop') goal.y += 0.06;
+    if (!sure) goal.add(V(between(-0.2, 0.05), between(0, 0.15), pick([-1, 1]) * between(0.22, 0.4)));
+    const flat = Math.hypot(goal.x - toy.at.x, goal.z - toy.at.z);
+    const long = plan === 'hoop' ? 0.72 + 0.11 * flat : 0.42 + 0.13 * flat; // sekunder i lufta
+    const speed = goal.sub(toy.at).divideScalar(long);
+    speed.y += (FALL * long) / 2;
+    pals.toys.drop(this.who.id, speed, true);
+    this.lazy = 0.7;
+    this.sound?.from('kast', [this.x, 0.7, this.z], { level: 0.5, reach: 4 });
+  }
+
+  // Tar en hatt fra veggen, og går for å se på seg selv.
+  dress(delta, act) {
+    const { pals } = this;
+    const wall = pals.outside(V(pals.hatAt(act.hat), 0, 0.98));
+    if (!act.there && !this.walk(delta, wall, WALK, 0.25)) return { moving: true };
+    act.there = true;
+    const at = pals.outside(V(pals.hatAt(act.hat), 0.9, 0.3));
+    this.turn(delta, at.x, at.z, 9);
+    act.since = (act.since ?? 0) + delta;
+    if (act.since < 0.6) return { look: at, hands: { L: this.at(0.1, 0.5 + 0.85 * act.since, 0.35) } };
+    pals.dress(this, act.hat);
+    this.then('preen');
+    return {};
+  }
+
+  // Foran speilet: snur på hodet, tar seg til hatten og er fornøyd.
+  preen(delta, act) {
+    const { pals } = this;
+    act.at ??= pals.outside(V(between(-0.6, 0.7), 0, 1.25));
+    if (!act.there && !this.walk(delta, act.at, WALK, 0.25)) return { moving: true };
+    act.there = true;
+    const glass = pals.outside(V(act.at.x === undefined ? 0 : pals.inside(act.at).x, 0.7, 0));
+    this.turn(delta, glass.x, glass.z, 6);
+    act.since = (act.since ?? 0) + delta;
+    const t = act.since;
+    if (t > 4.6) { this.begin('beat'); return {}; }
+    return { nod: V(0.05, 0.55 * Math.sin(t * 2.1), 0.16 * Math.sin(t * 2.1 + 0.6)), hands: t > 1.4 && t < 3.4 ? { R: this.at(-0.2, 0.92, 0.1) } : null };
+  }
+
+  // Hermer: hendene dens gjør det dine gjør, som i et speil.
+  copy(delta, act, eye) {
+    const { pals } = this;
+    act.calm = pals.waving ? 0 : (act.calm ?? 0) + delta;
+    if (act.calm > 1.1 || gap(eye, this) > 4) { this.lazy = 2; this.begin(pick(['hop', 'beat', 'scratch'])); return {}; }
+    this.turn(delta, eye.x, eye.z, 8);
+    const { forward } = pals.game;
+    const [fx, fz] = [forward.x, forward.z].map((v) => v / (Math.hypot(forward.x, forward.z) || 1));
+    const hands = {};
+    for (const [side, other] of [['L', 'R'], ['R', 'L']]) {
+      const h = pals.game.hands()[side];
+      if (!h) continue;
+      const [dx, dy, dz] = [h.position.x - eye.x, h.position.y - eye.y, h.position.z - eye.z];
+      const want = V(-dx * fz + dz * fx, 0.74 + dy, Math.max(0.05, dx * fx + dz * fz));
+      const s = other === 'L' ? 1 : -1;
+      want.x = s * THREE.MathUtils.clamp(s * want.x, 0.05, 0.5);
+      want.y = THREE.MathUtils.clamp(want.y, 0.1, 1.15);
+      want.z = Math.min(want.z, 0.42);
+      act[other] ??= want.clone();
+      act[other].lerp(want, Math.min(1, delta * 9)); // litt etter, for den må se det først
+      hands[other] = this.at(...act[other]);
+    }
+    return { look: eye, hands };
+  }
+}
+
+export class Pals {
+  constructor(lobby) {
+    const { game } = lobby;
+    Object.assign(this, { lobby, game, mates: [], toys: lobby.toys, waving: false });
+    this.group = new THREE.Group();
+    this.cuddle = new Cuddle(game);
+    const [table, ...others] = lobby.toys.boxes;
+    const seats = others.splice(0, 2); // krakkene går i ett med bordet, ellers blir de stående i kroken mellom dem
+    const set = seats.reduce((all, b) => all.union(b), table.clone());
+    this.walls = [set, ...others].filter((b) => b.min.y < 0.7 && b.max.x - b.min.x > 0.05 && b.max.z - b.min.z > 0.05).map((b) => ({ x: [b.min.x, b.max.x], z: [b.min.z, b.max.z] }));
+    this.walls.push({ x: [CRATE.x - CW, CRATE.x + CW], z: [CRATE.z - CD, CRATE.z + CD] });
+    // Hjørnene de kan gå rundt når noe står i veien.
+    const out = 0.42;
+    this.corners = this.walls.flatMap(({ x, z }) => [[x[0] - out, z[0] - out], [x[1] + out, z[0] - out], [x[0] - out, z[1] + out], [x[1] + out, z[1] + out]]).filter(([x, z]) => this.clear(x, z));
+    this.place = {
+      ground: () => 0,
+      free: (x, z) => { const p = this.inside(V(x, 0, z)); return this.clear(p.x, p.z); },
+      route: (mate, goal) => this.route(mate, goal),
+      home: { ...this.outside(V(1.6, 0, 7.4)), r: 3.6 },
+      pals: [],
+    };
+    lobby.toys.onGoal = (t) => {
+      for (const m of this.mates) if (!m.busy) m.begin(t.by === m.who.id ? 'beat' : 'hop');
+    };
+    lobby.hats.onTake = (kind, who) => {
+      if (!who) return;
+      this.undress(who);
+      who.begin('scratch');
+      who.cry('sjimp-klynk2', 0.8);
+    };
+    this.load().catch((error) => { console.error(error); });
+  }
+
+  // De ser ikke ut som deg.
+  async load() {
+    const looks = PALS.map((p) => p.looks.find((k) => k !== chosenApe() && APES.includes(k)));
+    const files = await Promise.all(looks.map((k) => loadApes(k)));
+    if (this.gone) return;
+    const { game } = this;
+    this.game.world.group.add(this.group);
+    this.mates = PALS.map(({ at, ...who }, i) => {
+      const { x, z } = this.outside(V(at[0], 0, at[1]));
+      const mate = new Pal(this, files[i], game.figureLight, this.group, this.place, { x, z, size: who.size, sound: game.sound, heading: this.lobby.group.rotation.y + Math.PI });
+      mate.who = who;
+      return mate;
+    });
+    game.cold = true;
+  }
+
+  outside(p) { return p.clone().applyMatrix4(this.lobby.group.matrixWorld); }
+  inside(p) { return this.lobby.group.worldToLocal(p.clone()); }
+
+  clear(x, z, room = 0.24) {
+    if (x < EDGE.x[0] || x > EDGE.x[1] || z < EDGE.z[0] || z > EDGE.z[1]) return false;
+    return !this.walls.some((b) => x > b.x[0] - room && x < b.x[1] + room && z > b.z[0] - room && z < b.z[1] + room);
+  }
+
+  sees(a, b) {
+    const far = Math.hypot(a.x - b.x, a.z - b.z);
+    const n = Math.ceil(far / 0.12);
+    // Leken kan ligge inntil bordet, så helt ytterst i hver ende er det greit.
+    for (let i = 1; i < n; i++) if (Math.min(i, n - i) * (far / n) > 0.3 && !this.clear(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, 0.16)) return false;
+    return true;
+  }
+
+  // Det neste stedet å gå mot. Står bordet i veien, blir det et hjørne på veien rundt.
+  route(mate, goal) {
+    const [from, to] = [this.inside(V(mate.x, 0, mate.z)), this.inside(V(goal.x, 0, goal.z))];
+    if (this.sees(from, to)) { mate.via = null; return goal; }
+    const { via } = mate;
+    if (via && gap(via.to, to) < 0.4 && Math.hypot(via.x - from.x, via.z - from.z) > 0.2 && this.sees(from, via)) return this.outside(V(via.x, 0, via.z));
+    // Korteste vei gjennom hjørnene.
+    const spots = this.corners.map(([x, z]) => ({ x, z, cost: Infinity, first: null, done: false }));
+    for (const s of spots) if (this.sees(from, s)) {
+      const cost = Math.hypot(s.x - from.x, s.z - from.z);
+      Object.assign(s, { cost, first: cost > 0.25 ? s : null }); // står den alt i hjørnet, gjelder det neste
+    }
+    let best = null;
+    for (;;) {
+      const s = spots.filter((o) => !o.done && o.cost < Infinity).sort((a, b) => a.cost - b.cost)[0];
+      if (!s) break;
+      s.done = true;
+      if (this.sees(s, to)) { best = s; break; }
+      for (const o of spots) {
+        const cost = s.cost + Math.hypot(o.x - s.x, o.z - s.z);
+        if (!o.done && cost < o.cost && this.sees(s, o)) Object.assign(o, { cost, first: s.first ?? o });
+      }
+    }
+    if (!best?.first) return goal;
+    mate.via = { x: best.first.x, z: best.first.z, to };
+    return this.outside(V(best.first.x, 0, best.first.z));
+  }
+
+  // En leke ingen bruker, og som det går an å nå. De som ligger utover gulvet, går først.
+  looseToy(mate) {
+    const { toys } = this;
+    const taken = this.mates.map((m) => m.act?.toy);
+    const can = toys.toys.filter((t) => t.at.y < 0.42 && !toys.holder(t) && !taken.includes(t) && t.speed.length() < 1 && (toys.crated(t) || this.clear(t.at.x, t.at.z, 0.02)));
+    const near = this.inside(V(mate.x, 0, mate.z));
+    const loose = can.filter((t) => !toys.crated(t)).sort((a, b) => gap(a.at, near) - gap(b.at, near));
+    return loose[0] ?? pick(can.filter((t) => t.voice === 'ball')) ?? null;
+  }
+
+  plan(mate) {
+    if (gap(this.game.head, mate) < COMPANY && this.here && Math.random() < 0.65) return 'you';
+    const pal = this.mates.find((m) => m !== mate);
+    return pal && !pal.busy && gap(pal, mate) < 4.5 && Math.random() < 0.45 ? 'pal' : 'hoop';
+  }
+
+  besideCrate(mate) {
+    const p = this.inside(V(mate.x, 0, mate.z));
+    const spots = [[-CW - 0.3, 0], [CW + 0.3, 0], [0, -CD - 0.3], [0, CD + 0.3]].map(([x, z]) => V(CRATE.x + x, 0, CRATE.z + z));
+    return this.outside(spots.sort((a, b) => gap(a, p) - gap(b, p))[0]);
+  }
+
+  shootFrom() { return this.outside(V(HOOP.x - between(1, 1.35), 0, HOOP.z + pick([-1, 1]) * between(0.75, 1.15))); }
+
+  // --- Hattene ---
+
+  freeHat() {
+    const { lent } = this.lobby.hats;
+    return pick(HATS.filter((h) => open(h) && h.kind !== chosenHat() && !lent.has(h.kind)))?.kind;
+  }
+
+  hatAt(kind) { return this.lobby.hats.root.position.x + this.lobby.hats.placeOf(HATS.findIndex((h) => h.kind === kind))[0]; }
+
+  dress(mate, kind) {
+    const { hats } = this.lobby;
+    if (kind === chosenHat() || hats.lent.has(kind)) return; // du var raskere
+    this.undress(mate);
+    const { figure } = mate.chimp;
+    const fit = fitHat(figure, mate.chimp.root, figure.meshes.filter((m) => m.isSkinnedMesh));
+    if (!fit) return;
+    mate.hat = hang(kind, figure, fit);
+    if (kind === 'propeller') mate.blades = hang('blades', figure, fit);
+    mate.wears = kind;
+    hats.lent.set(kind, mate);
+    hats.draw();
+    this.game.sound?.from('knapp', [mate.x, 0.8, mate.z], { level: 0.5, reach: 3 });
+  }
+
+  undress(mate) {
+    if (!mate.hat) return;
+    for (const m of [mate.hat, mate.blades]) { m?.removeFromParent(); m?.material.dispose(); }
+    mate.hat = mate.blades = null;
+    for (const m of mate.chimp.figure.meshes) fluff(m.geometry);
+    this.lobby.hats.lent.delete(mate.wears);
+  }
+
+  update(delta) {
+    const { lobby, game, mates } = this;
+    this.group.visible = lobby.group.visible;
+    if (!mates.length || !this.group.visible || delta <= 0) return;
+    this.here = lobby.where() === 'lobby';
+    this.panic = lobby.panic > 0;
+    const { head } = game;
+    this.waving = Boolean(game.inVR && this.here && Object.values(game.hands()).some((h) => h && h.position.y > head.y + 0.06));
+    for (const m of mates) m.update(Math.min(delta, 0.05), head);
+    if (this.here) this.cuddle.update(delta, mates);
+  }
+
+  dispose() {
+    this.gone = true;
+    for (const m of [...this.mates]) { this.undress(m); m.dispose(); }
+    this.mates = [];
+    this.group.removeFromParent();
+  }
+}
