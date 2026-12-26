@@ -97,6 +97,7 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `gjemsel.js`: Gjemsel i mørket, der ett monster leter bak forhengene. Tallene er `NIGHTS` i `lett.js`.
 - `medspillere.js`: medspillere som styres av spillet, med hvert sitt navn, ape og lynne. `gjemmere.js` er det de gjør i Gjemsel.
 - `kokos.js`: kokosnøttkastingen. Ett minutt på et dekk i tretoppene, der du kaster på blinker om kapp med apene i `kastere.js`. Et kast mot gongen setter i gang runden. Tallene står som `COCONUTS` i `lett.js`, og musikken er laget fra grunnen til dette spillet.
+- `tinglek.js`: «Be a thing», fire runder i et hus. I to av dem gjør du deg til en av tingene og lurer apene, og i to leter du etter dem. `ting.js` har tingene, øynene og møbleringen, og `tingaper.js` er apene som gjemmer seg, leter, fniser og finner deg. Tallene står som `DISGUISES` i `lett.js`, og musikken er laget fra grunnen til dette spillet.
 - `toppliste.js`: de fem beste rundene i hver modus, og tavla i lobbyen som viser hvem som leder i hvert spill. Den som leder, har krone på apen sin. Alt ligger bare på enheten. En modus til får en liste ved å legges i `LISTS` og kalle `openList` når den åpnes og `enter` når en runde er slutt.
 - `navn.js`: panelet der den som spilte, velger tre bokstaver når en runde kom på lista. Mens det er framme, er `signing()` sann. `leaderOf` i `toppliste.js` sier hvem man skal slå.
 - `ett-liv.js`: Ett liv, hele historien uten å dø. Turen lagres for seg, og historien er ellers den samme.
