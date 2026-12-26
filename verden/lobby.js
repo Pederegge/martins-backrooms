@@ -384,7 +384,7 @@ export class Lobby {
     const { z } = this.group.worldToLocal(this.position.clone());
     this.group.add(piece('lobby', 'bord', { light: ROOM }).translateZ(z));
     const turned = Math.abs(Math.sin(this.group.rotation.y)) > 0.5;
-    this.group.add(look.contacts([[0, z, 0.75, 1.5], [-0.78, z, 0.32, 1.1], [0.78, z, 0.32, 1.1], [-0.7, DEEP - 0.3, 1.1, 0.5], [2, DEEP - 0.3, 1.1, 0.45]].map(([x, along, a, b]) => ({ at: this.group.localToWorld(new THREE.Vector3(x, 0.012, along)).toArray(), wide: turned ? [b, a] : [a, b] }))));
+    this.group.add(look.contacts([[0, z, 0.75, 1.5], [-0.78, z, 0.32, 1.1], [0.78, z, 0.32, 1.1], [-0.7, DEEP - 0.3, 1.1, 0.5]].map(([x, along, a, b]) => ({ at: this.group.localToWorld(new THREE.Vector3(x, 0.012, along)).toArray(), wide: turned ? [b, a] : [a, b] }))));
     for (const s of [-1, 1]) {
       const stool = piece('lobby', 'krakk', { light: ROOM });
       stool.position.set(s * 0.78, 0, z);
@@ -435,51 +435,46 @@ export class Lobby {
     this.tick();
   }
 
-  // Benken og skapet står i den andre enden. Skapet står åpent, og inni er veien til den store jungelen, se skjult.js.
+  // Benken og det låste skapet står i den andre enden.
   makeFarWall() {
     const { dark } = this;
     const g = this.wall(this.group, 0, DEEP, Math.PI); // her er x motsatt vei
     g.add(piece('lobby', 'benk', { light: ROOM }).translateX(0.7));
     const cabinet = new THREE.Group();
-    cabinet.position.set(-2, 0, 0);
+    cabinet.position.set(-3, 0, 0);
     g.add(cabinet);
     const frame = worn.metal('#3c4444', LIGHT, { rust: 0.6 });
     const steel = worn.metal('#5f685e', LIGHT, { rust: 0.6, size: 1.7, shift: [0.55, 0.42] });
-    const vine = look.prop('#3f7a2c', { light: [0.5, 0.75, 0.4], glow: 0.05 });
+    const chain = look.prop('#a9a69c', { light: LIGHT, shine: 1.2 });
+    const lock = look.prop('#b98a2c', { light: LIGHT, shine: 1.2 });
     const parts = new Kit();
-    parts.box(frame, [1.9, 2.15, 0.05], [0, 1.075, 0.05]);
-    for (const s of [-1, 1]) parts.box(frame, [0.06, 2.15, 0.6], [s * 0.95, 1.075, 0.32]);
-    for (const h of [0.03, 2.13]) parts.box(frame, [1.9, 0.06, 0.6], [0, h, 0.32]);
-    // Dørene er slått helt opp, så det er god plass inn.
+    parts.box(frame, [1.7, 2.15, 0.6], [0, 1.075, 0.32]);
     for (const s of [-1, 1]) {
-      const door = new Kit();
-      door.box(steel, [0.9, 2.02, 0.04], [-s * 0.45, 1.08, 0]);
-      for (const h of [0.1, 2.06]) door.box(steel, [0.9, 0.05, 0.06], [-s * 0.45, h, 0]);
-      for (const x of [0.03, 0.87]) door.box(steel, [0.05, 1.92, 0.06], [-s * x, 1.08, 0]);
-      for (const h of [0.35, 1.8]) door.box(frame, [0.05, 0.16, 0.08], [0, h, 0]);
-      for (let i = 0; i < 4; i++) door.box(dark, [0.34, 0.018, 0.05], [-s * 0.45, 1.72 + i * 0.06, 0]);
-      for (const [material, list] of door.lists) for (const part of list) parts.add(material, part, [s * 0.97, 0, 0.62], [0, s * 1.9, 0]);
+      parts.box(steel, [0.8, 2.02, 0.04], [s * 0.41, 1.08, 0.63]);
+      // Kanten rundt dørene og hengslene, så de ikke er bare plater.
+      for (const h of [0.1, 2.06]) parts.box(steel, [0.8, 0.05, 0.02], [s * 0.41, h, 0.658]);
+      for (const x of [0.035, 0.785]) parts.box(steel, [0.05, 1.92, 0.02], [s * x, 1.08, 0.658]);
+      for (const h of [0.35, 1.8]) parts.box(frame, [0.05, 0.16, 0.05], [s * 0.83, h, 0.65]);
+      parts.box(chain, [0.03, 0.3, 0.05], [s * 0.08, 0.95, 0.68]);
+      for (let i = 0; i < 4; i++) parts.box(dark, [0.34, 0.018, 0.012], [s * 0.41, 1.72 + i * 0.06, 0.652]);
+      // Lenkene går i kryss over dørene, ledd for ledd.
+      for (let i = 0; i < 17; i++) {
+        const t = i / 16 - 0.5;
+        parts.add(chain, new THREE.TorusGeometry(0.045, 0.011, 5, 10), [t * 1.5, 0.95 + s * t * 0.95, 0.69], [i % 2 ? Math.PI / 2 : 0, 0, s * 0.56]);
+      }
     }
-    // Lianer har vokst ut av skapet.
-    for (let i = 0; i < 9; i++) {
-      const x = -0.86 + i * 0.215;
-      const long = 0.25 + 0.5 * roll(i + 3) + (i % 8 ? 0 : 0.9);
-      parts.add(vine, new THREE.CylinderGeometry(0.012, 0.008, long, 6), [x, 2.1 - long / 2, 0.64 + 0.03 * roll(i)]);
-      for (let k = 0; k < long * 9; k++) parts.add(vine, new THREE.SphereGeometry(0.05, 8, 5).scale(0.62, 1.25, 0.2), [x + 0.04 * (k % 2 ? 1 : -1), 2.05 - k * 0.11, 0.66 + 0.02 * roll(k + i)], [0.4, roll(k * 3 + i) * 2, k % 2 ? 0.8 : -0.8]);
-    }
-    // Skiltet henger ned fra taket, foran lyset.
-    for (const s of [-1, 1]) parts.box(frame, [0.012, 0.6, 0.012], [s * 0.55, 2.8, 1.19]);
-    parts.box(frame, [1.36, 0.32, 0.02], [0, 2.42, 1.185]);
+    parts.box(lock, [0.17, 0.15, 0.07], [0, 0.92, 0.74]);
+    parts.add(chain, new THREE.TorusGeometry(0.055, 0.014, 6, 14, Math.PI), [0, 0.99, 0.74]);
+    parts.box(dark, [0.02, 0.05, 0.01], [0, 0.91, 0.78]);
     cabinet.add(...parts.meshes());
-    this.board(cabinet, [1.3, 0.26], [640, 128], [0, 2.42, 1.2], (pen) => {
-      pen.fillStyle = '#233018';
-      pen.fillRect(0, 0, 640, 128);
-      pen.fillStyle = '#c9f08a';
-      pen.font = '900 92px ui-rounded, system-ui, sans-serif';
+    this.board(cabinet, [0.6, 0.2], [384, 128], [0.41, 1.5, 0.656], (pen) => {
+      pen.fillStyle = '#d8d2bc';
+      pen.font = '900 104px system-ui, sans-serif';
       pen.textAlign = 'center';
       pen.textBaseline = 'middle';
-      pen.fillText('THE JUNGLE', 320, 68, 600);
+      pen.fillText('LOCKED', 192, 68, 350);
     });
+    this.cabinet = cabinet;
   }
 
   // Noen har telt forsøkene på den ene veggen, og ripet inn en advarsel på den andre.
@@ -825,6 +820,11 @@ export class Lobby {
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
     this.hidden.visible = z < 0.1;
+    this.knock = Math.max(0, (this.knock ?? 0) - delta);
+    const wasTold = this.told.cabinet;
+    this.tell('cabinet', this.where() === 'lobby' && Math.hypot(x - 3, z - DEEP) < 1.9, 'Locked.', 'banking');
+    if (this.told.cabinet !== wasTold) this.knock = 1.6;
+    this.cabinet.rotation.z = this.knock > 0 ? 0.012 * Math.sin(this.time * 41) * (this.knock % 0.55 > 0.35) : 0;
     this.panic = Math.max(0, this.panic - delta);
     this.screens.uniforms.uPanic.value = Math.min(1, this.panic, (5 - this.panic) * 2);
     if (z > 0) { this.apes.update(delta); this.hats.update(delta); }

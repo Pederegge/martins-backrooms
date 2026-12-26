@@ -50,7 +50,7 @@ export class Mate {
     this.chimp.root.scale.setScalar(size);
     if (who) wear(this.chimp, who.wears);
     Object.assign(this, { who, place, size, sound, act: null, time: Math.random() * 20, call: between(2, 9), rate: 1.12 - 0.14 * size + 0.05 * Math.random(), last: null });
-    this.chimp.ground = place.ground(x, z, this);
+    this.chimp.ground = place.ground(x, z);
     this.bounce = new Spring(260, 15); // kroppen strekker seg i spranget og trykkes sammen når den lander
     this.was = this.chimp.ground;
     place.pals.push(this);
@@ -58,7 +58,7 @@ export class Mate {
 
   get x() { return this.chimp.x; }
   get z() { return this.chimp.z; }
-  get aloft() { return this.chimp.ground > this.place.ground(this.x, this.z, this) + 0.3; }
+  get aloft() { return this.chimp.ground > this.place.ground(this.x, this.z) + 0.3; }
 
   begin(name, more = {}) {
     this.leave();
@@ -80,7 +80,7 @@ export class Mate {
     const perch = (place.perches ?? []).filter((t) => gap(t, this) < 9 && gap(t, this) > t.r + 0.4 && !place.pals.some((p) => p.act?.perch === t));
     const ahead = { x: this.x + Math.sin(chimp.heading) * 1.5, z: this.z + Math.cos(chimp.heading) * 1.5 };
     const can = Object.entries(ACTS).filter(([name, a]) => name !== this.last && !(near && a.far)
-      && (name !== 'climb' || perch.length) && (!['tag', 'groom'].includes(name) || pals.length) && (name !== 'tumble' || place.free(ahead.x, ahead.z, this)));
+      && (name !== 'climb' || perch.length) && (!['tag', 'groom'].includes(name) || pals.length) && (name !== 'tumble' || place.free(ahead.x, ahead.z)));
     const often = ([name, a]) => a.often * (this.who?.likes[name] ?? 1);
     let left = Math.random() * can.reduce((sum, c) => sum + often(c), 0);
     const name = can.find((c) => (left -= often(c)) <= 0)?.[0] ?? 'sit';
@@ -101,7 +101,7 @@ export class Mate {
     for (let i = 0; i < 12; i++) {
       const [a, r] = [Math.random() * 2 * Math.PI, home.r * Math.sqrt(Math.random())];
       const at = { x: home.x + Math.sin(a) * r, z: home.z + Math.cos(a) * r };
-      if (free(at.x, at.z, this)) return at;
+      if (free(at.x, at.z)) return at;
     }
     return { x: this.x, z: this.z };
   }
@@ -144,7 +144,7 @@ export class Mate {
     for (const off of [0, 0.5, 1, 1.5, 2.1]) {
       const at = way + off * this.side;
       const [x, z] = [chimp.x + Math.sin(at) * go, chimp.z + Math.cos(at) * go];
-      if (!place.free(x + Math.sin(at) * 0.12, z + Math.cos(at) * 0.12, this)) continue;
+      if (!place.free(x + Math.sin(at) * 0.12, z + Math.cos(at) * 0.12)) continue;
       chimp.x = x;
       chimp.z = z;
       chimp.heading += wrap(at - chimp.heading) * Math.min(1, delta * 9);
@@ -179,7 +179,7 @@ export class Mate {
     if (near < FACE && near > 0.01 && this.act?.name !== 'seek' && !this.act?.held) {
       const go = Math.min(FACE - near, 2.4 * delta) / near;
       const [x, z] = [chimp.x + (chimp.x - eye.x) * go, chimp.z + (chimp.z - eye.z) * go];
-      if (place.free(x, z, this)) Object.assign(chimp, { x, z });
+      if (place.free(x, z)) Object.assign(chimp, { x, z });
     }
     // Mens du slåss, går de ut av synsfeltet ditt, så de ikke står foran det du sikter på.
     const { sight } = place;
@@ -190,12 +190,12 @@ export class Mate {
       if (much > 0) {
         const go = (off < 0 ? -1 : 1) * Math.min(1, much * 3) * 2.6 * delta;
         const [x, z] = [chimp.x + (dz / near) * go, chimp.z - (dx / near) * go];
-        if (place.free(x, z, this)) Object.assign(chimp, { x, z });
+        if (place.free(x, z)) Object.assign(chimp, { x, z });
       }
     }
     // Bakken under den. Den faller mykt hvis den har sluppet en stamme.
     if (!this.act?.held) {
-      const floor = place.ground(chimp.x, chimp.z, this) + (this.act?.high ?? 0);
+      const floor = place.ground(chimp.x, chimp.z) + (this.act?.high ?? 0);
       chimp.ground = chimp.ground > floor + 0.4 ? Math.max(floor, chimp.ground - FALL * delta) : chimp.ground + (floor - chimp.ground) * Math.min(1, delta * 12);
     }
     if (this.call < 0) { this.call = between(8, 20); this.cry(undefined, 0.8); }
@@ -272,7 +272,7 @@ export class Mate {
     const { chimp, place } = this;
     const t = Math.min(1, act.time / act.length);
     const [x, z] = [chimp.x + Math.sin(chimp.heading) * 1.4 * delta, chimp.z + Math.cos(chimp.heading) * 1.4 * delta];
-    if (place.free(x, z, this)) { chimp.x = x; chimp.z = z; }
+    if (place.free(x, z)) { chimp.x = x; chimp.z = z; }
     chimp.spin = 2 * Math.PI * smooth(t, 0.12, 0.95);
     act.high = 0.12 * Math.sin(Math.PI * t);
     return {};
@@ -326,7 +326,7 @@ export class Mate {
       if (!this.walk(delta, { x: perch.x + (dx / far) * edge, z: perch.z + (dz / far) * edge }, STROLL, 0.35)) return { moving: true };
       act.step = 'up';
       act.top = Math.min(perch.top, between(1.6, 3));
-      act.from = place.ground(chimp.x, chimp.z, this);
+      act.from = place.ground(chimp.x, chimp.z);
       act.held = true;
     }
     // Magen inntil stammen.

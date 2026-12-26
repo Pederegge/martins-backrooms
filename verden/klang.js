@@ -18,7 +18,6 @@ const PLACES = {
   gang: { long: 0.65, dark: 3200, wait: 0.007, much: 0.27, slaps: [[0.034, 0.5], [0.068, 0.35], [0.102, 0.22]] },
   tre: { long: 0.9, dark: 1700, wait: 0.06, much: 0.1, slaps: [[0.2, 0.35], [0.31, 0.2]] },
   dag: { long: 0.9, dark: 1700, wait: 0.06, much: 0.1, slaps: [[0.2, 0.35], [0.31, 0.2]] },
-  jungelnatt: { long: 1.1, dark: 1400, wait: 0.06, much: 0.13, slaps: [[0.22, 0.35], [0.34, 0.2]] },
   lek: { long: 0.35, dark: 3000, wait: 0.02, much: 0.07 },
   smelte: { long: 1.9, dark: 1500, wait: 0.03, much: 0.34, slaps: [[0.07, 0.5], [0.12, 0.35]] },
   storm: { long: 0.5, dark: 1200, wait: 0.03, much: 0.07 },
@@ -55,7 +54,6 @@ function impulse(context, name) {
 // Stedene som finnes på et kart. De regnes ut mens kartet lastes, for det ville hakket om det skjedde mens du spiller.
 function placesOn(bane) {
   if (bane.key === 'ruinbyen') return ['by', 'storm'];
-  if (bane.key === 'jungel') return ['dag', 'jungelnatt'];
   if (bane.air) return [bane.air];
   if (bane.sea) return ['hav'];
   const names = new Set({ 'martins-kart': ['skip', 'dag'], romskip: ['dag'] }[bane.key] ?? []); // fra filmene på begynnelsen og slutten

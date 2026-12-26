@@ -1,0 +1,253 @@
+// Portalene: en virvel med dybde, gnister som suges inn, lysstråler gjennom støvet, og skinnet på gulvet foran.
+// Her er også reisen mellom kartene: ett blink, og så en tunnel av lys mens det nye kartet bygges.
+import * as THREE from 'three';
+import * as look from './flater.js';
+
+const SPARKS = 70;      // for hver portal
+const MOTES = 26;       // støvkorn som henger i lyset
+
+const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+
+// Selve åpningen. tint.a er hvor stengt den er: 1 er stengt, 0 er åpen.
+export function opening() {
+  return new THREE.ShaderMaterial({
+    uniforms: look.shared, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`
+      ${look.BILLBOARD}
+      varying vec2 vLean;
+      void main() {
+        vUv = uv; vSeed = place.w; vTint = tint;
+        vec3 at = facing(place.xyz, position.xy * size, true);
+        // Hvor skrått du ser på den. Da flytter lagene bak seg, som om det er et rom der inne.
+        vec3 way = normalize(at - cameraPosition);
+        vec3 right = normalize(vec3(-(place.z - cameraPosition.z), 0.0, place.x - cameraPosition.x) + 1e-4);
+        vLean = vec2(dot(way, right), way.y);
+        gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise;
+      varying vec2 vUv, vLean; varying vec4 vTint; varying float vSeed, vDist;
+      ${look.FINISH}
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.5;
+        float r = length(p);
+        float turn = atan(p.y, p.x) / 6.2831853;
+        float power = 1.0 - vTint.a;
+        float a = textureLod(uNoise, vec2(turn * 3.0 - uTime * 0.07, uTime * 0.11 + vSeed), 1.0).r;
+        float b = textureLod(uNoise, vec2(turn * 7.0 + uTime * 0.13, vSeed - uTime * 0.2), 0.0).g;
+        float edge = 0.86 + power * (0.2 * (a - 0.5) + 0.1 * (b - 0.5));
+        float body = smoothstep(edge, edge - 0.04, r);
+        // Fem lag nedover i tunnelen, hvert mindre og mørkere enn det forrige.
+        vec3 inside = vec3(0.0);
+        for (float i = 0.0; i < 4.0; i++) {
+          vec2 q = (p + vLean * (0.35 + 0.5 * i)) * (1.0 + 0.55 * i);
+          float d = length(q);
+          float t = atan(q.y, q.x) / 6.2831853;
+          float n = textureLod(uNoise, vec2(t * 2.0 + d * (0.9 + 0.2 * i) - uTime * (0.05 + 0.02 * i), d * 0.4 + uTime * 0.13 + i * 0.37 + vSeed), 1.0).r;
+          float arm = smoothstep(0.52, 0.74, n) * smoothstep(0.0, 0.4, d);
+          inside += mix(vTint.rgb, vec3(0.75, 0.9, 1.0), 0.12 + 0.13 * i) * arm * (0.95 - 0.2 * i);
+        }
+        float core = exp(-dot(p + vLean * 1.6, p + vLean * 1.6) * 9.0);
+        inside += (vTint.rgb * 0.7 + 0.5) * core * (0.8 + 0.2 * sin(uTime * 2.1));
+        // Lyn langs kanten.
+        float ring = abs(r - edge + 0.05);
+        float bolt = smoothstep(0.035, 0.0, abs(r - edge + 0.07 + 0.16 * (b - 0.5)));
+        float rim = exp(-ring * 13.0);
+        vec3 c = inside * power * body;
+        c += vTint.rgb * rim * (0.14 + 2.1 * power) + vec3(1.0) * bolt * power * 0.9;
+        float outside = smoothstep(1.25, 0.9, r);
+        c = mix(c, uFogColour * vTint.rgb * 0.4 * body, 0.55 * fogAmount(vDist));
+        gl_FragColor = vec4(finish(c), max(body * 0.98, min(1.0, rim * outside * (0.25 + 0.75 * power))));
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Strålene som brer seg ut i støvet rundt.
+export function rays() {
+  return new THREE.ShaderMaterial({
+    uniforms: look.shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      ${look.BILLBOARD}
+      varying float vUp; // høyden over gulvet, så lyset toner ut i stedet for å bli kuttet der
+      void main() {
+        vUv = uv; vSeed = place.w; vTint = tint;
+        vec3 at = facing(place.xyz, position.xy * size, true);
+        vUp = at.y - place.y + tint.a;
+        gl_Position = vDist < 26.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise;
+      varying vec2 vUv; varying vec4 vTint; varying float vSeed, vDist, vUp;
+      ${look.FINISH}
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float r = length(p);
+        float turn = atan(p.y, p.x) / 6.2831853;
+        float beam = textureLod(uNoise, vec2(turn * 4.0 + uTime * 0.012, vSeed + uTime * 0.02), 0.0).r * textureLod(uNoise, vec2(turn * 9.0 - uTime * 0.02, vSeed), 0.0).g;
+        float dusty = 0.55 + 0.9 * textureLod(uNoise, p * 0.45 + vec2(uTime * 0.012, -uTime * 0.02) + vSeed, 0.0).b;
+        float fall = pow(max(1.0 - r, 0.0), 1.6);
+        float light = fall * (0.12 + 1.5 * smoothstep(0.16, 0.5, beam)) * dusty * smoothstep(0.6, 2.4, vDist) * smoothstep(0.0, 0.9, vUp) * (1.0 - 0.7 * fogAmount(vDist));
+        gl_FragColor = vec4(vTint.rgb * light * 0.62, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Gnister i spiral innover, og støvkorn som driver. tint.a er 0 for gnister og 1 for støv.
+export function specks() {
+  return new THREE.ShaderMaterial({
+    uniforms: look.shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      uniform float uTime;
+      ${look.BILLBOARD}
+      varying float vLight;
+      void main() {
+        vUv = uv; vTint = tint;
+        float s = place.w;
+        vec3 centre;
+        vec2 stretch = vec2(1.0);
+        if (tint.a < 0.5) {
+          float life = fract(uTime * (0.16 + 0.16 * fract(s * 17.0)) + s * 9.0);
+          float r = mix(1.9 + 0.8 * fract(s * 5.0), 0.12, life * life * (1.6 - 0.6 * life));
+          float turn = s * 40.0 + 2.6 / (r + 0.35) + uTime * 0.5;
+          float deep = (fract(s * 71.0) - 0.5) * 1.6 * r;
+          vec3 at = facing(place.xyz, vec2(cos(turn) * r * 0.8, sin(turn) * r), true);
+          vec3 out_ = normalize(vec3(cameraPosition.x - place.x, 0.0, cameraPosition.z - place.z) + 1e-4);
+          centre = at + out_ * (0.15 + deep * (1.0 - life));
+          vLight = smoothstep(0.0, 0.2, life) * smoothstep(1.0, 0.8, life) * 1.5;
+        } else {
+          vec3 drift = vec3(sin(uTime * 0.11 + s * 50.0), sin(uTime * 0.07 + s * 91.0), cos(uTime * 0.09 + s * 73.0));
+          vec3 home = vec3(fract(s * 13.0) - 0.5, fract(s * 29.0) - 0.5, fract(s * 53.0) - 0.5) * vec3(3.4, 2.4, 3.4);
+          centre = place.xyz + home + drift * 0.35;
+          vLight = 0.3 * (0.6 + 0.4 * sin(uTime * 0.8 + s * 60.0));
+        }
+        vec3 at = facing(centre, position.xy * size * stretch, false);
+        vLight *= smoothstep(0.15, 0.6, vDist);
+        gl_Position = vDist < 18.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv; varying vec4 vTint; varying float vLight;
+      void main() {
+        float g = max(0.0, 1.0 - 2.0 * distance(vUv, vec2(0.5)));
+        gl_FragColor = vec4((vTint.rgb + 0.35) * g * g * vLight, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Skinnet på gulvet: portalen speiles i det, brutt opp av ujevnhetene.
+export function pool() {
+  return new THREE.ShaderMaterial({
+    uniforms: look.shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    vertexShader: /* glsl */`
+      attribute vec4 place, tint; attribute vec2 size;
+      varying vec2 vAt; varying vec3 vTint, vWorld, vMid;
+      void main() {
+        vAt = position.xy * 2.0; vTint = tint.rgb;
+        vMid = place.xyz + vec3(0.0, 1.25, 0.0);
+        vWorld = place.xyz + vec3(position.x * size.x, 0.015, position.y * size.y);
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise;
+      varying vec2 vAt; varying vec3 vTint, vWorld, vMid;
+      ${look.FINISH}
+      void main() {
+        vec2 bump = (texture2D(uNoise, vWorld.xz * 0.6).rg - 0.5) * 0.5;
+        vec3 view = normalize(vWorld - cameraPosition);
+        vec3 r = reflect(view, normalize(vec3(bump.x, 1.0, bump.y)));
+        // Treffer den speilte strålen portalen?
+        vec3 to = vMid - vWorld;
+        float along = max(dot(to, r), 0.0);
+        vec3 miss = to - r * along;
+        float mirror = smoothstep(1.15, 0.2, length(miss * vec3(1.0, 0.75, 1.0)));
+        float d = length(vAt);
+        float light = 0.5 * pow(max(1.0 - d, 0.0), 2.0) * (0.75 + 0.25 * sin(uTime * 2.1)) + 0.75 * mirror * smoothstep(1.0, 0.5, d);
+        gl_FragColor = vec4(vTint * light * (1.0 - fogAmount(distance(vWorld, cameraPosition))), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Alt rundt en åpen portal. at er midten av åpningen, og ground er høyden på gulvet.
+export function shineAround(at, ground, rgb, set) {
+  const group = new THREE.Group();
+  const [x, y, z] = at;
+  const seed = roll(x * 3.1 + z);
+  const specks_ = [];
+  for (let i = 0; i < SPARKS + MOTES; i++) {
+    const dusty = i >= SPARKS;
+    const size = dusty ? 0.02 + 0.02 * roll(i) : 0.035 + 0.05 * roll(i + 0.5);
+    specks_.push({ place: [x, y, z, roll(i * 1.7 + seed)], size: [size, size], tint: [...rgb, dusty ? 1 : 0] });
+  }
+  group.add(look.billboards([{ place: [x, y, z, seed], size: [5, 5], tint: [...rgb, y - ground] }], set.rays), look.billboards(specks_, set.specks),
+    look.billboards([{ place: [x, ground, z, seed], size: [5.6, 5.6], tint: [...rgb, 0] }], set.pool));
+  return group;
+}
+
+// Tunnelen du reiser gjennom. Den står rundt hodet, men følger ikke med når du snur deg.
+export class Passage {
+  constructor(scene) {
+    this.uniforms = { uTime: look.shared.uTime, uNoise: look.shared.uNoise, uShow: { value: 0 }, uFlash: { value: 0 }, uAge: { value: 0 }, uColour: { value: new THREE.Vector3(0.6, 0.3, 1) } };
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({
+      uniforms: this.uniforms, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */`
+        uniform sampler2D uNoise; uniform float uShow, uFlash, uAge; uniform vec3 uColour;
+        varying vec3 vWay;
+        void main() {
+          vec3 w = normalize(vWay);
+          float off = length(w.xy);
+          float deep = -w.z / max(off, 0.02);   // hvor langt inn i tunnelen denne strålen treffer
+          float turn = atan(w.y, w.x) / 6.2831853;
+          float z = deep * 0.16 + uAge * 0.42;
+          float a = textureLod(uNoise, vec2(turn * 2.0 + deep * 0.03, z), 1.0).r;
+          float b = textureLod(uNoise, vec2(turn * 5.0 - deep * 0.05, z * 1.9), 0.0).g;
+          float streak = textureLod(uNoise, vec2(turn * 23.0, z * 0.35), 0.0).b;
+          float fade = exp(-abs(deep) * 0.16);
+          vec3 cloud = uColour * (0.05 + 1.25 * smoothstep(0.45, 0.8, a * 0.6 + b * 0.5));
+          vec3 lines = mix(uColour, vec3(1.0), 0.6) * pow(smoothstep(0.5, 0.82, streak), 2.0) * 1.5;
+          vec3 c = (cloud + lines) * fade;
+          // Ringer av lys som kommer mot deg, og målet helt i enden.
+          float ring = abs(fract(z * 0.5) - 0.5);
+          c += uColour * smoothstep(0.03, 0.0, ring) * fade * 0.6;
+          c += (uColour * 0.6 + 0.5) * exp(-off * off * 26.0) * step(w.z, 0.0) * (0.75 + 0.25 * sin(uAge * 2.0));
+          // Støv i lufta.
+          vec2 cell = vec2(turn * 60.0, z * 26.0);
+          vec2 id = floor(cell);
+          float rnd = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+          c += vec3(0.9) * step(0.965, rnd) * smoothstep(0.45, 0.1, distance(fract(cell), vec2(0.5))) * fade;
+          c = c / (1.0 + 0.35 * c) + (uColour * 0.35 + 0.65) * uFlash;
+          // Åpningen vokser fra midten når du går inn, og lukker seg den veien når du er framme.
+          float grain = textureLod(uNoise, vec2(turn * 6.0, uAge * 0.2), 0.0).r - 0.5;
+          float hole = smoothstep(uShow * 1.3, uShow * 1.3 - 0.22, acos(clamp(-w.z, -1.0, 1.0)) / 3.1416 + 0.12 * grain);
+          gl_FragColor = vec4(c, clamp(max(hole * step(0.001, uShow), uFlash * 1.2), 0.0, 1.0));
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 989;
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+  }
+
+  start(head, forward, rgb) {
+    this.uniforms.uAge.value = 0;
+    this.uniforms.uColour.value.set(...rgb);
+    this.mesh.rotation.set(0, Math.atan2(-forward.x, -forward.z), 0);
+    this.flashed = 0;
+  }
+
+  // show er hvor mye av synet tunnelen dekker, og flash er blinket. Begge fra 0 til 1.
+  update(delta, head, show, flash) {
+    this.mesh.visible = show > 0 || flash > 0;
+    this.mesh.position.copy(head);
+    this.mesh.scale.setScalar(0.5);
+    this.uniforms.uAge.value += delta;
+    this.uniforms.uShow.value = show;
+    this.uniforms.uFlash.value = flash;
+  }
+
+  hide() { this.mesh.visible = false; }
+}

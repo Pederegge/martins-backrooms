@@ -8,7 +8,7 @@ import * as look from './flater.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 
 const ROOM = { min: new THREE.Vector3(-2.96, 0, 0.12), max: new THREE.Vector3(4.96, 2.25, 11.95) };
-export const CRATE = new THREE.Vector3(3.1, 0, 7.9);   // midten av kassa
+export const CRATE = new THREE.Vector3(2.3, 0, 8.3);   // midten av kassa
 export const [CW, CD, CH] = [0.46, 0.34, 0.3];  // halve bredden, halve dybden og høyden
 export const FLOOR = 0.13;            // bunnen i kassa er hevet, så du når dem
 export const HOOP = new THREE.Vector3(4.46, 1.42, 8.3); // midten av ringen
@@ -88,7 +88,7 @@ export class Toys {
       block(0, 0.42, table, 0.75, 0.05, 1.5), block(-0.78, 0.13, table, 0.2, 0.13, 1), block(0.78, 0.13, table, 0.2, 0.13, 1),
       block(4.6, 0.55, 9.9, 0.36, 0.55, 0.65), block(4.7, 1.05, 11.1, 0.28, 1.05, 0.38),
       block(-2.7, 0.6, 9.95, 0.3, 0.6, 0.78), block(-2.7, 0.7, 11.4, 0.25, 0.7, 0.5), block(-2.7, 1.05, 8.75, 0.28, 1.05, 0.38),
-      block(2, 1.07, 11.95, 0.95, 1.07, 0.05), block(4.93, HOOP.y + 0.3, HOOP.z, 0.05, 0.36, 0.5),
+      block(3, 1.07, 11.65, 0.85, 1.07, 0.32), block(4.93, HOOP.y + 0.3, HOOP.z, 0.05, 0.36, 0.5),
       ...[-1, 1].map((s) => block(CRATE.x + s * CW, CH / 2, CRATE.z, 0.02, CH / 2, CD)), ...[-1, 1].map((s) => block(CRATE.x, CH / 2, CRATE.z + s * CD, CW, CH / 2, 0.02)), block(CRATE.x, FLOOR / 2, CRATE.z, CW, FLOOR / 2, CD),
     ];
     this.build();
