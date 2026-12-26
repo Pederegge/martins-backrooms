@@ -333,7 +333,7 @@ class Crown extends Secret {
     if (first) { this.hello = ''; this.first = new Lookout(this); }
   }
 
-  get mood() { return this.first?.mood ?? { tension: 0.1, hunted: false }; }
+  get mood() { return this.first?.mood ?? { tension: 0.1, heat: 0.6, hunted: false }; }
 
   get lines() { return ['Above', 'the trees']; }
 
