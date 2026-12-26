@@ -13,6 +13,8 @@ export const CHOICES = {
   stamina: 9,       // sekunder det orker å jage før det må puste
   breath: 18,       // og så lenge går det hjemover uten å se etter deg, så veien blir fri
   reach: 0.9,       // så nær må det være for å ta deg
+  rush: 0,          // så mye fortere løper det når du er langt foran, så du ikke rister det av deg ved å løpe rett fram
+  scent: 1,         // sekunder det fortsatt vet hvor du er etter at du forsvant rundt et hjørne
   restless: 0,      // sekunder uten å ha sett deg før det går dit du er. 0 er aldri
   notice: 0.8,      // sekunder det stivner når det oppdager deg på nært hold
   later: 0,         // så mye lenger venter det den aller første gangen
@@ -26,6 +28,7 @@ const ROOM = 0.34; // så nær møblene går det
 const FLOAT = -1.2; // så langt under gulvet er rota på figuren når det svømmer. Da er bare øynene over vannet
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const HASTE = 1.25; // så mye fortere går det når det er på vei til deg
+const RUSHES = [3, 8]; // herfra begynner det å løpe fortere, og her løper det for fullt, i meter
 const STARTLES = 6; // nærmere enn dette stivner det når det får øye på deg
 const THINK = 0.12; // sekunder mellom hver gang det velger vei på nytt
 const queue = new Int16Array(SIZE * SIZE);
@@ -283,7 +286,7 @@ export class Hunter {
     } else if (this.state === 'jager') {
       this.lost += delta;
       // Rett etter at du forsvant, vet det fortsatt omtrent hvor du er.
-      if (this.lost < 1) this.goal = { x: player.x, z: player.z };
+      if (this.lost < this.choices.scent) this.goal = { x: player.x, z: player.z };
       // Det gir ikke opp med en gang, men leter rundt der det så deg sist.
       if (this.lost > memory) { this.state = 'lusker'; this.goal = this.choices.restless ? this.near(this.goal ?? player, 1, 2) : null; this.bored = this.choices.restless * 0.4; }
     } else if (this.choices.restless && !calm) this.stalk(delta, player);
@@ -308,6 +311,8 @@ export class Hunter {
     }
     const spot = this.goal && this.spotted;
     let wanted = this.state === 'lusker' && this.tired <= 0 ? (this.stalks ? HASTE * walk : walk) : chase;
+    // Er du langt foran, tar det igjen noe av det. På nært hold er farten som før, så du rekker å svinge unna.
+    if (this.choices.rush && this.state === 'jager') wanted *= 1 + this.choices.rush * Math.min(1, Math.max(0, (Math.hypot(player.x - this.x, player.z - this.z) - RUSHES[0]) / (RUSHES[1] - RUSHES[0])));
     this.y += (this.depth() - this.y) * Math.min(1, delta * (this.swimming ? 4 : 9));
     if (this.swimming) wanted *= this.choices.swim;
     else if (this.bane.waterAt(Math.floor(this.x / CELL), Math.floor(this.z / CELL))) wanted *= 0.7;

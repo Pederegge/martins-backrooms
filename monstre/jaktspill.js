@@ -250,9 +250,6 @@ export class HuntGame extends FightGame {
       this.eel.tame(this.fierce);
       this.eel.wait = this.eel.choices.first;
       this.scene.add(this.eel.root);
-      // De andre perlene har også en som passer på, se Dive i verden/hav.js.
-      this.wardens = (this.quest?.dive?.guarded ?? []).map((guard) => Object.assign(new Eel(eelFile, eel, light, bane, this.sound.master, this.context, { guard, pack: this.eel.pack }), { pearl: guard.id }));
-      for (const w of this.wardens) { w.tame(this.fierce); this.scene.add(w.root); }
     }
     this.bears = bears ? new Bears(bearFile, light, bane, this.scene, this.sound.master, this.context, (...how) => this.shudder(...how), this.fierce) : null;
     if (this.bears) { this.monsters.push(...this.bears.hunters); this.scene.add(...this.bears.hunters.map((m) => m.root)); }
@@ -335,7 +332,6 @@ export class HuntGame extends FightGame {
     this.dress(null);
     this.giants?.dispose();
     for (const eel of this.eels) eel.dispose();
-    this.wardens = [];
     this.bears?.dispose();
     this.lurkers?.dispose();
     this.lurkers = null;
@@ -455,7 +451,7 @@ export class HuntGame extends FightGame {
     if (!this.scare && !this.light) for (const e of this.eels) { const h = e.touch(at, r); if (h && !(hit?.deep > h.deep)) [hit, eel] = [h, e]; }
     if (hit) {
       at.addScaledVector(hit.away, Math.min(hit.deep, SHOVED * delta));
-      if (!this.sore && eel.state !== 'vokter') this.sting(hit, eel); // den som sover, stikker ikke
+      if (!this.sore) this.sting(hit, eel);
     }
     if (!hit) at.addScaledVector(this.push, delta);
     this.push.multiplyScalar(Math.exp(-2.6 * delta));
@@ -492,7 +488,7 @@ export class HuntGame extends FightGame {
   }
 
   // Alle ålene på banen. this.eel er den med agnet, eller den lille i bassenget.
-  get eels() { return this.eel ? [this.eel, ...(this.wardens ?? [])] : []; }
+  get eels() { return this.eel ? [this.eel] : []; }
 
   // Hvor mye mer de tåler enn vanlig. Bossjakt og de andre modusene kan ha sitt eget tall.
   get grit() { return this.sword.owned ? this.quest?.chapter?.grit ?? GRIT[0] + GRIT[1] * this.sword.power : 1; }

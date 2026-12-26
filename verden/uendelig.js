@@ -50,7 +50,7 @@ export async function map(portal = null) {
   const gold = hidden[Math.floor(Math.random() * hidden.length)] ?? free[0];
   const bunches = shuffled(free.filter((c) => c !== gold)).slice(0, DEEPER.bunches(floor));
   bane.fruit = [...bunches.flatMap((c) => bunch(centre(c))), { ...flat(centre(gold)), gold: true }];
-  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { calm: DEEPER.calm(floor), restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
+  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { calm: DEEPER.calm(floor), rush: 0.35, scent: 2, restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
   dress(bane, { goal: exit, arrows: DEEPER.arrows(floor) });
   bane.settings = { ...bane.settings, ...settings, darkness: Math.min(0.42, settings.darkness + 0.02 * floor), surprises: floor > 3 ? 2 : 1, danger: 0 };
   bane.chapter = (quest) => new Endless(quest);
