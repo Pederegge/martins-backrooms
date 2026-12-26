@@ -37,7 +37,7 @@ export const KINDS = {
   // Holder avstand og spytter. Slå spyttet tilbake, eller gå bort til det.
   spytter: { health: 2, size: 1.0, skull: [0.88, 1.06, 1.05], jaw: [1.4, 1.15, 1.25], pitch: 1.15, shoots: true, spits: true, choices: { walk: 1.2, chase: 1.6, sight: 20, reach: 1.0 } },
   // Den muterte apen. Den står og vinker som en venn til du er nær nok, eller til den er lei av å vente. Den går på to bein og har egne bevegelser.
-  mutant: { health: 3, size: 1, pitch: 0.65, upright: true, lures: true, tricks: ['mutant', 'tramp', 'spis'], choices: { walk: 1.2, chase: 1.7, sight: 18, reach: 1.0 } },
+  mutant: { health: 2, size: 1, pitch: 0.65, upright: true, lures: true, tricks: ['mutant', 'tramp', 'spis'], choices: { walk: 1.2, chase: 1.7, sight: 18, reach: 1.0 } },
   kjempe: { health: 4, size: 1.75, head: 0.8, skull: [1.1, 0.8, 1], jaw: [1.2, 1.08, 1.2], pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
 };
 const PLAIN = [1, 1, 1];

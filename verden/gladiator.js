@@ -89,7 +89,7 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
   }
   while (left >= 1) {
     const spits = kinds.filter((k) => k === 'spytter').length;
-    const free = [...ready].filter((k) => FOES[k].from <= wave && FOES[k].cost <= left && !(k === 'spytter' && spits > 1));
+    const free = [...ready].filter((k) => FOES[k].from <= wave && FOES[k].cost <= left && !(k === 'spytter' && spits > 1) && !(k === 'mutant' && wave < 5 && kinds.includes(k))); // bare én mutert ape i de første bølgene
     // Trekker to og tar den tyngste, så de små blir sjeldnere etter hvert.
     const [a, b] = [0, 1].map(() => free[Math.floor(random() * free.length)]);
     const kind = wave > 5 && FOES[b].cost > FOES[a].cost ? b : a;
