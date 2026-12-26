@@ -8,6 +8,7 @@ import { Curtains, halls, shuffled } from './ganger.js';
 import { Hiders } from './gjemmere.js';
 import { NIGHTS } from './lett.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
+import { enter, openList } from './toppliste.js';
 
 const [BRIGHT, DARK] = [1.7, 0.48]; // hvor lyst det er mellom lampene før natta og når de er slukket, der 1 er vanlig
 const SLIT = 0.09;      // sprekken midt i forhenget, som du kan kikke ut gjennom
@@ -43,6 +44,8 @@ export class HideAndSeek {
     const { game, bane } = quest;
     Object.assign(this, { game, bane, time: 0, dark: 0, noise: 0, taught: 0, hands: {}, eye: null });
     setAside(quest);
+    openList('gjemsel');
+    this.lasted = 0; // sekunder du har holdt deg skjult
     quest.lives = NIGHTS.lives;
     this.before = quest.reached;
     quest.reached = null;
@@ -72,17 +75,17 @@ export class HideAndSeek {
   }
 
   get mood() {
-    if (this.state === 'lys') return { tension: 0.15, hunted: false };
+    if (this.state === 'lys') return { tension: 0.15, hunted: false, heat: 0 };
     const { hunter } = this.monster;
     const { head } = this.game;
-    return { tension: clamp(1 - Math.hypot(hunter.x - head.x, hunter.z - head.z) / 12, 0.25, 0.9), hunted: this.hunted };
+    return { tension: clamp(1 - Math.hypot(hunter.x - head.x, hunter.z - head.z) / 12, 0.25, 0.9), hunted: this.hunted, heat: Math.min(1, (this.night - 1) / 5) };
   }
 
   // Lyset er på, og du leter etter et sted. Monsteret er ikke her ennå.
   begin(night) {
     this.night = night;
     this.plan = nightOf(night);
-    Object.assign(this, { state: 'lys', wait: this.plan.head, search: null, passed: 0, smelled: null, unseen: false, spotted: false, rip: null, noise: 0 });
+    Object.assign(this, { state: 'lys', wait: this.plan.head, search: null, passed: 0, smelled: null, grace: 0, unseen: false, spotted: false, rip: null, noise: 0 });
     for (const c of this.curtains.list) Object.assign(c, { stay: 0, visited: -99, shiver: 0, torn: false });
     this.monster?.banish();
     this.pals.begin();
@@ -127,6 +130,7 @@ export class HideAndSeek {
     game.world.setDim(1 - THREE.MathUtils.lerp(BRIGHT, DARK, this.dark));
     this.curtains.shade(THREE.MathUtils.lerp(1.3, 0.28, this.dark));
     this.wait -= delta;
+    if (this.state === 'natt') this.lasted += delta;
     this.feel(delta);
     const { monster } = this;
     const chasing = this.state === 'natt' && monster.hunter.state === 'jager';
@@ -165,8 +169,8 @@ export class HideAndSeek {
       last.copy(position);
     }
     this.wave = THREE.MathUtils.lerp(this.wave ?? 0, Math.min(waved, 6), Math.min(1, delta * 8));
-    // Står du stille i mørket, må det nesten snuble i deg for å se deg.
-    hunter.choices.sight = this.plan.sight * (this.pace < 0.25 ? 0.55 : 1);
+    // Står du stille i mørket, må det litt nærmere for å se deg.
+    hunter.choices.sight = this.plan.sight * (this.pace < 0.25 ? 0.75 : 1);
   }
 
   // Det går fra gjemmested til gjemmested og snuser.
@@ -177,6 +181,7 @@ export class HideAndSeek {
     if (nook && this.unseen && !this.smelled && !this.search && this.wait > 8 && nook.stay > plan.patience && Math.hypot(hunter.x - game.head.x, hunter.z - game.head.z) > FAR) {
       this.smelled = this.target = nook;
       this.stray = null;
+      this.grace = plan.grace;
       game.sound.from('pust', [hunter.x, 1.6, hunter.z], { level: 1.6, reach: 8 });
       game.shudder?.(0.4, 200);
       game.say('It smells you.\nMove!', 4);
@@ -184,8 +189,10 @@ export class HideAndSeek {
     if (hunter.state === 'jager') { this.stopSearch(); this.smelled = null; return; }
     if (monster.sunk > 0) return;
     if (this.search) { this.sniff(delta); return; }
+    // Det snuser i lufta før det kommer. Da rekker du å bytte sted, og det ser deg ikke imens.
+    if (this.grace > 0) { this.grace -= delta; hunter.goal = null; hunter.stun = 0.12; return; }
     const goal = this.stray ?? this.target.front;
-    hunter.choices.walk = plan.walk * (this.smelled ? 1.25 : 1);
+    hunter.choices.walk = plan.walk * (this.smelled ? 1.1 : 1);
     if (Math.hypot(goal.x - hunter.x, goal.z - hunter.z) > 0.35) {
       if (hunter.tired <= 0) hunter.goal = { x: goal.x, z: goal.z };
       return;
@@ -254,7 +261,7 @@ export class HideAndSeek {
     // Etter noen steder er det alltid din tur, så ingen natt er stille.
     if (nook && this.passed >= plan.every) { this.stray = null; this.target = nook; return; }
     // Står du bare et sted uten å gjemme deg, kommer det dit også.
-    if (this.passed >= plan.every && (this.stray = hunter.near(this.game.head, 0, 2.5))) { this.passed = 0; return; }
+    if (!nook && (this.passed >= plan.every || Math.random() < plan.open) && (this.stray = hunter.near(this.game.head, 0, 1.5))) { this.passed = 0; return; }
     this.stray = Math.random() < 0.25 ? hunter.near(hunter, 3, 7) : null;
     const worth = (c) => (c === nook ? plan.nose : this.pals.smells(c)) * Math.min(1, (this.time - c.visited) / 40) * (0.4 + Math.random()) / (1 + Math.hypot(c.front.x - hunter.x, c.front.z - hunter.z) / 10);
     this.target = shuffled(this.curtains.list).map((c) => [worth(c), c]).sort((a, b) => b[0] - a[0])[0][1];
@@ -271,6 +278,8 @@ export class HideAndSeek {
   reset() {}
 
   leave() {
+    // Den siste natta er den du ikke klarte, eller gikk fra.
+    if (this.lasted > 5) enter('gjemsel', { night: this.night, time: this.lasted });
     this.pals.dispose();
     this.curtains.dispose();
     giveBack(this.quest);

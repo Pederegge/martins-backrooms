@@ -2,12 +2,12 @@
 // Figurene får lyset gjennom strongest() i lys.js, og sanden gjennom uSpots i flater.js.
 import * as THREE from 'three';
 import { STEADY } from './lys.js';
-import { join, shared } from './flater.js';
+import { join, prop, shared } from './flater.js';
 
 const WIDE = 2.6;      // radien på flekken
 const FAST = 5.5;      // meter i sekundet, saktere enn det raskeste monsteret
-const POWER = 1.5;     // på figurene
-const COLD = [0.72, 0.9, 1];
+const POWER = 1.05;    // på figurene
+const COLD = [0.8, 0.92, 1];
 const down = new THREE.Vector3(0, -1, 0), way = new THREE.Vector3(), spot = new THREE.Vector3(), size = new THREE.Vector3(), turn = new THREE.Quaternion(), place = new THREE.Matrix4();
 
 export class Spotlights {
@@ -16,9 +16,9 @@ export class Spotlights {
     this.time = 0;
     this.lamps = from.map(([x, y, z], i) => ({ x, y, z, group: STEADY, rgb: COLD, wide: WIDE, power: 0, at: new THREE.Vector3(middle + (i ? 4 : -4), 0, middle), prey: null }));
     light.spots = this.lamps;
-    // Kjeglen, og den lysende linsa øverst i den. Begge lyskasterne tegnes i ett.
+    // Kjeglen, og den lysende linsa øverst i den. Begge blir WIDE ganger så brede. De to lyskasterne tegnes i ett.
     const cone = new THREE.CylinderGeometry(0.1, 1, 1, 28, 1, true).translate(0, -0.5, 0);
-    const lens = new THREE.CircleGeometry(0.13, 20).rotateX(Math.PI / 2).translate(0, 0.01, 0);
+    const lens = new THREE.CircleGeometry(0.075, 20).rotateX(Math.PI / 2).translate(0, 0.01, 0);
     const form = join([cone, lens]);
     const g = new THREE.InstancedBufferGeometry();
     g.index = form.index;
@@ -50,9 +50,17 @@ export class Spotlights {
           #include <colorspace_fragment>
         }`,
     });
-    this.group = new THREE.Mesh(g, this.material);
-    this.group.frustumCulled = false;
-    this.group.renderOrder = 4;
+    const rays = new THREE.Mesh(g, this.material);
+    rays.frustumCulled = false;
+    rays.renderOrder = 4;
+    this.rays = rays;
+    // Selve lampa: et rør med kant foran og kjøleribber bak. Den snur seg etter lyset.
+    const tube = (r0, r1, long, y) => new THREE.CylinderGeometry(r0, r1, long, 18, 1, true).translate(0, y, 0);
+    const body = join([tube(0.25, 0.27, 0.62, 0.27), tube(0.31, 0.31, 0.07, -0.02), new THREE.RingGeometry(0.2, 0.31, 18).rotateX(Math.PI / 2).translate(0, -0.055, 0), new THREE.CircleGeometry(0.25, 18).rotateX(-Math.PI / 2).translate(0, 0.58, 0),
+      ...[0.36, 0.44, 0.52].map((y) => new THREE.CylinderGeometry(0.3, 0.3, 0.025, 18).translate(0, y, 0)), new THREE.BoxGeometry(0.72, 0.06, 0.09).translate(0, 0.25, 0)]).translate(0, 0.27, 0); // bak linsa
+    const metal = prop('#3b3a36', { shine: 0.5, light: [0.34, 0.3, 0.26] });
+    this.bodies = this.lamps.map((l) => { const m = new THREE.Mesh(body, metal); m.position.set(l.x, l.y, l.z); return m; });
+    this.group = new THREE.Group().add(rays, ...this.bodies);
   }
 
   // on er hvor mye av lyset som er på, fra 0 til 1.
@@ -74,11 +82,12 @@ export class Spotlights {
       way.set(l.at.x - l.x, l.at.y - l.y, l.at.z - l.z);
       const long = way.length();
       place.compose(spot.set(l.x, l.y, l.z), turn.setFromUnitVectors(down, way.divideScalar(long)), size.set(WIDE, long + 0.6, WIDE)).toArray(this.places.array, i * 16);
+      this.bodies[i].quaternion.copy(turn);
       shared.uSpots.value[i].set(l.at.x, l.at.z, WIDE, on);
     });
     this.places.needsUpdate = true;
     this.material.uniforms.uMuch.value = on;
-    this.group.visible = on > 0.01;
+    this.rays.visible = on > 0.01;
   }
 
   dispose() { for (const s of shared.uSpots.value) s.w = 0; }

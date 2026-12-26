@@ -21,6 +21,8 @@ import { Comfort } from './komfort.js';
 import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
 import { Companion, voiceOf } from './folge.js';
+import { card } from './metall.js';
+import { PictureStore } from './bildelager.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
@@ -112,6 +114,8 @@ export class Game {
     this.camera.add(this.veil, this.words, this.note);
     this.comfort = new Comfort(this.camera);
     this.arrivals = new Arrivals(this);
+    this.pictures = new PictureStore(this.renderer);
+    card.renderer = this.renderer;
     this.tag = new NameTag(this.scene);
     this.flying = false; // slås på ved datamaskinen bak speilet
     this.quest = null; // oppdraget følger med fra kart til kart
@@ -199,7 +203,7 @@ export class Game {
   }
 
   pressLight() {
-    if (performance.now() - this.shifted < CALM) return;
+    if (performance.now() - this.shifted < CALM || this.trip?.kind === 'hull') return; // midt i et fall ville det blitt helt svart
     this.setLight(!this.light);
   }
 
@@ -237,6 +241,7 @@ export class Game {
       this.journey = null;
       this.close();
     }
+    this.pictures.begin();
     const world = await buildWorld(bane, this.renderer);
     if (travelling) {
       if (this.trip !== travelling) {
@@ -250,7 +255,7 @@ export class Game {
       this.opened.clear();
       this.quest = new Quest(this, Boolean(travelling || single));
       const { resume } = this;
-      if ((!travelling || single) && resume) Object.assign(this.quest, { core: resume.core, survivors: resume.friends, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
+      if ((!travelling || single) && resume) Object.assign(this.quest, { core: resume.core, survivors: resume.friends, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
       if (single) Object.assign(this.quest, { single: true, lives: 1, run: resume?.time ?? 0 });
     }
     this.bane = bane;
@@ -268,7 +273,12 @@ export class Game {
     this.sound = new Soundscape(this.context, bane);
     if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });
     this.humming = new Map(); // lyden fra portalene som er åpnet her
-    for (const t of bane.things) if (this.opened.has(this.nameOf(t))) this.showOpen(t);
+    // Fortsetter du en tur forbi rommene, er nøkkelen alt laget, og da står porten der åpen.
+    const solved = this.quest.key && bane.things.some((t) => t.type === 'base');
+    for (const t of bane.things) {
+      if (solved && t.type === 'portal' && t.locked) this.opened.add(this.nameOf(t));
+      if (this.opened.has(this.nameOf(t))) this.showOpen(t);
+    }
     this.endTrip();
     this.quest.enter(bane);
     this.place(this.quest.chapter?.begins ?? start);
@@ -545,6 +555,7 @@ export class Game {
       if (this.trip || this.cold) this.walls.release();
       else this.walls.update(delta, this.head);
     }
+    if (this.cold && this.warmed === this.world && !(this.veil.visible && this.veil.material.opacity > 0.95)) { this.cold = false; this.arrivals.search(now); } // midt i spillet: litt om gangen
     if (this.cold) this.warm();
     this.screening.update(delta, this.head, this.trip?.kind === 'slutt');
     this.arrivals.update(now);
@@ -584,6 +595,8 @@ export class Game {
       o.visible = visible;
       o.frustumCulled = culled;
     }
+    if (this.warmed !== this.world) this.pictures.tidy(scene, shared);
+    this.warmed = this.world;
     this.arrivals.reset();
     target.dispose();
   }
@@ -733,7 +746,7 @@ export class Game {
       if (this.running && this.bane === from) {
         this.travelling = null;
         this.world.group.visible = true;
-        this.place(portal.again ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
+        this.place(portal.again || portal.x === undefined ? this.bane.start() : this.front(portal)); // kom ikke fram, så du går ut igjen der du gikk inn
       } else if (!(await this.goBack(trip, from))) return;
       this.say('That did not load. Try again.', 8);
     } finally {

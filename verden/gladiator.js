@@ -6,6 +6,8 @@ import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { clock, giveBack, setAside } from './moduser.js';
 import { SKILLS } from '../monstre/evner.js';
 import { sameJson } from './samme.js';
+import { enter, openList } from './toppliste.js';
+import { Team } from './lagkamerater.js';
 
 const LIVES = 3;         // så mange liv begynner du med
 const FULL = 5;          // har du så mange, får du en evne i stedet for et liv
@@ -20,6 +22,7 @@ const TRIPLE = 8;        // og fra denne tre
 const STEADY = 2;        // fra denne bølgen fullfører de tunge slagene, også når du treffer dem. Da må du gå unna
 const HARD = 10;         // men den første bossen kan stoppes med sverdet
 const GATE = { x: 16, y: 23 };   // portalen tilbake til lobbyen
+const MORE = 1.5;        // så mange flere fiender er det fordi du har to med deg
 const CLEAR = 1.6;               // så langt fra den må du være før den åpner seg, i meter
 const START = { x: 16, y: 22 };
 const INSIDE = [9, 23];  // radene på kartet som er selve arenaen
@@ -55,9 +58,9 @@ export function paceOf(wave) {
 // ready er slagene som er hentet.
 export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES))) {
   const boss = wave % BOSS === 0 && ready.has('sag'); // bossen er bygget av den med saga
-  let left = 3 + 1.8 * (wave - 1);
+  let left = (3 + 1.8 * (wave - 1)) * MORE;
   const kinds = [];
-  if (boss) left = 2.5 * (wave / BOSS) - 0.5;
+  if (boss) left = 2.5 * (wave / BOSS) * MORE - 0.5;
   else {
     // Et nytt slag er alltid med den første gangen det kan komme.
     const fresh = Object.keys(FOES).find((k) => FOES[k].from === wave && ready.has(k));
@@ -161,6 +164,7 @@ export class Gladiator {
     Object.assign(this, { game, bane });
     this.hello = 'Pull out the sword.';
     this.record = readRecord();
+    openList('gladiator');
     // Det du hadde med deg fra resten av spillet, får du tilbake når du går herfra. Her begynner alle likt.
     setAside(quest);
     this.board = standBoard(quest);
@@ -169,6 +173,7 @@ export class Gladiator {
     this.ready = new Set(FIRSTS);
     this.waiting = [];   // slag som er hentet, men ikke satt inn ennå
     this.fetch();
+    this.team = new Team(this);
     this.begin();
   }
 
@@ -191,12 +196,15 @@ export class Gladiator {
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
     quest.lives = LIVES;
+    this.team.begin();
     game.unlock();
   }
 
   leave() {
     this.gone = true;
+    this.team.dispose();
     this.score();
+    this.list();
     giveBack(this.quest);
     this.board.map.dispose();
   }
@@ -211,12 +219,13 @@ export class Gladiator {
 
   get mood() {
     const hunted = this.state === 'slag' && this.game.hunters.some((h) => h.state === 'jager');
-    return { tension: this.state === 'slag' ? Math.min(1, 0.5 + 0.05 * this.wave) : 0.2, hunted };
+    return { tension: this.state === 'slag' ? Math.min(1, 0.5 + 0.05 * this.wave) : 0.2, hunted, heat: Math.min(1, (this.wave - 1) / 9) };
   }
 
   update(delta) {
     const { game, state } = this;
     this.wait -= delta;
+    this.team.update(delta);
     if (this.shut && state !== 'slag') this.shut = !openGate(game);
     // Nye slag settes inn når ingen angriper, ett for hvert bilde.
     if (state !== 'slag' && this.waiting.length) {
@@ -278,6 +287,7 @@ export class Gladiator {
   beaten() {
     const { game, quest } = this;
     this.state = 'premie';
+    this.team.won();
     this.wait = NUDGE;
     this.cheer(7);
     this.score();
@@ -313,19 +323,23 @@ export class Gladiator {
     }
     const { wave, time, felled } = this;
     const better = this.score();
-    this.last = { wave, time, felled, better };
+    this.last = { wave, time, felled, better, place: this.list() };
     this.begin();
     game.sound.once('jubel');
-    game.say(`${better ? 'New record!' : 'Game over.'} \nWave ${wave}, ${clock(time)}`, 9);
+    game.say(`${better ? 'New record!' : this.last.place ? `Number ${this.last.place} on the list!` : 'Game over.'} \nWave ${wave}, ${clock(time)}`, 9);
     return true;
   }
+
+  // Hele runden settes inn i topplista når den er slutt.
+  list() { return enter('gladiator', { wave: this.wave, time: this.time, felled: this.felled }); }
 
   // Lagrer det som er bedre enn før. Svarer ja når noe er det.
   score() {
     const { record } = this;
-    let better = Boolean(this.improved);
-    for (const k of ['wave', 'time', 'felled']) if (this[k] > record[k]) { record[k] = this[k]; better = true; }
-    if (better) saveRecord(record);
+    // Bølgen teller først. Tiden og fiendene teller bare når du kom like langt.
+    const further = this.wave > record.wave;
+    if (further || (this.wave === record.wave && this.felled > record.felled)) { for (const k of ['wave', 'time', 'felled']) record[k] = this[k]; saveRecord(record); }
+    const better = Boolean(this.improved) || further; // det er bare en ny rekord når du kom lenger
     this.improved = better && this.wave > 0;
     return better;
   }

@@ -5,7 +5,7 @@ import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { load } from './lyd.js';
 
 export const COMPANION = !new URLSearchParams(location.search).has('plain');
-export const NAME = 'Mango'; // foreløpig. Martin bestemmer hva den heter
+export const NAME = 'Mango'; // valgt av Peder og Martin
 
 // Det papegøya sier på sin egen måte. Den er med deg, så det er «vi» og «oss».
 const WORDS = {
@@ -39,7 +39,7 @@ export function voiceOf(text, game) {
   return { who: 'fugl', text: WORDS[text] ?? text.replace('\nYou are alone.', '\nIt is just us now.') };
 }
 
-const SIZE = 0.4;                      // modellen er en halv meter høy
+const [SMALL, SIZE] = [0.42, 0.62];    // på skulderen, og når den snakker. Modellen er en halv meter høy
 const FEET = 0.2 * SIZE;               // så langt under midten er føttene
 const SHOULDER = new THREE.Vector3(-0.23, -0.2, -0.02);
 const FLIGHT = 0.32;                   // sekunder fra skulderen til bobla
@@ -50,16 +50,19 @@ const HUSH = 4;                        // minst så mange sekunder mellom hver g
 const [WIDE, TALL, LINE] = [1024, 256, 76];
 const PLATE = [18, 16, 13];
 
+const INK = 'vec3(0.0033, 0.0052, 0.0296)'; // den samme fargen som streken rundt apen
+
 const { clamp, damp, smoothstep } = THREE.MathUtils;
 const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // Samme farger som apen: blå pels, lyst ansikt, røde kinn og store, brune øyne. Kroppen er gul som en banan, så den synes i mørket.
-function feathers(uniforms, flying) {
-  const eye = flying ? 'vec3(0.047, 0.093, 0.242)' : 'vec3(0.047, 0.218, 0.107)';
+function feathers(uniforms, flying, line = false) {
+  const eye = flying ? 'vec3(0.05, 0.097, 0.254)' : 'vec3(0.05, 0.222, 0.119)';
   const head = flying ? 'vec3(0.0, 0.075, 0.18)' : 'vec3(0.0, 0.2, 0.045)';
   return new THREE.ShaderMaterial({
     uniforms,
+    ...(line && { side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 }),
     vertexShader: /* glsl */`
       attribute vec4 color;  // stoff, hvor åpent det er, kroppsdel og hvor langt ut
       uniform float uTime, uFront, uJaw, uCrest, uFlap, uShake, uHop; uniform vec3 uTurn;
@@ -70,7 +73,7 @@ function feathers(uniforms, flying) {
         vMatter = floor(color.r * 8.0 + 0.5); vOpen = color.g; vAt = position;
         vec3 p = position, n = normal, head = ${head};
         if (part == 0.0) p.xz *= 1.0 + 0.025 * sin(uTime * 2.6);
-        if (part == 6.0) { vec3 h = head + vec3(0.0, -0.034, 0.055); p -= h; p.yz = turn(uJaw * 0.75) * p.yz; n.yz = turn(uJaw * 0.75) * n.yz; p += h; }
+        if (part == 6.0) { vec3 h = head + vec3(0.0, -0.044, 0.06); p -= h; p.yz = turn(uJaw * 0.75) * p.yz; n.yz = turn(uJaw * 0.75) * n.yz; p += h; }
         if (part == 5.0) { vec3 h = head + vec3(0.0, 0.07, 0.0); float k = -0.75 * (1.0 - uCrest) + 0.1 * sin(uTime * 3.0) * far; p -= h; p.yz = turn(k) * p.yz; n.yz = turn(k) * n.yz; p += h; }
         if (part == 1.0 || part == 5.0 || part == 6.0) {
           vec3 neck = head - vec3(0.0, 0.07, 0.02);
@@ -91,12 +94,13 @@ function feathers(uniforms, flying) {
         p.y += uHop;
         vN = normalize(mat3(modelViewMatrix) * n);
         vec4 at = modelViewMatrix * vec4(p, 1.0);
+        ${line ? 'at.xyz += vN * clamp(-at.z * 0.0034, 0.0014, 0.0090); // streken er baksiden av den samme formen, litt større, som i strek.js' : ''}
         vV = -at.xyz;
         gl_Position = projectionMatrix * at;
         // Når den snakker, tegnes den foran alt annet, akkurat som bobla.
         gl_Position.z = mix(gl_Position.z, -gl_Position.w + (gl_Position.z + gl_Position.w) * 0.02, uFront);
       }`,
-    fragmentShader: /* glsl */`
+    fragmentShader: line ? `void main() { gl_FragColor = vec4(${INK}, 1.0);\n#include <colorspace_fragment>\n}` : /* glsl */`
       uniform vec3 uLight; uniform float uTime, uBlink, uWide; uniform vec2 uGaze;
       varying vec3 vN, vV, vAt; flat varying float vMatter; varying float vOpen;
       void main() {
@@ -107,20 +111,20 @@ function feathers(uniforms, flying) {
         vec3 eye = ${eye};
         float side = sign(vAt.x);
         if (vMatter == 2.0) { // røde kinn, som på apen
-          vec2 k = vec2(abs(vAt.x) - 0.068, vAt.y - eye.y + 0.056);
+          vec2 k = vec2(abs(vAt.x) - 0.074, vAt.y - eye.y + 0.064);
           c = mix(c, vec3(0.85, 0.2, 0.13), 0.65 * smoothstep(0.03, 0.006, length(k)));
         }
         if (vMatter == 4.0) {
           vec2 e = vec2(vAt.x - side * eye.x, vAt.y - eye.y);
           vec2 q = e - uGaze * 0.008 - vec2(side * -0.002, 0.0);
-          float d = length(q), iris = 0.031, pupil = mix(0.021, 0.0095, uWide);
+          float d = length(q), iris = 0.037, pupil = mix(0.027, 0.012, uWide);
           c = vec3(0.92);
           c = mix(c, mix(vec3(0.42, 0.14, 0.02), vec3(0.09, 0.025, 0.006), smoothstep(0.004, -0.02, -q.y)), smoothstep(iris + 0.0015, iris - 0.0015, d));
           c = mix(c, vec3(0.006), smoothstep(pupil + 0.0015, pupil - 0.0015, d));
-          float spark = smoothstep(0.0095, 0.0075, length(q - vec2(0.009, 0.012))) + 0.8 * smoothstep(0.005, 0.0035, length(q + vec2(0.008, 0.011)));
+          float spark = smoothstep(0.0095, 0.0075, length(q - vec2(0.010, 0.014))) + 0.8 * smoothstep(0.005, 0.0035, length(q + vec2(0.008, 0.011)));
           c = mix(c, vec3(1.0), min(spark, 1.0)); own = 0.35 * min(spark, 1.0);
-          float lid = mix(0.043 + 0.01 * uWide, -0.05, uBlink);
-          if (e.y > lid) { c = yellow * 0.8; own = 0.0; }
+          float lid = mix(0.06, -0.06, uBlink);
+          if (e.y > lid) { c = cream * 0.85; own = 0.0; }
           shine = 0.0;
         }
         if (vMatter == 3.0) shine = 0.35;
@@ -163,7 +167,7 @@ export class Companion {
       uTurn: { value: new THREE.Vector3() }, uGaze: { value: new THREE.Vector2() }, uLight: { value: new THREE.Vector3(1, 1, 1) }, uBlink: { value: 0 }, uWide: { value: 0 },
     };
     this.group = new THREE.Group();
-    this.group.scale.setScalar(SIZE);
+    this.group.scale.setScalar(SMALL);
     this.group.visible = false;
     this.air = airBubble(this.uniforms);
     this.group.add(this.air);
@@ -183,6 +187,9 @@ export class Companion {
       const [sits, flies] = ['sitter', 'flyr'].map((name) => {
         const mesh = new THREE.Mesh(gltf.scene.getObjectByName(name).geometry, feathers(this.uniforms, name === 'flyr'));
         mesh.frustumCulled = false; // hodet og vingene beveger seg i skyggeleggeren
+        const line = new THREE.Mesh(mesh.geometry, feathers(this.uniforms, name === 'flyr', true));
+        line.frustumCulled = false;
+        mesh.add(line);
         this.group.add(mesh);
         return mesh;
       });
@@ -260,7 +267,7 @@ export class Companion {
     const again = text === this.last && this.time - this.said < 25;
     Object.assign(this, { last: text, said: this.time, spoken: 0, letters: text.replace('\n', '').length, danger });
     this.excited = text.includes('!') || danger;
-    this.perch = [((left + 62) / WIDE - 0.5) * 1.1, (tall / 2 / TALL) * 0.275];
+    this.perch = [((left + 78) / WIDE - 0.5) * 1.1, (tall / 2 / TALL) * 0.275];
     this.chat = danger || again ? 0 : this.letters / LETTERS;
     if (this.chat) {
       this.lines = lines.map((line, i) => ({ start: (WIDE - widths[i] * squeeze) / 2, at: Array.from({ length: line.length + 1 }, (_, k) => pen.measureText(line.slice(0, k)).width * squeeze) }));
@@ -331,6 +338,7 @@ export class Companion {
     else if (Math.abs(off) < 0.5) this.heading += off * Math.min(1, delta * 1.5);
 
     const talking = this.out > 0;
+    group.scale.setScalar(SMALL + (SIZE - SMALL) * smoothstep(this.out, 0, 1));
     const parent = talking ? camera : game.scene;
     if (group.parent !== parent) parent.add(group);
     u.uFront.value = talking ? 1 : 0;

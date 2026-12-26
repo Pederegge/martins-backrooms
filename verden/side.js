@@ -191,7 +191,8 @@ function leave() {
   newest();
   fetchModes();
   fetchStops();
-  findSaved();
+  $('play').disabled = true; // turen din leses på nytt, ellers kunne et raskt trykk gi banen du var på før
+  findSaved().finally(() => { $('play').disabled = false; });
   game.journey = null;
   game.close();
   drawMeter();
@@ -316,6 +317,7 @@ async function fetchStops() {
     button.addEventListener('click', () => enter(banes[i], trip, then));
     return button;
   }));
+  $('stopsname').before($('modesname'), $('modes')); // modusene skal prøves først
   $('stops').hidden = $('stopsname').hidden = false;
 }
 

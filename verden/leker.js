@@ -79,6 +79,7 @@ export class Toys {
     this.trail = { L: [], R: [] };
     this.toys = TOYS.map((kind, i) => {
       const mesh = new THREE.Mesh(mergeGeometries(kind.make()), roomPaint());
+      mesh.userData.loose = true; // se bakvegg.js
       group.add(mesh);
       return { ...kind, i, mesh, at: mesh.position, speed: new THREE.Vector3(), spin: new THREE.Vector3(), rest: 0, quiet: 0, last: 0 };
     });

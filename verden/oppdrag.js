@@ -14,6 +14,8 @@ import { hello, lost } from './ett-liv.js';
 import { saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
+import { LeftBehind } from './etterlatt.js';
+import { Help } from './hjelp.js';
 import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
 import { fighterModel } from './jager.js';
@@ -26,6 +28,8 @@ import { pause, resume, takeNugget } from './hemmelig.js';
 import { CHAINS, HIDDEN, isSecret } from './skjult.js';
 import { Slings, indoors } from './slenge.js';
 import { ModeBoard, isMode } from './moduser.js';
+import { TopBoard } from './toppliste.js';
+import { pack, signIn } from './navn.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
 import { bowMesh } from '../monstre/bue.js';
@@ -98,6 +102,7 @@ export class Quest {
     this.key = false;     // nøkkelen er satt sammen
     this.core = false;    // strømkjernen til romjageren
     this.survivors = null; // vennene som klarte seg i arenaen. Før det er alle med
+    this.midway = null;   // så langt var du i arenaen da du gikk ut av spillet
     this.lives = LIVES;
     this.single = false;  // modusen Ett liv, se ett-liv.js
     this.run = 0;         // sekunder du har spilt i den
@@ -125,6 +130,9 @@ export class Quest {
     this.lobby = null;
     this.menu?.dispose();
     this.menu = null;
+    this.best?.dispose();
+    this.best = null;
+    pack();
   }
 
   // Kalles hver gang et kart åpnes.
@@ -169,8 +177,11 @@ export class Quest {
       if (t.type === 'perle') this.addItem('perle', at(t, 0.7), pearls++);
       if (t.type === 'celle') this.addItem('celle', at(t, 0.55), cells++);
       if (t.type === 'sverddel') this.addItem('sverddel', at(t, 0.6));
-      if (t.type === 'sverd' && game.wave && !bane.chapter) this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)));
-      if (t.type === 'portal' && isMode(t.to) && !isMode(bane.key)) this.group.add((this.menu = new ModeBoard(this, t)).mesh);
+      if (t.type === 'sverd' && game.wave && !bane.chapter) {
+        this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)), this.midway?.wave, this.midway ?? {});
+        this.midway = null;
+      }
+      if (t.type === 'portal' && isMode(t.to) && !isMode(bane.key)) this.group.add((this.menu = new ModeBoard(this, t)).mesh, (this.best = new TopBoard(t)).mesh);
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') {
         this.makePod(at(t));
@@ -189,10 +200,13 @@ export class Quest {
     this.houses = this.houses.filter((h) => !bane.things.some((t) => t.type === 'portal' && inHouse(h, t.x, t.y)));
     this.shuffle();
     if (this.table && this.left > 0) this.raiseField();
+    this.traces = this.table && bane.key === 'martins-kart' && !wasHome() ? new LeftBehind(this, bane) : null; // hjemme igjen er det ingen å lete etter
+    this.traces?.addTo(this.group);
     this.group.add(this.panel);
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
     this.chapter = bane.chapter?.(this) ?? null;
     this.timed = Boolean(this.table) || bane.key in TIMES;
+    this.help = new Help(this); // når tiden er ute
     this.wasOpen = this.unlocked;
     // Kommer du tilbake til lobbyen etter at porten er åpnet, er det ingen ny runde.
     if (this.timed && !(this.table && this.started)) this.left = this.tempo.begin(bane.key, TIMES[bane.key] ?? TIME);
@@ -228,7 +242,7 @@ export class Quest {
     if (!key || key === 'martins-kart' || isMode(key) || isSecret(key)) return;
     const { sword } = game;
     saveTrip({
-      map: key, lives, core, stage, friends: this.survivors, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
+      map: key, lives, core, stage, friends: this.survivors, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
       sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned) },
     }, this.single);
   }
@@ -291,7 +305,7 @@ export class Quest {
     const goal = this.chapter?.hello ?? {
       'martins-kart': wasHome() ? 'Find the 4 key pieces.' : 'They took your friends!\nFind the 4 key pieces.',
       romskip: 'Find 2 fuel cells.',
-      arena: 'Keep your friends alive!\nPull out the sword.',
+      arena: `${this.fight?.friends.ids.length === 0 ? '' : 'Keep your friends alive!\n'}${this.fight?.wave ? 'Get ready!' : 'Pull out the sword.'}`,
       havet: 'Find the 3 pearls.',
       bum: 'One house hides the core.\nRemember the colours!',
     }[this.bane.key] ?? '';
@@ -651,7 +665,11 @@ export class Quest {
     this.chapter?.update(delta);
     this.lobby?.update(delta);
     this.menu?.update(delta);
-    if (this.needs) this.lead(delta, cx, cy);
+    this.best?.update(delta);
+    signIn(game, delta);
+    this.traces?.update();
+    this.help.update(delta);
+    if (this.needs || (this.table && this.key)) this.lead(delta, cx, cy);
     if (this.pod && !this.fight) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
     this.lookAround(cx, cy);
@@ -772,10 +790,11 @@ export class Quest {
     game.world.sun?.fall?.(); // monstrene ute kommer bare i mørket
   }
 
-  // På romskipet viser en lysstripe i gulvet veien: til den nærmeste cella, og så til romjageren.
+  // En lysstripe i gulvet viser veien. På romskipet går den til den nærmeste cella og så til romjageren, i gangene til porten når nøkkelen er ferdig.
   lead(delta, cx, cy) {
     const { bane, game } = this;
     if (!this.trail) this.group.add((this.trail = new Trail(bane)).mesh);
+    if (this.table) { this.trail.update(delta, { x: cx, y: cy }, bane.things.filter((t) => t.type === 'portal' && t.locked), game.light); return; }
     const cells = this.items.filter((i) => i.kind === 'celle' && !i.taken);
     game.world.showWay(!cells.length);
     const goals = cells.length ? cells.map((i) => ({ x: Math.floor(i.home.x / CELL), y: Math.floor(i.home.z / CELL) })) : bane.things.filter((t) => t.type === 'pod');
@@ -836,7 +855,7 @@ export class Quest {
       this.game.sound.once('nokkel');
       this.game.unlock();
       this.game.sound.shine('rolig', 25);
-      this.game.say('The gate is open!\nFind the green portal.', 5);
+      this.game.say('The gate is open!\nFollow the green lights.', 5);
     } else {
       this.game.sound.once('bit');
       this.game.say(`${this.count - this.placed.size} left`, 3);
@@ -871,7 +890,7 @@ export class Quest {
     const { clues, game } = this;
     this.visited.add(house);
     if (this.core) return;
-    if (clues.secrets.get(house) === 'kjerne' && !clues.dodge(this.visited)) {
+    if (clues.secrets.get(house) === 'kjerne' && (this.help.on || !clues.dodge(this.visited))) {
       // Først nå ser du den. Utenfra er alle husene like mørke.
       this.addItem('kjerne', this.middle(house, 0.6));
       game.sound.once('ping');
@@ -933,7 +952,7 @@ export class Quest {
   // Hvor spent er det nå? Brukes av musikken. left er sekundene som er igjen på klokka, eller null når den står.
   mood() {
     const going = this.game.trip?.kind === 'slutt' ? this.finale?.timed : this.ticking;
-    return { ...this.feel(), left: going && !this.game.light ? this.left : null };
+    return { ...this.feel(), left: going && !this.game.light ? this.left : null, theme: this.single ? 'ettliv' : null };
   }
 
   feel() {

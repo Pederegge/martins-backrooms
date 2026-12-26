@@ -17,6 +17,7 @@ import { Eye } from './snik.js';
 import { Lever, NEAR, PARTS, Power } from './strom.js';
 import { GateFilm } from './portfilm.js';
 
+const AWAKE = 4;      // så langt må du gå fra der du begynner før titanen leter etter deg
 const FAR = 320;
 const MIDDLE = { x: 16, y: 43, turn: 0 }; // hit kommer du tilbake når du har funnet en del. Det er rett ved transformatoren
 const PIPES = [[35, 138], [26, 98], [33, 60]]; // der jernrøret kan ligge: ved start, midtveis og ved muren
@@ -108,6 +109,7 @@ export class City {
     this.titan.fierce = this.titan.fierce ?? 0;
     this.titan.appear(x, z, Math.atan2(head.x - x, head.z - z));
     this.wait = COMES;
+    this.from = null; // der du begynner. Den leter ikke før du har gått litt derfra
   }
 
   // Titanen har fått øye på deg, eller den har mistet deg.
@@ -242,6 +244,18 @@ export class City {
   // Hvor mye av byen er unnagjort, fra 0 til 1? Klokka retter seg etter det.
   get done() { return this.stage === 'by' ? 0.5 * Math.min(1, this.power.found / NEEDED) + (this.open ? 0.2 : 0) : 0.8; }
 
+  // Det du må finne nå. Delene har lysstriper fra før.
+  get wanted() {
+    const { power } = this;
+    const lever = ({ x, z }) => new THREE.Vector3(x, base.at(x, z) + 1, z);
+    if (this.stage === 'strand') return [this.can === 'med' ? new THREE.Vector3(MOORED.x, 0.9, MOORED.z) : this.canAt];
+    if (this.stage !== 'by') return [];
+    if (this.open) return [new THREE.Vector3(32, base.at(32, WALL.z0) + 1, WALL.z0 - 2)];
+    if (power.stage === 'på') return [lever(SWITCH)];
+    if (power.found < NEEDED) return power.parts.filter((p) => p.state === 'ligger').map((p) => p.mesh.position);
+    return [lever(STATION)];
+  }
+
   get lines() {
     if (this.stage === 'by') {
       const { power } = this;
@@ -327,7 +341,10 @@ export class City {
     const { late } = this.quest; // tiden er ute, og alt leter etter deg
     const blind = Boolean(game.skills?.active('usynlig'));
     if (this.stage === 'by') {
-      this.wait = late ? 0 : this.wait - delta;
+      this.from ??= head.clone();
+      if (this.from !== true && Math.hypot(head.x - this.from.x, head.z - this.from.z) > AWAKE) this.from = true;
+      if (late) this.wait = 0;
+      else if (this.from === true) this.wait -= delta;
       titan.fierce = late ? 1 : this.power.placed / NEEDED;
       titan.update(delta, { blind, calm: this.wait > 0 });
       this.eye.update(delta, titan.level, titan.state === 'jager');

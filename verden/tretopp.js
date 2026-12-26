@@ -84,7 +84,7 @@ export function map() {
 }
 
 // Et blad eller en grein fra arket. at er festet, out er veien den peker, og size er hvor lang den er.
-function leaf(pile, kind, at, out, size, tint, twist = 0) {
+export function leaf(pile, kind, at, out, size, tint, twist = 0) {
   const [u, v, w, h] = LEAF[kind];
   const way = new THREE.Vector3(...out).normalize();
   const side = new THREE.Vector3(0, 1, 0).cross(way);
@@ -96,7 +96,7 @@ function leaf(pile, kind, at, out, size, tint, twist = 0) {
 }
 
 // En klynge med løv rundt et punkt. Den er mørk innerst og nederst, og lysere ut mot kantene.
-function bush(pile, [x, y, z], wide, count, seed, tone = 1) {
+export function bush(pile, [x, y, z], wide, count, seed, tone = 1) {
   const many = Math.round(count * 1.7);
   for (let i = 0; i < many; i++) {
     const a = roll(seed + i * 1.7) * 6.28;
@@ -115,6 +115,33 @@ function bush(pile, [x, y, z], wide, count, seed, tone = 1) {
   }
 }
 
+// Et dekk av planker, med treet det hviler på. Svarer med midten og målene.
+export function planks(wood, trunks, [x0, x1, z0, z1, h], n) {
+  const [cx, cz, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
+  // Plankene ligger på tvers, og stikker litt ulikt ut.
+  const count = Math.round(d / 0.42);
+  for (let i = 0; i < count; i++) {
+    const k = 0.7 + 0.4 * roll(n * 31 + i);
+    const from = wood.uv.length / 2;
+    const z = z0 + ((i + 0.5) * d) / count;
+    wood.box([cx + (roll(n + i * 3) - 0.5) * 0.12, h - 0.05, z], [w + 0.12 * roll(i + n * 7), 0.1, d / count - 0.025], { tint: [k, k * 0.9, k * 0.76] });
+    // Hver planke er ett av de åtte bordene i bildet, med årene på langs. Ellers ser gulvet ut som takstein.
+    const board = Math.floor(8 * roll(n * 5 + i * 1.9));
+    for (let c = from; c < wood.uv.length / 2; c++) {
+      const [x, y, at] = wood.position.slice(c * 3, c * 3 + 3);
+      wood.uv[c * 2] = (board + 0.5 + ((at - z) * count / d) * 0.9 + (y - h + 0.05) * 0.8) / 8;
+      wood.uv[c * 2 + 1] = x * 0.3 + board * 0.37 + i * 0.13;
+      if (wood.normal[c * 3 + 1] < 0.5) for (let e = 0; e < 3; e++) wood.tint[c * 3 + e] *= 0.4; // skyggen nede i sprekkene
+    }
+  }
+  for (const s of [0.18, 0.82]) wood.box([x0 + w * s, h - 0.24, cz], [0.26, 0.28, d - 0.3], { tint: [0.45, 0.36, 0.28] });
+  // Treet dekket hviler på.
+  const r = Math.min(1.5, 0.3 + Math.min(w, d) * 0.11);
+  trunk(trunks, cx, cz, r, DOWN, h - 0.3, n * 11, { sides: 14 });
+  for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) trunks.rod([cx + a * r * 0.6, h - 1.2 - r, cz + b * r * 0.6], [cx + a * w * 0.42, h - 0.3, cz + b * d * 0.42], 0.09 + r * 0.07, [0.9, 0.85, 0.76], 6);
+  return [cx, cz, w, d];
+}
+
 async function build(bane, renderer) {
   const [leaves, bark, plank, beasts] = await Promise.all([picture('jungel-blader', { repeat: false, renderer }), picture('bark', { renderer, along: 4 }), picture('hus-gulv', { renderer, along: 4 }), loadBeasts()]);
   const group = new THREE.Group();
@@ -122,28 +149,7 @@ async function build(bane, renderer) {
   const [trunks, wood, green] = [new Pile(), new Pile(), new Pile()];
 
   for (const [n, [x0, x1, z0, z1, h]] of DECKS.entries()) {
-    const [cx, cz, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
-    // Plankene ligger på tvers, og stikker litt ulikt ut.
-    const count = Math.round(d / 0.42);
-    for (let i = 0; i < count; i++) {
-      const k = 0.7 + 0.4 * roll(n * 31 + i);
-      const from = wood.uv.length / 2;
-      const z = z0 + ((i + 0.5) * d) / count;
-      wood.box([cx + (roll(n + i * 3) - 0.5) * 0.12, h - 0.05, z], [w + 0.12 * roll(i + n * 7), 0.1, d / count - 0.025], { tint: [k, k * 0.9, k * 0.76] });
-      // Hver planke er ett av de åtte bordene i bildet, med årene på langs. Ellers ser gulvet ut som takstein.
-      const board = Math.floor(8 * roll(n * 5 + i * 1.9));
-      for (let c = from; c < wood.uv.length / 2; c++) {
-        const [x, y, at] = wood.position.slice(c * 3, c * 3 + 3);
-        wood.uv[c * 2] = (board + 0.5 + ((at - z) * count / d) * 0.9 + (y - h + 0.05) * 0.8) / 8;
-        wood.uv[c * 2 + 1] = x * 0.3 + board * 0.37 + i * 0.13;
-        if (wood.normal[c * 3 + 1] < 0.5) for (let e = 0; e < 3; e++) wood.tint[c * 3 + e] *= 0.4; // skyggen nede i sprekkene
-      }
-    }
-    for (const s of [0.18, 0.82]) wood.box([x0 + w * s, h - 0.24, cz], [0.26, 0.28, d - 0.3], { tint: [0.45, 0.36, 0.28] });
-    // Treet dekket hviler på.
-    const r = Math.min(1.5, 0.3 + Math.min(w, d) * 0.11);
-    trunk(trunks, cx, cz, r, DOWN, h - 0.3, n * 11, { sides: 14 });
-    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) trunks.rod([cx + a * r * 0.6, h - 1.2 - r, cz + b * r * 0.6], [cx + a * w * 0.42, h - 0.3, cz + b * d * 0.42], 0.09 + r * 0.07, [0.9, 0.85, 0.76], 6);
+    const [cx, cz, w, d] = planks(wood, trunks, [x0, x1, z0, z1, h], n);
     // Løv under kanten, så du ser hvor høyt det er.
     for (let i = 0; i < 3 + w * 0.5; i++) {
       const a = roll(n * 7 + i * 2.3) * 6.28;
