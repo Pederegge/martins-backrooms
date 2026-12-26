@@ -63,8 +63,8 @@ export function loadApes() {
 }
 
 export class Chimp {
-  constructor(file, light, group, { x, z, heading, extra = null, legs = false }) {
-    this.figure = new Figure(file, light, { own: true });
+  constructor(file, light, group, { x, z, heading, extra = null, legs = false, whole = false }) {
+    this.figure = new Figure(file, light, { own: true, whole: whole && ((name) => !name.startsWith(legs ? 'Stubb' : 'Bein')) });
     // Med bein er de slik de var før romvesenene tok dem.
     const { meshes } = this.figure;
     for (const m of meshes.filter((m) => m.name.startsWith(legs ? 'Stubb' : 'Bein'))) { m.removeFromParent(); meshes.splice(meshes.indexOf(m), 1); }
@@ -165,8 +165,9 @@ export class Chimp {
 
   // look er punktet den ser på, om noe. hands er steder hendene skal være, som { L, R }.
   // moving er sant når den drar seg fram på armene.
-  update(delta, eye, { look = null, hands = null, moving = false, roll = 0, nod = null } = {}) {
+  update(delta, eye, { look = null, hands = null, moving = false, roll = 0, nod = null, mood = 'calm' } = {}) {
     const { figure } = this;
+    this.alive.mood = mood; // ansiktet, se MOODS i liv.js
     this.time += delta;
     this.pace += ((moving ? 1 : 0) - this.pace) * Math.min(1, delta * 6);
     this.grown += ((this.bare ? 1.3 : 1) - this.grown) * Math.min(1, delta * 2.5);

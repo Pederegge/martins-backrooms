@@ -86,6 +86,8 @@ export class Friends {
       free: (x, z) => this.free(x, z),
       perches: perches ?? (game.world.arena?.bowls ?? []).map(({ x, z }) => ({ x, z, r: 0.33, top: 2.2 })),
       route: (mate, goal) => this.route(mate, goal),
+      threat: (x, z) => (quest.fight ? Math.min(99, ...game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.tip === null && m.away <= 0).map((m) => Math.hypot(m.hunter.x - x, m.hunter.z - z))) : 99),
+      sad: () => Boolean(this.grief) || this.hush > 0,
     };
     this.beam = new Beam(quest.group);
     game.sound.prepare?.('sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'straale', 'loft');
@@ -356,7 +358,7 @@ export class Friends {
     chimp.ground += delta * (0.4 + 3 * t);
     chimp.heading += delta * 2;
     chimp.root.scale.setScalar(mate.size * Math.max(0.01, 1 - THREE.MathUtils.smoothstep(t, 1.2, BEAMED)));
-    chimp.update(delta, this.game.head, { hands: { L: mate.at(0.3, 1.0 + 0.1 * Math.sin(t * 17), 0.15), R: mate.at(-0.3, 1.0 - 0.1 * Math.sin(t * 17), 0.15) } });
+    chimp.update(delta, this.game.head, { hands: { L: mate.at(0.3, 1.0 + 0.1 * Math.sin(t * 17), 0.15), R: mate.at(-0.3, 1.0 - 0.1 * Math.sin(t * 17), 0.15) }, mood: 'horror' });
     this.beam.set(Math.min(1, t * 4) * Math.min(1, (BEAMED + 0.5 - t) * 2), chimp.x, this.place.ground(chimp.x, chimp.z), chimp.z);
     if (t < BEAMED + 0.5) return;
     this.remove(mate);
@@ -372,7 +374,7 @@ export class Friends {
     chimp.root.scale.setScalar(mate.size * Math.max(0.01, 1 - THREE.MathUtils.smoothstep(t, 3.4, TORN)));
     const far = gap(mate, head) || 1;
     const long = Math.min(0.6, Math.max(0.1, far - 0.7)); // hånda stopper før den er i ansiktet ditt
-    chimp.update(delta, head, { look: head, hands: {
+    chimp.update(delta, head, { look: head, mood: t < 1 ? 'horror' : 'sad', hands: {
       L: mate.at(0.2, 0.5, 0.2).lerp(V(chimp.x + ((head.x - chimp.x) / far) * long, chimp.ground + 0.62 * mate.size, chimp.z + ((head.z - chimp.z) / far) * long), out),
       R: mate.at(-0.26, 0.9 + 0.05 * Math.sin(t * 9), 0.12),
     } });
@@ -461,7 +463,7 @@ export class Friends {
       chimp.x = THREE.MathUtils.lerp(jump.from.x, seat.x, t);
       chimp.z = THREE.MathUtils.lerp(jump.from.z, seat.z, t);
       chimp.ground = THREE.MathUtils.lerp(jump.from.y, seat.y, t) + 0.5 * Math.sin(Math.PI * t);
-      chimp.update(delta, this.game.head, { hands: { L: mate.at(0.25, 1.0, 0.2), R: mate.at(-0.25, 1.0, 0.2) } });
+      chimp.update(delta, this.game.head, { hands: { L: mate.at(0.25, 1.0, 0.2), R: mate.at(-0.25, 1.0, 0.2) }, mood: 'laugh' });
       return true;
     }
     // Der oppe sitter de, klør seg og roper på deg.
@@ -473,7 +475,7 @@ export class Friends {
     const pose = mate[act.name](delta, act, this.game.head);
     chimp.ground = seat.y + (act.high ?? 0);
     if (act.time > act.length) mate.leave();
-    chimp.update(delta, this.game.head, pose ?? {});
+    chimp.update(delta, this.game.head, { mood: mate.face(), ...pose });
     return true;
   }
 
