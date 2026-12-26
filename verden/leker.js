@@ -11,9 +11,9 @@ const ROOM = { min: new THREE.Vector3(-2.96, 0, 0.12), max: new THREE.Vector3(4.
 export const CRATE = new THREE.Vector3(2.3, 0, 8.3);   // midten av kassa
 export const [CW, CD, CH] = [0.46, 0.34, 0.3];  // halve bredden, halve dybden og høyden
 export const FLOOR = 0.13;            // bunnen i kassa er hevet, så du når dem
-const HOOP = new THREE.Vector3(4.46, 1.42, 8.3); // midten av ringen
+export const HOOP = new THREE.Vector3(4.46, 1.42, 8.3); // midten av ringen
 const RING = 0.25;
-const FALL = 8;
+export const FALL = 8;
 const POWER = 1.2;             // kastet går litt lenger enn hånden din skulle tilsi
 const FASTEST = 11;            // meter i sekundet
 const GRAB = 0.2;              // så nær må håndflaten være, utenom lekens egen størrelse
@@ -72,7 +72,7 @@ export class Toys {
   // lobby har gruppen alt ligger i. table er hvor langt ut bordet står.
   constructor(lobby, table) {
     const { game, group } = lobby;
-    Object.assign(this, { game, group, lobby, score: 0, shown: -1, clicked: false });
+    Object.assign(this, { game, group, lobby, score: 0, theirs: 0, shown: '', clicked: false });
     this.was = { L: true, R: true };
     this.shut = { L: 9, R: 9 };
     this.held = { L: null, R: null };
@@ -103,6 +103,28 @@ export class Toys {
     t.mesh.quaternion.setFromEuler(new THREE.Euler(0, t.i * 1.7, 0));
     t.quiet = 0;
   }
+
+  // Apene i lobbyen tar og kaster også. who er navnet på den som holder, og den flytter leken selv.
+  lend(who, t) {
+    this.held[who] = t;
+    t.rest = t.quiet = 0;
+    t.speed.set(0, 0, 0);
+  }
+
+  drop(who, speed = null, sure = false) {
+    const t = this.held[who];
+    if (!t) return;
+    delete this.held[who];
+    t.by = who;
+    t.speed.set(0, 0, 0);
+    if (!speed) return;
+    t.speed.copy(speed);
+    t.sure = sure;
+    t.spin.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(14);
+  }
+
+  // Hvem som har den, om noen: L og R er hendene dine.
+  holder(t) { return Object.keys(this.held).find((k) => this.held[k] === t) ?? null; }
 
   // Kassa, kurven og skyggene.
   build() {
@@ -144,10 +166,12 @@ export class Toys {
   }
 
   draw() {
-    if (this.shown === this.score) return;
-    this.shown = this.score;
+    const now = `${this.score} ${this.theirs}`;
+    if (this.shown === now) return;
+    this.shown = now;
     blank(this.pen, 256, 176);
-    write(this.pen, String(this.score), 128, 96, 120, this.score ? ON : DIM, { align: 'center', weight: 800 });
+    write(this.pen, String(this.score), 128, this.theirs ? 112 : 96, this.theirs ? 100 : 120, this.score ? ON : DIM, { align: 'center', weight: 800 });
+    if (this.theirs) write(this.pen, `APES ${this.theirs}`, 128, 30, 28, DIM, { align: 'center', weight: 700 });
     this.map.needsUpdate = true;
   }
 
@@ -187,7 +211,7 @@ export class Toys {
           t.mesh.quaternion.copy(turn.setFromUnitVectors(n.set(0, 0, 1), w.copy(hand.direction).applyQuaternion(this.group.quaternion.clone().invert())));
           if (!down[side]) this.release(side, true, head);
         } else if (this.shut[side] < EARLY) {
-          const near = this.toys.filter((o) => !Object.values(this.held).includes(o) && o.at.distanceTo(palm) < GRAB + o.r).sort((a, b) => a.at.distanceTo(palm) - b.at.distanceTo(palm))[0];
+          const near = this.toys.filter((o) => o !== this.held.L && o !== this.held.R && o.at.distanceTo(palm) < GRAB + o.r).sort((a, b) => a.at.distanceTo(palm) - b.at.distanceTo(palm))[0];
           if (near) this.take(side, near);
         } else if (trail.length > 2) hitters.push({ at: palm, r: 0.075, side, speed: this.pace(trail, 2) });
         this.was[side] = down[side];
@@ -205,6 +229,7 @@ export class Toys {
       else if (this.clicked && here) {
         if (t) {
           this.held.R = null;
+          t.by = 'you';
           t.speed.copy(game.forward).multiplyScalar(6).add(v.set(0, 2.4, 0)).applyQuaternion(this.group.quaternion.clone().invert());
           this.toss(t);
         } else {
@@ -215,11 +240,14 @@ export class Toys {
       }
     }
     this.clicked = false;
+    this.hitters = hitters;
+    this.pushed = this.wasAt ? Math.hypot(head.x - this.wasAt.x, head.z - this.wasAt.z) / Math.max(dt, 0.001) : 0;
+    this.wasAt = { x: head.x, z: head.z };
     const held = Object.values(this.held);
     const steps = Math.ceil(dt / 0.012);
     for (const t of this.toys) if (!held.includes(t)) {
       for (const h of hitters) this.bump(t, h);
-      this.kick(t, head, dt);
+      this.kick(t, head);
       if (!t.rest) for (let i = 0; i < steps; i++) this.move(t, dt / steps);
       t.quiet = t.at.distanceTo(head) > 2.5 && t.at.distanceTo(CRATE) > 0.8 ? t.quiet + dt : 0;
       if (t.quiet > LOST) { this.home(t); t.rest = 0; }
@@ -256,6 +284,7 @@ export class Toys {
   }
 
   take(side, t) {
+    delete this.held[this.holder(t)]; // du kan også ta den fra en ape
     this.held[side] = t;
     this.shut[side] = 9;
     t.rest = 0;
@@ -270,6 +299,7 @@ export class Toys {
     if (!t) return;
     this.held[side] = null;
     t.speed.set(0, 0, 0);
+    t.by = 'you';
     t.free = this.lobby.time + 0.3; // hånden som slapp, skal ikke dytte til den etterpå
     if (!thrown) return;
     t.speed.copy(this.pace(this.trail[side])).multiplyScalar(POWER);
@@ -312,12 +342,11 @@ export class Toys {
   }
 
   // Kroppen din dytter det som ligger på gulvet.
-  kick(t, head, dt) {
+  kick(t, head) {
     if (t.at.y > 0.6) return;
     const [dx, dz] = [t.at.x - head.x, t.at.z - head.z];
     const far = Math.hypot(dx, dz);
-    const fast = this.wasAt ? Math.hypot(head.x - this.wasAt.x, head.z - this.wasAt.z) / Math.max(dt, 0.001) : 0;
-    if (t === this.toys.at(-1)) this.wasAt = { x: head.x, z: head.z };
+    const fast = this.pushed;
     if (far > 0.26 + t.r || far < 1e-3 || fast < 0.3) return;
     if (this.crated(t)) return;
     const push = Math.min(5, fast * 1.25);
@@ -397,14 +426,18 @@ export class Toys {
 
   goal(t) {
     const { game } = this;
-    this.score++;
+    const mine = !t.by || t.by === 'you';
+    if (mine) this.score++; else this.theirs++;
+    this.onGoal?.(t);
     this.draw();
     t.speed.x *= 0.25;
     t.speed.z *= 0.25;
     const at = v.copy(HOOP).applyMatrix4(this.group.matrixWorld).clone();
-    game.sound?.from('jubel', at.toArray(), { level: 0.7, reach: 5 });
-    game.sound?.once(this.score % 5 ? 'ping' : 'sjimp-glad');
-    game.shudder?.(0.5, 120);
+    game.sound?.from('jubel', at.toArray(), { level: mine ? 0.7 : 0.35, reach: 5 });
+    if (mine) {
+      game.sound?.once(this.score % 5 ? 'ping' : 'sjimp-glad');
+      game.shudder?.(0.5, 120);
+    }
     game.sparks?.burst(22, 0, (d) => {
       d.at.copy(at);
       d.speed.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(4);
