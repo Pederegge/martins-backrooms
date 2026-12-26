@@ -128,7 +128,7 @@ export class Friends {
     for (const [i, mate] of this.mates.entries()) {
       if (gap(mate, { x, z }) < beyond) continue;
       mate.leave();
-      for (let k = 0; k < 16; k++) {
+      for (let k = 0; k < 40; k++) {
         const [a, r] = [back + (i % 2 ? 1 : -1) * (1 + 0.7 * (i >> 1) + 0.25 * (k % 7)), 1.5 + 0.1 * k];
         const at = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r };
         if (!this.free(at.x, at.z)) continue;

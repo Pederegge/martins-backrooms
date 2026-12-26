@@ -5,6 +5,7 @@ import { clamp } from '../verden/smaatt.js';
 const MOVES = 0.35;       // saktere enn dette står du stille, i meter i sekundet
 const LOOKS = 1.1;        // så mange sekunder fram i tid ser de hvor du er på vei
 const WIDE = 0.95;        // så bred er veien din til hver side, i meter
+const INSIDE = 0.6;       // nærmere enn dette står den oppi deg
 const [NUDGE, STEP] = [2.4, 3.2]; // så fort flytter de seg når de er for nær, og når de er i veien, i meter i sekundet
 
 export class Berth {
@@ -22,9 +23,9 @@ export class Berth {
       this.vx += (x - this.vx) * soon;
       this.vz += (z - this.vz) * soon;
     }
-    const [dx, dz] = [at.x - eye.x, at.z - eye.z];
-    const d = Math.hypot(dx, dz);
-    if (d < 0.01) return null;
+    let [dx, dz] = [at.x - eye.x, at.z - eye.z];
+    let d = Math.hypot(dx, dz);
+    if (d < 0.01) [dx, dz, d] = [0.01, 0, 0.01]; // midt i deg er alle veier ut like gode
     let [x, z] = [0, 0];
     if (d < room) { const go = Math.min(NUDGE, (room - d) * 12); x += (dx / d) * go; z += (dz / d) * go; }
     const speed = Math.hypot(this.vx, this.vz);
@@ -44,6 +45,14 @@ export class Berth {
     if (to) return to;
     // Er det en vegg der, går den den andre veien eller foran deg, så du slipper fram.
     if (coming) { this.side *= -1; return ahead < 1.2 ? spot(ux * speed, uz * speed) : null; }
-    return spot(x, 0) ?? spot(0, z);
+    const slid = spot(x, 0) ?? spot(0, z);
+    if (slid || d > INSIDE) return slid;
+    // Står den oppi deg med en vegg bak seg, går den ut der det er plass.
+    for (let i = 1; i < 8; i++) {
+      const a = Math.atan2(dx, dz) + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 4);
+      const out = spot(Math.sin(a) * NUDGE, Math.cos(a) * NUDGE);
+      if (out) return out;
+    }
+    return null;
   }
 }
