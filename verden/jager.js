@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { baked, loadBaked } from './metall.js';
+import { Trails, Vapour, plume } from './vingestriper.js';
 
 const WING = [2.1, -0.32, 1.3]; // hengslet til vingene, det samme som i skip.py
 const FOLDED = 1.45;             // så langt opp er de brettet, i radianer
@@ -80,6 +81,8 @@ export class Fighter {
     this.uniforms = { uCab: { value: new THREE.Matrix4() }, uAir: { value: new THREE.Vector3(0.1, 0.15, 0.13) }, uSunny: { value: new THREE.Vector3(0.5, 0.6, 0.55) }, uWay: { value: new THREE.Vector3(0.2, 1, 0.3) } };
     this.root = new THREE.Group();
     parent.add(this.root);
+    this.trails = new Trails(this.root);
+    this.vapour = new Vapour(this.root);
     this.much = 1; // 1 når vingene er brettet opp
     this.wings = [];
     this.lamps = look.prop('#6fc4ff', { glow: 0.3 });
@@ -91,6 +94,12 @@ export class Fighter {
       this.wings = assemble(this.root, own, baked(maps, this.uniforms, OUTSIDE, { frame: true }), this.lamps, ['skrog']);
       this.root.add(new THREE.Mesh(own.skilt.geometry, signs(text, 'uAir', this.uniforms)));
       this.flames();
+      for (const w of this.wings) {
+        const p = w.children[0].geometry.attributes.position;
+        let far = 0;
+        for (let i = 1; i < p.count; i++) if (Math.abs(p.getX(i)) > Math.abs(p.getX(far)) + 1e-4) far = i;
+        w.userData.tip = new THREE.Vector3().fromBufferAttribute(p, far);
+      }
       fold(this.wings, this.much);
       game.cold = true;
     }).catch((error) => console.error(error));
@@ -98,24 +107,16 @@ export class Fighter {
 
   // Ilden bak motorene.
   flames() {
-    this.fire = new THREE.ShaderMaterial({
-      uniforms: { uTime: look.shared.uTime, uMuch: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uTime, uMuch; varying vec2 vUv;
-        void main() {
-          float k = 1.0 - vUv.y, rings = 0.7 + 0.3 * sin(k * 40.0 - uTime * 30.0);
-          vec3 c = mix(vec3(0.15, 0.45, 1.0), vec3(0.8, 0.95, 1.0), pow(1.0 - k, 3.0)) * pow(1.0 - k, 1.6) * rings * uMuch;
-          gl_FragColor = vec4(c, 1.0);
-          #include <colorspace_fragment>
-        }`,
-    });
-    const cone = new THREE.CylinderGeometry(0.4, 0.05, 3.2, 20, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 1.6);
+    this.fire = { uTime: look.shared.uTime, uMuch: { value: 0 } };
     for (const s of [-1, 1]) {
-      const m = new THREE.Mesh(cone, this.fire);
+      const m = plume(this.fire);
       m.position.set(s * 1.62, -0.74, 3.3);
       this.root.add(m);
     }
   }
+
+  // Vingespissene sett fra setet.
+  tips() { return this.wings.map((w) => w.userData.tip.clone().applyEuler(w.rotation).add(w.position)); }
 
   // wings går fra 0 (brettet opp) til 1 (slått ut), thrust er hvor hardt motorene går, og way er retningen til sola sett fra cockpiten.
   update(cab, { wings, thrust, air, sun, way }) {
@@ -126,7 +127,7 @@ export class Fighter {
     this.much = 1 - wings;
     fold(this.wings, this.much);
     this.lamps.uniforms.uGlow.value = 0.25 + thrust;
-    if (this.fire) this.fire.uniforms.uMuch.value = thrust;
+    if (this.fire) this.fire.uMuch.value = thrust;
   }
 
   dispose() { this.gone = true; }

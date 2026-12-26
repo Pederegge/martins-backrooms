@@ -297,6 +297,15 @@ export class Finale extends Film {
       thrust: part === 'inn' ? 0.35 : busy ? 0.2 + 0.3 * this.power : warp > 0.1 ? 1.6 : 1,
       air: warp > 0.2 ? [0.12, 0.2, 0.34] : mixed([0.12, 0.17, 0.155], [0.07, 0.075, 0.095]), sun: mixed([0.6, 0.72, 0.68], [1.5, 1.36, 1.15]), way,
     });
+    // Stripene fra vingene er tydeligst når du svinger hardt. Skallet slår ut når hyperfarten tar av, og ligger tynt rundt deg inn mot jorda.
+    const { flight, fighter } = this;
+    const turning = flown ? Math.min(1, Math.hypot(flight.yaw - (this.was?.[0] ?? flight.yaw), flight.pitch - (this.was?.[1] ?? flight.pitch)) / Math.max(delta, 0.001) * 1.6) : 0;
+    this.was = [flight.yaw, flight.pitch];
+    const inn = part === 'hjem' ? smooth(time, HOME * 0.35, HOME * 0.8) : 0;
+    fighter.trails.update(delta, { tips: fighter.tips(), much: flown ? 0.22 + 0.6 * turning : part === 'hyper' ? 0.5 + 0.5 * warp : 0.75 * inn, speed: Math.min(60, Math.max(this.speed, 8)), yaw: flight.yaw, pitch: flight.pitch });
+    const burst = part === 'hyper' ? smooth(time, 0.5, 2.4) : 0;
+    if (part === 'hjem') fighter.vapour.update(0.25, 0.16 * inn);
+    else fighter.vapour.update(burst, burst > 0 && burst < 1 ? 0.4 * smooth(burst, 0, 0.25) * (1 - smooth(burst, 0.45, 1)) : 0);
     set(this.hangar, 'uOn', 0.2 + 0.8 * this.power);
     set(this.hatch, 'uOn', 0.2 + 0.8 * this.power);
     this.back.position.z = 13 + (part === 'tunnel' ? this.along : 0);
