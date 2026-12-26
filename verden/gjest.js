@@ -33,9 +33,21 @@ export function lookOf(me) {
 }
 
 export class Guest {
-  constructor(seat) {
-    Object.assign(this, { seat, name: NAMES[seat].name, snaps: [], off: null, body: null, map: null, shown: false, look: null, hands: {}, head: new THREE.Vector3(), forward: new THREE.Vector3(0, 0, -1), upward: new THREE.Vector3(0, 1, 0) });
+  constructor(seat, name = NAMES[seat].name) {
+    Object.assign(this, { seat, name, speaks: 0, snaps: [], off: null, body: null, map: null, shown: false, look: null, hands: {}, head: new THREE.Vector3(), forward: new THREE.Vector3(0, 0, -1), upward: new THREE.Vector3(0, 1, 0) });
     this.plate = nameTag(this.name, NAMES[seat].colour);
+  }
+
+  // Fikk vennen navnet fra kontoen sin?
+  called(name) {
+    if (name === this.name) return;
+    const old = this.plate;
+    this.name = name;
+    this.plate = nameTag(name, NAMES[this.seat].colour);
+    old.parent?.add(this.plate);
+    old.removeFromParent();
+    old.material.map.dispose();
+    old.material.dispose();
   }
 
   get x() { return this.head.x; }
@@ -94,6 +106,11 @@ export class Guest {
     this.body.update(delta, { head: this.head, forward: this.forward, upward: this.upward, inVR: this.inVR, hands: this.hands, floor: this.inVR ? this.floor : null, eye: game.head });
     if (this.blades) this.blades.rotation.y += delta * 9;
     live(this.body, delta);
+    // Munnen og skiltet viser hvem som snakker.
+    this.body.figure.uniforms.uMood.value.w = this.speaks;
+    this.plate.material.color.setScalar(this.speaks ? 1 : 0.72);
+    const big = this.speaks ? 1.15 + 0.12 * this.speaks : 1;
+    this.plate.scale.set(0.48 * big, 0.12 * big, 1);
     this.plate.position.set(this.head.x, this.head.y + ABOVE, this.head.z);
     this.plate.material.opacity = this.away ? 0.35 : 1;
   }

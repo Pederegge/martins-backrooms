@@ -39,7 +39,9 @@ export function nameTag(name, colour = '#ece6d4') {
   pen.font = '700 40px ui-rounded, system-ui, sans-serif';
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
-  const wide = pen.measureText(name).width + 40;
+  const long = pen.measureText(name).width;
+  if (long > 212) pen.font = `700 ${Math.floor((40 * 212) / long)}px ui-rounded, system-ui, sans-serif`;
+  const wide = Math.min(long, 212) + 40;
   pen.fillStyle = 'rgba(7, 8, 8, .55)';
   pen.beginPath();
   pen.roundRect(128 - wide / 2, 5, wide, 54, 27);

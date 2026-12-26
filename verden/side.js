@@ -7,6 +7,7 @@ import { PLACES, isNew, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
 import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
+import { voiceSwitch } from './tale-side.js';
 
 isNew(); // spørres før spillet lagrer noe annet
 
@@ -314,6 +315,8 @@ async function fetchModes() {
   $('guest').hidden = !anyLocked();
   $('modes').hidden = $('modesname').hidden = !$('modes').children.length;
 }
+
+voiceSwitch($('voice'), $('voicepanel'));
 
 $('guest').addEventListener('click', () => { letGuestIn(); fetchModes(); });
 

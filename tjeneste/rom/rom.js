@@ -2,12 +2,17 @@
 // Alle kobler seg hit og aldri til hverandre, så ingen får se IP-adressen til de andre. Ingenting lagres: når den siste går, er rommet borte.
 // Den som har vært der lengst, er sjef. Hos sjefen kjører botene og reglene i en modus. Går sjefen, tar den neste over.
 import { DurableObject } from 'cloudflare:workers';
+import { readPass } from '../bevis.js';
 
 const ORIGINS = ['https://pederegge.github.io'];
 const SEATS = 4;               // så mange i hvert rom
 const PROTO = 1;               // økes når meldingene endres, så gamle og nye utgaver ikke havner i samme rom
 const LONGEST = 4000;                 // tegn i en melding
 const [EACH_SECOND, BURST] = [40, 120]; // meldinger fra én spiller
+// Tale: små pakker med lyd som sendes rett videre og aldri lagres. Bare de som har konto, og der en voksen har sagt ja til tale, sender og får lyd.
+// TALE i wrangler.toml avgjør hvem det er åpent for: tom er av for alle, 'alle' er på, og ellers er det en liste med spillere.
+const SOUND = 900;                    // byte i en pakke
+const [SOUNDS, SOUND_BURST] = [25, 60]; // pakker i sekundet fra én spiller
 const MAKES = 8;                      // koder vi prøver før vi gir opp å finne en ledig
 // Hvorfor forbindelsen ble lukket. Spillet leser tallene, se WHY i verden/rom.js.
 const NO = { full: 4001, none: 4002, locked: 4003, kicked: 4004, many: 4005, old: 4006, rude: 4007 };
@@ -49,6 +54,7 @@ export class Rom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.pace = new WeakMap();
+    this.voices = new WeakMap();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // vekker ikke rommet
   }
 
@@ -69,7 +75,7 @@ export class Rom extends DurableObject {
     this.ctx.acceptWebSocket(ours);
     const seat = [...Array(SEATS).keys()].find((i) => !here.some((p) => p.seat === i));
     ours.serializeAttachment({ seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, locked: false });
-    ours.send(JSON.stringify({ t: 'hei', code, seat, boss: here[0]?.seat ?? seat, who: here.map((p) => ({ seat: p.seat, me: p.me })) }));
+    ours.send(JSON.stringify({ t: 'hei', code, seat, boss: here[0]?.seat ?? seat, who: here.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk })) }));
     this.tell({ t: 'inn', seat }, ours);
     return new Response(null, { status: 101, webSocket: theirs });
   }
@@ -82,18 +88,45 @@ export class Rom extends DurableObject {
   send(ws, text) { try { ws.send(text); } catch { /* den er på vei ut */ } }
 
   // Er det for mye fra én, er det ikke spillet som sender.
-  tooFast(ws) {
+  tooFast(ws, pace = this.pace, each = EACH_SECOND, burst = BURST) {
     const now = Date.now();
-    const p = this.pace.get(ws) ?? { left: BURST, at: now };
-    p.left = Math.min(BURST, p.left + ((now - p.at) / 1000) * EACH_SECOND) - 1;
+    const p = pace.get(ws) ?? { left: burst, at: now };
+    p.left = Math.min(burst, p.left + ((now - p.at) / 1000) * each) - 1;
     p.at = now;
-    this.pace.set(ws, p);
+    pace.set(ws, p);
     return p.left < 0;
   }
 
-  webSocketMessage(ws, text) {
+  // Lyden fra en som snakker. Foran legges plassen den kom fra. Den går bare til dem som også har tale, og som ikke har dempet den som snakker.
+  sound(ws, mine, data) {
+    if (data.byteLength > SOUND || this.tooFast(ws, this.voices, SOUNDS, SOUND_BURST)) { this.out(ws, NO.rude); return; }
+    if (!mine.talk) return;
+    const out = new Uint8Array(data.byteLength + 1);
+    out[0] = mine.seat;
+    out.set(new Uint8Array(data), 1);
+    for (const p of this.people(ws)) if (p.talk && !p.muted?.includes(mine.who)) this.send(p.ws, out);
+  }
+
+  allowed(who) {
+    const open = String(this.env.TALE ?? '').trim();
+    return open === 'alle' || open.split(/[ ,]+/).filter(Boolean).includes(who);
+  }
+
+  // Kontoen til spilleren, signert av tjenesten til topplista. Da vises navnet på kontoen, og talen kan åpnes.
+  async prove(ws, text) {
+    const pass = typeof text === 'string' && text.length < 1000 ? await readPass(this.env.BEVIS, text) : null;
+    const mine = ws.deserializeAttachment();
+    if (!pass || mine.gone) return;
+    const { who, name } = pass;
+    const talk = pass.voice === true && this.allowed(who);
+    ws.serializeAttachment({ ...mine, who, name, talk });
+    for (const p of this.people()) this.send(p.ws, JSON.stringify({ t: 'navn', f: mine.seat, name, talk }));
+  }
+
+  async webSocketMessage(ws, text) {
     const mine = ws.deserializeAttachment();
     if (mine.gone) return;
+    if (text instanceof ArrayBuffer) { this.sound(ws, mine, text); return; }
     if (typeof text !== 'string' || text.length > LONGEST || this.tooFast(ws)) { this.out(ws, NO.rude); return; }
     let m;
     try { m = JSON.parse(text); } catch { m = null; }
@@ -115,6 +148,22 @@ export class Rom extends DurableObject {
         ws.serializeAttachment({ ...mine, me: m.me ?? null });
         this.tell({ t: 'jeg', me: m.me ?? null, f: mine.seat }, ws);
         break;
+      case 'bevis': await this.prove(ws, m.b); break;
+      // Slår talen av for seg selv, uten å gå ut.
+      case 'stille':
+        if (!mine.talk) break;
+        ws.serializeAttachment({ ...mine, talk: false });
+        this.tell({ t: 'navn', f: mine.seat, name: mine.name, talk: false });
+        break;
+      case 'snakk': if (mine.talk) this.tell({ t: 'snakk', f: mine.seat, on: m.on === true }, ws); break;
+      // Demper en av de andre. Det følger spilleren, også om den går ut og kommer inn igjen.
+      case 'demp': {
+        const them = this.people(ws).find((p) => p.seat === m.seat)?.who;
+        if (!them) break;
+        const muted = (mine.muted ?? []).filter((w) => w !== them);
+        ws.serializeAttachment({ ...mine, muted: m.on === true ? [...muted, them].slice(-12) : muted });
+        break;
+      }
       case 'las': if (boss) this.lock(ws, Boolean(m.on)); break;
       // Den som blir satt ut, kan koden. Derfor låses rommet samtidig.
       case 'ut': {

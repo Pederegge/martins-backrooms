@@ -4,12 +4,13 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { writePass } from '../bevis.js';
 const need = createRequire(`${process.env.MODULER ?? process.cwd()}/x.js`);
 const { Miniflare } = need('miniflare');
 const WS = need('ws');
 const { outputFiles: [code] } = await need('esbuild').build({ entryPoints: [fileURLToPath(new URL('rom.js', import.meta.url))], bundle: true, format: 'esm', write: false, external: ['cloudflare:workers'] });
 const port = Number(process.argv[2]) || 0;
-const make = (limit) => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1' }, durableObjects: { ROM: { className: 'Rom', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+const make = (limit) => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: 'prove', TALE: 'mor far venn stille' }, durableObjects: { ROM: { className: 'Rom', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
 let mf = make(10000);
 let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
 
@@ -19,7 +20,7 @@ function join(path, { v = 1, origin = 'http://localhost:1' } = {}) {
   const p = { ws, all: [], closed: null, send: (m) => ws.send(typeof m === 'string' ? m : JSON.stringify(m)) };
   const waits = [];
   const check = () => { for (const w of [...waits]) { const i = p.all.findIndex(w.fits); if (i >= 0) { waits.splice(waits.indexOf(w), 1); w.ok(p.all.splice(i, 1)[0]); } } };
-  ws.on('message', (d) => { const s = String(d); p.all.push(s === 'pong' ? { t: 'pong' } : JSON.parse(s)); check(); });
+  ws.on('message', (d, bytes) => { if (bytes) { p.all.push({ t: 'lyd', bytes: [...d] }); check(); return; } const s = String(d); p.all.push(s === 'pong' ? { t: 'pong' } : JSON.parse(s)); check(); });
   p.end = new Promise((ok) => { ws.on('close', (c) => { p.closed = c; ok(c); }); ws.on('error', () => ok('feil')); });
   p.next = (t, fits = () => true) => new Promise((ok, no) => { waits.push({ fits: (m) => m.t === t && fits(m), ok }); setTimeout(() => no(new Error(`fikk aldri ${t}`)), 3000); check(); });
   return p;
@@ -68,6 +69,25 @@ else try {
   e.send('{'); assert.equal(await e.end, 4007);
   const f = join(hi.code); await f.next('hei'); f.send({ t: 'm', x: 'x'.repeat(5000) }); assert.equal(await f.end, 4007);
   const g = join(hi.code); await g.next('hei'); for (let i = 0; i < 400; i++) g.send({ t: 'p' }); assert.equal(await g.end, 4007);
+  // Tale: bare med ekte bevis, ja fra en voksen og åpnet for spilleren
+  const talks = []; for (let i = 0; i < 4; i++) { talks.push(join(i ? talks[0].code : 'ny')); talks[i].code = i ? talks[0].code : (await talks[0].next('hei')).code; if (i) await talks[i].next('hei'); }
+  const [m1, m2, m3, m4] = talks; const name = [1, 2, 3];
+  const heard = (p) => p.all.filter((x) => x.t === 'lyd').length;
+  m1.send({ t: 'bevis', b: 'tull.tull' }); m3.send({ t: 'bevis', b: await writePass('feil', { who: 'mor', name, voice: true }) }); m4.send({ t: 'bevis', b: await writePass('prove', { who: 'fremmed', name, voice: true }) });
+  assert.equal((await m4.next('navn')).talk, false);
+  m1.send({ t: 'bevis', b: await writePass('prove', { who: 'mor', name, voice: true }) }); m2.send({ t: 'bevis', b: await writePass('prove', { who: 'far', name, voice: true }) });
+  assert.deepEqual(await m3.next('navn', (x) => x.f === 0), { t: 'navn', f: 0, name, talk: true }); await m1.next('navn', (x) => x.f === 1);
+  m1.ws.send(new Uint8Array([7, 8])); assert.deepEqual((await m2.next('lyd')).bytes, [0, 7, 8]); await quiet(); assert.equal(heard(m1) + heard(m3) + heard(m4), 0);
+  m3.ws.send(new Uint8Array([1])); m4.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(m2) + heard(m1), 0);
+  m3.send({ t: 'bevis', b: await writePass('prove', { who: 'venn', name, voice: false }) }); assert.equal((await m3.next('navn', (x) => x.f === 2)).talk, false);
+  // Demping følger spilleren ut og inn igjen
+  m2.send({ t: 'demp', seat: 0, on: true }); await quiet(); m1.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(m2), 0);
+  m1.ws.close(); await m1.end; const back = join(m1.code); await back.next('hei'); back.send({ t: 'bevis', b: await writePass('prove', { who: 'mor', name, voice: true }) }); await back.next('navn');
+  back.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(m2), 0);
+  m2.send({ t: 'demp', seat: 0, on: false }); await quiet(); back.ws.send(new Uint8Array([1])); await m2.next('lyd');
+  back.send({ t: 'stille' }); await m2.next('navn', (x) => x.f === 0 && !x.talk); back.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(m2), 0);
+  m2.ws.send(new Uint8Array(2000)); assert.equal(await m2.end, 4007);
+  for (const p of [m3, m4, back]) p.ws.close();
   // Når alle er gått, er rommet borte, men den som mistet nettet, kan åpne det igjen
   b.ws.close(); await b.end; await quiet();
   assert.equal(await join(hi.code).end, 4002);

@@ -18,13 +18,16 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'visk', '0'].map((key
 const OPEN = { key: 'ny', x: -0.36, y: 0.13, w: 0.62, h: 0.2 };
 const LEAVE = { key: 'ut', x: 0.5, y: -0.48, w: 0.38, h: 0.15 };
 const LOCK = { key: 'las', x: 0.06, y: -0.48, w: 0.38, h: 0.15 };
+const MIC = { key: 'mikrofon', x: -0.42, y: -0.48, w: 0.46, h: 0.15 };
 const rowAt = (i) => 0.13 - i * 0.145;
 const REMOVE = Array.from({ length: SEATS }, (_, seat) => ({ key: 'sett ut', seat, x: 0.62, y: rowAt(seat), w: 0.13, h: 0.115 }));
+
+const MUTE = REMOVE.map((b) => ({ ...b, key: 'demp', x: 0.47 }));
 
 export class RoomBoard {
   // parent er et sted ved veggen: x er bortover den, og z er ut i rommet.
   constructor(game, parent) {
-    Object.assign(this, { game, root: parent, room: game.together.room, typed: '', sure: null, seen: '', at: new THREE.Vector3() });
+    Object.assign(this, { game, root: parent, room: game.together.room, voice: game.together.voice, typed: '', sure: null, seen: '', at: new THREE.Vector3() });
     const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(WIDE * DOTS), height: Math.round(HIGH * DOTS) });
     this.pen = canvas.getContext('2d');
     this.map = new THREE.CanvasTexture(canvas);
@@ -35,7 +38,7 @@ export class RoomBoard {
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, HIGH), new THREE.MeshBasicMaterial({ map: this.map }));
     screen.position.set(0, MIDDLE, OUT);
     parent.add(frame, screen);
-    this.sets = { ute: this.make([...KEYS, OPEN]), inne: this.make([LEAVE, LOCK, ...REMOVE]) };
+    this.sets = { ute: this.make([...KEYS, OPEN]), inne: this.make([LEAVE, LOCK, MIC, ...REMOVE, ...MUTE]) };
     this.draw();
   }
 
@@ -63,7 +66,7 @@ export class RoomBoard {
     if (i >= 0) this.press(now.list[i]);
     let lit = '';
     for (const b of now.list) { if (b.down > 0) lit += b.key; b.down = Math.max(0, b.down - delta * 4); }
-    const key = `${room.state} ${room.stamp} ${this.typed} ${this.sure} ${lit} ${room.problem}`;
+    const key = `${room.state} ${room.stamp} ${this.typed} ${this.sure} ${lit} ${room.problem} ${this.voice.stamp} ${this.voice.state} ${[...room.people.keys()].filter((s) => this.voice.isLoud(s))}`;
     if (key === this.seen) return;
     this.seen = key;
     this.draw();
@@ -73,12 +76,16 @@ export class RoomBoard {
     const { room, game } = this;
     if (b.key === 'sett ut' && !this.canRemove(b.seat)) return;
     if (b.key === 'las' && !room.leads) return;
+    if (b.key === 'demp' && !this.canMute(b.seat)) return;
+    if (b.key === 'mikrofon' && !this.voice.able) return;
     b.down = 1;
     game.sound?.once('knapp');
     if (b.key !== 'sett ut') this.sure = null;
     switch (b.key) {
       case 'ny': this.typed = ''; room.make(); break;
       case 'ut': room.leave(); break;
+      case 'mikrofon': this.voice.toggle(); break;
+      case 'demp': this.voice.mute(b.seat); break;
       case 'las': room.lock(!room.locked); break;
       case 'visk': this.typed = this.typed.slice(0, -1); room.problem = ''; break;
       // Ett trykk til for å være sikker.
@@ -94,8 +101,10 @@ export class RoomBoard {
 
   canRemove(seat) { return this.room.leads && this.room.people.has(seat); }
 
+  canMute(seat) { return this.room.people.has(seat); }
+
   draw() {
-    const { pen, map, room } = this;
+    const { pen, map, room, voice } = this;
     const { width: w, height: h } = map.image;
     const px = (x, y) => [w / 2 + x * DOTS, h / 2 - y * DOTS];
     const text = (words, x, y, size, colour = ON, align = 'left') => write(pen, words, ...px(x, y), size, colour, { align, weight: 800 });
@@ -130,16 +139,31 @@ export class RoomBoard {
         pen.beginPath();
         pen.arc(...px(-0.62, y), 20, 0, 7);
         pen.fill();
-        text(mine || there ? NAMES[seat].name.toUpperCase() : 'EMPTY', -0.55, y - 0.004, 44, mine || there ? NAMES[seat].colour : DIM);
-        if (mine) text('YOU', 0.02, y - 0.004, 36, ON);
-        else if (this.sure === seat && there) text('TAKE OUT?', 0.02, y - 0.004, 36, BAD);
+        text(mine || there ? room.nameOf(seat).toUpperCase() : 'EMPTY', -0.55, y - 0.004, room.nameOf(seat).length > 9 ? 31 : 44, mine || there ? NAMES[seat].colour : DIM);
+        if (mine) text('YOU', 0.06, y - 0.004, 36, ON);
+        else if (this.sure === seat && there) text('TAKE OUT?', 0.06, y - 0.004, 36, BAD);
+        else if (there && voice.muted.has(seat)) text('MUTED', 0.06, y - 0.004, 30, BAD);
+        else if (there && voice.isLoud(seat)) text('TALKING', 0.06, y - 0.004, 30, GOLD);
         if (seat === room.boss) text('HOST', 0.27, y - 0.004, 30, ON);
+        if (this.canMute(seat)) this.speaker(px(MUTE[seat].x, y), voice.muted.has(seat));
         if (this.canRemove(seat)) plate(REMOVE[seat], 'X', 40, BAD, this.sure === seat);
       }
+      if (!wait && voice.able) plate(MIC, voice.problem || (voice.on ? 'MIC IS ON' : 'MIC IS OFF'), voice.problem ? 26 : 38, voice.on && !voice.problem ? ON : BAD, down('mikrofon'));
       if (room.leads) plate(LOCK, room.locked ? 'UNLOCK' : 'LOCK', 38, room.locked ? BAD : ON, down('las'));
       plate(LEAVE, wait ? 'STOP' : 'LEAVE', 38, ON, down('ut'));
     }
     map.needsUpdate = true;
+  }
+
+  // En høyttaler, med strek over når den er dempet.
+  speaker([x, y], off) {
+    const { pen } = this;
+    Object.assign(pen, { strokeStyle: off ? BAD : ON, fillStyle: off ? BAD : ON, lineWidth: 5, lineCap: 'round' });
+    pen.beginPath(); pen.roundRect(x - 40, y - 36, 80, 72, 14); pen.stroke();
+    pen.beginPath(); pen.moveTo(x - 22, y - 8); pen.lineTo(x - 11, y - 8); pen.lineTo(x + 3, y - 20); pen.lineTo(x + 3, y + 20); pen.lineTo(x - 11, y + 8); pen.lineTo(x - 22, y + 8); pen.fill();
+    pen.beginPath();
+    if (off) { pen.moveTo(x - 24, y + 24); pen.lineTo(x + 24, y - 24); } else { pen.arc(x + 4, y, 12, -0.9, 0.9); pen.moveTo(x + 17, y - 15); pen.arc(x + 4, y, 21, -0.85, 0.85); }
+    pen.stroke();
   }
 
   dispose() {

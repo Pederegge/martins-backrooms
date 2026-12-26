@@ -29,7 +29,7 @@ const number = (x, low, high, or = low) => (Number.isFinite(x) ? THREE.MathUtils
 // En venn på banen. Navnet er det samme som i reglene, så kuler og slag vet hvem de kom fra.
 class Pal {
   constructor(net, seat) {
-    Object.assign(this, { net, seat, name: `p${seat}`, title: NAMES[seat].name, tone: NAMES[seat].colour, size: 1, heard: 0, chest: V(0, -50, 0), at: { x: 0, z: 0 }, speed: V(), held: null, shield: false, fired: 0 });
+    Object.assign(this, { net, seat, name: `p${seat}`, title: net.room.nameOf(seat), tone: NAMES[seat].colour, size: 1, heard: 0, chest: V(0, -50, 0), at: { x: 0, z: 0 }, speed: V(), held: null, shield: false, fired: 0 });
   }
 
   get guest() { return this.net.range.game.together.guests.get(this.seat); }
@@ -218,6 +218,7 @@ export class DuelNet {
     }
     Object.assign(p, { heard: 0, ground: d.g, claim: d.c === true, term: number(d.n, 0, 1e6), held: typeof d.h === 'string' ? d.h : null, shield: d.s === true });
     const q = this.range.match.get(p.name);
+    if (q) q.name = p.title = this.room.nameOf(seat);
     if (q && this.leads) q.fired = number(d.f, 0, 1e5);
     if (d.g === this.ground) return;
     // Dere er på hver deres bane. Den som kom sist, går til den andre.
@@ -290,7 +291,7 @@ export class DuelNet {
     if (!Array.isArray(rows)) return;
     for (const [w, ...values] of rows.slice(0, 8)) {
       const id = this.local(w);
-      const p = match.get(id) ?? match.join(id, NAMES[/^p(\d)$/.exec(id)?.[1]]?.name ?? String(id));
+      const p = match.get(id) ?? match.join(id, /^p\d$/.test(id) ? this.room.nameOf(Number(id[1])) : String(id));
       ROW.forEach((k, i) => { if (Number.isFinite(values[i])) p[k] = values[i]; });
       here.add(id);
     }

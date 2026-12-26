@@ -1,6 +1,8 @@
 // Forbindelsen til vennene dine: et rom med en kode på seks sifre. Alt går gjennom tjenesten i tjeneste/rom, så ingen ser hvor de andre er på nettet.
 // Rommet er av til ROOMS har en adresse, og da er heller ikke tavla i lobbyen der.
-// Her er ingen lyd og ingen tekst fra andre. Det som kommer inn, er tall og valg fra faste lister, og resten kastes.
+// Her er ingen tekst fra andre. Det som kommer inn, er tall og valg fra faste lister, og resten kastes. Lyden er for seg, se tale.js.
+import { isName, spell } from './satser.js';
+
 const ROOMS = globalThis.APE_ROOMS ?? '';   // adressen til tjenesten, wss://… globalThis er bare for prøvene
 const PROTO = 1;                            // den samme som i tjeneste/rom/rom.js
 export const SEATS = 4;
@@ -25,7 +27,8 @@ export class Room {
   get inside() { return this.state === 'inne'; }
   get leads() { return this.inside && this.seat === this.boss; }  // kjøres botene og reglene her?
   get alone() { return this.people.size === 0; }
-  nameOf(seat) { return NAMES[seat]?.name ?? ''; }
+  // Navnet på kontoen, eller på plassen hvis spilleren ikke har noen.
+  nameOf(seat) { const name = seat === this.seat ? this.name : this.people.get(seat)?.name; return name ?? NAMES[seat]?.name ?? ''; }
 
   make() { this.enter('ny'); }
   join(code) { if (/^\d{6}$/.test(code)) this.enter(code); }
@@ -42,6 +45,7 @@ export class Room {
   connect(path, again = false) {
     let line;
     try { line = new WebSocket(`${ROOMS}/rom/${path}?v=${PROTO}${again ? '&igjen' : ''}`); } catch { this.fail(LOST); return; }
+    line.binaryType = 'arraybuffer';
     this.line = line;
     this.heard = Date.now();
     clearInterval(this.beat);
@@ -101,6 +105,7 @@ export class Room {
 
   take(data) {
     this.heard = Date.now();
+    if (data instanceof ArrayBuffer) { const [seat] = new Uint8Array(data, 0, 1); if (this.people.has(seat)) this.shout('lyd', seat, data.slice(1)); return; }
     let m;
     try { m = JSON.parse(data); } catch { return; } // også svaret på ping
     if (!m || typeof m !== 'object') return;
@@ -108,8 +113,8 @@ export class Room {
     switch (m.t) {
       case 'hei': {
         const back = this.state === 'leter';
-        Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '' });
-        for (const p of m.who ?? []) this.people.set(p.seat, { seat: p.seat, me: p.me });
+        Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '', name: null, talk: false });
+        for (const p of m.who ?? []) this.people.set(p.seat, { seat: p.seat, me: p.me, ...this.known(p) });
         if (this.me) this.post({ t: 'jeg', me: this.me });
         this.shout('inne', { back });
         break;
@@ -117,6 +122,12 @@ export class Room {
       case 'inn': this.people.set(m.seat, { seat: m.seat, me: null }); this.shout('kom', { seat: m.seat }); break;
       case 'borte': this.boss = m.boss; this.people.delete(m.seat); this.shout('borte', { seat: m.seat }); break;
       case 'las': this.locked = Boolean(m.on); break;
+      case 'navn':
+        if (m.f === this.seat) Object.assign(this, this.known(m));
+        else if (known) Object.assign(this.people.get(m.f), this.known(m));
+        this.shout('navn', { seat: m.f });
+        break;
+      case 'snakk': if (known) this.shout('snakk', { seat: m.f, on: m.on === true }); return;
       case 'jeg': if (known) { this.people.get(m.f).me = m.me; this.shout('jeg', { seat: m.f }); } break;
       case 'p': if (known) this.shout('p', m); return;
       case 'm': if (known && typeof m.k === 'string') this.shout(`m:${m.k}`, m.d, m.f); return;
@@ -124,6 +135,12 @@ export class Room {
     }
     this.stamp++;
   }
+
+  // Bare navn fra ordlistene slipper gjennom.
+  known({ name, talk }) { return { name: isName(name) ? spell(name) : null, talk: talk === true }; }
+
+  // Lyd fra mikrofonen. Se tale.js.
+  voice(data) { if (this.line?.readyState === 1 && this.line.bufferedAmount < 20000) this.line.send(data); }
 
   // Hvordan du ser ut. Sendes bare når noe er endret.
   dress(me) {

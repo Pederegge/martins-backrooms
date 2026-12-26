@@ -4,6 +4,7 @@ import { chosenHat } from './hatter.js';
 import { Guest, placeOf } from './gjest.js';
 import { worn } from './oppgaver.js';
 import { Room } from './rom.js';
+import { Voice } from './tale.js';
 
 const EVERY = 100;         // millisekunder mellom hver plassering når du rører deg
 const STILL = 600;         // og når du står helt stille
@@ -21,6 +22,8 @@ export class Together {
     this.sent = -Infinity;
     this.met = new Set();
     const { room } = this;
+    this.voice = new Voice(this);
+    room.on('navn', ({ seat }) => this.guests.get(seat)?.called(room.nameOf(seat)));
     room.on('p', (m) => this.guests.get(m.f)?.take(m, performance.now()));
     room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : 'You are in!'); });
     room.on('kom', ({ seat }) => { this.meet(seat); this.sent = -Infinity; this.cheer(`${room.nameOf(seat)} is here!`); });
@@ -29,7 +32,7 @@ export class Together {
 
   meet(seat) {
     this.guests.get(seat)?.dispose();
-    this.guests.set(seat, new Guest(seat));
+    this.guests.set(seat, new Guest(seat, this.room.nameOf(seat)));
   }
 
   cheer(words) {
@@ -43,6 +46,7 @@ export class Together {
 
   update(delta) {
     const { room, game } = this;
+    this.voice.update(delta);
     if (!room.inside) return;
     const now = performance.now();
     const { face, hands, buddy, suit } = worn();
