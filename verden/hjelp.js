@@ -1,6 +1,7 @@
 // Hjelpen når tiden er ute. Små lys driver den veien det du mangler ligger, det lyser over det, og du hører det.
 // Først er det så svakt at du kan overse det, og så blir det tydeligere for hvert minutt. Det varer til du er ferdig med banen,
 // også når du har mistet et liv og fått ny tid.
+// Står du helt fast mens du fortsatt har tid, viser Mango vei med de samme lysene en liten stund. Den hjelper alltid, den lurer deg aldri.
 import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';
@@ -15,6 +16,8 @@ const GROWS = 70;           // sekunder til hjelpen er på det tydeligste
 const FAINT = 0.3;          // og så tydelig er den i begynnelsen
 const CALLS = [7, 3.5];     // sekunder mellom hver gang du hører det, først og til slutt
 const WORDS = 5.5;          // sekunder til du får vite hva lysene er
+const [STUCK, AGAIN] = [110, 60]; // så mange sekunder uten å finne noe før Mango hjelper, og til den gjør det igjen
+const [SHOWN, CLEAR] = [14, 0.6]; // så lenge viser den vei, og så tydelig
 const FOUND = 1.6;          // er du så nær, viser de ikke lenger vei
 const [WARM, GREEN] = [[1, 0.72, 0.3], [0.3, 1, 0.55]];
 
@@ -40,11 +43,17 @@ const sparks = () => new THREE.ShaderMaterial({
 
 export class Help {
   constructor(quest) {
-    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], wait: 0, clock: 0, beams: new Map() });
+    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], wait: 0, clock: 0, beams: new Map(), still: 0, left: 0, flow: 0, hinted: false });
   }
 
   // Hvor tydelig hjelpen er nå, fra 0 til 1.
-  get much() { return this.on ? FAINT + (1 - FAINT) * smooth(this.time, 0, GROWS) : 0; }
+  get much() {
+    if (this.on) return FAINT + (1 - FAINT) * smooth(this.time, 0, GROWS);
+    return CLEAR * smooth(this.left, 0, 1.5) * smooth(SHOWN - this.left, 0, 1.5);
+  }
+
+  // Dit du skal gå nå, mens lysene er framme. Mango ser den veien.
+  get ahead() { return this.goal && this.much > 0.1 ? this.path[0] ?? this.goal : null; }
 
   // Stedene der det ligger noe du mangler. Banene med et eget kapittel vet det selv.
   get goals() {
@@ -74,10 +83,12 @@ export class Help {
   update(delta) {
     const { quest, game } = this;
     if (!this.on) {
-      if (!quest.timed || quest.fight || quest.needs || quest.left) return; // i arenaen er det ingenting å lete etter, og på romskipet er stripa der hele tiden
+      if (!quest.timed || quest.fight || quest.needs || quest.left) { this.nudge(delta); return; } // i arenaen er det ingenting å lete etter, og på romskipet er stripa der hele tiden
       this.on = true;
+      this.left = 0;
     }
     this.time += delta;
+    this.flow += delta;
     this.clock += delta;
     this.mesh ??= this.make();
     const goals = this.goals;
@@ -90,6 +101,32 @@ export class Help {
     if (this.wait > 0) return;
     this.wait = CALLS[0] + (CALLS[1] - CALLS[0]) * this.much;
     game.sound.from('ping', this.goal.toArray(), { level: 0.25 + 0.45 * this.much, rate: 0.62, reach: 7 });
+  }
+
+  // Teller hvor lenge det er siden du fant noe eller gikk inn i et nytt hus. Tar det for lang tid, viser Mango vei en liten stund.
+  nudge(delta) {
+    const { quest, game } = this;
+    const goals = quest.fight || quest.needs ? [] : this.goals;
+    const found = `${goals.length},${quest.visited?.size}`;
+    if (found !== this.found) Object.assign(this, { found, still: 0, asks: 0, left: Math.min(this.left, 1) });
+    const scared = game.mate?.tense;
+    if (goals.length && !scared && !game.asleep) this.still += delta;
+    if (!this.left) {
+      if (this.still < STUCK || scared || game.note.visible) return;
+      this.choose(goals);
+      this.still = STUCK - AGAIN;
+      if (!this.goal || this.goal.distanceTo(game.head) < FOUND + 1) return; // du står ved det allerede
+      Object.assign(this, { left: SHOWN, hinted: true });
+      game.say(this.asks++ ? 'This way!' : 'Stuck?\nFollow the little lights.', 4);
+      game.sound.from('ping', this.goal.toArray(), { level: 0.45, rate: 0.62, reach: 7 });
+    }
+    this.left = Math.max(0, this.left - delta);
+    this.flow += delta;
+    this.clock += delta;
+    this.mesh ??= this.make();
+    if (goals.length) this.choose(goals); else this.goal = null;
+    this.drift();
+    if (!this.left) this.mesh.visible = false;
   }
 
   // Alt som mangler, får en stripe av lys opp i lufta der det er åpent over. Byen og havet har slike fra før.
@@ -176,7 +213,7 @@ export class Help {
 
   // Flytter lysene langs veien, fra like foran deg og framover.
   drift() {
-    const { game: { head }, bane, mesh, goal, path, time, much } = this;
+    const { game: { head }, bane, mesh, goal, path, flow: time, much } = this;
     const { place } = mesh.geometry.attributes;
     mesh.visible = Boolean(goal);
     if (!goal) return;
