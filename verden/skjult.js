@@ -5,7 +5,7 @@ export const SECRETS = {
   klosser: { from: 'martins-kart', x: 25, y: 30, turn: 0 },
   lava: { from: 'romskip', x: 4, y: 9, turn: 2 },
   jungel: { from: 'martins-kart', x: 10, y: 5, turn: 3, colour: 'gronn' }, // skapet i lobbyen, se makeFarWall i lobby.js. Der er det ingen nuggets
-  krone: { from: 'jungel', x: 60, y: 27, turn: 2, colour: 'varm' }, // over tretoppene, se krone.js. Døra settes inn i villmark.js
+  krone: { from: 'jungel', x: 58, y: 26, turn: 2, colour: 'varm' }, // over tretoppene, se krone.js. Portalen står på det øverste dekket i trebyen
 };
 // Nuggetene på de vanlige kartene: x og z i meter, og hvor høyt over det som er øverst der. Noen av dem når du bare når du slenger deg.
 export const HIDDEN = {

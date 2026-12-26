@@ -26,6 +26,8 @@ export class Wilderness extends Secret {
     bane.trunks = [];
     super(quest, { hello: '', nuggets: [], slings: { list: ROPES, ...bane.vines } });
     this.hello = 'The jungle is yours!\nPlay, climb and build.';
+    this.up = bane.things.find((t) => t.to === 'krone');
+    if (this.up) this.up.low = bane.topAt((this.up.x + 0.5) * CELL, (this.up.y + 0.5) * CELL);
     this.night = new Nightfall(this);
     this.bananas = new Bananas(this, (many) => this.foundBanana(many));
     this.stuff = new Stuff();
@@ -124,6 +126,8 @@ export class Wilderness extends Secret {
 
   update(delta) {
     const { game, bane } = this;
+    // Portalen til stedet over tretoppene står høyt oppe. Fra bakken under den kommer du ikke gjennom.
+    if (this.up && !game.trip) this.up.type = game.head.y > this.up.low && !this.tag.on ? 'portal' : 'stengt';
     bane.gather(game.head.x, game.head.z, game.inVR ? undefined : game.head.y);
     super.update(delta);
     if (this.bounce.stale) Object.assign(this.bounce, { stale: false, targets: this.springs });
