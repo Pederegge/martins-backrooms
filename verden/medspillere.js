@@ -2,7 +2,7 @@
 // De vet bare det de har sett eller hørt, de bruker tid på å reagere, og de velger feil iblant.
 // Det de gjør når de ikke skal noe, kommer fra Mate i apeliv.js. Hva de vil i hver modus, står i gjemmere.js, lagkamerater.js, bytte.js og utforskere.js.
 import * as THREE from 'three';
-import { Chimp, loadApes } from './ape.js';
+import { loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
 import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';

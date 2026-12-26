@@ -9,6 +9,7 @@ import { Cuddle } from './kos.js';
 import { LIVES } from './lett.js';
 import { keepsake } from './pynt.js';
 import { Hunter } from '../monstre/jeger.js';
+import { gap } from './smaatt.js';
 
 const HEALTH = 2;            // så mange slag tåler de
 const FIRST = 7;             // sekunder ut i en bølge før noen går etter dem
@@ -27,7 +28,6 @@ const [ROOM, CALM] = [2.2, 1.6]; // så langt unna deg holder de seg når det er
 const LEAPS = 7;             // så nær porten må du være før de hopper gjennom
 
 const V = (...a) => new THREE.Vector3(...a);
-const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const down = V(0, -1, 0);
 
 // En stråle ovenfra som tar med seg det den treffer.
@@ -77,7 +77,7 @@ export class Friends {
     this.helped = new Set();  // hvem som har hjulpet deg i denne bølgen
     this.warn = 3;
     this.cuddle = new Cuddle(quest.game);
-    const { game, group } = this;
+    const { game } = this;
     const { bane } = quest;
     Object.assign(this, { ways, light });
     this.refresh();

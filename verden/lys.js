@@ -1,5 +1,5 @@
 // Regner ut lyset én gang når banen åpnes. Da slipper brillene å gjøre det mens man spiller.
-import { CELL, GRASS, HEIGHT, LAMP_COLOURS, SEA } from './bane.js';
+import { CELL, HEIGHT, LAMP_COLOURS, SEA } from './bane.js';
 
 // Farger lyset som spretter tilbake fra gulv og vegger i hver romtype.
 const BOUNCE = [null, [1, 0.8, 0.46], [0.86, 1, 0.98], [1, 0.97, 0.92], [1, 0.84, 0.72], [0.7, 1, 0.86], [0.7, 1, 0.6], [1, 0.8, 0.6], [1, 0.8, 0.55], [0.95, 1, 0.98]];

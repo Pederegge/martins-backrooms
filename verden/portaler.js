@@ -2,11 +2,10 @@
 // Her er også reisen mellom kartene: ett blink, og så en tunnel av lys mens det nye kartet bygges.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { roll } from './smaatt.js';
 
 const SPARKS = 70;      // for hver portal
 const MOTES = 26;       // støvkorn som henger i lyset
-
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 // Selve åpningen. tint.a er hvor stengt den er: 1 er stengt, 0 er åpen.
 export function opening() {

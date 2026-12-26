@@ -1,6 +1,7 @@
 // Stemningen. Under alt annet ligger et teppe av lyd som hører til stedet, og innimellom skjer det noe langt borte.
 import { GRASS, LOBBY, SAND, SHIP } from './bane.js';
 import { load, play } from './lyd.js';
+import { within as between } from './smaatt.js';
 
 // level er hvor høyt teppet ligger, wait er sekunder mellom hendelsene, og far er tallene avstanden deres trekkes fra, i meter.
 const PLACES = {
@@ -22,7 +23,6 @@ const PLACES = {
   oy: { bed: 'atmos-oy', level: 0.7, wait: [16, 34], far: [14, 22], events: ['knirk', 'hval'] },
 };
 const LOUD = { hval: 2.4, skriklangt: 1.5, tungeskritt: 2, kjetting: 1.3, metall: 1, knirk: 1.1, banking: 1.1, hvisking: 1, ras: 0.7, torden: 2.2 };
-const between = ([a, b]) => a + Math.random() * (b - a);
 
 export class Atmosphere {
   constructor(sound) {

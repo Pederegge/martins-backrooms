@@ -9,6 +9,7 @@ import { CAMP, GLADE, ground } from './villmark.js';
 import { outside } from './vakter.js';
 import { Life, Resident } from './villliv.js';
 import { Ways } from './villvei.js';
+import { clock as mmss } from './smaatt.js';
 
 const STORE = `chimps.sisten${TESTING ? '.test' : ''}`;
 const PALS = 5;
@@ -30,8 +31,6 @@ const HAVENS = [[81, 46, 0.5], [64, 60, 0.5], [50, 80, 1], [40, 52, 2.6], [38, 3
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
-const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const best = () => { try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; } };
 
 class Player extends Resident {

@@ -3,7 +3,6 @@
 // Blir du for lenge på ett sted, lukter det hvor du er, og du må flytte deg. Tallene står som NIGHTS i lett.js.
 // Tre medspillere gjemmer seg sammen med deg, og det leter etter dem også, se gjemmere.js.
 import * as THREE from 'three';
-import { CELL } from './bane.js';
 import { Curtains, halls, shuffled } from './ganger.js';
 import { Hiders } from './gjemmere.js';
 import { NIGHTS } from './lett.js';

@@ -8,7 +8,6 @@ import { outside } from './vakter.js';
 // Plassene ved disken, og hvor gode de er i forhold til deg.
 const PLACES = [{ x: 30.6, z: 43.9 }, { x: 35.5, z: 43.9 }, { x: 29, z: 44.3 }];
 const LEVELS = [0.6, 0.86, 1.04];
-const BESIDE = 1.1;       // så nær deg flytter de seg ikke
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;

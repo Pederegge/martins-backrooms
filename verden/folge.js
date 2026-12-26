@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { load } from './lyd.js';
+import { wrap } from './smaatt.js';
 
 export const COMPANION = !new URLSearchParams(location.search).has('plain');
 export const NAME = 'Mango'; // valgt av Peder og Martin
@@ -57,7 +58,6 @@ const INK = 'vec3(0.0033, 0.0052, 0.0296)'; // den samme fargen som streken rund
 
 const { clamp, damp, smoothstep } = THREE.MathUtils;
 const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // Samme farger som apen: blå pels, lyst ansikt, røde kinn og store, brune øyne. Kroppen er gul som en banan, så den synes i mørket.
 function feathers(uniforms, flying, line = false) {

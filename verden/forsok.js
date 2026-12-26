@@ -497,7 +497,7 @@ export class Experiment {
 
   // Lange, myke armer med klør. Først ser du bare fingrene over kanten av benken. Senere holder den ene foten din.
   stretch(arm, t, root) {
-    const { side, joints, claws, figure } = arm;
+    const { side, joints, claws } = arm;
     const mine = side < 0;
     const hand = mine
       ? route(t, [[0, 0, -0.34, -1.1, -2.0], [CREEP, CREEP + 1.4, -0.34, -0.57, -1.76], [SHOW, SHOW + 1, -0.62, -0.1, -1.5], [PLAN + 1.4, PLAN + 1.8, -0.7, -0.24, -1.42], [TOUCH - 0.9, TOUCH + 0.1, -0.16, -0.12, -1.3], [TOUCH + 0.1, TOUCH + 0.7, -0.12, -0.43, -1.08]])

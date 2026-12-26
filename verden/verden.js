@@ -21,6 +21,7 @@ import { isMade, madeRooms } from './gulerom.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 import { isMode } from './moduser.js';
 import { readTrip, wasHome } from './lagret.js';
+import { clamp } from './smaatt.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
 const BLOCK = 8;        // så mange ruter i hver bit. Biter bak deg tegnes ikke.
@@ -173,7 +174,6 @@ const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 function buildFloor(parts, bane, x, y) {
   const done = parts.done?.(x, y);

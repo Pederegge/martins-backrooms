@@ -1,7 +1,7 @@
 // Medspillerne i de uendelige gangene. De leter etter portalen sammen med deg: går litt foran, titter inn i rom, kommer tilbake,
 // og roper og peker når de ser den. Monstrene ser dem også. De løper, gjemmer seg eller blir tatt, og er med igjen på neste etasje.
 import * as THREE from 'three';
-import { CELL, cellIndex } from './bane.js';
+import { cellIndex } from './bane.js';
 import { centre, shuffled } from './ganger.js';
 import { Bot, Squad, between, gap } from './medspillere.js';
 

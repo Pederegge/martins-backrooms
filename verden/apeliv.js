@@ -6,6 +6,7 @@ import { Chimp } from './ape.js';
 import { wear } from './pynt.js';
 import { Spring } from '../monstre/fjaer.js';
 import { Berth } from '../monstre/fri.js';
+import { between, gap, pick, wrap } from './smaatt.js';
 
 const APART = 0.75;      // så langt fra hverandre holder de seg når de går
 const [STROLL, RUN, CATCH] = [1.5, 2.7, 4]; // meter i sekundet: når de rusler, leker og skal ta deg igjen
@@ -26,10 +27,6 @@ const CHATTER = 5;         // så mange sekunder er det minst mellom to småprat
 const spoke = { at: -99, name: '' };
 
 const V = (...a) => new THREE.Vector3(...a);
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
-const between = (a, b) => a + Math.random() * (b - a);
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
-const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const smooth = THREE.MathUtils.smoothstep;
 
 // Hvor lenge hver ting varer, i sekunder. often er hvor ofte den velges. far er sant for det som tar dem med et annet sted.

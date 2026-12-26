@@ -1,7 +1,6 @@
 // Det som står og henger på romskipet og i lobbyen: taket, vinduene, konsollene og skapene fra verktoy/ombord.py.
 // Alt som er nær hverandre, slås sammen til én form med lyset regnet ut på forhånd, så skjermkortet får lite å gjøre.
 import * as THREE from 'three';
-import { CELL } from './bane.js';
 import * as look from './flater.js';
 import { loadBaked } from './metall.js';
 

@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { CELL, SIZE } from './bane.js';
 import { dusk } from './lys.js';
 import * as look from './flater.js';
+import { roll } from './smaatt.js';
 
-const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 const [LOW, HIGH] = [CELL, (SIZE - 2) * CELL]; // så langt går banen
 const WIDE = 52;                               // og så langt går landskapet utenfor
 const TREES = 110;

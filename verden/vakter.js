@@ -6,6 +6,7 @@ import { Poise } from '../monstre/tyngde.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { Voice } from '../monstre/stemme.js';
 import { GroundShadow } from '../monstre/bakkeskygge.js';
+import { gap as flat } from './smaatt.js';
 
 export const GUARD = {
   sees: 9,          // så langt ser den, i meter
@@ -24,7 +25,6 @@ const STAND_IN = './figurer/romvesen-2.glb'; // til den ordentlige er ferdig
 const SMALL = 0.62;
 
 const smooth = THREE.MathUtils.smoothstep;
-const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 let file = null;
 export function loadGuards() {

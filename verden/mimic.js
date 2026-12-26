@@ -1,6 +1,7 @@
 // Stemmen til Mimicen. Den kommer mot deg med en stemme den har kopiert, forvrengt og hakkete.
 // Etter ti sekunder klarer den ikke å holde på den lenger, og da hører du den som egentlig snakker.
 // Lydene lages med verktoy/mimic.py, og stemmene er kunstige.
+import { shuffled, within as between } from './smaatt.js';
 
 export const BORROWED = 10;      // sekunder den holder på den kopierte stemmen
 const LONGEST = 2.4;             // den lengste setningen, så den er ferdig før stemmen ryker
@@ -14,8 +15,6 @@ export const TRAPPED = 2;
 const CASTS = ['a', 'b'];
 
 const upTo = (n) => Array.from({ length: n }, (_, i) => i + 1);
-const between = ([a, b]) => a + Math.random() * (b - a);
-const shuffled = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
 
 // Alle lydene, så de kan hentes før de trengs.
 export const WORDS = [
