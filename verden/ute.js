@@ -1,11 +1,12 @@
 // Alt som bare finnes ute på bum-kartet: gressbakkene, husene, himmelen og kraftfeltet rundt.
 import * as THREE from 'three';
-import { CELL, GRASS, HEIGHT, SIZE } from './bane.js';
+import { CELL, GRASS, SIZE } from './bane.js';
 import { dusk } from './lys.js';
 import * as look from './flater.js';
+import { House, lid, windows } from './hus.js';
+import { country, trees } from './utenfor.js';
 
 const FENCE = 7;        // høyden på kraftfeltet ytterst
-const EAVES = 0.4;      // så langt stikker taket ut over veggen
 const TUFTS = 2300;
 const FLOWERS = 700;
 const BANKS = { many: 46, size: (r) => [7 + 5 * r, 1.7 + 1.3 * r], lift: 0.75 };
@@ -23,7 +24,14 @@ export function buildOutdoors(parts, bane, set) {
   const meshes = [];
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (bane.outdoorsAt(x, y)) grassCell(parts, bane, x, y);
   for (const hill of bane.hills) if (hill.ghost) ghostHill(parts, hill);
-  for (const t of bane.things) if (t.type === 'hus') house(parts, bane, t);
+  const glass = [];
+  for (const [i, t] of bane.things.filter((thing) => thing.type === 'hus').entries()) new House(parts, bane, t, i, glass);
+  if (glass.length) meshes.push(windows(glass, set.rooms));
+  // Et lite, flatt tak over ruter med hus der ingen har satt et hus.
+  const roofed = (x, y) => bane.things.some((t) => t.type === 'hus' && x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h);
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (bane.floorAt(x, y) && !bane.outdoorsAt(x, y) && !roofed(x, y)) lid(parts, bane, x, y);
+  country(parts, bane, `floor${GRASS}`);
+  meshes.push(trees(bane, set.tree));
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
   sky.frustumCulled = false;
   sky.renderOrder = 10; // etter alt som er tett, så brillene slipper å regne ut skyer bak hus og bakker
@@ -89,67 +97,6 @@ function ghostHill(parts, hill) {
       }
     }
     stitch(part, first, around, up, !inside);
-  }
-}
-
-// Skallet på et hus: veggene over første etasje, og taket. Første etasje er vanlige vegger på kartet.
-// Et spøkelseshus har ikke rom inni. Det står skjevt, halvveis nede i bakken, og man går rett gjennom det.
-function house(parts, bane, t) {
-  const ghost = !bane.floorAt(t.x, t.y) || bane.outdoorsAt(t.x, t.y);
-  const w = t.w * CELL;
-  const d = t.h * CELL;
-  const cx = t.x * CELL + w / 2;
-  const cz = t.y * CELL + d / 2;
-  const ground = bane.groundAt(cx, cz);
-  const bottom = ghost ? -1.1 : HEIGHT;
-  const top = t.floors * HEIGHT - (ghost ? 1.1 : 0);
-  const lean = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(t.lean * 0.35, t.lean * 0.5, t.lean * 0.45));
-  lean.setPosition(cx, ground + (ghost ? 0 : HEIGHT), cz);
-  const point = new THREE.Vector3();
-  const normal = new THREE.Vector3();
-  const quad = (material, corners, uvs, n, shade = 1) => {
-    const part = parts.get(material, t.x, t.y);
-    normal.set(...n).transformDirection(lean);
-    const light = new Float32Array(10);
-    light.set(dusk(normal.x, normal.y, normal.z));
-    // Begge sider tegnes, for i et spøkelseshus kan man stå inni.
-    for (const side of [0, 1]) {
-      const ids = corners.map((c, i) => {
-        point.set(c[0], c[1] - (ghost ? 0 : HEIGHT), c[2]).applyMatrix4(lean);
-        return parts.point(part, [point.x, point.y, point.z], uvs[i], light, side ? shade * 0.5 : shade);
-      });
-      const order = side ? [0, 2, 1] : [0, 1, 2];
-      part.index.push(...order.map((i) => ids[i]));
-      if (ids.length > 3) part.index.push(...(side ? [0, 3, 2] : [0, 2, 3]).map((i) => ids[i]));
-    }
-  };
-  const [x, z] = [w / 2, d / 2];
-  if (top > bottom) {
-    const [v0, v1] = [(bottom + (ghost ? 1.1 : 0)) / HEIGHT, t.floors];
-    quad(`wall${GRASS}`, [[-x, bottom, z], [x, bottom, z], [x, top, z], [-x, top, z]], [[0, v0], [t.w, v0], [t.w, v1], [0, v1]], [0, 0, 1]);
-    quad(`wall${GRASS}`, [[x, bottom, -z], [-x, bottom, -z], [-x, top, -z], [x, top, -z]], [[0, v0], [t.w, v0], [t.w, v1], [0, v1]], [0, 0, -1]);
-    quad(`wall${GRASS}`, [[x, bottom, z], [x, bottom, -z], [x, top, -z], [x, top, z]], [[0, v0], [t.h, v0], [t.h, v1], [0, v1]], [1, 0, 0]);
-    quad(`wall${GRASS}`, [[-x, bottom, -z], [-x, bottom, z], [-x, top, z], [-x, top, -z]], [[0, v0], [t.h, v0], [t.h, v1], [0, v1]], [-1, 0, 0]);
-  }
-  // Saltak med mønet på langs av huset.
-  const long = w >= d;
-  const [half, reach] = long ? [z, x] : [x, z];
-  const rise = 0.55 * half + 0.7;
-  const drop = (EAVES * rise) / half;
-  const roof = (a, h, b) => (long ? [b, top + h, a] : [a, top + h, b]);
-  const out = reach + EAVES;
-  for (const s of [-1, 1]) {
-    const slope = Math.hypot(half + EAVES, rise + drop);
-    const corners = [roof(s * (half + EAVES), -drop, -out), roof(s * (half + EAVES), -drop, out), roof(0, rise, out), roof(0, rise, -out)];
-    const n = long ? [0, half, s * rise] : [s * rise, half, 0];
-    const length = Math.hypot(...n);
-    const flipped = long ? s > 0 : s < 0;
-    const uv = [[0, 0], [out, 0], [out, slope / 2], [0, slope / 2]];
-    quad(`roof${GRASS}`, flipped ? corners : [...corners].reverse(), flipped ? uv : [...uv].reverse(), n.map((c) => c / length));
-    const gable = [roof(-half, 0, s * reach), roof(half, 0, s * reach), roof(0, rise, s * reach)];
-    const guv = [[0.02, 0.08], [0.24, 0.08], [0.13, 0.2]]; // bare panel, uten vindu
-    const forward = long ? s < 0 : s > 0;
-    quad(`wall${GRASS}`, forward ? gable : [gable[1], gable[0], gable[2]], guv, long ? [s, 0, 0] : [0, 0, s]);
   }
 }
 

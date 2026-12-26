@@ -29,6 +29,10 @@ export const shared = {
   uAroundFade: { value: 1 },
   uAroundOn: { value: 0 },
   uPush: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, // kropper og hender som skyver gresset til side: sted og radius
+  uSunMap: { value: null }, // skyggene fra sola på gresset, se sol.js
+  uSunView: { value: new THREE.Matrix4() },
+  uSunWay: { value: new THREE.Vector3(0.2, 0.45, 0.87) }, // veien mot sola
+  uSunOn: { value: 0 },
   uMoon: { value: 0 }, // 1 der månen skinner på vannet
   uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
 };
@@ -103,6 +107,18 @@ export const AROUND = /* glsl */`
   }`;
 export const AROUND_UNIFORMS = { uAround: shared.uAround, uAroundOld: shared.uAroundOld, uAroundFade: shared.uAroundFade, uAroundOn: shared.uAroundOn };
 
+// Når sola fram hit? 1 er ja og 0 er nei. n er veien ut fra flaten.
+export const SUN = /* glsl */`
+  uniform highp sampler2DShadow uSunMap; uniform mat4 uSunView; uniform vec3 uSunWay; uniform float uSunOn;
+  float sunlit(vec3 p, vec3 n) {
+    if (uSunOn < 0.5) return 1.0;
+    vec3 q = (uSunView * vec4(p + n * 0.07, 1.0)).xyz;
+    if (min(q.x, q.y) < 0.0 || max(q.x, max(q.y, q.z)) > 1.0) return 1.0;
+    float s = 0.0;
+    for (int i = 0; i < 4; i++) s += texture(uSunMap, q + vec3(float(i & 1) - 0.5, float(i >> 1) - 0.5, 0.0) * vec3(0.0011, 0.0011, 0.0));
+    return s * 0.25;
+  }`;
+
 export const FINISH = /* glsl */`
   ${FILM}
   uniform float uFog, uTime;
@@ -173,6 +189,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       #define SUNWARD vec3(0.216, 0.2, 0.956)
       #if PAINT > 0 || defined(OUTDOORS) || defined(HOUSE)
         uniform float uDay, uLow;
+        ${SUN}
       #endif
       #if PAINT > 0
         varying vec3 vPaint;
@@ -222,7 +239,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         // Fargen til huset veggen hører til. Vi ser litt innenfor veggen, for noen hus står helt inntil hverandre.
         vec3 paint() {
           vec3 n = cross(dFdx(vWorld), dFdy(vWorld));
-          vec2 at = vWorld.xz - 0.4 * normalize(n + vec3(1e-9)).xz * sign(dot(n, cameraPosition - vWorld));
+          vec2 at = (floor((vWorld.xz - 0.4 * normalize(n + vec3(1e-9)).xz * sign(dot(n, cameraPosition - vWorld))) / 2.0) + 0.5) * 2.0; // hele ruta får samme farge
           float best = 1e6;
           int k = 0;
           for (int i = 0; i < 8; i++) {
@@ -260,7 +277,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #if PAINT > 0 // malingen flasser av når det blir natt
           #if PAINT == 1
             c = mix(c, dot(c, vec3(0.33)) * paint(), 0.18 + 0.7 * uDay); // om natta er det bare så vidt noe igjen av fargen
-          #else
+          #elif PAINT == 2
             c = mix(c, dot(c, vec3(0.33)) * vPaint, 0.85 * uDay);
           #endif
         #endif
@@ -280,11 +297,6 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           vec2 w = vWorld.xz * 0.17 + vWorld.y * vec2(0.19, 0.12);
           float net = texture2D(uNoise, w + uTime * vec2(0.013, 0.009)).r - texture2D(uNoise, w.yx * 1.3 - uTime * vec2(0.011, 0.015)).g;
           c *= 1.0 + 1.7 * pow(max(1.0 - abs(net) * 6.0, 0.0), 2.0) * smoothstep(-9.0, -1.0, vWorld.y) * step(vWorld.y, 0.0);
-        #endif
-        #if PAINT == 1
-          // Rutene i vinduene er det mørke i bildet. De speiler himmelen om dagen, og noen få lyser om natta.
-          vec2 frame = abs(fract(vUv) - 0.5);
-          float pane = smoothstep(0.03, 0.012, dot(texture2D(uMap, vUv).rgb, vec3(0.33))) * step(frame.x, 0.27) * step(frame.y, 0.3);
         #endif
         #ifdef HOUSE
           // Inne i husene: et vindu på hver vegg, og en list langs gulvet.
@@ -339,6 +351,23 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           c *= mix(1.0, cloudShade(texture2D(uNoise, CLOUDS(vWorld.xz)).b), uDay);
           c *= mix(vec3(1.0), vec3(1.5, 1.75, 0.75), uDay * smoothstep(0.6, 0.2, uLow)); // sola gjør gresset friskt og lysegrønt
         #endif
+        #if defined(OUTDOORS) || defined(HOUSE)
+          // Sol eller skygge. Skyggen er blå, for der er det himmelen som lyser.
+          if (uDay * uSunOn > 0.01) {
+            vec3 out_ = normalize(cross(dFdx(vWorld), dFdy(vWorld)) + vec3(1e-9));
+            if (dot(out_, cameraPosition - vWorld) < 0.0) out_ = -out_;
+            float sunny = sunlit(vWorld, out_) * smoothstep(0.0, 0.32, dot(out_, uSunWay));
+            #ifdef HOUSE
+              c += c * sunny * uDay * vec3(2.6, 2.1, 1.3) * (1.0 - 0.6 * smoothstep(0.1, 0.6, uLow)) / max(vLight, vec3(0.08));
+            #else
+              #if PAINT > 0
+                c *= mix(vec3(1.0), mix(vec3(0.68, 0.64, 0.8), vec3(1.9, 1.55, 1.3), sunny), uDay);
+              #else
+                c *= mix(vec3(1.0), mix(vec3(0.4, 0.5, 0.68), vec3(1.3, 1.18, 0.95), sunny), uDay);
+              #endif
+            #endif
+          }
+        #endif
         c *= vLight;
         #ifdef RELIEF
           c += wet;
@@ -361,13 +390,12 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             }
           }
         #endif
-        #if PAINT == 1
-          float who = fract(sin(dot(floor(vUv), vec2(12.9, 78.2))) * 437.5);
-          c += pane * uDay * vec3(0.06, 0.08, 0.105) * (0.35 + 0.65 * smoothstep(-0.1, 0.6, normalize(vWorld - cameraPosition).y + fract(vUv.y) * 0.3));
-          c += pane * (1.0 - uDay) * step(0.86, who) * vec3(0.42, 0.24, 0.075) * (0.5 + 0.5 * smoothstep(0.75, 0.3, fract(vUv.y)));
-        #endif
         #ifdef HOUSE
-          c = mix(c, mix(vec3(0.006, 0.016, 0.018), vec3(0.16, 0.2, 0.22), uDay) * (0.6 + 0.4 * smoothstep(0.9, 2.0, vUv.y * 2.0)), glass);
+          vec3 out_ = normalize(vWorld - cameraPosition); // gjennom ruta ser du åsene og himmelen
+          float turn_ = atan(out_.z, out_.x);
+          vec3 seen = mix(vec3(0.075, 0.15, 0.03), mix(vec3(0.42, 0.6, 0.8), vec3(0.12, 0.3, 0.75), smoothstep(0.0, 0.6, out_.y)), smoothstep(-0.012, 0.012, out_.y - 0.05 - 0.03 * sin(turn_ * 7.0 + 4.0)));
+          seen = mix(seen, vec3(0.5, 0.2, 0.09), 0.8 * smoothstep(0.15, 0.55, uLow));
+          c = mix(c, mix(vec3(0.006, 0.016, 0.018) * (0.6 + 0.4 * smoothstep(0.9, 2.0, vUv.y * 2.0)), seen * 0.8, uDay), glass);
         #endif
         #ifdef LIT
           c += strip;
@@ -380,7 +408,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         float f = fogAmount(away);
         vec3 haze = uFogColour * (0.02 + vLight * 0.55);
         #ifdef OUTDOORS
-          haze = mix(haze, vec3(0.075, 0.1, 0.092), uDay); // om dagen blekner det som er langt borte mot himmelen
+          haze = mix(haze, mix(vec3(0.075, 0.1, 0.092), vec3(0.15, 0.062, 0.05), smoothstep(0.15, 0.55, uLow)), uDay); // om dagen blekner det som er langt borte mot himmelen
           // Mot sola lyser disen.
           haze += uDay * vec3(0.17, 0.1, 0.035) * pow(max(dot((vWorld - cameraPosition) / away, SUNWARD), 0.0), 5.0);
         #endif
@@ -1042,6 +1070,7 @@ export function tufts() {
       ${BILLBOARD}
       ${PUSH}
       ${CLOUDS}
+      ${SUN}
       void main() {
         vUv = uv; vSeed = place.w; vTint = tint;
         vDist = distance(place.xyz, cameraPosition);
@@ -1054,6 +1083,9 @@ export function tufts() {
         at.xz += uv.y * uv.y * (0.09 * vec2(sin(uTime * 1.1 + place.x), cos(uTime * 0.9 + place.z)) + gust * (0.2 + 0.05 * sin(uTime * 5.0 + place.x * 3.0)) * vec2(0.87, 0.5));
         at += pushed(place.xyz, uv.y) * size.y * 1.6;
         vTint.rgb *= (1.0 + 0.35 * gust * uv.y) * mix(1.0, cloudShade(textureLod(uNoise, CLOUDS(place.xz), 0.0).b), uDay);
+        // Strået står i skygge når bakken under det gjør det.
+        float sunny = sunlit(place.xyz + vec3(0.0, 0.15, 0.0), vec3(0.0));
+        vTint.rgb *= mix(vec3(1.0), mix(vec3(0.42, 0.52, 0.66), vec3(1.15, 1.1, 0.95), sunny), uDay); vNear *= sunny;
         gl_Position = vDist < 24.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
