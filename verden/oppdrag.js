@@ -838,7 +838,7 @@ export class Quest {
     if (!out.length) return;
     const far = Math.min(...out.map((t) => Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z)));
     const before = this.left;
-    this.left = this.tempo.last(this.left, far, this.table ? this.walk(out) : this.chapter?.run ?? 0);
+    this.left = this.tempo.last(this.left, far, this.table || this.needs ? this.walk(out) : this.chapter?.run ?? 0);
     if (before - this.left > 5) Object.assign(this, { slack: before - this.left, over: before - this.left, spin: -CALMLY });
   }
 
@@ -906,7 +906,7 @@ export class Quest {
   // Klokka går på alle kartene i spillet, men bare når du er utenfor det trygge området og det er noe som jager deg.
   tick(delta, cx, cy) {
     const { game, fight } = this;
-    if (this.unlocked && !this.wasOpen) this.hasten();
+    if (this.unlocked && !this.wasOpen) { this.hasten(); this.help?.show(); }
     this.wasOpen = this.unlocked;
     this.ticking = this.timed && !(fight && fight.state !== 'slag') && !this.bane.sheltered(cx, cy);
     if (!fight) for (const m of game.hunters ?? []) m.hungry = this.late;

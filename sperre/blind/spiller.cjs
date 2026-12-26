@@ -4,7 +4,7 @@
 const http = require('http'), fs = require('fs'), path = require('path');
 const { open } = require('../lib.cjs');
 const [port, what, dir = `/tmp/blind/${what}`, seed = 1] = process.argv.slice(2);
-const HELP = `forward/back/left/right <sek>, run <sek>, turn <grader, minus er venstre>, tilt <grader opp>, level, click, hold <sek>, rightclick, key <K> [sek], wait <sek>, around`;
+const HELP = `forward/back/left/right <sek>, run <sek>, turn <grader, minus er venstre>, tilt <grader opp>, level, click, hold <sek>, rightclick, key <K> [sek], wait <sek>, follow <sek> (gå etter fuglen, bare når du ser den fly), around`;
 const WALK = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD' };
 const code = (k) => (/^[a-z]$/i.test(k) ? `Key${k.toUpperCase()}` : /^\d$/.test(k) ? `Digit${k}` : { space: 'Space', shift: 'ShiftLeft', enter: 'Enter', esc: 'Escape' }[k.toLowerCase()] ?? k);
 const MOST = 20;                     // sekunder i ett steg
@@ -59,7 +59,20 @@ const MOST = 20;                     // sekunder i ett steg
     const mouse = async (b, sec) => { await s.ev((b) => { T.mouse('mousedown', b); if (!b) T.mouse('click', 0); }, b); await spend(sec); await s.ev((b) => T.mouse('mouseup', b), b); await s.run(0.3); };
     if (WALK[word]) await press([WALK[word]], sec);
     else if (word === 'run') await press(['KeyW', 'ShiftLeft'], sec);
-    else if (word === 'key') await press([code(one)], Math.min(MOST, +two || 0.15));
+    // Går etter fuglen slik øynene dine ville gjort: bare så lenge du ser den.
+    else if (word === 'follow') {
+      const seen = await s.ev(() => { T.lost = 0; T.trailed = 0; T.each = (dt) => {
+        const { head, forward, mate, bane } = T.game, to = mate?.at;
+        const far = to ? Math.hypot(to.x - head.x, to.z - head.z) : 99;
+        const see = mate?.away && far < 25 && ((to.x - head.x) * forward.x + (to.z - head.z) * forward.z) / (far || 1) > 0.55;
+        T.lost = see ? 0 : T.lost + dt;
+        if (!see) { if (T.lost > 0.6) T.keys(''); return; }
+        T.trailed += dt; T.face(to.x, to.z, T.game.under ? to.y : null); T.keys(far > 0.5 ? 'KeyW' : '', far > 3 ? 'ShiftLeft' : '');
+      }; return true; });
+      await spend(sec, true);
+      const t = await s.ev(() => { T.each = null; T.keys(''); return T.trailed; });
+      if (t < 0.3) return 'Du ser ikke fuglen fly noe sted nå.';
+    } else if (word === 'key') await press([code(one)], Math.min(MOST, +two || 0.15));
     else if (word === 'click') await mouse(0, 0.1);
     else if (word === 'hold') await mouse(0, sec);
     else if (word === 'rightclick') await mouse(2, 0.1);

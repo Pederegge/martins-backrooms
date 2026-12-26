@@ -19,10 +19,10 @@ const FAINT = 0.3;          // og så tydelig er den i begynnelsen
 const [DRIFTS, RESTS] = [6, 9]; // så mange sekunder driver lysene forbi, og så lenge er det mørkt imellom
 const SOFT = 0.7;           // så sterke er lysene langs veien når tiden er ute. Når Mango viser vei, er de litt sterkere
 const WORDS = 5.5;          // sekunder til du får vite hva lysene er
-const [STUCK, AGAIN] = [60, 40]; // så mange sekunder uten å finne noe før Mango hjelper, og til den gjør det igjen
+const [STUCK, AGAIN] = [40, 25]; // så mange sekunder uten å finne noe før Mango hjelper, og til den gjør det igjen
 const FIRST = 7;            // og så fort kommer den på den aller første banen, til en som aldri har spilt
 const [ASIDE, TURNS, BESIDE] = [0.75, 0.62, 2]; // ser du en annen vei enn dit du skal, i radianer, kommer den fram så langt til siden for det du ser på, og så nær
-const HARD = 35;            // og så lenge når du har mistet flere liv på banen, eller er helt ny i spillet
+const HARD = 18;            // og så lenge når du har mistet flere liv på banen, eller er helt ny i spillet
 const CALLED = 9;           // i arenaen vet du hva du skal ta, men ikke hvor det er, så der kommer den fort
 const SOON = 6;             // etter at du har mistet et liv
 const [SHOWN, CLEAR, MOST] = [22, 0.6, 150]; // så lenge viser den vei når du ikke følger etter, så tydelig, og så lenge når du gjør det
@@ -136,7 +136,7 @@ export class Help {
     const waits = quest.fight ? CALLED : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK;
     if (quest.lives < this.lives) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
     this.lives = quest.lives;
-    if (quest.way && !quest.way.done) this.still = 0; // du er ikke kommet ut av lobbyen ennå
+    if ((quest.way && !quest.way.done) || quest.chapter?.arrival) this.still = 0; // du er ikke kommet ut av lobbyen ennå, eller ser på lastebilen
     else if (goals.length && !scared && !game.asleep) this.still += delta;
     if (!this.left) {
       this.lead = null;
