@@ -218,10 +218,9 @@ export class Passage {
           float rnd = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
           c += vec3(0.9) * step(0.965, rnd) * smoothstep(0.45, 0.1, distance(fract(cell), vec2(0.5))) * fade;
           c = c / (1.0 + 0.35 * c) + (uColour * 0.35 + 0.65) * uFlash;
-          // Åpningen vokser fra midten når du går inn, og lukker seg den veien når du er framme.
-          float grain = textureLod(uNoise, vec2(turn * 6.0, uAge * 0.2), 0.0).r - 0.5;
-          float hole = smoothstep(uShow * 1.3, uShow * 1.3 - 0.22, acos(clamp(-w.z, -1.0, 1.0)) / 3.1416 + 0.12 * grain);
-          gl_FragColor = vec4(c, clamp(max(hole * step(0.001, uShow), uFlash * 1.2), 0.0, 1.0));
+          // Den toner inn og ut over hele kula på likt. Vokste den fra midten, så man kanten av den i brillene, og rommet utenfor.
+          float cover = smoothstep(0.0, 0.5, uShow);
+          gl_FragColor = vec4(c, clamp(max(cover, uFlash * 1.2), 0.0, 1.0));
           #include <colorspace_fragment>
         }`,
     }));

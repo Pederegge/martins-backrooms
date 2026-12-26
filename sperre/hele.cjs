@@ -26,7 +26,9 @@ const from = process.env.START;
         const n0 = q.carried.size + q.placed.size; await N.go(goal.x, goal.z, { limit: 9, near: what === 'bord' ? 1.6 : 0.3, until: what === 'bit' ? `game.quest.carried.size+game.quest.placed.size>${n0}` : undefined }); if (q.seized?.busy) await T.run(1); }); // Kiki bæres gjennom porten, og den slipper deg inn etterpå
       return r === 'ut'; }),
     bum: () => loops(40, async () => {
-      const r = await ev(async () => { const g = T.game, q = g.quest; if ((g.bane.key ?? 'bum') !== 'bum') return 'ut'; T.skip ??= new Set(); if (q.core) { const t = g.bane.things.find((t) => t.type === 'portal'); await T.walk(t.x * 2 + 1, t.y * 2 + 1, { limit: 12, near: 0.1 }); return; }
+      const r = await ev(async () => { const g = T.game, q = g.quest; if ((g.bane.key ?? 'bum') !== 'bum') return 'ut'; T.skip ??= new Set(); if (q.core) { const t = g.bane.things.find((t) => t.type === 'portal'); if (!t) return; await T.walk(t.x * 2 + 1, t.y * 2 + 1, { limit: 12, near: 0.1 }); return; }
+        // Kjernen dukker opp når du er i huset. Går roboten fra den, må den tilbake og ta den.
+        const seen = q.items.find((i) => i.kind === 'kjerne' && !i.taken); if (seen) { await T.walk(seen.home.x, seen.home.z, { limit: 60, near: 0.2, until: (g) => g.quest.core }); return; }
         const know = q.clues.said; const hs = q.houses.filter((h) => !q.visited.has(h) && !T.skip.has(h)).map((h) => ({ h, fit: know.every((c) => c.fits(h)), d: Math.hypot((h.x + h.w / 2) * 2 - g.head.x, (h.y + h.h / 2) * 2 - g.head.z) })).sort((a, b) => (know.length >= 3 ? b.fit - a.fit : 0) || a.d - b.d);
         if (!hs.length) { T.skip.clear(); return; } const { h } = hs[0], lives = q.lives; await T.walk((h.x + h.w / 2) * 2, (h.y + h.h / 2) * 2, { limit: 60, near: 0.8, until: (g) => g.quest.lives < lives || g.quest.core }); T.skip.add(h); });
       await s.run(1); return r === 'ut'; }),
