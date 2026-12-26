@@ -17,24 +17,26 @@ import { Nightfall } from './villnatt.js';
 import { Critters } from './villdyr.js';
 import { Race } from './villlop.js';
 import { CAPS, LANDS, VINES } from './villloype.js';
+import { ROPES as HIGH } from './toppkart.js';
 import * as FERD from './villferd.js';
 import { Plunge } from './villstup.js';
 import { Gathering, Stuff } from './villsanking.js';
 import { Plank } from './villskilt.js';
 import { Stump } from './villstubbe.js';
+import { Treetop } from './topp.js';
 import { night } from './villstoff.js';
 
 export class Wilderness extends Secret {
   constructor(quest) {
     const { bane } = quest;
     bane.trunks = [];
-    const lines = bane.race ? [...ROPES, ...VINES, ...FERD.VINES] : ROPES; // de nye veiene i trærne er bare her, ikke i de andre modusene
+    const lines = bane.race ? [...ROPES, ...VINES, ...FERD.VINES, ...HIGH] : ROPES; // de nye veiene i trærne er bare her, ikke i de andre modusene
     super(quest, { hello: '', nuggets: [], slings: { list: lines, ...bane.vines } });
     this.tied = lines;
     this.hello = 'The jungle is yours!\nPlay, climb and build.';
-    this.up = bane.things.find((t) => t.to === 'krone');
-    if (this.up) this.up.low = bane.topAt((this.up.x + 0.5) * CELL, (this.up.y + 0.5) * CELL);
     this.night = new Nightfall(this);
+    this.top = new Treetop(this);
+    this.top.share(this.slings.mesh, this.slings.grips);
     this.bananas = new Bananas(this, (many) => this.foundBanana(many));
     this.stuff = new Stuff();
     this.hut = new Hut(this, this.bananas, this.stuff);
@@ -58,18 +60,19 @@ export class Wilderness extends Secret {
     this.critters = new Critters(this);
     this.race = new Race(this);
     this.plunge = new Plunge(this);
-    this.plank = new Plank(this.game, this.group);
+    this.plank = new Plank(this.game, this.top.both);
   }
 
   // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.
   get mood() {
+    if (this.top?.open) return this.top.mood;
     if (this.stump?.on) return { tension: 0.8, hunted: false, theme: 'ufo' };
     const play = Math.max(this.tag?.heat ?? 0, this.race?.heat ?? 0);
     this.asleep = night.value > (this.asleep ? 0.4 : 0.6);
     return { tension: play ? 0.52 + 0.08 * play : 0, heat: 0.5 + 0.5 * play, hunted: false, theme: this.asleep && !play ? 'jungelnatt' : 'jungel' };
   }
 
-  get lines() { return this.tag?.lines ?? this.race?.lines ?? this.course?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
+  get lines() { return this.top?.open ? this.top.lines : this.tag?.lines ?? this.race?.lines ?? this.course?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
 
   // Huskene i basen er tau som alle andre, så tauene lages på nytt når det kommer en til.
   hang(swings) {
@@ -79,6 +82,7 @@ export class Wilderness extends Secret {
     slings.dispose();
     for (const m of [slings.mesh, slings.grips]) { m?.removeFromParent(); m?.geometry.dispose(); }
     this.game.slings = this.slings = new Slings(this.game, this.group, [...this.tied, ...swings], this.bane.vines);
+    this.top.share(this.slings.mesh, this.slings.grips);
   }
 
   // Alt man kan sprette på: soppene som vokser her, og det man har bygget.
@@ -100,6 +104,7 @@ export class Wilderness extends Secret {
   // --- Knappene ---
 
   pressUse() {
+    if (this.top.open) { this.top.press(); return; }
     if (this.use.resting) { this.use.press(); return; }
     if (this.stump.on || this.stump.prints.click()) return;
     if (this.race.on && !this.race.done) this.race.stop('Race stopped.');
@@ -130,13 +135,14 @@ export class Wilderness extends Secret {
   // Mens tavla er framme, er avtrekkerne til å bygge med.
   get building() { return this.hut.on; }
 
-  pressNext() { if (this.hut.on) this.hut.spin(); return this.hut.on; }
+  pressNext() { if (this.top.open) return false; if (this.hut.on) this.hut.spin(); return this.hut.on; }
 
-  pressSwing() { return this.hut.place() || this.gathering.click(); }
+  pressSwing() { return this.top.open ? false : this.hut.place() || this.gathering.click(); }
 
-  pressFire() { return this.hut.remove(); }
+  pressFire() { return this.top.open ? false : this.hut.remove(); }
 
   armed(delta, hands, camera) {
+    if (this.top.open) return;
     let down = false;
     for (const s of this.game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') down = Boolean(s.gamepad?.buttons[0]?.pressed);
     if (down && !this.down) this.hut.place();
@@ -147,10 +153,12 @@ export class Wilderness extends Secret {
 
   update(delta) {
     const { game, bane } = this;
-    // Portalen til stedet over tretoppene står høyt oppe. Fra bakken under den kommer du ikke gjennom.
-    if (this.up && !game.trip) this.up.type = game.head.y > this.up.low && !this.tag.on ? 'portal' : 'stengt';
     bane.gather(game.head.x, game.head.z, game.inVR ? undefined : game.head.y);
     super.update(delta);
+    this.top.update(delta);
+    this.plunge.update(delta);
+    this.plank.update(delta, this.top.open ? { lines: this.lines, news: 'top' } : { lines: this.lines, keep: Boolean(this.race.lines), news: this.tag.lines || (this.course.lines && !this.race.lines) ? `${this.lines[0]}${this.tag.lines ? ` ${parseInt(this.lines[1], 10)}` : ''}` : `${this.bananas.size}` });
+    if (this.top.open) { if (this.hut.on) this.hut.toggle(); return; } // det som skjer på bakken, venter til du er nede igjen
     if (this.bounce.stale) Object.assign(this.bounce, { stale: false, targets: this.springs });
     this.bounce.update(delta);
     this.use.update(delta);
@@ -162,12 +170,11 @@ export class Wilderness extends Secret {
     this.stump.update(delta);
     this.critters.update(delta);
     this.race.update(delta);
-    this.plunge.update(delta);
-    this.plank.update(delta, { lines: this.lines, keep: Boolean(this.race.lines), news: this.tag.lines || (this.course.lines && !this.race.lines) ? `${this.lines[0]}${this.tag.lines ? ` ${parseInt(this.lines[1], 10)}` : ''}` : `${this.bananas.size}` });
   }
 
   leave() {
     this.bane.tick = null;
+    this.top.leave();
     this.bounce.leave();
     this.stump.leave();
     this.critters.dispose();
