@@ -24,6 +24,7 @@ const [NEAR, STUNS] = [2.6, 2]; // når et monster er så nær deg, brøler Bo d
 const [BEHIND, WARNS] = [7, 9]; // så langt bak deg hører Pip et monster, og sekunder mellom hver gang den sier fra
 const SEATS = [[0.75, 0.6], [-0.75, 0.2], [0.3, -1.5], [-0.3, -2.3]]; // der de sitter på jageren, til siden og framover, i meter
 const LEAP = 0.7;
+const [ROOM, CALM] = [2.2, 1.6]; // så langt unna deg holder de seg når det er fare, så du kan svinge sverdet og rygge, og ellers
 const LEAPS = 7;             // så nær porten må du være før de hopper gjennom
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -126,7 +127,7 @@ export class Friends {
       if (gap(mate, { x, z }) < beyond) continue;
       mate.leave();
       for (let k = 0; k < 16; k++) {
-        const [a, r] = [back + (i % 2 ? 1 : -1) * (0.55 + 0.9 * (i >> 1) + 0.25 * (k % 7)), 1.5 + 0.1 * k];
+        const [a, r] = [back + (i % 2 ? 1 : -1) * (1 + 0.7 * (i >> 1) + 0.25 * (k % 7)), 1.5 + 0.1 * k];
         const at = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r };
         if (!this.free(at.x, at.z)) continue;
         Object.assign(mate.chimp, at, { ground: this.place.ground(at.x, at.z) });
@@ -174,6 +175,8 @@ export class Friends {
     const { forward } = game;
     const foes = fighting || this.scares?.().some((s) => gap(s, game.head) < 9);
     this.place.sight = foes && Math.hypot(forward.x, forward.z) > 0.2 ? { way: Math.atan2(forward.x, forward.z) } : null;
+    this.place.yields = !this.caged && !this.ride && !this.gate;
+    this.place.room = foes ? ROOM : CALM;
     if (fighting) { this.grief = null; this.hunt(delta); this.help(delta); }
     else {
       this.wait = FIRST;

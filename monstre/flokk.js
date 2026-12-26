@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ATTACKS, Attack, Shock, attackOf } from './angrep.js';
 import { LATE, weaponOf } from './duell.js';
 import { Rocks } from './stein.js';
+import { Berth } from './fri.js';
 import { clamp, wrap } from '../verden/smaatt.js';
 
 const WAIT = 3.6;        // så langt fra deg går de som venter, i meter
@@ -19,6 +20,8 @@ const APART = 1.3;       // så langt holder de seg fra hverandre
 const QUICK = 0.68;      // varselet i historien, der bare ett monster er etter deg, er så mye kortere
 const PICKY = 4;         // så lenge venter en boss på å bruke det neste angrepet sitt før den tar et annet
 const SCORCH = 0.6;      // så lenge kan du stå i lava, i sekunder
+const HOLD = 0.95;       // så nær går det før det slår, ganget med størrelsen. Alle slag når fram herfra
+const PASSING = 1.5;     // så langt fra deg holder den seg som er etter en av de andre
 const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
 
 // Hvor hardt de presser på. together er hvor mange som kan angripe samtidig, pause og windup ganger pausene og varselet,
@@ -75,6 +78,19 @@ export class Crowd {
     const what = m.attack.update(delta, player, this);
     if (what) { this.stop(m); m.rest = what === 'treff' ? 0 : 0.8; }
     return what === 'treff';
+  }
+
+  // Ingen står oppå deg, og de som ikke er midt i et slag, går ut av veien når du rygger mot dem.
+  room(delta, monsters, player, look) {
+    for (const m of monsters) {
+      const { hunter, kind } = m;
+      if (m.attack || !m.root.visible || m.sunk > 0 || m.away > 0 || hunter.stun > 0 || hunter.held || hunter.swimming || kind.shoots || m.friendly > 0) { m.berth = null; continue; }
+      const behind = (hunter.x - player.x) * look.x + (hunter.z - player.z) * look.z < 0;
+      m.berth ??= new Berth();
+      const to = m.berth.step(delta, hunter, player, m.prey ? Math.max(PASSING, HOLD * kind.size) : HOLD * kind.size, (x, z) => hunter.clear(x, z), behind && !player.hidden);
+      if (to) { hunter.x = to.x; hunter.z = to.z; }
+      if (Math.hypot(hunter.x - player.x, hunter.z - player.z) < HOLD * kind.size + 0.05) hunter.speed = 0; // den står klar og går ikke på stedet
+    }
   }
 
   // Bølgene i bakken, der ingen flokk styres.
