@@ -17,7 +17,9 @@ import { Bounce } from './sprett.js';
 import { enter, openList } from './toppliste.js';
 import { FIRE, MUSHROOMS, ROPES, wildMap } from './villmark.js';
 import { GONG, Nightfall } from './villnatt.js';
+import { Critters } from './villdyr.js';
 import { Gathering, Stuff } from './villsanking.js';
+import { Plank } from './villskilt.js';
 import { night } from './villstoff.js';
 
 const KEY = 'overlev';
@@ -63,6 +65,8 @@ export class Survival extends Secret {
     this.horde = new Horde(this, { hut: this.hut, core: this.core, onCore: (much, foe) => this.bitten(much, foe), onPlayer: (foe) => this.wounded(foe), onFell: (foe) => this.beaten(foe) });
     this.smithy = new Smithy(this, { stuff: this.stuff, hut: this.hut, gathering: this.gathering, horde: this.horde });
     this.marks = new Marks(this.group);
+    this.critters = new Critters(this, { herd: false });
+    this.plank = new Plank(this.game, this.group);
     this.bounce = new Bounce(this.game, bane, {
       targets: [...bane.all].filter((t) => t.bounce),
       hit: ({ x, z }) => { const i = MUSHROOMS.findIndex(([a, b]) => a === x && b === z); if (i >= 0) bane.scenery.mushrooms.hit(i, air.uTime.value); },
@@ -354,6 +358,13 @@ export class Survival extends Secret {
     this.marks.update(delta);
     this.horde.update(delta);
     this.settleCore(delta);
+    this.critters.update(delta);
+    // Skiltet kommer når noe er nytt, og står framme når du er hos bananen.
+    const dark = this.state === 'dag' && Math.ceil(this.night.daylight);
+    this.plank.update(delta, {
+      lines: this.lines, hearts: Math.max(0, this.hearts), most: HEARTS, news: `${this.state} ${this.hearts} ${Math.ceil(this.health / 10)} ${this.state === 'natt' ? this.horde.left : dark && dark < 16}`,
+      keep: Math.hypot(game.head.x - this.core.x, game.head.z - this.core.z) < 2.2 && Math.abs(game.head.y - this.core.h) < 3,
+    });
     this.hit = Math.max(0, this.hit - delta);
     // Det blir mørkt midt i fallet. Da settes alt opp på nytt.
     if (this.after && (!game.trip || game.trip.moved)) { this.after(); this.after = null; }
@@ -385,6 +396,8 @@ export class Survival extends Secret {
     this.hut.dispose();
     this.gathering.dispose();
     this.marks.dispose();
+    this.critters.dispose();
+    this.plank.dispose();
     giveBack(this.quest);
     super.leave();
   }

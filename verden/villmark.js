@@ -203,6 +203,9 @@ export class Wild extends Height {
     this.gathered = null;
   }
 
+  // Her har man ingen armbånd på. Det man må vite, står på et treskilt, se villskilt.js.
+  get bare() { return true; }
+
   // Legger noe i rutene det rører ved, og litt utenfor. Slik finner man alt i nærheten uten å lete gjennom hele jungelen.
   put(kind, thing, x0, z0, x1, z1, gone = false) {
     for (let y = Math.max(0, Math.floor((z0 - 1) / CELL)); y <= Math.min(this.long - 1, Math.floor((z1 + 1) / CELL)); y++) {

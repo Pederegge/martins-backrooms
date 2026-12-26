@@ -11,7 +11,9 @@ import { Slings } from './slenge.js';
 import { Bananas } from './villfunn.js';
 import { BANANAS, MUSHROOMS, ROPES } from './villmark.js';
 import { Nightfall } from './villnatt.js';
+import { Critters } from './villdyr.js';
 import { Gathering, Stuff } from './villsanking.js';
+import { Plank } from './villskilt.js';
 import { Stump } from './villstubbe.js';
 import { night } from './villstoff.js';
 
@@ -35,6 +37,8 @@ export class Wilderness extends Secret {
     });
     this.stump = new Stump(this, Boolean(this.game.journey?.target.first)); // før apene, så de vet at den står der
     this.tag = new Tag(this);
+    this.critters = new Critters(this);
+    this.plank = new Plank(this.game, this.group);
   }
 
   get mood() { return this.stump?.on ? { tension: 0.8, hunted: false } : { tension: Math.max(0.12 + 0.12 * night.value, 0.6 * (this.tag?.heat ?? 0)), hunted: false }; }
@@ -114,12 +118,16 @@ export class Wilderness extends Secret {
     this.gathering.update(delta);
     this.tag.update(delta);
     this.stump.update(delta);
+    this.critters.update(delta);
+    this.plank.update(delta, { lines: this.lines, news: this.tag.lines ? `${this.lines[0]} ${parseInt(this.lines[1], 10)}` : `${this.bananas.size}` });
   }
 
   leave() {
     this.bane.tick = null;
     this.bounce.leave();
     this.stump.leave();
+    this.critters.dispose();
+    this.plank.dispose();
     this.tag.dispose();
     this.night.leave();
     this.hut.dispose();
