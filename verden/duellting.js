@@ -1,0 +1,425 @@
+// Tingene i Golden Ape: kassene, det man plukker opp, skiltet, tallene som flyr opp, og viseren for liv og skudd.
+// Reglene står i duellregler.js, og banen og runden i gullape.js.
+import * as THREE from 'three';
+import * as look from './flater.js';
+import { DUEL as D } from './lett.js';
+import { Pile } from './ruinlys.js';
+import { DIM, ON, blank, write } from './teknikk.js';
+import { nut } from './kokos.js';
+
+const V = (...a) => new THREE.Vector3(...a);
+const smooth = THREE.MathUtils.smoothstep;
+const M = () => new THREE.Matrix4();
+export const GOLD = '#ffc94d';
+
+// Et materiale for en Pile inne i rommene. Lyset ganges inn i fargene for det som står fast, og settes i uLit for det som flytter seg.
+export function lit(map, { pale = 0.2, bright = 1.6, shine = 0.1, glow = 0 } = {}) {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { ...look.shared, uMap: { value: map }, uLit: { value: V(1, 1, 1) }, uPale: { value: pale }, uBright: { value: bright }, uShiny: { value: shine }, uOwn: { value: glow } },
+    vertexShader: /* glsl */`
+      attribute vec3 tint; varying vec3 vN, vW, vTint; varying vec2 vUv;
+      void main() { vUv = uv; vTint = tint; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uMap; uniform vec3 uLit; uniform float uPale, uBright, uShiny, uOwn; varying vec3 vN, vW, vTint; varying vec2 vUv;
+      ${look.FINISH}
+      void main() {
+        vec3 n = normalize(vN), view = normalize(cameraPosition - vW);
+        if (dot(n, view) < 0.0) n = -n;
+        vec3 t = texture2D(uMap, vUv).rgb;
+        vec3 c = mix(t, vec3(dot(t, vec3(0.35, 0.5, 0.15))), uPale) * vTint * uBright;
+        c = c * uLit * (0.68 + 0.32 * n.y + 0.1 * n.x) + uLit * uShiny * pow(max(dot(reflect(-view, n), normalize(vec3(0.2, 1.0, 0.15))), 0.0), 14.0) + vTint * uOwn;
+        c = mix(c, uFogColour * 0.35, fogAmount(distance(vW, cameraPosition)));
+        gl_FragColor = vec4(finish(c), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Lyset i rommet her, som farge.
+export function lightAt(light, x, y, z, n = [0, 0, 0]) {
+  const l = light.at(x, y, z, ...n);
+  return [0, 1, 2].map((c) => 0.1 + 2.2 * (l[c] + l[3 + c] + l[6 + c]));
+}
+
+// --- Kassene ---
+
+// spots er { x, z, turn, high, wide }. Lave kan du se over, høye skjuler deg helt.
+export function crates(spots, light, map) {
+  const pile = new Pile();
+  for (const [i, { x, z, turn, wide, high }] of spots.entries()) {
+    const rot = M().makeRotationY(turn);
+    const at = (a, b, c) => V(a, b, c).applyMatrix4(rot).add(V(x, 0, z)).toArray();
+    const wood = [[1, 0.86, 0.62], [0.9, 0.8, 0.66], [1.1, 0.88, 0.56]][i % 3];
+    const edge = i % 2 ? [0.95, 0.42, 0.2] : [0.4, 0.62, 0.45]; // malte kanter, så de er lette å se
+    const w = wide - 0.06;
+    pile.box(at(0, high / 2, 0), [w, high - 0.04, w], { turn: rot, tint: wood, scale: 0.55, under: false });
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      pile.box(at(a * (wide / 2 - 0.05), high / 2, b * (wide / 2 - 0.05)), [0.12, high, 0.12], { turn: rot, tint: edge, scale: 0.6, under: false });
+      pile.box(at(0, a > 0 ? high - 0.05 : 0.06, b * (wide / 2 - 0.035)), [wide - 0.1, 0.12, 0.09], { turn: rot, tint: edge, scale: 0.6, under: false });
+      pile.box(at(b * (wide / 2 - 0.035), a > 0 ? high - 0.05 : 0.06, 0), [0.09, 0.12, wide - 0.1], { turn: rot, tint: edge, scale: 0.6, under: false });
+    }
+    // En planke på skrå på hver side.
+    for (let s = 0; s < 4; s++) {
+      const side = M().makeRotationY(turn + s * Math.PI / 2);
+      const lean = side.clone().multiply(M().makeRotationZ(Math.atan2(high, wide) * (s % 2 ? 1 : -1)));
+      const mid = V(0, high / 2, wide / 2 - 0.02).applyMatrix4(side).add(V(x, 0, z));
+      pile.box(mid.toArray(), [Math.hypot(high, wide) - 0.34, 0.13, 0.05], { turn: lean, tint: edge.map((c) => c * 0.9), scale: 0.6 });
+    }
+  }
+  // Lyset fra lampene legges inn i hvert hjørne.
+  const { position: p, normal: n, tint } = pile;
+  for (let i = 0; i < p.length; i += 3) {
+    const l = lightAt(light, p[i] + n[i] * 0.1, p[i + 1], p[i + 2] + n[i + 2] * 0.1, [n[i], n[i + 1], n[i + 2]]);
+    const low = 0.5 + 0.5 * smooth(p[i + 1], 0, 0.4);
+    for (let c = 0; c < 3; c++) tint[i + c] *= l[c] * low;
+  }
+  const mesh = pile.mesh(lit(map));
+  // Myke skygger under dem.
+  const shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec2 vUv; void main() { vec2 e = smoothstep(vec2(1.0), vec2(0.45), abs(vUv)); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.6 * e.x * e.y); }',
+  }), spots.length);
+  spots.forEach((s, i) => shade.setMatrixAt(i, M().compose(V(s.x, 0.012, s.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), s.turn), V(s.wide * 0.72, 1, s.wide * 0.72))));
+  shade.frustumCulled = false;
+  const group = new THREE.Group();
+  group.add(shade, mesh);
+  return group;
+}
+
+// --- Det man plukker opp ---
+
+// En banan langs x. size er halve lengden.
+function banana(pile, matrix, tint = [2.1, 1.5, 0.22]) {
+  const curve = new THREE.CatmullRomCurve3([V(-0.21, 0.1, 0), V(-0.12, -0.03, 0), V(0, -0.08, 0), V(0.12, -0.03, 0), V(0.21, 0.1, 0)]);
+  const tube = new THREE.TubeGeometry(curve, 12, 0.06, 8);
+  const at = tube.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const t = Math.floor(i / 9) / 12;
+    const c = curve.getPointAt(t);
+    const k = 0.3 + 0.75 * Math.sin(Math.PI * t) ** 0.55;
+    at.setXYZ(i, c.x + (at.getX(i) - c.x) * k, c.y + (at.getY(i) - c.y) * k, (at.getZ(i) - c.z) * k);
+  }
+  pile.add(tube, matrix, tint, 0.3);
+  for (const s of [-1, 1]) pile.add(new THREE.SphereGeometry(0.022, 6, 5), matrix.clone().multiply(M().makeTranslation(s * 0.212, 0.108, 0)), [0.3, 0.2, 0.1]);
+}
+
+const SHAPES = {
+  // En ammokasse med tre lysende patroner.
+  ammo: (p) => {
+    p.box([0, -0.03, 0], [0.34, 0.2, 0.22], { tint: [0.34, 0.62, 0.72], scale: 0.4 });
+    p.box([0, 0.085, 0], [0.37, 0.04, 0.25], { tint: [0.24, 0.42, 0.5], scale: 0.4 });
+    for (const x of [-0.1, 0, 0.1]) { p.tube([x, 0.09, 0], [x, 0.2, 0], 0.036, [0.5, 1.6, 2.6], 10); p.add(new THREE.SphereGeometry(0.036, 10, 6), M().makeTranslation(x, 0.2, 0), [0.9, 2.2, 3]); }
+  },
+  nuts: (p) => { for (const [x, y, z] of [[-0.1, -0.06, 0.04], [0.11, -0.06, 0.02], [0, 0.11, 0]]) { p.add(nut(), M().makeTranslation(x, y, z), [1.5, 1.05, 0.68], 0.4); p.tube([x, y + 0.1, z], [x + 0.03, y + 0.18, z], 0.014, [2, 1.6, 1], 6); p.add(new THREE.SphereGeometry(0.026, 7, 5), M().makeTranslation(x + 0.03, y + 0.19, z), [3.4, 1.2, 0.25]); } },
+  bananas: (p) => { for (const a of [-0.5, 0, 0.5]) banana(p, M().makeRotationY(a).multiply(M().makeRotationX(0.5 * a)).multiply(M().makeTranslation(0, 0.05 * Math.cos(a), 0.05 * a))); },
+  bazooka: (p) => {
+    p.tube([-0.42, 0, 0], [0.42, 0, 0], 0.075, [0.42, 0.55, 0.32], 16);
+    p.tube([0.42, 0, 0], [0.52, 0, 0], 0.075, [0.9, 0.4, 0.2], 16, 0.12);
+    p.tube([-0.42, 0, 0], [-0.52, 0, 0], 0.075, [0.9, 0.4, 0.2], 16, 0.1);
+    p.box([0.05, -0.12, 0], [0.05, 0.16, 0.05], { tint: [0.4, 0.28, 0.2] });
+    p.box([-0.14, 0.1, 0], [0.12, 0.05, 0.05], { tint: [0.3, 0.3, 0.3] });
+  },
+  gull: (p) => banana(p, M().makeScale(1.7, 1.7, 1.7), [3.2, 2.1, 0.35]),
+};
+const HALO = { ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08] };
+
+export class Pickups {
+  constructor(group, spots, light, map) {
+    Object.assign(this, { group, light, time: 0 });
+    this.list = spots.map((spot) => {
+      const mesh = this.shape(spot.kind, map);
+      mesh.material.uniforms.uLit.value.set(...lightAt(light, spot.x, 0.6, spot.z)).addScalar(0.35);
+      const halo = look.billboards([{ place: [spot.x, 0.5, spot.z, 0], size: [1.3, 1.3], tint: [...HALO[spot.kind], 0] }], look.halo());
+      group.add(mesh, halo);
+      return { spot, mesh, halo, size: 1 };
+    });
+    // Gullbananen, og skinnet som synes gjennom veggene.
+    this.gold = this.shape('gull', map, { glow: 0.28, shine: 0.9 });
+    this.gold.visible = false;
+    const canvas = Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
+    const pen = canvas.getContext('2d');
+    const round = pen.createRadialGradient(64, 64, 4, 64, 64, 62);
+    for (const [at, a] of [[0, 1], [0.18, 0.55], [0.45, 0.16], [1, 0]]) round.addColorStop(at, `rgba(255, 196, 70, ${a})`);
+    pen.fillStyle = round;
+    pen.fillRect(0, 0, 128, 128);
+    this.beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.beacon.renderOrder = 18;
+    this.beacon.visible = false;
+    group.add(this.gold, this.beacon);
+  }
+
+  shape(kind, map, more) {
+    const pile = new Pile();
+    SHAPES[kind](pile);
+    return pile.mesh(lit(map, { pale: 0.9, bright: 1.7, shine: 0.35, ...more }));
+  }
+
+  // on er om runden er i gang. gold er { at, held }: hvor gullet er, og om noen bærer det.
+  update(delta, on, gold, eye) {
+    this.time += delta;
+    for (const p of this.list) {
+      const here = on && p.spot.away <= 0;
+      p.size += ((here ? 1 : 0) - p.size) * Math.min(1, delta * (here ? 7 : 16));
+      p.mesh.visible = p.halo.visible = p.size > 0.03;
+      if (!p.mesh.visible) continue;
+      p.mesh.scale.setScalar(p.size);
+      p.mesh.position.set(p.spot.x, 0.45 + 0.05 * Math.sin(this.time * 2.2 + p.spot.id), p.spot.z);
+      p.mesh.rotation.y = this.time * 1.3 + p.spot.id;
+      p.halo.visible = p.size > 0.6;
+    }
+    this.beacon.visible = Boolean(gold);
+    this.gold.visible = Boolean(gold) && !gold.held;
+    if (!gold) return;
+    const beat = 1 + 0.14 * Math.sin(this.time * 6);
+    const far = gold.at.distanceTo(eye);
+    this.beacon.position.copy(gold.at);
+    this.beacon.scale.setScalar(beat * Math.max(gold.held ? 1.2 : 1.6, 0.13 * far));
+    this.beacon.material.opacity = gold.held ? 0.5 : 0.8;
+    this.gold.position.copy(gold.at).y += 0.06 * Math.sin(this.time * 3);
+    this.gold.rotation.y = this.time * 2.4;
+    this.gold.material.uniforms.uLit.value.setScalar(1.1);
+  }
+
+  dispose() { this.beacon.material.map.dispose(); this.beacon.material.dispose(); }
+}
+
+// --- Stjernene rundt hodet på den som er dunket ---
+
+let ring = null;
+export function stars() {
+  if (!ring) {
+    const five = new THREE.Shape(Array.from({ length: 10 }, (_, i) => new THREE.Vector2(Math.sin(i * Math.PI / 5), Math.cos(i * Math.PI / 5)).multiplyScalar(i % 2 ? 0.032 : 0.075)));
+    ring = look.join([0, 1, 2, 3].map((i) => new THREE.ShapeGeometry(five).translate(0, 0, 0.27).applyMatrix4(M().makeRotationY(i * Math.PI / 2))));
+  }
+  return new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: '#ffd84a', side: THREE.DoubleSide }));
+}
+
+// --- Ordene som flyr opp der noe skjer ---
+
+export class Marks {
+  constructor(group) {
+    this.list = Array.from({ length: 5 }, () => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: 128 });
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false }));
+      mesh.visible = false;
+      mesh.renderOrder = 22;
+      group.add(mesh);
+      return { mesh, map, pen: canvas.getContext('2d'), age: 9, long: 1 };
+    });
+    this.next = 0;
+  }
+
+  show(at, words, colour, eye, { big = 1, long = 1.1 } = {}) {
+    const m = this.list[this.next++ % this.list.length];
+    const { pen } = m;
+    pen.clearRect(0, 0, 512, 128);
+    pen.font = `900 ${Math.min(92, 860 / words.length)}px ui-rounded, system-ui, sans-serif`;
+    Object.assign(pen, { textAlign: 'center', textBaseline: 'middle', lineWidth: 16, lineJoin: 'round', strokeStyle: 'rgba(20, 10, 5, .9)', fillStyle: colour });
+    pen.strokeText(words, 256, 66);
+    pen.fillText(words, 256, 66);
+    m.map.needsUpdate = true;
+    Object.assign(m, { age: 0, long, at: V(at.x, at.y + 0.35, at.z), big: big * 0.26 * Math.max(2.5, at.distanceTo(eye)) });
+  }
+
+  update(delta) {
+    for (const m of this.list) {
+      m.age += delta;
+      m.mesh.visible = m.age < m.long;
+      if (!m.mesh.visible) continue;
+      m.mesh.position.copy(m.at).y += 0.6 * Math.sqrt(m.age);
+      const s = m.big * smooth(m.age, 0, 0.1) * (1.25 - 0.25 * smooth(m.age, 0.08, 0.22));
+      m.mesh.scale.set(s, s * 0.25, 1);
+      m.mesh.material.opacity = 1 - smooth(m.age, m.long - 0.35, m.long);
+    }
+  }
+
+  dispose() { for (const m of this.list) { m.map.dispose(); m.mesh.material.dispose(); } }
+}
+
+// --- Liv og skudd ---
+
+// En liten plate over pistolen: hjertene, skuddene og nøttene. På skjermen står den nede i bildet.
+export class Gauge {
+  constructor(game, group) {
+    this.game = game;
+    const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 128 });
+    this.map = new THREE.CanvasTexture(canvas);
+    this.map.colorSpace = THREE.SRGBColorSpace;
+    this.pen = canvas.getContext('2d');
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.075), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false }));
+    this.mesh.renderOrder = 901;
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    group.add(this.mesh);
+  }
+
+  update(on, p, gold) {
+    const { game, mesh } = this;
+    const gun = game.blaster.root;
+    mesh.visible = on && !game.trip && (!game.inVR || gun.visible);
+    if (!mesh.visible) return;
+    if (game.inVR) mesh.position.set(0, 0.165, 0.0).applyMatrix4(gun.matrixWorld);
+    else mesh.position.set(-0.2, -0.13, -0.5).applyMatrix4(game.camera.matrixWorld);
+    mesh.quaternion.setFromRotationMatrix(M().lookAt(game.head, mesh.position, V(0, 1, 0)));
+    const state = [Math.ceil(p.health * 2 - 0.01), p.rounds, p.nuts, p.rockets, gold].join();
+    if (state === this.seen) return;
+    this.seen = state;
+    const { pen } = this;
+    pen.clearRect(0, 0, 256, 128);
+    pen.fillStyle = gold ? 'rgba(74, 48, 4, .82)' : 'rgba(6, 10, 10, .72)';
+    pen.beginPath();
+    pen.roundRect(2, 2, 252, 124, 26);
+    pen.fill();
+    for (let i = 0; i < D.health; i++) {
+      const full = p.health - i > 0.75 ? 1 : p.health - i > 0.2 ? 0.5 : 0;
+      heart(pen, 38 + i * 60, 38, 25, 'rgba(255, 255, 255, .16)', 1);
+      if (full) heart(pen, 38 + i * 60, 38, 25, gold ? GOLD : '#ff5a4a', full);
+    }
+    const low = !gold && p.rounds < 5;
+    write(pen, gold ? '∞' : String(p.rounds), 84, 97, 50, low ? '#ff6a4a' : '#7fd8ff', { align: 'right', weight: 800 });
+    pen.fillStyle = low ? '#ff6a4a' : '#7fd8ff';
+    pen.beginPath();
+    pen.roundRect(94, 80, 12, 32, 6);
+    pen.fill();
+    const other = p.rockets || p.nuts;
+    write(pen, String(other), 190, 97, 50, other ? '#ffb35c' : '#6d6455', { align: 'right', weight: 800 });
+    pen.fillStyle = other ? '#ffb35c' : '#6d6455';
+    pen.beginPath();
+    if (p.rockets) { pen.moveTo(202, 112); pen.lineTo(202, 92); pen.lineTo(212, 76); pen.lineTo(222, 92); pen.lineTo(222, 112); } else pen.arc(214, 97, 15, 0, 7);
+    pen.fill();
+    this.map.needsUpdate = true;
+  }
+
+  dispose() { this.map.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+}
+
+function heart(pen, x, y, r, colour, part) {
+  pen.save();
+  pen.beginPath();
+  pen.rect(x - r, y - r, 2 * r * part, 2 * r + 4);
+  pen.clip();
+  pen.fillStyle = colour;
+  pen.beginPath();
+  pen.moveTo(x, y + r * 0.85);
+  pen.bezierCurveTo(x - r * 1.5, y - r * 0.1, x - r * 0.7, y - r * 1.2, x, y - r * 0.4);
+  pen.bezierCurveTo(x + r * 0.7, y - r * 1.2, x + r * 1.5, y - r * 0.1, x, y + r * 0.85);
+  pen.fill();
+  pen.restore();
+}
+
+// --- Hvor skuddet kom fra ---
+
+// En bue i kanten av synet som peker mot den som traff deg. Den varer kort, og bildet rister aldri.
+export class Sting {
+  constructor(game, group) {
+    this.game = game;
+    this.left = 0;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+      transparent: true, depthTest: false, depthWrite: false,
+      uniforms: { uWay: { value: 0 }, uOn: { value: 0 } },
+      vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uWay, uOn; varying vec2 vAt;
+        void main() {
+          float r = length(vAt), a = atan(vAt.x, vAt.y) - uWay; a = atan(sin(a), cos(a));
+          float arc = smoothstep(0.62, 0.2, abs(a)) * smoothstep(0.7, 0.78, r) * smoothstep(0.98, 0.84, r);
+          gl_FragColor = vec4(1.0, 0.32, 0.12, arc * uOn * 0.85);
+        }`,
+    }));
+    this.mesh.renderOrder = 899;
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    group.add(this.mesh);
+  }
+
+  hit(from) { this.from = { x: from.x, z: from.z }; this.left = 0.9; }
+
+  update(delta) {
+    const { game, mesh } = this;
+    this.left = Math.max(0, this.left - delta);
+    mesh.visible = this.left > 0;
+    if (!mesh.visible) return;
+    mesh.position.set(0, 0, -0.7).applyMatrix4(game.camera.matrixWorld);
+    game.camera.getWorldQuaternion(mesh.quaternion);
+    mesh.scale.setScalar(game.inVR ? 0.62 : 0.66);
+    const { head, forward } = game;
+    // Rett fram er opp i buen, og bak deg er ned.
+    mesh.material.uniforms.uWay.value = Math.atan2(forward.x, -forward.z) * -1 + Math.atan2(this.from.x - head.x, -(this.from.z - head.z));
+    mesh.material.uniforms.uOn.value = Math.min(1, this.left * 2);
+  }
+}
+
+// --- Skiltet ---
+
+// Skiltet du skyter på for å begynne. Etter runden viser det tabellen og prisene.
+export class Sign {
+  constructor(group) {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1024, height: 576 });
+    this.map = new THREE.CanvasTexture(canvas);
+    this.map.colorSpace = THREE.SRGBColorSpace;
+    this.map.anisotropy = 4;
+    this.pen = canvas.getContext('2d');
+    this.root = new THREE.Group();
+    const [w, h] = [2.3, 1.29];
+    this.root.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, h + 0.1, 0.06).translate(0, 0, -0.036), new THREE.MeshBasicMaterial({ color: '#8a5f12' })), new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.map })));
+    group.add(this.root);
+    Object.assign(this, { shown: 1, want: 1, hit: 0, time: 0, position: V(0, 1.25, 0), radius: 0.75 });
+  }
+
+  // at er stedet, og eye den som skal kunne lese det.
+  put(at, eye) {
+    this.position.copy(at);
+    this.root.rotation.set(0, Math.atan2(eye.x - at.x, eye.z - at.z), 0);
+  }
+
+  get open() { return this.want === 1 && this.shown > 0.9; }
+
+  update(delta) {
+    this.time += delta;
+    this.hit = Math.max(0, this.hit - delta * 2);
+    this.shown += THREE.MathUtils.clamp(this.want - this.shown, -delta * 3, delta * 2.4);
+    this.root.visible = this.shown > 0.02;
+    const k = smooth(this.shown, 0, 1);
+    this.root.position.copy(this.position).y += 0.03 * Math.sin(this.time * 1.6) + 1.6 * (1 - k);
+    this.root.scale.setScalar(Math.max(0.01, k));
+    this.root.rotation.x = -0.3 * this.hit * Math.cos(this.time * 24);
+  }
+
+  frame() {
+    blank(this.pen, 1024, 576, '255, 201, 77');
+    return this.pen;
+  }
+
+  // Før den første runden.
+  welcome(best, leader, vr) {
+    const pen = this.frame();
+    write(pen, 'GOLDEN APE', 512, 118, 132, GOLD, { align: 'center', weight: 900 });
+    write(pen, 'EVERY APE FOR ITSELF', 512, 224, 48, DIM, { align: 'center', weight: 700 });
+    write(pen, 'SHOOT ME TO START', 512, 346, 82, ON, { align: 'center', weight: 900 });
+    write(pen, vr ? 'LEFT TRIGGER' : 'RIGHT CLICK', 512, 434, 48, '#7fd8ff', { align: 'center', weight: 700 });
+    write(pen, leader ? `LEADER ${leader.who} ${leader.text}` : best ? `BEST ${best}` : 'MOST BONKS WINS', 512, 524, 42, GOLD, { align: 'center', weight: 700 });
+    this.map.needsUpdate = true;
+  }
+
+  // Etter runden: alle, hva de fikk, og prisen deres.
+  result(table, awards, you, record, again) {
+    const pen = this.frame();
+    const won = table[0] === you;
+    write(pen, won ? 'YOU WIN!' : `${table[0].name.toUpperCase()} WINS!`, 40, 66, 84, GOLD, { weight: 900 });
+    write(pen, record ? 'NEW RECORD' : 'BONKS', 984, 66, 44, record ? GOLD : DIM, { align: 'right', weight: 800 });
+    table.slice(0, 5).forEach((p, i) => {
+      const y = 158 + i * 72;
+      if (p === you) { pen.fillStyle = '#123524'; pen.fillRect(26, y - 33, 972, 66); }
+      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 44, y, 52, p === you ? ON : '#58b486', { weight: 800 });
+      write(pen, awards.get(p.id) ?? '', 380, y, 40, p === you ? GOLD : '#b98f3c', { weight: 700 });
+      write(pen, String(p.score), 976, y, 58, p === you ? GOLD : '#58b486', { align: 'right', weight: 900 });
+    });
+    write(pen, again ? 'SHOOT ME TO PLAY AGAIN' : '', 512, 536, 46, '#7fd8ff', { align: 'center', weight: 800 });
+    this.map.needsUpdate = true;
+  }
+
+  dispose() { this.map.dispose(); }
+}

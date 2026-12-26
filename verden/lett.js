@@ -132,3 +132,17 @@ export const DISGUISES = {
   dare: 10, daring: 9, lasted: 50,       // poeng for å lage lyd når noen er nærmere enn daring, og for å holde ut runden
   find: 40, wrong: 4,                    // poeng for hver du finner, og sekunder du mister når det bare var en ting
 };
+
+// Golden Ape: alle mot alle. Tidene er i sekunder, avstandene i meter, og liv og skade i hjerter.
+export const DUEL = {
+  bots: 4, time: 240, health: 4,
+  heal: { after: 6, speed: 0.6 }, bananas: 3,   // så lenge etter et treff du begynner å bli bedre, og hva bananene gir
+  safe: 1.6, away: 3, quick: 4,                 // urørlig når du kommer inn, borte når du er dunket, og så tett må to dunk være for å telle som to på rad
+  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 5 }, self: 0.5,
+  rounds: { start: 16, box: 16, most: 40, heavy: 3 }, nuts: { start: 1, pile: 2, most: 4 }, rockets: 2,
+  again: { ammo: 14, nuts: 18, bazooka: 38, bananas: 22 },
+  blast: { nøtt: 2.3, rakett: 3, stor: 1.5 }, fuse: 1.1,
+  gold: { first: 55, again: 40, last: 20, lies: 22, lasts: 22, tough: 0.5, prize: 3 },
+  // Slik skyter apene: farten på kulene, sekunder mellom skuddene og mellom rekkene, og hvor skjevt de sikter i radianer.
+  bolt: 12, shots: [2, 4], every: 0.42, rest: [0.9, 2.2], miss: [0.035, 0.11], onYou: 2,
+};
