@@ -103,7 +103,7 @@ export class Monster {
     figure.root.visible = false;
     this.root.add(figure.root);
     this.figures[name] = figure;
-    if (name === 'kriger' && !this.guard) this.root.add((this.guard = new Shield()).group);
+    if (name === 'kriger' && !this.guard) this.root.add((this.guard = new Shield(figure)).group);
   }
 
   // Blir et annet slag monster.
