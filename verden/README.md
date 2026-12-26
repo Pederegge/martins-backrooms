@@ -61,6 +61,7 @@ Rekkefølgen er jungelen, Martins kart, havet, bum-kartet, arenaen, kopiene, rom
 - `portaler.js`: portalene og tunnelen mellom dem.
 - `kamp.js`: bølgene i arenaen. Hvor mange fiender og hva slags står øverst i fila.
 - `kopiene.js`: banen mellom arenaen og romskipet. I hvert av tre rom sitter fire aper bak glass, og én er ekte. Kopiene er Mimicen til Martin. Hvem som er ekte, trekkes hver gang. Hvor farlige de er, står i `COPIES` i `lett.js`.
+- `mimic.js`: det kopiene sier høyt. De har en forvrengt, kopiert stemme i ti sekunder (`BORROWED`), og så ryker den og du hører deres egen. Bak glasset ryker den hvis du blir stående foran en kopi like lenge. Ordene lages med `verktoy/mimic.py` av talemodellen Kokoro (Apache 2.0). Stemmene er kunstige.
 - `ape.js`: apene i cellene og i hjemkomsten. Det en kopi kan ha for mye av, står i `EXTRAS`. Kroppen er `fange.glb`, en lett utgave av `spiller.glb` laget med `verktoy/fange.mjs`. Endres spilleren, må den lages på nytt.
 - `slenge.js`: tau, lianer og taubaner man griper med knappen på siden av kontrolleren, og slipper for å fly videre. På skjerm holder man V. Et kapittel setter `game.slings`.
 - `hemmelig.js`, `skjult.js` og `nuggets.js`: de hemmelige verdenene bak veggene med feil bilde. `skjult.js` sier hvor portalene står og hvor mange nuggets det er på hvert sted, `nuggets.js` husker dem du har funnet, og `hemmelig.js` er det stedene har felles. Å falle koster ingenting, og kartet du kom fra, står stille til du er tilbake.
