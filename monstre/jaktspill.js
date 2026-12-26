@@ -923,6 +923,9 @@ export class HuntGame extends Game {
   get foesLeft() { return [...this.monsters.filter((m) => m.away <= 0).map((m) => m.name), ...this.queue]; }
 
   fight(delta, hands) {
+    const { sofa } = this.quest?.lobby ?? {};
+    sofa?.carry(delta, hands, !this.scare && !this.trip && this.quest.lobby.where() === 'lobby');
+    if (this.seated) return;
     const { sword } = this;
     const dazed = this.dazed ?? 0;
     this.dazed = Math.max(0, dazed - delta);
@@ -1415,7 +1418,7 @@ export class HuntGame extends Game {
   }
 
   // I en av spillmodusene er du monsteret selv.
-  get disguised() { return Boolean(this.quest?.chapter?.disguised); }
+  get disguised() { return Boolean(this.quest?.chapter?.disguised || this.quest?.chapter?.bodiless); }
 
   // Gjør deg til et monster, eller til deg selv igjen når kind er null. Ellers gjelder det bare i lobbyen og bak speilet.
   async dress(kind) {
@@ -1610,9 +1613,9 @@ export class HuntGame extends Game {
     this.big += ((this.skills.active('armer') ? 2.1 : 1) - this.big) * Math.min(1, delta * 6);
     this.me.ghost(this.skills.active('usynlig'));
     this.me.figure.uniforms.uAura.value.set(0.20, 0.05, 0.008).multiplyScalar(this.effects.much.armer);
-    this.me.root.visible = (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands));
+    this.me.root.visible = (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands)) && !this.quest?.chapter?.bodiless;
     this.me.pressing = this.inVR ? Object.fromEntries(['L', 'R'].filter((s) => this.arms.hands[s].touch).map((s) => [s, this.arms.hands[s].trunk || this.arms.hands[s].over ? 0.5 : 0.03])) : null;
-    this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands, big: this.big, swimming: this.swims && !trip && !scare, under: this.under, floor: this.inVR && !this.swims && !trip && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
+    this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands, big: this.big, swimming: this.swims && !trip && !scare, under: this.under, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
     this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands: this.quest?.chapter?.paws?.(hands) ?? hands, on: !trip && !scare && (this.disguised || ['lobby', 'bak'].includes(this.quest?.lobby?.where())) });
     this.effects.update(this.light ? 0 : delta, { skills: this.skills, head: this.head, forward: this.forward, floor: this.bane.groundAt?.(this.head.x, this.head.z) ?? 0, inVR: this.inVR, plunge: this.rushing, output: this.sound?.master, calm: Boolean(scare || trip || this.light) });
     this.wearBracelet(delta, hands);
