@@ -104,7 +104,7 @@ export function rich(material, { relief = 0.02, moss = 0, worn = 0.3, shade = tr
   return material;
 }
 
-// Klosser: hver prikk i bildet er en liten forhøyning, og kantene på klossen er runde. tiles er hvor mange bilder det er bortover og nedover.
+// Malte klosser: årene i treet synes i lyset, og kantene er runde og har en fuge mellom seg. tiles er hvor mange bilder det er bortover og nedover.
 export function blocky(material, [cols, rows], { shade = true, smooth = false } = {}) {
   Object.assign(material.uniforms, shading, { uNoise: shared.uNoise });
   material.fragmentShader = /* glsl */`
@@ -120,19 +120,21 @@ export function blocky(material, [cols, rows], { shade = true, smooth = false } 
       if (near > 0.0) {
         vec3 px = dFdx(vP), py = dFdy(vP); vec2 ux = dFdx(vUv), uy = dFdy(vUv);
         vec3 a = cross(py, n), b = cross(n, px);
-        vec3 t = a * ux.x + b * uy.x, s = a * ux.y + b * uy.y;
-        float size = inversesqrt(max(max(dot(t, t), dot(s, s)), 1e-20));
+        float det = dot(px, a); det = abs(det) < 1e-12 ? 1e-12 : det;
         const vec2 GRID = vec2(${cols.toFixed(1)}, ${rows.toFixed(1)});
-        vec2 dot_ = 1.0 / (GRID * 16.0), at = fract(vUv * GRID), room = step(vec2(0.07), at) * step(at, vec2(0.93));
-        vec2 slope = vec2(high(vUv + vec2(dot_.x, 0.0)) - high(vUv - vec2(dot_.x, 0.0)), high(vUv + vec2(0.0, dot_.y)) - high(vUv - vec2(0.0, dot_.y))) * room * 1.5;
-        vec2 rim = smoothstep(vec2(0.055), vec2(0.0), at) - smoothstep(vec2(0.945), vec2(1.0), at);
-        n = normalize(n - (t * (slope.x + rim.x * 0.7) + s * (slope.y + rim.y * 0.7)) * size * near);
-        line = 1.0 - 0.22 * near * smoothstep(0.03, 0.0, min(min(at.x, 1.0 - at.x), min(at.y, 1.0 - at.y)));
+        vec3 t = (a * ux.x + b * uy.x) * GRID.x / det, s = (a * ux.y + b * uy.y) * GRID.y / det;
+        vec2 per = max(vec2(length(t), length(s)), 1e-4), at = fract(vUv * GRID);  // bilder per meter
+        t /= per.x; s /= per.y;
+        vec2 to = min(at, 1.0 - at) / per, dot_ = 1.0 / (GRID * 256.0);            // meter til kanten
+        vec2 slope = vec2(high(vUv + vec2(dot_.x, 0.0)) - high(vUv - vec2(dot_.x, 0.0)), high(vUv + vec2(0.0, dot_.y)) - high(vUv - vec2(0.0, dot_.y))) * step(0.03, to) * 1.3;
+        vec2 rim = smoothstep(vec2(0.06), vec2(0.0), to) * sign(0.5 - at);
+        n = normalize(n - (t * (slope.x + rim.x * 0.75) + s * (slope.y + rim.y * 0.75)) * near);
+        line = 1.0 - 0.45 * near * smoothstep(0.016, 0.004, min(to.x, to.y));
       }`}
       c *= vTint * uBright * line * (0.8 + 0.4 * texture2D(uNoise, vP.xz * 0.045 + vP.y * 0.03).r);
       float open = ${shade ? 'mix(0.06, 1.0, reaches(vP, flat_))' : '1.0'};
       vec3 light = uSoft * (0.75 + 0.35 * n.y) + uSunny * max(dot(n, uWay), 0.0) * open + gazeOn(vP, n);
-      c = c * light + 0.05 * uSunny * open * pow(max(dot(reflect(-uWay, n), v), 0.0), 20.0);
+      c = c * light + 0.09 * uSunny * open * pow(max(dot(reflect(-uWay, n), v), 0.0), 26.0);
       gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
       #include <colorspace_fragment>
     }`;
