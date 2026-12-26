@@ -11,7 +11,7 @@ import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
 import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } from './lett.js';
 import { hello, lost } from './ett-liv.js';
-import { saveTrip, wasHome } from './lagret.js';
+import { isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
 import { LeftBehind } from './etterlatt.js';
@@ -21,6 +21,7 @@ import { FarCalls } from './aperop.js';
 import { Help } from './hjelp.js';
 import { LampSmash } from './lampeknus.js';
 import { Lobby, TOP } from './lobby.js';
+import { Dusk } from './skumring.js';
 import { loadCockpit } from './cockpit.js';
 import { fighterModel } from './jager.js';
 import { Dive, nacre } from './hav.js';
@@ -141,6 +142,8 @@ export class Quest {
     this.fakes = this.calls = null;
     if (this.fight) this.fight.dispose(); else this.friends?.dispose();
     this.friends = null;
+    this.dusk?.dispose();
+    this.dusk = null;
     this.lobby?.dispose();
     this.lobby = null;
     this.menu?.dispose();
@@ -224,6 +227,7 @@ export class Quest {
     this.traces?.addTo(this.group);
     this.fakes = bane.key === 'bum' ? new WindowApes(this) : null;
     this.calls = ['martins-kart', 'bum', 'oya'].includes(bane.key) && !wasHome() ? new FarCalls(this) : null;
+    this.dusk = this.lobby && isNew() ? new Dusk(this) : null; // første gang er lobbyen mørk
     this.smash = this.table && bane.key === 'martins-kart' ? new LampSmash(this) : null; // kokosnøtter og lamper
     this.group.add(this.panel);
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
@@ -703,6 +707,7 @@ export class Quest {
     this.lobby?.update(delta);
     this.menu?.update(delta);
     this.best?.update(delta);
+    this.dusk?.update(delta); // etter tavlene, for den demper dem
     signIn(game, delta);
     this.outfit.update(delta);
     this.traces?.update(delta);
@@ -1017,7 +1022,7 @@ export class Quest {
     }
     // Lobbyen har sin egen musikk så lenge kraftfeltet holder. Bak speilet er den uhyggelig.
     const where = this.left > 0 ? this.lobby?.where() : null;
-    if (where === 'lobby' || where === 'bak') return { only: where === 'bak' ? 'uro' : 'lobby', quiet: game.seated ? 0.3 : 1 }; // TV-en har sin egen musikk
+    if (where === 'lobby' || where === 'bak') return { only: where === 'bak' ? 'uro' : 'lobby', quiet: game.seated ? 0.3 : this.dusk?.quiet ?? 1 }; // TV-en har sin egen musikk
     // Når romjageren er klar og ingen jager deg, begynner musikken til flukten.
     return { tension: Math.min(1, tension), hunted, act: this.unlocked && this.pod && !hunted ? 'inn' : null, heat: this.fight ? Math.min(1, this.fight.wave / 4) : 0 };
   }

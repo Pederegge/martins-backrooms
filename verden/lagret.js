@@ -6,6 +6,7 @@ const own = (key) => (TESTING ? `${key}.test` : key); // på testdager røres ik
 const STORE = own('chimps.lagret');
 const SINGLE = own('chimps.ettliv'); // turen i modusen Ett liv
 const HOME = own('chimps.hjemme');
+const NEW = own('chimps.ny');        // sann til du er kommet forbi den første banen
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* da begynner man forfra neste gang */ } };
@@ -53,3 +54,15 @@ export function madeIt() {
 }
 
 export const wasHome = () => read(HOME) === true;
+
+// Har du aldri vært lenger enn den første banen? Da er lobbyen mørk, se skumring.js. Den som har spilt før dette kom, er aldri ny.
+// Må spørres når siden åpnes, før det er lagret noe annet.
+const PLAYED = ['chimps.lagret', 'chimps.hjemme', 'chimps.rekorder', 'chimps.poeng', 'chimps.nuggets', 'chimps.toppliste'];
+export function isNew() {
+  const before = read(NEW);
+  let blank = false;
+  try { blank = !PLAYED.some((key) => localStorage.getItem(own(key))); } catch { /* uten lagring er alt åpent */ }
+  const now = (before ?? blank) === true && !readTrip() && !wasHome();
+  if (before !== now) write(NEW, now);
+  return now;
+}
