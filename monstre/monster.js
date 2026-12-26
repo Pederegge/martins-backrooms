@@ -118,7 +118,7 @@ export class Monster {
     for (const f of Object.values(this.figures)) f.root.visible = f === this.figure;
     this.reload = 3;
     this.figure.uniforms.uCut.value = 0;
-    for (const o of this.figure.meshes) { const tint = this.kind.tint?.[o.name]; if (tint) o.material.color.setRGB(...tint); }
+    for (const o of this.figure.meshes) { const tint = this.kind.tint?.[o.name]; if (tint) o.material.color.setRGB(...tint); const glow = this.kind.glow?.[o.name]; if (glow) o.material.userData.glow.setRGB(...glow); }
     this.weight.reset();
     this.heal();
     this.harden(this.danger);
