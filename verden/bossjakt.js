@@ -10,15 +10,15 @@ import { SKILLS } from '../monstre/evner.js';
 import { CALM } from '../monstre/flokk.js';
 import { KINDS } from '../monstre/monster.js';
 
-// De store utgavene. figure er figuren de er bygget av. dizzy er hvor lenge de blir satt ut av et slag, der 1 er som de andre.
+// De store utgavene. second er slaget de lærer når de blir rasende, se monstre/monster.js. figure er figuren de er bygget av. dizzy er hvor lenge de blir satt ut av et slag, der 1 er som de andre.
 const HARD = { dizzy: 0.35 };
 Object.assign(KINDS, {
-  storboss: { ...KINDS.stor, figure: 'stor', ...HARD, health: 15, size: 1.85, pitch: 0.5, choices: { ...KINDS.stor.choices, reach: 1.6 } },
-  sagboss: { ...KINDS.miniboss, ...HARD, health: 17 },
-  kryperboss: { ...KINDS.kryper, figure: 'kryper', ...HARD, health: 17, size: 1.6, pitch: 0.75, choices: { ...KINDS.kryper.choices, chase: 2, reach: 1.3 } },
-  hornboss: { ...KINDS.hornet, figure: 'hornet', ...HARD, health: 18, armour: 5, size: 1.75, pitch: 0.45, choices: { ...KINDS.hornet.choices, reach: 1.5 } },
-  skjoldboss: { ...KINDS.skjold, ...HARD, health: 19, shield: 7, size: 1.65, pitch: 0.55, choices: { ...KINDS.skjold.choices, reach: 1.4 } },
-  kjempeboss: { ...KINDS.kjempe, figure: 'kjempe', ...HARD, health: 32, size: 2.3, pitch: 0.38, choices: { ...KINDS.kjempe.choices, reach: 1.9 } },
+  storboss: { ...KINDS.stor, figure: 'stor', ...HARD, second: 'hornet', health: 15, size: 1.85, pitch: 0.5, choices: { ...KINDS.stor.choices, reach: 1.6 } },
+  sagboss: { ...KINDS.miniboss, ...HARD, calls: [], health: 17 },
+  kryperboss: { ...KINDS.kryper, figure: 'kryper', ...HARD, second: 'liten', calls: ['kryper'], health: 17, size: 1.6, pitch: 0.75, choices: { ...KINDS.kryper.choices, chase: 2, reach: 1.3 } },
+  hornboss: { ...KINDS.hornet, figure: 'hornet', ...HARD, second: 'kjempe', health: 18, armour: 5, size: 1.75, pitch: 0.45, choices: { ...KINDS.hornet.choices, reach: 1.5 } },
+  skjoldboss: { ...KINDS.skjold, ...HARD, second: 'stor', health: 19, shield: 7, size: 1.65, pitch: 0.55, choices: { ...KINDS.skjold.choices, reach: 1.4 } },
+  kjempeboss: { ...KINDS.kjempe, figure: 'kjempe', ...HARD, second: 'hornet', health: 32, size: 2.3, pitch: 0.38, choices: { ...KINDS.kjempe.choices, reach: 1.9 } },
 });
 
 const LATER = ['sag', 'kryper', 'liten', 'hornet', 'kriger', 'kjempe']; // hentes mens du spiller, i den rekkefølgen de trengs

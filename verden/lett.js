@@ -73,7 +73,7 @@ export const DEEPER = {
 // Bossjakt. bosses er bossene etter tur. kind er slaget i KINDS i monstre/monster.js, og de store utgavene står i bossjakt.js.
 // helpers er de små som er med, danger og pace hvor farlige og hissige de er.
 export const BOSSES = {
-  lives: 3, power: 1, rest: 6,
+  lives: 5, power: 1, rest: 6,
   order: [
     { kind: 'storboss', name: 'The big one', danger: 0.1, pace: { pause: 0.8 }, prize: 'sverddel' },
     { kind: 'sagboss', name: 'The saw', danger: 0.1, pace: { pause: 0.7 }, prize: 'liv' },
