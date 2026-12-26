@@ -34,14 +34,14 @@ export function hull(pile) {
         [[side(a.wide * 0.94), (a.chine + a.top) / 2, a.z], [side(b.wide * 0.94), (b.chine + b.top) / 2, b.z], [side(b.wide * 0.8), b.chine, b.z], [side(a.wide * 0.8), a.chine, a.z], tone(RUST, 2)],
         [[side(a.wide * 0.8), a.chine, a.z], [side(b.wide * 0.8), b.chine, b.z], [0, b.keel, b.z], [0, a.keel, a.z], tone(RUST, 3)],
       ];
-      for (const [p, q, r, o, c] of quads) (s < 0 ? pile.quad(p, q, r, o, c) : pile.quad(q, p, o, r, c));
+      for (const [p, q, r, o, c] of quads) (s < 0 ? pile.quad(p, q, r, o, c, null, 0.7) : pile.quad(q, p, o, r, c, null, 0.7));
       // Ripa.
       pile.rod([side(a.wide), a.top + 0.02, a.z], [side(b.wide), b.top + 0.02, b.z], 0.045, [0.72, 0.62, 0.5], 5);
     }
     // Dørken, og dekket framme.
     const w = [a, b].map((r) => r.wide * 0.84);
-    if (i < 16) pile.quad([-w[0], 0.12, a.z], [w[0], 0.12, a.z], [w[1], 0.12, b.z], [-w[1], 0.12, b.z], [0.5, 0.42, 0.34].map((c) => c * (0.8 + 0.4 * ((i >> 1) % 2))));
-    else pile.quad([-a.wide, a.top, a.z], [a.wide, a.top, a.z], [b.wide, b.top, b.z], [-b.wide, b.top, b.z], PAINT.map((c) => c * 0.85));
+    if (i < 16) pile.quad([-w[0], 0.12, a.z], [w[0], 0.12, a.z], [w[1], 0.12, b.z], [-w[1], 0.12, b.z], [0.5, 0.42, 0.34].map((c) => c * (0.8 + 0.4 * ((i >> 1) % 2))), null, 0.7);
+    else pile.quad([-a.wide, a.top, a.z], [a.wide, a.top, a.z], [b.wide, b.top, b.z], [-b.wide, b.top, b.z], PAINT.map((c) => c * 0.85), null, 0.7);
   }
   const back = rib(0);
   pile.box([0, 0.2, back.z], [back.wide * 2, 0.86, 0.09], { tint: RUST });
@@ -73,10 +73,21 @@ export function boatModel(mats, props = null) {
   const pile = new Pile();
   hull(pile);
   // Dashbordet.
-  pile.box([0, 0.46, -0.34], [1.72, 0.7, 0.34], { tint: [0.4, 0.39, 0.37], turn: new THREE.Matrix4().makeRotationX(0.22) });
-  pile.box([-0.6, 0.42, 0.02], [0.44, 0.44, 0.44], { tint: [0.36, 0.35, 0.33], skew: 0.04 });
-  pile.box([0.6, 0.4, 0.02], [0.3, 0.42, 0.42], { tint: IRON, skew: 0.04 });
+  pile.box([0, 0.46, -0.34], [1.72, 0.7, 0.34], { tint: [0.52, 0.55, 0.53], scale: 0.9, turn: new THREE.Matrix4().makeRotationX(0.22) });
+  pile.box([-0.6, 0.42, 0.02], [0.44, 0.44, 0.44], { tint: [0.46, 0.45, 0.42], skew: 0.04, scale: 0.9 });
+  pile.box([0.6, 0.4, 0.02], [0.3, 0.42, 0.42], { tint: IRON, skew: 0.04, scale: 0.9 });
   pile.tube([0, 0.62, -0.2], [0, 0.72, -0.02], 0.03, IRON, 14);
+  // Kanten på dashbordet, håndtaket du kan holde i, skruene og husene til de to målerne.
+  pile.tube([-0.86, 0.768, -0.1], [0.86, 0.768, -0.1], 0.018, [0.3, 0.29, 0.28], 12);
+  for (const s of [-1, 1]) {
+    pile.tube([s * 0.78, 0.86, -0.3], [s * 0.78, 0.95, -0.3], 0.012, IRON, 10);
+    pile.tube([s * 0.46, 0.86, -0.42], [s * 0.46, 0.95, -0.42], 0.012, IRON, 10);
+    pile.tube([s * 0.78, 0.95, -0.3], [s * 0.46, 0.95, -0.42], 0.014, IRON, 12);
+    const at = (k) => [s * 0.4, 0.85 + 0.55 * k, -0.24 + 0.83 * k];
+    pile.tube(at(-0.05), at(0.05), 0.07, [0.2, 0.2, 0.2], 26, 0.078);
+    pile.tube(at(0.045), at(0.06), 0.083, [1.1, 0.95, 0.75], 26);
+  }
+  for (let i = 0; i < 9; i++) pile.tube([-0.8 + i * 0.2, 0.62, -0.135], [-0.8 + i * 0.2, 0.624, -0.12], 0.011, [0.9, 0.82, 0.74], 8);
   // Taukveilen, fortøyningspullerten og rekka langs dekket framme.
   for (let i = 0; i < 9; i++) pile.add(new THREE.TorusGeometry(0.15 - 0.012 * (i % 3) + 0.004 * Math.sin(i * 5), 0.014, 7, 26).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(0.42 + 0.008 * Math.sin(i * 3), 0.66 + 0.011 * i, -1.42), [1.25, 1.02, 0.7]);
   pile.tube([0, 0.63, -2.3], [0, 0.8, -2.3], 0.035, IRON, 14);
@@ -125,6 +136,21 @@ export function boatModel(mats, props = null) {
   tilt.add(wheel);
   make(new THREE.TorusGeometry(0.2, 0.02, 8, 28), parts.wheel = look.prop('#5a4a3e', { light: [0.7, 0.6, 0.52], shine: 0.7 }), wheel);
   for (let i = 0; i < 3; i++) make(new THREE.CylinderGeometry(0.011, 0.011, 0.2, 6).translate(0, 0.1, 0).rotateZ((i / 3) * Math.PI * 2), metal, wheel);
+  // Målerne: farten til venstre og drivstoffet til høyre. Skivene lyser svakt.
+  const [ink, dial] = [[], []];
+  for (const s of [-1, 1]) {
+    const put = (g) => g.rotateX(-0.585).translate(s * 0.4, 0.85 + 0.55 * 0.061, -0.24 + 0.83 * 0.061);
+    dial.push(put(new THREE.CircleGeometry(0.072, 28)));
+    for (let i = 0; i <= 10; i++) { const long = i % 5 ? 0.009 : 0.018; ink.push(put(new THREE.PlaneGeometry(0.0035, long).translate(0, 0.063 - long / 2, 0.001).rotateZ(2.2 - 0.44 * i))); }
+  }
+  make(look.join(dial), look.prop('#101416', { light: [0.5, 0.5, 0.5], glow: 0.1, shine: 0.6 }));
+  make(look.join(ink), look.prop('#d8cfae', { glow: 0.55 }));
+  const needles = [-1, 1].map((s) => {
+    const m = make(new THREE.PlaneGeometry(0.005, 0.06).translate(0, 0.022, 0.003), look.prop(WARN, { glow: 0.7 }));
+    m.position.set(s * 0.4, 0.85 + 0.55 * 0.062, -0.24 + 0.83 * 0.062);
+    m.rotation.set(-0.585, 0, 2.2);
+    return m;
+  });
   // Lampene som viser hvor mye skroget tåler.
   const lamps = Array.from({ length: HULL }, (_, i) => {
     const m = make(new THREE.SphereGeometry(0.015, 10, 8), look.prop(LAMP, { glow: 0.8 }));
@@ -135,6 +161,8 @@ export function boatModel(mats, props = null) {
   const from = new THREE.Vector3(0.28, 0.72, -0.24);
   return {
     root, body, parts, wheel, tilt, lamps,
+    // Viserne går fra 0 til 1.
+    gauge(speed, fuel) { needles.forEach((m, i) => { m.rotation.z = 2.2 - 4.4 * Math.min(1, Math.max(0, i ? fuel : speed)); }); },
     show(left) { lamps.forEach((m, i) => m.material.uniforms.uColour.value.set(i < left ? (left < 3 ? WARN : LAMP) : '#1a1512')); },
     cord() { const to = parts.cord.root.position; line.position.copy(from); line.scale.y = Math.max(0.01, from.distanceTo(to)); line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()); },
     // Ligger og vugger ved brygga.

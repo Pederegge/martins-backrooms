@@ -1078,6 +1078,7 @@ export class Ride {
     model.body.rotation.z += (roll - this.turn * 0.05 - model.body.rotation.z) * soft;
     model.body.rotation.y += (-this.turn * 0.06 - model.body.rotation.y) * soft;
     model.cord();
+    model.gauge((this.speed / SPEED) * 0.72 + (this.speed > 1 ? 0.012 * Math.sin(this.time * 17) : 0), this.step > 0 ? 0.9 - 0.7 * this.progress : 0.02);
     this.world.sea.mesh.visible = true;
     // Hodet: der setet er, og alltid i vater.
     const eye = v.copy(this.sat).applyEuler(game.body.rotation);
