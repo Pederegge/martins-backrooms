@@ -2,7 +2,7 @@
 // går tomme for skudd og løper etter gullet når de burde latt være. De kjenner bare reglene og det de selv har sett, så en ekte spiller kan ta plassen til en av dem.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
-import { CELL } from './bane.js';
+import { CELL, cellIndex } from './bane.js';
 import { DUEL as D } from './lett.js';
 import { Bot, Squad, between, gap } from './medspillere.js';
 import { Furniture } from './moebler.js';
@@ -195,7 +195,7 @@ class Duellist extends Bot {
     if (this.squad.free(x, z)) Object.assign(this.chimp, { x, z });
     act.high = act.lift * Math.sin(Math.PI * t) - 0.14 * smooth(t, 0.6, 1);
     this.chimp.spin = -act.rolls * smooth(t, 0, 1);
-    if (t === 1 && !act.landed) { act.landed = true; this.sound?.from('stot', [this.x, 0.2, this.z], { level: 0.8, rate: 1.3, reach: 5 }); }
+    if (t === 1 && !act.landed) { act.landed = true; this.sound?.from('stot', [this.x, this.chimp.ground + 0.2, this.z], { level: 0.8, rate: 1.3, reach: 5 }); }
     if (act.time > FALLS && !this.away) { this.away = true; this.squad.flash(this, 0.9); }
     return { hands: { L: this.at(0.42, 0.1, -0.2), R: this.at(-0.42, 0.1, -0.2) } };
   }
@@ -231,7 +231,18 @@ export class Duellists extends Squad {
 
   get fighting() { return this.match.state === 'runde'; }
 
-  hidden(a, b) { return this.bane.furniture.boxes.some((o) => o.high > TALL && Furniture.crosses(o, a.x, a.z, b.x, b.z)); }
+  // Blikket går i rett linje fra øynene til den ene til den andre. Står en av dem høyt, ser den over mer.
+  hidden(a, b) {
+    const [low, high] = [a, b].map((p) => this.bane.groundAt(p.x, p.z) + TALL);
+    const top = Math.min(low, high);
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const long = dx * dx + dz * dz || 1;
+    return this.bane.furniture.boxes.some((o) => {
+      if (o.high <= top || !Furniture.crosses(o, a.x, a.z, b.x, b.z)) return false;
+      const t = THREE.MathUtils.clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / long, 0, 1);
+      return low + (high - low) * t < o.high;
+    });
+  }
 
   // Går et skudd i brystehøyde fram herfra og dit? Lave kasser stopper det ikke, men høye gjør.
   clear(a, b) { return !this.bane.wallsBetween(a.x, a.z, b.x, b.z) && !this.hidden(a, b); }
@@ -274,7 +285,7 @@ export class Duellists extends Squad {
     b.glow = 1;
     b.cry('sjimp-klynk2', 0.9);
     if (by && by !== b.name) b.shotBy = { id: by, at: this.clock };
-    if (b.act?.name !== 'dodge' && Math.random() < 0.45) b.stop('flinch', 0.28, { from: V(from.x, 0.6, from.z) });
+    if (b.act?.name !== 'dodge' && Math.random() < 0.45) b.stop('flinch', 0.28, { from: V(from.x, b.chimp.ground + 0.6, from.z) });
   }
 
   update(delta) {
@@ -304,7 +315,7 @@ export class Duellists extends Squad {
     if (state === 'slutt' && this.range.cheers > 0) return { ...here, act: this.match.table[0].id === b.name ? 'beat' : b.who.nerve > 0.6 ? 'sit' : 'hop' };
     if (this.greet(b, delta)) return null;
     const { around } = this.range;
-    return gap(b, around) > 3.4 || (b.coming && gap(b, around) > 1.6) ? { ...around, close: 1.4, speed: b.who.speed * 0.9 } : null;
+    return gap(b, around) > 2.3 || (b.coming && gap(b, around) > 1.3) ? { ...around, close: 1.1, speed: b.who.speed * 0.9 } : null;
   }
 
   // --- Slik tenker de ---
@@ -341,7 +352,7 @@ export class Duellists extends Squad {
       }
       if (weapon && far < 6 && b.who.nerve > 0.4 && (p.health > 1.6 || golden) && this.clear(b, foe.at) && (foe.id !== 'you' || !this.onYou || this.onYou.who === b || this.onYou.until < this.clock)) {
         b.charges = this.clock + 0.6;
-        return { x: foe.at.x, z: foe.at.z, close: 1, speed: b.who.speed * 1.15, look: { x: foe.at.x, y: 0.6, z: foe.at.z } };
+        return { x: foe.at.x, z: foe.at.z, close: 1, speed: b.who.speed * 1.15, look: foe.chest };
       }
       if (b.load <= 0 && this.clear(b, foe.at) && (foe.id !== 'you' || this.fair(b))) {
         b.load = between(...D.rest) * (golden ? 0.6 : 1.25 - 0.4 * b.who.nerve);
@@ -353,7 +364,7 @@ export class Duellists extends Squad {
       // Mellom rekkene flytter den seg rundt, nærmere eller lenger unna. Den som er skadet, ser etter bananer først.
       if (!loose && (p.health > 1.6 || golden)) {
         if (!b.wary || b.wary.until < this.clock || gap(b.wary, b) < 0.5) b.wary = { ...this.angle(b, foe.at, golden), until: this.clock + between(0.8, 1.7) };
-        return { x: b.wary.x, z: b.wary.z, close: 0.3, speed: b.who.speed, look: { x: foe.at.x, y: 0.6, z: foe.at.z } };
+        return { x: b.wary.x, z: b.wary.z, close: 0.3, speed: b.who.speed, look: foe.chest };
       }
     }
     return this.roam(b, p, head);
@@ -440,7 +451,7 @@ export class Duellists extends Squad {
     if (b.goal && (gap(b, b.goal) < 0.7 || b.goal.until < this.clock || (b.goal.spot && b.goal.spot.away > 0))) b.goal = null;
     if (!b.goal) {
       const steps = this.steps(b);
-      const far = (s) => { const n = steps[Math.floor(s.z / CELL) * 32 + Math.floor(s.x / CELL)]; return n >= 0 ? n : 40; };
+      const far = (s) => { const n = steps[cellIndex(Math.floor(s.x / CELL), Math.floor(s.z / CELL))]; return n >= 0 ? n : 40; };
       const need = { ammo: p.rounds < 6 ? 16 : p.rounds < 20 ? 5 : -9, bananas: (D.health - p.health) * 6 - 4, nuts: 5, pines: 5, spears: 5, sword: 7, hammer: 8, bazooka: p.rockets ? -9 : 9 };
       const list = this.match.spots.filter((s) => s.away <= 0 && this.uses(s) && this.match.wants(b.name, s.kind)).map((s) => [need[s.kind] - far(s) * 0.8 + between(-3, 3), { x: s.x, z: s.z, spot: s }]);
       for (const [, at] of b.seenAt) if (this.clock - at.time < 7) list.push([4 + 5 * b.who.nerve - far(at) * 0.6 + between(-2, 2), { x: at.x, z: at.z }]);

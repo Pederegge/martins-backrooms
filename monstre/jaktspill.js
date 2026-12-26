@@ -197,7 +197,7 @@ export class HuntGame extends FightGame {
     const kinds = [...new Set(['vanlig', ...homes.map(kindOf), ...(bane.later ? cast : bane.key === 'arena' ? CASTING : fighting ? ['kriger', 'kjempe', 'sag', 'hornet'] : [])])].filter((k) => FIGURES[k]);
     const eel = Eel.kindFor(bane);
     const { travelling } = this;
-    const bears = Bears.livesOn(bane);
+    const bears = !bane.friendly && Bears.livesOn(bane);
     const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([apeFile(), ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL[eel], bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
     const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
     this.moves = fighting ? await Promise.all(MOVES.map(loadFigure)) : null;

@@ -2,7 +2,6 @@
 // Pistolen er alltid i venstre hånd. Alt annet du finner, bærer du med deg til du blir dunket, og A bytter hva høyre hånd holder.
 // Sverdet, buen, skjoldet og pistolen er de samme som i resten av spillet. Her bestemmes det bare når du har dem, og hva de gjør med de andre apene.
 import * as THREE from 'three';
-import { HEIGHT } from './bane.js';
 import { Bazooka } from './bazooka.js';
 import { SHAPES, lightAt, lit } from './duellting.js';
 import { BanHammer } from './hammer.js';
@@ -32,7 +31,7 @@ const THROWN = {
 // Kokosnøtten smeller når den treffer noen. Ananasen spretter og smeller når lunta er brukt opp, så alle rekker å løpe. Spydet går rett fram og blir stående.
 export class Throws extends Throwing {
   constructor(range, mats) {
-    super(range.game, range.group, { make: () => this.build(this.kind), spots: [], floor: () => 0, spin: 8, sound: 'kokos' });
+    super(range.game, range.group, { make: () => this.build(this.kind), spots: [], floor: (x, z) => range.floor(x, z), spin: 8, sound: 'kokos' });
     Object.assign(this, { range, busy: 'L', kind: 'nuts' }); // pistolen er i venstre hånd
     const one = (paint) => { const pile = new Pile(); paint(pile); return pile.geometry(); };
     this.shapes = { nuts: [nut(), mats.nut], pines: [one((p) => SHAPES.pine(p, new THREE.Matrix4())), mats.thing], spears: [one((p) => SHAPES.spear(p, new THREE.Matrix4())), mats.thing] };
@@ -158,7 +157,7 @@ export class Throws extends Throwing {
     const { mesh, speed, before } = f;
     mesh.quaternion.setFromUnitVectors(AHEAD, V().copy(speed).normalize());
     const p = mesh.position;
-    if (!this.range.wall(before, p) && p.y > 0.04 && p.y < HEIGHT) return;
+    if (!this.range.wall(before, p) && p.y > this.range.floor(p.x, p.z) + 0.04 && p.y < this.range.roof(p.x, p.z)) return;
     p.copy(before);
     Object.assign(f, { stuck: true, left: 3 });
     this.game.sound.from('metall', p.toArray(), { level: 0.6, rate: 1.6, reach: 6 });
@@ -173,8 +172,10 @@ export class Throws extends Throwing {
     mesh.rotation.x += 8 * delta;
     const back = (axis, keep = 0.5) => { p.copy(f.before); speed[axis] *= -keep; f.fuse ??= D.fuse; game.sound.from('kokos', p.toArray(), { level: 0.5, reach: 5 }); };
     if (range.wall(f.before, p)) back(range.wall(f.before, { x: p.x, y: p.y, z: f.before.z }) ? 'x' : 'z');
-    if (p.y < 0.09) { p.y = 0.09; f.fuse ??= D.fuse; if (speed.y < -1.4) game.sound.from('kokos', p.toArray(), { level: 0.4, reach: 4 }); speed.set(speed.x * 0.62, Math.max(0, -speed.y * 0.34), speed.z * 0.62); }
-    if (p.y > HEIGHT - 0.12) { p.y = HEIGHT - 0.12; speed.y = -Math.abs(speed.y) * 0.4; }
+    const [low, top] = [range.floor(p.x, p.z) + 0.09, range.roof(p.x, p.z) - 0.12];
+    if (p.y < low - 0.45) back('x'); // siden av et høyt sted
+    if (p.y < low) { p.y = low; f.fuse ??= D.fuse; if (speed.y < -1.4) game.sound.from('kokos', p.toArray(), { level: 0.4, reach: 4 }); speed.set(speed.x * 0.62, Math.max(0, -speed.y * 0.34), speed.z * 0.62); }
+    if (p.y > top) { p.y = top; speed.y = -Math.abs(speed.y) * 0.4; }
     f.spark = (f.spark ?? 0) - delta;
     if (f.spark < 0) { f.spark = 0.05; range.puffs.puff(p.x, p.y + 0.1, p.z, 0.16, 0.35, 0, 0.3, 0); }
     if (f.kind !== 'pines') return;
@@ -190,7 +191,7 @@ export class Throws extends Throwing {
 
 export class Rockets extends Bazooka {
   constructor(range, mat) {
-    super(range.game, range.group, { iron: mat }, { targets: () => range.prey, puffs: range.puffs, ground: () => 0, load: 0, most: D.carry.rockets.most, onEmpty: () => {} });
+    super(range.game, range.group, { iron: mat }, { targets: () => range.prey, puffs: range.puffs, ground: (x, z) => range.floor(x, z), load: 0, most: D.carry.rockets.most, onEmpty: () => {} });
     this.range = range;
   }
 
@@ -216,7 +217,7 @@ export class Rockets extends Bazooka {
       f.smoke = (f.smoke ?? 0) - delta;
       if (f.smoke < 0) { f.smoke = 0.03; this.puffs.puff(before.x, before.y, before.z, 0.45, 0.8, 0, 0.3, 0); }
       const met = range.fighters.find((o) => o.id !== f.who && !o.down && !o.safe && range.touches(o, before, p, 0.12));
-      if (!met && f.left > 0 && p.y > 0.05 && p.y < HEIGHT - 0.05 && !range.wall(before, p)) continue;
+      if (!met && f.left > 0 && p.y > range.floor(p.x, p.z) + 0.05 && p.y < range.roof(p.x, p.z) - 0.05 && !range.wall(before, p)) continue;
       f.mesh.removeFromParent();
       this.flying.splice(this.flying.indexOf(f), 1);
       range.blow(before, 'rakett', f.who, met);

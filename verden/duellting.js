@@ -42,14 +42,50 @@ export function lightAt(light, x, y, z, n = [0, 0, 0]) {
   return [0, 1, 2].map((c) => 0.1 + 2.2 * (l[c] + l[3 + c] + l[6 + c]));
 }
 
+// Lyset fra lampene legges inn i hvert hjørne av det som står fast.
+function bake({ position: p, normal: n, tint }, light) {
+  for (let i = 0; i < p.length; i += 3) {
+    const l = lightAt(light, p[i] + n[i] * 0.1, p[i + 1], p[i + 2] + n[i + 2] * 0.1, [n[i], n[i + 1], n[i + 2]]);
+    const low = 0.5 + 0.5 * smooth(p[i + 1], 0, 0.4);
+    for (let c = 0; c < 3; c++) tint[i + c] *= l[c] * low;
+  }
+}
+
+// De høye stedene: et gulv av planker på bjelker, ramper opp til det og rekkverk rundt.
+export function decking(decks, fences, light, map) {
+  const pile = new Pile();
+  const [wood, beam, edge] = [[1.05, 0.9, 0.66], [0.62, 0.5, 0.36], [0.45, 1.05, 0.8]];
+  for (const { x, y, w, h, high, ramps } of decks) {
+    // I biter, så lyset fra lampene blir jevnt.
+    for (let j = 0; j < h * 2; j++) for (let i = 0; i < w * 2; i++) pile.box([(x + i / 2 + 0.25) * 2, high / 2, (y + j / 2 + 0.25) * 2], [0.985, high, 0.985], { tint: (i + j) % 2 ? wood : wood.map((c) => c * 0.9), scale: 0.5, under: false });
+    for (const [rx, ry, way] of ramps) {
+      const turn = { s: 0, ø: Math.PI / 2, n: Math.PI, v: -Math.PI / 2 }[way];
+      const at = (u, v, up) => { const [sin, cos] = [Math.sin(turn), Math.cos(turn)]; return [(rx + 0.5) * 2 + u * cos + v * sin, up, (ry + 0.5) * 2 - u * sin + v * cos]; };
+      const n = 8;
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [-1 + 2 * i / n, -1 + 2 * (i + 1) / n - 0.02];
+        const up = (v) => 0.012 + (high - 0.012) * (v + 1) / 2;
+        pile.quad(at(1, a, up(a)), at(-1, a, up(a)), at(-1, b, up(b)), at(1, b, up(b)), i % 2 ? wood : wood.map((c) => c * 0.86), null, 0.5);
+      }
+    }
+  }
+  // Rekkverket: tett nederst, så man kan gjemme seg bak det, og en malt planke øverst.
+  for (const { x, z, wide, deep, high } of fences) {
+    pile.box([x, high / 2, z], [wide - 0.04, high - 0.06, deep - 0.04], { tint: beam, scale: 0.5, under: false });
+    pile.box([x, high - 0.045, z], [wide, 0.09, deep], { tint: edge, scale: 0.5 });
+  }
+  bake(pile, light);
+  return pile.mesh(lit(map, { pale: 0.35, bright: 3 }));
+}
+
 // --- Kassene ---
 
-// spots er { x, z, turn, high, wide }. Lave kan du se over, høye skjuler deg helt.
+// spots er { x, z, turn, low, tall, wide }: low er gulvet, og tall er høyden på kassen. Lave kan du se over, høye skjuler deg helt.
 export function crates(spots, light, map) {
   const pile = new Pile();
-  for (const [i, { x, z, turn, wide, high }] of spots.entries()) {
+  for (const [i, { x, z, turn, wide, low, tall: high }] of spots.entries()) {
     const rot = M().makeRotationY(turn);
-    const at = (a, b, c) => V(a, b, c).applyMatrix4(rot).add(V(x, 0, z)).toArray();
+    const at = (a, b, c) => V(a, b, c).applyMatrix4(rot).add(V(x, low, z)).toArray();
     const wood = [[1.05, 0.9, 0.66], [0.95, 0.85, 0.7], [1.15, 0.92, 0.6]][i % 3];
     const edge = i % 2 ? [1.7, 0.55, 0.2] : [0.45, 1.05, 0.8]; // malte kanter, så de er lette å se
     const w = wide - 0.06;
@@ -63,17 +99,11 @@ export function crates(spots, light, map) {
     for (let s = 0; s < 4; s++) {
       const side = M().makeRotationY(turn + s * Math.PI / 2);
       const lean = side.clone().multiply(M().makeRotationZ(Math.atan2(high, wide) * (s % 2 ? 1 : -1)));
-      const mid = V(0, high / 2, wide / 2 - 0.02).applyMatrix4(side).add(V(x, 0, z));
+      const mid = V(0, high / 2, wide / 2 - 0.02).applyMatrix4(side).add(V(x, low, z));
       pile.box(mid.toArray(), [Math.hypot(high, wide) - 0.34, 0.13, 0.05], { turn: lean, tint: edge.map((c) => c * 0.9), scale: 0.6 });
     }
   }
-  // Lyset fra lampene legges inn i hvert hjørne.
-  const { position: p, normal: n, tint } = pile;
-  for (let i = 0; i < p.length; i += 3) {
-    const l = lightAt(light, p[i] + n[i] * 0.1, p[i + 1], p[i + 2] + n[i + 2] * 0.1, [n[i], n[i + 1], n[i + 2]]);
-    const low = 0.5 + 0.5 * smooth(p[i + 1], 0, 0.4);
-    for (let c = 0; c < 3; c++) tint[i + c] *= l[c] * low;
-  }
+  bake(pile, light);
   const mesh = pile.mesh(lit(map, { pale: 0.35, bright: 3 }));
   // Myke skygger under dem.
   const shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
@@ -81,7 +111,7 @@ export function crates(spots, light, map) {
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying vec2 vUv; void main() { vec2 e = smoothstep(vec2(1.0), vec2(0.45), abs(vUv)); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.6 * e.x * e.y); }',
   }), spots.length);
-  spots.forEach((s, i) => shade.setMatrixAt(i, M().compose(V(s.x, 0.012, s.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), s.turn), V(s.wide * 0.72, 1, s.wide * 0.72))));
+  spots.forEach((s, i) => shade.setMatrixAt(i, M().compose(V(s.x, s.low + 0.012, s.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), s.turn), V(s.wide * 0.72, 1, s.wide * 0.72))));
   shade.frustumCulled = false;
   const group = new THREE.Group();
   group.add(shade, mesh);
@@ -190,16 +220,18 @@ const HALO = { ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.
 const STANDS = { hammer: [0.2, 0.62], sword: [0.36, 1.05], bow: [0.55, 0.9], spears: [0.62, 0.8], shield: [0.55, 1.05] };
 
 export class Pickups {
-  constructor(group, spots, light, map) {
+  // floor svarer med høyden på gulvet.
+  constructor(group, spots, light, map, floor) {
     Object.assign(this, { group, light, time: 0 });
     this.list = spots.map((spot) => {
+      const base = floor(spot.x, spot.z);
       const mesh = this.shape(spot.kind, map);
-      mesh.material.uniforms.uLit.value.set(...lightAt(light, spot.x, 0.6, spot.z)).addScalar(0.35);
+      mesh.material.uniforms.uLit.value.set(...lightAt(light, spot.x, base + 0.6, spot.z)).addScalar(0.35);
       group.add(mesh);
-      return { spot, mesh, size: 1 };
+      return { spot, mesh, base, size: 1 };
     });
     // Skinnet rundt alle sammen er ett kall.
-    this.halos = look.billboards(spots.map(({ kind, x, z }) => ({ place: [x, 0.5, z, 0], size: [1.3, 1.3], tint: [...HALO[kind], 0] })), look.halo());
+    this.halos = look.billboards(spots.map(({ kind, x, z }) => ({ place: [x, floor(x, z) + 0.5, z, 0], size: [1.3, 1.3], tint: [...HALO[kind], 0] })), look.halo());
     group.add(this.halos);
     // Gullkokosnøtten, og skinnet som synes gjennom veggene.
     this.gold = this.shape('gull', map, { pale: 0.35, bright: 1.3, glow: 0.12, shine: 0.6 });
@@ -237,7 +269,7 @@ export class Pickups {
       if (!p.mesh.visible) continue;
       const [low, big] = STANDS[p.spot.kind] ?? [0.45, 1];
       p.mesh.scale.setScalar(p.size * big);
-      p.mesh.position.set(p.spot.x, low + 0.05 * Math.sin(this.time * 2.2 + p.spot.id), p.spot.z);
+      p.mesh.position.set(p.spot.x, p.base + low + 0.05 * Math.sin(this.time * 2.2 + p.spot.id), p.spot.z);
       p.mesh.rotation.y = this.time * 1.3 + p.spot.id;
     }
     size.needsUpdate = true;
@@ -453,14 +485,14 @@ export class Sting {
 
 // Skiltet du skyter på for å begynne. Etter runden viser det tabellen og prisene.
 export class Sign {
-  constructor(group) {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 1024, height: 576 });
+  constructor(group, { size = [2.3, 1.29], dots = [1024, 576] } = {}) {
+    const canvas = Object.assign(document.createElement('canvas'), { width: dots[0], height: dots[1] });
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.anisotropy = 4;
     this.pen = canvas.getContext('2d');
     this.root = new THREE.Group();
-    const [w, h] = [2.3, 1.29];
+    const [w, h] = size;
     this.root.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, h + 0.1, 0.06).translate(0, 0, -0.036), new THREE.MeshBasicMaterial({ color: '#8a5f12' })), new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.map })));
     group.add(this.root);
     Object.assign(this, { shown: 1, want: 1, hit: 0, time: 0, position: V(0, 1.25, 0), radius: 0.75 });
@@ -501,6 +533,16 @@ export class Sign {
     this.map.needsUpdate = true;
   }
 
+  // Du har valgt en annen bane på tavla.
+  travel(name, vr) {
+    const pen = this.frame();
+    write(pen, 'NEXT STOP', 512, 118, 64, DIM, { align: 'center', weight: 800 });
+    write(pen, name, 512, 250, 124, GOLD, { align: 'center', weight: 900 });
+    write(pen, 'SHOOT ME TO GO', 512, 396, 82, ON, { align: 'center', weight: 900 });
+    write(pen, vr ? 'LEFT TRIGGER' : 'RIGHT CLICK', 512, 496, 48, '#7fd8ff', { align: 'center', weight: 700 });
+    this.map.needsUpdate = true;
+  }
+
   // Etter runden: alle, hva de fikk, og prisen deres.
   result(table, awards, you, record, again) {
     const pen = this.frame();
@@ -519,4 +561,31 @@ export class Sign {
   }
 
   dispose() { this.map.dispose(); }
+}
+
+// Tavla ved siden av skiltet: banen sett ovenfra. Du skyter på den for å bla til den neste.
+export class Board extends Sign {
+  constructor(group) { super(group, { size: [1.3, 1.3], dots: [576, 576] }); }
+
+  show({ name, cells, lines, decks }, here) {
+    const { pen } = this;
+    blank(pen, 576, 576, '127, 216, 255');
+    write(pen, name, 288, 54, Math.min(64, 760 / name.length), here ? GOLD : ON, { align: 'center', weight: 900 });
+    const [xs, ys] = [cells.map((c) => c[0]), cells.map((c) => c[1])];
+    const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1];
+    const k = Math.min(500 / (x1 - x0), 372 / (y1 - y0));
+    pen.save();
+    pen.translate(288 - k * (x0 + x1) / 2, 290 - k * (y0 + y1) / 2);
+    const COLOURS = { 1: '#8d7a34', 3: '#5e6a72', 5: '#3d6f78', 6: '#4c7a34', 7: '#9a6a48', 8: '#b08f52' };
+    for (const [x, y, style] of cells) { pen.fillStyle = COLOURS[style] ?? '#5e6a72'; pen.fillRect(x * k - 0.5, y * k - 0.5, k + 1, k + 1); }
+    pen.fillStyle = '#ffc94d';
+    for (const d of decks) pen.fillRect(d.x * k, d.y * k, d.w * k, d.h * k);
+    Object.assign(pen, { strokeStyle: '#eafcff', lineWidth: 4, lineCap: 'round' });
+    pen.beginPath();
+    for (const [ax, ay, bx, by] of lines) { pen.moveTo(ax * k, ay * k); pen.lineTo(bx * k, by * k); }
+    pen.stroke();
+    pen.restore();
+    write(pen, 'SHOOT: NEXT MAP', 288, 526, 46, '#7fd8ff', { align: 'center', weight: 800 });
+    this.map.needsUpdate = true;
+  }
 }
