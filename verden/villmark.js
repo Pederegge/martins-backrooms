@@ -7,6 +7,7 @@ import { CELL } from './bane.js';
 import { Height } from './hemmelig.js';
 import { Terrain, bumps } from './terreng.js';
 import * as course from './villloype.js';
+import * as ferd from './villferd.js';
 
 export const [WIDE, LONG] = [152, 152];
 export const CAMP = { x: 76, z: 84 };
@@ -110,7 +111,7 @@ export const LOGS = [
 // De følger rutene, for det er rutene som sier hvor det er vann.
 export const PIER = [deck(80, 44, 82, 58, 0.5, { kind: 'brygge' }), deck(78, 40, 84, 44, 0.5, { kind: 'brygge' }), deck(60, 30, 64, 34, 0.18, { kind: 'brygge', raft: true })];
 
-export const PIECES = [...CLIFFS, ...TEMPLE, ...DECKS, ...BRIDGES, ...LOGS, ...PIER, ...course.STANDS];
+export const PIECES = [...CLIFFS, ...TEMPLE, ...DECKS, ...BRIDGES, ...LOGS, ...PIER, ...course.STANDS, ...ferd.STANDS];
 
 // Soppen man spretter på: x, z, bredden på hatten og hvor høyt den står.
 export const MUSHROOMS = [
@@ -158,8 +159,9 @@ export const HOMES = [[3, 3, 0.62], [8, 2, 0.55], [6, 6, 0.75], [2, 9, 0.55], [9
 // --- Trærne ---
 
 const open = (x, z) => x > 10 && z > 8 && x < WIDE - 10 && z < LONG - 10;
-export const taken = (x, z, far) => PIECES.some((p) => x > p.x0 - far && x < p.x1 + far && z > p.z0 - far && z < p.z1 + far)
-  || MUSHROOMS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + far) || ROPES.some((s) => Terrain.gap([s.x, s.z, s.rail?.[0] ?? s.x + 0.01, s.rail?.[2] ?? s.z], x, z) < 4.4) || course.inWay(x, z);
+let planted = false; // er skogen på plass?
+export const taken = (x, z, far) => PIECES.some((p) => (planted || !ferd.STANDS.includes(p)) && x > p.x0 - far && x < p.x1 + far && z > p.z0 - far && z < p.z1 + far)
+  || MUSHROOMS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + far) || ROPES.some((s) => Terrain.gap([s.x, s.z, s.rail?.[0] ?? s.x + 0.01, s.rail?.[2] ?? s.z], x, z) < 4.4) || course.inWay(x, z) || (planted && ferd.inWay(x, z));
 
 // Vanlige trær: { x, z, r, tall, seed, ring }. De i ringen står utenfor det man kan gå på.
 export const TREES = [];
@@ -183,6 +185,10 @@ for (let i = 0; i < 700 && PALMS.length < 26; i++) {
   PALMS.push({ x, z, tall: 4 + 2.6 * roll(i + 8), seed: i });
 }
 
+// Trærne som står i veien for dekkene og lianene i villferd.js, tas bort igjen, så resten av skogen står der den sto.
+for (const list of [TREES, PALMS]) list.splice(0, list.length, ...list.filter((t) => t.ring || !(ferd.inWay(t.x, t.z) || ferd.inNest(t.x, t.z))));
+planted = true;
+
 // --- Banen ---
 
 const NONE = [];
@@ -197,7 +203,7 @@ export class Wild extends Height {
     this.all = new Set();   // alle stammene. trunks er bare de som er nær deg
     for (let y = 0; y < this.long; y++) for (let x = 0; x < this.wide; x++) if (ground.at(x * CELL + 1, y * CELL + 1) < -0.5 && !CLIFFS.some((p) => p.x0 < x * CELL + 1 && p.x1 > x * CELL + 1 && p.z0 < y * CELL + 1 && p.z1 > y * CELL + 1)) this.deep[y * this.wide + x] = 1;
     this.decked = new Float32Array(this.wide * this.long);
-    for (const p of PIER) for (let y = p.z0 / CELL; y < p.z1 / CELL; y++) for (let x = p.x0 / CELL; x < p.x1 / CELL; x++) this.decked[y * this.wide + x] = p.h0;
+    for (const p of [...PIER, ferd.PLANK].filter((p) => this.pieces.includes(p))) for (let y = Math.floor(p.z0 / CELL); y < p.z1 / CELL; y++) for (let x = Math.floor(p.x0 / CELL); x < p.x1 / CELL; x++) this.decked[y * this.wide + x] = p.h0;
     for (const p of this.pieces) this.put('pieces', p, p.x0, p.z0, p.x1, p.z1);
     for (const t of this.trunks) this.plant(t);
     this.trunks = [];
@@ -357,7 +363,7 @@ export function trunksOf(race = true) {
     ...GIANTS.map(([x, z, , r]) => ({ x, z, r, top: 27, tree: true })),
     ...HOMES.map(([i, j, r]) => ({ x: GLADE.x + i * GLADE.tile, z: GLADE.z + j * GLADE.tile, r, top: 20, tree: true })),
     ...MUSHROOMS.flatMap(([x, z, r, h]) => shroom(x, z, r, land(x, z) + h)),
-    ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true }))] : []),
+    ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true })), ...ferd.CAPS.flatMap((c) => shroom(...c)), { x: ferd.TOWER.x, z: ferd.TOWER.z, r: ferd.TOWER.r, top: ferd.TOWER.top, tree: true }] : []),
   ];
 }
 

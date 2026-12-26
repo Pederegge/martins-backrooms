@@ -17,13 +17,17 @@ const LOOSE = 0.2;        // den neste i en løype treffer du nesten uansett hvo
 const SWIFT = 7.5;        // fortere bortover enn dette flyr du aldri
 const CLEAR = 0.9;        // så høyt over den neste soppen skal du være på toppen
 
+// Et vanlig hopp mot en sopp, et dekk eller en gren i nærheten rekker akkurat fram. Det gjelder også når du går ut over kanten mot en.
+const [NEXT, SURE] = [6.2, 0.92]; // så langt unna, i meter, og så rett mot det må du se
+const [SPRING, RUSH] = [5.6, 5.5]; // høyeste fart opp og bortover i et slikt hopp
+
 const { clamp } = THREE.MathUtils;
 
 export class Bounce {
   // targets er soppene: { x, z, r, top }. hit(spring) kalles når du spretter på noe.
   // after(spring) gir den neste i en løype, som du treffer også når du sikter dårlig.
-  constructor(game, bane, { targets = [], hit = () => {}, after = () => null } = {}) {
-    Object.assign(this, { game, bane, targets, hit, after, sink: 0, streak: 0, aloft: 9, drift: new THREE.Vector2(), push: 0, pull: 0 });
+  constructor(game, bane, { targets = [], hit = () => {}, after = () => null, reach = false } = {}) {
+    Object.assign(this, { game, bane, targets, hit, after, reach, sink: 0, streak: 0, aloft: 9, drift: new THREE.Vector2(), push: 0, pull: 0 });
   }
 
   // Farten du kommer med, og det armene gjør. Når du lander, er farten alt borte, så den huskes fra lufta.
@@ -61,16 +65,54 @@ export class Bounce {
     return best ?? spare;
   }
 
+  // Du hoppet, eller gikk ut over en kant: er det noe å lande på der du ser, kommer du dit.
+  leap(on) {
+    const { game, bane } = this;
+    const { arms, head, forward } = game;
+    const jumps = (arms.jumps ?? 0) + (game.jumps ?? 0);
+    const jumped = this.jumps !== undefined && jumps > this.jumps;
+    this.jumps = jumps;
+    const off = this.stood && !on;
+    const from = this.floor;
+    this.stood = on;
+    const ground = bane.groundAt(head.x, head.z);
+    if (on || head.y - ground < 1.6) this.floor = ground; // også når du står på knokene og er løftet litt opp
+    if (!jumped && !(off && game.byStick) || from === undefined || game.homing) return;
+    const level = Math.hypot(forward.x, forward.z);
+    if (level < 0.35) return;
+    let best = null;
+    for (const t of this.targets) {
+      const far = Math.hypot(t.x - head.x, t.z - head.z);
+      const edge = far - (t.r ?? 1.2);
+      if (far < 0.8 || edge > NEXT - 1.2 || (far < 2.7 && Math.abs(t.top - from) < 0.1)) continue; // det siste er dekket du står på
+      const straight = ((t.x - head.x) * forward.x + (t.z - head.z) * forward.z) / (far * level);
+      if (straight < SURE || (off && !jumped && t.top > from + 0.35)) continue;
+      const up = Math.sqrt(2 * GRAVITY * Math.max(0.35, t.top - from + 0.45));
+      if (up <= SPRING && straight - far * 0.03 > (best?.score ?? -9)) best = { t, far, up, score: straight - far * 0.03 };
+    }
+    if (!best) return;
+    const { t, far, up } = best;
+    const time = (up + Math.sqrt(Math.max(0, up * up - 2 * GRAVITY * (t.top - from)))) / GRAVITY;
+    const fast = Math.min(RUSH, far / time);
+    const [x, z] = [((t.x - head.x) / far) * fast, ((t.z - head.z) / far) * fast];
+    if (game.inVR) { arms.velocity.set(x, up, z); arms.flung = Math.max(0.01, fast); arms.propped = false; }
+    else { game.fallSpeed = -up; game.gliding = { x, z }; }
+    game.homing = true;
+    game.low += 0.06;
+    game.sound?.from('armslag', head.toArray(), { level: 0.5, rate: 1.1, reach: 2 });
+  }
+
   leave() { this.game.homing = false; }
 
   update(delta) {
     const { game, bane } = this;
     const { head, arms } = game;
-    if (game.trip || game.slings?.hanging || arms.climbing) { this.sink = this.streak = 0; game.homing = false; return; }
+    if (game.trip || game.slings?.hanging || arms.climbing) { this.stood = false; this.sink = this.streak = 0; game.homing = false; return; }
     const base = bane.groundAt(head.x, head.z);
     const on = game.low <= game.baseAt(head.x, head.z) + 0.05;
     const { aloft } = this;
     this.feel(delta, on);
+    if (this.reach) this.leap(on);
     if (!on) return;
     game.homing = false;
     const spring = bane.springAt(head.x, head.z, base);

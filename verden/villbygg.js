@@ -11,6 +11,7 @@ import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from
 import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
 import { leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
+import { buildFerd } from './villferdbygg.js';
 
 // Sola står fast mens den er oppe, og månen står et annet sted. Skyggene tegnes på nytt når de bytter, midt i skumringen.
 export const SUN = [-0.55, 0.62, -0.42];
@@ -593,6 +594,7 @@ export async function build(bane, renderer) {
     const [x, z] = [s.x - across[0] * e, s.z - across[1] * e];
     if (s.y < 13 && ground.at(x, z) > -0.4) trunk(pile, x, z, 0.3, ground.at(x, z) - 0.4, s.y + 1.6, n + 40, { sides: 8 });
   }
+  const ferd = bane.race ? buildFerd(chunks) : null; // soppene langs veiene i trærne
   const meshes = chunks.meshes(mats);
   const palms = [palmBark.mesh(mats.bark), fronds.mesh(cards(palm, { sway: 1, pale: 0.05, bright: 2.1 }))];
   const mushrooms = new Mushrooms();
@@ -611,7 +613,7 @@ export async function build(bane, renderer) {
   const king = idol(beasts, { at: [RUIN.x, RUIN.base + STORY * 5 + 1.5, RUIN.z + 1.7], size: 1.9, kind: 'stein', turn: Math.PI });
   const reach = 32;
   const meadow = new Meadow([sprouts(leaves, { reach }), sprouts(leaves, { reach, bright: 1.5 }), sprouts(leaves, { reach, bright: 1.7 }), sprouts(leaves, { reach })], reach);
-  group.add(floor(soil({ grass, litter, sand })), ...meshes, ...palms, mushrooms.mesh, ...(course ? [course.group] : []), gems, falls, king, meadow.group, water(lagoon(FOAM.uFoam.value)));
+  group.add(floor(soil({ grass, litter, sand })), ...meshes, ...palms, mushrooms.mesh, ...(course ? [course.group, ferd.mesh] : []), gems, falls, king, meadow.group, water(lagoon(FOAM.uFoam.value)));
   // Papegøyer på kanter og stolper, og sommerfugler der det er blomster.
   const perches = [...GIANTS.flatMap(([x, z, h]) => [[x - 3.8, h + 0.02, z - 1.2], [x + 3.8, h + 0.02, z + 1.4]]), [80.1, 0.82, 44.3], [82.3, 0.82, 56.3], [40, 11, 30], [57, 9, 17.5], [88, 9, 17], [RUIN.x - 3, RUIN.base + STORY * 5, RUIN.z - 3], [RUIN.x + 7.6, RUIN.base + STORY * 3, RUIN.z + 7.4], [73.4, 1.55, 80], [44, 5.2, 46.6]];
   const parrots = new Parrots(beasts, perches, 9);
@@ -629,7 +631,7 @@ export async function build(bane, renderer) {
   const middle = new THREE.Vector3(WIDE / 2, 4, LONG / 2);
   const shades = { sun: new Shade(renderer, casters, middle, SUN, 92), moon: null };
   shades.sun.scene.add(mushrooms.shade);
-  if (course) shades.sun.scene.add(course.caps.shade);
+  if (course) shades.sun.scene.add(course.caps.shade, ferd.shade);
   const knot = new THREE.IcosahedronGeometry(0.085, 1);
   knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
@@ -643,7 +645,7 @@ export async function build(bane, renderer) {
   };
   bane.vines = { grabbed, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
-  Object.assign(bane, { scenery: { course, mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
+  Object.assign(bane, { scenery: { course, ferd, mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
   let shade = shades.sun;
   bane.shine = (which) => { // bytter mellom sola og månen
     if (which === 'moon' && !shades.moon) { shades.moon = new Shade(renderer, [], middle, MOON, 92); shades.moon.scene = shades.sun.scene; }

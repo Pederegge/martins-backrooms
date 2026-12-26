@@ -1315,6 +1315,12 @@ export class Game {
     const lid = this.bane.airAt && !this.bane.airAt(...cell);
     const high = lid ? (this.bane.groundAt?.(at.x, at.z) ?? 0) - LID - eyes : top;
     if (this.low > high && !this.arms.propped && !this.arms.climbing) {
+      if (!this.inVR && !lid && this.low - high > 0.4) { // på skjerm faller du også ut over vannet som i luft
+        this.plummet = Math.min(FALLS, (this.plummet ?? 0) + GRAVITY * delta);
+        this.low = Math.max(high, this.low - this.plummet * delta);
+        return;
+      }
+      this.plummet = 0;
       if (!this.inVR || lid) this.low += (high - this.low) * Math.min(1, delta * 5);
       else if (velocity.y > 1 || this.low - high > 0.06) return; // du drar deg opp eller slenger deg ut av vannet, og faller ned igjen som i luft
       else if (velocity.y >= 0) this.low = high;

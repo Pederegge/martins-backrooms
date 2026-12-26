@@ -15,6 +15,8 @@ import { Nightfall } from './villnatt.js';
 import { Critters } from './villdyr.js';
 import { Race } from './villlop.js';
 import { CAPS, LANDS, VINES } from './villloype.js';
+import * as FERD from './villferd.js';
+import { Plunge } from './villstup.js';
 import { Gathering, Stuff } from './villsanking.js';
 import { Plank } from './villskilt.js';
 import { Stump } from './villstubbe.js';
@@ -24,7 +26,9 @@ export class Wilderness extends Secret {
   constructor(quest) {
     const { bane } = quest;
     bane.trunks = [];
-    super(quest, { hello: '', nuggets: [], slings: { list: [...ROPES, ...VINES], ...bane.vines } });
+    const lines = bane.race ? [...ROPES, ...VINES, ...FERD.VINES] : ROPES; // de nye veiene i trærne er bare her, ikke i de andre modusene
+    super(quest, { hello: '', nuggets: [], slings: { list: lines, ...bane.vines } });
+    this.tied = lines;
     this.hello = 'The jungle is yours!\nPlay, climb and build.';
     this.night = new Nightfall(this);
     this.bananas = new Bananas(this, (many) => this.foundBanana(many));
@@ -35,14 +39,19 @@ export class Wilderness extends Secret {
     this.hang(this.hut.swings);
     this.relamp();
     this.bounce = new Bounce(this.game, bane, {
-      targets: [...[...bane.all].filter((t) => t.bounce), ...LANDS],
-      hit: ({ x, z }) => { const i = MUSHROOMS.findIndex(([a, b]) => a === x && b === z); if (i >= 0) bane.scenery.mushrooms.hit(i, air.uTime.value); else { const n = CAPS.findIndex(([a, b]) => a === x && b === z); if (n >= 0) bane.scenery.course.caps.hit(n, air.uTime.value); } },
+      targets: [...[...bane.all].filter((t) => t.bounce), ...(bane.race ? [...LANDS, ...FERD.LANDS] : [])],
+      hit: ({ x, z }) => {
+        const { mushrooms, course, ferd } = bane.scenery;
+        for (const [list, seen] of [[MUSHROOMS, mushrooms], [CAPS, course?.caps], [FERD.CAPS, ferd]]) { const i = list.findIndex(([a, b]) => a === x && b === z); if (i >= 0) seen?.hit(i, air.uTime.value); }
+      },
+      reach: true,
       after: (spring) => this.race.after(spring, this.bounce.targets),
     });
     this.stump = new Stump(this, Boolean(this.game.journey?.target.first)); // før apene, så de vet at den står der
     this.tag = new Tag(this);
     this.critters = new Critters(this);
     this.race = new Race(this);
+    this.plunge = new Plunge(this);
     this.plank = new Plank(this.game, this.group);
   }
 
@@ -63,7 +72,7 @@ export class Wilderness extends Secret {
     slings.drop(false);
     slings.dispose();
     for (const m of [slings.mesh, slings.grips]) { m?.removeFromParent(); m?.geometry.dispose(); }
-    this.game.slings = this.slings = new Slings(this.game, this.group, [...ROPES, ...VINES, ...swings], this.bane.vines);
+    this.game.slings = this.slings = new Slings(this.game, this.group, [...this.tied, ...swings], this.bane.vines);
   }
 
   relamp() { if (this.hut) this.night.relamp(this.hut.lights); }
@@ -134,6 +143,7 @@ export class Wilderness extends Secret {
     this.stump.update(delta);
     this.critters.update(delta);
     this.race.update(delta);
+    this.plunge.update(delta);
     this.plank.update(delta, { lines: this.lines, keep: Boolean(this.race.lines), news: this.tag.lines ? `${this.lines[0]} ${parseInt(this.lines[1], 10)}` : `${this.bananas.size}` });
   }
 
@@ -143,6 +153,7 @@ export class Wilderness extends Secret {
     this.stump.leave();
     this.critters.dispose();
     this.race.dispose();
+    this.plunge.leave();
     this.plank.dispose();
     this.tag.dispose();
     this.night.leave();
