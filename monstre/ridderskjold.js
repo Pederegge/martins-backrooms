@@ -96,9 +96,18 @@ const material = (uniforms) => new THREE.ShaderMaterial({
 
 // Skinnet rundt det ferdige skjoldet: en myk krans og stråler, og ingenting midt på, så det aldri dekker for det du ser etter.
 const aura = (uniforms) => {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.7).translate(0, 0, -0.055), new THREE.ShaderMaterial({
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.7).translate(0, 0, -0.03), new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    // Dybden skyves 16 cm bort fra øyet, så lyset alltid ligger bak skjoldet, både forfra og bakfra.
+    vertexShader: /* glsl */`
+      varying vec2 vAt;
+      void main() {
+        vAt = position.xy;
+        vec4 at = modelViewMatrix * vec4(position, 1.0);
+        vec4 away = projectionMatrix * vec4(at.xyz * (1.0 + 0.16 / max(length(at.xyz), 0.05)), 1.0);
+        gl_Position = projectionMatrix * at;
+        gl_Position.z = away.z / away.w * gl_Position.w;
+      }`,
     fragmentShader: /* glsl */`
       uniform float uHoly, uTime, uFlash; varying vec2 vAt;
       void main() {
