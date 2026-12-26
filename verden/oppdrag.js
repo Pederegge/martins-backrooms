@@ -179,8 +179,9 @@ export class Quest {
       const z = (t.y + 0.5) * CELL;
       return new THREE.Vector3(x, bane.groundAt(x, z) + h - (bane.waterAt(t.x, t.y) === 4 ? SEA : 0), z);
     };
-    // På kartene i spillet ligger tingene på nye steder hver gang, men de flytter seg ikke mens du holder på.
-    if (bane.key && !this.places.has(bane.key)) this.places.set(bane.key, [...newSpots(bane)].map(([t, at]) => [bane.things.indexOf(t), at]));
+    // På kartene i spillet ligger tingene på nye steder hver gang. De flytter seg ikke om du bare er en tur i en hemmelig verden, eller mens du leter etter nøkkelen.
+    const kept = this.visit?.key === bane.key || (bane.key === 'martins-kart' && this.started && !this.key);
+    if (bane.key && !(kept && this.places.has(bane.key))) this.places.set(bane.key, [...newSpots(bane)].map(([t, at]) => [bane.things.indexOf(t), at]));
     for (const [i, at] of this.places.get(bane.key) ?? []) Object.assign(bane.things[i], at);
     let n = 0;
     let pearls = 0;
@@ -189,15 +190,15 @@ export class Quest {
     if (pearlsIn(bane)) this.dive = new Dive(this);
     if (bane.key === 'havet' && this.core) bane.things.find((t) => t.type === 'portal').to = 'ruinbyen'; // en eldre tur der husene er unnagjort
     for (const t of bane.things) {
-      if (t.type === 'bit' && n < PIECES) this.addItem('bit', at(t, 0.55), n++);
-      if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill);
+      if (t.type === 'bit' && n < PIECES) this.addItem('bit', at(t, 0.55), n++).thing = t;
+      if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill).thing = t;
       if (t.type === 'liv') {
         // Der det ikke ligger et liv, kan det av og til ligge en bue i stedet.
-        if (!this.single && (!bane.key || Math.random() < LUCK(bane.key))) this.addItem('liv', at(t, 0.55));
+        if (!this.single && (!bane.key || Math.random() < LUCK(bane.key))) this.addItem('liv', at(t, 0.55)).thing = t;
         else if (BOWS.includes(bane.key) && !this.items.some((i) => i.kind === 'bue') && Math.random() < BOW) this.addItem('bue', at(t, 0.75));
       }
       if (t.type === 'perle') this.addItem('perle', at(t, 0.7), pearls++);
-      if (t.type === 'celle') this.addItem('celle', at(t, 0.55), cells++);
+      if (t.type === 'celle') this.addItem('celle', at(t, 0.55), cells++).thing = t;
       if (t.type === 'sverddel') this.addItem('sverddel', at(t, 0.6));
       if (t.type === 'sverd' && game.wave && !bane.chapter) {
         this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)), this.midway?.wave, this.midway ?? {});
@@ -252,6 +253,31 @@ export class Quest {
       game.veil.visible = true;
       game.veil.material.opacity = 1;
     } else if (!met && !wakes && !bed) this.greet();
+  }
+
+  // Alle livene er brukt opp. Det du ikke har tatt, ligger på nye steder når banen begynner på nytt.
+  scatter() {
+    const { bane } = this;
+    const spots = newSpots(bane);
+    if (!bane.key || !spots.size) return;
+    this.places.set(bane.key, [...spots].map(([t, at]) => [bane.things.indexOf(t), at]));
+    this.boxes.dispose();
+    for (const item of this.items) {
+      const at = spots.get(item.thing);
+      if (!at) continue;
+      Object.assign(item.thing, at);
+      const [x, z] = [(at.x + 0.5) * CELL, (at.y + 0.5) * CELL];
+      this.move(item, x, bane.groundAt(x, z) + 0.55 - (bane.waterAt(at.x, at.y) === 4 ? SEA : 0), z);
+    }
+    this.boxes = new Hidden(this);
+  }
+
+  // Flytter en ting og lyset rundt den.
+  move(item, x, y, z) {
+    item.home.set(x, y, z);
+    item.mesh.position.copy(item.home);
+    const { place } = item.halo.geometry.attributes;
+    item.halo.position.set(x - place.getX(0), 0, z - place.getZ(0));
   }
 
   // Det du hadde med deg da du kom til banen. Er alle livene brukt opp, begynner banen på nytt med akkurat dette.
@@ -313,6 +339,7 @@ export class Quest {
     this.fillSlots();
     this.lightPod();
     this.hideCore();
+    this.scatter();
     this.boxes.reset();
     this.dive?.reset();
     this.chapter?.reset();
