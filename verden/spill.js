@@ -422,8 +422,8 @@ export class Game {
       }
       if (source.handedness === 'left' || source.handedness === 'right') this.gripping[source.handedness === 'left' ? 'L' : 'R'] = Boolean(pad.buttons[1]?.pressed);
       if (source.handedness === 'left' || source.handedness === 'right') this.cling(source.handedness === 'left' ? 'L' : 'R', Boolean(pad.buttons[0]?.pressed));
-      // B og Y er lyset. A bruker en evne, og X bytter evne.
-      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, 'pressLight'], ...(source.handedness === 'left' ? [[0, 'pressFire']] : [])];
+      // B og Y er lyset, men Y lader når du har pistolen. A bruker en evne, og X bytter evne.
+      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, source.handedness === 'left' && this.pressLoad ? 'pressLoad' : 'pressLight'], ...(source.handedness === 'left' ? [[0, 'pressFire']] : [])];
       for (const [button, press] of names) {
         const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging.L);
         const key = `${press}-${source.handedness}`;
@@ -447,7 +447,7 @@ export class Game {
   // Har hånden noe i seg, holder den det og ikke deg.
   laden(side) {
     const { chapter, lobby, smash } = this.quest ?? {};
-    return Boolean(chapter?.throwing?.held?.[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hammer?.side === side || this.banner?.side === side || (side === 'R' && this.launcher?.owned) || (side === 'L' && this.loose?.held));
+    return Boolean(chapter?.throwing?.held?.[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hammer?.side === side || this.banner?.side === side || (side === 'R' && (this.launcher?.owned || this.racking || this.blaster?.wants)) || (side === 'L' && this.loose?.held));
   }
 
   // Hvor kontrollerne er akkurat nå, sett fra stuegulvet, og hvilken vei de peker.
