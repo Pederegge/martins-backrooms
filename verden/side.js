@@ -245,7 +245,6 @@ $('mac').addEventListener('click', () => {
 
 // --- Måleren. Den er av til noen slår den på her, og da er ikke koden lastet heller. ---
 
-const testing = new URLSearchParams(location.search).has('test'); // på testsiden er den alltid på, uten tall foran øynene
 let measuring = null; // maaler.js
 
 function drawMeter() {
@@ -271,7 +270,7 @@ function wipe() {
 
 async function startMeter() {
   measuring ??= await import('./maaler.js');
-  game.meter ??= new measuring.Meter(game, () => $('version').textContent, testing);
+  game.meter ??= new measuring.Meter(game, () => $('version').textContent, TESTING); // på testdager er den alltid på, uten tall foran øynene
   drawMeter();
 }
 
@@ -330,7 +329,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 drawKeys();
-try { if (testing || localStorage.getItem(METER)) startMeter().catch(() => {}); } catch { /* da er den av */ }
+try { if (TESTING || localStorage.getItem(METER)) startMeter().catch(() => {}); } catch { /* da er den av */ }
 await findSaved();
 await first();
 await fetchModes();
