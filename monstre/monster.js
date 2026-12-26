@@ -115,7 +115,6 @@ export class Monster {
     this.armour = this.kind.armour ?? 0;
     this.poise = poiseOf(this.kind); // hvor mye som skal til før det mister balansen
     this.opened = this.roar = 0;
-    this.whole = null;   // styrken en boss hadde da kampen begynte
     this.fury = this.due = false;
     this.trick = null;
     this.arm(true);
@@ -209,11 +208,11 @@ export class Monster {
       return false;
     }
     const boss = this.kind.health >= BIG;
-    if (boss) this.whole ??= this.health;
+    const had = this.health;
     this.health -= (1 + power * 0.5) * force;
     // En boss blir alltid rasende før den kan slås.
-    if (boss && !this.fury && this.health < HALF * this.whole) {
-      this.health = Math.max(this.health, 0.8 * HALF * this.whole);
+    if (boss && !this.fury && this.health < HALF * this.kind.health) {
+      this.health = Math.max(this.health, Math.min(had, 0.8 * HALF * this.kind.health));
       this.fury = this.due = true;
     }
     this.shove(x, z, (0.75 + 0.12 * power) * dizzy); // ikke lenger enn at du kan slå en gang til

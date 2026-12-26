@@ -1070,8 +1070,9 @@ export class HuntGame extends Game {
     this.world.arena?.cheer(5);
     this.crowd.slam({ x: m.hunter.x, z: m.hunter.z }, 2.2 * m.kind.size, 5); // bare støv og en bølge. Den skader ikke
     const { pace } = this.crowd;
-    Object.assign(pace, { pause: 0.7 * pace.pause, windup: 0.92 * pace.windup });
-    const { calls = [] } = m.kind;
+    const again = pace.angry; // har du mistet et liv underveis, blir den ikke enda raskere
+    if (!again) Object.assign(pace, { angry: true, pause: 0.7 * pace.pause, windup: 0.92 * pace.windup });
+    const calls = again ? [] : m.kind.calls ?? [];
     const free = calls.filter((k) => m.figures[k]);
     if (free.length) { this.queue.push(...free); this.most = Math.min(PACKED, (this.most ?? 1) + free.length); }
     this.say?.('Now it is angry!', 2.5);
@@ -1085,7 +1086,7 @@ export class HuntGame extends Game {
     const alive = this.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0);
     const what = loose.handle(delta, {
       hand: this.inVR ? hands.L : null, grip: this.gripping.L, press: this.pressed && !this.bow.owned, camera: this.camera, head: this.head, forward: this.forward,
-      targets: alive.map((m) => (m.opened > 0 ? m.weak.clone() : new THREE.Vector3(m.hunter.x, m.root.position.y + 0.8 * m.kind.size, m.hunter.z))),
+      targets: alive.filter((m) => !this.bane.wallsBetween(this.head.x, this.head.z, m.hunter.x, m.hunter.z)).map((m) => (m.opened > 0 ? m.weak.clone() : new THREE.Vector3(m.hunter.x, m.root.position.y + 0.8 * m.kind.size, m.hunter.z))),
     });
     this.pressed = false;
     if (what === 'tatt') { this.shudder(0.7, 90, 'L'); this.flat('klikk', 0.5, 0.8); this.advise('kast', this.inVR ? 'Throw it!' : 'T: throw it!', 2.5); }
