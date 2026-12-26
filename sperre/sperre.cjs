@@ -3,6 +3,7 @@
 //   node sperre/sperre.cjs [commit]        alt, rundt fire minutter
 //   node sperre/sperre.cjs --raskt [commit] bare filene, noen sekunder
 const { execFileSync, spawn } = require('child_process');
+const { createHash } = require('crypto');
 const fs = require('fs'), path = require('path'), os = require('os');
 const args = process.argv.slice(2), fast = args.includes('--raskt'), ref = args.find((a) => !a.startsWith('--')) || 'HEAD';
 const REPO = path.join(__dirname, '..'), STORE = process.env.SPERRE || '/tmp/sperre';
@@ -63,7 +64,9 @@ function files(now, before) {
 
 // Måler alle stedene i en utgave og tar bilder. Gjøres én gang per commit.
 async function places(sha) {
-  const dir = path.join(STORE, 'bilder', sha.slice(0, 10));
+  // Endres prøven, må det gamle måles på nytt med den nye.
+  const how = createHash('sha1').update(['maal.cjs', 'lib.cjs', 'inni.js', 'briller.js'].map((f) => fs.readFileSync(path.join(__dirname, f))).join('')).digest('hex').slice(0, 6);
+  const dir = path.join(STORE, 'bilder', `${sha.slice(0, 10)}-${how}`);
   if (fs.existsSync(path.join(dir, 'ferdig'))) return dir;
   fs.rmSync(dir, { recursive: true, force: true });
   const said = await run(tree(sha), [0, 1, 2, 3].map((part) => [part, 'maal.cjs', [part, 4, dir], 240]));
