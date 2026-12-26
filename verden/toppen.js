@@ -28,9 +28,10 @@ const EVENING = [4, 0];                  // solnedgangen, se HOURS i toppdogn.js
 const [DARK, FAST] = [7, 90];           // og så fort det blir mørkt når den kommer
 const [CALLED, FLEES] = [3.4, 4.2];      // sekunder etter at den kommer: vennene roper, og løper mot deg
 const EDGE = MAIN.z0 + 3.4;              // lenger ut enn hit kommer du ikke i vinden
+const CLEAR = 32.8;                      // her er det bare himmel over deg
 const HANGS = 12;                        // så mye lavere enn ellers henger skipet, så du ser det fra paviljongen
 const CATCHES = { x: 56, y: 37.5 };      // og her ser du deg selv i strålen utenfra
-const REACHES = [11, 6.6, 3];            // så langt fra deg hver av dem rekker før de blir tatt
+const REACHES = [6.4, 3, 0.4];           // så langt fra enden av brua hver av dem rekker før de blir tatt
 const [HELPS, STUCK] = [12, 45];
 const smooth = THREE.MathUtils.smoothstep;
 // Høyden på brua og dekkene i hver ende av den.
@@ -198,9 +199,10 @@ export class Summit extends Raid {
       if (taken > CALLED && !this.cried) { this.cried = true; const pip = this.who(PIP); if (pip) chatter(game, pip, 'hjelp'); }
       return null;
     }
-    this.nearest = Math.max(this.nearest, Math.min(game.head.z, this.edge)); // de vil helt bort til deg
+    this.nearest = Math.max(this.nearest, Math.min(game.head.z + 1.4, this.edge)); // de vil helt bort til deg
     for (const m of mates) {
       if (m.risen !== undefined) continue;
+      this.light(m, 0.55 * smooth(taken, 7.2, 8.4));
       if (m.act?.name === 'arc') continue;
       m.flight = this.down(m, [56 + 0.4 * (m.id - 1), this.nearest + REACHES[m.id]], 5.4 - 0.7 * (PIP - m.id), { act: m.id === BO ? 'shield' : 'reach', more: { from: { x: this.spot.x, z: this.spot.y, y: m.chimp.ground + 5 }, to: game.head } }) ?? m.flight;
     }
@@ -233,6 +235,15 @@ export class Summit extends Raid {
       if (this.gust < 0) { this.gust = 1.4; game.shudder?.(0.5, 200); game.sound?.from('susing', [game.head.x, game.head.y, game.head.z + 2], { level: 1.2, reach: 5 }); this.chapter.top.look.bits.burst({ x: game.head.x, y: game.head.y - 0.4, z: game.head.z + 1.2 }, 16, 0.8, 1.2); }
     }
     super.stumble(delta);
+  }
+
+  // Taket på paviljongen er over deg, så strålen drar deg ut på brua før det går rett opp.
+  draw(delta) {
+    const { game } = this;
+    const want = CLEAR - game.head.z;
+    if (want > 0) game.body.position.z += Math.min(want, 3.6 * delta);
+    game.body.updateMatrixWorld(true);
+    game.head.setFromMatrixPosition(game.camera.matrixWorld);
   }
 
   take(delta) {

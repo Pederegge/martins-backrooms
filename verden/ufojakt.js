@@ -63,7 +63,7 @@ export class Raid {
   // UFO-en lages først når du går bort til stubben, så den er klar når du er oppe.
   ship() {
     const { group } = this;
-    this.game.sound?.score?.heart('spill'); // hentes nå, så musikken er klar når den kommer
+    for (const theme of ['ufo', 'tatt']) this.game.sound?.score?.heart(theme); // hentes nå, så musikken er klar når den kommer
     this.ufo = new Ufo(group);
     this.shine = new THREE.Mesh(new THREE.PlaneGeometry(2 * SHINE, 2 * SHINE, 10, 10).rotateX(-Math.PI / 2), shader({ uBeam: { value: 0 } }, `uniform float uBeam; void main() {
       float r = length(vUv * 2.0 - 1.0);
@@ -96,6 +96,7 @@ export class Raid {
       const { chimp } = m;
       if (m.risen !== undefined) {
         if (!m.shown) { m.shown = true; inBeam(chimp); }
+        this.light(m, 1);
         // Oppover i strålen, mens den spreller.
         m.risen += delta;
         chimp.ground += delta * (1 + 9 * m.risen);
@@ -113,6 +114,14 @@ export class Raid {
     const free = mates.filter((m) => m.risen === undefined);
     if (this.phase === 'snatches' && this.since > LAST) for (const m of free) m.risen = 0;
     return free.sort((a, b) => gap(a, { x: spot.x, z: spot.y }) - gap(b, { x: spot.x, z: spot.y }))[0] ?? null;
+  }
+
+  // Strålen er så lys at en venn foran den bare blir en skygge, så den får lys fra din side også.
+  light({ x, z, chimp: { figure, ground } }, much) {
+    const { x: hx, z: hz } = this.game.head;
+    const far = Math.hypot(hx - x, hz - z) || 1;
+    figure.uniforms.uLamp.value.set(1.5, 1.9, 1.8).multiplyScalar(much);
+    figure.uniforms.uLampAt.value.set(x + (1.6 * (hx - x)) / far, ground + 1.3, z + (1.6 * (hz - z)) / far);
   }
 
   next(phase) { this.phase = phase; this.since = 0; }
@@ -240,6 +249,7 @@ export class Raid {
     const { game } = this;
     this.lifted += delta;
     this.toward(game.head, 6, delta);
+    this.draw?.(delta);
     game.low = this.stood + RISEN * Math.min(1, this.lifted / LIFT) ** 1.7;
     game.body.position.y = game.low;
   }
