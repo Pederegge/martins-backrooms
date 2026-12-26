@@ -1,183 +1,223 @@
-// Ridderskjoldet på venstre underarm i arenaen: langt og spisst nederst, som ridderne på hest hadde, med en ape i gull på grønn emalje.
-// Holder du det mellom deg og den som slår, tar det imot slaget. Det sitter på armen, så hånden er ledig til blasteren.
-// I brillene løftes armen foran deg, og på skjermen holdes X inne.
+// Skjoldet spilleren finner: et høyt ridderskjold med apeansikt, glorie og vinger, spent fast utenpå venstre underarm med to reimer.
+// Holder du det mellom deg og den som slår, tar det imot. Tar du imot for mye på rad, blir du slått ut av balanse selv.
+// Slår du med det, mister fienden pusten et øyeblikk. I brillene slår du med armen. På skjermen holder du X inne og klikker.
+// Det første er av jern og tåler lite. For hver del du finner, blir mer av det gull, og det tåler ett slag til.
+// Formen lages i verktoy/lag_ridderskjold.py. Der er x langs armen, y opp og z ut fra den, og armen ligger ARM bak skjoldet.
 import * as THREE from 'three';
-import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import * as look from '../verden/flater.js';
+import { loadFigure } from './figur.js';
 
-const [WIDE, TALL, BENT] = [0.40, 0.62, 0.075]; // bredden, høyden og hvor mye det buer, i meter
-const HOLDS = 4;         // så mange slag tar det før armen må hvile
-const EACH = 2.6;        // sekunder før det tåler ett til
-const TIRED = 5;         // og så lenge er det nede når alle er brukt opp
+const FILE = './figurer/ridderskjold.glb';
+const ARM = 0.066;       // fra midten av armen og ut til skjoldet, i meter
+const HOLDS = 1;         // så mange slag på rad tar det, og ett til for hver del du har funnet. Så mister du balansen
+const FULL = 4;          // så mange deler til det er ferdig pyntet. Etter det blir det bare sterkere
+const EACH = 3.2;        // sekunder uten slag før det tåler ett til
+const TIRED = 4.5;       // så lenge er armen nede når det ble for mye
 const SHOWN = 2.6;       // så lenge vises det fram foran deg når du får det, før det setter seg på armen
-const FACES = 0.45;      // så rett mot den som slår må det vende
-const COVER = 0.52;      // så langt fra linja mellom øynene dine og den kan midten være
-const CATCH = 0.36;      // og så nær midten tar det kuler
+const FACES = 0.6;       // så rett mot den som slår må det vende
+const COVER = 0.42;      // så langt fra linja mellom øynene dine og den kan midten være
+const CATCH = 0.33;      // og så nær midten tar det kuler
+const BASH = 2.1;        // så fort må skjoldet gå for å slå noen, i meter i sekundet
+const FAR = 0.16;        // og så langt i samme retning
+const AGAIN = 0.7;       // sekunder mellom hvert slag med det
+const THRUST = 0.32;     // så lenge varer slaget på skjermen
+export const REACH = 0.42; // så langt fra midten når slaget, i tillegg til hvor tykk fienden er
 
 const [a, b, c, side, up, out] = Array.from({ length: 6 }, () => new THREE.Vector3());
 const basis = new THREE.Matrix4();
 const turn = new THREE.Quaternion();
+const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
-// Halve bredden i høyden v, der 0 er toppen og 1 er spissen.
-const half = (v) => (WIDE / 2) * (v < 0.12 ? 0.80 + 0.20 * Math.sin((v / 0.12) * Math.PI / 2) : v < 0.38 ? 1 : Math.sqrt(Math.max(0, 1 - ((v - 0.38) / 0.62) ** 2.1)) ** 1.25);
-const height = (u, v) => TALL * (0.42 - v) + 0.035 * (1 - u * u) * Math.max(0, 1 - v / 0.15);
-const place = (u, v, lift = 0) => { const x = u * half(v); return new THREE.Vector3(x, height(u, v), lift - BENT * (x / (WIDE / 2)) ** 2 - 0.05 * (v - 0.4) ** 2); };
+const material = (uniforms) => new THREE.ShaderMaterial({
+  uniforms,
+  vertexShader: `varying vec3 vN, vWorld; varying vec2 vAt; varying mat3 vTurn;
+    void main() { vAt = uv; vTurn = mat3(modelMatrix); vN = vTurn * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D uMap, uWay, uKind, uNoise; uniform vec3 uSix[6]; uniform float uOn, uFlash, uLevel;
+    varying vec3 vN, vWorld; varying vec2 vAt; varying mat3 vTurn;
+    ${look.FINISH}
+    ${look.AROUND}
+    void main() {
+      vec3 n = normalize(vN), view = normalize(cameraPosition - vWorld), c, lit = vec3(0.0);
+      float metal, rough;
+      if (vAt.x < 1.5) {
+        // Forsiden: retningen ligger ferdig i bildet, sett fra skjoldet selv.
+        n = normalize(vTurn * (texture2D(uWay, vAt).xyz * 2.0 - 1.0));
+        c = pow(texture2D(uMap, vAt).rgb, vec3(2.2));
+        vec3 kind = texture2D(uKind, vAt).rgb;
+        metal = step(0.25, kind.r); rough = kind.g;
+        // Delene du ikke har ennå, er av jern: først blir kanten gull, så ansiktet og slyngene, og til slutt glorien og vingene.
+        float iron = kind.r > 0.85 ? step(uLevel, 3.5) : kind.r > 0.675 ? step(uLevel, 2.5) : kind.r > 0.53 ? step(uLevel, 1.5) : 0.0;
+        c = mix(c, (0.035 + 0.42 * dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.92, 0.95, 1.05), iron);
+        c *= 1.0 - 0.1 * max(0.0, 4.0 - uLevel) * metal * (1.0 - iron);
+        rough = min(1.0, rough + 0.14 * iron);
+        float glow = kind.b * kind.b;
+        lit = c * glow * (2.6 * uOn * min(1.0, 0.03 + 0.11 * (uLevel - 1.0) * (uLevel - 1.0)) + 5.0 * uFlash);
+        c *= 1.0 - min(1.0, glow * 8.0);
+      } else if (vAt.x < 3.5) {
+        vec2 p = vAt * vec2(9.0, 6.0);
+        float grain = texture2D(uNoise, p).r * 0.6 + texture2D(uNoise, p * 3.1).g * 0.4;
+        c = mix(vec3(0.030, 0.013, 0.006), vec3(0.135, 0.060, 0.026), grain);
+        metal = 0.0; rough = 0.62;
+      } else { c = vec3(0.55, 0.33, 0.12); metal = 1.0; rough = 0.3; }
+      vec3 q = n * n;
+      vec3 light = q.x * (n.x > 0.0 ? uSix[0] : uSix[1]) + q.y * (n.y > 0.0 ? uSix[2] : uSix[3]) + q.z * (n.z > 0.0 ? uSix[4] : uSix[5]);
+      vec3 r = reflect(-view, n);
+      vec3 rq = r * r;
+      vec3 room = rq.x * (r.x > 0.0 ? uSix[0] : uSix[1]) + rq.y * (r.y > 0.0 ? uSix[2] : uSix[3]) + rq.z * (r.z > 0.0 ? uSix[4] : uSix[5]);
+      // Metallet drar mot varmt og hvitt, så gull er gull også i blått lys.
+      light = mix(light, dot(light, vec3(0.35, 0.5, 0.15)) * vec3(1.12, 1.0, 0.86), 0.65);
+      room = mix(room, dot(room, vec3(0.35, 0.5, 0.15)) * vec3(1.12, 1.0, 0.86), 0.65);
+      float edge = pow(1.0 - max(dot(n, view), 0.0), 4.0);
+      vec3 tint = mix(vec3(0.035 + 0.30 * edge * (1.0 - rough)), c + (1.0 - c) * edge * 0.6, metal);
+      vec3 o = c * light * mix(1.15, 0.85, metal);
+      o += tint * (around(r, rough) * 1.7 + room * 1.3);
+      o += tint * light * pow(max(dot(r, normalize(vec3(0.25, 1.0, 0.2))), 0.0), mix(60.0, 8.0, rough)) * 2.2;
+      o *= mix(0.45, 1.0, uOn);
+      gl_FragColor = vec4(finish(o + lit), 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
 
-// Skiltet malt på et ark: grønn emalje i to toner, gullkant, apen med krone og tre bananer.
-function paint() {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: 768 });
-  const pen = canvas.getContext('2d');
-  const gold = '#d9a441';
-  pen.fillStyle = '#0e4b3f';
-  pen.fillRect(0, 0, 512, 768);
-  pen.fillStyle = '#176a56';
-  pen.beginPath(); pen.moveTo(256, 0); pen.lineTo(512, 0); pen.lineTo(512, 768); pen.lineTo(256, 768); pen.fill();
-  // Et lyst bånd på skrå hver vei, som et tak over apen.
-  pen.strokeStyle = '#e9dfc2';
-  pen.lineWidth = 34;
-  pen.beginPath(); pen.moveTo(-20, 560); pen.lineTo(256, 420); pen.lineTo(532, 560); pen.stroke();
-  pen.strokeStyle = gold;
-  pen.lineWidth = 7;
-  for (const d of [-22, 22]) { pen.beginPath(); pen.moveTo(-20, 560 + d); pen.lineTo(256, 420 + d); pen.lineTo(532, 560 + d); pen.stroke(); }
-  const disc = (x, y, rx, ry, colour) => { pen.fillStyle = colour; pen.beginPath(); pen.ellipse(x, y, rx, ry, 0, 0, 7); pen.fill(); };
-  // Apen.
-  for (const s of [-1, 1]) { disc(256 + s * 104, 252, 42, 48, gold); disc(256 + s * 106, 254, 22, 28, '#0e4b3f'); }
-  disc(256, 238, 98, 96, gold);
-  disc(256, 306, 78, 54, gold);
-  pen.fillStyle = '#0e4b3f';
-  for (const s of [-1, 1]) { disc(256 + s * 38, 236, 17, 22, '#0e4b3f'); disc(256 + s * 13, 292, 6, 5, '#0e4b3f'); }
-  pen.strokeStyle = '#0e4b3f';
-  pen.lineWidth = 9;
-  pen.lineCap = 'round';
-  pen.beginPath(); pen.arc(256, 296, 44, 0.5, Math.PI - 0.5); pen.stroke();
-  pen.beginPath(); pen.moveTo(206, 202); pen.quadraticCurveTo(232, 186, 250, 206); pen.moveTo(306, 202); pen.quadraticCurveTo(280, 186, 262, 206); pen.stroke();
-  // Krona.
-  pen.fillStyle = '#f0c766';
-  pen.beginPath(); pen.moveTo(178, 156); pen.lineTo(166, 74); pen.lineTo(214, 112); pen.lineTo(256, 56); pen.lineTo(298, 112); pen.lineTo(346, 74); pen.lineTo(334, 156); pen.closePath(); pen.fill();
-  disc(256, 134, 10, 10, '#0e4b3f');
-  // Bananene.
-  for (const [x, y, r] of [[178, 590, -0.5], [334, 590, 0.5], [256, 662, 0]]) {
-    pen.save(); pen.translate(x, y); pen.rotate(r); pen.fillStyle = '#e8bd4e';
-    pen.beginPath(); pen.moveTo(-46, -20); pen.quadraticCurveTo(0, 52, 46, -20); pen.quadraticCurveTo(0, 14, -46, -20); pen.fill(); pen.restore();
-  }
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  return map;
+// Bare selve skjoldet, til å ligge på bakken før du tar det. level er hvor mange deler det har.
+export function kiteMesh(level = 1, uniforms = kiteUniforms(level)) {
+  const root = new THREE.Group();
+  loadFigure(FILE).then((file) => {
+    const from = file.scene.getObjectByName('Ridderskjold');
+    const old = from.userData.original ??= from.material;
+    for (const t of [old.map, old.normalMap, old.roughnessMap]) { t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; }
+    Object.assign(uniforms, { uMap: { value: old.map }, uWay: { value: old.normalMap }, uKind: { value: old.roughnessMap } });
+    root.add(new THREE.Mesh(from.geometry, material(uniforms)));
+  }).catch(console.error);
+  return root;
 }
 
-function face() {
-  const [across, down] = [12, 22];
-  const [points, uvs, index] = [[], [], []];
-  for (let j = 0; j <= down; j++) for (let i = 0; i <= across; i++) {
-    const [u, v] = [(i / across) * 2 - 1, (j / down) * 0.996];
-    const p = place(u, v);
-    points.push(p.x, p.y, p.z);
-    uvs.push(0.5 + p.x / WIDE, 1 - v);
-    if (i < across && j < down) { const k = j * (across + 1) + i; index.push(k, k + across + 1, k + 1, k + 1, k + across + 1, k + across + 2); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  g.setIndex(index);
-  g.computeVertexNormals();
-  return g;
-}
-
-// Kanten, naglene og reimene bak.
-function metal() {
-  const edge = [];
-  for (let i = 0; i <= 10; i++) edge.push(place(-1 + i / 5, 0, 0.004));
-  for (let j = 1; j <= 20; j++) edge.push(place(1, (j / 20) * 0.996, 0.004));
-  for (let j = 19; j > 0; j--) edge.push(place(-1, (j / 20) * 0.996, 0.004));
-  const parts = [new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge, true, 'catmullrom', 0.1), 90, 0.0115, 7, true)];
-  for (const [u, v] of [[-0.82, 0.08], [0.82, 0.08], [-0.86, 0.32], [0.86, 0.32], [-0.8, 0.56], [0.8, 0.56], [0, 0.9]]) parts.push(new THREE.SphereGeometry(0.011, 8, 5).scale(1, 1, 0.6).translate(...place(u, v, 0.004).toArray()));
-  for (const y of [0.09, -0.07]) parts.push(new THREE.TorusGeometry(0.052, 0.009, 5, 14, Math.PI).rotateX(-Math.PI / 2).rotateZ(Math.PI / 2).translate(0, y, -0.02));
-  return mergeGeometries(parts.map((g) => { g.deleteAttribute('uv'); return g; }));
-}
+const kiteUniforms = (level = 1) => ({ ...look.shared, uSix: { value: SIX.map(() => new THREE.Vector3(0.3, 0.27, 0.23)) }, uOn: { value: 1 }, uFlash: { value: 0 }, uLevel: { value: level } });
 
 export class Kite {
   constructor(scene) {
+    this.uniforms = kiteUniforms();
     this.group = new THREE.Group();
-    this.uniforms = { ...look.shared, uMap: { value: paint() }, uLight: { value: new THREE.Vector3(0.62, 0.54, 0.44) }, uOn: { value: 1 }, uFlash: { value: 0 } };
-    this.front = new THREE.Mesh(face(), new THREE.ShaderMaterial({
-      uniforms: this.uniforms, side: THREE.DoubleSide,
-      vertexShader: 'varying vec3 vN, vWorld; varying vec2 vUv2; void main() { vUv2 = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: /* glsl */`
-        uniform sampler2D uMap, uNoise; uniform vec3 uLight; uniform float uOn, uFlash; varying vec3 vN, vWorld; varying vec2 vUv2;
-        ${look.FINISH}
-        ${look.AROUND}
-        void main() {
-          vec3 n = normalize(vN), view = normalize(cameraPosition - vWorld);
-          bool inside = !gl_FrontFacing;
-          if (inside) n = -n;
-          float grit = texture2D(uNoise, vUv2 * vec2(1.3, 2.0)).r * 0.6 + texture2D(uNoise, vUv2 * vec2(5.0, 7.5)).g * 0.4;
-          vec3 c = texture2D(uMap, vUv2).rgb;
-          float gold = smoothstep(0.12, 0.3, c.r - c.b);
-          // Riper gjennom emaljen, helt ned til stålet.
-          float cut_ = smoothstep(0.035, 0.0, abs(texture2D(uNoise, vec2(vUv2.x * 0.7 + vUv2.y * 0.9, vUv2.y * 0.12)).r - 0.5)) * smoothstep(0.52, 0.66, grit);
-          c = mix(c, vec3(0.42, 0.42, 0.40), cut_);
-          float shine = max(gold, cut_);
-          if (inside) { c = mix(vec3(0.17, 0.09, 0.05), vec3(0.32, 0.19, 0.10), texture2D(uNoise, vec2(vUv2.x * 6.0, vUv2.y * 0.6)).r); shine = 0.0; }
-          float top = 0.72 + 0.35 * n.y;
-          vec3 r = reflect(-view, n);
-          float spark = pow(max(dot(r, normalize(vec3(0.2, 1.0, 0.15))), 0.0), 40.0);
-          float rim = pow(1.0 - max(dot(n, view), 0.0), 4.0);
-          vec3 o = c * uLight * 1.7 * top * (0.65 + 0.7 * grit) * (1.0 - 0.45 * shine);
-          if (!inside) o += around(r, mix(0.22, 0.45, grit)) * mix(vec3(0.10 + 0.5 * rim), c, shine) * (0.5 + 0.5 * shine) + uLight * spark * (0.4 + 0.6 * shine);
-          o *= mix(0.35, 1.0, uOn);
-          o += (inside ? vec3(0.0) : vec3(1.0, 0.72, 0.28) * gold) * (0.10 * uOn + 1.6 * uFlash);
-          gl_FragColor = vec4(finish(o), 1.0);
-          #include <colorspace_fragment>
-        }`,
-    }));
-    this.trim = new THREE.Mesh(metal(), look.prop('#c9963c', { light: [0.66, 0.56, 0.44], shine: 0.95 }));
-    this.group.add(this.front, this.trim);
     this.group.visible = false;
     scene.add(this.group);
     this.middle = new THREE.Vector3();
+    this.facing = new THREE.Vector3(0, 0, 1);
+    this.way = new THREE.Vector3();
+    this.level = 0; // så mange deler du har funnet. Uten noen har du ikke skjoldet
     this.reset();
   }
 
-  reset() { this.left = HOLDS; this.idle = this.tired = this.raised = 0; this.owned = false; this.age = 0; }
+  // Figuren hentes først når skjoldet er ditt.
+  dress() { if (!this.group.children.length) this.group.add(kiteMesh(this.level, this.uniforms)); }
 
-  // hand er venstre hånd i brillene. På skjermen er den tom, og up_ er om knappen holdes inne.
-  update(delta, hand, camera, up_, big = 1) {
+  get earned() { return this.level > 0; }
+
+  get holds() { return HOLDS + this.level; }
+
+  // Du fant en del til. Den vises fram foran deg.
+  grow() {
+    this.level++;
+    this.age = 0;
+    this.left = this.holds;
+    this.tired = 0;
+    this.uniforms.uFlash.value = 1;
+  }
+
+  reset() {
+    this.left = this.holds;
+    this.idle = this.tired = this.raised = this.age = this.thrust = this.wait = 0;
+    this.owned = false;
+    this.still();
+  }
+
+  still() { this.last = null; this.pace = this.sweep = 0; this.bashing = false; }
+
+  // hand er venstre hånd i brillene. På skjermen er den tom, og up_ er om knappen holdes inne. head er øynene dine.
+  update(delta, hand, camera, up_, big = 1, { six = null, head = null } = {}) {
     const { group, uniforms } = this;
     this.idle += delta;
+    this.wait = Math.max(0, this.wait - delta);
+    this.thrust = Math.max(0, this.thrust - delta);
     this.tired = Math.max(0, this.tired - delta);
-    if (this.idle > EACH && this.left < HOLDS) { this.left++; this.idle = 0; }
+    if (this.idle > EACH && this.left < this.holds) { this.left++; this.idle = 0; }
+    uniforms.uLevel.value = Math.min(FULL, this.level);
     uniforms.uFlash.value *= Math.exp(-7 * delta);
-    uniforms.uOn.value += ((this.tired > 0 ? 0 : 1) - uniforms.uOn.value) * Math.min(1, 5 * delta);
+    uniforms.uOn.value += ((this.tired > 0 ? 0 : 0.4 + 0.6 * Math.min(1, this.left / this.holds)) - uniforms.uOn.value) * Math.min(1, 5 * delta);
     group.visible = this.owned && Boolean(hand || !this.worn);
-    if (!group.visible) { this.age = 0; return; }
+    if (!group.visible) { this.age = 0; this.still(); return; }
+    this.dress();
+    if (six) uniforms.uSix.value = six; // det samme lyset som kroppen din får
     this.age += delta;
     const kick = uniforms.uFlash.value * 0.06;
     if (hand) {
-      // Det sitter utenpå underarmen, så det vender fram når du holder armen på tvers foran deg.
-      up.copy(hand.up ?? THREE.Object3D.DEFAULT_UP);
-      out.crossVectors(up, hand.direction).normalize();
-      up.crossVectors(hand.direction, out).normalize();
-      side.crossVectors(up, out);
-      group.position.copy(hand.position).addScaledVector(hand.direction, -0.10).addScaledVector(out, 0.075 - kick);
-      group.quaternion.setFromRotationMatrix(basis.makeBasis(side, up, out));
+      // Fram til kroppen har bøyd armen, står det langs hånden. strap() setter det på selve underarmen.
       this.raised = 1;
+      this.lay(a.copy(hand.position).addScaledVector(hand.direction, -0.13), hand.direction, hand.up ?? THREE.Object3D.DEFAULT_UP, kick);
     } else {
-      this.raised += ((up_ ? 1 : 0) - this.raised) * (1 - Math.exp(-14 * delta));
+      this.raised += ((up_ || this.thrust ? 1 : 0) - this.raised) * (1 - Math.exp(-14 * delta));
       const r = this.raised;
-      group.position.set(-0.66 + 0.52 * r, -0.62 + 0.48 * r, -0.66 + 0.08 * r + kick).applyMatrix4(camera.matrixWorld);
+      const push = Math.sin(Math.PI * this.thrust / THRUST) * 0.34;
+      group.position.set(-0.66 + 0.52 * r + 0.10 * push, -0.62 + 0.46 * r, -0.66 + 0.08 * r + kick - push).applyMatrix4(camera.matrixWorld);
       camera.getWorldQuaternion(group.quaternion);
       group.quaternion.multiply(turn.setFromAxisAngle(a.set(0, 1, 0), Math.PI + 0.75 * (1 - r) + 0.15)).multiply(turn.setFromAxisAngle(a.set(0, 0, 1), 0.35 * (1 - r)));
     }
-    if (this.age < SHOWN) this.show(camera, big);
     group.scale.setScalar(hand ? big : big * (1 - 0.28 * this.raised)); // på skjermen skal du se forbi det
-    group.updateMatrixWorld(true);
-    this.middle.set(0, 0.02, 0.01).applyMatrix4(group.matrixWorld);
-    out.set(0, 0, 1).applyQuaternion(group.quaternion);
-    this.facing = (this.facing ?? new THREE.Vector3()).copy(out);
+    if (this.age < SHOWN) this.show(camera, big);
+    this.settle();
+    if (hand && head) this.measure(delta, a.copy(this.middle).sub(head));
   }
 
-  // Snur seg rolig foran deg så du ser apen, og flyr så til armen.
+  // Legger det utenpå armen: middle er midt i den, along er veien mot hånden og over er opp fra håndbaken.
+  lay(middle, along, over, kick = 0) {
+    const { group } = this;
+    out.crossVectors(over, along).normalize();
+    up.crossVectors(along, out).normalize();
+    side.crossVectors(up, out);
+    group.position.copy(middle).addScaledVector(out, (ARM - kick) * group.scale.x).addScaledVector(up, -0.05 * group.scale.x);
+    group.quaternion.setFromRotationMatrix(basis.makeBasis(side, up, out));
+  }
+
+  // Kroppen har bøyd armen. arm er der underarmen er nå, fra albuen til håndleddet.
+  strap(arm, hand, camera, big = 1) {
+    if (!arm || !hand || !this.group.visible) return;
+    const along = b.copy(arm.to).sub(arm.from).normalize();
+    this.lay(c.lerpVectors(arm.from, arm.to, 0.52).clone(), along.clone(), hand.up ?? THREE.Object3D.DEFAULT_UP, this.uniforms.uFlash.value * 0.06);
+    if (this.age < SHOWN) this.show(camera, big);
+    this.settle();
+  }
+
+  settle() {
+    const { group } = this;
+    group.updateMatrixWorld(true);
+    this.middle.set(0, 0.03, 0.02).applyMatrix4(group.matrixWorld);
+    this.facing.set(0, 0, 1).applyQuaternion(group.quaternion);
+  }
+
+  // Måler om du slår med det. at er midten sett fra hodet, så det ikke slår bare fordi du går.
+  measure(delta, at) {
+    if (!this.last || delta <= 0) { this.last = at.clone(); return; }
+    b.copy(at).sub(this.last).divideScalar(delta);
+    this.last.copy(at);
+    if (b.length() > 20) return; // brillene mistet kontrolleren et øyeblikk
+    this.pace += (b.length() - this.pace) * 0.6;
+    this.way.lerp(b, 0.4);
+    if (b.dot(this.way) < 0 || this.pace < 0.6) { this.sweep = 0; this.way.copy(b); } else this.sweep += b.length() * delta;
+    this.bashing = this.pace > BASH && this.sweep > FAR && this.age > SHOWN && !this.tired;
+  }
+
+  // Klikket på skjermen, når skjoldet er oppe. Svarer ja når det blir et slag.
+  push() {
+    if (this.worn || !this.ready || this.thrust > 0) return false;
+    this.thrust = THRUST;
+    return true;
+  }
+
+  // Slår skjoldet akkurat nå, og er det klart for et nytt treff?
+  get hits() { return this.owned && this.group.visible && this.wait <= 0 && (this.worn ? this.bashing : this.thrust > 0 && this.thrust < THRUST * 0.75); }
+
+  hit() { this.wait = AGAIN; this.uniforms.uFlash.value = 0.7; }
+
+  // Snur seg rolig foran deg så du ser det, og flyr så til armen.
   show(camera, big) {
     const { group, age } = this;
     if (!camera) return;
@@ -203,13 +243,13 @@ export class Kite {
   // Treffer kulen skjoldet på veien fra a til b?
   stops(was, at, passes, size) { return this.ready && passes(was, at, this.middle) < CATCH + size; }
 
-  // Tok støyten. Svarer ja når armen må hvile.
-  spend() {
+  // Tok støyten. Tunge slag teller for to. Svarer ja når det ble for mye, og du mister balansen.
+  spend(much = 1) {
     this.uniforms.uFlash.value = 1;
     this.idle = 0;
-    this.left--;
+    this.left -= much;
     if (this.left > 0) return false;
-    this.left = HOLDS;
+    this.left = this.holds;
     this.tired = TIRED;
     return true;
   }

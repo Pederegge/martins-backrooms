@@ -45,6 +45,7 @@ export class Fight {
     if (wave) this.keep(owed);
     const prize = owed && WAVES[wave - 1]?.prize;
     if (prize) Object.assign(this, { state: 'del', part: quest.addItem(prize, spot), wait: 6 });
+    if (wave) this.offerShield();
     quest.game.world.arena?.illusion.mend();
     quest.game.world.setAlarm(false);
   }
@@ -57,6 +58,13 @@ export class Fight {
     if (this.gone) { max.dispose(); return; }
     this.max = max;
     max.cheer();
+  }
+
+  // Etter hver bølge ligger det en del til skjoldet ved siden av delen til sverdet. Den første er selve skjoldet, og de ligger der til du tar dem.
+  offerShield() {
+    const { quest, spot } = this;
+    if (quest.game.kite?.level >= this.wave || quest.items.some((i) => i.kind === 'skjold')) return;
+    quest.addItem('skjold', spot.clone().setX(spot.x + 1.5).setY(spot.y + 0.35));
   }
 
   keep(owed) { this.kept = { wave: this.wave, owed, friends: [...this.friends.ids] }; }
@@ -119,6 +127,7 @@ export class Fight {
         this.part = quest.addItem(prize, this.spot);
         this.wait = 0;
       } else this.showMachine();
+      this.offerShield();
       this.keep(Boolean(prize));
       quest.save();
     }

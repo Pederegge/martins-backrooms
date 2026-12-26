@@ -53,6 +53,7 @@ const BODIES = ['golem', 'edderkopp', 'bukk', 'bamse', 'orm', 'romvesen'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
 const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'sverddel'];
 const BOW = [6, 0.1]; // fra denne bølgen kan buen være premien, og så ofte. Høyst én gang i hver kamp
+const SHIELD = 4; // skjoldet ligger ved siden av premien etter den første bølgen, og en ny del så ofte. De ligger der til du tar dem
 const HINTS = {
   sverddel: 'Take the sword part.', evne: 'Take the power card.', liv: 'An extra life!',
   blaster: 'Take his blaster.', bue: 'Take the bow!',
@@ -226,6 +227,7 @@ export class Gladiator {
     Object.assign(this, { state: 'sverd', wave: 0, time: 0, felled: 0, wait: 0, before: 0, improved: false, bowed: false });
     this.bane.settings.danger = 0;
     this.dropPrize();
+    this.dropShield();
     this.meal.reset();
     this.huge?.clear();
     game.clearFoes();
@@ -343,6 +345,7 @@ export class Gladiator {
     const what = prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
     this.bowed ||= what === 'bue';
     this.prize = quest.addItem(what, this.spot, what === 'evne' ? this.newSkill() : undefined);
+    if (game.kite.level < 1 + Math.floor(this.wave / SHIELD) && (!this.shield || this.shield.taken)) this.shield = quest.addItem('skjold', this.spot.clone().add(new THREE.Vector3(1.5, 0.35, 0.4)));
     game.say(HINTS[what], 4);
   }
 
@@ -359,6 +362,14 @@ export class Gladiator {
     quest.group.remove(prize.mesh, prize.halo);
     quest.items = quest.items.filter((i) => i !== prize);
     this.prize = null;
+  }
+
+  dropShield() {
+    const { quest, shield } = this;
+    if (!shield) return;
+    quest.group.remove(shield.mesh, shield.halo);
+    quest.items = quest.items.filter((i) => i !== shield);
+    this.shield = null;
   }
 
   // Et monster tok deg. Bølgen går videre til livene er slutt. Svarer ja når det var det siste.

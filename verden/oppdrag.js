@@ -35,6 +35,7 @@ import { place } from './oppgaver.js';
 import { Outfit } from './antrekk.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
+import { kiteMesh } from '../monstre/ridderskjold.js';
 import { bowMesh } from '../monstre/bue.js';
 import { memoryCard } from '../monstre/armband.js';
 import { SKILLS } from '../monstre/evner.js';
@@ -238,7 +239,7 @@ export class Quest {
     this.arrived = {
       carried: new Set(this.carried), placed: new Set(this.placed), key: this.key, core: this.core, left: this.left, started: this.started,
       opened: new Set(game.opened), skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])],
-      sword: game.sword && { owned: game.sword.owned, power: game.sword.power, blaster: Boolean(game.blaster?.owned) },
+      sword: game.sword && { owned: game.sword.owned, power: game.sword.power, blaster: Boolean(game.blaster?.owned), shield: game.kite?.level ?? 0 },
     };
     this.save();
   }
@@ -251,7 +252,7 @@ export class Quest {
     place(key);
     saveTrip({
       map: key, lives, core, stage, friends: this.survivors, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
-      sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned) },
+      sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned), shield: game.kite?.level ?? 0 },
     }, this.single);
   }
 
@@ -295,8 +296,8 @@ export class Quest {
     this.chapter?.reset();
     if (this.table && this.left > 0) this.raiseField();
     if (this.fight) {
-      for (const item of this.items.filter((i) => ['sverddel', 'blaster'].includes(i.kind))) this.group.remove(item.mesh, item.halo);
-      this.items = this.items.filter((i) => !['sverddel', 'blaster'].includes(i.kind));
+      for (const item of this.items.filter((i) => ['sverddel', 'blaster', 'skjold'].includes(i.kind))) this.group.remove(item.mesh, item.halo);
+      this.items = this.items.filter((i) => !['sverddel', 'blaster', 'skjold'].includes(i.kind));
       game.clearFoes?.();
       if (game.targets) game.targets.length = 0;
       this.fight.dispose();
@@ -339,6 +340,8 @@ export class Quest {
     } else if (kind === 'sverddel' || kind === 'blaster') {
       const part = kind === 'blaster' ? blasterMesh().root : swordPartMesh(this.game.swordPower ?? 0);
       mesh.add(part.root ?? part);
+    } else if (kind === 'skjold') {
+      mesh.add(kiteMesh((this.game.kite?.level ?? 0) + 1));
     } else if (kind === 'bue') {
       const bow = bowMesh().root;
       bow.rotation.z = 0.5;
@@ -358,7 +361,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], rune: [0.12, 0.4, 0.2], nugget: [0.9, 0.6, 0.12] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], rune: [0.12, 0.4, 0.2], nugget: [0.9, 0.6, 0.12] }[kind] ?? [0.2, 1, 0.4];
     const halo = look.billboards([{ place: [position.x, position.y, position.z, 0], size: [2.6, 2.6], tint: [...rgb.map((c) => c * 2), 0] }], look.halo());
     this.group.add(mesh, halo);
     const item = { kind, id, mesh, halo, home: position.clone(), taken: false };
@@ -837,6 +840,7 @@ export class Quest {
       else if (item.kind === 'evne') game.gainSkill?.(item.id);
       else if (item.kind === 'sverddel') game.gainSwordPart?.();
       else if (item.kind === 'blaster') game.gainBlaster();
+      else if (item.kind === 'skjold') game.gainShield();
       else if (item.kind === 'bue') game.gainBow?.();
       else {
         this.core = true;

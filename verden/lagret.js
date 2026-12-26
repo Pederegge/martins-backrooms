@@ -33,7 +33,7 @@ export function readTrip(single = false) {
   const t = read(storeOf(single));
   if (typeof t?.map !== 'string') return null;
   const lives = Number.isInteger(t.lives) && t.lives > 0 ? t.lives : null;
-  const sword = t.sword && { owned: t.sword.owned === true, power: Number.isInteger(t.sword.power) ? t.sword.power : 0, blaster: t.sword.blaster === true };
+  const sword = t.sword && { owned: t.sword.owned === true, power: Number.isInteger(t.sword.power) ? t.sword.power : 0, blaster: t.sword.blaster === true, shield: Number.isInteger(t.sword.shield) ? t.sword.shield : 0 };
   const time = Number.isFinite(t.time) && t.time > 0 ? t.time : 0; // sekunder du har spilt, bare i Ett liv
   const map = t.route === ROUTE ? t.map : MOVED[t.route ?? 1]?.[t.map] ?? t.map;
   // Er du forbi de skeive husene, har du strømkjernen. I eldre turer kom de senere.
