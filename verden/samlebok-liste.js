@@ -1,11 +1,11 @@
 // Alt som kan samles, side for side, og premiene. Vil man ha noe mer i boka, er det bare å legge til en linje her. Sperren (sperre/boka.cjs) sier fra når noe i spillet mangler.
 // name står under bildet, og hint er hjelpen du får når du mangler det. have svarer med hvor mange du har, og of er hvor mange det finnes.
-// Bildene ligger i bilder/bokbilder-3.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
+// Bildene ligger i bilder/bokbilder-6.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
 import { FRIENDS } from './apeliv.js';
 import { PARTS } from './byggedeler.js';
 import { note, noted } from './funn.js';
 import { HATS, open } from './hatter.js';
-import { LOCKS, earned } from './laaser.js';
+import { FEATS, LOCKS, earned } from './laaser.js';
 import { PLACES } from './lagret.js';
 import { BOSSES, DUEL_NAME, ORDER } from './lett.js';
 import { MEMORIES } from './minne.js';
@@ -31,16 +31,17 @@ const FOES = [
   ['sag', 'The saw', 'You hear it before you see it.'], ['kriger', 'The warrior', 'It waits in the arena.'], ['skjold', 'The shield', 'Block it. Then strike.'],
   ['kryper', 'The crawler', 'Fastest of them all.'], ['hornet', 'The horned', 'Break the bones it wears.'], ['spytter', 'The spitter', 'Hit its spit back.'],
   ['kjempe', 'The giant', 'It comes late in Gladiator.'], ['mutant', 'The mutant', 'It waves like a friend.'], ['sagmann', 'Saw monster', 'Gladiator, after wave 6.'],
-  ['kopi', 'The mimic', 'It looks like your friend.'], ['vakt', 'The guard', 'Bonk one on the island.'], ['miniboss', 'The gunner', 'He shoots in the arena.'], ['aal', 'The deep eel', 'Take all the pearls. Then swim!', { wide: true }],
+  ['bamsejeger', 'The rotten teddy', 'It waves when the sun goes down.'], ['kopi', 'The mimic', 'It looks like your friend.'], ['vakt', 'The guard', 'Bonk one on the island.'], ['miniboss', 'The gunner', 'He shoots in the arena.'], ['aal', 'The deep eel', 'Take all the pearls. Then swim!', { wide: true }],
 ];
 const TROPHIES = {
   gladiator: ['Reach wave 5', (r) => r.wave >= 5], duell: ['Get 5 bonks in one round', (r) => r.score >= 5], overlev: ['Beat the giant', (r) => r.night >= 5],
-  kokos: ['Hit 20 targets in one round', (r) => r.hits >= 20], ting: ['Get 60 points', (r) => r.score >= 60], monsteret: ['Catch 5 apes', (r) => r.caught >= 5],
-  uendelig: ['Reach floor 4', (r) => r.floor >= 4], bossjakt: ['Beat 5 bosses in one run', (r) => r.beaten >= 5], gjemsel: ['Reach night 3', (r) => r.night >= 3],
+  kokos: ['Hit 20 targets in one round', (r) => r.hits >= 20], ting: ['Get 60 points', (r) => r.score >= 60], monsteret: ['Catch 5 apes in one game', (r) => r.caught >= 5 || r.night >= 3],
+  uendelig: ['Reach floor 4', (r) => r.floor >= 4], bossjakt: ['Beat 5 bosses in one run', (r) => r.beaten >= 5],
   ettliv: ['Get home with one life', (r) => r.time > 0], tennis: ['Win a match on the TV', (r) => r.wins > 0], brawl: ['Win a fight on the TV', (r) => r.wins > 0],
+  loype: ['Swing through the trees in under 0:45', (r) => r.time < 45], loype2: ['Take the high path in under 1:30', (r) => r.time < 90],
 };
-const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', gjemsel: 'Hide and seek', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes' };
-const KEPT = { scarf: ["Bo's scarf", 'He lost it in the yellow rooms.'], flower: ["Kiki's flower", 'Look for it in the sea.'], glasses: ["Pip's glasses", 'Look in the crooked houses.'], radio: ['The radio', 'Someone left it on a boat.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
+const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', loype: 'Vine Dash', loype2: 'Sky Dash' };
+const KEPT = { scarf: ["Bo's scarf", 'He lost it in the yellow rooms.'], flower: ["Kiki's flower", 'Look in the grass by the crooked houses.'], glasses: ["Pip's glasses", 'Look inside the crooked houses.'], radio: ['The radio', 'Listen in the ruined city.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
 const SPOTS = { krone: ['Above the trees', 'A gold portal high up in the big jungle.'], tretopp: ['The treetops', 'A gold portal behind a wrong picture.'], klosser: ['The blocks', 'A gold portal behind a wrong picture.'], lava: ['The smelter', 'A gold portal on the spaceship.'], jungel: ['The big jungle', 'The green light in the lobby.'] };
 const ROOMS = { 'martins-kart': 'Yellow rooms', havet: 'The sea', bum: 'Crooked houses', ruinbyen: 'Ruined city', oya: 'The island', romskip: 'The spaceship', tretopp: 'The treetops', klosser: 'The blocks', lava: 'The smelter' };
 const ANIMALS = { kapybara: ['Capybara', 'Pet one by the lagoon.'], skilpadde: ['Turtle', 'Pet one on the sand.'], frosk: ['Frog', 'Sneak up on one by the water.'], noodle: ['Noodle', 'Pet him when he swims by.'] };
@@ -66,25 +67,25 @@ export const CHAPTERS = [
     ...part('TREASURES', [
       several('skatt-bit', 4, 'The broken key', 'Four pieces in the yellow rooms.', 'havet'), several('skatt-perle', 3, 'The pearls', 'The deep eels sleep on them.', 'bum'),
       once('skatt-kjerne', 'The power core', 'Look in the crooked houses.', { have: () => Number(noted('skatt-kjerne') || hasPlace('ruinbyen')) }), several('skatt-nokkel', 3, 'The gate keys', 'One for each gate on the island.', 'kopiene'),
-      several('skatt-celle', 2, 'Power cells', 'The pod on the spaceship needs them.'), once('skatt-kassett', 'The game tape', 'In a safe crooked house.'), once('skatt-gullnott', 'The golden coconut', 'Far out in the ruined city.'),
+      several('skatt-celle', 2, 'Power cells', 'The pod on the spaceship needs them.'), once('skatt-kassett', 'The game tape', 'In a safe crooked house.'), once('skatt-gullnott', 'The golden coconut', 'Far out in the ruined city.'), once('skatt-etasje', 'The deep coconut', 'Endless halls hide one on every floor.', { icon: 'skatt-gullnott' }),
     ]),
   ] },
   { key: 'venner', name: 'FRIENDS', colour: '#d0568a', items: [
     ...PALS, { id: 'venn-max', name: 'Max', hint: 'He waits in the lobby.', of: 1, have: () => Number(owns('max')) },
     // Den som hentes i arenaen etterpå, teller også.
     once('venn-alle', 'All together', 'Bring every friend home.', { have: () => Number(noted('venn-alle') || PALS.every((p) => p.have())) }),
-    ...MEMORIES.map((kind) => once(`minne-${kind}`, KEPT[kind]?.[0] ?? 'A memory', KEPT[kind]?.[1] ?? 'Something a friend has lost.', KEPT[kind]?.[2])),
+    ...[...MEMORIES, 'radio'].map((kind) => once(`minne-${kind}`, KEPT[kind]?.[0] ?? 'A memory', KEPT[kind]?.[1] ?? 'Something a friend has lost.', KEPT[kind]?.[2])),
   ] },
   { key: 'utstyr', name: 'GEAR', colour: '#5f6f86', items: [
     ...part('WEAPONS', [
       once('utstyr-sverd', 'The sword', 'Pull it out in Gladiator.'), once('utstyr-snurr', 'Spin attack', 'A sword with 2 parts.'), once('utstyr-lyn', 'Lightning', 'A sword with 4 parts.'),
-      once('utstyr-pistol', 'The blaster', 'Take it in the arena.'), once('utstyr-bue', 'The bow', 'Sometimes it lies in the story.'), once('utstyr-bazooka', 'The bazooka', 'It is on the boat in the storm.'),
+      once('utstyr-pistol', 'The blaster', 'Take it in the arena.'), once('utstyr-ild', 'Fire ammo', 'Monsters drop it when you have the blaster. It keeps burning.'), once('utstyr-strom', 'Shock ammo', 'Monsters drop it when you have the blaster. It jumps to the next one.'), once('utstyr-syre', 'Acid ammo', 'Monsters drop it when you have the blaster. It eats armour.'), once('utstyr-bue', 'The bow', 'Sometimes it lies in the story.'), once('utstyr-bazooka', 'The bazooka', 'It is on the boat in the storm.'),
       once('utstyr-spyd', 'The spear', 'Warriors drop it.'), once('utstyr-hammer', 'Ban hammer', 'Walk through the mirror.'), once('utstyr-ror', 'Iron pipe', 'It stands in the ruined city.'),
       once('utstyr-stein', 'The rock', 'Throw one in the ruined city.'), once('utstyr-kokos', 'The coconut', 'Throw one on the island.'), once('utstyr-klubbe', 'Stone club', 'Hit a tree in the jungle.'),
       once('utstyr-bambusbue', 'Bamboo bow', 'Shoot it in Build to survive.'), once('utstyr-steinspyd', 'Stone spear', 'Pick it in Build to survive.'),
     ]),
     ...part('SHIELDS', [
-      once('utstyr-skjold1', 'Wood shield', 'Gladiator, after wave 1.'), once('utstyr-skjold2', 'Iron shield', 'Gladiator, after wave 3.'), once('utstyr-skjold3', 'Steel shield', 'Gladiator, after wave 6.'),
+      once('utstyr-skjold1', 'Wood shield', 'Gladiator, after wave 2.'), once('utstyr-skjold2', 'Iron shield', 'Gladiator, after wave 4.'), once('utstyr-skjold3', 'Steel shield', 'Gladiator, after wave 7.'),
       once('utstyr-skjold4', 'Holy shield', 'Gladiator, after wave 9.'), once('utstyr-busk', 'Leaf cover', 'Hide under it on the island.'),
     ]),
     ...part('POWERS', POWERS),
@@ -98,10 +99,10 @@ export const CHAPTERS = [
     ...HATS.map((h) => ({ id: `hatt-${h.kind}`, name: `${h.kind[0].toUpperCase()}${h.kind.slice(1)} hat`, hint: `Find ${h.needs} gold nuggets.`, of: 1, have: () => Number(open(h)) })),
     ...GOODS.filter((g) => g.price && g.slot !== 'dog').map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),
   ] },
-  { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: Object.entries(TROPHIES).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {
+  { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: [...Object.entries(TROPHIES).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {
     // Pokalen er din for alltid, også når runden faller ut av lista over de fem beste.
-    icon: 'pokal', lock: key, have: () => Number(noted(`pokal-${key}`) || (topOf(key).some(good) && (note(`pokal-${key}`), true))),
-  })) },
+    icon: 'pokal', lock: key, have: () => Number(noted(`pokal-${key}`) || (key === 'monsteret' && noted('pokal-gjemsel')) || (topOf(key).some(good) && (note(`pokal-${key}`), true))),
+  })), ...part('BADGES', Object.entries(FEATS).map(([key, { name, hint, icon }]) => once(`merke-${key}`, name, `${hint}.`, { icon })))] },
 ];
 
 export const ALL = CHAPTERS.flatMap((c) => c.items);

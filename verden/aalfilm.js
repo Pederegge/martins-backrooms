@@ -1,4 +1,4 @@
-// Når du har tatt perlen til en ål: den løfter hodet, lysene langs kroppen og manetene rundt slukner, øynene blir røde, og så kommer den rett mot deg.
+// Når du har tatt den første perlen til ålen: den løfter hodet, lysene langs kroppen og manetene rundt slukner, øynene blir røde, og så kommer den rett mot deg.
 // Kameraet står helt stille. Det blir mørkt idet kjeften når fram, og da er du tilbake der du var, med ålen etter deg.
 import * as THREE from 'three';
 import { Glimpse } from './blikk.js';
@@ -6,15 +6,14 @@ import { hush } from './dypet.js';
 
 const CLOSE = 1.9;                   // meter fra snuten til øynene dine når det blir mørkt
 const AWAY = 7;                      // hvor langt unna kameraet står, i forhold til størrelsen på ålen
-const LONG = { stir: 0.5, dark: 1.3, eyes: 2.3, roar: 3.3, go: 3.9 }; // sekunder: den rører på seg, blir mørk, ser på deg, brøler og kommer
-const SHORT = { stir: 0.4, dark: 0.6, eyes: 1.1, roar: 1.8, go: 2.2 }; // når du har sett en av dem våkne
+const AT = { stir: 0.5, dark: 1.3, eyes: 2.3, roar: 3.3, go: 3.9 }; // sekunder: den rører på seg, blir mørk, ser på deg, brøler og kommer
 const FAST = 12;                     // meter i sekundet når den kommer
 const { smoothstep: smooth } = THREE.MathUtils;
 
 export class EelFilm extends Glimpse {
-  constructor(game, eel, { short = false, dust }, done) {
+  constructor(game, eel, done) {
     super(game, 9, done, { clear: true });
-    Object.assign(this, { eel, dust, at: short ? SHORT : LONG, eye: new THREE.Vector3(), said: new Set() });
+    Object.assign(this, { eel, at: AT, eye: new THREE.Vector3(), said: new Set() });
   }
 
   get mood() { return { tension: this.time > this.at.eyes ? 1 : 0.4, hunted: this.time > this.at.go }; }
@@ -24,7 +23,6 @@ export class EelFilm extends Glimpse {
     const { game, eel, eye } = this;
     game.note.visible = false;
     eel.root.visible = true;
-    for (const other of game.eels) if (other !== eel) other.root.visible = false;
     const far = AWAY * eel.kind.size;
     const spots = [0.45, -0.45, 0.8, -0.8, 0.15, 1.2, -1.2, 1.7, -1.7, 2.4, -2.4, 3.1].flatMap((turn) => [1, 0.8, 0.65].map((k) => {
       const w = eel.turn + turn;
@@ -49,7 +47,7 @@ export class EelFilm extends Glimpse {
     const { game, eel, eye, time: t, at } = this;
     const { voice } = eel;
     const from = () => eel.at.toArray();
-    this.once('stir', () => { if (eel.guard) this.dust.at(eel.guard); game.sound.from('titanloft', from(), { level: 0.8, reach: 12 }); voice.once('dyp', 0.8, undefined, 0.45); });
+    this.once('stir', () => { game.sound.from('titanloft', from(), { level: 0.8, reach: 12 }); voice.once('dyp', 0.8, undefined, 0.45); });
     this.once('dark', () => game.sound.once('hjerte'));
     this.once('eyes', () => { game.sound.once('hjerte'); voice.once('dyp', 1, undefined, 0.6); game.shudder?.(0.35, 200); });
     this.once('roar', () => { voice.once('dyp', 1.5, undefined, 0.8); voice.once('brus', 1, undefined, 0.6); game.shudder?.(0.8, 600); });

@@ -4,17 +4,18 @@
 import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
-import { earn } from './laaser.js';
+import { earn, feat } from './laaser.js';
 import { Max, hasMax } from './max.js';
 import { Offering } from './ofring.js';
 import { Projectors } from './prosjektorer.js';
 import { LONG, Terminal } from './terminal.js';
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
+// prize er det som ligger igjen etterpå. Sverdet og skjoldet bygges ut annenhver gang, aldri samtidig.
 // pace er hvor hissige de er til å angripe, se monstre/flokk.js. Gladiator er hissigere enn dette, se gladiator.js.
 const WAVES = [
   { kinds: ['vanlig', 'liten', 'kryper'], most: 2, prize: 'sverddel', pace: { pause: 0.9, windup: 1.1 } },
-  { kinds: ['kryper', 'sag', 'liten', 'stor', 'vanlig'], most: 3, prize: 'sverddel', pace: { pause: 0.7, windup: 1.05, steady: 1 } },
+  { kinds: ['kryper', 'sag', 'liten', 'stor', 'vanlig'], most: 3, prize: 'skjold', pace: { pause: 0.7, windup: 1.05, steady: 1 } },
   { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true, pace: { pause: 1.1, windup: 1.15 } },
   { kinds: ['spytter', 'kriger', 'kryper', 'stor', 'sag', 'liten'], most: 3, prize: 'sverddel', pace: { pause: 0.55, windup: 1, steady: 1, together: 2, tricks: true } },
   { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.7, windup: 1.1, steady: 1, tricks: true } },
@@ -24,6 +25,7 @@ export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) =>
 const MANY = WAVES.filter((w) => !w.boss).length;
 const THROWN = [0, 2]; // de som kastes ned sammen med deg, se FRIENDS i apeliv.js. Kiki henger i buret, se ofring.js
 const LANDS = [[-1.7, -1.1], [1.7, -0.9], [-0.7, -2.6], [1, -2.9]]; // der vennene havner når dere kastes ned, målt fra deg
+const SOLID = 3;      // så sterkt blir skjoldet når du tar delen etter bossen
 const REST = 7;       // sekunder mellom delen er tatt og neste bølge
 const NUDGE = 14;    // sekunder før du får et hint til
 const MARVEL = 4;    // så lenge til tåken prøver igjen
@@ -36,13 +38,15 @@ export class Fight {
     wave = Math.min(wave, WAVES.length);
     this.quest = quest;
     this.spot = spot;          // der delene til sverdet dukker opp
-    this.storm = 3;            // det er tre deler til sverdet her, så lynet kommer med den siste
+    this.whirl = 1;            // det er bare to deler til sverdet her: snurreangrepet kommer med den første
+    this.storm = 2;            // og lynet med den siste
+    this.solid = SOLID;
     this.wave = wave;          // hvor mange bølger som har begynt, med bossen
     this.state = 'sverd';      // sverd, pause, valg, slag, del, hack, konsoll og ferdig
     this.wait = 0;
     this.falls = 0;            // liv du har mistet i denne bølgen
     this.left = null;          // fiendene som var igjen da du mistet det siste
-    this.block = quest.game.onBlock = () => { if (this.state === 'slag') earn('gladiator'); };
+    this.block = quest.game.onBlock = () => { if (this.state === 'slag') feat('blokk'); };
     this.boss = Infinity;      // det bossen har igjen å gå på
     const from = quest.bane.start();
     const [x, z] = [(from.x + 0.5) * CELL, (from.y + 0.5) * CELL];
@@ -78,14 +82,21 @@ export class Fight {
     max.cheer();
   }
 
-  // Etter hver bølge ligger det en del til skjoldet ved siden av delen til sverdet. Den første er selve skjoldet, og de ligger der til du tar dem.
+  // Skjoldet er premien etter bølge 2. Etter bossen ligger det en stor del til det ved siden av blasteren, til du tar den.
   offerShield() {
     const { quest, spot } = this;
-    if (quest.game.kite?.level >= this.wave || quest.items.some((i) => i.kind === 'skjold')) return;
+    if (this.wave < 3 || quest.game.kite?.level >= SOLID || quest.items.some((i) => i.kind === 'skjold' && !i.taken)) return;
     quest.addItem('skjold', spot.clone().setX(spot.x + 1.5).setY(spot.y + 0.35));
   }
 
   keep(owed) { this.kept = { wave: this.wave, owed, friends: [...this.friends.ids] }; }
+
+  // Det du skal bort til nå, når det ikke er kamp. Mango flyr dit.
+  get wanted() {
+    if (this.state === 'del') return this.part.taken ? [] : [this.part.home];
+    const at = this.state === 'valg' ? this.offering?.grip : this.state === 'hack' ? this.terminal?.needs : null;
+    return at ? [at] : [];
+  }
 
   get done() { return this.state === 'ferdig'; }
 
@@ -100,7 +111,7 @@ export class Fight {
     const boss = WAVES[this.wave - 1]?.boss;
     return {
       sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], valg: ['Stop', 'the cage'], slag: [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, this.friends.ids.length ? `${this.friends.ids.length} friend${this.friends.ids.length > 1 ? 's' : ''}` : 'Alone'],
-      del: boss ? ['Take', 'the blaster'] : ['Take', 'the part'], hack: this.terminal?.needs ? ['Open', 'the box'] : ['Pip is', 'hacking'], konsoll: ['Shoot the', 'projectors'], ferdig: ['It was', 'not real'],
+      del: boss ? ['Take', 'the blaster'] : ['Take', WAVES[this.wave - 1]?.prize === 'skjold' ? 'the shield' : 'the part'], hack: this.terminal?.needs ? ['Open', 'the box'] : ['Pip is', 'hacking'], konsoll: ['Shoot the', 'projectors'], ferdig: ['It was', 'not real'],
     }[this.state];
   }
 
@@ -167,7 +178,7 @@ export class Fight {
     }
     else if (this.state === 'del' && this.wait <= 0) {
       this.wait = NUDGE;
-      game.say(this.part.kind === 'blaster' ? 'Take his blaster.' : 'Take the sword part.', 4);
+      game.say(this.part.kind === 'blaster' ? 'Take his blaster.' : this.part.kind === 'skjold' ? 'Take the shield.' : 'Take the sword part.', 4);
     }
     // Tåken lukker seg rundt dere, og når den letter, er dere i romskipet. Kom ikke det fram, prøver den igjen.
     if (state === 'ferdig' && this.wait <= 0) {

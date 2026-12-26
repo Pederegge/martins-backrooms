@@ -29,6 +29,7 @@ const AGAIN = 14;         // og når du begynner på nytt etter at noe har tatt 
 const SETTLE = 7;         // de begynner ikke før du har kommet deg så langt fra der du startet, i meter
 const HEADS = 5;          // og da får du minst så mange sekunder til
 const KIND = { sight: 0.18, rest: 0.6, most: 3 }; // for hver gang en hånd har tatt deg, sikter de litt lenger og hviler mer, opp til most ganger
+const LESSONS = 2;        // de første slagene bommer med vilje, så du ser hva skyggen betyr før det gjelder
 const GONE = 9;           // så lenge lar de deg være når du har slått hendene vekk tre ganger
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -318,7 +319,7 @@ export class Shadows {
         const near = Math.hypot(hand.x - head.x, hand.z - head.z);
         this.sound(arm, head, 'nedslag', 1, 1);
         this.onHit(1 - smooth(near, 1, 9));
-        if (near < GRASP && head.y < floor + 2.2) { done = 'tatt'; this.taken = (this.taken ?? 0) + 1; }
+        if (near < GRASP && head.y < floor + 2.2 && !arm.lesson) { done = 'tatt'; this.taken = (this.taken ?? 0) + 1; }
       }
     } else if (arm.state === 'ligger') {
       curl = 0.75;
@@ -348,7 +349,8 @@ export class Shadows {
   // Annenhver gang følger skyggen deg. Ellers kommer hånden ned foran deg, litt til siden for dit du går.
   aim(arm, other, { head, look, floor }) {
     this.count = (this.count ?? 0) + 1;
-    arm.follows = this.count % 2 === 0 && !(other.state === 'sikte' && other.follows);
+    arm.lesson = this.count <= LESSONS;
+    arm.follows = !arm.lesson && this.count % 2 === 0 && !(other.state === 'sikte' && other.follows);
     if (!arm.follows) {
       // Går du rett fram, bommer den så vidt. Den som svinger inn i skyggen, må stoppe eller løpe.
       const side = (Math.random() < 0.5 ? -1 : 1) * 1.25;

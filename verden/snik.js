@@ -364,17 +364,18 @@ export class Lamp {
 export class Eye {
   constructor(game) {
     this.game = game;
-    this.uniforms = { uFull: { value: 0 }, uOpen: { value: 0 }, uRed: { value: 0 }, uTime: air.uTime };
+    this.uniforms = { uFull: { value: 0 }, uOpen: { value: 0 }, uRed: { value: 0 }, uSafe: { value: 0 }, uTime: air.uTime };
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2), new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vAt; void main() { vAt = (uv * 2.0 - 1.0) * vec2(1.7, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uFull, uOpen, uRed; varying vec2 vAt;
+      fragmentShader: `uniform float uFull, uOpen, uRed, uSafe; varying vec2 vAt;
         void main() {
           // To buer møtes i hver ende. Mellom dem er øyet, og det fylles nedenfra.
           float lid = 0.78 * uOpen * (1.0 - vAt.x * vAt.x / 2.2);
           float inside = lid - abs(vAt.y);
           float soft = fwidth(vAt.y) * 1.5;
           vec3 tone = mix(mix(vec3(1.0, 0.95, 0.7), vec3(1.0, 0.6, 0.08), smoothstep(0.2, 0.7, uFull)), vec3(1.0, 0.06, 0.03), max(uRed, smoothstep(0.7, 1.0, uFull)));
+          tone = mix(tone, vec3(0.2, 1.0, 0.35), uSafe);
           float line = smoothstep(0.1 + soft, 0.1, abs(inside)) * step(abs(vAt.x), 1.5);
           float r = length(vAt);
           float ball = smoothstep(0.43 + soft, 0.43, r) * smoothstep(0.0, soft, inside);
@@ -391,11 +392,14 @@ export class Eye {
     game.scene.add(this.mesh);
   }
 
-  update(delta, level, alarm) {
-    const { uFull, uOpen, uRed } = this.uniforms;
-    uFull.value = level;
+  // safe er sant et øyeblikk etter at den som jaget, har mistet deg. Da blir øyet grønt før det lukker seg.
+  update(delta, level, alarm, safe = false) {
+    const { uFull, uOpen, uRed, uSafe } = this.uniforms;
+    uFull.value = safe ? 1 : level;
     uRed.value = alarm ? 1 : 0;
-    uOpen.value += ((alarm ? 1 : clamp(level * 2.4, 0, 1)) - uOpen.value) * Math.min(1, delta * 9);
+    if (safe || uOpen.value < 0.05) uSafe.value = safe ? 1 : 0;
+    if (alarm) uSafe.value = 0;
+    uOpen.value += ((alarm || safe ? 1 : clamp(level * 2.4, 0, 1)) - uOpen.value) * Math.min(1, delta * 9);
     this.mesh.visible = uOpen.value > 0.03;
     const { camera } = this.game;
     camera.updateWorldMatrix(true, false);

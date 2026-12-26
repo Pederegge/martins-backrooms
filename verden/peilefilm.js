@@ -12,7 +12,7 @@ const LONG = 11.6;
 const [FIRST, SHOWS, SECOND, OPENS] = [2.4, 3.6, 7.4, 8.6];
 const LINES = [[0.7, '“I know where they are!”', 2.6], [3.9, '“Look! They are locked up.”', 3.2], [OPENS + 0.2, '“Let us get them out!”', 2.8]];
 const CRIES = [[0.6, 'sjimp-rop'], [8.9, 'sjimp-glad']];
-const CELLS = [[-0.42, 0], [0.5, 1]];   // hvor i bildet hver av dem står, og hvem det er
+const CELLS = [[-0.42, 0, [0.1, 0.1, 0.34]], [0.5, 1, [0.42, 0.1, 0.24]]]; // hvor i bildet hver av dem står, hvem det er, og fargen på lyset, så du kjenner dem igjen
 const SMALL = 0.78;
 const BLUE = new THREE.Color(0.35, 0.95, 1);
 const smooth = THREE.MathUtils.smoothstep;
@@ -63,13 +63,13 @@ export class AimFilm extends Glimpse {
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     const y = this.floor = portal.y + 0.42;
-    for (const [x, id] of CELLS) {
+    for (const [x, id, light] of CELLS) {
       const who = FRIENDS[id];
       const ape = new Chimp(bodyOf(island.friends.file, who), outside, this.group, { x: portal.x + x, z: portal.z + 0.3, heading: 0, whole: true });
       for (const kind of [who.wears, who.also]) if (kind) wear(ape, kind);
       ape.ground = y;
       ape.root.scale.setScalar(who.size * SMALL);
-      ape.figure.uniforms.uAura.value.set(0.05, 0.2, 0.24);
+      ape.figure.uniforms.uAura.value.set(...light);
       this.apes.push(ape);
     }
     // Gitteret foran dem, og gulvet i cellene.
@@ -115,6 +115,7 @@ export class AimFilm extends Glimpse {
     if (time > SHOWS + 1.1 && !this.called) { this.called = true; game.sound.from('sjimp-klynk2', [this.portal.x, this.floor + 0.5, this.portal.z], { level: 1, rate: 1.15, reach: 4 }); }
     if (!mate) return;
     const { chimp } = mate;
+    chimp.root.visible = true; // sto den bak deg da filmen begynte, var den ikke tegnet
     chimp.ground = game.bane.groundAt(chimp.x, chimp.z);
     const busy = time > FIRST - 0.4 && time < FIRST + 1.3 ? 1 : time > SECOND - 0.4 && time < SECOND + 1.3 ? 1 : 0;
     const points = !busy && time > SHOWS && time < SECOND;

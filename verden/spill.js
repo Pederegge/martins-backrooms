@@ -17,6 +17,7 @@ import { Mist } from './taake.js';
 import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
 import { Waking } from './vaakne.js';
+import { leapsIn } from './gaainn.js';
 import { Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
@@ -425,7 +426,7 @@ export class Game {
       if (source.handedness === 'left' || source.handedness === 'right') this.gripping[source.handedness === 'left' ? 'L' : 'R'] = Boolean(pad.buttons[1]?.pressed);
       if (source.handedness === 'left' || source.handedness === 'right') this.cling(source.handedness === 'left' ? 'L' : 'R', Boolean(pad.buttons[0]?.pressed));
       // B og Y er lyset, men Y lader når du har pistolen. A bruker en evne, og X bytter evne.
-      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, source.handedness === 'left' && this.pressLoad ? 'pressLoad' : 'pressLight'], ...(source.handedness === 'left' ? [[0, 'pressFire']] : [])];
+      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, source.handedness === 'left' && this.pressLoad ? 'pressLoad' : 'pressLight'], ...(source.handedness === 'left' ? [[0, 'pressFire'], [3, 'pressSwap']] : [])];
       for (const [button, press] of names) {
         const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging.L);
         const key = `${press}-${source.handedness}`;
@@ -688,7 +689,7 @@ export class Game {
     if (this.inVR) this.gaze.slerp(now, 1 - Math.exp(-7 * delta));
     else this.gaze.copy(now);
     this.note.quaternion.copy(now).invert().multiply(this.gaze);
-    this.note.position.set(0, -0.28, -1.5).applyQuaternion(this.note.quaternion);
+    this.note.position.set(0, this.wordsAt ?? -0.28, -1.5).applyQuaternion(this.note.quaternion);
     this.note.visible = this.noteLeft > 0;
   }
 
@@ -709,6 +710,7 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.veil.visible = false;
+    this.quest.way?.wake();
     if (this.quest.lobby) this.quest.finale = new Waking(this);
     else this.up();
   }
@@ -718,8 +720,7 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.endTrip();
-    const start = this.bane.start();
-    this.place(start);
+    this.place(this.quest.way?.stands ?? this.bane.start()); // første gang står du nær døra, se utdratt.js
     // Du ser samme vei som du gjorde på bordet, også om hodet er vridd i stua.
     if (this.inVR) {
       const look = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -997,7 +998,7 @@ export class Game {
         const [px, pz] = [(t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z];
         const ahead = px * this.forward.x + pz * this.forward.z > 0.1;
         if (this.reversing || (this.shy === t && !ahead)) { this.shy = t; continue; }
-        this.startTrip('kart', t);
+        if (!(this.quest && leapsIn(this.quest, t))) this.startTrip('kart', t);
         return;
       }
       const other = this.bane.portalFrom(t);
@@ -1061,6 +1062,15 @@ export class Game {
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
     this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
     const still = this.light || (this.trip && !free) || this.stuck;
+    // Er du en ting i Be a thing, flytter kapittelet både den og kameraet bak den, se styring.js.
+    if (!this.light && this.quest?.chapter?.steer?.(delta, move, fast)) {
+      this.arms.letGo();
+      this.body.updateMatrixWorld(true);
+      this.head.setFromMatrixPosition(this.camera.matrixWorld);
+      this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
+      this.held = this.readHands();
+      return;
+    }
     const heading = Math.atan2(-this.forward.x, -this.forward.z);
     const wading = this.bane.waterAt(Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL));
     const swimming = this.swims = wading > 1;
@@ -1321,6 +1331,12 @@ export class Game {
     const lid = this.bane.airAt && !this.bane.airAt(...cell);
     const high = lid ? (this.bane.groundAt?.(at.x, at.z) ?? 0) - LID - eyes : top;
     if (this.low > high && !this.arms.propped && !this.arms.climbing) {
+      if (!this.inVR && !lid && this.low - high > 0.4) { // på skjerm faller du også ut over vannet som i luft
+        this.plummet = Math.min(FALLS, (this.plummet ?? 0) + GRAVITY * delta);
+        this.low = Math.max(high, this.low - this.plummet * delta);
+        return;
+      }
+      this.plummet = 0;
       if (!this.inVR || lid) this.low += (high - this.low) * Math.min(1, delta * 5);
       else if (velocity.y > 1 || this.low - high > 0.06) return; // du drar deg opp eller slenger deg ut av vannet, og faller ned igjen som i luft
       else if (velocity.y >= 0) this.low = high;

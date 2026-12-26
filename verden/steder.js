@@ -10,11 +10,12 @@ const STEADY = ['portal', 'monster', 'perle', 'base', 'pod', 'sverd', 'tank', 'h
 export function stepsFrom(bane, start) {
   const steps = new Int16Array(SIZE * SIZE).fill(-1);
   const queue = [[start.x, start.y]];
+  const tanks = new Set(bane.things.filter((t) => t.type === 'tank').map((t) => cellIndex(t.x, t.y))); // de fyller hele ruta
   steps[cellIndex(start.x, start.y)] = 0;
   for (const [x, y] of queue) {
     for (const [dx, dy] of SIDES) {
       const [nx, ny] = [x + dx, y + dy];
-      if (!bane.floorAt(nx, ny) || bane.holeAt(nx, ny) || steps[cellIndex(nx, ny)] >= 0) continue;
+      if (!bane.floorAt(nx, ny) || bane.holeAt(nx, ny) || tanks.has(cellIndex(nx, ny)) || steps[cellIndex(nx, ny)] >= 0) continue;
       if (bane.edge(dx !== 0, Math.max(x, nx), Math.max(y, ny))) continue;
       steps[cellIndex(nx, ny)] = steps[cellIndex(x, y)] + 1;
       queue.push([nx, ny]);
@@ -65,8 +66,9 @@ export function newSpots(bane, random = Math.random) {
   return spots;
 }
 
-// Perlene i havet ligger på nye steder hver gang, og det gjør hvalen, hodet og vraket også. Noen perler ligger ved et av dem og andre alene på sanden, så synet av hvalen lover ingenting.
-// En kilde med luft er alltid like ved. Det er åpent rundt hver perle, for ålene ligger i ring om dem og trenger plass.
+// Perlene i havet ligger på nye steder hver gang, og det gjør hvalen, hodet og vraket også. Den første perlen er den nærmeste, og ligger alene på sanden. De andre kan ligge ved hodet eller vraket.
+// Inne i hvalen ligger det aldri noen, for det er ikke lett å se hvor man kommer inn.
+// En kilde med luft er alltid like ved. Det er åpent rundt hver perle, for ålen trenger plass.
 const RELICS = 3;
 // De er store og ligger ikke midt på stedet sitt, se dypet.js. Dette er rutene der hver av dem er tykkest.
 function bulk([whale, head, wreck], start) {
@@ -91,10 +93,10 @@ export function sinkPearls(bane, random = Math.random) {
   // Prøver til alt får plass. Går det ikke, ligger de der de lå.
   for (let turn = 0; turn < 400; turn++) {
     const relics = spread(RELICS, [], (at, list) => clear(at, list, 8));
-    const beside = relics.filter(() => random() < 0.45); // her ligger det en perle
+    const beside = relics.filter((_, i) => i && random() < 0.45); // her ligger det en perle
     const alone = spread(pearls.length - beside.length, relics, (at, list) => clear(at, [...list, ...beside], 8));
-    const spots = [...beside, ...alone].sort(() => random() - 0.5);
-    if (relics.length < RELICS || spots.length < pearls.length) continue;
+    const spots = [...beside, ...alone].sort((a, b) => Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y));
+    if (relics.length < RELICS || spots.length < pearls.length || beside.includes(spots[0])) continue;
     const bodies = bulk(relics, start);
     const solid = bodies.flat();
     if (alone.some((p) => !clear(p, solid, 4.2)) || bodies.some((b) => b.some((p) => !clear(p, [gate, start], 4.5) || bodies.some((o) => o !== b && !clear(p, o, 4))))) continue;

@@ -12,7 +12,7 @@ import { roomsOpen } from './rom.js';
 import { RoomBoard } from './romtavle.js';
 import { HatWall, letDown, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
-import { hintOf, isOpen } from './laaser.js';
+import { firstVisit, hintOf, isOpen } from './laaser.js';
 import { CD, CRATE, CW, FLOOR, Toys } from './leker.js';
 import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
@@ -28,6 +28,7 @@ import { leads } from './toppliste.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
 import { roll } from './smaatt.js';
+import { Shutters } from './stengt.js';
 
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
@@ -325,16 +326,26 @@ export class Lobby {
     this.makeDoor();
     this.makeFarWall();
     this.makeWalls();
-    this.makeApeWall();
-    this.hats = new HatWall(this.game, this.wall(this.group, 2.85, 0, 0));
+    const closed = firstVisit();
+    if (!closed) this.makeApeWall();
+    this.hats = closed ? null : new HatWall(this.game, this.wall(this.group, 2.85, 0, 0));
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.pals = new Pals(this);
     this.sofa = new SofaCorner(this);
-    this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
+    if (!closed) this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
     this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
     if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, WIDE[1], 1.05, -Math.PI / 2));
-    this.book = new Book(this.game, this.wall(this.group, -2, 0, 0));
-    this.max = new MaxCorner(this, this.wall(this.group, WIDE[0], 3, Math.PI / 2));
+    if (closed) {
+      const shut = new Shutters(this);
+      shut.add(this.wall(this.group, WIDE[0], 5.35, Math.PI / 2), 'SHOP', { x: -0.22, wide: 2.3 });
+      shut.add(this.wall(this.group, 0, 0, 0), 'APES AND HATS', { x: 2.41, wide: 2.5 });
+      shut.add(this.wall(this.group, -2, 0, 0), 'MY BOOK', { wide: 1.5 });
+      this.toys.close();
+      shut.lid(this.group);
+    } else {
+      this.book = new Book(this.game, this.wall(this.group, -2, 0, 0));
+      this.max = new MaxCorner(this, this.wall(this.group, WIDE[0], 3, Math.PI / 2));
+    }
     if (wasHome()) {
       const spot = this.wall(this.group, WIDE[0], 3, Math.PI / 2);
       spot.position.y = 1.72;
@@ -916,8 +927,8 @@ export class Lobby {
     if (!this.group.visible) return;
     if (!this.masks && game.dress) this.makeMonsterBoard();
     this.sofa.update(delta);
-    this.shop.update(delta);
-    this.max.update(delta);
+    this.shop?.update(delta);
+    this.max?.update(delta);
     this.portrait?.update(delta);
     this.rank.update(delta);
     this.rooms?.update(delta);
@@ -929,7 +940,7 @@ export class Lobby {
     this.hidden.visible = z < 0.1;
     this.panic = Math.max(0, this.panic - delta);
     this.screens.uniforms.uPanic.value = Math.min(1, this.panic, (5 - this.panic) * 2);
-    if (z > 0) { this.apes.update(delta); this.hats.update(delta); this.book.update(delta); }
+    if (z > 0) { this.apes?.update(delta); this.hats?.update(delta); this.book?.update(delta); }
     if (z > 0 || this.where() !== 'bak') return;
     const wing = Math.abs(x) < 0.7 ? '' : `${z > -5 ? 'nær' : 'langt'} ${x > 0 ? 'høyre' : 'venstre'}`;
     for (const [buttons, place, act] of [[this.buttons, 'nær høyre', this.press], [this.masks, 'langt venstre', this.choose]]) {
@@ -967,17 +978,17 @@ export class Lobby {
       this.hammer.travel();
     } else this.hammer.dispose();
     this.buttons.dispose();
-    this.apes.dispose();
-    this.hats.dispose();
+    this.apes?.dispose();
+    this.hats?.dispose();
     letDown();
     this.sofa.dispose();
-    this.shop.dispose();
-    this.max.dispose();
+    this.shop?.dispose();
+    this.max?.dispose();
     this.portrait?.dispose();
     this.rank.dispose();
     this.pals.dispose();
     this.toys.dispose();
-    this.book.dispose();
+    this.book?.dispose();
     this.computer.dispose();
     this.masks?.dispose();
     for (const map of this.boards) map.dispose();

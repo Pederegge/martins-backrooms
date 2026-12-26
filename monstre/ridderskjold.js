@@ -1,5 +1,6 @@
 // Skjoldet spilleren finner: et høyt ridderskjold med apeansikt, glorie og vinger, spent fast utenpå venstre underarm med to reimer.
 // Holder du det mellom deg og den som slår, tar det imot. Tar du imot for mye på rad, blir du slått ut av balanse selv.
+// Løfter du armen foran deg i brillene, låser det seg i vakt: det står rett opp, vender framover og tar alt som kommer forfra til du senker armen.
 // Slår du med det, mister fienden pusten et øyeblikk. I brillene slår du med armen. På skjermen holder du X inne og klikker.
 // Det første er lite og av tre. Med neste del får det beslag av jern, så blir det av stål, og til slutt av stål og gull med hellig lys.
 // Lyset er kraften i det. Hvert slag tømmer det litt, og er det tomt, mister du balansen. Får det være i fred, lader det seg opp igjen.
@@ -19,6 +20,8 @@ const SHOWN = 2.6;       // så lenge vises det fram foran deg når du får det,
 const FACES = 0.42;      // så rett mot den som slår må det vende
 const COVER = 0.42;      // så langt fra linja mellom øynene dine og den kan midten være
 const CATCH = 0.33;      // og så nær midten tar det kuler
+const GUARD = { high: 0.52, low: 0.68, near: 0.75, wait: 0.1, wide: 0.05, catch: 0.62, ahead: 0.5, down: 0.42 }; // vakten: hvor høyt armen må for å låse og slippe, og hvor skjoldet står da
+const TWIST = 0.4;       // så mye av vridningen i håndleddet følger det med på
 const BASH = 2.1;        // så fort må skjoldet gå for å slå noen, i meter i sekundet
 const FAR = 0.16;        // og så langt i samme retning
 const AGAIN = 0.7;       // sekunder mellom hvert slag med det
@@ -184,7 +187,8 @@ export class Kite {
 
   reset() {
     this.left = this.holds;
-    this.idle = this.tired = this.raised = this.age = this.thrust = this.wait = 0;
+    this.idle = this.tired = this.raised = this.age = this.thrust = this.wait = this.lifted = this.lock = 0;
+    this.locked = false;     // står det i vakt foran deg?
     this.owned = false;
     this.still();
   }
@@ -192,7 +196,7 @@ export class Kite {
   still() { this.last = null; this.pace = this.sweep = 0; this.bashing = false; }
 
   // hand er venstre hånd i brillene. På skjermen er den tom, og up_ er om knappen holdes inne. head er øynene dine.
-  update(delta, hand, camera, up_, big = 1, { six = null, head = null } = {}) {
+  update(delta, hand, camera, up_, big = 1, { six = null, head = null, forward = null, free = true } = {}) {
     const { group, uniforms } = this;
     this.idle += delta;
     this.wait = Math.max(0, this.wait - delta);
@@ -208,7 +212,7 @@ export class Kite {
     uniforms.uFlash.value *= Math.exp(-7 * delta);
     uniforms.uOn.value += ((this.tired > 0 ? 0 : 0.4 + 0.6 * Math.min(1, this.left / this.holds)) - uniforms.uOn.value) * Math.min(1, 5 * delta);
     group.visible = this.owned && Boolean(hand || !this.worn);
-    if (!group.visible) { this.age = 0; this.still(); return; }
+    if (!group.visible) { this.age = this.lifted = this.lock = 0; this.locked = false; this.still(); return; }
     this.dress();
     if (six) uniforms.uSix.value = six; // det samme lyset som kroppen din får
     this.age += delta;
@@ -216,7 +220,7 @@ export class Kite {
     if (hand) {
       // Fram til kroppen har bøyd armen, står det langs hånden. strap() setter det på selve underarmen.
       this.raised = 1;
-      this.lay(a.copy(hand.position).addScaledVector(hand.direction, -0.13), hand.direction, hand.up ?? THREE.Object3D.DEFAULT_UP, kick);
+      this.lay(a.copy(hand.position).addScaledVector(hand.direction, -0.13), hand.direction, this.over(hand), kick);
     } else {
       this.raised += ((up_ || this.thrust ? 1 : 0) - this.raised) * (1 - Math.exp(-14 * delta));
       const r = this.raised;
@@ -229,6 +233,38 @@ export class Kite {
     if (this.age < SHOWN) this.show(camera, big);
     this.settle();
     if (hand && head) this.measure(delta, a.copy(this.middle).sub(head));
+    if (hand && head && forward) { this.lift(delta, hand, head, forward, big, free); this.guard(big); }
+  }
+
+  // Vrir du håndleddet, følger skjoldet bare litt med, så det ikke vipper rundt på armen.
+  over(hand) { return hand.up ? new THREE.Vector3(0, 1, 0).lerp(hand.up, TWIST) : THREE.Object3D.DEFAULT_UP; }
+
+  // Er armen løftet foran deg, og ikke strakt fram for å sikte?
+  lift(delta, hand, head, forward, big, free) {
+    const away = a.copy(hand.position).sub(head);
+    const aims = hand.direction.x * forward.x + hand.direction.z * forward.z;
+    const front = away.x * forward.x + away.z * forward.z;
+    const on = this.locked;
+    const up_ = free && !this.tired && this.age > SHOWN && away.y > -(on ? GUARD.low : GUARD.high) * big && Math.hypot(away.x, away.z) < GUARD.near * big * (on ? 1.25 : 1)
+      && front > (on ? -0.05 : 0.05) && aims < (on ? 0.8 : 0.6) && hand.direction.y > -0.4;
+    this.lifted = up_ ? this.lifted + delta : 0;
+    this.locked = up_ && (on || this.lifted > GUARD.wait);
+    if (this.locked && !on) { this.clicked = true; this.uniforms.uFlash.value = Math.max(this.uniforms.uFlash.value, 0.5); }
+    this.lock += ((this.locked ? 1 : 0) - this.lock) * (1 - Math.exp(-(this.locked ? 22 : 12) * delta));
+    (this.eyes ??= new THREE.Vector3()).copy(head);
+    (this.ahead ??= new THREE.Vector3()).copy(forward).setY(0).normalize();
+  }
+
+  // Setter det rett opp foran deg, vendt framover. Øynene ser over kanten.
+  guard(big) {
+    const k = this.lock;
+    if (k < 0.01 || !this.eyes) return;
+    const { group, ahead } = this;
+    side.crossVectors(up.set(0, 1, 0), ahead).normalize();
+    a.copy(this.eyes).addScaledVector(ahead, (GUARD.ahead - 0.8 * this.uniforms.uFlash.value * 0.06) * big).addScaledVector(side, 0.05 * big).setY(this.eyes.y - (GUARD.down + 0.06 * (sizeOf(this.level) - 1)) * big);
+    group.position.lerp(a, 0.85 * k);
+    group.quaternion.slerp(turn.setFromRotationMatrix(basis.makeBasis(side, up, ahead)), k);
+    this.settle();
   }
 
   // Legger det utenpå armen: middle er midt i den, along er veien mot hånden og over er opp fra håndbaken.
@@ -245,9 +281,10 @@ export class Kite {
   strap(arm, hand, camera, big = 1) {
     if (!arm || !hand || !this.group.visible) return;
     const along = b.copy(arm.to).sub(arm.from).normalize();
-    this.lay(c.lerpVectors(arm.from, arm.to, 0.52).clone(), along.clone(), hand.up ?? THREE.Object3D.DEFAULT_UP, this.uniforms.uFlash.value * 0.06);
+    this.lay(c.lerpVectors(arm.from, arm.to, 0.52).clone(), along.clone(), this.over(hand), this.uniforms.uFlash.value * 0.06);
     if (this.age < SHOWN) this.show(camera, big);
     this.settle();
+    this.guard(big);
   }
 
   settle() {
@@ -298,6 +335,7 @@ export class Kite {
   meets(from, head) {
     if (!this.ready) return false;
     b.set(from.x - head.x, 0, from.z - head.z).normalize();
+    if (this.locked) return this.ahead.x * b.x + this.ahead.z * b.z > GUARD.wide; // i vakt tar det alt som kommer forfra
     if (this.facing.x * b.x + this.facing.z * b.z < FACES) return false;
     c.copy(this.middle).sub(head);
     const ahead = c.x * b.x + c.z * b.z;
@@ -305,7 +343,7 @@ export class Kite {
   }
 
   // Treffer kulen skjoldet på veien fra a til b?
-  stops(was, at, passes, size) { return this.ready && passes(was, at, this.middle) < CATCH * this.cover + size; }
+  stops(was, at, passes, size) { return this.ready && passes(was, at, this.middle) < (this.locked ? GUARD.catch : CATCH * this.cover) + size; }
 
   // Tok støyten. Tunge slag teller for to. Svarer ja når det ble for mye, og du mister balansen.
   spend(much = 1) {

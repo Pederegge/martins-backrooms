@@ -76,12 +76,12 @@ const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -
 const LAYERS = [0.3, 1.1];
 
 // Legger tingene i parts, og svarer med de myke skyggene under dem.
-export function placeBelongings(parts, bane, forms) {
+export function placeBelongings(parts, bane, forms, list = bane.belongings, material = 'stueting') {
   const spots = [];
   const put = (name, { x, y, z, turn, size }, front) => {
     const g = forms[name];
     if (!g) return;
-    const part = parts.get('stueting', Math.floor(x / CELL), Math.floor(z / CELL));
+    const part = parts.get(material, Math.floor(x / CELL), Math.floor(z / CELL));
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     // Lyset måles foran tingen, ikke inne i veggen.
     const light = LAYERS.map((h) => SIDES.map((n) => parts.light.at(front[0], front[1] + h, front[2], ...n)));
@@ -104,11 +104,11 @@ export function placeBelongings(parts, bane, forms) {
     }
     for (let i = 0; i < g.index.count; i++) part.index.push(g.index.getX(i) + first);
   };
-  for (const t of bane.belongings) {
+  for (const t of list) {
     const front = [t.x + Math.sin(t.turn) * (t.deep / 2 + 0.2), t.y, t.z + Math.cos(t.turn) * (t.deep / 2 + 0.2)];
     put(t.name, t, front);
     if (t.top) put(t.top, { ...t, y: t.y + t.high - 0.005, turn: t.turn + (t.top === 'tv' ? 0.12 : 0.35), size: t.top === 'tv' ? 0.85 : 0.8 }, front);
-    spots.push(t);
+    if (!t.up) spots.push(t);
   }
   return shadows(spots);
 }

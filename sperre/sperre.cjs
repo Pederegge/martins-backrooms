@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Sperrene. Kjøres på en ferdig commit før den legges ut, og svarer GRØNT eller RØDT. Se LESMEG.md.
-//   node sperre/sperre.cjs [commit]        alt, rundt fire minutter
+//   node sperre/sperre.cjs [commit]        alt, rundt seks minutter
 //   node sperre/sperre.cjs --raskt [commit] bare filene, noen sekunder
 const { execFileSync, spawn } = require('child_process');
 const { createHash } = require('crypto');
@@ -130,6 +130,19 @@ async function play(root, dir) {
   fs.writeFileSync(path.join(dir, 'sagt.txt'), [all, ...modes.map((m) => m.text)].join('\n'));
 }
 
+// Kommer man fram bare ved å følge Mango? Blir det nei to ganger, vet ikke en ny spiller hvor den skal.
+async function guided(root) {
+  const maps = ['martins-kart', 'havet', 'oya', 'bum', 'kopiene', 'romskip'];
+  let left = maps, said = [];
+  for (const seed of [3, 6]) {
+    if (!left.length) break;
+    said = await run(root, left.map((map) => [map, 'blind/mango.cjs', [map, seed], 170]));
+    left = said.filter((s) => !/^GRØNT/m.test(s.text)).map((s) => s.name);
+  }
+  for (const s of said) if (left.includes(s.name)) stop('Mango', s.text.match(/^RØDT.*/m)?.[0].slice(5) ?? `${s.name}: ${s.text.trim().slice(-200)}`);
+  console.log(`Mango: viser vei på ${maps.length - left.length} av ${maps.length} baner`);
+}
+
 (async () => {
   const start = Date.now();
   git('fetch', '-q', 'origin', 'main');
@@ -143,6 +156,7 @@ async function play(root, dir) {
     weigh(dir, old);
     pictures(dir, old, path.join(out, 'ark.jpg'));
     await play(tree(now), out);
+    await guided(tree(now));
     if (look.length) console.log(`SE PÅ ${out}/ark.jpg: ${look.join(', ')}`);
     fs.rmSync(path.join(STORE, 'tre'), { recursive: true, force: true });
     fs.writeFileSync(path.join(out, 'svar.json'), JSON.stringify({ now, before, tree: git('rev-parse', `${now}^{tree}`), red, look }, null, 1));

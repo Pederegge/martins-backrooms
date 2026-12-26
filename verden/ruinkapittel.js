@@ -2,7 +2,7 @@
 // og på stranden trenger du bensin til båten.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { BEACH, BLOCKS, CANS, LONG, STATION, STONES, SWITCH, WALL, WIDE, base } from './ruinby.js';
+import { BEACH, BLOCKS, CANS, LONG, STATION, STONES, WALL, WIDE, base } from './ruinby.js';
 import { Pile, many } from './ruinlys.js';
 import { Titan } from './titan.js';
 import { Taken } from '../monstre/grep.js';
@@ -14,7 +14,7 @@ import { Ride } from './storm.js';
 import { boat, wet, wild } from './sjo.js';
 import { PARTS as NEEDED, TIMES, TITAN as COMES } from './lett.js';
 import { Eye } from './snik.js';
-import { Lever, NEAR, PARTS, Power } from './strom.js';
+import { NEAR, PARTS, Power } from './strom.js';
 import { PrisonShip } from './fangeskip.js';
 import { GateFilm, RunFilm } from './portfilm.js';
 
@@ -29,7 +29,7 @@ const HERE = [[33, 48], [8, 60], [55, 56], [33, 66], [8, 96], [33, 122], [54, 12
 const flat = (x, z, at) => Math.hypot(x - at.x, z - at.z);
 const pick = (list, n) => [...list].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, v]) => v);
 
-const HEAD_START = 7; // sekunder på stranden før titanen begynner å lete etter deg
+const HEAD_START = 5; // sekunder på stranden før titanen begynner å lete etter deg
 
 export class City {
   constructor(quest) {
@@ -64,8 +64,6 @@ export class City {
     });
     this.eye = new Eye(game);
     this.power = new Power(game, bane, this.group, this.world.mats, pick(PARTS, NEEDED));
-    this.switch = new Lever({ ...SWITCH, h: 0 }, this.world.mats);
-    this.group.add(this.switch.group);
     this.prowl();
     this.guards = [];
     loadGuards().then((file) => {
@@ -93,16 +91,23 @@ export class City {
     this.begins = this.bane.arrival = BEACH;
     this.stage = 'strand';
     this.film = false;
-    this.hello = 'Find fuel for the boat.';
+    this.hello = 'Get the fuel can!';
     this.titan.hide();
     this.fresh = true;
     this.showCan();
   }
 
+  // Filmen ved porten. dark er sant når den kommer rett etter en annen film, og det alt er mørkt.
+  premiere(dark = false) {
+    this.film = false;
+    this.world.gate.group.visible = this.boat.root.visible = true;
+    this.quest.finale = new GateFilm(this.game, this, { dark });
+  }
+
   // Filmen er slutt, og du er tilbake der du var.
   filmed() {
     this.film = false;
-    this.game.say('Follow the glowing cable.\nYou can climb the houses.', 5);
+    this.game.say('Open the gate!\nFind the light beam.', 5);
     this.prowl();
   }
 
@@ -123,7 +128,16 @@ export class City {
     if (seen) {
       game.shudder(0.8, 400);
       game.say('Hide under a roof!', 3);
-    } else game.say('It lost you.', 2.5);
+    } else { this.safe = 2.5; game.say('It lost you!\nYou are safe.', 3); }
+  }
+
+  // Øyet er rødt når den ser deg. Under et tak tømmes det, og når den har mistet deg, blir det grønt et øyeblikk.
+  watched(delta) {
+    const { titan, game } = this;
+    if (titan.state !== 'jager') this.told = false;
+    else if (titan.blinded && !this.told && this.bane.covered(game.head.x, game.head.z)) { this.told = true; game.say('Good! Stay here.', 3); }
+    this.safe = titan.state === 'jager' ? 0 : Math.max(0, (this.safe ?? 0) - delta);
+    this.eye.update(delta, titan.blinded ? 0.65 * titan.level + 0.1 : titan.level, titan.state === 'jager' && !titan.blinded, this.safe > 0);
   }
 
   // Titanen har gått ned på huk for å se inn til deg. Du får tid til å løpe før hånden kommer.
@@ -249,15 +263,14 @@ export class City {
   // Hvor mye av byen er unnagjort, fra 0 til 1? Klokka retter seg etter det.
   get done() { return this.stage === 'by' ? 0.5 * Math.min(1, this.power.found / NEEDED) + (this.open ? 0.2 : 0) : 0.8; }
 
-  // Det du må finne nå. Delene har lysstriper fra før.
+  // Det ene du skal til nå.
   get wanted() {
     const { power } = this;
     const lever = ({ x, z }) => new THREE.Vector3(x, base.at(x, z) + 1, z);
     if (this.stage === 'strand') return [this.can === 'med' ? new THREE.Vector3(MOORED.x, 0.9, MOORED.z) : this.canAt];
     if (this.stage !== 'by') return [];
     if (this.open) return [new THREE.Vector3(32, base.at(32, WALL.z0) + 1, WALL.z0 - 2)];
-    if (power.stage === 'på') return [lever(SWITCH)];
-    if (power.found < NEEDED) return power.parts.filter((p) => p.state === 'ligger').map((p) => p.mesh.position);
+    if (power.next) return [power.next.mesh.position];
     return [lever(STATION)];
   }
 
@@ -265,9 +278,8 @@ export class City {
     if (this.stage === 'by') {
       const { power } = this;
       if (this.open) return ['The gate', 'is open'];
-      if (power.stage === 'på') return ['Go to', 'the gate'];
       if (power.stage === 'bryter') return ['Pull the', 'big lever'];
-      return power.found === NEEDED ? ['Fix the', 'power'] : ['Parts', `${power.found} of ${NEEDED}`];
+      return power.next ? ['Find the', 'light beam'] : ['Fix the', 'machine'];
     }
     if (this.stage === 'båt') return ['Cross', 'the sea'];
     return this.can === 'med' ? ['Get to', 'the boat'] : ['Find the', 'fuel can'];
@@ -320,7 +332,6 @@ export class City {
     if (this.can === 'ligger') this.canMesh.visible = beach;
     this.world.gate.group.visible = head.z < 95;
     for (const g of this.guards) g.figure.root.visible = near(g.x, g.z, 50);
-    this.switch.group.visible = near(SWITCH.x, SWITCH.z);
     this.power.main.group.visible = near(STATION.x, STATION.z);
     for (const p of this.power.parts) {
       const close = near(p.at.x, p.at.z);
@@ -336,7 +347,7 @@ export class City {
     world.fires.listen(game.sound, head);
     world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
     this.thin(head);
-    if (this.film && this.time > 0.8) { this.film = false; this.world.gate.group.visible = this.boat.root.visible = true; this.quest.finale = new GateFilm(game, this); return; }
+    if (this.film && this.time > 0.8) { this.premiere(); return; }
     if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else this.follow(HEAD_START); }
     if (this.taken) {
       if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }
@@ -350,13 +361,13 @@ export class City {
       if (this.from !== true && Math.hypot(head.x - this.from.x, head.z - this.from.z) > AWAKE) this.from = true;
       if (late) this.wait = 0;
       else if (this.from === true) this.wait -= delta;
-      titan.fierce = late ? 1 : this.power.placed / NEEDED;
+      titan.fierce = late || this.open ? 1 : 0.3 + 0.6 * (this.power.found / NEEDED);
       titan.update(delta, { blind, calm: this.wait > 0 });
-      this.eye.update(delta, titan.level, titan.state === 'jager');
+      this.watched(delta);
     } else {
       this.wait -= delta;
       titan.update(delta, { blind, calm: this.wait > 0 });
-      this.eye.update(delta, titan.level, titan.state === 'jager');
+      this.watched(delta);
     }
     // Vaktene.
     for (const g of this.guards) {
@@ -381,23 +392,15 @@ export class City {
     const event = power.update(delta, hands);
     const { x, z } = power.main.place;
     const here = Math.hypot(head.x - x + 2, head.z - z) < 5;
-    if (here && !this.shown) {
-      this.shown = true;
-      this.hint = 0;
-    }
-    // Finner du ingen på en stund, sies det igjen.
-    if (this.shown && power.found < NEEDED && (this.hint -= delta) < 0) {
-      this.hint = 40;
-      const left = NEEDED - power.found;
-      game.say(`${left} ${left > 1 ? 'parts are' : 'part is'} missing.\nLook for the light beams.`, 6);
-    }
+    // Finner du den ikke på en stund, sies det igjen.
+    if (power.next && (this.hint = (this.hint ?? 60) - delta) < 0) { this.hint = 50; game.say('Find the light beam!', 4); }
     if ((game.inVR ? here : Math.hypot(head.x - x, head.z - z) < NEAR) && power.parts.some((p) => p.state === 'med') && !this.helped) { this.helped = true; game.say(game.inVR ? 'Put the part in.' : 'Hold SPACE', 5); }
     if (event?.what === 'funnet') {
       game.sound.once('metall');
       game.shudder(0.7, 110);
       this.bane.arrival = MIDDLE;
       this.hint = 40;
-      game.say(power.found < NEEDED ? '1 left' : 'Back to the big machine!', 4);
+      game.say(power.next ? 'One more!\nFind the next beam.' : 'Take them to\nthe big machine!', 4);
     } else if (event?.what === 'satt inn') {
       world.gate.show(power.placed);
     } else if (event?.what === 'klikk') {
@@ -409,25 +412,15 @@ export class City {
       game.sound.from('loft', power.main.grip.toArray(), { level: 1.3, reach: 6 });
       game.shudder(1, 500);
       world.gate.show(3);
-      this.switch.live = true;
-      this.switch.show();
       this.sparks(power.main.grip);
       this.hum ??= game.sound.hold('summing', [x - 2.6, 1, z], { reach: 3 });
       this.hum.set({ level: 0.6 });
-      this.titan.call(2.6); // strømmen vekker den
-      game.say('Follow the cable.', 5);
-    }
-    if (this.switch.live && !this.open && flat(SWITCH.x, SWITCH.z, head) < 4) {
-      if (!this.asked && (game.inVR || this.switch.grip.distanceTo(head) < NEAR)) { this.asked = true; game.say(game.inVR ? 'Pull the lever!' : 'Hold SPACE', 3); }
-      if (this.switch.update(delta, game)) {
-        this.open = true;
-        world.gate.goal = 1;
-        game.sound.shine('stor', 16);
-        game.sound.from('spak', [SWITCH.x, 1, SWITCH.z], { level: 0.9, reach: 5 });
-        game.shudder(1, 220);
-        this.titan.call(2.6);
-        game.say('Run to the beach!', 5);
-      }
+      // Strømmen åpner porten med en gang, og vekker titanen.
+      this.open = true;
+      world.gate.goal = 1;
+      game.sound.shine('stor', 16);
+      this.titan.call(2.6);
+      game.say('The gate opens!\nGet to the boat!', 5);
     }
     if (this.open) this.opening(delta);
     if (this.open && head.z < WALL.z0 - 1) {
@@ -443,7 +436,7 @@ export class City {
 
   // Titanen er kommet ut på stranden. Du får et forsprang før den begynner å lete.
   outside(running = false) {
-    this.game.say(running ? 'Get the fuel!\nStay out of its light.' : 'Find fuel for the boat.', 5);
+    this.game.say('Get the fuel can!', 5);
     this.follow(HEAD_START, 32);
   }
 
@@ -452,7 +445,7 @@ export class City {
     const { titan, world } = this;
     titan.roads = world.shore;
     titan.area = { x0: 6, x1: WIDE - 6, z0: 11, z1: WALL.z0 - 2 };
-    titan.fierce = 0;
+    titan.fierce = 0.7;
     titan.appear(x, WALL.z0 - 4, Math.PI);
     this.wait = wait;
   }
@@ -504,7 +497,7 @@ export class City {
       this.showCan();
       game.sound.once('metall');
       game.shudder(0.6, 90);
-      game.say('Take it to the boat.', 4);
+      game.say('Now the boat!', 4);
     } else if (Math.hypot(head.x - MOORED.x, (head.z - MOORED.z) * 0.6) < 2.6) this.board();
   }
 

@@ -153,6 +153,12 @@ export class Monster {
     this.arm(true);
     this.shield = this.guard ? this.kind.shield ?? 0 : 0;
     if (this.shield) { this.guard.aside = this.guard.kick = 0; this.guard.wear(this.shield, this.kind.shield); }
+    for (const m of this.figure.meshes) if (m.name === 'Panser') m.material.visible = this.armour > 0 || Boolean(this.kind.shell);
+  }
+
+  // Skallet vokser ut igjen.
+  regrow() {
+    this.armour = this.kind.regrows ?? 0;
     for (const m of this.figure.meshes) if (m.name === 'Panser') m.material.visible = this.armour > 0;
   }
 
@@ -282,6 +288,14 @@ export class Monster {
     this.hunter.stun = Math.max(this.hunter.stun, (0.42 + 0.06 * power) * dizzy);
     this.shaking = true;
     return this.health <= 0;
+  }
+
+  // Et slag fra en av vennene dine. På en boss slår de svakere, og det siste slaget er ditt.
+  aid(x, z, power, force) {
+    if (this.kind.health < BIG) return this.strike(x, z, power, force, 0.3);
+    const had = this.health;
+    if (this.strike(x, z, power, 0.5 * force, 0.15)) this.health = Math.min(had, 0.5);
+    return false;
   }
 
   // Det synker ned i bakken og er borte en stund. Uten seconds blir det der til noen henter det opp igjen.

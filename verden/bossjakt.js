@@ -10,13 +10,15 @@ import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { Team } from './lagkamerater.js';
 import { SKILLS } from '../monstre/evner.js';
 import { CALM } from '../monstre/flokk.js';
+import { PACKED } from '../monstre/kampspill.js';
 import { Meal } from '../monstre/sluk.js';
 import { KINDS } from '../monstre/monster.js';
+import { Brood } from '../monstre/yngel.js';
 
-const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'kryper', 'bukk', 'kriger', 'sagmann', 'orm', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
+const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'krabbe', 'kryper', 'bukk', 'kriger', 'sagmann', 'orm', 'flaggermus', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
 const ALL = BOSSES.order.length;
-const RECORD = 'bossjakt13'; // en ny rekord begynner når det blir flere bosser
-const SHIELDS = [1, 4, 8]; // etter disse bossene ligger det en del til skjoldet i sanden
+const RECORD = 'bossjakt15'; // en ny rekord begynner når det blir flere bosser
+const SHIELDS = [2, 6, 10]; // etter disse bossene ligger det en del til skjoldet i sanden, aldri samtidig med en sverddel
 const HINT = 14;         // sekunder før du får høre om sverdet igjen
 
 export const map = () => arenaMap('Boss rush', 'bossjakt', (quest) => new BossRush(quest));
@@ -34,6 +36,7 @@ export class BossRush {
     this.fetch();
     this.team = new Team(this);
     this.meal = new Meal(game, this.team);
+    this.brood = new Brood(game);
     this.begin();
   }
 
@@ -60,6 +63,7 @@ export class BossRush {
     this.drop(this.shield);
     this.shield = null;
     this.meal.reset();
+    this.brood.stop();
     this.huge?.clear();
     game.clearFoes();
     game.loseSkills();
@@ -125,9 +129,10 @@ export class BossRush {
     this.huge?.clear();
     this.huge = this.giants[boss.kind] ?? null;
     const { huge } = this;
-    const kinds = [...(huge ? [] : [boss.kind]), ...(boss.helpers ?? []).filter((k) => this.ready.has(k))];
+    const kinds = huge ? [] : [boss.kind];
     game.crowd.pace = { ...CALM, ...boss.pace };
-    game.wave(kinds.length, kinds, 3);
+    game.wave(kinds.length, kinds, PACKED);
+    this.brood.begin(boss.brood && this.ready.has(KINDS[boss.brood.kind].figure ?? boss.brood.kind) ? boss.brood : null);
     if (huge) huge.rouse(boss.blows, MIDDLE);
     game.sound.once('horn');
     game.sound.shine('stor', 24);
@@ -139,18 +144,24 @@ export class BossRush {
     const { game, boss } = this;
     this.time += delta;
     const { huge } = this;
-    if (huge?.alive) { this.health = huge.boss.health / huge.boss.whole; return; }
+    if (huge?.alive) {
+      this.health = huge.boss.health / huge.boss.whole;
+      this.brood.update(delta, huge.state === 'opp' ? null : { x: huge.x, z: huge.z, angry: huge.boss.fury, wide: 2 });
+      return;
+    }
     const m = game.monsters.find((o) => o.name === boss.kind && o.away <= 0);
     if (m) {
       // Mister du et liv, er bossen like skadet når den kommer igjen.
       this.left = m.health = Math.min(m.health, this.left);
       this.health = Math.max(0, m.health / m.kind.health);
+      this.brood.update(delta, m.sunk > 0 ? null : { x: m.hunter.x, z: m.hunter.z, angry: m.fury, wide: 0.4 * m.kind.size });
       return;
     }
     if (game.queue.includes(boss.kind)) return;
     // Bossen er slått, og da gir de små seg også.
     this.dropPrize();
     game.queue.length = 0;
+    this.brood.stop();
     for (const o of game.monsters) if (o.away <= 0) game.fell(o, null, false);
     this.beaten++;
     this.team.won();
@@ -160,7 +171,8 @@ export class BossRush {
     if (this.beaten >= ALL) { this.win(); return; }
     if (boss.prize) {
       const free = Object.keys(SKILLS).filter((id) => !game.skills.owned.has(id) && !game.bracelet.waiting.includes(id));
-      this.prize = this.quest.addItem(boss.prize, this.spot, boss.prize === 'evne' ? free[Math.floor(Math.random() * free.length)] : undefined);
+      const prize = boss.prize === 'evne' && !free.length ? 'liv' : boss.prize; // har du alle evnene, får du et liv
+      this.prize = this.quest.addItem(prize, this.spot, prize === 'evne' ? free[Math.floor(Math.random() * free.length)] : undefined);
     }
     // Ligger det en fra før, får den ligge. Den du ikke har tatt, er ikke borte.
     if (game.gainShield && SHIELDS.includes(this.beaten) && (!this.shield || this.shield.taken)) this.shield = this.quest.addItem('skjold', this.spot.clone().add(new THREE.Vector3(1.6, 0.35, 0)));
@@ -247,6 +259,7 @@ export class BossRush {
 
   leave() {
     this.gone = true;
+    this.brood.stop();
     for (const o of Object.values(this.giants)) o.dispose();
     this.team.dispose();
     if (this.beaten && this.state !== 'ferdig') this.list();

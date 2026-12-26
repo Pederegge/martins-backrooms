@@ -22,11 +22,12 @@ const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
 
 export class Taken {
-  constructor(quest, portal) {
+  // place er et annet sted enn en portal: { at, out }, se utdratt.js.
+  constructor(quest, portal, place = null) {
     const { game, bane } = quest;
-    const [dx, dy] = SIDES[game.wayOut(portal, bane)];
+    const [dx, dy] = place ? [place.out.x, place.out.z] : SIDES[game.wayOut(portal, bane)];
     Object.assign(this, { quest, game, time: 0, state: 'venter', out: { x: dx, z: dy }, far: STARTS, held: 0 });
-    this.gate = V((portal.x + 0.5) * CELL, bane.groundAt((portal.x + 0.5) * CELL, (portal.y + 0.5) * CELL), (portal.y + 0.5) * CELL);
+    this.gate = place?.at ?? V((portal.x + 0.5) * CELL, bane.groundAt((portal.x + 0.5) * CELL, (portal.y + 0.5) * CELL), (portal.y + 0.5) * CELL);
     this.group = new THREE.Group();
     this.group.visible = false;
     quest.group.add(this.group);
@@ -99,18 +100,22 @@ export class Taken {
   // Stedet så langt foran porten.
   at(far) { return V(this.gate.x + far * this.out.x, this.gate.y, this.gate.z + far * this.out.z); }
 
+  get walking() { return this.state === 'bæres'; }
+
+  // Hvor langt inn i lyset hun er dratt.
+  get pull() { return this.state === 'dras' ? smooth(this.time, 0, PULLED) : 0; }
+
   pose(delta, head) {
-    const { game, kiki, guard, state, out, gate } = this;
-    const pull = state === 'dras' ? smooth(this.time, 0, PULLED) : 0;
+    const { kiki, guard, out, gate, pull, walking } = this;
     // Vakten går inn i lyset med ryggen til deg.
-    const walk = this.at(state === 'bæres' ? this.far : -0.15);
-    guard.root.visible = state === 'bæres';
+    const walk = this.at(walking ? this.far : -0.15);
+    guard.root.visible = walking;
     guard.root.position.copy(walk);
     guard.root.rotation.y = Math.atan2(-out.x, -out.z);
     guard.move(delta);
     // Hun henger over skulderen hans med ansiktet mot deg.
-    const bob = state === 'bæres' ? 0.03 * Math.sin(this.time * 12) : 0.02 * Math.sin(this.time * 31);
-    const spot = this.at((state === 'bæres' ? this.far : 0) + BEHIND - 0.7 * pull);
+    const bob = walking ? 0.03 * Math.sin(this.time * 12) : 0.02 * Math.sin(this.time * 31);
+    const spot = this.at((walking ? this.far : 0) + BEHIND - 0.7 * pull);
     Object.assign(kiki, { x: spot.x, z: spot.z, ground: gate.y + CARRIED + bob, heading: Math.atan2(out.x, out.z) });
     const t = this.time;
     const reach = (s) => {
@@ -119,7 +124,7 @@ export class Taken {
     };
     // Kanten på porten er på siden av henne.
     const edge = (s) => V(gate.x + 0.72 * s * out.z + 0.12 * out.x, gate.y + 1.65, gate.z - 0.72 * s * out.x + 0.12 * out.z);
-    const holds = state !== 'bæres';
+    const holds = !walking;
     kiki.update(delta, head, { look: head, mood: 'horror', hands: { L: reach(1), R: holds && pull < 0.5 ? edge(-1) : reach(-1) } });
     // Porten lyser bak henne, så uten et lys forfra er hun bare en skygge.
     for (const [figure, much] of [[kiki.figure, 1], [guard, 0.35]]) {

@@ -37,7 +37,7 @@ const fields = (rules) => (here, there, base) => {
 };
 const most = (a, b) => Math.max(Number(a) || 0, Number(b) || 0);
 // En rekord. I disse to er tiden best når den er lav.
-const QUICK = ['bossjakt13', 'ettliv'];
+const QUICK = ['bossjakt13', 'bossjakt15', 'ettliv'];
 const records = each((a, b, mode) => each((x, y, k) => (k === 'time' && QUICK.includes(mode) ? Math.min(x, y) : most(x, y)))(a, b));
 
 // Pungen: det man har pluss det tingene kostet. Slik kan ingen få igjen poengene ved å handle på det ene stedet og logge inn på det andre.
@@ -58,7 +58,7 @@ function purse(here, there, base) {
 const STORES = {
   [`chimps.poeng${T}`]: purse,
   [`chimps.samlebok${T}`]: fields({ noted: all, seen: all }),
-  [`chimps.laaser${T}`]: fields({ open: all, all: any, counts: each(most) }),
+  [`chimps.laaser${T}`]: fields({ open: all, all: any, counts: each(most), time: most }),
   [`chimps.bananer${T}`]: all,
   [`chimps.stoff${T}`]: last,
   [`chimps.base${T}`]: last,

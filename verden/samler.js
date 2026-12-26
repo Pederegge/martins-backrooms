@@ -7,7 +7,7 @@ import { ALL, CHAPTERS, KNOWN, PRIZES, TOTAL, countAll, countOf, sizeOf } from '
 import { goldFound } from './villfunn.js';
 
 const EVERY = 0.5; // sekunder mellom hver gang det sjekkes
-const SHARP = [[2, 'utstyr-snurr'], [4, 'utstyr-lyn']]; // deler på sverdet, og hva det kan da
+const SHARP = [['spinAt', 'utstyr-snurr'], ['stormAt', 'utstyr-lyn']]; // så mange deler må sverdet ha, og hva det kan da
 
 export class Collector {
   constructor(game) { Object.assign(this, { game, wait: 1, was: '', many: 0, full: null }); }
@@ -17,7 +17,7 @@ export class Collector {
     if (this.wait > 0 || !this.game.quest) return;
     this.wait = EVERY;
     this.watch();
-    this.news();
+    if (!this.game.feeling?.hunted) this.news(); // ikke midt i en kamp
   }
 
   watch() {
@@ -26,8 +26,8 @@ export class Collector {
     const got = [];
     const key = quest.stage === 'strand' ? 'storm' : game.bane?.key;
     if (key) got.push(`sted-${key}`);
-    if (sword?.owned) got.push('utstyr-sverd', ...SHARP.filter(([n]) => sword.power >= n).map(([, id]) => id));
-    if (game.blaster?.owned) got.push('utstyr-pistol');
+    if (sword?.owned) got.push('utstyr-sverd', ...SHARP.filter(([n]) => sword.power >= game[n]).map(([, id]) => id));
+    if (game.blaster?.owned) got.push('utstyr-pistol', ...Object.keys(game.blaster.extra).filter((k) => game.blaster.extra[k] > 0).map((k) => `utstyr-${k}`));
     for (let n = 1; n <= Math.min(4, kite?.level ?? 0); n++) got.push(`utstyr-skjold${n}`);
     if (game.bow?.owned) got.push('utstyr-bue');
     if (game.launcher?.owned || quest.chapter?.gun?.owned) got.push('utstyr-bazooka');
@@ -65,6 +65,8 @@ export class Collector {
 
   // Sier fra når en premie venter eller en side er full. Alt annet står i boka når du kommer hjem.
   news() {
+    const { quest } = this.game;
+    if (quest?.finale || quest?.chapter?.arrival) return; // ikke midt i en film
     let store = '';
     try { store = localStorage.getItem('chimps.toppliste')?.length ?? 0; } catch { /* da mangler pokalene */ }
     const now = `${stamp()} ${bought()} ${foundAll()} ${goldFound()} ${store}`;

@@ -27,3 +27,6 @@ Den simulerte brillen har ikke skjermkortet til en Quest 3. Hakking, kvalme, lyd
 Nye steder i `verden/tester.js` og nye moduser i `verden/moduser.js` prøves av seg selv. En ny bane i historien trenger en robot i `hele.cjs`. Endrer du hvordan en bane løses, må roboten endres i samme pull request.
 
 Nytt som kan samles, trenger en linje i `verden/samlebok-liste.js` og et bilde fra `node verden/verktoy/bokbilder.cjs`. Skal det ikke være med, skrives det i `SKIP` i `boka.cjs` med en grunn.
+
+## Skjønner en ny spiller banen?
+`blind/` har testspillere som ikke kjenner fasiten. Roboten som bare følger Mango, er med i sperren. Agentene som spiller blindt, startes for hånd når en bane er ny eller oppgaven er endret. Se `blind/LESMEG.md`.

@@ -6,7 +6,7 @@ import { GLOWING, canvasTexture, shader, solid } from './kosmos.js';
 import { Buttons } from './knapper.js';
 import { ghost, handShape } from './viserhender.js';
 
-const PATIENCE = [20, 12, 22, 34]; // sekunder før du får gå videre uten bananen
+const PATIENCE = [20, 12, 22, 26]; // sekunder før du får gå videre uten bananen
 const AFTER = 0.2;             // sekunder etter at du er oppe i løvet, før dere er på toppen
 const LEAVES = 2.3;            // så høyt må øynene dine opp fra bakken før løvet lukker seg rundt deg
 const ANSWER = 25;             // svarer du ikke, begynner øvelsene
@@ -18,6 +18,7 @@ const CHOICES = [
 ];
 const WIDE = 960;
 const across = (i, many) => (i - (many - 1) / 2) * 0.31; // meter fra midten av skiltet
+const PAST = 1;                // meter forbi, så teller det også. Den som løper fra bananen, skal ikke løpe fra vennene sine
 const AGAIN = 9;               // så ofte kommer beskjeden på nytt
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -26,7 +27,7 @@ const LESSONS = [
   { show: 'walk', x: 31.4, z: 45, up: 0.75, vr: 'Pull yourself forward\nwith your hands!', screen: 'W A S D to walk' },
   { show: 'fast', x: 31, z: LOG + 1.9, up: 0.75, vr: 'Faster!\nLeft, right, left, right.', screen: 'Hold SHIFT to run' },
   { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Push down with both hands!', screen: 'V to jump' },
-  { show: 'climb', x: TREE.x, z: TREE.z + TREE.r + 0.3, up: 2.9, vr: 'Squeeze to hold on.\nPull yourself up!', screen: 'Hold V to climb' },
+  { show: 'climb', x: TREE.x, z: TREE.z + TREE.r + 0.3, up: 2.9, vr: 'Up to the top with Pip!\nSqueeze and pull.', screen: 'Up to the top with Pip!\nHold V to climb.' },
 ];
 
 function bananaShape() {
@@ -143,6 +144,9 @@ export class Lessons {
     this.choice = null;
   }
 
+  // Er det nå du skal opp i treet? Du faller ikke ned igjen mens det blir mørkt.
+  get climbs() { return !this.hold && !this.choice && this.now >= LESSONS.length - 1; }
+
   get done() { return this.now >= LESSONS.length && this.free > AFTER; }
 
   spot(l = LESSONS[this.now]) { return new THREE.Vector3(l.x, this.bane.earthAt(l.x, l.z) + l.up, l.z); }
@@ -154,9 +158,11 @@ export class Lessons {
     if (this.choice) { this.choose(delta); return; }
     if (this.now >= LESSONS.length) { this.free = (this.free ?? 0) + delta; this.group.visible = false; return; }
     const l = LESSONS[this.now];
+    if (this.hold) { this.group.visible = false; return; } // Bo rydder veien først
+    this.group.visible = true;
     this.time += delta;
     this.told += delta;
-    if (this.told > AGAIN && this.time > 1.2) { this.told = 0; game.say(game.inVR ? l.vr : l.screen, 5); }
+    if (this.told > AGAIN && this.time > 1.2 && !game.note.visible) { this.told = 0; game.say(game.inVR ? l.vr : l.screen, 5); }
     const at = this.spot(l);
     this.banana.position.copy(at).y += 0.05 * Math.sin(this.clock * 2);
     this.banana.rotation.set(0.3, this.clock * 1.4, 0.2);
@@ -164,7 +170,7 @@ export class Lessons {
     this.halo.lookAt(game.head);
     this.show(l, at);
     const hands = Object.values(game.hands()).map((h) => h.position);
-    const got = l.show === 'climb' ? game.head.y > this.bane.earthAt(l.x, l.z) + LEAVES : game.head.distanceTo(at) < 0.8 || hands.some((h) => h.distanceTo(at) < 0.38);
+    const got = l.show === 'climb' ? game.head.y > this.bane.earthAt(l.x, l.z) + LEAVES : game.head.distanceTo(at) < 0.8 || game.head.z < l.z - PAST || hands.some((h) => h.distanceTo(at) < 0.38);
     if (!got && this.time < PATIENCE[this.now]) return;
     if (got) {
       this.eaten++;
