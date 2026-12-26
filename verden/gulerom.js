@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { surface } from './flater.js';
 import { Furniture } from './moebler.js';
+import { sameJson } from './samme.js';
 
 export const YELLOW = 1;
 const FAR = 9; // møbler lenger unna enn dette tegnes grovere, i meter
@@ -21,7 +22,7 @@ export function fingerprint(bane) {
 // Kalles når kartet leses, før monstrene og tingene får plass.
 export async function furnish(bane) {
   try {
-    const { map, boxes } = await (await fetch(here('./rom/gulerom.json'))).json();
+    const { map, boxes } = await sameJson(here('./rom/gulerom.json'));
     if (map !== fingerprint(bane)) { console.warn('Kartet er endret. Kjør verktoy/gulerom.py for å få tilbake de nye gule gangene.'); return; }
     bane.furniture = new Furniture(boxes);
     bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
