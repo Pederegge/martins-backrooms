@@ -249,7 +249,7 @@ export async function makeKraken(look = PLAIN) {
 
     // Hvor mye det såre stedet på armene lyser, fra 0 til 1.
     // which sier om det gjelder arm nummer i.
-    sore(much, which = () => true) { for (let i = 0; i < ARMS; i++) uPart.value[i].z = uPart.value[i].y < 1 || !which(i) ? 0 : much; },
+    sore(much, which = () => true) { for (let i = 0; i < ARMS; i++) uPart.value[i].z = uPart.value[i].y < 1 ? 0 : much * which(i); },
 
     // Armen ryker. Stumpen blir sittende, og resten virvler ned i sjøen. fling er veien den kastes.
     cut(i, fling = null) {

@@ -22,10 +22,8 @@ export const GUARDS = 5;       // så mange vakter går runder på øya
 export const HUNT = 6;         // sekunder du må holde deg skjult på øya før de slutter å lete etter deg
 export const RELIEF = 40;      // sekunder før en ny vakt tar over runden til en du har felt
 export const SEEN = 0.75;        // hvor fort du blir oppdaget på øya. Halvparten er dobbelt så snilt
-export const HEAD = 4;         // så mange raketter tåler hodet til blekkspruten når alle armene er skutt av. Hver arm tåler én
-export const LOADED = 3;       // så mange raketter ligger det i bazookaen når du finner den
-export const CRATE = 2;        // og så mange i hver kasse som driver i sjøen
-export const MOST_ROCKETS = 5; // flere får du ikke med deg
+export const HEAD = 4;         // så mange raketter tåler hodet til blekkspruten når alle armene er skutt av. En rakett tar to armer
+export const ROCKETS = 5;      // så mange raketter er det plass til. Det kommer alltid flere før du går tom
 export const HULL = 7;         // så mange støt tåler båten
 export const PRANKS = 2;       // så mange av husene har noe som venter på deg
 

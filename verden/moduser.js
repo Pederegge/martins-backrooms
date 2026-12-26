@@ -5,7 +5,7 @@ import { CELL } from './bane.js';
 import { PLACES, readTrip } from './lagret.js';
 import { DUEL_NAME, ORDER } from './lett.js';
 import { Buttons } from './knapper.js';
-import { anyLocked, hintOf, isOpen, letGuestIn } from './laaser.js';
+import { anyLocked, firstVisit, hintOf, isOpen, letGuestIn } from './laaser.js';
 import { BAD, DIM, LAMP, ON, blank, piece, write } from './teknikk.js';
 
 const STORE = 'chimps.rekorder';
@@ -122,7 +122,7 @@ export class ModeBoard {
     Object.assign(this, { quest, game: quest.game, portal });
     portal.to = chosen;
     // Nederst står skiltet for gjester, så lenge noe er låst.
-    this.guests = anyLocked();
+    this.guests = anyLocked() && !firstVisit(); // første gang skal ikke det være en snarvei forbi historien
     const rows = MODES.length + (this.guests ? 1 : 0);
     const high = TOP + rows * ROW + 0.04;
     const canvas = Object.assign(document.createElement('canvas'), { width: DOTS, height: Math.round((DOTS * high) / WIDE) });
