@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Backup</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100vh; background: #1b190f; color: #f6eecb; font: 22px/1.4 ui-rounded, system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; }
+  #view canvas { display: block; }
+  main { position: relative; max-width: 940px; margin: 0 auto; padding: 32px 24px; display: grid; gap: 32px; grid-template-columns: 1fr; align-items: start; }
+  main:has(#fetch:not([hidden])) { grid-template-columns: 1fr 380px; }
+  @media (max-width: 800px) { main:has(#fetch:not([hidden])) { grid-template-columns: 1fr; } }
+  h1 { margin: 0 0 8px; font-size: 40px; line-height: 1.1; overflow-wrap: anywhere; }
+  h2 { margin: 0 0 12px; font-size: 24px; }
+  p { margin: 0 0 20px; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 14px; background: #3a3524; color: inherit; cursor: pointer; padding: 16px 24px; }
+  button:hover { background: #4b4530; }
+  button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .main { background: #e9cb52; color: #1b190f; font-size: 28px; padding: 22px 36px; }
+  .main:hover { background: #f7dc6c; }
+  #code { font-size: 52px; font-weight: 700; letter-spacing: 20px; text-align: center; padding-left: 20px; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+  #keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  #keys button { font-size: 30px; padding: 18px 0; }
+  #message { min-height: 62px; margin: 16px 0 0; }
+  #more { display: flex; flex-wrap: wrap; gap: 12px; }
+  #modesname { margin-top: 28px; }
+  #modes { display: flex; flex-wrap: wrap; gap: 12px; }
+  #modes small { display: block; font-size: 16px; font-weight: 400; color: #c9bf94; }
+  #help { list-style: none; margin: 32px 0; padding: 0; color: #c9bf94; }
+  #help li { padding: 3px 0; }
+  #help b { display: inline-block; min-width: 190px; padding-right: 12px; color: #f6eecb; }
+  #mac { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
+  #older, #credits { align-self: center; padding: 16px 8px; color: #c9bf94; }
+  #version { font-size: 18px; color: #c9bf94; }
+  #out { position: fixed; top: 16px; left: 16px; font-size: 18px; }
+</style>
+<script>
+// Reserven husker for seg selv, så den aldri rører turen, rekordene og nuggetene i den vanlige utgaven på samme brille.
+for (const how of ['getItem', 'setItem', 'removeItem']) {
+  const real = Storage.prototype[how];
+  Storage.prototype[how] = function (key, ...more) { return real.call(this, `reserve.${key}`, ...more); };
+}
+</script>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+</head>
+<body>
+<div id="view" hidden></div>
+<main id="menu">
+  <section>
+    <h1 id="name">Chimps</h1>
+    <p id="about">Loading</p>
+    <button class="main" id="play" disabled>Please wait</button>
+    <p id="problem" role="alert"></p>
+    <div id="more">
+      <button id="again" hidden>New game</button>
+      <button id="map" hidden>Play Chimps</button>
+      <a id="older" href="../../trygg/verden/?old" hidden>Older version</a>
+      <a id="credits" href="credits.html">Credits</a>
+    </div>
+    <h2 id="modesname" hidden>Game modes</h2>
+    <div id="modes" hidden></div>
+    <ul id="help"></ul>
+    <p id="version"></p>
+    <button id="mac" aria-expanded="false" aria-controls="fetch">Get a room from the Mac</button>
+  </section>
+  <section id="fetch" hidden>
+    <h2>Get a room from the Mac</h2>
+    <div id="code" aria-live="polite">····</div>
+    <div id="keys"></div>
+    <p id="message" role="status"></p>
+  </section>
+</main>
+<button id="out" hidden>Back</button>
+<script src="feil.js"></script>
+<script type="module" src="oppstart.js"></script>
+</body>
+</html>
