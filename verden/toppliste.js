@@ -21,6 +21,7 @@ export const LISTS = {
   kokos: { name: 'Coconut throw', order: most('score'), text: (r) => [`${r.score}`, r.hits ? `${r.hits} hits` : ''], good: (r) => r.score > 0 },
   tennis: { name: 'Treetop Tennis', order: most('score', 'wins'), text: (r) => [`${r.score}`, inRow(r)], good: (r) => r.score > 0 },
   brawl: { name: 'Alley Apes', order: most('score', 'wins'), text: (r) => [`${r.score}`, inRow(r)], good: (r) => r.score > 0 },
+  ting: { name: 'Be a thing', order: most('score'), text: (r) => [`${r.score}`, ''], good: (r) => r.score > 0 },
   monsteret: { name: 'Be the monster', order: most('caught', 'round'), text: (r) => [`${r.caught} ${r.caught === 1 ? 'chimp' : 'chimps'}`, `round ${r.round}`], good: (r) => r.caught > 0 },
   uendelig: { name: 'Endless halls', order: (a, b) => b.floor - a.floor || (a.time ?? 9e9) - (b.time ?? 9e9), text: (r) => [`Floor ${r.floor}`, r.time ? clock(r.time) : ''], good: (r) => r.floor > 1 },
   gjemsel: { name: 'Hide and seek', order: most('night', 'time'), text: (r) => [`Night ${r.night}`, r.time ? clock(r.time) : ''], good: (r) => r.night > 0 },
