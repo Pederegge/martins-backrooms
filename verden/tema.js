@@ -18,18 +18,35 @@ const THREES = [[0, 2, 1], [3, 2, 0.8], [6, 2, 0.9], [9, 2, 0.8], [12, 2.6, 0.95
 const LONELY = [[0, 5, 1], [8, 3, 0.8], [14, 1.4, 0.7]];
 
 export const THEMES = {
-  // Sanden og publikum. Horn som roper, basuner som svarer, og store trommer som blir flere for hver bølge.
-  gladiator: { root: -7, pauke: ['a', 5], metal: false, skins: ['stokk', 'gong'], calm: 0.62, parts: [0, 1].map((step) => ({ tempo: 94, swing: 0,
-    lines: [bass(MARCH, 'd', 'd', 'd', 'c'), bass(MARCH, 'd', 'f', 'd', 'a'), bass(STOMP, 'd', 'd', 'bb', 'a')],
-    hands: [['stokk', 0.42, 0, '7.....5.6...5...', '7.....5.6..45.5.'], ['kjempe', 0.4, 0, '8...............', '8.........5.....'], ['tumba', 0.3, 0, '....4.....4..3..', '....4..3..4..34.']].slice(0, 2 + step),
-    calls: [['glad-rop1', 0.7], ['glad-rop2', 0.7], ['glad-rop3', 0.7], ['glad-streng1', 0.6]],
-    answers: [['glad-svar1', 0.6], ['glad-svar2', 0.45], ['glad-streng1', 0.55], ['glad-streng2', 0.55]], air: 0.18,
-  })).concat([2, 3].map((step) => ({ tempo: 112, swing: 0, toms: [4, 7, 12, 15],
-    lines: [bass(CHARGE, 'd', 'd', 'f', 'c'), bass(CHARGE, 'd', 'd', 'bb', 'a'), bass(GALLOP, 'd', 'd', 'd', 'c'), bass(GALLOP, 'd', 'bb', 'f', 'c')],
-    hands: [['kjempe', 0.62, 0, '9.....7.9...6...', '9.....7.9...6.78', '9..8..7.9.......'], ['stokk', 0.5, 0, '..75.75...75.75.', '..75.75...757575'], ['tumba', 0.44, 0, '6..6..6.6..6.6..', '6..6..6.6.66.678'], ['conga', 0.4, 0, '..6..67...6..67.', '..6..67...6.6767'], ['bongo-h', 0.4, 0, '7.547.547.547.54', '7.547.547.545678'], ['rist', 0.26, 0, '6464646464646464']],
-    calls: step === 2 ? [['glad-slag3', 0.6], ['glad-slag4', 0.6], ['glad-mot1', 0.6]] : [['glad-slag1', 0.9], ['glad-slag2', 0.9], ['glad-slag3', 0.85], ['glad-slag4', 0.85]],
-    answers: [['glad-mot1', 0.8], ['glad-mot2', 0.7], ['glad-mot3', 0.75]], air: step === 2 ? 0.25 : 0.12,
-  }))) },
+  // Sanden og publikum. Et stort tema for lavt messing over brede akkorder, i to deler som følger etter hverandre, og et rørblad som sørger mellom bølgene.
+  // Hver runde er skrevet til sin egen basslinje. then er runden som må komme etter, og second kan bare komme slik.
+  // Det siste tallet i en frase er hvor langt du må ha kommet før den er med: -stor er med trompeter, og spilles over den andre.
+  gladiator: { root: -7, pauke: ['a', 5], metal: false, skins: ['stokk', 'gong'], calm: 0.8, plays: [70, 120], rests: [6, 12], parts: ((calm, battle) => [calm, calm, battle, battle])({
+    tempo: 80, swing: 0, toms: [15], grows: true,
+    line: [bass(STOMP, 'd', 'd', 'g', 'a'), bass(HUSH, 'd', 'd', 'g', 'a')],
+    hands: [['kjempe', 0.36, 0, '8...............', '8.........5.....'], ['tumba', 0.26, 0, '....4.....4..3..', '....4..3..4..34.'], ['stokk', 0.26, 0, '......5.6...5...', '......5.6..45.5.']],
+    rounds: [
+      Object.assign([['arena-rolig1', 0, 0.75], ['arena-under5', 0, 0.4]], { line: 1 }),
+      Object.assign([['arena-rolig2', 0, 0.75], ['arena-under5', 0, 0.4]], { line: 1 }),
+      Object.assign([['arena-rolig3', 0, 0.7], ['arena-streng', 0, 0.45]], { line: 0 }),
+      Object.assign([['arena-fjern', 0, 0.8], ['arena-under5', 0, 0.45]], { line: 0 }),
+      Object.assign([['arena-streng', 0, 0.6], ['arena-under5', 0, 0.4]], { line: 0 }),
+    ],
+  }, {
+    tempo: 112, swing: 0, toms: [4, 7, 12, 15], grows: true,
+    line: [bass(MARCH, 'd', 'd', 'bb', 'f'), bass(MARCH, 'g', 'd', 'bb', 'a'), bass(CHARGE, 'd', 'c', 'bb', 'a'), bass(CHARGE, 'd', 'f', 'g', 'a'), bass(GALLOP, 'd', 'd', 'd', 'c'), bass(GALLOP, 'd', 'bb', 'g', 'a')],
+    hands: [['kjempe', 0.66, 0, '9.....7.9...6...', '9.....7.9...6.78', '9..8..7.9.......'], ['tumba', 0.44, 0, '6..6..6.6..6.6..', '6..6..6.6.66.678'], ['stokk', 0.46, 0, '..75.75...75.75.', '..75.75...757575'], ['conga', 0.38, 0, '..6..67...6..67.', '..6..67...6.6767'], ['bongo-h', 0.34, 0, '7.547.547.547.54', '7.547.547.545678'], ['rist', 0.24, 0, '6464646464646464']],
+    rounds: [
+      Object.assign([['arena-tema1', 0, 0.9], ['arena-tema1-stor', 0, 0.55, 0.3], ['arena-under1', 0, 0.75]], { line: 0, then: 1 }),
+      Object.assign([['arena-tema2', 0, 0.9], ['arena-tema2-stor', 0, 0.55, 0.3], ['arena-under2', 0, 0.75], ['arena-tegn', 48, 0.6]], { line: 1, second: true }),
+      Object.assign([['arena-tema3', 0, 0.9], ['arena-tema3-stor', 0, 0.55, 0.2], ['arena-under3', 0, 0.75]], { line: 2, then: 3 }),
+      Object.assign([['arena-tema4', 0, 0.9], ['arena-tema4-stor', 0, 0.55, 0.2], ['arena-under4', 0, 0.75], ['arena-tegn', 48, 0.6]], { line: 3, second: true }),
+      Object.assign([['arena-driv1', 0, 0.8], ['arena-tegn', 48, 0.5]], { line: 4 }),
+      Object.assign([['arena-driv2', 0, 0.8], ['arena-tegn', 48, 0.5]], { line: 5 }),
+      Object.assign([['arena-klage1', 0, 0.75], ['arena-under3', 0, 0.55]], { line: 2 }),
+      Object.assign([['arena-klage2', 0, 0.75], ['arena-under2', 0, 0.55]], { line: 1 }),
+    ],
+  }) },
 
   // Marimba, kalimba og fløyte i D-dur over bongoer. Den blir fortere og fyldigere jo mindre tid du har igjen.
   kokos: { root: -7, pauke: ['a', 5], metal: false, skins: ['stokk', 'kloss', 'kant'], calm: 0.85, parts: [0, 1].map((step) => ({ tempo: 96, swing: 0.12,

@@ -22,7 +22,8 @@
 - `skremsel.js`: jumpscarene.
 - `armband.js`: tek-armbåndet på høyre arm, der evnene settes inn som minnekort.
 - `evner.js`: evnene, hvor lenge de virker og hvor lenge de må hvile.
-- `kjempekamp.js`: titanen som fiende i arenaen. Merket i sanden viser hvor foten eller hånden kommer. Slå hånden når den ligger nede, og hodet når den er på kne.
+- `kjempekamp.js`: titanen som fiende i arenaen, seksten meter høy. Merket i sanden viser hvor foten kommer. Den feier med armen og griper deg eller en av vennene dine. Slå anklene som lyser, så velter den, og da når du nakken.
+- `bosser.js`: de andre bossene, hva de tåler og hvilke angrep de går gjennom. Angrepene står i `angrep.js`, og merkene, steinene og lavaen på bakken i `stein.js`. Slagene de vanlige fiendene veksler mellom, er `moves` i `monster.js`.
 - `blekkampen.js`: blekkspruten i arenaen. Den bygger på `kjempekamp.js`, og kommer opp av vannet i midten. Tre avhogde armer, så synker hodet ned til deg.
 - `jaktspill.js`: setter alt sammen i spillet. Bygger på `kampspill.js` (evnene, sverdet, buen, blasteren, skjoldet og duellen), som bygger på `skrekkspill.js` (skremmene, teppet og risting i hendene).
 - `kropp.js`: kroppen din, med armer som følger kontrollerne.
