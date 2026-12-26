@@ -76,7 +76,7 @@ export async function map() {
   for (const { cells } of ROOMS) for (const [x, y] of cells) lamp(x, y, 'hvit');
   for (const [x, y] of [[16, 28], [16, 24], [14, 19], [18, 19], [14, 23], [18, 23], [3, 20], [6, 22], [24, 7], [27, 11], [13, 5], [17, 7]]) lamp(x, y, 'hvit');
   for (const [x, y, colour, mode] of [[16, 26, 'bla', 'flimrer'], [11, 20, 'bla', 'lyser'], [21, 21, 'bla', 'lyser'], [24, 18, 'lilla', 'lyser'], [28, 22, 'lilla', 'flimrer'], [28, 18, 'gronn', 'lyser'], [26, 15, 'bla', 'flimrer'], [16, 15, 'bla', 'flimrer'], [14, 11, 'lilla', 'lyser'], [18, 11, 'gronn', 'flimrer']]) lamp(x, y, colour, mode);
-  for (const [x, y] of [[23, 17], [25, 19], [29, 17], [29, 20], [23, 23], [26, 23], [29, 23], [13, 10], [19, 10], [13, 12], [19, 12], [1, 23], [8, 23]]) put('tank', x, y);
+  for (const [x, y] of [[23, 17], [23, 19], [29, 17], [29, 20], [23, 23], [26, 23], [29, 23], [13, 10], [19, 10], [13, 12], [19, 12], [1, 23], [8, 23]]) put('tank', x, y);
   for (const [x, y] of [[15, 28], [27, 19], [22, 13], [11, 8]]) put('hologram', x, y);
   for (const [x, y] of [[24, 22], [28, 19], [15, 11], [16, 16]]) put('take', x, y);
   for (const [x, y, sound] of [[28, 21, 'hvisking'], [14, 12, 'pust'], [2, 22, 'banking'], [25, 15, 'drypp']]) put('lyd', x, y, { sound });
