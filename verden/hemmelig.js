@@ -159,7 +159,10 @@ export function sign(lines, { wide = 1.3, high = 0.7, board = '#7a5230', ink = '
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(wide, high, 0.06), [0, 1, 2, 3, 4, 5].map((i) => new THREE.MeshBasicMaterial(i === 4 ? { map, color: new THREE.Color(bright, bright, bright) } : { color: new THREE.Color(board).multiplyScalar(0.5) })));
+  // Sidene og baksiden henter fargen fra kanten av bildet, så hele skiltet tegnes i ett.
+  const box = new THREE.BoxGeometry(wide, high, 0.06);
+  for (let i = 0; i < 24; i++) if (i < 16 || i > 19) box.attributes.uv.setXY(i, 0.5, 0.01);
+  const mesh = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ map, color: new THREE.Color(bright, bright, bright) }));
   mesh.rotation.z = tilt;
   return mesh;
 }

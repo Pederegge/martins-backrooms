@@ -437,7 +437,10 @@ export class HuntGame extends Game {
     this.say?.(`${SKILLS[id].name}!\n${SKILLS[id].about}`, 5);
   }
 
-  pressNext() { this.skills.next(); }
+  pressNext() {
+    if (this.quest?.chapter?.pressNext?.()) return; // når du bygger, er det noe annet du blar i
+    this.skills.next();
+  }
 
   pressUse() {
     if (this.light || this.scare || this.trip) return;
@@ -606,7 +609,7 @@ export class HuntGame extends Game {
 
   // Avtrekkeren på venstre hånd, eller høyre museknapp. Et trykk skyter. Holder du inne, lader den til et stort skudd.
   pressFire() {
-    if (this.loose.held) return;
+    if (this.loose.held || this.quest?.chapter?.pressFire?.()) return;
     if (this.bow.owned) { this.bow.holding = !this.inVR && !this.light && !this.scare && !this.trip; return; }
     if (this.light || this.scare || this.trip) return;
     if (this.dazed > 0) { if (this.blaster.owned) this.flat('klikk', 0.5); return; }
@@ -901,7 +904,7 @@ export class HuntGame extends Game {
   press(code) { if (code === 'KeyT') this.pressed = true; }
 
   // På skjermen slår du med museknappen eller mellomrom.
-  pressSwing() { if (!this.bow.owned && !this.light && !this.scare && !this.trip) this.sword.slash(); }
+  pressSwing() { if (this.quest?.chapter?.pressSwing?.()) return; if (!this.bow.owned && !this.light && !this.scare && !this.trip) this.sword.slash(); }
 
   // Slipper fiender opp av bakken. kinds er slagene som er med, og de brukes etter tur. Høyst tre er oppe samtidig.
   // most er hvor mange som kan være oppe samtidig.
