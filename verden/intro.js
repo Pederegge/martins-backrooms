@@ -103,6 +103,8 @@ export class Intro extends Film {
   outdoors() {
     const { game } = this;
     this.home = game.bane;
+    this.under = game.world; // kartet under kan ellers miste strømmen, og da blir vennene svarte her
+    if (this.under) this.under.steady = true;
     const bane = jungleMap({ tree: this.part === 'lek' });
     game.bane = this.bane = bane;
     bane.eyes = () => game.head.y;
@@ -490,6 +492,7 @@ export class Intro extends Film {
     this.falls.stop();
     if (game.sound) { game.sound.emitters = this.emitters; game.sound.atmos.place = undefined; game.sound.ground = null; }
     game.bane = this.home;
+    if (this.under) this.under.steady = false;
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
     game.scene.remove(this.world);
     this.world.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });

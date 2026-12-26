@@ -738,7 +738,8 @@ export async function buildWorld(bane, renderer) {
         }
         f.level += (f.target - f.level) * Math.min(1, delta * 18);
       }
-      if (bane.key && alarm.level < 0.1) {
+      if (this.steady) { power.level = 1; power.out = 0; } // en film er i gang, og da skal ikke strømmen gå på den
+      else if (bane.key && alarm.level < 0.1) {
         power.wait -= delta * sun.night;
         if (power.wait <= 0) {
           power.out = 1.2 + Math.random() * 2.2;
