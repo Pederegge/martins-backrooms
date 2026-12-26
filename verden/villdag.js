@@ -1,13 +1,17 @@
 // Det som skjer i den store jungelen: soppene som spretter, basen du bygger, bananene du finner, og dagen som går over i natt.
 import * as THREE from 'three';
+import { CELL } from './bane.js';
 import { Secret } from './hemmelig.js';
-import { Hut, PARTS } from './hytte.js';
+import { PARTS } from './byggedeler.js';
+import { Hut } from './hytte.js';
+import { did } from './oppgaver.js';
 import { air } from './ruinlys.js';
 import { Tag } from './sisten.js';
 import { Slings } from './slenge.js';
 import { Bananas } from './villfunn.js';
-import { BANANAS, GLADE, MUSHROOMS, ROPES } from './villmark.js';
+import { BANANAS, MUSHROOMS, ROPES } from './villmark.js';
 import { Nightfall } from './villnatt.js';
+import { Gathering, Stuff } from './villsanking.js';
 import { night } from './villstoff.js';
 
 export class Wilderness extends Secret {
@@ -18,7 +22,10 @@ export class Wilderness extends Secret {
     this.hello = 'The jungle is yours!\nPlay, climb and build.';
     this.night = new Nightfall(this);
     this.bananas = new Bananas(this, (many) => this.foundBanana(many));
-    this.hut = new Hut(this, this.bananas);
+    this.stuff = new Stuff();
+    this.hut = new Hut(this, this.bananas, this.stuff);
+    this.gathering = new Gathering(this, this.stuff);
+    this.stuff.onChange = () => { if (this.hut.on) this.hut.drawBoard(); };
     this.hang(this.hut.swings);
     this.relamp();
     this.tag = new Tag(this);
@@ -62,22 +69,32 @@ export class Wilderness extends Secret {
 
   relit() { this.tag?.relit(); }
 
-  // Noe er bygget eller revet, så apene må finne nye veier der.
-  rebuilt() { this.tag?.ways.forget(GLADE.x / 2, GLADE.z / 2, GLADE.x / 2 + GLADE.n - 1, GLADE.z / 2 + GLADE.n - 1); }
+  // Noe er bygget, revet eller hogd, så apene må finne nye veier der.
+  rebuilt(x, z) { const [i, j] = [Math.floor(x / CELL), Math.floor(z / CELL)]; this.tag?.ways.forget(i - 1, j - 1, i + 1, j + 1); }
 
-  pressNext() { if (this.hut.on) this.hut.step(1); return this.hut.on; }
+  // De som ser på, blir glade av og til.
+  built(part, fine) {
+    const [x, , z] = part.pose.at;
+    did('bygd');
+    if (fine || Math.random() < 0.35) this.tag.life.cheer({ x, z });
+  }
 
-  pressSwing() { return this.hut.place(); }
+  // Mens tavla er framme, er avtrekkerne til å bygge med.
+  get building() { return this.hut.on; }
+
+  pressNext() { if (this.hut.on) this.hut.spin(); return this.hut.on; }
+
+  pressSwing() { return this.hut.place() || this.gathering.click(); }
 
   pressFire() { return this.hut.remove(); }
 
   armed(delta, hands, camera) {
-    this.hut.update(delta, hands, camera);
-    if (!this.game.inVR) return;
     let down = false;
     for (const s of this.game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') down = Boolean(s.gamepad?.buttons[0]?.pressed);
     if (down && !this.down) this.hut.place();
     this.down = down;
+    this.gathering.carry(delta, hands, camera, this.hut.on);
+    this.hut.update(delta, hands, camera, down);
   }
 
   update(delta) {
@@ -87,6 +104,7 @@ export class Wilderness extends Secret {
     this.bounce(delta);
     this.night.update(delta);
     this.bananas.update(delta);
+    this.gathering.update(delta);
     this.tag.update(delta);
   }
 
@@ -119,6 +137,7 @@ export class Wilderness extends Secret {
     this.tag.dispose();
     this.night.leave();
     this.hut.dispose();
+    this.gathering.dispose();
     super.leave();
   }
 }
