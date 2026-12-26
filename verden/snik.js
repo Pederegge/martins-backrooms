@@ -55,7 +55,7 @@ export class Glow {
     g.setIndex(index);
     this.uniforms = { uTint: { value: YELLOW.clone() }, uMuch: { value: strength }, uFan: { value: 0 }, uDim: air.uDim };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+      uniforms: this.uniforms, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
       vertexShader: 'attribute vec2 place; attribute float lit; varying vec2 vAt; varying float vLit; void main() { vAt = place; vLit = lit; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform vec3 uTint; uniform float uMuch, uFan, uDim; varying vec2 vAt; varying float vLit;
         void main() {
@@ -66,7 +66,7 @@ export class Glow {
         }`,
     }));
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 3;
+    this.mesh.renderOrder = -1; // rett etter sanden og før alt som står på den, så lyset ikke legger seg utenpå gresset
     group.add(this.mesh);
   }
 

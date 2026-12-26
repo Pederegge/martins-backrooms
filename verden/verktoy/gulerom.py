@@ -24,6 +24,7 @@ YELLOW = 1
 WALL = 0.1      # halve tykkelsen på veggene inne, som THICK i verden.js
 EDGE = 0.05     # så langt inn i rommet står veggen ytterst
 BRIGHT = 4      # det sterkeste lyset bildene kan vise
+NAME = 'gulerom' # hva filene heter
 PIECE = 8       # møblene deles i biter på så mange meter
 FAR = 0.2       # så mange av trekantene er igjen på avstand
 CURVE = 2.6     # og hvor mye av bildet som brukes på det mørke. Begge står også i gulerom.js
@@ -336,7 +337,7 @@ def furnish():
             for b in range(0, wide, small): free.remove((x + a, y + b))
         kinds[name], image = load(name, (x, y, wide, W, H))
         atlas.paste(image, (x, y))
-    atlas.save(os.path.join(OUT, 'bilder/gulerom-ting.webp'), quality=86, method=6)
+    atlas.save(os.path.join(OUT, f'bilder/{NAME}-ting.webp'), quality=86, method=6)
     placed, boxes = [], []
     def put(name, x, z, turn, high=0, tilt=0, roll=0):
         o = kinds[name].copy()
@@ -485,18 +486,18 @@ def main():
     code = lambda a: (np.clip(a / BRIGHT, 0, 1) ** (1 / CURVE) * 255 + 0.5).astype('uint8')
     np.savez_compressed(os.path.join(tempfile.gettempdir(), 'gulerom-lys.npz'), **{f'{n}-{g}': a.astype('f2') for (n, g), a in baked.items()})
     for name, file in (('rom', ''), ('ting', 'ting-')):
-        Image.fromarray(code(baked[name, 0])).save(os.path.join(OUT, f'bilder/gulerom-{file}lys.webp'), quality=93, method=6)
+        Image.fromarray(code(baked[name, 0])).save(os.path.join(OUT, f'bilder/{NAME}-{file}lys.webp'), quality=93, method=6)
         soft = cv2.bilateralFilter(baked[name, 'krok'].mean(2).astype('f'), 5, 0.2, 2)
         blink = np.dstack([code(baked[name, 1].max(2)), code(baked[name, 2].max(2)), (np.clip(soft, 0, 1) * 255 + 0.5).astype('uint8')])
-        Image.fromarray(blink).save(os.path.join(OUT, f'bilder/gulerom-{file}blink.webp'), lossless=True, method=6)
+        Image.fromarray(blink).save(os.path.join(OUT, f'bilder/{NAME}-{file}blink.webp'), lossless=True, method=6)
     for o in (room, things):
         for m in o.data.materials:
             for n in [n for n in m.node_tree.nodes if n.type in ('TEX_IMAGE', 'UVMAP')]: m.node_tree.nodes.remove(n)
     bpy.ops.object.select_all(action='DESELECT')
     pieces = split(things)
     for o in [room] + pieces: o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'modeller/gulerom.glb'), use_selection=True, export_normals=False, export_yup=True, export_image_format='NONE')
-    json.dump({'map': fingerprint(), 'boxes': boxes}, open(os.path.join(OUT, 'rom/gulerom.json'), 'w'), separators=(',', ':'))
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f'modeller/{NAME}.glb'), use_selection=True, export_normals=False, export_yup=True, export_image_format='NONE')
+    json.dump({'map': fingerprint(), 'boxes': boxes}, open(os.path.join(OUT, f'rom/{NAME}.json'), 'w'), separators=(',', ':'))
     for o in [room] + pieces: print(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), 'trekanter')
 
 
