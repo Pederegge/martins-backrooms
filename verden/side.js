@@ -3,10 +3,12 @@ import { Bane, holdAll, example, fromCode, loadMap, martinsKart } from './bane.j
 import { anyLocked, hintOf, isOpen, letGuestIn } from './laaser.js';
 import { MODES, noteOf } from './moduser.js';
 import { HuntGame } from '../monstre/jaktspill.js';
-import { PLACES, readTrip, wasHome } from './lagret.js';
+import { PLACES, isNew, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
 import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
+
+isNew(); // spørres før spillet lagrer noe annet
 
 const LAST_ROOM = 'martins-backrooms.siste';
 const LAST_CODE = 'martins-backrooms.sistekode';

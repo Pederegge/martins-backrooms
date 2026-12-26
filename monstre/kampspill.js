@@ -63,7 +63,7 @@ export class FightGame extends ScareGame {
   // Armbåndet følger høyre arm, og kortet du har funnet, ligger i venstre hånd.
   wearBracelet(delta, hands) {
     const { bracelet, skills } = this;
-    const visible = !this.scare && !this.trip;
+    const visible = !this.scare && !this.trip && !this.bane.bare; // ingen armbånd i jungelen
     bracelet.loose.visible = visible;
     const id = bracelet.update(this.light ? 0 : delta, {
       arm: this.inVR && hands.R && this.me.root.visible ? this.me.forearm() : null,

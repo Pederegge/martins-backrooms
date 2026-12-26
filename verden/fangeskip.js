@@ -1,7 +1,7 @@
 // Kiki på avstand. Et romskip glir over takene i ruinbyen med et bur hengende under seg. Hun ser deg og vinker med hele kroppen, og så forsvinner det i skyene.
 // Klapper du to ganger, svarer hun. Det skjer én gang.
 import * as THREE from 'three';
-import { Chimp, loadApes } from './ape.js';
+import { Chimp, bodyOf, loadApes } from './ape.js';
 import { FRIENDS } from './apeliv.js';
 import * as look from './flater.js';
 import { wear } from './pynt.js';
@@ -49,7 +49,7 @@ export class PrisonShip {
     game.sound.prepare('rop-kiki', 'ufo', 'klapp-2');
     loadApes().then((file) => {
       if (this.over) return;
-      this.kiki = new Chimp(file, light, this.group, { x: 0, z: 0, heading: 0, whole: true });
+      this.kiki = new Chimp(bodyOf(file, FRIENDS[1]), light, this.group, { x: 0, z: 0, heading: 0, whole: true });
       wear(this.kiki, FRIENDS[1].wears);
       game.cold = true;
     }).catch((error) => console.error(error));

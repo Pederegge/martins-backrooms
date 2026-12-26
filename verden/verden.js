@@ -19,9 +19,8 @@ import { buildDeep, loadDeep } from './dypet.js';
 import { guide } from './veiviser.js';
 import { isMade, madeRooms } from './gulerom.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
-import { isMode } from './moduser.js';
 import { sealed } from './laaser.js';
-import { readTrip, wasHome } from './lagret.js';
+import { isNew } from './lagret.js';
 import { clamp } from './smaatt.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
@@ -32,7 +31,7 @@ const COARSE = [0, 0.5, 1.5, 2]; // i havet er det flater både over og under
 const UP = [0, 0.12, 0.6, 1.2, 1.9, HEIGHT];
 const CROWN = [3.2, 3.9]; // uten tak går veggene videre opp og forsvinner i mørket
 const SLICE = 7;        // så mange millisekunder bygges det før bildet får slippe til
-const ASLEEP = 0.22;    // hvor sterkt porten til modusene lyser første gang
+const [ASLEEP, SHUT] = [0.16, 0.8]; // hvor sterkt de andre portalene i lobbyen lyser første gang, og hvor tomme de er
 const OFF = 4;          // gruppe for ødelagte lamper
 
 const here = (path) => new URL(path, import.meta.url).href;
@@ -532,8 +531,9 @@ export async function buildWorld(bane, renderer) {
     const low = bane.groundAt(x, z) - bane.depthAt(t.x, t.y);
     if (t.type === 'portal') {
       // Første gang du er i lobbyen, skal ikke modusene rope høyere enn nøkkelbitene. Når du har vært videre, lyser porten deres for fullt.
-      const rgb = LAMP_COLOURS[t.colour].rgb.map((v) => v * (isMode(t.to) && !readTrip() && !wasHome() ? ASLEEP : 1));
-      const item = { place: [x, low + middleOf(bane), z, Math.random()], size: bane.sea ? [4.4, 5.8] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : 0] };
+      const asleep = Boolean(t.to) && !t.locked && bane.floorAt(t.x, t.y) === LOBBY && isNew();
+      const rgb = LAMP_COLOURS[t.colour].rgb.map((v) => v * (asleep ? ASLEEP : 1));
+      const item = { place: [x, low + middleOf(bane), z, Math.random()], size: bane.sea ? [4.4, 5.8] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : asleep ? SHUT : 0] };
       if (t.locked || sealed(t)) {
         const mesh = look.billboards([item], set.portal);
         locked.set(t, { mesh, shut: 1, opening: false });

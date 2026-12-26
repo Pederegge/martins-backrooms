@@ -723,7 +723,7 @@ export class HuntGame extends FightGame {
   // Skiltet med evnen din, nede til høyre på skjermen. I VR står det på skjermen i armbåndet i stedet.
   showPanel() {
     const { panel } = this.skills;
-    if (this.inVR || this.scare || this.trip || !this.skills.owned.size) { panel.visible = false; return; }
+    if (this.inVR || this.scare || this.trip || this.bane.bare || !this.skills.owned.size) { panel.visible = false; return; }
     panel.scale.setScalar(4);
     const high = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     panel.position.set(high * this.camera.aspect - 0.36, 0.17 - high, -1).applyMatrix4(this.camera.matrixWorld);

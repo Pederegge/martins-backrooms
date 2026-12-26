@@ -32,7 +32,7 @@ export class CageFilm extends Glimpse {
   play(delta) {
     const { game, island, mate } = this;
     island.friends.update(delta);
-    if (CRIES[this.cried]?.[0] < this.time) { mate.cry(CRIES[this.cried++][1], 1.6); mate.begin('hop'); }
+    if (CRIES[this.cried]?.[0] < this.time) { mate.cry(CRIES[this.cried++][1], 1.6); mate.begin('hop', { low: true }); }
     if (this.time > 0.9 && !this.said) { this.said = true; game.say('Help me!', 3); }
   }
 }

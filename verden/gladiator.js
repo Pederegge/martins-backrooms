@@ -144,6 +144,7 @@ export async function arenaMap(name, key, chapter) {
   const bane = Bane.from(await sameJson(new URL('./rom/arena.json', import.meta.url)));
   const inside = (y) => y >= INSIDE[0] && y <= INSIDE[1];
   Object.assign(bane, { name, key, chapter, later: true }); // later: resten av figurene hentes mens du spiller
+  bane.water.forEach((w, i) => { if (w === 3) bane.water[i] = 0; }); // gropa er bare i historien
   bane.floor.forEach((_, i) => { if (!inside(Math.floor(i / 32))) bane.floor[i] = 0; });
   bane.things = bane.things.filter((t) => inside(t.y) && !['liv', 'portal', 'start'].includes(t.type));
   bane.things.push({ type: 'start', ...START, turn: 0 }, { type: 'portal', ...GATE, colour: 'bla', turn: 0, to: 'martins-kart', locked: true });

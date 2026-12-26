@@ -6,6 +6,7 @@ import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
 import { earn } from './laaser.js';
 import { Max, hasMax } from './max.js';
+import { Offering } from './ofring.js';
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
 // pace er hvor hissige de er til å angripe, se monstre/flokk.js. Gladiator er hissigere enn dette, se gladiator.js.
@@ -19,6 +20,7 @@ const WAVES = [
 // Alle slagene som trengs, så figurene er hentet før kampen begynner.
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');
 const MANY = WAVES.filter((w) => !w.boss).length;
+const THROWN = [0, 2]; // de som kastes ned sammen med deg, se FRIENDS i apeliv.js. Kiki henger i buret, se ofring.js
 const LANDS = [[-1.7, -1.1], [1.7, -0.9], [-0.7, -2.6], [1, -2.9]]; // der vennene havner når dere kastes ned, målt fra deg
 const REST = 7;       // sekunder mellom delen er tatt og neste bølge
 const SHOTS = 4;     // så mange treff tåler konsollen
@@ -43,9 +45,13 @@ export class Fight {
     this.boss = Infinity;      // det bossen har igjen å gå på
     const from = quest.bane.start();
     const [x, z] = [(from.x + 0.5) * CELL, (from.y + 0.5) * CELL];
-    this.friends = quest.friends = new Friends(quest, LANDS.map(([a, b]) => [x + a, z + b]), { home: { x, z, r: 4.5 }, ids: friends, thrown: Boolean(quest.game.travelling?.target.thrown) });
+    // Kiki er ikke med før hun har kommet seg ut av buret. De som ble lagret av en eldre utgave, kan ha henne med.
+    const free = wave === WAVES.length;
+    const ids = (friends ?? (free ? [0, 1, 2] : THROWN)).filter((id) => (free ? id < 3 : THROWN.includes(id)));
+    this.friends = quest.friends = new Friends(quest, LANDS.map(([a, b]) => [x + a, z + b]), { home: { x, z, r: 4.5 }, ids, thrown: Boolean(quest.game.travelling?.target.thrown) });
     // Max er med hvis du har ham, men ikke i Ett liv, for der er det en toppliste.
     if (hasMax() && !quest.single) this.whistle({ x, z }).catch((error) => { console.error(error); });
+    this.offering = free ? null : new Offering(this, wave);
     this.kept = null;          // det som lagres, så du kan gå ut og fortsette etter den siste bølgen du slo
     if (wave) this.keep(owed);
     const prize = owed && WAVES[wave - 1]?.prize;
@@ -86,7 +92,7 @@ export class Fight {
   get lines() {
     const boss = WAVES[this.wave - 1]?.boss;
     return {
-      sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], slag: [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, this.friends.ids.length ? `${this.friends.ids.length} friend${this.friends.ids.length > 1 ? 's' : ''}` : 'Alone'],
+      sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], valg: ['Stop', 'the cage'], slag: [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, this.friends.ids.length ? `${this.friends.ids.length} friend${this.friends.ids.length > 1 ? 's' : ''}` : 'Alone'],
       del: boss ? ['Take', 'the blaster'] : ['Take', 'the part'], konsoll: ['Shoot', 'the machine'], ferdig: ['It was', 'not real'],
     }[this.state];
   }
@@ -96,12 +102,18 @@ export class Fight {
     const { game } = quest;
     this.wait -= delta;
     this.friends.update(delta);
+    this.offering?.update(delta);
     if (this.max) {
       if (state === 'slag') this.max.fight(delta, game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0)); else this.max.follow(delta);
     }
     if (state === 'sverd' && game.sword?.owned) {
       if (this.wave < WAVES.length) this.rest(6);
       else this.showMachine();
+    }
+    if (state === 'pause' && this.wait <= 0 && this.wave === WAVES.length - 1 && this.offering?.phase === 'henger') {
+      this.state = 'valg'; // før den siste bølgen, se ofring.js
+      this.offering.begin();
+      return;
     }
     if (state === 'pause' && this.wait <= 0) {
       const { boss, pace: hard, ...w } = WAVES[this.wave];
@@ -117,6 +129,7 @@ export class Fight {
       game.sound.shine(boss ? 'stor' : 'jakt', boss ? 24 : 14);
       if (game.crowd) game.crowd.pace = { ...CALM, ...pace };
       game.wave(kinds.length, kinds, most);
+      if (this.offering) this.offering.many = w.kinds.length;
       const name = this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number}`;
       game.say(kinds.includes('miniboss') ? 'Hit his shots back\nwith the sword!' : falls ? `${name}\n${kinds.length} left` : name, boss ? 5 : 3);
     }
@@ -160,6 +173,9 @@ export class Fight {
       game.say('Shoot the green orb!\nHold to charge.', 5);
     }
   }
+
+  // Buret er stoppet. Den siste bølgen kommer med en gang.
+  release() { Object.assign(this, { state: 'pause', wait: 0 }); }
 
   // Alle er slått. Nå gjelder det maskinen oppe på tribunen.
   showMachine() {
@@ -220,6 +236,7 @@ export class Fight {
     this.gone = true;
     if (this.quest.game.onBlock === this.block) this.quest.game.onBlock = null;
     this.max?.dispose();
+    this.offering?.dispose();
     this.friends.dispose();
   }
 

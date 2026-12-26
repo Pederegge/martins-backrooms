@@ -92,7 +92,7 @@ export class Intro extends Film {
     this.falls = game.sound.hold('foss', roarAt, { reach: 7 });
     this.falls.set({ level: 1.2 });
     if (game.me) game.me.legs = true; // beina er dine til de tar dem
-    if (this.skippable) game.say(game.inVR ? 'Hold A to skip' : 'Hold Enter to skip', 4);
+    if (this.skippable && from !== 'lek') game.say(game.inVR ? 'Hold A to skip' : 'Hold Enter to skip', 4); // tavla i starten har sitt eget valg
   }
 
   // Jungelen ligger der den er i verden, og du styrer deg selv i den.

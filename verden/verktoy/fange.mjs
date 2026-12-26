@@ -1,7 +1,7 @@
 // Lager monstre/figurer/fange.glb: apen i en lett utgave, så fire av dem kan stå ved siden av hverandre på Quest 2.
 // Bildene er ikke med. De hentes fra spiller.glb når spillet kjører, se verden/ape.js.
 // Kjør i en mappe med pakkene:  npm i @gltf-transform/core @gltf-transform/functions @gltf-transform/extensions meshoptimizer
-//   node fange.mjs <spiller.glb> <fange.glb>
+//   node fange.mjs <spiller.glb> <fange.glb> [hvor stor del av kroppen som beholdes, 0.75 for Bo]
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
@@ -15,7 +15,8 @@ const { MeshoptSimplifier } = await from('meshoptimizer');
 // Hvor stor del av trekantene hver del beholder. Hårstrå er løse blader og kan ikke forenkles. Kroppen må være fin i albuene, ellers stikker den mørke streken gjennom.
 const KEEP = { Kropp: 0.52, Hodet: 0.42, 'Hodet øyne': 0.3, Stubber: 0.13, 'Hodet hår': 1 };
 
-const [source, target] = process.argv.slice(2);
+const [source, target, body] = process.argv.slice(2);
+if (body) KEEP.Kropp = Number(body);
 const io = new NodeIO().registerExtensions([EXTTextureWebP]);
 const doc = await io.read(source);
 await MeshoptSimplifier.ready;

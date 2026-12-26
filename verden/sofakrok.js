@@ -71,9 +71,9 @@ function screenMaterial(pixels) {
   const colours = new THREE.DataTexture(new Uint8Array(COLOURS * 4).fill(255), COLOURS, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
   for (const t of [map, colours]) { t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; }
   const material = new THREE.ShaderMaterial({
-    uniforms: { uMap: { value: map }, uColours: { value: colours } },
+    uniforms: { uMap: { value: map }, uColours: { value: colours }, uLight: { value: new THREE.Vector3(1, 1, 1) } },
     vertexShader: 'varying vec2 vUv; varying vec3 vEye; void main() { vUv = uv; vec4 at = modelViewMatrix * vec4(position, 1.0); vEye = normalize(normalMatrix * normal) * dot(normalize(-at.xyz), normalize(normalMatrix * normal)); gl_Position = projectionMatrix * at; }',
-    fragmentShader: `uniform sampler2D uMap, uColours; varying vec2 vUv; varying vec3 vEye;
+    fragmentShader: `uniform sampler2D uMap, uColours; uniform vec3 uLight; varying vec2 vUv; varying vec3 vEye;
       const vec2 SIZE = vec2(${W}.0, ${H}.0);
       vec3 dotAt(vec2 at) {
         float n = texture2D(uMap, (clamp(at, vec2(0.0), SIZE - 1.0) + 0.5) / SIZE).r * 255.0;
@@ -91,7 +91,7 @@ function screenMaterial(pixels) {
         c *= mix(1.0, 1.08 - 0.2 * lines, 1.0 - smoothstep(0.25, 0.6, wide.y));  // linjene i bildet, bare når du er nær
         c *= 1.0 - 0.35 * pow(max(abs(p.x), abs(p.y)), 6.0);
         c += 0.02 + 0.03 * smoothstep(0.35, 0.0, length(p - vec2(-0.55, 0.62)));  // glasset
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(c * uLight, 1.0);
         #include <colorspace_fragment>
       }`,
   });

@@ -36,15 +36,16 @@ const THINGS = {
     parts.push(paint(new THREE.CylinderGeometry(0.012, 0.02, 0.09, 6).rotateZ(-0.35).translate(0.016, 0.14, 0), '#4c3019'));
     return parts.map((g) => g.scale(1.38, 1.5, 1.38));
   },
-  // Hjemmelagde briller av ståltråd og tre. Det ene glasset er sprukket.
+  // Hjemmelagde briller av det Pip fant: to ulike ringer, teip på midten, og en sprekk i det ene glasset.
   glasses() {
     const parts = [];
     for (const s of [-1, 1]) {
-      parts.push(paint(new THREE.TorusGeometry(0.078, 0.011, 7, 26).rotateY(s * 0.16).translate(s * 0.09, 0, 0), '#c79a5c'));
-      parts.push(paint(new THREE.CylinderGeometry(0.007, 0.007, 0.17, 5).rotateX(Math.PI / 2).rotateY(s * -0.3).translate(s * 0.19, 0.012, -0.09), '#8a6a3f'));
+      const colour = s > 0 ? '#9a5a2a' : '#4f8a86';
+      parts.push(paint(new THREE.TorusGeometry(0.106, 0.0165, 7, 26).scale(1, 1.04, 1).rotateY(s * 0.16).translate(s * 0.127, 0, 0), colour));
+      parts.push(paint(new THREE.CylinderGeometry(0.009, 0.009, 0.16, 5).rotateX(Math.PI / 2).rotateY(s * 0.12).translate(s * 0.231, 0.012, -0.10), colour));
     }
-    parts.push(paint(new THREE.TorusGeometry(0.016, 0.008, 6, 10, Math.PI).translate(0, 0.006, 0.006), '#8a6a3f'));
-    for (const [turn, long, y] of [[0.5, 0.12, 0.012], [-0.75, 0.08, -0.018]]) parts.push(paint(new THREE.BoxGeometry(0.004, long, 0.002).rotateZ(turn).rotateY(0.16).translate(0.096, y, 0), '#dfe6e2'));
+    parts.push(paint(new THREE.BoxGeometry(0.04, 0.042, 0.036).rotateZ(0.12).translate(0, 0.01, 0.014), '#efe6cf'));
+    for (const [turn, long, y] of [[0.5, 0.15, 0.016], [-0.75, 0.10, -0.024]]) parts.push(paint(new THREE.BoxGeometry(0.004, long, 0.002).rotateZ(turn).rotateY(0.16).translate(0.135, y, 0), '#dfe6e2'));
     return parts;
   },
   // Radioen til Pip, laget av det han fant: en trekasse, en blikkboks til høyttaler, knapper og en bøyd antenne.
@@ -76,7 +77,13 @@ const WORN = {
   beads: ['Bryst', [0, 0.2, 0.0], [0, 0, 0]],
   flower: ['Hode', [0.155, 0.285, 0.1], [-0.35, 0.65, -0.35]],
   acorn: ['Hode', [0, 0.3, -0.02], [-0.2, 0, 0.1]],
-  glasses: ['Hode', [0, 0.13, 0.238], [0, 0, 0]],
+  glasses: ['Hode', [0, 0.131, 0.262], [0, 0, 0]],
+};
+// Vennene har hver sin kropp, så det de alltid har på seg, er tilpasset den. Det siste er hvor mye større det er.
+const FITS = {
+  bo: { scarf: [[0, 0.205, 0.04], [0.40, 0.62, 0], [1.35, 1.2, 1.5]] },
+  kiki: { flower: [[0.175, 0.300, 0.115], [-0.35, 0.65, -0.35], [1.2, 1.2, 1.2]] },
+  pip: { acorn: [[0, 0.345, -0.03], [-0.12, 0, 0.12], [1.12, 1.12, 1.12]] },
 };
 // Så høyt over bakken ligger det når det er mistet, og hvor mye det er vridd da.
 const LYING = { scarf: [0.05, [0.05, 0, 0]], beads: [0.03, [0, 0, 0]], flower: [0.04, [-1.3, 0, 0]], acorn: [0.02, [0, 0, 0.12]], glasses: [0.09, [-0.5, 0, 0.12]], radio: [0, [0, 0, 0]] };
@@ -93,10 +100,12 @@ const make = (kind, figure, lying) => new THREE.Mesh(shape(kind, lying), litMate
 
 // Tar det på.
 export function wear(chimp, kind) {
-  const [bone, place, turn] = WORN[kind];
+  const [bone, usual, way] = WORN[kind];
+  const [place, turn, big = [1, 1, 1]] = FITS[chimp.ape]?.[kind] ?? [usual, way];
   const mesh = make(kind, chimp.figure);
   mesh.position.set(...place);
   mesh.rotation.set(...turn);
+  mesh.scale.set(...big);
   mesh.frustumCulled = false;
   chimp.figure.bones[bone].add(mesh);
   if (kind !== 'glasses') chimp.worn = mesh; // brillene blir med den som blir tatt

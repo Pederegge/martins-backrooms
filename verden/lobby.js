@@ -24,6 +24,7 @@ import { leads } from './toppliste.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
 import { roll } from './smaatt.js';
+import { isNew } from './lagret.js';
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
 const HALF = [CELL / 2, HEIGHT / 2]; // speilet dekker hele ruta
@@ -438,7 +439,7 @@ export class Lobby {
 
   // Døra til usafe sone er rett til venstre for speilet. Kraftfeltet står i åpningen, og klokka over viser hvor lenge det holder.
   makeDoor() {
-    const g = this.wall(this.group, WIDE[0], 1, Math.PI / 2);
+    const g = this.gate = this.wall(this.group, WIDE[0], 1, Math.PI / 2);
     g.add(piece('lobby', 'port', { light: ROOM, colour: '#7dffb8', glow: 1, lit: 0 }));
     this.clock = this.board(g, [1.6, 0.4], [512, 128], [0, HEIGHT - 0.25, 0.156], () => {});
     this.board(g, [1.6, 0.27], [768, 128], [0, HEIGHT - 0.64, 0.156], (pen, w, h) => {
@@ -453,7 +454,7 @@ export class Lobby {
       pen.font = '900 70px system-ui, sans-serif';
       pen.textAlign = 'center';
       pen.textBaseline = 'middle';
-      pen.fillText('UNSAFE ZONE', w / 2, h / 2 + 3);
+      pen.fillText(isNew() ? 'FIND THEM' : 'UNSAFE ZONE', w / 2, h / 2 + 3);
     });
     this.tick();
   }

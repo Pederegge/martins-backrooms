@@ -2,6 +2,7 @@
 // Da skjønner du at porten er veien ut. Du flyttes ikke mens du ser på: det blir mørkt, og så står du stille et nytt sted.
 import * as THREE from 'three';
 import { WALL } from './ruinby.js';
+import { Run } from './titanlop.js';
 
 const SHOTS = [
   // Inne i byen, bak titanen. Så ute på brygga, med båten foran deg og porten bak den.
@@ -131,66 +132,59 @@ export class GateFilm {
   dispose() { this.over = true; }
 }
 
+// Gata ned mot porten, uten å løpe inn i husene, og ut på stranden.
+const STREET = [[32.4, 108], [32.4, 84], [32, 62], [32, 45], [32, 22]].map(([x, z]) => ({ x, z }));
+const OUT = [[32, 66], [32, 45], [32, 25.5]].map(([x, z]) => ({ x, z }));
 const RUN = [
-  // Oppe ved porten, mens den kommer løpende ned gata. Så utenfor, der den braker inn i muren og strekker armen ut etter deg.
-  { long: 3.4, at: [38.4, 7.5, 38.2], see: [31.6, 13, 66], slams: [], from: 101, to: 53 },
-  { long: 3.9, at: [38.6, 1.7, 11.5], see: [32, 9.5, 29], slams: [0.55, 2.5], roar: 1.2 },
+  // Oppe ved porten, mens den kommer løpende ned gata. Så nede på stranden, der den kommer ut gjennom porten og stanser.
+  { long: 4.4, at: [37.6, 5.5, 37.6], see: [32, 8, 60], slams: [], way: STREET },
+  { long: 6.1, at: [37.5, 1.7, 7.5], see: [32.4, 11.5, 30], slams: [], way: OUT, stops: true, roar: 3.7 },
 ];
-const STRIDE = 7.5; // meter fra et fotspor til det neste med samme fot, halvparten for hvert steg
-const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
+const AHEAD = 9; // meter du er kommet lenger fram når filmen er slutt, så den ikke står over deg
+const look = new THREE.Vector3();
 
-// Den andre er når du løper ut av porten: titanen har sett deg og kommer etter. Da skjønner du at du har liten tid.
+// Den andre er når du løper ut av porten: titanen har sett deg og kommer etter, helt ut på stranden.
 export class RunFilm extends GateFilm {
-  constructor(game, city) { super(game, city, { shots: RUN, seen: 'chimps-loepefilm' }); }
+  constructor(game, city) {
+    super(game, city, { shots: RUN, seen: 'chimps-loepefilm' });
+    this.was.at.z -= AHEAD;
+    const eyes = [game.head.x, game.head.z - AHEAD];
+    this.was.low += city.bane.groundAt(...eyes) - city.bane.groundAt(game.head.x, game.head.z);
+    this.was.at.y = this.was.low;
+  }
 
   get mood() { return { tension: 1, hunted: true }; }
 
   place() {
-    const { titan } = this.city;
-    const { from } = this.shots[this.shot];
-    this.top = (x, z) => this.city.bane.topAt(x, z);
-    this.z = from ?? 45;
-    this.feet = { L: new THREE.Vector3(30.1, this.top(30.1, this.z), this.z), R: new THREE.Vector3(33.9, this.top(33.9, this.z), this.z - (from ? STRIDE / 2 : 0)) };
-    this.steps = 0;
+    const { city, city: { titan, bane } } = this;
+    const { way, stops } = this.shots[this.shot];
+    this.run = new Run({ way, stops, roads: stops ? null : city.world.roads, topAt: (x, z) => bane.topAt(x, z), onLand: (at) => city.step(at, false, false) });
+    this.roared = false;
+    this.still = 0;
     titan.figure.root.visible = true;
-    titan.figure.update(0, { feet: this.feet, heading: Math.PI, look: a.set(32, 4, 20), roar: 0, peek: from ? null : { at: b.set(35, 1, 12), much: 1 } });
-    if (!from) return;
-    this.game.sound?.from('titanbrol', [32, 20, from - 30], { level: 2.4, rate: 1.1, reach: 26 });
+    titan.figure.reset();
+    this.pose(0);
+    if (stops) return;
+    this.game.sound?.from('titanbrol', [32, 20, 84], { level: 2.4, rate: 1.1, reach: 26 });
     this.game.say('It is coming for you!', 2.8);
   }
 
-  act(delta, shot) { if (shot.from) this.run(delta, shot); else this.grab(delta, shot); }
-
-  // Den løper: en fot er alltid i lufta, og hvert steg dundrer.
-  run(delta, { long, from, to }) {
-    const { titan } = this.city;
-    const gone = Math.max(0, this.time) / long * (from - to) / (STRIDE / 2);
-    const [n, t] = [Math.floor(gone), gone % 1];
-    if (n > this.steps) { this.steps = n; this.city.step(this.feet[n % 2 ? 'R' : 'L'], false, false); }
-    const move = n % 2 ? 'L' : 'R'; // foten i lufta
-    for (const side of ['L', 'R']) {
-      const x = side === 'L' ? 30.1 : 33.9;
-      const at = side === move ? n - 1 + 2 * smooth(t, 0, 1) : n;
-      const z = from - at * STRIDE / 2;
-      this.feet[side].set(x, this.top(x, z) + (side === move ? 3.6 * Math.sin(Math.PI * t) : 0), z);
-    }
-    titan.figure.update(delta, { feet: this.feet, heading: Math.PI, look: a.set(34, 5, 30), roar: smooth(this.time, 0.4, 0.8) * (1 - smooth(this.time, 2, 2.6)) });
+  pose(delta, roar = 0) {
+    const { run, city: { titan } } = this;
+    const { hip, feet, heading } = run;
+    if (this.stands) look.set(33, 1, 12); else look.set(hip.x + Math.sin(heading) * 34, 5, hip.z + Math.cos(heading) * 34);
+    titan.figure.update(delta, { feet, heading, look, roar, run: this.still ? { ...run.pose, much: run.pose.much * (1 - smooth(this.still, 0, 0.9)) } : run.pose });
   }
 
-  // Den er for stor for porten. Armen kommer ut og griper i sanden.
-  grab(delta, shot) {
-    const { titan } = this.city;
-    const t = this.time;
-    if (t > shot.roar && !this.roared) { this.roared = true; this.game.sound?.from('titanbrol', titan.figure.head.toArray(), { level: 2.4, reach: 26 }); }
-    const out = smooth(t, 0.7, 1.6);
-    // Den kommer på huk, så hodet går inn gjennom porten og ikke gjennom muren over.
-    for (const f of Object.values(this.feet)) f.z = 45 - 6.5 * smooth(t, 0.35, 1.25);
-    a.set(32.6 + 1.6 * Math.sin(t * 2.2), 2.2 + 2.4 * Math.abs(Math.cos(t * 2.6)), WALL.z0 - 5);
-    titan.figure.update(delta, {
-      feet: this.feet, heading: Math.PI, look: b.set(35, 1, 12), roar: smooth(t, shot.roar, shot.roar + 0.3) * (1 - smooth(t, 2.6, 3.2)),
-      peek: { at: b, much: 1 }, reach: { side: 'R', at: a, much: out, hold: 0.4 },
-    });
+  act(delta, shot) {
+    const { run, city: { titan } } = this;
+    run.update(delta);
+    if (run.done && shot.stops) this.still += delta;
+    this.stands = shot.stops && this.time > shot.roar - 1;
+    if (shot.roar && this.time > shot.roar && !this.roared) { this.roared = true; this.game.sound?.from('titanbrol', titan.figure.head.toArray(), { level: 2.6, reach: 26 }); this.game.shudder(0.8, 700); }
+    const roar = shot.stops ? smooth(this.time, shot.roar, shot.roar + 0.35) * (1 - smooth(this.time, shot.roar + 1.7, shot.roar + 2.2)) : 0.35;
+    this.pose(delta, roar);
   }
 
-  done() { this.city.outside(); }
+  done() { this.city.outside(true); }
 }
