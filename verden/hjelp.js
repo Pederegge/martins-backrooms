@@ -81,7 +81,7 @@ export class Help {
     const { quest, bane } = this;
     const { chapter, dive, clues } = quest;
     if (this.gasping) return dive.springs.map(([x, z]) => new THREE.Vector3(x, WELL, z));
-    const gates = () => bane.things.filter((t) => t.type === 'portal' && (t.locked || quest.core)).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
+    const gates = () => bane.things.filter((t) => t.type === 'portal' && (t.locked || quest.core || quest.key)).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
     if (chapter) return chapter.found ? gates() : chapter.wanted ?? [];
     if (quest.fight) return quest.fight.wanted;
     if (quest.needs) {
@@ -93,7 +93,7 @@ export class Help {
       return dive.next ? [dive.next.home] : [];
     }
     if (quest.table) {
-      if (quest.key) return []; // da er det en stripe i gulvet
+      if (quest.key) return gates();
       const left = quest.items.filter((i) => i.kind === 'bit' && !i.taken);
       return left.length ? left.map((i) => i.home) : [quest.table.position.clone().setY(0.9)];
     }
@@ -197,7 +197,19 @@ export class Help {
       from = p;
     }
     if (goal.distanceTo(spot) < 0.9) spot.set(goal.x, goal.y + OVER, goal.z);
+    this.skirt();
     this.greet();
+  }
+
+  // Står det noe stort i veien, flyr Mango rundt det på den siden der du får plass, i stedet for over.
+  skirt() {
+    const { game: { head }, bane, lead } = this;
+    if (this.open || !bane.furniture || bane.furniture.clear(head.x, head.z, lead.x, lead.z, 0.3)) return;
+    const way = bane.furniture.way(bane, head, lead, 0.5, 0.36);
+    if (!way) return;
+    const [dx, dz] = [way.x - head.x, way.z - head.z];
+    const far = Math.max(1.3, Math.hypot(dx, dz)) / (Math.hypot(dx, dz) || 1);
+    lead.set(head.x + dx * far, lead.y, head.z + dz * far);
   }
 
   // Er veien bak deg, flyr Mango inn i kanten av det du ser. Snur du deg mot den, flytter den seg videre, og slik drar den deg rundt.
