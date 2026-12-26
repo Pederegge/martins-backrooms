@@ -8,6 +8,8 @@ import { ApeWall } from './figurrom.js';
 import { BanHammer } from './hammer.js';
 import { Shop } from './butikk.js';
 import { RankBoard } from './rangtavle.js';
+import { roomsOpen } from './rom.js';
+import { RoomBoard } from './romtavle.js';
 import { HatWall, letDown, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
 import { hintOf, isOpen } from './laaser.js';
@@ -35,6 +37,7 @@ const FAR = 22;                // lenger unna er det alltid vegger imellom
 const STARE = 7;               // sekunder foran speilet før du ikke er alene i det
 const GHOST = 2.4;             // og så lenge står det der
 const WIDE = [-3, 5];           // lobbyens to langvegger
+const START = { x: -1.25, y: 2.35, turn: -Math.PI / 2 }; // skiltet ved døra til historien
 const DEEP = 12;               // og veggen i den andre enden
 const HALLWAY = -10;           // så langt går gangen bak speilet
 const WING = 5;                // og så langt ut går fløyene
@@ -329,6 +332,7 @@ export class Lobby {
     this.sofa = new SofaCorner(this);
     this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
     this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
+    if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, WIDE[1], 1.05, -Math.PI / 2));
     this.book = new Book(this.game, this.wall(this.group, -2, 0, 0));
     this.max = new MaxCorner(this, this.wall(this.group, WIDE[0], 3, Math.PI / 2));
     if (wasHome()) {
@@ -450,7 +454,7 @@ export class Lobby {
     const g = this.gate = this.wall(this.group, WIDE[0], 1, Math.PI / 2);
     g.add(piece('lobby', 'port', { light: ROOM, colour: '#7dffb8', glow: 1, lit: 0 }));
     this.clock = this.board(g, [1.6, 0.4], [512, 128], [0, HEIGHT - 0.25, 0.156], () => {});
-    this.board(g, [1.6, 0.27], [768, 128], [0, HEIGHT - 0.64, 0.156], (pen, w, h) => {
+    this.board(g, [2.1, 0.36], [768, 128], [0, HEIGHT - 0.68, 0.165], (pen, w, h) => {
       pen.fillStyle = '#d8a516';
       pen.fillRect(0, 0, w, h);
       pen.fillStyle = '#17150f';
@@ -462,7 +466,24 @@ export class Lobby {
       pen.font = '900 70px system-ui, sans-serif';
       pen.textAlign = 'center';
       pen.textBaseline = 'middle';
-      pen.fillText(isNew() ? 'FIND THEM' : 'UNSAFE ZONE', w / 2, h / 2 + 3);
+      pen.fillText('START HERE', w / 2, h / 2 + 3);
+    });
+    // Døra er på langveggen, så du ser den fra siden når du kommer. Derfor stikker det et skilt ut fra veggen også.
+    const flag = new THREE.Group();
+    flag.position.set(START.x, START.y, 0.78);
+    flag.rotation.y = START.turn;
+    g.add(flag);
+    this.board(flag, [1.15, 0.62], [512, 276], [0, 0, 0], (pen, w, h) => {
+      pen.fillStyle = '#f2b51e';
+      pen.fillRect(0, 0, w, h);
+      pen.strokeStyle = pen.fillStyle = '#17150f';
+      pen.lineWidth = 12;
+      pen.strokeRect(14, 14, w - 28, h - 28);
+      pen.font = '900 104px ui-rounded, system-ui, sans-serif';
+      pen.textAlign = 'center';
+      pen.textBaseline = 'middle';
+      pen.fillText('START', w / 2, 92);
+      pen.fillText('HERE', w / 2, 192);
     });
     this.tick();
   }
@@ -676,27 +697,37 @@ export class Lobby {
     if (banner?.side) this.hammer.take(banner.side);
   }
 
-  // Den innerste fløyen til høyre: lista over spillerne. Foreløpig er det bare du som er her.
+  // Den innerste fløyen til høyre: lista over spillerne. Er du i et rom med venner, står de her også.
   makePlayers() {
     const g = this.wall(this.hidden, WING, -7, -Math.PI / 2);
     g.add(piece('kontroll', 'ramme', { light: BLUE }).translateY(1.2));
-    this.board(g, [1.5, 1.9], [768, 973], [0, 1.2, 0.04], (pen, w, h) => {
-      blank(pen, w, h);
-      write(pen, 'PLAYERS', 50, 84, 60, ON, { weight: 700 });
-      write(pen, '1/4', w - 50, 84, 60, DIM, { align: 'right' });
-      pen.fillStyle = DIM;
-      pen.fillRect(50, 140, w - 100, 3);
-      ['YOU', 'EMPTY', 'EMPTY', 'EMPTY'].forEach((name, i) => {
-        const y = 236 + i * 158;
-        pen.strokeStyle = i ? '#1d3f2e' : ON;
-        pen.lineWidth = 3;
-        pen.strokeRect(50, y - 58, w - 100, 116);
-        write(pen, `0${i + 1}`, 80, y + 3, 40, DIM);
-        write(pen, name, 170, y + 3, 56, i ? DIM : ON, { weight: 700 });
-        if (!i) write(pen, 'ALIVE', w - 80, y + 3, 34, ON, { align: 'right' });
-      });
-      write(pen, 'WAITING FOR OTHERS', 50, 890, 34, DIM);
-    });
+    this.players = this.board(g, [1.5, 1.9], [768, 973], [0, 1.2, 0.04], () => {});
+    this.drawPlayers();
+  }
+
+  drawPlayers() {
+    const { pen, map } = this.players;
+    const { width: w, height: h } = map.image;
+    const { room } = this.game.together;
+    this.counted = room.stamp;
+    const seats = room.inside ? [room.seat, ...room.people.keys()] : [null];
+    blank(pen, w, h);
+    write(pen, 'PLAYERS', 50, 84, 60, ON, { weight: 700 });
+    write(pen, `${seats.length}/4`, w - 50, 84, 60, DIM, { align: 'right' });
+    pen.fillStyle = DIM;
+    pen.fillRect(50, 140, w - 100, 3);
+    for (let i = 0; i < 4; i++) {
+      const here = i < seats.length;
+      const y = 236 + i * 158;
+      pen.strokeStyle = here ? ON : '#1d3f2e';
+      pen.lineWidth = 3;
+      pen.strokeRect(50, y - 58, w - 100, 116);
+      write(pen, `0${i + 1}`, 80, y + 3, 40, DIM);
+      write(pen, !here ? 'EMPTY' : i ? room.nameOf(seats[i]).toUpperCase() : 'YOU', 170, y + 3, 56, here ? ON : DIM, { weight: 700 });
+      if (here) write(pen, 'ALIVE', w - 80, y + 3, 34, ON, { align: 'right' });
+    }
+    if (seats.length < 4) write(pen, 'WAITING FOR OTHERS', 50, 890, 34, DIM);
+    map.needsUpdate = true;
   }
 
   // Datamaskinen står ved siden av lista, langs veggen i samme fløy.
@@ -889,6 +920,7 @@ export class Lobby {
     this.max.update(delta);
     this.portrait?.update(delta);
     this.rank.update(delta);
+    this.rooms?.update(delta);
     this.fan?.userData.spin(delta);
     wearHat(game.me, delta);
     crown(game.me, leads());
@@ -910,7 +942,7 @@ export class Lobby {
     }
     this.computer.update(delta, Math.hypot(x - this.computerAt.x, z - this.computerAt.y) < 1.1);
     this.tell('hammer', !this.hammer.side && z < HALLWAY + 1.9 && Math.abs(x) < 1, 'The ban hammer.\nTake it.');
-    this.tell('players', wing === 'langt høyre' && x > 3.6, 'Nobody is here.\nYou think.');
+    this.tell('players', wing === 'langt høyre' && x > 3.6 && game.together.room.alone, 'Nobody is here.\nYou think.');
     const seat = this.chair.getWorldPosition(new THREE.Vector3());
     const want = Math.atan2(game.head.x - seat.x, game.head.z - seat.z) - this.chairTurn;
     const off = Math.atan2(Math.sin(want - this.chair.rotation.y), Math.cos(want - this.chair.rotation.y));
@@ -918,6 +950,7 @@ export class Lobby {
     this.wait -= delta;
     if (this.wait > 0) return;
     this.wait = 0.5;
+    if (this.counted !== game.together.room.stamp) this.drawPlayers();
     this.drawMain();
   }
 
@@ -926,6 +959,7 @@ export class Lobby {
     this.loose?.removeFromParent();
     this.loose?.traverse((o) => o.geometry?.dispose());
     this.mirror.dispose();
+    this.rooms?.dispose();
     // Har du banhammeren i hånden når du går gjennom en portal, blir den med.
     if (this.hammer.side && this.game.travelling && this.game.thump) {
       this.game.loseBanner();

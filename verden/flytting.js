@@ -67,6 +67,7 @@ const STORES = {
   [`chimps.gjengen${T}`]: last,
   [`chimps.ny${T}`]: both,
   [`chimps.sisten${T}`]: last,
+  [`chimps.sperret${T}`]: last,
   'chimps.nuggets': all,
   'chimps.rekorder': records,
   'martins-backrooms.gladiator': each(most),

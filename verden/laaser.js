@@ -1,8 +1,9 @@
-// Hva som er låst i lobbyen til du har gjort noe i historien, og hva som skal til. Bare Be the monster og Hide and seek er åpne fra begynnelsen.
+// Hva som er låst i lobbyen til du har gjort noe i historien, og hva som skal til. Bare Be the monster er åpen fra begynnelsen.
 // Vil man bytte en oppgave, er det linja i LOCKS som endres, og så kalles earn('nøkkel') der det skjer i spillet.
 // Den som hadde spilt før låsene kom, beholder alt åpent. Når historien er fullført, er alt åpent for alle.
 import { onFresh } from './friskt.js';
 import { wasHome } from './lagret.js';
+import { DUEL_NAME } from './lett.js';
 import { tell } from './oppgaver.js';
 import { TESTING } from './tester.js';
 
@@ -12,7 +13,7 @@ const GUEST = 'chimps.gjest'; // et skilt i lobbyen lar gjester åpne alt. Det g
 // name er det som står i beskjeden, og hint det som står på tavla. many er hvor mange ganger det må gjøres.
 export const LOCKS = {
   gladiator: { name: 'Gladiator', hint: 'Block 10 hits in the arena', many: 10 },
-  duell: { name: 'Golden Ape', hint: 'Gold hides in the ruined city' },
+  duell: { name: DUEL_NAME, hint: 'Gold hides in the ruined city' },
   overlev: { name: 'Build to survive', hint: 'Tree house: walls and a roof' },
   kokos: { name: 'Coconut throw', hint: 'Bonk every guard on the island' },
   ting: { name: 'Be a thing', hint: 'Clap twice at a window face' },
