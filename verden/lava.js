@@ -156,7 +156,7 @@ function cave() {
     const ledge = (layer % 1) ** 3 * Math.max(0, 1 - t * 1.7); // hvert lag stikker litt lenger ut enn det under
     const bump = 2.4 * Math.sin(a * 5 + t * 9) * Math.sin(a * 3 - t * 6 + 1) + (1.1 * Math.sin(a * 13 + t * 17) + 0.4 * Math.sin(a * 29 - t * 31)) * Math.max(0.1, 1 - t * 1.4) + 1.8 * ledge + (1.2 - 0.9 * t) * roll(n);
     const r = (41 - bump * 1.2) * Math.max(0, Math.cos(Math.max(0, t - 0.15) * 1.84)) ** 0.8;
-    const y = -2 + 30 * Math.sin(t * 1.5) - (t > 0.5 ? 0.7 * roll(n + 7) + 0.9 * Math.sin(a * 5 + t * 12) * Math.sin(a * 3 - t * 19) : 0);
+    const y = -2 + 30 * Math.sin(t * 1.5) - (t > 0.5 ? 0.7 * Math.min(1, r / 30) ** 2 * roll(n + 7) + 0.9 * Math.min(1, r / 30) ** 2 * Math.sin(a * 5 + t * 12) * Math.sin(a * 3 - t * 19) : 0);
     position.push(30 + Math.sin(a) * r, y, 36 + Math.cos(a) * r * 1.1);
     if (above) uv.push(Math.sin(a) * r * 0.21, Math.cos(a) * r * 0.23); else uv.push((i / cols) * 56, y * 0.22);
     const k = (0.8 + 0.3 * roll(n * 3)) * (0.04 + 1.05 * Math.exp(-Math.max(0, y) * 0.17)) * (1 - 0.88 * Math.min(1, Math.max(0, t - 0.3) * 2.5)) * (1.15 - 0.6 * ledge) * (0.12 + 0.88 * THREE.MathUtils.smoothstep(r, 4, 24));
