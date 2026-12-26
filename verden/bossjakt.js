@@ -6,6 +6,7 @@ import { arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
 import { BOSSES } from './lett.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
+import { Team } from './lagkamerater.js';
 import { SKILLS } from '../monstre/evner.js';
 import { CALM } from '../monstre/flokk.js';
 import { KINDS } from '../monstre/monster.js';
@@ -37,6 +38,7 @@ export class BossRush {
     const water = bane.things.find((t) => t.type === 'sverd');
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
     this.fetch();
+    this.team = new Team(this);
     this.begin();
   }
 
@@ -58,6 +60,7 @@ export class BossRush {
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
     quest.lives = BOSSES.lives;
+    this.team.begin();
     game.unlock();
   }
 
@@ -77,6 +80,7 @@ export class BossRush {
   update(delta) {
     const { game, state } = this;
     this.wait -= delta;
+    this.team.update(delta);
     if (this.shut && state === 'ferdig') this.shut = !openGate(game);
     // Nye figurer settes inn når ingen slåss, én for hvert bilde.
     if (state !== 'slag' && this.waiting.length) {
@@ -136,6 +140,7 @@ export class BossRush {
     game.queue.length = 0;
     for (const o of game.monsters) if (o.away <= 0) game.fell(o);
     this.beaten++;
+    this.team.won();
     this.health = 0;
     this.cheer(7);
     game.sound.once('jubel');
@@ -216,6 +221,7 @@ export class BossRush {
 
   leave() {
     this.gone = true;
+    this.team.dispose();
     if (this.beaten) beat('bossjakt', { beaten: this.beaten });
     this.board.map.dispose();
     giveBack(this.quest);

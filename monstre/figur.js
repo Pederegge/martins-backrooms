@@ -54,17 +54,22 @@ const SKIN = `
           vec2 folds = texture2D(uNoise, s1 * vec2(1.1, 3.4)).rg + texture2D(uNoise, s2 * vec2(1.3, 3.1)).rg;
           vec2 pores = texture2D(uNoise, s1 * 9.0).rg + texture2D(uNoise, s2 * 8.3).rg;
           float crease = abs(folds.r - 1.0);                       // tynne, dype streker der huden bretter seg
-          float high = 0.0085 * smoothstep(0.0, 0.16, crease) + 0.006 * folds.g + 0.0035 * pores.r * smoothstep(3.2, 1.2, length(vView));
+          // Er strekene tynnere enn et punkt på skjermen, flates de ut. Ellers flimrer huden når du beveger hodet.
+          float fine = fwidth(folds.r), thin_ = 0.16 / (0.16 + 3.0 * fine);
+          float grain = 1.0 / (1.0 + 60.0 * fwidth(pores.r) * fwidth(pores.r));
+          float high = 0.0085 * thin_ * smoothstep(0.0, 0.16 + 3.0 * fine, crease) + 0.006 * folds.g + 0.0035 * grain * pores.r * smoothstep(3.2, 1.2, length(vView));
           float bone = smoothstep(0.30, 0.62, min(outgoingLight.r, min(outgoingLight.g, outgoingLight.b))); // tenner og klør er glatte
           vec3 px = dFdx(vView), py = dFdy(vView);
           vec3 r1 = cross(py, wN), r2 = cross(wN, px);
           float det = dot(px, r1);
           vec3 slope = sign(det) * (dFdx(high) * r1 + dFdy(high) * r2);
-          wN = normalize(abs(det) * wN - close * (1.0 - bone) * slope);
+          slope /= max(abs(det), 1e-9);
+          slope /= 1.0 + 0.8 * length(slope);
+          wN = normalize(wN - close * (1.0 - bone) * slope);
           vec3 sq = wN * wN;
           vec3 own = sq.x * (wN.x > 0.0 ? uSix[0] : uSix[1]) + sq.y * (wN.y > 0.0 ? uSix[2] : uSix[3]) + sq.z * (wN.z > 0.0 ? uSix[4] : uSix[5]);
           six = mix(six, own, close);
-          outgoingLight *= mix(1.0, (0.68 + 0.32 * smoothstep(0.0, 0.14, crease)) * (0.84 + 0.30 * pores.g * 0.5 + 0.10 * folds.g), close * (1.0 - bone));
+          outgoingLight *= mix(1.0, (1.0 - 0.32 * thin_ * (1.0 - smoothstep(0.0, 0.14 + 3.0 * fine, crease))) * (0.84 + 0.30 * pores.g * 0.5 + 0.10 * folds.g), close * (1.0 - bone));
         }`;
 
 // Rommet har ingen vanlige lamper å lyse på figuren med. Den får i stedet lyset fra seks kanter.

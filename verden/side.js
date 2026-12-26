@@ -191,7 +191,8 @@ function leave() {
   newest();
   fetchModes();
   fetchStops();
-  findSaved();
+  $('play').disabled = true; // turen din leses på nytt, ellers kunne et raskt trykk gi banen du var på før
+  findSaved().finally(() => { $('play').disabled = false; });
   game.journey = null;
   game.close();
   drawMeter();

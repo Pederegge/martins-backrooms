@@ -103,7 +103,7 @@ class Ray {
           float dust = texture2D(uNoise, at.xy * 0.045 + vec2(uTime * 0.012, -uTime * 0.02)).r * texture2D(uNoise, at.zy * 0.11 - uTime * 0.017).g;
           float out_ = t / long_;
           float glow = (0.5 / (0.25 + wide * 0.45)) * (0.55 + 0.45 / sqrt(k)) * smoothstep(1.0, 0.8, out_) * smoothstep(0.0, 0.09, out_) * (1.0 - 0.45 * out_);
-          gl_FragColor = vec4(uTint * thick * glow * (0.35 + 2.6 * dust) * uMuch * uDim * smoothstep(0.3, 5.0, s), 1.0);
+          gl_FragColor = vec4(uTint * thick * glow * (0.35 + 2.6 * dust) * uMuch * uDim * smoothstep(0.3, 5.0, s) * mix(0.2, 1.0, smoothstep(9.0, 26.0, length(w))), 1.0); // helt nær skal du se ansiktet, ikke lyset
           #include <colorspace_fragment>
         }`,
     }));
