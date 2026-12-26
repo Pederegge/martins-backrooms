@@ -9,6 +9,7 @@ import { BanHammer } from './hammer.js';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
 import { NuggetBoard, crown } from './samling.js';
+import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
@@ -66,9 +67,9 @@ function drawing(w, h) {
 // En øks som ligger langs y-aksen, med hodet øverst.
 export function axeMesh() {
   const kit = new Kit();
-  const wood = look.prop('#8a5a32', { light: LIGHT, shine: 0.2 });
-  const steel = look.prop('#aab4b8', { light: LIGHT, shine: 1.4 });
-  const red = look.prop('#5a2620', { light: LIGHT, shine: 0.6 });
+  const wood = worn.wood('#ffffff', LIGHT, { board: 0.3, low: -0.15, upright: true });
+  const steel = worn.metal('#b4bcbe', LIGHT, { rust: 0.45, size: 0.5 });
+  const red = worn.metal('#7c2a20', LIGHT, { rust: 0.6, size: 0.4 });
   kit.add(wood, new THREE.CylinderGeometry(0.014, 0.018, 0.56, 8), [0, 0, 0]);
   kit.box(red, [0.075, 0.08, 0.036], [0.01, 0.24, 0]);
   // Bladet er bredt ytterst og smalt inne ved skaftet.
@@ -343,7 +344,7 @@ export class Lobby {
       stool.position.set(s * 0.78, 0, z);
       this.group.add(stool);
     }
-    const wood = look.prop('#7a5230', { light: LIGHT, shine: 0.15 });
+    const wood = worn.wood('#d8c8b0', LIGHT, { low: TOP + 0.01 });
     const bz = z + 0.52;
     kit.box(wood, [0.42, 0.02, 0.62], [0, TOP + 0.01, bz]);
     for (const s of [-1, 1]) for (const h of [0.055, 0.145]) {
@@ -396,13 +397,18 @@ export class Lobby {
     const cabinet = new THREE.Group();
     cabinet.position.set(-3, 0, 0);
     g.add(cabinet);
-    const steel = look.prop('#5d5a4e', { light: LIGHT, shine: 0.6 });
+    const frame = worn.metal('#3c4444', LIGHT, { rust: 0.6 });
+    const steel = worn.metal('#5f685e', LIGHT, { rust: 0.6, size: 1.7, shift: [0.55, 0.42] });
     const chain = look.prop('#a9a69c', { light: LIGHT, shine: 1.2 });
     const lock = look.prop('#b98a2c', { light: LIGHT, shine: 1.2 });
     const parts = new Kit();
-    parts.box(dark, [1.7, 2.15, 0.6], [0, 1.075, 0.32]);
+    parts.box(frame, [1.7, 2.15, 0.6], [0, 1.075, 0.32]);
     for (const s of [-1, 1]) {
       parts.box(steel, [0.8, 2.02, 0.04], [s * 0.41, 1.08, 0.63]);
+      // Kanten rundt dørene og hengslene, så de ikke er bare plater.
+      for (const h of [0.1, 2.06]) parts.box(steel, [0.8, 0.05, 0.02], [s * 0.41, h, 0.658]);
+      for (const x of [0.035, 0.785]) parts.box(steel, [0.05, 1.92, 0.02], [s * x, 1.08, 0.658]);
+      for (const h of [0.35, 1.8]) parts.box(frame, [0.05, 0.16, 0.05], [s * 0.83, h, 0.65]);
       parts.box(chain, [0.03, 0.3, 0.05], [s * 0.08, 0.95, 0.68]);
       for (let i = 0; i < 4; i++) parts.box(dark, [0.34, 0.018, 0.012], [s * 0.41, 1.72 + i * 0.06, 0.652]);
       // Lenkene går i kryss over dørene, ledd for ledd.
@@ -420,7 +426,7 @@ export class Lobby {
       pen.font = '900 104px system-ui, sans-serif';
       pen.textAlign = 'center';
       pen.textBaseline = 'middle';
-      pen.fillText('LOCKED', 192, 68);
+      pen.fillText('LOCKED', 192, 68, 350);
     });
     this.cabinet = cabinet;
   }
@@ -540,10 +546,10 @@ export class Lobby {
   makeHammer() {
     const g = this.wall(this.hidden, 0, HALLWAY, 0);
     const kit = new Kit();
-    const steel = look.prop('#9aa3a8', { light: [0.6, 0.3, 0.27], shine: 1.5 });
-    const red = look.prop('#5a2620', { light: [0.7, 0.4, 0.36], shine: 1 });
-    const wood = look.prop('#6a4426', { light: [0.6, 0.4, 0.34], shine: 0.3 });
-    kit.box(this.redDark, [1.3, 1.75, 0.06], [0, 1.2, 0.03]);
+    const steel = worn.metal('#a8b0b4', [0.6, 0.3, 0.27], { rust: 0.5, size: 0.9 });
+    const red = worn.metal('#7c2a20', [0.7, 0.4, 0.36], { rust: 0.5, size: 0.7 });
+    const wood = worn.wood('#d8b89a', [0.6, 0.4, 0.34], { board: 0.3, low: -0.15, upright: true });
+    kit.box(worn.metal('#1f2224', [0.6, 0.3, 0.27], { rust: 0.3 }), [1.3, 1.75, 0.06], [0, 1.2, 0.03]);
     for (const s of [-1, 1]) kit.box(this.redMetal, [0.05, 0.05, 0.3], [s * 0.1, 1.47, 0.18]);
     g.add(...kit.meshes());
     // Selve hammeren er for seg, med neven i origo, så den kan tas ned.
