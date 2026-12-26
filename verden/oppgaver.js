@@ -1,80 +1,20 @@
 // Poengene, og oppgavene som gir dem. Butikken i butikk.js er der de brukes, og varene står i varer.js.
-// Man får poeng for hver runde i en modus, for hver nugget, og for oppgavene på tavla. Tre oppgaver er framme samtidig, én fra hver liste under.
+// Man får poeng for hver runde i en modus, for hver fiende, for steder og ting man finner, og for oppgavene på tavla. Hva alt er verdt, og oppgavene, står i satser.js.
+// Det samme går til topplista i samlet.js. Der blir det stående, og her blir det brukt opp. Tre oppgaver er framme samtidig, én fra hver liste under.
 // Ingenting haster: oppgavene står til de er gjort, og kan byttes. Alt ligger bare i nettleseren, og alle som deler brillene, deler poengene.
 import { TOTAL, foundAll } from './nuggets.js';
+import * as sums from './samlet.js';
+import { EXTRAS, LISTS, scoreOf, worth } from './satser.js';
 import { SLOTS, goodOf } from './varer.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.poeng${TESTING ? '.test' : ''}`;
 const GIFT = 20;          // det du har når du begynner. Det holder til den billigste tingen
-const NUGGET = 10;        // for hver nugget, også dem du fant før butikken kom
-const BANANA = 5;         // for hver gullbanan i den store jungelen
-const MOST = 40;          // det meste én runde i en modus gir
 const PLACES = 8;         // steder i historien man kan komme til, se PLACES i lagret.js
 const SAVES = 6;          // sekunder mellom hver gang det du går og klatrer, skrives ned
 const CREEP = 0.4;        // saktere enn dette er bare at hodet rører på seg, i meter i sekundet
 
-// Oppgavene. Hver liste gås gjennom ovenfra og ned, så de blir vanskeligere. Vil man ha andre oppgaver, er det bare å bytte linjene her.
-// on er det som teller, goal hvor mye som skal til, og best betyr at alt må skje i én runde. Er lista ferdig, kommer de med again på nytt.
-// Det som kan telles: meter, hopp, opp, kurv, klem, nugget, banan, sted, hjem, leder, og det som er i ROUNDS.
-export const LISTS = {
-  move: [
-    { id: 'gaa1', text: 'Move 100 metres', on: 'meter', goal: 100, points: 15 },
-    { id: 'hopp1', text: 'Jump 5 times', on: 'hopp', goal: 5, points: 15 },
-    { id: 'kurv1', text: 'Score 3 baskets', on: 'kurv', goal: 3, points: 20 },
-    { id: 'opp1', text: 'Climb 10 metres up', on: 'opp', goal: 10, points: 20 },
-    { id: 'hopp2', text: 'Jump 25 times', on: 'hopp', goal: 25, points: 25, again: true },
-    { id: 'gaa2', text: 'Move 500 metres', on: 'meter', goal: 500, points: 30, again: true },
-    { id: 'kurv2', text: 'Score 15 baskets', on: 'kurv', goal: 15, points: 35, again: true },
-    { id: 'opp2', text: 'Climb 50 metres up', on: 'opp', goal: 50, points: 40, again: true },
-    { id: 'gaa3', text: 'Move 2000 metres', on: 'meter', goal: 2000, points: 80 },
-  ],
-  play: [
-    { id: 'kokos1', text: 'Hit 5 coconut targets', on: 'treff', goal: 5, points: 20 },
-    { id: 'bolge2', text: 'Gladiator: reach wave 2', on: 'bolge', goal: 2, best: true, points: 20 },
-    { id: 'tatt1', text: 'Be the monster: catch 3', on: 'tatt', goal: 3, points: 25 },
-    { id: 'tv1', text: 'Score in a TV game', on: 'tv', goal: 1, points: 20 },
-    { id: 'ting1', text: 'Play Be a thing', on: 'ting', goal: 1, points: 20 },
-    { id: 'boss1', text: 'Boss rush: beat 1 boss', on: 'boss', goal: 1, points: 30 },
-    { id: 'etasje3', text: 'Endless halls: floor 3', on: 'etasje', goal: 3, best: true, points: 30 },
-    { id: 'natt2', text: 'Hide and seek: night 2', on: 'natt', goal: 2, best: true, points: 30 },
-    { id: 'bolge5', text: 'Gladiator: reach wave 5', on: 'bolge', goal: 5, best: true, points: 50 },
-    { id: 'leder', text: 'Take the lead in a game', on: 'leder', goal: 1, points: 40 },
-    { id: 'kokos2', text: 'Hit 60 coconut targets', on: 'treff', goal: 60, points: 50, again: true },
-    { id: 'boss5', text: 'Boss rush: beat 5 bosses', on: 'boss', goal: 5, points: 60, again: true },
-    { id: 'etasje6', text: 'Endless halls: floor 6', on: 'etasje', goal: 6, best: true, points: 70 },
-    { id: 'bolge10', text: 'Gladiator: reach wave 10', on: 'bolge', goal: 10, best: true, points: 120, again: true },
-    { id: 'tatt2', text: 'Be the monster: catch 25', on: 'tatt', goal: 25, points: 70, again: true },
-    { id: 'ettliv', text: 'One life: get home', on: 'levende', goal: 1, points: 300 },
-  ],
-  find: [
-    { id: 'klem1', text: 'Get a hug from an ape', on: 'klem', goal: 1, points: 15 },
-    { id: 'nugget1', text: 'Find a gold nugget', on: 'nugget', goal: 1, points: 20 },
-    { id: 'sted1', text: 'Story: reach a new place', on: 'sted', goal: 1, points: 25 },
-    { id: 'banan1', text: 'Jungle: find a gold banana', on: 'banan', goal: 1, points: 20 },
-    { id: 'nugget3', text: 'Find 3 gold nuggets', on: 'nugget', goal: 3, points: 40 },
-    { id: 'sted3', text: 'Story: reach 3 new places', on: 'sted', goal: 3, points: 60 },
-    { id: 'banan4', text: 'Jungle: find 4 gold bananas', on: 'banan', goal: 4, points: 50 },
-    { id: 'hjem', text: 'Story: get back home', on: 'hjem', goal: 1, points: 150, again: true },
-    { id: 'nugget5', text: 'Find 5 gold nuggets', on: 'nugget', goal: 5, points: 80 },
-    { id: 'klem2', text: 'Get 5 hugs from the apes', on: 'klem', goal: 5, points: 25, again: true },
-  ],
-};
 export const KINDS = Object.keys(LISTS);
-
-// Hva en runde i hver modus teller som, og hva den gir i poeng uansett oppgave.
-const ROUNDS = {
-  gladiator: (r) => ({ counts: { bolge: r.wave }, points: 2 + 3 * (r.wave - 1) }),
-  bossjakt: (r) => ({ counts: { boss: r.beaten }, points: 5 * r.beaten }),
-  kokos: (r) => ({ counts: { treff: r.hits }, points: 3 + Math.round((r.hits ?? 0) / 2) }),
-  tennis: (r) => ({ counts: { tv: 1 }, points: 3 + 4 * (r.wins ?? 0) }),
-  brawl: (r) => ({ counts: { tv: 1 }, points: 3 + 4 * (r.wins ?? 0) }),
-  ting: () => ({ counts: { ting: 1 }, points: 8 }),
-  monsteret: (r) => ({ counts: { tatt: r.caught }, points: 2 * r.caught }),
-  uendelig: (r) => ({ counts: { etasje: r.floor }, points: 4 * (r.floor - 1) }),
-  gjemsel: (r) => ({ counts: { natt: r.night }, points: 5 * r.night }),
-  ettliv: (r) => (r.time ? { counts: { levende: 1 }, points: MOST } : { counts: {}, points: 5 * (r.place ?? 0) }),
-};
 
 const number = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
 const words = (list) => (Array.isArray(list) ? list.filter((w) => typeof w === 'string') : []);
@@ -98,10 +38,12 @@ function read() {
     later: words(s?.later),       // de du har byttet bort. De kommer igjen til slutt
     places: words(s?.places),
     nuggets: number(s?.nuggets),  // så mange nuggets det er gitt poeng for
+    trip: words(s?.trip),         // steder i historien siden sist du kom hjem
     bananas: Number.isInteger(s?.bananas) ? s.bananas : null, // gullbananer som er igjen å finne
   };
   const extra = foundAll() - mine.nuggets;
-  if (extra > 0) { mine.points += extra * NUGGET; mine.nuggets = foundAll(); dirty = true; }
+  if (extra > 0) { mine.points += extra * EXTRAS.nugget; mine.nuggets = foundAll(); dirty = true; }
+  sums.seed(s ? mine.points + owned.reduce((n, id) => n + goodOf(id).price, 0) - GIFT : 0);
   for (const kind of KINDS) if (!mine.now[kind]) next(kind);
   return mine;
 }
@@ -155,10 +97,28 @@ export function swap(kind) {
   changed();
 }
 
-export function earn(n) {
+// Alt som tjenes, går gjennom her. put legger det i regnskapet i samlet.js.
+function gain(n, put) {
   read().points += Math.round(n);
-  changed();
+  sums.gain(n, put);
+  dirty = true;
+  version++;
 }
+const extra = (what) => gain(EXTRAS[what], (loot) => { loot.extras[what] = (loot.extras[what] ?? 0) + 1; });
+
+// Små tall som spretter opp der det skjedde, se plusser.js. at er stedet, eller ingenting når det er rett foran deg.
+const pops = [];
+export const popped = () => pops.splice(0);
+
+// En fiende er slått. kind er slaget i KINDS, og at er hvor den falt. Alle kampene i spillet kaller denne gjennom game.onFell.
+export function foe(kind, at = null) {
+  const n = worth(kind);
+  gain(n, (loot) => { loot.foes[n] = (loot.foes[n] ?? 0) + 1; });
+  pops.push({ text: `+${n}`, big: n >= 10, at: at && { x: at.x, y: at.y, z: at.z } });
+}
+
+// Noe annet i satser.js som gir poeng der og da: kurv, og det nye baner måtte finne på.
+export function bonus(what, at = null) { extra(what); pops.push({ text: `+${EXTRAS[what]}`, at: at && { x: at.x, y: at.y, z: at.z } }); }
 
 // Noe er gjort. on er det samme som i oppgavene.
 export function did(on, much = 1) {
@@ -171,7 +131,7 @@ export function did(on, much = 1) {
     const before = Math.floor(now.count);
     now.count = t.best ? Math.max(now.count, much) : now.count + much;
     if (now.count >= t.goal) {
-      mine.points += t.points;
+      gain(t.points, (loot) => loot.tasks.push(t.id));
       if (!mine.done.includes(t.id)) mine.done.push(t.id);
       mine.later = mine.later.filter((id) => id !== t.id);
       next(kind, t.id);
@@ -185,20 +145,20 @@ export function did(on, much = 1) {
 
 // En runde i en modus er slutt. Kalles fra toppliste.js. leads er om den tok ledelsen fra noen.
 export function round(key, row, leads = false) {
-  const r = ROUNDS[key]?.(row);
-  if (!r) return;
-  for (const [on, much] of Object.entries(r.counts)) did(on, much);
+  const { counts, points: n } = scoreOf(key, row);
+  for (const [on, much] of Object.entries(counts)) did(on, much);
   if (leads) did('leder');
-  const n = Math.min(MOST, Math.max(1, Math.round(number(r.points))));
-  earn(n);
-  const small = news.find((one) => one.points);
-  if (small) { small.points += n; small.text = `+${small.points} points!`; } else news.push({ points: n, text: `+${n} points!` });
+  gain(n, (loot) => loot.rounds.push([key, row]));
+  news.push({ text: `+${n} points` });
+  if (sums.daily(key, row)) { extra('dagens'); news.push({ big: true, text: `Today's challenge!\n+${EXTRAS.dagens} points` }); }
+  changed();
+  sums.keep();
 }
 
 export function nugget() {
   read();
   // Den første gangen lista leses, er denne alt med.
-  if (mine.nuggets < foundAll()) { mine.nuggets++; mine.points += NUGGET; }
+  if (mine.nuggets < foundAll()) { mine.nuggets++; extra('nugget'); }
   did('nugget');
   changed();
 }
@@ -206,15 +166,28 @@ export function nugget() {
 // left er hvor mange som er igjen etter denne.
 export function banana(remaining) {
   read().bananas = remaining;
-  mine.points += BANANA;
+  extra('banan');
   did('banan');
   changed();
 }
 
-export function place(key) {
-  if (read().places.includes(key)) return;
+// Du er kommet til et sted i historien. Den første banen gir ingenting, for dit kommer man rett fra lobbyen.
+// Et sted gir mest første gangen, og litt igjen hver gang man spiller historien på nytt.
+export function place(key, first = false) {
+  read();
+  if (first) { if (mine.trip.length) { mine.trip = []; changed(); } }
+  else if (!mine.trip.includes(key)) { mine.trip.push(key); extra(mine.places.includes(key) ? 'igjen' : 'sted'); changed(); }
+  if (mine.places.includes(key)) return;
   did('sted');
   mine.places.push(key);
+  changed();
+}
+
+// Du kom deg hjem.
+export function home() {
+  read().trip = [];
+  extra('hjem');
+  did('hjem');
   changed();
 }
 
@@ -252,16 +225,19 @@ export function update(game, delta, busy = false) {
   } else last.fresh = true;
   Object.assign(last, { x: head.x, y: head.y, z: head.z, jumps });
   last.saved += delta;
-  if (dirty && last.saved > SAVES) { last.saved = 0; save(); }
+  if (dirty && last.saved > SAVES) { last.saved = 0; save(); sums.keep(); }
 
   // Beskjeden venter til det er stille, så den ikke tar plassen til noe viktig.
   const quiet = !game.trip && !game.travelling && !busy && !game.note.visible && !game.feeling?.hunted && !game.scare;
   last.calm = game.trip || game.travelling ? -5 : quiet ? last.calm + delta : Math.min(last.calm, 0); // først det banen selv vil si
+  const beaten = quiet && sums.passed();
+  if (beaten) news.push({ big: true, text: beaten.ghost ? 'Your best week ever!' : `You passed\n${beaten.name}!` });
   if (!news.length || last.calm < 0.8) return;
   const { text, big } = news.shift();
-  game.say(text, big ? 4 : 2.5);
+  last.calm = -1.8; // én om gangen
+  pops.push({ text, big, long: true });
   game.sound?.once(big ? 'nokkel' : 'ping');
   if (big) { game.sound?.once('sjimp-glad'); game.shudder?.(0.5, 140); }
 }
 
-if (typeof addEventListener === 'function') addEventListener('pagehide', () => { if (mine && dirty) save(); });
+if (typeof addEventListener === 'function') addEventListener('pagehide', () => { if (mine && dirty) { save(); sums.keep(); } });

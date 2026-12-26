@@ -366,6 +366,7 @@ export class Colossus {
     this.boss.health = 0;
     if (!this.peek) this.fall();
     this.go('dør');
+    game.onFell?.({ health: 80 }, { x: this.x, y: 4, z: this.z });
     game.slow(0.7, 0.3);
     game.sound.from('titanbrol', [this.x, 4, this.z], { level: 1.4, rate: 0.75, reach: 14 });
     game.world.arena?.cheer(7);

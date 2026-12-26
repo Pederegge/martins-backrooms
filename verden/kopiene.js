@@ -557,6 +557,7 @@ export class Copies {
     game.targets.splice(game.targets.indexOf(c), 1);
     game.sound.from('sjimp-skrik2', c.position.toArray(), { level: 1.6, rate: 0.45, reach: 5 });
     game.spark(c.position, 60);
+    game.onFell?.({ health: 3, size: 2 }, c.position);
     if (!this.found) game.say('Copy gone!', 2);
   }
 

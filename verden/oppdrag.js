@@ -9,7 +9,7 @@ import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
-import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, TIME, TIMES } from './lett.js';
+import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } from './lett.js';
 import { hello, lost } from './ett-liv.js';
 import { saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
@@ -31,7 +31,8 @@ import { Slings, indoors } from './slenge.js';
 import { ModeBoard, isMode } from './moduser.js';
 import { TopBoard } from './toppliste.js';
 import { pack, signIn } from './navn.js';
-import { place } from './oppgaver.js';
+import { foe, place } from './oppgaver.js';
+import { settle } from './samlet.js';
 import { Outfit } from './antrekk.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
@@ -101,6 +102,7 @@ export class Quest {
   constructor(game, again = false) { // uten introen når again er sant
     this.game = game;
     this.outfit = game.outfit ??= new Outfit(game); // det du har på deg fra butikken
+    game.onFell ??= foe;
     this.carried = new Set();
     this.placed = new Set();
     this.key = false;     // nøkkelen er satt sammen
@@ -143,6 +145,7 @@ export class Quest {
 
   // Kalles hver gang et kart åpnes.
   enter(bane) {
+    settle(); // poengene fra forrige bane er dine
     this.wasDay = this.knocked = false;
     this.slack = 0; // så mye mer viser klokka enn det som er igjen, mens den spinner ned
     this.arrived = null;
@@ -248,7 +251,7 @@ export class Quest {
     const { bane: { key }, game, lives, core } = this;
     if (!key || key === 'martins-kart' || isMode(key) || isSecret(key)) return;
     const { sword } = game;
-    place(key);
+    place(key, key === ORDER[1]);
     saveTrip({
       map: key, lives, core, stage, friends: this.survivors, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
       sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned) },

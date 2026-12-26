@@ -3,6 +3,7 @@ import { signing } from './navn.js';
 import { update as count, worn } from './oppgaver.js';
 import { live, wear } from './pynt-paa.js';
 import { HandTrail } from './haandspor.js';
+import { Pops } from './plusser.js';
 
 export class Outfit {
   constructor(game) { this.game = game; }
@@ -10,6 +11,7 @@ export class Outfit {
   update(delta) {
     const { game } = this;
     count(game, delta, signing());
+    (this.pops ??= new Pops(game)).update(delta);
     const { me } = game;
     if (!me) return;
     const mine = worn();

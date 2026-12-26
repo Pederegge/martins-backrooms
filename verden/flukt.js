@@ -14,7 +14,7 @@ import { loadApes } from './ape.js';
 import { LOGO, logoImage } from './logo.js';
 import { won } from './ett-liv.js';
 import { madeIt } from './lagret.js';
-import { did } from './oppgaver.js';
+import { home } from './oppgaver.js';
 
 const [CLIMB, TUNNEL, FLY, HYPER, HOME] = [7.5, 7, 40, 9, 11]; // sekunder i hver del av turen
 const RISES = [3.1, 4.7]; // når cockpiten løfter seg opp rundt deg
@@ -344,7 +344,7 @@ export class Finale extends Film {
       if (time > HYPER) {
         const { quest } = game;
         if (quest.single) game.say(won(quest), 8);
-        else { madeIt(); did('hjem'); }
+        else { madeIt(); home(); }
         this.go('hjem');
       }
     }
