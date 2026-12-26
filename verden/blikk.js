@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 const [FADE, HOLD] = [0.5, 0.4];     // overgangen til mørkt, og så lenge du må holde knappen for å hoppe over
+const LOW = -0.6;                    // teksten står lavere i film, så den ikke dekker ansiktene
 const smooth = THREE.MathUtils.smoothstep;
 
 export class Glimpse {
@@ -9,6 +10,7 @@ export class Glimpse {
   constructor(game, long, done, { clear = false } = {}) {
     Object.assign(this, { game, long, done, time: clear ? -FADE : 0, pressed: 0, leaving: 0, over: false, timed: false });
     this.was = { at: game.body.position.clone(), turn: game.body.rotation.y, camera: game.camera.rotation.clone(), low: game.low };
+    game.wordsAt = LOW;
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     game.veil.visible = true;
     game.veil.material.opacity = clear ? 0 : 1;
@@ -30,6 +32,15 @@ export class Glimpse {
     const { game } = this;
     game.body.updateMatrixWorld(true);
     game.head.setFromMatrixPosition(game.camera.matrixWorld);
+    game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
+  }
+
+  // Det du sier til deg selv.
+  think(name, text, seconds) {
+    const { game } = this;
+    const { head, forward: f } = game;
+    game.sound.from(`husk-${name}`, [head.x + 0.3 * f.x, head.y, head.z + 0.3 * f.z], { level: 1.5, reach: 4 });
+    game.say(text, seconds);
   }
 
   // Når alt er klart. Den svarer usant så lenge det må være mørkt.
@@ -50,7 +61,7 @@ export class Glimpse {
     this.play(delta);
     if (this.over) return;
     if (this.wantsOut(delta)) this.leaving += delta;
-    const dark = Math.max(1 - smooth(this.time, 0, FADE), smooth(this.time, this.long - FADE, this.long), Math.min(1, this.leaving / FADE));
+    const dark = Math.max(1 - smooth(this.time, 0, FADE), smooth(this.time, this.long - FADE, this.long), Math.min(1, this.leaving / FADE), this.dip ?? 0);
     veil.visible = dark > 0;
     veil.material.opacity = dark;
     if (this.leaving > FADE || this.time >= this.long) this.finish();
@@ -65,7 +76,7 @@ export class Glimpse {
   }
 
   // Du går ut av spillet midt i filmen.
-  dispose() { this.over = true; }
+  dispose() { this.over = true; this.game.wordsAt = undefined; }
 
   // Tilbake dit du var.
   finish() {

@@ -18,8 +18,9 @@ const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 
 export class PrisonShip {
-  constructor(game, parent, iron) {
-    Object.assign(this, { game, time: 0, calls: [...CALLS] });
+  // up er hvor høyt over jungelhøyden det flyr, near hvor stor del av avstanden det er til det, og shine fargen Kiki lyser i selv der det ikke er noe annet lys.
+  constructor(game, parent, iron, { up = UP, near = 1, shine = null } = {}) {
+    Object.assign(this, { game, up, glow: shine, time: 0, calls: [...CALLS] });
     this.group = new THREE.Group();
     parent.add(this.group);
     this.ufo = new Ufo(this.group);
@@ -27,8 +28,8 @@ export class PrisonShip {
     const l = Math.hypot(f.x, f.z) || 1;
     const [x, z] = [f.x / l, f.z / l];
     // Tvers over det du ser på, fra den ene siden til den andre.
-    this.from = new THREE.Vector2(head.x + 38 * x - 26 * z, head.z + 38 * z + 26 * x);
-    this.to = new THREE.Vector2(head.x + 25 * x + 13 * z, head.z + 25 * z - 13 * x);
+    this.from = new THREE.Vector2(head.x + near * (38 * x - 26 * z), head.z + near * (38 * z + 26 * x));
+    this.to = new THREE.Vector2(head.x + near * (25 * x + 13 * z), head.z + near * (25 * z - 13 * x));
     this.cage = new THREE.Group();
     this.cage.scale.setScalar(BIG);
     const box = new Pile();
@@ -51,6 +52,7 @@ export class PrisonShip {
       if (this.over) return;
       this.kiki = new Chimp(bodyOf(file, FRIENDS[1]), light, this.group, { x: 0, z: 0, heading: 0, whole: true });
       wear(this.kiki, FRIENDS[1].wears);
+      if (this.glow) this.kiki.figure.uniforms.uAura.value.set(...this.glow);
       game.cold = true;
     }).catch((error) => console.error(error));
     this.spot = this.from.clone();
@@ -63,7 +65,7 @@ export class PrisonShip {
     const before = this.time;
     const t = this.time += delta;
     this.spot.lerpVectors(this.from, this.to, smooth(t, -4, CROSS + 5));
-    const down = UP + 34 * (1 - smooth(t, 0, 3.5)) + 130 * smooth(t, RISES, GONE) ** 2; // ut av skyene, og inn i dem igjen
+    const down = this.up + 34 * (1 - smooth(t, 0, 3.5)) + 130 * smooth(t, RISES, GONE) ** 2; // ut av skyene, og inn i dem igjen
     this.ufo.update(t, { spot: this.spot, ground: 0, come: 1, beam: 0, head });
     this.ufo.ufo.position.y += down;
     this.ufo.halo.position.y += down;

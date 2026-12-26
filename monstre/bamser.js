@@ -1,13 +1,17 @@
-// Bamsene på gresset. Om dagen spretter de opp foran deg, klemmer deg og forsvinner igjen. De tar aldri liv.
-// Når sola går ned, setter de seg, og så råtner de. De blir der hele natta og følger deg med blikket.
-// Ser du en annen vei, er de nærmere neste gang du ser, og de nærmeste har reist seg og vil ha en klem. De gjør deg aldri noe.
-// Når sola står opp, blir de hele og snille igjen.
+// Bamsene på gresset. Om dagen spretter de opp foran deg, klemmer deg og forsvinner igjen. Da er de bare snille.
+// Når sola går ned, vinker en av dem til deg, og så råtner den mens du ser på, vokser og jager deg. Slik fortsetter det hele natta,
+// høyst to om gangen og med en pause imellom. De kommer aldri inn i husene, men er du der inne, står det en og vinker utenfor døra når du kommer ut.
+// Resten sitter i gresset og følger deg med blikket. Ser du en annen vei, er de nærmere neste gang du ser.
+// Mister du et liv, er det morgen, og de er hele og snille igjen.
 import * as THREE from 'three';
-import { CELL } from '../verden/bane.js';
+import { CELL, SIZE } from '../verden/bane.js';
 import { Drops } from '../verden/vann.js';
 import { Figure } from './figur.js';
+import { Hunter } from './jeger.js';
+import { KINDS, Monster } from './monster.js';
 import { Voice } from './stemme.js';
 import { GroundShadow } from './bakkeskygge.js';
+import { note } from '../verden/funn.js';
 import { wrap } from '../verden/smaatt.js';
 
 const COLOURS = [[1.0, 0.13, 0.38], [1.0, 0.72, 0.03], [0.02, 0.70, 0.72], [0.38, 0.12, 1.0], [0.22, 0.85, 0.08]];
@@ -27,13 +31,32 @@ const HEALS = 2.5;           // og på å bli hel igjen
 const STANDS = 8;            // nærmere enn dette står den med armene ute
 const SHINE = [0.62, 0.7, 0.5]; // øynene i mørket
 
+// Jakten
+const HUNTERS = 2;           // så mange kan jage deg samtidig
+const BIGGER = 1.35;         // så stor blir den når den råtner
+const GAP = [7, 12];         // sekunder fra en av dem har begynt til den neste vinker
+const SOON = [3, 6];         // og fra en av dem har gitt seg
+const LEFT = 9;              // går du så langt fra den mens den vinker, dukker det opp en ny foran deg
+const SPARED = 25;           // så lenge er det dag igjen etter at en har tatt deg
+const [CLOSE, WIDE] = [2.9, 6]; // så langt unna kan den stå når den begynner
+const WAVES = 2;             // sekunder den vinker før det skjer noe
+const LOOKS = 6;             // og så lenge venter den på at du skal se på den
+const TURNS = 3.4;           // sekunder forvandlingen tar
+const STARES = 1.2;          // og så lenge står den med armene ute før den løper
+const LIT = 7;               // så mye lys faller på den imens
+const DONE = 4;              // har den ikke sett deg på så lenge, går den ned i gresset igjen
+KINDS.bamsejeger = {
+  figure: 'bamse', own: true, health: 3, size: BIGGER, pitch: 0.75, moves: ['bamseklem'], glow: { RåttenØyne: [1.3, 1.45, 0.95] }, stride: { Gå: 0.5, Løp: 0.75 },
+  choices: { walk: 1.5, chase: 2.9, sight: 18, hearing: 9, memory: 5, stamina: 18, reach: 1.0 },
+};
+
 const { lerp: mix, smoothstep: smooth } = THREE.MathUtils;
 const [v, w] = [new THREE.Vector3(), new THREE.Vector3()];
 const [q, r] = [new THREE.Quaternion(), new THREE.Quaternion()];
 const soft = (delta, fast) => 1 - Math.exp(-delta * fast);
 
 export class Bears {
-  constructor(file, light, bane, scene, sound, context, buzz = () => {}) {
+  constructor(file, light, bane, scene, sound, context, buzz = () => {}, fierce = 1) {
     this.bane = bane;
     this.buzz = buzz;
     this.group = new THREE.Group();
@@ -49,18 +72,31 @@ export class Bears {
       return { figure, shadow: new GroundShadow(this.group), eyes: [part('RåttenØyne').userData.glow], shine: 0, size: SIZES[i], x: 0, z: 0, turn: 0, state: 'borte', clock: 0, sunk: 1, colour };
     });
     scene.add(this.group);
+    this.paths = new Hunter(bane); // veien ut av husene
+    // De som jager, er vanlige monstre, så alt som virker på de andre, virker på dem også.
+    this.hunters = Array.from({ length: HUNTERS }, () => {
+      const m = new Monster({ bamse: file }, light, bane, sound, context, { kind: 'bamsejeger', fierce });
+      m.teddy = true;
+      for (let i = 0; i < m.hunter.free.length; i++) if (!bane.outdoorsAt(i % SIZE, Math.floor(i / SIZE))) m.hunter.free[i] = 0;
+      return m;
+    });
     this.stars = COLOURS.map((c) => new Drops(scene, 26, c, { lit: { value: 1 }, size: 0.03 }));
     this.wait = FIRST;
     this.creep = CREEP[1];
     this.time = 0;
   }
 
-  static livesOn(bane) { return bane.floor.some((f, i) => f && bane.outdoorsAt(i % 32, Math.floor(i / 32))); }
+  static livesOn(bane) { return bane.floor.some((f, i) => f && bane.outdoorsAt(i % SIZE, Math.floor(i / SIZE))); }
 
+  // En ny dag, enten du nettopp er kommet eller en av dem tok deg.
   reset() {
     this.wait = FIRST;
+    this.next = 0;
+    this.daylight = 0;
+    this.turning = null;
+    for (const m of this.hunters) { m.settle(); m.banish(); m.sunk = 1; m.root.visible = false; }
     this.hugging = null;
-    for (const b of this.bears) { b.state = 'borte'; b.sunk = 1; b.open = false; b.figure.rot.set(0); b.figure.root.visible = b.shadow.mesh.visible = false; }
+    for (const b of this.bears) { b.state = 'borte'; b.sunk = 1; b.open = b.woken = false; b.big = 1; b.figure.rot.set(0); b.figure.root.visible = b.shadow.mesh.visible = false; }
     for (const s of this.stars) s.clear();
   }
 
@@ -71,24 +107,34 @@ export class Bears {
   }
 
   place(bear, x, z, turn, state) {
-    Object.assign(bear, { x, z, turn, state, clock: 0, sunk: 1 });
+    Object.assign(bear, { x, z, turn, state, clock: 0, sunk: 1, big: 1, open: false });
+    bear.figure.rot.set(0);
   }
 
-  update(delta, { head, forward, night, calm }) {
+  // Skal sola gå ned nå? Har du møtt dem før, er dagen kort. Og har du det du kom for, venter de på deg på veien tilbake.
+  get dusk() { return this.hurried || (this.met && this.daylight > SPARED); }
+
+  update(delta, { head, forward, night, calm, hurried = false }) {
     this.time += delta;
+    this.hurried = hurried;
+    this.daylight += delta;
     const day = night < DUSK;
+    if (day && this.turning) { Object.assign(this.turning, { state: 'går', clock: 0, big: 1, woken: false }); this.turning.figure.rot.turn({ goal: 0, long: HEALS }); this.turning = null; }
     for (const s of this.stars) s.fly(delta);
     this.wait -= day && !calm ? delta : 0;
     if (day && !calm && this.wait <= 0 && !this.hugging) this.surprise(head, forward);
     if (day) this.wander(head);
-    else if (!calm) this.sneak(delta, head, forward);
+    else if (!calm) {
+      this.sneak(delta, head, forward);
+      this.stir(delta, head, forward);
+    }
     for (const bear of this.bears) {
       if (bear.state === 'borte') { bear.figure.root.visible = false; continue; }
       bear.clock += delta;
-      this[{ sprett: 'pop', klem: 'hug', går: 'walk', ned: 'leave', sitter: 'sit' }[bear.state]](delta, bear, head, day);
+      this[{ sprett: 'pop', klem: 'hug', går: 'walk', ned: 'leave', sitter: 'sit', lokker: 'lure', råtner: 'spoil' }[bear.state]](delta, bear, head, day, forward);
       this.show(delta, bear, head);
     }
-    this.voice.update(this.hugging ? this.hugging.figure.root.position : head, head, { present: false, chasing: false });
+    this.voice.update((this.hugging ?? this.turning)?.figure.root.position ?? head, head, { present: false, chasing: false });
   }
 
   // En av dem spretter opp av gresset, rett foran deg.
@@ -224,6 +270,18 @@ export class Bears {
 
   // Den som ikke er i synsfeltet, flytter seg litt nærmere og sitter helt stille igjen.
   sneak(delta, head, forward) {
+    // De som er blitt igjen langt bak deg, sitter litt lenger framme på veien i stedet, der tåka skjuler dem.
+    for (const bear of this.bears) if (bear.state === 'sitter' && Math.hypot(bear.x - head.x, bear.z - head.z) > 26) bear.state = 'borte';
+    const spare = this.bears.filter((b) => b.state === 'borte');
+    if (spare.length > 2) {
+      const at = this.ahead(head, forward, 15, 20, 1.6);
+      if (at) {
+        this.place(spare[0], at.x, at.z, Math.atan2(head.x - at.x, head.z - at.z), 'sitter');
+        spare[0].figure.rot.set(1);
+        spare[0].figure.play('Sitt', { fade: 0 });
+        Object.assign(spare[0], { sunk: 0, clock: 1 });
+      }
+    }
     this.creep -= delta;
     if (this.creep > 0) return;
     const long = Math.hypot(forward.x, forward.z) || 1;
@@ -240,22 +298,163 @@ export class Bears {
     }
   }
 
+  // Står (x, z) midt i det du ser på?
+  inView(head, forward, x, z, least = 0.75) {
+    const long = Math.hypot(forward.x, forward.z) || 1;
+    return ((x - head.x) * forward.x + (z - head.z) * forward.z) / (long * (Math.hypot(x - head.x, z - head.z) || 1)) > least;
+  }
+
+  // Et sted på gresset foran deg der ingen står fra før.
+  ahead(head, forward, near, far, wide) {
+    const way = Math.atan2(forward.x, forward.z) + (Math.random() - 0.5) * wide;
+    const long = near + Math.random() * (far - near);
+    const [x, z] = [head.x + Math.sin(way) * long, head.z + Math.cos(way) * long];
+    const taken = [...this.bears.filter((b) => b.state !== 'borte'), ...this.hunters.filter((m) => m.root.visible && m.sunk < 1).map((m) => m.hunter)];
+    return this.free(x, z) && !this.bane.wallsBetween(head.x, head.z, x, z) && !taken.some((o) => Math.hypot(o.x - x, o.z - z) < 1.8) ? { x, z } : null;
+  }
+
+  // Jager minst én av dem deg nå?
+  get hunting() { return this.hunters.some((m) => m.root.visible && m.away <= 0 && m.sunk < 1 && m.hunter.state === 'jager'); }
+
+  // Gresset rett utenfor døra i huset du er i.
+  outside(head) {
+    const steps = this.paths.distances(Math.floor(head.x / CELL), Math.floor(head.z / CELL));
+    const out = [...steps.keys()].filter((i) => steps[i] >= 0 && this.bane.outdoorsAt(i % SIZE, Math.floor(i / SIZE))).sort((a, b) => steps[a] - steps[b]);
+    if (!out.length) return null;
+    const step = this.paths.spot(out[0] % SIZE, Math.floor(out[0] / SIZE));
+    const spots = out.slice(0, 40).map((i) => this.paths.spot(i % SIZE, Math.floor(i / SIZE)));
+    const far = (p) => Math.abs(Math.hypot(p.x - step.x, p.z - step.z) - 3); // tre meter fra døra
+    return spots.filter((p) => this.free(p.x, p.z) && !this.bane.wallsBetween(step.x, step.z, p.x, p.z)).sort((a, b) => far(a) - far(b))[0] ?? null;
+  }
+
+  // Natt: hvem av dem som reiser seg, og når.
+  stir(delta, head, forward) {
+    const ready = (m) => !m.root.visible || (m.sunk >= 1 && m.tip === null);
+    for (const m of this.hunters) {
+      if (ready(m) || m.away > 0 || m.tip !== null) continue;
+      m.idle = m.hunter.state === 'jager' ? 0 : (m.idle ?? 0) + delta;
+      if (m.idle > DONE) { m.banish(); this.next = Math.min(this.next, mix(...SOON, Math.random())); }
+    }
+    this.next -= delta;
+    // Hvor fort du går. Er du på vei et sted, dukker den opp lenger framme, så du rekker å se den.
+    this.pace = mix(this.pace ?? 0, this.was ? Math.min(4, Math.hypot(head.x - this.was.x, head.z - this.was.z) / Math.max(delta, 0.001)) : 0, soft(delta, 2));
+    this.was = { x: head.x, z: head.z };
+    if (this.turning || this.hugging || this.next > 0 || !this.hunters.some(ready)) return;
+    const indoors = !this.bane.outdoorsAt(Math.floor(head.x / CELL), Math.floor(head.z / CELL));
+    const door = indoors && this.outside(head);
+    if (indoors && !door) { this.next = 1; return; }
+    // Sitter det en rett foran deg, er det den. Ellers spretter det opp en snill en.
+    const far = (b) => Math.hypot(b.x - head.x, b.z - head.z);
+    const good = (b) => far(b) > CLOSE && far(b) < WIDE && this.inView(head, forward, b.x, b.z) && !this.bane.wallsBetween(head.x, head.z, b.x, b.z);
+    let bear = !indoors && this.bears.find((b) => ['går', 'sitter'].includes(b.state) && b.sunk === 0 && good(b) && (this.met || b.figure.rot.value === 0));
+    if (!bear) {
+      const at = door || this.ahead(head, forward, 3.3 + 2 * this.pace, 4.4 + 2 * this.pace, 0.8);
+      if (!at) { this.next = 0.2; return; }
+      bear = this.bears.find((b) => b.state === 'borte') ?? this.bears.filter((b) => b !== this.hugging).reduce((p, n) => (far(n) > far(p) ? n : p));
+      this.place(bear, at.x, at.z, Math.atan2(head.x - at.x, head.z - at.z), 'lokker');
+      if (!indoors) this.voice.once('boing', 0.8, undefined, 0.8);
+    } else Object.assign(bear, { state: 'lokker', clock: 0, open: false });
+    bear.figure.rot.turn({ goal: bear.figure.rot.value, long: 1 }); // den venter med å råtne til du ser på
+    this.turning = bear;
+    bear.waits = indoors;
+    if (!indoors && bear.figure.rot.value < 0.1) this.voice.once('fnis', 0.7, undefined, 0.95);
+  }
+
+  // Den er snill og vinker til deg, helt til du ser på den.
+  lure(delta, bear, head, day, forward) {
+    bear.sunk = Math.max(0, bear.sunk - delta / POP);
+    this.face(bear, head.x, head.z, delta, 8);
+    const away = Math.hypot(bear.x - head.x, bear.z - head.z);
+    // Den ved døra venter til du er kommet ut til den.
+    if (bear.waits) {
+      bear.figure.play('Vink', { fade: 0.25 });
+      bear.clock = 0;
+      const near = away < WIDE && !this.bane.wallsBetween(head.x, head.z, bear.x, bear.z);
+      if (near) { bear.waits = false; bear.clock = WAVES / 2; this.voice.once('fnis', 0.7, undefined, 0.95); }
+      else if (away < LEFT * 2) return;
+    }
+    if (away > LEFT && !this.inView(head, forward, bear.x, bear.z, 0)) {
+      Object.assign(bear, { state: 'sitter', clock: 0 }); // du gikk forbi den
+      bear.figure.rot.turn({ wait: 1, long: ROTS });
+      this.turning = null;
+      this.next = 1;
+      return;
+    }
+    const rotten = bear.figure.rot.value > 0.5;
+    bear.figure.play(rotten ? 'Stå' : 'Vink', { fade: 0.25 });
+    if (bear.clock < (rotten ? 0.5 : WAVES) || (bear.clock < LOOKS && !this.inView(head, forward, bear.x, bear.z))) return;
+    Object.assign(bear, { state: 'råtner', clock: 0 });
+    bear.figure.rot.turn({ long: TURNS / (1 + 0.3 * this.pace) }); // og er du i fart, går det fortere
+    this.voice.once('spilledåse', 0.75, undefined, 0.42); // spilledåsa går tom
+  }
+
+  // Så råtner den, vokser og skjelver. Til slutt slår den ut armene, og så løper den.
+  spoil(delta, bear, head) {
+    const { figure } = bear;
+    const { rot } = figure;
+    this.face(bear, head.x, head.z, delta, 4);
+    bear.big = mix(1, BIGGER / bear.size, smooth(rot.value, 0.15, 1));
+    if (rot.value < 1) {
+      figure.play('Stå', { speed: 0.4 + 2.2 * rot.value, fade: 0.5 });
+      bear.shake = 0.03 * smooth(rot.value, 0.1, 0.5);
+      bear.creak = (bear.creak ?? 0) - delta;
+      if (bear.creak <= 0) { bear.creak = 0.9; this.voice.once('negler', 0.5, undefined, 0.7); this.buzz(0.15 + 0.3 * rot.value, 90); }
+      bear.clock = 0;
+      return;
+    }
+    if (!bear.woken) {
+      bear.woken = true;
+      bear.shake = 0;
+      figure.play('Klem', { speed: 0, fade: 0.12 });
+      this.voice.once('uhyre', 1, undefined, 1.15);
+      this.buzz(0.8, 350);
+    }
+    if (bear.clock < STARES) return;
+    this.release(bear);
+  }
+
+  // Herfra er den et monster som de andre.
+  release(bear) {
+    const m = this.hunters.find((o) => !o.root.visible || (o.sunk >= 1 && o.tip === null));
+    this.turning = null;
+    this.next = mix(...GAP, Math.random());
+    if (!m) { bear.state = 'sitter'; bear.woken = false; return; }
+    m.rise('bamsejeger', bear);
+    m.figure.rot.set(1);
+    for (const o of m.figure.meshes) if (o.name === 'Råtten') o.material.color.copy(bear.figure.meshes.find((b) => b.name === 'Råtten').material.color);
+    Object.assign(m, { sunk: 0, idle: 0, rest: this.met ? 1 : 2.5 }); // den aller første gir deg litt bedre tid
+    this.met = true;
+    note('monster-bamsejeger');
+    Object.assign(m.hunter, { turn: bear.turn, state: 'jager', lost: 0, notice: 0, goal: null });
+    m.figure.uniforms.uTorch.value = LIT * 0.3;
+    m.figure.play('Klem', { speed: 0, fade: 0 });
+    m.show();
+    Object.assign(bear, { state: 'borte', sunk: 1, big: 1, woken: false });
+    bear.figure.root.visible = bear.shadow.mesh.visible = false;
+    bear.figure.rot.set(0);
+  }
+
   show(delta, bear, head) {
     const { figure } = bear;
     const { root } = figure;
     const away = Math.hypot(bear.x - head.x, bear.z - head.z);
     root.visible = away < 26 && bear.sunk < 1;
     bear.shadow.lay(bear.x, 0, bear.z, root.visible ? 0.75 * bear.size * (1 - bear.sunk) : 0, figure, (a, b) => this.bane.groundAt(a, b));
-    root.position.set(bear.x, this.bane.groundAt(bear.x, bear.z) - bear.sunk * DEEP * bear.size, bear.z);
+    const shake = bear.state === 'råtner' ? (bear.shake ?? 0) * Math.sin(this.time * 47) : 0;
+    const size = bear.size * (bear.big ?? 1);
+    root.position.set(bear.x + shake, this.bane.groundAt(bear.x, bear.z) - bear.sunk * DEEP * size, bear.z);
     root.rotation.set(0, bear.turn, 0);
-    root.scale.setScalar(bear.size);
+    root.scale.setScalar(size);
     if (!root.visible) return;
+    // Lyset ditt faller på den som forvandler seg, så du ser hva som skjer.
+    const torch = figure.uniforms.uTorch;
+    torch.value = mix(torch.value, bear === this.turning ? LIT : 0.25, soft(delta, 1.6));
     figure.update(delta, head);
     // Øynene fanger lyset i mørket, som på et dyr.
-    bear.shine = mix(bear.shine, bear.state === 'sitter' && bear.clock > 2 ? 1 : 0, soft(delta, 0.7));
+    bear.shine = mix(bear.shine, (bear.state === 'sitter' && bear.clock > 2) || (bear.state === 'råtner' && figure.rot.value > 0.6) ? 1 : 0, soft(delta, bear.state === 'råtner' ? 2.5 : 0.7));
     for (const eye of bear.eyes) eye.setRGB(...SHINE).multiplyScalar(bear.shine);
     // Den råtne løfter hodet, så du ser munnen.
-    if (!bear.open) figure.bones.Hode.rotateX(-0.42 * figure.rot.value);
+    if (!bear.open && !bear.woken) figure.bones.Hode.rotateX(-0.42 * figure.rot.value);
     // Bare hodet følger etter deg, sakte, og så langt rundt at det ikke stemmer helt.
     const { Hode } = figure.bones;
     const want = bear.state === 'sitter' && bear.clock > 2 ? THREE.MathUtils.clamp(wrap(Math.atan2(head.x - bear.x, head.z - bear.z) - bear.turn), -2.4, 2.4) : 0;

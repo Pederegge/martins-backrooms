@@ -20,14 +20,15 @@ import { LAMP } from './teknikk.js';
 import { Hunter, CHOICES } from '../monstre/jeger.js';
 import { Voice } from '../monstre/stemme.js';
 import { shuffled } from './smaatt.js';
+import { HandMarks, trail } from './haandmerker.js';
 
 const GATE = { x: 16, y: 21 };
 const START = { x: 16, y: 27, turn: 0 };
 // Rommene. cells er rutene apene sitter i, face er veien de ser, og door er strekene som er stengt til rommet før er løst.
 const ROOMS = [
-  { middle: [5, 20], cells: [1, 3, 5, 7].map((x) => [x, 16]), face: 's', hint: 'Four Bos.\nOne is real.', door: null },
-  { middle: [26, 9], cells: [6, 8, 10, 12].map((y) => [30, y]), face: 'v', hint: 'Look closer.', door: ['v', 20, 20, 2] },
-  { middle: [15, 6], cells: [12, 14, 16, 18].map((x) => [x, 2]), face: 's', hint: 'Copies copy you.', door: ['h', 16, 18, 1] },
+  { middle: [5, 20], cells: [1, 3, 5, 7].map((x) => [x, 16]), face: 's', hint: 'Four Bos.\nOne is real.', door: null, trail: [[31, 42], [26.4, 42]] },
+  { middle: [26, 9], cells: [6, 8, 10, 12].map((y) => [30, y]), face: 'v', hint: 'Look closer.', door: ['v', 20, 20, 2], trail: [[35, 42], [39.4, 42]] },
+  { middle: [15, 6], cells: [12, 14, 16, 18].map((x) => [x, 2]), face: 's', hint: 'Copies copy you.', door: ['h', 16, 18, 1], trail: [[33, 40.4], [33, 36.6]] },
 ];
 const TURNS = { s: 0, v: -Math.PI / 2 };   // veien apene ser, i radianer
 const LEADS = { x: 33, z: 41 };   // hit løper vennen fra øya når du kommer, i meter
@@ -125,6 +126,9 @@ export class Copies {
     this.saved = ROOMS.map((_, i) => i).filter((i) => quest.stage?.startsWith(SAVED) && quest.stage.includes(i)).slice(0, ROOMS.length - 1);
     this.hello = 'Find Bo.\nDo not trust the copies!';
     this.bar();
+    // Håndmerkene til Bo på gulvet mot døra til hvert rom. De neste kommer når han er flyttet dit.
+    this.hands = ROOMS.map((r) => new HandMarks(game, this.group, trail(...r.trail)));
+    this.hands.forEach((h, i) => { h.mesh.visible = i === 0; });
     this.beam = new Beam(this.group, 0.8);
     // Vennen fra øya kom hit rett før deg, og løper foran inn i hallen.
     const friends = this.friends = quest.friends = new Friends(quest, { 2: [33.9, 49] }, { home: { ...LEADS, r: 2.6 }, ids: [2] });
@@ -445,6 +449,7 @@ export class Copies {
       game.sound.from('sjimp-skrik', [middle.x, 1, middle.z], { level: 1.6, rate: 0.8, reach: 6 });
       game.shudder(0.6, 500);
       if (last) this.fetch(b);
+      else game.say('“Next room! Find me!”', 2.6);
     }
     if (b.falls) { this.plump(delta, room, b); return; }
     this.beam.set(Math.min(1, t * 4) * (last ? 1 : Math.min(1, Math.max(0, GONE - t) * 3)), ape.x, b.floor, ape.z);
@@ -507,7 +512,7 @@ export class Copies {
     this.count();
     quest.stage = SAVED + this.rooms.filter((r) => r.done).map((r) => r.i).join('');
     quest.save();
-    game.say('They moved Bo!', 3);
+    game.say("Bo is in the next room.\nFollow his hands.", 3.5);
   }
 
   // Dørene mellom rommene.
@@ -515,6 +520,7 @@ export class Copies {
     if (room.opening) return;
     room.opening = true;
     room.gate.visible = false;
+    this.hands[room.i].mesh.visible = true;
     this.edge(room.door, false);
     this.game.sound.from('port', room.gate.position.toArray(), { level: 0.8, reach: 8 });
     this.friends.refresh();
