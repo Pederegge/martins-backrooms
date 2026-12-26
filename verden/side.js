@@ -37,15 +37,17 @@ let saved = null; // der du slapp sist, og kartet som hører til
 const HELP = vr ? [
   ['Move', 'Pull the floor with your hands'],
   ['Turn', 'Right stick'],
-  ['Light', 'B or Y. It stops the game, but the monsters get closer'],
+  ['Light', 'B. It stops the game, but the monsters get closer'],
   ['Use a power', 'A'],
   ['Next power', 'X'],
+  ['Reload', 'Y, or pull the slide'],
 ] : [
   ['Move', 'W A S D, faster with Shift'],
   ['Look', 'Mouse'],
   ['Light', 'L. It stops the game, but the monsters get closer'],
   ['Use a power', 'F'],
   ['Next power', 'G'],
+  ['Reload', 'Z'],
 ];
 $('help').replaceChildren(...HELP.map(([what, how]) => {
   const line = document.createElement('li');

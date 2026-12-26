@@ -106,6 +106,7 @@ class Nuts extends Throwing {
     const mouse = !game.inVR;
     if (!mouse && speed.length() < 1.6) { mesh.removeFromParent(); return; } // du slapp den bare
     if (!range.match.spend('you', 'nuts')) { mesh.removeFromParent(); return; }
+    this.thrown++;
     game.sound.once('kast');
     if (mouse) speed.copy(game.forward).multiplyScalar(13);
     else speed.setLength(THREE.MathUtils.clamp(speed.length() * 1.9, 5, 15));
