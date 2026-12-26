@@ -35,6 +35,7 @@ import { Guard, Lesson, Loose } from './duell.js';
 import { Marks } from './treff.js';
 import { DARKEN, GLIMPSE } from './skrekkspill.js';
 import { FightGame, MOST, PACKED } from './kampspill.js';
+import { LITTLE } from './yngel.js';
 
 const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
 const COSTUMES = { ...FIGURES, vakt: './figurer/vakt-lett.glb', titan: './figurer/titan-lett.glb' }; // de du kan være
@@ -272,9 +273,10 @@ export class HuntGame extends FightGame {
     const file = await loadFigure(FIGURES[kind]);
     const own = kind in BOSS_FIGURES;
     return () => {
-      // Hos bossene er det det siste monsteret som kan alle kroppene. De små bruker det sist.
-      const some = own ? this.monsters.slice(-1) : this.monsters;
-      for (const m of some) { m.learn(kind, file, own); m.boss ||= own; }
+      // Hos bossene er det det siste monsteret som kan alle kroppene. De små bruker det sist. Noen av dem kommer også i små utgaver.
+      const some = own && !LITTLE.has(kind) ? this.monsters.slice(-1) : this.monsters;
+      for (const m of some) m.learn(kind, file, own);
+      if (own) this.monsters.at(-1).boss = true;
       some[0]?.figures[kind].root.traverse((o) => { if (o.material?.map) this.renderer.initTexture(o.material.map); });
     };
   }
@@ -508,7 +510,7 @@ export class HuntGame extends FightGame {
     // En boss trenger det monsteret som har kroppen dens, og de andre lar det helst stå.
     const figure = KINDS[this.queue[0]]?.figure ?? this.queue[0];
     const able = this.monsters.filter((m) => m.away === Infinity && m.sunk === 1);
-    const free = figure in BOSS_FIGURES ? able.find((m) => m.figures[figure]) : able.find((m) => !m.boss) ?? able[0];
+    const free = KINDS[this.queue[0]]?.title && figure in BOSS_FIGURES ? able.find((m) => m.boss && m.figures[figure]) : able.find((m) => !m.boss) ?? able[0];
     if (!free) return;
     // Bare plasser det går an å komme til deg fra.
     const steps = free.hunter.distances(Math.floor(this.head.x / CELL), Math.floor(this.head.z / CELL));
@@ -526,7 +528,7 @@ export class HuntGame extends FightGame {
       gates.splice(Math.max(1, ahead.length));
     }
     const gate = gates[Math.floor(Math.random() * gates.length)];
-    const spot = gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8);
+    const spot = this.beside(free.hunter) ?? (gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8));
     if (!spot) return;
     free.grit = this.grit;
     free.rise(this.queue.shift(), spot, true);
@@ -537,6 +539,18 @@ export class HuntGame extends FightGame {
       this.sound?.from('sandbrudd', [spot.x, 0.3, spot.z], { level: 1.6, rate: 1.1 - 0.15 * free.kind.size, reach: 6 });
       this.world.arena?.crater(spot.x, spot.z, 0.95 * free.kind.size);
     }
+  }
+
+  // De små kommer opp rundt bossen sin, se yngel.js.
+  beside(hunter) {
+    const { nest, head } = this;
+    if (!nest || this.queue[0] !== nest.kind) return null;
+    for (let i = 0; i < 20; i++) {
+      const [a, r] = [Math.random() * 2 * Math.PI, nest.ring[0] + Math.random() * (nest.ring[1] - nest.ring[0])];
+      const at = { x: nest.x + Math.sin(a) * r, z: nest.z + Math.cos(a) * r };
+      if (hunter.clear(at.x, at.z) && Math.hypot(at.x - head.x, at.z - head.z) > nest.near) return at;
+    }
+    return null;
   }
 
   // I en av spillmodusene er du monsteret selv.

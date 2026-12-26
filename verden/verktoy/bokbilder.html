@@ -86,8 +86,8 @@ async function monster(kind) {
   if (kind === 'kriger') { const m = (await loadFigure('./figurer/angrep.glb')).scene.getObjectByName('Spyd'); d.figure.carry(m); }
   d.figure.update(0.01, d.root.position);
   if (d.shield) await new Promise((r) => setTimeout(r, 1500));
-  const whole = ['liten', 'kryper', 'edderkoppboss', 'bamseboss', 'bamsejeger', 'golemboss'].includes(kind);
-  return { root: d.root, turn: { stor: -0.5, sagboss: -0.45, mutantboss: -0.4, kjempeboss: -0.45, sagmannboss: -0.4, skjoldboss: -0.35, ormboss: 0.6, edderkoppboss: 0.5, bukkboss: 0.6, kryper: 0.5 }[kind] ?? 0.32, top: whole ? 1 : { titan: 0.5, ormboss: 0.75, stor: 0.42, skjold: 0.85, skjoldboss: 0.85 }[kind] ?? 0.6 };
+  const whole = ['liten', 'kryper', 'edderkoppboss', 'bamseboss', 'bamsejeger', 'golemboss', 'krabbeboss', 'flaggermusboss'].includes(kind);
+  return { root: d.root, turn: { stor: -0.5, sagboss: -0.45, mutantboss: -0.4, kjempeboss: -0.45, sagmannboss: -0.4, skjoldboss: -0.35, ormboss: 0.6, edderkoppboss: 0.5, krabbeboss: 0.35, flaggermusboss: 0.3, bukkboss: 0.6, kryper: 0.5 }[kind] ?? 0.32, top: whole ? 1 : { titan: 0.5, ormboss: 0.75, stor: 0.42, skjold: 0.85, skjoldboss: 0.85 }[kind] ?? 0.6 };
 }
 
 // Former fra Pile har sine egne farger. De males om, så de kan tas bilde av i samme lys som resten.
