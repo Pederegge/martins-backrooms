@@ -1581,7 +1581,7 @@ export class HuntGame extends Game {
     if (trip?.kind === 'slutt') for (const m of this.monsters) m.root.visible = false;
     const hands = this.hands();
     if (scare) this.playScare(delta);
-    else if (this.light || trip) for (const m of this.monsters) m.figure.update(0, this.head); // står som statuer
+    else if (this.light || trip) for (const m of this.monsters) { m.figure.update(0, this.head); m.features?.(); } // står som statuer
     else {
       this.muster(delta);
       this.fight(delta, hands);
@@ -1776,6 +1776,7 @@ export class HuntGame extends Game {
       root.rotation.set(0, angle + Math.PI, roll * Math.PI);
       monster.time += delta;
       monster.figure.update(delta, this.head);
+      monster.features?.();
       monster.saw?.(delta, true);
       monster.bite?.(t, u);
       // Uansett hvor høyt du er, kommer munnen rett mot øynene dine.
