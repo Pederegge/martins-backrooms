@@ -2,14 +2,14 @@
 // Drar du deg fram med armene, skjer det ingenting, for da kjenner kroppen at den beveger seg.
 import * as THREE from 'three';
 
-const [INNER, OUTER] = [0.6, 1.75]; // hvor langt ut ringen begynner og slutter, i radianer fra midten av bildet
+const [INNER, OUTER] = [0.4, 1.75]; // hvor langt ut ringen begynner og slutter, i radianer fra midten av bildet
 const MOST = 0.8;
 
 export class Comfort {
   constructor(camera) {
     // En krage rundt øynene. Midten er åpen, så brillene slipper å tegne noe over det du ser på.
     const g = new THREE.BufferGeometry();
-    const [round, rings] = [40, 5];
+    const [round, rings] = [40, 7];
     const at = [];
     const out = [];
     const index = [];
@@ -27,7 +27,7 @@ export class Comfort {
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: { uMuch: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: 'attribute float away; varying float vAway; void main() { vAway = away; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uMuch; varying float vAway; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, ${MOST} * uMuch * smoothstep(1.0 - 0.4 * uMuch, 1.25 - 0.3 * uMuch, vAway)); }`,
+      fragmentShader: `uniform float uMuch; varying float vAway; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, ${MOST} * uMuch * smoothstep(1.0 - 0.55 * uMuch, 1.25 - 0.5 * uMuch, vAway)); }`,
     }));
     this.mesh.renderOrder = 890;
     this.mesh.frustumCulled = false;
