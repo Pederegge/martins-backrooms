@@ -14,6 +14,7 @@ import { hello, lost } from './ett-liv.js';
 import { saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
+import { LeftBehind } from './etterlatt.js';
 import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
 import { fighterModel } from './jager.js';
@@ -193,6 +194,8 @@ export class Quest {
     this.houses = this.houses.filter((h) => !bane.things.some((t) => t.type === 'portal' && inHouse(h, t.x, t.y)));
     this.shuffle();
     if (this.table && this.left > 0) this.raiseField();
+    this.traces = this.table && bane.key === 'martins-kart' && !wasHome() ? new LeftBehind(this, bane) : null; // hjemme igjen er det ingen å lete etter
+    this.traces?.addTo(this.group);
     this.group.add(this.panel);
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
     this.chapter = bane.chapter?.(this) ?? null;
@@ -655,7 +658,8 @@ export class Quest {
     this.chapter?.update(delta);
     this.lobby?.update(delta);
     this.menu?.update(delta);
-    if (this.needs) this.lead(delta, cx, cy);
+    this.traces?.update();
+    if (this.needs || (this.table && this.key)) this.lead(delta, cx, cy);
     if (this.pod && !this.fight) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
     this.lookAround(cx, cy);
@@ -776,10 +780,11 @@ export class Quest {
     game.world.sun?.fall?.(); // monstrene ute kommer bare i mørket
   }
 
-  // På romskipet viser en lysstripe i gulvet veien: til den nærmeste cella, og så til romjageren.
+  // En lysstripe i gulvet viser veien. På romskipet går den til den nærmeste cella og så til romjageren, i gangene til porten når nøkkelen er ferdig.
   lead(delta, cx, cy) {
     const { bane, game } = this;
     if (!this.trail) this.group.add((this.trail = new Trail(bane)).mesh);
+    if (this.table) { this.trail.update(delta, { x: cx, y: cy }, bane.things.filter((t) => t.type === 'portal' && t.locked), game.light); return; }
     const cells = this.items.filter((i) => i.kind === 'celle' && !i.taken);
     game.world.showWay(!cells.length);
     const goals = cells.length ? cells.map((i) => ({ x: Math.floor(i.home.x / CELL), y: Math.floor(i.home.z / CELL) })) : bane.things.filter((t) => t.type === 'pod');
@@ -840,7 +845,7 @@ export class Quest {
       this.game.sound.once('nokkel');
       this.game.unlock();
       this.game.sound.shine('rolig', 25);
-      this.game.say('The gate is open!\nFind the green portal.', 5);
+      this.game.say('The gate is open!\nFollow the green lights.', 5);
     } else {
       this.game.sound.once('bit');
       this.game.say(`${this.count - this.placed.size} left`, 3);

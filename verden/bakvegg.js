@@ -9,6 +9,8 @@ const TALL = 2;      // veggene i kjelleren stikker opp over de gule, så dem se
 const OFTEN = 0.15;  // sekunder mellom hver gang det sjekkes hvor løse ting er
 const WIDEST = 40;   // det som dekker flere ruter enn dette, tegnes alltid
 
+const GLOWS = 14;    // et skjær er bredere enn ruta det står i, så nærmere enn dette, i meter, tegnes det alltid
+
 const box = new THREE.Box3();
 const spot = new THREE.Vector3();
 
@@ -56,7 +58,7 @@ export class BehindWalls {
   cellsOf(o) {
     if (o.userData.cells) return o.userData.cells;
     const { place } = o.geometry.attributes;
-    if (place) return o.geometry.instanceCount === 1 ? covered(place.getX(0), place.getX(0), place.getZ(0), place.getZ(0)) : null;
+    if (place) return o.geometry.instanceCount === 1 ? covered(place.getX(0), place.getX(0), place.getZ(0), place.getZ(0), 1) : null;
     if (o.isInstancedMesh || o.isSkinnedMesh || !o.frustumCulled) return null;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
@@ -84,7 +86,7 @@ export class BehindWalls {
       if (place && thing.geometry.instanceCount !== 1) continue;
       if (place) spot.set(place.getX(0), 0, place.getZ(0));
       else thing.getWorldPosition(spot);
-      const on = sees(covered(spot.x, spot.x, spot.z, spot.z, 1).filter((c) => this.sight.inside(c)).concat(cellOf(spot.x, spot.z)));
+      const on = (place && Math.hypot(spot.x - head.x, spot.z - head.z) < GLOWS) || sees(covered(spot.x, spot.x, spot.z, spot.z, 1).filter((c) => this.sight.inside(c)).concat(cellOf(spot.x, spot.z)));
       thing.traverse((o) => { if (o.isMesh) BehindWalls.show(o, on); });
     }
   }

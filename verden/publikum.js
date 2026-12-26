@@ -6,6 +6,7 @@ import * as look from './flater.js';
 
 const KINDS = ['senator', 'soldat', 'hette', 'patrisier'];
 const NEAR = 10;   // så nær må de være for å tegnes med alle detaljene, i meter
+const MOST = 26;   // men aldri flere enn så mange, ellers blir det for tungt når du står inntil benkene
 const STRIDE = 0.8; // og så langt går du før det regnes ut på nytt
 
 let file = null;
@@ -187,10 +188,12 @@ export class Crowd {
 
   // De nærmeste får alle detaljene, resten den enkle utgaven.
   sort(eye) {
+    const far2 = (p) => (p.place[0] - eye.x) ** 2 + (p.place[1] - eye.y) ** 2 + (p.place[2] - eye.z) ** 2;
+    const closest = new Set(this.flocks.flatMap(({ members }) => members.map((p) => [far2(p), p]).filter(([d]) => d < NEAR * NEAR)).sort((a, b) => a[0] - b[0]).slice(0, MOST).map(([, p]) => p));
     for (const { members, near, far } of this.flocks) {
       const counts = [0, 0];
       for (const p of members) {
-        const close = Math.hypot(p.place[0] - eye.x, p.place[1] - eye.y, p.place[2] - eye.z) < NEAR;
+        const close = closest.has(p);
         const { attributes } = (close ? near : far).geometry;
         const i = 4 * counts[close ? 0 : 1]++;
         attributes.place.array.set(p.place, i);
