@@ -630,6 +630,67 @@ def jubel(seconds=5):
     save('jubel', room(band(out, 90, 2200) + 2.5 * air / air.std(), 2.2, .6, 2500), False, .7)
 
 
+def throats(seconds, many, length, start, pitch, vowels, rough=(18, 34)):
+    """Mange struper som ikke er helt menneskelige. pitch(u) er tonehøyden og vowels(u) hvilke toner munnen slipper gjennom, der u går fra 0 til 1."""
+    n = int(seconds * RATE)
+    out = np.zeros(n)
+    for _ in range(many):
+        long = rng.uniform(*length)
+        k = times(long)
+        u = k / long
+        f = rng.choice([75, 95, 125, 170, 230]) * rng.uniform(.88, 1.13) * pitch(u) * (1 + .015 * np.sin(2 * np.pi * rng.uniform(4, 8) * k))
+        phase = 2 * np.pi * np.cumsum(f) / RATE
+        voice = np.zeros(len(k))
+        for h in range(1, 22):
+            loud = sum(g * np.exp(-((h * f - c) / w) ** 2) for c, w, g in vowels(u)) + .015
+            voice += np.sin(phase * h + rng.uniform(0, 6.3)) * loud / h ** .35
+        voice *= 1 + .55 * np.sin(2 * np.pi * rng.uniform(*rough) * k)
+        voice += .25 * band(noise(len(k)), 500, 2600) * voice.std()
+        shape = np.minimum(1, u / .12) * np.minimum(1, (1 - u) / .45) ** 1.3
+        add(out, rng.uniform(*start), voice * shape * rng.uniform(.25, 1))
+    return out
+
+
+def gisp2():
+    """Tilskuerne trekker pusten: «åååh»."""
+    out = throats(3, 60, (.8, 1.6), (0, .22), lambda u: 1 + .28 * np.sin(np.pi * u) - .15 * u, lambda u: [(430, 130, 1), (760, 170, .7)])
+    save('publikum-gisp', room(out, 2, .5, 2600), False, .7)
+
+
+def buing():
+    """De er misfornøyde, og trekker det ut."""
+    out = throats(4.6, 75, (1.6, 3), (0, .8), lambda u: 1.05 - .22 * u, lambda u: [(300, 90, 1), (640, 120, .35)], (9, 20))
+    save('publikum-buu', room(out, 2.2, .5, 1900), False, .7)
+
+
+def bra():
+    """Et kort brøl når noe faller."""
+    out = throats(3.8, 80, (.9, 2.2), (0, .5), lambda u: 1 + .35 * np.sin(np.pi * np.sqrt(u)), lambda u: [(680, 170, 1), (1150, 220, .8), (2500, 400, .2)], (24, 48))
+    s = times(3.8)
+    claps = np.zeros(len(s))
+    for _ in range(260):
+        k = times(.03)
+        add(claps, rng.uniform(.15, 3) ** 1.0, band(noise(len(k)), 700, 3200) * np.exp(-k * 160) * rng.uniform(.3, 1))
+    claps *= np.clip((3.4 - s) / 2, 0, 1)
+    save('publikum-bra', room(out / out.std() + .5 * claps / claps.std(), 2.2, .5, 3200), False, .75)
+
+
+def sorl(seconds=14):
+    """Hundrevis som mumler og venter, i sløyfe."""
+    out = throats(seconds, 260, (.35, 1.3), (0, seconds), lambda u: 1 + .12 * np.sin(5 * u), lambda u: [(380 + 160 * np.sin(6 * u), 130, 1), (900, 260, .3)], (12, 30))
+    save('publikum-sorl', room(out, 2.6, .6, 1500), True, .6)
+
+
+def sandbrudd(seconds=2.4):
+    """Noe graver seg opp av sanden."""
+    s = times(seconds)
+    deep = np.sin(2 * np.pi * np.cumsum(38 + 14 * np.sin(2 * np.pi * 3.1 * s)) / RATE) * np.exp(-((s - .5) / .6) ** 2)
+    grit = band(noise(len(s)), 900, 6500) * (np.exp(-((s - .35) / .22) ** 2) + .5 * np.exp(-np.maximum(s - .5, 0) * 2.6) * (s > .4))
+    grit *= .6 + .4 * np.abs(band(noise(len(s)), 3, 25)) / .02 * .02
+    thud = band(noise(len(s)), 60, 320) * np.exp(-((s - .32) / .16) ** 2)
+    save('sandbrudd', room(1.2 * deep + .9 * grit / grit.std() * .3 + .9 * thud / thud.std() * .4, 1.2, .25, 3000), False, .85)
+
+
 def knapp():
     s = times(.35)
     out = np.sin(2 * np.pi * 190 * s) * np.exp(-s * 60) + .5 * np.sin(2 * np.pi * 880 * s) * np.exp(-s * 14) + .3 * np.sin(2 * np.pi * 1320 * s) * np.exp(-s * 18)
@@ -1243,7 +1304,7 @@ def spenn(seconds=5.0):
 STEMNING = (atmos_bygg, atmos_skip, atmos_ute, atmos_hav, atmos_flate, atmos_arena, atmos_lobby, atmos_natt, straalejakt, laser, skann, holo, varsel, servo, klikker, spenn, sirene, ping, loft, avgang, pesing, plaskstor, fallvind, hval, port, horn, verktoy, tungeskritt, skriklangt, kjetting)
 
 ALL = (jungel, sag, morke, spilledase, jakt, radio, summing, ild, vann, vind, pust, drypp, skritt, metall, piping, banking, hvisking, knirk,
-       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler, hjerte) + STEMNING
+       torden, portal, fall, puls, uro, kor, romskip, bum, sol, jakt2, hjem, bit, liv, nokkel, felt, feltav, alarm, stot, pod, knapp, hyper, arena, jubel, gisp2, buing, bra, sorl, sandbrudd, skog, lobby, steg, ufo, straale, ras, gjennom, gisp, bobler, hjerte) + STEMNING
 # Skriv navn etter mappen for å lage bare noen av dem.
 if __name__ == '__main__':
     for make in ALL:
