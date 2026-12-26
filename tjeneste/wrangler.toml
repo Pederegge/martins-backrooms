@@ -8,6 +8,12 @@ binding = "DB"
 database_name = "ape-toppliste"
 database_id = "SETTES_INN_NAAR_DATABASEN_ER_LAGET"
 
+# Så mange ganger i minuttet kan noen prøve en kode eller lage en konto fra samme nett.
+[[ratelimits]]
+name = "FORSOK"
+namespace_id = "4772"
+simple = { limit = 10, period = 60 }
+
 [triggers]
 crons = ["20 3 * * *"]
 

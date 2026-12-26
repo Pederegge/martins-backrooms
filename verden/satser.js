@@ -28,9 +28,10 @@ export const LISTS = {
     { id: 'tatt1', text: 'Be the monster: catch 3', on: 'tatt', goal: 3, points: 25 },
     { id: 'tv1', text: 'Score in a TV game', on: 'tv', goal: 1, points: 20 },
     { id: 'ting1', text: 'Play Be a thing', on: 'ting', goal: 1, points: 20 },
+    { id: 'lop1', text: 'Jungle: finish a tree race', on: 'lop', goal: 1, points: 25 },
     { id: 'boss1', text: 'Boss rush: beat 1 boss', on: 'boss', goal: 1, points: 30 },
     { id: 'etasje3', text: 'Endless halls: floor 3', on: 'etasje', goal: 3, best: true, points: 30 },
-    { id: 'natt2', text: 'Hide and seek: night 2', on: 'natt', goal: 2, best: true, points: 30 },
+    { id: 'natt2', text: 'Be the monster: hide 2 rounds', on: 'natt', goal: 2, points: 30 },
     { id: 'overlev2', text: 'Build to survive: 3 waves', on: 'overlevd', goal: 3, best: true, points: 40 },
     { id: 'bolge5', text: 'Gladiator: reach wave 5', on: 'bolge', goal: 5, best: true, points: 50 },
     { id: 'leder', text: 'Take the lead in a game', on: 'leder', goal: 1, points: 40 },
@@ -68,10 +69,11 @@ export const ROUNDS = {
   tennis: (r) => ({ counts: { tv: 1 }, points: 3 + 4 * (r.wins ?? 0) }),
   brawl: (r) => ({ counts: { tv: 1 }, points: 3 + 4 * (r.wins ?? 0) }),
   ting: () => ({ counts: { ting: 1 }, points: 8 }),
-  monsteret: (r) => ({ counts: { tatt: r.caught }, points: 2 * r.caught }),
-  uendelig: (r) => ({ counts: { etasje: r.floor }, points: 4 * (r.floor - 1) }),
-  gjemsel: (r) => ({ counts: { natt: r.night }, points: 5 * r.night }),
+  monsteret: (r) => ({ counts: { tatt: r.caught, natt: r.safe }, points: 2 + (r.score ?? 0) / 8 }),
+  uendelig: (r) => ({ counts: { etasje: r.floor }, points: 4 * (r.floor - 1) + (r.score ?? 0) / 25 }),
   overlev: (r) => ({ counts: { overlevd: r.night }, points: 3 + 4 * r.night }),
+  loype: () => ({ counts: { lop: 1 }, points: 8 }),
+  loype2: () => ({ counts: { lop: 1 }, points: 16 }),
   ettliv: (r) => (r.time ? { counts: { levende: 1 }, points: MOST } : { counts: {}, points: 5 * (r.place ?? 0) }),
 };
 
@@ -100,10 +102,10 @@ export const DAILY = [
   { key: 'kokos', name: 'Coconut throw', score: (r) => r.score, unit: 'points', top: 6000 },
   { key: 'gladiator', name: 'Gladiator', score: (r) => r.felled, unit: 'beaten', top: 900 },
   { key: 'tennis', name: 'Treetop Tennis', score: (r) => r.score, unit: 'points', top: 3000 },
-  { key: 'monsteret', name: 'Be the monster', score: (r) => r.caught, unit: 'caught', top: 300 },
+  { key: 'monsteret', name: 'Be the monster', score: (r) => r.score, unit: 'points', top: 600 },
   { key: 'bossjakt', name: 'Boss rush', score: (r) => r.beaten, unit: 'bosses', top: 13 },
   { key: 'brawl', name: 'Alley Apes', score: (r) => r.score, unit: 'points', top: 100000 },
-  { key: 'uendelig', name: 'Endless halls', score: (r) => r.floor, unit: 'floors', top: 60 },
+  { key: 'uendelig', name: 'Endless halls', score: (r) => r.score, unit: 'points', top: 20000 },
 ];
 export const dailyOf = (day = dayOf()) => DAILY[((day % DAILY.length) + DAILY.length) % DAILY.length];
 

@@ -64,7 +64,7 @@ export class Light {
       // Fargen er den samme som på søylen over perlen. key og soft er slik at armene dine ikke blir hvite når du strekker dem mot den.
       if (sea && (t.type === 'perle' || t.type === 'bobler')) this.sources.push({ x, z, y: low + 1.6, rgb: t.type === 'perle' ? PEARLY[pearls++ % 3] : [0.2, 0.5, 0.6], group: STEADY, power: t.type === 'perle' ? 20 : 7, soft: t.type === 'perle' ? 9 : 3, key: t.type === 'perle' ? 0.3 : 1, down: null, reach: 13, corners: [[0, 0]] });
       if (t.type === 'portal') {
-        this.sources.push({ x, z, y: low + 1.3, rgb: LAMP_COLOURS[t.colour].rgb, group: STEADY, power: sea ? 14 : 2.4, down: null, corners: [[0, 0]] });
+        this.sources.push({ x, z, y: low + 1.3, rgb: LAMP_COLOURS[t.colour].rgb, group: STEADY, power: sea ? 14 : t.glow ?? 2.4, down: null, corners: [[0, 0]] });
       }
       if (t.type === 'tank') this.sources.push({ x, z, y: low + 1, rgb: tankColour(bane.things.indexOf(t)), group: STEADY, power: 1.6, down: null, reach: 5, corners: [[0, 0]] });
       if (t.type === 'ild') {

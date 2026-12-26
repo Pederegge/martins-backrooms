@@ -18,18 +18,18 @@ export const KINDS = {
   bord: { name: 'table', size: 0.82, big: true, often: 1, eyes: 0.97 },
   ovn: { name: 'stove', size: 1, big: true, often: 0.8 },
   nattbord: { name: 'nightstand', size: 0.88, big: true, often: 1.3 },
-  koffert: { name: 'suitcase', size: 0.8, often: 1.2 },
+  koffert: { name: 'suitcase', size: 0.95, often: 1.2 },
   krakk: { name: 'stool', size: 0.9, often: 1.6, eyes: 0.92 },
-  nisse: { name: 'gnome', size: 1, often: 1.3 },
+  nisse: { name: 'gnome', size: 1, often: 1.3, eyes: 0.5 },
   tv: { name: 'TV', size: 0.9, often: 1.2 },
   lampe: { name: 'lamp', size: 0.95, often: 1.4, eyes: 0.36 },
   kurv: { name: 'basket', size: 1.15, often: 1.2 },
   hest: { name: 'toy horse', size: 2.4, often: 1 },
 };
-const TOPS = ['tv', 'lampe', 'kurv', 'hest']; // det som kan stå oppå noe annet
+export const TOPS = ['tv', 'lampe', 'kurv', 'hest']; // det som kan stå oppå noe annet
 const UNDER = ['skap', 'kommode', 'nattbord', 'bord'];
 const MOST = 26;         // så mange av hver slags er det plass til
-const CLOSE = 0.07;      // så nær veggen står de, i meter
+export const CLOSE = 0.14;      // så nær veggen står de, i meter
 const EYES = 14;         // så mange øyepar kan være åpne samtidig
 const LIT = 0.28;        // høyden lyset måles i, over tingen
 
@@ -103,6 +103,26 @@ function eyes() {
   return out;
 }
 
+// Koffertene er to ved siden av hverandre i fila. Her er de hver for seg, så den ene kan være deg.
+function oneOf(pair) {
+  const g = pair.clone();
+  const { position: p } = g.attributes;
+  const at = (i) => g.index.getX(i);
+  const keep = [];
+  for (let i = 0; i < g.index.count; i += 3) if (p.getX(at(i)) + p.getX(at(i + 1)) + p.getX(at(i + 2)) < 0) keep.push(at(i), at(i + 1), at(i + 2));
+  const used = [...new Set(keep)];
+  const place = new Map(used.map((v, i) => [v, i]));
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const out = new THREE.Float32BufferAttribute(used.length * a.itemSize, a.itemSize);
+    used.forEach((v, i) => { for (let c = 0; c < a.itemSize; c++) out.setComponent(i, c, a.getComponent(v, c)); });
+    g.setAttribute(name, out);
+  }
+  g.setIndex(keep.map((v) => place.get(v)));
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox;
+  return g.translate(-(min.x + max.x) / 2, 0, 0);
+}
+
 export class Things {
   // light gir lyset i rommet, som i lys.js. Det kommer først etter at kapittelet er laget.
   constructor(group, bane, light) {
@@ -111,9 +131,10 @@ export class Things {
     // Du stopper mot de falske også. Ellers var det bare å gå rett gjennom dem og se.
     const { furniture } = bane;
     const push = furniture.push.bind(furniture);
-    furniture.push = (x, z, reach) => {
-      const p = push(x, z, reach);
+    furniture.push = (x, z, reach, over = 0) => {
+      const p = push(x, z, reach, over);
       for (const f of this.fakes) {
+        if (f.fake === 'you' || f.y + f.high <= over) continue;
         const [dx, dz] = [p.x - f.x, p.z - f.z];
         const [far, room] = [Math.hypot(dx, dz), reach + 0.42 * Math.min(f.wide, f.deep)];
         if (far < room && far > 0.001) { p.x = f.x + dx / far * room; p.z = f.z + dz / far * room; }
@@ -143,7 +164,7 @@ export class Things {
     this.material = material(map);
     this.eyes.geometry = eyes();
     for (const [kind, { size }] of Object.entries(KINDS)) {
-      const g = forms[kind];
+      const g = kind === 'koffert' ? oneOf(forms[kind]) : forms[kind];
       if (!g) continue;
       g.computeBoundingBox();
       const { min, max } = g.boundingBox;
@@ -259,7 +280,7 @@ export class Things {
         for (const off of [0, -0.66, 0.66]) out.push({ cell: `${x},${y}`, side, off, big: off === 0, wall: [mid[0] + dx * CELL / 2 - dy * off, mid[1] + dy * CELL / 2 + dx * off], out: [-dx, -dy], turn: Math.atan2(-dx, -dy) });
       }
     }
-    return out;
+    return out.filter(({ wall: [x, z], out: [ox, oz], big }) => !(bane.fixed ?? []).some((b) => Furniture.distance({ ...b, cos: Math.cos(b.turn), sin: Math.sin(b.turn) }, x + ox * 0.35, z + oz * 0.35) < (big ? 0.62 : 0.38)));
   }
 
   // Stedet til en slags ting på en plass.
@@ -271,7 +292,8 @@ export class Things {
   // Er det plass til den her, uten å stå i en annen?
   fits(kind, { x, z }, room = 0.06) {
     const r = Math.max(this.boxes[kind].wide, this.boxes[kind].deep) / 2;
-    return !this.list.some((t) => t.y === 0 && Math.hypot(t.x - x, t.z - z) < room + r * 0.86 + 0.43 * Math.max(t.wide, t.deep));
+    const solid = (this.bane.fixed ?? []).some((b) => Furniture.distance({ ...b, cos: Math.cos(b.turn), sin: Math.sin(b.turn) }, x, z) < r * 0.8);
+    return !solid && !this.list.some((t) => t.y === 0 && Math.hypot(t.x - x, t.z - z) < room + r * 0.86 + 0.43 * Math.max(t.wide, t.deep));
   }
 
   // Nye rom hver runde. full er hvor stor del av plassene som blir brukt.
@@ -312,12 +334,13 @@ export class Things {
   settle() {
     const { furniture } = this.bane;
     furniture.boxes = [];
+    furniture.add(this.bane.fixed ?? []);
     furniture.add(this.list.filter((t) => !t.fake && t.y === 0));
   }
 
   // Hvor rart den står, fra 0 til 1. Ting står med ryggen mot en vegg og har litt plass rundt seg.
   odd(t) {
-    if (t.y > 0) return 0;
+    if (t.y > 0) return TOPS.includes(t.kind) ? 0.05 : 0.4;
     const cell = [Math.floor(t.x / CELL), Math.floor(t.z / CELL)];
     let best = 1;
     for (const [dx, dy] of SIDES) {
@@ -331,14 +354,14 @@ export class Things {
     return Math.min(1, best + (crowd ? 0.5 : 0));
   }
 
-  // Tingen du peker på, innenfor reach meter.
-  aimed(from, way, reach, skip = null) {
+  // Tingen du peker på, innenfor reach meter fra near, eller fra der du peker.
+  aimed(from, way, reach, skip = null, near = null) {
     let best = null;
     for (const t of this.list) {
       if (t === skip) continue;
       at.set(t.x, t.y + t.high / 2, t.z).sub(from);
       const far = at.length();
-      if (far > reach + 0.5 * t.wide) continue;
+      if ((near ? Math.hypot(t.x - near.x, t.z - near.z) : far) > reach + 0.5 * t.wide) continue;
       const along = at.dot(way);
       if (along <= 0) continue;
       const off = Math.sqrt(Math.max(0, far * far - along * along));

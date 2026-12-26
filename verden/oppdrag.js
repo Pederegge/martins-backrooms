@@ -222,7 +222,7 @@ export class Quest {
         this.makePod(at(t));
         this.crew(at(t));
       }
-      if (t.type === 'hus' && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
+      if (t.type === 'hus' && !bane.friendly && bane.floorAt(t.x, t.y) && !bane.outdoorsAt(t.x, t.y)) this.houses.push(t);
     }
     this.count = n;
     this.boxes = new Hidden(this);
@@ -661,7 +661,10 @@ export class Quest {
     } else {
       const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['The gate', 'is open'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
       write(pen, lines[0].toUpperCase(), 28, text ? 128 : 64, text ? 34 : 46, DIM, { weight: 700 });
-      write(pen, lines[1].toUpperCase(), 28, text ? 194 : 144, lines[1].length > 9 ? 66 : 78, ON, { weight: 700 });
+      write(pen, lines[1].toUpperCase(), 28, text ? 194 : 144, lines[1].length > 9 ? 66 : 78, this.chapter?.hurry ? BAD : ON, { weight: 700 });
+      // Noen moduser har to tall til, og de står til høyre.
+      if (lines[2]) write(pen, lines[2].toUpperCase(), 486, 64, 46, DIM, { align: 'right', weight: 700 });
+      if (lines[3]) write(pen, lines[3].toUpperCase(), 486, 144, 78, '#ffc46a', { align: 'right', weight: 700 });
     }
     // Ett felt for hvert liv. De du har mistet, er mørke.
     pen.fillStyle = DIM;
@@ -1080,7 +1083,8 @@ export class Quest {
   // Hvor spent er det nå? Brukes av musikken. left er sekundene som er igjen på klokka, eller null når den står.
   mood() {
     const going = this.game.trip?.kind === 'slutt' ? this.finale?.timed : this.ticking;
-    return { ...this.feel(), left: going && !this.game.light ? this.left : null, theme: this.single ? 'ettliv' : null };
+    const feel = this.feel();
+    return { ...feel, left: going && !this.game.light ? this.left : null, theme: this.single ? 'ettliv' : feel.theme ?? this.chapter?.theme ?? null };
   }
 
   feel() {

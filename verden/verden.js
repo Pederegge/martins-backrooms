@@ -561,7 +561,7 @@ export async function buildWorld(bane, renderer) {
       }
     }
   }
-  const aboard = bane.key === 'romskip' || bane.key === 'kopiene'; // om bord er det lyst
+  const aboard = [bane.key, bane.looks].some((k) => ['romskip', 'kopiene'].includes(k)); // om bord er det lyst
   if (bane.key && !bane.sea && !aboard) {
     // Røyk som kryper langs gulvet. Den er tynn, og bare noen få skyer er nære nok til å bli tegnet samtidig.
     const free = (x, y) => bane.floorAt(x, y) && !bane.holeAt(x, y) && !bane.cornerAt(x, y);
@@ -578,6 +578,7 @@ export async function buildWorld(bane, renderer) {
   if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
   const fittings = bane.fittings ? await buildFittings(bane, light, renderer) : null;
   if (fittings) group.add(fittings.group);
+  if (bane.dressed) group.add(...await bane.dressed.build({ parts: new Parts(light, 99), set, renderer })); // se gangrom.js
   if (arena) set.crowd = await loadCrowd();
   if (arena) group.add(...arena.build(parts, set, flames));
   if (arena) group.userData.skip = arena.people.group;
@@ -596,7 +597,7 @@ export async function buildWorld(bane, renderer) {
 
   const outside = bane.floor.includes(GRASS);
   const watchers = new Watchers(bane.key ? (outside ? 6 : 5) : Math.min(6, 2 + bane.things.filter((t) => t.type === 'oyne').length), outside ? 1.5 : 1);
-  group.add(watchers.mesh);
+  if (!bane.friendly) group.add(watchers.mesh);
   let lamps = null;
   const [glow, pools] = [glowMap(bane), poolMap(bane)];
   if (bane.water.some((w) => w === 1 || w === 2 || w === 4)) lamps = lampMap(bane);
@@ -610,13 +611,13 @@ export async function buildWorld(bane, renderer) {
   const alarm = { level: exposed ? 1 : 0, goal: exposed ? 1 : 0 };
   if (bane.key && !bane.sea && !aboard) {
     // Den første banen er lysere enn resten, så man ser hvor man går.
-    const first = bane.key === 'martins-kart';
+    const first = bane.key === 'martins-kart' || Boolean(bane.dressed);
     normal.ambient *= first ? 1.25 : outside ? 0.4 : 0.46;
     normal.gain *= first ? 1.08 : outside ? 0.62 : 0.7;
     if (!outside) normal.fog = first ? normal.fog : Math.max(normal.fog * 1.6, 0.045);
   }
 
-  const sun = new DayAndNight(outside);
+  const sun = new DayAndNight(outside, bane.friendly);
   // Husene, bakken og trærne kaster skygge når sola er oppe.
   const casts = new Set([`wall${GRASS}`, `trim${GRASS}`, `roof${GRASS}`, `floor${GRASS}`, `roof${HOUSE}`].map((name) => set[name]));
   const shine = outside ? new Sunshine(renderer, [...surfaces.filter((m) => casts.has(m.material)).map((m) => ({ geometry: m.geometry })), ...group.children.filter((m) => m.userData.shadow).map((m) => ({ geometry: m.geometry, material: m.userData.shadow }))], new THREE.Vector3(SIZE * CELL / 2, 1, SIZE * CELL / 2)) : null;
