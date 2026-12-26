@@ -95,7 +95,7 @@ export function tensionOf(game, least = 0.2) {
 // --- Tavla i lobbyen ---
 
 let chosen = 'gladiator';
-const [WIDE, ROW, TOP] = [1.5, 0.206, 0.34]; // meter
+const [WIDE, ROW, TOP] = [1.5, 0.183, 0.34]; // meter
 const DOTS = 512;            // punkter i bredden
 const NEAR = 2.6;            // så nær må du stå for å velge
 
