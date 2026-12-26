@@ -125,7 +125,7 @@ export class Light {
   strongest(x, y, z) {
     const found = [];
     for (const s of this.sources) {
-      if (s.down === false || s.y - y > 12) continue; // gjenskinnet fra gulvet er ingen lampe
+      if (s.out || s.down === false || s.y - y > 12) continue; // gjenskinnet fra gulvet er ingen lampe
       const squared = (s.x - x) ** 2 + (s.y - y) ** 2 + (s.z - z) ** 2;
       const reach = (s.reach ?? REACH) * 1.7;
       if (squared > reach * reach) continue;

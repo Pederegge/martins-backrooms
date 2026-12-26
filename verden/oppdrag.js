@@ -16,6 +16,7 @@ import { Tempo } from './tempo.js';
 import { Trail } from './veiviser.js';
 import { LeftBehind } from './etterlatt.js';
 import { Help } from './hjelp.js';
+import { LampSmash } from './lampeknus.js';
 import { Lobby, TOP } from './lobby.js';
 import { loadCockpit } from './cockpit.js';
 import { fighterModel } from './jager.js';
@@ -130,6 +131,8 @@ export class Quest {
     this.lobby = null;
     this.menu?.dispose();
     this.menu = null;
+    this.smash?.dispose();
+    this.smash = null;
     this.best?.dispose();
     this.best = null;
     pack();
@@ -202,6 +205,7 @@ export class Quest {
     if (this.table && this.left > 0) this.raiseField();
     this.traces = this.table && bane.key === 'martins-kart' && !wasHome() ? new LeftBehind(this, bane) : null; // hjemme igjen er det ingen å lete etter
     this.traces?.addTo(this.group);
+    this.smash = this.table && bane.key === 'martins-kart' ? new LampSmash(this) : null; // kokosnøtter og lamper
     this.group.add(this.panel);
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
     this.chapter = bane.chapter?.(this) ?? null;
@@ -669,6 +673,7 @@ export class Quest {
     signIn(game, delta);
     this.traces?.update();
     this.help.update(delta);
+    this.smash?.update(delta);
     if (this.needs || (this.table && this.key)) this.lead(delta, cx, cy);
     if (this.pod && !this.fight) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
