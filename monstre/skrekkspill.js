@@ -35,6 +35,14 @@ export class ScareGame extends Game {
     if (this.night < 0.5) return false;
     const m = this.monsters.find((o) => o.root.visible && !o.sunk) ?? this.monsters[0];
     if (!m || this.scare) return false;
+    // Støtet redder deg her også. Den der inne skvetter unna, og huset er tomt etterpå.
+    if (this.skills.use('sjokk')) {
+      this.flat('sjokk', 1);
+      this.show?.('sjokk');
+      this.shudder(1, 300);
+      this.say?.('Shock! Get away!', 2.5);
+      return true;
+    }
     m.hunter.x = x;
     m.hunter.z = z;
     m.away = 0;

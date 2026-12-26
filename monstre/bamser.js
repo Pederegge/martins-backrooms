@@ -11,6 +11,7 @@ import { Hunter } from './jeger.js';
 import { KINDS, Monster } from './monster.js';
 import { Voice } from './stemme.js';
 import { GroundShadow } from './bakkeskygge.js';
+import { note } from '../verden/funn.js';
 import { wrap } from '../verden/smaatt.js';
 
 const COLOURS = [[1.0, 0.13, 0.38], [1.0, 0.72, 0.03], [0.02, 0.70, 0.72], [0.38, 0.12, 1.0], [0.22, 0.85, 0.08]];
@@ -133,7 +134,7 @@ export class Bears {
       this[{ sprett: 'pop', klem: 'hug', går: 'walk', ned: 'leave', sitter: 'sit', lokker: 'lure', råtner: 'spoil' }[bear.state]](delta, bear, head, day, forward);
       this.show(delta, bear, head);
     }
-    this.voice.update(this.hugging ? this.hugging.figure.root.position : head, head, { present: false, chasing: false });
+    this.voice.update((this.hugging ?? this.turning)?.figure.root.position ?? head, head, { present: false, chasing: false });
   }
 
   // En av dem spretter opp av gresset, rett foran deg.
@@ -423,6 +424,7 @@ export class Bears {
     for (const o of m.figure.meshes) if (o.name === 'Råtten') o.material.color.copy(bear.figure.meshes.find((b) => b.name === 'Råtten').material.color);
     Object.assign(m, { sunk: 0, idle: 0, rest: this.met ? 1 : 2.5 }); // den aller første gir deg litt bedre tid
     this.met = true;
+    note('monster-bamsejeger');
     Object.assign(m.hunter, { turn: bear.turn, state: 'jager', lost: 0, notice: 0, goal: null });
     m.figure.uniforms.uTorch.value = LIT * 0.3;
     m.figure.play('Klem', { speed: 0, fade: 0 });
