@@ -31,7 +31,7 @@ export function load(context, name) {
   return buffers.get(name);
 }
 
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || name === 'publikum-sorl' || ['ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor'].includes(name);
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['publikum-sorl', 'foss', 'susing', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor'].includes(name);
 
 export function play(context, buffer, name, output) {
   const source = context.createBufferSource();
