@@ -4,7 +4,7 @@
 import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
-import { earn } from './laaser.js';
+import { earn, feat } from './laaser.js';
 import { Max, hasMax } from './max.js';
 import { Offering } from './ofring.js';
 import { Projectors } from './prosjektorer.js';
@@ -46,7 +46,7 @@ export class Fight {
     this.wait = 0;
     this.falls = 0;            // liv du har mistet i denne bølgen
     this.left = null;          // fiendene som var igjen da du mistet det siste
-    this.block = quest.game.onBlock = () => { if (this.state === 'slag') earn('gladiator'); };
+    this.block = quest.game.onBlock = () => { if (this.state === 'slag') feat('blokk'); };
     this.boss = Infinity;      // det bossen har igjen å gå på
     const from = quest.bane.start();
     const [x, z] = [(from.x + 0.5) * CELL, (from.y + 0.5) * CELL];
