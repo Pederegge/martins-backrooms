@@ -24,18 +24,15 @@ ACROSS = (0, 0, PI / 2)    # langs x
 def girder(k):
     """En gitterbjelke på tvers."""
     for y in (0, .34):
-        k.box('dark', (2.0, .035, .16), (0, y, 0), bevel=.004)
-        k.box('iron', (2.0, .05, .02), (0, y + (.03 if not y else -.03), 0), bevel=0)
+        k.box('dark', (2.0, .035, .16), (0, y, 0), bevel=0)
     for i in range(4):
         k.box('dark', (.03, .4, .03), (-.75 + i * .5, .17, 0), (0, 0, .62 if i % 2 else -.62), bevel=0)
 
 
-def pipe(k, look, x, y, r, sides=10, clamps=True):
+def pipe(k, look, x, y, r, sides=8, clamps=True):
     k.rod(look, r, 2.0, (x, y, 0), ALONG, sides=sides)
     if clamps:
-        k.rod('iron', r * 1.22, .05, (x, y, .5), ALONG, sides=sides)
-        k.rod('steel', r * 1.35, .03, (x, y, -.62), ALONG, sides=sides)
-        k.rod('steel', r * 1.35, .03, (x, y, -.58), ALONG, sides=sides)
+        k.rod('steel', r * 1.3, .06, (x, y, -.6), ALONG, sides=sides)
 
 
 def taka(p):
@@ -43,17 +40,15 @@ def taka(p):
     k = t.kit
     girder(k)
     # Luftkanalen, med skjøter og en rist på undersiden.
-    k.box('mid', (.62, .4, 1.94), (-.45, .28, 0), bevel=.012)
+    k.box('mid', (.62, .4, 1.94), (-.45, .28, 0), bevel=0)
     for z in (-.985, 0, .985):
-        k.box('grey', (.68, .46, .03), (-.45, .28, z), bevel=.004)
+        k.box('grey', (.68, .46, .03), (-.45, .28, z), bevel=0)
     with t.inside((-.45, .078, .5), (PI / 2, 0, 0)):
         k.box('black', (.42, .52, .02), bevel=.004)
-        t.vents(.36, .44, 6, (0, 0, .012))
+        t.vents(.36, .44, 4, (0, 0, .012))
     pipe(k, 'steel', .2, .22, .07)
-    pipe(k, 'brass', .36, .2, .035, 8)
-    pipe(k, 'red', .62, .26, .1, 12)
-    k.box('grey', (.16, .16, .2), (.2, .2, .1), bevel=.012)
-    k.rod('varsel', .07, .02, (.2, .09, .1), sides=12)
+    pipe(k, 'brass', .36, .2, .035, 5, False)
+    pipe(k, 'red', .62, .26, .1, 8)
     t.label('AIR 4', .06, (-.45, .28, .975), GREY)
 
 
@@ -64,16 +59,16 @@ def takb(p):
     # En kabelbro med løse kabler i.
     for s in (-1, 1):
         k.box('mid', (.02, .09, 2.0), (.42 + s * .2, .12, 0), bevel=0)
-    for i in range(6):
-        k.box('mid', (.4, .015, .05), (.42, .085, -.83 + i * .333), bevel=0)
-    for i, x in enumerate((.29, .36, .43, .5, .56)):
+    for i in range(4):
+        k.box('mid', (.4, .015, .05), (.42, .085, -.75 + i * .5), bevel=0)
+    for i, x in enumerate((.3, .39, .48, .56)):
         r = (.024, .018, .028, .02, .022)[i]
-        k.tube(('rubber', 'blue', 'rubber', 'orange', 'rubber')[i], [(x, .12 + r, -1), (x + .02 * (-1) ** i, .11 + r, -.4), (x - .015, .125 + r, .3), (x, .12 + r, 1)], r, sides=5, steps=2)
+        k.tube(('rubber', 'blue', 'rubber', 'orange', 'rubber')[i], [(x, .12 + r, -1), (x + .02 * (-1) ** i, .11 + r, -.4), (x - .015, .125 + r, .3), (x, .12 + r, 1)], r * 1.2, sides=4, steps=1)
     pipe(k, 'grey', -.12, .2, .055)
-    pipe(k, 'mid', -.62, .24, .13, 12)
-    pipe(k, 'steel', -.36, .16, .03, 7)
+    pipe(k, 'mid', -.62, .24, .13, 9)
+    pipe(k, 'steel', -.36, .16, .03, 5, False)
     # En kabel som har løsnet og henger ned i en bue.
-    k.tube('rubber', [(.33, .1, -.7), (.2, -.12, -.35), (.12, -.2, .05), (.22, -.1, .45), (.4, .1, .75)], .016, sides=5, steps=3)
+    k.tube('rubber', [(.33, .1, -.7), (.2, -.12, -.35), (.12, -.2, .05), (.22, -.1, .45), (.4, .1, .75)], .016, sides=4, steps=2)
 
 
 # --- På veggene. z er ut fra veggen ---
@@ -98,7 +93,7 @@ def vindu(p):
     k.box('mid', (w - .2, .06, .22), (0, y - h / 2 - .16, .11), bevel=.01)
     k.box('panel', (w - .3, .16, .08), (0, y - h / 2 - .27, .05), bevel=.01)
     for i in range(5):
-        t.kit.toggle((-.3 + i * .15, y - h / 2 - .27, .09), i % 2, size=2.2)
+        k.box('steel', (.016, .05, .016), (-.3 + i * .15, y - h / 2 - .27, .105), (.6 if i % 2 else -.6, 0, 0), bevel=0)
     for s in (-1, 1):
         k.rod('rav' if s < 0 else 'kald', .018, .02, (s * .5, y - h / 2 - .27, .095), FRONT, sides=10, glow=1.0)
     t.label('DO NOT TOUCH THE GLASS', .035, (0, y + h / 2 + .055, .162), GREY)
@@ -161,7 +156,7 @@ def konsoll(p):
             k.knob((-.1 + i * .1, -.11, .056), .024, rnd.uniform(-2, 2))
         for s in (-1, 1):
             for i in range(6):
-                k.toggle((s * .46 - .19 + i * .076, -.18, .046), rnd.random() > .4, size=1.7)
+                k.box('steel', (.012, .012, .03), (s * .46 - .19 + i * .076, -.18, .06), ((-.5, .5)[rnd.random() > .4], 0, 0), bevel=0)
     # To skjermer på armer over.
     for s in (-1, 1):
         k.tube('iron', [(s * .3, .9, .12), (s * .3, 1.15, .1), (s * .38, 1.32, .14)], .022, sides=7, steps=2)
@@ -186,8 +181,8 @@ def skap(p):
         with t.inside((0, y + h / 2, .53)):
             k.box('mid' if n % 2 else 'grey', (.57, h - .012, .02), bevel=.004)
             for s in (-1, 1):
-                k.screw((s * .265, 0, .011), .008, spin=n)
-                k.tube('steel', [(s * .22, -h * .22, .012), (s * .22, -h * .2, .04), (s * .22, h * .2, .04), (s * .22, h * .22, .012)], .006, sides=5, steps=1)
+                k.box('steel', (.012, h * .45, .03), (s * .22, 0, .022), bevel=0)
+                k.rod('steel', .009, .006, (s * .265, 0, .012), FRONT, sides=5, smooth=False)
             if n % 5 in (1, 3):
                 for i in range(10):
                     look = rnd.choice(('skjerm', 'skjerm', 'rav', 'varsel', 'black', 'black'))
@@ -197,7 +192,7 @@ def skap(p):
         y += h
         n += 1
     for i in range(5):     # kablene går opp i taket
-        k.tube(('rubber', 'rubber', 'blue', 'rubber', 'orange')[i], [(-.2 + i * .1, 2.08, .25), (-.22 + i * .11, 2.5, .22 - .02 * i), (-.12 + i * .07, 3.1, .2), (-.1 + i * .06, 3.75, .3)], .018, sides=6, steps=3)
+        k.tube(('rubber', 'rubber', 'blue', 'rubber', 'orange')[i], [(-.2 + i * .1, 2.08, .25), (-.22 + i * .11, 2.5, .22 - .02 * i), (-.12 + i * .07, 3.1, .2), (-.1 + i * .06, 3.75, .3)], .018, sides=5, steps=2)
     k.box('iron', (.66, .06, .4), (0, 2.12, .27), bevel=.008)
 
 
@@ -305,7 +300,7 @@ def rist(p):
 
 
 if __name__ == '__main__':
-    p = Pieces('ombord', 1024, 512)
+    p = Pieces('ombord2', 1024, 512)  # nytt navn for hver utgave, så ingen får gammelt bilde og ny form
     for make in (taka, takb, vindu, vifte, konsoll, skap, kasser, seng, arm, flasker, rist):
         make(p)
     p.finish(2048, bevel=.004, dirt=.3)

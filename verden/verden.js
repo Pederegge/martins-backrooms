@@ -7,6 +7,7 @@ import * as look from './flater.js';
 import { buildOutdoors } from './ute.js';
 import { DayAndNight } from './dogn.js';
 import { Sunshine } from './sol.js';
+import { buildFittings } from './innredning.js';
 import { furnish } from './stue.js';
 import { Arena } from './arena.js';
 import { loadCrowd } from './publikum.js';
@@ -481,7 +482,7 @@ export async function buildWorld(bane, renderer) {
   const parts = new Parts(light, bane.floor.includes(SAND) ? 99 : BLOCK);
   // Rutene i de gule gangene hentes ferdige, med møbler og lys, se gulerom.js.
   const [paper, carpet, concrete] = [set[`wall${YELLOW}`], set[`floor${YELLOW}`], set[`wall${WRONG[YELLOW]}`]].map((m) => m.uniforms.uMap.value);
-  const made = bane.furniture ? await yellowRooms(renderer, { wall: paper, floor: carpet, wrong: concrete }) : null;
+  const made = bane.furniture && !bane.fittings ? await yellowRooms(renderer, { wall: paper, floor: carpet, wrong: concrete }) : null;
   if (made) parts.done = (x, y) => bane.floorAt(x, y) === YELLOW;
   const arena = bane.floor.includes(SAND) ? new Arena(bane, light) : null; // ildfatene må stå der før lyset regnes ut
   bane.freeze();
@@ -553,6 +554,8 @@ export async function buildWorld(bane, renderer) {
   if (bane.floor.includes(GRASS)) { group.add(...buildOutdoors(parts, bane, set)); furnish(parts, bane); }
   if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane, await loadDeep()));
   if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
+  const fittings = bane.fittings ? await buildFittings(bane, light, renderer) : null;
+  if (fittings) group.add(fittings.group);
   if (arena) set.crowd = await loadCrowd();
   if (arena) group.add(...arena.build(parts, set, flames));
   if (arena) group.userData.skip = arena.people.group;
@@ -667,6 +670,7 @@ export async function buildWorld(bane, renderer) {
       if (!safe) arena?.update(delta, head);
       sun.update(safe ? 0 : delta); // lyset er pause for sola også
       shine?.update(sun.low);
+      if (head) fittings?.update(time, delta, head);
       if (head) watchers.update(delta, head, 1 - dim, sun.night);
       if (head) motes.update(delta, head, sun.night, !safe && dim < 0.5 && power.level > 0.3);
       look.shared.uTime.value = time;

@@ -296,7 +296,11 @@ export class City {
   // Smått som er for langt unna til å synes, tegnes ikke. Lysstrålene over delene ses alltid.
   thin(head) {
     const near = (x, z, far = 38) => Math.hypot(x - head.x, z - head.z) < far;
-    this.boat.root.visible = head.z < 58;
+    const beach = this.open || head.z < WALL.z1;
+    this.boat.root.visible = head.z < 58 && beach; // bak muren til porten går opp
+    if (this.can === 'ligger') this.canMesh.visible = beach;
+    this.world.gate.group.visible = head.z < 95;
+    for (const g of this.guards) g.figure.root.visible = near(g.x, g.z, 50);
     this.switch.group.visible = near(SWITCH.x, SWITCH.z);
     this.power.main.group.visible = near(STATION.x, STATION.z);
     for (const p of this.power.parts) {
@@ -311,8 +315,9 @@ export class City {
     const { head } = game;
     this.time += delta;
     world.fires.listen(game.sound, head);
+    world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
     this.thin(head);
-    if (this.film && this.time > 0.8) { this.film = false; this.quest.finale = new GateFilm(game, this); return; }
+    if (this.film && this.time > 0.8) { this.film = false; this.world.gate.group.visible = this.boat.root.visible = true; this.quest.finale = new GateFilm(game, this); return; }
     if (this.fresh) { this.fresh = false; this.prowl(); }
     if (this.taken) {
       if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }

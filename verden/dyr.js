@@ -15,8 +15,15 @@ export function loadBeasts() {
 const { smoothstep, lerp } = THREE.MathUtils;
 const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
-function skin(kind) {
+// Fjærdrakten: hovedfargen, vingene, buken, nebbet og ansiktet. Uten den er fuglen en papegøye.
+const PLUMAGE = {
+  kraake: ['vec3(0.03, 0.032, 0.04)', 'vec3(0.018, 0.02, 0.028)', 'vec3(0.035)', 'vec3(0.03)', 'vec3(0.04)'],
+  maake: ['vec3(0.62, 0.62, 0.6)', 'vec3(0.24, 0.26, 0.29)', 'vec3(0.66)', 'vec3(0.62, 0.34, 0.05)', 'vec3(0.68)'],
+};
+
+function skin(kind, plumage = null) {
   const bird = kind === 'fugl';
+  const coat = PLUMAGE[plumage];
   return new THREE.ShaderMaterial({
     uniforms: { ...air, uNoise: shared.uNoise },
     vertexShader: /* glsl */`
@@ -70,6 +77,7 @@ function skin(kind) {
         ${bird ? `vec3 one = pick < 0.4 ? vec3(0.62, 0.03, 0.02) : pick < 0.7 ? vec3(0.04, 0.2, 0.55) : vec3(0.1, 0.42, 0.06);
         vec3 two = pick < 0.4 ? vec3(0.03, 0.12, 0.5) : pick < 0.7 ? vec3(0.02, 0.09, 0.4) : vec3(0.55, 0.06, 0.02);
         vec3 c = vMatter < 0.5 ? one : vMatter < 1.5 ? two : vMatter < 2.5 ? vec3(0.8, 0.5, 0.03) : vMatter < 3.5 ? vec3(0.035) : vMatter < 4.5 ? vec3(0.75, 0.72, 0.64) : vec3(0.01);
+        ${coat ? `c = vMatter < 0.5 ? ${coat[0]} : vMatter < 1.5 ? ${coat[1]} : vMatter < 2.5 ? ${coat[2]} : vMatter < 3.5 ? ${coat[3]} : vMatter < 4.5 ? ${coat[4]} : vec3(0.01); shine = ${plumage === 'kraake' ? '0.5' : '0.1'};` : ''}
         c *= 0.6 + 0.8 * fine;` : `vec3 c = vMatter < 0.5 ? mix(vec3(0.055, 0.045, 0.05), vec3(0.14, 0.05, 0.035), smoothstep(0.35, 0.65, fine)) : vec3(0.02);
         if (vMatter > 0.5 && vMatter < 1.5) { c = vec3(0.4, 0.09, 0.01); glow = 1.0 + 0.35 * sin(uTime * 2.4 + vSeed * 30.0 + vAt.z * 9.0); }
         shine = 0.5;`}
@@ -93,16 +101,17 @@ function herd(shape, count, material) {
   return mesh;
 }
 
-// Papegøyer som sitter på kantene. perches er [x, y, z]. Kommer du for nær, eller slenger du deg forbi, flyr de til et annet sted.
+// Papegøyer som sitter på kantene. coat er en annen drakt, call er ropet, og shy er hvor nær du kan komme.
+// perches er [x, y, z]. Kommer du for nær, eller slenger du deg forbi, flyr de til et annet sted.
 export class Parrots {
-  constructor(shapes, perches, count) {
-    this.perches = perches;
-    const material = skin('fugl');
+  constructor(shapes, perches, count, { coat = null, call = 'papegoye', shy = 0, size = 1.15, arc = 2.6, lean = 0 } = {}) {
+    Object.assign(this, { perches, call, shy, arc, lean }); // arc er hvor høyt de flyr, og lean hvor langt fram de lener seg når de sitter
+    const material = skin('fugl', coat);
     this.sitting = herd(shapes.papegoye, count, material);
     this.flying = herd(shapes['papegoye-flyr'], count, material);
     this.group = new THREE.Group();
     this.group.add(this.sitting, this.flying);
-    this.birds = Array.from({ length: count }, (_, i) => ({ seat: i, seed: (i * 0.377 + 0.11) % 1, turn: i * 2.1, size: 1.15 + 0.3 * ((i * 0.61) % 1), fly: null, wait: 3 + i }));
+    this.birds = Array.from({ length: count }, (_, i) => ({ seat: i, seed: (i * 0.377 + 0.11) % 1, turn: i * 2.1, size: size + 0.3 * ((i * 0.61) % 1), fly: null, wait: 3 + i }));
   }
 
   scare(bird, from) {
@@ -117,14 +126,15 @@ export class Parrots {
     return true;
   }
 
-  update(delta, game) {
+  // threat er noe stort de også er redde for, med stedet det er, og så langt unna de letter.
+  update(delta, game, threat = null) {
     const { head } = game;
-    const noisy = game.slings?.hanging ? 4.2 : 2.3;
+    const noisy = this.shy || (game.slings?.hanging ? 4.2 : 2.3);
     const counts = [0, 0];
     for (const bird of this.birds) {
       const { fly } = bird;
       let [x, y, z] = this.perches[bird.seat];
-      let [turn, up, wild] = [bird.turn, 0, 0];
+      let [turn, up, wild] = [bird.turn, -this.lean, 0];
       if (fly) {
         fly.time += delta;
         const t = Math.min(1, fly.time / fly.long);
@@ -133,26 +143,27 @@ export class Parrots {
           const bow = Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
           const [dx, dz] = [fly.to[0] - fly.from[0], fly.to[2] - fly.from[2]];
           const long = Math.hypot(dx, dz) || 1;
-          return into.set(lerp(fly.from[0], fly.to[0], e) - (dz / long) * fly.side * bow, lerp(fly.from[1], fly.to[1], e) + bow * 2.6, lerp(fly.from[2], fly.to[2], e) + (dx / long) * fly.side * bow);
+          return into.set(lerp(fly.from[0], fly.to[0], e) - (dz / long) * fly.side * bow, lerp(fly.from[1], fly.to[1], e) + bow * this.arc, lerp(fly.from[2], fly.to[2], e) + (dx / long) * fly.side * bow);
         };
         at(t, a);
         at(Math.min(1, t + 0.02), b).sub(a);
         [x, y, z] = [a.x, a.y, a.z];
         if (b.lengthSq() > 1e-6) { fly.turn = Math.atan2(b.x, b.z); fly.up = Math.atan2(b.y, Math.hypot(b.x, b.z)); }
         [turn, up, wild] = [fly.turn ?? 0, (fly.up ?? 0) + 0.8 * smoothstep(t, 0.86, 1), 1];
-        if (t >= 1) { bird.fly = null; bird.turn = fly.turn ?? 0; bird.wait = 2 + 4 * Math.random(); wild = 0; up = 0; }
+        if (t >= 1) { bird.fly = null; bird.turn = fly.turn ?? 0; bird.wait = 2 + 4 * Math.random(); wild = 0; up = -this.lean; }
       } else {
         bird.wait -= delta;
         const far = Math.hypot(x - head.x, y - head.y, z - head.z);
-        if (bird.wait < 0 && far < noisy && this.scare(bird, head)) {
-          game.sound?.from('papegoye', [x, y, z], { level: 0.9, rate: 0.9 + 0.3 * bird.seed, reach: 5 });
+        const stomped = threat && Math.hypot(x - threat.at.x, z - threat.at.z) < threat.reach;
+        if (bird.wait < 0 && (far < noisy || stomped) && this.scare(bird, stomped ? threat.at : head)) {
+          game.sound?.from(this.call, [x, y, z], { level: 0.9, rate: 0.9 + 0.3 * bird.seed, reach: 5 });
           game.sound?.from('vinger', [x, y, z], { level: 0.8, reach: 3 });
           if (far < 1.8) game.shudder?.(0.25, 60);
         }
       }
       const mesh = wild ? this.flying : this.sitting;
       const i = counts[wild ? 1 : 0]++;
-      mesh.geometry.attributes.place.setXYZW(i, x, y + (wild ? 0 : 0.2 * bird.size), z, bird.seed);
+      mesh.geometry.attributes.place.setXYZW(i, x, y + (wild ? 0 : (0.2 - 0.07 * this.lean) * bird.size), z, bird.seed);
       mesh.geometry.attributes.pose.setXYZW(i, turn, up, bird.size, wild);
     }
     [this.sitting, this.flying].forEach((mesh, k) => {
