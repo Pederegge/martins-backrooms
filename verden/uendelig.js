@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { SKILLS } from '../monstre/evner.js';
 import { dress } from './gangrom.js';
 import { Curtains, centre, halls, shuffled } from './ganger.js';
+import { note } from './funn.js';
 import { DEEPER } from './lett.js';
 import { Marks } from './duellting.js';
 import { Bananas } from './frukt.js';
@@ -44,7 +45,7 @@ export async function map(portal = null) {
   for (const kind of DEEPER.floors[Math.min(floor, DEEPER.floors.length) - 1]) bane.things.push({ type: 'monster', kind, ...pick(free.splice(0, 1)[0]) });
   for (const sound of sounds) bane.things.push({ type: 'lyd', sound, ...pick(free.splice(0, 1)[0]) });
   if (floor > 1) bane.things.push({ type: 'take', ...pick(free.splice(0, 1)[0]) });
-  // Bananene ligger i små klaser, og gullbananen i en krok langt fra veien ned.
+  // Bananene ligger i små klaser, og gullkokosnøtten i en krok langt fra veien ned.
   const hidden = shuffled(bane.corners).sort((a, b) => Math.hypot(b.x - exit.x, b.y - exit.y) - Math.hypot(a.x - exit.x, a.y - exit.y)).slice(0, 4);
   const gold = hidden[Math.floor(Math.random() * hidden.length)] ?? free[0];
   const bunches = shuffled(free.filter((c) => c !== gold)).slice(0, DEEPER.bunches(floor));
@@ -195,7 +196,7 @@ export class Endless {
     game.sound.from(b.gold ? 'nokkel' : 'bit', at, { level: b.gold ? 0.9 : 0.5, rate: b.gold ? 1.15 : 1.25 * 2 ** (this.row / 12), reach: 4 });
     game.shudder?.(b.gold ? 0.7 : 0.35, b.gold ? 220 : 60);
     this.marks.show(b.at, `+${worth}`, b.gold ? '#ffd84a' : '#ffe9a0', game.head, { big: b.gold ? 1.3 : 0.8 });
-    if (b.gold) game.say('The golden banana!', 2.5);
+    if (b.gold) { note('skatt-etasje'); game.say('The golden coconut!', 2.5); }
   }
 
   // Et monster tok deg. Du begynner på etasjen igjen til livene er brukt opp, men klokka spoles ikke tilbake.
