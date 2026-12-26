@@ -38,10 +38,13 @@ const SKIN = /* glsl */`
   // Rynker og sprekker som tar lyset, ikke bare farge.
   if (close > 0.02) {
     float folds = cloud(o * vec3(30.0, 74.0, 30.0));
-    float high = close * (0.034 * smoothstep(0.0, 0.34, crack) + 0.040 * folds + 0.008 * fine);
+    // Det som er mindre enn et punkt på skjermen, flates ut, ellers flimrer det.
+    float rough = fwidth(crack), wavy = fwidth(folds);
+    float high = close * (0.034 * 0.34 / (0.34 + 4.0 * rough) * smoothstep(0.0, 0.34 + 4.0 * rough, crack) + 0.040 * folds / (1.0 + 90.0 * wavy * wavy) + 0.008 * fine / (1.0 + 60.0 * rough * rough));
     vec3 px = dFdx(p), py = dFdy(p), r1 = cross(py, n), r2 = cross(n, px);
     float det = dot(px, r1);
-    n = normalize(abs(det) * n - sign(det) * (dFdx(high) * r1 + dFdy(high) * r2));
+    vec3 slope = sign(det) * (dFdx(high) * r1 + dFdy(high) * r2) / max(abs(det), 1e-9);
+    n = normalize(n - slope / (1.0 + 0.7 * length(slope)));
     c *= 0.80 + 0.32 * smoothstep(0.25, 0.7, folds) * close + 0.20 * (1.0 - close);
   }
   // Øynene lyser opp hulene de ligger i.
