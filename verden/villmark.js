@@ -157,7 +157,7 @@ export const HOMES = [[3, 3, 0.62], [8, 2, 0.55], [6, 6, 0.75], [2, 9, 0.55], [9
 // --- Trærne ---
 
 const open = (x, z) => x > 10 && z > 8 && x < WIDE - 10 && z < LONG - 10;
-const taken = (x, z, far) => PIECES.some((p) => x > p.x0 - far && x < p.x1 + far && z > p.z0 - far && z < p.z1 + far)
+export const taken = (x, z, far) => PIECES.some((p) => x > p.x0 - far && x < p.x1 + far && z > p.z0 - far && z < p.z1 + far)
   || MUSHROOMS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + far) || ROPES.some((s) => Terrain.gap([s.x, s.z, s.rail?.[0] ?? s.x + 0.01, s.rail?.[2] ?? s.z], x, z) < 4.4);
 
 // Vanlige trær: { x, z, r, tall, seed, ring }. De i ringen står utenfor det man kan gå på.
