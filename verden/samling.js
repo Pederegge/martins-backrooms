@@ -95,10 +95,17 @@ function crownShape() {
   return g;
 }
 
-// Har du alle nuggetene, har apen din en krone. Du ser den i speilet, og alle andre steder der hodet ditt vises.
-export function crown(me) {
-  if (!me || me.crowned || foundAll() < TOTAL) return;
-  me.crowned = true;
+// Har du alle nuggetene, eller leder du i et av spillene, har apen din en krone. Du ser den i speilet, og alle andre steder der hodet ditt vises.
+export function crown(me, leads = false) {
+  if (!me) return;
+  const on = leads || foundAll() >= TOTAL;
+  if (me.crowned) {
+    // Tar noen andre ledelsen, er den borte.
+    if (me.crowned.root && me.crowned.on !== on) { me.crowned.on = on; me.crowned.root.scale.setScalar(on ? 1 : 0); }
+    return;
+  }
+  if (!on) return;
+  me.crowned = { on: true };
   const { figure } = me;
   const bone = figure.bones.Hode ?? figure.bones.Hodet;
   const heads = figure.meshes.filter((m) => m.name.startsWith('Hodet') && !m.name.includes('pels'));
@@ -116,6 +123,9 @@ export function crown(me) {
   mesh.matrix.copy(bone.matrixWorld).invert().multiply(me.root.matrixWorld).multiply(new THREE.Matrix4().makeScale(r, r, r).setPosition(spot));
   mesh.matrixAutoUpdate = false;
   mesh.frustumCulled = false;
-  bone.add(mesh);
+  const root = new THREE.Group(); // figuren bestemmer selv når hodet synes, så kronen slås av med størrelsen
+  root.add(mesh);
+  bone.add(root);
+  me.crowned.root = root;
   figure.meshes.push(mesh);
 }

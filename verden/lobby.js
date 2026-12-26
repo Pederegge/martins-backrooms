@@ -13,6 +13,7 @@ import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
 import { Pals } from './lobbyaper.js';
 import { NuggetBoard, crown } from './samling.js';
+import { leads } from './toppliste.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
 
@@ -828,7 +829,7 @@ export class Lobby {
     this.nuggets.update();
     this.fan?.userData.spin(delta);
     wearHat(game.me, delta);
-    crown(game.me);
+    crown(game.me, leads());
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
     this.hidden.visible = z < 0.1;

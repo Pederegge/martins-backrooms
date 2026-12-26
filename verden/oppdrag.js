@@ -28,6 +28,8 @@ import { pause, resume, takeNugget } from './hemmelig.js';
 import { CHAINS, HIDDEN, isSecret } from './skjult.js';
 import { Slings, indoors } from './slenge.js';
 import { ModeBoard, isMode } from './moduser.js';
+import { TopBoard } from './toppliste.js';
+import { pack, signIn } from './navn.js';
 import { swordPartMesh } from '../monstre/sverd.js';
 import { blasterMesh } from '../monstre/blaster.js';
 import { bowMesh } from '../monstre/bue.js';
@@ -128,6 +130,9 @@ export class Quest {
     this.lobby = null;
     this.menu?.dispose();
     this.menu = null;
+    this.best?.dispose();
+    this.best = null;
+    pack();
   }
 
   // Kalles hver gang et kart åpnes.
@@ -176,7 +181,7 @@ export class Quest {
         this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)), this.midway?.wave, this.midway ?? {});
         this.midway = null;
       }
-      if (t.type === 'portal' && isMode(t.to) && !isMode(bane.key)) this.group.add((this.menu = new ModeBoard(this, t)).mesh);
+      if (t.type === 'portal' && isMode(t.to) && !isMode(bane.key)) this.group.add((this.menu = new ModeBoard(this, t)).mesh, (this.best = new TopBoard(t)).mesh);
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') {
         this.makePod(at(t));
@@ -660,6 +665,8 @@ export class Quest {
     this.chapter?.update(delta);
     this.lobby?.update(delta);
     this.menu?.update(delta);
+    this.best?.update(delta);
+    signIn(game, delta);
     this.traces?.update();
     this.help.update(delta);
     if (this.needs || (this.table && this.key)) this.lead(delta, cx, cy);
