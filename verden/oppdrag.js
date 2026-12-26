@@ -66,6 +66,7 @@ const FLIGHT = 0.24;     // sekunder tingen du tar, bruker på å fly inn i hån
 const SLOT = 0.4;        // og så lenge bruker en nøkkelbit på å gli på plass
 const CLIMBS = 14;       // så nær jageren må du være før vennene klatrer opp på den, i meter
 const NEWCOMER = 150;    // sekunder monstrene venter på en som aldri har spilt, hvis ingenting er funnet
+const BREATHER = 25;     // og så lenge venter de etter hver nøkkeldel, og når du er tatt
 const FAR = 58;          // meter fra porten til romjageren i romskipet
 const GREEN = '#46ff8c';
 const CALMLY = 2.5;      // sekunder fra porten åpner til klokka spinner ned
@@ -777,8 +778,12 @@ export class Quest {
     const { night } = game.world;
     if (this.wasDay && night > 0.02 && !this.late) game.say('The sun is going down.', 4);
     this.wasDay = night < 0.02;
-    // Er du helt ny, får du finne den første nøkkeldelen i fred.
-    if (this.table && !this.single && !wasHome() && !this.carried.size && this.time < NEWCOMER) for (const m of game.monsters ?? []) m.hunter.wait = Math.max(m.hunter.wait, 12);
+    // Er du helt ny, får du finne den første nøkkeldelen i fred, og litt pusterom etter hver del og hver gang du er tatt.
+    if (this.table && !this.single && !wasHome()) {
+      const now = `${this.carried.size} ${this.lives}`;
+      if (now !== this.breath) Object.assign(this, { breath: now, rested: this.time + (this.carried.size ? BREATHER : NEWCOMER) });
+      if (this.time < this.rested) for (const m of game.monsters ?? []) if (m.hunter.state !== 'jager') m.hunter.wait = Math.max(m.hunter.wait, 2);
+    }
     const cx = Math.floor(game.head.x / CELL);
     const cy = Math.floor(game.head.z / CELL);
     this.feelWall(cx, cy);
@@ -1107,12 +1112,15 @@ export class Quest {
       else if (!told) game.say(`${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
     } else {
       this.lives = LIVES;
+      this.quiet = this.time + 12;
+      const keeps = Boolean(this.table) && this.arrived; // nøkkeldelene du har funnet, beholder du
+      if (keeps) Object.assign(this.arrived, { carried: new Set(this.carried), placed: new Set(this.placed), key: this.key });
       const { key } = this.bane;
       this.eased.set(key, Math.max(EASIEST, (this.eased.get(key) ?? 1) * EASE));
       this.reset();
       game.relax?.();
       // I havet, i ruinbyen og i arenaen beholder du det du har gjort.
-      game.say(this.dive || ['ruinbyen', 'arena'].includes(this.bane.key) ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
+      game.say(this.dive || keeps || ['ruinbyen', 'arena'].includes(this.bane.key) ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
     }
     this.refresh();
   }
