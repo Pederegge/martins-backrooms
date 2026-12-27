@@ -145,13 +145,13 @@ export const SONGS = {
     ] },
   ],
 };
-for (const [name, theme] of Object.entries(THEMES)) SONGS[name] = name === 'ettliv' ? [...theme.parts, ...SONGS.spill.slice(2)] : theme.parts;
+for (const [name, theme] of Object.entries(THEMES)) SONGS[name] = name === 'ettliv' || theme.story ? [...theme.parts, ...SONGS.spill.slice(theme.parts.length)] : theme.parts;
 const SWING = 0.18; // annenhver sekstendel kommer litt sent
 const offset = (step, beat, swing) => ((step % 4) + (step % 2 ? swing : 0)) * beat / 4; // fra hjerteslaget til tonen
 
 const decoders = {};
 // 32 kHz sparer en tredjedel av minnet i brillene. Frasene til flukten og lobbyen har ingenting over 10 kHz og klarer seg med mindre.
-const rate = (name) => (/^(fly|hyper|hjem|laas|arena|duell|start|lobby|ro|glad|boss|mon|gjem|gang|ett|kokos|ting|jungel|leik|natt|savn)-/.test(name) ? 22050 : 32000);
+const rate = (name) => (/^(fly|hyper|hjem|laas|arena|duell|start|lobby|ro|glad|boss|mon|gjem|gang|ett|kokos|ting|jungel|leik|natt|savn|topp|ufo|tatt|lab)-/.test(name) ? 22050 : 32000);
 const files = new Map(); // det som er hentet, brukes om igjen på alle kartene
 
 function fetchSound(name, type) {
@@ -293,6 +293,8 @@ export class Pulse {
 
   // Tilbake til hvile med en gang, gjerne et annet sted i låten.
   calm(round = 0) {
+    this.fresh = true; // et tema med opens begynner forfra
+    this.after = null;
     this.danger = 0;
     if (this.scene) return;
     this.move(0, this.context.currentTime);
@@ -387,7 +389,9 @@ export class Pulse {
     this.breath = (this.breath ?? 3 + Math.floor(Math.random() * 3)) - 1;
     const second = this.after; // den andre halvdelen av et tema får ingen pust foran seg
     this.after = null;
-    const breathes = this.breath <= 0 && !second;
+    const opening = this.theme.opens && this.fresh !== false;
+    this.fresh = false;
+    const breathes = this.breath <= 0 && !second && !opening;
     if (breathes) this.breath = 3 + Math.floor(Math.random() * 3);
     let phrases = [];
     let bass = lines ? this.pick(lines, `bass${step}`) : line;
@@ -399,7 +403,7 @@ export class Pulse {
       if (!breathes) phrases = luck < air ? [[answer[0], 0, answer[1]]] : luck < 2 * air ? [[call[0], 32, call[1]]] : [[call[0], 0, call[1]], [answer[0], 32, answer[1]]];
       if (pads.length && (breathes || Math.random() < 0.2 + 0.5 * this.heat)) { const pad = this.pick(pads, `teppe${step}`); phrases.push([pad[0], breathes ? 0 : 32, pad[1]]); }
     } else {
-      const round = rare && this.count % 8 === 0 ? this.pick(rare, `sjelden${step}`) : second ?? this.pick(rounds.filter((one) => !one.second), `runde${step}`);
+      const round = rare && this.count % 8 === 0 ? this.pick(rare, `sjelden${step}`) : opening ? rounds[0] : second ?? this.pick(rounds.filter((one) => !one.second), `runde${step}`);
       if (round.line !== undefined) bass = line[round.line];
       // I hvile er det bare hjertet og bassen iblant.
       phrases = breathes && (step < 2 || grows) ? [] : round.filter(([, , , from = 0]) => from <= Math.max(0, this.heat));

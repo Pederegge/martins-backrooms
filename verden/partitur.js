@@ -17,6 +17,7 @@ const PRESENCE = 5;     // så mange desibel løftes alt over bassen, for høytt
 const CHASE = [20, 45]; // så lenge skinner musikken når en jakt begynner, og så lenge er det til den kan gjøre det igjen
 const VISIT = [30, 40, 75]; // et besøk av fela og hjertet når alt er stille: lengde, og korteste og lengste vei til neste
 const RUSH = 60;        // så mange sekunder er igjen på klokka når musikken går for fullt
+const STANDS = { 'martins-kart': 'labyrint', krone: 'tretopp' }; // kart med et tema som heter noe annet
 const UNSEEN = 0.6;     // så langt opp går faren før noe har sett deg. Selve jakten kommer først da.
 const NEVER = { romskip: 0.6 }; // her er det aldri helt stille. Du kommer rett fra arenaen, og stillhet høres ut som en feil
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
@@ -51,7 +52,7 @@ export class Score {
     if (this.themes.length) this.voice(this.themes[0]);
     if (this.bright) this.voice('sol');
     const own = ['arena', 'henting'].includes(bane.key) ? 'gladiator' : bane.key; // det er den samme arenaen
-    this.main = THEMES[own] && own !== 'ettliv' ? own : 'spill'; // modusene har hvert sitt tema, se tema.js
+    this.main = STANDS[own] ?? (THEMES[own] && own !== 'ettliv' ? own : 'spill'); // modusene har hvert sitt tema, se tema.js
     this.home = this.main;
     this.span = 0; // sekunder igjen av det temaet holder på med: spille, eller hvile
     if (carried) { // det spiller videre der det var. Har banen et annet tema, toner det gamle ut under det nye
@@ -101,7 +102,7 @@ export class Score {
       const level = name === song ? loud : 0;
       if (h.target !== level) {
         h.target = level;
-        h.gain.gain.setTargetAtTime(level, this.context.currentTime, level > 0.8 && !THEMES[name]?.mild ? 0.15 : 1.2);
+        h.gain.gain.setTargetAtTime(level, this.context.currentTime, level > 0.8 && !THEMES[name]?.mild ? 0.15 : THEMES[song]?.cuts ? 0.3 : 1.2);
       }
       if (level && h.rest > 4 && h.pulse) h.pulse.calm(Math.floor(Math.random() * 4)); // den har hvilt og begynner rolig et annet sted
       h.rest = level ? 0 : h.rest + delta;
@@ -148,6 +149,7 @@ export class Score {
     const wanted = theme ?? this.home; // en scene kan be om et annet tema en stund
     if (this.pulsing && wanted !== this.main) { this.main = wanted; this.heart(wanted); this.span = 0; this.resting = true; }
     const { main } = this;
+    const storied = ['spill', 'ettliv'].includes(main) || THEMES[main]?.story; // disse har jakten og det siste minuttet fra historien
     // Det siste minuttet går foran alt annet, til banen er klart eller du mister et liv. Er tiden ute, står left på 0.
     // Da tikker klokka ikke lenger, og etter en stund er det bare uro igjen, til noe jager deg.
     this.spent = left === 0 ? (this.spent ?? 0) + delta : 0;
@@ -156,7 +158,7 @@ export class Score {
       for (const name of this.voices.keys()) this.fade(name, 0, 1);
       this.moment = null;
       this.shining = 1;
-      this.beat(delta, main === 'ettliv' ? main : 'spill', 1, { rush: RUSH - left, clock: left > 0, level: SHINING[4] });
+      this.beat(delta, storied ? main : 'spill', 1, { rush: RUSH - left, clock: left > 0, level: SHINING[4] });
       return false;
     }
     if (this.pulsing && ACTS[act]) { // flukten hjem har sin egen musikk hele veien, fra du løper mot romjageren
@@ -176,7 +178,7 @@ export class Score {
       this.shining = 1;
       this.since = 0;
       // Et tema tar i med alt det har. Historien låner musikken fra det siste minuttet.
-      this.beat(delta, main, 1, main === 'spill' || main === 'ettliv' ? { rush: 24, clock: false, level: SHINING[4] } : { heat: 1, level: SHINING[3] });
+      this.beat(delta, main, 1, storied ? { rush: 24, clock: false, level: SHINING[4] } : { heat: 1, level: SHINING[3] });
       return false;
     }
     if (only) {
@@ -206,7 +208,7 @@ export class Score {
       if (chasing && this.since > CHASE[1]) this.shine('jakt', CHASE[0]);
       const theme = THEMES[main];
       const floor = NEVER[this.key] ?? 0;
-      const low = chasing ? UNDER.jakt : theme ? this.under(delta, theme) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? Math.max(UNDER.uro, floor) : floor;
+      const low = chasing ? UNDER.jakt : theme ? this.under(delta, theme) * (theme.swells ? 0.4 + 0.06 * Math.round(10 * Math.min(1, heat)) : 1) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? Math.max(UNDER.uro, floor) : floor;
       if (!theme && !this.moment && !low && dark && (this.visit -= delta) <= 0) this.shine('rolig', VISIT[0]);
       const kind = this.moment?.kind;
       if (kind === 'jakt') this.since = 0;

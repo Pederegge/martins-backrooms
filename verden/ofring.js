@@ -144,7 +144,7 @@ export class Offering {
     this.coconut = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 9), look.prop('#5b4128', { light: [0.6, 0.5, 0.4], shine: 0.2 }));
     this.coconut.visible = false;
     this.group.add(this.coconut);
-    game.sound.prepare?.('rop-kiki', 'kjetting', 'kokos', 'kast', 'metall', 'spenn', 'atmos-jungel', 'sjimp-skrik', 'sjimp-glad', 'port', 'ras');
+    game.sound.prepare?.('apeop-kiki', 'kjetting', 'kokos', 'kast', 'metall', 'spenn', 'atmos-jungel', 'sjimp-skrik', 'sjimp-glad', 'port', 'ras');
     // En lyskaster følger henne, så du ser hvem det er. Romvesenene vil at alle skal se.
     const spot = { at: (x, y, z, nx, ny, nz) => new Float32Array(10).map((_, i) => (i < 3 ? [0.3, 0.29, 0.3][i] + [0.62, 0.55, 0.46][i] * (0.5 + 0.5 * (0.5 * ny + 0.8 * nz)) : 0)) };
     loadApes().then((file) => {
@@ -273,7 +273,7 @@ export class Offering {
     if (!this.mark && this.acted > (this.act === 'fil' ? 6 : 2.6)) {
       this.acted = 0;
       this.act = this.act === 'fil' ? 'vink' : 'fil';
-      if (this.act === 'vink' && fight.state !== 'slag') this.noise('rop-kiki', p, { level: 1.3, reach: 10 });
+      if (this.act === 'vink' && fight.state !== 'slag') this.noise('apeop-kiki', p, { level: 1.3, reach: 10 });
     }
   }
 
@@ -369,15 +369,8 @@ export class Offering {
   leaving(head) {
     if (this.closed || Math.hypot(head.x - DOOR.x, head.z - DOOR.z) > 1.7) return;
     this.closed = true;
-    this.speak('husk-dor3', '“Not this time.”');
+    this.game.say('“Not this time.”', 2.4);
     this.noise('port', { x: DOOR.x, y: 1.5, z: DOOR.z }, { level: 1.8, reach: 9 });
-  }
-
-  speak(name, text) {
-    const { game } = this;
-    const { head, forward: f } = game;
-    game.sound.from(name, [head.x + 0.3 * f.x, head.y, head.z + 0.3 * f.z], { level: 1.5, reach: 4 });
-    game.say(text, 2.4);
   }
 
   // Buret står stille i hendene dine, eller det har truffet bunnen. Uansett er det ingen i det.
@@ -408,7 +401,7 @@ export class Offering {
       const side = { x: -f.z / l, z: f.x / l };
       this.arc = { time: 0, from: V(goal.x + 9 * side.x, 6.5, goal.z + 9 * side.z), hit: V(goal.x, 0.75, goal.z) };
       if (kiki) { kiki.root.visible = true; this.free = true; }
-      this.noise('rop-kiki', this.arc.from, { level: 2, reach: 12 });
+      this.noise('apeop-kiki', this.arc.from, { level: 2, reach: 12 });
     }
     const { arc } = this;
     arc.time += delta;
