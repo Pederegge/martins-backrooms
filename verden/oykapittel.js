@@ -35,6 +35,7 @@ const HOLDS = [
 // Der du begynner igjen når du er tatt: under hvilken z det gjelder, og ruta. På flukten begynner du der du var kommet til på vei ut.
 const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const OUT = [[20, { x: 14, y: 5 }], [30, { x: 7, y: 11 }], [99, { x: 24, y: 16 }]];
+const CHASE = 1.16;                    // så mye fortere løper vaktene når Pip er ute
 const KINDER = 0.35;                   // for hver gang du er tatt, bruker de så mye lenger tid på å se deg
 const OUTSIDE = 2.2;                   // så langt utenfor porten, i meter
 const GRACE = 9;                       // så lenge ser ingen deg etter at du er tatt, så du rekker å se deg om
@@ -486,12 +487,13 @@ export class Island {
     let much = 0;
     let saw = null;
     for (const l of this.lamps) much = Math.max(much, l.update(delta, you, { bane: this.bane, hidden: this.hidden, alarm, known }));
+    const hard = this.fleeing && !this.caught; // på flukten er de flere og raskere, til du er tatt én gang
     // Bare de to nærmeste og de som ser deg, løper etter. Resten blir på rundene sine og passer på.
     // En låst port holder dem ute også.
-    const near = alarm ? this.guards.filter((g) => g.up && this.ways.linked(g, known)).sort((a, b) => Math.hypot(a.x - known.x, a.z - known.z) - Math.hypot(b.x - known.x, b.z - known.z)).slice(0, 2) : [];
+    const near = alarm ? this.guards.filter((g) => g.up && this.ways.linked(g, known)).sort((a, b) => Math.hypot(a.x - known.x, a.z - known.z) - Math.hypot(b.x - known.x, b.z - known.z)).slice(0, hard ? 3 : 2) : [];
     for (const g of this.guards) {
       if (g.state === 'borte' && g.rested > RELIEF && !alarm) this.relieve(g, head);
-      if (g.update(delta, you, { alarm, chase: near.includes(g), known, lost }) === 'tatt') {
+      if (g.update(delta, you, { alarm, chase: near.includes(g), known, lost, haste: hard ? CHASE : 1 }) === 'tatt') {
         if (game.skills?.use?.('sjokk')) { g.hit({ x: g.x - head.x, z: g.z - head.z }); game.say('Shock!', 2.5); continue; }
         this.taken('A guard got you!');
         return;
