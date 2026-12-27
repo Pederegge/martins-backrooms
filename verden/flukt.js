@@ -5,6 +5,7 @@ import { WindowAttack } from '../monstre/vindu.js';
 import { Cockpit } from './cockpit.js';
 import { Fighter } from './jager.js';
 import { Flight, NOSE } from './flytur.js';
+import { Guns } from './jagerskudd.js';
 import { Film } from './film.js';
 import { Space, earth, planet, ringOf, shader } from './kosmos.js';
 import { Homecoming } from './hjemkomst.js';
@@ -133,6 +134,7 @@ export class Finale extends Film {
     this.group.add(this.hangar, this.hatch, this.back);
     // Det som er langt borte, svinger når du styrer.
     this.flight = new Flight(this.game, this.group, { onHit: (o) => this.crash(o) });
+    this.guns = new Guns(this.game, this.flight);
     this.flight.onPass = (o) => this.game.sound.from('kast', this.flight.field.localToWorld(o.at.clone()), { level: 1.6, rate: o.comet ? 0.55 : 0.75, reach: 6 });
     this.flight.away.add(this.stars.sky, this.stars.galaxy, this.stars.sun, this.giant, this.moon, this.earth);
     this.giant.visible = this.moon.visible = this.earth.visible = false;
@@ -159,7 +161,7 @@ export class Finale extends Film {
     const { cockpit } = this;
     if (this.part === 'knapper') cockpit.draw(c.words, { icon: c.name ?? c.kind, done: this.done, of: this.steps.length, colour: '#ff7a5a' });
     else if (this.wait) cockpit.draw(['HIT', 'LAUNCH'], { icon: 'start' });
-    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: ['STEER', 'CLEAR'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
+    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: ['SHOOT', 'ROCKS'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
   }
 
   // Et trinn er gjort.
@@ -334,6 +336,8 @@ export class Finale extends Film {
     this.stars.galaxy.rotation.z += delta * 0.004;
     const goal = part === 'sikte' ? this.target : null;
     const { turned, climbed, locked } = flight.update(delta, cockpit.steer(delta), { goal, steady: this.locked, late: goal && time > LATE, sun: this.sunny.set(-0.6, 0.35, 0.7) });
+    this.guns.update(delta, { able: !this.wait && flight.age > 0.5, mouse: cockpit.mouse });
+    if (!this.told && flight.age > 5.5) { this.told = true; if (this.guns.shots < 3) game.say(game.inVR ? 'Trigger: shoot!' : 'Space: shoot!', 4); }
     // Det nære støvet svinger litt med og retter seg inn etter jageren igjen.
     const { rotation } = this.stars.stars;
     const slack = Math.exp(-delta * 1.2);
@@ -424,6 +428,7 @@ export class Finale extends Film {
     this.home?.dispose();
     this.crew.dispose();
     this.enemy?.stop();
+    this.guns.dispose();
     this.fighter.dispose();
     this.cockpit.dispose();
     this.credits.dispose();
