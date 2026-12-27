@@ -628,7 +628,7 @@ def main():
     f.bind(v.coloured('Tenner og kjetting', b.points, b.faces, b.colours, 0.5), rig, v.one_each(b.bones))
     points, faces = glow()
     mesh = f.make_mesh('Glød', points, v.Faces(faces))
-    mesh.data.materials.append(f.material('Glød', (0.85, 0.24, 0.035), glow=1.0, two_sided=True))
+    mesh.data.materials.append(f.material('Glød', (0.42, 0.085, 0.008), glow=1.0, two_sided=True))
     f.bind(mesh, rig, v.one_each(['Hode'] * len(points)))
     for name, frames in CLIPS:
         action(rig, name, frames)
