@@ -28,8 +28,8 @@ const turned = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class Credits {
-  // flight er flyturen, se flytur.js. Skiltene står i det samme rommet som steinene. home er hvor mange av de fire som kommer hjem, med deg.
-  constructor(flight, home = 4) {
+  // flight er flyturen, se flytur.js. Skiltene står i det samme rommet som steinene.
+  constructor(flight) {
     this.flight = flight;
     this.time = 0;
     this.next = 0;
@@ -49,7 +49,7 @@ export class Credits {
     pen.textAlign = 'center';
     pen.lineJoin = 'round';
     let y = 0;
-    const last = home === 4 ? [['Nobody', 92], ['gets left.', 92]] : [[home > 1 ? `${home} of 4` : 'Only you', 104], ['came home.', 72]];
+    const last = [['Nobody', 92], ['gets left.', 92]];
     this.signs = [...SIGNS, last].map((lines, i) => {
       const top = y;
       let wide = LOGO_WIDE;

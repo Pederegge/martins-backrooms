@@ -139,7 +139,6 @@ export class Quest {
     this.placed = new Set();
     this.key = false;     // nøkkelen er satt sammen
     this.core = false;    // strømkjernen til romjageren
-    this.survivors = null; // vennene som klarte seg i arenaen. Før det er alle med
     this.midway = null;   // så langt var du i arenaen da du gikk ut av spillet
     this.lives = LIVES;
     this.single = false;  // modusen Ett liv, se ett-liv.js
@@ -352,7 +351,7 @@ export class Quest {
     const { sword } = game;
     place(key, key === ORDER[1]);
     saveTrip({
-      map: key, lives, core, stage, friends: this.survivors, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
+      map: key, lives, core, stage, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
       sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned), shield: game.kite?.level ?? 0 },
     }, this.single);
     if (!this.single) gift(); // den første banen er klart
@@ -672,7 +671,7 @@ export class Quest {
   crew(pod) {
     const { game, bane } = this;
     const { x, y } = bane.start();
-    this.friends = new Friends(this, null, { home: { x: (x + 0.5) * CELL, z: (y + 0.5) * CELL, r: 3 }, ids: this.survivors ?? undefined });
+    this.friends = new Friends(this, null, { home: { x: (x + 0.5) * CELL, z: (y + 0.5) * CELL, r: 3 } });
     this.friends.scares = () => game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0).map((m) => m.hunter);
     this.friends.ready = () => this.unlocked && Math.hypot(pod.x - game.head.x, pod.z - game.head.z) < CLIMBS;
   }
@@ -1097,7 +1096,7 @@ export class Quest {
   launch() {
     this.tempo.finish();
     this.game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
-    this.finale = new Finale(this.game, this.friends.ids);
+    this.finale = new Finale(this.game);
   }
 
   // Husene der noe venter på deg akkurat nå.

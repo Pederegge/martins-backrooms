@@ -1,5 +1,4 @@
 // Pip tar fram den gamle radioen når dere har vært hjemme en stund, og roper på UFO-en med vilje. Først da kommer det en ny, når du klatrer opp på stubben.
-// Mangler det noen, er det dem Pip vil ha tilbake. Er ikke Pip med hjem, skjer det ikke noe her.
 import * as THREE from 'three';
 import { keepsake } from './pynt.js';
 import { gap } from './smaatt.js';
@@ -10,9 +9,9 @@ const PATIENCE = 9;                                 // kommer ikke Pip fram, gå
 const [TUNES, CALLS, HEARD, OVER] = [2.4, 2.6, 6.2, 9.4]; // sekunder: Pip skrur, roper, noen svarer, og det er over
 
 export class PipRadio {
-  // place er stedet i jungelen, se wood() i hjemkomst.js. lost er vennene som ikke kom hjem.
-  constructor(game, group, place, lost) {
-    Object.assign(this, { game, place, lost, time: 0, walked: 0, on: false, done: false });
+  // place er stedet i jungelen, se wood() i hjemkomst.js.
+  constructor(game, group, place) {
+    Object.assign(this, { game, place, time: 0, walked: 0, on: false, done: false });
     this.root = keepsake('radio', 0.5);
     this.root.visible = false;
     group.add(this.root);
@@ -64,9 +63,8 @@ export class PipRadio {
     root.rotation.z = 0.04 * Math.sin(t * 31) * (talks || t > HEARD ? 1 : 0.3);
     this.noise.set({ level: talks ? 0.3 : t > OVER - 0.6 ? 0 : 0.9 * Math.min(1, t) });
     if (at(CALLS)) {
-      const names = this.lost.map((f) => f.name).join(' and ');
       game.sound.from('apeop-pip', root.position.toArray(), { level: 0.8, reach: 4 });
-      game.say(names ? `“Hey, you up there!\nGive us ${names}!”` : '“Hello up there!\nWant to play again?”', 3);
+      game.say('“Hello up there!\nWant to play again?”', 3);
     }
     // Noen svarer, langt der oppe.
     for (const k of [0, 0.5, 1]) if (at(HEARD + k)) game.sound.from('ping', root.position.toArray(), { level: 0.7, rate: 0.8 + 0.25 * k, reach: 4 });
