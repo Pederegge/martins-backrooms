@@ -26,9 +26,9 @@ export const ROUTES = [
   [[21.4, 39.9], [21.4, 31.9], [32.7, 31.9], [32.7, 39.9]],
   [[45.4, 39.5], [45.4, 31.9], [35.9, 31.9], [35.9, 39.5]],
   [[17.8, 28.6], [28.3, 28.6], [28.3, 21.6], [17.8, 21.6]],
-  [[33.4, 21.4], [44.3, 21.4], [44.3, 28.6], [33.4, 28.6]],
+  [[33.4, 21.4], [44.3, 21.4], [44.3, 28.6], [46.2, 28.7], [33.4, 28.6]],
   [[22.5, 17.7], [33, 15.6], [43.5, 17.7], [33, 15.6]],
-  [[18.6, 44.2], [31.5, 43.6], [45, 44.2], [31.5, 43.6]], // utenfor gjerdet, fram og tilbake forbi begge portene
+  [[20.4, 43.5], [31.5, 43.6], [44.6, 43.8], [31.5, 43.6]], // utenfor gjerdet, fram og tilbake forbi begge portene
 ];
 // Lyskasterne: der tårnet står, og stedene lyset går mellom.
 export const LAMPS = [
@@ -43,7 +43,7 @@ const WIRES = [0.35, 0.75, 1.15, 1.55, 1.95, 2.3]; // trådene i gjerdet, i mete
 export const LINES = [{ ...FENCES[0], high: 2.7 }, ...ACROSS.map((a) => ({ ...a, high: 3.2 }))];
 // Høyt gress du kan gjemme deg i: x, z og radius. Og kasser det går an å stå bak.
 export const GRASS = [[27, 47, 2.1], [48.4, 45.4, 1.6], [17.4, 36.4, 1.7], [49.6, 39, 1.8], [49.4, 32.8, 1.7], [18, 32.2, 1.5], [15.2, 22.2, 1.5], [49.6, 27.8, 1.7], [12.6, 28, 1.6], [20, 14.4, 1.8], [45.6, 14, 1.8]];
-const CRATES = [[25.4, 41.1], [41.4, 41], [32.6, 26.7], [30.4, 18.6], [36.2, 18.6], [33, 18.3], [41.6, 34.8], [24.4, 24.2], [35.8, 48.9], [25, 50.6], [42, 48]]; // de tre siste står på stranden, så du kan vente bak dem til vakten har gått forbi
+const CRATES = [[25.4, 41.1], [41.4, 41], [32.6, 26.7], [30.4, 18.6], [36.2, 18.6], [33, 18.3], [41.6, 34.8], [24.4, 24.2], [25, 50.6], [42, 48]]; // de to siste står på stranden, så du kan vente bak dem til vakten har gått forbi
 // Palmene man kan klatre i: x, z, høyde.
 export const PALMS = [[24, 45, 3.6], [38, 44, 3.9], [19.2, 34.6, 4.2], [51, 36, 4.0], [11.8, 25.6, 4.1], [50.4, 24.6, 4.3], [32.2, 23.6, 4.0], [19.4, 16.4, 3.8]];
 // Buret med vennen din står ett av disse stedene, innerst i leiren: x, z og veien døra vender.

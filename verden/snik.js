@@ -133,6 +133,9 @@ export class Watch extends Guard {
     this.fan.mesh.visible = true;
   }
 
+  // Går av vakt for godt.
+  leaves() { this.off = true; this.state = 'borte'; this.strength = 0; this.root.visible = this.fan.mesh.visible = false; }
+
   get mad() { return this.state === 'alarm' || this.state === 'stikk'; }
 
   // Hvor tydelig ser den deg, fra 0 til 1?

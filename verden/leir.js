@@ -246,21 +246,27 @@ export function buildWalls(pile, iron, walls, ground) {
   }
 }
 
+// En pigg med tre sider, spiss i toppen.
+export function spike(iron, [x, y, z], tip, r, tint) {
+  const foot = [0, 1, 2].map((i) => [x + r * Math.sin(i * 2.094), y, z + r * Math.cos(i * 2.094)]);
+  for (let i = 0; i < 3; i++) iron.quad(foot[i], foot[(i + 1) % 3], tip, tip, tint, [[0, 0], [0.05, 0], [0.05, 0.3], [0, 0.3]]);
+}
+
 // Pigger og piggtråd langs toppen av en lang mur, så du ser at det ikke er vits i å klatre. Muren går fra a til b på tvers av øya.
 export function spikes(iron, a, b, z, y, seed = 0) {
   const [rust, wire] = [[1.05, 0.72, 0.52], [1.5, 1.45, 1.4]];
-  const many = Math.max(1, Math.round((b - a) / 0.42));
+  const many = Math.max(1, Math.round((b - a) / 0.5));
   for (let i = 0; i < many; i++) {
     const x = a + ((i + 0.5) * (b - a)) / many;
     const lean = (i % 2 ? 1 : -1) * (0.16 + 0.1 * roll(seed + i));
-    iron.tube([x, y - 0.08, z], [x + 0.08 * (roll(i * 3 + seed) - 0.5), y + 0.52 + 0.14 * roll(i + seed * 5), z + lean], 0.026, rust, 5, 0.003);
+    spike(iron, [x, y - 0.08, z], [x + 0.08 * (roll(i * 3 + seed) - 0.5), y + 0.52 + 0.14 * roll(i + seed * 5), z + lean], 0.03, rust);
   }
   // Spiralen ligger rundt piggene.
   let last = null;
-  const turns = Math.max(1, Math.round((b - a) / 0.75));
-  for (let k = 0; k <= turns * 7; k++) {
-    const angle = (k / 7) * Math.PI * 2;
-    const at = [a + ((b - a) * k) / (turns * 7), y + 0.4 + 0.24 * Math.cos(angle), z + 0.26 * Math.sin(angle)];
+  const turns = Math.max(1, Math.round((b - a) / 0.9));
+  for (let k = 0; k <= turns * 6; k++) {
+    const angle = (k / 6) * Math.PI * 2;
+    const at = [a + ((b - a) * k) / (turns * 6), y + 0.4 + 0.24 * Math.cos(angle), z + 0.26 * Math.sin(angle)];
     if (last) iron.rod(last, at, 0.011, wire, 3);
     last = at;
   }

@@ -1,6 +1,7 @@
 // De låste portene i leiren på øya, og nøklene til dem. Hver nøkkel åpner begge portene i den samme muren, så du kan velge vei gjennom.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { spike } from './leir.js';
 import { Pile } from './ruinlys.js';
 
 const NEAR = 1.9;               // så nær porten må du være før nøkkelen går i låsen
@@ -74,7 +75,7 @@ export class Gates {
     const many = Math.round(w / 0.16);
     for (let i = 0; i < many; i++) pile.box([s * (i + 0.5) * (w / many), high / 2, i % 2 ? 0.012 : -0.012], [w / many + 0.004, high - 0.12, 0.03], { tint: dull.map((c) => c * (i % 2 ? 1 : 0.78)), scale: 0.5 });
     for (const h of [0.1, high * 0.52, high - 0.06]) for (const d of [-0.05, 0.05]) pile.rod([0, h, d], [s * w, h, d], 0.028, rust, 6);
-    for (let i = 0; i < many; i += 2) { const x = s * (i + 0.5) * (w / many); pile.tube([x, high - 0.08, 0], [x, high + 0.3, 0], 0.028, rust, 5, 0.003); } // pigger på toppen
+    for (let i = 0; i < many; i += 2) { const x = s * (i + 0.5) * (w / many); spike(pile, [x, high - 0.08, 0], [x, high + 0.3, 0], 0.034, rust); } // pigger på toppen
     for (const d of [-0.05, 0.05]) { pile.rod([s * 0.04, 0.02, d], [s * 0.04, high, d], 0.034, rust, 6); pile.rod([s * (w - 0.03), 0.02, d], [s * (w - 0.03), high, d], 0.03, rust, 6); pile.rod([s * 0.06, 0.14, d], [s * (w - 0.05), high * 0.5, d], 0.02, rust, 5); }
     const hinge = new THREE.Group();
     hinge.position.set(x, y, this.z);
