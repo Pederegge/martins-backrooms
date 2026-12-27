@@ -75,12 +75,67 @@ export function fistAt(side, hand, fingers, thumb, big, out) {
 }
 
 const [frame, turned] = [new THREE.Matrix4(), new THREE.Matrix4()];
-const basis = (fingers, thumb, out) => out.setFromRotationMatrix(turned.makeBasis(e.crossVectors(thumb, fingers).normalize(), a.crossVectors(fingers, e).normalize(), b.copy(fingers).normalize()));
+export const basis = (fingers, thumb, out) => out.setFromRotationMatrix(turned.makeBasis(e.crossVectors(thumb, fingers).normalize(), a.crossVectors(fingers, e).normalize(), b.copy(fingers).normalize()));
 
-function setWorld(bone, turn) {
+export function setWorld(bone, turn) {
   bone.parent.getWorldQuaternion(q);
   bone.quaternion.copy(q.invert().multiply(turn));
   bone.updateWorldMatrix(false, true);
+}
+
+export const HELD = 0.3; // det som stikker lenger ut fra hånden enn dette, er noe den holder i, i meter på figuren
+
+// En kopi av nettet der armene er trukket inn mot midten, så de ikke er tykkere enn arm, og hendene ikke tykkere enn hand, i meter.
+// Svarer null når de er tynne nok fra før.
+export function thinned(geometry, { bones, boneInverses }, { arm, hand = Infinity }) {
+  const { position, skinIndex, skinWeight } = geometry.attributes;
+  const at = (name) => {
+    const i = bones.findIndex((o) => o.name === name);
+    return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(frame.copy(boneInverses[i]).invert());
+  };
+  const parts = new Map();
+  const groups = [];
+  for (const side of ['L', 'R']) {
+    const [s, e, h] = ['Overarm', 'Underarm', 'Hånd'].map((n) => at(n + side));
+    if (!s || !e || !h) continue;
+    const limb = { most: arm, sum: 0, all: 0 };
+    const palm = { most: hand, sum: 0, all: 0 };
+    groups.push(limb, palm);
+    bones.forEach((bone, i) => {
+      if (bone.name === `Overarm${side}`) parts.set(i, { group: limb, start: s, along: e.clone().sub(s) });
+      else if (bone.name === `Underarm${side}`) parts.set(i, { group: limb, start: e, along: h.clone().sub(e) });
+      else if (hand < Infinity && bone.name.endsWith(side) && /^(Hånd|Finger|Fingre|Tommel|Tupper)/.test(bone.name)) parts.set(i, { group: palm, start: h, along: h.clone().sub(e), on: true });
+    });
+  }
+  const moves = [];
+  for (let i = 0; i < position.count; i++) {
+    const pulls = [];
+    for (let k = 0; k < 4; k++) {
+      const [part, weight] = [parts.get(skinIndex.getComponent(i, k)), skinWeight.getComponent(i, k)];
+      if (!part || !weight) continue;
+      b.fromBufferAttribute(position, i);
+      const t = THREE.MathUtils.clamp(c.copy(b).sub(part.start).dot(part.along) / part.along.lengthSq(), 0, part.on ? Infinity : 1);
+      const pull = c.copy(part.start).addScaledVector(part.along, t).sub(b).clone();
+      if (weight > 0.9) { part.group.sum += pull.length(); part.group.all++; part.group.far = Math.max(part.group.far ?? 0, pull.length()); }
+      pulls.push([part.group, pull.multiplyScalar(weight)]);
+    }
+    if (pulls.length) moves.push([i, pulls]);
+  }
+  let any = false;
+  for (const g of groups) if (g.most === hand && g.far > HELD) g.most = Infinity; // hånden holder et spyd eller noe annet langt
+  for (const g of groups) {
+    g.much = Math.max(0, 1 - g.most / Math.max(1e-6, g.sum / Math.max(1, g.all)));
+    if (g.much > 0) any = true;
+  }
+  if (!any) return null;
+  const copy = geometry.clone();
+  const thin = position.clone();
+  for (const [i, pulls] of moves) {
+    b.fromBufferAttribute(position, i);
+    for (const [g, pull] of pulls) b.addScaledVector(pull, g.much);
+    thin.setXYZ(i, b.x, b.y, b.z);
+  }
+  return { geometry: copy, thin, full: copy.attributes.position };
 }
 
 export class PlayerBody {
@@ -129,41 +184,10 @@ export class PlayerBody {
   }
 
   // En kopi av nettet der armene er trukket inn mot midten, eller null når de er tynne nok.
-  thinner(geometry, { bones, boneInverses }) {
-    const { position, skinIndex, skinWeight } = geometry.attributes;
-    const at = (name) => a.clone().setFromMatrixPosition(frame.copy(boneInverses[bones.findIndex((o) => o.name === name)]).invert());
-    const parts = new Map();
-    for (const side of ['L', 'R']) for (const [from, to] of [['Overarm', 'Underarm'], ['Underarm', 'Hånd']]) {
-      const i = bones.findIndex((o) => o.name === from + side);
-      if (i >= 0) parts.set(i, { start: at(from + side), along: at(to + side).sub(at(from + side)) });
-    }
-    const moves = [];
-    let [sum, all] = [0, 0];
-    for (let i = 0; i < position.count; i++) {
-      const pull = new THREE.Vector3();
-      let whole = 0;
-      for (let k = 0; k < 4; k++) {
-        const [part, weight] = [parts.get(skinIndex.getComponent(i, k)), skinWeight.getComponent(i, k)];
-        if (!part || !weight) continue;
-        b.fromBufferAttribute(position, i);
-        const t = THREE.MathUtils.clamp(c.copy(b).sub(part.start).dot(part.along) / part.along.lengthSq(), 0, 1);
-        pull.addScaledVector(c.copy(part.start).addScaledVector(part.along, t).sub(b), weight);
-        whole += weight;
-      }
-      if (!whole) continue;
-      moves.push([i, pull]);
-      if (whole > 0.9) { sum += pull.length(); all++; }
-    }
-    const thick = sum / Math.max(1, all);
-    if (thick <= SLIM) return null;
-    const copy = geometry.clone();
-    const thin = position.clone();
-    for (const [i, pull] of moves) {
-      b.fromBufferAttribute(position, i).addScaledVector(pull, 1 - SLIM / thick);
-      thin.setXYZ(i, b.x, b.y, b.z);
-    }
-    this.arms.push({ geometry: copy, thin, full: copy.attributes.position });
-    return copy;
+  thinner(geometry, skeleton) {
+    const made = thinned(geometry, skeleton, { arm: SLIM });
+    if (made) this.arms.push(made);
+    return made?.geometry ?? null;
   }
 
   // Tynne armer når du ser dem selv, og de ekte i speilet.
