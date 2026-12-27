@@ -6,6 +6,7 @@ import { HANDS, SUITS } from '../monstre/drakt.js';
 import { litMaterial } from '../monstre/figur.js';
 import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
 import { paint } from './formfarge.js';
+import { paintOf } from './stil.js';
 
 const PAINTED = { gullhender: 'gull', galaksehender: 'galakse', piratdrakt: 'pirat', godteridrakt: 'godteri', robotdrakt: 'robot' }; // det som heter noe annet i drakt.js
 const INK = '#0b1030';
@@ -310,13 +311,17 @@ function eyesOf(figure) {
 
 const inverse = new THREE.Matrix4();
 
-// me er kroppen din (PlayerBody) eller en annen ape med samme skjelett. what er { face, hands, buddy, suit } med id-er fra varer.js.
+// me er kroppen din (PlayerBody) eller en annen ape med samme skjelett. what er { face, hands, buddy, suit } med id-er fra varer.js, og style fra stil.js.
 // armed gir apen sverdet i hånden. Ditt eget henger ikke på kroppen, for det er i monstre/sverd.js.
 // head sier om det på hodet skal synes med en gang. På deg selv vises det bare i speil, som resten av hodet.
 export function wear(me, what = {}, { head = false, hatted = false, crowned = false, armed = false } = {}) {
   if (!me) return;
   const { figure } = me;
   figure.uniforms.uDress.value.set(Math.max(0, SUITS.indexOf(PAINTED[what.suit] ?? what.suit ?? '')), Math.max(0, HANDS.indexOf(PAINTED[what.hands] ?? what.hands ?? '')));
+  const { dye, mark, head: size } = paintOf(what.style);
+  figure.uniforms.uDye.value.set(...dye);
+  figure.uniforms.uMark.value.set(...mark);
+  me.headed = size; // hvor stort hodet er, se kropp.js
   takeOff(me);
   const list = [];
   if (what.face && !(what.suit === 'skjelett' && what.face === 'nese')) list.push([what.face, 'Hode']);

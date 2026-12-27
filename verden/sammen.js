@@ -8,6 +8,7 @@ import { FAMILY } from './familie.js';
 import { allIn, joinIn } from './laaser.js';
 import { worn } from './oppgaver.js';
 import { Room } from './rom.js';
+import { styled } from './stil.js';
 import { Voice } from './tale.js';
 
 const EVERY = 100;         // millisekunder mellom hver plassering når du rører deg
@@ -62,7 +63,7 @@ export class Together {
     if (FAMILY) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit } = worn();
-    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit } });
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit }, style: styled() });
     this.send(now);
     for (const [seat, guest] of this.guests) {
       guest.update(delta, now, game, room.people.get(seat)?.me);

@@ -27,7 +27,7 @@ export function chosenHat() {
   return mine;
 }
 
-function chooseHat(kind) {
+export function chooseHat(kind) {
   mine = kind;
   try { if (kind) localStorage.setItem(STORE, kind); else localStorage.removeItem(STORE); } catch { /* da gjelder valget bare til du lukker spillet */ }
 }
@@ -243,6 +243,7 @@ export function wearHat(me, delta = 0) {
   me.hatted = kind;
   for (const m of figure.meshes) if (m.name.startsWith('Hodet')) fluff(m.geometry);
   if (!kind) return;
+  figure.bones.Hode?.scale.setScalar(1 / (me.small ?? 1)); // måles på et hode av vanlig størrelse, se headed i kropp.js
   const fit = fitHat(figure, me.root, figure.meshes.filter((m) => m.name.startsWith('Hodet') && !m.userData.pynt));
   if (!fit) return;
   const put = (name) => {
@@ -301,6 +302,29 @@ export function hang(name, figure, { bone, middle, r }) {
   mesh.frustumCulled = false;
   bone.add(mesh);
   return mesh;
+}
+
+// Hatten på en annen ape enn deg. Hårtusten legges flatt bare på denne, ikke på de andre som er av samme slag, så den får sin egen form.
+// Svarer med { own, hats, blades }: formene og hattene som må ryddes bort igjen med hatOff, og propellen.
+export function putHat(figure, root, hat) {
+  if (!hat) return { own: null, hats: null, blades: null };
+  const own = new Map();
+  for (const m of figure.meshes) {
+    if (!own.has(m.geometry)) {
+      const g = new THREE.BufferGeometry().setIndex(m.geometry.index);
+      for (const [name, attribute] of Object.entries(m.geometry.attributes)) g.setAttribute(name, name === 'position' ? attribute.clone() : attribute);
+      own.set(m.geometry, g);
+    }
+    m.geometry = own.get(m.geometry);
+  }
+  const fit = fitHat(figure, root, figure.meshes.filter((m) => m.isSkinnedMesh));
+  const hats = fit && (hat === 'propeller' ? ['propeller', 'blades'] : [hat]).map((kind) => hang(kind, figure, fit));
+  return { own: [...own.values()], hats, blades: hats?.[1] ?? null };
+}
+
+export function hatOff({ own, hats }) {
+  for (const m of hats ?? []) { m.removeFromParent(); m.material.dispose(); }
+  for (const g of own ?? []) { fluff(g); g.dispose(); }
 }
 
 // --- Veggen ---

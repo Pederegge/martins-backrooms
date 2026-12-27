@@ -5,6 +5,7 @@ import { PARTS } from './byggedeler.js';
 import { Use } from './bruk.js';
 import { Course } from './egenloype.js';
 import { Hut } from './hytte.js';
+import { CampMirror } from './leirspeil.js';
 import { earn } from './laaser.js';
 import { did } from './oppgaver.js';
 import { air } from './ruinlys.js';
@@ -70,6 +71,7 @@ export class Wilderness extends Secret {
     this.critters = new Critters(this);
     this.race = new Race(this);
     this.plunge = new Plunge(this);
+    if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group); // bare i jungelen selv, ikke i modusene som spilles her
     if (bane.race && !first) this.rides = new Rides(this);
     this.plank = new Plank(this.game, this.top.both);
     if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; this.spare(); }
@@ -211,6 +213,7 @@ export class Wilderness extends Secret {
     this.tag.update(delta);
     this.critters.update(delta);
     this.race.update(delta);
+    this.style?.update(delta);
   }
 
   leave() {
@@ -223,6 +226,7 @@ export class Wilderness extends Secret {
     this.life?.leave();
     this.critters.dispose();
     this.race.dispose();
+    this.style?.dispose();
     this.plunge.leave();
     this.rides?.stop();
     this.plank.dispose();
