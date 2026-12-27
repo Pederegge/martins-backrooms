@@ -590,7 +590,7 @@ export class Ride {
     this.spin = 0;
     this.engine?.stop();
     this.engine = null;
-    this.game.say('It died! Again!', 2.5);
+    this.game.say('Oh no!\nThe engine died!', 2.5);
     this.sound.from('motorhost', [this.x, 1, this.z + 2.4], { level: 2, rate: 0.7, reach: 4 });
     this.exhaust(9);
     this.told = 5.6; // først hva som skjedde, så titanen, og så hva du skal gjøre
