@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CELL, SEA, SIZE } from './bane.js';
 import { AIR, SHORT } from './lett.js';
+import { rules } from './nivaa.js';
 import { BAD, DIM, cells, write } from './teknikk.js';
 import * as look from './flater.js';
 import { beacon, glowOf, hush } from './dypet.js';
@@ -589,7 +590,7 @@ export class Dive {
       this.air = game.under ? Math.min(AIR, this.air + delta * 14) : AIR;
       this.told = false;
     } else {
-      this.air = Math.max(0, this.air - delta);
+      this.air = Math.max(0, this.air - delta * rules().breath);
       this.puff -= delta;
       if (this.puff <= 0) { this.puff = 5 + Math.random() * 4; sound.once('bobler'); }
       if (this.air < SHORT * 2 && !this.told) { this.told = true; game.say('You need air!\nSwim into the bubbles.', 4); }

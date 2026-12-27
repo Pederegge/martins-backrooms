@@ -13,10 +13,11 @@ import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
 import { noted } from './funn.js';
 import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } from './lett.js';
+import { begins, livesOf, rules } from './nivaa.js';
 import { hello, lost } from './ett-liv.js';
 import { earn, gift, isOpen, played, sealed } from './laaser.js';
 import { cartridge, goldenNut } from './laasting.js';
-import { PLACES, isNew, saveTrip, wasHome } from './lagret.js';
+import { PLACES, cageMango, isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { LeftBehind } from './etterlatt.js';
 import { Claps } from './klapp.js';
@@ -141,7 +142,7 @@ export class Quest {
     this.key = false;     // nøkkelen er satt sammen
     this.core = false;    // strømkjernen til romjageren
     this.midway = null;   // så langt var du i arenaen da du gikk ut av spillet
-    this.lives = LIVES;
+    this.lives = livesOf(LIVES);
     this.single = false;  // modusen Ett liv, se ett-liv.js
     this.run = 0;         // sekunder du har spilt i den
     this.dead = false;    // det ene livet er brukt opp
@@ -191,6 +192,7 @@ export class Quest {
 
   // Kalles hver gang et kart åpnes.
   enter(bane) {
+    if (!(this.single && this.run) && !(bane.level > 1)) begins(); // i Ett liv og nedover i Endless halls er det den samme runden
     settle(); // poengene fra forrige bane er dine
     this.wasDay = this.knocked = false;
     this.slack = 0; // så mye mer viser klokka enn det som er igjen, mens den spinner ned
@@ -222,6 +224,7 @@ export class Quest {
       const z = (t.y + 0.5) * CELL;
       return new THREE.Vector3(x, bane.groundAt(x, z) + h - (bane.waterAt(t.x, t.y) === 4 ? SEA : 0), z);
     };
+    if (bane.key === 'martins-kart' && this.fresh && !game.journey?.target?.film) cageMango(); // historien begynner helt forfra
     // På kartene i spillet ligger tingene på nye steder hver gang. De flytter seg ikke om du bare er en tur i en hemmelig verden, eller mens du leter etter nøkkelen.
     const kept = this.visit?.key === bane.key || (bane.key === 'martins-kart' && this.started && !this.key);
     if (bane.key && !(kept && this.places.has(bane.key))) this.places.set(bane.key, [...newSpots(bane)].map(([t, at]) => [bane.things.indexOf(t), at]));
@@ -359,6 +362,15 @@ export class Quest {
   extend() { this.left = Math.max(LEAST(this.bane.key), this.left); }
 
   // Du mistet et liv. Det du har funnet, er fortsatt ditt.
+  // Du har byttet vanskelighetsgrad, og får liv mer eller mindre. Er det for få til å ta fra, huskes resten, så ingen får flere liv av å bytte fram og tilbake.
+  graded(more) {
+    if (this.single) return;
+    const lives = this.lives + (this.short ?? 0) + more;
+    this.lives = Math.max(1, lives);
+    this.short = Math.min(0, lives - 1);
+    if (this.aside) this.aside.lives = Math.max(1, this.aside.lives + more);
+  }
+
   retry() {
     const { game } = this;
     this.quiet = this.time + 12; // du har ikke gått bort til en port, du ble satt her
@@ -441,7 +453,7 @@ export class Quest {
   greet() {
     if (this.begun && !this.chapter && !this.fight) return;
     const goal = this.chapter?.hello ?? {
-      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() ? 'The story starts here!\nOut that door.' : '',
+      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: this.fight?.wave ? 'Get ready!' : 'Pull out the sword.',
       havet: 'Find the 3 pearls.',
@@ -754,7 +766,7 @@ export class Quest {
     if (this.chapter?.below) write(pen, this.chapter.below.toUpperCase(), 28, 298, 46, '#ffc46a', { weight: 700 }); // en modus uten liv
     else {
       heart(pen, 54, 298, 25, '#ff5a4a');
-      cells(pen, 100, 274, 392, 48, this.single ? 1 : Math.max(LIVES, this.lives), this.lives, '#ff5a4a', '#3a1512');
+      cells(pen, 100, 274, 392, 48, this.single ? 1 : Math.max(livesOf(LIVES), this.lives), this.lives, '#ff5a4a', '#3a1512');
     }
     this.screen.needsUpdate = true;
   }
@@ -834,7 +846,7 @@ export class Quest {
       const now = `${this.carried.size} ${this.lives}`;
       if (now !== this.breath) {
         const old = +(this.breath?.split(' ')[1] ?? 0);
-        const taken = this.lives < old || (old === 1 && this.lives === LIVES);
+        const taken = this.lives < old || (old === 1 && this.lives === livesOf(LIVES));
         if (taken) this.falls = (this.falls ?? 0) + 1;
         Object.assign(this, { breath: now, rested: Math.max(this.rested ?? 0, this.time + (!this.carried.size ? NEWCOMER : taken ? SHAKEN : BREATHER)) });
       }
@@ -992,6 +1004,7 @@ export class Quest {
   spend(delta) {
     const { game } = this;
     if (!this.left || game.seated) return; // klokka står mens du spiller i sofakroken
+    delta *= rules().clock;
     const before = this.left;
     this.left = Math.max(0, this.left - delta);
     if (before > HURRY && this.left <= HURRY) {
@@ -1163,7 +1176,7 @@ export class Quest {
       if (told) { if (!this.begun) this.greet(); else if (this.fight && this.fight.falls <= 2) game.say('Red glow?\nStep back!', 5); }
       else if (!told) game.say(`${why ? `${why}\n` : ''}${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
     } else {
-      this.lives = LIVES;
+      this.lives = livesOf(LIVES);
       this.quiet = this.time + 12;
       const keeps = Boolean(this.table) && this.arrived; // nøkkeldelene du har funnet, beholder du
       if (keeps) Object.assign(this.arrived, { carried: new Set(this.carried), placed: new Set(this.placed), key: this.key });
@@ -1172,7 +1185,7 @@ export class Quest {
       this.reset();
       game.relax?.();
       // I havet, i ruinbyen og i arenaen beholder du det du har gjort.
-      game.say(this.dive || keeps || ['ruinbyen', 'arena'].includes(this.bane.key) ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
+      game.say(this.dive || keeps || ['ruinbyen', 'arena'].includes(this.bane.key) ? `You died.\n${this.lives} new lives.` : 'You died.\nThis map starts over.', 5);
     }
     this.refresh();
   }

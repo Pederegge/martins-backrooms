@@ -1,17 +1,13 @@
-// Det første du ser når du våkner i lobbyen: en vakt bærer Kiki ut døra ved speilet. Hun rekker etter deg og får tak i karmen, men mister taket.
-// Du løper etter, men ute i gangen er de borte, og du står i labyrinten. Den samme vakten har henne ved porten senere, se bortfort.js.
+// Kraftfeltet i døra går av, og rett utenfor bærer en vakt Kiki bort. Hun rekker etter deg.
+// Du løper etter, men de blir borte i mørket, og du står i labyrinten. Den samme vakten har henne ved porten senere, se bortfort.js.
 import * as THREE from 'three';
 import { Taken } from './bortfort.js';
-import { CELL } from './bane.js';
 
-const [WAITS, LOOKS] = [0.8, 5]; // sekunder før det begynner når du ser mot døra, og før det begynner uansett
-const FROM = 4.2;            // meter inne i lobbyen vakten er da
-const WALKS = 1.35;
-const DRAGS = 3.4;           // så fort går det når hun har mistet taket
+const [WAITS, LOOKS] = [0.35, 4]; // sekunder før det begynner når du ser mot døra, og før det begynner uansett
+const FROM = -1.4;           // så langt utenfor døra er vakten da, i meter
+const [WALKS, RUNS] = [0.9, 2.6]; // først ser du dem, så løper vakten
 const GONE = 7;              // så langt ute i gangen blir de borte i mørket
-const HOLDS = 1.3;
-const STANDS = [0.7, 3.5];   // der du står da, målt fra speilet: like ved, så hun bæres rett forbi deg
-const FACES = [-1.2, 1];      // og dit du ser: mellom der hun bæres forbi og døra
+const SEEN = 2;            // sekunder før vakten oppdager deg og løper
 
 export class DraggedOut extends Taken {
   constructor(quest) {
@@ -20,8 +16,6 @@ export class DraggedOut extends Taken {
     const out = gate.localToWorld(new THREE.Vector3(0, 0, 1)).sub(at).normalize();
     super(quest, null, { at: at.setY(quest.bane.groundAt(at.x + out.x, at.z + out.z)), out: { x: out.x, z: out.z } });
     this.far = FROM;
-    const [stand, look] = [STANDS, FACES].map(([x, z]) => quest.lobby.group.localToWorld(new THREE.Vector3(x, 0, z)));
-    this.stands = { x: stand.x / CELL - 0.5, y: stand.z / CELL - 0.5, turn: Math.atan2(look.x - stand.x, stand.z - look.z) / (Math.PI / 2) };
   }
 
   get over() { return this.state === 'borte'; }
@@ -39,21 +33,18 @@ export class DraggedOut extends Taken {
       this.next('bæres');
       this.noise('sjimp-skrik', { ...this.at(this.far), y: 1.4 }, { level: 2.4, rate: 1.12, reach: 14 });
       game.sound.listen?.(3);
-      game.say('Kiki!', 2.5);
+      this.noise('apeop-kiki', { ...this.at(this.far), y: 1.4 }, { level: 2, reach: 12 });
+      game.say('There! Kiki!', 2);
     } else if (state === 'bæres') {
       this.far -= WALKS * delta;
       this.stamp(delta, 0.5);
-      if (this.far <= 0.05) {
-        this.next('holder');
-        this.noise('metall', { ...this.at(0), y: 1.4 }, { level: 1, rate: 1.4, reach: 7 });
-        this.noise('apeop-kiki', { ...this.at(0.4), y: 1.4 }, { level: 2, reach: 12 });
+      if (this.time > SEEN) {
+        this.next('dras');
+        this.noise('sjimp-skrik', { ...this.at(this.far), y: 1.4 }, { level: 2.4, rate: 1.2, reach: 14 });
+        game.shudder?.(0.5, 200);
       }
-    } else if (state === 'holder' && this.time > HOLDS) {
-      this.next('dras');
-      this.noise('sjimp-skrik', { ...this.at(-1), y: 1.4 }, { level: 2.4, rate: 1.2, reach: 14 });
-      game.shudder?.(0.5, 200);
     } else if (state === 'dras') {
-      this.far -= DRAGS * delta;
+      this.far -= RUNS * delta;
       this.stamp(delta, 0.3);
       if (this.far < -GONE) {
         this.next('borte');
@@ -72,11 +63,10 @@ export class DraggedOut extends Taken {
   }
 
   // Her er det ingen portal å bli dratt inn i, så vakten går bare videre med henne.
-  get walking() { return this.state !== 'holder'; }
+  get walking() { return true; }
 
   get pull() { return 0; }
 
-  // Du ser hvem som holder henne, også når hun klamrer seg til karmen.
   pose(delta, head) {
     super.pose(delta, head);
     this.guard.root.visible = true;
