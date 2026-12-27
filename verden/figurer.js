@@ -141,7 +141,7 @@ export function paint(pen, id, x, y, size, { open = isFree(id) } = {}) {
   const f = figureOf(id);
   if (!f) return false;
   const i = f.side === 'bad' ? SHOWN.indexOf(`monster-${id}`) : (f.pal ? PALS : APES).indexOf(id);
-  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-7.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper.webp'), 256, 3] : [picture('../monstre/figurer/aper.webp'), 256, 4];
+  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-8.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper.webp'), 256, 3] : [picture('../monstre/figurer/aper.webp'), 256, 4];
   if (i < 0 || !image.complete || !image.naturalWidth) return false;
   const from = [(i % across) * cell, Math.floor(i / across) * cell, cell, cell];
   if (open) { pen.drawImage(image, ...from, x, y, size, size); return true; }
