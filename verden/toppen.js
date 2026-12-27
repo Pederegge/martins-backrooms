@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { tell, hush, telling } from './fortell.js';
 import { seenTaken } from './hentet.js';
 import { embrace, waves } from './leder.js';
+import { seatOf } from './sitteplass.js';
 import { gap } from './smaatt.js';
 import { GONG } from './storgong.js';
 import { MAIN } from './toppkart.js';
@@ -27,6 +28,7 @@ export const VIEW = [[54.2, 24.8], [57.9, 24.6], [57, 22.9]]; // der de står i 
 const CAMPFIRE = [[53.4, 51.9], [51.7, 51.2], [53.6, 53.9]]; // og rundt bålet
 const RUN = [3, 5.4];
 const [LOOKS, HUG, LONGEST] = [6, 4.5, 22]; // sekunder i paviljongen før klemmen, så lenge dere har sammen etterpå, og så lenge det varer uansett
+const SETTLES = 1.5;                     // sekunder før de setter seg
 const ROUND = [[56.9, 23.4], [60.6, 26], [57, 21.6]]; // der de står rundt gongen: Bo og Pip til venstre, og Kiki til høyre
 const [ASKS, BOHITS, SWINGS] = [6.5, 24, 1.1]; // så ofte de lokker deg til gongen, når Bo gjør det selv, og sekundene han bruker på slaget
 const [STILL, LIGHT, ASK, RUNS] = [3.4, 5.6, 6.9, 8.6]; // sekunder etter slaget: alt blir stille, det svarer langt borte, vennene spør hva det var, og så løper de. Se gongkall.js
@@ -255,7 +257,8 @@ export class Summit extends Raid {
       return this.down(m, m.id === KIKI ? [CALLS.x, CALLS.z] : CAMPFIRE[m.id], 5.2);
     }
     const speed = RUN[0] + (RUN[1] - RUN[0]) * smooth(story.pace, 0.4, 3);
-    if (part === 'sammen') { const [x, z] = VIEW[m.id]; return { x, z, close: 0.4, speed: 3.4, act: since < 2 ? 'hop' : 'sit' }; }
+    if (part === 'sammen' && since > SETTLES) { const at = seatOf(m); return { ...at, close: 0.5, speed: 3.4, act: 'lounge', more: { at: { ...at, h: HIGH } } }; } // i saccosekkene, og din er ledig
+    if (part === 'sammen') { const [x, z] = VIEW[m.id]; return { x, z, close: 0.4, speed: 3.4, act: 'hop' }; }
     if (m.leg < LAST || part === 'trapp') return story.lead(m); // på vei opp ennå
     m.up = Math.max(m.up, TOP);
     if (this.since < LOOKING) { const [x, z] = ASIDE[m.id]; return { x, z, close: 0.4, speed: 4.4, act: 'hop' }; }

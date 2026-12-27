@@ -10,17 +10,19 @@ import { answer } from './klapp.js';
 import { Cuddle } from './kos.js';
 import { wasHome } from './lagret.js';
 import { Friend } from './leder.js';
+import { Tour } from './rundtur.js';
+import { FACING, MIDDLE, SUN, seatOf, spot } from './sitteplass.js';
 import { gap } from './smaatt.js';
 import { GONG } from './storgong.js';
 import { PAVILION } from './toppbygg.js';
-import { Summit, VIEW } from './toppen.js';
+import { Summit } from './toppen.js';
 import { TOP } from './turvei.js';
 import { outside } from './vakter.js';
 
 const { x: X, z: Z, rx, rz, high: HIGH } = PAVILION;
-const STAND = { x: 56, z: 28.4 };          // der du står når scenen er slutt, vendt mot sola og vennene dine
+const TURN = -Math.atan2(-SUN.x, -SUN.z) / (Math.PI / 2); // du overtar der du satt, mellom Kiki og Bo, og ser mot sola
 const EVENING = [4, 6];                    // og da er det fortsatt kveld
-const [SITS, SHOWN] = [9, 60];             // sekunder de blir sittende først, og så langt unna tegnes de
+const SHOWN = 60;                          // så langt unna tegnes de
 const ASKS = 2.6;          // så nær gongen klapper Kiki, i meter
 
 const seen = () => { try { return Boolean(localStorage.getItem(SEEN)); } catch { return false; } };
@@ -29,7 +31,7 @@ export class TopLife {
   constructor(chapter) {
     const { game, top } = chapter;
     const { target } = game.journey ?? {};
-    Object.assign(this, { chapter, game, top, mates: [], time: 0, sat: 0, home: Boolean(target?.home) });
+    Object.assign(this, { chapter, game, top, mates: [], time: 0, home: Boolean(target?.home) });
     // Har UFO-en tatt dem, er de borte til du har hentet dem hjem.
     this.who = !seen() || wasHome() ? FRIENDS : [];
     chapter.gong.onHit = (force) => this.struck(force);
@@ -41,13 +43,14 @@ export class TopLife {
     this.asked = true;
     const { game, top, chapter: { bane } } = this;
     const ground = (x, z, m) => bane.floorFor(x, z, (m?.chimp?.ground ?? HIGH) + 0.9);
-    const free = (x, z, m) => (this.chapter.story ? Math.abs(ground(x, z, m) - (m?.chimp?.ground ?? HIGH)) < 0.6 : Math.hypot((x - X) / rx, (z - Z) / rz) < 0.76 && Math.hypot(x - GONG.x, z - GONG.z) > 1.7); // i paviljongen, til UFO-en kommer
+    const free = (x, z, m) => (this.chapter.story ? Math.abs(ground(x, z, m) - (m?.chimp?.ground ?? HIGH)) < 0.6 : (Math.hypot((x - X) / rx, (z - Z) / rz) < 0.76 || (z > 19.6 && z < 23 && Math.abs(x - X) < 2)) && Math.hypot(x - GONG.x, z - GONG.z) > 1.7); // i paviljongen, til UFO-en kommer
     const place = { home: { x: X - 0.6, z: Z, r: 3.4 }, pals: [], perches: [], ground, free };
     loadApes().then((file) => {
       if (this.gone) return;
-      this.mates = this.who.map((who, i) => new Friend(file, outside, top.both, place, { x: VIEW[i][0], z: VIEW[i][1], heading: Math.PI, who, legs: !wasHome(), sound: game.sound }));
-      for (const [i, m] of this.mates.entries()) m.chimp.ground = ground(...VIEW[i]);
+      this.mates = this.who.map((who) => new Friend(file, outside, top.both, place, { ...seatOf({ who }), heading: FACING, who, legs: !wasHome(), sound: game.sound }));
+      for (const [i, m] of this.mates.entries()) Object.assign(m, { id: i }).chimp.ground = HIGH;
       this.cuddle = new Cuddle(game, game.quest?.claps);
+      this.cuddle.wait = Infinity; // de blir sittende. Klapper du, svarer de
       game.cold = true;
     }).catch((error) => console.error(error)); // da er du alene
   }
@@ -56,17 +59,19 @@ export class TopLife {
   arrive() {
     const { game, top } = this;
     this.home = false;
-    top.put(STAND.x, STAND.z, 0);
+    const { x, z } = spot(0, 0.1);
+    top.put(x, z, TURN);
     game.trip = null;
     this.company();
-    game.quest.finale = new FullCircle(game, this.chapter, () => {
-      top.put(STAND.x, STAND.z, 0);
+    // Først slutten, så viser Mango hva som er åpnet, og så er toppen din.
+    game.quest.finale = new FullCircle(game, this.chapter, () => { game.quest.finale = new Tour(game, this.chapter, () => {
+      game.quest.finale = null;
+      top.put(x, z, TURN);
       top.jump(...EVENING);
       top.hold(false);
       game.travelled = false;
       game.arrive(true);
-      this.sat = SITS;
-    });
+    }); });
   }
 
   // Et streif på gongen gir bare en liten klang. Slår du ordentlig, begynner alt på nytt.
@@ -83,16 +88,14 @@ export class TopLife {
     if (game.quest.finale) { for (const m of this.mates) m.chimp.root.visible = false; return; }
     if (top.open) this.company();
     if (chapter.story) return;
-    this.sat = Math.max(0, this.sat - delta);
     this.cuddle?.update(delta, this.mates);
     const { head } = game;
-    for (const [i, m] of this.mates.entries()) {
+    for (const m of this.mates) {
       const { root } = m.chimp;
       root.visible = top.open && gap(m, head) < SHOWN;
       if (!root.visible) continue;
-      const { home } = m.place;
-      const far = gap(home, m);
-      m.update(delta, head, this.sat > 0 ? { x: VIEW[i][0], z: VIEW[i][1], close: 0.4, speed: 2.5, act: 'sit' } : far > 5 || (m.coming && far > 3) ? { x: home.x, z: home.z, close: 2.5 } : null);
+      const at = seatOf(m);
+      m.update(delta, head, { ...at, close: 0.5, speed: 2.5, act: 'lounge', more: { at: { ...at, h: HIGH } } });
     }
     this.ask();
   }

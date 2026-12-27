@@ -9,16 +9,11 @@ import { glide } from './filmspraak.js';
 import { Cuts } from './klipp.js';
 import { LastLight } from './kveldslys.js';
 import { keepsake, wear } from './pynt.js';
-import { SET } from './toppdogn.js';
-import { PAVILION } from './toppbygg.js';
+import { FACING, MIDDLE, SEATS, SOFT, SUN, seat, spot } from './sitteplass.js';
+import { DECKS } from './toppkart.js';
 
 const [BO, KIKI, PIP] = FRIENDS;
-const FLOOR = PAVILION.high;
-const MIDDLE = { x: 55.95, z: 22.97 };       // der du sitter
-const flat = Math.hypot(SET[0], SET[2]);
-const SUN = { x: SET[0] / flat, z: SET[2] / flat }; // dit dere ser
-const FACING = Math.atan2(SUN.x, SUN.z);
-const SEATS = { kiki: [-0.74, 0], me: [0, 0], bo: [1.02, 0.05], pip: [1.86, 0.1] }; // så langt til høyre for deg, og så langt fram
+const FLOOR = DECKS[4][4];
 const [EVENING, FROM] = [4, 20];           // solnedgangen i HOURS i toppdogn.js, og hvor langt den er kommet. Sola går ned i det siste bildet
 const GOLD = evenLight([0.34, 0.24, 0.2], [0.34, 0.24, 0.16], [-0.1, -0.05, -0.02]);
 const RIM = evenLight([0.62, 0.42, 0.28], [0.5, 0.34, 0.2], [-0.12, -0.06, -0.02]); // når du ser dem fra siden med sola på
@@ -26,9 +21,6 @@ const LEANS = -0.42;                       // så skjevt holder Kiki hodet når 
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);
 
-// Et sted sett fra deg: så langt til høyre, og så langt fram mot sola.
-const spot = (right, ahead = 0) => ({ x: MIDDLE.x - SUN.z * right + SUN.x * ahead, z: MIDDLE.z + SUN.x * right + SUN.z * ahead });
-const seat = (name) => spot(...SEATS[name]);
 const high = (p, y) => V(p.x, FLOOR + y, p.z);
 
 // Øynene dine: hvor de er, hva de ser mot, og hvor høyt over gulvet.
@@ -37,7 +29,7 @@ function eyes(f, at, to, y, tilt) { f.stand(at.x, at.z, to, tilt); f.raise(FLOOR
 // En av dem, på plassen sin.
 function sits(f, name, light = GOLD, more = {}) {
   const who = { kiki: KIKI, bo: BO, pip: PIP }[name] ?? null;
-  const h = f.hero({ ...seat(name), y: FLOOR, heading: FACING, who, light, ...more });
+  const h = f.hero({ ...seat(name), y: FLOOR + SOFT, heading: FACING, who, light, ...more });
   if (h) h.to = high(spot(0, 40), 5);
   return h;
 }
@@ -74,15 +66,15 @@ const SHOTS = [
   // Pip slår av radioen. Det er ingen å lytte etter lenger.
   { long: 5, go(f) {
     const at = seat('pip');
-    f.pip = sits(f, 'pip', RIM, { heading: FACING + Math.PI + 0.5 });
+    f.pip = sits(f, 'pip', RIM, { heading: FACING + 0.15 });
     f.bo = sits(f, 'bo', RIM);
     f.radio = keepsake('radio', 0.9);
-    const by = spot(SEATS.pip[0] + 0.42, 0.0);
+    const by = spot(SEATS.pip[0] + 0.56, 0.3);
     f.radio.position.set(by.x, FLOOR, by.z);
-    f.radio.rotation.y = FACING + Math.PI + 0.3;
+    f.radio.rotation.y = FACING - 0.2;
     f.game.world.group.add(f.radio);
     f.noise = f.game.sound.hold('skurr', [by.x, FLOOR + 0.2, by.z], { reach: 3 });
-    eyes(f, spot(SEATS.pip[0] + 0.2, -1.25), at, 0.62, -0.06);
+    eyes(f, spot(SEATS.pip[0] + 0.35, 1.5), at, 0.85, -0.16); // fra kanten, med sola bak deg
   }, play(f, t, delta) {
     const { pip, bo } = f;
     f.noise.set({ level: t < 1.3 ? 0.35 : 0 });
@@ -92,8 +84,8 @@ const SHOTS = [
       const press = smooth(t, 0.4, 1.2) * (1 - smooth(t, 1.5, 2.1));
       const knob = f.radio.position.clone().setY(FLOOR + 0.24);
       pip.to = t < 1.7 ? knob : V(f.game.head.x - 0.2, f.game.head.y, f.game.head.z);
-      const near = pip.at(0.2, 0.32, 0.2).lerp(knob, press);
-      pip.pose(delta, { high: breathe(t, 2), mood: t < 1.7 ? 'calm' : 'happy', hands: { L: near, R: pip.at(-0.2, 0.3, 0.2) } });
+      const near = pip.at(-0.2, 0.32, 0.2).lerp(knob, press);
+      pip.pose(delta, { high: breathe(t, 2), mood: t < 1.7 ? 'calm' : 'happy', hands: { R: near, L: pip.at(0.2, 0.3, 0.2) } });
     }
     if (f.at(2.2)) f.think('“I’m not scared\nanymore.”', 2.4);
   }, end(f) { f.noise?.stop(); f.radio?.removeFromParent(); } },
@@ -146,7 +138,7 @@ const SHOTS = [
     const at = spot(-0.62, 0.72);
     f.kiki = f.hero({ ...at, y: FLOOR, heading: Math.atan2(MIDDLE.x - at.x, MIDDLE.z - at.z), who: KIKI, light: RIM });
     f.flower = f.kiki?.chimp.worn;
-    eyes(f, MIDDLE, spot(-0.34, 1), 0.86, -0.1);
+    eyes(f, MIDDLE, spot(-0.34, 1), 0.86 + SOFT / 2, -0.1);
   }, play(f, t, delta) {
     const { kiki, flower, game } = f;
     if (!kiki) return;
