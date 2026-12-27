@@ -418,7 +418,7 @@ export class Arsenal {
     const { bow, kite } = game;
     if (this.shown === 'arrows') while (me.arrows > bow.left) match.spend('you', 'arrows');
     if (!(me[this.held] > 0)) this.held = this.list.at(-1) ?? this.held;
-    const want = range.playing && me[this.held] > 0 ? this.held : null;
+    const want = range.playing && !range.handful && me[this.held] > 0 ? this.held : null; // handful er at høyre hånd har noe annet
     if (want !== this.shown && !(this.shown === 'rockets' && this.rockets.kick > 0 && range.playing)) this.swap(want);
     if (!me.shield && kite.level) kite.level = 0;
     const from = game.inVR && hands.R ? hands.R.position : game.head;

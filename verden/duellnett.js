@@ -89,7 +89,7 @@ class Pal {
 
 export class DuelNet extends Fellowship {
   constructor(range) {
-    super(range.game, { kind: 'duell', me: 'you', Pal, fits: isGround });
+    super(range.game, { kind: range.mode, me: 'you', Pal, fits: isGround });
     Object.assign(this, { range, streamed: 0, stated: 0, bolts: new WeakMap(), spots: new Map(), names: [] });
   }
 
@@ -121,7 +121,7 @@ export class DuelNet extends Fellowship {
   travel(ground) {
     const { range } = this;
     choose(ground.split(':')[0]);
-    range.game.startTrip('kart', { ...range.home, to: 'duell', ground, turn: 0 });
+    range.game.startTrip('kart', { ...range.home, to: range.mode, ground, turn: 0 });
   }
 
   // --- Det som kommer fra de andre ---

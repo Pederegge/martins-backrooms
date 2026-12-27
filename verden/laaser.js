@@ -25,7 +25,7 @@ export const LOCKS = {
   ting: { name: 'Be a thing', hint: 'Clap twice at a window face' },
   uendelig: { name: 'Endless halls', hint: 'Some yellow walls are fake' },
   bossjakt: { name: 'Boss rush', hint: 'Beat a boss. Not a scratch' },
-  ettliv: { name: 'One life', hint: 'Finish the story' },
+  sandbox: { name: 'Sandbox', hint: FIRST, first: true },
   retro: { name: 'The TV games', hint: 'Look in the crooked houses' },
   jungel: { name: 'The jungle', hint: 'Finish the story' },
 };

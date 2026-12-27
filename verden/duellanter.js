@@ -230,7 +230,7 @@ class Duellist extends Bot {
 // Alle apene som styres av spillet. range er kapittelet: find(), fire() og toss() gjør det samme for dem som for deg.
 export class Duellists extends Squad {
   constructor(range, door) {
-    super(range.game, range.group, { ...(range.bane.duel.guide && { guide: range.bane.duel.guide }), count: D.bots, door, Kind: Duellist, blind: (bot, at) => this.hidden(bot, at) });
+    super(range.game, range.group, { ...(range.bane.duel.guide && { guide: range.bane.duel.guide }), count: Math.max(range.many, range.most ?? 0), door, Kind: Duellist, blind: (bot, at) => this.hidden(bot, at) });
     Object.assign(this, { range, match: range.match, armed: true, ease: 1, aimed: new Map() });
     this.place.free = (x, z) => this.free(x, z);
   }
@@ -315,7 +315,7 @@ export class Duellists extends Squad {
   crew(delta) {
     const { net } = this.range;
     const { match } = this;
-    const room = D.bots - net.pals.length;
+    const room = Math.max(0, this.range.many - net.pals.length);
     if (net.company) this.shared = true;
     if (this.bots.length > room) {
       const looks = net.pals.map((p) => p.guest?.look?.ape);
@@ -465,6 +465,7 @@ export class Duellists extends Squad {
 
   // Hvem den går etter. Ingen får alle mot seg, og helst ikke du.
   target(b, seen) {
+    if (this.peace) return null; // i Sandbox, når dere bare leker
     const rivals = (f) => this.bots.filter((o) => o !== b && o.foe === f.id).length;
     const leader = this.match.leader?.id;
     const worth = (f) => 12 - gap(b, f.at) + (f.id === b.shotBy?.id ? 4 : 0) + (f.gold ? 6 * b.who.nerve : 0) + (f.id === leader ? 2 : 0) + (this.match.get(b.name).nemesis === f.id ? 3 : 0) - (!f.bot && rivals(f) >= D.onYou ? 9 : 0) + between(-3, 3);

@@ -19,7 +19,10 @@ export const OPTIONS = {
   monsteret: [count('rounds', 'ROUNDS', 4, 2, 4, 6)],
   uendelig: [time(100, 60, 100, 180), lives(3, 1, 3, 5, 9)],
   bossjakt: [lives(5, 1, 3, 5, 9)],
-  ettliv: [],
+  sandbox: [
+    { key: 'rules', name: 'RULES', of: ['play', 'bonks'], usual: 'play', say: (v) => ({ play: 'JUST PLAY', bonks: 'BONKS' })[v] }, count('apes', 'OTHER APES', 2, 0, 1, 2, 3),
+    { key: 'gravity', name: 'GRAVITY', of: ['earth', 'moon'], usual: 'earth', say: (v) => ({ earth: 'EARTH', moon: 'MOON' })[v] },
+  ],
 };
 
 const read = () => { try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; } };

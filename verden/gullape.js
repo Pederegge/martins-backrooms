@@ -42,17 +42,17 @@ export class Duel {
     Object.assign(this, { game, bane, clock: 0, cheers: 0, out: 0, clicked: false, last: null, ground: bane.duel, places: bane.duel.places, around: bane.duel.start, drift: V(0, 0, 0), was: null, prey: [], told: null });
     bane.raised = true; // banen er bygd, og nå gjelder høydene
     this.home = bane.things.find((t) => t.type === 'portal');
-    this.best = recordOf('duell').score ?? 0;
-    openList('duell');
+    this.best = recordOf(this.mode).score ?? 0;
+    if (this.mode === 'duell') openList('duell');
     setAside(quest);
     this.arm();
     setMood(bane.duel.mood);
     air.uDim.value = 1;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
-    this.match = new Match({ spots: bane.duel.pickups, on: (what, data) => { this.happens(what, data); this.net.told(what, data); } });
+    this.match = this.rules({ spots: bane.duel.pickups, on: (what, data) => { this.happens(what, data); this.net.told(what, data); } });
     this.me = this.match.join('you', 'You');
-    this.net = new DuelNet(this); // venner over nett
+    this.net = this.link(); // venner over nett
     this.marks = new Marks(this.group);
     this.gauge = new Gauge(game, this.group);
     this.sting = new Sting(game, this.group);
@@ -67,6 +67,15 @@ export class Duel {
     // Kulene spør her først om de har truffet noe, se impact i kampspill.js.
     this.impact = this.impact.bind(this);
   }
+
+  // Sandbox er bygd på denne, og har sitt eget av disse. Se sandkasse.js.
+  get mode() { return 'duell'; }
+
+  get many() { return D.bots; } // så mange aper styres av spillet
+
+  rules(how) { return new Match(how); }
+
+  link() { return new DuelNet(this); }
 
   // Bildet på kassene hentes, og lyset fra lampene regnes inn. Lyset kommer først etter at kapittelet er laget.
   async dress() {
@@ -583,7 +592,7 @@ export class Duel {
     const { game, match, me } = this;
     const { blaster, head } = game;
     this.clock += delta;
-    if (!blaster.owned) this.arm(); // oppdraget rydder våpnene når banen åpnes
+    if (!blaster.owned && !this.unarmed) this.arm(); // oppdraget rydder våpnene når banen åpnes
     air.uTime.value += delta;
     this.net.update(delta);
     this.look(delta);
@@ -616,7 +625,7 @@ export class Duel {
     this.marks.update(delta);
     this.sting.update(delta);
     if (this.later && (this.later.left -= delta) < 0) { game.say(this.later.words, 3); this.later = null; }
-    this.gauge.update(match.state === 'runde' && me.down <= 0, me, match.isGold('you'), this.arms?.list ?? [], this.arms?.held);
+    this.gauge.update(match.state === 'runde' && me.down <= 0 && !this.unarmed, me, match.isGold('you'), this.arms?.list ?? [], this.arms?.held);
     this.cheers = Math.max(0, this.cheers - delta);
     this.reads();
     this.sign.update(delta);

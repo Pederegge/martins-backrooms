@@ -40,7 +40,6 @@ export const LISTS = {
     { id: 'etasje6', text: 'Endless halls: floor 6', on: 'etasje', goal: 6, best: true, points: 70 },
     { id: 'bolge10', text: 'Gladiator: reach wave 10', on: 'bolge', goal: 10, best: true, points: 120, again: true },
     { id: 'tatt2', text: 'Be the monster: catch 25', on: 'tatt', goal: 25, points: 70, again: true },
-    { id: 'ettliv', text: 'One life: get home', on: 'levende', goal: 1, points: 300 },
   ],
   find: [
     { id: 'klem1', text: 'Get a hug from an ape', on: 'klem', goal: 1, points: 15 },

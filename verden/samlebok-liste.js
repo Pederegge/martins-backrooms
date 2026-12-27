@@ -42,6 +42,8 @@ const TROPHIES = {
   loype: ['Swing through the trees in under 0:45', (r) => r.time < 45], loype2: ['Take the high path in under 1:30', (r) => r.time < 90],
 };
 const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', loype: 'Vine Dash', loype2: 'Sky Dash' };
+// One life er byttet ut med Sandbox. Den som kom hjem med ett liv, har pokalen sin fortsatt, og ingen andre blir bedt om å ta den.
+const oneLife = () => noted('pokal-ettliv') || topOf('ettliv').some(TROPHIES.ettliv[1]);
 const KEPT = { scarf: ["Bo's scarf", 'He lost it in the yellow rooms.'], flower: ["Kiki's flower", 'Look in the grass by the crooked houses.'], glasses: ["Pip's glasses", 'Look inside the crooked houses.'], radio: ['The radio', 'Listen in the ruined city.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
 const SPOTS = { krone: ['Above the trees', 'Climb the giant tree in the big jungle. Then take the stairs.'], tretopp: ['The treetops', 'A gold portal behind a wrong picture.'], klosser: ['The blocks', 'A gold portal behind a wrong picture.'], lava: ['The smelter', 'A gold portal on the spaceship.'], jungel: ['The big jungle', 'The green light in the lobby.'] };
 const ROOMS = { 'martins-kart': 'Yellow rooms', havet: 'The sea', bum: 'Crooked houses', ruinbyen: 'Ruined city', oya: 'The island', romskip: 'The spaceship', tretopp: 'The treetops', klosser: 'The blocks', lava: 'The smelter' };
@@ -105,7 +107,7 @@ export const CHAPTERS = [
       ...PARTS.filter((p) => p.pack === pack.id).map((p) => once(`del-${p.kind}`, p.name, 'Look at the packs in the shop. Then build it in the jungle.')),
     ])),
   ] },
-  { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: [...Object.entries(TROPHIES).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {
+  { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: [...Object.entries(TROPHIES).filter(([key]) => key !== 'ettliv' || oneLife()).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {
     // Pokalen er din for alltid, også når runden faller ut av lista over de fem beste.
     icon: 'pokal', lock: key, have: () => Number(noted(`pokal-${key}`) || (key === 'monsteret' && noted('pokal-gjemsel')) || (topOf(key).some(good) && (note(`pokal-${key}`), true))),
   })), ...part('BADGES', Object.entries(FEATS).map(([key, { name, hint, icon }]) => once(`merke-${key}`, name, `${hint}.`, { icon })))] },
@@ -116,7 +118,7 @@ export const TOTAL = ALL.reduce((n, i) => n + i.of, 0);
 export const countOf = (chapter) => chapter.items.reduce((n, i) => n + Math.min(i.of, i.have()), 0);
 export const sizeOf = (chapter) => chapter.items.reduce((n, i) => n + i.of, 0);
 // Alt som kan skrives ned: tingene, og hver av dem det er flere av.
-export const KNOWN = new Set(ALL.flatMap((i) => [i.id, ...(i.each ?? [])]));
+export const KNOWN = new Set(['pokal-ettliv', ...ALL.flatMap((i) => [i.id, ...(i.each ?? [])])]);
 export const countAll = () => CHAPTERS.reduce((n, c) => n + countOf(c), 0);
 
 // Premiene er tingene i varer.js med book. Er alt samlet, blir selve boka av gull.

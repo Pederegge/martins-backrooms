@@ -7,7 +7,6 @@ import { CELL, LOBBY, SIZE } from './bane.js';
 import { onChange, paint } from './figurer.js';
 import * as look from './flater.js';
 import { firstVisit, hintOf, isGift, isOpen } from './laaser.js';
-import { PLACES, readTrip } from './lagret.js';
 import { MODES } from './moduser.js';
 import { NOBODY } from './navn.js';
 import { LEVELS } from './nivaa.js';
@@ -291,6 +290,7 @@ export class Gates {
 
   drawScores({ key, css }, w, h) {
     const { pen } = this;
+    if (key === 'sandbox') { this.drawIdeas(css, w, h); return; }
     const list = LISTS[key];
     const rows = topOf(key);
     const latest = latestRound(key);
@@ -314,9 +314,21 @@ export class Gates {
       } else words(pen, i || rows.length ? String(i + 1) : 'BE THE FIRST!', i || rows.length ? 40 : w / 2, mid, i ? 46 : 50, i || rows.length ? '#4a5658' : GOLD, { align: 'center' });
       top += tall;
     }
-    const going = key === 'ettliv' && PLACES[readTrip(true)?.map];
-    const note = going ? `CONTINUE: ${going.toUpperCase()}` : isGift(key) && !rows.length ? 'NEW! TRY IT' : '';
+    const note = isGift(key) && !rows.length ? 'NEW! TRY IT' : '';
     if (note) words(pen, note, w / 2, h - 28, 34, '#ffc46a', { align: 'center', room: w - 30 });
+  }
+
+  // I Sandbox er det ingen poeng. Der står det hva du kan gjøre.
+  drawIdeas(css, w, h) {
+    const { pen } = this;
+    words(pen, 'JUST PLAY', w / 2, 38, 46, css, { align: 'center' });
+    ['GIANT TOYS', 'TAME MONSTERS', 'ALL THE WEAPONS', 'MOON JUMPS'].forEach((idea, i) => {
+      const top = 72 + i * 103;
+      pen.fillStyle = i % 2 ? '#101516' : '#161c1e';
+      pen.fillRect(12, top + 3, w - 24, 97);
+      words(pen, idea, w / 2, top + 51, 50, ['#ffd21f', '#8fe08a', '#ff9a4a', '#9ec8ff'][i], { align: 'center', room: w - 60 });
+    });
+    if (isGift('sandbox')) words(pen, 'NEW! TRY IT', w / 2, h - 28, 34, '#ffc46a', { align: 'center', room: w - 30 });
   }
 
   dispose() {
