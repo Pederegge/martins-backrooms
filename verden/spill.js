@@ -397,7 +397,9 @@ export class Game {
 
   // Må kalles rett fra et knappetrykk, ellers sier nettleseren nei.
   async enterVR(bane) {
-    const session = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
+    const early = window.appStart; // i appen er vi alt inne, se vrstart.js
+    const session = early?.session ?? await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
+    if (early) early.session = null;
     session.addEventListener('visibilitychange', () => this.setAsleep(session.visibilityState !== 'visible'));
     session.addEventListener('end', () => {
       this.close();
@@ -415,6 +417,7 @@ export class Game {
     // Null betyr at brillene ikke har meldt fra hvor hodet er ennå. step() venter på det.
     this.camera.position.set(0, 0, 0);
     this.placed = false;
+    early?.stop();
     await this.renderer.xr.setSession(session);
     this.entering = false;
     // Quest 2 holder 72 bilder i sekundet. Da får den mest tid på hvert bilde.

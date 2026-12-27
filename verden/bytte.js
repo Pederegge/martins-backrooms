@@ -6,6 +6,8 @@ import { centre, shuffled } from './ganger.js';
 import { CATCH } from './lett.js';
 import { Bot, Squad, between, gap } from './medspillere.js';
 
+// Vennene over nett er med som apene, se Pal i monsternett.js. Leder en av dem, tenker apene der, og her gjør de bare det samme.
+
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // nord, øst, sør og vest
 const HOLD = 0.35;       // så langt inn fra midten av ruta står de, bort fra forhenget
 const NOTICE = 6.5;      // så nær må du være før en som ikke er skjult, legger på sprang
@@ -18,6 +20,8 @@ const LUCK = 0.55;       // og så ofte får den tak når den prøver
 const SIGHT = 9;         // så langt ser de på laget ditt
 const TURNS = 1.7;       // sekunder det tar å bli med på laget
 const NEVER = 1e9;
+const NOISY = 0.3;       // så mye kan en venn røre seg mens det snuser
+const SOUNDS = { 'sjimp-klynk': [1.2, 3.5], 'sjimp-klynk2': [1.2, 3.5], 'sjimp-skrik': [1.1, 5], 'sjimp-skrik2': [1.1, 5] }; // hvor høyt, og hvor langt det bærer
 // Monstrene de kan velge. Figurene er laget for å gå i trange ganger.
 export const BEASTS = ['vanlig', 'liten', 'stor', 'sag', 'kryper', 'hornet', 'sagmann'];
 
@@ -87,8 +91,12 @@ export class Prey extends Squad {
   }
 
   get hunting() { return this.chapter.state === 'jakt'; }
-  get left() { return this.bots.filter((b) => !b.team && !b.beast); }
+  get net() { return this.chapter.net; }
+  get pals() { return this.net.pals.filter((p) => p.here); }
+  get everyone() { return [...this.bots, ...this.pals]; }
+  get left() { return this.everyone.filter((b) => !b.team && !b.beast); }
   get team() { return this.bots.filter((b) => b.team); }
+  // Apene i spillet som går her på egne bein.
   get walkers() { return this.bots.filter((b) => !b.beast); }
 
   // Den som gjemmer seg bak dette forhenget.
@@ -98,17 +106,36 @@ export class Prey extends Squad {
   get threats() {
     if (!this.hunting) return [];
     const { chapter } = this;
-    return [...(chapter.beast ? [this.game.head] : []), ...chapter.seekers.filter((s) => s.monster.sunk < 0.5).map((s) => s.hunter), ...this.team.filter((b) => b.awake)];
+    return [...(chapter.beast ? [this.game.head] : []), ...chapter.seekers.filter((s) => s.monster.sunk < 0.5).map((s) => s.hunter), ...this.team.filter((b) => b.awake), ...this.pals.filter((p) => p.team)];
   }
 
   // Er det nok aper hentet til å begynne?
-  get ready() { return this.fetched || this.bots.length >= CATCH.apes; }
+  get ready() { return this.fetched || this.bots.length >= this.room; }
+
+  // Så mange aper er det plass til. En venn tar plassen til en av dem.
+  get room() { return CATCH.apes - this.net.pals.length; }
+
+  // En ape lager lyd, og vennene hører den også.
+  sounds(b, name) {
+    if (!(name in SOUNDS)) return;
+    const [level, reach] = SOUNDS[name];
+    this.game.sound.from(name, [b.x, 0.9, b.z], { level, rate: b.rate + 0.1 * Math.random(), reach });
+    if (this.net.leads && this.net.company) this.net.tell('lyd', { b: b.id, n: name });
+  }
+
+  // Forhenget skjelver når den bak det er redd.
+  shiver(b, near) {
+    const fear = clamp(1.3 - near / 5 - 0.5 * b.who.nerve, 0, 1);
+    if (b.nook) b.nook.shiver = near < 6 ? (0.004 + 0.02 * fear) * (1 + Math.sin(b.time * (7 + 12 * fear))) : 0.006 * b.who.restless * (1 + Math.sin(b.time * 3)) * Math.max(0, Math.sin(b.time * 0.6)) ** 3;
+    return fear;
+  }
 
   // --- I startrommet, mens alle velger ---
 
   // De kommer inn én om gangen den første gangen.
   arrive(delta) {
-    if (!this.waiting?.length || (this.next = (this.next ?? 0) - delta) > 0) return null;
+    if (this.bots.length > this.room) { const b = this.bots.at(-1); this.part(b); this.chapter.hunt.drop(b.id); return null; }
+    if (!this.waiting?.length || this.bots.length >= this.room || (this.next = (this.next ?? 0) - delta) > 0) return null;
     this.next = 0.5;
     const b = this.admit();
     if (b) this.home(b, this.bots.length - 1);
@@ -171,9 +198,9 @@ export class Prey extends Squad {
     for (const b of this.bots) if (!apes.includes(b)) { b.leave(); Object.assign(b, { state: 'teller', team: false, beast: false }); }
   }
 
-  // away setter den et stykke unna stedet den vil gjemme seg.
+  // away setter den et stykke unna stedet den vil gjemme seg. Uten plan finner den et sted selv.
   start(b, plan, away) {
-    const steps = this.steps(plan.at);
+    const steps = away && this.steps(plan.at);
     const far = (p) => steps[cellIndex(Math.floor(p.x / CELL), Math.floor(p.z / CELL))];
     const from = !away ? null : shuffled(this.inside).find((p) => far(p) > 2 && far(p) < 7 && this.free(p.x, p.z) && (!this.hunting || this.bane.wallsBetween(p.x, p.z, this.game.head.x, this.game.head.z))) ?? plan.at;
     if (from) Object.assign(b.chimp, { x: from.x, z: from.z, heading: Math.random() * 6 });
@@ -194,6 +221,7 @@ export class Prey extends Squad {
       b.shown = Math.max(0, b.shown - delta);
       b.secret = !b.team && b.safe;
       this.draw(b, delta, head);
+      if (!this.net.leads) { this.net.puppet(b, delta); if (b.state === 'gjemt') this.shiver(b, Math.min(99, ...this.threats.map((t) => gap(t, b)))); this.colour(b, delta, head); continue; }
       b.update(delta, head, this.want(b, delta) ?? { x: b.x, z: b.z, act: b.state === 'flykter' && b.pause <= 0 ? 'freeze' : undefined });
       this.colour(b, delta, head);
     }
@@ -235,7 +263,13 @@ export class Prey extends Squad {
   }
 
   // Har den nerver til å stå stille mens det snuser? Svarer ja når den røper seg.
-  sniffed(b, delta, limit) {
+  sniffed(b, delta, limit, time) {
+    // En venn må stå stille, akkurat som du.
+    if (b.pal) {
+      if (time < delta * 2) b.noise = 0;
+      if (time > 1) b.noise = Math.max(0, b.noise + delta * (1.6 * Math.max(0, b.pace - 0.2) + 0.5 * Math.max(0, b.wave - 0.45) - 0.08));
+      return b.noise > NOISY;
+    }
     b.nerves ||= Math.random() < 0.35 + 0.45 * (1 - b.who.nerve) + 0.25 * b.who.restless * Math.random() ? between(0.35, 0.95) * limit : NEVER;
     b.sniffs = (b.sniffs ?? 0) + delta;
     if (b.sniffs < b.nerves) return false;
@@ -273,8 +307,7 @@ export class Prey extends Squad {
     b.peep -= delta;
     if (b.peep > 0) return;
     b.peep = between(...PEEPS) * (this.left.length > 1 ? 1 : 0.5);
-    const at = [b.x, 0.9, b.z];
-    if (gap(b, this.game.head) < SHOWN) this.game.sound.from(Math.random() < 0.5 ? 'sjimp-klynk' : 'sjimp-klynk2', at, { level: 1.2, rate: b.rate + 0.1 * Math.random(), reach: 3.5 });
+    this.sounds(b, Math.random() < 0.5 ? 'sjimp-klynk' : 'sjimp-klynk2');
     // De på laget ditt hører det også, men ikke helt nøyaktig hvor det kom fra.
     for (const o of this.team) if (!o.known && gap(o, b) < 9 && Math.random() < 0.3 + 0.5 * o.who.wits) o.goal = shuffled(this.places).sort((p, q) => gap(p.at, b) - gap(q.at, b))[Math.random() < o.who.wits ? 0 : 1];
   }
@@ -310,8 +343,7 @@ export class Prey extends Squad {
     const near = risk?.near ?? 99;
     const heard = b.notices('lyd', near < LISTENS, delta) && Boolean(risk);
     b.feeling = heard ? (b.who.nerve > 0.85 ? 'busy' : near < 3 ? 'horror' : 'scared') : this.hunting ? 'calm' : 'happy';
-    const fear = clamp(1.3 - near / 5 - 0.5 * b.who.nerve, 0, 1);
-    if (nook) nook.shiver = near < 6 ? (0.004 + 0.02 * fear) * (1 + Math.sin(b.time * (7 + 12 * fear))) : 0.006 * b.who.restless * (1 + Math.sin(b.time * 3)) * Math.max(0, Math.sin(b.time * 0.6)) ** 3;
+    const fear = this.shiver(b, near);
     // Noen drar forhenget til side, eller nervene ryker.
     if (nook && ((heard && near < b.jumpy) || (nook.open > 0.4 && near < 1.7 && b.notices('funnet', true, delta)))) { this.bolt(b, risk); return null; }
     if (!nook && risk && b.notices('fare', risk.seen && near < NOTICE + (b.tease ? 2.5 : 0), delta)) {
@@ -352,12 +384,11 @@ export class Prey extends Squad {
 
   // Den legger på sprang.
   bolt(b, risk) {
-    const { game } = this;
     const stiff = 0.45 * (1 - b.who.nerve) * Math.random();
     b.former = b.plan;
     b.forget();
     Object.assign(b, { state: 'flykter', feeling: 'horror', sneaks: false, looks: 0, trip: between(1.5, 5) + 2 * b.who.nerve, again: 1.2, through: false });
-    game.sound.from(Math.random() < 0.5 ? 'sjimp-skrik' : 'sjimp-skrik2', [b.x, 1, b.z], { level: 1.1, rate: b.rate, reach: 5 });
+    this.sounds(b, Math.random() < 0.5 ? 'sjimp-skrik' : 'sjimp-skrik2');
     if (stiff > 0.15) b.stop('freeze', stiff, { fear: 1, to: risk ? V(risk.at.x, 1.2, risk.at.z) : null });
     b.plan = this.escape(b);
   }
@@ -411,25 +442,28 @@ export class Prey extends Squad {
     return { x: plan.at.x, z: plan.at.z, close: 0.2, speed: this.pace(b) + (CATCH.tired - this.pace(b)) * worn };
   }
 
-  // Brølet. De skvetter, og et øyeblikk skinner de gjennom veggene. De på laget ditt svarer.
-  roar(reach, shows) {
-    const { head } = this.game;
-    for (const b of this.bots) {
-      const far = gap(b, head);
-      if (b.team) { if (far < reach && !b.known && b.awake) b.stop('beat', between(0.9, 1.4)); continue; }
+  // Brølet. De skvetter, og et øyeblikk skinner de gjennom veggene. De på laget ditt svarer. at er stedet det kom fra, og en annens brøl viser deg ingenting.
+  roar(reach, shows, at = this.game.head) {
+    const mine = at === this.game.head;
+    for (const b of this.everyone) {
+      if (b.beast) continue;
+      const far = gap(b, at);
+      if (b.team) { if (!b.pal && far < reach && !b.known && b.awake) b.stop('beat', between(0.9, 1.4)); continue; }
       if (far > reach && this.left.length > 1) continue; // den siste hører deg overalt
-      b.shown = shows;
+      if (mine) b.shown = shows;
+      if (b.pal || !this.net.leads) continue;
       b.peep = 0.35 + 0.05 * far + 0.4 * Math.random();
-      if (b.state === 'gjemt' && far < 5 && Math.random() < 0.6 * (1 - b.who.nerve)) this.bolt(b, { at: head, near: far });
+      if (b.state === 'gjemt' && far < 5 && Math.random() < 0.6 * (1 - b.who.nerve)) this.bolt(b, { at, near: far });
     }
   }
 
   // Den nærmeste klynker og skinner et øyeblikk gjennom veggene.
   giveAway(shows) {
     const { head } = this.game;
-    const b = this.left.sort((p, q) => gap(p, head) - gap(q, head))[0];
+    const b = this.left.sort((p, q) => Boolean(p.pal) - Boolean(q.pal) || gap(p, head) - gap(q, head))[0];
     if (!b) return;
     b.shown = shows;
+    if (b.pal) return; // en venn lyser bare
     this.game.sound.from('sjimp-klynk2', [b.x, 0.9, b.z], { level: 1.6, rate: b.rate, reach: 8 });
   }
 
