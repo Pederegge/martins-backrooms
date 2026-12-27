@@ -5,16 +5,17 @@ import { chatter, readyVoices } from './venneprat.js';
 const [BO, KIKI, PIP] = [0, 1, 2];
 // [teksten, sekunder, og hvem som ler eller sier noe rett etterpå]
 const STORIES = {
-  hvem: [['Look, that is you!\nBlue, brave and a bit silly.', 3.3], ['I am Mango.\nI do the talking!', 2.7, 'mango', 'latter']],
-  kiki: [['That is Kiki. She hugs first\nand asks questions later.', 3, KIKI, 'latter'], ['Hey, are you blushing?', 2.2, 'mango', 'latter']],
-  bo: [['That is Bo. He lifts rocks\nthe way I lift peanuts.', 3, BO, 'jubel'], ['I let him win. Every time.', 2.2, BO, 'latter']],
-  oasen: [['You four grew up here!', 2.4, BO, 'latter']],
-  folg: [['Follow your friends!', 2.2, PIP, 'kom']],
+  hvem: [['Look, that is you!', 2.2], ['And I am Mango!', 2, 'mango', 'latter']],
+  // Turen med vennene: én kort ting om gangen, og bare det du skal gjøre nå.
+  folg: [['Follow your friends!', 2.5, KIKI, 'kom']],
   sprett: [['Bounce!', 1.8, KIKI, 'jubel']],
-  sving: [['Grab the vine and swing!', 2.6, KIKI, 'kom']],
-  pip: [['Pip is your best friend.\nHe can fix anything!', 2.8, PIP, 'latter']],
-  topp: [['Wow. Look at that!', 2.4, 'deg', 'undring'], ['All of this is home.', 2.8, KIKI, 'undring']],
-  klem: [['You four always stick together.', 2.8, PIP, 'latter'], ['No matter what.\nThat is the only rule.', 3.2, BO, 'latter']],
+  sving: [['Grab the vine\nand swing!', 2.4, PIP, 'jubel']],
+  kiki: [['That is Kiki.\nShe hugs first!', 2.6, KIKI, 'latter']],
+  bo: [['That is Bo.\nNobody is stronger!', 2.6, BO, 'jubel']],
+  pip: [['That is Pip, your best friend.\nHe can fix anything.', 2.8, PIP, 'hei']],
+  oasen: [['The lagoon!\nLast one in smells like Bo!', 2.8, BO, 'latter']],
+  topp: [['Wow. Look at that!', 2.2, 'deg', 'undring'], ['All of this is home.', 2.4, KIKI, 'undring']],
+  klem: [['You four always\nstick together.', 2.8, PIP, 'latter']],
   ufo: [['What is THAT?', 1.6, PIP, 'redd', 'redd'], ['That is not the moon!', 1.6, BO, 'redd', 'redd']],
   'kiki-ting': [['Look! The flower from\nKiki\'s hair.', 2.6, null, null, 'urolig'], ['She was just here!', 2.2, null, null, 'urolig']],
   nokkel: [['I do not know where we are.\nI want to go home.', 2.8, null, null, 'urolig'], ['Watch out for monsters.\nHurry, so we can save Kiki!', 3, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
