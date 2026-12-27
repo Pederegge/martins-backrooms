@@ -64,7 +64,7 @@ onFresh(() => { mine = null; version++; });
 
 const left = { nugget: () => TOTAL - foundAll(), banan: () => mine.bananas ?? Infinity, sted: () => PLACES - mine.places.length };
 // Det du blir bedt om, må være åpent. Her står det som hører til noe som kan være låst.
-const NEEDS = { treff: 'kokos', bolge: 'gladiator', tv: 'retro', ting: 'ting', boss: 'bossjakt', etasje: 'uendelig', overlevd: 'overlev', levende: 'ettliv', sanket: 'jungel', bygd: 'jungel', banan: 'jungel', lop: 'jungel' };
+const NEEDS = { treff: 'kokos', bolge: 'gladiator', tv: 'retro', ting: 'ting', boss: 'bossjakt', etasje: 'uendelig', overlevd: 'overlev', sanket: 'jungel', bygd: 'jungel', banan: 'jungel', lop: 'jungel' };
 const possible = (t) => (left[t.on]?.() ?? Infinity) >= t.goal && (!NEEDS[t.on] || isOpen(NEEDS[t.on]));
 
 // Finner neste oppgave i lista. but er den som nettopp var framme.

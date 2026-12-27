@@ -186,6 +186,7 @@ export class Arms {
     this.velocity = new THREE.Vector3();
     this.move = new THREE.Vector3();
     this.boost = 1;
+    this.pull = 1; // hvor hardt du dras ned. Månehoppet i Sandbox er lavere
     this.spring = 1; // hvor høyt figuren du er, hopper, se figurer.js
     this.reset();
   }
@@ -438,7 +439,7 @@ export class Arms {
       } else if (swimming && jump) this.surge(above);
       else if (swimming && above < 0.05) glide.y = Math.max(glide.y * Math.exp(-2.5 * delta), Math.min(2, haul)); // vannet bærer deg også når du holder i noe
       else if (follows) glide.y = -Math.min(DOWNHILL, over / delta);
-      else if (!grounded || glide.y > 0) glide.y = Math.max(-FALLS, glide.y - GRAVITY * delta);
+      else if (!grounded || glide.y > 0) glide.y = Math.max(-FALLS, glide.y - GRAVITY * this.pull * delta);
     }
     this.move.copy(glide).multiplyScalar(delta);
     // Armene senker deg bare rolig ned igjen dit de løftet deg fra. Ut over en kant er det ingenting som holder deg, og da faller du.
