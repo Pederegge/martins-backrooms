@@ -443,7 +443,9 @@ export class Pals {
 
   // --- Hattene ---
 
+  // Hattene henger i garderoben, og dit går de ikke.
   freeHat() {
+    if (this.lobby.hats.root.parent !== this.lobby.group) return null;
     const { lent } = this.lobby.hats;
     return pick(HATS.filter((h) => open(h) && h.kind !== chosenHat() && !lent.has(h.kind)))?.kind;
   }

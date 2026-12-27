@@ -2,7 +2,7 @@
 // Du velger i garderoben (garderobe.js), ved portalene og i rommet bak speilet. Alle tre bruker det som står her.
 //
 // En figur er låst til du har møtt den. Monstrene møter du når de jager deg eller når du slår dem, og vennene når du har funnet dem i historien.
-// I historien og i Ett liv er du alltid deg selv.
+// I historien er du alltid deg selv.
 import { ADMIN } from './familie.js';
 import { onFresh } from './friskt.js';
 import { note, noted } from './funn.js';
@@ -13,6 +13,7 @@ import { CELL, COLUMNS, SHOWN } from './samlebok-bilder.js';
 import { MONSTERS } from './slagene.js';
 import { TESTING } from './tester.js';
 import { KINDS } from '../monstre/monster.js';
+import { BeastPowers, powerOf } from '../monstre/monsterevner.js';
 import { APES, PALS, allowPal, apeFile, chooseApe, choosePal, chosenPal, homeApe } from '../monstre/valgt.js';
 
 const STORE = `chimps.figur${TESTING ? '.test' : ''}`;
@@ -42,8 +43,8 @@ const BODIES = {
   stor: STRONG, kriger: STRONG, skjold: STRONG, hornet: STRONG, kjempe: STRONG, golemboss: STRONG, krabbeboss: STRONG, titan: STRONG, sagboss: STRONG, skjoldboss: STRONG, mutantboss: STRONG, kjempeboss: STRONG, bamseboss: STRONG,
 };
 export const bodyOf = (id) => ({ ...PLAIN, ...BODIES[id] });
-// Det samme med ord.
-export const giftOf = (id) => ({ [FAST.speed]: 'FAST' })[bodyOf(id).speed] ?? (bodyOf(id).jump > 1 ? 'JUMPS HIGH' : bodyOf(id).hit > 1 ? 'HITS HARD' : '');
+// Det samme med ord. For monstrene er det evnen.
+export const giftOf = (id) => powerOf(id)?.name ?? ({ [FAST.speed]: 'FAST' })[bodyOf(id).speed] ?? (bodyOf(id).jump > 1 ? 'JUMPS HIGH' : bodyOf(id).hit > 1 ? 'HITS HARD' : '');
 
 export const FIGURES = [
   ...[...APES, ...PALS].map((id) => ({ id, name: NAMES[id], side: 'good', pal: PALS.includes(id) })),
@@ -160,7 +161,7 @@ export function paint(pen, id, x, y, size, { open = isFree(id) } = {}) {
 
 // Gir deg kroppen du har valgt der du kan ha den, og følger med på hvem du møter. Spillet har én av denne, og den kalles i hvert bilde.
 export class Cast {
-  constructor(game) { Object.assign(this, { game, wait: 0, bane: null, wore: null, on: false, hush: 0 }); }
+  constructor(game) { Object.assign(this, { game, wait: 0, bane: null, wore: null, on: false, hush: 0, powers: new BeastPowers(game) }); }
 
   // Hva du kan være her: { good, bad }.
   get here() {
@@ -210,6 +211,7 @@ export class Cast {
 
   update(delta) {
     this.hush = Math.max(0, this.hush - delta);
+    this.powers.update(delta);
     this.wait -= delta;
     if (this.wait > 0 || !this.game.me || this.game.travelling) return;
     this.wait = EVERY;
@@ -235,18 +237,14 @@ export class Cast {
     news.length = 0;
   }
 
-  // Ropet ditt, når du trykker på knappen for evner og ikke har noen.
-  roar() {
+  // Knappen for evner når du ikke har noen selv: monsteret bruker sin, og apen roper.
+  act() {
     const { game } = this;
+    if (this.on) { this.powers.use(read().beast); return; }
     if (this.hush > 0 || !game.sound) return;
     this.hush = ROARS;
-    const id = this.on ? read().beast : chosen();
-    if (this.on) {
-      game.flat('hyl2', 0.7, Math.min(1.6, Math.max(0.5, KINDS[id]?.pitch ?? 0.7)));
-      game.shudder?.(0.8, 420);
-    } else {
-      game.sound.once(PALS.includes(id) ? `venn-${id}-latter1` : 'sjimp-glad');
-      game.shudder?.(0.35, 120);
-    }
+    const id = chosen();
+    game.sound.once(PALS.includes(id) ? `venn-${id}-latter1` : 'sjimp-glad');
+    game.shudder?.(0.35, 120);
   }
 }
