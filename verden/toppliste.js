@@ -7,6 +7,7 @@ import { PLACES } from './lagret.js';
 import { BOSSES, CATCH, DEEPER, DUEL_NAME, ORDER } from './lett.js';
 import { clock, recordOf } from './moduser.js';
 import { NOBODY, ask, playing } from './navn.js';
+import { begins, earnedLevel } from './nivaa.js';
 import { round as reward } from './oppgaver.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 
@@ -98,6 +99,8 @@ export const leads = () => crowns().has(playing());
 export function enter(key, round) {
   const { order, good } = LISTS[key];
   if (!good(round)) return 0;
+  round = { ...round, level: earnedLevel() };
+  begins();
   const [first] = topOf(key);
   reward(key, round, Boolean(first) && order(round, first) < 0);
   const row = { ...round, ape: chosenApe(), at: Date.now() };

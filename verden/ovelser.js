@@ -1,23 +1,12 @@
 // Øvelsene i jungelen: en banan å ta, og to lysende hender som viser hvordan du beveger deg.
 import * as THREE from 'three';
 import { CURTAIN, LOG } from './jungel.js';
-import { isOpen } from './laaser.js';
-import { GLOWING, canvasTexture, shader, solid } from './kosmos.js';
-import { Buttons } from './knapper.js';
+import { GLOWING, shader, solid } from './kosmos.js';
 import { ghost, handShape } from './viserhender.js';
 
 const PATIENCE = [20, 12, 22, 26]; // sekunder før du får gå videre uten bananen
 const PRESSES = 45;            // og så lenge venter den i brillene på at du trykker på hoppeknappen
 const AFTER = 0.1;             // sekunder etter at du er framme ved løvet, før det lukker seg rundt deg
-const ANSWER = 25;             // svarer du ikke, begynner øvelsene
-// Det første du velger når du ikke er ny. go er dit du skal: turen med vennene dine, den store jungelen eller rett til lobbyen.
-const CHOICES = [
-  { go: 'learn', words: ['PLAY', 'THE START'], ink: '#ffd257', colour: '#ffc83a' },
-  { go: 'jungle', words: ['PLAY IN', 'THE JUNGLE'], ink: '#7dffb0', colour: '#35e07a' },
-  { go: 'lobby', words: ['SKIP TO', 'THE LOBBY'], ink: '#8fd0ff', colour: '#3aa0ff' },
-];
-const WIDE = 960;
-const across = (i, many) => (i - (many - 1) / 2) * 0.31; // meter fra midten av skiltet
 const PAST = 1;                // meter forbi, så teller det også. Den som løper fra bananen, skal ikke løpe fra vennene sine
 const AGAIN = 9;               // så ofte kommer beskjeden på nytt
 const smooth = THREE.MathUtils.smoothstep;
@@ -46,8 +35,7 @@ function bananaShape() {
 }
 
 export class Lessons {
-  // Er du helt ny, er det ingenting å velge. Da begynner det bare.
-  constructor(game, bane, group, fresh = false) {
+  constructor(game, bane, group) {
     Object.assign(this, { game, bane, now: 0, time: 0, clock: 0, told: 99, eaten: 0 });
     this.banana = new THREE.Mesh(bananaShape(), solid('#ffcf2a', { light: [0.75, 0.6, 0.35], shine: 0.9, glow: 0.35 }));
     this.halo = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), shader({ uShow: { value: 1 } }, `uniform float uShow; void main() {
@@ -67,82 +55,8 @@ export class Lessons {
     this.group.add(this.banana, this.halo, ...this.hands);
     group.add(this.group);
     this.turn = 0;
-    if (fresh) this.answer = 'learn'; else this.ask();
   }
 
-  // Først får du velge. Den store jungelen står der bare når den er låst opp.
-  ask() {
-    const { pen, map } = canvasTexture(WIDE, 440);
-    pen.fillStyle = '#17120c';
-    pen.fillRect(0, 0, WIDE, 440);
-    pen.strokeStyle = '#8a7347';
-    pen.lineWidth = 8;
-    pen.strokeRect(14, 14, WIDE - 28, 412);
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    pen.fillStyle = '#f1e6cc';
-    pen.font = '800 62px system-ui, sans-serif';
-    pen.fillText('What do you want to do?', WIDE / 2, 78, WIDE - 80);
-    const board = new THREE.Group();
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.44), new THREE.MeshBasicMaterial({ map }));
-    board.add(sign);
-    const { game } = this;
-    this.choices = CHOICES.filter(({ go }) => go !== 'jungle' || isOpen('jungel'));
-    this.choice = new Buttons(game, this.choices.map(({ words, ink, colour }, i, { length }) => {
-      const x = WIDE / 2 + across(i, length) * 1000;
-      pen.fillStyle = ink;
-      pen.font = '800 44px system-ui, sans-serif';
-      words.forEach((word, k) => pen.fillText(word, x, 296 + 48 * k, 280));
-      if (!game.inVR) {
-        pen.font = '600 28px system-ui, sans-serif';
-        pen.fillStyle = '#b9a888';
-        pen.fillText(`press ${i + 1}`, x, 396);
-      }
-      const material = solid(colour, { light: [0.7, 0.6, 0.4], shine: 1, glow: 0.35 });
-      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.056, 0.05, 24), material);
-      const place = new THREE.Vector3(across(i, length), 0.035, 0.035);
-      mesh.rotation.x = Math.PI / 2;
-      mesh.position.copy(place);
-      board.add(mesh);
-      return { mesh, material, place, down: 0, wall: true };
-    }), 0.11);
-    this.board = board;
-    this.boardMap = map;
-    board.visible = false;
-    this.group.parent.add(board);
-    this.group.visible = false;
-  }
-
-  // Skiltet henger foran deg til du svarer eller går din vei.
-  choose(delta) {
-    const { game, board } = this;
-    this.waited = (this.waited ?? 0) + delta;
-    if (this.waited < 1) return;
-    if (!board.visible) {
-      const away = game.inVR ? 0.62 : 1.05;
-      const level = Math.hypot(game.forward.x, game.forward.z) || 1;
-      board.position.set(game.head.x + (game.forward.x / level) * away, game.head.y - (game.inVR ? 0.22 : 0.05), game.head.z + (game.forward.z / level) * away);
-      board.lookAt(game.head.x, board.position.y, game.head.z);
-      board.visible = true;
-      this.choice.clicked = false;
-    }
-    let answer = this.choice.read();
-    this.choice.spring(delta);
-    if (answer < 0 && (this.waited > ANSWER || Math.hypot(game.head.x - board.position.x, game.head.z - board.position.z) > 2.6)) answer = 0;
-    if (answer < 0) return;
-    game.sound.once('knapp');
-    this.close();
-    this.answer = this.choices[answer].go;
-    if (this.answer === 'learn') this.group.visible = true;
-  }
-
-  close() {
-    if (!this.choice) return;
-    this.choice.dispose();
-    this.boardMap.dispose();
-    this.board.removeFromParent();
-    this.choice = null;
-  }
   get done() { return this.now >= LESSONS.length && this.free > AFTER; }
 
   spot(l = LESSONS[this.now]) { return new THREE.Vector3(l.x, this.bane.earthAt(l.x, l.z) + l.up, l.z); }
@@ -150,8 +64,7 @@ export class Lessons {
   update(delta) {
     const { game } = this;
     this.clock += delta;
-    if (this.done) { this.group.visible = false; this.close(); return; }
-    if (this.choice) { this.choose(delta); return; }
+    if (this.done) { this.group.visible = false; return; }
     if (this.now >= LESSONS.length) { this.free = (this.free ?? 0) + delta; this.group.visible = false; return; }
     const l = LESSONS[this.now];
     if (this.hold) { this.group.visible = false; return; } // Bo rydder veien først

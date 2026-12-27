@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, cellIndex } from './bane.js';
 import { DUEL as D } from './lett.js';
+import { rules } from './nivaa.js';
 import { Bot, Squad, between, gap } from './medspillere.js';
 import { Furniture } from './moebler.js';
 import { litMaterial } from '../monstre/figur.js';
@@ -392,7 +393,7 @@ export class Duellists extends Squad {
       const { weapon } = b;
       // Helt inntil slår den. Har den et sverd eller en hammer og er modig nok, løper den mot deg for å få brukt det.
       if (far < D.melee.reach && b.load <= 0.5 && this.clear(b, foe.at) && this.fair(b, foe)) {
-        b.load = between(...D.rest) * (weapon === 'hammer' ? 1.3 : 0.9);
+        b.load = between(...D.rest) * (weapon === 'hammer' ? 1.3 : 0.9) * (foe.bot ? 1 : rules().pause);
         b.stop('smack', D.melee.ready + 0.45, { foe: foe.id, with: weapon });
         return null;
       }
@@ -401,7 +402,7 @@ export class Duellists extends Squad {
         return { x: foe.at.x, z: foe.at.z, close: 1, speed: b.who.speed * 1.15, look: foe.chest };
       }
       if (b.load <= 0 && this.clear(b, foe.at) && this.fair(b, foe)) {
-        b.load = between(...D.rest) * (golden ? 0.6 : 1.25 - 0.4 * b.who.nerve);
+        b.load = between(...D.rest) * (golden ? 0.6 : 1.25 - 0.4 * b.who.nerve) * (foe.bot ? 1 : rules().pause);
         if (p.rockets && far > 3) { b.stop('shoot', 4, { foe: foe.id, shots: 1, how: 'rakett' }); return null; }
         const kind = pick(['nuts', 'pines', 'spears'].filter((k) => p[k] > 0));
         if (kind && far > 3.4 && far < 9.5 && Math.random() < 0.55) { b.stop('lob', 0.95, { foe: foe.id, kind }); return null; }
@@ -521,7 +522,7 @@ export class Duellists extends Squad {
     if (how === 'rakett' && !match.spend(b.name, 'rockets')) return false;
     const far = foe.chest.distanceTo(from);
     const to = foe.chest.clone().addScaledVector(foe.speed, (far / D.bolt) * b.who.wits * between(0.4, 1.05));
-    const off = (D.miss[1] + (D.miss[0] - D.miss[1]) * b.who.wits) * (1 + 0.35 * foe.speed.length()) * (foe.bot ? 1 : (foe.pal ? 1 : this.ease) * (b.behind ? D.fair.miss : 1));
+    const off = (D.miss[1] + (D.miss[0] - D.miss[1]) * b.who.wits) * (1 + 0.35 * foe.speed.length()) * (foe.bot ? 1 : ((foe.pal ? 1 : this.ease) * (b.behind ? D.fair.miss : 1)) / rules().aim);
     const way = to.sub(from).normalize();
     const side = V(-way.z, 0, way.x);
     way.addScaledVector(side, off * (Math.random() + Math.random() - 1) * 1.5).add(V(0, off * 0.5 * (Math.random() - 0.5), 0)).normalize();

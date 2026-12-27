@@ -7,6 +7,7 @@ import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
 import { Cuddle } from './kos.js';
 import { LIVES } from './lett.js';
+import { livesOf } from './nivaa.js';
 import { Hunter } from '../monstre/jeger.js';
 import { between, gap } from './smaatt.js';
 
@@ -480,7 +481,7 @@ export class Friends {
       if (!mate.aloft) mate.begin('hop');
     }
     const pip = this.left.find((m) => m.id === 2);
-    if (!pip || this.gave || quest.lives >= LIVES) return;
+    if (!pip || this.gave || quest.lives >= livesOf(LIVES)) return;
     this.gave = true;
     const { x, z } = pip.chimp.spot(0, 0, 0.5);
     quest.addItem('liv', V(...(this.free(x, z) ? [x, this.place.ground(x, z) + 0.55, z] : [pip.x, this.place.ground(pip.x, pip.z) + 0.55, pip.z])));
