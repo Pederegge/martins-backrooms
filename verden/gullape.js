@@ -15,6 +15,7 @@ import { DUEL, DUEL_BUBBLE, DUEL_NAME } from './lett.js';
 import { beat, giveBack, recordOf, setAside } from './moduser.js';
 import { Puffs, air, picture, setMood } from './ruinlys.js';
 import { shared } from './flater.js';
+import { Standing } from './stilling.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { passes } from '../monstre/blaster.js';
 
@@ -57,6 +58,7 @@ export class Duel {
     this.net = this.link(); // venner over nett
     this.marks = new Marks(this.group);
     this.gauge = new Gauge(game, this.group, this.law);
+    this.standing = new Standing(game, this.group);
     this.sting = new Sting(game, this.group);
     this.sign = new Sign(this.group);
     this.board = new Board(this.group);
@@ -131,7 +133,10 @@ export class Duel {
     // De andre apene samler seg på den andre siden, så de ikke står foran skiltet.
     const other = best === spots[1] ? 1 : -1;
     const places = [[3.4, 1.2], [2.6, 1.2], [-3.9, 0.9], [2.4, -1.5], [-3, -1.8], [0, -2.4]].map(([far, out]) => ({ x: p.x + Math.cos(way) * far * other + Math.sin(way) * out, z: p.z - Math.sin(way) * far * other + Math.cos(way) * out }));
-    this.around = places.find(free) ?? { x: (p.x + eye.x) / 2, z: (p.z + eye.z) / 2 };
+    // Er det trangt, står de ved siden av deg eller bak deg, aldri mellom deg og skiltet.
+    const beside = [[1.5, 0.5], [-1.5, 0.5], [1.7, -0.6], [-1.7, -0.6], [0, -1.6]].map(([far, out]) => ({ x: eye.x + Math.cos(way) * far - Math.sin(way) * out, z: eye.z - Math.sin(way) * far - Math.cos(way) * out }));
+    const open = (q) => this.bane.isInside(q.x, q.z) && !this.bane.wallsBetween(eye.x, eye.z, q.x, q.z) && !this.bane.furniture.touches(q.x, this.floor(q.x, q.z) + 0.6, q.z, 0.35);
+    this.around = places.find(free) ?? beside.find(open) ?? { x: p.x, z: p.z };
     this.around.y = this.floor(this.around.x, this.around.z);
     if (best) this.board.put(V(best.x, this.floor(best.x, best.z) + 1.2, best.z), eye);
   }
@@ -597,6 +602,7 @@ export class Duel {
 
   ends({ table, awards }) {
     const { game, me } = this;
+    this.later = null; // skiltet sier hvem som vant, så ingenting skal stå foran det
     this.cheers = 5;
     this.out = 0;
     const record = beat('duell', { score: me.score });
@@ -605,7 +611,6 @@ export class Duel {
     this.last = { table, awards, record };
     game.sound.once('horn');
     if (table[0] === me || record) game.sound.once('jubel');
-    game.say(table[0] === me ? 'You win!' : `${table[0].name} wins!`, 3);
     // Skiltet kommer til deg.
     const { head, forward } = game;
     const way = Math.atan2(forward.x, forward.z);
@@ -666,6 +671,7 @@ export class Duel {
     this.sting.update(delta);
     if (this.later && (this.later.left -= delta) < 0) { game.say(this.later.words, 3); this.later = null; }
     this.gauge.update(match.state === 'runde' && me.down <= 0 && !this.unarmed, me, match.isGold('you'), this.arms?.list ?? [], this.arms?.held, this.throws?.ready(this.arms?.held) ?? true);
+    this.standing.update(delta, match.state === 'runde' && this.mode === 'duell', this.tally());
     this.cheers = Math.max(0, this.cheers - delta);
     this.reads();
     this.sign.update(delta);
@@ -724,6 +730,13 @@ export class Duel {
     this.shone = on;
   }
 
+  // Stillingen øverst: alle med fargen de har på banen.
+  tally() {
+    const { match, me } = this;
+    const tone = (p) => this.apes?.bots.find((b) => b.name === p.id)?.tone ?? this.net.pals.find((o) => o.name === p.id)?.tone;
+    return { rows: match.table.map((p) => ({ id: p.id, name: p.name, score: p.score, you: p === me, colour: tone(p) })), time: match.time, goal: this.law.goal };
+  }
+
   reads() {
     const { sign, last, match, game } = this;
     if (!sign.want) return;
@@ -775,6 +788,7 @@ export class Duel {
     this.beam?.dispose();
     this.marks.dispose();
     this.gauge.dispose();
+    this.standing.dispose();
     this.sign.dispose();
     this.board.dispose();
     game.targets = [];

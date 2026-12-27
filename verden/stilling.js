@@ -1,0 +1,108 @@
+// Stillingen mens man spiller: en smal tavle øverst med alle, hva de har, og hvem som leder. Lik i alle modusene som teller noe.
+// På skjerm er den festet øverst i bildet. I brillene henger den litt over blikket og følger rolig etter når du snur deg, så den ikke sitter fast i ansiktet.
+import * as THREE from 'three';
+import { write } from './teknikk.js';
+
+const [WIDE, HIGH] = [1024, 108]; // punkter
+const MOST = 5;                   // så mange får plass
+const [GOLD, YOU, PLAIN] = ['#ffc94d', '#7dffb8', '#f1ead9'];
+const [FAR, UP, BIG] = [1.5, 0.52, 1.2]; // i brillene: meter foran deg, meter over øynene og bredden i meter
+const LOOSE = 0.22;               // så mye kan du snu deg før den kommer etter, i radianer
+const V = (...a) => new THREE.Vector3(...a);
+
+const clock = (time) => `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
+
+// En liten krone til den som leder.
+function crown(pen, x, y, r, colour) {
+  pen.fillStyle = colour;
+  pen.beginPath();
+  for (const [i, [a, b]] of [[-1, 0.7], [-1, -0.5], [-0.45, 0.1], [0, -0.8], [0.45, 0.1], [1, -0.5], [1, 0.7]].entries()) pen[i ? 'lineTo' : 'moveTo'](x + a * r, y + b * r);
+  pen.fill();
+}
+
+export class Standing {
+  constructor(game, group) {
+    this.game = game;
+    const canvas = Object.assign(document.createElement('canvas'), { width: WIDE, height: HIGH });
+    this.pen = canvas.getContext('2d');
+    this.map = new THREE.CanvasTexture(canvas);
+    this.map.colorSpace = THREE.SRGBColorSpace;
+    this.map.anisotropy = 4;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, HIGH / WIDE), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+    Object.assign(this.mesh, { renderOrder: 898, frustumCulled: false, visible: false });
+    Object.assign(this, { turn: null, had: new Map(), lit: new Map() });
+    group.add(this.mesh);
+  }
+
+  // rows er alle, med den beste først: { id, name, score, you, colour }. time er sekunder igjen, og goal hvor mange poeng som skal til. Begge kan være tomme.
+  update(delta, on, { rows = [], time = null, goal = null } = {}) {
+    const { mesh } = this;
+    mesh.visible = on && rows.length > 0 && !this.game.trip;
+    if (!mesh.visible) { this.turn = null; if (!on) { this.had.clear(); this.lit.clear(); } return; }
+    this.place(delta);
+    // Den som nettopp fikk noe, lyser et øyeblikk.
+    for (const { id, score } of rows) {
+      const left = (this.lit.get(id) ?? 0) - delta;
+      this.lit.set(id, score > (this.had.get(id) ?? score) ? 1.2 : left);
+      this.had.set(id, score);
+    }
+    const list = rows.slice(0, MOST);
+    const you = rows.find((r) => r.you);
+    if (you && !list.includes(you)) list[MOST - 1] = you; // du er alltid med
+    const seen = [time === null ? '' : Math.floor(time), goal, ...list.map((r) => [r.id, r.name, r.score, this.lit.get(r.id) > 0])].join();
+    if (seen !== this.seen) { this.seen = seen; this.draw(list, rows, time, goal); }
+  }
+
+  place(delta) {
+    const { mesh, game: { head, forward, camera, inVR } } = this;
+    if (!inVR) {
+      const high = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.5;
+      const wide = Math.min(0.5, 2 * high * camera.aspect * 0.8);
+      mesh.scale.setScalar(wide);
+      mesh.position.set(0, high * 0.96 - (wide * HIGH) / WIDE / 2, -0.5).applyMatrix4(camera.matrixWorld);
+      camera.getWorldQuaternion(mesh.quaternion);
+      return;
+    }
+    const now = Math.atan2(forward.x, forward.z);
+    this.turn ??= now;
+    const off = Math.atan2(Math.sin(now - this.turn), Math.cos(now - this.turn));
+    const over = Math.abs(off) - LOOSE;
+    if (over > 0) this.turn += Math.sign(off) * over * (1 - Math.exp(-delta * 7));
+    mesh.scale.setScalar(BIG);
+    mesh.position.copy(head).add(V(Math.sin(this.turn) * FAR, UP, Math.cos(this.turn) * FAR));
+    mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(head, mesh.position, V(0, 1, 0)));
+  }
+
+  draw(list, rows, time, goal) {
+    const { pen } = this;
+    pen.clearRect(0, 0, WIDE, HIGH);
+    const box = (x, wide, fill, edge) => { pen.fillStyle = fill; pen.beginPath(); pen.roundRect(x + 2, 3, wide - 4, HIGH - 6, 18); pen.fill(); if (edge) { pen.strokeStyle = edge; pen.lineWidth = 5; pen.stroke(); } };
+    const first = time === null ? 0 : 150;
+    const each = Math.min(290, (WIDE - first) / list.length);
+    let x = (WIDE - first - each * list.length) / 2;
+    if (first) {
+      box(x, first - 4, 'rgba(6, 10, 10, .78)');
+      write(pen, clock(time), x + first / 2 - 2, goal ? 40 : 54, 50, time <= 30 ? '#ff7a5a' : PLAIN, { align: 'center', weight: 800 });
+      if (goal) write(pen, `FIRST TO ${goal}`, x + first / 2 - 2, 83, 21, '#b9b09a', { align: 'center', weight: 700 });
+      x += first;
+    }
+    const top = rows[0].score;
+    const alone = top > 0 && rows.filter((r) => r.score === top).length === 1;
+    for (const r of list) {
+      const leads = alone && r.score === top;
+      const lit = this.lit.get(r.id) > 0;
+      box(x, each - 4, lit ? 'rgba(122, 84, 10, .92)' : r.you ? 'rgba(12, 62, 40, .86)' : 'rgba(6, 10, 10, .78)', leads ? GOLD : null);
+      pen.fillStyle = r.you ? YOU : r.colour ?? PLAIN;
+      pen.beginPath();
+      pen.roundRect(x + 12, 20, 7, HIGH - 40, 3);
+      pen.fill();
+      if (leads) crown(pen, x + 42, 28, 13, GOLD);
+      write(pen, r.you ? 'YOU' : r.name.toUpperCase(), x + 30, leads ? 70 : 55, 30, r.you ? YOU : PLAIN, { weight: 800, room: each - 100 });
+      write(pen, String(r.score), x + each - 18, 56, 60, leads ? GOLD : PLAIN, { align: 'right', weight: 900 });
+      x += each;
+    }
+    this.map.needsUpdate = true;
+  }
+
+  dispose() { this.map.dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+}
