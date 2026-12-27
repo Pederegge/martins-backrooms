@@ -25,11 +25,12 @@ export function heldOut(head, forward, time, { hold } = {}, grab = 0) {
   const [wide, low, ahead] = hold ?? HELD;
   const flat = new THREE.Vector3(forward.x, 0, forward.z).normalize();
   const near = hold ? 0.4 : 1; // tykke armer skal ikke samles midt i bildet
+  const down = Math.max(0, -forward.y) * (hold ? 0.45 : 0.2); // ser du ned, går hendene til siden og bakover, så du ser hvor du går
   const out = {};
   for (const [side, m] of [['L', 1], ['R', -1]]) {
-    const w = m * (wide - 0.1 * near * grab);
+    const w = m * (wide - 0.1 * near * grab + 0.5 * down);
     const y = 0.02 * Math.sin(time * 1.7 + m) - low + 0.12 * near * grab;
-    out[side] = { position: head.clone().addScaledVector(flat, ahead + 0.22 * grab).add(b.set(flat.z * w, y, -flat.x * w)), direction: flat.clone().add(b.set(0, 0.25, 0)).normalize() };
+    out[side] = { position: head.clone().addScaledVector(flat, ahead + 0.22 * grab - down).add(b.set(flat.z * w, y, -flat.x * w)), direction: flat.clone().add(b.set(0, 0.25, 0)).normalize() };
   }
   return out;
 }
@@ -93,6 +94,7 @@ export class Disguise {
         const { skinIndex, skinWeight } = geometry.attributes;
         const part = new Uint8Array(skinIndex.count);
         for (let i = 0; i < part.length; i++) for (let k = 0; k < 4; k++) if (above[skinIndex.getComponent(i, k)] && skinWeight.getComponent(i, k) > 0.02) part[i] = 1;
+        this.crop(o, part);
         if (this.kind.wings) this.sail(o, part);
         const { array } = geometry.index;
         const [body, rest] = [[], []];
@@ -105,6 +107,19 @@ export class Disguise {
       // Andre figurer kan bruke samme nett, så det gjelder bare mens denne tegnes.
       o.onBeforeRender = () => { if (this.headless) geometry.setDrawRange(0, geometry.userData.body); };
       o.onAfterRender = () => geometry.setDrawRange(0, Infinity);
+    }
+  }
+
+  // De lutende har bryst og rygg høyere enn skuldrene. Det henger foran øynene dine når du går eller ser opp.
+  crop(o, part) {
+    if (!this.armed) return;
+    const { skeleton, geometry: { attributes: { position, skinIndex, skinWeight } } } = o;
+    const top = Math.min(...SIDES.map((s) => this.figure.bones[`Overarm${s}`].getWorldPosition(a).y));
+    const limb = skeleton.bones.map((bone) => { for (let p = bone; p; p = p.parent) if (/^(Overarm|Lår)/.test(p.name)) return true; return false; });
+    for (let i = 0; i < part.length; i++) {
+      let held = 0;
+      for (let k = 0; k < 4; k++) if (limb[skinIndex.getComponent(i, k)]) held += skinWeight.getComponent(i, k);
+      if (held < 0.5 && o.applyBoneTransform(i, a.fromBufferAttribute(position, i)).applyMatrix4(o.matrixWorld).y > top) part[i] = 1;
     }
   }
 
