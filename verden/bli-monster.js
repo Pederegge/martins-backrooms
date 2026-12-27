@@ -586,6 +586,13 @@ export class BeTheMonster {
     if (this.net.company) this.net.tell('brol', { k: this.mine.kind });
   }
 
+  // Den andre evnen til monsteret.
+  second() {
+    if (this.state !== 'jakt' || !this.beast) return false;
+    this.game.cast?.powers.use(this.mine.kind, 1);
+    return true;
+  }
+
   // På skjermen har du ingen hender. Da holder monsteret armene fram foran seg, og strekker dem når en ape er nær.
   paws(hands) {
     const { game } = this;

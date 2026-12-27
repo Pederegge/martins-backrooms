@@ -42,7 +42,7 @@ export class Beasts {
     return true;
   }
 
-  async rise(kind, at, slot = this.game.monsters.findIndex((m) => !this.list.some((b) => b.monster === m) && m.tip === null)) {
+  async rise(kind, at, slot = this.game.monsters.findIndex((m) => !this.list.some((b) => b.monster === m) && (m.tip === null || m.sunk >= 1))) { // et som er slått, er ledig når det har sunket i gulvet
     const monster = this.game.monsters[slot];
     if (!monster || !ALL.includes(kind) || this.list.some((b) => b.slot === slot)) return;
     const beast = { slot, kind, monster, at, goal: null, ready: false };

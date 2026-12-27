@@ -242,14 +242,18 @@ export class Sandbox extends Duel {
     return true;
   }
 
-  // Evnen din treffer monstrene dere har satt ut. near sier om de er nær nok, og hit er dem den alt har truffet.
-  clawed(near, force, from, hit) {
-    for (const b of [...this.beasts.list]) {
-      const { monster: m, ready } = b;
-      if (!ready || hit.has(b) || !near(Math.hypot(m.hunter.x - from.x, m.hunter.z - from.z))) continue;
-      hit.add(b);
-      if (this.game.wound(m, 1, force, 0.8, () => false)) this.game.fell(m);
-    }
+  // Det evnene dine kan treffe når du er et monster: monstrene dere har satt ut, og de andre når bonk er på.
+  get preys() {
+    const beasts = this.beasts.list.filter((b) => b.ready && b.monster.away <= 0).map((b) => {
+      const { monster: m } = b;
+      return {
+        key: b, at: V(m.hunter.x, (m.root.position.y ?? 0) + 0.7 * m.kind.size, m.hunter.z),
+        hit: (force) => { if (this.game.wound(m, 1, force, 0.8, () => false)) this.game.fell(m); },
+        hold: (x, z) => { m.hunter.stun = Math.max(m.hunter.stun, 0.3); if (!this.bane.wallsBetween(m.hunter.x, m.hunter.z, x, z)) Object.assign(m.hunter, { x, z }); },
+      };
+    });
+    const others = this.fighters.filter((f) => f.id !== 'you' && !f.down && !f.safe).map((f) => ({ key: f.id, at: f.chest, hit: (force) => this.land(f, 'you', 'hammer', this.game.head, 1.3 * force) }));
+    return [...beasts, ...others];
   }
 
   armed(delta, hands, camera) {

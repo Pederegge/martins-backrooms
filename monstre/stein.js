@@ -15,7 +15,7 @@ const [at, size, spin] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Qu
 const axis = new THREE.Vector3(0.4, 0.8, 0.45).normalize();
 const matrix = new THREE.Matrix4();
 
-function rockShape() {
+export function rockShape() {
   const g = new THREE.IcosahedronGeometry(1, 1);
   const p = g.attributes.position;
   // Like hjørner flyttes likt, så det ikke blir sprekker.
