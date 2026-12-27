@@ -402,7 +402,8 @@ function figureWithout(figure, mesh) {
 }
 
 // Dyret på skulderen puster, ser seg rundt og tar et lite hopp av og til.
-// steady er for deg selv på skjerm: brystet svinger fram når du går, og da ville vingene kommet foran øynene. Dyret holder seg der det er når du står.
+// steady er for deg selv på skjerm: brystet svinger fram og vrir seg når du går, og da ville vingene kommet foran øynene. Dyret holder seg der det er når du står.
+const turn = new THREE.Quaternion();
 export function live(me, delta, steady = false) {
   const b = me?.buddy;
   if (!b) return;
@@ -412,11 +413,12 @@ export function live(me, delta, steady = false) {
   b.look += (b.want - b.look) * Math.min(1, delta * 7);
   const t = b.from === undefined ? 1 : Math.min(1, (b.time - b.from) / 0.3);
   const { seat } = b;
-  seat.rotation.y = -0.12 + (steady ? Math.max(b.look, -0.4) : b.look); // lenger inn mot deg, og vingen kommer foran øynene når du går
+  seat.rotation.y = -0.12 + (steady ? Math.max(b.look, -0.4) : b.look); // lenger inn mot deg, og vingen kommer foran øynene
   seat.position.set(PERCH[0], PERCH[1] + (b.kind === 'salamander' ? 0 : 0.022 * Math.sin(Math.PI * t)), PERCH[2]);
   if (steady) {
     me.root.updateWorldMatrix(true, true);
     seat.parent.worldToLocal(me.root.localToWorld(seat.position));
+    seat.quaternion.premultiply(me.root.getWorldQuaternion(turn)).premultiply(seat.parent.getWorldQuaternion(turn).invert());
   }
   const breath = 0.02 * Math.sin(b.time * 3.1);
   seat.scale.set(BUDDY * (1 - breath * 0.5), BUDDY * (1 + breath), BUDDY);
