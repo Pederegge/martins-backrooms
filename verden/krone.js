@@ -300,6 +300,9 @@ class Crown extends Secret {
     this.light();
   }
 
+  // Evnen din når du er et monster.
+  pressSwap() { return this.game.cast.roar(); }
+
   get mood() { return { tension: 0.1, heat: 0.6, hunted: false }; }
 
   get lines() { return ['Above', 'the trees']; }

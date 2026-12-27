@@ -409,6 +409,9 @@ export class Survival extends Secret {
     if (!this.net.asks('na')) this.rush();
   }
 
+  // Evnen din når du er et monster, for A er opptatt.
+  pressSwap() { return this.game.cast.roar(); }
+
   // Neste bølge med en gang.
   rush() { if (this.state === 'pause' && !this.over && this.horde.ready && this.played > 2) { this.bananas += Math.floor(this.left / 3); this.left = 0; } }
 

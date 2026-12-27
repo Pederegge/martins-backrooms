@@ -134,7 +134,7 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `galleri.js`: buegangen øverst i arenaen, med søyler, fakler og folk i åpningene.
 - `skip.js`: ribbene og hologrammene i romskipet. `tanker.js`: tankene, med det vanlige monsteret sovende i væsken.
 - `figurer.js`: alle figurene du kan være, snille og onde. Hvem som er låst til du har møtt dem, hva kroppen kan, hvilke moduser de er med i, og bildene av dem.
-- `garderobe.js`: garderoben i lobbyen og det samme bak speilet, der alle er åpne. Monstre er du bare der inne.
+- `garderobe.js`: garderoben i lobbyen og det samme bak speilet, der alle er åpne. Figuren følger med ut i lobbyen, jungelen og de fleste modusene, også når den er et monster (`GAMES` i `figurer.js`), men ikke i historien.
 - `stil.js` og `leirspeil.js`: det du endrer på deg selv ved leirbålet i jungelen. Listene med farger, mønstre, maling og roller står i `stil.js`, tavla og tvillingen på stubben i `leirspeil.js`, og selve malingen i `../monstre/drakt.js`. Vennene i rommet får det gjennom `sammen.js` og `gjest.js`.
 - `speil.js`: speilene som virker.
 - `trener.js`: lysende hender og noen få ord som viser hvordan man går fort og svømmer. Den tier når man har fått det til én gang. Hendene lages i `viserhender.js`.

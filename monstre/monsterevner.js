@@ -131,6 +131,7 @@ export class BeastPowers {
       this.hit.add(t);
       t.hit?.(force, gap.normalize());
     }
+    this.game.quest?.chapter?.clawed?.(near, force, from, this.hit);
   }
 
   update(delta) {
