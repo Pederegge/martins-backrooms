@@ -9,6 +9,7 @@ import { picksOf, share } from './valg.js';
 
 const COUNT = 4;       // sekunder du har på å si nei
 const HOME = 'martins-kart';
+const JUNGLE = 'jungel'; // ikke en modus, men dit følger de andre også med
 const LEVELS_DOWN = 999; // så dypt kan en etasje være
 
 const whole = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
@@ -27,7 +28,7 @@ export class Convoy {
   start(mode, portal) {
     const friend = [...this.rounds.values()].find((r) => r.mode === mode);
     this.call = null;
-    this.begin(friend ?? { mode, picks: picksOf(mode), level: level(), ground: mode === 'duell' ? chosen() : null, seed: newSeed(), floor: 1 });
+    this.begin(friend ?? { mode, picks: picksOf(mode), level: level(), ground: ['duell', 'sandbox'].includes(mode) ? chosen() : null, seed: newSeed(), floor: 1 });
     if (!friend) this.tell('drar');
     return this.way(portal);
   }
@@ -54,6 +55,7 @@ export class Convoy {
 
   take(d, seat) {
     if (d?.a === 'hjem') { this.rounds.delete(seat); if (this.call?.seat === seat) this.call = null; return; }
+    if (d?.a === 'jungel') { joinIn(JUNGLE); if (this.home && !firstVisit()) this.call = { seat, round: { mode: JUNGLE }, left: COUNT, said: 0 }; return; }
     if (!['drar', 'er'].includes(d?.a) || !isMode(d.m) || !isLevel(d.l) || !whole(d.n, 1, 999999) || !whole(d.e, 1, LEVELS_DOWN) || (d.g != null && !KEYS.includes(d.g))) return;
     const round = { mode: d.m, picks: d.p && typeof d.p === 'object' ? d.p : {}, level: d.l, ground: d.g ?? null, seed: d.n, floor: d.e };
     this.rounds.set(seat, round);
@@ -81,6 +83,11 @@ export class Convoy {
       room.tell('lag', { a: 'hjem' });
     }
     if (this.round && !room.alone && this.said !== JSON.stringify(this.round)) this.tell('er');
+    // Gikk du til jungelen herfra? Den som blir hentet dit, sier det ikke videre.
+    const away = game.travelling?.target?.to === JUNGLE && game.bane?.key === HOME;
+    if (away && !this.away && !this.fetched && !room.alone) room.tell('lag', { a: 'jungel' });
+    if (this.away && !away) this.fetched = false;
+    this.away = away;
     if (!call) return;
     if (!this.home || game.light) { if (!game.light) this.call = null; return; }
     if (this.refuses) { this.call = null; game.say('You stay here.', 2); return; }
@@ -89,10 +96,12 @@ export class Convoy {
     if (left !== call.said && left > 0) {
       call.said = left;
       game.sound?.once('knapp');
-      game.say(`${room.nameOf(call.seat)} plays\n${MODES.find((m) => m.key === call.round.mode).name}. You join in ${left}.\n${game.inVR ? 'B' : 'Backspace'}: stay here`, 1.4);
+      const where = call.round.mode === JUNGLE ? 'goes to\nthe jungle' : `plays\n${MODES.find((m) => m.key === call.round.mode).name}`;
+      game.say(`${room.nameOf(call.seat)} ${where}. You join in ${left}.\n${game.inVR ? 'B' : 'Backspace'}: stay here`, 1.4);
     }
     if (call.left > 0) return;
     this.call = null;
+    if (call.round.mode === JUNGLE) { this.fetched = true; game.startTrip('kart', { ...game.bane.things.find((t) => t.gate), to: JUNGLE, turn: 0 }); return; }
     const portal = game.bane.things.find((t) => t.gate && t.to === call.round.mode);
     if (!portal) return;
     this.begin(call.round);
