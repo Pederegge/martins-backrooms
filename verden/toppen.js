@@ -23,7 +23,7 @@ const WAY = [
   { x: 52.8, z: 56, h: DECK }, { x: 56, z: 50, h: DECK }, { x: 56, z: 41, h: (DECK + HIGH) / 2 }, { x: 56, z: 31, h: HIGH }, { x: 56, z: 27, h: HIGH },
 ];
 const [TOP, BRIDGE, HALL] = [4, 6, 9];   // stedene over: oppe på dekket, foran brua, og i paviljongen
-const VIEW = [[54.2, 24.8], [57.9, 24.6], [57, 22.9]]; // der de står i paviljongen
+export const VIEW = [[54.2, 24.8], [57.9, 24.6], [57, 22.9]]; // der de står i paviljongen
 const CAMPFIRE = [[53.4, 51.9], [51.7, 51.2], [53.6, 53.9]]; // og rundt bålet
 const RUN = [3, 5.4];
 const [LOOKS, HUG, LONGEST] = [6, 4.5, 22]; // sekunder i paviljongen før klemmen, så lenge dere har sammen etterpå, og så lenge det varer uansett
@@ -56,11 +56,13 @@ const floorAt = (z) => HIGH + (DECK - HIGH) * THREE.MathUtils.clamp((z - MAIN.z0
 
 export class Summit extends Raid {
   // story er veien opp hit, se oase.js. mates er de samme vennene.
-  constructor(chapter, story) {
+  // again er sant når du er ferdig med spillet og slår på gongen en gang til. Da er dere her alt, og den er slått på.
+  constructor(chapter, story, { again = false } = {}) {
     const { game, bane, top } = chapter;
     super(game, top.both, { low: HIGH, floor: (x, z) => Math.max(bane.floorFor(x, z, 60), DECK - 3) });
     Object.assign(this, { chapter, bane, story, mates: story.mates, part: 'trapp', time: 0, since: 0, at: -1 });
     for (const m of this.mates) m.up = 0;
+    if (again) { this.seen = true; this.part = 'gong'; this.ship(); this.rung(); return; }
     bane.raise({ ax: 53.9, az: 54, bx: 53.9, bz: 60.4, lo: FOOT - 0.5, hi: FOOT + 1.6 }); // så du går opp trappa og ikke inn under den
     chapter.gong.easy = true;
     chapter.gong.onHit = () => this.rung();
@@ -297,6 +299,9 @@ export class Summit extends Raid {
     if (taken > TURNS && !this.watching) {
       // I brillene kan du stå og se utover når den kommer. Da venter den til du har snudd deg.
       this.watching = !game.inVR || game.forward.z > 0.35 * Math.hypot(game.forward.x, game.forward.z);
+      // Mango flyr inn i kanten av bildet og drar blikket med seg. Står du likevel og ser feil vei, snus du i et blunk, så ingen går glipp av det.
+      if (this.watching) this.game.beckon = null; else this.greet({ x: 56, z: 46 });
+      if (!this.watching && taken > TURNS + PATIENT) { this.game.turnBody(Math.PI - Math.atan2(-this.game.forward.x, -this.game.forward.z)); this.watching = true; this.game.beckon = null; }
       if (!this.watching && !this.called && taken > TURNS + 0.6) { this.called = true; game.say('Behind you!', 2.5); const kiki = this.who(KIKI); if (kiki) chatter(game, kiki, 'hjelp'); }
     }
     if (taken < 7.2 || (!this.watching && taken < 7.2 + PATIENT)) return;
