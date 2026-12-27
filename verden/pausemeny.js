@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { KeySheet } from './kontrollbilde.js';
 import { PLACES } from './lagret.js';
-import { HIGH, MenuBoard, ROW, TALL, TOP } from './menytavle.js';
+import { DOTS, HIGH, MenuBoard, ROW, TALL, TOP } from './menytavle.js';
 import { isMode } from './moduser.js';
 import { PeoplePages } from './folkmeny.js';
+import { nextGood, points } from './oppgaver.js';
 
 const AWAY = 1.35;                  // så langt foran deg, i meter
 const LEAN = 0.5;                   // så skrått opp eller ned kan den stå på skjerm
@@ -36,6 +37,14 @@ export class PauseMenu extends MenuBoard {
   }
 
   titles() { return { root: 'PAUSE', ...this.people.titles(), ...super.titles() }; }
+
+  // Poengene dine, og det neste du kan spare til i butikken, står under overskriften.
+  get high() { return this.page === 'root' ? 58 : super.high; }
+  paint(write) {
+    if (this.page !== 'root') return;
+    const next = nextGood();
+    write(`\u2605 ${points()} points${next ? `  \u00b7  ${next.name} in ${next.left}` : ''}`, DOTS / 2, 114, 30, '#ffffff');
+  }
 
   // De du er sammen med: demp, blokker eller meld fra der du står.
   folk() { return this.people.list(); }

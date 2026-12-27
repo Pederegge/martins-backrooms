@@ -74,7 +74,15 @@ onNamed((who) => {
     delete players[NOBODY];
   }
   save();
+  return nameOf(who);
 });
+
+// Spillernavnet til den som har disse bokstavene. Det er dette som står på tavlene, og aldri et ekte navn.
+export function nameOf(who) {
+  const p = read().players[who ?? NOBODY];
+  return p ? spell(p.name) : who ?? 'Mystery Ape';
+}
+export const isYou = (who) => (who ?? NOBODY) === me();
 
 // Du er kommet til en ny bane. Venter det ingen på navn, er potten din.
 export function settle() {
@@ -124,16 +132,17 @@ const points = { week: (p) => p.weeks[weekOf()] ?? 0, all: (p) => p.total, day: 
 export function ranking(kind) {
   const { players, pot } = read();
   const now = me();
-  const rows = Object.entries(pot && !players[now] ? { ...players, [now]: { ...fresh(), name: null } } : players).map(([who, p]) => {
+  if (pot && !players[now]) players[now] = fresh(); // så du har et navn på lista fra det første poenget
+  const rows = Object.entries(players).map(([who, p]) => {
     let n = points[kind](p);
     if (who === now && pot) n = kind === 'day' ? Math.max(n, pot.day?.day === dayOf() ? pot.day.score : 0) : n + (kind === 'all' || pot.week === weekOf() ? pot.points : 0);
-    return { who, name: p.name ? spell(p.name) : 'You', ape: who === now ? homeApe() : p.ape, points: n, you: who === now };
+    return { who, name: spell(p.name), ape: who === now ? homeApe() : p.ape, points: n, you: who === now };
   });
   if (kind === 'week') {
     const best = Math.max(0, ...Object.entries(players[now]?.weeks ?? {}).filter(([w]) => +w !== weekOf()).map(([, n]) => n));
     if (best) rows.push({ who: null, name: 'Your best week', ape: homeApe(), points: best, ghost: true });
   }
-  return rows.filter((r) => r.points > 0).sort((a, b) => b.points - a.points);
+  return rows.filter((r) => r.points > 0 || r.you).sort((a, b) => b.points - a.points);
 }
 
 export const score = () => ranking('week').find((r) => r.you)?.points ?? 0;
