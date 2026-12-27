@@ -24,6 +24,7 @@ import { Fright } from './stemme.js';
 import { Eel } from './aal.js';
 import { CASTING } from '../verden/kamp.js';
 import { FIERCE, GENTLE, MONSTERS } from '../verden/lett.js';
+import { onLevel, rules } from '../verden/nivaa.js';
 import { Crowd } from './flokk.js';
 import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
@@ -117,6 +118,7 @@ export class HuntGame extends FightGame {
   constructor(container, { unmarked = false } = {}) {
     super(container);
     this.unmarked = unmarked;
+    onLevel((now, before) => { this.relax(); this.quest?.graded(now.lives - before.lives); });
     Object.assign(this, makeCurtain());
     this.camera.add(this.curtain, this.text, this.blackness);
     this.scare = null;
@@ -213,7 +215,7 @@ export class HuntGame extends FightGame {
     const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
     this.moves = fighting ? await Promise.all(MOVES.map(loadFigure)) : null;
     if (this.travelling !== travelling) throw new Error('It took too long.'); // du er alt sendt tilbake
-    const fresh = !travelling || Boolean(bane.single);
+    const fresh = !travelling || Boolean(bane.single || travelling.target.resume);
     await super.open(bane);
     if (fresh) {
       this.loseSkills();
@@ -489,9 +491,9 @@ export class HuntGame extends FightGame {
   }
 
   // Hvor hissige monstrene er her, der 1 er vanlig.
-  get fierce() { return (this.bane.fierce ?? FIERCE[this.bane.key] ?? 1) * (this.quest?.eased.get(this.bane.key) ?? 1); }
+  get fierce() { return rules().fierce * (this.bane.fierce ?? FIERCE[this.bane.key] ?? 1) * (this.quest?.eased.get(this.bane.key) ?? 1); }
 
-  // Livene tok slutt, og banen er blitt litt lettere.
+  // Livene tok slutt, og banen er blitt litt lettere, eller du har byttet vanskelighetsgrad.
   relax() {
     for (const m of this.monsters) { m.fierce = this.fierce; m.harden(m.danger); }
     for (const eel of this.eels) eel.tame(this.fierce);

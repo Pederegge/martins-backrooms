@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Gate } from './ganger.js';
 import { DISGUISES as D } from './lett.js';
+import { rules } from './nivaa.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
 import { signing } from './navn.js';
 import { Steering } from './styring.js';
@@ -36,6 +37,9 @@ export async function map() {
 }
 
 const named = (name) => `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+
+// Runden slik den er på graden du spiller på.
+const planOf = (plan) => ({ ...plan, sharp: (plan.sharp ?? 0.8) * rules().aim, run: plan.run && plan.run * rules().fierce });
 
 export class BeAThing {
   constructor(quest) {
@@ -98,7 +102,7 @@ export class BeAThing {
   begin(round) {
     const { game, apes, things } = this;
     this.round = round;
-    this.plan = D.rounds[round];
+    this.plan = planOf(D.rounds[round]);
     const seek = this.plan.you === 'seek';
     this.shed();
     Object.assign(this, { state: 'gjem', wait: this.plan.head, hearts: D.hearts, safe: 0, taunted: 0, quiet: 0, happy: false, fit: 1, changed: 0, hush: within(D.hiccup) });

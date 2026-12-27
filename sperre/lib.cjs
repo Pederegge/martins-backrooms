@@ -42,6 +42,14 @@ async function open({ map, over, save, fresh, mode, seed = 1, vr, w = 960, h = 6
     ev: (f, a) => page.evaluate(f, a),
     run: (seconds, o = {}) => page.evaluate(([n, o]) => T.run(n, o), [seconds, o]),
     state: () => page.evaluate(() => T.state()),
+    // Trykker på en knapp i menyen som er oppe, med talltasten, slik en spiller på skjerm gjør.
+    pick: async (name) => {
+      const i = await page.evaluate((name) => (T.game.starts ?? T.game.menu).list.findIndex((l) => l.name === name), name);
+      if (i < 0) throw new Error(`${name} står ikke i menyen`);
+      await page.evaluate((code) => { for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true })); }, `Digit${i + 1}`);
+    },
+    // Venter på startmenyen og begynner en ny tur.
+    begin: async (level = 'MEDIUM') => { await s.run(15, { until: 'game.starts?.open' }); await s.pick('START NEW GAME'); await s.pick(level); await s.run(4, { until: '!game.quest.finale?.titled' }); },
     // Tegner bildet slik det er nå, og lagrer det.
     shot: async (file) => { const url = await page.evaluate(() => T.draw()); fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64')); },
     close: async () => { await browser.close(); server.close(); } };

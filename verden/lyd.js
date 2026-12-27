@@ -1,5 +1,6 @@
 // Spiller musikk og lyder. Hver lyd kommer fra et sted og blir dumpere når det er vegger imellom.
 import { CELL, LOOPING, SOUNDS } from './bane.js';
+import { setting } from './innstillinger.js';
 import { sealed } from './laaser.js';
 import { Score } from './partitur.js';
 import { Atmosphere } from './atmos.js';
@@ -11,6 +12,7 @@ const HEARD = 20;       // så langt unna kan en lyd høres, i meter
 const AT_ONCE = 6;      // brillene får høyst så mange steder å regne på samtidig
 const DUCK = 0.3;       // så mye viker slagene og stemmene når musikken skinner. Teppet i atmos.js og det som står og surrer, viker mye mer
 const BESIDE = 0.35;    // og av lydene i rommet mens Mango snakker
+const TASTE = 0.9;      // så lenge hører du det du stiller på i pausemenyen
 const CROWD = 8;        // så mange ganger kan den samme lyden gå på likt
 const ASIDE = 0.22;     // så mye er igjen av musikken mens noen snakker
 const FADING = 0.4;     // sekunder lyden bruker på å bli borte når banen lukkes
@@ -93,14 +95,19 @@ export class Soundscape {
     roof.connect(this.end).connect(context.destination);
     this.out = context.createGain();
     this.beside = context.createGain(); // lydene i rommet viker når Mango snakker
-    this.master.connect(this.out).connect(this.beside).connect(roof);
+    // Det spilleren har stilt på i menyen, ligger ytterst, så ingenting annet i spillet endrer det.
+    this.volume = new GainNode(context, { gain: setting('sound') });
+    this.loudness = new GainNode(context, { gain: setting('music') });
+    this.volume.connect(roof);
+    this.loudness.connect(roof);
+    this.master.connect(this.out).connect(this.beside).connect(this.volume);
     this.talk = new GainNode(context, { gain: 1.25 }); // stemmen til Mango går utenom, så den alltid høres
-    this.talk.connect(roof);
+    this.talk.connect(this.volume);
     this.music = context.createGain();
     this.music.gain.value = music ? 0.9 : 0;
     if (!music) this.music.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
     this.aside = context.createGain(); // viker når noen snakker
-    this.music.connect(this.aside).connect(roof);
+    this.music.connect(this.aside).connect(this.loudness);
     // Det som kommer fra et sted i rommet, klinger også i rommet. room følger med master, så stemmene til monstrene finner det.
     this.klang = new Klang(context, this.master, bane);
     this.master.room = this.klang.in;
@@ -348,6 +355,23 @@ export class Soundscape {
     e.gain.gain.setTargetAtTime((LOUDNESS[e.name] ?? 1) * (e.eerie ? 1 - this.day : 1) * [1, 0.75, 0.5, 0.35][walls] * (1 - 0.6 * this.shining), this.context.currentTime, time);
   }
 
+  // Spilleren har stilt på musikken eller lydene.
+  tune() {
+    const now = this.context.currentTime;
+    this.volume.gain.setTargetAtTime(setting('sound'), now, 0.05);
+    this.loudness.gain.setTargetAtTime(setting('music'), now, 0.05);
+  }
+
+  // I pausen er det stille. Dette lar deg høre litt av det du stiller på.
+  taste(what) {
+    const { gain } = what === 'music' ? this.music : this.master;
+    const now = this.context.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(0.9, now, 0.05);
+    gain.setTargetAtTime(0, now + TASTE, 0.2);
+    if (what === 'sound') this.once('sjimp-glad');
+  }
+
   setSafe(on) {
     for (const { gain } of [this.master, this.music]) {
       gain.cancelScheduledValues(this.context.currentTime);
@@ -446,6 +470,6 @@ export class Soundscape {
     this.klang.stop();
     for (const end of [...(this.held ?? [])]) end();
     for (const e of this.emitters) if (e.live) this.close(e);
-    for (const node of [this.master, this.out, this.beside, this.talk, this.music, this.aside, this.end]) node.disconnect();
+    for (const node of [this.master, this.out, this.beside, this.talk, this.music, this.aside, this.volume, this.loudness, this.end]) node.disconnect();
   }
 }

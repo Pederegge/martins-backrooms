@@ -7,6 +7,7 @@ import { dress } from './gangrom.js';
 import { Curtains, centre, halls, shuffled } from './ganger.js';
 import { note } from './funn.js';
 import { DEEPER } from './lett.js';
+import { livesOf } from './nivaa.js';
 import { Marks } from './duellting.js';
 import { Bananas } from './frukt.js';
 import { Explorers } from './utforskere.js';
@@ -76,7 +77,7 @@ export class Endless {
     // Livene, evnene, klokka og poengene følger deg nedover. Bare den første etasjen begynner på nytt.
     if (this.floor === 1 || !quest.aside) {
       setAside(quest);
-      quest.lives = DEEPER.lives;
+      quest.lives = livesOf(DEEPER.lives);
       this.before = quest.reached; // så langt kom du forrige gang
       quest.reached = null;
       quest.run = { left: DEEPER.time, time: 0, cleared: 0, fruit: 0 };
