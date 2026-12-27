@@ -8,7 +8,7 @@ const STORIES = {
   hvem: [['Look, that is you!\nBlue, brave and a bit silly.', 3.3], ['I am Mango.\nI do the talking!', 2.7, 'mango', 'latter']],
   kiki: [['That is Kiki. She hugs first\nand asks questions later.', 3, KIKI, 'latter'], ['Hey, are you blushing?', 2.2, 'mango', 'latter']],
   bo: [['That is Bo. He lifts rocks\nthe way I lift peanuts.', 3, BO, 'jubel'], ['I let him win. Every time.', 2.2, BO, 'latter']],
-  oasen: [['The lagoon! Our best place.', 2.4, KIKI, 'undring'], ['You four grew up here.\nI did most of the work.', 3.1, 'mango', 'latter'], ['Last one in smells like Bo!', 2.6, BO, 'latter']],
+  oasen: [['The lagoon!\nYou four grew up here.', 2.7, KIKI, 'undring'], ['Last one in smells like Bo!', 2.6, BO, 'latter']],
   loypa: [['See the mushroom?\nJump on it and you fly!', 2.8, KIKI, 'jubel'], ['Bo did it. So can you!', 2.2, BO, 'latter']],
   klatre: [['Pip can climb that little tree.\nSo can you!', 2.8, PIP, 'jubel'], ['Yellow hands mean\nyou can climb it.', 2.8, PIP]],
   pip: [['That is Pip, your best friend.\nHe can fix anything.', 3, PIP, 'hei'], ['He is only afraid of frogs.', 2, PIP, 'redd'], ['And moths. And me.', 2, PIP, 'latter']],
