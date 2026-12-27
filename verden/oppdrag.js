@@ -493,7 +493,7 @@ export class Quest {
     const goal = this.chapter?.hello ?? {
       'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage && !this.way.home ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
-      arena: this.fight?.wave ? 'Get ready!' : 'Pull out the sword.',
+      arena: this.fight?.wave ? 'Get ready!' : this.fight?.headsman ? '' : 'Pull out the sword.', // bøddelen snakker for seg
       havet: 'Is Kiki down here?\nLet us look around!',
       bum: 'Look inside the houses.\nOne hides the core.',
     }[this.bane.key] ?? '';
