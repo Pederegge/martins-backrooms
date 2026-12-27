@@ -15,14 +15,14 @@ import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } 
 import { hello, lost } from './ett-liv.js';
 import { earn, gift, isOpen, played, sealed } from './laaser.js';
 import { cartridge, goldenNut } from './laasting.js';
+import { tell } from './fortell.js';
 import { isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
-import { Trail } from './veiviser.js';
 import { LeftBehind } from './etterlatt.js';
 import { Claps } from './klapp.js';
 import { WindowApes } from './vindusaper.js';
 import { FarCalls } from './aperop.js';
-import { Taken } from './bortfort.js';
+import { Chase } from './jaktkiki.js';
 import { Help } from './hjelp.js';
 import { LampSmash } from './lampeknus.js';
 import { Lobby, TOP } from './lobby.js';
@@ -415,8 +415,9 @@ export class Quest {
 
   greet() {
     if (this.begun && !this.chapter && !this.fight) return;
+    if (this.bane.key === 'havet' && !this.single && !this.greeted && !wasHome()) { this.greeted = true; tell(this.game, 'borte'); return; } // du løp etter Kiki, og hun er ikke her
     const goal = this.chapter?.hello ?? {
-      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() ? 'The story starts here!\nFollow the lights.' : '',
+      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: `${this.fight?.friends.ids.length === 0 ? '' : 'Keep your friends alive!\n'}${this.fight?.wave ? 'Get ready!' : 'Pull out the sword.'}`,
       havet: 'Find the 3 pearls.',
@@ -815,7 +816,7 @@ export class Quest {
     this.seize(delta);
     this.help.update(delta);
     this.smash?.update(delta);
-    if (this.needs || (this.table && this.key)) this.lead(delta, cx, cy);
+    if (this.needs) game.world.showWay(!this.missing); // Mango viser veien langs gulvet, og romjageren har en søyle av lys
     if (this.pod && !this.fight) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
     this.lookAround(cx, cy);
@@ -949,17 +950,6 @@ export class Quest {
     game.world.sun?.fall?.(); // monstrene ute kommer bare i mørket
   }
 
-  // En lysstripe i gulvet viser veien. På romskipet går den til den nærmeste cella og så til romjageren, i gangene til porten når nøkkelen er ferdig.
-  lead(delta, cx, cy) {
-    const { bane, game } = this;
-    if (!this.trail) this.group.add((this.trail = new Trail(bane)).mesh);
-    if (this.table) { this.trail.update(delta, { x: cx, y: cy }, bane.things.filter((t) => t.type === 'portal' && t.locked), game.light); return; }
-    const cells = this.items.filter((i) => i.kind === 'celle' && !i.taken);
-    game.world.showWay(!cells.length);
-    const goals = cells.length ? cells.map((i) => ({ x: Math.floor(i.home.x / CELL), y: Math.floor(i.home.z / CELL) })) : bane.things.filter((t) => t.type === 'pod');
-    this.trail.update(delta, { x: cx, y: cy }, goals, game.light);
-  }
-
   // Er du nær nok til å ta noe?
   reach() {
     const { game } = this;
@@ -981,7 +971,7 @@ export class Quest {
         this.lives++;
         game.say('An extra life!', 4);
       } else if (item.kind === 'celle') {
-        game.say(this.missing ? `${this.missing} left` : 'Follow the green lights!', 4);
+        game.say(this.missing ? `${this.missing} left` : 'Now to our ship!', 4);
         this.lightPod();
       }
       else if (item.kind === 'perle') this.dive.take(item.id);
@@ -1007,7 +997,7 @@ export class Quest {
     const { bane, game } = this;
     if (bane.key !== 'martins-kart' || this.single) return;
     const gate = this.unlocked && !this.seized && bane.things.find((t) => t.type === 'portal' && t.to === 'havet');
-    if (gate) this.seized = new Taken(this, gate);
+    if (gate) this.seized = new Chase(this, gate);
     else if (!this.unlocked && this.seized) { this.seized.dispose(); this.seized = null; } // banen begynte på nytt
     if (!game.trip) this.seized?.update(delta);
   }
@@ -1037,7 +1027,7 @@ export class Quest {
       this.game.sound.once('nokkel');
       this.game.unlock();
       this.game.sound.shine('rolig', 25);
-      this.game.say('The gate is open!\nFollow the green lights.', 5);
+      this.game.say('The gate is open!', 2.5);
     } else {
       this.game.sound.once('bit');
       this.game.say(`${this.count - this.placed.size} left`, 3);
@@ -1158,6 +1148,7 @@ export class Quest {
       if (m.state === 'jager') hunted = true;
       tension = Math.max(tension, 1 - Math.hypot(m.x - game.head.x, m.z - game.head.z) / 16);
     }
+    if (this.seized?.flees) return { tension: 0.9, hunted: true };
     if (game.light) return { tension: 0, hunted: false };
     if (this.bane.sea) { // i havet er det stille til en ål jager deg
       const dread = Math.max(0, ...(game.eels ?? []).filter((e) => e.hunting).map((e) => e.dread));

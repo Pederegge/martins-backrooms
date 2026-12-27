@@ -1,23 +1,20 @@
 // Veien fra lobbyen og inn i historien. Du ser Kiki bli dratt ut døra, se utdratt.js, og skal etter. Døra skinner, og vennene roper der ute.
-// Blir du stående, sier Mango ifra og det lyser en stripe i gulvet dit. Rett utenfor ligger blomsten hun hadde i håret, og der forteller Mango hva dere må gjøre.
+// Blir du stående, sier Mango ifra og flyr bort til døra. Rett utenfor ligger blomsten hun hadde i håret, og der forteller Mango hva dere må gjøre.
 // Lyset er borte når du er ute, og kommer ikke igjen når du har funnet noe.
 import * as THREE from 'three';
-import { CELL } from './bane.js';
 import * as look from './flater.js';
 import { tell, telling } from './fortell.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
 import { lying } from './pynt.js';
 import { gap } from './smaatt.js';
 import { DraggedOut } from './utdratt.js';
-import { Trail } from './veiviser.js';
 
 const EVERY = [5, 8];     // sekunder mellom ropene
 const OUT = 4.5;          // så langt utenfor døra roper de, i meter
-const REMINDS = [14, 34]; // er du fortsatt her etter så lenge, sier Mango det igjen, og da kommer stripa i gulvet
+const REMINDS = [14, 34]; // er du fortsatt her etter så lenge, sier Mango det igjen og flyr dit
 const [LIES, ASIDE] = [3.6, 1.15];        // så langt utenfor døra og så langt til siden ligger blomsten, i meter
 const [NEAR, LATER, BIG] = [3.2, 5, 2.3]; // så nær må du være før Mango ser den, så lenge venter han ellers, og så stor er den
-const AMBER = [1, 0.66, 0.2];
-const STRONG = 1.1;
+const POINTS = 9;         // så lenge venter den der
 
 export class StartWay {
   constructor(quest) {
@@ -26,12 +23,9 @@ export class StartWay {
     this.kiki = null;
     const at = lobby.gate.localToWorld(new THREE.Vector3(0, 1.15, 0.25));
     this.out = lobby.gate.localToWorld(new THREE.Vector3(0, 1.4, -OUT)).toArray();
-    const door = lobby.gate.localToWorld(new THREE.Vector3(0, 0, -0.6 * CELL));
-    this.goal = [{ x: Math.floor(door.x / CELL), y: Math.floor(door.z / CELL) }];
+    this.door = lobby.gate.localToWorld(new THREE.Vector3(0, 1.35, 0.35));
     this.shine = shineAround([at.x, at.y, at.z, 0.3], 0.02, [0.95, 0.66, 0.24], { rays: rays(), pool: pool(), specks: specks() });
-    this.trail = new Trail(quest.bane, { colour: AMBER, strong: STRONG });
-    this.trail.mesh.visible = false;
-    quest.group.add(this.shine, this.trail.mesh);
+    quest.group.add(this.shine);
     if (quest.dusk) this.leave();
   }
 
@@ -68,11 +62,10 @@ export class StartWay {
     this.kiki?.update(delta);
     if (this.kiki?.over) { this.kiki.dispose(); this.kiki = null; game.say('Follow her!', 4); this.followed = true; }
     if (lobby.where() === 'ute' || quest.carried.size) { this.finish(); return; }
-    const { head } = game;
     this.time += delta;
-    this.trail.update(delta, { x: Math.floor(head.x / CELL), y: Math.floor(head.z / CELL) }, this.goal, game.light || game.seated);
+    if (this.points > 0 && (this.points -= delta) <= 0) game.beckon = null;
     if (game.seated) return;
-    if (this.time > REMINDS[this.told] && !game.note.visible) { this.told++; this.trail.mesh.visible = true; game.say(this.followed ? 'They took Kiki!\nOut that door!' : 'Our friends are out there!\nOut that door!', 5); }
+    if (this.time > REMINDS[this.told] && !game.note.visible) { this.told++; this.points = POINTS; game.beckon = this.door; game.say(this.followed ? 'They took Kiki!\nOut that door!' : 'Our friends are out there!\nOut that door!', 5); }
     this.wait -= delta;
     if (this.wait > 0 || this.kiki) return;
     this.wait = EVERY[0] + (EVERY[1] - EVERY[0]) * Math.random();
@@ -100,7 +93,8 @@ export class StartWay {
   dim() {
     this.kiki?.dispose();
     this.kiki = null;
-    this.clear(this.shine, this.trail.mesh);
+    if (this.game.beckon === this.door) this.game.beckon = null;
+    this.clear(this.shine);
   }
 
   dispose() {
