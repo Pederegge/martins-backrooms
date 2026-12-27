@@ -306,6 +306,7 @@ export class Copies {
     const { game } = this;
     const { head } = game;
     const { ape, middle } = b;
+    if (!ape) return; // ikke lastet ennå
     const near = Math.hypot(middle.x - head.x, middle.z - head.z);
     const t = this.time + b.offset;
     if (b.clap && this.reply(delta, b)) return;
