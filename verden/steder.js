@@ -25,6 +25,20 @@ export function stepsFrom(bane, start, dry = false) {
   return steps;
 }
 
+// Ruta en vei skal regnes fra når du står her. Står du helt inntil et hjørne, kan hodet være i en rute som regnes som vegg, og da er det den nærmeste åpne ved siden av. Null når ingen er nåbar.
+export function footing(bane, steps, { x, z }) {
+  const [i, j] = [Math.floor(x / CELL), Math.floor(z / CELL)];
+  if (steps[cellIndex(i, j)] >= 0) return { x: i, y: j };
+  let best = null;
+  for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
+    if (a < 0 || b < 0 || a >= SIZE || b >= SIZE || steps[cellIndex(a, b)] < 0) continue;
+    const [cx, cz] = [(a + 0.5) * CELL, (b + 0.5) * CELL];
+    const far = Math.hypot(cx - x, cz - z) + (bane.wallsBetween(x, z, cx, cz) ? 10 : 0); // helst en du kan gå rett til
+    if (!best || far < best.far) best = { x: a, y: b, far };
+  }
+  return best;
+}
+
 // Rutene der det går an å sette fra seg noe: nåbare, langt nok fra start, og ikke oppå noe annet.
 export function freeCells(bane) {
   const steps = stepsFrom(bane, bane.things.find((t) => t.type === 'start') ?? bane.start());

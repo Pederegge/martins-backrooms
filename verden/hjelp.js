@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';
-import { stepsFrom } from './steder.js';
+import { footing, stepsFrom } from './steder.js';
 import { pillar } from './strom.js';
 import { clear } from './snik.js';
 import { cleared, wasHome } from './lagret.js';
@@ -322,11 +322,12 @@ export class Help {
     const { bane } = this;
     const [x, y] = [Math.floor(goal.x / CELL), Math.floor(goal.z / CELL)];
     const steps = stepsFrom(bane, { x, y });
-    const far = steps[cellIndex(at.x, at.y)];
-    if (far < 0) return null;
-    const path = [];
+    const from = footing(bane, steps, this.game.head);
+    if (!from) return null;
+    const far = steps[cellIndex(from.x, from.y)];
+    const path = from.x === at.x && from.y === at.y ? [] : [new THREE.Vector3((from.x + 0.5) * CELL, 0, (from.y + 0.5) * CELL)];
     let last = -1;
-    for (let here = at; path.length < 6 && steps[cellIndex(here.x, here.y)] > 0;) {
+    for (let here = from; path.length < 6 && steps[cellIndex(here.x, here.y)] > 0;) {
       const open = nextTo(bane, steps, here);
       here = open.find((n) => n.turn === last) ?? open[0];
       if (!here) break;
