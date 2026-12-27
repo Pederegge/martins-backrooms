@@ -7,6 +7,7 @@ const STORE = own('chimps.lagret');
 const SINGLE = own('chimps.ettliv'); // turen i modusen Ett liv
 const HOME = own('chimps.hjemme');
 const GANG = own('chimps.gjengen'); // hvem av vennene som mangler
+const DONE = own('chimps.klart');     // banene du har kommet deg gjennom før
 const NEW = own('chimps.ny');        // sann til du er kommet forbi den første banen
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -26,6 +27,8 @@ const MOVED = { 1: { bum: 'kopiene', arena: 'kopiene', romskip: 'arena' }, 2: { 
 const EARLY = ['havet', 'bum']; // her har du ikke funnet strømkjernen ennå
 
 export function saveTrip(trip, single = false) {
+  const from = read(storeOf(single))?.map ?? 'martins-kart';
+  if (from !== trip.map) through(from);
   write(storeOf(single), { ...trip, route: ROUTE });
   isNew(); // du er kommet videre, og det skal huskes også om turen slettes
 }
@@ -53,6 +56,7 @@ export function readTrip(single = false) {
 
 // Du kom deg hjem. Neste gang begynner spillet forfra.
 export function madeIt() {
+  through('romskip');
   write(HOME, true);
   dropTrip();
 }
@@ -74,6 +78,10 @@ export function broughtBack(id) {
   const g = gang();
   write(GANG, { ...g, lost: g.lost.filter((other) => other !== id) });
 }
+
+// Har du klart denne banen før? Da kan du veien, og Mango hjelper bare hvis du står helt fast.
+const through = (map) => { const done = names(read(DONE)); if (!done.includes(map)) write(DONE, [...done, map]); };
+export const cleared = (map) => wasHome() || names(read(DONE)).includes(map);
 
 export const wasHome = () => read(HOME) === true;
 
