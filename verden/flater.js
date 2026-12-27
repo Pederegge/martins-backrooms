@@ -175,10 +175,10 @@ export const CLOUDS = /* glsl */`
 const LAMPS = '0.8'; // hvor sterkt lyset fra Blender er mot lyset i lys.js
 
 // Vegger, gulv og tak. baked er to bilder med ferdig lys, se gulerom.js. Uten dem ligger lyset i hjørnene.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, crown = 0, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss }, ...(baked && { uBaked: { value: baked[0] }, uBlink: { value: baked[1] } }) },
-    defines: { DAMP: damp, ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
+    defines: { DAMP: damp, ...(crown && { CROWN: crown.toFixed(2) }), ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       #ifdef BAKED
         attribute vec2 uv1;
@@ -319,6 +319,11 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       void main() {
         #ifdef BAKED
           vLight = fromPicture();
+        #endif
+        #ifdef CROWN // veggen forsvinner i mørket øverst, lenger ned noen steder enn andre
+          vec4 murk_ = texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.13, vWorld.y * 0.045));
+          float left_ = 1.0 - smoothstep(CROWN - 0.9, CROWN + 0.95, vWorld.y + 1.5 * (murk_.r - 0.5) + 0.7 * (murk_.g - 0.5));
+          vLight *= left_ * left_;
         #endif
         vec3 c = texture2D(uMap, vUv).rgb;
         #ifdef RELIEF
@@ -570,6 +575,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           f *= 1.0 - 0.45 * uDay; // fargen på husene er et spor, og skal synes på avstand om dagen
         #endif
         c = mix(c, haze, f);
+        #ifdef CROWN
+          c *= smoothstep(0.0, 0.3, left_);
+        #endif
         #ifdef SEA
           c = inSea(c, vWorld);
         #endif
@@ -895,8 +903,10 @@ export function mist() {
 }
 
 // Kraftfelt: sekskanter av lys. uPower går fra 1 til 0 når det slås av.
-export function field(colour = [0.2, 1, 0.45], strength = 1) {
+// open er for det som står fritt under himmelen: da blir det svakere oppover, og slutter uten en kant.
+export function field(colour = [0.2, 1, 0.45], strength = 1, { open = false } = {}) {
   return new THREE.ShaderMaterial({
+    defines: open ? { OPEN: '' } : {},
     uniforms: { ...shared, uPower: { value: 1 }, uColour: { value: new THREE.Vector3(...colour) }, uStrength: { value: strength } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */`
@@ -928,6 +938,9 @@ export function field(colour = [0.2, 1, 0.45], strength = 1) {
         float edge = smoothstep(0.93, 1.0, vUv.y) + smoothstep(0.05, 0.0, vUv.y);
         float light = 0.05 + 0.5 * line * (0.35 + n) + 0.25 * wave + 0.12 * smoothstep(0.5, 0.75, n) + 0.4 * edge;
         light *= uPower >= 1.0 ? 1.0 : (1.0 - hole);
+        #ifdef OPEN
+          light = max(light - 0.4 * smoothstep(0.93, 1.0, vUv.y), 0.0) * pow(1.0 - smoothstep(0.1, 1.0, vUv.y + 0.35 * (n - 0.5)), 1.5) * smoothstep(1.0, 0.85, vUv.y);
+        #endif
         gl_FragColor = vec4(uColour * light * uStrength * smoothstep(0.0, 0.3, uPower) * (1.0 - 0.7 * uDay) * (1.0 - 0.94 * fogAmount(distance(vWorld, cameraPosition))), 1.0);
         #include <colorspace_fragment>
       }`,

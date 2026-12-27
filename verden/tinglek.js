@@ -35,6 +35,8 @@ export async function map() {
   return bane;
 }
 
+const named = (name) => `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+
 export class BeAThing {
   constructor(quest) {
     this.quest = quest;
@@ -110,7 +112,7 @@ export class BeAThing {
     // Er du alt på vei gjennom mørket, er du en ting når det blir lyst.
     const wake = () => this.appear(round === 0);
     if (game.trip) wake(); else this.steering.wink(wake);
-    game.say(`You are a ${KINDS[kind].name}!\n${game.inVR ? 'Stick moves. Grip locks.' : 'WASD moves. C locks.'}`, 5);
+    game.say(`You are ${named(KINDS[kind].name)}!\n${game.inVR ? 'Stick moves. Grip locks.' : 'WASD moves. C locks.'}`, 5);
   }
 
   // Du dukker opp som en liten ting. first er første runde, og da står du midt i stua og ser mot peisen.
@@ -328,7 +330,7 @@ export class BeAThing {
     t.glow = 1.2;
     apes.checked.add(t);
     this.wait -= D.wrong;
-    game.say(`Just a ${KINDS[t.kind].name}. -${D.wrong} s`, 1.4);
+    game.say(`Just ${named(KINDS[t.kind].name)}. -${D.wrong} s`, 1.4);
   }
 
   // En ape ble funnet. by er den som fant den, og ingen når det var deg.
