@@ -161,7 +161,7 @@ async function build(bane, renderer) {
   const old = new Pile();
   old.swallow(wreck.root);
   group.add(old.mesh(mats.iron));
-  const props = new Things((await things).shapes);
+  const props = new Things((await things).shapes, { piece: 12 }); // små biter, så det som er langt unna, tegnes grovt
   const fires = new Fires(group, furnish(props), { wide: WIDE, long: LONG, walls: bane.walls, blocks: bane.trunks, paths: ROUTES });
   group.add(props.meshes(mats.things));
 
