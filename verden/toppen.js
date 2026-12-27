@@ -1,5 +1,6 @@
 // Toppen av trærne i starten av historien. Vennene dine tar deg med opp trappa gjennom løvet, og hodet ditt kommer opp over hele jungelen i solnedgang.
 // Dere går over brua til paviljongen og er sammen der et øyeblikk. Så løper de ned til bålet for å lage mat, og da kommer UFO-en.
+// Etterpå vil de at du skal slå på den svære gongen, se storgong.js. Det er den UFO-en hører.
 // De løper mot deg over brua, og du ser dem bli tatt en for en, før strålen kommer etter deg. Til slutt ser du deg selv utenfra, se hentet.js.
 // Dekkene står i toppkart.js, døgnet og lyset i topp.js, og hva UFO-en gjør i ufojakt.js.
 import * as THREE from 'three';
@@ -7,6 +8,7 @@ import { tell, hush, telling } from './fortell.js';
 import { seenTaken } from './hentet.js';
 import { embrace } from './leder.js';
 import { gap } from './smaatt.js';
+import { GONG } from './storgong.js';
 import { MAIN } from './toppkart.js';
 import { TOP as LAST } from './turvei.js';
 import { Raid } from './ufojakt.js';
@@ -24,7 +26,10 @@ const [TOP, BRIDGE, HALL] = [4, 6, 9];   // stedene over: oppe på dekket, foran
 const VIEW = [[54.2, 24.8], [57.9, 24.6], [57, 22.9]]; // der de står i paviljongen
 const CAMPFIRE = [[53.4, 51.9], [51.7, 51.2], [53.6, 53.9]]; // og rundt bålet
 const RUN = [3, 5.4];
-const [LOOKS, HUG, LONGEST] = [6, 8, 26]; // sekunder i paviljongen før klemmen, så lenge dere har sammen etterpå, og så lenge det varer uansett
+const [LOOKS, HUG, LONGEST] = [6, 4.5, 22]; // sekunder i paviljongen før klemmen, så lenge dere har sammen etterpå, og så lenge det varer uansett
+const ROUND = [[57.6, 28.4], [59.4, 26.4], [57.1, 26.6]]; // der de står rundt gongen: Bo nærmest, så Kiki på den andre siden og Pip bak
+const [ASKS, BOHITS, SWINGS] = [6.5, 24, 1.1]; // så ofte de lokker deg til gongen, når Bo gjør det selv, og sekundene han bruker på slaget
+const ANSWERS = 2.2;                     // sekunder etter slaget kommer det et svar fra himmelen
 const EVENING = [4, 0];                  // solnedgangen, se HOURS i toppdogn.js
 const [DARK, FAST] = [7, 90];           // og så fort det blir mørkt når den kommer
 const [CALLED, FLEES] = [3.2, 3.6];      // sekunder etter at den kommer: vennene roper, og løper mot deg
@@ -53,6 +58,8 @@ export class Summit extends Raid {
     Object.assign(this, { chapter, bane, story, mates: story.mates, part: 'trapp', time: 0, since: 0, at: -1 });
     for (const m of this.mates) m.up = 0;
     bane.raise({ ax: 53.9, az: 54, bx: 53.9, bz: 60.4, lo: FOOT - 0.5, hi: FOOT + 1.6 }); // så du går opp trappa og ikke inn under den
+    chapter.gong.easy = true;
+    chapter.gong.onHit = () => this.rung();
     top.jump(...EVENING);
     top.hold(true);
     game.sound?.score?.heart?.('tretopp');
@@ -149,8 +156,38 @@ export class Summit extends Raid {
     if (since > LOOKS && !this.sent && telling(game) !== 'topp') { this.sent = since; if (pip) embrace(cuddle, pip, () => { this.hugged ??= this.since; tell(game, 'klem', { mates: this.mates }); }); }
     if (this.sent && this.hugged === undefined && since > this.sent + 9) { this.hugged = since; tell(game, 'klem', { mates: this.mates }); }
     if (since < LONGEST && !(this.hugged !== undefined && since > this.hugged + HUG)) return;
-    this.next('mat');
     pip?.leave();
+    this.next('gong');
+  }
+
+  // Alle vil at du skal slå på gongen. Venter du lenge, slår Bo på den selv.
+  gong(delta) {
+    const { game, chapter: { gong }, story } = this;
+    gong.wanted = this.bo === undefined;
+    this.asked = (this.asked ?? 0.4) - delta;
+    if (this.asked <= 0 && this.bo === undefined) {
+      const n = this.asks = (this.asks ?? 0) + 1;
+      this.asked = ASKS;
+      const m = this.who([KIKI, BO, PIP][(n - 1) % 3]);
+      if (m) { chatter(game, m, n % 2 ? 'latter' : 'kom'); m.leave(); }
+      game.say(['The big gong!\nHit it!', 'Hit the gong!', 'Come on! Hit it!', 'Bo wants to do it!'][Math.min(n - 1, 3)], 3.2);
+    }
+    if (this.since > 3) { story.leads({ x: GONG.x - 0.6, z: GONG.z - 0.6, h: GONG.h + 1.2 }); this.greet(GONG); }
+    if (this.since < BOHITS) return;
+    const bo = this.who(BO);
+    this.bo = (this.bo ?? -delta) + delta;
+    if (this.bo > SWINGS || !bo) gong.hit(1, bo ?? 'vinden');
+  }
+
+  // Noen slo på gongen. Vennene jubler og løper ned til bålet, og langt oppe er det noe som svarer.
+  rung() {
+    if (this.on || !['sammen', 'gong'].includes(this.part)) return;
+    const { game, chapter: { gong } } = this;
+    gong.wanted = false;
+    game.beckon = null;
+    for (const m of this.mates) m.leave();
+    hush(game);
+    this.next('mat');
     game.say('Dinner time!\nLast one down is Bo!', 3.5);
     const kiki = this.who(KIKI);
     if (kiki) chatter(game, kiki, 'latter');
@@ -158,6 +195,7 @@ export class Summit extends Raid {
 
   // De løper ned til bålet. Når de er nesten nede, kommer den.
   mat() {
+    if (this.since > ANSWERS && !this.answered) { this.answered = true; const { game, chapter: { top } } = this; top.hold(false); top.rush(DARK, FAST / 2); game.sound?.from('horn', [56, HIGH + 60, 90], { level: 1.5, rate: 0.36, reach: 90 }); game.shudder?.(0.35, 900); }
     const down = this.mates.every((m) => m.z > MAIN.z1 - 3);
     if ((down && this.since > 2.5) || this.since > 7 || this.game.head.z > EDGE + 2) this.begin();
   }
@@ -166,6 +204,11 @@ export class Summit extends Raid {
   lead(m) {
     const { part, at, story, since } = this;
     if (['seek', 'arc'].includes(m.act?.name)) return null;
+    if (part === 'gong') {
+      const [x, z] = ROUND[m.id];
+      if (m.id === BO && this.bo !== undefined) return { x: GONG.x - 0.75, z: GONG.z - 0.65, close: 0.3, speed: 5, act: 'reach', more: { from: { x: GONG.x, z: GONG.z, y: GONG.h + 2 }, to: { x: GONG.x, y: GONG.h + 1.5, z: GONG.z } } };
+      return { x, z, close: 0.35, speed: 3.6, act: Math.sin(this.time * 1.1 + 2 * m.id) > 0.2 ? 'beckon' : 'hop' };
+    }
     if (part === 'mat') {
       if (since < 0.35 * m.id) return { x: m.x, z: m.z, act: 'hop' };
       return this.down(m, CAMPFIRE[m.id], 5.2);
