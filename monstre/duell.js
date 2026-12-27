@@ -19,6 +19,9 @@ const REST = 2.2;               // sekunder før det tåler ett til
 const LIES = 14;                // så lenge ligger et våpen på bakken
 const FETCH = 4;                // sekunder før eieren går og henter det
 const TAKE = 0.7;               // så nær må hånden din være for å ta det opp, i meter
+const STOOP = 1.15;             // et spyd på gulvet kommer opp i hånden herfra når du holder den lavt, så du slipper å bøye deg helt ned
+const LOW = 0.35;               // så langt under øynene er lavt
+const EAGER = 0.8;              // og griper du litt for tidlig på vei ned, teller det så lenge
 const NEAR_IT = 1.9;            // og så nær må du stå på skjermen
 const [SLOW, FAST] = [2.2, 13]; // farten på et kast, i meter i sekundet
 const HELP = 0.3;               // så skjevt kan du kaste og likevel treffe, i radianer
@@ -200,8 +203,11 @@ function tipOf(root, middle) {
   return far.sub(middle).normalize();
 }
 
+// Midten av hånden.
+const palmOf = (hand) => new THREE.Vector3().copy(hand.position).addScaledVector(hand.direction, 0.1);
+
 export class Loose {
-  constructor(scene) { this.scene = scene; this.things = []; this.held = null; this.trail = []; this.gripped = false; }
+  constructor(scene) { this.scene = scene; this.things = []; this.held = null; this.trail = []; this.side = 'L'; this.squeezed = { L: Infinity, R: Infinity }; }
 
   // Tar våpenet fra m og sender det av gårde. way er veien det flyr. onLand kalles når det treffer bakken.
   take(m, way, bane, onLand) {
@@ -309,17 +315,35 @@ export class Loose {
     return null;
   }
 
-  // Du tar opp et våpen med venstre hånd og kaster det. grip er sant mens hånden er knyttet.
+  // Hvor nær hånden må være. Et spyd kommer opp til en hånd som holdes lavt, også når du ikke bøyer deg helt ned.
+  within(t, palm, head) { return this.reach(t, palm) < (t.long && palm.y < head.y - LOW ? STOOP : TAKE); }
+
+  // Du tar opp et våpen med den hånden du vil, og kaster det med den samme. hands er hendene som er ledige, og grips er sant mens de er knyttet.
   // På skjermen er det ett trykk for å ta og ett for å kaste. targets er det du kan treffe. Svarer med det som skjedde.
-  handle(delta, { hand, grip, press, camera, head, forward, targets }) {
-    const palm = hand ? a.copy(hand.position).addScaledVector(hand.direction, 0.1).clone() : null;
+  handle(delta, { hands, grips, press, camera, head, forward, targets }) {
     let what = null;
-    if (!this.held) {
-      const want = hand ? grip && !this.gripped : press;
-      const near = want && this.things.filter((t) => t.down && !t.thrown && (hand ? this.reach(t, palm) < TAKE : Math.hypot(t.hold.position.x - head.x, t.hold.position.z - head.z) < NEAR_IT))[0];
-      if (near) { this.held = near; near.owner = null; near.mine = near.long; this.trail.length = 0; what = 'tatt'; press = false; }
+    for (const side of ['L', 'R']) this.squeezed[side] = grips[side] ? this.squeezed[side] + delta : -delta; // hvor lenge hånden har vært knyttet
+    if (!this.held && hands) {
+      let best = Infinity;
+      for (const side of ['L', 'R']) {
+        if (!hands[side] || !grips[side] || this.squeezed[side] > EAGER) continue;
+        const palm = palmOf(hands[side]);
+        for (const t of this.things) {
+          const far = t.down && !t.thrown && this.within(t, palm, head) ? this.reach(t, palm) : Infinity;
+          if (far < best) { best = far; this.held = t; this.side = side; }
+        }
+      }
+    } else if (!this.held && press) {
+      const far = (t) => Math.hypot(t.hold.position.x - head.x, t.hold.position.z - head.z);
+      this.held = this.things.find((t) => t.down && !t.thrown && far(t) < NEAR_IT) ?? null;
+      this.side = 'L';
+      if (this.held) press = false;
     }
-    this.gripped = grip;
+    if (this.held && this.held !== this.had) { Object.assign(this.held, { owner: null, mine: this.held.long }); this.trail.length = 0; what = 'tatt'; }
+    this.had = this.held;
+    const hand = hands?.[this.side];
+    const grip = grips[this.side];
+    const palm = hand ? palmOf(hand) : null;
     const t = this.held;
     if (t) {
       // Det ligger langs armen, med odden fram.
@@ -336,7 +360,7 @@ export class Loose {
           c.copy(this.trail[i][0]).sub(this.trail[i - 2][0]).divideScalar(Math.max(0.001, this.trail[i][1] + this.trail[i - 1][1]));
           if (c.length() > speed.length()) speed.copy(c);
         }
-        this.held = null;
+        this.held = this.had = null;
         if (speed.length() < SLOW) Object.assign(t, { down: false, age: 0, speed: new THREE.Vector3() }); // bare sluppet
         else { this.launch(t, speed, targets); what = 'kastet'; }
       }
