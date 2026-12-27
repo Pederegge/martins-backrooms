@@ -13,6 +13,7 @@ import { Summit } from './toppen.js';
 import { outside } from './vakter.js';
 import { chatter, readyVoices } from './venneprat.js';
 import { BESIDE, POST, Post } from './klatrestamme.js';
+import { TourHelp } from './turhjelp.js';
 import { ARRIVE, CAPS, NESTS, TOWER, VINES } from './villferd.js';
 
 const [BO, KIKI, PIP] = [0, 1, 2];
@@ -44,9 +45,11 @@ const WAY = [
 const STOPS = [ARRIVE, SHORE, BANK, LOW, HIGH];
 const SPREAD = [[0.9, 0.7], [-0.7, 0.9], [-0.8, -0.8]]; // så de ikke står oppå hverandre der de venter
 const NEEDS = 3.7;            // sekunder lianen bruker opp til toppen
-const [LOOKS, FOLLOW] = [9, 2.6]; // sekunder ved oasen før de løper, og så lenge du ser etter dem på skjerm
-const [HELPS, STUCK] = [13, 50]; // sekunder på samme sted før du får vite hva du skal, og før du flyttes videre
+const [LOOKS, FOLLOW] = [13, 2.6]; // sekunder ved oasen før de løper, og så lenge du ser etter dem på skjerm
+const [HELPS, STUCK] = [9, 25]; // sekunder på samme sted før du får vite hva du skal, og før du flyttes videre
 const LEARNS = 100;           // så lenge får du på å lære å klatre
+const SHOWN = 5;              // sekunder på et sted før Mango flyr foran
+const HELLO = [0.8, 6.5];     // da kommer Pip helt bort til deg, og så går Pip tilbake til de andre
 const FELL = 3;               // sekunder du kan være nede etter å ha falt fra toppen
 const RUN = [3, 5.4];
 const HELP = ['sopp', 'liane', 'sopp', 'heis']; // det Mango sier da, se fortell.js
@@ -61,6 +64,7 @@ export class Oasis {
     game.sound?.prepare('sjimp-glad', 'sjimp-rop', 'sjimp-klynk2', 'sjimp-skrik', 'sjimp-skrik2', 'torden', 'stot');
     readyVoices(game);
     this.post = new Post(chapter); // stammen der du lærer å klatre
+    this.guide = new TourHelp(chapter, LIFT, LOW.h);
     this.company();
   }
 
@@ -123,6 +127,8 @@ export class Oasis {
     this.help(delta);
     this.vines(delta);
     this.springs();
+    this.guide.shine.visible = this.stop === 3 && !this.game.slings?.hanging;
+    this.show();
     if (this.stop === STOPS.length - 1 && !this.summit) this.summit = new Summit(this.chapter, this);
   }
 
@@ -130,8 +136,25 @@ export class Oasis {
   talk() {
     const { game, mates } = this;
     const say = (name) => { if (this.told?.has(name)) return; (this.told ??= new Set()).add(name); tell(game, name, { mates }); };
-    if (this.time > 1.2 && mates.length) say('oasen');
+    if (this.time > 1.2 && mates.length) say('pip'); // mens Pip står rett foran deg
+    if (this.told?.has('pip') && this.time > HELLO[1] && !telling(game)) say('oasen');
     if (this.time > LOOKS && !telling(game)) say(this.route ??= this.post.needed ? 'klatre' : 'loypa'); // i brillene lærer du å klatre først
+  }
+
+  // Mango flyr foran deg til det neste stedet når du ikke har kommet deg dit med en gang.
+  show() {
+    const { game, stop, since } = this;
+    const to = [this.post.needed ? POST : FIRST, SHORE, SECOND, { ...LIFT, h: LOW.h + 0.4 }][stop];
+    if (!to || since < SHOWN + (stop ? 0 : LOOKS) || game.slings?.hanging || this.moving) { game.beckon = null; return; }
+    this.leads(to);
+  }
+
+  // Mango rett foran deg, på vei mot to, eller framme der hvis det er nærme.
+  leads(to) {
+    const { game: { head }, game } = this;
+    const far = Math.max(0.1, gap(head, to));
+    const k = Math.min(1, 3.2 / far);
+    game.beckon = (this.lure ??= new THREE.Vector3()).set(head.x + (to.x - head.x) * k, k < 1 ? head.y + 0.05 : to.h + 0.9, head.z + (to.z - head.z) * k);
   }
 
   // Det blir mørkt når du flyttes, og når du hopper over.
@@ -144,7 +167,7 @@ export class Oasis {
       this.moving.time += delta;
       const { time, to } = this.moving;
       dark = Math.max(dark, smooth(time, 0, 0.35) * (1 - smooth(time, 0.6, 1)));
-      if (time > 0.45 && !this.moving.done) { this.moving.done = true; this.put(to); this.count(to); }
+      if (time > 0.45 && !this.moving.done) { this.moving.done = true; this.put(to); this.count(to); this.face(this.moving.see); this.game.say('Here we are!', 2.2); }
       if (time > 1) this.moving = null;
     }
     if (dark > 0 || this.veiled) { game.veil.visible = dark > 0; game.veil.material.opacity = dark; this.veiled = dark > 0; }
@@ -174,8 +197,9 @@ export class Oasis {
     if (since > HELPS * ((this.helped ?? 0) + 1) + (stop ? 0 : LOOKS) && !telling(game) && !(stop === 0 && this.post.busy)) { this.helped = (this.helped ?? 0) + 1; tell(game, HELP[stop], { mates: this.mates }); }
     this.fell = stop > 2 && feet < STOPS[stop].h - 2.5 && this.landed ? (this.fell ?? 0) + delta : 0;
     if (this.moving) return;
-    if (this.fell > FELL) this.moving = { time: 0, to: STOPS[stop] };
-    else if (since > (stop ? STUCK : this.post.needed ? LEARNS : STUCK) + (stop ? 0 : LOOKS)) this.moving = { time: 0, to: STOPS[stop + 1] };
+    const next = [FIRST, BANK, SECOND, LIFT, WAY.at(-1).at];
+    if (this.fell > FELL) this.moving = { time: 0, to: STOPS[stop], see: next[stop] };
+    else if (since > (stop ? STUCK : this.post.needed ? LEARNS : STUCK) + (stop ? 0 : LOOKS)) this.moving = { time: 0, to: STOPS[stop + 1], see: next[stop + 1] };
   }
 
   // Er du satt av på neste sted, er du kommet dit, også om du henger i noe eller går rett ut av det igjen.
@@ -197,6 +221,14 @@ export class Oasis {
     game.head.setFromMatrixPosition(game.camera.matrixWorld);
     game.fallSpeed = 0;
     game.gliding = null;
+  }
+
+  // Etterpå ser du mot det neste stedet, så du skjønner hvor du er.
+  face(to) {
+    const { game, game: { head, forward } } = this;
+    if (!to) return;
+    const off = Math.atan2(-(to.x - head.x), -(to.z - head.z)) - Math.atan2(-forward.x, -forward.z);
+    game.turnBody(Math.atan2(Math.sin(off), Math.cos(off)));
   }
 
   // Et sprang som lander der det skal, uansett hvordan du tok sats.
@@ -307,6 +339,12 @@ export class Oasis {
 
   // Ved oasen: de vil at du skal se på vannet.
   shore(m) {
+    if (m.id === PIP && this.time > HELLO[0] && this.time < HELLO[1]) {
+      const { head, forward: f } = this.game;
+      const far = Math.hypot(f.x, f.z) || 1;
+      return { x: head.x + (1.7 * f.x - 0.75 * f.z) / far, z: head.z + (1.7 * f.z + 0.75 * f.x) / far, close: 0.3, // litt til siden, så teksten ikke dekker ansiktet
+        speed: 4, act: 'beckon' };
+    }
     const [x, z] = FROM[m.id];
     return { x, z, close: 0.5, speed: 3, act: this.time < 2.5 ? 'beckon' : m.id === BO ? 'beat' : 'hop' };
   }
@@ -314,6 +352,7 @@ export class Oasis {
   waits(m, stop) {
     const s = STOPS[stop];
     const [a, b] = SPREAD[m.id];
+    if (stop === 3 && m.id === KIKI && this.stop === 3) return { x: LIFT.x + 0.75, z: LIFT.z + 0.1, close: 0.25, speed: 3, act: 'beckon' }; // rett ved lianen du skal ta
     return { x: stop ? s.x + a : m.x, z: stop ? s.z + b : m.z, close: 0.5, speed: 3, act: this.time < (this.cheer ?? 0) && gap(m, this.game.head) < 7 ? (m.id === BO ? 'beat' : 'hop') : 'beckon' };
   }
 
@@ -337,6 +376,8 @@ export class Oasis {
     if (this.grabs) this.game.keys.delete('KeyV');
     this.hint.dispose();
     this.post.dispose();
+    this.guide.dispose();
+    this.game.beckon = null;
     for (const m of [...this.mates]) m.dispose();
     if (this.game.me) this.game.me.legs = false;
   }
