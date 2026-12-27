@@ -109,7 +109,7 @@ def norm(x):
     return np.clip((x - lo) / max(hi - lo, 1e-6), 0, 1.5)
 
 
-jump = np.maximum(0, loud - np.convolve(loud, np.ones(20) / 20, 'same'))
+jump = np.maximum(0, loud - np.convolve(np.pad(loud, 10, 'edge'), np.ones(21) / 21, 'valid'))
 black = np.array([frames[min(i, len(frames) - 1)].mean() < 6 for i in range(n)])
 score = norm(jump) + 0.8 * norm(move) + 0.8 * talk + 0.4 * norm(loud) - 2 * black
 w = min(n, int(LONG / STEP))
