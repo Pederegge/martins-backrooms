@@ -131,7 +131,7 @@ export class Summit extends Raid {
     const turn = Math.atan2(Math.sin(off), Math.cos(off));
     if (Math.abs(turn) < 0.5 || gap(head, to) < 0.6) return;
     const at = facing + Math.sign(turn) * 0.38;
-    game.beckon.set(head.x + 1.7 * Math.sin(at), head.y - 0.1, head.z + 1.7 * Math.cos(at));
+    game.beckon = (this.lure ??= new THREE.Vector3()).set(head.x + 1.7 * Math.sin(at), head.y - 0.1, head.z + 1.7 * Math.cos(at));
   }
 
   // Mango flyr foran når du blir stående, og på skjerm hjelpes du inn på brua når du er på vei mot den.
