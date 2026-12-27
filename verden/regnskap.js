@@ -85,6 +85,7 @@ export class Tally {
   }
 
   get alone() { return true; } // Mango er ikke med i bildet
+  get board() { return true; } // tavla henger i mørket, se ventelys.js
   get mood() { return { tension: 0, hunted: false }; }
 
   dark() {

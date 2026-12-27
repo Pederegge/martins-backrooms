@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { canvasTexture } from './kosmos.js';
 import { LOGO, logoImage } from './logo.js';
 
-const LOGO_WIDE = 560;    // i bildepunkter
+const LOGO_WIDE = 460;    // i bildepunkter
 const HIGH = 3072;        // høyden på bildet alle skiltene tegnes i
 // Hvert skilt, som linjer med tekst og størrelse. Lisensene (CC BY) krever at de som tok opp apene og fiolinistene, er nevnt.
 const SIGNS = [
@@ -19,8 +19,7 @@ const PIXEL = 1 / 23;     // meter per bildepunkt
 const FAR = 140;          // så langt framme dukker de opp
 const EVERY = 2.8;        // sekunder mellom dem
 const SET = 55;           // nærmere enn dette henger de stille. Før det følger de kursen din, så du alltid flyr forbi dem
-const ROOM = 4;           // så mange meter over deg går kanten av skiltet, så siktet er fritt
-const LEAN = [0.08, 0.3];  // annethvert skilt er nesten midt foran deg, og annethvert til høyre, i bredder. Til venstre sitter Pip
+const LEAN = [0, 0.12];    // annethvert skilt er midt foran deg, og annethvert litt til høyre, i bredder
 export const LONG = (SIGNS.length + 1) * EVERY + 4; // sekunder til det siste er bak deg
 
 const [at, side, up] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -82,7 +81,7 @@ export class Credits {
       mesh.visible = false;
       flight.field.add(mesh);
       const x = i ? LEAN[i % 2] : 0;
-      return { mesh, x, out: [x * wide * PIXEL, (y - top) * PIXEL / 2 + ROOM], set: false };
+      return { mesh, x, out: [x * wide * PIXEL, 0], set: false };
     });
   }
 

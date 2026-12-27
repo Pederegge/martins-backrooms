@@ -14,3 +14,11 @@ export const rollB = (n) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453
 export const rollC = (n) => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// Lar bildet slippe til mens noe stort bygges, når det har gått så mange millisekunder siden sist. Uten dette fryser bildet i brillene.
+let paused = 0;
+export async function breathe(most = 7) {
+  if (performance.now() - paused < most) return;
+  await new Promise((next) => setTimeout(next));
+  paused = performance.now();
+}
