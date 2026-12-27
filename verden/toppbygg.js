@@ -6,6 +6,7 @@ import { Bits, Parrots, butterflies } from './dyr.js';
 import * as look from './flater.js';
 import { country, crowns, HAZE, farFalls, flock, heaven, lake, sky } from './kronehimmel.js';
 import { DUSTY, Pile, air, falling } from './ruinlys.js';
+import { cosy } from './toppkrok.js';
 import { lounge } from './sitteplass.js';
 import { rollB as roll } from './smaatt.js';
 import { MOON, NOON } from './toppdogn.js';
@@ -619,6 +620,7 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   camp(wood, bark, green);
   fallen(wood);
   const hung = pavilion(wood, bark, green);
+  const bulbs = cosy(wood, bark, green);
   const list = forest();
   // Lykter på dekkene og langs hovedbrua. De lyser når det mørkner.
   const posts = [...DECKS.flatMap(([x0, x1, z0, z1, h], n) => (n === 4 ? [] : n === 0 || n === 7 ? [[x0 + 0.5, h, z0 + 0.6, 0]] : [[x0 + 0.5, h, z1 - 0.6, 0], [x1 - 0.5, h, z0 + 0.6, 2]]))];
@@ -651,7 +653,7 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   const flutter = butterflies(spots, 4);
   const birds = new Parrots(beasts, DECKS.flatMap(([x0, x1, z0, z1, h], n) => (n === 4 ? [] : [[x0 + 0.12, h + 0.93, z0 + 0.12], [x1 - 0.12, h + 0.93, z1 - 0.12]])), 8);
   const sets = [[(c) => c.far < 26, 2], [(c) => c.far >= 26 && c.far < 78, 1]];
-  group.add(country(98), lake(), farFalls(), ...sets.flatMap(([f, detail]) => sliced(list.filter(f), (l) => crowns(l, detail))), crowns(list.filter((c) => c.far >= 78), 0), ...meshes, ...sliced(list.filter((c) => c.far < 78), (l) => fluff(l, leaves)), birds.group, flutter, flock(), flies, pollen, adrift(), deep(), gloom(), heaven(), stars, planets);
+  group.add(country(98), lake(), farFalls(), ...sets.flatMap(([f, detail]) => sliced(list.filter(f), (l) => crowns(l, detail))), crowns(list.filter((c) => c.far >= 78), 0), ...meshes, ...sliced(list.filter((c) => c.far < 78), (l) => fluff(l, leaves)), birds.group, flutter, flock(), flies, pollen, adrift(), deep(), gloom(), heaven(), stars, planets, bulbs);
   const rise = takeoff();
   group.add(rise);
   const pipes = chimes(group, mats);
@@ -660,7 +662,7 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   always.add(bits.mesh);
   group.visible = false;
   return {
-    group, always, below, shade, bits, rise, lit, pipes, shift: SHIFT, daily: [pollen, flutter, birds.group], nightly: [flies, stars], planets,
+    group, always, below, shade, bits, rise, lit, pipes, mats, shift: SHIFT, daily: [pollen, flutter, birds.group], nightly: [flies, stars], planets,
     update(delta, time, game) { if (birds.group.visible) birds.update(delta, game); flies.material.uniforms.uLow.value = game.low; },
     dispose() { shade.dispose(); },
   };
