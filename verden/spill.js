@@ -462,8 +462,11 @@ export class Game {
   armed(side) {
     const { chapter } = this.quest ?? {};
     if (chapter?.building || chapter?.match || this.loose?.held) return true;
-    return side === 'R' ? Boolean(this.bow?.owned || chapter?.gun?.owned || chapter?.archery || this.launcher?.owned) : Boolean(this.blaster?.owned);
+    return side === 'R' ? Boolean(this.bow?.owned || chapter?.gun?.owned || chapter?.archery || this.launcher?.owned || this.fencing) : Boolean(this.blaster?.owned);
   }
+
+  // Er sverdet i hånden? Da lader avtrekkeren det, og du griper med sideknappen.
+  get fencing() { return Boolean(this.sword?.owned && this.sword.root.visible && !this.laidDown); }
 
   // Klemmer hånden? Pekefingeren griper som sideknappen, så lenge den ikke har et våpen.
   holding(side) { return this.gripping[side] || (this.pulled[side] && !this.armed(side)); }
@@ -481,7 +484,7 @@ export class Game {
   cling(side, pressed) {
     const { quest, bow } = this;
     const { chapter } = quest ?? {};
-    const taken = chapter?.building || (side === 'R' && (bow?.owned || chapter?.gun?.owned || this.launcher?.owned));
+    const taken = chapter?.building || (side === 'R' && (bow?.owned || chapter?.gun?.owned || this.launcher?.owned || this.fencing));
     if (!pressed) this.clinging[side] = false;
     else if (!this.pulled[side] && this.arms.hands[side].near && !taken) this.clinging[side] = true;
     this.pulled[side] = pressed;

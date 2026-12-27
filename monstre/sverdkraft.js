@@ -1,6 +1,6 @@
 // Kreftene i sverdet: snurreangrepet, lynet fra himmelen og bølgen som skytes fra bladet.
 // Hold høyre avtrekker inne. Kraften kryper opp langs bladet, og når den når spissen, sier det kling. Sving, og den går rundt deg i en virvel.
-// Holder du videre til bladet er gyllent, sender neste slag én bølge framover. Løft et ladd blad rett opp, og lynet slår ned.
+// Holder du videre til bladet er gyllent, sender neste slag én bølge framover. Løft et ladd sverd over hodet, og lynet slår ned.
 // På skjermen holder du museknappen (eller mellomrom) og slipper. Holder du enda lenger, kommer lynet.
 // Kampen (kampspill.js) bestemmer hva som blir truffet. Her er bare ladingen og det man ser.
 import * as THREE from 'three';
@@ -12,7 +12,7 @@ const GOLDEN = 2.6;        // og til det er gyllent, så slaget sender en bølge
 const LONGER = 4;          // så lenge må du holde på skjermen for lynet
 const REST = 1.1;          // sekunder etter en ring før du kan lade igjen
 const AFTER = 5;           // og etter et lyn
-const RAISED = 0.3;        // så lenge må bladet peke rett opp
+const RAISED = 0.18;       // så lenge må sverdet være løftet
 const WHIRL = 0.85;        // så lenge varer virvelen
 const TURNS = 2;           // og så mange runder går den
 const WAVES = 2;           // så mange bølger kan være i lufta
@@ -202,8 +202,9 @@ export class SwordPower {
   // Er det ladd så lenge at slaget sender en bølge?
   get golden() { return this.held >= GOLDEN; }
 
+  // high er om sverdet er løftet over hodet, og rising om det er på vei opp. Da er det ikke et slag.
   // down er om knappen holdes. Svarer med «ladd», «gyllent», «ring», «bølge» eller «lyn» når noe skjer. storm er om sverdet er sterkt nok for bølger og lyn.
-  load(delta, { down, sword, high = false, storm = false, vr = true }) {
+  load(delta, { down, sword, high = false, rising = false, storm = false, vr = true }) {
     this.rest = Math.max(0, this.rest - delta);
     const was = this.held;
     const blow = was >= GOLDEN ? 'bølge' : 'ring';
@@ -220,7 +221,7 @@ export class SwordPower {
     if (vr) {
       this.up = high && storm ? this.up + delta : 0;
       if (this.up > RAISED) return this.spend('lyn');
-      if (!high && sword.swinging) return this.spend(blow);
+      if (!high && !(rising && storm) && sword.swinging) return this.spend(blow);
     } else if (storm && this.held > LONGER) return this.spend('lyn');
     return null;
   }
