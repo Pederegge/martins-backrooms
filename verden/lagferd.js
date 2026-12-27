@@ -30,7 +30,7 @@ export class Convoy {
   start(mode, portal) {
     const friend = [...this.rounds.values()].find((r) => r.mode === mode);
     this.call = null;
-    this.begin(friend ?? { mode, picks: picksOf(mode), level: level(), ground: ['duell', 'sandbox'].includes(mode) ? chosen() : null, seed: newSeed(), floor: 1 });
+    this.begin(friend ?? { mode, picks: picksOf(mode), level: level(), ground: ['duell', 'sandbox'].includes(mode) ? chosen(mode) : null, seed: newSeed(), floor: 1 });
     if (!friend) this.tell('drar');
     return this.way(portal);
   }

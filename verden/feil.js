@@ -3,7 +3,7 @@
 (() => {
   const began = performance.now();
   const lines = [];
-  const LAST = 'martins-backrooms.vrstart'; // står igjen hvis nettleseren krasjet mens VR åpnet
+  const LAST = 'apeduction.vrstart'; // står igjen hvis nettleseren krasjet mens VR åpnet
   const remember = (text) => { try { text ? localStorage.setItem(LAST, text) : localStorage.removeItem(LAST); } catch { /* går fint uten */ } };
   const box = document.createElement('pre');
   box.style.cssText = 'position:relative;white-space:pre-wrap;margin:24px;font:16px/1.4 monospace;color:#c9bf94';

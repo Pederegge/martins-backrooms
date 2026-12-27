@@ -27,6 +27,34 @@ const need = (ok, what) => { if (!ok) { bad.push(what); console.log('FEIL', what
   const same = (a, b, what) => need(JSON.stringify(a) === JSON.stringify(b), `${what}: ${JSON.stringify(a)}`);
   const picture = (s, name) => dir && s.shot(path.join(dir, `${name}.png`));
 
+  // Helsevarselet: alene før logoen første gang, og så aldri mer
+  const note = async (vr) => {
+    const s = await open({ quiet: true, seed: 3, vr, health: true });
+    const enter = async () => { await s.ev(() => { T.side.enter(T.side.map); }); await s.page.waitForFunction(() => T.game.running && T.game.quest, null, { timeout: 60000 }); };
+    const state = () => s.ev(() => ({ names: T.game.starts?.list.map((l) => l.name), open: T.game.starts?.open, logo: T.game.quest.finale.titled.root.visible, stored: localStorage.getItem('chimps.helse') }));
+    const press = async () => {
+      if (!vr) { await s.ev(() => { for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'Enter', key: 'Enter', bubbles: true })); }); return; }
+      await s.ev(() => T.vr.press('R', 'trigger', 1)); await s.run(0.15);
+    };
+    await enter(); await s.run(0.3); await press(); if (vr) await s.ev(() => T.vr.press('R', 'trigger', 0));
+    await s.run(4);
+    same(await state(), { names: ['OK'], open: true, logo: false, stored: null }, 'varselet første gang');
+    await picture(s, vr ? 'vr-helse' : 'helse');
+    if (vr) { await s.ev(() => T.vr.look(2.6)); await s.run(2); need(await s.ev(() => { const p = T.game.starts.mesh.getWorldPosition(T.game.head.clone()).sub(T.game.head).normalize(); return p.dot(T.game.forward) > 0.8; }), 'varselet kom ikke etter da du snudde deg'); }
+    await press(); await s.run(0.3);
+    same(await state(), { names: [], open: false, logo: true, stored: '1' }, 'etter OK');
+    need(await s.ev(() => !T.game.quest.finale.titled.hurry), 'knappen som lukket varselet, hoppet over logoen');
+    if (vr) await s.ev(() => T.vr.press('R', 'trigger', 0));
+    await s.run(15, { until: 'game.starts?.open' });
+    same((await state()).names, ['START NEW GAME', 'DIFFICULTY', 'SETTINGS'], 'menyen etter varselet');
+    if (!vr) {
+      await s.ev(() => document.querySelector('#out').click()); await new Promise((r) => setTimeout(r, 1500));
+      await enter(); await s.run(0.5); need((await state()).logo, 'varselet kom igjen');
+    }
+    await end(s, vr ? 'helse i brillene' : 'helse');
+  };
+  part('helse', () => note(false));
+  part('helse i brillene', () => note(true));
   part('ny', async () => { // Helt ny
     const s = await start({});
     same(await s.names(), ['START NEW GAME', 'DIFFICULTY', 'SETTINGS'], 'ny spiller');

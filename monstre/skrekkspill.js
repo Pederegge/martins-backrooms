@@ -164,7 +164,7 @@ export class ScareGame extends Game {
   }
 
   startScare(by = this.monsters[0], name = pick(this.lastScare, this.visitor ? null : by?.name)) {
-    if (this.scare || this.trip || this.light || !by || this.bane.friendly) return; // på en vennlig bane er det ingen monstre
+    if (this.scare || this.trip || this.light || !by || (this.bane.friendly && !(this.quest?.chapter?.deadly && name !== 'glimt'))) return; // på en vennlig bane er det ingen monstre, bare dem du har bedt om i Sandbox
     const monster = this.faceOf(by, name);
     if (monster === this.visitor) monster.group.visible = true;
     this.lastScare = name;
@@ -181,7 +181,7 @@ export class ScareGame extends Game {
     this.fright ??= new Fright(this.context);
     this.silence(true);
     this.inFront(monster, 901);
-    const lives = this.quest?.lives;
+    const lives = this.quest?.chapter?.endless ? undefined : this.quest?.lives; // i Sandbox har du så mange du vil
     this.write(lives === undefined ? '' : lives > 1 ? `${lives - 1} ${lives > 2 ? 'lives' : 'life'} left` : 'No lives left', `${nameFor(monster)} got you`);
     this.stuck = true;
     this.arms.letGo();
@@ -285,7 +285,7 @@ export class ScareGame extends Game {
       else this.loseSkills();
       this.onDeath();
       this.world.arena?.react('tapt');
-      this.place(this.bane.start());
+      this.place(this.quest?.chapter?.revives?.() ?? this.bane.start());
       this.body.position.y = this.low;
       this.body.updateMatrixWorld(true);
       this.head.setFromMatrixPosition(this.camera.matrixWorld);

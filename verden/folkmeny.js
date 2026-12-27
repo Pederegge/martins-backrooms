@@ -11,7 +11,7 @@ export class PeoplePages {
   button() {
     const { room } = this;
     if (!room.inside || room.alone) return [];
-    return [{ name: 'PLAYERS', about: 'Mute, block or report', page: 'folk' }];
+    return [{ name: 'PLAYERS', about: this.voice.able ? 'Your microphone, mute or report' : 'Mute, block or report', page: 'folk' }];
   }
 
   back(page, from) { return { name: 'BACK', about: '', stay: true, run: () => { this.sure = false; this.menu.turn(page, from); } }; }
@@ -25,7 +25,9 @@ export class PeoplePages {
   list() {
     const { room, voice, menu } = this;
     const seats = [...room.people.keys()].sort((a, b) => this.far(a) - this.far(b));
-    return [...seats.map((seat) => ({
+    // Din egen mikrofon står øverst, så den er lett å slå av.
+    const mic = voice.able ? [{ name: voice.on ? 'TURN MY MIC OFF' : 'TURN MY MIC ON', about: voice.problem ? 'No microphone' : voice.on ? 'They can hear you' : 'Nobody can hear you', stay: true, run: () => voice.toggle() }] : [];
+    return [...mic, ...seats.map((seat) => ({
       name: room.nameOf(seat).toUpperCase(), about: voice.muted.has(seat) ? 'Muted' : voice.isLoud(seat) ? 'Talking' : room.people.get(seat).lag ? 'On your team' : '', stay: true,
       run: () => { Object.assign(this, { about: seat, told: '', sure: false }); menu.turn('person'); },
     })), this.back('root', 'folk')];

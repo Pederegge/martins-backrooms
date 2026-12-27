@@ -1,13 +1,16 @@
-// Sandbox: velg en bane og lek. Ingen klokke, ingen poeng og ingen måte å tape på. Alle våpnene er med og går aldri tomme, og i lekeboksen (X, eller G på skjerm)
+// Sandbox: velg en bane og lek. Ingen klokke og ingen poeng. Monstrene kan drepe deg når dere har valgt det, og da er du tilbake med en gang. Alle våpnene er med og går aldri tomme, og i lekeboksen (X, eller G på skjerm)
 // ligger leker, monstre, månehopp og reglene. Banene, apene og våpnene er de samme som i Gun Ape PvP, så kapittelet bygger på Duel i gullape.js.
+// Den grønne portalen fører til den neste banen, og i Endless halls til etasjen under. Valgene, monstrene og vennene blir med.
 // Lekene er i lekeplass.js, monstrene i lekedyr.js og panelet i lekeboks.js. Opptil fire venner i det samme rommet leker sammen, og valgene gjelder for alle.
 import * as THREE from 'three';
-import { build, chosen } from './duellbaner.js';
+import { passes } from '../monstre/blaster.js';
+import { SKILLS } from '../monstre/evner.js';
+import { build, chosen, floorOf, isGround } from './duellbaner.js';
 import { DuelNet } from './duellnett.js';
 import { Match } from './duellregler.js';
 import { Duel } from './gullape.js';
 import { ToyBox } from './lekeboks.js';
-import { Beasts, MOST as MONSTERS } from './lekedyr.js';
+import { Beasts, MOODS, MOST as MONSTERS } from './lekedyr.js';
 import { Playground, sizeOf } from './lekeplass.js';
 import { DUEL as D } from './lett.js';
 import { pick } from './valg.js';
@@ -15,13 +18,21 @@ import { pick } from './valg.js';
 const MOON = 0.22;     // så hardt månen drar i deg, der 1 er som ellers
 const REMINDS = 3;     // sekunder mellom hver gang lederen sier hva som er valgt
 const APES = 3;
+const FEARS = 12;      // så nær må et monster være for å bli redd brølet
+const SPLATS = 2;      // så mange klyser fra spytteren tåler du når monstrene kan drepe deg
+const WASHES = 12;     // og så mange sekunder før den forrige er glemt
+const FOLLOWS = 3;     // sekunder fra en venn går videre til du kommer etter
+const STAYS = 20;      // så lenge går du ikke tilbake til en venn som ikke er kommet etter ennå
+const ARRIVES = 3;     // sekunder til monstrene som ble med videre, dukker opp
 
 const V = (...a) => new THREE.Vector3(...a);
 const between = (a, b) => a + (b - a) * Math.random();
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+let kept = null; // det som blir med gjennom den grønne portalen
+
 export async function map(portal = null) {
-  const bane = await build(portal?.ground ?? chosen());
+  const bane = await build(portal?.ground ?? chosen('sandbox'), { onward: true });
   Object.assign(bane, { key: 'sandbox', name: 'Sandbox' });
   // Monstrene hentes sammen med banen, og ligger klare til du setter dem ut.
   const start = bane.things.find((t) => t.type === 'start');
@@ -56,6 +67,8 @@ export class SandNet extends DuelNet {
     else if (d.a === 'vekk') { if (typeof d.i === 'string') toys?.remove(d.i); }
     else if (d.a === 'rydd') range.tidy();
     else if (d.a === 'fest') range.party();
+    else if (d.a === 'evne') { if (this.claim) range.felt(d.e, pal); }
+    else if (d.a === 'videre') this.goes(pal, d.g);
     else if (d.a === 'valg') range.takes(d);
     else if (d.a === 'dyr') { if (this.claim) beasts?.asked(d); }
     else if (d.a === 'felt') { if (this.claim) beasts?.felled(d); }
@@ -71,6 +84,34 @@ export class SandNet extends DuelNet {
     this.range.announce();
   }
 
+  // Går en av dere gjennom den grønne portalen, kommer de andre etter.
+  update(delta) {
+    super.update(delta);
+    const { game, range } = this;
+    const { target } = game.trip ?? game.travelling ?? {};
+    if (target?.onward && !target.follows && !this.told) { this.told = true; if (this.company) this.tell('videre', { g: target.ground }); }
+    if (!this.next || game.trip || game.travelling || game.scare || game.light) return;
+    if ((this.next.left -= delta) > 0) return;
+    const { ground } = this.next;
+    this.next = null;
+    game.startTrip('kart', { ...range.onward, ground, follows: true, turn: 0 });
+  }
+
+  goes(pal, ground) {
+    const { game } = this;
+    if (this.next || game.travelling || !isGround(ground) || ground === this.ground) return;
+    this.next = { ground, left: FOLLOWS };
+    if (!game.trip) game.say(`${pal.name} found the portal!\nHere we go.`, FOLLOWS);
+  }
+
+  met(p, d, seat) {
+    super.met(p, d, seat);
+    if (d.g === this.range.onward.ground) this.goes(p, d.g);
+  }
+
+  // Den som gikk først, venter på de andre i stedet for å gå tilbake til dem.
+  go(ground) { if (ground !== this.range.from || this.age > STAYS) super.go(ground); }
+
   tick(delta) { super.tick(delta); if (!this.range.bonks) this.range.match.guard(); }
 }
 
@@ -78,13 +119,18 @@ export class Sandbox extends Duel {
   constructor(quest) {
     super(quest);
     const { game } = this;
-    this.bonks = pick('sandbox', 'rules') === 'bonks';
-    this.moon = pick('sandbox', 'gravity') === 'moon';
-    this.apesWanted = pick('sandbox', 'apes');
+    this.onward = this.bane.things.find((t) => t.onward);
+    const { bonks, moon, apes, opened, from, monsters = [] } = kept ?? {};
+    this.bonks = bonks ?? pick('sandbox', 'rules') === 'bonks';
+    this.moon = moon ?? pick('sandbox', 'gravity') === 'moon';
+    this.apesWanted = apes ?? pick('sandbox', 'apes');
+    Object.assign(this, { opened, from, brings: monsters });
     this.fell = game.onFell; // monstrene du setter ut selv, gir ingen poeng
     game.onFell = () => {};
     this.toys = new Playground(this);
     this.beasts = new Beasts(this);
+    if (kept) this.beasts.mood = kept.mood;
+    kept = null;
     this.box = new ToyBox(this);
     this.doors = { panel: this.box, get open() { return this.panel.open; }, update() {}, dispose() {} }; // slik får panelet tastene og klikkene, se spill.js
     this.match.state = 'runde';
@@ -147,6 +193,28 @@ export class Sandbox extends Duel {
     game.sound.from('gjennom', at.toArray(), { level: 0.4, rate: 1.6 });
   }
 
+  // En evne fra lekeboksen. Den virker med en gang og er borte igjen når den er brukt.
+  power(id) {
+    const { game, net } = this;
+    const { skills } = game;
+    skills.clear();
+    skills.earn(id);
+    if (!SKILLS[id].passive) { skills.use(id); game.castPower(id); }
+    this.box.close();
+    game.say(`${SKILLS[id].name}!\n${SKILLS[id].about}`, 2.5);
+    if (!net.leads) net.tell('evne', { e: id }, net.boss); // lederen styrer monstrene
+  }
+
+  // En av de andre brukte en evne som virker på monstrene.
+  felt(id, pal) {
+    for (const { monster: { hunter }, ready } of this.beasts.list) {
+      if (!ready) continue;
+      if (id === 'frys') hunter.stun = Math.max(hunter.stun, SKILLS.frys.time);
+      if (id === 'brol' && gap(hunter, pal.at) < FEARS) hunter.fear = 7;
+    }
+    if (id === 'usynlig') pal.unseen = this.clock + SKILLS.usynlig.time;
+  }
+
   tidy(tell = false) {
     this.toys.clear();
     this.beasts.clear();
@@ -176,22 +244,22 @@ export class Sandbox extends Duel {
 
   // Noen byttet noe i lekeboksen. Det gjelder for alle.
   set(more) {
-    this.takes({ r: more.bonks, g: more.moon, h: more.hungry, n: more.apes });
+    this.takes({ r: more.bonks, g: more.moon, h: more.mood, n: more.apes });
     this.announce();
   }
 
-  announce() { this.net.tell('valg', { r: this.bonks, g: this.moon, h: this.beasts.hungry, n: this.many }); }
+  announce() { this.net.tell('valg', { r: this.bonks, g: this.moon, h: this.beasts.mood, n: this.many }); }
 
   takes({ r, g, h, n }) {
     const { game } = this;
-    if (game.together.room.open) r = false; // blant fremmede er det bare lek
+    if (game.together.room.open) { r = false; if (h === 'deadly') h = 'hungry'; } // blant fremmede er det bare lek
     const words = [];
     if (typeof r === 'boolean' && r !== this.bonks) { this.bonks = r; for (const p of this.match.players.values()) p.safe = 0; words.push(r ? 'Bonks on!' : 'Just play!'); }
     if (typeof g === 'boolean' && g !== this.moon) { this.moon = g; words.push(g ? 'Moon jumps!' : 'Back on Earth!'); }
-    if (typeof h === 'boolean' && h !== this.beasts.hungry) { this.beasts.hungry = h; words.push(h ? 'Monsters are hungry!' : 'Monsters are friendly!'); }
+    if (MOODS.includes(h) && h !== this.beasts.mood) { this.beasts.mood = h; words.push({ friendly: 'Monsters are friendly!', hungry: 'Monsters are hungry!', deadly: 'Monsters can kill you!' }[h]); }
     if (Number.isInteger(n) && n >= 0 && n <= APES) this.apesWanted = n;
-    if (words.length) game.say(words[0], 1.6);
-    if (this.box?.open) this.box.draw();
+    if (this.box?.open) this.box.draw(); // der står det alt, så Mango slipper å stille seg foran
+    else if (words.length) game.say(words[0], 1.6);
   }
 
   // Et fritt sted omtrent så langt foran deg.
@@ -205,10 +273,19 @@ export class Sandbox extends Duel {
     return [...this.places].sort((a, b) => Math.abs(gap(a, head) - far) - Math.abs(gap(b, head) - far))[0];
   }
 
-  // Et sultent monster nådde deg. Det gir en støkk og slipper deg igjen.
+  // Et monster nådde deg. Et sultent gir en støkk og slipper deg igjen. Er de satt til DEADLY, dreper det deg, med den samme skremmen som i historien.
   caught(m) {
     const { game } = this;
-    if (!m) return true;
+    if (!m || game.scare) return true;
+    if (this.beasts.deadly) {
+      if (this.clock - (this.woke ?? -9) > 2.5 && !game.trip) {
+        if (this.box.open) this.box.close();
+        for (const side of ['L', 'R']) this.toys.release(side);
+        game.startScare(m, m.kind.chains ? 'sagene' : undefined);
+      }
+      if (this.net.leads) this.beasts.rest(m, game.head);
+      return true;
+    }
     if (this.clock - (this.grabbed ?? -9) > 2) {
       this.grabbed = this.clock;
       game.shudder(1, 260);
@@ -221,6 +298,20 @@ export class Sandbox extends Duel {
     return true;
   }
 
+  // Skremmer finnes her bare når monstrene kan drepe deg.
+  get deadly() { return this.beasts.deadly; }
+
+  get endless() { return true; }
+
+  // Du ble drept, og kommer inn igjen et sted langt fra monstrene.
+  revives() {
+    this.woke = this.clock;
+    const others = this.fighters.filter((f) => f.id !== 'you' && !f.down).map((f) => f.at);
+    return this.entry(this.match.spawn(this.places, [...others, ...this.beasts.list.map((b) => b.at)], (a, e) => this.apes?.clear(a, e) ?? true));
+  }
+
+  restart() { this.beasts.again(); return true; }
+
   // --- Det som er annerledes enn i PvP ---
 
   pressSwing() {
@@ -230,17 +321,63 @@ export class Sandbox extends Duel {
 
   pressFire() { return this.box.open || super.pressFire(); }
 
-  pressUse() { if (!this.box.open) super.pressUse(); }
+  // Er du et monster, bruker knappen evnen din. Da byttes våpnene med trykk på venstre stikke, eller B og hjulet på skjerm.
+  pressUse() {
+    if (this.box.open) return;
+    if (this.game.cast.on) this.game.cast.act(); else super.pressUse();
+  }
+
+  pressSwap() {
+    if (!this.game.cast.on || this.box.open) return false;
+    this.arms?.step(1);
+    return true;
+  }
+
+  // Det evnene dine kan treffe når du er et monster: monstrene dere har satt ut, og de andre når bonk er på.
+  get preys() {
+    const beasts = this.beasts.list.filter((b) => b.ready && b.monster.away <= 0).map((b) => {
+      const { monster: m } = b;
+      return {
+        key: b, at: V(m.hunter.x, (m.root.position.y ?? 0) + 0.7 * m.kind.size, m.hunter.z),
+        hit: (force) => { if (this.game.wound(m, 1, force, 0.8, () => false)) this.game.fell(m); },
+        hold: (x, z) => { m.hunter.stun = Math.max(m.hunter.stun, 0.3); if (!this.bane.wallsBetween(m.hunter.x, m.hunter.z, x, z)) Object.assign(m.hunter, { x, z }); },
+      };
+    });
+    const others = this.fighters.filter((f) => f.id !== 'you' && !f.down && !f.safe).map((f) => ({ key: f.id, at: f.chest, hit: (force) => this.land(f, 'you', 'hammer', this.game.head, 1.3 * force) }));
+    return [...beasts, ...others];
+  }
 
   armed(delta, hands, camera) {
     this.toys.carry(delta, hands, camera);
     super.armed(delta, hands, camera);
   }
 
+  // Spytteren traff deg. Når monstrene kan drepe deg, tåler du én klyse, og den neste tar deg.
+  spat(m) {
+    const { game } = this;
+    this.splats = this.clock - (this.splat ?? -99) < WASHES ? this.splats + 1 : 1;
+    this.splat = this.clock;
+    game.spark(game.head.clone().addScaledVector(game.forward, 0.4), 30);
+    game.flat('spytt', 0.9);
+    game.shudder(1, 250);
+    this.sting.hit({ x: m.hunter.x, z: m.hunter.z });
+    if (this.beasts.deadly && this.splats >= SPLATS) { this.splats = 0; this.caught(m); } else game.say('Yuck!', 1.2);
+  }
+
   impact(bolt, from, wall) {
+    if (bolt.spit && !bolt.mine && !bolt.back) {
+      if (this.arms.parries(bolt)) return false;
+      const { at } = bolt;
+      if (this.playing && passes(from, at, this.game.head) < 0.35) {
+        if (this.me.shield && this.game.kite.stops(from, at, passes, bolt.size)) this.game.shielded(at.clone());
+        else if (!this.game.scare) this.spat(bolt.who);
+        return true;
+      }
+      return wall || this.bane.lofts.between(from, at) || this.bane.wallsBetween(from.x, from.z, at.x, at.z) > 0 || this.boxed(at);
+    }
     if (this.toys?.shot(bolt, from)) { this.game.spark(bolt.at, 10); return true; }
     // Svarer vi ingenting, ser spillet selv om kula traff et monster.
-    return super.impact(bolt, from, wall) || (this.beasts?.list.length && bolt.mine ? undefined : false);
+    return super.impact(bolt, from, wall) || (this.beasts?.list.length && (bolt.mine || bolt.back) ? undefined : false);
   }
 
   blow(p, how, by, direct) {
@@ -255,6 +392,7 @@ export class Sandbox extends Duel {
   // Ingen skal bli skutt på når dere bare leker.
   look(delta) {
     super.look(delta);
+    if (this.game.scare) this.fighters[0].down = true;
     if (this.bonks) return;
     this.match.guard?.();
     for (const f of this.fighters) if (!f.bot) f.safe = true;
@@ -270,11 +408,24 @@ export class Sandbox extends Duel {
     this.unarmed = this.box.open;
     if (this.unarmed) game.blaster.owned = false;
     this.fill();
+    for (const id of game.skills.owned.keys()) if (!game.skills.active(id) && !game.skills.ready(id)) { game.skills.clear(); break; } // brukt opp. Den ligger i lekeboksen
     super.update(delta);
     this.box.update(delta);
     this.toys.update(delta);
     this.beasts.update(delta);
+    this.bring();
     this.hints(delta);
+  }
+
+  // Monstrene som var ute der du kom fra, dukker opp et stykke unna.
+  bring() {
+    if (!this.brings.length || this.clock < ARRIVES || this.game.trip || this.net.asking) return;
+    const kinds = this.brings;
+    this.brings = [];
+    if (!this.net.leads) return;
+    const near = (p) => Math.min(...this.fighters.filter((f) => !f.bot).map((f) => gap(f.at, p)));
+    const spots = [...this.places].sort((a, b) => near(b) - near(a));
+    kinds.forEach((kind, i) => this.beasts.rise(kind, { ...spots[i] }));
   }
 
   // Hvordan man åpner lekeboksen, til man har gjort det én gang.
@@ -289,7 +440,14 @@ export class Sandbox extends Duel {
 
   get lines() { return [this.game.inVR ? 'Press X' : 'Press G', 'Toy box']; }
 
-  get below() { return 'Sandbox'; }
+  // Navnet på stedet når du kommer dit gjennom den grønne portalen.
+  get hello() {
+    const floor = floorOf(this.ground.id);
+    if (!this.from) return 'Green portal:\nnext place!';
+    return floor > 1 ? `Floor ${floor}` : this.ground.name;
+  }
+
+  get below() { const floor = floorOf(this.ground.id); return floor > 1 ? `Floor ${floor}` : 'Sandbox'; }
 
   get mood() {
     const near = this.beasts.hungry && this.beasts.list.some((b) => b.monster.hunter.state === 'jager');
@@ -298,6 +456,8 @@ export class Sandbox extends Duel {
 
   leave() {
     const { game, quest } = this;
+    const { target } = game.travelling ?? {};
+    kept = target?.onward ? { bonks: this.bonks, moon: this.moon, apes: this.apesWanted, mood: this.beasts.mood, opened: this.opened, from: this.ground.id, monsters: target.follows ? [] : this.beasts.list.map((b) => b.kind) } : null;
     this.toys.dispose();
     this.beasts.dispose();
     this.box.dispose();

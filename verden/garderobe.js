@@ -1,10 +1,11 @@
 // Garderoben: en liten krok i lobbyen der du velger hvem du er. De snille henger på veggen til venstre, de onde til høyre, og innerst er et speil.
 // En figur er låst til du har møtt den, se figurer.js. De låste er bare en skygge, og trykker du på en, får du vite hvor den er.
-// Et monster er du bare her inne. Går du ut, er du apen din igjen.
+// Figuren følger med deg ut, også når den er et monster. Hvor den kan være, står i figurer.js.
 // De samme veggene henger bak speilet i lobbyen. Der er alle åpne.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { Spring } from '../monstre/fjaer.js';
+import { powerOf } from '../monstre/monsterevner.js';
 import { FIGURES, choose, chosen, giftOf, hintOf, isFree, onChange, paint } from './figurer.js';
 import * as look from './flater.js';
 import { paint as colour } from './formfarge.js';
@@ -133,7 +134,7 @@ export class FigureWall {
     choose(game, off ? homeApe() : id, { free: this.free });
     if (off || side === 'good') game.sound.once('sjimp-glad');
     const power = side === 'bad' && !off && giftOf(id);
-    game.say(off ? 'Just you again.' : `You are ${name}!${power ? `\n${game.inVR ? 'A' : 'F'}: ${power}` : ''}`, 4);
+    game.say(off ? 'Just you again.' : `You are ${name}!${power ? `\n${game.inVR ? 'A' : 'F'}: ${power}\n${game.inVR ? 'Right stick' : 'Z'}: ${powerOf(id, 1)?.name}` : ''}`, 5);
   }
 
   draw() {

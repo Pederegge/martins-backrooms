@@ -37,7 +37,7 @@
       while (T.t - from < seconds) {
         if (stop?.(T.game)) return { done: true, t: +(T.t - from).toFixed(1) };
         T.tick(dt);
-        if (T.game.travelling || (T.game.quest?.opening)) await pause(30); else if (++n % 40 === 0) await pause(0);
+        if (T.game.travelling || T.game.readying || (T.game.quest?.opening)) await pause(T.game.readying ? 0 : 30); else if (++n % 40 === 0) await pause(0);
       }
       return { done: Boolean(stop?.(T.game)), t: +(T.t - from).toFixed(1) };
     },

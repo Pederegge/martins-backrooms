@@ -105,6 +105,9 @@ export class Headsman {
     game.recruit?.('boddel').then((learn) => { this.learn = learn; }).catch((error) => { console.error(error); });
   }
 
+  // Fra du kommer inn til kampen begynner. Da venter alle andre råd og beskjeder, se jaktspill.js og oppgaver.js.
+  get staged() { return this.part !== 'over'; }
+
   get playing() { return !['venter', 'over'].includes(this.part); }
 
   // Musikken blir borte når sverdet løftes, og kommer igjen når Bo er løs.

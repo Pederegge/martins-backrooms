@@ -1,7 +1,7 @@
 // Når du har valgt et monster på tavla bak speilet, er du det. Armene følger dine egne hender, både foran deg og i speilet.
 import * as THREE from 'three';
 import { Figure } from './figur.js';
-import { bendArm } from './kropp.js';
+import { HELD as HOLDS, basis, bendArm, setWorld, thinned } from './kropp.js';
 import { Chains } from './motorsag.js';
 import { Shield } from './skjold.js';
 
@@ -14,10 +14,16 @@ const PLAIN = [1, 1, 1];
 const HELD = [0.27, 0.3, 0.4]; // på skjerm: så langt ut til siden, ned og fram fra øynene holder du hendene, i meter. De med tykke armer har sitt eget, hold i KINDS
 const ARM = 0.06;            // så langt fra midten av armen, i meter på figuren, er det fortsatt arm og ikke vinge
 const EDGE = 0.17;           // og så bred er kanten av vingen du ser selv
+const SHORT = 0.74;          // i brillene er armene så lange i alt, i meter. Er de lengre, stikker albuene ut og armene brettes sammen foran ansiktet
+const THICK = { arm: 0.058, hand: 0.075 }; // og så tykke, fra midten og ut
+const NEAR = 0.17;           // nærmere øynene enn dette synes ikke kroppen din
+const TWIST = 0.5;           // så mye av vridningen i håndleddet tar underarmen
+const STRIDE = { Gå: 1.2, Løp: 3.0 }; // farten bevegelsene er laget for, for dem som ikke har sin egen
 const SPIN = [5, 34];        // hvor fort sagbladet går når armen er i ro, og når du svinger den
 
 const [a, b, axis] = Array.from({ length: 3 }, () => new THREE.Vector3());
 const q = new THREE.Quaternion();
+const frame = new THREE.Matrix4();
 const up = new THREE.Vector3(0, 1, 0);
 
 // På skjermen har du ingen hender. Da holder monsteret armene fram foran seg, og strekker dem når grab er 1.
@@ -30,7 +36,7 @@ export function heldOut(head, forward, time, { hold } = {}, grab = 0) {
   for (const [side, m] of [['L', 1], ['R', -1]]) {
     const w = m * (wide - 0.1 * near * grab + 0.5 * down);
     const y = 0.02 * Math.sin(time * 1.7 + m) - low + 0.12 * near * grab;
-    out[side] = { position: head.clone().addScaledVector(flat, ahead + 0.22 * grab - down).add(b.set(flat.z * w, y, -flat.x * w)), direction: flat.clone().add(b.set(0, 0.25, 0)).normalize() };
+    out[side] = { position: head.clone().addScaledVector(flat, ahead + 0.22 * grab - down).add(b.set(flat.z * w, y, -flat.x * w)), direction: flat.clone().add(b.set(0, 0.25, 0)).normalize(), up: new THREE.Vector3(0, 1, 0) };
   }
   return out;
 }
@@ -73,6 +79,7 @@ export class Disguise {
     this.size = Math.min(kind.size ?? 1, TALLEST / Math.max(0.3, box.max.y));
     this.tall = box.max.y * this.size * (kind.low ?? 1);
     this.split();
+    this.learn();
     if (kind.shield) {
       this.shield = new Shield(this.figure);
       this.root.add(this.shield.group);
@@ -107,21 +114,92 @@ export class Disguise {
         geometry.userData.body = body.length;
       }
       // Andre figurer kan bruke samme nett, så det gjelder bare mens denne tegnes.
-      o.onBeforeRender = () => { if (this.headless) geometry.setDrawRange(0, geometry.userData.body); };
-      o.onAfterRender = () => geometry.setDrawRange(0, Infinity);
+      o.onBeforeRender = () => { if (this.headless) o.geometry.setDrawRange(0, geometry.userData.body); };
+      o.onAfterRender = () => o.geometry.setDrawRange(0, Infinity);
     }
   }
 
-  // De lutende har bryst og rygg høyere enn skuldrene. Det henger foran øynene dine når du går eller ser opp.
-  crop(o, part) {
+  // Husker hvordan armene er vridd når de holdes rett fram. Derfra vris de etter albuen og håndleddet ditt, så de aldri spretter rundt.
+  learn() {
     if (!this.armed) return;
-    const { skeleton, geometry: { attributes: { position, skinIndex, skinWeight } } } = o;
-    const top = Math.min(...SIDES.map((s) => this.figure.bones[`Overarm${s}`].getWorldPosition(a).y));
-    const limb = skeleton.bones.map((bone) => { for (let p = bone; p; p = p.parent) if (/^(Overarm|Lår)/.test(p.name)) return true; return false; });
+    const { bones } = this.figure;
+    this.homes = {};
+    this.root.updateWorldMatrix(true, true);
+    const middle = SIDES.map((s) => bones[`Overarm${s}`].getWorldPosition(new THREE.Vector3())).reduce((x, y) => x.add(y)).multiplyScalar(0.5);
+    for (const side of SIDES) {
+      const m = side === 'L' ? 1 : -1;
+      const hand = { position: middle.clone().add(b.set(0.3 * this.long * m, -0.2 * this.long, 0.6 * this.long)), direction: new THREE.Vector3(0, 0, 1), up: new THREE.Vector3(0, 1, 0) };
+      bendArm(bones, side, hand, 0);
+      const turns = this.frames(side, hand);
+      const shaft = this.shaft(side);
+      if (shaft) setWorld(bones[`Hånd${side}`], q.setFromAxisAngle(hand.direction, Math.atan2(shaft.x, shaft.y)).multiply(bones[`Hånd${side}`].getWorldQuaternion(new THREE.Quaternion())).clone());
+      this.homes[side] = ['Overarm', 'Underarm', 'Hånd'].map((n, i) => turns[i].invert().multiply(bones[n + side].getWorldQuaternion(new THREE.Quaternion())));
+    }
+    for (const [bone, home] of this.rest) { bone.quaternion.copy(home); bone.scale.setScalar(1); }
+    this.root.updateWorldMatrix(true, true);
+  }
+
+  // Holder hånden i et spyd, skal det peke dit tommelen din peker. Svarer med veien det peker nå, når hånden peker rett fram.
+  shaft(side) {
+    const palm = this.figure.bones[`Hånd${side}`];
+    const from = palm.getWorldPosition(new THREE.Vector3());
+    let best = null;
+    let most = HOLDS;
+    for (const o of this.figure.meshes) {
+      const bone = o.skeleton?.bones.indexOf(palm) ?? -1;
+      if (bone < 0) continue;
+      const { position, skinIndex, skinWeight } = o.geometry.attributes;
+      for (let i = 0; i < position.count; i++) for (let k = 0; k < 4; k++) {
+        if (skinIndex.getComponent(i, k) !== bone || skinWeight.getComponent(i, k) < 0.9) continue;
+        o.applyBoneTransform(i, a.fromBufferAttribute(position, i)).applyMatrix4(o.matrixWorld).sub(from);
+        const far = Math.hypot(a.x, a.y);
+        if (far > most) { most = far; best = a.clone(); }
+      }
+    }
+    return best;
+  }
+
+  // Hvilken vei overarmen, underarmen og hånden er vendt nå: langs armen, og bort fra albuen.
+  frames(side, hand) {
+    const [s, e, h] = ['Overarm', 'Underarm', 'Hånd'].map((n) => this.figure.bones[n + side].getWorldPosition(new THREE.Vector3()));
+    const [upper, lower] = [e.clone().sub(s).normalize(), h.clone().sub(e).normalize()];
+    const away = s.clone().add(h).multiplyScalar(0.5).sub(e); // fra albuen og inn mot midten av armen
+    if (away.lengthSq() < 1e-7) away.set(0, 1, 0);
+    const square = (v, along) => v.addScaledVector(along, -v.dot(along)).normalize();
+    const above = square(away.clone(), lower);
+    const thumb = square((hand.up ?? above).clone(), hand.direction);
+    if (thumb.lengthSq() < 0.5) thumb.copy(above);
+    const twist = hand.up ? square(hand.up.clone(), lower) : above.clone();
+    const angle = twist.lengthSq() < 0.5 ? 0 : Math.atan2(a.crossVectors(above, twist).dot(lower), above.dot(twist));
+    return [basis(upper, square(away.clone(), upper), new THREE.Quaternion()), basis(lower, above.applyAxisAngle(lower, angle * TWIST), new THREE.Quaternion()), basis(hand.direction, thumb, new THREE.Quaternion())];
+  }
+
+  // Tynnere armer når du ser dem selv i brillene, og de ekte i speilet. size er hvor stor figuren er da.
+  slim(on, size = 1) {
+    if (on && !this.thin && this.armed) {
+      this.thin = [];
+      const done = new Map();
+      for (const o of this.figure.meshes) {
+        const { geometry, skeleton } = o;
+        if (!skeleton || !geometry.attributes.skinIndex) continue;
+        if (!done.has(geometry)) done.set(geometry, thinned(geometry, skeleton, { arm: THICK.arm / size, hand: THICK.hand / size }));
+        const made = done.get(geometry);
+        if (made) o.geometry = made.geometry;
+      }
+      this.thin = [...done.values()].filter(Boolean);
+    }
+    for (const { geometry, thin, full } of this.thin ?? []) geometry.setAttribute('position', on ? thin : full);
+  }
+
+  // Av din egen kropp ser du bare armene. Brystet og ryggen er hule, så ellers ser du ned i et hull med kant rundt når du ser ned,
+  // og de lutende har dem rett foran øynene når de går.
+  crop({ skeleton, geometry: { attributes: { skinIndex, skinWeight } } }, part) {
+    if (!this.armed) return;
+    const arm = skeleton.bones.map((bone) => { for (let p = bone; p; p = p.parent) if (p.name.startsWith('Overarm')) return true; return false; });
     for (let i = 0; i < part.length; i++) {
       let held = 0;
-      for (let k = 0; k < 4; k++) if (limb[skinIndex.getComponent(i, k)]) held += skinWeight.getComponent(i, k);
-      if (held < 0.5 && o.applyBoneTransform(i, a.fromBufferAttribute(position, i)).applyMatrix4(o.matrixWorld).y > top) part[i] = 1;
+      for (let k = 0; k < 4; k++) if (arm[skinIndex.getComponent(i, k)]) held += skinWeight.getComponent(i, k);
+      if (held < 0.5) part[i] = 1;
     }
   }
 
@@ -144,7 +222,8 @@ export class Disguise {
 
   update(delta, { me, head, forward, hands, on }) {
     this.time = (this.time ?? 0) + delta;
-    if (!hands.L && !hands.R) hands = heldOut(head, forward, this.time, this.kind);
+    this.real = Boolean(hands.L || hands.R);
+    if (!this.real) hands = heldOut(head, forward, this.time, this.kind);
     Object.assign(this, { me, head, forward, hands });
     this.root.visible = this.on = on && me.root.visible;
     if (!this.on) return;
@@ -152,7 +231,7 @@ export class Disguise {
     this.whirl(delta, head);
     this.wear();
     this.chains?.update(delta, this.gas);
-    this.shield?.update(delta, { root: this.root, bones: this.figure.bones, open: false, shown: true });
+    this.strap(delta);
   }
 
   // Slik en venn over nett ser ut for deg, stående på floor. eye er dine egne øyne.
@@ -165,11 +244,30 @@ export class Disguise {
     this.show(floor);
     this.figure.spot = this.root.position;
     this.chains?.update(delta, this.gas);
-    this.shield?.update(delta, { root: this.root, bones: this.figure.bones, open: false, shown: true });
+    this.strap(delta);
+  }
+
+  // Skjoldet er spent på utsiden av venstre underarm og følger den. Det får ikke styre armen din, slik det gjør når de jager deg.
+  strap(delta) {
+    const { shield, root, figure: { bones }, forward } = this;
+    if (!shield) return;
+    shield.aside = 1;
+    shield.update(delta, { root, bones, open: true, shown: true });
+    const [from, to] = [bones.UnderarmL.getWorldPosition(new THREE.Vector3()), bones.HåndL.getWorldPosition(new THREE.Vector3())];
+    const along = to.clone().sub(from).normalize();
+    const out = new THREE.Vector3(forward.z, 0, -forward.x).normalize().multiplyScalar(0.8).add(b.set(forward.x, 0, forward.z).normalize().multiplyScalar(0.7));
+    out.addScaledVector(along, -out.dot(along)).normalize();
+    const { group } = shield;
+    group.position.copy(root.worldToLocal(from.lerp(to, 0.5).addScaledVector(out, 0.1)));
+    const high = new THREE.Vector3(0, 1, 0);
+    high.addScaledVector(out, -high.dot(out)).normalize();
+    group.quaternion.setFromRotationMatrix(frame.makeBasis(axis.crossVectors(high, out).normalize(), high, out)).premultiply(root.getWorldQuaternion(q).invert());
+    group.updateWorldMatrix(false, true);
   }
 
   whirl(delta, eye) {
     const { hands, head } = this;
+    this.tread();
     this.figure.update(delta, eye);
     // Bladet får full fart når du svinger sagarmen.
     const hand = hands.L?.position.clone().sub(head);
@@ -184,11 +282,25 @@ export class Disguise {
     this.gas = wild ? 1 : 0;
   }
 
+  // Beina går når du flytter deg, så føttene ikke glir bortover. Litt slingring ved overgangene, så den ikke skifter fram og tilbake.
+  tread() {
+    const { figure, me, size, kind } = this;
+    const { actions } = figure;
+    if (!actions.Stå || !actions.Gå) return;
+    const { speed } = me;
+    const gait = this.gait ?? 'Stå';
+    this.gait = speed < (gait === 'Stå' ? 0.35 : 0.2) ? 'Stå' : actions.Løp && speed > (gait === 'Løp' ? 1.8 : 2.3) ? 'Løp' : 'Gå';
+    const pace = { ...STRIDE, ...kind.stride }[this.gait];
+    figure.play(this.gait, pace ? { speed: THREE.MathUtils.clamp(speed / pace / size, 0.5, 2.4) } : {});
+  }
+
   // Slik du ser deg selv: armene fra dine egne skuldre, og ikke noe hode foran øynene.
   wear() {
     const { me, head } = this;
-    const size = this.armed ? (this.upright ? 1 : (1.65 * REACH) / this.long) : Math.min(1, this.size);
+    const size = !this.armed ? Math.min(1, this.size) : this.real ? Math.min(this.upright ? 1 : Infinity, SHORT / this.long) : this.upright ? 1 : (1.65 * REACH) / this.long;
+    if (this.real) this.slim(true, size);
     this.pose({ size, headless: true });
+    this.figure.uniforms.uMine.value = NEAR;
     this.figure.uniforms.uHazeMix.value = 0;
     this.figure.uniforms.uTorch.value = 0.5;
     this.figure.spot = head;
@@ -208,7 +320,9 @@ export class Disguise {
   // Slik du ser ut i speilet: hele monsteret i sin egen størrelse. Strekker du armene helt ut, gjør det også det.
   show(floor = null) {
     const { me, head, size } = this;
+    this.slim(false);
     this.pose({ size, headless: false });
+    this.figure.uniforms.uMine.value = 0;
     this.root.position.set(head.x, floor ?? 0, head.z);
     this.root.updateWorldMatrix(true, true);
     const more = (this.long * size) / ((this.upright ? 1 : 1.65) * REACH);
@@ -229,7 +343,7 @@ export class Disguise {
     this.headless = headless;
     const { bones } = this.figure;
     const { low = 1, head = 1, skull = PLAIN, jaw = PLAIN } = this.kind;
-    this.root.scale.set(size, size * low, size);
+    this.root.scale.set(size, headless ? size : size * low, size); // et trykket monster kan ikke bøye armene helt riktig, så det er det bare i speilet
     this.root.rotation.set(0, this.me.turn, 0);
     for (const [bone, home] of this.rest) { bone.quaternion.copy(home); bone.scale.setScalar(1); }
     const top = this.neck[0] ?? bones.Hode;
@@ -241,7 +355,15 @@ export class Disguise {
   }
 
   arms(place) {
-    for (const side of SIDES) if (this.armed && this.hands[side]) bendArm(this.figure.bones, side, { position: place(side), direction: this.hands[side].direction }, this.me.turn);
+    if (!this.armed) return;
+    const { bones } = this.figure;
+    for (const side of SIDES) {
+      const hand = this.hands[side];
+      if (!hand) continue;
+      bendArm(bones, side, { position: place(side), direction: hand.direction }, this.me.turn);
+      const turns = this.frames(side, hand);
+      ['Overarm', 'Underarm', 'Hånd'].forEach((n, i) => setWorld(bones[n + side], turns[i].multiply(this.homes[side][i])));
+    }
   }
 
   // Hodet følger ditt eget, opp, ned og til siden. Har det lang hals, bøyer hele halsen seg.
@@ -268,5 +390,9 @@ export class Disguise {
     this.wear();
   }
 
-  dispose() { this.gone = true; this.figure.dispose(); }
+  dispose() {
+    this.gone = true;
+    for (const { geometry } of this.thin ?? []) geometry.dispose();
+    this.figure.dispose();
+  }
 }

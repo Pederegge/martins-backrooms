@@ -37,7 +37,7 @@ const STORIES = {
 
 // Så lenge Mango sitter i buret i lobbyen, er det vennene som sier dette. Først hvem som snakker, og så det samme som over.
 const FRIENDS = {
-  hvem: [['kiki', 'Look, that is you!', 2.4, null, null, 'rolig']],
+  hvem: [['kiki', 'Look, Ace!\nThat is you!', 2.4, null, null, 'rolig']],
   folg: [['kiki', 'Follow us!', 2.2]],
   sprett: [['kiki', 'Bounce!', 1.8, PIP, 'jubel']],
   sving: [['pip', 'Grab the vine\nand swing!', 2.4, KIKI, 'jubel']],

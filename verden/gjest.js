@@ -10,6 +10,7 @@ import { showPower } from '../monstre/monsterevner.js';
 import { APES, PALS } from '../monstre/valgt.js';
 import { loadApes } from './ape.js';
 import { FIGURES } from './figurer.js';
+import { HandTrail } from './haandspor.js';
 import { HATS, hatOff, putHat } from './hatter.js';
 import { nameTag } from './medspillere.js';
 import { live, wear } from './pynt-paa.js';
@@ -26,7 +27,7 @@ const CLOSE = [0.9, 1.15];  // kommer en du ikke kjenner nærmere enn dette, er 
 const ABOVE = 0.42;        // så høyt over øynene er navnet
 const FAR = 500;           // meter fra midten av kartet. Alt utenfor er tull
 const SHUT = 0.35;         // er forhenget mer åpent enn dette, er det ikke noe å gjemme seg bak
-const WEARS = ['face', 'hands', 'buddy', 'suit'];
+const WEARS = ['face', 'hands', 'buddy', 'suit', 'trail', 'blade'];
 
 const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
 const [turn, goal] = [new THREE.Quaternion(), new THREE.Quaternion()];
@@ -114,7 +115,7 @@ export class Guest {
     if (this.body) this.body.root.visible = this.shown && !inside && !this.beast;
     if (this.beast && !(this.shown && !inside)) this.beast.root.visible = false;
     this.plate.visible = this.shown && !inside;
-    if (!this.shown) return;
+    if (!this.shown) { this.trail?.update(delta, null); return; }
     this.follow(now);
     const open = this.walls(game);
     Snug.hands(this.hands, this.head, open);
@@ -138,6 +139,8 @@ export class Guest {
     if (this.beast) this.plate.position.y = Math.max(this.plate.position.y, this.beast.root.position.y + this.beast.tall + 0.2);
     if (this.nookAt(game, this.head.x, this.head.z)) this.plate.visible = false; // navnet skal ikke røpe den som gjemmer seg
     this.plate.material.opacity = this.away ? 0.35 : 1;
+    // Sporet etter hendene, fra butikken. Det skal ikke røpe den som gjemmer seg.
+    this.trail?.update(delta, this.wears.trail, this.body.figure.bones, inside || !this.body.root.visible || this.near || Boolean(this.nookAt(game, this.head.x, this.head.z)));
   }
 
   // Forhenget vennen er bak, i Be the monster.
@@ -174,10 +177,12 @@ export class Guest {
   }
 
   // Den bruker evnen sin.
-  uses(game, kind) {
+  uses(game, told) {
+    const slot = String(told).endsWith('+') ? 1 : 0; // den andre evnen har et pluss bak
+    const kind = slot ? told.slice(0, -1) : told;
     if (!this.shown || !this.beast || kind !== this.kind || !game.running) return;
     const { head, forward } = this;
-    showPower(game, kind, { head, forward, body: this.beast });
+    showPower(game, kind, { head, forward, body: this.beast, slot });
   }
 
   async build(game, me) {
@@ -194,7 +199,7 @@ export class Guest {
       Object.assign(this, putHat(figure, body.root, look.hat));
       this.called(this.name, roleOf(look.style));
       wear(body, { ...look.wears, style: look.style }, { head: true, hatted: Boolean(look.hat) });
-      Object.assign(this, { body, light, dressed: JSON.stringify(me) });
+      Object.assign(this, { body, light, dressed: JSON.stringify(me), wears: look.wears, trail: look.wears.trail ? new HandTrail(game.scene) : null });
       if (beast) {
         Object.assign(this, { beast: new Disguise(beast, KINDS[look.beast] ?? {}, light), kind: look.beast, path, tall: undefined });
         game.scene.add(this.beast.root);
@@ -217,6 +222,8 @@ export class Guest {
       dropFigure(this.path, this.scene); // de er tunge, så bare de som er i bruk blir liggende
       this.beast = null;
     }
+    this.trail?.dispose();
+    this.trail = null;
     this.body?.root.removeFromParent();
     this.plate.removeFromParent();
     this.body?.dispose();

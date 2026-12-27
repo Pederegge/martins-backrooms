@@ -24,17 +24,18 @@ function cut(style, inside) {
 const post = ({ x, z, r, top }) => ({ x, z, turn: 0, wide: r * 1.8, deep: r * 1.8, high: top });
 const slab = ([ax, az, bx, bz, top]) => ({ x: (ax + bx) / 2, z: (az + bz) / 2, turn: Math.atan2(az - bz, bx - ax), wide: Math.hypot(bx - ax, bz - az) + WALL * 0.5, deep: WALL, high: top });
 
-// Portalen hjem, der banen ikke har en fra før.
+// Portalen hjem, og den videre i Sandbox, der banen ikke har noen fra før.
 function portal(bane, group) {
-  const t = bane.things.find((o) => o.type === 'portal');
-  const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
-  const at = [x, bane.groundAt(x, z) + 1.3, z];
-  const { rgb } = LAMP_COLOURS[t.colour];
   const set = { portal: opening(), rays: rays(), specks: specks(), pool: pool() };
-  const door = look.billboards([{ place: [...at, 0.4], size: [2.3, 3.1], tint: [...rgb, 0] }], set.portal);
-  const halo = shineAround(at, at[1] - 1.24, rgb, set);
-  for (const m of [door, ...halo.children]) m.renderOrder = 3;
-  group.add(door, halo);
+  for (const t of bane.things.filter((o) => o.type === 'portal')) {
+    const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
+    const at = [x, bane.groundAt(x, z) + 1.3, z];
+    const { rgb } = LAMP_COLOURS[t.colour];
+    const door = look.billboards([{ place: [...at, 0.4], size: [2.3, 3.1], tint: [...rgb, 0] }], set.portal);
+    const halo = shineAround(at, at[1] - 1.24, rgb, set);
+    for (const m of [door, ...halo.children]) m.renderOrder = 3;
+    group.add(door, halo);
+  }
 }
 
 async function island() {

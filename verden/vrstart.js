@@ -77,9 +77,25 @@
     return true;
   }).catch(() => false); // da står den vanlige knappen der
 
-  // Meta krever at spillet spør om aldersgruppen hver gang det starter. Svaret blir i brillene og lagres ikke.
-  window.getDigitalGoodsService?.('https://quest.meta.com/billing')
-    .then((shop) => shop.getUserAccountAgeCategory())
-    .then((group) => { start.age = group; })
-    .catch(() => {});
+  // Meta krever at spillet spør om aldersgruppen hver gang det starter. alder.js bruker svaret til å avgjøre hvem som får snakke med fremmede.
+  // age er slik Meta sa det, og kan leses i brillene når appen prøves. Uten nett prøver vi et par ganger til og lar spillet gå videre.
+  const ask = async () => {
+    for (const wait of [0, 5000, 30000]) {
+      if (wait) await new Promise((done) => setTimeout(done, wait));
+      try {
+        const shop = await window.getDigitalGoodsService('https://quest.meta.com/billing');
+        start.age = await shop.getUserAccountAgeCategory();
+        const teen = grown(start.age);
+        if (teen !== null) return teen;
+      } catch (error) { start.ageTrouble = String(error?.message ?? error); }
+    }
+    return null;
+  };
+  // Meta skriver CH, TN og AD, eller de lengre navnene. Alt annet er ukjent, for da er det tryggest å ikke gjette.
+  const grown = (age) => {
+    const word = String(age && typeof age === 'object' ? Object.values(age).find((v) => typeof v === 'string') : age).toUpperCase();
+    if (/^(CH|CHILD)$/.test(word)) return false;
+    return /^(TN|TEEN|EARLY_TEEN|LATE_TEEN|AD|ADULT)$/.test(word) ? true : null;
+  };
+  start.teen = ask(); // over 13, under 13, eller null når Meta ikke svarte
 })();

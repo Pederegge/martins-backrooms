@@ -2,7 +2,7 @@
 // Reglene står i duellregler.js, og banen og runden i gullape.js.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { DUEL as D, DUEL_NAME } from './lett.js';
+import { DUEL, DUEL_NAME } from './lett.js';
 import { Pile } from './ruinlys.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 import { goldNut, nut } from './kokos.js';
@@ -330,6 +330,37 @@ export class Pickups {
   dispose() { this.beacon.material.map.dispose(); this.beacon.material.dispose(); }
 }
 
+// Lyset fra taket der det store våpenet kommer. Det blinker når det er på vei, og står når våpenet ligger der.
+export class Beam {
+  constructor(group, { x, y, z }, high) {
+    this.mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, high, 24, 1, true).translate(0, high / 2, 0), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: { uOn: { value: 0 }, uTime: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
+      fragmentShader: `uniform float uOn, uTime; varying vec2 vUv; varying vec3 vN, vV;
+        void main() {
+          float soft = pow(abs(dot(normalize(vN), normalize(vV))), 1.4);
+          float bands = 0.75 + 0.25 * sin(vUv.y * 26.0 + uTime * 5.0);
+          gl_FragColor = vec4(vec3(1.0, 0.42, 0.14) * uOn * soft * bands * (0.75 - 0.4 * vUv.y), 1.0);
+        }`,
+    }));
+    this.mesh.position.set(x, y, z);
+    this.mesh.renderOrder = 17;
+    this.mesh.visible = false;
+    group.add(this.mesh);
+  }
+
+  update(delta, coming, lies) {
+    const { uOn, uTime } = this.mesh.material.uniforms;
+    uTime.value += delta;
+    const want = lies ? 1 : coming ? 0.35 + 0.35 * Math.sin(uTime.value * 7) : 0;
+    uOn.value += (want - uOn.value) * Math.min(1, delta * 9);
+    this.mesh.visible = uOn.value > 0.02;
+  }
+
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}
+
 // --- Stjernene rundt hodet på den som er dunket ---
 
 let ring = null;
@@ -389,8 +420,8 @@ export class Marks {
 
 // En liten plate over pistolen: hjertene, og under dem alt du bærer, med det du holder i lys. Skuddene står på pistolen selv. På skjermen står den nede i bildet.
 export class Gauge {
-  constructor(game, group) {
-    this.game = game;
+  constructor(game, group, law = DUEL) {
+    Object.assign(this, { game, law });
     const canvas = Object.assign(document.createElement('canvas'), { width: 384, height: 144 });
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
@@ -404,14 +435,14 @@ export class Gauge {
 
   // list er det du bærer, og held det du har i høyre hånd.
   update(on, p, gold, list, held) {
-    const { game, mesh } = this;
+    const { game, mesh, law } = this;
     const gun = game.bow.owned ? game.bow.root : game.blaster.root;
     mesh.visible = on && !game.trip && (!game.inVR || gun.visible);
     if (!mesh.visible) return;
     if (game.inVR) mesh.position.set(0, 0.2, 0.02).applyMatrix4(gun.matrixWorld);
     else mesh.position.set(0, -0.235, -0.5).applyMatrix4(game.camera.matrixWorld);
     mesh.quaternion.setFromRotationMatrix(M().lookAt(game.head, mesh.position, V(0, 1, 0)));
-    const state = [Math.ceil(p.health * 2 - 0.01), gold, held, ...list.map((k) => p[k])].join();
+    const state = [Math.ceil(p.health * 2 - 0.01), Math.ceil(p.bubble * 4), gold, held, ...list.map((k) => p[k])].join();
     if (state === this.seen) return;
     this.seen = state;
     const { pen } = this;
@@ -420,14 +451,22 @@ export class Gauge {
     pen.beginPath();
     pen.roundRect(2, 2, 380, 140, 26);
     pen.fill();
-    for (let i = 0; i < D.health; i++) {
+    // Boblen er streken over hjertene.
+    const [y, r] = law.bubble ? [50, 21] : [38, 25];
+    for (let i = 0; i < (law.bubble?.holds ?? 0); i++) {
+      const wide = 356 / law.bubble.holds;
+      const part = (much, colour) => { pen.fillStyle = colour; pen.beginPath(); pen.roundRect(16 + i * wide, 11, Math.max(0, (wide - 6) * much), 12, 5); pen.fill(); };
+      part(1, p.bubble > 0 ? 'rgba(255, 255, 255, .16)' : 'rgba(255, 90, 60, .5)');
+      if (p.bubble > i) part(Math.min(1, p.bubble - i), '#7fe4ff');
+    }
+    for (let i = 0; i < law.health; i++) {
       const full = p.health - i > 0.75 ? 1 : p.health - i > 0.2 ? 0.5 : 0;
-      heart(pen, 38 + i * 60, 38, 25, 'rgba(255, 255, 255, .16)', 1);
-      if (full) heart(pen, 38 + i * 60, 38, 25, gold ? GOLD : '#ff5a4a', full);
+      heart(pen, 38 + i * 60, y, r, 'rgba(255, 255, 255, .16)', 1);
+      if (full) heart(pen, 38 + i * 60, y, r, gold ? GOLD : '#ff5a4a', full);
     }
     // Hvor mange du har igjen av det du holder. Sverdet og hammeren tar aldri slutt.
-    const many = held && D.carry[held].most > 1 ? p[held] : 0;
-    if (many) write(pen, `x${many}`, 366, 42, 46, '#ffb35c', { align: 'right', weight: 800 });
+    const many = held && law.carry[held].most > 1 ? p[held] : 0;
+    if (many) write(pen, `x${many}`, 366, y + 4, 46, '#ffb35c', { align: 'right', weight: 800 });
     const step = Math.min(52, 356 / Math.max(1, list.length));
     list.forEach((kind, i) => {
       const x = 192 + (i - (list.length - 1) / 2) * step;
@@ -564,13 +603,13 @@ export class Sign {
   }
 
   // Før den første runden.
-  welcome(best, leader, vr) {
+  welcome(best, leader, vr, goal) {
     const pen = this.frame();
     write(pen, DUEL_NAME.toUpperCase(), 512, 118, 132, GOLD, { align: 'center', weight: 900 });
     write(pen, 'EVERY APE FOR ITSELF', 512, 224, 48, DIM, { align: 'center', weight: 700 });
     write(pen, vr ? 'SHOOT ME TO START' : 'CLICK ME TO START', 512, 346, 82, ON, { align: 'center', weight: 900 });
     write(pen, vr ? 'LEFT TRIGGER   HOLD FOR A BIG SHOT' : 'CLICK SHOOTS   HOLD FOR A BIG SHOT', 512, 434, 38, '#7fd8ff', { align: 'center', weight: 700 });
-    write(pen, leader ? `LEADER ${leader.who.toUpperCase()} ${leader.text}` : best ? `BEST ${best}` : 'MOST BONKS WINS', 512, 524, 42, GOLD, { align: 'center', weight: 700, room: 980 });
+    write(pen, goal ? `FIRST TO ${goal} BONKS WINS` : leader ? `LEADER ${leader.who.toUpperCase()} ${leader.text}` : best ? `BEST ${best}` : 'MOST BONKS WINS', 512, 524, 42, GOLD, { align: 'center', weight: 700, room: 980 });
     this.map.needsUpdate = true;
   }
 

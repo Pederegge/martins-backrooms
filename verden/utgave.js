@@ -1,6 +1,6 @@
 // Når spillet sist ble lagt ut. Kommer det en ny utgave mens forsiden står åpen, lastes den av seg selv.
 const EVERY = 60_000;
-const MENDED = 'martins-backrooms.byttet'; // utgaven vi alt har hentet gamle filer på nytt for
+const MENDED = 'apeduction.byttet'; // utgaven vi alt har hentet gamle filer på nytt for
 
 // GitHub setter samme tid på alle filene hver gang noe legges ut.
 async function published() {
