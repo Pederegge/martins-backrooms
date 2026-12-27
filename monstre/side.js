@@ -4,7 +4,7 @@ import { HuntGame } from './jaktspill.js';
 import { SCARES } from './skremsel.js';
 import { KINDS } from './monster.js';
 
-const LAST_ROOM = 'martins-backrooms.siste'; // rommet som sist ble hentet til verden/
+const LAST_ROOM = 'apeduction.siste'; // rommet som sist ble hentet til verden/
 const $ = (id) => document.getElementById(id);
 
 const game = new HuntGame($('view'), { unmarked: true });

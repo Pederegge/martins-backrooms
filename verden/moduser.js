@@ -8,7 +8,7 @@ import { LAMP, ON, blank, piece, write } from './teknikk.js';
 import { counts } from './valg.js';
 
 const STORE = 'chimps.rekorder';
-const OLD = 'martins-backrooms.gladiator'; // rekorden i Gladiator ligger der den alltid har ligget
+const OLD = 'apeduction.gladiator'; // rekorden i Gladiator ligger der den alltid har ligget
 
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 

@@ -37,7 +37,7 @@ const CLEAR = 1.6;               // så langt fra den må du være før den åpn
 const START = { x: 16, y: 22 };
 const INSIDE = [9, 23];  // radene på kartet som er selve arenaen
 export const MIDDLE = { x: (START.x + 0.5) * CELL, z: ((INSIDE[0] + INSIDE[1]) / 2 + 0.5) * CELL };
-const SAVED = 'martins-backrooms.gladiator';
+const SAVED = 'apeduction.gladiator';
 
 // Hva hvert slag teller i en bølge, og hvilken bølge det kan komme fra.
 const FOES = {
@@ -56,7 +56,7 @@ const CHIEFS = [
   { kind: 'golemboss', blows: 11 }, null, null, { kind: 'krabbeboss', blows: 17 }, { kind: 'edderkoppboss', blows: 18 }, { kind: 'bukkboss', blows: 21 }, { kind: 'bamseboss', blows: 22 }, { kind: 'ormboss', blows: 26 }, { kind: 'flaggermusboss', blows: 27 }, { kind: 'romboss', blows: 29 }, { kind: 'kjempeboss', blows: 36 }, { kind: 'titan', blows: 80 }, { kind: 'kraken', blows: 66 },
 ];
 const BIGGEST = { titan: [46, 54], kraken: [36, 44] }; // slagene de tåler på bølge 10 og på bølge 15
-const MET = 'martins-backrooms.sistekjempe';
+const MET = 'apeduction.sistekjempe';
 export const HUGE = { titan: Colossus, kraken: Deep };
 const BODIES = ['golem', 'edderkopp', 'bukk', 'bamse', 'orm', 'krabbe', 'flaggermus', 'romvesen'];
 // Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
