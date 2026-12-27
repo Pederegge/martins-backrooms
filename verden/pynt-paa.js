@@ -412,7 +412,7 @@ export function live(me, delta, steady = false) {
   b.look += (b.want - b.look) * Math.min(1, delta * 7);
   const t = b.from === undefined ? 1 : Math.min(1, (b.time - b.from) / 0.3);
   const { seat } = b;
-  seat.rotation.y = -0.12 + b.look;
+  seat.rotation.y = -0.12 + (steady ? Math.max(b.look, -0.4) : b.look); // lenger inn mot deg, og vingen kommer foran øynene når du går
   seat.position.set(PERCH[0], PERCH[1] + (b.kind === 'salamander' ? 0 : 0.022 * Math.sin(Math.PI * t)), PERCH[2]);
   if (steady) {
     me.root.updateWorldMatrix(true, true);
