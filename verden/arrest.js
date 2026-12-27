@@ -114,7 +114,7 @@ export class Arrest {
     this.doors.forEach((door, d) => door.around.forEach((a, i) => {
       const figure = new Figure(file, game.figureLight, { own: true });
       figure.uniforms.uSkin.value = 0.6;
-      figure.uniforms.uAura?.value.set(0.07, 0.045, 0.04); // så du ser mer enn omrisset av dem i mørket
+      figure.uniforms.uAura?.value.set(0.022, 0.016, 0.015); // så du ser mer enn omrisset av dem i mørket
       figure.root.visible = false;
       this.group.add(figure.root);
       this.guards.push({ figure, a, wait: door.wait + 0.45 * i, x: door.x, z: door.z, in: door.to, turn: Math.PI });
@@ -159,7 +159,7 @@ export class Arrest {
       figure.root.position.set(g.x, bane.groundAt(g.x, g.z), g.z);
       figure.root.rotation.y = g.turn;
       if (g.there) figure.now.time = POINTS[0] + POINTS[1] * Math.sin(this.time * 5 + g.a); // spydet er senket mot dere, og det rykker i det
-      figure.move(delta);
+      figure.update(delta, game.head);
     }
   }
 

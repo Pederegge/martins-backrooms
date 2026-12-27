@@ -286,7 +286,7 @@ export class Chase extends Taken {
     this.gate = p.setY(bane.groundAt(p.x, p.z) - this.sunk);
     this.out = { x: -Math.sin(this.way ?? 0), z: -Math.cos(this.way ?? 0) };
     this.far = 0;
-    if (this.speed > 0.5) this.guard.play('Jakt', { speed: Math.max(0.6, this.speed / 2.6) }); else this.guard.play('Stå');
+    if (this.speed > 0.5) this.guard.play('Bær', { speed: Math.max(0.6, this.speed / 2.6) }); else this.guard.play('Stå');
   }
 
   pose(delta, head) {
@@ -334,7 +334,7 @@ export class Chase extends Taken {
     const from = this.gate;
     Object.assign(this, this.real, { hurry: true });
     this.far = gap(from, this.gate);
-    this.guard.play('Jakt', { speed: 1.4 });
+    this.guard.play('Bær', { speed: 1.4 });
     this.next('bæres');
     this.noise('sjimp-skrik', { ...from, y: EYES }, { level: 2.2, rate: 1.12, reach: 14 });
   }

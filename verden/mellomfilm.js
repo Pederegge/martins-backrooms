@@ -73,7 +73,7 @@ function parade(f, back) {
     for (const [side, ahead] of [[-2.1, 0.9], [2.1, 0.9], [-1.7, -1.3], [1.7, -1.3]]) {
       const g = new Figure(file, game.figureLight, { own: true });
       g.uniforms.uSkin.value = 0.6;
-      g.uniforms.uAura?.value.set(0.05, 0.035, 0.03);
+      g.uniforms.uAura?.value.set(0.018, 0.014, 0.013);
       Object.assign(g, at(side, ahead));
       g.root.position.set(g.x, f.floor, g.z);
       g.root.rotation.y = heading;
@@ -97,7 +97,7 @@ function march(f, t, delta, pace) {
   }
   for (const g of f.guards) {
     g.root.position.set(g.x + gone * s, f.game.bane.groundAt(g.x, g.z), g.z + gone * c);
-    g.move(delta);
+    g.update(delta, f.game.head);
   }
   if (Math.floor(t / STEP) !== Math.floor((t - delta) / STEP)) f.hear('steg', f.start, 1, 8);
 }
