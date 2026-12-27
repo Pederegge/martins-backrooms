@@ -55,7 +55,7 @@ const SHOTS = [
     f.ape(Math.PI / 2 + 0.25);
   }, play(f, t, delta) {
     drifts(f, delta, t, { y: 1.55 - 0.24 * t });
-    f.wreck.position.set(-4.6, 0.9 - 0.3 * t, -8);
+    f.wreck.position.set(-5.5, 0.9 - 0.3 * t, -8);
     f.wreck.rotation.set(-0.95 + 0.035 * t, 0.7 + 0.03 * t, 0.42 + 0.05 * t);
     f.beam = smooth(t, 0, 1.1);
   } },
@@ -110,23 +110,44 @@ export class DarkNight extends Cuts {
 
   get mood() { return { tension: 0, hunted: false, theme: 'savn' }; }
 
-  // Båten som en mørk form. Lyset tar bare i kantene som vender opp.
+  // Båten med sine egne farger, slik de ser ut så dypt nede. Lyset tar mykt i det som vender opp, og treverket har skjolder og fuger.
   sunken() {
     const { mats, props } = this.game.world;
     const { root } = boatModel(mats, props);
-    this.stuff = new THREE.ShaderMaterial({
+    const stuff = (painted) => new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
-      vertexShader: 'varying vec3 vN, vP; void main() { vN = mat3(modelMatrix) * normal; vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-      fragmentShader: `varying vec3 vN, vP;
+      vertexColors: painted,
+      vertexShader: `varying vec3 vN, vP, vL, vC;
+        void main() {
+          vL = position; vN = mat3(modelMatrix) * normal; vC = vec3(0.45);
+          #ifdef USE_COLOR
+            vC = color;
+          #endif
+          vec4 p = modelMatrix * vec4(position, 1.0);
+          vP = p.xyz;
+          gl_Position = projectionMatrix * viewMatrix * p;
+        }`,
+      fragmentShader: `varying vec3 vN, vP, vL, vC;
+        float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float noise(vec3 p) {
+          vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+            mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }
         void main() {
           vec3 n = normalize(gl_FrontFacing ? vN : -vN);
-          float up = max(n.y, 0.0), far = distance(vP, cameraPosition);
-          vec3 c = vec3(0.006, 0.022, 0.028) + vec3(0.16, 0.36, 0.38) * up * up;
+          float up = 0.5 + 0.5 * n.y, far = distance(vP, cameraPosition);
+          float worn = 0.6 * noise(vL * vec3(3.0, 5.0, 1.6)) + 0.4 * noise(vL * vec3(11.0, 13.0, 6.0));
+          float row = fract(vL.y * 6.5 + 0.03 * worn), wide = fwidth(vL.y * 6.5) + 0.05;
+          float seam = 1.0 - 0.55 * (1.0 - smoothstep(0.0, wide, min(row, 1.0 - row)));
+          vec3 paint = mix(vec3(dot(vC, vec3(0.33))), vC, 0.6) * mix(0.25, 1.15, worn) * seam;
+          vec3 c = paint * (vec3(0.02, 0.07, 0.085) + vec3(0.16, 0.38, 0.4) * up * up);
           gl_FragColor = vec4(mix(vec3(0.002, 0.012, 0.016), c, exp(-far * 0.03)), 1.0);
           #include <colorspace_fragment>
         }`,
     });
-    root.traverse((o) => { if (o.isSprite || o.isPoints || o.isInstancedMesh || o.material?.transparent) o.visible = false; else if (o.isMesh) o.material = this.stuff; });
+    this.stuff = [stuff(false), stuff(true)];
+    root.traverse((o) => { if (o.isSprite || o.isPoints || o.isInstancedMesh || o.material?.transparent) o.visible = false; else if (o.isMesh) o.material = this.stuff[o.geometry.attributes.color ? 1 : 0]; });
     root.scale.setScalar(1.7);
     root.visible = false;
     this.group.add(root);
@@ -177,7 +198,7 @@ export class DarkNight extends Cuts {
     super.dispose();
     this.me?.dispose();
     this.deep.dispose();
-    this.stuff.dispose();
+    for (const m of this.stuff) m.dispose();
     this.wreck.traverse((o) => o.geometry?.dispose());
     this.group.removeFromParent();
     for (const o of this.rest) o.visible = true;

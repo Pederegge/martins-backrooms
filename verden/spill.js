@@ -15,6 +15,7 @@ import { Together } from './sammen.js';
 import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
 import { Mist } from './taake.js';
+import { WaitingLights } from './ventelys.js';
 import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
 import { SleepFilm } from './sover.js';
@@ -143,6 +144,7 @@ export class Game {
     this.together = new Together(this); // venner over nett
     this.mate = new Companion(this); // papegøya som snakker til deg
     this.passage = new Passage(this.scene); // tunnelen mellom portalene
+    this.waits = new WaitingLights(this); // ildfluene når det er svart lenge
     this.shake = new Shake(this);
     this.keys = new Set();
     this.typing = new Typing(this.keys);
@@ -691,6 +693,7 @@ export class Game {
     }
     if (!this.light) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
+    this.waits.update(delta);
     this.meter?.draw();
     this.renderer.render(this.scene, this.camera);
     this.meter?.end();
@@ -777,6 +780,7 @@ export class Game {
     this.note.material.opacity = Math.min(this.note.material.opacity + delta * 6, THREE.MathUtils.clamp(this.noteLeft * 2, 0, 1));
     // I brillene følger den blikket litt etter, i stedet for å sitte klistret til øynene.
     const now = this.camera.quaternion;
+    if (this.wordsOn) { this.pin(this.wordsOn); return; }
     this.gaze ??= now.clone();
     if (this.inVR) this.gaze.slerp(now, 1 - Math.exp(-7 * delta));
     else this.gaze.copy(now);
@@ -797,6 +801,18 @@ export class Game {
     if (caption) { this.note.quaternion.identity(); this.gaze.copy(now); }
     this.note.position.set(spot.x, spot.y, -1.5).multiplyScalar(deep / 1.5).applyQuaternion(this.note.quaternion);
     this.note.visible = this.noteLeft > 0;
+  }
+
+  // Teksten står fast på noe i rommet, som lerretet i kino.js, like stor å lese som ellers.
+  pin(spot) {
+    const { note, camera } = this;
+    camera.updateWorldMatrix(true, false);
+    spot.updateWorldMatrix(true, false);
+    const there = new THREE.Matrix4().copy(camera.matrixWorld).invert().multiply(spot.matrixWorld);
+    there.decompose(note.position, note.quaternion, new THREE.Vector3());
+    note.scale.setScalar(note.position.length() / 1.5);
+    this.gaze = null;
+    note.visible = this.noteLeft > 0;
   }
 
   // Spillet er ferdig. Tilbake til menyen.

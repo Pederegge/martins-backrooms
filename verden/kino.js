@@ -4,11 +4,17 @@ import * as THREE from 'three';
 
 const ON = true;                         // false slår av alle opptakene, og da vises de levende filmene
 const DARK = 5;                          // det eneste laget du ser mens lerretet er oppe
-const [AWAY, WIDE, SHAPE] = [5, 1.6, 1920 / 804]; // meter til lerretet, hvor stor vinkel det dekker, og formatet
-const DOWN = -0.12;                      // midten henger litt lavere enn øynene
+const [AWAY, WIDE, SHAPE] = [5, 2.2, 1920 / 804]; // meter til lerretet, hvor stor vinkel det dekker, og formatet
+const EDGE = [0.07, 0.09];               // kanten går over i mørket, så stor del av bredden og høyden
+// I brillene henger lerretet der du ser. Ser du et annet sted, kommer det rolig etter.
+const FREE = [0.3, 0.2];                 // så langt kan du se til siden og opp eller ned før det kommer etter, i radianer
+const HOME = 0.05;                       // så nær midten før det stopper igjen
+const FOLLOWS = 1.8;                     // så fort det kommer etter
+const STEEP = 0.7;                       // så langt opp eller ned det kan henge
+const LINE = [-0.31, 0.9];               // teksten: så langt nede på lerretet, i høyder, og litt nærmere deg enn bildet
 const [LAGS, LOST] = [0.06, 0.6];        // sekunder: så mye kan bildet være etter før det tar igjen, og når det hopper
 const STUCK = 1.2;                       // henger det etter så mange sekunder i strekk, vises den levende filmen
-const WORDS = [-0.9, -0.6];              // teksten står nederst på lerretet, i brillene og på skjerm
+const WORDS = -0.6;                      // på skjerm står teksten nederst i bildet
 const PAUSED = 300;                      // står spillet stille så mange millisekunder, gjør opptaket det også
 const ready = new Map();
 
@@ -29,10 +35,17 @@ export function fetchReel(name) {
 }
 
 // Halve bildet er til venstre øye og halve til høyre. eye er 0 eller 1.
-function sheet(eye) {
-  const g = new THREE.CylinderGeometry(AWAY, AWAY, (AWAY * WIDE) / SHAPE, 40, 1, true, Math.PI - WIDE / 2, WIDE);
+function sheet(eye, vr) {
+  const g = new THREE.CylinderGeometry(AWAY, AWAY, (AWAY * WIDE) / SHAPE, 64, 24, true, Math.PI - WIDE / 2, WIDE);
   const { uv } = g.attributes;
-  for (let i = 0; i < uv.count; i++) uv.setX(i, 0.5 * (1 - uv.getX(i)) + 0.5 * eye);
+  const lit = new Float32Array(uv.count * 3);
+  for (let i = 0; i < uv.count; i++) {
+    const [x, y] = [uv.getX(i), uv.getY(i)];
+    const soft = THREE.MathUtils.smoothstep(Math.min(x, 1 - x), 0, EDGE[0]) * THREE.MathUtils.smoothstep(Math.min(y, 1 - y), 0, EDGE[1]);
+    lit.fill(soft, i * 3, i * 3 + 3);
+    uv.setX(i, 0.5 * (1 - x) + 0.5 * eye);
+  }
+  if (vr) g.setAttribute('color', new THREE.BufferAttribute(lit, 3));
   return g;
 }
 
@@ -47,19 +60,18 @@ export class Reel {
     Object.assign(this, { game, name, video });
     const { camera, body, inVR } = game;
     this.map = Object.assign(new THREE.VideoTexture(video), { colorSpace: THREE.SRGBColorSpace, generateMipmaps: false });
-    this.material = new THREE.MeshBasicMaterial({ map: this.map, side: THREE.BackSide, fog: false, toneMapped: false });
+    this.material = new THREE.MeshBasicMaterial({ map: this.map, side: THREE.BackSide, fog: false, toneMapped: false, vertexColors: inVR });
     this.root = new THREE.Group();
     for (const eye of inVR ? [0, 1] : [0]) {
-      const mesh = new THREE.Mesh(sheet(eye), this.material);
+      const mesh = new THREE.Mesh(sheet(eye, inVR), this.material);
       mesh.layers.set(inVR ? eye + 1 : DARK);
       mesh.frustumCulled = false;
       this.root.add(mesh);
     }
-    // I brillene står det fast i rommet, rett foran der du ser. På skjerm fyller det bildet.
     if (inVR) {
-      const way = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-      this.root.position.copy(camera.position).add(new THREE.Vector3(0, DOWN * AWAY, 0));
-      this.root.rotation.y = Math.atan2(-way.x, -way.z);
+      this.root.rotation.order = 'YXZ';
+      this.root.position.copy(camera.position);
+      [this.root.rotation.y, this.root.rotation.x] = this.gaze();
       body.add(this.root);
     } else {
       const tall = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
@@ -71,16 +83,39 @@ export class Reel {
     this.saw = camera.layers.mask;
     camera.layers.set(DARK);
     this.said = game.wordsAt;
-    game.wordsAt = WORDS[inVR ? 0 : 1];
+    if (inVR) game.wordsOn = this.line = new THREE.Object3D(); else game.wordsAt = WORDS;
+    if (this.line) { this.line.position.set(0, (LINE[0] * AWAY * WIDE) / SHAPE, -AWAY * LINE[1]); this.root.add(this.line); }
     this.seen = performance.now();
     this.watch = setInterval(() => { if (performance.now() - this.seen > PAUSED) video.pause(); }, PAUSED);
     video.currentTime = 0;
+  }
+
+  // Dit du ser, til siden og opp eller ned.
+  gaze() {
+    const way = new THREE.Vector3(0, 0, -1).applyQuaternion(this.game.camera.quaternion);
+    return [Math.atan2(-way.x, -way.z), THREE.MathUtils.clamp(Math.asin(way.y), -STEEP, STEEP)];
+  }
+
+  // Lerretet kommer rolig etter når du ser bort fra det.
+  hang(delta) {
+    if (!this.line) return;
+    const { rotation, position } = this.root;
+    const [turn, tilt] = this.gaze();
+    const [side, up] = [Math.atan2(Math.sin(turn - rotation.y), Math.cos(turn - rotation.y)), tilt - rotation.x];
+    if (Math.abs(side) > FREE[0] || Math.abs(up) > FREE[1]) this.after = true;
+    if (Math.hypot(side, up) < HOME) this.after = false;
+    this.pull = THREE.MathUtils.damp(this.pull ?? 0, this.after ? 1 : 0, 5, delta); // begynner og slutter mykt
+    const much = this.pull * (1 - Math.exp(-FOLLOWS * delta));
+    rotation.y += side * much;
+    rotation.x += up * much;
+    position.lerp(this.game.camera.position, 1 - Math.exp(-FOLLOWS * delta));
   }
 
   // Bildet følger klokka til filmen. Svarer false når opptaket har stoppet opp.
   update(time, delta) {
     const { video } = this;
     this.seen = performance.now();
+    this.hang(delta);
     if (video.paused && !video.ended) video.play().catch(() => {});
     const late = time - video.currentTime;
     if (Math.abs(late) > LOST && !video.seeking && time < video.duration) video.currentTime = time;
@@ -94,6 +129,8 @@ export class Reel {
     this.video.pause();
     this.game.camera.layers.mask = this.saw;
     this.game.wordsAt = this.said;
+    this.game.wordsOn = null;
+    this.line?.removeFromParent();
     for (const o of this.lit) o.traverse((c) => c.layers.disable(DARK));
     this.root.removeFromParent();
     for (const m of this.root.children) m.geometry.dispose();

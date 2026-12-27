@@ -19,7 +19,8 @@ import { note } from './funn.js';
 import { finished } from './laaser.js';
 import { home as gotHome } from './oppgaver.js';
 
-const ROLLS = 2.5;        // sekunder ut i verdensrommet før det første navnet dukker opp
+const ROLLS = 19;         // så lenge skyter du steiner, i sekunder. Så er det tomt og stille, og navnene kommer
+const THINS = 9;          // så lenge før det slutter det å komme nye steiner
 const [CLIMB, TUNNEL, FLY, HYPER, HOME] = [7.5, 7, ROLLS + LONG, 9, 11]; // sekunder i hver del av turen
 const RISES = [3.1, 4.7]; // når cockpiten løfter seg opp rundt deg
 const SEATED = 3.5;       // så langt ut i den første delen er du når du alt sitter der
@@ -156,7 +157,7 @@ export class Finale extends Film {
     const { cockpit } = this;
     if (this.part === 'knapper') cockpit.draw(c.words, { icon: c.name ?? c.kind, done: this.done, of: this.steps.length, colour: '#ff7a5a' });
     else if (this.wait) cockpit.draw(['HIT', 'LAUNCH'], { icon: 'start' });
-    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: ['SHOOT', 'ROCKS'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
+    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: this.calm ? ['ALL CLEAR'] : ['SHOOT', 'ROCKS'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
   }
 
   // Et trinn er gjort.
@@ -253,7 +254,7 @@ export class Finale extends Film {
     const { uOutside } = cockpit.uniforms;
     uOutside.value.set(0.05, 0.1, 0.08).lerp(warp > 0.2 ? new THREE.Vector3(0.35, 0.6, 1.1) : new THREE.Vector3(0.42, 0.38, 0.36), outside);
     const flying = part !== 'inn' && !busy;
-    cockpit.update(delta, { power: this.power, alarm, wanted: this.wanted(), waited: this.idle, open, sight: !flying || this.enemy ? 0 : this.credits.showing ? 0.25 : 1, // svakt mens rulleteksten går, så den kan leses
+    cockpit.update(delta, { power: this.power, alarm, wanted: this.wanted(), waited: this.idle, open, sight: !flying || this.enemy || this.calm ? 0 : 1, // borte mens rulleteksten går, så den kan leses
       speed: warp + 0.1, stick: part === 'tunnel' ? Number(time > LETGO[1]) : flown ? 1 : 0 });
     // Vingene slår seg ut når romvesenet er borte, og mens du fortsatt er i tunnelen.
     if (part === 'tunnel') this.once('metall', LETGO[1] + 0.4);
@@ -331,7 +332,7 @@ export class Finale extends Film {
     this.stars.galaxy.rotation.z += delta * 0.004;
     const goal = part === 'sikte' ? this.target : null;
     const { turned, climbed, locked } = flight.update(delta, cockpit.steer(delta), { goal, steady: this.locked, late: goal && time > LATE, sun: this.sunny.set(-0.6, 0.35, 0.7) });
-    this.guns.update(delta, { able: !this.wait && flight.age > 0.5, mouse: cockpit.mouse });
+    this.guns.update(delta, { able: !this.wait && !this.calm && flight.age > 0.5, mouse: cockpit.mouse });
     if (!this.told && flight.age > 5.5) { this.told = true; if (this.guns.shots < 3) game.say(game.inVR ? 'Trigger: shoot!' : 'Space: shoot!', 4); }
     // Det nære støvet svinger litt med og retter seg inn etter jageren igjen.
     const { rotation } = this.stars.stars;
@@ -340,7 +341,8 @@ export class Finale extends Film {
     this.sunny.applyQuaternion(flight.away.getWorldQuaternion(new THREE.Quaternion()));
     this.sun.copy(this.sunny);
     if (part === 'fly') {
-      if (time > ROLLS) this.credits.update(delta);
+      if (time > ROLLS - THINS) flight.leaving = true;
+      if (time > ROLLS) { if (!this.calm) { this.calm = true; this.draw(); } this.credits.update(delta); }
       if (time > FLY && !flight.threat()) this.find();
       return;
     }
@@ -361,6 +363,7 @@ export class Finale extends Film {
   // Steinene tynnes ut, og jorda dukker opp et stykke unna kursen din.
   find() {
     const { flight } = this;
+    this.calm = false;
     this.go('sikte');
     flight.leaving = true;
     this.target = [flight.yaw > 0 ? Math.max(-0.45, flight.yaw - 0.55) : Math.min(0.45, flight.yaw + 0.55), flight.pitch > 0.12 ? flight.pitch - 0.2 : 0.2];

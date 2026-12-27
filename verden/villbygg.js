@@ -6,6 +6,7 @@ import { Shade, leafy, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, butterflies, idol, loadBeasts, pour } from './dyr.js';
 import { finish, sign } from './hemmelig.js';
 import { MOODS, Pile, falling, grit, gritMany, picture, skyDome, tuftsOfPalm, cards } from './ruinlys.js';
+import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
 import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
@@ -590,10 +591,15 @@ export async function build(bane, renderer) {
   chunks.of = function put(kind, x, z) { return of.call(this, kind === 'stone' && !(Math.abs(x - RUIN.x) < 21 && Math.abs(z - RUIN.z) < 21) ? 'rock' : kind, x, z); };
   const [palmBark, fronds] = [new Pile(), new Pile()];
   cliffs(chunks);
+  await breathe();
   temple(chunks);
+  await breathe();
   canopyTown(chunks);
+  await breathe();
   forest(chunks, palmBark, fronds);
+  await breathe();
   camp(chunks, group, bane.race);
+  await breathe();
   for (const [n, s] of ROPES.entries()) {
     const [pile, green] = [chunks.of('bark', s.x, s.z), chunks.of('leaf', s.x, s.z)];
     if (s.rail) {
@@ -614,10 +620,14 @@ export async function build(bane, renderer) {
   }
   const ferd = bane.race ? buildFerd(chunks) : null; // soppene langs veiene i trærne
   const meshes = chunks.meshes(mats);
+  await breathe();
   const palms = [palmBark.mesh(mats.bark), fronds.mesh(cards(palm, { sway: 1, pale: 0.05, bright: 2.1 }))];
   const mushrooms = new Mushrooms();
+  await breathe();
   const course = bane.race ? buildCourse(mats, leaves) : null;
+  await breathe();
   const toys = bane.race ? buildToys(mats) : null; // rutsjebanene, husken og alt det andre i lekekart.js
+  await breathe();
   // Krystallene i gangen under ruinen og i hulen bak fossen.
   const crystal = new Pile();
   const spike = (x, y, z, tall, lean, turn, tint) => crystal.add(new THREE.CylinderGeometry(0.001, tall * 0.2, tall, 6, 1).toNonIndexed(), new THREE.Matrix4().compose(new THREE.Vector3(x, y + tall * 0.4, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, turn, 0, 'YXZ')), new THREE.Vector3(1, 1, 1)), tint);
@@ -627,6 +637,7 @@ export async function build(bane, renderer) {
   cluster(70.7, 0.42, 12.2, [0.3, 1.7, 1.1], 3);
   cluster(75.4, 0.42, 12.4, [0.3, 1.2, 1.9], 8);
   const gems = crystal.mesh(gem());
+  await breathe();
   // Fossen kommer ut over kanten og lander i lagunen.
   const falls = pour([FALLS.x, FALLS.top + 0.05, 15.2], { wide: 4.6, out: 2.3, fall: FALLS.top + 0.1 });
   const king = idol(beasts, { at: [RUIN.x, RUIN.base + STORY * 5 + 1.5, RUIN.z + 1.7], size: 1.9, kind: 'stein', turn: Math.PI });
@@ -636,12 +647,14 @@ export async function build(bane, renderer) {
   // Papegøyer på kanter og stolper, og sommerfugler der det er blomster.
   const perches = [...GIANTS.flatMap(([x, z, h]) => [[x - 3.8, h + 0.02, z - 1.2], [x + 3.8, h + 0.02, z + 1.4]]), [80.1, 0.82, 44.3], [82.3, 0.82, 56.3], [40, 11, 30], [57, 9, 17.5], [88, 9, 17], [RUIN.x - 3, RUIN.base + STORY * 5, RUIN.z - 3], [RUIN.x + 7.6, RUIN.base + STORY * 3, RUIN.z + 7.4], [73.4, 1.55, 80], [44, 5.2, 46.6]];
   const parrots = new Parrots(beasts, perches, 9);
+  await breathe();
   const flutter = butterflies([[72, 70], [64, 76], [46, 80], [40, 58], [86, 78], [90, 98], [60, 100], [100, 62], [66, 62], [84, 92], [30, 92], [104, 106]].map(([x, z]) => [x, ground.at(x, z), z]), 3);
   const flies = fireflies();
   const eyes = watchers(TREES.filter((t) => !t.ring).slice(0, 70).map((t, i) => { const a = roll(i * 3) * 6.28; const [x, z] = [t.x + Math.cos(a) * (t.r + 0.5), t.z + Math.sin(a) * (t.r + 0.5)]; return [x, ground.at(x, z) + (i % 4 ? 0.35 + 0.4 * roll(i) : 3 + 3 * roll(i)), z, roll(i * 5 + 1)]; }));
   const rays = shafts([[76, 84], [66, 74], [50, 78], [90, 84], [62, 100], [44, 100], [108, 100], [112, 82], [128, 84], [98, 66], [34, 90], [88, 110]].map(([x, z], i) => ({ at: [x, ground.at(x, z), z], wide: 0.9 + 1.4 * roll(i * 3), long: 26 })), SUN, [1, 0.86, 0.56], 0.17);
   const pollen = falling(160, { speed: 0.1, wide: 16, size: 0.02, tint: [1, 0.9, 0.6], alpha: 0.7, wind: [0.9, 0.3] });
   const sky = heavens(MOON);
+  await breathe();
   group.add(parrots.group, flutter, flies, eyes, rays, pollen, sky);
 
   const casters = meshes.map((m) => ({ geometry: m.geometry, ...(m.name.startsWith('leaf') && { map: leaves }) }));
@@ -655,7 +668,7 @@ export async function build(bane, renderer) {
   knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
   all.add(group, bits.mesh);
-  const top = bane.race ? buildTop(renderer, { mats, leaves, beasts }) : null;
+  const top = bane.race ? await buildTop(renderer, { mats, leaves, beasts }) : null;
   if (top) { group.add(top.below); all.add(top.group, top.always, toys.group); }
   bane.shed = (at, many, wide) => bits.burst(at, many, 0.7, wide);
   const grabbed = (at, sling, hard) => {
