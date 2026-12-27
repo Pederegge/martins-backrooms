@@ -108,11 +108,22 @@ export class Summit extends Raid {
     if (waited > STUCK && !this.story.moving) { this.story.moving = { time: 0, to: WAY[this.at + 1], see: WAY[Math.min(HALL, this.at + 2)] }; this.stood = this.time; }
   }
 
+  // Ligger neste trapp utenfor det du ser, flyr Mango inn i kanten av bildet og drar blikket ditt rundt.
+  greet(to) {
+    const { game, game: { head, forward } } = this;
+    const facing = Math.atan2(forward.x, forward.z);
+    const off = Math.atan2(to.x - head.x, to.z - head.z) - facing;
+    const turn = Math.atan2(Math.sin(off), Math.cos(off));
+    if (Math.abs(turn) < 0.5 || gap(head, to) < 0.6) return;
+    const at = facing + Math.sign(turn) * 0.38;
+    game.beckon.set(head.x + 1.7 * Math.sin(at), head.y - 0.1, head.z + 1.7 * Math.cos(at));
+  }
+
   // Mango flyr foran når du blir stående, og på skjerm hjelpes du inn på brua når du er på vei mot den.
   guide(delta) {
     const { game, game: { head, forward, inVR }, story, part, at, time } = this;
     const on = (part === 'trapp' || part === 'bru') && at < HALL;
-    if (on && time - this.stood > (at < TOP ? 1 : SHOWN) && !story.moving) story.leads(WAY[at + 1]); else game.beckon = null;
+    if (on && time - this.stood > (at < TOP ? 0.4 : SHOWN) && !story.moving) { story.leads(WAY[at + 1]); this.greet(WAY[at + 1]); } else game.beckon = null;
     const off = 56 - head.x;
     if (part !== 'bru' || inVR || story.pace < 0.5 || forward.z > -0.4 || head.z < MAIN.z1 - 0.5 || head.z > MAIN.z1 + 4.5 || Math.abs(off) > 4) return;
     game.body.position.x += Math.sign(off) * Math.min(Math.abs(off), AIM * delta);
