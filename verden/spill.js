@@ -9,6 +9,7 @@ import { AFLOAT, Arms, FALLS, groundOf, nose, stopAt, stopAtTrunk, stretch, trun
 import { Water } from './vann.js';
 import { firstVisit, sealed } from './laaser.js';
 import { isMode, leadsBack } from './moduser.js';
+import { PauseMenu } from './pausemeny.js';
 import { Quest } from './oppdrag.js';
 import { Together } from './sammen.js';
 import { NameTag } from './eier.js';
@@ -56,6 +57,7 @@ const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på karten
 const JUMPS = 0.16;   // så lenge husker spillet at du trykket på hoppeknappen, i sekunder
 const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn der du er, for eksempel opp av vannet, i meter i sekundet
 const STEER = 0.15;           // så mye av styrespaken virker i lufta når du alt er på vei mot en sopp
+const LOWLY = 0.3;            // lavere ting enn dette på gulvet stopper deg ikke, i meter
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 
 // Et svart slør foran øynene, til portaler og hull. Teksten vises bare når det er helt mørkt.
@@ -142,6 +144,7 @@ export class Game {
     this.forward = new THREE.Vector3();
     this.low = 0;
     this.light = false; // lyset er på, og spillet har pause
+    this.menu = new PauseMenu(this);
     this.arms = new Arms();
     this.gripping = { L: false, R: false };
     this.clinging = { L: false, R: false }; // avtrekkeren holder deg fast i stedet for å skyte
@@ -178,9 +181,10 @@ export class Game {
     new ResizeObserver(this.resize).observe(this.container);
     addEventListener('keydown', (e) => {
       if (!this.running || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select')) return;
+      if (this.menu.key(e.code)) { e.preventDefault(); return; }
       this.keys.add(e.code);
       if (this.seated) { e.preventDefault(); return; }
-      if (e.code === 'KeyL' && !e.repeat) this.pressLight();
+      if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat) this.pressUse?.();
       if (e.code === 'Space' && !e.repeat) this.pressSwing?.();
       if (e.code === 'KeyR' && !e.repeat) this.pressFire?.();
@@ -193,16 +197,23 @@ export class Game {
       if (e.code === 'KeyR') this.releaseFire?.();
     });
     addEventListener('blur', () => this.keys.clear());
-    canvas.addEventListener('click', () => {
+    canvas.addEventListener('click', (e) => {
       if (!this.running || this.inVR) return;
-      if (document.pointerLockElement !== canvas) this.lock();
+      const free = document.pointerLockElement !== canvas;
+      if (free) this.lock();
+      if (this.light) this.menu.click(free ? e : null);
+      else if (free) return;
       else this.pressSwing?.();
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && this.running && !this.inVR && !this.seated) this.pressFire?.(); });
     addEventListener('mouseup', (e) => { if (e.button === 2 && this.running && !this.inVR) this.releaseFire?.(); });
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
-    document.addEventListener('pointerlockchange', () => this.onLock(document.pointerLockElement === canvas));
+    document.addEventListener('pointerlockchange', () => {
+      const locked = document.pointerLockElement === canvas;
+      if (!locked && this.running && !this.inVR && !this.light && !this.seated && !this.asleep) this.pressLight(); // Esc er pause
+      this.onLock(locked);
+    });
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== canvas) return;
       // Nettlesere melder av og til et kjempehopp. Det hopper vi over.
@@ -227,6 +238,7 @@ export class Game {
     this.shifted = performance.now();
     this.arms.letGo();
     this.world?.setSafe(on);
+    this.menu.show(on);
     this.onLight(on);
   }
 
@@ -303,6 +315,7 @@ export class Game {
     this.setLight(false);
     this.water.reset();
     this.traces.clear();
+    this.menu.forget();
     this.running = true;
     this.cold = true;
     this.resize();
@@ -431,7 +444,7 @@ export class Game {
       for (const [button, press] of names) {
         const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging.L);
         const key = `${press}-${source.handedness}`;
-        if (pressed && !this[key]) this[press]?.();
+        if (pressed && !this[key] && (!this.light || press === 'pressLight')) this[press]?.(); // i pausen er knappene menyens
         if (!pressed && this[key] && press === 'pressFire') this.releaseFire?.();
         this[key] = pressed;
       }
@@ -582,6 +595,7 @@ export class Game {
       this.since = now;
     }
     this.step(delta);
+    this.menu.update();
     this.quest.update(delta);
     this.fadeNote(delta);
     if (!this.running) return;
@@ -1182,6 +1196,7 @@ export class Game {
     if (this.trip?.kind === 'stup') this.water.feel(delta, this);
     if (!still) {
       this.water.feel(delta, this);
+      if (!this.trip && !flying && !swung && (swimming || Math.abs(this.low - this.baseAt(fixed.x, fixed.z)) < 0.05)) this.menu.walked(fixed);
       if (!free) this.lookForTrips(fixed.x, fixed.z, this.slings?.hanging || this.low > this.baseAt(fixed.x, fixed.z) + (flying ? 0.3 : 0.12));
     }
   }
@@ -1409,7 +1424,7 @@ export class Game {
       for (const [ax, az, bx, bz] of walls) push(ax, az, bx, bz, 0.15 + BODY);
       // Stammer stopper deg til du er oppe over kanten.
       for (const t of this.bane.trunks ?? []) if (!this.bane.above?.(t)) push(t.x, t.z, t.x, t.z, t.r + BODY);
-      if (this.bane.furniture) ({ x, z } = this.bane.furniture.push(x, z, BODY));
+      if (this.bane.furniture) ({ x, z } = this.bane.furniture.push(x, z, BODY, LOWLY)); // det lave skritter du over
       for (const t of this.bane.things) {
         // Bordet i lobbyen er to meter langt, med en krakk på hver side.
         if (t.type === 'base' && this.bane.floorAt(t.x, t.y) === LOBBY) push((t.x + 0.5) * CELL - 0.3, (t.y + 0.5) * CELL, (t.x + 0.5) * CELL + 0.3, (t.y + 0.5) * CELL, BODY + 0.75);

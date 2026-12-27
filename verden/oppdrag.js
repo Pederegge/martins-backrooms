@@ -156,7 +156,13 @@ export class Quest {
   // Kalles når kartet lukkes.
   leave() {
     // Går du inn i en hemmelig verden, står alt her stille til du er tilbake.
-    if (isSecret(this.game.travelling?.target.to)) pause(this);
+    const { to } = this.game.travelling?.target ?? {};
+    if (isSecret(to)) pause(this);
+    else if (this.parked?.map === this.bane?.key && to === 'martins-kart') { // en tur i lobbyen fra pausemenyen. Det du har funnet, ligger ikke der igjen når du kommer tilbake
+      pause(this);
+      this.parked.visit = this.visit;
+      this.visit = null;
+    }
     else if (this.wasOpen) this.tempo.finish();
     if (!(this.table && this.started)) this.tempo.key = null;
     this.chapter?.leave();
@@ -192,6 +198,14 @@ export class Quest {
     this.ticking = false; // klokka går akkurat nå
     const { game } = this;
     this.bane = bane;
+    if (this.parked?.map === bane.key) {
+      this.visit = this.parked.visit ?? null;
+      this.midway ??= this.parked.midway;
+      this.parked = null;
+    } else if (bane.key === 'martins-kart' && this.parked) {
+      const gate = bane.things.find((t) => t.type === 'portal' && t.locked);
+      if (gate) gate.to = this.parked.map; // porten går dit du slapp
+    }
     this.time = 0;
     this.hurried = undefined;
     this.group = new THREE.Group();
