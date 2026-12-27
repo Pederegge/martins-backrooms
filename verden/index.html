@@ -34,6 +34,8 @@
   button:disabled { opacity: .45; cursor: default; }
   .main { background: #e9cb52; color: #1b190f; font-size: 28px; padding: 22px 36px; }
   .main:hover { background: #f7dc6c; }
+  #voicetest { position: relative; display: block; max-width: 720px; margin: 24px auto 0; padding: 34px 24px; border-radius: 18px; background: #6fd08c; color: #0f2f28; font-size: 44px; font-weight: 800; text-align: center; text-decoration: none; }
+  #view:not([hidden]) ~ #voicetest { display: none; }
   #newgame { display: inline-block; margin: 0 0 20px 12px; border-radius: 14px; background: #6fd08c; color: #0f2f28; font-weight: 700; text-decoration: none; }
   #newgame:hover { background: #8fe6a8; }
   #newgame:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
@@ -84,6 +86,9 @@
 </head>
 <body>
 <div id="view" hidden></div>
+<!-- Midlertidig, bare til taletesten 27.12 er ferdig. -->
+<a id="voicetest" href="https://apeduction.com/ape7">VOICE TEST</a>
+<script>if (new URLSearchParams(location.search).has('apen')) document.getElementById('voicetest').hidden = true;</script>
 <main id="menu">
   <section>
     <h1 id="name"><span class="title" role="img" aria-label="APEduction"><img src="bilder/tittel.webp" alt="" hidden onload="this.parentNode.classList.add('on')"><i class="lys"></i><i class="bladV"></i><i class="bladH"></i><i class="ufo"></i><i class="kropp"><b></b></i><i class="hode"></i><i class="blunk"></i><i class="fart"></i><i class="ape"></i><i class="p"></i><i class="duction"></i></span></h1>
