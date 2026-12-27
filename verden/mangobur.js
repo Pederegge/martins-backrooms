@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { CELL, LOBBY } from './bane.js';
+import { route } from './etterlatt.js';
 import { tell, telling } from './fortell.js';
 import { freeMango } from './lagret.js';
 import { mouse, plate, pressed } from './plate.js';
@@ -21,7 +22,7 @@ const SITS = FLOOR + 0.27;                      // der Mango sitter
 const [CALLS, CLOSE] = [[3.2, 4.6], 2.2];       // sekunder mellom ropene, og når du er så nær at Mango sier hvordan
 const FAR = ['Hey! Over here!', 'Psst! Down here!', 'Let me out! Please!'];
 const PLATE = [0.56, 0.62, 0.2];                // platen står til høyre for buret, i brysthøyde for en ape
-const [ARRIVES, WAITS] = [3.4, 9];              // så nær et stopp må du være, og så lenge venter Mango der
+const [ARRIVES, WAITS] = [3.4, 13];             // så nær et stopp må du være, og så lenge venter Mango der
 const [AT_DOOR, LAZY] = [1.5, 16];              // og det samme ved døra
 const BEFORE = 2.3;                             // så langt inne i rommet venter Mango på deg da, rett foran døra, så dere ser rett ut
 const HEIGHT = 1.35;                            // så høyt flyr Mango når den viser vei
@@ -142,7 +143,17 @@ export class MangoCage {
     // Lobbyen er tung nok fra før, så alt av metall tegnes i ett.
     const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.245), label());
     paper.position.set(0, FLOOR / 2, 0.424);
-    root.add(box.mesh(iron), this.gate, paper);
+    // Så lenge buret er stengt, tegnes døra sammen med resten.
+    const open = box.index.length;
+    const [hx, , hz] = hinge;
+    const first = box.position.length / 3;
+    gate.position.forEach((v, i) => box.position.push(v + [hx, 0, hz][i % 3]));
+    for (const list of ['normal', 'uv', 'tint']) for (const v of gate[list]) box[list].push(v);
+    for (const i of gate.index) box.index.push(i + first);
+    const bars = box.mesh(iron);
+    this.gate.visible = false;
+    this.unbar = () => { bars.geometry.setDrawRange(0, open); this.gate.visible = true; };
+    root.add(bars, this.gate, paper);
     group.add(root);
     root.updateWorldMatrix(true, true);
     const heading = root.rotation.y;
@@ -158,10 +169,11 @@ export class MangoCage {
     group.add(this.lock.group, this.anchor);
     // Buret lyser i et mørkt rom, så du ser det med en gang.
     this.shine = shineAround([root.position.x, FLOOR + 0.4, root.position.z, 0.3], 0.02, [1.0, 0.72, 0.28], { rays: rays(), pool: pool(), specks: specks() });
-    const [, sparks] = this.shine.children; // gnistene er det ikke plass til
-    sparks.removeFromParent();
-    sparks.geometry.dispose();
-    sparks.material.dispose();
+    for (const spare of this.shine.children.slice(1)) { // gnistene og flekken på gulvet er det ikke plass til
+      spare.removeFromParent();
+      spare.geometry.dispose();
+      spare.material.dispose();
+    }
     group.add(this.shine);
   }
 
@@ -209,6 +221,7 @@ export class MangoCage {
   }
 
   loose() {
+    this.unbar();
     freeMango();
     this.game.mate.leave();
   }
@@ -265,11 +278,25 @@ export class MangoCage {
     const { name, at, see } = this.tour[this.stop];
     if (this.hurries()) return;
     if (this.told) { if (!telling(game)) this.go(); return; }
-    game.beckon = (this.lead ??= V()).set(at.x + 0.45 * (see.x - at.x), HEIGHT, at.z + 0.45 * (see.z - at.z));
+    this.guide(at, (this.show ??= V()).set(at.x + 0.45 * (see.x - at.x), HEIGHT, at.z + 0.45 * (see.z - at.z)));
     this.light(see);
     if (gap(game.head, at) > ARRIVES && this.time < WAITS) return;
     this.told = true;
     tell(game, name);
+  }
+
+  // Mango flyr aldri rett mot en vegg: er stoppet bak et hjørne, venter den der du må svinge. to er stoppet, og there er der Mango setter seg.
+  guide(to, there) {
+    const { game: { head }, quest: { bane }, game } = this;
+    const sees = ({ x, z }) => [-0.35, 0.35].every((o) => !bane.wallsBetween(head.x + o, head.z + o, x + o, z + o) && !bane.wallsBetween(head.x + o, head.z - o, x + o, z - o));
+    let goal = there;
+    if (!sees(to)) {
+      const cell = (p) => ({ x: Math.floor(p.x / CELL), y: Math.floor(p.z / CELL) });
+      const way = route(bane, cell(head), cell(to)).map(([x, y]) => ({ x: (x + 0.5) * CELL, z: (y + 0.5) * CELL }));
+      const seen = way.filter(sees).at(-1) ?? way[1];
+      if (seen) goal = (this.turn ??= V()).set(seen.x, HEIGHT, seen.z);
+    }
+    game.beckon = goal;
   }
 
   // Det Mango viser deg, våkner i mørket.
@@ -286,7 +313,7 @@ export class MangoCage {
 
   dit() {
     const { game, before, door } = this;
-    game.beckon = this.told ? door : before;
+    this.guide(before, this.told ? door : before);
     this.light(null);
     if (this.told) { if (!telling(game) || this.time > 3.4) this.unlock(); return; }
     if (gap(game.head, before) > AT_DOOR && gap(game.head, door) > AT_DOOR && this.time < LAZY) return;
@@ -315,7 +342,7 @@ export class MangoCage {
   dispose() {
     this.unmouse();
     if (this.game.mate?.cell) this.game.mate.cell = null;
-    if ([this.lead, this.before, this.door].includes(this.game.beckon)) this.game.beckon = null;
+    if ([this.show, this.turn, this.before, this.door].includes(this.game.beckon)) this.game.beckon = null;
     this.group.removeFromParent();
     this.group.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
   }
