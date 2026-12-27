@@ -144,6 +144,7 @@ export class Headsman {
       figure.root.position.set(x, this.game.bane.groundAt(x, z), z);
       figure.root.rotation.y = turnTo({ x, z }, bo);
       figure.play('Stå', { fade: 0 });
+      for (const m of figure.meshes) if (side < 0 && m.name === 'Glød') m.visible = false; // står ytterst, så øynene synes ikke
       const link = new THREE.Mesh(chain(1), iron);
       const stub = new THREE.Mesh(chain(0.42), iron);
       link.frustumCulled = stub.frustumCulled = stub.visible = false;

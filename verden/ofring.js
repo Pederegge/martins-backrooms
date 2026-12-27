@@ -128,10 +128,10 @@ class Anchor {
     Object.assign(this, { game, x, z, floor: game.bane.groundAt(x, z), health: HEALTH, full: HEALTH, state: 'skjult', time: 0, seed: angle });
     this.root = new THREE.Group();
     this.root.position.set(x, this.floor - DEEP, z);
-    this.plate = new THREE.Mesh(plate(), iron);
-    this.plate.position.set(x, this.floor, z);
     this.glow = new THREE.MeshBasicMaterial({ map: ember() });
-    this.root.add(new THREE.Mesh(block(), iron), new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.285, 0.34, 8, 1, true).translate(0, 0.66, 0), this.glow));
+    this.ember = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.285, 0.34, 8, 1, true).translate(0, 0.66, 0), this.glow);
+    this.ember.visible = false;                 // ligger nede i sanden
+    this.root.add(new THREE.Mesh(block(), iron), this.ember);
     this.halo = look.billboards([{ place: [0, 0.75, 0, 0], size: [2.6, 2.6], tint: [2.2, 0.8, 0.15, 3] }], look.halo());
     this.halo.visible = false;                  // det lyser ikke før det er oppe
     this.root.add(this.halo);
@@ -142,7 +142,7 @@ class Anchor {
     this.chain.frustumCulled = false;
     this.chain.position.copy(this.peak);
     this.tighten();
-    group.add(this.root, this.plate, this.chain);
+    group.add(this.root, this.chain);
     this.target = { position: V(x, this.floor + 0.7, z), radius: 0.5, hit: (force = 1) => this.hurt(force) };
   }
 
@@ -161,7 +161,7 @@ class Anchor {
 
   rise() {
     Object.assign(this, { state: 'oppe', time: 0 });
-    this.halo.visible = true;
+    this.halo.visible = this.ember.visible = true;
     this.game.targets?.push(this.target);
     this.game.sound.from('ras', [this.x, this.floor + 0.4, this.z], { level: 1.3, reach: 9 });
     this.game.world.arena?.crater(this.x, this.z, 1.1);
@@ -268,8 +268,9 @@ export class Offering {
     this.reach = TOP - HANGS[0];
     const lines = AROUND.flatMap((a) => links(0, 0, 0, Math.hypot(this.reach, HOOP - 0.12)).map((g) => g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, V(-(HOOP - 0.12) * Math.sin(a), this.reach, -(HOOP - 0.12) * Math.cos(a)).normalize())).translate(HOOP * Math.sin(a), 0, HOOP * Math.cos(a))));
     this.lines = new THREE.Mesh(look.join(lines), iron);
-    this.stem = new THREE.Mesh(rig(), iron);
-    this.stem.position.set(X, TOP, Z);
+    // Hjulet og platene i sanden står stille, og tegnes i ett.
+    const plates = AROUND.map((a) => { const [x, z] = [X + OUT * Math.sin(a), Z + OUT * Math.cos(a)]; return plate().translate(x, quest.game.bane.groundAt(x, z), z); });
+    this.stem = new THREE.Mesh(look.join([rig().translate(X, TOP, Z), ...plates]), iron);
     this.lines.frustumCulled = this.stem.frustumCulled = false;
     this.group.add(this.cage, this.lines, this.stem);
     this.anchors = AROUND.map((a) => new Anchor(this, a, iron));
