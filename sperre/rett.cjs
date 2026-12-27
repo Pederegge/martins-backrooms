@@ -44,7 +44,7 @@ function read(file, text, { page = false } = {}) {
 
 // Har hver fil en kilde, og står navnene vi må nevne på Credits?
 function sources(files, credits, groups) {
-  const found = [], known = new Map();
+  const found = [], known = new Map(), bare = (file) => file.replace(/-?\d+(\.\w+)$/, '$1');
   for (const g of groups) {
     for (const key of ['navn', 'kilde', 'lisens', 'bevis']) if (!g[key]) found.push(`sperre/kilder.json: «${g.navn}» mangler ${key}`);
     for (const [dir, names] of Object.entries(g.filer)) for (const name of names.split(' ')) {
@@ -53,7 +53,9 @@ function sources(files, credits, groups) {
     }
     for (const who of g.credits ?? []) if (!credits.includes(who)) found.push(`verden/credits.html nevner ikke ${who}, og det krever vi for «${g.navn}»`);
   }
-  for (const file of files) if (MEDIA.test(file) && !known.has(file)) found.push(`${file} har ingen kilde. Skriv den inn i sperre/kilder.json, med lisens og hvor du fant den`);
+  // En fil som byttes, får nytt nummer (bokbilder-11 blir bokbilder-12). Da er kilden den samme.
+  const same = new Set([...known.keys()].map(bare));
+  for (const file of files) if (MEDIA.test(file) && !same.has(bare(file))) found.push(`${file} har ingen kilde. Skriv den inn i sperre/kilder.json, med lisens og hvor du fant den`);
   return found;
 }
 
