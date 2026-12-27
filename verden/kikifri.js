@@ -38,7 +38,7 @@ const EMBRACE = { long: 7, still: true, go(f) {
   Object.assign(kiki.chimp, f.spot(0.1, mix(RUNS, NEAR, run) + back));
   kiki.to = head;
   kiki.chimp.closed = t > ARRIVES + 0.2 && t < LETS;
-  const arm = (s) => kiki.at(s * mix(0.3, 0.17, held), mix(0.55, 0.72, held), mix(0.35, 0.62, held)); // rundt skuldrene dine
+  const arm = (s) => kiki.at(s * mix(0.3, 0.36, held), mix(0.55, 0.36, held), mix(0.35, 0.4, held)); // rundt livet ditt, lavt nok til at de ikke dekker bildet
   kiki.pose(delta, { moving: t > STARTS && t < ARRIVES - 0.1, high: 0.22 * Math.sin(Math.PI * THREE.MathUtils.clamp((t - ARRIVES + 0.45) / 0.45, 0, 1)) + 0.012 * Math.sin(t * 2), hands: t > ARRIVES - 0.5 ? { L: arm(1), R: arm(-1) } : null, mood: t < ARRIVES ? 'laugh' : 'cosy' });
   for (const [h, side, late] of [[bo, -1.05, 2.3], [pip, 0.95, 2.8]]) {
     if (!h) continue;

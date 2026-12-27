@@ -7,7 +7,7 @@ import { Cuts } from './klipp.js';
 
 const BLUE = evenLight([0.26, 0.4, 0.48], [0.4, 0.6, 0.68], [0.1, 0.2, 0.22]);
 const [OPENS, SIDE, SWIMS] = [0.9, 10.5, 2.6];   // når porten åpner seg, hvor langt unna du ser flukten fra, og meter i sekundet
-const [SNOUT, BEHIND, GAINS] = [1.9, 2.9, 0.28];  // fra halsen til munnen i forhold til størrelsen, så langt bak deg er munnen, og så mye tar den igjen i sekundet
+const [SNOUT, BEHIND, GAINS] = [1.9, 2.9, 0.12];  // fra halsen til munnen i forhold til størrelsen, så langt bak deg er munnen, og så mye tar den igjen i sekundet
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
 

@@ -5,7 +5,7 @@ import { Cuts } from './klipp.js';
 import { TOP } from './lobby.js';
 
 const LAMP = evenLight([0.26, 0.3, 0.28], [0.5, 0.54, 0.46], [0.08, 0.06, 0.02]);
-const EYES = [[1.9, 2.3, 4.4], [2.2, 2.2, 3.4], [-1.9, 2.3, 4.4], [1.5, 1.9, 2.6], [1.2, 1.5, 1.8]]; // til siden, opp fra gulvet og bakover fra bordet. Den første det er plass til
+const EYES = [[1.3, 2.1, 2.9], [-1.3, 2.1, 2.9], [1.2, 1.9, 2.2], [1, 1.5, 1.7]]; // til siden, opp fra gulvet og bakover fra bordet. Den første det er plass til
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -32,7 +32,7 @@ const shots = (room, middle) => [
     for (const [side, high, back] of EYES) {
       const at = room.localToWorld(V(side, 0, middle + back));
       if (!bane.isInside(at.x, at.z) || bane.wallsBetween(at.x, at.z, bed.x, bed.z)) continue;
-      f.stand(at.x, at.z, bed, -0.38);
+      f.stand(at.x, at.z, bed, -0.5);
       f.raise(f.floor + high);
       break;
     }

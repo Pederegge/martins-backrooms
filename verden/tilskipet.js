@@ -17,6 +17,7 @@ const RUNNERS = [
   { who: PIP, late: 0.3, lane: -0.8, seat: [-0.5, 1.5, 0.8] },
   { who: BO, late: 1.0, lane: 0.3, seat: [-0.1, 1.45, -1] },
 ];
+const WAY = [0.1, 0.995];         // veien fra jageren mot døra: til siden og framover
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 
@@ -27,15 +28,18 @@ const cast = (f, from) => {
 };
 
 const SHOTS = [
-  // Sett fra jageren: fire aper som løper alt de kan, og døra bak dem som blinker rødt.
+  // Sett fra bak jageren: fire aper kommer inn døra i enden av hallen og løper alt de kan mot deg og skipet.
   { long: 3.4, go(f) {
-    cast(f, [8.8, 9.7, 8.4, 10.6]);
-    f.stand(at(f, 4.6, 3.6).x, at(f, 0, 3.6).z, at(f, 6.4, 0.2), 0.02);
+    cast(f, [0, 0, 0, 0]);
+    for (const [i, h] of f.outs.entries()) if (h) { h.far = 7 + [0.6, 1.5, 0, 3.2][i]; h.chimp.heading = Math.atan2(-f.side * WAY[0], -WAY[1]); }
+    f.stand(at(f, 4.6, -3).x, at(f, 0, -3).z, at(f, 2.9, 5), 0.02);
     f.raise(f.floor + 0.7);
   }, play(f, t, delta) {
     for (const [i, h] of f.outs.entries()) {
       if (!h) continue;
-      h.chimp.x = h.x - f.side * RUN * 0.78 * Math.max(0, t - RUNNERS[i].late * 0.6);
+      const far = h.far - RUN * 0.8 * Math.max(0, t - RUNNERS[i].late * 0.5);
+      const aside = [0, 0.7, -0.6, 0.1][i];
+      Object.assign(h.chimp, at(f, 3 + far * WAY[0] + aside * WAY[1], 0.4 + far * WAY[1] - aside * WAY[0]));
       h.to = new THREE.Vector3(f.pod.x, f.floor + 1.6, f.pod.z);
       h.pose(delta, { moving: true, mood: i ? 'scared' : 'brave' });
     }
