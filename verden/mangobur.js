@@ -240,8 +240,12 @@ export class MangoCage {
     if (this.free && this.open < 1) {
       this.open = Math.min(1, this.open + delta * 2.2);
       this.gate.rotation.y = 2.0 * THREE.MathUtils.smoothstep(this.open, 0, 1);
-      if (this.open >= 1) this.shine.visible = false;
     }
+    // Lyset vender alltid mot deg, så det ville blitt tegnet også når buret er bak ryggen din.
+    const { x, z } = this.root.position;
+    this.shine.visible = this.open < 1 && (x - game.head.x) * game.forward.x + (z - game.head.z) * game.forward.z > -NARROW;
+    // Bak det røde feltet synes ikke det grønne.
+    if (!this.opened) this.green(false);
     if (this.opened && this.field.visible) {
       const { uOn } = this.field.material.uniforms;
       uOn.value = Math.max(0, uOn.value - delta * 1.3);
@@ -332,6 +336,7 @@ export class MangoCage {
   unlock() {
     if (this.opened) return;
     this.opened = true;
+    this.green(true);
     this.next('ferdig');
     const { x, y, z } = this.field.position;
     this.game.sound?.from('port', [x, y, z], { level: 1.2, rate: 1.1, reach: 6 });
@@ -345,8 +350,11 @@ export class MangoCage {
     this.unlock();
   }
 
+  green(on) { if (this.quest.field) this.quest.field.visible = on; }
+
   dispose() {
     this.unmouse();
+    if (!this.opened) this.green(true);
     if (this.game.mate?.cell) this.game.mate.cell = null;
     if ([this.show, this.turn, this.before, this.door].includes(this.game.beckon)) this.game.beckon = null;
     this.group.removeFromParent();
