@@ -32,11 +32,12 @@ const MARVEL = 4;    // så lenge til tåken prøver igjen
 // Hver gang du mister et liv i en bølge, går den litt roligere for seg: lengre varsel, lengre pauser og færre oppe samtidig.
 const LAST = 3;       // er det så få igjen, og høyst halve bølgen, går de rett på deg, og de som er langt unna, lyser
 const HASTE = { pause: 0.6, together: 2, rush: 0.7 }; // og så hissige er de da. rush er hvor mye fortere de løper når de er langt unna
+const SPARES = 2;
 const MERCY = { windup: 0.2, pause: 0.5, most: 3 }; // og ikke roligere enn etter så mange liv
 
 export class Fight {
   // Med wave er de første bølgene alt slått, og sverdet er ditt. owed sier at delen etter den siste av dem ligger igjen, og friends er de som lever.
-  constructor(quest, spot, wave = 0, { owed = false, friends } = {}) {
+  constructor(quest, spot, wave = 0, { owed = false, friends, falls = 0, left = null, boss = Infinity } = {}) {
     wave = Math.min(wave, WAVES.length);
     this.quest = quest;
     this.spot = spot;          // der delene til sverdet dukker opp
@@ -46,10 +47,10 @@ export class Fight {
     this.wave = wave;          // hvor mange bølger som har begynt, med bossen
     this.state = 'sverd';      // sverd, pause, valg, slag, del, hack, konsoll og ferdig
     this.wait = 0;
-    this.falls = 0;            // liv du har mistet i denne bølgen
-    this.left = null;          // fiendene som var igjen da du mistet det siste
+    this.falls = falls;        // liv du har mistet i denne bølgen
+    this.left = left;          // fiendene som var igjen da du mistet det siste
     this.block = quest.game.onBlock = () => { if (this.state === 'slag') feat('blokk'); };
-    this.boss = Infinity;      // det bossen har igjen å gå på
+    this.boss = boss;          // det bossen har igjen å gå på
     const from = quest.bane.start();
     const [x, z] = [(from.x + 0.5) * CELL, (from.y + 0.5) * CELL];
     // Kiki er ikke med før hun har kommet seg ut av buret. De som ble lagret av en eldre utgave, kan ha henne med.
@@ -264,6 +265,8 @@ export class Fight {
     this.wave--;
     this.falls++;
     this.left = left?.length ? left : null;
+    // Fra det andre livet i samme bølge kommer det én færre for hvert liv, så alle når slutten til slutt. Det sies ikke høyt.
+    if (this.falls >= SPARES && this.left?.length > 1) this.left = this.left.slice(1);
     this.rest(REST);
   }
 
