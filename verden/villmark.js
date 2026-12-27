@@ -378,16 +378,59 @@ export class Wild extends Height {
 // En sopp man spretter på: stilken, og hatten du lander på.
 const shroom = (x, z, r, top) => [{ x, z, r: 0.12 + 0.13 * r, top: top - 0.35 * r, shroom: top }, { x, z, r: r * 0.9, top, low: top - 0.42 * r - 0.1, stand: true, bounce: true, shroom: top }];
 
+// Stammene er bredere nede enn oppe, se trunk() i dagslys.js. Dette er ringer rundt dem, så bredden der du er, er den du ser.
+// from og to er bunnen og toppen av det som tegnes, og r er bredden øverst. De har ikke tree, for hytta bygges tett inntil selve stammen.
+const FLARE = 0.55;
+function skirt(x, z, r, from, to) {
+  const wide = (t) => r * 1.04 * (1 + FLARE * (1 - t) ** 3);
+  const list = [];
+  for (let low = 0; low < 1;) {
+    let top = low;
+    while (top < 1 && wide(low) - wide(top) < 0.12) top += 0.01;
+    if (wide(low) < r * 1.06) break;
+    list.push({ x, z, r: (wide(low) + wide(top)) / 2, top: from + (to - from) * top, ...(low && { low: from + (to - from) * low }) });
+    low = top;
+  }
+  return list;
+}
+
+// Røttene til kjempene, så høye at de ser ut som vegger nær stammen. Hver av dem er [fra, til, tykkelsen].
+const rootsOf = (x, z, r, turn, far) => Array.from({ length: 6 }, (_, i) => {
+  const a = turn(i);
+  const [ex, ez] = [x + Math.cos(a) * far(i), z + Math.sin(a) * far(i)];
+  return [[x + Math.cos(a) * r * 0.7, ground.at(x, z) + r * 1.1, z + Math.sin(a) * r * 0.7], [ex, ground.at(ex, ez) - 0.1, ez], r * 0.32];
+});
+export const giantRoots = ([x, z, , r], n) => rootsOf(x, z, r, (i) => (i / 6) * 6.28 + roll(n + i), (i) => r * (1.9 + 0.9 * roll(n * 3 + i)));
+export const towerRoots = () => rootsOf(ferd.TOWER.x, ferd.TOWER.z, ferd.TOWER.r, (i) => i * 1.047 + 0.3, (i) => ferd.TOWER.r * (1.9 + 0.8 * roll(i + 5)));
+
+// En rot som runde stubber etter hverandre, fra barken og ut til den er så lav at du skritter over den. Du kan stå på dem.
+function stubs([a, b, r]) {
+  const long = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  const lift = r * Math.hypot(1, (a[1] - b[1]) / long);
+  const list = [];
+  for (let k = Math.ceil(long / 0.3), i = 0; i <= k; i++) {
+    const [x, y, z] = a.map((v, n) => v + (b[n] - v) * (i / k));
+    const top = y + lift * (1 - 0.15 * (i / k));
+    if (top - ground.at(x, z) > 0.36) list.push({ x, z, r: r * 0.9, top, stand: true, wide: 0, shroom: top });
+  }
+  return list;
+}
+
 // race er sant når hinderløypa er med.
 export function trunksOf(race = true) {
   const land = (x, z) => ground.at(x, z);
+  const tower = ferd.TOWER;
   return [
     ...TREES.filter((t) => !t.ring).map((t) => ({ x: t.x, z: t.z, r: t.r, top: land(t.x, t.z) + t.tall, tree: true })),
     ...PALMS.map((t) => ({ x: t.x, z: t.z, r: 0.24, top: land(t.x, t.z) + t.tall, stand: true, wide: 0.45 })),
     ...GIANTS.map(([x, z, , r]) => ({ x, z, r, top: 27, tree: true })),
     ...HOMES.map(([i, j, r]) => ({ x: GLADE.x + i * GLADE.tile, z: GLADE.z + j * GLADE.tile, r, top: 20, tree: true })),
     ...MUSHROOMS.flatMap(([x, z, r, h]) => shroom(x, z, r, land(x, z) + h)),
-    ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true })), ...ferd.CAPS.flatMap((c) => shroom(...c)), { x: ferd.TOWER.x, z: ferd.TOWER.z, r: ferd.TOWER.r, top: ferd.TOWER.top, tree: true }] : []),
+    ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true })), ...ferd.CAPS.flatMap((c) => shroom(...c)), { x: tower.x, z: tower.z, r: tower.r, top: tower.top, tree: true }] : []),
+    ...TREES.filter((t) => !t.ring).flatMap((t) => skirt(t.x, t.z, t.r, land(t.x, t.z) - 0.4, land(t.x, t.z) + t.tall)),
+    ...GIANTS.flatMap(([x, z, , r]) => skirt(x, z, r, land(x, z) - 0.5, 27)), ...GIANTS.flatMap((g, n) => giantRoots(g, n).flatMap(stubs)),
+    ...HOMES.flatMap(([i, j, r]) => skirt(GLADE.x + i * GLADE.tile, GLADE.z + j * GLADE.tile, r, GLADE.base - 0.5, 20)),
+    ...(race ? [...course.TREES.flatMap(([x, z, r, top]) => skirt(x, z, r, land(x, z) - 0.5, top)), ...skirt(tower.x, tower.z, tower.r, land(tower.x, tower.z) - 0.5, tower.top), ...towerRoots().flatMap(stubs)] : []),
   ];
 }
 

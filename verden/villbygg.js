@@ -9,7 +9,7 @@ import { MOODS, Pile, falling, grit, gritMany, picture, skyDome, tuftsOfPalm, ca
 import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
-import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
+import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
 import { leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildToys } from './lekebygg.js';
@@ -255,12 +255,7 @@ function canopyTown(chunks) {
     const [bark, green, wood] = [chunks.of('bark', x, z), chunks.of('leaf', x, z), chunks.of('wood', x, z)];
     trunk(bark, x, z, r, ground.at(x, z) - 0.5, 27, n * 11 + 3, { sides: 14 });
     // Røttene, så høye at de ser ut som vegger nær stammen.
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * 6.28 + roll(n + i);
-      const far = r * (1.9 + 0.9 * roll(n * 3 + i));
-      const [ex, ez] = [x + Math.cos(a) * far, z + Math.sin(a) * far];
-      bark.rod([x + Math.cos(a) * r * 0.7, ground.at(x, z) + r * 1.1, z + Math.sin(a) * r * 0.7], [ex, ground.at(ex, ez) - 0.1, ez], r * 0.32, [0.92, 0.88, 0.8], 7);
-    }
+    for (const [a, b, thick] of giantRoots(GIANTS[n], n)) bark.rod(a, b, thick, [0.92, 0.88, 0.8], 7);
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bark.rod([x + a * r * 0.6, h - 1.4 - r, z + b * r * 0.6], [x + a * 3.5, h - 0.2, z + b * 3.5], 0.16, [0.9, 0.85, 0.76], 7);
     for (const s of [-3.9, 3.9]) { wood.box([x + s, h - 0.22, z], [0.2, 0.24, 8], { tint: [0.45, 0.36, 0.28] }); wood.box([x, h - 0.22, z + s], [8, 0.24, 0.2], { tint: [0.45, 0.36, 0.28] }); }
     // Greiner og løv over dekket, og et tykt tak øverst.

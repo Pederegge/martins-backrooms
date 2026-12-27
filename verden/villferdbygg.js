@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { trunk } from './dagslys.js';
 import { leaf } from './tretopp.js';
 import { Mushrooms, bush, planks } from './villbygg.js';
-import { PIECES, TREES, ground, roll } from './villmark.js';
+import { PIECES, TREES, ground, roll, towerRoots } from './villmark.js';
 import { Terrain } from './terreng.js';
 import { CAPS, PLANK, STANDS, TOWER, VINES } from './villferd.js';
 
@@ -19,12 +19,7 @@ function tower(of) {
   const [bark, green, wood] = [of('bark', x, z), of('leaf', x, z), of('wood', x, z)];
   const base = ground.at(x, z);
   trunk(bark, x, z, r, base - 0.5, top, 77, { sides: 14 });
-  for (let i = 0; i < 6; i++) {
-    const a = i * 1.047 + 0.3;
-    const far = r * (1.9 + 0.8 * roll(i + 5));
-    const [ex, ez] = [x + Math.cos(a) * far, z + Math.sin(a) * far];
-    bark.rod([x + Math.cos(a) * r * 0.7, base + r * 1.1, z + Math.sin(a) * r * 0.7], [ex, ground.at(ex, ez) - 0.1, ez], r * 0.32, BARK, 5);
-  }
+  for (const [a, b, thick] of towerRoots()) bark.rod(a, b, thick, BARK, 5);
   // Greiner på vei oppover, og kronen over utkikken. Mot vannet er det åpent.
   for (let k = 0; k < 11; k++) {
     const a = 0.25 + (k * 2.4) % 2.65;           // bare på landsiden
