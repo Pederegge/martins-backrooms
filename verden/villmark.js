@@ -321,7 +321,10 @@ export class Wild extends Height {
       if (!p.solid || x < p.x0 - 1 || x > p.x1 + 1 || z < p.z0 - 1 || z > p.z1 + 1) continue;
       const h = Terrain.heightOf(p, x, z);
       if (h - (eyes - 0.75) < 0.45 || eyes < h - (p.thick ?? 50)) continue;
-      out.push([p.x0, p.z0, p.x1, p.z0], [p.x1, p.z0, p.x1, p.z1], [p.x1, p.z1, p.x0, p.z1], [p.x0, p.z1, p.x0, p.z0]);
+      // Fjellet buler ut nedenfor kanten.
+      const o = p.kind === 'klippe' && eyes < h - 0.9 ? 0.2 : 0;
+      const [x0, z0, x1, z1] = [p.x0 - o, p.z0 - o, p.x1 + o, p.z1 + o];
+      out.push([x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]);
     }
     for (const w of near.panels) if (eyes > w.lo && eyes < w.hi + (w.over ?? 0.35)) out.push([w.ax, w.az, w.bx, w.bz]);
     if (this.up(eyes)) for (const w of near.rails) if (eyes > w.lo && eyes < w.hi + w.over) out.push([w.ax, w.az, w.bx, w.bz]);
@@ -381,7 +384,7 @@ const shroom = (x, z, r, top) => [{ x, z, r: 0.12 + 0.13 * r, top: top - 0.35 * 
 // Stammene er bredere nede enn oppe, se trunk() i dagslys.js. Dette er ringer rundt dem, så bredden der du er, er den du ser.
 // from og to er bunnen og toppen av det som tegnes, og r er bredden øverst. De har ikke tree, for hytta bygges tett inntil selve stammen.
 const FLARE = 0.55;
-function skirt(x, z, r, from, to) {
+export function skirt(x, z, r, from, to) {
   const wide = (t) => r * 1.04 * (1 + FLARE * (1 - t) ** 3);
   const list = [];
   for (let low = 0; low < 1;) {
@@ -416,6 +419,31 @@ function stubs([a, b, r]) {
   return list;
 }
 
+// Stokker og greiner som ligger på skrå. De har et dekk oppå, og her er det under det, så hodet ikke går inn i siden.
+// thick er hvor tykk den er. Toppen er litt lavere enn dekket, så du kan gå oppover.
+function under(p, thick) {
+  const [long, wide] = p.along === 'x' ? [p.x1 - p.x0, p.z1 - p.z0] : [p.z1 - p.z0, p.x1 - p.x0];
+  const n = Math.ceil(long / 0.5);
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const [x, z] = p.along === 'x' ? [p.x0 + (long * i) / n, (p.z0 + p.z1) / 2] : [(p.x0 + p.x1) / 2, p.z0 + (long * i) / n];
+    const h = Terrain.heightOf(p, x, z);
+    return { x, z, r: wide / 2, top: h - 0.2, low: h - thick, shroom: h - 0.2, toy: p.toy };
+  }).filter((t) => t.low < ground.at(t.x, t.z) + 1.2);
+}
+
+// Apehodet av stein på toppen av ruinen. Du kan stå i munnen på det.
+const KING = [[0, 2.3, 0.9, 11.9], [-1.05, 0.8, 0.55, 11], [1.05, 0.8, 0.55, 11], [-1.05, 1.7, 0.5, 11.9], [1.05, 1.7, 0.5, 11.9]].map(([x, z, r, top]) => ({ x: RUIN.x + x, z: RUIN.z + z, r, top, stand: true }));
+
+// Steinene langs trappa er høyere enn trinnene, så de er en lav mur på hver side.
+function curbs() {
+  const s = TEMPLE.find((p) => p.kind === 'trapp');
+  const at = (t) => s.z0 + (s.z1 - s.z0) * t;
+  return [-1.95, 1.95].flatMap((dx) => Array.from({ length: 6 }, (_, i) => {
+    const h = s.h0 + ((s.h1 - s.h0) * (i + 0.5)) / 6;
+    return { ax: RUIN.x + dx, az: at(i / 6), bx: RUIN.x + dx, bz: at((i + 1) / 6), lo: h - 1.25, hi: h + 0.45, over: 0 };
+  }));
+}
+
 // race er sant når hinderløypa er med.
 export function trunksOf(race = true) {
   const land = (x, z) => ground.at(x, z);
@@ -429,8 +457,11 @@ export function trunksOf(race = true) {
     ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true })), ...ferd.CAPS.flatMap((c) => shroom(...c)), { x: tower.x, z: tower.z, r: tower.r, top: tower.top, tree: true }] : []),
     ...TREES.filter((t) => !t.ring).flatMap((t) => skirt(t.x, t.z, t.r, land(t.x, t.z) - 0.4, land(t.x, t.z) + t.tall)),
     ...GIANTS.flatMap(([x, z, , r]) => skirt(x, z, r, land(x, z) - 0.5, 27)), ...GIANTS.flatMap((g, n) => giantRoots(g, n).flatMap(stubs)),
+    // Foten av trærne utenfor kanten, der den stikker inn til deg.
+    ...TREES.filter((t) => t.ring && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => open(t.x + a * t.r * 1.8, t.z + b * t.r * 1.8))).flatMap((t) => skirt(t.x, t.z, t.r, land(t.x, t.z) - 0.4, land(t.x, t.z) + t.tall)),
+    ...LOGS.flatMap((p) => under(p, 1.6)), ...KING,
     ...HOMES.flatMap(([i, j, r]) => skirt(GLADE.x + i * GLADE.tile, GLADE.z + j * GLADE.tile, r, GLADE.base - 0.5, 20)),
-    ...(race ? [...course.TREES.flatMap(([x, z, r, top]) => skirt(x, z, r, land(x, z) - 0.5, top)), ...skirt(tower.x, tower.z, tower.r, land(tower.x, tower.z) - 0.5, tower.top), ...towerRoots().flatMap(stubs)] : []),
+    ...(race ? [...course.TREES.flatMap(([x, z, r, top]) => skirt(x, z, r, land(x, z) - 0.5, top)), ...skirt(tower.x, tower.z, tower.r, land(tower.x, tower.z) - 0.5, tower.top), ...towerRoots().flatMap(stubs), ...ferd.STANDS.filter((p) => p.kind === 'gren').flatMap((p) => under(p, 0.75))] : []),
   ];
 }
 
@@ -441,6 +472,7 @@ export async function wildMap({ name, key, start, gate, chapter }) {
   const bane = new Wild({ name, key, start, pieces: race ? PIECES : PIECES.filter((p) => !p.course), trunks: trunksOf(race), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
   bane.race = race;
   if (race) bane.crown();
+  for (const w of curbs()) bane.raise(w);
   addSecrets(bane);
   bane.air = 'dag';
   bane.build = (renderer) => build(bane, renderer);
