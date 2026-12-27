@@ -8,6 +8,7 @@ import { seenTaken } from './hentet.js';
 import { embrace } from './leder.js';
 import { gap } from './smaatt.js';
 import { MAIN } from './toppkart.js';
+import { TOP as LAST } from './turvei.js';
 import { Raid } from './ufojakt.js';
 import { chatter } from './venneprat.js';
 
@@ -95,6 +96,7 @@ export class Summit extends Raid {
 
   // Hvor langt på veien du er kommet.
   follow() {
+    if (this.part === 'trapp') return;
     const { game: { head, low } } = this;
     for (let i = WAY.length - 1; i > this.at; i--) {
       if (gap(head, WAY[i]) > (i ? 2.2 : 1.1) || Math.abs(low - WAY[i].h) > 1.3) continue;
@@ -103,8 +105,8 @@ export class Summit extends Raid {
       break;
     }
     const waited = this.time - (this.stood ??= this.time);
-    if (this.part !== 'trapp' && this.part !== 'bru' || this.at >= HALL) return;
-    if (waited > HELPS * ((this.helped ?? 0) + 1) && !telling(this.game)) { this.helped = (this.helped ?? 0) + 1; const m = this.who(PIP); if (m) chatter(this.game, m, 'kom'); this.game.say(this.at < TOP ? 'Up the stairs!' : 'Over the bridge!', 3); }
+    if (this.part !== 'bru' || this.at >= HALL) return;
+    if (waited > HELPS * ((this.helped ?? 0) + 1) && !telling(this.game)) { this.helped = (this.helped ?? 0) + 1; const m = this.who(PIP); if (m) chatter(this.game, m, 'kom'); this.game.say('Over the bridge!', 3); }
     if (waited > STUCK && !this.story.moving) { this.story.moving = { time: 0, to: WAY[this.at + 1], see: WAY[Math.min(HALL, this.at + 2)] }; this.stood = this.time; }
   }
 
@@ -122,8 +124,8 @@ export class Summit extends Raid {
   // Mango flyr foran når du blir stående, og på skjerm hjelpes du inn på brua når du er på vei mot den.
   guide(delta) {
     const { game, game: { head, forward, inVR }, story, part, at, time } = this;
-    const on = (part === 'trapp' || part === 'bru') && at < HALL;
-    if (on && time - this.stood > (at < TOP ? 0.4 : SHOWN) && !story.moving) { story.leads(WAY[at + 1]); this.greet(WAY[at + 1]); } else game.beckon = null;
+    const on = part === 'bru' && at < HALL;
+    if (on && time - this.stood > SHOWN && !story.moving) { story.leads(WAY[at + 1]); this.greet(WAY[at + 1]); } else game.beckon = null;
     const off = 56 - head.x;
     if (part !== 'bru' || inVR || story.pace < 0.5 || forward.z > -0.4 || head.z < MAIN.z1 - 0.5 || head.z > MAIN.z1 + 4.5 || Math.abs(off) > 4) return;
     game.body.position.x += Math.sign(off) * Math.min(Math.abs(off), AIM * delta);
@@ -131,8 +133,8 @@ export class Summit extends Raid {
     head.setFromMatrixPosition(game.camera.matrixWorld);
   }
 
-  // Opp trappa, og over brua til paviljongen.
-  trapp() { if (this.at >= TOP) this.next('bru'); }
+  // Sprettene opp gjennom løvet styres av oase.js. Så går dere over brua til paviljongen.
+  trapp() { const { story } = this; if (story.stop === LAST && !story.flight) { Object.assign(this, { at: TOP, stood: this.time }); this.next('bru'); } }
 
   bru() {
     const { head } = this.game;
@@ -163,15 +165,16 @@ export class Summit extends Raid {
   // Dit hver av dem skal nå.
   lead(m) {
     const { part, at, story, since } = this;
-    if (['seek', 'arc', 'ride'].includes(m.act?.name)) return null;
+    if (['seek', 'arc'].includes(m.act?.name)) return null;
     if (part === 'mat') {
       if (since < 0.35 * m.id) return { x: m.x, z: m.z, act: 'hop' };
       return this.down(m, CAMPFIRE[m.id], 5.2);
     }
     const speed = RUN[0] + (RUN[1] - RUN[0]) * smooth(story.pace, 0.4, 3);
     if (part === 'sammen') { const [x, z] = VIEW[m.id]; return { x, z, close: 0.4, speed: 3.4, act: since < 2 ? 'hop' : Math.sin(this.time * 0.7 + 2 * m.id) > 0.5 ? 'beckon' : 'sit' }; }
-    if (m.chimp.ground < FOOT - 2) return story.lead(m); // på vei opp lianen ennå
-    if (m.id === KIKI && gap(m, this.game.head) < 9 && Math.abs(m.chimp.ground - this.game.low) < 5 && (part === 'trapp' || m.chimp.ground > DECK - 1)) return this.first(m, speed);
+    if (m.leg < LAST || part === 'trapp') return story.lead(m); // på vei opp ennå
+    m.up = Math.max(m.up, TOP);
+    if (m.id === KIKI && gap(m, this.game.head) < 9 && Math.abs(m.chimp.ground - this.game.low) < 5) return this.first(m, speed);
     const ahead = Math.min(HALL, at + (m.id === KIKI ? 1 : 2));
     const goal = WAY[Math.min(m.up, ahead)];
     if (m.up <= ahead && gap(m, goal) < 1) { if (m.up < HALL) m.up++; else return { x: VIEW[m.id][0], z: VIEW[m.id][1], close: 0.4, speed: 3.4, act: 'beckon' }; }

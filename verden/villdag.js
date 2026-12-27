@@ -164,7 +164,7 @@ export class Wilderness extends Secret {
     bane.gather(game.head.x, game.head.z, game.inVR ? undefined : game.head.y);
     super.update(delta);
     this.top.update(delta);
-    this.plunge.update(delta);
+    if (!this.story?.flight) this.plunge.update(delta);
     if (this.story) { // bygging og leker venter til historien har begynt
       if (!this.top.open) { this.bounce.update(delta); this.night.update(delta); this.critters.update(delta); }
       this.story.update(delta);
