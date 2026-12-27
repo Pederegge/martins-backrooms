@@ -1,24 +1,17 @@
-// Arrestasjonen i kopiverdenen. Når den siste vennen er ute av cella, får dere juble litt. Så går alarmen, kjempene reiser seg over veggene
-// og ser ned på dere, taket rives av, og vaktene stormer inn. Pip finner en luftesjakt som bare han er liten nok til, ser på den, og kommer tilbake og tar deg i hånda.
-// Så smekker det lås rundt håndleddene dine, og strålen tar dere én etter én. Straffen er arenaen, og dit blir dere kastet.
+// Arrestasjonen i kopiverdenen, se kikirom.js. Alarmen går, taket rives av, kjempene ser ned på dere, og vakter med spyd stormer inn fra to kanter og stiller seg i ring rundt deg, Bo og Pip.
+// Bo stiller seg foran deg, og Pip tar deg i hånda. Så smekker det lås rundt håndleddene dine, ringen strammes, og de driver dere inn i arenaen.
 import * as THREE from 'three';
-import { Beam } from './venner.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { mist, shade } from '../monstre/skygger.js';
-import * as look from './flater.js';
 import { loadGuards } from './vakter.js';
 
-// Når det skjer, i sekunder etter at den siste ble fri.
-const ALARM = 3.2;
-const TORN = 4.4;       // taket rives av
-const OPENS = 4.1;      // risten foran luftesjakten faller av
-const STORM = 4.4;      // vaktene kommer inn
-const STAYS = 7.2;      // Pip har bestemt seg, og kommer tilbake til deg
-const CUFFS = 9.8;
-const TAKEN = 11.2;     // vennene, én etter én
-const YOU = 13.2;       // og så deg
-const THROWN = 16.4;
-const LIFT = 0.85;      // så fort løftes du, i meter i sekundet. Rolig og jevnt, så ingen blir kvalme
+// Når det skjer, i sekunder etter at du prøvde å slippe henne ut.
+const ALARM = 0.2;
+const TORN = 2.6;       // taket rives av
+const STORM = 1.5;      // vaktene kommer inn
+const CUFFS = 9.2;
+const PUSH = 10.6;      // ringen strammes, og de driver dere av gårde
+const GONE = 13.2;      // det blir mørkt, og du er i arenaen
 const ROSE = 2.6;       // sekunder kjempene bruker på å reise seg
 const SIZE = 6.5;
 const FAR = 14;         // meter fra deg til kjempene
@@ -27,9 +20,11 @@ const DEEP = 18;
 const WIDE = 15;        // så langt ut rives taket av, i meter
 const AROUND = [0.62, -0.7, 2.7]; // der de står, målt fra veien du ser
 
-const RING = [-1.15, -0.4, 0.4, 1.15]; // der vaktene stiller seg, målt fra veien til døra
-const [CLOSE, MARCH] = [3.3, 2.9];     // så nær deg kommer de, og farten, i meter i sekundet
-const HOLE = [0.62, 0.6];              // luftesjakten. Bare Pip får plass
+const [CLOSE, MARCH] = [2.7, 2.9];     // så nær deg kommer de, og farten, i meter i sekundet
+const POINTS = [0.66, 0.05];             // hvor i støtet de står og holder spydet, i sekunder
+const TIGHT = 1.9;                      // og så nær når ringen strammes
+
+const REACH = 0.6;      // så langt inn i slaget er hånda lengst framme, i sekunder
 
 const WRIST = 0.12;     // fra håndflaten til håndleddet
 
@@ -38,21 +33,72 @@ const smooth = THREE.MathUtils.smoothstep;
 const GIANT = './figurer/romvesen-2.glb';
 export const prepare = () => { loadGuards().catch(() => {}); return loadFigure(GIANT); }; // hentes når banen åpner, så det ikke hakker når de kommer
 
+// De store som ser ned på dere: bare skygger med øyne, og dis bak. Brukes også når illusjonen er brutt, se illusjonsfilm.js.
+export class Giants {
+  constructor(parent, game, count) {
+    Object.assign(this, { game, time: 0, all: [] });
+    this.group = new THREE.Group();
+    parent.add(this.group);
+    this.uniforms = { uTime: { value: 0 }, uFloor: { value: 0 } };
+    this.skins = { body: shade(this.uniforms, { near: 0.55 }), eyes: shade(this.uniforms, { glow: 1.6 }) };
+    prepare().then((file) => { if (!this.gone) for (let i = 0; i < count; i++) this.cast(file); }).catch((error) => { console.error(error); }); // uten dem går resten som det skal
+  }
+
+  cast(file) {
+    const figure = new Figure(file, this.game.figureLight, { own: true });
+    for (const m of figure.meshes) { m.material.dispose(); m.material = m.name.startsWith('Øyne') ? this.skins.eyes : this.skins.body; }
+    figure.root.visible = false;
+    const back = mist();
+    back.visible = false;
+    this.group.add(figure.root, back);
+    this.all.push({ figure, back });
+  }
+
+  show() { this.shown = true; }
+
+  // how(i) svarer på hvor hver av dem er: x, z og y, size, lean er hvor mye den bøyer seg inn, to det den ser på, og reach hvor langt den strekker hånda, fra 0 til 1.
+  update(delta, how) {
+    this.time += delta;
+    this.uniforms.uTime.value = this.time;
+    const { head, bane } = this.game;
+    this.all.forEach(({ figure, back }, i) => {
+      const { root } = figure;
+      const { x, z, y, size, lean, to, up = 1, reach = 0 } = how(i);
+      const floor = this.uniforms.uFloor.value = bane.groundAt(to.x, to.z);
+      root.visible = back.visible = true;
+      root.scale.setScalar(size);
+      root.position.set(x, y + 0.25 * Math.sin(this.time * 0.6 + i * 2), z);
+      root.rotation.set(lean, Math.atan2(to.x - x, to.z - z), 0.05 * Math.sin(this.time * 0.4 + i), 'YXZ');
+      if (reach > 0) { figure.play('Angrep', { once: true, fade: 0.6, speed: 0 }); figure.now.time = REACH * reach; } else figure.play('Stå', { speed: 0.35 });
+      figure.move(delta);
+      const a = Math.atan2(x - to.x, z - to.z);
+      back.position.set(x + Math.sin(a) * 8, floor + 9, z + Math.cos(a) * 8);
+      back.scale.set(34, 32, 1);
+      back.lookAt(head.x, floor + 9, head.z);
+      back.material.uniforms.uShow.value = up;
+      back.material.uniforms.uTime.value = this.time;
+    });
+  }
+
+  dispose() {
+    this.gone = true;
+    for (const { figure, back } of this.all) { figure.dispose(); back.geometry.dispose(); back.material.dispose(); }
+    for (const m of Object.values(this.skins)) m.dispose();
+    this.group.removeFromParent();
+  }
+}
+
 export class Arrest {
-  // hatch er stedet på veggen der luftesjakten er, og door er der vaktene kommer inn.
-  constructor(quest, { hatch = null, door = null } = {}) {
+  // doors er stedene vaktene kommer inn, og around er hvor i ringen de skal stå, målt i radianer. free(x, z) svarer på om det er plass der.
+  constructor(quest, { doors, free = () => true }) {
     this.quest = quest;
     this.time = 0;
     this.group = new THREE.Group();
     quest.group.add(this.group);
-    this.beam = new Beam(this.group, 1.1);
-    this.uniforms = { uTime: { value: 0 }, uFloor: { value: 0 } };
-    this.skins = { body: shade(this.uniforms, { near: 0.55 }), eyes: shade(this.uniforms, { glow: 1.6 }) };
-    this.giants = [];
+    this.giants = new Giants(this.group, quest.game, AROUND.length);
     this.guards = [];
-    Object.assign(this, { hatch, door });
-    if (hatch) this.shaft(hatch);
-    if (door) loadGuards().then(({ f }) => { if (!this.gone) this.enlist(f); }).catch((error) => { console.error(error); });
+    Object.assign(this, { doors, free });
+    loadGuards().then(({ f }) => { if (!this.gone) this.enlist(f); }).catch((error) => { console.error(error); });
     const steel = new THREE.MeshBasicMaterial({ color: '#8dffd2' });
     this.cuffs = { L: null, R: null };
     for (const side of ['L', 'R']) {
@@ -60,65 +106,50 @@ export class Arrest {
       m.visible = false;
       this.group.add(m);
     }
-    prepare().then((file) => { if (!this.gone) this.cast(file); }).catch((error) => { console.error(error); }); // uten kjempene tar strålen dere likevel
-  }
-
-  cast(file) {
-    for (const _ of AROUND) {
-      const figure = new Figure(file, this.quest.game.figureLight, { own: true });
-      for (const m of figure.meshes) { m.material.dispose(); m.material = m.name.startsWith('Øyne') ? this.skins.eyes : this.skins.body; }
-      figure.root.visible = false;
-      figure.root.scale.setScalar(SIZE);
-      const back = mist();
-      back.visible = false;
-      this.group.add(figure.root, back);
-      this.giants.push({ figure, back });
-    }
-  }
-
-  // Et mørkt hull nede ved gulvet, med en rist foran.
-  shaft({ x, z }) {
-    const [w, h] = HOLE;
-    const y = 0.08 + h / 2;
-    const steel = look.prop('#565d5f', { light: [0.6, 0.66, 0.68], shine: 0.9 });
-    const hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(x, y, z + 0.022), new THREE.MeshBasicMaterial({ color: '#020403' }));
-    const bar = (a, b, ...at) => new THREE.BoxGeometry(a, b, 0.05).translate(...at);
-    const rim = new THREE.Mesh(look.join([bar(w + 0.12, 0.06, x, y + h / 2, z + 0.03), bar(w + 0.12, 0.06, x, y - h / 2, z + 0.03), bar(0.06, h, x - w / 2, y, z + 0.03), bar(0.06, h, x + w / 2, y, z + 0.03)]), steel);
-    this.grate = new THREE.Mesh(look.join([...Array.from({ length: 7 }, (_, i) => new THREE.BoxGeometry(w, 0.03, 0.03).translate(0, 0.05 + (i * h) / 6.6, 0)), ...[-1, 0, 1].map((s) => new THREE.BoxGeometry(0.03, h, 0.02).translate((s * w) / 2.1, h / 2, 0))]), steel);
-    this.grate.position.set(x, 0.08, z + 0.07);
-    this.group.add(hole, rim, this.grate);
   }
 
   enlist(file) {
     const { game } = this.quest;
-    for (const [i, a] of RING.entries()) {
+    this.doors.forEach((door, d) => door.around.forEach((a, i) => {
       const figure = new Figure(file, game.figureLight, { own: true });
       figure.uniforms.uSkin.value = 0.6;
-      figure.uniforms.uAura?.value.set(0.022, 0.015, 0.013); // så du ser mer enn omrisset av dem i mørket
+      figure.uniforms.uAura?.value.set(0.07, 0.045, 0.04); // så du ser mer enn omrisset av dem i mørket
       figure.root.visible = false;
       this.group.add(figure.root);
-      this.guards.push({ figure, a, wait: 0.35 * [1, 0, 2, 3][i], x: this.door.x, z: this.door.z, turn: Math.PI });
-    }
+      this.guards.push({ figure, a, wait: door.wait + 0.45 * i, x: door.x, z: door.z, in: door.to, turn: Math.PI });
+    }));
   }
 
-  // De løper inn døra og stiller seg i ring rundt dere, med spydene mot dere.
+  // Et sted i ringen, eller nærmere hvis det står en vegg der.
+  spot(a, r) {
+    const { x, z } = this.quest.game.head;
+    for (let far = r; far > 1.2; far -= 0.2) { const at = { x: x + far * Math.sin(a), z: z + far * Math.cos(a) }; if (this.free(at.x, at.z)) return at; }
+    return { x: x + 1.2 * Math.sin(a), z: z + 1.2 * Math.cos(a) };
+  }
+
+  // De løper inn dørene og stiller seg i ring rundt dere, med spydene mot dere.
   storm(delta) {
     const { game, bane } = this.quest;
-    const { x, z } = this.from;
-    const way = Math.atan2(this.door.x - x, this.door.z - z);
     for (const g of this.guards) {
       const { figure } = g;
       if (this.time < STORM + g.wait) continue;
       if (!figure.root.visible) { figure.root.visible = true; figure.play('Jakt', { speed: MARCH / 3.1 }); }
-      const goal = { x: x + CLOSE * Math.sin(way + g.a), z: z + CLOSE * Math.cos(way + g.a) };
+      // Først inn døra, og så rundt til plassen sin.
+      if (g.in && Math.hypot(g.in.x - g.x, g.in.z - g.z) < 0.4) g.in = null;
+      const tight = this.time > PUSH;
+      const { head } = game;
+      const now = Math.atan2(g.x - head.x, g.z - head.z);
+      const off = Math.atan2(Math.sin(g.a - now), Math.cos(g.a - now));
+      const goal = g.in ?? this.spot(Math.abs(off) > 0.7 ? now + 0.7 * Math.sign(off) : g.a, tight ? TIGHT : CLOSE); // rundt deg, aldri tvers gjennom
       const [dx, dz] = [goal.x - g.x, goal.z - g.z];
       const far = Math.hypot(dx, dz);
-      const there = far < 0.15 || g.there;
-      if (there && !g.there) { g.there = true; figure.play('Stå', { fade: 0.25 }); game.sound.from('metall', [g.x, 1, g.z], { level: 0.7, rate: 1.3, reach: 5 }); }
+      const there = !g.in && Math.abs(off) < 0.3 && far < (g.there ? 0.5 : 0.15);
+      if (!there && g.there) { g.there = false; figure.play('Jakt', { fade: 0.2, speed: 0.6 }); }
+      if (there && !g.there) { g.there = true; figure.play('Angrep', { once: true, fade: 0.3, speed: 0 }); game.shudder?.(0.25, 80); game.sound.from('metall', [g.x, 1, g.z], { level: 0.7, rate: 1.3, reach: 5 }); }
       const want = there ? Math.atan2(game.head.x - g.x, game.head.z - g.z) : Math.atan2(dx, dz);
       g.turn += Math.atan2(Math.sin(want - g.turn), Math.cos(want - g.turn)) * Math.min(1, delta * 7);
       if (!there) {
-        const go = Math.min(far, MARCH * delta);
+        const go = Math.min(far, (tight ? 1.2 : MARCH) * delta);
         g.x += (dx / far) * go;
         g.z += (dz / far) * go;
         g.step = (g.step ?? 0) - delta;
@@ -126,44 +157,37 @@ export class Arrest {
       }
       figure.root.position.set(g.x, bane.groundAt(g.x, g.z), g.z);
       figure.root.rotation.y = g.turn;
+      if (g.there) figure.now.time = POINTS[0] + POINTS[1] * Math.sin(this.time * 5 + g.a); // spydet er senket mot dere, og det rykker i det
       figure.move(delta);
     }
   }
 
-  // Pip og sjakten, og Bo som stiller seg foran deg.
-  pals(delta, x, z) {
+  // Bo stiller seg foran deg, mot den nærmeste vakten, og Pip tar deg i hånda.
+  pals() {
     const { game, friends } = this.quest;
-    const { hatch } = this;
-    if (hatch && this.now(OPENS, delta)) { game.sound.from('metall', [hatch.x, 0.4, hatch.z], { level: 1.6, reach: 6 }); this.tipped = 0.001; }
-    if (this.tipped && this.tipped < 1) { this.tipped = Math.min(1, this.tipped + delta * 2.6); this.grate.rotation.x = 1.45 * this.tipped ** 2; if (this.tipped === 1) game.sound.from('metall', [hatch.x, 0.1, hatch.z], { level: 1, rate: 0.7, reach: 5 }); }
-    const way = this.from?.way ?? Math.atan2(game.forward.x, game.forward.z);
+    if (!friends || this.posted) return;
+    this.posted = true;
     const palm = () => game.hands().L?.position ?? new THREE.Vector3(game.head.x, game.head.y - 0.5, game.head.z);
-    if (this.time > ALARM + 0.4 && friends) {
-      const from = this.guards.length ? { x: this.door.x, y: 1.2, z: this.door.z } : null;
-      const facing = from ? Math.atan2(from.x - x, from.z - z) : way;
-      const side = Math.atan2(game.forward.x, game.forward.z) + 0.75; // til venstre for deg, der du ser ham
-      friends.post = (mate) => {
-        if (mate.id === 2 && hatch && this.time > OPENS && this.time < STAYS) return { x: hatch.x, z: hatch.z + 0.55, act: 'peek', more: { at: new THREE.Vector3(hatch.x, 0.35, hatch.z - 0.6) }, speed: 3.6 };
-        if (mate.id === 2) return { x: x + 0.95 * Math.sin(side), z: z + 0.95 * Math.cos(side), close: 0.5, act: 'hold', more: { hand: palm }, speed: 3.2 };
-        return { x: x + 1.7 * Math.sin(facing), z: z + 1.7 * Math.cos(facing), act: 'shield', more: { from: from ?? { x: x + 9 * Math.sin(way), y: 1.2, z: z + 9 * Math.cos(way) } } };
-      };
-      const pip = friends.mates.find((m) => m.id === 2);
-      if (pip?.act?.name === 'hold' && !this.held) { this.held = true; game.shudder?.(0.45, 250, 'L'); pip.cry('sjimp-klynk2', 1.2); }
-    }
+    const way = this.from.way;
+    const mid = this.doors.reduce((s, d) => ({ x: s.x + d.x / this.doors.length, z: s.z + d.z / this.doors.length }), { x: 0, z: 0 });
+    const meet = Math.atan2(mid.x - this.from.x, mid.z - this.from.z); // dit de kommer fra
+    friends.post = (mate) => {
+      const { x, z } = game.head;
+      if (mate.id === 2) return { x: x + 0.95 * Math.sin(way + 0.75), z: z + 0.95 * Math.cos(way + 0.75), close: 0.5, act: 'hold', more: { hand: palm, mood: 'scared' }, speed: 3.2 };
+      return { x: x + 1.25 * Math.sin(meet), z: z + 1.25 * Math.cos(meet), act: 'shield', more: { from: { x: x + 9 * Math.sin(meet), y: 1.2, z: z + 9 * Math.cos(meet) } }, speed: 3.2 };
+    };
   }
 
   // Skjer dette i dette bildet?
   now(at, delta) { return this.time >= at && this.time - delta < at; }
 
   update(delta) {
-    const { quest: { game, bane, friends } } = this;
+    const { quest: { game, bane } } = this;
     this.time += delta;
-    this.uniforms.uTime.value = this.time;
     const { x, z } = game.head;
     const floor = bane.groundAt(x, z);
     if (this.now(ALARM, delta)) {
       this.from = { x, z, way: Math.atan2(game.forward.x, game.forward.z) };
-      this.uniforms.uFloor.value = floor;
       game.relock(new Set());
       game.world.setAlarm(true);
       game.sound.once('alarm');
@@ -181,44 +205,24 @@ export class Arrest {
       game.trip = { kind: 'holdt', time: 0, speed: 0 }; // herfra kan du bare se
       game.sound.once('metall');
       game.shudder?.(1, 300);
-      game.say('Under arrest!', 3);
+      game.say('Under arrest!', 1.3);
     }
     this.hold();
-    if (this.time < CUFFS) this.pals(delta, x, z);
+    if (this.time > STORM + 0.5) this.pals();
     if (this.time > STORM) this.storm(delta);
-    if (this.now(TAKEN, delta)) {
-      game.sound.once('straale');
-      game.sound.once('loft');
-      friends?.snatch(0.5);
-    }
-    if (this.time > YOU) {
-      if (this.now(YOU, delta)) { game.sound.once('straale'); game.say('Your punishment:\nthe arena', 3.5); }
-      this.beam.set(0.45 * Math.min(1, (this.time - YOU) * 2.5), x, floor, z);
-      if (this.time < THROWN) {
-        game.low += LIFT * smooth(this.time, YOU + 0.4, YOU + 1.2) * delta;
-        game.body.position.y = game.low;
-      }
-    }
-    if (this.time > THROWN && !(game.trip?.target)) game.startTrip('kart', { to: 'arena', thrown: true });
+    if (this.now(PUSH, delta)) { game.say('“MOVE! To the arena!”', 2.6); game.sound.once('horn'); game.shudder?.(0.8, 300); }
+    if (this.time > GONE && !game.trip?.target) game.whisk({ to: 'arena', dark: true, marched: true });
+    // De siste sekundene blir det mørkt.
+    if (this.time > GONE - 0.6 && game.trip && !game.trip.target) { game.veil.visible = true; game.veil.material.opacity = smooth(this.time, GONE - 0.6, GONE - 0.05); }
   }
 
+  // Kjempene reiser seg utenfor og bøyer seg inn over veggen.
   rise(delta, floor) {
     const { head } = this.quest.game;
-    this.giants.forEach(({ figure, back }, i) => {
-      const { root } = figure;
+    this.giants.update(delta, (i) => {
       const up = smooth(this.time - ALARM - 0.35 * i, 0, ROSE);
       const a = this.from.way + AROUND[i];
-      const [x, z] = [this.from.x + Math.sin(a) * (FAR + 2 * i), this.from.z + Math.cos(a) * (FAR + 2 * i)];
-      root.visible = back.visible = true;
-      root.position.set(x, floor + HIGH - DEEP * (1 - up) + 0.25 * Math.sin(this.time * 0.6 + i * 2), z);
-      root.rotation.set(0.45 + 0.12 * smooth(this.time, CUFFS, YOU), Math.atan2(head.x - x, head.z - z), 0.05 * Math.sin(this.time * 0.4 + i), 'YXZ'); // de bøyer seg inn over veggen
-      figure.play('Stå', { speed: 0.35 });
-      figure.move(delta);
-      back.position.set(x + Math.sin(a) * 8, floor + 9, z + Math.cos(a) * 8);
-      back.scale.set(34, 32, 1);
-      back.lookAt(head.x, floor + 9, head.z);
-      back.material.uniforms.uShow.value = up;
-      back.material.uniforms.uTime.value = this.time;
+      return { x: this.from.x + Math.sin(a) * (FAR + 2 * i), z: this.from.z + Math.cos(a) * (FAR + 2 * i), y: floor + HIGH - DEEP * (1 - up), size: SIZE, lean: 0.45 + 0.12 * smooth(this.time, CUFFS, GONE), to: head, up };
     });
   }
 
@@ -240,10 +244,8 @@ export class Arrest {
   dispose() {
     this.gone = true;
     for (const { figure } of this.guards) figure.dispose();
-    for (const { figure, back: b } of this.giants) { figure.dispose(); b.geometry.dispose(); b.material.dispose(); }
-    for (const m of Object.values(this.skins)) m.dispose();
+    this.giants.dispose();
     for (const m of Object.values(this.cuffs)) { m.geometry.dispose(); m.material.dispose(); }
-    this.beam.dispose();
     this.group.removeFromParent();
   }
 }

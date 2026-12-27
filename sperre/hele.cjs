@@ -54,6 +54,9 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
     },
     oya: () => loops(300, async () => { if (await at() !== 'oya') return true; await ev(() => C.turnO()); if (await ev(() => Boolean(T.game.trip))) await s.run(4); }),
     kopiene: async () => { await ev(() => { Robot('middels'); const g = T.game; let read = 0; T.each = (dt) => { const c = g.quest.chapter; if (g.trip || g.scare || g.light || g.stuck || !c?.rooms) { T.keys(); return; } if (c.found) { T.keys(); return; }
+        if (c.free) { const k = c.kiki; if (c.bold !== undefined || k.step === 'stengt') { T.keys(); return; } // Bo viser vei til Kiki, og så holder du på platen hennes
+          const at = k.button.at, out = k.step === 'dit' || k.step === 'slår', to = out ? { x: 25.5, z: 13 } : { x: at.x, z: at.z + 1.1 };
+          if (Math.hypot(to.x - g.head.x, to.z - g.head.z) > 0.45) { T.robot.go(dt, to.x, to.z, false); return; } const o = T.robot.face(dt, at.x, at.z, at.y); if (k.step !== 'klar' || o > 0.12) T.keys(); else T.keys('Enter'); return; }
         const b = c.rooms[c.freed].booths.find((b) => b.real && !b.friend); if (!b || b.open) { T.keys(); return; } const to = { x: b.at.x + Math.sin(b.heading) * 1.1, z: b.at.z + Math.cos(b.heading) * 1.1 };
         if (Math.hypot(to.x - g.head.x, to.z - g.head.z) > 0.45) { read = 0; T.robot.go(dt, to.x, to.z, false); return; } read += dt; const o = T.robot.face(dt, b.at.x, b.at.z, b.at.y); if (read < 2 || o > 0.12) T.keys(); else T.keys('Enter'); }; });
       await s.run(500, { until: "(game.bane.key ?? 'kopiene') !== 'kopiene'" }); await ev(() => { T.each = null; T.keys(); }); },

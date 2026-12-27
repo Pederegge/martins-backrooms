@@ -57,14 +57,12 @@ window.Robot = (kind) => {
     if (g.trip || g.scare || g.light || g.stuck) { T.keys(); way = null; if (g.blaster.holding) g.releaseFire(); return; }
     const st = q.fight ?? q.chapter; const s = st?.state; if (s !== R.was) { R.waves.push([+T.t.toFixed(0), s, st.wave ?? st.beaten, q.lives]); R.was = s; }
     const n = q.friends?.ids?.length; if (n !== undefined && R.n !== undefined && n < R.n) R.friendsLost.push([+T.t.toFixed(0), st?.wave]); R.n = n;
-    if (s !== 'konsoll' && s !== 'slag' && g.blaster.holding) g.releaseFire();
+    if (s !== 'slag' && g.blaster.holding) g.releaseFire();
     const near = (x, z, d) => Math.hypot(x - g.head.x, z - g.head.z) < d;
     if (s === 'sverd') { if (near(33, 33, 1.5)) { T.keys(); face(dt, 33, 33); } else go(dt, 33, 33); return; }
     const item = q.items.find((i) => !i.taken && ['sverddel', 'blaster', 'liv', 'evne', 'bue', 'skjold'].includes(i.kind) && (i.kind !== 'liv' || q.lives < 7));
     if (item && s !== 'slag') { go(dt, item.home.x, item.home.z, false); return; }
     if (s === 'slag') { R.fight(dt); return; }
-    if (s === 'hack') { const n = q.fight.terminal.needs; if (n && !near(n.x, n.z + 1.2, 0.7)) go(dt, n.x, n.z + 1.2, false); else T.keys(); return; }
-    if (s === 'konsoll') { const p = q.fight ? q.fight.projectors.left[0]?.target.position : null; if (!p) { T.keys(); return; } if (Math.hypot(33 - g.head.x, 36 - g.head.z) > 5) { go(dt, 33, 36, false); return; } T.keys(); const o = face(dt, p.x + P.err * 2 * Math.sin(T.t * 1.3), p.z, p.y + P.err * Math.sin(T.t * 1.9)); if (g.launcher?.owned) { if (o < 0.15 && T.t > (R.boom ?? 0)) { g.pressSwing(); R.boom = T.t + 1.6; } return; } if (g.blaster.holding) { if (T.t > R.rel) g.releaseFire(); } else if (o < 0.15 && T.t > (R.rel ?? 0) + 0.6) { g.pressFire(); R.rel = T.t + 0.3 + 0.7 * rnd(); } return; }
     if (s === 'valg') { // Kiki henger der til de tre festene er knust
       const a = q.fight.offering.left?.[0];
       if (!a) { T.keys(); return; }

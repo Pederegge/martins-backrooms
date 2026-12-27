@@ -1,6 +1,7 @@
 // Kopiene: avdelingen på romskipet der romvesenene lager kopier av apene de har fanget. Den ligger mellom øya og arenaen.
 // I hvert av de tre rommene sitter det fire som ser ut som Bo, bak glass. Én er ekte, og resten er kopier. Slipper du ut en kopi, jager den deg.
 // Velger du riktig, blir Bo dratt videre til neste rom rett foran deg. I det siste rommet slår Pip av strålen, og da er Bo fri.
+// De andre kopiene i rommet bryter seg ut, og Bo brøler dem i stykker. Så viser han vei til Kiki, se kikirom.js.
 // Klapper du to ganger, klapper kopiene to ganger tilbake. Bo har sluttet å svare, for han har fått besøk av så mange kopier av deg. Klapp en gang til, så løfter han hånda.
 // Rommene åpner seg etter hverandre, og det blir vanskeligere å se forskjell. Porten står midt i hallen hele tiden.
 import * as THREE from 'three';
@@ -13,7 +14,9 @@ import { FRIENDS } from './apeliv.js';
 import { wear } from './pynt.js';
 import { dressShip } from './innredning.js';
 import { Beam, Friends } from './venner.js';
-import { Arrest, prepare } from './arrest.js';
+import { prepare } from './arrest.js';
+import { CELLS as KIKIS, HALL, KikiRoom, NOOK, ROOM } from './kikirom.js';
+import { readyVoices, talk } from './venneprat.js';
 import { load } from './lyd.js';
 import { BORROWED, Mimic, TRAPPED, WORDS } from './mimic.js';
 import { LAMP } from './teknikk.js';
@@ -48,6 +51,7 @@ const RAISED = 3;        // så lenge holder Bo hånda oppe
 const JOY = 0.9;         // så lenge er han fri før strålen kommer
 const [HIGH, GONE] = [0.75, 2.8]; // så høyt henger han mens Pip jobber, og så lenge varer det når ingen stopper strålen
 const [WORKS, GIVES] = [1, 6]; // sekunder Pip bruker på platen, og så lenge venter vi på at han kommer dit
+const [BURST, ROARS, LEADS_ON] = [0.9, 3, 5.6]; // sekunder etter at Bo er fri: kopiene bryter seg ut, han brøler, og han løper mot Kiki
 const SAVED = 'fri';     // slik står det i lagringen hvilke rom du har løst
 const ALIVE = 24;        // skrittene i gulvet høres så langt unna
 
@@ -59,6 +63,9 @@ const SAYS = {
 
 const V = (...a) => new THREE.Vector3(...a);
 const clamp = THREE.MathUtils.clamp;
+
+const inside = (x, y, w, h) => Array.from({ length: w * h }, (_, i) => [x + (i % w), y + Math.floor(i / w)]);
+const NOOKS = [[NOOK[0], NOOK[1]], ...KIKIS];
 
 export async function map() {
   const bane = new Bane();
@@ -75,6 +82,8 @@ export async function map() {
   room(20, 20, 3, 2); room(23, 17, 7, 7); room(25, 14, 2, 3); room(22, 5, 8, 9); // tankene, og andre rom bak dem
   room(16, 13, 1, 5); room(13, 10, 7, 3); room(16, 9, 1, 1); room(11, 3, 9, 6);  // siste rom, mot nord
   for (const { cells } of ROOMS) for (const [x, y] of cells) room(x, y, 1, 1);
+  for (const part of [ROOM, HALL, NOOK]) room(...part);           // der Kiki er, vest for det siste rommet
+  for (const [x, y] of KIKIS) room(x, y, 1, 1);
   // Halve vegger mellom tankene, så du ikke ser tvers gjennom.
   across(23, 20, 2); down(26, 18, 3); across(27, 21, 2); down(25, 21, 2);
   // Et hemmelig rom bak feil vegg, sør i det første rommet.
@@ -84,6 +93,10 @@ export async function map() {
   put('portal', GATE.x, GATE.y, { colour: 'gronn', turn: 2, to: 'arena', locked: true });
   put('evne', 3, 27); lamp(2, 26, 'gronn', 'flimrer');
   for (const { cells } of ROOMS) for (const [x, y] of cells) lamp(x, y, 'hvit');
+  for (const [x, y] of KIKIS) lamp(x, y, 'hvit');
+  for (const [x, y] of [[7, 7], [4, 5]]) lamp(x, y, 'rod', 'flimrer');
+  lamp(10, 6, 'rod');
+  for (const [x, y] of [[3, 9], [8, 9], [8, 3]]) put('tank', x, y);
   for (const [x, y] of [[16, 28], [16, 24], [14, 19], [18, 19], [14, 23], [18, 23], [3, 20], [6, 22], [24, 7], [27, 11], [13, 5], [17, 7]]) lamp(x, y, 'hvit');
   for (const [x, y, colour, mode] of [[16, 26, 'bla', 'flimrer'], [11, 20, 'bla', 'lyser'], [21, 21, 'bla', 'lyser'], [24, 18, 'lilla', 'lyser'], [28, 22, 'lilla', 'flimrer'], [28, 18, 'gronn', 'lyser'], [26, 15, 'bla', 'flimrer'], [16, 15, 'bla', 'flimrer'], [14, 11, 'lilla', 'lyser'], [18, 11, 'gronn', 'flimrer']]) lamp(x, y, colour, mode);
   for (const [x, y] of [[23, 17], [23, 19], [29, 17], [29, 20], [23, 23], [26, 23], [29, 23], [13, 10], [19, 10], [13, 12], [19, 12], [1, 23], [8, 23]]) put('tank', x, y);
@@ -93,7 +106,7 @@ export async function map() {
   bane.settings = { ...bane.settings, darkness: 0.1, fog: 0.14, fogColour: 'bla', music: 'romskip', surprises: 1, danger: 0 };
   // Foran cellene, i dørene og ved porten står det ingenting.
   const front = ROOMS.flatMap(({ cells, face }) => cells.flatMap(([x, y]) => (face === 's' ? [[x, y], [x - 1, y], [x + 1, y], [x, y + 1], [x - 1, y + 1], [x + 1, y + 1]] : [[x, y], [x, y - 1], [x, y + 1], [x - 1, y], [x - 1, y - 1], [x - 1, y + 1]])));
-  dressShip(bane, { keep: [...front, [16, 13], [16, 14], [16, 15], [16, 16], [16, 17], [16, 9], [25, 14], [26, 14], [3, 23], [3, 24], [3, 25], [GATE.x, GATE.y], [15, 27], [17, 27]], watched: 0.85 });
+  dressShip(bane, { keep: [...front, ...inside(3, 3, 6, 7), ...inside(9, 5, 4, 3), ...NOOKS, [16, 13], [16, 14], [16, 15], [16, 16], [16, 17], [16, 9], [25, 14], [26, 14], [3, 23], [3, 24], [3, 25], [GATE.x, GATE.y], [15, 27], [17, 27]], watched: 0.85 });
   bane.chapter = (quest) => new Copies(quest);
   return bane;
 }
@@ -138,6 +151,9 @@ export class Copies {
     friends.scares = () => this.hunters.map((c) => c.hunter);
     if (Math.random() < 0.3) quest.addItem('liv', V(27 * CELL + 1, 0.55, 19 * CELL + 1));
     game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', 'straale', 'loft', 'kroppsfall', 'klapp-2', 'apeop-bo', ...WORDS); // så de er klare
+    readyVoices(game);
+    game.sound.prepare('apeop-kiki', 'metall', 'horn', 'alarm');
+    this.kiki = new KikiRoom(this);
     prepare().catch(() => {}); // sier fra selv hvis den mangler
     bane.freeze();
     loadApes().then((file) => { if (!this.gone) this.fill(file); }).catch((error) => { console.error(error); game.onTrouble(error); });
@@ -184,6 +200,7 @@ export class Copies {
       b.ape.home = { x, z, heading: b.heading };
       b.offset = Math.random() * 9;
     }
+    this.kiki.fill(file);
     for (const i of this.saved) {
       const room = this.rooms[i];
       const b = room.booths.find((o) => o.real);
@@ -214,27 +231,32 @@ export class Copies {
     this.group.add(steel);
   }
 
-  get found() { return this.freed >= ROOMS.length; }
+  // Er Bo fri?
+  get free() { return this.freed >= ROOMS.length; }
+
+  // Porten åpner seg ikke før de har tatt dere, og da er det dit dere skal.
+  get found() { return Boolean(this.taken); }
 
   get done() { return this.freed / ROOMS.length; }
 
   // Rommene du ikke har løst. Har du lett lenge nok, er det den ekte lysene går til.
   get wanted() {
+    if (this.free) return this.bold === undefined ? [this.kiki.goal] : [];
     const sure = this.quest.help.much > SURE;
     return this.rooms.filter((r) => !r.done).map((r) => (sure ? r.booths.find((b) => b.real).at : r.centre));
   }
 
-  get shut() { return this.found ? '' : 'Not without Bo!'; }
+  get shut() { return this.free ? 'Not without Kiki!' : 'Not without Bo!'; }
 
   get overtime() { return 'They know where you are!'; }
 
-  get lines() { return this.found ? ['Bo is', 'free'] : ['Find Bo', `${this.freed} of ${ROOMS.length}`]; }
+  get lines() { return this.free ? this.kiki.lines : ['Find Bo', `${this.freed} of ${ROOMS.length}`]; }
 
   get hunters() { return this.loose.filter((c) => c.up); }
 
   get mood() {
     const { head } = this.game;
-    let tension = 0.2 + 0.1 * this.freed + (this.found ? 0.25 : 0);
+    let tension = 0.2 + 0.1 * this.freed + (this.free ? 0.25 : 0);
     let hunted = false;
     for (const c of this.hunters) {
       if (c.hunter.state === 'jager') hunted = true;
@@ -247,6 +269,7 @@ export class Copies {
     const { game } = this;
     const { head } = game;
     this.time += delta;
+    if (this.free) game.glimt = Math.max(game.glimt, 30); // ingen ansikter som spretter fram mens Kiki snakker og vaktene kommer
     // Lyset er pause, og det har en pris her også: kopiene står nærmere når det slukkes.
     if (this.blinked !== game.shifted) {
       if (this.blinked !== undefined) for (const c of this.hunters) c.hunter.approach({ x: head.x, z: head.z });
@@ -261,19 +284,50 @@ export class Copies {
       room.group.visible = far < SHOWN;
       if (room.group.visible || room.booths.some((b) => b.open && !b.loose && !b.friend)) this.watch(delta, room, hands, far);
     }
-    if (this.taken) { this.taken.update(delta); return; }
-    if (!this.found && this.friends.stay && Math.hypot(LEADS.x - head.x, LEADS.z - head.z) < MET) this.friends.stay = null; // nå blir den med deg
+    if (this.taken) { this.kiki.update(delta); this.taken.update(delta); return; }
+    if (this.bold !== undefined) this.stand(delta);
+    this.kiki.update(delta);
+    if (!this.free && this.friends.stay && Math.hypot(LEADS.x - head.x, LEADS.z - head.z) < MET) this.friends.stay = null; // nå blir den med deg
     for (const c of this.loose) this.chase(delta, c);
   }
 
-  // Alle er ute. Kopiene som er løse, stivner. Alt under er arrest.js.
-  arrest(b) {
-    this.friends.gather(this.game.head, 9);
-    for (const c of this.hunters) { c.hunter.stun = 99; this.hush(c); c.voice.stop(); }
-    this.friends.post = this.friends.stay = null;
-    // Luftesjakten er i veggen ved siden av cella han satt i, og vaktene kommer inn døra bak deg.
-    const [x, y] = b.line.slice(1);
-    this.taken = new Arrest(this.quest, { hatch: { x: (x + 1.62) * CELL, z: y * CELL }, door: { x: 16.5 * CELL, z: 9.6 * CELL } });
+  // Kopiene i rommet bryter seg ut alle på en gang. Bo stiller seg mellom, og brøler dem i stykker.
+  stand(delta) {
+    const { game } = this;
+    const before = this.bold;
+    const t = this.bold += delta;
+    const now = (when) => before <= when && t > when;
+    const bo = this.friends.mates.find((m) => m.id === BO.id);
+    if (now(BURST)) {
+      for (const b of this.brood.booths) {
+        if (b.real || b.loose || !b.ape) continue;
+        this.lift(b);
+        this.unleash(b);
+        game.spark(V(b.middle.x, 1, b.middle.z + 1), 20);
+      }
+      this.friends.refresh();
+      game.say('They all got out!', 2);
+      game.flat('sjokk', 0.6);
+      // Bo går mellom deg og dem.
+      const { x, z } = this.brood.booths[0].middle;
+      const from = V((x + this.brood.booths[3].middle.x) / 2, 0.8, z);
+      this.friends.post = (mate) => {
+        const { head } = game;
+        const far = Math.hypot(from.x - head.x, from.z - head.z) || 1;
+        const side = mate.id === BO.id ? 1.7 : -1.3;
+        return { x: head.x + ((from.x - head.x) / far) * side, z: head.z + ((from.z - head.z) / far) * side, speed: 4, ...(mate.id === BO.id ? { act: this.bold > ROARS - 0.4 ? 'beat' : 'shield', more: { from } } : { act: 'cower' }) };
+      };
+    }
+    for (const c of this.hunters) c.hunter.stun = Math.max(c.hunter.stun, 0.3 + 0.25 * Math.sin(t * 7)); // de sjangler og får ikke tatt deg nå
+    if (now(ROARS)) {
+      talk(game, bo, 'LEAVE US ALONE!', 'jubel');
+      game.sound.from('sjimp-rop', [bo.x, 1, bo.z], { level: 2, rate: 0.62, reach: 12 });
+      game.shudder(1, 500);
+      for (const c of this.hunters) this.wound(c, 99);
+    }
+    if (t < LEADS_ON) return;
+    this.bold = undefined;
+    this.kiki.begin();
   }
 
   // Er du i dette rommet, ser apene på deg, og du kan bruke platene.
@@ -500,12 +554,15 @@ export class Copies {
     game.shudder(0.7, 160);
     b.friend = true;
     this.count();
-    this.arrest(b);
+    this.friends.gather(game.head, 9);
+    this.friends.post = this.friends.stay = null;
     this.friends.join(BO.id, ape).begin('beat', { length: 1.8 });
+    this.bold = 0;
+    this.brood = room;
     ape.root.visible = false;
     this.friends.cuddle.known.add(BO.id);
     game.sound.once('bit');
-    game.say('“Easy. Get behind me.”', 3);
+    talk(game, this.friends.mates.find((m) => m.id === BO.id), 'Get behind me!', 'redd');
   }
 
   // Et rom til er løst.
@@ -574,7 +631,7 @@ export class Copies {
     game.targets.push(c);
     game.sound.from('sjimp-skrik2', [ape.x, 1, ape.z], { level: 1.8, rate: 0.62, reach: 6 });
     game.shudder(0.9, 400);
-    if (!this.found) game.say('That is a copy! RUN!', 3);
+    if (!this.free) game.say('That is a copy! RUN!', 3);
     return c;
   }
 
@@ -596,7 +653,7 @@ export class Copies {
       } else ape.root.visible = false;
       return;
     }
-    hunter.hungry = this.quest.late || this.found;
+    hunter.hungry = this.quest.late;
     hunter.choices.chase = COPIES.chase * game.fierce; // går livene tom, blir de litt tregere
     if (skills?.active('frys')) hunter.stun = Math.max(hunter.stun, 0.2);
     if (skills?.active('brol') && hunter.fear <= 0 && Math.hypot(hunter.x - head.x, hunter.z - head.z) < 12) hunter.fear = 5;
@@ -680,7 +737,7 @@ export class Copies {
     game.sound.from('sjimp-skrik2', c.position.toArray(), { level: 1.6, rate: 0.45, reach: 5 });
     game.spark(c.position, 60);
     game.onFell?.({ health: 3, size: 2, name: 'kopi' }, c.position);
-    if (!this.found) game.say('Copy gone!', 2);
+    if (!this.free) game.say('Copy gone!', 2);
   }
 
   caught(c) {
@@ -730,6 +787,7 @@ export class Copies {
   leave() {
     this.gone = true;
     this.taken?.dispose();
+    this.kiki.dispose();
     this.beam.dispose();
     const { game } = this;
     this.quest.stage = undefined;

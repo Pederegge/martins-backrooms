@@ -190,7 +190,7 @@ export class Friends {
     else {
       this.wait = FIRST;
       this.calm();
-      if (!this.caged && !this.ride && !['konsoll', 'hack'].includes(this.quest.fight?.state) && !this.scares?.().some((s) => gap(s, game.head) < 9)) this.cuddle.update(delta, this.left);
+      if (!this.caged && !this.ride && !this.scares?.().some((s) => gap(s, game.head) < 9)) this.cuddle.update(delta, this.left);
     }
     for (const mate of [...this.mates]) {
       if (mate.taken !== undefined) { this.beamed(delta, mate); continue; }
