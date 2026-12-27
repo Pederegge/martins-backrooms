@@ -6,6 +6,7 @@ import { canvasTexture } from './kosmos.js';
 
 const SIZE = 1.6;              // så mye større enn en ekte kontroller
 const LIFT = 0.13;             // så høyt over hånden, i meter
+const BESIDE = 0.15;           // og så langt ut fra skjermen på armen
 const PARTS = { trigger: 1, grip: 2, stick: 3, a: 4, x: 4, b: 5, y: 5 };
 const LABELS = { grip: 'SIDE', trigger: 'SQUEEZE', stick: 'STICK' }; // resten er bare bokstaven
 const FADE = 7;
@@ -72,8 +73,8 @@ export class KeyShow {
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), shell());
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }));
       mesh.scale.setScalar(SIZE);
-      mesh.renderOrder = 985;
-      sign.renderOrder = 986;
+      mesh.renderOrder = 976;
+      sign.renderOrder = 977; // bak teksten som forklarer knappen
       mesh.frustumCulled = sign.frustumCulled = false;
       mesh.visible = sign.visible = false;
       game.scene.add(mesh, sign);
@@ -86,6 +87,9 @@ export class KeyShow {
   need(key, sides = 'R') { for (const side of sides) this.sides[side].asked = key; }
 
   get showing() { return Object.values(this.sides).some((s) => s.asked || s.show > 0.3); }
+
+  // Der de som synes, er nå.
+  places() { return Object.values(this.sides).filter((s) => s.mesh.visible).map((s) => s.mesh.position); }
 
   // quiet er når ingenting skal vises, for eksempel midt i en film.
   update(delta, hands, quiet = false) {
@@ -113,6 +117,7 @@ export class KeyShow {
       // Den vender akkurat som den du holder.
       mesh.quaternion.copy(hand.grip);
       mesh.position.copy(hand.position).y += LIFT;
+      if (side === 'L' && game.quest?.panel?.visible) mesh.position.add(at.set(-BESIDE, 0, 0).applyQuaternion(game.quest.panel.quaternion)); // ved siden av skjermen på armen, ikke foran den
       mesh.material.uniforms.uShow.value = s.show;
       mesh.material.uniforms.uBeat.value = beat;
       at.copy(mesh.position).y += 0.15 + 0.008 * beat;

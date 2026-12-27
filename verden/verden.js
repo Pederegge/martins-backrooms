@@ -39,7 +39,7 @@ const here = (path) => new URL(path, import.meta.url).href;
 
 const LOOKS = [
   null,
-  { wall: '../room/wallpaper.webp', floor: '../room/carpet.webp', wallSize: [2.4, 2.7], floorSize: 1.2, trim: 0x8f7a42, relief: [0.35, 0.8], shine: [0.25, 0] },
+  { wall: '../room/wallpaper-leaf.webp', floor: '../room/carpet.webp', wallSize: [2.4, 2.7], floorSize: 1.2, trim: 0x8f7a42, relief: [0.35, 0.8], shine: [0.25, 0] },
   { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', wallSize: [2, 2], floorSize: 2, relief: [0.5, 0.5], shine: [1, 1], gloss: 0.5 },
   { wall: './bilder/betong-vegg-foto.webp', floor: './bilder/betong-gulv-foto.webp', wallSize: [3.6, 3.6], floorSize: 3, dirt: 0.4, bright: 1.5, floorBright: 1.4, relief: [1.1, 1.1], shine: [0.3, 0.9], gloss: 0.45 },
   { wall: './bilder/metall-vegg-foto.webp', floor: './bilder/betong-gulv-foto.webp', wallSize: [2.4, 2.4], floorSize: 3, dirt: 0.4, bright: 1.7, relief: [0.8, 0.8], shine: [0.9, 0.9], gloss: 0.45 },

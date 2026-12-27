@@ -15,6 +15,7 @@ import { Together } from './sammen.js';
 import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
 import { Mist } from './taake.js';
+import { WaitingLights } from './ventelys.js';
 import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
 import { SleepFilm } from './sover.js';
@@ -28,6 +29,7 @@ import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
 import { Breath, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Companion, voiceOf } from './folge.js';
+import { Room } from './plass.js';
 import { card } from './metall.js';
 import { onSetting, setting } from './innstillinger.js';
 import { Typing } from './tastatur.js';
@@ -144,6 +146,7 @@ export class Game {
     this.together = new Together(this); // venner over nett
     this.mate = new Companion(this); // papegøya som snakker til deg
     this.passage = new Passage(this.scene); // tunnelen mellom portalene
+    this.waits = new WaitingLights(this); // ildfluene når det er svart lenge
     this.shake = new Shake(this);
     this.keys = new Set();
     this.typing = new Typing(this.keys);
@@ -288,7 +291,7 @@ export class Game {
     const start = bane.start();
     if (!start) throw new Error('The room has no floor yet.');
     const { travelling } = this;
-    if (travelling?.target.resume) this.resume = travelling.target.resume; // du valgte å fortsette i startmenyen
+    if (travelling && (travelling.target.resume || travelling.target.again)) this.resume = travelling.target.resume ?? null; // du valgte å fortsette i startmenyen, eller du begynner forfra og skal ikke ha den gamle turen med
     // I Ett liv begynner alt på nytt, eller der den turen slapp.
     const { single = null } = bane;
     bane.single = null;
@@ -310,8 +313,10 @@ export class Game {
       this.close();
       bane.freeze(); // det kan være det samme rommet på nytt
     }
-    if (!travelling || travelling.target.again || single) {
+    const over = Boolean(this.quest?.storyDone) && bane.key === 'martins-kart'; // historien er ferdig, så nøkkelen, klokka og resten av turen er glemt
+    if (!travelling || travelling.target.again || single || over) {
       this.opened.clear();
+      if (over) this.resume = null; // turen du fortsatte på, er også ferdig
       this.quest = new Quest(this, Boolean(travelling || single));
       const { resume } = this;
       if (resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
@@ -540,7 +545,7 @@ export class Game {
   // Har hånden noe i seg, holder den det og ikke deg.
   laden(side) {
     const { chapter, lobby, smash } = this.quest ?? {};
-    return Boolean(chapter?.throwing?.held?.[side] || chapter?.play?.held?.[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hammer?.side === side || this.banner?.side === side || (side === 'R' && (this.launcher?.owned || this.racking || this.blaster?.wants)) || (side === 'L' && this.loose?.held));
+    return Boolean(chapter?.throwing?.held?.[side] || chapter?.play?.held?.[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hammer?.side === side || this.banner?.side === side || (side === 'R' && (this.launcher?.owned || this.racking || this.blaster?.wants)) || (this.loose?.held && this.loose.side === side));
   }
 
   // Hvor kontrollerne er akkurat nå, sett fra stuegulvet, og hvilken vei de peker.
@@ -704,6 +709,7 @@ export class Game {
     }
     if (!this.light) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
+    this.waits.update(delta);
     this.meter?.draw();
     this.renderer.render(this.scene, this.camera);
     this.meter?.end();
@@ -821,10 +827,13 @@ export class Game {
 
   fadeNote(delta) {
     if (!this.note.visible) return;
+    if (this.light && !this.dimmed) this.noteLeft = Math.min(this.noteLeft, 0.2); // pausen skal ikke ha tekst og Mango foran seg
+    this.dimmed = Boolean(this.light);
     this.noteLeft -= delta;
     this.note.material.opacity = Math.min(this.note.material.opacity + delta * 6, THREE.MathUtils.clamp(this.noteLeft * 2, 0, 1));
     // I brillene følger den blikket litt etter, i stedet for å sitte klistret til øynene.
     const now = this.camera.quaternion;
+    if (this.wordsOn) { this.pin(this.wordsOn); return; }
     this.gaze ??= now.clone();
     if (this.inVR) this.gaze.slerp(now, 1 - Math.exp(-7 * delta));
     else this.gaze.copy(now);
@@ -833,10 +842,13 @@ export class Game {
     const fights = this.quest?.fight?.state === 'slag';
     const aside = this.wordsAside; // [til siden, ned], når noe annet skal være midt i bildet
     const spot = this.spot ??= new THREE.Vector2(0, -0.28);
-    const [x, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
-    const y = this.inVR && low < 0 ? low * RAISED : low;
-    if (aside || spot.x) spot.set(THREE.MathUtils.damp(spot.x, x, 9, delta), THREE.MathUtils.damp(spot.y, y, 9, delta)); else spot.set(x, y);
-    if (fights || Math.abs(spot.x - x) < 0.01) spot.set(x, y);
+    const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
+    let [x, y] = [side, this.inVR && low < 0 ? low * RAISED : low];
+    const free = this.seated || !(fights || aside || this.wordsAt !== undefined || this.mate.caption || this.light);
+    if (free) [x, y] = (this.room ??= new Room(this)).choose(delta, [x, y]);
+    if (this.note.material.opacity < 0.2 && free) spot.set(x, y);
+    else if (free || aside || spot.x) spot.set(THREE.MathUtils.damp(spot.x, x, 9, delta), THREE.MathUtils.damp(spot.y, y, 9, delta)); else spot.set(x, y);
+    if (fights || (Math.abs(spot.x - x) < 0.01 && (!free || Math.abs(spot.y - y) < 0.01))) spot.set(x, y);
     // Flyr Mango foran deg mens den snakker, står teksten under den, like langt unna og like stor å lese.
     const caption = this.mate.caption;
     const deep = this.deep = caption ? THREE.MathUtils.damp(this.deep ?? 1.5, caption[2], 9, delta) : 1.5;
@@ -845,6 +857,18 @@ export class Game {
     if (caption) { this.note.quaternion.identity(); this.gaze.copy(now); }
     this.note.position.set(spot.x, spot.y, -1.5).multiplyScalar(deep / 1.5).applyQuaternion(this.note.quaternion);
     this.note.visible = this.noteLeft > 0;
+  }
+
+  // Teksten står fast på noe i rommet, som lerretet i kino.js, like stor å lese som ellers.
+  pin(spot) {
+    const { note, camera } = this;
+    camera.updateWorldMatrix(true, false);
+    spot.updateWorldMatrix(true, false);
+    const there = new THREE.Matrix4().copy(camera.matrixWorld).invert().multiply(spot.matrixWorld);
+    there.decompose(note.position, note.quaternion, new THREE.Vector3());
+    note.scale.setScalar(note.position.length() / 1.5);
+    this.gaze = null;
+    note.visible = this.noteLeft > 0;
   }
 
   // Spillet er ferdig. Tilbake til menyen.
