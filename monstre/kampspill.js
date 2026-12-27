@@ -96,6 +96,11 @@ export class FightGame extends ScareGame {
     const id = this.skills.use();
     if (!id) { this.cast?.act(); return; }
     this.powers?.did('bruk');
+    this.castPower(id);
+  }
+
+  // Det evnen gjør i det den slås på.
+  castPower(id) {
     this.flat('evne', 0.5);
     this.show(id);
     const near = this.monsters.filter((m) => m.root.visible && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < 12);

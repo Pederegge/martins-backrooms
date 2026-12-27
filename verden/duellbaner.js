@@ -150,11 +150,15 @@ const GROUNDS = {
   uendelig: { name: 'ENDLESS HALLS', make: maze },
 };
 const LOOKS = [[1, 'varm'], [3, 'hvit'], [4, 'rod'], [1, 'gronn']];
+// I Sandbox går det an å gå videre ned, og der ser etasjene ut slik etter tur: stil, farge, tåke og mørke.
+const DEEP = [[2, 'hvit', 'gra', 0.18], [3, 'bla', 'bla', 0.16], [4, 'rod', 'rod', 0.18], [5, 'bla', 'bla', 0.12], [1, 'varm', 'gul', 0.14]];
+const WIDEST = 21; // så store blir etasjene
 
 // Nye ganger, åpnet så det er ringveier overalt og ingen blindveier, og med alt lagt ut så langt fra hverandre som det går.
-function maze() {
-  const [style, colour] = pick(LOOKS);
-  const all = halls({ wide: 17, high: 14, style, colour, nooks: 0, solid: 4, open: 0.4, lamps: 1, flicker: 0.08, apart: 3 });
+function maze(floor = 1) {
+  const [style, colour, fogColour, darkness] = floor > 1 ? DEEP[(floor - 2) % DEEP.length] : pick(LOOKS);
+  const wide = Math.min(WIDEST, 16 + floor);
+  const all = halls({ wide, high: Math.min(17, wide - 3), style, colour, nooks: 0, solid: 4, open: 0.4, lamps: 1, flicker: 0.08, apart: 3 });
   const start = all.things.find((t) => t.type === 'start');
   const home = all.things.find((t) => t.type === 'portal');
   const inner = all.inside.filter((c) => c.y < start.y - 1);
@@ -197,7 +201,7 @@ function maze() {
     boxes.push([x, y, between(-0.2, 0.2), boxes.length % 2 ? TALL : LOW]);
   }
   return {
-    all, keep: () => true, boxes, pickups, decks: [],
+    all, keep: () => true, boxes, pickups, decks: [], air: fogColour && { fogColour, darkness, fog: 0.12 },
     lofts: top ? [{ rects: [[top.x + 2, top.y, top.n - 4, 1]], ramps: [[top.x, top.y, 'ø'], [top.x + top.n - 1, top.y, 'v']] }] : [],
     start: [start.x, start.y, 0], home: [home.x, home.y, home.turn], sign: [start.x, start.y - 2],
     doors: lay(10), places: lay(9), golden: lay(4), lamps: [],
@@ -256,13 +260,30 @@ function outdoors(bane, land) {
 
 // En bane som lages på nytt hver gang, har et tall med seg. Se froe.js.
 export const fresh = (key) => (GROUNDS[key].make ? `${key}:${newSeed()}` : key);
-export const isGround = (id) => typeof id === 'string' && /^[a-z]+(:\d{1,6})?$/.test(id) && Boolean(GROUNDS[id.split(':')[0]]);
+export const isGround = (id) => typeof id === 'string' && /^[a-z]+(:\d{1,6}(:\d{1,3})?)?$/.test(id) && Boolean(GROUNDS[id.split(':')[0]]);
+// Etasjen i gangene. Alle de andre banene har bare én.
+export const floorOf = (id) => Number(id.split(':')[2] ?? 1);
+// Dit den grønne portalen i Sandbox fører: den neste banen på lista, og fra gangene til etasjen under.
+export function after(id) {
+  const [key, seed] = id.split(':');
+  return GROUNDS[key].make ? `${key}:${seed}:${Math.min(999, floorOf(id) + 1)}` : fresh(KEYS[(KEYS.indexOf(key) + 1) % KEYS.length]);
+}
 
-export async function build(which) {
+// Ruta til den grønne portalen: så langt fra start som mulig, uten loft over og med plass rundt.
+function farthest(g, taken) {
+  const [sx, sy] = g.start;
+  const room = ([x, y, high]) => !high && !taken.has(cellIndex(x, y)) && !g.boxes.some((b) => Math.hypot(b[0] - x - 0.5, b[1] - y - 0.5) < 1.1);
+  const all = [...g.golden, ...g.doors, ...g.places];
+  const list = all.filter(room);
+  return (list.length ? list : all).map((c) => [Math.hypot(c[0] - sx, c[1] - sy), c]).sort((a, b) => b[0] - a[0])[0][1];
+}
+
+// onward: med en grønn portal videre til den neste banen, som i Sandbox.
+export async function build(which, { onward = false } = {}) {
   const id = which.includes(':') ? which : fresh(which);
   const [key, seed] = id.split(':');
   const it = GROUNDS[key];
-  const g = it.make ? { name: it.name, ...same(Number(seed), it.make) } : it;
+  const g = it.make ? { name: it.name, ...same(Number(seed) + 7919 * (floorOf(id) - 1), () => it.make(floorOf(id))) } : it;
   const land = g.land && await (await import('./duellute.js')).LANDS[g.land]();
   const all = land?.all ?? g.all ?? (g.from === 'kopiene' ? new Bane() : Bane.from(await sameJson(new URL(`./rom/${g.from}.json`, import.meta.url))));
   const bane = new Bane();
@@ -291,7 +312,7 @@ export async function build(which) {
     bane.things = bane.things.filter((t) => t.type !== 'lampe' || Math.abs(t.x - x) + Math.abs(t.y - y) > 1);
     bane.things.push({ type: 'lampe', x, y, colour, mode: 'lyser' });
   }
-  bane.settings = { darkness: 0.1, fog: 0.08, fogColour: 'gra', music: '', surprises: 0, danger: 0 };
+  bane.settings = { darkness: 0.1, fog: 0.08, fogColour: 'gra', music: '', surprises: 0, danger: 0, ...g.air };
   bane.friendly = true; // ingen monstre og ingen skremmer her
 
   // Høydene: bakkene som var der, og de nye stedene med ramper.
@@ -311,6 +332,10 @@ export async function build(which) {
   bane.raised = true;
   // Ingen lamper der hodet er når du er oppe.
   bane.things = bane.things.filter((t) => t.type !== 'lampe' || !up.list.some((l) => l.cells.has(cellIndex(t.x, t.y))));
+  if (onward) {
+    const [x, y] = farthest(g, new Set([...up.ramped, ...up.list.flatMap((l) => [...l.cells]), ...Object.values(g.pickups).flat().map((c) => cellIndex(c[0], c[1])), ...decks.flatMap((d) => [...d.ramps.map((r) => cellIndex(r[0], r[1])), ...Array.from({ length: d.w * d.h }, (_, i) => cellIndex(d.x + i % d.w, d.y + Math.floor(i / d.w)))])]));
+    bane.things.push({ type: 'portal', x, y, turn: 2, colour: 'gronn', to: 'sandbox', ground: after(id), onward: true });
+  }
   const pickups = Object.entries(g.pickups).flatMap(([kind, list]) => list.map((c) => ({ kind, up: Boolean(c[2]), ...at(c) })));
   const lists = Object.fromEntries(['doors', 'golden', 'places'].map((name) => [name, g[name].map(at)]));
   const busy = [g.start, g.home, ...Object.values(g.pickups).flat(), ...g.doors, ...g.places, ...g.golden, ...decks.flatMap((d) => d.ramps), ...[...up.ramped, ...up.list.flatMap((l) => [...l.cells])].map((i) => [i % SIZE, Math.floor(i / SIZE)])];

@@ -384,6 +384,7 @@ export class HuntGame extends FightGame {
 
   // Monstrene går tilbake til plassene sine, og du får litt fred.
   restart(x, z) {
+    if (this.quest?.chapter?.restart?.()) return;
     for (const eel of this.eels) eel.reset({ x, z });
     if (!this.arena) {
       for (const m of this.monsters) if (!m.twin) { m.grit = this.grit; m.restart(x, z, this.night); }
@@ -743,7 +744,7 @@ export class HuntGame extends FightGame {
         this.say?.('Shock! Get away!', 2.5);
         continue;
       }
-      if (this.quest?.chapter?.caught?.(m)) continue; // i Sandbox er det ingen skremmer
+      if (this.quest?.chapter?.caught?.(m)) continue; // Sandbox avgjør selv, se verden/sandkasse.js
       this.startScare(m, grabs ? 'spist' : m.kind.chains ? 'sagene' : undefined);
       return;
     }

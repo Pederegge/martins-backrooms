@@ -58,7 +58,8 @@ export class GatePanel {
     this.near = {};
     this.who = null;
     this.rows = this.lines(gate.key);
-    this.high = TOP + this.rows.length * ROW + 44 + PLAY;
+    this.row = Math.min(ROW, Math.floor((DOTS - TOP - 44 - PLAY - 8) / this.rows.length)); // med mange linjer blir de litt lavere, så alt får plass
+    this.high = TOP + this.rows.length * this.row + 44 + PLAY;
     mesh.position.copy(gate.wall).addScaledVector(gate.out, OUT);
     // Midt på det som er i bruk, litt over øynene.
     mesh.position.y = THREE.MathUtils.clamp(game.head.y + 0.12, 0.86, 1.3) - (WIDE * (DOTS - this.high)) / DOTS / 2;
@@ -119,7 +120,7 @@ export class GatePanel {
 
   // Hva som er på et punkt på bildet: 'play', 'back', eller [linje, -1 eller 1].
   find(x, y) {
-    const i = Math.floor((y - TOP) / ROW);
+    const i = Math.floor((y - TOP) / this.row);
     if (y >= TOP && i < this.rows.length) return x > VALUE[0] - 20 ? [i, x < (VALUE[0] + VALUE[1]) / 2 ? -1 : 1] : null;
     if (y > this.high - PLAY && y < this.high) return x < 300 ? 'back' : 'play';
     return null;
@@ -238,24 +239,24 @@ export class GatePanel {
     words(pen, mode.name.toUpperCase(), DOTS / 2, 70, 82, '#ffffff', { align: 'center', weight: 900, room: DOTS - 100 });
     words(pen, ABOUT[key], DOTS / 2, 134, 38, css, { align: 'center', weight: 700, room: DOTS - 100 });
     rows.forEach((row, i) => {
-      const y = TOP + i * ROW;
-      const mid = y + (ROW - 10) / 2;
+      const y = TOP + i * this.row;
+      const mid = y + (this.row - 10) / 2;
       words(pen, row.name, 50, mid, 44, '#a9b8b6', { weight: 800, room: VALUE[0] - 76 });
-      plate(VALUE[0], y, VALUE[1] - VALUE[0], ROW - 12, 26, '#223033');
+      plate(VALUE[0], y, VALUE[1] - VALUE[0], this.row - 12, 26, '#223033');
       for (const [way, x] of [[-1, VALUE[0]], [1, VALUE[1] - 92]]) {
         const on = at[0] === i && at[1] === way;
-        plate(x, y, 92, ROW - 12, 26, on ? '#ffd257' : '#33464a');
+        plate(x, y, 92, this.row - 12, 26, on ? '#ffd257' : '#33464a');
         this.arrow(x + 46, mid - 1, way, on ? '#11181a' : '#ffffff');
       }
       const face = row.face?.();
       const middle = (VALUE[0] + VALUE[1]) / 2 + (face ? 52 : 0);
-      if (face) paint(pen, face, VALUE[0] + 100, y + 4, ROW - 20);
+      if (face) paint(pen, face, VALUE[0] + 100, y + 4, this.row - 20);
       const about = row.about();
       words(pen, row.value(), middle, about ? mid - 16 : mid, 52, '#ffffff', { align: 'center', weight: 900, room: face ? 330 : 440 });
       if (about) words(pen, about, middle, mid + 29, 27, '#ffc46a', { align: 'center', weight: 700, room: face ? 330 : 440 });
     });
     const note = this.team() || (key === 'sandbox' ? 'PRESS X INSIDE FOR THE TOY BOX' : counts(key) ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO HIGH SCORE');
-    words(pen, note, DOTS / 2, TOP + rows.length * ROW + 16, 29, counts(key) ? '#8fa19e' : '#ffc46a', { align: 'center', weight: 700, room: DOTS - 90 });
+    words(pen, note, DOTS / 2, TOP + rows.length * this.row + 16, 29, counts(key) ? '#8fa19e' : '#ffc46a', { align: 'center', weight: 700, room: DOTS - 90 });
     const low = high - PLAY + 6;
     plate(40, low, 250, PLAY - 26, 34, at === 'back' ? '#ffd257' : '#33464a');
     words(pen, 'BACK', 165, low + (PLAY - 26) / 2, 50, at === 'back' ? '#11181a' : '#ffffff', { align: 'center' });
