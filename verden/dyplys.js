@@ -44,10 +44,10 @@ export class DeepSea {
     this.group.add(this.flare);
     this.group.children.forEach((m, i) => { m.frustumCulled = false; m.renderOrder = i ? 6 + i : -10; });
     // Vannet tegnes først. Figurene som tegnes etterpå, skal forsvinne i mørket her nede, og ikke i lufta på kartet. Etterpå settes alt tilbake.
-    const own = [[air.uLow, 0.001, 0.004, 0.006], [air.uGlowing, 0.002, 0.008, 0.01], [air.uHigh, 0.004, 0.016, 0.02]].map(([u, ...c]) => ({ u, c: new THREE.Vector3(...c), was: new THREE.Vector3() }));
+    const own = [[air.uLow, 0.001, 0.004, 0.006], [air.uGlowing, 0.002, 0.008, 0.01], [air.uHigh, 0.004, 0.016, 0.02], [shared.uFogColour, 0.003, 0.012, 0.015]].map(([u, ...c]) => ({ u, c, was: u.value.clone() }));
     const was = {};
     this.group.children[0].onBeforeRender = () => {
-      for (const o of own) { o.was.copy(o.u.value); o.u.value.copy(o.c); }
+      for (const o of own) { o.was.copy(o.u.value); o.u.value.set(...o.c); }
       Object.assign(was, { thick: air.uThick.value, fog: shared.uFog.value });
       air.uThick.value = 0.03;
       shared.uFog.value = 0;

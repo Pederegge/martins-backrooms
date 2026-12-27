@@ -10,7 +10,7 @@ const ROOT = 55;                      // a, i svingninger i sekundet
 const STEPS = 5;                      // stemmene i den stigende tonen, en oktav fra hverandre
 const CLIMB = [0.03, 0.16];           // så mange oktaver i sekundet stiger den, fra svakest til sterkest
 const LIVES = 0.5;                    // sekunder: får den ikke beskjed på så lenge, for eksempel i pausen, blir den stille
-const LEVEL = { drone: 0.16, rise: 0.2, brass: 0.34 };
+const LEVEL = { drone: 0.16, rise: 0.2, brass: 0.5 };
 const mix = (a, b, k) => a + (b - a) * k;
 
 // Glir rett fram mot det du ser på, så sakte at det bare merkes som at det kommer nærmere. speed er meter i sekundet.
