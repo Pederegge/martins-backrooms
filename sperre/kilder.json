@@ -70,6 +70,15 @@
     }
   },
   {
+    "navn": "Motorsagene",
+    "kilde": "Freesound 431741 (Stefan021) og 345994 (ivolipa), klippet med lag_motorsag.py",
+    "lisens": "CC0",
+    "bevis": "Sidene hos Freesound sett 27.12.2026",
+    "filer": {
+      "monstre/lyd": "kjedebitt.mp3 kjedegass.mp3 kjederus.mp3 kjedetomgang.mp3"
+    }
+  },
+  {
     "navn": "Trommene i kampen",
     "kilde": "Laget med skript. Trommene er fra VSCO 2 CE og VCSL",
     "lisens": "CC0",
