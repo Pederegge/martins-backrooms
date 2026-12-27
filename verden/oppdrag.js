@@ -855,7 +855,7 @@ export class Quest {
     for (const [left, when, what] of [[2, 0.12, 'The sun is going down.'], [1, 0.42, game.bears ? 'The bears change at night.\nKeep your distance!' : null]]) {
       if (this.wasDay !== left || low < when) continue;
       this.wasDay = left - 1;
-      if (what && !this.late) game.say(what, 4.5);
+      if (what && !this.late && !(this.core && left === 2)) game.say(what, 4.5);
     }
     // Er du helt ny, får du finne den første nøkkeldelen i fred, og litt pusterom etter hver del og hver gang du er tatt.
     if (this.table && !this.single && !wasHome()) {
@@ -1068,6 +1068,7 @@ export class Quest {
       else if (item.kind === 'bue') game.gainBow?.();
       else {
         this.core = true;
+        game.world.sun?.fall?.(true); // med kjernen i hånden er det plutselig natt
         game.unlock();
         game.say('You have the core!\nFind the portal.', 5);
         this.help.show();
