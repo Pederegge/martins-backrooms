@@ -1,6 +1,6 @@
 // Garderoben: en liten krok i lobbyen der du velger hvem du er. De snille henger på veggen til venstre, de onde til høyre, og innerst er et speil.
 // En figur er låst til du har møtt den, se figurer.js. De låste er bare en skygge, og trykker du på en, får du vite hvor den er.
-// Et monster er du bare her inne. Går du ut, er du apen din igjen.
+// Figuren følger med deg ut, også når den er et monster. Hvor den kan være, står i figurer.js.
 // De samme veggene henger bak speilet i lobbyen. Der er alle åpne.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';

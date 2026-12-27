@@ -137,6 +137,9 @@ export class Wilderness extends Secret {
 
   // --- Knappene ---
 
+  // Evnen din når du er et monster, for A er opptatt.
+  pressSwap() { return this.game.cast.roar(); }
+
   pressUse() {
     if (this.gong.press()) return;
     if (this.story) return;
