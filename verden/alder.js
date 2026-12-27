@@ -1,6 +1,7 @@
 // Tale med dem du ikke kjenner, er for dem over 13, og for yngre når en voksen har sagt ja. Her står bare svaret, aldri fødselsåret.
-// I utgaven i Meta-butikken er det Meta som vet hvilken aldersgruppe spilleren er i. Der kalles settle() med svaret, og spørsmålet vises ikke.
-const KEPT = 'chimps.alder';   // { teen, parent, off }
+// I utgaven i Meta-butikken er det Meta som vet hvilken aldersgruppe spilleren er i. Der vises ikke spørsmålet, og det du har svart selv, teller ikke.
+// Svarer ikke Meta, gjelder det Meta sa sist. Har Meta aldri svart, er talen med fremmede av til det kommer et svar.
+const KEPT = 'chimps.alder';   // { teen, meta, parent, off }. meta: svaret i teen kom fra Meta
 const TEEN = 13;
 const OLDEST = 110;
 
@@ -11,10 +12,13 @@ function save(more) {
   try { localStorage.setItem(KEPT, JSON.stringify(mine)); } catch { /* da spør vi igjen neste gang */ }
 }
 
+const app = globalThis.appStart; // finnes bare i appen fra butikken, se vrstart.js
+app?.teen?.then((teen) => { if (teen !== null) save({ teen, meta: true }); });
+
 // Er spørsmålet besvart?
-export const settled = () => typeof mine.teen === 'boolean';
-export const isTeen = () => mine.teen === true;
-export const settle = (teen) => save({ teen: teen === true });
+export const settled = () => Boolean(app) || typeof mine.teen === 'boolean';
+export const isTeen = () => mine.teen === true && (!app || mine.meta === true);
+export const settle = (teen) => save({ teen: teen === true, meta: false });
 
 // Et årstall. Svarer nei når det ikke kan stemme. Fyller du 13 i år, kan det hende du ikke har gjort det ennå, og da regnes du som yngre.
 export function bornIn(year, now = new Date().getFullYear()) {
