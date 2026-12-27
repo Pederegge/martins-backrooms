@@ -229,7 +229,7 @@ export class AimFilm extends Cuts {
     for (const [side, back] of [[-1.1, 0], [0.1, 1.3], [1.2, 0.5]]) {
       const g = new Figure(this.crew, outside, { own: true });
       g.uniforms.uSkin.value = 0.6;
-      g.uniforms.uAura?.value.set(0.035, 0.022, 0.018);
+      g.uniforms.uAura?.value.set(0.012, 0.009, 0.008);
       Object.assign(g, { x: x + side, z: z - back });
       g.play('Jakt', { speed: RUN / 3.1 });
       this.game.world.group.add(g.root);
@@ -245,7 +245,7 @@ export class AimFilm extends Cuts {
       if (far > 1.6) { g.x += Math.sin(way) * RUN * delta; g.z += Math.cos(way) * RUN * delta; }
       g.root.position.set(g.x, this.ground(g.x, g.z), g.z);
       g.root.rotation.y = way;
-      g.move(delta);
+      g.update(delta, head);
       g.step = (g.step ?? 0.1 * i) - delta;
       if (g.step < 0) { g.step = 0.32; this.hear('steg', g, 1, 8); }
     }

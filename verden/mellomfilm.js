@@ -201,7 +201,7 @@ const FILMS = {
         for (const side of [-1.7, 0.1, 1.8]) {
           const g = new Figure(file, game.figureLight, { own: true });
           g.uniforms.uSkin.value = 0.6;
-          g.uniforms.uAura?.value.set(0.05, 0.035, 0.03);
+          g.uniforms.uAura?.value.set(0.018, 0.014, 0.013);
           Object.assign(g, { x: f.back.x + side * c - 1.5 * s, z: f.back.z - side * s - 1.5 * c });
           g.root.rotation.y = heading;
           g.play('Gå');
@@ -223,7 +223,7 @@ const FILMS = {
       for (const g of f.guards) {
         g.root.position.set(g.x + gone * s, f.game.bane.groundAt(g.x, g.z), g.z + gone * c);
         if (!walks) g.play('Stå');
-        g.move(delta);
+        g.update(delta, f.game.head);
       }
       if (walks && Math.floor(t / 0.5) !== Math.floor((t - delta) / 0.5)) f.hear('steg', f.back, 0.9, 6);
       if (f.at(0.2)) f.hear('metall', f.back, 0.9, 7);
