@@ -205,6 +205,9 @@ export class Gates {
     this.level += (lit - this.level) * Math.min(1, delta * 3);
     this.signs.material.color.setScalar(this.level);
     if (!game.trip && !game.light) this.approach();
+    // Fra stua ser du dem ikke når du ser den andre veien.
+    const { head, forward } = game;
+    this.group.visible = head.z < 13 - HALL.x[0] + 0.3 || forward.z < 0.85 * Math.hypot(forward.x, forward.z);
     panel.update(delta);
   }
 

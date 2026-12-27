@@ -652,7 +652,10 @@ export class Game {
     this.arrivals.update(now);
     this.sound?.update(delta, this.head, this.forward, { ...(this.feeling = this.quest.mood()), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);
-    if (!this.trip || this.quest.finale?.mirrored) this.quest.lobby?.mirror?.reflect(this);
+    if (!this.trip || this.quest.finale?.mirrored) {
+      // Du ser aldri inn i to på én gang, for de henger i hvert sitt rom.
+      for (const mirror of this.quest.lobby?.mirrors ?? []) mirror.reflect(this);
+    }
     if (!this.light) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
     this.meter?.draw();
