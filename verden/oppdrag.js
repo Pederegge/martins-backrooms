@@ -930,7 +930,7 @@ export class Quest {
     const { chapter } = this;
     if (chapter) return chapter.found ?? chapter.stage === 'båt';
     if (this.fight) return this.fight.done;
-    if (this.dive) return this.dive.found.size >= this.dive.many;
+    if (this.dive) return this.dive.ready;
     if (this.table) return this.key;
     return this.core && !this.missing;
   }

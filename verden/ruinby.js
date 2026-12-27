@@ -38,10 +38,10 @@ export const CABLES = [
   [[34, 143], [37.2, 138], [37.4, 126], [37.3, 112], [37.5, 98], [38.6, 91.8], [40.6, 91.4]],
   [[40.6, 90.9], [38.4, 90.4], [37.3, 86], [37.5, 74], [37.2, 60], [37.5, 46], [37.6, 37], [36.6, 33]],
 ];
-// Stedene en del kan ligge: den første mellom starten og maskinen, og den neste like bortenfor. Alle er på bakken og synes fra gata.
+// Stedene en del kan ligge. Den første er på hver sin side av byen før maskinen, og den neste langt bortenfor. Alle er på bakken og synes fra gata.
 export const PARTS = [
-  [{ x: 44, z: 111, h: 0, name: 'ved veien' }, { x: 27, z: 114, h: 0, name: 'ved husveggen' }],
-  [{ x: 32, z: 77, h: 0, name: 'bortenfor maskinen' }, { x: 20, z: 88, h: 0, name: 'over gata' }],
+  [{ x: 8.8, z: 118.4, h: 0, name: 'i gata mot vest' }, { x: 54, z: 114.4, h: 0, name: 'under motorveien' }],
+  [{ x: 8.5, z: 54, h: 0, name: 'langt vest' }, { x: 53.5, z: 54, h: 0, name: 'langt øst' }, { x: 30.6, z: 56, h: 0, name: 'nesten ved muren' }],
 ];
 // Der jerrykannen kan ligge på stranden.
 export const CANS = [[9.7, 22.9], [52.2, 23.9], [44.6, 12.6], [18.2, 13], [57, 15]];
