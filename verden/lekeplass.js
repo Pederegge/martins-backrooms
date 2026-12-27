@@ -328,9 +328,12 @@ export class Playground {
   }
 
   // Går det gjennom noe herfra og dit? Kanten på et høyt sted teller også.
+  // Gulvet under en leke: loftet når den er oppe på det, ellers bakken.
+  under(at, r, x = at.x, z = at.z) { return this.bane.floorFor(x, z, at.y - r + 0.15); }
+
   stops(at, x, z, r) {
     const { bane } = this;
-    return bane.wallsBetween(at.x, at.z, x, z) > 0 || bane.furniture.touches(x, at.y, z, 0) || bane.groundAt(x, z) > at.y + 0.3 * r || !bane.isInside(x, z);
+    return bane.wallsBetween(at.x, at.z, x, z) > 0 || bane.furniture.touches(x, at.y, z, 0) || this.under(at, r, x, z) > at.y + 0.3 * r || !bane.isInside(x, z);
   }
 
   move(t, dt) {
@@ -346,11 +349,11 @@ export class Playground {
       if (this.stops(at, edge.x, edge.z, r)) this.bounce(t, n.set(0, 0, 0).setComponent('xyz'.indexOf(axis), -Math.sign(go)));
       else at[axis] += go;
     }
+    let floor = this.under(at, r);
+    const roof = Math.max(floor + 2 * r, bane.roofOver(at.x, at.z, at.y));
     at.y += speed.y * dt;
-    let floor = bane.groundAt(at.x, at.z);
     // Lander den oppå en kasse, blir den liggende der.
     for (const b of bane.furniture.boxes) if (b.high > floor && b.high < at.y - r * 0.3 && Math.abs(b.x - at.x) < 2 && Math.abs(b.z - at.z) < 2 && bane.furniture.touches(at.x, b.high - 0.03, at.z, 0)) floor = b.high;
-    const roof = bane.headroomAt(at.x, at.z);
     if (at.y > roof - r) { at.y = Math.max(floor + r, roof - r); this.bounce(t, n.set(0, -1, 0)); }
     if (at.y < floor + r) { at.y = floor + r; this.bounce(t, n.set(0, 1, 0)); }
     const spin = t.spin.length();
@@ -395,7 +398,7 @@ export class Playground {
     for (let i = 0; i < MOST; i++) {
       const t = this.toys[i];
       if (!t) { size.setXYZW(i, 0, 0, 0, 0); continue; }
-      const low = this.bane.groundAt(t.at.x, t.at.z);
+      const low = this.under(t.at, t.r);
       const wide = t.r * 1.25 * Math.max(0.25, 1 - 0.35 * (t.at.y - t.r - low));
       place.setXYZ(i, t.at.x, low + 0.014, t.at.z);
       size.setXYZW(i, wide, wide, 0, 0);

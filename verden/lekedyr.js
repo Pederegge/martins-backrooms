@@ -11,6 +11,8 @@ const REST = 3;      // sekunder et monster som tok deg, holder seg unna
 const ALL = ['vanlig', 'liten', 'stor', 'mutant', 'sagmann', 'sag', 'kriger', 'skjold', 'kryper', 'hornet', 'kjempe'];
 export const kinds = () => ALL.filter(isFree).map((id) => ({ id, name: nameOf(id) }));
 
+const EYES = 0.75;   // så høyt over gulvet banen regner med at øynene er
+
 const short = (x) => Math.round(x * 100) / 100;
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -32,8 +34,10 @@ export class Beasts {
   add(kind) {
     const { net } = this.range;
     if (this.list.length >= MOST) return false;
-    const at = this.range.spotAhead(4.5);
-    if (!net.leads) net.tell('dyr', { k: kind, x: short(at.x), z: short(at.z) }, net.boss);
+    const { head, bane } = this.range.game;
+    const at = { ...this.range.spotAhead(4.5) };
+    at.y ??= bane.floorFor(at.x, at.z, head.y - 0.45); // der du står, oppe på loftet eller nede
+    if (!net.leads) net.tell('dyr', { k: kind, x: short(at.x), y: short(at.y), z: short(at.z) }, net.boss);
     else this.rise(kind, at);
     return true;
   }
@@ -49,18 +53,34 @@ export class Beasts {
     } catch (error) { console.warn(kind, error); this.list.splice(this.list.indexOf(beast), 1); return; }
     if (this.range.gone || !this.list.includes(beast)) return;
     this.wake(monster);
+    this.stand(beast);
+    monster.hunter.y = at.y ?? 0;
     monster.rise(kind, at);
     monster.tip = null;
     monster.friendly = 0;
     this.game.cold = true;
     beast.ready = true;
-    if (!this.range.net.leads) monster.hunter.update = (delta) => this.walk(beast, delta);
+  }
+
+  // Et monster går på gulvet det selv står på. Banen svarer ellers for den høyden du er i. Hos dem som ikke leder, går det dit lederen sier.
+  stand(beast) {
+    const { bane, net } = this.range;
+    const { hunter } = beast.monster;
+    const from = (f) => {
+      const { eyes } = bane;
+      bane.eyes = () => hunter.y + EYES;
+      try { return f(); } finally { bane.eyes = eyes; }
+    };
+    const own = Object.getPrototypeOf(hunter);
+    hunter.depth = () => from(() => own.depth.call(hunter));
+    hunter.update = (delta, ...rest) => from(() => (net.leads ? own.update.call(hunter, delta, ...rest) : this.walk(beast, delta)));
   }
 
   drop(beast, quick = true) {
     this.list.splice(this.list.indexOf(beast), 1);
     const { monster } = beast;
     delete monster.hunter.update;
+    delete monster.hunter.depth;
     monster.prey = CALM;
     if (quick) { monster.banish(); monster.sunk = 1; monster.root.visible = false; }
   }
@@ -72,7 +92,7 @@ export class Beasts {
     if (!this.hungry) return CALM;
     const { range } = this;
     const near = range.fighters.filter((f) => !f.bot && !f.down).sort((a, b) => gap(a.at, monster.hunter) - gap(b.at, monster.hunter))[0];
-    if (!near) return CALM;
+    if (!near || (Math.abs(near.low - monster.hunter.y) > 1.2 && gap(near.at, monster.hunter) < 3)) return CALM; // den når deg ikke fra etasjen under
     if (near.id === 'you') return null;
     return { at: { ...near.at, hidden: false, sheltered: false, running: true, lifted: false }, eye: near.chest, hit: () => { this.rest(monster, near.at); range.net.tell('tatt', { i: this.list.find((b) => b.monster === monster)?.slot }, near.pal.seat); } };
   }
@@ -97,17 +117,17 @@ export class Beasts {
       monster.root.visible = true;
       b.at = { x: monster.hunter.x, z: monster.hunter.z };
       monster.prey = net.leads ? this.aim(monster) : CALM;
-      if (net.leads && Object.hasOwn(monster.hunter, 'update')) delete monster.hunter.update; // vi overtok etter den som gikk
     }
     if (!net.leads || !net.company || (this.wait -= delta) >= 0) return;
     this.wait = SPEAKS;
-    if (this.list.length || this.told) net.tell('dyrene', { l: this.list.filter((b) => b.ready).map((b) => [b.slot, b.kind, short(b.monster.hunter.x), short(b.monster.hunter.z), short(b.monster.hunter.turn), b.monster.hunter.state === 'jager' ? 1 : 0]) });
+    if (this.list.length || this.told) net.tell('dyrene', { l: this.list.filter((b) => b.ready).map((b) => [b.slot, b.kind, short(b.monster.hunter.x), short(b.monster.hunter.z), short(b.monster.hunter.turn), b.monster.hunter.state === 'jager' ? 1 : 0, short(b.monster.hunter.y)]) });
     this.told = this.list.length > 0;
   }
 
   // Hos dem som ikke leder: kroppen går dit den er der.
   walk({ monster: { hunter }, goal }, delta) {
     if (!goal) { hunter.speed = 0; return false; }
+    if (Math.abs(goal.y - hunter.y) > 0.8) hunter.y = goal.y;
     const far = gap(goal, hunter);
     const k = far > 3 ? 1 : 1 - Math.exp(-9 * delta);
     const [x, z] = [hunter.x, hunter.z];
@@ -123,7 +143,7 @@ export class Beasts {
 
   // --- Det som kommer fra de andre ---
 
-  asked(d) { if (Number.isFinite(d.x) && Number.isFinite(d.z) && this.range.bane.isInside(d.x, d.z)) this.rise(d.k, { x: d.x, z: d.z }); }
+  asked(d) { if ([d.y ?? 0].every(Number.isFinite) && Number.isFinite(d.x) && Number.isFinite(d.z) && this.range.bane.isInside(d.x, d.z)) this.rise(d.k, { x: d.x, y: d.y, z: d.z }); }
 
   felled(d) {
     const b = this.list.find((o) => o.slot === d.i && o.ready);
@@ -133,14 +153,14 @@ export class Beasts {
   follow(d) {
     if (!Array.isArray(d.l)) return;
     const seen = new Set();
-    for (const [slot, kind, x, z, turn, chases] of d.l.slice(0, MOST)) {
-      if (![x, z, turn].every(Number.isFinite) || !this.game.monsters[slot]) continue;
+    for (const [slot, kind, x, z, turn, chases, y = 0] of d.l.slice(0, MOST)) {
+      if (![x, z, turn, y].every(Number.isFinite) || !this.game.monsters[slot]) continue;
       seen.add(slot);
       if (this.fallen?.slot === slot && this.range.clock < this.fallen.until) continue;
       const b = this.list.find((o) => o.slot === slot);
       if (b && b.kind !== kind) this.drop(b);
-      if (!b || b.kind !== kind) this.rise(kind, { x, z }, slot);
-      else b.goal = { x, z, turn, chases: chases === 1 };
+      if (!b || b.kind !== kind) this.rise(kind, { x, y, z }, slot);
+      else b.goal = { x, y, z, turn, chases: chases === 1 };
     }
     for (const b of [...this.list]) if (!seen.has(b.slot) && b.ready) { this.game.fell(b.monster, null, false); b.monster.away = Infinity; this.drop(b, false); }
   }
