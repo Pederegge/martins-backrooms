@@ -22,7 +22,7 @@ new_sqlite_classes = ["Rom"] # den eneste sorten gratisutgaven har. Vi lagrer in
 
 [[migrations]]
 tag = "v2"
-new_sqlite_classes = ["Aapen", "Fordeler"] # fordeleren husker hvem som er stengt ute, i høyst et døgn
+new_sqlite_classes = ["Aapen", "Fordeler"] # fordeleren husker hvem som er stengt ute, og har lyden fra dem som er meldt
 
 # Så mange ganger i minuttet kan noen prøve en kode eller åpne et rom fra samme nett.
 [[ratelimits]]
@@ -38,7 +38,7 @@ TALE = ""
 STENGT = ""
 
 # Den åpne lobbyen er stengt så lenge hemmeligheten AAPEN ikke finnes. Den settes og fjernes uten ny utgave av spillet, se LESMEG.md.
-# Skal ikke settes til 'alle' før Peder har sagt ja.
+# Skal ikke settes til 'alle' før Peder har sagt ja. Talen der har sin egen hemmelighet, TALE_APEN, og KONTROLL er for den som skal høre opptak av dem som er meldt.
 
 # Meldinger om spillere sendes til tjenesten med kontoene, som må være lagt ut først.
 [[services]]

@@ -24,7 +24,7 @@ export class Builds {
     const { room } = this;
     room.on('inne', ({ back }) => this.enter(back));
     room.on('kom', ({ seat }) => { if (this.mine) this.tellOwner(seat); });
-    room.on('borte', ({ seat }) => { if (seat === this.owner && room.inside) { this.lost = GONE; this.away = true; } });
+    room.on('borte', ({ seat }) => { if (seat === this.owner && room.inside) { if (room.open) this.takeOver(); else { this.lost = GONE; this.away = true; } } });
     room.on('ut', () => { this.owner = null; });
     room.hear('eier', (d, seat) => this.owned(seat));
     room.hear('eier?', (_, seat) => { if (this.mine) this.tellOwner(seat); });
@@ -46,9 +46,16 @@ export class Builds {
 
   enter(back) {
     const { room } = this;
+    if (room.open) { this.takeOver(); return; }
     if (back && this.wasMine) { this.owner = room.seat; this.tellOwner(); } else this.owner = room.alone ? room.seat : null;
     this.wait = 0;
     this.ready = false;
+  }
+
+  // I en åpen jungel er det alltid basen til den som kom først. Går den, er det den nestes.
+  takeOver() {
+    Object.assign(this, { owner: this.room.boss, lost: 0, ready: false, wait: 0 });
+    if (this.mine) this.tellOwner();
   }
 
   tellOwner(to) { this.room.tell('eier', { her: Boolean(this.hut) }, to); }
@@ -76,9 +83,12 @@ export class Builds {
 
   // En gjest har gjort noe. Den får sette opp nytt, ta ned det gjestene har satt opp, reparere, og åpne og lukke.
   asked(d, seat) {
-    if (!this.allowed(d) || !this.follow(d)) { this.sendAll(seat); return; }
+    if (!this.mates(seat) || !this.allowed(d) || !this.follow(d)) { this.sendAll(seat); return; }
     for (const other of this.room.people.keys()) if (other !== seat) this.room.tell('endre', d, other);
   }
+
+  // I en åpen jungel er det bare laget som bygger. Er du ikke på laget til eieren, er du på besøk og kan se.
+  mates(seat) { return !this.room.open || this.room.people.get(seat)?.lag === true; }
 
   allowed(d) {
     if (!this.hut) return false;
@@ -122,7 +132,7 @@ export class Builds {
   may(part) {
     if (!this.visiting) return true;
     const { game } = this.together;
-    const why = !this.ready || this.away || this.lost ? `Wait for ${this.nameOfOwner}\nto come to the jungle.` : part && !this.theirs.has(this.hut.idOf(part)) ? `Only ${this.nameOfOwner}\ncan take that down.` : '';
+    const why = !this.mates(this.owner) ? 'Only their team\ncan build here.' : !this.ready || this.away || this.lost ? `Wait for ${this.nameOfOwner}\nto come to the jungle.` : part && !this.theirs.has(this.hut.idOf(part)) ? `Only ${this.nameOfOwner}\ncan take that down.` : '';
     if (why && this.said <= 0) { this.said = 3; game.say(why, 2.5); }
     return !why;
   }
@@ -141,7 +151,7 @@ export class Builds {
     for (const id of Array.isArray(d.open) ? d.open : []) if (MOVES.has(hut.parts.get(id)?.[0])) hut.apply({ do: 'use', id, open: true });
     this.theirs = new Set(Array.isArray(d.theirs) ? d.theirs : []);
     this.away = d.her !== true;
-    if (!this.ready) this.together.cheer(`${this.nameOfOwner}'s jungle.\n${this.away ? 'Wait for them to come here.' : 'Build together!'}`);
+    if (!this.ready) this.together.cheer(`${this.nameOfOwner}'s jungle.\n${this.away ? 'Wait for them to come here.' : this.mates(this.owner) ? 'Build together!' : 'Look around and play!'}`);
     this.ready = true;
     this.off = 0;
   }
@@ -166,7 +176,7 @@ export class Builds {
     if (hut !== this.hut) this.arrive(hut);
     if (room.inside) this.wasMine = this.mine; else if (room.state === 'ute') this.wasMine = false;
     this.host(Boolean(this.hut && this.visiting));
-    if (!room.inside || room.open) return;
+    if (!room.inside || (room.open && room.place !== PLACE)) return;
     if (this.lost && (this.lost -= delta) <= 0) { this.lost = 0; this.owner = room.leads ? room.seat : null; if (this.mine) this.tellOwner(); this.ready = false; }
     this.wait -= delta;
     if (this.wait > 0) return;

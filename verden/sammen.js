@@ -7,7 +7,7 @@ import { Convoy } from './lagferd.js';
 import { FAMILY } from './familie.js';
 import { allIn, joinIn } from './laaser.js';
 import { worn } from './oppgaver.js';
-import { Room } from './rom.js';
+import { OPEN_PLACES, Room } from './rom.js';
 import { styled } from './stil.js';
 import { Voice } from './tale.js';
 
@@ -16,8 +16,6 @@ const STILL = 600;         // og når du står helt stille
 const MOVED = 0.006;       // så mye må noe ha flyttet seg, i meter
 const CLAP = 0.17;         // så nær må to hender være for å slå i hverandre
 const APART = 0.34;        // og så langt fra hverandre før de kan det igjen
-
-const LOBBY = 'martins-kart';
 
 const short = (v) => Math.round(v * 1000) / 1000;
 
@@ -68,8 +66,13 @@ export class Together {
     // Også mens noe har tak i deg, eller du har pause. De andre slåss videre.
     const { net } = game.quest?.chapter ?? {};
     if (net?.fights || net?.always) net.update(delta);
-    // Den åpne lobbyen er bare i lobbyen. Går du et annet sted, er du med laget ditt igjen, eller alene.
-    if (room.open && ((game.travelling && game.travelling.target?.to !== LOBBY) || game.bane?.key !== LOBBY)) room.leaveOpen();
+    // Et åpent rom er bare på sitt eget sted. Går du et annet sted, er du med laget ditt igjen, eller alene.
+    if (room.open) {
+      const map = OPEN_PLACES[room.place];
+      const to = game.travelling?.target?.to;
+      if (game.bane?.key === map && room.inside) room.there = true;
+      if ((to && to !== map) || (room.there && game.bane?.key !== map)) room.leaveOpen();
+    }
     if (!room.inside) return;
     if (FAMILY && !room.open) allIn();
     const now = performance.now();

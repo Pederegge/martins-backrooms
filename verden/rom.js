@@ -1,6 +1,7 @@
 // Forbindelsen til vennene dine: et rom med en kode på seks sifre. Alt går gjennom tjenesten i tjeneste/rom, så ingen ser hvor de andre er på nettet.
 // Rommet er bare på hos familien, se familie.js. Hos alle andre er heller ikke tavla i lobbyen der.
 // Her er ingen tekst fra andre. Det som kommer inn, er tall og valg fra faste lister, og resten kastes. Lyden er for seg, se tale.js.
+import { talksOpen } from './alder.js';
 import { familyOnly } from './familie.js';
 import { isName, spell } from './satser.js';
 import { blocked } from './sperret.js';
@@ -12,7 +13,9 @@ export const SEATS = 4;
 // Navnene følger plassen i rommet. Ingen kan skrive sitt eget, så ingen kan røpe hvem de er.
 export const NAMES = [{ name: 'Rocket', colour: '#ff8a5c' }, { name: 'Biscuit', colour: '#ffd257' }, { name: 'Turbo', colour: '#7fd0ff' }, { name: 'Noodle', colour: '#c79bff' }];
 
-const WHY = { 4001: 'The room is full.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Wait a minute.', 4006: 'Restart the game to update.', 4007: 'Something went wrong.', 4008: 'You blocked someone there.', 4009: 'The open lobby is closed.', 4010: 'Take a break. Come back tomorrow.' };
+const WHY = { 4001: 'The room is full.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Wait a minute.', 4006: 'Restart the game to update.', 4007: 'Something went wrong.', 4008: 'You blocked someone there.', 4009: 'The open lobby is closed.', 4010: 'You need a break from open places.' };
+const WAIT = 4011;                          // det er ikke plass til flere rom akkurat nå
+const AGAIN = 12;                           // sekunder før vi spør igjen
 const LOST = 'No contact. Try again.';
 const TRIES = [0.5, 1, 2, 4, 8, 8];         // sekunder mellom forsøkene når nettet ryker
 const PATIENCE = 12;                        // sekunder før et forsøk gis opp
@@ -40,12 +43,15 @@ const FOR_ALL = false;
 const [WORD, NUMBER] = ['chimps.apen', 'chimps.nummer'];
 const stored = (key, value) => { try { if (value) localStorage.setItem(key, value); return localStorage.getItem(key) ?? ''; } catch { return value ?? ''; } };
 const word = globalThis.APE_OPEN ?? stored(WORD, new URLSearchParams(location.search).get('apen'));
+// De åpne stedene, og kartene de er på.
+export const OPEN_PLACES = { lobby: 'martins-kart', sandbox: 'sandbox', jungel: 'jungel' };
 export const lobbyOpen = () => roomsOpen() && (FOR_ALL || Boolean(word));
 
 export class Room {
-  // open er sant i den åpne lobbyen, og squad er koden til rommet laget ditt går tilbake til etterpå.
+  // open er sant på de åpne stedene, place er hvilket, there om du er kommet dit, og number er likt for alle i rommet.
+  // squad er koden til rommet laget ditt går tilbake til etterpå.
   constructor() {
-    Object.assign(this, { open: false, squad: '', team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', stamp: 0, line: null, me: null, tries: 0, ears: new Map() });
+    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', stamp: 0, line: null, me: null, tries: 0, ears: new Map() });
   }
 
   get inside() { return this.state === 'inne'; }
@@ -75,18 +81,18 @@ export class Room {
     this.connect(path);
   }
 
-  // Inn i den åpne lobbyen. team er et merke laget deler, så dere havner i samme rom, og size er hvor mange dere er.
-  openLobby(team = null, size = 1) {
+  // Inn på et åpent sted. team er et merke laget deler, så dere havner i samme rom, og size er hvor mange dere er.
+  openLobby(team = null, size = 1, place = 'lobby') {
     if (!lobbyOpen() || this.open) return;
     const squad = this.inside ? this.code : '';
     this.leave(true);
-    Object.assign(this, { open: true, squad, team: { mark: team, size }, state: 'kobler', problem: '', tries: 0 });
+    Object.assign(this, { open: true, place, there: false, squad, team: { mark: team, size }, state: 'kobler', problem: '', tries: 0 });
     this.connectOpen();
   }
 
   connectOpen() {
     const { mark, size } = this.team;
-    this.connect('apen', false, new URLSearchParams({ ord: word, nr: stored(NUMBER), sperret: blocked().map((b) => b.key).join('.'), ...(mark ? { lag: mark, n: size } : {}) }));
+    this.connect('apen', false, new URLSearchParams({ ord: word, sted: this.place, ...(talksOpen() ? { tale: '1' } : {}), nr: stored(NUMBER), sperret: blocked().map((b) => b.key).join('.'), ...(mark ? { lag: mark, n: size } : {}) }));
   }
 
   // Ut av den åpne lobbyen, og tilbake til rommet til laget hvis du kom derfra.
@@ -136,7 +142,7 @@ export class Room {
     clearTimeout(this.retry);
     this.drop();
     const was = this.state;
-    Object.assign(this, { open: false, squad: '', team: null, state: 'ute', code: '', seat: null, boss: null, locked: false });
+    Object.assign(this, { open: false, place: '', there: false, waiting: false, squad: '', team: null, state: 'ute', code: '', seat: null, boss: null, locked: false });
     this.empty();
     if (was !== 'ute') this.shout('ut');
   }
@@ -158,6 +164,8 @@ export class Room {
   lost(code) {
     clearInterval(this.beat);
     this.line = null;
+    this.waiting = code === WAIT && this.open;
+    if (this.waiting) { this.retry = setTimeout(() => this.connectOpen(), AGAIN * 1000); this.stamp++; return; }
     if (WHY[code] || !(this.code || this.open) || this.tries >= TRIES.length) { this.fail(WHY[code] ?? LOST); return; }
     this.empty();
     this.state = 'leter';
@@ -174,7 +182,7 @@ export class Room {
     switch (m.t) {
       case 'hei': {
         const back = this.state === 'leter';
-        Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '', ...this.known(m), talk: false });
+        Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '', ...this.known(m), talk: m.tale === true, number: Number.isInteger(m.tall) ? m.tall : 0, waiting: false });
         if (this.open && typeof m.nr === 'string') stored(NUMBER, m.nr);
         for (const p of m.who ?? []) this.people.set(p.seat, { seat: p.seat, me: p.me, ...this.known(p), lag: p.lag === true });
         if (this.me) this.post({ t: 'jeg', me: this.me });

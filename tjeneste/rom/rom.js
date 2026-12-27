@@ -2,8 +2,8 @@
 // Alle kobler seg hit og aldri til hverandre, så ingen får se IP-adressen til de andre. Ingenting lagres: når den siste går, er rommet borte.
 // Den som har vært der lengst, er sjef. Hos sjefen kjører botene og reglene i en modus. Går sjefen, tar den neste over.
 import { DurableObject } from 'cloudflare:workers';
-import { readPass, sign } from '../bevis.js';
-import { SHUT, cleanPose, isOpen, numberOf } from './aapent.js';
+import { readPass, same, sign } from '../bevis.js';
+import { Minute, PLACES, SHUT, cleanPose, isOpen, numberOf, talkOpen } from './aapent.js';
 
 export { Fordeler } from './aapent.js';
 
@@ -21,8 +21,12 @@ const GROUNDS = ['stygge ord', 'mobbing', 'spurte om private ting', 'voksenprat'
 const REASONS = GROUNDS.length;       // så mange grunner å velge mellom når man melder fra, se verden/romtavle.js
 const MAKES = 8;                      // koder vi prøver før vi gir opp å finne en ledig
 // Hvorfor forbindelsen ble lukket. Spillet leser tallene, se WHY i verden/rom.js.
-const NO = { full: 4001, none: 4002, locked: 4003, kicked: 4004, many: 4005, old: 4006, rude: 4007, enemy: 4008, shut: 4009, pause: 4010 };
-const HEARS = ['evne', 'rop'];        // det fremmede kan si til hverandre: at den bruker evnen sin, og apelyder
+const NO = { full: 4001, none: 4002, locked: 4003, kicked: 4004, many: 4005, old: 4006, rude: 4007, enemy: 4008, shut: 4009, pause: 4010, wait: 4011 };
+const REACH = 14;                     // meter. Lenger unna enn dette går ikke praten i den åpne lobbyen
+// Et tall fra 1 til 999999 som er likt for alle i rommet, så de får den samme banen.
+const seedOf = (code) => 1 + (parseInt(code.replaceAll('-', '').slice(0, 8), 16) % 999999);
+// Det fremmede kan si til hverandre: at den bruker evnen sin, og apelyder. I Sandbox deler dere lekene, og i jungelen ser dere basen til den som kom først.
+const HEARS = { lobby: ['evne', 'rop'], sandbox: ['evne', 'rop', 'sandbox'], jungel: ['evne', 'rop', 'eier', 'eier?', 'bygg', 'bygg?', 'endre', 'merke', 'gong', 'hogd'] };
 const TEAM = /^[a-z0-9]{12}$/;        // merket til et lag som går inn i den åpne lobbyen sammen
 
 const keyOf = (p) => p.who?.slice(0, KEY);
@@ -43,26 +47,41 @@ const openOf = (env, code) => { const id = env.PROVE ? env.AAPENROM : env.AAPENR
 const newCode = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
 
 // Inn i den åpne lobbyen. Fordeleren velger rommet. Har det blitt fullt imens, velger den et annet.
+// Basen i jungelen er det bare den som kom først, og laget til den, som kan si noe om.
+const BASE = ['eier', 'bygg', 'merke', 'endre'];
 async function enterOpen(request, env, asked) {
   const land = request.cf?.country;
   if (!env.BEVIS || !isOpen(env, asked.get('ord')) || SHUT.includes(env.PROVE ? asked.get('land') : land)) return refuse(NO.shut);
   const { text, who, name, born } = await numberOf(env.BEVIS, asked.get('nr'));
   if (String(env.STENGT ?? '').split(/[ ,]+/).includes(who)) return refuse(NO.pause);
   const team = TEAM.test(asked.get('lag') ?? '') ? asked.get('lag') : null;
+  const place = PLACES.includes(asked.get('sted')) ? asked.get('sted') : PLACES[0];
+  const talk = talkOpen(env) && asked.get('tale') === '1'; // om spilleren er gammel nok, eller har ja fra en forelder, vet bare spillet
   const blocked = (asked.get('sperret') ?? '').split('.').filter((k) => k.length === KEY).slice(-BLOCKS);
   let not = null;
   for (let i = 0; i < 3; i++) {
-    const code = await hall(env).place({ who, team, size: Number(asked.get('n')) || 1, not });
-    if (!code) return refuse(NO.pause);
-    const answer = await openOf(env, code).fetch(`https://rom/${code}/apen`, { headers: { Upgrade: 'websocket', 'x-spiller': JSON.stringify({ text, who, name, born, team, blocked }) } });
+    const { code, out, wait } = await hall(env).place({ who, team, size: Number(asked.get('n')) || 1, not, place });
+    if (out) return refuse(NO.pause);
+    if (wait) return refuse(NO.wait);
+    const answer = await openOf(env, code).fetch(`https://rom/${code}/apen`, { headers: { Upgrade: 'websocket', 'x-spiller': JSON.stringify({ text, who, name, born, team, talk, place, blocked }) } });
     if (answer.status === 101) return answer;
     not = code;
   }
   return refuse(NO.full);
 }
 
+// Lyden fra dem som er meldt, til den voksne som følger med.
+async function listen(request, env, key) {
+  if (!env.KONTROLL || !same(request.headers.get('x-kontroll'), env.KONTROLL)) return new Response('nei', { status: 403 });
+  if (!key) return Response.json(await hall(env).kept());
+  const found = await hall(env).kept(key);
+  return found ? new Response(found.sound) : new Response('finnes ikke', { status: 404 });
+}
+
 export default {
   async fetch(request, env) {
+    const [, heard, key] = new URL(request.url).pathname.match(/^\/(opptak)(?:\/([\w:]+))?$/) ?? [];
+    if (heard) return listen(request, env, key);
     const origin = request.headers.get('Origin');
     if (!ORIGINS.includes(origin) && !(env.PROVE && origin?.startsWith('http://localhost:'))) return new Response('nei', { status: 403 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('nei', { status: 426 });
@@ -288,9 +307,13 @@ export class Rom extends DurableObject {
   webSocketError(ws) { this.left(ws); }
 }
 
-// Et rom i den åpne lobbyen, der ingen kjenner hverandre. Ingen er vert, ingen kan ta ut andre, og ingen lyd slipper gjennom.
+// Et rom i den åpne lobbyen, der ingen kjenner hverandre. Ingen er vert, ingen kan ta ut andre, og praten når bare dem som er i nærheten.
 // To der den ene har blokkert den andre, er her begge to, men ser og hører ikke noe til hverandre.
 export class Aapen extends Rom {
+  // Der hver av dem står, og det siste minuttet av praten deres. Bare i minnet.
+  spots = new WeakMap();
+  minutes = new WeakMap();
+
   // Alle den ene kan se.
   seenBy(ws, mine) { return this.people(ws).filter((p) => !apart(p, mine)); }
 
@@ -298,6 +321,11 @@ export class Aapen extends Rom {
     const text = JSON.stringify(what);
     for (const p of this.seenBy(ws, mine)) this.send(p.ws, text);
   }
+
+  // Den av dem du ser, som kom først. I lobbyen er det ingen å lede.
+  bossOf(ws, mine) { return mine.place === 'lobby' ? null : [mine, ...this.seenBy(ws, mine)].reduce((a, b) => (b.order < a.order ? b : a)).seat; }
+
+  gone(ws, seat) { this.send(ws, JSON.stringify({ t: 'borte', seat, boss: this.bossOf(ws, ws.deserializeAttachment()) })); }
 
   count() { return hall(this.env).count(this.code, this.people().length); }
 
@@ -316,8 +344,8 @@ export class Aapen extends Rom {
     ours.serializeAttachment(mine);
     const mate = (p) => Boolean(mine.team && p.team === mine.team);
     const seen = this.seenBy(ours, mine);
-    ours.send(JSON.stringify({ t: 'hei', apen: true, nr: text, code: '', seat, boss: null, name: mine.name, who: seen.map((p) => ({ seat: p.seat, me: p.me, name: p.name, lag: mate(p) })) }));
-    for (const p of seen) this.send(p.ws, JSON.stringify({ t: 'inn', seat, name: mine.name, lag: mate(p) }));
+    ours.send(JSON.stringify({ t: 'hei', apen: true, nr: text, code: '', sted: mine.place, tall: seedOf(code), seat, boss: this.bossOf(ours, mine), name: mine.name, tale: mine.talk, who: seen.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, lag: mate(p) })) }));
+    for (const p of seen) this.send(p.ws, JSON.stringify({ t: 'inn', seat, name: mine.name, talk: mine.talk, lag: mate(p) }));
     await this.count();
     return new Response(null, { status: 101, webSocket: theirs });
   }
@@ -325,17 +353,18 @@ export class Aapen extends Rom {
   async webSocketMessage(ws, text) {
     const mine = ws.deserializeAttachment();
     if (mine.gone) return;
-    if (typeof text !== 'string' || text.length > LONGEST || this.tooFast(ws)) { this.out(ws, NO.rude); return; } // også lyd
+    if (text instanceof ArrayBuffer) { this.sound(ws, mine, text); return; }
+    if (typeof text !== 'string' || text.length > LONGEST || this.tooFast(ws)) { this.out(ws, NO.rude); return; }
     let m;
     try { m = JSON.parse(text); } catch { m = null; }
     if (!m || typeof m !== 'object' || Array.isArray(m)) { this.out(ws, NO.rude); return; }
     switch (m.t) {
-      case 'p': { const p = cleanPose(m); if (p) this.say(ws, mine, { ...p, f: mine.seat }); break; }
+      case 'p': { const p = cleanPose(m); if (p) { this.spots.set(ws, { x: p.h[0], z: p.h[2], k: p.k }); this.say(ws, mine, { ...p, f: mine.seat }); } break; }
       case 'm': {
         const out = JSON.stringify({ t: 'm', k: m.k, d: m.d, f: mine.seat });
-        if (out.length > 400) break;
+        if (mine.place === 'lobby' && out.length > 400) break;
         // Resten er bare for laget ditt, for eksempel hvilken portal dere går inn i.
-        for (const p of this.seenBy(ws, mine)) if ((m.to === undefined || m.to === p.seat) && (HEARS.includes(m.k) || (mine.team && p.team === mine.team))) this.send(p.ws, out);
+        for (const p of this.seenBy(ws, mine)) if ((m.to === undefined || m.to === p.seat) && ((HEARS[mine.place].includes(m.k) && (!BASE.includes(m.k) || this.bossOf(p.ws, p) === mine.seat)) || (mine.team && p.team === mine.team))) this.send(p.ws, out);
         break;
       }
       case 'jeg':
@@ -343,10 +372,38 @@ export class Aapen extends Rom {
         ws.serializeAttachment({ ...mine, me: m.me ?? null });
         this.say(ws, mine, { t: 'jeg', me: m.me ?? null, f: mine.seat });
         break;
+      case 'snakk': if (mine.talk) this.say(ws, mine, { t: 'snakk', f: mine.seat, on: m.on === true }); break;
+      case 'demp': {
+        const them = this.seenBy(ws, mine).find((p) => p.seat === m.seat)?.who;
+        if (!them) break;
+        const muted = (mine.muted ?? []).filter((w) => w !== them);
+        ws.serializeAttachment({ ...mine, muted: m.on === true ? [...muted, them].slice(-12) : muted });
+        break;
+      }
       case 'sperr': this.block(ws, mine, m.seat); break;
       case 'meld': await this.report(ws, mine, m); break;
       default:
     }
+  }
+
+  // Er de to nær nok til å høre hverandre? Står en så stille at vi ikke vet hvor den er, hører den ingenting ennå.
+  near(a, b) {
+    const [p, q] = [this.spots.get(a), this.spots.get(b)];
+    return Boolean(p && q && p.k === q.k && Math.hypot(p.x - q.x, p.z - q.z) < REACH);
+  }
+
+  // Lyden går bare til dem i nærheten som også har tale. Det siste minuttet ligger i minnet, i tilfelle noen melder fra.
+  sound(ws, mine, data) {
+    if (data.byteLength > SOUND || this.tooFast(ws, this.voices, SOUNDS, SOUND_BURST)) { this.out(ws, NO.rude); return; }
+    if (!mine.talk) return;
+    const to = this.seenBy(ws, mine).filter((p) => p.talk && !p.muted?.includes(mine.who) && this.near(ws, p.ws));
+    if (!to.length) return;
+    if (!this.minutes.has(ws)) this.minutes.set(ws, new Minute());
+    this.minutes.get(ws).add(data);
+    const out = new Uint8Array(data.byteLength + 1);
+    out[0] = mine.seat;
+    out.set(new Uint8Array(data), 1);
+    for (const p of to) this.send(p.ws, out);
   }
 
   // Borte for hverandre med en gang. Den andre får ikke vite hvorfor.
@@ -356,15 +413,17 @@ export class Aapen extends Rom {
     const key = keyOf(them);
     ws.serializeAttachment({ ...mine, blocked: [...(mine.blocked ?? []).filter((k) => k !== key), key].slice(-BLOCKS) });
     this.send(ws, JSON.stringify({ t: 'sperr', seat, key, name: them.name }));
-    this.send(ws, JSON.stringify({ t: 'borte', seat, boss: null }));
-    this.send(them.ws, JSON.stringify({ t: 'borte', seat: mine.seat, boss: null }));
+    this.gone(ws, seat);
+    this.gone(them.ws, mine.seat);
   }
 
   // Meldingen lagres som ellers. Har nok ulike spillere meldt fra om den samme, er den ute i et døgn.
   async report(ws, mine, m) {
     const them = this.seenBy(ws, mine).find((p) => p.seat === m.seat);
     if (!them || !Number.isInteger(m.why) || m.why < 0 || m.why >= REASONS || mine.told?.includes(keyOf(them))) return;
+    const sound = this.minutes.get(them.ws)?.packed();
     await super.report(ws, mine, m);
+    if (sound) await hall(this.env).keep({ about: them.who, why: m.why, room: mine.room, sound });
     if (await hall(this.env).report({ about: them.who, from: mine.who, born: mine.born })) this.out(them.ws, NO.pause);
   }
 
@@ -373,7 +432,7 @@ export class Aapen extends Rom {
     if (!mine || mine.gone) return;
     this.code ??= mine.room;
     ws.serializeAttachment({ ...mine, gone: true });
-    this.say(ws, mine, { t: 'borte', seat: mine.seat, boss: null });
+    for (const p of this.seenBy(ws, mine)) this.gone(p.ws, mine.seat);
     this.ctx.waitUntil(this.count());
   }
 }

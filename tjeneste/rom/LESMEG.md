@@ -15,26 +15,43 @@ Tjenesten er ikke lagt ut. Tavla «Play with friends» i lobbyen vises først n�
 - Den som har vært der lengst, er vert. Verten kan låse rommet og ta ut noen, og da låses det samtidig. Går verten, tar den neste over.
 - Ryker nettet, prøver spillet i rundt 20 sekunder å komme tilbake til det samme rommet.
 
-## Den åpne lobbyen
+## De åpne stedene: lobbyen, Sandbox og jungelen
 
-Her møtes spillere som ikke kjenner hverandre. **Den er stengt til Peder har sagt ja**, både på tjenesten og i spillet.
+Her møtes spillere som ikke kjenner hverandre. **De er stengt til Peder har sagt ja**, både på tjenesten og i spillet.
 
 - Tjenesten: hemmeligheten `AAPEN`. Finnes den ikke, er lobbyen stengt. Er den et ord, slipper bare de med ordet inn, og er den `alle`, er den åpen.
   - Prøve med familien: `npx wrangler@latest secret put AAPEN`, og skriv et ord. Åpne så siden med `?family&apen=<ordet>` én gang på hver brille.
   - Stenge med en gang: `npx wrangler@latest secret delete AAPEN`. Alle som er inne, kobles fra, og ingen kommer inn igjen. Det trengs ingen ny utgave av spillet.
 - Spillet: `FOR_ALL` i `verden/rom.js` må være sant før knappen vises for alle.
 - Stengt i landene i `SHUT` i `aapent.js`, nå Storbritannia. Landet kommer fra Cloudflare og lagres ikke.
-- Fordeleren setter deg i rommet med flest folk der hele laget får plass. Det er fire i hvert rom, og et nytt åpnes når det trengs.
-- Går du inn i en portal, er du ute av den åpne lobbyen og tilbake i rommet til laget ditt. Fremmede blir aldri med inn i en modus.
-- Ingen tale, heller ikke for laget. Tjenesten lukker forbindelsen til den som sender lyd.
-- Mellom fremmede går bare plasseringen, utseendet, evnen til et monster og tre apelyder. Alt annet stoppes i tjenesten. Leker, hatter og møbler flyttes bare hos deg selv, så de kan ikke brukes til å skrive eller tegne til andre.
-- Det er ingen vert, og ingen kan ta ut andre. Blokkerer du noen, blir dere borte for hverandre med en gang, og neste gang også. De andre merker ingenting.
+- Hvert rom er på ett sted. Fordeleren setter deg i rommet på det stedet med flest folk, så lenge hele laget får plass. Det er fire i hvert rom, og et nytt åpnes når det trengs.
+- Drar du et annet sted, er du ute av det åpne rommet og tilbake i rommet til laget ditt. Fremmede blir ikke med inn i de andre modusene.
+- I lobbyen går bare plasseringen, utseendet, evnen til et monster, tre apelyder og praten mellom fremmede. Leker, hatter og møbler flyttes bare hos deg selv.
+- I Sandbox deler alle i rommet lekene, monstrene og apene. Bonks er alltid av. Banen er tilfeldig og lik for alle i rommet.
+- I jungelen er alle på besøk i basen til den som kom først. Bare den og laget kan bygge og ta ned, og det stoppes både i tjenesten og i spillet. Går den, er det basen til den neste. Ingens egen base endres av et besøk.
+- Både leker og det laget bygger, kan i prinsippet brukes til å lage tegn og ord, som i andre byggespill. Da er det blokkering og melding som gjelder.
+- Ingen kan låse rommet eller ta ut andre. Blokkerer du noen, blir dere borte for hverandre med en gang, og neste gang også. De andre merker ingenting.
 - Kommer en fremmed tett på, blir den gjennomsiktig.
 
-Hva som lagres:
+### Tale med fremmede
+
+- Egen bryter: hemmeligheten `TALE_APEN`. Bare `alle` slår den på. Finnes den ikke, er de åpne stedene uten tale. `npx wrangler@latest secret put TALE_APEN` slår på, og `secret delete TALE_APEN` slår av for alle som kommer inn etterpå.
+- For dem over 13. Spillet spør om fødselsåret første gang og lagrer bare om du er over 13, på brillene (`verden/alder.js`). Den som fyller 13 i år, regnes som yngre, for vi spør ikke om datoen. I Meta-utgaven skal svaret komme fra aldersgruppen hos Meta gjennom `settle()`. Det er ikke koblet til ennå.
+- Under 13 trengs ja fra en voksen, `parentSays()`. Nå kan det bare settes på forsiden med `?family`. Andre foreldre må bekreftes av en tjeneste først, for eksempel Kids Web Services.
+- Alderen er det spilleren selv som oppgir. Tjenesten kan ikke kontrollere den.
+- Lyden går bare til dem som er nærmere enn 14 meter, på samme sted, har tale, og ikke har dempet eller blokkert deg.
+- Det siste minuttet av praten til hver spiller ligger i minnet i tjenesten, og bare det noen kunne høre. Går spilleren, er det borte.
+- Demp, blokker og meld fra i pausemenyen, under PLAYERS. Den nærmeste står øverst. Tavla i lobbyen virker også.
+- Hør lyden fra dem som er meldt: sett hemmeligheten `KONTROLL` til et langt, tilfeldig ord, og bruk `hor.mjs`. Uten `KONTROLL` kommer ingen til lyden.
+
+### Taket på kostnaden
+
+Rommene koster mest, også når det er få i dem. Fordeleren teller timene de er åpne. 6500 timer i måneden er rundt 500 kroner med fire som rører seg og snakker (regnet ut 27.12.2026 fra prisene under, ikke målt). Når 80 prosent er brukt, er det høyst 12 åpne rom på likt, og over taket høyst 4. Da står det WAITING FOR A PLACE på tavla, og spillet prøver igjen hvert tolvte sekund. Praten slås ikke av. Taket er altså mykt: fire rom døgnet rundt er rundt 2900 timer i måneden, så det kan i verste fall gå over. Rommene med kode er ikke med i tellingen.
+
+### Hva som lagres
 - Brillene får et tilfeldig nummer, signert av oss. Det ligger bare på brillene. Vi ser det når du kobler til, men lagrer det ikke. Sletter du nettleserdataene, får du et nytt.
-- Melder noen fra, lagres et merke regnet ut av nummeret, merket til den som meldte fra, rommet, tiden og grunnen, i 90 dager som før. I tillegg husker fordeleren de to merkene i ett døgn for å telle.
-- Har tre ulike spillere meldt fra om den samme på ett døgn, er den ute av den åpne lobbyen i et døgn. Nummer som er yngre enn ti minutter, teller ikke. Merket til den som er ute, slettes når døgnet er over, senest en time etterpå.
+- Melder noen fra, lagres et merke regnet ut av nummeret, merket til den som meldte fra, rommet, tiden og grunnen, i 90 dager som før. Var det tale, lagres også det siste minuttet den meldte sa, i 30 dager. Den som meldte fra, er ikke med i opptaket. I tillegg husker fordeleren de to merkene i ett døgn for å telle.
+- Har tre ulike spillere meldt fra om den samme på ett døgn, er den ute av de åpne stedene i et døgn. Neste gang er det en uke, og den tredje gangen for godt. Etter hver gang må det tre nye meldinger til. Nummer som er yngre enn ti minutter, teller ikke. Merket og tallet på ganger huskes i et år, og for godt når den er ute for godt. Sletter noen nettleserdataene, får de et nytt nummer og slipper inn igjen. Det kan vi ikke hindre uten konto.
 - Fordeleren vet hvor mange det er i hvert rom, og ikke hvem.
 - Steng ute noen for godt ved å legge merket (`mot` i meldingen) inn i `STENGT`.
 
@@ -44,11 +61,11 @@ Gjenstår: prøving av e-posten, og prøving på den ekte tjenesten og i ekte br
 
 ## Personvern
 
-- Rommet lagrer ingenting, bortsett fra når noen melder fra om en spiller, se under. Mens man er inne, husker rommet plassen, apen, hatten og klærne. Når den siste går, er alt borte.
+- Rommet med kode lagrer ingenting, bortsett fra når noen melder fra om en spiller, se under. Mens man er inne, husker rommet plassen, apen, hatten og klærne. Når den siste går, er alt borte.
 - Rommene legges i EU. Cloudflare ser IP-adressen når noen kobler til. Hos oss brukes den bare til å telle forsøk i ett minutt.
 - Før den åpnes for andre enn familien: få den med i personvernerklæringen, sammen med topplista.
 
-## Prating
+## Prating med venner
 
 Lyden går gjennom det samme rommet som alt annet, i pakker på 60 millisekunder (Opus, 24 kbit i sekundet). Ingen kobler seg til hverandre, så IP-adressene er skjult også her. Pakkene sendes rett videre og lagres aldri, verken her eller i brillene.
 

@@ -8,7 +8,7 @@ import { receive } from './overfor.js';
 import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
 import { KeyBar } from './tastatur.js';
-import { voiceSwitch } from './tale-side.js';
+import { meetSwitch, voiceSwitch } from './tale-side.js';
 
 isNew(); // spørres før spillet lagrer noe annet
 
@@ -341,6 +341,7 @@ async function fetchModes() {
 }
 
 voiceSwitch($('voice'), $('voicepanel'));
+meetSwitch($('meet'), $('voicepanel'));
 
 $('guest').addEventListener('click', () => { letGuestIn(); fetchModes(); });
 
