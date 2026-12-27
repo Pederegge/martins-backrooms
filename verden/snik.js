@@ -198,7 +198,7 @@ export class Watch extends Guard {
   look(want, delta, quick) { this.heading += wrap(want - this.heading) * Math.min(1, delta * quick); }
 
   // known er der de tror du er, og lost sekunder siden noen så deg.
-  update(delta, head, { alarm = false, chase = false, known = null, lost = 0, haste = 1 } = {}) {
+  update(delta, head, { alarm = false, chase = false, known = null, lost = 0 } = {}) {
     if (this.state === 'borte') {
       this.fan.mesh.visible = false;
       this.rested += delta;
@@ -239,7 +239,7 @@ export class Watch extends Guard {
       const goal = this.lure ?? known ?? head;
       if (flat(this, goal) > 0.9) {
         if (this.doing !== 'Jakt') this.play('Jakt', { fade: 0.2, speed: 0.8 });
-        if (!this.walk(delta, goal, haste * (this.lure ? RUSH * 0.7 : RUSH))) this.lure = this.somewhere(known);
+        if (!this.walk(delta, goal, this.lure ? RUSH * 0.7 : RUSH)) this.lure = this.somewhere(known);
         this.there = 0;
       } else if (lost > 0.3) {
         // Framme, og du er ikke der. Den ser seg rundt og prøver et sted i nærheten.
