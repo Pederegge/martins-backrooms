@@ -7,7 +7,7 @@ const [DAY, SUNSET, NIGHT, DAWN] = [80, 46, 70, 22]; // sekunder. Den første da
 const AGAIN = 40;      // har du vært ute om natta før, er det så lenge til sola begynner å gå ned
 const EARLY = 8;       // himmelen begynner så smått å skifte farge så lenge før dagen er over
 const DOWN = 0.8;      // og så stor del av solnedgangen er gått når det er helt natt
-const [SKIP, HASTE] = [12, 1.8]; // når noe får sola til å gå ned, går resten av dagen så fort, og selve solnedgangen så fort
+const [SKIP, HASTE] = [4, 1.2]; // rolig nok til at du rekker å se deg om, også rett etter at du er tatt. Når noe får sola til å gå ned, går resten av dagen så fort, og selve solnedgangen så fort
 const AROUND = DAY + SUNSET + NIGHT + DAWN;
 // Lyset ute er bakt som skumring. Dette er hva det ganges med når sola er oppe, når den går ned og om natta.
 const NOON = [2.45, 2.25, 1.8];
