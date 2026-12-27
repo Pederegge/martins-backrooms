@@ -52,7 +52,7 @@ export class Rides {
   update(delta) {
     const { game } = this;
     this.wait = Math.max(0, this.wait - delta);
-    if (game.trip) { this.stop(); return; }
+    if (game.trip || this.chapter.story) { this.stop(); return; } // slår du på gongen igjen, er det historien som gjelder
     if (this.on) { this.ride(delta); return; }
     const { held } = game.slings ?? {};
     // I tauet som snurrer lukker kanten av synsfeltet seg med farten. Det er det som holder kvalmen borte.

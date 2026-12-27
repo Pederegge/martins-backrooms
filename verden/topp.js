@@ -106,7 +106,7 @@ export class Treetop {
       if (head.y - this.bane.floorFor(head.x, head.z, head.y) < 1.2 && head.y < RISE - 3) { this.swap(false); return; } // du står trygt på bakken
       if (this.through(head.x, head.z)) { this.rustle(game.swims ? 1.2 : 0.5); this.swap(false); return; }
       this.rustle(1.2);
-      if (!chapter.rides) { chapter.fall(); return; } // mens historien begynner, tar løvet imot deg, og du står der du sto
+      if (!chapter.rides || chapter.story) { chapter.fall(); return; } // mens historien går, tar løvet imot deg, og du står der du sto
       this.swap(false); // ellers faller du helt ned, se villstup.js
       return;
     } else if (head.y < RISE - 3 && !this.arrive) { this.swap(false); return; } // du reiste et annet sted
