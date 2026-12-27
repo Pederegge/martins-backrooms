@@ -10,6 +10,11 @@ const BLACK = 0.97;          // så tett må mørket være
 export class WaitingLights {
   constructor(game) {
     this.game = game;
+    this.dark = 0;
+  }
+
+  // Lages første gang det blir svart lenge, så ingen betaler for dem før de trengs.
+  light() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * MANY), 3));
     g.setAttribute('seed', new THREE.BufferAttribute(Float32Array.from({ length: 4 * MANY }, (_, i) => ((i + 1) * 0.754877666 + (i % 4) * 0.569840291 * (i >> 2)) % 1), 4));
@@ -40,14 +45,16 @@ export class WaitingLights {
     this.mesh.renderOrder = 991; // over sløret
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
-    this.dark = 0;
-    game.scene.add(this.mesh);
+    this.game.scene.add(this.mesh);
   }
 
   update(delta) {
-    const { game: { veil, words, quest, head }, mesh, uniforms } = this;
+    const { veil, words, quest, head } = this.game;
     const black = veil.visible && veil.material.opacity > BLACK && !words.visible && !quest?.finale?.board;
     this.dark = black ? this.dark + delta : 0;
+    if (this.dark > LATE && !this.mesh) this.light();
+    const { mesh, uniforms } = this;
+    if (!mesh) return;
     if (black && !mesh.visible && this.dark > LATE) { mesh.position.copy(head); mesh.visible = true; }
     if (!mesh.visible) return;
     if (mesh.position.distanceTo(head) > 1) mesh.position.copy(head); // du er flyttet mens det var mørkt
