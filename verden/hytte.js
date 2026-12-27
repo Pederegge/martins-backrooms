@@ -41,6 +41,12 @@ const FIRST = [['gulv', 12, 32, 2, 0], ['gulv', 13, 32, 2, 0], ['gulv', 12, 33, 
 // Den første utgaven lagret plassen på byggeplassen, og hadde to meter mellom høydene.
 const moved = ([kind, i, j, k, d]) => [kind, i + GLADE.x / T, j + GLADE.z / T, k * 2, d];
 
+// Basen som er lagret, eller den man begynner med.
+export function stored(first = FIRST) {
+  const saved = read(STORE);
+  return { v: 2, parts: Array.isArray(saved?.parts) ? saved.parts.filter((p) => Array.isArray(p) && p.length === 5).map((p) => (saved.v === 2 ? p : moved(p))) : first };
+}
+
 // Steder som må være åpne: porten hjem, bålet og gongen. x, z og hvor langt unna.
 const CLEAR = [[77, 93, 3.4], [77, 85, 2.6], [FIRE.x, FIRE.z, 2.6], [GONG.x, GONG.z, 1.8]];
 const STATIC = new Set(PIECES);
@@ -66,7 +72,7 @@ export class Hut {
   // stuff er det man har samlet, med stock, has, pay og give. kept: false betyr at basen ikke lagres, first er den man begynner med, og clear stedene som må være åpne.
   constructor(chapter, bananas, stuff, { kept = true, first = FIRST, clear = CLEAR } = {}) {
     const { game, bane } = chapter;
-    Object.assign(this, { chapter, game, bane, bananas, stuff, kept, clear, parts: new Map(), power: new Map(), falling: [], on: false, chosen: 0, twist: 0, swings: [], lights: [], recent: {}, onChange: null, time: 0, wait: 0, since: 0 });
+    Object.assign(this, { chapter, game, bane, bananas, stuff, kept, clear, parts: new Map(), power: new Map(), falling: [], on: false, chosen: 0, twist: 0, swings: [], lights: [], recent: {}, onChange: null, may: null, time: 0, wait: 0, since: 0 });
     this.group = new THREE.Group();
     chapter.group.add(this.group);
     this.material = rich(gritMany(bane.scenery.plank, { pale: 0.84, bright: 3.1 }), { relief: 0.02, moss: 0.05, worn: 0.25 });
@@ -89,8 +95,7 @@ export class Hut {
     this.ghost = this.phantom();
     this.board = new Board(bane.scenery.renderer, this.kinds);
     this.group.add(this.board.mesh);
-    const saved = kept ? read(STORE) : null;
-    const list = Array.isArray(saved?.parts) ? saved.parts.filter((p) => Array.isArray(p) && p.length === 5).map((p) => (saved.v === 2 ? p : moved(p))).filter((p) => this.sound(p)) : first;
+    const list = kept ? stored(first).parts.filter((p) => this.sound(p)) : first;
     for (const p of list.slice(0, MOST)) this.put([...p]);
     this.weigh();
     // Det som sto fra før vi fikk styrke, blir stående.
@@ -680,7 +685,7 @@ export class Hut {
     if (held && !paint) return true;
     if (!this.open(this.chosen)) { if (!held) game.say(`Find ${need} golden coconuts first!`, 2.5); return true; }
     if (this.parts.size >= MOST) { if (!held) game.say('Your base is full!', 2.5); return true; }
-    if (!spot || !this.fits(spot)) return true;
+    if (!spot || !this.fits(spot) || this.may?.() === false) return true;
     if (!this.stuff.pay(cost)) { if (!held) { game.sound?.once('knapp'); game.shudder?.(0.2, 60, 'R'); this.short = this.time + 0.5; this.stuff.lacks(cost); } return true; }
     const part = spot.slice(0, 5);
     this.put(part, true);
@@ -705,7 +710,7 @@ export class Hut {
     const { game } = this;
     const [from, way] = this.sight();
     const part = from && this.struck(from, way);
-    if (!part) return true;
+    if (!part || this.may?.(part) === false) return true;
     const [x, y, z] = this.middle(part);
     this.drop(part);
     this.stuff.give(PART[part[0]].cost);
@@ -765,6 +770,7 @@ export class Hut {
 
   // --- Når noen andre bygger på det samme ---
   // onChange(endring) kalles når noe blir endret her: { do: 'add', part }, { do: 'drop', id }, { do: 'hurt', id, hurt } eller { do: 'use', id, open }.
+  // may(del) svarer om man får sette opp, eller ta ned den delen. byggnett.js bruker dette.
   // id er tallet for plassen. Det som raser fordi det mistet støtten, regner alle ut selv.
 
   idOf(part) { return slotOf(part); }
@@ -794,6 +800,9 @@ export class Hut {
 
   // Hele byggverket, slik det kan sendes og lagres.
   dump() { return { v: 2, parts: [...this.parts.values()].map((p) => p.slice(0, 5)) }; }
+
+  // Den som ligger lagret på brillene, uansett hva som står her nå.
+  saved() { return stored(); }
 
   load(data) {
     if (data?.v !== 2 || !Array.isArray(data.parts)) return false;
