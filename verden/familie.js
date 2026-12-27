@@ -10,5 +10,14 @@ export const FAMILY = (() => {
   } catch { return asked; }
 })();
 
+// Admin kan gå gjennom speilet i lobbyen. Åpne siden med ?admin én gang, så husker brillene det. Har du brukt datamaskinen der inne før, er du det alt.
+const CHIEF = 'chimps.admin';
+export const ADMIN = (() => {
+  try {
+    if (new URLSearchParams(location.search).has('admin')) localStorage.setItem(CHIEF, '1');
+    return Boolean(localStorage.getItem(CHIEF) ?? localStorage.getItem('chimps.owner'));
+  } catch { return false; }
+})();
+
 // Adressen til en tjeneste, eller '' hos alle andre. Da er tjenesten av, og ingenting sendes.
 export const familyOnly = (address) => (FAMILY ? address : '');

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
+import { ADMIN } from './familie.js';
 import { ApeWall } from './figurrom.js';
 import { BanHammer } from './hammer.js';
 import { Shop } from './butikk.js';
@@ -307,6 +308,7 @@ export class Lobby {
     this.boards = [];
     const { x, y, turn = 0 } = bane.things.find((t) => t.type === 'speil');
     this.group.rotation.y = -turn * (Math.PI / 2);
+    if (!ADMIN) bane.seal(turn % 2 === 1, turn === 1 ? x + 1 : x, turn === 2 ? y + 1 : y); // bare admin går gjennom speilet
     this.group.position.set((x + 0.5) * CELL, 0, (y + 0.5) * CELL);
     this.group.translateZ(-CELL / 2);
     this.group.updateMatrixWorld(true);
