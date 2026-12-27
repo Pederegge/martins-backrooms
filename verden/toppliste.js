@@ -1,7 +1,7 @@
 // De beste rundene i hver modus, og tavla i lobbyen som viser hvem som leder.
 // Listene ligger bare på enheten. Hver runde har de tre bokstavene til den som spilte, se navn.js, og ansiktet til apen som ble brukt.
 import * as THREE from 'three';
-import { APES, chosenApe } from '../monstre/valgt.js';
+import { APES, homeApe } from '../monstre/valgt.js';
 import { CELL } from './bane.js';
 import { PLACES } from './lagret.js';
 import { BOSSES, CATCH, DEEPER, DUEL_NAME, ORDER } from './lett.js';
@@ -100,7 +100,7 @@ export function enter(key, round) {
   if (!good(round)) return 0;
   const [first] = topOf(key);
   reward(key, round, Boolean(first) && order(round, first) < 0);
-  const row = { ...round, ape: chosenApe(), at: Date.now() };
+  const row = { ...round, ape: homeApe(), at: Date.now() };
   const rows = [...topOf(key), row].sort(order).slice(0, KEEP);
   const place = rows.indexOf(row) + 1;
   if (!place) return 0;

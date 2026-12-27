@@ -5,7 +5,7 @@ import { CELL, cellIndex } from '../verden/bane.js';
 import { EYES } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
 import { dropFigure, loadFigure } from './figur.js';
-import { apeFile } from './valgt.js';
+import { apeFile, goingTo } from './valgt.js';
 import { PowerHelp } from '../verden/evnehjelp.js';
 import { ClimbMarks } from '../verden/klatremerker.js';
 import { KeyShow } from '../verden/knappvis.js';
@@ -198,6 +198,7 @@ export class HuntGame extends FightGame {
 
   async open(bane) {
     const far = bane.things.some((t) => t.type === 'romvesen');
+    goingTo(bane.key);
     const danger = bane.settings.danger ?? 0;
     const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y) && t.kind !== 'aal').slice(0, MONSTERS[bane.key] ?? MOST);
     const sea = bane.sea; // i havet er det bare ålen
