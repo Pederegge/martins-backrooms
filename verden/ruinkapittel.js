@@ -44,7 +44,7 @@ export class City {
     this.far = game.camera.far;
     game.camera.far = FAR;
     game.camera.updateProjectionMatrix();
-    bane.eyes = () => game.head.y;
+    bane.eyes = () => game.aloft;
     bane.arrival = null;
     bane.air = 'by';
     bane.gate(true);

@@ -62,7 +62,7 @@ export class Island {
     this.far = game.camera.far;
     game.camera.far = 320;
     game.camera.updateProjectionMatrix();
-    bane.eyes = () => game.head.y;
+    bane.eyes = () => game.aloft;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     this.film = !quest.visit; // først ser du Pip i buret
