@@ -277,7 +277,7 @@ export class Intro extends Film {
     if (this.over) return;
     this.over = true;
     localStorage.setItem(SEEN, '1');
-    this.game.wake();
+    if (!this.game.quest.discover(() => this.game.wake())) this.game.wake();
   }
 
   // Ut i den store jungelen, for den som har låst den opp.

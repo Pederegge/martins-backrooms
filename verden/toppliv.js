@@ -144,7 +144,7 @@ class Encore {
     const { game } = this;
     this.over = true;
     this.chapter.empty();
-    game.whisk({ to: 'martins-kart', dark: true, ...more });
+    game.whisk({ to: 'martins-kart', dark: true, finds: true, ...more });
   }
 
   leave() { this.summit.quiet(); this.game.wordsAt = undefined; this.game.beckon = null; }

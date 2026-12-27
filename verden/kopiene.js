@@ -23,6 +23,7 @@ import { LAMP } from './teknikk.js';
 import { Hunter, CHOICES } from '../monstre/jeger.js';
 import { Voice } from '../monstre/stemme.js';
 import { shuffled } from './smaatt.js';
+import { Blackout } from './kopimorke.js';
 import { HandMarks, trail } from './haandmerker.js';
 
 const GATE = { x: 16, y: 21 };
@@ -154,6 +155,7 @@ export class Copies {
     readyVoices(game);
     game.sound.prepare('apeop-kiki', 'metall', 'horn', 'alarm');
     this.kiki = new KikiRoom(this);
+    this.dusk = new Blackout(this);
     prepare().catch(() => {}); // sier fra selv hvis den mangler
     bane.freeze();
     loadApes().then((file) => { if (!this.gone) this.fill(file); }).catch((error) => { console.error(error); game.onTrouble(error); });
@@ -284,6 +286,7 @@ export class Copies {
       room.group.visible = far < SHOWN;
       if (room.group.visible || room.booths.some((b) => b.open && !b.loose && !b.friend)) this.watch(delta, room, hands, far);
     }
+    this.dusk.update(delta);
     if (this.taken) { this.kiki.update(delta); this.taken.update(delta); return; }
     if (this.bold !== undefined) this.stand(delta);
     this.kiki.update(delta);
@@ -364,6 +367,16 @@ export class Copies {
     const near = Math.hypot(middle.x - head.x, middle.z - head.z);
     const t = this.time + b.offset;
     if (b.clap && this.reply(delta, b)) return;
+    const press = this.dusk.press(room, b);
+    if (press > 0.02 || b.pressed) {
+      // Helt inntil glasset, med hendene på det.
+      b.pressed = press > 0.02;
+      const [ox, oz] = [Math.sin(b.heading), Math.cos(b.heading)];
+      Object.assign(ape, { x: middle.x + 0.42 * press * ox, z: middle.z + 0.42 * press * oz });
+      const s = BO.size;
+      ape.update(delta, head, { look: head, mood: 'grin', roll: 0.3 * press * Math.sin(b.offset), hands: press > 0.3 ? { L: ape.spot(0.34 * s, 0.95 * s, 0.4 * s), R: ape.spot(-0.34 * s, 0.95 * s, 0.4 * s) } : null });
+      return;
+    }
     if (room.i === 2 && !b.real) {
       // Som i et speil: hodet, hendene og stedet du står.
       const side = clamp((head.x - middle.x) * 0.16, -0.38, 0.38);
@@ -788,6 +801,7 @@ export class Copies {
     this.gone = true;
     this.taken?.dispose();
     this.kiki.dispose();
+    this.dusk.dispose();
     this.beam.dispose();
     const { game } = this;
     this.quest.stage = undefined;
