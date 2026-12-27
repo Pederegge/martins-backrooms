@@ -85,6 +85,7 @@ export class Help {
     const { chapter, dive, clues } = quest;
     if (this.gasping) return dive.springs.map(([x, z]) => new THREE.Vector3(x, WELL, z));
     const gates = () => bane.things.filter((t) => t.type === 'portal' && (t.locked || (quest.core && !quest.table))).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
+    if (chapter?.refuge) return [chapter.refuge]; // titanen jager deg, og da er det bare taket som gjelder
     if (chapter) return chapter.found ? gates() : chapter.wanted ?? [];
     const stone = quest.fight?.state === 'sverd' && this.game.sword?.stone;
     if (stone) return [stone.clone().setY(stone.y + 0.8)];
@@ -137,10 +138,15 @@ export class Help {
     const found = `${goals.length},${quest.visited?.size}`;
     if (found !== this.found) Object.assign(this, { found, still: this.still === Infinity ? Infinity : 0, left: Math.min(this.left, 1) });
     const { gasping } = this;
+    const flees = Boolean(quest.chapter?.refuge);
+    if (this.flees && !flees) Object.assign(this, { left: 0, still: this.rested }); // du er under taket
+    if (flees && !this.flees) this.rested = this.still;
+    this.flees = flees;
+    if (flees && !this.left) this.still = Infinity;
     const hunted = game.feeling?.hunted && !quest.dive; // i havet er det alltid noe etter deg
     const guides = Boolean(quest.table) || quest.bane.key === 'kopiene'; // i ganger der alt ser likt ut, flyr Mango foran deg også når du løper for livet
     const fled = Boolean(quest.seized?.flees); // vakten løper med Kiki, og ingenting jager deg
-    const scared = hunted && !fled && (!guides || this.barred());
+    const scared = hunted && !fled && !flees && (!guides || this.barred());
     if (hunted && guides && !this.left && goals.length && !quest.seized?.leads) this.still = Infinity;
     if (gasping && !this.left) this.still = Infinity;
     const always = quest.needs ? ABOARD : quest.bane.key === 'kopiene' ? COPIED : 0;
@@ -151,12 +157,12 @@ export class Help {
     else if (goals.length && !scared && !game.asleep) this.still += delta;
     if (!this.left) {
       this.lead = null;
-      if (this.still < waits || scared || (game.note.visible && !gasping && !fled)) return;
+      if (this.still < waits || scared || (game.note.visible && !gasping && !fled && !flees)) return;
       this.choose(goals);
       this.still = waits - (always || Math.min(AGAIN, waits + SHOWN));
-      if (!this.goal || this.goal.distanceTo(game.head) < FOUND + 1) return; // du står ved det allerede
+      if (!this.goal || this.goal.distanceTo(game.head) < (flees ? 0.5 : FOUND + 1)) return; // du står ved det allerede
       Object.assign(this, { left: SHOWN, led: 0, near: Infinity, hinted: true });
-      if (this.asks++) game.mate?.chirp(); else game.say('Follow me!', 2.5);
+      if (flees) game.mate?.chirp(); else if (this.asks++) game.mate?.chirp(); else game.say('Follow me!', 2.5);
     }
     this.left = Math.max(0, this.left - delta);
     this.led += delta;
