@@ -1,14 +1,14 @@
 // Øvelsene i jungelen: en banan å ta, og to lysende hender som viser hvordan du beveger deg.
 import * as THREE from 'three';
-import { LOG, TREE } from './jungel.js';
+import { CURTAIN, LOG } from './jungel.js';
 import { isOpen } from './laaser.js';
 import { GLOWING, canvasTexture, shader, solid } from './kosmos.js';
 import { Buttons } from './knapper.js';
 import { ghost, handShape } from './viserhender.js';
 
 const PATIENCE = [20, 12, 22, 26]; // sekunder før du får gå videre uten bananen
-const AFTER = 0.2;             // sekunder etter at du er oppe i løvet, før dere er på toppen
-const LEAVES = 2.3;            // så høyt må øynene dine opp fra bakken før løvet lukker seg rundt deg
+const PRESSES = 45;            // og så lenge venter den i brillene på at du trykker på hoppeknappen
+const AFTER = 0.1;             // sekunder etter at du er framme ved løvet, før det lukker seg rundt deg
 const ANSWER = 25;             // svarer du ikke, begynner øvelsene
 // Det første du velger når du ikke er ny. go er dit du skal: turen med vennene dine, den store jungelen eller rett til lobbyen.
 const CHOICES = [
@@ -26,8 +26,8 @@ const smooth = THREE.MathUtils.smoothstep;
 const LESSONS = [
   { show: 'walk', x: 31.4, z: 45.9, up: 0.75, vr: 'Pull yourself forward\nwith your hands!', screen: 'W A S D to walk' },
   { show: 'fast', x: 31, z: LOG + 1.9, up: 0.75, vr: 'Faster!\nLeft, right, left, right.', screen: 'Hold SHIFT to run' },
-  { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Push down with both hands!', screen: 'V to jump' },
-  { show: 'climb', x: TREE.x, z: TREE.z + TREE.r + 0.3, up: 2.9, vr: 'Up to the top with Pip!\nSqueeze and pull.', screen: 'Up to the top with Pip!\nHold V to climb.' },
+  { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Press B to jump\nover the log!', screen: 'V to jump' },
+  { show: 'walk', x: 31, z: CURTAIN, up: 0.75, vr: 'Through the leaves!', screen: 'Through the leaves!' },
 ];
 
 function bananaShape() {
@@ -143,10 +143,6 @@ export class Lessons {
     this.board.removeFromParent();
     this.choice = null;
   }
-
-  // Er det nå du skal opp i treet? Du faller ikke ned igjen mens det blir mørkt.
-  get climbs() { return !this.hold && !this.choice && this.now >= LESSONS.length - 1; }
-
   get done() { return this.now >= LESSONS.length && this.free > AFTER; }
 
   spot(l = LESSONS[this.now]) { return new THREE.Vector3(l.x, this.bane.earthAt(l.x, l.z) + l.up, l.z); }
@@ -168,9 +164,14 @@ export class Lessons {
     this.banana.rotation.set(0.3, this.clock * 1.4, 0.2);
     this.halo.position.copy(this.banana.position);
     this.halo.lookAt(game.head);
-    this.show(l, at);
+    const button = l.show === 'push' && game.inVR; // ett trykk på knappen, og da skal du ikke se på noe annet enn den
+    for (const hand of this.hands) hand.visible = !button;
+    if (button) {
+      this.leaps ??= game.arms.jumps ?? 0;
+      if ((game.arms.jumps ?? 0) === this.leaps) { game.keyshow?.need('b', 'R'); if (this.time < PRESSES) return; }
+    } else this.show(l, at);
     const hands = Object.values(game.hands()).map((h) => h.position);
-    const got = l.show === 'climb' ? game.head.y > this.bane.earthAt(l.x, l.z) + LEAVES : game.head.distanceTo(at) < 0.8 || game.head.z < l.z - PAST || hands.some((h) => h.distanceTo(at) < 0.38);
+    const got = game.head.distanceTo(at) < 0.8 || game.head.z < l.z - PAST || hands.some((h) => h.distanceTo(at) < 0.38);
     if (!got && this.time < PATIENCE[this.now]) return;
     if (got) {
       this.eaten++;
@@ -211,14 +212,6 @@ export class Lessons {
         const front = Math.sign(head.z - LOG) || 1;
         put(hand, side * 0.3, 0, 0, -0.5 * (1 - down), new THREE.Vector3(at.x, 0, LOG + 0.1 * front));
         hand.position.y = 0.5 + 0.5 * (1 - down);
-      } else {
-        const u = (t * 0.55 + i * 0.5) % 1;
-        const pull = u < 0.55 ? smooth(u, 0, 0.55) : 1 - smooth(u, 0.55, 1);
-        const out = u < 0.55 ? 0 : Math.sin(((u - 0.55) / 0.45) * Math.PI);
-        const low = this.bane.earthAt(TREE.x, TREE.z);
-        put(hand, side * 0.26, 0, TREE.r + 0.1 + 0.16 * out, 1.35, new THREE.Vector3(TREE.x, 0, TREE.z));
-        const reach = Math.min(3.4, Math.max(1.5, head.y - low + 0.75));
-        hand.position.y = low + reach - 0.75 * pull;
       }
     });
   }

@@ -15,6 +15,7 @@ const DOTS = 768;
 const AWAY = 0.52;       // så langt foran deg står det
 const LEAVES = 1.9;      // går du lenger unna enn dette, lukkes det
 const WAITS = 40;        // sekunder før det gir seg
+const LATEST = 3;        // sekunder det venter på at beskjeden skal bli borte
 const GOLD = '#ffc94d';
 
 function read() {
@@ -49,7 +50,7 @@ export const signing = () => Boolean(panel);
 
 // Kalles i hvert bilde når du kan bevege deg.
 export function signIn(game, delta) {
-  if (waiting) {
+  if (waiting && (!game.note?.visible || (waiting.late = (waiting.late ?? 0) + delta) > LATEST)) { // beskjeden om runden skal ikke ligge over bokstavene
     panel?.dispose();
     panel = new Signer(game, waiting);
     waiting = null;
@@ -94,6 +95,7 @@ class Signer {
     this.mesh.position.set(head.x + Math.sin(way) * AWAY, head.y - 0.06, head.z + Math.cos(way) * AWAY);
     this.mesh.rotation.set(-0.12, way + Math.PI, 0, 'YXZ');
     this.mesh.scale.setScalar(0.01);
+    if (game.note?.visible) game.noteLeft = Math.min(game.noteLeft, 0.2);
     this.show(this.recent.length ? 'pick' : 'type');
     game.scene.add(this.mesh);
     game.cold = true;

@@ -30,3 +30,10 @@ Nytt som kan samles, trenger en linje i `verden/samlebok-liste.js` og et bilde f
 
 ## Skjønner en ny spiller banen?
 `blind/` har testspillere som ikke kjenner fasiten. Roboten som bare følger Mango, er med i sperren. Agentene som spiller blindt, startes for hånd når en bane er ny eller oppgaven er endret. Se `blind/LESMEG.md`.
+
+## Sitter noen fast?
+
+- `blind/fremme.cjs <bane> [oppsett] [frø]`: kan alt du skal hente, nås? Er med i sperren, med fire oppsett på hver bane.
+- `blind/dytt.cjs <bane>`: blir du kastet eller sittende fast langs noen kant?
+- `blind/usynlig.cjs <bane>`: stoppes du av noe som ikke er tegnet? `BILDE=<mappe>` lager bilder. Det som er for langt unna spilleren, tegnes ikke, så se på bildene før du tror på tallet.
+- `blind/pause.cjs <bane>`: virker alle valgene i pausemenyen, uten at noe går tapt?

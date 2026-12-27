@@ -3,7 +3,11 @@ import * as THREE from 'three';
 import { shared } from './flater.js';
 import { smooth } from './smaatt.js';
 
-const [DAY, SUNSET, NIGHT, DAWN] = [30, 14, 70, 14]; // sekunder
+const [DAY, SUNSET, NIGHT, DAWN] = [80, 46, 70, 22]; // sekunder. Den første dagen er lang, så du rekker å bli kjent her
+const AGAIN = 40;      // har du vært ute om natta før, er det så lenge til sola begynner å gå ned
+const EARLY = 8;       // himmelen begynner så smått å skifte farge så lenge før dagen er over
+const DOWN = 0.8;      // og så stor del av solnedgangen er gått når det er helt natt
+const [SKIP, HASTE] = [4, 1.2]; // rolig nok til at du rekker å se deg om, også rett etter at du er tatt. Når noe får sola til å gå ned, går resten av dagen så fort, og selve solnedgangen så fort
 const AROUND = DAY + SUNSET + NIGHT + DAWN;
 // Lyset ute er bakt som skumring. Dette er hva det ganges med når sola er oppe, når den går ned og om natta.
 const NOON = [2.45, 2.25, 1.8];
@@ -31,17 +35,23 @@ export class DayAndNight {
     if (!this.outdoors) { this.day = 0; this.low = 1; return; }
     const t = this.time % AROUND;
     const dawn = t - DAY - SUNSET - NIGHT;
-    this.low = dawn > 0 ? 1 - smooth(0, DAWN, dawn) : smooth(DAY - 8, DAY + SUNSET * 0.8, t);
+    this.low = dawn > 0 ? 1 - smooth(0, DAWN, dawn) : smooth(DAY - EARLY, DAY + SUNSET * DOWN, t);
     this.night = smooth(0.62, 1, this.low);
     this.day = 1 - this.night;
   }
 
   // Sola går ned nå, og natta varer til kartet begynner igjen.
-  fall() { this.falling = true; }
+  fall() {
+    if (this.falling) return;
+    this.falling = true;
+    // Er det på vei til å bli dag, snur det der det er.
+    const dawn = (this.time % AROUND) - DAY - SUNSET - NIGHT;
+    if (dawn > 0) this.time = DAY - EARLY + (1 - dawn / DAWN) * (SUNSET * DOWN + EARLY);
+  }
 
   reset() {
     this.falling = false;
-    this.time = 0;
+    this.time = this.dark ? DAY - AGAIN : 0;
     this.work();
     this.use();
   }
@@ -50,8 +60,9 @@ export class DayAndNight {
     const t = this.time % AROUND;
     if (this.always) this.time = 0;
     else if (!this.falling) this.time += delta;
-    else if (t < DAY + SUNSET || t > DAY + SUNSET + NIGHT) this.time += delta * 12;
+    else if (t < DAY + SUNSET) this.time += delta * (t < DAY - EARLY ? SKIP : HASTE);
     this.work();
+    this.dark ||= this.night > 0.9;
     this.use();
   }
 

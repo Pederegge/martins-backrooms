@@ -75,7 +75,7 @@ export class Taken {
     for (const m of game.monsters) if (m.hunter && m.root.visible) m.hunter.stun = Math.max(m.hunter.stun, 0.4); // ingenting tar deg mens du ser på
     const near = Math.hypot(kiki.x - head.x, kiki.z - head.z);
     if (this.state === 'bæres') {
-      this.far -= (near < RUSH ? RUNS : WALKS) * delta;
+      this.far -= (near < RUSH || this.hurry ? RUNS : WALKS) * delta;
       this.step = (this.step ?? 0) - delta;
       if (this.step < 0) { this.step = 0.5; this.noise('steg', this.at(this.far), { level: 1.1, rate: 0.7, reach: 7 }); }
       if (this.far <= -0.1) {
@@ -128,7 +128,7 @@ export class Taken {
     kiki.update(delta, head, { look: head, mood: 'horror', hands: { L: reach(1), R: holds && pull < 0.5 ? edge(-1) : reach(-1) } });
     // Porten lyser bak henne, så uten et lys forfra er hun bare en skygge.
     for (const [figure, much] of [[kiki.figure, 1], [guard, 0.35]]) {
-      figure.uniforms.uLamp.value.set(0.85, 0.9, 0.8).multiplyScalar(much);
+      figure.uniforms.uLamp.value.set(0.85, 0.9, 0.8).multiplyScalar(much * (this.flees ? 0.55 : 1)); // ute i de mørke gangene blender det ellers
       figure.uniforms.uLampAt.value.set(kiki.x + 1.3 * out.x, gate.y + 2.1, kiki.z + 1.3 * out.z);
     }
     kiki.root.scale.setScalar(FRIENDS[1].size * (1 - 0.75 * pull));

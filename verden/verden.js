@@ -262,7 +262,7 @@ function slantedWall(parts, bane, x, y, cut) {
 // Høydene der en vegg deles opp. Den går helt ned til bunnen av vann og hull.
 const STEPS = [-SEA, -12, -HOLE, -6, -4, -2.6, -1.9, -1.3, -0.8, -0.38];
 // Over havet er det ingen vegger, bare mørke.
-const wallRows = (bane, x, y) => (bane.depthAt(x, y) === SEA ? [...STEPS, 0] : [...STEPS.filter((s) => s >= -bane.depthAt(x, y) && s < 0), ...(bane.airAt(x, y) ? UP : [LID]), ...(!bane.airAt(x, y) || [GRASS, HOUSE, SAND, LOBBY].includes(bane.floorAt(x, y)) ? [] : CROWN)]);
+const wallRows = (bane, x, y) => (bane.depthAt(x, y) === SEA ? [...STEPS, -0.07] : [...STEPS.filter((s) => s >= -bane.depthAt(x, y) && s < 0), ...(bane.airAt(x, y) ? UP : [LID]), ...(!bane.airAt(x, y) || [GRASS, HOUSE, SAND, LOBBY].includes(bane.floorAt(x, y)) ? [] : CROWN)]);
 // Mørkere øverst: litt under et tak, og helt svart der det ikke er noe tak.
 const upwards = (v, rows) => (rows.at(-1) > HEIGHT ? 1 - smooth(1.7, CROWN[1], v) : 0.68 + 0.32 * smooth(0, 0.5, HEIGHT - v));
 // Nede i et hull blir det helt svart.
@@ -597,7 +597,7 @@ export async function buildWorld(bane, renderer) {
 
   const outside = bane.floor.includes(GRASS);
   const watchers = new Watchers(bane.key ? (outside ? 6 : 5) : Math.min(6, 2 + bane.things.filter((t) => t.type === 'oyne').length), outside ? 1.5 : 1);
-  if (!bane.friendly) group.add(watchers.mesh);
+  if (!bane.friendly && !bane.sea) group.add(watchers.mesh); // over havet hang de midt på himmelen
   let lamps = null;
   const [glow, pools] = [glowMap(bane), poolMap(bane)];
   if (bane.water.some((w) => w === 1 || w === 2 || w === 4)) lamps = lampMap(bane);
@@ -642,6 +642,7 @@ export async function buildWorld(bane, renderer) {
     fittings,
     // 0 når det er dag ute, og 1 når det er natt. Inne er det alltid natt.
     get night() { return sun.night; },
+    get low() { return sun.low; }, // hvor langt sola har gått ned, fra 0 til 1
     // Alarmen, med alt lyset på. I arenaen begynner den når illusjonen faller.
     setAlarm(on) { alarm.goal = on ? 1 : 0; if (!on) alarm.level = 0; },
     get alarm() { return alarm.level; },

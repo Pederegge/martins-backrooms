@@ -9,7 +9,7 @@ import { isOpen } from './laaser.js';
 import { TOTAL, foundAll } from './nuggets.js';
 import * as sums from './samlet.js';
 import { EXTRAS, LISTS, scoreOf, worth } from './satser.js';
-import { SLOTS, goodOf } from './varer.js';
+import { GOODS, SLOTS, goodOf } from './varer.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.poeng${TESTING ? '.test' : ''}`;
@@ -36,7 +36,7 @@ function read() {
   mine = {
     points: s ? Math.floor(number(s.points)) : GIFT,
     owned,
-    worn: Object.fromEntries(SLOTS.map((slot) => [slot, owned.includes(s?.worn?.[slot]) && goodOf(s.worn[slot]).slot === slot ? s.worn[slot] : null])),
+    worn: Object.fromEntries(SLOTS.map((slot) => [slot, goodOf(s?.worn?.[slot])?.slot === slot && owned.includes(goodOf(s.worn[slot]).pack ?? s.worn[slot]) ? s.worn[slot] : null])),
     done: words(s?.done),
     now: Object.fromEntries(KINDS.map((k) => [k, LISTS[k].some((t) => t.id === s?.now?.[k]?.id) ? { id: s.now[k].id, count: number(s.now[k].count) } : null])),
     later: words(s?.later),       // de du har byttet bort. De kommer igjen til slutt
@@ -90,7 +90,8 @@ export const points = () => read().points;
 export const hasPlace = (key) => read().places.includes(key);
 // En beskjed som venter til det er stille, se update().
 export const tell = (text, big = false) => news.push({ text, big });
-export const owns = (id) => read().owned.includes(id);
+// Det som er i en pakke, eier du når du har pakken.
+export const owns = (id) => read().owned.includes(goodOf(id)?.pack ?? id);
 export const worn = () => read().worn;
 
 // Oppgaven som er framme i en liste, og hvor langt du er kommet.
@@ -210,8 +211,13 @@ export function buy(id) {
   const good = goodOf(id);
   if (!good?.price || owns(id) || read().points < good.price) return false;
   mine.points -= good.price;
-  mine.owned.push(id);
-  mine.worn[good.slot] = id;
+  return give(good);
+}
+
+// Tingen blir din, og du får den på med en gang. Med en pakke får du på alt som er i den.
+function give(good) {
+  mine.owned.push(good.id);
+  for (const g of GOODS) if ((g.pack === good.id || g === good) && SLOTS.includes(g.slot)) mine.worn[g.slot] = g.id;
   changed();
   return true;
 }
@@ -219,11 +225,7 @@ export function buy(id) {
 // En premie fra samleboka. Den koster ingenting, og du får den på med en gang.
 export function grant(id) {
   const good = goodOf(id);
-  if (!good?.book || owns(id)) return false;
-  mine.owned.push(id);
-  mine.worn[good.slot] = id;
-  changed();
-  return true;
+  return Boolean(good?.book) && !owns(id) && give(good);
 }
 
 // Tar på eller av noe du eier.
@@ -257,7 +259,7 @@ export function update(game, delta, busy = false) {
   last.calm = game.trip || game.travelling ? -5 : quiet ? last.calm + delta : Math.min(last.calm, 0); // først det banen selv vil si
   const beaten = quiet && sums.passed();
   if (beaten) news.push({ big: true, text: beaten.ghost ? 'Your best week ever!' : `You passed\n${beaten.name}!` });
-  if (!news.length || last.calm < 0.8) return;
+  if (!news.length || last.calm < 0.8 || game.quest?.chapter?.story) return; // i starten av historien venter det til dere er i lobbyen
   const { text, big } = news.shift();
   last.calm = -1.8; // én om gangen
   pops.push({ text, big, long: true });

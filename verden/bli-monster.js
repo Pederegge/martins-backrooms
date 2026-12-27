@@ -151,6 +151,7 @@ export class BeTheMonster {
   on_velger({ round }) {
     const { game, hunt, pack, board, mine } = this;
     board.show(true);
+    if (Math.hypot(game.head.x - board.at.x, game.head.z - board.at.z) > 2) game.place(this.start); // var du løpt ut, ville porten stengt deg ute fra tavla
     this.gate.set(true);
     game.relock(new Set());
     if (game.wish && !mine.kind) hunt.choose(ME, game.wish); // det du var i speilet i lobbyen

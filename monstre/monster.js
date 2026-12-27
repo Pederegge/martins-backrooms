@@ -55,6 +55,7 @@ const LURES = 4.5;   // så lenge later den muterte apen som om den er en venn, 
 const SNAPS = 3;     // og så nær kan du komme før den slutter med det, i meter
 const HALF = 0.5;   // en boss blir rasende når den har så mye igjen
 const STALL = 0.06;  // sekunder det står bom stille når du treffer
+const BLINKS = 0.35;  // så lenge er det mellom lysglimtene når det blir truffet. Ingenting skal blinke mer enn tre ganger i sekundet
 const FALLS = 0.42;  // og så lenge bruker det på å velte
 const LIES = 1.2;    // før det begynner å synke ned i bakken
 const FAR = 30; // lenger unna enn dette ser du det ikke
@@ -201,7 +202,7 @@ export class Monster {
     slip.x += was - hunter.x;
     slip.z += wasZ - hunter.z;
     this.stall = STALL;
-    this.hurt = 1;
+    if (!(this.time - this.flashed < BLINKS)) { this.hurt = 1; this.flashed = this.time; }
     // Slaget kommer fra spilleren og går videre den veien det traff, sett fra kroppen.
     const [dx, dz] = [hunter.x - x, hunter.z - z];
     const [long, s, c] = [Math.hypot(dx, dz) || 1, Math.sin(hunter.turn), Math.cos(hunter.turn)];
@@ -437,7 +438,7 @@ export class Monster {
 
   // Svarer ja når det har tatt deg.
   hunt(delta, player, eye, look, night = 1) {
-    this.hurt = Math.max(0, (this.hurt ?? 0) - delta * 7);
+    this.hurt = Math.max(0, (this.hurt ?? 0) - delta * 5);
     if (!this.root.visible || !this.dig(delta, night, eye, look)) return false;
     const { hunter, figure } = this;
     this.time += delta;

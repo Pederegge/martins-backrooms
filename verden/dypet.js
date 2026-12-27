@@ -19,7 +19,7 @@ const KINDS = [WHALE, IDOL, WRECK];
 // relics er stedene til skjelettet, hodet og vraket. Perlene har hver sin farge, og ligger ved et av dem eller for seg selv, se sinkPearls.
 function places(bane) {
   const at = (t) => new THREE.Vector3((t.x + 0.5) * CELL, -SEA, (t.y + 0.5) * CELL);
-  const pearls = bane.things.filter((t) => t.type === 'perle').slice(0, KINDS.length).map((t, i) => ({ kind: KINDS[i], at: at(t) }));
+  const pearls = bane.things.filter((t) => t.type === 'perle' && !t.borne).slice(0, KINDS.length).map((t, i) => ({ kind: KINDS[i], at: at(t) }));
   const gate = bane.things.find((t) => t.type === 'portal');
   const relics = bane.relics?.map(at) ?? pearls.map((p) => p.at);
   return { pearls, relics, gate: gate && { kind: GATE, at: at(gate) } };
@@ -341,6 +341,7 @@ export class Plunge {
           #include <colorspace_fragment>
         }`,
     }));
+    this.clouds.renderOrder = this.rain.renderOrder = 2; // over havflaten, ellers skjærer kanten av den gjennom skyene
     this.foam.frustumCulled = this.rain.frustumCulled = false;
     this.foam.visible = false;
     this.group.add(this.rain, this.clouds, this.foam);
@@ -394,7 +395,7 @@ export function beacon(x, z, rgb) {
         vec3 to = vWorld - cameraPosition; float d = length(to);
         float thin = pow(abs(dot(normalize(vOut), to / d)), 1.4);
         float ray = 0.35 + texture2D(uNoise, vec2(vUv.x * 2.0, vUv.y * 0.6 - uTime * 0.05)).r;
-        gl_FragColor = vec4(uTint * thin * ray * pow(1.0 - vUv.y, 1.2) * smoothstep(0.0, 0.1, vUv.y) * 0.2 * exp(-pow(d * uFog * 0.5, 1.3)) * smoothstep(0.6, 3.0, d), 1.0);
+        gl_FragColor = vec4(uTint * thin * ray * pow(1.0 - vUv.y, 1.2) * smoothstep(0.02, 0.24, vUv.y) * 0.2 * exp(-pow(d * uFog * 0.5, 1.3)) * smoothstep(0.6, 9.0, d), 1.0); // tynn når du er framme, så du ser perlen
         #include <colorspace_fragment>
       }`,
   }));

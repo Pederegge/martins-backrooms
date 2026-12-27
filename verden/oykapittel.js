@@ -306,7 +306,7 @@ export class Island {
       this.hinted = true;
       game.say(game.inVR ? 'Clap twice.' : 'Clap twice. (K)', 3);
     }
-    if (this.knows === false && mate.act?.name === 'clap' && mate.act.done) { this.knows = true; game.say('“Is it you?”', 2.5); }
+    if (this.knows === false && mate.act?.name === 'clap' && mate.act.done) { this.knows = true; game.say('Is it really you?', 2.5); }
   }
 
   // Brillene hans er det du som har.
@@ -504,7 +504,7 @@ export class Island {
       if (g.state === 'borte' && g.rested > RELIEF && !alarm) this.relieve(g, head);
       if (g.update(delta, you, { alarm, chase: near.includes(g), known, lost }) === 'tatt') {
         if (game.skills?.use?.('sjokk')) { g.hit({ x: g.x - head.x, z: g.z - head.z }); game.say('Shock!', 2.5); continue; }
-        this.taken('They got you.');
+        this.taken('A guard got you!');
         return;
       }
       if (g.strength > much) { much = g.strength; saw = g; }

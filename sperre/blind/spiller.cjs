@@ -1,5 +1,5 @@
 // Lar en agent spille uten å se koden eller fasiten: bare bildet, beskjedene og hvilke lyder som høres hvorfra. Se LESMEG.md.
-// Start:  node sperre/blind/spiller.cjs <port> <bane, modus:navn, flukt, ny eller ruinbyen:{"stage":"strand"}> [bildemappe] [frø]
+// Start:  node sperre/blind/spiller.cjs <port> <bane, modus:navn, flukt, ny, labyrint eller ruinbyen:{"stage":"strand"}> [bildemappe] [frø]
 // Spill:  curl -s localhost:<port> -d 'turn 90, run 3, click, wait 2'
 const http = require('http'), fs = require('fs'), path = require('path');
 const { open } = require('../lib.cjs');
@@ -12,7 +12,8 @@ const MOST = 20;                     // sekunder i ett steg
 (async () => {
   fs.mkdirSync(dir, { recursive: true });
   const [kind, name] = what === 'flukt' ? ['romskip'] : what.split(':');
-  const s = await open({ ...(kind === 'modus' ? { mode: name } : what === 'ny' ? { fresh: true } : { map: kind, over: name ? JSON.parse(what.slice(kind.length + 1)) : {} }), seed: +seed, quiet: true });
+  const s = await open({ ...(kind === 'modus' ? { mode: name } : what === 'ny' || what === 'labyrint' ? { fresh: true } : { map: kind, over: name ? JSON.parse(what.slice(kind.length + 1)) : {} }), seed: +seed, quiet: true });
+  if (what === 'labyrint') await require('./hopp.cjs').skipFilm(s); // rett til lobbyen, som en ny spiller
   if (what === 'flukt') await s.ev(() => T.game.quest.launch()); // flukten og hjemkomsten
   // Lydene får retning og avstand, slik du ville hørt dem i brillene.
   await s.ev(() => {
@@ -62,12 +63,16 @@ const MOST = 20;                     // sekunder i ett steg
     // Går etter fuglen slik øynene dine ville gjort: bare så lenge du ser den.
     else if (word === 'follow') {
       const seen = await s.ev(() => { T.lost = 0; T.trailed = 0; T.each = (dt) => {
-        const { head, forward, mate, bane } = T.game, to = mate?.at;
+        const { head, forward, mate, bane, quest } = T.game, chase = quest?.seized?.leads, to = chase ? quest.seized.gate : mate?.at; // den som bærer Kiki, følger du også
         const far = to ? Math.hypot(to.x - head.x, to.z - head.z) : 99;
-        const see = mate?.away && far < 25 && ((to.x - head.x) * forward.x + (to.z - head.z) * forward.z) / (far || 1) > 0.55;
+        const see = (chase || mate?.away) && far < 25 && ((to.x - head.x) * forward.x + (to.z - head.z) * forward.z) / (far || 1) > 0.55;
         T.lost = see ? 0 : T.lost + dt;
         if (!see) { if (T.lost > 0.6) T.keys(''); return; }
-        T.trailed += dt; T.face(to.x, to.z, T.game.under ? to.y : null); T.keys(far > 0.5 ? 'KeyW' : '', far > 3 ? 'ShiftLeft' : '');
+        T.trailed += dt; T.face(to.x, to.z, T.game.under ? to.y : null); T.stood = T.was && Math.hypot(head.x - T.was.x, head.z - T.was.z) < dt * 0.4 ? (T.stood ?? 0) + dt : Math.max(0, (T.stood ?? 0) - dt * 3); T.was = { x: head.x, z: head.z };
+        if (T.stood > 0.5) { T.side = 1.1; T.dir = T.dir === 'KeyA' ? 'KeyD' : 'KeyA'; T.stood = 0; } // står du mot noe, går du til siden, slik du ville gjort
+        T.side = (T.side ?? 0) - dt;
+        const chased = (T.game.hunters ?? []).some((h) => h.state === 'jager');
+        T.keys(far > 0.5 ? 'KeyW' : '', far > 3 || chased ? 'ShiftLeft' : '', T.side > 0 ? T.dir : '');
       }; return true; });
       await spend(sec, true);
       const t = await s.ev(() => { T.each = null; T.keys(''); return T.trailed; });

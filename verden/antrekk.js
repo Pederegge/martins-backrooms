@@ -25,6 +25,7 @@ export class Outfit {
       game.cold = true;
     }
     live(me, delta);
+    game.sword?.dress(mine.blade);
     if (mine.trail || this.trail) (this.trail ??= new HandTrail(game.scene)).update(delta, mine.trail, me.figure.bones, Boolean(game.trip || game.disguise?.on));
   }
 }

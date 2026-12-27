@@ -21,7 +21,7 @@ let atlas = null;
 function pictures() {
   if (atlas) return atlas;
   atlas = new Image();
-  atlas.src = new URL('./bilder/bokbilder-6.webp', import.meta.url).href;
+  atlas.src = new URL('./bilder/bokbilder-7.webp', import.meta.url).href;
   return atlas;
 }
 
@@ -97,7 +97,7 @@ export class MonsterBoard {
   // Stedet i verden der dette monsteret er på skjermen, så apene kan peke på det.
   placeOf(kind) {
     const i = Math.max(0, MONSTERS.findIndex(([k]) => k === kind));
-    return new THREE.Vector3(((EDGE + (i % ACROSS + 0.5) * TILE) / W - 0.5) * WIDE, (0.5 - (GRID + (Math.floor(i / ACROSS) + 0.5) * TILE) / H) * HIGH, 0).add(this.root.position);
+    return new THREE.Vector3(((EDGE + (i % ACROSS + 0.5) * TILE) / W - 0.5) * WIDE, (0.5 - (GRID + (Math.floor(i / ACROSS) + 0.5) * TILE) / H) * HIGH, 0).applyQuaternion(this.root.quaternion).add(this.root.position);
   }
 
   // hunt er reglene, og me navnet ditt der.
@@ -109,6 +109,7 @@ export class MonsterBoard {
     if (!root.visible) { this.clicked = false; return; }
     const k = up * up * (3 - 2 * up);
     root.position.y = this.high - 2.1 * (1 - k); // den kommer opp av gulvet
+    this.turn(delta);
     this.mode = hunt.state === 'slutt' ? 'slutt' : 'velger';
     this.draw(hunt, me);
     const left = Math.max(0, Math.ceil(hunt.wait));
@@ -117,15 +118,30 @@ export class MonsterBoard {
     this.clicked = false;
   }
 
+  // Har du gått forbi den, snur den seg etter deg. Er du tett på, står den stille, så du kan trykke.
+  turn(delta) {
+    const { root, game: { head } } = this;
+    const [dx, dz] = [head.x - root.position.x, head.z - root.position.z];
+    if (Math.hypot(dx, dz) > 0.5) {
+      const off = Math.atan2(dx, dz) - root.rotation.y;
+      const turn = Math.atan2(Math.sin(off), Math.cos(off));
+      if (Math.abs(turn) > 0.6) this.turning = true;
+      if (Math.abs(turn) < 0.03) this.turning = false;
+      if (this.turning) root.rotation.y += turn * Math.min(1, delta * 5);
+    }
+    root.updateMatrixWorld(true);
+  }
+
   point() {
     const { game, ring, root } = this;
+    const flat = root.quaternion.clone().invert();
     let over = null;
     let pressed = false;
     if (this.open) {
       if (game.inVR) {
         for (const [side, h] of Object.entries(game.hands())) {
-          const tip = h.position.clone().addScaledVector(h.direction, 0.09).sub(root.position);
-          const palm = h.position.clone().sub(root.position);
+          const tip = h.position.clone().addScaledVector(h.direction, 0.09).sub(root.position).applyQuaternion(flat);
+          const palm = h.position.clone().sub(root.position).applyQuaternion(flat);
           const z = Math.min(tip.z, palm.z) - 0.03;
           const near = tip.z < palm.z ? tip : palm;
           if (z > BACK) this.ready[side] = true;
@@ -135,8 +151,10 @@ export class MonsterBoard {
           if (z < TOUCH && this.ready[side]) { this.ready[side] = false; pressed = true; game.shudder?.(0.5, 45, side); break; }
         }
       } else {
-        const far = (root.position.z + 0.03 - game.head.z) / game.forward.z;
-        if (far > 0 && far < 4) over = this.spot(game.head.x + far * game.forward.x - root.position.x, game.head.y + far * game.forward.y - root.position.y);
+        const eye = game.head.clone().sub(root.position).applyQuaternion(flat);
+        const way = game.forward.clone().applyQuaternion(flat);
+        const far = (0.03 - eye.z) / way.z;
+        if (far > 0 && far < 4 && eye.z > 0) over = this.spot(eye.x + far * way.x, eye.y + far * way.y);
         pressed = Boolean(over && this.clicked);
       }
     }

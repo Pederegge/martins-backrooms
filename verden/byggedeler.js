@@ -2,6 +2,7 @@
 // Midten av flisa er null, og høyden er gulvet den står på. Vegger står langs x.
 import * as THREE from 'three';
 import { goldNut } from './kokos.js';
+import * as packed from './pakkedeler.js';
 import { roll as wob } from './smaatt.js';
 
 const WOOD = [1.5, 0.92, 0.45];
@@ -69,6 +70,7 @@ function frond(p, matrix, long, wide, tint) {
 const GOLD = [3.6, 2.3, 0.2];
 
 export const SHAPES = {
+  ...packed.SHAPES,
   gulv(p) { // tykke planker med runde kanter, på to stokker
     for (let i = 0; i < 6; i++) {
       const [x, c] = [(i - 2.5) * 0.333, shade(i % 3 ? CANE : WOOD, 0.78 + 0.26 * wob(i))];
@@ -406,5 +408,6 @@ export const PARTS = [
   { kind: 'krystall', tab: 'pynt', name: 'Crystal', at: 'flis', cost: [0, 0, 3], need: 3, tough: 9, box: [0.4, 0, 0.9] },
   { kind: 'banan', tab: 'pynt', name: 'Gold coconut', at: 'flis', cost: [0, 0, 4], need: 6, tough: 14, box: [0.42, 0, 1.9] },
   { kind: 'konge', tab: 'pynt', name: 'Ape king', at: 'flis', cost: [4, 0, 4], need: 9, tough: 20, box: [0.5, 0, 2] },
+  ...packed.PARTS, // det man får i pakkene fra butikken
 ];
 export const PART = Object.fromEntries(PARTS.map((p) => [p.kind, p]));

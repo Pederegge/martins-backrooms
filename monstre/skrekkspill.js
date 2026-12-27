@@ -1,6 +1,7 @@
 // Skremmene: monsteret som tar deg, glimtene i mørket, teppet som går for, og risting i hendene.
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
+import { nameFor } from '../verden/fiendenavn.js';
 import { EYES, Game } from '../verden/spill.js';
 import { BITES, SCARES, pick } from './skremsel.js';
 import { clutch, meet, seize } from './tak.js';
@@ -169,7 +170,7 @@ export class ScareGame extends Game {
     this.silence(true);
     this.inFront(monster, 901);
     const lives = this.quest?.lives;
-    this.write(lives === undefined ? '' : lives > 1 ? `${lives - 1} ${lives > 2 ? 'lives' : 'life'} left` : 'No lives left');
+    this.write(lives === undefined ? '' : lives > 1 ? `${lives - 1} ${lives > 2 ? 'lives' : 'life'} left` : 'No lives left', `${nameFor(monster)} got you`);
     this.stuck = true;
     this.arms.letGo();
     monster.settle?.();

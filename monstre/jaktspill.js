@@ -6,6 +6,9 @@ import { EYES } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
 import { dropFigure, loadFigure } from './figur.js';
 import { apeFile } from './valgt.js';
+import { PowerHelp } from '../verden/evnehjelp.js';
+import { ClimbMarks } from '../verden/klatremerker.js';
+import { KeyShow } from '../verden/knappvis.js';
 import { Coach } from '../verden/trener.js';
 import { underlagAt } from '../verden/underlag.js';
 import { Drops, SURFACE } from '../verden/vann.js';
@@ -37,6 +40,7 @@ import { DARKEN, GLIMPSE } from './skrekkspill.js';
 import { FightGame, MOST, PACKED } from './kampspill.js';
 import { LITTLE } from './yngel.js';
 
+const RED = 0.6;          // hvor rødt et monster i arenaen lyser rett før det slår
 const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
 const COSTUMES = { ...FIGURES, vakt: './figurer/vakt-lett.glb', titan: './figurer/titan-lett.glb' }; // de du kan være
 const GIANT = './figurer/romvesen-2.glb';
@@ -46,6 +50,7 @@ const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['vanlig', 'sag',
 const MOVES = ['./figurer/angrep.glb', './figurer/angrep-sag.glb']; // angrepene, for de vanlige og for den med saga
 const EEL = { hav: './figurer/dypaal.glb', basseng: './figurer/aal.glb' };
 const BEAR = './figurer/bamse-2.glb';
+const FINDS = 7; // er en av de siste fiendene lenger unna enn dette, i meter, lyser den
 const UP = new THREE.Vector3(0, 1, 0);
 const GRIT = [2.2, 0.9]; // har du sverdet, tåler de så mange ganger mer, og litt til for hver del på sverdet
 const SORE = 1.6;          // sekunder fra ålen stikker deg til den kan gjøre det igjen
@@ -93,11 +98,13 @@ function makeCurtain() {
   const night = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), new THREE.MeshBasicMaterial({ color: 0, side: THREE.BackSide, depthFunc: THREE.AlwaysDepth }));
   night.renderOrder = 900;
   curtain.visible = text.visible = night.visible = false;
-  // Den store linja er alltid den samme. Under står det hvor mange liv du har igjen.
-  const write = (below) => {
+  // Den store linja sier hva som tok deg. Under står det hvor mange liv du har igjen.
+  const write = (below, big = 'It got you') => {
     pen.clearRect(0, 0, 1024, 256);
     pen.font = '700 130px ui-rounded, system-ui, sans-serif';
-    pen.fillText('It got you', 512, below ? 88 : 128);
+    const wide = pen.measureText(big).width;
+    if (wide > 980) pen.font = `700 ${Math.floor(130 * 980 / wide)}px ui-rounded, system-ui, sans-serif`;
+    pen.fillText(big, 512, below ? 88 : 128);
     pen.font = '500 62px ui-rounded, system-ui, sans-serif';
     pen.fillText(below, 512, 205);
     map.needsUpdate = true;
@@ -115,6 +122,7 @@ export class HuntGame extends FightGame {
     this.scare = null;
     this.monsters = [];
     this.skills = new Skills();
+    this.keyshow = new KeyShow(this); // knappen du skal bruke, på hånden din
     this.bracelet = new Bracelet();
     this.sword = new Sword();
     this.queue = [];    // fiendene i bølgen som ikke har kommet opp ennå
@@ -453,7 +461,7 @@ export class HuntGame extends FightGame {
     if (!this.scare && !this.light) for (const e of this.eels) { const h = e.touch(at, r); if (h && !(hit?.deep > h.deep)) [hit, eel] = [h, e]; }
     if (hit) {
       at.addScaledVector(hit.away, Math.min(hit.deep, SHOVED * delta));
-      if (!this.sore) this.sting(hit, eel);
+      if (!this.sore && !eel.mild) this.sting(hit, eel);
     }
     if (!hit) at.addScaledVector(this.push, delta);
     this.push.multiplyScalar(Math.exp(-2.6 * delta));
@@ -623,8 +631,14 @@ export class HuntGame extends FightGame {
       this.arms.paddling = -12; // så lenge går det før du får høre det igjen
       this.say?.('Long strokes!', 4);
     }
+    const [free, hunted] = [!scare && !trip && !this.light, this.hunters.some((h) => h.state === 'jager')];
     this.coach ??= new Coach(this);
-    this.coach.update(delta, !scare && !trip && !this.light && !this.hunters.some((h) => h.state === 'jager'));
+    this.coach.update(delta, free && !hunted);
+    this.powers ??= new PowerHelp(this);
+    this.powers.update(delta, free && !this.bane.bare && !this.quest?.chapter?.pressUse, hunted);
+    this.prints ??= new ClimbMarks(this);
+    this.prints.update(delta, !scare && (!trip || Boolean(trip.free)) && !this.quest?.chapter?.bodiless, this.coach.teaching);
+    this.keyshow.update(this.light ? 0 : delta, hands, Boolean(scare || trip && !trip.free || this.light));
     for (const [side, h] of Object.entries(hands)) this.fists[side] = h.position.clone().addScaledVector(h.direction, 0.35);
     for (const m of this.monsters) {
       m.voice.update(m.root.position, this.head, { present: m.root.visible && !this.light && !(scare && scare.time > scare.strike + DARKEN), chasing: m.hunter.state === 'jager' });
@@ -668,19 +682,27 @@ export class HuntGame extends FightGame {
       const { uFront, uAura } = m.figure.uniforms;
       uFront.value = see ? 1 : 0;
       if (this.arena) m.figure.uniforms.uTorch.value = 1; // midt i arenaen er det langt til ilden, og her må du se hva de gjør
+      const lost = this.finding && !m.prey && Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z) > FINDS;
+      if (lost) uFront.value = 1; // en av de siste, langt unna. Den lyser gjennom alt, så du slipper å lete
       if (m.frozen && m.hunter.stun > 0) uAura.value.set(0.03, 0.17, 0.24); // rim på dem som er frosset
       else if (m.hunter.fear > 0) uAura.value.set(0.16, 0.01, 0.01);
       else if (m.hunter.stun > 0 && m.shaking) uAura.value.set(0.015, 0.045, 0.10);
       else if (see) uAura.value.set(0.20, 0.06, 0.34);
-      else if (m.tell > 0) uAura.value.set(0.19 * m.tell, 0.013 * m.tell, 0); // varselet før et slag
+      else if (lost) uAura.value.set(0.34, 0.2, 0.03);
+      else if (m.tell > 0) {
+        // Varselet før et slag. I arenaen i historien blir det helt rødt, og det vokser hele veien, så du rekker å gå unna.
+        const { attack } = m;
+        const red = this.quest?.fight && !this.quest.single ? RED * Math.max(m.tell, attack && !attack.done ? 0.3 + 0.7 * Math.min(1, attack.time / attack.wind) : 0) : 0.19 * m.tell;
+        uAura.value.set(red, 0.07 * red, 0);
+      }
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
-      if (m.hurt > 0) uAura.value.addScalar(0.07 * m.hurt * m.hurt); // et kort lysglimt i det du traff
+      if (m.hurt > 0) uAura.value.addScalar(0.3 * m.hurt * m.hurt); // et kort lysglimt i det du traff, så du ser at det satt
       if (m.due) this.rage(m);
       if (this.arena && m.greeted === false && m.sunk === 0 && m.away <= 0) this.greet(m);
       if (m.roar > 0) uAura.value.set(0.3, 0.03, 0);
       else if (m.poise === Infinity) m.poise = 5;
       if (m.hunter.stun <= 0) m.shaking = false;
-      if (m.attack && !m.prey && this.sword.owned && this.arena) this.advise('blokk', this.inVR ? 'Sword sideways\nto block!' : 'Swing as it strikes!', 3);
+      if (m.attack && !m.prey && this.sword.owned && this.arena) this.advise('blokk', this.inVR ? 'Sword sideways\nto block!' : 'Red glow?\nStep back!', 3);
       if (m.stepped) this.stepOf(m);
       if (m.hunter.state === 'jager' && !m.prey) near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
       if (!caught) continue;

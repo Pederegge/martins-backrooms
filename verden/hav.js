@@ -10,6 +10,9 @@ import { rollC as roll } from './smaatt.js';
 import { EelFilm } from './aalfilm.js';
 
 export const PEARLS = 3;
+const LAST = PEARLS - 1; // den siste perlen henger på stilken foran munnen på ålen
+const SEES = 1.4; // sekunder du ser på den første perlen før filmen om ålen
+const PLUCK = { rest: 2.2, body: 1.1, hand: 0.8, click: 3.2 }; // så nær må du eller hånden din være for å ta den, i meter. rest er når ålen hviler, og click er når du trykker på skjermen
 
 const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
 const BREATH = 2;      // så nær en boblestrøm må munnen være
@@ -245,6 +248,7 @@ function depths() {
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise; varying vec3 vWay;
       ${look.FINISH}
+      ${look.OCEAN}
       vec3 night(vec3 way) {
         float moon = max(dot(way, normalize(vec3(${look.MOON.join(', ')}))), 0.0), up = max(way.y, 0.0);
         vec3 c = mix(vec3(0.014, 0.024, 0.035), vec3(0.002, 0.005, 0.011), smoothstep(0.0, 0.55, up)) + vec3(0.022, 0.034, 0.042) * pow(moon, 5.0);
@@ -257,8 +261,10 @@ function depths() {
         c += vec3(0.20, 0.25, 0.30) * step(0.86, h.z) * smoothstep(0.085, 0.02, length(in_ - (h.xy - 0.5) * 0.7)) * (0.3 + h.x) * (1.0 - cloud) * smoothstep(0.08, 0.35, up);
         vec3 lit = vec3(0.010, 0.017, 0.024) + vec3(0.075, 0.105, 0.125) * pow(moon, 7.0) * smoothstep(0.78, 0.5, puff) + vec3(0.010, 0.015, 0.018) * smoothstep(0.5, 0.8, puff);
         c = mix(c, lit, cloud * 0.85 * smoothstep(0.0, 0.12, up));
-        // Langt ute speiler vannet himmelen, og nærmere er det svart.
-        return mix(vec3(0.0007, 0.0012, 0.0016) + vec3(0.007, 0.012, 0.018) * exp(way.y * 26.0), c, smoothstep(-0.004, 0.006, way.y));
+        if (way.y > 0.006) return c;
+        // Havet utenfor kartet.
+        float far = min(max(cameraPosition.y + 0.07, 0.1) / max(-way.y, 0.0005), 2000.0);
+        return mix(ocean(cameraPosition.xz + way.xz * far, way, far), c, smoothstep(-0.004, 0.006, way.y));
       }
       void main() {
         vec3 way = normalize(vWay);
@@ -415,10 +421,12 @@ export class Dive {
   }
 
   reset() {
+    this.soon = null;
     // Perlene du har funnet, beholder du når banen begynner på nytt. Ellers får nesten ingen åpnet porten.
     this.found ??= new Set();
     this.beacons.forEach((b, i) => { b.visible = !this.found.has(i); });
     for (const item of this.quest.items) if (item.kind === 'perle' && this.found.has(item.id)) this.quest.hide(item);
+    this.hang();
     this.openGate();
     this.breathe();
   }
@@ -431,6 +439,30 @@ export class Dive {
     this.puff = 3;
     this.told = false;
     this.edge.material.uniforms.uShut.value = this.edge.material.uniforms.uSore.value = 0;
+  }
+
+  // Den siste perlen er lyset på ålen. Den følger med dit ålen svømmer, og ligger aldri i et skjell på bunnen.
+  // Ålen er farlig når den stuper, men etterpå hviler den litt, og da er det lett å ta perlen, se «hviler» i aal.js.
+  hang() {
+    const { eel } = this.game;
+    const item = this.quest.items.find((i) => i.kind === 'perle' && i.id === LAST);
+    if (!eel?.lure || !item) return;
+    const mine = this.found.has(LAST);
+    eel.bare = !mine && this.found.size === LAST;
+    if (mine) { item.stowed = false; eel.dim(); return; }
+    item.home.copy(eel.lure);
+    for (const half of item.mesh.children.at(-1).children.slice(0, 2)) half.visible = false; // her er det ikke noe skjell
+    item.mesh.position.copy(eel.lure);
+    item.mesh.visible = item.halo.visible = this.beacons[LAST].visible = false; // du ser den på figuren til ålen
+    // De to på bunnen kommer først. Når ålen sikter og stuper, må du ta perlen med hånden, for det holder ikke at den svømmer på deg.
+    item.stowed = !eel.bare;
+    if (item.stowed && !this.game.note.visible && !this.asked && eel.lure.distanceTo(this.game.head) < 2.6) { this.asked = true; this.game.say('First the pearls\ndown below!', 3.5); }
+    const { game } = this;
+    const pressed = !game.inVR && (game.mouseDown || game.bladeDown || game.keys.has('Enter') || game.keys.has('KeyE'));
+    item.hand = PLUCK.hand;
+    item.body = pressed ? PLUCK.click : eel.resting ? PLUCK.rest : ['sikter', 'stuper'].includes(eel.state) ? 0 : PLUCK.body;
+    if (eel.resting && !this.resting && (this.told2 ??= 0) < 3) { this.told2++; this.game.say('It is tired!\nGrab the pearl!', 3); }
+    this.resting = eel.resting;
   }
 
   get many() { return PEARLS; }
@@ -448,11 +480,10 @@ export class Dive {
     if (open) this.game.unlock();
   }
 
-  // Den store ålen glir rolig rundt til du tar den første perlen. Har du tatt en før, er den sint fra starten av.
+  // Ålen glir rolig rundt til du tar den første perlen. Har du tatt en før, er den sint fra starten av.
   keepEel() {
     const { eel } = this.game;
     if (!eel?.big || eel.angry) return;
-    eel.dim();
     if (this.found.size) eel.rage();
   }
 
@@ -475,6 +506,7 @@ export class Dive {
 
   take(id) {
     this.found.add(id);
+    this.shine(id);
     if (this.beacons[id]) this.beacons[id].visible = false;
     const left = PEARLS - this.found.size;
     this.openGate();
@@ -482,15 +514,41 @@ export class Dive {
     const { eel } = game;
     const tell = (first) => {
       if (!left) game.sound.shine('rolig', 25);
-      game.say(!left ? 'The gate is open!' : first ? 'It wants them back!\nSwim! Hide!' : `${left} left`, 4);
+      game.say(!left ? 'The gate is open!' : first ? 'It wants them back!\nSwim! Hide!' : left === 1 && !this.found.has(LAST) ? 'The last one hangs\nby its mouth!' : `${left} left`, left ? 4 : 1.8);
     };
     if (!eel?.big) { tell(); return; }
+    this.hang();
     this.alarm(eel);
     // Filmen vises bare for den første perlen. Etterpå hører du den, og så er den etter deg igjen.
-    if (eel.angry) { eel.recall(); tell(); return; }
+    if (eel.angry) {
+      if (id === LAST) eel.hurt(4); // den rykker til, og så er den etter deg helt til porten
+      else eel.recall();
+      tell();
+      return;
+    }
     const chase = () => { eel.loose(game.head, game.forward); tell(true); };
     if (this.film === false) { chase(); return; }
-    this.quest.finale = new EelFilm(game, eel, () => { chase(); game.arrive(true); });
+    this.soon = { left: SEES, run: () => { this.quest.finale = new EelFilm(game, eel, () => { chase(); game.arrive(true); }); } }; // først ser du perlen du tok
+  }
+
+  // Et glimt der perlen var, en klar tone og et støt i hendene, så ingen er i tvil om at den ble tatt.
+  shine(id) {
+    const { game } = this;
+    const at = this.quest.items.find((i) => i.kind === 'perle' && i.id === id)?.mesh.position ?? game.head;
+    this.flash ??= look.billboards([{ place: [0, 0, 0, 0], size: [1, 1], tint: [4, 5.6, 6, 0] }], look.halo());
+    const { place } = this.flash.geometry.attributes;
+    place.setXYZ(0, at.x, at.y, at.z).needsUpdate = true;
+    this.quest.group.add(this.flash);
+    this.shone = 0;
+    // Under vann er alt dempet. Tonen får slippe gjennom.
+    const { filter } = game.water;
+    if (filter && game.under) {
+      const now = filter.context.currentTime;
+      filter.frequency.setTargetAtTime(6000, now, 0.02);
+      filter.frequency.setTargetAtTime(420, now + 1, 0.2);
+    }
+    game.sound.once('liv');
+    game.shudder?.(0.9, 160);
   }
 
   // Ålen merker at du tok en. Det høres og kjennes.
@@ -505,7 +563,15 @@ export class Dive {
     hush.value = Math.min(1, hush.value + delta * 0.25); // manetene våger å lyse igjen etter en stund
     // Har du lite luft, kretser de rundt deg uten å stupe, så du rekker boblene.
     if (this.air < SHORT * 2.4) for (const eel of this.game.eels ?? []) eel.held = Math.max(eel.held ?? 0, 1.5);
+    if (this.shone !== undefined) {
+      this.shone += delta / 0.9;
+      const wide = 5 * Math.sqrt(Math.min(1, this.shone)) * (1 - this.shone ** 3);
+      if (this.shone < 1) this.flash.geometry.attributes.size.setXY(0, wide, wide).needsUpdate = true;
+      else { this.shone = undefined; this.flash.removeFromParent(); }
+    }
+    if (this.soon && (this.soon.left -= delta) <= 0) { const { run } = this.soon; this.soon = null; run(); return; }
     this.keepEel();
+    this.hang();
     this.warn();
     const spring = game.under && this.springs.some(([x, z]) => Math.hypot(x - head.x, z - head.z) < BREATH);
     const before = this.air;
@@ -527,7 +593,7 @@ export class Dive {
       if (!this.air) {
         sound.once('gisp');
         this.air = AIR;
-        game.startTrip('hull', game.bane.start(), 'You ran out of air');
+        game.startTrip('hull', game.bane.start(), 'You ran out of air!');
         return;
       }
     }
