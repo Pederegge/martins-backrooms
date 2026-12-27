@@ -28,6 +28,40 @@ const CLOSE = 0.9;      // så nær må du være når du stormer eller sager
 const [at, way, gap] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const UP = new THREE.Vector3(0, 1, 0);
 
+const pitchOf = (kind) => Math.min(1.6, Math.max(0.5, KINDS[kind]?.pitch ?? 0.7));
+const soundOf = ({ what, load }) => (what === 'sag' ? 'motorsag' : what === 'skudd' ? (load === 'strom' ? 'plasma' : 'spytt') : what === 'smell' ? 'uhyre' : what === 'skrik' ? 'hyl2' : 'knurr');
+
+// En venn over nett bruker evnen sin. head og forward er hodet til vennen, og body kroppen. Her synes og høres den bare.
+export function showPower(game, kind, { head, forward, body }) {
+  const power = powerOf(kind);
+  if (!power) return;
+  const { what } = power;
+  const front = new THREE.Vector3(forward.x, 0, forward.z).normalize();
+  const spot = head.clone().addScaledVector(front, 0.5);
+  // Stemmene til monstrene ligger i stemme.js, men lyden skal komme derfra vennen står.
+  const hear = (name, level, rate) => {
+    if (!game.voice || !game.sound) return;
+    const out = game.sound.way(head.toArray(), 5);
+    game.voice.once(name, level, out, rate);
+    setTimeout(() => out.disconnect(), 6000);
+  };
+  hear(soundOf(power), 1, pitchOf(kind));
+  const ring = (from, far, speed) => { game.crowd.bane = game.bane; game.crowd.slam(from, far, speed); };
+  if (what === 'smell') {
+    hear('smell', 1, 1);
+    game.crowd.onDust?.(spot, 0.6);
+    ring(spot, power.far, 4.5);
+    if (Math.hypot(head.x - game.head.x, head.z - game.head.z) < power.far + 2) game.shudder(0.6, 200);
+  }
+  if (what === 'skrik') ring(head.clone(), power.far, 7);
+  if (what === 'hopp' && power.far) setTimeout(() => { if (game.running) ring(head.clone(), power.far, 4.5); }, 850); // når den lander
+  if (what === 'skudd') for (let i = 0; i < power.fan; i++) {
+    const aim = forward.clone().applyAxisAngle(UP, (i - (power.fan - 1) / 2) * 0.22);
+    game.blaster.send(head.clone().addScaledVector(aim, 0.6).setY(head.y - 0.08), aim, true, 8, 0.13, 0, { load: power.load });
+  }
+  if (what === 'sag') body.rage = power.time;
+}
+
 export class BeastPowers {
   constructor(game) { Object.assign(this, { game, rest: 0, rush: 0, saw: 0, landing: null, hit: new Set() }); }
 
@@ -37,11 +71,11 @@ export class BeastPowers {
     const power = powerOf(kind);
     if (!power || this.rest > 0) return false;
     const { what } = power;
-    const pitch = Math.min(1.6, Math.max(0.5, KINDS[kind]?.pitch ?? 0.7));
+    const pitch = pitchOf(kind);
     this.rest = REST;
     this.hit.clear();
     way.set(game.forward.x, 0, game.forward.z).normalize();
-    game.flat(what === 'sag' ? 'motorsag' : what === 'skudd' ? (power.load === 'strom' ? 'plasma' : 'spytt') : what === 'smell' ? 'uhyre' : what === 'skrik' ? 'hyl2' : 'knurr', 0.8, pitch);
+    game.flat(soundOf(power), 0.8, pitch);
     game.shudder(0.8, what === 'skrik' ? 500 : 180);
     if (what === 'smell') this.slam(power.far);
     if (what === 'skrik') this.wave(power.far, 7);
@@ -49,6 +83,7 @@ export class BeastPowers {
     if (what === 'storm') { this.fling(power.speed, 1.3); this.rush = 0.6; }
     if (what === 'hopp') { this.fling(power.ahead, power.up); this.rush = 0.7; this.landing = { wait: 0.25, far: power.far ?? 0 }; }
     if (what === 'sag') { this.saw = power.time; if (game.disguise) game.disguise.rage = power.time; }
+    game.onPower?.(kind);
     return true;
   }
 

@@ -30,6 +30,9 @@ export class Together {
     this.voice = new Voice(this);
     this.builds = new Builds(this);
     this.convoy = new Convoy(this);
+    // Evnen til monsteret du er, synes og høres hos vennene også.
+    game.onPower = (kind) => { if (!room.alone) room.tell('evne', kind); };
+    room.hear('evne', (kind, seat) => this.guests.get(seat)?.uses(game, kind));
     room.on('navn', ({ seat }) => this.guests.get(seat)?.called(room.nameOf(seat)));
     room.on('p', (m) => this.guests.get(m.f)?.take(m, performance.now()));
     room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : 'You are in!'); });
@@ -63,7 +66,7 @@ export class Together {
     if (FAMILY) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit } = worn();
-    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit }, style: styled() });
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit }, style: styled(), beast: game.dressing ?? null });
     this.send(now);
     for (const [seat, guest] of this.guests) {
       guest.update(delta, now, game, room.people.get(seat)?.me);

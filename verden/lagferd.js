@@ -77,7 +77,7 @@ export class Convoy {
     const { game, room, call } = this;
     if (this.round && this.home && game.quest?.lobby) {
       // Hjemme igjen. Nå gjelder dine egne valg.
-      this.round = null;
+      this.round = this.said = null; // går du inn igjen, får de andre vite det på nytt
       share(null);
       shareLevel(null);
       room.tell('lag', { a: 'hjem' });
