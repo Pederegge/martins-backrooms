@@ -75,5 +75,5 @@ const vanish = (raid, base) => ({ long: LONG, go(f) {
 export function seenTaken(raid, base, done) {
   raid.quiet();
   const { game } = raid;
-  game.quest.finale = new Cuts(game, [lifted(raid, base), vanish(raid, base)], done);
+  game.quest.finale = new Cuts(game, [lifted(raid, base), vanish(raid, base)], done, { reel: 'hentet' });
 }

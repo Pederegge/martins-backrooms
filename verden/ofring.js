@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { Chimp, bodyOf, loadApes } from './ape.js';
 import { FRIENDS } from './apeliv.js';
+import { FreedFilm } from './kikifri.js';
 import { Cuts } from './klipp.js';
 import * as look from './flater.js';
 import { wear } from './pynt.js';
@@ -474,8 +475,14 @@ export class Offering {
     if (!friends.file) { friends.ids = [...friends.ids, 1]; return; } // figurene er ikke hentet ennå, og da kommer hun med dem
     const mate = friends.join(1, { ...spot, heading: Math.atan2(head.x - spot.x, head.z - spot.z) });
     mate.begin('hop', { length: 2 });
-    mate.cry('sjimp-glad', 2);
-    game.say('Kiki is free!', 3);
+    if (fight.quest.finale) return;
+    fight.quest.finale = new FreedFilm(game, () => {
+      const { travelled } = game;
+      game.travelled = false; // du står der du sto, midt i kampen
+      game.arrive(true);
+      game.travelled = travelled;
+      game.say('Kiki is free!', 3);
+    });
   }
 
   dispose() {

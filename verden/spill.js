@@ -17,6 +17,7 @@ import { Passage } from './portaler.js';
 import { Mist } from './taake.js';
 import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
+import { SleepFilm } from './sover.js';
 import { Waking } from './vaakne.js';
 import { leapsIn } from './gaainn.js';
 import { Sharpness } from './skarphet.js';
@@ -815,8 +816,10 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.veil.visible = false;
-    if (this.quest.lobby) this.quest.finale = new Waking(this);
-    else this.up();
+    const wakes = () => { this.veil.visible = false; this.quest.finale = new Waking(this); };
+    if (!this.quest.lobby) this.up();
+    else if (this.slept) wakes();
+    else { this.slept = true; this.quest.finale = new SleepFilm(this, wakes); } // bare den første gangen
   }
 
   // Du er våken, står på gulvet foran speilet og kan styre selv.
