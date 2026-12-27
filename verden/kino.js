@@ -99,7 +99,10 @@ export class Reel {
     for (const m of this.root.children) m.geometry.dispose();
     this.material.dispose();
     this.map.dispose();
-    URL.revokeObjectURL(this.video.src);
+    const { src } = this.video;
+    this.video.removeAttribute('src');   // slipp filen først, ellers leter nettleseren etter en adresse som er borte
+    this.video.load();
+    URL.revokeObjectURL(src);
     ready.delete(this.name); // spilles den igjen, hentes den på nytt fra nettleserens lager
   }
 }
