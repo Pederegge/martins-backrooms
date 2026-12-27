@@ -359,7 +359,7 @@ export class Aapen extends Rom {
     try { m = JSON.parse(text); } catch { m = null; }
     if (!m || typeof m !== 'object' || Array.isArray(m)) { this.out(ws, NO.rude); return; }
     switch (m.t) {
-      case 'p': { const p = cleanPose(m); if (p) { this.spots.set(ws, { x: p.h[0], z: p.h[2], k: p.k }); this.say(ws, mine, { ...p, f: mine.seat }); } break; }
+      case 'p': { const p = cleanPose(m); if (p) { this.spots.set(ws, { x: p.h[0], z: p.h[2], k: p.k }); this.minutes.get(ws)?.trim(Date.now()); this.say(ws, mine, { ...p, f: mine.seat }); } break; }
       case 'm': {
         const out = JSON.stringify({ t: 'm', k: m.k, d: m.d, f: mine.seat });
         if (mine.place === 'lobby' && out.length > 400) break;
