@@ -223,6 +223,7 @@ export class DuelNet extends Fellowship {
       const goal = spot(d.g);
       Object.assign(rockets.flying.at(-1), { told: true, goal: goal && { position: goal } });
     } else if (['nuts', 'pines', 'spears', 'arrows'].includes(d.k)) {
+      if (/^p\d$/.test(id) && d.k !== 'arrows' && !range.throws.fair(id, d.k)) return;
       range.throws.send(from, way, id, d.k);
       range.throws.flying.at(-1).told = true;
     }
