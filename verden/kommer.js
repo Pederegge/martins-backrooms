@@ -23,7 +23,7 @@ const shots = (raid, { fires, floor, deck, near }) => {
   return [
     { long: 5.6, go(f) {
       f.audio = new FilmSound(f.game.sound);
-      f.pals = fires.map(([x, z], i) => f.hero({ x, z, y: deck, heading: Math.atan2(52.8 - x, 52.4 - z), who: FRIENDS[i], light: FIRE }));
+      f.pals = fires.map(([x, z], i) => f.hero({ x, z, y: deck, heading: Math.atan2(52.8 - x, 52.4 - z), who: FRIENDS[i], light: FIRE, legs: true }));
       f.stand(near.x, near.z, { x: 54.5, z: 50 }, 0.16);
       f.raise(deck + 1.3);
     }, play(f, t, delta) {
@@ -43,7 +43,7 @@ const shots = (raid, { fires, floor, deck, near }) => {
       f.audio.update(delta, { drone: 0.3 + 0.6 * smooth(t, 0, 5), rise: 0.7 * smooth(t, 1, 5.4), pulse: t > SEES ? 1.6 : 0 });
     }, end(f) { f.audio.dispose(); } },
     { long: 3.4, go(f) {
-      f.pals = [[-0.42, 47.4], [0.2, 45], [0.42, 46.4]].map(([side, z], i) => f.hero({ x: 56 + side, z, y: floor(z), heading: Math.PI, who: FRIENDS[i], light: GREEN }));
+      f.pals = [[-0.42, 47.4], [0.2, 45], [0.42, 46.4]].map(([side, z], i) => f.hero({ x: 56 + side, z, y: floor(z), heading: Math.PI, who: FRIENDS[i], light: GREEN, legs: true }));
       f.stand(56.25, 33.6, { x: 56, z: 44 }, 0.1);
       f.raise(floor(33.6) + 0.62);
     }, play(f, t, delta) {

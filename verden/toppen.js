@@ -15,6 +15,7 @@ import { GONG } from './storgong.js';
 import { MAIN } from './toppkart.js';
 import { TOP as LAST } from './turvei.js';
 import { Raid } from './ufojakt.js';
+import { ViewFilm } from './utsikt.js';
 import { chatter } from './venneprat.js';
 
 const [BO, KIKI, PIP] = [0, 1, 2];
@@ -174,7 +175,18 @@ export class Summit extends Raid {
 
   bru() {
     const { head } = this.game;
-    if (head.z < MAIN.z0 - 2.8 && Math.abs(this.game.head.y - 0.75 - HIGH) < 1.5) { this.next('sammen'); this.ship(); }
+    if (head.z < MAIN.z0 - 2.8 && Math.abs(this.game.head.y - 0.75 - HIGH) < 1.5) { this.next('sammen'); this.ship(); this.views(); }
+  }
+
+  // Du ser hele jungelen, og deg selv i den, og så står du der igjen.
+  views() {
+    const { game, chapter: { top }, mates } = this;
+    for (const m of mates) m.leave();
+    game.quest.finale = new ViewFilm(game, top, mates, () => {
+      for (const m of mates) Object.assign(m.chimp, { ...seatOf(m), ground: HIGH });
+      game.trip = null;
+      game.arrive(true);
+    });
   }
 
   // Dere er sammen og ser utover. Så er det Pip som gir deg en klem.

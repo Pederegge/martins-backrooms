@@ -5,6 +5,7 @@ import { loadApes } from './ape.js';
 import { FRIENDS } from './apeliv.js';
 import { hush } from './fortell.js';
 import { FullCircle } from './fullsirkel.js';
+import { HomeFilm } from './hjemtur.js';
 import { SEEN } from './intro.js';
 import { answer } from './klapp.js';
 import { Cuddle } from './kos.js';
@@ -63,15 +64,19 @@ export class TopLife {
     top.put(x, z, TURN);
     game.trip = null;
     this.company();
-    // Først slutten, så viser Mango hva som er åpnet, og så er toppen din.
-    game.quest.finale = new FullCircle(game, this.chapter, () => { game.quest.finale = new Tour(game, this.chapter, () => {
-      game.quest.finale = null;
+    // Først kommer dere hjem og klatrer opp, så slutten, så viser Mango hva som er åpnet, og så er toppen din.
+    const { quest } = game;
+    const mine = () => {
+      quest.finale = null;
       top.put(x, z, TURN);
       top.jump(...EVENING);
       top.hold(false);
       game.travelled = false;
       game.arrive(true);
-    }); });
+    };
+    const shows = () => { quest.finale = new Tour(game, this.chapter, mine); };
+    const ends = () => { quest.finale = new FullCircle(game, this.chapter, shows); };
+    quest.finale = new HomeFilm(game, this.chapter, ends);
   }
 
   // Et streif på gongen gir bare en liten klang. Slår du ordentlig, begynner alt på nytt.

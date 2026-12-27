@@ -26,6 +26,7 @@ import { beat } from './ror.js';
 import { Pile } from './ruinlys.js';
 import { hull } from './baat.js';
 import { Shards } from './skaar.js';
+import { CaughtFilm } from './tattfilm.js';
 import { Eye, Lamp, SIGHT, Watch, clear } from './snik.js';
 import { Lightning } from './uvaer.js';
 import { loadGuards, outside } from './vakter.js';
@@ -44,6 +45,7 @@ const KINDER = 0.35;                   // for hver gang du er tatt, bruker de s�
 const ADVICE = { after: 4.5, most: 2 };  // så mange sekunder etter at alarmen går, forteller Mango hva du kan gjøre, og så mange ganger
 const OUTSIDE = 2.2;                   // så langt utenfor porten, i meter
 const OUTSIDER = 5;                    // vakten som går utenfor gjerdet, i ROUTES
+const DARK = 0.3;                      // så langt inn i reisen er det mørkt, se DARKNESS i spill.js
 const GRACE = 9;                       // så lenge ser ingen deg etter at du er tatt, så du rekker å se deg om
 const AHEAD = 6;                       // så nær må du være før vennen din løper videre
 const CALM = 4;                        // så nær portalen begynner filmen, i meter
@@ -699,11 +701,18 @@ export class Island {
   taken(why) {
     const { game } = this;
     this.caught = (this.caught ?? 0) + 1;
-    this.back = why;
     this.throwing.drop();
     game.shudder(1, 500);
     game.flat('sjokk', 0.9);
-    game.startTrip('tatt', { turn: 0, ...(this.last ? this.bane.start() : this.begin), again: true });
+    this.siren?.set({ level: 0.15 });
+    const goal = { turn: 0, ...(this.last ? this.bane.start() : this.begin), again: true, dark: true };
+    const hide = [...this.guards.flatMap((g) => [g.root, g.fan.mesh]), ...(this.friends?.mates ?? []).map((m) => m.chimp.root)];
+    // Porten ligger mot nord, så du kastes sørover.
+    this.quest.finale = new CaughtFilm(game, { there: { x: (goal.x + 0.5) * CELL, z: (goal.y + 0.5) * CELL }, out: 0, short: this.caught > 1, hide }, () => {
+      this.back = why;
+      game.startTrip('tatt', goal);
+      game.trip.time = DARK;
+    });
   }
 
   restart() {
