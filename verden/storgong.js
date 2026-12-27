@@ -117,8 +117,8 @@ export class BigGong {
     this.rest = Math.max(0, this.rest - delta);
     if (!this.chapter.top.open) return;
     this.ringing = Math.max(0, this.ringing - delta);
-    const swing = this.force * (this.ringing / RINGS) ** 1.8;
-    this.disc.rotation.x = -(this.side ?? 1) * 0.3 * swing * Math.sin((RINGS - this.ringing) * 6.5) + 0.012 * Math.sin(this.time * 0.8);
+    const swing = this.force * (this.ringing / RINGS) ** 1.3;
+    this.disc.rotation.x = -(this.side ?? 1) * 0.5 * swing * Math.sin((RINGS - this.ringing) * 6.5) + 0.012 * Math.sin(this.time * 0.8);
     this.disc.position.x = 0.012 * swing * Math.sin(this.time * 90);
     this.shine = Math.max(0, Math.min(1, this.shine + (this.wanted ? delta : -2 * delta)));
     this.glow.visible = this.shine > 0;
@@ -148,6 +148,7 @@ export class BigGong {
     const { game } = this;
     const at = this.local(game.head);
     if (Math.abs(at.x) > WIDE || Math.abs(at.z) > DEEP || Math.abs(game.head.y - GONG.h - 1) > 1.8) return;
+    if (this.easy && !game.inVR && Math.abs(at.x) < GONG.r) this.press(); // du går rett på den
     const out = (Math.sign(at.z) || 1) * DEEP - at.z;
     game.body.position.x += Math.sin(GONG.turn) * out;
     game.body.position.z += Math.cos(GONG.turn) * out;

@@ -514,7 +514,7 @@ export class Meadow {
 
 export class Mushrooms {
   // list er soppene: x, z, bredden på hatten og hvor høyt over bakken den er. tiny er hvor mange små det står rundt dem, around kula de er inni, og sides hvor runde de er.
-  constructor(list = MUSHROOMS, tiny = 90, around = new THREE.Sphere(new THREE.Vector3(GROVE.x, 3, GROVE.z), 24), sides = 26) {
+  constructor(list = MUSHROOMS, tiny = 90, around = new THREE.Sphere(new THREE.Vector3(GROVE.x, 3, GROVE.z), 24), sides = 24) {
     const fine = sides > 20;
     const few = (points, keep) => (fine ? points : points.filter((_, i) => keep.includes(i))).map(([x, y]) => new THREE.Vector2(x, y));
     const cap = new THREE.LatheGeometry(few([[0.001, 0.0], [0.3, -0.018], [0.58, -0.07], [0.82, -0.17], [0.96, -0.3], [1.0, -0.4], [0.95, -0.44], [0.7, -0.33], [0.4, -0.24], [0.16, -0.22], [0.001, -0.21]], [0, 2, 3, 5, 6, 8, 10]), sides);

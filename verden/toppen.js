@@ -32,6 +32,8 @@ const [ASKS, BOHITS, SWINGS] = [6.5, 24, 1.1]; // så ofte de lokker deg til gon
 const [STILL, LIGHT, ASK, RUNS] = [3.4, 5.6, 6.9, 8.6]; // sekunder etter slaget: alt blir stille, det svarer langt borte, vennene spør hva det var, og så løper de. Se gongkall.js
 const ASIDE = [[49.6, 60.4], [55.6, 60.2], [50, 58.4]]; // der de venter mens du ser utsikten for første gang
 const LOOKING = 3.6;                     // sekunder
+const CALLS = { x: 56, z: MAIN.z0 - 0.5 }; // Kiki stopper her ved brua og vinker, så du ser hvor de løp
+const [LOST, DROPPED] = [DECK - 4, 1.5];  // er du lavere enn dette så mange sekunder, har du falt ned og flyttes opp igjen
 const FAR = { x: 45, z: -80 };            // der svaret kom fra
 const EVENING = [4, 0];                  // solnedgangen, se HOURS i toppdogn.js
 const [DARK, FAST] = [7, 90];           // og så fort det blir mørkt når den kommer
@@ -60,7 +62,7 @@ export class Summit extends Raid {
   constructor(chapter, story, { again = false } = {}) {
     const { game, bane, top } = chapter;
     super(game, top.both, { low: HIGH, floor: (x, z) => Math.max(bane.floorFor(x, z, 60), DECK - 3) });
-    Object.assign(this, { chapter, bane, story, mates: story.mates, part: 'trapp', time: 0, since: 0, at: -1 });
+    Object.assign(this, { again, chapter, bane, story, mates: story.mates, part: 'trapp', time: 0, since: 0, at: -1 });
     for (const m of this.mates) m.up = 0;
     if (again) { this.seen = true; this.part = 'gong'; this.ship(); this.rung(); return; }
     bane.raise({ ax: 53.9, az: 54, bx: 53.9, bz: 60.4, lo: FOOT - 0.5, hi: FOOT + 1.6 }); // så du går opp trappa og ikke inn under den
@@ -92,6 +94,7 @@ export class Summit extends Raid {
     if (this.on) { this.take(delta); if (this.carried && !this.over) { this.over = true; this.spot.copy(CATCHES); seenTaken(this, floorAt(CATCHES.y), () => this.story.go({ film: 'vindu' })); } return; }
     if (game.trip) return;
     this.since += delta;
+    this.fallen(delta);
     this.follow();
     if (this.chapter.top.out && !this.seen) this.emerge();
     this.guide(delta);
@@ -105,6 +108,18 @@ export class Summit extends Raid {
     this.seen = true;
     tell(game, 'topp', { mates: this.mates });
     game.shudder?.(0.25, 300);
+  }
+
+  // Falt du ned i jungelen, er du oppe igjen etter et øyeblikk.
+  fallen(delta) {
+    const { game, story, part, at } = this;
+    if (part === 'trapp' || story.moving || story.flight) { this.low = 0; return; }
+    this.low = game.head.y < LOST ? (this.low ?? 0) + delta : 0;
+    if (this.low < DROPPED) return;
+    if (this.again) { this.low = 0; this.chapter.top.put(WAY[HALL].x, WAY[HALL].z, 0); return; }
+    const i = part === 'bru' ? Math.max(TOP, at) : HALL;
+    story.moving = { time: 0, to: WAY[i], see: WAY[i + 1] ?? GONG };
+    Object.assign(this, { low: 0, stood: this.time });
   }
 
   // Hvor langt på veien du er kommet.
@@ -208,8 +223,12 @@ export class Summit extends Raid {
   }
 
   // De løper over brua og ned til bålet. Når de er nesten nede, kommer den.
-  mat() {
-    const down = this.mates.every((m) => m.z > MAIN.z1 - 3);
+  mat(delta) {
+    const down = this.mates.every((m) => m.id === KIKI || m.z > MAIN.z1 - 3);
+    this.look(delta, { x: CALLS.x, y: HIGH + 1, z: CALLS.z });
+    this.greet(CALLS);
+    const kiki = this.who(KIKI);
+    if (kiki) this.light(kiki, 1.6 * smooth(this.since, 0, 1));
     if (!this.chapter.gong.answered) return;
     if ((down && this.since > 2.5) || this.since > 7 || this.game.head.z > EDGE + 2) this.begin();
   }
@@ -229,7 +248,8 @@ export class Summit extends Raid {
     }
     if (part === 'mat') {
       if (since < 0.35 * m.id) return { x: m.x, z: m.z, act: 'cower' };
-      return this.down(m, CAMPFIRE[m.id], 5.2);
+      if (m.id === KIKI && Math.abs(m.z - CALLS.z) < 0.8 && Math.abs(m.x - CALLS.x) < 1) return { x: m.x, z: m.z, act: 'beckon' };
+      return this.down(m, m.id === KIKI ? [CALLS.x, CALLS.z] : CAMPFIRE[m.id], 5.2);
     }
     const speed = RUN[0] + (RUN[1] - RUN[0]) * smooth(story.pace, 0.4, 3);
     if (part === 'sammen') { const [x, z] = VIEW[m.id]; return { x, z, close: 0.4, speed: 3.4, act: since < 2 ? 'hop' : Math.sin(this.time * 0.7 + 2 * m.id) > 0.5 ? 'beckon' : 'sit' }; }
@@ -315,7 +335,7 @@ export class Summit extends Raid {
   escape(delta) {
     const { taken, mates, game } = this;
     if (taken < FLEES) {
-      for (const m of mates) { const [x, z] = CAMPFIRE[m.id]; m.update(delta, game.head, taken < 1.5 ? this.down(m, [x, z], 5) : { x: m.x, z: m.z, act: 'cower' }); }
+      for (const m of mates) { const [x, z] = CAMPFIRE[m.id]; m.update(delta, game.head, taken < 1.5 && m.id !== KIKI ? this.down(m, [x, z], 5) : { x: m.x, z: m.z, act: 'cower' }); }
       if (taken > CALLED && !this.cried) { this.cried = true; const pip = this.who(PIP); if (pip) chatter(game, pip, 'hjelp'); }
       return null;
     }

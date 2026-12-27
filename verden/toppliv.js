@@ -2,13 +2,14 @@
 // Hit kommer du når du er ferdig med spillet. Først ser dere solnedgangen sammen, se fullsirkel.js, og så er toppen din.
 // Slår du ordentlig på gongen, kommer UFO-en igjen, akkurat som i toppen.js, og så våkner du i lobbyen og historien begynner på nytt.
 import { loadApes } from './ape.js';
-import { FRIENDS, Mate } from './apeliv.js';
+import { FRIENDS } from './apeliv.js';
 import { hush } from './fortell.js';
 import { FullCircle } from './fullsirkel.js';
 import { SEEN } from './intro.js';
 import { answer } from './klapp.js';
 import { Cuddle } from './kos.js';
 import { wasHome } from './lagret.js';
+import { Friend } from './leder.js';
 import { gap } from './smaatt.js';
 import { GONG } from './storgong.js';
 import { PAVILION } from './toppbygg.js';
@@ -44,7 +45,7 @@ export class TopLife {
     const place = { home: { x: X - 0.6, z: Z, r: 3.4 }, pals: [], perches: [], ground, free };
     loadApes().then((file) => {
       if (this.gone) return;
-      this.mates = this.who.map((who, i) => new Mate(file, outside, top.both, place, { x: VIEW[i][0], z: VIEW[i][1], heading: Math.PI, who, legs: !wasHome(), sound: game.sound }));
+      this.mates = this.who.map((who, i) => new Friend(file, outside, top.both, place, { x: VIEW[i][0], z: VIEW[i][1], heading: Math.PI, who, legs: !wasHome(), sound: game.sound }));
       for (const [i, m] of this.mates.entries()) m.chimp.ground = ground(...VIEW[i]);
       this.cuddle = new Cuddle(game, game.quest?.claps);
       game.cold = true;
