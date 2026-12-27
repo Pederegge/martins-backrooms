@@ -54,7 +54,7 @@ const breathe = (t, i) => 0.012 * Math.sin(1.5 * t + 1.7 * i);
 
 const SHOTS = [
   // Fire plasser. Tre små rygger mot sola, og en som er åpen.
-  { long: 7, go(f) {
+  { long: 7, still: true, go(f) {
     f.all = row(f, GOLD, ['kiki', 'bo', 'pip']);
     eyes(f, spot(0.4, -3.7), spot(0.45, 0), 1.2, -0.02);
   }, play(f, t, delta) {
@@ -164,10 +164,10 @@ const SHOTS = [
     kiki.chimp.closed = t > 9.2;
     if (flower && t > 1.8) {
       if (flower.parent !== game.world.group) game.world.group.attach(flower);
-      // Og så er den din, lavt i bildet.
-      const mine = high(spot(0.2, 0.62), 0.5);
+      // Og så ligger den på plankene foran deg.
+      const mine = high(spot(0.3, 1.5), 0.06);
       flower.position.copy(palm.clone().add(V(0, 0.07, 0)).lerp(mine, smooth(t, 4.4, 5.6)));
-      flower.rotation.set(-0.35, FACING + Math.PI + 0.35 - 0.2 * smooth(t, 4.4, 5.6), 0.2); // så du ser rett inn i den
+      flower.rotation.set(-0.35 - 0.75 * smooth(t, 4.4, 5.6), FACING + Math.PI + 0.35 - 0.2 * smooth(t, 4.4, 5.6), 0.2); // så du ser rett inn i den
       if (f.at(5)) game.shudder?.(0.35, 120);
     }
     if (f.at(1)) f.hear('sjimp-klynk2', kiki.chimp, 0.6, 3);
@@ -175,7 +175,7 @@ const SHOTS = [
     if (f.at(8.4)) game.shudder?.(0.2, 500);
   }, end(f) { f.flower?.removeFromParent(); f.flower?.material.dispose(); } },
   // Det første bildet igjen. Nå er plassen din ikke tom lenger.
-  { long: 10, go(f) {
+  { long: 10, still: true, go(f) {
     f.all = row(f, GOLD, ['kiki', 'me', 'bo', 'pip'], { scarf: true, flower: true });
     const { kiki, me } = f.all;
     if (kiki) { const p = spot(-0.5, 0); Object.assign(kiki, p); Object.assign(kiki.chimp, p); }
