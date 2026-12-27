@@ -30,11 +30,25 @@ const shots = (dive) => [
     // Den veien der det er lengst fritt vann, og med plass til kameraet på siden.
     const { x, z } = f.start;
     const free = (a, most) => { let n = 0; while (n < most && bane.isInside(x + Math.sin(a) * (n + 1), z + Math.cos(a) * (n + 1))) n++; return n; };
-    const ways = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
-    const way = f.heading = ways.map((a) => [free(a, 14) + Math.max(free(a + Math.PI / 2, 11), free(a - Math.PI / 2, 11)) + 0.5 * free(a + Math.PI, 8), a]).sort((p, q) => q[0] - p[0])[0][1];
-    const side = free(way + Math.PI / 2, 11) >= free(way - Math.PI / 2, 11) ? 1 : -1;
-    const far = Math.min(SIDE, free(way + (side * Math.PI) / 2, 11));
-    f.deep = Math.min(-5, game.head.y);
+    // Så mange steder veien går gjennom stein eller vrak, og så mange steder noe står foran deg i bildet. Dyret er stort og begynner langt bak deg.
+    const low = Math.min(-5, game.head.y);
+    const hits = (px, pz, r) => Boolean(bane.massive?.touches(px, low + 0.5, pz, r));
+    const count = (n, at) => { let sum = 0; for (let i = 0; i < n; i++) if (at(i)) sum++; return sum; };
+    const spots = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).flatMap((a) => {
+      const [sx, sz] = [Math.sin(a), Math.cos(a)];
+      const rocks = count(24, (i) => hits(x + sx * (i - 12), z + sz * (i - 12), 1.5));
+      const room = free(a, 14) + 0.5 * free(a + Math.PI, 8);
+      return [1, -1].map((side) => {
+        const out = Math.min(SIDE, free(a + (side * Math.PI) / 2, 11));
+        const [ex, ez] = [x + sx * 3.5 + side * sz * out, z + sz * 3.5 - side * sx * out];
+        // Tre blikk fra kameraet: bak deg, på deg og foran deg.
+        const hidden = [-5, 2, 9].reduce((sum, to) => sum + count(8, (i) => hits(ex + (x + sx * to - ex) * (i / 9), ez + (z + sz * to - ez) * (i / 9), 0.5)), 0);
+        return { a, side, out, score: room + out - 2 * rocks - 4 * hidden - (hits(ex, ez, 1.5) ? 20 : 0) };
+      });
+    });
+    const { a: way, side, out: far } = spots.sort((p, q) => q.score - p.score)[0];
+    f.heading = way;
+    f.deep = low;
     f.at0 = (along, out = 0) => ({ x: x + Math.sin(way) * along + Math.sin(way + (side * Math.PI) / 2) * out, z: z + Math.cos(way) * along + Math.cos(way + (side * Math.PI) / 2) * out });
     f.me = f.hero({ ...f.at0(0), y: f.deep, heading: way, light: BLUE });
     const eye = f.at0(3.5, far);
