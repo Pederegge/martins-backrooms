@@ -115,7 +115,7 @@ export const ATTACKS = {
   smaagrav: { clip: 'Stå', hits: [24], end: 24, wind: 0.7, from: 8, burrow: { deep: 2.5, time: 1.4, speed: 3.6, warn: 0.9, wide: 1.1 }, tell: 'knurr' },
   // Den muterte apen klorer med den tynne armen, tramper så det går en bølge i bakken, og griper etter deg for å spise deg.
   mutant: { clip: 'Klor', arms: ['R'], way: 'klo', hits: [27], end: 56, wind: 1.3, from: 1.3, reach: 1.6, arc: 0.8, tell: 'knurr' },
-  // Saw monster gir full gass, hogger fire ganger på rad og går mot deg imens. Hvert hogg kan du blokke uten at det stopper. Parerer du ett, er det slutt.
+  // Sword-Saw gir full gass, hogger fire ganger på rad og går mot deg imens. Hvert hogg kan du blokke uten at det stopper. Parerer du ett, er det slutt.
   // Eller det springer fram og hogger begge sagene ned.
   sagmann: { clip: 'Raseri', arms: ['R', 'L', 'R', 'LR'], way: 'blad', hits: [28, 40, 52, 66], end: 96, wind: 1.35, from: 1.55, reach: 1.7, arc: 0.95, step: 0.34, flurry: true, heavy: true, tell: 'hyl2' },
   saghugg: { clip: 'Hugg', arms: ['LR'], way: 'kløyv', hits: [26], end: 56, wind: 1.25, near: 1, from: 3, dash: { far: 2.2, time: 0.3 }, stop: 1.0, wide: 0.5, heavy: true, tell: 'knurr' },
@@ -185,9 +185,11 @@ export class Attack {
     }
     const what = this.run(delta, player, crowd);
     if (what !== 'treff') return what;
-    // Bølgen i bakken og hornene i full fart går ikke an å ta imot. Dem må du unna.
+    // Bølgen i bakken går ikke an å ta imot. Den må du unna. Hornene i full fart stopper bare skjoldet.
     const { ring, charge, leap, burrow } = this.how;
     if (!ring && !charge && !leap && !burrow && !this.rocky && player.guard?.(this.m)) return this.goes && !(this.m.hunter.stun > 0) ? null : 'parert';
+    // Den som stormer eller hopper på deg, kan stoppes med skjoldet, og blir ør av det.
+    if ((charge || leap) && !ring && !burrow && !this.rocky && player.brace?.(this.m)) return 'parert';
     this.landed = AFTER;
     return null;
   }

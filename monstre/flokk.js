@@ -21,6 +21,7 @@ const APART = 1.3;       // så langt holder de seg fra hverandre
 const QUICK = 0.68;      // varselet i historien, der bare ett monster er etter deg, er så mye kortere
 const PICKY = 4;         // så lenge venter en boss på å bruke det neste angrepet sitt før den tar et annet
 const HOLD = 0.95;       // så nær går det før det slår, ganget med størrelsen. Alle slag når fram herfra
+const holds = (kind) => HOLD * (typeof kind.hold === 'number' ? kind.hold : kind.size); // er hold en liste, er det noe annet: hvor hendene er når du er monsteret
 const PASSING = 1.5;     // så langt fra deg holder den seg som er etter en av de andre
 const SCORCH = 0.6;      // så lenge kan du stå i lava, i sekunder
 const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
@@ -88,9 +89,9 @@ export class Crowd {
       if (m.twin || m.attack || !m.root.visible || m.sunk > 0 || m.away > 0 || hunter.stun > 0 || hunter.held || hunter.swimming || kind.shoots || m.friendly > 0) { m.berth = null; continue; }
       const behind = (hunter.x - player.x) * look.x + (hunter.z - player.z) * look.z < 0;
       m.berth ??= new Berth();
-      const to = m.berth.step(delta, hunter, player, m.prey ? Math.max(PASSING, HOLD * (kind.hold ?? kind.size)) : HOLD * (kind.hold ?? kind.size), (x, z) => hunter.clear(x, z), behind && !player.hidden);
+      const to = m.berth.step(delta, hunter, player, m.prey ? Math.max(PASSING, holds(kind)) : holds(kind), (x, z) => hunter.clear(x, z), behind && !player.hidden);
       if (to) { hunter.x = to.x; hunter.z = to.z; }
-      if (Math.hypot(hunter.x - player.x, hunter.z - player.z) < HOLD * (kind.hold ?? kind.size) + 0.05) hunter.speed = 0; // den står klar og går ikke på stedet
+      if (Math.hypot(hunter.x - player.x, hunter.z - player.z) < holds(kind) + 0.05) hunter.speed = 0; // den står klar og går ikke på stedet
     }
   }
 

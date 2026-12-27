@@ -8,7 +8,7 @@ import { country, crowns, HAZE, farFalls, flock, heaven, lake, sky } from './kro
 import { DUSTY, Pile, air, falling } from './ruinlys.js';
 import { cosy } from './toppkrok.js';
 import { lounge } from './sitteplass.js';
-import { rollB as roll } from './smaatt.js';
+import { breathe, rollB as roll } from './smaatt.js';
 import { MOON, NOON } from './toppdogn.js';
 import { BRIDGES, CHIME, DECKS, FIRE, FLOORS, MAIN, MIDDLE, PLANK, RISE, ROPES, STAIRS, WELL, opening, rails, sea } from './toppkart.js';
 import { leaf } from './tretopp.js';
@@ -609,19 +609,24 @@ function lanterns(wood, bark) {
 }
 
 // below er haugen med det som bare synes nedenfra. Alt annet ligger i group, som er skjult til du er oppe.
-export function buildTop(renderer, { mats, leaves, beasts }) {
+export async function buildTop(renderer, { mats, leaves, beasts }) {
   const [group, always, below] = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
   const [bark, wood, green] = [new Pile(), new Pile(), new Pile()];
   trunk(bark, TOWER.x, TOWER.z, TOWER.r, 24, DECKS[1][4] - 0.2, 77, { sides: 14, flare: 0 });
   for (const [n, d] of DECKS.entries()) deckOf(n, d, wood, bark, green);
+  await breathe();
   fences(wood, bark, green);
   bridges(wood);
+  await breathe();
   hangers(bark, green);
   camp(wood, bark, green);
   fallen(wood);
+  await breathe();
   const hung = pavilion(wood, bark, green);
   const bulbs = cosy(wood, bark, green);
+  await breathe();
   const list = forest();
+  await breathe();
   // Lykter på dekkene og langs hovedbrua. De lyser når det mørkner.
   const posts = [...DECKS.flatMap(([x0, x1, z0, z1, h], n) => (n === 4 ? [] : n === 0 || n === 7 ? [[x0 + 0.5, h, z0 + 0.6, 0]] : [[x0 + 0.5, h, z1 - 0.6, 0], [x1 - 0.5, h, z0 + 0.6, 2]]))];
   const lit = posts.map(([x, y, z, d]) => {
@@ -634,16 +639,19 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   lit.push(...lanterns(wood, bark));
   lit.push(...hung);
   const meshes = [bark.mesh(mats.bark), wood.mesh(mats.wood), green.mesh(mats.leaf)];
+  await breathe();
   const step = stairs();
   const steps = [step.wood.mesh(mats.wood), step.green.mesh(mats.leaf)];
   for (const m of steps) m.geometry.computeBoundingSphere();
   always.add(...steps);
   const under = undersides();
   below.add(under.wood.mesh(mats.wood), under.green.mesh(mats.leaf));
+  await breathe();
   const flies = fireflies(120, 30);
   flies.material.vertexShader = flies.material.vertexShader.replace('0.3 + 3.2 * seed.y * seed.y', '-3.0 + 7.5 * seed.y');
   const stars = heavens(MOON, 1800);
   const planets = wonders();
+  await breathe();
   stars.renderOrder = planets.renderOrder - 1;
   const pollen = falling(140, { speed: 0.1, wide: 18, size: 0.022, tint: [1, 0.92, 0.7], alpha: 0.75, wind: [1.1, 0.3] });
   const spots = [...DECKS.map(([x0, , z0, z1, h], n) => [x0 + 0.8, h, z0 + (z1 - z0) * roll(n + 3)]), ...Array.from({ length: 30 }, (_, i) => { const a = i * 2.4; const r = 6 + 24 * roll(i * 3); const [x, z] = [56 + Math.sin(a) * r, 40 + Math.cos(a) * r]; return [x, Math.max(sea(x, z), 30) + 0.4, z]; })];
@@ -653,7 +661,10 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   const flutter = butterflies(spots, 4);
   const birds = new Parrots(beasts, DECKS.flatMap(([x0, x1, z0, z1, h], n) => (n === 4 ? [] : [[x0 + 0.12, h + 0.93, z0 + 0.12], [x1 - 0.12, h + 0.93, z1 - 0.12]])), 8);
   const sets = [[(c) => c.far < 26, 2], [(c) => c.far >= 26 && c.far < 78, 1]];
-  group.add(country(98), lake(), farFalls(), ...sets.flatMap(([f, detail]) => sliced(list.filter(f), (l) => crowns(l, detail))), crowns(list.filter((c) => c.far >= 78), 0), ...meshes, ...sliced(list.filter((c) => c.far < 78), (l) => fluff(l, leaves)), birds.group, flutter, flock(), flies, pollen, adrift(), deep(), gloom(), heaven(), stars, planets, bulbs);
+  for (const make of [
+    () => [country(98)], () => [lake(), farFalls()], ...sets.map(([f, detail]) => () => sliced(list.filter(f), (l) => crowns(l, detail))), () => [crowns(list.filter((c) => c.far >= 78), 0), ...meshes],
+    () => sliced(list.filter((c) => c.far < 78), (l) => fluff(l, leaves)), () => [birds.group, flutter, flock(), flies, pollen, adrift(), deep(), gloom(), heaven(), stars, planets, bulbs],
+  ]) { group.add(...make()); await breathe(); }
   const rise = takeoff();
   group.add(rise);
   const pipes = chimes(group, mats);

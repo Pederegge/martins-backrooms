@@ -88,6 +88,13 @@ function loadApe(ape) {
   return file;
 }
 
+// Apene som lever akkurat nå, så teksten kan holde seg unna ansiktene deres. Se plass.js.
+const stage = new Map();
+export function onStage() {
+  for (const [ape, at] of stage) if (performance.now() - at > 500) stage.delete(ape);
+  return stage.keys();
+}
+
 export class Chimp {
   constructor(file, light, group, { x, z, heading, extra = null, legs = false, whole = false }) {
     this.figure = new Figure(file, light, { own: true, whole: whole && ((name) => !name.startsWith(legs ? 'Stubb' : 'Bein')) });
@@ -198,6 +205,7 @@ export class Chimp {
   // look er punktet den ser på, om noe. hands er steder hendene skal være, som { L, R }.
   // moving er sant når den drar seg fram på armene.
   update(delta, eye, { look = null, hands = null, moving = false, roll = 0, nod = null, mood = 'calm' } = {}) {
+    stage.set(this, performance.now());
     const { figure } = this;
     this.alive.mood = mood; // ansiktet, se MOODS i liv.js
     if (this.bare) figure.uniforms.uWrong.value = Math.min(1, figure.uniforms.uWrong.value + delta * 1.7);

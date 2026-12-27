@@ -36,19 +36,35 @@ Her møtes spillere som ikke kjenner hverandre. **De er stengt til Peder har sag
 ### Tale med fremmede
 
 - Egen bryter: hemmeligheten `TALE_APEN`. Bare `alle` slår den på. Finnes den ikke, er de åpne stedene uten tale. `npx wrangler@latest secret put TALE_APEN` slår på, og `secret delete TALE_APEN` slår av for alle som kommer inn etterpå.
-- For dem over 13. Spillet spør om fødselsåret første gang og lagrer bare om du er over 13, på brillene (`verden/alder.js`). Den som fyller 13 i år, regnes som yngre, for vi spør ikke om datoen. I Meta-utgaven skal svaret komme fra aldersgruppen hos Meta gjennom `settle()`. Det er ikke koblet til ennå.
-- Under 13 trengs ja fra en voksen, `parentSays()`. Nå kan det bare settes på forsiden med `?family`. Andre foreldre må bekreftes av en tjeneste først, for eksempel Kids Web Services.
+- For dem over 13. Spillet spør om fødselsåret første gang og lagrer bare om du er over 13, på brillene (`verden/alder.js`). Den som fyller 13 i år, regnes som yngre, for vi spør ikke om datoen. I Meta-utgaven kommer svaret fra aldersgruppen hos Meta.
+- Under 13 trengs ja fra en voksen. Familien svarer på et gangestykke på forsiden med `?family`. Alle andre går gjennom foreldresjekken under, og da er det svaret i tjenesten som gjelder, ikke det brillene sier.
 - Alderen er det spilleren selv som oppgir. Tjenesten kan ikke kontrollere den.
-- Lyden går bare til dem som er nærmere enn 14 meter, på samme sted, har tale, og ikke har dempet eller blokkert deg.
+- Lyden går til laget ditt overalt. Ellers går den bare til dem som er nærmere enn 14 meter, på samme sted, har tale, og ikke har dempet eller blokkert deg.
 - Det siste minuttet av praten til hver spiller ligger i minnet i tjenesten, og bare det noen kunne høre. Går spilleren, er det borte.
 - Demp, blokker og meld fra i pausemenyen, under PLAYERS. Den nærmeste står øverst. Tavla i lobbyen virker også.
 - Hør lyden fra dem som er meldt: sett hemmeligheten `KONTROLL` til et langt, tilfeldig ord, og bruk `hor.mjs`. Uten `KONTROLL` kommer ingen til lyden.
+
+### Foreldresjekken
+
+Koden er i `forelder.js` her og i `verden/forelder.js`. **Av så lenge en av de fire hemmelighetene mangler.** Prøvd mot en etterligning i `prov.mjs`, ikke mot Kids Web Services selv.
+
+1. Barnet skriver e-posten til en forelder på forsiden, under Talk to new people. Tjenesten sender den videre til Kids Web Services (Epic) sammen med et tilfeldig merke, og lagrer den ikke.
+2. Forelderen bekrefter hos dem at hen er voksen, og kommer til `/forelder/ja`. Der står det hva det gjelder, og svaret er ja eller nei. Å åpne siden lagrer ingenting, og hvert spørsmål kan bare besvares én gang.
+3. Tjenesten lagrer merket til brillene, ja, og når. Siden viser en lenke som tar det tilbake, og det kan også gjøres i spillet. Prater barnet da, stopper praten innen et minutt.
+
+- Kids Web Services sier bare at noen er voksen. Svaret på `/forelder/svar` alene slår derfor aldri på talen.
+- Kommer ikke forelderen til siden vår, for eksempel fordi hen er bekreftet fra før, er talen av. Det må prøves med `navn+verified@` i testdelen.
+- Spørsmål uten svar slettes etter sju dager. Tre e-poster i døgnet fra samme brille.
+- Hemmelighetene, `npx wrangler@latest secret put <navn>`: `KWS_ID` og `KWS_NOKKEL` (client id og secret), `KWS_SVAR` (webhook secret) og `KWS_RETUR` (verification secret). De er ulike i testdelen og den ekte. Står det en annen adresse i portalen, settes den i `KWS_API` og `KWS_AUTH`.
+- Prøve som familien: legg til `&foreldre` i adressen. Da kommer e-posten i stedet for gangestykket.
+- Slå av for alle: `npx wrangler@latest secret delete KWS_ID`. De som alt har ja, beholder det. `TALE_APEN` slår av all tale med fremmede.
 
 ### Taket på kostnaden
 
 Rommene koster mest, også når det er få i dem. Fordeleren teller timene de er åpne. 6500 timer i måneden er rundt 500 kroner med fire som rører seg og snakker (regnet ut 27.12.2026 fra prisene under, ikke målt). Når 80 prosent er brukt, er det høyst 12 åpne rom på likt, og over taket høyst 4. Da står det WAITING FOR A PLACE på tavla, og spillet prøver igjen hvert tolvte sekund. Praten slås ikke av. Taket er altså mykt: fire rom døgnet rundt er rundt 2900 timer i måneden, så det kan i verste fall gå over. Rommene med kode er ikke med i tellingen.
 
 ### Hva som lagres
+- Har en forelder sagt ja: merket til brillene, tidspunktet, og nøkkelen i lenken som tar det tilbake. Ikke e-post eller navn. Det slettes når det tas tilbake, og ellers etter 12 måneder. Da må forelderen svare på nytt. Personvernsiden lover det.
 - Brillene får et tilfeldig nummer, signert av oss. Det ligger bare på brillene. Vi ser det når du kobler til, men lagrer det ikke. Sletter du nettleserdataene, får du et nytt.
 - Melder noen fra, lagres et merke regnet ut av nummeret, merket til den som meldte fra, rommet, tiden og grunnen, i 90 dager som før. Var det tale, lagres også det siste minuttet den meldte sa, i 30 dager. Den som meldte fra, er ikke med i opptaket. I tillegg husker fordeleren de to merkene i ett døgn for å telle.
 - Har tre ulike spillere meldt fra om den samme på ett døgn, er den ute av de åpne stedene i et døgn. Neste gang er det en uke, og den tredje gangen for godt. Etter hver gang må det tre nye meldinger til. Nummer som er yngre enn ti minutter, teller ikke. Merket og tallet på ganger huskes i et år, og for godt når den er ute for godt. Sletter noen nettleserdataene, får de et nytt nummer og slipper inn igjen. Det kan vi ikke hindre uten konto.
@@ -69,7 +85,9 @@ Gjenstår: prøving av e-posten, og prøving på den ekte tjenesten og i ekte br
 
 Lyden går gjennom det samme rommet som alt annet, i pakker på 60 millisekunder (Opus, 24 kbit i sekundet). Ingen kobler seg til hverandre, så IP-adressene er skjult også her. Pakkene sendes rett videre og lagres aldri, verken her eller i brillene.
 
-Tre ting må stemme før noen kan snakke eller høre andre:
+Laget hører hverandre hele tiden: alle i et rom med kode, uansett avstand og modus, og de du kom sammen med på de åpne stedene. Det følger de samme bryterne (`AAPEN` og `TALE_APEN`) og de samme reglene for alder og foreldre som talen med fremmede, og krever ingen konto. Da følger nummeret til brillene med inn i rommet, så de andre kan dempe, blokkere og melde fra. I rom med kode tas det aldri vare på noe av lyden, heller ikke når noen melder fra. Rommene med kode telles ikke med i taket på kostnaden. Det må de før spillet åpnes for alle.
+
+Den eldre veien, med ja lagret på kontoen, virker fortsatt. Da må tre ting stemme:
 1. `TALE` i wrangler.toml åpner for spilleren. Tom er av for alle, en liste med spillere (feltet `who` i beviset) er bare for dem, og `alle` er alle med konto. **Den skal ikke settes til mer enn familien før Peder har sagt ja til reglene.**
 2. Kontoen har ja til tale fra en voksen. Det står i beviset, som er signert, se tjeneste/bevis.js. `BEVIS` er den samme hemmeligheten som i tjenesten til topplista.
 3. En voksen har slått den på i brillene, på forsiden. Knappen er bare der på lenken med `?tale` til den slippes for flere, se `VOICE` i verden/tale.js. Da ber også nettleseren om lov til å bruke mikrofonen.

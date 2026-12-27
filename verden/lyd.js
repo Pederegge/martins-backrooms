@@ -20,7 +20,7 @@ const LOUDNESS = { vifte: 0.4, summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, po
 
 // Beskjeder midt i hodet skal høres, men ikke være sterkere enn slagene og stemmene i rommet.
 const NOTICE = { alarm: 0.5, metall: 0.6, bit: 0.7, nokkel: 0.75, jubel: 0.7, feltav: 0.6, gjennom: 0.65, ping: 0.65, port: 0.7, liv: 0.8, horn: 0.8, kast: 0.8, hvisking: 0.8, loft: 0.8, sirene: 0.6 };
-const TAKES = { kroppsfall: 3 }; // finnes i flere utgaver
+const TAKES = { kroppsfall: 3, nottsus: 3, nottdunk: 3 }; // finnes i flere utgaver
 const take = (name) => { const i = TAKES[name] ? 1 + Math.floor(Math.random() * TAKES[name]) : 1; return i > 1 ? `${name}-${i}` : name; };
 
 const buffers = new Map();
@@ -111,6 +111,7 @@ export class Soundscape {
     // Det som kommer fra et sted i rommet, klinger også i rommet. room følger med master, så stemmene til monstrene finner det.
     this.klang = new Klang(context, this.master, bane);
     this.master.room = this.klang.in;
+    this.master.hushed = () => Math.max(this.quiet ?? 0, this.spoken ?? 0) > this.context.currentTime; // noen snakker, og motorsagene skal være lavere
     this.underlag = new Underlag(this);
     if (bane.key) this.underlag.ready(underlagOn(bane));
     this.shining = 0;
@@ -161,7 +162,7 @@ export class Soundscape {
 
   // En lyd som bare spilles én gang, midt i hodet.
   once(name) {
-    load(this.context, name).then((buffer) => {
+    load(this.context, take(name)).then((buffer) => {
       if (this.stopped || this.crowded(name)) return;
       this.count(name, play(this.context, buffer, name, this.voiced(name)));
     }).catch(() => {});
@@ -191,22 +192,22 @@ export class Soundscape {
   }
 
   // Noen sier noe du skal få med deg. Musikken går ned så lenge det varer, i sekunder.
-  listen(seconds) {
+  listen(seconds, left = ASIDE) {
     const { gain } = this.aside;
     const now = this.context.currentTime;
     gain.cancelScheduledValues(now);
     this.quiet = now + seconds;
-    gain.setTargetAtTime(ASIDE, now, 0.06);
+    gain.setTargetAtTime(left, now, 0.06);
     gain.setTargetAtTime(1, now + seconds, 0.35);
   }
 
   // Mango snakker. Da viker både musikken og lydene i rommet.
-  give(seconds) {
-    this.listen(seconds);
+  give(seconds, left = BESIDE, music = ASIDE) {
+    this.listen(seconds, music);
     const { gain } = this.beside;
     const now = this.context.currentTime;
     gain.cancelScheduledValues(now);
-    gain.setTargetAtTime(BESIDE, now, 0.06);
+    gain.setTargetAtTime(left, now, 0.06);
     gain.setTargetAtTime(1, now + seconds, 0.25);
   }
 

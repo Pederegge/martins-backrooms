@@ -1,9 +1,12 @@
 // Styringen på en datamaskin, laget så den går like godt med styreflate som med mus.
 // Alt kan gjøres uten høyreklikk, og du kan se deg rundt med piltastene.
 
-// En tast kan gjelde flere ting i spillet. Mellomrom er hopp og klatring (V), E er hendene: slå, holde inne og spise. Q er skjoldet.
+import { SIGNS } from './gester.js';
+
+// En tast kan gjelde flere ting i spillet. Mellomrom er hopp og klatring (KeyV i spillet, for selve V-tasten er gester), E er hendene: slå, holde inne og spise. Q er skjoldet.
 const ALSO = { Space: ['Space', 'KeyV'], KeyE: ['KeyE', 'Space'], KeyQ: ['KeyQ', 'KeyX'] };
 const TAP = 250;    // ms. Et kort trykk på Shift lar deg løpe til du stopper
+const TWICE = 320;  // ms. To trykk på W så tett gjør det samme
 const SWIPE = 50;   // så langt må to fingre dras for å bla ett hakk
 const REST = 260;   // ms før neste hakk. Styreflaten sender mange titalls bevegelser etter at fingrene er løftet
 
@@ -13,13 +16,18 @@ export class Typing {
     this.down = new Set(); // tastene som faktisk er nede
     this.runs = false;
     this.strode = false;
-    this.shift = 0;
+    this.shift = this.ahead = 0;
   }
 
   press(code, repeat) {
     this.down.add(code);
     for (const c of ALSO[code] ?? [code]) this.keys.add(c);
     if (code.startsWith('Shift') && !repeat) this.shift = performance.now();
+    if (code === 'KeyW' && !repeat) {
+      const now = performance.now();
+      if (now - this.ahead < TWICE) { this.runs = true; this.strode = false; }
+      this.ahead = now;
+    }
   }
 
   lift(code) {
@@ -35,7 +43,7 @@ export class Typing {
     this.runs = false;
   }
 
-  // Løper du? Etter et kort trykk på Shift varer det til du står stille.
+  // Løper du? Etter et kort trykk på Shift eller to på W varer det til du står stille.
   running(moving) {
     if (moving) this.strode = true;
     else if (this.strode) this.runs = this.strode = false;
@@ -82,14 +90,16 @@ export class KeyBar {
     const { game } = this;
     const { chapter } = game.quest ?? {};
     if (chapter?.building) return [['SWIPE', 'Pick part'], ['CLICK', 'Place'], ['R', 'Remove'], ['G', 'Turn part'], ['F', 'Done']];
+    if (game.signs?.choosing > 0) return SIGNS.map((s, i) => [String(i + 1), s.name]);
     const shoots = game.clickShoots;
+    const social = game.together?.room.alone === false ? [['V', 'Wave']] : [];
     const toys = game.quest?.lobby?.toys?.keys; // i lobbyen: det du holder eller ser på
-    if (toys) return [['W A S D', 'Walk'], ['ARROWS', 'Look'], ...toys, ['P', 'Pause']];
+    if (toys) return [['W A S D', 'Walk'], ['ARROWS', 'Look'], ...toys, ...social, ['P', 'Pause']];
     return [
-      ['W A S D', 'Walk'], ['ARROWS', 'Look'], ['SHIFT', 'Run'], ['SPACE', 'Jump, climb'],
-      ...(shoots ? [['CLICK', 'Shoot'], ['E', chapter?.throws ? 'Hit, throw' : 'Hit']] : [['CLICK', 'Hit, throw'], ['E', 'Hit, hold']]),
+      ['W A S D', 'Walk'], ['ARROWS', 'Look'], ...(game.typing.runs ? [] : [['W W', 'Run']]), game.climbable ? ['SPACE', 'Hold to climb'] : ['SPACE', 'Jump'],
+      ...(game.loose?.held ? [['CLICK', 'Throw spear']] : shoots ? [['CLICK', 'Shoot'], ['E', chapter?.throws ? 'Hit, throw' : 'Hit']] : [['CLICK', 'Hit, throw'], ['E', 'Hit, hold']]),
       ...(game.kite?.owned || chapter?.me?.shield ? [['Q', 'Shield']] : []),
-      ...(game.skills?.chosen ? [['F', 'Power']] : []),
+      ...(game.powerKeys ?? []), ...social,
       ['P', 'Pause'],
     ];
   }
