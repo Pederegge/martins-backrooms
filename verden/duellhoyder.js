@@ -11,6 +11,7 @@ const STEP = 0.3;            // er føttene så lite under loftet, står du på 
 const OVER = 0.36;           // lavere ting enn dette går man rett over
 const BODY = 1.0;            // så høy er en ape
 const EDGE = 0.16;
+const CRAWL = 1.1;           // er det lavere enn dette fra bakken til loftet, er det tett under. Ellers gikk hodet opp gjennom gulvet
 const ROOF = 0.45;           // så langt over veggene kommer hodet når du hopper på et loft
 const WAYS = { n: [0, -1], ø: [1, 0], s: [0, 1], v: [-1, 0] };
 
@@ -125,6 +126,12 @@ function sides(made, base, walled) {
         if (!meets && !gap(i2, j2)) fences.push({ x: mx, z: mz, turn: 0, wide: dx ? EDGE : CELL + EDGE, deep: dy ? EDGE : CELL + EDGE, low: l.high - THICK - 0.04, lift: l.high - THICK - 0.04, high: l.high + RAIL, rail: true });
         for (const s of [-0.5, 0.5]) corners.add(`${x + 0.5 + dx / 2 + dy * s},${y + 0.5 + dy / 2 + dx * s}`);
       }
+    }
+    // Der bakken stiger opp mot loftet, er det kledd igjen under.
+    for (const i of l.cells) for (const [a, b] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+      const [x, z] = [(i % 32 + a) * CELL, (Math.floor(i / 32) + b) * CELL];
+      const low = base(x, z);
+      if (low > l.high - CRAWL && low < l.high - 0.35) fences.push({ x, z, turn: 0, wide: 1, deep: 1, low: low - 0.4, high: l.high - 0.24, back: true });
     }
     // En stolpe i annethvert hjørne holder, og aldri der noen skal gå opp eller inn.
     for (const c of corners) {
