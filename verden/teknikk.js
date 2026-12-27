@@ -150,9 +150,12 @@ export function blank(pen, w, h, tint = '125, 255, 184') {
   for (let y = 0; y < h; y += 4) pen.fillRect(0, y, w, 1);
 }
 
-export function write(pen, words, x, y, size, colour = ON, { align = 'left', weight = 600 } = {}) {
+// room er plassen det er til teksten. Er den for lang, blir den mindre.
+export function write(pen, words, x, y, size, colour = ON, { align = 'left', weight = 600, room = Infinity } = {}) {
   pen.fillStyle = colour;
   pen.font = `${weight} ${size}px ${MONO}`;
+  const wide = room < Infinity ? pen.measureText(words).width : 0;
+  if (wide > room) pen.font = `${weight} ${Math.floor((size * room) / wide)}px ${MONO}`;
   pen.textAlign = align;
   pen.textBaseline = 'middle';
   pen.fillText(words, x, y);

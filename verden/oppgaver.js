@@ -27,7 +27,7 @@ export const KINDS = Object.keys(LISTS);
 const number = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
 const words = (list) => (Array.isArray(list) ? list.filter((w) => typeof w === 'string') : []);
 
-const legOf = (l) => ({ map: typeof l?.map === 'string' ? l.map : null, points: number(l?.points), nuggets: number(l?.nuggets), had: Number.isFinite(l?.had) ? l.had : null });
+const legOf = (l) => ({ map: typeof l?.map === 'string' ? l.map : null, points: number(l?.points), nuggets: number(l?.nuggets), time: number(l?.time), had: Number.isFinite(l?.had) ? l.had : null });
 
 let mine = null;
 let onLeg = false;        // er du på en bane i historien, eller i en av de hemmelige verdenene derfra?
@@ -225,18 +225,19 @@ export function nextGood() {
   return good ? { name: good.name, left: good.price - has } : null;
 }
 
-// En bane i historien er ferdig: det du tjente der, og hva det holder til. key er dit du er kommet, eller ingenting når du er hjemme.
+// En bane i historien er ferdig. Regnskapet vises i mørket før den neste, se regnskap.js. key er dit du er kommet, eller ingenting når du er hjemme.
+let due = null;
 function sumUp(key = null) {
-  const { map, points: n, nuggets: gold, had } = mine.leg;
+  const { map: from, points: n, nuggets, had, time } = mine.leg;
   mine.leg = legOf({ map: key });
-  const from = map ?? ORDER[0];
-  if (!(n > 0) || (key && ORDER.indexOf(key) <= ORDER.indexOf(from))) return;
-  news.push({ text: [key ? `${NAMES[from] ?? 'First level'} done!` : 'You made it home!', ...(gold ? [`${gold} gold nugget${gold > 1 ? 's' : ''}`] : []), `+${n} points`].join('\n') });
-  const [now] = GOODS.filter((g) => g.price > had && g.price <= mine.points && !owns(g.id)).sort((a, b) => b.price - a.price);
+  if (!from || (key && ORDER.indexOf(key) <= ORDER.indexOf(from))) return;
+  const [now] = GOODS.filter((g) => g.price > (had ?? mine.points) && g.price <= mine.points && !owns(g.id)).sort((a, b) => b.price - a.price);
   const next = nextGood();
-  if (now) news.push({ text: `${now.name}:\nget it in the shop!` });
-  else if (next) news.push({ text: `${next.left} more points:\n${next.name}!` });
+  due = { from, key, points: n, nuggets, time, total: mine.points, good: now ? `${now.name} is in the shop!` : next ? `${next.left} more for ${next.name}` : '' };
 }
+
+// Regnskapet som venter, én gang.
+export function tallied() { const sum = due; due = null; return sum; }
 
 // Du er kommet til et sted i historien. Den første banen gir ingenting, for dit kommer man rett fra lobbyen.
 // Et sted gir mest første gangen, og litt igjen hver gang man spiller historien på nytt.
@@ -293,8 +294,12 @@ const last = { x: 0, y: 0, z: 0, jumps: 0, fresh: false, saved: 0, calm: 0 };
 // Kalles i hvert bilde mens man spiller. Teller det du går, hopper og klatrer, og sier fra når noe er gjort.
 export function update(game, delta, busy = false) {
   const { head, bane, quest } = game;
-  onLeg = !quest?.single && (ORDER.includes(bane?.key) || isSecret(bane?.key));
-  if (bane?.key === ORDER[0] && read().leg.map && !quest?.parked) mine.leg = legOf(); // en ny tur
+  // I lobbyen begynner ikke turen før du går ut, og er du der på besøk, hører ingenting til banen du kom fra.
+  const start = bane?.key === ORDER[0];
+  onLeg = !quest?.single && (ORDER.includes(bane?.key) || isSecret(bane?.key)) && !(start && !quest?.started);
+  if (start && !quest?.started && !quest?.parked && (read().leg.map !== ORDER[0] || mine.leg.time || mine.leg.points)) mine.leg = legOf({ map: ORDER[0] });
+  if (onLeg && !busy && !game.trip) read().leg.time += delta;
+  due = null; // det gjelder bare på veien mellom to baner
   const jumps = (game.arms?.jumps ?? 0) + (game.jumps ?? 0);
   if (game.trip || game.travelling || busy) last.fresh = false;
   else if (last.fresh && delta > 0) {

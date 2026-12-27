@@ -887,6 +887,14 @@ export class Game {
       clearTimeout(late);
       if (this.travelling === trip) this.travelling = null;
     }
+    // På vei til den neste banen telles det opp i mørket, se regnskap.js. Etterpå er tunnelen borte.
+    const { trip: open } = this;
+    if (this.bane !== from && !portal.wakes && !portal.mist && this.quest?.reckon(() => { this.trip = open; this.settleIn(portal, true, from, true); })) return;
+    this.settleIn(portal, trip.plain, from);
+  }
+
+  // Du er framme, og det er mørkt. counted er sant når regnskapet nettopp har stått der. Da begynner filmen i det samme mørket.
+  settleIn(portal, plain, from, counted = false) {
     if (portal.wakes) {
       // Alt begynner på nytt, og de har tatt det du hadde med deg.
       this.resetSword?.({ owned: false, power: 0 });
@@ -896,7 +904,8 @@ export class Game {
     else if (portal.thrown) this.throwIn();
     else if (portal.film && this.bane !== from) return; // det er mørkt til filmen begynner, se oppdrag.js
     else if (portal.bed && this.bane !== from) this.wake();
-    else this.arrive(trip.plain);
+    else if (counted && this.quest.between && !(this.bane.sea && this.travelled)) this.quest.tell(true);
+    else this.arrive(plain);
   }
 
   // En ny UFO har tatt deg hjemme i jungelen. Du våkner på bordet i lobbyen igjen, uten introen.

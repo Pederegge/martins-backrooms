@@ -1,6 +1,7 @@
 // Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom banene, redd vennene dine, og flykt fra arenaen i romjageren.
 import { FoundFilm, hasFound } from './funnfilm.js';
 import { Between, hasFilm } from './mellomfilm.js';
+import { Tally } from './regnskap.js';
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
@@ -44,7 +45,7 @@ import { Slings, indoors } from './slenge.js';
 import { isMode } from './moduser.js';
 import { Gates } from './portalhall.js';
 import { pack, signIn, signing } from './navn.js';
-import { foe, place } from './oppgaver.js';
+import { foe, place, tallied } from './oppgaver.js';
 import { settle } from './samlet.js';
 import { Outfit } from './antrekk.js';
 import { swordPartMesh } from '../monstre/sverd.js';
@@ -434,8 +435,16 @@ export class Quest {
     return true;
   }
 
+  // Er en bane i historien nettopp ferdig, telles det du gjorde der, opp før du ser det nye stedet. Da kalles done når det er gjort.
+  reckon(done) {
+    if (!this.arrived) this.remember();
+    const sum = this.finale ? null : tallied();
+    if (sum) this.finale = new Tally(this.game, sum, done);
+    return Boolean(sum);
+  }
+
   // Filmen når du kommer hit, og så får du vite hva du skal.
-  tell() {
+  tell(dark = false) {
     const { game, bane: { key } } = this;
     this.between = false;
     if (this.discover(() => { game.arrive(true); this.greet(); })) return;
@@ -448,6 +457,7 @@ export class Quest {
       game.travelled = travelled;
       this.greet();
     });
+    if (dark) { this.finale.time = 0; game.veil.material.opacity = 1; }
   }
 
   // Mango sier hva de hvite portalene er når du kommer bort til en av dem, én gang per portal.
