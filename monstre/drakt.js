@@ -1,11 +1,12 @@
 // Draktene og hendene du kan kjøpe i butikken. De males rett på apen i skyggeleggeren, så de koster ingen ekstra tegnekall.
 // Alt måles på figuren slik den står i Blender: x er ut mot venstre hånd, y er opp og z er fram. Armene henger da ned langs sidene.
+// uDye er fargen på pelsen, der w er om den er farget, og uMark er mønsteret og ansiktsmalingen, i samme rekkefølge som i verden/stil.js.
 // uDress sier hva apen har på seg: x er drakten og y er hendene, der 0 er ingenting. Det som stikker ut, som froskeøynene, er i verden/pynt-paa.js.
 export const SUITS = ['', 'frosk', 'skjelett', 'ninja', 'romfarer', 'gull', 'galakse', 'pirat', 'godteri', 'robot'];
 export const HANDS = ['', 'votter', 'regnbue', 'is', 'lava', 'gull', 'galakse'];
 
 const PAINT = /* glsl */`
-  uniform vec2 uDress; uniform float uTime;
+  uniform vec2 uDress, uMark; uniform vec4 uDye; uniform float uTime;
   vec3 dressGlow = vec3(0.0);
   float dressGold = 0.0, dressSteel = 0.0;
   float edge_(float d) { float w = fwidth(d) + 0.0008; return smoothstep(w, -w, d); }              // 1 innenfor, 0 utenfor
@@ -260,19 +261,94 @@ const PAINT = /* glsl */`
     return mix(c, vec3(0.95, 0.52, 0.045), on);
   }`;
 
+
+const FUR = /* glsl */`
+  // Pelsen, men ikke ansiktet, magen eller håndflatene. Der beholder apen sin egen hud.
+  vec3 fur_(vec3 c, vec3 p, float head, float arm, float tail) {
+    float front = smoothstep(0.02, 0.07, p.z);
+    float bare = head * front * smoothstep(1.12, 0.94, length((p.xy - vec2(0.0, 0.705)) / vec2(0.165, 0.125)));
+    bare = max(bare, (1.0 - head) * (1.0 - arm) * (1.0 - tail) * front * smoothstep(1.15, 0.95, length((p.xy - vec2(0.0, 0.29)) / vec2(0.115, 0.2))));
+    float warm = smoothstep(-0.12, 0.02, c.r - c.b) * smoothstep(0.2, 0.36, dot(c, vec3(0.3, 0.59, 0.11)));   // hud er lys og ikke blå
+    float strong = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+    warm = max(warm, smoothstep(0.0, 0.015, c.r - c.b) * (1.0 - smoothstep(0.12, 0.2, strong)));            // eller mørk og brun, som på Bo
+    bare = max(bare * warm, arm * step(p.y, 0.015) * warm);
+    bare = max(bare, (1.0 - arm) * (1.0 - head) * (1.0 - tail) * step(p.y, 0.2) * smoothstep(0.1, 0.05, strong) * smoothstep(0.03, 0.07, dot(c, vec3(0.3, 0.59, 0.11)))); // bandasjene på beina
+    float on = 1.0 - bare;
+    float light = dot(c, vec3(0.3, 0.59, 0.11));
+    vec3 to = uDye.w > 0.5 ? uDye.rgb * clamp(0.45 + light * 2.3, 0.5, 1.5) : c;
+    float x = p.x + 0.35 * p.z;
+    if (uMark.x > 0.5 && uMark.x < 1.5) {                        // tiger
+      float wave = p.y * 15.0 + 1.3 * abs(p.x) * 6.0 + 1.1 * sin(p.z * 21.0) + 0.5 * sin(p.x * 47.0);
+      to = mix(to, to * 0.09, smoothstep(0.56, 0.7, 0.5 + 0.5 * sin(wave * 3.0)));
+    } else if (uMark.x > 1.5 && uMark.x < 2.5) {                 // leopard: ringer med mørkere midte
+      vec2 g = vec2(x * 13.0 + 4.0 * p.z, p.y * 13.0 - 3.0 * p.z), id = floor(g);
+      vec2 r = fract(sin(vec2(dot(id, vec2(12.9, 78.2)), dot(id, vec2(39.3, 11.1)))) * 4375.8);
+      float d = length(fract(g) - 0.32 - 0.36 * r) - 0.1 - 0.12 * r.y;
+      to = mix(to, to * 0.55, edge_(d * 0.08));
+      to = mix(to, to * 0.1, edge_((abs(d) - 0.065) * 0.08));
+    } else if (uMark.x > 2.5 && uMark.x < 3.5) {                 // sokker
+      float sock = max(arm * step(p.y, 0.17), max((1.0 - arm) * (1.0 - head) * (1.0 - tail) * step(p.y, 0.09), tail * step(p.z, -0.3)));
+      sock = max(sock, head * step(0.215, abs(p.x)));
+      to = mix(to, vec3(0.8, 0.8, 0.76), sock);
+    } else if (uMark.x > 3.5 && uMark.x < 4.5) {                 // regnbue
+      to = mix(vec3(0.02), hue_(p.y * 1.15 + 0.12 * p.z), 0.8) * clamp(0.5 + light * 2.0, 0.5, 1.1);
+    } else if (uMark.x > 4.5) {                                  // prikker som lyser
+      vec2 g = vec2(x * 11.0 + 3.0 * p.z, p.y * 11.0), id = floor(g);
+      vec2 r = fract(sin(vec2(dot(id, vec2(12.9, 78.2)), dot(id, vec2(39.3, 11.1)))) * 4375.8);
+      float dot_ = edge_((length(fract(g) - 0.3 - 0.4 * r) - 0.07 - 0.09 * r.y) * 0.09) * on;
+      vec3 tone = mix(vec3(0.05, 0.9, 0.75), vec3(0.75, 0.2, 1.0), r.x);
+      to = mix(to, tone, dot_);
+      dressGlow += tone * dot_ * (0.38 + 0.14 * sin(uTime * 1.6 + r.y * 30.0));
+    }
+    return mix(c, to, on);
+  }
+
+  // Maling i ansiktet. Øynene er i 0.083, 0.747, og munnen er i 0, 0.638.
+  vec3 face_(vec3 c, vec3 p) {
+    float x = abs(p.x), front = smoothstep(0.05, 0.09, p.z);
+    if (uMark.y < 1.5) {                                         // kriger: to streker på hvert kinn, og en i pannen
+      float d = min(line_(vec2(x, p.y), vec2(0.06, 0.672), vec2(0.15, 0.682), 0.0085), line_(vec2(x, p.y), vec2(0.07, 0.645), vec2(0.142, 0.652), 0.0085));
+      c = mix(c, vec3(0.62, 0.02, 0.02), edge_(d) * front);
+      return mix(c, vec3(0.85, 0.82, 0.74), edge_(max(x - 0.014, abs(p.y - 0.835) - 0.045)) * front);
+    }
+    if (uMark.y < 2.5) {                                         // et hjerte på hvert kinn
+      vec2 q = (vec2(x, p.y) - vec2(0.118, 0.655)) / 0.026;
+      q.y -= 0.55 * sqrt(abs(q.x)) - 0.25;
+      return mix(c, vec3(0.85, 0.03, 0.16), edge_((length(q) - 1.0) * 0.02) * front);
+    }
+    if (uMark.y < 3.5) {                                         // en stjerne rundt det ene øyet
+      vec2 q = p.xy - vec2(0.083, 0.747);
+      float a = abs(mod(atan(q.x, q.y) + 0.6283, 1.2566) - 0.6283);
+      float d = length(q) * (cos(a) + 1.05 * sin(a)) - 0.098;
+      c = mix(c, vec3(0.9, 0.72, 0.1), edge_(d - 0.012) * front);
+      return mix(c, vec3(0.05, 0.1, 0.55), edge_(d) * front);
+    }
+    if (uMark.y < 4.5) return mix(c, vec3(0.018, 0.018, 0.026), edge_(max(abs(p.y - 0.745 - 0.05 * x) - 0.062, x - 0.2)) * front); // en maske
+    if (uMark.y < 5.5) {                                         // klovn
+      c = mix(c, vec3(0.86, 0.85, 0.82), max(edge_(oval_(vec2(x - 0.083, p.y - 0.76), vec2(0.082, 0.098))), edge_(oval_(p.xy - vec2(0.0, 0.64), vec2(0.102, 0.045)))) * front);
+      c = mix(c, vec3(0.75, 0.02, 0.03), edge_(length(vec2(x - 0.135, p.y - 0.672)) - 0.024) * front);
+      return mix(c, vec3(0.75, 0.02, 0.03), edge_(abs(oval_(p.xy - vec2(0.0, 0.64), vec2(0.086, 0.03))) - 0.005) * front);
+    }
+    float d = min(line_(vec2(x, p.y), vec2(0.07, 0.672), vec2(0.165, 0.69), 0.0042), min(line_(vec2(x, p.y), vec2(0.072, 0.655), vec2(0.168, 0.655), 0.0042), line_(vec2(x, p.y), vec2(0.07, 0.638), vec2(0.16, 0.62), 0.0042))); // katt
+    d = min(d, oval_(p.xy - vec2(0.0, 0.692), vec2(0.03, 0.019)));
+    return mix(c, vec3(0.02, 0.018, 0.024), edge_(d) * front);
+  }`;
+
 export function dressing(shader, uTime) {
   shader.uniforms.uTime ??= uTime;
   shader.fragmentShader = shader.fragmentShader
     // Støyen er alt deklarert for figurene, så malingen legges rett foran main.
-    .replace('void main() {', `${PAINT}\nvoid main() {`)
+    .replace('void main() {', `${PAINT}\n${FUR}\nvoid main() {`)
     .replace('#include <color_fragment>', `#include <color_fragment>
-      if (uDress.x + uDress.y > 0.5) {
+      if (uDress.x + uDress.y + uDye.w + uMark.x + uMark.y > 0.5) {
         vec3 p_ = vSpot;
         float head_ = step(0.5, vHead);
         float tail_ = (1.0 - head_) * step(p_.z, -0.105 - 0.14 * step(0.2, p_.y) * step(abs(p_.x), 0.13));
         float arm_ = (1.0 - head_) * (1.0 - tail_) * step(0.13 + 0.25 * (0.509 - p_.y), abs(p_.x)) * step(p_.y, 0.6);
+        if (uDye.w + uMark.x > 0.5) diffuseColor.rgb = fur_(diffuseColor.rgb, p_, head_, arm_, tail_);
         if (uDress.x > 0.5) diffuseColor.rgb = suit_(diffuseColor.rgb, p_, head_, arm_, tail_);
         if (uDress.y > 0.5 && arm_ > 0.5) diffuseColor.rgb = hands_(diffuseColor.rgb, p_);
+        if (uMark.y > 0.5 && head_ > 0.5 && abs(uDress.x - 2.5) > 1.0) diffuseColor.rgb = face_(diffuseColor.rgb, p_); // skjelettet og ninjaen har sitt eget ansikt
       }`)
     .replace('outgoingLight = film(outgoingLight);', `
       if (dressGold > 0.0) { // polert gull: mørkt og lyst i brede felter, og en glans som følger blikket

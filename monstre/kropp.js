@@ -265,7 +265,7 @@ export class PlayerBody {
     for (const side of ['L', 'R']) this.figure.bones[`Overarm${side}`]?.scale.setScalar(big);
     this.walk(delta);
     this.alive.update(delta);
-    this.figure.bones.Hode?.rotateX(-this.bent).scale.setScalar(1 / this.small); // i speilet er hodet like stort og ser fortsatt fram
+    this.figure.bones.Hode?.rotateX(-this.bent).scale.setScalar((this.headed ?? 1) / this.small); // i speilet er hodet like stort og ser fortsatt fram
     this.root.updateWorldMatrix(true, true);
     for (const side of ['L', 'R']) if (hands[side]) this.reach(side, hands[side], big);
     if (!inVR) this.swim(delta, head, forward, swimming, under, big);

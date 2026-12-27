@@ -33,25 +33,32 @@ export const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const smooth = THREE.MathUtils.smoothstep;
 
 // Navnet over hodet.
-export function nameTag(name, colour = '#ece6d4') {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 64 });
+// role er en linje til under navnet, for dem som har valgt seg en rolle. userData.tall er hvor mye høyere skiltet da er.
+export function nameTag(name, colour = '#ece6d4', role = null) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: role ? 104 : 64 });
   const pen = canvas.getContext('2d');
-  pen.font = '700 40px ui-rounded, system-ui, sans-serif';
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
-  const long = pen.measureText(name).width;
-  if (long > 212) pen.font = `700 ${Math.floor((40 * 212) / long)}px ui-rounded, system-ui, sans-serif`;
-  const wide = Math.min(long, 212) + 40;
-  pen.fillStyle = 'rgba(7, 8, 8, .55)';
-  pen.beginPath();
-  pen.roundRect(128 - wide / 2, 5, wide, 54, 27);
-  pen.fill();
-  pen.fillStyle = colour;
-  pen.fillText(name, 128, 34);
+  const line = (words, size, y, tone, deep) => {
+    const font = (s) => { pen.font = `700 ${s}px ui-rounded, system-ui, sans-serif`; };
+    font(size);
+    const long = pen.measureText(words).width;
+    if (long > 212) font(Math.floor((size * 212) / long));
+    const wide = Math.min(long, 212) + size;
+    pen.fillStyle = 'rgba(7, 8, 8, .55)';
+    pen.beginPath();
+    pen.roundRect(128 - wide / 2, y - deep / 2, wide, deep, deep / 2);
+    pen.fill();
+    pen.fillStyle = tone;
+    pen.fillText(words, 128, y + 2);
+  };
+  line(name, 40, 32, colour, 54);
+  if (role) line(role, 28, 82, '#ffd27a', 38);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, opacity: 0 }));
-  tag.scale.set(0.48, 0.12, 1);
+  tag.userData.tall = canvas.height / 64;
+  tag.scale.set(0.48, 0.12 * tag.userData.tall, 1);
   tag.visible = false;
   return tag;
 }
