@@ -21,4 +21,15 @@ for (const sted of ['lobby', 'sandbox', 'jungel']) {
   a.ws.send(new Uint8Array([1, 2, 3])); b.ws.send(new Uint8Array([4, 5])); await wait(1000);
   ok(b.sound.some((s) => s.slice(1).join() === '1,2,3') && a.sound.some((s) => s.slice(1).join() === '4,5'), `${sted}: lyden går begge veier`); a.ws.close(); b.ws.close(); await wait(500);
 }
+// Laget i et rom med kode: tale uten konto når ordet er med, og ikke for den som mangler det
+const host = go(`ny?v=1&tale=1&ord=${word}`); await wait(2000); const code = host.hei()?.code;
+const mate = go(`${code}?v=1&tale=1&ord=${word}`); const plain = go(`${code}?v=1`); await wait(2000);
+ok(host.hei()?.tale && mate.hei()?.tale && !plain.hei()?.tale, 'rom med kode: tale for dem med ordet');
+host.ws.send(new Uint8Array([7, 8])); await wait(1000); ok(mate.sound.some((s) => s.slice(1).join() === '7,8') && !plain.sound.length, 'rom med kode: laget hører hverandre');
+for (const p of [host, mate, plain]) p.ws.close();
+// Foreldresjekken: svarer på adressene, og er av til nøklene er satt
+const web = home.replace(/^ws/, 'http'); const post = (path, body, more) => fetch(`${web}/forelder/${path}`, { method: 'POST', body, headers: more });
+ok((await fetch(`${web}/forelder/ja`)).status === 200, 'siden for forelderen svarer');
+const hook = (await post('svar', '{}')).status; ok([403, 503].includes(hook), `svar uten signatur slipper ikke inn (${hook})`);
+console.log('     foreldresjekken er', (await (await post('stand', JSON.stringify({ ord: word }), { Origin })).json()).stand === 'stengt' ? 'av' : 'PÅ');
 console.log(bad ? `${bad} FEIL` : 'ALT OK'); process.exit(bad ? 1 : 0);

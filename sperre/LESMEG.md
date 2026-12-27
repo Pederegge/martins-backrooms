@@ -11,6 +11,7 @@ Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen t
 ## Hva den stopper
 
 - Filer: siste main mangler, rester etter en konflikt, kode som ikke kan leses, bilder, lyder og modeller byttet under samme navn, bilder og opptak som ser private ut, filer over 8 MB, endringer i `reserve/` og `trygg/`.
+- Rettigheter: et bilde, en lyd, en modell eller en skrift uten kilde i `kilder.json`, et navn vi må nevne som ikke står på Credits, navn andre eier, en nettadresse vi ikke har sagt ja til, nøkler, og adresser som ikke er foretakets. Prøves alene med `node sperre/rett.cjs` på et sekund.
 - Steder: et sted eller en modus som gir feil, ikke åpner seg eller ikke slipper deg ut igjen, og kroppen nede i gulvet når du huker deg.
 - Tyngde: flere tegnekall eller trekanter enn i `grenser.json`. Nye steder får 200 tegnekall til de får sin egen linje. En grense heves bare når stedet er prøvd i ekte briller uten å hakke.
 - Bilder: et bilde som er blitt helt ensfarget. Andre endringer kommer på arket og må ses på.
@@ -28,6 +29,12 @@ Den simulerte brillen har ikke skjermkortet til en Quest 3. Hakking, kvalme, lyd
 ## Når noe nytt kommer til
 
 Nye steder i `verden/tester.js` og nye moduser i `verden/moduser.js` prøves av seg selv. En ny bane i historien trenger en robot i `hele.cjs`. Endrer du hvordan en bane løses, må roboten endres i samme pull request.
+
+En ny fil skrives inn i `kilder.json`, i gruppen med samme kilde. Er den hentet utenfra, trenger den en ny gruppe med lisens og lenke til siden der lisensen står, og navnet på Credits hvis lisensen krever det. Vet du ikke hvor den kommer fra, skal den ikke med.
+
+En ny nettadresse skrives inn i `HOSTS` i `rett.cjs`. Får den vite noe om spilleren, må personvernsiden rettes først.
+
+Sidene og butikkteksten prøves før de legges ut med `node sperre/rett.cjs --sider <mappe>`. Da sjekkes også at dagene på personvernsiden er de samme som i tjenestene.
 
 Nytt som kan samles, trenger en linje i `verden/samlebok-liste.js` og et bilde fra `node verden/verktoy/bokbilder.cjs`. Skal det ikke være med, skrives det i `SKIP` i `boka.cjs` med en grunn.
 

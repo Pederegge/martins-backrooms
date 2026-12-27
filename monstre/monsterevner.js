@@ -48,7 +48,7 @@ const [at, way, gap] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vect
 const UP = new THREE.Vector3(0, 1, 0);
 
 const pitchOf = (kind) => Math.min(1.6, Math.max(0.5, KINDS[kind]?.pitch ?? 0.7));
-const soundOf = ({ what, load, wings }) => (wings || what === 'kast' ? 'sving' : what === 'klem' ? 'mumle' : what === 'sag' ? 'motorsag' : what === 'skudd' ? (load === 'strom' ? 'plasma' : 'spytt') : what === 'smell' ? 'uhyre' : what === 'skrik' ? 'hyl2' : 'knurr');
+const soundOf = ({ what, load, wings }) => (wings || what === 'kast' ? 'sving' : what === 'klem' ? 'mumle' : what === 'skudd' ? (load === 'strom' ? 'plasma' : 'spytt') : what === 'smell' ? 'uhyre' : what === 'skrik' ? 'hyl2' : 'knurr');
 
 // En venn over nett bruker evnen sin. head og forward er hodet til vennen, og body kroppen. Her synes og høres den bare.
 export function showPower(game, kind, { head, forward, body, slot = 0 }) {
@@ -64,7 +64,7 @@ export function showPower(game, kind, { head, forward, body, slot = 0 }) {
     game.voice.once(name, level, out, rate);
     setTimeout(() => out.disconnect(), 6000);
   };
-  hear(soundOf(power), 1, pitchOf(kind));
+  if (what !== 'sag') hear(soundOf(power), 1, pitchOf(kind)); // sagene har sin egen motor, se rev() i forkledning.js
   const ring = (from, far, speed) => { game.crowd.bane = game.bane; game.crowd.slam(from, far, speed); };
   if (what === 'smell') {
     hear('smell', 1, 1);
@@ -104,7 +104,7 @@ export class BeastPowers {
     way.set(game.forward.x, 0, game.forward.z).normalize();
     if (power.side) way.set(way.z * this.side, 0, -way.x * this.side); // krabben går sidelengs, annenhver gang til hver side
     if (power.side) this.side *= -1;
-    if (what !== 'klem') game.flat(soundOf(power), 0.8, pitch);
+    if (what !== 'klem' && what !== 'sag') game.flat(soundOf(power), 0.8, pitch);
     if (power.dust) game.crowd.onDust?.(game.head, 0.7);
     game.shudder(0.8, what === 'skrik' ? 500 : 180);
     if (what === 'smell') this.slam(power.far);
@@ -165,10 +165,12 @@ export class BeastPowers {
 
   // near sier om det er nær nok, og hver ting treffes bare én gang for hver gang du bruker evnen.
   strike(near, force, from = this.game.head, hit = this.hit) {
+    const { game } = this;
     for (const o of this.preys()) {
       gap.copy(o.at).sub(from).setY(0);
       if (hit.has(o.key) || !near(gap.length())) continue;
       hit.add(o.key);
+      if (this.saw > 0) { game.disguise?.bite(); game.onPower?.(`${game.dressing}!`); }
       o.hit(force, gap.normalize().clone());
     }
   }
