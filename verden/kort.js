@@ -69,7 +69,7 @@ export class Cards {
     if (!at || document.pointerLockElement) return -1;
     const box = game.renderer.domElement.getBoundingClientRect();
     ray.setFromCamera({ x: (2 * (at.x - box.left)) / box.width - 1, y: 1 - (2 * (at.y - box.top)) / box.height }, game.camera);
-    return list.findIndex((_, i) => ray.intersectObject(faces[i].mesh).length > 0);
+    return list.findIndex((_, i) => { faces[i].mesh.updateMatrixWorld(); return ray.intersectObject(faces[i].mesh).length > 0; });
   }
 
   // list er kortene: { name, note, art, price, can }. way er veien de henger, og null er rett fram.
