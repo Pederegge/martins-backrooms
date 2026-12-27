@@ -1,4 +1,4 @@
-// Speil som virker. Det store henger i lobbyen, og garderoben har sitt eget. Bare ett tegnes om gangen, se reflect i garderobe.js.
+// Speil som virker. Det store henger i lobbyen, og garderoben har sitt eget. De henger i hvert sitt rom, så bare ett tegnes om gangen.
 import * as THREE from 'three';
 import { CELL, HEIGHT } from './bane.js';
 import * as look from './flater.js';
