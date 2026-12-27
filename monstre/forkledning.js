@@ -225,10 +225,12 @@ export class Disguise {
     }
   }
 
-  update(delta, { me, head, forward, hands, on }) {
+  update(delta, { me, head, forward, hands, signs = null, on }) {
     this.time = (this.time ?? 0) + delta;
     this.real = Boolean(hands.L || hands.R);
     if (!this.real) hands = heldOut(head, forward, this.time, this.kind);
+    // En gest på skjerm går ut fra der armene er.
+    if (signs) hands = { ...hands, ...Object.fromEntries(Object.entries(signs).map(([side, h]) => [side, { ...h, position: hands[side].position.clone().lerp(h.position, h.on), direction: hands[side].direction.clone().lerp(h.direction, h.on).normalize(), up: hands[side].up.clone().lerp(h.up, h.on).normalize() }])) };
     Object.assign(this, { me, head, forward, hands });
     this.root.visible = this.on = on && me.root.visible;
     if (!this.on) return;

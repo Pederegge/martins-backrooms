@@ -62,6 +62,7 @@ export function bendArm(bones, side, hand, facing, big = 1) {
 const [ALONG, INTO] = [0.072, 0.026];
 // Hvor mye fingrene, tuppene og tommelen bøyes når hånden er helt lukket, i radianer.
 const CURL = { Fingre: 1.45, Tupper: 1.75, Tommel: 0.75 };
+const THUMB = 0.9;    // så langt opp går tommelen i tommel opp
 const LOOSE = 0.22;   // og så lukket er en hånd som ikke holder noe
 const TWIST = 0.55;   // så mye av vridningen i håndleddet tar underarmen
 
@@ -217,7 +218,8 @@ export class PlayerBody {
         const above = rest[bone.parent.name].clone().invert();
         // Fingrene bøyes rundt tommelens retning. Tommelen legger seg over dem.
         const axis = new THREE.Vector3(0, name === 'Tommel' ? -1 : 0, name === 'Tommel' ? 0.35 : 1).normalize().multiplyScalar(side === 'R' ? 1 : -1).applyQuaternion(above);
-        this.curls[side].push({ bone, angle, axis, home: above.multiply(rest[bone.name]) });
+        const lift = name === 'Tommel' ? new THREE.Vector3(1, 0, 0).applyQuaternion(above) : null; // og denne veien stikker den rett opp
+        this.curls[side].push({ bone, angle, axis, lift, home: above.multiply(rest[bone.name]) });
       }
     }
   }
@@ -291,7 +293,7 @@ export class PlayerBody {
     this.alive.update(delta);
     this.figure.bones.Hode?.rotateX(-this.bent).scale.setScalar((this.headed ?? 1) / this.small); // i speilet er hodet like stort og ser fortsatt fram
     this.root.updateWorldMatrix(true, true);
-    for (const side of ['L', 'R']) if (hands[side]) this.reach(side, hands[side], big);
+    for (const side of ['L', 'R']) if (hands[side]) this.raise(side, hands[side], big);
     if (!inVR) this.swim(delta, head, forward, swimming, under, big);
   }
 
@@ -372,6 +374,16 @@ export class PlayerBody {
     return p.fast;
   }
 
+  // En gest på skjerm begynner og slutter der armen henger. hand.on er hvor langt den er kommet.
+  raise(side, hand, big) {
+    if (!(hand.on < 1)) { this.reach(side, hand, big); return; }
+    const arm = ['Overarm', 'Underarm', 'Hånd'].map((n) => this.figure.bones[n + side]);
+    const was = arm.map((bone) => bone.quaternion.clone());
+    this.reach(side, { ...hand, hold: LOOSE + ((hand.hold ?? LOOSE) - LOOSE) * hand.on }, big);
+    arm.forEach((bone, i) => bone.quaternion.slerpQuaternions(was[i], bone.quaternion.clone(), hand.on));
+    arm[0].updateWorldMatrix(false, true);
+  }
+
   // Armen når fram til kontrolleren, og hånden vrir seg med håndleddet ditt. hand.fingers og hand.thumb er satt når den holder noe.
   reach(side, hand, big) {
     const { bones } = this.figure;
@@ -397,7 +409,7 @@ export class PlayerBody {
     // Tomme hender lever litt: flate mot gulvet, rundt en stamme, og fingrene henger etter når hånden går fort.
     const loose = this.pressing?.[side] ?? LOOSE + 0.035 * Math.sin(this.clock * 1.3 + (side === 'L' ? 0 : 2)) + Math.min(0.2, 0.05 * this.pace(side, hand.position));
     this.closed[side] += ((hand.hold ?? loose) - this.closed[side]) * (1 - Math.exp(-(this.pressing?.[side] !== undefined ? 30 : 17) * this.tick));
-    for (const { bone, angle, axis, home } of this.curls[side]) bone.quaternion.setFromAxisAngle(axis, angle * this.closed[side]).multiply(home);
+    for (const { bone, angle, axis, lift, home } of this.curls[side]) (hand.thumbs && lift ? bone.quaternion.setFromAxisAngle(lift, -THUMB) : bone.quaternion.setFromAxisAngle(axis, angle * this.closed[side])).multiply(home);
     palm.updateWorldMatrix(false, true);
   }
 
