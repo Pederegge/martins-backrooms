@@ -23,9 +23,12 @@ export const GUARD = {
   sinks: 1.4,       // og så lenge bruker den på å synke ned i støvet til slutt
 };
 const FILE = './figurer/vakt-2.glb';
+const ROUGH = './figurer/vakt-2-fjern.bin'; // de samme hjørnene med en femdel av trekantene, laget med verktoy/fjern.mjs
 const STAND_IN = './figurer/romvesen-2.glb'; // til den ordentlige er ferdig
 const SMALL = 0.62;
 
+const AWAY = [7, 8];       // lenger unna enn dette tegnes den grovt, og nærmere enn det første tegnes den fint igjen
+const ROOM = 3;            // er ikke noe innenfor så mange meter fra den i bildet, tegnes den ikke
 const STAGGER = 0.4;       // meter den vakler bakover
 const STARS = { count: 4, wide: 0.27, big: 0.055, turns: 2.4 }; // stjernene over hodet på en som er slått ut
 
@@ -33,8 +36,17 @@ const smooth = THREE.MathUtils.smoothstep;
 const v = new THREE.Vector3();
 
 let file = null;
+// Kroppen til bruk på avstand, i file.rough når den er hentet. Ingen venter på den, og uten den tegnes vakten fint hele tiden.
+async function loadRough(file) {
+  try {
+    const answer = await fetch(new URL(`../monstre/${ROUGH}`, import.meta.url));
+    if (!answer.ok) return;
+    const index = new Uint16Array(await answer.arrayBuffer());
+    file.rough = new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(index, 1));
+  } catch { /* den fine brukes */ }
+}
 export function loadGuards() {
-  file ??= loadFigure(FILE).then((f) => ({ f, real: true })).catch(() => loadFigure(STAND_IN).then((f) => ({ f, real: false })));
+  file ??= loadFigure(FILE).then((f) => { const out = { f, real: true, rough: null }; loadRough(out); return out; }).catch(() => loadFigure(STAND_IN).then((f) => ({ f, real: false })));
   return file;
 }
 
@@ -84,7 +96,8 @@ const dizzy = () => {
 };
 
 export class Guard {
-  constructor({ f, real }, game, bane, group, home, { round = 2.4 } = {}) {
+  constructor(file, game, bane, group, home, { round = 2.4 } = {}) {
+    const { f, real } = file;
     Object.assign(this, { game, bane, home, round, real });
     this.figure = new Figure(f, outside, { own: true });
     this.root = new THREE.Group();
@@ -92,6 +105,13 @@ export class Guard {
     this.figure.spot = this.root.position;
     this.shadow = new GroundShadow(this.root);
     this.figure.root.scale.setScalar(real ? 1 : SMALL);
+    for (const m of this.figure.meshes) {
+      if (!m.isSkinnedMesh) continue;
+      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), ROOM); // romslig nok til at den kan falle og stikke uten å bli borte
+      m.frustumCulled = true;
+    }
+    const body = this.figure.meshes.find((m) => m.name === 'Kropp');
+    if (body) this.body = { mesh: body, fine: body.geometry, file };
     this.sign = sign();
     this.sign.position.y = 2.4;
     this.root.add(this.sign);
@@ -261,8 +281,16 @@ export class Guard {
       const lean = this.state === 'jager' ? 0.35 : 0.08;
       this.figure.root.rotation.set(lean * (1 - s) - 1.5 * s, 0, 0.05 * Math.sin(air.uTime.value * 1.3 + this.turn));
     }
-    this.sign.visible = this.up;
+    this.sign.visible = this.up && this.sign.material.uniforms.uMuch.value > 0.01;
     this.position.set(this.x, this.y + 1.15, this.z);
+    if (this.body?.file.rough) {
+      const { mesh, fine, file: { rough } } = this.body;
+      const far = flat(this, this.game.head);
+      if (far > AWAY[1]) {
+        for (const [name, points] of Object.entries(fine.attributes)) if (!rough.attributes[name]) rough.setAttribute(name, points); // de samme hjørnene
+        mesh.geometry = rough;
+      } else if (far < AWAY[0]) mesh.geometry = fine;
+    }
     this.figure.update(delta, this.game.head);
     if (this.up) this.poise?.update(delta, { x: this.x, y: this.y, z: this.z, heading: this.heading, look: this.watching(), eager: this.keen });
     this.shadow.lay(this.x, this.y, this.z, 0.8 * (this.state === 'nede' ? 1 - smooth(this.time, GUARD.gone - GUARD.sinks, GUARD.gone) : 1), this.figure);
