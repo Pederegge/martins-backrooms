@@ -70,7 +70,7 @@ const SHOTS = [
   { long: 6, go(f) { f.eyes(0, -1.5, 4.6, 0, 1.0); f.ape(Math.PI); f.beam = 0.8; }, play(f, t, delta) {
     const { me } = f;
     if (f.at(0.5)) f.words('I will find you.', 2.4);
-    f.glow = 0.7 * smooth(t, 1.2, 5.8);
+    f.glow = 0.5 * smooth(t, 1.2, 5.8);
     if (!me) return;
     // Lange tak: armene fram, ut og ned, og så glir han.
     const go = Math.max(0, t - 0.9);
