@@ -79,8 +79,8 @@ export const DEEPER = {
   points: { floor: 25, banana: 5, gold: 50 },                     // og ett for hvert sekund du holder ut
   bunches: (floor) => Math.min(11, 5 + floor),                    // klaser med bananer
   floors: [['vanlig', 'liten'], ['liten', 'vanlig', 'sag'], ['sag', 'liten', 'vanlig'], ['vanlig', 'liten', 'kryper'], ['stor', 'kryper', 'sag'], ['sag', 'hornet', 'liten'], ['vanlig', 'kryper', 'stor', 'liten'], ['sag', 'liten', 'hornet', 'kryper'], ['kjempe', 'kryper', 'sag', 'hornet']],
-  calm: (floor) => Math.max(2.5, 6.5 - 0.7 * floor),              // sekunder du får i fred når du kommer
-  later: (floor) => Math.max(1, 6 - floor),                       // og så mye lenger for hvert monster til
+  calm: (floor) => Math.max(5, 10 - 0.6 * floor),                 // sekunder du får i fred når du kommer, og etter at noe har tatt deg
+  later: (floor) => Math.max(0, 2.5 - 0.5 * floor),                       // og så mye lenger for hvert monster til
   fierce: (floor) => Math.min(1.45, 0.86 + 0.07 * (floor - 1)),  // hvor raske og våkne de er, der 1 er vanlig
   haste: (floor) => Math.min(1.62, 1.5 + 0.02 * floor),          // hvor mye fortere de går og løper her enn ellers. Du løper 3,6 meter i sekundet
   top: (floor) => Math.min(3.2, 2.15 + 0.11 * floor),             // men aldri fortere enn dette når de er nær, så du rekker å svinge unna

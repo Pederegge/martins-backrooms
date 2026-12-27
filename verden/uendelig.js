@@ -3,7 +3,7 @@
 // Tallene står som DEEPER i lett.js, og gangene lages i ganger.js.
 import * as THREE from 'three';
 import { SKILLS } from '../monstre/evner.js';
-import { cellIndex } from './bane.js';
+import { CELL, cellIndex } from './bane.js';
 import { dress } from './gangrom.js';
 import { Curtains, centre, halls, shapes, shuffled } from './ganger.js';
 import { number } from './fellesskap.js';
@@ -11,7 +11,7 @@ import { newSeed, same } from './froe.js';
 import { note } from './funn.js';
 import { FightNet } from './kampnett.js';
 import { DEEPER } from './lett.js';
-import { livesOf } from './nivaa.js';
+import { livesOf, rules } from './nivaa.js';
 import { Marks } from './duellting.js';
 import { Bananas } from './frukt.js';
 import { Explorers } from './utforskere.js';
@@ -35,7 +35,7 @@ const LOOKS = [
 ];
 const BLACKOUT = { from: 2, share: 0.6, wait: [18, 30], lasts: 7, light: 0.14 }; // strømmen kan gå fra og med denne etasjen: hvor ofte, når, hvor lenge, og hvor mye lys som er igjen
 const HIGHEST = 20;      // gulvet blir aldri dypere enn dette, i ruter
-const AWAY = 5;          // så langt fra start står det nærmeste monsteret, i ruter
+const AWAY = 8;          // så langt fra start står det nærmeste monsteret, i ruter
 const LUCKY = 3;         // på hver tredje etasje ligger det et ekstra liv
 const MOST = 5;          // flere liv enn dette får du ikke
 const SHORT = 10;        // de siste sekundene tikker det
@@ -65,7 +65,11 @@ function dig(floor, seed, look, shape) {
   const exit = far[Math.floor(Math.random() * Math.min(5, far.length))];
   bane.things.push({ type: 'portal', x: exit.x, y: exit.y, colour: 'gronn', turn: 2, to: 'uendelig', floor: floor + 1, seed, glow: 6 });
   const free = shuffled(bane.inside.filter((c) => c.far >= AWAY && Math.hypot(c.x - exit.x, c.y - exit.y) > 1.5));
-  for (const kind of DEEPER.floors[Math.min(floor, DEEPER.floors.length) - 1]) bane.things.push({ type: 'monster', kind, ...pick(free.splice(0, 1)[0]) });
+  // Ingen av dem står der du ser dem med en gang.
+  const door = centre(bane.den);
+  const unseen = free.filter((c) => bane.wallsBetween((c.x + 0.5) * CELL, (c.y + 0.5) * CELL, door.x, door.z));
+  const lair = () => { const c = unseen.shift() ?? free[0]; free.splice(free.indexOf(c), 1); return pick(c); };
+  for (const kind of DEEPER.floors[Math.min(floor, DEEPER.floors.length) - 1]) bane.things.push({ type: 'monster', kind, ...lair() });
   for (const sound of sounds) bane.things.push({ type: 'lyd', sound, ...pick(free.splice(0, 1)[0]) });
   if (floor > 1) bane.things.push({ type: 'take', ...pick(free.splice(0, 1)[0]) });
   // Bananene ligger i små klaser, og gullkokosnøtten i en krok langt fra veien ned. Bak den falske veggen er det en hel haug.
@@ -74,7 +78,7 @@ function dig(floor, seed, look, shape) {
   const bunches = shuffled(free.filter((c) => c !== gold)).slice(0, DEEPER.bunches(floor));
   const stash = bane.secrets.flatMap(({ cells }) => ring(centre(cells[1]), 5));
   bane.fruit = [...stash, ...bunches.flatMap((c) => bunch(centre(c))), { ...flat(centre(gold)), gold: true }];
-  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', shared: `uendelig:${seed}:${floor}`, seed, level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { haste: DEEPER.haste(floor), top: DEEPER.top(floor), notice: 0.6, stamina: DEEPER.stamina(floor), memory: 5, calm: DEEPER.calm(floor), rush: 0.4, scent: 2.5, restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
+  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', shared: `uendelig:${seed}:${floor}`, seed, level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { haste: DEEPER.haste(floor), top: DEEPER.top(floor), notice: 0.6 / rules().fierce ** 3, stamina: DEEPER.stamina(floor), memory: 5, calm: DEEPER.calm(floor), rush: 0.4, scent: 2.5, restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
   // Et område har mange like ting på rekke, og et annet er så høyt at taket blir borte i mørket.
   const [here, high] = [pick(free[Math.floor(Math.random() * free.length)] ?? exit), pick(free[Math.floor(Math.random() * free.length)] ?? exit)];
   const tall = new Set(bane.inside.concat(bane.cut).filter((c) => Math.max(Math.abs(c.x - high.x), Math.abs(c.y - high.y)) <= 2).map((c) => cellIndex(c.x, c.y)));
