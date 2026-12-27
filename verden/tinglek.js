@@ -8,6 +8,7 @@ import { number } from './fellesskap.js';
 import { newSeed, same } from './froe.js';
 import { Gate } from './ganger.js';
 import { DISGUISES as D } from './lett.js';
+import { livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
 import { signing } from './navn.js';
 import { Steering } from './styring.js';
@@ -17,7 +18,6 @@ import { Pretenders } from './tingaper.js';
 import { ThingNet } from './tingnett.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { pick, shuffled, within } from './smaatt.js';
-import { livesOf } from './nivaa.js';
 import { livesIn } from './valg.js';
 
 const REACH = 3.4;       // så langt unna kan du peke på en ting for å bli den
@@ -42,6 +42,9 @@ export async function map() {
 }
 
 const named = (name) => `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+
+// Runden slik den er på graden du spiller på.
+const planOf = (plan) => ({ ...plan, sharp: (plan.sharp ?? 0.8) * rules().aim, run: plan.run && plan.run * rules().fierce });
 
 export class BeAThing {
   constructor(quest) {
@@ -114,7 +117,7 @@ export class BeAThing {
   begin(round, { seed, hunter } = this.deal(round)) {
     const { game, apes, things, net } = this;
     Object.assign(this, { round, seed, hunter, outcome: null });
-    this.plan = D.rounds[round];
+    this.plan = planOf(D.rounds[round]);
     const together = hunter !== null;
     if (hunter === net.room.seat && net.company) this.plan = { ...this.plan, you: 'seek' };
     const seek = this.plan.you === 'seek';

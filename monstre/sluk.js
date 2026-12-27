@@ -151,7 +151,7 @@ class Feast {
   chew() {
     const { m, mate, meal } = this;
     m.voice.once('knas', 0.8, undefined, 0.6);
-    m.health = Math.min(m.kind.health, m.health + FILLS * m.kind.health);
+    m.health = Math.min(m.full ?? m.kind.health, m.health + FILLS * m.kind.health);
     this.let();
     Object.assign(mate, { health: 0, floored: true, helped: 0 });
     mate.cry('sjimp-skrik2', 1.2);

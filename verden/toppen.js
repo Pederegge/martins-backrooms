@@ -81,6 +81,9 @@ export class Summit extends Raid {
     return { tension: 0, heat: this.part === 'sammen' ? 0 : 1, hunted: false, theme: 'tretopp' };
   }
 
+  // Veien du skal gå over dekket og brua, til merkene i turvei.js.
+  get walk() { return this.part === 'bru' ? WAY.slice(Math.max(TOP, this.at), HALL) : null; }
+
   who(id) { return this.mates.find((m) => m.id === id); }
 
   next(part) {
@@ -342,9 +345,9 @@ export class Summit extends Raid {
     this.nearest = Math.max(this.nearest, Math.min(game.head.z + 1.4, this.edge)); // de vil helt bort til deg
     const row = mates.filter((m) => m.risen === undefined).sort((a, b) => a.id - b.id);
     for (const [n, m] of row.entries()) {
-      this.light(m, 0.55 * smooth(taken, 7.2, 8.4));
+      this.light(m, Math.max(m.id === KIKI ? 1.2 : 0, 0.55 * smooth(taken, 7.2, 8.4))); // Kiki sitter nærmest og skal synes hele tiden
       if (m.act?.name === 'arc') continue;
-      m.flight = this.down(m, [56 + 0.4 * (m.id - 1), this.nearest + REACHES[n]], 5.6 - 0.5 * n, { act: m.id === BO ? 'shield' : 'reach', more: { from: { x: this.spot.x, z: this.spot.y, y: m.chimp.ground + 5 }, to: game.head } }) ?? m.flight;
+      m.flight = this.down(m, [56 + 0.4 * (m.id - 1), this.nearest + REACHES[n]], 5.6 - 0.5 * n, { act: ['shield', 'cower', 'reach'][m.id], more: { from: { x: this.spot.x, z: this.spot.y, y: m.chimp.ground + 5 }, to: game.head } }) ?? m.flight;
     }
     super.escape(delta);
     return row.find((m) => m.risen === undefined) ?? null;

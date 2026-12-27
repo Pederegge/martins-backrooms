@@ -8,6 +8,7 @@ import { Height, finish } from './hemmelig.js';
 import { Throwing } from './kast.js';
 import { Throwers } from './kastere.js';
 import { COCONUTS as C } from './lett.js';
+import { rules } from './nivaa.js';
 import { beat, giveBack, recordOf, setAside } from './moduser.js';
 import { MOODS, Pile, falling, grit, picture } from './ruinlys.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
@@ -487,7 +488,7 @@ class Coconut extends Throwing {
       const yaw = Math.atan2(speed.x, -speed.z) - Math.atan2(line.x, -line.z);
       const pitch = Math.atan2(speed.y, Math.hypot(speed.x, speed.z)) - Math.atan2(line.y, Math.hypot(line.x, line.z));
       const off = [Math.atan2(Math.sin(yaw), Math.cos(yaw)), pitch * (mouse ? 1 : C.loft)];
-      const help = mouse ? 0.03 + (0.9 * t.radius) / far : C.help[0] + C.help[1] / far;
+      const help = (mouse ? 0.03 + (0.9 * t.radius) / far : C.help[0] + C.help[1] / far) * rules().help;
       const wrong = Math.hypot(...off) / help;
       if (wrong < 1.6 && (!best || wrong < best.wrong)) best = { wrong, off: off.map((o) => o / help), at, time, radius: t.radius };
     }
@@ -710,7 +711,7 @@ export class Coconuts {
     if (!free.length) return;
     const spot = pick(free);
     const moves = kind !== 'barrel' && Math.random() < C.moving[0] + (C.moving[1] - C.moving[0]) * part;
-    const t = new Target(this, kind ?? (moves || spot.far > 19 ? 'blue' : 'red'), spot, { swing: moves ? between(0.6, 1.1) : 0, life: C.life[0] + (C.life[1] - C.life[0]) * part * (kind === 'gold' ? 1.2 : 1) });
+    const t = new Target(this, kind ?? (moves || spot.far > 19 ? 'blue' : 'red'), spot, { swing: moves ? between(0.6, 1.1) : 0, life: C.life[0] + (C.life[1] - C.life[0]) * part * (kind === 'gold' ? 1.2 : 1) / rules().aim });
     this.hang(t, this.net.number());
   }
 

@@ -5,6 +5,7 @@ import { Bane, CELL, cellIndex } from './bane.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { FightNet } from './kampnett.js';
 import { clock, giveBack, setAside } from './moduser.js';
+import { livesOf, rules } from './nivaa.js';
 import { SKILLS } from '../monstre/evner.js';
 import { sameJson } from './samme.js';
 import { enter, openList } from './toppliste.js';
@@ -14,7 +15,6 @@ import { Colossus } from '../monstre/kjempekamp.js';
 import { Deep } from '../monstre/blekkampen.js';
 import { KINDS } from '../monstre/monster.js';
 import { number } from './fellesskap.js';
-import { livesOf } from './nivaa.js';
 import { counts, livesIn } from './valg.js';
 
 const FULL = 5;          // har du så mange, får du en evne i stedet for et liv
@@ -376,6 +376,7 @@ export class Gladiator {
     this.wave++;
     const boss = this.wave % BOSS === 0;
     this.chief = boss ? chiefOf(this.wave, company ? new Set([...this.bodies].filter((k) => !(k in HUGE))) : this.bodies, Math.random, this.met) : null;
+    if (boss) this.chief = { ...this.chief, blows: this.chief.blows * rules().tough };
     if (this.wave === 2 * BOSS && this.chief.kind in HUGE) try { localStorage.setItem(MET, this.chief.kind); } catch { /* da kommer den samme først neste gang */ }
     const kinds = foesOf(this.wave, Math.random, this.kinds, this.chief?.kind, company ? FRIEND * (pals.length + 1) : MORE);
     this.open(this.chief);

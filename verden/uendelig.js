@@ -10,12 +10,12 @@ import { newSeed, same } from './froe.js';
 import { note } from './funn.js';
 import { FightNet } from './kampnett.js';
 import { DEEPER } from './lett.js';
+import { livesOf } from './nivaa.js';
 import { Marks } from './duellting.js';
 import { Bananas } from './frukt.js';
 import { Explorers } from './utforskere.js';
 import { beat, clock, giveBack, setAside, tensionOf } from './moduser.js';
 import { enter, openList } from './toppliste.js';
-import { livesOf } from './nivaa.js';
 import { livesIn } from './valg.js';
 
 // Slik ser etasjene ut etter tur.
