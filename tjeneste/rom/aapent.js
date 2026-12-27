@@ -3,7 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { nameOf } from '../../verden/satser.js';
 import { same, sign } from '../bevis.js';
-import { WAITING, memory } from './forelder.js';
+import { LASTS, WAITING, memory } from './forelder.js';
 
 export const SHUT = ['GB'];         // land den åpne lobbyen er stengt i
 const SEATS = 4;                    // den samme som i rom.js
@@ -154,7 +154,7 @@ export class Fordeler extends DurableObject {
   // Foreldresjekken. what er navnet på det som skal gjøres, se memory i forelder.js.
   async parent(what, about) {
     const answer = await memory[what](this.ctx.storage, about);
-    if (what === 'ask' && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + DAY);
+    if (['ask', 'answer'].includes(what) && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + DAY);
     return answer;
   }
 
@@ -163,7 +163,7 @@ export class Fordeler extends DurableObject {
     const { storage } = this.ctx;
     const now = Date.now();
     let more = false;
-    for (const [prefix, over] of [['meldt:', (at) => now - at >= DAY], ['dom:', ({ at, until }) => until !== Infinity && now - at > FORGIVEN], ['lyd:', ({ at }) => now - at >= KEPT], ['spurt:', ({ at }) => now - at >= WAITING]]) {
+    for (const [prefix, over] of [['meldt:', (at) => now - at >= DAY], ['dom:', ({ at, until }) => until !== Infinity && now - at > FORGIVEN], ['lyd:', ({ at }) => now - at >= KEPT], ['spurt:', ({ at }) => now - at >= WAITING], ['ja:', ({ at }) => now - at >= LASTS], ['av:', ({ at }) => now - at >= LASTS]]) {
       for (const [key, value] of await storage.list({ prefix })) if (over(value)) await storage.delete(key); else more = true;
     }
     if (more) await storage.setAlarm(now + 36e5);

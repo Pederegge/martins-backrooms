@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { makePass, readPass, sign } from '../bevis.js';
+import { LASTS, memory } from './forelder.js';
 import { isName } from '../../verden/satser.js';
 
 const writePass = (secret, { who, name, voice }) => makePass(secret, { id: who, name, ape: 'natt', voice });
@@ -191,6 +192,10 @@ else try {
   assert.match(await open(right), /Yes, allow voice chat/); assert.equal((await say('stand', { nr })).stand, 'voksen', 'å åpne siden er ikke et ja'); const done = await open(right, 'ja'); assert.match(done, /Voice chat is allowed/); assert.match(await open(right, 'ja'), /does not work/, 'bare én gang'); assert.equal((await say('stand', { nr })).stand, 'ja');
   kid = await child(); assert.equal(kid.hei.tale, true); assert.equal(kid.hei.nei, undefined); const off = done.match(/href="([^"]+)"/)[1].replace(/^https?:\/\/[^/]+/, from); assert.match(await open(off), /Turn it off/); assert.equal((await say('stand', { nr })).stand, 'ja'); assert.match(await open(off, 'av'), /Voice chat is off/); assert.equal((await say('stand', { nr })).stand, 'nei'); assert.match(await open(off), /does not work/);
   kid.ws.send(new Uint8Array([1])); await kid.next('taus'); kid.ws.close(); await kid.end; kid = await child(); assert.equal(kid.hei.tale, false); kid.ws.close(); await kid.end;
+  // Et ja gjelder i et år
+  { const kept = new Map(); const storage = { get: async (k) => kept.get(k), put: async (k, v) => kept.set(k, v), delete: async (k) => kept.delete(k), list: async ({ prefix }) => new Map([...kept].filter(([k]) => k.startsWith(prefix))) };
+    const id = await memory.ask(storage, { who: 'n1' }, 1000); const said = await memory.answer(storage, { id, yes: true }, 1000); const at = (now) => memory.state(storage, { who: 'n1' }, now);
+    assert.equal(await at(999 + LASTS), 'ja'); assert.equal(await at(1000 + LASTS), 'nei'); assert.equal(await memory.holds(storage, said, 1000 + LASTS), false); assert.equal(await memory.off(storage, { off: said.off }), true); assert.equal(kept.size, 0); }
   // Nei, for mange e-poster, tatt tilbake fra spillet, og en feil hos dem
   await say('spor', { nr, epost: 'far@eksempel.no' }); const second = await returned(mails.at(-1).externalPayload); assert.match(await open(second, 'nei'), /stays off/); assert.equal((await say('stand', { nr })).stand, 'nei');
   for (let i = 0; i < 3; i++) assert.equal((await say('spor', { nr, epost: 'far@eksempel.no' })).stand, 'venter'); assert.equal((await say('spor', { nr, epost: 'far@eksempel.no' })).feil, 'mange'); await open(await returned(mails.at(-1).externalPayload), 'ja'); assert.equal((await say('stand', { nr })).stand, 'ja'); assert.equal((await say('av', { nr })).stand, 'nei'); assert.equal((await say('stand', { nr })).stand, 'nei');

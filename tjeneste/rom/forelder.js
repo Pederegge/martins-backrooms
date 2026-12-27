@@ -6,6 +6,7 @@ import { same, sign } from '../bevis.js';
 const [AUTH, API] = ['https://auth.kidswebservices.com', 'https://api.kidswebservices.com']; // KWS_AUTH og KWS_API går foran
 const DAY = 864e5;
 export const WAITING = 7 * DAY;  // så lenge kan forelderen bruke på å svare
+export const LASTS = 365 * DAY;    // så lenge gjelder et ja. Så slettes det, og forelderen spørres på nytt. Personvernsiden lover det
 const LATE = DAY;                // og så lenge virker siden med ja og nei etter at den voksne er bekreftet
 const ASKS = 3;                  // e-poster fra samme brille på ett døgn
 const LONGEST = 20000;           // tegn i et svar utenfra
@@ -44,20 +45,20 @@ export const memory = {
     if (!yes) return { yes: false };
     const off = random();
     await storage.put(`ja:${who}`, { at: now, off });
-    await storage.put(`av:${off}`, who);
+    await storage.put(`av:${off}`, { who, at: now });
     return { yes: true, off };
   },
   async off(storage, { who, off }) {
-    const mine = who ?? await storage.get(`av:${off}`);
+    const mine = who ?? (await storage.get(`av:${off}`))?.who;
     const said = mine && await storage.get(`ja:${mine}`);
     if (!said) return false;
     await storage.delete(`ja:${mine}`);
     await storage.delete(`av:${said.off}`);
     return true;
   },
-  holds: async (storage, { off }) => Boolean(await storage.get(`av:${off}`)),
+  holds: async (storage, { off }, now = Date.now()) => now - (await storage.get(`av:${off}`))?.at < LASTS,
   async state(storage, { who }, now = Date.now()) {
-    if (await storage.get(`ja:${who}`)) return 'ja';
+    if (now - (await storage.get(`ja:${who}`))?.at < LASTS) return 'ja';
     const mine = [...(await storage.list({ prefix: 'spurt:' })).values()].filter((q) => q.who === who && now - q.at < WAITING);
     return mine.some((q) => q.adult) ? 'voksen' : mine.length ? 'venter' : 'nei';
   },
@@ -126,7 +127,7 @@ const WORDS = {
   en: {
     title: 'Voice chat with other players',
     ask: 'Your child wants to talk with other players in APEduction. The choice is yours.',
-    rules: ['Players your child does not know can hear them when they are close to each other in the open places in the game.', 'The last minute of each voice is held in memory. It is saved only if someone reports the player, and deleted after 30 days.', 'Your child can turn off the microphone, and mute, block or report others, at any time.', 'We save your answer and the time, linked to a random number on the headset. We do not save your email address or your name.'],
+    rules: ['Players your child does not know can hear them when they are close to each other in the open places in the game.', 'The last minute of each voice is held in memory. It is saved only if someone reports the player, and deleted after 30 days.', 'Your child can turn off the microphone, and mute, block or report others, at any time.', 'We save your answer and the time, linked to a random number on the headset. We do not save your email address or your name. Your answer is deleted after 12 months, and then we ask again.'],
     yes: 'Yes, allow voice chat', no: 'No',
     said: ['Voice chat is allowed', 'Go back to the game and turn it on there. You can take your answer back in the game, or with this link. Save it now, because we cannot send it to you later.'],
     not: ['Voice chat stays off', 'Your child can still play without it. You can close this page.'],
@@ -137,7 +138,7 @@ const WORDS = {
   no: {
     title: 'Tale med andre spillere',
     ask: 'Barnet ditt vil snakke med andre spillere i APEduction. Du bestemmer.',
-    rules: ['Spillere barnet ikke kjenner, kan høre det når de er nær hverandre på de åpne stedene i spillet.', 'Det siste minuttet av hver stemme ligger i minnet. Det lagres bare hvis noen melder fra om spilleren, og slettes etter 30 dager.', 'Barnet kan når som helst slå av mikrofonen, og dempe, blokkere eller melde fra om andre.', 'Vi lagrer svaret ditt og tidspunktet sammen med et tilfeldig nummer på brillene. Vi lagrer ikke e-postadressen eller navnet ditt.'],
+    rules: ['Spillere barnet ikke kjenner, kan høre det når de er nær hverandre på de åpne stedene i spillet.', 'Det siste minuttet av hver stemme ligger i minnet. Det lagres bare hvis noen melder fra om spilleren, og slettes etter 30 dager.', 'Barnet kan når som helst slå av mikrofonen, og dempe, blokkere eller melde fra om andre.', 'Vi lagrer svaret ditt og tidspunktet sammen med et tilfeldig nummer på brillene. Vi lagrer ikke e-postadressen eller navnet ditt. Svaret slettes etter 12 måneder, og da spør vi på nytt.'],
     yes: 'Ja, tillat tale', no: 'Nei',
     said: ['Tale er tillatt', 'Gå tilbake til spillet og slå den på der. Du kan ta svaret tilbake i spillet, eller med denne lenken. Lagre den nå, for vi kan ikke sende den til deg senere.'],
     not: ['Talen er fortsatt av', 'Barnet kan spille uten. Du kan lukke denne siden.'],
