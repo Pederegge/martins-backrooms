@@ -65,6 +65,7 @@ export class Intro extends Film {
   constructor(game, from = 'lek') {
     super(game, 700);
     this.part = from; // lek, og så sett, vindu og benk
+    this.again = from !== 'lek' && Boolean(game.quest?.finds); // etter gongen på slutten har de alt tatt beina, så du fraktes bare
     this.time = 0;
     this.done = new Set();
     this.music = 'jungel';
@@ -88,7 +89,7 @@ export class Intro extends Film {
       game.trip.free = false;
     } else {
       this.window();
-      this.operation = new Operation(game, this.group);
+      if (!this.again) this.operation = new Operation(game, this.group);
       if (from === 'sett') this.night();
       this.hint = new SkipHint(game, { later: 1, shown: 8 });
     }
@@ -99,7 +100,7 @@ export class Intro extends Film {
     this.falls = game.sound.hold('foss', roarAt, { reach: 7 });
     this.falls.set({ level: 1.2 });
     if (from === 'vindu') this.aboard();
-    if (game.me) game.me.legs = true; // beina er dine til de tar dem
+    if (game.me) game.me.legs = !this.again; // beina er dine til de tar dem
   }
 
   // Jungelen ligger der den er i verden, og du styrer deg selv i den.
@@ -470,8 +471,8 @@ export class Intro extends Film {
     this.dark = 1;
     this.time = 0;
     this.waits = (this.waits ?? 0) + delta;
-    if (!(this.bay.ready && this.operation.file) && this.waits < PATIENCE) return false;
-    this.operation.rig();
+    if (!(this.bay.ready && (this.again || this.operation.file)) && this.waits < PATIENCE) return false;
+    this.operation?.rig();
     this.game.cold = true;
     this.boarded = true;
     return false;
@@ -500,12 +501,13 @@ export class Intro extends Film {
     const [near, late] = [this.earth.visible ? 1 - 0.75 * away : 0, smooth(t, NIGHT - 3, NIGHT - 1)];
     this.bay.update([0.05, 0.09, 0.13].map((c, i) => c + near * [0.42, 0.66, 0.9][i] + warp * [0.7, 0.9, 1.3][i] + 0.12 * (t > OUT ? [1.3, 0.8, 1.1][i] : 0)), 1 - 0.7 * late);
     // Noe står bak deg. Det synes i glasset, og kommer nærmere.
-    const seen = 0.8 * smooth(t, NIGHT - 2.4, NIGHT - 1.2);
+    const seen = this.again ? 0 : 0.8 * smooth(t, NIGHT - 2.4, NIGHT - 1.2);
     this.eyes.material.uniforms.uShow.value = seen;
-    this.once('hvisking', NIGHT - 2.4);
+    if (!this.again) this.once('hvisking', NIGHT - 2.4);
     this.dark = Math.max(1 - smooth(t, 0.2, 1.8), smooth(t, NIGHT - 0.5, NIGHT - 0.1));
     if (t < NIGHT) return;
     this.room.visible = false;
+    if (this.again) { this.finish(); return; }
     this.gather();
     this.music = 'uro';
     this.go('benk');
