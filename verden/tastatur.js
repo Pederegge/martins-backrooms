@@ -83,6 +83,8 @@ export class KeyBar {
     const { chapter } = game.quest ?? {};
     if (chapter?.building) return [['SWIPE', 'Pick part'], ['CLICK', 'Place'], ['R', 'Remove'], ['G', 'Turn part'], ['F', 'Done']];
     const shoots = game.clickShoots;
+    const toys = game.quest?.lobby?.toys?.keys; // i lobbyen: det du holder eller ser på
+    if (toys) return [['W A S D', 'Walk'], ['ARROWS', 'Look'], ...toys, ['P', 'Pause']];
     return [
       ['W A S D', 'Walk'], ['ARROWS', 'Look'], ['SHIFT', 'Run'], ['SPACE', 'Jump, climb'],
       ...(shoots ? [['CLICK', 'Shoot'], ['E', chapter?.throws ? 'Hit, throw' : 'Hit']] : [['CLICK', 'Hit, throw'], ['E', 'Hit, hold']]),

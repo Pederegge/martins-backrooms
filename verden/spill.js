@@ -355,7 +355,7 @@ export class Game {
     const water = this.bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL));
     const eyes = this.standing ?? EYES;
     if (water > 1) return (this.bane.groundAt?.(x, z) ?? 0) + AFLOAT - eyes;
-    return (this.bane.groundAt?.(x, z) ?? 0) - (water ? POOL : 0) + EYES - eyes;
+    return (this.bane.groundAt?.(x, z) ?? 0) + (this.quest?.lobby?.seatAt(x, z) ?? 0) - (water ? POOL : 0) + EYES - eyes;
   }
 
   // Øynene slik de teller når det avgjøres hva du står på. Bøyer du deg, eller lander på huk, er dekket fortsatt under deg:
