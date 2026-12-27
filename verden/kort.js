@@ -1,12 +1,14 @@
 // Tre kort som henger foran deg i Build to survive: det du kan sette på en plass, eller forbedringene du velger mellom etter en bølge.
-// I brillene tar du på et kort. På skjermen ser du på det og klikker, eller trykker 1, 2 eller 3.
+// I brillene tar du på et kort. På skjermen tar et klikk det kortet som er nærmest midten av bildet, eller under musepekeren når den er løs. Du kan også trykke 1, 2 eller 3.
 import * as THREE from 'three';
 
 const [WIDE, HIGH] = [256, 336];
 const FONT = 'ui-rounded, system-ui, sans-serif';
 const TOUCH = 0.1;       // så nær må fingertuppen være
+const AIMED = 0.93;      // så nær midten av bildet må et kort være for å kunne klikkes, som cosinus til vinkelen
 const SETTLE = 0.35;     // sekunder før et kort kan velges, så du ikke tar på det i farten
 const [v, w] = [new THREE.Vector3(), new THREE.Vector3()];
+const ray = new THREE.Raycaster();
 
 const line = (pen, ...points) => { pen.beginPath(); points.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y))); pen.stroke(); };
 const shape = (pen, ...points) => { pen.beginPath(); points.forEach(([x, y]) => pen.lineTo(x, y)); pen.closePath(); pen.fill(); };
@@ -55,9 +57,20 @@ export class Cards {
       group.add(mesh);
       return { mesh, map, pen: canvas.getContext('2d'), big: 1 };
     });
+    addEventListener('mousemove', this.moved = (e) => { this.at = { x: e.clientX, y: e.clientY }; });
+    addEventListener('mousedown', this.hit = (e) => { if (e.button === 0 && !document.pointerLockElement) { this.moved(e); this.pressed = true; } });
   }
 
   get open() { return Boolean(this.list); }
+
+  // Kortet under musepekeren, når spillet ikke har låst den.
+  under() {
+    const { game, faces, list, at } = this;
+    if (!at || document.pointerLockElement) return -1;
+    const box = game.renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera({ x: (2 * (at.x - box.left)) / box.width - 1, y: 1 - (2 * (at.y - box.top)) / box.height }, game.camera);
+    return list.findIndex((_, i) => { faces[i].mesh.updateMatrixWorld(); return ray.intersectObject(faces[i].mesh).length > 0; });
+  }
 
   // list er kortene: { name, note, art, price, can }. way er veien de henger, og null er rett fram.
   show(list, way = null, tag = '') {
@@ -70,6 +83,7 @@ export class Cards {
     this.age = 0;
     this.ready = {};
     this.place(way ?? game.forward);
+    if (game.note.visible) game.noteLeft = Math.min(game.noteLeft, 0.25); // teksten skal ikke dekke kortene
     game.sound?.once('knapp');
   }
 
@@ -106,8 +120,11 @@ export class Cards {
     this.eyed = -1;
     let taken = -1;
     if (list && !game.inVR) {
-      let most = 0.991;
+      let most = AIMED;
       for (let i = 0; i < list.length; i++) { const seen = v.copy(faces[i].mesh.position).sub(game.head).normalize().dot(game.forward); if (seen > most) { most = seen; this.eyed = i; } }
+      const under = this.under();
+      if (under >= 0) this.eyed = under;
+      if (this.pressed && under >= 0 && this.age > SETTLE) taken = under;
       for (let i = 0; i < list.length; i++) { const held = game.keys.has(`Digit${i + 1}`); if (held && this.ready[i] && this.age > SETTLE) taken = i; this.ready[i] = !held; }
     } else if (list) {
       for (const [side, h] of Object.entries(hands)) {
@@ -119,6 +136,7 @@ export class Cards {
         else if (gaps[best] < TOUCH) { this.eyed = best; if (this.ready[side] && this.age > SETTLE) { this.ready[side] = false; taken = best; game.shudder?.(0.8, 70, side); } }
       }
     }
+    this.pressed = false;
     faces.forEach(({ mesh }, i) => {
       const f = faces[i];
       mesh.visible = Boolean(list?.[i]);
@@ -162,5 +180,9 @@ export class Cards {
     });
   }
 
-  dispose() { for (const { mesh, map } of this.faces) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); map.dispose(); } }
+  dispose() {
+    removeEventListener('mousemove', this.moved);
+    removeEventListener('mousedown', this.hit);
+    for (const { mesh, map } of this.faces) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); map.dispose(); }
+  }
 }

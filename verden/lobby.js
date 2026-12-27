@@ -38,7 +38,6 @@ const FAR = 22;                // lenger unna er det alltid vegger imellom
 const STARE = 7;               // sekunder foran speilet før du ikke er alene i det
 const GHOST = 2.4;             // og så lenge står det der
 const WIDE = [-3, 5];           // lobbyens to langvegger
-const START = { x: -1.25, y: 2.35, turn: -Math.PI / 2 }; // skiltet ved døra til historien
 const DEEP = 12;               // og veggen i den andre enden
 const HALLWAY = -10;           // så langt går gangen bak speilet
 const WING = 5;                // og så langt ut går fløyene
@@ -336,10 +335,10 @@ export class Lobby {
     this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
     if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, WIDE[1], 1.05, -Math.PI / 2));
     if (closed) {
-      const shut = new Shutters(this);
-      shut.add(this.wall(this.group, WIDE[0], 5.35, Math.PI / 2), 'SHOP', { x: -0.22, wide: 2.3 });
-      shut.add(this.wall(this.group, 0, 0, 0), 'APES AND HATS', { x: 2.41, wide: 2.5 });
-      shut.add(this.wall(this.group, -2, 0, 0), 'MY BOOK', { wide: 1.5 });
+      const shut = new Shutters();
+      shut.add(this.wall(this.group, WIDE[0], 5.35, Math.PI / 2), { x: -0.22, wide: 2.3 });
+      shut.add(this.wall(this.group, 0, 0, 0), { x: 2.41, wide: 2.5 });
+      shut.add(this.wall(this.group, -2, 0, 0), { wide: 1.5 });
       this.toys.close();
       shut.lid(this.group);
     } else {
@@ -465,7 +464,8 @@ export class Lobby {
     const g = this.gate = this.wall(this.group, WIDE[0], 1, Math.PI / 2);
     g.add(piece('lobby', 'port', { light: ROOM, colour: '#7dffb8', glow: 1, lit: 0 }));
     this.clock = this.board(g, [1.6, 0.4], [512, 128], [0, HEIGHT - 0.25, 0.156], () => {});
-    this.board(g, [2.1, 0.36], [768, 128], [0, HEIGHT - 0.68, 0.165], (pen, w, h) => {
+    // Den første gangen er det nok at døra lyser, se startvei.js.
+    if (!firstVisit()) this.board(g, [2.1, 0.36], [768, 128], [0, HEIGHT - 0.68, 0.165], (pen, w, h) => {
       pen.fillStyle = '#d8a516';
       pen.fillRect(0, 0, w, h);
       pen.fillStyle = '#17150f';
@@ -478,23 +478,6 @@ export class Lobby {
       pen.textAlign = 'center';
       pen.textBaseline = 'middle';
       pen.fillText('START HERE', w / 2, h / 2 + 3);
-    });
-    // Døra er på langveggen, så du ser den fra siden når du kommer. Derfor stikker det et skilt ut fra veggen også.
-    const flag = new THREE.Group();
-    flag.position.set(START.x, START.y, 0.78);
-    flag.rotation.y = START.turn;
-    g.add(flag);
-    this.board(flag, [1.15, 0.62], [512, 276], [0, 0, 0], (pen, w, h) => {
-      pen.fillStyle = '#f2b51e';
-      pen.fillRect(0, 0, w, h);
-      pen.strokeStyle = pen.fillStyle = '#17150f';
-      pen.lineWidth = 12;
-      pen.strokeRect(14, 14, w - 28, h - 28);
-      pen.font = '900 104px ui-rounded, system-ui, sans-serif';
-      pen.textAlign = 'center';
-      pen.textBaseline = 'middle';
-      pen.fillText('START', w / 2, 92);
-      pen.fillText('HERE', w / 2, 192);
     });
     this.tick();
   }

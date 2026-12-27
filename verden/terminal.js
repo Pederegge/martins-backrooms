@@ -261,10 +261,12 @@ export class Terminal {
       write(pen, `${this.left} LEFT`, W / 2, 610, 64, DIM, mid);
     } else {
       const words = QUESTION.slice(0, asked);
+      write(pen, 'THE ALIENS', W / 2, 60, 40, DIM, mid);
       write(pen, words.slice(0, 11).trimEnd(), W / 2, 150, 116, BAD, mid);
       write(pen, words.slice(11), W / 2, 280, 116, BAD, mid);
       const said = ANSWER.slice(0, answered);
       const mark = blink ? '_' : '';
+      if (time > ASKS[0] && this.pip) write(pen, 'PIP', 70, 385, 54, DIM, { weight: 800 });
       if (time > ASKS[0]) write(pen, `> ${said.slice(0, 11)}${answered < 12 ? mark : ''}`, 70, 470, 98, ON, { weight: 800 });
       if (answered >= 12) write(pen, `  ${said.slice(12)}${mark}`, 70, 590, 98, ON, { weight: 800 });
     }

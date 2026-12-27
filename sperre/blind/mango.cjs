@@ -3,7 +3,7 @@
 const { open } = require('../lib.cjs');
 const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip: 2, ruinbyen: 3 }; // så mye skal den finne
 (async () => {
-  const [map, seed = 1, most = 260] = process.argv.slice(2);
+  const [map, seed = 1, most = process.argv[2] === 'martins-kart' ? 360 : 260] = process.argv.slice(2); // i labyrinten går den helt til porten etter Kiki
   const first = map === 'martins-kart';
   const s = await open(first ? { fresh: true, seed: +seed } : { map, seed: +seed });
   await s.run(3);
@@ -12,7 +12,7 @@ const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip:
       await s.ev(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter', bubbles: true }))); await s.run(1.7);
       await s.ev(() => dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter', key: 'Enter', bubbles: true }))); await s.run(0.4);
     }
-    await s.ev(() => { const [door] = T.game.quest.way.goal; return T.walk((door.x + 0.5) * 2, (door.y + 0.5) * 2, { limit: 60 }); });
+    await s.ev(() => { const [x, , z] = T.game.quest.way.out; return T.walk(x, z, { limit: 60 }); });
     await s.run(4);
   }
   await s.ev((map) => {
@@ -44,7 +44,8 @@ const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip:
       help.still = Math.max(help.still, 1e6);
       // Er den så nær at Mango har satt seg, ser spilleren tingen selv.
       const close = help.goal && help.goal.distanceTo(g.head) < 3;
-      const to = help.lead && mate.away ? mate.at : close ? help.goal : null;
+      const run = g.quest.seized; // med nøkkelen ferdig er det vakten med Kiki du løper etter
+      const to = run?.flees ? run.on(run.you + 1) : help.lead && mate.away ? mate.at : close ? help.goal : null;
       if (!to) { T.keys(); return; }
       stuck = from && Math.hypot(g.head.x - from.x, g.head.z - from.z) < 0.01 ? stuck + dt : 0;
       from = { x: g.head.x, z: g.head.z };
@@ -56,7 +57,7 @@ const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip:
   }, map);
   const began = Date.now();
   let got = 0, last = '';
-  while (Date.now() - began < 70000 && await s.ev(() => T.t) < most) {
+  while (Date.now() - began < 120000 && await s.ev(() => T.t) < most) {
     await s.run(6);
     const now = await s.ev(() => ({ got: T.got(), t: Math.round(T.t), at: T.game.head.toArray().map(Math.round).join(), goal: T.game.quest.help.goal?.toArray().map(Math.round).join() }));
     got = now.got;

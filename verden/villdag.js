@@ -15,6 +15,7 @@ import { Bananas } from './villfunn.js';
 import { BANANAS, MUSHROOMS, ROPES } from './villmark.js';
 import { Nightfall } from './villnatt.js';
 import { Critters } from './villdyr.js';
+import { Oasis } from './oase.js';
 import { Race } from './villlop.js';
 import { CAPS, LANDS, VINES } from './villloype.js';
 import { ROPES as HIGH } from './toppkart.js';
@@ -55,16 +56,19 @@ export class Wilderness extends Secret {
       reach: true,
       after: (spring) => this.race.after(spring, this.bounce.targets),
     });
-    this.stump = new Stump(this, Boolean(this.game.journey?.target.first)); // før apene, så de vet at den står der
+    this.first = Boolean(this.game.journey?.target.first); // historien begynner her, se oase.js
+    this.stump = new Stump(this); // før apene, så de vet at den står der
     this.tag = new Tag(this);
     this.critters = new Critters(this);
     this.race = new Race(this);
     this.plunge = new Plunge(this);
     this.plank = new Plank(this.game, this.top.both);
+    if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; }
   }
 
   // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.
   get mood() {
+    if (this.story) return this.story.mood;
     if (this.top?.open) return this.top.mood;
     if (this.stump?.on) return { tension: 0.8, hunted: false, theme: 'ufo' };
     const play = Math.max(this.tag?.heat ?? 0, this.race?.heat ?? 0);
@@ -104,6 +108,7 @@ export class Wilderness extends Secret {
   // --- Knappene ---
 
   pressUse() {
+    if (this.story) return;
     if (this.top.open) { this.top.press(); return; }
     if (this.use.resting) { this.use.press(); return; }
     if (this.stump.on || this.stump.prints.click()) return;
@@ -135,14 +140,17 @@ export class Wilderness extends Secret {
   // Mens tavla er framme, er avtrekkerne til å bygge med.
   get building() { return this.hut.on; }
 
-  pressNext() { if (this.top.open) return false; if (this.hut.on) this.hut.spin(); return this.hut.on; }
+  pressNext() { if (this.busy) return false; if (this.hut.on) this.hut.spin(); return this.hut.on; }
 
-  pressSwing() { return this.top.open ? false : this.hut.place() || this.gathering.click(); }
+  pressSwing() { return this.busy ? false : this.hut.place() || this.gathering.click(); }
 
-  pressFire() { return this.top.open ? false : this.hut.remove(); }
+  pressFire() { return this.busy ? false : this.hut.remove(); }
+
+  // Her bygges det ikke: på toppen, og mens historien begynner.
+  get busy() { return this.top.open || Boolean(this.story); }
 
   armed(delta, hands, camera) {
-    if (this.top.open) return;
+    if (this.busy) return;
     let down = false;
     for (const s of this.game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') down = Boolean(s.gamepad?.buttons[0]?.pressed);
     if (down && !this.down) this.hut.place();
@@ -157,6 +165,11 @@ export class Wilderness extends Secret {
     super.update(delta);
     this.top.update(delta);
     this.plunge.update(delta);
+    if (this.story) { // bygging og leker venter til historien har begynt
+      if (!this.top.open) { this.bounce.update(delta); this.night.update(delta); this.critters.update(delta); }
+      this.story.update(delta);
+      return;
+    }
     this.plank.update(delta, this.top.open ? { lines: this.lines, news: 'top' } : { lines: this.lines, keep: Boolean(this.race.lines), news: this.tag.lines || (this.course.lines && !this.race.lines) ? `${this.lines[0]}${this.tag.lines ? ` ${parseInt(this.lines[1], 10)}` : ''}` : `${this.bananas.size}` });
     if (this.top.open) { if (this.hut.on) this.hut.toggle(); return; } // det som skjer på bakken, venter til du er nede igjen
     if (this.bounce.stale) Object.assign(this.bounce, { stale: false, targets: this.springs });
@@ -174,6 +187,7 @@ export class Wilderness extends Secret {
 
   leave() {
     this.bane.tick = null;
+    this.story?.leave();
     this.top.leave();
     this.bounce.leave();
     this.stump.leave();

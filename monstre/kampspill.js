@@ -48,7 +48,7 @@ export class FightGame extends ScareGame {
     else this.skills.refresh();
     this.flat('evne', 0.4);
     if (!got) this.say?.('Powers ready!', 4);
-    else if (this.inVR) this.say?.(`${SKILLS[got].name}\nPut it in your bracelet.`, 5);
+    else if (this.inVR) this.say?.(`${SKILLS[got].name}!\nHold it to your right arm.`, 5);
     return got;
   }
 
@@ -76,13 +76,16 @@ export class FightGame extends ScareGame {
     });
     if (!id) return;
     skills.earn(id);
+    this.powers?.did('kort');
     this.flat('evne', 0.9);
     this.say?.(`${SKILLS[id].name}!\n${SKILLS[id].about}`, 5);
   }
 
   pressNext() {
     if (this.quest?.chapter?.pressNext?.()) return; // når du bygger, er det noe annet du blar i
+    const was = this.skills.chosen;
     this.skills.next();
+    if (was !== this.skills.chosen) this.powers?.did('bytt');
   }
 
   pressUse() {
@@ -90,6 +93,7 @@ export class FightGame extends ScareGame {
     if (this.quest?.chapter?.pressUse) { this.quest.chapter.pressUse(); return; }
     const id = this.skills.use();
     if (!id) return;
+    this.powers?.did('bruk');
     this.flat('evne', 0.5);
     this.show(id);
     const near = this.monsters.filter((m) => m.root.visible && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < 12);
@@ -513,7 +517,7 @@ export class FightGame extends ScareGame {
     this.fired(this.blaster.fire(this.aim));
   }
 
-  // Y på venstre kontroller lader pistolen. Har du den ikke, er det lyset, som på B.
+  // Y på venstre kontroller lader pistolen. Har du den ikke, er det lyset.
   pressLoad() {
     if (this.light || !this.blaster.root.visible) this.pressLight();
     else if (!this.scare && !this.trip) this.blaster.reload();

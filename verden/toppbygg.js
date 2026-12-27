@@ -23,8 +23,9 @@ function rope(pile, from, to, sag, r = 0.02, parts = 6, tint = [1.4, 1.12, 0.78]
 }
 
 // Rekkverk av tau mellom stolper, med blomster og løv langs kanten, og ranker som henger ned utenfor.
-function fences(wood, bark, green) {
+function fences(wood, bark, green, only = null) {
   for (const { p, q, m, h, n, i, many, at, side } of rails()) {
+    if (only && !only.includes(n)) continue;
     const open = n === 4; // paviljongen har bare en lav kant, så løvet utenfor er det første du ser
     if (open) {
       bark.rod([p[0], h + 0.05, p[1]], [q[0], h + 0.05, q[1]], 0.075, [1.1, 0.92, 0.7], 7);
@@ -83,9 +84,10 @@ function fallen(wood) {
 }
 
 // Bruene henger litt, med tau å holde i på hver side.
-function bridges(wood) {
-  planks(wood, PLANK, 777, { board: 0.4, thick: 0.1 });
+function bridges(wood, only = null) {
+  if (!only) planks(wood, PLANK, 777, { board: 0.4, thick: 0.1 });
   for (const [n, b] of BRIDGES.entries()) {
+    if (only && !only.includes(b)) continue;
     planks(wood, b, n * 17 + 80, { board: 0.36, thick: 0.07 });
     for (const s of [0, 1]) {
       const a = b.along === 'x' ? [b.x0, b.h0, s ? b.z1 : b.z0] : [s ? b.x1 : b.x0, b.h0, b.z0];
@@ -568,6 +570,18 @@ function gloom() {
   return m;
 }
 
+// Lyktene langs hovedbrua. Svarer med hvor de lyser.
+function lanterns(wood, bark) {
+  const lit = [];
+  for (const t of [0.14, 0.38, 0.62, 0.86]) for (const s of [-1, 1]) {
+    const [x, y, z] = [56 + s * 1.02, MAIN.h0 + (MAIN.h1 - MAIN.h0) * t, MAIN.z0 + (MAIN.z1 - MAIN.z0) * t];
+    bark.rod([x, y - 0.2, z], [x, y + 1.25, z], 0.05, [1.05, 0.9, 0.68], 7);
+    wood.tube([x, y + 1.25, z], [x, y + 1.5, z], 0.075, [2.6, 1.7, 0.7], 8, 0.1);
+    lit.push([x, y + 1.36, z]);
+  }
+  return lit;
+}
+
 // below er haugen med det som bare synes nedenfra. Alt annet ligger i group, som er skjult til du er oppe.
 export function buildTop(renderer, { mats, leaves, beasts }) {
   const [group, always, below] = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
@@ -590,12 +604,7 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
     wood.add(p.geometry(), new THREE.Matrix4().makeRotationY(a).scale(new THREE.Vector3(1.25, 1.25, 1.25)).setPosition(x, y, z), [1, 1, 1]);
     return [x + Math.cos(a) * 0.375, y + 1.225, z - Math.sin(a) * 0.375];
   });
-  for (const t of [0.14, 0.38, 0.62, 0.86]) for (const s of [-1, 1]) {
-    const [x, y, z] = [56 + s * 1.02, MAIN.h0 + (MAIN.h1 - MAIN.h0) * t, MAIN.z0 + (MAIN.z1 - MAIN.z0) * t];
-    bark.rod([x, y - 0.2, z], [x, y + 1.25, z], 0.05, [1.05, 0.9, 0.68], 7);
-    wood.tube([x, y + 1.25, z], [x, y + 1.5, z], 0.075, [2.6, 1.7, 0.7], 8, 0.1);
-    lit.push([x, y + 1.36, z]);
-  }
+  lit.push(...lanterns(wood, bark));
   lit.push(...hung);
   const meshes = [bark.mesh(mats.bark), wood.mesh(mats.wood), green.mesh(mats.leaf)];
   const step = stairs();
@@ -628,4 +637,21 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
     update(delta, time, game) { if (birds.group.visible) birds.update(delta, game); flies.material.uniforms.uLow.value = game.low; },
     dispose() { shade.dispose(); },
   };
+}
+
+// Bare det man ser fra paviljongen mot bålet: de to dekkene, brua mellom dem og kronene rundt. Til minnet i toppminne.js, der resten av jungelen ikke er lastet.
+export function buildBridge({ mats, leaves }) {
+  const [bark, wood, green] = [new Pile(), new Pile(), new Pile()];
+  const both = [1, 4];
+  trunk(bark, TOWER.x, TOWER.z, TOWER.r, 24, DECKS[1][4] - 0.2, 77, { sides: 14, flare: 0 });
+  for (const n of both) deckOf(n, DECKS[n], wood, bark, green);
+  fences(wood, bark, green, both);
+  bridges(wood, [MAIN]);
+  camp(wood, bark, green);
+  pavilion(wood, bark, green);
+  const lit = lanterns(wood, bark);
+  const list = forest();
+  const group = new THREE.Group();
+  group.add(bark.mesh(mats.bark), wood.mesh(mats.wood), green.mesh(mats.leaf), crowns(list.filter((c) => c.far < 20), 1), crowns(list.filter((c) => c.far >= 20), 0), fluff(list.filter((c) => c.far < 9 && c.z > 24), leaves), gloom(), heaven(), heavens(MOON, 700));
+  return { group, lit };
 }
