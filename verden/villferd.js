@@ -1,6 +1,8 @@
 // Veiene oppe i trærne i den store jungelen: små dekk rundt trær som står der fra før, med lianer, sopper og taubaner imellom.
 // De går i ring rundt leiren, så man alltid kan hoppe eller slenge seg videre. På sørstranden av lagunen står kjempetreet med stupet.
 // Bare kartet. Utseendet er i villferdbygg.js og stupet i villstup.js. Alt er i meter, som i villmark.js.
+import * as leker from './lekekart.js';
+
 const deck = (x0, z0, x1, z1, h, more = {}) => ({ x0, z0, x1, z1, h0: h, h1: h, along: 'x', solid: false, kind: 'dekk', course: true, ...more });
 const nest = (x, z, h) => deck(x - 1.5, z - 1.5, x + 1.5, z + 1.5, h, { nest: true });
 
@@ -22,7 +24,7 @@ export const NESTS = {
 };
 export const STANDS = [
   deck(54.3, 59, 61, 62.6, L, { tower: true }), { x0: 46, z0: 60.3, x1: 54.3, z1: 61.9, h0: 1.15, h1: L, along: 'x', solid: false, kind: 'bro', course: true },
-  ...TOP, ...Object.values(NESTS),
+  ...TOP, ...Object.values(NESTS), ...leker.STANDS,
 ];
 
 // Sopper: x, z, bredden på hatten og hvor høyt toppen er.
@@ -36,6 +38,7 @@ export const CAPS = [
   [104.2, 52.4, 1.4, 3.4], [110.8, 56, 1.4, 8],                           // opp i det høyeste treet
   [67.4, 51.6, 1.4, 1.7], [69.4, 45.2, 1.4, 2.7], [64.4, 39.6, 1.4, 3.7], [42.6, 44.6, 1.3, 5.9], // over lagunen, og oppå klippen i vest
   [49, 58.3, 1.3, 6.6], [49.2, 64.4, 1.3, 10], [55.2, 67, 1.3, 13.4], [62, 65.2, 1.3, 16.8], [65.2, 60.4, 1.3, 19.8], // rundt kjempetreet og opp til utkikken
+  ...leker.CAPS,
 ];
 const HIGHEST = 6; // hatter høyere enn dette er oppe mellom kronene, og trenger mer plass
 
@@ -47,15 +50,16 @@ export const VINES = [
   { x: LIFT.x, y: L + 5.4, z: LIFT.z, long: 5, rail: [LIFT.x, H + 6.2, LIFT.z - 0.5], toss: [0, -2.6], lift: true, course: true },
   { x: 57.4, y: 12.4, z: 13, long: 2.5, rail: [44, 11.7, 33], over: 1.4, course: true },
   { x: 88.4, y: 12.4, z: 14, long: 2.5, rail: [103.4, 4.8, 44], over: 1.4, course: true },
+  ...leker.LIFTS, leker.SWING, ...leker.SPINNERS,
 ];
 
 // Det man kan sikte på når man spretter fra en sopp.
 export const LANDS = [
   ...Object.values(NESTS).map((p) => [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, p.h0]),
-  [57.6, 60.8, L], [102.2, 70.4, 5], [118, 55.4, 13], [75, 100, 2.9], [42.5, 113, 4], [44.6, 118.4, 4], [40, 45, 5.2], [61.5, 122, 4.6],
+  [57.6, 60.8, L], [102.2, 70.4, 5], [118, 55.4, 13], [75, 100, 2.9], [42.5, 113, 4], [44.6, 118.4, 4], [40, 45, 5.2], [61.5, 122, 4.6], [75.5, 54.6, 3.2],
 ].map(([x, z, top]) => ({ x, z, top }));
 
 // Trær og busker som ville stått i veien. De tas bort etter at skogen er plantet, så resten av den står som før.
 export const inWay = (x, z) => Math.hypot(TOWER.x - x, TOWER.z - z) < 6.2 || (x > 45 && x < 55 && z > 59 && z < 63.2)
-  || CAPS.some(([a, b, r, h]) => Math.hypot(a - x, b - z) < r + (h > HIGHEST ? 3.2 : 0.9)) || VINES.some((s) => !s.rail && Math.abs(x - s.x) < (s.way[0] ? 4 : 1.1) && Math.abs(z - s.z) < (s.way[1] ? 4 : 1.1));
+  || leker.inWay(x, z) || CAPS.some(([a, b, r, h]) => Math.hypot(a - x, b - z) < r + (h > HIGHEST ? 3.2 : 0.9)) || VINES.some((s) => !s.rail && !s.toy && Math.abs(x - s.x) < (s.way[0] ? 4 : 1.1) && Math.abs(z - s.z) < (s.way[1] ? 4 : 1.1));
 export const inNest = (x, z) => Object.values(NESTS).some((p) => x > p.x0 - 0.3 && x < p.x1 + 0.3 && z > p.z0 - 0.3 && z < p.z1 + 0.3);

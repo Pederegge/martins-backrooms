@@ -15,6 +15,10 @@ const SWIFT = 8;           // fortere enn dette slenger du deg aldri
 const AGAIN = 0.35;        // sekunder før den samme hånden kan ta det samme tauet igjen
 const SETTLE = 2.5;        // sekunder før et tau du slapp, henger som før
 const RAIL = 4.6;          // farten på en ring som går langs en skinne
+const SPIN = 1.95;         // så fort går tauene som snurrer på det meste, i radianer i sekundet. Det er en runde på drøyt tre sekunder
+const WIND_UP = 0.42;      // og så mye fortere går det for hvert sekund du henger i dem
+const TILT = 1.0;          // så langt ut står tauene da, i radianer
+const HURLED = 11;         // farten du kan ha når du slipper et av dem
 const TIP = 2.4;           // så nær må du være før du får vite hvordan man griper
 const HAND = [0.42, 0.34]; // på skjerm: så langt foran og over øynene er hånden
 
@@ -112,10 +116,31 @@ export function indoors(light = [0.42, 0.44, 0.42]) {
   return { links: true, rope: look.prop('#8a8078', { light, shine: 0.9 }), grip: { geometry: new THREE.TorusGeometry(0.13, 0.028, 8, 18).translate(0, -0.1, 0), material } };
 }
 
+// Masta tauene snurrer rundt. Den får fart når noen henger i et av tauene, og stanser rolig igjen med et tau inn mot brygga.
+class Wheel {
+  constructor({ many }) { Object.assign(this, { many, angle: Math.PI, speed: 0 }); }
+
+  update(delta, ridden) {
+    if (ridden) this.speed = Math.min(SPIN, this.speed + WIND_UP * delta);
+    else {
+      this.speed *= Math.exp(-0.45 * delta);
+      const part = (Math.PI * 2) / this.many;
+      const off = ((((this.angle - Math.PI) % part) + part) % part);
+      if (this.speed < 0.3) this.speed = off < 0.02 || off > part - 0.02 ? 0 : Math.max(0.08, Math.min(0.3, (part - off) * 0.6));
+    }
+    this.angle += this.speed * delta;
+  }
+
+  // Hvor skrått tauene står. De løfter seg mykt når farten kommer.
+  get tilt() { return TILT * smooth(this.speed, 0.15, SPIN); }
+}
+
 export class Slings {
   // list er tauene: { x, y, z, long, wide, way, phase, thick, rail }. x, y og z er festet, og long er lengden, alt i meter.
   // wide er hvor langt til hver side det svinger av seg selv, way er veien som [x, z], og phase når på runden det begynner.
   // rail er stedet festet går til når noen henger i det, som [x, y, z], og toss er farten du får med deg når du slipper der.
+  // lift og land er en liane som drar deg opp til et dekk og setter deg av, og carry er farten. lean er hvor langt ut til siden tauet henger klart.
+  // wheel er en mast tauene snurrer rundt: { arm, many }, og turn er hvor på runden. Med arm er det selve armen, og den holder man ikke i.
   // rope er materialet på tauene, og links gjør dem til kjettinger. grip er det man holder i nederst: { geometry, material }.
   constructor(game, group, list, { rope, grip = null, links = false, grabbed = null }) {
     this.game = game;
@@ -130,6 +155,8 @@ export class Slings {
       home: new THREE.Vector3(s.x, s.y, s.z), top: new THREE.Vector3(s.x, s.y, s.z), end: new THREE.Vector3(s.x, s.y - s.long, s.z), speed: new THREE.Vector3(), free: SETTLE, gone: 0,
       ...(s.rail && { rail: new THREE.Vector3(...s.rail) }),
     }));
+    this.wheels = new Map();
+    for (const s of this.list) if (s.wheel && !this.wheels.has(s.wheel)) this.wheels.set(s.wheel, new Wheel(s.wheel));
     this.mesh = ropes(rope, this.list.length, links);
     group.add(this.mesh);
     if (grip) {
@@ -151,19 +178,30 @@ export class Slings {
 
   // Der enden på tauet er når ingen holder i det.
   rest(s, into) {
+    if (s.wheel) { const { tilt } = this.wheels.get(s.wheel); return this.spoke(s, s.arm ? 0 : Math.sin(tilt) * s.long, s.arm ? 0.3 : Math.cos(tilt) * s.long, into); }
+    if (s.lean) return into.set(s.top.x + s.lean[0], s.top.y - Math.sqrt(s.long * s.long - s.lean[0] ** 2 - s.lean[1] ** 2), s.top.z + s.lean[1]);
     const off = s.wide * Math.sin(this.time * Math.sqrt(GRAVITY / s.long) + s.phase);
     return into.set(s.top.x + s.way[0] * off, s.top.y - Math.sqrt(Math.max(0, s.long * s.long - off * off)), s.top.z + s.way[1] * off);
+  }
+
+  // Et sted på et av tauene som snurrer: så langt utenfor armen det er festet i, og så langt under den.
+  spoke(s, out, down, into) {
+    const a = this.wheels.get(s.wheel).angle + s.turn;
+    const far = s.wheel.arm + out;
+    return into.set(s.home.x + Math.cos(a) * far, s.home.y - down, s.home.z + Math.sin(a) * far);
   }
 
   // Tauene lever sitt eget liv når ingen holder i dem.
   sway(delta) {
     this.time += delta;
+    for (const [key, wheel] of this.wheels) wheel.update(delta, this.held?.sling.wheel === key);
     for (const s of this.list) {
+      if (s.wheel && !s.arm) this.spoke(s, 0, 0.3, s.top);
       if (this.held?.sling === s) continue;
       if (s.rail) s.top.lerp(s.home, s.gone > 1.5 ? 1 - Math.exp(-1.6 * delta) : 0);
       s.gone += delta;
       this.rest(s, spot);
-      if (s.free >= SETTLE) { s.end.copy(spot); continue; }
+      if (s.free >= SETTLE || s.arm) { s.end.copy(spot); continue; }
       s.free += delta;
       s.speed.y -= GRAVITY * delta;
       s.speed.multiplyScalar(Math.exp(-0.7 * delta));
@@ -182,7 +220,7 @@ export class Slings {
   find(at, but = null) {
     let best = null;
     for (const s of this.list) {
-      if (s === but) continue;
+      if (s === but || s.arm) continue;
       out.copy(s.end).sub(s.top);
       const long = out.length();
       const down = clamp(spot.copy(at).sub(s.top).dot(out) / (long * long), 0.12, 1);
@@ -279,11 +317,11 @@ export class Slings {
     this.held = null;
     if (!flying) return;
     const { speed, arm } = held;
-    if (held.sling.rail) speed.clampLength(0, 3); // en taubane slipper deg av rolig
+    if (held.sling.rail) speed.clampLength(0, held.sling.lift ? 0.8 : 3); // en taubane slipper deg av rolig
     speed.multiplyScalar(FLING).addScaledVector(arm.clampLength(0, 3), -PULL);
     if (held.sling.toss) { speed.x += held.sling.toss[0]; speed.z += held.sling.toss[1]; } // og inn over dekket øverst
     speed.y += HOP;
-    speed.clampLength(0, SWIFT);
+    speed.clampLength(0, held.sling.wheel ? HURLED : SWIFT);
     game.arms.velocity.copy(speed);
     game.arms.flung = Math.hypot(speed.x, speed.z);
     if (!game.inVR) { game.gliding = { x: speed.x, z: speed.z }; game.fallSpeed = -speed.y || -0.01; }
@@ -300,9 +338,12 @@ export class Slings {
     held.arm.lerp(spot.copy(out).sub(held.from).divideScalar(Math.max(delta, 0.001)).clampLength(0, 6), 0.3);
     held.from.copy(out);
     if (!game.inVR) held.long = clamp(held.long + (game.keys.has('KeyC') - (game.keys.has('ShiftLeft') || game.keys.has('ShiftRight'))) * 1.2 * delta, 0.3, sling.long);
+    if (sling.wheel) return this.whirl(delta, at);
     if (sling.rail) {
       out.copy(sling.rail).sub(sling.top);
-      const step = Math.min(out.length(), RAIL * Math.min(1, held.gone * 1.4) * delta);
+      // En løfteliane setter deg av selv når den er oppe.
+      if (sling.land && out.length() < 0.05 && (held.up = (held.up ?? 0) + delta) > 0.25) { this.drop(); return null; }
+      const step = Math.min(out.length(), (sling.carry ?? RAIL) * Math.min(1, held.gone * 1.4) * delta);
       if (step > 0.0001) sling.top.addScaledVector(out.normalize(), step);
     }
     // Du får fart dit du ser, så lenge du er på vei den veien. Bakover går det av seg selv.
@@ -327,9 +368,28 @@ export class Slings {
     return move;
   }
 
+  // Rundt og rundt. Kroppen følger tauet, men du snus aldri selv, for det er det man blir kvalm av.
+  whirl(delta, at) {
+    const { held, held: { sling, speed } } = this;
+    const { tilt, speed: turning } = this.wheels.get(sling.wheel);
+    const [out_, down] = [Math.sin(tilt) * held.long, 0.3 + Math.cos(tilt) * held.long];
+    this.spoke(sling, out_, down, spot);
+    this.knee = spot.clone();
+    // Hånden din er sjelden akkurat der tauet er når du griper. Det siste stykket glir på plass.
+    held.slip ??= at.clone().sub(spot);
+    held.slip.multiplyScalar(Math.exp(-3 * delta));
+    move.copy(spot).add(held.slip).sub(at).clampLength(0, 20 * delta);
+    // Farten du flyr av gårde med når du slipper: rett fram i ringen, og litt opp.
+    const a = this.wheels.get(sling.wheel).angle + sling.turn;
+    const fast = turning * (sling.wheel.arm + out_);
+    speed.set(-Math.sin(a) * fast, 0.25 * fast, Math.cos(a) * fast);
+    this.spoke(sling, Math.sin(tilt) * sling.long, 0.3 + Math.cos(tilt) * sling.long, sling.end);
+    return move;
+  }
+
   // Du traff noe. Da stopper svingen den veien.
   bump(x, z) {
-    if (!this.held) return;
+    if (!this.held || this.held.sling.wheel) return;
     if (x) this.held.speed.x *= -0.2;
     if (z) this.held.speed.z *= -0.2;
   }

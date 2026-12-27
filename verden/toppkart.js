@@ -1,5 +1,6 @@
 // Toppen av den store jungelen: dekkene, bruene og trappa opp fra kjempetreet. Den ligger i det samme kartet som bakken, rett over lagunen og leiren.
 // Bare kartet. Utseendet er i toppbygg.js, og det som skjer der oppe, i topp.js. Alt er i meter, som i villmark.js.
+import { LIFTS, SLIDES } from './lekekart.js';
 import { TOWER } from './villferd.js';
 
 export const RISE = 29;      // her inne i løvet bytter bildet mellom jungelen under og toppen over
@@ -68,8 +69,9 @@ export const FIRE = { x: 51.6, z: 53.4 };
 
 const overlaps = (p, x, z, far) => x > p.x0 - far && x < p.x1 + far && z > p.z0 - far && z < p.z1 + far;
 const endOf = (b, x, z) => (b.along === 'x' ? (x < (b.x0 + b.x1) / 2 ? b.h0 : b.h1) : z < (b.z0 + b.z1) / 2 ? b.h0 : b.h1);
-// Er dette stykket av kanten åpent, fordi det er en bru, en liane, en taubane eller planken der?
-export const opening = (x, z, h) => [...BRIDGES, PLANK].some((b) => overlaps(b, x, z, 0.25) && Math.abs(endOf(b, x, z) - h) < 0.3)
+// Er dette stykket av kanten åpent, fordi det er en bru, en liane, en taubane, en rutsjebane eller planken der?
+const [{ path: [CHUTE] }] = SLIDES; // toppen av rutsjebanen ned til leiren
+export const opening = (x, z, h) => (Math.hypot(CHUTE.x - x, CHUTE.z - z) < 1.1 && Math.abs(CHUTE.y - h) < 0.5) || LIFTS.some((s) => s.land === h && Math.hypot(s.x - x, s.z - z) < 2) || [...BRIDGES, PLANK].some((b) => overlaps(b, x, z, 0.25) && Math.abs(endOf(b, x, z) - h) < 0.3)
   || ROPES.some((s) => Math.hypot(s.x - x, (s.z - z) * 1.2) < (s.rail ? 1.5 : 4) && Math.abs(s.z - z) < 1.7 && Math.abs(s.y - h - (s.rail ? 3.4 : 6.6)) < 1)
   || ROPES.some((s) => s.rail && Math.hypot(s.rail[0] - x, s.rail[2] - z) < 2.4 && Math.abs(s.rail[1] - h - 3.7) < 1);
 
