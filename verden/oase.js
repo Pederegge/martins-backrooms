@@ -296,8 +296,8 @@ export class Oasis {
         swing.speed.set(0, 0, 0);
         swing.free = 0;
       }
-      if (ready && inVR && !game.arms.everHeld) for (const s of ['L', 'R']) game.keyshow?.need('grip', s); // du kom hit uten å ha klemt på knappen
-      if (inVR && stop === 3 && gap(head, lift.end) < 1.6) for (const s of ['L', 'R']) game.keyshow?.need('grip', s); // den siste lianen må du gripe selv
+      if (ready && inVR && !game.arms.everHeld) for (const s of ['L', 'R']) game.keyshow?.need(game.graspKey(s), s); // du kom hit uten å ha klemt på knappen
+      if (inVR && stop === 3 && gap(head, lift.end) < 1.6) for (const s of ['L', 'R']) game.keyshow?.need(game.graspKey(s), s); // den siste lianen må du gripe selv
       if (inVR || !(keys.has('KeyW') || keys.has('ArrowUp') || keys.has('KeyV'))) return;
       const rope = ready && head.x < 68.6 ? swing : stop === 3 && gap(head, lift.end) < 1 && Math.abs(feet - LOW.h) < 0.5 ? lift : null;
       if (!rope || this.cool > 0) return;

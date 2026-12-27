@@ -38,7 +38,9 @@ let saved = null; // der du slapp sist, og kartet som hører til
 const HELP = vr ? [
   ['Move', 'Pull the floor with your hands'],
   ['Turn', 'Right stick'],
-  ['Light', 'B. It stops the game, but the monsters get closer'],
+  ['Jump', 'B'],
+  ['Climb', 'Squeeze with your pointer finger'],
+  ['Light', 'Y, or click the right stick. It stops the game, but the monsters get closer'],
   ['Use a power', 'A'],
   ['Next power', 'X'],
   ['Reload', 'Y, or pull the slide'],

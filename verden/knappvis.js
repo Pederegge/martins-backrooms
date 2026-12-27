@@ -6,7 +6,7 @@ import { canvasTexture } from './kosmos.js';
 
 const SIZE = 1.75;             // så mye større enn en ekte kontroller
 const PARTS = { trigger: 1, grip: 2, stick: 3, a: 4, x: 4, b: 5, y: 5 };
-const LABELS = { grip: 'SQUEEZE', trigger: 'PULL', stick: 'STICK' }; // resten er bare bokstaven
+const LABELS = { grip: 'SQUEEZE', trigger: 'SQUEEZE', stick: 'STICK' }; // resten er bare bokstaven
 const FADE = 7;
 
 const at = new THREE.Vector3();

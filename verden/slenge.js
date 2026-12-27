@@ -197,7 +197,7 @@ export class Slings {
     const { game } = this;
     if (game.inVR) {
       const hands = game.hands();
-      for (const side of ['L', 'R']) yield [side, hands[side]?.position ?? null, game.gripping[side]];
+      for (const side of ['L', 'R']) yield [side, hands[side]?.position ?? null, game.holding(side)];
       return;
     }
     const level = Math.hypot(game.forward.x, game.forward.z) || 1;
@@ -258,7 +258,7 @@ export class Slings {
     const rest = side === 'L' ? 'R' : 'L';
     const h = this.hands[rest];
     this.hands[side].wait = AGAIN;
-    if (h.sling && this.game.inVR && this.game.gripping[rest]) {
+    if (h.sling && this.game.inVR && this.game.holding(rest)) {
       const at = this.game.hands()[rest]?.position;
       if (at) {
         if (h.sling !== this.held.sling) this.leave(this.held.sling);
@@ -344,7 +344,7 @@ export class Slings {
     if (!this.list.some((s) => Math.hypot(s.end.x - game.head.x, s.end.z - game.head.z) < TIP && Math.abs(s.end.y - game.head.y) < 2.5)) return;
     this.told = this.time + 14;
     this.tips = (this.tips ?? 0) + 1;
-    game.say(game.inVR ? 'Squeeze the side button\nto grab. Let go to fly!' : 'Hold V to grab.\nLet go to fly!', 5);
+    game.say(game.inVR ? 'Squeeze your pointer finger\nto grab. Let go to fly!' : 'Hold V to grab.\nLet go to fly!', 5);
   }
 
   draw() {
