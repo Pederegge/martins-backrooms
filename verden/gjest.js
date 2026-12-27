@@ -113,7 +113,7 @@ export class Guest {
     const inside = this.shown && this.head.distanceTo(game.head) < TOO_CLOSE;
     this.away = now - (this.heard ?? now) > AWAY;
     if (this.body) this.body.root.visible = this.shown && !inside && !this.beast;
-    if (this.beast && !(this.shown && !inside)) this.beast.root.visible = false;
+    if (this.beast && !(this.shown && !inside)) { this.beast.root.visible = this.beast.on = false; this.beast.rev(game.sound, { at: this.head }); }
     this.plate.visible = this.shown && !inside;
     if (!this.shown) { this.trail?.update(delta, null); return; }
     this.follow(now);
@@ -122,7 +122,10 @@ export class Guest {
     const head = this.snug.place(delta, this.head, open);
     this.body.update(delta, { head, forward: this.forward, upward: this.upward, inVR: this.inVR, hands: this.hands, floor: this.inVR ? this.floor : null, eye: game.head });
     this.snug.settle(delta, this.body, this.head, open, { hide: Boolean(this.nookAt(game, this.head.x, this.head.z)), hat: Boolean(this.hats?.length ?? this.hats) });
-    if (this.beast) this.prowl(delta, game, !inside);
+    if (this.beast) {
+      this.prowl(delta, game, !inside);
+      this.beast.rev(game.sound, { at: this.head, walls: game.bane.wallsBetween?.(this.head.x, this.head.z, game.head.x, game.head.z, 3) ?? 0 });
+    }
     if (this.blades) this.blades.rotation.y += delta * 9;
     live(this.body, delta);
     // Munnen og skiltet viser hvem som snakker.
@@ -178,6 +181,7 @@ export class Guest {
 
   // Den bruker evnen sin.
   uses(game, told) {
+    if (told === `${this.kind}!`) { this.beast?.bite(); return; } // sagene til vennen traff noe
     const slot = String(told).endsWith('+') ? 1 : 0; // den andre evnen har et pluss bak
     const kind = slot ? told.slice(0, -1) : told;
     if (!this.shown || !this.beast || kind !== this.kind || !game.running) return;
