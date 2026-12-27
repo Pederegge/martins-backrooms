@@ -7,7 +7,8 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
   const s = await open({ ...(from ? { map: from } : { fresh: true }), seed, quiet: true }); const saves = {}; let n = 0; const real = Date.now();
   const ev = s.ev, j = (...a) => console.log(...a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))));
   const shot = (t) => s.shot(`${D}/${String(n++).padStart(2, '0')}-${t}.png`);
-  const at = () => ev(() => T.game.bane.key);
+  // Mellom to baner kan det komme et minne som har sitt eget sted uten navn. Da ventes det til det er over.
+  const at = async () => { if (!(await ev(() => T.game.bane.key))) await s.run(60, { until: 'game.bane.key' }); return ev(() => T.game.bane.key); };
   const loops = async (most, f) => { for (let i = 0; i < most; i++) { if (await f(i)) return true; } return false; };
   const play = {
     intro: async () => {

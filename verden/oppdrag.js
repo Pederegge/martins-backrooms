@@ -1,5 +1,6 @@
 // Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom banene, redd vennene dine, og flykt fra arenaen i romjageren.
 import { FoundFilm, hasFound } from './funnfilm.js';
+import { Recall } from './minne.js';
 import { Between, hasFilm } from './mellomfilm.js';
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
@@ -123,6 +124,7 @@ function keyPart(pen, i, x, y, colour) {
   pen.fillRect(x + 52, y - 5, 26, 10);
 }
 
+const REMEMBERS = 'kopiene'; // på veien hit husker dere kvelden da UFO-en tok dere, se door i minne.js
 const pearlsIn = (bane) => bane.things.some((t) => t.type === 'perle');
 
 function heartShape(size) {
@@ -443,9 +445,15 @@ export class Quest {
   }
 
   // Filmen når du kommer hit, og så får du vite hva du skal.
-  tell() {
+  // dark er sant når du kommer rett fra en annen bane, og det ikke har blitt lyst ennå.
+  tell(dark = false) {
     const { game, bane: { key } } = this;
     this.between = false;
+    if (key === REMEMBERS && !this.watched.has(key) && !game.leftDoor) {
+      game.leftDoor = true;
+      this.finale = new Recall(game, 'door', () => this.tell(true), { dark });
+      return;
+    }
     if (this.discover(() => { game.arrive(true); this.greet(); })) return;
     this.watched.add(key);
     this.finale = new Between(game, key, () => {
@@ -455,7 +463,7 @@ export class Quest {
       game.arrive(true);
       game.travelled = travelled;
       this.greet();
-    });
+    }, { dark });
   }
 
   // Mango sier hva de hvite portalene er når du kommer bort til en av dem, én gang per portal.

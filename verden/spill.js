@@ -904,7 +904,11 @@ export class Game {
     else if (portal.thrown) this.throwIn();
     else if (portal.film && this.bane !== from) return; // det er mørkt til filmen begynner, se oppdrag.js
     else if (portal.bed && this.bane !== from) this.wake();
-    else this.arrive(trip.plain);
+    else if (this.quest?.between && this.bane !== from && !this.bane.sea) {
+      // Filmen om stedet kommer først, i det samme mørket. Ellers så du banen et øyeblikk før den begynte.
+      this.endTrip();
+      this.quest.tell(true);
+    } else this.arrive(trip.plain);
   }
 
   // En ny UFO har tatt deg hjemme i jungelen. Du våkner på bordet i lobbyen igjen, uten introen.
