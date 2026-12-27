@@ -174,9 +174,10 @@ export class Fight {
       game.sound.once('horn');
       game.sound.shine(boss ? 'stor' : 'jakt', boss ? 24 : 14);
       if (game.crowd) game.crowd.pace = { ...CALM, ...pace };
+      if (game.gunner) game.gunner.goal = WAVES[this.wave - 1].prize === 'blaster' ? this.spot.clone() : null; // der blasteren hans lander
       game.wave(kinds.length, kinds, most);
       const name = this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number}`;
-      game.say(kinds.includes('miniboss') ? 'Hit his shots back\nwith the sword!' : falls ? `${name}\n${kinds.length} left` : name, boss ? 5 : 3);
+      game.say(kinds.includes('miniboss') ? 'He has a blaster!\nHit his shots back\nwith the sword!' : falls ? `${name}\n${kinds.length} left` : name, boss ? 5 : 3);
     }
     if (this.hack && this.state === 'slag') {
       this.hack.update(delta);
@@ -212,7 +213,7 @@ export class Fight {
     }
     else if (this.state === 'del' && this.wait <= 0) {
       this.wait = NUDGE;
-      game.say(this.part.kind === 'blaster' ? 'Take his blaster.' : this.part.kind === 'skjold' ? 'Take the shield.' : 'Take the sword part.', 4);
+      game.say(this.part.kind === 'blaster' ? 'He dropped his\nblaster. Take it!' : this.part.kind === 'skjold' ? 'Take the shield.' : 'Take the sword part.', 4);
     }
     this.lain = this.state === 'del' && !this.part.taken ? (this.lain ?? 0) + delta : 0;
     if (this.lain > LINGERS) this.bring(delta);

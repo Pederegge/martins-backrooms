@@ -30,6 +30,7 @@ import { Crowd } from './flokk.js';
 import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
 import { Kite } from './ridderskjold.js';
+import { Gunner } from './skytter.js';
 import { Ammo } from './ammo.js';
 import { Charges } from './ladninger.js';
 import { SwordPower } from './sverdkraft.js';
@@ -169,6 +170,7 @@ export class HuntGame extends FightGame {
     };
     this.bar = new BossBar(this.scene);
     this.kite = new Kite(this.scene);
+    this.gunner = new Gunner(this.scene);
     this.ammo = new Ammo(this.scene); // plasmaet fiendene slipper
     this.charges = new Charges(this); // ild, strøm og syre fra pistolen
     this.might = new SwordPower(this.scene); // ringen, lynet og bølgene fra sverdet
@@ -334,6 +336,7 @@ export class HuntGame extends FightGame {
     this.marks.clear();
     this.lag.left = 0;
     this.loose.clear();
+    this.gunner.reset();
     this.guard.reset();
     this.kite.reset();
     this.ammo.clear();
@@ -605,6 +608,7 @@ export class HuntGame extends FightGame {
       this.fight(delta, hands);
       this.roll(delta);
       this.hunt(delta, hands);
+      this.gunners(delta);
       this.glow(delta);
       this.dodge(delta);
       this.dive(delta);
