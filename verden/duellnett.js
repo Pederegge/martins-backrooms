@@ -9,6 +9,7 @@ import { DUEL as D } from './lett.js';
 import { Fellowship, number, short } from './fellesskap.js';
 import { NAMES } from './rom.js';
 import { litMaterial } from '../monstre/figur.js';
+import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -18,6 +19,15 @@ const ROW = ['score', 'bonks', 'bonked', 'health', 'down', 'safe', 'streak', 'be
 const KEEP = ['score', 'bonks', 'bonked', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed'];
 const POSES = ['beat', 'hop', 'sit'];
 const SHOWN = { sword: 'sword', hammer: 'hammer', rockets: 'rockets' };
+
+// Sverdet slik vennen har det fra butikken. Det peker langs minus z, som de andre tingene.
+function dressed(id) {
+  const { blade: edge, hilt } = swordLook(id, { uTime: { value: 1 }, uPower: { value: 1 }, uFlash: { value: 0 }, uColour: { value: new THREE.Color(0) } });
+  const turned = new THREE.Group().add(edge, hilt);
+  turned.rotation.x = -Math.PI / 2;
+  edge.frustumCulled = hilt.frustumCulled = false;
+  return new THREE.Group().add(turned);
+}
 
 const list = (v) => [short(v.x), short(v.y), short(v.z)];
 const spot = (a, most = 500) => (Array.isArray(a) && a.length === 3 && a.every((x) => Number.isFinite(x) && Math.abs(x) < most) ? V(...a) : null);
@@ -62,7 +72,9 @@ class Pal {
         this.net.range.group.add(mesh);
         return mesh;
       };
-      this.things = { gun: make(pistol(this.tone)), rockets: make(launcher()), sword: make(blade('sword', 1)), hammer: make(blade('hammer', 0.8)), shield: make(painted(new THREE.CylinderGeometry(0.24, 0.24, 0.035, 20).rotateX(Math.PI / 2), this.tone)) };
+      const look = LOOKS[guest.wears?.blade] ? dressed(guest.wears.blade) : null;
+      if (look) { look.visible = false; this.net.range.group.add(look); }
+      this.things = { gun: make(pistol(this.tone)), rockets: make(launcher()), sword: look ?? make(blade('sword', 1)), hammer: make(blade('hammer', 0.8)), shield: make(painted(new THREE.CylinderGeometry(0.24, 0.24, 0.035, 20).rotateX(Math.PI / 2), this.tone)) };
     }
     if (!this.things) return;
     const { L, R } = guest.hands;
@@ -80,7 +92,7 @@ class Pal {
   }
 
   strip() {
-    for (const m of Object.values(this.things ?? {})) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
+    for (const m of Object.values(this.things ?? {})) { m.removeFromParent(); m.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
     this.things = this.body = null;
   }
 
