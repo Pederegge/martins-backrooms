@@ -10,6 +10,7 @@ const AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 export class Furniture {
   // boxes er { x, z, turn, wide, deep, high }: midten, retningen og målene i meter. open stopper kroppen, men ikke hendene.
+  // slim er noe smalt i en krok. Det stopper deg, men sperrer ikke veien fra rute til rute for dem som jager.
   constructor(boxes) {
     this.boxes = [];
     this.add(boxes);
@@ -80,6 +81,7 @@ export class Furniture {
   // Er det plass til en kropp hele veien? Står den alt for nær et møbel, får den lov til å gå bort fra det.
   clear(ax, az, bx, bz, room) {
     return !this.boxes.some((b) => {
+      if (b.slim) return false;
       const reach = Math.hypot(bx - ax, bz - az) / 2 + b.far + room;
       if (Math.hypot((ax + bx) / 2 - b.x, (az + bz) / 2 - b.z) > reach) return false;
       const [now, then] = [Furniture.distance(b, ax, az), Furniture.distance(b, bx, bz)];

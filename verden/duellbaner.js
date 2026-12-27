@@ -354,6 +354,7 @@ export async function build(which, { onward = false } = {}) {
     for (const w of bane.fittings.windows) w.view = 0; // ingen som banker på ruta mens du spiller
   }
   if (key === 'bum') (await import('./stueting.js')).moveIn(bane);
+  if (g.from === 'arena') (await import('./arena.js')).furnishArena(bane);
   const clear = ([x, y]) => ![[0, 0], [-1, 0], [0, -1], [-1, -1]].some(([a, b]) => up.ramped.has(cellIndex(Math.floor(x + 0.01) + a, Math.floor(y + 0.01) + b))) && !up.posts.some((p) => Math.hypot(p.x - x * CELL, p.z - y * CELL) < 0.85);
   const crates = [...g.boxes.filter(clear), ...(g.plugs ?? []).map(([x, y]) => [x + 0.5, y + 0.5, 0, HUGE])].map(([x, y, side, size]) => { const p = { x: x * CELL, z: y * CELL }; const low = stage(p.x, p.z); return { ...p, turn: side, deep: size.wide, wide: size.wide, tall: size.high, low, high: low + size.high }; });
   const fences = [...decks.flatMap(rails), ...(land?.fences ?? []), ...up.fences];

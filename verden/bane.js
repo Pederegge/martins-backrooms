@@ -391,6 +391,7 @@ export async function loadMap(key, portal = null) {
   if (key === 'martins-kart') addGates(bane);
   if (key === 'martins-kart') await (await import('./gulerom.js')).furnish(bane);
   if (key === 'romskip') (await import('./innredning.js')).dressShip(bane);
+  if (key === 'arena') (await import('./arena.js')).furnishArena(bane);
   return bane;
 }
 

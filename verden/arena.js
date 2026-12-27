@@ -9,6 +9,7 @@ import { CRATER, Tracks } from './sand.js';
 import { Spotlights } from './lyskaster.js';
 import { Illusion, clearing, crumbling } from './illusjon.js';
 import { roll } from './smaatt.js';
+import { Furniture } from './moebler.js';
 
 const MIDDLE = 16.5 * CELL;
 const FLAT = 15;                 // fra midten til de rette sidene, i meter
@@ -71,11 +72,24 @@ export function fence(at, r) {
   return true;
 }
 
+// Søylene med ildfat, ett i hvert hjørne. y er høyden på fatet.
+const COLUMNS = ring(-0.55).map(([x, z]) => ({ x, z, y: 3.5 }));
+
+// Søylene og steinen i vannet er faste. Søylene står så tett i krokene at de som jager deg, ikke kan ha dem i veien.
+export function furnishArena(bane) {
+  bane.furniture = new Furniture([
+    ...COLUMNS.map(({ x, z, y }) => ({ x, z, turn: Math.atan2(MIDDLE - x, MIDDLE - z), wide: 0.56, deep: 0.56, high: y, slim: true })),
+    // Steinen måles fra bunnen av vannet. På tørr sand stikker den så lite opp at man går over den.
+    ...(bane.waterAt(16, 16) ? [{ x: MIDDLE, z: MIDDLE, turn: 0.4, wide: 0.9, deep: 0.9, high: 0.6, open: true }] : []),
+  ]);
+  bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
+}
+
 export class Arena {
   constructor(bane, light) {
     Object.assign(bane, { fence, toWall }); // fiendene holder seg på sanden, se keepOut i monster.js
     // Et ildfat på hver søyle. De lyser opp både sanden og benkene.
-    this.bowls = ring(-0.55).map(([x, z]) => ({ x, z, y: 3.5 }));
+    this.bowls = COLUMNS;
     for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, key: 3.4, down: null, corners: [[0, 0]] }); // key: figurene får mer av det enn sanden, så de synes mot mørket
     this.bowls.forEach((b, i) => look.shared.uBowls.value[i].set(b.x, b.y + 0.4, b.z));
     this.tracks = new Tracks(MIDDLE, 2 * FLAT + 4);
