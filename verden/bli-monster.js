@@ -94,7 +94,12 @@ export class BeTheMonster {
     this.marks = new Marks(this.group);
     this.start = { ...bane.den, y: bane.den.y + 1, turn: 0 };
     this.board = new MonsterBoard(game, this.group, { x: (this.start.x + 0.5) * 2, z: (this.start.y + 0.5) * 2 - 1.1 }, (what, kind) => this.press(what, kind));
-    this.hunt = new Hunt({ on: (what, data) => { this.net?.told(what, data); this.happens(what, data); } });
+    this.hunt = new Hunt({ on: (what, data) => {
+      // Den som ikke rakk å velge, må ha et monster før vennene får vite det.
+      if (what === 'gjemmer' && this.net.leads) this.hunt.settle(BEASTS);
+      this.net?.told(what, data);
+      this.happens(what, data);
+    } });
     this.hunt.join({ id: ME, name: playing() ?? 'YOU', real: true });
     this.net = new MonsterNet(this); // venner over nett
     this.pack = new Prey(this);
@@ -196,7 +201,6 @@ export class BeTheMonster {
 
   on_gjemmer() {
     const { game, hunt, mine, pack, board } = this;
-    if (this.net.leads) hunt.settle(BEASTS);
     board.show(false);
     // Figurene hentes mens de andre gjemmer seg.
     for (const p of hunt.monsters) if (p.id !== ME) this.fetch(figureOf(p.kind));
