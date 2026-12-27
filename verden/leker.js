@@ -1,4 +1,4 @@
-// Lekene i lobbyen: en kasse med baller, bananer og en gummiand, og en kurv på veggen.
+// Lekene i lobbyen: en kasse med baller, bananer og en gummiand, en kurv på veggen, og det som ligger i krokene (kroker.js).
 // Ingenting må gjøres, og ingenting kan gå galt. Ta dem med håndtaket eller avtrekkeren, kast dem, eller dytt til dem med hendene.
 // Alt regnes ut i lobbyens egne mål: x er mot høyre når du ser i speilet, og z er utover i rommet.
 import * as THREE from 'three';
@@ -6,6 +6,8 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import * as look from './flater.js';
+import { Corners, BLOCKS as SHOP, PROPS } from './kroker.js';
+import { ToyNet } from './lekenett.js';
 import { bonus, did } from './oppgaver.js';
 import { BLOCKS } from './sofakrok.js';
 import { DIM, ON, blank, write } from './teknikk.js';
@@ -32,6 +34,7 @@ const LOST = 25;               // sekunder før en leke som ligger langt unna, e
 
 const [v, w, n] = Array.from({ length: 3 }, () => new THREE.Vector3());
 const turn = new THREE.Quaternion();
+const euler = new THREE.Euler();
 
 const banana = () => {
   const line = new THREE.CatmullRomCurve3([[-0.13, 0.045], [-0.085, 0], [0, -0.03], [0.085, 0], [0.135, 0.055]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
@@ -84,7 +87,8 @@ export class Toys {
     this.shut = { L: 9, R: 9 };
     this.held = { L: null, R: null };
     this.trail = { L: [], R: [] };
-    this.toys = TOYS.map((kind, i) => {
+    this.room = new THREE.Box3(ROOM.min.clone().subScalar(0.2), ROOM.max.clone().addScalar(0.2));
+    this.toys = [...TOYS, ...PROPS].map((kind, i) => {
       const mesh = new THREE.Mesh(mergeGeometries(kind.make()), roomPaint());
       mesh.userData.loose = true; // se bakvegg.js
       group.add(mesh);
@@ -95,10 +99,12 @@ export class Toys {
       block(0, 0.42, table, 0.75, 0.05, 1.5), block(-0.78, 0.13, table, 0.2, 0.13, 1), block(0.78, 0.13, table, 0.2, 0.13, 1),
       block(4.7, 1.05, 11.1, 0.28, 1.05, 0.38),
       block(-2.7, 0.6, 7.5, 0.3, 0.6, 0.78), block(-2.7, 0.7, 5.3, 0.25, 0.7, 0.5), ...BLOCKS.map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)), block(-2.7, 1.05, 8.75, 0.28, 1.05, 0.38),
-      block(2, 1.07, 11.95, 0.95, 1.07, 0.05), block(4.93, HOOP.y + 0.3, HOOP.z, 0.05, 0.36, 0.5),
+      block(2, 1.07, 11.95, 0.95, 1.07, 0.05), ...SHOP.map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)), block(4.93, HOOP.y + 0.3, HOOP.z, 0.05, 0.36, 0.5),
       ...[-1, 1].map((s) => block(CRATE.x + s * CW, CH / 2, CRATE.z, 0.02, CH / 2, CD)), ...[-1, 1].map((s) => block(CRATE.x, CH / 2, CRATE.z + s * CD, CW, CH / 2, 0.02)), block(CRATE.x, FLOOR / 2, CRATE.z, CW, FLOOR / 2, CD),
     ];
     this.build();
+    this.corners = new Corners(this);
+    this.net = new ToyNet(this);
     this.click = (e) => { if (e.button === 0 && document.pointerLockElement) this.clicked = true; };
     addEventListener('mousedown', this.click);
   }
@@ -110,17 +116,20 @@ export class Toys {
   }
 
   home(t) {
-    const [x, z] = HOMES[t.i];
-    t.at.set(CRATE.x + x, FLOOR + t.r + 0.01, CRATE.z + z);
+    if (t.home) t.at.set(...t.home);
+    else { const [x, z] = HOMES[t.i]; t.at.set(CRATE.x + x, FLOOR + t.r + 0.01, CRATE.z + z); }
     t.speed.set(0, 0, 0);
     t.spin.set(0, 0, 0);
-    t.mesh.quaternion.setFromEuler(new THREE.Euler(0, t.i * 1.7, 0));
-    t.quiet = 0;
+    t.mesh.quaternion.setFromEuler(new THREE.Euler(0, t.turn ?? t.i * 1.7, 0));
+    t.mesh.scale.setScalar(1);
+    t.eaten = t.quiet = 0;
+    t.rest = t.hangs ? 1 : 0; // det som henger i et stativ, faller ikke
   }
 
   // Apene i lobbyen tar og kaster også. who er navnet på den som holder, og den flytter leken selv.
   lend(who, t) {
     this.held[who] = t;
+    t.mine = false; // apene er bare hos deg
     t.rest = t.quiet = 0;
     t.speed.set(0, 0, 0);
   }
@@ -207,6 +216,7 @@ export class Toys {
     const inside = (p, out) => this.group.worldToLocal(out.copy(p));
     const head = inside(game.head, new THREE.Vector3());
     const hitters = [];
+    const palms = {};
     if (game.inVR) {
       const down = this.pads();
       for (const side of ['L', 'R']) {
@@ -214,6 +224,7 @@ export class Toys {
         const busy = this.lobby.hammer?.side === side || (side === 'R' && game.sword?.owned);
         if (!hand || !here || busy) { this.release(side, false); this.trail[side].length = 0; this.was[side] = true; continue; }
         const palm = inside(v.copy(hand.position).addScaledVector(hand.direction, 0.09), new THREE.Vector3());
+        palms[side] = palm;
         const trail = this.trail[side];
         trail.push({ at: palm, left: delta });
         while (trail.length > 7) trail.shift();
@@ -222,7 +233,7 @@ export class Toys {
         if (t) {
           hand.hold = 1;
           t.at.copy(palm);
-          t.mesh.quaternion.copy(turn.setFromUnitVectors(n.set(0, 0, 1), w.copy(hand.direction).applyQuaternion(this.group.quaternion.clone().invert())));
+          this.point(t, w.copy(hand.direction).applyQuaternion(this.group.quaternion.clone().invert()));
           if (!down[side]) this.release(side, true, head);
         } else if (this.shut[side] < EARLY) {
           const near = this.toys.filter((o) => o !== this.held.L && o !== this.held.R && o.at.distanceTo(palm) < GRAB + o.r).sort((a, b) => a.at.distanceTo(palm) - b.at.distanceTo(palm))[0];
@@ -238,11 +249,16 @@ export class Toys {
       } else this.bat = null;
     } else {
       const t = this.held.R;
-      if (t) inside(v.set(0.22, -0.2, -0.5).applyMatrix4(camera.matrixWorld), t.at);
+      if (t) {
+        inside(v.set(0.22, -0.2, -0.5).applyMatrix4(camera.matrixWorld), t.at);
+        if (t.home) this.point(t, w.copy(game.forward).applyQuaternion(this.group.quaternion.clone().invert()));
+      }
+      if (this.clicked && here && this.corners.update(delta, palms, head, new THREE.Ray(head, w.copy(game.forward).applyQuaternion(this.group.quaternion.clone().invert()).clone()))) this.clicked = false;
       if (t && !here) this.release('R', false);
       else if (this.clicked && here) {
         if (t) {
           this.held.R = null;
+          this.net.touch(t);
           t.by = 'you';
           t.speed.copy(game.forward).multiplyScalar(6).add(v.set(0, 2.4, 0)).applyQuaternion(this.group.quaternion.clone().invert());
           this.toss(t);
@@ -254,6 +270,8 @@ export class Toys {
       }
     }
     this.clicked = false;
+    this.corners.update(delta, palms, head);
+    this.net.update(delta);
     this.hitters = hitters;
     this.pushed = this.wasAt ? Math.hypot(head.x - this.wasAt.x, head.z - this.wasAt.z) / Math.max(dt, 0.001) : 0;
     this.wasAt = { x: head.x, z: head.z };
@@ -263,8 +281,9 @@ export class Toys {
       for (const h of hitters) this.bump(t, h);
       this.kick(t, head);
       if (!t.rest) for (let i = 0; i < steps; i++) this.move(t, dt / steps);
-      t.quiet = t.at.distanceTo(head) > 2.5 && t.at.distanceTo(CRATE) > 0.8 ? t.quiet + dt : 0;
-      if (t.quiet > LOST) { this.home(t); t.rest = 0; }
+      t.quiet = t.at.distanceTo(head) > 2.5 && t.at.distanceTo(t.home ? v.set(...t.home) : CRATE) > 0.8 ? t.quiet + dt : 0;
+      if (t.quiet > LOST) { this.home(t); if (!t.hangs) t.rest = 0; }
+      if (t.home) this.settle(t, dt);
     }
     this.apart(held);
     const { place } = this.shade.geometry.attributes;
@@ -278,13 +297,29 @@ export class Toys {
     place.needsUpdate = shape.needsUpdate = true;
   }
 
+  // Slik ligger den i hånda. Maten holdes rett, og resten peker dit hånda peker.
+  point(t, way) {
+    if (t.level) way.setY(0);
+    if (way.lengthSq() < 1e-4) return;
+    if (t.home) t.mesh.quaternion.setFromEuler(euler.set(-Math.asin(THREE.MathUtils.clamp(way.y / way.length(), -1, 1)), Math.atan2(way.x, way.z), 0, 'YXZ'));
+    else t.mesh.quaternion.copy(turn.setFromUnitVectors(n.set(0, 0, 1), way));
+  }
+
+  // Ting med flat bunn legger seg flatt når de stopper.
+  settle(t, dt) {
+    if (t.speed.length() > 0.8) return;
+    w.set(0, 0, 1).applyQuaternion(t.mesh.quaternion);
+    t.mesh.quaternion.slerp(turn.setFromEuler(euler.set(0, Math.atan2(w.x, w.z), 0, 'YXZ')), Math.min(1, dt * 12));
+  }
+
   // Ligger den i kassa? Der skal hånden ta den, ikke slå den ut.
   crated(t) { return Math.abs(t.at.x - CRATE.x) < CW && Math.abs(t.at.z - CRATE.z) < CD && t.at.y < 0.6; }
 
   // Høyden på det skyggen faller på.
   under(t) {
     const onTable = Math.abs(t.at.x) < 0.75 && t.at.y > 0.46 && Math.abs(t.at.z - (this.boxes[0].min.z + this.boxes[0].max.z) / 2) < 1.5;
-    return onTable ? 0.475 : this.crated(t) ? FLOOR + 0.006 : 0.014;
+    const desk = SHOP.find((b) => t.at.y > b.high && Math.abs(t.at.x - b.x) < b.wide / 2 && Math.abs(t.at.z - b.z) < b.deep / 2);
+    return desk ? desk.high + 0.006 : onTable ? 0.475 : this.crated(t) ? FLOOR + 0.006 : 0.014;
   }
 
   // Farten til hånden, der den raskeste delen av svingen gjelder, for man slipper ofte litt sent.
@@ -300,6 +335,7 @@ export class Toys {
   take(side, t) {
     delete this.held[this.holder(t)]; // du kan også ta den fra en ape
     this.held[side] = t;
+    this.net.touch(t);
     this.shut[side] = 9;
     t.rest = 0;
     t.quiet = 0;
@@ -347,6 +383,7 @@ export class Toys {
     n.divideScalar(gap);
     const into = h.speed.dot(n) - t.speed.dot(n);
     t.at.addScaledVector(n, t.r + h.r - gap);
+    this.net.touch(t);
     t.rest = 0;
     if (into < 0.25) return;
     t.speed.addScaledVector(n, Math.min(9, into * 1.35));
@@ -367,6 +404,7 @@ export class Toys {
     if ((t.speed.x * dx + t.speed.z * dz) / far > push) return;
     t.speed.set((dx / far) * push, Math.max(t.speed.y, 0.25 * push), (dz / far) * push);
     t.rest = 0;
+    this.net.touch(t);
     this.voice(t, Math.min(0.8, push / 5));
   }
 
@@ -467,12 +505,16 @@ export class Toys {
     const at = v.copy(t.at).applyMatrix4(this.group.matrixWorld).toArray();
     if (t.voice === 'and') squeak(sound, at, force);
     else if (t.voice === 'ball') boing(sound, at, force, t.r);
+    else if (t.voice === 'panne') sound.from('metall', at, { level: 0.5 * force, rate: 1.5 });
+    else if (t.voice === 'pinne' || t.voice === 'mik') sound.from('kokos', at, { level: 0.35 * force, rate: t.voice === 'mik' ? 1 : 1.9 });
     else sound.from('bit', at, { level: 0.5 * force, rate: 0.8 });
   }
 
   dispose() {
     removeEventListener('mousedown', this.click);
     for (const t of this.toys) t.mesh.geometry.dispose();
+    this.net.dispose();
+    this.corners.dispose();
     this.set.geometry.dispose();
     this.map.dispose();
     this.shade.geometry.dispose();

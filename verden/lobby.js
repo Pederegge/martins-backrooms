@@ -15,6 +15,7 @@ import { Wardrobe } from './garderobe.js';
 import { HatWall, letDown, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
 import { firstVisit, hintOf, isOpen } from './laaser.js';
+import { BLOCKS as CORNERS, raised } from './kroker.js';
 import { CD, CRATE, CW, FLOOR, Toys } from './leker.js';
 import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
@@ -142,6 +143,10 @@ function monitor(w, h, kind) {
   return g;
 }
 
+// Krokene i portalhallen, i verdens mål. Utenfor er gulvet flatt, og da regnes det ikke mer.
+const SEATS = { x: [18, 24.5], z: [5, 8.1] };
+const seat = new THREE.Vector3();
+
 export class Lobby {
   // position er midten av bordet på gulvet.
   constructor(quest, position, bane) {
@@ -244,7 +249,7 @@ export class Lobby {
     if (furniture && !furniture.lobby) {
       furniture.lobby = true;
       furniture.add(FITTINGS.map(([, x, z, turn, wide, deep]) => ({ ...at(x + Math.sin(turn) * deep / 2, z), turn: turn + turned, wide, deep, high: 1.4 })));
-      furniture.add([{ ...at(CRATE.x, CRATE.z), turn: turned, wide: CW * 2, deep: CD * 2, high: FLOOR }, ...BLOCKS.map((b) => ({ ...b, ...at(b.x, b.z), turn: turned }))]);
+      furniture.add([{ ...at(CRATE.x, CRATE.z), turn: turned, wide: CW * 2, deep: CD * 2, high: FLOOR }, ...[...BLOCKS, ...CORNERS].map((b) => ({ ...b, ...at(b.x, b.z), turn: turned }))]);
     }
     game.cold = true;
   }
@@ -627,6 +632,13 @@ export class Lobby {
     if (this.bane.floorAt(Math.floor(head.x / CELL), Math.floor(head.z / CELL)) !== LOBBY) return 'ute';
     const { x, z } = this.group.worldToLocal(head.clone());
     return z < 0 && x < HALL.x[0] ? 'bak' : 'lobby'; // garderoben ligger like langt bak speilet som gangen
+  }
+
+  // Hvor høyt du sitter eller står når du er på en krakk i kjøkkenkroken eller på scenen. Stedet er i verden.
+  seatAt(x, z) {
+    if (x < SEATS.x[0] || x > SEATS.x[1] || z < SEATS.z[0] || z > SEATS.z[1]) return 0;
+    const p = this.group.worldToLocal(seat.set(x, 0, z));
+    return raised(p.x, p.z);
   }
 
   update(delta) {
