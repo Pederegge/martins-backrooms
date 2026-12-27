@@ -139,8 +139,9 @@ export class Help {
     const { gasping } = this;
     const hunted = game.feeling?.hunted && !quest.dive; // i havet er det alltid noe etter deg
     const guides = Boolean(quest.table) || quest.bane.key === 'kopiene'; // i ganger der alt ser likt ut, flyr Mango foran deg også når du løper for livet
-    const scared = hunted && (!guides || this.barred());
-    if (hunted && guides && !this.left && goals.length) this.still = Infinity;
+    const fled = Boolean(quest.seized?.flees); // vakten løper med Kiki, og ingenting jager deg
+    const scared = hunted && !fled && (!guides || this.barred());
+    if (hunted && guides && !this.left && goals.length && !quest.seized?.leads) this.still = Infinity;
     if (gasping && !this.left) this.still = Infinity;
     const always = quest.needs ? ABOARD : quest.bane.key === 'kopiene' ? COPIED : 0;
     const waits = always || (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK);
@@ -150,7 +151,7 @@ export class Help {
     else if (goals.length && !scared && !game.asleep) this.still += delta;
     if (!this.left) {
       this.lead = null;
-      if (this.still < waits || scared || (game.note.visible && !gasping)) return;
+      if (this.still < waits || scared || (game.note.visible && !gasping && !fled)) return;
       this.choose(goals);
       this.still = waits - (always || Math.min(AGAIN, waits + SHOWN));
       if (!this.goal || this.goal.distanceTo(game.head) < FOUND + 1) return; // du står ved det allerede
