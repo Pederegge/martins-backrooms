@@ -106,7 +106,7 @@ export class Coach {
   // Pauseknappen. Den har du bruk for når du vil begynne på nytt eller slutte med en øvelse. Bare én gang.
   pausing(delta, free) {
     const { game } = this;
-    if (this.paused || !free) return;
+    if (this.paused || !free || game.quest?.chapter?.story) return; // ikke midt i starten av historien
     this.playing += delta;
     if (this.playing < BREAK) return;
     if (this.playing - delta < BREAK) {

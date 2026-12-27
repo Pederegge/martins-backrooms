@@ -12,7 +12,7 @@ const QUIET = 0.22;
 export class Dusk {
   constructor(quest) {
     const { lobby, menu, best } = quest;
-    Object.assign(this, { quest, game: quest.game, lobby, dark: 1, look: 0, seen: new Set(), items: [], roots: [lobby.group, menu?.mesh, best?.mesh].filter(Boolean) });
+    Object.assign(this, { quest, game: quest.game, lobby, dark: 1, look: 0, shows: null, seen: new Set(), items: [], roots: [lobby.group, menu?.mesh, best?.mesh].filter(Boolean) });
     this.collect();
   }
 
@@ -49,7 +49,8 @@ export class Dusk {
     this.look -= delta;
     if (this.look < 0) { this.look = 1; this.collect(); }
     for (const item of this.items) {
-      const far = Math.max(0, Math.hypot(item.at.x - head.x, item.at.z - head.z) - item.wide * 0.6);
+      const near = ({ x, z }) => Math.max(0, Math.hypot(item.at.x - x, item.at.z - z) - item.wide * 0.6);
+      const far = Math.min(near(head), this.shows ? near(this.shows) : Infinity); // det Mango viser deg, våkner også
       const goal = item.wide > WIDE ? ASLEEP * 2 : ASLEEP + (1 - ASLEEP) * (1 - THREE.MathUtils.smoothstep(far, NEAR, FAR));
       item.level += (goal - item.level) * Math.min(1, delta * 4);
       item.light.copy(item.was).multiplyScalar(item.level);
