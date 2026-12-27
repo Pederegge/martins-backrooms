@@ -827,7 +827,7 @@ export class FightGame extends ScareGame {
     this.onBlock?.();
     const { kite } = this;
     const clean = kite.sharp;
-    if (kite.store(clean ? 2 : 1)) {
+    if (!this.quest?.chapter?.arms && kite.store(clean ? 2 : 1)) { // i Gun Ape samles det ingen kraft, for der slår skjoldet på sin egen måte
       this.hitVoice(at)?.once('evne', 0.8, undefined, 1.25);
       this.shudder(0.9, 260, 'L');
       this.advise('kraft', this.inVR ? 'Shield is full!\nPunch with it!' : 'Shield is full!\nHold Q, press E!', 3);
