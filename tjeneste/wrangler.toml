@@ -6,7 +6,7 @@ workers_dev = true
 [[d1_databases]]
 binding = "DB"
 database_name = "ape-toppliste"
-database_id = "SETTES_INN_NAAR_DATABASEN_ER_LAGET"
+database_id = "e6db1531-192b-4806-b9c4-67f36c313f82"
 
 # Så mange ganger i minuttet kan noen prøve en kode eller lage en konto fra samme nett.
 [[ratelimits]]

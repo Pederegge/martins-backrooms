@@ -49,9 +49,14 @@ export class RoomBoard {
     frame.position.set(0, MIDDLE, 0.135);
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, HIGH), new THREE.MeshBasicMaterial({ map: this.map }));
     screen.position.set(0, MIDDLE, OUT);
-    parent.add(frame, screen);
+    // På skjermen har du ingen hånd å peke med. Da viser en prikk hva du trykker på.
+    this.dot = new THREE.Mesh(new THREE.CircleGeometry(0.012, 20), new THREE.MeshBasicMaterial({ color: GOLD }));
+    this.dot.visible = false;
+    parent.add(frame, screen, this.dot);
     this.sets = { ute: this.make([...KEYS, OPEN, LIST]), inne: this.make([LEAVE, LOCK, MIC, ...REMOVE, ...MUTE, ...MORE]), hvem: this.make([BLOCK, REPORT, BACK]), grunn: this.make([...REASON, BACK]), liste: this.make([...FREE, BACK]) };
     this.deaf = [this.room.on('meldt', ({ ok }) => { this.told = ok ? 'SENT. TELL A GROWN-UP TOO' : 'NO CONTACT. TRY AGAIN'; }), this.room.on('sperr', () => { this.told = 'BLOCKED. YOU CAN LEAVE NOW'; })];
+    this.type = (e) => this.typeKey(e);
+    addEventListener('keydown', this.type);
     this.draw();
   }
 
@@ -66,6 +71,27 @@ export class RoomBoard {
     return new Buttons(this.game, list, 0.085, false);
   }
 
+  point() {
+    const { game, dot, root } = this;
+    dot.visible = false;
+    if (!this.near || game.inVR) return;
+    const from = root.worldToLocal(game.head.clone());
+    const way = root.worldToLocal(game.head.clone().add(game.forward)).sub(from);
+    if (way.z > -0.05) return;
+    from.addScaledVector(way, (OUT - from.z) / way.z);
+    dot.position.set(from.x, from.y, OUT + 0.004);
+    dot.visible = Math.abs(from.x) < WIDE / 2 && Math.abs(from.y - MIDDLE) < HIGH / 2;
+  }
+
+  // På skjermen kan koden skrives på tastaturet når du står ved tavla.
+  typeKey(e) {
+    const { game } = this;
+    const key = e.key === 'Backspace' ? 'visk' : /^\d$/.test(e.key) ? e.key : '';
+    if (e.repeat || !this.near || this.now !== 'ute' || !game.running || game.inVR || game.seated) return;
+    const b = this.sets.ute.list.find((k) => k.key === key);
+    if (b) this.press(b);
+  }
+
   get outside() { return this.room.state === 'ute'; }
 
   // Siden som er framme.
@@ -77,6 +103,8 @@ export class RoomBoard {
     const { game, room, sets } = this;
     this.root.getWorldPosition(this.at);
     const near = Math.hypot(game.head.x - this.at.x, game.head.z - this.at.z) < NEAR;
+    this.near = near;
+    this.point();
     if (this.page === 'liste' ? !this.outside : this.page && !this.canMute(this.about)) this.turn();
     const now = sets[this.now];
     for (const s of Object.values(sets)) if (s !== now || !near) s.clicked = false;
@@ -222,8 +250,11 @@ export class RoomBoard {
   }
 
   dispose() {
+    removeEventListener('keydown', this.type);
     for (const f of this.deaf) f();
     for (const s of Object.values(this.sets)) s.dispose();
     this.map.dispose();
+    this.dot.geometry.dispose();
+    this.dot.material.dispose();
   }
 }
