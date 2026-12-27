@@ -199,8 +199,8 @@ export class FightGame extends ScareGame {
     sword.flash = 1;
     this.flat('etenn', 0.9, 1 - 0.05 * sword.power);
     const { stormAt } = this;
-    if (sword.power === stormAt) this.say?.(this.inVR ? 'LIGHTNING SWORD!\nHold right trigger.\nPoint it at the sky!' : 'LIGHTNING SWORD!\nHold until gold: slash.\nHold longer: lightning.', 7);
-    else if (sword.power === this.spinAt) this.say?.(this.inVR ? 'SPIN ATTACK!\nHold right trigger.\nSwing when it rings!' : 'SPIN ATTACK!\nHold click.\nLet go when it rings!', 7);
+    if (sword.power === stormAt) this.say?.(this.inVR ? 'LIGHTNING SWORD!\nHold right trigger.\nPoint it at the sky!' : 'LIGHTNING SWORD!\nHold E until gold: slash.\nHold longer: lightning.', 7);
+    else if (sword.power === this.spinAt) this.say?.(this.inVR ? 'SPIN ATTACK!\nHold right trigger.\nSwing when it rings!' : 'SPIN ATTACK!\nHold E.\nLet go when it rings!', 7);
     else this.say?.(sword.power < MOST_POWER ? 'Stronger sword!' : 'The sword is complete!', 4);
   }
 
@@ -212,7 +212,7 @@ export class FightGame extends ScareGame {
 
   // Holdes høyre avtrekker inne? Holder hånden seg fast i noe, teller det ikke.
   get loading() {
-    if (!this.inVR) return Boolean(this.bladeDown) || this.keys.has('Space');
+    if (!this.inVR) return Boolean(this.bladeDown) || this.keys.has('KeyE');
     if (this.racking || this.clinging?.R || this.arms.hands.R.hung) return false;
     for (const s of this.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') return Boolean(s.gamepad?.buttons[0]?.pressed);
     return false;
@@ -356,7 +356,7 @@ export class FightGame extends ScareGame {
     this.blaster.owned = true;
     this.blaster.refill();
     this.flat('evne', 0.8);
-    this.say?.(this.inVR ? 'Left trigger to shoot.\nHold to charge.' : 'Right click to shoot.\nHold to charge.', 5);
+    this.say?.(this.inVR ? 'Left trigger to shoot.\nHold to charge.' : 'Click to shoot. E to hit.\nHold to charge.', 5);
   }
 
   // Skjoldet lå på bakken, og nå spennes det fast på armen din. Har du det alt, blir det sterkere.
@@ -368,7 +368,7 @@ export class FightGame extends ScareGame {
     this.flat('evne', 0.8);
     if (this.kite.level === HOLY) this.say?.('Holy shield!\nHits drain its light.', 5);
     else if (this.kite.level > 1) this.say?.(`Stronger shield!\nIt holds ${this.kite.holds - 1} hits.`, 4);
-    else this.say?.(this.inVR ? 'Shield! Raise your\narm to block.\nPunch with it too.' : 'Hold X to block.\nClick to bash!', 5);
+    else this.say?.(this.inVR ? 'Shield! Raise your\narm to block.\nPunch with it too.' : 'Hold Q to block.\nE to bash!', 5);
   }
 
   // Fyller blasteren, for eksempel mellom to bosser. count er hvor mange skudd du får i reserve. Uten tall blir alt fylt.
@@ -408,7 +408,7 @@ export class FightGame extends ScareGame {
   gainBow() {
     this.bow.gain();
     this.flat('evne', 0.8);
-    this.say?.(this.inVR ? 'Grab the string: right trigger.\nPull, aim, let go!' : 'Hold right click to pull.\nLet go to shoot!', 5);
+    this.say?.(this.inVR ? 'Grab the string: right trigger.\nPull, aim, let go!' : 'Hold click to pull.\nLet go to shoot!', 5);
   }
 
   // Er sverdet lagt bort fordi høyre hånd har noe annet?
@@ -509,7 +509,15 @@ export class FightGame extends ScareGame {
     }
   }
 
-  // Avtrekkeren på venstre hånd, eller høyre museknapp. Et trykk skyter. Holder du inne, lader den til et stort skudd.
+  // På skjerm: skyter venstre museknapp nå? Ellers slår den, kaster eller trykker på det du ser på.
+  get clickShoots() {
+    if (this.inVR || this.launcher?.owned || this.loose.held) return false;
+    const { chapter } = this.quest ?? {};
+    if (chapter?.building || chapter?.box?.open || (chapter?.match?.state && chapter.match.state !== 'runde')) return false;
+    return this.bow.owned || Boolean(this.blaster.owned && this.blaster.root.visible);
+  }
+
+  // Avtrekkeren på venstre hånd, eller venstre museknapp. Et trykk skyter. Holder du inne, lader den til et stort skudd.
   pressFire() {
     if (this.loose.held || this.launcher?.owned || this.banner?.side === 'L' || this.quest?.chapter?.pressFire?.()) return;
     if (this.bow.owned) { this.bow.holding = !this.inVR && !this.light && !this.scare && !this.trip; return; }
@@ -850,6 +858,8 @@ export class FightGame extends ScareGame {
 
   // yours er om det var du, eller Max, som gjorde det. Bare da gir det poeng.
   fell(m, way = null, yours = true) {
+    const { mates } = this;
+    if (m.twin && !mates?.hushed) { m.twin.kill(); return; } // det er etter en venn, og faller der
     if (yours && m.away <= 0) this.onFell?.(m.kind, { x: m.root.position.x, y: m.root.position.y + 1.4 * m.kind.size, z: m.root.position.z });
     if (m.shield > 0) { m.shield = 0; this.clang(m, true); }
     // Spydet faller ut av hånden, og nå er det ditt.
@@ -876,6 +886,7 @@ export class FightGame extends ScareGame {
     m.topple(way ?? v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).normalize());
     m.voice.once('hyl3', 0.5);
     m.banish(this.arena ? Infinity : 30 - 20 * m.danger);
+    mates?.felled(m, way, yours);
   }
 
   // Kroppen treffer bakken.
@@ -914,7 +925,7 @@ export class FightGame extends ScareGame {
     if (code === 'KeyZ' && this.blaster.root.visible) this.blaster.reload();
   }
 
-  // På skjermen slår du med museknappen eller mellomrom.
+  // På skjermen slår du med E, og med museknappen når du ikke har noe å skyte med.
   pressSwing() { if (this.quest?.chapter?.pressSwing?.()) return; if (this.launcher?.owned) { this.launching = true; return; } if (!this.laidDown && !this.light && !this.scare && !this.trip && !this.kite.push()) this.sword.slash(); }
 
   // Slipper fiender opp av bakken. kinds er slagene som er med, og de brukes etter tur. Høyst tre er oppe samtidig.
@@ -948,7 +959,7 @@ export class FightGame extends ScareGame {
       this.gainSword();
       this.flat('etenn', 1);
       this.show('sjokk');
-      this.say?.(this.inVR ? 'Swing it hard!' : 'Click to swing', 5);
+      this.say?.(this.inVR ? 'Swing it hard!' : 'Press E to swing', 5);
     }
     const { lobby } = this.quest ?? {};
     lobby?.hammer?.carry(delta, hands, this.camera, !this.scare && !this.trip && lobby.where() !== 'ute');
@@ -1042,7 +1053,7 @@ export class FightGame extends ScareGame {
     const { x, z } = this.head;
     const soaked = m.armour > 0 || m.blocks(x, z);
     const weak = !soaked && m.opened > 0 && near(m.weak, WIDE * m.kind.size);
-    const dead = m.strike(x, z, power, force * (weak ? WEAK : 1) * (this.cast?.body.hit ?? 1), dizzy);
+    const dead = m.strike(x, z, power, force * (weak ? WEAK : 1) * (this.cast?.body.hit ?? 1), dizzy, weak);
     if (weak) {
       m.opened = 0;
       m.shove(x, z, 1.3);
@@ -1052,15 +1063,24 @@ export class FightGame extends ScareGame {
       this.shine(m.weak, 46);
       if (!dead) this.hitVoice(m.weak)?.once('lystreff', 1, undefined, 1);
       this.jolt('lystreff', 'R');
-    } else if (!dead && soaked) {
+    } else if (!m.twin) this.unbalance(m, { soaked, dead, force, dizzy }); // er det etter en venn, avgjøres det der, se verden/kampnett.js
+    return dead;
+  }
+
+  // Tåler det slaget uten å miste balansen?
+  unbalance(m, { soaked, dead, force, dizzy }) {
+    if (dead) return;
+    if (soaked) {
       if (!(m.armour > 0) && !(m.shield > 0)) this.throwOff(m); // panseret eller skjoldet røk
-    } else if (!dead && !(m.opened > 0)) {
+    } else if (!(m.opened > 0)) {
       m.brushed = force <= 2;
       m.poise -= (dizzy === undefined ? 1 : force > 2 ? 2 : 0.35) / (this.crowd.pace.firm ?? 1);
       if (m.poise <= 0) this.throwOff(m);
     }
-    return dead;
   }
+
+  // Vennene du slåss sammen med over nett, eller ingenting. Se verden/kampnett.js.
+  get mates() { const { net } = this.quest?.chapter ?? {}; return net?.fights && net.company ? net : null; }
 
   // Skudd og piler følger med når sverdet blir sterkere, for da tåler fiendene mer. Bossene tåler alltid det samme.
   boltPower(m) { return m.kind.health < 10 && this.sword.owned ? 0.6 * this.sword.power : 0; }
@@ -1209,7 +1229,7 @@ export class FightGame extends ScareGame {
     if (!again) Object.assign(pace, { angry: true, pause: 0.7 * pace.pause, windup: 0.92 * pace.windup });
     const calls = again ? [] : m.kind.calls ?? [];
     const free = calls.filter((k) => m.figures[KINDS[k]?.figure ?? k]);
-    if (free.length) { this.queue.push(...free); this.most = Math.min(PACKED, (this.most ?? 1) + free.length); }
+    if (free.length) { if (this.mates) this.mates.calling(free); else this.queue.push(...free); this.most = Math.min(PACKED, (this.most ?? 1) + free.length); }
     if (m.kind.regrows && !again) m.regrow();
     // Skallet sprekker, og det er bare glød igjen.
     if (m.kind.molten) {

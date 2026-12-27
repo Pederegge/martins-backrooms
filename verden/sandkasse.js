@@ -31,7 +31,7 @@ export async function map(portal = null) {
 }
 
 // Reglene uten slutt. Når dere bare leker, kan ingen treffe deg eller vennene dine.
-class Endless extends Match {
+export class Endless extends Match {
   constructor(range, how) { super(how); this.range = range; }
 
   update(delta) {
@@ -44,7 +44,7 @@ class Endless extends Match {
   guard() { for (const p of this.players.values()) if (p.id === 'you' || /^p\d$/.test(p.id)) p.safe = Math.max(p.safe, 1); }
 }
 
-class SandNet extends DuelNet {
+export class SandNet extends DuelNet {
   constructor(range) { super(range); this.reminded = 0; }
 
   get settled() { return this.company; }

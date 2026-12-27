@@ -431,7 +431,7 @@ export class Team extends Squad {
     let busy = 0;
     for (const m of game.monsters) {
       const { prey } = m;
-      if (!prey) continue;
+      if (!prey || m.twin) continue;
       const { mate } = prey;
       prey.time += delta;
       const you = m.health < prey.had - 0.01; // du slo det, og da er det deg det vil ha
@@ -462,7 +462,7 @@ export class Team extends Squad {
     m.rest = Math.max(m.rest ?? 0, 1);
   }
 
-  calm() { for (const m of this.game.monsters ?? []) if (m.prey) this.release(m); }
+  calm() { for (const m of this.game.monsters ?? []) if (m.prey && !m.twin) this.release(m); }
 
   hurt(b, m = null) {
     const { game } = this;

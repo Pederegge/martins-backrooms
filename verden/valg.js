@@ -14,7 +14,7 @@ export const OPTIONS = {
   gladiator: [lives(3, 1, 3, 5, 9)],
   duell: [time(240, 120, 240, 480), count('apes', 'OTHER APES', 3, 1, 2, 3)],
   overlev: [lives(5, 3, 5, 8)],
-  kokos: [time(60, 30, 60, 120), count('apes', 'OTHER APES', 3, 1, 2, 3)],
+  kokos: [{ key: 'play', name: 'PLAY', of: ['throw', 'range'], usual: 'throw', say: (v) => ({ throw: 'COCONUTS', range: 'GUN RANGE' })[v] }, time(60, 30, 60, 120), count('apes', 'OTHER APES', 3, 1, 2, 3)],
   ting: [lives(3, 1, 3, 5)],
   monsteret: [count('rounds', 'ROUNDS', 4, 2, 4, 6)],
   uendelig: [time(100, 60, 100, 180), lives(3, 1, 3, 5, 9)],
@@ -28,18 +28,20 @@ export const OPTIONS = {
 const read = () => { try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; } };
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(mine)); } catch { /* da gjelder det til siden lukkes */ } };
 let mine = read();
-let company = false;
+let shared = null; // det en venn har valgt for runden dere er i, se lagferd.js
 
 const optionOf = (mode, key) => OPTIONS[mode]?.find((o) => o.key === key);
 
-// Er dere flere i rommet, gjelder de vanlige reglene. Ellers ville dere spilt med hver deres tid og liv.
-export function together(on) { company = on; }
-export const inCompany = () => company;
+// Runden dere er i sammen. Da gjelder valgene til den som startet den, uten at de lagres hos de andre. Uten mode er det dine egne igjen.
+export function share(mode, picks) { shared = mode ? { mode, picks } : null; }
+
+// Alt du har valgt for en modus, slik det sendes til vennene.
+export const picksOf = (mode) => Object.fromEntries((OPTIONS[mode] ?? []).map((o) => [o.key, own(mode, o.key)]).filter(([, v]) => v !== undefined));
 
 // Det du har valgt selv, eller ingenting.
 export function own(mode, key) {
-  const got = mine[mode]?.[key];
-  return !company && optionOf(mode, key)?.of.includes(got) ? got : undefined;
+  const got = (shared?.mode === mode ? shared.picks : mine[mode])?.[key];
+  return optionOf(mode, key)?.of.includes(got) ? got : undefined;
 }
 
 // Tallet som gjelder.

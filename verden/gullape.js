@@ -250,10 +250,10 @@ export class Duel {
     this.fired ||= this.me.fired > 0;
     this.lesson = (this.lesson ?? 0) + delta;
     if (game.note.visible) return;
-    if (!this.fired && !this.toldFire && this.lesson > 4) { this.toldFire = true; game.say(game.inVR ? 'Left trigger shoots!' : 'Right click to shoot!', 3); }
+    if (!this.fired && !this.toldFire && this.lesson > 4) { this.toldFire = true; game.say(game.inVR ? 'Left trigger shoots!' : 'Click to shoot!', 3); }
     if (this.fired && !this.charged && (this.toldCharge ?? 0) < 2 && this.lesson > 14 + 40 * (this.toldCharge ?? 0)) {
       this.toldCharge = (this.toldCharge ?? 0) + 1;
-      game.say(game.inVR ? 'Hold the trigger.\nLet go for a BIG shot!' : 'Hold right click.\nLet go for a BIG shot!', 4);
+      game.say(game.inVR ? 'Hold the trigger.\nLet go for a BIG shot!' : 'Hold click.\nLet go for a BIG shot!', 4);
     }
   }
 
@@ -512,9 +512,9 @@ export class Duel {
     this.taught ??= new Set();
     const { inVR } = this.game;
     // Har du nettopp fått noe å velge mellom, er det viktigst å vite hvordan du bytter.
-    if (this.arms.list.length > 2 && !this.told) { this.told = true; this.later = { left: 3.2, words: inVR ? 'A: switch weapon' : 'Wheel: switch weapon' }; }
-    const toss = inVR ? 'Hold right trigger.\nAim. Let go!' : 'Left click to throw!';
-    const words = { nuts: toss, pines: inVR ? 'Pineapple bomb!\nHold right trigger.\nAim. Let go!' : 'Pineapple bomb!\nLeft click to throw!', spears: toss, bazooka: inVR ? 'Right trigger!' : 'Left click!', sword: inVR ? 'Swing it hard!' : 'Left click!', hammer: inVR ? 'Swing it hard!' : 'Left click!', bow: inVR ? 'Grab the string:\nright trigger. Let go!' : 'Hold right click.\nLet go to shoot!' }[kind];
+    if (this.arms.list.length > 2 && !this.told) { this.told = true; this.later = { left: 3.2, words: inVR ? 'A: switch weapon' : 'F: switch weapon' }; }
+    const toss = inVR ? 'Hold right trigger.\nAim. Let go!' : 'E to throw!';
+    const words = { nuts: toss, pines: inVR ? 'Pineapple bomb!\nHold right trigger.\nAim. Let go!' : 'Pineapple bomb!\nE to throw!', spears: toss, bazooka: inVR ? 'Right trigger!' : 'E to fire!', sword: inVR ? 'Swing it hard!' : 'E to hit!', hammer: inVR ? 'Swing it hard!' : 'E to hit!', bow: inVR ? 'Grab the string:\nright trigger. Let go!' : 'Hold click.\nLet go to shoot!' }[kind];
     if (!words || this.taught.has(kind)) return;
     this.taught.add(kind);
     this.game.say(words, 3);

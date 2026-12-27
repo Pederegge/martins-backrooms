@@ -85,7 +85,7 @@ export class Crowd {
   room(delta, monsters, player, look) {
     for (const m of monsters) {
       const { hunter, kind } = m;
-      if (m.attack || !m.root.visible || m.sunk > 0 || m.away > 0 || hunter.stun > 0 || hunter.held || hunter.swimming || kind.shoots || m.friendly > 0) { m.berth = null; continue; }
+      if (m.twin || m.attack || !m.root.visible || m.sunk > 0 || m.away > 0 || hunter.stun > 0 || hunter.held || hunter.swimming || kind.shoots || m.friendly > 0) { m.berth = null; continue; }
       const behind = (hunter.x - player.x) * look.x + (hunter.z - player.z) * look.z < 0;
       m.berth ??= new Berth();
       const to = m.berth.step(delta, hunter, player, m.prey ? Math.max(PASSING, HOLD * (kind.hold ?? kind.size)) : HOLD * (kind.hold ?? kind.size), (x, z) => hunter.clear(x, z), behind && !player.hidden);
