@@ -10,6 +10,7 @@ import { mangoFree } from './lagret.js';
 import { firstVisit } from './laaser.js';
 import { HATS, chosenHat, fitHat, fluff, hang, open } from './hatter.js';
 import { Cuddle } from './kos.js';
+import { nameTag } from './medspillere.js';
 import { CD, CRATE, CW, FALL, HOOP } from './leker.js';
 import { between, gap, pick } from './smaatt.js';
 
@@ -485,12 +486,25 @@ export class Pals {
     const { head } = game;
     this.waving = Boolean(game.inVR && this.here && Object.values(game.hands()).some((h) => h && h.position.y > head.y + 0.06));
     for (const m of mates) m.update(Math.min(delta, 0.05), head);
+    this.label();
     if (this.here) this.cuddle.update(delta, mates);
+  }
+
+  // Er det fremmede her, skal du se hvem som ikke er ekte.
+  label() {
+    const on = this.game.together.room.open;
+    for (const m of this.mates) {
+      if (on && !m.sign) { m.sign = nameTag(m.who.name ?? m.name ?? 'Ape', '#ece6d4', 'COMPUTER'); m.sign.material.opacity = 1; this.group.add(m.sign); }
+      if (!m.sign) continue;
+      m.sign.visible = on;
+      m.sign.position.copy(m.at(0, 1.02, 0));
+      m.sign.position.y += 0.15;
+    }
   }
 
   dispose() {
     this.gone = true;
-    for (const m of [...this.mates]) { this.undress(m); m.dispose(); }
+    for (const m of [...this.mates]) { m.sign?.material.map.dispose(); m.sign?.material.dispose(); this.undress(m); m.dispose(); }
     this.mates = [];
     this.group.removeFromParent();
   }

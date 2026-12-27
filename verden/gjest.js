@@ -22,6 +22,7 @@ const KEEP = 12;           // plasseringer vi husker
 const JUMP = 2.5;          // flytter den seg lenger enn dette på en gang, er det en portal
 const AWAY = 4000;         // millisekunder uten noe før vennen regnes som borte fra brillene
 const TOO_CLOSE = 0.3;     // meter mellom hodene
+const CLOSE = [0.9, 1.15];  // kommer en du ikke kjenner nærmere enn dette, er den gjennomsiktig til den er litt lenger unna igjen
 const ABOVE = 0.42;        // så høyt over øynene er navnet
 const FAR = 500;           // meter fra midten av kartet. Alt utenfor er tull
 const SHUT = 0.35;         // er forhenget mer åpent enn dette, er det ikke noe å gjemme seg bak
@@ -129,6 +130,11 @@ export class Guest {
     const big = this.speaks ? 1.15 + 0.12 * this.speaks : 1;
     this.plate.scale.set(0.48 * big, 0.12 * this.plate.userData.tall * big, 1);
     this.plate.position.set(this.head.x, this.head.y + ABOVE + 0.13 * (this.plate.userData.tall - 1) + 0.3 * Math.max(0, (this.body.headed ?? 1) - 1), this.head.z);
+    if (this.shy) {
+      this.near = Math.hypot(this.head.x - game.head.x, this.head.z - game.head.z) < CLOSE[this.near ? 1 : 0];
+      this.body.ghost(this.near);
+      if (this.beast && this.near) this.beast.root.visible = false;
+    }
     if (this.beast) this.plate.position.y = Math.max(this.plate.position.y, this.beast.root.position.y + this.beast.tall + 0.2);
     if (this.nookAt(game, this.head.x, this.head.z)) this.plate.visible = false; // navnet skal ikke røpe den som gjemmer seg
     this.plate.material.opacity = this.away ? 0.35 : 1;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
-import { NAMES, SEATS } from './rom.js';
+import { NAMES, SEATS, lobbyOpen } from './rom.js';
 import { blocked, called, unblock } from './sperret.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
 
@@ -17,6 +17,9 @@ const GOLD = '#ffc94d';
 // Knappene: hva de gjør, midten målt fra midten av tavla, og størrelsen. Alt i meter.
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'visk', '0'].map((key, i) => ({ key, x: 0.29 + (i % 3) * 0.175, y: 0.27 - Math.floor(i / 3) * 0.175, w: 0.155, h: 0.155 }));
 const OPEN = { key: 'ny', x: -0.36, y: 0.13, w: 0.62, h: 0.2 };
+// Inn til dem du ikke kjenner. Den er der bare når den åpne lobbyen er åpen, se rom.js.
+const STREET = { key: 'apen', x: -0.36, y: 0.345, w: 0.62, h: 0.17 };
+const STREET_IN = { key: 'apen', x: 0.5, y: 0.355, w: 0.42, h: 0.14 };
 const LEAVE = { key: 'ut', x: 0.5, y: -0.48, w: 0.38, h: 0.15 };
 const LOCK = { key: 'las', x: 0.06, y: -0.48, w: 0.38, h: 0.15 };
 const MIC = { key: 'mikrofon', x: -0.42, y: -0.48, w: 0.46, h: 0.15 };
@@ -53,7 +56,7 @@ export class RoomBoard {
     this.dot = new THREE.Mesh(new THREE.CircleGeometry(0.012, 20), new THREE.MeshBasicMaterial({ color: GOLD }));
     this.dot.visible = false;
     parent.add(frame, screen, this.dot);
-    this.sets = { ute: this.make([...KEYS, OPEN, LIST]), inne: this.make([LEAVE, LOCK, MIC, ...REMOVE, ...MUTE, ...MORE]), hvem: this.make([BLOCK, REPORT, BACK]), grunn: this.make([...REASON, BACK]), liste: this.make([...FREE, BACK]) };
+    this.sets = { ute: this.make([...KEYS, OPEN, STREET, LIST]), inne: this.make([STREET_IN, LEAVE, LOCK, MIC, ...REMOVE, ...MUTE, ...MORE]), hvem: this.make([BLOCK, REPORT, BACK]), grunn: this.make([...REASON, BACK]), liste: this.make([...FREE, BACK]) };
     this.deaf = [this.room.on('meldt', ({ ok }) => { this.told = ok ? 'SENT. TELL A GROWN-UP TOO' : 'NO CONTACT. TRY AGAIN'; }), this.room.on('sperr', () => { this.told = 'BLOCKED. YOU CAN LEAVE NOW'; })];
     this.type = (e) => this.typeKey(e);
     addEventListener('keydown', this.type);
@@ -123,7 +126,8 @@ export class RoomBoard {
     const { room, game } = this;
     if (b.key === 'sett ut' && !this.canRemove(b.seat)) return;
     if (b.key === 'las' && !room.leads) return;
-    if (b.key === 'demp' && !this.canMute(b.seat)) return;
+    if (b.key === 'apen' && (!lobbyOpen() || room.open || (room.state !== 'ute' && !room.inside))) return;
+    if (b.key === 'demp' && (room.open || !this.canMute(b.seat))) return;
     if (b.key === 'mikrofon' && !this.voice.able) return;
     if (b.key === 'hvem' && !this.canMute(b.seat)) return;
     if ((b.key === 'sperr' || b.key === 'meld') && !this.known) return;
@@ -134,6 +138,7 @@ export class RoomBoard {
     if (b.key !== 'sett ut' && b.key !== 'sperr') this.sure = null;
     switch (b.key) {
       case 'ny': this.typed = ''; room.make(); break;
+      case 'apen': this.typed = ''; game.together.convoy.openLobby(); break;
       case 'ut': room.leave(); break;
       case 'mikrofon': this.voice.toggle(); break;
       case 'demp': this.voice.mute(b.seat); break;
@@ -183,11 +188,12 @@ export class RoomBoard {
       write(pen, words, cx, cy + 3, size, on ? '#07100b' : colour, { align: 'center', weight: 800 });
     };
     blank(pen, w, h);
-    text('PLAY WITH FRIENDS', 0, 0.51, 60, GOLD, 'center');
+    text(room.open ? 'OPEN LOBBY' : 'PLAY WITH FRIENDS', 0, 0.51, 60, GOLD, 'center');
     const down = (key) => this.sets[this.now].list.some((b) => b.key === key && b.down > 0);
     if (this.page) this.drawPage({ text, plate, down });
     else if (this.outside) {
       if (blocked().length) plate(LIST, `BLOCKED: ${blocked().length}`, 30, DIM, down('liste'));
+      if (lobbyOpen()) plate(STREET, 'OPEN LOBBY', 46, GOLD, down('apen'));
       plate(OPEN, 'OPEN A ROOM', 46, ON, down('ny'));
       text('OR TYPE THEIR CODE', -0.36, -0.06, 32, ON, 'center');
       text(this.typed.padEnd(LONG, '-').split('').join(' '), -0.36, -0.2, 58, this.typed ? '#ffffff' : DIM, 'center');
@@ -195,8 +201,10 @@ export class RoomBoard {
       for (const k of KEYS) plate(k, k.key === 'visk' ? '<' : k.key, 62, ON, down(k.key));
     } else {
       const wait = !room.inside;
-      text(wait ? 'CONNECTING' : room.code.split('').join(' '), 0, 0.36, wait ? 60 : 96, '#ffffff', 'center');
-      text(wait ? '' : room.locked ? 'LOCKED. NOBODY NEW CAN COME IN' : 'GIVE THE CODE ONLY TO YOUR FRIENDS', 0, 0.245, 30, room.locked ? BAD : ON, 'center');
+      const both = lobbyOpen() && !room.open && !wait;
+      text(wait ? 'CONNECTING' : room.open ? 'NO TALKING. JUST PLAY' : room.code.split('').join(' '), both ? -0.24 : 0, 0.36, wait ? 60 : room.open ? 46 : both ? 76 : 96, '#ffffff', 'center');
+      if (both) plate(STREET_IN, 'OPEN LOBBY', 34, GOLD, down('apen'));
+      text(wait ? '' : room.open ? 'PRESS ! TO BLOCK OR REPORT SOMEONE' : room.locked ? 'LOCKED. NOBODY NEW CAN COME IN' : 'GIVE THE CODE ONLY TO YOUR FRIENDS', 0, 0.245, 30, room.locked ? BAD : ON, 'center');
       if (!wait) for (let seat = 0; seat < SEATS; seat++) {
         const [mine, there] = [seat === room.seat, room.people.has(seat)];
         const y = rowAt(seat);
@@ -211,7 +219,7 @@ export class RoomBoard {
         else if (there && voice.isLoud(seat)) text('TALKING', 0.06, y - 0.004, 30, GOLD);
         else if (there && seat === room.boss) text('HOST', 0.06, y - 0.004, 30, ON);
         if (this.canMute(seat)) plate(MORE[seat], '!', 44, GOLD);
-        if (this.canMute(seat)) this.speaker(px(MUTE[seat].x, y), voice.muted.has(seat));
+        if (this.canMute(seat) && !room.open) this.speaker(px(MUTE[seat].x, y), voice.muted.has(seat));
         if (this.canRemove(seat)) plate(REMOVE[seat], 'X', 40, BAD, this.sure === seat);
       }
       if (!wait && voice.able) plate(MIC, voice.problem || (voice.on ? 'MIC IS ON' : 'MIC IS OFF'), voice.problem ? 26 : 38, voice.on && !voice.problem ? ON : BAD, down('mikrofon'));

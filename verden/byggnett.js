@@ -166,7 +166,7 @@ export class Builds {
     if (hut !== this.hut) this.arrive(hut);
     if (room.inside) this.wasMine = this.mine; else if (room.state === 'ute') this.wasMine = false;
     this.host(Boolean(this.hut && this.visiting));
-    if (!room.inside) return;
+    if (!room.inside || room.open) return;
     if (this.lost && (this.lost -= delta) <= 0) { this.lost = 0; this.owner = room.leads ? room.seat : null; if (this.mine) this.tellOwner(); this.ready = false; }
     this.wait -= delta;
     if (this.wait > 0) return;

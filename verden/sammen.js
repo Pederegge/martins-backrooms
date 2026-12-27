@@ -17,6 +17,8 @@ const MOVED = 0.006;       // så mye må noe ha flyttet seg, i meter
 const CLAP = 0.17;         // så nær må to hender være for å slå i hverandre
 const APART = 0.34;        // og så langt fra hverandre før de kan det igjen
 
+const LOBBY = 'martins-kart';
+
 const short = (v) => Math.round(v * 1000) / 1000;
 
 export class Together {
@@ -42,7 +44,9 @@ export class Together {
 
   meet(seat) {
     this.guests.get(seat)?.dispose();
-    this.guests.set(seat, new Guest(seat, this.room.nameOf(seat)));
+    const guest = new Guest(seat, this.room.nameOf(seat));
+    guest.shy = this.room.open && !this.room.people.get(seat)?.lag;
+    this.guests.set(seat, guest);
   }
 
   cheer(words) {
@@ -64,8 +68,10 @@ export class Together {
     // Også mens noe har tak i deg, eller du har pause. De andre slåss videre.
     const { net } = game.quest?.chapter ?? {};
     if (net?.fights || net?.always) net.update(delta);
+    // Den åpne lobbyen er bare i lobbyen. Går du et annet sted, er du med laget ditt igjen, eller alene.
+    if (room.open && ((game.travelling && game.travelling.target?.to !== LOBBY) || game.bane?.key !== LOBBY)) room.leaveOpen();
     if (!room.inside) return;
-    if (FAMILY) allIn();
+    if (FAMILY && !room.open) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit } = worn();
     room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit }, style: styled(), beast: game.dressing ?? null });
