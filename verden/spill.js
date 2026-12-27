@@ -12,6 +12,7 @@ import { isMode, leadsBack } from './moduser.js';
 import { PauseMenu } from './pausemeny.js';
 import { Quest } from './oppdrag.js';
 import { Together } from './sammen.js';
+import { Signs } from './gester.js';
 import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
 import { Mist } from './taake.js';
@@ -144,6 +145,7 @@ export class Game {
     this.opened = new Set(); // låste portaler som er åpnet, også i kart man har gått ut av
     this.scene.add(this.body);
     this.together = new Together(this); // venner over nett
+    this.signs = new Signs(this); // gester på skjerm
     this.mate = new Companion(this); // papegøya som snakker til deg
     this.passage = new Passage(this.scene); // tunnelen mellom portalene
     this.waits = new WaitingLights(this); // ildfluene når det er svart lenge
@@ -194,6 +196,8 @@ export class Game {
       if (!this.running || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select')) return;
       if ((this.starts ?? this.menu).key(e.code)) { e.preventDefault(); return; }
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
+      // Tallene er også våpen og kort, så en gest skal ta tasten alene.
+      if (e.code !== 'KeyV' || !e.repeat) if (!this.inVR && !this.starts && this.signs.key(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
       this.typing.press(e.code, e.repeat);
       if (this.seated) { e.preventDefault(); return; }
       if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
@@ -1486,13 +1490,16 @@ export class Game {
     if (!this.inVR) this.camera.position.y += (EYES - eyes) * 0.2;
   }
 
+  // Det du kan klatre i der du står, på skjerm.
+  get climbable() { return trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5) ?? this.holdNear(); }
+
   // Holder kroppen over bakken og under taket.
   settle(delta, at, swimming) {
     const bottom = this.baseAt(at.x, at.z);
     const slow = Math.min(1, delta * 12);
     if (!this.inVR) {
-      // Hold V inntil en stamme for å klatre.
-      const trunk = !swimming && this.keys.has('KeyV') && (trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5) ?? this.holdNear());
+      // Hold mellomrom inntil en stamme for å klatre.
+      const trunk = !swimming && this.keys.has('KeyV') && this.climbable;
       const over = this.low - bottom;
       const falling = !swimming && !trunk && (this.fallSpeed < 0 || over > (this.fallSpeed ? 0 : 0.35)); // små kanter og bakker går du mykt ned
       this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * (this.arms?.pull ?? 1) * delta) : 0;

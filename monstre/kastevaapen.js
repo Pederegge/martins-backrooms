@@ -49,6 +49,9 @@ const shapes = {
   spyd: () => [mergeGeometries([new THREE.CylinderGeometry(0.14, 0.14, 9, 7), new THREE.ConeGeometry(0.42, 1.8, 7).translate(0, 5.4, 0)].map((g) => g.rotateX(Math.PI / 2))), look.prop('#8d7452', { light: [0.6, 0.5, 0.38], shine: 0.2 })],
 };
 
+// Bare selve tingen, slik en venn holder den. Den som viser den, setter størrelsen.
+export const throwable = (kind) => new THREE.Mesh(...shapes[kind]());
+
 export class Throws {
   // land(sted, ting, kast) kalles når noe du kastet, treffer. Det en venn kastet, bare synes.
   constructor(game, land) { Object.assign(this, { game, land, flying: [], held: null, meshes: {}, free: {} }); }

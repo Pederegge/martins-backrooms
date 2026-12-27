@@ -434,7 +434,8 @@ export class Gauge {
   }
 
   // list er det du bærer, og held det du har i høyre hånd.
-  update(on, p, gold, list, held) {
+  // ready er om du kan kaste det nå.
+  update(on, p, gold, list, held, ready = true) {
     const { game, mesh, law } = this;
     const gun = game.bow.owned ? game.bow.root : game.blaster.root;
     mesh.visible = on && !game.trip && (!game.inVR || gun.visible);
@@ -442,7 +443,7 @@ export class Gauge {
     if (game.inVR) mesh.position.set(0, 0.2, 0.02).applyMatrix4(gun.matrixWorld);
     else mesh.position.set(0, -0.235, -0.5).applyMatrix4(game.camera.matrixWorld);
     mesh.quaternion.setFromRotationMatrix(M().lookAt(game.head, mesh.position, V(0, 1, 0)));
-    const state = [Math.ceil(p.health * 2 - 0.01), Math.ceil(p.bubble * 4), gold, held, ...list.map((k) => p[k])].join();
+    const state = [Math.ceil(p.health * 2 - 0.01), Math.ceil(p.bubble * 4), gold, held, ready, ...list.map((k) => p[k])].join();
     if (state === this.seen) return;
     this.seen = state;
     const { pen } = this;
@@ -465,8 +466,8 @@ export class Gauge {
       if (full) heart(pen, 38 + i * 60, y, r, gold ? GOLD : '#ff5a4a', full);
     }
     // Hvor mange du har igjen av det du holder. Sverdet og hammeren tar aldri slutt.
-    const many = held && law.carry[held].most > 1 ? p[held] : 0;
-    if (many) write(pen, `x${many}`, 366, y + 4, 46, '#ffb35c', { align: 'right', weight: 800 });
+    const counts = held && list.includes(held) && (law.carry[held].most > 1 || held === 'pines');
+    if (counts) write(pen, `x${p[held]}`, 366, y + 4, 46, !p[held] ? '#ff5a4a' : ready ? '#ffb35c' : '#8a7f6c', { align: 'right', weight: 800 });
     const step = Math.min(52, 356 / Math.max(1, list.length));
     list.forEach((kind, i) => {
       const x = 192 + (i - (list.length - 1) / 2) * step;
