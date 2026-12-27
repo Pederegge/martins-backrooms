@@ -121,21 +121,34 @@ const FILMS = {
       f.me.to = new THREE.Vector3(f.me.x + 2 + 3 * Math.sin(t * 1.3), f.me.y + 1.8, f.me.z - 4);
       f.me.float(delta, t);
     } },
-    { long: 8.2, go(f) {
+    // Porten førte deg feil, og det var meningen. Skipet tar Kiki med seg bort fra deg, helt til det er borte i tåka.
+    { long: 7.4, go(f) {
       const { game } = f;
       const { x, z } = f.start;
       f.stand(x, z, { x, z: z - 10 }, 0.2);
       f.raise(f.was.at.y + game.camera.position.y + 0.25);
       f.ship = new PrisonShip(game, game.scene, look.prop('#6b4632', { light: [0.6, 0.66, 0.68], glow: 0.25 }), { up: -12, near: 0.5, shine: [0.36, 0.06, 0.12] });
       f.ship.seen = true; // navnet hennes er det du som roper
+      f.ship.from.set(x - 3, z - 13);
+      f.ship.to.set(x + 9, z - 62);
+      f.ship.time = 3.5; // den henger alt der når det blir lyst
     }, play(f, t, delta) {
-      f.ship.update(delta);
-      if (f.at(0.6)) f.think('Where are we?', 1.8);
-      if (f.at(3.6)) f.think('They have Kiki!', 1.8);
-      if (f.at(6.0)) f.think('Hold on, Kiki!\nWe are coming!', 1.8);
+      f.ship.update(delta * (1 + smooth(t, 2, 6)));
+      if (f.at(0.7)) f.think('“Help me!”', 1.6);
+      if (f.at(2.9)) f.think('Kiki! Come back!', 1.8);
+    }, end(f) { f.ship.dispose(); } },
+    // Og så er du alene. En liten ape i et hav uten kanter.
+    { long: 5.2, go(f) {
+      const { x, z } = f.start;
+      const y = f.game.bane.groundAt(x, z);
+      f.me = f.hero({ x, z, y: y - 0.42, heading: Math.PI + 0.3, light: MOON });
+      f.stand(x + 1.5, z + 7.5, { x, z: z - 6 }, -0.12);
+      f.raise(y + 3.1);
+    }, play(f, t, delta) {
+      if (f.me) { f.me.to = new THREE.Vector3(f.me.x + 4, f.me.y + 3, f.me.z - 30); f.me.float(delta, t); }
+      if (f.at(1.6)) f.think('It was a trap.', 2.4);
     } },
     { long: 4.8, go(f) {
-      f.ship.dispose();
       const { bane } = f.game;
       const at = gateOf(bane);
       f.stand(...near(bane, at, 6), at, 0.04);

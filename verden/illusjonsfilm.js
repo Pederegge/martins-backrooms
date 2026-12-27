@@ -1,5 +1,5 @@
-// Når arenaen er vunnet: Kiki er løs og løper til deg, og for første gang siden solnedgangen er dere fire sammen.
-// Så ser Pip det de andre ikke har sett: lyset på himmelen blinker. Himmelen, murene og sanden forsvinner etter tur, se illusjon.js,
+// Når arenaen er vunnet, og dere fire er sammen igjen. Klemmen kom da Kiki ble fri, se kikifri.js.
+// Nå ser Pip det de andre ikke har sett: lyset på himmelen blinker. Himmelen, murene og sanden forsvinner etter tur, se illusjon.js,
 // og bak står alle stedene du har vært, som kulisser. Taket er åpent, og de som har sett på hele tiden, bøyer seg inn og griper etter dere. Filmen slutter i hånda.
 import * as THREE from 'three';
 import { FRIENDS } from './apeliv.js';
@@ -13,7 +13,6 @@ import { keepsake } from './pynt.js';
 
 const [BO, KIKI, PIP] = FRIENDS;
 const HERE = { x: 33, z: 40.5 };          // der dere står, på sanden foran dammen
-const RUNS = 6.5;                         // så langt løper Kiki
 const WARM = evenLight([0.4, 0.36, 0.32], [0.5, 0.44, 0.36], [0.08, 0.06, 0.03]);
 const COLD = evenLight([0.24, 0.34, 0.34], [0.3, 0.42, 0.42], [0.05, 0.1, 0.09]); // når bare hangaren er igjen
 const smooth = THREE.MathUtils.smoothstep;
@@ -31,58 +30,6 @@ const each = (f, see) => Object.entries(f.all).forEach(([name, h], i) => { if (h
 const breathe = (t, i) => 0.012 * Math.sin(1.6 * t + 1.9 * i);
 
 const SHOTS = [
-  // En stor, tom arena, og Kiki som løper alt hun kan.
-  { long: 4.6, go(f) {
-    f.me = f.hero({ ...HERE, heading: -Math.PI / 2, light: WARM });
-    f.kiki = f.hero({ ...at(-RUNS, 0), heading: Math.PI / 2, who: KIKI, light: WARM });
-    f.stand(HERE.x - 1.4, HERE.z + 5.2, at(-2.2, 0), -0.02);
-    f.raise(f.floor + 0.9);
-  }, play(f, t, delta) {
-    const { me, kiki } = f;
-    if (!me || !kiki) return;
-    const run = smooth(t, 0.3, 2.9);
-    const leap = THREE.MathUtils.clamp((t - 2.45) / 0.55, 0, 1);
-    kiki.chimp.x = HERE.x - RUNS + (RUNS - 0.55) * run;
-    kiki.to = me.at(0, 0.7, 0);
-    me.to = kiki.at(0, 0.7, 0);
-    const open = (h, s, much) => h.at(s * (0.2 + 0.4 * much), 0.4 + 0.3 * much, 0.35);
-    kiki.pose(delta, { moving: t > 0.3 && t < 2.45, high: 0.5 * Math.sin(Math.PI * leap), mood: 'laugh', hands: t > 2.4 ? { L: open(kiki, 1, 1 - leap), R: open(kiki, -1, 1 - leap) } : null });
-    const arms = smooth(t, 1.2, 1.9);
-    const back = 0.16 * Math.exp(-(((t - 3.05) / 0.2) ** 2)); // han rygger av kraften
-    me.chimp.x = HERE.x + back;
-    me.pose(delta, { mood: 'happy', hands: { L: open(me, 1, arms * (1 - leap)), R: open(me, -1, arms * (1 - leap)) } });
-    if (f.at(0.5)) f.hear('sjimp-glad', kiki.chimp, 1.4, 9);
-    if (f.at(2.95)) { f.game.shudder?.(0.4, 200); f.hear('kroppsfall', me.chimp, 0.4, 5); }
-  } },
-  // Tett. Hun slipper ikke. De to andre kommer og legger armene rundt dere.
-  { long: 6.6, go(f) {
-    f.all = {
-      me: f.hero({ ...HERE, heading: -Math.PI / 2 + 0.1, light: WARM }), kiki: f.hero({ ...at(-0.44, 0.24), heading: Math.PI / 2 + 0.1, who: KIKI, light: WARM }),
-      bo: f.hero({ ...at(0.5, -2.2), heading: 0, who: BO, light: WARM }), pip: f.hero({ ...at(-2.3, 0.7), heading: Math.PI / 2, who: PIP, light: WARM }),
-    };
-    f.stand(HERE.x - 0.22, HERE.z + 1.75, at(-0.24, 0), -0.08);
-    f.raise(f.floor + 0.72);
-  }, play(f, t, delta) {
-    const { me, kiki, bo, pip } = f.all;
-    if (!me || !kiki) return;
-    const squeeze = 0.015 * Math.sin(t * 2.2);
-    kiki.chimp.closed = t > 0.8;
-    me.chimp.closed = t > 1.6 && t < 5.6;
-    const around = (h, who, s, y) => who.at(s * 0.16, y, -0.16 + squeeze);
-    kiki.pose(delta, { high: 0.03 + breathe(t, 1), nod: V(0.12, 0.5, 0.2), mood: 'cosy', hands: { L: around(kiki, me, -1, 0.5), R: around(kiki, me, 1, 0.42) } });
-    me.pose(delta, { high: breathe(t, 0), nod: V(0.12, 0.45, 0.2), mood: 'cosy', hands: { L: around(me, kiki, -1, 0.4), R: around(me, kiki, 1, 0.48) } });
-    const come = smooth(t, 2, 3.4);
-    bo.chimp.z = HERE.z - 2.2 + 1.45 * come;
-    bo.to = me.at(0, 0.7, 0);
-    bo.pose(delta, { moving: come > 0 && come < 1, mood: 'happy', hands: come > 0.9 ? { L: me.at(0.1, 0.62, -0.1), R: kiki.at(0.16, 0.6, -0.05) } : null });
-    const hop = smooth(t, 2.6, 3.9);
-    Object.assign(pip.chimp, { x: HERE.x - 2.3 + 1.42 * hop, z: HERE.z + 0.7 - 0.4 * hop });
-    pip.to = kiki.at(0, 0.7, 0);
-    pip.pose(delta, { moving: hop > 0 && hop < 1, mood: 'laugh', hands: hop > 0.95 ? { L: kiki.at(-0.1, 0.4, -0.18), R: pip.at(-0.2, 0.5, 0.35) } : null });
-    if (f.at(1.2)) f.think('“You found me!”', 2.2);
-    if (f.at(3.6)) f.hear('sjimp-glad', pip.chimp, 0.8, 5);
-    if (f.at(3.4)) f.game.shudder?.(0.2, 500);
-  } },
   // Pip er den som ser det. Radioen fanger opp noe som ikke skal være der, og alt blir stille.
   { long: 5, go(f) {
     f.pip = f.hero({ ...at(0.2, -1.3), heading: 0.25, who: PIP, light: WARM });
@@ -179,7 +126,7 @@ export class IllusionFilm extends Cuts {
     this.giants = new Giants(this.stage, game, 3);
     this.hid = [...game.quest.friends.mates.map((m) => m.chimp.root), game.quest.fight?.max?.root].filter((o) => o?.visible);
     for (const o of this.hid) o.visible = false; // de er med i bildene i stedet
-    game.sound.prepare('sjimp-glad', 'kroppsfall', 'skurr', 'feltav', 'ras', 'spak', 'sjimp-rop');
+    game.sound.prepare('skurr', 'feltav', 'ras', 'spak', 'sjimp-rop');
   }
 
   get mood() { return { tension: 0.2, hunted: false }; }

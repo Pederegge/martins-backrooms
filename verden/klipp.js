@@ -6,22 +6,35 @@ import { loadApes } from './ape.js';
 import { Glimpse } from './blikk.js';
 import { GLIDE, glide } from './filmspraak.js';
 import { Doorway, Hero } from './helt.js';
+import { fetchReel, Reel } from './kino.js';
 
 const [LEAST, WAITS] = [3, 1.5]; // så mange bilder holdes det mørkt i begynnelsen, og så mange sekunder ventes det på at det nye er klart til å tegnes
 const CUT = 0.4; // så fort blir det mørkt og lyst igjen
+const FETCHES = 1.2; // så lenge ventes det i mørket på et opptak som nesten er klart
 const NEARER = 0.12; // så stor del av veien fram til det du ser på, kan bildet gli i alt
 const smooth = THREE.MathUtils.smoothstep;
 
 export class Cuts extends Glimpse {
+  // how.reel er navnet på opptaket av filmen, om det finnes, se kino.js.
   constructor(game, shots, done, how) {
     super(game, shots.reduce((sum, s) => sum + s.long, 0), done, how);
-    Object.assign(this, { shots: [...shots], from: 0, cast: [] });
+    Object.assign(this, { shots: [...shots], from: 0, cast: [], tape: how?.reel, fetched: 0 });
+    if (this.tape) fetchReel(this.tape);
     loadApes().then((file) => { this.file = file; }).catch((error) => { console.error(error); this.file = null; });
     this.start = { x: game.head.x, z: game.head.z, forward: game.forward.clone() }; // der du står når filmen begynner
     if (game.quest.panel) game.quest.panel.visible = false; // klokka skal ikke henge i bildet
   }
 
   ready() { return this.file !== undefined; } // uten figurene er bildet tomt
+
+  update(delta) {
+    if (this.tape && !this.placed && this.time >= 0 && !this.over) {
+      this.reel = Reel.of(this.game, this.tape);
+      if (this.reel || (this.fetched += delta) > FETCHES) this.tape = null; else return;
+    }
+    super.update(delta);
+    if (this.reel && !this.over) { this.reel.update(this.time); this.game.veil.visible = this.leaving > 0; } // mørket er med i opptaket
+  }
 
   get alone() { return true; } // Mango er ikke med i bildet
 
@@ -52,7 +65,7 @@ export class Cuts extends Glimpse {
   play(delta) {
     // Nye ting tegnes ikke før skjermkortet kjenner dem, se ankomst.js. Så lenge er det mørkt, og filmen står.
     this.held += delta;
-    if (this.frames++ < LEAST || (this.game.arrivals?.waiting.length && this.held < WAITS && !this.going)) { this.time -= delta; this.dip = 1; return; }
+    if (!this.reel && (this.frames++ < LEAST || (this.game.arrivals?.waiting.length && this.held < WAITS && !this.going))) { this.time -= delta; this.dip = 1; return; }
     this.going = true;
     let t = this.time - this.from;
     if (t > this.shot.long && this.shots.length > 1) {
@@ -76,7 +89,7 @@ export class Cuts extends Glimpse {
   // Setter øynene i en høyde, uten å snu dem.
   raise(high) { const { game } = this; game.body.position.y += high - game.head.y; game.low = game.body.position.y; this.settle(); }
 
-  dispose() { this.clean(); super.dispose(); }
+  dispose() { this.clean(); this.reel?.dispose(); this.reel = null; super.dispose(); }
 
   hear(name, { x, y = 1.2, z }, level, reach) { this.game.sound.from(name, [x, y, z], { level, reach }); }
 }

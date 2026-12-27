@@ -7,6 +7,7 @@ import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
 import * as look from './flater.js';
 import { Finale } from './flukt.js';
+import { BoardFilm } from './tilskipet.js';
 import { loadJungle } from './jungel.js';
 import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
@@ -1142,7 +1143,10 @@ export class Quest {
   launch() {
     this.tempo.finish();
     this.game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
-    this.finale = new Finale(this.game);
+    this.finale = new BoardFilm(this.game, this.pod, () => {
+      this.game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
+      this.finale = new Finale(this.game, { seated: true });
+    });
   }
 
   // Husene der noe venter på deg akkurat nå.

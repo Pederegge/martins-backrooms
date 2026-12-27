@@ -1,0 +1,23 @@
+// Filmene som tas opp. begin kjører inne i siden og starter filmen, og list er ett sett valg per klipp: hvor kameraet står (eye),
+// hva det ser på (aim), hva som er skarpt (focus), hvor smalt det ser i grader (fov) og hvor stor linsa er i meter (lens). Det som mangler, tas fra spillet.
+// Funksjonene sendes som tekst, så de kan bare bruke det de får: filmen og V(x, y, z).
+const TOP = `
+  const c = T.game.quest.chapter; c.top.put(56, 30, Math.PI); c.top.jump(7, 20); c.top.hold(true); await T.run(1.5);
+  const { Raid } = await import('/verden/ufojakt.js'); const { seenTaken } = await import('/verden/hentet.js'); const b = T.game.bane;
+  class R extends Raid { get up() { return 21.5; } }
+  const r = new R(T.game, c.top.both, { low: 40, floor: (x, z) => Math.max(b.floorFor(x, z, 60), 30) }); r.ship(); r.spot.set(56, 37.5); r.again = false;
+  T.game.quest.finale = null; await real(3000); seenTaken(r, 37.8, () => {});`;
+
+export const FILMS = {
+  hentet: { jungle: true, begin: TOP, list: [
+    { fov: 34, lens: 0.09, aim: (f, V) => { const c = f.me.chimp; return V(c.x, c.ground + 1.1, c.z); }, ease: 7 },
+    { fov: 40, lens: 0.05 },
+  ] },
+  arena: { map: 'arena', begin: 'q.finale?.dispose(); q.finale = null; g.trip = null; q.tell();', list: [
+    { fov: 40, lens: 0.07, aim: (f, V) => { const c = f.outs[0].chimp; const [s, k] = f.way; return V(c.x + 0.25 * k, c.ground + 1, c.z - 0.25 * s); } },
+    { fov: 27, lens: 0.1, aim: (f, V) => { const c = f.outs[0].chimp; return V(c.x, c.ground + 0.9, c.z); } },
+    { fov: 32, lens: 0.05, aim: (f, V) => { const p = f.game.quest.fight.offering.cage.position; return V(p.x, p.y + 0.4, p.z); }, focus: (f, V) => { const p = f.game.quest.fight.offering.cage.position; return V(p.x, p.y + 0.4, p.z + 0.2); } },
+    { fov: 34, lens: 0.05 },
+  ] },
+  illusjon: { map: 'arena', begin: `q.finale?.dispose(); q.finale = null; g.trip = null; q.between = false; const { IllusionFilm } = await import('/verden/illusjonsfilm.js'); q.finale = new IllusionFilm(g, q.group, () => {});`, list: [] },
+};
