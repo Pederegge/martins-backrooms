@@ -1,5 +1,6 @@
 // Gjør et kart om til en verden i 3D.
 import * as THREE from 'three';
+import { inWardrobe } from './plantegning.js';
 import { SIZE, CELL, HEIGHT, HOLE, SEA, LID, GRASS, HOUSE, SAND, SHIP, LOBBY, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
 import { Light, lampGroup, FIRE, STEADY } from './lys.js';
 import { Motes } from './stov.js';
@@ -564,9 +565,9 @@ export async function buildWorld(bane, renderer) {
   const aboard = [bane.key, bane.looks].some((k) => ['romskip', 'kopiene'].includes(k)); // om bord er det lyst
   if (bane.key && !bane.sea && !aboard) {
     // Røyk som kryper langs gulvet. Den er tynn, og bare noen få skyer er nære nok til å bli tegnet samtidig.
-    // Foran portalene i lobbyen ville den lagt seg over tavlene med rekordene.
+    // Foran portalene i lobbyen ville den lagt seg over tavlene med rekordene, og i garderoben over speilet.
     const gates = bane.things.filter((t) => t.gate);
-    const free = (x, y) => bane.floorAt(x, y) && !bane.holeAt(x, y) && !bane.cornerAt(x, y) && !gates.some((t) => Math.abs(t.x - x) < 2 && Math.abs(t.y - y) < 2);
+    const free = (x, y) => bane.floorAt(x, y) && !bane.holeAt(x, y) && !bane.cornerAt(x, y) && !gates.some((t) => Math.abs(t.x - x) < 2 && Math.abs(t.y - y) < 2) && !(gates.length && inWardrobe(x, y));
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
       if (!free(x, y) || (x * 7 + y * 13 + ((x * y) % 5)) % 9 || (Math.floor(x / 2) + y) % 2) continue;
       const [cx, cz] = [(x + 0.5) * CELL, (y + 0.5) * CELL];

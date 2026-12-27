@@ -6,6 +6,7 @@
 import { ADMIN } from './familie.js';
 import { onFresh } from './friskt.js';
 import { note, noted } from './funn.js';
+import { anyLocked } from './laaser.js';
 import { isNew, wasHome } from './lagret.js';
 import { hasPlace, tell } from './oppgaver.js';
 import { CELL, COLUMNS, SHOWN } from './samlebok-bilder.js';
@@ -57,7 +58,7 @@ const OPEN_AIR = ['jungel', 'krone']; // jungelen når historien er ferdig
 // --- Hvem du har møtt ---
 
 export function met(id) {
-  if (TESTING) return true;
+  if (TESTING && !anyLocked()) return true; // på testdager er alt åpent
   const { side, pal } = figureOf(id) ?? {};
   if (side === 'bad') return STARTERS.includes(id) || noted(`mott-${id}`) || noted(`monster-${id}`);
   if (!pal) return Boolean(side);
@@ -148,7 +149,7 @@ export function paint(pen, id, x, y, size, { open = isFree(id) } = {}) {
   ink.globalCompositeOperation = 'copy';
   ink.drawImage(image, ...from, 0, 0, 256, 256);
   ink.globalCompositeOperation = 'source-atop';
-  ink.fillStyle = f.side === 'bad' ? '#3a2620' : 'rgba(9, 22, 18, .93)';
+  ink.fillStyle = f.side === 'bad' ? '#3a2620' : 'rgba(9, 22, 18, .8)';
   ink.fillRect(0, 0, 256, 256);
   pen.drawImage(scrap, x, y, size, size);
   return true;

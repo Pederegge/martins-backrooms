@@ -83,8 +83,17 @@ export class GatePanel {
     this.who = null;
   }
 
+  // Hvem som er med deg inn, og hvor mange det er plass til.
+  team() {
+    const { room } = this.game.together ?? {};
+    if (!room || room.alone) return '';
+    const names = [...room.people.keys()].map((seat) => room.nameOf(seat).toUpperCase());
+    return `YOU AND ${names.join(', ')}. ${names.length + 1} OF ${this.gate.mode.seats ?? 4} PLAYERS`;
+  }
+
   // Linjene for en modus. step går til den neste eller den forrige.
   lines(key) {
+    const { mode } = this.gate;
     const rows = [];
     const cycle = (list, now, by) => list[(Math.max(0, list.indexOf(now)) + by + list.length) % list.length];
     const figures = choicesFor(key).filter((f) => f.open);
@@ -93,12 +102,12 @@ export class GatePanel {
       rows.push({ name: 'PLAY AS', face: () => now().id, value: () => now().name, about: () => now().gift, step: (by) => { this.who = cycle(figures, now(), by).id; } });
     }
     const grade = () => LEVELS.find((l) => l.id === level());
-    rows.push({ name: 'LEVEL', value: () => grade().name, about: () => grade().about.toUpperCase(), step: (by) => setLevel(cycle(LEVELS, grade(), by).id) });
+    if (mode?.level !== false) rows.push({ name: 'LEVEL', value: () => grade().name, about: () => grade().about.toUpperCase(), step: (by) => setLevel(cycle(LEVELS, grade(), by).id) });
     if (key === 'duell') rows.push({ name: 'MAP', value: () => groundName(chosenGround()), about: () => '', step: (by) => chooseGround(cycle(KEYS, chosenGround(), by)) });
     if (inCompany()) return rows;
     for (const o of OPTIONS[key]) {
       const usual = () => (o.level ? livesOf(o.usual) : o.usual);
-      const list = () => [...new Set([...o.of, usual()])].sort((a, b) => a - b);
+      const list = () => (typeof o.usual === 'number' ? [...new Set([...o.of, usual()])].sort((a, b) => a - b) : o.of); // ord står i den rekkefølgen de er skrevet
       const now = () => own(key, o.key) ?? usual();
       rows.push({
         name: o.name, value: () => (o.say ? o.say(now()) : String(now())), about: () => (now() === usual() ? 'THE USUAL' : ''),
@@ -245,8 +254,8 @@ export class GatePanel {
       words(pen, row.value(), middle, about ? mid - 16 : mid, 52, '#ffffff', { align: 'center', weight: 900, room: face ? 330 : 440 });
       if (about) words(pen, about, middle, mid + 29, 27, '#ffc46a', { align: 'center', weight: 700, room: face ? 330 : 440 });
     });
-    const note = inCompany() ? 'WITH FRIENDS: THE USUAL RULES' : counts(key) ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO HIGH SCORE';
-    words(pen, note, DOTS / 2, TOP + rows.length * ROW + 16, 29, counts(key) ? '#8fa19e' : '#ffc46a', { align: 'center', weight: 700 });
+    const note = this.team() || (mode.level === false ? '' : counts(key) ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO HIGH SCORE');
+    words(pen, note, DOTS / 2, TOP + rows.length * ROW + 16, 29, counts(key) ? '#8fa19e' : '#ffc46a', { align: 'center', weight: 700, room: DOTS - 90 });
     const low = high - PLAY + 6;
     plate(40, low, 250, PLAY - 26, 34, at === 'back' ? '#ffd257' : '#33464a');
     words(pen, 'BACK', 165, low + (PLAY - 26) / 2, 50, at === 'back' ? '#11181a' : '#ffffff', { align: 'center' });

@@ -71,6 +71,8 @@ export class Disguise {
       if (!o.isSkinnedMesh || !geometry.index) continue;
       if (geometry.userData.body === undefined) {
         const above = o.skeleton.bones.map((bone) => { for (let p = bone; p; p = p.parent) if (p === top) return true; return false; });
+        // Bamsene har kragen i samme nett som øynene. Den sitter på brystet, men rett foran øynene dine.
+        if (o.name.endsWith('Øyne')) o.skeleton.bones.forEach((bone, k) => { if (bone.name === 'Bryst') above[k] = true; });
         const { skinIndex, skinWeight } = geometry.attributes;
         const part = new Uint8Array(skinIndex.count);
         for (let i = 0; i < part.length; i++) for (let k = 0; k < 4; k++) if (above[skinIndex.getComponent(i, k)] && skinWeight.getComponent(i, k) > 0.02) part[i] = 1;

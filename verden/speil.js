@@ -1,4 +1,4 @@
-// Speil som virker. Det store henger i lobbyen, og garderoben har sitt eget. Bare ett tegnes om gangen, se reflect i garderobe.js.
+// Speil som virker. Det store henger i lobbyen, og garderoben har sitt eget. De henger i hvert sitt rom, så bare ett tegnes om gangen.
 import * as THREE from 'three';
 import { CELL, HEIGHT } from './bane.js';
 import * as look from './flater.js';
@@ -103,6 +103,8 @@ export class Mirror {
       game.disguise.show();
       back.push(() => game.disguise.back());
     }
+    game.me?.slim(false);
+    back.push(() => game.me?.slim(true));
     const visitor = this.ghost > 0 && game.monsters?.[0];
     if (visitor) back.push(this.stand(visitor, room.localToWorld(new THREE.Vector3(eye.x + 0.65, 0, eye.z + 1)), room.rotation.y + Math.PI - 0.3));
     if (game.tag?.on) { game.tag.show(head, camera, true); back.push(() => game.tag.hide()); }
