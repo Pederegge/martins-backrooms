@@ -47,7 +47,8 @@ go({ vr: true, seed: 9 }, async (s, L) => {
     await s.run(10); const a = JSON.parse(await s.st());
     await s.ev(() => { T.vr.crawl(); T.each = (dt) => T.vr.crawling?.(dt); }); await s.run(20); await s.ev(() => { T.each = null; });
     const b = JSON.parse(await s.st()); await s.shot(`${D}/modus-${i}.png`);
-    const hjem = await s.ev(() => { const g = T.game, t = g.bane.things.find((t) => t.type === 'portal' && t.to === 'martins-kart' && !g.isShut(t)); if (!t) return null; return [(t.x + .5) * 2, (t.y + .5) * 2]; });
+    // Midt i en runde i Gun Ape PvP og Sandbox åpner portalen først når du har stått i den litt.
+    const hjem = await s.ev(() => { const g = T.game, t = g.bane.things.find((t) => t.type === 'portal' && t.to === 'martins-kart' && !g.isShut(t)) ?? g.quest.chapter?.home; if (!t) return null; return [(t.x + .5) * 2, (t.y + .5) * 2]; });
     let c = null; if (hjem) { for (let k = 0; k < 8 && await s.ev(() => !!T.game.trip || !!T.game.scare); k++) await s.run(2); await s.tp(...hjem); await s.run(10); c = JSON.parse(await s.st()); } else await s.out();
     // Du skal komme ut av den samme portalen som du gikk inn i.
     const back = !c || Math.hypot(c.h[0] - gate.at[0], c.h[2] - gate.at[1]) < 4.5;
