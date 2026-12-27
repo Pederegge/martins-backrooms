@@ -1,5 +1,5 @@
 // Et minne. Du tar opp noe en av vennene har mistet, og et øyeblikk er du tilbake i jungelen, med bein og alt.
-// Det er ettermiddag og sol mellom trærne, og du ser hvem den vennen er. Stemmen er din egen. Hvert minne er koselig først og litt trist til slutt.
+// Det er ettermiddag og sol mellom trærne, og du ser hvem den vennen er. Det du husker, står som tekst. Hvert minne er koselig først og litt trist til slutt.
 import * as THREE from 'three';
 import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
@@ -18,7 +18,7 @@ const DUSK = 0.1;       // sola står lavt
 const NIGHT = 0.8;
 const smooth = THREE.MathUtils.smoothstep;
 
-// Hvert minne: hvem det handler om, hvor de andre sitter, og når ordene kommer. talk er [sekund, lyd, tekst, sekunder].
+// Hvert minne: hvem det handler om, hvor de andre sitter, og når ordene kommer. talk er [sekund, tekst, sekunder].
 // gone er når de blir borte, og bare tingen ligger igjen der vennen satt.
 // play er det de gjør i minnet. Den kalles i hvert bilde med minnet, sekundene og tiden siden sist, etter at apene er flyttet på.
 const STORIES = {
@@ -26,7 +26,7 @@ const STORIES = {
   scarf: {
     who: 0, long: 8.8, gone: 6.1, // det første minnet, og da er du på vei ut. Det skal være over før du rekker å bli utålmodig
     sit: { 0: [0.06, -1.3], 2: [-1.0, -1.7], 1: [1.25, -1.75] }, // målt fra deg
-    talk: [[0.5, 'skjerf1', '“That’s Bo.\nMy big friend.”', 2.2], [2.9, 'skjerf2', '“I was cold.\nHe shared his scarf.”', 2.7], [6.4, 'skjerf4', '“Who takes care\nof Bo now?”', 2.1]],
+    talk: [[0.5, '“That’s Bo.\nMy big friend.”', 2.2], [2.9, '“I was cold.\nHe shared his scarf.”', 2.7], [6.4, '“Who takes care\nof Bo now?”', 2.1]],
     gives: [2.4, 5.4],      // Bo rekker deg enden av skjerfet
     play(r) {
       if (r.at(0.4)) r.owner.begin('beat', { length: 1.6 });
@@ -37,7 +37,7 @@ const STORIES = {
   flower: {
     who: 1, long: 15.6, gone: 13,
     sit: { 1: [0.06, -1.3], 0: [-1.15, -1.9], 2: [0.95, -1.75] },
-    talk: [[1.0, 'blomst1', '“That’s Kiki.\nShe gave me a flower.”', 3], [8.0, 'blomst2', '“I wanted to tell her\nsomething nice.”', 2.6], [10.9, 'blomst3', '“Then Pip fell\nout of a tree!”', 2], [13.3, 'blomst4', '“I never told her.”', 2]],
+    talk: [[1.0, '“That’s Kiki.\nShe gave me a flower.”', 3], [8.0, '“I wanted to tell her\nsomething nice.”', 2.6], [10.9, '“Then Pip fell\nout of a tree!”', 2], [13.3, '“I never told her.”', 2]],
     play(r, t, delta) {
       const [kiki, pip] = [r.owner, r.friend(2)];
       if (t < 10.3) { pip.up = true; pip.chimp.root.visible = false; }
@@ -71,7 +71,7 @@ const STORIES = {
     who: 2, long: 14.4, gone: 11.5,
     sit: { 2: [-0.12, -1.3], 1: [1.1, -1.7], 0: [-1.2, -1.8] },
     radio: [0.52, -1.62],
-    talk: [[1.0, 'briller1', '“That’s Pip.\nMy best friend.”', 2.8], [3.4, 'briller2', '“He can fix anything.”', 2.2], [6.8, 'briller3', '“But he sees nothing\nwithout his glasses.”', 3], [11.8, 'briller4', '“Hold on, Pip.\nI have them.”', 2.4]],
+    talk: [[1.0, '“That’s Pip.\nMy best friend.”', 2.8], [3.4, '“He can fix anything.”', 2.2], [6.8, '“But he sees nothing\nwithout his glasses.”', 3], [11.8, '“Hold on, Pip.\nI have them.”', 2.4]],
     play(r) {
       const pip = r.owner;
       if (r.at(0.6)) pip.begin('hop', { length: 1.8, low: true });
@@ -91,7 +91,7 @@ const STORIES = {
   door: {
     long: 10.2, you: { x: 31.9, z: 44.6 }, beam: { x: 30.2, z: 39.6 }, night: true,
     sit: { 1: [-4.6, -4.2], 0: [-4.2, -7.8], 2: [-1.0, -8.6] },
-    talk: [[0.9, 'dor1', '“She told me to run.”', 2], [5.4, 'dor2', '“So I ran.”', 1.8], [8.1, 'dor3', '“Not this time.”', 2]],
+    talk: [[0.9, '“She told me to run.”', 2], [5.4, '“So I ran.”', 1.8], [8.1, '“Not this time.”', 2]],
     play(r, t, delta) {
       const { game: { head, sound }, jungle: { uniforms: u }, story: { beam }, you } = r;
       r.ufo ??= new Ufo(r.world);
@@ -191,7 +191,7 @@ export class Recall extends Glimpse {
     super(game, STORIES[kind].long, done, { clear: true });
     note(`minne-${kind}`); // til samleboka
     Object.assign(this, { kind, story: STORIES[kind], waited: 0, said: 0, mates: [], music: STORIES[kind].night ? 'lobby' : 'hjem' });
-    game.sound.prepare('regn', 'klapp-2', 'kroppsfall', 'musikk-radio', 'skurr', 'straale', 'steg', 'stot', ...this.story.talk.map(([, name]) => `husk-${name}`));
+    game.sound.prepare('regn', 'klapp-2', 'kroppsfall', 'musikk-radio', 'skurr', 'straale', 'steg', 'stot');
     Promise.all([loadApes(), loadJungle(game.renderer)]).then(([file]) => { this.file = file; }).catch((error) => { console.error(error); this.waited = PATIENCE; });
   }
 

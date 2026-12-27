@@ -11,7 +11,7 @@ const HOLDS = 0.9;                // sekunder hånda må ligge der
 const [ANSWER, CALLS, ASKS] = [1.1, 2, 3.6]; // sekunder etter klappingen: ett klapp, et rop, og hva du kan gjøre
 const FAR = 16;                   // så langt unna høres svaret ut, i meter
 const TELLS = [3.5, 30];          // sekunder ved steinen før du får vite at du kan klappe, og til neste gang
-const VOICE = ['rop-bo', 'rop-kiki', 'rop-pip']; // etter nummeret i FRIENDS
+const VOICE = ['apeop-bo', 'apeop-kiki', 'apeop-pip']; // etter nummeret i FRIENDS
 
 export class Stone {
   // lost er vennene det gjelder, og den første er den du kan hente nå. claps er klappingen din, se klapp.js.

@@ -137,7 +137,7 @@ export class Copies {
     friends.stay = LEADS;
     friends.scares = () => this.hunters.map((c) => c.hunter);
     if (Math.random() < 0.3) quest.addItem('liv', V(27 * CELL + 1, 0.55, 19 * CELL + 1));
-    game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', 'straale', 'loft', 'kroppsfall', 'klapp-2', 'rop-bo', ...WORDS); // så de er klare
+    game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', 'straale', 'loft', 'kroppsfall', 'klapp-2', 'apeop-bo', ...WORDS); // så de er klare
     prepare().catch(() => {}); // sier fra selv hvis den mangler
     bane.freeze();
     loadApes().then((file) => { if (!this.gone) this.fill(file); }).catch((error) => { console.error(error); game.onTrouble(error); });
@@ -338,7 +338,7 @@ export class Copies {
     const at = [b.middle.x, 0.9, b.middle.z];
     const copy = !b.real;
     const odd = copy && room.i < 2;
-    game.sound.from('rop-bo', at, { level: 0.7, rate: odd ? 0.72 : 1, reach: 3 });
+    game.sound.from('apeop-bo', at, { level: 0.7, rate: odd ? 0.72 : 1, reach: 3 });
     if (odd && room.i) game.sound.from('hvisking', at, { level: 0.8, rate: 0.8, reach: 2 });
     if (room.i) return;
     if (copy) { this.pretend(b); return; }
@@ -398,7 +398,7 @@ export class Copies {
     const t = clap.time - THINKS;
     if (!clap.times) {
       // Han kjenner deg igjen, og løfter hånda.
-      if (t >= 0 && !clap.done) { clap.done = 1; game.sound.from('rop-bo', [middle.x, 1, middle.z], { level: 1.4, reach: 5 }); }
+      if (t >= 0 && !clap.done) { clap.done = 1; game.sound.from('apeop-bo', [middle.x, 1, middle.z], { level: 1.4, reach: 5 }); }
       const up = THREE.MathUtils.smoothstep(t, 0, 0.5) * (1 - THREE.MathUtils.smoothstep(t, RAISED, RAISED + 0.5));
       ape.update(delta, game.head, { look: game.head, mood: 'happy', hands: up > 0.02 ? { L: ape.spot(0.36 * s, (0.4 + 0.95 * up) * s, 0.2 * s) } : null });
       if (t > RAISED + 0.5) b.clap = null;
