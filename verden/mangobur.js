@@ -86,6 +86,20 @@ function field() {
 
 const [NARROW, SOFT] = [3.4, 0.85]; // bredden på lyset rundt buret i meter, og styrken
 
+// Mango flyr aldri rett mot en vegg: er stoppet bak et hjørne, venter den der du må svinge. to er stoppet, og there er der Mango setter seg.
+export function leadTo(tour, to, there) {
+  const { game: { head }, quest: { bane }, game } = tour;
+  const sees = ({ x, z }) => [-0.35, 0.35].every((o) => !bane.wallsBetween(head.x + o, head.z + o, x + o, z + o) && !bane.wallsBetween(head.x + o, head.z - o, x + o, z - o));
+  let goal = there;
+  if (!sees(to)) {
+    const cell = (p) => ({ x: Math.floor(p.x / CELL), y: Math.floor(p.z / CELL) });
+    const way = route(bane, cell(head), cell(to)).map(([x, y]) => ({ x: (x + 0.5) * CELL, z: (y + 0.5) * CELL }));
+    const seen = way.filter(sees).at(-1) ?? way[1];
+    if (seen) goal = (tour.turn ??= V()).set(seen.x, HEIGHT, seen.z);
+  }
+  game.beckon = goal;
+}
+
 export class MangoCage {
   constructor(quest) {
     const { game, lobby } = quest;
@@ -297,19 +311,7 @@ export class MangoCage {
     tell(game, name);
   }
 
-  // Mango flyr aldri rett mot en vegg: er stoppet bak et hjørne, venter den der du må svinge. to er stoppet, og there er der Mango setter seg.
-  guide(to, there) {
-    const { game: { head }, quest: { bane }, game } = this;
-    const sees = ({ x, z }) => [-0.35, 0.35].every((o) => !bane.wallsBetween(head.x + o, head.z + o, x + o, z + o) && !bane.wallsBetween(head.x + o, head.z - o, x + o, z - o));
-    let goal = there;
-    if (!sees(to)) {
-      const cell = (p) => ({ x: Math.floor(p.x / CELL), y: Math.floor(p.z / CELL) });
-      const way = route(bane, cell(head), cell(to)).map(([x, y]) => ({ x: (x + 0.5) * CELL, z: (y + 0.5) * CELL }));
-      const seen = way.filter(sees).at(-1) ?? way[1];
-      if (seen) goal = (this.turn ??= V()).set(seen.x, HEIGHT, seen.z);
-    }
-    game.beckon = goal;
-  }
+  guide(to, there) { leadTo(this, to, there); }
 
   // Det Mango viser deg, våkner i mørket.
   light(at) { if (this.quest.dusk) this.quest.dusk.shows = at; }

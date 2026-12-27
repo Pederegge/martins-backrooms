@@ -25,7 +25,8 @@ import { Hunter, CHOICES } from '../monstre/jeger.js';
 import { Voice } from '../monstre/stemme.js';
 import { shuffled } from './smaatt.js';
 import { Blackout } from './kopimorke.js';
-import { HandMarks, trail } from './haandmerker.js';
+import { HandMarks, along, trail } from './haandmerker.js';
+import { route } from './etterlatt.js';
 
 const GATE = { x: 16, y: 21 };
 const START = { x: 16, y: 27, turn: 0 };
@@ -48,7 +49,9 @@ const LOUD = 3.2;        // så høyt den snakker når den er ute
 const BO = FRIENDS[0];   // han sitter i alle rommene. Pip er med fra øya
 const HEARS = 9;         // så nær rommet må du stå for at de hører deg klappe
 const [THINKS, BEAT] = [0.55, 0.42]; // sekunder før de klapper tilbake, og mellom klappene
-const PUZZLED = 25;      // sekunder foran burene før du får høre hvordan du finner ham
+const [CLUE, PUZZLED] = [18, 80]; // sekunder foran burene før Pip sier hva du kan se etter, og før Mango røper klappingen
+const CLUES = ['Count arms and heads!', 'Count eyes and hands!', 'Wave! Who copies you?']; // ett til hvert rom
+const STEPS = 4;         // ruter mellom hvert spor etter Bo
 const RAISED = 3;        // så lenge holder Bo hånda oppe
 const JOY = 0.9;         // så lenge er han fri før strålen kommer
 const [HIGH, GONE] = [0.75, 2.8]; // så høyt henger han mens Pip jobber, og så lenge varer det når ingen stopper strålen
@@ -146,6 +149,7 @@ export class Copies {
     // Håndmerkene til Bo på gulvet mot døra til hvert rom. De neste kommer når han er flyttet dit.
     this.hands = ROOMS.map((r) => new HandMarks(game, this.group, trail(...r.trail)));
     this.hands.forEach((h, i) => { h.mesh.visible = i === 0; });
+    this.track(0, bane.start());
     this.beam = new Beam(this.group, 0.8);
     // Vennen fra øya kom hit rett før deg, og løper foran inn i hallen.
     const friends = this.friends = quest.friends = new Friends(quest, { 2: [33.9, 49] }, { home: { ...LEADS, r: 2.6 }, ids: [2] });
@@ -343,6 +347,7 @@ export class Copies {
     if (far < 8.5 && !room.met && !this.bane.wallsBetween(head.x, head.z, room.centre.x, room.centre.z)) { room.met = true; game.say(room.hint, 4); }
     // Finner du ikke ut hvem som er ekte, kommer Mango på knepet dere har sammen.
     if (room.met && !room.done && far < 8.5) room.puzzled = (room.puzzled ?? 0) + delta;
+    if (room.puzzled > CLUE && !room.clued && !game.note.visible) { room.clued = true; talk(game, this.friends.mates[0], CLUES[room.i], 'undring'); }
     if (room.puzzled > PUZZLED && !room.asked && !game.note.visible) { room.puzzled = 0; game.say(game.inVR ? 'Clap twice!\nOnly Bo will wave.' : 'Press K twice to clap!\nOnly Bo will wave.', 5); }
     if (this.quest.claps?.twice && far < HEARS && !room.done) this.clapped(room);
     // Bare den du står nærmest, snakker. Ellers sier de alt i munnen på hverandre.
@@ -607,13 +612,22 @@ export class Copies {
     }
   }
 
+  // Sporene etter Bo går hele veien fra der du er, og fram til rommet han sitter i.
+  track(i, from) {
+    const [x, y] = ROOMS[i].middle;
+    const way = route(this.bane, { x: from.x, y: from.y }, { x, y });
+    if (way.length) this.hands[i].show([...trail(...ROOMS[i].trail), ...along(this.bane, way, ['bo', 'bo'], STEPS)]);
+  }
+
   // Dørene mellom rommene.
   open(room) {
     if (room.opening) return;
     room.opening = true;
     room.gate.visible = false;
-    this.hands[room.i].mesh.visible = true;
     this.edge(room.door, false);
+    const [x, y] = ROOMS[room.i - 1].middle;
+    this.track(room.i, { x, y });
+    this.hands[room.i].mesh.visible = true;
     this.game.sound.from('port', room.gate.position.toArray(), { level: 0.8, reach: 8 });
     this.friends.refresh();
     for (const c of this.loose) c.hunter = Object.assign(this.walker(c.ape, c.hunter.choices.chase), { state: c.hunter.state, choices: c.hunter.choices, lair: c.hunter.lair, wait: c.hunter.wait });

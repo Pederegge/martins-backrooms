@@ -14,6 +14,7 @@ const SEEKS = 7.5;              // og så langt ser den når den leter og ikke v
 const FEEL = 1.7;               // nærmere enn dette merker den deg uansett, hvis det ikke er en mur mellom dere
 const WALK = 1.05;
 const REACHES = 14;             // så langt fra tårnet leter en lyskaster etter deg
+const BULB = 0.6;              // så nær lampa i tårnet må en kokosnøtt komme for å knuse den
 const START = 1;                // så lenge brøler den før den løper, så du får et forsprang
 const [YELLOW, RED] = [new THREE.Color(1, 0.72, 0.25), new THREE.Color(1, 0.07, 0.03)];
 
@@ -131,6 +132,9 @@ export class Watch extends Guard {
     this.heading = Math.atan2(this.route[this.next][0] - this.x, this.route[this.next][1] - this.z);
     this.fan.mesh.visible = true;
   }
+
+  // Går av vakt for godt.
+  leaves() { this.off = true; this.state = 'borte'; this.strength = 0; this.root.visible = this.fan.mesh.visible = false; }
 
   get mad() { return this.state === 'alarm' || this.state === 'stikk'; }
 
@@ -311,10 +315,10 @@ export class Beam {
   dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
 }
 
-// En lyskaster på et tårn. Lyset går rolig fra sted til sted og venter litt på hvert.
+// En lyskaster på et tårn. Lyset går rolig fra sted til sted og venter litt på hvert. En kokosnøtt i lampa slukker den for godt.
 export class Lamp {
   constructor(group, ground, { at, high = 5.6, path, radius = 2.7, speed = 2.6 }) {
-    Object.assign(this, { path, radius, speed, next: 1, wait: 1 });
+    Object.assign(this, { path, radius, speed, next: 1, wait: 1, broken: false });
     this.top = new THREE.Vector3(at[0], ground(...at) + high, at[1]);
     this.spot = new THREE.Vector3(path[0][0], 0, path[0][1]);
     this.pool = new Glow(group, ground, 0.28);
@@ -326,12 +330,29 @@ export class Lamp {
     group.add(this.head);
   }
 
+  // Det kokosnøttene treffer. aimed er om det var lampa du så på da du kastet, og ikke vakten under den.
+  target(forward, onHit) {
+    const { top } = this;
+    const way = new THREE.Vector3();
+    return {
+      position: top, radius: BULB, lamp: this,
+      aimed: (from) => {
+        way.copy(top).sub(from);
+        const rise = Math.atan2(way.y, Math.hypot(way.x, way.z));
+        const looks = Math.asin(clamp(forward.y, -1, 1));
+        return Math.abs(looks - rise) < Math.max(0.12, rise * 0.45);
+      },
+      hit: (speed) => { if (!this.broken) { this.broken = true; onHit(this, speed); } },
+    };
+  }
+
   reset() { this.next = 1; this.wait = 1; this.spot.set(this.path[0][0], 0, this.path[0][1]); }
 
   // Svarer med hvor tydelig du står i lyset.
   // Mens alarmen går, leter de nærmeste tårnene der de tror du er. Lyset går saktere enn du løper, så du kan komme deg ut av det.
   update(delta, head, { bane, hidden, alarm = false, known = head, off = false }) {
     const { spot } = this;
+    off ||= this.broken;
     alarm = alarm && Math.hypot(known.x - this.top.x, known.z - this.top.z) < REACHES;
     const [x, z] = alarm ? [known.x, known.z] : this.path[this.next];
     const far = Math.hypot(x - spot.x, z - spot.z);

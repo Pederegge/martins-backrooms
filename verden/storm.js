@@ -332,7 +332,7 @@ export class Ride {
     if (gun.owned || this.dead) return;
     const { warship } = this;
     if (!this.raftAt) {
-      if (warship.at) { if (warship.freed) { this.raftAt = { ...warship.at, near: false, deep: 1 }; this.roar = 0; } } // kassen flyter opp der skipet gikk ned
+      if (warship.at) { if (warship.freed) { this.raftAt = { ...warship.at, near: false, deep: 1 }; this.roar = 0; game.say('All their ships are gone.', 2.5); } } // kassen flyter opp der skipet gikk ned
       else if (this.kraken.root.visible) this.float(Math.min(RAFT.first, this.z - 55));
       return;
     }
@@ -704,7 +704,7 @@ export class Ride {
     else this.steer(delta);
     const { gas } = this.boat.parts;
     gas.root.rotation.x += (-0.65 - gas.root.rotation.x) * Math.min(1, delta * 4);
-    this.speed += ((this.wave ? 5 : SPEED * (1 - 0.45 * this.warship.slow)) * (this.safe > SAFE - 0.5 ? 0.6 : 1) - this.speed) * Math.min(1, delta * 0.8);
+    this.speed += ((this.wave ? 5 : SPEED * (1 - 0.72 * this.warship.slow)) * (this.safe > SAFE - 0.5 ? 0.6 : 1) - this.speed) * Math.min(1, delta * 0.8);
     this.z -= this.speed * delta;
     const push = (this.knock ?? 0) * (1 - Math.exp(-delta * 7));
     this.knock = (this.knock ?? 0) - push;
@@ -856,7 +856,7 @@ export class Ride {
       this.sound.from('blekkbrol', [bx, 10, bz], { level: 3, reach });
       this.sound.from('armslag', [bx, 0, bz], { level: 2.4, reach: reach * 0.8 });
       game.shudder(0.8, 700);
-      game.say('What is THAT?!', 2.5);
+      game.say('It attacks the navy!', 3);
       this.roar = 3;
     }
     // Den svømmer ved siden av båten, litt foran, så du ser den uten å snu deg.
@@ -873,7 +873,7 @@ export class Ride {
     a.across += (a.side - a.across) * Math.min(1, delta * 0.55); // den svømmer rolig over, foran båten
     const at = v.set(this.home.x + this.side * 0.45 + a.across * 24 + (1.5 + 1.5 * this.part) * Math.sin(this.time * 0.8), 0, this.z - AWAY).clone();
     const held = warship.at ? warship.held : 0;
-    if (held) { at.x = mix(at.x, warship.at.x - 9, held); at.z = mix(at.z, warship.at.z - 25, held); a.wait = Math.max(a.wait, 5); } // først skipet, så deg
+    if (held) { at.x = mix(at.x, warship.at.x - 9, held); at.z = mix(at.z, warship.at.z - 28, held); a.wait = Math.max(a.wait, 5); } // først skipet, så deg
     at.y = LEVEL - 27 * BIG * (1 - a.up) + (heightAt(at.x, at.z, 2) - LEVEL) * 0.7;
     if (!this.monsterAt || a.up < 0.12) this.monsterAt = at.clone();
     this.monsterAt.x += (at.x - this.monsterAt.x) * Math.min(1, delta * 1.5);

@@ -62,8 +62,9 @@ window.Robot = (kind) => {
     if (s === 'sverd') { if (near(33, 33, 1.5)) { T.keys(); face(dt, 33, 33); } else go(dt, 33, 33); return; }
     const item = q.items.find((i) => !i.taken && ['sverddel', 'blaster', 'liv', 'evne', 'bue', 'skjold'].includes(i.kind) && (i.kind !== 'liv' || q.lives < 7));
     if (item && s !== 'slag') { go(dt, item.home.x, item.home.z, false); return; }
-    if (s === 'slag') { R.fight(dt); return; }
-    if (s === 'valg') { // Kiki henger der til de tre festene er knust
+    const chained = s === 'slag' && q.fight?.chained && !alive().some((m) => near(m.hunter.x, m.hunter.z, 4)); // festene skal ned også mens vaktene kommer
+    if (s === 'slag' && !chained) { R.fight(dt); return; }
+    if (s === 'valg' || chained) { // Kiki henger der til de tre festene er knust
       const a = q.fight.offering.left?.[0];
       if (!a) { T.keys(); return; }
       if (!near(a.x, a.z, 1.3)) { go(dt, a.x, a.z, false); return; }

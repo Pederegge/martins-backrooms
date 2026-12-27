@@ -229,6 +229,7 @@ export class FightGame extends ScareGame {
     const high = tall > 0.1 && over > -0.02 || tall > 0.6 && over > -0.16;
     const rising = able && sword.way.y > 0.55 * sword.way.length();
     const what = might.load(delta, { down: able && this.loading, sword, high, rising, storm: strong, vr: this.inVR });
+    this.teachSwing(delta, able, this.loading);
     if (might.charge > 0.12) {
       sword.flash = Math.max(sword.flash, 0.4 * might.charge);
       this.thrill = (this.thrill ?? 0) - delta;
@@ -245,7 +246,7 @@ export class FightGame extends ScareGame {
       if (strong && !this.thundered) this.say?.(this.inVR ? 'Point it at the sky!' : 'Keep holding!', 1.8);
       else if (taught[what]++ < 3) this.say?.(gold ? (this.inVR ? 'Swing to throw!' : 'Let go to throw!') : (this.inVR ? 'Swing!' : 'Let go!'), 1.4);
     }
-    else if (what === 'ring') this.spin();
+    else if (what === 'ring') { this.swings = (this.swings ?? 0) + 1; this.spin(); }
     else if (what === 'lyn') { this.thundered = true; this.storm(); }
     else if (what === 'bølge') {
       const way = v.copy(this.forward).setY(0).normalize().clone();
@@ -676,7 +677,8 @@ export class FightGame extends ScareGame {
         m.voice.once('spytt', 1);
         continue;
       }
-      const from = (m.figure.bones.HåndL ?? m.figure.bones.Hode).getWorldPosition(new THREE.Vector3());
+      const from = this.gunner.muzzle(m) ?? (m.figure.bones.HåndL ?? m.figure.bones.Hode).getWorldPosition(new THREE.Vector3());
+      this.spark(from, 6);
       blaster.send(from, this.head.clone().sub(from), false, undefined, undefined, 0, { who: m });
       m.voice.once('plasma', 1, undefined, 0.55);
     }
@@ -1240,10 +1242,33 @@ export class FightGame extends ScareGame {
     this.say?.('Now it is angry!', 2.5);
   }
 
+  // Skytteren holder blasteren sin, og mister den når han faller. Se skytter.js.
+  gunners(delta) {
+    const { gunner, bane, quest } = this;
+    const prize = gunner.fall && quest?.items?.find((i) => i.kind === 'blaster' && !i.taken);
+    const what = gunner.update(delta, this.monsters, this.head, { floor: (x, z) => bane.groundAt?.(x, z) ?? 0, bring: prize ? ({ x, y, z }) => quest.move(prize, x, y, z) : null });
+    if (what === 'mistet') this.flat('klikk', 0.8, 0.5);
+  }
+
+  // Viser hvordan man lader sverdet, til du har fått det til to ganger. Knappen lyser på hånden din mens du ikke holder den inne.
+  teachSwing(delta, able, down) {
+    if (!this.inVR || !this.arena || (this.swings ??= 0) >= 2) return;
+    this.unswung = able ? (this.unswung ?? 0) + delta : 0;
+    if (!able || this.unswung > 40) return;
+    this.stoops = Math.max(0, (this.stoops ?? 0) - delta); // ligger det et spyd foran deg, er det det du skal lære nå
+    if (!down) { if (this.unswung > 2 && !this.stoops) this.keyshow?.need('trigger', 'R'); return; }
+    this.advise('hold', 'Keep holding\nuntil it rings!', 2);
+  }
+
   // Spydet eller saga som ligger på bakken: venstre hånd tar det opp og kaster det. På skjermen trykker du T.
   handleLoose(delta, hands) {
     const { loose } = this;
-    if (this.arena && loose.things.some((t) => t.long && t.down && !t.thrown && Math.hypot(t.hold.position.x - this.head.x, t.hold.position.z - this.head.z) < 1.8)) this.advise('spyd', this.inVR ? 'Grab the spear.\nThrow it!' : 'T: take the spear', 3);
+    if (this.arena && loose.things.some((t) => t.long && t.down && !t.thrown && Math.hypot(t.hold.position.x - this.head.x, t.hold.position.z - this.head.z) < 1.8)) {
+      this.advise('spyd', this.inVR ? 'Reach down with your\nleft hand. Grab the spear!' : 'T: take the spear', 4);
+      this.stoops = 0.5;
+      if ((this.speared ?? 0) < 2 && !loose.held) this.keyshow?.need(this.graspKey('L'), 'L'); // knappen lyser på hånden til du har gjort det to ganger
+    }
+    loose.shine(delta, this.arena && (this.speared ?? 0) < 4 ? this.head : null);
     for (const m of this.monsters) m.fetch = !m.armed && m.away <= 0 && m.hunter.stun <= 0 ? loose.wanted(m) : null;
     if (!loose.things.length) { loose.gripped = this.gripping.L; this.pressed = false; return; }
     const alive = this.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0);
@@ -1252,8 +1277,8 @@ export class FightGame extends ScareGame {
       targets: alive.filter((m) => !this.bane.wallsBetween(this.head.x, this.head.z, m.hunter.x, m.hunter.z)).map((m) => (m.opened > 0 ? m.weak.clone() : new THREE.Vector3(m.hunter.x, m.root.position.y + 0.8 * m.kind.size, m.hunter.z))),
     });
     this.pressed = false;
-    if (what === 'tatt') { this.shudder(0.7, 90, 'L'); this.flat('klikk', 0.5, 0.8); this.advise('kast', this.inVR ? 'Throw it!' : 'T: throw it!', 2.5); }
-    if (what === 'kastet') { this.flat('sving', 0.8, 0.8); this.shudder(0.8, 120, 'L'); }
+    if (what === 'tatt') { this.shudder(0.7, 90, 'L'); this.flat('klikk', 0.5, 0.8); this.advise('kast', this.inVR ? 'Swing your arm\nand let go!' : 'T: throw it!', 3.5); }
+    if (what === 'kastet') { this.speared = (this.speared ?? 0) + 1; this.flat('sving', 0.8, 0.8); this.shudder(0.8, 120, 'L'); }
     loose.fly(delta, (from, to) => {
       if (this.huge?.shot(from, to, { mine: true, kind: 'spyd', size: 0.25, heavy: 1.2, at: to, way: v.copy(to).sub(from).normalize().clone() }, passes)) { this.spark(to, 40); this.shudder(1, 200); return true; }
       for (const m of alive) {

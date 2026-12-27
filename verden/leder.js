@@ -6,6 +6,7 @@ import { FRIENDS, Mate } from './apeliv.js';
 import { tell } from './fortell.js';
 import { CURTAIN, LOG } from './jungel.js';
 import { solid } from './kosmos.js';
+import { FACING, SOFT, SUN } from './sitteplass.js';
 import { gap, roll } from './smaatt.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 
@@ -113,6 +114,22 @@ export class Friend extends Mate {
     const palm = from.lerp(act.at, far * (1 - pat));
     const [side, other] = this.at(0.2, 0.5, 0).distanceTo(act.at) < this.at(-0.2, 0.5, 0).distanceTo(act.at) ? ['L', 0.12] : ['R', -0.12];
     return { look: Math.sin(act.time * 1.3) > -0.2 ? eye : act.at, mood: 'happy', hands: { [side]: this.at(other, 0.35, 0.2).lerp(palm, smooth(act.time, 0, 0.4)) } };
+  }
+
+  // Sitter i saccosekken sin og ser på solnedgangen. Av og til ser den på deg eller den ved siden av. act.at er plassen.
+  lounge(delta, act, eye) {
+    const { chimp } = this;
+    act.held = true;
+    const go = Math.min(1, delta * 6);
+    chimp.x += (act.at.x - chimp.x) * go;
+    chimp.z += (act.at.z - chimp.z) * go;
+    chimp.ground += (act.at.h + SOFT + 0.012 * Math.sin(1.5 * this.time) - chimp.ground) * go;
+    act.wait = (act.wait ?? 3 + 2 * this.id) - delta;
+    if (act.wait < 0) { act.glances = !act.glances; act.wait = act.glances ? 1.6 : 7 + 5 * Math.random(); }
+    this.swing(delta, FACING, 5);
+    const off = Math.atan2(eye.x - chimp.x, eye.z - chimp.z) - FACING;
+    const seen = gap(eye, chimp) < 5 && Math.cos(off) > -0.3; // den vrir ikke hodet helt rundt
+    return { look: act.glances && seen ? eye : new THREE.Vector3(chimp.x + 40 * SUN.x, chimp.ground + 5, chimp.z + 40 * SUN.z), mood: 'cosy' };
   }
 
   // Vinker deg med seg, med hele armen.

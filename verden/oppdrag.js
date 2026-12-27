@@ -22,7 +22,6 @@ import { PLACES, cageMango, isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { LeftBehind } from './etterlatt.js';
 import { Claps } from './klapp.js';
-import { WindowApes } from './vindusaper.js';
 import { FarCalls } from './aperop.js';
 import { Chase } from './jaktkiki.js';
 import { Help } from './hjelp.js';
@@ -41,6 +40,7 @@ import { Hidden } from './gjemt.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
 import { Friends } from './venner.js';
+import { SmallTalk } from './smaaprat.js';
 import { hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
 import { CHAINS, HIDDEN, isBonus, isSecret } from './skjult.js';
@@ -177,9 +177,8 @@ export class Quest {
     if (!(this.table && this.started)) this.tempo.key = null;
     this.chapter?.leave();
     this.chapter = null;
-    this.fakes?.dispose();
     this.seized?.dispose();
-    this.fakes = this.calls = this.seized = null;
+    this.calls = this.seized = null;
     if (this.fight) this.fight.dispose(); else this.friends?.dispose();
     this.friends = null;
     this.dusk?.dispose();
@@ -280,9 +279,8 @@ export class Quest {
     this.houses = this.houses.filter((h) => !bane.things.some((t) => t.type === 'portal' && inHouse(h, t.x, t.y)));
     this.shuffle();
     if (this.table && this.left > 0) this.raiseField();
-    this.traces = (bane.key === 'martins-kart' ? this.table && !wasHome() : ['havet', 'bum'].includes(bane.key)) ? new LeftBehind(this, bane) : null; // hjemme igjen er det ingen å lete etter
+    this.traces = (bane.key === 'martins-kart' ? this.table && !wasHome() : ['havet', 'bum', 'ruinbyen'].includes(bane.key)) ? new LeftBehind(this, bane) : null; // hjemme igjen er det ingen å lete etter
     this.traces?.addTo(this.group);
-    this.fakes = bane.key === 'bum' ? new WindowApes(this) : null;
     this.calls = ['martins-kart', 'bum', 'oya'].includes(bane.key) && !wasHome() ? new FarCalls(this) : null;
     this.dusk = this.lobby && isNew() ? new Dusk(this) : null; // første gang er lobbyen mørk
     this.unease = this.lobby && this.table ? new Unease(this) : null;
@@ -409,7 +407,7 @@ export class Quest {
     Object.assign(this, { key: a.key, core: a.core, left: a.left, started: a.started, nearExit: 0, wasDay: false });
     game.relock(a.opened);
     game.keepSkills?.(a.skills, a.waiting);
-    const waves = Math.max(0, (this.fight?.wave ?? 0) - 1); // i arenaen er bølgene du har slått, slått, og da er sverdet ditt også
+    const waves = this.fight?.beaten ?? 0; // i arenaen er bølgene du har slått, slått, og da er sverdet ditt også
     if (a.sword && !this.fight?.wave) game.resetSword?.(a.sword);
     // Ekstra liv kommer ikke tilbake, ellers kunne man hente det samme om og om igjen.
     for (const item of this.items) if (item.kind !== 'liv' && item.kind !== 'nugget') this.show(item);
@@ -484,7 +482,7 @@ export class Quest {
   greet() {
     if (this.begun && !this.chapter && !this.fight) return;
     const goal = this.chapter?.hello ?? {
-      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage ? 'The story starts here!\nOut that door.' : '',
+      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage && !this.way.home ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: this.fight?.wave ? 'Get ready!' : 'Pull out the sword.',
       havet: 'Is Kiki down here?\nLet us look around!',
@@ -871,7 +869,7 @@ export class Quest {
     for (const [left, when, what] of [[2, 0.12, 'The sun is going down.'], [1, 0.42, game.bears ? 'The bears change at night.\nKeep your distance!' : null]]) {
       if (this.wasDay !== left || low < when) continue;
       this.wasDay = left - 1;
-      if (what && !this.late) game.say(what, 4.5);
+      if (what && !this.late && !(this.core && left === 2)) game.say(what, 4.5);
     }
     // Er du helt ny, får du finne den første nøkkeldelen i fred, og litt pusterom etter hver del og hver gang du er tatt.
     if (this.table && !this.single && !wasHome()) {
@@ -911,8 +909,8 @@ export class Quest {
     signIn(game, delta);
     this.outfit.update(delta);
     if (!this.seized?.flees) this.traces?.update(delta); // ingen minner midt i jakten
-    this.fakes?.update(delta);
     this.calls?.update(delta);
+    if (!this.opening) (this.small ??= new SmallTalk(this)).update(delta);
     this.seize(delta);
     this.help.update(delta);
     this.card?.update();
@@ -930,7 +928,7 @@ export class Quest {
     const { chapter } = this;
     if (chapter) return chapter.found ?? chapter.stage === 'båt';
     if (this.fight) return this.fight.done;
-    if (this.dive) return this.dive.found.size >= this.dive.many;
+    if (this.dive) return this.dive.ready;
     if (this.table) return this.key;
     return this.core && !this.missing;
   }
@@ -1086,6 +1084,7 @@ export class Quest {
       else if (item.kind === 'bue') game.gainBow?.();
       else {
         this.core = true;
+        game.world.sun?.fall?.(true); // med kjernen i hånden er det plutselig natt
         game.unlock();
         game.say('You have the core!\nFind the portal.', 5);
         this.help.show();
