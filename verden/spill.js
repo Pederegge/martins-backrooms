@@ -710,10 +710,11 @@ export class Game {
   }
 
   // Viser en beskjed foran spilleren. \n gir ny linje.
-  say(text, seconds = 3) {
-    if (!text || this.mate.holds(text, seconds)) return;
+  // who er vennen som sier det mens Mango sitter i buret: 'pip', 'bo' eller 'kiki'.
+  say(text, seconds = 3, who = null) {
+    if (!text || this.mate.holds(text, seconds, who)) return;
     this.mate.saying = text;
-    if (this.mate.tell(this.notePen, voiceOf(text, this))) this.showNote(seconds);
+    if (this.mate.tell(this.notePen, voiceOf(text, this, who))) this.showNote(seconds);
     else this.sayPlain(text, seconds);
   }
 
@@ -789,7 +790,6 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.veil.visible = false;
-    this.quest.way?.wake();
     if (this.quest.lobby) this.quest.finale = new Waking(this);
     else this.up();
   }
@@ -799,7 +799,7 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.endTrip();
-    this.place(this.quest.way?.stands ?? this.bane.start()); // første gang står du nær døra, se utdratt.js
+    this.place(this.quest.way?.stands ?? this.bane.start()); // første gang står du foran buret, se mangobur.js
     // Du ser samme vei som du gjorde på bordet, også om hodet er vridd i stua.
     if (this.inVR) {
       const look = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -1454,7 +1454,7 @@ export class Game {
       x += (ox / d) * (reach - d);
       z += (oz / d) * (reach - d);
     };
-    const walls = this.bane.wallsAt?.(x, z, this.head.y) ?? [];
+    const walls = [...this.bane.wallsAt?.(x, z, this.head.y) ?? [], ...this.quest?.way?.fences ?? []]; // buret og feltet i døra i lobbyen
     for (let round = 0; round < 2; round++) {
       for (let j = cz - 1; j <= cz + 2; j++) {
         for (let i = cx - 1; i <= cx + 2; i++) {

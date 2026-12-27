@@ -13,7 +13,6 @@ import { Bananas } from './frukt.js';
 import { Explorers } from './utforskere.js';
 import { beat, clock, giveBack, setAside, tensionOf } from './moduser.js';
 import { enter, openList } from './toppliste.js';
-import { livesOf } from './nivaa.js';
 import { livesIn } from './valg.js';
 
 // Slik ser etasjene ut etter tur.

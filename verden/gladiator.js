@@ -13,7 +13,6 @@ import { Meal } from '../monstre/sluk.js';
 import { Colossus } from '../monstre/kjempekamp.js';
 import { Deep } from '../monstre/blekkampen.js';
 import { KINDS } from '../monstre/monster.js';
-import { livesOf } from './nivaa.js';
 import { counts, livesIn } from './valg.js';
 
 const FULL = 5;          // har du så mange, får du en evne i stedet for et liv

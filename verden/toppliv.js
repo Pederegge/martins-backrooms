@@ -21,7 +21,7 @@ const { x: X, z: Z, rx, rz, high: HIGH } = PAVILION;
 const STAND = { x: 56, z: 28.4 };          // der du står når scenen er slutt, vendt mot sola og vennene dine
 const EVENING = [4, 6];                    // og da er det fortsatt kveld
 const [SITS, SHOWN] = [9, 60];             // sekunder de blir sittende først, og så langt unna tegnes de
-const [ASKS, LIGHTLY] = [2.6, 6];          // så nær gongen får du vite hva den gjør, og sekundene mellom hver gang når du bare streifer den
+const [ASKS, LIGHTLY] = [2.6, 6];          // så nær gongen klapper Kiki, og sekundene mellom hver gang når du bare streifer den
 
 const seen = () => { try { return Boolean(localStorage.getItem(SEEN)); } catch { return false; } };
 
@@ -76,7 +76,7 @@ export class TopLife {
     if (force > 0.5) { chapter.story = new Encore(chapter, this); return; }
     if (this.time - this.light < LIGHTLY) return;
     this.light = this.time;
-    game.say(game.inVR ? 'Hit it HARD and\nthe UFO comes back!' : 'Press F again and\nthe UFO comes back!', 3.5);
+    game.say(game.inVR ? 'Harder!' : 'Press F again!', 2.5);
   }
 
   update(delta) {
@@ -100,12 +100,11 @@ export class TopLife {
     this.ask();
   }
 
-  // Første gang du står ved gongen, får du vite hva den gjør.
+  // Første gang du står ved gongen, klapper Kiki. Ingen sier hva den gjør, det finner du ut selv (Peder 27.12.2026).
   ask() {
     const { game, chapter: { gong } } = this;
     if (this.told || game.trip || !gong.near || Math.hypot(game.head.x - GONG.x, game.head.z - GONG.z) > ASKS) return;
     this.told = true;
-    game.say('Hit the gong HARD to\nstart the story again.', 4);
     const kiki = this.mates.find((m) => m.who.name === 'Kiki');
     if (kiki && !kiki.busy) answer(kiki, { times: 1 });
   }

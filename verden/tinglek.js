@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Gate } from './ganger.js';
 import { DISGUISES as D } from './lett.js';
-import { rules } from './nivaa.js';
+import { livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
 import { signing } from './navn.js';
 import { Steering } from './styring.js';
@@ -14,7 +14,6 @@ import { house } from './tinghus.js';
 import { Pretenders } from './tingaper.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { pick, shuffled, within } from './smaatt.js';
-import { livesOf } from './nivaa.js';
 import { livesIn } from './valg.js';
 
 const REACH = 3.4;       // så langt unna kan du peke på en ting for å bli den
