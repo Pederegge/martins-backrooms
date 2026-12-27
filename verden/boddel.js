@@ -6,7 +6,7 @@ import * as look from './flater.js';
 import { Figure } from '../monstre/figur.js';
 import { bendArm } from '../monstre/kropp.js';
 import { canvasTexture } from './kosmos.js';
-import { BLOCK, dressHeadsman, loadHeadsman } from './mellomfilm.js';
+import { BLOCK, dressHeadsman, loadHeadsman, shaft } from './mellomfilm.js';
 import { loadGuards } from './vakter.js';
 import { Voice } from '../monstre/stemme.js';
 import { smooth, wrap } from './smaatt.js';
@@ -43,26 +43,6 @@ function chain(long) {
     parts.push((i % 2 ? g.rotateY(Math.PI / 2) : g).translate(0, y, 0));
   }
   return look.join(parts);
-}
-
-// Kaldt lys som faller ned bak ham, så han står mørk og tydelig mot tribunen. Et kort som alltid vender mot deg.
-function shaft() {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.ShaderMaterial({
-    uniforms: { uShow: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */`
-      uniform float uShow; varying vec2 vUv;
-      void main() {
-        float wide = mix(1.0, 0.3, vUv.y); // smalner oppover
-        float x = abs(vUv.x - 0.5) * 2.0 / wide;
-        float a = pow(max(0.0, 1.0 - x * x), 1.6) * smoothstep(0.02, 0.3, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
-        gl_FragColor = vec4(vec3(0.34, 0.5, 0.72) * a * 0.38 * uShow, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  }));
-  m.scale.set(4.6, 9, 1);
-  m.renderOrder = 2;
-  return m;
 }
 
 // Knappen du skal trykke på, med en ring rundt som fylles.
