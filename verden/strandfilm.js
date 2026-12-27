@@ -173,7 +173,7 @@ const SHOTS = {
     const y = f.game.bane.groundAt(x, z);
     const from = [[0, 2], [1.4, 1.4], [-1.4, 1.4], [2, 0], [-2, 0]].map(([a, b]) => [x + a, z + b]).find(([a, b]) => f.game.bane.clearAt(a, b, 0.4)) ?? [x, z + 2];
     f.stand(...from, f.key.home, -0.3);
-    f.key.mesh.visible = f.key.halo.visible = true;
+    f.key.mesh.visible = true; // uten skinnet rundt, for så lavt nede ville sanden kuttet det i en rett strek
     f.raise(y + 0.95);
   }, play(f, t, delta) {
     f.key.mesh.rotation.y += delta * 1.1;

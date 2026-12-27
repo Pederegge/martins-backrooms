@@ -24,12 +24,69 @@ const [CLOSE, MARCH] = [2.7, 2.9];     // så nær deg kommer de, og farten, i m
 const POINTS = [0.66, 0.05];             // hvor i støtet de står og holder spydet, i sekunder
 const TIGHT = 1.9;                      // og så nær når ringen strammes
 
+const REACH = 0.6;      // så langt inn i slaget er hånda lengst framme, i sekunder
+
 const WRIST = 0.12;     // fra håndflaten til håndleddet
 
 const ahead = new THREE.Vector3();
 const smooth = THREE.MathUtils.smoothstep;
 const GIANT = './figurer/romvesen-2.glb';
 export const prepare = () => { loadGuards().catch(() => {}); return loadFigure(GIANT); }; // hentes når banen åpner, så det ikke hakker når de kommer
+
+// De store som ser ned på dere: bare skygger med øyne, og dis bak. Brukes også når illusjonen er brutt, se illusjonsfilm.js.
+export class Giants {
+  constructor(parent, game, count) {
+    Object.assign(this, { game, time: 0, all: [] });
+    this.group = new THREE.Group();
+    parent.add(this.group);
+    this.uniforms = { uTime: { value: 0 }, uFloor: { value: 0 } };
+    this.skins = { body: shade(this.uniforms, { near: 0.55 }), eyes: shade(this.uniforms, { glow: 1.6 }) };
+    prepare().then((file) => { if (!this.gone) for (let i = 0; i < count; i++) this.cast(file); }).catch((error) => { console.error(error); }); // uten dem går resten som det skal
+  }
+
+  cast(file) {
+    const figure = new Figure(file, this.game.figureLight, { own: true });
+    for (const m of figure.meshes) { m.material.dispose(); m.material = m.name.startsWith('Øyne') ? this.skins.eyes : this.skins.body; }
+    figure.root.visible = false;
+    const back = mist();
+    back.visible = false;
+    this.group.add(figure.root, back);
+    this.all.push({ figure, back });
+  }
+
+  show() { this.shown = true; }
+
+  // how(i) svarer på hvor hver av dem er: x, z og y, size, lean er hvor mye den bøyer seg inn, to det den ser på, og reach hvor langt den strekker hånda, fra 0 til 1.
+  update(delta, how) {
+    this.time += delta;
+    this.uniforms.uTime.value = this.time;
+    const { head, bane } = this.game;
+    this.all.forEach(({ figure, back }, i) => {
+      const { root } = figure;
+      const { x, z, y, size, lean, to, up = 1, reach = 0 } = how(i);
+      const floor = this.uniforms.uFloor.value = bane.groundAt(to.x, to.z);
+      root.visible = back.visible = true;
+      root.scale.setScalar(size);
+      root.position.set(x, y + 0.25 * Math.sin(this.time * 0.6 + i * 2), z);
+      root.rotation.set(lean, Math.atan2(to.x - x, to.z - z), 0.05 * Math.sin(this.time * 0.4 + i), 'YXZ');
+      if (reach > 0) { figure.play('Angrep', { once: true, fade: 0.6, speed: 0 }); figure.now.time = REACH * reach; } else figure.play('Stå', { speed: 0.35 });
+      figure.move(delta);
+      const a = Math.atan2(x - to.x, z - to.z);
+      back.position.set(x + Math.sin(a) * 8, floor + 9, z + Math.cos(a) * 8);
+      back.scale.set(34, 32, 1);
+      back.lookAt(head.x, floor + 9, head.z);
+      back.material.uniforms.uShow.value = up;
+      back.material.uniforms.uTime.value = this.time;
+    });
+  }
+
+  dispose() {
+    this.gone = true;
+    for (const { figure, back } of this.all) { figure.dispose(); back.geometry.dispose(); back.material.dispose(); }
+    for (const m of Object.values(this.skins)) m.dispose();
+    this.group.removeFromParent();
+  }
+}
 
 export class Arrest {
   // doors er stedene vaktene kommer inn, og around er hvor i ringen de skal stå, målt i radianer. free(x, z) svarer på om det er plass der.
@@ -38,9 +95,7 @@ export class Arrest {
     this.time = 0;
     this.group = new THREE.Group();
     quest.group.add(this.group);
-    this.uniforms = { uTime: { value: 0 }, uFloor: { value: 0 } };
-    this.skins = { body: shade(this.uniforms, { near: 0.55 }), eyes: shade(this.uniforms, { glow: 1.6 }) };
-    this.giants = [];
+    this.giants = new Giants(this.group, quest.game, AROUND.length);
     this.guards = [];
     Object.assign(this, { doors, free });
     loadGuards().then(({ f }) => { if (!this.gone) this.enlist(f); }).catch((error) => { console.error(error); });
@@ -50,20 +105,6 @@ export class Arrest {
       const m = this.cuffs[side] = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.011, 8, 24), steel);
       m.visible = false;
       this.group.add(m);
-    }
-    prepare().then((file) => { if (!this.gone) this.cast(file); }).catch((error) => { console.error(error); }); // uten kjempene tar strålen dere likevel
-  }
-
-  cast(file) {
-    for (const _ of AROUND) {
-      const figure = new Figure(file, this.quest.game.figureLight, { own: true });
-      for (const m of figure.meshes) { m.material.dispose(); m.material = m.name.startsWith('Øyne') ? this.skins.eyes : this.skins.body; }
-      figure.root.visible = false;
-      figure.root.scale.setScalar(SIZE);
-      const back = mist();
-      back.visible = false;
-      this.group.add(figure.root, back);
-      this.giants.push({ figure, back });
     }
   }
 
@@ -143,12 +184,10 @@ export class Arrest {
   update(delta) {
     const { quest: { game, bane } } = this;
     this.time += delta;
-    this.uniforms.uTime.value = this.time;
     const { x, z } = game.head;
     const floor = bane.groundAt(x, z);
     if (this.now(ALARM, delta)) {
       this.from = { x, z, way: Math.atan2(game.forward.x, game.forward.z) };
-      this.uniforms.uFloor.value = floor;
       game.relock(new Set());
       game.world.setAlarm(true);
       game.sound.once('alarm');
@@ -177,23 +216,13 @@ export class Arrest {
     if (this.time > GONE - 0.6 && game.trip && !game.trip.target) { game.veil.visible = true; game.veil.material.opacity = smooth(this.time, GONE - 0.6, GONE - 0.05); }
   }
 
+  // Kjempene reiser seg utenfor og bøyer seg inn over veggen.
   rise(delta, floor) {
     const { head } = this.quest.game;
-    this.giants.forEach(({ figure, back }, i) => {
-      const { root } = figure;
+    this.giants.update(delta, (i) => {
       const up = smooth(this.time - ALARM - 0.35 * i, 0, ROSE);
       const a = this.from.way + AROUND[i];
-      const [x, z] = [this.from.x + Math.sin(a) * (FAR + 2 * i), this.from.z + Math.cos(a) * (FAR + 2 * i)];
-      root.visible = back.visible = true;
-      root.position.set(x, floor + HIGH - DEEP * (1 - up) + 0.25 * Math.sin(this.time * 0.6 + i * 2), z);
-      root.rotation.set(0.45 + 0.12 * smooth(this.time, CUFFS, GONE), Math.atan2(head.x - x, head.z - z), 0.05 * Math.sin(this.time * 0.4 + i), 'YXZ'); // de bøyer seg inn over veggen
-      figure.play('Stå', { speed: 0.35 });
-      figure.move(delta);
-      back.position.set(x + Math.sin(a) * 8, floor + 9, z + Math.cos(a) * 8);
-      back.scale.set(34, 32, 1);
-      back.lookAt(head.x, floor + 9, head.z);
-      back.material.uniforms.uShow.value = up;
-      back.material.uniforms.uTime.value = this.time;
+      return { x: this.from.x + Math.sin(a) * (FAR + 2 * i), z: this.from.z + Math.cos(a) * (FAR + 2 * i), y: floor + HIGH - DEEP * (1 - up), size: SIZE, lean: 0.45 + 0.12 * smooth(this.time, CUFFS, GONE), to: head, up };
     });
   }
 
@@ -215,8 +244,7 @@ export class Arrest {
   dispose() {
     this.gone = true;
     for (const { figure } of this.guards) figure.dispose();
-    for (const { figure, back: b } of this.giants) { figure.dispose(); b.geometry.dispose(); b.material.dispose(); }
-    for (const m of Object.values(this.skins)) m.dispose();
+    this.giants.dispose();
     for (const m of Object.values(this.cuffs)) { m.geometry.dispose(); m.material.dispose(); }
     this.group.removeFromParent();
   }

@@ -1,5 +1,5 @@
-// Slutten på arenaen. Hele stedet er et bilde romvesenene har laget, og tre prosjektører holder det oppe, se prosjektorer.js.
-// Den ene lager himmelen, den andre murene og publikum, og den tredje sanden. Ryker en av dem, løser den delen seg opp i ruter. Bak er hangaren du egentlig er i.
+// Slutten på arenaen. Hele stedet er et bilde romvesenene har laget, og i filmen etter kampen ryker det, se illusjonsfilm.js.
+// Først himmelen, så murene og publikum, og til slutt sanden. Hver del løser seg opp i ruter. Bak er hangaren du egentlig er i.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { roll } from './smaatt.js';
@@ -39,7 +39,7 @@ export function crumbling(material, uBreak) {
   return m;
 }
 
-// Sanden på gulvet. Den blir til det blanke, hvite gulvet romvesenene har, flis for flis fra konsollen og utover.
+// Sanden på gulvet. Den blir til det blanke, hvite gulvet romvesenene har, flis for flis fra tribunen og utover.
 export function clearing(material, tiles, uBreak, from) {
   const m = twin(material);
   m.uniforms = { ...material.uniforms, uBreak, uTiles: { value: tiles }, uFrom: { value: new THREE.Vector2(from.x, from.z) } };
@@ -127,7 +127,7 @@ function hangar(uShow) {
   });
 }
 
-// Tåken som siver ut av murene mens de løser seg opp. uClock er sekunder siden prosjektøren til sanden røk.
+// Tåken som siver ut av murene mens de løser seg opp. uClock er sekunder siden sanden begynte å forsvinne.
 function dust(uClock) {
   return new THREE.ShaderMaterial({
     uniforms: { ...look.shared, uClock }, transparent: true, depthWrite: false,
