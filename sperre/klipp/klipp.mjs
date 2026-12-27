@@ -6,14 +6,16 @@
 // Oppskriften: { "deler": [{ "fil": "opptak.mp4", "fra": 12.5, "til": 21, "midt": 0.5, "fart": 1 }],
 //                "tekst": [{ "fra": 0, "til": 2.5, "ord": "They took my friends.", "hvor": 0.2 }],
 //                "lyd": "spill" | "ingen" | "musikk.mp3", "stemmeAv": true, "logo": 1.6 }
+// Er det prat i opptaket: bytt "stemmeAv" med "stemme": "ape", som gjør all lyden om til apestemme, og legg gjerne på "musikk": "fil.mp3" under.
 // midt er hvor i bredden et liggende bilde beskjæres, fra 0 til 1. hvor er høyden på teksten, fra 0 øverst til 1 nederst.
 // Tekst legges mellom 0.12 og 0.65, for resten dekkes av knapper og tekst i appene.
-// Opptak fra brillene kan ha stemmen til den som spiller. Derfor stopper verktøyet hvis lyden skal med, og stemmeAv ikke er satt av en som har hørt gjennom.
+// Opptak fra brillene kan ha stemmen til den som spiller. Derfor stopper verktøyet hvis lyden skal med, og verken stemmeAv er satt av en som har hørt gjennom, eller stemmen gjøres om.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { apeVoice } from './stemme.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const [W, H, FPS, LOUD] = [1080, 1920, 30, -14];
@@ -22,7 +24,10 @@ if (!file || !out) throw new Error('Bruk: node klipp.mjs oppskrift.json ut.mp4')
 const recipe = JSON.parse(fs.readFileSync(file, 'utf8'));
 const { deler, tekst = [], lyd = 'spill', logo = 1.6 } = recipe;
 const near = (f) => path.resolve(path.dirname(file), f);
-if (lyd === 'spill' && recipe.stemmeAv !== true) throw new Error('Lyden fra opptaket skal med, men "stemmeAv": true mangler. Hør gjennom opptaket først, eller bruk "lyd": "ingen" eller en musikkfil.');
+const ape = lyd === 'spill' && recipe.stemme === 'ape';
+if (recipe.stemme && !ape) throw new Error('"stemme" kan bare være "ape", og bare når "lyd" er "spill".');
+if (recipe.musikk && !ape) throw new Error('"musikk" legges bare under apestemmen. Bruk ellers "lyd": "fil.mp3".');
+if (lyd === 'spill' && !ape && recipe.stemmeAv !== true) throw new Error('Lyden fra opptaket skal med, men "stemmeAv": true mangler. Hør gjennom opptaket først, eller bruk "stemme": "ape", "lyd": "ingen" eller en musikkfil.');
 for (const t of tekst) if ((t.hvor ?? 0.2) < 0.12 || (t.hvor ?? 0.2) > 0.65) throw new Error(`Teksten «${t.ord}» havner under knappene i appene. Bruk hvor fra 0.12 til 0.65.`);
 
 const CHROME = process.env.CHROME ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/opt/pw-browsers/chromium');
@@ -75,10 +80,19 @@ graph.push(`[${sound}]apad,atrim=0:${all},afade=t=out:st=${all - 0.5}:d=0.5[ut]`
 
 const raw = path.join(tmp, 'raa.mov');
 run('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', graph.join(';'), '-map', `[${last}]`, '-map', '[ut]', '-t', String(all), '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-g', String(FPS), '-c:a', 'pcm_s16le', raw]);
+let mixed = raw;
+if (ape) {
+  const voice = path.join(tmp, 'ape.wav'), extra = recipe.musikk ? ['-stream_loop', '-1', '-i', near(recipe.musikk)] : [];
+  apeVoice(raw, voice);
+  mixed = path.join(tmp, 'ape.mov');
+  const under = recipe.musikk ? `[2:a]aresample=48000,aformat=channel_layouts=stereo,loudnorm=I=-26:TP=-3,aresample=48000[mu];[1:a][mu]amix=inputs=2:duration=first:normalize=0,afade=t=out:st=${all - 0.5}:d=0.5[m]` : '[1:a]anull[m]';
+  run('ffmpeg', ['-y', '-loglevel', 'error', '-i', raw, '-i', voice, ...extra, '-filter_complex', under, '-map', '0:v', '-map', '[m]', '-c:v', 'copy', '-c:a', 'pcm_s16le', '-t', String(all), mixed]);
+}
 // Lyden måles først og rettes så i ett grep, så den ikke pumper.
 const measure = (f) => { const { stderr } = run('ffmpeg', ['-hide_banner', '-nostats', '-i', f, '-af', `loudnorm=I=${LOUD}:TP=-1.5:LRA=11:print_format=json`, '-f', 'null', '-']); return JSON.parse(stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1)); };
-const m = measure(raw), quiet = !Number.isFinite(+m.input_i);
+const m = measure(mixed), quiet = !Number.isFinite(+m.input_i);
 const level = quiet ? 'anull' : `loudnorm=I=${LOUD}:TP=-1.5:LRA=11:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
-run('ffmpeg', ['-y', '-loglevel', 'error', '-i', raw, '-map_metadata', '-1', '-c:v', 'copy', '-af', `${level},aresample=48000`, '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out]);
+run('ffmpeg', ['-y', '-loglevel', 'error', '-i', mixed, '-map_metadata', '-1', '-c:v', 'copy', '-af', `${level},aresample=48000`, '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out]);
 const end = probe(out), v = end.streams.find((s) => s.codec_type === 'video');
 console.log(`${out}: ${v.width}x${v.height}, ${(+end.format.duration).toFixed(1)} s, ${(fs.statSync(out).size / 1e6).toFixed(1)} MB, lyd ${quiet ? 'stille' : `${measure(out).input_i} LUFS`}`);
+if (ape) console.log('Stemmen er gjort om, men ordene kan høres. Hør etter navn og steder før klippet legges ut.');
