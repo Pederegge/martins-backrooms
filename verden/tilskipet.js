@@ -29,9 +29,9 @@ const cast = (f, from) => {
 const SHOTS = [
   // Sett fra jageren: fire aper som løper alt de kan, og døra bak dem som blinker rødt.
   { long: 3.4, go(f) {
-    cast(f, [9.5, 9.7, 9.4, 11]);
-    f.stand(at(f, 2.6, 4.2).x, at(f, 0, 4.2).z, at(f, 6.6, 0.4), 0.02);
-    f.raise(f.floor + 0.75);
+    cast(f, [8.8, 9.7, 8.4, 10.6]);
+    f.stand(at(f, 4.6, 3.6).x, at(f, 0, 3.6).z, at(f, 6.4, 0.2), 0.02);
+    f.raise(f.floor + 0.7);
   }, play(f, t, delta) {
     for (const [i, h] of f.outs.entries()) {
       if (!h) continue;
@@ -44,14 +44,14 @@ const SHOTS = [
   } },
   // Ved jageren. De hopper opp etter tur og setter seg. Bo er den siste.
   { long: 5.4, go(f) {
-    cast(f, [3.4, 4.2, 4.9, 7.4]);
+    cast(f, [3.4, 4.2, 4.9, 6.6]);
     f.stand(at(f, 4.1, 3.5).x, at(f, 0, 3.5).z, at(f, 0.5, 0.1), -0.02);
     f.raise(f.floor + 1.75);
   }, play(f, t, delta) {
     for (const [i, h] of f.outs.entries()) {
       if (!h) continue;
       const { lane, seat } = RUNNERS[i];
-      const begins = [3.4, 4.2, 4.9, 7.4][i];
+      const begins = [3.4, 4.2, 4.9, 6.6][i];
       const arrives = (begins - SIDE) / RUN + 0.15;
       const gone = THREE.MathUtils.clamp((t - 0.15) * RUN / (begins - SIDE), 0, 1);
       const air = THREE.MathUtils.clamp((t - arrives) / HOP, 0, 1);

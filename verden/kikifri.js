@@ -30,6 +30,7 @@ const EMBRACE = { long: 7, still: true, go(f) {
 }, play(f, t, delta) {
   const { kiki, bo, pip } = f;
   const { head } = f.game;
+  f.hide();
   if (!kiki) return;
   const run = smooth(t, STARTS, ARRIVES);
   const held = smooth(t, ARRIVES - 0.35, ARRIVES + 0.15) * (1 - smooth(t, LETS, LETS + 0.5));
@@ -56,12 +57,17 @@ const EMBRACE = { long: 7, still: true, go(f) {
 export class FreedFilm extends Cuts {
   constructor(game, done) {
     super(game, [EMBRACE], done, { clear: true });
-    this.hid = (game.quest.friends?.mates ?? []).map((m) => m.chimp.root).filter((o) => o.visible);
-    for (const o of this.hid) o.visible = false; // de er med i bildet i stedet
     game.sound.prepare('sjimp-glad', 'kroppsfall');
+  }
+
+  // De ekte figurene er med i bildet i stedet, og din egen kropp skal ikke stå mellom deg og henne.
+  hide() {
+    const { quest, me } = this.game;
+    for (const m of quest.friends?.mates ?? []) m.chimp.root.visible = false;
+    if (me) me.root.visible = false;
   }
 
   get mood() { return { tension: 0.1, hunted: false }; }
 
-  dispose() { if (this.over) return; super.dispose(); for (const o of this.hid) o.visible = true; }
+  dispose() { if (this.over) return; super.dispose(); for (const m of this.game.quest.friends?.mates ?? []) m.chimp.root.visible = true; }
 }

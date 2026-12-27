@@ -142,8 +142,8 @@ const FILMS = {
       const { x, z } = f.start;
       const y = f.game.bane.groundAt(x, z);
       f.me = f.hero({ x, z, y: y - 0.42, heading: Math.PI + 0.3, light: MOON });
-      f.stand(x + 1.5, z + 7.5, { x, z: z - 6 }, -0.12);
-      f.raise(y + 3.1);
+      f.stand(x + 1.6, z + 4.6, { x: x + 1.6, z: z - 6 }, -0.1);
+      f.raise(y + 1.5);
     }, play(f, t, delta) {
       if (f.me) { f.me.to = new THREE.Vector3(f.me.x + 4, f.me.y + 3, f.me.z - 30); f.me.float(delta, t); }
       if (f.at(1.6)) f.think('It was a trap.', 2.4);
