@@ -865,11 +865,11 @@ export class Game {
   }
 
   // Bildet blir mørkt, du flyttes, og så blir det lyst igjen. I et hull faller du først.
-  startTrip(kind, target, why = 'You fell into the hole') {
+  startTrip(kind, target, why = 'You fell!') {
     if (kind === 'hull') this.write(why);
     // Gjennom en portal ser du tunnelen. Faller du, eller begynner alt på nytt, blir det bare mørkt.
     const plain = kind === 'hull' || Boolean(target?.again || target?.mist || target?.thrown || target?.dark);
-    this.trip = { kind, target, time: 0, moved: false, speed: 0, plain };
+    this.trip = { kind, target, time: 0, moved: false, speed: 0, plain, why };
     if (!plain) this.passage.start(this.head, this.forward, this.doorColour());
     if (!target?.mist && !target?.dark) this.sound?.once(plain ? 'fall' : 'gjennom');
   }
@@ -977,7 +977,7 @@ export class Game {
       trip.moved = true;
       if (trip.kind === 'kart') this.travel(trip);
       else {
-        if (fell) this.quest.lose();
+        if (fell) this.quest.lose(false, trip.why);
         this.place(trip.target);
       }
     }

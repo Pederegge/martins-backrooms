@@ -593,7 +593,7 @@ export class Dive {
       if (!this.air) {
         sound.once('gisp');
         this.air = AIR;
-        game.startTrip('hull', game.bane.start(), 'You ran out of air');
+        game.startTrip('hull', game.bane.start(), 'You ran out of air!');
         return;
       }
     }

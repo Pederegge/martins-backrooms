@@ -331,7 +331,7 @@ export class City {
     // Er du under et dekk når det smeller over deg, drysser det.
     if (heavy && far < 6 && this.bane.covered(game.head.x, game.head.z)) for (let i = 0; i < 5; i++) world.puffs.puff(game.head.x + (Math.random() - 0.5) * 4, game.head.y + 1.3, game.head.z + (Math.random() - 0.5) * 4, 1.1, 1.8, 0, -0.9, 0);
     if (heavy) for (const g of this.guards) if (g.up && flat(at.x, at.z, g) < 1.7 && Math.abs(g.y - at.y) < 1) { g.crush(); this.aims(); }
-    if (hit && !(this.meet > 0)) this.die('Flattened!');
+    if (hit && !(this.meet > 0)) this.die('The giant stepped on you!');
   }
 
   die(why) {
@@ -398,7 +398,7 @@ export class City {
     if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else this.follow(HEAD_START.again[Math.min(this.falls++, 2)]); }
     this.rest(head);
     if (this.taken) {
-      if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }
+      if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'The giant got you!'); }
       else titan.shine(delta);
       return;
     }
@@ -421,7 +421,7 @@ export class City {
     for (const g of this.guards) {
       g.hungry = late;
       if (g.update(delta, head, { blind }) !== 'tatt') continue;
-      this.die('The guard got you');
+      this.die('A guard got you!');
       return;
     }
     if (!this.kiki && this.stage === 'by' && this.time > KIKI && titan.state !== 'jager') this.kiki = new PrisonShip(game, this.group, world.mats.iron);
