@@ -30,6 +30,8 @@ const HERE = [[33, 48], [8, 60], [55, 56], [33, 66], [8, 96], [33, 122], [54, 12
 const flat = (x, z, at) => Math.hypot(x - at.x, z - at.z);
 const pick = (list, n) => [...list].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, v]) => v);
 
+const ELSEWHERE = 6; // så langt unna er et annet tak
+const MEET = 3.5;     // sekunder titanen står og brøler første gang den ser deg
 const SETTLE = 12;    // sekunder du får i fred etter at du går fra stedet der du begynte på nytt
 const HEAD_START = { film: 5, again: [16, 40, 75] }; // sekunder på stranden før titanen begynner å lete etter deg: rett etter filmen, og når den har tatt deg der én, to og flere ganger
 
@@ -132,20 +134,37 @@ export class City {
     const { game } = this;
     if (seen) {
       game.shudder(0.8, 400);
-      if (!this.bane.covered(game.head.x, game.head.z)) game.say('Hide under a roof!', 3);
+      // Mango kan ikke både snakke og fly foran, så den sier det bare første gang. Da står titanen og brøler litt, så du rekker å se hva som skjer.
+      if (!this.bane.covered(game.head.x, game.head.z) && !(this.met && this.map.hides)) game.say('Hide under a roof!\nFollow me!', 2);
+      if (!this.met) { this.met = true; this.meet = MEET; game.shudder(1, 700); }
     } else { this.safe = 2.5; game.say('It lost you!\nYou are safe.', 3); }
   }
 
   // Øyet er rødt når den ser deg, og grønt straks du er under et tak. Når den har mistet deg, lukker det seg.
   watched(delta) {
     const { titan, game } = this;
+    if (this.meet > 0) { this.meet -= delta; titan.wait = Math.max(titan.wait, this.meet); }
     const hunted = titan.state === 'jager';
     const found = titan.bow?.time >= 0 && titan.seen; // den har bøyd seg ned og sett deg under taket
     const roof = hunted && !found && this.bane.covered(game.head.x, game.head.z);
     if (!hunted) this.told = false;
     else if (roof && !this.told) { this.told = true; game.say('Good! Stay here.', 3); }
     this.safe = hunted ? 0 : Math.max(0, (this.safe ?? 0) - delta);
+    this.flee(delta, found ? titan.bow.at : null, hunted && !this.bane.covered(game.head.x, game.head.z));
     this.eye.update(delta, titan.blinded ? 0.65 * titan.level + 0.1 : titan.level, found || (hunted && !roof && !titan.blinded), roof || this.safe > 0);
+  }
+
+  // Taket Mango flyr til når titanen jager deg. Den bytter bare når du har gått et annet sted.
+  // caught er stedet der titanen har bøyd seg ned og sett deg. Da må det være et annet tak.
+  flee(delta, caught, open) {
+    const { head } = this.game;
+    if (!(open || caught) || (caught && this.bane.covered(head.x, head.z) && flat(caught.x, caught.z, head) > ELSEWHERE)) { this.refuge = null; return; }
+    this.sought = (this.refuge && caught === this.caught ? this.sought : 0) - delta;
+    this.caught = caught;
+    if (this.sought > 0) return;
+    this.sought = 2;
+    const at = this.map.hide(head, this.titan.at, caught, ELSEWHERE);
+    if (at && !(this.refuge && Math.hypot(at.x - this.refuge.x, at.z - this.refuge.z) < 3)) this.refuge = new THREE.Vector3(at.x, at.y, at.z);
   }
 
   // Titanen har gått ned på huk for å se inn til deg. Du får tid til å løpe før hånden kommer.
@@ -153,7 +172,7 @@ export class City {
     const { game, titan } = this;
     const at = [titan.at.x, 6, titan.at.z];
     if (what === 'ned') { game.sound?.from('titanloft', at, { level: 1.6, rate: 0.6, reach: 12 }); game.shudder(0.6, 500); }
-    if (what === 'ser') { game.sound?.from('titanbrol', titan.figure.head.toArray(), { level: 0.9, rate: 0.6, reach: 6 }); game.shudder(0.8, 300); game.say('Run!', 2.5); }
+    if (what === 'ser') { game.sound?.from('titanbrol', titan.figure.head.toArray(), { level: 0.9, rate: 0.6, reach: 6 }); game.shudder(0.8, 300); game.say('Run!', 1.2); }
     if (what === 'hånd') game.sound?.from('titanloft', at, { level: 1.4, rate: 0.9, reach: 8 });
     if (what === 'bom') { game.sound?.from('titansteg', [bow?.at.x ?? at[0], 1, bow?.at.z ?? at[2]], { level: 2, reach: 8 }); game.shudder(0.7, 200); }
     if (what !== 'tatt' || game.trip || game.scare) return;
@@ -312,7 +331,7 @@ export class City {
     // Er du under et dekk når det smeller over deg, drysser det.
     if (heavy && far < 6 && this.bane.covered(game.head.x, game.head.z)) for (let i = 0; i < 5; i++) world.puffs.puff(game.head.x + (Math.random() - 0.5) * 4, game.head.y + 1.3, game.head.z + (Math.random() - 0.5) * 4, 1.1, 1.8, 0, -0.9, 0);
     if (heavy) for (const g of this.guards) if (g.up && flat(at.x, at.z, g) < 1.7 && Math.abs(g.y - at.y) < 1) { g.crush(); this.aims(); }
-    if (hit) this.die('Flattened!');
+    if (hit && !(this.meet > 0)) this.die('Flattened!');
   }
 
   die(why) {
