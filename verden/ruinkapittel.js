@@ -335,6 +335,12 @@ export class City {
     if (this.can === 'med') { this.can = 'ligger'; this.showCan(); }
   }
 
+  // Du brukte menyen for å komme løs. Titanen settes ut igjen et stykke unna.
+  calm() {
+    this.titan.hide();
+    this.fresh = this.stage !== 'båt';
+  }
+
   // Smått som er for langt unna til å synes, tegnes ikke. Lysstrålene over delene ses alltid.
   thin(head) {
     const near = (x, z, far = 38) => Math.hypot(x - head.x, z - head.z) < far;

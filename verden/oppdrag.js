@@ -15,7 +15,7 @@ import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } 
 import { hello, lost } from './ett-liv.js';
 import { earn, gift, isOpen, played, sealed } from './laaser.js';
 import { cartridge, goldenNut } from './laasting.js';
-import { isNew, saveTrip, wasHome } from './lagret.js';
+import { PLACES, isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { LeftBehind } from './etterlatt.js';
 import { Claps } from './klapp.js';
@@ -205,6 +205,7 @@ export class Quest {
     } else if (bane.key === 'martins-kart' && this.parked) {
       const gate = bane.things.find((t) => t.type === 'portal' && t.locked);
       if (gate) gate.to = this.parked.map; // porten går dit du slapp
+      this.reminds = 2;
     }
     this.time = 0;
     this.hurried = undefined;
@@ -774,6 +775,7 @@ export class Quest {
     if (!game.running || !this.group) return;
     this.placePanel();
     if (game.light) return; // lyset er pause for alt
+    if (this.reminds > 0 && !game.trip && (this.reminds -= delta) <= 0 && this.parked) game.say(`Pause and pick GO BACK\nto return to ${PLACES[this.parked.map].replace(/^The/, 'the')}.`, 6);
     this.time += delta;
     if (!game.trip) this.claps.update(delta);
     for (const item of this.items) {
@@ -899,7 +901,7 @@ export class Quest {
     if (this.spin <= 0) return;
     if (Math.floor(before / 0.11) !== Math.floor(this.spin / 0.11)) { game.flat?.('klikk', 0.35); game.shudder(0.25, 25, 'L'); }
     this.slack = this.over * Math.max(0, 1 - this.spin / SPIN) ** 2;
-    if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; game.say('They are coming!\nHurry!', 3); }
+    if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; game.say('They heard us!\nLess time now. Hurry!', 4); }
   }
 
   // Gikk du nettopp gjennom en vegg som ikke er en vegg? Speilet i lobbyen teller ikke.
