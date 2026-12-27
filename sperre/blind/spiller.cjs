@@ -1,5 +1,5 @@
 // Lar en agent spille uten å se koden eller fasiten: bare bildet, beskjedene og hvilke lyder som høres hvorfra. Se LESMEG.md.
-// Start:  node sperre/blind/spiller.cjs <port> <bane, modus:navn, flukt, ny eller ruinbyen:{"stage":"strand"}> [bildemappe] [frø]
+// Start:  node sperre/blind/spiller.cjs <port> <bane, modus:navn, flukt, ny, labyrint eller ruinbyen:{"stage":"strand"}> [bildemappe] [frø]
 // Spill:  curl -s localhost:<port> -d 'turn 90, run 3, click, wait 2'
 const http = require('http'), fs = require('fs'), path = require('path');
 const { open } = require('../lib.cjs');
@@ -12,7 +12,8 @@ const MOST = 20;                     // sekunder i ett steg
 (async () => {
   fs.mkdirSync(dir, { recursive: true });
   const [kind, name] = what === 'flukt' ? ['romskip'] : what.split(':');
-  const s = await open({ ...(kind === 'modus' ? { mode: name } : what === 'ny' ? { fresh: true } : { map: kind, over: name ? JSON.parse(what.slice(kind.length + 1)) : {} }), seed: +seed, quiet: true });
+  const s = await open({ ...(kind === 'modus' ? { mode: name } : what === 'ny' || what === 'labyrint' ? { fresh: true } : { map: kind, over: name ? JSON.parse(what.slice(kind.length + 1)) : {} }), seed: +seed, quiet: true });
+  if (what === 'labyrint') await require('./hopp.cjs').skipFilm(s); // rett til lobbyen, som en ny spiller
   if (what === 'flukt') await s.ev(() => T.game.quest.launch()); // flukten og hjemkomsten
   // Lydene får retning og avstand, slik du ville hørt dem i brillene.
   await s.ev(() => {
