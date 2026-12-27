@@ -56,7 +56,7 @@ shared.uGain.value = 1;
 shared.uNoise.value = makeNoise();
 shared.uFog.value = 0;
 
-const FILES = { vanlig: 'monster', liten: 'monster-liten', stor: 'monster-stor', sag: 'monster-sag', kriger: 'monster-kriger', kjempe: 'monster-kjempe', kryper: 'monster-kryper', hornet: 'monster-hornet', spytter: 'monster-spytter', mutant: 'mutant-2', sagmann: 'sagmann', titan: 'titan-lett', vakt: 'vakt-lett' };
+const FILES = { vanlig: 'monster', liten: 'monster-liten', stor: 'monster-stor', sag: 'monster-sag', kriger: 'monster-kriger', kjempe: 'monster-kjempe', kryper: 'monster-kryper', hornet: 'monster-hornet', spytter: 'monster-spytter', mutant: 'mutant-2', sagmann: 'sagmann', titan: 'titan-lett', vakt: 'vakt-2' };
 const fileOf = (kind) => { const f = KINDS[kind]?.figure ?? kind; return BOSS_FIGURES[f] ?? `./figurer/${FILES[f]}.glb`; };
 const box = (w, h, d, x, y, z, colour) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), colour, 0.06);
 const pipe = (r1, r2, h, x, y, z, colour) => paint(new THREE.CylinderGeometry(r1, r2, h, 24).translate(x, y, z), colour, 0.06);
@@ -82,7 +82,6 @@ async function monster(kind) {
   const d = new Disguise(file, KINDS[kind] ?? {}, lit({ titan: 0.6, golemboss: 0.9, ormboss: 0.85, bukkboss: 0.8, bamseboss: 0.8, bamsejeger: 1.1, romboss: 0.95 }[kind] ?? 1.2));
   d.root.visible = true;
   d.figure.uniforms.uRim.value = 1.2;
-  if (kind === 'bamsejeger') d.figure.rot.set(1); // den er bare med som råtten
   if (d.figure.actions.Stå) { d.figure.play('Stå'); d.figure.mixer?.update(0.4); }
   if (kind === 'kriger') { const m = (await loadFigure('./figurer/angrep.glb')).scene.getObjectByName('Spyd'); d.figure.carry(m); }
   d.figure.update(0.01, d.root.position);

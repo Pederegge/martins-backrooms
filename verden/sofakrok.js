@@ -230,8 +230,6 @@ export class SofaCorner {
     this.stick = { x: 0, y: 0 };
     pads[side].by = 'you';
     game.seated = this;
-    this.words = game.note.position.y;
-    game.note.position.y = -0.52; // under skjermen
     game.stuck = true;
     game.arms.letGo();
     this.sword = game.sword?.root.visible ? game.sword.root : null;
@@ -260,7 +258,6 @@ export class SofaCorner {
     this.seated = null;
     game.seated = null;
     game.stuck = false;
-    game.note.position.y = this.words;
     this.lay(this.pads[side]);
     this.console.leave(side);
     this.free();
@@ -333,7 +330,8 @@ export class SofaCorner {
   // Stedene apene trenger, i verdens mål: der de går opp, og der de sitter.
   way(spot) {
     const out = (x, y, z) => this.group.localToWorld(V(x, y, z));
-    return { front: out(SPOTS[spot], 0, SOFA + 0.86), seat: out(SPOTS[spot], SEAT, SOFA + 0.06), glass: out(MID, LOW + GLASS[1] / 2, TV - 0.3) };
+    // Sitter du der, kommer den bakfra og over ryggen på sofaen, så den ikke går foran bildet.
+    return { front: out(SPOTS[spot], 0, SOFA + (this.seated ? -0.8 : 0.86)), seat: out(SPOTS[spot], SEAT, SOFA + 0.06), glass: out(MID, LOW + GLASS[1] / 2, TV - 0.3) };
   }
 
   // Hvordan det går med den som sitter her: over null er glad. Den som bare ser på, blir glad uansett.
@@ -453,7 +451,7 @@ export class SofaCorner {
   dispose() {
     removeEventListener('mousedown', this.down);
     removeEventListener('mouseup', this.up);
-    if (this.seated) { this.game.seated = null; this.game.stuck = false; this.game.note.position.y = this.words; if (this.sword) this.sword.visible = true; }
+    if (this.seated) { this.game.seated = null; this.game.stuck = false; if (this.sword) this.sword.visible = true; }
     this.seated = null;
     this.pipes.dispose();
     this.set.geometry.dispose();
@@ -468,7 +466,7 @@ export class SofaCorner {
 }
 
 // En kontroller: kryss til venstre, to knapper til høyre. x er mot høyre og z mot deg.
-function padShape(colour) {
+export function padShape(colour) {
   const parts = [];
   const put = (g, c) => parts.push(paint(g, c, 0.02));
   put(soft(0.2, 0.03, 0.09, 0.012, [0, 0, 0]), '#e4dcc8');

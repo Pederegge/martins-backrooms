@@ -84,7 +84,7 @@ const FLIES = { ...THROWN, arrows: { how: 'pil' } };
 export class Throws extends Throwing {
   constructor(range, mats) {
     super(range.game, range.group, { make: () => this.build(this.kind), spots: [], floor: (x, z) => range.floor(x, z), spin: 8, sound: 'kokos' });
-    Object.assign(this, { range, busy: 'L', kind: 'nuts', arc: new Arc(range.group) }); // pistolen er i venstre hånd
+    Object.assign(this, { range, busy: 'L', kind: 'nuts', next: {}, heard: new Map(), clock: 0, arc: new Arc(range.group) }); // pistolen er i venstre hånd
     const one = (paint) => { const pile = new Pile(); paint(pile); return pile.geometry(); };
     this.shapes = { nuts: [nut(), mats.nut], pines: [one((p) => SHAPES.pine(p, new THREE.Matrix4())), mats.thing], spears: [one((p) => SHAPES.spear(p, new THREE.Matrix4())), mats.thing] };
     this.shapes.arrows = this.shapes.spears;
@@ -95,6 +95,19 @@ export class Throws extends Throwing {
   build(kind) { return new THREE.Mesh(...this.shapes[kind]); }
 
   get able() { const { range } = this; return range.playing && Boolean(THROWN[range.arms.shown]) && range.me[range.arms.shown] > 0 && !range.game.racking; }
+
+  // Er det gått lenge nok siden forrige kast av dette?
+  ready(kind) { return Math.max(this.next[kind] ?? 0, this.next.all ?? 0) <= this.clock; }
+
+  take(side) { return this.ready(this.kind) ? super.take(side) : null; }
+
+  // Et kast fra en venn. Kommer de mye tettere enn det går an å kaste, er det noe galt, og da gjelder de ikke.
+  fair(who, kind) {
+    const key = `${who} ${kind}`;
+    if (this.clock - (this.heard.get(key) ?? -99) < this.range.law.pace[kind] / 2) return false;
+    this.heard.set(key, this.clock);
+    return true;
+  }
 
   // Bare avtrekkeren kaster. Grepet er til å klatre med.
   pads() {
@@ -113,6 +126,7 @@ export class Throws extends Throwing {
   // På skjermen har du alltid en klar i hånden.
   update(delta, hands = this.game.inVR ? this.game.hands() : {}) {
     const { game, range } = this;
+    this.clock += delta;
     if (!this.able || range.arms.shown !== this.kind) this.empty();
     if (THROWN[range.arms.shown]) this.kind = range.arms.shown;
     if (this.able && range.close()) this.clicked = false; // står du helt inntil noen, er klikket et dask
@@ -125,7 +139,7 @@ export class Throws extends Throwing {
     }
     const hand = game.inVR ? hands.R : null;
     for (const [kind, m] of Object.entries(this.palm)) {
-      m.visible = Boolean(hand) && this.able && kind === this.kind && !R;
+      m.visible = Boolean(hand) && this.able && kind === this.kind && !R && this.ready(kind);
       if (m.visible) this.lay(m, hand);
     }
     if (R && hand) { this.lay(R, hand); hand.hold = 1; this.aim = hand.direction.clone(); }
@@ -169,6 +183,7 @@ export class Throws extends Throwing {
     const how = THROWN[kind];
     const mouse = !game.inVR;
     if (!range.match.spend('you', kind)) { mesh.removeFromParent(); return; }
+    Object.assign(this.next, { [kind]: this.clock + range.law.pace[kind], all: this.clock + range.law.pace.all });
     if (kind === 'nuts') this.thrown++; // samleboka teller dem
     game.sound.once('kast');
     if (mouse) speed.copy(game.forward).multiplyScalar(how.mouse);
@@ -375,7 +390,10 @@ export class Arsenal {
   }
 
   // Det du har i sekken nå.
-  get list() { const { me } = this.range; return ITEMS.filter((k) => me[k] > 0); }
+  get list() { return ITEMS.filter((k) => this.has(k)); }
+
+  // Det som kommer tilbake av seg selv, blir i hånden også når det er tomt en stund.
+  has(kind) { const { me, grows } = this.range; return me[kind] > 0 || Boolean(grows?.[kind]); }
 
   step(d) {
     const { list } = this;
@@ -386,7 +404,7 @@ export class Arsenal {
 
   pick(kind) {
     const { range } = this;
-    if (!(range.me[kind] > 0) || kind === this.held || !range.playing) return;
+    if (!this.has(kind) || kind === this.held || !range.playing) return;
     this.held = kind;
     range.game.flat('klikk', 0.5, 1.4);
     range.game.shudder(0.4, 45, 'R');
@@ -418,8 +436,8 @@ export class Arsenal {
     const { game, me, match } = range;
     const { bow, kite } = game;
     if (this.shown === 'arrows') while (me.arrows > bow.left) match.spend('you', 'arrows');
-    if (!(me[this.held] > 0)) this.held = this.list.at(-1) ?? this.held;
-    const want = range.playing && !range.handful && me[this.held] > 0 ? this.held : null; // handful er at høyre hånd har noe annet
+    if (!this.has(this.held)) this.held = this.list.at(-1) ?? this.held;
+    const want = range.playing && !range.handful && this.has(this.held) ? this.held : null; // handful er at høyre hånd har noe annet
     if (want !== this.shown && !(this.shown === 'rockets' && this.rockets.kick > 0 && range.playing)) this.swap(want);
     if (!me.shield && kite.level) kite.level = 0;
     const from = game.inVR && hands.R ? hands.R.position : game.head;
