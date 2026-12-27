@@ -57,6 +57,10 @@ const SNAPS = 3;     // og så nær kan du komme før den slutter med det, i met
 const HALF = 0.5;   // en boss blir rasende når den har så mye igjen
 const STALL = 0.06;  // sekunder det står bom stille når du treffer
 const BLINKS = 0.35;  // så lenge er det mellom lysglimtene når det blir truffet. Ingenting skal blinke mer enn tre ganger i sekundet
+const WIDEST = 1.4;   // så langt fra muren står de største, i meter. Lenger unna ville de ikke nådd deg når du står inntil den
+const LENGTH = 1.7;   // så langt når en kropp i vanlig størrelse når den faller
+const SKIN = 0.12;    // og så langt fra muren blir den liggende
+const UP = new THREE.Vector3(0, 1, 0);
 const FALLS = 0.42;  // og så lenge bruker det på å velte
 const LIES = 1.2;    // før det begynner å synke ned i bakken
 const FAR = 30; // lenger unna enn dette ser du det ikke
@@ -220,8 +224,20 @@ export class Monster {
     this.tip = 0;
     this.tipWay.set(way?.x ?? 0, 0, way?.z ?? 0);
     if (this.tipWay.lengthSq() < 0.01) this.tipWay.set(-Math.sin(this.hunter.turn), 0, -Math.cos(this.hunter.turn));
+    this.fallClear();
     this.tipWay.normalize();
     this.collapse();
+  }
+
+  // Står det foran muren i arenaen, faller det langs den og ikke inn i den.
+  fallClear() {
+    const { hunter: { bane, x, z }, tipWay, kind } = this;
+    if (!bane.toWall) return;
+    const long = LENGTH * kind.size;
+    const end = (way) => bane.toWall(x + way.x * long, z + way.z * long);
+    if (end(tipWay.normalize()) > 0) return;
+    const ways = [0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 3].map((turned) => tipWay.clone().applyAxisAngle(UP, turned));
+    tipWay.copy(ways.find((way) => end(way) > 0) ?? ways.sort((p, q) => end(q) - end(p))[0]);
   }
 
   // Kroppen faller av seg selv, fra den stillingen den er i. I vannet velter den i stedet.
@@ -235,7 +251,7 @@ export class Monster {
     const [x, z] = [this.root.position.x, this.root.position.z];
     this.limp = new Limp(figure, tipWay.clone().multiplyScalar(3.2 + 0.8 * Math.random()).setY(0.7), tipWay.clone().multiplyScalar(0.4), {
       build: kind.upright ? walker : crawler(figure.bones), size: kind.size, floor: (px, pz) => (bane.groundAt?.(px, pz) ?? 0) + base,
-      inside: (px, pz) => bane.isInside(px, pz) && !bane.wallsBetween(x, z, px, pz), onLand: () => this.onFall?.(this),
+      inside: (px, pz) => bane.isInside(px, pz) && !bane.wallsBetween(x, z, px, pz) && !(bane.toWall?.(px, pz) < SKIN), onLand: () => this.onFall?.(this),
     });
   }
 
@@ -364,10 +380,26 @@ export class Monster {
     this.show();
   }
 
+  // Så langt fra muren i arenaen må midten av kroppen være for at resten skal synes. De med lange bein og vinger har sitt eget tall.
+  get girth() { return this.kind.girth ?? Math.min(WIDEST, (this.kind.own ? 0.75 : 0.62) * this.kind.size); }
+
+  // Arenaen er rund, og rutene på kartet stopper først helt inne ved steinen. Her holdes fienden på sanden, også etter et dytt eller et hopp,
+  // og når en venn sier at den er et annet sted. Den som likevel er kommet inn i muren, står på sanden igjen med en gang.
+  keepOut() {
+    const { hunter, slip } = this;
+    if (!hunter.bane.fence) return;
+    const { x, z } = hunter;
+    if (!hunter.bane.fence(hunter, this.girth)) return;
+    slip.x += x - hunter.x; // det du ser, glir på plass
+    slip.z += z - hunter.z;
+  }
+
   show() {
     const { hunter, root } = this;
+    this.keepOut();
     const high = this.high - (this.kind.droop ?? 0) * this.lean - DEEP * this.sunk * (this.kind.own ? Math.max(1, this.kind.size) : 1);
     root.position.set(hunter.x + this.slip.x + this.room.x, hunter.y + high, hunter.z + this.slip.z + this.room.z);
+    hunter.bane.fence?.(root.position, this.girth);
     root.rotation.set(0, hunter.turn, 0);
     this.ground();
     if (this.tip !== null && !this.limp && !this.kind.kneels) {
