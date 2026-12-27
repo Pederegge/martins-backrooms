@@ -6,7 +6,7 @@ import { Film, padsDown } from './film.js';
 import { SkipHint } from './hopp.js';
 import { LENGTH, Operation } from './inngrep.js';
 import { Jungle, LOG, START, STUMP, jungleMap, restJungle, roarAt, wood } from './jungel.js';
-import { isNew, swapTrips } from './lagret.js';
+import { isNew, swapTrips, wasHome } from './lagret.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, earth, restSpace, shader } from './kosmos.js';
 import { Leaders, friends } from './leder.js';
@@ -253,6 +253,7 @@ export class Intro extends Film {
     const { game } = this;
     if (!game.inVR) game.lock(); // musa var fri i menyen
     if (what === 'new') { this.titled.go(); return; }
+    if (wasHome()) game.quest.way?.release(); // Mango er med deg fra før. Buret er bare for den som begynner historien forfra
     if (what === 'other') swapTrips();
     const go = trip ? () => this.leave({ to: trip.map, dark: true, again: true, resume: trip }) : what === 'jungle' ? () => this.roam() : () => this.finish();
     this.onward = go;
