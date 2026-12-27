@@ -2,8 +2,9 @@
 // Følger du dem, finner du noe. Fra gresset og utover er noen av dem kopier, og de høres helt like ut hver gang.
 import { gap } from './smaatt.js';
 
-const FIRST = 22;            // sekunder på banen før det første
-const EVERY = [38, 70];      // og mellom dem
+const FIRST = 40;            // sekunder på banen før det første
+const EVERY = [130, 220];    // og mellom dem. Oftere enn dette ble det mas
+const FAINT = 0.6;           // og så svakt er det
 const AWAY = [9, 24];        // så langt unna høres det ut, i meter
 const FAKE = 0.4;            // så ofte er det en kopi på gresset
 const SOUND = { scarf: 'apeop-bo', acorn: 'apeop-pip', flower: 'apeop-kiki', glasses: 'apeop-pip' };
@@ -49,7 +50,7 @@ export class FarCalls {
     const go = Math.min(AWAY[1], Math.max(AWAY[0], far)) / far;
     // En kopi er lik hver gang. En venn er det aldri.
     const rate = from.same ? 1 : 0.94 + 0.12 * Math.random();
-    game.sound.from(from.name, [head.x + (from.at.x - head.x) * go, head.y + 1, head.z + (from.at.z - head.z) * go], { level: from.same ? 1 : 0.8 + 0.4 * Math.random(), rate, reach: 8 });
+    game.sound.from(from.name, [head.x + (from.at.x - head.x) * go, head.y + 1, head.z + (from.at.z - head.z) * go], { level: FAINT * (from.same ? 1 : 0.8 + 0.4 * Math.random()), rate, reach: 8 });
     this.last = from.name;
   }
 }

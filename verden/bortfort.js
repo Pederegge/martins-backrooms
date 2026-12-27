@@ -14,8 +14,8 @@ const [SEES, CLOSE] = [12, 6];  // så langt unna begynner det når du ser mot p
 const STARTS = 5.4;             // meter foran porten vakten er da
 const WALKS = 1.35;             // meter i sekundet. Kommer du nærmere enn RUSH, løper han
 const [RUSH, RUNS] = [3.2, 3];
-const CARRIED = 0.98;           // så høyt over gulvet henger hun, bak skulderen hans
-const BEHIND = 0.36;
+const CARRIED = 1.06;           // så høyt over gulvet henger hun
+const [BEHIND, SIDE] = [0.25, 0.2]; // over den venstre skulderen hans, der tentakkelen holder henne
 const [HOLDS, PULLED] = [1.15, 0.45]; // hun får tak i kanten og holder så lenge, og så lang tid tar rykket
 const AFTER = 0.9;              // før du kan gå etter
 const V = (...a) => new THREE.Vector3(...a);
@@ -38,9 +38,9 @@ export class Taken {
       wear(this.kiki, FRIENDS[1].wears);
       this.guard = new Figure(f, game.figureLight, { own: true });
       this.guard.uniforms.uSkin.value = 0.6;
-      this.guard.uniforms.uAura.value.set(0.03, 0.05, 0.035);
+      this.guard.uniforms.uAura.value.set(0.012, 0.014, 0.013);
       this.kiki.figure.uniforms.uAura.value.set(0.05, 0.06, 0.05);
-      this.guard.play('Jakt', { speed: WALKS / 1.9 });
+      this.guard.play('Bær', { speed: WALKS / 1.9 });
       this.group.add(this.guard.root);
       game.cold = true;
     }).catch((error) => { console.error(error); this.state = 'borte'; });
@@ -112,11 +112,12 @@ export class Taken {
     guard.root.visible = walking;
     guard.root.position.copy(walk);
     guard.root.rotation.y = Math.atan2(-out.x, -out.z);
-    guard.move(delta);
+    guard.update(delta, head); // lyset i gangen faller på ham også
     // Hun henger over skulderen hans med ansiktet mot deg.
     const bob = walking ? 0.03 * Math.sin(this.time * 12) : 0.02 * Math.sin(this.time * 31);
-    const spot = this.at((walking ? this.far : 0) + BEHIND - 0.7 * pull);
-    Object.assign(kiki, { x: spot.x, z: spot.z, ground: gate.y + CARRIED + bob, heading: Math.atan2(out.x, out.z) });
+    const spot = this.at((walking ? this.far : 0) + (walking ? BEHIND : 0.36) - 0.7 * pull);
+    if (walking) { spot.x -= SIDE * out.z; spot.z += SIDE * out.x; }
+    Object.assign(kiki, { x: spot.x, z: spot.z, ground: gate.y + (walking ? CARRIED : 0.98) + bob, heading: Math.atan2(out.x, out.z) });
     const t = this.time;
     const reach = (s) => {
       const way = V(head.x - kiki.x, 0, head.z - kiki.z).setLength(0.5);

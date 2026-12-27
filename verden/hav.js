@@ -11,6 +11,7 @@ import { rollC as roll } from './smaatt.js';
 
 export const PEARLS = 3;
 const LAST = PEARLS - 1; // den siste perlen henger på stilken foran munnen på ålen
+const LOOKS = 28;         // sekunder du får svømme rundt før Mango sier noe om perlene
 const PLUCK = { rest: 2.2, body: 1.1, hand: 0.8, click: 3.2 }; // så nær må du eller hånden din være for å ta den, i meter. rest er når ålen hviler, og click er når du trykker på skjermen
 
 const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
@@ -520,6 +521,17 @@ export class Dive {
     if (bitten && !this.bit) { this.bit = true; this.game.say('It stings!\nYou lost some air.', 4); }
   }
 
+  // Først ser du deg rundt. Så forteller Mango hva porten trenger, hvis du ikke alt har funnet ut av det.
+  hint(delta) {
+    const { game, quest } = this;
+    if (this.explained || this.found.size || quest.unlocked) { this.explained = true; return; }
+    if (game.trip || quest.finale) return;
+    this.swum = (this.swum ?? 0) + delta;
+    if (this.swum < LOOKS || game.note.visible) return;
+    this.explained = true;
+    game.say('The gate is locked.\nMaybe pearls can open it!', 4.5);
+  }
+
   // De to første gangene den sikter på deg, får du vite hva du skal gjøre.
   warn() {
     const aims = this.game.eels?.some((e) => e.big && e.state === 'sikter');
@@ -609,6 +621,7 @@ export class Dive {
       else { this.shone = undefined; this.flash.removeFromParent(); }
     }
     this.keepEel();
+    this.hint(delta);
     this.meet();
     this.hang();
     this.current(delta);

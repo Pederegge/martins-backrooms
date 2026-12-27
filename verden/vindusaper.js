@@ -115,7 +115,8 @@ export class WindowApes {
       if (at(CRY)) game.sound.from(VOICE[it.id], from, { level: 1.1, reach: 7 }); // alltid helt likt
       if (at(WORDS) && far < CALLS && this.said < 3) { this.said++; game.say('“Help me!”', 1.8); }
       const wave = smooth(t, 0.3, 0.8) * (1 - smooth(t, 3.4, 3.9));
-      hands = (s) => hand(0.2 + 0.09 * wave * (1 + Math.sin(t * 9)), 0.32 + 0.42 * wave)(s);
+      // Den ene hånda ligger på ruta, og den andre vinker godt ute til siden for hodet.
+      hands = (s) => (s > 0 ? hand(0.2 + (0.28 + 0.07 * Math.sin(t * 9)) * wave, 0.32 + 0.36 * wave) : hand(0.2 + 0.06 * wave, 0.32))(s);
     }
     chimp.update(delta, head, { look: chimp.spot(0, 0.7 * size, 3), mood: 'scared', roll: 0.1 * Math.sin((t / LOOP) * 6 * Math.PI), hands: { L: hands(1), R: hands(-1) } });
     chimp.root.scale.set(size * 0.98, size * 0.98, size * FLAT);

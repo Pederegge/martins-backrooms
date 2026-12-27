@@ -305,7 +305,7 @@ export class Game {
         world.dispose();
         throw new Error('The game was closed on the way.');
       }
-      if (travelling.target.mist) carried = this.sound?.carry();
+      if (travelling.target.mist || travelling.target.marched) carried = this.sound?.carry();
       this.close();
       bane.freeze(); // det kan være det samme rommet på nytt
     }
@@ -329,7 +329,7 @@ export class Game {
     this.context ??= new AudioContext();
     if (!this.asleep || !travelling) this.context.resume();
     this.sound = new Soundscape(this.context, bane, carried);
-    if (carried) this.sound.shine('stor', LINGER);
+    if (carried && !travelling.target.marched) this.sound.shine('stor', LINGER); // marsjen inn i arenaen går bare videre
     if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });
     this.humming = new Map(); // lyden fra portalene som er åpnet her
     // Fortsetter du en tur forbi rommene, er nøkkelen alt laget, og da står porten der åpen.
@@ -789,7 +789,13 @@ export class Game {
     const y = this.inVR && low < 0 ? low * RAISED : low;
     if (aside || spot.x) spot.set(THREE.MathUtils.damp(spot.x, x, 9, delta), THREE.MathUtils.damp(spot.y, y, 9, delta)); else spot.set(x, y);
     if (fights || Math.abs(spot.x - x) < 0.01) spot.set(x, y);
-    this.note.position.set(spot.x, spot.y, -1.5).applyQuaternion(this.note.quaternion);
+    // Flyr Mango foran deg mens den snakker, står teksten under den, like langt unna og like stor å lese.
+    const caption = this.mate.caption;
+    const deep = this.deep = caption ? THREE.MathUtils.damp(this.deep ?? 1.5, caption[2], 9, delta) : 1.5;
+    if (caption) spot.set(THREE.MathUtils.damp(spot.x, caption[0], 14, delta), THREE.MathUtils.damp(spot.y, caption[1], 14, delta));
+    this.note.scale.setScalar(deep / 1.5);
+    if (caption) { this.note.quaternion.identity(); this.gaze.copy(now); }
+    this.note.position.set(spot.x, spot.y, -1.5).multiplyScalar(deep / 1.5).applyQuaternion(this.note.quaternion);
     this.note.visible = this.noteLeft > 0;
   }
 
