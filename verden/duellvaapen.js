@@ -116,7 +116,7 @@ export class Throws extends Throwing {
     if (!this.able || range.arms.shown !== this.kind) this.empty();
     if (THROWN[range.arms.shown]) this.kind = range.arms.shown;
     if (this.able && range.close()) this.clicked = false; // står du helt inntil noen, er klikket et dask
-    if (!game.inVR && this.able && !this.held.mus) this.take('mus');
+    if (!game.inVR && this.able && !this.held.mus) this.take('mus', true);
     super.update(delta, hands);
     const { mus, R } = this.held;
     if (mus) {
