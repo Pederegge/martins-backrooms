@@ -13,6 +13,13 @@ export const YELLOW = 1;
 const CELLAR = [2, 3, 4]; // flis, betong og rust
 // Lysene som er lagt til i verktoy/kjeller.py: under vann, to slags nødlys og arbeidslamper.
 const GLOWS = [[0.1, 0.8, 0.85], [1, 0.5, 0.16], [1, 0.08, 0.04], [0.9, 0.95, 1]];
+// Dette mangler i lista over møbler: eskene som er stablet to i høyden, og plaststolene som står i det grunne vannet.
+const MORE = [
+  { x: 6.6, z: 31.5, turn: 3.26, wide: 0.42, deep: 0.52, high: 0.68 }, { x: 7.34, z: 23.59, turn: 3.26, wide: 0.52, deep: 0.55, high: 0.68 }, { x: 13.2, z: 16.5, turn: 0.12, wide: 0.48, deep: 0.55, high: 0.68 },
+  { x: 53.36, z: 51.5, turn: 0, wide: 0.6, deep: 0.56, high: 0.5 }, { x: 36.24, z: 49.64, turn: 0, wide: 0.6, deep: 0.6, high: 0.5 },
+];
+// Kostene har ikke noe skaft når de tegnes, bare hodet på gulvet. Boksene rundt skaftene var vegger ingen så.
+const isBroom = ({ wide, high }) => (wide === 0.406 && high === 1.198) || (wide === 1.198 && high === 0.406);
 const FAR = 9; // møbler lenger unna enn dette tegnes grovere, i meter
 const here = (path) => new URL(path, import.meta.url).href;
 
@@ -34,7 +41,7 @@ export async function furnish(bane) {
     const same = fingerprint(bane);
     if (halls.map !== same || cellar.map !== same) { console.warn('Kartet er endret. Kjør verktoy/gulerom.py og verktoy/kjeller.py for å få tilbake de nye rommene.'); return; }
     bane.sight = await loadSight(bane);
-    bane.furniture = new Furniture([...halls.boxes, ...cellar.boxes]);
+    bane.furniture = new Furniture([...halls.boxes, ...cellar.boxes, ...MORE].filter((b) => !isBroom(b)));
     bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
     bane.glows = cellar.lights.map(({ at: [x, y, z], glow, power }) => ({ x, y, z, rgb: GLOWS[glow], under: y < 0, power: power * 0.06 }));
   } catch (error) { console.error(error); }
