@@ -601,7 +601,7 @@ export class HuntGame extends FightGame {
       if (this.bears?.dusk) this.world.dusk?.();
       this.lurkers?.update(delta, this.head, this.night > 0.5 && !this.scare ? this.quest?.traps ?? [] : []);
     }
-    if (scare || trip) { this.quest?.chapter?.sheathe?.(); this.launcher?.hide(); this.banner?.hide(); }
+    if (scare || trip) { this.quest?.chapter?.sheathe?.(delta); this.launcher?.hide(); this.banner?.hide(); }
     if (scare || trip) this.sword.root.visible = this.blaster.root.visible = this.bow.root.visible = this.kite.group.visible = false;
     this.bar.update(delta, scare || trip || !this.arena ? null : this.huge?.boss ?? this.monsters.find((m) => m.kind.title && m.away <= 0 && m.sunk < 0.4) ?? null, this.head);
     if (scare || trip || this.light) this.takeAim(delta);

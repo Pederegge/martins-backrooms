@@ -65,12 +65,12 @@ export class Hunt {
     this.on('velger', { round: this.round });
   }
 
-  // Hvem er monster nå? Annenhver runde en som spiller selv, ellers en av de andre. Den som har ventet lengst, går først.
+  // Hvem er monster nå? Annenhver runde en som spiller selv, ellers en av de andre. Er dere flere som spiller selv, er en av dere monster hver runde. Den som har ventet lengst, går først.
   cast() {
     const many = Math.max(1, Math.min(this.plan.monsters, Math.floor(this.players.size / 2)));
     const waited = (list) => list.map((p) => [p.turns * 100 + p.last + this.random(), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
     const [real, rest] = [waited(this.all.filter((p) => p.real)), waited(this.all.filter((p) => !p.real))];
-    const row = this.round % 2 ? [real.shift(), ...rest, ...real] : [...rest, ...real];
+    const row = this.round % 2 || real.length > 1 ? [real.shift(), ...rest, ...real] : [...rest, ...real];
     for (const p of row.filter(Boolean).slice(0, many)) Object.assign(p, { monster: true, first: true, turns: p.turns + 1, last: this.match * 10 + this.round });
   }
 

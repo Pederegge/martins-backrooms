@@ -205,12 +205,12 @@ function nook(bane, x, z) {
     const at = { x: x + dx * (CELL / 2 - WALL), z: z + dz * (CELL / 2 - WALL), turn: Math.atan2(-dx, -dz) };
     if (!bane.furniture?.touches(at.x, 0.2, at.z, 0.4)) return at;
   }
-  // På havbunnen ligger det steiner. Kista står ved siden av dem.
+  // På havbunnen ligger det steiner. Kista står ved siden av dem, men aldri utenfor kanten, for dit kommer man ikke.
   const turn = between(0, 2 * Math.PI);
   for (let k = 0; bane.massive && k < 24; k++) {
     const [a, far] = [turn + k * 2.4, 0.22 * k];
     const at = { x: x + Math.sin(a) * far, z: z + Math.cos(a) * far, turn };
-    if (![0.2, 0.6, 1.1].some((up) => bane.massive.touches(at.x, up - SEA, at.z, 0.6))) return at;
+    if (bane.isInside(at.x, at.z) && ![0.2, 0.6, 1.1].some((up) => bane.massive.touches(at.x, up - SEA, at.z, 0.6))) return at;
   }
   return { x, z, turn };
 }
