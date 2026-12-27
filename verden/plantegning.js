@@ -6,13 +6,15 @@
 //   Stua:       x fra -3 til 5,  z fra 0 til 12.   Speilet, døra til historien, sofaen, butikken og lekene
 //   Åpningen:   x er 5,          z fra 2 til 8.    Seks meter bred, uten dør
 //   Hallen:     x fra 5 til 13,  z fra -4 til 20.  En portal for hver modus
-//   Garderoben: x fra 7 til 11,  z fra -8 til -4.  Åpen mot hallen, og bakveggen er der z er -8
+//   Garderoben: x fra 5 til 13,  z fra -10 til -4. Så stor fordi man styrer monstrene der. Åpningen mot hallen går fra x 7 til 11
 const quarter = Math.PI / 2;
 
 export const LOUNGE = { x: [-3, 5], z: [0, 12] };
 export const OPENING = { x: 5, z: [2, 8] };
 export const HALL = { x: [5, 13], z: [-4, 20] };
-export const WARDROBE = { x: [7, 11], z: [-8, -4], back: { x: 9, z: -8, turn: 0 } };
+// Ligger ruta på kartet i garderoben?
+export const inWardrobe = (x, y) => x * 2 - 10 < WARDROBE.z[1] && 13 - y * 2 > WARDROBE.x[0];
+export const WARDROBE = { x: [5, 13], z: [-10, -4], door: { x: [7, 11], z: -4 }, back: { x: 9, z: -10, turn: 0 } };
 
 // Buret til Mango står i hjørnet til høyre for speilet. Døra til historien er like langt til venstre, så du ser begge når du ser i speilet.
 export const CAGE = { x: 4.45, z: 1, turn: -quarter };

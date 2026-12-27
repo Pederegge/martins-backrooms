@@ -12,9 +12,9 @@ import { DIM, ON, blank, write } from './teknikk.js';
 import { HALL, OPENING, WARDROBE } from './plantegning.js';
 
 // Hele lobbyen med portalhallen og garderoben. Veggene inne i dette er i SOLID.
-const ROOM = { min: new THREE.Vector3(-2.96, 0, -7.9), max: new THREE.Vector3(HALL.x[1] - 0.04, 2.25, HALL.z[1] - 0.05) };
+const ROOM = { min: new THREE.Vector3(-2.96, 0, WARDROBE.z[0] + 0.1), max: new THREE.Vector3(HALL.x[1] - 0.04, 2.25, HALL.z[1] - 0.05) };
 const wall = (x0, x1, z0, z1) => new THREE.Box3(new THREE.Vector3(x0, -1, z0), new THREE.Vector3(x1, 3, z1));
-const SOLID = [wall(-3, 5, -8, 0.12), wall(-3, 5, 11.95, 20), wall(4.96, 5.04, 0, OPENING.z[0]), wall(4.96, 5.04, OPENING.z[1], 12), wall(5, WARDROBE.x[0], -8, HALL.z[0] + 0.04), wall(WARDROBE.x[1], 13, -8, HALL.z[0] + 0.04)];
+const SOLID = [wall(-3, 5.04, WARDROBE.z[0], 0.12), wall(-3, 5, 11.95, 20), wall(4.96, 5.04, 0, OPENING.z[0]), wall(4.96, 5.04, OPENING.z[1], 12), wall(5, WARDROBE.door.x[0], HALL.z[0] - 0.04, HALL.z[0] + 0.04), wall(WARDROBE.door.x[1], 13, HALL.z[0] - 0.04, HALL.z[0] + 0.04)];
 export const CRATE = new THREE.Vector3(3.1, 0, 8.9);   // midten av kassa
 export const [CW, CD, CH] = [0.46, 0.34, 0.3];  // halve bredden, halve dybden og høyden
 export const FLOOR = 0.13;            // bunnen i kassa er hevet, så du når dem
