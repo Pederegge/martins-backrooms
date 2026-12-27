@@ -8,6 +8,7 @@ import { clock, giveBack, setAside } from './moduser.js';
 import { livesOf, rules } from './nivaa.js';
 import { SKILLS } from '../monstre/evner.js';
 import { sameJson } from './samme.js';
+import { Race } from './rekordjakt.js';
 import { enter, openList } from './toppliste.js';
 import { Team } from './lagkamerater.js';
 import { Meal } from '../monstre/sluk.js';
@@ -206,6 +207,7 @@ export class Gladiator {
     // Det du hadde med deg fra resten av spillet, får du tilbake når du går herfra. Her begynner alle likt.
     setAside(quest);
     this.board = standBoard(quest);
+    this.race = new Race(game, game.world.group, 'gladiator', { value: (r) => r.felled ?? 0 });
     const water = bane.things.find((t) => t.type === 'sverd');
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
     this.kinds = new Set(FIRSTS);
@@ -257,6 +259,7 @@ export class Gladiator {
     this.net.dispose();
     for (const o of Object.values(this.giants)) o.dispose();
     this.team.dispose();
+    this.race.dispose();
     this.score();
     this.list();
     giveBack(this.quest);
@@ -283,6 +286,7 @@ export class Gladiator {
     const { game } = this;
     this.wait -= delta;
     const { state } = this;
+    this.race.race(delta, ['slag', 'pause', 'premie'].includes(state) && !game.scare, this.felled, { team: this.net.company });
     this.team.apart(this.net.company);
     this.team.update(delta);
     this.meal.update(delta, state === 'slag');

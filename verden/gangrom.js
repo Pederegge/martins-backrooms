@@ -34,34 +34,52 @@ const ROOMS = {
 const SIDES = [[0, -1, 0, 0], [1, 0, -Math.PI / 2, 1], [0, 1, Math.PI, 0], [-1, 0, Math.PI / 2, 1]]; // nord, øst, sør og vest, med veien tingen snur og om veggen går nord og sør
 
 const roll = (n) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
+// Så langt stikker veggen inn i ruta. Ytterst står den på streken.
+const inset = (bane, x, y, side) => (edge(bane, x, y, side) === 3 ? 0 : HALF);
 const edge = (bane, x, y, side) => bane.edge(side % 2 === 1, x + (side === 1), y + (side === 2));
 
-// share er hvor mange av plassene langs veggene som blir brukt, og arrows hvor mange piler det er mot goal.
-export function dress(bane, { share = 0.3, arrows = 0, goal = null, seed = Math.random() * 1000 } = {}) {
+// Noen rom har mange av den samme tingen på rekke og rad. De står der fire ruter møtes, så midten av rutene er fri.
+const ROWS = { 1: ['nattbord', 'krakk'], 2: ['botte', 'krakk', 'tonne'], 3: ['tonne', 'sement', 'soppel'], 4: ['rusttonne', 'dekk', 'tonne'] };
+
+// share er hvor mange av plassene langs veggene som blir brukt, og arrows hvor mange piler det er mot goal. rows er { x, y, r }, midten av et område med ting på rekke, tall er rutene uten tak, og outer er share for veggene ytterst.
+export function dress(bane, { tall = null, share = 0.3, arrows = 0, goal = null, rows = null, outer = 0, seed = Math.random() * 1000 } = {}) {
   const { inside, spots, den } = bane;
   const style = bane.floorAt(den.x, den.y);
   const used = new Set([...bane.things.filter((t) => ['portal', 'start', 'take'].includes(t.type)), ...spots, goal ?? {}, den].map((c) => cellIndex(c.x ?? 0, c.y ?? 0)));
-  bane.dressed = { style, seed, goal, arrows, build: (...a) => build(bane, ...a) };
+  bane.dressed = { outer, style, seed, goal, arrows, tall, build: (...a) => build(bane, ...a) };
   if (style === 5) { dressShip(bane, { keep: [...spots, ...[-1, 0, 1].map((d) => ({ x: den.x + d, y: den.y + 1 })), den].map(({ x, y }) => [x, y]), watched: 0.6, bare: 9, roof: 0.6 }); return; }
-  const { pick } = ROOMS[style];
-  const names = Object.keys(pick);
-  const total = names.reduce((sum, n) => sum + pick[n][4], 0);
   const list = [];
   for (const { x, y } of inside) {
     if (used.has(cellIndex(x, y)) || bane.waterAt(x, y)) continue;
+    const { pick, from, tops } = ROOMS[bane.floorAt(x, y)];
+    const names = Object.keys(pick);
+    const total = names.reduce((sum, n) => sum + pick[n][4], 0);
     for (const [side, [dx, dy, turn]] of SIDES.entries()) {
       const n = x * 5.3 + y * 17.1 + side * 3.7 + seed;
-      if (edge(bane, x, y, side) !== 1 || roll(n) > share || list.some((o) => o.cell === cellIndex(x, y))) continue;
+      const kind = edge(bane, x, y, side);
+      if (kind % 2 !== 1 || roll(n) > (kind === 3 ? outer : share) || list.some((o) => o.cell === cellIndex(x, y))) continue;
       let left = roll(n + 0.3) * total;
       const name = names.find((k) => (left -= pick[k][4]) <= 0) ?? names[0];
       if (list.some((o) => o.name === name && Math.hypot(o.x - (x + 0.5) * CELL, o.z - (y + 0.5) * CELL) < 5)) continue;
       const [w, d, h, size, , up = 0] = pick[name];
       const [wide, deep, high] = [w * size, d * size, h * size];
       const slide = (roll(n + 0.6) - 0.5) * Math.max(0, CELL - 0.5 - wide);
-      const off = CELL / 2 - HALF - 0.03 - deep / 2;
-      const top = ROOMS[style].tops?.[name];
-      list.push({ name, x: (x + 0.5) * CELL + dx * off + (dy ? slide : 0), y: up, z: (y + 0.5) * CELL + dy * off + (dx ? slide : 0), turn: turn + (up ? 0 : (roll(n + 0.8) - 0.5) * 0.08), wide, deep, high, size,
+      const off = CELL / 2 - inset(bane, x, y, side) - 0.03 - deep / 2;
+      const top = tops?.[name];
+      list.push({ name, from, x: (x + 0.5) * CELL + dx * off + (dy ? slide : 0), y: up, z: (y + 0.5) * CELL + dy * off + (dx ? slide : 0), turn: turn + (up ? 0 : (roll(n + 0.8) - 0.5) * 0.08), wide, deep, high, size,
         top: top && roll(n + 0.9) < 0.75 ? top[Math.floor(roll(n + 0.7) * top.length)] : null, cell: cellIndex(x, y), up });
+    }
+  }
+  if (rows) {
+    const kind = ROWS[bane.floorAt(rows.x, rows.y)] ?? [];
+    const name = kind[Math.floor(roll(seed + 5) * kind.length)];
+    for (let y = rows.y - rows.r; name && y <= rows.y + rows.r; y++) for (let x = rows.x - rows.r; x <= rows.x + rows.r; x++) {
+      const four = [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]];
+      if (!four.every(([a, b]) => bane.floorAt(a, b) === bane.floorAt(rows.x, rows.y) && !used.has(cellIndex(a, b)) && !bane.waterAt(a, b))) continue;
+      if ([[true, x, y], [true, x, y - 1], [false, x, y], [false, x - 1, y]].some((e) => bane.edge(...e))) continue;
+      const { from, pick, tops } = ROOMS[bane.floorAt(x, y)];
+      const [w, d, h, size] = pick[name];
+      list.push({ name, from, x: x * CELL, y: 0, z: y * CELL, turn: roll(seed + 6) * 6, wide: w * size, deep: d * size, high: h * size, size, top: tops?.[name] ? 'tv' : null, cell: -1, up: 0 });
     }
   }
   bane.dressed.belongings = list;
@@ -139,36 +157,37 @@ function pipe(parts, material, from, to, r) {
 }
 
 // Taket mangler noen steder. Der henger rammen igjen, og du ser rett opp i mørket.
-function roofs(parts, bane, material) {
-  const { seed } = bane.dressed;
+function roofs(parts, bane) {
+  const { seed, tall } = bane.dressed;
   const lamp = new Set(bane.things.filter((t) => t.type === 'lampe').map((t) => cellIndex(t.x, t.y)));
-  const all = [...bane.inside, ...bane.spots, ...[-1, 0, 1].flatMap((d) => [0, 1].map((e) => ({ x: bane.den.x + d, y: bane.den.y + e })))];
+  const all = [...bane.inside, ...bane.cut, ...bane.secrets.flatMap((s) => s.cells), ...bane.spots, ...[-1, 0, 1].flatMap((d) => [0, 1].map((e) => ({ x: bane.den.x + d, y: bane.den.y + e })))];
   // Hullene henger litt sammen, som om noe har kommet ned gjennom dem.
-  const open = new Set(all.filter(({ x, y }) => !lamp.has(cellIndex(x, y)) && 0.6 * roll(Math.floor(x / 2) * 3.1 + Math.floor(y / 2) * 7.7 + seed) + 0.4 * roll(x * 9.1 + y * 4.3 + seed) < HOLES).map(({ x, y }) => cellIndex(x, y)));
+  const open = new Set(all.filter(({ x, y }) => (!lamp.has(cellIndex(x, y)) && 0.6 * roll(Math.floor(x / 2) * 3.1 + Math.floor(y / 2) * 7.7 + seed) + 0.4 * roll(x * 9.1 + y * 4.3 + seed) < HOLES) || tall?.has(cellIndex(x, y))).map(({ x, y }) => cellIndex(x, y)));
   const us = [0, 0.35, 1, 1.65, 2];
   for (const { x, y } of all) {
     const [x0, z0] = [x * CELL, y * CELL];
     if (open.has(cellIndex(x, y))) continue;
     const near = [0, 1, 2, 3].map((side) => edge(bane, x, y, side) > 0);
     const dim = (u, v) => 0.62 + 0.38 * Math.min(1, Math.min(near[0] ? v : 9, near[2] ? CELL - v : 9, near[3] ? u : 9, near[1] ? CELL - u : 9) / 0.5);
-    parts.sheet(parts.get(material, x, y), us, us, false, (u, v) => [x0 + u, HEIGHT, z0 + v], (u, v) => [(x0 + u) / 2, (z0 + v) / 2],
-      (u, v) => [x0 + Math.min(CELL - 0.15, Math.max(0.15, u)), HEIGHT - 0.12, z0 + Math.min(CELL - 0.15, Math.max(0.15, v))], [0, -1, 0], dim);
+    parts.sheet(parts.get(ROOMS[bane.floorAt(x, y)].roof, x, y), us, us, false, (u, v) => [x0 + u, HEIGHT, z0 + v], (u, v) => [(x0 + u) / 2, (z0 + v) / 2],
+      (u, v) => [x0 + Math.min(CELL - 0.15, Math.max(0.15, u)), HEIGHT - 0.12, z0 + Math.min(CELL - 0.15, Math.max(0.15, v))], [0, -1, 0], dim, bane.cornerAt(x, y));
     // Kanten rundt hullet.
     for (const [side, [dx, dy]] of SIDES.entries()) {
       if (!open.has(cellIndex(x + dx, y + dy)) || near[side]) continue;
       const [cx, cz] = [x0 + 1 + dx, z0 + 1 + dy];
       const [w, d] = dx ? [0.05, 1] : [1, 0.05];
-      box(parts, ROOMS[bane.dressed.style].post, [cx - w, HEIGHT - 0.06, cz - d], [cx + w, HEIGHT + 0.14, cz + d]);
+      box(parts, ROOMS[bane.floorAt(x, y)].post, [cx - w, HEIGHT - 0.06, cz - d], [cx + w, HEIGHT + 0.14, cz + d]);
     }
   }
 }
 
 // Karmer i åpningene. Der åpningen er én rute bred, ligger det en bjelke over.
-function frames(parts, bane, material) {
+function frames(parts, bane) {
   const has = (vertical, x, y) => bane.edge(vertical, x, y) === 1;
   const inHall = (vertical, x, y) => bane.floorAt(x, y) && bane.floorAt(vertical ? x - 1 : x, vertical ? y : y - 1);
   for (const vertical of [true, false]) for (let y = 1; y < 31; y++) for (let x = 1; x < 31; x++) {
     if (has(vertical, x, y) || !inHall(vertical, x, y)) continue;
+    const material = ROOMS[bane.floorAt(x, y)].post;
     const before = vertical ? has(true, x, y - 1) : has(false, x - 1, y);
     const after = vertical ? has(true, x, y + 1) : has(false, x + 1, y);
     const crossed = (n) => (vertical ? [x - 1, x].some((k) => has(false, k, y + n)) : [y - 1, y].some((k) => has(true, x + n, k)));
@@ -271,7 +290,7 @@ const paint = () => new THREE.ShaderMaterial({
 });
 
 function traces(parts, bane) {
-  const { seed, goal, arrows, style } = bane.dressed;
+  const { seed, goal, arrows, outer } = bane.dressed;
   const [tint, busy] = [[], new Set((bane.dressed.belongings ?? bane.fittings?.boxes ?? []).map((o) => o.cell))];
   const part = parts.get('merker', 0, 0);
   const quad = (name, points, normal, colour) => {
@@ -287,7 +306,7 @@ function traces(parts, bane) {
   // På veggen: midten av tegningen er along bortover ruta og up over gulvet. flip snur den.
   const onWall = (name, x, y, side, { along = 1, up = 1.3, wide = 0.8, high = wide, flip = false, colour }) => {
     const [dx, dy] = SIDES[side];
-    const out = CELL / 2 - HALF - 0.004;
+    const out = CELL / 2 - inset(bane, x, y, side) - 0.004;
     const right = [-dy, dx]; // mot høyre når du ser på veggen
     const mid = [(x + 0.5) * CELL + dx * out + right[0] * (along - 1), (y + 0.5) * CELL + dy * out + right[1] * (along - 1)];
     const p = (u, v) => [mid[0] + right[0] * u * wide / 2, up + v * high / 2, mid[1] + right[1] * u * wide / 2];
@@ -301,7 +320,7 @@ function traces(parts, bane) {
     const p = (u, v) => [cx + (u * Math.cos(turn) - v * Math.sin(turn)) * wide / 2, 0.012, cz + (u * Math.sin(turn) + v * Math.cos(turn)) * wide / 2];
     quad(name, [p(-1, 1), p(1, 1), p(1, -1), p(-1, -1)], [0, 1, 0], colour);
   };
-  const walls = (x, y) => [0, 1, 2, 3].filter((s) => edge(bane, x, y, s) === 1);
+  const walls = (x, y) => [0, 1, 2, 3].filter((s) => edge(bane, x, y, s) === 1 || (outer && edge(bane, x, y, s) === 3));
 
   // Pilene peker dit du skal gå for å komme til goal. De nærmeste portalen kommer først, og så er det lengre mellom dem.
   if (goal && arrows) {
@@ -322,8 +341,11 @@ function traces(parts, bane) {
       busy.add(cellIndex(x, y));
     }
   }
-  const DIRT = { 1: [0.16, 0.12, 0.05, 0.7], 2: [0.1, 0.14, 0.1, 0.7], 3: [0.05, 0.05, 0.05, 0.7], 4: [0.12, 0.03, 0.02, 0.8], 5: [0.03, 0.04, 0.06, 0.6] }[style];
+  const STAINS = { 1: [0.16, 0.12, 0.05, 0.7], 2: [0.1, 0.14, 0.1, 0.7], 3: [0.05, 0.05, 0.05, 0.7], 4: [0.12, 0.03, 0.02, 0.8], 5: [0.03, 0.04, 0.06, 0.6] };
+  // Noen har kjent på de falske veggene før deg.
+  for (const { x, y, side } of bane.secrets) for (const k of [0, 1, 2]) onWall('hand', x, y, side, { along: 0.65 + k * 0.33, up: 0.95 + 0.17 * (k % 2), wide: 0.24, high: 0.26, flip: k === 0, colour: [0.24, 0.15, 0.06, 0.9] });
   for (const { x, y } of bane.inside) {
+    const [here, DIRT] = [bane.floorAt(x, y), STAINS[bane.floorAt(x, y)]];
     const n = x * 7.7 + y * 3.9 + seed;
     const free = walls(x, y).filter(() => !busy.has(cellIndex(x, y)));
     const wet = bane.waterAt(x, y);
@@ -332,7 +354,7 @@ function traces(parts, bane) {
       const r = roll(n + 0.4);
       const along = 0.6 + 0.8 * roll(n + 0.5);
       if (r < 0.3) onWall('klor', x, y, side, { along, up: 1.25, wide: 0.75, high: 1, flip: r < 0.15, colour: [0.02, 0.015, 0.01, 0.9] });
-      else if (r < 0.45) onWall('streker', x, y, side, { along, up: 1.0, wide: 0.7, colour: style === 1 ? [0.1, 0.07, 0.04, 0.9] : [0.75, 0.75, 0.7, 0.8] });
+      else if (r < 0.45) onWall('streker', x, y, side, { along, up: 1.0, wide: 0.7, colour: here === 1 ? [0.1, 0.07, 0.04, 0.9] : [0.75, 0.75, 0.7, 0.8] });
       else if (r < 0.62) for (const k of [0, 1]) onWall('hand', x, y, side, { along: along + k * 0.32, up: 1.0 + 0.16 * k, wide: 0.24, high: 0.26, flip: k === 0, colour: [0.24, 0.15, 0.06, 0.85] });
       else onWall('lop', x, y, side, { along: 1, up: 1.75, wide: 1.5, high: 1.7, colour: DIRT });
     }
@@ -340,7 +362,7 @@ function traces(parts, bane) {
     const g = roll(n + 0.7);
     if (g < 0.12) onFloor('dam', x, y, 1.7, g * 60, [DIRT[0] * 0.4, DIRT[1] * 0.4, DIRT[2] * 0.4, 0.75]);
     else if (g < 0.24) onFloor('flekk', x, y, 1.9, g * 60, DIRT);
-    else if (g < 0.32 && style !== 4) onFloor('blad', x, y, 1.3, g * 60, [0.75, 0.72, 0.6, 1]);
+    else if (g < 0.32 && here !== 4) onFloor('blad', x, y, 1.3, g * 60, [0.75, 0.72, 0.6, 1]);
   }
   return new Float32Array(tint);
 }
@@ -351,11 +373,12 @@ async function build(bane, { parts, set, renderer }) {
   const out = [];
   const room = ROOMS[style];
   if (room) {
-    const shapes = await load(set, room.from, renderer);
-    roofs(parts, bane, room.roof);
-    frames(parts, bane, room.post);
+    const kinds = [...new Set(belongings.map((o) => o.from))];
+    if ([...bane.floor].includes(1)) await load(set, ROOMS[1].from, renderer); // taket hører med dit
+    roofs(parts, bane);
+    frames(parts, bane);
     if (room.pipes) pipes(parts, bane, 'wall4', room.pipes);
-    out.push(placeBelongings(parts, bane, shapes, belongings, room.from));
+    for (const from of kinds) out.push(placeBelongings(parts, bane, await load(set, from, renderer), belongings.filter((o) => o.from === from), from));
   }
   const tint = traces(parts, bane);
   set.merker ??= paint();

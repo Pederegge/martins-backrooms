@@ -21,6 +21,7 @@ import { Pile, air, grit } from './ruinlys.js';
 import { Slings } from './slenge.js';
 import { gap, shuffled } from './smaatt.js';
 import { Bounce } from './sprett.js';
+import { Race } from './rekordjakt.js';
 import { enter, openList } from './toppliste.js';
 import { MUSHROOMS, wildMap } from './villmark.js';
 import { Nightfall } from './villnatt.js';
@@ -96,6 +97,7 @@ export class Survival extends Secret {
     this.archery = new Archery(this, { horde: this.horde, onHit: (foe, way, full, at) => this.shot(foe, way, full, at) });
     this.cards = new Cards(this.game, this.group);
     this.marks = new Marks(this.group);
+    this.race = new Race(game, this.group, KEY, { value: (r) => r.felled ?? 0 });
     this.critters = new Critters(this, { herd: false });
     this.plank = new Plank(this.game, this.group);
     this.bounce = new Bounce(this.game, bane, {
@@ -476,6 +478,7 @@ export class Survival extends Secret {
     this.night.update(delta);
     this.gathering.update(delta);
     this.marks.update(delta);
+    this.race.race(delta, this.waves > 0 && !game.scare, this.horde.felled, { team: this.net.company });
     this.horde.update(delta);
     this.defence.update(delta);
     this.sway(delta);
@@ -515,6 +518,7 @@ export class Survival extends Secret {
     this.hut.dispose();
     this.gathering.dispose();
     this.marks.dispose();
+    this.race.dispose();
     this.critters.dispose();
     this.plank.dispose();
     giveBack(this.quest);

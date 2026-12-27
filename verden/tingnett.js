@@ -68,9 +68,9 @@ export class ThingNet extends Fellowship {
   get ground() { return 'ting'; }
   get settled() { return true; }
   get follows() { return this.company && !this.leads; }
-  get gist() { return { b: this.chapter.things.ready === true }; }
+  get gist() { return { b: this.chapter.things.ready === true, s: Math.floor(this.chapter.score) }; }
 
-  met(p, d) { p.ready = d.b === true; p.name = this.room.nameOf(p.seat); }
+  met(p, d) { p.ready = d.b === true; p.name = this.room.nameOf(p.seat); p.score = number(d.s, 0, 1e6); }
 
   get hidden() { return this.pals.filter((p) => p.thing && !p.safe).map((p) => p.thing); }
   get seekers() { return this.pals.filter((p) => p.seeks); }
