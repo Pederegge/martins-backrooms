@@ -78,7 +78,7 @@ export const THINGS = [
 ];
 
 // Kart en portal kan føre til, og hvor de ligger.
-export const MAPS = { duell: './gullape.js', 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', kopiene: './kopiene.js', gladiator: './gladiator.js', monsteret: './bli-monster.js', uendelig: './uendelig.js', bossjakt: './bossjakt.js', henting: './hente.js', ettliv: './ett-liv.js', kokos: './kokos.js', tretopp: './tretopp.js', klosser: './klosser.js', lava: './lava.js', jungel: './villmark.js', krone: './krone.js', overlev: './overlev.js', ting: './tinglek.js' };
+export const MAPS = { duell: './gullape.js', 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', kopiene: './kopiene.js', gladiator: './gladiator.js', monsteret: './bli-monster.js', uendelig: './uendelig.js', bossjakt: './bossjakt.js', ettliv: './ett-liv.js', kokos: './kokos.js', tretopp: './tretopp.js', klosser: './klosser.js', lava: './lava.js', jungel: './villmark.js', krone: './krone.js', overlev: './overlev.js', ting: './tinglek.js' };
 
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;
@@ -159,6 +159,13 @@ export class Bane {
     for (let y = 0; y < EDGES; y++) for (let x = 0; x < EDGES; x++) for (const v of [0, 1]) fast.edges[v][edgeIndex(x, y)] = this.edge(Boolean(v), x, y);
     for (const t of this.things) if (t.type === 'portal') fast.portals[cellIndex(t.x, t.y)] = 1;
     this.fast = fast;
+    if (this.sealed) this.seal(...this.sealed);
+  }
+
+  // Gjør en strek til vegg mens du spiller, uten å endre kartet.
+  seal(vertical, x, y) {
+    this.sealed = [vertical, x, y];
+    if (this.fast) this.fast.edges[vertical ? 1 : 0][edgeIndex(x, y)] = 1;
   }
 
   thaw() { this.fast = null; }

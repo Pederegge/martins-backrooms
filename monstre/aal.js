@@ -2,7 +2,7 @@
 // Går du inn der det er for trangt for den store, får den ikke tak i deg.
 // I havet er den 28 meter lang, nesten svart, og glir rundt deg som et spøkelse. Du ser bleke øyne og noen få, svake lys langs kroppen.
 // Den glir rolig rundt til du tar den første perlen, se Dive i verden/hav.js. Fra da av er den sint (rage): fortere, tettere på og med flere stup.
-// Da er den mørk, med røde øyne (mad), ligger rett bak deg og stuper når den har siktet (CHASE). Mister den deg av syne, leter den en stund (LOST).
+// Først følger den etter deg og blir mørk (STALK). Så har den røde øyne (mad), ligger rett bak deg og stuper når den har siktet (CHASE). Mister den deg av syne, leter den en stund (LOST).
 // Den store tar ikke liv. Et bitt eller piggene langs kroppen svir, dytter deg unna og slår ut litt av lufta, se sting i jaktspill.js.
 // En dyp puls går fortere jo nærmere den er. I de dype bassengene bor det en liten slektning, som bare biter om du blir for lenge.
 import * as THREE from 'three';
@@ -27,10 +27,14 @@ const RISE = 2.6;      // sekunder fra du tar perlen til den er på vei
 const LOST = [4, 11];  // så lenge må du være ute av syne før den mister deg, og så lenge leter den
 const CHASE = { room: 3.6, gain: 0.6, most: 5, first: 4.5, far: [15, 24] }; // avstanden bak deg i forhold til størrelsen, hvor fort den tar igjen forspranget, toppfart, ro før første stup, og hvor langt unna den er når jakten begynner
 const REST = 3.5;      // sekunder ro etter et stup
+// Før den jager, følger den etter deg. Først svømmer den fram og tilbake der du ser, nærmere og nærmere, og blir mørk. Så slukner lysene, og det blir helt stille (hush).
+// first er etter den første perlen, again etter den neste, og between når den har stupt ferdig.
+const STALK = { first: 24, again: 18, between: 12, room: [19, 11], hush: 5 };
+const PASS = { from: [15, 23], side: 0.95, clear: 11, long: 12 }; // når du kommer ned: så langt unna begynner den, hvor langt til siden, hvor nær den går, og hvor lenge
 // Når bare perlen foran munnen er igjen, blir den sliten etter hvert stup. Den stopper opp så lenge, og litt lenger for hver gang.
 // Avstanden er fra halsen til deg, og patience er hvor lenge den holder ut uten å få stupt.
 const DROOP = [0.4, 0.05, 0, 0, 0]; // så mye er hvert ledd i stilken bøyd framover, så perlen henger rett foran munnen
-const TIRED = { first: 7, more: 1.5, most: 14, away: 8.5, patience: 16 };
+const TIRED = { first: 7, more: 1.5, most: 14, away: 8.5, patience: 20 };
 const VIEW = Math.cos(1.2); // utenfor dette synes den ikke, og tegnes ikke
 const LIGHT = new THREE.Vector3(0.10, 0.85, 1.0);
 const LEAST = 6;       // så mange ruter vann må henge sammen før det bor noe der
@@ -225,7 +229,7 @@ export class Eel {
   get resting() { return this.state === 'hviler' && this.clock > 0.8; }
 
   // Du kan være borti den uten at det svir.
-  get mild() { return ['hviler', 'flykter'].includes(this.state); }
+  get mild() { return ['hviler', 'flykter', 'passerer'].includes(this.state); }
 
   tire() { this.rests = (this.rests ?? 0) + 1; this.goal = null; this.tries = 0; this.go('hviler'); this.voice.once('dyp', 0.7, undefined, 0.5); }
 
@@ -236,13 +240,43 @@ export class Eel {
     for (const o of this.figure.meshes) if (/Perle/.test(o.name.normalize('NFC'))) { o.visible = false; o.userData.gone = true; }
   }
 
+  // Den har sett deg, men venter. Den jager ikke før tiden er ute.
+  follow(seconds = STALK.first) {
+    this.rage();
+    this.bide = this.bides = seconds;
+    this.stun = this.fear = this.lost = this.unseen = this.tries = 0;
+    this.goal = null;
+    this.go('følger');
+    this.voice.once('dyp', 0.9, undefined, 0.45);
+  }
+
+  // Når du kommer ned i vannet: den glir forbi foran deg, stor og rolig, og blir borte i mørket.
+  pass(head, look) {
+    let [best, most] = [null, -Infinity];
+    const ahead = Math.atan2(look.x, look.z);
+    for (const i of this.cells) {
+      const [x, z] = [((i % SIZE) + 0.5) * CELL, (Math.floor(i / SIZE) + 0.5) * CELL];
+      const far = Math.hypot(x - head.x, z - head.z);
+      if (far < PASS.from[0] || far > PASS.from[1]) continue;
+      const off = wrap(Math.atan2(x - head.x, z - head.z) - ahead);
+      const good = -Math.abs(Math.abs(off) - PASS.side);
+      if (good <= most) continue;
+      [most, best] = [good, { x, z, side: Math.sign(off) || 1 }];
+    }
+    if (!best) return;
+    this.at.set(best.x, 0, best.z);
+    this.at.y = this.level(this.at, head.y - 1);
+    this.course = [0.35, -0.5, -1.6].map((k) => ahead + k * best.side); // retningene den skal innom, sett fra deg
+    this.turn = Math.atan2(head.x + Math.sin(this.course[0]) * PASS.clear - best.x, head.z + Math.cos(this.course[0]) * PASS.clear - best.z);
+    [this.tilt, this.veer, this.speed] = [0, 0, 0];
+    this.straight();
+    this.go('passerer');
+    this.lay();
+  }
+
   // Du tok en perle til. Den vet hvor du er, og kommer.
   recall() {
-    this.lost = this.unseen = 0;
-    this.held = Math.min(this.held ?? 0, 2);
-    this.voice.once('dyp', 1.5, undefined, 0.7);
-    this.voice.once('brus', 1, undefined, 0.6);
-    if (['sover', 'flykter', 'lurer'].includes(this.state)) { this.goal = null; this.fear = 0; this.go('jager'); this.wait = CHASE.first; }
+    this.follow(STALK.again);
   }
 
   // Sint for alltid, også når banen begynner på nytt.
@@ -264,26 +298,7 @@ export class Eel {
     this.voice.once('brus', 1, undefined, 0.6);
   }
 
-  // Den spiller i filmen. to er det den ser på og svømmer mot.
-  perform(delta, { to, fast, bend, gape, mad, woken, head }) {
-    this.time += delta;
-    this.wave += delta * (0.8 + 0.4 * this.speed);
-    this.sway += ((fast > 2 ? 0 : 1) - this.sway) * Math.min(1, delta * 5);
-    this.top = Math.min(this.top, this.choices.top);
-    this.speed = fast;
-    this.swim(delta, to.x, to.y, to.z, fast, bend);
-    this.gape += (gape - this.gape) * Math.min(1, delta * 6);
-    [this.mad, this.woken] = [Math.max(this.mad, mad), woken];
-    this.gap = this.snout.distanceTo(head);
-    this.lay();
-    this.root.visible = true;
-    for (const { mesh } of this.fine) if (!mesh.userData.gone) mesh.visible = true;
-    this.paint(delta);
-    this.figure.update(0, head);
-    this.voice.update(this.at, head, { present: false, chasing: false });
-  }
-
-  // Etter filmen: den er et stykke unna, helst der du ser den, og på vei rett mot deg.
+  // Den er et stykke unna, helst der du ser den, og på vei rett mot deg.
   loose(head, look) {
     this.wake();
     let [best, most] = [null, -Infinity];
@@ -313,7 +328,7 @@ export class Eel {
   }
 
   // Er den ute etter deg akkurat nå?
-  get hunting() { return this.angry && ['våkner', 'jager', 'lurer', 'sikter', 'stuper', 'snur', 'hviler'].includes(this.state); }
+  get hunting() { return this.angry && ['følger', 'våkner', 'jager', 'lurer', 'sikter', 'stuper', 'snur', 'hviler'].includes(this.state); }
 
   shape() { this.root.scale.setScalar(1); }
 
@@ -323,6 +338,8 @@ export class Eel {
   get dread() {
     if (['sover', 'flykter'].includes(this.state)) return 0;
     if (this.state === 'hviler') return 0.25;
+    if (this.state === 'passerer') return 0.12;
+    if (this.state === 'følger') return this.bide < STALK.hush ? 0 : 0.1 + 0.4 * (1 - this.bide / this.bides);
     return this.state === 'stuper' || this.state === 'sikter' ? 1 : 0.85 * (1 - smooth(this.gap ?? 99, 5, 30));
   }
 
@@ -359,7 +376,7 @@ export class Eel {
     this.state = 'sover';
     this.clock = 0;
     this.wait = this.choices.first;
-    this.stun = this.fear = 0;
+    this.stun = this.fear = this.bide = 0;
     this.tries = 0;
     this.shut = 0;
     this.beat = 1;
@@ -477,15 +494,14 @@ export class Eel {
       this.clock += delta;
       this.fear = Math.max(0, this.fear - delta);
       const prey = wet && !hidden && this.fear <= 0;
-      if (!prey && ['jager', 'lurer', 'sikter', 'stuper', 'snur', 'hviler'].includes(this.state)) { this.go('sover'); this.goal = null; }
+      if (!prey && ['følger', 'jager', 'lurer', 'sikter', 'stuper', 'snur', 'hviler'].includes(this.state)) { this.go('sover'); this.goal = null; }
       if (this.state === 'flykter' && this.fear <= 0) this.go('sover');
       this.seek(delta, head);
       if (this.state === 'sover' && prey && !this.lost && (this.angry || !this.big)) { this.go('lurer'); this.wait = Math.max(this.wait, 3); }
       if (!wet) this.wait = Math.min(choices.first, this.wait + delta); // utenfor vannet får du ro igjen
       this.calm = Math.max(0, (this.calm ?? 0) - delta); // etter et bomstup får du ro
-      this.preyed = prey;
       // Kommer den aldri til å stupe, for eksempel fordi du er tett innpå den hele tiden, blir den sliten likevel.
-      this.worked = this.bare && prey && this.state !== 'hviler' ? (this.worked ?? 0) + delta : 0;
+      this.worked = this.bare && prey && !['hviler', 'følger'].includes(this.state) ? (this.worked ?? 0) + delta : 0;
       if (this.worked > TIRED.patience && ['jager', 'lurer', 'snur'].includes(this.state)) this.tire();
       caught = this.act(delta, head, surface);
     } else this.speed *= Math.exp(-delta * 4);
@@ -500,7 +516,9 @@ export class Eel {
     // Øynene og lysene våkner mens den sikter. Det er varselet.
     const lit = ['sikter', 'stuper', 'våkner'].includes(this.state) ? 1 : this.hunting ? 0.45 : 0;
     this.woken += (lit - this.woken) * Math.min(1, delta * (this.state === 'våkner' ? 4 : 1.5));
-    this.mad += clamp((this.big && this.angry ? 1 : 0) - this.mad, -delta, delta * 0.8);
+    // Mens den følger etter deg, blir den mørk litt etter litt.
+    const dark = this.state === 'følger' ? Math.max(this.mad, 1 - Math.max(0, this.bide - STALK.hush) / Math.max(1, this.bides - STALK.hush)) : 1;
+    this.mad += clamp((this.big && this.angry ? dark : 0) - this.mad, -delta, delta * 0.8);
     this.paint(delta);
     if (this.root.visible) this.figure.update(0, head);
     this.voice.update(at, head, { present: false, chasing: false });
@@ -536,6 +554,29 @@ export class Eel {
       [x, y, z] = [head.x, head.y - surface + 2, head.z];
       [fast, bend, gape] = [1.3 + 1.4 * this.clock / RISE, choices.turn * 1.5, smooth(this.clock, 0.2, 1.1)];
       if (this.clock > RISE) this.go('lurer');
+    } else if (this.state === 'passerer') {
+      const way = this.course[Math.min(2, Math.floor((3 * this.clock) / PASS.long))];
+      const wide = PASS.clear * (this.clock > PASS.long * 0.67 ? 2 : 1);
+      [x, y, z] = [head.x + Math.sin(way) * wide, head.y - surface - 0.5, head.z + Math.cos(way) * wide];
+      fast = 3;
+      if (this.clock > PASS.long) this.go('sover');
+    } else if (this.state === 'følger') {
+      this.bide -= delta;
+      const k = 1 - this.bide / this.bides;
+      const hush = this.bide < STALK.hush;
+      // Fram og tilbake der du ser. Mot slutten glir den ut av syne, bak deg.
+      const way = Math.atan2(this.look.x, this.look.z) + (hush ? Math.PI : 0.85 * Math.sin(this.time * 0.32));
+      const wide = hush ? CHASE.far[0] : mix(...STALK.room, k);
+      [x, y, z] = [head.x + Math.sin(way) * wide, head.y - surface - 0.5, head.z + Math.cos(way) * wide];
+      if (!this.inWater(x, z)) {
+        if (!this.goal || this.goal.distanceTo(at) < 1.5) this.goal = this.somewhere();
+        [x, z] = [this.goal.x, this.goal.z];
+      }
+      fast = hush ? 3 : 2 + 0.8 * k;
+      gape = 0.05 + 0.2 * k;
+      // Kommer du svømmende rett mot den, viker den til siden.
+      if (Math.hypot(head.x - at.x, head.z - at.z) < 3 * size) { x = at.x + Math.sin(this.turn) * 5; z = at.z + Math.cos(this.turn) * 5; }
+      if (this.bide <= 0) { if (this.root.visible) { this.wake(); this.go('jager'); this.wait = CHASE.first; } else this.loose(head, this.look); this.roused = true; }
     } else if (this.state === 'hviler') {
       // Sliten. Den glir til ro med hodet mot deg, så perlen henger mellom dere, i samme høyde som du er.
       const away = Math.hypot(head.x - at.x, head.z - at.z);
@@ -588,6 +629,7 @@ export class Eel {
         this.go(this.tries < choices.most ? 'snur' : 'lurer');
         if (this.state === 'lurer') this.tries = 0;
         if (this.bare) this.tire();
+        else if (this.angry && this.tries === 0) this.follow(STALK.between);
       }
     } else if (this.state === 'snur') {
       // Rundt på flekken og rett på igjen.
@@ -652,7 +694,7 @@ export class Eel {
     this.trail ??= head.clone();
     this.pace += (Math.min(3.5, this.trail.distanceTo(head) / Math.max(delta, 1e-3)) - this.pace) * Math.min(1, delta * 2);
     this.trail.copy(head);
-    if (this.state === 'lurer') this.go('jager');
+    if (this.state === 'lurer') this.go(this.bide > 0 ? 'følger' : 'jager');
     if (!['lurer', 'jager'].includes(this.state)) return;
     this.peek = (this.peek ?? 0) - delta;
     if (this.peek <= 0) { this.peek = 0.5; this.seeing = this.gap < 60 && this.sees(head); } // synet er dyrt å regne ut
@@ -680,6 +722,7 @@ export class Eel {
     this.held = 5; // du får igjen pusten
     if (['sikter', 'stuper', 'snur'].includes(this.state)) this.go('lurer');
     if (this.bare) this.tire();
+    else if (this.angry) this.follow(STALK.between);
   }
 
   // Er kulen at med radius r borti den store? Svarer med hvor dypt inne i kroppen den er og hvilken vei som er ut, eller null.

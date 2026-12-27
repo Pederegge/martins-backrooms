@@ -18,6 +18,7 @@ export const DOOR = { x: 55, z: 60 }; // her holdes det fritt til døra opp til 
 export const NESTS = {
   bekk: nest(98.2, 66, 2.3), sti: nest(84.4, 65.8, 2), strand: nest(69.3, 66.6, 4.6), bakke: nest(61.2, 67.7, 4.6),
   vest: nest(61.6, 75.8, 4.6), veikryss: nest(60.5, 83.9, 4.6), stokk: nest(59.6, 96.6, 4.4), ruin: nest(51.4, 97, 4.4), tempel: nest(41.1, 102.3, 5), sopp: nest(106, 102.9, 4.8),
+  lagune: { ...nest(58, 36, 4.6), x0: 56, z0: 34, x1: 60, z1: 38, poles: true }, // på stolper ute i vannet, og langs rutelinjene som planken
 };
 export const STANDS = [
   deck(54.3, 59, 61, 62.6, L, { tower: true }), { x0: 46, z0: 60.3, x1: 54.3, z1: 61.9, h0: 1.15, h1: L, along: 'x', solid: false, kind: 'bro', course: true },
@@ -33,11 +34,15 @@ export const CAPS = [
   [101.5, 117.5, 1.4, 4.2], [107.6, 109.6, 1.3, 2.8],                     // soppskogen
   [51, 54.4, 1.3, 3.2], [46, 50.4, 1.3, 3],                               // til klippen i vest
   [104.2, 52.4, 1.4, 3.4], [110.8, 56, 1.4, 8],                           // opp i det høyeste treet
+  [67.4, 51.6, 1.4, 1.7], [69.4, 45.2, 1.4, 2.7], [64.4, 39.6, 1.4, 3.7], [42.6, 44.6, 1.3, 5.9], // over lagunen, og oppå klippen i vest
+  [49, 58.3, 1.3, 6.6], [49.2, 64.4, 1.3, 10], [55.2, 67, 1.3, 13.4], [62, 65.2, 1.3, 16.8], [65.2, 60.4, 1.3, 19.8], // rundt kjempetreet og opp til utkikken
 ];
+const HIGHEST = 6; // hatter høyere enn dette er oppe mellom kronene, og trenger mer plass
 
 const vine = (x, z, stand, way, more = {}) => ({ x, y: stand + 6.6, z, long: 6.45, wide: 2.4, way, course: true, ...more });
 export const VINES = [
   vine(65.25, 67.15, L, [1, 0]), vine(61.4, 71.75, L, [0, 1], { phase: 1 }), vine(61, 79.85, L, [0, 1], { phase: 2 }), vine(55.5, 97, 4.4, [1, 0], { phase: 3 }), vine(106, 98.7, 4.9, [0, 1], { phase: 4 }),
+  vine(53.6, 38.5, 4.6, [-0.88, 0.47], { tour: true, root: [45.2, 8, 40.2] }), // fra lagunen og inn til klippen
   // Lianen som drar deg opp til utkikken, og to taubaner fra klippen med fossen.
   { x: LIFT.x, y: L + 5.4, z: LIFT.z, long: 5, rail: [LIFT.x, H + 6.2, LIFT.z - 0.5], toss: [0, -2.6], lift: true, course: true },
   { x: 57.4, y: 12.4, z: 13, long: 2.5, rail: [44, 11.7, 33], over: 1.4, course: true },
@@ -52,5 +57,5 @@ export const LANDS = [
 
 // Trær og busker som ville stått i veien. De tas bort etter at skogen er plantet, så resten av den står som før.
 export const inWay = (x, z) => Math.hypot(TOWER.x - x, TOWER.z - z) < 6.2 || (x > 45 && x < 55 && z > 59 && z < 63.2)
-  || CAPS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + 0.9) || VINES.some((s) => !s.rail && Math.abs(x - s.x) < (s.way[0] ? 4 : 1.1) && Math.abs(z - s.z) < (s.way[1] ? 4 : 1.1));
+  || CAPS.some(([a, b, r, h]) => Math.hypot(a - x, b - z) < r + (h > HIGHEST ? 3.2 : 0.9)) || VINES.some((s) => !s.rail && Math.abs(x - s.x) < (s.way[0] ? 4 : 1.1) && Math.abs(z - s.z) < (s.way[1] ? 4 : 1.1));
 export const inNest = (x, z) => Object.values(NESTS).some((p) => x > p.x0 - 0.3 && x < p.x1 + 0.3 && z > p.z0 - 0.3 && z < p.z1 + 0.3);

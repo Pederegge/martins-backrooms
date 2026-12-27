@@ -1,0 +1,93 @@
+// Arket ved siden av pausemenyen: begge kontrollerne og hva hver knapp gjør. På skjerm er det tastene.
+// Bildet er kontrolleren til Quest 3 i ekte form, uten tekst. Teksten skrives her, så den alltid stemmer med knappene i spill.js.
+import * as THREE from 'three';
+import { canvasTexture } from './kosmos.js';
+
+const [DOTS, TALL] = [1720, 860];
+const WIDE = 1.5;                   // meter
+const RIGHT = 110;                  // og så langt til høyre
+const DOWN = 90;                    // så langt ned på arket ligger bildet, i punkter
+const GOLD = '#ffd257';
+// Knappen, hva den gjør, hvor teksten står og punktene på bildet den peker på.
+const KEYS = [
+  ['LEFT STICK', 'Walk', 'Click: swap weapon', 262, 215, 'right', [[402, 208]]],
+  ['X', 'Next power', '', 262, 400, 'right', [[417, 252]]],
+  ['RIGHT STICK', 'Turn', 'Click: reload', 1238, 215, 'left', [[1098, 208]]],
+  ['A', 'Use power', '', 1238, 400, 'left', [[1083, 252]]],
+  ['Y', 'PAUSE', '', 640, 200, 'center', [[472, 222]]],
+  ['B', 'JUMP', '', 860, 200, 'center', [[1028, 222]]],
+  ['POINTER FINGER', 'Hold on and climb', 'or use what you hold', 750, 370, 'center', [[540, 290], [960, 290]]],
+  ['SIDE BUTTON', 'Always holds on', '', 750, 580, 'center', [[466, 412], [1034, 412]]],
+];
+const TYPED = [['W A S D', 'Walk'], ['SHIFT', 'Run'], ['V', 'Jump and climb'], ['C', 'Duck'], ['F', 'Use power'], ['G', 'Next power'], ['X', 'Shield'], ['B', 'Swap weapon'], ['P', 'Pause']];
+
+let picture = null;
+const fetchPicture = () => (picture ??= new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = new URL('./bilder/kontrollere.webp', import.meta.url).href; }));
+
+export class KeySheet {
+  constructor() {
+    Object.assign(this, canvasTexture(DOTS, TALL));
+    this.map.anisotropy = 4;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, (WIDE * TALL) / DOTS), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    this.mesh.renderOrder = 990;
+    this.mesh.frustumCulled = false;
+  }
+
+  // Kalles når pausen begynner.
+  show(inVR) {
+    if (this.drawn === inVR) return;
+    this.drawn = inVR;
+    this.draw(null);
+    if (inVR) fetchPicture().then((i) => this.draw(i)).catch(() => { picture = null; this.drawn = null; });
+  }
+
+  write(words, x, y, size, colour, align) {
+    const { pen } = this;
+    pen.font = `800 ${size}px ui-rounded, system-ui, sans-serif`;
+    pen.textAlign = align;
+    pen.fillStyle = colour;
+    pen.fillText(words, x, y);
+  }
+
+  draw(image) {
+    const { pen } = this;
+    pen.clearRect(0, 0, DOTS, TALL);
+    pen.fillStyle = 'rgba(18, 26, 20, 0.92)';
+    pen.strokeStyle = GOLD;
+    pen.lineWidth = 8;
+    pen.beginPath();
+    pen.roundRect(8, 8, DOTS - 16, TALL - 16, 44);
+    pen.fill();
+    pen.stroke();
+    pen.textBaseline = 'middle';
+    this.write('CONTROLS', DOTS / 2, 72, 64, GOLD, 'center');
+    if (!this.drawn) {
+      TYPED.forEach(([key, does], i) => { const y = 170 + i * 74; this.write(key, 820, y, 46, GOLD, 'right'); this.write(does, 880, y, 46, '#ffffff', 'left'); });
+      this.map.needsUpdate = true;
+      return;
+    }
+    if (image) pen.drawImage(image, RIGHT, DOWN);
+    for (const [key, does, more, left, y, align, points] of KEYS) {
+      const [x, top] = [left + RIGHT, y + DOWN];
+      for (const [mx, py] of points) {
+        const px = mx + RIGHT;
+        // Streken går fra siden av teksten som vender mot knappen.
+        const from = align === 'right' ? x + 16 : align === 'left' ? x - 16 : x + Math.sign(px - x) * (key.length > 1 ? 178 : 62);
+        pen.strokeStyle = GOLD;
+        pen.lineWidth = 5;
+        pen.beginPath();
+        pen.moveTo(from, top);
+        pen.lineTo(px, py + DOWN);
+        pen.stroke();
+        pen.beginPath();
+        pen.arc(px, py + DOWN, 11, 0, 7);
+        pen.stroke();
+      }
+      const big = key.length === 1;
+      this.write(key, x, top - (big ? 6 : 0), big ? 90 : 40, GOLD, align);
+      this.write(does, x, top + (big ? 58 : 46), align === 'center' && !big ? 38 : 44, '#ffffff', align);
+      if (more) this.write(more, x, top + 88, align === 'center' ? 38 : 34, align === 'center' ? '#ffffff' : '#b9c4b6', align);
+    }
+    this.map.needsUpdate = true;
+  }
+}

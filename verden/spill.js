@@ -283,7 +283,7 @@ export class Game {
       this.opened.clear();
       this.quest = new Quest(this, Boolean(travelling || single));
       const { resume } = this;
-      if ((!travelling || single) && resume) Object.assign(this.quest, { core: resume.core, survivors: resume.friends, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
+      if ((!travelling || single) && resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
       if (single) Object.assign(this.quest, { single: true, lives: 1, run: resume?.time ?? 0 });
     }
     this.bane = bane;
@@ -330,6 +330,10 @@ export class Game {
     if (water > 1) return (this.bane.groundAt?.(x, z) ?? 0) + AFLOAT - eyes;
     return (this.bane.groundAt?.(x, z) ?? 0) - (water ? POOL : 0) + EYES - eyes;
   }
+
+  // Øynene slik de teller når det avgjøres hva du står på. Bøyer du deg, eller lander på huk, er dekket fortsatt under deg:
+  // det er kroppen som avgjør, der den var da bildet begynte, så du ikke faller tvers igjennom i stor fart.
+  get aloft() { return Math.max(this.head.y, this.body.position.y + (this.standing ?? EYES) - EYES + 0.45); }
 
   // Er øynene under vannflaten?
   get under() { return this.water.under; }
@@ -442,8 +446,9 @@ export class Game {
       }
       if (source.handedness === 'left' || source.handedness === 'right') this.gripping[source.handedness === 'left' ? 'L' : 'R'] = Boolean(pad.buttons[1]?.pressed);
       if (source.handedness === 'left' || source.handedness === 'right') this.cling(source.handedness === 'left' ? 'L' : 'R', Boolean(pad.buttons[0]?.pressed));
-      // Høyre: A bruker en evne, B hopper, og et trykk på stikka er lyset. Venstre: X bytter evne, og Y er lyset, men lader når du har pistolen.
-      const names = source.handedness === 'left' ? [[4, 'pressNext'], [5, this.pressLoad ? 'pressLoad' : 'pressLight'], [0, 'pressFire'], [3, 'pressSwap']] : [[4, 'pressUse'], [5, 'pressJump'], [3, 'pressLight']];
+      // Hver knapp har én jobb, og den bytter aldri. Høyre: A bruker en evne, B hopper, trykk på stikka lader. Venstre: X bytter evne, Y er pause, trykk på stikka bytter våpen.
+      // Bildet i kontrollbilde.js og listen i side.js sier det samme.
+      const names = source.handedness === 'left' ? [[4, 'pressNext'], [5, 'pressLight'], [0, 'pressFire'], [3, 'pressSwap']] : [[4, 'pressUse'], [5, 'pressJump'], [3, 'pressLoad']];
       for (const [button, press] of names) {
         const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging.L);
         const key = `${press}-${source.handedness}`;
@@ -465,8 +470,11 @@ export class Game {
   armed(side) {
     const { chapter } = this.quest ?? {};
     if (chapter?.building || chapter?.match || this.loose?.held) return true;
-    return side === 'R' ? Boolean(this.bow?.owned || chapter?.gun?.owned || chapter?.archery || this.launcher?.owned) : Boolean(this.blaster?.owned);
+    return side === 'R' ? Boolean(this.bow?.owned || chapter?.gun?.owned || chapter?.archery || this.launcher?.owned || this.fencing) : Boolean(this.blaster?.owned);
   }
+
+  // Er sverdet i hånden? Da lader avtrekkeren det, og du griper med sideknappen.
+  get fencing() { return Boolean(this.sword?.owned && this.sword.root.visible && !this.laidDown); }
 
   // Klemmer hånden? Pekefingeren griper som sideknappen, så lenge den ikke har et våpen.
   holding(side) { return this.gripping[side] || (this.pulled[side] && !this.armed(side)); }
@@ -484,7 +492,7 @@ export class Game {
   cling(side, pressed) {
     const { quest, bow } = this;
     const { chapter } = quest ?? {};
-    const taken = chapter?.building || (side === 'R' && (bow?.owned || chapter?.gun?.owned || this.launcher?.owned));
+    const taken = chapter?.building || (side === 'R' && (bow?.owned || chapter?.gun?.owned || this.launcher?.owned || this.fencing));
     if (!pressed) this.clinging[side] = false;
     else if (!this.pulled[side] && this.arms.hands[side].near && !taken) this.clinging[side] = true;
     this.pulled[side] = pressed;
@@ -513,7 +521,7 @@ export class Game {
       const turn = new THREE.Quaternion(o.x, o.y, o.z, o.w);
       const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(turn);
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);
-      out[source.handedness === 'left' ? 'L' : 'R'] = { position: new THREE.Vector3(p.x, p.y, p.z), direction, up };
+      out[source.handedness === 'left' ? 'L' : 'R'] = { position: new THREE.Vector3(p.x, p.y, p.z), direction, up, grip: new THREE.Quaternion().copy(grip.transform.orientation) };
     }
     return out;
   }
@@ -569,7 +577,7 @@ export class Game {
       Object.assign(w, { held: this.held, trip: this.trip, bane: this.bane, x, y, z, a: e[12], b: e[13], c: e[14], d: e[0], e: e[8], at: this.findHands() });
     }
     const out = {};
-    for (const side in w.at) { const h = w.at[side]; out[side] = { position: h.position.clone(), direction: h.direction.clone(), up: h.up?.clone() }; }
+    for (const side in w.at) { const h = w.at[side]; out[side] = { position: h.position.clone(), direction: h.direction.clone(), up: h.up?.clone(), grip: h.grip?.clone() }; }
     return out;
   }
 
@@ -584,7 +592,7 @@ export class Game {
         stopAtTrunk(this.bane, this.head, position, this.arms.hands[side].over);
       }
       position.addScaledVector(direction, -PALM);
-      out[side] = { position, direction, up: h.up?.clone().transformDirection(this.body.matrixWorld) };
+      out[side] = { position, direction, up: h.up?.clone().transformDirection(this.body.matrixWorld), grip: h.grip && this.body.quaternion.clone().multiply(h.grip) };
     }
     return out;
   }
@@ -736,7 +744,12 @@ export class Game {
     this.note.quaternion.copy(now).invert().multiply(this.gaze);
     // Midt i en kamp holder Mango seg til venstre, så monsteret foran deg ikke blir skjult.
     const fights = this.quest?.fight?.state === 'slag';
-    this.note.position.set(fights ? -0.5 : 0, this.wordsAt ?? (fights ? -0.22 : -0.28), -1.5).applyQuaternion(this.note.quaternion);
+    const aside = this.wordsAside; // [til siden, ned], når noe annet skal være midt i bildet
+    const spot = this.spot ??= new THREE.Vector2(0, -0.28);
+    const [x, y] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
+    if (aside || spot.x) spot.set(THREE.MathUtils.damp(spot.x, x, 9, delta), THREE.MathUtils.damp(spot.y, y, 9, delta)); else spot.set(x, y);
+    if (fights || Math.abs(spot.x - x) < 0.01) spot.set(x, y);
+    this.note.position.set(spot.x, spot.y, -1.5).applyQuaternion(this.note.quaternion);
     this.note.visible = this.noteLeft > 0;
   }
 
@@ -1001,7 +1014,7 @@ export class Game {
       trip.moved = true;
       if (trip.kind === 'kart') this.travel(trip);
       else {
-        if (fell) this.quest.lose(false, trip.why);
+        if (fell && !trip.target?.saved) this.quest.lose(false, trip.why);
         this.place(trip.target);
       }
     }
@@ -1032,7 +1045,7 @@ export class Game {
     const [wide, tall] = this.bane.sea ? [1.9, 7] : [0.7, 3.4];
     const over = !aloft && [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([a, b]) => this.bane.holeAt(Math.floor((x + a * 0.15) / CELL), Math.floor((z + b * 0.15) / CELL)));
     if (over) {
-      this.startTrip('hull', this.bane.start());
+      this.startTrip('hull', this.quest?.seized?.rescue ?? this.bane.start());
       return;
     }
     // Rygger du inn i porten bak deg, blir du ikke sendt av gårde. Du må gå inn i den med ansiktet først.

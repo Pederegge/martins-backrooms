@@ -186,7 +186,7 @@ export class Secret {
     game.camera.updateProjectionMatrix();
     bane.game = game;
     // Huker du deg ned på noe du står på, er det fortsatt under deg.
-    bane.eyes = () => this.lift ?? Math.max(game.head.y, (this.stood ?? -Infinity) + 0.45);
+    bane.eyes = () => this.lift ?? Math.max(game.aloft, (this.stood ?? -Infinity) + 0.45);
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     this.usual = game.me?.figure.light;

@@ -45,6 +45,7 @@ export class Furniture {
 
   // Skyver et punkt ut, så det blir reach meter fra alle møblene som er høyere enn over.
   push(x, z, reach, over = 0) {
+    if (this.soft) return { x, z }; // du sto fast i jakten på Kiki, se jaktkiki.js
     for (const b of this.around(x, z)) {
       if (b.high <= over) continue;
       const [u, v] = Furniture.inside(b, x, z);

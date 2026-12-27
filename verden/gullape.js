@@ -500,8 +500,8 @@ export class Duel {
     const { inVR } = this.game;
     // Har du nettopp fått noe å velge mellom, er det viktigst å vite hvordan du bytter.
     if (this.arms.list.length > 2 && !this.told) { this.told = true; this.later = { left: 3.2, words: inVR ? 'A: switch weapon' : 'Wheel: switch weapon' }; }
-    const toss = inVR ? 'Hold right trigger,\nthrow, let go!' : 'Left click to throw!';
-    const words = { nuts: toss, pines: `Pineapple bomb!\nThrow it and run!`, spears: toss, bazooka: inVR ? 'Right trigger!' : 'Left click!', sword: inVR ? 'Swing it hard!' : 'Left click!', hammer: inVR ? 'Swing it hard!' : 'Left click!', bow: inVR ? 'Grab the string:\nright trigger. Let go!' : 'Hold right click.\nLet go to shoot!' }[kind];
+    const toss = inVR ? 'Hold right trigger.\nAim. Let go!' : 'Left click to throw!';
+    const words = { nuts: toss, pines: inVR ? 'Pineapple bomb!\nHold right trigger.\nAim. Let go!' : 'Pineapple bomb!\nLeft click to throw!', spears: toss, bazooka: inVR ? 'Right trigger!' : 'Left click!', sword: inVR ? 'Swing it hard!' : 'Left click!', hammer: inVR ? 'Swing it hard!' : 'Left click!', bow: inVR ? 'Grab the string:\nright trigger. Let go!' : 'Hold right click.\nLet go to shoot!' }[kind];
     if (!words || this.taught.has(kind)) return;
     this.taught.add(kind);
     this.game.say(words, 3);

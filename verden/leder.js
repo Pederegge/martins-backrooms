@@ -39,7 +39,7 @@ export class Friend extends Mate {
     return { moving: true, look: this.eye, hands: { L: hand(1), R: hand(-1) } };
   }
 
-  // Et sprang i lufta fra der den er til act.to, som { x, z, h }. act.dips er sant når den svinger seg i en liane: da går det ned i en bue først.
+  // Et sprang i lufta fra der den er til act.to, som { x, z, h }. act.arch er hvor høyt buen går, og act.need sekundene det tar. act.dips er sant når den svinger seg i en liane: da går det ned i en bue først.
   arc(delta, act) {
     const { chimp } = this;
     const from = act.from ??= { x: chimp.x, z: chimp.z, h: chimp.ground };
@@ -50,10 +50,11 @@ export class Friend extends Mate {
     const k = dips ? smooth(t, 0, 1) : t;
     chimp.x = from.x + (to.x - from.x) * k;
     chimp.z = from.z + (to.z - from.z) * k;
-    chimp.ground = from.h + (to.h - from.h) * k + (dips ? -0.9 : 0.5 + 0.12 * Math.abs(to.h - from.h)) * 4 * t * (1 - t);
-    this.turn(delta, to.x, to.z, 12);
+    chimp.ground = from.h + (to.h - from.h) * k + (dips ? -0.9 : act.arch ?? 0.5 + 0.12 * Math.abs(to.h - from.h)) * 4 * t * (1 - t);
+    const at = act.eyes ?? to; // spretter den på stedet, ser den på deg
+    this.turn(delta, at.x, at.z, 12);
     if (t === 1) { chimp.ground = to.h; return null; }
-    const wave = 0.1 * Math.sin(act.time * 14);
+    const wave = act.eyes ? 0.35 * Math.sin(act.time * 11) : 0.1 * Math.sin(act.time * 14); // og vinker
     return { moving: true, hands: dips ? { L: this.at(0.07, 1.25, 0.1), R: this.at(-0.07, 1.15, 0.1) } : { L: this.at(0.42, 0.8 + wave, 0.1), R: this.at(-0.42, 0.8 - wave, 0.1) } };
   }
 

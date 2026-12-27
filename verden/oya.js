@@ -187,7 +187,7 @@ async function build(bane, renderer) {
     fires.update(shared.uTime.value, head);
     if (halo?.parent && shut > 0) { shut = Math.max(0, shut - delta / 2); paint(); }
   } });
-  world.fires = fires;
+  Object.assign(world, { fires, door });
   world.openPortal = () => { halo ??= shineAround(at, at[1] - 1.24, rgb, set); halo.children.forEach((m) => { m.renderOrder = 3; }); group.add(halo); };
   world.tunePortal = (much) => { shut = much; paint(); }; // fra 1, som er stengt, til 0
   world.closePortal = () => { halo?.removeFromParent(); shut = 1; paint(); };

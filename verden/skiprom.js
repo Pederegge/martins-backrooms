@@ -7,7 +7,7 @@ import { LIT, baked, loadBaked } from './metall.js';
 
 const FILES = ['skiprom', 'ombord2'];
 
-// Hentes mens du leker i jungelen, så alt er klart når du kommer om bord.
+// Hentes når ufoen kommer, så alt er klart når du kommer om bord.
 export const loadRooms = (renderer) => Promise.all(FILES.map((name) => loadBaked(name, renderer, true)));
 
 // places er [navn, x, y, z, vridning, størrelse]. lights er GLSL, se baked i metall.js. uCab er rommet, og uDim hvor mye de små lampene lyser.
@@ -96,7 +96,7 @@ export class Bay {
     this.uniforms = { uCab: { value: new THREE.Matrix4() }, uOut: { value: new THREE.Vector3() }, uDim: { value: 1 } };
     this.room = room;
     room.add(shell(3.05, -1.75, 2.35, -2.62, 5.9));
-    loadRooms(renderer).then((files) => { if (!this.over) room.add(furnish(files, BAY, this.uniforms, BAYLIGHT)); }).catch(() => {});
+    loadRooms(renderer).then((files) => { if (!this.over) room.add(furnish(files, BAY, this.uniforms, BAYLIGHT)); }).catch(() => {}).finally(() => { this.ready = true; });
   }
 
   // out er lyset fra det som er utenfor: r, g og b. dim er strømmen om bord.

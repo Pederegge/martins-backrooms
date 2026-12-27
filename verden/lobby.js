@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
+import { ADMIN } from './familie.js';
 import { ApeWall } from './figurrom.js';
 import { BanHammer } from './hammer.js';
 import { Shop } from './butikk.js';
@@ -18,7 +19,7 @@ import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
 import { Pals } from './lobbyaper.js';
 import { Portrait } from './bildet.js';
-import { gang, isNew, wasHome } from './lagret.js';
+import { isNew, wasHome } from './lagret.js';
 import { MaxCorner } from './makskrok.js';
 import { Book } from './samlebok.js';
 import { crown } from './samling.js';
@@ -307,6 +308,7 @@ export class Lobby {
     this.boards = [];
     const { x, y, turn = 0 } = bane.things.find((t) => t.type === 'speil');
     this.group.rotation.y = -turn * (Math.PI / 2);
+    if (!ADMIN) bane.seal(turn % 2 === 1, turn === 1 ? x + 1 : x, turn === 2 ? y + 1 : y); // bare admin går gjennom speilet
     this.group.position.set((x + 0.5) * CELL, 0, (y + 0.5) * CELL);
     this.group.translateZ(-CELL / 2);
     this.group.updateMatrixWorld(true);
@@ -349,7 +351,7 @@ export class Lobby {
       const spot = this.wall(this.group, WIDE[0], 3, Math.PI / 2);
       spot.position.y = 1.72;
       spot.translateZ(0.14);
-      this.portrait = new Portrait(this.game, spot, gang());
+      this.portrait = new Portrait(spot);
     }
     // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
     this.hidden = new THREE.Group();
@@ -912,7 +914,6 @@ export class Lobby {
     this.sofa.update(delta);
     this.shop?.update(delta);
     this.max?.update(delta);
-    this.portrait?.update(delta);
     this.rank.update(delta);
     this.rooms?.update(delta);
     this.fan?.userData.spin(delta);
