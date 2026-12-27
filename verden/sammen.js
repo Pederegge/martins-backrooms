@@ -4,7 +4,8 @@ import { Builds } from './byggnett.js';
 import { chosenHat } from './hatter.js';
 import { Guest, placeOf } from './gjest.js';
 import { Convoy } from './lagferd.js';
-import { joinIn } from './laaser.js';
+import { FAMILY } from './familie.js';
+import { allIn, joinIn } from './laaser.js';
 import { worn } from './oppgaver.js';
 import { Room } from './rom.js';
 import { Voice } from './tale.js';
@@ -58,6 +59,7 @@ export class Together {
     const { net } = game.quest?.chapter ?? {};
     if (net?.fights || net?.always) net.update(delta);
     if (!room.inside) return;
+    if (FAMILY) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit } = worn();
     room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit } });

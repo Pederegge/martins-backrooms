@@ -124,6 +124,9 @@ export function joinIn(key) {
   if (Object.hasOwn(LOCKS, key)) joined.add(key);
 }
 
+// Familien er i et rom sammen. Da er alt åpent for alle der, også om noen kom inn med den vanlige lenken. Det gjelder til siden lukkes.
+export function allIn() { guest = true; }
+
 // Du kom deg hjem. Da er det ingen låser igjen.
 export function finished() {
   const news = Object.keys(LOCKS).some((key) => !earned(key));
