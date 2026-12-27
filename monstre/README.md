@@ -91,6 +91,7 @@ python3.13 lag_spiller.py <mappe>/spiller.blend   # APE=r1 til r9, kose, loeve o
 python3.13 lag_aal.py <mappe>/aal.blend
 python3.13 lag_bamse.py <mappe>/bamse.blend
 python3.13 lag_vakt.py <mappe>/vakt.blend
+python3.13 lag_boddel.py <mappe>/boddel.blend
 python3.13 lag_bue.py <mappe>/bue.blend
 python3.13 lag_titan.py <mappe>/titan.blend
 python3.13 lag_blekksprut.py <mappe>/blekksprut.blend
