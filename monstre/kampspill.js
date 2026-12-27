@@ -197,7 +197,7 @@ export class FightGame extends ScareGame {
     sword.flash = 1;
     this.flat('etenn', 0.9, 1 - 0.05 * sword.power);
     const { stormAt } = this;
-    if (sword.power === stormAt) this.say?.(this.inVR ? 'LIGHTNING SWORD!\nCharge, then raise it.\nHold for a gold slash.' : 'LIGHTNING SWORD!\nHold until gold: slash.\nHold longer: lightning.', 7);
+    if (sword.power === stormAt) this.say?.(this.inVR ? 'LIGHTNING SWORD!\nHold right trigger.\nPoint it at the sky!' : 'LIGHTNING SWORD!\nHold until gold: slash.\nHold longer: lightning.', 7);
     else if (sword.power === this.spinAt) this.say?.(this.inVR ? 'SPIN ATTACK!\nHold right trigger.\nSwing when it rings!' : 'SPIN ATTACK!\nHold click.\nLet go when it rings!', 7);
     else this.say?.(sword.power < MOST_POWER ? 'Stronger sword!' : 'The sword is complete!', 4);
   }
@@ -221,8 +221,12 @@ export class FightGame extends ScareGame {
     const { might, sword, head } = this;
     const strong = sword.power >= this.stormAt;
     const able = sword.owned && sword.root.visible && !this.laidDown && !this.dazed && sword.power >= this.spinAt && !this.kite.thrust;
-    const high = able && sword.end.y - sword.from.y > 0.85 * sword.end.distanceTo(sword.from) && sword.from.y > head.y + 0.02;
-    const what = might.load(delta, { down: able && this.loading, sword, high, storm: strong, vr: this.inVR });
+    // Løftet er alt fra rett foran pannen og opp, også når spissen heller bakover. Er hånden lavere, må bladet peke oppover.
+    const tall = able ? (sword.end.y - sword.from.y) / sword.end.distanceTo(sword.from) : 0;
+    const over = able ? (sword.from.y - head.y) / Math.sqrt(this.big) : -9;
+    const high = tall > 0.1 && over > -0.02 || tall > 0.6 && over > -0.16;
+    const rising = able && sword.way.y > 0.55 * sword.way.length();
+    const what = might.load(delta, { down: able && this.loading, sword, high, rising, storm: strong, vr: this.inVR });
     if (might.charge > 0.12) {
       sword.flash = Math.max(sword.flash, 0.4 * might.charge);
       this.thrill = (this.thrill ?? 0) - delta;
@@ -236,10 +240,11 @@ export class FightGame extends ScareGame {
       this.flat('sverdkling', gold ? 0.75 : 0.6, gold ? 1.335 : 1);
       this.shudder(1, gold ? 160 : 110, 'R');
       const taught = this.taught ??= { ladd: 0, gyllent: 0 };
-      if (taught[what]++ < 3) this.say?.(gold ? (this.inVR ? 'Swing to throw!' : 'Let go to throw!') : (this.inVR ? 'Swing!' : 'Let go!'), 1.4);
+      if (strong && !this.thundered) this.say?.(this.inVR ? 'Point it at the sky!' : 'Keep holding!', 1.8);
+      else if (taught[what]++ < 3) this.say?.(gold ? (this.inVR ? 'Swing to throw!' : 'Let go to throw!') : (this.inVR ? 'Swing!' : 'Let go!'), 1.4);
     }
     else if (what === 'ring') this.spin();
-    else if (what === 'lyn') this.storm();
+    else if (what === 'lyn') { this.thundered = true; this.storm(); }
     else if (what === 'bølge') {
       const way = v.copy(this.forward).setY(0).normalize().clone();
       if (this.inVR) way.lerp(this.eyeing(), 0.5).normalize(); else sword.slash();
@@ -675,7 +680,7 @@ export class FightGame extends ScareGame {
     const { kite, inVR } = this;
     kite.owned = kite.earned && !this.fullHands && !this.disguised;
     kite.worn = inVR; // på armen, og ikke styrt med en knapp
-    kite.update(delta, inVR ? hands.L : null, this.camera, this.keys.has('KeyX'), Math.sqrt(this.big), { six: this.me?.figure.uniforms.uSix.value, head: this.head, forward: this.forward, free: !this.arms.hands.L.hung && !this.clinging?.L });
+    kite.update(delta, inVR ? hands.L : null, this.camera, this.keys.has('KeyX'), Math.sqrt(this.big), { six: this.me?.figure.uniforms.uSix.value, head: this.head, forward: this.forward, free: !this.arms.hands.L.hung && !this.clinging?.L, yaw: this.body.rotation.y });
     if (kite.clicked) { kite.clicked = false; this.hitVoice(kite.middle)?.once('dunk', 0.35, undefined, 1.7); this.shudder(0.7, 70, 'L'); } // det låste seg i vakt
     if (kite.filled) { kite.filled = false; this.hitVoice(kite.middle)?.once('evne', 0.35, undefined, 1.5); this.shudder(0.35, 90, 'L'); } // lyset er helt tilbake
     if (kite.hits) this.bash();
