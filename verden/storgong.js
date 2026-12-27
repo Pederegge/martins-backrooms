@@ -9,7 +9,7 @@ import { Pile } from './ruinlys.js';
 export const GONG = { x: 59.5, z: 22.9, h: 40, high: 1.6, r: 1.18, turn: Math.atan2(-0.56, 0.83) }; // vendt slik at du ser mot fjellet bak når du slår
 const [THICK, NEAR] = [0.34, 2.9];       // så nær skiva må hånden være, og så nær må du stå for å slå på skjerm
 const [TAP, HARD] = [0.7, 2.6];          // farten på hånden, i meter i sekundet: et lite slag, og et ordentlig
-const [RINGS, REST, AGAIN] = [5, 0.9, 5]; // sekunder den svinger, før den kan slås igjen, og så lenge har du på det andre slaget på skjerm
+const [RINGS, REST] = [5, 0.9];          // sekunder den svinger, og før den kan slås igjen
 const HEARD = 0.5;                       // hardere enn dette høres den over hele skogen
 const [WIDE, DEEP] = [1.55, 0.4];        // så stort er stativet, så du ikke går gjennom det
 const V = (...a) => new THREE.Vector3(...a);
@@ -89,6 +89,7 @@ export class BigGong {
   hit(force, by = null) {
     if (this.rest > 0) return;
     const { game } = this;
+    if (this.answer?.on) force = Math.min(force, HEARD); // noe svarer alt, så flere slag klinger bare litt
     const at = this.place.toArray();
     Object.assign(this, { rest: REST, ringing: RINGS, force, side: Math.sign(this.local(game.head).z) || 1 });
     if (force > HEARD) {
@@ -101,11 +102,10 @@ export class BigGong {
     this.onHit?.(force, by);
   }
 
-  // På skjerm: står du ved den, slår du med samme knapp som ellers. Det andre slaget er det harde.
-  press() {
-    if (this.game.inVR || this.game.trip || !this.near) return false;
-    this.hit(this.easy || this.time - (this.tapped ?? -99) < AGAIN ? 1 : 0.3);
-    this.tapped = this.time;
+  // På skjerm: står du ved den, er ett trykk på F et ordentlig slag. I starten holder det også å klikke, men ikke etterpå, for da er det lett å gjøre uten å mene det.
+  press(click = false) {
+    if (this.game.inVR || this.game.trip || !this.near || (click && !this.easy)) return false;
+    this.hit(1);
     return true;
   }
 

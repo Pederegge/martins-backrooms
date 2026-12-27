@@ -168,7 +168,7 @@ export class Wilderness extends Secret {
 
   pressNext() { if (this.busy) return false; if (this.hut.on) this.hut.spin(); return this.hut.on; }
 
-  pressSwing() { if (this.gong.press()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
+  pressSwing() { if (this.gong.press(true)) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
 
   pressFire() { return this.busy ? false : this.hut.remove(); }
 

@@ -13,6 +13,7 @@ const APART = 1.2;                  // så langt går du mellom hvert trygge ste
 const BACK = 3.5;                   // så langt unna må det trygge stedet være
 const KEPT = 24;
 const TRIED = 5;                    // sekunder du går mot noe før du får vite om menyen
+const SETTLES = 12;                 // og så lenge venter det på stranda i starten av historien
 
 const aim = new THREE.Vector3();
 
@@ -100,6 +101,7 @@ export class PauseMenu extends MenuBoard {
   // Prøver du å gå uten å komme noen vei, sier Mango hvordan du kommer løs.
   pushes(delta, tries, moved) {
     const { game } = this;
+    if (game.stuck || game.quest?.chapter?.story?.time < SETTLES) { this.held.up = 0; return; } // du bæres, eller er nettopp kommet, og da er det andre ting å høre på
     this.held.up = tries && moved < 0.15 * delta ? (this.held.up ?? 0) + delta : Math.max(0, (this.held.up ?? 0) - 2 * delta);
     if (this.held.up < TRIED || game.scare || game.trip) return;
     this.held.up = -30;
