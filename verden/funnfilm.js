@@ -26,7 +26,7 @@ function walks(f, delta, t, from, to) {
 
 const SHOTS = [
   // En vanlig gang. Du går rett gjennom veggen i enden.
-  { long: 5, go(f) {
+  { long: 5, still: true, go(f) {
     f.stand(WALL + 5.6, LANE + 0.4, { x: WALL, z: LANE }, 0.02);
     f.raise(0.8);
     f.me = f.hero({ x: WALL + 2.8, z: LANE, heading: -Math.PI / 2 });
@@ -38,7 +38,7 @@ const SHOTS = [
     if (f.at(0.5)) f.think('Some walls\nare not real.', 2.6);
   } },
   // Bak den: den hvite portalen.
-  { long: 5, go(f) {
+  { long: 5, still: true, go(f) {
     const { x, y } = SECRETS.tretopp;
     f.gate = V(2 * x + 1, 1.2, 2 * y + 1);
     f.stand(f.gate.x + 5.2, f.gate.z - 0.3, f.gate, 0.02);
@@ -74,7 +74,7 @@ const SHOTS = [
     if (f.at(0.8)) f.think(`${EVERY} gold nuggets\ngive an extra life.`, 3);
   }, end(f) { if (f.real) f.real.mesh.visible = !f.real.taken; f.gold?.removeFromParent(); f.gold?.geometry.dispose(); f.gold?.material.dispose(); f.gold = null; } },
   // Boka husker alt.
-  { long: 4.4, go(f) {
+  { long: 4.4, still: true, go(f) {
     const at = f.game.quest.lobby.book.root.getWorldPosition(V());
     f.stand(at.x + 2.1, at.z, at, -0.2);
     f.raise(1.45);

@@ -114,7 +114,7 @@ const SHOTS = [
     each(f, (h, _, i) => h.pose(delta, { high: breathe(t, i), mood: t > 0.9 ? 'horror' : 'scared' }));
   } },
   // Så murene. Bak dem står alle stedene du har vært.
-  { long: 7, go(f) {
+  { long: 7, still: true, go(f) {
     f.all = huddle(f, COLD);
     f.illusion.drop(SKY);
     f.stand(HERE.x + 1.2, HERE.z + 7.5, at(0, -4), 0.05);
