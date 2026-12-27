@@ -23,6 +23,7 @@ import { CAPS, LANDS, VINES } from './villloype.js';
 import { ROPES as HIGH } from './toppkart.js';
 import * as FERD from './villferd.js';
 import { Plunge } from './villstup.js';
+import { Rides } from './rutsje.js';
 import { Gathering, Stuff } from './villsanking.js';
 import { Plank } from './villskilt.js';
 import { giveBack, isMode, setAside } from './moduser.js';
@@ -34,7 +35,8 @@ export class Wilderness extends Secret {
   constructor(quest) {
     const { bane } = quest;
     bane.trunks = [];
-    const lines = bane.race ? [...ROPES, ...VINES, ...FERD.VINES, ...HIGH] : ROPES; // de nye veiene i trærne er bare her, ikke i de andre modusene
+    const first = Boolean(quest.game.journey?.target.first); // historien begynner her, se oase.js
+    const lines = bane.race ? [...ROPES, ...VINES, ...FERD.VINES, ...HIGH].filter((s) => !first || !s.toy) : ROPES; // de nye veiene i trærne er bare her, ikke i de andre modusene
     super(quest, { hello: '', nuggets: [], slings: { list: lines, ...bane.vines } });
     this.tied = lines;
     this.hello = 'The jungle is yours!\nPlay, climb and build.';
@@ -60,7 +62,7 @@ export class Wilderness extends Secret {
       after: (spring) => this.race.after(spring, this.bounce.targets),
     });
     this.gong = new BigGong(this);
-    this.first = Boolean(this.game.journey?.target.first); // historien begynner her, se oase.js
+    this.first = first;
     // Sverd, skjold, blaster og evner blir igjen utenfor jungelen. Du får dem tilbake når du drar, men ikke når historien er ferdig.
     if (!isMode(bane.key)) setAside(quest);
     if (this.game.journey?.target.home) { this.empty(); this.hello = ''; }
@@ -70,6 +72,7 @@ export class Wilderness extends Secret {
     this.race = new Race(this);
     this.plunge = new Plunge(this);
     if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group); // bare i jungelen selv, ikke i modusene som spilles her
+    if (bane.race && !first) this.rides = new Rides(this);
     this.plank = new Plank(this.game, this.top.both);
     if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; this.spare(); }
   }
@@ -79,8 +82,9 @@ export class Wilderness extends Secret {
 
   // Mens historien begynner, er det ingenting å samle, bygge eller leke med. Da er det borte, så brillene får tid til turen.
   spare() {
-    const { bananas, gathering, hut, race, tag, night: { gong } } = this;
-    for (const m of [bananas.mesh, bananas.shine, ...gathering.kinds.map((k) => k.mesh ?? k), hut.group, race.group, tag.drum, gong]) if (m?.isObject3D) m.visible = false;
+    const { bananas, gathering, hut, race, tag, bane, night: { gong } } = this;
+    for (const m of [bananas.mesh, bananas.shine, ...gathering.kinds.map((k) => k.mesh ?? k), hut.group, race.group, tag.drum, gong, bane.scenery.toys?.group]) if (m?.isObject3D) m.visible = false;
+    for (const p of FERD.STANDS) if (p.toy) bane.lay(p, true); // og ingenting å gå på eller holde i der de står
   }
 
   // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.
@@ -166,7 +170,7 @@ export class Wilderness extends Secret {
 
   pressNext() { if (this.busy) return false; if (this.hut.on) this.hut.spin(); return this.hut.on; }
 
-  pressSwing() { if (this.gong.press()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
+  pressSwing() { if (this.gong.press(true)) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
 
   pressFire() { return this.busy ? false : this.hut.remove(); }
 
@@ -191,6 +195,7 @@ export class Wilderness extends Secret {
     this.gong.update(delta);
     this.life?.update(delta);
     if (!this.story?.flight) this.plunge.update(delta);
+    this.rides?.update(delta);
     if (this.story) { // bygging og leker venter til historien har begynt
       if (!this.top.open) { this.bounce.update(delta); this.night.update(delta); this.critters.update(delta); }
       this.story.update(delta);
@@ -223,6 +228,7 @@ export class Wilderness extends Secret {
     this.race.dispose();
     this.style?.dispose();
     this.plunge.leave();
+    this.rides?.stop();
     this.plank.dispose();
     this.tag.dispose();
     this.night.leave();

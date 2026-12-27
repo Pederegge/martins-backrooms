@@ -1362,7 +1362,7 @@ export class Game {
       const trunk = !swimming && this.keys.has('KeyV') && (trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5) ?? this.holdNear());
       const over = this.low - bottom;
       const falling = !swimming && !trunk && (this.fallSpeed < 0 || over > (this.fallSpeed ? 0 : 0.35)); // små kanter og bakker går du mykt ned
-      this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * delta) : 0;
+      this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * (this.arms?.pull ?? 1) * delta) : 0;
       if (swimming) this.float(delta, at, bottom);
       else if (trunk && !trunk.log) this.low += CLIMB * delta;
       else if (falling) {

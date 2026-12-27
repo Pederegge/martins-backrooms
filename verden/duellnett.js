@@ -39,7 +39,7 @@ class Pal {
     guest.ghost = (p?.down ?? 0) > 0;
     const { head } = guest;
     if (guest.shown && delta > 0) this.speed.lerp(V(head.x - this.at.x, 0, head.z - this.at.z).divideScalar(delta).clampLength(0, 5), Math.min(1, delta * 6));
-    this.at = { x: head.x, z: head.z };
+    this.at = { x: head.x, y: head.y - 0.75, z: head.z };
     this.chest = V(head.x, head.y - 0.22, head.z);
     this.carry(guest);
   }
@@ -89,7 +89,7 @@ class Pal {
 
 export class DuelNet extends Fellowship {
   constructor(range) {
-    super(range.game, { kind: 'duell', me: 'you', Pal, fits: isGround });
+    super(range.game, { kind: range.mode, me: 'you', Pal, fits: isGround });
     Object.assign(this, { range, streamed: 0, stated: 0, bolts: new WeakMap(), spots: new Map(), names: [] });
   }
 
@@ -121,7 +121,7 @@ export class DuelNet extends Fellowship {
   travel(ground) {
     const { range } = this;
     choose(ground.split(':')[0]);
-    range.game.startTrip('kart', { ...range.home, to: 'duell', ground, turn: 0 });
+    range.game.startTrip('kart', { ...range.home, to: range.mode, ground, turn: 0 });
   }
 
   // --- Det som kommer fra de andre ---
@@ -142,7 +142,7 @@ export class DuelNet extends Fellowship {
     if (d.a === 'reis') this.go(d.g);
     if (d.a === 'stand') this.stands(d);
     if (d.a === 'hendte') this.happened(d);
-    if (d.a === 'aper' && Array.isArray(d.l)) for (const [name, x, z, h, charges, pose] of d.l) if (spot([x, 0, z]) && Number.isFinite(h)) this.spots.set(name, { x, z, heading: h, charges: Boolean(charges), pose: POSES.includes(pose) ? pose : null });
+    if (d.a === 'aper' && Array.isArray(d.l)) for (const [name, x, z, h, charges, pose, y] of d.l) if (spot([x, 0, z]) && Number.isFinite(h)) this.spots.set(name, { x, y: number(y, -20, 40, 0), z, heading: h, charges: Boolean(charges), pose: POSES.includes(pose) ? pose : null });
     if (d.a === 'akt') this.acted(d);
     if (d.a === 'rop') { const b = this.bot(d.b); if (b) { b.cry('sjimp-rop', 1.2); range.sting.warn(b); } }
   }
@@ -244,7 +244,7 @@ export class DuelNet extends Fellowship {
 
   golden(g) {
     const { match } = this.range;
-    match.gold = Array.isArray(g) ? { owner: g[0] ? this.local(g[0]) : null, at: null, left: number(g[1], 0, 60), spot: spot([g[2], 0, g[3]]) } : null;
+    match.gold = Array.isArray(g) ? { owner: g[0] ? this.local(g[0]) : null, at: null, left: number(g[1], 0, 60), spot: spot([g[2], g[4] ?? 0, g[3]]) } : null;
   }
 
   happened(d) {
@@ -254,7 +254,7 @@ export class DuelNet extends Fellowship {
     if (d.r) this.rows(d.r);
     if ('g' in d) this.golden(d.g);
     const who = match.get(this.local(d.i)) ?? null;
-    const data = { who, by: match.get(this.local(d.b)) ?? null, how: d.h, far: d.f, said: Array.isArray(d.s) ? d.s : [], golden: d.k === true, n: d.n, seconds: d.n, gold: match.gold, at: spot([d.x, 0, d.z]) };
+    const data = { who, by: match.get(this.local(d.b)) ?? null, how: d.h, far: d.f, said: Array.isArray(d.s) ? d.s : [], golden: d.k === true, n: d.n, seconds: d.n, gold: match.gold, at: spot([d.x, d.y ?? 0, d.z]) };
     range.hitFrom = spot(d.p) ?? V();
     if (['treff', 'dunk', 'tilbake', 'tok', 'gullape'].includes(d.w) && !who) return;
     if (d.w === 'tell') match.state = 'teller';
@@ -302,7 +302,7 @@ export class DuelNet extends Fellowship {
     if (/^gull/.test(what)) more.g = this.gold;
     if (['treff', 'dunk', 'tilbake', 'tok', 'gullape', 'slutt', 'kjør'].includes(what)) more.r = this.table;
     const b = what === 'tilbake' && this.bot(d.who.id);
-    if (b) Object.assign(more, { x: short(b.x), z: short(b.z) });
+    if (b) Object.assign(more, { x: short(b.x), y: short(b.chimp.ground), z: short(b.z) });
     if (what === 'slutt') more.l = [...d.awards].map(([id, title]) => [this.wire(id), title]);
     this.tell('hendte', more);
     if (what === 'start') { this.kept.clear(); this.stated = 0; }
@@ -313,7 +313,7 @@ export class DuelNet extends Fellowship {
 
   get gold() {
     const { gold } = this.range.match;
-    return gold && [gold.owner ? this.wire(gold.owner) : 0, short(gold.left), short(gold.spot?.x ?? 0), short(gold.spot?.z ?? 0)];
+    return gold && [gold.owner ? this.wire(gold.owner) : 0, short(gold.left), short(gold.spot?.x ?? 0), short(gold.spot?.z ?? 0), short(gold.spot?.y ?? 0)];
   }
 
   lead(delta) {
@@ -324,7 +324,7 @@ export class DuelNet extends Fellowship {
     }
     if ((this.streamed -= delta) < 0 && apes?.bots.length) {
       this.streamed = BOTS;
-      this.tell('aper', { l: apes.bots.map((b) => [b.name, short(b.x), short(b.z), short(b.chimp.heading), b.charges > apes.clock ? 1 : 0, POSES.includes(b.act?.name) ? b.act.name : 0]) });
+      this.tell('aper', { l: apes.bots.map((b) => [b.name, short(b.x), short(b.z), short(b.chimp.heading), b.charges > apes.clock ? 1 : 0, POSES.includes(b.act?.name) ? b.act.name : 0, short(b.chimp.ground)]) });
     }
   }
 

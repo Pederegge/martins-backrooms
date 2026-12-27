@@ -1,8 +1,7 @@
 // Spillmodusene ved siden av historien, og rekordene.
 // Hver modus er et kart i MAPS i bane.js med et eget kapittel, og har sin egen portal i lobbyen, se portalhall.js.
 import * as THREE from 'three';
-import { PLACES, readTrip } from './lagret.js';
-import { DUEL_NAME, ORDER } from './lett.js';
+import { DUEL_NAME } from './lett.js';
 import { Buttons } from './knapper.js';
 import { anyLocked, firstVisit, isGift, letGuestIn } from './laaser.js';
 import { LAMP, ON, blank, piece, write } from './teknikk.js';
@@ -23,7 +22,7 @@ export const MODES = [
   { key: 'monsteret', name: 'Be the monster', best: (r) => (r.score ? `${r.score} points` : r.caught && `${r.caught} apes`) },
   { key: 'uendelig', name: 'Endless halls', best: (r) => (r.score ? `${r.score} points` : r.floor && `floor ${r.floor}`) },
   { key: 'bossjakt', record: 'bossjakt15', name: 'Boss rush', best: (r) => (r.time ? clock(r.time) : r.beaten && `${r.beaten} bosses`) },
-  { key: 'ettliv', name: 'One life', best: (r) => (r.time ? clock(r.time) : r.place && PLACES[ORDER[r.place]]) },
+  { key: 'sandbox', name: 'Sandbox', level: false, best: () => '' }, // her er det ingen rekorder
 ];
 
 export const isMode = (key) => MODES.some((m) => m.key === key);
@@ -54,8 +53,6 @@ export function beat(key, now, less = []) {
 
 // Linja under navnet på forsiden: rekorden, eller stedet du er kommet til i en tur som ikke er over.
 export function noteOf(mode) {
-  const going = mode.key === 'ettliv' && PLACES[readTrip(true)?.map];
-  if (going) return `Continue: ${going}`;
   const best = mode.best(recordOf(mode.record ?? mode.key));
   return best ? `Best: ${best}` : isGift(mode.key) ? 'New! Try it' : '';
 }

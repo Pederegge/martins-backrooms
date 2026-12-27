@@ -123,7 +123,8 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `skumring.js`: lobbyen den aller første gangen, mørk og stille, med lys og aperop fra døra til historien. Tavlene våkner når du går bort til dem, og ingenting er låst. `isNew` i `lagret.js` avgjør hvem det gjelder.
 - `sofakrok.js`: sofaen og TV-en i lobbyen. Du tar en kontroller og setter deg, en ape spiller mot deg og en annen ser på, og ellers spiller apene mot hverandre. Mens du sitter, er `game.seated` satt, og knappene går til TV-en.
 - `retro/`: spillene på TV-en. `konsoll.js` er menyen, plassene og poengene, `tennis.js` og `slaass.js` er spillene, `piksler.js` og `aper.js` tegner, og `pipelyd.js` er lyden. Spillene går i faste steg på 1/60 sekund, og spør hver plass om knappene. En plass er en bot, eller noen med `read()`, så en ekte medspiller kan ta plassen til en bot senere. Alt er tegnet og skrevet for dette spillet.
-- `ett-liv.js`: Ett liv, hele historien uten å dø. Turen lagres for seg, og historien er ellers den samme.
+- `sandkasse.js`: Sandbox, der man velger en bane fra Gun Ape PvP og leker uten klokke og poeng, alene eller med opptil tre venner. `lekeboks.js` er panelet på X (G på skjerm), `lekeplass.js` lekene, og `lekedyr.js` monstrene man setter ut. En ny leke er en linje i `KINDS` i `lekeplass.js`. En ny bane i `duellbaner.js` kommer med av seg selv.
+- `ett-liv.js`: Ett liv, hele historien uten å dø. Den har ikke lenger noen portal, for Sandbox tok plassen. Rekordene, turen og pokalen til dem som har spilt den, er der fortsatt.
 - `bossjakt.js`: Bossjakt, seks store monstre etter hverandre i arenaen, på tid. Rekkefølgen er `BOSSES` i `lett.js`.
 - `../monstre/skjold.js`: skjoldet til krigeren i den siste bølgen og i Gladiator. Det tar slag forfra til plankene er borte, og er til side når den stikker.
 - `arena.js`: tribunene, tilskuerne, ildfatene og fanene rundt sanden.

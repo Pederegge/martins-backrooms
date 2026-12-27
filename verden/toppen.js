@@ -219,10 +219,10 @@ export class Summit extends Raid {
   svar() {
     const { game, since, chapter: { top } } = this;
     if (since > LIGHT && !this.answered) { this.answered = true; top.hold(false); top.rush(DARK, FAST / 3); }
-    if (since > ASK && !this.wonders) { this.wonders = true; game.say('What was that?', 2); const pip = this.who(PIP); if (pip) chatter(game, pip, 'hjelp'); }
+    if (since > ASK && !this.wonders) { this.wonders = true; game.say(this.again ? 'Here we go again!' : 'What was that?', this.again ? 3 : 2); const pip = this.who(PIP); if (pip) chatter(game, pip, 'hjelp'); }
     if (since < RUNS) return;
     this.next('mat');
-    game.say('Run!', 2);
+    if (!this.again) game.say('Run!', 2);
   }
 
   // De løper over brua og ned til bålet. Når de er nesten nede, kommer den.
@@ -311,7 +311,7 @@ export class Summit extends Raid {
     top.hold(false);
     if (!this.answered) top.rush(DARK, FAST); // etter gongen er det alt på vei til å bli mørkt
     hush(game);
-    tell(game, 'ufo', { mates: this.mates });
+    if (!this.again) tell(game, 'ufo', { mates: this.mates }); // andre gangen vet alle hva det er
     game.sound?.once('torden');
     game.sound?.from('vinger', [game.head.x + 5, game.head.y + 4, game.head.z - 5], { reach: 8 });
   }

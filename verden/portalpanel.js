@@ -21,7 +21,7 @@ const SHOWS = 0.16;                     // sekunder det bruker på å komme
 // Det viktigste om hver modus, i noen få ord.
 const ABOUT = {
   gladiator: 'Beat every wave of monsters', duell: 'Bonk the other apes', overlev: 'Build walls and hold them', kokos: 'Hit as many targets as you can', ting: 'Hide as a thing. Then find them',
-  monsteret: 'Catch the apes. Then hide', uendelig: 'Find the stairs in time', bossjakt: 'All the bosses, one by one', ettliv: 'The whole story. Do not die',
+  monsteret: 'Catch the apes. Then hide', uendelig: 'Find the stairs in time', bossjakt: 'All the bosses, one by one', sandbox: 'Toys, monsters and no rules',
 };
 
 const [spot, ray, tip] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -103,7 +103,7 @@ export class GatePanel {
     }
     const grade = () => LEVELS.find((l) => l.id === level());
     if (mode?.level !== false) rows.push({ name: 'LEVEL', value: () => grade().name, about: () => grade().about.toUpperCase(), step: (by) => setLevel(cycle(LEVELS, grade(), by).id) });
-    if (key === 'duell') rows.push({ name: 'MAP', value: () => groundName(chosenGround()), about: () => '', step: (by) => chooseGround(cycle(KEYS, chosenGround(), by)) });
+    if (['duell', 'sandbox'].includes(key)) rows.push({ name: 'MAP', value: () => groundName(chosenGround()), about: () => '', step: (by) => chooseGround(cycle(KEYS, chosenGround(), by)) });
     if (inCompany()) return rows;
     for (const o of OPTIONS[key]) {
       const usual = () => (o.level ? livesOf(o.usual) : o.usual);
@@ -254,7 +254,7 @@ export class GatePanel {
       words(pen, row.value(), middle, about ? mid - 16 : mid, 52, '#ffffff', { align: 'center', weight: 900, room: face ? 330 : 440 });
       if (about) words(pen, about, middle, mid + 29, 27, '#ffc46a', { align: 'center', weight: 700, room: face ? 330 : 440 });
     });
-    const note = this.team() || (mode.level === false ? '' : counts(key) ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO HIGH SCORE');
+    const note = this.team() || (key === 'sandbox' ? 'PRESS X INSIDE FOR THE TOY BOX' : counts(key) ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO HIGH SCORE');
     words(pen, note, DOTS / 2, TOP + rows.length * ROW + 16, 29, counts(key) ? '#8fa19e' : '#ffc46a', { align: 'center', weight: 700, room: DOTS - 90 });
     const low = high - PLAY + 6;
     plate(40, low, 250, PLAY - 26, 34, at === 'back' ? '#ffd257' : '#33464a');
