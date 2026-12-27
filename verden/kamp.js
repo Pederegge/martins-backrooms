@@ -23,7 +23,8 @@ const WAVES = [
 // Alle slagene som trengs, så figurene er hentet før kampen begynner.
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => k !== 'miniboss');
 const MANY = WAVES.filter((w) => !w.boss).length;
-const THROWN = [0, 2]; // de som kastes ned sammen med deg, se FRIENDS i apeliv.js. Kiki henger i buret, se ofring.js
+const THROWN = [0, 2]; // de som kastes ned sammen med deg, se FRIENDS i apeliv.js. Kiki henger i kjettinger, se ofring.js
+const RESCUE = 4;     // i denne av bølgene, som heter runde tre, kommer festene opp og Kiki kan reddes
 const LANDS = [[-1.7, -1.1], [1.7, -0.9], [-0.7, -2.6], [1, -2.9]]; // der vennene havner når dere kastes ned, målt fra deg
 const SOLID = 3;      // så sterkt blir skjoldet når du tar delen etter bossen
 const REST = 7;       // sekunder mellom delen er tatt og neste bølge
@@ -36,8 +37,9 @@ const SPARES = 2;
 const MERCY = { windup: 0.2, pause: 0.5, most: 3 }; // og ikke roligere enn etter så mange liv
 
 export class Fight {
-  // Med wave er de første bølgene alt slått, og sverdet er ditt. owed sier at delen etter den siste av dem ligger igjen.
-  constructor(quest, spot, wave = 0, { owed = false, falls = 0, left = null, boss = Infinity } = {}) {
+  // cut er hvor mange av kjettingene til Kiki som er av.
+  // Med wave er de første bølgene alt slått, og sverdet er ditt. owed sier at delen etter den siste av dem ligger igjen, og friends er de som er med.
+  constructor(quest, spot, wave = 0, { owed = false, friends, falls = 0, left = null, boss = Infinity, cut = 0 } = {}) {
     wave = Math.min(wave, WAVES.length);
     this.quest = quest;
     this.spot = spot;          // der delene til sverdet dukker opp
@@ -53,13 +55,14 @@ export class Fight {
     this.boss = boss;          // det bossen har igjen å gå på
     const from = quest.bane.start();
     const [x, z] = [(from.x + 0.5) * CELL, (from.y + 0.5) * CELL];
-    // Kiki er ikke med før hun har kommet seg ut av buret.
-    const free = wave === WAVES.length;
-    const ids = free ? [0, 1, 2] : THROWN; // alle er med, også de som var tapt i en eldre lagring
+    // Kiki er ikke med før hun er løs. De som ble lagret av en eldre utgave, kan ha mistet noen, men nå er alle med uansett.
+    const free = cut >= 3 || wave === WAVES.length || Boolean(friends?.includes(1) && wave >= RESCUE);
+    const ids = free ? [0, 1, 2] : THROWN;
+    this.cut = free ? 3 : cut;
     this.friends = quest.friends = new Friends(quest, LANDS.map(([a, b]) => [x + a, z + b]), { home: { x, z, r: 4.5 }, ids, thrown: Boolean(quest.game.travelling?.target.thrown) });
     // Max er med hvis du har ham, men ikke i Ett liv, for der er det en toppliste.
     if (hasMax() && !quest.single) this.whistle({ x, z }).catch((error) => { console.error(error); });
-    this.offering = free ? null : new Offering(this, wave);
+    this.offering = free ? null : new Offering(this, { cut, out: wave >= RESCUE || cut > 0 });
     this.kept = null;          // det som lagres, så du kan gå ut og fortsette etter den siste bølgen du slo
     if (wave) this.keep(owed);
     const prize = owed && WAVES[wave - 1]?.prize;
@@ -92,13 +95,24 @@ export class Fight {
     quest.addItem('skjold', spot.clone().setX(spot.x + 1.5).setY(spot.y + 0.35));
   }
 
-  keep(owed) { this.kept = { wave: this.wave, owed, friends: [...this.friends.ids] }; }
+  keep(owed) { this.kept = { wave: this.wave, owed, friends: [...this.friends.ids], cut: this.chains }; }
 
   // Det du skal bort til nå, når det ikke er kamp. Mango flyr dit.
   get wanted() {
     if (this.state === 'del') return this.part.taken ? [] : [this.part.home];
     const at = this.state === 'valg' ? this.offering?.grip : this.state === 'hack' ? this.terminal?.needs : null;
     return at ? [at] : [];
+  }
+
+  // Hvor mange av kjettingene er av?
+  get chains() { return this.offering && !this.offering.done ? this.offering.cut : 3; }
+
+  // Kiki er løs.
+  freed() {
+    this.keep(this.state === 'del' && !this.part.taken);
+    if (this.state === 'slag') this.kept = { ...this.kept, wave: this.wave - 1, owed: false }; // bølgen er ikke slått ennå
+    this.quest.save();
+    if (this.state === 'valg') this.release();
   }
 
   get done() { return this.state === 'ferdig'; }
@@ -113,7 +127,7 @@ export class Fight {
   get lines() {
     const boss = WAVES[this.wave - 1]?.boss;
     return {
-      sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], valg: ['Stop', 'the cage'], slag: [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, `${this.quest.game.foes} left`],
+      sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], valg: ['Break', 'the chains'], slag: [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, this.offering?.phase === 'fester' ? `${3 - this.chains} chain${this.chains < 2 ? 's' : ''}` : `${this.quest.game.foes} left`],
       del: boss ? ['Take', 'the blaster'] : ['Take', WAVES[this.wave - 1]?.prize === 'skjold' ? 'the shield' : 'the part'], hack: this.terminal?.needs ? ['Open', 'the box'] : ['Pip is', 'hacking'], konsoll: ['Shoot the', 'projectors'], ferdig: ['It was', 'not real'],
     }[this.state];
   }
@@ -134,12 +148,16 @@ export class Fight {
       if (this.wave < WAVES.length) this.rest(6);
       else this.showMachine();
     }
-    if (state === 'pause' && this.wait <= 0 && this.wave === WAVES.length - 1 && this.offering?.phase === 'henger') {
-      this.state = 'valg'; // før den siste bølgen, se ofring.js
-      this.offering.begin();
-      return;
+    // Rett før runde tre kommer festene opp. Og den siste bølgen begynner ikke før Kiki er løs, se ofring.js.
+    if (state === 'pause' && this.wait <= 0 && this.offering && !this.offering.done) {
+      if (this.wave === RESCUE - 1 && this.offering.phase === 'henger') { this.state = 'valg'; this.offering.begin(); return; }
+      if (this.wave >= RESCUE) { this.state = 'valg'; this.wait = 0; }
     }
-    if (state === 'pause' && this.wait <= 0) {
+    if (state === 'valg' && this.offering?.phase === 'fester' && this.wait <= 0) {
+      this.wait = NUDGE;
+      game.say('Break the chains!', 4);
+    }
+    if (this.state === 'pause' && this.wait <= 0) {
       const { boss, pace: hard, ...w } = WAVES[this.wave];
       const kinds = this.left ?? w.kinds;
       const falls = Math.min(MERCY.most, this.falls);
@@ -153,7 +171,6 @@ export class Fight {
       game.sound.shine(boss ? 'stor' : 'jakt', boss ? 24 : 14);
       if (game.crowd) game.crowd.pace = { ...CALM, ...pace };
       game.wave(kinds.length, kinds, most);
-      if (this.offering) this.offering.many = w.kinds.length;
       const name = this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number}`;
       game.say(kinds.includes('miniboss') ? 'Hit his shots back\nwith the sword!' : falls ? `${name}\n${kinds.length} left` : name, boss ? 5 : 3);
     }
@@ -199,7 +216,7 @@ export class Fight {
     }
   }
 
-  // Buret er stoppet. Den siste bølgen kommer med en gang.
+  // Festene er oppe, eller Kiki er løs. Bølgen kommer med en gang.
   release() { Object.assign(this, { state: 'pause', wait: 0 }); }
 
   // Alle er slått. Nå gjelder det det som holder alt dette oppe.

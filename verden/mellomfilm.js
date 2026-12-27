@@ -210,7 +210,7 @@ const FILMS = {
     }, play(f, t, delta) {
       const { offering } = f.game.quest.fight;
       offering.acted = 0;
-      if (t < 1.9) offering.high = 0.7; // etterpå drar kjettingen den opp av seg selv
+      if (t < 1.9) offering.high = 1.8; // etterpå drar kjettingen den opp av seg selv
       offering.update(delta);
       if (f.at(0.5)) f.hear('apeop-kiki', f.game.head, 1.2, 6);
       if (f.at(1.9)) f.think('They have Kiki!', 1.6);

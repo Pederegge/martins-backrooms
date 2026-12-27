@@ -190,7 +190,7 @@ export class Friends {
     else {
       this.wait = FIRST;
       this.calm();
-      if (!this.caged && !this.netted && !this.ride && !['konsoll', 'hack'].includes(this.quest.fight?.state) && !this.scares?.().some((s) => gap(s, game.head) < 9)) this.cuddle.update(delta, this.left);
+      if (!this.caged && !this.ride && !['konsoll', 'hack'].includes(this.quest.fight?.state) && !this.scares?.().some((s) => gap(s, game.head) < 9)) this.cuddle.update(delta, this.left);
     }
     for (const mate of [...this.mates]) {
       if (mate.taken !== undefined) { this.beamed(delta, mate); continue; }
@@ -214,7 +214,6 @@ export class Friends {
   // Hva vil den nå?
   wish(mate, fighting) {
     const { game } = this;
-    if (this.netted) return { x: mate.x, z: mate.z, act: 'cower' }; // garnet i arenaen, se ofring.js
     if (this.caged) return { x: this.place.home.x, z: this.place.home.z, close: 0.5 };
     if (this.ride) return { x: this.ride.x + 1.9 * Math.sign(SEATS[mate.id][0]), z: this.ride.z + SEATS[mate.id][1], close: 0.4, speed: 3 };
     if (mate.task) return this.doing(mate);
@@ -270,7 +269,7 @@ export class Friends {
       m.prey.eye.set(mate.x, mate.chimp.ground + 0.62 * mate.size, mate.z);
     }
     const { left } = this;
-    if (this.netted || this.wait > 0 || this.quest.fight?.last || busy >= (this.quest.fight.wave > 4 ? 2 : 1) || !left.length) return;
+    if (this.wait > 0 || this.quest.fight?.last || busy >= (this.quest.fight.wave > 4 ? 2 : 1) || !left.length) return;
     const free = left.filter((f) => !f.hunter && !f.aloft && !f.floored && !f.task);
     const able = game.monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0 && !m.prey && !m.attack && !m.kind.shoots && !m.kind.spits && m.hunter.stun <= 0 && m.hunter.state === 'jager');
     const pairs = able.flatMap((m) => free.map((f) => [gap(m.hunter, f), m, f])).sort((a, b) => a[0] - b[0]);
@@ -289,12 +288,12 @@ export class Friends {
   help(delta) {
     const { game } = this;
     const { head, forward } = game;
-    if (this.netted) return;
     const ready = (id) => this.left.find((m) => m.id === id && !m.hunter && !m.floored && !m.task && !m.aloft && m.act?.name !== 'knocked');
     const close = game.monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0 && !m.prey && m.hunter.stun <= 0);
     const near = (far) => close.filter((m) => m.tip === null && !(m.opened > 0) && gap(m.hunter, head) < far).sort((a, b) => gap(a.hunter, head) - gap(b.hunter, head));
     // Bo og Kiki løper inn i det som er nærmest deg.
     for (const [id, how] of Object.entries(RAMS)) {
+      if (!this.ids.includes(Number(id))) continue;
       const left = this.turns[id] = (this.turns[id] ?? how.first) - delta;
       const mate = left < 0 && ready(Number(id));
       const [foe] = mate ? near(how.far).filter((m) => !this.left.some((o) => o.task?.foe === m)) : [];

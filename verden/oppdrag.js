@@ -407,8 +407,8 @@ export class Quest {
       game.clearFoes?.();
       if (game.targets) game.targets.length = 0;
       this.fight.dispose();
-      const { falls, left, boss, spot } = this.fight;
-      this.fight = new Fight(this, spot, waves, this.single ? {} : { falls, left, boss });
+      const { falls, left, boss, spot, chains: cut } = this.fight;
+      this.fight = new Fight(this, spot, waves, this.single ? {} : { falls, left, boss, cut });
     }
     game.world.morning();
   }
@@ -1145,8 +1145,6 @@ export class Quest {
   lose(told = false, why = '') {
     const { game } = this;
     if (this.chapter?.lose) return this.chapter.lose();
-    // Faller du i gropa i arenaen når det ikke er kamp, er det bare et uhell.
-    if (this.fight && this.fight.state !== 'slag' && !this.single) { game.say('Careful!\nDo not fall in.', 3); return; }
     this.lives--;
     if (this.single) {
       if (!this.dead) lost(this);
