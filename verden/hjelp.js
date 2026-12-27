@@ -173,9 +173,17 @@ export class Help {
     const { quest, game, path } = this;
     this.warned = Math.max(0, (this.warned ?? 0) - delta);
     if (!quest.table) return false;
-    const there = (game.monsters ?? []).some(({ hunter: h }) => h.state !== 'ute' && h.state !== 'borte' && !(h.wait > 0) && Math.hypot(h.x - game.head.x, h.z - game.head.z) < 12
+    // Er det alt etter deg, er det for sent å vente.
+    const near = (game.monsters ?? []).map((m) => m.hunter).filter((h) => !['ute', 'borte', 'jager'].includes(h.state) && Math.hypot(h.x - game.head.x, h.z - game.head.z) < 12
       && path.slice(0, 5).some((p) => Math.hypot(p.x - h.x, p.z - h.z) < 3));
-    if (there && !this.warned) { this.warned = WARNS; game.say('Wait!\nMonster ahead.', 3); }
+    const there = near.length > 0;
+    if (there && !this.warned && !near.every((h) => h.wait > 0)) {
+      Object.assign(this, { warned: WARNS, holds: true });
+      // Er du ny, går det sin vei mens du venter, så rådet virker.
+      if (!wasHome() && !quest.single) for (const h of near) Object.assign(h, { wait: WAITS, goal: h.farFrom(game.head), stalks: false, bored: 0 });
+      game.say('Wait!\nMonster ahead.', 3);
+    }
+    if (this.holds && (!there || this.warned <= WARNS - WAITS)) { this.holds = false; if (!there) game.say('It is gone.\nCome on!', 2.5); }
     return there && this.warned > WARNS - WAITS;
   }
 

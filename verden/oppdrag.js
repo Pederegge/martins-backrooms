@@ -67,7 +67,7 @@ const SHOWS = 1.1;       // så lenge henger en perle foran deg før den flyr in
 const SLOT = 0.4;        // og så lenge bruker en nøkkelbit på å gli på plass
 const CLIMBS = 14;       // så nær jageren må du være før vennene klatrer opp på den, i meter
 const NEWCOMER = 40;     // sekunder monstrene venter på en som aldri har spilt, hvis ingenting er funnet
-const BREATHER = 12;     // og så lenge venter de etter hver nøkkeldel, og når du er tatt
+const [BREATHER, SHAKEN] = [12, 28]; // og så lenge venter de etter hver nøkkeldel, og når du er tatt
 const FAR = 58;          // meter fra porten til romjageren i romskipet
 const GREEN = '#46ff8c';
 const CALMLY = 2.5;      // sekunder fra porten åpner til klokka spinner ned
@@ -820,7 +820,10 @@ export class Quest {
     // Er du helt ny, får du finne den første nøkkeldelen i fred, og litt pusterom etter hver del og hver gang du er tatt.
     if (this.table && !this.single && !wasHome()) {
       const now = `${this.carried.size} ${this.lives}`;
-      if (now !== this.breath) Object.assign(this, { breath: now, rested: this.time + (this.carried.size ? BREATHER : NEWCOMER) });
+      if (now !== this.breath) {
+        const taken = this.breath && this.lives < this.breath.split(' ')[1];
+        Object.assign(this, { breath: now, rested: Math.max(this.rested ?? 0, this.time + (!this.carried.size ? NEWCOMER : taken ? SHAKEN : BREATHER)) });
+      }
       if (this.time < this.rested) for (const m of game.monsters ?? []) if (m.hunter.state !== 'jager') m.hunter.wait = Math.max(m.hunter.wait, 2);
     }
     const cx = Math.floor(game.head.x / CELL);
