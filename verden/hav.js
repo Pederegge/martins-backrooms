@@ -453,6 +453,7 @@ export class Dive {
     item.mesh.visible = item.halo.visible = this.beacons[LAST].visible = false; // du ser den på figuren til ålen
     // De to på bunnen kommer først. Og så lenge den jager deg, må du ta perlen med hånden, for det holder ikke at den svømmer på deg.
     item.stowed = !eel.bare;
+    if (item.stowed && !this.game.note.visible && !this.asked && eel.lure.distanceTo(this.game.head) < 2.6) { this.asked = true; this.game.say('First the pearls\ndown below!', 3.5); }
     Object.assign(item, PLUCK, !eel.resting && { body: 0 });
     if (eel.resting && !this.resting && (this.told2 ??= 0) < 3) { this.told2++; this.game.say('It is tired!\nGrab the pearl!', 3); }
     this.resting = eel.resting;

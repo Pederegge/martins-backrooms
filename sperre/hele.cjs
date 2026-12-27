@@ -36,7 +36,7 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
     havet: async () => {
       await s.run(12, { until: '!game.trip' });
       await ev(() => { const g = T.game; T.each = (dt) => { if (g.trip) { T.keys(); return; } const d = g.quest.dive; if (!d) return; const near = (a) => a.sort((p, q) => Math.hypot(p.x - g.head.x, p.z - g.head.z) - Math.hypot(q.x - g.head.x, q.z - g.head.z))[0];
-        if (d.air < 22) T.low = true; if (d.air > 78) T.low = false; const pearls = g.quest.items.filter((i) => i.kind === 'perle' && !i.taken).map((i) => i.home); let q;
+        if (d.air < 22) T.low = true; if (d.air > 78) T.low = false; const pearls = g.quest.items.filter((i) => i.kind === 'perle' && !i.taken && !i.stowed).map((i) => i.home); let q;
         if (T.low) { const [x, z] = d.springs.map((p) => p).sort((a, b) => Math.hypot(a[0] - g.head.x, a[1] - g.head.z) - Math.hypot(b[0] - g.head.x, b[1] - g.head.z))[0]; q = { x, y: -13, z }; } else if (pearls.length) q = near(pearls); else { const t = g.bane.things.find((t) => t.type === 'portal'); q = { x: t.x * 2 + 1, y: -13, z: t.y * 2 + 1 }; }
         T.st = (T.st ?? 0) + dt; if (T.st > 2) { T.st = 0; if (T.lastH && T.lastH.distanceTo(g.head) < .8) { T.rygg = 1.6; T.sd = -(T.sd ?? -1); } T.lastH = g.head.clone(); } T.rygg = (T.rygg ?? 0) - dt;
         T.face(q.x, q.z, q.y); if (T.rygg > 0) g.camera.rotation.y += 1.7 * T.sd; T.keys('KeyW', 'ShiftLeft'); }; });
