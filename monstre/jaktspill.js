@@ -682,7 +682,8 @@ export class HuntGame extends FightGame {
     const player = {
       x: this.head.x, z: this.head.z, running: this.me.speed > (this.inVR ? 2.2 : 2.7), // med armene i VR er man sjelden like rask som på skjermen
       hidden: this.skills.active('usynlig') || Boolean(this.quest?.chapter?.unseen), sheltered: Boolean(this.bane.sheltered?.(...cell)),
-      guard: (m) => this.sword.owned && !this.laidDown && this.parry(m),
+      guard: (m) => ((this.sword.owned && !this.laidDown) || this.kite.ready) && this.parry(m),
+      brace: (m) => this.kite.meets(m.root.position, this.head) && this.halt(m),
       lifted: this.head.y - (this.bane.groundAt?.(this.head.x, this.head.z) ?? 0) > EYES + 0.2, // du er i lufta
     };
     if (this.skills.active('armer')) this.punch(delta, hands);
