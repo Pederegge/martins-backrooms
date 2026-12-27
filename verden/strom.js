@@ -217,6 +217,26 @@ export class Power {
     this.parts.sort((a, b) => b.place.z - a.place.z);
   }
 
+  // Delene er der de var da du gikk. list er i samme rekkefølge som KINDS, og on er sant når strømmen er på.
+  recall(list, on) {
+    for (const part of this.parts) {
+      const { state, side } = list[KINDS.indexOf(part.kind)];
+      if (state === 'ligger') continue;
+      Object.assign(part, { state, side, fresh: 1 });
+      part.beam.visible = part.glow.visible = false;
+      if (state !== 'inne') continue;
+      const socket = this.sockets.find((s) => s.kind === part.kind);
+      socket.full = true;
+      part.slide = 1;
+      part.mesh.position.copy(socket.at);
+      this.lamps[KINDS.indexOf(part.kind)].material.color.set(LAMP);
+    }
+    if (!on) return;
+    this.stage = 'på';
+    Object.assign(this.main, { live: true, done: true, value: 1 });
+    this.main.show();
+  }
+
   get found() { return this.parts.filter((p) => p.state !== 'ligger').length; }
 
   // Den delen du skal finne nå.

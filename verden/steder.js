@@ -1,6 +1,7 @@
 // Finner nye steder til tingene man samler på, så ingen runde er lik den forrige.
 import { CELL, SIZE, cellIndex } from './bane.js';
 import { REACH } from './lett.js';
+import { takenBy } from './skjult.js';
 
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const MOVES = ['bit', 'evne', 'liv', 'sverddel', 'perle', 'celle'];
@@ -149,6 +150,7 @@ export function movePortal(bane, random = Math.random) {
     if (h.type !== 'hus' || bane.outdoorsAt(h.x, h.y)) continue; // et hus uten rom inni
     const cells = [];
     for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) if (at(x, y) >= 0) cells.push({ x, y });
+    if (cells.some((c) => takenBy(bane.key, c.x, c.y))) continue; // der står det en portal til en bonusverden
     if (cells.length) houses.push(cells.sort((a, b) => at(a.x, a.y) - at(b.x, b.y)));
   }
   houses.sort(([a], [b]) => at(a.x, a.y) - at(b.x, b.y));

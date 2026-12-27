@@ -70,7 +70,8 @@ export class City {
     });
     this.eye = new Eye(game);
     this.map = new CityWays(bane, WIDE, LONG);
-    this.power = new Power(game, bane, this.group, this.world.mats, PARTS.slice(0, NEEDED).map((spots) => pick(spots, 1)[0]));
+    const kept = quest.visit?.key === bane.key ? quest.visit.kept : null; // du er tilbake fra en bonusverden
+    this.power = new Power(game, bane, this.group, this.world.mats, kept?.parts?.map((p) => p.place) ?? PARTS.slice(0, NEEDED).map((spots) => pick(spots, 1)[0]));
     this.prowl();
     this.guards = [];
     loadGuards().then((file) => {
@@ -86,11 +87,26 @@ export class City {
     this.layStones();
     this.pipe = new Pipe(game, this.group, this.world.mats, PIPES.map(([x, z]) => this.free(x, z)));
     if (game.sword?.owned) this.pipe.drop(); // du har noe bedre
+    if (kept) this.recall(kept);
     this.mooring();
     this.mouse = (e) => { if (e.button === 0) game.mouseDown = e.type === 'mousedown'; };
     addEventListener('mousedown', this.mouse);
     addEventListener('mouseup', this.mouse);
     if (quest.stage === 'strand') this.fromBeach();
+  }
+
+  // Det som er gjort i byen, så det er gjort når du kommer tilbake fra en bonusverden.
+  keep() {
+    const { power, pipe, stage, met } = this;
+    return { stage, met, pipe: pipe.owned, on: Boolean(this.open), parts: [...power.parts].sort((a, b) => power.sockets.findIndex((s) => s.kind === a.kind) - power.sockets.findIndex((s) => s.kind === b.kind)).map(({ place, state, side }) => ({ place, state, side })) };
+  }
+
+  recall(kept) {
+    this.film = false;
+    this.met = kept.met;
+    if (kept.stage === 'by') this.power.recall(kept.parts, kept.on);
+    if (kept.pipe && !this.pipe.owned) this.pipe.take();
+    if (kept.on && kept.stage === 'by') { this.open = true; this.world.gate.goal = 1; }
   }
 
   // Du kom til stranden sist gang, og fortsetter der.

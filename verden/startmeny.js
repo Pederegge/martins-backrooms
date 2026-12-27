@@ -5,6 +5,8 @@ import { isOpen } from './laaser.js';
 import { PLACES, otherTrip, readTrip, wasHome } from './lagret.js';
 import { HIGH, MenuBoard, TALL } from './menytavle.js';
 import { setLevel } from './nivaa.js';
+import { roomsOpen } from './rom.js';
+import { FriendsPage } from './vennemeny.js';
 
 const [RIGHT, AWAY, SIZE] = [0.98, 2.3, 1.65]; // meter til høyre for midten, meter fram, og hvor stor tavla er
 const HEIGHT = 0.02;
@@ -16,10 +18,11 @@ export class StartMenu extends MenuBoard {
     Object.assign(this, { group, hurry, pick });
     this.saved = readTrip();
     this.other = otherTrip();
+    if (roomsOpen()) this.party = new FriendsPage(this, game.together.room, () => this.pick('lobby'));
     this.played = played || Boolean(this.saved) || wasHome();
   }
 
-  titles() { return { root: this.played ? 'WELCOME BACK' : 'WELCOME', fresh: 'HOW HARD?', ...super.titles() }; }
+  titles() { return { root: this.played ? 'WELCOME BACK' : 'WELCOME', fresh: 'HOW HARD?', friends: 'FRIENDS', ...super.titles() }; }
 
   root() {
     const { saved, other, played } = this;
@@ -27,6 +30,7 @@ export class StartMenu extends MenuBoard {
     if (saved && Object.hasOwn(PLACES, saved.map)) list.push({ name: 'CONTINUE', about: PLACES[saved.map], run: () => this.pick('continue', saved) });
     if (other && Object.hasOwn(PLACES, other.map)) list.push({ name: 'CONTINUE OLD GAME', about: PLACES[other.map], run: () => this.pick('other', other) });
     list.push({ name: 'START NEW GAME', about: saved ? 'Your old game is kept' : 'From the very beginning', page: 'fresh' });
+    if (this.party) list.push({ name: 'PLAY WITH FRIENDS', about: this.party.about, page: 'friends' });
     if (played) list.push({ name: 'GO TO LOBBY', about: 'Games, hats and friends', run: () => this.pick('lobby') });
     if (isOpen('jungel')) list.push({ name: 'GO TO JUNGLE', about: 'Climb, build and play', run: () => this.pick('jungle') });
     return [...list, ...this.extras()];
@@ -39,6 +43,10 @@ export class StartMenu extends MenuBoard {
       { name: 'BACK', about: '', stay: true, run: () => this.turn('root', 'fresh') },
     ];
   }
+
+  friends() { return this.party.rows(); }
+
+  paint(text) { if (this.page === 'friends') this.party.paint(text); }
 
   show() {
     const { mesh, group } = this;
@@ -61,7 +69,10 @@ export class StartMenu extends MenuBoard {
     super.leave();
   }
 
-  update() { if (this.open && this.game.inVR) this.point(); }
+  update() {
+    if (this.open && this.game.inVR) this.point();
+    if (this.open && this.page === 'friends') this.party.update();
+  }
 
   hover(e) { if (this.open) this.sees(this.under(e)); }
 
@@ -69,7 +80,8 @@ export class StartMenu extends MenuBoard {
 
   // Er menyen ikke framme ennå, haster det. Alt annet venter til du har valgt.
   key(code) {
-    if (this.open) super.key(code); else this.hurry();
+    if (!this.open) this.hurry();
+    else if (this.page !== 'friends' || !this.party.key(code)) super.key(code);
     return true;
   }
 }

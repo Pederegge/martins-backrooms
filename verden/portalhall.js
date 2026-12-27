@@ -13,6 +13,7 @@ import { LEVELS } from './nivaa.js';
 import { BENCHES, GATES, HALL } from './plantegning.js';
 import { GatePanel } from './portalpanel.js';
 import { opening, pool } from './portaler.js';
+import { roomsOpen } from './rom.js';
 import { roll } from './smaatt.js';
 import { LISTS, latestRound, topOf } from './toppliste.js';
 
@@ -247,13 +248,29 @@ export class Gates {
   stamp() {
     let lists = null;
     try { lists = localStorage.getItem('chimps.toppliste'); } catch { /* da er det bare låsene som kan endre seg */ }
-    return `${this.gates.filter((g) => isOpen(g.key)).length} ${lists?.length} ${lists?.slice(-60)}`;
+    return `${this.gates.filter((g) => isOpen(g.key)).length} ${lists?.length} ${lists?.slice(-60)} ${this.gates.map((g) => this.friends(g.key))}`;
+  }
+
+  // Vennene som er inne i modusen nå.
+  friends(key) { return this.game.together?.convoy?.inside(key) ?? []; }
+
+  // Nederst på tavla: hvem av vennene som er der inne, eller hvor mange dere kan være.
+  drawTeam({ key, css }, w, h, fresh) {
+    const { pen } = this;
+    const names = this.friends(key);
+    if (names.length) {
+      pen.fillStyle = css;
+      pen.fillRect(0, h - 62, w, 62);
+      words(pen, `${names.join(' AND ').toUpperCase()} ${names.length > 1 ? 'ARE' : 'IS'} IN HERE`, w / 2, h - 30, 42, '#0b0e0f', { align: 'center', weight: 900, room: w - 30 });
+    } else if (fresh) words(pen, 'NEW! TRY IT', w / 2, h - 28, 34, '#ffc46a', { align: 'center', room: w - 30 });
+    else if (roomsOpen()) words(pen, 'PLAY WITH FRIENDS, UP TO 4', w / 2, h - 28, 32, '#9fb3b0', { align: 'center', weight: 700, room: w - 30 });
   }
 
   draw() {
     this.stale = false;
     this.seen = this.stamp();
     this.gates.forEach((g, i) => this.drawGate(g, ...this.tile(i)));
+    if (this.panel?.gate) this.panel.draw();
     this.map.needsUpdate = true;
   }
 
@@ -319,8 +336,7 @@ export class Gates {
       } else words(pen, i || rows.length ? String(i + 1) : 'BE THE FIRST!', i || rows.length ? 40 : w / 2, mid, i ? 46 : 50, i || rows.length ? '#4a5658' : GOLD, { align: 'center' });
       top += tall;
     }
-    const note = isGift(key) && !rows.length ? 'NEW! TRY IT' : '';
-    if (note) words(pen, note, w / 2, h - 28, 34, '#ffc46a', { align: 'center', room: w - 30 });
+    this.drawTeam({ key, css }, w, h, isGift(key) && !rows.length);
   }
 
   // I Sandbox er det ingen poeng. Der står det hva du kan gjøre.
@@ -333,7 +349,7 @@ export class Gates {
       pen.fillRect(12, top + 3, w - 24, 97);
       words(pen, idea, w / 2, top + 51, 50, ['#ffd21f', '#8fe08a', '#ff9a4a', '#9ec8ff'][i], { align: 'center', room: w - 60 });
     });
-    if (isGift('sandbox')) words(pen, 'NEW! TRY IT', w / 2, h - 28, 34, '#ffc46a', { align: 'center', room: w - 30 });
+    this.drawTeam({ key: 'sandbox', css }, w, h, isGift('sandbox'));
   }
 
   dispose() {

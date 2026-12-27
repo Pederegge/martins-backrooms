@@ -72,6 +72,16 @@ export class Nightfall {
   // Kommer du ned fra toppen, er det like sent her som der.
   to(step, time) { where = { step, time }; this.haste = 0; this.hurried = false; this.shadow = null; this.light(); }
 
+  // Klokka i jungelen, slik den sendes til vennene, og slik den som eier stedet har den.
+  get clock() { return [where.step, where.time]; }
+
+  follow([step, time]) {
+    if (this.pace || this.locked || this.bane.aloft || !DAY[step] || !(time >= 0) || time > DAY[step][0]) return;
+    if (step === where.step && Math.abs(time - where.time) < 4) return;
+    where = { step, time };
+    this.light();
+  }
+
   // Dis mellom trærne, fra 0 til 1. Den kommer og går med UFO-en, og lyset fra strålen gir den farge.
   haze(much) {
     if (much === (this.mist ?? 0)) return;
@@ -171,8 +181,10 @@ export class Nightfall {
   // Svarer ja hvis gongen er så nær at du kan slå på den.
   get near() { const { head } = this.game; return Math.hypot(head.x - GONG.x, head.z - GONG.z) < 2.1; }
 
-  strike(hard = 0.7) {
+  // tells er usant når det var en venn som slo.
+  strike(hard = 0.7, tells = true) {
     if (this.locked || this.ring > 1.2 || (this.pace && where.step)) return;
+    if (tells) this.onStrike?.();
     const { game } = this;
     const at = [GONG.x, this.gong.position.y + GONG.high, GONG.z];
     this.ring = 2.4;

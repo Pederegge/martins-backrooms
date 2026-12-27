@@ -2,7 +2,7 @@
 // Noen klosser kommer og går, noen smuldrer når du står på dem, og noen har noe inni seg hvis du dunker hodet eller hånden i dem.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { Height, Secret, finish, sign } from './hemmelig.js';
+import { Height, Secret, finish, fling, sign } from './hemmelig.js';
 import { MOODS, Pile, grit, gritMany, picture } from './ruinlys.js';
 import { Shade, blocky } from './dagslys.js';
 import { Bits, Steady, pour } from './dyr.js';
@@ -124,9 +124,7 @@ function tick({ game, bane, secret, delta, under }) {
     if (bane.boing || !under || Math.abs(under.h0 - h) > 0.05 || Math.abs(head.x - x) > 0.8 || Math.abs(head.z - z) > 0.8) continue;
     bane.boing = 0.6;
     bane.sprung = [i, time];
-    game.arms.velocity.set(ax, up, az);
-    game.arms.flung = Math.hypot(ax, az);
-    if (!game.inVR) { game.fallSpeed = -up; game.gliding = { x: ax, z: az }; } else game.low += 0.06;
+    fling(game, [ax, up, az]);
     game.sound.from('spenn', [x, h, z], { level: 1, rate: 0.8, reach: 5 });
     game.shudder(0.9, 120);
   }

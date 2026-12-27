@@ -1,16 +1,15 @@
 // De hemmelige verdenene. Bak veggene med feil bilde står det en gyllen portal, og hver av dem fører til sitt eget sted i høyden.
 // Der er det gjemt fem nuggets. Faller du, begynner du igjen på det siste stedet du sto, og det koster ingenting.
-// Her står det de har felles. Selve stedene er tretopp.js, klosser.js og lava.js.
+// Her står det de har felles. Selve stedene er tretopp.js, klosser.js, lava.js, kjokken.js, takene.js og maane.js.
 import * as THREE from 'three';
-import * as look from './flater.js';
 import { shared } from './flater.js';
 import { CELL, LAMP_COLOURS } from './bane.js';
 import { nugget as earned } from './oppgaver.js';
 import { EVERY, TOTAL, foundAll, foundIn, keepNugget } from './nuggets.js';
-import { opening, pool, rays, shineAround, specks } from './portaler.js';
+import { standing } from './portaler.js';
 import { place } from './ruinby.js';
 import { Puffs, skyDome } from './ruinlys.js';
-import { NUGGETS, isSecret } from './skjult.js';
+import { NUGGETS, isBonus, isSecret } from './skjult.js';
 import { Slings } from './slenge.js';
 import { Terrain } from './terreng.js';
 import { outside } from './vakter.js';
@@ -29,6 +28,10 @@ export function pause(quest) {
   if (isSecret(bane.key)) return; // fra et hemmelig sted til et annet. Det er fortsatt kartet før det du skal tilbake til
   quest.visit = {
     key: bane.key, left, loose: new Set(items.filter((i) => !i.taken).map(nameOf)),
+    kept: quest.chapter?.keep?.() ?? null, // det kapittelet må huske selv. Det leser det igjen fra visit når det lages på nytt
+    bane: bane.key === 'bum' ? bane : null, visited: quest.visited, clues: quest.clues, safe: quest.safe, stage: quest.stage,
+    dropped: items.filter((i) => !i.taken && ['kjerne', 'kassett'].includes(i.kind)).map((i) => [i.kind, i.home.clone()]), // hvilke hus du har vært i, og hva lappene sa
+    spare: items.filter((i) => !i.taken && i.kind === 'liv').map((i) => i.home.clone()),
     tempo: { key: tempo.key, usual: tempo.usual, used: tempo.used, spare: tempo.spare, guess: tempo.guess },
   };
 }
@@ -40,8 +43,14 @@ export function resume(quest) {
   quest.visit = null;
   if (visit.key !== quest.bane.key) return false;
   quest.left = visit.left;
+  if (visit.bane && visit.clues) {
+    Object.assign(quest, { visited: visit.visited, clues: visit.clues, safe: visit.safe });
+    for (const [kind, at] of visit.dropped) if (!quest.items.some((i) => i.kind === kind)) quest.addItem(kind, at);
+  }
   Object.assign(quest.tempo, visit.tempo);
-  for (const item of quest.items) if (!item.taken && !visit.loose.has(nameOf(item))) quest.hide(item);
+  // Om det ligger ekstra liv der, trekkes på nytt hver gang, så de legges tilbake for seg.
+  for (const item of quest.items) if (!item.taken && (item.kind === 'liv' || !visit.loose.has(nameOf(item)))) quest.hide(item);
+  for (const at of visit.spare) quest.addItem('liv', at);
   quest.lightPod();
   return true;
 }
@@ -121,16 +130,9 @@ export class Height extends Terrain {
 // Deler alle stedene har: portalene hjem, skyene av støv og lyset. fog er fargen på lufta rundt figurene.
 export async function finish(bane, renderer, group, { mood, fog, sky = true, update = () => {}, ...more }) {
   await loadMaterials(renderer);
-  const set = { portal: opening(), rays: rays(), specks: specks(), pool: pool() };
   for (const t of bane.things.filter((o) => o.type === 'portal')) {
     const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
-    const low = bane.topAt(x, z);
-    const rgb = LAMP_COLOURS[t.colour].rgb.map((c, i) => c * [0.42, 0.34, 0.2][i]); // mot en lys himmel blir den ellers bare hvit
-    const door = look.billboards([{ place: [x, low + 1.3, z, 0.4], size: [2.3, 3.1], tint: [...rgb, 0] }], set.portal);
-    door.renderOrder = 12;
-    const halo = shineAround([x, low + 1.3, z], low + 0.03, rgb, set);
-    halo.children.forEach((m) => { m.renderOrder = 12; });
-    group.add(door, halo);
+    group.add(standing([x, bane.topAt(x, z), z], LAMP_COLOURS[t.colour].rgb.map((c, i) => c * [0.42, 0.34, 0.2][i]))); // mot en lys himmel blir den ellers bare hvit
   }
   if (sky) group.add(skyDome(shared.uNoise));
   const puffs = new Puffs(shared.uNoise, 40, [0.8, 0.78, 0.74]);
@@ -180,7 +182,7 @@ export class Secret {
     const { game, bane } = quest;
     Object.assign(this, { game, bane, tick, time: 0, spots: nuggets, falls: 0 });
     this.key = bane.key;
-    this.hello = `${hello}\n${NUGGETS[this.key]} hidden nuggets.`;
+    this.hello = isBonus(this.key) ? `Secret bonus world!\n${hello}` : `${hello}\n${NUGGETS[this.key]} hidden nuggets.`;
     this.far = game.camera.far;
     game.camera.far = FAR;
     game.camera.updateProjectionMatrix();
@@ -278,6 +280,13 @@ export class Secret {
     game.camera.far = this.far;
     game.camera.updateProjectionMatrix();
   }
+}
+
+// Noe slenger deg opp i lufta: en trampolin, en brødrister eller et kast av damp. way er farten som [x, opp, z].
+export function fling(game, [ax, up, az]) {
+  game.arms.velocity.set(ax, up, az);
+  game.arms.flung = Math.hypot(ax, az);
+  if (game.inVR) game.low += 0.06; else { game.fallSpeed = -up; game.gliding = { x: ax, z: az }; }
 }
 
 // Du fant en nugget. Svarer med det som skal stå.

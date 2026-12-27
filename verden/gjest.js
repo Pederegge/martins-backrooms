@@ -1,9 +1,15 @@
 // En venn som er med over nett, vist med sin egen ape. Hodet og hendene er der vennen har dem, og resten av kroppen følger med som din egen.
 import * as THREE from 'three';
+import { Disguise } from '../monstre/forkledning.js';
+import { dropFigure, loadFigure } from '../monstre/figur.js';
 import { mouthOf } from '../monstre/liv.js';
+import { Snug } from '../monstre/inntil.js';
 import { PlayerBody } from '../monstre/kropp.js';
+import { KINDS } from '../monstre/monster.js';
+import { showPower } from '../monstre/monsterevner.js';
 import { APES, PALS } from '../monstre/valgt.js';
 import { loadApes } from './ape.js';
+import { FIGURES } from './figurer.js';
 import { HATS, hatOff, putHat } from './hatter.js';
 import { nameTag } from './medspillere.js';
 import { live, wear } from './pynt-paa.js';
@@ -16,8 +22,10 @@ const KEEP = 12;           // plasseringer vi husker
 const JUMP = 2.5;          // flytter den seg lenger enn dette på en gang, er det en portal
 const AWAY = 4000;         // millisekunder uten noe før vennen regnes som borte fra brillene
 const TOO_CLOSE = 0.3;     // meter mellom hodene
+const CLOSE = [0.9, 1.15];  // kommer en du ikke kjenner nærmere enn dette, er den gjennomsiktig til den er litt lenger unna igjen
 const ABOVE = 0.42;        // så høyt over øynene er navnet
 const FAR = 500;           // meter fra midten av kartet. Alt utenfor er tull
+const SHUT = 0.35;         // er forhenget mer åpent enn dette, er det ikke noe å gjemme seg bak
 const WEARS = ['face', 'hands', 'buddy', 'suit'];
 
 const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
@@ -31,12 +39,12 @@ export const placeOf = (bane) => bane.shared ?? (bane.duel ? `${bane.key}:${bane
 export function lookOf(me) {
   const wears = {};
   for (const slot of WEARS) if (GOODS.some((g) => g.id === me?.wears?.[slot] && g.slot === slot)) wears[slot] = me.wears[slot];
-  return { ape: [...APES, ...PALS].includes(me?.ape) ? me.ape : APES[0], hat: HATS.some((h) => h.kind === me?.hat) ? me.hat : null, legs: me?.legs === true, wears, style: fitting(me?.style) };
+  return { ape: [...APES, ...PALS].includes(me?.ape) ? me.ape : APES[0], hat: HATS.some((h) => h.kind === me?.hat) ? me.hat : null, legs: me?.legs === true, wears, style: fitting(me?.style), beast: FIGURES.find((f) => f.side === 'bad' && f.id === me?.beast)?.id ?? null };
 }
 
 export class Guest {
   constructor(seat, name = NAMES[seat].name) {
-    Object.assign(this, { seat, name, speaks: 0, snaps: [], off: null, body: null, map: null, shown: false, look: null, role: null, hands: {}, head: new THREE.Vector3(), forward: new THREE.Vector3(0, 0, -1), upward: new THREE.Vector3(0, 1, 0) });
+    Object.assign(this, { seat, name, speaks: 0, snaps: [], off: null, body: null, map: null, shown: false, snug: new Snug(), look: null, role: null, hands: {}, head: new THREE.Vector3(), forward: new THREE.Vector3(0, 0, -1), upward: new THREE.Vector3(0, 1, 0) });
     this.plate = nameTag(this.name, NAMES[seat].colour);
   }
 
@@ -67,7 +75,7 @@ export class Guest {
     this.map = typeof m.k === 'string' ? m.k : null;
     this.hidden = m.s === 2;
     this.inVR = m.v === 1;
-    if (last && Math.hypot(m.h[0] - last.h[0], m.h[1] - last.h[1], m.h[2] - last.h[2]) > JUMP) { this.snaps.length = 0; this.body?.reset(); }
+    if (last && Math.hypot(m.h[0] - last.h[0], m.h[1] - last.h[1], m.h[2] - last.h[2]) > JUMP) { this.snaps.length = 0; this.body?.reset(); this.snug.reset(); }
     this.snaps.push({ n: m.n, h: m.h, L: fine(m.l, 9) ? m.l : null, R: fine(m.r, 9) ? m.r : null, g: Number.isFinite(m.g) && Math.abs(m.g) < FAR ? m.g : null });
     if (this.snaps.length > KEEP) this.snaps.shift();
   }
@@ -103,11 +111,17 @@ export class Guest {
     // Kommer dere fram på det samme stedet, står dere inne i hverandre. Da vises vennen først når en av dere har flyttet seg.
     const inside = this.shown && this.head.distanceTo(game.head) < TOO_CLOSE;
     this.away = now - (this.heard ?? now) > AWAY;
-    if (this.body) this.body.root.visible = this.shown && !inside;
+    if (this.body) this.body.root.visible = this.shown && !inside && !this.beast;
+    if (this.beast && !(this.shown && !inside)) this.beast.root.visible = false;
     this.plate.visible = this.shown && !inside;
     if (!this.shown) return;
     this.follow(now);
-    this.body.update(delta, { head: this.head, forward: this.forward, upward: this.upward, inVR: this.inVR, hands: this.hands, floor: this.inVR ? this.floor : null, eye: game.head });
+    const open = this.walls(game);
+    Snug.hands(this.hands, this.head, open);
+    const head = this.snug.place(delta, this.head, open);
+    this.body.update(delta, { head, forward: this.forward, upward: this.upward, inVR: this.inVR, hands: this.hands, floor: this.inVR ? this.floor : null, eye: game.head });
+    this.snug.settle(delta, this.body, this.head, open, { hide: Boolean(this.nookAt(game, this.head.x, this.head.z)), hat: Boolean(this.hats?.length ?? this.hats) });
+    if (this.beast) this.prowl(delta, game, !inside);
     if (this.blades) this.blades.rotation.y += delta * 9;
     live(this.body, delta);
     // Munnen og skiltet viser hvem som snakker.
@@ -116,7 +130,54 @@ export class Guest {
     const big = this.speaks ? 1.15 + 0.12 * this.speaks : 1;
     this.plate.scale.set(0.48 * big, 0.12 * this.plate.userData.tall * big, 1);
     this.plate.position.set(this.head.x, this.head.y + ABOVE + 0.13 * (this.plate.userData.tall - 1) + 0.3 * Math.max(0, (this.body.headed ?? 1) - 1), this.head.z);
+    if (this.shy) {
+      this.near = Math.hypot(this.head.x - game.head.x, this.head.z - game.head.z) < CLOSE[this.near ? 1 : 0];
+      this.body.ghost(this.near);
+      if (this.beast && this.near) this.beast.root.visible = false;
+    }
+    if (this.beast) this.plate.position.y = Math.max(this.plate.position.y, this.beast.root.position.y + this.beast.tall + 0.2);
+    if (this.nookAt(game, this.head.x, this.head.z)) this.plate.visible = false; // navnet skal ikke røpe den som gjemmer seg
     this.plate.material.opacity = this.away ? 0.35 : 1;
+  }
+
+  // Forhenget vennen er bak, i Be the monster.
+  nookAt(game, x, z) { return game.quest?.chapter?.curtains?.at?.(x, z) ?? null; }
+
+  // Svarer på om det er fritt fra vennen til et sted, uten vegg, forheng eller møbel imellom.
+  walls(game) {
+    const { bane } = game;
+    const { x: hx, z: hz } = this.head;
+    const mine = this.nookAt(game, hx, hz);
+    const y = this.head.y - (this.body.height * this.body.small) + 0.4;
+    return (x, z) => {
+      if (bane.wallsBetween?.(hx, hz, x, z) || (bane.isInside && !bane.isInside(x, z))) return false;
+      const there = this.nookAt(game, x, z);
+      if (there !== mine && [there, mine].some((c) => c && !c.torn && c.open < SHUT)) return false;
+      return !bane.furniture?.touches?.(x, y, z, 0);
+    };
+  }
+
+  // Vennen er et monster. Armene følger hendene, og kroppen står på bakken og løftes når den hopper.
+  prowl(delta, game, on) {
+    const { head, body, beast } = this;
+    const base = game.baseAt(head.x, head.z);
+    const high = head.y - base;
+    this.tall = this.tall === undefined || Math.abs(high - this.tall) > 3 ? high : this.tall + (high - this.tall) * Math.min(1, delta * (high < this.tall ? 2 : 0.4));
+    const hands = { ...this.hands };
+    // En som spiller på skjerm, har ingen hender å sende. Da er de der hendene på apen er.
+    for (const side of ['L', 'R']) if (!hands[side]) {
+      const at = (name) => body.figure.bones[`${name}${side}`].getWorldPosition(new THREE.Vector3());
+      const position = at('Hånd');
+      hands[side] = { position, direction: position.clone().sub(at('Underarm')).normalize() };
+    }
+    beast.appear(delta, { me: body, head, forward: this.forward, hands, floor: base + Math.max(0, high - this.tall - 0.12), eye: game.head, on });
+  }
+
+  // Den bruker evnen sin.
+  uses(game, kind) {
+    if (!this.shown || !this.beast || kind !== this.kind || !game.running) return;
+    const { head, forward } = this;
+    showPower(game, kind, { head, forward, body: this.beast });
   }
 
   async build(game, me) {
@@ -124,7 +185,8 @@ export class Guest {
     const { figureLight: light, bane } = game;
     const look = lookOf(me);
     try {
-      const file = await loadApes(look.ape);
+      const path = look.beast && game.costumeOf(look.beast);
+      const [file, beast] = await Promise.all([loadApes(look.ape), path ? loadFigure(path) : null]);
       if (this.gone || game.bane !== bane || game.figureLight !== light || !light) return;
       const body = new PlayerBody(file, light, { guest: true, legs: look.legs });
       body.figure.uniforms.uMouth.value = mouthOf(look.ape);
@@ -133,6 +195,11 @@ export class Guest {
       this.called(this.name, roleOf(look.style));
       wear(body, { ...look.wears, style: look.style }, { head: true, hatted: Boolean(look.hat) });
       Object.assign(this, { body, light, dressed: JSON.stringify(me) });
+      if (beast) {
+        Object.assign(this, { beast: new Disguise(beast, KINDS[look.beast] ?? {}, light), kind: look.beast, path, tall: undefined });
+        game.scene.add(this.beast.root);
+        this.scene = game.scene;
+      }
       body.root.visible = false;
       game.scene.add(body.root, this.plate);
       game.cold = true; // gjøres klart litt om gangen, se ankomst.js
@@ -144,6 +211,12 @@ export class Guest {
 
   undress() {
     hatOff(this);
+    if (this.beast) {
+      this.beast.root.removeFromParent();
+      this.beast.dispose();
+      dropFigure(this.path, this.scene); // de er tunge, så bare de som er i bruk blir liggende
+      this.beast = null;
+    }
     this.body?.root.removeFromParent();
     this.plate.removeFromParent();
     this.body?.dispose();

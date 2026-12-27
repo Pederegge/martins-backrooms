@@ -7,7 +7,7 @@ import { Convoy } from './lagferd.js';
 import { FAMILY } from './familie.js';
 import { allIn, joinIn } from './laaser.js';
 import { worn } from './oppgaver.js';
-import { Room } from './rom.js';
+import { OPEN_PLACES, Room } from './rom.js';
 import { styled } from './stil.js';
 import { Voice } from './tale.js';
 
@@ -30,6 +30,9 @@ export class Together {
     this.voice = new Voice(this);
     this.builds = new Builds(this);
     this.convoy = new Convoy(this);
+    // Evnen til monsteret du er, synes og høres hos vennene også.
+    game.onPower = (kind) => { if (!room.alone) room.tell('evne', kind); };
+    room.hear('evne', (kind, seat) => this.guests.get(seat)?.uses(game, kind));
     room.on('navn', ({ seat }) => this.guests.get(seat)?.called(room.nameOf(seat)));
     room.on('p', (m) => this.guests.get(m.f)?.take(m, performance.now()));
     room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : 'You are in!'); });
@@ -39,7 +42,9 @@ export class Together {
 
   meet(seat) {
     this.guests.get(seat)?.dispose();
-    this.guests.set(seat, new Guest(seat, this.room.nameOf(seat)));
+    const guest = new Guest(seat, this.room.nameOf(seat));
+    guest.shy = this.room.open && !this.room.people.get(seat)?.lag;
+    this.guests.set(seat, guest);
   }
 
   cheer(words) {
@@ -49,21 +54,30 @@ export class Together {
     game.say(words, 3);
   }
 
-  leave() { this.room.leave(); }
+  // Spillet lukkes. Neste gang det går, prøver du å komme tilbake til det samme rommet.
+  leave() { this.room.leave(true); this.tried = false; }
 
   update(delta) {
     const { room, game } = this;
+    if (!this.tried) { this.tried = true; room.back(); }
     this.voice.update(delta);
     this.builds.update(delta);
     this.convoy.update(delta);
     // Også mens noe har tak i deg, eller du har pause. De andre slåss videre.
     const { net } = game.quest?.chapter ?? {};
     if (net?.fights || net?.always) net.update(delta);
+    // Et åpent rom er bare på sitt eget sted. Går du et annet sted, er du med laget ditt igjen, eller alene.
+    if (room.open) {
+      const map = OPEN_PLACES[room.place];
+      const to = game.travelling?.target?.to;
+      if (game.bane?.key === map && room.inside) room.there = true;
+      if ((to && to !== map) || (room.there && game.bane?.key !== map)) room.leaveOpen();
+    }
     if (!room.inside) return;
-    if (FAMILY) allIn();
+    if (FAMILY && !room.open) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit } = worn();
-    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit }, style: styled() });
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit }, style: styled(), beast: game.dressing ?? null });
     this.send(now);
     for (const [seat, guest] of this.guests) {
       guest.update(delta, now, game, room.people.get(seat)?.me);

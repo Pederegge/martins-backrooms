@@ -1,0 +1,163 @@
+// Den åpne lobbyen: hvem som slipper inn, hvilket rom de kommer i, og hvem som er stengt ute. Se LESMEG.md.
+// Brillene har et tilfeldig nummer vi har signert, og ikke noe annet. Nummeret lagres bare hos spilleren.
+import { DurableObject } from 'cloudflare:workers';
+import { nameOf } from '../../verden/satser.js';
+import { same, sign } from '../bevis.js';
+
+export const SHUT = ['GB'];         // land den åpne lobbyen er stengt i
+const SEATS = 4;                    // den samme som i rom.js
+const DAY = 864e5;
+const REPORTERS = 3;                // så mange ulike spillere må melde fra på ett døgn før en er stengt ute i et døgn
+const GROWN = 10 * 60e3;            // et nummer må være så gammelt før meldinger fra det teller, så ingen lager tre nye for å stenge ut en annen
+const [HOLD, TICKET] = [30e3, 10 * 60e3]; // så lenge holdes plassene til resten av laget, og så lenge finner de hverandre
+const LADDER = [DAY, 7 * DAY, Infinity]; // så lenge er man ute den første, andre og tredje gangen
+const FORGIVEN = 365 * DAY;         // så lenge huskes det at noen har vært ute
+const KEPT = 30 * DAY;              // og så lenge ligger lyden fra den som ble meldt
+// Rom koster mest, også når få er i dem. 6500 timer med rom i måneden er rundt 500 kroner (regnet 27.12.2026, se LESMEG.md).
+// Nærmer vi oss, blir det færre rom, og de siste må vente litt. Praten går som før.
+const HOURS = 6500;
+const ROOMS = [[0.8, 400], [1, 12], [Infinity, 4]]; // hvor mye av timene som er brukt, og så mange rom kan det da være på likt
+export const PLACES = ['lobby', 'sandbox', 'jungel']; // de åpne stedene. Et rom er på ett av dem hele tiden
+const STALE = 6 * 36e5;             // et rom ingen har kommet til eller gått fra på så lenge, regnes som borte
+
+// Er lobbyen åpen for denne? AAPEN er en hemmelighet på tjenesten: borte er stengt for alle, 'alle' er åpent, og ellers er det ordet de som prøver den, må ha.
+export const isOpen = (env, word) => env.AAPEN === 'alle' || Boolean(env.AAPEN && word && same(word, env.AAPEN));
+
+// Leser nummeret til brillene, eller lager et nytt. Svarer { text, who, name, born }. who er merket de andre spillerne og meldingene bruker.
+export async function numberOf(secret, text, now = Date.now()) {
+  const [, id, born, seal] = String(text ?? '').match(/^([0-9a-f]{32})\.(\d{13})\.([0-9a-f]{64})$/) ?? [];
+  const known = id && same(seal, await sign(secret, `nummer ${id}.${born}`));
+  const mine = known ? { id, born } : { id: crypto.randomUUID().replaceAll('-', ''), born: String(now) };
+  const mark = await sign(secret, `merke ${mine.id}`);
+  return { text: known ? text : `${mine.id}.${mine.born}.${await sign(secret, `nummer ${mine.id}.${mine.born}`)}`, who: `n${mark.slice(0, 23)}`, name: nameOf(parseInt(mark.slice(24, 36), 16)), born: Number(mine.born) };
+}
+
+// Pratingen med fremmede har sin egen bryter, TALE_APEN: 'alle' er på, og alt annet er av.
+export const talkOpen = (env) => env.TALE_APEN === 'alle';
+
+const MINUTE = 60e3;
+// Det siste minuttet av praten til én spiller, i minnet. Det forsvinner av seg selv, og lagres bare når spilleren blir meldt.
+export class Minute {
+  constructor() { this.list = []; }
+
+  add(data, now = Date.now()) {
+    this.list.push([now, new Uint8Array(data)]);
+    this.trim(now);
+  }
+
+  trim(now) { while (this.list.length && now - this.list[0][0] > MINUTE) this.list.shift(); }
+
+  // Alle pakkene etter hverandre: når den kom, i millisekunder fra den første (4 byte), hvor lang den er (2 byte), og lyden.
+  packed(now = Date.now()) {
+    this.trim(now);
+    if (!this.list.length) return null;
+    const out = new Uint8Array(this.list.reduce((sum, [, d]) => sum + 6 + d.length, 0));
+    const view = new DataView(out.buffer);
+    let i = 0;
+    for (const [at, d] of this.list) {
+      view.setUint32(i, at - this.list[0][0]);
+      view.setUint16(i + 4, d.length);
+      out.set(d, i + 6);
+      i += 6 + d.length;
+    }
+    return out;
+  }
+}
+
+const LIST = { h: 7, l: 9, r: 9 };
+// Plasseringen til en spiller, bygget på nytt, så ingenting annet enn tall slipper gjennom til fremmede.
+export function cleanPose(m) {
+  const out = { t: 'p' };
+  for (const [key, n] of Object.entries(LIST)) if (Array.isArray(m[key]) && m[key].length === n && m[key].every(Number.isFinite)) out[key] = m[key];
+  for (const key of ['n', 'g', 's', 'v']) if (Number.isFinite(m[key])) out[key] = m[key];
+  if (typeof m.k === 'string' && /^[\w:.-]{1,40}$/.test(m.k)) out.k = m.k;
+  return out.h ? out : null;
+}
+
+// Fordeleren er én for alle. Den vet hvor mange det er i hvert rom, og ikke hvem.
+export class Fordeler extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.rooms = {};  // koden til rommet: { n, at, place }
+    this.teams = {};  // laget: { code, left, at }
+    this.used = null; // { month, hours, at }
+    ctx.blockConcurrencyWhile(async () => Object.assign(this, await ctx.storage.get('stand')));
+  }
+
+  save() { return this.ctx.storage.put('stand', { rooms: this.rooms, teams: this.teams, used: this.used }); }
+
+  // Rommet med flest folk der det er plass til hele laget.
+  // Svarer { code }, { out } når spilleren er stengt ute, eller { wait } når det ikke er flere rom.
+  async place({ who, team = null, size = 1, not = null, place = PLACES[0] }, now = Date.now()) {
+    if ((await this.ctx.storage.get(`dom:${who}`))?.until > now) return { out: true };
+    this.tick(now);
+    for (const [code, r] of Object.entries(this.rooms)) if (now - r.at > STALE) delete this.rooms[code];
+    for (const [name, t] of Object.entries(this.teams)) if (now - t.at > TICKET) delete this.teams[name];
+    const held = (code) => Object.entries(this.teams).reduce((sum, [name, t]) => sum + (name !== team && t.code === code && now - t.at < HOLD ? t.left : 0), 0);
+    const room = (code) => SEATS - (this.rooms[code]?.n ?? 0) - held(code);
+    const mine = this.teams[team]?.place === place ? this.teams[team] : null;
+    let code = mine && mine.code !== not && room(mine.code) > 0 ? mine.code : null;
+    const need = Math.min(SEATS, Math.max(1, mine ? mine.left : size));
+    code ??= Object.keys(this.rooms).filter((c) => c !== not && (this.rooms[c].place ?? PLACES[0]) === place && room(c) >= need).sort((a, b) => this.rooms[b].n - this.rooms[a].n)[0];
+    if (!code && Object.keys(this.rooms).length >= this.most) return { wait: true };
+    code ??= crypto.randomUUID().slice(0, 13);
+    this.rooms[code] = { n: (this.rooms[code]?.n ?? 0) + 1, at: now, place };
+    if (team) this.teams[team] = { code, place, left: Math.max(0, (mine?.code === code ? mine.left : need) - 1), at: mine?.at ?? now };
+    await this.save();
+    return { code };
+  }
+
+  // Teller timene rommene har stått åpne denne måneden.
+  tick(now) {
+    const month = new Date(now).toISOString().slice(0, 7);
+    if (this.used?.month !== month) this.used = { month, hours: 0, at: now };
+    this.used.hours += (Object.keys(this.rooms).length * Math.max(0, now - this.used.at)) / 36e5;
+    this.used.at = now;
+  }
+
+  get most() { return ROOMS.find(([part]) => this.used.hours < part * HOURS)[1]; }
+
+  // Rommet sier hvor mange det er der nå.
+  async count(code, n) {
+    this.tick(Date.now());
+    if (n > 0) this.rooms[code] = { place: PLACES[0], ...this.rooms[code], n, at: Date.now() }; else delete this.rooms[code];
+    await this.save();
+  }
+
+  // Noen har meldt fra. Svarer ja når den det gjelder, skal ut. Bare hvem det gjelder, hvem som sa fra og når, ligger her, og i ett døgn.
+  async report({ about, from, born }, now = Date.now()) {
+    if (now - born < GROWN) return false;
+    const { storage } = this.ctx;
+    await storage.put(`meldt:${about}:${from}`, now);
+    if (!(await storage.getAlarm())) await storage.setAlarm(now + DAY);
+    const all = [...(await storage.list({ prefix: `meldt:${about}:` })).values()].filter((at) => now - at < DAY);
+    if (all.length < REPORTERS) return false;
+    const n = ((await storage.get(`dom:${about}`))?.n ?? 0) + 1;
+    await storage.put(`dom:${about}`, { n, at: now, until: now + LADDER[Math.min(n, LADDER.length) - 1] });
+    for (const key of (await storage.list({ prefix: `meldt:${about}:` })).keys()) await storage.delete(key); // neste gang må det tre nye til
+    return true;
+  }
+
+  // Det siste minuttet av praten til en som ble meldt. Bare den som har hemmeligheten KONTROLL, kan hente det, se hor.mjs.
+  async keep({ about, why, room, sound }, now = Date.now()) {
+    const { storage } = this.ctx;
+    await storage.put(`lyd:${now}:${about}`, { about, why, room, at: now, sound });
+    if (!(await storage.getAlarm())) await storage.setAlarm(now + DAY);
+  }
+
+  async kept(key = null) {
+    if (key) return this.ctx.storage.get(`lyd:${key}`);
+    return [...await this.ctx.storage.list({ prefix: 'lyd:' })].map(([k, { about, why, room, at, sound }]) => ({ key: k.slice(4), about, why, room, at, bytes: sound.byteLength }));
+  }
+
+  // Rydder bort det som er for gammelt.
+  async alarm() {
+    const { storage } = this.ctx;
+    const now = Date.now();
+    let more = false;
+    for (const [prefix, over] of [['meldt:', (at) => now - at >= DAY], ['dom:', ({ at, until }) => until !== Infinity && now - at > FORGIVEN], ['lyd:', ({ at }) => now - at >= KEPT]]) {
+      for (const [key, value] of await storage.list({ prefix })) if (over(value)) await storage.delete(key); else more = true;
+    }
+    if (more) await storage.setAlarm(now + 36e5);
+  }
+}

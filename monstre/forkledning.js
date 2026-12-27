@@ -11,11 +11,29 @@ const HIDDEN = 0.0001;       // så liten blir hodet når du ser ut av det selv
 const REACH = 0.62;          // så lang er armen din fra skulder til hånd, i meter, når spillet måler hvor langt du strekker deg
 const TALLEST = 2.35;        // høyere enn dette blir de ikke i speilet, for der er det tak
 const PLAIN = [1, 1, 1];
+const HELD = [0.27, 0.3, 0.4]; // på skjerm: så langt ut til siden, ned og fram fra øynene holder du hendene, i meter. De med tykke armer har sitt eget, hold i KINDS
+const ARM = 0.06;            // så langt fra midten av armen, i meter på figuren, er det fortsatt arm og ikke vinge
+const EDGE = 0.17;           // og så bred er kanten av vingen du ser selv
 const SPIN = [5, 34];        // hvor fort sagbladet går når armen er i ro, og når du svinger den
 
 const [a, b, axis] = Array.from({ length: 3 }, () => new THREE.Vector3());
 const q = new THREE.Quaternion();
 const up = new THREE.Vector3(0, 1, 0);
+
+// På skjermen har du ingen hender. Da holder monsteret armene fram foran seg, og strekker dem når grab er 1.
+export function heldOut(head, forward, time, { hold } = {}, grab = 0) {
+  const [wide, low, ahead] = hold ?? HELD;
+  const flat = new THREE.Vector3(forward.x, 0, forward.z).normalize();
+  const near = hold ? 0.4 : 1; // tykke armer skal ikke samles midt i bildet
+  const down = Math.max(0, -forward.y) * (hold ? 0.45 : 0.2); // ser du ned, går hendene til siden og bakover, så du ser hvor du går
+  const out = {};
+  for (const [side, m] of [['L', 1], ['R', -1]]) {
+    const w = m * (wide - 0.1 * near * grab + 0.5 * down);
+    const y = 0.02 * Math.sin(time * 1.7 + m) - low + 0.12 * near * grab;
+    out[side] = { position: head.clone().addScaledVector(flat, ahead + 0.22 * grab - down).add(b.set(flat.z * w, y, -flat.x * w)), direction: flat.clone().add(b.set(0, 0.25, 0)).normalize() };
+  }
+  return out;
+}
 
 export class Disguise {
   constructor(file, kind, light) {
@@ -52,6 +70,7 @@ export class Disguise {
     const box = new THREE.Box3();
     for (const o of this.figure.meshes) { o.computeBoundingBox?.(); box.union((o.boundingBox ?? o.geometry.boundingBox ?? new THREE.Box3()).clone().applyMatrix4(o.matrixWorld)); }
     this.size = Math.min(kind.size ?? 1, TALLEST / Math.max(0.3, box.max.y));
+    this.tall = box.max.y * this.size * (kind.low ?? 1);
     this.split();
     if (kind.shield) {
       this.shield = new Shield(this.figure);
@@ -76,6 +95,8 @@ export class Disguise {
         const { skinIndex, skinWeight } = geometry.attributes;
         const part = new Uint8Array(skinIndex.count);
         for (let i = 0; i < part.length; i++) for (let k = 0; k < 4; k++) if (above[skinIndex.getComponent(i, k)] && skinWeight.getComponent(i, k) > 0.02) part[i] = 1;
+        this.crop(o, part);
+        if (this.kind.wings) this.sail(o, part);
         const { array } = geometry.index;
         const [body, rest] = [[], []];
         for (let i = 0; i < array.length; i += 3) (part[array[i]] || part[array[i + 1]] || part[array[i + 2]] ? rest : body).push(array[i], array[i + 1], array[i + 2]);
@@ -90,12 +111,65 @@ export class Disguise {
     }
   }
 
+  // De lutende har bryst og rygg høyere enn skuldrene. Det henger foran øynene dine når du går eller ser opp.
+  crop(o, part) {
+    if (!this.armed) return;
+    const { skeleton, geometry: { attributes: { position, skinIndex, skinWeight } } } = o;
+    const top = Math.min(...SIDES.map((s) => this.figure.bones[`Overarm${s}`].getWorldPosition(a).y));
+    const limb = skeleton.bones.map((bone) => { for (let p = bone; p; p = p.parent) if (/^(Overarm|Lår)/.test(p.name)) return true; return false; });
+    for (let i = 0; i < part.length; i++) {
+      let held = 0;
+      for (let k = 0; k < 4; k++) if (limb[skinIndex.getComponent(i, k)]) held += skinWeight.getComponent(i, k);
+      if (held < 0.5 && o.applyBoneTransform(i, a.fromBufferAttribute(position, i)).applyMatrix4(o.matrixWorld).y > top) part[i] = 1;
+    }
+  }
+
+  // Huden på en vinge folder seg sammen rett foran øynene når du bøyer armen. Du ser armen selv, og en smal kant av vingen ut mot spissen.
+  sail({ geometry, skeleton: { bones, boneInverses } }, part) {
+    const at = (n) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(boneInverses[bones.findIndex((o) => o.name === n)]).invert());
+    const { position } = geometry.attributes;
+    for (const side of SIDES) {
+      const [s, e, h] = ['Overarm', 'Underarm', 'Hånd'].map((n) => at(n + side));
+      const m = Math.sign(h.x);
+      const tip = h.clone();
+      for (let i = 0; i < part.length; i++) if (position.getX(i) * m > tip.x * m) tip.fromBufferAttribute(position, i);
+      const lines = [[new THREE.Line3(s, e), ARM], [new THREE.Line3(e, h), ARM], [new THREE.Line3(h, tip), EDGE]];
+      for (let i = 0; i < part.length; i++) {
+        a.fromBufferAttribute(position, i);
+        if (a.x * m > s.x * m && lines.every(([l, wide]) => l.closestPointToPoint(a, true, b).distanceTo(a) > wide)) part[i] = 1;
+      }
+    }
+  }
+
   update(delta, { me, head, forward, hands, on }) {
+    this.time = (this.time ?? 0) + delta;
+    if (!hands.L && !hands.R) hands = heldOut(head, forward, this.time, this.kind);
     Object.assign(this, { me, head, forward, hands });
     this.root.visible = this.on = on && me.root.visible;
     if (!this.on) return;
     me.root.visible = false;
-    this.figure.update(delta, head);
+    this.whirl(delta, head);
+    this.wear();
+    this.chains?.update(delta, this.gas);
+    this.shield?.update(delta, { root: this.root, bones: this.figure.bones, open: false, shown: true });
+  }
+
+  // Slik en venn over nett ser ut for deg, stående på floor. eye er dine egne øyne.
+  appear(delta, { me, head, forward, hands, floor, eye, on }) {
+    Object.assign(this, { me, head, forward, hands });
+    this.root.visible = this.on = on;
+    me.root.visible = false;
+    if (!on) return;
+    this.whirl(delta, eye);
+    this.show(floor);
+    this.figure.spot = this.root.position;
+    this.chains?.update(delta, this.gas);
+    this.shield?.update(delta, { root: this.root, bones: this.figure.bones, open: false, shown: true });
+  }
+
+  whirl(delta, eye) {
+    const { hands, head } = this;
+    this.figure.update(delta, eye);
     // Bladet får full fart når du svinger sagarmen.
     const hand = hands.L?.position.clone().sub(head);
     const swing = hand && this.last && delta ? hand.distanceTo(this.last) / delta : 0;
@@ -107,9 +181,6 @@ export class Disguise {
     this.sawHome ??= this.figure.bones.Sag?.quaternion.clone();
     this.figure.bones.Sag?.quaternion.copy(this.sawHome).multiply(q.setFromAxisAngle(axis.set(0, 1, 0), this.blade));
     this.gas = wild ? 1 : 0;
-    this.wear();
-    this.chains?.update(delta, this.gas);
-    this.shield?.update(delta, { root: this.root, bones: this.figure.bones, open: false, shown: true });
   }
 
   // Slik du ser deg selv: armene fra dine egne skuldre, og ikke noe hode foran øynene.
@@ -134,20 +205,21 @@ export class Disguise {
   }
 
   // Slik du ser ut i speilet: hele monsteret i sin egen størrelse. Strekker du armene helt ut, gjør det også det.
-  show() {
+  show(floor = null) {
     const { me, head, size } = this;
     this.pose({ size, headless: false });
-    this.root.position.set(head.x, 0, head.z);
+    this.root.position.set(head.x, floor ?? 0, head.z);
     this.root.updateWorldMatrix(true, true);
     const more = (this.long * size) / ((this.upright ? 1 : 1.65) * REACH);
     this.arms((side) => {
       const from = me.figure.bones[`Overarm${side}`].getWorldPosition(a);
       const to = this.figure.bones[`Overarm${side}`].getWorldPosition(new THREE.Vector3());
       to.addScaledVector(b.copy(this.hands[side].position).sub(from), more);
-      to.y = Math.max(to.y, 0.05);
+      to.y = Math.max(to.y, (floor ?? 0) + 0.05);
       return to;
     });
     this.nod();
+    if (floor !== null) return; // lyset i speilet er sitt eget
     this.figure.uniforms.uHazeMix.value = 0;
     this.figure.uniforms.uTorch.value = 0.9;
   }

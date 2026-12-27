@@ -18,6 +18,9 @@ const PLACES = {
   dag: { bed: 'atmos-jungel', level: 1.4, wait: [9, 18], far: [14, 24], events: ['papegoye', 'vinger', 'papegoye'] }, // jungelen i filmene, før det mørkner
   jungelnatt: { bed: 'atmos-natt', level: 0.75, wait: [9, 20], far: [12, 22], events: ['vinger', 'knirk', 'blader', 'kokos'] },
   lek: { bed: 'atmos-lek', level: 1.4, wait: [14, 30], far: [10, 18], events: ['klossdyr'] },
+  kjokken: { bed: 'atmos-lobby', level: 0.35, wait: [12, 26], far: [14, 26], events: ['drypp', 'knirk', 'drypp'] },
+  tak: { bed: 'atmos-ute', level: 0.8, wait: [12, 26], far: [16, 28], events: ['vinger', 'metall', 'kraake'] },
+  maane: { bed: 'atmos-skip', level: 0.3, wait: [18, 36], far: [16, 26], events: ['hval'] },
   smelte: { bed: 'atmos-smelte', level: 1.6, wait: [7, 15], far: [14, 26], events: ['lavasprut', 'ras', 'metall', 'kjetting', 'steinklakk'] },
   storm: { bed: 'atmos-storm', level: 0.9, wait: [6, 13], far: [20, 34], events: ['torden'] },
   oy: { bed: 'atmos-oy', level: 0.7, wait: [16, 34], far: [14, 22], events: ['knirk', 'hval'] },

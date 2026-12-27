@@ -10,6 +10,7 @@ import { pillar } from './strom.js';
 import { clear } from './snik.js';
 import { cleared, wasHome } from './lagret.js';
 import { nextTo } from './veiviser.js';
+import { isBonus } from './skjult.js';
 
 const MANY = 7;             // små lys. De skal så vidt vise retningen, ikke være en sti
 const [NEAR, LONG] = [0.9, 7.5]; // så langt foran deg begynner de, og så langt følger de veien
@@ -85,7 +86,7 @@ export class Help {
     const { quest, bane } = this;
     const { chapter, dive, clues } = quest;
     if (this.gasping) return dive.springs.map(([x, z]) => new THREE.Vector3(x, WELL, z));
-    const gates = () => bane.things.filter((t) => t.type === 'portal' && (t.locked || (quest.core && !quest.table))).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
+    const gates = () => bane.things.filter((t) => t.type === 'portal' && !isBonus(t.to) && (t.locked || (quest.core && !quest.table))).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
     if (chapter?.refuge) return [chapter.refuge]; // titanen jager deg, og da er det bare taket som gjelder
     if (chapter) return chapter.found ? gates() : chapter.wanted ?? [];
     const stone = quest.fight?.state === 'sverd' && this.game.sword?.stone;

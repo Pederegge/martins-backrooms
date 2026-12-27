@@ -315,30 +315,45 @@ export class Gathering {
     game.world.puffs?.ring(at.x, at.y, at.z, 0.3, { many: 3, size: 0.25, seconds: 0.6, up: 0.2 });
     if (n.left > 0) return;
     // Løs: alt er ditt med en gang.
-    n.gone = this.time;
-    if (n.trunk) { bane.plant(n.trunk, true); this.chapter.rebuilt?.(n.x, n.z); }
     const what = [0, 0, 0];
     const of = k.of ?? n.kind;
     what[of] = k.gives;
     this.stuff.give(what);
     did('sanket', k.gives);
+    if (n.kind === GIANT) n.way = Math.atan2(n.x - game.head.x, n.z - game.head.z); // den velter bort fra deg
+    this.onTaken?.([...this.nodes, ...this.timber].indexOf(n), n.way ?? 0);
     this.marks.show(at, `+${k.gives} ${NAMES[of]}`, ['#e9e27a', '#9df07c', '#e4e6de'][of], game.head);
     game.sound?.once('ping');
+    this.takes(n);
+    if (n.kind === TIMBER) { if (n.left <= 0) this.marks.show(at.clone().setY(at.y + 0.35), 'Empty!', '#ffd08a', game.head); return; }
+    this.chapter.tag?.life.cheer(n, 7);
+  }
+
+  // En venn slo den løs. Den er borte her også, men det er vennen som får den.
+  taken(i, way) {
+    const n = this.nodes[i] ?? this.timber[i - this.nodes.length];
+    if (!n || n.left <= 0 || !Number.isFinite(way)) return;
+    n.left = 0;
+    n.way = way;
+    n.shaken = this.time;
+    this.game.sound?.from(KINDS[n.kind].sound, [n.x, n.y + 1, n.z], { level: 0.9, rate: KINDS[n.kind].rate, reach: 4 });
+    this.takes(n);
+  }
+
+  takes(n) {
+    const { game, bane } = this;
+    n.gone = this.time;
     if (n.kind === TIMBER) {
       n.loads--;
-      if (n.loads > 0) { n.left = k.hits; return; }
-      drained.set(spot(n), Date.now());
-      this.marks.show(at.clone().setY(at.y + 0.35), 'Empty!', '#ffd08a', game.head);
+      if (n.loads > 0) n.left = KINDS[TIMBER].hits; else drained.set(spot(n), Date.now());
       return;
     }
+    if (n.trunk) { bane.plant(n.trunk, true); this.chapter.rebuilt?.(n.x, n.z); }
     if (n.kind === GIANT) {
-      // Den velter bort fra deg.
       n.fell = this.time;
-      n.way = Math.atan2(n.x - game.head.x, n.z - game.head.z);
       game.sound?.from('knirk', [n.x, n.y + 1, n.z], { level: 1.1, rate: 0.7, reach: 9 });
     }
     if (n.kind === 0) bane.shed?.({ x: n.x, y: n.y + 2.2, z: n.z }, 16, 0.6);
-    this.chapter.tag?.life.cheer(n, 7);
   }
 
   // Slår på noe som er bygget og har fått skade.
