@@ -21,7 +21,7 @@ const FALLS = 1.9;        // sekunder den ligger der før den er borte
 const LINE = 6;           // omrisset tegnes ikke lenger unna enn dette
 
 // Fargen på pistolen og kulene til hver av dem, så du ser hvem som skyter.
-const COLOURS = { Zip: '#ff5fa8', Moss: '#7be04a', Pixel: '#b06bff', Bean: '#ff9a2e', Duke: '#ff4a30', Nova: '#ffe14a' };
+const COLOURS = { Ooka: '#ff5fa8', Gombe: '#7be04a', Howla: '#b06bff', Lulu: '#ff9a2e', Rumba: '#ff4a30', Saki: '#ffe14a' };
 
 export const painted = (g, colour) => {
   const c = new THREE.Color(colour);
