@@ -641,6 +641,7 @@ export class Game {
   // Viser en beskjed foran spilleren. \n gir ny linje.
   say(text, seconds = 3) {
     if (!text || this.mate.holds(text, seconds)) return;
+    this.mate.saying = text;
     if (this.mate.tell(this.notePen, voiceOf(text, this))) this.showNote(seconds);
     else this.sayPlain(text, seconds);
   }
