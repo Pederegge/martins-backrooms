@@ -1,7 +1,7 @@
 // Slår på nyeste.js før resten av spillet lastes, så gamle og nye filer aldri blandes.
 // Stopper lastingen, prøver siden på nytt av seg selv én gang, uten nyeste.js. Går det heller ikke, sier den hvorfor.
 const STILL = 15_000; // så lenge kan det stå helt stille før vi prøver på nytt
-const TRIED = 'martins-backrooms.forsok';
+const TRIED = 'apeduction.forsok';
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 

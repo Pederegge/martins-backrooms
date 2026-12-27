@@ -1,7 +1,7 @@
 // Husker rommene i nettleseren på denne maskinen.
 import { Bane, example } from '../verden/bane.js';
 
-const KEY = 'martins-backrooms.rom';
+const KEY = 'apeduction.rom';
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 function read() {

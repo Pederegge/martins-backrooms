@@ -7,7 +7,7 @@ const MEASURE = 2.5;  // sekunder vi måler
 const RATE = 72;
 const LATE = 1.45;    // samme grense som i verden/skarphet.js
 const ALLOWED = 0.06;
-const STORE = 'martins-backrooms.teknikkprove';
+const STORE = 'apeduction.teknikkprove';
 
 // Tallene gjelder for ett øye. Brillene tegner alt to ganger.
 const PARTS = [
