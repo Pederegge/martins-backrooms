@@ -209,7 +209,7 @@ export class Fight {
       this.friends.post = null;
       this.friends.stay = { x: 33, z: 22 }; // så de ikke står i siktet ditt
       this.projectors.show();
-      game.say(this.friends.ids.includes(2) ? '“Shoot the\nprojectors!”' : 'Shoot the projectors!', 5);
+      game.say(this.friends.ids.includes(2) ? 'Shoot the\nprojectors!' : 'Shoot the projectors!', 5);
     });
   }
 

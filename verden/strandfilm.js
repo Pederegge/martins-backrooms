@@ -10,10 +10,10 @@ const smooth = THREE.MathUtils.smoothstep;
 // Hvert bilde: hvor lenge det varer, hva som skjer når det begynner, og i hvert bilde etterpå.
 const SHOTS = {
   sea: { long: 5.4, go(f) { const { cage } = f.island; f.stand(SEA.x, SEA.z, cage, 0.03); f.raise(SEA.high); }, play(f, t) {
-    if (f.at(0.9)) f.think('“That is the island!”', 2);
+    if (f.at(0.9)) f.think('That is the island!', 2);
     f.island.signal.material.uniforms.uMuch.value = 1 + 5 * smooth(t, 2.2, 3.4);
     if (f.at(2.7)) f.hear('sjimp-rop', f.mate, 1.2, 40);
-    if (f.at(3.4)) f.think('“Hold on, Pip!”', 1.8);
+    if (f.at(3.4)) f.think('Hold on, Pip!', 1.8);
   } },
   // Deg selv i vannkanten, sett utenfra. Du hoster vann og setter deg opp.
   washed: { long: 5.4, go(f) {
@@ -37,7 +37,7 @@ const SHOTS = {
     if (f.at(0.1)) f.hear('kjetting', f.mate, 1.2, 4);
     if (f.at(1.0)) { f.mate.cry('sjimp-klynk2', 1.6); f.mate.begin('grope', { length: 9 }); }
     f.island.friends.update(delta);
-    if (f.at(1.2)) f.think('“They locked him up.”', 2.6);
+    if (f.at(1.2)) f.think('They locked him up.', 2.6);
   } },
   key: { long: 3.6, go(f) {
     const { x, z } = f.key.home;
@@ -48,7 +48,7 @@ const SHOTS = {
     f.raise(y + 0.95);
   }, play(f, t, delta) {
     f.key.mesh.rotation.y += delta * 1.1;
-    if (f.at(0.5)) f.think('“I need a key.”', 2.2);
+    if (f.at(0.5)) f.think('We need a key.', 2.2);
   } },
 };
 

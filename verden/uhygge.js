@@ -23,7 +23,7 @@ export class Unease {
     this.game.sound?.prepare?.('lampeknus', ...NOISES.map(([name]) => name));
   }
 
-  get chased() { return (this.game.hunters ?? []).some((h) => h.state === 'jager'); }
+  get chased() { return this.quest.seized?.flees || (this.game.hunters ?? []).some((h) => h.state === 'jager'); }
 
   // Så mye av lampene er igjen akkurat nå.
   get lamps() {

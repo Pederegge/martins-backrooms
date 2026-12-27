@@ -29,6 +29,7 @@ const [DARK, FAST] = [7, 90];           // og så fort det blir mørkt når den 
 const [CALLED, FLEES] = [3.4, 4.2];      // sekunder etter at den kommer: vennene roper, og løper mot deg
 const EDGE = MAIN.z0 + 3.4;              // lenger ut enn hit kommer du ikke i vinden
 const CLEAR = 32.8;                      // her er det bare himmel over deg
+const [TURNS, PATIENT] = [5.4, 7];       // fra da av skal du se mot brua, og så lenge venter den på at du snur deg
 const HANGS = 12;                        // så mye lavere enn ellers henger skipet, så du ser det fra paviljongen
 const CATCHES = { x: 56, y: 37.5 };      // og her ser du deg selv i strålen utenfra
 const REACHES = [6.4, 3, 0.4];           // så langt fra enden av brua hver av dem rekker før de blir tatt
@@ -185,7 +186,13 @@ export class Summit extends Raid {
 
   // Den kommer rett over bålet, og ikke bak deg.
   comes() {
-    if (this.taken < 7.2) return;
+    const { game, taken } = this;
+    if (taken > TURNS && !this.watching) {
+      // I brillene kan du stå og se utover når den kommer. Da venter den til du har snudd deg.
+      this.watching = !game.inVR || game.forward.z > 0.35 * Math.hypot(game.forward.x, game.forward.z);
+      if (!this.watching && !this.called && taken > TURNS + 0.6) { this.called = true; game.say('Behind you!', 2.5); const kiki = this.who(KIKI); if (kiki) chatter(game, kiki, 'hjelp'); }
+    }
+    if (taken < 7.2 || (!this.watching && taken < 7.2 + PATIENT)) return;
     this.game.sound?.once('straale');
     this.game.shudder?.(0.5, 200);
     super.next('snatches');

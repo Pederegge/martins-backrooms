@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { load } from './lyd.js';
 import { wrap } from './smaatt.js';
+import { updateTalk } from './venneprat.js';
 
 export const COMPANION = !new URLSearchParams(location.search).has('plain');
 export const NAME = 'Mango'; // valgt av Peder og Martin
@@ -481,6 +482,7 @@ export class Companion {
 
   // Går noe galt med papegøya, forsvinner den, og teksten står der som før. Spillet skal aldri stoppe for dens skyld.
   update(delta) {
+    updateTalk(delta, this.game.head);
     if (!COMPANION || this.broken) return;
     try {
       if (this.tale && !this.game.light && !this.tale.update(delta)) this.told();
@@ -500,7 +502,7 @@ export class Companion {
     this.notice();
     u.uTime.value = this.time % 1000;
     const { note, camera, head, trip } = game;
-    if (game.context && !this.fetched) { this.fetched = true; load(game.context, VOICE).catch(() => {}); } // klar før den første beskjeden
+    if (game.context && !this.fetched) { this.fetched = true; for (const name of [VOICE, 'apesprak']) load(game.context, name).catch(() => {}); } // klar før den første beskjeden
     if (this.lines) {
       this.spoken = Math.min(this.chat, this.spoken + delta);
       this.write();

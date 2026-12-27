@@ -35,8 +35,9 @@ export class Glimpse {
     game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
   }
 
-  // Det du tenker, bare som tekst.
+  // Det dere tenker. Mango sier det høyt, også når du har hørt det før.
   think(text, seconds) {
+    if (this.game.mate && !text.startsWith('“')) this.game.mate.must = text;
     this.game.say(text, seconds);
   }
 
