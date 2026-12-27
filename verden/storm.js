@@ -20,6 +20,7 @@ import { HOLE, LEVEL, boat, heightAt, hull, wet, wild } from './sjo.js';
 import { Breaker } from './brott.js';
 import { FOAM, SWELL, swellHeight } from './bolger.js';
 import { Drowning } from './under.js';
+import { DarkNight } from './dypnatt.js';
 import { COMES, Chase } from './innhenting.js';
 import { Acid } from './syre.js';
 import { Warship, badges } from './skipet.js';
@@ -42,6 +43,7 @@ const AWAY = 50;                   // så langt foran båten er den
 const FACE = 4.8 * BIG;                  // så stort mål er hodet, i meter
 // Tsunamien: hvor høy den er (tjue etasjer), hvor langt unna foten kommer til syne, og hvor lenge etter at blekkspruten er død.
 // climb er sekundene båten bruker opp forsiden, top er hvor langt opp den kommer, og fall er sekundene fra den tipper til bølgen har slukt deg.
+const CHURNS = 1.7;                // så lenge er du inne i skummet før alt blir svart og stille
 const FALL = [1.1, 3.5];            // sekunder etter siste treff: da velter den bakover, og da treffer den vannet. Smellet lager tsunamien
 const WAVE = { high: 66, far: 300, after: 4.4, climb: 5.4, top: 0.94, fall: 2.3 };
 const SIGHT = 900;                 // så langt ser du ute på havet
@@ -796,20 +798,23 @@ export class Ride {
     game.shudder(1, 900);
   }
 
-  // Du er inne i bølgen, og så under vann en liten stund før du skylles i land.
+  // Du er inne i bølgen, og så stopper alt. Resten av havet er i dypnatt.js.
   capsize(delta) {
     const { game } = this;
     this.gun.sheathe();
     this.rumble?.set({ level: 3 * (1 - smooth(this.time, 0.6, 2.6)), rate: 0.4 });
     this.engine?.set({ level: 0 });
-    if (!this.under.update(delta)) return;
+    this.under.update(delta);
+    if (this.time < CHURNS) return;
     this.close();
-    game.wrecked = true; // øya begynner med at du våkner ved vraket
-    game.startTrip('kart', { to: 'oya' });
-    Object.assign(game.trip, { plain: true, time: 0.4 });
-    game.passage.hide();
-    game.veil.visible = true;
-    game.veil.material.opacity = 1;
+    game.quest.finale = new DarkNight(game, () => {
+      game.wrecked = true; // øya begynner med at du våkner ved vraket
+      game.startTrip('kart', { to: 'oya' });
+      Object.assign(game.trip, { plain: true, time: 0.4 });
+      game.passage.hide();
+      game.veil.visible = true;
+      game.veil.material.opacity = 1;
+    });
   }
 
   damage(sound) {
