@@ -18,7 +18,7 @@ import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
 import { Pals } from './lobbyaper.js';
 import { Portrait } from './bildet.js';
-import { gang, isNew, wasHome } from './lagret.js';
+import { isNew, wasHome } from './lagret.js';
 import { MaxCorner } from './makskrok.js';
 import { Book } from './samlebok.js';
 import { crown } from './samling.js';
@@ -349,7 +349,7 @@ export class Lobby {
       const spot = this.wall(this.group, WIDE[0], 3, Math.PI / 2);
       spot.position.y = 1.72;
       spot.translateZ(0.14);
-      this.portrait = new Portrait(this.game, spot, gang());
+      this.portrait = new Portrait(spot);
     }
     // Det bak speilet tegnes bare når du er der, for fra lobbyen er speilet tett.
     this.hidden = new THREE.Group();
@@ -912,7 +912,6 @@ export class Lobby {
     this.sofa.update(delta);
     this.shop?.update(delta);
     this.max?.update(delta);
-    this.portrait?.update(delta);
     this.rank.update(delta);
     this.rooms?.update(delta);
     this.fan?.userData.spin(delta);

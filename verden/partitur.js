@@ -51,7 +51,7 @@ export class Score {
     this.bright = Boolean(music) && bane.floor.includes(GRASS);
     if (this.themes.length) this.voice(this.themes[0]);
     if (this.bright) this.voice('sol');
-    const own = ['arena', 'henting'].includes(bane.key) ? 'gladiator' : bane.key; // det er den samme arenaen
+    const own = bane.key === 'arena' ? 'gladiator' : bane.key; // det er den samme arenaen
     this.main = STANDS[own] ?? (THEMES[own] && own !== 'ettliv' ? own : 'spill'); // modusene har hvert sitt tema, se tema.js
     this.home = this.main;
     this.span = 0; // sekunder igjen av det temaet holder på med: spille, eller hvile

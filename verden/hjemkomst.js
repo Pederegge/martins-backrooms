@@ -1,4 +1,4 @@
-// Hjemme igjen: jungelen fra starten, i sola, med dem du fikk med deg. De løper rundt, klatrer og leker, og kommer bort til deg innimellom.
+// Hjemme igjen: jungelen fra starten, i sola, med alle tre vennene dine. De løper rundt, klatrer og leker, og kommer bort til deg innimellom.
 // Dette er en del av slutten, og styres av flukt.js. Her kan du være så lenge du vil. Klatrer du opp på stubben, kommer det en ny UFO.
 import * as THREE from 'three';
 import { PipRadio } from './pipradio.js';
@@ -7,7 +7,6 @@ import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
 import { Cuddle } from './kos.js';
 import { Claps } from './klapp.js';
-import { Stone } from './steinen.js';
 import { Unlock } from './laas.js';
 import { Blossom } from './blomsten.js';
 import * as look from './flater.js';
@@ -15,8 +14,6 @@ import { Jungle, LOG, START, STUMP, jungleMap, restJungle, roarAt } from './jung
 
 const SIT = [[29.6, 46.4], [32.6, 46], [31.2, 44.6], [33.6, 44.2]]; // der de er når du får se dem
 const [EVENING, SINKS] = [0.42, [12, 80]]; // hvor mørkt det blir, der 1 er natt, og sekundene sola bruker på det
-const REST = { x: 31.5, z: 45.6 }; // steinen der det som er igjen etter de andre, ligger
-const MOURN = 11;          // så lenge sitter de der når dere kommer hjem
 const LURES = 40;          // sekunder hjemme før du får vite hva du kan gjøre, hvis du ikke har klatret ennå
 const [COMES, OVER, BEAM, TAKES, GONE] = [1.2, 5.5, 5.5, 7, 11]; // sekunder etter at du kom opp på stubben: når UFO-en kommer, er over deg, slår på strålen, løfter deg, og er borte med deg
 const RISEN = 7;           // hvor høyt du løftes, i meter
@@ -34,12 +31,9 @@ export function wood(bane, home) {
 const smooth = THREE.MathUtils.smoothstep;
 
 export class Homecoming {
-  // rescue er sant når du kan hente dem som mangler, se steinen.js.
-  constructor(game, ids, rescue = true) {
+  constructor(game) {
     this.game = game;
     this.time = 0;
-    this.ids = ids;
-    this.rescue = rescue;
     this.claps = new Claps(game);
     this.mates = [];
     this.before = { bane: game.bane, emitters: game.sound.emitters, light: game.me?.figure.light };
@@ -71,22 +65,20 @@ export class Homecoming {
     const light = { at: (x, y, z, nx, ny) => new Float32Array(10).map((_, i) => (i < 3 ? [0.05, 0.08, 0.1][i] + day() * [0.5, 0.42, 0.26][i] * (0.55 + 0.45 * ny) : 0)) };
     if (game.me) { game.me.figure.samples = null; game.me.figure.light = light; }
     this.place = wood(bane, { x: 31, z: 45, r: 4 });
-    this.lost = FRIENDS.filter((f) => !ids.includes(f.id));
     this.cuddle = new Cuddle(game, this.claps);
     this.unlock = new Unlock(game, (x, z) => bane.earthAt(x, z));
     this.blossom = new Blossom(game, this.place);
-    this.radio = new PipRadio(game, this.group, this.place, this.lost);
-    if (this.lost.length) this.memory();
-    if (ids.length) loadApes().then((file) => {
+    this.radio = new PipRadio(game, this.group, this.place);
+    loadApes().then((file) => {
       if (this.over) return;
-      this.mates = ids.map((id) => new Mate(file, light, this.group, this.place, { x: SIT[id][0], z: SIT[id][1], heading: Math.PI, who: FRIENDS[id], sound: game.sound }));
-      if (!this.lost.length) this.mates.forEach((m, i) => m.begin(i ? 'beat' : 'hop', { length: 4 + i }));
+      this.mates = FRIENDS.map((who) => new Mate(file, light, this.group, this.place, { x: SIT[who.id][0], z: SIT[who.id][1], heading: Math.PI, who, sound: game.sound }));
+      this.mates.forEach((m, i) => m.begin(i ? 'beat' : 'hop', { length: 4 + i }));
       game.cold = true;
     }).catch((error) => console.error(error)); // da er du alene i jungelen, men kommer deg hjem likevel
   }
 
   update(delta) {
-    const { game, bane, place, ids } = this;
+    const { game, bane, place } = this;
     const { head } = game;
     this.time += delta;
     bane.on = bane.trunks.find((t) => !t.tree && Math.hypot(head.x - t.x, head.z - t.z) < t.r + 0.1 && bane.above(t));
@@ -97,32 +89,22 @@ export class Homecoming {
     this.last = head.clone();
     this.step();
     this.beckon();
-    if (this.time > 1.4 && !this.said) { this.said = true; game.say(!this.lost.length ? 'Home!\nAll of us.' : ids.length ? 'Home.' : 'Home. Alone.', 4); }
-    if (this.time > 6.5 && this.lost.length && !this.missed) { this.missed = true; game.say(`We miss ${this.lost.map((f) => f.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`.replace(/^We/, ids.length ? 'We' : 'You'), 5); }
+    if (this.time > 1.4 && !this.said) { this.said = true; game.say('Home!\nAll of us.', 4); }
     if (this.time > LURES && !this.lured && !this.blossom.busy && this.taken === undefined && (this.unlock.off || this.unlock.still) && this.radio.update(delta, this.mates)) { this.lured = true; game.say('Climb the stump!', 4); }
     this.jungle.uniforms.uDusk.value = Math.max(EVENING * smooth(this.time, ...SINKS), this.taken === undefined ? 0 : smooth(this.taken, 0, COMES + 2));
     if (this.taken === undefined && head.y > STUMP.top + 0.6 && Math.hypot(head.x - STUMP.x, head.z - STUMP.z) < STUMP.r + 0.75) { this.taken = 0; this.radio.stop(); } // i brillene holder det å henge over kanten
     if (this.taken !== undefined) { this.unlock.update(delta, null); if (this.blossom.busy) this.blossom.finish(); this.take(delta); return; }
     this.claps.update(delta);
-    if (this.stone && this.rescue && this.time > MOURN) this.fetch ??= this.stone.update(delta);
     // De holder seg der du er, men gjør som de vil.
     this.way ??= new THREE.Vector2(game.forward.x, game.forward.z).normalize();
     Object.assign(place.home, { x: head.x + 2.6 * this.way.x, z: head.z + 2.6 * this.way.y });
-    const sad = this.lost.length && this.time < MOURN;
-    if (!sad) {
-      this.unlock.update(delta, this.mates);
-      this.blossom.update(delta, this.mates, this.unlock.off);
-      if (this.unlock.off && !this.blossom.busy) this.cuddle.update(delta, this.mates);
-    }
-    const helper = sad ? null : this.unlock.helper(this.mates);
-    for (const [i, m] of this.mates.entries()) {
-      if (sad) {
-        const a = Math.PI + 1.15 * (i - (this.mates.length - 1) / 2); // på andre siden, så du ser hva som ligger der
-        m.update(delta, head, { x: REST.x + 0.75 * Math.sin(a), z: REST.z + 0.75 * Math.cos(a), close: 0.15, speed: 2, act: 'mourn', more: { at: this.rest } });
-        continue;
-      }
+    this.unlock.update(delta, this.mates);
+    this.blossom.update(delta, this.mates, this.unlock.off);
+    if (this.unlock.off && !this.blossom.busy) this.cuddle.update(delta, this.mates);
+    const helper = this.unlock.helper(this.mates);
+    for (const m of this.mates) {
       if (m === helper) { m.update(delta, head, this.unlock.wish(m)); continue; }
-      if (m.act?.name === 'mourn' || (m.act?.name === 'unpick' && !this.radio.wish(m))) { const freed = m.act.name === 'unpick'; m.leave(); if (freed) m.begin('hop'); }
+      if (m.act?.name === 'unpick' && !this.radio.wish(m)) { m.leave(); m.begin('hop'); }
       const wish = this.blossom.wish(m) ?? this.radio.wish(m);
       if (wish) { m.update(delta, head, wish); continue; }
       const far = Math.hypot(place.home.x - m.x, place.home.z - m.z);
@@ -147,12 +129,6 @@ export class Homecoming {
     const far = Math.hypot(STUMP.x - head.x, STUMP.z - head.z);
     const k = Math.min(1, 4.2 / far);
     game.beckon = (this.guide ??= new THREE.Vector3()).set(head.x + (STUMP.x - head.x) * k, k < 1 ? head.y + 0.1 : STUMP.top + 0.7, head.z + (STUMP.z - head.z) * k);
-  }
-
-  // En flat stein ved stien, med det de andre hadde på seg.
-  memory() {
-    this.stone = new Stone(this.game, this.group, { ...REST, y: this.bane.earthAt(REST.x, REST.z) }, this.lost, this.claps);
-    this.rest = this.stone.top;
   }
 
   // En ny UFO. Den vil bare ha deg, og vennene dine løper og gjemmer seg.
@@ -202,7 +178,6 @@ export class Homecoming {
     this.over = true;
     game.beckon = null;
     if (this.raised) game.keys.delete('KeyV');
-    this.stone?.dispose();
     this.unlock.dispose();
     this.blossom.dispose();
     this.radio.stop();
