@@ -59,6 +59,7 @@ const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på karten
 const JUMPS = 0.16;   // så lenge husker spillet at du trykket på hoppeknappen, i sekunder
 const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn der du er, for eksempel opp av vannet, i meter i sekundet
 const STEER = 0.15;           // så mye av styrespaken virker i lufta når du alt er på vei mot en sopp
+const LINGER_HERE = 1.3;      // så lenge må du stå i portalen hjem fra en modus, i sekunder
 const LOWLY = 0.36;           // lavere ting enn dette på gulvet stopper deg ikke, i meter
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 
@@ -1094,6 +1095,7 @@ export class Game {
         const [px, pz] = [(t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z];
         const ahead = px * this.forward.x + pz * this.forward.z > 0.1;
         if (this.reversing || (this.shy === t && !ahead)) { this.shy = t; continue; }
+        if (isMode(this.bane.key) && t.to === 'martins-kart' && !this.lingers(t)) return;
         if (!(this.quest && leapsIn(this.quest, t))) this.startTrip('kart', t);
         return;
       }
@@ -1102,7 +1104,20 @@ export class Game {
       this.startTrip('portal', this.front(other));
       return;
     }
-    if (!inside) this.shy = null;
+    if (!inside) this.shy = this.doorstep = null;
+  }
+
+  // Portalen hjem fra en modus står ofte rett bak deg når du kommer. Du må bli stående i den litt, så ingen mister runden sin fordi de gikk feil.
+  lingers(portal) {
+    const { quest } = this;
+    if (quest.chapter?.doorway > 1.5) return true; // i Gun Ape PvP og Sandbox har du alt stått der, se gate() i gullape.js
+    const now = quest.time;
+    if (this.doorstep?.portal !== portal || now - this.doorstep.seen > 0.5) {
+      this.doorstep = { portal, since: now };
+      this.say('Stay here to go home.', LINGER_HERE);
+    }
+    this.doorstep.seen = now;
+    return now - this.doorstep.since > LINGER_HERE;
   }
 
   // Ruta foran portalen, med ryggen til den. Der kommer du ut.

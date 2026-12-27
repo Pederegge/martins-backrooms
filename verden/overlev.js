@@ -33,7 +33,7 @@ import { livesIn } from './valg.js';
 
 const KEY = 'overlev';
 const GATE = { x: 21, y: 31, turn: 2 };
-const START = { x: 15, y: 36, turn: 2 };
+const START = { x: 14, y: 39, turn: 0 }; // på bakken, med gullkokosnøtta rett foran deg
 const PURSE = 60;         // bananene du begynner med
 const BONUS = [12, 3];    // det du får for en bølge, og så mye mer for hver
 const MINE = 1;           // ekstra når det var du som slo den

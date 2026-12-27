@@ -25,7 +25,7 @@ export class Outfit {
       wear(me, mine, { hatted: Boolean(me.hat), crowned });
       game.cold = true;
     }
-    live(me, delta);
+    live(me, delta, !game.inVR);
     game.sword?.dress(mine.blade);
     if (mine.trail || this.trail) (this.trail ??= new HandTrail(game.scene)).update(delta, mine.trail, me.figure.bones, Boolean(game.trip || game.disguise?.on));
   }
