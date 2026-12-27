@@ -1,5 +1,6 @@
 // Filmene som tas opp. begin kjører inne i siden og starter filmen, og list er ett sett valg per klipp: hvor kameraet står (eye),
 // hva det ser på (aim), hva som er skarpt (focus), hvor smalt det ser i grader (fov) og hvor stor linsa er i meter (lens). Det som mangler, tas fra spillet.
+// tall er de samme klippene i stående format, for sosiale medier.
 // Funksjonene sendes som tekst, så de kan bare bruke det de får: filmen og V(x, y, z).
 const TOP = `
   const c = T.game.quest.chapter; c.top.put(56, 30, Math.PI); c.top.jump(7, 20); c.top.hold(true); await T.run(1.5);
@@ -12,6 +13,9 @@ export const FILMS = {
   hentet: { jungle: true, begin: TOP, list: [
     { fov: 34, lens: 0.07, boost: 0, flare: 0.5, light: 0.85, aim: (f, V) => { const c = f.me.chimp; return V(c.x, c.ground + 1.1, c.z); }, ease: 7 },
     { fov: 56, lens: 0.015, boost: 0.3, flare: 0.6, light: 0.85, focus: (f, V) => V(56, 48, 37.5) },
+  ], tall: [
+    { fov: 42, lens: 0.05, boost: 0, flare: 0.25, light: 0.78, aim: (f, V) => { const c = f.me.chimp; return V(c.x, c.ground + 0.9, c.z); }, ease: 7 },
+    { fov: 74, lens: 0.01, boost: 0.3, flare: 0.5, light: 1, aim: (f, V) => V(56, 43.5, 37.5), focus: (f, V) => V(56, 48, 37.5) },
   ] },
   arena: { map: 'arena', begin: 'q.finale?.dispose(); q.finale = null; g.trip = null; q.tell();', list: [
     { fov: 40, lens: 0.07, aim: (f, V) => { const c = f.outs[0].chimp; const [s, k] = f.road; return V(c.x + 0.25 * k, c.ground + 1, c.z - 0.25 * s); } },

@@ -86,7 +86,8 @@ window.KAMERA = async ({ w = 1920, h = 804, times = 6, spots = 8, flat = false }
     cam.matrixWorld.copy(base);
   };
   // Ett ferdig bilde, som en jpeg i base64. Svarer null når filmen er slutt.
-  return async (shots, dt = 1 / 24) => {
+  // skip: spill videre uten å tegne, når noen andre tar dette bildet.
+  return async (shots, dt = 1 / 24, skip = false) => {
     const step = (dt * 0.5) / times;
     let dark = 0, film = null, at = 0;
     const kids = game.camera.children;
@@ -104,11 +105,12 @@ window.KAMERA = async ({ w = 1920, h = 804, times = 6, spots = 8, flat = false }
       shots.last = index;
       dark += (game.veil.visible ? game.veil.material.opacity : 0) / times;
       const shown = kids.map((o) => o.visible); kids.forEach((o) => { o.visible = false; });
-      if (dark < times) for (let i = 0; i < spots; i++) draw(shot, k * spots + i, k);
+      if (dark < times && !skip) for (let i = 0; i < spots; i++) draw(shot, k * spots + i, k);
       kids.forEach((o, i) => { o.visible = shown[i]; });
     }
     at = film.time;
     T.tick(dt * 0.5);
+    if (skip) { shots.frame = (shots.frame ?? 0) + 1; return { at }; }
     for (const [e, sum] of sums.entries()) {
       pass(bright, sum, a);
       smear.uniforms.d.value.set(1.2 / (w >> 2), 0); pass(smear, a, b);
