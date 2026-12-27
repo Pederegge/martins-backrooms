@@ -1,0 +1,41 @@
+// Det spilleren kan stille på selv, i startmenyen og i pausemenyen. Hvert valg har noen få trinn, og det første i bruk er det vanlige.
+// Fila henter ingenting fra resten av spillet. De som bruker et valg, spør med setting('navn') når de trenger det.
+const STORE = 'chimps.innstillinger';
+
+// steps er navnet på trinnet og tallet det gir. usual er trinnet man begynner på.
+const LOUD = [['Off', 0], ['Low', 0.4], ['Normal', 1], ['Loud', 1.5]];
+export const SETTINGS = [
+  { id: 'music', name: 'MUSIC', steps: LOUD, usual: 2 },
+  { id: 'sound', name: 'SOUNDS', steps: LOUD, usual: 2 },
+  { id: 'turn', name: 'TURNING', steps: [['Small steps', 30], ['Big steps', 45], ['Smooth', 0]], usual: 0, vr: true },
+  { id: 'comfort', name: 'DARK EDGES', steps: [['Off', 0], ['On, less dizzy', 1]], usual: 1, vr: true },
+  { id: 'rumble', name: 'RUMBLE', steps: [['Off', 0], ['Soft', 0.5], ['Normal', 1]], usual: 2, vr: true },
+];
+
+const listeners = [];
+let mine = null;
+
+function read() {
+  if (mine) return mine;
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(STORE)); } catch { /* da er alt som vanlig */ }
+  mine = Object.fromEntries(SETTINGS.map(({ id, steps, usual }) => [id, Number.isInteger(s?.[id]) && steps[s[id]] ? s[id] : usual]));
+  return mine;
+}
+
+const of = (id) => SETTINGS.find((s) => s.id === id);
+
+// Tallet som gjelder.
+export const setting = (id) => of(id).steps[read()[id]][1];
+
+// Navnet på trinnet, til menyen.
+export const settingName = (id) => of(id).steps[read()[id]][0];
+
+// Går til neste trinn, og til det første etter det siste.
+export function stepSetting(id) {
+  read()[id] = (mine[id] + 1) % of(id).steps.length;
+  try { localStorage.setItem(STORE, JSON.stringify(mine)); } catch { /* da gjelder det til siden lukkes */ }
+  for (const f of listeners) f(id);
+}
+
+export function onSetting(f) { listeners.push(f); }

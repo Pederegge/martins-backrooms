@@ -11,6 +11,7 @@ const [WIDE, HIGH] = [1.05, 0.98];  // meter
 const [DOTS, TALL] = [768, 717];
 const [TOP, ROW, GAP] = [150, 110, 12]; // punkter
 const AWAY = 1.35;                  // så langt foran deg, i meter
+const LEAN = 0.5;                   // så skrått opp eller ned kan den stå på skjerm
 const APART = 1.2;                  // så langt går du mellom hvert trygge sted som huskes
 const BACK = 3.5;                   // så langt unna må det trygge stedet være
 const KEPT = 24;
@@ -53,7 +54,7 @@ export class PauseMenu {
     const task = quest.chapter?.running;
     if (task) list.push({ name: `STOP ${task.name}`, about: 'Go and play', run: () => task.stop() });
     list.push({ name: "I'M STUCK", about: 'Back to a safe spot', run: () => this.free() });
-    if (key !== 'duell') list.push({ name: 'RESTART', about: isMode(key) || !key ? 'Start again from the beginning' : 'Start this level again', run: () => this.again() });
+    if (key !== 'duell') list.push({ name: 'RESTART', about: isMode(key) || !key ? 'Start again from the beginning' : 'Back to the start, keep your things', run: () => this.again() });
     if (key === 'martins-kart' && quest.parked) list.push({ name: 'GO BACK', about: PLACES[quest.parked.map], run: () => game.startTrip('kart', { to: quest.parked.map, dark: true }) });
     else if (key && key !== 'martins-kart') list.push({ name: 'LOBBY', about: PLACES[key] ? 'You can come back here' : 'Hats, games and friends', run: () => this.lobby() });
     return list;
@@ -74,7 +75,9 @@ export class PauseMenu {
     if (aim.lengthSq() < 0.01) aim.set(0, 0, -1);
     aim.normalize();
     mesh.position.copy(game.head).addScaledVector(aim, AWAY);
-    mesh.position.y -= 0.06;
+    // På skjerm er blikket pekeren. Da åpner menyen med den første knappen midt i bildet, så den som lyser, er den du ser på.
+    const { x, y, z } = game.forward;
+    mesh.position.y += game.inVR ? -0.06 : AWAY * THREE.MathUtils.clamp(y / (Math.hypot(x, z) || 1), -LEAN, LEAN) - (0.5 - (TOP + ROW / 2) / TALL) * HIGH;
     mesh.rotation.set(0, Math.atan2(-aim.x, -aim.z), 0);
     mesh.updateMatrixWorld(true);
     this.seen = game.inVR ? -1 : this.hit(game.head, game.forward);
