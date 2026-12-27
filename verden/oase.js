@@ -31,6 +31,7 @@ const [KICK, FARTHEST, LONGEST] = [3.4, 2.3, 3]; // farten du får med når du g
 const [SHOUTS, FETCHES, ROUND] = [4, 8, 9]; // sekunder på samme sted før de roper, før Kiki kommer og henter deg, og så ofte gjør hun det igjen
 const [STUCK, IDLE] = [22, 20]; // og før du får hjelp videre, på plattformen og på stranda
 const FELL = 1;               // sekunder du kan ligge i vannet før et sprett tar deg opp igjen
+const [ROOM, HEIGHT] = [1.7, 2.2]; // så langt fra hodet ditt holder vennene seg i lufta, bortover og oppover
 const HIGHEST = 7;            // høyere enn dette løftes du ikke i ett sprang
 const [ASTRAY, TURNS] = [0.7, 1.05]; // så langt bort må du se, og så mye snus du da, i radianer
 const STREAK = 0.05;          // så mye lysere blir lyden for hver sopp på rad
@@ -384,13 +385,25 @@ export class Oasis {
     }
     if (here.cap) { // spretter på stedet og vinker til du kommer
       if (this.mates.some((o) => o !== m && o.leg === m.leg && o.id > m.id)) return { x: m.x, z: m.z, act: 'hop' };
-      m.begin('arc', { length: Infinity, to: { x: here.x, z: here.z, h: here.h }, need: 0.95, arch: 1.05, eyes: this.game.head });
+      m.begin('arc', { length: Infinity, to: { x: here.x, z: here.z, h: here.h }, need: 0.95, arch: 1.05, eyes: this.game.head, clear: (c) => this.clear(c, m) });
       return null;
     }
     if (m.leg === SHORE) { const { x, z } = this.game.head; const s = STATIONS[1]; const far = gap(this.game.head, s) || 1; return { x: x + (1.7 * (s.x - x)) / far, z: z + (1.7 * (s.z - z)) / far, close: 0.5, speed: 5, act: 'beckon' }; }
     if (m.leg === RAFT) return { x: here.x + 0.4, z: here.z - 1.3, close: 0.3, speed: 3, act: 'beckon' };
     const [a, b] = SPREAD[m.id];
     return { x: here.x - 1.4 + a, z: here.z - 2 + b, close: 0.5, speed: 3, act: 'hop' };
+  }
+
+  // Er vennen på vei gjennom deg, viker den til sin side av veien din.
+  clear(c, m) {
+    const { game: { head }, stop, flight } = this;
+    const near = (ROOM - gap(c, head)) * (1 - smooth(Math.abs(c.ground + 0.6 - head.y), HEIGHT * 0.5, HEIGHT));
+    if (near <= 0) return;
+    const [from, to] = flight ? [flight.from, flight.to] : [head, STATIONS[Math.min(TOP, stop + 1)]];
+    const far = gap(from, to) || 1;
+    const side = m.id === PIP ? -1 : 1;
+    c.x += (side * near * (to.z - from.z)) / far;
+    c.z -= (side * near * (to.x - from.x)) / far;
   }
 
   leap(m, i) {
@@ -400,7 +413,7 @@ export class Oasis {
     const spot = { x: to.x + a, z: to.z + b, h: to.h };
     const { time } = hop({ x: m.x, z: m.z, h: m.chimp.ground }, spot);
     m.leg = i;
-    m.begin('arc', { length: Infinity, to: spot, dips, need: dips ? 1.9 : time, arch: arch(time) });
+    m.begin('arc', { length: Infinity, to: spot, dips, need: dips ? 1.9 : time, arch: arch(time), clear: (c) => this.clear(c, m) });
     if (dips) chatter(this.game, m, 'jubel');
   }
 
