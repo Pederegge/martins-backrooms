@@ -65,9 +65,12 @@ window.Robot = (kind) => {
     if (s === 'slag') { R.fight(dt); return; }
     if (s === 'hack') { const n = q.fight.terminal.needs; if (n && !near(n.x, n.z + 1.2, 0.7)) go(dt, n.x, n.z + 1.2, false); else T.keys(); return; }
     if (s === 'konsoll') { const p = q.fight ? q.fight.projectors.left[0]?.target.position : null; if (!p) { T.keys(); return; } if (Math.hypot(33 - g.head.x, 36 - g.head.z) > 5) { go(dt, 33, 36, false); return; } T.keys(); const o = face(dt, p.x + P.err * 2 * Math.sin(T.t * 1.3), p.z, p.y + P.err * Math.sin(T.t * 1.9)); if (g.launcher?.owned) { if (o < 0.15 && T.t > (R.boom ?? 0)) { g.pressSwing(); R.boom = T.t + 1.6; } return; } if (g.blaster.holding) { if (T.t > R.rel) g.releaseFire(); } else if (o < 0.15 && T.t > (R.rel ?? 0) + 0.6) { g.pressFire(); R.rel = T.t + 0.3 + 0.7 * rnd(); } return; }
-    if (s === 'valg') { // Kiki faller. Når minnet er over, griper du kjettingen ved gropa
-      if (!q.fight.offering.away) { T.keys(); return; }
-      if (near(35.1, 26.9, 1.5)) T.keys(); else go(dt, 35.1, 28.2);
+    if (s === 'valg') { // Kiki henger der til de tre festene er knust
+      const a = q.fight.offering.left?.[0];
+      if (!a) { T.keys(); return; }
+      if (!near(a.x, a.z, 1.3)) { go(dt, a.x, a.z, false); return; }
+      T.keys(); face(dt, a.x, a.z, a.floor + 0.8);
+      if (T.t > R.swingAt) { R.swingAt = T.t + 0.8; g.pressSwing(); }
       return;
     }
     if (s === 'ferdig' && q.fight) { T.keys(); return; } // tåken henter deg
