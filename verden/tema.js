@@ -343,3 +343,20 @@ THEMES.innmarsj = { root: -7, kit: true, opens: true, cuts: true, leaps: true, s
     over(1, [['marsj-slag', 0, 0.5], ['marsj-steg2', 0, 0.8], ['marsj-tema2', 0, 0.9], ['marsj-tema2-stor', 0, 0.6]], { second: true, then: 0 }),
   ],
 }) };
+
+// Natten på toppen av jungelen: småplukking rundt bålet med heat 0. Med heat 1 åpner det samme seg med horn, harpe og strykere, til nordlyset.
+THEMES.baal = { mild: true, kit: true, opens: true, calm: 0.95, plays: [90, 140], rests: [14, 24], parts: [0, 1, 2].fill({
+  tempo: 76, swing: 0.18, grows: true,
+  line: [four(soft, ['f', 'c'], ['bb', 'f'], ['d', 'a'], ['c', 'g']), four(soft, ['bb', 'f'], ['c', 'g'], ['f', 'c'], ['f', 'c']), four(soft, ['f', 'c'], ['a', 'e'], ['bb', 'f'], ['c', 'g']), four(soft, ['d', 'a'], ['bb', 'f'], ['c', 'g'], ['f', 'c'])],
+  hands: [['conga', 0.22, 0, '5.....3...4.....', '5.....3...4..3..'], ['rist', 0.1, 0, '..4...3...4...3.', '..4...3...4..33.'], ['tumba', 0.26, 0, '6.......5...3...', '6.......5....34.']],
+  rounds: [
+    over(0, [['baal-plukk-a', 0, 0.75], ['baal-venn1', 0, 0.75], ['baal-flate-a', 0, 0.6, 0.5], ['baal-himmel1', 0, 0.85, 0.5]], { then: 1 }),
+    over(1, [['baal-plukk-b', 0, 0.75], ['baal-venn2', 0, 0.75], ['baal-flate-b', 0, 0.6, 0.5], ['baal-himmel2', 0, 0.85, 0.5]], { second: true }),
+    over(2, [['baal-plukk-c', 0, 0.7], ['baal-nynn1', 0, 0.85], ['baal-harpe-c', 0, 0.5, 0.5], ['baal-himmel3', 0, 0.75, 0.5]], { then: 3 }),
+    over(3, [['baal-plukk-d', 0, 0.7], ['baal-nynn2', 0, 0.85], ['baal-harpe-d', 0, 0.5, 0.5], ['baal-himmel4', 0, 0.75, 0.5]], { second: true }),
+    over(2, [['baal-plukk-c', 0, 0.7], ['baal-okarina1', 0, 0.7], ['baal-flate-c', 0, 0.75, 0.5]], { then: 5 }),
+    over(3, [['baal-plukk-d', 0, 0.7], ['baal-okarina2', 0, 0.7], ['baal-flate-d', 0, 0.75, 0.5]], { second: true }),
+    over(0, [['baal-plukk-a', 0, 0.8], ['baal-stjerner', 0, 0.75], ['baal-harpe-a', 0, 0.55, 0.5]], { then: 7 }),
+    over(1, [['baal-plukk-b', 0, 0.8], ['baal-harpe-b', 0, 0.55, 0.5]], { second: true }),
+  ],
+}) };
