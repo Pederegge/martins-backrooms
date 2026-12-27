@@ -7,6 +7,7 @@ import { PLACES, isNew, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
 import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
+import { ScreenAim } from './skjermsikte.js';
 import { KeyBar } from './tastatur.js';
 import { PurseCorner } from './pung.js';
 import { meetSwitch, voiceSwitch } from './tale-side.js';
@@ -63,15 +64,17 @@ const HELP = vr ? [
   ['Move', 'W A S D. Tap W twice to run'],
   ['Look', 'Trackpad, mouse or arrow keys'],
   ['Jump', 'Space. Hold it at a tree to climb'],
-  ['Shoot', 'Click, or R. Hold for a big shot'],
+  ['Shoot', 'Click. Hold for a big shot'],
   ['Hit', 'E. Hold it to use things'],
   ['Shield', 'Q'],
   ['Wave to friends', 'V, then 1 to 5 for more'],
   ['Pause', 'P. Here you can start over and see all the keys'],
   ['Use a power', 'F'],
   ['Next power', 'G'],
-  ['Reload', 'Z'],
+  ['Reload', 'R'],
   ['Swap ammo', 'B'],
+  ['Turn around', 'X'],
+  ['Gamepad', 'Works too. Just press a button'],
 ];
 $('help').replaceChildren(...HELP.map(([what, how]) => {
   const line = document.createElement('li');
@@ -81,7 +84,7 @@ $('help').replaceChildren(...HELP.map(([what, how]) => {
   return line;
 }));
 
-if (!vr) { new KeyBar(game, $('keybar')); new PurseCorner(game, $('purse')); }
+if (!vr) { new ScreenAim(game, $('aim')); new KeyBar(game, $('keybar')); new PurseCorner(game, $('purse')); }
 
 function show(next, about) {
   bane = next;
@@ -241,6 +244,9 @@ game.renderer.domElement.addEventListener('webglcontextlost', () => {
   $('problem').textContent = vr ? 'The headset ran out of memory. Reload the page and try again.' : 'The picture stopped. Close other tabs, reload this page and try again.';
 });
 $('out').addEventListener('click', leave);
+$('out').tabIndex = -1; // i spillet er tastene til å spille med
+// Knappen ut er bare framme når musa er fri. Ellers er det pausen som er veien ut.
+document.addEventListener('pointerlockchange', () => { if (!vr && game.running) $('out').hidden = Boolean(document.pointerLockElement); });
 
 function setBusy(busy) {
   for (const b of [$('play'), ...$('modes').children, ...$('stops').children]) b.disabled = busy;

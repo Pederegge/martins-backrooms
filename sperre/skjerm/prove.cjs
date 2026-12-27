@@ -1,0 +1,150 @@
+// Prøver det en agent ikke skal trenge å lete etter hver gang: at musa, tastene, pausen og siktet virker på datamaskin, med ekte trykk.
+// Kjør: node sperre/skjerm/prove.cjs [bildemappe]. Rundt ett minutt. Svarer med 1 om noe er galt.
+const fs = require('fs');
+const { open } = require('../lib.cjs');
+const { fakePad } = require('./kontroll.cjs');
+const dir = process.argv[2];
+const [W, H] = [1280, 800];
+const only = process.argv[3];
+let bad = 0;
+const tell = (ok, what, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FEIL'} ${what}${more === '' ? '' : `  (${more})`}`); };
+
+async function begin(how) {
+  const s = await open({ quiet: true, w: W, h: H, seed: 1, ...how });
+  await s.ev(() => { delete T.game.lock; });
+  const { page } = s;
+  s.snap = async (name) => { if (!dir) return; fs.mkdirSync(dir, { recursive: true }); await s.ev(() => { T.draw(); }); await page.waitForTimeout(40); await page.screenshot({ path: `${dir}/${name}.jpg`, type: 'jpeg', quality: 80 }); };
+  s.tap = async (key, sec = 0.12) => { await page.keyboard.down(key); await s.run(sec); await page.keyboard.up(key); await s.run(0.15); };
+  s.locked = () => s.ev(() => Boolean(document.pointerLockElement));
+  s.settle = async () => { await page.waitForTimeout(80); await s.run(0.3); await page.waitForTimeout(80); };
+  // Midten av en knapp på tavla som er oppe, i bildet.
+  s.spot = (name) => s.ev(async (name) => {
+    const { game } = T, menu = game.starts ?? game.menu;
+    const { TOP, ROW, DOTS, TALL, WIDE, HIGH } = await import(new URL('menytavle.js', location.href).href);
+    const i = menu.list.findIndex((l) => l.name === name);
+    if (i < 0) return null;
+    const box = menu.list[i].box ?? [40, TOP + i * ROW, DOTS - 80, ROW - 10];
+    menu.mesh.updateWorldMatrix(true, false);
+    const p = game.head.clone().set(((box[0] + box[2] / 2) / DOTS - 0.5) * WIDE, (0.5 - (box[1] + box[3] / 2) / TALL) * HIGH, 0).applyMatrix4(menu.mesh.matrixWorld).project(game.camera);
+    return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight];
+  }, name);
+  s.press = async (name) => { const at = await s.spot(name); if (!at) return false; await page.mouse.move(...at); await s.run(0.1); await page.mouse.click(...at); await s.settle(); return true; };
+  s.done = async (name) => { tell(!s.errors.length, `${name}: ingen feil i konsollen`, s.errors[0]?.slice(0, 200) ?? ''); await s.close(); };
+  return s;
+}
+
+const checks = {
+  // Fra forsiden og inn: musa må være fri til å velge i startmenyen, og låst når du er i jungelen.
+  async start() {
+    const s = await begin({});
+    const { page } = s;
+    await page.waitForFunction(() => !document.getElementById('play').disabled);
+    await page.click('#play');
+    await page.waitForFunction(() => T.game.running, null, { timeout: 120000 });
+    await s.run(15, { until: 'game.starts?.open' });
+    await s.settle();
+    tell(!(await s.locked()), 'startmenyen: musa er fri');
+    const at = await s.spot('DIFFICULTY');
+    await page.mouse.move(...at); await s.run(0.1);
+    tell(await s.ev(() => T.game.starts.list[T.game.starts.at].name === 'DIFFICULTY'), 'startmenyen: knappen under musa lyser');
+    await s.snap('startmeny');
+    await s.press('START NEW GAME');
+    tell(await s.ev(() => T.game.starts?.page === 'fresh'), 'startmenyen: et klikk virker');
+    await s.press('MEDIUM');
+    await s.run(4, { until: '!game.quest.finale?.titled' });
+    await s.settle();
+    tell(await s.locked(), 'startmenyen: musa styrer blikket etterpå');
+    await s.snap('aapning');
+    await s.done('start');
+  },
+  // Pausen: P og Esc, musa, ett steg tilbake om gangen, og Tab som ikke skal kaste deg ut.
+  async pause() {
+    const s = await begin({ map: 'ruinbyen' });
+    const { page } = s;
+    await s.run(2);
+    await page.mouse.click(W / 2, H / 2); await s.settle();
+    tell(await s.locked(), 'spillet: et klikk låser musa');
+    tell(await s.ev(() => document.getElementById('out').hidden), 'spillet: ingen knapp ut mens musa er låst');
+    await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await s.settle();
+    tell(await s.ev(() => T.game.running), 'Tab og Enter kaster deg ikke ut');
+    await s.tap('KeyP'); await s.settle();
+    tell(await s.ev(() => T.game.light) && !(await s.locked()), 'P: pause, og musa er fri');
+    await s.snap('pause');
+    tell(await s.press('SETTINGS') && await s.ev(() => T.game.menu.page === 'settings'), 'pausen: et klikk åpner innstillingene');
+    await s.snap('innstillinger');
+    const fov = await s.ev(() => T.game.camera.fov);
+    await s.press('VIEW');
+    tell(await s.ev(() => T.game.camera.fov) !== fov, 'innstillingene: VIEW endrer bildet');
+    await page.keyboard.press('Escape'); await s.settle();
+    tell(await s.ev(() => T.game.light && T.game.menu.page === 'root'), 'Esc: ett steg tilbake');
+    await page.keyboard.press('Escape'); await s.settle();
+    tell(await s.ev(() => !T.game.light), 'Esc: ut av pausen');
+    await page.waitForTimeout(400);
+    await s.tap('KeyP'); await s.settle(); await page.waitForTimeout(400);
+    await s.press('CONTINUE'); await page.waitForTimeout(1700); await s.settle();
+    tell(await s.ev(() => !T.game.light) && await s.locked(), 'CONTINUE: spillet går, og musa er låst igjen');
+    await s.done('pause');
+  },
+  // R lader. Uten noe å lade er det et trykk som før.
+  async lade() {
+    const s = await begin({ mode: 'gladiator' });
+    await s.run(4);
+    await s.page.mouse.click(W / 2, H / 2); await s.settle();
+    await s.ev(() => { const { blaster } = T.game; blaster.owned = true; blaster.spare = 12; blaster.rounds = 1; });
+    await s.run(0.3);
+    const before = await s.ev(() => T.game.blaster.rounds);
+    await s.tap('KeyR'); await s.run(1.2);
+    await s.ev(() => { T.game.sword.owned = true; });
+    await s.run(0.3);
+    const after = await s.ev(() => T.game.blaster.rounds);
+    tell(after > before, 'R lader', `${before} til ${after} skudd`);
+    await s.snap('blaster');
+    const way = await s.ev(() => T.game.camera.rotation.y);
+    await s.tap('KeyX'); await s.run(0.5);
+    const turned = Math.abs(await s.ev(() => T.game.camera.rotation.y) - way);
+    tell(Math.abs(turned - Math.PI) < 0.05, 'X snur deg rundt', turned.toFixed(2));
+    await s.done('lade');
+  },
+  // Håndkontroll: gå, se, skyte, pause og velge i menyen.
+  async kontroll() {
+    const s = await begin({ mode: 'gladiator', prepare: fakePad });
+    const pad = async (o, sec) => { await s.ev((o) => { Object.assign(PAD, o); }, o); await s.run(sec); };
+    const press = async (b, sec = 0.12) => { await pad({ down: { [b]: true } }, sec); await pad({ down: {} }, 0.3); };
+    await s.run(2);
+    await s.page.mouse.click(W / 2, H / 2); await s.settle();
+    await s.ev(() => { PAD.on = true; T.game.blaster.owned = true; T.game.blaster.rounds = 8; });
+    await s.run(0.3);
+    const at = () => s.ev(() => ({ x: T.game.head.x, z: T.game.head.z, turn: T.game.camera.rotation.y, shots: T.game.blaster.rounds, light: T.game.light, page: T.game.menu.page, row: T.game.menu.at }));
+    const a = await at();
+    await pad({ axes: [0, 0, 1, 0] }, 0.5);
+    const b = await at();
+    tell(b.turn < a.turn - 0.8, 'høyre pinne: ser deg rundt', (a.turn - b.turn).toFixed(2));
+    await pad({ axes: [0, -1, 0, 0] }, 1);
+    await pad({ axes: [0, 0, 0, 0] }, 0.1);
+    const c = await at();
+    tell(Math.hypot(c.x - b.x, c.z - b.z) > 0.5, 'venstre pinne: går', Math.hypot(c.x - b.x, c.z - b.z).toFixed(2));
+    await press(7);
+    const d = await at();
+    tell(d.shots < c.shots, 'RT: skyter', `${c.shots} til ${d.shots}`);
+    await s.snap('kontroll');
+    tell(await s.ev(() => /RT/.test(document.getElementById('keybar').textContent)), 'tastelinja viser knappene på kontrolleren');
+    await press(9);
+    tell((await at()).light, 'menyknappen: pause');
+    await s.snap('kontroll-pause');
+    await press(13);
+    tell((await at()).row === 1, 'styrekrysset: neste valg');
+    await s.page.waitForTimeout(400);
+    await press(1); await press(1);
+    tell(!(await at()).light, 'B: ut av pausen');
+    await s.page.keyboard.press('KeyD'); await s.run(0.4); await s.page.waitForTimeout(350);
+    tell(await s.ev(() => /CLICK/.test(document.getElementById('keybar').textContent)), 'tastaturet tar over igjen');
+    await s.done('kontroll');
+  },
+};
+
+(async () => {
+  const names = Object.keys(checks).filter((n) => !only || only.split(',').includes(n));
+  await Promise.all(names.map((n) => checks[n]().catch((e) => tell(false, n, e.message.slice(0, 300)))));
+  console.log(bad ? `${bad} feil` : 'Alt i orden');
+  process.exit(bad ? 1 : 0);
+})();

@@ -17,6 +17,22 @@ const SWEEP = 0.3;        // så langt må hånden ha gått i samme retning, i m
 const AGAIN = 0.4;        // sekunder før den samme fienden kan treffes på nytt
 const TILT = 0.95;        // bladet peker opp fra hånden, så du kan gå med det
 const GRIP = 0.055;      // så langt under hjaltet er midten av grepet
+// Et slag på skjerm: når, og så stedet foran kameraet, hvor mye bladet tippes fram og hvor mye det heller.
+const POSES = [
+  [0, 0.27, -0.26, -0.52, -0.35, -0.25],
+  [0.2, 0.33, -0.14, -0.48, 0.05, -0.75],
+  [0.42, 0.12, -0.16, -0.62, -1.15, 0.15],
+  [0.62, -0.12, -0.27, -0.58, -1.6, 1.15],
+  [1, 0.27, -0.26, -0.52, -0.35, -0.25],
+];
+function posed(t) {
+  const i = Math.max(1, POSES.findIndex(([at]) => at >= t));
+  const [from, to] = [POSES[i - 1], POSES[i]];
+  const k = (t - from[0]) / (to[0] - from[0]);
+  const s = i === 3 ? k : k * k * (3 - 2 * k);
+  return to.slice(1).map((v, n) => from[n + 1] + (v - from[n + 1]) * s);
+}
+
 const STROKE = 0.42;      // sekunder et slag varer på skjermen
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -134,9 +150,10 @@ export class Sword {
     } else {
       this.swing = Math.max(0, this.swing - delta);
       const t = this.swing > 0 ? 1 - this.swing / STROKE : 0;
-      const arc = Math.sin(Math.PI * t);
-      root.position.set(0.27 - 0.42 * arc, -0.26 + 0.10 * arc, -0.52 - 0.12 * arc).applyMatrix4(camera.matrixWorld);
-      root.quaternion.setFromEuler(new THREE.Euler(-0.35 - 1.0 * arc, 0, -0.25 + 1.9 * Math.sin(Math.PI * 2 * Math.min(0.75, t)), 'YXZ')).premultiply(camera.getWorldQuaternion(new THREE.Quaternion()));
+      // Opp til høyre, og så ned mot venstre foran deg. Eggen går først hele veien.
+      const [x, y, z, tip, lean] = posed(t);
+      root.position.set(x, y, z).applyMatrix4(camera.matrixWorld);
+      root.quaternion.setFromEuler(new THREE.Euler(tip, 0, lean, 'YXZ')).premultiply(camera.getWorldQuaternion(new THREE.Quaternion()));
     }
     root.scale.setScalar(big);
     this.flash = Math.max(0, this.flash - delta * 2.2);

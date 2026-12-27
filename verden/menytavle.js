@@ -84,6 +84,7 @@ export class MenuBoard {
 
   lower() {
     this.open = this.mesh.visible = false;
+    this.game.renderer.domElement.style.cursor = '';
     this.mesh.removeFromParent();
     for (const ray of Object.values(this.rays)) { ray.visible = false; ray.removeFromParent(); }
   }
@@ -162,6 +163,7 @@ export class MenuBoard {
     if (i === this.seen) return;
     this.seen = i;
     this.held.pointing = false;
+    if (!this.game.inVR) this.game.renderer.domElement.style.cursor = i >= 0 ? 'pointer' : '';
     this.look(i);
   }
 

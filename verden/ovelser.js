@@ -118,7 +118,7 @@ export class Lessons {
       this.sheet = new KeySheet();
       this.sheet.mesh.material.depthTest = true; // vennene kan gå foran det
       this.sheet.mesh.position.copy(at);
-      this.sheet.mesh.scale.setScalar(BIG);
+      this.sheet.mesh.scale.setScalar(game.inVR ? BIG : 1);
       this.sheet.mesh.onBeforeRender = (r, s, c, g, material) => { material.opacity = game.light ? 0 : smooth(this.time, 0, 0.5); }; // i pausen henger det et ark til
       this.sheet.show(Boolean(game.inVR));
       this.group.parent.add(this.sheet.mesh);

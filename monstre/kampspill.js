@@ -582,6 +582,13 @@ export class FightGame extends ScareGame {
     this.fired(this.blaster.fire(this.aim));
   }
 
+  // R på skjerm lader når du holder noe som lades, slik folk er vant til. Ellers er det et trykk som før.
+  reloads() {
+    if (this.inVR || this.quest?.chapter?.building || !this.clickShoots || this.bow.owned || !this.blaster.root.visible) return false;
+    if (!this.light && !this.scare && !this.trip) this.blaster.reload();
+    return true;
+  }
+
   // Den andre evnen når du er et monster. Svarer nei når du ikke er det.
   second() {
     if (this.light || this.scare || this.trip) return false;
@@ -1067,7 +1074,7 @@ export class FightGame extends ScareGame {
 
   // Tastene som bare gjelder kampen.
   press(code) {
-    if (code === 'KeyA' && !this.light && !this.trip) this.quest?.fight?.headsman?.press();
+    if ((code === 'KeyA' || code === 'Space') && !this.light && !this.trip) this.quest?.fight?.headsman?.press();
     if (code === 'KeyT') this.pressed = !this.banner?.toss() && !this.launcher?.press();
     if (code === 'KeyB') this.pressSwap();
     if (code === 'KeyZ' && !this.second() && this.blaster.root.visible) this.blaster.reload();

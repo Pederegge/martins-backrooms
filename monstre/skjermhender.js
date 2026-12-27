@@ -1,0 +1,38 @@
+// Hendene på skjerm: apen holder i sverdet og blasteren du ser foran deg, så de ikke svever i lufta.
+// I brillene er det omvendt, der følger våpenet hånden.
+import * as THREE from 'three';
+import { fistAt } from './kropp.js';
+
+const TILT = 0.95;   // så mye bladet peker opp fra hånden, se sverd.js
+const LEAN = 0.3;    // så mye pistolgrepet heller, se blaster.js
+const GRIP = 0.055;  // fra hjaltet til midten av grepet
+
+const way = (root, x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(root.quaternion);
+
+// Hånden som passer rundt noe som alt står der det skal. off er fra midten av tingen til neven.
+function around(side, root, fingers, thumb, direction, up, off) {
+  const hand = { position: new THREE.Vector3(), direction, up, fingers, thumb, hold: 1 };
+  const fist = fistAt(side, hand, fingers, thumb, root.scale.x, new THREE.Vector3()); // så langt neven er fra håndleddet
+  hand.position.copy(root.position).add(off).sub(fist);
+  return hand;
+}
+
+// Svarer med hendene slik kropp.js vil ha dem, og bare for det som synes.
+export function screenHands({ sword, blaster }) {
+  const hands = {};
+  if (sword?.root.visible && !sword.stone) {
+    const { root } = sword;
+    const [thumb, fingers] = [way(root, 0, 1, 0), way(root, 0, 0, -1)];
+    const direction = fingers.clone().multiplyScalar(Math.sin(TILT)).addScaledVector(thumb, Math.cos(TILT));
+    const up = thumb.clone().multiplyScalar(Math.sin(TILT)).addScaledVector(fingers, -Math.cos(TILT));
+    hands.R = around('R', root, fingers, thumb, direction, up, thumb.clone().multiplyScalar(-GRIP * root.scale.x));
+  }
+  if (blaster?.root.visible) {
+    const { root } = blaster;
+    const [direction, up] = [way(root, 0, 0, -1), way(root, 0, 1, 0)];
+    const thumb = up.clone().multiplyScalar(Math.cos(LEAN)).addScaledVector(direction, Math.sin(LEAN));
+    const fingers = direction.clone().multiplyScalar(Math.cos(LEAN)).addScaledVector(up, -Math.sin(LEAN));
+    hands.L = around('L', root, fingers, thumb, direction, up, up.clone().multiplyScalar(-0.042 * root.scale.x).addScaledVector(direction, -0.028 * root.scale.x));
+  }
+  return hands;
+}

@@ -17,6 +17,7 @@ const PLUCK = { rest: 2.2, body: 1.1, hand: 0.8, click: 3.2 }; // så nær må d
 
 const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
 const WAKING = 32;      // så lenge er porten om å våkne når du har den siste perlen, i sekunder. Imens er ålen etter deg
+const REACH = { body: 1.5, tall: 1.9, click: 3.2 }; // det samme for perlene på bunnen, på skjerm
 const SHY = [9, 17];    // en perle på bunnen lyser først når du er så nær, i meter
 const HELP = [110, 150]; // har du lett så lenge uten å finne noen, begynner den nærmeste å lyse likevel
 const BREATH = 2;      // så nær en boblestrøm må munnen være
@@ -500,7 +501,15 @@ export class Dive {
     const { game } = this;
     if (game.under) this.since += delta;
     const near = this.next;
+    // På skjerm har du ingen hånd å strekke ut, så da holder det å svømme nær, eller å trykke litt lenger unna.
+    const grabs = !game.inVR && (game.mouseDown || game.bladeDown || game.keys.has('KeyE'));
+    this.within = false;
     for (const item of this.quest.items) {
+      if (!game.inVR && item.kind === 'perle' && item.id !== LAST) {
+        item.body = grabs ? REACH.click : REACH.body;
+        item.tall = grabs ? REACH.click : REACH.tall;
+        this.within ||= !this.found.has(item.id) && item.mesh.position.distanceTo(game.head) < REACH.click;
+      }
       const b = item.kind === 'perle' && this.beacons[item.id];
       if (!b || item.id === LAST) continue;
       const close = 1 - THREE.MathUtils.smoothstep(Math.hypot(item.home.x - game.head.x, item.home.z - game.head.z), ...SHY);

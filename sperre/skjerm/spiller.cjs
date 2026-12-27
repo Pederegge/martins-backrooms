@@ -3,10 +3,12 @@
 // Spill:  curl -s localhost:<port> -d 'hold W 2, look 90, click, wait 1'
 const http = require('http'), fs = require('fs'), path = require('path');
 const { open } = require('../lib.cjs');
+const { fakePad: prepare } = require('./kontroll.cjs');
 const [port, what, device = 'mus', dir = `/tmp/skjerm/${what}`, seed = 1] = process.argv.slice(2);
 const [W, H] = [1280, 800];
 const DEGREE = 0.0022 * 180 / Math.PI;       // så mange grader gir én piksel med vanlig fart
 const SWIPE = { mus: [900, 0.12], flate: [380, 0.22] }[device] ?? [380, 0.22]; // så langt kommer du før du må løfte, og hvor lang tid det tar
+const SECRET = ['jungel', 'krone'];         // kart uten plass i historien. De åpnes som en modus
 const MOST = 20;                             // sekunder i ett steg
 const PADS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, menu: 9, l3: 10, r3: 11, up: 12, down: 13, left: 14, right: 15 };
 const NAMES = { space: 'Space', shift: 'ShiftLeft', enter: 'Enter', esc: 'Escape', tab: 'Tab', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', backspace: 'Backspace' };
@@ -18,8 +20,7 @@ const HELP = device === 'kontroll'
 (async () => {
   fs.mkdirSync(dir, { recursive: true });
   const [kind, name] = what.split(':');
-  const how = what === 'forside' ? {} : what === 'lobby' ? { fresh: true } : kind === 'modus' ? { mode: name } : { map: kind, over: name ? JSON.parse(what.slice(kind.length + 1)) : {} };
-  const prepare = () => { window.PAD = { axes: [0, 0, 0, 0], down: {} }; const real = navigator.getGamepads.bind(navigator); navigator.getGamepads = () => { if (!PAD.on) return real(); const b = Array.from({ length: 17 }, (_, i) => ({ pressed: Boolean(PAD.down[i]), touched: Boolean(PAD.down[i]), value: PAD.down[i] ? 1 : 0 })); return [{ id: 'Xbox Wireless Controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(), axes: PAD.axes, buttons: b, vibrationActuator: { playEffect: async () => 'complete' } }]; }; };
+  const how = what === 'forside' ? {} : what === 'lobby' ? { fresh: true } : kind === 'modus' || SECRET.includes(kind) ? { mode: name ?? kind } : { map: kind === 'flukt' ? 'romskip' : kind, over: name ? JSON.parse(what.slice(kind.length + 1)) : {} };
   const s = await open({ ...how, seed: +seed, quiet: true, w: W, h: H, prepare });
   const { page } = s;
   if (what === 'lobby') await require('../blind/hopp.cjs').skipFilm(s);

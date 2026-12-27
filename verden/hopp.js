@@ -1,5 +1,6 @@
 // Teksten nederst om at du kan hoppe over introen: hold A inne, eller Enter på skjermen, til ringen er full.
 // Man lærer å bruke hendene her, og da er det lett å komme borti A. Derfor holder det ikke med et trykk.
+import { named } from './handkontroll.js';
 import * as THREE from 'three';
 import { padsDown } from './film.js';
 import { canvasTexture } from './kosmos.js';
@@ -27,7 +28,7 @@ export class SkipHint {
   // full er hvor mye av ringen som er fylt, fra 0 til 1.
   write(full = 0) {
     const { pen, game } = this;
-    const text = `Hold ${game.inVR ? 'A' : 'Enter'} to skip intro`;
+    const text = `Hold ${game.inVR ? 'A' : named('ENTER')} to skip intro`;
     pen.clearRect(0, 0, 640, 64);
     pen.font = '600 36px ui-rounded, system-ui, sans-serif';
     pen.textAlign = 'center';

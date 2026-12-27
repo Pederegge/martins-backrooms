@@ -1,6 +1,7 @@
 // Regnskapet mellom banene: det du fant, tiden, vennene og poengene, linje for linje. Så renner poengene over i summen din, og apen din tar et steg på kartet.
 // Det kommer i mørket når du er på vei mellom to baner, før noe av det nye stedet eller en film vises. A, Enter eller mellomrom gjør tellingen ferdig, og én gang til går videre.
 // Tavla henger stille i rommet foran deg. Den følger ikke hodet, men svinger rolig etter hvis du snur deg bort.
+import { named } from './handkontroll.js';
 import * as THREE from 'three';
 import { APES, homeApe } from '../monstre/valgt.js';
 import { canvasTexture } from './kosmos.js';
@@ -202,7 +203,7 @@ export class Tally {
     if (time > this.steps + STEP) {
       const pulse = 0.65 + 0.35 * Math.cos((time - this.steps - STEP) * 3);
       pen.globalAlpha = pulse;
-      this.words(this.game.inVR ? 'PRESS A' : 'PRESS ENTER', 70, 962, 38, CREAM);
+      this.words(`PRESS ${this.game.inVR ? 'A' : named('ENTER')}`, 70, 962, 38, CREAM);
       pen.globalAlpha = 1;
     }
     this.map.needsUpdate = true;

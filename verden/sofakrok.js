@@ -429,7 +429,7 @@ export class SofaCorner {
     if (this.seated) {
       if (this.sword) this.sword.visible = false;
       const at = this.group.worldToLocal(game.head.clone());
-      if ((!game.inVR && game.keys.has('KeyX')) || (this.time - this.seated.since > 0.5 && Math.hypot(at.x - MID, at.z - SOFA) > 1.3)) this.leaving = true; // også om du går fra den i stua
+      if ((!game.inVR && game.keys.has('Turn')) || (this.time - this.seated.since > 0.5 && Math.hypot(at.x - MID, at.z - SOFA) > 1.3)) this.leaving = true; // også om du går fra den i stua
       if (this.leaving || this.lobby.panic > 0) { this.leaving = false; this.getUp(); }
     } else this.pass(delta);
     if (this.lobby.panic > 0) { this.free(); this.rest = 20; }
