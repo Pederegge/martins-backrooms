@@ -28,6 +28,7 @@ const LANDS = [[-1.7, -1.1], [1.7, -0.9], [-0.7, -2.6], [1, -2.9]]; // der venne
 const SOLID = 3;      // så sterkt blir skjoldet når du tar delen etter bossen
 const REST = 7;       // sekunder mellom delen er tatt og neste bølge
 const NUDGE = 14;    // sekunder før du får et hint til
+const [LINGERS, DRIFTS] = [20, 1.4]; // så lenge ligger delen og venter. Så kommer den til deg, i meter i sekundet, for kampen går ikke videre uten
 const [BREATH, MARVEL] = [2.4, 4]; // sekunder fra den siste er slått til filmen, og til reisen prøves igjen hvis den ikke gikk
 // Hver gang du mister et liv i en bølge, går den litt roligere for seg: lengre varsel, lengre pauser og færre oppe samtidig.
 const LAST = 3;       // er det så få igjen, og høyst halve bølgen, går de rett på deg, og de som er langt unna, lyser
@@ -193,11 +194,23 @@ export class Fight {
       this.wait = NUDGE;
       game.say(this.part.kind === 'blaster' ? 'Take his blaster.' : this.part.kind === 'skjold' ? 'Take the shield.' : 'Take the sword part.', 4);
     }
+    this.lain = this.state === 'del' && !this.part.taken ? (this.lain ?? 0) + delta : 0;
+    if (this.lain > LINGERS) this.bring(delta);
     if (state === 'ferdig' && this.wait <= 0) {
       this.wait = MARVEL;
       const on = () => game.whisk({ to: 'romskip', dark: true });
       if (game.world.arena && !this.told) { this.told = true; quest.finale = new IllusionFilm(game, quest.group, on); } else on();
     }
+  }
+
+  // Delen svever bort til deg, til den er så nær at du tar den.
+  bring(delta) {
+    const { quest, part } = this;
+    const { head } = quest.game;
+    const { x, y, z } = part.home;
+    const [dx, dy, dz] = [head.x - x, head.y - 0.2 - y, head.z - z];
+    const step = Math.min(1, (DRIFTS * delta) / (Math.hypot(dx, dy, dz) || 1));
+    quest.move(part, x + dx * step, y + dy * step, z + dz * step);
   }
 
   // Festene er oppe, eller Kiki er løs. Bølgen kommer med en gang.
