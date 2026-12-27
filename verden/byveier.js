@@ -24,9 +24,12 @@ export class CityWays {
 
   get ready() { return this.row >= this.long; }
 
+  // Rutene med tak over, der titanen ikke ser deg. Klare etter at veiene er det.
+  get hides() { return this.row >= 2 * this.long ? this.roofs : null; }
+
   // Kartet lages en rad i hvert bilde, så spillet ikke stopper opp mens det regnes ut.
   grow() {
-    if (this.ready) return;
+    if (this.ready) { this.shelter(); return; }
     const { wide, long } = this;
     const z = this.row++;
     for (let x = 0; x < wide; x++) for (const [k, [dx, dz]] of SIDES.entries()) {
@@ -35,6 +38,36 @@ export class CityWays {
       const [a, b, c] = [this.height(2 * x + 1, 2 * z + 1), this.height(2 * x + 1 + dx, 2 * z + 1 + dz), this.height(2 * i + 1, 2 * j + 1)];
       if (passes(a, b) && passes(b, c)) this.open[z * wide + x] |= 1 << k;
     }
+  }
+
+  // Finner takene, også en rad i hvert bilde. Taket må nå godt utenfor ruta, så du ikke blir stående i kanten.
+  shelter() {
+    if (this.hides) return;
+    const { bane, wide, long } = this;
+    this.roofs ??= [];
+    const z = this.row++ - long;
+    const { eyes } = bane;
+    for (let x = 0; x < wide; x++) {
+      if (!this.open[z * wide + x]) continue;
+      const y = this.height(2 * x + 1, 2 * z + 1);
+      bane.eyes = () => y + 0.75; // som om du sto der
+      if ([[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]].every(([dx, dz]) => bane.covered(x + 0.5 + dx, z + 0.5 + dz))) this.roofs.push({ c: z * wide + x, at: { x: x + 0.5, y: y + 0.75, z: z + 0.5 } });
+    }
+    bane.eyes = eyes;
+  }
+
+  // Det nærmeste taket å gå til herfra. shun er noe du ikke vil løpe mot, og leave et sted du må minst away meter vekk fra.
+  hide(from, shun, leave = null, away = 0) {
+    if (!this.hides) return null;
+    this.around = this.to(from.x, from.z, this.around);
+    let [best, near] = [null, Infinity];
+    for (const { c, at } of this.hides) {
+      const far = this.around.far[c];
+      if (far < 0 || (leave && Math.hypot(at.x - leave.x, at.z - leave.z) < away)) continue;
+      const cost = far + 3 * Math.max(0, 8 - Math.hypot(at.x - shun.x, at.z - shun.z));
+      if (cost < near) { near = cost; best = at; }
+    }
+    return best;
   }
 
   // Det samme som stand, men husket. i og j er halve meter.
