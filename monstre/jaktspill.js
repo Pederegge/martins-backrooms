@@ -657,7 +657,7 @@ export class HuntGame extends FightGame {
       this.arms.paddling = -12; // så lenge går det før du får høre det igjen
       this.say?.('Long strokes!', 4);
     }
-    const [free, hunted] = [!scare && !trip && !this.light, this.hunters.some((h) => h.state === 'jager')];
+    const [free, hunted] = [!scare && !trip && !this.light && !this.quest?.fight?.headsman?.staged, this.hunters.some((h) => h.state === 'jager')];
     this.coach ??= new Coach(this);
     this.coach.update(delta, free && !hunted);
     this.powers ??= new PowerHelp(this);
