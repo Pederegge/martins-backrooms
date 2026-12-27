@@ -1,9 +1,11 @@
 // Hvor langt spilleren er kommet. Skrives når du kommer til en ny bane, og brukes av «Continue» på forsiden.
 // Ligger bare i nettleseren.
+import { ORDER } from './lett.js';
 import { TESTING } from './tester.js';
 
 const own = (key) => (TESTING ? `${key}.test` : key); // på testdager røres ikke den vanlige turen
 const STORE = own('chimps.lagret');
+const OTHER = own('chimps.lagret.annen'); // turen du la fra deg da du begynte på en ny
 const SINGLE = own('chimps.ettliv'); // turen i modusen Ett liv
 const HOME = own('chimps.hjemme');
 const DONE = own('chimps.klart');     // banene du har kommet deg gjennom før
@@ -26,10 +28,28 @@ const MOVED = { 1: { bum: 'kopiene', arena: 'kopiene', romskip: 'arena' }, 2: { 
 const EARLY = ['havet', 'bum']; // her har du ikke funnet strømkjernen ennå
 
 export function saveTrip(trip, single = false) {
-  const from = read(storeOf(single))?.map ?? 'martins-kart';
-  if (from !== trip.map) through(from);
+  const before = readTrip(single);
+  const from = before?.map ?? 'martins-kart';
+  const ahead = !single && far(from) > far(trip.map); // du har begynt på nytt, og var kommet lenger på den gamle turen
+  if (ahead) { if (far(from) > far(readTrip(false, OTHER)?.map)) write(OTHER, read(STORE)); }
+  else if (from !== trip.map) through(from);
   write(storeOf(single), { ...trip, route: ROUTE });
   isNew(); // du er kommet videre, og det skal huskes også om turen slettes
+}
+
+const far = (map) => ORDER.indexOf(map);
+
+// Den andre turen, hvis du har en. Den tar du opp igjen med swapTrips.
+export function otherTrip() {
+  const t = readTrip(false, OTHER);
+  return t && t.map !== readTrip()?.map ? t : null;
+}
+
+// Bytter om de to turene, så ingen av dem blir borte.
+export function swapTrips() {
+  const [mine, other] = [read(STORE), read(OTHER)];
+  write(STORE, other);
+  if (mine) write(OTHER, mine); else try { localStorage.removeItem(OTHER); } catch { /* ingenting å slette */ }
 }
 
 export function dropTrip(single = false) {
@@ -37,8 +57,8 @@ export function dropTrip(single = false) {
 }
 
 // Hvert felt sjekkes, for fila kan være skrevet av en eldre utgave av spillet.
-export function readTrip(single = false) {
-  const t = read(storeOf(single));
+export function readTrip(single = false, store = storeOf(single)) {
+  const t = read(store);
   if (typeof t?.map !== 'string') return null;
   const lives = Number.isInteger(t.lives) && t.lives > 0 ? t.lives : null;
   const sword = t.sword && { owned: t.sword.owned === true, power: Number.isInteger(t.sword.power) ? t.sword.power : 0, blaster: t.sword.blaster === true, shield: Number.isInteger(t.sword.shield) ? t.sword.shield : 0 };

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { HUGE, MIDDLE, arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
 import { BOSSES } from './lett.js';
+import { livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
 import { enter, openList } from './toppliste.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
@@ -14,7 +15,6 @@ import { PACKED } from '../monstre/kampspill.js';
 import { Meal } from '../monstre/sluk.js';
 import { KINDS } from '../monstre/monster.js';
 import { Brood } from '../monstre/yngel.js';
-import { livesOf } from './nivaa.js';
 import { livesIn } from './valg.js';
 
 const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'krabbe', 'kryper', 'bukk', 'kriger', 'sagmann', 'orm', 'flaggermus', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
@@ -135,7 +135,7 @@ export class BossRush {
     game.crowd.pace = { ...CALM, ...boss.pace };
     game.wave(kinds.length, kinds, PACKED);
     this.brood.begin(boss.brood && this.ready.has(KINDS[boss.brood.kind].figure ?? boss.brood.kind) ? boss.brood : null);
-    if (huge) huge.rouse(boss.blows, MIDDLE);
+    if (huge) huge.rouse(boss.blows * rules().tough, MIDDLE);
     game.sound.once('horn');
     game.sound.shine('stor', 24);
     this.cheer(5);
@@ -155,7 +155,7 @@ export class BossRush {
     if (m) {
       // Mister du et liv, er bossen like skadet når den kommer igjen.
       this.left = m.health = Math.min(m.health, this.left);
-      this.health = Math.max(0, m.health / m.kind.health);
+      this.health = Math.max(0, m.health / (m.whole ?? m.kind.health));
       this.brood.update(delta, m.sunk > 0 ? null : { x: m.hunter.x, z: m.hunter.z, angry: m.fury, wide: 0.4 * m.kind.size });
       return;
     }
