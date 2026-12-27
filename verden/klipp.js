@@ -15,10 +15,10 @@ const NEARER = 0.12; // så stor del av veien fram til det du ser på, kan bilde
 const smooth = THREE.MathUtils.smoothstep;
 
 export class Cuts extends Glimpse {
-  // how.reel er navnet på opptaket av filmen, om det finnes, se kino.js.
+  // how.reel er navnet på opptaket av filmen, om det finnes, se kino.js. how.until er sekundet der resten av filmen vises levende i stedet.
   constructor(game, shots, done, how) {
     super(game, shots.reduce((sum, s) => sum + s.long, 0), done, how);
-    Object.assign(this, { shots: [...shots], from: 0, cast: [], tape: how?.reel, fetched: 0 });
+    Object.assign(this, { shots: [...shots], from: 0, cast: [], tape: how?.reel, until: how?.until ?? Infinity, fetched: 0 });
     if (this.tape && !fetchReel(this.tape)) this.tape = null;
     loadApes().then((file) => { this.file = file; }).catch((error) => { console.error(error); this.file = null; });
     this.start = { x: game.head.x, z: game.head.z, forward: game.forward.clone() }; // der du står når filmen begynner
@@ -33,7 +33,7 @@ export class Cuts extends Glimpse {
       if (this.reel || (this.fetched += delta) > FETCHES) this.tape = null; else return;
     }
     super.update(delta);
-    if (this.reel && !this.over && !this.reel.update(this.time, delta)) { this.reel.dispose(); this.reel = null; this.game.veil.visible = true; }
+    if (this.reel && !this.over && (this.time >= this.until || !this.reel.update(this.time, delta))) { this.reel.dispose(); this.reel = null; this.game.veil.visible = true; }
     if (this.reel && !this.over) { this.game.veil.visible = this.leaving > 0; } // mørket er med i opptaket
   }
 

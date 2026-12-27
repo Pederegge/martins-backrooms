@@ -11,6 +11,9 @@ import { THEMES } from './tema.js';
 import { loadGuards } from './vakter.js';
 import { Figure } from '../monstre/figur.js';
 
+// Der alle står når bøddelen venter, i filmen og i scenen etterpå.
+export const BLOCK = { you: { x: 33, z: 45 }, headsman: { x: 33, z: 40.3 }, pip: { x: 33.4, z: 42.1 }, bo: { x: 31.2, z: 43 } };
+const loadHeadsman = () => loadGuards().then(({ f: file }) => ({ file, size: 1.6 })); // en vakt til den ordentlige figuren er ferdig
 const PATIENCE = 5; // så lenge ventes det på apene
 const STEP = 60 / 84; // vaktene går i takt med marsjen, se innmarsj i tema.js
 
@@ -262,11 +265,36 @@ const FILMS = {
       if (f.at(0.9)) f.think('“Help me!”', 1.8);
       if (f.at(3.1)) f.think('Kiki! Hold on!', 2);
     }, end(f) { const { offering } = f.game.quest.fight; if (offering.phase === 'redd') offering.phase = 'henger'; } },
-    // Sverdet står rett under henne.
-    { long: 3.4, go(f) {
-      const at = middle(f.game.bane.things.find((t) => t.type === 'sverd'));
-      f.stand(at.x + 0.3, at.z + 2.4, at, -0.12);
-    }, play(f) { f.game.sword.root.visible = true; if (f.at(0.6)) f.think('Take the sword!', 2.2); } },
+    // Lavt bak Pip: bøddelen står mot lyset og venter. Scenen etterpå begynner med alle på de samme stedene, se BLOCK.
+    { long: 5.2, go(f) {
+      f.floor = f.game.bane.groundAt(BLOCK.pip.x, BLOCK.pip.z);
+      const place = (who, spot, more) => f.hero({ ...spot, y: f.floor, heading: Math.atan2(BLOCK.headsman.x - spot.x, BLOCK.headsman.z - spot.z), who, ...more });
+      f.pip = place(FRIENDS[2], BLOCK.pip);
+      f.bo = place(FRIENDS[0], BLOCK.bo);
+      f.guards = [];
+      const mine = f.crew = {};
+      loadHeadsman().then(({ file, size }) => {
+        if (f.crew !== mine || f.over) return;
+        const h = f.headsman = new Figure(file, f.game.figureLight, { own: true });
+        h.root.scale.setScalar(size);
+        h.root.position.set(BLOCK.headsman.x, f.floor, BLOCK.headsman.z);
+        h.root.rotation.y = 0; // mot deg
+        h.play('Stå');
+        f.game.world.group.add(h.root);
+        f.guards.push(h);
+      }).catch((error) => { console.error(error); });
+      f.stand(BLOCK.pip.x + 0.6, BLOCK.pip.z + 1.45, { x: BLOCK.headsman.x - 0.35, z: BLOCK.headsman.z }, 0.24);
+      f.raise(f.floor + 0.42);
+    }, play(f, t, delta) {
+      const { headsman, pip, bo } = f;
+      for (const m of f.game.quest.fight.friends?.mates ?? []) m.chimp.root.visible = false; // de er med i bildet i stedet
+      const up = new THREE.Vector3(BLOCK.headsman.x, f.floor + 2.6 * smooth(t, 1, 2.2), BLOCK.headsman.z); // de ser oppover ham
+      for (const h of [pip, bo]) if (h) { h.to = up; h.pose(delta, { high: h === pip ? -0.05 + 0.008 * Math.sin(t * 34) * smooth(t, 1.8, 2.4) : 0, mood: 'scared' }); }
+      headsman?.update(delta, f.game.head);
+      if (f.at(0.5)) f.hear('tungeskritt', BLOCK.headsman, 1.1, 9);
+      if (f.at(1.9)) { f.hear('metall', BLOCK.headsman, 1.2, 9); f.game.shudder?.(0.3, 200); }
+      if (f.at(2.8)) f.hear('sjimp-klynk', BLOCK.pip, 1, 6);
+    }, end(f) { fallOut(f); f.headsman = null; } },
   ],
   // Dere er sammen igjen, og nå skal dere hjem.
   romskip: [
@@ -356,7 +384,7 @@ export const hasFilm = (key) => key in FILMS;
 export class Between extends Cuts {
   // dark er sant når det alt er mørkt.
   constructor(game, key, done, { dark = false } = {}) {
-    super(game, FILMS[key], done, { clear: !dark, reel: key === 'arena' ? key : undefined });
+    super(game, FILMS[key], done, { clear: !dark, reel: key === 'arena' ? key : undefined, until: key === 'arena' ? 17 : undefined });
     Object.assign(this, { key, waited: 0 });
   }
 
