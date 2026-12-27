@@ -7,7 +7,7 @@ import { canvasTexture } from './kosmos.js';
 import { LEVELS, level, rules, setLevel } from './nivaa.js';
 import { EFFORT } from './satser.js';
 
-const MOST = 7;                            // så mange knapper er det plass til
+const MOST = 8;                            // så mange knapper er det plass til
 export const [TOP, ROW, GAP] = [140, 100, 10]; // punkter
 const DOTS = 768;
 export const TALL = TOP + MOST * ROW + 30;
@@ -41,6 +41,7 @@ export class MenuBoard {
   }
 
   // Sidene. En knapp har name, about og run. page er siden den åpner, og stay er at menyen blir stående. mark er den som gjelder nå, og note står til høyre.
+  // Står knappene ikke i en rad nedover, har hver sin box: venstre, topp, bredde og høyde i punkter. big er stor skrift midt på.
   root() { return []; }
 
   titles() { return { levels: 'DIFFICULTY', settings: 'SETTINGS' }; }
@@ -100,9 +101,11 @@ export class MenuBoard {
     dot.visible = true;
     dot.position.x = p.x;
     dot.position.y = p.y;
-    const y = (0.5 - p.y / HIGH) * TALL - TOP;
-    const i = Math.floor(y / ROW);
-    return y >= 0 && i < this.list.length ? i : -1;
+    const [x, y] = [(0.5 + p.x / WIDE) * DOTS, (0.5 - p.y / HIGH) * TALL];
+    return this.list.findIndex(({ box }, i) => {
+      if (!box) return y >= TOP + i * ROW && y < TOP + (i + 1) * ROW;
+      return Math.abs(x - box[0] - box[2] / 2) <= (box[2] + GAP) / 2 && Math.abs(y - box[1] - box[3] / 2) <= (box[3] + GAP) / 2;
+    });
   }
 
   look(i) {
@@ -113,7 +116,45 @@ export class MenuBoard {
 
   move(by) {
     this.held.pointing = true; // tastene og stikka gjelder til du peker på noe annet
-    this.look((this.at + by + this.list.length) % this.list.length);
+    if (this.list[this.at]?.box) this.step(0, by);
+    else this.look((this.at + by + this.list.length) % this.list.length);
+  }
+
+  // Til siden, der knappene står ved siden av hverandre.
+  slide(by) {
+    if (!this.list[this.at]?.box) return;
+    this.held.pointing = true;
+    this.step(by, 0);
+  }
+
+  // Den nærmeste knappen i en retning.
+  step(dx, dy) {
+    const middle = ({ box: [x, y, w, h] }) => [x + w / 2, y + h / 2];
+    const [x, y] = middle(this.list[this.at]);
+    let [best, near] = [-1, Infinity];
+    for (const [i, row] of this.list.entries()) {
+      const [a, b] = middle(row);
+      const along = (a - x) * dx + (b - y) * dy;
+      const far = along + 2 * Math.abs((a - x) * dy + (b - y) * dx);
+      if (along > 20 && far < near) [best, near] = [i, far];
+    }
+    this.look(best);
+  }
+
+  // Tegner siden på nytt når noe utenfor menyen er endret. first er at den første knappen skal lyse igjen.
+  refresh(first = false) {
+    this.list = this[this.page]();
+    if (first || this.at >= this.list.length) this.at = 0;
+    this.draw();
+  }
+
+  // Trykker på knappen med det navnet.
+  press(name) {
+    const i = this.list.findIndex((l) => l.name === name);
+    if (i < 0) return;
+    this.held.pointing = true;
+    this.at = i;
+    this.choose(i);
   }
 
   // Det du peker på, i, når det ikke er hendene som peker.
@@ -135,13 +176,13 @@ export class MenuBoard {
     if (!row.stay) { this.leave(); row.run(); return; }
     const { page } = this;
     row.run();
-    if (this.open && this.page === page) { this.list = this[page](); this.draw(); }
+    if (this.open && this.page === page) this.refresh();
   }
 
   // Hendene i brillene, hvert bilde.
   point() {
     const { game } = this;
-    let [fire, stick, seen, shown] = [false, 0, -1, null];
+    let [fire, stick, across, seen, shown] = [false, 0, 0, -1, null];
     const hands = game.hands();
     for (const ray of Object.values(this.rays)) ray.visible = false;
     for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) {
@@ -160,15 +201,19 @@ export class MenuBoard {
       const down = Boolean(pad.buttons[0]?.pressed || pad.buttons[4]?.pressed);
       if (i >= 0 && (seen < 0 || down)) { seen = i; shown = this.dot.position.clone(); }
       fire ||= down;
-      if (Math.abs(pad.axes[3] ?? 0) > DOWN) stick = Math.sign(pad.axes[3]);
+      const [x, y] = [pad.axes[2] ?? 0, pad.axes[3] ?? 0];
+      if (Math.abs(y) > DOWN) stick = Math.sign(y);
+      else if (Math.abs(x) > DOWN) across = Math.sign(x);
     }
     this.dot.visible = Boolean(shown);
     if (shown) this.dot.position.copy(shown);
+    const pushed = Boolean(stick || across);
     if (stick && !this.held.stick) this.move(stick);
-    else if (!stick && !this.held.pointing) this.look(seen);
-    this.held.pointing = stick ? true : seen !== this.seen ? false : this.held.pointing; // stikka bestemmer til du peker på noe annet
+    else if (across && !this.held.stick) this.slide(across);
+    else if (!pushed && !this.held.pointing) this.look(seen);
+    this.held.pointing = pushed ? true : seen !== this.seen ? false : this.held.pointing; // stikka bestemmer til du peker på noe annet
     this.seen = seen;
-    this.held.stick = Boolean(stick);
+    this.held.stick = pushed;
     const pressed = fire && !this.held.fire;
     this.held.fire = fire;
     if (pressed) this.choose();
@@ -196,6 +241,8 @@ export class MenuBoard {
     if (!this.open) return false;
     if (code === 'KeyW' || code === 'ArrowUp') this.move(-1);
     else if (code === 'KeyS' || code === 'ArrowDown') this.move(1);
+    else if (code === 'KeyA' || code === 'ArrowLeft') this.slide(-1);
+    else if (code === 'KeyD' || code === 'ArrowRight') this.slide(1);
     else if (code === 'Enter' || code === 'Space') this.choose();
     else if (/^Digit[1-9]$/.test(code) && +code.at(-1) <= this.list.length) this.choose(+code.at(-1) - 1);
     else return !['KeyL', 'KeyP'].includes(code);
@@ -203,7 +250,10 @@ export class MenuBoard {
   }
 
   // Så langt ned på tavla knappene går, i punkter.
-  get end() { return TOP + this.list.length * ROW + 22; }
+  get end() { return 22 + Math.max(...this.list.map(({ box }, i) => (box ? box[1] + box[3] + GAP : TOP + (i + 1) * ROW))); }
+
+  // Det som skal stå på siden utenom knappene. text(ord, x, y, størrelse, farge) skriver midtstilt.
+  paint() {}
 
   draw() {
     const { pen, map, list, at } = this;
@@ -220,18 +270,23 @@ export class MenuBoard {
     pen.fillStyle = '#ffd257';
     pen.font = `800 68px ${FONT}`;
     pen.fillText(this.titles()[this.page], DOTS / 2, 80);
-    list.forEach(({ name, about, note, mark }, i) => {
-      const y = TOP + i * ROW;
+    this.paint((words, x, y, size, colour) => {
+      pen.fillStyle = colour;
+      pen.font = `800 ${size}px ${FONT}`;
+      pen.fillText(words, x, y, DOTS - 80);
+    });
+    list.forEach(({ name, about, note, mark, big, box }, i) => {
+      const [x, y, w, h] = box ?? [40, TOP + i * ROW, DOTS - 80, ROW - GAP];
       const on = i === at;
       pen.fillStyle = on ? '#ffd257' : 'rgba(255, 255, 255, 0.1)';
       pen.beginPath();
-      pen.roundRect(40, y, DOTS - 80, ROW - GAP, 24);
+      pen.roundRect(x, y, w, h, 24);
       pen.fill();
       if (mark && !on) { pen.lineWidth = 5; pen.stroke(); }
-      pen.textAlign = 'left';
+      pen.textAlign = big ? 'center' : 'left';
       pen.fillStyle = on ? '#1a2016' : '#ffffff';
-      pen.font = `800 42px ${FONT}`;
-      pen.fillText(name, 72, y + (about ? 33 : (ROW - GAP) / 2 + 2));
+      pen.font = `800 ${big && name.length < 2 ? 56 : 42}px ${FONT}`;
+      pen.fillText(name, big ? x + w / 2 : 72, y + (about ? 33 : h / 2 + 2));
       pen.fillStyle = on ? '#4a4220' : '#b9c4b6';
       pen.font = `600 28px ${FONT}`;
       if (about) pen.fillText(about, 72, y + 69);
