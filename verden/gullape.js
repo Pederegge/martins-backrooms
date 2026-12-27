@@ -641,8 +641,8 @@ export class Duel {
   gate(delta) {
     const { game, bane, home } = this;
     const near = gap({ x: (home.x + 0.5) * CELL, z: (home.y + 0.5) * CELL }, game.head) < 1.1;
-    this.stood = near ? (this.stood ?? 0) + delta : 0;
-    const open = this.match.state !== 'runde' || this.stood > 1.5;
+    this.doorway = near ? (this.doorway ?? 0) + delta : 0;
+    const open = this.match.state !== 'runde' || this.doorway > 1.5;
     if (open !== bane.things.includes(home)) bane.things = open ? [...bane.things, home] : bane.things.filter((t) => t !== home);
   }
 
