@@ -19,7 +19,7 @@ const STORIES = {
   ufo: [['What is THAT?', 1.6, PIP, 'redd', 'redd'], ['That is not the moon!', 1.6, BO, 'redd', 'redd']],
   'kiki-ting': [['Look! The flower from\nKiki\'s hair.', 2.6, null, null, 'urolig'], ['She was just here!', 2.2, null, null, 'urolig']],
   // Mango slipper ut av buret og viser deg lobbyen, se mangobur.js.
-  fri: [['Free! Thank you!', 1.8, 'mango', 'latter'], ['I am Mango!', 1.6], ['I do not know\nwhy we are here.', 2.6, null, null, 'urolig'], ['I think the aliens\nare testing us!', 2.8, null, null, 'urolig'], ['Come on!\nI will show you around.', 2.4]],
+  fri: [['Free! Thank you!', 1.8, 'mango', 'latter'], ['I am Mango!', 1.6], ['I do not know\nwhy we are here.', 2.6, null, null, 'urolig'], ['I think the aliens\nare testing us!', 2.8, null, null, 'urolig'], ['You have a bracelet too!\nIt can give you powers.', 2.8], ['We just need to find\nmemory cards for it.', 2.6], ['Come on!\nI will show you around.', 2.4]],
   garderobe: [['The wardrobe! Be a good guy\nor a bad guy.', 2.8]],
   portaler: [['Every portal is a game.', 2.2], ['Play the story,\nand more doors open!', 2.8]],
   stue: [['And a sofa with TV games!\nMy favourite.', 2.6]],

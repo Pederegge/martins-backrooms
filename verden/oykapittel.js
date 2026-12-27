@@ -533,7 +533,7 @@ export class Island {
     }
     this.eye.update(delta, this.level, this.alarm);
     if (!this.aim && this.time > 10.5 && !this.alarm) { this.aim = true; if (!this.has(0)) game.say('Find the key.', 4); }
-    if (!this.told && this.time > 18 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw coconuts\nat the guards!' : 'Click to throw coconuts\nat the guards', 5); }
+    if (!this.told && this.time > 18 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw coconuts at guards.\nIt knocks them out!' : 'Click to throw coconuts.\nThey knock out guards!', 5); }
   }
 
   // Oppdaget. Sirenen går, og de nærmeste kommer.
@@ -607,7 +607,6 @@ export class Island {
     this.wire = 1;
     this.was = null;
     this.grace = GRACE;
-    this.quest.help.show(); // du ble satt et annet sted, og må finne veien igjen
     for (const g of this.guards) if (g.up) g.reset(Math.floor(Math.random() * g.route.length)); // aldri helt likt som sist
     for (const l of this.lamps) l.reset();
     this.aims();

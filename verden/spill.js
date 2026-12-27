@@ -786,7 +786,13 @@ export class Game {
     const [x, y] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
     if (aside || spot.x) spot.set(THREE.MathUtils.damp(spot.x, x, 9, delta), THREE.MathUtils.damp(spot.y, y, 9, delta)); else spot.set(x, y);
     if (fights || Math.abs(spot.x - x) < 0.01) spot.set(x, y);
-    this.note.position.set(spot.x, spot.y, -1.5).applyQuaternion(this.note.quaternion);
+    // Flyr Mango foran deg mens den snakker, står teksten under den, like langt unna og like stor å lese.
+    const caption = this.mate.caption;
+    const deep = this.deep = caption ? THREE.MathUtils.damp(this.deep ?? 1.5, caption[2], 9, delta) : 1.5;
+    if (caption) spot.set(THREE.MathUtils.damp(spot.x, caption[0], 14, delta), THREE.MathUtils.damp(spot.y, caption[1], 14, delta));
+    this.note.scale.setScalar(deep / 1.5);
+    if (caption) { this.note.quaternion.identity(); this.gaze.copy(now); }
+    this.note.position.set(spot.x, spot.y, -1.5).multiplyScalar(deep / 1.5).applyQuaternion(this.note.quaternion);
     this.note.visible = this.noteLeft > 0;
   }
 
