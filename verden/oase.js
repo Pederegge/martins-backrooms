@@ -8,7 +8,7 @@ import { loadApes } from './ape.js';
 import { has, tell, telling } from './fortell.js';
 import { SkipHint } from './hopp.js';
 import { Cuddle } from './kos.js';
-import { friends } from './leder.js';
+import { friends, waves } from './leder.js';
 import { gap } from './smaatt.js';
 import { Butterfly } from './sommerfugl.js';
 import { EYES } from './spill.js';
@@ -26,9 +26,11 @@ const AHEAD = [2, 1, 3];      // så mange steder foran deg vil hver av dem vær
 const LEAVES = [3.2, 4.4, 2.2]; // sekunder til de løper fra stranda. Pip først, og Kiki sist
 const SWING = VINES.find((v) => v.tour);
 const [WX, WZ] = SWING.way;   // veien den svinger
+const KIKIS = 1.5;            // så langt til siden for deg står hun da
 const HOLDS = 2.9;            // så langt fra festet holder Kiki den fram
 const [KICK, FARTHEST, LONGEST] = [3.4, 2.3, 3]; // farten du får med når du griper, så langt forbi festet slipper du, og så lenge kan du henge
 const [SHOUTS, FETCHES, ROUND] = [4, 8, 9]; // sekunder på samme sted før de roper, før Kiki kommer og henter deg, og så ofte gjør hun det igjen
+const GRIPS = 5;              // så ofte får du vite hvordan du griper lianen
 const [STUCK, IDLE] = [22, 20]; // og før du får hjelp videre, på plattformen og på stranda
 const FELL = 1;               // sekunder du kan ligge i vannet før et sprett tar deg opp igjen
 const [ROOM, HEIGHT] = [1.7, 2.2]; // så langt fra hodet ditt holder vennene seg i lufta, bortover og oppover
@@ -356,11 +358,12 @@ export class Oasis {
       this.shouts++;
       const near = [...mates].sort((a, b) => gap(a, game.head) - gap(b, game.head));
       if (near.length) chatter(game, near[this.shouts % near.length], 'kom');
-      if (this.shouts % 3 === 2 && !telling(game)) tell(game, stop === SHORE ? (this.shouts % 2 && has('folg') ? 'folg' : 'sprett') : 'sving', { mates });
+      if (this.shouts % 3 === 2 && stop === SHORE && !telling(game)) tell(game, this.shouts % 2 && has('folg') ? 'folg' : 'sprett', { mates });
     }
     if (late < 0) this.shouts = 0;
     if (late > SHOUTS) this.leads(stop === RAFT ? { x: SWING.x - WX * HOLDS, z: SWING.z - WZ * HOLDS, h: STATIONS[RAFT].h + 0.3 } : STATIONS[stop + 1]);
     else game.beckon = null;
+    if (stop === RAFT && since > GRIPS * ((this.taught ??= 0) + 1) && !telling(game)) { this.taught++; game.say(game.inVR ? 'Reach for the vine\nand squeeze your pointer finger!' : 'Press SPACE\nto grab the vine!', 4); }
     if (stop === RAFT && since > STUCK) this.launch(stop + 1);
     else if (stop === SHORE && since > IDLE) { if (gap(game.head, STATIONS[1]) < 9) this.launch(1); else this.moving = { time: 0, to: STATIONS[1], see: STATIONS[2] }; }
   }
@@ -388,8 +391,8 @@ export class Oasis {
       m.begin('arc', { length: Infinity, to: { x: here.x, z: here.z, h: here.h }, need: 0.95, arch: 1.05, eyes: this.game.head, clear: (c) => this.clear(c, m) });
       return null;
     }
-    if (m.leg === SHORE) { const { x, z } = this.game.head; const s = STATIONS[1]; const far = gap(this.game.head, s) || 1; return { x: x + (1.7 * (s.x - x)) / far, z: z + (1.7 * (s.z - z)) / far, close: 0.5, speed: 5, act: 'beckon' }; }
-    if (m.leg === RAFT) return { x: here.x + 0.4, z: here.z - 1.3, close: 0.3, speed: 3, act: 'beckon' };
+    if (m.leg === SHORE) { const { x, z } = this.game.head; const s = STATIONS[1]; const far = gap(this.game.head, s) || 1; const [dx, dz] = [(s.x - x) / far, (s.z - z) / far]; return { x: x + 1.7 * dx - 1.4 * dz, z: z + 1.7 * dz + 1.4 * dx, close: 0.5, speed: 5, act: waves(time, m.id, this.pace) }; } // ved siden av veien din, ikke i den
+    if (m.leg === RAFT) return { x: here.x - WX * 0.5 - WZ * KIKIS, z: here.z - WZ * 0.5 + WX * KIKIS, close: 0.3, speed: 3, act: waves(time, 0, this.pace) }; // ved siden av lianen, så du ser den
     const [a, b] = SPREAD[m.id];
     return { x: here.x - 1.4 + a, z: here.z - 2 + b, close: 0.5, speed: 3, act: 'hop' };
   }
@@ -422,7 +425,7 @@ export class Oasis {
     if (m.id === PIP) {
       const { head, forward: f } = this.game;
       const far = Math.hypot(f.x, f.z) || 1;
-      return { x: head.x + (1.8 * f.x - 0.8 * f.z) / far, z: head.z + (1.8 * f.z + 0.8 * f.x) / far, close: 0.3, speed: 4, act: 'beckon' }; // litt til siden, så teksten ikke dekker ansiktet
+      return { x: head.x + (1.8 * f.x - 0.8 * f.z) / far, z: head.z + (1.8 * f.z + 0.8 * f.x) / far, close: 0.3, speed: 4, act: waves(this.time) }; // litt til siden, så teksten ikke dekker ansiktet
     }
     const [x, z] = FROM[m.id];
     return { x, z, close: 0.5, speed: 3, act: m.id === BO ? 'beat' : 'hop' };

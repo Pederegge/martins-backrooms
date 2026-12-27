@@ -7,8 +7,7 @@ import { PrisonShip } from './fangeskip.js';
 import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
-import { keepsake } from './pynt.js';
-import { note } from './funn.js';
+import { lying } from './pynt.js';
 import { loadGuards } from './vakter.js';
 import { Figure } from '../monstre/figur.js';
 
@@ -49,6 +48,7 @@ const comesOut = ({ long = 3.6, far = 3.6, high = 0.85, colour = 'gronn', pals =
   f.stand(...near(game.bane, { x, z }, far, heading + 0.45), { x: x + 0.8 * s, z: z + 0.8 * c }, -0.1);
   f.raise(y + high);
 }, play(f, t, delta) {
+  if (pals.length) for (const m of f.game.quest.friends?.mates ?? []) m.chimp.root.visible = false; // den du ser komme ut, er den samme som står og venter
   if (f.at(0.4)) f.hear('port', f.game.head, 0.8, 6);
   if (f.at(1.6)) f.hear('kroppsfall', f.game.head, 0.7, 5);
   f.door.open = smooth(t, 0, 0.5) * (1 - smooth(t, 1.9 + 0.4 * pals.length, 2.5 + 0.4 * pals.length));
@@ -119,33 +119,26 @@ const FILMS = {
       if (f.at(8.4)) f.think('Our Pip would\nanswer us.', 2.6);
     } },
   ],
-  // Radioen Pip fikset i minnet ved brillene. Nå er det han som roper i den, og du vet hvor du skal.
+  // Blomsten til Kiki ligger i støvet, så hun har vært her. Ute på havet blinker det, og dit har de tatt henne.
   ruinbyen: [
     comesOut({ long: 3.4 }),
-    { long: 9.4, go(f) {
+    { long: 5.2, go(f) {
       const { game } = f;
       const { x, z } = f.start;
       const { forward: a } = f.start;
       const [rx, rz] = [x + 1.05 * a.x, z + 1.05 * a.z];
       const y = game.bane.groundAt(rx, rz);
-      f.radio = keepsake('radio', 0.5);
-      f.radio.position.set(rx, y, rz);
-      f.radio.rotation.y = Math.atan2(-a.x, -a.z) + 0.3;
-      game.world.group.add(f.radio);
+      f.token = lying('flower', 1.5);
+      f.token.position.set(rx, y, rz);
+      f.token.rotation.y = Math.atan2(-a.x, -a.z) + 0.3;
+      game.world.group.add(f.token);
       f.stand(x, z, { x: rx, z: rz }, -0.3);
       f.raise(y + 0.7);
-      f.noise = game.sound.hold('skurr', [rx, y + 0.3, rz], { reach: 2 });
-      f.noise.set({ level: 0.9 });
-    }, play(f, t) {
-      const { game, radio } = f;
-      const talks = (t > 1.2 && t < 3.9) || (t > 4.3 && t < 7);
-      radio.rotation.z = 0.04 * Math.sin(t * 31) * (talks ? 1 : 0.3);
-      f.noise.set({ level: talks ? 0.3 : 0.9 });
-      if (f.at(1.2)) { f.hear('apeop-pip', radio.position, 1, 4); game.say('“Is anyone there?\nIt’s me, Pip!”', 2.7); }
-      if (f.at(4.3)) { game.say('“I’m on an island.\nI’m scared.”', 2.7); }
-      if (f.at(7.3)) { f.think('Pip! We are coming!', 1.8); note('minne-radio'); } // til samleboka
-    }, end(f) { f.noise?.stop(); f.radio?.removeFromParent(); } },
-    { long: 4.6, go(f) {
+    }, play(f) {
+      if (f.at(0.5)) f.hear('apeop-kiki', f.token.position, 0.35, 3); // som et minne om henne
+      if (f.at(0.9)) f.think('Kiki’s flower!\nShe was here.', 2.8);
+    }, end(f) { f.token?.removeFromParent(); } },
+    { long: 6.6, go(f) {
       const { chapter } = f.game.quest;
       const boat = chapter.boat.root;
       boat.visible = true;
@@ -156,7 +149,8 @@ const FILMS = {
       f.game.world.group.add(f.isle);
     }, play(f, t) {
       f.isle.userData.lamp.material.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4));
-      if (f.at(1)) f.think('We need a boat.', 2.4);
+      if (f.at(0.8)) f.think('A light out there!\nThey took her to sea.', 2.8);
+      if (f.at(4)) f.think('We need a boat.', 2.2);
     }, end(f) { f.isle?.removeFromParent(); } },
   ],
   // Fire Bo, og bare én av dem er vennen din.

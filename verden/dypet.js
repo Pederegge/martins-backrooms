@@ -239,6 +239,13 @@ function rocks(bane, shapes) {
     const size = 0.35 + 2.1 * roll(i + 0.4) ** 3;
     out.push(shapes[`stein${i % 4}`].clone().scale(size * 1.15, size * 0.85, size).rotateY(roll(i) * 6).translate(x * CELL, -SEA + size * 0.15, y * CELL));
   }
+  // Noen store utenfor kartet, så bunnen ikke ser ut til å ta slutt.
+  for (let i = 0; i < 34; i++) {
+    const [x, y] = [-7 + 46 * roll(i + 0.23), -7 + 46 * roll(i + 0.83)];
+    if (bane.floorAt(Math.floor(x), Math.floor(y))) continue;
+    const size = 0.8 + 3.2 * roll(i + 0.43) ** 2;
+    out.push(shapes[`stein${i % 4}`].clone().scale(size * 1.15, size * 0.85, size).rotateY(roll(i) * 6).translate(x * CELL, -SEA + size * 0.15, y * CELL));
+  }
   return out;
 }
 
