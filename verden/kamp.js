@@ -59,7 +59,7 @@ export class Fight {
     const free = cut >= 3 || wave === WAVES.length || Boolean(friends?.includes(1) && wave >= RESCUE);
     const ids = free ? [0, 1, 2] : THROWN;
     this.cut = free ? 3 : cut;
-    this.friends = quest.friends = new Friends(quest, LANDS.map(([a, b]) => [x + a, z + b]), { home: { x, z, r: 4.5 }, ids, thrown: Boolean(quest.game.travelling?.target.thrown) });
+    this.friends = quest.friends = new Friends(quest, LANDS.map(([a, b]) => [x + a, z + b]), { home: { x, z, r: 4.5 }, ids, fights: true, thrown: Boolean(quest.game.travelling?.target.thrown) });
     // Max er med hvis du har ham, men ikke i Ett liv, for der er det en toppliste.
     if (hasMax() && !quest.single) this.whistle({ x, z }).catch((error) => { console.error(error); });
     this.offering = free ? null : new Offering(this, { cut, out: wave >= RESCUE || cut > 0 });
