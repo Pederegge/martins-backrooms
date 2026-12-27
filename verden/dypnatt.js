@@ -24,6 +24,7 @@ function drifts(f, delta, t, { y = 0, spin = -1.0, awake = 0 } = {}) {
   me.y = f.c.y + y;
   me.pose(delta, { spin: spin + 0.07 * Math.sin(t * 0.55), roll: 0.12 * Math.sin(t * 0.4), nod: V(-0.28 + 0.2 * awake, 0.08 * Math.sin(t * 0.5), 0.1), hands: { L: hand(1), R: hand(-1) }, mood: awake > 0.5 ? 'brave' : 'calm' });
   me.chimp.closed = awake < 0.5;
+  if (awake) me.chimp.figure.uniforms.uBlink.value = 1 - awake;
 }
 
 // En av tingene de hadde på seg, rett foran deg i mørket.
@@ -32,20 +33,21 @@ const thing = (kind, who, name, long, size, turn) => ({ long, go(f) {
   f.thing = keepsake(kind, 0.42);
   f.thing.scale.setScalar(size);
   f.group.add(f.thing);
-  f.beam = 0.4;
+  f.beam = 0.22;
 }, play(f, t) {
   // Den driver sakte forbi og snur seg.
   f.thing.position.set(-0.07 + 0.05 * t, 0.05 - 0.035 * t, 0);
   f.thing.rotation.set(turn[0] + 0.1 * t, turn[1] + 0.22 * t, turn[2] + 0.12 * t);
   if (f.at(0.3)) f.deep.recall?.(who);
   if (f.at(0.45)) f.words(name, long - 0.75);
-}, end(f) { f.thing?.removeFromParent(); f.thing = null; f.beam = 1; } });
+}, end(f) { f.thing?.removeFromParent(); f.thing = null; } });
 
+// Lengdene henger sammen med tidene for lyden i dyplys.js.
 const SHOTS = [
   // Alt stopper. Bare hjertet er igjen.
   { long: 2.4, go() {}, play(f) { f.dip = 1; } },
   // Så liten er han.
-  { long: 6.8, go(f) {
+  { long: 6.6, go(f) {
     f.eyes(0, 0.9, 9, 0, 0.5);
     f.wreck.visible = true;
     f.ape(Math.PI / 2 + 0.25);
@@ -55,20 +57,20 @@ const SHOTS = [
     f.wreck.rotation.set(-0.95 + 0.035 * t, 0.7 + 0.03 * t, 0.42 + 0.05 * t);
     f.beam = smooth(t, 0, 2.2);
   } },
-  { long: 3, go(f) { f.wreck.visible = false; f.eyes(0.25, 0.75, 2.05, 0, 0.55); f.ape(Math.PI / 2 + 0.35); }, play(f, t, delta) { drifts(f, delta, t + 7, { y: 0.1 - 0.05 * t }); } },
-  thing('flower', 'kiki', 'Kiki...', 2.7, 1.5, [1.2, -0.3, 0]),
-  thing('glasses', 'pip', 'Pip...', 2.3, 1.15, [0.5, -0.35, 0.1]),
-  thing('scarf', 'bo', 'Bo...', 2.1, 0.95, [1.0, -0.2, 0.2]),
+  { long: 2.4, go(f) { f.wreck.visible = false; f.eyes(0.25, 0.75, 2.05, 0, 0.55); f.ape(Math.PI / 2 + 0.35); f.beam = 0.55; }, play(f, t, delta) { drifts(f, delta, t + 7, { y: 0.1 - 0.05 * t }); } },
+  thing('flower', 'kiki', 'Kiki...', 2.6, 1.5, [1.2, -0.3, 0]),
+  thing('glasses', 'pip', 'Pip...', 2.2, 1.15, [0.5, -0.35, 0.1]),
+  thing('scarf', 'bo', 'Bo...', 1.8, 0.95, [1.0, -0.2, 0.2]),
   // Helt stille, og så åpner han øynene.
-  { long: 4, go(f) { f.eyes(0, 0.72, 1.5, 0, 0.7); f.ape(0.55); }, play(f, t, delta) {
-    drifts(f, delta, t + 12, { y: 0.02 - 0.03 * t, spin: mix(-0.55, -0.3, smooth(t, 2.2, 3.6)), awake: smooth(t, 2.4, 2.7) });
-    if (f.at(0.6)) f.words('I miss you.', 1.9);
+  { long: 3, go(f) { f.eyes(0, 0.72, 1.5, 0, 0.7); f.ape(0.55); f.beam = 0.4; }, play(f, t, delta) {
+    drifts(f, delta, t + 12, { y: 0.02 - 0.03 * t, spin: mix(-0.55, -0.3, smooth(t, 1.8, 2.9)), awake: smooth(t, 1.9, 2.2) });
+    if (f.at(0.4)) f.words('I miss you.', 1.6);
   } },
   // Mot det eneste lyset som er igjen.
-  { long: 6.6, go(f) { f.eyes(0, -1.5, 4.6, 0, 1.0); f.ape(Math.PI); }, play(f, t, delta) {
+  { long: 6, go(f) { f.eyes(0, -1.5, 4.6, 0, 1.0); f.ape(Math.PI); f.beam = 0.8; }, play(f, t, delta) {
     const { me } = f;
     if (f.at(0.5)) f.words('I will find you.', 2.4);
-    f.glow = smooth(t, 1.2, 6.2);
+    f.glow = 0.7 * smooth(t, 1.2, 5.8);
     if (!me) return;
     // Lange tak: armene fram, ut og ned, og så glir han.
     const go = Math.max(0, t - 0.9);
@@ -112,7 +114,7 @@ export class DarkNight extends Cuts {
         void main() {
           vec3 n = normalize(gl_FrontFacing ? vN : -vN);
           float up = max(n.y, 0.0), far = distance(vP, cameraPosition);
-          vec3 c = vec3(0.004, 0.014, 0.018) + vec3(0.09, 0.2, 0.21) * up * up * up;
+          vec3 c = vec3(0.006, 0.022, 0.028) + vec3(0.16, 0.36, 0.38) * up * up;
           gl_FragColor = vec4(mix(vec3(0.002, 0.012, 0.016), c, exp(-far * 0.03)), 1.0);
           #include <colorspace_fragment>
         }`,
