@@ -11,7 +11,7 @@ const SIGNS = [
   [['Ideas, maps and monsters', 56], ['Martin', 124]],
   [['Made together with', 56], ['Dad', 124]],
   [['Code, pictures and sound', 56], ['Claude', 124]],
-  [['Playtesters', 56], ['Jonas Bidva and', 92], ['Lukas Bidva', 92]],
+  [['Playtesters', 56], ['Jonas and', 92], ['Lukas', 92]],
   [['Wild ape recordings (changed)', 56], ['Schel et al. 2013', 72], ['PLoS ONE, CC BY 4.0', 58]],
   [['Violin', 56], ['John Garner, MinJi Kim', 66], ['Ko Donghwi (Team DR)', 66], ['Bach Violin Dataset', 56], ['CC BY 3.0, edited', 56]],
 ];

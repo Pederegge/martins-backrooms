@@ -14,11 +14,11 @@ import { gap } from './smaatt.js';
 
 const [X, Z] = [16.5 * CELL, 16.5 * CELL];   // sverdet står midt i dammen, se rom/arena.json
 const HANGS = [3.9, 3.2, 2.5];                // så høyt henger ringen hun sitter i, etter hvor mange fester som er knust
-const TOP = 9;                               // her møtes kjettingene
-const LONG = 20;                              // og derfra går det én opp i mørket
+const TOP = 9;                               // her møtes kjettingene, i et tungt jernhjul
+const [WALLS, CREST, SAGS] = [22.05, 11.7, 0.7]; // fire grove kjettinger holder hjulet oppe. Så langt ut og så høyt sitter de i muren bak benkene, og så mye henger de
 const HOOP = 0.5;
-const [OUT, AROUND] = [6.4, [Math.PI / 3, Math.PI, -Math.PI / 3]]; // så langt fra sverdet står festene, og veien dit
-const DEEP = 1.5;                             // de ligger så dypt i sanden til de kommer opp
+const [OUT, AROUND] = [8, [Math.PI / 3, Math.PI, -Math.PI / 3]]; // så langt fra sverdet står festene, og veien dit
+const DEEP = 1.06;                            // de står så dypt i sanden til de kommer opp. Da er det bare øyet på toppen som synes, midt i jernplata
 const RISES = 1.4;
 const HEALTH = 3;                             // slag med sverdet, eller skudd
 const THROWS = [8, 12];                       // sekunder mellom hver nøtt
@@ -61,6 +61,41 @@ function block() {
   ]);
 }
 
+// Plata festet står i: en bred jernring som er boltet til bakken, så du ser hvor kjettingen er festet fra første stund.
+function plate() {
+  const bolts = Array.from({ length: 8 }, (_, i) => new THREE.CylinderGeometry(0.055, 0.065, 0.1, 6).translate(0.72 * Math.sin(i * Math.PI / 4), 0.11, 0.72 * Math.cos(i * Math.PI / 4)));
+  return look.join([
+    new THREE.CylinderGeometry(0.86, 0.95, 0.09, 24, 1, true).translate(0, 0.045, 0),
+    new THREE.RingGeometry(0.44, 0.86, 24).rotateX(-Math.PI / 2).translate(0, 0.09, 0),
+    new THREE.TorusGeometry(0.46, 0.05, 6, 24).rotateX(Math.PI / 2).translate(0, 0.1, 0), ...bolts,
+  ]);
+}
+
+// Det som holder alt oppe: et jernhjul der kjettingene møtes, og fire grove kjettinger stramt ut til fester i muren rundt arenaen.
+function rig() {
+  const parts = [
+    new THREE.TorusGeometry(0.75, 0.09, 8, 24).rotateX(Math.PI / 2), new THREE.CylinderGeometry(0.2, 0.24, 0.5, 10), new THREE.TorusGeometry(0.17, 0.05, 8, 14).translate(0, -0.36, 0),
+    ...[0, 1].map((i) => new THREE.BoxGeometry(1.5, 0.12, 0.12).rotateY(i * Math.PI / 2)),
+  ];
+  const size = 0.15;
+  for (let k = 0; k < 4; k++) {
+    const way = (k + 0.5) * Math.PI / 2;           // mot hjørnene, så ingen av dem går rett over hodet ditt når du kommer inn
+    const long = WALLS - 0.8;
+    const n = Math.round(long / (size * 2.5));
+    const at = (u) => [0.8 + long * u, (CREST - TOP) * u - 4 * SAGS * u * (1 - u)];
+    for (let i = 0; i < n; i++) {
+      const [[a, b], [c, d]] = [at(i / n), at((i + 1) / n)];
+      const g = new THREE.TorusGeometry(size, size * 0.28, 3, 5).scale(1.4, 0.72, 1);
+      if (i % 2) g.rotateX(Math.PI / 2);
+      parts.push(g.rotateZ(Math.atan2(d - b, c - a)).translate((a + c) / 2, (b + d) / 2, 0).rotateY(way));
+    }
+    // Festet i muren: en plate, en krok og fire bolter.
+    parts.push(new THREE.BoxGeometry(0.16, 1.5, 1.5).translate(WALLS + 0.1, CREST - TOP, 0).rotateY(way), new THREE.TorusGeometry(0.3, 0.09, 6, 12).translate(WALLS - 0.12, CREST - TOP, 0).rotateY(way));
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) parts.push(new THREE.BoxGeometry(0.12, 0.2, 0.2).translate(WALLS, CREST - TOP + 0.55 * a, 0.55 * b).rotateY(way));
+  }
+  return look.join(parts);
+}
+
 // Sprekker av glød rundt festet. Det er der det skal slås.
 let cracks = null;
 function ember() {
@@ -93,28 +128,40 @@ class Anchor {
     Object.assign(this, { game, x, z, floor: game.bane.groundAt(x, z), health: HEALTH, state: 'skjult', time: 0, seed: angle });
     this.root = new THREE.Group();
     this.root.position.set(x, this.floor - DEEP, z);
-    this.root.visible = false;
+    this.plate = new THREE.Mesh(plate(), iron);
+    this.plate.position.set(x, this.floor, z);
     this.glow = new THREE.MeshBasicMaterial({ map: ember() });
     this.root.add(new THREE.Mesh(block(), iron), new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.285, 0.34, 8, 1, true).translate(0, 0.66, 0), this.glow));
     this.halo = look.billboards([{ place: [0, 0.75, 0, 0], size: [2.6, 2.6], tint: [2.2, 0.8, 0.15, 3] }], look.halo());
+    this.halo.visible = false;                  // det lyser ikke før det er oppe
     this.root.add(this.halo);
     // Kjettingen går fra toppen og ned til festet.
     this.peak = V(X, TOP, Z);
-    const way = V(x, this.floor + 1.3, z).sub(this.peak);
-    this.chain = new THREE.Mesh(look.join(links(0, 0, 0.3, way.length(), 0.065)), iron);
+    this.long = this.path(this.floor).length();
+    this.chain = new THREE.Mesh(look.join(links(0, 0, 0.3, this.long, 0.065)), iron);
     this.chain.frustumCulled = false;
     this.chain.position.copy(this.peak);
+    this.tighten();
+    group.add(this.root, this.plate, this.chain);
+    this.target = { position: V(x, this.floor + 0.7, z), radius: 0.5, hit: (force = 1) => this.hurt(force) };
+  }
+
+  // Fra hjulet og ned til øyet på festet, når foten av det er i høyden y.
+  path(y) { return V(this.x, y + 1.42, this.z).sub(this.peak); }
+
+  // Kjettingen sitter i øyet hele tiden, også mens festet kommer opp.
+  tighten() {
+    const way = this.path(this.root.position.y);
+    this.chain.scale.y = way.length() / this.long;
     this.way = way.normalize();
     this.chain.quaternion.setFromUnitVectors(up, this.way);
-    group.add(this.root, this.chain);
-    this.target = { position: V(x, this.floor + 0.7, z), radius: 0.5, hit: (force = 1) => this.hurt(force) };
   }
 
   get up() { return this.state === 'oppe' && this.time > RISES * 0.7; }
 
   rise() {
     Object.assign(this, { state: 'oppe', time: 0 });
-    this.root.visible = true;
+    this.halo.visible = true;
     this.game.targets?.push(this.target);
     this.game.sound.from('ras', [this.x, this.floor + 0.4, this.z], { level: 1.3, reach: 9 });
     this.game.world.arena?.crater(this.x, this.z, 1.1);
@@ -146,13 +193,14 @@ class Anchor {
   }
 
   // Er festet alt knust når du kommer, er det ikke der, og kjettingen heller ikke.
-  skip() { this.state = 'borte'; this.root.visible = this.chain.visible = false; }
+  skip() { this.state = 'borte'; this.root.visible = this.chain.visible = false; } // plata blir liggende
 
   update(delta) {
     this.time += delta;
     const { root, chain, state, time, game } = this;
     if (state === 'oppe') {
       root.position.y = this.floor - DEEP * (1 - smooth(time, 0, RISES));
+      this.tighten();
       this.flash = Math.max(0, (this.flash ?? 0) - 3 * delta);
       this.glow.color.setScalar(0.95 + 0.25 * Math.sin(time * 3 + this.seed) + 1.2 * this.flash);
       root.rotation.z = 0.08 * this.flash * Math.sin(time * 40);
@@ -162,13 +210,13 @@ class Anchor {
         game.shudder?.(0.8, 100, 'R');
       }
     } else if (state === 'knust') {
-      // Klossen velter og synker, og kjettingen raser opp i mørket.
+      // Klossen velter og synker, og kjettingen slenger inn og ruller seg opp på hjulet.
       root.rotation.x = -0.5 * smooth(time, 0, 0.5);
       root.position.y = this.floor - (DEEP + 0.3) * smooth(time, 1.2, 3.4);
       const loose = smooth(time, 0, 0.8);
       const swing = 0.5 * Math.exp(-time * 1.5) * Math.sin(time * 6);
       chain.quaternion.setFromUnitVectors(up, V().copy(this.way).lerp(V(swing, -1, swing), 0.7 * loose).normalize());
-      chain.position.y = TOP + 11 * time * time;
+      chain.scale.y = Math.max(0.02, 1 - smooth(time, 0.15, 1.6));
       if (time > 1.6) chain.visible = false;
       if (time > 3.5) this.skip();
     }
@@ -216,11 +264,11 @@ export class Offering {
     this.cage = new THREE.Mesh(hoop(), iron); // ringen
     this.cage.frustumCulled = false;
     this.cage.add(look.billboards([{ place: [0, 0.6, 0, 0], size: [4.2, 4.2], tint: [0.55, 0.48, 0.34, 3] }], look.halo()));
-    // Tre kjettinger fra ringen og opp dit de møtes, og én videre opp i mørket. De tre strekker seg når hun synker.
+    // Tre kjettinger fra ringen og opp til hjulet. De strekker seg når hun synker.
     this.reach = TOP - HANGS[0];
     const lines = AROUND.flatMap((a) => links(0, 0, 0, Math.hypot(this.reach, HOOP - 0.12)).map((g) => g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, V(-(HOOP - 0.12) * Math.sin(a), this.reach, -(HOOP - 0.12) * Math.cos(a)).normalize())).translate(HOOP * Math.sin(a), 0, HOOP * Math.cos(a))));
     this.lines = new THREE.Mesh(look.join(lines), iron);
-    this.stem = new THREE.Mesh(look.join([...links(0, 0, 0.1, LONG, 0.08), new THREE.TorusGeometry(0.16, 0.05, 8, 18).rotateX(Math.PI / 2)]), iron);
+    this.stem = new THREE.Mesh(rig(), iron);
     this.stem.position.set(X, TOP, Z);
     this.lines.frustumCulled = this.stem.frustumCulled = false;
     this.group.add(this.cage, this.lines, this.stem);

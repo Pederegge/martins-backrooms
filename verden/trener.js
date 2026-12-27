@@ -6,7 +6,7 @@ import { ghost, handShape } from './viserhender.js';
 const STORE = { land: 'chimps.fort', vann: 'chimps.svomt' };
 const HELD = 'chimps.holdt';
 const JUMPED = 'chimps.hoppet';
-const PAUSED = 'chimps.pauset';
+export const PAUSED = 'chimps.pauset';
 const BREAK = 70;      // sekunder du styrer selv før du får vite hvor pausen er
 const RESTS = 0.9;     // sekunder en hånd ligger inntil noe du kan klatre i, før du får se knappen
 const GRIP = 7;        // så lenge står den der
@@ -20,8 +20,8 @@ const FIRST = { land: 5, vann: 2.5 }; // sekunder på bakken eller i vannet før
 const FULL = 0.95;     // da er rytmen god nok
 
 const smooth = THREE.MathUtils.smoothstep;
-const kept = (key) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
-const keep = (key) => { try { localStorage.setItem(key, '1'); } catch { /* da kommer tipset igjen neste gang */ } };
+export const kept = (key) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+export const keep = (key) => { try { localStorage.setItem(key, '1'); } catch { /* da kommer tipset igjen neste gang */ } };
 const known = (key) => kept(STORE[key]);
 
 export class Coach {

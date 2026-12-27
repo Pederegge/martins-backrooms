@@ -19,19 +19,19 @@ window.KAMERA = async ({ w = 1920, h = 804, times = 6, spots = 8, flat = false }
   const flatCam = new THREE.Camera();
   const mat = (uniforms, body, more = {}) => new THREE.ShaderMaterial({ uniforms: { t: { value: null }, ...uniforms }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 u; uniform sampler2D t; ${body}`, depthTest: false, depthWrite: false, ...more });
   // Lyse punkter får styrken sin tilbake, så de blir ovale flekker når de er ute av fokus.
-  const add = mat({ k: { value: 1 / N } }, `uniform float k; void main() { vec3 c = pow(texture2D(t, u).rgb, vec3(2.2)); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * (1.0 + 5.0 * smoothstep(0.72, 1.0, l)) * k, 1.0); }`, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+  const add = mat({ k: { value: 1 / N }, boost: { value: 2 } }, `uniform float k, boost; void main() { vec3 c = pow(texture2D(t, u).rgb, vec3(2.2)); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * (1.0 + boost * smoothstep(0.8, 1.0, l)) * k, 1.0); }`, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
   const bright = mat({}, 'void main() { vec3 c = texture2D(t, u).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(min(c, vec3(6.0)) * smoothstep(0.85, 2.2, l), 1.0); }');
   const smear = mat({ d: { value: new THREE.Vector2() } }, 'uniform vec2 d; void main() { vec3 c = vec3(0.0); float s = 0.0; for (int i = -12; i <= 12; i++) { float f = exp(-float(i * i) / 60.0); c += texture2D(t, u + d * float(i)).rgb * f; s += f; } gl_FragColor = vec4(c / s, 1.0); }');
   const glow = target(w >> 2, h >> 2, { type: THREE.HalfFloatType });
-  const grade = mat({ streak: { value: a.texture }, soft: { value: glow.texture }, dark: { value: 0 }, n: { value: 0 } }, `uniform sampler2D streak, soft; uniform float dark, n;
+  const grade = mat({ streak: { value: a.texture }, soft: { value: glow.texture }, dark: { value: 0 }, n: { value: 0 }, flare: { value: 1 }, light: { value: 1 } }, `uniform sampler2D streak, soft; uniform float dark, n, flare, light;
     float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + n) * 43758.5453); }
     void main() {
       vec2 p = u - 0.5; vec2 q = p * vec2(1.0, 0.42);
       float away = dot(q, q);
       vec2 s = p * (1.0 - 0.035 * away) + 0.5, off = p * 0.0022 * (0.3 + 4.0 * away);
       vec3 c = vec3(texture2D(t, s + off).r, texture2D(t, s).g, texture2D(t, s - off).b);
-      c += texture2D(streak, s).rgb * vec3(0.16, 0.42, 1.0) * 0.55 + texture2D(soft, s).rgb * 0.16;
-      c *= 0.9 * (1.0 - 0.95 * away);
+      c += flare * (texture2D(streak, s).rgb * vec3(0.16, 0.42, 1.0) * 0.55 + texture2D(soft, s).rgb * 0.16);
+      c *= 0.9 * light * (1.0 - 0.95 * away);
       c = mix(c, c * c * (3.0 - 2.0 * min(c, vec3(1.0))), 0.28);
       vec3 over = max(c - 0.7, 0.0); c = min(c, vec3(0.7)) + 0.3 * over / (over + 0.3);
       c = pow(max(c, 0.0), vec3(1.0 / 2.2)) * (1.0 - dark);
@@ -68,6 +68,8 @@ window.KAMERA = async ({ w = 1920, h = 804, times = 6, spots = 8, flat = false }
     for (const [e, eye] of eyes.entries()) {
       const [sx, sy] = spot((i * 5 + k) % N, N);
       const size = shot.lens ?? 0.03;
+      add.uniforms.boost.value = shot.boost ?? 2;
+      Object.assign(grade.uniforms.flare, { value: shot.flare ?? 1 }); Object.assign(grade.uniforms.light, { value: shot.light ?? 1 });
       const [ox, oy] = [sx * size + (flat ? 0 : eye * apart * 0.5), sy * size];
       cam.updateProjectionMatrix();
       const m = cam.projectionMatrix.elements;
@@ -78,7 +80,6 @@ window.KAMERA = async ({ w = 1920, h = 804, times = 6, spots = 8, flat = false }
       cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
       cam.matrixWorldAutoUpdate = cam.matrixAutoUpdate = false;
       r.setRenderTarget(one); r.clear(); T.render(scene, cam);
-      if (window.FEILSOK) { const px = new Uint8Array(w * h * 4); r.readRenderTargetPixels(one, 0, 0, w, h, px); console.error('one', px.reduce((s, v) => s + v, 0) / px.length, cam.position.toArray().join(), lens.aim.toArray().join(), deep); window.FEILSOK--; }
       pass(add, one, sums[e], i === 0);
     }
     cam.matrixWorldAutoUpdate = cam.matrixAutoUpdate = true;

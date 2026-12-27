@@ -10,8 +10,8 @@ const TOP = `
 
 export const FILMS = {
   hentet: { jungle: true, begin: TOP, list: [
-    { fov: 34, lens: 0.09, aim: (f, V) => { const c = f.me.chimp; return V(c.x, c.ground + 1.1, c.z); }, ease: 7 },
-    { fov: 40, lens: 0.05 },
+    { fov: 34, lens: 0.07, boost: 0, flare: 0.5, light: 0.85, aim: (f, V) => { const c = f.me.chimp; return V(c.x, c.ground + 1.1, c.z); }, ease: 7 },
+    { fov: 56, lens: 0.015, boost: 0.3, flare: 0.6, light: 0.85, focus: (f, V) => V(56, 48, 37.5) },
   ] },
   arena: { map: 'arena', begin: 'q.finale?.dispose(); q.finale = null; g.trip = null; q.tell();', list: [
     { fov: 40, lens: 0.07, aim: (f, V) => { const c = f.outs[0].chimp; const [s, k] = f.way; return V(c.x + 0.25 * k, c.ground + 1, c.z - 0.25 * s); } },

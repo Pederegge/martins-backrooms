@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { BEACH, BLOCKS, CANS, JETTY, LONG, STATION, STONES, WALL, WIDE, base } from './ruinby.js';
-import { Pile, many } from './ruinlys.js';
+import { Pile, Puffs, many, setMood } from './ruinlys.js';
 import { Titan } from './titan.js';
 import { Taken } from '../monstre/grep.js';
 import { Throwing } from './kast.js';
@@ -285,6 +285,13 @@ export class City {
     this.canMesh.position.copy(this.canAt);
     this.canMesh.rotation.set(0.2, 1, 0.12);
     this.canGlow = look.billboards([{ place: [x, this.canAt.y + 0.3, z, 0], size: [2.6, 2.6], tint: [2, 0.6, 0.2, 0] }], look.halo());
+    // Et nødbluss står og brenner ved kannen. Den røde røyken går høyt opp over skurene, så du ser den med en gang du er ute av porten.
+    this.flare = new THREE.Group();
+    const spark = look.billboards([[0.35, 0.7, [3, 0.7, 0.3]], [0.5, 3.4, [0.9, 0.12, 0.05]]].map(([up, size, tint]) => ({ place: [x + 0.55, this.canAt.y + up, z + 0.2, 0], size: [size, size], tint: [...tint, 0] })), look.halo());
+    spark.renderOrder = 3;
+    this.smoke = new Puffs(look.shared.uNoise, 60, [1, 0.05, 0.03]);
+    this.flare.add(spark, this.smoke.mesh);
+    this.group.add(this.flare);
     this.boatGlow = look.billboards([{ place: [MOORED.x, 0.9, MOORED.z, 0], size: [3.4, 3.4], tint: [0.4, 1.6, 0.8, 0] }], look.halo());
     this.canGlow.renderOrder = this.boatGlow.renderOrder = 3; // etter sjøen
     this.group.add(this.canMesh, this.canGlow, this.boatGlow);
@@ -293,7 +300,7 @@ export class City {
   }
 
   showCan() {
-    this.canGlow.visible = this.can === 'ligger' && this.stage === 'strand';
+    this.canGlow.visible = this.flare.visible = this.can === 'ligger' && this.stage === 'strand';
     this.boatGlow.visible = this.can === 'med';
     if (this.can === 'ligger') { this.canMesh.position.copy(this.canAt); this.canMesh.rotation.set(0.2, 1, 0.12); }
   }
@@ -554,7 +561,7 @@ export class City {
     }
   }
 
-  // Uti sjøen: bølgene skvulper rundt deg når du går, og når det blir for dypt, sier Mango hvorfor du ikke kommer lenger.
+  // Uti sjøen: bølgene skvulper rundt deg når du går. Lenger ute svømmer du, og ytterst bærer en strøm deg rolig inn igjen.
   bathe(delta, head) {
     const { game, bane } = this;
     const before = this.waded ?? { x: head.x, z: head.z, far: 0 };
@@ -564,12 +571,27 @@ export class City {
     if (tide === null || game.low > tide - 0.05) return;
     if (far > 0.75) { this.waded.far = 0; game.water.splash(game, head.x + 0.3 * game.forward.x, tide, head.z + 0.3 * game.forward.z, 0.16); }
     this.deep = Math.max(0, (this.deep ?? 0) - delta);
-    if (head.z < 10.7 && !this.deep) { this.deep = 25; game.say('Too deep!\nTake the boat.', 3); }
+    if (head.z > 4.4 || !game.swims) return;
+    game.body.position.z += 1.9 * delta * THREE.MathUtils.smoothstep(4.4 - head.z, 0, 1.8);
+    if (head.z < 3.4 && !this.deep) { this.deep = 25; game.say('Too far!\nTake the boat.', 3); }
+  }
+
+  // Røyken fra blusset ved kannen, så lenge den ligger der.
+  signal(delta) {
+    if (!this.flare.visible) return;
+    this.fume = (this.fume ?? 0) - delta;
+    if (this.fume > 0) return;
+    this.fume = 0.1;
+    const { x, y, z } = this.canAt;
+    this.smoke.puff(x + 0.55 + (Math.random() - 0.5) * 0.3, y + 0.5, z + 0.2, 2.1, 5.8, 1 + Math.random(), 4 + 15 * Math.random(), 0.6 * (Math.random() - 0.5));
   }
 
   beach(delta, head) {
     const { game } = this;
+    this.signal(delta);
     this.bathe(delta, head);
+    // Under vann er sjøen grønn og tett, og ikke som lufta over.
+    if (game.under !== this.dived) { this.dived = game.under; setMood(this.dived ? 'dykk' : 'by'); }
     if (this.can === 'ligger') {
       const hands = Object.values(game.hands());
       const near = Math.hypot(this.canAt.x - head.x, this.canAt.z - head.z) < 1.4 && Math.abs(this.canAt.y - head.y) < 2; // også når du står oppå kisten ved siden av
@@ -600,10 +622,11 @@ export class City {
     const { game, quest } = this;
     if (game.trip) return;
     this.stage = 'båt';
+    if (this.dived) { this.dived = false; setMood('by'); }
     this.titan.hide();
     this.throwing.drop();
     this.sheathe();
-    this.canMesh.visible = this.canGlow.visible = this.boatGlow.visible = false;
+    this.canMesh.visible = this.canGlow.visible = this.flare.visible = this.boatGlow.visible = false;
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     // Byen er unnagjort, og turen over havet får sin egen klokke.
     if (quest.tempo.key === quest.bane.key) quest.tempo.finish();

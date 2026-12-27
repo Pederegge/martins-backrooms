@@ -16,7 +16,7 @@ if (!film) throw new Error(`Kjenner bare ${Object.keys(FILMS)}`);
 const draft = more.includes('--prov');
 const most = more.includes('--sek') ? +more[more.indexOf('--sek') + 1] : 90;
 const every = more.includes('--hver') ? +more[more.indexOf('--hver') + 1] : 1; // bare hvert så mange bilder lagres, for å se fort over
-const [w, h, times, spots] = draft ? [768, 322, 2, 6] : [1920, 804, 6, 10];
+const [w, h, times, spots] = draft ? [768, 322, 2, 6] : [1920, 804, 8, 12];
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const GPU = process.env.ANGLE ?? (process.platform === 'darwin' ? 'metal' : 'swiftshader');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary', '.png': 'image/png', '.woff2': 'font/woff2', '.css': 'text/css' };
@@ -37,8 +37,7 @@ await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'opptak-'));
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`, `--use-angle=${GPU}`, ...(GPU === 'swiftshader' ? ['--enable-unsafe-swiftshader', '--no-sandbox'] : ['--ignore-gpu-blocklist']), '--mute-audio', '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--window-size=960,402', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-let end = () => {};
-process.on('exit', () => { chrome.kill(); fs.rmSync(home, { recursive: true, force: true }); end(); });
+process.on('exit', () => { chrome.kill('SIGKILL'); try { fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { console.log('Slett gjerne', home); } });
 const port = await new Promise((ok, no) => { let text = ''; chrome.stderr.on('data', (b) => { text += b; const m = text.match(/ws:\/\/[^:]+:(\d+)/); if (m) ok(m[1]); }); chrome.on('exit', () => no(new Error(`Chrome startet ikke:\n${text}`))); });
 const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
 const socket = new WebSocket(page.webSocketDebuggerUrl);
@@ -68,7 +67,7 @@ await until('window.T?.game?.running && T.game.quest');
 console.log(await ev(`(() => { const gl = T.game.renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'ukjent skjermkort'; })()`));
 const shots = film.list.map((s) => `{ ${Object.entries(s).map(([k, v]) => `${k}: ${v}`).join(', ')} }`).join(', ');
 await ev(`(async () => { const g = T.game, q = g.quest; const real = (ms) => new Promise((ok) => { const from = T.real(); const look = () => (T.real() - from > ms ? ok() : requestAnimationFrame(look)); look(); });
-  await T.run(1); window.FEILSOK = ${+(process.env.FEILSOK ?? 0)}; window.SHOTS = { list: [${shots}] }; ${film.begin}; await real(2500); SHOTS.total = g.quest.finale.shots.length; window.TAKE = await KAMERA(${JSON.stringify({ w, h, times, spots, flat: draft })}); })()`);
+  await T.run(1); window.SHOTS = { list: [${shots}] }; ${film.begin}; await real(2500); SHOTS.total = g.quest.finale.shots.length; window.TAKE = await KAMERA(${JSON.stringify({ w, h, times, spots, flat: draft })}); })()`);
 
 fs.mkdirSync(dir, { recursive: true });
 const file = path.join(dir, `${name}.webm`);

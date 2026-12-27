@@ -34,6 +34,7 @@ import { PictureStore } from './bildelager.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
+const RAISED = 0.55;                  // i brillene står teksten så mye nærmere midten av blikket enn på skjerm (Peder 27.12.2026: den var for langt nede)
 export const EYES = 0.75;            // så høyt over bakken er øynene. Du har ikke bein, så kroppen ligger på gulvet
 const CREEP = 1.8;            // farten med styrespaken i VR. Det er fortere å bruke armene
 // Slik kjennes det å ta i forskjellige ting: hvor hardt støtet er, og hvor lenge det varer. Hardt er kort, mykt er langt.
@@ -784,7 +785,8 @@ export class Game {
     const fights = this.quest?.fight?.state === 'slag';
     const aside = this.wordsAside; // [til siden, ned], når noe annet skal være midt i bildet
     const spot = this.spot ??= new THREE.Vector2(0, -0.28);
-    const [x, y] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
+    const [x, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
+    const y = this.inVR && low < 0 ? low * RAISED : low;
     if (aside || spot.x) spot.set(THREE.MathUtils.damp(spot.x, x, 9, delta), THREE.MathUtils.damp(spot.y, y, 9, delta)); else spot.set(x, y);
     if (fights || Math.abs(spot.x - x) < 0.01) spot.set(x, y);
     this.note.position.set(spot.x, spot.y, -1.5).applyQuaternion(this.note.quaternion);

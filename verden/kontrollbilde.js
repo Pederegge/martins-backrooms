@@ -22,7 +22,7 @@ const KEYS = [
 const TYPED = [['W A S D', 'Walk. Tap SHIFT to run'], ['ARROWS', 'Look, or use the trackpad'], ['SPACE', 'Jump and climb'], ['CLICK', 'Shoot. Hold for a big shot'], ['E', 'Hit, hold and eat'], ['Q', 'Shield'], ['F', 'Use power. G: next power'], ['C', 'Duck'], ['B', 'Swap ammo. Z: reload'], ['P', 'Pause']];
 
 let picture = null;
-const fetchPicture = () => (picture ??= new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = new URL('./bilder/kontrollere.webp', import.meta.url).href; }));
+export const fetchPicture = () => (picture ??= new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = new URL('./bilder/kontrollere.webp', import.meta.url).href; }));
 
 export class KeySheet {
   constructor() {
