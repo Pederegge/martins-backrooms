@@ -170,6 +170,12 @@ export function banana(pile, matrix, tint = [2.1, 1.5, 0.22]) {
 // En kniv, et blad eller et skaft fra a til b, langs z.
 const long = (p, at, a, b, r, tint, end) => p.add(new THREE.CylinderGeometry(end ?? r, r, a - b, 10).rotateX(-Math.PI / 2), at.clone().multiply(M().makeTranslation(0, 0, (a + b) / 2)), tint);
 
+const cells = (p, tint) => {
+  for (const [x, z] of [[-0.12, 0.03], [0.12, 0.03], [0, -0.09]]) {
+    p.tube([x, -0.1, z], [x, 0.14, z], 0.062, tint, 14);
+    for (const y of [-0.12, 0.16]) p.tube([x, y - 0.025, z], [x, y + 0.025, z], 0.072, [0.35, 0.37, 0.42], 14);
+  }
+};
 export const SHAPES = {
   // En ammokasse med tre lysende patroner.
   ammo: (p) => {
@@ -177,6 +183,10 @@ export const SHAPES = {
     p.box([0, 0.085, 0], [0.37, 0.04, 0.25], { tint: [0.24, 0.42, 0.5], scale: 0.4 });
     for (const x of [-0.1, 0, 0.1]) { p.tube([x, 0.09, 0], [x, 0.2, 0], 0.036, [0.5, 1.6, 2.6], 10); p.add(new THREE.SphereGeometry(0.036, 10, 6), M().makeTranslation(x, 0.2, 0), [0.9, 2.2, 3]); }
   },
+  // Patronene med ild, strøm og syre, på skytebanen.
+  ild: (p) => cells(p, [3.2, 0.9, 0.12]),
+  strom: (p) => cells(p, [1.5, 0.8, 3.4]),
+  syre: (p) => cells(p, [0.7, 2.8, 0.3]),
   nuts: (p) => { for (const [x, y, z] of [[-0.1, -0.06, 0.04], [0.11, -0.06, 0.02], [0, 0.11, 0]]) { p.add(nut(), M().makeTranslation(x, y, z), [0.85, 0.5, 0.27], 0.4); p.tube([x, y + 0.1, z], [x + 0.03, y + 0.18, z], 0.014, [2, 1.6, 1], 6); p.add(new THREE.SphereGeometry(0.026, 7, 5), M().makeTranslation(x + 0.03, y + 0.19, z), [3.4, 1.2, 0.25]); } },
   bananas: (p) => { for (const a of [-0.5, 0, 0.5]) banana(p, M().makeRotationY(a).multiply(M().makeRotationX(0.5 * a)).multiply(M().makeTranslation(0, 0.05 * Math.cos(a), 0.05 * a))); },
   bazooka: (p) => {
@@ -247,7 +257,7 @@ export const SHAPES = {
   },
   gull: (p) => goldNut(p, M().makeScale(1.35, 1.35, 1.35), [1.35, 0.72, 0.07]),
 };
-const HALO = { ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08], pines: [0.65, 0.42, 0.05], spears: [0.15, 0.55, 0.6], sword: [0.15, 0.5, 0.85], hammer: [0.8, 0.1, 0.08], bow: [0.75, 0.28, 0.05], shield: [0.3, 0.42, 0.65] };
+const HALO = { ild: [0.8, 0.25, 0.05], strom: [0.4, 0.2, 0.9], syre: [0.2, 0.7, 0.1], ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08], pines: [0.65, 0.42, 0.05], spears: [0.15, 0.55, 0.6], sword: [0.15, 0.5, 0.85], hammer: [0.8, 0.1, 0.08], bow: [0.75, 0.28, 0.05], shield: [0.3, 0.42, 0.65] };
 // Høye ting må stå litt annerledes over gulvet enn de små.
 const STANDS = { hammer: [0.2, 0.62], sword: [0.36, 1.05], bow: [0.55, 0.9], spears: [0.62, 0.8], shield: [0.55, 1.05] };
 
