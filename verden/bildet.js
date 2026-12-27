@@ -1,16 +1,11 @@
-// Bildet av de fire i lobbyen. Det henger der når du har vært hjemme. Den som mangler, er bare en skygge, og roper svakt når du står foran.
-// Rammen er av tre. Har du kommet hjem med alle uten at noen gikk tapt, er den av gull.
+// Bildet av de fire i lobbyen. Det henger der når du har vært hjemme.
 import * as THREE from 'three';
-import { FRIENDS } from './apeliv.js';
-import { gap } from './smaatt.js';
 
 const [WIDE, HIGH] = [1.36, 0.86];     // med rammen, i meter
 const [W, H, EDGE] = [1024, 648, 46];  // og i punkter
 const SHEET = new URL('./bilder/gjengen-1.webp', import.meta.url).href; // laget av verktoy/gjengen.cjs
 // Hvem som står hvor, bakerst først: ruta i arket, midten, bunnen og størrelsen. Den siste i arket er deg.
 const CREW = [[0, 400, 596, 620], [1, 680, 610, 500], [3, 215, 622, 470], [2, 515, 634, 370]];
-const [NEAR, EVERY] = [2.4, [7, 13]];  // så nær må du stå for å høre den som mangler, og sekunder mellom hver gang
-const VOICE = ['apeop-bo', 'apeop-kiki', 'apeop-pip'];
 
 function backdrop(pen) {
   const sky = pen.createLinearGradient(0, 0, 0, H);
@@ -35,10 +30,10 @@ function backdrop(pen) {
   }
 }
 
-function frame(pen, gold) {
-  const [light, middle, dark] = gold ? ['#fff0b0', '#e2a82c', '#8a5a10'] : ['#a87c4c', '#74502f', '#3d2817'];
+function frame(pen) {
+  const [light, middle, dark] = ['#fff0b0', '#e2a82c', '#8a5a10'];
   const g = pen.createLinearGradient(0, 0, W, H);
-  for (const [t, c] of [[0, light], [0.3, middle], [0.55, gold ? '#fbd873' : middle], [1, dark]]) g.addColorStop(t, c);
+  for (const [t, c] of [[0, light], [0.3, middle], [0.55, '#fbd873'], [1, dark]]) g.addColorStop(t, c);
   pen.fillStyle = g;
   pen.beginPath();
   pen.rect(0, 0, W, H);
@@ -53,54 +48,32 @@ function frame(pen, gold) {
 
 export class Portrait {
   // parent er stedet på veggen, og z peker ut i rommet.
-  constructor(game, parent, { lost, gold }) {
-    Object.assign(this, { game, lost, wait: 2 });
+  constructor(parent) {
     const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
     const pen = canvas.getContext('2d');
     backdrop(pen);
-    frame(pen, gold);
+    frame(pen);
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.anisotropy = 8;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, HIGH), new THREE.MeshBasicMaterial({ map: this.map, color: 0xd8d8d8 }));
     parent.add(this.mesh);
-    if (lost.length) game.sound?.prepare?.(...lost.map((id) => VOICE[id]));
     const sheet = new Image();
-    sheet.onload = () => { if (!this.gone) { this.draw(pen, sheet, gold); this.map.needsUpdate = true; } };
+    sheet.onload = () => { if (!this.gone) { this.draw(pen, sheet); this.map.needsUpdate = true; } };
     sheet.src = SHEET;
   }
 
-  draw(pen, sheet, gold) {
+  draw(pen, sheet) {
     backdrop(pen);
     const cell = sheet.width / 2;
     const one = Object.assign(document.createElement('canvas'), { width: cell, height: cell });
     const ink = one.getContext('2d');
     for (const [i, x, y, size] of CREW) {
-      ink.globalCompositeOperation = 'source-over';
       ink.clearRect(0, 0, cell, cell);
       ink.drawImage(sheet, (i % 2) * cell, Math.floor(i / 2) * cell, cell, cell, 0, 0, cell, cell);
-      const gone = this.lost.includes(FRIENDS[i]?.id);
-      if (gone) {
-        ink.globalCompositeOperation = 'source-in';
-        ink.fillStyle = '#16202b';
-        ink.fillRect(0, 0, cell, cell);
-      }
-      pen.globalAlpha = gone ? 0.72 : 1;
       pen.drawImage(one, x - size / 2, y - size * 0.93, size, size);
     }
-    pen.globalAlpha = 1;
-    frame(pen, gold);
-  }
-
-  update(delta) {
-    if (!this.lost.length) return;
-    const at = this.mesh.getWorldPosition(new THREE.Vector3());
-    if (gap(at, this.game.head) > NEAR) return;
-    this.wait -= delta;
-    if (this.wait > 0) return;
-    this.wait = EVERY[0] + (EVERY[1] - EVERY[0]) * Math.random();
-    this.turn = ((this.turn ?? -1) + 1) % this.lost.length;
-    this.game.sound?.from(VOICE[this.lost[this.turn]], at.toArray(), { level: 0.3, rate: 0.92, reach: 4 });
+    frame(pen);
   }
 
   dispose() { this.gone = true; this.map.dispose(); }
