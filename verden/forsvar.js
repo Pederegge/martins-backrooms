@@ -91,9 +91,9 @@ const [UP, SIDE, AHEAD] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0
 
 export class Defence {
   // purse er { bananas }, og boost er det forbedringene ganger med.
-  constructor(chapter, { horde, purse, boost }) {
+  constructor(chapter, { horde, purse, boost, net = null }) {
     const { game, bane } = chapter;
-    Object.assign(this, { chapter, game, bane, horde, purse, boost, time: 0, eyed: null });
+    Object.assign(this, { chapter, game, bane, horde, purse, boost, net, time: 0, eyed: null });
     this.group = new THREE.Group();
     chapter.group.add(this.group);
     const material = rich(gritMany(bane.scenery.plank, { pale: 0.84, bright: 3.1 }), { relief: 0.02, moss: 0.03, worn: 0.2 });
@@ -136,18 +136,38 @@ export class Defence {
     return [{ name: g.name, note: `Make level ${s.level + 1}`, art: 'up', price, can: price <= bananas }];
   }
 
+  // Plassen slik den er hos den som leder.
+  set(i, kind, level, health) {
+    const s = this.slots[i];
+    if (!s || (kind !== null && (!Object.hasOwn(GEAR, kind) || Boolean(GEAR[kind].path) !== s.path)) || !Number.isInteger(level) || level < 0 || level > LEVELS || !Number.isFinite(health)) return;
+    const news = kind && (kind !== s.kind || level > s.level);
+    const fell = s.kind === 'wall' && kind === 'wall' && s.health > 0 && health <= 0;
+    if (kind === 'wall' && health < s.health) s.hit = this.time;
+    Object.assign(s, { kind, level, health });
+    if (news) this.stands(s);
+    if (fell) this.falls(s);
+  }
+
   // Svarer ja når det ble kjøpt.
   buy(s, card) {
     const { game } = this;
     if (!card.can) { game.sound?.once('knapp'); if (card.price) this.chapter.marks.show(v.set(s.x, s.y + 1, s.z), 'More bananas!', '#ff9a7a', game.head); return false; }
+    if (this.net?.asks('kjop', { n: this.slots.indexOf(s), k: card.key ?? null })) return true;
     this.purse.bananas -= card.price;
     if (s.kind) s.level++; else { s.kind = card.key; s.level = 1; s.wait = 0.6; }
     s.health = s.kind === 'wall' ? this.power(s) : 0;
+    this.stands(s);
+    if (this.net) this.net.stated = 0; // si fra med en gang
+    return true;
+  }
+
+  // Noe nytt står på plassen.
+  stands(s) {
+    const { game } = this;
     s.born = this.time;
     game.sound?.from('kokos', [s.x, s.y + 0.5, s.z], { level: 1.2, rate: 0.75 + 0.15 * s.level, reach: 9 });
     game.sound?.once('ping');
     game.world.puffs?.ring(s.x, s.y + 0.1, s.z, 1.1, { many: 7, size: 0.5, seconds: 0.9, up: 0.4 });
-    return true;
   }
 
   // Plassen du ser på, eller den du står ved.
@@ -183,6 +203,11 @@ export class Defence {
     s.health -= much;
     game.sound?.from('knirk', [s.x, s.y + 0.8, s.z], { level: 0.9, rate: 0.8 + 0.3 * Math.random(), reach: 8 });
     if (s.health > 0) return;
+    this.falls(s);
+  }
+
+  falls(s) {
+    const { game } = this;
     game.sound?.from('kroppsfall', [s.x, s.y + 0.5, s.z], { level: 1.2, rate: 0.8, reach: 9 });
     game.world.puffs?.ring(s.x, s.y + 0.3, s.z, 1.5, { many: 8, size: 0.6, seconds: 1, up: 0.5 });
     this.chapter.marks.show(v.set(s.x, s.y + 1.4, s.z), 'Wall down!', '#ff9a7a', game.head);
@@ -203,12 +228,14 @@ export class Defence {
     return best?.l ?? null;
   }
 
-  pull(l) {
+  // tells er usant når det var en venn som dro.
+  pull(l, tells = true) {
     const { game } = this;
     if (l.state !== 'klar') return false;
+    if (tells) this.net?.all('tau', { n: l.n });
     Object.assign(l, { state: 'faller', time: 0, hits: new Set(), pulled: this.time });
     game.sound?.from('knirk', [l.spot.x, l.y + 3, l.spot.z], { level: 1.2, rate: 1.3, reach: 10 });
-    game.shudder?.(0.9, 120);
+    if (tells) game.shudder?.(0.9, 120);
     return true;
   }
 
