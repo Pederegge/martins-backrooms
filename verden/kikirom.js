@@ -138,7 +138,7 @@ export class KikiRoom {
     for (const [when, text, what, act] of GLAD) if (this.step === 'møter' && (now(when) || (!when && !before))) { talk(game, kiki, text, what); this.act = act; kiki.leave(); }
     if (this.step === 'møter' && now(1.3)) game.sound.from('venn-kiki-latter1', kiki.at(0, 0.8, 0).toArray(), { level: 1.2, reach: 5 });
     if (this.step === 'møter' && now(3.6)) copies.friends.mates.find((m) => m.id === 2)?.begin('hop', { length: 1.6 });
-    if (this.step === 'møter' && t > READY) { this.go('klar'); game.say(game.inVR ? 'Hold the plate.\nGet her out!' : 'Look at the plate.\nHold Enter!', 4); }
+    if (this.step === 'møter' && t > READY) { this.go('klar'); game.say(game.inVR ? 'Hold the plate.\nGet her out!' : 'Look at the plate.\nHold E!', 4); }
     kiki.update(delta, head, { x: kiki.x, z: kiki.z, act: this.act, more: this.act === 'clap' ? { times: 6 } : {} });
     if (this.step === 'klar' && pressed(delta, game, this.button, game.hands())) this.alarm();
   }

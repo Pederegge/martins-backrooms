@@ -291,7 +291,7 @@ export class Use {
     }
     if (!game.inVR) game.low += (resting.y - game.camera.position.y - game.low) * Math.min(1, delta * 6);
     if (went < 0.6) return;
-    const walks = game.inVR ? game.byStick || Math.hypot(game.head.x - resting.x, game.head.z - resting.z) > 1.1 : ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'KeyV'].some((c) => game.keys.has(c));
+    const walks = game.inVR ? game.byStick || Math.hypot(game.head.x - resting.x, game.head.z - resting.z) > 1.1 : ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyV'].some((c) => game.keys.has(c));
     if (walks) this.getUp();
   }
 

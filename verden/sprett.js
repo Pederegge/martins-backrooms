@@ -123,7 +123,7 @@ export class Bounce {
     this.streak = aloft < WAIT ? Math.min(MOST, this.streak + 1) : 0;
     const pushed = clamp((this.push - 1.5) / 2.5, 0, 1);
     let up = clamp(this.sink * KEEP + 3.2 + STREAK * this.streak + PUSH * pushed, LOWEST, HIGHEST);
-    const stick = game.inVR ? game.byStick : game.keys.has('KeyW') || game.keys.has('ArrowUp');
+    const stick = game.inVR ? game.byStick : game.keys.has('KeyW');
     const keen = this.drift.length() > DRIFT || stick || this.pull > 2;
     const way = this.drift.clone();
     if (keen) {

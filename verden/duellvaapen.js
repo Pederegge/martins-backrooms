@@ -1,6 +1,7 @@
 // Våpnene i modusen der alle er mot alle: det du kaster, rakettene, banhammeren, og hva du har i høyre hånd akkurat nå.
 // Pistolen er alltid i venstre hånd. Alt annet du finner, bærer du med deg til du blir dunket, og A bytter hva høyre hånd holder.
 // Sverdet, buen, skjoldet og pistolen er de samme som i resten av spillet. Her bestemmes det bare når du har dem, og hva de gjør med de andre apene.
+import { notches } from './tastatur.js';
 import * as THREE from 'three';
 import { Bazooka } from './bazooka.js';
 import { SHAPES, lightAt, lit } from './duellting.js';
@@ -367,7 +368,7 @@ export class Arsenal {
     const { bow } = range.game;
     this.bang = bow.onBang;
     bow.onBang = (at) => range.blow(at.clone(), 'pil', 'you');
-    this.wheel = (e) => { if (document.pointerLockElement) this.step(Math.sign(e.deltaY) || 1); };
+    this.wheel = notches((d) => { if (document.pointerLockElement) this.step(d); });
     this.key = (e) => { const n = /^Digit([1-7])$/.exec(e.code)?.[1]; if (n && !e.repeat) this.pick(ITEMS[n - 1]); };
     addEventListener('wheel', this.wheel, { passive: true });
     addEventListener('keydown', this.key);
