@@ -76,6 +76,7 @@ export function readTrip(single = false, store = storeOf(single)) {
 export function madeIt() {
   through('romskip');
   write(HOME, true);
+  freeMango(); // fortsatte du en gammel tur, var buret satt opp igjen da spillet åpnet
   dropTrip();
 }
 

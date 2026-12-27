@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { tell, telling } from './fortell.js';
 import { MangoCage } from './mangobur.js';
+import { HomeTour, showsHome } from './hjemvisning.js';
+import { freeMango, wasHome } from './lagret.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
 import { lying } from './pynt.js';
 import { gap } from './smaatt.js';
@@ -32,11 +34,24 @@ export class StartWay {
     this.shine = shineAround([at.x, at.y, at.z, 0.3], 0.02, [0.95, 0.66, 0.24], { rays: rays(), pool: pool(), specks: specks() });
     quest.group.add(this.shine);
     this.cage = quest.game.mate?.caged ? new MangoCage(quest) : null;
+    this.home = !this.cage && showsHome() ? new HomeTour(quest) : null;
     this.thick = quest.field?.material.uniforms.uStrength.value ?? 0.55;
     this.first = Boolean(quest.dusk || this.cage);
     if (this.first) this.leave();
     if (this.cage) this.flower.visible = this.gleam.visible = false; // det er ingenting å se bak feltet
     if (this.first) { this.shine.visible = false; this.thin(true); }
+  }
+
+  // Historien er fullført, og du er her for å gjøre noe annet: Mango er fri, og det er ingen blomst og ikke noe stengt felt i døra.
+  release() {
+    if (!this.cage) return;
+    freeMango();
+    this.cage.dispose();
+    this.cage = null;
+    this.thin(false);
+    this.lobby.pals?.load().catch((error) => { console.error(error); }); // og vennene er her igjen
+    for (const o of [this.flower, this.gleam]) o?.removeFromParent();
+    Object.assign(this, { flower: null, gleam: null, first: false, home: showsHome() ? new HomeTour(this.quest) : null });
   }
 
   // Blomsten hennes, i et svakt, varmt skjær på gulvet.
@@ -69,18 +84,20 @@ export class StartWay {
   update(delta) {
     const { game, lobby, quest } = this;
     this.cage?.update(delta);
+    this.home?.update(delta);
     if (this.done) { if (this.flower) this.explain(delta); return; }
     this.kiki?.update(delta);
-    if (this.kiki?.over) { this.kiki.dispose(); this.kiki = null; game.wordsAside = undefined; game.say('Follow her!', 4); this.followed = true; }
+    if (this.kiki?.over) { this.kiki.dispose(); this.kiki = null; game.wordsAside = undefined; tell(game, 'etter'); this.followed = true; }
     if (lobby.where() === 'ute' || quest.carried.size) { this.finish(); return; }
     if (this.cage && !this.cage.opened) return; // Mango har ikke vist deg døra ennå
+    if (this.home && !this.home.over) return; // og nå viser den deg det du har åpnet
     if (this.first && !this.kiki && !this.followed && !game.trip && !quest.finale && gap(game.head, this.door) < SEES) { this.kiki = new DraggedOut(quest); game.beckon = null; game.wordsAside = game.inVR ? CORNER : ACROSS; }
     if (this.flower) this.flower.visible = this.gleam.visible = true;
     this.shine.visible = !this.first || Boolean(this.followed); // lyset ville ha dekket Kiki
     this.time += delta;
     if (this.points > 0 && (this.points -= delta) <= 0) game.beckon = null;
     if (game.seated) return;
-    if (this.time > REMINDS[this.told] && !game.note.visible) { this.told++; this.points = POINTS; game.beckon = this.door; game.say(this.followed ? 'They took Kiki!\nOut that door!' : 'Our friends are out there!\nOut that door!', 5); }
+    if (this.time > REMINDS[this.told] && !game.note.visible) { this.told++; this.points = POINTS; game.beckon = this.door; game.say(wasHome() && !this.first ? 'Play the story again?\nOut that door!' : this.followed ? 'They took Kiki!\nOut that door!' : 'Our friends are out there!\nOut that door!', 5); }
     this.wait -= delta;
     if (this.wait > 0 || this.kiki) return;
     this.wait = EVERY[0] + (EVERY[1] - EVERY[0]) * Math.random();
@@ -122,6 +139,7 @@ export class StartWay {
   }
 
   dispose() {
+    this.home?.dispose();
     if (!this.done) this.dim();
     this.done = true;
     this.cage?.dispose();

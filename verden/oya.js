@@ -10,7 +10,7 @@ import { place } from './ruinby.js';
 import { boatModel } from './baat.js';
 import { loadFoam } from './bolger.js';
 import { Sea, boat, wet, wild } from './sjo.js';
-import { ACROSS, buildWalls, wallsOf } from './leir.js';
+import { ACROSS, buildWalls, spikes, wallsOf } from './leir.js';
 import { CAGE } from './bur.js';
 import { Fires } from './bakkelys.js';
 import { Things, loadThings, plant } from './uteting.js';
@@ -26,8 +26,9 @@ export const ROUTES = [
   [[21.4, 39.9], [21.4, 31.9], [32.7, 31.9], [32.7, 39.9]],
   [[45.4, 39.5], [45.4, 31.9], [35.9, 31.9], [35.9, 39.5]],
   [[17.8, 28.6], [28.3, 28.6], [28.3, 21.6], [17.8, 21.6]],
-  [[33.4, 21.4], [44.3, 21.4], [44.3, 28.6], [33.4, 28.6]],
+  [[33.4, 21.4], [44.3, 21.4], [44.3, 28.6], [46.2, 28.7], [33.4, 28.6]],
   [[22.5, 17.7], [33, 15.6], [43.5, 17.7], [33, 15.6]],
+  [[20.4, 43.5], [31.5, 43.6], [44.6, 43.8], [31.5, 43.6]], // utenfor gjerdet, fram og tilbake forbi begge portene
 ];
 // Lyskasterne: der tårnet står, og stedene lyset går mellom.
 export const LAMPS = [
@@ -38,10 +39,11 @@ export const LAMPS = [
 // Piggtråden mellom stranden og leiren. Gjennom den ser du hvor vaktene går før du sniker deg inn. gaps er åpningene, i meter.
 export const FENCES = [{ z: 42, gaps: [[18, 22], [42, 46]] }];
 // Murene og piggtråden med låste porter i, fra stranden og oppover. high er hvor høye portene er.
-export const LINES = [{ ...FENCES[0], high: 1.95 }, ...ACROSS.map((a) => ({ ...a, high: 2.6 }))];
+const WIRES = [0.35, 0.75, 1.15, 1.55, 1.95, 2.3]; // trådene i gjerdet, i meter over bakken
+export const LINES = [{ ...FENCES[0], high: 2.7 }, ...ACROSS.map((a) => ({ ...a, high: 3.2 }))];
 // Høyt gress du kan gjemme deg i: x, z og radius. Og kasser det går an å stå bak.
 export const GRASS = [[27, 47, 2.1], [48.4, 45.4, 1.6], [17.4, 36.4, 1.7], [49.6, 39, 1.8], [49.4, 32.8, 1.7], [18, 32.2, 1.5], [15.2, 22.2, 1.5], [49.6, 27.8, 1.7], [12.6, 28, 1.6], [20, 14.4, 1.8], [45.6, 14, 1.8]];
-const CRATES = [[25.4, 41.1], [41.4, 41], [32.6, 26.7], [30.4, 18.6], [36.2, 18.6], [33, 18.3], [41.6, 34.8], [24.4, 24.2]];
+const CRATES = [[25.4, 41.1], [41.4, 41], [32.6, 26.7], [30.4, 18.6], [36.2, 18.6], [33, 18.3], [41.6, 34.8], [24.4, 24.2], [25, 50.6], [42, 48]]; // de to siste står på stranden, så du kan vente bak dem til vakten har gått forbi
 // Palmene man kan klatre i: x, z, høyde.
 export const PALMS = [[24, 45, 3.6], [38, 44, 3.9], [19.2, 34.6, 4.2], [51, 36, 4.0], [11.8, 25.6, 4.1], [50.4, 24.6, 4.3], [32.2, 23.6, 4.0], [19.4, 16.4, 3.8]];
 // Buret med vennen din står ett av disse stedene, innerst i leiren: x, z og veien døra vender.
@@ -205,20 +207,26 @@ function camps(pile, timber) {
       const post = open(x + 0.01) || open(x - 0.01);
       if (!post) { last = null; continue; }
       const lean = 0.08 * Math.sin(x * 3 + f.z);
-      timber.box([x, y(x, f.z) + 0.6, f.z], [0.1, 1.5, 0.1], { tint: wood, skew: 0.1, seed: x, turn: new THREE.Matrix4().makeRotationZ(lean) });
+      timber.box([x, y(x, f.z) + 1.2, f.z], [0.12, 2.7, 0.12], { tint: wood, skew: 0.1, seed: x, turn: new THREE.Matrix4().makeRotationZ(lean) });
       if (last !== null && open(x - 1)) {
-        for (const h of [0.35, 0.75, 1.15]) {
+        for (const h of WIRES) {
           const [a, m, b] = [[last, y(last, f.z) + h, f.z], [x - 1, y(x - 1, f.z) + h - 0.05, f.z + 0.03], [x, y(x, f.z) + h, f.z]];
           pile.rod(a, m, 0.012, wire, 3);
           pile.rod(m, b, 0.012, wire, 3);
           for (let k = 0; k < 4; k++) { const [px, py] = [last + 0.25 + k * 0.5, (k < 2 ? a[1] + (m[1] - a[1]) * (0.25 + 0.5 * k) : m[1] + (b[1] - m[1]) * (0.25 + 0.5 * (k - 2)))]; pile.rod([px - 0.05, py - 0.06, f.z - 0.05], [px + 0.05, py + 0.06, f.z + 0.05], 0.009, wire, 3); }
         }
-        // En løs spiral på toppen.
-        let p = null;
-        for (let k = 0; k <= 14; k++) { const a = (k / 14) * Math.PI * 4; const q = [last + (k / 7), y(last + k / 7, f.z) + 1.42 + 0.17 * Math.cos(a), f.z + 0.17 * Math.sin(a)]; if (p) pile.rod(p, q, 0.01, wire, 3); p = q; }
+        const top = (y(last, f.z) + y(x, f.z)) / 2 + WIRES.at(-1);
+        pile.rod([last, y(last, f.z) + WIRES.at(-1), f.z], [x, y(x, f.z) + WIRES.at(-1), f.z], 0.022, wire, 4);
+        spikes(pile, last, x, f.z, top, x);
       }
       last = x;
     }
+  }
+  // Stolpene portene henger i. På den til venstre står lampa, se porter.js.
+  for (const { z, gaps, high } of LINES) for (const [a, b] of gaps) for (const [x, s] of [[a, -1], [b, 1]]) {
+    const b0 = Math.min(y(a, z), y(b, z), y((a + b) / 2, z));
+    pile.tube([x + s * 0.1, b0 - 0.2, z], [x + s * 0.1, b0 + high + 0.2, z], 0.07, [1.5, 1.0, 0.7], 10);
+    pile.tube([x + s * 0.1, b0 + high + 0.2, z], [x + s * 0.1, b0 + high + (s > 0 ? 0.6 : 0.26), z], 0.07, [1.5, 1.0, 0.7], 10, s > 0 ? 0.004 : 0.09);
   }
   for (const { at: [x, z] } of LAMPS) {
     const b = y(x, z);

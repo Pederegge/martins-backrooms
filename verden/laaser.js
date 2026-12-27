@@ -22,7 +22,7 @@ export const LOCKS = {
   duell: { name: DUEL_NAME, hint: FIRST, first: true },
   overlev: { name: 'Build to survive', hint: 'Tree house: walls and a roof' },
   kokos: { name: 'Coconut throw', hint: FIRST, first: true },
-  ting: { name: 'Be a thing', hint: 'Clap twice at a window face' },
+  ting: { name: 'Be a thing', hint: 'Find the hat in the tall grass' },
   uendelig: { name: 'Endless halls', hint: 'Some yellow walls are fake' },
   bossjakt: { name: 'Boss rush', hint: 'Beat a boss. Not a scratch' },
   sandbox: { name: 'Sandbox', hint: FIRST, first: true },

@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { tell, hush, telling } from './fortell.js';
 import { seenTaken } from './hentet.js';
-import { embrace } from './leder.js';
+import { embrace, waves } from './leder.js';
+import { seatOf } from './sitteplass.js';
 import { gap } from './smaatt.js';
 import { GONG } from './storgong.js';
 import { MAIN } from './toppkart.js';
@@ -27,6 +28,7 @@ export const VIEW = [[54.2, 24.8], [57.9, 24.6], [57, 22.9]]; // der de står i 
 const CAMPFIRE = [[53.4, 51.9], [51.7, 51.2], [53.6, 53.9]]; // og rundt bålet
 const RUN = [3, 5.4];
 const [LOOKS, HUG, LONGEST] = [6, 4.5, 22]; // sekunder i paviljongen før klemmen, så lenge dere har sammen etterpå, og så lenge det varer uansett
+const SETTLES = 1.5;                     // sekunder før de setter seg
 const ROUND = [[56.9, 23.4], [60.6, 26], [57, 21.6]]; // der de står rundt gongen: Bo og Pip til venstre, og Kiki til høyre
 const [ASKS, BOHITS, SWINGS] = [6.5, 24, 1.1]; // så ofte de lokker deg til gongen, når Bo gjør det selv, og sekundene han bruker på slaget
 const [STILL, LIGHT, ASK, RUNS] = [3.4, 5.6, 6.9, 8.6]; // sekunder etter slaget: alt blir stille, det svarer langt borte, vennene spør hva det var, og så løper de. Se gongkall.js
@@ -50,7 +52,7 @@ const LOWER = -0.68;                      // og så lavt henger det Mango sier i
 const NEAREST = MAIN.z0 - 1.9;           // de løper av brua og nesten inn til deg
 const STAGE = MAIN.z0 - 4.6;               // lenger inne i paviljongen enn dette ser du dem dårlig
 const [HELPS, STUCK] = [8, 25];
-const [FRONT, SHOWN] = [2.6, 3];         // så langt foran deg går Kiki, og sekundene før Mango gjør det samme
+const [FRONT, SIDE, SHOWN] = [3, 1.3, 3]; // så langt foran deg og til siden for deg går Kiki, og sekundene før Mango gjør det samme
 const AIM = 1.1;                         // så fort du hjelpes inn mot midten av brua på skjerm, i meter i sekundet
 const smooth = THREE.MathUtils.smoothstep;
 // Høyden på brua og dekkene i hver ende av den.
@@ -255,28 +257,29 @@ export class Summit extends Raid {
       return this.down(m, m.id === KIKI ? [CALLS.x, CALLS.z] : CAMPFIRE[m.id], 5.2);
     }
     const speed = RUN[0] + (RUN[1] - RUN[0]) * smooth(story.pace, 0.4, 3);
-    if (part === 'sammen') { const [x, z] = VIEW[m.id]; return { x, z, close: 0.4, speed: 3.4, act: since < 2 ? 'hop' : Math.sin(this.time * 0.7 + 2 * m.id) > 0.5 ? 'beckon' : 'sit' }; }
+    if (part === 'sammen' && since > SETTLES) { const at = seatOf(m); return { ...at, close: 0.5, speed: 3.4, act: 'lounge', more: { at: { ...at, h: HIGH } } }; } // i saccosekkene, og din er ledig
+    if (part === 'sammen') { const [x, z] = VIEW[m.id]; return { x, z, close: 0.4, speed: 3.4, act: 'hop' }; }
     if (m.leg < LAST || part === 'trapp') return story.lead(m); // på vei opp ennå
     m.up = Math.max(m.up, TOP);
-    if (this.since < LOOKING) { const [x, z] = ASIDE[m.id]; return { x, z, close: 0.4, speed: 4.4, act: 'beckon' }; }
-    if (m.id === KIKI && gap(m, this.game.head) < 9 && Math.abs(m.chimp.ground - this.game.low) < 5) return this.first(m, speed);
-    const ahead = Math.min(HALL, at + (m.id === KIKI ? 1 : 2));
+    if (this.since < LOOKING) { const [x, z] = ASIDE[m.id]; return { x, z, close: 0.4, speed: 4.4, act: 'hop' }; }
+    if (m.id === KIKI && at < BRIDGE - 1 && gap(m, this.game.head) < 9 && Math.abs(m.chimp.ground - this.game.low) < 5) return this.first(m, speed);
+    const ahead = at >= BRIDGE - 1 ? HALL : at + (m.id === KIKI ? 1 : 2); // brua er smal, så de løper over før deg og venter på den andre siden
     const goal = WAY[Math.min(m.up, ahead)];
-    if (m.up <= ahead && gap(m, goal) < 1) { if (m.up < HALL) m.up++; else return { x: VIEW[m.id][0], z: VIEW[m.id][1], close: 0.4, speed: 3.4, act: 'beckon' }; }
-    if (m.up > ahead) return { x: m.x, z: m.z, act: 'beckon' };
+    if (m.up <= ahead && gap(m, goal) < 1) { if (m.up < HALL) m.up++; else return { x: VIEW[m.id][0], z: VIEW[m.id][1], close: 0.4, speed: 3.4, act: waves(this.time, m.id, story.pace) }; }
+    if (m.up > ahead) return { x: m.x, z: m.z, act: waves(this.time, m.id, story.pace) };
     return { x: goal.x + 0.35 * (m.id - 1), z: goal.z, close: 0.5, speed: Math.max(speed, gap(m, this.game.head) < 3 ? 4.4 : 3.2) };
   }
 
-  // Kiki går rett foran deg fra bålet og over brua, og ser seg tilbake når du stopper.
+  // Kiki går foran deg bort til brua, litt til siden, så hun ikke sperrer veien. Hun vinker bare når du stopper.
   first(m, speed) {
     const { head } = this.game;
     const to = WAY[Math.min(HALL, this.at + 1)];
     const far = gap(head, to);
     const k = Math.min(1, FRONT / Math.max(far, 0.1));
-    const spot = { x: head.x + (to.x - head.x) * k, z: head.z + (to.z - head.z) * k };
-    if (spot.z < MAIN.z1 + 0.6 && spot.z > MAIN.z0 - 0.4) spot.x = 56;
+    const [dx, dz] = [(to.x - head.x) / Math.max(far, 0.1), (to.z - head.z) / Math.max(far, 0.1)];
+    const spot = { x: head.x + (to.x - head.x) * k + SIDE * dz, z: Math.max(MAIN.z1 + 0.6, head.z + (to.z - head.z) * k - SIDE * dx) };
     m.up = Math.max(m.up, Math.min(HALL, this.at + 1));
-    return { ...spot, close: 0.5, speed: Math.max(speed, 4.2), act: 'beckon' };
+    return { ...spot, close: 0.5, speed: Math.max(speed, 4.2), act: waves(this.time, 0, this.story.pace) };
   }
 
   // Henger en igjen langt nede, kommer den opp trappa bak deg, der du ikke ser det.

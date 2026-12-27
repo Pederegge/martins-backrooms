@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { CELL } from './bane.js';
 import * as look from './flater.js';
-import { FRIENDS, Mate } from './apeliv.js';
+import { FRIENDS } from './apeliv.js';
 import { loadApes } from './ape.js';
 import { Cuddle } from './kos.js';
 import { LIVES } from './lett.js';
 import { livesOf } from './nivaa.js';
+import { Brawl, Buddy } from './vennekamp.js';
 import { Hunter } from '../monstre/jeger.js';
 import { between, gap } from './smaatt.js';
 
@@ -76,8 +77,8 @@ export class Beam {
 export class Friends {
   // spots er der de sitter når du kommer, som [x, z] i meter for hver id, eller null når de er rundt deg. ids er hvem av dem som er med.
   // ways er veien rundt murene på kart som ikke har ruter, light lyset på dem, og perches stammene de kan klatre i.
-  // thrown betyr at de kastes ned fra lufta.
-  constructor(quest, spots, { home, ids = FRIENDS.map((f) => f.id), ways = null, light = null, perches = null, thrown = false }) {
+  // thrown betyr at de kastes ned fra lufta, og fights at de har våpen og slåss sammen med deg.
+  constructor(quest, spots, { home, ids = FRIENDS.map((f) => f.id), ways = null, light = null, perches = null, thrown = false, fights = false }) {
     this.quest = quest;
     this.game = quest.game;
     this.mates = [];
@@ -91,6 +92,7 @@ export class Friends {
     this.cuddle = new Cuddle(quest.game, quest.claps);
     const { game } = this;
     const { bane } = quest;
+    this.brawl = fights ? new Brawl(this) : null;
     Object.assign(this, { ways, light });
     this.refresh();
     this.place = {
@@ -114,7 +116,7 @@ export class Friends {
   }
 
   add(id, x, z, heading = Math.atan2(this.game.head.x - x, this.game.head.z - z)) {
-    const mate = new Mate(this.file, this.light ?? this.game.figureLight, this.group, this.place, { x, z, who: FRIENDS[id], sound: this.game.sound, heading });
+    const mate = new Buddy(this.brawl, this.file, this.light ?? this.game.figureLight, this.group, this.place, { x, z, who: FRIENDS[id], sound: this.game.sound, heading });
     Object.assign(mate, { id, health: HEALTH, hunter: null });
     if (this.quest.fight) mate.chimp.figure.uniforms.uAura.value.set(0.012, 0.03, 0.05); // litt lys rundt dem, så du finner dem i mørket
     this.mates.push(mate);
@@ -191,15 +193,18 @@ export class Friends {
     else {
       this.wait = FIRST;
       this.calm();
-      if (!this.caged && !this.ride && !this.scares?.().some((s) => gap(s, game.head) < 9)) this.cuddle.update(delta, this.left);
+      // Ingen klemmer mens kampen er i gang, heller ikke mellom bølgene.
+      if (!this.caged && !this.ride && (this.quest.fight?.state ?? 'ferdig') === 'ferdig' && !this.scares?.().some((s) => gap(s, game.head) < 9)) this.cuddle.update(delta, this.left);
     }
     for (const mate of [...this.mates]) {
       if (mate.taken !== undefined) { this.beamed(delta, mate); continue; }
       if (mate.drop) { this.plummet(delta, mate); continue; }
+      if (mate.led) { mate.led(delta); continue; } // noen andre flytter på den, se oykapittel.js
       if (this.ride && this.settle(delta, mate)) continue;
       if (mate.floored) this.nurse(delta, mate);
-      mate.update(delta, game.head, this.wish(mate, fighting));
+      mate.armed = Boolean(this.brawl?.on) && !this.ride && !this.caged;
       mate.chimp.root.visible = this.seen(mate);
+      mate.update(delta, game.head, this.wish(mate, fighting));
     }
   }
 
@@ -219,8 +224,10 @@ export class Friends {
     if (this.ride) return { x: this.ride.x + 1.9 * Math.sign(SEATS[mate.id][0]), z: this.ride.z + SEATS[mate.id][1], close: 0.4, speed: 3 };
     if (mate.task) return this.doing(mate);
     if (mate.act?.name === 'knocked') return { x: mate.x, z: mate.z, act: 'knocked' };
+    const post = this.post?.(mate);
+    if (post) return { close: 0.3, ...post };
+    if (mate.armed) return this.brawl.wish(mate);
     if (mate.hunter && mate.chased > RUNS) return { x: mate.x, z: mate.z, act: 'cower' };
-    if (this.post) return { close: 0.3, ...this.post(mate) };
     const near = fighting ? game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0 && !m.prey).sort((a, b) => gap(a.hunter, mate) - gap(b.hunter, mate))[0] : null;
     const threat = mate.hunter ?? (near && gap(near.hunter, mate) < SCARY ? near : null);
     if (threat) return this.away(mate, threat.hunter);
@@ -261,7 +268,6 @@ export class Friends {
       const struck = m.hunter.stun > 0 && !m.frozen;
       if (mate.taken !== undefined || struck || m.sunk > 0.5 || m.away > 0 || !m.root.visible || mate.chased > PATIENCE) {
         this.release(m);
-        if (struck && mate.taken === undefined) mate.begin('hop');
         continue;
       }
       busy++;
@@ -272,17 +278,24 @@ export class Friends {
     const { left } = this;
     if (this.wait > 0 || this.quest.fight?.last || busy >= (this.quest.fight.wave > 4 ? 2 : 1) || !left.length) return;
     const free = left.filter((f) => !f.hunter && !f.aloft && !f.floored && !f.task);
-    const able = game.monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0 && !m.prey && !m.attack && !m.kind.shoots && !m.kind.spits && m.hunter.stun <= 0 && m.hunter.state === 'jager');
-    const pairs = able.flatMap((m) => free.map((f) => [gap(m.hunter, f), m, f])).sort((a, b) => a[0] - b[0]);
+    const pairs = this.able().flatMap((m) => free.map((f) => [gap(m.hunter, f), m, f])).sort((a, b) => a[0] - b[0]);
     if (!pairs.length || pairs[0][0] > REACH) return;
     const [, m, mate] = pairs[0];
     this.wait = PAUSE[0] + Math.random() * (PAUSE[1] - PAUSE[0]);
+    this.chase(m, mate);
+    if (!this.told) { this.told = true; game.say('Protect your friends!', 4); }
+  }
+
+  // De som kan gå etter en av vennene nå.
+  able() { return this.game.monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0 && !m.prey && !m.attack && !m.kind.shoots && !m.kind.spits && m.hunter.stun <= 0 && m.hunter.state === 'jager'); }
+
+  // m går etter mate.
+  chase(m, mate) {
     mate.hunter = m;
     mate.chased = 0;
     m.prey = { mate, at: { x: mate.x, z: mate.z, running: true, hidden: false, sheltered: false, lifted: false }, eye: V(mate.x, 0.6, mate.z), hit: () => this.hurt(mate, m) };
     m.hunter.ring = null;
     mate.cry('sjimp-skrik', 1.6);
-    if (!this.told) { this.told = true; game.say('Protect your friends!', 4); }
   }
 
   // Hver av dem hjelper deg på sin måte, om og om igjen så lenge bølgen varer.
@@ -365,7 +378,7 @@ export class Friends {
       task.tick = (task.tick ?? 0) - delta;
       if (task.tick < 0) { task.tick = 0.1; game.sound.from('knapp', [mate.x, mate.chimp.ground + 0.5, mate.z], { level: 0.9, rate: 1.7 + 0.5 * Math.random(), reach: 6 }); }
       if (task.time < ZAP.types) return;
-      this.stop(mate, 'hop');
+      this.stop(mate);
       for (const [i, m] of near(ZAP.far).slice(0, ZAP.most).entries()) {
         const { x, z } = m.hunter;
         game.might.strike(V(x, this.place.ground(x, z), z), 0.1 + 0.14 * i, () => this.strike(mate, m, ZAP));
@@ -376,16 +389,16 @@ export class Friends {
     const { how, foe } = task;
     if (task.time > RUSHES || !foe.root.visible || foe.away > 0 || foe.sunk > 0.5) { this.stop(mate); return; }
     if (gap(foe.hunter, mate) > 0.75 + 0.4 * foe.kind.size) return;
-    this.stop(mate, 'beat');
+    this.stop(mate);
+    mate.begin('swat', { length: 0.92, foe });    // og så slår den med det samme
     game.sound.from('stot', [mate.x, 0.7, mate.z], { level: 1.8, rate: how.opens ? 0.85 : 1.15, reach: 8 });
     if (gap(mate, game.head) < 5) game.shudder?.(0.4, 90);
     this.strike(mate, foe, how);
   }
 
-  stop(mate, then = null) {
+  stop(mate) {
     mate.task = null;
     mate.leave();
-    if (then) mate.begin(then, { length: 1.4 });
   }
 
   // Slaget fra en av dem. Det siste slaget på en boss er alltid ditt.

@@ -6,6 +6,7 @@ import { Bits, Parrots, butterflies } from './dyr.js';
 import * as look from './flater.js';
 import { country, crowns, HAZE, farFalls, flock, heaven, lake, sky } from './kronehimmel.js';
 import { DUSTY, Pile, air, falling } from './ruinlys.js';
+import { lounge } from './sitteplass.js';
 import { rollB as roll } from './smaatt.js';
 import { MOON, NOON } from './toppdogn.js';
 import { BRIDGES, CHIME, DECKS, FIRE, FLOORS, MAIN, MIDDLE, PLANK, RISE, ROPES, STAIRS, WELL, opening, rails, sea } from './toppkart.js';
@@ -407,6 +408,7 @@ function pavilion(wood, bark, green) {
     leaf(green, 'flower', edge, [Math.sin(a), 0.1, -Math.cos(a)], 0.55, [1.35, 1.1, 1.05], a);
     bush(green, at(a, 1.0 - 0.3 * roll(i), 3.55 + 0.5 * roll(i * 5)), 0.6, 2, 5200 + i * 5, 1, warm(a * 40, i * 9, i));
   }
+  lounge(wood);
   // Benkene langs kanten (der den fjerde skulle stått, henger gongen, se storgong.js), og en sol lagt inn i gulvet.
   for (const q of [3, 5, 7]) for (let k = -3; k < 3; k++) {
     const [a, b] = [q * Math.PI / 4 + k * 0.075, q * Math.PI / 4 + (k + 1) * 0.075];

@@ -6,6 +6,7 @@ import { FRIENDS, Mate } from './apeliv.js';
 import { tell } from './fortell.js';
 import { CURTAIN, LOG } from './jungel.js';
 import { solid } from './kosmos.js';
+import { FACING, SOFT, SUN } from './sitteplass.js';
 import { gap, roll } from './smaatt.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 
@@ -22,6 +23,9 @@ const AWAITS = [{ x: 28.9, z: 46.4, close: 0.6 }, { x: 32.6, z: 47.6, close: 0.6
 const [TAKES, LIFTED, THROWS, LANDS] = [0.6, 1.3, 1.9, 2.6]; // sekunder: han får tak, den er over hodet, han kaster, og den lander
 const PROUD = 1.8;         // sekunder Bo er stolt etterpå
 const smooth = THREE.MathUtils.smoothstep;
+
+// De vinker bare innimellom, og bare når du står stille. Ellers sitter de og ser seg rundt (Peder 27.12.2026: det var slitsomt når Kiki vinket hele tiden).
+export const waves = (time, id = 0, pace = 0) => (pace < 0.6 && (time + 2 * id) % 6 < 1.6 ? 'beckon' : 'sit');
 
 // En venn som også kan hoppe over ting og legge hånda på noe.
 export class Friend extends Mate {
@@ -110,6 +114,22 @@ export class Friend extends Mate {
     const palm = from.lerp(act.at, far * (1 - pat));
     const [side, other] = this.at(0.2, 0.5, 0).distanceTo(act.at) < this.at(-0.2, 0.5, 0).distanceTo(act.at) ? ['L', 0.12] : ['R', -0.12];
     return { look: Math.sin(act.time * 1.3) > -0.2 ? eye : act.at, mood: 'happy', hands: { [side]: this.at(other, 0.35, 0.2).lerp(palm, smooth(act.time, 0, 0.4)) } };
+  }
+
+  // Sitter i saccosekken sin og ser på solnedgangen. Av og til ser den på deg eller den ved siden av. act.at er plassen.
+  lounge(delta, act, eye) {
+    const { chimp } = this;
+    act.held = true;
+    const go = Math.min(1, delta * 6);
+    chimp.x += (act.at.x - chimp.x) * go;
+    chimp.z += (act.at.z - chimp.z) * go;
+    chimp.ground += (act.at.h + SOFT + 0.012 * Math.sin(1.5 * this.time) - chimp.ground) * go;
+    act.wait = (act.wait ?? 3 + 2 * this.id) - delta;
+    if (act.wait < 0) { act.glances = !act.glances; act.wait = act.glances ? 1.6 : 7 + 5 * Math.random(); }
+    this.swing(delta, FACING, 5);
+    const off = Math.atan2(eye.x - chimp.x, eye.z - chimp.z) - FACING;
+    const seen = gap(eye, chimp) < 5 && Math.cos(off) > -0.3; // den vrir ikke hodet helt rundt
+    return { look: act.glances && seen ? eye : new THREE.Vector3(chimp.x + 40 * SUN.x, chimp.ground + 5, chimp.z + 40 * SUN.z), mood: 'cosy' };
   }
 
   // Vinker deg med seg, med hele armen.
@@ -262,10 +282,10 @@ export class Leaders {
     if (now >= 3) return this.through(m, speed);
     if (m.id === BO && this.time < this.proud) return { x: ROCK.x + 0.8, z: ROCK.z - 1.1, close: 0.6, speed: 3.6, act: 'beat' }; // han slår seg på brystet, så du ser ansiktet hans
     let at;
-    let act = 'beckon';
-    if (now === 0) at = [[ROCK.x + 0.6, ROCK.z - 1.0], [head.x + 1.3, Math.max(44.4, head.z - 1.9)], [30, 44.4]][m.id];
+    let act = waves(this.time, m.id, this.pace);
+    if (now === 0) at = [[ROCK.x + 0.6, ROCK.z - 1.0], [head.x + 1.7, Math.max(44.4, head.z - 1.6)], [30, 44.4]][m.id];
     else if (now === 1 && !this.cleared) at = [[32.9, 43.8], [head.x + 1.6, Math.max(44.6, head.z + 0.5)], [29.3, 42.4]][m.id]; // Kiki holder seg ved siden av deg, så du ser Bo
-    else if (now === 1) at = [[33.2, LOG + 1.4], [head.x + 1.3, Math.max(LOG + 1.6, head.z - 2)], [29.8, Math.max(LOG + 1.5, head.z - 3.4)]][m.id];
+    else if (now === 1) at = [[33.2, LOG + 1.4], [head.x + 1.7, Math.max(LOG + 1.6, head.z - 1.7)], [29.8, Math.max(LOG + 1.5, head.z - 3.4)]][m.id];
     else { // Pip og Bo er over, og viser at det går. Kiki venter på deg.
       at = [[33, LOG - 2.2], [head.x + 1.5, Math.max(LOG + 1.2, head.z - 0.6)], [30, LOG - 1.9]][m.id];
       if (m.id === KIKI && head.z < LOG) at = [32.4, LOG - 1.6];
@@ -293,6 +313,6 @@ export class Leaders {
     const at = { x: 31 + 1.2 * (m.id - 1), z: waits ? CURTAIN + 0.3 : CURTAIN - 2.6 };
     const jump = this.over(m, at, speed);
     if (jump || m.act?.name === 'leap') return jump;
-    return { ...at, close: 0.4, speed: Math.max(speed, 3.6), act: waits ? 'beckon' : 'hop' };
+    return { ...at, close: 0.4, speed: Math.max(speed, 3.6), act: waits ? waves(this.time) : 'hop' };
   }
 }

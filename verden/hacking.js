@@ -1,0 +1,172 @@
+// Etter den siste bølgen: Pip ser at noe ikke stemmer, og løper bort til datamaskinen som styrer rommet.
+// Du, Bo og Kiki holder fiendene unna mens Pip hacker, i tre omganger. For hver omgang flimrer himmelen mer. Når Pip er inne, blir fiendene borte, for de var aldri ekte.
+// Blir Pip slått over ende, stopper hackingen et øyeblikk, men den kan aldri mislykkes.
+import * as THREE from 'three';
+import * as look from './flater.js';
+import { BAD, DIM, ON, blank, piece, write } from './teknikk.js';
+import { gap } from './smaatt.js';
+import { CALM } from '../monstre/flokk.js';
+
+const PLACE = { x: 33, z: 18.02 };             // inntil muren, midt imot der du kom inn
+const DESK = { x: 32.75, z: 19.02 };           // der Pip står
+const RISES = 1.6;                             // sekunder den bruker på å komme opp av sanden
+const TYPES = 8;                               // så lenge hacker Pip i hver omgang
+const LATE = 12;                               // kommer Pip ikke fram, går det likevel etter så lenge
+const HUNTS = [3, 6];                          // sekunder mellom hver gang en av dem går etter Pip
+// Hvem som kommer i hver omgang. De er lette, for nå er det mye å passe på.
+const ROUNDS = [['liten', 'vanlig', 'kryper'], ['kriger', 'liten', 'kryper'], ['kriger', 'vanlig', 'liten', 'kriger']];
+const MOST = 3;
+const PACE = { pause: 0.8, windup: 1.15, steady: 1 };
+const FLICKERS = 1.1;                          // så lenge varer hvert flimmer
+const [W, H] = [512, 358];
+const V = (...a) => new THREE.Vector3(...a);
+const smooth = THREE.MathUtils.smoothstep;
+
+export class Hack {
+  constructor(fight) {
+    const { quest, friends } = fight;
+    const { game } = quest;
+    Object.assign(this, { fight, game, friends, time: 0, round: 0, typed: 0, late: 0, tick: 0, wait: 4, shook: 9, shown: '', done: false, desk: DESK });
+    const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
+    this.pen = canvas.getContext('2d');
+    this.map = new THREE.CanvasTexture(canvas);
+    this.map.colorSpace = THREE.SRGBColorSpace;
+    this.map.anisotropy = 4;
+    this.group = new THREE.Group();
+    this.group.position.set(PLACE.x, -RISES, PLACE.z);
+    const body = piece('kontroll', 'datamaskin', { light: [0.62, 0.62, 0.56] });
+    if (body.children[0]) body.children[0].visible = false; // skiltene hører til den i lobbyen
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.434), new THREE.MeshBasicMaterial({ map: this.map, fog: false }));
+    screen.position.set(0, 0.98, 0.367);
+    // Et grønt skinn, så du finner den fra andre siden av arenaen.
+    this.halo = look.billboards([{ place: [0, 1.2, 0.5, 0], size: [7, 7], tint: [0.2, 1.3, 0.65, 3] }], look.halo());
+    this.group.add(body, screen, this.halo);
+    quest.group.add(this.group);
+    this.draw();
+    game.sound.prepare?.('knapp', 'holo', 'ras', 'feltav');
+    this.noise('ras', 0.5, { level: 1.2, reach: 12 });
+    game.world.arena?.crater(PLACE.x, PLACE.z + 0.5, 1);
+    friends.post = (mate) => this.post(mate);
+    this.pip?.cry('sjimp-rop', 1.6);
+    game.say('Pip hacks this place.\nProtect Pip!', 4.5);
+    this.send();
+  }
+
+  noise(name, y, more) { this.game.sound.from(name, [PLACE.x, y, PLACE.z + 0.4], more); }
+
+  // Figuren kan være borte et øyeblikk, for den lastes inn etter at man fortsetter fra lagringen.
+  get pip() { return this.friends.left.find((m) => m.id === 2); }
+
+  // Bare Pip har en fast plass. De andre slåss.
+  post(mate) {
+    if (mate.id !== 2) return null;
+    return { ...DESK, close: 0.2, slack: 0.25, speed: 4.4, act: 'type', more: { at: V(PLACE.x - 0.28, 0.68, PLACE.z + 0.52), screen: V(PLACE.x, 1, PLACE.z + 0.36) } };
+  }
+
+  // Slipper løs fiendene i denne omgangen.
+  send() {
+    const { game } = this;
+    const kinds = ROUNDS[this.round];
+    if (!this.sent) game.wave(kinds.length, kinds, MOST); else game.queue.push(...kinds);
+    this.sent = true;
+    if (game.crowd) game.crowd.pace = { ...CALM, ...PACE };
+    game.sound.once('horn');
+  }
+
+  // Du mistet et liv. Fiendene er borte et øyeblikk, og Pip fortsetter der det slapp.
+  again() { this.sent = false; this.back = 5; }
+
+  update(delta) {
+    const { game, friends, pip } = this;
+    this.time += delta;
+    this.group.position.y = -RISES * (1 - smooth(this.time, 0, RISES));
+    friends.turns[2] = 9;                       // ingen lyn mens Pip har hendene fulle
+    if (this.back > 0 && (this.back -= delta) <= 0) this.send();
+    this.flicker(delta);
+    if (this.done) return;
+    // En av dem går etter Pip. Det er den du må stoppe.
+    this.wait -= delta;
+    if (pip && this.wait < 0 && !pip.hunter && pip.act?.name === 'type') {
+      this.wait = HUNTS[0] + (HUNTS[1] - HUNTS[0]) * Math.random();
+      const [m] = friends.able().sort((a, b) => gap(a.hunter, pip) - gap(b.hunter, pip));
+      if (m) friends.chase(m, pip);
+    }
+    const down = pip?.act?.name === 'knocked';
+    if (down && !this.down) game.say('Pip is down!\nProtect Pip!', 2.5);
+    if (down) pip.health = 2;                     // så Pip reiser seg fort igjen hver gang
+    this.down = down;
+    const there = pip?.act?.name === 'type';
+    this.late = there || down ? 0 : this.late + delta;
+    if (this.time > RISES && (there || this.late > LATE)) {
+      this.typed += delta;
+      this.tick -= delta;
+      if (this.tick < 0) { this.tick = 0.09 + 0.12 * Math.random(); this.noise('knapp', 0.7, { level: 0.6, rate: 1.7 + 0.5 * Math.random(), reach: 5 }); }
+    }
+    if (this.typed > TYPES) this.next();
+    this.draw();
+  }
+
+  // En omgang er ferdig.
+  next() {
+    const { game } = this;
+    this.typed = 0;
+    this.round++;
+    this.shook = 0;
+    this.noise('holo', 1, { level: 1.6, reach: 14 });
+    game.sound.once('feltav');
+    game.shudder?.(0.6, 500);
+    if (this.round < ROUNDS.length) {
+      game.say(this.round === 1 ? 'The sky is breaking!\nKeep them away!' : 'Almost in!', 3);
+      this.send();
+      return;
+    }
+    // Pip er inne. De som er igjen, var aldri ekte.
+    this.done = true;
+    game.queue.length = 0;
+    for (const m of game.monsters) if (m.root.visible && m.away <= 0) game.spark?.(V(m.hunter.x, m.root.position.y + 0.8 * m.kind.size, m.hunter.z), 60);
+    this.friends.calm();                       // ingen skal stå igjen med en fiende som ikke finnes
+    for (const mate of this.friends.left) mate.foe = null;
+    this.friends.post = null;
+    game.clearFoes?.();
+    this.pip?.cry('sjimp-glad', 1.8);
+    game.say('They were never real!', 3.5);
+    this.draw();
+  }
+
+  // Himmelen flimrer: hullene åpner seg og lukker seg igjen, litt større for hver gang.
+  flicker(delta) {
+    this.shook += delta;
+    const rest = 0.05 * this.round;
+    const big = 0.12 + 0.11 * this.round;
+    const k = Math.min(1, this.shook / FLICKERS);
+    this.game.world.arena?.illusion.glitch(this.done ? Math.max(rest, big * smooth(this.shook, 0, 0.6)) : rest + big * Math.sin(Math.PI * k) * (this.round ? 1 : 0));
+  }
+
+  // Det som står på skjermen nå. Den tegnes bare på nytt når noe er endret.
+  draw() {
+    const { pen, round, done } = this;
+    const share = done ? 1 : (round + Math.min(1, this.typed / TYPES)) / ROUNDS.length;
+    const now = [Math.floor(share * 36), this.down, done].join();
+    if (now === this.shown) return;
+    this.shown = now;
+    blank(pen, W, H);
+    const mid = { align: 'center', weight: 800 };
+    write(pen, done ? 'ACCESS OK' : this.down ? 'STOPPED' : 'HACKING', W / 2, 84, 68, this.down ? BAD : ON, mid);
+    for (let i = 0; i < ROUNDS.length; i++) {
+      pen.strokeStyle = ON;
+      pen.lineWidth = 4;
+      pen.strokeRect(46 + i * 144, 160, 132, 64);
+      pen.fillStyle = ON;
+      pen.fillRect(53 + i * 144, 167, 118 * THREE.MathUtils.clamp(share * ROUNDS.length - i, 0, 1), 50);
+    }
+    write(pen, `${Math.min(round + (done ? 0 : 1), ROUNDS.length)} OF ${ROUNDS.length}`, W / 2, 292, 44, DIM, mid);
+    this.map.needsUpdate = true;
+  }
+
+  dispose() {
+    this.friends.post = null;
+    this.game.world.arena?.illusion.glitch(0);
+    this.map.dispose();
+    this.group.removeFromParent();
+  }
+}

@@ -196,6 +196,13 @@ export class Illusion {
     this.swap?.(times[WALLS] >= 0, times[GROUND] >= 0);
   }
 
+  // Himmelen sprekker litt og blir hel igjen. much går fra 0, der den er hel, til 1.
+  glitch(much) {
+    if (this.times.some((t) => t >= 0)) return; // da er den i ferd med å falle uansett
+    this.uSky.value = this.uShow.value = much;
+    this.hall.visible = much > 0.005;
+  }
+
   get broken() { return this.times.every((t) => t >= 0); }
 
   update(delta) {
