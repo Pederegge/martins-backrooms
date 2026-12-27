@@ -4,7 +4,7 @@
 // Det som skjer på toppen, står i toppen.js.
 import * as THREE from 'three';
 import { loadApes } from './ape.js';
-import { tell, telling } from './fortell.js';
+import { hush, tell, telling } from './fortell.js';
 import { SkipHint } from './hopp.js';
 import { Cuddle } from './kos.js';
 import { friends } from './leder.js';
@@ -184,6 +184,7 @@ export class Oasis {
     for (let i = STOPS.length - 1; i > stop; i--) {
       const s = STOPS[i];
       if (gap(head, s) > (i > 2 ? 6 : 2.4) || Math.abs(feet - s.h) > 0.7) continue;
+      if (telling(game) === HELP[stop]) hush(game); // du er forbi det Mango forklarte
       Object.assign(this, { stop: i, since: 0, helped: 0 });
       this.cheer = this.time + 1.4;
       const near = this.mates.filter((m) => gap(m, head) < 6);
@@ -379,6 +380,7 @@ export class Oasis {
     if (this.grabs) this.game.keys.delete('KeyV');
     this.hint.dispose();
     this.post.dispose();
+    this.game.wordsAt = undefined;
     this.guide.dispose();
     this.game.beckon = null;
     for (const m of [...this.mates]) m.dispose();
