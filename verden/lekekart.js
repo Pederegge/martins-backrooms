@@ -58,9 +58,7 @@ export const CAPS = [[63.6, 77.8, 1.4, 2.4], [65.6, 73.4, 1.3, 4.6], [72.6, 71, 
 
 // Skiltene: det som står på dem, og hvor. turn er veien de ser, der 0 er mot sør, og big er størrelsen.
 export const SIGNS = [
-  { words: 'DIVE!', arrow: 'up', at: [63.4, 0.6, 56.6], turn: 0.6, big: 1.7 }, // ved løftelianen på stranda
-  { words: 'DIVE!', arrow: 'up', at: [72.4, 1.2, 70.6], turn: 0.2, big: 1.3 },  // på stien dit, sett fra leiren
-  { words: 'TREETOPS', arrow: 'up', at: [68.8, 1.2, 88.6], turn: 1.5, big: 1.3 },
+  { words: 'DIVE!', arrow: 'up', at: [63.6, 0.35, 54.6], turn: 0.55, big: 1.7 }, // ved løftelianen på stranda
   { words: 'TREETOPS', arrow: 'up', at: [58, 1.9, 91.4], turn: 0.9, big: 1.4 },
   { words: 'DIVE!', arrow: 'on', at: [54.7, LOOKOUT, 53.5], turn: 0.25 },
   { words: 'SLIDE', arrow: 'on', at: [60.1, LOOKOUT, 53.6], turn: -0.25 },
@@ -70,6 +68,6 @@ export const SIGNS = [
 ];
 
 // Stammer må stå unna dette: banene der de går lavere enn kronene, lianene og soppene.
-export const inWay = (x, z) => SLIDES.some((s) => s.path.some((p) => p.y < 24 && Math.hypot(p.x - x, p.z - z) < 2.1))
+export const inWay = (x, z) => SLIDES.some((s) => s.path.some((p) => p.y < 24 && Math.hypot(p.x - x, p.z - z) < 4))
   || LIFTS.some((s) => Math.hypot(s.x - x, s.z - z) < 3) || CAPS.some(([a, b, r, h]) => Math.hypot(a - x, b - z) < r + (h > 6 ? 3 : 0.9))
   || STANDS.some((p) => x > p.x0 - 0.8 && x < p.x1 + 0.8 && z > p.z0 - 0.8 && z < p.z1 + 0.8) || (Math.abs(x - SWING.x) < 5 && z > 44 && z < 57);

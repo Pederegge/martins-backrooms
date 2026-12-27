@@ -8,7 +8,7 @@ import { BRANCH, LIFTS, PERCH, SIGNS, SLIDES, STANDS, SWING, WHEEL } from './lek
 
 const BARK = [0.92, 0.87, 0.78];
 const [HONEY, RIM] = [[1.7, 1.15, 0.5], [2.1, 0.62, 0.3]]; // renna er lys, og kanten rød, så banen synes godt mellom trærne
-const [HALF, SIDES] = [0.62, 6]; // bredden på renna til hver side, og hvor mange flater den har
+const [HALF, SIDES] = [0.62, 5]; // bredden på renna til hver side, og hvor mange flater den har
 const EVERY = 2;                 // så mange punkter på banen går det på hver bit
 const V = (...a) => new THREE.Vector3(...a);
 
@@ -23,8 +23,8 @@ function slide(wood, bark, { path, name }) {
   for (let i = 0; i < path.length - 1; i += EVERY) {
     const [a, b] = [ring(i), ring(Math.min(path.length - 1, i + EVERY))];
     const tone = 0.92 + 0.16 * ((i / EVERY) % 2);
-    for (let k = 0; k < SIDES; k++) wood.quad(a(k), b(k), b(k + 1), a(k + 1), HONEY.map((c) => c * tone * (0.75 + 0.25 * Math.abs(k - 2.5) / 2.5)));
-    for (const k of [0, SIDES]) wood.rod(a(k), b(k), 0.075, RIM, 4);
+    for (let k = 0; k < SIDES; k++) wood.quad(a(k), b(k), b(k + 1), a(k + 1), HONEY.map((c) => c * tone * (0.75 + 0.25 * Math.abs(k - 2) / 2)));
+    for (const k of [0, SIDES]) wood.rod(a(k), b(k), 0.075, RIM, 3);
   }
   // Stolper ned til bakken, og en krybbe renna ligger i.
   for (let i = 12; i < path.length - 4; i += 22) {
