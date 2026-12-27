@@ -1,5 +1,5 @@
 // Vennene snakker apespråk: hver har tre eller fire korte lyder, stemt til samme tone, som går i en liten melodi mens ordene skrives ut i en boble over hodet. De ler også, hver med sin egen latter.
-// Bare ekte opptak, aldri datastemmer (Peder 27.12.2026). Lydene er apesprak2.mp3, laget av apesprak2.py, og venn-<hvem>-latter<nr>.mp3.
+// Bare ekte opptak, aldri datastemmer, og disse lydene er valgt av Peder 27.12.2026. Lydene er apesprak2.mp3, laget av apesprak2.py, og venn-<hvem>-latter<nr>.mp3.
 // chatter(game, vennen, 'hei'), eller chatter(game, 'pip', 'hei', stedet). Med 'deg' kommer det fra din egen munn, uten boble.
 import * as THREE from 'three';
 import { load } from './lyd.js';
@@ -23,7 +23,6 @@ const LEVEL = { pip: 1, bo: 1.15, kiki: 1, deg: 0.6, mango: 0.8 };
 const [SAME, ANY] = [1.8, 0.7]; // så mange sekunder mellom hver gang den samme sier noe, og mellom to forskjellige. Rop om hjelp kommer alltid
 const LAUGHS = 0.45;            // så ofte ler en glad venn med sin egen latter i stedet for å rope som en ape
 const STAYS = 1.3;              // så lenge står ordene etter at den er ferdig
-const SPEAKS = new URLSearchParams(location.search).has('apesprak'); // av til Peder har sagt ja til lydene. Boblene og latteren er på uansett
 const SCREAM = 'sjimp-skrik';
 const said = new Map();
 let last = -99;
@@ -178,8 +177,7 @@ export function chatter(game, who, what, at = null) {
     if (!lines || !turn(sound, name, what === 'hjelp')) return false;
     const text = pick(lines);
     const said = phrase(name, text, what);
-    if (SPEAKS) speak(sound, name, said, place);
-    else if (what === 'redd') sound.from('sjimp-klynk2', place, { level: 0.8, rate: { pip: 1.2, bo: 0.88, kiki: 1.08, deg: 1 }[name], reach: 5 });
+    speak(sound, name, said, place);
     if (what === 'hjelp') sound.from(SCREAM, place, { level: 0.8, rate: { pip: 1.2, bo: 0.88, kiki: 1.08, deg: 1 }[name], reach: 5 });
     if (mate) (bubble ??= new Bubble()).show(name, text, mate, said.long + STAYS, said.words);
   }
