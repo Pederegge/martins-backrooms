@@ -11,6 +11,7 @@ import { BAD, DIM, ON, blank, write } from './teknikk.js';
 const [WIDE, HIGH, MIDDLE] = [1.5, 1.2, 0.82];  // meter. Øynene er 75 cm over gulvet
 const DOTS = 640;             // punkter per meter
 const OUT = 0.162;            // så langt ut fra veggen er skjermen
+const EDGE = 0.07;            // så langt inn fra kanten på en knapp begynner den å telle for hånden, så den ikke tar naboen
 const NEAR = 1.7;             // så nær må du stå for å trykke
 const LONG = 6;               // sifre i koden
 const LIGHT = [0.42, 0.44, 0.42];
@@ -74,9 +75,9 @@ export class RoomBoard {
       const place = new THREE.Vector3(k.x, MIDDLE + k.y, OUT);
       mesh.position.copy(place);
       this.root.add(mesh);
-      return { ...k, mesh, place, down: 0, wall: true };
+      return { ...k, mesh, place, half: [Math.max(0, k.w / 2 - EDGE), Math.max(0, k.h / 2 - EDGE)], down: 0, wall: true };
     });
-    return new Buttons(this.game, list, 0.085, false);
+    return new Buttons(this.game, list, 0.085, false, () => this.aimed(list));
   }
 
   point() {
@@ -89,6 +90,12 @@ export class RoomBoard {
     from.addScaledVector(way, (OUT - from.z) / way.z);
     dot.position.set(from.x, from.y, OUT + 0.004);
     dot.visible = Math.abs(from.x) < WIDE / 2 && Math.abs(from.y - MIDDLE) < HIGH / 2;
+  }
+
+  // Knappen prikken er på.
+  aimed(list) {
+    const { x, y } = this.dot.position;
+    return this.dot.visible ? list.findIndex((b) => Math.abs(x - b.x) <= b.w / 2 + 0.01 && Math.abs(y - MIDDLE - b.y) <= b.h / 2 + 0.01) : -1;
   }
 
   // På skjermen kan koden skrives på tastaturet når du står ved tavla.
