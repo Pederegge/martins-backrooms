@@ -79,3 +79,17 @@ export class SeaGateFilm extends Cuts {
 
   get mood() { return { tension: 1, hunted: true }; }
 }
+
+// Kalles i stedet for dive.openGate() når porten skal åpne seg. Filmen vises én gang, og etterpå svømmer du videre der du var.
+export function showGate(dive) {
+  const { game, quest } = dive;
+  if (dive.shown || quest.finale || game.trip) { dive.openGate(); return; }
+  dive.shown = true;
+  quest.finale = new SeaGateFilm(game, dive, () => {
+    dive.openGate(); // også når filmen ble hoppet over
+    const { travelled } = game;
+    game.travelled = false; // ellers falt du ned i havet en gang til
+    game.arrive(true);
+    game.travelled = travelled;
+  });
+}
