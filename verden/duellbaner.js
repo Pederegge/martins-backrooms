@@ -4,6 +4,7 @@
 import { Bane, CELL, SHIP, SIZE, cellIndex, edgeIndex } from './bane.js';
 import { DUEL_NAME } from './lett.js';
 import { Paths } from './duellvei.js';
+import { newSeed, same } from './froe.js';
 import { halls } from './ganger.js';
 import { Furniture } from './moebler.js';
 import { sameJson } from './samme.js';
@@ -244,16 +245,9 @@ function outdoors(bane, land) {
   bane.build = (renderer) => land.build(renderer, bane);
 }
 
-// En bane som lages på nytt hver gang, har et tall med seg, som «uendelig:4711». Samme tall gir samme bane, så venner kan stå på den samme.
-export const fresh = (key) => (GROUNDS[key].make ? `${key}:${1 + Math.floor(Math.random() * 999999)}` : key);
+// En bane som lages på nytt hver gang, har et tall med seg. Se froe.js.
+export const fresh = (key) => (GROUNDS[key].make ? `${key}:${newSeed()}` : key);
 export const isGround = (id) => typeof id === 'string' && /^[a-z]+(:\d{1,6})?$/.test(id) && Boolean(GROUNDS[id.split(':')[0]]);
-
-function same(seed, make) {
-  const { random } = Math;
-  let n = seed;
-  Math.random = () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  try { return make(); } finally { Math.random = random; }
-}
 
 export async function build(which) {
   const id = which.includes(':') ? which : fresh(which);

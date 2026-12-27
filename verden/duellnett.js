@@ -6,25 +6,21 @@ import { blade, launcher, painted, pistol } from './duellanter.js';
 import { KEYS, choose, isGround } from './duellbaner.js';
 import { NEAR } from './duellregler.js';
 import { DUEL as D } from './lett.js';
-import { signing } from './navn.js';
+import { Fellowship, number, short } from './fellesskap.js';
 import { NAMES } from './rom.js';
 import { litMaterial } from '../monstre/figur.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const ASK = 1.5;          // sekunder en som nettopp kom, venter på å få høre hvem som leder
-const GONE = 4;           // så lenge uten et ord før en venn regnes som borte
-const [BEAT, BOTS, STATE] = [1, 0.1, 0.5]; // sekunder mellom hver gang vi sier at vi er her, hvor botene er, og hvordan det står
+const [BOTS, STATE] = [0.1, 0.5]; // sekunder mellom hver gang vi sier hvor botene er, og hvordan det står
 const AHEAD = V(0, 0, -1);
 const ROW = ['score', 'bonks', 'bonked', 'health', 'down', 'safe', 'streak', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed'];
 const KEEP = ['score', 'bonks', 'bonked', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed'];
 const POSES = ['beat', 'hop', 'sit'];
 const SHOWN = { sword: 'sword', hammer: 'hammer', rockets: 'rockets' };
 
-const short = (x) => Math.round(x * 100) / 100;
 const list = (v) => [short(v.x), short(v.y), short(v.z)];
 const spot = (a, most = 500) => (Array.isArray(a) && a.length === 3 && a.every((x) => Number.isFinite(x) && Math.abs(x) < most) ? V(...a) : null);
-const number = (x, low, high, or = low) => (Number.isFinite(x) ? THREE.MathUtils.clamp(x, low, high) : or);
 
 // En venn på banen. Navnet er det samme som i reglene, så kuler og slag vet hvem de kom fra.
 class Pal {
@@ -91,60 +87,16 @@ class Pal {
   dispose() { this.strip(); if (this.guest) this.guest.ghost = false; }
 }
 
-export class DuelNet {
+export class DuelNet extends Fellowship {
   constructor(range) {
-    const { room } = range.game.together;
-    Object.assign(this, { range, room, peers: new Map(), pals: [], leads: true, claim: false, term: 0, boss: null, age: 0, quiet: ASK, beat: 0, streamed: 0, stated: 0, kept: new Map(), asked: new Map(), bolts: new WeakMap(), spots: new Map(), names: [], said: '', moving: false });
-    this.off = [room.hear('duell', (d, seat) => { if (d && typeof d === 'object') this.take(d, seat); }), room.on('borte', ({ seat }) => this.lose(seat)), room.on('kom', () => { this.beat = 0; }), room.on('inne', () => { Object.assign(this, { claim: false, term: 0, quiet: ASK, beat: 0 }); })]; // var du borte et øyeblikk, leder en annen nå
+    super(range.game, { kind: 'duell', me: 'you', Pal, fits: isGround });
+    Object.assign(this, { range, streamed: 0, stated: 0, bolts: new WeakMap(), spots: new Map(), names: [] });
   }
-
-  get company() { return this.pals.length > 0; }
 
   get ground() { return this.range.ground.id; }
-
-  tell(a, more = {}, to) { this.room.tell('duell', { a, ...more }, to); }
-
-  wire(id) { return id === 'you' ? `s${this.room.seat}` : /^p\d$/.test(id) ? `s${id[1]}` : id; }
-
-  local(w) { return w === `s${this.room.seat}` ? 'you' : /^s\d$/.test(w) ? `p${w[1]}` : w; }
-
-  // --- Hvem som er her, og hvem som leder ---
-
-  update(delta) {
-    const { room, peers, range } = this;
-    this.age += delta;
-    this.quiet -= delta;
-    for (const [seat, p] of [...peers]) if ((p.heard += delta) > GONE || !room.people.has(seat)) this.lose(seat);
-    this.sort();
-    for (const pal of this.pals) pal.update(delta);
-    if (!room.inside || room.alone) { this.claim = room.inside; return; }
-    const held = range.arms?.shown ?? null;
-    const shield = Boolean(range.me.shield);
-    const now = `${held}${shield}${this.claim}`;
-    if ((this.beat -= delta) < 0 || now !== this.said) {
-      this.beat = BEAT;
-      this.said = now;
-      this.tell('her', { g: this.ground, c: this.claim, n: this.term, o: short(this.age), h: held, s: shield, f: range.me.fired });
-    }
-    if (this.leads && this.company) this.lead(delta);
-  }
-
-  sort() {
-    const { peers, room } = this;
-    const same = [...peers.values()].filter((p) => p.ground === this.ground);
-    const better = (a, b) => (a.term !== b.term ? a.term > b.term : a.seat < b.seat);
-    const best = same.filter((p) => p.claim).reduce((a, b) => (!a || better(b, a) ? b : a), null);
-    const me = { seat: room.seat, term: this.term };
-    if (best && this.claim && better(best, me)) this.claim = false;
-    // Ingen leder. Da er det den med den laveste plassen som gjør det.
-    if (!best && !this.claim && room.inside && (this.quiet < 0 || room.alone) && same.every((p) => p.seat > room.seat)) { this.claim = true; this.term++; }
-    this.boss = this.claim ? null : best?.seat ?? null;
-    this.pals = same;
-    const was = this.leads;
-    this.leads = this.claim || !same.length;
-    if (this.leads && !was) this.inherit();
-    if (this.leads) this.enlist();
-  }
+  get settled() { return this.range.match.state === 'runde' && this.company; }
+  get gist() { return { h: this.range.arms?.shown ?? null, s: Boolean(this.range.me.shield) }; }
+  get more() { return { f: this.range.me.fired }; }
 
   // Den som ledet, er borte, og nå kjører botene og reglene her.
   inherit() {
@@ -153,7 +105,6 @@ export class DuelNet {
     match.said ??= 4;
     if (match.state === 'teller') match.wait = Math.max(match.wait, 0.1);
     for (const b of apes?.bots ?? []) Object.assign(b, { foe: null, goal: null, load: 1, charges: 0 });
-    this.beat = 0;
   }
 
   // De som er her, er med i reglene. Kommer noen tilbake, har de poengene sine.
@@ -167,28 +118,15 @@ export class DuelNet {
     }
   }
 
-  lose(seat) {
-    this.peers.get(seat)?.dispose();
-    this.peers.delete(seat);
-  }
-
-  // Alle skal til en annen bane.
-  go(ground) {
+  travel(ground) {
     const { range } = this;
-    const { game } = range;
-    if (this.moving || game.trip || signing() || !isGround(ground)) return;
-    this.moving = true;
     choose(ground.split(':')[0]);
-    game.startTrip('kart', { ...range.home, to: 'duell', ground, turn: 0 });
+    range.game.startTrip('kart', { ...range.home, to: 'duell', ground, turn: 0 });
   }
 
   // --- Det som kommer fra de andre ---
 
-  take(d, seat) {
-    if (d.a === 'gikk') { this.lose(seat); return; }
-    if (d.a === 'her') { this.meet(d, seat); return; }
-    const pal = this.peers.get(seat);
-    if (!pal || pal.ground !== this.ground) return;
+  heard(d, seat, pal) {
     const { range } = this;
     const { match } = range;
     if (d.a === 'skudd') { this.incoming(d, seat); return; }
@@ -209,22 +147,11 @@ export class DuelNet {
     if (d.a === 'rop') { const b = this.bot(d.b); if (b) { b.cry('sjimp-rop', 1.2); range.sting.warn(b); } }
   }
 
-  meet(d, seat) {
-    if (!isGround(d.g) || !NAMES[seat]) return;
-    let p = this.peers.get(seat);
-    if (!p) {
-      this.peers.set(seat, p = new Pal(this, seat));
-      this.beat = 0; // si fra med en gang at vi er her
-    }
-    Object.assign(p, { heard: 0, ground: d.g, claim: d.c === true, term: number(d.n, 0, 1e6), held: typeof d.h === 'string' ? d.h : null, shield: d.s === true });
+  met(p, d, seat) {
+    Object.assign(p, { held: typeof d.h === 'string' ? d.h : null, shield: d.s === true });
     const q = this.range.match.get(p.name);
     if (q) q.name = p.title = this.room.nameOf(seat);
     if (q && this.leads) q.fired = number(d.f, 0, 1e5);
-    if (d.g === this.ground) return;
-    // Dere er på hver deres bane. Den som kom sist, går til den andre.
-    const older = number(d.o, 0, 1e6) - this.age;
-    const settled = this.range.match.state === 'runde' && this.company;
-    if (!settled && (older > 0.7 || (older > -0.7 && seat < this.room.seat))) this.go(d.g);
   }
 
   bot(name) { return this.range.apes?.bots.find((b) => b.name === name); }
@@ -443,13 +370,6 @@ export class DuelNet {
     else if (this.may('gull')) this.tell('gull', {}, this.boss);
   }
 
-  // Spør ikke om det samme i hvert bilde.
-  may(what) {
-    if (this.boss === null || this.age - (this.asked.get(what) ?? -9) < 0.5) return false;
-    this.asked.set(what, this.age);
-    return true;
-  }
-
   // En venn tar noe. Hvor mye vennen har fra før, vet bare vennen selv.
   fetches(s, pal) {
     const { match } = this.range;
@@ -482,11 +402,5 @@ export class DuelNet {
     for (const f of throws?.flying ?? []) send(f, f.kind, f.mesh.position, f.speed);
     for (const f of arms?.rockets.flying ?? []) send(f, 'rakett', f.mesh.position, f.way.clone().multiplyScalar(10), f.goal ? list(f.goal.position) : undefined);
     for (const f of game.bow.flying) send(f, 'arrows', f.at, f.speed);
-  }
-
-  dispose() {
-    if (this.room.inside && !this.room.alone) this.tell('gikk');
-    for (const f of this.off) f();
-    for (const seat of [...this.peers.keys()]) this.lose(seat);
   }
 }

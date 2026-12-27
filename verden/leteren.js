@@ -58,7 +58,7 @@ export class Seeker {
     if (prey) {
       const b = prey.mate;
       Object.assign(prey.at, { x: b.x, z: b.z, hidden: b.team || (b.safe && !b.spotted), running: b.pace > 1.8 });
-      prey.eye.set(b.x, b.chimp.ground + 0.62 * b.size, b.z);
+      prey.eye.set(b.x, b.pal ? b.head.y : b.chimp.ground + 0.62 * b.size, b.z);
       const { head } = this.game;
       // Kommer du i veien, er det deg det går etter.
       const you = !chapter.unseen && gap(hunter, head) < Math.min(gap(hunter, b), sight * 0.8) && !this.bane.wallsBetween(hunter.x, hunter.z, head.x, head.z);
@@ -77,15 +77,17 @@ export class Seeker {
   }
 
   chase(b) {
-    const { monster, hunter } = this;
+    const { monster, hunter, chapter } = this;
     this.stopSearch();
-    monster.prey = { mate: b, at: { x: b.x, z: b.z, running: true, hidden: false, sheltered: false, lifted: false }, eye: V(b.x, 0.62, b.z), hit: () => this.took(b) };
+    monster.prey = { mate: b, at: { x: b.x, z: b.z, running: true, hidden: false, sheltered: false, lifted: false }, eye: V(b.x, 0.62, b.z), hit: () => { if (!b.pal || chapter.net.hits(this, b)) this.took(b); } };
+    if (b.pal) b.struck = 0;
     Object.assign(hunter, { state: 'jager', lost: 0, stun: 0, goal: { x: b.x, z: b.z } });
     monster.voice.once('knurr', 1);
-    if (b.state !== 'flykter') this.chapter.pack.bolt(b, { at: hunter, near: gap(hunter, b) });
+    if (!b.pal && b.state !== 'flykter') this.chapter.pack.bolt(b, { at: hunter, near: gap(hunter, b) });
   }
 
   took(b) {
+    this.stopSearch();
     this.monster.prey = null;
     Object.assign(this.hunter, { state: 'lusker', goal: null, stun: TAKEN, chased: 0 });
     this.chapter.take(b.id, this.id);
@@ -95,17 +97,16 @@ export class Seeker {
   // --- Fra gjemmested til gjemmested ---
 
   seek(delta) {
-    const { game, monster, hunter, chapter } = this;
-    const { plan, nook } = chapter;
+    const { hunter, chapter } = this;
+    const { plan } = chapter;
     // Du har vært her for lenge. Helt på slutten får du være i fred.
-    if (nook && chapter.unseen && !this.smelled && !this.search && chapter.hunt.clock > 8 && nook.stay > plan.patience && gap(hunter, game.head) > FAR) {
-      this.smelled = this.target = nook;
-      nook.stay = 0; // blir det distrahert, får du ny tid
+    const stale = !this.smelled && !this.search && chapter.hunt.clock > 8 && hunter.state !== 'jager' ? chapter.hideouts.find((c) => (c !== chapter.nook || chapter.unseen) && c.stay > plan.patience && gap(hunter, c.middle) > FAR) : null;
+    if (stale) {
+      this.smelled = this.target = stale;
+      stale.stay = 0; // blir det distrahert, får du ny tid
       this.stray = null;
       this.grace = plan.grace;
-      game.sound.from('pust', [hunter.x, 1.6, hunter.z], { level: 1.6, reach: 8 });
-      game.shudder?.(0.4, 200);
-      game.say('It smells you.\nMove!', 4);
+      if (stale === chapter.nook) chapter.smells(this);
     }
     if (hunter.state === 'jager') { this.stopSearch(); this.smelled = null; return; }
     if (this.search) { this.sniff(delta); return; }
@@ -137,8 +138,8 @@ export class Seeker {
     if (search.breath <= 0) { search.breath = 0.85; monster.voice.once('pustnær', 1, undefined, 1.25); }
     const own = nook === chapter.nook && chapter.unseen;
     const b = chapter.pack.behind(nook);
-    if (b && !own && chapter.pack.sniffed(b, delta, plan.sniff)) { this.found(nook, b); return; }
-    if (own && !search.own && this.smelled !== nook && chapter.taught < 3) { chapter.taught++; game.say('Hold still!', 2.5); }
+    if (b && !own && (chapter.pack.sniffed(b, delta, plan.sniff, search.time) || (b.pal && this.smelled === nook && search.time > 1.2))) { this.found(nook, b); return; }
+    if (own && !search.own && this.smelled !== nook) chapter.sniffs();
     search.own = own;
     if (own) {
       if (search.time > START) this.noise = Math.max(0, this.noise + delta * (1.6 * Math.max(0, chapter.pace - 0.2) + 0.5 * Math.max(0, chapter.wave - 0.45) - 0.08));
@@ -148,7 +149,7 @@ export class Seeker {
       this.stopSearch(); // det hørte deg liste deg forbi
       return;
     }
-    if (search.time > plan.sniff) { nook.visited = chapter.time; this.passed = own ? 0 : this.passed + 1; this.stopSearch(); this.choose(); }
+    if (search.time > plan.sniff) { nook.visited = chapter.time; this.passed = own || b?.pal ? 0 : this.passed + 1; this.stopSearch(); this.choose(); }
   }
 
   stopSearch() {
@@ -177,16 +178,16 @@ export class Seeker {
   // Det neste stedet det vil lete. Helst et det ikke har vært på en stund, og litt oftere der noen er.
   choose() {
     const { hunter, chapter } = this;
-    const { plan, nook, curtains, pack } = chapter;
+    const { plan, curtains, pack, hideouts, exposed } = chapter;
     this.smelled = null;
     // Etter noen steder er det alltid din tur, så ingen runde er stille.
-    if (nook && this.passed >= plan.every) { this.stray = null; this.target = nook; return; }
+    if (hideouts.length && this.passed >= plan.every) { this.stray = null; this.target = shuffled(hideouts)[0]; return; }
     // Står du bare et sted uten å gjemme deg, kommer det dit også.
-    if (!chapter.beast && !nook && (this.passed >= plan.every || Math.random() < plan.open) && (this.stray = hunter.near(this.game.head, 0, 1.5))) { this.passed = 0; return; }
+    if (exposed.length && (this.passed >= plan.every || Math.random() < plan.open) && (this.stray = hunter.near(shuffled(exposed)[0], 0, 1.5))) { this.passed = 0; return; }
     // Iblant ser det i en krok, eller bare rundt seg.
     const r = Math.random();
     this.stray = r < 0.22 ? shuffled(pack.places.filter((p) => !p.nook))[0]?.at ?? null : r < 0.36 ? hunter.near(hunter, 3, 7) : null;
-    const worth = (c) => (c === nook ? plan.nose : pack.behind(c) ? 3.4 : 1) * Math.min(1, (chapter.time - c.visited) / 40) * (0.4 + Math.random()) / (1 + gap(c.front, hunter) / 10)
+    const worth = (c) => (hideouts.includes(c) ? plan.nose : pack.behind(c) ? 3.4 : 1) * Math.min(1, (chapter.time - c.visited) / 40) * (0.4 + Math.random()) / (1 + gap(c.front, hunter) / 10)
       * (chapter.seekers.some((s) => s !== this && s.target === c) ? 0.2 : 1);
     this.target = curtains.list.map((c) => [worth(c), c]).sort((a, b) => b[0] - a[0])[0]?.[1] ?? null;
   }
