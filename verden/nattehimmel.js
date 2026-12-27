@@ -106,6 +106,6 @@ export function wonders() {
       }`,
   }));
   mesh.frustumCulled = false;
-  mesh.renderOrder = 12;
+  mesh.renderOrder = -1; // foran stjernene, og bak alt annet man ser gjennom
   return mesh;
 }

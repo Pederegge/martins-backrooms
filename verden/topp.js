@@ -118,6 +118,7 @@ export class Treetop {
       return;
     } else if (head.y < RISE - 3 && !this.arrive) { this.swap(false); return; } // du reiste et annet sted
     this.tick(delta);
+    this.look.planets.visible = night.value > 0.01 && !chapter.story; // når UFO-en kommer, skal den ha himmelen for seg selv
     this.fires.fires.forEach((f) => { f.level = f.flame ? 0.7 + 0.3 * night.value : 0.15 + 0.85 * night.value; });
     this.fires.update(chapter.time, head);
     this.fires.listen(game.sound, head);

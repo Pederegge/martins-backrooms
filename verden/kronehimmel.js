@@ -192,10 +192,10 @@ export function farFalls() {
 // Himmelen: sola, tynne skyer som får farge når den står lavt, og om natten Melkeveien, nordlys og et stjerneskudd nå og da.
 export function heaven() {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.ShaderMaterial({
-    uniforms: { ...air, ...sky, uNight: night, uNoise: shared.uNoise }, side: THREE.BackSide, depthWrite: false,
+    uniforms: { ...air, ...sky, uNight: night, uNoise: shared.uNoise, uFine: shared.uFine }, side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform float uNight, uAurora; varying vec3 vWay;
+      uniform sampler2D uNoise; uniform float uNight, uAurora, uFine; varying vec3 vWay;
       ${DUSTY}
       float cloudAt(vec2 q) {
         float a = texture2D(uNoise, q * vec2(0.05, 0.085) + uTime * vec2(0.0011, 0.0005)).r, b = texture2D(uNoise, q * vec2(0.13, 0.27) - uTime * vec2(0.0007, 0.0012)).g, e = texture2D(uNoise, q * vec2(0.4, 0.8) + uTime * 0.0016).r;
@@ -230,7 +230,7 @@ export function heaven() {
           vec4 gas = texture2D(uNoise, w.xz * 0.34 / (1.0 + 0.55 * w.y) + 0.17);
           float cloud = smoothstep(0.44, 0.72, gas.r * 0.7 + fine.r * 0.3) * (0.3 + 0.7 * exp(-off * off * 5.0));
           c += mix(mix(vec3(0.5, 0.07, 0.32), vec3(0.06, 0.2, 0.62), smoothstep(0.38, 0.6, gas.g)), vec3(0.04, 0.4, 0.38), smoothstep(0.5, 0.66, gas.b)) * cloud * 0.42 * uNight * smoothstep(0.05, 0.4, w.y);
-          if (uAurora > 0.01 && w.y > 0.0) c += (curtain(w, 0.0) + 0.7 * curtain(w, 0.55)) * uAurora;
+          if (uAurora > 0.01 && w.y > 0.0) c += (curtain(w, 0.0) + (uFine > 0.5 ? 0.7 * curtain(w, 0.55) : vec3(0.0))) * uAurora; // ett slør mindre når brillene sliter
           // Et stjerneskudd hvert niende sekund, et nytt sted hver gang.
           float turn = floor(uTime / 9.0), t = fract(uTime / 9.0) * 9.0;
           if (t < 0.9) {

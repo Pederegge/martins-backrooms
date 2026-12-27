@@ -642,6 +642,7 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   flies.material.vertexShader = flies.material.vertexShader.replace('0.3 + 3.2 * seed.y * seed.y', '-3.0 + 7.5 * seed.y');
   const stars = heavens(MOON, 1800);
   const planets = wonders();
+  stars.renderOrder = planets.renderOrder - 1;
   const pollen = falling(140, { speed: 0.1, wide: 18, size: 0.022, tint: [1, 0.92, 0.7], alpha: 0.75, wind: [1.1, 0.3] });
   const spots = [...DECKS.map(([x0, , z0, z1, h], n) => [x0 + 0.8, h, z0 + (z1 - z0) * roll(n + 3)]), ...Array.from({ length: 30 }, (_, i) => { const a = i * 2.4; const r = 6 + 24 * roll(i * 3); const [x, z] = [56 + Math.sin(a) * r, 40 + Math.cos(a) * r]; return [x, Math.max(sea(x, z), 30) + 0.4, z]; })];
   const { x: px, z: pz } = PAVILION;
@@ -659,7 +660,7 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   always.add(bits.mesh);
   group.visible = false;
   return {
-    group, always, below, shade, bits, rise, lit, pipes, shift: SHIFT, daily: [pollen, flutter, birds.group], nightly: [flies, stars, planets],
+    group, always, below, shade, bits, rise, lit, pipes, shift: SHIFT, daily: [pollen, flutter, birds.group], nightly: [flies, stars], planets,
     update(delta, time, game) { if (birds.group.visible) birds.update(delta, game); flies.material.uniforms.uLow.value = game.low; },
     dispose() { shade.dispose(); },
   };
