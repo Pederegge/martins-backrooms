@@ -1,7 +1,6 @@
 // Venner i den samme modusen over nett, og hvem av dem som leder. Den som kom først til banen, leder: der kjøres reglene og apene, og de andre viser det samme.
 // Hver modus har sin egen utgave: duellnett.js for Gun Ape PvP og monsternett.js for Be the monster.
 // I meldingene er en spiller s og plassen i rommet. Her hos oss heter en venn p og plassen, og du det modusen kaller deg.
-import { signing } from './navn.js';
 import { NAMES } from './rom.js';
 
 const ASK = 1.5;   // sekunder en som nettopp kom, venter på å få høre hvem som leder
@@ -91,7 +90,7 @@ export class Fellowship {
 
   // Alle skal til en annen bane.
   go(ground) {
-    if (this.moving || this.game.trip || signing() || !this.fits(ground)) return;
+    if (this.moving || this.game.trip || !this.fits(ground)) return;
     this.moving = true;
     this.travel(ground);
   }

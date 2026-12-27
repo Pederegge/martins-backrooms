@@ -20,7 +20,6 @@ async function find() {
     const next = o instanceof Map ? [...o.values()] : o instanceof Set ? [...o] : null;
     for (const [k, v] of next ? next.map((v) => ['', v]) : Object.entries(Object.getOwnPropertyDescriptors(o)).filter(([, d]) => 'value' in d).map(([k, d]) => [k, d.value])) ready.push([v, Array.isArray(o) || next ? name : `${o.constructor?.name ?? name}`, deep + 1]);
   }
-  for (const b of window.used ?? []) if (!got.has(b) && b.list[0]?.does && b.list[0].mesh.parent?.parent) got.set(b, 'Signer'); // navnetavla ligger ikke i spillet
   return [...got];
 }
 
@@ -72,8 +71,8 @@ async function owner(name) {
 
 (async () => {
   let red = 0;
-  const s = await boot({ seed: 5, w: 1280, h: 800, prepare: "localStorage.setItem('chimps.intro-3', '1'); localStorage.setItem('chimps.navn', JSON.stringify({ now: 'AAA', recent: ['AAA', 'BBB', 'CCC', 'DDD'] }));" });
-  await s.page.evaluate(`window.find = ${find}; window.press = ${press}; window.used = new Set(); import('./knapper.js').then(({ Buttons }) => { const { read } = Buttons.prototype; Buttons.prototype.read = function () { if (Object.hasOwn(this, 'list')) window.used.add(this); return read.call(this); }; });`);
+  const s = await boot({ seed: 5, w: 1280, h: 800, prepare: "localStorage.setItem('chimps.intro-3', '1');" });
+  await s.page.evaluate(`window.find = ${find}; window.press = ${press};`);
   const tell = async (place, name) => {
     for (const { owner, all, tried, bad } of await s.ev((name) => window.press(name), name)) {
       console.log(`${place}: ${owner} | ${tried} av ${all} brede`);
@@ -89,7 +88,7 @@ async function owner(name) {
       const V = T.game.head.constructor;
       return [...await window.find()].filter(([{ list }, n]) => n === name && list.some((b) => b.half)).map(([{ list }]) => { const b = list[list.length >> 1]; const p = b.mesh.localToWorld(new V(0, 0, 1)); return [p.x, p.z]; });
     }, name);
-    if (name !== 'Signer' && spots[0]) { await s.tp(...spots[0]); await s.run(1); }
+    if (spots[0]) { await s.tp(...spots[0]); await s.run(1); }
     const urls = await s.ev(async (name) => {
       const V = T.game.head.constructor, THREE = await import('three');
       const urls = [];
@@ -104,7 +103,7 @@ async function owner(name) {
         }
         if (!wide.length) continue;
         mid.divideScalar(wide.length);
-        const far = mid.clone().add(wide[0].mesh.localToWorld(new V(0, 0, 1)).sub(wide[0].mesh.localToWorld(new V())).normalize().multiplyScalar(name === 'Signer' ? 0.5 : 1.25));
+        const far = mid.clone().add(wide[0].mesh.localToWorld(new V(0, 0, 1)).sub(wide[0].mesh.localToWorld(new V())).normalize().multiplyScalar(1.25));
         urls.push(T.look(far.x, far.y, far.z, mid.x, mid.y, mid.z));
         for (const m of marks) m.removeFromParent();
       }
@@ -118,17 +117,11 @@ async function owner(name) {
     if (await s.ev(() => T.game.bane.key !== 'martins-kart' || Boolean(T.game.quest.finale))) { await s.run(15, { until: 'game.starts?.open' }); await s.pick('GO TO LOBBY'); await s.run(25, { until: "game.bane.key==='martins-kart'&&!game.trip" }); await s.run(3); }
     await tell('Lobbyen');
     for (const name of await s.ev(async () => (await window.find()).map(([, n]) => n))) await picture(`lobby-${name}`, name);
-    await s.ev(async () => { (await import('./navn.js')).ask(0); });
-    await s.run(2);
-    await tell('Navnet, velg', 'Signer'); await picture('navn-velg', 'Signer');
     // Sidene som ikke er framme med en gang.
-    await s.ev(async () => { const b = [...await window.find()].find(([, n]) => n === 'Signer')?.[0]; b.list.at(-1).does(); });
-    await s.run(1);
-    await tell('Navnet, bokstavene', 'Signer'); await picture('navn-skriv', 'Signer');
     const board = async (name, change, label) => { await s.ev(`window.owner('${name}').then((o) => { ${change} })`); await s.run(0.5); await tell(label, name); await picture(label.replace(/\W+/g, '-'), name); };
     await s.page.evaluate(`window.owner = ${owner};`);
     await board('Shop', 'o.page = 1; o.pick = o.pack; o.draw(); for (const b of o.buttons.list) b.off = !o.works(b.kind, false);', 'Butikken, pakkene');
-    for (const page of ['door', 'grown', 'login', 'whose', 'mine', 'code']) await board('RankBoard', `${page === 'grown' ? 'o.sum = { a: 6, b: 7, right: 42, answers: [42, 41, 48] };' : ''} o.page = '${page}'; o.lay(); o.draw();`, `Topplista, ${page}`);
+    for (const page of ['players', 'door', 'grown', 'login', 'whose', 'mine', 'code']) await board('RankBoard', `${page === 'grown' ? 'o.sum = { a: 6, b: 7, right: 42, answers: [42, 41, 48] };' : ''} o.page = '${page}'; o.lay(); o.draw();`, `Topplista, ${page}`);
   } catch (e) { red++; console.log('RØDT, prøven stoppet:', e.message.slice(0, 300)); }
   try {
     const n = await s.ev(() => [...document.querySelectorAll('#stops button')].findIndex((b) => /big jungle/.test(b.textContent)) + 1);

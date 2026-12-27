@@ -1,6 +1,6 @@
 // Kontoen til spilleren og lista for hele verden. Alt er bare på hos familien, se familie.js. Hos alle andre er SERVER tom, og da sendes det ingenting herfra.
 // Også når det er på, sendes det bare for spillere med konto: et oppdiktet navn, hvilken ape de er, hva de har gjort, og det de har samlet, se flytting.js.
-// Aldri bokstavene de skriver i lobbyen, og ingenting de selv kan skrive. Kontoen har ingen e-post, bare en kode på tolv sifre.
+// Aldri noe de selv kan skrive. Kontoen har ingen e-post, bare en kode på tolv sifre.
 import { chooseApe } from '../monstre/valgt.js';
 import { familyOnly } from './familie.js';
 import { alike, gather, merge } from './flytting.js';
@@ -64,18 +64,19 @@ const shape = (b) => b && { ...b, rows: b.rows.map((r) => ({ name: spell(r.name)
 
 // Lager en konto for den som er framme. Det de har tjent og samlet før dette, blir med. Svarer med koden.
 export const enlist = () => alone(async () => {
-  if (!playing() || profile()?.world) return null;
+  if (profile()?.world) return null;
   settle();
   const p = profile(true);
   const { id, key, code } = await post('/ny', { name: p.name, ape: p.ape, before: { total: p.total, week: p.weeks[weekOf()] ?? 0 } });
   p.world = { id, key, seq: 0, out: empty(), home: true };
+  p.alone = false;
   wait = 0;
   return code;
 });
 
 // Logger inn med koden. Svarer ja når den fantes. Hvem som eier brillene, svares det på med settleIn.
 export const enter = (code) => alone(async () => {
-  if (!playing() || profile()?.world) return false;
+  if (profile()?.world) return false;
   settle();
   const got = await post('/inn', { code });
   if (!got.ok) return false;
@@ -103,11 +104,11 @@ export const showCode = (fresh = false) => alone(async () => (await post('/kode'
 export async function logOut() {
   await sync();
   if (problem) return null;
-  return alone(async () => { await post('/ut'); forget(); return true; });
+  return alone(async () => { await post('/ut'); profile().alone = true; forget(); return true; });
 }
 
 // Sletter kontoen for godt, på alle briller. Det som ligger på disse, blir.
-export const leave = () => alone(async () => { await post('/slett'); forget(); return true; });
+export const leave = () => alone(async () => { await post('/slett'); profile().alone = true; forget(); return true; });
 
 // Et bevis på hvem du er, til rommene der venner møtes. Null uten konto. Rommene leser det med tjeneste/bevis.js.
 export async function pass() {
@@ -193,4 +194,5 @@ export function tick(delta) {
   if (boards && boards.who !== playing()) { boards = null; setWorld(null); wait = 0; seen++; }
   if (wait > 0) return;
   if (joined()) sync();
+  else if (!profile(true).alone) { wait = AFTER_ERROR; enlist(); } // i familien får alle en konto av seg selv. Går det, settes wait til 0 der
 }

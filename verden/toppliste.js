@@ -1,5 +1,5 @@
 // De beste rundene i hver modus, og tavla i lobbyen som viser hvem som leder.
-// Listene ligger bare på enheten. Hver runde har de tre bokstavene til den som spilte, se navn.js, og ansiktet til apen som ble brukt.
+// Listene ligger bare på enheten. Hver runde har nøkkelen til den som spilte, se navn.js, og ansiktet til apen som ble brukt.
 import * as THREE from 'three';
 import { APES, homeApe } from '../monstre/valgt.js';
 import { PLACES } from './lagret.js';
@@ -79,10 +79,10 @@ export function joinList(key, rows) {
   keep(key, [...here, ...rows.filter((r) => good(r) && !twin(r))].sort(order).slice(0, KEEP));
 }
 
-// Den som leder nå, eller null: hvem, og hva det er å slå. short er bokstavene, der det ikke er plass til navnet.
+// Den som leder nå, eller null: hvem, og hva det er å slå.
 export function leaderOf(key) {
   const [first] = topOf(key);
-  return first ? { who: nameOf(first.who), short: first.who ?? '', ape: first.ape, text: LISTS[key].text(first)[0] } : null;
+  return first ? { who: nameOf(first.who), ape: first.ape, text: LISTS[key].text(first)[0] } : null;
 }
 
 // Hvor mange av spillene hver av dem leder i.
@@ -96,7 +96,7 @@ export function crowns() {
 export const leads = () => crowns().has(playing());
 
 // Setter en runde inn i lista. Svarer med plassen, der 1 er best, eller 0 når den ikke kom med.
-// Kom den med, spør navn.js hvem som spilte når runden er over.
+// Kom den med, føres den på den som spiller.
 export function enter(key, round) {
   const { order, good } = LISTS[key];
   if (!good(round) || !counts(key)) return 0; // har du stilt om på tid eller liv ved portalen, kan ikke rundene sammenlignes
