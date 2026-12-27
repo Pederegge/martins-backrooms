@@ -3,6 +3,8 @@ const STORE = 'chimps.forklart';
 
 const told = () => { try { return new Set(JSON.parse(localStorage.getItem(STORE)) ?? []); } catch { return new Set(); } };
 
+export const knows = (what) => told().has(what);
+
 // Er det første gang? Da huskes det til neste gang.
 export function firstTime(what) {
   const known = told();

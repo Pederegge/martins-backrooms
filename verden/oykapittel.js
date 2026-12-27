@@ -38,6 +38,7 @@ const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const OUT = [[20, { x: 14, y: 5 }], [30, { x: 7, y: 11 }], [99, { x: 24, y: 16 }]];
 const CHASE = 1.16;                    // så mye fortere løper vaktene når Pip er ute
 const KINDER = 0.35;                   // for hver gang du er tatt, bruker de så mye lenger tid på å se deg
+const ADVICE = { after: 4.5, most: 2 };  // så mange sekunder etter at alarmen går, forteller Mango hva du kan gjøre, og så mange ganger
 const OUTSIDE = 2.2;                   // så langt utenfor porten, i meter
 const GRACE = 9;                       // så lenge ser ingen deg etter at du er tatt, så du rekker å se deg om
 const AHEAD = 6;                       // så nær må du være før vennen din løper videre
@@ -530,6 +531,7 @@ export class Island {
       this.lost = much ? 0 : this.lost + delta;
       this.level = clamp(1 - (this.lost - 1) / HUNT, 0, 1);
       if (this.lost > HUNT + 1) this.escaped();
+      this.advise(delta);
     }
     this.eye.update(delta, this.level, this.alarm);
     if (!this.aim && this.time > 10.5 && !this.alarm) { this.aim = true; if (!this.has(0)) game.say('Find the key.', 4); }
@@ -540,6 +542,7 @@ export class Island {
   raise(words = 'RUN!') {
     const { game } = this;
     this.alarm = true;
+    this.ringing = 0;
     this.level = 1;
     this.lost = 0;
     this.known.x = game.head.x;
@@ -550,6 +553,16 @@ export class Island {
     game.sound.from('horn', [32, 6, 30], { level: 1.6, reach: 20 });
     game.shudder(1, 400);
     game.say(words, 3.5);
+  }
+
+  // De første gangene alarmen går, sier Mango hva du kan gjøre med det.
+  advise(delta) {
+    if (this.fleeing || this.advised >= ADVICE.most) return;
+    this.ringing = (this.ringing ?? 0) + delta;
+    if (this.ringing < ADVICE.after) return;
+    this.advised = (this.advised ?? 0) + 1;
+    this.ringing = -Infinity; // én gang per alarm
+    this.game.say('Climb a tree! Find coconuts\nand throw them!', 4);
   }
 
   // Ingen har sett deg på en stund, og de gir seg.

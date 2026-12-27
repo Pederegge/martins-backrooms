@@ -16,6 +16,8 @@ import { PARTS as NEEDED, TIMES, TITAN as COMES } from './lett.js';
 import { Eye } from './snik.js';
 import { NEAR, PARTS, Power } from './strom.js';
 import { CityWays } from './byveier.js';
+import { firstTime } from './forklart.js';
+import { tell } from './fortell.js';
 import { PrisonShip } from './fangeskip.js';
 import { GateFilm, RunFilm } from './portfilm.js';
 
@@ -130,7 +132,8 @@ export class City {
   // Filmen er slutt, og du er tilbake der du var.
   filmed() {
     this.film = false;
-    this.game.say('Open the gate!\nFind the light beam.', 5);
+    if (firstTime('kjempen')) tell(this.game, 'kjempen');
+    else this.game.say('Open the gate!\nFind the light beam.', 5);
     this.prowl();
   }
 
@@ -500,7 +503,7 @@ export class City {
 
   // Titanen er kommet ut på stranden. Du får et forsprang før den begynner å lete.
   outside() {
-    this.game.say('Get the fuel can!', 5);
+    this.game.say('The boat has no fuel!\nFind the fuel can.', 5);
     this.follow(HEAD_START.film, 32);
   }
 
@@ -571,12 +574,16 @@ export class City {
     if (this.can === 'ligger') {
       const hands = Object.values(game.hands());
       const near = Math.hypot(this.canAt.x - head.x, this.canAt.z - head.z) < 1.4 && Math.abs(this.canAt.y - head.y) < 2; // også når du står oppå kisten ved siden av
-      if (!near && !hands.some((h) => h.position.distanceTo(this.canAt) < 0.6)) return;
+      if (!near && !hands.some((h) => h.position.distanceTo(this.canAt) < 0.6)) {
+        this.dry = Math.max(0, (this.dry ?? 0) - delta);
+        if (!this.dry && Math.hypot(head.x - MOORED.x, (head.z - MOORED.z) * 0.6) < 3.4) { this.dry = 20; game.say('The tank is empty!\nFind the fuel can.', 4); }
+        return;
+      }
       this.can = 'med';
       this.showCan();
       game.sound.once('metall');
       game.shudder(0.6, 90);
-      game.say('Now the boat!', 4);
+      game.say('Fuel! Now the boat!', 4);
     } else if (Math.hypot(head.x - MOORED.x, (head.z - MOORED.z) * 0.6) < 2.6) this.board();
   }
 

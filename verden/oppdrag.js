@@ -27,6 +27,7 @@ import { Chase } from './jaktkiki.js';
 import { Help } from './hjelp.js';
 import { FirstCard } from './kort.js';
 import { firstTime } from './forklart.js';
+import { Wonders } from './undring.js';
 import { LampSmash } from './lampeknus.js';
 import { Lobby, TOP } from './lobby.js';
 import { Dusk } from './skumring.js';
@@ -292,6 +293,7 @@ export class Quest {
     this.timed = Boolean(this.table) || bane.key in TIMES;
     this.help = new Help(this); // når tiden er ute
     if (first) this.card = new FirstCard(this);
+    this.wonders = first ? new Wonders(this) : null;
     this.wasOpen = this.unlocked;
     // Kommer du tilbake til lobbyen etter at porten er åpnet, er det ingen ny runde.
     if (this.timed && !(this.table && this.started)) this.left = this.tempo.begin(bane.key, TIMES[bane.key] ?? TIME);
@@ -477,7 +479,7 @@ export class Quest {
       'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: this.fight?.wave ? 'Get ready!' : 'Pull out the sword.',
-      havet: 'Find the 3 pearls.',
+      havet: 'Is Kiki down here?\nLet us look around!',
       bum: 'Look inside the houses.\nOne hides the core.',
     }[this.bane.key] ?? '';
     this.game.say(this.single && !this.greeted ? hello(goal) : goal, 6);
@@ -906,6 +908,7 @@ export class Quest {
     this.seize(delta);
     this.help.update(delta);
     this.card?.update();
+    this.wonders?.update(delta);
     this.smash?.update(delta);
     if (this.needs) game.world.showWay(!this.missing); // Mango viser veien langs gulvet, og romjageren har en søyle av lys
     if (this.pod && !this.fight) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);

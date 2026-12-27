@@ -25,6 +25,8 @@ const STORIES = {
   stue: [['And a sofa with TV games!\nMy favourite.', 2.6]],
   dora: [['I think I know\nwhere they have Kiki.', 2.6], ['Follow me!\nLet us find her!', 2.4]],
   nokkel: [['I have never been\nout here before.', 2.6, null, null, 'urolig'], ['Watch out for monsters.\nHurry, so we can save Kiki!', 3, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
+  jaget: [['Why do they chase us?\nI do not know!', 2.8, null, null, 'urolig'], ['But they are dangerous.\nStay away from them!', 2.8, null, null, 'urolig']],
+  kjempen: [['A giant! I think it guards\nthe city for the aliens.', 3, null, null, 'urolig'], ['It can not see us\nunder a roof.', 2.6, null, null, 'urolig'], ['The gate has no power.\nFind the light beam!', 3]],
   jakt: [['There! He has Kiki!\nRun!', 2.2, null, null, 'redd']],
   'jakt-igjen': [['There they are!\nRun!', 1.8, null, null, 'redd']],
 };
