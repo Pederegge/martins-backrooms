@@ -112,7 +112,7 @@ export class Gates {
     const steel = look.join(gates.flatMap((g) => frame(g.side).map((part) => part.applyMatrix4(g.place))));
     add(new THREE.Mesh(steel, look.prop('#4a5356', { light: LIGHT, shine: 0.65 })));
 
-    // Benkene. De står på langs av hallen, med en plante i midten.
+    // Benkene. De står på langs av hallen, med en plante i midten. Den er lav, så du ser garderoben over den.
     const [wood, leaves] = [[], []];
     const places = BENCHES.map(({ x, z }) => ({ x: 10 + z, z: 13 - x }));
     for (const [n, p] of places.entries()) {
@@ -123,7 +123,7 @@ export class Gates {
       }
       put(wood, new THREE.CylinderGeometry(0.33, 0.26, 0.46, 14).translate(0, 0.23, 0));
       for (let i = 0; i < 16; i++) {
-        const [turn, lean, long] = [i * 2.4, 0.25 + 0.75 * roll(i + n * 9), 0.36 + 0.3 * roll(i * 3 + n)];
+        const [turn, lean, long] = [i * 2.4, 0.25 + 0.75 * roll(i + n * 9), 0.15 + 0.1 * roll(i * 3 + n)];
         put(leaves, new THREE.SphereGeometry(1, 7, 6).scale(0.075, long, 0.022).translate(0, long, 0).rotateX(lean).rotateY(turn).translate(0, 0.44, 0));
       }
     }
@@ -134,6 +134,8 @@ export class Gates {
     if (bane.furniture && !bane.furniture.hall) {
       bane.furniture.hall = true; // kartet brukes igjen neste gang du er her
       bane.furniture.add(places.map((p) => ({ ...p, turn: 0, wide: 2.3, deep: 0.55, high: 0.5 })));
+      // Du stopper et skritt foran portalene, så panelet er foran deg og ikke rundt hodet ditt.
+      bane.furniture.add(gates.map((g) => ({ x: g.wall.x + g.out.x * 0.3, z: g.wall.z + g.out.z * 0.3, turn: Math.atan2(g.out.x, g.out.z), wide: HOLE * 2, deep: 0.6, high: 2.2, open: true })));
     }
 
     // Virvlene. Fargen og hvor stengt hver av dem er, ligger i tint.

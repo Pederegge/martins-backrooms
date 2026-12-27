@@ -14,6 +14,7 @@ import { MOODS, Pile, falling, grit, picture } from './ruinlys.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { signing } from './navn.js';
+import { pick as choice } from './valg.js';
 import { bush, leaf, planks } from './tretopp.js';
 import { CoconutNet } from './kokosnett.js';
 import { outside } from './vakter.js';
@@ -28,6 +29,7 @@ const DECK = [28, 38, 42, 57, 10]; // dekket du står på: x0, x1, z0, z1 og hø
 const MIDDLE = 33;
 const BOARD = [MIDDLE, 15.5, 36.4];
 const GONG = [MIDDLE, 11.7, 34.5];
+const RANGE = [38.9, 11.9, 40.4]; // skiltet til skytebanen, til høyre for disken
 const KING = { at: [MIDDLE, 14.3, 12], size: 8.4, turn: 0 };
 
 MOODS.kokos = { low: [0.26, 0.2, 0.15], glow: [1.15, 0.62, 0.3], high: [0.16, 0.24, 0.36], sun: [2.7, 1.6, 0.8], soft: [0.26, 0.27, 0.27], way: [0.55, 0.42, -0.6], thick: 0.0085 };
@@ -44,7 +46,13 @@ const ABOVE = 7;           // så høyt over blinken går tauet
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
 
-export function map() {
+// Skytebanen er et valg ved siden av kastingen, se skytebane.js. Skiltene på de to banene sier hvor du skal.
+export async function map(portal = null) {
+  const range = portal?.ground ? portal.ground === 'skyting' : choice('kokos', 'play') === 'range';
+  return range ? (await import('./skytebane.js')).map() : deck();
+}
+
+function deck() {
   const [x0, x1, z0, z1, h] = DECK;
   const bane = new Height({
     name: 'Coconut throw', key: 'kokos', wide: WIDE / 2, long: LONG / 2, kill: 1, roof: 27, open: [[2, 4, WIDE - 2, LONG - 2]], start: START,
@@ -549,6 +557,10 @@ export class Coconuts {
     game.world.group.add(this.group);
     this.board = this.sign();
     this.gong = this.drum();
+    import('./skytebane.js').then(({ RangeSign }) => {
+      if (this.gone) return;
+      this.range = new RangeSign(this.group, V(...RANGE), V(MIDDLE, 0, 46));
+    }, console.error);
     this.marks = new Marks(this.group);
     this.splats = new Splats(this.group);
     this.throwing = new Coconut(this);
@@ -605,12 +617,23 @@ export class Coconuts {
   }
 
   // Det kastene dine hjelpes mot, og alt som kan treffes. Apene kan også få en i hodet, men ikke med hjelp.
-  get aims() { return [...this.targets, this.gong].filter((t) => t.open); }
+  get aims() { return [...this.targets, this.gong, ...(this.range ? [this.way] : [])].filter((t) => t.open); }
 
   hits() { return { [Symbol.iterator]: () => [...this.aims, ...(this.apes?.heads ?? [])][Symbol.iterator]() }; }
 
   // Du åpnet hånden uten å kaste.
   quiet(mesh) { this.throwing.flying.push({ mesh, speed: V(0, 0, 0), left: 1.2, before: mesh.position.clone(), who: null }); }
+
+  // Skiltet, slik kastene ser det.
+  get way() { const { range } = this; return { position: range.position, radius: range.radius, open: range.open, hit: () => this.leaveFor() }; }
+
+  leaveFor() {
+    const { game, range, bane } = this;
+    if (game.trip || this.state !== 'klar') return;
+    range.hit = 1;
+    game.sound.from('metall', RANGE, { level: 1.2, rate: 0.9, reach: 9 });
+    game.startTrip('kart', { ...bane.things.find((t) => t.type === 'portal'), to: 'kokos', ground: 'skyting', turn: 0 });
+  }
 
   strike() {
     const { game, gong } = this;
@@ -747,6 +770,7 @@ export class Coconuts {
     this.marks.update(delta);
     this.splats.update(delta);
     this.swingGong(delta);
+    if (this.range) { this.range.want = this.state === 'klar' ? 1 : 0; this.range.update(delta); }
     this.teach();
     if (this.state === 'teller') this.count(delta);
     else if (this.state === 'runde') this.play(delta);
@@ -879,6 +903,8 @@ export class Coconuts {
   leave() {
     const { game } = this;
     this.net.dispose();
+    this.gone = true;
+    this.range?.dispose();
     this.throwing.dispose();
     this.apes.dispose();
     this.marks.dispose();

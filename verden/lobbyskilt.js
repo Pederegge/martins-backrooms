@@ -1,0 +1,90 @@
+// De store skiltene i lobbyen, så du ser med en gang hvor vennene, spillene og garderoben er. De lyser som neon.
+// Alle er tegnet på ett bilde og er én form, så de koster ett tegnekall. Skiltene over dørene og portalene er andre steder.
+import * as THREE from 'three';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+import { firstVisit } from './laaser.js';
+import { OPENING } from './plantegning.js';
+import { roomsOpen } from './rom.js';
+
+const [WIDE, HIGH] = [1024, 176]; // ett skilt på bildet
+const GLOW = 26;                  // punkter med skjær rundt
+const DARK = 0.4;                 // første gangen er lobbyen mørk, og Mango skal synes best
+const quarter = Math.PI / 2;
+
+// Vennetavla henger rett til høyre for speilet, og skiltet over den. x er bortover veggen.
+export const FRIENDS = { x: 2.5, z: 0 };
+
+// w er bredden i meter. at er midten, i lobbyens mål, og turn er veien skiltet ser.
+const SIGNS = [
+  { text: 'PLAY WITH FRIENDS', css: '#56c8ff', w: 2.5, at: [FRIENDS.x, 1.86, 0.17], turn: 0, on: roomsOpen },
+  { text: 'GAMES', css: '#ffb43c', w: 2.3, at: [OPENING.x - 0.12, 2.28, 5.9], turn: -quarter },
+  { text: 'WARDROBE', arrow: -1, css: '#ff7ab8', w: 2.3, at: [OPENING.x - 0.12, 2.28, 3.4], turn: -quarter },
+  { text: 'STORY', css: '#ffd42e', w: 2.3, at: [OPENING.x + 0.12, 2.28, 3.4], turn: quarter },
+  { text: 'FRIENDS', css: '#56c8ff', w: 2.3, at: [OPENING.x + 0.12, 2.28, 5.9], turn: quarter, on: roomsOpen },
+];
+
+function paint(pen, { text, css, arrow }) {
+  const [x, y, w, h] = [GLOW, GLOW, WIDE - 2 * GLOW, HIGH - 2 * GLOW];
+  pen.save();
+  pen.shadowColor = css;
+  pen.shadowBlur = GLOW * 0.9;
+  pen.fillStyle = '#0b1114';
+  pen.strokeStyle = css;
+  pen.lineWidth = 9;
+  pen.beginPath();
+  pen.roundRect(x, y, w, h, 30);
+  pen.fill();
+  pen.stroke();
+  pen.shadowBlur = 14;
+  pen.font = '900 96px ui-rounded, system-ui, sans-serif';
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.fillStyle = '#ffffff';
+  pen.fillText(text, WIDE / 2 - (arrow ?? 0) * 50, HIGH / 2 + 5, w - (arrow ? 230 : 60));
+  if (arrow) {
+    const ax = arrow > 0 ? x + w - 90 : x + 90;
+    pen.fillStyle = css;
+    pen.beginPath();
+    pen.moveTo(ax + arrow * 46, HIGH / 2);
+    pen.lineTo(ax - arrow * 4, HIGH / 2 - 42);
+    pen.lineTo(ax - arrow * 4, HIGH / 2 - 16);
+    pen.lineTo(ax - arrow * 46, HIGH / 2 - 16);
+    pen.lineTo(ax - arrow * 46, HIGH / 2 + 16);
+    pen.lineTo(ax - arrow * 4, HIGH / 2 + 16);
+    pen.lineTo(ax - arrow * 4, HIGH / 2 + 42);
+    pen.fill();
+  }
+  pen.restore();
+}
+
+export class LobbySigns {
+  // parent er lobbyen. skumring.js lar skiltene være, for de demper seg selv.
+  constructor(parent) {
+    const list = SIGNS.filter((s) => s.on?.() ?? true);
+    const canvas = Object.assign(document.createElement('canvas'), { width: WIDE, height: HIGH * list.length });
+    const pen = canvas.getContext('2d');
+    const parts = list.map((sign, i) => {
+      pen.save();
+      pen.translate(0, i * HIGH);
+      paint(pen, sign);
+      pen.restore();
+      const g = new THREE.PlaneGeometry(sign.w, sign.w * HIGH / WIDE);
+      const { uv } = g.attributes;
+      for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - (i + 1 - uv.getY(k)) / list.length);
+      return g.rotateY(sign.turn).translate(...sign.at);
+    });
+    this.map = new THREE.CanvasTexture(canvas);
+    this.map.colorSpace = THREE.SRGBColorSpace;
+    this.map.anisotropy = 4;
+    this.mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, toneMapped: false }));
+    this.mesh.material.color.setScalar(firstVisit() ? DARK : 1);
+    this.mesh.name = 'skilt';
+    parent.add(this.mesh);
+  }
+
+  dispose() {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+    this.map.dispose();
+  }
+}
