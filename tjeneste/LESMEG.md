@@ -1,6 +1,6 @@
 # Kontoene og topplista for hele verden
 
-Tjenesten er ikke lagt ut, og spillet sender ingenting før `SERVER` i `verden/nett.js` har en adresse. Da får tavla i lobbyen knappen «Play the world».
+Tjenesten ligger på https://ape-toppliste.apeduction.workers.dev fra 27.12.2026. Spillet bruker den bare på briller der spillet er åpnet med `?family` én gang, se `verden/familie.js`. Der får tavla i lobbyen knappen «Play the world». Alle andre sender ingenting.
 
 - `tjeneste.js`: tjenesten, en Cloudflare Worker. Den bruker satsene i `verden/satser.js`, de samme som spillet.
 - `bevis.js`: beviset en spiller viser i rommene i `rom/`.
@@ -79,5 +79,7 @@ Kontoen må lages av den som eier spillet. Resten kjøres i mappen `tjeneste/`:
 5. `openssl rand -hex 32 | npx wrangler@latest secret put HEMMELIG`. Den må aldri byttes, for da slutter alle koder og innlogginger å virke.
 6. Lag en `BEVIS` på samme måte, og legg den samme verdien inn i `rom/` også.
 7. Sett adressen inn som `SERVER` i `verden/nett.js`, prøv på testlenken, og legg ut som vanlig.
+
+Prøv etterpå at det virker på ordentlig: `node ekte.mjs`. Den lager to spillere og sletter dem igjen. `BEVIS` kan ikke leses ut. Må den lages på nytt, settes den nye i begge tjenestene samtidig.
 
 `PROVE` skal aldri settes på den ekte tjenesten. Den slipper inn prøvene.
