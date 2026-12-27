@@ -284,6 +284,8 @@ export class City {
     this.boat = boatModel(this.world.mats, this.world.props);
     this.boat.root.position.set(MOORED.x, 0, MOORED.z);
     this.group.add(this.boat.root);
+    this.hull = [-1.5, -0.75, 0, 0.75, 1.5].map((t) => ({ x: MOORED.x, z: MOORED.z + t, r: 0.7, top: 1.1 })).concat({ x: MOORED.x, z: MOORED.z + 2.4, r: 0.35, top: 1.5 }); // du svømmer ikke gjennom den
+    this.bane.trunks.push(...this.hull);
     const [x, z] = CANS[Math.floor(Math.random() * CANS.length)];
     this.canAt = new THREE.Vector3(x, base.at(x, z), z);
     this.canMesh = canModel();
@@ -631,6 +633,7 @@ export class City {
     const { game, quest } = this;
     if (game.trip) return;
     this.stage = 'båt';
+    this.bane.trunks = this.bane.trunks.filter((t) => !this.hull.includes(t));
     if (this.dived) { this.dived = false; setMood('by'); }
     this.titan.hide();
     this.throwing.drop();
