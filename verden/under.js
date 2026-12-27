@@ -87,6 +87,7 @@ export class Drowning {
         // Skummet strømmer ut fra stedet bølgen kommer fra. To lag som bytter på, så det aldri hopper.
         vec4 rush(vec2 p, float size, float pace, float off) {
           vec4 o = vec4(0.0);
+          float way = off * 5.0 + 0.6; p = mat2(cos(way), sin(way), -sin(way), cos(way)) * p; // hvert lag ligger sin vei, ellers danner de et rutenett
           for (int i = 0; i < 2; i++) {
             float t = fract(uTime * pace + off + 0.5 * float(i));
             o += texture2D(uFoam, p * size * (1.5 - 1.1 * t) + off * 3.7 + 0.31 * float(i)) * (1.0 - abs(2.0 * t - 1.0));
