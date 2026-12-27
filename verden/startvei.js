@@ -1,9 +1,11 @@
-// Veien fra lobbyen og inn i historien. Du ser Kiki bli dratt ut døra, se utdratt.js, og skal etter. Døra skinner, og vennene roper der ute.
+// Veien fra lobbyen og inn i historien. Første gang sitter Mango i bur, og du må slippe den ut, se mangobur.js. Den viser deg til døra.
+// Når kraftfeltet der går av, ser du Kiki bli båret bort, se utdratt.js, og skal etter. Døra skinner, og vennene roper der ute.
 // Blir du stående, sier Mango ifra og flyr bort til døra. Rett utenfor ligger blomsten hun hadde i håret, og der forteller Mango hva dere må gjøre.
 // Lyset er borte når du er ute, og kommer ikke igjen når du har funnet noe.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { tell, telling } from './fortell.js';
+import { MangoCage } from './mangobur.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
 import { lying } from './pynt.js';
 import { gap } from './smaatt.js';
@@ -14,6 +16,9 @@ const OUT = 4.5;          // så langt utenfor døra roper de, i meter
 const REMINDS = [14, 34]; // er du fortsatt her etter så lenge, sier Mango det igjen og flyr dit
 const [LIES, ASIDE] = [3.6, 1.15];        // så langt utenfor døra og så langt til siden ligger blomsten, i meter
 const [NEAR, LATER, BIG] = [3.2, 5, 2.3]; // så nær må du være før Mango ser den, så lenge venter han ellers, og så stor er den
+const SEES = 3.6;         // så nær døra er du når du ser henne
+const CORNER = [-0.5, -0.6]; // der står teksten imens, til siden og ned
+const THIN = 0.06;
 const POINTS = 9;         // så lenge venter den der
 
 export class StartWay {
@@ -26,7 +31,11 @@ export class StartWay {
     this.door = lobby.gate.localToWorld(new THREE.Vector3(0, 1.35, 0.35));
     this.shine = shineAround([at.x, at.y, at.z, 0.3], 0.02, [0.95, 0.66, 0.24], { rays: rays(), pool: pool(), specks: specks() });
     quest.group.add(this.shine);
-    if (quest.dusk) this.leave();
+    this.cage = quest.game.mate?.caged ? new MangoCage(quest) : null;
+    this.thick = quest.field?.material.uniforms.uStrength.value ?? 0.55;
+    this.first = Boolean(quest.dusk || this.cage);
+    if (this.first) this.leave();
+    if (this.first) { this.shine.visible = false; this.thin(true); }
   }
 
   // Blomsten hennes, i et svakt, varmt skjær på gulvet.
@@ -58,10 +67,14 @@ export class StartWay {
 
   update(delta) {
     const { game, lobby, quest } = this;
+    this.cage?.update(delta);
     if (this.done) { if (this.flower) this.explain(delta); return; }
     this.kiki?.update(delta);
-    if (this.kiki?.over) { this.kiki.dispose(); this.kiki = null; game.say('Follow her!', 4); this.followed = true; }
+    if (this.kiki?.over) { this.kiki.dispose(); this.kiki = null; game.wordsAside = undefined; game.say('Follow her!', 4); this.followed = true; }
     if (lobby.where() === 'ute' || quest.carried.size) { this.finish(); return; }
+    if (this.cage && !this.cage.opened) return; // Mango har ikke vist deg døra ennå
+    if (this.first && !this.kiki && !this.followed && !game.trip && !quest.finale && gap(game.head, this.door) < SEES) { this.kiki = new DraggedOut(quest); game.beckon = null; game.wordsAside = CORNER; }
+    this.shine.visible = !this.first || Boolean(this.followed); // lyset ville ha dekket Kiki
     this.time += delta;
     if (this.points > 0 && (this.points -= delta) <= 0) game.beckon = null;
     if (game.seated) return;
@@ -76,23 +89,31 @@ export class StartWay {
   finish() {
     if (this.done) return;
     this.done = true;
+    this.cage?.finish();
     if (!this.quest.carried.size && !this.flower) this.game.say('Find the 4 key pieces.', 5);
     this.dim();
   }
 
-  // Du våkner i lobbyen for første gang, og ser Kiki bli dratt ut. Senere er alt i rommet åpnet, og da blir det for mye å tegne med dem også.
-  wake() { if (this.quest.dusk) this.kiki ??= new DraggedOut(this.quest); }
-
   // Mango har noe å fortelle først. Så lenge venter alt annet som vil si noe.
   get tells() { return Boolean(this.flower) && (this.part !== 2 || telling(this.game) !== null); }
 
-  // Der du kommer på beina da, nær døra.
-  get stands() { return this.kiki?.stands; }
+  // Der du kommer på beina første gang.
+  get stands() { return this.cage?.stands; }
+
+  // Det du ikke kan gå gjennom.
+  get fences() { return this.cage?.fences ?? []; }
+
+  // Det grønne feltet i døra er nesten borte til du er ute, så du ser hvem som er på den andre siden.
+  thin(on) {
+    const strength = this.quest.field?.material.uniforms.uStrength;
+    if (strength) strength.value = on ? THIN : this.thick;
+  }
 
   // Lyset som viser veien ut, er borte. Blomsten blir liggende.
   dim() {
     this.kiki?.dispose();
     this.kiki = null;
+    if (this.first) { this.thin(false); if (this.game.wordsAside === CORNER) this.game.wordsAside = undefined; }
     if (this.game.beckon === this.door) this.game.beckon = null;
     this.clear(this.shine);
   }
@@ -100,6 +121,8 @@ export class StartWay {
   dispose() {
     if (!this.done) this.dim();
     this.done = true;
+    this.cage?.dispose();
+    this.cage = null;
     if (this.flower) this.clear(this.flower, this.gleam);
     this.flower = null;
   }

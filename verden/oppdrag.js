@@ -16,7 +16,7 @@ import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } 
 import { hello, lost } from './ett-liv.js';
 import { earn, gift, isOpen, played, sealed } from './laaser.js';
 import { cartridge, goldenNut } from './laasting.js';
-import { PLACES, isNew, saveTrip, wasHome } from './lagret.js';
+import { PLACES, cageMango, isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { LeftBehind } from './etterlatt.js';
 import { Claps } from './klapp.js';
@@ -277,6 +277,7 @@ export class Quest {
     this.traces?.addTo(this.group);
     this.fakes = bane.key === 'bum' ? new WindowApes(this) : null;
     this.calls = ['martins-kart', 'bum', 'oya'].includes(bane.key) && !wasHome() ? new FarCalls(this) : null;
+    if (bane.key === 'martins-kart' && this.fresh && !game.journey?.target?.film) cageMango(); // historien begynner helt forfra
     this.dusk = this.lobby && isNew() ? new Dusk(this) : null; // første gang er lobbyen mørk
     this.unease = this.lobby && this.table ? new Unease(this) : null;
     this.way = this.lobby && this.table && !this.key && !this.carried.size && !this.placed.size ? new StartWay(this) : null;
@@ -447,7 +448,7 @@ export class Quest {
   greet() {
     if (this.begun && !this.chapter && !this.fight) return;
     const goal = this.chapter?.hello ?? {
-      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() ? 'The story starts here!\nOut that door.' : '',
+      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: this.fight?.wave ? 'Get ready!' : 'Pull out the sword.',
       havet: 'Find the 3 pearls.',
