@@ -19,8 +19,11 @@ export const WARDROBE = { x: [5, 13], z: [-10, -4], door: { x: [7, 11], z: -4 },
 // Lyspærene rundt speilet og tavlene i garderoben. at er stedet i verden: varmt ved speilet og de snille, og rødt ved de onde.
 export const BULBS = [[9, 2.1, [1, 0.74, 0.44], 5], [6.45, 1.9, [1, 0.74, 0.44], 3.2], [11.55, 1.9, [1, 0.2, 0.12], 4.6]].map(([x, y, rgb, power]) => ({ at: [10 + WARDROBE.z[0] + 0.6, y, 13 - x], rgb, power }));
 
-// Buret til Mango står i hjørnet til høyre for speilet. Døra til historien er like langt til venstre, så du ser begge når du ser i speilet.
-export const CAGE = { x: 4.45, z: 1, turn: -quarter };
+// Buret til Mango står midt i veien fra der du våkner til åpningen, og vender mot deg. WAKE er der du våkner så lenge Mango er i buret.
+// Derfra ser du vennetavla rett til venstre for buret og skiltet til garderoben rett til høyre.
+export const WAKE = { x: 1.6, z: 5 };
+export const CAGE = { x: 3.3, z: 2.9 };
+CAGE.turn = Math.atan2(WAKE.x - CAGE.x, WAKE.z - CAGE.z);
 
 // Omvisningen går i én bue: buret, garderoben, portalene, sofaen og døra. se er det Mango peker på.
 export const TOUR = [

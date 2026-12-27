@@ -8,7 +8,7 @@ import { route } from './etterlatt.js';
 import { tell, telling } from './fortell.js';
 import { freeMango } from './lagret.js';
 import { mouse, plate, pressed } from './plate.js';
-import { CAGE, TOUR } from './plantegning.js';
+import { CAGE, TOUR, WAKE } from './plantegning.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
 import { Pile } from './ruinlys.js';
 import { gap } from './smaatt.js';
@@ -83,7 +83,7 @@ function field() {
   });
 }
 
-const [NARROW, SOFT] = [2.6, 0.7]; // bredden på lyset rundt buret i meter, og styrken
+const [NARROW, SOFT] = [3.4, 0.85]; // bredden på lyset rundt buret i meter, og styrken
 
 export class MangoCage {
   constructor(quest) {
@@ -103,9 +103,9 @@ export class MangoCage {
 
   spot(x, z, y = 0) { return this.lobby.group.localToWorld(V(x, y, z)); }
 
-  // Der du står når du våkner: midt i rommet, med buret rett foran deg.
+  // Der du står når du våkner, med buret rett foran deg.
   get stands() {
-    const [from, to] = [this.spot(CAGE.x - 3, CAGE.z + 2.1), this.root.position];
+    const [from, to] = [this.spot(WAKE.x, WAKE.z), this.root.position];
     return { x: from.x / CELL - 0.5, y: from.z / CELL - 0.5, turn: Math.atan2(to.x - from.x, from.z - to.z) / (Math.PI / 2) };
   }
 
@@ -176,7 +176,7 @@ export class MangoCage {
       spare.geometry.dispose();
       spare.material.dispose();
     }
-    // Buret står nær et hjørne, og lyset for en portal er så bredt at veggen ville kuttet det med en rett kant.
+    // Lyset for en portal er så bredt at det ville dekket skiltene bak buret.
     const { size, tint } = this.shine.children[0].geometry.attributes;
     size.setXY(0, NARROW, NARROW);
     tint.setXYZ(0, tint.getX(0) * SOFT, tint.getY(0) * SOFT, tint.getZ(0) * SOFT);
@@ -191,13 +191,14 @@ export class MangoCage {
     this.field.renderOrder = 5;
     this.group.add(this.field);
     const [a, b] = [-1, 1].map((x) => gate.localToWorld(V(x, 0, 0.1)));
-    const { x, z } = this.root.position;
     this.shut = [a.x, a.z, b.x, b.z];
-    this.around = [x, z, x, z];
+    // Sokkelen, og stolpen med platen ved siden av.
+    const corners = [[-0.3, -0.3], [0.3, -0.3], [PLATE[0], PLATE[2]], [-0.3, 0.3]].map(([x, z]) => this.root.localToWorld(V(x, 0, z)));
+    this.around = corners.map((p, i) => { const q = corners[(i + 1) % 4]; return [p.x, p.z, q.x, q.z]; });
   }
 
   // Det man ikke kan gå gjennom.
-  get fences() { return this.opened ? [this.around] : [this.around, this.shut]; }
+  get fences() { return this.opened ? this.around : [...this.around, this.shut]; }
 
   // Er alt gjort, og døra åpen?
   get over() { return this.opened; }
@@ -264,7 +265,7 @@ export class MangoCage {
     this.near = near;
     if (this.wait <= 0 && !lock.held) {
       this.wait = CALLS[0] + (CALLS[1] - CALLS[0]) * Math.random();
-      this.call(near ? (game.inVR ? 'Put your hand on the plate!' : 'Look at the plate. Hold Space!') : FAR[this.calls++ % FAR.length]);
+      this.call(near ? (game.inVR ? 'Put your hand on the plate!' : 'Look at the plate. Hold E!') : FAR[this.calls++ % FAR.length]);
     }
     if (far < 3 && pressed(delta, game, lock, game.hands())) this.release();
   }

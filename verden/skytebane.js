@@ -19,9 +19,9 @@ const R = 0.52;                    // så store er blinkene
 const [DOWN, UP] = [1.5, 0.45];    // sekunder en truffet blink ligger, og så lenge bruker den på å reise seg
 
 // Våpnene på bordene, fra venstre. hold er det i høyre hånd, og load er det pistolen lades med.
-const LEFT = { vr: 'LEFT TRIGGER', screen: 'RIGHT CLICK' };
-const RIGHT = { vr: 'RIGHT TRIGGER', screen: 'LEFT CLICK' };
-const THROW = { vr: 'HOLD RIGHT TRIGGER. LET GO', screen: 'LEFT CLICK' };
+const LEFT = { vr: 'LEFT TRIGGER', screen: 'CLICK' };
+const RIGHT = { vr: 'RIGHT TRIGGER', screen: 'E' };
+const THROW = { vr: 'HOLD RIGHT TRIGGER. LET GO', screen: 'E' };
 const WEAPONS = [
   { kind: 'syre', load: 'syre', name: 'ACID', how: LEFT, tip: 'LEAVES A PUDDLE' },
   { kind: 'strom', load: 'strom', name: 'SHOCK', how: LEFT, tip: 'JUMPS TO THE NEXT ONE' },
@@ -30,7 +30,7 @@ const WEAPONS = [
   { kind: 'nuts', hold: 'nuts', name: 'COCONUT', how: THROW, tip: 'BOOM WHEN IT HITS' },
   { kind: 'pines', hold: 'pines', name: 'PINEAPPLE BOMB', how: THROW, tip: 'TAKES ALL AROUND IT' },
   { kind: 'spears', hold: 'spears', name: 'SPEAR', how: THROW, tip: 'FAST AND STRAIGHT' },
-  { kind: 'bow', hold: 'arrows', name: 'BOW', how: { vr: 'GRAB THE STRING. PULL. LET GO', screen: 'HOLD LEFT CLICK. LET GO' }, tip: 'PULL FAR, SHOOT FAR' },
+  { kind: 'bow', hold: 'arrows', name: 'BOW', how: { vr: 'GRAB THE STRING. PULL. LET GO', screen: 'HOLD CLICK. LET GO' }, tip: 'PULL FAR, SHOOT FAR' },
   { kind: 'bazooka', hold: 'rockets', name: 'BAZOOKA', how: RIGHT, tip: 'STAND BACK!' },
 ];
 const ROW = { x: 33, z: 41.6, apart: 1.55, high: 0.5 };

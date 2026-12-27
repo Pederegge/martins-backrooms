@@ -19,7 +19,7 @@ const KEYS = [
   ['POINTER FINGER', 'Hold on and climb', 'or use what you hold', 750, 370, 'center', [[540, 290], [960, 290]]],
   ['SIDE BUTTON', 'Always holds on', '', 750, 580, 'center', [[466, 412], [1034, 412]]],
 ];
-const TYPED = [['W A S D', 'Walk'], ['SHIFT', 'Run'], ['V', 'Jump and climb'], ['C', 'Duck'], ['F', 'Use power'], ['G', 'Next power'], ['X', 'Shield'], ['B', 'Swap weapon'], ['P', 'Pause']];
+const TYPED = [['W A S D', 'Walk. Tap SHIFT to run'], ['ARROWS', 'Look, or use the trackpad'], ['SPACE', 'Jump and climb'], ['CLICK', 'Shoot. Hold for a big shot'], ['E', 'Hit, hold and eat'], ['Q', 'Shield'], ['F', 'Use power. G: next power'], ['C', 'Duck'], ['B', 'Swap ammo. Z: reload'], ['P', 'Pause']];
 
 let picture = null;
 const fetchPicture = () => (picture ??= new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = new URL('./bilder/kontrollere.webp', import.meta.url).href; }));
@@ -62,7 +62,7 @@ export class KeySheet {
     pen.textBaseline = 'middle';
     this.write('CONTROLS', DOTS / 2, 72, 64, GOLD, 'center');
     if (!this.drawn) {
-      TYPED.forEach(([key, does], i) => { const y = 170 + i * 74; this.write(key, 820, y, 46, GOLD, 'right'); this.write(does, 880, y, 46, '#ffffff', 'left'); });
+      TYPED.forEach(([key, does], i) => { const y = 160 + i * 69; this.write(key, 640, y, 46, GOLD, 'right'); this.write(does, 700, y, 46, '#ffffff', 'left'); });
       this.map.needsUpdate = true;
       return;
     }

@@ -172,8 +172,8 @@ export class HuntGame extends FightGame {
     this.ammo = new Ammo(this.scene); // plasmaet fiendene slipper
     this.charges = new Charges(this); // ild, strøm og syre fra pistolen
     this.might = new SwordPower(this.scene); // ringen, lynet og bølgene fra sverdet
-    addEventListener('mousedown', (e) => { if (e.button === 0) this.bladeDown = document.pointerLockElement !== null; });
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.bladeDown = false; });
+    addEventListener('mousedown', (e) => { if (e.button === (this.clickShoots ? 2 : 0)) this.bladeDown = document.pointerLockElement !== null; });
+    addEventListener('mouseup', (e) => { if (e.button === 0 || e.button === 2) this.bladeDown = false; });
     this.targets = [];  // ting blasteren kan ødelegge: { position, radius, hit() }
     this.sparks = new Drops(this.scene, 90, [0.75, 0.3, 1], { lit: { value: 1.2 }, size: 0.018 });
     this.heads = [];    // hoder som går i oppløsning
