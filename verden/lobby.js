@@ -432,7 +432,6 @@ export class Lobby {
     });
   }
 
-  // Rett til høyre for speilet velger du hvilken ape du er. Da er du ikke et monster lenger.
   // --- Bak speilet ---
 
   // Den nærmeste fløyen til høyre: pulten med de fire knappene og den store skjermen.

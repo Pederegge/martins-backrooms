@@ -94,7 +94,7 @@ export class FightGame extends ScareGame {
     if (this.light || this.scare || this.trip) return;
     if (this.quest?.chapter?.pressUse) { this.quest.chapter.pressUse(); return; }
     const id = this.skills.use();
-    if (!id) { this.cast?.roar(); return; }
+    if (!id) { this.cast?.act(); return; }
     this.powers?.did('bruk');
     this.flat('evne', 0.5);
     this.show(id);

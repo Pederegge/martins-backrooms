@@ -1,4 +1,5 @@
 // Regner ut lyset én gang når banen åpnes. Da slipper brillene å gjøre det mens man spiller.
+import { BULBS } from './plantegning.js';
 import { sealed } from './laaser.js';
 import { CELL, HEIGHT, LAMP_COLOURS, SEA } from './bane.js';
 
@@ -72,6 +73,7 @@ export class Light {
         this.sources.push({ x, z, y: ground + 1.35, rgb: [1, 1, 1], group: FIRE, power: 4.2, down: null, corners: [[-0.15, 0], [0.15, 0]] });
       }
     }
+    if (bane.things.some((t) => t.gate)) for (const { at: [x, y, z], rgb, power } of BULBS) this.sources.push({ x, y, z, rgb, group: STEADY, power, soft: 1.2, down: null, reach: 8, corners: [[0, 0]] });
     // Rommene bak rutene på skipet lyser inn, og så gjør viftene.
     for (const w of bane.fittings?.windows ?? []) {
       const out = [Math.sin(w.turn), Math.cos(w.turn)];
