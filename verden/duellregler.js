@@ -1,4 +1,4 @@
-// Reglene i modusen der alle er mot alle: hvem som er med, hvem som er truffet, og hvem som leder. Tallene står som DUEL i lett.js.
+// Reglene i modusen der alle er mot alle: hvem som er med, hvem som er truffet, og hvem som leder. Tallene står som DUEL i lett.js, og DUEL_BUBBLE er de samme reglene med boble.
 // Her er det bare tall og navn, og ingenting om bilder, lyd eller hender. Da kan de samme reglene brukes av en som ikke er i samme rom, om vi en gang skal spille mot andre.
 // Alle er et navn i players. on(hva, data) får vite alt som skjer, og det er det eneste resten av spillet trenger å høre på.
 import { DUEL as D } from './lett.js';
@@ -10,10 +10,10 @@ const LOUD = ['nøtt', 'granat', 'rakett', 'stor', 'pil'];
 export const NEAR = ['dask', 'sverd', 'hammer', 'skjold'];
 
 export class Match {
-  // spots er tingene man kan plukke opp: { kind, x, z }.
-  constructor({ spots, on, random = Math.random }) {
-    Object.assign(this, { on, random, players: new Map(), state: 'klar', time: D.time, wait: 0, clock: 0, gold: null });
-    this.spots = spots.map((s, id) => ({ ...s, id, away: 0 }));
+  // spots er tingene man kan plukke opp: { kind, x, z }. law er tallene som gjelder.
+  constructor({ spots, on, law = D, random = Math.random }) {
+    Object.assign(this, { on, law, random, players: new Map(), state: 'klar', time: law.time, wait: 0, clock: 0, gold: null });
+    this.spots = spots.map((s, id) => ({ ...s, id, away: 0, big: s.kind === law.big?.kind }));
   }
 
   // --- Spillerne ---
@@ -32,8 +32,8 @@ export class Match {
 
   // Slik alle begynner, hver gang de kommer inn på banen.
   ready(p) {
-    Object.assign(p, { health: D.health, down: 0, safe: D.safe, calm: 0, streak: 0, quick: 0, last: -99, rounds: D.rounds.start });
-    for (const [what, { start }] of Object.entries(D.carry)) p[what] = start;
+    Object.assign(p, { health: this.law.health, bubble: this.law.bubble?.holds ?? 0, down: 0, safe: this.law.safe, calm: 0, streak: 0, quick: 0, last: -99, rounds: this.law.rounds.start });
+    for (const [what, { start }] of Object.entries(this.law.carry)) p[what] = start;
   }
 
   get(id) { return this.players.get(id); }
@@ -50,9 +50,9 @@ export class Match {
   // --- Runden ---
 
   start() {
-    Object.assign(this, { state: 'teller', wait: 3.2, said: 4, time: D.time, clock: 0, gold: null, first: false, warned: false, next: D.gold.first });
+    Object.assign(this, { state: 'teller', wait: 3.2, said: 4, time: this.law.time, clock: 0, gold: null, first: false, won: false, next: this.law.gold?.first });
     for (const p of this.players.values()) { Object.assign(p, NOBODY, { nemesis: null, by: {} }); this.ready(p); }
-    for (const s of this.spots) s.away = 0;
+    for (const s of this.spots) s.away = s.big ? this.law.big.first : 0;
   }
 
   update(delta) {
@@ -73,11 +73,19 @@ export class Match {
       if (p.down > 0) { p.down -= delta; if (p.down <= 0) { this.ready(p); this.on('tilbake', { who: p }); } continue; }
       p.safe = Math.max(0, p.safe - delta);
       p.calm += delta;
-      if (p.calm > D.heal.after && p.health < D.health) p.health = Math.min(D.health, p.health + D.heal.speed * delta);
+      const { heal, bubble, health } = this.law;
+      if (heal && p.calm > heal.after && p.health < health) p.health = Math.min(health, p.health + heal.speed * delta);
+      if (bubble && p.calm > bubble.after && p.bubble < bubble.holds) p.bubble = Math.min(bubble.holds, p.bubble + bubble.speed * delta);
     }
-    for (const s of this.spots) if (s.away > 0 && (s.away -= delta) <= 0) this.on('ligger', { spot: s });
-    this.golden(delta);
-    if (this.time <= 0) this.finish();
+    for (const s of this.spots) {
+      if (s.away <= 0) continue;
+      const left = s.away;
+      s.away -= delta;
+      if (s.big && left > this.law.big.horn && s.away <= this.law.big.horn) this.on('snart', { spot: s });
+      if (s.away <= 0) this.on('ligger', { spot: s });
+    }
+    if (this.law.gold) this.golden(delta);
+    if (this.time <= 0 || this.won) this.finish();
   }
 
   finish() {
@@ -88,16 +96,22 @@ export class Match {
 
   // --- Treff ---
 
-  // by er den som gjorde det, og how hva det var, med navnene i D.harm. far er hvor langt unna den sto. Svarer ja når det gikk inn.
-  hurt(id, by, how, { far = 0, much = D.harm[how] } = {}) {
+  // by er den som gjorde det, og how hva det var, med navnene i this.law.harm. far er hvor langt unna den sto. Svarer ja når det gikk inn.
+  hurt(id, by, how, { far = 0, much = this.law.harm[how] } = {}) {
     const p = this.get(id);
     if (this.state !== 'runde' || !p || p.down > 0 || p.safe > 0) return false;
     const from = this.get(by);
     const self = id === by;
-    if (self) much *= D.self;
+    if (self) much *= this.law.self;
     else if (from && this.isGold(by)) much = 99; // et treff er nok
-    else if (this.isGold(id)) much *= D.gold.tough;
-    p.health -= much;
+    else if (this.isGold(id)) much *= this.law.gold.tough;
+    let left = much;
+    if (p.bubble > 0) { // boblen tar det først
+      left = this.law.spills.includes(how) ? Math.max(0, much - p.bubble) : 0;
+      p.bubble = Math.max(0, p.bubble - much);
+      if (p.bubble < 0.05) p.bubble = 0;
+    }
+    p.health -= left;
     p.calm = 0;
     if (from && !self) from.landed++;
     if (p.health > 0.01) { this.on('treff', { who: p, by: from, how, much }); return true; }
@@ -108,8 +122,8 @@ export class Match {
   knock(p, from, how, far) {
     const self = !from || from === p;
     const golden = this.isGold(p.id);
-    p.health = 0;
-    p.down = D.away;
+    p.health = p.bubble = 0;
+    p.down = this.law.away;
     p.bonked++;
     p.streak = 0;
     const said = [];
@@ -121,9 +135,9 @@ export class Match {
       from.longest = Math.max(from.longest, far);
       if (LOUD.includes(how)) from.blasts++;
       if (NEAR.includes(how)) from.close++;
-      from.quick = this.clock - from.last < D.quick ? from.quick + 1 : 1;
+      from.quick = this.clock - from.last < this.law.quick ? from.quick + 1 : 1;
       from.last = this.clock;
-      from.score += golden ? D.gold.prize : 1;
+      from.score += golden ? this.law.gold.prize : 1;
       if (this.isGold(from.id)) from.gold++;
       p.by[from.id] = (p.by[from.id] ?? 0) + 1;
       if (golden) said.push('gull');
@@ -135,39 +149,52 @@ export class Match {
     }
     if (golden) this.loseGold(from);
     this.on('dunk', { who: p, by: self ? null : from, how, far, said, golden });
+    if (!self && from.score >= this.law.goal) this.won = true; // runden slutter i neste bilde, så ingen kule er midt i noe
   }
 
   // --- Det man plukker opp ---
 
-  // Kan den bruke dette nå?
+  // Kan den bruke dette nå? Har den alt et våpen, må den be om å bytte (trade), men det store våpenet tar den uansett.
   wants(id, kind) {
     const p = this.get(id);
     const what = GIVES[kind];
-    return what ? p[what] < D.carry[what].most : { ammo: p.rounds < D.rounds.most, bananas: p.health < D.health - 0.05 }[kind];
+    if (!p.trade && kind !== this.law.big?.kind && this.other(p, what)) return false;
+    return what ? p[what] < this.law.carry[what].most : { ammo: p.rounds < this.law.rounds.most, bananas: p.health < this.law.health - 0.05 }[kind];
+  }
+
+  // Våpenet den må gi fra seg for å ta dette.
+  other(p, what) { const { slot } = this.law; return slot?.includes(what) ? slot.find((k) => k !== what && p[k] > 0) : null; }
+
+  // Sekunder til det store våpenet kommer igjen. Det kommer alltid på det samme klokkeslettet i runden, så alle kan lære seg det.
+  due() {
+    const { first, every } = this.law.big;
+    const left = every - ((this.clock - first) % every);
+    return left < 20 ? left + every : left;
   }
 
   take(id, spot) {
     const p = this.get(id);
     if (this.state !== 'runde' || !this.up(id) || spot.away > 0 || !this.wants(id, spot.kind)) return false;
-    spot.away = D.again[spot.kind];
+    spot.away = spot.big ? this.due() : this.law.again[spot.kind];
     this.on('tok', { who: p, spot, ...this.gain(p, spot) });
     return true;
   }
 
   // Det du får av det. what er hva det var, og fresh om det er det første av det slaget.
   gain(p, spot) {
-    if (spot.kind === 'ammo') p.rounds = Math.min(D.rounds.most, p.rounds + D.rounds.box);
-    if (spot.kind === 'bananas') p.health = Math.min(D.health, p.health + D.bananas);
+    if (spot.kind === 'ammo') p.rounds = Math.min(this.law.rounds.most, p.rounds + this.law.rounds.box);
+    if (spot.kind === 'bananas') p.health = Math.min(this.law.health, p.health + this.law.bananas);
     const what = GIVES[spot.kind];
     const fresh = Boolean(what) && !p[what]; // det første av det slaget
-    if (what) p[what] = Math.min(D.carry[what].most, p[what] + D.carry[what].pile);
+    for (let old; (old = this.other(p, what));) p[old] = 0;
+    if (what) p[what] = Math.min(this.law.carry[what].most, p[what] + this.law.carry[what].pile);
     return { what, fresh };
   }
 
   // Sekken er tom. Brukes for venner over nett, som selv holder rede på hva de har.
   empty(p) {
     p.rounds = 0;
-    for (const what of Object.keys(D.carry)) p[what] = 0;
+    for (const what of Object.keys(this.law.carry)) p[what] = 0;
   }
 
   // Bruker opp ett skudd. Svarer nei når det er tomt. Gullapen går aldri tom.
@@ -186,14 +213,14 @@ export class Match {
     const { gold } = this;
     if (!gold) {
       this.next -= delta;
-      if (this.next <= 0 && this.time > D.gold.last) { this.gold = { owner: null, at: null, left: D.gold.lies }; this.on('gullnøtt', { gold: this.gold }); }
+      if (this.next <= 0 && this.time > this.law.gold.last) { this.gold = { owner: null, at: null, left: this.law.gold.lies }; this.on('gullnøtt', { gold: this.gold }); }
       return;
     }
     gold.left -= delta;
     if (gold.left > 0) return;
     const had = gold.owner;
     this.gold = null;
-    this.next = D.gold.again;
+    this.next = this.law.gold.again;
     this.on('gulltatt', { who: this.get(had) ?? null });
   }
 
@@ -201,15 +228,15 @@ export class Match {
     const { gold } = this;
     const p = this.get(id);
     if (!gold || gold.owner || !this.up(id) || this.state !== 'runde') return false;
-    Object.assign(gold, { owner: id, left: D.gold.lasts });
-    p.health = D.health;
+    Object.assign(gold, { owner: id, left: this.law.gold.lasts });
+    p.health = this.law.health;
     this.on('gullape', { who: p });
     return true;
   }
 
   // Gullapen ble slått ned. Gullnøtten ligger igjen, og alle kan ta den.
   loseGold() {
-    this.gold = { owner: null, at: this.gold.owner, left: D.gold.lies };
+    this.gold = { owner: null, at: this.gold.owner, left: this.law.gold.lies };
     this.on('gulltapt', { gold: this.gold });
   }
 

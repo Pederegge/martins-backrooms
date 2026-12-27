@@ -2,7 +2,7 @@
 // I brillene peker du og trykker av, eller trykker på det med hånden. PLAY lyser fra starten, så A går rett inn.
 // På skjerm ser du på det og klikker. Enter er PLAY, og tallene 1 til 5 bytter i hver sin linje.
 import * as THREE from 'three';
-import { KEYS, choose as chooseGround, chosen as chosenGround, nameOf as groundName } from './duellbaner.js';
+import { keysOf, choose as chooseGround, chosen as chosenGround, nameOf as groundName } from './duellbaner.js';
 import { choicesFor, choose, chosen, onChange, paint } from './figurer.js';
 import { canvasTexture } from './kosmos.js';
 import { LEVELS, level, livesOf, onLevel, setLevel } from './nivaa.js';
@@ -104,7 +104,7 @@ export class GatePanel {
     }
     const grade = () => LEVELS.find((l) => l.id === level());
     if (mode?.level !== false) rows.push({ name: 'LEVEL', value: () => grade().name, about: () => grade().about.toUpperCase(), step: (by) => setLevel(cycle(LEVELS, grade(), by).id) });
-    if (['duell', 'sandbox'].includes(key)) rows.push({ name: 'MAP', value: () => groundName(chosenGround()), about: () => '', step: (by) => chooseGround(cycle(KEYS, chosenGround(), by)) });
+    if (['duell', 'sandbox'].includes(key)) rows.push({ name: 'MAP', value: () => groundName(chosenGround(key)), about: () => '', step: (by) => chooseGround(cycle(keysOf(key), chosenGround(key), by)) });
     for (const o of OPTIONS[key]) {
       const usual = () => (o.level ? livesOf(o.usual) : o.usual);
       const list = () => (typeof o.usual === 'number' ? [...new Set([...o.of, usual()])].sort((a, b) => a - b) : o.of); // ord står i den rekkefølgen de er skrevet

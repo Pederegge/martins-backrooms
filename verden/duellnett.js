@@ -2,10 +2,9 @@
 // Alle ser alle skuddene, men hver spiller avgjør selv om den selv er truffet. Da virker skjold og sverd, og ingen blir tatt av noe de ikke så. Treff på en bot avgjøres av den som skjøt.
 // I meldingene er en spiller s og plassen i rommet, og en bot er navnet sitt. Her hos oss er du «you» og en venn p og plassen.
 import * as THREE from 'three';
-import { blade, launcher, painted, pistol } from './duellanter.js';
+import { EDGE, blade, launcher, painted, pistol } from './duellanter.js';
 import { KEYS, choose, isGround } from './duellbaner.js';
 import { NEAR } from './duellregler.js';
-import { DUEL as D } from './lett.js';
 import { Fellowship, number, short } from './fellesskap.js';
 import { NAMES } from './rom.js';
 import { litMaterial } from '../monstre/figur.js';
@@ -14,7 +13,7 @@ const V = (...a) => new THREE.Vector3(...a);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const [BOTS, STATE] = [0.1, 0.5]; // sekunder mellom hver gang vi sier hvor botene er, og hvordan det står
 const AHEAD = V(0, 0, -1);
-const ROW = ['score', 'bonks', 'bonked', 'health', 'down', 'safe', 'streak', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed'];
+const ROW = ['score', 'bonks', 'bonked', 'health', 'down', 'safe', 'streak', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed', 'bubble'];
 const KEEP = ['score', 'bonks', 'bonked', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed'];
 const POSES = ['beat', 'hop', 'sit'];
 const SHOWN = { sword: 'sword', hammer: 'hammer', rockets: 'rockets' };
@@ -42,6 +41,20 @@ class Pal {
     this.at = { x: head.x, y: head.y - 0.75, z: head.z };
     this.chest = V(head.x, head.y - 0.22, head.z);
     this.carry(guest);
+    if (net.range.law.bubble) this.stand(guest);
+  }
+
+  // Alle er like store her, også den som er et monster. Fargen i kanten er den samme som på pistolen.
+  stand({ beast, body, head }) {
+    const { game } = this.net.range;
+    if (beast) {
+      const high = Math.max(0.6, head.y - game.baseAt(head.x, head.z)) + 0.12;
+      beast.natural ??= beast.tall / beast.size;
+      beast.size = Math.min(1, high / beast.natural);
+      beast.tall = beast.natural * beast.size;
+    }
+    const { r, g, b } = this.edge ??= new THREE.Color(this.tone);
+    (beast ?? body)?.figure.uniforms.uAura?.value.set(r, g, b).multiplyScalar(EDGE);
   }
 
   fighter(match) {
@@ -161,10 +174,10 @@ export class DuelNet extends Fellowship {
     const { range } = this;
     const [id, by] = [this.local(d.i), this.local(d.b)];
     const own = `p${seat}`;
-    if (!(d.h in D.harm) || (id !== own && !(by === own && this.bot(id)))) return;
-    const most = 1.6 * D.harm[d.h];
+    if (!(d.h in range.law.harm) || (id !== own && !(by === own && this.bot(id)))) return;
+    const most = 1.6 * range.law.harm[d.h];
     range.hitFrom = spot(d.p) ?? range.find(id)?.at ?? V();
-    range.match.hurt(id, by, d.h, { far: number(d.r, 0, 60), much: number(d.m, 0, most, D.harm[d.h]) });
+    range.match.hurt(id, by, d.h, { far: number(d.r, 0, 60), much: number(d.m, 0, most, range.law.harm[d.h]) });
   }
 
   // Noen slo deg, eller en bot, med noe de holder. Hos deg er det du som ser om skjoldet var i veien.
@@ -186,7 +199,7 @@ export class DuelNet extends Fellowship {
     if (d.k === 'kule') {
       const { blaster } = range.game;
       const heavy = number(d.s, 0, 1);
-      blaster.send(from, way, false, number(d.q, 4, 60, D.bolt), 0.15 + 0.15 * heavy, heavy, { who });
+      blaster.send(from, way, false, number(d.q, 4, 60, range.law.bolt), 0.15 + 0.15 * heavy, heavy, { who });
       const bolt = blaster.bolts.findLast((o) => o.live && o.who === who && o.gone === 0);
       if (!bolt) return;
       this.bolts.set(bolt, { gone: 0, back: false });
@@ -234,7 +247,7 @@ export class DuelNet extends Fellowship {
     const over = match.state === 'runde' && d.s === 'slutt';
     match.state = d.s;
     this.rows(d.r);
-    match.time = number(d.t, 0, D.time);
+    match.time = number(d.t, 0, range.law.time);
     match.wait = number(d.w, 0, 5);
     const away = Array.isArray(d.x) ? d.x : [];
     match.spots.forEach((s, i) => { s.away = away.includes(i) ? 9 : 0; });
@@ -260,10 +273,10 @@ export class DuelNet extends Fellowship {
     if (d.w === 'tell') match.state = 'teller';
     if (d.w === 'kjør') match.state = 'runde';
     if (d.w === 'tilbake' && who === me) match.ready(me);
-    if (d.w === 'tok' || d.w === 'ligger') {
+    if (['tok', 'ligger', 'snart'].includes(d.w)) {
       data.spot = match.spots[d.o];
       if (!data.spot) return;
-      data.spot.away = d.w === 'tok' ? 9 : 0;
+      data.spot.away = d.w === 'ligger' ? 0 : 9;
       if (who === me) Object.assign(data, match.gain(me, data.spot));
     }
     if (d.w === 'slutt') {

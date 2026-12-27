@@ -21,7 +21,7 @@ const between = (a, b) => a + (b - a) * Math.random();
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export async function map(portal = null) {
-  const bane = await build(portal?.ground ?? chosen());
+  const bane = await build(portal?.ground ?? chosen('sandbox'));
   Object.assign(bane, { key: 'sandbox', name: 'Sandbox' });
   // Monstrene hentes sammen med banen, og ligger klare til du setter dem ut.
   const start = bane.things.find((t) => t.type === 'start');
