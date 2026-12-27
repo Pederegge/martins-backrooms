@@ -580,6 +580,7 @@ export class BeTheMonster {
     this.roared = ROAR;
     game.flat('hyl2', 0.75, body.pitch);
     game.shudder(0.9, 500);
+    game.cast?.powers.use(this.mine.kind);
     this.pack.roar(body.roar, SHOWS);
     if (this.net.company) this.net.tell('brol', { k: this.mine.kind });
   }
