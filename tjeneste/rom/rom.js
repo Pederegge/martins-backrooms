@@ -97,6 +97,19 @@ async function parents(request, env, what, origin) {
   return answer({ nr: text, ...await fromGame(env, ask, what, { who, email: asked?.epost, land }) });
 }
 
+// Talen i et rom med venner. Den har de samme bryterne og de samme reglene for alder som talen med fremmede. Uten den er spilleren med som før.
+// Da følger også merket og navnet til brillene med, så de andre kan dempe, blokkere og melde fra.
+async function voiceOf(request, env, asked) {
+  const how = asked.get('tale');
+  const land = env.PROVE ? asked.get('land') : request.cf?.country;
+  if (!['1', 'f'].includes(how) || !env.BEVIS || !talkOpen(env) || !isOpen(env, asked.get('ord')) || SHUT.includes(land)) return null;
+  const { text, who, name } = await numberOf(env.BEVIS, asked.get('nr'));
+  if (String(env.STENGT ?? '').split(/[ ,]+/).includes(who)) return null;
+  const child = how === 'f';
+  const talk = !child || await parentSaid(env, who);
+  return { text, who, name, mark: who, child, talk, no: !talk };
+}
+
 // Lyden fra dem som er meldt, til den voksne som følger med.
 async function listen(request, env, key) {
   if (!env.KONTROLL || !same(request.headers.get('x-kontroll'), env.KONTROLL)) return new Response('nei', { status: 403 });
@@ -119,7 +132,8 @@ export default {
     const { success } = await env.FORSOK.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'ukjent' });
     if (!success) return refuse(NO.many);
     if (url.pathname === '/rom/apen') return enterOpen(request, env, url.searchParams);
-    const knock = (code, how) => roomOf(env, code).fetch(`https://rom/${code}/${how}`, { headers: { Upgrade: 'websocket' } });
+    const voice = await voiceOf(request, env, url.searchParams);
+    const knock = (code, how) => roomOf(env, code).fetch(`https://rom/${code}/${how}`, { headers: { Upgrade: 'websocket', ...(voice && { 'x-tale': JSON.stringify(voice) }) } });
     const [, code] = url.pathname.match(/^\/rom\/(\d{6})$/) ?? [];
     // Mistet du nettet, kommer du tilbake til det samme rommet, også om du var alene i det.
     if (code) return knock(code, url.searchParams.has('igjen') ? 'igjen' : 'inn');
@@ -137,6 +151,7 @@ export class Rom extends DurableObject {
     super(ctx, env);
     this.pace = new WeakMap();
     this.voices = new WeakMap();
+    this.asked = new WeakMap(); // når vi sist sjekket jaet fra forelderen
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // vekker ikke rommet
   }
 
@@ -156,9 +171,10 @@ export class Rom extends DurableObject {
     const [theirs, ours] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(ours);
     const seat = [...Array(SEATS).keys()].find((i) => !here.some((p) => p.seat === i));
-    ours.serializeAttachment({ seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, locked: false, room: code });
-    ours.send(JSON.stringify({ t: 'hei', code, seat, boss: here[0]?.seat ?? seat, who: here.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk })) }));
-    this.tell({ t: 'inn', seat }, ours);
+    const { text, no, ...voice } = JSON.parse(request.headers.get('x-tale') ?? '{}');
+    ours.serializeAttachment({ seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, locked: false, room: code, ...voice });
+    ours.send(JSON.stringify({ t: 'hei', code, seat, boss: here[0]?.seat ?? seat, ...(text && { nr: text, name: voice.name, tale: voice.talk }), ...(no && { nei: true }), who: here.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk })) }));
+    this.tell({ t: 'inn', seat, name: voice.name, talk: voice.talk }, ours);
     return new Response(null, { status: 101, webSocket: theirs });
   }
 
@@ -183,11 +199,28 @@ export class Rom extends DurableObject {
   sound(ws, mine, data) {
     if (data.byteLength > SOUND || this.tooFast(ws, this.voices, SOUNDS, SOUND_BURST)) { this.out(ws, NO.rude); return; }
     if (!mine.talk) return;
+    this.check(ws, mine);
     const out = new Uint8Array(data.byteLength + 1);
     out[0] = mine.seat;
     out.set(new Uint8Array(data), 1);
     for (const p of this.people(ws)) if (p.talk && !p.muted?.includes(mine.who) && !apart(p, mine)) this.send(p.ws, out);
   }
+
+  // Sjekker av og til at forelderen til en som prater, fortsatt sier ja.
+  check(ws, mine) { if (mine.child && !(Date.now() - this.asked.get(ws) < STILL)) this.ctx.waitUntil(this.still(ws)); }
+
+  // Har forelderen tatt jaet tilbake, er praten slutt.
+  async still(ws) {
+    this.asked.set(ws, Date.now());
+    const { mark, who } = ws.deserializeAttachment();
+    if (await parentSaid(this.env, mark ?? who)) return;
+    const mine = { ...ws.deserializeAttachment(), talk: false };
+    ws.serializeAttachment(mine);
+    this.hush(ws, mine);
+    this.send(ws, JSON.stringify({ t: 'taus' }));
+  }
+
+  hush(ws, mine) { this.tell({ t: 'snakk', f: mine.seat, on: false }, ws); }
 
   listed(list, who) { return String(list ?? '').split(/[ ,]+/).filter(Boolean).includes(who); }
   allowed(who) { return String(this.env.TALE ?? '').trim() === 'alle' || this.listed(this.env.TALE, who); }
@@ -244,7 +277,7 @@ export class Rom extends DurableObject {
     if (!pass || mine.gone) return;
     const { who, name } = pass;
     if (this.listed(this.env.STENGT, who)) { this.out(ws, NO.kicked); return; }
-    const talk = pass.voice === true && this.allowed(who);
+    const talk = mine.talk === true || (pass.voice === true && this.allowed(who));
     ws.serializeAttachment({ ...mine, who, name, talk });
     this.clash(ws);
     if (ws.deserializeAttachment().gone) return;
@@ -342,7 +375,6 @@ export class Aapen extends Rom {
   // Der hver av dem står, og det siste minuttet av praten deres. Bare i minnet.
   spots = new WeakMap();
   minutes = new WeakMap();
-  asked = new WeakMap(); // når vi sist sjekket jaet fra forelderen
 
   // Alle den ene kan se.
   seenBy(ws, mine) { return this.people(ws).filter((p) => !apart(p, mine)); }
@@ -416,18 +448,23 @@ export class Aapen extends Rom {
     }
   }
 
+  hush(ws, mine) {
+    this.minutes.delete(ws);
+    this.say(ws, mine, { t: 'snakk', f: mine.seat, on: false });
+  }
+
   // Er de to nær nok til å høre hverandre? Står en så stille at vi ikke vet hvor den er, hører den ingenting ennå.
   near(a, b) {
     const [p, q] = [this.spots.get(a), this.spots.get(b)];
     return Boolean(p && q && p.k === q.k && Math.hypot(p.x - q.x, p.z - q.z) < REACH);
   }
 
-  // Lyden går bare til dem i nærheten som også har tale. Det siste minuttet ligger i minnet, i tilfelle noen melder fra.
+  // Lyden går bare til laget og til dem i nærheten som også har tale. Det siste minuttet ligger i minnet, i tilfelle noen melder fra.
   sound(ws, mine, data) {
     if (data.byteLength > SOUND || this.tooFast(ws, this.voices, SOUNDS, SOUND_BURST)) { this.out(ws, NO.rude); return; }
     if (!mine.talk) return;
-    if (mine.child && !(Date.now() - this.asked.get(ws) < STILL)) this.ctx.waitUntil(this.still(ws));
-    const to = this.seenBy(ws, mine).filter((p) => p.talk && !p.muted?.includes(mine.who) && this.near(ws, p.ws));
+    this.check(ws, mine);
+    const to = this.seenBy(ws, mine).filter((p) => p.talk && !p.muted?.includes(mine.who) && ((mine.team && p.team === mine.team) || this.near(ws, p.ws)));
     if (!to.length) return;
     if (!this.minutes.has(ws)) this.minutes.set(ws, new Minute());
     this.minutes.get(ws).add(data);
@@ -435,18 +472,6 @@ export class Aapen extends Rom {
     out[0] = mine.seat;
     out.set(new Uint8Array(data), 1);
     for (const p of to) this.send(p.ws, out);
-  }
-
-  // Har forelderen tatt jaet tilbake, er praten slutt.
-  async still(ws) {
-    this.asked.set(ws, Date.now());
-    const { who } = ws.deserializeAttachment();
-    if (await parentSaid(this.env, who)) return;
-    const mine = { ...ws.deserializeAttachment(), talk: false };
-    ws.serializeAttachment(mine);
-    this.minutes.delete(ws);
-    this.say(ws, mine, { t: 'snakk', f: mine.seat, on: false });
-    this.send(ws, JSON.stringify({ t: 'taus' }));
   }
 
   // Borte for hverandre med en gang. Den andre får ikke vite hvorfor.

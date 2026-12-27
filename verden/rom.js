@@ -78,7 +78,7 @@ export class Room {
     const code = remembered();
     if (!ROOMS || !code || this.state !== 'ute') return;
     Object.assign(this, { state: 'leter', code, problem: '', tries: 0 });
-    this.connect(code, true);
+    this.connect(code, true, this.voicing());
   }
 
   enter(path) {
@@ -88,7 +88,7 @@ export class Room {
     this.problem = '';
     this.tries = 0;
     this.state = 'kobler';
-    this.connect(path);
+    this.connect(path, false, this.voicing());
   }
 
   // Inn på et åpent sted. team er et merke laget deler, så dere havner i samme rom, og size er hvor mange dere er.
@@ -99,6 +99,12 @@ export class Room {
     Object.assign(this, { open: true, place, there: false, squad, team: { mark: team, size }, state: 'kobler', problem: '', tries: 0 });
     this.connectOpen();
   }
+
+  // Talen med venner følger de samme reglene for alder som talen med fremmede. Uten den går du inn som før.
+  voicing() { return lobbyOpen() && talksOpen() ? new URLSearchParams({ ord: word, tale: byPost() ? 'f' : '1', nr: stored(NUMBER) }) : ''; }
+
+  // Er dette en av dine egne? I et rom med kode er alle det. På de åpne stedene er det laget du kom med.
+  mate(seat) { return !this.open || this.people.get(seat)?.lag === true; }
 
   connectOpen() {
     const { mark, size } = this.team;
@@ -193,7 +199,7 @@ export class Room {
       case 'hei': {
         const back = this.state === 'leter';
         Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '', ...this.known(m), talk: m.tale === true, number: Number.isInteger(m.tall) ? m.tall : 0, waiting: false });
-        if (this.open && typeof m.nr === 'string') stored(NUMBER, m.nr);
+        if (typeof m.nr === 'string') stored(NUMBER, m.nr);
         if (m.nei) parentSays(false); // forelderen har tatt jaet tilbake
         for (const p of m.who ?? []) this.people.set(p.seat, { seat: p.seat, me: p.me, ...this.known(p), lag: p.lag === true });
         if (this.me) this.post({ t: 'jeg', me: this.me });

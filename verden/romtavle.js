@@ -1,6 +1,6 @@
 // Tavla i lobbyen der du åpner et rom eller taster koden til en venn. Den henger til høyre for speilet, og bare når rommene er åpne, se rom.js.
 import * as THREE from 'three';
-import { bornIn, mayMeet, settled } from './alder.js';
+import { bornIn, mayMeet, settled, talksOpen } from './alder.js';
 import { isOpen } from './laaser.js';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
@@ -226,7 +226,7 @@ export class RoomBoard {
       const both = lobbyOpen() && !room.open && !wait;
       text(room.waiting ? 'WAITING FOR A PLACE' : wait ? 'CONNECTING' : room.open ? voice.able ? 'TALK TO APES NEAR YOU' : 'VOICE IS OFF' : room.code.split('').join(' '), both ? -0.24 : 0, 0.36, wait ? 60 : room.open ? 46 : both ? 76 : 96, '#ffffff', 'center');
       if (both) plate(STREET_IN, 'MEET OTHERS', 32, GOLD, down('apen'));
-      text(wait ? '' : room.open ? 'PRESS ! TO BLOCK OR REPORT SOMEONE' : room.locked ? 'LOCKED. NOBODY NEW CAN COME IN' : 'GIVE THE CODE ONLY TO YOUR FRIENDS', 0, 0.245, 30, room.locked ? BAD : ON, 'center');
+      text(wait ? '' : room.open ? 'PRESS ! TO BLOCK OR REPORT SOMEONE' : room.locked ? 'LOCKED. NOBODY NEW CAN COME IN' : lobbyOpen() && !voice.able && !talksOpen() ? 'VOICE IS OFF. TURN IT ON ON THE START PAGE' : 'GIVE THE CODE ONLY TO YOUR FRIENDS', 0, 0.245, 30, room.locked ? BAD : ON, 'center');
       if (!wait) for (let seat = 0; seat < SEATS; seat++) {
         const [mine, there] = [seat === room.seat, room.people.has(seat)];
         const y = rowAt(seat);

@@ -66,7 +66,7 @@ function lift(samples, gain) {
   return samples.map((x) => Math.tanh(x * gain));
 }
 
-// Stemmen til en av de andre. Den kommer fra munnen til apen, og er dere på hver deres bane, høres den som på radio.
+// Stemmen til en av de andre. Den kommer fra munnen til apen. Laget ditt høres overalt.
 class Speaker {
   constructor(context) {
     Object.assign(this, { context, next: 0, level: 0, levels: [] });
@@ -75,9 +75,12 @@ class Speaker {
     this.roof = new DynamicsCompressorNode(context, { threshold: -10, ratio: 12, attack: 0.002 });
     this.gain.connect(this.roof);
     this.near = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 1.6, rolloffFactor: 0.7 });
+    // Laget høres like godt overalt. Er dere på samme sted, kommer stemmen fra riktig retning, men blir ikke svakere.
+    this.mate = new PannerNode(context, { panningModel: 'equalpower', rolloffFactor: 0 });
+    this.straight = new GainNode(context, { gain: 0.8 });
     this.far = new BiquadFilterNode(context, { type: 'bandpass', frequency: 1500, Q: 0.8 });
     this.near.connect(context.destination);
-    this.far.connect(context.destination);
+    for (const node of [this.far, this.mate, this.straight]) node.connect(context.destination);
     this.decoder = new AudioDecoder({ output: (sound) => this.play(sound), error: (error) => { console.warn(error); this.broken = true; } });
     this.decoder.configure(CODE);
   }
@@ -104,24 +107,25 @@ class Speaker {
     this.next += buffer.duration;
   }
 
-  update(delta, guest) {
+  update(delta, guest, mate) {
     const now = this.context.currentTime;
     let loud = 0;
     while (this.levels.length && this.levels[0][0] < now - PIECE) this.levels.shift();
     if (this.levels[0]?.[0] <= now) [[, loud]] = this.levels;
     this.level += (Math.min(1, loud * 7) - this.level) * Math.min(1, delta * 18);
     const here = Boolean(guest?.shown);
-    if (here !== this.here) {
-      this.here = here;
+    const way = mate ? here ? this.mate : this.straight : here ? this.near : this.far;
+    if (way !== this.way) {
+      this.way = way;
       this.roof.disconnect();
-      this.roof.connect(here ? this.near : this.far);
+      this.roof.connect(way);
     }
-    if (here) for (const [axis, v] of [['X', guest.head.x], ['Y', guest.head.y - 0.1], ['Z', guest.head.z]]) this.near[`position${axis}`].value = v;
+    if (here) for (const [axis, v] of [['X', guest.head.x], ['Y', guest.head.y - 0.1], ['Z', guest.head.z]]) way[`position${axis}`].value = v;
   }
 
   stop() {
     if (this.decoder.state !== 'closed') this.decoder.close();
-    for (const node of [this.gain, this.roof, this.near, this.far]) node.disconnect();
+    for (const node of [this.gain, this.roof, this.near, this.far, this.mate, this.straight]) node.disconnect();
   }
 }
 
@@ -312,7 +316,7 @@ export class Voice {
 
   // --- Hvert bilde ---
 
-  get wanted() { return this.able && this.on && this.heard && (this.room.open ? voiceWorks() && talksOpen() : mayTalk()) && this.together.game.running; }
+  get wanted() { return this.able && this.on && this.heard && ((voiceWorks() && talksOpen()) || (!this.room.open && mayTalk())) && Boolean(this.together.game.running || this.together.game.travelling); }
 
   update(delta) {
     const { together, room } = this;
@@ -323,7 +327,7 @@ export class Voice {
     if (this.mic && this.on) { const was = this.silent; this.sought += delta; if (this.silent !== was) this.stamp++; }
     if (this.able && game.inVR) this.stick();
     if (room.inside && !this.able) this.gesture(delta);
-    for (const [seat, s] of this.speakers) s.update(delta, together.guests.get(seat));
+    for (const [seat, s] of this.speakers) s.update(delta, together.guests.get(seat), room.mate(seat));
     this.giveWay();
     for (const [seat, left] of this.loud) {
       const guest = together.guests.get(seat);

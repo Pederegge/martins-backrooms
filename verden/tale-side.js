@@ -9,8 +9,8 @@ import { lobbyOpen, roomsOpen } from './rom.js';
 const SIGN = 'A microphone sign shows when the microphone is on. Press the left stick to turn it off.';
 const RULES = ['Only friends in the same room can hear each other. You choose who gets the code.', 'Voices are never recorded or saved.', SIGN, 'Anyone can mute a friend on the room board.'];
 const OPEN_RULES = [
-  'In open places, players you do not know can hear you when they are near you.',
-  'The last minute of your voice is held in memory. It is saved only if someone reports you, and deleted after 30 days.',
+  'Your squad can hear you everywhere. In open places, players you do not know can hear you when they are near you.',
+  'In open places, the last minute of your voice is held in memory. It is saved only if someone reports you, and deleted after 30 days.',
   SIGN,
   'You can mute, block or report anyone from the pause menu.',
 ];
@@ -91,11 +91,11 @@ export function voiceSwitch(button, panel) {
   draw();
 }
 
-// Med dem du ikke kjenner. Er du yngre enn 13, må en voksen si ja. Familien svarer på et gangestykke. Hos andre må vi vite at det er en forelder, se forelder.js.
+// Med laget ditt, og med dem du ikke kjenner. Er du yngre enn 13, må en voksen si ja. Familien svarer på et gangestykke. Hos andre må vi vite at det er en forelder, se forelder.js.
 export function meetSwitch(button, panel) {
   if (!lobbyOpen() || !voiceWorks()) return;
   const page = fold(button, panel);
-  const TITLE = 'Talk to new people';
+  const TITLE = 'Voice chat';
   const draw = () => {
     const on = settled() && talksOpen();
     button.textContent = `${TITLE}: ${on ? 'on' : 'off'}`;

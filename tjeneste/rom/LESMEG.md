@@ -39,7 +39,7 @@ Her møtes spillere som ikke kjenner hverandre. **De er stengt til Peder har sag
 - For dem over 13. Spillet spør om fødselsåret første gang og lagrer bare om du er over 13, på brillene (`verden/alder.js`). Den som fyller 13 i år, regnes som yngre, for vi spør ikke om datoen. I Meta-utgaven kommer svaret fra aldersgruppen hos Meta.
 - Under 13 trengs ja fra en voksen. Familien svarer på et gangestykke på forsiden med `?family`. Alle andre går gjennom foreldresjekken under, og da er det svaret i tjenesten som gjelder, ikke det brillene sier.
 - Alderen er det spilleren selv som oppgir. Tjenesten kan ikke kontrollere den.
-- Lyden går bare til dem som er nærmere enn 14 meter, på samme sted, har tale, og ikke har dempet eller blokkert deg.
+- Lyden går til laget ditt overalt. Ellers går den bare til dem som er nærmere enn 14 meter, på samme sted, har tale, og ikke har dempet eller blokkert deg.
 - Det siste minuttet av praten til hver spiller ligger i minnet i tjenesten, og bare det noen kunne høre. Går spilleren, er det borte.
 - Demp, blokker og meld fra i pausemenyen, under PLAYERS. Den nærmeste står øverst. Tavla i lobbyen virker også.
 - Hør lyden fra dem som er meldt: sett hemmeligheten `KONTROLL` til et langt, tilfeldig ord, og bruk `hor.mjs`. Uten `KONTROLL` kommer ingen til lyden.
@@ -85,7 +85,9 @@ Gjenstår: prøving av e-posten, og prøving på den ekte tjenesten og i ekte br
 
 Lyden går gjennom det samme rommet som alt annet, i pakker på 60 millisekunder (Opus, 24 kbit i sekundet). Ingen kobler seg til hverandre, så IP-adressene er skjult også her. Pakkene sendes rett videre og lagres aldri, verken her eller i brillene.
 
-Tre ting må stemme før noen kan snakke eller høre andre:
+Laget hører hverandre hele tiden: alle i et rom med kode, uansett avstand og modus, og de du kom sammen med på de åpne stedene. Det følger de samme bryterne (`AAPEN` og `TALE_APEN`) og de samme reglene for alder og foreldre som talen med fremmede, og krever ingen konto. Da følger nummeret til brillene med inn i rommet, så de andre kan dempe, blokkere og melde fra. I rom med kode tas det aldri vare på noe av lyden, heller ikke når noen melder fra. Rommene med kode telles ikke med i taket på kostnaden. Det må de før spillet åpnes for alle.
+
+Den eldre veien, med ja lagret på kontoen, virker fortsatt. Da må tre ting stemme:
 1. `TALE` i wrangler.toml åpner for spilleren. Tom er av for alle, en liste med spillere (feltet `who` i beviset) er bare for dem, og `alle` er alle med konto. **Den skal ikke settes til mer enn familien før Peder har sagt ja til reglene.**
 2. Kontoen har ja til tale fra en voksen. Det står i beviset, som er signert, se tjeneste/bevis.js. `BEVIS` er den samme hemmeligheten som i tjenesten til topplista.
 3. En voksen har slått den på i brillene, på forsiden. Knappen er bare der på lenken med `?tale` til den slippes for flere, se `VOICE` i verden/tale.js. Da ber også nettleseren om lov til å bruke mikrofonen.
