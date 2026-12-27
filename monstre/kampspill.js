@@ -1129,6 +1129,7 @@ export class FightGame extends ScareGame {
     if (how !== 'parert' && this.kite.meets(m.root.position, this.head)) {
       // Skjoldet tar det. Den som slo, spretter litt tilbake.
       this.shielded(this.kite.middle.clone(), m.attack?.how.heavy ? 2 : 1);
+      m.voice.bite();
       if (m.attack?.goes) return true; // det hogger videre
       m.shove(this.head.x, this.head.z, 0.5);
       m.hunter.stun = Math.max(m.hunter.stun, 0.35);
@@ -1142,6 +1143,7 @@ export class FightGame extends ScareGame {
     this.marks.mark(clean ? 'parert' : 'blokkert', at);
     this.onBlock?.();
     if (clean) this.slow(0.3, 0.22);
+    m.voice.bite(); // har den motorsager, skjærer de mot sverdet
     this.hitVoice(at)?.once(clean ? 'parade' : 'dunk', 0.6, undefined, clean ? 1 : 1.25);
     this.hitVoice(at)?.once('eparade', clean ? 0.9 : 0.55, undefined, clean ? 1 : 0.8);
     if (clean) this.jolt('parade', 'R');

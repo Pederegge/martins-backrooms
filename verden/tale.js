@@ -314,6 +314,8 @@ export class Voice {
       game.sound?.from(pick(['sjimp-glad', 'sjimp-klynk', 'sjimp-rop']), guest.head.toArray(), { level: 0.6, rate: between(1.1, 1.45), reach: 4 });
     }
     for (const [seat, guest] of together.guests) guest.speaks = this.isLoud(seat) ? Math.max(0.25, this.speakers.get(seat)?.level ?? 0.4 + 0.4 * Math.sin(this.clock * 19)) : 0;
+    const { sound } = game;
+    if (sound && [...together.guests.values()].some((g) => g.speaks)) sound.spoken = sound.context.currentTime + 0.7; // litt lenger enn ordene, så det ikke går opp og ned mellom dem
     this.badge();
   }
 

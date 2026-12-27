@@ -111,6 +111,7 @@ export class Soundscape {
     // Det som kommer fra et sted i rommet, klinger også i rommet. room følger med master, så stemmene til monstrene finner det.
     this.klang = new Klang(context, this.master, bane);
     this.master.room = this.klang.in;
+    this.master.hushed = () => Math.max(this.quiet ?? 0, this.spoken ?? 0) > this.context.currentTime; // noen snakker, og motorsagene skal være lavere
     this.underlag = new Underlag(this);
     if (bane.key) this.underlag.ready(underlagOn(bane));
     this.shining = 0;

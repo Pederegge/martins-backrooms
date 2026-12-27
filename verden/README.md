@@ -137,6 +137,7 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `figurer.js`: alle figurene du kan være, snille og onde. Hvem som er låst til du har møtt dem, hva kroppen kan, hvilke moduser de er med i, og bildene av dem.
 - `garderobe.js`: garderoben i lobbyen og det samme bak speilet, der alle er åpne. Figuren følger med ut i lobbyen, jungelen og de fleste modusene, også når den er et monster (`GAMES` i `figurer.js`), men ikke i historien.
 - `../monstre/monsterevner.js` og `../monstre/kastevaapen.js`: de to evnene hvert monster har når du er det, og det de kaster (lavakule, stein, nett og spyd).
+- Motorsagene høres likt enten monsteret jager deg, er en venn eller er deg selv: `Engine` i `../monstre/stemme.js`. Lydene (`kjedetomgang`, `kjedegass`, `kjederus` og `kjedebitt`) er klippet av ekte opptak fra Freesound, begge CC0: [431741](https://freesound.org/s/431741/) av Stefan021 og [345994](https://freesound.org/s/345994/) av ivolipa. De lages av `../monstre/verktoy/lag_motorsag.py`.
 - `stil.js` og `leirspeil.js`: det du endrer på deg selv ved leirbålet i jungelen. Listene med farger, mønstre, maling og roller står i `stil.js`, tavla og tvillingen på stubben i `leirspeil.js`, og selve malingen i `../monstre/drakt.js`. Vennene i rommet får det gjennom `sammen.js` og `gjest.js`.
 - `speil.js`: speilene som virker.
 - `trener.js`: lysende hender og noen få ord som viser hvordan man går fort og svømmer. Den tier når man har fått det til én gang. Hendene lages i `viserhender.js`.

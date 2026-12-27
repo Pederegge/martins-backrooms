@@ -79,7 +79,7 @@ export const SCARES = {
 
   // Bare Saw monster: ansiktet er rett foran deg, og de to sagene kommer opp på hver sin side av det og lukker seg. Så blir det svart før noe treffer.
   sagene: {
-    strike: NOW, scream: 'skrik3', before: [[0, 'motorsag', 1, -0.7, 1.12], [0, 'motorsag', 0.9, 0.7, 1.2]], only: 'sagmann', own: true, calm: true,
+    strike: NOW, scream: 'skrik3', before: [[0, 'kjederus', 1, -0.7, 0.97], [0, 'kjederus', 0.9, 0.7, 1.06]], only: 'sagmann', own: true, calm: true,
     path: (t, u) => ({ gap: mix(mix(0.9, 0.34, smooth(u, 0, 0.07)), 0.16, smooth(u, 0.7, 1.3)), black: true, hidden: u > 1.38, roll: 0.05 * Math.sin(t * 7) }),
   },
 
