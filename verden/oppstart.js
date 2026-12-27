@@ -5,9 +5,11 @@ const TRIED = 'martins-backrooms.forsok';
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
+const HEADSET = /OculusBrowser|Quest/.test(navigator.userAgent);
+
 const STEPS = {
   files: 'The game files did not load. Check the wifi.',
-  graphics: 'The graphics did not start. Restart the headset.',
+  graphics: HEADSET ? 'The graphics did not start. Restart the headset.' : 'Turn on graphics acceleration in your browser, or try Chrome.',
   headset: 'The headset did not answer. Restart the headset.',
   map: 'The first place did not load. Check the wifi.',
 };

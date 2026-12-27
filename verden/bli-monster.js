@@ -273,6 +273,7 @@ export class BeTheMonster {
     for (const { id, kind } of hunt.monsters) {
       if (id === ME) continue;
       const who = this.find(id);
+      if (who && !who.pal && hunt.get(id).first) who.team = false; // den kan ha vært tatt i forrige runde
       if (!free.length || !who || who.team || !hunt.get(id).first) continue;
       const figure = figureOf(kind);
       const monster = free.find((m) => m.figures[figure]) ?? free[0];

@@ -18,11 +18,13 @@ const rank = (id) => LEVELS.findIndex((l) => l.id === id);
 const stored = () => { try { return localStorage.getItem(STORE); } catch { return null; } };
 
 let now = rank(stored()) < 0 ? null : stored();
+let shared = null; // graden til vennen som startet runden dere er i, se lagferd.js
 let lowest = null; // den letteste graden siden runden begynte
 const listeners = [];
 
 // Id-en til graden som gjelder.
-export const level = () => now ?? USUAL;
+export const level = () => shared ?? now ?? USUAL;
+export const isLevel = (id) => rank(id) >= 0;
 
 // Alt om den, som en linje i LEVELS.
 export const rules = () => LEVELS[rank(level())];
@@ -31,10 +33,18 @@ export const rules = () => LEVELS[rank(level())];
 export function setLevel(id) {
   if (rank(id) < 0) return;
   const before = rules();
+  shared = null;
   keep(id);
   if (id === before.id) return;
   if (rank(id) < rank(lowest ?? before.id)) lowest = id;
   for (const f of listeners) f(rules(), before);
+}
+
+// Graden dere spiller på sammen. Den lagres ikke. Uten id er det din egen igjen.
+export function shareLevel(id) {
+  const before = rules();
+  shared = id ?? null;
+  if (rules().id !== before.id) for (const f of listeners) f(rules(), before);
 }
 
 function keep(id) {

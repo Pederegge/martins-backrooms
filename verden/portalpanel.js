@@ -7,7 +7,7 @@ import { choicesFor, choose, chosen, onChange, paint } from './figurer.js';
 import { canvasTexture } from './kosmos.js';
 import { LEVELS, level, livesOf, onLevel, setLevel } from './nivaa.js';
 import { words } from './portalhall.js';
-import { OPTIONS, counts, inCompany, own, put, together } from './valg.js';
+import { OPTIONS, counts, own, put } from './valg.js';
 
 const DOTS = 1024;
 const WIDE = 1.36;                      // meter
@@ -50,7 +50,6 @@ export class GatePanel {
 
   show(gate) {
     const { game, mesh } = this;
-    together(!(game.together?.room?.alone ?? true));
     this.gate = gate;
     this.age = 0;
     this.at = 'play';
@@ -104,7 +103,6 @@ export class GatePanel {
     const grade = () => LEVELS.find((l) => l.id === level());
     if (mode?.level !== false) rows.push({ name: 'LEVEL', value: () => grade().name, about: () => grade().about.toUpperCase(), step: (by) => setLevel(cycle(LEVELS, grade(), by).id) });
     if (['duell', 'sandbox'].includes(key)) rows.push({ name: 'MAP', value: () => groundName(chosenGround()), about: () => '', step: (by) => chooseGround(cycle(KEYS, chosenGround(), by)) });
-    if (inCompany()) return rows;
     for (const o of OPTIONS[key]) {
       const usual = () => (o.level ? livesOf(o.usual) : o.usual);
       const list = () => (typeof o.usual === 'number' ? [...new Set([...o.of, usual()])].sort((a, b) => a - b) : o.of); // ord står i den rekkefølgen de er skrevet

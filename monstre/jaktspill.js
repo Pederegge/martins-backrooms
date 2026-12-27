@@ -377,13 +377,14 @@ export class HuntGame extends FightGame {
   restart(x, z) {
     for (const eel of this.eels) eel.reset({ x, z });
     if (!this.arena) {
-      for (const m of this.monsters) { m.grit = this.grit; m.restart(x, z, this.night); }
+      for (const m of this.monsters) if (!m.twin) { m.grit = this.grit; m.restart(x, z, this.night); }
       this.bears?.reset();
       // Ruinbyen og øya har sine egne fiender, se verden/ruinkapittel.js. Der får ikke dette monsteret være med.
       // Spillmodusene i gangene har prowled, for der er det de vanlige monstrene som går rundt.
       if (this.bane.chapter && !this.bane.prowled) for (const m of this.monsters) { m.banish(); m.sunk = 1; }
       return;
     }
+    if (this.mates) { this.mates.again(); return; } // vennene slåss videre
     // I arenaen går de som er igjen, ned i bakken og bak i køen. Så kommer de opp på nytt.
     this.queue.push(...this.monsters.filter((m) => m.away <= 0).map((m) => m.name));
     this.bury();
@@ -521,7 +522,7 @@ export class HuntGame extends FightGame {
     if (this.pause > 0) return;
     this.pause = 0.8; // én om gangen, så det ikke hakker
     for (const m of this.monsters) if (Math.abs(m.danger - danger) > 0.1) m.harden(danger);
-    if (!this.queue.length) return;
+    if (!this.queue.length || this.mates?.follows) return;
     if (this.arena && this.monsters.filter((m) => m.away <= 0).length >= (this.most ?? MOST)) return;
     // En boss trenger det monsteret som har kroppen dens, og de andre lar det helst stå.
     const figure = KINDS[this.queue[0]]?.figure ?? this.queue[0];
@@ -684,7 +685,8 @@ export class HuntGame extends FightGame {
       const before = m.hunter.state;
       m.frozen = this.skills.active('frys');
       const reached = m.hunt(delta, m.prey?.at ?? player, this.head, this.forward, this.night);
-      if (m.prey && this.crowd.alone(delta, m, reached, m.prey.at, this.bane)) m.prey.hit();
+      if (m.twin) m.twin.play(delta);
+      else if (m.prey && this.crowd.alone(delta, m, reached, m.prey.at, this.bane)) m.prey.hit();
       const grabs = m.attack?.how.clip === 'Spis' && m.figure.actions.Svelg; // det er slaget der den løfter deg opp og spiser deg
       const caught = m.prey ? false : fair ? this.crowd.strike(delta, m, reached, player) : this.crowd.alone(delta, m, reached, player, this.bane);
       if (m.hunter.state !== before) this.onState(m.hunter.state);

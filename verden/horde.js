@@ -81,7 +81,12 @@ class Foe {
   // Lever den, og er den over bakken så du kan treffe den?
   get there() { return this.up && this.life > 0 && this.m.sunk < 0.6; }
 
+  // Den av dere den er etter.
+  get prey() { return this.quarry ?? this.horde.player; }
+
   rise(kind, { x, z, h, lane }, tough) {
+    this.times = (this.times ?? 0) + 1;
+    this.quarry = null;
     const { m } = this;
     const { hunter } = m;
     m.rise(kind, { x, z });
@@ -101,6 +106,15 @@ class Foe {
   hurt(much, way = null, hard = 1, by = 'du') {
     if (!this.there) return false;
     const { m, horde } = this;
+    if (horde.net?.follows) {
+      // En venn styrer det. Slaget ditt sendes dit, og feller og tårn regnes ut der.
+      if (by !== 'du') return false;
+      m.hurt = 1;
+      m.jolt.ahead.speed -= 5 * hard;
+      m.voice.once('slag', 0.8);
+      horde.net.hits(this, much, way, hard);
+      return false;
+    }
     this.by = by;
     this.life -= this.breed.horn && ['felle', 'tårn'].includes(by) ? much * 0.3 : much;
     m.hurt = 1;
@@ -121,6 +135,7 @@ class Foe {
     if (this.leap) { m.hunter.y = this.leap.h; this.leap = null; }
     m.topple(way);
     this.act = null;
+    this.way = way;
     horde.felled++;
     horde.onFell?.(this);
     return true;
@@ -143,6 +158,7 @@ class Foe {
     }
     if (!m.dig(delta * 1.6, 1, eye, look)) return;
     m.time += delta;
+    if (horde.net?.follows) { this.shadow(delta, eye, look); return; }
     this.stun = Math.max(0, this.stun - delta);
     this.rest = Math.max(0, this.rest - delta);
     if (this.burning > 0) { this.burning -= delta; if (this.hurt(BURN * delta, null, 0, 'ild')) return; }
@@ -162,6 +178,11 @@ class Foe {
       const name = this.climb || this.leap ? 'Gå' : pace < 0.2 ? 'Stå' : pace > 1.7 ? 'Løp' : 'Gå';
       m.figure.play(name, { speed: name === 'Stå' ? 1 : (this.climb || this.leap ? 1.4 : pace / { Gå: 1.2, Løp: 3 }[name]) / this.size });
     }
+    this.present(delta, eye, look, pace);
+  }
+
+  present(delta, eye, look, pace) {
+    const { m, horde } = this;
     m.show();
     // Oppover en vegg ligger kroppen inntil.
     this.lean += ((this.climb?.up ? 1 : 0) - this.lean) * Math.min(1, delta * 8);
@@ -171,6 +192,64 @@ class Foe {
     m.pose(delta, horde.eyeOf(this, eye));
     m.voice.update(m.root.position, eye, { present: true, chasing: pace > 1 });
     this.moan(delta);
+  }
+
+  // --- Når en venn styrer det ---
+
+  // Slik er det hos den som leder.
+  row(i) {
+    const { m, act } = this;
+    const r = (x) => Math.round(x * 100) / 100;
+    return [i, this.times, this.kind, r(this.x), r(this.z), r(this.h), r(m.hunter.turn), r(this.life), r(this.full), this.lane, r(this.lean), this.stun > 0 ? 1 : 0, this.burning > 0 ? 1 : 0, this.climb || this.leap ? 1 : 0, ...(act ? [act.clip, r(act.time), act.speed] : [])];
+  }
+
+  show([, times, kind, x, z, h, turn, life, full, lane, lean, stun, burns, aloft, clip, time, speed]) {
+    if (!Object.hasOwn(BREEDS, kind) || !LANES[lane] || ![x, z, h, turn, life, full, lean].every((v) => Number.isFinite(v) && Math.abs(v) < 999)) return;
+    if (!this.up || this.life <= 0 || this.seen !== times) {
+      this.rise(kind, { x, z, h, lane }, 1);
+      this.m.hunter.turn = turn;
+      this.seen = times;
+      this.m.voice.once('knurr', 0.9);
+      this.horde.dust(x, h, z, 1.2);
+    }
+    if (life < this.life - 0.01) this.m.hurt = 1;
+    Object.assign(this, { life, full, goal: { x, z, h, turn, lean }, stun: stun ? 0.3 : 0, burning: burns ? 0.5 : 0, aloft: aloft === 1, silent: 0 });
+    if (!clip) this.act = null;
+    else if (this.m.figure.actions[clip] && (this.act?.clip !== clip || time < this.act.time - 0.4)) { this.act = { clip, time, speed: Number.isFinite(speed) ? speed : 1 }; this.m.voice.once('knurr', 0.6); }
+  }
+
+  shadow(delta, eye, look) {
+    const { m, goal } = this;
+    const { hunter } = m;
+    this.silent = (this.silent ?? 0) + delta;
+    if (this.silent > 2) { this.up = false; m.root.visible = false; return; }
+    const was = { x: this.x, z: this.z };
+    if (goal) {
+      const k = gap(goal, this) > 3 ? 1 : 1 - Math.exp(-9 * delta);
+      hunter.x += (goal.x - hunter.x) * k;
+      hunter.z += (goal.z - hunter.z) * k;
+      hunter.y += (goal.h - hunter.y) * k;
+      hunter.turn += Math.atan2(Math.sin(goal.turn - hunter.turn), Math.cos(goal.turn - hunter.turn)) * k;
+      this.lean += (goal.lean - this.lean) * k;
+    }
+    this.pace.lerp(v.set(this.x - was.x, 0, this.z - was.z).divideScalar(Math.max(delta, 0.001)), Math.min(1, delta * 5));
+    const pace = this.pace.length();
+    hunter.speed = pace;
+    if (this.stun > 0) m.figure.play('Stå', { speed: 0.3 });
+    else if (this.act) { this.act.time += delta; m.figure.play(this.act.clip, { once: true, fade: 0.12, speed: this.act.time < WIND ? this.act.speed : 1 }); }
+    else {
+      const name = this.aloft ? 'Gå' : pace < 0.2 ? 'Stå' : pace > 1.7 ? 'Løp' : 'Gå';
+      m.figure.play(name, { speed: name === 'Stå' ? 1 : (this.aloft ? 1.4 : pace / { Gå: 1.2, Løp: 3 }[name]) / this.size });
+    }
+    this.present(delta, eye, look, pace);
+  }
+
+  // Den falt hos den som leder.
+  drop(way) {
+    this.life = 0;
+    this.act = null;
+    this.m.voice.once('hyl2', 0.5);
+    this.m.topple(way);
   }
 
   // To av dem står aldri oppå hverandre, og ingen av dem inni bananen.
@@ -224,7 +303,9 @@ class Foe {
 
   // Hva den er ute etter nå: deg når du er nær og på samme høyde, ellers kokosnøtten. Klatrerne kommer opp til deg også.
   aim() {
-    const { player, core } = this.horde;
+    const { core } = this.horde;
+    this.quarry = this.horde.closest(this);
+    const player = this.prey;
     const far = gap(this, player);
     const above = player.h - this.h;
     // Bare noen få går mot deg samtidig, så du ikke blir klemt inne.
@@ -235,8 +316,8 @@ class Foe {
 
   walk(delta) {
     const { horde, breed } = this;
-    const { player } = horde;
     const goal = this.aim();
+    const player = this.prey;
     const near = gap(this, goal);
     const level = Math.abs(goal.h - this.h) < 1.3;
     const arm = 0.75 + 0.5 * this.size + (goal === horde.core ? 0.45 : 0);
@@ -393,11 +474,11 @@ class Foe {
     const { act, m, horde } = this;
     act.time += delta;
     m.figure.play(act.clip, { once: true, fade: 0.12, speed: act.time < WIND ? act.speed : 1 });
-    const at = act.player || act.stone ? horde.player : act.wall ?? horde.core;
+    const at = act.player || act.stone ? this.prey : act.wall ?? horde.core;
     if (act.time < WIND) this.turn(delta, at.x, at.z, 6);
     if (act.time >= WIND && !act.done) {
       act.done = true;
-      if (act.player) { if (gap(this, at) < 1.15 + 0.6 * this.size && Math.abs(at.h - this.h) < 1.6) horde.onPlayer(this); } else if (act.core) horde.onCore(this.breed.bite, this);
+      if (act.player) { if (gap(this, at) < 1.15 + 0.6 * this.size && Math.abs(at.h - this.h) < 1.6) { if (at.seat === undefined) horde.onPlayer(this); else horde.net.strikes(this, at); } } else if (act.core) horde.onCore(this.breed.bite, this);
       else if (act.stone) horde.throw(this);
       else horde.onWall?.(act.wall, this.breed.bite);
     }
@@ -407,9 +488,10 @@ class Foe {
 
 export class Horde {
   // core er det de vil ha: { x, z, h }. onCore(hvor mye, hvem), onPlayer(hvem), onFell(hvem), wallAt(hvem) og onWall(muren, hvor mye) tar modusen seg av.
-  constructor(chapter, { hut, core, onCore, onPlayer, onFell, wallAt, onWall }) {
+  // net er vennene over nett, se borgnett.js.
+  constructor(chapter, { hut, core, onCore, onPlayer, onFell, wallAt, onWall, net = null }) {
     const { game, bane } = chapter;
-    Object.assign(this, { chapter, game, bane, hut, core, onCore, onPlayer, onFell, wallAt, onWall, ways: new Ways(bane), foes: [], queue: [], player: { x: 0, z: 0, h: 0, away: true }, felled: 0, wait: 0, haste: 1, tough: 1, lanes: [0], ready: false });
+    Object.assign(this, { chapter, game, bane, hut, core, onCore, onPlayer, onFell, wallAt, onWall, net, remains: 0, ways: new Ways(bane), foes: [], queue: [], player: { x: 0, z: 0, h: 0, away: true }, felled: 0, wait: 0, haste: 1, tough: 1, lanes: [0], ready: false });
     this.group = new THREE.Group();
     chapter.group.add(this.group);
     this.stones = this.pebbles();
@@ -439,7 +521,25 @@ export class Horde {
     if (this.foes.length === MOST) this.ready = true;
   }
 
-  get left() { return this.queue.length + this.foes.filter((f) => f.up && f.life > 0).length; }
+  // Den av dere som er nærmest og kan nås. Den holder seg til den samme mens den er sint.
+  closest(foe) {
+    const { players = [] } = this.net ?? {};
+    if (!players.length) return this.player;
+    const far = (p) => gap(p, foe) + 2 * Math.abs(p.h - foe.h) - (p === foe.quarry && foe.angry ? 1.5 : 0);
+    return [this.player, ...players].filter((p) => !p.away).sort((a, b) => far(a) - far(b))[0] ?? this.player;
+  }
+
+  // Det lederen sier om monstrene.
+  mirror(rows) { if (this.ready) for (const row of rows) if (Array.isArray(row)) this.foes[row[0]]?.show(row); }
+
+  // Den som ledet, er borte, og nå går de videre herfra.
+  awake(wave) {
+    this.pitch(wave);
+    this.count = 0;
+    for (const f of this.foes) if (f.up && f.life > 0) Object.assign(f, { act: null, climb: null, leap: null, trail: [], think: 0, still: 0, mark: null, lost: 0, rest: 1, seen: null });
+  }
+
+  get left() { if (this.net?.follows) return this.remains; return this.queue.length + this.foes.filter((f) => f.up && f.life > 0).length; }
 
   // De som er så nær at du må passe på.
   near(at, far) { return this.foes.some((f) => f.there && gap(f, at) < far && Math.abs(f.h - at.y) < 5); }
@@ -451,11 +551,16 @@ export class Horde {
     this.lanes = LANES.map((_, i) => (first + (wave > 1 ? 1 : 0) + i) % LANES.length).slice(0, this.next.lanes);
   }
 
+  // Hvor harde de er i denne bølgen.
+  pitch(wave) {
+    this.tough = (1 + 0.08 * (wave - 1)) * rules().tough * (this.net?.tough ?? 1);
+    this.haste = Math.min(1.5, 0.96 + 0.03 * wave) * rules().fierce;
+    this.most = Math.min(MOST, 3 + wave + (this.net?.pals.length ?? 0));
+  }
+
   send(wave) {
     this.queue = [...this.next.list];
-    this.tough = (1 + 0.08 * (wave - 1)) * rules().tough;
-    this.haste = Math.min(1.5, 0.96 + 0.03 * wave) * rules().fierce;
-    this.most = Math.min(MOST, 3 + wave);
+    this.pitch(wave);
     this.wait = 0.6;
     this.count = 0;
   }
@@ -475,7 +580,7 @@ export class Horde {
 
   turn() { if (this.plans > 0) return false; this.plans = PLAN; return true; }
 
-  eyeOf(foe, eye) { return foe.act?.player || foe.angry ? eye : w.set(this.core.x, this.core.h + 0.8, this.core.z); }
+  eyeOf(foe, eye) { return foe.act?.player || foe.angry ? foe.prey.head ?? eye : w.set(this.core.x, this.core.h + 0.8, this.core.z); }
 
   update(delta) {
     const { game } = this;
@@ -485,7 +590,7 @@ export class Horde {
     const { head } = game;
     Object.assign(this.player, { x: head.x, z: head.z, h: this.ways.floor(head.x, head.z, head.y - 0.6), away: Boolean(game.trip || game.slings?.hanging) });
     this.wait -= delta;
-    if (this.queue.length && this.ready && this.wait < 0 && this.foes.filter((f) => f.up).length < this.most) {
+    if (this.queue.length && this.ready && !this.net?.follows && this.wait < 0 && this.foes.filter((f) => f.up).length < this.most) {
       const boss = this.queue[0] === 'kjempe';
       const free = this.foes.find((f, i) => !f.up && (i === MOST - 1) === boss);
       const lane = boss ? 0 : this.lanes[this.count % this.lanes.length]; // kjempen får ikke plass under broene
@@ -543,13 +648,18 @@ export class Horde {
   }
 
   throw(foe) {
+    const from = foe.m.root.position.clone().setY(foe.h + 1.3 * foe.size);
+    const to = (foe.prey.head ?? this.game.head).clone();
+    const speed = toss(from, to, 0.6 + from.distanceTo(to) / 14);
+    this.net?.threw(from, speed);
+    this.pebble(from, speed);
+  }
+
+  pebble(from, speed) {
     const s = this.stones.find((o) => !o.visible);
     if (!s) return;
-    const from = foe.m.root.position.clone().setY(foe.h + 1.3 * foe.size);
-    const to = this.game.head.clone();
-    const far = from.distanceTo(to);
     s.position.copy(from);
-    s.speed = toss(from, to, 0.6 + far / 14);
+    s.speed = speed.clone();
     s.left = 3;
     s.visible = true;
     this.game.sound?.from('kast', from.toArray(), { level: 0.9, reach: 7 });

@@ -850,6 +850,8 @@ export class FightGame extends ScareGame {
 
   // yours er om det var du, eller Max, som gjorde det. Bare da gir det poeng.
   fell(m, way = null, yours = true) {
+    const { mates } = this;
+    if (m.twin && !mates?.hushed) { m.twin.kill(); return; } // det er etter en venn, og faller der
     if (yours && m.away <= 0) this.onFell?.(m.kind, { x: m.root.position.x, y: m.root.position.y + 1.4 * m.kind.size, z: m.root.position.z });
     if (m.shield > 0) { m.shield = 0; this.clang(m, true); }
     // Spydet faller ut av hånden, og nå er det ditt.
@@ -876,6 +878,7 @@ export class FightGame extends ScareGame {
     m.topple(way ?? v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).normalize());
     m.voice.once('hyl3', 0.5);
     m.banish(this.arena ? Infinity : 30 - 20 * m.danger);
+    mates?.felled(m, way, yours);
   }
 
   // Kroppen treffer bakken.
@@ -1042,7 +1045,7 @@ export class FightGame extends ScareGame {
     const { x, z } = this.head;
     const soaked = m.armour > 0 || m.blocks(x, z);
     const weak = !soaked && m.opened > 0 && near(m.weak, WIDE * m.kind.size);
-    const dead = m.strike(x, z, power, force * (weak ? WEAK : 1) * (this.cast?.body.hit ?? 1), dizzy);
+    const dead = m.strike(x, z, power, force * (weak ? WEAK : 1) * (this.cast?.body.hit ?? 1), dizzy, weak);
     if (weak) {
       m.opened = 0;
       m.shove(x, z, 1.3);
@@ -1052,15 +1055,24 @@ export class FightGame extends ScareGame {
       this.shine(m.weak, 46);
       if (!dead) this.hitVoice(m.weak)?.once('lystreff', 1, undefined, 1);
       this.jolt('lystreff', 'R');
-    } else if (!dead && soaked) {
+    } else if (!m.twin) this.unbalance(m, { soaked, dead, force, dizzy }); // er det etter en venn, avgjøres det der, se verden/kampnett.js
+    return dead;
+  }
+
+  // Tåler det slaget uten å miste balansen?
+  unbalance(m, { soaked, dead, force, dizzy }) {
+    if (dead) return;
+    if (soaked) {
       if (!(m.armour > 0) && !(m.shield > 0)) this.throwOff(m); // panseret eller skjoldet røk
-    } else if (!dead && !(m.opened > 0)) {
+    } else if (!(m.opened > 0)) {
       m.brushed = force <= 2;
       m.poise -= (dizzy === undefined ? 1 : force > 2 ? 2 : 0.35) / (this.crowd.pace.firm ?? 1);
       if (m.poise <= 0) this.throwOff(m);
     }
-    return dead;
   }
+
+  // Vennene du slåss sammen med over nett, eller ingenting. Se verden/kampnett.js.
+  get mates() { const { net } = this.quest?.chapter ?? {}; return net?.fights && net.company ? net : null; }
 
   // Skudd og piler følger med når sverdet blir sterkere, for da tåler fiendene mer. Bossene tåler alltid det samme.
   boltPower(m) { return m.kind.health < 10 && this.sword.owned ? 0.6 * this.sword.power : 0; }
@@ -1209,7 +1221,7 @@ export class FightGame extends ScareGame {
     if (!again) Object.assign(pace, { angry: true, pause: 0.7 * pace.pause, windup: 0.92 * pace.windup });
     const calls = again ? [] : m.kind.calls ?? [];
     const free = calls.filter((k) => m.figures[KINDS[k]?.figure ?? k]);
-    if (free.length) { this.queue.push(...free); this.most = Math.min(PACKED, (this.most ?? 1) + free.length); }
+    if (free.length) { if (this.mates) this.mates.calling(free); else this.queue.push(...free); this.most = Math.min(PACKED, (this.most ?? 1) + free.length); }
     if (m.kind.regrows && !again) m.regrow();
     // Skallet sprekker, og det er bare glød igjen.
     if (m.kind.molten) {
