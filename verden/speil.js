@@ -103,6 +103,8 @@ export class Mirror {
       game.disguise.show();
       back.push(() => game.disguise.back());
     }
+    game.me?.slim(false);
+    back.push(() => game.me?.slim(true));
     const visitor = this.ghost > 0 && game.monsters?.[0];
     if (visitor) back.push(this.stand(visitor, room.localToWorld(new THREE.Vector3(eye.x + 0.65, 0, eye.z + 1)), room.rotation.y + Math.PI - 0.3));
     if (game.tag?.on) { game.tag.show(head, camera, true); back.push(() => game.tag.hide()); }
