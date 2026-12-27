@@ -18,10 +18,10 @@ export const evenLight = (round, above, side = [0, 0, 0]) => ({ at: (x, y, z, nx
 const SOFT = evenLight([0.2, 0.22, 0.26], [0.42, 0.44, 0.46], [0.08, 0.08, 0.06]);
 
 export class Hero {
-  // Er who en av vennene, er det den det gjelder i stedet.
-  constructor(game, file, { x, z, y = game.bane.groundAt(x, z), heading = 0, who = null, light = game.bane.air ? game.me?.figure.light : SOFT }) {
+  // Er who en av vennene, er det den det gjelder i stedet. Med legs har den beina sine, slik det var før romvesenene tok dem.
+  constructor(game, file, { x, z, y = game.bane.groundAt(x, z), heading = 0, who = null, light = game.bane.air ? game.me?.figure.light : SOFT, legs = false }) {
     this.size = who?.size ?? 1;
-    this.chimp = new Chimp(bodyOf(file, who), light ?? SOFT, game.world.group, { x, z, heading, whole: true });
+    this.chimp = new Chimp(bodyOf(file, who), light ?? SOFT, game.world.group, { x, z, heading, whole: true, legs });
     this.chimp.root.scale.setScalar(this.size);
     for (const kind of [who?.wears, who?.also]) if (kind) wear(this.chimp, kind);
     Object.assign(this, { game, x, y, z, heading, mood: 'calm' });

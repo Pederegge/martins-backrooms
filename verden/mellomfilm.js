@@ -7,12 +7,13 @@ import { PrisonShip } from './fangeskip.js';
 import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
-import { keepsake } from './pynt.js';
-import { note } from './funn.js';
+import { lying } from './pynt.js';
+import { THEMES } from './tema.js';
 import { loadGuards } from './vakter.js';
 import { Figure } from '../monstre/figur.js';
 
 const PATIENCE = 5; // så lenge ventes det på apene
+const STEP = 60 / 84; // vaktene går i takt med marsjen, se innmarsj i tema.js
 
 const clear = (bane, x, z, from) => (bane.clearAt ? bane.clearAt(x, z, 0.35) : bane.isInside(x, z) && !bane.wallsBetween(x, z, from.x, from.z));
 
@@ -49,11 +50,59 @@ const comesOut = ({ long = 3.6, far = 3.6, high = 0.85, colour = 'gronn', pals =
   f.stand(...near(game.bane, { x, z }, far, heading + 0.45), { x: x + 0.8 * s, z: z + 0.8 * c }, -0.1);
   f.raise(y + high);
 }, play(f, t, delta) {
+  if (pals.length) for (const m of f.game.quest.friends?.mates ?? []) m.chimp.root.visible = false; // den du ser komme ut, er den samme som står og venter
   if (f.at(0.4)) f.hear('port', f.game.head, 0.8, 6);
   if (f.at(1.6)) f.hear('kroppsfall', f.game.head, 0.7, 5);
   f.door.open = smooth(t, 0, 0.5) * (1 - smooth(t, 1.9 + 0.4 * pals.length, 2.5 + 0.4 * pals.length));
   for (const [i, h] of f.outs.entries()) h?.tumble(delta, t - 0.45 * i);
 } });
+
+// Vaktene fører dere inn, med spydene i ryggen. back er hvor langt bak der du skal stå dere begynner.
+function parade(f, back) {
+  const { game } = f;
+  const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
+  const [s, c] = f.way = [Math.sin(heading), Math.cos(heading)];
+  const { x, z } = f.start;
+  const at = (side, ahead) => ({ x: x + side * c + (ahead - back) * s, z: z - side * s + (ahead - back) * c });
+  f.floor = game.bane.groundAt(x, z);
+  f.outs = [null, ...(game.quest.fight.friends?.ids ?? [])].map((id, i) => f.hero({ ...at([0, 1.05, -1.05][i], 0), y: f.floor, heading, who: FRIENDS[id] }));
+  f.guards = [];
+  const mine = f.crew = {};
+  loadGuards().then(({ f: file }) => {
+    if (f.crew !== mine || f.over) return;
+    for (const [side, ahead] of [[-2.1, 0.9], [2.1, 0.9], [-1.7, -1.3], [1.7, -1.3]]) {
+      const g = new Figure(file, game.figureLight, { own: true });
+      g.uniforms.uSkin.value = 0.6;
+      g.uniforms.uAura?.value.set(0.018, 0.014, 0.013);
+      Object.assign(g, at(side, ahead));
+      g.root.position.set(g.x, f.floor, g.z);
+      g.root.rotation.y = heading;
+      g.play('Gå');
+      game.world.group.add(g.root);
+      f.guards.push(g);
+    }
+  }).catch((error) => { console.error(error); });
+}
+
+// Alle går rett fram i takt, i meter i sekundet.
+function march(f, t, delta, pace) {
+  const [s, c] = f.way;
+  const gone = pace * t;
+  for (const m of f.game.quest.fight.friends?.mates ?? []) m.chimp.root.visible = false; // de sitter klare til kampen
+  for (const [i, h] of f.outs.entries()) {
+    if (!h) continue;
+    Object.assign(h.chimp, { x: h.x + gone * s, z: h.z + gone * c });
+    h.to = new THREE.Vector3(h.x + 9 * s + 5 * Math.sin(t * 1.1 + 2 * i), h.y + 3.5, h.z + 9 * c);
+    h.pose(delta, { moving: true, mood: 'scared' });
+  }
+  for (const g of f.guards) {
+    g.root.position.set(g.x + gone * s, f.game.bane.groundAt(g.x, g.z), g.z + gone * c);
+    g.update(delta, f.game.head);
+  }
+  if (Math.floor(t / STEP) !== Math.floor((t - delta) / STEP)) f.hear('steg', f.start, 1, 8);
+}
+
+function fallOut(f) { f.crew = null; for (const g of f.guards ?? []) g.dispose(); f.guards = []; }
 
 const MOON = evenLight([0.1, 0.15, 0.22], [0.3, 0.4, 0.52], [0.12, 0.16, 0.2]);
 
@@ -91,7 +140,7 @@ const FILMS = {
       const at = gateOf(bane);
       f.stand(...near(bane, at, 6), at, 0.04);
       f.raise(bane.groundAt(at.x, at.z) - SEA + 1.4);
-    }, play(f) { if (f.at(0.7)) f.think('The way to Kiki!\nIt needs 3 pearls.', 3); } },
+    }, play(f) { if (f.at(0.7)) f.think('The way to Kiki?\nIt is locked!', 3); } },
   ],
   // Du tror du er hjemme, og at du har funnet Pip. Ingen av delene er sant.
   bum: [
@@ -119,33 +168,26 @@ const FILMS = {
       if (f.at(8.4)) f.think('Our Pip would\nanswer us.', 2.6);
     } },
   ],
-  // Radioen Pip fikset i minnet ved brillene. Nå er det han som roper i den, og du vet hvor du skal.
+  // Blomsten til Kiki ligger i støvet, så hun har vært her. Ute på havet blinker det, og dit har de tatt henne.
   ruinbyen: [
     comesOut({ long: 3.4 }),
-    { long: 9.4, go(f) {
+    { long: 5.2, go(f) {
       const { game } = f;
       const { x, z } = f.start;
       const { forward: a } = f.start;
       const [rx, rz] = [x + 1.05 * a.x, z + 1.05 * a.z];
       const y = game.bane.groundAt(rx, rz);
-      f.radio = keepsake('radio', 0.5);
-      f.radio.position.set(rx, y, rz);
-      f.radio.rotation.y = Math.atan2(-a.x, -a.z) + 0.3;
-      game.world.group.add(f.radio);
+      f.token = lying('flower', 1.5);
+      f.token.position.set(rx, y, rz);
+      f.token.rotation.y = Math.atan2(-a.x, -a.z) + 0.3;
+      game.world.group.add(f.token);
       f.stand(x, z, { x: rx, z: rz }, -0.3);
       f.raise(y + 0.7);
-      f.noise = game.sound.hold('skurr', [rx, y + 0.3, rz], { reach: 2 });
-      f.noise.set({ level: 0.9 });
-    }, play(f, t) {
-      const { game, radio } = f;
-      const talks = (t > 1.2 && t < 3.9) || (t > 4.3 && t < 7);
-      radio.rotation.z = 0.04 * Math.sin(t * 31) * (talks ? 1 : 0.3);
-      f.noise.set({ level: talks ? 0.3 : 0.9 });
-      if (f.at(1.2)) { f.hear('apeop-pip', radio.position, 1, 4); game.say('“Is anyone there?\nIt’s me, Pip!”', 2.7); }
-      if (f.at(4.3)) { game.say('“I’m on an island.\nI’m scared.”', 2.7); }
-      if (f.at(7.3)) { f.think('Pip! We are coming!', 1.8); note('minne-radio'); } // til samleboka
-    }, end(f) { f.noise?.stop(); f.radio?.removeFromParent(); } },
-    { long: 4.6, go(f) {
+    }, play(f) {
+      if (f.at(0.5)) f.hear('apeop-kiki', f.token.position, 0.35, 3); // som et minne om henne
+      if (f.at(0.9)) f.think('Kiki’s flower!\nShe was here.', 2.8);
+    }, end(f) { f.token?.removeFromParent(); } },
+    { long: 6.6, go(f) {
       const { chapter } = f.game.quest;
       const boat = chapter.boat.root;
       boat.visible = true;
@@ -156,7 +198,8 @@ const FILMS = {
       f.game.world.group.add(f.isle);
     }, play(f, t) {
       f.isle.userData.lamp.material.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4));
-      if (f.at(1)) f.think('We need a boat.', 2.4);
+      if (f.at(0.8)) f.think('A light out there!\nThey took her to sea.', 2.8);
+      if (f.at(4)) f.think('We need a boat.', 2.2);
     }, end(f) { f.isle?.removeFromParent(); } },
   ],
   // Fire Bo, og bare én av dem er vennen din.
@@ -181,74 +224,53 @@ const FILMS = {
       if (f.at(3.2)) f.think('Which one is\nour friend?', 2.4);
     } },
   ],
-  // Kiki er rett foran deg, og så drar de buret opp. Dere må slåss for henne.
+  // Dere føres inn i arenaen som gladiatorer. Publikum jubler, og Kiki henger i kjettinger over sverdet.
   arena: [
-    // Vaktene driver dere inn, side om side, med spydene i ryggen.
-    { long: 5.4, go(f) {
-      const { game } = f;
+    // Bak dere, helt nede ved sanden: tre små aper mellom vakter med spyd, på vei inn i lyset.
+    { long: 6, go(f) {
+      parade(f, 0.7);
       const { x, z } = f.start;
-      const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
-      const [s, c] = [Math.sin(heading), Math.cos(heading)];
-      const y = game.bane.groundAt(x, z);
-      f.back = { x: x - 1.6 * s, z: z - 1.6 * c };
-      f.way = [s, c];
-      f.outs = [null, ...(game.quest.fight.friends?.ids ?? [])].map((id, i) => f.hero({ x: x + [0, 1.15, -1][i] * c - 1.6 * s, z: z - [0, 1.15, -1][i] * s - 1.6 * c, y, heading, who: FRIENDS[id] }));
-      f.stand(...near(game.bane, { x, z }, 4.2, heading + 0.25), { x, z }, 0.04);
-      f.raise(y + 0.75);
-      f.guards = [];
-      loadGuards().then(({ f: file }) => {
-        if (!f.back) return;
-        for (const side of [-1.7, 0.1, 1.8]) {
-          const g = new Figure(file, game.figureLight, { own: true });
-          g.uniforms.uSkin.value = 0.6;
-          g.uniforms.uAura?.value.set(0.05, 0.035, 0.03);
-          Object.assign(g, { x: f.back.x + side * c - 1.5 * s, z: f.back.z - side * s - 1.5 * c });
-          g.root.rotation.y = heading;
-          g.play('Gå');
-          game.world.group.add(g.root);
-          f.guards.push(g);
-        }
-      }).catch((error) => { console.error(error); });
-    }, play(f, t, delta) {
-      for (const m of f.game.quest.fight.friends?.mates ?? []) m.chimp.root.visible = false; // de sitter klare til kampen
       const [s, c] = f.way;
-      const gone = 1.7 * Math.min(1, t / 3.2); // de går inn, og stopper i lyset
-      const walks = t < 3.2;
-      for (const [i, h] of f.outs.entries()) {
-        if (!h) continue;
-        Object.assign(h.chimp, { x: h.x + gone * s, z: h.z + gone * c });
-        if (!walks) h.to = new THREE.Vector3(h.x + 8 * s + 5 * Math.sin(t * 1.4 + i), h.y + 4.5, h.z + 8 * c);
-        h.pose(delta, { moving: walks, mood: walks ? 'scared' : i === 1 ? 'brave' : 'horror' });
-      }
-      for (const g of f.guards) {
-        g.root.position.set(g.x + gone * s, f.game.bane.groundAt(g.x, g.z), g.z + gone * c);
-        if (!walks) g.play('Stå');
-        g.move(delta);
-      }
-      if (walks && Math.floor(t / 0.5) !== Math.floor((t - delta) / 0.5)) f.hear('steg', f.back, 0.9, 6);
-      if (f.at(0.2)) f.hear('metall', f.back, 0.9, 7);
-      if (f.at(3.3)) { f.game.world.arena?.react('stor'); f.game.shudder?.(0.5, 400); }
-    }, end(f) { f.back = null; for (const g of f.guards ?? []) g.dispose(); f.guards = []; } },
-    { long: 6.4, go(f) {
+      f.stand(x - 3.6 * s + 0.5 * c, z - 3.6 * c - 0.5 * s, { x: x + 3 * s, z: z + 3 * c }, 0.02);
+      f.raise(f.floor + 0.7);
+    }, play(f, t, delta) {
+      march(f, t, delta, 0.42);
+      if (f.at(0.2)) f.hear('metall', f.start, 0.9, 7);
+      if (f.at(3.2)) f.hear('horn', f.start, 0.8, 12);
+    }, end: fallOut },
+    // Fra tribunen: hele arenaen, og så små er dere.
+    { long: 5.4, go(f) {
+      parade(f, -1.5);
+      const { x, z } = f.start;
+      const [s, c] = f.way;
+      f.stand(x + 8.5 * s + 6 * c, z + 8.5 * c - 6 * s, { x: x + 2.5 * s, z: z + 2.5 * c }, -0.25);
+      f.raise(f.floor + 3.9);
+      f.loud = true;
+    }, play(f, t, delta) {
+      march(f, t, delta, 0.42);
+      if (f.at(0.3)) { f.game.world.arena?.cheer(9); f.game.world.arena?.react('stor'); f.game.sound.once('jubel'); f.game.shudder?.(0.5, 500); }
+    }, end: fallOut },
+    // Kiki, høyt over dere. Hun er redd, og hun ser etter dere.
+    { long: 5.6, go(f) {
       const { offering } = f.game.quest.fight;
       offering.update(0.01);
+      offering.phase = 'redd';
       const { x, z } = offering.cage.position;
-      f.stand(x, z + 3.3, { x, z }, 0.1);
-      offering.act = 'vink';
-      offering.acted = 0;
+      f.stand(x + 1.1, z + 3.9, { x, z }, 0.24);
+      f.raise(f.floor + 2.2);
     }, play(f, t, delta) {
       const { offering } = f.game.quest.fight;
-      offering.acted = 0;
-      if (t < 1.9) offering.high = 1.8; // etterpå drar kjettingen den opp av seg selv
+      offering.swing = 0.12;
       offering.update(delta);
-      if (f.at(0.5)) f.hear('apeop-kiki', f.game.head, 1.2, 6);
-      if (f.at(1.9)) f.think('They have Kiki!', 1.6);
-      if (f.at(3.9)) f.think('We will get you down!', 2);
-    } },
+      if (f.at(0.5)) f.hear('sjimp-skrik', offering.cage.position, 1.4, 12);
+      if (f.at(0.9)) f.think('“Help me!”', 1.8);
+      if (f.at(3.1)) f.think('Kiki! Hold on!', 2);
+    }, end(f) { const { offering } = f.game.quest.fight; if (offering.phase === 'redd') offering.phase = 'henger'; } },
+    // Sverdet står rett under henne.
     { long: 3.4, go(f) {
       const at = middle(f.game.bane.things.find((t) => t.type === 'sverd'));
       f.stand(at.x + 0.3, at.z + 2.4, at, -0.12);
-    }, play(f) { f.game.sword.root.visible = true; if (f.at(0.6)) f.think('A sword!', 2.2); } },
+    }, play(f) { f.game.sword.root.visible = true; if (f.at(0.6)) f.think('Take the sword!', 2.2); } },
   ],
   // Dere er sammen igjen, og nå skal dere hjem.
   romskip: [
@@ -336,12 +358,16 @@ function isle(x, z) {
 export const hasFilm = (key) => key in FILMS;
 
 export class Between extends Cuts {
-  constructor(game, key, done) {
-    super(game, FILMS[key], done, { clear: true });
-    this.waited = 0;
+  // dark er sant når det alt er mørkt.
+  constructor(game, key, done, { dark = false } = {}) {
+    super(game, FILMS[key], done, { clear: !dark });
+    Object.assign(this, { key, waited: 0 });
   }
 
-  get mood() { return { tension: 0.1, hunted: false }; }
+  get mood() {
+    if (this.key === 'arena' && THEMES.innmarsj) return { tension: 0.3, hunted: false, theme: 'innmarsj', heat: this.loud ? 1 : 0 };
+    return { tension: 0.1, hunted: false };
+  }
 
   // Mørkt til apene er hentet.
   ready(delta) {

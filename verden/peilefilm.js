@@ -6,6 +6,7 @@ import { FRIENDS } from './apeliv.js';
 import { Figure } from '../monstre/figur.js';
 import { FilmSound, glide } from './filmspraak.js';
 import { Cuts } from './klipp.js';
+import { note } from './funn.js';
 import { keepsake } from './pynt.js';
 import { loadGuards, outside } from './vakter.js';
 
@@ -112,7 +113,7 @@ const SHOTS = [
     f.lock = new Lock(f.stage, V(at.x, at.y + 1.2, at.z), f.game.head);
   }, play(f, t, delta) {
     f.desk.lit = t > 1.5;
-    if (f.at(1.5)) { locks(f, 0); f.hear('holo', f.desk.at, 1, 5); }
+    if (f.at(1.5)) { note('minne-radio'); locks(f, 0); f.hear('holo', f.desk.at, 1, 5); }
     f.tones = { drone: 0.5 * smooth(t, 0, 2), pulse: 1.2 };
     types(f, t, delta, t < 1.5 ? { hands: { L: f.desk.grip(0), R: V(f.desk.at.x + 0.05, f.desk.at.y + 0.72, f.desk.at.z + 0.24) } } : {});
     RINGS.forEach((_, i) => f.lock.turn(i, 9 - t, smooth(t, 1.6 + 0.35 * i, 2.1 + 0.35 * i)));
@@ -229,7 +230,7 @@ export class AimFilm extends Cuts {
     for (const [side, back] of [[-1.1, 0], [0.1, 1.3], [1.2, 0.5]]) {
       const g = new Figure(this.crew, outside, { own: true });
       g.uniforms.uSkin.value = 0.6;
-      g.uniforms.uAura?.value.set(0.035, 0.022, 0.018);
+      g.uniforms.uAura?.value.set(0.012, 0.009, 0.008);
       Object.assign(g, { x: x + side, z: z - back });
       g.play('Jakt', { speed: RUN / 3.1 });
       this.game.world.group.add(g.root);
@@ -245,7 +246,7 @@ export class AimFilm extends Cuts {
       if (far > 1.6) { g.x += Math.sin(way) * RUN * delta; g.z += Math.cos(way) * RUN * delta; }
       g.root.position.set(g.x, this.ground(g.x, g.z), g.z);
       g.root.rotation.y = way;
-      g.move(delta);
+      g.update(delta, head);
       g.step = (g.step ?? 0.1 * i) - delta;
       if (g.step < 0) { g.step = 0.32; this.hear('steg', g, 1, 8); }
     }

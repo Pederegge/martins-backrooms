@@ -26,7 +26,7 @@ const [ASIDE, TURNS, BESIDE] = [0.75, 0.62, 2]; // ser du en annen vei enn dit d
 const HARD = 18;            // og så lenge når du har mistet flere liv på banen, eller er helt ny i spillet
 const CALLED = 9;           // i arenaen vet du hva du skal ta, men ikke hvor det er, så der kommer den fort
 const ABOARD = 3;           // på romskipet haster det, og der flyr den foran nesten hele tiden
-const COPIED = 5;           // hos kopiene ser alle rommene like ut, så der viser den alltid veien til det neste
+const LOOKS = { havet: 50, oya: 50, kopiene: 50, ruinbyen: 20 }; // her skal du få lete selv først, så lenge
 const [KNOWN, KNOWN_HARD, GLANCE] = [120, 60, 10]; // har du klart banen før, må du stå fast så lenge, eller så lenge når du har mistet flere liv, og da viser den vei så kort
 const SOON = 6;             // etter at du har mistet et liv
 const [SHOWN, CLEAR, MOST] = [22, 0.6, 150]; // så lenge viser den vei når du ikke følger etter, så tydelig, og så lenge når du gjør det
@@ -146,14 +146,13 @@ export class Help {
     this.flees = flees;
     if (flees && !this.left && !this.known) this.still = Infinity;
     const hunted = game.feeling?.hunted && !quest.dive; // i havet er det alltid noe etter deg
-    const guides = Boolean(quest.table) || quest.bane.key === 'kopiene'; // i ganger der alt ser likt ut, flyr Mango foran deg også når du løper for livet
+    const guides = Boolean(quest.table) || (quest.bane.key === 'kopiene' && this.asks > 0); // i ganger der alt ser likt ut, flyr Mango foran deg også når du løper for livet
     const fled = Boolean(quest.seized?.flees); // vakten løper med Kiki, og ingenting jager deg
     const scared = hunted && !fled && !flees && (!guides || this.barred());
     if (hunted && guides && !this.known && !this.left && goals.length && !quest.seized?.leads) this.still = Infinity;
     if (gasping && !this.left) this.still = Infinity;
-    const lost = !wasHome() && (quest.dive || quest.chapter?.ways); // under vann og i byen finner ingen nye fram alene
-    const always = this.known ? 0 : quest.needs ? ABOARD : quest.bane.key === 'kopiene' || lost ? COPIED : 0;
-    const waits = this.known ? (game.mate?.struggling ? KNOWN_HARD : KNOWN) : always || (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK);
+    const always = this.known ? 0 : quest.needs ? ABOARD : 0;
+    const waits = this.known ? (game.mate?.struggling ? KNOWN_HARD : KNOWN) : always || (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? Math.max(HARD, (LOOKS[quest.bane.key] ?? 0) * (game.mate?.struggling ? 0.4 : 1)) : LOOKS[quest.bane.key] ?? STUCK);
     if (quest.lives < this.lives && !this.known) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
     this.lives = quest.lives;
     if ((quest.way && !quest.way.done) || quest.chapter?.arrival || quest.seized?.leads || quest.gates?.open) Object.assign(this, { still: 0, left: Math.min(this.left, 0.5) }); // du er ikke kommet ut av lobbyen ennå, ser på lastebilen, eller velger ved en portal

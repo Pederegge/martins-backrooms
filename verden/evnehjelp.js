@@ -34,7 +34,7 @@ export class PowerHelp {
   update(delta, on, hunted) {
     const { game } = this;
     const need = on ? this.lacks(hunted) : null;
-    game.bracelet.calls = need === 'kort'; // ringen på armen lyser så lenge du har et kort i hånden
+    game.bracelet.calls = need === 'kort' || (game.note.visible && /bracelet/.test(game.mate.saying)); // ringen på armen lyser så lenge du har et kort i hånden, og når Mango snakker om den
     if (need) this.wait[need] -= delta;
     if (this.left > 0) {
       this.left -= delta;

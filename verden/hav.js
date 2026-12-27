@@ -11,6 +11,7 @@ import { rollC as roll } from './smaatt.js';
 
 export const PEARLS = 3;
 const LAST = PEARLS - 1; // den siste perlen henger på stilken foran munnen på ålen
+const LOOKS = 28;         // sekunder du får svømme rundt før Mango sier noe om perlene
 const PLUCK = { rest: 2.2, body: 1.1, hand: 0.8, click: 3.2 }; // så nær må du eller hånden din være for å ta den, i meter. rest er når ålen hviler, og click er når du trykker på skjermen
 
 const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
@@ -337,6 +338,13 @@ export function nacre(shell = false) {
   });
 }
 
+// Hvor kartet slutter i havet: vest, øst, nord og sør, i meter.
+export function shores(bane) {
+  let [west, east, north, south] = [SIZE, 0, SIZE, 0];
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (bane.depthAt(x, y) === SEA) [west, east, north, south] = [Math.min(west, x), Math.max(east, x + 1), Math.min(north, y), Math.max(south, y + 1)];
+  return [west, east, north, south].map((c) => c * CELL);
+}
+
 // Alt som bor i vannet. Kalles mens kartet bygges.
 export function buildSea(bane, light) {
   const out = [];
@@ -350,7 +358,7 @@ export function buildSea(bane, light) {
       if (bane.depthAt(x, y) !== SEA) continue;
       const [x0, z0] = [x * CELL, y * CELL];
       const walls = [bane.edge(true, x, y), bane.edge(true, x + 1, y), bane.edge(false, x, y), bane.edge(false, x, y + 1)].filter(Boolean).length;
-      const many = roll(n++) < (walls ? 0.42 : 0.1) && !bane.things.some((t) => ['portal', 'perle'].includes(t.type) && Math.hypot(t.x - x, t.y - y) < 2.6) ? 3 + Math.floor(roll(n++) * 5) : 0;
+      const many = roll(n++) < (walls ? 0.22 : 0.14) && !bane.things.some((t) => ['portal', 'perle'].includes(t.type) && Math.hypot(t.x - x, t.y - y) < 2.6) ? 3 + Math.floor(roll(n++) * 5) : 0;
       const middle = [0.4 + 1.2 * roll(n++), 0.4 + 1.2 * roll(n++)];
       for (let i = 0; i < many; i++) {
         const at = [x0 + middle[0] + (roll(n++) - 0.5) * 0.7, z0 + middle[1] + (roll(n++) - 0.5) * 0.7];
@@ -359,6 +367,14 @@ export function buildSea(bane, light) {
       }
       if (roll(n++) < 0.045 && !walls) jellies.push({ place: [x0 + 1, -2.5 - (SEA - 6) * roll(n++), z0 + 1, roll(n++)], tint: [[0.25, 0.75, 1], [0.95, 0.35, 0.8], [0.4, 1, 0.75]][Math.floor(roll(n++) * 3)] });
     }
+  }
+  // Tangen fortsetter utenfor kartet, så havet ikke ser ut til å ta slutt.
+  const [west, east, north, south] = shores(bane);
+  for (let i = 0; i < 70; i++) {
+    const [x, z] = [west - 18 + (east - west + 36) * roll(n++), north - 18 + (south - north + 36) * roll(n++)];
+    if (x > west && x < east && z > north && z < south) continue;
+    const l = light.at(THREE.MathUtils.clamp(x, west + 0.1, east - 0.1), -SEA + 1.5, THREE.MathUtils.clamp(z, north + 0.1, south - 0.1), 0, 0, 0);
+    for (let k = 0; k < 3 + 4 * roll(n++); k++) weed.push({ place: [x + (roll(n++) - 0.5) * 0.9, -SEA, z + (roll(n++) - 0.5) * 0.9, roll(n++) * 9], tint: [0, 1, 2].map((c) => l[c] + l[3 + c] + l[6 + c]) });
   }
   for (const t of bane.things) {
     const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
@@ -505,6 +521,17 @@ export class Dive {
     if (bitten && !this.bit) { this.bit = true; this.game.say('It stings!\nYou lost some air.', 4); }
   }
 
+  // Først ser du deg rundt. Så forteller Mango hva porten trenger, hvis du ikke alt har funnet ut av det.
+  hint(delta) {
+    const { game, quest } = this;
+    if (this.explained || this.found.size || quest.unlocked) { this.explained = true; return; }
+    if (game.trip || quest.finale) return;
+    this.swum = (this.swum ?? 0) + delta;
+    if (this.swum < LOOKS || game.note.visible) return;
+    this.explained = true;
+    game.say('The gate is locked.\nMaybe pearls can open it!', 4.5);
+  }
+
   // De to første gangene den sikter på deg, får du vite hva du skal gjøre.
   warn() {
     const aims = this.game.eels?.some((e) => e.big && e.state === 'sikter');
@@ -566,6 +593,21 @@ export class Dive {
     this.game.sound.from('titanloft', eel.at.toArray(), { level: 1.2, reach: 12 });
   }
 
+  // Havet ser uendelig ut, men ytterst er det en strøm som bærer deg rolig inn igjen, så du aldri svømmer mot noe hardt du ikke ser.
+  current(delta) {
+    const { game } = this;
+    if (!game.under || game.trip) return;
+    this.shores ??= shores(game.bane);
+    const [west, east, north, south] = this.shores;
+    const { x, z } = game.head;
+    const pull = (near) => 2.2 * THREE.MathUtils.smoothstep(4 - near, 0, 3.2);
+    const [dx, dz] = [pull(x - west) - pull(east - x), pull(z - north) - pull(south - z)];
+    if (!dx && !dz) return;
+    game.body.position.x += dx * delta;
+    game.body.position.z += dz * delta;
+    if (Math.hypot(dx, dz) > 1.2 && !((this.turned ?? 0) > this.quest.time)) { this.turned = this.quest.time + 40; game.say('Too dark out there!', 3); }
+  }
+
   update(delta) {
     const { game } = this;
     const { head, sound } = game;
@@ -579,8 +621,10 @@ export class Dive {
       else { this.shone = undefined; this.flash.removeFromParent(); }
     }
     this.keepEel();
+    this.hint(delta);
     this.meet();
     this.hang();
+    this.current(delta);
     this.warn();
     const spring = game.under && this.springs.some(([x, z]) => Math.hypot(x - head.x, z - head.z) < BREATH);
     const before = this.air;

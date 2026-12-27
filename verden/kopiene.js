@@ -15,7 +15,7 @@ import { FRIENDS } from './apeliv.js';
 import { wear } from './pynt.js';
 import { dressShip } from './innredning.js';
 import { Beam, Friends } from './venner.js';
-import { prepare } from './arrest.js';
+import { PUSH, prepare } from './arrest.js';
 import { CELLS as KIKIS, HALL, KikiRoom, NOOK, ROOM } from './kikirom.js';
 import { readyVoices, talk } from './venneprat.js';
 import { load } from './lyd.js';
@@ -259,6 +259,7 @@ export class Copies {
   get hunters() { return this.loose.filter((c) => c.up); }
 
   get mood() {
+    if (this.taken?.time > PUSH) return { tension: 0, heat: 0, hunted: false, theme: 'innmarsj' }; // marsjen går videre inn i arenaen
     const { head } = this.game;
     let tension = 0.2 + 0.1 * this.freed + (this.free ? 0.25 : 0);
     let hunted = false;
@@ -594,7 +595,6 @@ export class Copies {
     quest.stage = SAVED + this.rooms.filter((r) => r.done).map((r) => r.i).join('');
     quest.save();
     game.say("Bo is in the next room.\nFollow his hands.", 3.5);
-    quest.help.show(); // rommet han er i nå, ligger et annet sted
   }
 
   // Rommet er ferdig. Cellene blir tomme, ellers står man og prøver platene der inne en gang til.

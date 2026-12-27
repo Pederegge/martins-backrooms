@@ -187,7 +187,7 @@ function buildFloor(parts, bane, x, y) {
   const wet = bane.waterAt(x, y);
   const low = -bane.depthAt(x, y);
   const cut = bane.cornerAt(x, y);
-  const gap = (type) => (type === 0 ? Infinity : type === 3 ? 0 : THICK);
+  const gap = (type) => (type === 0 || low === -SEA ? Infinity : type === 3 ? 0 : THICK);
   const [west, east, north, south] = [bane.edge(true, x, y), bane.edge(true, x + 1, y), bane.edge(false, x, y), bane.edge(false, x, y + 1)].map(gap);
   // Det er mørkere inntil veggene, slik det er i ekte rom.
   const corner = (u, v) => Math.min(u - west, CELL - u - east, v - north, CELL - v - south, Bane.fromCorner(cut, u, v));
@@ -295,8 +295,31 @@ function wallFace(parts, bane, { vertical, x, y, into, style, cell, offset, rows
     }, normal, shade);
 }
 
+// Havet slutter ikke der kartet slutter. Bunnen og flaten fortsetter utover til mørket tar dem, og det er ingen vegger å se.
+const BEYOND = 44; // så langt ut, i meter
+const FAR_STEPS = [0, 2, 5, 9, 14, 20, 28, 36, BEYOND];
+
+function openSea(parts, bane) {
+  const cells = [...Array(SIZE * SIZE).keys()].filter((i) => bane.depthAt(i % SIZE, Math.floor(i / SIZE)) === SEA);
+  const [x0, x1, z0, z1] = [Math.min(...cells.map((i) => i % SIZE)), Math.max(...cells.map((i) => i % SIZE)) + 1, Math.min(...cells.map((i) => Math.floor(i / SIZE))), Math.max(...cells.map((i) => Math.floor(i / SIZE))) + 1].map((n) => n * CELL);
+  const size = LOOKS[bane.floorAt(cells[0] % SIZE, Math.floor(cells[0] / SIZE))].floorSize;
+  const along = (from, to) => Array.from({ length: (to - from) / 4 + 1 }, (_, i) => from + i * 4);
+  const [before, after] = [[...FAR_STEPS].reverse().map((s) => -s), FAR_STEPS];
+  const [xs, zs] = [[before.map((s) => x0 + s), along(x0, x1), after.map((s) => x1 + s)], [before.map((s) => z0 + s), along(z0, z1), after.map((s) => z1 + s)]];
+  parts.base = 0;
+  xs.forEach((us, i) => zs.forEach((vs, j) => {
+    if (i === 1 && j === 1) return; // selve kartet
+    const [cx, cy] = [[x0, (x0 + x1) / 2, x1 - 1][i], [z0, (z0 + z1) / 2, z1 - 1][j]].map((n) => Math.floor(n / CELL));
+    const inside = (h) => (u, v) => [clamp(u, x0 + 0.02, x1 - 0.02), h, clamp(v, z0 + 0.02, z1 - 0.02)];
+    const out = (u, v) => Math.hypot(Math.max(x0 - u, u - x1, 0), Math.max(z0 - v, v - z1, 0));
+    parts.sheet(parts.get('havgulv', cx, cy), us, vs, true, (u, v) => [u, -SEA, v], (u, v) => [u / size, v / size], inside(-SEA), [0, 1, 0], (u, v) => 1 - 0.75 * smooth(0, 26, out(u, v)));
+    parts.sheet(parts.get('water', cx, cy), us, vs, true, (u, v) => [u, -0.07, v], () => [3, 0], inside(0), [0, 0, 0], () => 1);
+  }));
+}
+
 function buildWall(parts, bane, vertical, x, y) {
   const type = bane.edge(vertical, x, y);
+  if (type && bane.sea && (vertical ? [[x, y], [x - 1, y]] : [[x, y], [x, y - 1]]).some(([a, b]) => !bane.floorAt(a, b))) return;
   if (!type || bane.things.some((t) => t.type === 'speil' && t.x === x && t.y === y && vertical === (t.turn === 3))) return; // speilet lages i lobby.js
   const sides = vertical ? [[x, y, 1], [x - 1, y, -1]] : [[x, y, 1], [x, y - 1, -1]];
   // Husveggene følger bakken inne i huset. Ytterst på gresset er det et kraftfelt i stedet for vegg, se ute.js.
@@ -519,6 +542,7 @@ export async function buildWorld(bane, renderer) {
       buildWall(parts, bane, false, x, y);
     }
   }
+  if (bane.sea) openSea(parts, bane);
   const flames = [];
   const feet = []; // der det skal være mørkt på gulvet under noe tungt
   const sparks = [];
