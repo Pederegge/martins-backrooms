@@ -686,7 +686,8 @@ export class FightGame extends ScareGame {
   // Ridderskjoldet er på armen din når du har funnet det.
   shieldUp(delta, hands) {
     const { kite, inVR } = this;
-    kite.owned = kite.earned && !this.fullHands && !this.disguised;
+    // På romskipet løper du, og der er det nok med blaster og sverd (Peder, 27.12).
+    kite.owned = kite.earned && !this.fullHands && !this.disguised && this.bane.key !== 'romskip';
     kite.worn = inVR; // på armen, og ikke styrt med en knapp
     kite.update(delta, inVR ? hands.L : null, this.camera, this.keys.has('KeyX'), Math.sqrt(this.big), { six: this.me?.figure.uniforms.uSix.value, head: this.head, forward: this.forward, free: !this.arms.hands.L.hung && !this.clinging?.L, yaw: this.body.rotation.y });
     if (kite.clicked) { kite.clicked = false; this.hitVoice(kite.middle)?.once('dunk', 0.35, undefined, 1.7); this.shudder(0.7, 70, 'L'); } // det låste seg i vakt
