@@ -50,7 +50,7 @@ import { Slings, indoors } from './slenge.js';
 import { isMode } from './moduser.js';
 import { Gates } from './portalhall.js';
 import { placed } from './navn.js';
-import { foe, place, tallied } from './oppgaver.js';
+import { foe, onTheWay, place, tallied } from './oppgaver.js';
 import { settle } from './samlet.js';
 import { Outfit } from './antrekk.js';
 import { swordPartMesh } from '../monstre/sverd.js';
@@ -842,6 +842,8 @@ export class Quest {
     if (this.single && !game.light) this.run += delta;
     if (this.dead && !game.scare && (!game.trip || game.trip.kind === 'slutt')) { this.startOver(); return; }
     if (game.trip?.kind === 'slutt') {
+      // Stormen og flukten hjem er en del av banen, og teller med i tiden i regnskapet. Filmene og regnskapet selv gjør det ikke.
+      if (this.finale && !this.finale.wantsOut && !(this.finale instanceof Tally) && !game.light) onTheWay(delta);
       this.finale?.update(delta);
       if (!this.finale?.timed) return;
       if (!game.light) this.spend(delta * this.tempo.rate(delta, this.left, this.finale.done ?? null)); // i stormen
