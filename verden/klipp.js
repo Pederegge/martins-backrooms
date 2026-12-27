@@ -19,7 +19,7 @@ export class Cuts extends Glimpse {
   constructor(game, shots, done, how) {
     super(game, shots.reduce((sum, s) => sum + s.long, 0), done, how);
     Object.assign(this, { shots: [...shots], from: 0, cast: [], tape: how?.reel, fetched: 0 });
-    if (this.tape) fetchReel(this.tape);
+    if (this.tape && !fetchReel(this.tape)) this.tape = null;
     loadApes().then((file) => { this.file = file; }).catch((error) => { console.error(error); this.file = null; });
     this.start = { x: game.head.x, z: game.head.z, forward: game.forward.clone() }; // der du står når filmen begynner
     if (game.quest.panel) game.quest.panel.visible = false; // klokka skal ikke henge i bildet

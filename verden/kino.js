@@ -2,6 +2,7 @@
 // Selve filmen spilles usynlig ved siden av, så lyden, teksten, klippene og det å hoppe over er som ellers. Er opptaket ikke klart, ser du den levende filmen i stedet.
 import * as THREE from 'three';
 
+const ON = true;                         // false slår av alle opptakene, og da vises de levende filmene
 const DARK = 5;                          // det eneste laget du ser mens lerretet er oppe
 const [AWAY, WIDE, SHAPE] = [5, 1.6, 1920 / 804]; // meter til lerretet, hvor stor vinkel det dekker, og formatet
 const DOWN = -0.12;                      // midten henger litt lavere enn øynene
@@ -20,10 +21,11 @@ const play = (name) => {
   return video;
 };
 
-// Henter opptaket, så det er klart når filmen begynner. Kan kalles så ofte du vil.
+// Henter opptaket, så det er klart når filmen begynner. Kan kalles så ofte du vil. Svarer false når opptak ikke skal vises.
 export function fetchReel(name) {
-  if (globalThis.OPPTAK || ready.has(name)) return; // når det tas opp, skal det levende vises
-  ready.set(name, play(name));
+  if (!ON || globalThis.OPPTAK) return false; // når det tas opp, skal det levende vises
+  if (!ready.has(name)) ready.set(name, play(name));
+  return true;
 }
 
 // Halve bildet er til venstre øye og halve til høyre. eye er 0 eller 1.

@@ -57,6 +57,7 @@ const EMBRACE = { long: 7, still: true, go(f) {
 export class FreedFilm extends Cuts {
   constructor(game, done) {
     super(game, [EMBRACE], done, { clear: true });
+    this.foes = (game.monsters ?? []).filter((m) => m.root.visible); // de er borte fra bildet så lenge, men de er ikke slått
     game.sound.prepare('sjimp-glad', 'kroppsfall');
   }
 
@@ -69,5 +70,10 @@ export class FreedFilm extends Cuts {
 
   get mood() { return { tension: 0.1, hunted: false }; }
 
-  dispose() { if (this.over) return; super.dispose(); for (const m of this.game.quest.friends?.mates ?? []) m.chimp.root.visible = true; }
+  dispose() {
+    if (this.over) return;
+    super.dispose();
+    for (const m of this.game.quest.friends?.mates ?? []) m.chimp.root.visible = true;
+    for (const m of this.foes) m.root.visible = true; // ellers står de usynlige og stille, og kampen tar aldri slutt
+  }
 }

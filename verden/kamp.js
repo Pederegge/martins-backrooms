@@ -169,7 +169,7 @@ export class Fight {
       const most = falls > 1 ? Math.min(2, w.most) : w.most;
       const pace = { ...hard, windup: hard.windup + MERCY.windup * falls, pause: hard.pause + MERCY.pause * falls, together: falls ? 1 : hard.together ?? 1, steady: falls > 1 ? 0 : hard.steady ?? 0 };
       this.wave++;
-      if (this.wave >= RESCUE - 1 && this.game.world.arena) fetchReel('illusjon'); // klar til siste vakt faller
+      if (this.wave >= RESCUE - 1 && game.world.arena) fetchReel('illusjon'); // klar til siste vakt faller
       this.state = 'slag';
       this.wait = 2;
       this.cheer(5);
