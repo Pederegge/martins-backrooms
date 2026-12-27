@@ -1,9 +1,11 @@
 // Tre kort som henger foran deg i Build to survive: det du kan sette på en plass, eller forbedringene du velger mellom etter en bølge.
 // I brillene tar du på et kort. På skjermen tar et klikk det kortet som er nærmest midten av bildet, eller under musepekeren når den er løs. Du kan også trykke 1, 2 eller 3.
 import * as THREE from 'three';
+import { aside } from './knapper.js';
 
 const [WIDE, HIGH] = [256, 336];
 const FONT = 'ui-rounded, system-ui, sans-serif';
+const HALF = [0.09, 0.12]; // og så langt fra midten kortet virker, til siden og opp
 const TOUCH = 0.1;       // så nær må fingertuppen være
 const AIMED = 0.93;      // så nær midten av bildet må et kort være for å kunne klikkes, som cosinus til vinkelen
 const SETTLE = 0.35;     // sekunder før et kort kan velges, så du ikke tar på det i farten
@@ -130,7 +132,7 @@ export class Cards {
       for (const [side, h] of Object.entries(hands)) {
         if (!h) continue;
         v.copy(h.position).addScaledVector(h.direction, 0.09);
-        const gaps = list.map((_, i) => Math.min(faces[i].mesh.position.distanceTo(v), faces[i].mesh.position.distanceTo(h.position)));
+        const gaps = list.map((_, i) => { const card = { mesh: faces[i].mesh, half: HALF }; return Math.min(aside(card, v), aside(card, h.position)); });
         const best = gaps.indexOf(Math.min(...gaps));
         if (gaps[best] > TOUCH * 1.4) this.ready[side] = true;
         else if (gaps[best] < TOUCH) { this.eyed = best; if (this.ready[side] && this.age > SETTLE) { this.ready[side] = false; taken = best; game.shudder?.(0.8, 70, side); } }

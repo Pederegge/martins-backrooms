@@ -150,9 +150,13 @@ async function reachable(root) {
   console.log(`Fremme: alt kan nås på ${said.filter((s) => /^GRØNT/m.test(s.text) && !/^RØDT/m.test(s.text)).length} av ${said.length} baner`);
 }
 
-// Dekker din egen kropp bildet, og blir du i runden selv om du går et skritt inn i portalen hjem?
+// Tar knappene trykket helt ut i hjørnene? Dekker din egen kropp bildet, og blir du i runden selv om du går et skritt inn i portalen hjem?
 async function clear(root, dir) {
   const parts = [0, 1, 2, 3];
+  const [keys] = await run(root, [['knapper', 'knapper.cjs', [], 240]]);
+  const wrong = /^GRØNT/m.test(keys.text) ? [] : keys.text.match(/^RØDT.*/gm) ?? [keys.text.trim().slice(-200)];
+  for (const line of wrong) stop('Knapper', line.replace(/^RØDT,? /, ''));
+  console.log(`Knapper: ${wrong.length ? 'noen tar ikke trykket' : 'alle tavlene tar trykket helt ut i hjørnene'}`);
   let bad = 0;
   for (const [how, extra] of [['på skjerm', 'skjerm'], ['i briller', 'vr']]) {
     for (const s of await run(root, parts.map((part) => [how, 'syn.cjs', [part, parts.length, extra, path.join(dir, 'syn')], 240]))) {

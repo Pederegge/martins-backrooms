@@ -79,16 +79,19 @@ export class Shop {
     parent.add(furniture());
     this.tasks = this.board(TASKS);
     this.shelf = this.board(SHELF);
-    this.goods = this.spots(GOODS.map((_, i) => [...this.placeOf(i), OUT + 0.02]), 0.115);
-    this.pages = this.spots(PAGES.map(([, x]) => [SHELF.x - SHELF.wide / 2 + x, TOP, OUT + 0.02]), 0.1);
-    this.packs = this.spots(PACKS.map((_, i) => [this.packAt(i), PACK.y, OUT + 0.02]), 0.14);
-    this.things = this.spots(Array.from({ length: 7 }, (_, i) => [...this.thingAt(i), OUT + 0.02]), 0.115);
-    this.swaps = this.spots(KINDS.map((_, i) => [TASKS.x + TASKS.wide / 2 - 0.085, this.cardOf(i) - 0.075, OUT + 0.02]), 0.09);
     const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.06, 0.034, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: ON }));
     const place = V(SHELF.x + SHELF.wide / 2 - 0.105, STRIP, OUT + 0.017);
     knob.position.copy(place);
     parent.add(knob);
-    this.act = new Buttons(game, [{ mesh: knob, material: knob.material, place, down: 0, wall: true }], 0.1, false);
+    this.act = { kind: 'act', mesh: knob, material: knob.material, place, half: [0.15, 0.07], mid: [-0.1, 0], down: 0, wall: true }; // BUY er med
+    // Alt er i én liste, så den nærmeste får trykket. Resten av knappene er usynlige og ligger foran det som er tegnet.
+    this.buttons = new Buttons(game, [this.act,
+      ...this.spots('page', PAGES.map(([, x]) => [SHELF.x - SHELF.wide / 2 + x, TOP]), [0.13, 0.053]),
+      ...this.spots('good', GOODS.map((_, i) => this.placeOf(i)), [STEP_X / 2 - 0.008, STEP_Y / 2 - 0.006]),
+      ...this.spots('pack', PACKS.map((_, i) => [this.packAt(i), PACK.y]), [PACK.step / 2 - 0.01, PACK.high / 2]),
+      ...this.spots('thing', Array.from({ length: 7 }, (_, i) => this.thingAt(i)), [INSIDE.step / 2 - 0.008, INSIDE.down / 2 - 0.007]),
+      ...this.spots('swap', KINDS.map((_, i) => [TASKS.x + TASKS.wide / 2 - 0.085, this.cardOf(i) - 0.075]), [0.045, 0.045]),
+    ], 0.1, false);
     this.draw();
     this.icons = new Image();
     this.icons.onload = () => { this.ready = true; this.drawn = ''; };
@@ -109,14 +112,21 @@ export class Shop {
     return d;
   }
 
-  // Usynlige knapper foran det som er tegnet.
-  spots(places, reach) {
-    return new Buttons(this.game, places.map((p) => {
+  // half er halve bredden og høyden på det som er tegnet.
+  spots(kind, places, half) {
+    return places.map(([x, y], i) => {
       const mesh = new THREE.Object3D();
-      mesh.position.set(...p);
+      mesh.position.set(x, y, OUT + 0.02);
       this.root.add(mesh);
-      return { mesh, place: V(...p), down: 0, wall: true };
-    }), reach, false);
+      return { kind, i, mesh, place: mesh.position.clone(), half, down: 0, wall: true };
+    });
+  }
+
+  // Er det noe der å trykke på nå? Du trykker bare på den tavla du står foran, og kjøpsknappen virker fra begge.
+  works(kind, left) {
+    if (kind === 'act') return true;
+    if (kind === 'swap' || left) return kind === 'swap' && left;
+    return kind === 'page' || (kind === 'good') === !this.page;
   }
 
   placeOf(i) { return [SHELF.x + ((i % COLUMNS) - (COLUMNS - 1) / 2) * STEP_X, FIRST - Math.floor(i / COLUMNS) * STEP_Y]; }
@@ -163,25 +173,15 @@ export class Shop {
     this.party = Math.max(0, this.party - delta);
     this.show(delta, far);
     const near = eye.z > 0 && far < NEAR;
-    // Du trykker bare på den tavla du står foran.
+    const { buttons, act } = this;
     const left = eye.x < (TASKS.x + SHELF.x) / 2 + 0.05;
-    const read = (buttons, on) => { if (!on) buttons.clicked = false; return on ? buttons.read() : -1; };
-    const bought = read(this.act, near);
-    const shelf = near && !left && bought < 0;
-    const page = read(this.pages, shelf);
-    const good = read(this.goods, shelf && page < 0 && !this.page);
-    const pack = read(this.packs, shelf && page < 0 && this.page === 1);
-    const thing = read(this.things, shelf && page < 0 && pack < 0 && this.page === 1);
-    const other = read(this.swaps, near && left);
-    if (bought >= 0) this.press();
-    else if (page >= 0) { if (page !== this.page) { this.page = page; this.pick = page ? this.pack : null; game.sound.once('knapp'); } } else if (good >= 0) this.choose(GOODS[good]);
-    else if (pack >= 0) { this.pack = this.pick = PACKS[pack]; game.sound.once('knapp'); } else if (thing >= 0) this.choose(inside(this.pack.id)[thing]);
-    if (other >= 0) { swap(KINDS[other]); game.sound.once('knapp'); }
-    this.act.spring(delta);
+    for (const b of buttons.list) b.off = !this.works(b.kind, left);
+    if (near) this.touch(buttons.list[buttons.read()]); else buttons.clicked = false;
+    buttons.spring(delta);
     const afford = this.pick?.price && !owns(this.pick.id) && points() >= this.pick.price;
     this.beat = (this.beat ?? 0) + delta;
     const glow = afford ? 0.85 + 0.15 * Math.sin(this.beat * 4) : this.pick?.slot && this.pick.slot !== 'pack' && owns(this.pick.id) ? 0.6 : 0.16;
-    this.act.list[0].material.color.set(afford ? GOLD : ON).multiplyScalar(Math.min(1, glow + this.act.list[0].down));
+    act.material.color.set(afford ? GOLD : ON).multiplyScalar(Math.min(1, glow + act.down));
     const now = `${stamp()} ${this.page} ${this.pack.id} ${this.pick?.id ?? this.pick?.kind} ${this.ready} ${Object.values(worn())}`;
     if (now !== this.drawn) { this.drawn = now; this.draw(); }
   }
@@ -209,6 +209,17 @@ export class Shop {
     live(doll, delta);
   }
 
+  touch({ kind, i } = {}) {
+    const { game } = this;
+    if (kind === 'act') this.press();
+    else if (kind === 'good') this.choose(GOODS[i]);
+    else if (kind === 'thing') this.choose(inside(this.pack.id)[i]);
+    else if (kind && !(kind === 'page' && i === this.page)) {
+      if (kind === 'page') { this.page = i; this.pick = i ? this.pack : null; } else if (kind === 'pack') this.pack = this.pick = PACKS[i]; else swap(KINDS[i]);
+      game.sound.once('knapp');
+    }
+  }
+
   choose(good) {
     const { game } = this;
     game.sound.once('knapp');
@@ -222,7 +233,7 @@ export class Shop {
   // Den runde knappen: kjøp, eller ta på og av.
   press() {
     const { game, pick } = this;
-    this.act.list[0].down = 1;
+    this.act.down = 1;
     // En byggedel kan ikke tas på. Er tingen i en pakke du ikke har, kommer du tilbake til pakken.
     if (!pick?.slot || (pick.pack && !owns(pick.id)) || (pick.slot === 'pack' && owns(pick.id))) { if (pick?.pack) this.pick = this.pack; game.sound.once('knapp'); return; }
     if (owns(pick.id)) { putOn(pick.id, worn()[pick.slot] !== pick.id); game.sound.once('knapp'); return; }
@@ -387,7 +398,7 @@ export class Shop {
 
   dispose() {
     this.gone = true;
-    for (const b of [this.goods, this.pages, this.packs, this.things, this.swaps, this.act]) b.dispose();
+    this.buttons.dispose();
     for (const d of [this.tasks, this.shelf]) d.map.dispose();
     this.doll?.dispose();
     this.people.removeFromParent();
