@@ -28,6 +28,7 @@ import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
 import { Breath, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Companion, voiceOf } from './folge.js';
+import { Room } from './plass.js';
 import { card } from './metall.js';
 import { onSetting, setting } from './innstillinger.js';
 import { Typing } from './tastatur.js';
@@ -823,6 +824,8 @@ export class Game {
 
   fadeNote(delta) {
     if (!this.note.visible) return;
+    if (this.light && !this.dimmed) this.noteLeft = Math.min(this.noteLeft, 0.2); // pausen skal ikke ha tekst og Mango foran seg
+    this.dimmed = Boolean(this.light);
     this.noteLeft -= delta;
     this.note.material.opacity = Math.min(this.note.material.opacity + delta * 6, THREE.MathUtils.clamp(this.noteLeft * 2, 0, 1));
     // I brillene følger den blikket litt etter, i stedet for å sitte klistret til øynene.
@@ -835,10 +838,13 @@ export class Game {
     const fights = this.quest?.fight?.state === 'slag';
     const aside = this.wordsAside; // [til siden, ned], når noe annet skal være midt i bildet
     const spot = this.spot ??= new THREE.Vector2(0, -0.28);
-    const [x, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
-    const y = this.inVR && low < 0 ? low * RAISED : low;
-    if (aside || spot.x) spot.set(THREE.MathUtils.damp(spot.x, x, 9, delta), THREE.MathUtils.damp(spot.y, y, 9, delta)); else spot.set(x, y);
-    if (fights || Math.abs(spot.x - x) < 0.01) spot.set(x, y);
+    const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
+    let [x, y] = [side, this.inVR && low < 0 ? low * RAISED : low];
+    const free = this.seated || !(fights || aside || this.wordsAt !== undefined || this.mate.caption || this.light);
+    if (free) [x, y] = (this.room ??= new Room(this)).choose(delta, [x, y]);
+    if (this.note.material.opacity < 0.2 && free) spot.set(x, y);
+    else if (free || aside || spot.x) spot.set(THREE.MathUtils.damp(spot.x, x, 9, delta), THREE.MathUtils.damp(spot.y, y, 9, delta)); else spot.set(x, y);
+    if (fights || (Math.abs(spot.x - x) < 0.01 && (!free || Math.abs(spot.y - y) < 0.01))) spot.set(x, y);
     // Flyr Mango foran deg mens den snakker, står teksten under den, like langt unna og like stor å lese.
     const caption = this.mate.caption;
     const deep = this.deep = caption ? THREE.MathUtils.damp(this.deep ?? 1.5, caption[2], 9, delta) : 1.5;
