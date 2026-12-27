@@ -58,6 +58,7 @@ const height = (x, z) => {
   h = mix(0.1 + 1.5 * (r - 1), h, smooth(1.0, 1.55, r));
   if (r < 1.08) h = Math.min(h, 0.12 - 4.3 * smooth(1.04, 0.5, r));
   h -= 2.6 * smooth(7, 2, Math.hypot(x - 51.5, z - 35)) * smooth(1.05, 0.9, r); // dypt der man hopper fra klippen
+  h = Math.min(h, mix(h, -0.42, smooth(4.6, 2.2, Math.hypot((x - FALLS.x) * 0.9, z - 19.4)))); // kulpen under fossen er så grunn at man vasser i den
   // Ytterst stiger det, så skogen lukker seg rundt.
   const rim = Math.min(x, z, WIDE - x, LONG - z);
   return h + 5.5 * smooth(12, 0, rim);
