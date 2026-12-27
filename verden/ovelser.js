@@ -7,6 +7,7 @@ import { Buttons } from './knapper.js';
 import { ghost, handShape } from './viserhender.js';
 
 const PATIENCE = [20, 12, 22, 26]; // sekunder før du får gå videre uten bananen
+const PRESSES = 45;            // og så lenge venter den i brillene på at du trykker på hoppeknappen
 const AFTER = 0.1;             // sekunder etter at du er framme ved løvet, før det lukker seg rundt deg
 const ANSWER = 25;             // svarer du ikke, begynner øvelsene
 // Det første du velger når du ikke er ny. go er dit du skal: turen med vennene dine, den store jungelen eller rett til lobbyen.
@@ -25,7 +26,7 @@ const smooth = THREE.MathUtils.smoothstep;
 const LESSONS = [
   { show: 'walk', x: 31.4, z: 45.9, up: 0.75, vr: 'Pull yourself forward\nwith your hands!', screen: 'W A S D to walk' },
   { show: 'fast', x: 31, z: LOG + 1.9, up: 0.75, vr: 'Faster!\nLeft, right, left, right.', screen: 'Hold SHIFT to run' },
-  { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Push down with both hands!', screen: 'V to jump' },
+  { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Press B to jump\nover the log!', screen: 'V to jump' },
   { show: 'walk', x: 31, z: CURTAIN, up: 0.75, vr: 'Through the leaves!', screen: 'Through the leaves!' },
 ];
 
@@ -163,7 +164,12 @@ export class Lessons {
     this.banana.rotation.set(0.3, this.clock * 1.4, 0.2);
     this.halo.position.copy(this.banana.position);
     this.halo.lookAt(game.head);
-    this.show(l, at);
+    const button = l.show === 'push' && game.inVR; // ett trykk på knappen, og da skal du ikke se på noe annet enn den
+    for (const hand of this.hands) hand.visible = !button;
+    if (button) {
+      this.leaps ??= game.arms.jumps ?? 0;
+      if ((game.arms.jumps ?? 0) === this.leaps) { game.keyshow?.need('b', 'R'); if (this.time < PRESSES) return; }
+    } else this.show(l, at);
     const hands = Object.values(game.hands()).map((h) => h.position);
     const got = game.head.distanceTo(at) < 0.8 || game.head.z < l.z - PAST || hands.some((h) => h.distanceTo(at) < 0.38);
     if (!got && this.time < PATIENCE[this.now]) return;

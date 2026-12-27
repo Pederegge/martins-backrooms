@@ -10,6 +10,7 @@ const STORIES = {
   bo: [['That is Bo. He lifts rocks\nthe way I lift peanuts.', 3, BO, 'jubel'], ['I let him win. Every time.', 2.2, BO, 'latter']],
   oasen: [['The lagoon! Our best place.', 2.4, KIKI, 'undring'], ['You four grew up here.\nI did most of the work.', 3.1, 'mango', 'latter'], ['Last one in smells like Bo!', 2.6, BO, 'latter']],
   loypa: [['See the mushroom?\nJump on it and you fly!', 2.8, KIKI, 'jubel'], ['Bo did it. So can you!', 2.2, BO, 'latter']],
+  klatre: [['Pip can climb that little tree.\nSo can you!', 2.8, PIP, 'jubel'], ['Yellow hands mean\nyou can climb it.', 2.8, PIP]],
   pip: [['That is Pip, your best friend.\nHe can fix anything.', 3, PIP, 'hei'], ['He is only afraid of frogs.', 2, PIP, 'redd'], ['And moths. And me.', 2, PIP, 'latter']],
   topp: [['Wow. Look at that!', 2.2, 'deg', 'undring'], ['The whole jungle!\nAll of this is home.', 3.2, KIKI, 'undring'], ['Nothing bad ever happens\nup here.', 3.2]],
   klem: [['You four always stick together.', 2.8, PIP, 'latter'], ['No matter what.\nThat is the only rule.', 3.2, BO, 'latter']],
