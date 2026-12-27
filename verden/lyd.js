@@ -191,22 +191,22 @@ export class Soundscape {
   }
 
   // Noen sier noe du skal få med deg. Musikken går ned så lenge det varer, i sekunder.
-  listen(seconds) {
+  listen(seconds, left = ASIDE) {
     const { gain } = this.aside;
     const now = this.context.currentTime;
     gain.cancelScheduledValues(now);
     this.quiet = now + seconds;
-    gain.setTargetAtTime(ASIDE, now, 0.06);
+    gain.setTargetAtTime(left, now, 0.06);
     gain.setTargetAtTime(1, now + seconds, 0.35);
   }
 
   // Mango snakker. Da viker både musikken og lydene i rommet.
-  give(seconds) {
-    this.listen(seconds);
+  give(seconds, left = BESIDE, music = ASIDE) {
+    this.listen(seconds, music);
     const { gain } = this.beside;
     const now = this.context.currentTime;
     gain.cancelScheduledValues(now);
-    gain.setTargetAtTime(BESIDE, now, 0.06);
+    gain.setTargetAtTime(left, now, 0.06);
     gain.setTargetAtTime(1, now + seconds, 0.25);
   }
 

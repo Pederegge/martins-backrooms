@@ -244,7 +244,7 @@ export class RoomBoard {
         if (this.canMute(seat)) this.speaker(px(MUTE[seat].x, y), voice.muted.has(seat));
         if (this.canRemove(seat)) plate(REMOVE[seat], 'X', 40, BAD, this.sure === seat);
       }
-      if (!wait && voice.able) plate(MIC, voice.problem || (voice.on ? 'MIC IS ON' : 'MIC IS OFF'), voice.problem ? 26 : 38, voice.on && !voice.problem ? ON : BAD, down('mikrofon'));
+      if (!wait && voice.able) plate(MIC, voice.problem || (voice.silent ? 'NO SOUND FROM MIC' : voice.on ? 'MIC IS ON' : 'MIC IS OFF'), voice.problem || voice.silent ? 26 : 38, voice.silent ? GOLD : voice.on && !voice.problem ? ON : BAD, down('mikrofon'));
       if (room.leads && !room.open) plate(LOCK, room.locked ? 'UNLOCK' : 'LOCK', 38, room.locked ? BAD : ON, down('las'));
       plate(LEAVE, wait ? 'STOP' : 'LEAVE', 38, ON, down('ut'));
     }
