@@ -403,10 +403,12 @@ export class Quest {
     if (this.fight) {
       for (const item of this.items.filter((i) => ['sverddel', 'blaster', 'skjold'].includes(i.kind))) this.group.remove(item.mesh, item.halo);
       this.items = this.items.filter((i) => !['sverddel', 'blaster', 'skjold'].includes(i.kind));
+      if (!this.single) this.fight.retry(game.foesLeft); // tok alle livene slutt, går bølgen videre der du var
       game.clearFoes?.();
       if (game.targets) game.targets.length = 0;
       this.fight.dispose();
-      this.fight = new Fight(this, this.fight.spot, waves);
+      const { falls, left, boss, spot } = this.fight;
+      this.fight = new Fight(this, spot, waves, this.single ? {} : { falls, left, boss });
     }
     game.world.morning();
   }
