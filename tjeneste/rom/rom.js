@@ -4,10 +4,12 @@
 import { DurableObject } from 'cloudflare:workers';
 import { readPass, same, sign } from '../bevis.js';
 import { Minute, PLACES, SHUT, cleanPose, isOpen, numberOf, talkOpen } from './aapent.js';
+import { fromGame, fromKws, offPage, parentPage, parentsReady } from './forelder.js';
 
 export { Fordeler } from './aapent.js';
 
 const ORIGINS = ['https://pederegge.github.io', 'https://apeduction.com', 'https://www.apeduction.com', 'https://apeduction-prove.apeduction.workers.dev'];
+const fromOurs = (env, origin) => ORIGINS.includes(origin) || Boolean(env.PROVE && origin?.startsWith('http://localhost:'));
 const SEATS = 4;               // så mange i hvert rom
 const PROTO = 1;               // økes når meldingene endres, så gamle og nye utgaver ikke havner i samme rom
 const LONGEST = 4000;                 // tegn i en melding
@@ -22,6 +24,7 @@ const REASONS = GROUNDS.length;       // så mange grunner å velge mellom når 
 const MAKES = 8;                      // koder vi prøver før vi gir opp å finne en ledig
 // Hvorfor forbindelsen ble lukket. Spillet leser tallene, se WHY i verden/rom.js.
 const NO = { full: 4001, none: 4002, locked: 4003, kicked: 4004, many: 4005, old: 4006, rude: 4007, enemy: 4008, shut: 4009, pause: 4010, wait: 4011 };
+const STILL = 60e3;                   // så ofte sjekker vi at forelderen ikke har tatt jaet tilbake mens barnet prater
 const REACH = 14;                     // meter. Lenger unna enn dette går ikke praten i den åpne lobbyen
 // Et tall fra 1 til 999999 som er likt for alle i rommet, så de får den samme banen.
 const seedOf = (code) => 1 + (parseInt(code.replaceAll('-', '').slice(0, 8), 16) % 999999);
@@ -56,18 +59,42 @@ async function enterOpen(request, env, asked) {
   if (String(env.STENGT ?? '').split(/[ ,]+/).includes(who)) return refuse(NO.pause);
   const team = TEAM.test(asked.get('lag') ?? '') ? asked.get('lag') : null;
   const place = PLACES.includes(asked.get('sted')) ? asked.get('sted') : PLACES[0];
-  const talk = talkOpen(env) && asked.get('tale') === '1'; // om spilleren er gammel nok, eller har ja fra en forelder, vet bare spillet
+  // Om spilleren er gammel nok, vet bare spillet. Er tale 'f', er den yngre, og da må tjenesten selv ha et ja fra en forelder.
+  const child = asked.get('tale') === 'f';
+  const yes = child && await parentSaid(env, who);
+  const talk = talkOpen(env) && (yes || asked.get('tale') === '1');
   const blocked = (asked.get('sperret') ?? '').split('.').filter((k) => k.length === KEY).slice(-BLOCKS);
   let not = null;
   for (let i = 0; i < 3; i++) {
     const { code, out, wait } = await hall(env).place({ who, team, size: Number(asked.get('n')) || 1, not, place });
     if (out) return refuse(NO.pause);
     if (wait) return refuse(NO.wait);
-    const answer = await openOf(env, code).fetch(`https://rom/${code}/apen`, { headers: { Upgrade: 'websocket', 'x-spiller': JSON.stringify({ text, who, name, born, team, talk, place, blocked }) } });
+    const answer = await openOf(env, code).fetch(`https://rom/${code}/apen`, { headers: { Upgrade: 'websocket', 'x-spiller': JSON.stringify({ text, who, name, born, team, talk, child, no: child && !yes, place, blocked }) } });
     if (answer.status === 101) return answer;
     not = code;
   }
   return refuse(NO.full);
+}
+
+const parentSaid = async (env, who) => await hall(env).parent('state', { who }) === 'ja';
+
+// Foreldresjekken: /forelder/spor, /stand og /av fra spillet, /svar fra Kids Web Services, og sidene /ja og /av som forelderen åpner.
+async function parents(request, env, what, origin) {
+  const ask = (name, about) => hall(env).parent(name, about);
+  if (what === 'svar') return fromKws(request, env, ask);
+  if (what === 'ja') return parentPage(request, env, ask);
+  if (what === 'av' && !fromOurs(env, origin)) return offPage(request, ask);
+  if (request.method !== 'POST' || !fromOurs(env, origin)) return new Response('nei', { status: 403 });
+  const answer = (o) => Response.json(o, { headers: { 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Cache-Control': 'no-store' } });
+  const { success } = await env.FORSOK.limit({ key: `f${request.headers.get('CF-Connecting-IP') ?? 'ukjent'}` });
+  if (!success) return answer({ feil: 'mange' });
+  let asked;
+  try { asked = JSON.parse((await request.text()).slice(0, LONGEST)); } catch { return answer({ feil: 'adresse' }); }
+  const land = env.PROVE ? asked?.land ?? 'NO' : request.cf?.country;
+  const { text, who } = await numberOf(env.BEVIS ?? '', asked?.nr);
+  // Å ta jaet tilbake skal alltid gå.
+  if (what !== 'av' && (!env.BEVIS || !land || !parentsReady(env) || !talkOpen(env) || !isOpen(env, asked?.ord) || SHUT.includes(land))) return answer({ stand: 'stengt' });
+  return answer({ nr: text, ...await fromGame(env, ask, what, { who, email: asked?.epost, land }) });
 }
 
 // Lyden fra dem som er meldt, til den voksne som følger med.
@@ -83,7 +110,9 @@ export default {
     const [, heard, key] = new URL(request.url).pathname.match(/^\/(opptak)(?:\/([\w:]+))?$/) ?? [];
     if (heard) return listen(request, env, key);
     const origin = request.headers.get('Origin');
-    if (!ORIGINS.includes(origin) && !(env.PROVE && origin?.startsWith('http://localhost:'))) return new Response('nei', { status: 403 });
+    const [, what] = new URL(request.url).pathname.match(/^\/forelder\/(spor|stand|av|svar|ja)$/) ?? [];
+    if (what) return parents(request, env, what, origin);
+    if (!fromOurs(env, origin)) return new Response('nei', { status: 403 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('nei', { status: 426 });
     const url = new URL(request.url);
     if (Number(url.searchParams.get('v')) !== PROTO) return refuse(NO.old);
@@ -313,6 +342,7 @@ export class Aapen extends Rom {
   // Der hver av dem står, og det siste minuttet av praten deres. Bare i minnet.
   spots = new WeakMap();
   minutes = new WeakMap();
+  asked = new WeakMap(); // når vi sist sjekket jaet fra forelderen
 
   // Alle den ene kan se.
   seenBy(ws, mine) { return this.people(ws).filter((p) => !apart(p, mine)); }
@@ -332,7 +362,7 @@ export class Aapen extends Rom {
   async fetch(request) {
     const [, code] = new URL(request.url).pathname.split('/');
     this.code = code;
-    const { text, ...me } = JSON.parse(request.headers.get('x-spiller'));
+    const { text, no, ...me } = JSON.parse(request.headers.get('x-spiller'));
     // Samme brille to ganger: den gamle forbindelsen er den som røk.
     for (const p of this.people()) if (p.who === me.who) this.out(p.ws, NO.rude);
     const here = this.people();
@@ -344,7 +374,7 @@ export class Aapen extends Rom {
     ours.serializeAttachment(mine);
     const mate = (p) => Boolean(mine.team && p.team === mine.team);
     const seen = this.seenBy(ours, mine);
-    ours.send(JSON.stringify({ t: 'hei', apen: true, nr: text, code: '', sted: mine.place, tall: seedOf(code), seat, boss: this.bossOf(ours, mine), name: mine.name, tale: mine.talk, who: seen.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, lag: mate(p) })) }));
+    ours.send(JSON.stringify({ t: 'hei', apen: true, nr: text, code: '', sted: mine.place, tall: seedOf(code), seat, boss: this.bossOf(ours, mine), name: mine.name, tale: mine.talk, ...(no && { nei: true }), who: seen.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, lag: mate(p) })) }));
     for (const p of seen) this.send(p.ws, JSON.stringify({ t: 'inn', seat, name: mine.name, talk: mine.talk, lag: mate(p) }));
     await this.count();
     return new Response(null, { status: 101, webSocket: theirs });
@@ -396,6 +426,7 @@ export class Aapen extends Rom {
   sound(ws, mine, data) {
     if (data.byteLength > SOUND || this.tooFast(ws, this.voices, SOUNDS, SOUND_BURST)) { this.out(ws, NO.rude); return; }
     if (!mine.talk) return;
+    if (mine.child && !(Date.now() - this.asked.get(ws) < STILL)) this.ctx.waitUntil(this.still(ws));
     const to = this.seenBy(ws, mine).filter((p) => p.talk && !p.muted?.includes(mine.who) && this.near(ws, p.ws));
     if (!to.length) return;
     if (!this.minutes.has(ws)) this.minutes.set(ws, new Minute());
@@ -404,6 +435,18 @@ export class Aapen extends Rom {
     out[0] = mine.seat;
     out.set(new Uint8Array(data), 1);
     for (const p of to) this.send(p.ws, out);
+  }
+
+  // Har forelderen tatt jaet tilbake, er praten slutt.
+  async still(ws) {
+    this.asked.set(ws, Date.now());
+    const { who } = ws.deserializeAttachment();
+    if (await parentSaid(this.env, who)) return;
+    const mine = { ...ws.deserializeAttachment(), talk: false };
+    ws.serializeAttachment(mine);
+    this.minutes.delete(ws);
+    this.say(ws, mine, { t: 'snakk', f: mine.seat, on: false });
+    this.send(ws, JSON.stringify({ t: 'taus' }));
   }
 
   // Borte for hverandre med en gang. Den andre får ikke vite hvorfor.

@@ -14,9 +14,20 @@ const WS = need('ws');
 const { outputFiles: [code] } = await need('esbuild').build({ entryPoints: [fileURLToPath(new URL('rom.js', import.meta.url))], bundle: true, format: 'esm', write: false, external: ['cloudflare:workers'] });
 const closed = (await readPass('prove', await writePass('prove', { who: 'stengt', name: [1, 2, 3], voice: true }))).who;
 const family = (await Promise.all(['mor', 'far', 'venn'].map(async (who) => (await readPass('prove', await writePass('prove', { who, name: [1, 2, 3], voice: true }))).who))).join(' ');
+const mails = []; // det Kids Web Services blir bedt om
+// Later som om vi er Kids Web Services.
+async function kws(r) {
+  if (r.url.endsWith('/token')) return r.headers.get('Authorization') === `basic ${btoa('id:nokkel')}` ? Response.json({ access_token: 'adgang', expires_in: 3600 }) : new Response('', { status: 401 });
+  if (r.headers.get('Authorization') !== 'Bearer adgang' || !r.headers.get('User-Agent')) return new Response('', { status: 403 });
+  const letter = await r.json();
+  if (letter.email.startsWith('feil')) return new Response('', { status: 500 });
+  mails.push(letter);
+  if (port) console.log('E-post:', JSON.stringify(letter));
+  return Response.json({ response: { trustEmailRequestAccepted: true } }, { status: 202 });
+}
 const reports = []; // det rommene sender til tjenesten med kontoene
 const port = Number(process.argv[2]) || 0;
-const make = (limit, open = process.env.AAPEN ?? 'alle', speak = process.env.TALE_APEN ?? 'alle') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, ...(open && { AAPEN: open }), ...(speak && { TALE_APEN: speak }), KONTROLL: 'hemmelig' }, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+const make = (limit, open = process.env.AAPEN ?? 'alle', speak = process.env.TALE_APEN ?? 'alle') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, ...(open && { AAPEN: open }), ...(speak && { TALE_APEN: speak }), KONTROLL: 'hemmelig', ...(open === 'alle' || port) && { KWS_ID: 'id', KWS_NOKKEL: 'nokkel', KWS_SVAR: 'svar', KWS_RETUR: 'retur' } }, outboundService: kws, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
 let mf = make(10000);
 let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
 
@@ -166,9 +177,27 @@ else try {
   // Et falskt nummer blir til et nytt
   const fake = await walk(`?nr=${bad.hei.nr.slice(0, -1)}x`); assert.notEqual(fake.hei.nr, bad.hei.nr); fake.ws.close();
   assert.equal(await join('apen?land=GB').end, 4009, 'stengt i Storbritannia');
+  // Foreldresjekken: e-post, bekreftelse, ja på siden vår, tale, og ja tatt tilbake
+  const say = async (what, more = {}, from2 = 'http://localhost:1') => { const r = await fetch(`${from}/forelder/${what}`, { method: 'POST', headers: { Origin: from2 }, body: JSON.stringify({ land: 'NO', ...more }) }); return r.ok ? r.json() : r.status; };
+  assert.equal(await say('stand', {}, 'https://andre.no'), 403); assert.equal((await say('stand', { land: 'GB' })).stand, 'stengt'); const fresh = await say('stand'); assert.equal(fresh.stand, 'nei'); const nr = fresh.nr;
+  const child = async () => (await walk(`?nr=${nr}&tale=f`)); let kid = await child(); assert.equal(kid.hei.tale, false, 'uten ja er talen av'); assert.equal(kid.hei.nei, true); kid.ws.close(); await kid.end;
+  assert.equal((await say('spor', { nr, epost: 'ikke en adresse' })).feil, 'adresse'); assert.equal((await say('spor', { nr, epost: 'mor+1@eksempel.no' })).stand, 'venter'); const letter = mails.at(-1); assert.equal(letter.email, 'mor+1@eksempel.no'); assert.equal(letter.language, 'no'); assert.equal(letter.location, 'NO'); assert.equal(letter.userContext, 'parent'); assert.ok(letter.externalPayload.length < 250); assert.ok(!letter.externalPayload.includes(nr.slice(0, 32)), 'nummeret sendes ikke');
+  const hook = async (payload, { secret = 'svar', extra = '' } = {}) => { const body = JSON.stringify({ name: 'parent-verified', payload: { parentEmail: 'mor+1@eksempel.no', externalPayload: payload, status: { verified: true, transactionId: 'x' } } }); return (await fetch(`${from}/forelder/svar`, { method: 'POST', headers: { 'x-kws-signature': `t=1621535329000,${extra}v1=${await sign(secret, `1621535329000.${body}`)}` }, body })).status; };
+  assert.equal(await hook(letter.externalPayload, { secret: 'feil' }), 403); assert.equal((await say('stand', { nr })).stand, 'venter'); assert.equal(await hook(letter.externalPayload, { extra: `v1=${'0'.repeat(64)},` }), 200); assert.equal(await hook(letter.externalPayload), 200, 'samme svar to ganger'); assert.equal(await hook('tull'), 200); assert.equal((await say('stand', { nr })).stand, 'voksen');
+  kid = await child(); assert.equal(kid.hei.tale, false, 'voksen er ikke det samme som ja'); kid.ws.close(); await kid.end;
+  const returned = async (payload, { secret = 'retur', at = Date.now(), verified = true } = {}) => { const status = JSON.stringify({ verified, transactionId: 'x', errorCode: null, timestamp: Math.floor(at / 1000) }); return `${from}/forelder/ja?${new URLSearchParams({ status, externalPayload: payload, signature: await sign(secret, `${status}:${payload}`) })}`; };
+  const open = async (at, svar) => (await fetch(at, { headers: { 'Accept-Language': 'en' }, ...(svar && { method: 'POST', body: new URLSearchParams({ svar }) }) })).text();
+  const right = await returned(letter.externalPayload); for (const wrong of [{ secret: 'svar' }, { at: Date.now() - 2 * 864e5 }, { verified: false }]) assert.match(await open(await returned(letter.externalPayload, wrong), 'ja'), /does not work/);
+  assert.match(await open(right), /Yes, allow voice chat/); assert.equal((await say('stand', { nr })).stand, 'voksen', 'å åpne siden er ikke et ja'); const done = await open(right, 'ja'); assert.match(done, /Voice chat is allowed/); assert.match(await open(right, 'ja'), /does not work/, 'bare én gang'); assert.equal((await say('stand', { nr })).stand, 'ja');
+  kid = await child(); assert.equal(kid.hei.tale, true); assert.equal(kid.hei.nei, undefined); const off = done.match(/href="([^"]+)"/)[1].replace(/^https?:\/\/[^/]+/, from); assert.match(await open(off), /Turn it off/); assert.equal((await say('stand', { nr })).stand, 'ja'); assert.match(await open(off, 'av'), /Voice chat is off/); assert.equal((await say('stand', { nr })).stand, 'nei'); assert.match(await open(off), /does not work/);
+  kid.ws.send(new Uint8Array([1])); await kid.next('taus'); kid.ws.close(); await kid.end; kid = await child(); assert.equal(kid.hei.tale, false); kid.ws.close(); await kid.end;
+  // Nei, for mange e-poster, tatt tilbake fra spillet, og en feil hos dem
+  await say('spor', { nr, epost: 'far@eksempel.no' }); const second = await returned(mails.at(-1).externalPayload); assert.match(await open(second, 'nei'), /stays off/); assert.equal((await say('stand', { nr })).stand, 'nei');
+  for (let i = 0; i < 3; i++) assert.equal((await say('spor', { nr, epost: 'far@eksempel.no' })).stand, 'venter'); assert.equal((await say('spor', { nr, epost: 'far@eksempel.no' })).feil, 'mange'); await open(await returned(mails.at(-1).externalPayload), 'ja'); assert.equal((await say('stand', { nr })).stand, 'ja'); assert.equal((await say('av', { nr })).stand, 'nei'); assert.equal((await say('stand', { nr })).stand, 'nei');
+  assert.equal((await say('spor', { nr, epost: 'feil@eksempel.no' })).feil, 'sendt'); assert.equal((await say('stand', { nr })).stand, 'nei');
   // Uten hemmeligheten er den stengt, og med et ord er den bare for dem som har det. De vanlige rommene går som før
   await mf.dispose(); mf = make(10000, ''); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, ''); assert.equal(await join('apen').end, 4009); assert.equal(await join('apen?ord=').end, 4009); const plain = join('ny'); await plain.next('hei'); plain.ws.close();
-  await mf.dispose(); mf = make(10000, 'mangotre', ''); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, ''); assert.equal(await join('apen?ord=alle').end, 4009); const mute = await walk('?ord=mangotre&tale=1'); assert.equal(mute.hei.tale, false, 'talen har sin egen bryter'); mute.ws.close();
+  await mf.dispose(); mf = make(10000, 'mangotre', ''); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, ''); assert.equal(await join('apen?ord=alle').end, 4009); const mute = await walk('?ord=mangotre&tale=1'); { const at = url.replace(/^ws/, 'http'); const r = await fetch(`${at}/forelder/stand`, { method: 'POST', headers: { Origin: 'http://localhost:1' }, body: JSON.stringify({ ord: 'mangotre', land: 'NO' }) }); assert.equal((await r.json()).stand, 'stengt', 'uten nøklene er foreldresjekken av'); assert.equal((await fetch(`${at}/forelder/svar`, { method: 'POST', body: '{}' })).status, 503); assert.equal((await fetch(`${at}/forelder/ja`)).status, 200); } assert.equal(mute.hei.tale, false, 'talen har sin egen bryter'); mute.ws.close();
   // Fri gjetting stoppes
   await mf.dispose(); mf = make(5); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
   const ends = []; for (let i = 0; i < 9; i++) ends.push(await join(String(200000 + i)).end);
