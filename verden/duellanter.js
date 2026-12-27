@@ -74,11 +74,12 @@ export const blade = (kind, big) => {
   flat.deleteAttribute('tint');
   flat.deleteAttribute('uv');
   flat.setAttribute('color', new THREE.BufferAttribute(new Float32Array(tint), 3));
+  if (kind === 'gatling') return flat.rotateY(-Math.PI / 2).translate(0, 0.1, -0.35); // den ligger på tvers på banen
   return flat.translate(0, kind === 'sword' ? 0.15 : 0, 0).scale(big, big, big).rotateX(-Math.PI / 2);
 };
 // Buen og skjoldet lar de ligge til deg.
 const TOLD = ['shoot', 'lob', 'smack', 'dodge']; // det venner over nett også skal se
-const LEAVES = ['bow', 'shield'];
+const LEAVES = ['bow', 'shield', 'gatling'];
 
 class Duellist extends Bot {
   constructor(...how) {

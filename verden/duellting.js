@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { DUEL, DUEL_NAME } from './lett.js';
+import { whole } from './maskingevaer.js';
 import { Pile } from './ruinlys.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 import { goldNut, nut } from './kokos.js';
@@ -255,9 +256,10 @@ export const SHAPES = {
     for (const x of [-0.07, 0.07]) p.box([x, -0.02, 0.036], [0.008, 0.4, 0.01], { tint: [0.4, 0.22, 0.1] });
     p.add(new THREE.SphereGeometry(0.06, 14, 8), M().makeTranslation(0, 0, 0.03), [1.2, 0.95, 0.35]);
   },
+  gatling: (p) => { const g = new Pile(); whole(g); p.add(g.geometry().translate(0, -0.1, 0.35).rotateY(Math.PI / 2), M(), [1, 1, 1]); p.tint.splice(-g.tint.length, g.tint.length, ...g.tint); },
   gull: (p) => goldNut(p, M().makeScale(1.35, 1.35, 1.35), [1.35, 0.72, 0.07]),
 };
-const HALO = { ild: [0.8, 0.25, 0.05], strom: [0.4, 0.2, 0.9], syre: [0.2, 0.7, 0.1], ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08], pines: [0.65, 0.42, 0.05], spears: [0.15, 0.55, 0.6], sword: [0.15, 0.5, 0.85], hammer: [0.8, 0.1, 0.08], bow: [0.75, 0.28, 0.05], shield: [0.3, 0.42, 0.65] };
+const HALO = { gatling: [0.8, 0.5, 0.1], ild: [0.8, 0.25, 0.05], strom: [0.4, 0.2, 0.9], syre: [0.2, 0.7, 0.1], ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08], pines: [0.65, 0.42, 0.05], spears: [0.15, 0.55, 0.6], sword: [0.15, 0.5, 0.85], hammer: [0.8, 0.1, 0.08], bow: [0.75, 0.28, 0.05], shield: [0.3, 0.42, 0.65] };
 // Høye ting må stå litt annerledes over gulvet enn de små.
 const STANDS = { hammer: [0.2, 0.62], sword: [0.36, 1.05], bow: [0.55, 0.9], spears: [0.62, 0.8], shield: [0.55, 1.05] };
 
@@ -437,10 +439,11 @@ export class Gauge {
   // ready er om du kan kaste det nå.
   update(on, p, gold, list, held, ready = true) {
     const { game, mesh, law } = this;
-    const gun = game.bow.owned ? game.bow.root : game.blaster.root;
+    const big = game.quest?.chapter?.arms?.gat;
+    const gun = game.bow.owned ? game.bow.root : big?.owned ? big.root : game.blaster.root;
     mesh.visible = on && !game.trip && (!game.inVR || gun.visible);
     if (!mesh.visible) return;
-    if (game.inVR) mesh.position.set(0, 0.2, 0.02).applyMatrix4(gun.matrixWorld);
+    if (game.inVR) mesh.position.set(gun === big?.root ? 0.2 : 0, gun === big?.root ? 0.13 : 0.2, 0.02).applyMatrix4(gun.matrixWorld);
     else mesh.position.set(0, -0.235, -0.5).applyMatrix4(game.camera.matrixWorld);
     mesh.quaternion.setFromRotationMatrix(M().lookAt(game.head, mesh.position, V(0, 1, 0)));
     const state = [Math.ceil(p.health * 2 - 0.01), Math.ceil(p.bubble * 4), gold, held, ready, ...list.map((k) => p[k])].join();
@@ -494,6 +497,7 @@ function icon(pen, kind, x, y, colour) {
   if (kind === 'hammer') { pen.fillRect(-16, -17, 32, 15); line([0, 0], [0, 17]); }
   if (kind === 'arrows') { pen.beginPath(); pen.arc(-8, 0, 19, -1.15, 1.15); pen.stroke(); line([0, -17], [-6, 0], [0, 17]); line([-12, 0], [16, 0]); }
   if (kind === 'rockets') { pen.fillRect(-18, -6, 28, 12); pen.beginPath(); pen.moveTo(10, -10); pen.lineTo(19, 0); pen.lineTo(10, 10); pen.fill(); line([-4, 6], [-4, 15]); }
+  if (kind === 'gatling') { for (const b of [-9, -2, 5]) line([-8, b], [18, b]); ball(-10, -2, 7, 11); line([-10, -2], [-16, 14]); }
   pen.restore();
 }
 

@@ -173,7 +173,7 @@ export class Sandbox extends Duel {
     const { me, game: { blaster } } = this;
     this.grown ??= {};
     for (const [what, { most }] of Object.entries(D.carry)) {
-      if (what === 'shield') continue;
+      if (what === 'shield' || what === 'gatling') continue;
       const wait = delta < Infinity && D.grows[what];
       if (!wait) { me[what] = most; continue; }
       this.grown[what] = me[what] < most ? (this.grown[what] ?? 0) + delta : 0;

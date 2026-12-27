@@ -6,6 +6,7 @@ import { EDGE, blade, launcher, painted, pistol } from './duellanter.js';
 import { KEYS, choose, isGround } from './duellbaner.js';
 import { NEAR } from './duellregler.js';
 import { Fellowship, number, short } from './fellesskap.js';
+import { sendPea } from './maskingevaer.js';
 import { NAMES } from './rom.js';
 import { litMaterial } from '../monstre/figur.js';
 import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
@@ -17,7 +18,7 @@ const AHEAD = V(0, 0, -1);
 const ROW = ['score', 'bonks', 'bonked', 'health', 'down', 'safe', 'streak', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed', 'bubble'];
 const KEEP = ['score', 'bonks', 'bonked', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed'];
 const POSES = ['beat', 'hop', 'sit'];
-const SHOWN = { sword: 'sword', hammer: 'hammer', rockets: 'rockets' };
+const SHOWN = { sword: 'sword', hammer: 'hammer', rockets: 'rockets', gatling: 'gatling' };
 
 // Sverdet slik vennen har det fra butikken. Det peker langs minus z, som de andre tingene.
 function dressed(id) {
@@ -87,7 +88,7 @@ class Pal {
       };
       const look = LOOKS[guest.wears?.blade] ? dressed(guest.wears.blade) : null;
       if (look) { look.visible = false; this.net.range.group.add(look); }
-      this.things = { gun: make(pistol(this.tone)), rockets: make(launcher()), sword: look ?? make(blade('sword', 1)), hammer: make(blade('hammer', 0.8)), shield: make(painted(new THREE.CylinderGeometry(0.24, 0.24, 0.035, 20).rotateX(Math.PI / 2), this.tone)) };
+      this.things = { gun: make(pistol(this.tone)), rockets: make(launcher()), gatling: make(blade('gatling', 1)), sword: look ?? make(blade('sword', 1)), hammer: make(blade('hammer', 0.8)), shield: make(painted(new THREE.CylinderGeometry(0.24, 0.24, 0.035, 20).rotateX(Math.PI / 2), this.tone)) };
     }
     if (!this.things) return;
     const { L, R } = guest.hands;
@@ -210,6 +211,12 @@ export class DuelNet extends Fellowship {
     if (!who || !from || !way || way.lengthSq() < 1e-4 || !range.throws || range.match.state !== 'runde') return;
     if (d.k === 'kule') {
       const { blaster } = range.game;
+      if (d.w === 1) {
+        const pea = sendPea(blaster, from, way, who, number(d.q, 4, 60, 30));
+        if (pea) this.bolts.set(pea, { gone: 0, back: false });
+        range.game.sound.from('kokos', from.toArray(), { level: 0.7, rate: 1.8, reach: 6 });
+        return;
+      }
       const heavy = number(d.s, 0, 1);
       blaster.send(from, way, false, number(d.q, 4, 60, range.law.bolt), 0.15 + 0.15 * heavy, heavy, { who });
       const bolt = blaster.bolts.findLast((o) => o.live && o.who === who && o.gone === 0);
@@ -418,7 +425,7 @@ export class DuelNet extends Fellowship {
       bolts.set(o, { gone: o.gone, back: o.back });
       if (match.state !== 'runde' || !(turned || (fresh && !o.who?.net))) continue;
       const from = turned ? o.at : o.at.clone().addScaledVector(o.way, -o.gone);
-      this.tell('skudd', { b: this.wire(o.mine || o.back ? 'you' : o.who?.name ?? 'you'), k: 'kule', p: list(from), v: list(o.way.clone().multiplyScalar(10)), q: short(o.speed), s: o.heavy ? short(o.heavy) : undefined });
+      this.tell('skudd', { b: this.wire(o.mine || o.back ? 'you' : o.who?.name ?? 'you'), k: 'kule', p: list(from), v: list(o.way.clone().multiplyScalar(10)), q: short(o.speed), s: o.heavy ? short(o.heavy) : undefined, w: o.kind === 'gatling' ? 1 : undefined });
     }
     const send = (f, k, p, v, g) => {
       if (f.told) return;

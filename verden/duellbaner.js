@@ -211,7 +211,7 @@ function maze(floor = 1) {
 // Det er færre ting her, og det store våpenet kommer i rommet i midten.
 GROUNDS.bunker = {
   ...GROUNDS.betong, name: 'NEW BUNKER', bubble: true, like: 'betong',
-  pickups: { ammo: [[18, 4], [28, 9], [21, 13], [26, 21], [16, 15]], nuts: [[17, 10], [29, 6], [20, 19]], bananas: [[17, 3], [30, 9], [25, 16]], bazooka: [[24, 8]], bow: [[20, 16, 1]], spears: [[27, 4], [16, 17]], pines: [[20, 7], [29, 18, 1]] },
+  pickups: { ammo: [[18, 4], [28, 9], [21, 13], [26, 21], [16, 15]], nuts: [[17, 10], [29, 6], [20, 19]], bananas: [[17, 3], [30, 9], [25, 16]], bazooka: [[24, 8]], bow: [[20, 16, 1]], spears: [[27, 4], [16, 17]], pines: [[20, 7], [29, 18, 1]], gatling: [[24, 19]] },
 };
 export const KEYS = ['bunker', ...Object.keys(GROUNDS).filter((key) => !GROUNDS[key].own && key !== 'bunker')];
 // Banene i en modus. I Sandbox er reglene andre, så der er den vanlige nok.
