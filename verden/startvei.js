@@ -35,6 +35,7 @@ export class StartWay {
     this.thick = quest.field?.material.uniforms.uStrength.value ?? 0.55;
     this.first = Boolean(quest.dusk || this.cage);
     if (this.first) this.leave();
+    if (this.cage) this.flower.visible = this.gleam.visible = false; // det er ingenting å se bak feltet
     if (this.first) { this.shine.visible = false; this.thin(true); }
   }
 
@@ -74,6 +75,7 @@ export class StartWay {
     if (lobby.where() === 'ute' || quest.carried.size) { this.finish(); return; }
     if (this.cage && !this.cage.opened) return; // Mango har ikke vist deg døra ennå
     if (this.first && !this.kiki && !this.followed && !game.trip && !quest.finale && gap(game.head, this.door) < SEES) { this.kiki = new DraggedOut(quest); game.beckon = null; game.wordsAside = CORNER; }
+    if (this.flower) this.flower.visible = this.gleam.visible = true;
     this.shine.visible = !this.first || Boolean(this.followed); // lyset ville ha dekket Kiki
     this.time += delta;
     if (this.points > 0 && (this.points -= delta) <= 0) game.beckon = null;
@@ -89,6 +91,7 @@ export class StartWay {
   finish() {
     if (this.done) return;
     this.done = true;
+    if (this.flower) this.flower.visible = this.gleam.visible = true;
     this.cage?.finish();
     if (!this.quest.carried.size && !this.flower) this.game.say('Find the 4 key pieces.', 5);
     this.dim();

@@ -224,6 +224,7 @@ export class Quest {
       const z = (t.y + 0.5) * CELL;
       return new THREE.Vector3(x, bane.groundAt(x, z) + h - (bane.waterAt(t.x, t.y) === 4 ? SEA : 0), z);
     };
+    if (bane.key === 'martins-kart' && this.fresh && !game.journey?.target?.film) cageMango(); // historien begynner helt forfra
     // På kartene i spillet ligger tingene på nye steder hver gang. De flytter seg ikke om du bare er en tur i en hemmelig verden, eller mens du leter etter nøkkelen.
     const kept = this.visit?.key === bane.key || (bane.key === 'martins-kart' && this.started && !this.key);
     if (bane.key && !(kept && this.places.has(bane.key))) this.places.set(bane.key, [...newSpots(bane)].map(([t, at]) => [bane.things.indexOf(t), at]));
@@ -277,7 +278,6 @@ export class Quest {
     this.traces?.addTo(this.group);
     this.fakes = bane.key === 'bum' ? new WindowApes(this) : null;
     this.calls = ['martins-kart', 'bum', 'oya'].includes(bane.key) && !wasHome() ? new FarCalls(this) : null;
-    if (bane.key === 'martins-kart' && this.fresh && !game.journey?.target?.film) cageMango(); // historien begynner helt forfra
     this.dusk = this.lobby && isNew() ? new Dusk(this) : null; // første gang er lobbyen mørk
     this.unease = this.lobby && this.table ? new Unease(this) : null;
     this.way = this.lobby && this.table && !this.key && !this.carried.size && !this.placed.size ? new StartWay(this) : null;

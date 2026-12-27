@@ -132,28 +132,36 @@ export class MangoCage {
     box.add(new THREE.CylinderGeometry(WIDE + 0.03, WIDE + 0.05, 0.05, 28), new THREE.Matrix4().makeTranslation(0, FLOOR + 0.025, 0), brass);
     box.add(new THREE.TorusGeometry(0.05, 0.011, 8, 20), new THREE.Matrix4().makeTranslation(0, high + DOME + 0.05, 0), brass);
     box.rod([-WIDE * 0.75, SITS - 0.18, 0], [WIDE * 0.75, SITS - 0.18, 0], 0.014, [0.8, 0.55, 0.32], 8);
+    box.rod([PLATE[0], 0, PLATE[2] - 0.06], [PLATE[0], PLATE[1], PLATE[2] - 0.06], 0.042, [0.3, 0.33, 0.36], 10); // stolpen platen henger på
+    box.box(PLATE, [0.34, 0.44, 0.07], { tint: [0.3, 0.34, 0.36] });
     this.gate = new THREE.Group();
     this.gate.position.set(hinge[0], 0, hinge[2]);
     this.gate.add(gate.mesh(iron));
-    const crate = new Pile();
-    crate.box([0, FLOOR / 2, 0], [0.84, FLOOR, 0.84], { tint: [0.2, 0.23, 0.26] });
-    for (const s of [-1, 1]) for (const t of [-1, 1]) crate.box([0.41 * s, FLOOR / 2, 0.41 * t], [0.07, FLOOR + 0.01, 0.07], { tint: [0.5, 0.42, 0.24] });
+    box.box([0, FLOOR / 2, 0], [0.84, FLOOR, 0.84], { tint: [0.2, 0.23, 0.26] });
+    for (const s of [-1, 1]) for (const t of [-1, 1]) box.box([0.41 * s, FLOOR / 2, 0.41 * t], [0.07, FLOOR + 0.01, 0.07], { tint: [0.5, 0.42, 0.24] });
+    // Lobbyen er tung nok fra før, så alt av metall tegnes i ett.
     const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.245), label());
     paper.position.set(0, FLOOR / 2, 0.424);
-    root.add(box.mesh(iron), this.gate, crate.mesh(iron), paper);
+    root.add(box.mesh(iron), this.gate, paper);
     group.add(root);
     root.updateWorldMatrix(true, true);
     const heading = root.rotation.y;
     const spot = root.localToWorld(V(...PLATE));
     this.lock = { at: spot, held: 0, wide: 0.6, ...plate(spot, heading) };
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, PLATE[1], 10), look.prop('#43484a', { light: [0.6, 0.66, 0.68], shine: 0.6 }));
-    post.position.copy(root.localToWorld(V(PLATE[0], PLATE[1] / 2, PLATE[2] - 0.06)));
+    const [slab] = this.lock.group.children; // stålet er alt med i buret
+    slab.removeFromParent();
+    slab.geometry.dispose();
+    slab.material.dispose();
     this.anchor = new THREE.Object3D(); // her henger det Mango roper
     this.anchor.position.copy(root.localToWorld(V(0, FLOOR + STRAIGHT + DOME + 0.12, 0)));
     this.anchor.position.y -= 1.28;
-    group.add(this.lock.group, post, this.anchor);
+    group.add(this.lock.group, this.anchor);
     // Buret lyser i et mørkt rom, så du ser det med en gang.
     this.shine = shineAround([root.position.x, FLOOR + 0.4, root.position.z, 0.3], 0.02, [1.0, 0.72, 0.28], { rays: rays(), pool: pool(), specks: specks() });
+    const [, sparks] = this.shine.children; // gnistene er det ikke plass til
+    sparks.removeFromParent();
+    sparks.geometry.dispose();
+    sparks.material.dispose();
     group.add(this.shine);
   }
 
