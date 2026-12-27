@@ -1,11 +1,14 @@
 // Hva alt er verdt i poeng, dagens utfordring, og navnene på topplista. Brukes både av spillet og av tjenesten i tjeneste/, så de alltid regner likt.
 // Fila må derfor klare seg uten resten av spillet: ingen skjerm, ingen lagring og ingen andre filer.
 
-export const MOST = 40;          // det meste én runde i en modus gir, uten fiendene
+export const MOST = 40;          // det meste én runde i en modus gir på letteste grad, uten fiendene
+// Så mye mer gir hver vanskelighetsgrad, se nivaa.js. De som ikke har fiender som blir vanskeligere, står i PLAIN og gir det samme uansett.
+export const EFFORT = { easy: 1, medium: 1.25, hard: 1.5, legend: 2 };
+const PLAIN = ['tennis', 'brawl', 'loype', 'loype2'];
 const OTHER = 8;                 // for en runde i en modus som ikke har fått sin egen linje i ROUNDS
 
 // Småting. Den som henter en ting, får dette hver gang.
-export const EXTRAS = { nugget: 10, banan: 5, kurv: 1, sted: 25, igjen: 10, hjem: 60, dagens: 30 };
+export const EXTRAS = { nugget: 10, banan: 5, kurv: 1, sted: 25, igjen: 10, hjem: 60, dagens: 30, nivaa: 1 };
 
 // Oppgavene. Hver liste gås gjennom ovenfra og ned, så de blir vanskeligere. Vil man ha andre oppgaver, er det bare å bytte linjene her.
 // on er det som teller, goal hvor mye som skal til, og best betyr at alt må skje i én runde. Er lista ferdig, kommer de med again på nytt.
@@ -79,7 +82,8 @@ export const ROUNDS = {
 // Hva en runde gir. Svarer med det som telles i oppgavene, og poengene.
 export function scoreOf(key, row) {
   const { counts, points } = ROUNDS[key]?.(row) ?? { counts: {}, points: OTHER };
-  return { counts, points: Math.min(MOST, Math.max(1, Math.round(points > 0 ? points : 1))) };
+  const effort = PLAIN.includes(key) || !Object.hasOwn(EFFORT, row?.level ?? '') ? 1 : EFFORT[row.level];
+  return { counts, points: Math.round(Math.min(MOST, Math.max(1, Math.round(points > 0 ? points : 1))) * effort) };
 }
 
 // Hva en fiende er verdt. health er slagene den tåler, og alt over ti er en boss. De største, som titanen, har ikke health på samme måte.
@@ -127,7 +131,7 @@ const ALL = Object.values(LISTS).flat();
 export function sum(loot) {
   let n = 0;
   for (const [key, row] of (loot?.rounds ?? []).slice(0, 60)) if (row && typeof row === 'object') n += scoreOf(String(key), row).points;
-  for (const [each, many] of Object.entries(loot?.foes ?? {}).slice(0, 40)) n += whole(+each, HUGE) * whole(many, 2000);
+  for (const [each, many] of Object.entries(loot?.foes ?? {}).slice(0, 40)) n += whole(+each, HUGE * EFFORT.legend) * whole(many, 2000);
   for (const [what, many] of Object.entries(loot?.extras ?? {}).slice(0, 20)) n += (Object.hasOwn(EXTRAS, what) ? EXTRAS[what] : 0) * whole(many, 500);
   for (const id of (loot?.tasks ?? []).slice(0, 60)) n += ALL.find((t) => t.id === id)?.points ?? 0;
   return n;

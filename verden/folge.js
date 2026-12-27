@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { load } from './lyd.js';
 import { wrap } from './smaatt.js';
-import { updateTalk } from './venneprat.js';
+import { mangoFree } from './lagret.js';
+import { COLOUR, updateTalk, voice } from './venneprat.js';
 
 export const COMPANION = !new URLSearchParams(location.search).has('plain');
 export const NAME = 'Mango'; // valgt av Peder og Martin
@@ -40,7 +41,20 @@ const TIRED = 2;                       // har du mistet så mange liv på en ban
 const same = (text) => text.replace(/\d+/g, '#');
 const DANGER = /\bRUN\b|HOLD ON|Hurry|^Shock/;
 
-export function voiceOf(text, game) {
+// I åpningen har du ikke møtt Mango ennå, og da er det vennene som snakker. Uten navn er det Kiki.
+const FRIENDS = { 'Over the bridge!': 'pip', 'Bo wants to do it!': 'pip', 'Hit the gong!': 'bo', 'What was that?': 'pip', 'Run!': 'bo' };
+const BUTTONS = /\b(press|space|squeeze|hold|stick|trigger|click|mouse|WASD|enter|pause|button|grip)\b|^(W A S D|[A-Z]) to /i; // knappene er det spillet som forklarer
+const CRIES = /^(Pip|Bo|Kiki)!$/;         // det roper du selv
+const present = (game) => (game.quest?.chapter?.story?.mates ?? game.quest?.finale?.mates ?? []).filter((m) => m.chimp?.root.visible && m.risen === undefined);
+
+export function voiceOf(text, game, who = null) {
+  if (COMPANION && game.mate?.caged && !NOT_MINE.test(text) && !SCORE.test(text)) {
+    const mates = present(game);
+    if (CRIES.test(text)) return { who: 'deg', text };
+    if (who) return { who, text, mates };
+    if (BUTTONS.test(text) || (!mates.length && !game.quest?.finale)) return { who: null, text };
+    return { who: mates.length ? FRIENDS[text] ?? 'kiki' : 'deg', text, mates };
+  }
   if (!COMPANION || NOT_MINE.test(text) || game.quest?.chapter?.disguised) return { who: null, text };
   if (SCORE.test(text)) return { who: null, text }; // poeng er en tavle, ikke noe noen sier
   return { who: 'fugl', loud: game.mate?.wants(text) ?? true, text: WORDS[text] ?? text.replace('\nYou are alone.', '\nIt is just us now.') };
@@ -50,6 +64,7 @@ const [SMALL, SIZE] = [0.38, 0.62];    // på skulderen, og når den snakker. Mo
 const FEET = 0.2 * SIZE;               // så langt under midten er føttene
 const SHOULDER = new THREE.Vector3(-0.25, -0.235, 0.0);
 const [LEADING, SPEED] = [0.95, 6];    // når den flyr foran deg og viser vei: hvor stor den er, og hvor fort den flyr, i meter i sekundet
+const CAGED = 0.85;                    // og når den sitter i buret
 const CALLING = 4;                     // sekunder mellom hver gang den roper derfra
 const FLIGHT = 0.32;                   // sekunder fra skulderen til bobla
 const LETTERS = 34;                    // bokstaver i sekundet når den snakker rolig
@@ -236,6 +251,51 @@ export class Companion {
   // Snakker den foran øynene dine nå? Da skal den ikke være med i speil.
   get front() { return this.group.visible && this.out > 0 ? this.group : null; }
 
+  // Sitter den i buret i lobbyen? Det gjelder bare fra begynnelsen av historien og til du slipper den ut.
+  get caged() {
+    const { quest } = this.game; // introen er en egen liten jungel, men oppdraget er det samme
+    return COMPANION && !mangoFree() && (quest?.bane.key === 'martins-kart' || Boolean(quest?.chapter?.story));
+  }
+
+  // I buret: den ser på deg, og hopper og flakser når den roper. cell er { at, heading, calls }, og settes av mangobur.js.
+  sitIn(delta) {
+    const { game, group, uniforms: u, cell } = this;
+    this.out = 0;
+    this.away = false;
+    group.visible = Boolean(cell && this.sits) && !game.scare;
+    if (!group.visible) return;
+    if (group.parent !== game.scene) game.scene.add(group);
+    const beat = game.context ? this.place(game.context) : 0;
+    const calls = this.time - (cell.called ?? -99) < 1.4;
+    group.scale.setScalar(CAGED);
+    group.position.copy(cell.at);
+    const look = Math.atan2(game.head.x - cell.at.x, game.head.z - cell.at.z);
+    group.rotation.set(0, group.rotation.y + wrap(look - group.rotation.y) * Math.min(1, delta * 5), 0);
+    this.sits.visible = true;
+    this.flies.visible = this.air.visible = false;
+    u.uFront.value = 0;
+    u.uJaw.value = damp(u.uJaw.value, beat, 30, delta);
+    u.uCrest.value = damp(u.uCrest.value, calls ? 1 : 0.2, 9, delta);
+    u.uFlap.value = damp(u.uFlap.value, calls ? 0.7 : 0, 10, delta);
+    u.uHop.value = calls ? 0.05 * Math.abs(Math.sin(this.time * 9)) : 0;
+    u.uWide.value = damp(u.uWide.value, calls ? 0.6 : 0, 5, delta);
+    u.uShake.value = 0;
+    u.uTurn.value.set(0, 0, damp(u.uTurn.value.z, calls ? 0 : 0.25 * Math.sin(this.time * 0.9), 6, delta));
+    this.blink -= delta;
+    if (this.blink < -0.14) this.blink = 1.5 + 3 * Math.random();
+    u.uBlink.value = this.blink < 0 ? 1 : 0;
+    u.uLight.value.lerp(b.set(0.95, 0.85, 0.7), Math.min(1, delta * 6)); // lampa over buret
+  }
+
+  // Ut av buret: den flyr derfra, og ikke fra skulderen din.
+  leave() {
+    if (!this.cell) return;
+    Object.assign(this, { away: true, big: 1, shout: 2, heading: Math.atan2(-this.game.forward.x, -this.game.forward.z) });
+    (this.at ??= new THREE.Vector3()).copy(this.cell.at);
+    (this.going ??= new THREE.Vector3()).set(0, 0, 0);
+    this.cell = null;
+  }
+
   // Skal Mango si dette, eller holder det med teksten?
   wants(text) {
     this.notice();
@@ -287,14 +347,15 @@ export class Companion {
   }
 
   // Tegner bobla. Svarer nei når teksten ikke er papegøyas eller dine tanker, og da tegnes den som før.
-  tell(pen, { who, text, loud = true }) {
+  tell(pen, { who, text, loud = true, mates = [] }) {
     this.seen.value.set(9999, 9999, 9999, 0);
     this.lines = null;
     this.who = who;
     this.busy = 0;
     if (!who) return false;
     const lines = text.split('\n');
-    const mine = who === 'fugl';
+    const mine = who !== 'deg';
+    const friend = mine && who !== 'fugl';
     pen.clearRect(0, 0, WIDE, TALL);
     pen.font = `${mine ? '' : 'italic '}700 58px ui-rounded, system-ui, sans-serif`;
     pen.textAlign = 'left';
@@ -311,8 +372,9 @@ export class Companion {
     pen.fill();
     if (mine) {
       pen.lineWidth = 5;
-      pen.strokeStyle = '#e9a92c';
+      pen.strokeStyle = COLOUR[friend ? who : 'mango'];
       pen.stroke();
+      if (friend) this.tag(pen, who, left + 34, top);
     }
     pen.lineWidth = 8;
     pen.strokeStyle = 'rgba(0, 0, 0, .6)';
@@ -344,8 +406,26 @@ export class Companion {
       this.seen.value.w = first;
       this.write();
     }
-    if (danger || loud) this.call(game, danger ? 'redd' : this.chat ? text : 'hei');
+    if (friend) {
+      const long = voice(game, who, text, danger ? 'redd' : text.endsWith('?') ? 'undring' : text.endsWith('!') ? 'jubel' : 'hei', mates);
+      if (this.chat && long) this.chat = clamp(long, this.letters / LETTERS, 2 * this.letters / LETTERS);
+    } else if (danger || loud) this.call(game, danger ? 'redd' : this.chat ? text : 'hei');
     return true;
+  }
+
+  // Navnet på vennen som snakker, på kanten av bobla.
+  tag(pen, who, x, y) {
+    pen.save();
+    pen.font = '800 34px ui-rounded, system-ui, sans-serif';
+    const wide = pen.measureText(who.toUpperCase()).width + 34;
+    const up = Math.max(2, y - 24);
+    pen.fillStyle = COLOUR[who];
+    pen.beginPath();
+    pen.roundRect(x, up, wide, 42, 21);
+    pen.fill();
+    pen.fillStyle = '#1c1410';
+    pen.fillText(who.toUpperCase(), x + 17, up + 23);
+    pen.restore();
   }
 
   // Setter hvor langt teksten er kommet.
@@ -421,20 +501,20 @@ export class Companion {
   }
 
   // Den sier én ting om gangen. Er den midt i noe, venter det neste, men ikke lenge. Fare og det andre sier, kommer med en gang.
-  holds(text, seconds) {
+  holds(text, seconds, who = null) {
     if (!COMPANION || this.broken || text === this.must || DANGER.test(text) || NOT_MINE.test(text)) return false;
     if (!this.tale && (this.time >= this.busy || !(this.game.noteLeft > 0))) return false;
     if (text === this.saying && !this.tale) return true; // den sier det akkurat nå
     if (SCORE.test(text)) return true; // poengene ser du på tavla
-    this.queue = [...this.queue.filter((m) => m.text !== text), { text, seconds, at: this.time }].slice(-QUEUE);
+    this.queue = [...this.queue.filter((m) => m.text !== text), { text, seconds, who, at: this.time }].slice(-QUEUE);
     return true;
   }
 
   // Er den ferdig med det forrige? Da kommer det neste som fortsatt er verdt å høre.
   next() {
     if (this.tale || !this.queue.length || (this.time < this.busy && this.game.noteLeft > 0)) return;
-    const { text, seconds, at } = this.queue.shift();
-    if (this.time - at < KEEPS) this.game.say(text, seconds);
+    const { text, seconds, who, at } = this.queue.shift();
+    if (this.time - at < KEEPS) this.game.say(text, seconds, who);
   }
 
   // Rekka er ferdig.
@@ -518,6 +598,7 @@ export class Companion {
       this.spoken = Math.min(this.chat, this.spoken + delta);
       this.write();
     }
+    if (this.caged) { this.sitIn(delta); return; }
     const cast = !game.scare && !game.quest?.finale?.alone && !(trip && trip.kind !== 'slutt' && !game.note.visible);
     const speaks = this.who === 'fugl' && note.visible && game.noteLeft > FLIGHT * 0.6;
     this.out = clamp(this.out + (speaks ? delta : -delta) / FLIGHT, 0, 1);

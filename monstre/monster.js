@@ -11,6 +11,7 @@ import { Elbowroom } from './plass.js';
 import { Chains } from './motorsag.js';
 import { GroundShadow } from './bakkeskygge.js';
 import { poiseOf, spotOf, weaponOf } from './duell.js';
+import { rules } from '../verden/nivaa.js';
 
 // Slagene av monstre. De er bygget av samme figur, men er ulike å møte.
 // Hvert slag har sin egen figur fra Blender, med samme skjelett og bevegelser.
@@ -142,8 +143,9 @@ export class Monster {
 
   heal() {
     this.gather();
-    this.health = this.kind.health * (this.kind.health < BIG ? this.grit : 1);
-    this.whole = null; // hvor mye en boss begynte med, når det er mindre enn vanlig
+    this.full = this.kind.health * rules().tough; // så mye den tåler på graden du spiller på
+    this.health = this.full * (this.kind.health < BIG ? this.grit : 1);
+    this.whole = this.kind.health >= BIG && this.full !== this.kind.health ? this.full : null; // hvor mye en boss begynte med, når det ikke er det vanlige
     this.armour = this.kind.armour ?? 0;
     this.poise = poiseOf(this.kind); // hvor mye som skal til før det mister balansen
     this.opened = this.roar = 0;
@@ -281,8 +283,8 @@ export class Monster {
     const had = this.health;
     this.health -= (1 + power * 0.5) * force;
     // En boss blir alltid rasende før den kan slås.
-    if (boss && !this.fury && this.health < HALF * this.kind.health) {
-      this.health = Math.max(this.health, Math.min(had, 0.8 * HALF * this.kind.health));
+    if (boss && !this.fury && this.health < HALF * this.full) {
+      this.health = Math.max(this.health, Math.min(had, 0.8 * HALF * this.full));
       this.fury = this.due = true;
     }
     this.shove(x, z, (0.75 + 0.12 * power) * dizzy); // ikke lenger enn at du kan slå en gang til
@@ -477,7 +479,7 @@ export class Monster {
     const { hunter } = this;
     const [dx, dz] = [player.x - hunter.x, player.z - hunter.z];
     this.friendly -= delta;
-    if (this.friendly > 0 && Math.hypot(dx, dz) > SNAPS && !(hunter.stun > 0) && !this.attack && this.health >= this.kind.health) {
+    if (this.friendly > 0 && Math.hypot(dx, dz) > SNAPS && !(hunter.stun > 0) && !this.attack && this.health >= this.full) {
       hunter.turn = Math.atan2(dx, dz);
       hunter.speed = 0;
       return true;

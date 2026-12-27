@@ -27,6 +27,7 @@ import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
 import { Companion, voiceOf } from './folge.js';
 import { card } from './metall.js';
+import { onSetting, setting } from './innstillinger.js';
 import { PictureStore } from './bildelager.js';
 
 const WALK = 2.0;             // meter i sekundet
@@ -38,7 +39,7 @@ const FEEL = { metall: [1.25, 0.7], flis: [1.15, 0.75], betong: [1.15, 0.85], gr
 const PALM = 0.07;            // håndflaten er litt foran kontrolleren
 const CHEST = 0.45;           // så langt under øynene er brystet
 const BODY = 0.28;            // så nær en vegg man kommer
-const TURN = Math.PI / 6;     // hvor mye man snur seg per dytt på høyre styrespak
+const SPIN = 1.9;             // radianer i sekundet når du har valgt å snu deg jevnt
 const BED = 0.35;             // så nær bunnen kommer øynene når man dykker
 const SLIP = 1.1;             // farten du glir rundt noe på bunnen med
 const LID = 0.4;              // og så langt under flaten må de være der det er lokk over vannet
@@ -162,6 +163,7 @@ export class Game {
     this.onEnd = () => {};
     this.onTrouble = () => {}; // et kart lastet ikke
     this.listen();
+    onSetting(() => this.sound?.tune());
     loadMaterials(this.renderer).catch(() => {});
   }
 
@@ -181,7 +183,7 @@ export class Game {
     new ResizeObserver(this.resize).observe(this.container);
     addEventListener('keydown', (e) => {
       if (!this.running || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select')) return;
-      if (this.menu.key(e.code)) { e.preventDefault(); return; }
+      if ((this.starts ?? this.menu).key(e.code)) { e.preventDefault(); return; }
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
       this.keys.add(e.code);
       if (this.seated) { e.preventDefault(); return; }
@@ -200,6 +202,7 @@ export class Game {
     addEventListener('blur', () => this.keys.clear());
     canvas.addEventListener('click', (e) => {
       if (!this.running || this.inVR) return;
+      if (this.starts) { this.starts.click(e); return; }
       const free = document.pointerLockElement !== canvas;
       if (free) this.lock();
       if (this.light) this.menu.click(free ? e : null);
@@ -217,6 +220,7 @@ export class Game {
       this.onLock(locked);
     });
     addEventListener('mousemove', (e) => {
+      if (this.running && !this.inVR) this.starts?.hover(e);
       if (document.pointerLockElement !== canvas) return;
       // Nettlesere melder av og til et kjempehopp. Det hopper vi over.
       if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
@@ -225,12 +229,16 @@ export class Game {
     });
   }
 
+  // Startmenyen, mens den styrer tastene og musa.
+  get starts() { return this.quest?.finale?.choices ?? null; }
+
   lock() {
+    if (this.starts && !this.starts.chosen) return; // der er musa fri
     try { this.renderer.domElement.requestPointerLock()?.catch?.(() => {}); } catch { /* prøv igjen ved neste klikk */ }
   }
 
   pressLight() {
-    if (performance.now() - this.shifted < CALM || this.trip?.kind === 'hull') return; // midt i et fall ville det blitt helt svart
+    if (this.starts || performance.now() - this.shifted < CALM || this.trip?.kind === 'hull') return; // midt i et fall ville det blitt helt svart
     this.setLight(!this.light);
   }
 
@@ -260,6 +268,7 @@ export class Game {
     const start = bane.start();
     if (!start) throw new Error('The room has no floor yet.');
     const { travelling } = this;
+    if (travelling?.target.resume) this.resume = travelling.target.resume; // du valgte å fortsette i startmenyen
     // I Ett liv begynner alt på nytt, eller der den turen slapp.
     const { single = null } = bane;
     bane.single = null;
@@ -285,7 +294,7 @@ export class Game {
       this.opened.clear();
       this.quest = new Quest(this, Boolean(travelling || single));
       const { resume } = this;
-      if ((!travelling || single) && resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
+      if (resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
       if (single) Object.assign(this.quest, { single: true, lives: 1, run: resume?.time ?? 0 });
     }
     this.bane = bane;
@@ -430,7 +439,7 @@ export class Game {
     session.updateTargetFrameRate?.(72).catch(() => {});
   }
 
-  readControllers(move) {
+  readControllers(move, delta) {
     if (this.seated) { this.seated.feel(this.renderer.xr.getSession().inputSources); return; } // du spiller på TV-en, se sofakrok.js
     for (const source of this.renderer.xr.getSession().inputSources) {
       const pad = source.gamepad;
@@ -440,9 +449,13 @@ export class Game {
       if (source.handedness === 'left') {
         if (Math.hypot(x, y) > DEAD) move.set(x, y);
       } else if (source.handedness === 'right') {
-        if (Math.abs(x) > 0.6 && !this.turned && !this.light && !this.quest?.finale?.flight?.flying) {
+        const step = THREE.MathUtils.degToRad(setting('turn')); // hvor mye man snur seg per dytt, eller 0 når det skal gå jevnt
+        const still = this.light || this.quest?.finale?.flight?.flying;
+        this.spun = !step && !still && Math.abs(x) > DEAD ? x : 0;
+        if (this.spun) this.turnBody(-this.spun * SPIN * delta);
+        if (step && Math.abs(x) > 0.6 && !this.turned && !still) {
           this.turned = true;
-          this.turnBody(x > 0 ? -TURN : TURN);
+          this.turnBody(x > 0 ? -step : step);
         }
         if (Math.abs(x) < 0.3) this.turned = false;
       }
@@ -538,7 +551,8 @@ export class Game {
       const side = source.handedness === 'left' ? 'L' : 'R';
       if (this.felt?.[side]?.until > performance.now()) continue; // et slag går foran
       const [hard, long] = FEEL[this.under ? 'vann' : this.ground?.[side]] ?? [1, 1];
-      source.gamepad?.hapticActuators?.[0]?.pulse?.(Math.min(1, hard * (0.18 + 0.6 * force + 0.2 * this.arms.rhythm)), long * (15 + 25 * force));
+      const much = setting('rumble');
+      if (much) source.gamepad?.hapticActuators?.[0]?.pulse?.(Math.min(1, much * hard * (0.18 + 0.6 * force + 0.2 * this.arms.rhythm)), long * (15 + 25 * force));
     }
     if (this.arms.leapt) { this.arms.leapt = false; this.shudder?.(0.45, 45); }
   }
@@ -636,7 +650,7 @@ export class Game {
     this.touches();
     this.traces.update(delta);
     this.pushGrass();
-    this.comfort.update(delta, this.inVR && !this.light ? Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0)) : 0);
+    this.comfort.update(delta, this.inVR && !this.light && setting('comfort') ? Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0, 0.6 * Math.abs(this.spun ?? 0))) : 0);
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
     this.world.arena?.follow(this, delta);
@@ -696,10 +710,11 @@ export class Game {
   }
 
   // Viser en beskjed foran spilleren. \n gir ny linje.
-  say(text, seconds = 3) {
-    if (!text || this.mate.holds(text, seconds)) return;
+  // who er vennen som sier det mens Mango sitter i buret: 'pip', 'bo' eller 'kiki'.
+  say(text, seconds = 3, who = null) {
+    if (!text || this.mate.holds(text, seconds, who)) return;
     this.mate.saying = text;
-    if (this.mate.tell(this.notePen, voiceOf(text, this))) this.showNote(seconds);
+    if (this.mate.tell(this.notePen, voiceOf(text, this, who))) this.showNote(seconds);
     else this.sayPlain(text, seconds);
   }
 
@@ -775,7 +790,6 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.veil.visible = false;
-    this.quest.way?.wake();
     if (this.quest.lobby) this.quest.finale = new Waking(this);
     else this.up();
   }
@@ -785,7 +799,7 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.endTrip();
-    this.place(this.quest.way?.stands ?? this.bane.start()); // første gang står du nær døra, se utdratt.js
+    this.place(this.quest.way?.stands ?? this.bane.start()); // første gang står du foran buret, se mangobur.js
     // Du ser samme vei som du gjorde på bordet, også om hodet er vridd i stua.
     if (this.inVR) {
       const look = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -1097,7 +1111,7 @@ export class Game {
         this.placed = true;
         this.place(this.bane.start());
       }
-      this.readControllers(move);
+      this.readControllers(move, delta);
       this.byStick = move.lengthSq() > 0;
     } else {
       const down = (...codes) => codes.some((c) => this.keys.has(c));
@@ -1440,7 +1454,7 @@ export class Game {
       x += (ox / d) * (reach - d);
       z += (oz / d) * (reach - d);
     };
-    const walls = this.bane.wallsAt?.(x, z, this.head.y) ?? [];
+    const walls = [...this.bane.wallsAt?.(x, z, this.head.y) ?? [], ...this.quest?.way?.fences ?? []]; // buret og feltet i døra i lobbyen
     for (let round = 0; round < 2; round++) {
       for (let j = cz - 1; j <= cz + 2; j++) {
         for (let i = cx - 1; i <= cx + 2; i++) {

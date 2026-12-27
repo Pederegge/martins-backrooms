@@ -18,7 +18,7 @@ const MOODS = { hei: [[0, 2, 0, 4, 2, 5], 1], jubel: [[0, 4, 7, 4, 9, 7, 12], 0.
 const FILE = 'apesprak2';
 const [CUTS, CUT, CALL] = [4, 0.25, 0.65];
 const VOICES = { pip: { place: 0, beat: 0.1, end: 0.22 }, bo: { place: 1, beat: 0.17, end: 0.49 }, kiki: { place: 2, beat: 0.13, end: 0.2 }, deg: { place: 3, beat: 0.14, end: 0.13 } };
-const COLOUR = { pip: '#d9a066', bo: '#e2603c', kiki: '#ff86ad' };
+export const COLOUR = { pip: '#d9a066', bo: '#e2603c', kiki: '#ff86ad', mango: '#e9a92c' };
 const LEVEL = { pip: 1, bo: 1.15, kiki: 1, deg: 0.6, mango: 0.8 };
 const [SAME, ANY] = [1.8, 0.7]; // så mange sekunder mellom hver gang den samme sier noe, og mellom to forskjellige. Rop om hjelp kommer alltid
 const LAUGHS = 0.45;            // så ofte ler en glad venn med sin egen latter i stedet for å rope som en ape
@@ -175,6 +175,20 @@ export function talk(game, mate, text, what = 'hei') {
   (bubble ??= new Bubble()).show(name, text, mate, said.long + STAYS, said.words);
   mate.chimp.alive?.say(0.9);
 }
+
+// Vennen sier det som står i teksten midt i bildet, uten egen boble. Svarer hvor lenge det varer, og null når den nettopp har sagt noe annet.
+export function voice(game, who, text, what, mates = []) {
+  const mate = mates.find((m) => NAMES[m.who?.id ?? m.id] === who);
+  const { head, forward, sound } = game;
+  if (!turn(sound, who, what === 'redd')) return 0;
+  const said = phrase(who, text.replace('\n', ' '), what);
+  speak(sound, who, said, mate ? [mate.x, mate.chimp.ground + 0.8 * mate.size, mate.z] : [head.x + 1.5 * forward.x, head.y, head.z + 1.5 * forward.z]);
+  mate?.chimp.alive?.say(0.9);
+  return said.long;
+}
+
+// Mango roper fra buret, i en boble over det. root er stedet, og words er når hvert ord kommer.
+export function bubbleAt(root, text, seconds, words) { (bubble ??= new Bubble()).show('mango', text, { chimp: { root } }, seconds, words); }
 
 const mouth = new THREE.Vector3();
 export function chatter(game, who, what, at = null) {

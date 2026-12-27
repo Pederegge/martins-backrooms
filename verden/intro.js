@@ -6,12 +6,13 @@ import { Film, padsDown } from './film.js';
 import { SkipHint } from './hopp.js';
 import { LENGTH, Operation } from './inngrep.js';
 import { Jungle, LOG, START, STUMP, jungleMap, restJungle, roarAt, wood } from './jungel.js';
-import { isNew } from './lagret.js';
+import { isNew, swapTrips } from './lagret.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, earth, restSpace, shader } from './kosmos.js';
 import { Leaders, friends } from './leder.js';
 import { Lessons } from './ovelser.js';
 import { Puddle } from './pytt.js';
+import { StartMenu } from './startmeny.js';
 import { Title } from './tittel.js';
 import { Bay } from './skiprom.js';
 import { HIGH, Ufo } from './ufo.js';
@@ -23,6 +24,7 @@ import { aim } from '../monstre/kropp.js';
 
 export const SEEN = 'chimps.intro-3'; // introen kan hoppes over når den er sett én gang. Får den nye scener, skal alle se dem
 const LONGEST = 150;    // sekunder før du er gjennom løvet uansett
+const ASTRAY = 0.9;     // så langt bort fra startmenyen må du se før den kommer etter, i radianer
 const ALONE = 4;        // sekunder etter pytten før du går uten vennene, hvis de ikke er kommet
 const PLAY = [[29.1, 46.4], [33.1, 48.4], [30.9, 45.8]]; // der de leker i starten, i meter. Kiki er nærmest
 // Sett utenfra, i sekunder: apen går inn i skipet, strålen slukkes, og skipet skyter av gårde.
@@ -52,14 +54,6 @@ const behind = () => shader({ uShow: { value: 0 } }, `uniform float uShow;
     #include <colorspace_fragment>
   }`, GLOWING);
 
-// Står noen mellom deg og skiltet, eller like ved siden av det?
-function inFront(x, z, head, board) {
-  const [dx, dz] = [board.x - head.x, board.z - head.z];
-  const l = Math.hypot(dx, dz) || 1;
-  const along = ((x - head.x) * dx + (z - head.z) * dz) / l;
-  return along > -0.2 && along < l + 0.7 && Math.abs((x - head.x) * dz - (z - head.z) * dx) / l < 0.85;
-}
-
 export class Intro extends Film {
   // from er 'lek' når spillet begynner, 'sett' når UFO-en har tatt deg fra stubben i den store jungelen, og 'vindu' når du alt er i skipet.
   constructor(game, from = 'lek') {
@@ -79,11 +73,12 @@ export class Intro extends Film {
     this.outdoors();
     if (from === 'lek') {
       const fresh = isNew() && !this.skippable;
-      this.lessons = new Lessons(game, this.bane, this.world, fresh);
+      this.lessons = new Lessons(game, this.bane, this.world);
       this.hint = new SkipHint(game, { later: fresh ? 4 : 1, shown: fresh ? 40 : 6 });
       this.company();
       game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
       this.titled = new Title(game, this.group);
+      this.choices = new StartMenu(game, this.group, { played: this.skippable, hurry: () => this.titled.skip(), pick: (what, trip) => this.pick(what, trip) });
       this.gather();
       game.trip.free = false;
     } else {
@@ -152,14 +147,10 @@ export class Intro extends Film {
     }).catch((error) => console.error(error)); // da er du alene i jungelen
   }
 
-  // Mens du velger på skiltet, leker de og holder seg unna det, så ingen står foran knappene. Etterpå leder de deg.
+  // De tre vennene leder deg.
   play(delta) {
-    const { game, game: { head }, place, lessons, puddle } = this;
+    const { game, place, lessons, puddle } = this;
     if (!place) return;
-    const board = lessons.choice && lessons.board.visible ? lessons.board.position : null;
-    this.open ??= place.free;
-    place.free = board ? (x, z) => this.open(x, z) && !inFront(x, z, head, board) : this.open;
-    if (lessons.choice) { for (const m of this.mates) m.update(delta, head, null); return; }
     if (!this.mates.length) return;
     this.leaders ??= new Leaders(game, { mates: this.mates, cuddle: this.cuddle, puddle, lessons, bane: this.bane, group: this.world });
     this.leaders.update(delta);
@@ -218,19 +209,53 @@ export class Intro extends Film {
     this.room.visible = false;
   }
 
-  // Logoen først. Når bladene glir til side, er du ved pytten.
+  // Logoen først, og så menyen ved siden av den. Når du har valgt en ny tur, glir bladene til side, og du er ved pytten.
   opens(delta) {
-    const { game, titled } = this;
+    const { game, titled, choices } = this;
     const down = padsDown(game); // knappen som startet spillet, kan være nede ennå
     if (down && this.loose) titled.skip();
     if (!down) this.loose = true;
     titled.update(delta);
-    game.veil.visible = false;
-    if (!titled.over) return;
+    if (titled.asks && !choices.open && !this.onward) choices.show();
+    this.follow(delta);
+    choices.update();
+    if (this.onward) this.leaving += delta;
+    game.veil.visible = this.leaving > 0;
+    game.veil.material.opacity = Math.min(1, this.leaving / 0.4);
+    if (this.leaving <= 0.5 && !titled.over) return;
+    choices.dispose();
+    this.choices = null;
+    if (this.onward) { this.onward(); return; }
     titled.dispose();
     this.titled = null;
     this.bright = true;
     game.trip.free = true;
+  }
+
+  // Snur du deg bort fra menyen i brillene, kommer den og logoen etter til de er foran deg igjen.
+  follow(delta) {
+    const { game: { inVR, head, forward }, group, choices } = this;
+    if (!inVR || !choices.open) return;
+    const { PI } = Math;
+    const off = THREE.MathUtils.euclideanModulo(Math.atan2(-forward.x, -forward.z) - group.rotation.y + PI, 2 * PI) - PI;
+    if (Math.abs(off) > ASTRAY) this.turning = true;
+    if (Math.abs(off) < 0.05) this.turning = false;
+    if (this.turning) group.rotation.y += off * Math.min(1, 5 * delta);
+    if (group.position.distanceTo(head) > 0.4) this.moving = true;
+    if (this.moving) group.position.lerp(head, Math.min(1, 5 * delta));
+    if (group.position.distanceTo(head) < 0.05) this.moving = false;
+    group.updateMatrixWorld(true);
+  }
+
+  // Det du valgte i startmenyen. what er 'new', 'lobby', 'jungle', 'continue' eller 'other', og trip turen du tar opp igjen.
+  pick(what, trip) {
+    const { game } = this;
+    if (!game.inVR) game.lock(); // musa var fri i menyen
+    if (what === 'new') { this.titled.go(); return; }
+    if (what === 'other') swapTrips();
+    const go = trip ? () => this.leave({ to: trip.map, dark: true, again: true, resume: trip }) : what === 'jungle' ? () => this.roam() : () => this.finish();
+    this.onward = go;
+    game.sound.once('blader');
   }
 
   once(name, when) {
@@ -265,13 +290,12 @@ export class Intro extends Film {
     this.dark = 0;
     this[this.part](delta, this.time);
     if (!this.game.running || this.over) return;
-    this.hint.quiet = Boolean(this.lessons?.choice); // tavla i starten har sitt eget valg, men knappen virker der også
     if (!this.leaving && this.hint.update(delta)) { this.hint.mesh.visible = false; game.sound.once('knapp'); this.exit = 'lobby'; this.leaving = delta; }
     else if (this.leaving) this.leaving += delta;
     const dark = Math.max(this.dark, Math.min(1, this.leaving / 0.5));
     game.veil.visible = dark > 0;
     game.veil.material.opacity = dark;
-    if (this.leaving > 0.6) { if (this.exit === 'jungle') this.roam(); else if (this.exit === 'top') this.rise(); else this.finish(); }
+    if (this.leaving > 0.6) { if (this.exit === 'top') this.rise(); else this.finish(); }
   }
 
   finish() {
@@ -298,21 +322,19 @@ export class Intro extends Film {
   lek(delta, t) {
     this.stand();
     const { lessons, puddle } = this;
-    const asks = Boolean(lessons.choice);
     const met = !puddle || (puddle.done && (this.leaders?.met ?? this.waited > ALONE)); // vennene kan være trege å laste
     if (puddle?.done) this.waited = (this.waited ?? 0) + delta;
-    if (!asks && lessons.answer === 'learn') puddle?.update(delta);
-    if (asks || !met) this.time = Math.min(t, 1.9); // klokka venter til du har valgt og sett deg selv
-    if (!asks && met) this.space();
-    if (asks || met) lessons.update(delta);
+    puddle?.update(delta);
+    if (!met) this.time = Math.min(t, 1.9); // klokka venter til du har sett deg selv
+    if (met) this.space();
+    if (met) lessons.update(delta);
     this.play(delta);
     this.dark = this.bright ? 0 : 1 - smooth(t, 0, 1.8);
     this.vault(delta);
     this.steps(delta);
-    if (this.leaving || asks) return;
-    if (lessons.answer !== 'learn') this.exit = lessons.answer;
-    else if (t < LONGEST && !lessons.done) return;
-    else { this.exit = 'top'; this.game.sound.once('blader'); }
+    if (this.leaving || (t < LONGEST && !lessons.done)) return;
+    this.exit = 'top';
+    this.game.sound.once('blader');
     this.leaving = delta;
   }
 
@@ -527,7 +549,7 @@ export class Intro extends Film {
     if (this.bay) this.bay.over = true;
     this.operation?.stop();
     this.hum?.stop();
-    this.lessons?.close();
+    this.choices?.dispose();
     this.hint?.dispose();
     this.puddle?.dispose();
     for (const m of [...(this.mates ?? [])]) m.dispose();
