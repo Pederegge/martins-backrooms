@@ -371,6 +371,16 @@ export class Hunter {
     return this.spot(i % SIZE, Math.floor(i / SIZE));
   }
 
+  // Går bort fra deg i så mange sekunder, uten å gå forbi deg, og ser deg ikke så lenge.
+  leave(player, seconds) {
+    const steps = this.distances(Math.floor(this.x / CELL), Math.floor(this.z / CELL));
+    const yours = this.distances(Math.floor(player.x / CELL), Math.floor(player.z / CELL));
+    let best = -1;
+    for (const [i, n] of steps.entries()) if (n >= 0 && n < 16 && n < yours[i] && (best < 0 || yours[i] > yours[best])) best = i;
+    Object.assign(this, { state: 'lusker', wait: seconds, stalks: false, bored: 0, lost: 0, notice: 0, spotted: null });
+    if (best >= 0) this.goal = this.spot(best % SIZE, Math.floor(best / SIZE));
+  }
+
   // Et sted så langt fra deg som mulig.
   farFrom(player) {
     const steps = this.distances(Math.floor(this.x / CELL), Math.floor(this.z / CELL));

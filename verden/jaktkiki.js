@@ -13,7 +13,7 @@ import { nextTo } from './veiviser.js';
 const DOOR = 3.4;             // så nær døra, i meter, er du når det begynner
 const [AHEAD, WAITS] = [4.4, 6.4]; // så langt foran deg løper han, og så langt foran stopper han og venter
 const [FAST, TOP, SLOW] = [3.9, 9, 1.6]; // meter i sekundet: som du løper, det meste han klarer, og når han er godt foran
-const GIVES = 9;              // står du stille så lenge, viser Mango vei i stedet
+const GIVES = 5;              // står du stille så lenge, viser Mango vei i stedet
 const LOST = 20;              // er du så langt unna, begynner det på nytt der du er
 const LAST = 1;               // ruter foran porten, der han venter til du ser ham
 const CRIES = [2.6, 4.2];     // sekunder mellom ropene hennes
@@ -37,7 +37,11 @@ export class Chase extends Taken {
   get flees() { return this.state === 'flykter'; }
 
   // Han går foran og viser vei, så da er det ikke bruk for Mango.
-  get leads() { return this.flees && this.idle < GIVES; }
+  // Ser du ham ikke, for eksempel fordi du ennå står inne i lobbyen, er det Mango som viser hvor de ble av.
+  get leads() {
+    const { quest: { bane, lobby }, game: { head }, gate } = this;
+    return this.flees && this.idle < GIVES && lobby.where() === 'ute' && !bane.wallsBetween(head.x, head.z, gate.x, gate.z);
+  }
 
   get walking() { return this.flees || super.walking; }
 
