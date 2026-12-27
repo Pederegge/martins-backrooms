@@ -82,6 +82,8 @@ function bulk([whale, head, wreck], start) {
   const off = (at, ...spots) => spots.map(([x, y]) => ({ x: at.x + x, y: at.y + y }));
   return [off(whale, [-3.2, -4.8], [-1.7, -2.2], [1.6, 0]), off(head, [(head.x - start.x) * back, (head.y - start.y) * back]), off(wreck, [0, -3.8], [-1, -0.8])];
 }
+const ALONE = 9;  // så mange ruter er det til den første perlen, så du rekker å se ålen gli forbi
+const APART = 12; // så mange ruter er det mellom de to perlene på bunnen, så ålen rekker å følge etter deg
 export function sinkPearls(bane, random = Math.random) {
   const all = (type) => bane.things.filter((t) => t.type === type);
   const [start, gate] = [bane.start(), all('portal')[0]];
@@ -104,6 +106,7 @@ export function sinkPearls(bane, random = Math.random) {
     const alone = spread(pearls.length - beside.length, relics, (at, list) => clear(at, [...list, ...beside], 8));
     const spots = [...beside, ...alone].sort((a, b) => Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y));
     if (relics.length < RELICS || spots.length < pearls.length || beside.includes(spots[0])) continue;
+    if (Math.hypot(spots[0].x - spots[1].x, spots[0].y - spots[1].y) < APART || Math.hypot(spots[0].x - start.x, spots[0].y - start.y) < ALONE) continue;
     const bodies = bulk(relics, start);
     const solid = bodies.flat();
     if (alone.some((p) => !clear(p, solid, 4.2)) || bodies.some((b) => b.some((p) => !clear(p, [gate, start], 4.5) || bodies.some((o) => o !== b && !clear(p, o, 4))))) continue;

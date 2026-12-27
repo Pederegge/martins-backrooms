@@ -98,7 +98,7 @@ export class Drowning {
           vec3 w = normalize(vWay);
           float ahead = dot(w, FROM), r = acos(clamp(ahead, -1.0, 1.0)) / 3.14159;
           vec2 p = vec2(dot(w, SIDE), dot(w, UP)) / (1.25 + ahead);
-          vec2 bend = vec2(textureLod(uFoam, p * 0.11 + uTime * 0.03, 4.5).r, textureLod(uFoam, p.yx * 0.13 - uTime * 0.04, 4.5).r) - 0.35;
+          vec2 bend = 0.22 * vec2(sin(p.y * 2.3 + 1.7 * sin(p.x * 1.9 + 0.6) + uTime * 0.4), sin(p.x * 2.7 + 1.3 * sin(p.y * 2.1) - uTime * 0.5));
           float big = rush(p + bend * 1.6, 0.26, 0.8, 0.0).r, mid = rush(p - bend * 1.3, 0.6, 1.05, 0.4).r, fine = rush(p + bend * 0.7, 1.5, 1.3, 0.7).r;
           float net = smoothstep(0.12, 0.78, big * 0.5 + mid * 0.42 + fine * 0.34);
           float a = smoothstep(0.0, 0.16, uFill * 1.75 - r * 0.85 - (1.0 - net) * 0.55);

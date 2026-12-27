@@ -584,7 +584,7 @@ export class HuntGame extends FightGame {
     super.step(delta);
     if (!this.me) return;
     const { trip, scare } = this;
-    if (trip?.kind === 'slutt') for (const m of this.monsters) m.root.visible = false;
+    if (trip?.kind === 'slutt') for (const m of [...this.monsters, ...(this.eels ?? [])]) m.root.visible = false;
     const hands = this.hands();
     if (scare) this.playScare(delta);
     else if (this.light || trip) for (const m of this.monsters) { m.figure.update(0, this.head); m.features?.(); } // står som statuer

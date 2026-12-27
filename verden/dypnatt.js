@@ -4,12 +4,13 @@
 import * as THREE from 'three';
 import { boatModel } from './baat.js';
 import { BEAM, DeepSea } from './dyplys.js';
-import { evenLight } from './helt.js';
+import { Hero, evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 import { keepsake } from './pynt.js';
 
 const DOWN = -200;                       // så langt under kartet
 const SINKS = 0.25;                      // meter i sekundet, så støvet stiger forbi ham
+const BLACK = 1.7;                       // så lenge er det helt svart
 const PATIENCE = 4;                      // så lenge ventes det på at apen er hentet
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -30,9 +31,10 @@ function drifts(f, delta, t, { y = 0, spin = -1.0, awake = 0 } = {}) {
 // En av tingene de hadde på seg, rett foran deg i mørket.
 const thing = (kind, who, name, long, size, turn) => ({ long, go(f) {
   f.eyes(0, 0, 0.95, 0, 0);
-  f.thing = keepsake(kind, 0.42);
+  f.thing = f.things[kind];
   f.thing.scale.setScalar(size);
-  f.group.add(f.thing);
+  f.thing.visible = true;
+  f.away();
   f.beam = 0.22;
 }, play(f, t) {
   // Den driver sakte forbi og snur seg.
@@ -40,22 +42,22 @@ const thing = (kind, who, name, long, size, turn) => ({ long, go(f) {
   f.thing.rotation.set(turn[0] + 0.1 * t, turn[1] + 0.22 * t, turn[2] + 0.12 * t);
   if (f.at(0.3)) f.deep.recall?.(who);
   if (f.at(0.45)) f.words(name, long - 0.75);
-}, end(f) { f.thing?.removeFromParent(); f.thing = null; } });
+}, end(f) { f.thing.visible = false; } });
 
 // Lengdene henger sammen med tidene for lyden i dyplys.js.
 const SHOTS = [
   // Alt stopper. Bare hjertet er igjen.
-  { long: 2.4, go() {}, play(f) { f.dip = 1; } },
+  { long: BLACK, go(f) { f.away(); }, play(f) { f.dip = 1; } },
   // Så liten er han.
-  { long: 6.6, go(f) {
+  { long: 9 - BLACK, go(f) {
     f.eyes(0, 0.9, 9, 0, 0.5);
     f.wreck.visible = true;
     f.ape(Math.PI / 2 + 0.25);
   }, play(f, t, delta) {
-    drifts(f, delta, t, { y: 1.5 - 0.26 * t });
+    drifts(f, delta, t, { y: 1.55 - 0.24 * t });
     f.wreck.position.set(-4.6, 0.9 - 0.3 * t, -8);
     f.wreck.rotation.set(-0.95 + 0.035 * t, 0.7 + 0.03 * t, 0.42 + 0.05 * t);
-    f.beam = smooth(t, 0, 2.2);
+    f.beam = smooth(t, 0, 1.1);
   } },
   { long: 2.4, go(f) { f.wreck.visible = false; f.eyes(0.25, 0.75, 2.05, 0, 0.55); f.ape(Math.PI / 2 + 0.35); f.beam = 0.55; }, play(f, t, delta) { drifts(f, delta, t + 7, { y: 0.1 - 0.05 * t }); } },
   thing('flower', 'kiki', 'Kiki...', 2.6, 1.5, [1.2, -0.3, 0]),
@@ -98,6 +100,11 @@ export class DarkNight extends Cuts {
     this.rest = world.group.children.filter((o) => o !== this.group && o.visible);
     this.deep = new DeepSea(game, this.group);
     this.wreck = this.sunken();
+    this.things = {};
+    for (const kind of ['flower', 'glasses', 'scarf']) {
+      this.group.add(this.things[kind] = keepsake(kind, 0.42));
+      this.things[kind].visible = false;
+    }
     game.cold = true;
   }
 
@@ -136,7 +143,24 @@ export class DarkNight extends Cuts {
     this.raise(c.y + y);
   }
 
-  ape(heading) { this.me = this.hero({ x: this.c.x, z: this.c.z, y: this.c.y, heading, light: LIT }); }
+  // Det er den samme apen i alle bildene. Den lages i mørket i begynnelsen, så ingen bilder må vente på den.
+  arrive() {
+    if (!this.me && this.file) {
+      if (this.game.me) this.game.me.root.visible = false;
+      this.me = new Hero(this.game, this.file, { ...this.c, light: LIT });
+    }
+    super.arrive();
+    if (this.shot === SHOTS[0]) this.going = true; // det er svart uansett, så tiden går mens alt gjøres klart
+  }
+
+  away() { if (this.me) this.me.chimp.root.visible = false; }
+
+  ape(heading) {
+    const { me, c } = this;
+    if (!me) return;
+    Object.assign(me.chimp, { x: c.x, z: c.z, heading });
+    me.chimp.root.visible = true;
+  }
 
   // Mango er ikke her. Dette er bare det han tenker.
   words(text, seconds) { this.game.sayPlain(text, seconds); }
@@ -151,6 +175,7 @@ export class DarkNight extends Cuts {
   dispose() {
     if (this.over) return;
     super.dispose();
+    this.me?.dispose();
     this.deep.dispose();
     this.stuff.dispose();
     this.wreck.traverse((o) => o.geometry?.dispose());
