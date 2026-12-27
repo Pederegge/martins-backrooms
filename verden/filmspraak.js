@@ -11,6 +11,8 @@ const STEPS = 5;                      // stemmene i den stigende tonen, en oktav
 const CLIMB = [0.03, 0.16];           // så mange oktaver i sekundet stiger den, fra svakest til sterkest
 const LIVES = 0.5;                    // sekunder: får den ikke beskjed på så lenge, for eksempel i pausen, blir den stille
 const LEVEL = { drone: 0.16, rise: 0.2, brass: 0.5 };
+// Overtonene i gongen og hvor sterke de er. De går ikke opp i hverandre, og derfor klinger den som metall.
+const GONG = [[1, 1], [1.48, 0.7], [2, 1], [2.51, 0.75], [2.76, 0.6], [3.42, 0.65], [4.07, 0.55], [5.13, 0.45], [6.31, 0.35], [7.74, 0.25]];
 const mix = (a, b, k) => a + (b - a) * k;
 
 // Glir rett fram mot det du ser på, så sakte at det bare merkes som at det kommer nærmere. speed er meter i sekundet.
@@ -43,13 +45,15 @@ export class FilmSound {
   }
 
   // Alt annet blir borte så lenge den er på: musikken, rommet og havet. Bare filmens egne lyder og Mango er igjen.
+  // Med 'music' er det bare musikken som er borte, så vinden høres.
   mute(on, quick = 0.015) {
     if (!this.context || (!on && !this.muted)) return;
+    const was = this.muted;
     this.muted = on;
     const now = this.context.currentTime;
-    for (const { gain } of [this.sound.aside, this.sound.beside]) {
+    for (const [{ gain }, off] of [[this.sound.aside, on], [this.sound.beside, on && on !== 'music']]) {
       gain.cancelScheduledValues(now);
-      gain.setTargetAtTime(on ? 0 : 1, now, on ? quick : 0.25);
+      gain.setTargetAtTime(off ? 0 : 1, now, off ? quick : was ? 0.4 : 0.05);
     }
     this.checked = now;
   }
@@ -62,7 +66,7 @@ export class FilmSound {
     if (!this.context) return;
     const now = this.context.currentTime;
     if (this.until && now > this.until) { this.until = 0; this.mute(false); }
-    if (this.muted && now > this.checked + 0.4) this.mute(true, 0.1); // Mango slår dem på igjen når han er ferdig
+    if (this.muted && now > this.checked + 0.4) this.mute(this.muted, 0.1); // Mango slår dem på igjen når han er ferdig
     if (drone + rise > 0 && !this.voices.length) this.build();
     if (!this.voices.length) return;
     this.high = (this.high + delta * mix(...CLIMB, rise)) % 1;
@@ -83,6 +87,13 @@ export class FilmSound {
     this.pump.gain.cancelScheduledValues(now);
     this.pump.gain.setTargetAtTime(1.25, now, 0.012);
     this.pump.gain.setTargetAtTime(0.3, now + 0.06, 0.32 / pulse);
+  }
+
+  // Akkorden i bunnen: seks toner, i halvtoner over den dypeste a-en. Den glir over i den nye.
+  harmony(steps, slow = 0.12) {
+    if (!this.context) return;
+    if (!this.voices.length) this.build();
+    for (const [i, step] of steps.entries()) this.fixed[i]?.frequency.setTargetAtTime(ROOT * 2 ** (step / 12), this.context.currentTime, slow);
   }
 
   keep(param, level, now) {
@@ -132,6 +143,44 @@ export class FilmSound {
       osc.stop(now + 4.5);
       if (step === 1 && off < 0) osc.onended = () => level.disconnect();
     }
+  }
+
+  // En svær gong. Lyden vokser litt etter slaget, som i en ekte. far er den samme tonen langt borte, uten selve slaget. Svarer med noe som kan stoppes.
+  gong(much = 1, { far = false } = {}) {
+    if (!this.context) return { stop() {} };
+    const c = this.context;
+    const now = c.currentTime + 0.01;
+    const level = new GainNode(c, { gain: much });
+    level.connect(this.out);
+    level.connect(new GainNode(c, { gain: far ? 0.9 : 0.3 })).connect(this.space);
+    const oscs = [];
+    for (const [i, [ratio, loud]] of GONG.entries()) for (const off of [-1, 1]) {
+      const high = i / GONG.length;
+      if (far && high > 0.6) continue;
+      const osc = new OscillatorNode(c, { frequency: 2 * ROOT * ratio + off * (0.35 + 0.5 * high) });
+      const gain = new GainNode(c, { gain: 0 });
+      const rise = far ? 0.5 : 0.006 + 0.11 * high;
+      gain.gain.setTargetAtTime(0.075 * loud, now, rise);
+      gain.gain.setTargetAtTime(0, now + (far ? 1.6 : 0.25 + 0.3 * high), (far ? 1.1 : 2.4) - 1.3 * high * (far ? 0.5 : 1));
+      osc.connect(gain).connect(level);
+      osc.start(now);
+      osc.stop(now + 9);
+      oscs.push(osc);
+    }
+    if (!far) this.thud(level, now);
+    oscs[0].onended = () => level.disconnect();
+    return { stop: () => { const at = c.currentTime; level.gain.setTargetAtTime(0, at, 0.05); for (const osc of oscs) osc.stop(at + 0.5); } };
+  }
+
+  // Klubba mot metallet.
+  thud(to, now) {
+    const c = this.context;
+    const buffer = new AudioBuffer({ length: c.sampleRate / 4, sampleRate: c.sampleRate });
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.035));
+    const source = new AudioBufferSourceNode(c, { buffer });
+    source.connect(new BiquadFilterNode(c, { type: 'lowpass', frequency: 900 })).connect(new GainNode(c, { gain: 0.5 })).connect(to);
+    source.start(now);
   }
 
   // Et slag som høres også når alt annet er stille.
