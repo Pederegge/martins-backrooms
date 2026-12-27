@@ -19,5 +19,13 @@ export const FILMS = {
     { fov: 32, lens: 0.05, aim: (f, V) => { const p = f.game.quest.fight.offering.cage.position; return V(p.x, p.y + 0.4, p.z); }, focus: (f, V) => { const p = f.game.quest.fight.offering.cage.position; return V(p.x, p.y + 0.4, p.z + 0.2); } },
     { fov: 34, lens: 0.05 },
   ] },
-  illusjon: { map: 'arena', begin: `q.finale?.dispose(); q.finale = null; g.trip = null; q.between = false; const { IllusionFilm } = await import('/verden/illusjonsfilm.js'); q.finale = new IllusionFilm(g, q.group, () => {});`, list: [] },
+  illusjon: { map: 'arena', begin: `q.finale?.dispose(); q.finale = null; g.trip = null; q.between = false; await T.run(1); await real(2500); await T.run(1);
+    const { offering } = q.fight; if (offering?.kiki) offering.kiki.root.visible = false;
+    const { IllusionFilm } = await import('/verden/illusjonsfilm.js'); q.finale = new IllusionFilm(g, q.group, () => {});`, list: [
+    { fov: 30, lens: 0.05 },
+    { fov: 44, lens: 0.05, boost: 1, eye: (f, V) => V(33.15, f.floor + 0.42, 37.7 + 0.03 * f.t), aim: (f, V) => V(32.9, f.floor + 1.12, 40.5), focus: (f, V) => V(33, f.floor + 0.7, 40.4) },
+    { fov: 46, lens: 0.035, boost: 1, eye: (f, V) => V(33.5, f.floor + 1.15, 45.2 - 0.06 * f.t), aim: (f, V) => V(33, f.floor + 2, 32) },
+    { fov: 48, lens: 0.035, boost: 1, eye: (f, V) => V(33.3, f.floor + 0.85, 45 - 0.05 * f.t), aim: (f, V) => V(33, f.floor + 2.9, 32) },
+    { fov: 44, lens: 0.05 },
+  ] },
 };

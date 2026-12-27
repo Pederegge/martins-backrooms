@@ -5,9 +5,9 @@ import { CELL, SEA } from './bane.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 
-const BLUE = evenLight([0.14, 0.26, 0.32], [0.3, 0.5, 0.58], [0.1, 0.2, 0.22]);
+const BLUE = evenLight([0.26, 0.4, 0.48], [0.4, 0.6, 0.68], [0.1, 0.2, 0.22]);
 const [OPENS, SIDE, SWIMS] = [0.9, 10.5, 2.6];   // når porten åpner seg, hvor langt unna du ser flukten fra, og meter i sekundet
-const [BEHIND, GAINS] = [6.2, 0.55];             // så langt bak deg er munnen, og så mye tar den igjen i sekundet
+const [SNOUT, BEHIND, GAINS] = [1.9, 2.9, 0.28];  // fra halsen til munnen i forhold til størrelsen, så langt bak deg er munnen, og så mye tar den igjen i sekundet
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -43,7 +43,7 @@ const shots = (dive) => [
     if (eel?.big) f.beast = { at: eel.at.clone(), turn: eel.turn, tilt: eel.tilt, track: eel.track.map((p) => p.clone()), gape: eel.gape, state: eel.state };
   }, play(f, t, delta) {
     const { game: { eel }, me } = f;
-    const along = SWIMS * t - 2;
+    const along = SWIMS * t - 3;
     if (me) {
       Object.assign(me.chimp, f.at0(along));
       const stroke = t * 7;
@@ -52,7 +52,7 @@ const shots = (dive) => [
       me.pose(delta, { high: 0.08 * Math.sin(stroke), spin: 0.95, hands: { L: hand(1), R: hand(-1) }, mood: 'horror' });
     }
     if (f.beast) {
-      const { x, z } = f.at0(along - BEHIND * Math.max(0.6, eel.kind.size / 2.2) + GAINS * t);
+      const { x, z } = f.at0(along - SNOUT * eel.kind.size - BEHIND + GAINS * t);
       eel.at.set(x, f.deep + 0.5, z);
       Object.assign(eel, { turn: f.heading, tilt: 0, gape: 0.35 + 0.45 * smooth(Math.sin(t * 2.6), 0, 1) });
       eel.wave += delta * 3.2;
