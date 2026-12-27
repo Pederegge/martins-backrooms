@@ -1,0 +1,34 @@
+// Lager monstre/figurer/venneaper.webp, ansiktene til Kiki, Bo og Pip på veggen ved speilet. Kjøres når en av de tre kroppene er endret.
+// node verden/verktoy/venneaper.cjs   (trenger playwright)
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const ROOT = path.join(__dirname, '../..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
+const FACES = [['kiki', [0.72, 1.85, 0.77]], ['bo', [0.72, 1.7, 0.78]], ['pip', [0.72, 1.85, 0.77]]]; // [midten i høyden, avstanden, høyden på kameraet]
+
+(async () => {
+  const server = http.createServer((q, r) => {
+    const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]));
+    if (!f.startsWith(ROOT)) { r.writeHead(403); r.end(); return; }
+    fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] ?? 'application/octet-stream' }); r.end(b); });
+  }).listen(0);
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const page = await browser.newPage();
+  page.on('pageerror', (e) => console.log(e.message));
+  await page.goto(`http://localhost:${server.address().port}/verden/verktoy/drakter.html`);
+  await page.waitForFunction(() => window.ready);
+  const url = await page.evaluate(async (FACES) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 256 * FACES.length, height: 256 });
+    const pen = canvas.getContext('2d');
+    for (const [i, [ape, view]] of FACES.entries()) {
+      const image = new Image();
+      image.src = await window.show({ ape, view, turn: 0.15, size: 512, back: 0x8ccdb5 });
+      await image.decode();
+      pen.drawImage(image, i * 256, 0, 256, 256);
+    }
+    return canvas.toDataURL('image/webp', 0.9);
+  }, FACES);
+  fs.writeFileSync(path.join(ROOT, 'monstre/figurer/venneaper.webp'), Buffer.from(url.split(',')[1], 'base64'));
+  await browser.close();
+  server.close();
+})();

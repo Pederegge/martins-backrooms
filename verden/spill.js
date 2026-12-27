@@ -1358,7 +1358,7 @@ export class Game {
       } else this.low += (bottom - this.low) * Math.min(1, delta * 7);
       // På kart der man må over kløfter, er hoppet på skjerm et ordentlig hopp.
       if (this.bane.leaps && this.keys.has('KeyV') && !trunk && !this.leapt && Math.abs(over) < 0.12 && !this.fallSpeed) {
-        this.fallSpeed = -LEAP;
+        this.fallSpeed = -LEAP * Math.sqrt(this.arms?.spring ?? 1);
         this.jumps = (this.jumps ?? 0) + 1;
         this.gliding = { x: 0, z: 0 };
       }
