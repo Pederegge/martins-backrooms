@@ -66,6 +66,7 @@ const FLIGHT = 0.24;     // sekunder tingen du tar, bruker på å fly inn i hån
 const SHOWS = 1.1;       // så lenge henger en perle foran deg før den flyr inn i hånden
 const SLOT = 0.4;        // og så lenge bruker en nøkkelbit på å gli på plass
 const CLIMBS = 14;       // så nær jageren må du være før vennene klatrer opp på den, i meter
+const MANY_FALLS = 2;    // tatt så mange ganger på den første banen, og bare ett av monstrene leter etter deg
 const NEWCOMER = 40;     // sekunder monstrene venter på en som aldri har spilt, hvis ingenting er funnet
 const [BREATHER, SHAKEN] = [12, 28]; // og så lenge venter de etter hver nøkkeldel, og når du er tatt
 const FAR = 58;          // meter fra porten til romjageren i romskipet
@@ -821,10 +822,18 @@ export class Quest {
     if (this.table && !this.single && !wasHome()) {
       const now = `${this.carried.size} ${this.lives}`;
       if (now !== this.breath) {
-        const taken = this.breath && this.lives < this.breath.split(' ')[1];
+        const old = +(this.breath?.split(' ')[1] ?? 0);
+        const taken = this.lives < old || (old === 1 && this.lives === LIVES);
+        if (taken) this.falls = (this.falls ?? 0) + 1;
         Object.assign(this, { breath: now, rested: Math.max(this.rested ?? 0, this.time + (!this.carried.size ? NEWCOMER : taken ? SHAKEN : BREATHER)) });
       }
-      if (this.time < this.rested) for (const m of game.monsters ?? []) if (m.hunter.state !== 'jager') m.hunter.wait = Math.max(m.hunter.wait, 2);
+      const calm = this.time < this.rested;
+      for (const [i, { hunter }] of (game.monsters ?? []).entries()) {
+        if (hunter.state === 'jager') continue;
+        // Er du tatt to ganger, er det bare ett av dem som bryr seg om deg. Etter fire ganger går det i tillegg saktere.
+        if (calm || (this.falls >= MANY_FALLS && i)) hunter.wait = Math.max(hunter.wait, 2);
+        if (this.falls >= 2 * MANY_FALLS && !hunter.slowed) { hunter.slowed = true; hunter.choices = { ...hunter.choices, chase: hunter.choices.chase * 0.8 }; }
+      }
     }
     const cx = Math.floor(game.head.x / CELL);
     const cy = Math.floor(game.head.z / CELL);
