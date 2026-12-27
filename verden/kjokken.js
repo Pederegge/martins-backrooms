@@ -200,7 +200,7 @@ async function build(bane, renderer) {
     if (kind === 'boks') { slab(gloss, p, [0.3, 0.5, 0.75]); slab(gloss, [x0 - 0.06, x1 + 0.06, z0 - 0.06, z1 + 0.06, h + 0.01, 0.3], [0.9, 0.85, 0.7]); }
     if (kind === 'smor') { slab(gloss, [x0 - 0.4, x1 + 0.4, z0 - 0.4, z1 + 0.4, BENCH + 0.16, 0.16], white); slab(gloss, [x0, x1, z0, z1, h, h - BENCH - 0.16], [1, 0.86, 0.42]); gloss.box([x1 - 0.1, h - 0.1, cz], [0.5, 0.3, d * 0.96], { tint: [1, 0.9, 0.55], turn: M().makeRotationZ(-0.6) }); }
     if (kind === 'brod') {
-      for (const [y, k] of [[BENCH + 0.95, 1], [h - 1.02, 1.08]]) matt.add(rounded(w * k, y > 14 ? 2.04 : 1.9, d * k, { round: 0.8, steps: 3 }), at(cx, y, cz), [0.8, 0.5, 0.24]);
+      for (const [y, k] of [[BENCH + 0.95, 1], [h - 1.02, 1.08]]) matt.add(rounded(w * k, y > 14 ? 2.04 : 1.9, d * k, { round: 0.8 }), at(cx, y, cz), [0.8, 0.5, 0.24]);
       for (let k = 0; k < 4; k++) matt.box([cx, h - 0.02, z0 + 0.9 + k * 0.95], [1.9, 0.06, 0.26], { tint: [1, 0.82, 0.52], turn: M().makeRotationY(0.35) });
     }
     if (kind === 'rister') {
