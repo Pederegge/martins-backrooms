@@ -208,7 +208,8 @@ export class Wild extends Height {
     this.all = new Set();   // alle stammene. trunks er bare de som er nær deg
     for (let y = 0; y < this.long; y++) for (let x = 0; x < this.wide; x++) if (ground.at(x * CELL + 1, y * CELL + 1) < -0.5 && !CLIFFS.some((p) => p.x0 < x * CELL + 1 && p.x1 > x * CELL + 1 && p.z0 < y * CELL + 1 && p.z1 > y * CELL + 1)) this.deep[y * this.wide + x] = 1;
     this.decked = new Float32Array(this.wide * this.long);
-    for (const p of [...PIER, ferd.PLANK].filter((p) => this.pieces.includes(p))) for (let y = Math.floor(p.z0 / CELL); y < p.z1 / CELL; y++) for (let x = Math.floor(p.x0 / CELL); x < p.x1 / CELL; x++) this.decked[y * this.wide + x] = p.h0;
+    for (const p of [...PIER, ferd.PLANK, ferd.NESTS.lagune].filter((p) => this.pieces.includes(p))) for (let y = Math.floor(p.z0 / CELL); y < p.z1 / CELL; y++) for (let x = Math.floor(p.x0 / CELL); x < p.x1 / CELL; x++) this.decked[y * this.wide + x] = p.h0;
+    if (this.trunks.some((t) => t.x === ferd.CAPS[0][0] && t.z === ferd.CAPS[0][1])) for (const [x, z, r, h] of ferd.CAPS) for (let j = Math.floor((z - r) / CELL); j <= (z + r) / CELL; j++) for (let i = Math.floor((x - r) / CELL); i <= (x + r) / CELL; i++) this.decked[j * this.wide + i] ||= h; // soppene i vannet står man på
     for (const p of this.pieces) this.put('pieces', p, p.x0, p.z0, p.x1, p.z1);
     for (const t of this.trunks) this.plant(t);
     this.trunks = [];

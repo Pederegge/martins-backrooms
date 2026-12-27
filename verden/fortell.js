@@ -10,13 +10,10 @@ const STORIES = {
   folg: [['Follow your friends!', 2.5, KIKI, 'kom']],
   sprett: [['Bounce!', 1.8, KIKI, 'jubel']],
   sving: [['Grab the vine\nand swing!', 2.4, PIP, 'jubel']],
-  klatre: [['Climb!', 1.8, PIP, 'kom']],
-  lop: [['Run!', 1.6, KIKI, 'kom']],
   kiki: [['That is Kiki.\nShe hugs first!', 2.6, KIKI, 'latter']],
   bo: [['That is Bo.\nNobody is stronger!', 2.6, BO, 'jubel']],
   pip: [['That is Pip, your best friend.\nHe can fix anything.', 2.8, PIP, 'hei']],
   oasen: [['The lagoon!\nLast one in smells like Bo!', 2.8, BO, 'latter']],
-  loypa: [['See the mushroom?\nJump on it!', 2.5, KIKI, 'jubel']],
   topp: [['Wow. Look at that!', 2.2, 'deg', 'undring'], ['All of this is home.', 2.4, KIKI, 'undring']],
   klem: [['You four always\nstick together.', 2.8, PIP, 'latter']],
   ufo: [['What is THAT?', 1.6, PIP, 'redd', 'redd'], ['That is not the moon!', 1.6, BO, 'redd', 'redd']],
@@ -24,9 +21,6 @@ const STORIES = {
   nokkel: [['I do not know where we are.\nI want to go home.', 2.8, null, null, 'urolig'], ['Watch out for monsters.\nHurry, so we can save Kiki!', 3, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
   jakt: [['There! He has Kiki!\nRun!', 2.2, null, null, 'redd']],
   'jakt-igjen': [['There they are!\nRun!', 1.8, null, null, 'redd']],
-  sopp: [['Jump right on the big mushroom!', 3.5]],
-  liane: [['Grab the vine, then swing!', 3.5]],
-  heis: [['Grab this vine and hold on.\nIt takes us up!', 3.5]],
 };
 
 class Tale {

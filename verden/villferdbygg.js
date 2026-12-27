@@ -65,7 +65,8 @@ export function buildFerd(chunks) {
     const h = p.h0;
     for (const z of [p.z0 + 0.1, p.z1 - 0.1]) wood.box([cx, h - 0.22, z], [p.x1 - p.x0, 0.24, 0.2], { tint: DARK });
     for (const x of [p.x0 + 0.1, p.x1 - 0.1]) wood.box([x, h - 0.22, cz], [0.2, 0.24, p.z1 - p.z0], { tint: DARK });
-    if (p.nest) {
+    if (p.poles) for (const x of [p.x0 + 0.3, p.x1 - 0.3]) for (const z of [p.z0 + 0.3, p.z1 - 0.3]) bark.rod([x, ground.at(x, z) - 0.3, z], [x, h - 0.2, z], 0.16, BARK, 7);
+    else if (p.nest) {
       const near = nearest(cx, cz);
       for (const x of [p.x0 + 0.3, p.x1 - 0.3]) for (const z of [p.z0 + 0.3, p.z1 - 0.3]) bark.rod([near.x, Math.max(h - 2.4, ground.at(near.x, near.z) + 0.2), near.z], [x, h - 0.25, z], 0.1, BARK, 5);
     }
@@ -90,9 +91,9 @@ export function buildFerd(chunks) {
       }
       continue;
     }
-    const t = nearest(s.x, s.z);
+    const t = s.root ? { x: s.root[0], z: s.root[2] } : nearest(s.x, s.z);
     const out = V(s.x - t.x, 0, s.z - t.z).normalize();
-    const [from, to] = [[t.x, s.y - 0.7, t.z], [s.x + out.x * 1.2, s.y + 0.25, s.z + out.z * 1.2]];
+    const [from, to] = [[t.x, s.root?.[1] ?? s.y - 0.7, t.z], [s.x + out.x * 1.2, s.y + 0.25, s.z + out.z * 1.2]];
     bark.rod(from, to, 0.2, BARK, 6);
     for (let i = 0; i < 3; i++) { const k = 0.5 + 0.25 * i; bush(green, [from[0] + (to[0] - from[0]) * k, s.y + 0.8 + 0.4 * roll(i + n), from[2] + (to[2] - from[2]) * k], 1.5, 6, n * 60 + i * 19 + 5600); }
   }
