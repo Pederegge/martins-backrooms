@@ -237,6 +237,7 @@ export class Cast {
 
   // Den andre evnen, på trykk på høyre stikke, eller Z på skjerm. Svarer om du er et monster.
   second() {
+    if (this.game.bane?.key === 'duell') return false; // i Gun Ape lader høyre stikke våpenet for alle
     if (this.on) this.powers.use(read().beast, 1);
     return this.on;
   }
