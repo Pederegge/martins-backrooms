@@ -47,7 +47,7 @@ function weapon(kind) {
       paint(new THREE.CylinderGeometry(0.008, 0.013, 0.16, 5).rotateZ(-0.8).translate(0.06, 0.6, 0), '#7a5a32'),
       knot(0.012, 0.2, 0.01, 0.026), knot(-0.01, 0.72, 0, 0.022),
     ],
-    kokos: () => [paint(new THREE.IcosahedronGeometry(0.085, 1), '#5b4128'), ...[-1, 0, 1].map((i) => paint(new THREE.SphereGeometry(0.014, 5, 4).translate(0.028 * i, 0.075, 0.03 * (i ? -0.4 : 1)), '#2a1b0f'))],
+    kokos: () => [paint(new THREE.SphereGeometry(0.085, 10, 8), '#5b4128'), ...[-1, 0, 1].map((i) => paint(new THREE.SphereGeometry(0.014, 5, 4).translate(0.028 * i, 0.075, 0.03 * (i ? -0.4 : 1)), '#2a1b0f'))],
   }[kind]());
 }
 
