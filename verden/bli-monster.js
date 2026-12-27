@@ -19,6 +19,7 @@ import { beat, clock, giveBack, setAside } from './moduser.js';
 import { playing, signing } from './navn.js';
 import { chosenBeast, hintOf, isFree, wishFor } from './figurer.js';
 import { nameOf } from './slagene.js';
+import { heldOut } from '../monstre/forkledning.js';
 import { KINDS } from '../monstre/monster.js';
 import { enter, openList } from './toppliste.js';
 
@@ -590,16 +591,8 @@ export class BeTheMonster {
   paws(hands) {
     const { game } = this;
     if (game.inVR) return hands;
-    const { head, forward } = game;
-    const flat = V(forward.x, 0, forward.z).normalize();
     this.grab = (this.grab ?? 0) + ((this.close ? 1 : 0) - (this.grab ?? 0)) * 0.12;
-    const out = {};
-    for (const [side, m] of [['L', 1], ['R', -1]]) {
-      const sway = 0.02 * Math.sin(this.time * 1.7 + m);
-      const position = head.clone().addScaledVector(flat, 0.4 + 0.22 * this.grab).add(V(flat.z * m * (0.27 - 0.1 * this.grab), -0.3 + sway + 0.12 * this.grab, -flat.x * m * (0.27 - 0.1 * this.grab)));
-      out[side] = { position, direction: flat.clone().add(V(0, 0.25, 0)).normalize() };
-    }
-    return out;
+    return heldOut(game.head, game.forward, this.time, KINDS[game.dressing], this.grab);
   }
 
   // Har du tak i noen? En hånd på dem eller et langt skritt er nok.

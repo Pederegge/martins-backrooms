@@ -48,6 +48,7 @@ const CALLS = [2.2, 6];      // den hyler så mange sekunder før den er framme 
 const HOLDS = 1.4;           // og så lenge etter hylet venter den minst før den slår
 const DONE = 4;              // har den ikke sett deg på så lenge, går den ned i gresset igjen
 KINDS.bamsejeger = {
+  hold: [0.46, 0.5, 0.55],
   figure: 'bamse', own: true, health: 3, size: BIGGER, pitch: 0.75, moves: ['bamseklem'], glow: { RåttenØyne: [1.3, 1.45, 0.95] }, stride: { Gå: 0.5, Løp: 0.75 },
   choices: { walk: 1.5, chase: 2.9, sight: 18, hearing: 9, memory: 5, stamina: 18, reach: 1.0 },
 };
