@@ -186,7 +186,7 @@ const DEEP = WARDROBE.z[1] - WARDROBE.z[0]; // fra bakveggen til åpningen
 const GLASS = { wide: 2.4, high: 2.3, low: 0.12 }; // speilet
 const SMALL = { wide: 1.4, high: 1.86, low: 0.14 }; // og det i det trange rommet bak speilet i lobbyen
 const ALONG = 2.9;             // så langt fra bakveggen henger tavlene
-const CORNER = 2.75;           // så langt fra midten er kostymene, på hver sin side av speilet
+const CORNER = 2.75;           // så langt fra midten er hattene og kostymene, på hver sin side av speilet
 
 // Et tungt forheng som er trukket til side. Foldene er mørke innerst.
 function drape(x, z, wide, high, tone) {
@@ -243,8 +243,9 @@ export class Wardrobe {
     });
     parts.push(bulbs(glass.wide, glass.high, glass.low, '#d9975a', '#ffd9a0', 0.08));
     if (!free) {
+      this.hatPlace = spot(-CORNER, 0, 0); // hattene, se HatWall
       parts.push({ frame: [
-        ...rail(-CORNER, 0.42), ...rail(CORNER, 0.42),
+        ...rail(CORNER, 0.42),
         drape(-DOOR + 0.31, DEEP - 0.08, 0.62, 2.5, '#e0474a'), drape(DOOR - 0.31, DEEP - 0.08, 0.62, 2.5, '#e0474a'),
         box(2 * DOOR, 0.05, 0.05, 0, 2.52, DEEP - 0.08, '#e8bf66'),
         ...[-1, 1].map((m) => box(0.38, 0.05, 0.14, m * (DOOR - 0.19), 1.05, DEEP - 0.08, '#ffd070')), // snorene rundt forhenget

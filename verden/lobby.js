@@ -193,9 +193,8 @@ export class Lobby {
     this.makeFarWall();
     this.makeWalls();
     const closed = firstVisit();
-    const { back } = WARDROBE;
-    this.wardrobe = new Wardrobe(this.game, this.wall(this.group, back.x, back.z, back.turn));
-    this.hats = closed ? null : new HatWall(this.game, this.wall(this.group, 2.85, 0, 0));
+    this.wardrobe = new Wardrobe(this.game, this.wall(this.group, WARDROBE.back.x, WARDROBE.back.z, WARDROBE.back.turn));
+    this.hats = closed ? null : new HatWall(this.game, this.wardrobe.hatPlace);
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.pals = new Pals(this);
     this.sofa = new SofaCorner(this);
@@ -208,13 +207,14 @@ export class Lobby {
     if (closed) {
       const shut = new Shutters();
       shut.add(this.wall(this.group, WIDE[0], 5.35, Math.PI / 2), { x: -0.22, wide: 2.3 });
-      shut.add(this.wall(this.group, 0, 0, 0), { x: 2.85, wide: 1.75 });
       shut.add(this.wall(this.group, -2, 0, 0), { wide: 1.5 });
       this.toys.close();
       shut.lid(this.group);
     } else {
-      this.book = new Book(this.game, this.wall(this.group, -2, 0, 0));
-      this.max = new MaxCorner(this, this.wall(this.group, WIDE[0], 3, Math.PI / 2));
+      const [shelf, corner] = [this.wall(this.group, -2, 0, 0), this.wall(this.group, WIDE[0], 3, Math.PI / 2)];
+      this.book = new Book(this.game, shelf);
+      this.max = new MaxCorner(this, corner);
+      this.far = [shelf, corner, this.max.group];
     }
     if (wasHome()) {
       const spot = this.wall(this.group, WIDE[0], 3, Math.PI / 2);
@@ -701,14 +701,19 @@ export class Lobby {
     this.fan?.userData.spin(delta);
     wearHat(game.me, delta);
     crown(game.me, leads());
-    this.wardrobe.update(delta);
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
     for (const axe of this.axes) axe.visible = Math.hypot(x, z - 5) < 7; // fra portalhallen er de for små til å ses
+    // Det samme gjelder boka, Max og vifta når du står langt inne i hallen. De er tunge å tegne.
+    const deep = x > HALL.x[0] + 2;
+    for (const g of this.far ?? []) g.visible = !deep; // max.update har akkurat satt sin
+    if (this.fan) this.fan.visible = !deep;
     this.hidden.visible = z < 0.1 && x < HALL.x[0];
     this.panic = Math.max(0, this.panic - delta);
     this.screens.uniforms.uPanic.value = Math.min(1, this.panic, (5 - this.panic) * 2);
-    if (z > 0) { this.hats?.update(delta); this.book?.update(delta); }
+    this.wardrobe.update(delta);
+    if (this.wardrobe.group.visible) this.hats?.update(delta);
+    if (z > 0) this.book?.update(delta);
     if (z > 0 || this.where() !== 'bak') return;
     const wing = Math.abs(x) < 0.7 ? '' : `${z > -5 ? 'nær' : 'langt'} ${x > 0 ? 'høyre' : 'venstre'}`;
     const { buttons } = this;
