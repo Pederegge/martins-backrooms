@@ -63,7 +63,13 @@ export class Wilderness extends Secret {
     this.race = new Race(this);
     this.plunge = new Plunge(this);
     this.plank = new Plank(this.game, this.top.both);
-    if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; }
+    if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; this.spare(); }
+  }
+
+  // Mens historien begynner, er det ingenting å samle, bygge eller leke med. Da er det borte, så brillene får tid til turen.
+  spare() {
+    const { bananas, gathering, hut, race, tag, night: { gong } } = this;
+    for (const m of [bananas.mesh, bananas.shine, ...gathering.kinds.map((k) => k.mesh ?? k), hut.group, race.group, tag.drum, gong]) if (m?.isObject3D) m.visible = false;
   }
 
   // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.
