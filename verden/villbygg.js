@@ -9,7 +9,7 @@ import { MOODS, Pile, falling, grit, gritMany, picture, skyDome, tuftsOfPalm, ca
 import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
-import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
+import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, toPath } from './villmark.js';
 import { leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildToys } from './lekebygg.js';
@@ -65,6 +65,13 @@ export class Chunks {
       return mesh;
     });
   }
+}
+
+// Stolpene som tegnes. Når alt er bygd, blir de faste, se build(). more er det de skal ha i tillegg, som toy.
+const posts = [];
+export function pole(pile, from, to, r, tint, sides, more = {}) {
+  pile.rod(from, to, r, tint, sides);
+  posts.push({ x: from[0], z: from[2], r, top: to[1], low: from[1], post: true, ...more });
 }
 
 // En kampestein som fyller en firkant. Sidene er ujevne, men toppen er flat, for der skal du gå.
@@ -361,7 +368,7 @@ function camp(chunks, group, race) {
   for (const [x, z, name, ink] of [[73.3, 75.4, 'LAGOON', '#9fe8ff'], ...(race ? [[67.4, 86.4, 'TREETOPS', '#d3b8ff']] : []), [68.6, 81, 'BUILD HERE', '#ffe08a'], [82.4, 78.8, 'BIG TREES', '#b9f08a'], [81.4, 90, 'MUSHROOMS', '#ffb09a'], [70.4, 90.6, 'RUINS', '#e6dcc0'], [78.6, 90.4, 'TREE RACE', '#ffd257']]) post(x, z, Math.atan2(CAMP.x - x, CAMP.z + 0.6 - z), [name], ink);
   // Flagg mellom stolper rundt plassen.
   const spots = [[69.5, 86.6], [70.8, 77.6], [79, 73.6], [83.6, 83.4]];
-  for (const [x, z] of spots) bark.rod([x, ground.at(x, z) - 0.2, z], [x, ground.at(x, z) + 3.3, z], 0.07, [0.85, 0.75, 0.6], 8);
+  for (const [x, z] of spots) pole(bark, [x, ground.at(x, z) - 0.2, z], [x, ground.at(x, z) + 3.3, z], 0.07, [0.85, 0.75, 0.6], 8);
   for (let k = 0; k + 1 < spots.length; k++) {
     const [[ax, az], [bx, bz]] = [spots[k], spots[k + 1]];
     const at = (t) => [ax + (bx - ax) * t, ground.at(ax, az) + 3.2 - 2.4 * t * (1 - t), az + (bz - az) * t];
@@ -377,7 +384,7 @@ function camp(chunks, group, race) {
     const pile = chunks.of('wood', p.x0, p.z0);
     if (p.raft) { for (let i = 0; i < 9; i++) chunks.of('bark', p.x0, p.z0).tube([p.x0, p.h0 - 0.2, p.z0 + 0.24 + i * 0.44], [p.x1, p.h0 - 0.2, p.z0 + 0.24 + i * 0.44], 0.21, [1.1, 1, 0.85], 9); for (const x of [p.x0 + 0.5, p.x1 - 0.5]) pile.box([x, p.h0 + 0.02, (p.z0 + p.z1) / 2], [0.16, 0.06, 4], { tint: [0.8, 0.66, 0.5] }); continue; }
     planks(pile, p, n * 23 + 40);
-    for (let z = p.z0 + 0.3; z < p.z1; z += 3) for (const x of [p.x0 + 0.12, p.x1 - 0.12]) pile.rod([x, ground.at(x, z) - 0.4, z], [x, p.h0 + 0.32, z], 0.1, [0.75, 0.62, 0.48], 8);
+    for (let z = p.z0 + 0.3; z < p.z1; z += 3) for (const x of [p.x0 + 0.12, p.x1 - 0.12]) pole(pile, [x, ground.at(x, z) - 0.4, z], [x, p.h0 + 0.32, z], 0.1, [0.75, 0.62, 0.48], 8, { top: p.h0 - 0.1 });
   }
   // Hjørnene av byggeplassen er merket med pæler.
   const g = GLADE;
@@ -582,6 +589,7 @@ export async function build(bane, renderer) {
   // Fjellet har ikke murstein på seg, så det får barken sin struktur i grått.
   mats.rock = rich(grit(bark, { pale: 0.92, bright: 3.4, side: THREE.FrontSide }), { relief: 0.09, moss: 0.95, worn: 0.4 });
   const chunks = new Chunks();
+  posts.length = 0;
   const { of } = chunks;
   chunks.of = function put(kind, x, z) { return of.call(this, kind === 'stone' && !(Math.abs(x - RUIN.x) < 21 && Math.abs(z - RUIN.z) < 21) ? 'rock' : kind, x, z); };
   const [palmBark, fronds] = [new Pile(), new Pile()];
@@ -602,7 +610,7 @@ export async function build(bane, renderer) {
       const way = new THREE.Vector3(x - s.x, y - s.y, z - s.z).normalize();
       const [a, b] = [new THREE.Vector3(s.x, s.y + 0.25, s.z).addScaledVector(way, -2), new THREE.Vector3(x, y + 0.2, z).addScaledVector(way, 1.4)];
       pile.rod(a.toArray(), b.toArray(), 0.03, [0.8, 0.75, 0.6], 6);
-      for (const p of [a, b]) { const low = Math.max(ground.at(p.x, p.z), ...PIECES.filter((q) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1).map((q) => Terrain.heightOf(q, p.x, p.z)).filter((h) => h < p.y)); pile.rod([p.x, low - 0.3, p.z], [p.x, p.y + 0.25, p.z], 0.13, [0.9, 0.86, 0.78], 8); }
+      for (const p of [a, b]) { const low = Math.max(ground.at(p.x, p.z), ...PIECES.filter((q) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1).map((q) => Terrain.heightOf(q, p.x, p.z)).filter((h) => h < p.y)); pole(pile, [p.x, low - 0.3, p.z], [p.x, p.y + 0.25, p.z], 0.13, [0.9, 0.86, 0.78], 8); }
       continue;
     }
     // Greina den henger i, og en stamme i hver ende der det ikke er noe tre fra før.
@@ -611,7 +619,7 @@ export async function build(bane, renderer) {
     pile.rod([s.x - across[0] * e, s.y + 0.4, s.z - across[1] * e], [s.x + across[0] * e, s.y + 0.1, s.z + across[1] * e], 0.2, [0.95, 0.9, 0.8], 8);
     for (let i = 0; i < 5; i++) { const t = (i / 4 - 0.5) * 2 * e; bush(green, [s.x + across[0] * t, s.y + 0.7 + 0.6 * roll(i + n), s.z + across[1] * t], 1.9, 8, n * 60 + i * 19 + 900); }
     const [x, z] = [s.x - across[0] * e, s.z - across[1] * e];
-    if (s.y < 13 && ground.at(x, z) > -0.4) trunk(pile, x, z, 0.3, ground.at(x, z) - 0.4, s.y + 1.6, n + 40, { sides: 8 });
+    if (s.y < 13 && ground.at(x, z) > -0.4) trunk(pile, x, z, 0.3, ground.at(x, z) - 0.4, s.y + 1.6, n + 40, { sides: 8 }), posts.push({ x, z, r: 0.3, top: s.y + 1.6, post: true }, ...skirt(x, z, 0.3, ground.at(x, z) - 0.4, s.y + 1.6).map((t) => ({ ...t, post: true })));
   }
   const ferd = bane.race ? buildFerd(chunks) : null; // soppene langs veiene i trærne
   const meshes = chunks.meshes(mats);
@@ -622,6 +630,8 @@ export async function build(bane, renderer) {
   const course = bane.race ? buildCourse(mats, leaves) : null;
   await breathe();
   const toys = bane.race ? buildToys(mats) : null; // rutsjebanene, husken og alt det andre i lekekart.js
+  for (const t of [...bane.all]) if (t.post) bane.plant(t, true); // fra sist det ble bygd
+  for (const t of posts) bane.plant(t);
   await breathe();
   // Krystallene i gangen under ruinen og i hulen bak fossen.
   const crystal = new Pile();

@@ -2,7 +2,7 @@
 // Alt ligger i tre biter, så det koster få tegnekall, og hele gruppa kan skjules mens historien begynner.
 import * as THREE from 'three';
 import { Pile } from './ruinlys.js';
-import { bush, planks } from './villbygg.js';
+import { bush, planks, pole } from './villbygg.js';
 import { ground } from './villmark.js';
 import { BRANCH, LIFTS, PERCH, SIGNS, SLIDES, STANDS, SWING, WHEEL } from './lekekart.js';
 
@@ -31,7 +31,7 @@ function slide(wood, bark, { path, name }) {
     const p = path[i];
     const low = ground.at(p.x, p.z);
     const at = ring(i);
-    bark.rod([p.x, low - 0.4, p.z], [p.x, p.y - 0.15, p.z], 0.17, BARK, 6);
+    pole(bark, [p.x, low - 0.4, p.z], [p.x, p.y - 0.15, p.z], 0.17, BARK, 6, { toy: true });
     for (const k of [0.6, SIDES - 0.6]) bark.rod([p.x, p.y - 1, p.z], at(k, HALF + 0.08), 0.08, BARK, 4);
   }
   if (name === 'skog') for (const k of [0, SIDES]) { const [x, y, z] = ring(1)(k); wood.rod([x, y, z], [x, y + 1.1, z], 0.07, RIM, 6); }
@@ -43,7 +43,7 @@ function lifts(bark, green) {
     // En krokete stamme ved siden av, med en grein ut over der du henger.
     const [dx, dz] = [-Math.sign(s.toss[0]), -Math.sign(s.toss[1])];
     const foot = [x + dx * 1.7, ground.at(x + dx * 1.7, z + dz * 1.7) - 0.4, z + dz * 1.7];
-    bark.rod(foot, [foot[0], y - 1.2, foot[2]], 0.3, BARK, 8);
+    pole(bark, foot, [foot[0], y - 1.2, foot[2]], 0.3, BARK, 8, { toy: true });
     bark.rod([foot[0], y - 1.4, foot[2]], [x - dx * 0.3, y + 0.3, z - dz * 0.3], 0.19, BARK, 6);
     for (let i = 0; i < 3; i++) bush(green, [foot[0] - dx * 0.6 * i, y - 0.4 + 0.5 * i, foot[2] - dz * 0.6 * i], 1.2, 6, 7100 + i + x, 1);
   }
@@ -52,14 +52,14 @@ function lifts(bark, green) {
 function swing(wood, bark, green) {
   const { x, y, z } = SWING;
   for (const s of [-1, 1]) {
-    bark.rod([x + s * 3.7, ground.at(x + s * 3.7, z) - 0.4, z], [x + s * 3.3, y + 0.5, z], 0.24, BARK, 8);
+    pole(bark, [x + s * 3.7, ground.at(x + s * 3.7, z) - 0.4, z], [x + s * 3.3, y + 0.5, z], 0.24, BARK, 8, { toy: true });
     bark.rod([x + s * 3.5, y - 1.6, z], [x + s * 1.9, y + 0.1, z], 0.1, BARK, 5);
     bush(green, [x + s * 3.3, y + 0.7, z], 1.1, 7, 7200 + s, 1);
   }
   bark.rod([x - 3.9, y + 0.15, z], [x + 3.9, y + 0.15, z], 0.19, BARK, 8);
   for (const p of STANDS) planks(wood, p, p.x0 * 3 + 640, { tone: 1.1, board: p === BRANCH ? 0.5 : 0.45 });
   const h = PERCH.h0;
-  for (const [px, pz] of [[PERCH.x0 + 0.2, PERCH.z0 + 0.3], [PERCH.x1 - 0.2, PERCH.z0 + 0.3], [PERCH.x0 + 0.2, PERCH.z1 - 0.2], [PERCH.x1 - 0.2, PERCH.z1 - 0.2]]) bark.rod([px, ground.at(px, pz) - 0.3, pz], [px, h + (pz > 55 ? 0.95 : -0.1), pz], 0.12, BARK, 6);
+  for (const [px, pz] of [[PERCH.x0 + 0.2, PERCH.z0 + 0.3], [PERCH.x1 - 0.2, PERCH.z0 + 0.3], [PERCH.x0 + 0.2, PERCH.z1 - 0.2], [PERCH.x1 - 0.2, PERCH.z1 - 0.2]]) pole(bark, [px, ground.at(px, pz) - 0.3, pz], [px, h + (pz > 55 ? 0.95 : -0.1), pz], 0.12, BARK, 6, { toy: true, top: h - 0.1 });
   for (const px of [PERCH.x0 + 0.2, PERCH.x1 - 0.2]) wood.rod([px, h + 0.85, PERCH.z1 - 0.2], [px, h + 0.05, PERCH.z0 + 0.3], 0.04, HONEY, 5);
   // Greina opp fra leiren hviler på en rund stamme.
   const m = (BRANCH.x0 + BRANCH.x1) / 2;
@@ -68,7 +68,7 @@ function swing(wood, bark, green) {
 
 function mast(bark, wood, green) {
   const { x, z, high } = WHEEL;
-  bark.rod([x, ground.at(x, z) - 0.5, z], [x, high + 0.7, z], 0.26, BARK, 10);
+  pole(bark, [x, ground.at(x, z) - 0.5, z], [x, high + 0.7, z], 0.26, BARK, 10, { toy: true });
   wood.rod([x, high - 0.28, z], [x, high + 0.28, z], 0.42, RIM, 10);
   wood.rod([x, high + 0.7, z], [x, high + 1.05, z], 0.34, HONEY, 8);
   bush(green, [x, high + 1.1, z], 0.9, 8, 7300, 1);
@@ -119,7 +119,7 @@ function signs(bark) {
       uv.push((s + 1) / 2, 1 - (row + (1 - t) / 2) / kinds.length);
     }
     index.push(k, k + 1, k + 2, k, k + 2, k + 3);
-    bark.rod([x, y - 0.3, z], [x, y + up + h + 0.05, z], 0.05 * big, BARK, 6);
+    pole(bark, [x, y - 0.3, z], [x, y + up + h + 0.05, z], 0.05 * big, BARK, 6, { toy: true });
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
