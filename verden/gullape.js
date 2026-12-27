@@ -666,10 +666,10 @@ export class Duel {
     game.trip = { kind: 'portal', target: this.entry(place), time: 0, moved: false, speed: 0, plain: true };
   }
 
-  // Du ser mot midten av banen: 0 er mot mindre z, 1 mot større x, 2 mot større z og 3 mot mindre x.
+  // Akkurat på stedet, for midten av ruta kan være inne i en skrå vegg. Du ser mot midten av banen: 0 er mot mindre z, 1 mot større x, 2 mot større z og 3 mot mindre x.
   entry(place) {
     const [dx, dz] = [this.ground.middle.x - place.x, this.ground.middle.z - place.z];
-    return { x: Math.floor(place.x / CELL), y: Math.floor(place.z / CELL), turn: Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0 };
+    return { x: place.x / CELL - 0.5, y: place.z / CELL - 0.5, turn: Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0 };
   }
 
   // Armene dine er av gull så lenge du er gullapen.

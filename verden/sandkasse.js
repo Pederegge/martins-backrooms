@@ -3,6 +3,8 @@
 // Den grønne portalen fører til den neste banen, og i Endless halls til etasjen under. Valgene, monstrene og vennene blir med.
 // Lekene er i lekeplass.js, monstrene i lekedyr.js og panelet i lekeboks.js. Opptil fire venner i det samme rommet leker sammen, og valgene gjelder for alle.
 import * as THREE from 'three';
+import { passes } from '../monstre/blaster.js';
+import { SKILLS } from '../monstre/evner.js';
 import { build, chosen, floorOf, isGround } from './duellbaner.js';
 import { DuelNet } from './duellnett.js';
 import { Match } from './duellregler.js';
@@ -16,6 +18,9 @@ import { pick } from './valg.js';
 const MOON = 0.22;     // så hardt månen drar i deg, der 1 er som ellers
 const REMINDS = 3;     // sekunder mellom hver gang lederen sier hva som er valgt
 const APES = 3;
+const FEARS = 12;      // så nær må et monster være for å bli redd brølet
+const SPLATS = 2;      // så mange klyser fra spytteren tåler du når monstrene kan drepe deg
+const WASHES = 12;     // og så mange sekunder før den forrige er glemt
 const FOLLOWS = 3;     // sekunder fra en venn går videre til du kommer etter
 const STAYS = 20;      // så lenge går du ikke tilbake til en venn som ikke er kommet etter ennå
 const ARRIVES = 3;     // sekunder til monstrene som ble med videre, dukker opp
@@ -62,6 +67,7 @@ export class SandNet extends DuelNet {
     else if (d.a === 'vekk') { if (typeof d.i === 'string') toys?.remove(d.i); }
     else if (d.a === 'rydd') range.tidy();
     else if (d.a === 'fest') range.party();
+    else if (d.a === 'evne') { if (this.claim) range.felt(d.e, pal); }
     else if (d.a === 'videre') this.goes(pal, d.g);
     else if (d.a === 'valg') range.takes(d);
     else if (d.a === 'dyr') { if (this.claim) beasts?.asked(d); }
@@ -82,7 +88,7 @@ export class SandNet extends DuelNet {
   update(delta) {
     super.update(delta);
     const { game, range } = this;
-    const { target } = game.travelling ?? {};
+    const { target } = game.trip ?? game.travelling ?? {};
     if (target?.onward && !target.follows && !this.told) { this.told = true; if (this.company) this.tell('videre', { g: target.ground }); }
     if (!this.next || game.trip || game.travelling || game.scare || game.light) return;
     if ((this.next.left -= delta) > 0) return;
@@ -96,6 +102,11 @@ export class SandNet extends DuelNet {
     if (this.next || game.travelling || !isGround(ground) || ground === this.ground) return;
     this.next = { ground, left: FOLLOWS };
     if (!game.trip) game.say(`${pal.name} found the portal!\nHere we go.`, FOLLOWS);
+  }
+
+  met(p, d, seat) {
+    super.met(p, d, seat);
+    if (d.g === this.range.onward.ground) this.goes(p, d.g);
   }
 
   // Den som gikk først, venter på de andre i stedet for å gå tilbake til dem.
@@ -180,6 +191,28 @@ export class Sandbox extends Duel {
     if (this.bane.wallsBetween(game.head.x, game.head.z, at.x, at.z) || !this.bane.isInside(at.x, at.z)) at.copy(game.head).addScaledVector(way, 0.6);
     this.toys.add(kind, at, way.multiplyScalar(between(0.5, 1.2)).setY(1.4));
     game.sound.from('gjennom', at.toArray(), { level: 0.4, rate: 1.6 });
+  }
+
+  // En evne fra lekeboksen. Den virker med en gang og er borte igjen når den er brukt.
+  power(id) {
+    const { game, net } = this;
+    const { skills } = game;
+    skills.clear();
+    skills.earn(id);
+    if (!SKILLS[id].passive) { skills.use(id); game.castPower(id); }
+    this.box.close();
+    game.say(`${SKILLS[id].name}!\n${SKILLS[id].about}`, 2.5);
+    if (!net.leads) net.tell('evne', { e: id }, net.boss); // lederen styrer monstrene
+  }
+
+  // En av de andre brukte en evne som virker på monstrene.
+  felt(id, pal) {
+    for (const { monster: { hunter }, ready } of this.beasts.list) {
+      if (!ready) continue;
+      if (id === 'frys') hunter.stun = Math.max(hunter.stun, SKILLS.frys.time);
+      if (id === 'brol' && gap(hunter, pal.at) < FEARS) hunter.fear = 7;
+    }
+    if (id === 'usynlig') pal.unseen = this.clock + SKILLS.usynlig.time;
   }
 
   tidy(tell = false) {
@@ -315,10 +348,32 @@ export class Sandbox extends Duel {
     super.armed(delta, hands, camera);
   }
 
+  // Spytteren traff deg. Når monstrene kan drepe deg, tåler du én klyse, og den neste tar deg.
+  spat(m) {
+    const { game } = this;
+    this.splats = this.clock - (this.splat ?? -99) < WASHES ? this.splats + 1 : 1;
+    this.splat = this.clock;
+    game.spark(game.head.clone().addScaledVector(game.forward, 0.4), 30);
+    game.flat('spytt', 0.9);
+    game.shudder(1, 250);
+    this.sting.hit({ x: m.hunter.x, z: m.hunter.z });
+    if (this.beasts.deadly && this.splats >= SPLATS) { this.splats = 0; this.caught(m); } else game.say('Yuck!', 1.2);
+  }
+
   impact(bolt, from, wall) {
+    if (bolt.spit && !bolt.mine && !bolt.back) {
+      if (this.arms.parries(bolt)) return false;
+      const { at } = bolt;
+      if (this.playing && passes(from, at, this.game.head) < 0.35) {
+        if (this.me.shield && this.game.kite.stops(from, at, passes, bolt.size)) this.game.shielded(at.clone());
+        else if (!this.game.scare) this.spat(bolt.who);
+        return true;
+      }
+      return wall || this.bane.lofts.between(from, at) || this.bane.wallsBetween(from.x, from.z, at.x, at.z) > 0 || this.boxed(at);
+    }
     if (this.toys?.shot(bolt, from)) { this.game.spark(bolt.at, 10); return true; }
     // Svarer vi ingenting, ser spillet selv om kula traff et monster.
-    return super.impact(bolt, from, wall) || (this.beasts?.list.length && bolt.mine ? undefined : false);
+    return super.impact(bolt, from, wall) || (this.beasts?.list.length && (bolt.mine || bolt.back) ? undefined : false);
   }
 
   blow(p, how, by, direct) {
@@ -349,6 +404,7 @@ export class Sandbox extends Duel {
     this.unarmed = this.box.open;
     if (this.unarmed) game.blaster.owned = false;
     this.fill();
+    for (const id of game.skills.owned.keys()) if (!game.skills.active(id) && !game.skills.ready(id)) { game.skills.clear(); break; } // brukt opp. Den ligger i lekeboksen
     super.update(delta);
     this.box.update(delta);
     this.toys.update(delta);

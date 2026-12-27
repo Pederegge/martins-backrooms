@@ -11,9 +11,10 @@ const REST = 3;      // sekunder et monster som tok deg, holder seg unna
 const FULL = 7;      // og etter at det drepte deg. Da er du tilbake et annet sted
 export const MOODS = ['friendly', 'hungry', 'deadly'];
 // De som passer på en bane der man går rundt, i den rekkefølgen de vises. Bossene er for store.
-const ALL = ['vanlig', 'liten', 'stor', 'mutant', 'sagmann', 'sag', 'kriger', 'skjold', 'kryper', 'hornet', 'kjempe'];
+const ALL = ['vanlig', 'liten', 'stor', 'mutant', 'sagmann', 'sag', 'kriger', 'skjold', 'kryper', 'hornet', 'spytter', 'kjempe'];
 export const kinds = () => ALL.filter(isFree).map((id) => ({ id, name: nameOf(id) }));
 
+const SPITS = 4.5;   // så langt unna står spytteren
 const EYES = 0.75;   // så høyt over gulvet banen regner med at øynene er
 
 const short = (x) => Math.round(x * 100) / 100;
@@ -80,7 +81,22 @@ export class Beasts {
     };
     const own = Object.getPrototypeOf(hunter);
     hunter.depth = () => from(() => own.depth.call(hunter));
-    hunter.update = (delta, ...rest) => from(() => (net.leads ? own.update.call(hunter, delta, ...rest) : this.walk(beast, delta)));
+    hunter.update = (delta, ...rest) => from(() => {
+      if (!net.leads) return this.walk(beast, delta);
+      this.spaced(beast.monster);
+      return own.update.call(hunter, delta, ...rest);
+    });
+  }
+
+  // Spytteren holder avstand og spytter i stedet for å løpe helt bort til deg.
+  spaced({ kind, hunter }) {
+    if (!kind.spits) return;
+    const near = this.range.fighters.filter((f) => !f.bot && !f.down).sort((a, b) => gap(a.at, hunter) - gap(b.at, hunter))[0];
+    const far = near ? gap(near.at, hunter) : Infinity;
+    hunter.ring = null;
+    if (!this.hungry || hunter.state !== 'jager' || far > SPITS + 2) return;
+    const way = Math.atan2(hunter.x - near.at.x, hunter.z - near.at.z);
+    hunter.ring = { x: near.at.x + Math.sin(way) * SPITS, z: near.at.z + Math.cos(way) * SPITS };
   }
 
   drop(beast, quick = true) {
@@ -98,7 +114,7 @@ export class Beasts {
   aim(monster) {
     if (!this.hungry) return CALM;
     const { range } = this;
-    const near = range.fighters.filter((f) => !f.bot && !f.down).sort((a, b) => gap(a.at, monster.hunter) - gap(b.at, monster.hunter))[0];
+    const near = range.fighters.filter((f) => !f.bot && !f.down && !(f.pal?.unseen > range.clock)).sort((a, b) => gap(a.at, monster.hunter) - gap(b.at, monster.hunter))[0];
     if (!near || (Math.abs(near.low - monster.hunter.y) > 1.2 && gap(near.at, monster.hunter) < 3)) return CALM; // den når deg ikke fra etasjen under
     if (near.id === 'you') return null;
     return { at: { ...near.at, hidden: false, sheltered: false, running: true, lifted: false }, eye: near.chest, hit: () => { this.rest(monster, near.at); range.net.tell('tatt', { i: this.list.find((b) => b.monster === monster)?.slot }, near.pal.seat); } };
@@ -123,6 +139,7 @@ export class Beasts {
         continue;
       }
       monster.root.visible = true;
+      if (monster.kind.shoots && (!this.hungry || this.game.skills.active('usynlig'))) Object.assign(monster, { reload: Math.max(monster.reload, 2), full: 0 }); // snille monstre spytter ikke
       b.at = { x: monster.hunter.x, z: monster.hunter.z };
       monster.prey = net.leads ? this.aim(monster) : CALM;
     }

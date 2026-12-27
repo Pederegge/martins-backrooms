@@ -1,6 +1,7 @@
 // Lekeboksen i Sandbox: panelet som kommer foran deg når du trykker X, eller G på skjerm. Her tar du fram leker og monstre, og bytter regler mens du spiller.
 // Det pekes og trykkes slik som på panelet ved portalene, se portalpanel.js.
 import * as THREE from 'three';
+import { SKILLS } from '../monstre/evner.js';
 import { onChange, paint } from './figurer.js';
 import { MOODS, MOST, kinds } from './lekedyr.js';
 import { KINDS } from './lekeplass.js';
@@ -12,13 +13,14 @@ const OUT = 0.36;            // det samme som i portalpanel.js
 const [WIDE, HIGH] = [240, 150];
 const COLOUR = '#ff8fd0';
 const TOYS = Object.keys(KINDS);
+const POWERS = Object.keys(SKILLS);
 const COLOURS = { ball: '#e2563f', beach: '#4aa3ea', huge: '#4aa3ea', bouncy: '#58cf7c', duck: '#ffd21f', hugeduck: '#ffd21f', banana: '#ffcf2a', hugebanana: '#ffcf2a' };
 
 export class ToyBox extends GatePanel {
   constructor(range) {
     super({ game: range.game, go() {} });
     this.range = range;
-    this.kind = 0;
+    this.kind = this.gift = 0;
     range.group.add(this.mesh);
     this.offs = onChange(() => { if (this.gate) this.draw(); }); // bildene av monstrene kan komme litt senere
   }
@@ -70,9 +72,11 @@ export class ToyBox extends GatePanel {
     list.push({ id: 'clear', x: 750, y: 412, w: 242, h: 128, text: 'CLEAN UP' });
     const row = [['rules', range.bonks ? 'BONKS' : 'JUST PLAY', 'RULES', range.bonks], ['moon', range.moon ? 'MOON' : 'EARTH', 'JUMP LIKE ON', range.moon], ['apes', String(range.many), 'OTHER APES', range.many > 0], ['party', 'PARTY!', '', false]];
     row.forEach(([id, text, small, on], i) => list.push({ id, x: x(i), y: 556, w: WIDE - 12, h: 128, text, small, on }));
-    list.push({ id: 'back', x: 32, y: 700, w: 960, h: 84, text: 'CLOSE' });
+    const gift = POWERS[this.gift];
+    list.push({ id: 'before', x: 32, y: 700, w: 92, h: 128, arrow: -1 }, { id: 'power', x: 134, y: 700, w: 756, h: 128, text: SKILLS[gift].name.toUpperCase(), small: 'USE A POWER', ring: SKILLS[gift].colour }, { id: 'after', x: 900, y: 700, w: 92, h: 128, arrow: 1 });
+    list.push({ id: 'back', x: 32, y: 844, w: 960, h: 84, text: 'CLOSE' });
     this.keys = list;
-    this.high = 808;
+    this.high = 952;
   }
 
   find(x, y) { return this.keys.find((k) => x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h)?.id ?? null; }
@@ -110,6 +114,8 @@ export class ToyBox extends GatePanel {
     if (it.startsWith('toy-')) range.gives(it.slice(4));
     if (it === 'less' || it === 'more') { const many = kinds().length; this.kind = (this.kind + (it === 'more' ? 1 : many - 1)) % many; }
     if (it === 'beast' && !range.beasts.add(this.beast.id)) game.say(`${MOST} monsters at a time.`, 2);
+    if (it === 'before' || it === 'after') this.gift = (this.gift + (it === 'after' ? 1 : POWERS.length - 1)) % POWERS.length;
+    if (it === 'power') range.power(POWERS[this.gift]);
     if (it === 'clear') range.tidy(true);
     if (it === 'party') range.party(true);
     if (it === 'mood') range.set({ mood: MOODS[(MOODS.indexOf(range.beasts.mood) + 1) % (game.together.room.open ? 2 : 3)] });
@@ -143,6 +149,7 @@ export class ToyBox extends GatePanel {
         words(pen, k.text, x, k.y + 118, 27, ink, { align: 'center', weight: 800, room: k.w - 16 });
       } else {
         words(pen, k.text, x, k.small ? y + 14 : y, k.h < 100 ? 48 : 42, ink, { align: 'center', weight: 900, room: k.w - 20 });
+        if (k.ring) for (const side of [-1, 1]) { pen.fillStyle = k.ring; pen.beginPath(); pen.arc(x + side * 310, y, 26, 0, 7); pen.fill(); }
         if (k.small) words(pen, k.small, x, y - 34, 25, lit ? '#11181a' : '#ffc46a', { align: 'center', weight: 700, room: k.w - 16 });
       }
     }
