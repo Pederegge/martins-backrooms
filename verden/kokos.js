@@ -13,7 +13,6 @@ import { beat, giveBack, recordOf, setAside } from './moduser.js';
 import { MOODS, Pile, falling, grit, picture } from './ruinlys.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { enter, leaderOf, openList } from './toppliste.js';
-import { signing } from './navn.js';
 import { pick as choice } from './valg.js';
 import { bush, leaf, planks } from './tretopp.js';
 import { CoconutNet } from './kokosnett.js';
@@ -762,7 +761,7 @@ export class Coconuts {
     this.stood = bane.under(head.x, head.z, DECK[4]) ? DECK[4] : null;
     if (head.y < bane.kill) this.fall();
     this.group.visible = true;
-    this.throwing.update(game.trip || (signing() && !game.inVR) ? 0 : delta);
+    this.throwing.update(game.trip ? 0 : delta);
     this.net.update(delta);
     this.apes.apart(this.net.company);
     this.apes.update(delta);

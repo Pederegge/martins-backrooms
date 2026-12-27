@@ -11,7 +11,7 @@ import { joinList } from './toppliste.js';
 import { goodOf } from './varer.js';
 
 const T = TESTING ? '.test' : '';
-const ME = '*';          // står i stedet for bokstavene i pakken
+const ME = '*';          // står i stedet for nøkkelen til spilleren i pakken
 
 const object = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const list = (l) => (Array.isArray(l) ? l : []);
