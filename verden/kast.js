@@ -20,7 +20,7 @@ export class Throwing {
     this.flying = [];
     this.was = { L: false, R: false };
     this.clicked = false;
-    this.targets = []; // { position, radius, hit(retning) }
+    this.targets = []; // { position, radius, hit(retning) }. Har målet aimed(fra), får det hjelp bare når den svarer ja, og da går det foran de andre
     this.thrown = 0;
     this.busy = null; // hånden som er opptatt med noe annet, som et jernrør
     this.click = (e) => { if (e.button === (game.clickShoots ? 2 : 0) && document.pointerLockElement) this.clicked = true; }; // skyter venstre knapp, kaster høyre
@@ -122,7 +122,9 @@ export class Throwing {
         const to = v.copy(t.position).sub(mesh.position);
         const far = Math.hypot(to.x, to.z);
         const off = Math.abs(flat.angleTo(new THREE.Vector2(to.x, to.z)));
-        if (far < 22 && off < HELP + 0.5 / Math.max(1, far) && (!best || off < best.off)) best = { off, far, to: to.clone(), t };
+        const wanted = t.aimed?.(mesh.position);
+        if (wanted === false) continue;
+        if (far < 22 && off < HELP + 0.5 / Math.max(1, far) && (!best || (wanted && !best.t.aimed) || (off < best.off && Boolean(wanted) === Boolean(best.t.aimed)))) best = { off, far, to: to.clone(), t };
       }
       if (best) {
         const quick = Math.max(9, flat.length());

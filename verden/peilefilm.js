@@ -1,14 +1,12 @@
-// Pulten ved portalen på øya, og filmen der Pip hacker den mens vaktene kommer. Han kobler radioen sin til, låser opp tre ringer av lys,
-// finner cellene der Bo og Kiki sitter, og vrir portalen inn dit. Nå er det dere som bryter dere inn.
+// Datamaskinen ved portalen på øya, og filmen når Pip er inne i den. Først må du holde vaktene unna mens han hacker, se holdut.js.
+// Han låser opp de siste ringene av lys, finner cellene der Bo og Kiki sitter, ser at romvesenene kopierer Bo, og vrir portalen inn dit.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { FRIENDS } from './apeliv.js';
-import { Figure } from '../monstre/figur.js';
 import { FilmSound, glide } from './filmspraak.js';
 import { Cuts } from './klipp.js';
-import { note } from './funn.js';
 import { keepsake } from './pynt.js';
-import { loadGuards, outside } from './vakter.js';
+import { outside } from './vakter.js';
 
 const [BO, KIKI, PIP] = FRIENDS;
 const CELLS = [[-0.42, BO, [0.1, 0.1, 0.34]], [0.5, KIKI, [0.42, 0.1, 0.24]]]; // hvor i bildet hver av dem står, hvem det er, og fargen på lyset, så du kjenner dem igjen
@@ -16,32 +14,76 @@ const SMALL = 0.78;
 const BLUE = new THREE.Color(0.35, 0.95, 1);
 const OPEN = new THREE.Color(0.3, 1.5, 0.6);
 const RINGS = [[0.17, 1.9, 2.2], [0.25, -1.4, 0.9], [0.33, 1.1, 2]]; // radius, farten rundt, og når den låses i sitt bilde
-const RUN = 3.1;                       // vaktene, i meter i sekundet
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);
 
-// En pult av slitt metall med et stort ratt. Bare streken på rattet og lampa lyser.
+// En datamaskin på en stålpult: skjerm med tykk bak, tastatur og en antenne. Skjermen vender mot vest, der Pip står.
+const [WIDE, TALL] = [256, 192]; // bildepunkter på skjermen
 export class Console {
   constructor(group, at, y) {
     this.at = V(at[0], y, at[1]);
     this.group = new THREE.Group();
     this.group.position.copy(this.at);
     const steel = look.prop('#474c4c', { light: [0.6, 0.64, 0.66], shine: 0.7 });
-    const worn = look.prop('#6d6658', { light: [0.62, 0.62, 0.6], shine: 0.7 });
-    this.group.add(new THREE.Mesh(look.join([new THREE.CylinderGeometry(0.13, 0.2, 0.72, 10).translate(0, 0.3, 0), new THREE.CylinderGeometry(0.3, 0.26, 0.1, 12).translate(0, 0.68, 0), new THREE.TorusGeometry(0.2, 0.02, 8, 24).rotateX(Math.PI / 2).translate(0, 0.1, 0)]), steel));
-    this.dial = new THREE.Group();
-    this.dial.position.y = 0.76;
-    this.dial.add(new THREE.Mesh(look.join([new THREE.CylinderGeometry(0.17, 0.19, 0.07, 28), ...[0, 1, 2, 3].map((i) => new THREE.CylinderGeometry(0.024, 0.024, 0.09, 10).translate(0.15 * Math.sin(i * 1.571), 0.07, 0.15 * Math.cos(i * 1.571)))]), worn));
-    this.lamp = new THREE.MeshBasicMaterial({ color: '#4a3a1e' });
-    this.dial.add(new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.008, 0.12).translate(0, 0.038, 0.09), this.lamp));
-    this.group.add(this.dial);
+    const shell = look.prop('#8b8570', { light: [0.62, 0.62, 0.6], shine: 0.35 });
+    const box = (w, h, d, x, up, z, lean = 0) => new THREE.BoxGeometry(w, h, d).rotateZ(lean).translate(x, up, z);
+    this.group.add(new THREE.Mesh(look.join([
+      box(0.62, 0.05, 0.96, 0, 0.66, 0), box(0.5, 0.5, 0.07, 0.03, 0.36, 0.38), box(0.5, 0.5, 0.07, 0.03, 0.36, -0.38), box(0.05, 0.3, 0.7, 0.2, 0.45, 0), box(0.66, 0.1, 1, 0, 0.06, 0),
+      new THREE.CylinderGeometry(0.012, 0.016, 0.62, 8).translate(0.24, 1.44, -0.12), new THREE.SphereGeometry(0.17, 18, 8, 0, Math.PI * 2, 0, 0.9).rotateZ(-0.9).translate(0.2, 1.66, -0.12),
+    ]), steel));
+    const keys = [];
+    for (let row = 0; row < 4; row++) for (let i = 0; i < 9; i++) keys.push(box(0.03, 0.018, 0.034, -0.24 + row * 0.04, 0.725 + row * 0.005, -0.18 + i * 0.045));
+    this.group.add(new THREE.Mesh(look.join([box(0.2, 0.03, 0.46, -0.18, 0.7, 0, 0.12), box(0.13, 0.46, 0.56, 0.03, 0.93, 0), box(0.2, 0.36, 0.42, 0.18, 0.92, 0), box(0.24, 0.04, 0.3, 0.1, 0.69, 0), ...keys]), shell));
+    this.canvas = Object.assign(document.createElement('canvas'), { width: WIDE, height: TALL });
+    this.picture = new THREE.CanvasTexture(this.canvas);
+    this.picture.colorSpace = THREE.SRGBColorSpace;
+    this.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.47, 0.35).rotateY(-Math.PI / 2).translate(-0.038, 0.94, 0), new THREE.MeshBasicMaterial({ map: this.picture, fog: false }));
+    this.group.add(this.screen);
     group.add(this.group);
+    this.show();
   }
 
-  set lit(on) { this.lamp.color.set(on ? '#ffd890' : '#4a3a1e'); }
+  set lit(on) { if (!on) this.show(); else if (!this.on) this.show({ title: 'HELLO' }); }
 
-  // Grepet på rattet som hånda holder i, 0 eller 1.
-  grip(n) { return this.dial.localToWorld(V(0.15 * (n ? -1 : 1), 0.13, 0)); }
+  // Det som står på skjermen. done er hvor langt han er kommet, fra 0 til 1. cut er rødt, for da er han stoppet. bos er de fire bildene av Bo.
+  show({ title = '', done = null, cut = false, bos = false } = {}) {
+    const key = [title, done === null ? '' : Math.floor(done * 100), cut, bos].join();
+    if (key === this.shown) return;
+    this.shown = key;
+    this.on = Boolean(title || bos);
+    const pen = this.canvas.getContext('2d');
+    const ink = cut ? '#ff5b3c' : '#7dffa0';
+    pen.fillStyle = this.on ? (cut ? '#2a0a06' : '#04200f') : '#0a0f0d';
+    pen.fillRect(0, 0, WIDE, TALL);
+    pen.fillStyle = pen.strokeStyle = ink;
+    pen.textAlign = 'center';
+    pen.font = 'bold 34px monospace';
+    if (title) pen.fillText(title, WIDE / 2, bos ? 36 : 62);
+    if (done !== null) {
+      pen.lineWidth = 5;
+      pen.strokeRect(24, 88, WIDE - 48, 36);
+      pen.fillRect(31, 95, (WIDE - 62) * done, 22);
+      pen.fillText(`${Math.floor(done * 100)}%`, WIDE / 2, 164);
+    }
+    if (bos) for (let i = 0; i < 4; i++) face(pen, 34 + i * 63, 112);
+    pen.fillStyle = 'rgba(0,0,0,0.25)';
+    for (let y = 0; y < TALL; y += 4) pen.fillRect(0, y, WIDE, 1);
+    this.picture.needsUpdate = true;
+  }
+
+  // Der den ene og den andre hånda hans er på tastene, 0 eller 1.
+  grip(n) { return this.group.localToWorld(V(-0.2, 0.78, n ? 0.11 : -0.11)); }
+}
+
+// Bo på skjermen: store skuldre, skjerf og et surt fjes.
+function face(pen, x, y) {
+  pen.beginPath(); pen.arc(x, y, 19, 0, 7); pen.fill();
+  pen.beginPath(); pen.ellipse(x, y + 46, 28, 24, 0, Math.PI, 0); pen.fill();
+  pen.fillStyle = '#04200f';
+  for (const s of [-1, 1]) { pen.beginPath(); pen.arc(x + s * 7, y - 2, 4, 0, 7); pen.fill(); }
+  pen.fillRect(x - 7, y + 8, 14, 3);
+  pen.fillRect(x - 22, y + 24, 44, 5);
+  pen.fillStyle = '#7dffa0';
 }
 
 // Tre ringer av lys over pulten, hver med en åpning. Når åpningene står rett over hverandre, er det åpent.
@@ -104,57 +146,11 @@ function locks(f, i, more = 1) {
 }
 
 const SHOTS = [
-  // Han kobler seg til, uten å se på deg.
-  { long: 4.4, go(f) {
-    const { at } = f.desk;
-    hacks(f);
-    f.stand(at.x + 0.95, at.z + 1.05, { x: at.x - 0.4, z: at.z }, -0.08);
-    f.raise(at.y + 0.98);
-    f.lock = new Lock(f.stage, V(at.x, at.y + 1.2, at.z), f.game.head);
-  }, play(f, t, delta) {
-    f.desk.lit = t > 1.5;
-    if (f.at(1.5)) { note('minne-radio'); locks(f, 0); f.hear('holo', f.desk.at, 1, 5); }
-    f.tones = { drone: 0.5 * smooth(t, 0, 2), pulse: 1.2 };
-    types(f, t, delta, t < 1.5 ? { hands: { L: f.desk.grip(0), R: V(f.desk.at.x + 0.05, f.desk.at.y + 0.72, f.desk.at.z + 0.24) } } : {});
-    RINGS.forEach((_, i) => f.lock.turn(i, 9 - t, smooth(t, 1.6 + 0.35 * i, 2.1 + 0.35 * i)));
-    if (f.at(2.1)) f.think('“Cover me!”', 1.8);
-  }, end: unplug },
-  // Vaktene er på vei.
-  { long: 2.8, go(f) {
-    f.stand(43.5, 48.4, { x: 44, z: 40 }, 0.03);
-    f.raise(f.ground(43.5, 48.4) + 0.62);
-    f.sends(44, 38.4);
-  }, play(f, t, delta) {
-    f.tones = { drone: 0.8, rise: 0.3, pulse: 1.8 };
-    f.charge(delta);
-    if (f.at(0.4)) f.hear('horn', { x: 44, z: 38 }, 1, 14);
-  } },
-  // Over skulderen hans. Den første ringen går i lås.
-  { long: 3.4, go(f) {
-    const { at } = f.desk;
-    hacks(f);
-    f.stand(at.x - 1.3, at.z + 0.78, { x: at.x, z: at.z }, 0.02);
-    f.raise(at.y + 1.08);
-    f.lock = new Lock(f.stage, V(at.x, at.y + 1.2, at.z), f.game.head);
-  }, play(f, t, delta) {
-    f.tones = { drone: 0.8, rise: 0.4, pulse: 2 };
-    types(f, t, delta);
-    RINGS.forEach(([, , when], i) => f.lock.turn(i, i ? 4 - t : when - t));
-    if (f.at(RINGS[0][2])) locks(f, 0);
-  }, end: unplug },
-  { long: 1.9, go(f) {
-    f.stand(43.9, 48.4, { x: 44, z: 40 }, 0.12);
-    f.raise(f.ground(43.9, 48.4) + 0.4);
-    f.sends(44, 42);
-  }, play(f, t, delta) {
-    f.tones = { drone: 1, rise: 0.6, pulse: 2.4 };
-    f.charge(delta);
-  } },
   // De to siste. Så blir det stille.
   { long: 3.6, go(f) {
     const { at } = f.desk;
     hacks(f);
-    f.stand(at.x + 0.72, at.z + 0.62, { x: at.x - 0.35, z: at.z }, 0.02);
+    f.stand(at.x - 0.12, at.z + 1.4, { x: at.x - 0.42, z: at.z }, 0.02);
     f.raise(at.y + 1.02);
     f.lock = new Lock(f.stage, V(at.x - 0.02, at.y + 1.22, at.z), f.game.head);
   }, play(f, t, delta) {
@@ -162,6 +158,7 @@ const SHOTS = [
     f.tones = done ? {} : { drone: 1, rise: 0.8, pulse: 3 };
     types(f, t, delta, done ? { mood: 'laugh', hands: { L: f.pip?.at(0.32, 0.95, 0.12), R: f.pip?.at(-0.32, 0.95, 0.12) } } : {});
     RINGS.forEach(([, , when], i) => f.lock.turn(i, i ? when - t : -9));
+    f.desk.show({ title: done ? 'OPEN' : 'LOCKED', done: Math.min(1, 0.9 + t / 20) });
     for (const i of [1, 2]) if (f.at(RINGS[i][2])) locks(f, i, 2);
     if (f.at(RINGS[2][2])) f.tone.still(1.5);
     if (f.at(2.3)) f.think('“I’m in.”', 1.2);
@@ -186,6 +183,19 @@ const SHOTS = [
     if (f.at(1.4)) f.hear('sjimp-klynk2', f.portal, 1, 4);
     if (f.at(1.8)) f.think('“Kiki! Bo!\nThey are locked up.”', 2.7);
   }, end(f) { f.bars?.removeFromParent(); f.bars?.geometry.dispose(); f.bars?.material.dispose(); f.bars = null; f.apes = []; } },
+  // Over skulderen hans. På skjermen er det fire av Bo. Nå vet du hvorfor det er kopier der dere skal.
+  { long: 7.6, go(f) {
+    const { at } = f.desk;
+    hacks(f);
+    f.stand(at.x - 0.95, at.z + 0.66, { x: at.x, z: at.z + 0.02 }, -0.12);
+    f.raise(at.y + 1.12);
+    f.desk.show({ title: 'COPY x4', bos: true });
+  }, play(f, t, delta) {
+    f.tones = { drone: 0.5, pulse: 1 };
+    types(f, t, delta, { mood: 'scared', hands: { L: f.pip?.at(0.2, 0.5, 0.2), R: f.pip?.at(-0.2, 0.5, 0.2) } });
+    if (f.at(0.7)) f.think('“They make copies\nof Bo! Look!”', 2.7);
+    if (f.at(4)) f.think('“They want an army.\nHe is the strongest.”', 3);
+  }, end: unplug },
   // To små aper foran en dør av lys.
   { long: 4.6, go(f) {
     const { portal } = f;
@@ -197,7 +207,7 @@ const SHOTS = [
     if (f.at(0.8)) { f.aim(); f.tone.brass(0.9); f.game.sound.once('gjennom'); }
     f.tones = { drone: 0.6 * smooth(t, 0.8, 2) };
     for (const h of [f.pip, f.me]) if (h) { h.to = V(f.portal.x, f.floor + 0.9, f.portal.z); h.pose(delta, { high: 0.012 * Math.sin(t * 2 + h.x), mood: 'brave' }); }
-    if (f.at(2)) f.think('“Now WE break in.”', 2.2);
+    if (f.at(2)) f.think('“Come on!\nWe break in!”', 2.2);
   } },
 ];
 
@@ -205,14 +215,13 @@ export class AimFilm extends Cuts {
   // portal er midten av portalen på bakken.
   constructor(game, island, portal, done) {
     super(game, SHOTS, done, { clear: true });
-    Object.assign(this, { island, portal, desk: island.console, floor: portal.y + 0.42, apes: [], guards: [] });
+    Object.assign(this, { island, portal, desk: island.console, floor: portal.y + 0.42, apes: [] });
     this.tone = new FilmSound(game.sound);
     this.stage = new THREE.Group();
     game.world.group.add(this.stage);
     game.sound.prepare?.('spak', 'holo', 'sjimp-klynk2', 'knapp', 'horn', 'gjennom');
     // De ekte er ute av bildet så lenge.
     this.hid = [...island.friends.mates.map((m) => m.chimp.root), ...island.guards.flatMap((g) => [g.root, g.fan.mesh])].filter((o) => o.visible);
-    loadGuards().then(({ f }) => { this.crew = f; }).catch((error) => { console.error(error); });
   }
 
   get mood() { return { tension: 0.25, hunted: false }; }
@@ -222,34 +231,6 @@ export class AimFilm extends Cuts {
   arrive() {
     if (!this.shot) { this.island.sheathe(); for (const o of this.hid) o.visible = false; this.desk.group.visible = true; }
     super.arrive();
-  }
-
-  // Tre vakter som løper mot deg fra et sted.
-  sends(x, z) {
-    if (!this.crew) return;
-    for (const [side, back] of [[-1.1, 0], [0.1, 1.3], [1.2, 0.5]]) {
-      const g = new Figure(this.crew, outside, { own: true });
-      g.uniforms.uSkin.value = 0.6;
-      g.uniforms.uAura?.value.set(0.012, 0.009, 0.008);
-      Object.assign(g, { x: x + side, z: z - back });
-      g.play('Jakt', { speed: RUN / 3.1 });
-      this.game.world.group.add(g.root);
-      this.guards.push(g);
-    }
-  }
-
-  charge(delta) {
-    const { head } = this.game;
-    for (const [i, g] of this.guards.entries()) {
-      const way = Math.atan2(head.x - g.x, head.z - g.z);
-      const far = Math.hypot(head.x - g.x, head.z - g.z);
-      if (far > 1.6) { g.x += Math.sin(way) * RUN * delta; g.z += Math.cos(way) * RUN * delta; }
-      g.root.position.set(g.x, this.ground(g.x, g.z), g.z);
-      g.root.rotation.y = way;
-      g.update(delta, head);
-      g.step = (g.step ?? 0.1 * i) - delta;
-      if (g.step < 0) { g.step = 0.32; this.hear('steg', g, 1, 8); }
-    }
   }
 
   // Bo og Kiki bak gitteret.
@@ -290,8 +271,6 @@ export class AimFilm extends Cuts {
     super.play(delta);
     this.tone.update(delta, this.tones);
   }
-
-  clean() { super.clean(); for (const g of this.guards.splice(0)) g.dispose(); }
 
   finish() {
     if (!this.over) this.aim();
