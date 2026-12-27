@@ -14,7 +14,7 @@ import { MONSTERS } from './slagene.js';
 import { TESTING } from './tester.js';
 import { KINDS } from '../monstre/monster.js';
 import { BeastPowers, powerOf } from '../monstre/monsterevner.js';
-import { APES, PALS, allowPal, apeFile, chooseApe, choosePal, chosenPal, homeApe } from '../monstre/valgt.js';
+import { APES, PALS, allowPal, apeFile, chooseApe, choosePal, chosenApe, chosenPal, homeApe } from '../monstre/valgt.js';
 
 const STORE = `chimps.figur${TESTING ? '.test' : ''}`;
 const EVERY = 0.4;                 // sekunder mellom hver gang det sjekkes hvem du har møtt og hvor du er
@@ -22,7 +22,7 @@ const NEAR = 10;                   // så nær må et monster være når det jag
 const ROARS = 5;                   // sekunder mellom hvert rop
 
 // Navnene på apene. De seks siste heter det samme som medspillerne som ser slik ut, se medspillere.js.
-const NAMES = { blaa: 'RIO', r3: 'SUNNY', r4: 'MOSS', anime: 'ZIP', baby: 'BEAN', loeve: 'DUKE', natt: 'PIXEL', stjerne: 'NOVA', kiki: 'KIKI', bo: 'BO', pip: 'PIP' };
+const NAMES = { blaa: 'RIO', r3: 'SUNNY', r4: 'GOMBE', anime: 'OOKA', baby: 'LULU', loeve: 'RUMBA', natt: 'HOWLA', stjerne: 'SAKI', kiki: 'KIKI', bo: 'BO', pip: 'PIP' };
 
 // Hvor du finner dem som er låst.
 const FOUND = { kiki: 'Finish the story', bo: 'Reach the arena', pip: 'Get off the island' };
@@ -52,9 +52,11 @@ export const FIGURES = [
 ];
 const figureOf = (id) => FIGURES.find((f) => f.id === id);
 
-// Modusene der du kan være en ape du har valgt, og den ene der du kan være et monster. Ellers er du bare monster i garderoben og bak speilet.
-// I Be a thing er du en ting, og i Gun Ape PvP ser alle aper.
-const GAMES = { good: ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt', 'sandbox'], bad: ['monsteret'] };
+// Modusene der du kan være en ape du har valgt, og de der du kan være et monster. Monsteret følger med deg i hele lobbyen og i jungelen også.
+// I Be a thing er du en ting, og i Gun Ape PvP ser alle aper. I historien er du alltid apen din, men valget står til du er tilbake.
+const GAMES = { good: ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt', 'sandbox'], bad: ['monsteret', 'gladiator', 'overlev', 'kokos', 'uendelig', 'bossjakt', 'sandbox'] };
+const BUSY = ['jungel', 'krone', 'overlev']; // her er A opptatt med noe annet, så evnen er på trykk på venstre stikke, eller B på skjerm
+const TELLS = 14;                  // så lenge har du vært der før du får vite det
 const OPEN_AIR = ['jungel', 'krone']; // jungelen når historien er ferdig
 
 // --- Hvem du har møtt ---
@@ -169,9 +171,9 @@ export class Cast {
     const none = { good: false, bad: false };
     if (!bane || !quest || quest.single || quest.opening || quest.finale) return none;
     const { key } = bane;
-    if (quest.lobby) { const at = quest.lobby.where(); return { good: at !== 'ute', bad: at === 'bak' || Boolean(quest.lobby.wardrobe?.inside) }; }
-    if (OPEN_AIR.includes(key)) return { good: wasHome() && !quest.chapter?.story && !journey?.target.home, bad: false };
-    return { good: GAMES.good.includes(key), bad: false }; // i Be the monster bestemmer modusen selv når du er monster
+    if (quest.lobby) { const at = quest.lobby.where(); return { good: at !== 'ute', bad: at !== 'ute' }; }
+    if (OPEN_AIR.includes(key)) { const free = wasHome() && !quest.chapter?.story && !journey?.target.home; return { good: free, bad: free }; }
+    return { good: GAMES.good.includes(key), bad: key !== 'monsteret' && GAMES.bad.includes(key) }; // i Be the monster bestemmer modusen selv når du er monster
   }
 
   // Før kroppen din hentes på et nytt kart, så den riktige hentes med en gang. target er stedet du er på vei til.
@@ -179,21 +181,15 @@ export class Cast {
 
   // Hva kroppen din kan akkurat nå.
   get body() {
-    const { good, bad } = this.at ?? {};
-    const id = chosen();
-    return (figureOf(id)?.side === 'bad' ? bad : good) ? bodyOf(id) : PLAIN;
+    if (this.on) return bodyOf(read().beast);
+    return this.at?.good ? bodyOf(chosenApe()) : PLAIN;
   }
 
   refresh(now = false) {
     if (now) this.wait = 0;
     const { game } = this;
     const at = this.at = this.here;
-    if (!at.bad && read().bad) { // du gikk ut av garderoben. Be the monster begynner fortsatt med monsteret du valgte
-      mine.bad = false;
-      keep();
-      changed();
-    }
-    const beast = read().bad ? mine.beast : null;
+    const beast = at.bad && read().bad ? mine.beast : null;
     // En modus kan ha kledd deg om selv, så det er det du har på nå, som teller.
     if (this.bane !== game.bane) { this.bane = game.bane; this.wore = null; }
     if (beast ? game.dressing !== beast : this.wore) {
@@ -212,6 +208,7 @@ export class Cast {
   update(delta) {
     this.hush = Math.max(0, this.hush - delta);
     this.powers.update(delta);
+    this.teach(delta);
     this.wait -= delta;
     if (this.wait > 0 || !this.game.me || this.game.travelling) return;
     this.wait = EVERY;
@@ -237,13 +234,29 @@ export class Cast {
     news.length = 0;
   }
 
+  // Evnen på venstre stikke, der A er opptatt. Svarer om du er et monster.
+  roar() {
+    if (this.on) { this.told = true; this.act(); }
+    return this.on;
+  }
+
+  // Sier hvor evnen er, én gang.
+  teach(delta) {
+    const { game } = this;
+    if (this.told || !this.on || !BUSY.includes(game.bane.key) || game.trip || game.scare) { this.there = 0; return; }
+    this.there = (this.there ?? 0) + delta;
+    if (this.there < TELLS || game.feeling?.hunted) return;
+    this.told = true;
+    tell(`${game.inVR ? 'Press the left stick' : 'Press B'}:\n${powerOf(read().beast)?.name ?? 'your power'}!`);
+  }
+
   // Knappen for evner når du ikke har noen selv: monsteret bruker sin, og apen roper.
   act() {
     const { game } = this;
     if (this.on) { this.powers.use(read().beast); return; }
     if (this.hush > 0 || !game.sound) return;
     this.hush = ROARS;
-    const id = chosen();
+    const id = chosenApe();
     game.sound.once(PALS.includes(id) ? `venn-${id}-latter1` : 'sjimp-glad');
     game.shudder?.(0.35, 120);
   }

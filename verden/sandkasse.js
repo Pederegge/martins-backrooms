@@ -230,7 +230,27 @@ export class Sandbox extends Duel {
 
   pressFire() { return this.box.open || super.pressFire(); }
 
-  pressUse() { if (!this.box.open) super.pressUse(); }
+  // Er du et monster, bruker knappen evnen din. Da byttes våpnene med trykk på venstre stikke, eller B og hjulet på skjerm.
+  pressUse() {
+    if (this.box.open) return;
+    if (this.game.cast.on) this.game.cast.act(); else super.pressUse();
+  }
+
+  pressSwap() {
+    if (!this.game.cast.on || this.box.open) return false;
+    this.arms?.step(1);
+    return true;
+  }
+
+  // Evnen din treffer monstrene dere har satt ut. near sier om de er nær nok, og hit er dem den alt har truffet.
+  clawed(near, force, from, hit) {
+    for (const b of [...this.beasts.list]) {
+      const { monster: m, ready } = b;
+      if (!ready || hit.has(b) || !near(Math.hypot(m.hunter.x - from.x, m.hunter.z - from.z))) continue;
+      hit.add(b);
+      if (this.game.wound(m, 1, force, 0.8, () => false)) this.game.fell(m);
+    }
+  }
 
   armed(delta, hands, camera) {
     this.toys.carry(delta, hands, camera);

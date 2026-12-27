@@ -389,6 +389,7 @@ export class FightGame extends ScareGame {
 
   // Bytter mellom plasma, ild, strøm og syre.
   pressSwap() {
+    if (this.quest?.chapter?.pressSwap?.()) return;
     if (!this.blaster.root.visible || this.light || this.scare || this.trip) return;
     if (!this.blaster.swap()) { this.flat('klikk', 0.3, 0.8); return; }
     const { loaded } = this.blaster;

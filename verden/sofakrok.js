@@ -281,7 +281,7 @@ export class SofaCorner {
     const near = [...mates].sort((a, b) => (a.pad === side ? -9 : Math.hypot(a.x - at.x, a.z - at.z)) - (b.pad === side ? -9 : Math.hypot(b.x - at.x, b.z - at.z)));
     const [foe, fan] = near;
     const human = this.seated?.side;
-    this.console.join(side, foe ? { name: foe.who.name.toUpperCase(), ape: foe.who.ape } : { name: 'BEAN', ape: 'baby' });
+    this.console.join(side, foe ? { name: foe.who.name.toUpperCase(), ape: foe.who.ape } : { name: 'LULU', ape: 'baby' });
     if (foe) this.sit(foe, side ? 2 : 0, side);
     if (fan && human !== undefined) this.sit(fan, human ? 2 : 0, null);
   }
