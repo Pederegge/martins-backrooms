@@ -175,6 +175,7 @@ export async function map() {
     ...ROCKS.filter(([, z]) => z > WALL.z1).map(([x, z, r, h]) => ({ x, z, r, high: h })), // på stranden er de i veien, for der er det god plass
   ];
   const bane = new Terrain({ name: 'The ruined city', key: 'ruinbyen', wide: WIDE / CELL, long: LONG / CELL, ground: base.at, open: OPEN, pieces: PIECES, start: START, trunks, mounds, walls: solid.walls.filter((w) => w[4] < 1 && w[5] > 0.6), rooms, streets: STREETS, houses: solid, climb: true });
+  backs(bane);
   addSecrets(bane);
   bane.marks = 2; // bare et par håndavtrykk der du står, ellers ble hele gata full
   bane.build = (renderer) => build(bane, renderer);
@@ -183,6 +184,24 @@ export async function map() {
   bane.air = 'by';
   swimmable(bane);
   return bane;
+}
+
+// Veggene du møter når du kommer gående under et dekk. De fire første tallene i hver er streken, så hvor den begynner og slutter i høyden, tykkelsen, og hvor høyt du stiger over den.
+function backs(bane) {
+  const put = (w) => { for (let j = Math.floor((Math.min(w[1], w[3]) - 0.8) / CELL); j <= Math.floor((Math.max(w[1], w[3]) + 0.8) / CELL); j++) for (let i = Math.floor((Math.min(w[0], w[2]) - 0.8) / CELL); i <= Math.floor((Math.max(w[0], w[2]) + 0.8) / CELL); i++) bane.grid[j * bane.wide + i]?.walls.push(w); };
+  for (const p of PIECES) {
+    const [low, high] = [Math.min(p.h0, p.h1), Math.max(p.h0, p.h1)];
+    const { x0, x1, z0, z1 } = p;
+    if (p.dug || high < 2 || high - low < 2) continue;
+    // Baksiden av en rampe som møter et dekk i samme høyde, for eksempel under motorveien. Oppe er det ingen kant der.
+    const [x, z] = p.h0 > p.h1 ? [x0, z0] : [x1, z1];
+    if (p.solid) { put(p.along === 'x' ? [x, z0, x, z1, -1, high, 0.04, 0.65] : [x0, z, x1, z, -1, high, 0.04, 0.65]); continue; }
+    // En skrå plate med luft under: sidene av den til det er plass til hodet, og en strek på tvers der.
+    const at = (h) => z0 + ((h - p.h0) / (p.h1 - p.h0)) * (z1 - z0);
+    const end = low + 1.3;
+    for (let h = low + 0.4; h < end; h += 0.1) for (const side of [x0, x1]) put([side, at(h), side, at(h + 0.1), h - 0.4, h + 0.1, 0.04, 0.42]);
+    put([x0, at(end), x1, at(end), low + 0.5, end, 0.04, 0.42]);
+  }
 }
 
 // Ytterst på stranden er det så dypt at du flyter og kan dykke. Bakken er så dyp ved SWIM at øynene dine er i flaten når du går ut dit.
