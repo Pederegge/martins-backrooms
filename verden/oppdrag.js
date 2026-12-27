@@ -1139,7 +1139,8 @@ export class Quest {
   // Spilleren døde og mister et liv, men beholder det som er funnet. Er alle livene brukt opp, får du nye,
   // og bare denne banen begynner på nytt.
   // told er sant når du alt har sett hvor mange liv du har igjen. Da får du heller vite hva du skal gjøre.
-  lose(told = false) {
+  // why sier hva som tok deg, for skjermen er alt mørk når det skjer.
+  lose(told = false, why = '') {
     const { game } = this;
     if (this.chapter?.lose) return this.chapter.lose();
     // Faller du i gropa i arenaen når det ikke er kamp, er det bare et uhell.
@@ -1152,7 +1153,7 @@ export class Quest {
     } else if (this.lives > 0) {
       this.retry();
       if (told) { if (!this.begun) this.greet(); else if (this.fight && this.fight.falls <= 2) game.say('Red glow?\nStep back!', 5); }
-      else if (!told) game.say(`${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
+      else if (!told) game.say(`${why ? `${why}\n` : ''}${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
     } else {
       this.lives = LIVES;
       this.quiet = this.time + 12;

@@ -149,7 +149,8 @@ export class Help {
     const scared = hunted && !fled && !flees && (!guides || this.barred());
     if (hunted && guides && !this.left && goals.length && !quest.seized?.leads) this.still = Infinity;
     if (gasping && !this.left) this.still = Infinity;
-    const always = quest.needs ? ABOARD : quest.bane.key === 'kopiene' ? COPIED : 0;
+    const lost = !wasHome() && (quest.dive || quest.chapter?.ways); // under vann og i byen finner ingen nye fram alene
+    const always = quest.needs ? ABOARD : quest.bane.key === 'kopiene' || lost ? COPIED : 0;
     const waits = always || (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK);
     if (quest.lives < this.lives) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
     this.lives = quest.lives;

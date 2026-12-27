@@ -63,9 +63,9 @@ const MOST = 20;                     // sekunder i ett steg
     // Går etter fuglen slik øynene dine ville gjort: bare så lenge du ser den.
     else if (word === 'follow') {
       const seen = await s.ev(() => { T.lost = 0; T.trailed = 0; T.each = (dt) => {
-        const { head, forward, mate, bane } = T.game, to = mate?.at;
+        const { head, forward, mate, bane, quest } = T.game, chase = quest?.seized?.leads, to = chase ? quest.seized.gate : mate?.at; // den som bærer Kiki, følger du også
         const far = to ? Math.hypot(to.x - head.x, to.z - head.z) : 99;
-        const see = mate?.away && far < 25 && ((to.x - head.x) * forward.x + (to.z - head.z) * forward.z) / (far || 1) > 0.55;
+        const see = (chase || mate?.away) && far < 25 && ((to.x - head.x) * forward.x + (to.z - head.z) * forward.z) / (far || 1) > 0.55;
         T.lost = see ? 0 : T.lost + dt;
         if (!see) { if (T.lost > 0.6) T.keys(''); return; }
         T.trailed += dt; T.face(to.x, to.z, T.game.under ? to.y : null); T.stood = T.was && Math.hypot(head.x - T.was.x, head.z - T.was.z) < dt * 0.4 ? (T.stood ?? 0) + dt : Math.max(0, (T.stood ?? 0) - dt * 3); T.was = { x: head.x, z: head.z };
