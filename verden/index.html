@@ -69,6 +69,8 @@
   #measured pre { margin: 16px 0 0; white-space: pre-wrap; font: 14px/1.4 monospace; color: #c9bf94; }
   #older, .link { align-self: center; padding: 16px 8px; color: #c9bf94; }
   #version { font-size: 18px; color: #c9bf94; }
+  #keybar { position: fixed; left: 0; right: 0; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 12px; font-size: 15px; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 6px #000; opacity: .85; }
+  #keybar b { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 6px; background: #000a; color: #ffd257; }
   #out { position: fixed; top: 16px; left: 16px; font-size: 18px; }
 </style>
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
@@ -108,6 +110,7 @@
     <p id="message" role="status"></p>
   </section>
 </main>
+<div id="keybar" hidden></div>
 <button id="out" hidden>Back</button>
 <script src="feil.js"></script>
 <script src="vrstart.js"></script>

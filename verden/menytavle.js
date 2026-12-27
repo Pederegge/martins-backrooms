@@ -53,7 +53,7 @@ export class MenuBoard {
   }
 
   settings() {
-    const list = SETTINGS.filter((s) => !s.vr || this.game.inVR).map(({ id, name }) => ({ name, about: settingName(id), stay: true, run: () => { stepSetting(id); this.tried(id); } }));
+    const list = SETTINGS.filter((s) => (this.game.inVR ? !s.screen : !s.vr)).map(({ id, name }) => ({ name, about: settingName(id), stay: true, run: () => { stepSetting(id); this.tried(id); } }));
     return [...list, { name: 'BACK', about: '', stay: true, run: () => this.turn('root', 'settings') }];
   }
 
