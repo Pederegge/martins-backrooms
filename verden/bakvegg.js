@@ -22,7 +22,7 @@ export async function loadSight(bane) {
     const bits = Uint8Array.from(atob(seen), (c) => c.charCodeAt(0));
     const order = new Int16Array(SIZE * SIZE).fill(-1);
     cells.forEach((c, i) => { order[c] = i; });
-    const sees = (from, to) => { const i = order[from] * cells.length + order[to]; return order[from] < 0 || order[to] < 0 || Boolean(bits[i >> 3] & (1 << (i & 7))); };
+    const sees = (from, to) => { const i = order[from] * cells.length + order[to]; return !(order[from] >= 0 && order[to] >= 0) || Boolean(bits[i >> 3] & (1 << (i & 7))); };
     return { sees, inside: (c) => order[c] >= 0 };
   } catch (error) { console.error(error); return null; }
 }
@@ -94,13 +94,21 @@ export class BehindWalls {
     for (const thing of this.quest.children) if (thing !== this.lobby) this.look(thing, head, sees);
   }
 
+  // Rutene et stykke som er støpt sammen av flere, og ligger spredt på banen, står i. Er de ukjente, tegnes det alltid.
+  spread(o) {
+    if (o.isInstancedMesh || o.isSkinnedMesh || !o.frustumCulled || !o.geometry.attributes.position) return [-1];
+    const cells = (o.userData.spread ??= reachOf(o.geometry, false, 1).filter((c) => this.sight.inside(c)));
+    return cells.length ? cells : [-1];
+  }
+
   look(thing, head, sees) {
     const { place } = thing.geometry?.attributes ?? {};
     if (place && thing.geometry.instanceCount !== 1) return;
     if (place) spot.set(place.getX(0), 0, place.getZ(0));
     else thing.getWorldPosition(spot);
     // En gruppe som ikke er flyttet, sier ingenting om hvor det i den står.
-    if (!place && !thing.isMesh && !spot.x && !spot.z) {
+    if (!place && !spot.x && !spot.z) {
+      if (thing.isMesh) BehindWalls.show(thing, sees(this.spread(thing)));
       for (const one of thing.children) this.look(one, head, sees);
       return;
     }
@@ -118,9 +126,9 @@ export class BehindWalls {
 }
 
 // Rutene en form fra Blender dekker. Høye vegger regnes som synlige litt lenger unna.
-export function reachOf(geometry, tall) {
+export function reachOf(geometry, tall, grow = 0) {
   const p = geometry.attributes.position;
   const cells = new Set();
-  for (let i = 0; i < p.count; i++) for (const c of covered(p.getX(i), p.getX(i), p.getZ(i), p.getZ(i), tall ? TALL : 0)) cells.add(c);
+  for (let i = 0; i < p.count; i++) for (const c of covered(p.getX(i), p.getX(i), p.getZ(i), p.getZ(i), tall ? TALL : grow)) cells.add(c);
   return [...cells];
 }
