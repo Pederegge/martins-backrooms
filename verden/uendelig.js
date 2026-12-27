@@ -5,7 +5,10 @@ import * as THREE from 'three';
 import { SKILLS } from '../monstre/evner.js';
 import { dress } from './gangrom.js';
 import { Curtains, centre, halls, shuffled } from './ganger.js';
+import { number } from './fellesskap.js';
+import { newSeed, same } from './froe.js';
 import { note } from './funn.js';
+import { FightNet } from './kampnett.js';
 import { DEEPER } from './lett.js';
 import { Marks } from './duellting.js';
 import { Bananas } from './frukt.js';
@@ -30,9 +33,16 @@ const MOST = 5;          // flere liv enn dette får du ikke
 const SHORT = 10;        // de siste sekundene tikker det
 const DARK = 0.35;       // så mye lys er det igjen i lampene når tiden er ute
 const SNEAKY = 0.35;     // så lukket må forhenget være før du er skjult bak det
+const FOLLOWS = 3;       // sekunder fra en venn går ned til du kommer etter
+const HERE = /^uendelig:(\d+):(\d+)$/; // tallet gangene er laget av, og etasjen
 
+// Alle som kommer hit med det samme tallet, går i de samme gangene.
 export async function map(portal = null) {
-  const floor = portal?.floor ?? 1;
+  const [floor, seed] = [portal?.floor ?? 1, portal?.seed ?? newSeed()];
+  return same(seed + 7919 * floor, () => dig(floor, seed));
+}
+
+function dig(floor, seed) {
   const { sounds, style, colour, pools = 0, ...settings } = LOOKS[(floor - 1) % LOOKS.length];
   const wide = DEEPER.size(floor);
   const bane = halls({
@@ -42,7 +52,7 @@ export async function map(portal = null) {
   // Veien ned står blant de rutene som er lengst unna.
   const far = [...bane.inside].filter((c) => !bane.waterAt(c.x, c.y)).sort((a, b) => b.far - a.far);
   const exit = far[Math.floor(Math.random() * Math.min(5, far.length))];
-  bane.things.push({ type: 'portal', x: exit.x, y: exit.y, colour: 'gronn', turn: 2, to: 'uendelig', floor: floor + 1, glow: 6 });
+  bane.things.push({ type: 'portal', x: exit.x, y: exit.y, colour: 'gronn', turn: 2, to: 'uendelig', floor: floor + 1, seed, glow: 6 });
   const free = shuffled(bane.inside.filter((c) => c.far >= AWAY && Math.hypot(c.x - exit.x, c.y - exit.y) > 1.5));
   for (const kind of DEEPER.floors[Math.min(floor, DEEPER.floors.length) - 1]) bane.things.push({ type: 'monster', kind, ...pick(free.splice(0, 1)[0]) });
   for (const sound of sounds) bane.things.push({ type: 'lyd', sound, ...pick(free.splice(0, 1)[0]) });
@@ -52,7 +62,7 @@ export async function map(portal = null) {
   const gold = hidden[Math.floor(Math.random() * hidden.length)] ?? free[0];
   const bunches = shuffled(free.filter((c) => c !== gold)).slice(0, DEEPER.bunches(floor));
   bane.fruit = [...bunches.flatMap((c) => bunch(centre(c))), { ...flat(centre(gold)), gold: true }];
-  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { calm: DEEPER.calm(floor), rush: 0.35, scent: 2, restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
+  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', shared: `uendelig:${seed}:${floor}`, seed, level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { calm: DEEPER.calm(floor), rush: 0.35, scent: 2, restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
   dress(bane, { goal: exit, arrows: DEEPER.arrows(floor) });
   bane.settings = { ...bane.settings, ...settings, darkness: Math.min(0.42, settings.darkness + 0.02 * floor), surprises: floor > 3 ? 2 : 1, danger: 0 };
   bane.chapter = (quest) => new Endless(quest);
@@ -70,18 +80,56 @@ function bunch({ x, z }) {
 
 const points = ({ time, cleared, fruit }) => Math.floor(time) + DEEPER.points.floor * cleared + fruit;
 
+// Vennene i de samme gangene. Klokka, livene og poengene er felles, og når en av dere går ned, kommer resten etter. Se kampnett.js.
+class HallNet extends FightNet {
+  constructor(chapter) { super(chapter, { alike: (g) => HERE.test(g) }); }
+
+  update(delta) {
+    super.update(delta);
+    const { game, chapter } = this;
+    const { target } = game.travelling ?? {};
+    if (target?.to === 'uendelig' && target.floor > chapter.floor && !this.told) { this.told = true; if (this.company) this.tell('ned', { e: target.floor }); }
+    if (!this.down || game.trip || game.travelling || game.scare || game.light || chapter.over) return;
+    if ((this.down.left -= delta) > 0) return;
+    const { floor } = this.down;
+    this.down = null;
+    game.startTrip('kart', { ...game.bane.den, to: 'uendelig', floor, seed: game.bane.seed, turn: 0 });
+  }
+
+  // En av de andre er på vei ned, eller alt der.
+  below(pal, floor) {
+    const { chapter, game } = this;
+    if (this.down || game.travelling || !Number.isInteger(floor) || floor <= chapter.floor || floor > 999) return;
+    this.down = { floor, left: FOLLOWS };
+    if (!game.trip) game.say(`${pal.name} found the portal!\nDown you go.`, FOLLOWS);
+  }
+
+  met(p, d) {
+    super.met(p, d);
+    const [, seed, floor] = HERE.exec(d.g) ?? [];
+    if (Number(seed) === this.game.bane.seed) this.below(p, Number(floor));
+  }
+
+  heard(d, seat, pal) {
+    if (d.a === 'ned') this.below(pal, d.e);
+    else if (d.a === 'banan') this.chapter.gathered(d.i);
+    else super.heard(d, seat, pal);
+  }
+}
+
 export class Endless {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
     Object.assign(this, { game, bane, floor: bane.level, nose: 0, over: false });
     // Livene, evnene, klokka og poengene følger deg nedover. Bare den første etasjen begynner på nytt.
-    if (this.floor === 1 || !quest.aside) {
+    const begins = this.floor === 1 || !quest.aside;
+    if (begins) {
       setAside(quest);
       quest.lives = livesIn('uendelig', livesOf);
       this.before = quest.reached; // så langt kom du forrige gang
       quest.reached = null;
-      quest.run = { left: DEEPER.time, time: 0, cleared: 0, fruit: 0 };
+      quest.run = { left: DEEPER.time, time: 0, cleared: this.floor - 1, fruit: 0 };
     } else {
       this.bonus = DEEPER.bonus(this.floor);
       quest.run.left += this.bonus;
@@ -101,6 +149,11 @@ export class Endless {
     if (first && free.length) quest.addItem('evne', first, shuffled(free)[0]);
     if (second && this.floor % LUCKY === 0 && quest.lives < MOST) quest.addItem('liv', second);
     this.pals = new Explorers(this);
+    this.net = new HallNet(this);
+    if (begins) this.net.start(quest.lives);
+    else { this.net.counted = this.run.counted; this.net.count(quest.lives); }
+    this.run.counted = this.net.counted;
+    game.together.convoy.deeper(this.floor, bane.seed);
     if (this.floor === 1) openList('uendelig');
     beat('uendelig', { floor: this.floor });
   }
@@ -135,8 +188,9 @@ export class Endless {
   update(delta) {
     const { game, run } = this;
     const { head } = game;
-    if (!game.trip && !game.scare && !this.over) this.tick(delta);
-    this.curtains.update(delta, [head, ...game.hunters, ...this.pals.walkers], game.sound);
+    this.pals.apart(this.net.peers.size > 0 || this.net.asking);
+    if ((!game.trip && !game.scare || this.net.company) && !this.over) this.tick(delta);
+    this.curtains.update(delta, [head, ...game.hunters, ...this.pals.walkers, ...this.net.pals], game.sound);
     this.pals.update(delta);
     for (const b of this.bananas.update(delta, head, Object.values(game.hands()).map((h) => h.position))) this.pick(b);
     this.marks.update(delta);
@@ -146,7 +200,7 @@ export class Endless {
     // Alle livene er brukt. Nå begynner det på øverste etasje igjen.
     this.over = false;
     this.quest.reached = { floor: this.floor, score: points(run) };
-    game.startTrip('kart', { ...this.bane.den, to: 'uendelig', floor: 1, turn: 0 });
+    game.startTrip('kart', { ...this.bane.den, to: 'uendelig', floor: 1, seed: same(this.bane.seed, newSeed), turn: 0 });
   }
 
   tick(delta) {
@@ -161,15 +215,59 @@ export class Endless {
     run.time += before - run.left;
     if (run.left < SHORT && Math.ceil(run.left) !== Math.ceil(before)) { game.sound.once('knapp'); game.shudder?.(0.2 + 0.04 * (SHORT - run.left), 40); }
     if (run.left <= 0) {
-      // Nå har du bare ett liv å gå på. Rekker du portalen, får du de andre tilbake.
-      run.lives = this.quest.lives;
-      this.quest.lives = 1;
-      game.sound.once('alarm');
-      game.shudder?.(0.9, 500);
-      game.say('Time is up!\nRUN to the portal!', 4);
+      if (this.net.follows) run.left = 0.01; // den som leder, sier fra når tiden er ute
+      else this.end(this.quest.lives);
       return;
     }
     this.prowl(delta);
+  }
+
+  // Tiden er ute. Nå har du bare ett liv å gå på. Rekker du portalen, får du de andre tilbake.
+  end(lives) {
+    const { game, run } = this;
+    Object.assign(run, { left: 0, lives });
+    this.net.count(1);
+    game.sound.once('alarm');
+    game.shudder?.(0.9, 500);
+    game.say('Time is up!\nRUN to the portal!', 4);
+  }
+
+  // --- Med venner over nett ---
+
+  get ready() { return true; }
+
+  get standing() {
+    const { left, time, cleared, fruit, lives } = this.run;
+    return { v: Math.round(left * 100) / 100, t: Math.round(time * 10) / 10, c: cleared, f: fruit, r: lives ?? null, b: this.bananas.list.flatMap((b, i) => (b.taken ? [i] : [])) };
+  }
+
+  // Det lederen sier.
+  stands(d) {
+    const { run } = this;
+    const left = number(d.v, 0, 1e4);
+    Object.assign(run, { time: number(d.t, 0, 1e5), cleared: number(d.c, 0, 999), fruit: Math.max(run.fruit, number(d.f, 0, 1e5)) });
+    if (Array.isArray(d.b)) for (const i of d.b) this.bananas.gone(i);
+    if (left > 0) { run.left = left; run.lives = null; } else if (!this.late) this.end(number(d.r, 1, 99));
+  }
+
+  // En av de andre fant en banan. Den er deres alle sammen.
+  gathered(i) {
+    const b = this.bananas.gone(i);
+    if (!b) return;
+    const worth = b.gold ? DEEPER.points.gold : DEEPER.points.banana;
+    this.run.fruit += worth;
+    this.marks.show(b.at, `+${worth}`, b.gold ? '#ffd84a' : '#ffe9a0', this.game.head, { big: b.gold ? 1.3 : 0.8 });
+    if (b.gold) this.game.say('The golden coconut!', 2.5);
+  }
+
+  // Det ekstra livet ble tatt. Det var til dere alle.
+  gained() { for (const item of this.quest.items) if (item.kind === 'liv' && !item.taken) { item.taken = true; item.mesh.visible = item.halo.visible = false; } }
+
+  // Livene er brukt opp.
+  defeated() {
+    if (this.over) return;
+    this.over = true;
+    this.game.loseSkills();
   }
 
   // Med jevne mellomrom får ett av dem teften av deg og går dit du er. Jo dypere du er, jo oftere skjer det, og jo kortere hviler de.
@@ -191,6 +289,7 @@ export class Endless {
     const { game, run } = this;
     const worth = b.gold ? DEEPER.points.gold : DEEPER.points.banana;
     run.fruit += worth;
+    if (this.net.company) this.net.tell('banan', { i: this.bananas.list.indexOf(b) });
     // Tar du flere på rad, stiger tonen.
     this.row = performance.now() - (this.last ?? 0) < 1800 ? Math.min(7, (this.row ?? 0) + 1) : 0;
     this.last = performance.now();
@@ -203,12 +302,10 @@ export class Endless {
 
   // Et monster tok deg. Du begynner på etasjen igjen til livene er brukt opp, men klokka spoles ikke tilbake.
   lose() {
-    const { game, quest } = this;
+    const { quest } = this;
     quest.lives--;
     this.nose = 0;
-    if (quest.lives > 0) return;
-    this.over = true;
-    game.loseSkills();
+    if (quest.lives <= 0 && !this.net.company) this.defeated(); // med venner er det lederen som sier når det er slutt
   }
 
   reset() {}
@@ -220,6 +317,7 @@ export class Endless {
       beat('uendelig', { score: this.score });
       enter('uendelig', { floor: this.floor, score: this.score });
     }
+    this.net.dispose();
     this.pals.dispose();
     this.curtains.dispose();
     this.bananas.dispose();

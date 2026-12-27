@@ -44,7 +44,7 @@ export class Convoy {
   }
 
   // Dere er kommet til en ny etasje.
-  deeper(floor) { if (this.round) this.round = { ...this.round, floor }; }
+  deeper(floor, seed) { if (this.round) this.round = { ...this.round, floor, seed }; }
 
   tell(a) {
     const { mode, picks, level: l, ground, seed, floor } = this.round;

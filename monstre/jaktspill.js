@@ -375,7 +375,7 @@ export class HuntGame extends FightGame {
   restart(x, z) {
     for (const eel of this.eels) eel.reset({ x, z });
     if (!this.arena) {
-      for (const m of this.monsters) { m.grit = this.grit; m.restart(x, z, this.night); }
+      for (const m of this.monsters) if (!m.twin) { m.grit = this.grit; m.restart(x, z, this.night); }
       this.bears?.reset();
       // Ruinbyen og øya har sine egne fiender, se verden/ruinkapittel.js. Der får ikke dette monsteret være med.
       // Spillmodusene i gangene har prowled, for der er det de vanlige monstrene som går rundt.

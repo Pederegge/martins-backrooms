@@ -215,6 +215,9 @@ export class FightNet extends Fellowship {
     this.count(base + this.pals.length);
   }
 
+  // Hvem som alt har gitt et liv til laget, også når det er en annen som leder.
+  remember() { for (const p of this.pals) this.counted.add(p.seat); }
+
   count(lives) { this.lives = this.chapter.quest.lives = lives; this.stated = 0; }
 
   enlist() {
@@ -261,7 +264,7 @@ export class FightNet extends Fellowship {
       const change = number(d.d, -5, 5, 0);
       this.lives = quest.lives = Math.max(0, quest.lives + change);
       if (change < 0 && quest.lives > 0) game.say(`${pal.name} got caught!\n${quest.lives} ${quest.lives > 1 ? 'lives' : 'life'} left`, 3);
-      if (change < 0) chapter.lost?.();
+      if (change < 0) chapter.lost?.(); else chapter.gained?.();
       if (this.leads) { this.stated = 0; if (quest.lives <= 0) this.ends(); }
       return;
     }
@@ -365,6 +368,7 @@ export class FightNet extends Fellowship {
     this.mine = Math.max(0, this.mine - delta);
     if (this.twins.length !== game.monsters.length || this.twins[0]?.m !== game.monsters[0]) this.twins = game.monsters.map((m, i) => new Twin(this, m, i));
     this.counting();
+    if (this.follows) this.remember();
     if (!this.company) { for (const t of this.twins) if (t.owner !== null) { if (t.on) t.own(); t.owner = null; t.given = false; } return; }
     for (const t of this.twins) {
       t.heard += delta;
@@ -391,6 +395,7 @@ export class FightNet extends Fellowship {
     if (this.arena && !t.given && m.sunk > 0) return; // på vei opp
     const first = !t.given;
     t.given = true;
+    if (!this.arena && this.game.scare) return; // det som tok deg, går et stykke unna etterpå, akkurat som når du er alene
     if (!this.fit) { const to = this.best(m, false); if (to !== null && !(first && m.sunk > 0)) this.give(t, to); return; }
     if (first) { const to = this.best(m, true); if (to !== null && to !== this.seat) this.give(t, to); return; }
     if (m.attack || m.opened > 0 || m.roar > 0 || m.hunter.stun > 0) return;

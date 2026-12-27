@@ -221,6 +221,7 @@ export class Explorers extends Squad {
     const { head } = game;
     for (const m of game.monsters) {
       const { hunter, prey } = m;
+      if (m.twin) continue; // en venn over nett har det
       if (prey) {
         const b = prey.mate;
         Object.assign(prey.at, { x: b.x, z: b.z, hidden: b.safe || b.state === 'ute', running: b.pace > 1.8 });
@@ -257,7 +258,9 @@ export class Explorers extends Squad {
   }
 
   dispose() {
-    for (const m of this.game.monsters ?? []) m.prey = null;
+    this.calm();
     super.dispose();
   }
+
+  calm() { for (const m of this.game.monsters ?? []) if (!m.twin) m.prey = null; }
 }
