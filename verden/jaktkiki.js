@@ -10,8 +10,8 @@ import { gap } from './smaatt.js';
 import { stepsFrom } from './steder.js';
 
 const DOOR = 3.4;             // så nær døra, i meter, er du når det begynner
-const [AHEAD, WAITS] = [4.4, 6.4]; // så langt foran deg løper han, og så langt foran stopper han og venter
-const [FAST, TOP, SLOW] = [3.9, 9, 1.6]; // meter i sekundet: som du løper, det meste han klarer, og når han er godt foran
+const [AHEAD, WAITS] = [4.2, 9]; // så langt foran deg løper han, og så langt foran stopper han og venter
+const [FAST, TOP, SLOW] = [4.6, 9, 2.4]; // meter i sekundet: når du løper rett bak, det meste han klarer, og når han er godt foran og du skal få ta ham igjen
 const CROWDS = 0.4;           // kommer du opp på siden av ham eller forbi, stopper han. Han løper aldri etter deg
 const [SKIPS, FURTHER] = [3.2, 14]; // og når han er ute av syne, står han så langt foran deg igjen, bak et hjørne om det finnes
 const GIVES = 5;              // står du stille så lenge, viser Mango vei i stedet
@@ -28,6 +28,9 @@ const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const [ROOM, BAD, TIGHT] = [0.38, 9, 4]; // plassen du trenger, og hvor mange ruters omvei det er verdt å slippe et møbel midt i ruta, eller i veien mellom to
 const WET = 40;                // og så mye omvei det er verdt å slippe vannet
 const STUCK = 2.5;            // står du fast så lenge, stopper ikke møblene deg de neste meterne
+const [WIDE, CUTS] = [0.42, 1.5]; // så bredt må det være der han løper rett fram, og så langt før hjørnet begynner han å svinge
+const STEP = 0.2;             // meter mellom punktene på veien
+const [STRIDE, LEANS] = [1.25, 0.16]; // meter per steg, og så mye han legger seg inn i svingen
 const middle = (n) => (n + 0.5) * CELL;
 
 // Hvor langt det er til porten fra hver rute når du helst vil slippe møblene.
@@ -111,7 +114,52 @@ export class Chase extends Taken {
       }
       path.push(b);
     }
-    return path.length > 1 ? path : null;
+    return path.length > 1 ? this.smoother(path) : null;
+  }
+
+  // Er det fritt rett fram fra a til b, også for skuldrene hans?
+  clear(a, b) {
+    const { bane } = this.quest;
+    const far = gap(a, b);
+    if (far < 0.01) return true;
+    const [sx, sz] = [(WIDE * (b.z - a.z)) / far, (-WIDE * (b.x - a.x)) / far];
+    for (const s of [-1, 0, 1]) if (bane.wallsBetween(a.x + s * sx, a.z + s * sz, b.x + s * sx, b.z + s * sz)) return false;
+    if (bane.furniture && !bane.furniture.clear(a.x, a.z, b.x, b.z, 0.34)) return false;
+    for (let t = 0; t <= far; t += 0.4) {
+      const [x, y] = [a.x + ((b.x - a.x) * t) / far, a.z + ((b.z - a.z) * t) / far].map((n) => Math.floor(n / CELL));
+      if (!bane.floorAt(x, y) || bane.holeAt?.(x, y) || bane.water[cellIndex(x, y)] || !this.roads.far.has(cellIndex(x, y))) return false;
+    }
+    return true;
+  }
+
+  // Midten av rutene gir en vei i sikksakk. Her går den rett fram så langt det er fritt, og i en bue rundt hvert hjørne.
+  smoother(path) {
+    const goal = path.length - 1 - LAST; // siste stykket fram til porten går som før
+    const straight = [path[0]];
+    for (let i = 0; i < goal;) {
+      let next = i + 1;
+      for (let j = Math.min(goal, i + 14); j > next; j--) if (this.clear(path[i], path[j])) { next = j; break; }
+      straight.push(path[i = next]);
+    }
+    const out = [straight[0]];
+    const line = (to) => { const from = out.at(-1); const n = Math.max(1, Math.ceil(gap(from, to) / STEP)); for (let i = 1; i <= n; i++) out.push(V(0, 0, 0).lerpVectors(from, to, i / n)); };
+    for (let i = 1; i < straight.length; i++) {
+      const [a, b, c] = [straight[i - 1], straight[i], straight[i + 1]];
+      if (!c) { line(b); break; }
+      let cut = Math.min(CUTS, gap(a, b) / 2, gap(b, c) / 2);
+      let bend = null;
+      for (; cut > 0.25 && !bend; cut *= 0.7) {
+        const [p, q] = [V(0, 0, 0).lerpVectors(b, a, cut / gap(a, b)), V(0, 0, 0).lerpVectors(b, c, cut / gap(b, c))];
+        const arc = new THREE.QuadraticBezierCurve3(p, b, q).getPoints(Math.max(4, Math.ceil((2 * cut) / STEP)));
+        if (arc.every((at, n) => !n || this.clear(arc[n - 1], at))) bend = arc;
+      }
+      if (!bend) { line(b); continue; }
+      line(bend[0]);
+      out.push(...bend.slice(1));
+    }
+    this.reaches = out.length - 1;
+    for (const p of path.slice(goal + 1)) out.push(p);
+    return out;
   }
 
   // Lag veien på nytt fra der du er, og sett ham så langt fram som du kan se.
@@ -140,18 +188,18 @@ export class Chase extends Taken {
     return true;
   }
 
-  get end() { return this.marks[this.marks.length - 1 - LAST]; }
+  get end() { return this.marks[this.reaches]; }
 
   // Møblene stopper deg igjen.
   firm() { const { furniture } = this.quest.bane; if (furniture) furniture.soft = false; this.eased = 0; }
 
   dispose() { this.firm(); super.dispose(); }
 
-  // Punktet s meter ut på veien, og retningen der. Hjørnene er rundet.
+  // Punktet s meter ut på veien.
   on(s) {
     const { path, marks } = this;
-    let i = 1;
-    while (i < marks.length - 1 && marks[i] < s) i++;
+    let [i, high] = [1, marks.length - 1];
+    while (i < high) { const mid = (i + high) >> 1; if (marks[mid] < s) i = mid + 1; else high = mid; }
     const t = Math.min(1, Math.max(0, (s - marks[i - 1]) / (marks[i] - marks[i - 1] || 1)));
     return V(0, 0, 0).lerpVectors(path[i - 1], path[i], t);
   }
@@ -202,9 +250,11 @@ export class Chase extends Taken {
     const ahead = this.s - this.you;
     const near = gap(head, this.gate);
     const last = this.s >= this.end;
-    let wants = ahead > WAITS ? 0 : THREE.MathUtils.clamp(FAST + (AHEAD - ahead) * 1.7, SLOW, TOP);
+    // Han holder den samme farten som deg, så han verken drar fra deg eller stopper og går om hverandre.
+    if (delta > 0) this.yours = (this.yours ?? FAST) + (THREE.MathUtils.clamp((this.you - was) / delta, 0, TOP) - (this.yours ?? FAST)) * Math.min(1, delta * 1.5);
+    let wants = ahead > WAITS ? 0 : THREE.MathUtils.clamp(this.yours + (AHEAD - ahead) * 1.5, ahead < AHEAD + 1.5 ? SLOW : 0, TOP);
     if (last || ahead < CROWDS) wants = 0; // du er kommet opp på siden av ham eller forbi
-    this.speed += (wants - this.speed) * Math.min(1, delta * 6);
+    this.speed += (wants - this.speed) * Math.min(1, delta * 4);
     this.s = Math.min(this.end, this.s + this.speed * delta);
     if (last && near < WAITS && !quest.bane.wallsBetween(head.x, head.z, this.gate.x, this.gate.z)) { this.leap(); return; }
     this.place(delta);
@@ -223,15 +273,31 @@ export class Chase extends Taken {
   // Der han er nå. Kroppen følger veien, og hun henger bak ham.
   place(delta) {
     const { quest: { bane } } = this;
-    const [p, on] = [this.on(this.s), this.on(this.s + 0.9)];
+    const [p, on] = [this.on(this.s), this.on(this.s + 0.7)];
     const way = Math.atan2(on.x - p.x, on.z - p.z);
-    if (gap(p, on) > 0.05) this.way = this.way === undefined ? way : this.way + Math.atan2(Math.sin(way - this.way), Math.cos(way - this.way)) * Math.min(1, delta * 8);
+    const was = this.way ?? way;
+    if (gap(p, on) > 0.05) this.way = was + Math.atan2(Math.sin(way - was), Math.cos(way - was)) * Math.min(1, delta * 10);
+    // Han legger seg inn i svingen og framover i farten, og kroppen går opp og ned i takt med stegene.
+    const turns = delta ? ((this.way ?? was) - was) / delta : 0;
+    this.lean = (this.lean ?? 0) + (THREE.MathUtils.clamp(-turns * 0.05 * this.speed / FAST, -LEANS, LEANS) - (this.lean ?? 0)) * Math.min(1, delta * 6);
+    this.stride = (this.stride ?? 0) + (delta * this.speed) / STRIDE;
     const deep = bane.depthAt(Math.floor(p.x / CELL), Math.floor(p.z / CELL));
     this.sunk = (this.sunk ?? 0) + (Math.min(deep, 0.9) - (this.sunk ?? 0)) * Math.min(1, delta * 9); // må han uti, vasser han
     this.gate = p.setY(bane.groundAt(p.x, p.z) - this.sunk);
     this.out = { x: -Math.sin(this.way ?? 0), z: -Math.cos(this.way ?? 0) };
     this.far = 0;
     if (this.speed > 0.5) this.guard.play('Jakt', { speed: Math.max(0.6, this.speed / 2.6) }); else this.guard.play('Stå');
+  }
+
+  pose(delta, head) {
+    super.pose(delta, head);
+    if (!this.flees) return;
+    const { guard: { root }, kiki, stride, lean, speed } = this;
+    const much = Math.min(1, speed / FAST);
+    const up = 0.05 * much * Math.abs(Math.sin(Math.PI * stride));
+    root.position.y += up;
+    root.rotation.set(0.12 * much, root.rotation.y, lean, 'YXZ');
+    kiki.root.position.y += up;
   }
 
   sounds(delta) {
