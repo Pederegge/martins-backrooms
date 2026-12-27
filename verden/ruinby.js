@@ -415,6 +415,18 @@ function theWall(pile, iron) {
     const n = Math.max(1, Math.round(long / 8));
     const across = Math.abs(bx - ax) > Math.abs(bz - az);
     const box = (x, y, z, l, h, deep, tone, skew, seed) => into.box([x, y, z], across ? [l, h, deep] : [deep, h, l], { tint: [tone, tone * 0.97, tone * 0.92], under: y > 10, skew, seed, scale: 0.1 });
+    // Øverst er muren skutt i stykker, så den ikke slutter med en rett strek mot himmelen. Et stykke er borte her og der, og noen steder står det bare en tann igjen.
+    const bite = (x, z) => { const a = (across ? x : z) + (across ? 0 : x); const big = Math.max(0, roll(Math.floor(a / 11) + 3.3) - 0.35) * 8; return big * (0.45 + 0.55 * roll(a * 1.7)) + 0.9 * roll(a * 3.1 + 1); };
+    const crumbled = (i, x, z, l, low, top) => {
+      const many = 5;
+      for (let j = 0; j < many; j++) {
+        const o = ((j + 0.5) / many - 0.5) * l;
+        const [px, pz] = across ? [x + o, z] : [x, z + o];
+        const up = top - Math.min(bite(px, pz), (top - low) * 0.8);
+        box(px, (low + up) / 2, pz, l / many + 0.05, up - low, 2.9, 0.84 + 0.13 * roll(i * 3 + 14 + ax + az), 0.06, i * 5 + j);
+        if (up > top - 0.6) box(px, up - 0.3, pz, l / many + 0.1, 0.7, 3.6, 0.66, 0.05, i + j);
+      }
+    };
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n;
       const [x, z] = [ax + (bx - ax) * t, az + (bz - az) * t];
@@ -422,6 +434,7 @@ function theWall(pile, iron) {
       // Tre lag stein oppå hverandre, litt ulike i fargen.
       for (let k = 0; k < 3; k++) {
         const [low, top] = [from + ((to - from) * k) / 3, from + ((to - from) * (k + 1)) / 3];
+        if (k === 2 && !from) { crumbled(i, x, z, l, low, top); continue; }
         box(x, (low + top) / 2 - (k || from ? 0 : 0.5), z, l + 0.05, top - low + (k || from ? 0 : 1), 3.4 - 0.25 * k, 0.6 + 0.12 * k + 0.13 * roll(i * 3 + k * 7 + ax + az), 0.012, i + k);
         box(x, top - 0.35, z, l + 0.1, 0.7, 4.1 - 0.25 * k, 0.5 + 0.08 * k, 0.02, i);
       }
@@ -429,8 +442,9 @@ function theWall(pile, iron) {
       if (!from) box(ax + (bx - ax) * (i / n), high * 0.46 - 0.5, az + (bz - az) * (i / n), 1.5, high * 0.92, 4.1, 0.46 + 0.1 * roll(i + ax), 0.02, i + 9);
       if (i % 2) for (let k = 0; k < 2; k++) {
         const o = (roll(i * 5 + k + ax) - 0.5) * 6;
-        const at = across ? [x + o, high - 0.5, z] : [x, high - 0.5, z + o];
-        iron.rod(at, [at[0] + (roll(k + i) - 0.5) * 1.4, high + 2 + roll(i + k * 3), at[2] + (roll(k * 2 + i) - 0.5) * 1.4], 0.07, [0.8, 0.5, 0.35], 3);
+        const down = from ? 0 : bite(...(across ? [x + o, z] : [x, z + o]));
+        const at = across ? [x + o, high - 0.9 - down, z] : [x, high - 0.9 - down, z + o];
+        iron.rod(at, [at[0] + (roll(k + i) - 0.5) * 1.4, high + 1.4 - down + roll(i + k * 3), at[2] + (roll(k * 2 + i) - 0.5) * 1.4], 0.07, [0.8, 0.5, 0.35], 3);
       }
     }
   };
