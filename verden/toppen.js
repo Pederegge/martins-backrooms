@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { tell, hush, telling } from './fortell.js';
 import { seenTaken } from './hentet.js';
 import { embrace, waves } from './leder.js';
+import { fetchReel } from './kino.js';
 import { ArriveFilm } from './kommer.js';
 import { seatOf } from './sitteplass.js';
 import { gap } from './smaatt.js';
@@ -307,6 +308,7 @@ export class Summit extends Raid {
   }
 
   begin() {
+    if (!this.again) fetchReel('hentet');
     const { game, chapter: { top } } = this;
     this.edge = Math.max(EDGE, game.head.z + 0.6);
     this.nearest = NEAREST;

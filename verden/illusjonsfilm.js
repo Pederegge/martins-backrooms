@@ -116,7 +116,7 @@ const SHOTS = [
 export class IllusionFilm extends Cuts {
   // group er det som hører til banen, og done kalles i mørket.
   constructor(game, group, done) {
-    super(game, SHOTS, done);
+    super(game, SHOTS, done, { reel: 'illusjon' });
     this.illusion = game.world.arena.illusion;
     this.floor = game.bane.groundAt(HERE.x, HERE.z);
     this.tone = new FilmSound(game.sound);

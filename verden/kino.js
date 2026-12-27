@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 
 const DARK = 5;                          // det eneste laget du ser mens lerretet er oppe
-const [AWAY, WIDE, SHAPE] = [5, 1.36, 1920 / 804]; // meter til lerretet, hvor stor vinkel det dekker, og formatet
+const [AWAY, WIDE, SHAPE] = [5, 1.6, 1920 / 804]; // meter til lerretet, hvor stor vinkel det dekker, og formatet
 const DOWN = -0.12;                      // midten henger litt lavere enn øynene
 const [LAGS, LOST] = [0.06, 0.6];        // sekunder: så mye kan bildet være etter før det tar igjen, og når det hopper
 const STUCK = 1.2;                       // henger det etter så mange sekunder i strekk, vises den levende filmen
+const WORDS = [-0.9, -0.6];              // teksten står nederst på lerretet, i brillene og på skjerm
 const PAUSED = 300;                      // står spillet stille så mange millisekunder, gjør opptaket det også
 const ready = new Map();
 
@@ -67,6 +68,8 @@ export class Reel {
     for (const o of this.lit) o.traverse((c) => c.layers.enable(DARK));
     this.saw = camera.layers.mask;
     camera.layers.set(DARK);
+    this.said = game.wordsAt;
+    game.wordsAt = WORDS[inVR ? 0 : 1];
     this.seen = performance.now();
     this.watch = setInterval(() => { if (performance.now() - this.seen > PAUSED) video.pause(); }, PAUSED);
     video.currentTime = 0;
@@ -88,6 +91,7 @@ export class Reel {
     clearInterval(this.watch);
     this.video.pause();
     this.game.camera.layers.mask = this.saw;
+    this.game.wordsAt = this.said;
     for (const o of this.lit) o.traverse((c) => c.layers.disable(DARK));
     this.root.removeFromParent();
     for (const m of this.root.children) m.geometry.dispose();
