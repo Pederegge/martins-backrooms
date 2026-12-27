@@ -6,7 +6,9 @@ import { CELL } from './bane.js';
 import { Fires } from './bakkelys.js';
 import { shared } from './flater.js';
 import { sky } from './kronehimmel.js';
+import { passing } from './nattehimmel.js';
 import { air, setMood } from './ruinlys.js';
+import { THEMES } from './tema.js';
 import { HASTE, HOURS, STOPS } from './toppdogn.js';
 import { CHIME, DECKS, FIRE, MIDDLE, RISE, STAIRS } from './toppkart.js';
 import { night } from './villstoff.js';
@@ -32,7 +34,12 @@ export class Treetop {
     this.fires.off();
   }
 
-  get mood() { return { tension: 0.1, heat: 0.6, hunted: false, theme: 'tretopp' }; }
+  // Om natten er det bålmusikk her oppe. Den åpner seg når nordlyset er sterkt, og når en komet går forbi.
+  get mood() {
+    if (night.value < 0.5 || !THEMES.baal) return { tension: 0.1, heat: 0.6, hunted: false, theme: 'tretopp' };
+    const swell = 0.5 - 0.5 * Math.cos(this.chapter.time * 0.07); // rolig opp og ned på halvannet minutt
+    return { tension: 0, heat: Math.max(swell * sky.uAurora.value, passing(air.uTime.value)), hunted: false, theme: 'baal' };
+  }
 
   get lines() { return ['Above', 'the trees']; }
 
@@ -162,6 +169,7 @@ export class Treetop {
       if (clock.step === this.goal) { this.goal = this.speed = undefined; clock.time = 0; }
     }
     const [, a, b, , , , , n0, n1] = HOURS[clock.step];
+    if (clock.step !== before && clock.step === 5 && THEMES.baal) game.sound?.score?.heart?.('baal'); // hentes mens sola går ned
     const still = a === b && n0 === n1 && before === clock.step;
     if (!still) this.light();
     this.wait = (this.wait ?? 0) - delta;

@@ -278,7 +278,7 @@ export function heavens(way, many = 420) {
       attribute vec4 spot; varying vec2 vAt; varying float vKind;
       void main() {
         vec3 right = normalize(cross(spot.xyz, vec3(0.0, 1.0, 0.01))), up = cross(right, spot.xyz);
-        float size = spot.w > 0.0 ? 0.3 : 0.0045 + 0.008 * -spot.w;
+        float size = spot.w > 0.0 ? 0.3 : 0.003 + 0.006 * -spot.w + 0.02 * smoothstep(0.75, 1.0, -spot.w);
         vAt = position.xy * 2.0; vKind = spot.w;
         vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(spot.xyz + (right * position.x + up * position.y) * size, 1.0);
         gl_Position = p.xyww;
@@ -289,8 +289,12 @@ export function heavens(way, many = 420) {
         float r = length(vAt); vec3 c;
         if (vKind > 0.0) {
           float disc = smoothstep(0.36, 0.345, r), sea = smoothstep(0.42, 0.62, texture2D(uNoise, vAt * 0.42 + 0.3).r);
-          c = disc * mix(vec3(0.95, 0.95, 0.86), vec3(0.6, 0.64, 0.66), sea * 0.75) * (1.0 - 0.35 * r / 0.36) + vec3(0.2, 0.28, 0.4) * pow(max(0.0, 1.0 - r), 2.5) * (1.0 - disc);
-        } else c = mix(vec3(0.8, 0.88, 1.0), vec3(1.0, 0.85, 0.65), fract(vKind * 17.0)) * smoothstep(1.0, 0.1, r) * (0.35 - vKind * 0.75) * (0.85 + 0.15 * sin(uTime * 2.0 + vKind * 400.0));
+          c = disc * mix(vec3(0.4, 0.4, 0.34), vec3(0.1, 0.13, 0.17), sea * 0.9) * (1.0 - 0.35 * r / 0.36) + vec3(0.2, 0.28, 0.4) * pow(max(0.0, 1.0 - r), 2.5) * (1.0 - disc);
+        } else {
+          // De fleste er små prikker. De aller sterkeste har en liten kjerne med stråler.
+          float big = smoothstep(0.75, 1.0, -vKind), rays = max(0.0, 1.0 - 14.0 * min(abs(vAt.x), abs(vAt.y))) * (1.0 - r);
+          c = mix(vec3(0.62, 0.78, 1.0), vec3(1.0, 0.76, 0.5), fract(vKind * 17.0)) * (mix(smoothstep(1.0, 0.1, r), 1.3 * exp(-r * r * 40.0) + 0.7 * max(rays, 0.0), big)) * (0.4 - vKind * 0.75) * (0.8 + 0.2 * sin(uTime * 2.0 + vKind * 400.0));
+        }
         gl_FragColor = vec4(c * uNight * uDim, 1.0);
         #include <colorspace_fragment>
       }`,

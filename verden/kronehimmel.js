@@ -208,8 +208,9 @@ export function heaven() {
         float a = atan(w.x, -w.z), fold = texture2D(uNoise, vec2(a * 0.21 + k + uTime * 0.0021, k * 0.7 + uTime * 0.0013)).r - 0.5;
         float foot = 0.2 + 0.13 * k + 0.62 * fold, up = w.y - foot;
         float ray = texture2D(uNoise, vec2(a * 1.6 + fold * 1.5 + uTime * 0.004, 0.2 + k)).g;
-        float much = smoothstep(0.0, 0.035, up) * exp(-max(up, 0.0) * (5.5 - 3.5 * ray)) * smoothstep(0.28, 0.7, ray) * smoothstep(1.9, 0.7, abs(a + 0.1));
-        return mix(vec3(0.05, 0.62, 0.3), vec3(0.4, 0.12, 0.62), smoothstep(0.05, 0.42, up)) * much;
+        float much = smoothstep(0.0, 0.035, up) * exp(-max(up, 0.0) * (5.5 - 3.5 * ray)) * smoothstep(0.28, 0.7, ray) * smoothstep(2.9, 1.1, abs(a + 0.1));
+        vec3 hue = mix(vec3(0.05, 0.66, 0.34), vec3(0.42, 0.12, 0.7), smoothstep(0.05, 0.42, up));
+        return (hue + vec3(0.75, 0.1, 0.35) * smoothstep(0.05, 0.0, up)) * much * (0.75 + 0.5 * k + 0.35 * sin(uTime * 0.21 + a * 3.0 + k * 9.0));
       }
       void main() {
         vec3 w = normalize(vWay);
@@ -225,6 +226,10 @@ export function heaven() {
           float dark = smoothstep(0.42, 0.66, dust.g * 0.6 + fine.r * 0.4) * exp(-off * off * 70.0);
           vec3 milk = mix(vec3(0.1, 0.13, 0.25), vec3(0.3, 0.2, 0.26), exp(-off * off * 60.0)) * band * (1.0 - 0.8 * dark);
           c += milk * uNight * smoothstep(-0.02, 0.3, w.y);
+          // Tåker av gass i rosa, blått og grønt, langs Melkeveien og litt utenfor.
+          vec4 gas = texture2D(uNoise, w.xz * 0.34 / (1.0 + 0.55 * w.y) + 0.17);
+          float cloud = smoothstep(0.44, 0.72, gas.r * 0.7 + fine.r * 0.3) * (0.3 + 0.7 * exp(-off * off * 5.0));
+          c += mix(mix(vec3(0.5, 0.07, 0.32), vec3(0.06, 0.2, 0.62), smoothstep(0.38, 0.6, gas.g)), vec3(0.04, 0.4, 0.38), smoothstep(0.5, 0.66, gas.b)) * cloud * 0.42 * uNight * smoothstep(0.05, 0.4, w.y);
           if (uAurora > 0.01 && w.y > 0.0) c += (curtain(w, 0.0) + 0.7 * curtain(w, 0.55)) * uAurora;
           // Et stjerneskudd hvert niende sekund, et nytt sted hver gang.
           float turn = floor(uTime / 9.0), t = fract(uTime / 9.0) * 9.0;

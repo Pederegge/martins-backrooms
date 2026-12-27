@@ -14,6 +14,7 @@ import { leaf } from './tretopp.js';
 import { TOWER } from './villferd.js';
 import { bush, planks } from './villbygg.js';
 import { fireflies, heavens } from './villstoff.js';
+import { wonders } from './nattehimmel.js';
 
 const SHIFT = new THREE.Vector3(-4, 20, -10); // så langt landskapet i kronehimmel.js flyttes for å passe hit
 
@@ -639,7 +640,8 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   below.add(under.wood.mesh(mats.wood), under.green.mesh(mats.leaf));
   const flies = fireflies(120, 30);
   flies.material.vertexShader = flies.material.vertexShader.replace('0.3 + 3.2 * seed.y * seed.y', '-3.0 + 7.5 * seed.y');
-  const stars = heavens(MOON, 1300);
+  const stars = heavens(MOON, 1800);
+  const planets = wonders();
   const pollen = falling(140, { speed: 0.1, wide: 18, size: 0.022, tint: [1, 0.92, 0.7], alpha: 0.75, wind: [1.1, 0.3] });
   const spots = [...DECKS.map(([x0, , z0, z1, h], n) => [x0 + 0.8, h, z0 + (z1 - z0) * roll(n + 3)]), ...Array.from({ length: 30 }, (_, i) => { const a = i * 2.4; const r = 6 + 24 * roll(i * 3); const [x, z] = [56 + Math.sin(a) * r, 40 + Math.cos(a) * r]; return [x, Math.max(sea(x, z), 30) + 0.4, z]; })];
   const { x: px, z: pz } = PAVILION;
@@ -648,7 +650,7 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   const flutter = butterflies(spots, 4);
   const birds = new Parrots(beasts, DECKS.flatMap(([x0, x1, z0, z1, h], n) => (n === 4 ? [] : [[x0 + 0.12, h + 0.93, z0 + 0.12], [x1 - 0.12, h + 0.93, z1 - 0.12]])), 8);
   const sets = [[(c) => c.far < 26, 2], [(c) => c.far >= 26 && c.far < 78, 1]];
-  group.add(country(98), lake(), farFalls(), ...sets.flatMap(([f, detail]) => sliced(list.filter(f), (l) => crowns(l, detail))), crowns(list.filter((c) => c.far >= 78), 0), ...meshes, ...sliced(list.filter((c) => c.far < 78), (l) => fluff(l, leaves)), birds.group, flutter, flock(), flies, pollen, adrift(), deep(), gloom(), heaven(), stars);
+  group.add(country(98), lake(), farFalls(), ...sets.flatMap(([f, detail]) => sliced(list.filter(f), (l) => crowns(l, detail))), crowns(list.filter((c) => c.far >= 78), 0), ...meshes, ...sliced(list.filter((c) => c.far < 78), (l) => fluff(l, leaves)), birds.group, flutter, flock(), flies, pollen, adrift(), deep(), gloom(), heaven(), stars, planets);
   const rise = takeoff();
   group.add(rise);
   const pipes = chimes(group, mats);
@@ -657,7 +659,7 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   always.add(bits.mesh);
   group.visible = false;
   return {
-    group, always, below, shade, bits, rise, lit, pipes, shift: SHIFT, daily: [pollen, flutter, birds.group], nightly: [flies, stars],
+    group, always, below, shade, bits, rise, lit, pipes, shift: SHIFT, daily: [pollen, flutter, birds.group], nightly: [flies, stars, planets],
     update(delta, time, game) { if (birds.group.visible) birds.update(delta, game); flies.material.uniforms.uLow.value = game.low; },
     dispose() { shade.dispose(); },
   };
