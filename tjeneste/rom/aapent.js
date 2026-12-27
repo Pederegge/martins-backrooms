@@ -66,12 +66,22 @@ export class Minute {
 }
 
 const LIST = { h: 7, l: 9, r: 9 };
+// Det spilleren holder: 11 tall for hver ting. Slag, hvor den sitter, en ekstra verdi, størrelse, plass (3) og retning (4). Ingen kan fylle rommet med noe enormt.
+const [THING, THINGS, BIG, AWAY] = [11, 4, 4, 3];
+function cleanHeld(list) {
+  if (!Array.isArray(list) || !list.length || list.length % THING || list.length > THING * THINGS || !list.every(Number.isFinite)) return null;
+  for (let i = 0; i < list.length; i += THING) if (![0, 1, 2].includes(list[i + 1]) || Math.abs(list[i + 3]) > BIG || list.slice(i + 4, i + 7).some((v) => Math.abs(v) > AWAY)) return null;
+  return list;
+}
+
 // Plasseringen til en spiller, bygget på nytt, så ingenting annet enn tall slipper gjennom til fremmede.
 export function cleanPose(m) {
   const out = { t: 'p' };
   for (const [key, n] of Object.entries(LIST)) if (Array.isArray(m[key]) && m[key].length === n && m[key].every(Number.isFinite)) out[key] = m[key];
   for (const key of ['n', 'g', 's', 'v']) if (Number.isFinite(m[key])) out[key] = m[key];
   if (typeof m.k === 'string' && /^[\w:.-]{1,40}$/.test(m.k)) out.k = m.k;
+  const held = cleanHeld(m.b);
+  if (held) out.b = held;
   return out.h ? out : null;
 }
 
