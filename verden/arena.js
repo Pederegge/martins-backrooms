@@ -52,8 +52,28 @@ function along(d) {
   return out;
 }
 
+// Hvor langt det er herfra til muren rundt sanden, i meter. Under null er inne i muren.
+export function toWall(x, z) {
+  const [a, b] = [Math.abs(x - MIDDLE), Math.abs(z - MIDDLE)];
+  return Math.min(FLAT - a, FLAT - b, SLANT - (a + b) / Math.SQRT2);
+}
+
+// Holder et sted minst r meter fra muren. at er noe med x og z. Svarer ja når det måtte flyttes.
+export function fence(at, r) {
+  const [x, z] = [at.x - MIDDLE, at.z - MIDDLE];
+  if (toWall(at.x, at.z) >= r) return false;
+  const edge = FLAT - r;
+  let [a, b] = [Math.min(Math.abs(x), edge), Math.min(Math.abs(z), edge)];
+  const over = (a + b - (SLANT - r) * Math.SQRT2) / 2;
+  if (over > 0) { a -= over; b -= over; }
+  at.x = MIDDLE + (x < 0 ? -a : a);
+  at.z = MIDDLE + (z < 0 ? -b : b);
+  return true;
+}
+
 export class Arena {
   constructor(bane, light) {
+    Object.assign(bane, { fence, toWall }); // fiendene holder seg på sanden, se keepOut i monster.js
     // Et ildfat på hver søyle. De lyser opp både sanden og benkene.
     this.bowls = ring(-0.55).map(([x, z]) => ({ x, z, y: 3.5 }));
     for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, key: 3.4, down: null, corners: [[0, 0]] }); // key: figurene får mer av det enn sanden, så de synes mot mørket

@@ -289,15 +289,14 @@ export class Chase extends Taken {
     if (this.speed > 0.5) this.guard.play('Bær', { speed: Math.max(0.6, this.speed / 2.6) }); else this.guard.play('Stå');
   }
 
-  pose(delta, head) {
-    super.pose(delta, head);
+  // Hvordan kroppen hans gynger. Hun ligger på skulderen hans og følger med, se carry() i bortfort.js.
+  sway() {
     if (!this.flees) return;
-    const { guard: { root }, kiki, stride, lean, speed } = this;
+    const { guard: { root }, stride, lean, speed } = this;
     const much = Math.min(1, speed / FAST);
     const up = 0.05 * much * Math.abs(Math.sin(Math.PI * stride));
     root.position.y += up;
     root.rotation.set(0.12 * much, root.rotation.y, lean, 'YXZ');
-    kiki.root.position.y += up;
   }
 
   sounds(delta) {

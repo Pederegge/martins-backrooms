@@ -643,9 +643,11 @@ export class HuntGame extends FightGame {
     this.me.figure.uniforms.uAura.value.set(0.20, 0.05, 0.008).multiplyScalar(this.effects.much.armer);
     this.me.root.visible = (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands)) && !this.quest?.chapter?.bodiless;
     this.me.pressing = this.inVR ? Object.fromEntries(['L', 'R'].filter((s) => this.arms.hands[s].touch).map((s) => [s, this.arms.hands[s].trunk || this.arms.hands[s].over ? 0.5 : 0.03])) : null;
-    this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands: this.quest?.fight?.headsman?.paws(hands) ?? hands, big: this.big, swimming: this.swims && !trip && !scare, under: this.under, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
+    const signs = this.signs?.update(this.light ? 0 : delta) ?? null; // gester på skjerm
+    this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands: this.quest?.fight?.headsman?.paws(hands) ?? signs ?? hands, big: this.big, swimming: this.swims && !trip && !scare, under: this.under, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
     if (this.inVR) this.kite.strap(this.me.forearm('L'), hands.L, this.camera, Math.sqrt(this.big));
-    this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands: this.quest?.chapter?.paws?.(hands) ?? hands, on: !trip && !scare && (this.disguised || this.cast?.on) });
+    this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands: this.quest?.chapter?.paws?.(hands) ?? hands, signs, on: !trip && !scare && (this.disguised || this.cast?.on) });
+    if (this.disguise && !this.light) this.disguise.rev(this.sound);
     this.effects.update(this.light ? 0 : delta, { skills: this.skills, head: this.head, forward: this.forward, floor: this.bane.groundAt?.(this.head.x, this.head.z) ?? 0, inVR: this.inVR, plunge: this.rushing, output: this.sound?.master, calm: Boolean(scare || trip || this.light) });
     this.wearBracelet(delta, hands);
     this.showPanel();
@@ -666,7 +668,7 @@ export class HuntGame extends FightGame {
     this.powers.update(delta, free && !this.bane.bare && !this.quest?.chapter?.pressUse, hunted);
     this.prints ??= new ClimbMarks(this);
     this.prints.update(delta, !scare && (!trip || Boolean(trip.free)) && !this.quest?.chapter?.bodiless, this.coach.teaching);
-    this.keyshow.update(this.light ? 0 : delta, hands, Boolean(scare || trip && !trip.free || this.light));
+    this.keyshow.update(delta, hands, Boolean(scare || trip && !trip.free || this.light));
     for (const [side, h] of Object.entries(hands)) this.fists[side] = h.position.clone().addScaledVector(h.direction, 0.35);
     for (const m of this.monsters) {
       m.voice.update(m.root.position, this.head, { present: m.root.visible && !this.light && !(scare && scare.time > scare.strike + DARKEN), chasing: m.hunter.state === 'jager' });
@@ -735,6 +737,7 @@ export class HuntGame extends FightGame {
       if (m.stepped) this.stepOf(m);
       if (m.hunter.state === 'jager' && !m.prey) near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
       if (!caught) continue;
+      m.voice.bite();
       if (this.skills.use('sjokk')) {
         m.shove(player.x, player.z, 2);
         m.hunter.stun = 6;

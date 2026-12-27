@@ -4,8 +4,8 @@ import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
 
 // Der de sitter, i samme rekkefølge som i FRIENDS: til siden, opp fra øynene dine, bakover og veien de er vendt, målt fra setet ditt. De er like store her som ellers.
-// Pip er minst og sitter oppe på dashbordet, Kiki sitter ved siden av deg, og Bo har fått den lille plassen som er igjen.
-const SEATS = [[0.84, -0.86, 0.02, 0.95], [-0.68, -0.66, 0, -0.5], [-0.64, -0.24, -0.96, Math.PI - 0.55]];
+// Pip er minst og sitter oppe på kanten til venstre, utenfor frontruta, Kiki sitter ved siden av deg, og Bo har fått den lille plassen som er igjen.
+const SEATS = [[0.84, -0.86, 0.02, 0.95], [-0.68, -0.66, 0, -0.5], [-0.98, -0.3, -0.62, Math.PI - 1.0]];
 // Bo kommer sist. Han klatrer inn over kanten, setter seg fast, og blir dyttet på plass når kalesjen smeller igjen. Tidene er sekunder etter at jageren kom.
 const EDGE = [0.85, 0.15, -0.95, Math.PI + 0.6];
 const STUCK = [0.6, -0.62, -0.88, Math.PI + 0.85];

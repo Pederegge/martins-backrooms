@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>APEduction has moved</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 20px; padding: 24px; text-align: center; background: #1b190f; color: #f6eecb; font: 22px/1.4 ui-rounded, system-ui, sans-serif; }
+  h1 { margin: 0; font-size: 40px; line-height: 1.1; }
+  p { margin: 0; max-width: 34em; }
+  a { border-radius: 14px; padding: 22px 36px; background: #e9cb52; color: #1b190f; font-size: 28px; font-weight: 700; text-decoration: none; }
+  a:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<h1>APEduction has moved</h1>
+<p id="text">Your progress comes with you.</p>
+<a id="go" href="https://apeduction.com/verden/">Continue</a>
+<script>
+// Tar med framgangen fra den gamle adressen til apeduction.com. Spillet i verden/ virker som før ved siden av. Tar med alt spillet har lagret i nettleseren.
+// Lagringen står etter # i adressen. Den delen sendes aldri til en tjener. Ingenting slettes her, så den gamle kan alltid hentes fram igjen.
+const NEW = new URLSearchParams(location.search).get('prov') && location.hostname === 'localhost' ? new URLSearchParams(location.search).get('prov') : 'https://apeduction.com/verden/';
+const OURS = /^(chimps|apeduction|martins-backrooms)\./; // det siste er det gamle navnet på spillet
+const SKIP = /^(apeduction|martins-backrooms)\.(siste|sistekode|kartet|valgt|vrstart|forsok|byttet|flyttet)$|\.test$|^chimps\.maaler/; // rom fra Macen, feilsøking og testdager blir igjen
+(async () => {
+  const kept = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (OURS.test(key) && !SKIP.test(key)) kept[key] = localStorage.getItem(key);
+  }
+  let link = NEW;
+  if (Object.keys(kept).length) {
+    const packed = new Response(new Blob([JSON.stringify({ v: 1, kept })]).stream().pipeThrough(new CompressionStream('gzip')));
+    const bytes = new Uint8Array(await packed.arrayBuffer());
+    let text = '';
+    for (const b of bytes) text += String.fromCharCode(b);
+    link += '#save=' + btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  } else document.getElementById('text').textContent = 'It has a new address.';
+  document.getElementById('go').href = link;
+})();
+</script>
+</body>
+</html>

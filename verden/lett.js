@@ -106,7 +106,7 @@ export const BOSSES = {
     { kind: 'kraken', name: 'The kraken', blows: 52, danger: 0.3, brood: { kind: 'kryper', first: 14, every: 10, most: 1 }, pace: { pause: 0.49, windup: 0.9, steady: 1 }, prize: 'liv' }, // se monstre/blekkampen.js
     { kind: 'bukkboss', name: 'The ram', danger: 0.38, brood: { kind: 'liten', first: 10, every: 8, most: 2 }, pace: { pause: 0.27, windup: 0.79, steady: 1, together: 2, firm: 1.8 }, prize: 'evne' },
     { kind: 'skjoldboss', name: 'The warrior', danger: 0.45, brood: { kind: 'kryper', first: 6, every: 8, most: 3 }, pace: { pause: 0.22, windup: 0.74, steady: 1, together: 2, firm: 2.0, tricks: true }, prize: 'evne' },
-    { kind: 'sagmannboss', name: 'Saw monster', danger: 0.52, brood: { kind: 'liten', first: 8, every: 7, most: 3 }, pace: { pause: 0.2, windup: 0.7, steady: 1, together: 3, firm: 2.2, tricks: true }, prize: 'sverddel' },
+    { kind: 'sagmannboss', name: 'Sword-Saw', danger: 0.52, brood: { kind: 'liten', first: 8, every: 7, most: 3 }, pace: { pause: 0.2, windup: 0.7, steady: 1, together: 3, firm: 2.2, tricks: true }, prize: 'sverddel' },
     { kind: 'ormboss', name: 'The worm', danger: 0.58, brood: { kind: 'smaaorm', first: 7, every: 7, most: 3 }, pace: { pause: 0.18, windup: 0.65, steady: 1, together: 3, firm: 2.3, tricks: true }, prize: 'evne' },
     { kind: 'flaggermusboss', name: 'The bat', danger: 0.62, brood: { kind: 'smaaflaggermus', first: 7, every: 7, most: 3 }, pace: { pause: 0.17, windup: 0.64, steady: 1, together: 3, firm: 2.3, tricks: true }, prize: 'sverddel' },
     { kind: 'mutantboss', name: 'The mutant', danger: 0.65, brood: { kind: 'kryper', first: 7, every: 7, most: 3 }, pace: { pause: 0.17, windup: 0.63, steady: 1, together: 3, firm: 2.4, tricks: true }, prize: 'evne' },
@@ -155,10 +155,14 @@ export const DUEL = {
   rounds: { start: 24, box: 20, most: 40, heavy: 3 },
   // Det du bærer i tillegg til pistolen: hva du begynner med, hva du får når du finner det, og det meste du kan ha.
   carry: {
-    nuts: { start: 1, pile: 2, most: 4 }, pines: { start: 1, pile: 2, most: 3 }, spears: { start: 0, pile: 2, most: 3 }, arrows: { start: 0, pile: 4, most: 4 }, rockets: { start: 0, pile: 2, most: 2 },
+    nuts: { start: 1, pile: 2, most: 3 }, pines: { start: 1, pile: 1, most: 2 }, spears: { start: 0, pile: 2, most: 3 }, arrows: { start: 0, pile: 4, most: 4 }, rockets: { start: 0, pile: 2, most: 2 },
     sword: { start: 0, pile: 1, most: 1 }, hammer: { start: 0, pile: 1, most: 1 }, shield: { start: 0, pile: 1, most: 3 },
   },
-  again: { ammo: 14, nuts: 18, bananas: 22, pines: 20, spears: 20, bow: 32, bazooka: 38, sword: 26, hammer: 34, shield: 30 },
+  // Så mange sekunder må det gå mellom to kast av det samme, og all mellom to kast av hva som helst. Kastene til en venn som kommer dobbelt så tett, blir ikke tatt imot.
+  pace: { nuts: 0.8, pines: 1.8, spears: 0.7, all: 0.6 },
+  // I Sandbox kommer de tilbake av seg selv, én om gangen, etter så mange sekunder.
+  grows: { nuts: 2.5, pines: 6, rockets: 5 },
+  again: { ammo: 14, nuts: 24, bananas: 22, pines: 30, spears: 20, bow: 32, bazooka: 38, sword: 26, hammer: 34, shield: 30 },
   blast: { nøtt: 2.3, granat: 3, rakett: 3, stor: 1.5, pil: 1.8 }, fuse: 1.1, pine: 2,   // pine er lunta på ananasen, fra den slippes
   melee: { reach: 1.35, ready: 0.5 },             // så langt når et slag fra en av apene, og så lenge ser du at det kommer
   gold: { first: 55, again: 40, last: 20, lies: 22, lasts: 22, tough: 0.5, prize: 3 },

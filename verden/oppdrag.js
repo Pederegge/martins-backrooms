@@ -291,7 +291,10 @@ export class Quest {
     if (this.visit?.key === bane.key) this.stage ??= this.visit.stage; // så langt var du før bonusverdenen
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
     this.chapter = bane.chapter?.(this) ?? null;
-    this.timed = Boolean(this.table) || bane.key in TIMES;
+    // Kommer du hit med nøkkelen alt laget, er labyrinten bak deg. Da er det ingen klokke, og ingen vakt som løper av sted med Kiki.
+    if (this.table) this.maze = !this.key || (this.visit?.key === bane.key && this.maze !== false);
+    this.timed = this.table ? this.maze : bane.key in TIMES;
+    this.small = new SmallTalk(this); // hver bane har sine egne replikker
     this.help = new Help(this); // når tiden er ute
     if (first) this.card = new FirstCard(this);
     this.wonders = first ? new Wonders(this) : null;
@@ -791,7 +794,7 @@ export class Quest {
         keyPart(pen, i, x, 188, placed ? '#0b130e' : carried ? ON : DIM);
       }
     } else {
-      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['Gate is open', 'Hurry!'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
+      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['Gate is open', this.maze ? 'Hurry!' : 'No rush'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
       write(pen, lines[0].toUpperCase(), 28, text ? 128 : 64, text ? 34 : 46, DIM, { weight: 700 });
       write(pen, lines[1].toUpperCase(), 28, text ? 194 : 144, lines[1].length > 9 ? 66 : 78, this.chapter?.hurry ? BAD : ON, { weight: 700 });
       // Noen moduser har to tall til, og de står til høyre.
@@ -922,7 +925,7 @@ export class Quest {
     this.outfit.update(delta);
     if (!this.seized?.flees) this.traces?.update(delta); // ingen minner midt i jakten
     this.calls?.update(delta);
-    if (!this.opening) (this.small ??= new SmallTalk(this)).update(delta);
+    if (!this.opening) this.small?.update(delta);
     this.seize(delta);
     this.help.update(delta);
     this.card?.update();
@@ -1109,7 +1112,7 @@ export class Quest {
   // Den første porten er åpen. På veien dit ser du hvem som ble tatt med gjennom den, se bortfort.js.
   seize(delta) {
     const { bane, game } = this;
-    if (bane.key !== 'martins-kart' || this.single) return;
+    if (bane.key !== 'martins-kart' || this.single || !this.maze) return;
     const gate = this.unlocked && !this.seized && bane.things.find((t) => t.type === 'portal' && t.to === 'havet');
     if (gate) this.seized = new Chase(this, gate);
     else if (!this.unlocked && this.seized) { this.seized.dispose(); this.seized = null; } // banen begynte på nytt
