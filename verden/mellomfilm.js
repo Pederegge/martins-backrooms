@@ -9,11 +9,19 @@ import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 import { THEMES } from './tema.js';
 import { loadGuards } from './vakter.js';
-import { Figure } from '../monstre/figur.js';
+import { Figure, loadFigure } from '../monstre/figur.js';
 
 // Der alle står når bøddelen venter, i filmen og i scenen etterpå.
 export const BLOCK = { you: { x: 33, z: 45 }, headsman: { x: 33, z: 40.3 }, pip: { x: 33.4, z: 42.1 }, bo: { x: 31.2, z: 43 } };
-export const loadHeadsman = () => loadGuards().then(({ f: file }) => ({ file, size: 1.6 })); // en vakt til den ordentlige figuren er ferdig
+let man = null;
+export const loadHeadsman = () => (man ??= loadFigure('./figurer/boddel.glb').then((file) => ({ file, size: 1 })).catch(() => loadGuards().then(({ f: file }) => ({ file, size: 1.6 })))); // kommer han ikke, tar en vakt plassen
+// Hudfargen hans er malt på, så han skal ikke bleknes slik monstrene blir.
+export function dressHeadsman(file, light) {
+  const f = new Figure(file, light, { own: true, wet: 0.15 });
+  f.uniforms.uDried.value = 1;
+  f.uniforms.uRim.value = 1.6; // så han skiller seg fra mørket bak
+  return f;
+}
 const PATIENCE = 5; // så lenge ventes det på apene
 const STEP = 60 / 84; // vaktene går i takt med marsjen, se innmarsj i tema.js
 
@@ -275,7 +283,7 @@ const FILMS = {
       const mine = f.crew = {};
       loadHeadsman().then(({ file, size }) => {
         if (f.crew !== mine || f.over) return;
-        const h = f.headsman = new Figure(file, f.game.figureLight, { own: true });
+        const h = f.headsman = dressHeadsman(file, f.game.figureLight);
         h.root.scale.setScalar(size);
         h.root.position.set(BLOCK.headsman.x, f.floor, BLOCK.headsman.z);
         h.root.rotation.y = 0; // mot deg

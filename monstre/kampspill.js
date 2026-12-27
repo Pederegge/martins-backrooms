@@ -894,7 +894,7 @@ export class FightGame extends ScareGame {
     if (m.kind.health >= 2 || Math.random() < DROPS) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), m.kind.health >= 10 ? 3 : m.kind.health >= 4 ? 2 : 1);
     const acid = sour(m.kind);
     if (m.kind.health >= 10 || Math.random() < (acid ? ACID : RARE)) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), 1, acid ? 'syre' : Object.keys(LOADS)[Math.floor(3 * Math.random())]);
-    if (way) this.behead(m, way);
+    if (way && !m.kind.kneels) this.behead(m, way);
     m.topple(way ?? v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).normalize());
     m.voice.once('hyl3', 0.5);
     m.banish(this.arena ? Infinity : 30 - 20 * m.danger);

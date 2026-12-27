@@ -6,7 +6,7 @@ import * as look from './flater.js';
 import { Figure } from '../monstre/figur.js';
 import { bendArm } from '../monstre/kropp.js';
 import { canvasTexture } from './kosmos.js';
-import { BLOCK, loadHeadsman } from './mellomfilm.js';
+import { BLOCK, dressHeadsman, loadHeadsman } from './mellomfilm.js';
 import { loadGuards } from './vakter.js';
 import { Voice } from '../monstre/stemme.js';
 import { smooth, wrap } from './smaatt.js';
@@ -43,6 +43,26 @@ function chain(long) {
     parts.push((i % 2 ? g.rotateY(Math.PI / 2) : g).translate(0, y, 0));
   }
   return look.join(parts);
+}
+
+// Kaldt lys som faller ned bak ham, så han står mørk og tydelig mot tribunen. Et kort som alltid vender mot deg.
+function shaft() {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.ShaderMaterial({
+    uniforms: { uShow: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`
+      uniform float uShow; varying vec2 vUv;
+      void main() {
+        float wide = mix(1.0, 0.3, vUv.y); // smalner oppover
+        float x = abs(vUv.x - 0.5) * 2.0 / wide;
+        float a = pow(max(0.0, 1.0 - x * x), 1.6) * smoothstep(0.02, 0.3, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+        gl_FragColor = vec4(vec3(0.34, 0.5, 0.72) * a * 0.38 * uShow, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  m.scale.set(4.6, 9, 1);
+  m.renderOrder = 2;
+  return m;
 }
 
 // Knappen du skal trykke på, med en ring rundt som fylles.
@@ -95,6 +115,9 @@ export class Headsman {
     this.at = { ...BLOCK.headsman, turn: 0 };
     this.voice = new Voice(game.context, quest.bane, game.sound.master, 0.6);
     this.meter = meter();
+    this.shaft = shaft();
+    this.shaft.visible = false;
+    this.group.add(this.shaft);
     this.group.add(this.meter);
     game.sound.prepare?.('kjetting', 'metall', 'knirk', 'armslag', 'pesing', 'kast', 'tungeskritt', 'sjimp-klynk', 'sjimp-skrik', 'sjimp-skrik2', 'kroppsfall-2');
     loadHeadsman().then(({ file, size }) => { if (!this.gone) this.enter(file, size); }).catch((error) => { console.error(error); this.waited = LOST; });
@@ -112,9 +135,7 @@ export class Headsman {
   }
 
   enter(file, size) {
-    const f = this.figure = new Figure(file, this.game.figureLight, { own: true });
-    f.uniforms.uRim.value = 1.6;                // så han skiller seg fra mørket bak
-    f.uniforms.uSkin.value = 0.6;
+    const f = this.figure = dressHeadsman(file, this.game.figureLight);
     f.root.scale.setScalar(size);
     // Der hånda med sverdet er når han holdes fast, målt fra føttene hans.
     this.real = Boolean(f.actions.Holdt && f.bones.Grep);
@@ -296,7 +317,7 @@ export class Headsman {
   pose() {
     const { figure, time, part, real } = this;
     const play = (name, instead, more) => figure.play(figure.actions[name] ? name : instead, more);
-    if (this.ready) figure.play('Stå');
+    if (this.ready) play('Vent', 'Stå');
     else if (part === 'mister') play('Mist', 'Truffet', { once: true, fade: 0.12 });
     else if (time < T.walks || (time > T.there && time < T.lifts)) figure.play('Stå');
     else if (time < T.there) figure.play('Gå', { speed: 0.6 });
@@ -371,7 +392,8 @@ export class Headsman {
     }
     // Hodet hans titter fram over skulderen.
     const shoulder = figure.bones.OverarmL?.getWorldPosition(V()) ?? V(at.x, this.floor + 2.2, at.z);
-    const back = { x: at.x + 0.2 * c - 0.46 * s, z: at.z - 0.2 * s - 0.46 * c, y: shoulder.y - 0.42 };
+    const chest = (figure.bones.Bryst ?? figure.bones.Hode)?.getWorldPosition(V()) ?? shoulder.clone();
+    const back = { x: chest.x + 0.56 * c - 0.4 * s, z: chest.z - 0.56 * s - 0.4 * c, y: shoulder.y + 0.2 };
     const t = Math.min(1, (time - T.breaks) / (T.lands - T.breaks));
     if (t < 1) {
       const side = { x: at.x - 1.9, z: at.z + 0.2 };
@@ -384,8 +406,12 @@ export class Headsman {
     }
     const rock = 0.05 * Math.sin(time * 7) + 0.05 * this.jerk;
     Object.assign(chimp, { x: back.x, z: back.z, ground: back.y + rock, heading: at.turn + 0.12 * Math.sin(time * 5) });
-    const arm = (side) => { const p = figure.bones[`Overarm${side}`]?.getWorldPosition(V()) ?? shoulder.clone(); return p.add(V(0.24 * s, -0.12, 0.24 * c)); };
-    chimp.update(delta, game.head, { look: V(game.head.x, game.head.y, game.head.z), hands: { L: arm('L'), R: arm('R') }, roll: 0.12 * Math.sin(time * 7), mood: 'brave' });
+    // Den ene armen ligger rundt halsen hans, og den andre holder armen som er fri.
+    const spot = (right, high, ahead) => V(chest.x + right * c + ahead * s, chest.y + high, chest.z - right * s + ahead * c);
+    const arm = { R: spot(-0.12, 0.2, 0.5), L: shoulder.clone().add(V(0.2 * c + 0.2 * s, -0.1, -0.2 * s + 0.2 * c)) };
+    arm.R.way = V(-c, -0.25, s).normalize();
+    arm.L.way = V(-0.5 * c + 0.3 * s, -0.8, 0.5 * s + 0.3 * c).normalize();
+    chimp.update(delta, game.head, { look: V(game.head.x, game.head.y, game.head.z), hands: arm, roll: 0.12 * Math.sin(time * 7), mood: 'brave' });
   }
 
   // Pip gjemmer hodet i armene, og piler vekk så snart Bo har ham.
@@ -540,7 +566,7 @@ export class Headsman {
     const { game } = this;
     game.stuck = false;
     game.sword.taken = null;
-    this.meter.visible = false;
+    this.meter.visible = this.shaft.visible = false;
     if (this.figure) this.figure.root.visible = false;
     for (const id of [0, 2]) { const mate = this.mate(id); if (mate) mate.led = null; }
   }
@@ -555,6 +581,13 @@ export class Headsman {
   }
 
   show(delta) {
+    const { at, shaft: ray } = this;
+    const lit = ray.material.uniforms.uShow;
+    lit.value = THREE.MathUtils.clamp(lit.value + (this.ready ? -0.8 : 1.2) * delta, 0, 1);
+    const away = turnTo(this.game.head, at);
+    ray.position.set(at.x + 1.3 * Math.sin(away), this.floor - 0.1, at.z + 1.3 * Math.cos(away));
+    ray.rotation.y = away + Math.PI;
+    ray.visible = lit.value > 0;
     const { meter: m, game, hilt } = this;
     const { uniforms: u } = m.material;
     const on = this.part === 'drar' && !game.light;
@@ -578,6 +611,8 @@ export class Headsman {
     for (const g of this.guards ?? []) { g.figure.dispose(); g.link.geometry.dispose(); g.stub.geometry.dispose(); }
     for (const m of this.irons ?? []) m.dispose();
     this.meter.geometry.dispose();
+    this.shaft.geometry.dispose();
+    this.shaft.material.dispose();
     this.meter.material.uniforms.uMap.value.dispose();
     this.meter.material.dispose();
     this.voice.stop?.();
