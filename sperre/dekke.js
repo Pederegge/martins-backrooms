@@ -21,7 +21,7 @@
       if (o.material) {
         const m = Array.isArray(o.material) ? o.material[0] : o.material;
         kept.push([o, o.material]);
-        if (o.isMesh && !m.transparent && m.colorWrite !== false && m.visible && !m.isShaderMaterial) solid.push([o, kit.looks[m.side]]); else kept.at(-1).push(o.visible);
+        if (o.isMesh && !m.transparent && m.colorWrite !== false && m.visible) solid.push([o, kit.looks[m.side]]); else kept.at(-1).push(o.visible);
       }
       o.children.forEach(visit);
     };

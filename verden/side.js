@@ -233,10 +233,10 @@ function leave() {
 }
 game.onEnd = leave;
 // Det som går galt inne i brillene, står her når man kommer ut.
-game.onTrouble = (error) => { $('problem').textContent = `A place did not load: ${error.message}`; };
+game.onTrouble = (error) => { $('problem').textContent = `A place did not load. Check the wifi and press ${$('play').textContent}. (${error.message})`; };
 game.renderer.domElement.addEventListener('webglcontextlost', () => {
   leave();
-  $('problem').textContent = 'The headset ran out of memory. Reload the page and try again.';
+  $('problem').textContent = vr ? 'The headset ran out of memory. Reload the page and try again.' : 'The picture stopped. Close other tabs, reload this page and try again.';
 });
 $('out').addEventListener('click', leave);
 
@@ -264,7 +264,7 @@ async function enter(bane, resume = null, then = null) {
     $('problem').textContent = '';
   } catch (error) {
     leave();
-    $('problem').textContent = navigator.onLine === false || /fetch/i.test(error.message) ? 'No internet. Check the wifi and try again.' : `That did not work: ${error.message}`;
+    $('problem').textContent = navigator.onLine === false || /fetch/i.test(error.message) ? 'No internet. Check the wifi and try again.' : /webgl|context/i.test(error.message) ? 'The graphics stopped. Reload the page and try again.' : vr ? `The headset did not start the game. Press Enter VR again. (${error.message})` : `The game did not start. Press Play again. (${error.message})`;
   }
   setBusy(false);
 }
