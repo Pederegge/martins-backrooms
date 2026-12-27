@@ -16,7 +16,7 @@ const SIZES = {
 const HOMES = {
   '3,5': 'N2 dagseng, NV nattbord+tv, V2 kommode+klokke, SV gyngestol, Ø2 koffert, NØ bord+lampe',
   '10,10': 'N4 sofa, N2 skap+vase, N6 kommode+fat, NV gyngestol, NØ ovn, V2 dagseng, V4 nattbord+tv, V6 koffert, Ø2 koffert+kurv, Ø4 sofa, SØ bord+lampe, S6 skap+hest, SV lenestol',
-  '19,6': 'S2 sofa, S4 skap+klokke, SV gyngestol, Ø2 dagseng, NØ ovn, N4 nattbord+tv, SØ bord+vase',
+  '19,6': 'S2 sofa, S4 skap+klokke, Ø2 dagseng, NØ ovn, N4 nattbord+tv, SØ bord+vase',
   '23,7': 'N2 sofa, NØ bord+lampe, Ø2 kommode+hest, NV ovn',
   '26,12': 'N2 skap+fat, Ø2 dagseng, Ø4 nattbord+tv, V2 sofa, NV lenestol, NØ bord+vase, SØ ovn, S2 koffert',
   '21,22': 'N2 kommode+klokke, N4 sofa, NØ ovn, Ø2 skap+fat, Ø4 dagseng, SØ gyngestol, S4 nattbord+tv, S2 koffert+kurv, SV bord+lampe, NV lenestol',
