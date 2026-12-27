@@ -1,5 +1,6 @@
 // Butikken i lobbyen: tavla med oppgavene, hylla med tingene, og en ape som viser hvordan det ser ut på.
 // Trykk på en ting, så tar apen den på. Har du poeng nok, kan du kjøpe den. Det du eier, tar du på og av ved å trykke på det.
+// Den andre siden på hylla er pakkene. Der vises alt som er i pakken før du kjøper den.
 // Hva som selges, står i varer.js, og oppgavene i oppgaver.js.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
@@ -9,6 +10,7 @@ import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { Buttons } from './knapper.js';
 import { KINDS, buy, owns, points, putOn, stamp, swap, task, worn } from './oppgaver.js';
+import { PACKS, inside } from './pakker.js';
 import { live, wear } from './pynt-paa.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 import { SHELF as GOODS } from './varer.js';
@@ -23,6 +25,10 @@ const FIRST = LOW + HIGH - 0.245;       // midten av den øverste raden
 const STRIP = LOW + 0.1;                // midten av linja med navnet og knappen
 const CARD = 0.335;                     // høyden på hver oppgave
 const OUT = 0.13;                       // så langt ut fra veggen er tavlene
+const PACK = { step: 0.415, y: LOW + HIGH - 0.31, high: 0.29 }; // de tre pakkene øverst på siden sin
+const INSIDE = { step: 0.312, y: LOW + HIGH - 0.605, down: 0.275, columns: 4 }; // og det som er i dem
+const PAGES = [['SHOP', 0.16], ['PACKS', 0.44]]; // navnet på siden, og hvor midten av det står, fra venstre kant
+const TOP = LOW + HIGH - 0.075;
 const DOLL = { x: 1.17, z: 0.42 };      // apen som viser fram
 const NEAR = 1.7;                       // så nær må du stå for å trykke
 const SEEN = 6;                         // og så nær for at noe tegnes på nytt eller rører seg
@@ -68,12 +74,15 @@ function furniture() {
 export class Shop {
   // parent er et sted ved veggen: x er bortover den, og z er ut i rommet.
   constructor(game, parent) {
-    Object.assign(this, { game, root: parent, pick: null, seen: -1, drawn: '', turn: 0, spin: 0, party: 0 });
+    Object.assign(this, { game, root: parent, pick: null, seen: -1, drawn: '', turn: 0, spin: 0, party: 0, page: 0, pack: PACKS.find((p) => !owns(p.id)) ?? PACKS[0] });
     this.root.updateWorldMatrix(true, false);
     parent.add(furniture());
     this.tasks = this.board(TASKS);
     this.shelf = this.board(SHELF);
     this.goods = this.spots(GOODS.map((_, i) => [...this.placeOf(i), OUT + 0.02]), 0.115);
+    this.pages = this.spots(PAGES.map(([, x]) => [SHELF.x - SHELF.wide / 2 + x, TOP, OUT + 0.02]), 0.1);
+    this.packs = this.spots(PACKS.map((_, i) => [this.packAt(i), PACK.y, OUT + 0.02]), 0.14);
+    this.things = this.spots(Array.from({ length: 7 }, (_, i) => [...this.thingAt(i), OUT + 0.02]), 0.115);
     this.swaps = this.spots(KINDS.map((_, i) => [TASKS.x + TASKS.wide / 2 - 0.085, this.cardOf(i) - 0.075, OUT + 0.02]), 0.09);
     const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.06, 0.034, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: ON }));
     const place = V(SHELF.x + SHELF.wide / 2 - 0.105, STRIP, OUT + 0.017);
@@ -84,6 +93,9 @@ export class Shop {
     this.icons = new Image();
     this.icons.onload = () => { this.ready = true; this.drawn = ''; };
     this.icons.src = new URL('./bilder/butikk.webp', import.meta.url).href;
+    this.packed = new Image();
+    this.packed.onload = () => { this.drawn = ''; };
+    this.packed.src = new URL('./bilder/pakker.webp', import.meta.url).href;
     this.people = new THREE.Group();
     game.world.group.add(this.people);
     this.dress().catch((error) => console.error(error));
@@ -108,6 +120,14 @@ export class Shop {
   }
 
   placeOf(i) { return [SHELF.x + ((i % COLUMNS) - (COLUMNS - 1) / 2) * STEP_X, FIRST - Math.floor(i / COLUMNS) * STEP_Y]; }
+  packAt(i) { return SHELF.x + (i - (PACKS.length - 1) / 2) * PACK.step; }
+  // Fire i den øverste raden og tre i den nederste, som står midt under.
+  thingAt(i) {
+    const row = Math.floor(i / INSIDE.columns);
+    const many = row ? 7 - INSIDE.columns : INSIDE.columns;
+    return [SHELF.x + ((i % INSIDE.columns) - (many - 1) / 2) * INSIDE.step, INSIDE.y - row * INSIDE.down];
+  }
+
   cardOf(i) { return LOW + HIGH - 0.24 - (i + 0.5) * CARD; }
 
   // Apen på sokkelen er den samme som du har valgt å være.
@@ -128,7 +148,8 @@ export class Shop {
   // Det apen har på seg: det du selv har på, og det du ser på nå.
   get look() {
     const mine = { ...worn() };
-    if (this.pick) mine[this.pick.slot] = this.pick.id;
+    if (this.pick?.slot === 'pack') for (const i of inside(this.pick.id)) if (i.slot) mine[i.slot] = i.id;
+    if (this.pick?.slot) mine[this.pick.slot] = this.pick.id;
     return mine;
   }
 
@@ -146,17 +167,22 @@ export class Shop {
     const left = eye.x < (TASKS.x + SHELF.x) / 2 + 0.05;
     const read = (buttons, on) => { if (!on) buttons.clicked = false; return on ? buttons.read() : -1; };
     const bought = read(this.act, near);
-    const good = read(this.goods, near && !left && bought < 0);
+    const shelf = near && !left && bought < 0;
+    const page = read(this.pages, shelf);
+    const good = read(this.goods, shelf && page < 0 && !this.page);
+    const pack = read(this.packs, shelf && page < 0 && this.page === 1);
+    const thing = read(this.things, shelf && page < 0 && pack < 0 && this.page === 1);
     const other = read(this.swaps, near && left);
     if (bought >= 0) this.press();
-    else if (good >= 0) this.choose(GOODS[good]);
+    else if (page >= 0) { if (page !== this.page) { this.page = page; this.pick = page ? this.pack : null; game.sound.once('knapp'); } } else if (good >= 0) this.choose(GOODS[good]);
+    else if (pack >= 0) { this.pack = this.pick = PACKS[pack]; game.sound.once('knapp'); } else if (thing >= 0) this.choose(inside(this.pack.id)[thing]);
     if (other >= 0) { swap(KINDS[other]); game.sound.once('knapp'); }
     this.act.spring(delta);
-    const afford = this.pick && !owns(this.pick.id) && points() >= this.pick.price;
+    const afford = this.pick?.price && !owns(this.pick.id) && points() >= this.pick.price;
     this.beat = (this.beat ?? 0) + delta;
-    const glow = afford ? 0.85 + 0.15 * Math.sin(this.beat * 4) : this.pick && owns(this.pick.id) ? 0.6 : 0.16;
+    const glow = afford ? 0.85 + 0.15 * Math.sin(this.beat * 4) : this.pick?.slot && this.pick.slot !== 'pack' && owns(this.pick.id) ? 0.6 : 0.16;
     this.act.list[0].material.color.set(afford ? GOLD : ON).multiplyScalar(Math.min(1, glow + this.act.list[0].down));
-    const now = `${stamp()} ${this.pick?.id} ${this.ready} ${Object.values(worn())}`;
+    const now = `${stamp()} ${this.page} ${this.pack.id} ${this.pick?.id ?? this.pick?.kind} ${this.ready} ${Object.values(worn())}`;
     if (now !== this.drawn) { this.drawn = now; this.draw(); }
   }
 
@@ -168,7 +194,7 @@ export class Shop {
     if (key !== this.wore) {
       if (this.wore !== null) this.spin = 1;
       this.wore = key;
-      wear(doll, this.look, { head: true });
+      wear(doll, this.look, { head: true, armed: true });
       game.cold = true;
     }
     this.spin = Math.max(0, this.spin - delta * 1.1);
@@ -186,7 +212,7 @@ export class Shop {
   choose(good) {
     const { game } = this;
     game.sound.once('knapp');
-    if (owns(good.id)) {
+    if (good.slot && owns(good.id)) {
       const off = worn()[good.slot] === good.id;
       putOn(good.id, !off);
       this.pick = off ? null : good;
@@ -197,7 +223,8 @@ export class Shop {
   press() {
     const { game, pick } = this;
     this.act.list[0].down = 1;
-    if (!pick) { game.sound.once('knapp'); return; }
+    // En byggedel kan ikke tas på. Er tingen i en pakke du ikke har, kommer du tilbake til pakken.
+    if (!pick?.slot || (pick.pack && !owns(pick.id)) || (pick.slot === 'pack' && owns(pick.id))) { if (pick?.pack) this.pick = this.pack; game.sound.once('knapp'); return; }
     if (owns(pick.id)) { putOn(pick.id, worn()[pick.slot] !== pick.id); game.sound.once('knapp'); return; }
     if (!buy(pick.id)) {
       game.sound.once('knapp');
@@ -218,6 +245,67 @@ export class Shop {
   draw() {
     this.drawTasks();
     this.drawShelf();
+  }
+
+  // Sidene, poengene og linja nederst er like på begge sidene.
+  drawTop() {
+    const { pen, map } = this.shelf;
+    const { width: w, height: h } = map.image;
+    blank(pen, w, h, '255, 201, 77');
+    PAGES.forEach(([name, x], i) => {
+      const on = i === this.page;
+      pen.fillStyle = on ? GOLD : '#10201a';
+      pen.beginPath(); pen.roundRect((x - 0.13) * DOTS, 12, 0.26 * DOTS, 68, 16); pen.fill();
+      write(pen, name, x * DOTS, 48, 42, on ? '#1c1206' : ON, { align: 'center', weight: 800 });
+    });
+    write(pen, `${points()} POINTS`, w - 24, 48, 44, ON, { align: 'right', weight: 800 });
+  }
+
+  drawLine(name, line, act, colour = '#58b486', dim = false) {
+    const { pen, map } = this.shelf;
+    const w = map.image.width;
+    const y = (LOW + HIGH - STRIP) * DOTS;
+    pen.fillStyle = '#10201a';
+    pen.beginPath(); pen.roundRect(14, y - 56, w - 28, 112, 16); pen.fill();
+    write(pen, name, 34, y - 20, 40, this.pick ? GOLD : ON, { weight: 800 });
+    write(pen, line, 34, y + 26, 25, colour, { weight: 700 });
+    if (act) write(pen, act, w - 0.185 * DOTS, y, 44, dim ? DIM : ON, { align: 'right', weight: 800 });
+    map.needsUpdate = true;
+  }
+
+  // Siden med pakkene: de tre øverst, og alt som er i den du ser på, under.
+  drawPacks() {
+    const { pen, map } = this.shelf;
+    const { pick, pack, packed } = this;
+    const have = points();
+    const at = (x, y) => [(x - SHELF.x + SHELF.wide / 2) * DOTS, (LOW + HIGH - y) * DOTS];
+    const card = (x, y, cw, ch, on, edge) => { pen.fillStyle = on ? '#1f5a3d' : '#10201a'; pen.beginPath(); pen.roundRect(x - cw / 2, y - ch / 2, cw, ch, 14); pen.fill(); if (edge) { pen.lineWidth = 5; pen.strokeStyle = edge; pen.stroke(); } };
+    this.drawTop();
+    PACKS.forEach((p, i) => {
+      const [x, y] = at(this.packAt(i), PACK.y);
+      const [cw, ch, mine] = [PACK.step * DOTS - 12, PACK.high * DOTS, owns(p.id)];
+      card(x, y, cw, ch, false, p === pack ? p.tint : null);
+      if (packed.width) pen.drawImage(packed, 0, i * 192, 192, 192, x - cw / 2 + 2, y - 84, 142, 142);
+      const mid = x + 62;
+      write(pen, p.name.split(' ')[0].toUpperCase(), mid, y - 28, 30, p.tint, { align: 'center', weight: 800 });
+      write(pen, mine ? 'YOURS' : String(p.price), mid, y + 14, mine ? 26 : 36, mine ? ON : have >= p.price ? GOLD : '#a07c46', { align: 'center', weight: 800 });
+      write(pen, `${inside(p.id).length} THINGS`, x, y + ch / 2 - 18, 21, DIM, { align: 'center', weight: 700 });
+    });
+    const row = PACKS.indexOf(pack);
+    inside(pack.id).forEach((t, i) => {
+      const [x, y] = at(...this.thingAt(i));
+      const [cw, ch] = [INSIDE.step * DOTS - 10, INSIDE.down * DOTS - 9];
+      const on = t.slot && worn()[t.slot] === t.id;
+      card(x, y, cw, ch, on, t === pick ? GOLD : on ? ON : null);
+      if (packed.width) pen.drawImage(packed, (i + 1) * 192, row * 192, 192, 192, x - 62, y - ch / 2 + 3, 124, 124);
+      write(pen, t.name.toUpperCase(), x, y + ch / 2 - 16, t.name.length > 13 ? 21 : 24, ON, { align: 'center', weight: 700 });
+    });
+    const mine = owns(pack.id);
+    if (!pick) this.drawLine('TOUCH A PACK', 'SEE EVERYTHING THAT IS IN IT', '');
+    else if (pick.slot === 'pack') this.drawLine(pick.name.toUpperCase(), mine ? 'YOU HAVE ALL OF IT' : have < pick.price ? `YOU NEED ${pick.price - have} MORE` : `ALL 7 THINGS FOR ${pick.price} POINTS`, mine ? '' : 'BUY', !mine && have < pick.price ? '#ff9a7a' : undefined, have < pick.price);
+    else if (!mine) this.drawLine(pick.name.toUpperCase(), `IN THE ${pack.name.toUpperCase()}`, 'BACK');
+    else if (pick.kind) this.drawLine(pick.name.toUpperCase(), 'BUILD IT IN THE BIG JUNGLE', '');
+    else { const on = worn()[pick.slot] === pick.id; this.drawLine(pick.name.toUpperCase(), on ? 'YOU HAVE IT ON' : 'IT IS YOURS', on ? 'OFF' : 'WEAR'); }
   }
 
   drawTasks() {
@@ -271,13 +359,12 @@ export class Shop {
   }
 
   drawShelf() {
+    if (this.page) { this.drawPacks(); return; }
     const { pen, map } = this.shelf;
-    const { width: w, height: h } = map.image;
+    const { width: w } = map.image;
     const at = (i) => { const [x, y] = this.placeOf(i); return [w / 2 + (x - SHELF.x) * DOTS, (LOW + HIGH - y) * DOTS]; };
     const have = points();
-    blank(pen, w, h, '255, 201, 77');
-    write(pen, 'SHOP', 30, 46, 60, GOLD, { weight: 800 });
-    write(pen, `${have} POINTS`, w - 30, 48, 48, ON, { align: 'right', weight: 800 });
+    this.drawTop();
     GOODS.forEach((good, i) => {
       const [x, y] = at(i);
       const [mine, on, picked] = [owns(good.id), worn()[good.slot] === good.id, this.pick === good];
@@ -290,21 +377,17 @@ export class Shop {
       if (mine) write(pen, on ? 'ON' : 'YOURS', x, line, 23, ON, { align: 'center', weight: 800 });
       else write(pen, String(good.price), x, line, 28, have >= good.price ? GOLD : '#a07c46', { align: 'center', weight: 800 });
     });
-    const y = (LOW + HIGH - STRIP) * DOTS;
     const { pick } = this;
-    pen.fillStyle = '#10201a';
-    pen.beginPath(); pen.roundRect(14, y - 56, w - 28, 112, 16); pen.fill();
     const mine = pick && owns(pick.id);
-    write(pen, pick ? pick.name.toUpperCase() : 'TOUCH A THING', 34, y - 20, 40, pick ? GOLD : ON, { weight: 800 });
+    const on = mine && worn()[pick.slot] === pick.id;
     const less = pick && !mine && have < pick.price;
-    write(pen, !pick ? 'THE APE TRIES IT ON FOR YOU' : mine ? (worn()[pick.slot] === pick.id ? 'YOU HAVE IT ON' : 'IT IS YOURS') : less ? `YOU NEED ${pick.price - have} MORE` : `COSTS ${pick.price} POINTS`, 34, y + 26, 25, less ? '#ff9a7a' : '#58b486', { weight: 700 });
-    if (pick) write(pen, mine ? (worn()[pick.slot] === pick.id ? 'OFF' : 'WEAR') : 'BUY', w - 0.185 * DOTS, y, 44, less ? DIM : ON, { align: 'right', weight: 800 });
-    map.needsUpdate = true;
+    if (!pick) this.drawLine('TOUCH A THING', 'THE APE TRIES IT ON FOR YOU', '');
+    else this.drawLine(pick.name.toUpperCase(), mine ? (on ? 'YOU HAVE IT ON' : 'IT IS YOURS') : less ? `YOU NEED ${pick.price - have} MORE` : `COSTS ${pick.price} POINTS`, mine ? (on ? 'OFF' : 'WEAR') : 'BUY', less ? '#ff9a7a' : undefined, less);
   }
 
   dispose() {
     this.gone = true;
-    for (const b of [this.goods, this.swaps, this.act]) b.dispose();
+    for (const b of [this.goods, this.pages, this.packs, this.things, this.swaps, this.act]) b.dispose();
     for (const d of [this.tasks, this.shelf]) d.map.dispose();
     this.doll?.dispose();
     this.people.removeFromParent();

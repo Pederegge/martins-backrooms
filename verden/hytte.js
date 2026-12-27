@@ -44,7 +44,8 @@ const moved = ([kind, i, j, k, d]) => [kind, i + GLADE.x / T, j + GLADE.z / T, k
 // Steder som må være åpne: porten hjem, bålet og gongen. x, z og hvor langt unna.
 const CLEAR = [[77, 93, 3.4], [77, 85, 2.6], [FIRE.x, FIRE.z, 2.6], [GONG.x, GONG.z, 1.8]];
 const STATIC = new Set(PIECES);
-const BEARERS = new Set(['vegg', 'dor']);
+const likeOf = (kind) => PART[kind].like ?? kind; // delene i pakkene oppfører seg som en vanlig del
+const BEARERS = new Set(PARTS.filter((p) => ['vegg', 'dor'].includes(likeOf(p.kind))).map((p) => p.kind));
 const RISES = { trapp: TALL, sklie: TALL, renne: 1, tak: 1 }; // det som skråner, og hvor høyt det går
 const STEEP = new Set(['trapp', 'sklie', 'renne']);
 const UPHILL = [[0, -1], [1, 0], [0, 1], [-1, 0]];         // veien opp, etter hvordan den er snudd
@@ -323,7 +324,9 @@ export class Hut {
         benk: () => [['plant', { x, z, r: 0.55, top: y + 0.88, low: y - 0.1, stand: true }]],
         konge: () => [['plant', { x, z, r: 0.45, top: y + 1.8, low: y - 0.1, stand: true }]],
         banan: () => [['plant', { x, z, r: 0.35, top: y + 0.42, low: y - 0.1, stand: true }]],
-      }[kind]?.() ?? [];
+      }[likeOf(kind)]?.() ?? [];
+      const { solid } = PART[kind];
+      if (solid) part.held.push(['plant', { x, z, r: solid[0], top: y + solid[1], low: y - 0.1, stand: solid[0] > 0.25 }]);
     }
     for (const [how, thing] of part.held) bane[how](thing, gone);
     this.chapter.rebuilt?.(x, z);
@@ -418,8 +421,10 @@ export class Hut {
       for (const a of [place, turn, tone, cast.instanceMatrix]) a.needsUpdate = true;
     }
     this.prop();
-    const lights = [...this.parts.values()].filter((p) => (p[0] === 'lykt' && !p.open) || p[0] === 'krystall').map((p) => {
+    const lights = [...this.parts.values()].filter((p) => (p[0] === 'lykt' && !p.open) || p[0] === 'krystall' || PART[p[0]].light).map((p) => {
       const [x, y, z] = p.pose.at;
+      const { light } = PART[p[0]];
+      if (light) return { at: [x, y + light.high, z], tint: light.tint, reach: 7 };
       const lamp = p[0] === 'lykt';
       const out = lamp ? 0.3 : 0;
       return { at: [x + Math.cos(p.pose.turn) * out, y + (lamp ? 0.98 : 0.6), z - Math.sin(p.pose.turn) * out], tint: lamp ? [2.3, 1.25, 0.5] : [0.3, 1.5, 1.8], reach: 7 };
@@ -536,7 +541,7 @@ export class Hut {
     const high = { gulv: 0, hjorne: 1, kant: kind === 'rekkverk' ? 0.3 : 0.9, flis: 0.35 }[at];
     const [k0, k1] = [Math.max(0, Math.floor(from.y - 1 - REACH)), Math.min(LEVELS - 1, Math.ceil(from.y - 1 + REACH))];
     const list = [];
-    for (let k = k0; k <= k1; k++) for (let j = cj - r; j <= cj + r + 1; j++) for (let i = ci - r; i <= ci + r + 1; i++) for (const d of at === 'kant' ? [0, 1] : [at === 'hjorne' || kind === 'gulv' ? 0 : facing]) {
+    for (let k = k0; k <= k1; k++) for (let j = cj - r; j <= cj + r + 1; j++) for (let i = ci - r; i <= ci + r + 1; i++) for (const d of at === 'kant' ? [0, 1] : [at === 'hjorne' || likeOf(kind) === 'gulv' ? 0 : facing]) {
       const half = at === 'gulv' || at === 'flis';
       const [dx, dy, dz] = [(i + (half || (at === 'kant' && !d) ? 0.5 : 0)) * T - from.x, levelOf(k) + high - from.y, (j + (half || (at === 'kant' && d) ? 0.5 : 0)) * T - from.z];
       const far = Math.hypot(dx, dy, dz);
