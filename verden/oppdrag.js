@@ -21,7 +21,6 @@ import { PLACES, cageMango, isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { LeftBehind } from './etterlatt.js';
 import { Claps } from './klapp.js';
-import { WindowApes } from './vindusaper.js';
 import { FarCalls } from './aperop.js';
 import { Chase } from './jaktkiki.js';
 import { Help } from './hjelp.js';
@@ -37,6 +36,7 @@ import { Hidden } from './gjemt.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
 import { Friends } from './venner.js';
+import { SmallTalk } from './smaaprat.js';
 import { hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
 import { CHAINS, HIDDEN, isBonus, isSecret } from './skjult.js';
@@ -172,9 +172,8 @@ export class Quest {
     if (!(this.table && this.started)) this.tempo.key = null;
     this.chapter?.leave();
     this.chapter = null;
-    this.fakes?.dispose();
     this.seized?.dispose();
-    this.fakes = this.calls = this.seized = null;
+    this.calls = this.seized = null;
     if (this.fight) this.fight.dispose(); else this.friends?.dispose();
     this.friends = null;
     this.dusk?.dispose();
@@ -272,9 +271,8 @@ export class Quest {
     this.houses = this.houses.filter((h) => !bane.things.some((t) => t.type === 'portal' && inHouse(h, t.x, t.y)));
     this.shuffle();
     if (this.table && this.left > 0) this.raiseField();
-    this.traces = (bane.key === 'martins-kart' ? this.table && !wasHome() : ['havet', 'bum'].includes(bane.key)) ? new LeftBehind(this, bane) : null; // hjemme igjen er det ingen å lete etter
+    this.traces = (bane.key === 'martins-kart' ? this.table && !wasHome() : ['havet', 'bum', 'ruinbyen'].includes(bane.key)) ? new LeftBehind(this, bane) : null; // hjemme igjen er det ingen å lete etter
     this.traces?.addTo(this.group);
-    this.fakes = bane.key === 'bum' ? new WindowApes(this) : null;
     this.calls = ['martins-kart', 'bum', 'oya'].includes(bane.key) && !wasHome() ? new FarCalls(this) : null;
     this.dusk = this.lobby && isNew() ? new Dusk(this) : null; // første gang er lobbyen mørk
     this.unease = this.lobby && this.table ? new Unease(this) : null;
@@ -895,8 +893,8 @@ export class Quest {
     signIn(game, delta);
     this.outfit.update(delta);
     if (!this.seized?.flees) this.traces?.update(delta); // ingen minner midt i jakten
-    this.fakes?.update(delta);
     this.calls?.update(delta);
+    if (!this.opening) (this.small ??= new SmallTalk(this)).update(delta);
     this.seize(delta);
     this.help.update(delta);
     this.smash?.update(delta);

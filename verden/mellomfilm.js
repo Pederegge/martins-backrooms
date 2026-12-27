@@ -7,8 +7,6 @@ import { PrisonShip } from './fangeskip.js';
 import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
-import { keepsake } from './pynt.js';
-import { note } from './funn.js';
 import { loadGuards } from './vakter.js';
 import { Figure } from '../monstre/figur.js';
 
@@ -37,6 +35,18 @@ function sits(f, delta) {
   for (const b of room.booths) chapter.sit(delta, room, b, {});
 }
 
+// Det en venn har mistet, ligger rett foran deg, og ligger der når filmen er over også, se etterlatt.js.
+function finds(f, kind) {
+  const { traces, bane } = f.game.quest;
+  const { x, z, forward: a } = f.start;
+  traces?.settle(f.start);
+  f.token = traces?.traces.find((t) => t.kind === kind)?.mesh.position ?? new THREE.Vector3(x + 1.5 * a.x, bane.groundAt(x + 1.5 * a.x, z + 1.5 * a.z), z + 1.5 * a.z);
+  const far = Math.hypot(f.token.x - x, f.token.z - z);
+  const close = Math.min(1, 1.15 / far);
+  f.stand(f.token.x + (x - f.token.x) * close, f.token.z + (z - f.token.z) * close, f.token, -0.3);
+  f.raise(f.token.y + 0.7);
+}
+
 // Du tumler ut av portalen, sett utenfra. Er pals gitt, kommer de etter deg.
 const comesOut = ({ long = 3.6, far = 3.6, high = 0.85, colour = 'gronn', pals = [], hum = 'portal' } = {}) => ({ long, go(f) {
   const { game } = f;
@@ -49,6 +59,7 @@ const comesOut = ({ long = 3.6, far = 3.6, high = 0.85, colour = 'gronn', pals =
   f.stand(...near(game.bane, { x, z }, far, heading + 0.45), { x: x + 0.8 * s, z: z + 0.8 * c }, -0.1);
   f.raise(y + high);
 }, play(f, t, delta) {
+  if (pals.length) for (const m of f.game.quest.friends?.mates ?? []) m.chimp.root.visible = false; // den du ser komme ut, er den samme som står og venter
   if (f.at(0.4)) f.hear('port', f.game.head, 0.8, 6);
   if (f.at(1.6)) f.hear('kroppsfall', f.game.head, 0.7, 5);
   f.door.open = smooth(t, 0, 0.5) * (1 - smooth(t, 1.9 + 0.4 * pals.length, 2.5 + 0.4 * pals.length));
@@ -93,59 +104,24 @@ const FILMS = {
       f.raise(bane.groundAt(at.x, at.z) - SEA + 1.4);
     }, play(f) { if (f.at(0.7)) f.think('The way to Kiki!\nIt needs 3 pearls.', 3); } },
   ],
-  // Du tror du er hjemme, og at du har funnet Pip. Ingen av delene er sant.
+  // Du tror du er hjemme. Det er du ikke, men Pip har vært her.
   bum: [
     comesOut({ colour: 'gronn' }),
     { long: 4.2, go(f) { const { x, z } = f.start; f.stand(x, z, { x: x + 1, z: z + 10 }, 0.12); }, play(f) { if (f.at(0.8)) f.think('Sun! Are we home?', 2.4); } },
-    { long: 11.2, go(f) {
-      const { game } = f;
-      const { fakes, traps, bane } = f.game.quest;
-      for (const house of traps) for (const p of bane.glass ?? []) {
-        const c = { x: (house.x + house.w / 2) * CELL, z: (house.y + house.h / 2) * CELL };
-        const out = new THREE.Vector3().crossVectors(p.across, p.up);
-        const [x, z] = [p.at.x + 2 * out.x, p.at.z + 2 * out.z];
-        if (Math.abs(p.at.x - c.x) > house.w * CELL / 2 + 0.5 || Math.abs(p.at.z - c.z) > house.h * CELL / 2 + 0.5 || p.at.y > bane.groundAt(p.at.x, p.at.z) + 2.2 || !clear(bane, x, z, { x: p.at.x + out.x * 0.3, z: p.at.z + out.z * 0.3 })) continue;
-        f.stand(x, z, p.at, 0.02);
-        game.head.x = x; game.head.z = z;
-        fakes.house = null;
-        fakes.choose();
-        if (fakes.house) return;
-      }
-    }, play(f, t, delta) {
-      const { fakes } = f.game.quest;
-      fakes.update(delta);
-      // Den roper to ganger, helt likt. En venn hadde svart deg.
-      if (f.at(3.6)) f.think('Pip? Is that you?', 2.4);
-      if (f.at(8.4)) f.think('Our Pip would\nanswer us.', 2.6);
+    // Lua til Pip ligger i gresset rett foran deg. Tar du den opp, husker du ham, se minne.js.
+    { long: 5.4, go(f) { finds(f, 'acorn'); }, play(f) {
+      if (f.at(0.6)) f.hear('apeop-pip', f.token, 0.35, 3);
+      if (f.at(1)) f.think('Pip’s hat!\nHe was here.', 2.8);
     } },
   ],
-  // Radioen Pip fikset i minnet ved brillene. Nå er det han som roper i den, og du vet hvor du skal.
+  // Blomsten til Kiki ligger i støvet, så hun har vært her. Ute på havet blinker det, og dit har de tatt henne.
   ruinbyen: [
     comesOut({ long: 3.4 }),
-    { long: 9.4, go(f) {
-      const { game } = f;
-      const { x, z } = f.start;
-      const { forward: a } = f.start;
-      const [rx, rz] = [x + 1.05 * a.x, z + 1.05 * a.z];
-      const y = game.bane.groundAt(rx, rz);
-      f.radio = keepsake('radio', 0.5);
-      f.radio.position.set(rx, y, rz);
-      f.radio.rotation.y = Math.atan2(-a.x, -a.z) + 0.3;
-      game.world.group.add(f.radio);
-      f.stand(x, z, { x: rx, z: rz }, -0.3);
-      f.raise(y + 0.7);
-      f.noise = game.sound.hold('skurr', [rx, y + 0.3, rz], { reach: 2 });
-      f.noise.set({ level: 0.9 });
-    }, play(f, t) {
-      const { game, radio } = f;
-      const talks = (t > 1.2 && t < 3.9) || (t > 4.3 && t < 7);
-      radio.rotation.z = 0.04 * Math.sin(t * 31) * (talks ? 1 : 0.3);
-      f.noise.set({ level: talks ? 0.3 : 0.9 });
-      if (f.at(1.2)) { f.hear('apeop-pip', radio.position, 1, 4); game.say('“Is anyone there?\nIt’s me, Pip!”', 2.7); }
-      if (f.at(4.3)) { game.say('“I’m on an island.\nI’m scared.”', 2.7); }
-      if (f.at(7.3)) { f.think('Pip! We are coming!', 1.8); note('minne-radio'); } // til samleboka
-    }, end(f) { f.noise?.stop(); f.radio?.removeFromParent(); } },
-    { long: 4.6, go(f) {
+    { long: 5.2, go(f) { finds(f, 'flower'); }, play(f) {
+      if (f.at(0.5)) f.hear('apeop-kiki', f.token, 0.35, 3); // som et minne om henne
+      if (f.at(0.9)) f.think('Kiki’s flower!\nShe was here.', 2.8);
+    } },
+    { long: 6.6, go(f) {
       const { chapter } = f.game.quest;
       const boat = chapter.boat.root;
       boat.visible = true;
@@ -156,7 +132,8 @@ const FILMS = {
       f.game.world.group.add(f.isle);
     }, play(f, t) {
       f.isle.userData.lamp.material.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4));
-      if (f.at(1)) f.think('We need a boat.', 2.4);
+      if (f.at(0.8)) f.think('A light out there!\nThey took her to sea.', 2.8);
+      if (f.at(4)) f.think('We need a boat.', 2.2);
     }, end(f) { f.isle?.removeFromParent(); } },
   ],
   // Fire Bo, og bare én av dem er vennen din.
@@ -345,11 +322,10 @@ export class Between extends Cuts {
 
   // Mørkt til apene er hentet.
   ready(delta) {
-    const { fakes, chapter, fight, friends } = this.game.quest;
+    const { chapter, fight, friends } = this.game.quest;
     this.waited += delta;
     if (this.waited > PATIENCE) return true;
     if (this.file === undefined) return false;
-    if (fakes) return Boolean(fakes.file);
     if (chapter?.rooms) return chapter.rooms.every((r) => r.booths.every((b) => b.ape));
     if (fight?.offering) return Boolean(fight.offering.kiki);
     return !friends?.ids?.length || friends.mates.length > 0;
