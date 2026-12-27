@@ -7,6 +7,7 @@ import { PLACES, isNew, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
 import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
+import { KeyBar } from './tastatur.js';
 import { voiceSwitch } from './tale-side.js';
 
 isNew(); // spørres før spillet lagrer noe annet
@@ -58,8 +59,12 @@ const HELP = vr ? [
   ['Reload', 'Squeeze again when empty, or click the right stick'],
   ['Swap ammo', 'Click the left stick'],
 ] : [
-  ['Move', 'W A S D, faster with Shift'],
-  ['Look', 'Mouse'],
+  ['Move', 'W A S D. Tap Shift to run'],
+  ['Look', 'Trackpad, mouse or arrow keys'],
+  ['Jump and climb', 'Space'],
+  ['Shoot', 'Click, or R. Hold for a big shot'],
+  ['Hit', 'E. Hold it to use things'],
+  ['Shield', 'Q'],
   ['Pause', 'P. Here you can start over and see all the keys'],
   ['Use a power', 'F'],
   ['Next power', 'G'],
@@ -73,6 +78,8 @@ $('help').replaceChildren(...HELP.map(([what, how]) => {
   line.append(name, how);
   return line;
 }));
+
+if (!vr) new KeyBar(game, $('keybar'));
 
 function show(next, about) {
   bane = next;

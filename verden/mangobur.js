@@ -264,7 +264,7 @@ export class MangoCage {
     this.near = near;
     if (this.wait <= 0 && !lock.held) {
       this.wait = CALLS[0] + (CALLS[1] - CALLS[0]) * Math.random();
-      this.call(near ? (game.inVR ? 'Put your hand on the plate!' : 'Look at the plate. Hold Space!') : FAR[this.calls++ % FAR.length]);
+      this.call(near ? (game.inVR ? 'Put your hand on the plate!' : 'Look at the plate. Hold E!') : FAR[this.calls++ % FAR.length]);
     }
     if (far < 3 && pressed(delta, game, lock, game.hands())) this.release();
   }

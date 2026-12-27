@@ -353,7 +353,7 @@ export class Intro extends Film {
     if (this.sprung && this.vaulted < 0.6) { keys.delete('KeyV'); this.sprung = false; }
     const at = head.z - LOG;
     const speed = this.before ? (this.before.z - head.z) / Math.max(delta, 0.001) : 0;
-    const eager = inVR ? speed > 0.4 : (keys.has('KeyW') || keys.has('ArrowUp')) && game.forward.z < -0.4;
+    const eager = inVR ? speed > 0.4 : keys.has('KeyW') && game.forward.z < -0.4;
     if (this.vaulted || !eager || at < 0.3 || at > 1.5) return;
     this.vaulted = 1;
     if (inVR) game.pressJump(); else { keys.add('KeyV'); this.sprung = true; }

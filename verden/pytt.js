@@ -215,7 +215,7 @@ export class Puddle {
     const t = this.time;
     if (!game.inVR && !this.over) this.tilt(delta, t);
     if (!this.told && t > 0.9) { this.told = 1; tell(game, 'hvem'); }
-    if (this.told === 1 && t > 7 && !this.bites) { this.told = 2; game.say(game.inVR ? 'Eat the banana!' : 'Space to eat', 5); }
+    if (this.told === 1 && t > 7 && !this.bites) { this.told = 2; game.say(game.inVR ? 'Eat the banana!' : 'Hold E to eat', 5); }
 
     const hand = this.hold(delta);
     if (hand) this.eat(delta, hand);
