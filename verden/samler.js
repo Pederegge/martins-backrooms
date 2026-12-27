@@ -67,7 +67,7 @@ export class Collector {
   // Sier fra når en premie venter eller en side er full. Alt annet står i boka når du kommer hjem.
   news() {
     const { quest } = this.game;
-    if (quest?.finale || quest?.chapter?.arrival) return; // ikke midt i en film
+    if (quest?.finale) return; // ikke midt i en film
     let store = '';
     try { store = localStorage.getItem('chimps.toppliste')?.length ?? 0; } catch { /* da mangler pokalene */ }
     const now = `${stamp()} ${bought()} ${foundAll()} ${goldFound()} ${store}`;

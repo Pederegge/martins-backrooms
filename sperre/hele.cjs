@@ -52,7 +52,7 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
       await ev(() => { C.storm(1); }); await loops(40, async (i) => { await s.run(12, { until: 'game.bane.key==="oya"' }); if (i % 3 === 1) await shot('storm'); return (await at()) === 'oya'; });
       await ev(() => { T.each = null; T.keys(); }); return done;
     },
-    oya: () => loops(300, async () => { if (await at() !== 'oya') return true; if (await ev(() => Boolean(T.game.quest.chapter?.arrival) && T.game.quest.chapter.owned)) { await ev(() => { T.each = () => T.keys('KeyC'); }); await s.run(40, { until: '!game.quest.chapter?.arrival' }); await ev(() => { T.each = null; T.keys(); }); } await ev(() => C.turnO()); if (await ev(() => Boolean(T.game.trip))) await s.run(4); }),
+    oya: () => loops(300, async () => { if (await at() !== 'oya') return true; await ev(() => C.turnO()); if (await ev(() => Boolean(T.game.trip))) await s.run(4); }),
     kopiene: async () => { await ev(() => { Robot('middels'); const g = T.game; let read = 0; T.each = (dt) => { const c = g.quest.chapter; if (g.trip || g.scare || g.light || g.stuck || !c?.rooms) { T.keys(); return; } if (c.found) { T.keys(); return; }
         const b = c.rooms[c.freed].booths.find((b) => b.real && !b.friend); if (!b || b.open) { T.keys(); return; } const to = { x: b.at.x + Math.sin(b.heading) * 1.1, z: b.at.z + Math.cos(b.heading) * 1.1 };
         if (Math.hypot(to.x - g.head.x, to.z - g.head.z) > 0.45) { read = 0; T.robot.go(dt, to.x, to.z, false); return; } read += dt; const o = T.robot.face(dt, b.at.x, b.at.z, b.at.y); if (read < 2 || o > 0.12) T.keys(); else T.keys('Enter'); }; });
