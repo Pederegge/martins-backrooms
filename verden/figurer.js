@@ -197,6 +197,7 @@ export class Cast {
       this.wore = beast;
       game.dress(beast).catch((error) => { console.warn(beast, error); this.wore = null; });
     }
+    if (this.on && !beast) this.powers.stop();
     this.on = Boolean(beast);
     allowPal(at.good);
     const path = apeFile();
@@ -233,6 +234,12 @@ export class Cast {
     if (!news.length || game.feeling?.hunted) return;
     tell(news.length > 1 ? `${news.length} new monsters\nin the wardrobe!` : `New in the wardrobe!\n${figureOf(news[0]).name}`);
     news.length = 0;
+  }
+
+  // Den andre evnen, på trykk på høyre stikke, eller Z på skjerm. Svarer om du er et monster.
+  second() {
+    if (this.on) this.powers.use(read().beast, 1);
+    return this.on;
   }
 
   // Evnen på venstre stikke, der A er opptatt. Svarer om du er et monster.

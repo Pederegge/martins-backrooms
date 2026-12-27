@@ -547,8 +547,15 @@ export class FightGame extends ScareGame {
     this.fired(this.blaster.fire(this.aim));
   }
 
-  // Et trykk på høyre stikke lader pistolen.
+  // Den andre evnen når du er et monster. Svarer nei når du ikke er det.
+  second() {
+    if (this.light || this.scare || this.trip) return false;
+    return Boolean(this.quest?.chapter?.second?.() || this.cast?.second());
+  }
+
+  // Et trykk på høyre stikke lader pistolen, om du ikke er et monster.
   pressLoad() {
+    if (this.second()) return;
     if (!this.light && this.blaster.root.visible && !this.scare && !this.trip) this.blaster.reload();
   }
 
@@ -841,6 +848,14 @@ export class FightGame extends ScareGame {
     }
   }
 
+  // Fyllet som spruter når bamsen klemmer noe i stykker: lyse dotter som daler.
+  fluff(at) {
+    this.motes.burst(40, this.bane.groundAt?.(at.x, at.z) ?? 0, (d) => {
+      d.at.copy(at);
+      d.speed.set(Math.random() - 0.5, 0.5 * Math.random() + 0.2, Math.random() - 0.5).multiplyScalar(3.4);
+    });
+  }
+
   spark(at, count) {
     this.sparks.burst(count, this.bane.groundAt?.(at.x, at.z) ?? 0, (d) => {
       d.at.copy(at);
@@ -941,7 +956,7 @@ export class FightGame extends ScareGame {
     if (code === 'KeyA' && !this.light && !this.trip) this.quest?.fight?.headsman?.press();
     if (code === 'KeyT') this.pressed = !this.banner?.toss() && !this.launcher?.press();
     if (code === 'KeyB') this.pressSwap();
-    if (code === 'KeyZ' && this.blaster.root.visible) this.blaster.reload();
+    if (code === 'KeyZ' && !this.second() && this.blaster.root.visible) this.blaster.reload();
   }
 
   // På skjermen slår du med E, og med museknappen når du ikke har noe å skyte med.

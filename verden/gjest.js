@@ -174,10 +174,12 @@ export class Guest {
   }
 
   // Den bruker evnen sin.
-  uses(game, kind) {
+  uses(game, told) {
+    const slot = String(told).endsWith('+') ? 1 : 0; // den andre evnen har et pluss bak
+    const kind = slot ? told.slice(0, -1) : told;
     if (!this.shown || !this.beast || kind !== this.kind || !game.running) return;
     const { head, forward } = this;
-    showPower(game, kind, { head, forward, body: this.beast });
+    showPower(game, kind, { head, forward, body: this.beast, slot });
   }
 
   async build(game, me) {
