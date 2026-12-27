@@ -70,7 +70,7 @@ if (logo) {
   over(picture('logo', `<img src="${art}">`), total, all + 1, 0.15);
 }
 let sound = 'pa';
-if (!['spill', 'ingen'].includes(lyd)) { inputs.push('-i', near(lyd)); graph.push(`[${n}:a]aresample=48000,aformat=channel_layouts=stereo[mu]`); sound = 'mu'; }
+if (!['spill', 'ingen'].includes(lyd)) { inputs.push('-i', near(lyd)); graph.push('[pa]anullsink', `[${n}:a]aresample=48000,aformat=channel_layouts=stereo[mu]`); sound = 'mu'; }
 graph.push(`[${sound}]apad,atrim=0:${all},afade=t=out:st=${all - 0.5}:d=0.5[ut]`);
 
 const raw = path.join(tmp, 'raa.mov');
