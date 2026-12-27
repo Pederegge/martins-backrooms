@@ -47,6 +47,8 @@ export class Oasis {
     this.way = new Way(group);
     this.guide = new TourHelp(chapter);
     this.company();
+    this.mouse = (e) => { if (e.button === 0) this.clicks = e.type === 'mousedown'; }; // mange klikker for å gripe
+    for (const name of ['mousedown', 'mouseup']) addEventListener(name, this.mouse);
   }
 
   get mood() {
@@ -164,14 +166,6 @@ export class Oasis {
     game.head.setFromMatrixPosition(game.camera.matrixWorld);
     game.fallSpeed = 0;
     game.gliding = null;
-  }
-
-  // Etterpå ser du mot det neste stedet, så du skjønner hvor du er.
-  face(to) {
-    const { game, game: { head, forward } } = this;
-    if (!to) return;
-    const off = Math.atan2(-(to.x - head.x), -(to.z - head.z)) - Math.atan2(-forward.x, -forward.z);
-    game.turnBody(Math.atan2(Math.sin(off), Math.cos(off)));
   }
 
   // Etterpå ser du mot det neste stedet, så du skjønner hvor du er.
@@ -336,7 +330,7 @@ export class Oasis {
         game.keyshow?.need(game.graspKey(s), s);
         if (since > 0.4 && game.holding(s) && hands[s]) [side, hand] = [s, hands[s].position.clone()];
       }
-    } else if (since > 0.4 && (keys.has('KeyW') || keys.has('ArrowUp') || keys.has('KeyV'))) {
+    } else if (since > 0.4 && (keys.has('KeyW') || keys.has('ArrowUp') || keys.has('KeyV') || this.clicks)) {
       [side, hand] = ['R', head.clone().add({ x: 0, y: 0.34, z: 0 })];
       keys.add('KeyV');
       this.grabs = true;
@@ -426,6 +420,7 @@ export class Oasis {
 
   leave() {
     this.gone = true;
+    for (const name of ['mousedown', 'mouseup']) removeEventListener(name, this.mouse);
     this.summit?.quiet();
     if (this.grabs) this.game.keys.delete('KeyV');
     this.hint.dispose();

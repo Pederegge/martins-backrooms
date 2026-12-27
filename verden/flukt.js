@@ -8,7 +8,6 @@ import { Flight, NOSE } from './flytur.js';
 import { Guns } from './jagerskudd.js';
 import { Film } from './film.js';
 import { Space, earth, planet, ringOf, shader } from './kosmos.js';
-import { Homecoming } from './hjemkomst.js';
 import { Crew } from './mannskap.js';
 import { loadJungle } from './jungel.js';
 import { loadApes } from './ape.js';
@@ -27,7 +26,6 @@ const SHUT = [4.8, 5.7];  // når kalesjen legger seg over deg
 const START = [-2.4, -2.9, -10]; // der jageren er når du ser den først
 const LETGO = [0.5, 2.6]; // sekunder ut i tunnelen: når romvesenet mister taket, og når vingene begynner å slå seg ut
 const LATE = 24;          // finner du ikke jorda på så lenge, gjør jageren det
-const SETTLED = 7;        // sekunder hjemme før den varme musikken kommer
 const PATIENCE = 22;      // gjør du ikke noe, tar jageren det trinnet selv
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -197,7 +195,6 @@ export class Finale extends Film {
 
   update(delta) {
     const { game, cockpit } = this;
-    if (this.home) { this.visit(delta); return; }
     this.time += delta;
     this.clock += delta;
     this.idle += delta;
@@ -384,24 +381,8 @@ export class Finale extends Film {
     veil.material.opacity = dark;
   }
 
-  // Bildet er mørkt. Romjageren blir borte, og du står på stien i jungelen.
-  land() {
-    this.go('jungel');
-    this.group.visible = false;
-    this.music = 'jungel';
-    this.crew.dispose();
-    this.home = new Homecoming(this.game);
-  }
-
-  visit(delta) {
-    const { game, home } = this;
-    if (game.light) return; // lyset er pause her også
-    this.time += delta;
-    home.update(delta);
-    this.music = home.music ?? (this.time > SETTLED ? 'hjem' : 'jungel');
-    this.fade(Math.max(1 - smooth(this.time, 0.4, 2.2), home.dark));
-    if (home.done) game.wakeInLobby();
-  }
+  // Bildet er mørkt. Du er hjemme, på toppen av den store jungelen, der slutten spilles. Resten står i toppliv.js.
+  land() { this.game.whisk({ to: 'jungel', dark: true, home: true, film: 'hjemme' }); }
 
   // Jorda kommer mot deg med natta først. Så går sola opp bak kanten, og du flyr inn over dagen.
   approach(delta, t) {
@@ -418,7 +399,6 @@ export class Finale extends Film {
   }
 
   dispose() {
-    this.home?.dispose();
     this.crew.dispose();
     this.enemy?.stop();
     this.guns.dispose();

@@ -14,6 +14,17 @@ export const LOG = 38;     // z der stokken ligger over stien
 export const CURTAIN = 33.4; // og der løvet henger tett over den. Bak det er den store jungelen
 export const STUMP = { x: MIDDLE, z: 29.5, r: 0.62, top: 3.2 }; // stubben man klatrer opp på
 export const TREE = { x: MIDDLE, z: STUMP.z, r: 0.7, top: 30, tree: true }; // i starten står et høyt tre der i stedet, bak løvet
+
+// Stedet slik apene i apeliv.js ser det. Brukes i introen og i minnene.
+export function wood(bane, home) {
+  const trees = bane.trunks.filter((t) => t.tree);
+  return {
+    home, pals: [], perches: trees,
+    ground: (x, z) => bane.earthAt(x, z) + (bane.trunks.some((t) => t.log && Math.hypot(x - t.x, z - t.z) < 0.5) ? 0.42 : 0),
+    free: (x, z) => bane.isInside(x, z) && !bane.trunks.some((t) => !t.log && Math.hypot(x - t.x, z - t.z) < t.r + 0.2),
+  };
+}
+
 const TALL = 30;
 const WIDE = 84;           // så mye av terrenget lages, i meter
 const FALLS = 5;           // z der fossen faller

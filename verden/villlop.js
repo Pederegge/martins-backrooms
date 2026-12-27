@@ -248,7 +248,7 @@ export class Race {
     this.group.visible = far < SEEN;
     if (this.group.visible) { this.swing(delta); this.dots.material.opacity = 0.65 + 0.25 * Math.sin(this.clock * 4); }
     if (!this.on) return;
-    if (this.chapter.tag?.on || this.chapter.stump?.on) { this.stop(); return; }
+    if (this.chapter.tag?.on) { this.stop(); return; }
     this.time += delta;
     if (this.noted > 0 && (this.noted -= delta) <= 0) this.note = null;
     if (this.time > LONGEST) { this.stop('Time is up.\nHit the gong to try again.'); return; }
