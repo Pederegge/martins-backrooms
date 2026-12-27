@@ -11,6 +11,7 @@ import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from
 import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
 import { leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
+import { buildToys } from './lekebygg.js';
 import { buildFerd } from './villferdbygg.js';
 import { buildTop } from './toppbygg.js';
 import { shared } from './flater.js';
@@ -605,6 +606,7 @@ export async function build(bane, renderer) {
   const palms = [palmBark.mesh(mats.bark), fronds.mesh(cards(palm, { sway: 1, pale: 0.05, bright: 2.1 }))];
   const mushrooms = new Mushrooms();
   const course = bane.race ? buildCourse(mats, leaves) : null;
+  const toys = bane.race ? buildToys(mats) : null; // rutsjebanene, husken og alt det andre i lekekart.js
   // Krystallene i gangen under ruinen og i hulen bak fossen.
   const crystal = new Pile();
   const spike = (x, y, z, tall, lean, turn, tint) => crystal.add(new THREE.CylinderGeometry(0.001, tall * 0.2, tall, 6, 1).toNonIndexed(), new THREE.Matrix4().compose(new THREE.Vector3(x, y + tall * 0.4, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, turn, 0, 'YXZ')), new THREE.Vector3(1, 1, 1)), tint);
@@ -632,7 +634,7 @@ export async function build(bane, renderer) {
   group.add(parrots.group, flutter, flies, eyes, rays, pollen, sky);
 
   const casters = meshes.map((m) => ({ geometry: m.geometry, ...(m.name.startsWith('leaf') && { map: leaves }) }));
-  if (course) casters.push(...course.casters);
+  if (course) casters.push(...course.casters, ...toys.casters);
   casters.push({ geometry: palms[0].geometry }, { geometry: palms[1].geometry, map: palm });
   const middle = new THREE.Vector3(WIDE / 2, 4, LONG / 2);
   const shades = { sun: new Shade(renderer, casters, middle, SUN, 92), moon: null };
@@ -643,7 +645,7 @@ export async function build(bane, renderer) {
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
   all.add(group, bits.mesh);
   const top = bane.race ? buildTop(renderer, { mats, leaves, beasts }) : null;
-  if (top) { group.add(top.below); all.add(top.group, top.always); }
+  if (top) { group.add(top.below); all.add(top.group, top.always, toys.group); }
   bane.shed = (at, many, wide) => bits.burst(at, many, 0.7, wide);
   const grabbed = (at, sling, hard) => {
     const { game } = bane;
@@ -653,7 +655,7 @@ export async function build(bane, renderer) {
   };
   bane.vines = { grabbed, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
-  Object.assign(bane, { scenery: { top, below: group, course, ferd, mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
+  Object.assign(bane, { scenery: { top, below: group, course, ferd, toys, mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
   let shade = shades.sun;
   bane.shine = (which) => { // bytter mellom sola og månen
     if (which === 'moon' && !shades.moon) { shades.moon = new Shade(renderer, [], middle, MOON, 92); shades.moon.scene = shades.sun.scene; }

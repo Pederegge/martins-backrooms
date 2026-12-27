@@ -42,7 +42,7 @@ export class Treetop {
   // Er dette stedet inne i trappa, eller i hullet i løvet over lagunen?
   through(x, z) {
     if (STAIRS.some((s) => x > s.x0 - 0.6 && x < s.x1 + 0.6 && z > s.z0 - 0.6 && z < s.z1 + 0.6)) return true;
-    return this.game.swims || this.game.slings?.hanging;
+    return this.game.swims || this.game.slings?.hanging || this.chapter.rides?.on;
   }
 
   // Bytter mellom det man ser oppe og nede.
@@ -106,7 +106,9 @@ export class Treetop {
       if (head.y - this.bane.floorFor(head.x, head.z, head.y) < 1.2 && head.y < RISE - 3) { this.swap(false); return; } // du står trygt på bakken
       if (this.through(head.x, head.z)) { this.rustle(game.swims ? 1.2 : 0.5); this.swap(false); return; }
       this.rustle(1.2);
-      chapter.fall(); // løvet tar imot deg, og du står der du sto
+      if (!chapter.rides) { chapter.fall(); return; } // mens historien begynner, tar løvet imot deg, og du står der du sto
+      this.swap(false); // ellers faller du helt ned, se villstup.js
+      return;
     } else if (head.y < RISE - 3 && !this.arrive) { this.swap(false); return; } // du reiste et annet sted
     this.tick(delta);
     this.fires.fires.forEach((f) => { f.level = f.flame ? 0.7 + 0.3 * night.value : 0.15 + 0.85 * night.value; });
