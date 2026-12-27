@@ -8,7 +8,6 @@ import { tell } from './fortell.js';
 import { leapsIn } from './gaainn.js';
 import { gap } from './smaatt.js';
 import { stepsFrom } from './steder.js';
-import { nextTo } from './veiviser.js';
 
 const DOOR = 3.4;             // så nær døra, i meter, er du når det begynner
 const [AHEAD, WAITS] = [4.4, 6.4]; // så langt foran deg løper han, og så langt foran stopper han og venter
@@ -21,8 +20,38 @@ const LAST = 1;               // ruter foran porten, der han venter til du ser h
 const CRIES = [2.6, 4.2];     // sekunder mellom ropene hennes
 const CLEARS = 9;             // monstre nærmere ham enn dette, går hjem
 const SUCKS = 1.4;            // så nær porten blir du dratt med inn etter dem
+const PAST = 1.6;             // så langt videre på veien er du når du har falt
 const EYES = 1.5;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const [ROOM, BAD, TIGHT] = [0.38, 9, 4]; // plassen du trenger, og hvor mange ruters omvei det er verdt å slippe et møbel midt i ruta, eller i veien mellom to
+const WET = 40;                // og så mye omvei det er verdt å slippe vannet
+const STUCK = 2.5;            // står du fast så lenge, stopper ikke møblene deg de neste meterne
+const middle = (n) => (n + 0.5) * CELL;
+
+// Hvor langt det er til porten fra hver rute når du helst vil slippe møblene.
+function roads(bane, portal) {
+  const open = stepsFrom(bane, portal);
+  const { furniture } = bane;
+  const full = furniture?.crowded(ROOM);
+  const far = new Map([[cellIndex(portal.x, portal.y), 0]]);
+  const list = [[portal.x, portal.y]];
+  const tight = new Map();
+  const cost = (x, y, nx, ny, side) => {
+    const key = cellIndex(x, y) * 4 + side;
+    if (!tight.has(key)) tight.set(key, 1 + (bane.water[cellIndex(nx, ny)] ? WET : 0) + (full?.has(cellIndex(nx, ny)) ? BAD : 0) + (furniture && !furniture.clear(middle(x), middle(y), middle(nx), middle(ny), ROOM) ? TIGHT : 0));
+    return tight.get(key);
+  };
+  for (const [x, y] of list) for (const [side, [dx, dy]] of SIDES.entries()) {
+    const [nx, ny] = [x + dx, y + dy];
+    const i = cellIndex(nx, ny);
+    if (!bane.floorAt(nx, ny) || open[i] < 0 || bane.edge(dx !== 0, Math.max(x, nx), Math.max(y, ny))) continue;
+    const much = far.get(cellIndex(x, y)) + cost(x, y, nx, ny, side);
+    if (much < (far.get(i) ?? Infinity)) { far.set(i, much); list.push([nx, ny]); }
+  }
+  return { far, cost };
+}
 
 export class Chase extends Taken {
   constructor(quest, portal) {
@@ -30,8 +59,7 @@ export class Chase extends Taken {
     const { lobby, bane } = quest;
     this.portal = portal;
     this.real = { gate: this.gate, out: this.out };
-    this.steps = stepsFrom(bane, portal);
-    this.dry = stepsFrom(bane, portal, true); // veien utenom vannet
+    this.roads = roads(bane, portal);
     this.door = lobby.gate.localToWorld(V(0, 0, 0));
     this.speed = this.idle = this.shut = 0;
     this.game.sound.prepare?.('sjimp-klynk2');
@@ -53,13 +81,23 @@ export class Chase extends Taken {
     const { bane } = this.quest;
     const path = [V(from.x, 0, from.z)];
     let at = { x: Math.floor(from.x / CELL), y: Math.floor(from.z / CELL) };
+    const { far, cost } = this.roads;
+    const full = bane.furniture?.crowded(ROOM);
     let last = -1;
-    while (at && this.steps[cellIndex(at.x, at.y)] > 0) {
-      const open = nextTo(bane, this.dry[cellIndex(at.x, at.y)] > 0 ? this.dry : this.steps, at);
-      at = open.find((n) => n.turn === last) ?? open[0];
-      if (!at) return null;
+    while (far.get(cellIndex(at.x, at.y)) > 0) {
+      const here = at;
+      let best = Infinity;
+      for (const [turn, [dx, dy]] of SIDES.entries()) {
+        const [x, y] = [here.x + dx, here.y + dy];
+        const left = far.get(cellIndex(x, y));
+        if (left === undefined || !bane.floorAt(x, y) || bane.edge(dx !== 0, Math.max(here.x, x), Math.max(here.y, y)) || left >= far.get(cellIndex(here.x, here.y))) continue;
+        const much = left + cost(x, y, here.x, here.y, (turn + 2) % 4) - (turn === last ? 0.5 : 0); // helst rett fram
+        if (much < best) { best = much; at = { x, y, turn }; }
+      }
+      if (at === here) return null;
       last = at.turn;
-      const [a, b] = [path[path.length - 1], V((at.x + 0.5) * CELL, 0, (at.y + 0.5) * CELL)];
+      const [a, b] = [path[path.length - 1], V(middle(at.x), 0, middle(at.y))];
+      if (full?.has(cellIndex(at.x, at.y)) && far.get(cellIndex(at.x, at.y)) > 0 && gap(a, b) < 2.5) continue; // midten er opptatt, så han går forbi
       for (let i = 0, here = a; i < 4 && bane.furniture && !bane.furniture.clear(here.x, here.z, b.x, b.z, 0.3); i++) {
         const round = bane.furniture.way(bane, here, b, 0.4, 0.34);
         if (!round || gap(round, here) < 0.1) break;
@@ -97,6 +135,11 @@ export class Chase extends Taken {
   }
 
   get end() { return this.marks[this.marks.length - 1 - LAST]; }
+
+  // Møblene stopper deg igjen.
+  firm() { const { furniture } = this.quest.bane; if (furniture) furniture.soft = false; this.eased = 0; }
+
+  dispose() { this.firm(); super.dispose(); }
 
   // Punktet s meter ut på veien, og retningen der. Hjørnene er rundet.
   on(s) {
@@ -141,13 +184,15 @@ export class Chase extends Taken {
       if (gap(head, this.real.gate) < 5 || !this.begin()) super.update(delta); // du er alt framme
       return;
     }
-    if (gap(head, this.gate) > LOST) { this.shut += delta; if (this.shut > 1) { this.group.visible = false; this.shut = 0; this.next('venter'); } return; }
+    if (gap(head, this.gate) > LOST) { this.shut += delta; if (this.shut > 1) { this.firm(); this.group.visible = false; this.shut = 0; this.next('venter'); } return; }
     this.shut = 0;
     this.sweep();
     const was = this.you;
     this.follow(head);
     this.idle = this.you > was + 0.01 ? 0 : this.idle + delta;
     this.overtaken();
+    if (this.idle > STUCK) this.eased = this.you + 4;
+    if (quest.bane.furniture) quest.bane.furniture.soft = this.you < (this.eased ?? 0);
     const ahead = this.s - this.you;
     const near = gap(head, this.gate);
     const last = this.s >= this.end;
@@ -159,6 +204,14 @@ export class Chase extends Taken {
     this.place(delta);
     this.sounds(delta);
     this.pose(delta, head);
+  }
+
+  // Falt du i et hull på veien, står du på den andre siden av det når det blir lyst, med ansiktet mot ham. Det koster ikke noe liv.
+  get rescue() {
+    if (!this.path || this.state === 'venter') return null;
+    const s = Math.max(0, Math.min(this.end, this.s - 2.5, this.you + PAST));
+    const [p, to] = [this.on(s), this.on(s + 1.5)];
+    return { x: p.x / CELL - 0.5, y: p.z / CELL - 0.5, turn: Math.atan2(to.x - p.x, p.z - to.z) / (Math.PI / 2), saved: true };
   }
 
   // Der han er nå. Kroppen følger veien, og hun henger bak ham.
@@ -205,6 +258,7 @@ export class Chase extends Taken {
 
   // Siste stykket, inn i portalen.
   leap() {
+    this.firm();
     const from = this.gate;
     Object.assign(this, this.real, { hurry: true });
     this.far = gap(from, this.gate);
