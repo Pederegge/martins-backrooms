@@ -736,7 +736,12 @@ export class Game {
     this.note.quaternion.copy(now).invert().multiply(this.gaze);
     // Midt i en kamp holder Mango seg til venstre, så monsteret foran deg ikke blir skjult.
     const fights = this.quest?.fight?.state === 'slag';
-    this.note.position.set(fights ? -0.5 : 0, this.wordsAt ?? (fights ? -0.22 : -0.28), -1.5).applyQuaternion(this.note.quaternion);
+    const aside = this.wordsAside; // [til siden, ned], når noe annet skal være midt i bildet
+    const spot = this.spot ??= new THREE.Vector2(0, -0.28);
+    const [x, y] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
+    if (aside || spot.x) spot.set(THREE.MathUtils.damp(spot.x, x, 9, delta), THREE.MathUtils.damp(spot.y, y, 9, delta)); else spot.set(x, y);
+    if (fights || Math.abs(spot.x - x) < 0.01) spot.set(x, y);
+    this.note.position.set(spot.x, spot.y, -1.5).applyQuaternion(this.note.quaternion);
     this.note.visible = this.noteLeft > 0;
   }
 
