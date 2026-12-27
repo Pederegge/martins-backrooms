@@ -712,7 +712,9 @@ export class Game {
     if (this.inVR) this.gaze.slerp(now, 1 - Math.exp(-7 * delta));
     else this.gaze.copy(now);
     this.note.quaternion.copy(now).invert().multiply(this.gaze);
-    this.note.position.set(0, this.wordsAt ?? -0.28, -1.5).applyQuaternion(this.note.quaternion);
+    // Midt i en kamp holder Mango seg til venstre, så monsteret foran deg ikke blir skjult.
+    const fights = this.quest?.fight?.state === 'slag';
+    this.note.position.set(fights ? -0.5 : 0, this.wordsAt ?? (fights ? -0.22 : -0.28), -1.5).applyQuaternion(this.note.quaternion);
     this.note.visible = this.noteLeft > 0;
   }
 

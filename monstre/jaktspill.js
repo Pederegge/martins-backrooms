@@ -40,6 +40,7 @@ import { DARKEN, GLIMPSE } from './skrekkspill.js';
 import { FightGame, MOST, PACKED } from './kampspill.js';
 import { LITTLE } from './yngel.js';
 
+const RED = 0.6;          // hvor rødt et monster i arenaen lyser rett før det slår
 const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
 const COSTUMES = { ...FIGURES, vakt: './figurer/vakt-lett.glb', titan: './figurer/titan-lett.glb' }; // de du kan være
 const GIANT = './figurer/romvesen-2.glb';
@@ -688,7 +689,12 @@ export class HuntGame extends FightGame {
       else if (m.hunter.stun > 0 && m.shaking) uAura.value.set(0.015, 0.045, 0.10);
       else if (see) uAura.value.set(0.20, 0.06, 0.34);
       else if (lost) uAura.value.set(0.34, 0.2, 0.03);
-      else if (m.tell > 0) uAura.value.set(0.19 * m.tell, 0.013 * m.tell, 0); // varselet før et slag
+      else if (m.tell > 0) {
+        // Varselet før et slag. I arenaen i historien blir det helt rødt, og det vokser hele veien, så du rekker å gå unna.
+        const { attack } = m;
+        const red = this.quest?.fight && !this.quest.single ? RED * Math.max(m.tell, attack && !attack.done ? 0.3 + 0.7 * Math.min(1, attack.time / attack.wind) : 0) : 0.19 * m.tell;
+        uAura.value.set(red, 0.07 * red, 0);
+      }
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
       if (m.hurt > 0) uAura.value.addScalar(0.3 * m.hurt * m.hurt); // et kort lysglimt i det du traff, så du ser at det satt
       if (m.due) this.rage(m);
@@ -696,7 +702,7 @@ export class HuntGame extends FightGame {
       if (m.roar > 0) uAura.value.set(0.3, 0.03, 0);
       else if (m.poise === Infinity) m.poise = 5;
       if (m.hunter.stun <= 0) m.shaking = false;
-      if (m.attack && !m.prey && this.sword.owned && this.arena) this.advise('blokk', this.inVR ? 'Sword sideways\nto block!' : 'Swing as it strikes!', 3);
+      if (m.attack && !m.prey && this.sword.owned && this.arena) this.advise('blokk', this.inVR ? 'Sword sideways\nto block!' : 'Red glow?\nStep back!', 3);
       if (m.stepped) this.stepOf(m);
       if (m.hunter.state === 'jager' && !m.prey) near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
       if (!caught) continue;
