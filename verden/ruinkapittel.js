@@ -30,6 +30,7 @@ const HERE = [[33, 48], [8, 60], [55, 56], [33, 66], [8, 96], [33, 122], [54, 12
 const flat = (x, z, at) => Math.hypot(x - at.x, z - at.z);
 const pick = (list, n) => [...list].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, v]) => v);
 
+const SETTLE = 12;    // sekunder du får i fred etter at du går fra stedet der du begynte på nytt
 const HEAD_START = { film: 5, again: [16, 40, 75] }; // sekunder på stranden før titanen begynner å lete etter deg: rett etter filmen, og når den har tatt deg der én, to og flere ganger
 
 export class City {
@@ -55,6 +56,7 @@ export class City {
     this.time = 0;
     this.can = null;        // null, 'ligger' eller 'med'
     this.gone = false;
+    this.falls = 0;        // så mange ganger titanen har tatt deg på stranden
     this.hello = '';
     this.film = true;      // først ser du at titanen er stengt inne sammen med deg
     this.usual = game.me?.figure.light;
@@ -96,7 +98,6 @@ export class City {
     this.hello = 'Get the fuel can!';
     this.titan.hide();
     this.fresh = true;
-    this.falls = 0;        // så mange ganger titanen har tatt deg på stranden
     this.showCan();
   }
 
@@ -332,7 +333,16 @@ export class City {
     // En vakt som jager, må også hjem når delen er tatt, ellers står den over deg og dreper deg igjen og igjen.
     this.guards.forEach((g, i) => { if (g.up || this.power.parts[i]?.state === 'ligger') g.reset(); });
     this.aims();
-    if (this.can === 'med') { this.can = 'ligger'; this.showCan(); }
+    this.home = null; // der du begynner på nytt, se rest
+    this.showCan(); // har du funnet kannen, har du den fortsatt
+  }
+
+  // Så lenge du blir stående der du begynte på nytt, lar titanen deg være. Du får også SETTLE sekunder etter at du går derfra.
+  rest(head) {
+    if (this.stage === 'båt' || this.home === false) return;
+    this.home ??= { x: head.x, z: head.z };
+    if (Math.hypot(head.x - this.home.x, head.z - this.home.z) > 3) this.home = false;
+    else this.wait = Math.max(this.wait, SETTLE);
   }
 
   // Smått som er for langt unna til å synes, tegnes ikke. Lysstrålene over delene ses alltid.
@@ -361,6 +371,7 @@ export class City {
     this.thin(head);
     if (this.film && this.time > 0.8) { this.premiere(); return; }
     if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else this.follow(HEAD_START.again[Math.min(this.falls++, 2)]); }
+    this.rest(head);
     if (this.taken) {
       if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'It got you!'); }
       else titan.shine(delta);
