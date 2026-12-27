@@ -17,7 +17,7 @@ const REMINDS = [14, 34]; // er du fortsatt her etter så lenge, sier Mango det 
 const [LIES, ASIDE] = [3.6, 1.15];        // så langt utenfor døra og så langt til siden ligger blomsten, i meter
 const [NEAR, LATER, BIG] = [3.2, 5, 2.3]; // så nær må du være før Mango ser den, så lenge venter han ellers, og så stor er den
 const SEES = 3.6;         // så nær døra er du når du ser henne
-const CORNER = [-0.5, -0.6]; // der står teksten imens, til siden og ned
+const [CORNER, ACROSS] = [[-0.5, -0.6], [0.5, -0.6]]; // der står teksten imens, til siden og ned. På skjerm er klokka til venstre, så der står den til høyre
 const THIN = 0.06;
 const POINTS = 9;         // så lenge venter den der
 
@@ -74,7 +74,7 @@ export class StartWay {
     if (this.kiki?.over) { this.kiki.dispose(); this.kiki = null; game.wordsAside = undefined; game.say('Follow her!', 4); this.followed = true; }
     if (lobby.where() === 'ute' || quest.carried.size) { this.finish(); return; }
     if (this.cage && !this.cage.opened) return; // Mango har ikke vist deg døra ennå
-    if (this.first && !this.kiki && !this.followed && !game.trip && !quest.finale && gap(game.head, this.door) < SEES) { this.kiki = new DraggedOut(quest); game.beckon = null; game.wordsAside = CORNER; }
+    if (this.first && !this.kiki && !this.followed && !game.trip && !quest.finale && gap(game.head, this.door) < SEES) { this.kiki = new DraggedOut(quest); game.beckon = null; game.wordsAside = game.inVR ? CORNER : ACROSS; }
     if (this.flower) this.flower.visible = this.gleam.visible = true;
     this.shine.visible = !this.first || Boolean(this.followed); // lyset ville ha dekket Kiki
     this.time += delta;
@@ -116,7 +116,7 @@ export class StartWay {
   dim() {
     this.kiki?.dispose();
     this.kiki = null;
-    if (this.first) { this.thin(false); if (this.game.wordsAside === CORNER) this.game.wordsAside = undefined; }
+    if (this.first) { this.thin(false); if ([CORNER, ACROSS].includes(this.game.wordsAside)) this.game.wordsAside = undefined; }
     if (this.game.beckon === this.door) this.game.beckon = null;
     this.clear(this.shine);
   }
