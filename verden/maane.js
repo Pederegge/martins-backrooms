@@ -1,0 +1,271 @@
+// Månen: en hemmelig verden der du nesten ikke veier noe. Portalen står i det skjulte rommet hos kopiene.
+// Et hopp varer i flere sekunder, steinene svever, og kratrene som ryker, blåser deg høyt opp. Jorda henger over fjellene.
+import * as THREE from 'three';
+import * as look from './flater.js';
+import { Height, Secret, finish, fling, sign } from './hemmelig.js';
+import { MOODS, Pile, grit, picture } from './ruinlys.js';
+import { Shade, rich } from './dagslys.js';
+import { Bits } from './dyr.js';
+import { painted } from './maling.js';
+import { rollB as roll, smooth } from './smaatt.js';
+
+const [WIDE, LONG] = [84, 88];
+const START = { x: 20, y: 36, turn: 0 };
+const PULL = 0.145;      // så hardt drar månen i deg, mot 1 hjemme
+
+// Hard, hvit sol lavt på himmelen, helt svart himmel, og bare litt lys tilbake fra bakken.
+MOODS.maane = { low: [0.012, 0.014, 0.02], glow: [0.02, 0.022, 0.03], high: [0.002, 0.003, 0.008], sun: [2.3, 2.2, 2.05], soft: [0.13, 0.15, 0.2], way: [0.72, 0.42, 0.34], thick: 0.0006 };
+
+// Kratrene: midten, hvor brede og hvor dype.
+const CRATERS = [[24, 40, 9, 3.2], [58, 62, 8, 2.8], [46, 26, 11, 4.6], [16, 66, 5, 1.6], [64, 38, 5.5, 2], [30, 18, 5, 1.7], [38, 56, 3.4, 1], [70, 74, 4, 1.4], [50, 78, 3.6, 1.1], [12, 24, 4, 1.4], [70, 16, 5, 1.8]];
+function ground(x, z) {
+  let h = 0.7 * Math.sin(x * 0.11 + 1) * Math.cos(z * 0.09) + 0.28 * Math.sin(x * 0.31 - z * 0.23) + 0.1 * Math.sin(x * 0.83 + z * 0.61);
+  for (const [cx, cz, r, deep] of CRATERS) {
+    const d = Math.hypot(x - cx, z - cz) / r;
+    if (d < 1.7) h += d < 1 ? -deep * (1 - d * d) + deep * 0.28 * smooth(0.7, 1, d) : deep * 0.28 * (1 - smooth(1, 1.7, d));
+  }
+  const edge = Math.min(x - 4, WIDE - 4 - x, z - 4, LONG - 4 - z);
+  return h + 13 * smooth(3, -14, edge) * (0.55 + 0.45 * Math.sin(x * 0.21 + z * 0.17) ** 2) + 1.6 * smooth(4, -2, edge);
+}
+
+// Steinsøylene du kan stå på: midten, bredden og høyden over null. De blir høyere og høyere.
+const STACKS = [[34, 40, 3, 3.2], [38, 33.5, 2.8, 6.2], [53, 34, 2.8, 9.6], [57, 26, 2.8, 13], [50, 17, 3, 16.4]];
+// Steinene som svever: midten, bredden, høyden, hvor langt de driver og når på runden de begynner.
+const FLOATS = [[44, 13, 2.8, 19.2, 1.6, 0], [36, 14, 2.6, 22, 1.8, 2], [30.5, 18.4, 2.8, 23.8, 1.4, 4]];
+const ISLAND = [15, 25, 24, 33, 27]; // øya som svever høyest, der nuggeten og den ene portalen er
+// Kratrene som ryker, og blåser deg opp: midten og farten som [x, opp, z].
+const VENTS = [[58, 62, [0, 6.6, 0]], [16, 66, [0.7, 6, -2]], [64, 38, [-1, 7, -1.2]]];
+const PUFFS = 1.4;       // sekunder du må stå der før det smeller
+// Månelanderen: beina, dekket og kapselen på toppen.
+const LANDER = { x: 60, z: 74 };
+const LAND = [[-2.6, 2.6, -2.6, 2.6, 3.4, 1.4], [-1.7, 1.7, -1.7, 1.7, 6.4, 3]];
+
+const NUGGETS = [
+  { at: [LANDER.x, 7.6, LANDER.z] }, // oppå månelanderen
+  { at: [46, -2.6, 26] },            // på bunnen av det dypeste krateret, i skyggen
+  { at: [58, 13.6, 62] },            // rett over krateret som blåser
+  { at: [57, 13.7, 26] },            // på den nest høyeste søylen
+  { at: [17, 27.8, 26] },            // på øya som svever
+];
+
+const flat = (x, z, w, h, thick, more = {}) => ({ x0: x - w / 2, x1: x + w / 2, z0: z - w / 2, z1: z + w / 2, h0: h, h1: h, along: 'x', solid: true, thick, ...more });
+
+export function map() {
+  const floats = FLOATS.map(([x, z, w, h, far, phase]) => flat(x, z, w, h, 1.6, { moves: true, middle: [x, z], half: w / 2, far, phase }));
+  const [ix0, ix1, iz0, iz1, ih] = ISLAND;
+  const bane = new Height({
+    name: 'The moon', key: 'maane', wide: WIDE / 2, long: LONG / 2, kill: -40, roof: 60, ground, open: [[6, 6, WIDE - 6, LONG - 6]], start: START,
+    pieces: [
+      ...STACKS.map(([x, z, w, h]) => flat(x, z, w, h, 30)), ...floats,
+      { x0: ix0, x1: ix1, z0: iz0, z1: iz1, h0: ih, h1: ih, along: 'x', solid: true, thick: 3 },
+      ...LAND.map(([x0, x1, z0, z1, h, thick]) => ({ x0: LANDER.x + x0, x1: LANDER.x + x1, z0: LANDER.z + z0, z1: LANDER.z + z1, h0: h, h1: h, along: 'x', solid: true, thick })),
+    ],
+    things: [{ type: 'portal', x: 20, y: 39, turn: 0, colour: 'varm', to: 'kopiene' }, { type: 'portal', x: 11, y: 14, turn: 2, colour: 'varm', to: 'kopiene' }],
+  });
+  Object.assign(bane, { floats, air: 'maane' });
+  bane.build = (renderer) => build(bane, renderer);
+  bane.chapter = (quest) => new Moon(quest);
+  return bane;
+}
+
+class Moon extends Secret {
+  constructor(quest) {
+    super(quest, { hello: 'Jump! You weigh\nalmost nothing here.', nuggets: NUGGETS, tick });
+    this.bane.clock = () => this.time;
+    this.game.arms.pull = PULL;
+  }
+
+  leave() {
+    this.game.arms.pull = 1;
+    super.leave();
+  }
+}
+
+function tick({ game, bane, secret, delta, under }) {
+  const { head } = game;
+  const { time } = secret;
+  for (const p of bane.floats) {
+    const [x, z] = [p.middle[0] + p.far * Math.sin(time * 0.35 + p.phase), p.middle[1] + 0.6 * p.far * Math.cos(time * 0.27 + p.phase)];
+    const [dx, dz] = [x - p.half - p.x0, z - p.half - p.z0];
+    p.x0 += dx; p.x1 += dx; p.z0 += dz; p.z1 += dz;
+    if (under === p) { game.body.position.x += dx; game.body.position.z += dz; }
+  }
+  // Støv når du lander på bakken etter et langt hopp.
+  const low = bane.groundAt(head.x, head.z);
+  const down = Math.abs(game.low - game.baseAt(head.x, head.z)) < 0.08;
+  if (down && bane.aloft > 0.8 && !under && !game.trip) { game.world.puffs.ring(head.x, low, head.z, 1, { many: 9, size: 0.6, seconds: 2.4, up: 0.35 }); game.sound.from('steg', [head.x, low, head.z], { level: 0.7, rate: 0.6, reach: 3 }); game.shudder(0.3, 90); }
+  bane.aloft = down ? 0 : (bane.aloft ?? 0) + delta;
+  // Kraterne som blåser. Det ryker mer og mer, og så går det.
+  let on = -1;
+  for (const [i, [x, z]] of VENTS.entries()) if (down && !under && Math.hypot(head.x - x, head.z - z) < 1.7) on = i;
+  bane.heat = on >= 0 && on === bane.vent ? (bane.heat ?? 0) + delta : 0;
+  if (on >= 0 && on !== bane.vent) game.sound.from('ras', [head.x, low, head.z], { level: 0.7, rate: 0.7, reach: 4 });
+  bane.vent = on;
+  if (on >= 0) game.shudder(0.1 + 0.3 * Math.min(1, bane.heat / PUFFS), 40);
+  if (bane.heat > PUFFS) {
+    const [x, z, way] = VENTS[on];
+    bane.heat = 0;
+    fling(game, way);
+    for (let i = 0; i < 14; i++) game.world.puffs.puff(x + (Math.random() - 0.5), low + 0.2 + i * 0.35, z + (Math.random() - 0.5), 1.2, 2.6, (Math.random() - 0.5) * 1.5, 4, (Math.random() - 0.5) * 1.5);
+    game.sound.from('fallvind', [x, low, z], { level: 1.2, reach: 8 });
+    game.shudder(1, 260);
+  }
+}
+
+const at = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+const lathe = (points, sides = 32) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), sides);
+
+// En kantete stein som fyller flaten den har på toppen, og smalner av nedover.
+function rock(pile, x, z, w, top, deep, seed, tint, taper = 0.75, sides = 11) {
+  const rows = Math.max(3, Math.round(deep / 1.1));
+  const g = new THREE.CylinderGeometry(1, 1, 1, sides, rows);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = 0.5 - p.getY(i);
+    const a = Math.atan2(p.getX(i), p.getZ(i));
+    const far = Math.hypot(p.getX(i), p.getZ(i));
+    const col = Math.round((a / 6.2832) * sides + sides) % sides;
+    const bump = 1 + (t > 0.01 ? 0.2 * (roll(seed + col * 3.1 + Math.round(t * rows) * 7.7) - 0.5) : 0);
+    const square = 1 / Math.max(Math.abs(Math.sin(a)), Math.abs(Math.cos(a))); // nesten firkantet, så du ikke står i lufta i hjørnene
+    const r = (w / 2) * (0.35 + 0.65 * square) * (1 - (1 - taper) * t ** 1.3) * bump * 1.06;
+    p.setXYZ(i, Math.sin(a) * far * r, top - 0.01 - t * deep, Math.cos(a) * far * r);
+  }
+  const flatShaded = g.toNonIndexed();
+  flatShaded.computeVertexNormals();
+  pile.add(flatShaded, at(x, 0, z), tint, 0.28);
+}
+
+function stars() {
+  const place = [];
+  const tint = [];
+  for (let i = 0; i < 1500; i++) {
+    const [a, y] = [roll(i * 1.7) * 6.2832, -0.1 + 1.1 * roll(i * 3.3)];
+    const r = Math.sqrt(Math.max(0, 1 - y * y));
+    place.push(Math.sin(a) * r * 230 + WIDE / 2, y * 230, Math.cos(a) * r * 230 + LONG / 2);
+    const k = 0.25 + 0.75 * roll(i * 5.9) ** 4;
+    tint.push(k, k * (0.9 + 0.1 * roll(i)), k * (0.85 + 0.3 * roll(i * 2)));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(place, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false }));
+}
+
+// Jorda, med dag og natt etter den samme sola som skinner på månen.
+function earth(map) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(24, 48, 32), new THREE.ShaderMaterial({
+    uniforms: { uMap: { value: map }, uWay: { value: new THREE.Vector3(...MOODS.maane.way).normalize() } },
+    vertexShader: 'varying vec2 vUv; varying vec3 vN, vP; void main() { vUv = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: /* glsl */`
+      uniform sampler2D uMap; uniform vec3 uWay; varying vec2 vUv; varying vec3 vN, vP;
+      void main() {
+        vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
+        float day = smoothstep(-0.12, 0.5, dot(n, uWay)), rim = pow(1.0 - max(dot(n, v), 0.0), 2.6);
+        vec3 c = texture2D(uMap, vUv).rgb * 1.5 * day + vec3(0.25, 0.5, 1.0) * rim * (0.15 + 1.1 * day);
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.position.set(8, 66, -120);
+  mesh.rotation.set(0.35, 1.2, 0.3);
+  return mesh;
+}
+
+async function build(bane, renderer) {
+  const [dust, stone, globe] = await Promise.all([picture('sand', { renderer, along: 4 }), picture('by-grus', { renderer }), picture('jorda', { renderer })]);
+  const group = new THREE.Group();
+  const coat = painted();
+  const mats = {
+    dust: rich(grit(dust, { pale: 0.94, bright: 1.55 }), { relief: 0.05, worn: 0.25, warm: 0.02 }),
+    stone: rich(grit(stone, { pale: 0.9, bright: 1.35 }), { relief: 0.05, worn: 0.35, warm: 0.02 }),
+    gloss: rich(grit(coat, { pale: 0, bright: 1.1, wet: 0.7 }), { relief: 0, worn: 0.1, warm: 0.03 }),
+  };
+  // Bakken, og fjellene rundt.
+  const [step, far] = [1.2, 40];
+  const [cols, rows] = [Math.round((WIDE + far * 2) / step / 1.6), Math.round((LONG + far * 2) / step / 1.6)];
+  const land = new THREE.PlaneGeometry(1, 1, cols, rows).rotateX(-Math.PI / 2);
+  const p = land.attributes.position;
+  const tint = [];
+  // Tettest der du kan gå, og grovere utover.
+  const spread = (t, long) => long / 2 + (Math.sign(t) * (Math.abs(t) * 0.62 + 1.5 * Math.abs(t) ** 3)) * (long + far * 2) * 0.88;
+  for (let i = 0; i < p.count; i++) {
+    const [x, z] = [spread(p.getX(i), WIDE), spread(p.getZ(i), LONG)];
+    const away = Math.max(0, -Math.min(x, WIDE - x, z, LONG - z));
+    p.setXYZ(i, x, ground(x, z) + (away > 6 ? 5 * smooth(6, 30, away) * roll(Math.round(x / 4) * 3.1 + Math.round(z / 4) * 7.7) : 0) - 9 * smooth(26, 46, away), z);
+    land.attributes.uv.setXY(i, x * 0.16, z * 0.16);
+    let k = 0.9 + 0.12 * Math.sin(x * 0.09) * Math.sin(z * 0.12 + 1);
+    for (const [cx, cz, r] of CRATERS) { const d = Math.hypot(x - cx, z - cz) / r; if (d < 1.9) k += 0.16 * Math.exp(-((d - 1.05) ** 2) * 14) - 0.14 * (1 - smooth(0.2, 0.9, d)); }
+    for (const [vx, vz] of VENTS) k *= 1 - 0.55 * Math.exp(-((x - vx) ** 2 + (z - vz) ** 2) * 0.5);
+    tint.push(k, k * 0.985, k * 0.96);
+  }
+  land.setAttribute('tint', new THREE.Float32BufferAttribute(tint, 3));
+  land.computeVertexNormals();
+  const rocks = new Pile();
+  const grey = (seed) => { const k = 0.72 + 0.25 * roll(seed); return [k, k * 0.98, k * 0.95]; };
+  for (const [i, [x, z, w, h]] of STACKS.entries()) rock(rocks, x, z, w, h, h - ground(x, z) + 1.5, i * 13 + 2, grey(i), 1.35);
+  for (const [x0, x1, z0, z1, h] of [ISLAND]) { rock(rocks, (x0 + x1) / 2, (z0 + z1) / 2, 9.6, h, 7, 77, grey(3), 0.12, 15); }
+  for (let i = 0; i < 150; i++) {
+    const [x, z] = [5 + (WIDE - 10) * roll(i * 1.3), 5 + (LONG - 10) * roll(i * 2.9)];
+    const s = 0.12 + 0.75 * roll(i * 5.1) ** 4;
+    if (Math.hypot(x - 41, z - 76) < 6 || VENTS.some(([a, b]) => Math.hypot(a - x, b - z) < 2)) continue;
+    rock(rocks, x, z, s * 2, ground(x, z) + s * 0.9, s * 1.6, i, grey(i), 1.1, 7);
+  }
+  // Månelanderen: gullfolie, fire bein og en stige. Den er bygd av aper.
+  const kit = new Pile();
+  const { x: lx, z: lz } = LANDER;
+  const [gold, white, dark, orange] = [[1, 0.68, 0.2], [0.95, 0.95, 0.95], [0.12, 0.12, 0.14], [1, 0.42, 0.12]];
+  kit.box([lx, 2.7, lz], [5.2, 1.36, 5.2], { tint: gold, skew: 0.02 });
+  kit.box([lx, 3.42, lz], [5.3, 0.1, 5.3], { tint: white });
+  kit.add(lathe([[0, 0], [1.75, 0], [1.95, 0.5], [1.85, 2], [1.2, 2.9], [0.5, 3], [0, 3]], 10), at(lx, 3.42, lz), white);
+  kit.add(lathe([[0.5, 0], [1.2, -1.4], [1.1, -1.4], [0.4, 0]], 20), at(lx, 2.1, lz), dark);
+  for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const [x, z] = [lx + a * 3.7, lz + b * 3.7];
+    const y = ground(x, z);
+    kit.tube([lx + a * 2.4, 3, lz + b * 2.4], [x, y + 0.2, z], 0.12, gold, 10);
+    kit.tube([lx + a * 1.4, 2.1, lz + b * 2.4], [x, y + 0.9, z], 0.07, gold, 8);
+    kit.add(new THREE.CylinderGeometry(0.62, 0.72, 0.16, 18), at(x, y + 0.1, z), gold);
+  }
+  for (const s of [-1, 1]) { kit.add(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 22).rotateX(Math.PI / 2), at(lx + s * 0.75, 5.2, lz - 1.84), dark); kit.add(new THREE.TorusGeometry(0.52, 0.07, 8, 24), at(lx + s * 0.75, 5.2, lz - 1.86), orange); }
+  for (let y = 0.5; y < 3.4; y += 0.45) kit.rod([lx - 0.45, y, lz - 2.95], [lx + 0.45, y, lz - 2.95], 0.045, white, 6);
+  for (const s of [-1, 1]) kit.rod([lx + s * 0.45, 0, lz - 3], [lx + s * 0.45, 3.4, lz - 2.8], 0.05, white, 6);
+  kit.rod([lx + 1.2, 6, lz + 0.9], [lx + 1.9, 8.6, lz + 1.4], 0.04, white, 6);
+  kit.add(new THREE.SphereGeometry(0.16, 12, 8), at(lx + 1.9, 8.6, lz + 1.4), orange);
+  // Flagget med bananen, stivet av med en stang, og månebilen.
+  const [fx, fz] = [36, 66];
+  const fy = ground(fx, fz);
+  kit.rod([fx, fy, fz], [fx, fy + 3.2, fz], 0.05, white, 8);
+  kit.rod([fx, fy + 3.15, fz], [fx + 1.9, fy + 3.15, fz], 0.03, white, 6);
+  const [cx, cz] = [49, 68];
+  const cy = ground(cx, cz);
+  kit.box([cx, cy + 0.75, cz], [1.7, 0.16, 3], { tint: white });
+  for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, 0], [1, 0]]) { kit.add(new THREE.TorusGeometry(0.36, 0.13, 8, 20).rotateY(Math.PI / 2), at(cx + a * 1.05, cy + 0.5, cz + b * 1.2), dark); kit.add(new THREE.CylinderGeometry(0.26, 0.26, 0.1, 16).rotateZ(Math.PI / 2), at(cx + a * 1.05, cy + 0.5, cz + b * 1.2), gold); }
+  for (const s of [-1, 1]) { kit.box([cx + s * 0.42, cy + 1.05, cz + 0.2], [0.62, 0.12, 0.6], { tint: orange }); kit.box([cx + s * 0.42, cy + 1.4, cz + 0.52], [0.62, 0.7, 0.1], { tint: orange }); }
+  kit.add(lathe([[0, 0], [0.5, 0.1], [0.85, 0.42], [0.8, 0.44], [0.46, 0.15], [0, 0.05]], 24), at(cx, cy + 2.1, cz - 1.2).multiply(new THREE.Matrix4().makeRotationX(-0.7)), white);
+  kit.rod([cx, cy + 0.8, cz - 1.2], [cx, cy + 2.2, cz - 1.2], 0.05, white, 6);
+  // Hjulspor fra landeren til bilen, og fotspor etter en ape.
+  const meshes = { land: new THREE.Mesh(land, mats.dust), rocks: rocks.mesh(mats.stone), kit: kit.mesh(mats.gloss) };
+  group.add(...Object.values(meshes), stars(), earth(globe));
+  const flag = sign(['APES', 'WERE HERE'], { wide: 1.8, high: 1.1, board: '#e9b52f', ink: '#4a2f16', bright: 1 });
+  flag.position.set(fx + 0.95, fy + 2.58, fz);
+  const cheese = sign(['NOT CHEESE.', 'WE CHECKED.'], { wide: 1.7, high: 0.85, board: '#d8d8dc', ink: '#2b2d34', bright: 0.95 });
+  cheese.position.set(29.6, ground(29.6, 50) + 1.1, 50);
+  const jump = sign(['STAND HERE', 'AND WAIT'], { wide: 1.6, high: 0.8, board: '#c2481e', ink: '#fff2dc', bright: 0.95 });
+  jump.position.set(55.6, ground(55.6, 60) + 1.1, 60);
+  group.add(flag, cheese, jump);
+  // Støvet som siver opp av kratrene som blåser.
+  const glow = look.billboards(VENTS.map(([x, z]) => ({ place: [x, ground(x, z) + 0.1, z, 0], size: [2.6, 2.6], tint: [0.9, 0.42, 0.16, 0] })), look.halo());
+  group.add(glow);
+  const floats = bane.floats.map((f, i) => { const pile = new Pile(); rock(pile, 0, 0, f.half * 2, 0, 3.2, i * 31 + 5, grey(i + 7), 0.2); const m = pile.mesh(mats.stone); group.add(m); return [f, m]; });
+  const bits = new Bits([[0.8, 0.78, 0.75], [0.5, 0.5, 0.5]], { size: 0.03, fall: 0.25 });
+  group.add(bits.mesh);
+  bane.shed = (q, many, wide) => bits.burst(q, many, 1.4, wide);
+
+  const shade = renderer ? new Shade(renderer, Object.values(meshes).map((m) => ({ geometry: m.geometry })), new THREE.Vector3(WIDE / 2, 6, LONG / 2), MOODS.maane.way, 62) : null;
+  const world = await finish(bane, renderer, group, { mood: 'maane', fog: [0.01, 0.012, 0.02], sky: false, dispose: () => shade?.dispose(), update: (delta) => {
+    for (const [f, m] of floats) m.position.set((f.x0 + f.x1) / 2, f.h0, (f.z0 + f.z1) / 2);
+    for (const [i, [x, z]] of VENTS.entries()) if (Math.random() < delta * (bane.vent === i ? 14 : 2.2)) world.puffs.puff(x + (Math.random() - 0.5) * 1.4, ground(x, z) + 0.2, z + (Math.random() - 0.5) * 1.4, 0.7, 3, 0, bane.vent === i ? 2.4 : 0.9, 0);
+  } });
+  const { use } = world;
+  world.use = () => { use.call(world); shade?.use(); };
+  return world;
+}

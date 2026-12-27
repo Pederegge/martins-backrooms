@@ -19,6 +19,7 @@ const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()
 const PLUMAGE = {
   kraake: ['vec3(0.03, 0.032, 0.04)', 'vec3(0.018, 0.02, 0.028)', 'vec3(0.035)', 'vec3(0.03)', 'vec3(0.04)'],
   maake: ['vec3(0.62, 0.62, 0.6)', 'vec3(0.24, 0.26, 0.29)', 'vec3(0.66)', 'vec3(0.62, 0.34, 0.05)', 'vec3(0.68)'],
+  due: ['vec3(0.3, 0.32, 0.38)', 'vec3(0.2, 0.21, 0.26)', 'vec3(0.34, 0.32, 0.38)', 'vec3(0.3, 0.2, 0.18)', 'vec3(0.12, 0.26, 0.24)'],
 };
 
 function skin(kind, plumage = null) {

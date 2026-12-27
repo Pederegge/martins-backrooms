@@ -39,7 +39,7 @@ import { Fight } from './kamp.js';
 import { Friends } from './venner.js';
 import { hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
-import { CHAINS, HIDDEN, isSecret } from './skjult.js';
+import { CHAINS, HIDDEN, isBonus, isSecret } from './skjult.js';
 import { Slings, indoors } from './slenge.js';
 import { isMode } from './moduser.js';
 import { Gates } from './portalhall.js';
@@ -61,6 +61,7 @@ const PIECES = 4;
 const MOST_LIVES = 7;    // så mange kan du ha hvis du er heldig
 const BOWS = ['martins-kart', 'bum', 'romskip']; // og på disse kan det ligge en bue
 const BOW = 0.12;    // så ofte på hver plass der det ikke ligger et liv, og høyst én på hvert kart
+const SPOTTED = 4.5;     // så nær en bonusportal må du være før Mango forteller hva den er
 const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
 const GRAB = 0.4;        // og så nær en hånd
 const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
@@ -152,6 +153,7 @@ export class Quest {
     this.started = false;
     this.fresh = !again;  // spillet har nettopp begynt, og introen skal vises
     this.claps = new Claps(game); // når du klapper i hendene, se klapp.js
+    this.pointed = new Set(); // bonusportalene Mango har fortalt om
     this.places = new Map(); // hvor tingene ligger på hvert kart
     this.makePanel();
   }
@@ -279,6 +281,7 @@ export class Quest {
     this.way = this.lobby && this.table && !this.key && !this.carried.size && !this.placed.size ? new StartWay(this) : null;
     this.smash = this.table && bane.key === 'martins-kart' ? new LampSmash(this) : null; // kokosnøtter og lamper
     this.group.add(this.panel);
+    if (this.visit?.key === bane.key) this.stage ??= this.visit.stage; // så langt var du før bonusverdenen
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
     this.chapter = bane.chapter?.(this) ?? null;
     this.timed = Boolean(this.table) || bane.key in TIMES;
@@ -445,6 +448,18 @@ export class Quest {
       game.travelled = travelled;
       this.greet();
     });
+  }
+
+  // Mango sier hva de hvite portalene er når du kommer bort til en av dem, én gang per portal.
+  pointOut(delta) {
+    const { game, bane } = this;
+    this.peeks = (this.peeks ?? 0) - delta;
+    if (this.peeks > 0 || game.trip || this.seized) return;
+    this.peeks = 0.4;
+    const t = bane.things.find((o) => o.type === 'portal' && isBonus(o.to) && !this.pointed.has(o.to) && Math.hypot((o.x + 0.5) * CELL - game.head.x, (o.y + 0.5) * CELL - game.head.z) < SPOTTED);
+    if (!t || Math.abs(game.head.y - (bane.topAt ?? bane.groundAt).call(bane, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL)) > 2.4) return;
+    this.pointed.add(t.to);
+    game.say('A secret bonus world!\nYou come right back here.', 5);
   }
 
   // Har du alt gjort noe her? Da er oppgaven du fikk først, feil å gjenta.
@@ -822,6 +837,7 @@ export class Quest {
       item.mesh.rotation.y += delta * 1.1;
       item.mesh.position.y = item.home.y + 0.05 * Math.sin(this.time * 1.7 + item.home.x);
     }
+    this.pointOut(delta);
     this.carryIn(delta);
     if (this.keyModel) this.keyModel.rotation.y += delta * (this.key ? 1.6 : 0.5);
     if (this.falling && this.field) {

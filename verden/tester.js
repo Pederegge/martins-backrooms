@@ -21,6 +21,9 @@ export const STOPS = [
   { name: 'Secret: treetops', map: 'tretopp', trip: bring('tretopp') },
   { name: 'Secret: blocks', map: 'klosser', trip: bring('klosser') },
   { name: 'Secret: lava', map: 'lava', trip: bring('lava', armed) },
+  { name: 'Secret: kitchen', map: 'kjokken', trip: bring('kjokken') },
+  { name: 'Secret: rooftops', map: 'takene', trip: bring('takene', armed) },
+  { name: 'Secret: the moon', map: 'maane', trip: bring('maane', armed) },
   { name: 'The big jungle', map: 'jungel', trip: bring('jungel') },
   { name: 'Above the trees', map: 'krone', trip: bring('krone') },
 ];

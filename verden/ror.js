@@ -53,10 +53,14 @@ export class Pipe extends Sword {
       ? Object.values(hands).some((h) => Math.hypot(h.position.x - r.position.x, h.position.z - r.position.z) < REACH && Math.abs(h.position.y - r.position.y - 0.2) < 0.75)
       : r.position.distanceTo(game.head) < NEAR));
     if (!near) return false;
+    this.take();
+    return true;
+  }
+
+  take() {
     this.owned = true;
     for (const r of this.lying) r.visible = false;
     this.glow.visible = false;
-    return true;
   }
 
   drop() {

@@ -270,3 +270,14 @@ export class Passage {
 
   hide() { this.mesh.visible = false; }
 }
+
+// En portal som står for seg selv på et sted som er laget i kode. at er gulvet midt under den.
+export function standing([x, low, z], rgb) {
+  const set = { portal: opening(), rays: rays(), specks: specks(), pool: pool() };
+  const group = new THREE.Group();
+  const door = look.billboards([{ place: [x, low + 1.3, z, 0.4], size: [2.3, 3.1], tint: [...rgb, 0] }], set.portal);
+  const halo = shineAround([x, low + 1.3, z], low + 0.03, rgb, set);
+  for (const m of [door, ...halo.children]) m.renderOrder = 12;
+  group.add(door, halo);
+  return group;
+}

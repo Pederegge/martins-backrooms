@@ -9,6 +9,7 @@ import * as look from './flater.js';
 import { Bane, CELL, HEIGHT, SHIP, cellIndex, edgeIndex } from './bane.js';
 import { Chimp, PLAIN, SUBTLE, bodyOf, loadApes } from './ape.js';
 import { COPIES } from './lett.js';
+import { addSecrets } from './skjult.js';
 import { mouse, plate, pressed } from './plate.js';
 import { FRIENDS } from './apeliv.js';
 import { wear } from './pynt.js';
@@ -104,6 +105,7 @@ export async function map() {
   for (const [x, y] of [[15, 28], [27, 19], [22, 13], [11, 8]]) put('hologram', x, y);
   for (const [x, y] of [[24, 22], [28, 19], [15, 11], [16, 16]]) put('take', x, y);
   for (const [x, y, sound] of [[28, 21, 'hvisking'], [14, 12, 'pust'], [2, 22, 'banking'], [25, 15, 'drypp']]) put('lyd', x, y, { sound });
+  addSecrets(bane);
   bane.settings = { ...bane.settings, darkness: 0.1, fog: 0.14, fogColour: 'bla', music: 'romskip', surprises: 1, danger: 0 };
   // Foran cellene, i dørene og ved porten står det ingenting.
   const front = ROOMS.flatMap(({ cells, face }) => cells.flatMap(([x, y]) => (face === 's' ? [[x, y], [x - 1, y], [x + 1, y], [x, y + 1], [x - 1, y + 1], [x + 1, y + 1]] : [[x, y], [x, y - 1], [x, y + 1], [x - 1, y], [x - 1, y - 1], [x - 1, y + 1]])));
