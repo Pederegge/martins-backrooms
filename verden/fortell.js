@@ -19,12 +19,15 @@ const STORIES = {
   ufo: [['What is THAT?', 1.6, PIP, 'redd', 'redd'], ['That is not the moon!', 1.6, BO, 'redd', 'redd']],
   'kiki-ting': [['Look! The flower from\nKiki\'s hair.', 2.6, null, null, 'urolig'], ['She was just here!', 2.2, null, null, 'urolig']],
   // Mango slipper ut av buret og viser deg lobbyen, se mangobur.js.
-  fri: [['Free! Thank you!', 1.8, 'mango', 'latter'], ['I am Mango!', 1.6], ['I do not know\nwhy we are here.', 2.6, null, null, 'urolig'], ['I think the aliens\nare testing us!', 2.8, null, null, 'urolig'], ['Come on!\nI will show you around.', 2.4]],
+  fri: [['Free! Thank you!', 1.8, 'mango', 'latter'], ['I am Mango!', 1.6], ['I do not know\nwhy we are here.', 2.6, null, null, 'urolig'], ['I think the aliens\nare testing us!', 2.8, null, null, 'urolig'], ['You have a bracelet too!\nIt can give you powers.', 2.8], ['We just need to find\nmemory cards for it.', 2.6], ['Come on!\nI will show you around.', 2.4]],
   garderobe: [['The wardrobe! Be a good guy\nor a bad guy.', 2.8]],
   portaler: [['Every portal is a game.', 2.2], ['Play the story,\nand more doors open!', 2.8]],
   stue: [['And a sofa with TV games!\nMy favourite.', 2.6]],
-  dora: [['I think I know\nwhere they have Kiki.', 2.6], ['Follow me!\nLet us find her!', 2.4]],
+  dora: [['That is the way out.', 1.6], ['Wait. Did you hear that?', 1.7, null, null, 'urolig']],
+  etter: [['That was Kiki!\nThey are taking her away!', 2.6, null, null, 'redd'], ['We must save her.\nCome on!', 2.4]],
   nokkel: [['I have never been\nout here before.', 2.6, null, null, 'urolig'], ['Watch out for monsters.\nHurry, so we can save Kiki!', 3, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
+  jaget: [['Why do they chase us?\nI do not know!', 2.8, null, null, 'urolig'], ['But they are dangerous.\nStay away from them!', 2.8, null, null, 'urolig']],
+  kjempen: [['A giant! I think it guards\nthe city for the aliens.', 3, null, null, 'urolig'], ['It can not see us\nunder a roof.', 2.6, null, null, 'urolig'], ['The gate has no power.\nFind the light beam!', 3]],
   jakt: [['There! He has Kiki!\nRun!', 2.2, null, null, 'redd']],
   'jakt-igjen': [['There they are!\nRun!', 1.8, null, null, 'redd']],
 };

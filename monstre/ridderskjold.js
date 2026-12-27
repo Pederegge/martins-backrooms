@@ -1,18 +1,23 @@
 // Skjoldet spilleren finner: et høyt ridderskjold med apeansikt, glorie og vinger, spent fast utenpå venstre underarm med to reimer.
-// Holder du det mellom deg og den som slår, tar det imot. Tar du imot for mye på rad, blir du slått ut av balanse selv.
-// Løfter du armen foran deg i brillene, låser det seg i vakt: det retter seg opp på armen, vender utover og tar alt som kommer forfra til du senker armen.
-// Det skal alltid sitte på armen. Det snur seg rolig, også når armen peker rett opp eller ned, eller når du vrir hånden.
+// I brillene tar det imot bare når armen er løftet foran deg, og på skjermen når du holder knappen inne. Tar du imot for mye på rad, blir du slått ut av balanse selv.
+// Løfter du armen foran deg i brillene, låser det seg i vakt: det retter seg opp der det sitter, vender utover og tar alt som kommer forfra til du senker armen.
+// Det skal alltid sitte utenpå armen, og aldri gå gjennom den. Bare når du finner det, vises det fram foran deg. Det snur seg rolig, også når armen peker rett opp eller ned, eller når du vrir hånden.
 // Slår du med det, mister fienden pusten et øyeblikk. I brillene slår du med armen. På skjermen holder du X inne og klikker.
 // Det første er lite og av tre. Med neste del får det beslag av jern, så blir det av stål, og til slutt av stål og gull med hellig lys.
 // Lyset er kraften i det. Hvert slag tømmer det litt, og er det tomt, mister du balansen. Får det være i fred, lader det seg opp igjen.
-// Formene lages i verktoy/lag_ridderskjold.py. Der er x langs armen, y opp og z ut fra den, og armen ligger ARM bak skjoldet.
+// Formene lages i verktoy/lag_ridderskjold.py. Der er x langs armen, y opp og z ut fra den, og armen ligger bak skjoldet.
 import * as THREE from 'three';
 import * as look from '../verden/flater.js';
 import { loadFigure } from './figur.js';
 
 const FILES = { tre: './figurer/ridderskjold-tre.glb', stål: './figurer/ridderskjold.glb' };
 const SIZES = [0.62, 0.78, 0.9, 1]; // hvor stort det er for hver del. De to første er av tre
-const ARM = 0.066;       // fra midten av armen og ut til skjoldet, i meter
+const STRAP = 0.056;     // så tykk er armen reimene er laget til, i meter
+const SMALL = 0.72;      // de av tre er tegnet mindre, med like store reimer
+const PAD = 0.01;        // og så tykk er puta mellom armen og skjoldet
+const BENT = 1.9;       // så mye rettes det ut
+const AIR = 0.022;       // luft, så pelsen ikke stikker gjennom
+const ALONG = 0.6;       // så langt fra albuen mot håndleddet midten av skjoldet sitter
 const HOLDS = 1;         // så mange slag på rad tar det, og ett til for hver del du har funnet. Så mister du balansen
 export const HOLY = 4;   // så mange deler til det er ferdig og lyser. Etter det blir det bare sterkere
 const EACH = 3.2;        // sekunder uten slag før det tåler ett til
@@ -21,7 +26,7 @@ const SHOWN = 2.6;       // så lenge vises det fram foran deg når du får det,
 const FACES = 0.42;      // så rett mot den som slår må det vende
 const COVER = 0.42;      // så langt fra linja mellom øynene dine og den kan midten være
 const CATCH = 0.33;      // og så nær midten tar det kuler
-const GUARD = { high: 0.52, low: 0.68, near: 0.75, wait: 0.1, wide: 0.05, catch: 0.62, ahead: 0.5, down: 0.42, off: 0.1, turns: 5 }; // vakten: hvor høyt armen må for å låse og slippe, hvor skjoldet helst vil stå, hvor langt fra armen det får gå, og hvor fort det snur seg i radianer i sekundet
+const GUARD = { high: 0.52, low: 0.68, near: 0.75, wait: 0.1, wide: 0.05, catch: 0.62, turns: 5 }; // vakten: hvor høyt armen må for å låse og slippe, og hvor fort den snur seg i radianer i sekundet
 const TWIST = 0.25;      // så mye av vridningen i håndleddet følger det med på
 const EASY = 7;          // så fort kan det snu seg rundt armen, i radianer i sekundet
 const BASH = 2.1;        // så fort må skjoldet gå for å slå noen, i meter i sekundet
@@ -37,8 +42,11 @@ const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]
 
 const material = (uniforms) => new THREE.ShaderMaterial({
   uniforms,
-  vertexShader: `varying vec3 vN, vWorld; varying vec2 vAt; varying mat3 vTurn;
-    void main() { vAt = uv; vTurn = mat3(modelMatrix); vN = vTurn * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  // Reimene og spennene strekkes så de går rundt armen din, uansett hvilken figur du er.
+  vertexShader: `uniform float uFit; attribute float strap; varying vec3 vN, vWorld; varying vec2 vAt; varying mat3 vTurn;
+    void main() { vAt = uv; vTurn = mat3(modelMatrix); vN = vTurn * normal; vec3 p = position;
+      if (strap > 0.5) { p.y *= uFit; p.z = (p.z + ${PAD.toFixed(3)}) * uFit - ${PAD.toFixed(3)}; }
+      vec4 w = modelMatrix * vec4(p, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */`
     uniform sampler2D uMap, uWay, uKind, uNoise; uniform vec3 uSix[6]; uniform float uOn, uFlash, uLevel, uWood, uHoly;
     varying vec3 vN, vWorld; varying vec2 vAt; varying mat3 vTurn;
@@ -130,6 +138,31 @@ const aura = (uniforms) => {
   return mesh;
 };
 
+// Skjoldet er tegnet så buet at kantene gikk inn i armen. Her rettes det nesten ut, og reimene merkes, så de kan strekkes for seg selv.
+function flatten(geometry) {
+  if (geometry.attributes.strap) return;
+  const { position, uv } = geometry.attributes;
+  const index = geometry.index.array;
+  // Delene som henger sammen. Reimene og spennene er smale, og alt annet er skjoldet selv.
+  const root = Int32Array.from({ length: position.count }, (_, i) => i);
+  const top = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
+  for (let i = 0; i < index.length; i += 3) { root[top(index[i + 1])] = top(index[i]); root[top(index[i + 2])] = top(index[i]); }
+  const reach = new Map();
+  for (let i = 0; i < position.count; i++) {
+    const [k, x] = [top(i), position.getX(i)];
+    const r = reach.get(k) ?? reach.set(k, [9, -9, 0]).get(k);
+    r[0] = Math.min(r[0], x); r[1] = Math.max(r[1], x); r[2] = Math.max(r[2], Math.abs(x));
+  }
+  const strap = new Float32Array(position.count);
+  for (let i = 0; i < position.count; i++) {
+    const [low, high, far] = reach.get(top(i));
+    if (uv.getX(i) > 1.5 && high - low < 0.09 && far < 0.13) strap[i] = 1;
+    else position.setZ(i, position.getZ(i) + BENT * position.getX(i) ** 2);
+  }
+  geometry.setAttribute('strap', new THREE.BufferAttribute(strap, 1));
+  geometry.computeBoundingSphere();
+}
+
 const kindOf = (level) => (level < 3 ? 'tre' : 'stål');
 export const sizeOf = (level) => SIZES[Math.min(level, SIZES.length) - 1] ?? SIZES[0];
 
@@ -139,6 +172,7 @@ export function kiteMesh(level = 1, uniforms = kiteUniforms(level)) {
   root.scale.setScalar(sizeOf(level));
   loadFigure(FILES[kindOf(level)]).then((file) => {
     const from = file.scene.getObjectByName('Ridderskjold');
+    flatten(from.geometry);
     const old = from.userData.original ??= from.material;
     for (const t of [old.map, old.normalMap, old.roughnessMap]) { t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; }
     root.add(new THREE.Mesh(from.geometry, material({ ...uniforms, uMap: { value: old.map }, uWay: { value: old.normalMap }, uKind: { value: old.roughnessMap }, uWood: { value: Number(kindOf(level) === 'tre') } })));
@@ -147,7 +181,7 @@ export function kiteMesh(level = 1, uniforms = kiteUniforms(level)) {
   return root;
 }
 
-const kiteUniforms = (level = 1) => ({ ...look.shared, uSix: { value: SIX.map(() => new THREE.Vector3(0.3, 0.27, 0.23)) }, uOn: { value: 1 }, uFlash: { value: 0 }, uLevel: { value: Math.min(HOLY, level) }, uHoly: { value: Number(level >= HOLY) } });
+const kiteUniforms = (level = 1) => ({ ...look.shared, uSix: { value: SIX.map(() => new THREE.Vector3(0.3, 0.27, 0.23)) }, uOn: { value: 1 }, uFlash: { value: 0 }, uFit: { value: 1 }, uLevel: { value: Math.min(HOLY, level) }, uHoly: { value: Number(level >= HOLY) } });
 
 export class Kite {
   constructor(scene) {
@@ -182,12 +216,14 @@ export class Kite {
   grow() {
     this.level++;
     this.age = 0;
+    this.fresh = true;
     this.left = this.holds;
     this.tired = 0;
     this.uniforms.uFlash.value = 1;
   }
 
   reset() {
+    this.fresh = false;      // er det nytt, så det skal vises fram? Å starte en bane eller begynne på nytt gjør det ikke nytt
     this.left = this.holds;
     this.idle = this.tired = this.raised = this.age = this.thrust = this.wait = this.lifted = this.lock = 0;
     this.locked = false;     // står det i vakt foran deg?
@@ -195,7 +231,10 @@ export class Kite {
     this.still();
   }
 
-  still() { this.grain = {}; this.last = null; this.pace = this.sweep = 0; this.bashing = false; }
+  // Vises det fram foran deg akkurat nå?
+  get shows() { return this.fresh && this.age < SHOWN; }
+
+  still() { this.grain = {}; this.tilt = {}; this.last = null; this.pace = this.sweep = 0; this.bashing = false; }
 
   // hand er venstre hånd i brillene. På skjermen er den tom, og up_ er om knappen holdes inne. head er øynene dine.
   update(delta, hand, camera, up_, big = 1, { six = null, head = null, forward = null, free = true, yaw = 0 } = {}) {
@@ -223,6 +262,7 @@ export class Kite {
     this.dress();
     if (six) uniforms.uSix.value = six; // det samme lyset som kroppen din får
     this.age += delta;
+    if (this.age >= SHOWN) this.fresh = false;
     const kick = uniforms.uFlash.value * 0.06;
     if (hand) {
       // Fram til kroppen har bøyd armen, står det langs hånden. strap() setter det på selve underarmen.
@@ -237,10 +277,10 @@ export class Kite {
       group.quaternion.multiply(turn.setFromAxisAngle(a.set(0, 1, 0), Math.PI + 0.75 * (1 - r) + 0.15)).multiply(turn.setFromAxisAngle(a.set(0, 0, 1), 0.35 * (1 - r)));
     }
     group.scale.setScalar(hand ? big : big * (1 - 0.28 * this.raised)); // på skjermen skal du se forbi det
-    if (this.age < SHOWN) this.show(camera, big);
+    if (this.shows) this.show(camera, big);
     this.settle();
     if (hand && head) this.measure(delta, a.copy(this.middle).sub(head));
-    if (hand && head && forward) { this.lift(delta, hand, head, forward, big, free); this.guard(big); }
+    if (hand && head && forward) { this.lift(delta, hand, head, forward, big, free); }
   }
 
   // Vrir du håndleddet, følger skjoldet bare litt med, så det ikke vipper rundt på armen.
@@ -256,13 +296,12 @@ export class Kite {
     const to = on ? this.ahead : forward;
     const aims = hand.direction.x * to.x + hand.direction.z * to.z;
     const front = away.x * to.x + away.z * to.z;
-    const up_ = free && !this.tired && this.age > SHOWN && away.y > -(on ? GUARD.low : GUARD.high) * big && Math.hypot(away.x, away.z) < GUARD.near * big * (on ? 1.25 : 1)
+    const up_ = free && !this.tired && !this.shows && away.y > -(on ? GUARD.low : GUARD.high) * big && Math.hypot(away.x, away.z) < GUARD.near * big * (on ? 1.25 : 1)
       && front > (on ? -0.05 : 0.05) && aims < (on ? 0.8 : 0.6) && hand.direction.y > -0.4;
     this.lifted = up_ ? this.lifted + delta : 0;
     this.locked = up_ && (on || this.lifted > GUARD.wait);
     if (this.locked && !on) { this.clicked = true; this.uniforms.uFlash.value = Math.max(this.uniforms.uFlash.value, 0.5); }
     this.lock += ((this.locked ? 1 : 0) - this.lock) * (1 - Math.exp(-(this.locked ? 7 : 6) * delta));
-    (this.eyes ??= new THREE.Vector3()).copy(head);
     (this.gaze ??= new THREE.Vector3()).copy(forward).setY(0).normalize();
     // Det vender utover fra deg, der armen er.
     if (this.lock > 0.05) {
@@ -272,22 +311,26 @@ export class Kite {
     }
   }
 
-  // Retter det opp på armen, vendt utover. Det flytter seg litt mot stedet det dekker best, men blir alltid sittende på armen.
-  guard(big) {
-    const k = this.lock;
-    if (k < 0.01 || !this.eyes) return;
-    const { group, ahead } = this;
-    side.crossVectors(up.set(0, 1, 0), ahead).normalize();
-    a.copy(this.eyes).addScaledVector(ahead, (GUARD.ahead - 0.8 * this.uniforms.uFlash.value * 0.06) * big).addScaledVector(side, 0.05 * big).setY(this.eyes.y - (GUARD.down + 0.06 * (sizeOf(this.level) - 1)) * big);
-    group.position.addScaledVector(a.sub(group.position).clampLength(0, GUARD.off * big), k);
-    group.quaternion.slerp(turn.setFromRotationMatrix(basis.makeBasis(side, up, ahead)), k);
-    this.settle();
+  // Setter det utenpå armen. side, up og out er retningene til skjoldet.
+  place(middle, kick) {
+    const { group } = this;
+    const size = sizeOf(this.level) * group.scale.x;
+    const drawn = this.level < 3 ? STRAP / SMALL : STRAP;
+    const thick = this.thick ? this.thick + AIR * group.scale.x : drawn * size;
+    this.uniforms.uFit.value = thick / (drawn * size);
+    group.position.copy(middle).addScaledVector(out, thick + PAD * size - kick * group.scale.x).addScaledVector(up, -0.05 * size);
+    group.quaternion.setFromRotationMatrix(basis.makeBasis(side, up, out));
   }
 
   // Legger det utenpå armen: middle er midt i den, along er veien mot hånden og over er opp fra håndbaken.
+  // I vakt snur det seg rundt armen til det vender utover, og reiser seg så spissen peker ned. Det ligger hele tiden flatt utenpå, så armen aldri går gjennom det,
+  // og det går alltid korteste vei og med jevn fart, så det aldri spretter.
   lay(middle, along, over, kick = 0, who = 'arm') {
-    const { group, step } = this;
-    out.crossVectors(over, along);
+    const { step } = this;
+    const near = (off, fast) => THREE.MathUtils.clamp(off * (1 - Math.exp(-14 * fast * step)), -EASY * step, EASY * step);
+    // Peker armen rett dit du vokter, finnes det ingen ytterside som vender dit.
+    const guards = this.locked && out.copy(this.ahead).addScaledVector(along, -this.ahead.dot(along)).lengthSq() > 0.05;
+    if (guards) out.normalize(); else out.crossVectors(over, along);
     // Peker armen nesten rett opp eller ned, er det ikke gitt hva som er utsiden. Da blir det stående som det sto.
     const sure = Math.min(1, out.lengthSq());
     const was = this.grain[who];
@@ -295,27 +338,31 @@ export class Kite {
       was.addScaledVector(along, -was.dot(along));
       if (was.lengthSq() > 0.01) {
         was.normalize();
-        const off = Math.atan2(up.crossVectors(was, out).dot(along), was.dot(out));
-        out.copy(was).applyAxisAngle(along, THREE.MathUtils.clamp(off * (1 - Math.exp(-14 * sure * sure * step)), -EASY * step, EASY * step));
+        const off = near(Math.atan2(up.crossVectors(was, out).dot(along), was.dot(out)), sure * sure);
+        out.copy(was).applyAxisAngle(along, off);
       }
     }
     if (out.lengthSq() < 1e-6) out.set(1, 0, 0).addScaledVector(along, -along.x);
     out.normalize();
     (this.grain[who] ??= new THREE.Vector3()).copy(out);
     up.crossVectors(along, out).normalize();
+    side.set(0, 1, 0).addScaledVector(out, -out.y);
+    const lean = guards && side.lengthSq() > 0.01 ? Math.atan2(b.crossVectors(up, side).dot(out), up.dot(side)) : 0;
+    const tilt = this.tilt[who] ?? 0;
+    this.tilt[who] = tilt + near(Math.atan2(Math.sin(lean - tilt), Math.cos(lean - tilt)), 1);
+    up.applyAxisAngle(out, this.tilt[who]);
     side.crossVectors(up, out);
-    group.position.copy(middle).addScaledVector(out, (this.level < 3 ? 0.0878 * sizeOf(this.level) : ARM * sizeOf(this.level)) * group.scale.x - kick * group.scale.x).addScaledVector(up, -0.05 * sizeOf(this.level) * group.scale.x);
-    group.quaternion.setFromRotationMatrix(basis.makeBasis(side, up, out));
+    this.place(middle, kick);
   }
 
   // Kroppen har bøyd armen. arm er der underarmen er nå, fra albuen til håndleddet.
   strap(arm, hand, camera, big = 1) {
     if (!arm || !hand || !this.group.visible) return;
     const along = b.copy(arm.to).sub(arm.from).normalize();
-    this.lay(c.lerpVectors(arm.from, arm.to, 0.52).clone(), along.clone(), this.over(hand), this.uniforms.uFlash.value * 0.06, 'arm');
-    if (this.age < SHOWN) this.show(camera, big);
+    this.thick = arm.thick;
+    this.lay(c.lerpVectors(arm.from, arm.to, ALONG).clone(), along.clone(), this.over(hand), this.uniforms.uFlash.value * 0.06, 'arm');
+    if (this.shows) this.show(camera, big);
     this.settle();
-    this.guard(big);
   }
 
   settle() {
@@ -334,7 +381,7 @@ export class Kite {
     this.pace += (b.length() - this.pace) * 0.6;
     this.way.lerp(b, 0.4);
     if (b.dot(this.way) < 0 || this.pace < 0.6) { this.sweep = 0; this.way.copy(b); } else this.sweep += b.length() * delta;
-    this.bashing = this.pace > BASH && this.sweep > FAR && this.age > SHOWN && !this.tired;
+    this.bashing = this.pace > BASH && this.sweep > FAR && !this.shows && !this.tired;
   }
 
   // Klikket på skjermen, når skjoldet er oppe. Svarer ja når det blir et slag.
@@ -360,7 +407,7 @@ export class Kite {
     group.quaternion.copy(turn.slerp(group.quaternion, go));
   }
 
-  get ready() { return this.owned && this.group.visible && this.tired <= 0 && this.raised > 0.6; }
+  get ready() { return (this.locked || !this.worn) && this.owned && this.group.visible && this.tired <= 0 && this.raised > 0.6; }
 
   // Er skjoldet mellom deg og dette stedet?
   meets(from, head) {

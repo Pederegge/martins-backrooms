@@ -203,9 +203,7 @@ export class Watch extends Guard {
     this.time += delta;
     let what = null;
     if (this.state === 'nede') {
-      this.limp?.update(delta);
-      this.root.visible = this.time < GUARD.gone;
-      if (this.time > GUARD.gone) this.state = 'borte';
+      this.down(delta);
     } else if (alarm && chase && !this.mad) this.rush();
     else if (this.state === 'vakt') {
       this.wait -= delta;

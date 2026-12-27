@@ -9,6 +9,7 @@ import { EVERY, TOTAL, foundAll, foundIn, keepNugget } from './nuggets.js';
 import { standing } from './portaler.js';
 import { place } from './ruinby.js';
 import { Puffs, skyDome } from './ruinlys.js';
+import { firstTime } from './forklart.js';
 import { NUGGETS, isBonus, isSecret } from './skjult.js';
 import { Slings } from './slenge.js';
 import { Terrain } from './terreng.js';
@@ -303,5 +304,6 @@ export function takeNugget(quest, id) {
   if (extra) quest.lives++;
   if (many === TOTAL) return `Every nugget!\nA crown for you!${extra}`;
   if (foundIn(place) === NUGGETS[place]) return `All ${NUGGETS[place]} here!${extra}`;
+  if (firstTime('nugget')) return `A gold nugget! ${EVERY} of them\ngive us an extra life.${extra}`;
   return extra ? `${many} nuggets!${extra}` : `Bonus!\nNugget ${foundIn(place)} of ${NUGGETS[place]}`;
 }

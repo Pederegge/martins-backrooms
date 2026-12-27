@@ -2,20 +2,27 @@
 import * as THREE from 'three';
 import { CURTAIN, LOG } from './jungel.js';
 import { GLOWING, shader, solid } from './kosmos.js';
+import { KeySheet, fetchPicture } from './kontrollbilde.js';
+import { PAUSED, keep, kept } from './trener.js';
 import { ghost, handShape } from './viserhender.js';
 
-const PATIENCE = [20, 12, 22, 26]; // sekunder før du får gå videre uten bananen
+const PATIENCE = [20, 12, 22, 11, 26]; // sekunder før du får gå videre uten bananen
 const PRESSES = 45;            // og så lenge venter den i brillene på at du trykker på hoppeknappen
 const AFTER = 0.1;             // sekunder etter at du er framme ved løvet, før det lukker seg rundt deg
 const PAST = 1;                // meter forbi, så teller det også. Den som løper fra bananen, skal ikke løpe fra vennene sine
+const PASSED = 8;              // men er du alt over stokken, bare så lenge
+const STICK = 9;               // sekunder du ser stikka du går med
+const BIG = 1.4;               // så mye større enn i pausen er arket med knappene
+const STOPS = 1.5;             // så langt fra arket med knappene stopper du
 const AGAIN = 9;               // så ofte kommer beskjeden på nytt
 const smooth = THREE.MathUtils.smoothstep;
 
 // Øvelsene i rekkefølge. x og z er stedet, og up er hvor høyt over det bananen henger.
 const LESSONS = [
-  { show: 'walk', x: 31.4, z: 45.9, up: 0.75, vr: 'Pull yourself forward\nwith your hands!', screen: 'W A S D to walk' },
+  { show: 'walk', x: 31.4, z: 45.9, up: 0.75, vr: 'Walk with the left stick,\nor pull with your hands!', screen: 'W A S D to walk' },
   { show: 'fast', x: 31, z: LOG + 1.9, up: 0.75, vr: 'Faster!\nLeft, right, left, right.', screen: 'Hold SHIFT to run' },
   { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Press B to jump\nover the log!', screen: 'SPACE to jump' },
+  { show: 'keys', x: 31, z: CURTAIN + 0.5, up: 1.15, vr: 'These are your buttons.\nPress Y to see them again!', screen: 'These are your keys.\nPress P to see them again!' },
   { show: 'walk', x: 31, z: CURTAIN, up: 0.75, vr: 'Through the leaves!', screen: 'Through the leaves!' },
 ];
 
@@ -55,6 +62,7 @@ export class Lessons {
     this.group.add(this.banana, this.halo, ...this.hands);
     group.add(this.group);
     this.turn = 0;
+    if (game.inVR) fetchPicture().catch(() => {}); // så bildet er klart når du kommer til arket
   }
 
   get done() { return this.now >= LESSONS.length && this.free > AFTER; }
@@ -67,6 +75,7 @@ export class Lessons {
     if (this.done) { this.group.visible = false; return; }
     if (this.now >= LESSONS.length) { this.free = (this.free ?? 0) + delta; this.group.visible = false; return; }
     const l = LESSONS[this.now];
+    if (l.show === 'keys') { this.board(delta, l); return; }
     if (this.hold) { this.group.visible = false; return; } // Bo rydder veien først
     this.group.visible = true;
     this.time += delta;
@@ -81,8 +90,9 @@ export class Lessons {
     for (const hand of this.hands) hand.visible = !button;
     if (button) {
       this.leaps ??= game.arms.jumps ?? 0;
-      if ((game.arms.jumps ?? 0) === this.leaps) { game.keyshow?.need('b', 'R'); if (this.time < PRESSES) return; }
+      if ((game.arms.jumps ?? 0) === this.leaps) { game.keyshow?.need('b', 'R'); if (this.time < (game.head.z < l.z - PAST ? PASSED : PRESSES)) return; }
     } else this.show(l, at);
+    if (!this.now && this.time < STICK) game.keyshow?.need('stick', 'L');
     const hands = Object.values(game.hands()).map((h) => h.position);
     const got = game.head.distanceTo(at) < 0.8 || game.head.z < l.z - PAST || hands.some((h) => h.distanceTo(at) < 0.38);
     if (!got && this.time < PATIENCE[this.now]) return;
@@ -94,6 +104,45 @@ export class Lessons {
     this.now++;
     this.time = 0;
     this.told = got ? AGAIN - 1.2 : AGAIN;
+  }
+
+  // Et ark med alle knappene foran løvet, og hvilken som er pause. Der blir du stående til du har prøvd den, eller en liten stund. Bare første gang.
+  board(delta, l) {
+    const { game, sheet } = this;
+    if (!this.time && kept(PAUSED)) { this.now++; this.told = AGAIN - 1.2; return; }
+    this.group.visible = false;
+    this.time += delta;
+    const at = this.spot(l);
+    if (!sheet) {
+      this.shifts = game.shifted;
+      this.sheet = new KeySheet();
+      this.sheet.mesh.material.depthTest = true; // vennene kan gå foran det
+      this.sheet.mesh.position.copy(at);
+      this.sheet.mesh.scale.setScalar(BIG);
+      this.sheet.mesh.onBeforeRender = (r, s, c, g, material) => { material.opacity = game.light ? 0 : smooth(this.time, 0, 0.5); }; // i pausen henger det et ark til
+      this.sheet.show(Boolean(game.inVR));
+      this.group.parent.add(this.sheet.mesh);
+      game.say(game.inVR ? l.vr : l.screen, 7);
+    }
+    if (this.time > 2) game.keyshow?.need('y', 'L');
+    const past = l.z + STOPS - game.head.z;
+    if (past > 0) { game.body.position.z += past; game.body.updateMatrixWorld(true); game.head.setFromMatrixPosition(game.camera.matrixWorld); }
+    if (game.shifted === this.shifts && this.time < PATIENCE[this.now]) return;
+    keep(PAUSED);
+    this.clear();
+    this.now++;
+    this.time = 0;
+    this.told = AGAIN - 1.2;
+  }
+
+  clear() {
+    const { sheet } = this;
+    if (!sheet) return;
+    sheet.mesh.removeFromParent();
+    sheet.mesh.geometry.dispose();
+    sheet.mesh.material.dispose();
+    sheet.map.dispose();
+    this.sheet = null;
   }
 
   // Hendene viser bevegelsen der du skal gjøre den.

@@ -308,7 +308,35 @@ export class PlayerBody {
   forearm(on = 'R') {
     const { [`Underarm${on}`]: lower, [`Hånd${on}`]: palm } = this.figure.bones;
     if (!lower || !palm) return null;
-    return { from: lower.getWorldPosition(new THREE.Vector3()), to: palm.getWorldPosition(new THREE.Vector3()), size: lower.getWorldScale(e).x };
+    const size = lower.getWorldScale(e).x;
+    return { from: lower.getWorldPosition(new THREE.Vector3()), to: palm.getWorldPosition(new THREE.Vector3()), size, thick: size * this.girth(on, lower, palm) };
+  }
+
+  // Hvor tykk underarmen er, fra midten og ut, målt én gang for hver figur. Albuen er tykkere enn resten, så den nederste delen teller ikke.
+  girth(on, lower, palm) {
+    const known = (this.figure.girths ??= {});
+    if (known[on]) return known[on];
+    let most = 0;
+    this.root.traverse((o) => {
+      if (!o.isSkinnedMesh || o.name.endsWith('strek')) return;
+      const { bones, boneInverses } = o.skeleton;
+      const [n, far] = [bones.indexOf(lower), bones.indexOf(palm)];
+      if (n < 0 || far < 0) return;
+      const to = new THREE.Vector3().setFromMatrixPosition(boneInverses[far].clone().invert()).applyMatrix4(boneInverses[n]);
+      const long = to.length();
+      to.normalize();
+      const { position, skinIndex, skinWeight } = o.geometry.attributes;
+      const p = new THREE.Vector3();
+      for (let i = 0; i < position.count; i++) {
+        let holds = 0;
+        for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === n) holds += skinWeight.getComponent(i, k);
+        if (holds < 0.6) continue;
+        p.fromBufferAttribute(position, i).applyMatrix4(o.bindMatrix).applyMatrix4(boneInverses[n]);
+        const along = p.dot(to);
+        if (along > 0.4 * long && along < long) most = Math.max(most, p.addScaledVector(to, -along).length());
+      }
+    });
+    return known[on] = most || 0.05;
   }
 
   // Hvor fort hånden går i forhold til kroppen, jevnet ut.

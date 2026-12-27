@@ -1,7 +1,10 @@
-// Filmene ved porten. Den første er når du kommer til byen: titanen slår løs på den stengte porten, og utenfor ligger båten.
+// Filmene ved porten i ruinbyen. Den første er når du kommer til byen: titanen slår løs på den stengte porten, og utenfor ligger båten.
 // Da skjønner du at porten er veien ut. Du flyttes ikke mens du ser på: det blir mørkt, og så står du stille et nytt sted.
 import * as THREE from 'three';
 import { WALL } from './ruinby.js';
+import { PrisonShip } from './fangeskip.js';
+import { evenLight } from './helt.js';
+import { Cuts } from './klipp.js';
 import { Run } from './titanlop.js';
 
 const SHOTS = [
@@ -133,59 +136,86 @@ export class GateFilm {
   dispose() { this.over = true; }
 }
 
-// Gata ned mot porten, uten å løpe inn i husene, og ut på stranden.
-const STREET = [[32.4, 108], [32.4, 84], [32, 62], [32, 45], [32, 22]].map(([x, z]) => ({ x, z }));
-const OUT = [[32, 66], [32, 45], [32, 25.5]].map(([x, z]) => ({ x, z }));
-const RUN = [
-  // Oppe ved porten, mens den kommer løpende ned gata. Så nede på stranden, der den kommer ut gjennom porten og stanser.
-  { long: 4.4, at: [37.6, 5.5, 37.6], see: [32, 8, 60], slams: [], way: STREET },
-  { long: 6.1, at: [37.5, 1.7, 7.5], see: [32.4, 11.5, 30], slams: [], way: OUT, stops: true, roar: 3.7 },
-];
+// Når du løper ut av porten. Først ser du det samme som du løper mot: båten, og Kiki i buret under UFO-en, på vei ut i stormen.
+// Så ser du deg selv forfra: den blå apen løper mot båten, og titanen kommer ut porten rett bak den. Du løper altså hele tiden fra den.
+const EYES = { x: 33.4, z: 21 };           // der du ser UFO-en fra
+const [HANGING, AWAY] = [2.6, 6.4];        // sekunder: den drar fra brygga, og er borte i skyene
+const ABOVE = -11;                         // så mye lavere enn ellers flyr den, se fangeskip.js
+const SETTLED = 4;                         // og da er den alt kommet ned fra skyene
+const OUT = [[32, 74], [32, 50], [32, 25.5]].map(([x, z]) => ({ x, z }));
+const [STARTS, SPEED, ROAR] = [28, 2.6, 3.5]; // der apen begynner, meter i sekundet, og sekundet titanen brøler
 const AHEAD = 9; // meter du er kommet lenger fram når filmen er slutt, så den ikke står over deg
-const look = new THREE.Vector3();
+const NIGHTFALL = evenLight([0.26, 0.28, 0.3], [0.34, 0.36, 0.38], [0.05, 0.05, 0.06]);
+const sight = new THREE.Vector3();
 
-// Den andre er når du løper ut av porten: titanen har sett deg og kommer etter, helt ut på stranden.
-export class RunFilm extends GateFilm {
-  constructor(game, city) {
-    super(game, city, { shots: RUN, seen: 'chimps-loepefilm' });
+const RUN = [
+  { long: AWAY + 0.2, go(f) {
+    const { game, city } = f;
+    city.titan.hide();
+    f.stand(EYES.x, EYES.z, { x: 34, z: -20 }, 0.14);
+    const ship = f.ship = new PrisonShip(game, city.group, city.world.mats.iron, { up: ABOVE, shine: [0.2, 0.05, 0.08] });
+    Object.assign(ship, { time: SETTLED, calls: [], seen: true });
+  }, play(f, t, delta) {
+    const { ship, game } = f;
+    // Den henger over brygga, og så drar den utover og oppover.
+    const off = Math.max(0, t - HANGING) / (AWAY - HANGING);
+    ship.up = ABOVE + 26 * off ** 2;
+    ship.from.set(35 + 10 * off ** 2, -14 - 150 * off ** 2);
+    ship.to.copy(ship.from);
+    ship.update(delta);
+    if (f.at(0.5)) { game.sound.from('apeop-kiki', [34, 6, 4], { level: 1.6, reach: 14 }); f.think('Kiki!', 1.6); }
+    if (f.at(HANGING)) { game.sound.once('avgang'); game.shudder?.(0.4, 400); }
+    if (f.at(3)) f.think('Into the storm!\nTake the boat!', 2.8);
+  }, end(f) { f.ship.dispose(); } },
+  { long: 6, go(f) {
+    const { city, game } = f;
+    const { titan, bane } = city;
+    f.stand(36.6, 10.4, { x: 31.8, z: 28 }, 0.22);
+    f.raise(bane.groundAt(36.6, 10.4) + 0.9);
+    f.me = f.hero({ x: 32.6, z: STARTS, heading: Math.PI, light: NIGHTFALL });
+    f.run = new Run({ way: OUT, stops: true, roads: null, topAt: (x, z) => bane.topAt(x, z), onLand: (at) => city.step(at, false, false) });
+    f.still = 0;
+    titan.figure.root.visible = true;
+    titan.figure.reset();
+    f.chase(0);
+    game.sound?.from('titanbrol', [32, 20, 60], { level: 2.4, rate: 1.1, reach: 26 });
+  }, play(f, t, delta) {
+    const { me, run, game, city } = f;
+    run.update(delta);
+    if (run.done) f.still += delta;
+    if (f.at(ROAR)) { game.sound?.from('titanbrol', city.titan.figure.head.toArray(), { level: 2.6, reach: 26 }); game.shudder?.(0.8, 700); }
+    f.chase(delta, smooth(t, ROAR, ROAR + 0.35) * (1 - smooth(t, ROAR + 1.7, ROAR + 2.2)));
+    if (f.at(0.7)) f.think('RUN!', 1.6);
+    if (!me) return;
+    const z = STARTS - SPEED * t;
+    me.y = city.bane.groundAt(me.x, z);
+    me.chimp.z = z;
+    me.to = t > 1.4 && t < 2.5 ? city.titan.figure.head : null; // et blikk bakover
+    me.pose(delta, { moving: true, high: 0.08 * Math.abs(Math.sin(t * 9)), mood: 'horror' });
+  } },
+];
+
+export class RunFilm extends Cuts {
+  constructor(game, city, done) {
+    super(game, RUN, done, { clear: true });
+    this.city = city;
+    city.sheathe();
+    game.sound.prepare('avgang', 'apeop-kiki', 'titanbrol');
+    const { bane } = city;
+    const { x, z } = game.head;
     this.was.at.z -= AHEAD;
-    const eyes = [game.head.x, game.head.z - AHEAD];
-    this.was.low += city.bane.groundAt(...eyes) - city.bane.groundAt(game.head.x, game.head.z);
-    this.was.at.y = this.was.low;
+    this.was.at.y = this.was.low += bane.groundAt(x, z - AHEAD) - bane.groundAt(x, z);
   }
 
   get mood() { return { tension: 1, hunted: true }; }
 
-  place() {
-    const { city, city: { titan, bane } } = this;
-    const { way, stops } = this.shots[this.shot];
-    this.run = new Run({ way, stops, roads: stops ? null : city.world.roads, topAt: (x, z) => bane.topAt(x, z), onLand: (at) => city.step(at, false, false) });
-    this.roared = false;
-    this.still = 0;
-    titan.figure.root.visible = true;
-    titan.figure.reset();
-    this.pose(0);
-    if (stops) return;
-    this.game.sound?.from('titanbrol', [32, 20, 84], { level: 2.4, rate: 1.1, reach: 26 });
-    this.game.say('It is coming for you!', 2.8);
-  }
-
-  pose(delta, roar = 0) {
-    const { run, city: { titan } } = this;
+  // Titanen løper, og stanser rett utenfor porten.
+  chase(delta, roar = 0.3) {
+    const { run, still, me, city: { titan } } = this;
     const { hip, feet, heading } = run;
-    if (this.stands) look.set(33, 1, 12); else look.set(hip.x + Math.sin(heading) * 34, 5, hip.z + Math.cos(heading) * 34);
-    titan.figure.update(delta, { feet, heading, look, roar, run: this.still ? { ...run.pose, much: run.pose.much * (1 - smooth(this.still, 0, 0.9)) } : run.pose });
+    if (me) sight.set(me.chimp.x, 1, me.chimp.z); else sight.set(hip.x, 1, hip.z - 20);
+    titan.figure.update(delta, { feet, heading, look: sight, roar, run: still ? { ...run.pose, much: run.pose.much * (1 - smooth(still, 0, 0.9)) } : run.pose });
   }
 
-  act(delta, shot) {
-    const { run, city: { titan } } = this;
-    run.update(delta);
-    if (run.done && shot.stops) this.still += delta;
-    this.stands = shot.stops && this.time > shot.roar - 1;
-    if (shot.roar && this.time > shot.roar && !this.roared) { this.roared = true; this.game.sound?.from('titanbrol', titan.figure.head.toArray(), { level: 2.6, reach: 26 }); this.game.shudder(0.8, 700); }
-    const roar = shot.stops ? smooth(this.time, shot.roar, shot.roar + 0.35) * (1 - smooth(this.time, shot.roar + 1.7, shot.roar + 2.2)) : 0.35;
-    this.pose(delta, roar);
-  }
-
-  done() { this.city.outside(); }
+  finish() { this.city.titan.hide(); super.finish(); }
 }

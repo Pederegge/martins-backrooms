@@ -1,5 +1,6 @@
 // Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom banene, redd vennene dine, og flykt fra arenaen i romjageren.
 import { FoundFilm, hasFound } from './funnfilm.js';
+import { Recall } from './minne.js';
 import { Between, hasFilm } from './mellomfilm.js';
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
@@ -25,6 +26,9 @@ import { WindowApes } from './vindusaper.js';
 import { FarCalls } from './aperop.js';
 import { Chase } from './jaktkiki.js';
 import { Help } from './hjelp.js';
+import { FirstCard } from './forstekort.js';
+import { firstTime } from './forklart.js';
+import { Wonders } from './undring.js';
 import { LampSmash } from './lampeknus.js';
 import { Lobby, TOP } from './lobby.js';
 import { Dusk } from './skumring.js';
@@ -120,6 +124,7 @@ function keyPart(pen, i, x, y, colour) {
   pen.fillRect(x + 52, y - 5, 26, 10);
 }
 
+const REMEMBERS = 'kopiene'; // på veien hit husker dere kvelden da UFO-en tok dere, se door i minne.js
 const pearlsIn = (bane) => bane.things.some((t) => t.type === 'perle');
 
 function heartShape(size) {
@@ -231,6 +236,9 @@ export class Quest {
     const kept = this.visit?.key === bane.key || (bane.key === 'martins-kart' && this.started && !this.key);
     if (bane.key && !(kept && this.places.has(bane.key))) this.places.set(bane.key, [...newSpots(bane)].map(([t, at]) => [bane.things.indexOf(t), at]));
     for (const [i, at] of this.places.get(bane.key) ?? []) Object.assign(bane.things[i], at);
+    // I labyrinten kommer det første kortet når du har funnet to deler, se forstekort.js. De hemmelige kortene ligger der de lå.
+    const first = bane.key === 'martins-kart' && !this.single;
+    const moved = new Set((this.places.get(bane.key) ?? []).map(([i]) => bane.things[i]));
     let n = 0;
     let pearls = 0;
     this.needs = bane.things.filter((t) => t.type === 'celle').length; // cellene romjageren mangler
@@ -239,7 +247,7 @@ export class Quest {
     if (bane.key === 'havet' && this.core) bane.things.find((t) => t.type === 'portal').to = 'ruinbyen'; // en eldre tur der husene er unnagjort
     for (const t of bane.things) {
       if (t.type === 'bit' && n < PIECES) this.addItem('bit', at(t, 0.55), n++).thing = t;
-      if (t.type === 'evne') this.addItem('evne', at(t, 0.55), t.skill).thing = t;
+      if (t.type === 'evne' && !(first && moved.has(t))) this.addItem('evne', at(t, 0.55), t.skill).thing = t;
       if (t.type === 'liv') {
         // Der det ikke ligger et liv, kan det av og til ligge en bue i stedet.
         if (!this.single && (!bane.key || Math.random() < LUCK(bane.key))) this.addItem('liv', at(t, 0.55)).thing = t;
@@ -286,6 +294,8 @@ export class Quest {
     this.chapter = bane.chapter?.(this) ?? null;
     this.timed = Boolean(this.table) || bane.key in TIMES;
     this.help = new Help(this); // når tiden er ute
+    if (first) this.card = new FirstCard(this);
+    this.wonders = first ? new Wonders(this) : null;
     this.wasOpen = this.unlocked;
     // Kommer du tilbake til lobbyen etter at porten er åpnet, er det ingen ny runde.
     if (this.timed && !(this.table && this.started)) this.left = this.tempo.begin(bane.key, TIMES[bane.key] ?? TIME);
@@ -435,9 +445,15 @@ export class Quest {
   }
 
   // Filmen når du kommer hit, og så får du vite hva du skal.
-  tell() {
+  // dark er sant når du kommer rett fra en annen bane, og det ikke har blitt lyst ennå.
+  tell(dark = false) {
     const { game, bane: { key } } = this;
     this.between = false;
+    if (key === REMEMBERS && !this.watched.has(key) && !game.leftDoor) {
+      game.leftDoor = true;
+      this.finale = new Recall(game, 'door', () => this.tell(true), { dark });
+      return;
+    }
     if (this.discover(() => { game.arrive(true); this.greet(); })) return;
     this.watched.add(key);
     this.finale = new Between(game, key, () => {
@@ -447,7 +463,7 @@ export class Quest {
       game.arrive(true);
       game.travelled = travelled;
       this.greet();
-    });
+    }, { dark });
   }
 
   // Mango sier hva de hvite portalene er når du kommer bort til en av dem, én gang per portal.
@@ -471,7 +487,7 @@ export class Quest {
       'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: this.fight?.wave ? 'Get ready!' : 'Pull out the sword.',
-      havet: 'Find the 3 pearls.',
+      havet: 'Is Kiki down here?\nLet us look around!',
       bum: 'Look inside the houses.\nOne hides the core.',
     }[this.bane.key] ?? '';
     this.game.say(this.single && !this.greeted ? hello(goal) : goal, 6);
@@ -899,6 +915,8 @@ export class Quest {
     this.calls?.update(delta);
     this.seize(delta);
     this.help.update(delta);
+    this.card?.update();
+    this.wonders?.update(delta);
     this.smash?.update(delta);
     if (this.needs) game.world.showWay(!this.missing); // Mango viser veien langs gulvet, og romjageren har en søyle av lys
     if (this.pod && !this.fight) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
@@ -1054,7 +1072,7 @@ export class Quest {
         game.say(left ? `${left} left` : 'Back to the base!', 3.5);
       } else if (item.kind === 'liv') {
         this.lives++;
-        game.say('An extra life!', 4);
+        game.say(firstTime('liv') ? 'An extra life! If they catch\nus, we get one more try.' : 'An extra life!', 4);
       } else if (item.kind === 'celle') {
         game.say(this.missing ? `${this.missing} left` : 'Now to our ship!', 4);
         this.lightPod();
