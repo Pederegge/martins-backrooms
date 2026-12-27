@@ -47,7 +47,7 @@ export class PrisonShip {
     const light = { at: (px, py, pz, nx, ny) => new Float32Array(10).map((_, i) => (i < 3 ? [0.34, 0.4, 0.38][i] + [0.36, 0.46, 0.42][i] * (0.5 + 0.5 * ny) : 0)) };
     this.shine = look.billboards([{ place: [0, TALL * 0.55, 0, 0], size: [4.4, 4.4], tint: [0.5, 0.85, 0.7, 0] }], look.halo());
     this.cage.add(this.shine);
-    game.sound.prepare('rop-kiki', 'ufo', 'klapp-2');
+    game.sound.prepare('apeop-kiki', 'ufo', 'klapp-2');
     loadApes().then((file) => {
       if (this.over) return;
       this.kiki = new Chimp(bodyOf(file, FRIENDS[1]), light, this.group, { x: 0, z: 0, heading: 0, whole: true });
@@ -74,7 +74,7 @@ export class PrisonShip {
     cage.rotation.z = swing;
     const at = cage.position;
     if (before === 0) sound.from('ufo', [at.x, at.y, at.z], { level: 0.9, reach: 20 });
-    if (this.calls.length && t > this.calls[0]) { this.calls.shift(); sound.from('rop-kiki', [mix(head.x, at.x, 0.5), at.y * 0.6, mix(head.z, at.z, 0.5)], { level: 1.5, reach: 14 }); }
+    if (this.calls.length && t > this.calls[0]) { this.calls.shift(); sound.from('apeop-kiki', [mix(head.x, at.x, 0.5), at.y * 0.6, mix(head.z, at.z, 0.5)], { level: 1.5, reach: 14 }); }
     // Ser du på henne, kjenner du henne igjen.
     const way = new THREE.Vector3().subVectors(at, head).normalize();
     if (!this.seen && t > 2.5 && way.dot(game.forward) > 0.86) { this.seen = true; game.say('Kiki!', 2.5); }

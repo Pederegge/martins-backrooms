@@ -79,9 +79,9 @@ const FILMS = {
       f.ship.seen = true; // navnet hennes er det du som roper
     }, play(f, t, delta) {
       f.ship.update(delta);
-      if (f.at(0.6)) f.think('havet1', '“Where am I?”', 1.8);
-      if (f.at(3.6)) f.think('havet2', '“KIKI!”', 1.8);
-      if (f.at(6.0)) f.think('havet3', '“I’m coming!”', 1.8);
+      if (f.at(0.6)) f.think('“Where am I?”', 1.8);
+      if (f.at(3.6)) f.think('“KIKI!”', 1.8);
+      if (f.at(6.0)) f.think('“I’m coming!”', 1.8);
     } },
     { long: 4.8, go(f) {
       f.ship.dispose();
@@ -89,12 +89,12 @@ const FILMS = {
       const at = gateOf(bane);
       f.stand(...near(bane, at, 6), at, 0.04);
       f.raise(bane.groundAt(at.x, at.z) - SEA + 1.4);
-    }, play(f) { if (f.at(0.7)) f.think('havet4', '“The way to Kiki!\nIt needs 3 pearls.”', 3); } },
+    }, play(f) { if (f.at(0.7)) f.think('“The way to Kiki!\nIt needs 3 pearls.”', 3); } },
   ],
   // Du tror du er hjemme, og at du har funnet Pip. Ingen av delene er sant.
   bum: [
     comesOut({ colour: 'gronn' }),
-    { long: 4.2, go(f) { const { x, z } = f.start; f.stand(x, z, { x: x + 1, z: z + 10 }, 0.12); }, play(f) { if (f.at(0.8)) f.think('bum1', '“Sun! Am I home?”', 2.4); } },
+    { long: 4.2, go(f) { const { x, z } = f.start; f.stand(x, z, { x: x + 1, z: z + 10 }, 0.12); }, play(f) { if (f.at(0.8)) f.think('“Sun! Am I home?”', 2.4); } },
     { long: 11.2, go(f) {
       const { game } = f;
       const { fakes, traps, bane } = f.game.quest;
@@ -113,8 +113,8 @@ const FILMS = {
       const { fakes } = f.game.quest;
       fakes.update(delta);
       // Den roper to ganger, helt likt. En venn hadde svart deg.
-      if (f.at(3.6)) f.think('bum2', '“Pip? Is that you?”', 2.4);
-      if (f.at(8.4)) f.think('bum3', '“My Pip\nwould answer me.”', 2.6);
+      if (f.at(3.6)) f.think('“Pip? Is that you?”', 2.4);
+      if (f.at(8.4)) f.think('“My Pip\nwould answer me.”', 2.6);
     } },
   ],
   // Radioen Pip fikset i minnet ved brillene. Nå er det han som roper i den, og du vet hvor du skal.
@@ -139,9 +139,9 @@ const FILMS = {
       const talks = (t > 1.2 && t < 3.9) || (t > 4.3 && t < 7);
       radio.rotation.z = 0.04 * Math.sin(t * 31) * (talks ? 1 : 0.3);
       f.noise.set({ level: talks ? 0.3 : 0.9 });
-      if (f.at(1.2)) { f.hear('husk-by1', radio.position, 1.7, 5); game.say('“Is anyone there?\nIt’s me, Pip!”', 2.7); }
-      if (f.at(4.3)) { f.hear('husk-by2', radio.position, 1.7, 5); game.say('“I’m on an island.\nI’m scared.”', 2.7); }
-      if (f.at(7.3)) { f.think('by3', '“Pip! I’m coming!”', 1.8); note('minne-radio'); } // til samleboka
+      if (f.at(1.2)) { f.hear('apeop-pip', radio.position, 1, 4); game.say('“Is anyone there?\nIt’s me, Pip!”', 2.7); }
+      if (f.at(4.3)) { game.say('“I’m on an island.\nI’m scared.”', 2.7); }
+      if (f.at(7.3)) { f.think('“Pip! I’m coming!”', 1.8); note('minne-radio'); } // til samleboka
     }, end(f) { f.noise?.stop(); f.radio?.removeFromParent(); } },
     { long: 4.6, go(f) {
       const { chapter } = f.game.quest;
@@ -154,7 +154,7 @@ const FILMS = {
       f.game.world.group.add(f.isle);
     }, play(f, t) {
       f.isle.userData.lamp.material.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4));
-      if (f.at(1)) f.think('by4', '“I need a boat.”', 2.4);
+      if (f.at(1)) f.think('“I need a boat.”', 2.4);
     }, end(f) { f.isle?.removeFromParent(); } },
   ],
   // Fire Bo, og bare én av dem er vennen din.
@@ -167,7 +167,7 @@ const FILMS = {
       f.stand(c.x, c.z + 2.9, c, -0.1);
     }, play(f, t, delta) {
       sits(f, delta);
-      if (f.at(1.3)) f.think('kopi1', '“Bo?”', 1.6);
+      if (f.at(1.3)) f.think('“Bo?”', 1.6);
     } },
     { long: 6, go(f) {
       const { booths } = f.game.quest.chapter.rooms[0];
@@ -175,8 +175,8 @@ const FILMS = {
       f.stand(c.x, c.z + 7.4, c, -0.04);
     }, play(f, t, delta) {
       sits(f, delta);
-      if (f.at(0.7)) f.think('kopi2', '“And Bo? And Bo?”', 2);
-      if (f.at(3.2)) f.think('kopi3', '“Which one\nis my friend?”', 2.4);
+      if (f.at(0.7)) f.think('“And Bo? And Bo?”', 2);
+      if (f.at(3.2)) f.think('“Which one\nis my friend?”', 2.4);
     } },
   ],
   // Kiki er rett foran deg, og så drar de buret opp. Dere må slåss for henne.
@@ -212,14 +212,14 @@ const FILMS = {
       offering.acted = 0;
       if (t < 1.9) offering.high = 0.7; // etterpå drar kjettingen den opp av seg selv
       offering.update(delta);
-      if (f.at(0.5)) f.hear('rop-kiki', f.game.head, 1.2, 6);
-      if (f.at(1.9)) f.think('havet2', '“KIKI!”', 1.6);
-      if (f.at(3.9)) f.think('arena1', '“I will get you down!”', 2);
+      if (f.at(0.5)) f.hear('apeop-kiki', f.game.head, 1.2, 6);
+      if (f.at(1.9)) f.think('“KIKI!”', 1.6);
+      if (f.at(3.9)) f.think('“I will get you down!”', 2);
     } },
     { long: 3.4, go(f) {
       const at = middle(f.game.bane.things.find((t) => t.type === 'sverd'));
       f.stand(at.x + 0.3, at.z + 2.4, at, -0.12);
-    }, play(f) { f.game.sword.root.visible = true; if (f.at(0.6)) f.think('arena2', '“A sword!”', 2.2); } },
+    }, play(f) { f.game.sword.root.visible = true; if (f.at(0.6)) f.think('“A sword!”', 2.2); } },
   ],
   // Dere er sammen igjen, og nå skal dere hjem.
   romskip: [
@@ -240,7 +240,7 @@ const FILMS = {
       const mates = friends?.mates ?? [];
       for (const m of mates) { m.chimp.root.visible = true; m.update(delta, head, m.act ? null : { x: m.x, z: m.z, act: 'sit' }); }
       if (f.at(2.5)) mates.at(mates.length > 1 ? 1 : 0)?.begin('seek'); // og en klem
-      if (f.at(1.0)) { if (mates.length > 2) f.think('skip1', '“All of us!”', 2.2); else if (!mates.length) f.think('skip2', '“I am alone.”', 2.2); else f.think('skip3', '“We are not all here.”', 2.4); }
+      if (f.at(1.0)) { if (mates.length > 2) f.think('“All of us!”', 2.2); else if (!mates.length) f.think('“I am alone.”', 2.2); else f.think('“We are not all here.”', 2.4); }
     } },
     // Ryggene deres, side om side, og skipet foran dere.
     { long: 5, go(f) {
@@ -259,7 +259,7 @@ const FILMS = {
         const next = f.outs[i ? 0 : 1];
         h.to = next && t > 2.4 && t < 4.2 ? next.at(0, 0.7, 0) : f.game.quest.pod.position; // dere ser på hverandre
         h.pose(delta, { mood: 'happy' });
-      } if (f.at(0.8)) f.think('skip4', '“That ship can\ntake us home.”', 2.8);
+      } if (f.at(0.8)) f.think('“That ship can\ntake us home.”', 2.8);
     } },
   ],
 };
