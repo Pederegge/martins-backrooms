@@ -237,7 +237,7 @@ export class Gates {
   go(g) {
     const { game } = this;
     this.shy = g;
-    game.startTrip('kart', g.thing);
+    game.startTrip('kart', game.together.convoy.start(g.key, g.thing));
   }
 
   stamp() {

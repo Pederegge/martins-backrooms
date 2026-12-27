@@ -7,7 +7,7 @@ import { choicesFor, choose, chosen, onChange, paint } from './figurer.js';
 import { canvasTexture } from './kosmos.js';
 import { LEVELS, level, livesOf, onLevel, setLevel } from './nivaa.js';
 import { words } from './portalhall.js';
-import { OPTIONS, counts, inCompany, own, put, together } from './valg.js';
+import { OPTIONS, counts, own, put } from './valg.js';
 
 const DOTS = 1024;
 const WIDE = 1.36;                      // meter
@@ -50,7 +50,6 @@ export class GatePanel {
 
   show(gate) {
     const { game, mesh } = this;
-    together(!(game.together?.room?.alone ?? true));
     this.gate = gate;
     this.age = 0;
     this.at = 'play';
@@ -95,7 +94,6 @@ export class GatePanel {
     const grade = () => LEVELS.find((l) => l.id === level());
     rows.push({ name: 'LEVEL', value: () => grade().name, about: () => grade().about.toUpperCase(), step: (by) => setLevel(cycle(LEVELS, grade(), by).id) });
     if (key === 'duell') rows.push({ name: 'MAP', value: () => groundName(chosenGround()), about: () => '', step: (by) => chooseGround(cycle(KEYS, chosenGround(), by)) });
-    if (inCompany()) return rows;
     for (const o of OPTIONS[key]) {
       const usual = () => (o.level ? livesOf(o.usual) : o.usual);
       const list = () => [...new Set([...o.of, usual()])].sort((a, b) => a - b);
@@ -245,7 +243,7 @@ export class GatePanel {
       words(pen, row.value(), middle, about ? mid - 16 : mid, 52, '#ffffff', { align: 'center', weight: 900, room: face ? 330 : 440 });
       if (about) words(pen, about, middle, mid + 29, 27, '#ffc46a', { align: 'center', weight: 700, room: face ? 330 : 440 });
     });
-    const note = inCompany() ? 'WITH FRIENDS: THE USUAL RULES' : counts(key) ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO HIGH SCORE';
+    const note = counts(key) ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO HIGH SCORE';
     words(pen, note, DOTS / 2, TOP + rows.length * ROW + 16, 29, counts(key) ? '#8fa19e' : '#ffc46a', { align: 'center', weight: 700 });
     const low = high - PLAY + 6;
     plate(40, low, 250, PLAY - 26, 34, at === 'back' ? '#ffd257' : '#33464a');
