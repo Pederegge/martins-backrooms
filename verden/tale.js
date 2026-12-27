@@ -15,7 +15,11 @@ const RATE = 48000;
 const CODE = { codec: 'opus', sampleRate: RATE, numberOfChannels: 1 };
 const BITS = 24000;           // bit i sekundet
 const PIECE = 0.06;           // sekunder i hver pakke
-const [QUIET, OVER] = [0.01, 3]; // svakeste lyd som er en stemme, og hvor mye sterkere enn støyen i rommet den må være
+const [QUIET, OVER] = [0.003, 3]; // svakeste lyd som er en stemme, og hvor mye sterkere enn støyen i rommet den må være
+const [AIM, LIFT] = [0.08, 8];   // så sterk skal en stemme være, og så mye løfter vi høyst en svak mikrofon
+const LOUD = 2;               // så mye høyere stemmene spilles av
+const GIVE = [0.9, 0.6, 0.5]; // sekunder lydene og musikken viker etter siste ord, og så mye som er igjen av dem. Venner prater mye, så de viker mindre enn for Mango
+const DUMB = 15;              // sekunder uten en eneste lyd før vi sier fra at mikrofonen er stille
 const HOLD = 0.5;             // sekunder mikrofonen holdes åpen etter siste lyd
 const BEFORE = 2;             // pakker fra rett før du begynte, så starten på ordet er med
 const [WAIT, LATE] = [0.12, 0.45]; // så lenge venter vi med å spille av, og så langt etter kan vi bli
@@ -44,7 +48,7 @@ export const microphone = () => navigator.mediaDevices.getUserMedia({ audio: { e
 
 // Merket for mikrofonen: på, i bruk, eller av med en strek over.
 function drawMic(pen, state) {
-  const colour = { on: '#cfe8d8', talking: '#5dff8f', off: '#ff6a5a' }[state];
+  const colour = { on: '#cfe8d8', talking: '#5dff8f', off: '#ff6a5a', silent: '#ffb347' }[state];
   pen.clearRect(0, 0, 128, 128);
   pen.fillStyle = 'rgba(7, 8, 8, .6)';
   pen.beginPath(); pen.arc(64, 64, 60, 0, 7); pen.fill();
@@ -56,17 +60,27 @@ function drawMic(pen, state) {
   if (state === 'off') { pen.beginPath(); pen.moveTo(30, 98); pen.lineTo(98, 28); pen.stroke(); }
 }
 
-// Stemmen til en av de andre. Den kommer fra munnen til apen, og er dere på hver deres bane, høres den som på radio.
+// Løfter stemmen, og runder av toppene så ingenting blir skarpt.
+function lift(samples, gain) {
+  if (gain <= 1) return samples;
+  return samples.map((x) => Math.tanh(x * gain));
+}
+
+// Stemmen til en av de andre. Den kommer fra munnen til apen. Laget ditt høres overalt.
 class Speaker {
   constructor(context) {
     Object.assign(this, { context, next: 0, level: 0, levels: [] });
-    this.gain = new GainNode(context, { gain: 1.5 });
+    this.gain = new GainNode(context, { gain: LOUD });
+    // Taket ligger før avstanden. Lå det etter, ble en som står langt unna, nesten like høy som en som står nær.
+    this.roof = new DynamicsCompressorNode(context, { threshold: -10, ratio: 12, attack: 0.002 });
+    this.gain.connect(this.roof);
     this.near = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 1.6, rolloffFactor: 0.7 });
+    // Laget høres like godt overalt. Er dere på samme sted, kommer stemmen fra riktig retning, men blir ikke svakere.
+    this.mate = new PannerNode(context, { panningModel: 'equalpower', rolloffFactor: 0 });
+    this.straight = new GainNode(context, { gain: 0.8 });
     this.far = new BiquadFilterNode(context, { type: 'bandpass', frequency: 1500, Q: 0.8 });
-    this.roof = new DynamicsCompressorNode(context, { threshold: -10, ratio: 12 });
-    this.near.connect(this.roof);
-    this.far.connect(this.roof);
-    this.roof.connect(context.destination);
+    this.near.connect(context.destination);
+    for (const node of [this.far, this.mate, this.straight]) node.connect(context.destination);
     this.decoder = new AudioDecoder({ output: (sound) => this.play(sound), error: (error) => { console.warn(error); this.broken = true; } });
     this.decoder.configure(CODE);
   }
@@ -93,31 +107,31 @@ class Speaker {
     this.next += buffer.duration;
   }
 
-  update(delta, guest) {
+  update(delta, guest, mate) {
     const now = this.context.currentTime;
     let loud = 0;
     while (this.levels.length && this.levels[0][0] < now - PIECE) this.levels.shift();
     if (this.levels[0]?.[0] <= now) [[, loud]] = this.levels;
     this.level += (Math.min(1, loud * 7) - this.level) * Math.min(1, delta * 18);
     const here = Boolean(guest?.shown);
-    if (here !== this.here) {
-      this.here = here;
-      this.gain.disconnect();
-      this.gain.connect(here ? this.near : this.far);
+    const way = mate ? here ? this.mate : this.straight : here ? this.near : this.far;
+    if (way !== this.way) {
+      this.way = way;
+      this.roof.disconnect();
+      this.roof.connect(way);
     }
-    if (here) for (const [axis, v] of [['X', guest.head.x], ['Y', guest.head.y - 0.1], ['Z', guest.head.z]]) this.near[`position${axis}`].value = v;
+    if (here) for (const [axis, v] of [['X', guest.head.x], ['Y', guest.head.y - 0.1], ['Z', guest.head.z]]) way[`position${axis}`].value = v;
   }
 
   stop() {
     if (this.decoder.state !== 'closed') this.decoder.close();
-    this.gain.disconnect();
-    this.roof.disconnect();
+    for (const node of [this.gain, this.roof, this.near, this.far, this.mate, this.straight]) node.disconnect();
   }
 }
 
 export class Voice {
   constructor(together) {
-    Object.assign(this, { together, room: together.room, speakers: new Map(), loud: new Map(), muted: new Set(), on: true, open: 0, noise: 0.004, kept: [], state: '', near: 0, rest: 0, stamp: 0, problem: '' });
+    Object.assign(this, { together, room: together.room, speakers: new Map(), loud: new Map(), muted: new Set(), on: true, open: 0, noise: 0.004, strength: AIM, sought: 0, kept: [], state: '', near: 0, rest: 0, stamp: 0, problem: '' });
     const { room } = this;
     room.on('inne', () => { this.muted.clear(); this.again = 0; this.prove(); });
     room.on('sperr', (them) => { block(them); this.silence(them.seat); });
@@ -131,6 +145,12 @@ export class Voice {
 
   // Er det en voksen som har sagt ja, og har tjenesten åpnet?
   get able() { return this.room.inside && this.room.talk; }
+
+  // Mikrofonen er på, men har ikke gitt noen lyd ennå. Ofte er det feil mikrofon, eller en som er skrudd ned.
+  get silent() { return Boolean(this.mic) && this.on && this.sought > DUMB; }
+
+  // Navnet på mikrofonen, slik nettleseren sier det.
+  get micName() { return (this.mic?.stream.getAudioTracks()[0]?.label ?? '').replace(/^Default - |\s*\([^)]*\)/g, '').slice(0, 22) || 'the microphone'; }
 
   get talking() { return this.able && this.on && this.open > 0; }
 
@@ -205,6 +225,9 @@ export class Voice {
       node.port.onmessage = ({ data }) => this.listen(data);
       this.mic = { stream, context, node, encoder, time: 0 };
       this.problem = '';
+      this.sought = 0;
+      this.strength = AIM;
+      context.resume();
     } catch (error) {
       console.warn(error);
       this.problem = 'NO MICROPHONE';
@@ -240,9 +263,9 @@ export class Voice {
     const level = Math.sqrt(samples.reduce((a, x) => a + x * x, 0) / samples.length);
     this.noise = Math.min(level < this.noise ? level + 0.5 * (this.noise - level) : this.noise * 1.01 + 1e-6, 0.05);
     const was = this.open > 0;
-    if (level > Math.max(QUIET, this.noise * OVER)) this.open = HOLD; else this.open = Math.max(0, this.open - PIECE);
+    if (level > Math.max(QUIET, this.noise * OVER)) { this.open = HOLD; this.sought = -Infinity; this.strength += (level - this.strength) * 0.1; } else this.open = Math.max(0, this.open - PIECE);
     if (this.open > 0 !== was) this.room.post({ t: 'snakk', on: !was });
-    const sound = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: samples.length, numberOfChannels: 1, timestamp: mic.time, data: samples });
+    const sound = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: samples.length, numberOfChannels: 1, timestamp: mic.time, data: lift(samples, Math.min(LIFT, AIM / this.strength)) });
     mic.time += PIECE * 1e6;
     mic.encoder.encode(sound);
     sound.close();
@@ -293,7 +316,7 @@ export class Voice {
 
   // --- Hvert bilde ---
 
-  get wanted() { return this.able && this.on && this.heard && (this.room.open ? voiceWorks() && talksOpen() : mayTalk()) && this.together.game.running; }
+  get wanted() { return this.able && this.on && this.heard && ((voiceWorks() && talksOpen()) || (!this.room.open && mayTalk())) && Boolean(this.together.game.running || this.together.game.travelling); }
 
   update(delta) {
     const { together, room } = this;
@@ -301,9 +324,11 @@ export class Voice {
     this.clock = (this.clock ?? 0) + delta;
     this.rest -= delta;
     if (this.wanted && !this.mic) this.start(); else if (!this.wanted && this.mic) this.close();
+    if (this.mic && this.on) { const was = this.silent; this.sought += delta; if (this.silent !== was) this.stamp++; }
     if (this.able && game.inVR) this.stick();
     if (room.inside && !this.able) this.gesture(delta);
-    for (const [seat, s] of this.speakers) s.update(delta, together.guests.get(seat));
+    for (const [seat, s] of this.speakers) s.update(delta, together.guests.get(seat), room.mate(seat));
+    this.giveWay();
     for (const [seat, left] of this.loud) {
       const guest = together.guests.get(seat);
       // Uten tale hører du at den prater, men ikke hva den sier.
@@ -319,9 +344,16 @@ export class Voice {
     this.badge();
   }
 
+  // Musikken og lydene i spillet går ned mens noen snakker, litt mindre enn for Mango. Snakker Mango lenger, får det stå.
+  giveWay() {
+    const { sound } = this.together.game;
+    if (!sound || ![...this.speakers.values()].some((s) => s.level > 0.05)) return;
+    if ((sound.quiet ?? 0) < sound.context.currentTime + GIVE[0] / 2) sound.give(...GIVE);
+  }
+
   badge() {
     const { camera } = this.together.game;
-    const state = !this.able ? '' : !this.on || this.problem ? 'off' : this.talking ? 'talking' : 'on';
+    const state = !this.able ? '' : !this.on || this.problem ? 'off' : this.talking ? 'talking' : this.silent ? 'silent' : 'on';
     if (state === this.state) return;
     this.state = state;
     if (!this.mark) {
