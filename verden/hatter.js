@@ -359,7 +359,7 @@ export class HatWall {
       const place = new THREE.Vector3(...this.placeOf(i), OUT);
       mesh.position.copy(place);
       parent.add(mesh);
-      return { mesh, place, down: 0, wall: true };
+      return { mesh, place, half: [GAP_X / 2 - 0.03, GAP_Y / 2 - 0.05], down: 0, wall: true };
     }), 0.13, false);
     this.at = new THREE.Vector3();
     this.many = -1;
