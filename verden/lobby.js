@@ -85,9 +85,9 @@ function drawing(w, h) {
 }
 
 // En øks som ligger langs y-aksen, med hodet øverst.
-export function axeMesh() {
+export function axeMesh(low = -0.15) {
   const kit = new Kit();
-  const wood = worn.wood('#ffffff', LIGHT, { board: 0.3, low: -0.15, upright: true });
+  const wood = worn.wood('#ffffff', LIGHT, { board: 0.3, low, upright: true });
   const steel = worn.metal('#b4bcbe', LIGHT, { rust: 0.45, size: 0.5 });
   const red = worn.metal('#7c2a20', LIGHT, { rust: 0.6, size: 0.4 });
   kit.add(wood, new THREE.CylinderGeometry(0.014, 0.018, 0.56, 8), [0, 0, 0]);
@@ -316,12 +316,17 @@ export class Lobby {
     }
     for (const a of [-1, 1]) for (const b of [-1, 1]) kit.box(metal, [0.05, 0.2, 0.05], [a * 0.19, TOP + 0.1, bz + b * 0.29]);
     this.axes = [[0.05, -0.17, 0.2, 0.3], [-0.06, 0.02, -0.25, -0.12], [0.06, 0.18, 0.15, -0.36]].map(([ax, az, tip, lean], i) => {
-      const axe = axeMesh();
+      const axe = axeMesh(TOP + 0.12);
       axe.position.set(ax, TOP + 0.27, bz + az);
       axe.rotation.set(tip, i * 2.1, lean);
-      this.group.add(axe);
+      axe.updateMatrixWorld(true);
       return axe;
     });
+    // De står stille, så alle treverkene tegnes i ett, og det samme gjelder stålet og malingen.
+    const [first] = this.axes, all = new THREE.Group();
+    first.children.forEach((m, k) => all.add(new THREE.Mesh(look.join(this.axes.map((axe) => axe.children[k].geometry.applyMatrix4(axe.children[k].matrixWorld))), m.material)));
+    this.group.add(all);
+    this.axes = all;
     this.box = this.group.localToWorld(new THREE.Vector3(0, TOP + 0.35, bz)); // midten av boksen i verden
   }
 
@@ -704,7 +709,7 @@ export class Lobby {
     crown(game.me, leads());
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
-    for (const axe of this.axes) axe.visible = Math.hypot(x, z - 5) < 7; // fra portalhallen er de for små til å ses
+    this.axes.visible = Math.hypot(x, z - 5) < 7; // fra portalhallen er de for små til å ses
     // Det samme gjelder boka, Max og vifta når du står langt inne i hallen. De er tunge å tegne.
     const deep = x > HALL.x[0] + 2;
     for (const g of this.far ?? []) g.visible = !deep; // max.update har akkurat satt sin
