@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { FilmSound } from './filmspraak.js';
 import { GLOWING, loadSpace, shader } from './kosmos.js';
+import { loadRooms } from './skiprom.js';
 import { load } from './lyd.js';
 import { Shout } from './rop.js';
 import { gap } from './smaatt.js';
@@ -57,6 +58,7 @@ export class Raid {
     for (const m of this.mates) m.leave();
     for (const name of SOUNDS) load(game.context, name).catch(() => {});
     loadSpace(game.renderer);
+    loadRooms(game.renderer).catch(() => {}); // rommet med vinduet, så det står der når du kommer om bord
   }
 
   // Så mørkt er det for øynene dine. Når du er løftet, går turen videre.

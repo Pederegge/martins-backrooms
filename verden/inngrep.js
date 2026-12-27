@@ -249,6 +249,13 @@ export class Operation {
     this.whole(false);
   }
 
+  // Setter opp laseren og hologrammet. Kalles mens det er svart, så det ikke hakker når du våkner på benken.
+  rig() {
+    if (this.surgeon) return;
+    this.surgeon = new Experiment(this.root, this.game, { ...this.uniforms, ...this.metal }, { onCut: () => this.black() });
+    if (this.file) this.surgeon.project(this.file);
+  }
+
   update(delta) {
     this.time += delta;
     const { uLamp, uBack, uRoom } = this.uniforms;
@@ -269,10 +276,7 @@ export class Operation {
     this.root.rotation.x = this.time < RAISED ? FLAT : 0;
     this.root.updateWorldMatrix(true, false);
     if (!this.gone) {
-      if (!this.surgeon) {
-        this.surgeon = new Experiment(this.root, this.game, { ...this.uniforms, ...this.metal }, { onCut: () => this.black() });
-        if (this.file) this.surgeon.project(this.file);
-      }
+      this.rig();
       if (this.time > ENTER) this.surgeon.update(delta);
       this.motor(this.surgeon.motor);
     }
