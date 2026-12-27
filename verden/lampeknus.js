@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';
-import { sparks } from './hjelp.js';
 import { Throwing } from './kast.js';
+import { Shards } from './skaar.js';
 import { stepsFrom } from './steder.js';
 
 const HEAPS = 9;            // hauger med kokosnøtter
@@ -13,14 +13,13 @@ const HITS = 0.52;          // så nær lampa må nøtta komme
 const REST = 60;            // sekunder før en knust lampe kan komme på igjen
 const AWAY = 9;             // og så langt unna må du være
 const WAKES = 1.6;          // sekunder den blinker før den lyser
-const [SHARDS, LASTS] = [30, 1.1];
 const NEAR = 2.4;
 const NUT = 0.115;
 
 export class LampSmash {
   constructor(quest) {
     const { game, bane } = quest;
-    Object.assign(this, { quest, game, bane, broken: [], age: 9, told: false });
+    Object.assign(this, { quest, game, bane, broken: [], told: false });
     this.group = quest.group; // rett i gruppa, så det som er bak vegger, ikke tegnes
     this.lamps = bane.things.filter((t) => t.type === 'lampe' && t.mode !== 'odelagt' && bane.floorAt(t.x, t.y)).map((t) => {
       const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
@@ -30,10 +29,7 @@ export class LampSmash {
       return lamp;
     });
     this.heaps();
-    this.glass = look.billboards(Array.from({ length: SHARDS }, (_, i) => ({ place: [0, 0, 0, 0], size: i % 3 ? [0.05, 0.05] : [0.09, 0.09], tint: i % 3 ? [0.75, 0.9, 1, 0] : [1, 0.6, 0.2, 0] })), sparks());
-    this.glass.visible = false;
-    this.group.add(this.glass);
-    this.bits = Array.from({ length: SHARDS }, () => ({ at: new THREE.Vector3(), speed: new THREE.Vector3() }));
+    this.shards = new Shards(this.group);
     game.sound.prepare?.('lampeknus', 'kokos', 'kast');
   }
 
@@ -88,13 +84,7 @@ export class LampSmash {
     for (const s of lamp.sources) s.out = true;
     game.sound.from('lampeknus', lamp.position.toArray(), { level: 1.3, reach: 5 });
     game.shudder?.(0.5, 90);
-    this.age = 0;
-    this.glass.visible = true;
-    for (const b of this.bits) {
-      const a = Math.random() * 2 * Math.PI;
-      b.at.copy(lamp.position).add(new THREE.Vector3((Math.random() - 0.5) * 0.8, -0.05, (Math.random() - 0.5) * 0.35));
-      b.speed.set(Math.sin(a) * (0.4 + Math.random()) + speed.x * 0.08, 0.6 * Math.random(), Math.cos(a) * (0.4 + Math.random()) + speed.z * 0.08);
-    }
+    this.shards.burst(lamp.position, speed);
   }
 
   wake(lamp) { if (lamp && !lamp.waking) { lamp.waking = 0.001; this.game.sound.from('banking', lamp.position.toArray(), { level: 0.3, rate: 2, reach: 3 }); } }
@@ -110,7 +100,7 @@ export class LampSmash {
       this.told = true;
       game.say(game.inVR ? 'Throw coconuts\nat the lamps!' : 'Click to throw coconuts\nat the lamps!', 4);
     }
-    this.fall(delta);
+    this.shards.update(delta);
     for (const lamp of [...broken]) {
       lamp.age += delta;
       if (lamp.age > REST && Math.hypot(lamp.x - head.x, lamp.z - head.z) > AWAY) this.wake(lamp);
@@ -130,20 +120,6 @@ export class LampSmash {
       if (l) v.set(l.x, l.z, Math.max(0.001, l.waking ? (l.waking > 0.5 && l.waking < 0.75 ? 0.4 : 1 - THREE.MathUtils.smoothstep(l.waking, 1, WAKES)) : Math.min(1, l.age / 0.08)));
       else v.set(0, 0, 0);
     });
-  }
-
-  fall(delta) {
-    if (!this.glass.visible) return;
-    this.age += delta;
-    const { place } = this.glass.geometry.attributes;
-    for (const [i, b] of this.bits.entries()) {
-      b.speed.y -= 9 * delta;
-      b.at.addScaledVector(b.speed, delta);
-      if (b.at.y < 0.03) { b.at.y = 0.03; b.speed.set(b.speed.x * 0.4, -b.speed.y * 0.25, b.speed.z * 0.4); }
-      place.setXYZW(i, b.at.x, b.at.y, b.at.z, Math.max(0, 1 - this.age / LASTS) * (i % 3 ? 0.8 : 1.6));
-    }
-    place.needsUpdate = true;
-    if (this.age > LASTS) this.glass.visible = false;
   }
 
   dispose() {

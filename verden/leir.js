@@ -5,6 +5,8 @@ import { Pile } from './ruinlys.js';
 import { rollB as roll } from './smaatt.js';
 
 export const THICK = 0.34;      // så tykke er murene
+const TALL = 3.3;               // så høye er de lange murene, uten piggene
+const PIECE = 6;                // og så lange biter er de delt i, så toppen følger bakken
 const ROOM = 0.42;              // så mye plass trenger en vakt fra midten av muren
 
 // Et hus uten tak: x0, z0, x1, z1 og åpningene, som [side, fra, til]. n og s er veggene mot nord og sør, v og o mot vest og øst.
@@ -14,7 +16,7 @@ const HOUSES = [
   [19.5, 23, 26, 27.2, [['s', 21.4, 23.2], ['o', 24.4, 26]]],
   [35, 22.8, 42.4, 27.2, [['n', 37.4, 39.2], ['v', 24.2, 26]]],
 ];
-// De lange murene tvers over øya. I åpningene står det låste porter, se porter.js. De går helt ut i vannet.
+// De lange murene tvers over øya. I åpningene står det låste porter, se porter.js. De går helt ut i vannet, og du kommer ikke over dem.
 export const ACROSS = [
   { z: 30, gaps: [[27.4, 31], [46.6, 50]] },
   { z: 20, gaps: [[19.8, 23.4], [43, 46.6]] },
@@ -35,7 +37,13 @@ export function wallsOf(ground, island, wide) {
     let [from, to] = [0, wide];
     while (island(from, z) > 1.02) from += 0.5;
     while (island(to, z) > 1.02) to -= 0.5;
-    holed(from, to, gaps, (a, b) => add(a, z, b, z, 2.9));
+    holed(from, to, gaps, (a, b) => {
+      const many = Math.ceil((b - a) / PIECE);
+      for (let i = 0; i < many; i++) {
+        const [p, q] = [a + ((b - a) * i) / many, a + ((b - a) * (i + 1)) / many];
+        out.push(Object.assign([p, z, q, z, Math.max(ground(p, z), ground(q, z), ground((p + q) / 2, z), -0.2) + TALL], { sealed: true }));
+      }
+    });
   }
   for (const [x0, z0, x1, z1, doors] of HOUSES) {
     const of = (side) => doors.filter(([s]) => s === side).map(([, a, b]) => [a, b]);
@@ -209,7 +217,9 @@ export class Ways {
 // Murene er støpt i biter, med slitt topp, stolper i endene og jern som stikker opp der noe er brukket av.
 export function buildWalls(pile, iron, walls, ground) {
   const [grey, dark] = [[0.8, 0.8, 0.78], [0.56, 0.56, 0.56]];
-  for (const [n, [ax, az, bx, bz, top]] of walls.entries()) {
+  for (const [n, wall] of walls.entries()) {
+    const [ax, az, bx, bz, top] = wall;
+    if (wall.sealed) spikes(iron, ax, bx, az, top, n);
     const long = Math.hypot(bx - ax, bz - az);
     const across = Math.abs(bx - ax) > Math.abs(bz - az);
     const parts = Math.max(1, Math.round(long / 1.9));
@@ -233,6 +243,26 @@ export function buildWalls(pile, iron, walls, ground) {
       const low = ground(x, z) - 0.25;
       post(pile, x, z, low, top + 0.12, dark.map((c) => c * 1.15), across);
     }
+  }
+}
+
+// Pigger og piggtråd langs toppen av en lang mur, så du ser at det ikke er vits i å klatre. Muren går fra a til b på tvers av øya.
+export function spikes(iron, a, b, z, y, seed = 0) {
+  const [rust, wire] = [[1.05, 0.72, 0.52], [1.5, 1.45, 1.4]];
+  const many = Math.max(1, Math.round((b - a) / 0.42));
+  for (let i = 0; i < many; i++) {
+    const x = a + ((i + 0.5) * (b - a)) / many;
+    const lean = (i % 2 ? 1 : -1) * (0.16 + 0.1 * roll(seed + i));
+    iron.tube([x, y - 0.08, z], [x + 0.08 * (roll(i * 3 + seed) - 0.5), y + 0.52 + 0.14 * roll(i + seed * 5), z + lean], 0.026, rust, 5, 0.003);
+  }
+  // Spiralen ligger rundt piggene.
+  let last = null;
+  const turns = Math.max(1, Math.round((b - a) / 0.75));
+  for (let k = 0; k <= turns * 7; k++) {
+    const angle = (k / 7) * Math.PI * 2;
+    const at = [a + ((b - a) * k) / (turns * 7), y + 0.4 + 0.24 * Math.cos(angle), z + 0.26 * Math.sin(angle)];
+    if (last) iron.rod(last, at, 0.011, wire, 3);
+    last = at;
   }
 }
 

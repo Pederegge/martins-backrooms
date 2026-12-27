@@ -1,7 +1,8 @@
 // Det som skjer på øya. Vennen din sitter i et bur innerst i leiren, bak tre låste porter. Du sniker deg fra mur til mur og finner nøklene,
 // mens vaktene går rundene sine og lyskasterne sveiper. Når buret går opp, går alarmen, og dere må flykte tilbake til portalen på stranden.
 // Blir du oppdaget, kommer de nærmeste. Holder du deg skjult lenge nok, gir de seg og går tilbake.
-// Det koster ikke et liv å bli tatt. Du begynner i begynnelsen av den delen av leiren du var kommet til.
+// Blir du tatt, mister du et liv og begynner i begynnelsen av den delen av leiren du var kommet til. Er det siste livet brukt, får du nye og begynner på stranden,
+// men portene du har åpnet og nøklene du har funnet, beholder du. En kokosnøtt feller en vakt, og den kan knuse lyskasterne.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { CELL } from './bane.js';
@@ -15,13 +16,14 @@ import { feat } from './laaser.js';
 import { keepsake } from './pynt.js';
 import { Throwing } from './kast.js';
 import { Radar, Ways, leafBush } from './leir.js';
-import { GUARDS, HUNT, RELIEF, SEEN } from './lett.js';
-import { rules } from './nivaa.js';
+import { EASE, EASIEST, GUARDS, HUNT, LIVES, RELIEF, SEEN } from './lett.js';
+import { livesOf, rules } from './nivaa.js';
 import { AimFilm, Console } from './peilefilm.js';
 import { Gates } from './porter.js';
 import { beat } from './ror.js';
 import { Pile } from './ruinlys.js';
 import { hull } from './baat.js';
+import { Shards } from './skaar.js';
 import { Eye, Lamp, SIGHT, Watch, clear } from './snik.js';
 import { Lightning } from './uvaer.js';
 import { loadGuards, outside } from './vakter.js';
@@ -43,6 +45,7 @@ const GRACE = 9;                       // så lenge ser ingen deg etter at du er
 const AHEAD = 6;                       // så nær må du være før vennen din løper videre
 const CALM = 4;                        // så nær portalen begynner filmen, i meter
 const QUIET = 15;                      // sekunder mellom hver gang du hører at du blir sett
+const CRASH = 16;                      // og en lyskaster som knuses
 const EARS = 9;                        // så langt unna hører en vakt noe som faller
 const BUSH = [30.6, 50.4];             // busken av blader på stranden
 const LEAPS = 6.5;                     // så nær porten må du være før vennen din hopper gjennom den
@@ -81,6 +84,8 @@ export class Island {
     this.known = { x: 0, z: 0 };
     this.lost = 0;
     this.lamps = LAMPS.map((l) => new Lamp(this.group, ground.at, l));
+    this.shards = new Shards(this.group, { floor: ground.at, size: 1.8, lasts: 1.8 });
+    game.sound.prepare('lampeknus', 'kokos', 'kast');
     this.radar = new Radar(bane.walls, SIGHT);
     quest.panel.add(this.radar.mesh);
     this.leaves();
@@ -436,7 +441,24 @@ export class Island {
     if (this.back && this.game.trip?.moved) this.restart();
   }
 
-  aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
+  aims() {
+    const { game } = this;
+    this.throwing.targets = [...this.guards.filter((g) => g.up), ...this.lamps.filter((l) => !l.broken).map((l) => l.target(game.forward, (lamp, speed) => this.smash(lamp, speed)))];
+  }
+
+  // En lyskaster er knust. Det er mørkt der resten av banen, men de som er i nærheten, går bort for å se hva som skjedde.
+  smash(lamp, speed) {
+    const { game, group } = this;
+    const { top } = lamp;
+    this.shards.burst(top, speed, [0.6, 0.6]);
+    game.sound.from('lampeknus', top.toArray(), { level: 2.2, rate: 0.8, reach: 10 });
+    game.sound.from('metall', top.toArray(), { level: 0.8, rate: 0.7, reach: 8 });
+    game.shudder(0.5, 120);
+    this.noise({ x: top.x, z: top.z + 1.2 }, CRASH);
+    this.dark = true;
+    const left = this.lamps.filter((l) => !l.broken).length;
+    game.say(left ? 'Lights out!' : 'All the lights\nare out!', 2.5);
+  }
 
   // Det porten sier når den er stengt.
   get shut() { return this.found ? '' : 'Free Pip first!'; }
@@ -502,9 +524,11 @@ export class Island {
       if (g.strength > much) { much = g.strength; saw = g; }
     }
     this.radar.update(delta, head, game.forward, this.guards, { alarm });
-    if (throwing.targets.some((g) => !g.up)) {
+    this.shards.update(delta);
+    if (this.dark) { this.dark = false; this.aims(); }
+    if (throwing.targets.some((g) => g.up === false)) {
       this.aims();
-      const left = throwing.targets.length;
+      const left = this.guards.filter((g) => g.up).length;
       if (!left) { this.calm(); game.say('All guards are down!', 4); feat('vakter'); } else if (!this.alarm) game.say('Bonk!', 2);
     }
 
@@ -533,7 +557,7 @@ export class Island {
     }
     this.eye.update(delta, this.level, this.alarm);
     if (!this.aim && this.time > 10.5 && !this.alarm) { this.aim = true; if (!this.has(0)) game.say('Find the key.', 4); }
-    if (!this.told && this.time > 18 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw coconuts\nat the guards!' : 'Click to throw coconuts\nat the guards', 5); }
+    if (!this.told && this.time > 18 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw coconuts at\nguards and lights!' : 'Click to throw coconuts\nat guards and lights', 5); }
   }
 
   // Oppdaget. Sirenen går, og de nærmeste kommer.
@@ -588,7 +612,7 @@ export class Island {
     this.siren = null;
   }
 
-  // Tatt. Det blir mørkt et øyeblikk, og så er du på stranden igjen.
+  // Tatt. Det blir mørkt et øyeblikk, og så er du et stykke tilbake, med ett liv mindre.
   taken(why) {
     const { game } = this;
     this.caught = (this.caught ?? 0) + 1;
@@ -596,14 +620,14 @@ export class Island {
     this.throwing.drop();
     game.shudder(1, 500);
     game.flat('sjokk', 0.9);
-    game.startTrip('tatt', { turn: 0, ...this.begin, again: true });
+    game.startTrip('tatt', { turn: 0, ...(this.last ? this.bane.start() : this.begin), again: true });
   }
 
   restart() {
     const why = this.back;
     this.back = null;
     this.calm();
-    if (why) { this.game.say(why, 4); this.quest.extend(); }
+    if (why && this.pay(why)) return;
     this.wire = 1;
     this.was = null;
     this.grace = GRACE;
@@ -612,6 +636,22 @@ export class Island {
     for (const l of this.lamps) l.reset();
     this.aims();
     if (this.friends && !this.friends.caged) this.friends.gather(this.game.head);
+  }
+
+  // Var det siste livet?
+  get last() { return !this.quest.single && !this.fleeing && this.quest.lives <= 1; }
+
+  // Det koster et liv å bli tatt. Svarer ja når banen er satt i gang igjen av det.
+  pay(why) {
+    const { game, quest } = this;
+    if (quest.lives > 1 || quest.single) { quest.lose(false, why); return true; }
+    const { key } = this.bane;
+    quest.lives = livesOf(LIVES);
+    quest.eased.set(key, Math.max(EASIEST, (quest.eased.get(key) ?? 1) * EASE));
+    quest.extend();
+    quest.refresh();
+    game.say(`${why}\n${quest.lives} new lives.`, 5);
+    return false;
   }
 
   // Banen begynner på nytt, for eksempel etter et fall.
