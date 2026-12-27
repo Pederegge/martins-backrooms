@@ -23,3 +23,27 @@ export const TOUR = [
   { name: 'portaler', x: 9, z: 5, se: [12.6, 1.6, 6] },
   { name: 'stue', x: 2, z: 7.6, se: [-1.2, 0.9, 11.6] },
 ];
+
+// Portalene i hallen, i den rekkefølgen man ser dem fra åpningen og bortover. x og y er ruta på kartet, og turn er veien ut av portalen, som for de andre portalene.
+// side er hvilken vei tavla med rekordene henger: 1 er til høyre når du ser mot portalen, og -1 til venstre.
+export const GATES = [
+  { to: 'gladiator', x: 3, y: 0, turn: 2, colour: 'rod', side: 1 },
+  { to: 'duell', x: 5, y: 0, turn: 2, colour: 'varm', side: 1 },
+  { to: 'monsteret', x: 7, y: 0, turn: 2, colour: 'gronn', side: 1 },
+  { to: 'kokos', x: 9, y: 0, turn: 2, colour: 'varm', side: 1 },
+  { to: 'ting', x: 11, y: 0, turn: 2, colour: 'lilla', side: 1 },
+  { to: 'uendelig', x: 13, y: 0, turn: 2, colour: 'varm', side: 1 },
+  { to: 'overlev', x: 14, y: 2, turn: 3, colour: 'gronn', side: 1 },
+  { to: 'bossjakt', x: 12, y: 3, turn: 0, colour: 'rod', side: 1 },
+  { to: 'ettliv', x: 4, y: 3, turn: 0, colour: 'hvit', side: 1 },
+];
+
+// Setter portalene inn på kartet. Den første tar plassen til den gamle portalen ved tavla, for lagrede turer husker tingene etter nummer.
+export function addGates(bane) {
+  const old = bane.things.find((t) => t.type === 'portal' && t.to === 'gladiator');
+  for (const { side, ...gate } of GATES) {
+    const thing = { type: 'portal', ...gate, gate: true };
+    if (old && gate.to === old.to) Object.assign(old, thing);
+    else bane.things.push(thing);
+  }
+}

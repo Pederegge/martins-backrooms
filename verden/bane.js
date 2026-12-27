@@ -1,5 +1,6 @@
 // En bane er kartet Martin tegner. Denne filen vet hvordan den lagres, leses og deles.
 // Kartet består av ruter på 2 x 2 meter. Vegger står på strekene mellom rutene.
+import { addGates } from './plantegning.js';
 import { sameJson } from './samme.js';
 import { addSecrets } from './skjult.js';
 import { movePortal, sinkPearls } from './steder.js';
@@ -387,6 +388,7 @@ export async function loadMap(key, portal = null) {
   if (key === 'bum') { movePortal(bane); (await import('./stueting.js')).moveIn(bane); }
   if (key === 'havet') sinkPearls(bane);
   addSecrets(bane);
+  if (key === 'martins-kart') addGates(bane);
   if (key === 'martins-kart') await (await import('./gulerom.js')).furnish(bane);
   if (key === 'romskip') (await import('./innredning.js')).dressShip(bane);
   return bane;
