@@ -236,6 +236,13 @@ function sumUp(key = null) {
   due = { from, key, points: n, nuggets, time, total: mine.points, good: now ? `${now.name} is in the shop!` : next ? `${next.left} more for ${next.name}` : '' };
 }
 
+// Tid på banen der du styrer noe annet enn deg selv: båten i stormen og romjageren.
+export function onTheWay(delta) {
+  if (!onLeg) return;
+  read().leg.time += delta;
+  dirty = true;
+}
+
 // Regnskapet som venter, én gang.
 export function tallied() { const sum = due; due = null; return sum; }
 

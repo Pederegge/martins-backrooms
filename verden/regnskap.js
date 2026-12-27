@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { APES, homeApe } from '../monstre/valgt.js';
 import { canvasTexture } from './kosmos.js';
 import { PLACES } from './lagret.js';
-import { ORDER } from './lett.js';
+import { ORDER as ALL } from './lett.js';
 import { clock } from './moduser.js';
 import { NUGGETS, SECRETS } from './skjult.js';
 import { foundIn } from './nuggets.js';
@@ -20,6 +20,7 @@ const [FIRST, APART, COUNTS] = [0.45, 0.62, 0.42]; // når den første linja kom
 const [POUR, STEP, STAYS] = [1.3, 0.8, 5];         // sekunder poengene renner over i summen, steget på kartet tar, og tavla står til slutt
 const TICK = 0.07;                      // sekunder mellom hvert klakk
 const [GOLD, CREAM, LEAF, SHADE] = ['#ffd35c', '#fff4d6', '#8be07a', '#0c1a10'];
+const ORDER = ALL.filter((key) => key !== 'storm'); // stormen er andre halvdel av ruinbyen, og har ikke noe eget regnskap
 // Vennen du finner på hver av disse banene. Du kommer ikke videre uten.
 const FOUND = { oya: 'Pip', kopiene: 'Bo', arena: 'Kiki' };
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19]; // trinnene i melodien, i halvtoner
