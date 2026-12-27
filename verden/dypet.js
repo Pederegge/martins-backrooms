@@ -19,7 +19,7 @@ const KINDS = [WHALE, IDOL, WRECK];
 // relics er stedene til skjelettet, hodet og vraket. Perlene har hver sin farge, og ligger ved et av dem eller for seg selv, se sinkPearls.
 function places(bane) {
   const at = (t) => new THREE.Vector3((t.x + 0.5) * CELL, -SEA, (t.y + 0.5) * CELL);
-  const pearls = bane.things.filter((t) => t.type === 'perle').slice(0, KINDS.length).map((t, i) => ({ kind: KINDS[i], at: at(t) }));
+  const pearls = bane.things.filter((t) => t.type === 'perle' && !t.borne).slice(0, KINDS.length).map((t, i) => ({ kind: KINDS[i], at: at(t) }));
   const gate = bane.things.find((t) => t.type === 'portal');
   const relics = bane.relics?.map(at) ?? pearls.map((p) => p.at);
   return { pearls, relics, gate: gate && { kind: GATE, at: at(gate) } };
@@ -341,6 +341,7 @@ export class Plunge {
           #include <colorspace_fragment>
         }`,
     }));
+    this.clouds.renderOrder = this.rain.renderOrder = 2; // over havflaten, ellers skjærer kanten av den gjennom skyene
     this.foam.frustumCulled = this.rain.frustumCulled = false;
     this.foam.visible = false;
     this.group.add(this.rain, this.clouds, this.foam);

@@ -41,7 +41,7 @@ import { CHAINS, HIDDEN, isSecret } from './skjult.js';
 import { Slings, indoors } from './slenge.js';
 import { ModeBoard, isMode } from './moduser.js';
 import { TopBoard } from './toppliste.js';
-import { pack, signIn } from './navn.js';
+import { pack, signIn, signing } from './navn.js';
 import { foe, place } from './oppgaver.js';
 import { settle } from './samlet.js';
 import { Outfit } from './antrekk.js';
@@ -156,7 +156,13 @@ export class Quest {
   // Kalles når kartet lukkes.
   leave() {
     // Går du inn i en hemmelig verden, står alt her stille til du er tilbake.
-    if (isSecret(this.game.travelling?.target.to)) pause(this);
+    const { to } = this.game.travelling?.target ?? {};
+    if (isSecret(to)) pause(this);
+    else if (this.parked?.map === this.bane?.key && to === 'martins-kart') { // en tur i lobbyen fra pausemenyen. Det du har funnet, ligger ikke der igjen når du kommer tilbake
+      pause(this);
+      this.parked.visit = this.visit;
+      this.visit = null;
+    }
     else if (this.wasOpen) this.tempo.finish();
     if (!(this.table && this.started)) this.tempo.key = null;
     this.chapter?.leave();
@@ -192,6 +198,14 @@ export class Quest {
     this.ticking = false; // klokka går akkurat nå
     const { game } = this;
     this.bane = bane;
+    if (this.parked?.map === bane.key) {
+      this.visit = this.parked.visit ?? null;
+      this.midway ??= this.parked.midway;
+      this.parked = null;
+    } else if (bane.key === 'martins-kart' && this.parked) {
+      const gate = bane.things.find((t) => t.type === 'portal' && t.locked);
+      if (gate) gate.to = this.parked.map; // porten går dit du slapp
+    }
     this.time = 0;
     this.hurried = undefined;
     this.group = new THREE.Group();
@@ -719,7 +733,7 @@ export class Quest {
 
   placePanel() {
     const { game, panel } = this;
-    panel.visible = (!game.trip || Boolean(this.finale?.timed)) && !game.scare && !game.seated && !this.bane?.bare; // I jungelen har man ikke klokke på. I sofaen skal klokka ikke ligge oppå TV-bildet.
+    panel.visible = (!game.trip || Boolean(this.finale?.timed)) && !game.scare && !game.seated && !this.bane?.bare && (game.inVR || !signing()); // I jungelen har man ikke klokke på. I sofaen skal klokka ikke ligge oppå TV-bildet.
     if (!panel.visible) return;
     const grip = game.inVR ? game.hands?.().L : null;
     if (game.inVR) {
@@ -961,7 +975,7 @@ export class Quest {
     // Til du har sverdet, er det sverdet som skal lyse i arenaen.
     if (this.fight) for (const item of this.items) if (item.kind === 'liv' && !item.taken && Boolean(item.stowed) !== (this.fight.state === 'sverd')) item.stowed = !(item.mesh.visible = item.halo.visible = this.fight.state !== 'sverd');
     for (const item of this.items) {
-      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
+      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position, item.body, item.hand)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
       if (item.kind === 'nugget') { game.say(takeNugget(this, item.id), 4); continue; }
       if (item.kind === 'kassett' || item.kind === 'gullnott') { this.keepsake(item.kind); continue; }

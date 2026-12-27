@@ -43,6 +43,7 @@ const AWAKE = 5;          // sekunder du er i fred når du har vært nede
 const DOWN = 10;          // så mye mister kokosnøtten når du går i bakken
 const [READY, PAUSE] = [30, 16]; // sekunder før den første bølgen, og mellom de andre
 const ASKED = 9;          // sekunder kortene er framme når du ber om dem midt i en bølge
+const CALLS = 7;          // sekunder Mango viser deg kokosnøtten når den blir spist på
 const LOOK = 11;          // så langt unna kan du sette noe på en plass
 const [SHADE, NIGHT, DAWN] = [2, 5, 6]; // stegene i DAY i villnatt.js
 
@@ -50,8 +51,8 @@ const [SHADE, NIGHT, DAWN] = [2, 5, 6]; // stegene i DAY i villnatt.js
 const PERKS = [
   { key: 'club', art: 'club', name: 'BIG CLUB', note: 'Hit harder', most: 3, take: (c) => { c.boost.club += 0.8; } },
   { key: 'spear', art: 'spear', name: 'STONE SPEAR', note: 'Longer reach', most: 1, take: (c) => { c.gathering.sharpen(); c.boost.club += 0.5; } },
-  { key: 'bow', art: 'bow', name: 'STRONG BOW', note: 'Arrows hurt more', most: 3, take: (c) => { c.boost.bow += 1; } },
-  { key: 'fire', art: 'fire', name: 'FIRE ARROWS', note: 'They burn!', most: 2, take: (c) => { c.boost.fire += 3.5; } },
+  { key: 'bow', art: 'bow', name: 'STRONG BOW', note: 'Arrows hurt more', most: 3, able: (c) => c.archery.known, take: (c) => { c.boost.bow += 1; } },
+  { key: 'fire', art: 'fire', name: 'FIRE ARROWS', note: 'They burn!', most: 2, able: (c) => c.archery.known, take: (c) => { c.boost.fire += 3.5; } },
   { key: 'rate', art: 'speed', name: 'FAST TOWERS', note: 'Shoot faster', most: 3, take: (c) => { c.boost.rate *= 1.3; } },
   { key: 'traps', art: 'spikes', name: 'SHARP TRAPS', note: 'Traps work better', most: 3, take: (c) => { c.boost.traps *= 1.5; } },
   { key: 'logs', art: 'log', name: 'QUICK LOGS', note: 'Ready sooner', most: 2, take: (c) => { c.boost.reload *= 0.6; } },
@@ -134,7 +135,8 @@ export class Survival extends Secret {
     this.nut.scale.setScalar(big);
     this.nut.position.y = 0.82;
     this.statue = new THREE.Group();
-    this.statue.add(nest, this.nut);
+    this.shaft = shaft();
+    this.statue.add(nest, this.nut, this.shaft);
     this.bar = bar();
     this.bar.position.y = 1.85;
     this.statue.position.set(this.core.x, this.core.h + 0.5, this.core.z);
@@ -151,6 +153,7 @@ export class Survival extends Secret {
     this.shiver = Math.max(0, (this.shiver ?? 0) - delta * 2.5);
     this.nut.rotation.y = this.time * 0.5;
     this.nut.rotation.z = 0.2 * this.shiver * Math.sin(this.time * 34);
+    this.shaft.rotation.y = Math.atan2(game.head.x - this.core.x, game.head.z - this.core.z);
     fill(this.bar, this.health / WHOLE, delta, this.shiver, game.head);
     const boss = this.horde.foes.find((f) => f.there && f.breed.boss);
     rage.visible = Boolean(boss);
@@ -165,13 +168,34 @@ export class Survival extends Secret {
     game.say('It calls for help!', 2.5);
   }
 
+  // Kokosnøtten står under dekket du begynner på. Mango flyr dit til du har sett den, og hver gang den blir spist på.
+  point(delta) {
+    const { game, core } = this;
+    const at = (this.mango ??= new THREE.Vector3(core.x, core.h + 2.7, core.z));
+    if (!this.found) {
+      const seen = this.nut.getWorldPosition(new THREE.Vector3()).sub(game.head);
+      if (seen.length() < 10 && seen.normalize().dot(game.forward) > 0.95) this.stared = (this.stared ?? 0) + delta;
+      this.found = this.stared > 1;
+    }
+    this.call = gap(game.head, core) < 4 ? 0 : Math.max(0, (this.call ?? 0) - delta);
+    game.beckon = !this.over && !game.trip && (!this.found || this.call) ? at : null;
+  }
+
+  // Første gang monstrene er på vei, får du vite at du har en bue.
+  arm() {
+    const { game, archery } = this;
+    if (archery.known || this.taught || this.state !== 'bølge' || game.note.visible || !this.horde.near(game.head, 16)) return;
+    this.taught = true;
+    game.say(game.inVR ? 'Press X for your bow!' : 'Press G for your bow!', 3);
+  }
+
   bitten(much, foe = null) {
     if (this.over || this.health <= 0) return;
     this.health = Math.max(0, this.health - much);
     this.shiver = 1;
     const { core, game } = this;
     if (foe) game.sound?.from('bit', [core.x, core.h + 0.8, core.z], { level: 1, rate: 0.9 + 0.2 * Math.random(), reach: 8 });
-    if (this.health > 0 && this.time - (this.warned ?? -99) > 14) { this.warned = this.time; game.say('They are eating the coconut!', 2.5); }
+    if (this.health > 0 && this.time - (this.warned ?? -99) > 14) { this.warned = this.time; this.call = CALLS; game.say('They are eating the coconut!', 2.5); }
     if (this.health <= 0) this.lost();
   }
 
@@ -212,6 +236,7 @@ export class Survival extends Secret {
     const gift = BONUS[0] + BONUS[1] * this.waves;
     Object.assign(this, { state: 'pause', left: PAUSE, asked: 0, bananas: this.bananas + gift, hearts: this.most });
     this.better = beat(KEY, { night: this.waves }) || this.better;
+    this.cards.hide();
     did('overlevd', this.waves);
     this.defence.mend();
     this.horde.plot(this.waves + 1);
@@ -221,7 +246,7 @@ export class Survival extends Secret {
     game.say(saved ? 'You beat the giant!\nThe coconut is safe... for now.' : `Wave ${this.waves} done!\n+${gift} bananas. Pick one!`, 4.5);
     const able = PERKS.filter((p) => (this.perks[p.key] ?? 0) < p.most && (!p.able || p.able(this)));
     this.offer = shuffled(able).slice(0, 3).map((p) => ({ ...p, can: true }));
-    this.offered = 1.3;
+    this.offered = 2.4;
   }
 
   choose(perk) {
@@ -419,6 +444,8 @@ export class Survival extends Secret {
     this.horde.update(delta);
     this.defence.update(delta);
     this.sway(delta);
+    this.point(delta);
+    this.arm();
     this.critters.update(delta);
     // Skiltet kommer når noe er nytt, og står framme når du er hos kokosnøtten.
     this.plank.update(delta, {
@@ -440,6 +467,7 @@ export class Survival extends Secret {
   }
 
   leave() {
+    this.game.beckon = null;
     if (!this.over) this.list();
     this.bane.tick = null;
     this.bounce.leave();
@@ -456,6 +484,21 @@ export class Survival extends Secret {
     giveBack(this.quest);
     super.leave();
   }
+}
+
+// Lyset fra gullet. Det står som en søyle, så du ser hvor kokosnøtten er selv om et dekk er i veien.
+function shaft() {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 9).translate(0, 5.1, 0), new THREE.ShaderMaterial({
+    uniforms: { uTime: air.uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uTime; varying vec2 vUv; void main() {
+      float x = abs(vUv.x - 0.5) * 2.0; float wide = 0.35 + 0.65 * vUv.y;
+      float light = pow(max(0.0, 1.0 - x / wide), 1.6) * pow(1.0 - vUv.y, 1.3) * smoothstep(0.0, 0.03, vUv.y);
+      light *= 0.85 + 0.15 * sin(uTime * 1.3 + vUv.y * 7.0);
+      gl_FragColor = vec4(vec3(1.0, 0.68, 0.16) * light * 0.75, 1.0); }`,
+  }));
+  mesh.renderOrder = 12;
+  return mesh;
 }
 
 // En strek som viser hvor mye som er igjen.
