@@ -63,6 +63,7 @@ const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
 const GRAB = 0.4;        // og så nær en hånd
 const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
 const FLIGHT = 0.24;     // sekunder tingen du tar, bruker på å fly inn i hånden
+const SHOWS = 1.1;       // så lenge henger en perle foran deg før den flyr inn i hånden
 const SLOT = 0.4;        // og så lenge bruker en nøkkelbit på å gli på plass
 const CLIMBS = 14;       // så nær jageren må du være før vennene klatrer opp på den, i meter
 const NEWCOMER = 40;     // sekunder monstrene venter på en som aldri har spilt, hvis ingenting er funnet
@@ -471,6 +472,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     } else if (kind === 'perle') {
       mesh.add(pearlShell());
+      mesh.scale.setScalar(2.2); // stor nok til at du ser den før du tar den
     } else if (kind === 'nokkel') {
       mesh.add(bigKey(material));
       mesh.scale.setScalar(1.3);
@@ -500,8 +502,12 @@ export class Quest {
     this.flying = this.flying?.filter((f) => f.item !== item);
     if (item.size) { item.mesh.scale.copy(item.size); item.mesh.position.copy(item.home); item.size = null; }
     item.taken = false;
+    if (item.kind === 'perle') this.shells(item, true);
     item.mesh.visible = item.halo.visible = true;
   }
+
+  // Skjellet rundt en perle.
+  shells(item, on) { for (const half of item.mesh.children.at(-1).children.slice(0, 2)) half.visible = on; }
 
   // Tingen du tok, flyr inn i hånden din. hand er stedet den skal.
   fetch(item, side) {
@@ -521,12 +527,21 @@ export class Quest {
 
   carryIn(delta) {
     for (const f of [...(this.flying ?? [])]) {
+      const { mesh, kind } = f.item;
+      if (kind === 'perle' && (f.shown = (f.shown ?? 0) + delta) < SHOWS) { // perlen stopper foran deg, så du ser at du har den
+        const look = this.game.camera.getWorldDirection(new THREE.Vector3());
+        mesh.position.lerp(this.game.head.clone().addScaledVector(look, 0.95).add(new THREE.Vector3(-look.z, 0, look.x).multiplyScalar(0.22)), 1 - Math.exp(-delta * 9));
+        f.from.copy(mesh.position);
+        this.shells(f.item, false);
+        mesh.scale.copy(f.item.size).multiplyScalar(0.5); // bare perlen, ikke skjellet, så den ikke fyller hele synet
+        mesh.rotation.y += delta * 4;
+        continue;
+      }
       f.time += delta / FLIGHT;
-      const { mesh } = f.item;
       const t = Math.min(1, f.time);
       mesh.position.lerpVectors(f.from, this.goal(f.side), t * t);
       mesh.position.y += 0.12 * Math.sin(Math.PI * t);
-      mesh.scale.copy(f.item.size).multiplyScalar(1 - 0.75 * t * t);
+      mesh.scale.copy(f.item.size).multiplyScalar((kind === 'perle' ? 0.5 : 1) * (1 - 0.75 * t * t));
       mesh.rotation.y += delta * 9;
       if (t < 1) continue;
       mesh.visible = false;
