@@ -166,7 +166,7 @@ const SHOTS = [
     if (f.at(2.3)) f.think('“I’m in.”', 1.2);
   }, end: unplug },
   // Bildet i portalen: to celler et sted dere aldri har vært.
-  { long: 4.8, go(f) {
+  { long: 4.8, still: true, go(f) {
     const { portal } = f;
     f.shows();
     f.stand(portal.x - 0.1, portal.z + 2.7, portal, 0);
