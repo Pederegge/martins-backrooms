@@ -33,6 +33,7 @@ import { PictureStore } from './bildelager.js';
 
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
+const RAISED = 0.55;                  // i brillene står teksten så mye nærmere midten av blikket enn på skjerm (Peder 27.12.2026: den var for langt nede)
 export const EYES = 0.75;            // så høyt over bakken er øynene. Du har ikke bein, så kroppen ligger på gulvet
 const CREEP = 1.8;            // farten med styrespaken i VR. Det er fortere å bruke armene
 // Slik kjennes det å ta i forskjellige ting: hvor hardt støtet er, og hvor lenge det varer. Hardt er kort, mykt er langt.
@@ -303,7 +304,7 @@ export class Game {
         world.dispose();
         throw new Error('The game was closed on the way.');
       }
-      if (travelling.target.mist) carried = this.sound?.carry();
+      if (travelling.target.mist || travelling.target.marched) carried = this.sound?.carry();
       this.close();
       bane.freeze(); // det kan være det samme rommet på nytt
     }
@@ -327,7 +328,7 @@ export class Game {
     this.context ??= new AudioContext();
     if (!this.asleep || !travelling) this.context.resume();
     this.sound = new Soundscape(this.context, bane, carried);
-    if (carried) this.sound.shine('stor', LINGER);
+    if (carried && !travelling.target.marched) this.sound.shine('stor', LINGER); // marsjen inn i arenaen går bare videre
     if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });
     this.humming = new Map(); // lyden fra portalene som er åpnet her
     // Fortsetter du en tur forbi rommene, er nøkkelen alt laget, og da står porten der åpen.
@@ -783,10 +784,17 @@ export class Game {
     const fights = this.quest?.fight?.state === 'slag';
     const aside = this.wordsAside; // [til siden, ned], når noe annet skal være midt i bildet
     const spot = this.spot ??= new THREE.Vector2(0, -0.28);
-    const [x, y] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
+    const [x, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
+    const y = this.inVR && low < 0 ? low * RAISED : low;
     if (aside || spot.x) spot.set(THREE.MathUtils.damp(spot.x, x, 9, delta), THREE.MathUtils.damp(spot.y, y, 9, delta)); else spot.set(x, y);
     if (fights || Math.abs(spot.x - x) < 0.01) spot.set(x, y);
-    this.note.position.set(spot.x, spot.y, -1.5).applyQuaternion(this.note.quaternion);
+    // Flyr Mango foran deg mens den snakker, står teksten under den, like langt unna og like stor å lese.
+    const caption = this.mate.caption;
+    const deep = this.deep = caption ? THREE.MathUtils.damp(this.deep ?? 1.5, caption[2], 9, delta) : 1.5;
+    if (caption) spot.set(THREE.MathUtils.damp(spot.x, caption[0], 14, delta), THREE.MathUtils.damp(spot.y, caption[1], 14, delta));
+    this.note.scale.setScalar(deep / 1.5);
+    if (caption) { this.note.quaternion.identity(); this.gaze.copy(now); }
+    this.note.position.set(spot.x, spot.y, -1.5).multiplyScalar(deep / 1.5).applyQuaternion(this.note.quaternion);
     this.note.visible = this.noteLeft > 0;
   }
 
@@ -889,12 +897,12 @@ export class Game {
     }
     // På vei til den neste banen telles det opp i mørket, se regnskap.js. Etterpå er tunnelen borte.
     const { trip: open } = this;
-    if (this.bane !== from && !portal.wakes && !portal.mist && this.quest?.reckon(() => { this.trip = open; this.settleIn(portal, true, from, true); })) return;
+    if (this.bane !== from && !portal.wakes && !portal.mist && this.quest?.reckon(() => { this.trip = open; this.settleIn(portal, true, from); })) return;
     this.settleIn(portal, trip.plain, from);
   }
 
-  // Du er framme, og det er mørkt. counted er sant når regnskapet nettopp har stått der. Da begynner filmen i det samme mørket.
-  settleIn(portal, plain, from, counted = false) {
+  // Du er framme, og det er mørkt.
+  settleIn(portal, plain, from) {
     if (portal.wakes) {
       // Alt begynner på nytt, og de har tatt det du hadde med deg.
       this.resetSword?.({ owned: false, power: 0 });
@@ -904,8 +912,11 @@ export class Game {
     else if (portal.thrown) this.throwIn();
     else if (portal.film && this.bane !== from) return; // det er mørkt til filmen begynner, se oppdrag.js
     else if (portal.bed && this.bane !== from) this.wake();
-    else if (counted && this.quest.between && !(this.bane.sea && this.travelled)) this.quest.tell(true);
-    else this.arrive(plain);
+    else if (this.quest?.between && this.bane !== from && !this.bane.sea) {
+      // Filmen om stedet kommer først, i det samme mørket. Ellers så du banen et øyeblikk før den begynte.
+      this.endTrip();
+      this.quest.tell(true);
+    } else this.arrive(plain);
   }
 
   // En ny UFO har tatt deg hjemme i jungelen. Du våkner på bordet i lobbyen igjen, uten introen.

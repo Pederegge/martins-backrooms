@@ -66,6 +66,39 @@ const STORIES = {
       if (r.at(11.3)) for (const m of r.mates) if (m !== pip) m.begin('hop', { length: 1.9 });
     },
   },
+  // Pip er liten og redd for torden. Du gjør en eikenøtt til en hjelm, og da tør han alt.
+  acorn: {
+    who: 2, long: 13.6, gone: 11,
+    sit: { 2: [0.02, -1.3], 0: [-1.2, -1.85], 1: [1.15, -1.75] },
+    talk: [[1.0, 'Remember Pip?\nHe was scared of thunder.', 2.9], [4.3, 'You made him a helmet.', 2.4], [7.2, 'Then he was not\nscared of anything.', 2.8], [11.3, 'He never takes it off.\nPip is in trouble!', 2.2]],
+    play(r) {
+      const pip = r.owner;
+      const hat = pip.chimp.worn;
+      if (r.at(0.05)) { hat.visible = false; pip.begin('cower', { length: 4 }); }
+      if (r.at(0.7)) { r.game.sound.once('torden'); r.game.shudder?.(0.35, 400); pip.cry('sjimp-klynk2', 0.8); }
+      if (r.at(3.9)) { pip.leave(); r.cap = keepsake('acorn', 0.8); r.cap.scale.setScalar(pip.size * 0.95); r.world.add(r.cap); }
+      if (r.cap && !r.capped) {
+        // Den går fra hånda di og til hodet hans.
+        const { head, forward: f } = r.game;
+        const top = pip.chimp.figure.bones.Hode.getWorldPosition(new THREE.Vector3());
+        top.y += 0.3 * pip.size;
+        const t = smooth(r.time, 4.6, 5.9);
+        r.cap.position.set(head.x + 0.45 * f.x, head.y - 0.3, head.z + 0.45 * f.z).lerp(top, t);
+        r.cap.position.y += 0.25 * Math.sin(Math.PI * t);
+        if (t === 1) {
+          r.capped = true;
+          r.cap.removeFromParent();
+          hat.visible = true;
+          r.noiseAt('knapp', pip, 0.8);
+          r.game.shudder?.(0.2, 60);
+        }
+      }
+      if (r.at(6.1)) pip.begin('hop', { length: 1.6, low: true });
+      if (r.at(7.3)) r.game.sound.once('torden');
+      if (r.at(7.8)) pip.begin('beat', { length: 2 });
+      if (r.at(8.2)) for (const id of [0, 1]) r.friend(id).begin('hop', { length: 2 });
+    },
+  },
   // Pip er bestevennen din. Han får liv i den gamle radioen, og uten brillene finner han deg bare med hendene.
   glasses: {
     who: 2, long: 14.4, gone: 11.5,
@@ -176,11 +209,11 @@ function stretch(mesh, from, to, much) {
 
 export class Recall extends Glimpse {
   // kind er tingen du tok opp, se pynt.js.
-  constructor(game, kind, done) {
-    super(game, STORIES[kind].long, done, { clear: true });
+  constructor(game, kind, done, { dark = false } = {}) {
+    super(game, STORIES[kind].long, done, { clear: !dark });
     note(`minne-${kind}`); // til samleboka
     Object.assign(this, { kind, story: STORIES[kind], waited: 0, said: 0, mates: [], music: STORIES[kind].night ? 'lobby' : 'hjem' });
-    game.sound.prepare('regn', 'klapp-2', 'kroppsfall', 'musikk-radio', 'skurr', 'straale', 'steg', 'loft', 'torden');
+    game.sound.prepare('regn', 'klapp-2', 'kroppsfall', 'musikk-radio', 'skurr', 'straale', 'steg', 'loft', 'torden', 'knapp');
     Promise.all([loadApes(), this.story.top ? loadTop(game.renderer) : loadJungle(game.renderer)]).then(([file, maps]) => { Object.assign(this, { file, maps }); }).catch((error) => { console.error(error); this.waited = PATIENCE; });
   }
 
@@ -233,7 +266,7 @@ export class Recall extends Glimpse {
     game.sound.emitters = [];
     game.sound.atmos.place = story.night ? null : before.bane.key === 'bum' ? 'ute' : 'dag';
     if (story.night) game.sound.once('torden');
-    if (this.owner?.id === 2) this.tune = game.sound.hold('musikk-radio', this.radio.position.toArray(), { reach: 2 });
+    if (story.radio) this.tune = game.sound.hold('musikk-radio', this.radio.position.toArray(), { reach: 2 });
     if (story.radio) { this.noise = game.sound.hold('skurr', this.radio.position.toArray(), { reach: 2 }); this.noise.set({ level: 0.5 }); }
     game.sound.listen(this.long);
     game.camera.far = story.top ? 700 : 300;

@@ -138,11 +138,11 @@ export class Terrain extends Bane {
   }
 
   // Veggene som er i veien for kroppen når øynene er i denne høyden. Lave murrester går du over, og gjennom åpninger er det fritt.
-  // Høyere opp enn husene er regnet ut, er de tette hele veien rundt.
+  // Høyere opp enn husene er regnet ut, er de tette hele veien rundt. En mur med sealed kommer du aldri over, uansett hvor høyt du er.
   wallsAt(x, z, eyes) {
     if (this.grid && eyes < this.houses.top + 2) return this.near('walls', x, z).filter((w) => w[4] < eyes + 0.05 && w[5] > eyes - EYE + (w[7] ?? OVER));
     const low = !this.grid && (eyes < 3.2 || !this.outside.length); // uten hus er det toppen av hver mur som gjelder
-    return (low ? this.walls : this.outside).filter(([ax, az, bx, bz, top = Infinity]) => eyes < top + 0.2 && x > Math.min(ax, bx) - 1 && x < Math.max(ax, bx) + 1 && z > Math.min(az, bz) - 1 && z < Math.max(az, bz) + 1);
+    return (low ? this.walls : this.outside).filter(({ 0: ax, 1: az, 2: bx, 3: bz, 4: top = Infinity, sealed }) => (sealed || eyes < top + 0.2) && x > Math.min(ax, bx) - 1 && x < Math.max(ax, bx) + 1 && z > Math.min(az, bz) - 1 && z < Math.max(az, bz) + 1);
   }
 
   // Et sted der noe kan stå eller ligge.

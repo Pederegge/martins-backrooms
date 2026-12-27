@@ -59,12 +59,13 @@ export class ScareGame extends Game {
     this.curtain.visible = this.text.visible = false;
     if (!this.scare) return;
     const { monster } = this.scare;
+    if (this.visitor) this.visitor.group.visible = false;
     this.scare = null;
     this.stuck = false;
     this.fright.hush();
     this.blackness.visible = false;
     this.curtain.material.uniforms.uInk.value = 0;
-    this.inFront(monster, 0);
+    if (monster !== this.visitor) this.inFront(monster, 0);
     monster.figure.uniforms.uUnder.value = 0;
     this.silence(false);
     monster.shape();
@@ -92,10 +93,10 @@ export class ScareGame extends Game {
   }
 
   endGlimpse() {
-    const { monster, kept } = this.scare;
+    const { by, kept } = this.scare;
     this.endScare();
-    monster.sunk = kept;
-    monster.show();
+    by.sunk = kept;
+    by.show();
     for (const m of this.monsters) m.root.visible = true;
   }
 
@@ -156,19 +157,27 @@ export class ScareGame extends Game {
     return 6;
   }
 
-  startScare(monster = this.monsters[0], name = pick(this.lastScare, monster && monster.name)) {
-    if (this.scare || this.trip || this.light || !monster || this.bane.friendly) return; // på en vennlig bane er det ingen monstre
+  // I historien er det alltid et romvesen du ser når noe tar deg. De som har sin egen måte å ta deg på, viser seg selv: bossene, ålen, sagmannen og den muterte apen.
+  faceOf(monster, name) {
+    const own = monster.kind?.title || monster === this.giants || this.eels.includes(monster) || SCARES[name]?.own;
+    return own || !this.visitor ? monster : this.visitor;
+  }
+
+  startScare(by = this.monsters[0], name = pick(this.lastScare, this.visitor ? null : by?.name)) {
+    if (this.scare || this.trip || this.light || !by || this.bane.friendly) return; // på en vennlig bane er det ingen monstre
+    const monster = this.faceOf(by, name);
+    if (monster === this.visitor) monster.group.visible = true;
     this.lastScare = name;
     for (const c of this.cores) c.mesh.visible = false;
     this.marks.clear(); // ellers blir merket fra et slag hengende foran ansiktet
     if (this.loose.held) this.loose.drop(this.loose.held);
-    const from = (monster.snout ?? monster.root.position).clone();
+    const from = (by.snout ?? by.root.position).clone();
     const flat = v.copy(this.forward).setY(0);
     // På skjermen snus blikket mot monsteret. I VR snur vi aldri hodet for deg. Da kommer monsteret dit du ser.
     if (!this.inVR || flat.lengthSq() < 0.05) flat.set(from.x - this.head.x, 0, from.z - this.head.z);
     if (flat.lengthSq() < 0.001) flat.set(0, 0, 1);
     flat.normalize();
-    this.scare = { ...SCARES[name], name, monster, time: 0, from, dir: flat.clone(), kept: monster.sunk, yaw: this.camera.rotation.y, pitch: this.camera.rotation.x, moved: false, cue: 0, bites: 0, wait: Math.random() * (SCARES[name].hold ?? 0), room: this.roomAhead(flat) };
+    this.scare = { ...SCARES[name], name, monster, by, time: 0, from, dir: flat.clone(), kept: by.sunk, yaw: this.camera.rotation.y, pitch: this.camera.rotation.x, moved: false, cue: 0, bites: 0, wait: Math.random() * (SCARES[name].hold ?? 0), room: this.roomAhead(flat) };
     this.fright ??= new Fright(this.context);
     this.silence(true);
     this.inFront(monster, 901);
@@ -256,7 +265,8 @@ export class ScareGame extends Game {
         root.rotation.z += 0.022 * wild * Math.sin(t * 47);
       }
       if (s.held && u > 0.7 && !s.eaten) { s.eaten = true; this.shudder(1, 260); } // gapet lukker seg rundt deg
-      if (s.held) clutch(monster, this.head, mouth.set(dx, 0, dz), t);
+      if (monster === this.visitor) monster.hold(this.head, mouth.set(dx, 0, dz), u, figure.uniforms.uFront.value);
+      else if (s.held) clutch(monster, this.head, mouth.set(dx, 0, dz), t);
       else if (u > 0) seize(monster, this.head, mouth.set(dx, 0, dz), u);
       if (!this.inVR) {
         const want = Math.atan2(-s.dir.x, -s.dir.z);

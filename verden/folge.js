@@ -65,7 +65,8 @@ const FEET = 0.2 * SIZE;               // så langt under midten er føttene
 const SHOULDER = new THREE.Vector3(-0.25, -0.235, 0.0);
 const [LEADING, SPEED] = [0.95, 6];    // når den flyr foran deg og viser vei: hvor stor den er, og hvor fort den flyr, i meter i sekundet
 const CAGED = 0.85;                    // og når den sitter i buret
-const CALLING = 4;                     // sekunder mellom hver gang den roper derfra
+const [CALLING, LOW] = [14, 0.45];     // sekunder mellom hver gang den plystrer derfra, og hvor svakt
+const CHASES = 3;                      // så mange meter foran deg flyr den når dere jager vakten
 const FLIGHT = 0.32;                   // sekunder fra skulderen til bobla
 const LETTERS = 34;                    // bokstaver i sekundet når den snakker rolig
 const VOICE = 'papegoye-ekte2';         // ekte papegøyer, laget av papegoye_ekte.py
@@ -85,7 +86,7 @@ const DITTIES = [
   [[5, 0, 0.12], [5, 0, 0.12], [9, 0, 0.02], [7, 0, 0.02], [2, 1, 0]],
   [[-3, 0, 0.02], [0, 0, 0.02], [4, 1, 0]],
 ];
-const [CALM, SOFT] = [[45, 100], 0.4]; // så mange sekunder med ro før den plystrer for seg selv, og hvor svakt
+const [CALM, SOFT] = [[150, 300], 0.35]; // så mange sekunder med ro før den plystrer for seg selv, og hvor svakt
 const LATE = 2.5;                      // så mange sekunder for sent kan den begynne
 const [KEEPS, QUEUE] = [5, 2];          // så mange sekunder er en beskjed verdt å vente på, og så mange kan vente
 const [LINGER, GLIMPSE] = [1, 0.9];     // så lenge står en setning etter at den er sagt, og så lenge står en beskjed uten prat, før den neste kommer
@@ -600,7 +601,8 @@ export class Companion {
     }
     if (this.caged) { this.sitIn(delta); return; }
     const cast = !game.scare && !game.quest?.finale?.alone && !(trip && trip.kind !== 'slutt' && !game.note.visible);
-    const speaks = this.who === 'fugl' && note.visible && game.noteLeft > FLIGHT * 0.6;
+    const lead = this.target(note);
+    const speaks = this.who === 'fugl' && note.visible && !this.aloft && game.noteLeft > FLIGHT * 0.6;
     this.out = clamp(this.out + (speaks ? delta : -delta) / FLIGHT, 0, 1);
     // På skulderen sitter den bare når du styrer deg selv, og ikke når du er gjort om til en ting.
     const rests = !trip || Boolean(trip.free);
@@ -626,7 +628,7 @@ export class Companion {
     u.uFront.value = talking ? 1 : 0;
     const shoulder = a.copy(SHOULDER).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.heading).add(head);
     const threat = this.nearest();
-    const leads = this.scout(delta, threat || talking ? null : game.beckon ?? game.quest?.help?.lead, shoulder);
+    const leads = this.scout(delta, talking || (threat && !this.guides) ? null : lead, shoulder);
     if (leads) group.scale.setScalar(SMALL + (LEADING - SMALL) * this.big);
     const flying = (talking && this.out < 1) || leads;
     const ahead = !threat && game.quest?.help?.ahead; // viser den vei, ser den dit du skal
@@ -684,6 +686,28 @@ export class Companion {
     this.shade(delta, talking || leads);
   }
 
+  // Dit den skal fly nå. Viser den vei gjennom banen, blir den der foran også når den snakker, og teksten kommer der den er.
+  target(note) {
+    const { beckon, quest } = this.game;
+    const { help, seized } = quest ?? {};
+    // Vakten løper med Kiki, og Mango er rett etter dem.
+    const chase = !help?.lead && seized?.leads ? (this.after ??= new THREE.Vector3()).copy(seized.on(seized.you + CHASES)) : null;
+    if (chase) chase.y = this.game.head.y + 0.1;
+    const way = help?.lead ?? chase;
+    this.guides = Boolean(way) && !beckon;
+    if (this.guides && this.who === 'fugl') this.aloft = true; else if (!note.visible) this.aloft = false;
+    return beckon ?? way;
+  }
+
+  // Der teksten skal stå når Mango snakker mens den flyr: [til siden, opp, hvor langt unna], målt som på en skjerm en og en halv meter fram.
+  get caption() {
+    if (!this.aloft || !this.away || this.who !== 'fugl') return null;
+    const p = this.game.camera.worldToLocal(c.copy(this.at));
+    const far = clamp(p.length(), 1.2, 5);
+    if (p.z > -0.4) return [0.5 * Math.sign(p.x || 1), -0.2, 1.5]; // den er bak deg eller ved siden av
+    return [clamp((p.x / -p.z) * 1.5, -0.5, 0.5), clamp((p.y / -p.z) * 1.5 - 0.15 - 0.4 / far, -0.42, 0.25), far];
+  }
+
   // Flyr den foran deg nå? at er der den er, og big hvor langt den er kommet fra skulderen.
   scout(delta, lead, shoulder) {
     if (!lead && !this.away) return false;
@@ -697,7 +721,10 @@ export class Companion {
     this.at.add(c);
     this.going.lerp(c.divideScalar(Math.max(delta, 0.001)), Math.min(1, delta * 6));
     this.shout -= delta;
-    if (lead && this.shout < 0) { this.shout = CALLING; this.quiet = -99; this.chirp(); }
+    if (lead && this.shout < 0) {
+      this.shout = CALLING;
+      if (this.time - this.quiet > 3) { this.quiet = this.time; this.sing(this.game, this.phrase('hint'), LOW); }
+    }
     return true;
   }
 

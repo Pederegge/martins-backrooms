@@ -1,6 +1,6 @@
 // Ålen i vannet. Den svømmer i ring rundt deg, stopper, åpner kjeften og stuper rett fram. Da kan du svømme til siden.
 // Går du inn der det er for trangt for den store, får den ikke tak i deg.
-// I havet er den 28 meter lang, nesten svart, og glir rundt deg som et spøkelse. Du ser bleke øyne og noen få, svake lys langs kroppen.
+// I havet er den nesten 40 meter lang, nesten svart, og glir rundt deg som et spøkelse. Du ser bleke øyne og noen få, svake lys langs kroppen.
 // Den glir rolig rundt til du tar den første perlen, se Dive i verden/hav.js. Fra da av er den sint (rage): fortere, tettere på og med flere stup.
 // Først følger den etter deg og blir mørk (STALK). Så har den røde øyne (mad), ligger rett bak deg og stuper når den har siktet (CHASE). Mister den deg av syne, leter den en stund (LOST).
 // Den store tar ikke liv. Et bitt eller piggene langs kroppen svir, dytter deg unna og slår ut litt av lufta, se sting i jaktspill.js.
@@ -18,23 +18,23 @@ export const EELS = {
   // chosen er hvor lenge før den stuper den har valgt retning, i sekunder. Da rekker du å svømme til siden. dash er hvor lenge stupet varer.
   // turn er hvor fort den svinger, og steer hvor mye den kan rette opp mens den stuper, i radianer i sekundet.
   // calm er hvor lenge du får ro etter et bomstup.
-  hav: { size: 2.15, depth: 4, top: 3.4, rise: 2.4, wide: 3, swim: 2.5, dive: 7, dash: 3.2, chosen: 0.8, turn: 0.95, steer: 0.1, keep: 13, first: 20, wait: [6, 11], aim: 2.2, again: 1.6, most: 2, calm: 4, far: 60, deep: 4 },
+  hav: { size: 3, depth: 4, top: 3.4, rise: 2.4, wide: 3, swim: 2.5, dive: 7, dash: 3.2, chosen: 0.8, turn: 0.95, steer: 0.1, keep: 16, first: 20, wait: [6, 11], aim: 2.2, again: 1.6, most: 2, calm: 4, far: 60, deep: 4 },
   basseng: { size: 0.36, depth: 2, top: 0.15, swim: 1.5, dive: 3.6, turn: 2.6, steer: 0.1, keep: 2.6, first: 22, wait: [9, 14], aim: 1.7, again: 1.4, most: 1, calm: 9, bite: 0.42, far: 14, deep: 0, dash: 2.6, chosen: 0.65 },
 };
 // Slik blir den store når du har tatt en perle.
-const RAGE = { swim: 3.5, dive: 8, turn: 1.15, aim: 1.7, again: 1.3, chosen: 0.7, most: 3, calm: 1.5, keep: 13, first: 9, wait: [3, 6], far: 60 };
+const RAGE = { swim: 3.5, dive: 8, turn: 1.15, aim: 1.7, again: 1.3, chosen: 0.7, most: 3, calm: 1.5, keep: 16, first: 9, wait: [3, 6], far: 60 };
 const RISE = 2.6;      // sekunder fra du tar perlen til den er på vei
 const LOST = [4, 11];  // så lenge må du være ute av syne før den mister deg, og så lenge leter den
-const CHASE = { room: 3.6, gain: 0.6, most: 5, first: 4.5, far: [15, 24] }; // avstanden bak deg i forhold til størrelsen, hvor fort den tar igjen forspranget, toppfart, ro før første stup, og hvor langt unna den er når jakten begynner
+const CHASE = { room: 3.6, gain: 0.6, most: 5, first: 4.5, far: [19, 29] }; // avstanden bak deg i forhold til størrelsen, hvor fort den tar igjen forspranget, toppfart, ro før første stup, og hvor langt unna den er når jakten begynner
 const REST = 3.5;      // sekunder ro etter et stup
 // Før den jager, følger den etter deg. Først svømmer den fram og tilbake der du ser, nærmere og nærmere, og blir mørk. Så slukner lysene, og det blir helt stille (hush).
 // first er etter den første perlen, again etter den neste, og between når den har stupt ferdig.
-const STALK = { first: 24, again: 18, between: 12, room: [19, 11], hush: 5 };
-const PASS = { from: [15, 23], side: 0.95, clear: 11, long: 12 }; // når du kommer ned: så langt unna begynner den, hvor langt til siden, hvor nær den går, og hvor lenge
+const STALK = { first: 24, again: 18, between: 12, room: [22, 14], hush: 5 };
+const PASS = { from: [18, 27], side: 0.95, clear: 14, long: 14 }; // når du kommer ned: så langt unna begynner den, hvor langt til siden, hvor nær den går, og hvor lenge
 // Når bare perlen foran munnen er igjen, blir den sliten etter hvert stup. Den stopper opp så lenge, og litt lenger for hver gang.
 // Avstanden er fra halsen til deg, og patience er hvor lenge den holder ut uten å få stupt.
 const DROOP = [0.4, 0.05, 0, 0, 0]; // så mye er hvert ledd i stilken bøyd framover, så perlen henger rett foran munnen
-const TIRED = { first: 7, more: 1.5, most: 14, away: 8.5, patience: 20 };
+const TIRED = { first: 7, more: 1.5, most: 14, away: 11.5, patience: 20 };
 const VIEW = Math.cos(1.2); // utenfor dette synes den ikke, og tegnes ikke
 const LIGHT = new THREE.Vector3(0.10, 0.85, 1.0);
 const LEAST = 6;       // så mange ruter vann må henge sammen før det bor noe der
@@ -273,6 +273,9 @@ export class Eel {
     this.go('passerer');
     this.lay();
   }
+
+  // Du har alle perlene. Nå slipper den deg ikke før du er gjennom porten.
+  hound() { this.last = true; this.hurt(3); }
 
   // Du tok en perle til. Den vet hvor du er, og kommer.
   recall() {
@@ -629,7 +632,7 @@ export class Eel {
         this.go(this.tries < choices.most ? 'snur' : 'lurer');
         if (this.state === 'lurer') this.tries = 0;
         if (this.bare) this.tire();
-        else if (this.angry && this.tries === 0) this.follow(STALK.between);
+        else if (this.angry && this.tries === 0 && !this.last) this.follow(STALK.between);
       }
     } else if (this.state === 'snur') {
       // Rundt på flekken og rett på igjen.
@@ -722,7 +725,7 @@ export class Eel {
     this.held = 5; // du får igjen pusten
     if (['sikter', 'stuper', 'snur'].includes(this.state)) this.go('lurer');
     if (this.bare) this.tire();
-    else if (this.angry) this.follow(STALK.between);
+    else if (this.angry && !this.last) this.follow(STALK.between);
   }
 
   // Er kulen at med radius r borti den store? Svarer med hvor dypt inne i kroppen den er og hvilken vei som er ut, eller null.

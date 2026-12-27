@@ -203,6 +203,7 @@ export class Mate {
       if (time > length || pose === null) this.leave();
     }
     const near = gap(eye, chimp);
+    const stood = { x: chimp.x, z: chimp.z };
     if (!this.rude && !this.act?.held && !this.aloft) {
       const close = WITH.includes(this.act?.name);
       const to = this.berth.step(delta, chimp, eye, close ? (this.act.name === 'seek' ? (HUG + this.chimp.build.room) * 0.94 : FACE * 0.8) : (place.room ?? FACE) + this.chimp.build.room, (x, z) => place.free(x, z, this), !close && Boolean(place.yields));
@@ -210,7 +211,7 @@ export class Mate {
     }
     // Mens du slåss, går de ut av synsfeltet ditt og bort fra ryggen din, så de ikke står foran det du sikter på eller der du rygger.
     const { sight } = place;
-    if (sight && near < CLEAR && near > 0.01 && !this.busy && !this.act?.held) {
+    if (sight && near < CLEAR && near > 0.01 && !this.busy && !this.apart && !this.act?.held) {
       const [dx, dz] = [chimp.x - eye.x, chimp.z - eye.z];
       const off = wrap(Math.atan2(dx, dz) - sight.way);
       const front = Math.max(0, 1 - Math.abs(off) / ASIDE);
@@ -222,6 +223,9 @@ export class Mate {
         if (place.free(x, z, this)) Object.assign(chimp, { x, z });
       }
     }
+    // Flytter den på seg for deg, går den. Ellers ser det ut som den sklir.
+    if (gap(stood, chimp) > 0.4 * delta && !this.busy && !WITH.includes(this.act?.name) && this.act?.name !== 'tumble') this.shuffles = this.time + 0.2;
+    if (this.shuffles > this.time && pose && !this.act?.held && !this.busy) pose = { ...pose, moving: true };
     // Bakken under den. Den faller mykt hvis den har sluppet en stamme.
     if (!this.act?.held) {
       const floor = place.ground(chimp.x, chimp.z, this) + (this.act?.high ?? 0);
@@ -251,7 +255,7 @@ export class Mate {
     chimp.root.scale.set(size * (1 - 0.5 * k), size * (1 + k), size * (1 - 0.5 * k));
   }
 
-  travelling(wish) { return gap(wish, this) > (this.coming ? wish.close ?? 0.4 : (wish.close ?? 0.4) + 0.9); }
+  travelling(wish) { return gap(wish, this) > (this.coming ? wish.close ?? 0.4 : (wish.close ?? 0.4) + (wish.slack ?? 0.9)); }
 
   // --- Alt de finner på. Hver av dem svarer med hvordan kroppen er, eller null når den er ferdig ---
 
@@ -379,7 +383,8 @@ export class Mate {
 
   // Fikler med låsen på armbåndet ditt. act.at er stedet.
   unpick(delta, act, eye) {
-    this.turn(delta, eye.x, eye.z, 6);
+    const { x, z } = act.faces ?? eye;
+    this.turn(delta, x, z, 6);
     const up = smooth(act.time, 0, 0.6);
     const near = this.at(0, 0.5, 0.3).lerp(act.at, Math.min(0.85, 0.75 / Math.max(0.5, act.at.distanceTo(this.at(0, 0.5, 0))))); // den når bare så langt
     const hand = (s) => this.at(s * 0.16, 0.35, 0.2).lerp(near.clone().add(this.at(s * 0.06, 0.02 * Math.sin(act.time * 13 + 2 * s), 0).sub(this.at(0, 0, 0))), up);

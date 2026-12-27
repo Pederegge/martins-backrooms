@@ -299,3 +299,47 @@ THEMES.labyrint = { story: true, calm: 1, plays: [80, 130], rests: [4, 8], parts
     ] },
 ] };
 THEMES.labyrint.skins = ['kloss'];
+
+// Kopiene: rolig tenkemusikk. To korte toner spør og noen svarer, som når du klapper, og bare Bo svarer med okarinaen. Kommer noen løse nær deg, eller er du på vei til Kiki, er det samme spørsmål uten smil.
+const ponder = (root, fifth) => [[0, root, 2.6, 1], [6, fifth, 1.4, 0.9], [8, root, 2, 1], [14, fifth, 1.4, 0.88]];
+THEMES.tenke = { story: true, mild: true, kit: true, opens: true, skins: ['kloss', 'stokk'], calm: 0.95, plays: [80, 120], rests: [8, 14], parts: ((calm, near) => [calm, calm, near])({
+  tempo: 88, swing: 0.2,
+  line: [four(ponder, ['a', 'e'], ['d', 'a'], ['f', 'c'], ['e', 'e']), four(ponder, ['a', 'e'], ['d', 'a'], ['g', 'd'], ['a', 'e']), four(ponder, ['f', 'c'], ['g', 'd'], ['e', 'e'], ['a', 'e']), four(ponder, ['d', 'a'], ['a', 'e'], ['bb', 'f'], ['e', 'e'])],
+  hands: [['kloss', 0.1, 0, '5.......4.......', '5.......4.....3.'], ['conga', 0.2, 0, '....4.....3.4...', '....4..3....4.3.'], ['rist', 0.1, 0, '..4...4...4...4.', '..4...4...4..34.']],
+  rounds: [
+    over(0, [['tenk-komp-a', 0, 0.6], ['tenk-tema1', 0, 0.85]], { then: 1 }),
+    over(1, [['tenk-komp-b', 0, 0.6], ['tenk-tema2', 0, 0.85]], { second: true }),
+    over(0, [['tenk-svar1', 0, 0.9]], { then: 3 }),
+    over(1, [['tenk-svar2', 0, 0.9]], { second: true }),
+    over(2, [['tenk-komp-c', 0, 0.6], ['tenk-tema3', 0, 0.85]], { then: 5 }),
+    over(3, [['tenk-komp-d', 0, 0.6], ['tenk-tema4', 0, 0.85]], { second: true }),
+    over(0, [['tenk-komp-a', 0, 0.55], ['tenk-tema1k', 0, 0.8]], { then: 7 }),
+    over(1, [['tenk-komp-b', 0, 0.55], ['tenk-tema2k', 0, 0.8]], { second: true }),
+    over(2, [['tenk-komp-c', 0, 0.55], ['tenk-tema3k', 0, 0.8]]),
+    over(1, [['tenk-komp-b', 0, 0.75]]),
+  ],
+}, {
+  tempo: 96, swing: 0.1, line: [four(creep, ['a'], ['a'], ['bb'], ['a']), four(creep, ['a'], ['f'], ['d'], ['e'])],
+  hands: [['tumba', 0.34, 0, '7.....4.6.....4.', '7.....4.6...4.5.'], ['kloss', 0.12, 0, '..4...4.....4...', '..4...4...4...45'], ['conga', 0.26, 0, '...4....5..4..5.', '...4..5....4.565']],
+  rounds: [
+    over(0, [['tenk-lur1', 0, 0.8], ['tenk-mork1', 0, 0.9]], { then: 1 }),
+    over(1, [['tenk-lur2', 0, 0.8], ['tenk-mork2', 0, 0.9]], { second: true }),
+    over(0, [['tenk-lur1', 0, 0.8], ['tenk-skjelv', 0, 0.6]]),
+    over(1, [['tenk-lur2', 0, 0.85]]),
+  ],
+}) };
+
+// Marsjen inn i arenaen. Med heat 0 er det bare tunge steg og horn langt nede. Med heat 1 slår hele temaet inn på neste slag, det er det leaps betyr.
+const step = (root, last) => [[0, root, 2.6, 1], [4, root, 2, 0.88], [8, root, 2.6, 1], [12, last, 2, 0.9]];
+THEMES.innmarsj = { root: -7, kit: true, opens: true, cuts: true, leaps: true, skins: ['stokk', 'gong'], calm: 1.1, plays: [900, 901], rests: [1, 2], parts: ((outside, inside) => [outside, outside, inside])({
+  tempo: 84, swing: 0, line: [four(step, ['d', 'd'], ['d', 'd'], ['d', 'd'], ['d', 'a'])],
+  hands: [['kjempe', 0.8, 0, '9...6...8...6...', '9...6...8...6.7.'], ['stokk', 0.3, 0, '....7.......7...', '....7.......7.56']],
+  rounds: [over(0, [['marsj-steg0', 0, 0.85], ['marsj-apning', 0, 0.95]])],
+}, {
+  tempo: 84, swing: 0, line: [four(step, ['d', 'd'], ['g', 'd'], ['bb', 'bb'], ['a', 'a']), four(step, ['d', 'd'], ['f', 'f'], ['g', 'g'], ['a', 'a'])],
+  hands: [['kjempe', 0.95, 0, '9...7...9...7...', '9...7...9...7.78'], ['tumba', 0.5, 0, '6.....6.6.....67', '6.....6.6...6.78'], ['stokk', 0.42, 0, '....8..5....8...', '....8..5....8.67']],
+  rounds: [
+    over(0, [['marsj-slag', 0, 0.7], ['marsj-steg1', 0, 0.8], ['marsj-tema1', 0, 0.9], ['marsj-tema1-stor', 0, 0.6]], { then: 1 }),
+    over(1, [['marsj-slag', 0, 0.5], ['marsj-steg2', 0, 0.8], ['marsj-tema2', 0, 0.9], ['marsj-tema2-stor', 0, 0.6]], { second: true, then: 0 }),
+  ],
+}) };

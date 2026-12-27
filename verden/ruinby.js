@@ -38,10 +38,10 @@ export const CABLES = [
   [[34, 143], [37.2, 138], [37.4, 126], [37.3, 112], [37.5, 98], [38.6, 91.8], [40.6, 91.4]],
   [[40.6, 90.9], [38.4, 90.4], [37.3, 86], [37.5, 74], [37.2, 60], [37.5, 46], [37.6, 37], [36.6, 33]],
 ];
-// Stedene en del kan ligge: den første mellom starten og maskinen, og den neste like bortenfor. Alle er på bakken og synes fra gata.
+// Stedene en del kan ligge. Den første er på hver sin side av byen før maskinen, og den neste langt bortenfor. Alle er på bakken og synes fra gata.
 export const PARTS = [
-  [{ x: 44, z: 111, h: 0, name: 'ved veien' }, { x: 27, z: 114, h: 0, name: 'ved husveggen' }],
-  [{ x: 32, z: 77, h: 0, name: 'bortenfor maskinen' }, { x: 20, z: 88, h: 0, name: 'over gata' }],
+  [{ x: 8.8, z: 118.4, h: 0, name: 'i gata mot vest' }, { x: 54, z: 114.4, h: 0, name: 'under motorveien' }],
+  [{ x: 8.5, z: 54, h: 0, name: 'langt vest' }, { x: 53.5, z: 54, h: 0, name: 'langt øst' }, { x: 30.6, z: 56, h: 0, name: 'nesten ved muren' }],
 ];
 // Der jerrykannen kan ligge på stranden.
 export const CANS = [[9.7, 22.9], [52.2, 23.9], [44.6, 12.6], [18.2, 13], [57, 15]];
@@ -88,7 +88,7 @@ const PIECES = [
 ];
 
 // Alt innenfor murene er åpent. Det som er i veien, er veggene, søylene og kantene du ser.
-const OPEN = [[0, 32, WIDE, LONG], [GATE.x0, WALL.z0, GATE.x1, WALL.z1], [0, 10, WIDE, 28], [JETTY.x0, 0, JETTY.x1, 10]];
+const OPEN = [[0, 32, WIDE, LONG], [GATE.x0, WALL.z0, GATE.x1, WALL.z1], [0, 2, WIDE, 28], [JETTY.x0, 0, JETTY.x1, 10]]; // stranden går helt ut i sjøen, for der kan du svømme
 
 // Gatene, der titanen går og leter.
 const STREETS = [
@@ -121,7 +121,7 @@ const base = bumps(WIDE, LONG, 2, (x, z) => {
   const wild = 0.16 * Math.sin(x * 0.61 + z * 0.23) + 0.13 * Math.sin(z * 0.47 - x * 0.31 + 2) + 0.12 * (roll(x * 3.1 + z * 7.7) - 0.5);
   if (z > WALL.z1) return wild * smooth(WALL.z1, 44, z);
   // Stranden er en slak bakke ned mot vannet, med noen sanddyner. Der brygga står, er det dypt nok til at sanden aldri kommer fram mellom bølgene.
-  return wild * 0.8 * smooth(SHORE, 20, z) * smooth(WALL.z1, 26, z) + 0.35 * smooth(16, 24, z) * smooth(WALL.z0 + 2, 25, z) - 0.55 * smooth(17, 7, z) - 1.6 * smooth(9, 1, z);
+  return wild * 0.8 * smooth(SHORE, 20, z) * smooth(WALL.z1, 26, z) + 0.35 * smooth(16, 24, z) * smooth(WALL.z0 + 2, 25, z) - 0.55 * smooth(17, 7, z) - 3.6 * smooth(9, 1, z);
 });
 
 export async function map() {
@@ -173,7 +173,20 @@ export async function map() {
   bane.chapter = (quest) => new City(quest);
   bane.gate(true);
   bane.air = 'by';
+  swimmable(bane);
   return bane;
+}
+
+// Ytterst på stranden er det så dypt at du flyter og kan dykke. Bakken er så dyp ved SWIM at øynene dine er i flaten når du går ut dit.
+export const SWIM = 8;
+function swimmable(bane) {
+  const land = bane.groundAt.bind(bane);
+  // På brygga er det ikke vann, så lenge du er oppe på den.
+  const deck = (x, z) => x >= JETTY.x0 && x < JETTY.x1 && z < JETTY.z1 && bane.eyes() > JETTY.h + 0.3;
+  const wet = (x, z) => z >= 0 && z < SWIM && x >= 0 && x < WIDE && !deck(x, z);
+  bane.waterAt = (x, y) => (wet((x + 0.5) * CELL, (y + 0.5) * CELL) ? 2 : 0);
+  bane.depthAt = (x, y) => (bane.waterAt(x, y) ? -base.at((x + 0.5) * CELL, (y + 0.5) * CELL) : 0);
+  bane.groundAt = (x, z) => (wet(x, z) ? Math.max(0, land(x, z)) : land(x, z)); // der du svømmer, er det flaten som gjelder
 }
 
 // Porten er stengt til strømmen er på og bryteren er dratt ned.

@@ -23,6 +23,7 @@ const [CALLS, CLOSE] = [[3.2, 4.6], 2.2];       // sekunder mellom ropene, og n�
 const FAR = ['Hey! Over here!', 'Psst! Down here!', 'Let me out! Please!'];
 const PLATE = [0.56, 0.62, 0.2];                // platen står til høyre for buret, i brysthøyde for en ape
 const [ARRIVES, WAITS] = [3.4, 13];             // så nær et stopp må du være, og så lenge venter Mango der
+const CRIES = 1.3;                              // sekunder etter at Mango begynner å snakke ved døra, og så skriker Kiki
 const [AT_DOOR, LAZY] = [1.5, 16];              // og det samme ved døra
 const BEFORE = 2.3;                             // så langt inne i rommet venter Mango på deg da, rett foran døra, så dere ser rett ut
 const HEIGHT = 1.35;                            // så høyt flyr Mango når den viser vei
@@ -84,6 +85,20 @@ function field() {
 }
 
 const [NARROW, SOFT] = [3.4, 0.85]; // bredden på lyset rundt buret i meter, og styrken
+
+// Mango flyr aldri rett mot en vegg: er stoppet bak et hjørne, venter den der du må svinge. to er stoppet, og there er der Mango setter seg.
+export function leadTo(tour, to, there) {
+  const { game: { head }, quest: { bane }, game } = tour;
+  const sees = ({ x, z }) => [-0.35, 0.35].every((o) => !bane.wallsBetween(head.x + o, head.z + o, x + o, z + o) && !bane.wallsBetween(head.x + o, head.z - o, x + o, z - o));
+  let goal = there;
+  if (!sees(to)) {
+    const cell = (p) => ({ x: Math.floor(p.x / CELL), y: Math.floor(p.z / CELL) });
+    const way = route(bane, cell(head), cell(to)).map(([x, y]) => ({ x: (x + 0.5) * CELL, z: (y + 0.5) * CELL }));
+    const seen = way.filter(sees).at(-1) ?? way[1];
+    if (seen) goal = (tour.turn ??= V()).set(seen.x, HEIGHT, seen.z);
+  }
+  game.beckon = goal;
+}
 
 export class MangoCage {
   constructor(quest) {
@@ -296,19 +311,7 @@ export class MangoCage {
     tell(game, name);
   }
 
-  // Mango flyr aldri rett mot en vegg: er stoppet bak et hjørne, venter den der du må svinge. to er stoppet, og there er der Mango setter seg.
-  guide(to, there) {
-    const { game: { head }, quest: { bane }, game } = this;
-    const sees = ({ x, z }) => [-0.35, 0.35].every((o) => !bane.wallsBetween(head.x + o, head.z + o, x + o, z + o) && !bane.wallsBetween(head.x + o, head.z - o, x + o, z - o));
-    let goal = there;
-    if (!sees(to)) {
-      const cell = (p) => ({ x: Math.floor(p.x / CELL), y: Math.floor(p.z / CELL) });
-      const way = route(bane, cell(head), cell(to)).map(([x, y]) => ({ x: (x + 0.5) * CELL, z: (y + 0.5) * CELL }));
-      const seen = way.filter(sees).at(-1) ?? way[1];
-      if (seen) goal = (this.turn ??= V()).set(seen.x, HEIGHT, seen.z);
-    }
-    game.beckon = goal;
-  }
+  guide(to, there) { leadTo(this, to, there); }
 
   // Det Mango viser deg, våkner i mørket.
   light(at) { if (this.quest.dusk) this.quest.dusk.shows = at; }
@@ -326,6 +329,13 @@ export class MangoCage {
     const { game, before, door } = this;
     this.guide(before, this.told ? door : before);
     this.light(null);
+    // Hun roper der ute før feltet går av, så du vet hvem det er du får se.
+    if (this.told && !this.heard && this.time > CRIES) {
+      this.heard = true;
+      const { x, y, z } = this.field.position;
+      game.sound?.from('sjimp-skrik', [x, y, z], { level: 1.3, rate: 1.12, reach: 9 });
+      game.shudder?.(0.3, 160);
+    }
     if (this.told) { if (!telling(game) || this.time > 3.4) this.unlock(); return; }
     if (gap(game.head, before) > AT_DOOR && gap(game.head, door) > AT_DOOR && this.time < LAZY) return;
     this.told = true;

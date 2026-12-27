@@ -31,7 +31,7 @@ function eyesOf(figure) {
 
 // Flytter punktet som skal rett foran deg, fra munnen og opp mot øynene. Svaret er hvor mye lenger unna det må være.
 export function meet(figure, point, dir, u) {
-  const eyes = figure.bones.OverarmL && figure.bones.Munn && u > 0 && eyesOf(figure);
+  const eyes = (figure.bones.OverarmL || figure.bones.Leppe0) && figure.bones.Munn && u > 0 && eyesOf(figure);
   if (!eyes) return 0;
   const much = stare(u);
   at.copy(eyes).applyMatrix4(figure.bones.Hode.matrixWorld).sub(point);
