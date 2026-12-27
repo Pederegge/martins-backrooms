@@ -276,7 +276,7 @@ export class Squad {
   // blind(bot, at) sier om noe annet enn vegger er i veien for det den ser.
   constructor(game, group, { count, door, blind = null, Kind = Bot, all = false, names = null, guide = new Hunter(game.bane) }) {
     const { bane } = game;
-    Object.assign(this, { game, group, bane, blind, door, Kind, bots: [], flashes: [], clock: 0, guide });
+    Object.assign(this, { game, group, bane, blind, door, Kind, bots: [], flashes: [], clock: 0, guide, called: new Set() });
     this.place = {
       home: { x: door.x, z: door.z, r: 4 }, pals: this.bots, perches: [],
       ground: (x, z, bot) => this.ground(x, z, bot),
@@ -308,9 +308,32 @@ export class Squad {
     if (!next) return null;
     const [file, who] = next;
     const bot = new this.Kind(this, file, who, this.spawn());
+    bot.file = next;
     this.game.cold = true;
     bot.join();
     return bot;
+  }
+
+  // Går ut igjen, og kan komme tilbake senere.
+  part(b) {
+    this.flash(b, 1.4);
+    b.dispose();
+    (this.waiting ??= []).push(b.file);
+  }
+
+  // Leder en venn, er det de samme her som der. Én kommer om gangen. Svarer med den som kom.
+  follow(names) {
+    for (const b of [...this.bots]) if (!names.includes(b.name)) this.part(b);
+    for (const name of names) {
+      if (this.bots.some((b) => b.name === name)) continue;
+      const i = this.waiting?.findIndex(([, who]) => who.name === name) ?? -1;
+      if (i >= 0) { this.waiting.unshift(...this.waiting.splice(i, 1)); return this.admit(); }
+      const who = PLAYERS.find((p) => p.name === name);
+      if (!who || this.called.has(name)) continue;
+      this.called.add(name);
+      loadApes(who.ape).then((file) => { if (!this.gone) (this.waiting ??= []).push([file, who]); }, () => { setTimeout(() => this.called.delete(name), 5000); });
+    }
+    return null;
   }
 
   // Et ledig sted ved inngangen.

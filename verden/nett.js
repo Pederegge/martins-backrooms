@@ -1,14 +1,15 @@
-// Kontoen til spilleren og lista for hele verden. Alt er av til SERVER peker på tjenesten i tjeneste/, og da sendes det ingenting herfra.
+// Kontoen til spilleren og lista for hele verden. Alt er bare på hos familien, se familie.js. Hos alle andre er SERVER tom, og da sendes det ingenting herfra.
 // Også når det er på, sendes det bare for spillere med konto: et oppdiktet navn, hvilken ape de er, hva de har gjort, og det de har samlet, se flytting.js.
 // Aldri bokstavene de skriver i lobbyen, og ingenting de selv kan skrive. Kontoen har ingen e-post, bare en kode på tolv sifre.
 import { chooseApe } from '../monstre/valgt.js';
+import { familyOnly } from './familie.js';
 import { alike, gather, merge } from './flytting.js';
 import { playing } from './navn.js';
 import { keep, profile, setWorld, settle } from './samlet.js';
 import { dayOf, empty, spell, weekOf } from './satser.js';
 import { TESTING } from './tester.js';
 
-const SERVER = globalThis.APE_SERVER ?? '';  // adressen til tjenesten. globalThis er bare for prøvene
+const SERVER = globalThis.APE_SERVER ?? familyOnly('https://ape-toppliste.apeduction.workers.dev'); // adressen til tjenesten. globalThis er bare for prøvene
 const STORE = `chimps.konto${TESTING ? '.test' : ''}`; // pakken vi og nettet hadde sist, for hver konto på brillene
 const EVERY = 90;           // sekunder mellom hver gang i lobbyen
 const AFTER_ERROR = 300;
