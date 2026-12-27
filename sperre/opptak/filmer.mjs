@@ -19,7 +19,7 @@ export const FILMS = {
     { fov: 36, lens: 0.06, boost: 1.5, eye: (f, V) => { const c = f.outs[0].chimp; const [s, k] = f.road; return V(c.x + 4.6 * s + 0.5 * k, c.ground + 0.7, c.z + 4.6 * k - 0.5 * s); },
       aim: (f, V) => { const c = f.outs[0].chimp; return V(c.x, c.ground + 0.95, c.z); }, focus: (f, V) => { const c = f.outs[0].chimp; const [s, k] = f.road; return V(c.x + 0.3 * s, c.ground + 0.7, c.z + 0.3 * k); } },
     { fov: 32, lens: 0.05, aim: (f, V) => { const p = f.game.quest.fight.offering.cage.position; return V(p.x, p.y + 0.4, p.z); }, focus: (f, V) => { const p = f.game.quest.fight.offering.cage.position; return V(p.x, p.y + 0.4, p.z + 0.2); } },
-    { fov: 46, lens: 0.05, boost: 1, focus: (f, V) => (f.t < 2.2 ? V(f.pip.chimp.x, f.floor + 0.7, f.pip.chimp.z) : V(33, f.floor + 2.4, 40.3)), ease: 3 }, // skarpt på Pip først, så på bøddelen
+    { fov: 54, lens: 0.05, boost: 1, aim: (f, V) => V(33, f.floor + 1.55, 40.3), focus: (f, V) => (f.t < 2.2 ? V(f.pip.chimp.x, f.floor + 0.7, f.pip.chimp.z) : V(33, f.floor + 2.4, 40.3)), ease: 3 }, // skarpt på Pip først, så på bøddelen
   ] },
   illusjon: { map: 'arena', begin: `q.finale?.dispose(); q.finale = null; g.trip = null; q.between = false; await T.run(1); await real(2500); await T.run(1);
     const { offering } = q.fight; if (offering?.kiki) offering.kiki.root.visible = false;
