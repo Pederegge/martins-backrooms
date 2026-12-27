@@ -3,7 +3,7 @@
 //
 // Flere deler de samme brillene, og hvem som spilte får vi først vite når de velger bokstaver etter runden, se navn.js.
 // Det som tjenes, ligger derfor i en pott til det er klart hvem som skal ha det: når noen velger navn, eller når man kommer til neste bane.
-import { chosenApe } from '../monstre/valgt.js';
+import { homeApe } from '../monstre/valgt.js';
 import { onNamed, asking, playing } from './navn.js';
 import { dailyOf, dayOf, empty, isName, randomName, spell, sum, together, weekOf } from './satser.js';
 import { TESTING } from './tester.js';
@@ -21,7 +21,7 @@ let version = 0;
 let told = null;         // den du passerte sist
 export const stamp = () => version;
 
-const fresh = () => ({ name: randomName(), ape: chosenApe(), total: 0, weeks: {}, day: null, world: null });
+const fresh = () => ({ name: randomName(), ape: homeApe(), total: 0, weeks: {}, day: null, world: null });
 
 function read() {
   if (book) return book;
@@ -53,7 +53,7 @@ function give(who) {
   const { players, pot } = read();
   if (!pot) return;
   const p = (players[who] ??= fresh());
-  p.ape = chosenApe();
+  p.ape = homeApe();
   p.total += pot.points;
   p.weeks[pot.week] = (p.weeks[pot.week] ?? 0) + pot.points;
   for (const w of Object.keys(p.weeks)) if (+w <= weekOf() - WEEKS) delete p.weeks[w];
@@ -127,11 +127,11 @@ export function ranking(kind) {
   const rows = Object.entries(pot && !players[now] ? { ...players, [now]: { ...fresh(), name: null } } : players).map(([who, p]) => {
     let n = points[kind](p);
     if (who === now && pot) n = kind === 'day' ? Math.max(n, pot.day?.day === dayOf() ? pot.day.score : 0) : n + (kind === 'all' || pot.week === weekOf() ? pot.points : 0);
-    return { who, name: p.name ? spell(p.name) : 'You', ape: who === now ? chosenApe() : p.ape, points: n, you: who === now };
+    return { who, name: p.name ? spell(p.name) : 'You', ape: who === now ? homeApe() : p.ape, points: n, you: who === now };
   });
   if (kind === 'week') {
     const best = Math.max(0, ...Object.entries(players[now]?.weeks ?? {}).filter(([w]) => +w !== weekOf()).map(([, n]) => n));
-    if (best) rows.push({ who: null, name: 'Your best week', ape: chosenApe(), points: best, ghost: true });
+    if (best) rows.push({ who: null, name: 'Your best week', ape: homeApe(), points: best, ghost: true });
   }
   return rows.filter((r) => r.points > 0).sort((a, b) => b.points - a.points);
 }

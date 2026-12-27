@@ -92,7 +92,7 @@ export class FightGame extends ScareGame {
     if (this.light || this.scare || this.trip) return;
     if (this.quest?.chapter?.pressUse) { this.quest.chapter.pressUse(); return; }
     const id = this.skills.use();
-    if (!id) return;
+    if (!id) { this.cast?.roar(); return; }
     this.powers?.did('bruk');
     this.flat('evne', 0.5);
     this.show(id);
@@ -1039,7 +1039,7 @@ export class FightGame extends ScareGame {
     const { x, z } = this.head;
     const soaked = m.armour > 0 || m.blocks(x, z);
     const weak = !soaked && m.opened > 0 && near(m.weak, WIDE * m.kind.size);
-    const dead = m.strike(x, z, power, force * (weak ? WEAK : 1), dizzy);
+    const dead = m.strike(x, z, power, force * (weak ? WEAK : 1) * (this.cast?.body.hit ?? 1), dizzy);
     if (weak) {
       m.opened = 0;
       m.shove(x, z, 1.3);

@@ -6,13 +6,15 @@
 //   Stua:       x fra -3 til 5,  z fra 0 til 12.   Speilet, døra til historien, sofaen, butikken og lekene
 //   Åpningen:   x er 5,          z fra 2 til 8.    Seks meter bred, uten dør
 //   Hallen:     x fra 5 til 13,  z fra -4 til 20.  En portal for hver modus
-//   Garderoben: x fra 7 til 11,  z fra -8 til -4.  Åpen mot hallen, og bakveggen er der z er -8
+//   Garderoben: x fra 5 til 13,  z fra -10 til -4. Så stor fordi man styrer monstrene der. Åpningen mot hallen går fra x 7 til 11
 const quarter = Math.PI / 2;
 
 export const LOUNGE = { x: [-3, 5], z: [0, 12] };
 export const OPENING = { x: 5, z: [2, 8] };
 export const HALL = { x: [5, 13], z: [-4, 20] };
-export const WARDROBE = { x: [7, 11], z: [-8, -4], back: { x: 9, z: -8, turn: 0 } };
+// Ligger ruta på kartet i garderoben?
+export const inWardrobe = (x, y) => x * 2 - 10 < WARDROBE.z[1] && 13 - y * 2 > WARDROBE.x[0];
+export const WARDROBE = { x: [5, 13], z: [-10, -4], door: { x: [7, 11], z: -4 }, back: { x: 9, z: -10, turn: 0 } };
 
 // Buret til Mango står i hjørnet til høyre for speilet. Døra til historien er like langt til venstre, så du ser begge når du ser i speilet.
 export const CAGE = { x: 4.45, z: 1, turn: -quarter };
@@ -23,3 +25,31 @@ export const TOUR = [
   { name: 'portaler', x: 9, z: 5, se: [12.6, 1.6, 6] },
   { name: 'stue', x: 2, z: 7.6, se: [-1.2, 0.9, 11.6] },
 ];
+
+// Portalene i hallen, i den rekkefølgen man ser dem fra åpningen og bortover. x og y er ruta på kartet, og turn er veien ut av portalen, som for de andre portalene.
+// rgb er fargen på virvelen og lyset fra den, og colour er den nærmeste av lampefargene, til tunnelen du reiser gjennom.
+// side er hvilken vei tavla med rekordene henger: 1 er til høyre når du ser mot portalen, og -1 til venstre.
+export const GATES = [
+  { to: 'gladiator', x: 3, y: 0, turn: 2, colour: 'rod', rgb: [1, 0.14, 0.06], side: 1 },
+  { to: 'duell', x: 5, y: 0, turn: 2, colour: 'varm', rgb: [1, 0.4, 0.04], side: 1 },
+  { to: 'monsteret', x: 7, y: 0, turn: 2, colour: 'gronn', rgb: [0.12, 0.9, 0.22], side: 1 },
+  { to: 'kokos', x: 9, y: 0, turn: 2, colour: 'varm', rgb: [1, 0.72, 0.08], side: 1 },
+  { to: 'ting', x: 11, y: 0, turn: 2, colour: 'lilla', rgb: [0.6, 0.16, 1], side: 1 },
+  { to: 'uendelig', x: 13, y: 0, turn: 2, colour: 'bla', rgb: [0.05, 0.6, 1], side: 1 },
+  { to: 'overlev', x: 14, y: 2, turn: 3, colour: 'gronn', rgb: [0.5, 0.85, 0.05], side: 1 },
+  { to: 'bossjakt', x: 12, y: 3, turn: 0, colour: 'rod', rgb: [1, 0.08, 0.42], side: 1 },
+  { to: 'ettliv', x: 4, y: 3, turn: 0, colour: 'hvit', rgb: [0.62, 0.78, 1], side: 1 },
+];
+
+// Benkene med en plante i midten, ute på gulvet i hallen. Midt foran åpningen er det fritt.
+export const BENCHES = [{ x: 8.2, z: -0.4 }, { x: 8.2, z: 11 }];
+
+// Setter portalene inn på kartet. Den første tar plassen til den gamle portalen ved tavla, for lagrede turer husker tingene etter nummer.
+export function addGates(bane) {
+  const old = bane.things.find((t) => t.type === 'portal' && t.to === 'gladiator');
+  for (const { side, ...gate } of GATES) {
+    const thing = { type: 'portal', ...gate, gate: true };
+    if (old && gate.to === old.to) Object.assign(old, thing);
+    else bane.things.push(thing);
+  }
+}

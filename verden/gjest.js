@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mouthOf } from '../monstre/liv.js';
 import { PlayerBody } from '../monstre/kropp.js';
-import { APES } from '../monstre/valgt.js';
+import { APES, PALS } from '../monstre/valgt.js';
 import { loadApes } from './ape.js';
 import { HATS, fitHat, fluff, hang } from './hatter.js';
 import { nameTag } from './medspillere.js';
@@ -30,7 +30,7 @@ export const placeOf = (bane) => bane.shared ?? (bane.duel ? `${bane.key}:${bane
 export function lookOf(me) {
   const wears = {};
   for (const slot of WEARS) if (GOODS.some((g) => g.id === me?.wears?.[slot] && g.slot === slot)) wears[slot] = me.wears[slot];
-  return { ape: APES.includes(me?.ape) ? me.ape : APES[0], hat: HATS.some((h) => h.kind === me?.hat) ? me.hat : null, legs: me?.legs === true, wears };
+  return { ape: [...APES, ...PALS].includes(me?.ape) ? me.ape : APES[0], hat: HATS.some((h) => h.kind === me?.hat) ? me.hat : null, legs: me?.legs === true, wears };
 }
 
 export class Guest {

@@ -11,8 +11,8 @@ const QUIET = 0.22;
 
 export class Dusk {
   constructor(quest) {
-    const { lobby, menu, best } = quest;
-    Object.assign(this, { quest, game: quest.game, lobby, dark: 1, look: 0, shows: null, seen: new Set(), items: [], roots: [lobby.group, menu?.mesh, best?.mesh].filter(Boolean) });
+    const { lobby } = quest;
+    Object.assign(this, { quest, game: quest.game, lobby, dark: 1, look: 0, shows: null, seen: new Set(), items: [], roots: [lobby.group] });
     this.collect();
   }
 
@@ -21,12 +21,12 @@ export class Dusk {
 
   // Finner alt som lyser av seg selv, og hvor det henger. Noe kommer først når fila er lastet, så den leter flere ganger.
   collect() {
-    const { lobby, seen, items } = this;
+    const { lobby, quest, seen, items } = this;
     for (const root of this.roots) {
       root.updateWorldMatrix(true, true);
       root.traverse((o) => {
         if (!o.isMesh || o === lobby.mirror.mesh) return;
-        for (let p = o; p; p = p.parent) if (p === lobby.gate) return;
+        for (let p = o; p; p = p.parent) if (p === lobby.gate || p === quest.gates?.group) return; // portalene demper seg selv
         for (const m of [o.material].flat()) {
           if (seen.has(m)) continue;
           seen.add(m);
