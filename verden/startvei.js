@@ -71,7 +71,7 @@ export class StartWay {
     this.cage?.update(delta);
     if (this.done) { if (this.flower) this.explain(delta); return; }
     this.kiki?.update(delta);
-    if (this.kiki?.over) { this.kiki.dispose(); this.kiki = null; game.wordsAside = undefined; game.say('Follow her!', 4); this.followed = true; }
+    if (this.kiki?.over) { this.kiki.dispose(); this.kiki = null; game.wordsAside = undefined; tell(game, 'etter'); this.followed = true; }
     if (lobby.where() === 'ute' || quest.carried.size) { this.finish(); return; }
     if (this.cage && !this.cage.opened) return; // Mango har ikke vist deg døra ennå
     if (this.first && !this.kiki && !this.followed && !game.trip && !quest.finale && gap(game.head, this.door) < SEES) { this.kiki = new DraggedOut(quest); game.beckon = null; game.wordsAside = game.inVR ? CORNER : ACROSS; }

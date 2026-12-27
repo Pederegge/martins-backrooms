@@ -554,6 +554,7 @@ export class Intro extends Film {
     this.choices?.dispose();
     this.hint?.dispose();
     this.puddle?.dispose();
+    this.lessons?.clear();
     for (const m of [...(this.mates ?? [])]) m.dispose();
     this.ape?.dispose();
     if (game.me) game.me.legs = false;

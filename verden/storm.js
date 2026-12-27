@@ -657,7 +657,7 @@ export class Ride {
     this.running();
     this.sound.atmos.place = 'storm';
     this.attack = { kind: null, wait: 5, side: 1, count: 0, up: 0 };
-    game.say('Hold on, Pip!', 2.5);
+    game.say('Hold on, Kiki!', 2.5);
   }
 
   // --- Fart ---
@@ -674,7 +674,7 @@ export class Ride {
     let want = 0;
     if (game.inVR) {
       for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'left' && Math.abs(s.gamepad?.axes[2] ?? 0) > 0.15) want = s.gamepad.axes[2];
-      // Hendene på rattet: vinkelen de har dreid siden de tok tak.
+      // Hendene på rattet: vinkelen de har dreid siden de tok tak. De må klemme, ellers dro en hånd som bare hvilte inntil rattet, båten til siden.
       const centre = this.boat.tilt.getWorldPosition(new THREE.Vector3());
       let sum = 0;
       let n = 0;
@@ -682,14 +682,15 @@ export class Ride {
       for (const [side, h] of Object.entries(game.hands())) {
         const p = h.position.clone().addScaledVector(h.direction, 0.05).sub(centre);
         const angle = Math.atan2(p.x, p.y * 0.8 - p.z * 0.6);
-        if (p.length() > (this.hold[side] ? 0.55 : 0.36)) { this.hold[side] = null; continue; }
+        if (!game.gripping[side] && !game.pulled[side] || p.length() > (this.hold[side] ? 0.6 : 0.42)) { this.hold[side] = null; continue; }
         const last = this.hold[side];
         if (last) { sum += Math.atan2(Math.sin(angle - last.angle), Math.cos(angle - last.angle)); n++; } else game.shudder(0.3, 30);
         this.hold[side] = { angle };
       }
-      if (n) this.grip = clamp((this.grip ?? 0) + sum / n, -1.5, 1.5);
-      else this.grip = (this.grip ?? 0) * Math.exp(-delta * 4);
-      if (!want) want = clamp(this.grip / 0.75, -1, 1);
+      if (want) this.grip = 0; // spaken bestemmer, og rattet begynner på nytt fra midten
+      else if (n) this.grip = clamp((this.grip ?? 0) + sum / n, -1.2, 1.2) * Math.exp(-delta * 0.15); // rattet vil alltid litt tilbake til midten
+      else this.grip = (this.grip ?? 0) * Math.exp(-delta * 6);
+      if (!want) want = Math.sign(this.grip) * clamp((Math.abs(this.grip) - 0.07) / 0.4, 0, 1);
     } else want = (game.keys.has('KeyD') || game.keys.has('ArrowRight') ? 1 : 0) - (game.keys.has('KeyA') || game.keys.has('ArrowLeft') ? 1 : 0);
     this.turn += (want - this.turn) * Math.min(1, delta * 4.5);
     this.boat.wheel.rotation.z = -this.turn * 0.9;
@@ -713,7 +714,7 @@ export class Ride {
     this.safe = Math.max(0, this.safe - delta);
     this.rough = past(this.z, -10, -120);
     this.engine?.set({ rate: 0.8 + 0.6 * (this.speed / SPEED), at: [this.x, 1, this.z + 2.4], level: 0.75 });
-    if (!this.warned && this.z < -14) { this.warned = true; game.say(game.inVR ? 'Turn the wheel!\nDodge the wrecks.' : 'A and D to steer.\nDodge the wrecks.', 5); }
+    if (!this.warned && this.z < -14) { this.warned = true; game.say(game.inVR ? 'Grab the wheel!\nDodge the wrecks.' : 'A and D to steer.\nDodge the wrecks.', 5); }
     for (const o of this.course) {
       const { position: p } = o.mesh;
       o.mesh.visible = p.z < this.z + 25 && p.z > this.z - 130;

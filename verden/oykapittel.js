@@ -50,6 +50,8 @@ const LANTERN = [1, 0.66, 0.3];      // lyset over buret, så du ser fra strande
 const CLAPS = 22;                      // så langt unna hører Pip at du klapper
 const CLOSE = 7;                       // og så nær må du være før du får vite at du kan
 const [ON, ALONE, LEFT] = [0.27, 10, 6]; // så nær ansiktet hans må brillene være, sekunder før han tar dem selv, og så langt bort kan du gå
+const [PEEKS, STEPS] = [0.8, 1.7];     // sekunder før han tør, og så lang tid tar det ut av buret
+const JUMPS = 0.75;                    // sekunder i lufta inn i portalen
 const HUG = [1.4, 5.5];                // sekunder etter klemmen, og uten den, før alarmen går
 const DUCK = [0.2, 0.12];              // så mye må du dukke i brillene før bladene er over deg, og før de er av igjen
 
@@ -267,13 +269,12 @@ export class Island {
     if (cage.update(delta, mate, this.alarm && !this.quest.help.on)) {
       friends.caged = false;
       this.signal.visible = false;
-      const { x, z } = cage.front;
-      Object.assign(mate.chimp, { x, z });
-      this.fit(mate);
+      this.steps(mate);
     }
+    if (this.stepping) return;
     if (this.fitting) { this.give(delta, mate); return; }
     if (friends?.caged && mate) this.call(mate);
-    if (!mate || friends.caged || mate.gone) return;
+    if (!mate || friends.caged || this.leapt) return;
     // Den løper foran deg gjennom portene og ned til portalen, og venter på deg underveis.
     const gate = this.portal;
     friends.stay = this.unlocked ? { x: gate.x, z: gate.z + 1.4 } : this.ahead(mate, head);
@@ -281,12 +282,56 @@ export class Island {
     if (!this.unlocked) return;
     const there = Math.hypot(mate.x - gate.x, mate.z - gate.z);
     if (there > 2.6 || Math.hypot(head.x - gate.x, head.z - gate.z) > LEAPS) return;
-    mate.gone = true;
+    this.leapt = true;
     mate.leave();
-    mate.chimp.root.visible = false;
-    friends.mates.length = 0;
-    this.left = mate;
-    game.sound.from('gjennom', [gate.x, 1.2, gate.z], { level: 0.9, rate: 1.3, reach: 5 });
+    this.leaps(mate, gate);
+  }
+
+  // Han titter ut mens døra svinger opp, og går ut på egne bein. Stengene er ikke i veien for ham, for veien er rett ut.
+  steps(mate) {
+    const { game, cage } = this;
+    const { chimp } = mate;
+    const from = { x: chimp.x, z: chimp.z };
+    let time = 0;
+    this.stepping = true;
+    mate.leave();
+    mate.cry('sjimp-glad', 1.4);
+    mate.led = (delta) => {
+      time += delta;
+      const go = THREE.MathUtils.smoothstep(time, PEEKS, PEEKS + STEPS);
+      const { x, z } = cage.front;
+      Object.assign(chimp, { x: THREE.MathUtils.lerp(from.x, x, go), z: THREE.MathUtils.lerp(from.z, z, go) });
+      chimp.ground += (ground.at(chimp.x, chimp.z) - chimp.ground) * Math.min(1, delta * 12);
+      mate.turn(delta, x + Math.sin(cage.heading), z + Math.cos(cage.heading), 5);
+      chimp.update(delta, game.head, { moving: go > 0.02 && go < 0.98, look: game.head, roll: 0.12 * Math.sin(time * 5) * (1 - go), mood: 'happy' });
+      if (go < 1) return;
+      mate.led = null;
+      this.stepping = false;
+      this.fit(mate);
+    };
+  }
+
+  // Inn i portalen, i ett hopp, så du ser hvor han ble av.
+  leaps(mate, gate) {
+    const { game, friends } = this;
+    const { chimp } = mate;
+    const from = { x: chimp.x, y: chimp.ground, z: chimp.z };
+    let time = 0;
+    mate.cry('sjimp-glad', 1.4);
+    mate.led = (delta) => {
+      const t = Math.min(1, (time += delta) / JUMPS);
+      Object.assign(chimp, { x: THREE.MathUtils.lerp(from.x, gate.x, t), z: THREE.MathUtils.lerp(from.z, gate.z, t), ground: THREE.MathUtils.lerp(from.y, gate.y + 0.5, t) + 0.55 * Math.sin(Math.PI * t) });
+      mate.turn(delta, gate.x, gate.z, 14);
+      chimp.update(delta, game.head, { hands: { L: mate.at(0.25, 1, 0.25), R: mate.at(-0.25, 1, 0.25) }, mood: 'laugh' });
+      chimp.root.scale.setScalar(mate.size * (1 - 0.8 * THREE.MathUtils.smoothstep(t, 0.65, 1)));
+      if (t < 1) return;
+      mate.led = null;
+      chimp.root.visible = false;
+      friends.mates.length = 0;
+      this.left = mate;
+      game.sound.from('gjennom', [gate.x, 1.2, gate.z], { level: 0.9, rate: 1.3, reach: 5 });
+      game.spark?.(new THREE.Vector3(gate.x, gate.y + 1.1, gate.z), 30);
+    };
   }
 
   // Klapper du to ganger, svarer han med ett lite klapp. Det tar litt tid før han tør.
