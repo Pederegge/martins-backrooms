@@ -207,14 +207,23 @@ function maze(floor = 1) {
     doors: lay(10), places: lay(9), golden: lay(4), lamps: [],
   };
 }
-export const KEYS = Object.keys(GROUNDS).filter((key) => !GROUNDS[key].own);
+// Det samme stedet med reglene med boble, se DUEL_BUBBLE i lett.js. Den gamle står ved siden av, så man kan prøve begge.
+// Det er færre ting her, og det store våpenet kommer i rommet i midten.
+GROUNDS.bunker = {
+  ...GROUNDS.betong, name: 'NEW BUNKER', bubble: true, like: 'betong',
+  pickups: { ammo: [[18, 4], [28, 9], [21, 13], [26, 21], [16, 15]], nuts: [[17, 10], [29, 6], [20, 19]], bananas: [[17, 3], [30, 9], [25, 16]], bazooka: [[24, 8]], bow: [[20, 16, 1]], spears: [[27, 4], [16, 17]], pines: [[20, 7], [29, 18, 1]] },
+};
+export const KEYS = ['bunker', ...Object.keys(GROUNDS).filter((key) => !GROUNDS[key].own && key !== 'bunker')];
+// Banene i en modus. I Sandbox er reglene andre, så der er den vanlige nok.
+export const keysOf = (mode) => (mode === 'duell' ? KEYS : KEYS.filter((key) => !GROUNDS[key].like));
 export const nameOf = (key) => GROUNDS[key].name;
 
 // Den du valgte sist.
-export function chosen() {
+export function chosen(mode = 'duell') {
   let key = null;
   try { key = localStorage.getItem(CHOSEN); } catch { /* da er det den første */ }
-  return KEYS.includes(key) ? key : KEYS[0];
+  const now = KEYS.includes(key) ? key : KEYS[0];
+  return mode === 'duell' ? now : GROUNDS[now].like ?? now;
 }
 export function choose(key) { try { localStorage.setItem(CHOSEN, key); } catch { /* da huskes den ikke */ } }
 
@@ -367,7 +376,7 @@ export async function build(which, { onward = false } = {}) {
   for (const p of Object.values(lists).flat()) settle(p, false);
   const spots = [...lists.places, ...lists.doors];
   bane.duel = {
-    key, id, name: g.name, guide, crates, fences, decks, lofts: up,
+    key, id, name: g.name, bubble: g.bubble === true, guide, crates, fences, decks, lofts: up,
     lookouts: up.list.flatMap((l) => [...l.cells].map((i) => settle({ x: (i % SIZE + 0.5) * CELL, z: (Math.floor(i / SIZE) + 0.5) * CELL, up: true }, false))), slopes: land?.slopes ?? [], walls: land?.walls ?? [], mood: land?.mood ?? 'by', pickups, ...lists, places: spots, sign: at(g.sign), start: at(g.start),
     middle: { x: spots.reduce((s, p) => s + p.x, 0) / spots.length, z: spots.reduce((s, p) => s + p.z, 0) / spots.length },
   };

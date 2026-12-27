@@ -32,7 +32,7 @@ const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 let kept = null; // det som blir med gjennom den grønne portalen
 
 export async function map(portal = null) {
-  const bane = await build(portal?.ground ?? chosen(), { onward: true });
+  const bane = await build(portal?.ground ?? chosen('sandbox'), { onward: true });
   Object.assign(bane, { key: 'sandbox', name: 'Sandbox' });
   // Monstrene hentes sammen med banen, og ligger klare til du setter dem ut.
   const start = bane.things.find((t) => t.type === 'start');

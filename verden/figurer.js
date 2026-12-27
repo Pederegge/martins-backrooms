@@ -53,8 +53,8 @@ export const FIGURES = [
 const figureOf = (id) => FIGURES.find((f) => f.id === id);
 
 // Modusene der du kan være en ape du har valgt, og de der du kan være et monster. Monsteret følger med deg i hele lobbyen og i jungelen også.
-// I Be a thing er du en ting, og i Gun Ape PvP ser alle aper. I historien er du alltid apen din, men valget står til du er tilbake.
-const GAMES = { good: ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt', 'sandbox'], bad: ['monsteret', 'gladiator', 'overlev', 'kokos', 'uendelig', 'bossjakt', 'sandbox'] };
+// I Be a thing er du en ting. I Gun Ape PvP er figuren bare utseende: alle er like store, like raske og tåler det samme, og ingen har evner. I historien er du alltid apen din, men valget står til du er tilbake.
+const GAMES = { good: ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt', 'sandbox'], bad: ['monsteret', 'duell', 'gladiator', 'overlev', 'kokos', 'uendelig', 'bossjakt', 'sandbox'] };
 const BUSY = ['jungel', 'krone', 'overlev']; // her er A opptatt med noe annet, så evnen er på trykk på venstre stikke, eller B på skjerm
 const TELLS = 14;                  // så lenge har du vært der før du får vite det
 const OPEN_AIR = ['jungel', 'krone']; // jungelen når historien er ferdig
@@ -129,7 +129,7 @@ export function choose(game, id, { free = false } = {}) {
 }
 
 // Figurene som kan spilles i en modus, slik portalene viser dem.
-export const choicesFor = (key) => FIGURES.filter((f) => GAMES[f.side].includes(key)).map((f) => ({ id: f.id, name: f.name, side: f.side, open: isFree(f.id), hint: hintOf(f.id), gift: giftOf(f.id) }));
+export const choicesFor = (key) => FIGURES.filter((f) => GAMES[f.side].includes(key)).map((f) => ({ id: f.id, name: f.name, side: f.side, open: isFree(f.id), hint: hintOf(f.id), gift: key === 'duell' ? '' : giftOf(f.id) }));
 
 // --- Bildene ---
 
@@ -181,6 +181,7 @@ export class Cast {
 
   // Hva kroppen din kan akkurat nå.
   get body() {
+    if (this.game.bane?.key === 'duell') return PLAIN;
     if (this.on) return bodyOf(read().beast);
     return this.at?.good ? bodyOf(chosenApe()) : PLAIN;
   }

@@ -165,3 +165,19 @@ export const DUEL = {
   // calm er pausen du får etter at noen har skutt på deg.
   fair: { far: 6, side: 0.95, warn: 1.7, miss: 1.7, calm: 1.1 },
 };
+// Reglene med boble, som BUNKER har. Det som ikke står her, er som i DUEL.
+// Boblen tåler treff først, og den kommer tilbake når du har vært i fred en stund. Under den er hjertene, og de kommer bare av bananer.
+// Bare det i spills går gjennom en boble som sprekker. Derfor er det store våpenet det eneste som dunker noen på ett treff.
+export const DUEL_BUBBLE = Object.assign(Object.create(DUEL), {
+  health: 3, heal: null, gold: null, away: 3.5, goal: 8,   // goal er så mange dunk det er til man har vunnet
+  bubble: { holds: 3, after: 5, speed: 3 }, spills: ['rakett'],
+  harm: { ...DUEL.harm, nøtt: 2, rakett: 8, spyd: 2.5 },
+  // Når alle tåler mer, må apene også skyte tettere og litt rettere. Ellers er boblen alltid hel igjen før neste treff.
+  bolt: 14, shots: [3, 5], every: 0.36, rest: [0.6, 1.5], miss: [0.045, 0.14],
+  fair: { ...DUEL.fair, miss: 2.6, warn: 2.6, few: 1 }, // few er hvor mange skudd de får når de står bak deg, og så må de rope igjen
+  // I høyre hånd har du ett av våpnene i slot om gangen, og to kokosnøtter.
+  slot: ['arrows', 'spears', 'pines', 'rockets'],
+  carry: { ...DUEL.carry, nuts: { start: 2, pile: 2, most: 2 }, pines: { start: 0, pile: 1, most: 1 }, spears: { start: 0, pile: 2, most: 2 } },
+  again: { ...DUEL.again, ammo: 18, nuts: 20, bananas: 30, pines: 35, spears: 25, bow: 30 },
+  big: { kind: 'bazooka', first: 30, every: 60, horn: 10 }, // det store våpenet: når det kommer, og hvor lenge før hornet går
+});

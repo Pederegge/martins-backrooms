@@ -3,14 +3,15 @@
 // Banene er i duellbaner.js, reglene i duellregler.js, apene i duellanter.js, våpnene i duellvaapen.js, tingene i duellting.js, og tallene er DUEL i lett.js.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
-import { KEYS, build, choose, chosen, fresh, nameOf, plan } from './duellbaner.js';
+import { build, choose, chosen, fresh, keysOf, nameOf, plan } from './duellbaner.js';
 import { DuelNet } from './duellnett.js';
-import { Match } from './duellregler.js';
+import { Bubbles } from './duellboble.js';
+import { GIVES, Match } from './duellregler.js';
 import { Duellists } from './duellanter.js';
-import { Board, GOLD, Gauge, Marks, Pickups, Sign, Sting, crates, decking } from './duellting.js';
+import { Beam, Board, GOLD, Gauge, Marks, Pickups, Sign, Sting, crates, decking } from './duellting.js';
 import { Arsenal, Throws } from './duellvaapen.js';
 import { reach } from './kokos.js';
-import { DUEL as D, DUEL_NAME } from './lett.js';
+import { DUEL, DUEL_BUBBLE, DUEL_NAME } from './lett.js';
 import { beat, giveBack, recordOf, setAside } from './moduser.js';
 import { Puffs, air, picture, setMood } from './ruinlys.js';
 import { shared } from './flater.js';
@@ -51,11 +52,11 @@ export class Duel {
     air.uDim.value = 1;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
-    this.match = this.rules({ spots: bane.duel.pickups, on: (what, data) => { this.happens(what, data); this.net.told(what, data); } });
+    this.match = this.rules({ spots: bane.duel.pickups, law: this.law, on: (what, data) => { this.happens(what, data); this.net.told(what, data); } });
     this.me = this.match.join('you', 'You');
     this.net = this.link(); // venner over nett
     this.marks = new Marks(this.group);
-    this.gauge = new Gauge(game, this.group);
+    this.gauge = new Gauge(game, this.group, this.law);
     this.sting = new Sting(game, this.group);
     this.sign = new Sign(this.group);
     this.board = new Board(this.group);
@@ -63,7 +64,7 @@ export class Duel {
     this.stand(this.ground.sign, this.ground.start);
     this.puffs = new Puffs(shared.uNoise, 60, [0.7, 0.66, 0.6]);
     this.group.add(this.puffs.mesh);
-    game.sound.prepare?.('eksplosjon', 'bazooka', 'kokos', 'kast', 'horn', 'jubel', 'ping', 'nokkel', 'metall', 'stot', 'bit', 'knapp', 'liv', 'alarm', 'gjennom', 'publikum-bra', 'publikum-gisp');
+    game.sound.prepare?.('eksplosjon', 'bazooka', 'kokos', 'kast', 'horn', 'jubel', 'ping', 'nokkel', 'metall', 'stot', 'bit', 'knapp', 'liv', 'alarm', 'gjennom', 'publikum-bra', 'publikum-gisp', 'lampeknus', 'energi');
     this.dress().catch((error) => { console.error(error); });
     // Kulene spør her først om de har truffet noe, se impact i kampspill.js.
     this.impact = this.impact.bind(this);
@@ -72,7 +73,13 @@ export class Duel {
   // Sandbox er bygd på denne, og har sitt eget av disse. Se sandkasse.js.
   get mode() { return 'duell'; }
 
-  get many() { return D.bots; } // så mange aper styres av spillet
+  // Tallene som gjelder her. Noen baner har regler med boble.
+  get law() { return this.mode === 'duell' && this.ground.bubble ? DUEL_BUBBLE : DUEL; }
+
+  // Mango holder seg unna mens du slåss, så den ikke er i veien for siktet.
+  get alone() { return this.mode === 'duell' && ['teller', 'runde'].includes(this.match?.state); }
+
+  get many() { return this.law.bots; } // så mange aper styres av spillet
 
   rules(how) { return new Match(how); }
 
@@ -91,6 +98,9 @@ export class Duel {
     this.arms = new Arsenal(this, planks);
     this.throws = new Throws(this, this.arms.mats);
     this.apes = new Duellists(this, ground.start);
+    if (this.law.bubble) this.bubbles = new Bubbles(this);
+    const big = this.match.spots.find((s) => s.big);
+    if (big) this.beam = new Beam(this.group, big, Math.min(4, this.roof(big.x, big.z, big.y + 0.5) - big.y));
     this.game.cold = true;
   }
 
@@ -101,7 +111,7 @@ export class Duel {
     const { blaster } = this.game;
     blaster.owned = true;
     blaster.reset();
-    if ('spare' in blaster) blaster.spare = D.rounds.start - blaster.rounds;
+    if ('spare' in blaster) blaster.spare = this.law.rounds.start - blaster.rounds;
   }
 
   // Høyden på gulvet, og så høyt noe kan fly før det treffer taket.
@@ -137,7 +147,8 @@ export class Duel {
     if (this.match.state === 'teller') return;
     board.hit = 1;
     game.sound.from('metall', board.position.toArray(), { level: 0.9, rate: 1.1, reach: 9 });
-    this.pick(KEYS[(KEYS.indexOf(this.picked) + 1) % KEYS.length]);
+    const keys = keysOf(this.mode);
+    this.pick(keys[(keys.indexOf(this.picked) + 1) % keys.length]);
   }
 
   get playing() { return this.match.state === 'runde' && this.me.down <= 0 && !this.game.trip; }
@@ -257,7 +268,15 @@ export class Duel {
   }
 
   // A tar det neste du bærer, og X det forrige.
-  pressUse() { this.arms?.step(1); }
+  // Står du ved et annet våpen enn det du har, bytter A til det.
+  pressUse() {
+    const { offer, me } = this;
+    if (!offer || !this.playing) { this.arms?.step(1); return; }
+    me.trade = true;
+    this.net.pickUp(offer);
+    me.trade = false;
+    this.offer = null;
+  }
 
   pressNext() { this.arms?.step(-1); return true; }
 
@@ -277,7 +296,7 @@ export class Duel {
     const { game } = this;
     if (how === 'rakett') { this.arms.rockets.send(from, way, b.name); return; }
     const { blaster } = game;
-    blaster.send(from, way, false, D.bolt, 0.15, 0, { who: b });
+    blaster.send(from, way, false, this.law.bolt, 0.15, 0, { who: b });
     const bolt = blaster.bolts.findLast((o) => o.live && o.who === b && o.gone === 0);
     const { r, g, b: blue } = new THREE.Color(this.match.isGold(b.name) ? '#ffc23a' : b.tone);
     bolt?.mesh.material.uniforms.uColour.value.set(r, g, blue);
@@ -360,7 +379,7 @@ export class Duel {
   // Et smell. Det tar alle rundt, også den som gjorde det, men ikke gjennom vegger.
   blow(p, how, by, direct = null) {
     const { game } = this;
-    const wide = D.blast[how];
+    const wide = this.law.blast[how];
     const big = how !== 'stor';
     const huge = ['rakett', 'granat', 'pil'].includes(how);
     if (big) {
@@ -373,7 +392,7 @@ export class Duel {
       if (f.down || f.safe) continue;
       const far = f === direct ? 0 : f.chest.distanceTo(p);
       if (far > wide || (f !== direct && (this.bane.wallsBetween(p.x, p.z, f.at.x, f.at.z) || this.bane.lofts.between(p, f.chest)))) continue;
-      this.land(f, by, how, p, D.harm[how] * (1 - 0.55 * far / wide));
+      this.land(f, by, how, p, this.law.harm[how] * (1 - 0.55 * far / wide));
     }
   }
 
@@ -408,7 +427,7 @@ export class Duel {
     this.last = null;
   }
 
-  happens(what, d) { this[{ tell: 'counts', kjør: 'goes', igjen: 'remains', tikk: 'ticks', treff: 'hit', dunk: 'bonk', tilbake: 'back', tok: 'took', ligger: 'lies', gullnøtt: 'appears', gullape: 'crowned', gulltapt: 'dropped', gulltatt: 'faded', slutt: 'ends' }[what]]?.(d); }
+  happens(what, d) { this[{ tell: 'counts', kjør: 'goes', igjen: 'remains', tikk: 'ticks', treff: 'hit', dunk: 'bonk', tilbake: 'back', tok: 'took', ligger: 'lies', gullnøtt: 'appears', gullape: 'crowned', gulltapt: 'dropped', gulltatt: 'faded', slutt: 'ends', snart: 'coming' }[what]]?.(d); }
 
   counts({ n }) { this.game.sound.once('ping'); this.game.say(String(n), 0.9); }
 
@@ -433,14 +452,14 @@ export class Duel {
     if (who === this.me) {
       this.sting.hit(this.hitFrom);
       game.shudder(0.9, 140);
-      game.sound.once('sjimp-klynk2');
+      if (who.bubble > 0) game.sound.from('metall', game.head.toArray(), { level: 0.5, rate: 1.8 }); else game.sound.once('sjimp-klynk2');
       return;
     }
     const b = this.find(who.id)?.bot;
     if (b) this.apes.hurt(b, this.hitFrom, by?.id);
     if (by !== this.me) return;
     // Et kort knepp hver gang du treffer, høyere jo mindre den har igjen.
-    game.flat('klikk', 0.5, 1.2 + 0.25 * (D.health - who.health));
+    game.flat('klikk', 0.5, 1.2 + 0.25 * (this.law.health - who.health + (this.law.bubble?.holds ?? 0) - who.bubble));
     game.shudder(0.4, 40);
   }
 
@@ -459,8 +478,10 @@ export class Duel {
       game.say(by ? `${by.name} bonked you!` : 'You bonked yourself!', 2.4);
       return;
     }
+    const left = this.law.goal - (by?.score ?? 0);
+    if (left === 1) this.later = { left: 1, words: by === me ? 'One more to win!' : `${by.name} needs\none more!` };
     if (by !== me || !f) return;
-    const words = said.includes('gull') ? `GOLDEN BONK +${D.gold.prize}` : said.includes('tre') ? 'TRIPLE BONK!' : said.includes('to') ? 'DOUBLE BONK!' : said.includes('hevn') ? 'REVENGE!' : said.includes('fem') ? 'ON FIRE!' : said.includes('første') ? 'FIRST BONK!' : SAYS[how] ?? 'KABONK!';
+    const words = said.includes('gull') ? `GOLDEN BONK +${this.law.gold.prize}` : said.includes('tre') ? 'TRIPLE BONK!' : said.includes('to') ? 'DOUBLE BONK!' : said.includes('hevn') ? 'REVENGE!' : said.includes('fem') ? 'ON FIRE!' : said.includes('første') ? 'FIRST BONK!' : SAYS[how] ?? 'KABONK!';
     const loud = said.length > 0;
     this.marks.show(f.chest, words, golden ? GOLD : loud ? '#ff9a4a' : COLOUR[how], game.head, { big: loud ? 1.35 : 1, long: loud ? 1.6 : 1.1 });
     game.sound.once('ping');
@@ -484,7 +505,7 @@ export class Duel {
     const worth = (p) => {
       const n = steps(p);
       const near = Math.min(...apes.bots.filter((b) => !b.away).map((b) => gap(b, p)), 9);
-      return Math.min(n < 0 ? 0 : n, D.fair.far) * 3 - (apes.clear(p, game.head) ? 12 : 0) - 4 * (p.used ?? 0) + 0.4 * near + 2 * Math.random();
+      return Math.min(n < 0 ? 0 : n, this.law.fair.far) * 3 - (apes.clear(p, game.head) ? 12 : 0) - 4 * (p.used ?? 0) + 0.4 * near + 2 * Math.random();
     };
     const { doors } = this.ground;
     const best = doors.map((p) => [worth(p), p]).sort((a, b) => b[0] - a[0])[0][1];
@@ -499,9 +520,9 @@ export class Duel {
     const { kind } = spot;
     game.sound.once(kind === 'bananas' ? 'liv' : 'bit');
     game.shudder(0.5, 60);
-    if (kind === 'ammo') { if (game.refill) game.refill(D.rounds.box); else game.blaster.reset(); }
+    if (kind === 'ammo') { if (game.refill) game.refill(this.law.rounds.box); else game.blaster.reset(); }
     if (kind === 'shield') game.gainShield(); else if (what) this.arms.got(what, fresh);
-    const words = { ammo: `+${D.rounds.box} AMMO`, bananas: 'YUM!' }[kind] ?? (/!$/.test(FOUND[kind]) ? FOUND[kind] : `+${D.carry[what].pile} ${FOUND[kind]}`);
+    const words = { ammo: `+${this.law.rounds.box} AMMO`, bananas: 'YUM!' }[kind] ?? (/!$/.test(FOUND[kind]) ? FOUND[kind] : `+${this.law.carry[what].pile} ${FOUND[kind]}`);
     this.marks.show(where, words, GLOWS[kind], game.head, { big: 0.9 });
     this.teach(kind);
   }
@@ -519,7 +540,20 @@ export class Duel {
     this.game.say(words, 3);
   }
 
-  lies({ spot }) { this.game.sound.from('ping', [spot.x, spot.y + 0.5, spot.z], { level: 0.35, rate: 1.4, reach: 4 }); }
+  // Hornet går, og lyset i midten blinker. Det store våpenet er på vei.
+  coming({ spot }) {
+    this.due = this.law.big.horn;
+    this.game.sound.from('horn', [spot.x, spot.y + 1.5, spot.z], { level: 1.6, rate: 0.8, reach: 40 });
+    this.game.say(`${FOUND[spot.kind].replace('!', '')}\nin the middle soon!`, 2.4);
+  }
+
+  lies({ spot }) {
+    if (!spot.big) { this.rings(spot); return; }
+    this.due = 0;
+    this.game.sound.from('nokkel', [spot.x, spot.y + 0.8, spot.z], { level: 1.6, reach: 40 });
+  }
+
+  rings(spot) { this.game.sound.from('ping', [spot.x, spot.y + 0.5, spot.z], { level: 0.35, rate: 1.4, reach: 4 }); }
 
   appears({ gold }) {
     const far = (s) => Math.min(...this.fighters.filter((f) => !f.down).map((f) => gap(f.at, s)));
@@ -607,7 +641,7 @@ export class Duel {
     this.waits(delta);
     this.net.tick(game.trip && match.state === 'teller' && !this.net.company ? 0 : delta);
     this.look(0);
-    if (this.playing) this.gather();
+    if (this.playing) this.gather(); else this.offer = null;
     for (const b of this.apes?.bots ?? []) {
       if (!this.net.leads || match.state !== 'runde' || !match.up(b.name)) continue;
       for (const s of match.spots) if (s.away <= 0 && gap(s, b) < 0.75 && level(s, b.chimp.ground) && this.apes.uses(s)) match.take(b.name, s);
@@ -623,6 +657,9 @@ export class Duel {
       const glow = this.goldAt;
       this.pickups.update(delta, match.state === 'runde', glow && !match.isGold('you') ? { at: glow, held: Boolean(match.gold.owner) } : null, head, me);
     }
+    this.bubbles?.update(delta);
+    this.due = Math.max(0, (this.due ?? 0) - delta);
+    this.beam?.update(delta, this.due > 0, match.state === 'runde' && match.spots.some((s) => s.big && s.away <= 0));
     this.net.watch();
     this.shine(delta);
     this.marks.update(delta);
@@ -651,7 +688,13 @@ export class Duel {
     const hands = game.inVR ? Object.values(game.hands()).map((h) => h.position) : [];
     const floor = this.floor(game.head.x, game.head.z);
     const near = (s) => (gap(s, game.head) < 0.8 && level(s, floor)) || hands.some((h) => gap(s, h) < 0.4 && h.y > s.y - 0.1 && h.y < s.y + 1.4);
-    for (const s of match.spots) if (s.away <= 0 && near(s)) this.net.pickUp(s);
+    let offer = null;
+    for (const s of match.spots) {
+      if (s.away > 0 || !near(s)) continue;
+      if (match.other(this.me, GIVES[s.kind]) && !s.big) offer = s; else this.net.pickUp(s);
+    }
+    if (offer && offer !== this.offer) this.marks.show(V(offer.x, offer.y + 0.6, offer.z), `${game.inVR ? 'A' : 'F'}: ${FOUND[offer.kind].replace('!', '')}`, GLOWS[offer.kind], game.head, { big: 0.9, long: 1.8 });
+    this.offer = offer;
     if (match.gold && !match.gold.owner && match.gold.spot && near(match.gold.spot)) this.net.pickGold();
   }
 
@@ -690,7 +733,7 @@ export class Duel {
     const seen = go ? `g${go}` : last ? `r${again}` : `w${game.inVR}${leader?.who}${leader?.text}${this.best}`;
     if (seen === sign.seen) return;
     sign.seen = seen;
-    if (go) sign.travel(go, game.inVR); else if (last) sign.result(last.table, last.awards, this.me, last.record, again, game.inVR); else sign.welcome(this.best, leader, game.inVR);
+    if (go) sign.travel(go, game.inVR); else if (last) sign.result(last.table, last.awards, this.me, last.record, again, game.inVR); else sign.welcome(this.best, leader, game.inVR, this.law.goal);
   }
 
   // --- Det resten av spillet spør om ---
@@ -712,7 +755,7 @@ export class Duel {
   get mood() {
     const { match } = this;
     const on = match.state === 'runde';
-    const part = 1 - match.time / D.time;
+    const part = 1 - match.time / this.law.time;
     return { tension: on ? 0.55 + 0.35 * part : 0.15, hunted: on && (match.time < 30 || Boolean(match.gold?.owner)), heat: on ? Math.min(1, 0.35 + 0.45 * part + (match.gold?.owner ? 0.3 : 0)) : 0.1 };
   }
 
@@ -728,6 +771,8 @@ export class Duel {
     this.arms?.dispose();
     this.apes?.dispose();
     this.pickups?.dispose();
+    this.bubbles?.dispose();
+    this.beam?.dispose();
     this.marks.dispose();
     this.gauge.dispose();
     this.sign.dispose();

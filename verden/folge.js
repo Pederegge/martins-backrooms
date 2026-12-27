@@ -55,7 +55,7 @@ export function voiceOf(text, game, who = null) {
     if (BUTTONS.test(text) || (!mates.length && !game.quest?.finale)) return { who: null, text };
     return { who: mates.length ? FRIENDS[text] ?? 'kiki' : 'deg', text, mates };
   }
-  if (!COMPANION || NOT_MINE.test(text) || game.quest?.chapter?.disguised) return { who: null, text };
+  if (!COMPANION || NOT_MINE.test(text) || game.quest?.chapter?.disguised || game.quest?.chapter?.alone) return { who: null, text };
   if (SCORE.test(text)) return { who: null, text }; // poeng er en tavle, ikke noe noen sier
   return { who: 'fugl', loud: game.mate?.wants(text) ?? true, text: WORDS[text] ?? text.replace('\nYou are alone.', '\nIt is just us now.') };
 }
@@ -607,7 +607,7 @@ export class Companion {
     // På skulderen sitter den bare når du styrer deg selv, og ikke når du er gjort om til en ting.
     const rests = !trip || Boolean(trip.free);
     const film = Boolean(game.quest?.finale) && !trip?.free;
-    group.visible = Boolean(this.sits) && cast && !game.quest?.chapter?.disguised && (this.out > 0 || (rests && !film && !game.asleep && !game.quest?.chapter?.thing));
+    group.visible = Boolean(this.sits) && cast && !game.quest?.chapter?.disguised && !game.quest?.chapter?.alone && (this.out > 0 || (rests && !film && !game.asleep && !game.quest?.chapter?.thing));
     if (!group.visible) return;
 
     // Skulderen følger kroppen, ikke blikket, så du kan snu hodet og se på den. På skjerm er hodet og kroppen det samme.
