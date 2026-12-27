@@ -130,6 +130,7 @@ export class Arrival {
   once(name, when) { if (!when || this.said.has(name)) return false; this.said.add(name); return true; }
 
   think(text, seconds) {
+    if (this.game.mate) this.game.mate.must = text; // Mango sier det høyt
     this.game.say(text, seconds);
   }
 
@@ -140,7 +141,7 @@ export class Arrival {
     const { time } = this;
     const { head } = game;
     for (const g of island.guards) g.root.visible = g.fan.mesh.visible = false;
-    if (this.once('hører', time > WARN)) this.think('“Someone is coming!”', 2);
+    if (this.once('hører', time > WARN)) this.think('Someone is coming!', 2);
     if (this.once('gjem', time > ASK && !island.owned)) game.say('Hide in the bush!', 4);
     if (this.once('igjen', time > AGAIN && !island.covered)) game.say(!island.owned ? 'Hide in the bush!' : game.inVR ? 'Duck down!' : 'Hold C to hide!', 4);
     this.kept = island.covered ? this.kept + delta : 0;
@@ -205,7 +206,7 @@ export class Arrival {
     const turn = 0.5 * Math.sin(this.time * 1.4);
     chimp.update(delta, head, { nod: V(0, turn, 0), mood: 'scared', hands: { L: hold(1), R: hold(-1) } });
     if (this.once('roper', far < 9)) { game.sound.from('sjimp-klynk2', [at.x, at.y + 0.5, at.z], { level: 1.5, reach: 5 }); }
-    if (this.once('ser', far < 6.5)) this.think('“PIP!”', 1.8);
+    if (this.once('ser', far < 6.5)) this.think('There is Pip!', 1.8);
     if (this.once('ropte', this.along > 0.66)) { game.sound.from('sjimp-skrik', [at.x, at.y + 0.5, at.z], { level: 1.1, reach: 6 }); }
   }
 

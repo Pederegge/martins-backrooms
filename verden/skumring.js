@@ -44,9 +44,8 @@ export class Dusk {
     const { game, lobby } = this;
     const { head } = game;
     const inside = lobby.where() === 'lobby';
-    // Ute i gangene er lyset som før.
     this.dark += ((inside ? 1 : 0) - this.dark) * Math.min(1, delta * 2.5);
-    game.world.setPower?.(1 - (1 - POWER) * this.dark);
+    if (inside) game.world.setPower?.(1 - (1 - POWER) * this.dark); // ute i gangene styrer uhygge.js lyset
     this.look -= delta;
     if (this.look < 0) { this.look = 1; this.collect(); }
     for (const item of this.items) {

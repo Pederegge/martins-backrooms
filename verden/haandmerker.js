@@ -91,7 +91,7 @@ export class HandMarks {
     if (this.said || !this.mesh.visible || game.trip || game.note.visible) return;
     if (!this.marks.some(({ at }) => at.distanceTo(game.head) < NEAR && at.clone().sub(game.head).normalize().dot(game.forward) > SEEN)) return;
     this.said = true;
-    game.say('“Their hands!\nThey went this way!”', 3.5);
+    game.say('Their hands!\nThey went this way!', 3.5);
   }
 
   dispose() { this.mesh.material.uniforms.uMap.value.dispose(); this.mesh.material.dispose(); this.mesh.geometry.dispose(); this.mesh.removeFromParent(); }

@@ -18,6 +18,8 @@ export class Cuts extends Glimpse {
     if (game.quest.panel) game.quest.panel.visible = false; // klokka skal ikke henge i bildet
   }
 
+  ready() { return this.file !== undefined; } // uten figurene er bildet tomt
+
   get alone() { return true; } // Mango er ikke med i bildet
 
   arrive() { this.clean(); [this.shot] = this.shots; this.shot.go(this); [this.frames, this.held, this.going] = [0, 0, false]; }

@@ -123,6 +123,7 @@ export class Fight {
     this.offering?.update(delta);
     this.terminal?.update(delta);
     this.projectors?.update(delta);
+    if (this.projectors) game.beckon = state === 'konsoll' ? this.projectors.nearest(game.head) : null; // Mango flyr dit
     if (this.max) {
       if (state === 'slag') this.max.fight(delta, game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0)); else this.max.follow(delta);
     }
@@ -190,7 +191,7 @@ export class Fight {
     }
     if (state === 'konsoll' && this.wait <= 0) {
       this.wait = NUDGE;
-      game.say('Shoot the projectors!\nHold to charge.', 5);
+      game.say('Shoot the projectors!\nLook up!', 5);
     }
   }
 
@@ -208,7 +209,7 @@ export class Fight {
       this.friends.post = null;
       this.friends.stay = { x: 33, z: 22 }; // så de ikke står i siktet ditt
       this.projectors.show();
-      game.say(this.friends.ids.includes(2) ? '“Shoot the\nprojectors!”' : 'Shoot the projectors!', 5);
+      game.say(this.friends.ids.includes(2) ? 'Shoot the\nprojectors!' : 'Shoot the projectors!', 5);
     });
   }
 
@@ -250,6 +251,7 @@ export class Fight {
   // Kampen lukkes eller begynner på nytt.
   dispose() {
     this.gone = true;
+    if (this.projectors) this.quest.game.beckon = null;
     if (this.quest.game.onBlock === this.block) this.quest.game.onBlock = null;
     this.max?.dispose();
     this.offering?.dispose();

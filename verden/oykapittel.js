@@ -306,7 +306,7 @@ export class Island {
       this.hinted = true;
       game.say(game.inVR ? 'Clap twice.' : 'Clap twice. (K)', 3);
     }
-    if (this.knows === false && mate.act?.name === 'clap' && mate.act.done) { this.knows = true; game.say('“Is it you?”', 2.5); }
+    if (this.knows === false && mate.act?.name === 'clap' && mate.act.done) { this.knows = true; game.say('Is it really you?', 2.5); }
   }
 
   // Brillene hans er det du som har.

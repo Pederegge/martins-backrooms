@@ -149,6 +149,9 @@ export class Projectors {
   // De som fortsatt henger der oppe.
   get left() { return this.all.filter((p) => p.state === 'henger'); }
 
+  // Den som henger nærmest deg.
+  nearest(head) { return this.left.map((p) => p.root.position).sort((a, b) => a.distanceTo(head) - b.distanceTo(head))[0] ?? null; }
+
   show() {
     const { game } = this;
     for (const p of this.all) {

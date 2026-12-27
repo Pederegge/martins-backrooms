@@ -6,17 +6,26 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="bilder/ikon-2.webp">
 <title>APEduction</title>
+<link rel="stylesheet" href="tittel.css">
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; min-height: 100vh; background: #1b190f; color: #f6eecb; font: 22px/1.4 ui-rounded, system-ui, sans-serif; }
+  body { margin: 0; min-height: 100vh; background: #0f2f28; color: #f6eecb; font: 22px/1.4 ui-rounded, system-ui, sans-serif; }
   #view { position: fixed; inset: 0; }
   #view canvas { display: block; }
   main { position: relative; max-width: 940px; margin: 0 auto; padding: 32px 24px; display: grid; gap: 32px; grid-template-columns: 1fr; align-items: start; }
   main:has(#fetch:not([hidden])) { grid-template-columns: 1fr 380px; }
   @media (max-width: 800px) { main:has(#fetch:not([hidden])) { grid-template-columns: 1fr; } }
   h1 { margin: 0 0 8px; font-size: 40px; line-height: 1.1; overflow-wrap: anywhere; }
-  h1 img { display: block; width: 100%; max-width: 300px; height: auto; }
+  /* Jungelen fra logoen bak det hele, mørkest der det står tekst. Er det bredt nok, står logoen til venstre og knappene ved siden av. */
+  body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(#0a1f1a66, #0a1f1acc), url(bilder/forside.webp) center / cover; }
+  @media (min-width: 900px) {
+    main:has(.title):has(#fetch[hidden]) { max-width: 1060px; }
+    main:has(.title):has(#fetch[hidden]) > section:first-child { padding-left: 480px; min-height: 500px; }
+    main:has(#fetch[hidden]) h1:has(.title) { position: absolute; left: 24px; top: 32px; width: 430px; }
+    main:has(#fetch[hidden]) .title { max-width: 430px; }
+    main:has(.title):has(#fetch[hidden]) #about { padding-top: 90px; font-size: 26px; }
+  }
   h2 { margin: 0 0 12px; font-size: 24px; }
   p { margin: 0 0 20px; }
   button { font: inherit; font-weight: 700; border: 0; border-radius: 14px; background: #3a3524; color: inherit; cursor: pointer; padding: 16px 24px; }
@@ -65,7 +74,7 @@
 <div id="view" hidden></div>
 <main id="menu">
   <section>
-    <h1 id="name"><img src="bilder/logo-2.webp" alt="APEduction" width="961" height="1080"></h1>
+    <h1 id="name"><span class="title" role="img" aria-label="APEduction"><img src="bilder/tittel.webp" alt="" hidden onload="this.parentNode.classList.add('on')"><i class="lys"></i><i class="bladV"></i><i class="bladH"></i><i class="ufo"></i><i class="kropp"><b></b></i><i class="hode"></i><i class="blunk"></i><i class="fart"></i><i class="ape"></i><i class="p"></i><i class="duction"></i></span></h1>
     <p id="about">Loading</p>
     <button class="main" id="play" disabled>Please wait</button>
     <p id="problem" role="alert"></p>

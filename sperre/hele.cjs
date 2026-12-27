@@ -11,14 +11,18 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
   const loops = async (most, f) => { for (let i = 0; i < most; i++) { if (await f(i)) return true; } return false; };
   const play = {
     intro: async () => {
-      // Bli med vennene gjennom aperiket, opp i treet og ut på utsiktspunktet. Sett hånda på stubben, og la UFO-en ta deg til lobbyen.
-      await s.run(20, { until: 'game.quest.finale' }); await s.run(4); await shot('pytten');
+      // Bli med vennene fra pytten, gjennom løvet til lagunen, over soppene og lianen, opp trappa og ut i paviljongen. Der kommer UFO-en, og så våkner du i lobbyen.
+      await s.run(20, { until: 'game.quest.finale' }); await s.run(12, { until: '!game.quest.finale.titled' }); await s.run(3); await shot('pytten');
       await s.run(40, { until: 'game.quest.finale?.leaders?.met' }); await shot('klemmen');
-      await ev(() => { const way = [[31.4, 45], [31, 39.9], [31, 37.3], [31, 30.55]]; T.each = () => { const g = T.game, l = g.quest.finale?.lessons; if (!l || l.now > 3) { T.keys(); return; } const [x, z] = way[l.now], d = Math.hypot(x - g.head.x, z - g.head.z), up = l.now === 3; T.face(x, up ? 29.5 : z, up ? g.head.y + .6 : null); T.keys('KeyW', ...((l.now === 2 && g.head.z < 39.6) || (up && d < .6) ? ['KeyV'] : [])); }; });
-      await loops(60, async () => { await s.run(2); return ev(() => T.game.bane.key === 'krone' && !T.game.trip); }); await shot('toppen');
-      await ev(() => { T.each = () => { const g = T.game, c = g.quest.chapter?.first; if (!c || c.on || c.part === 'sammen') { T.keys(); return; } if (c.part === 'grind') { T.face(34, 35); T.keys(); return; } if (c.part === 'bru') { T.face(g.head.x < 33 ? 34 : 55, 35); T.keys('KeyW'); return; } if (Math.hypot(57.6 - g.head.x, 31.7 - g.head.z) > .3) { T.face(57.6, 31.7); T.keys('KeyW'); return; } const p = c.prints.spot; T.face(p.x, p.z, p.y); T.keys(); if (c.since > 6) c.press(); }; });
-      await s.run(90, { until: 'game.quest.chapter?.first?.on' }); await shot('hendene'); await s.run(9); await shot('straalen');
-      await loops(20, async () => { await s.run(2); return ev(() => Boolean(T.game.quest.finale)); }); await s.run(3); await shot('utenfra');
+      await ev(() => { const way = [[31.4, 45], [31, 39.9], [31, 37.3], [31, 29.5]]; T.each = () => { const g = T.game, l = g.quest.finale?.lessons; if (!l || l.now > 3) { T.keys(); return; } const [x, z] = way[l.now], d = Math.hypot(x - g.head.x, z - g.head.z); T.face(x, z); if (d < 0.35) { T.keys(); return; } const hop = l.now >= 1 && g.head.z < 39.7 && g.head.z > 38.8; T.keys('KeyW', ...(hop ? ['Space'] : [])); }; });
+      await loops(60, async () => { await s.run(2); return ev(() => T.game.bane.key === 'jungel' && !T.game.trip); }); await s.run(3); await shot('lagunen'); await s.run(8);
+      await ev(() => { const low = [[77, 66.2], [61.2, 67.7], [57.6, 65.6], [58.9, 60.9]], high = [[53, 60.6], [53, 54], [60.6, 54], [60.6, 61.5], [52.8, 61.5], [52.8, 56], [56, 50], [56, 41], [56, 31], [56, 26]];
+        T.each = () => { const c = T.game.quest.chapter?.story, y = c?.summit; if (!c || y?.on || y?.part === 'sammen' || y?.part === 'mat') { T.keys(); return; } const [x, z] = y ? high[Math.min(9, y.at + 1)] : low[Math.min(3, c.stop)]; T.face(x, z); T.game.keys.add('KeyW'); }; }); // ikke T.keys, for grepet om lianen er også en tast
+      await s.run(180, { until: 'game.quest.chapter?.story?.summit' }); await shot('kjempetreet');
+      await s.run(120, { until: "game.quest.chapter?.story?.summit?.part === 'sammen'" }); await s.run(4); await shot('paviljongen');
+      await s.run(60, { until: 'game.quest.chapter?.story?.summit?.on' }); await s.run(10); await shot('straalen');
+      await loops(20, async () => { await s.run(2); return ev(() => Boolean(T.game.quest.finale)); }); await s.run(2); await shot('utenfra');
+      await s.run(20, { until: "game.quest.finale?.part === 'vindu'" });
       await s.run(200, { until: "game.bane.key === 'martins-kart' && !game.quest.finale && !game.trip" }); await ev(() => { T.each = null; T.keys(); });
     },
     'martins-kart': () => loops(70, async () => {
