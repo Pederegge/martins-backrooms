@@ -100,11 +100,13 @@ export class Disguise {
     const hand = hands.L?.position.clone().sub(head);
     const swing = hand && this.last && delta ? hand.distanceTo(this.last) / delta : 0;
     this.last = hand;
-    this.spin += ((swing > 1.2 ? SPIN[1] : SPIN[0]) - this.spin) * Math.min(1, delta * 3);
+    this.rage = Math.max(0, (this.rage ?? 0) - delta); // evnen, se monsterevner.js
+    const wild = swing > 1.2 || this.rage > 0;
+    this.spin += ((wild ? SPIN[1] : SPIN[0]) - this.spin) * Math.min(1, delta * 3);
     this.blade = (this.blade + this.spin * delta) % (2 * Math.PI);
     this.sawHome ??= this.figure.bones.Sag?.quaternion.clone();
     this.figure.bones.Sag?.quaternion.copy(this.sawHome).multiply(q.setFromAxisAngle(axis.set(0, 1, 0), this.blade));
-    this.gas = swing > 1.2 ? 1 : 0;
+    this.gas = wild ? 1 : 0;
     this.wear();
     this.chains?.update(delta, this.gas);
     this.shield?.update(delta, { root: this.root, bones: this.figure.bones, open: false, shown: true });

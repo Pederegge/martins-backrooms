@@ -116,4 +116,6 @@ Knokkelen `Munn` på monsteret er stedet øynene dine havner når det biter. `Ø
 
 ## Å være et monster
 
-På tavla bak speilet kan man velge å være et monster. Da følger armene til monsteret dine egne hender, både foran deg og i speilet, og hodet nikker når du nikker. Sagbladet går fortere når du svinger armen. Det gjelder i lobbyen og bak speilet, ute er du apen igjen. Koden er i `forkledning.js`, og hvilke man kan være står i `SPECIMENS` i `verden/lobby.js`.
+I garderoben i lobbyen, og på tavla bak speilet, kan man velge å være et monster man har møtt. Da følger armene til monsteret dine egne hender, både foran deg og i speilet, og hodet nikker når du nikker. Sagbladet går fortere når du svinger armen. Går du ut av rommet, er du apen igjen. Koden er i `forkledning.js`, og hvem man kan være står i `FIGURES` i `verden/figurer.js`.
+
+A i brillene og F på skjerm bruker evnen til monsteret, både der og i Be the monster. Hvem som har hvilken evne, og hva den gjør, står i `POWERS` i `monsterevner.js`. Dukkene i garderoben er til å prøve dem på.
