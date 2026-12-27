@@ -60,6 +60,8 @@ const LEAST = 0.12;       // saktere enn dette er bare skjelving på hånden
 const WILD = 14;          // fortere enn dette er brillene som har mistet kontrolleren et øyeblikk
 const LEAP = 2.6;         // så fort må begge hendene dyttes ned for at du skal hoppe
 const HIGHEST = 3.4;      // farten oppover i det høyeste hoppet
+const PRESSED_UP = 3.7;   // og når du hopper med knappen. Det blir 70 cm
+const SURFACING = [1.9, 3.2]; // under vann stiger du med den, og i vannflaten kommer du opp på kanten
 
 const v = new THREE.Vector3();
 const front = new THREE.Vector3();
@@ -233,9 +235,10 @@ export class Arms {
 
   // palms er { L, R } med hendene sett fra stuegulvet, og eyes er øynene. matrix og turn sier hvor stuegulvet er i spillet.
   // look er veien du ser. low er høyden på stuegulvet i spillet, og standing er høyden øynene dine pleier å ha over det.
-  // squeeze er { L, R }: om knappen som holder hånden fast, er inne.
+  // squeeze er { L, R }: om knappen som holder hånden fast, er inne. jump er sant når du nettopp trykket på hoppeknappen.
   // base er der low er når du står på bakken rett under deg. surface er høyden på vannflaten når du svømmer, ellers null. Svarer med hvor langt kroppen skal flyttes.
-  update(delta, bane, { palms, eyes, matrix, turn, head, look, low, standing, surface = null, busy = false, grounded, base = low, squeeze = {} }) {
+  update(delta, bane, { palms, eyes, matrix, turn, head, look, low, standing, surface = null, busy = false, grounded, base = low, squeeze = {}, jump = false }) {
+    Object.assign(this, { jump, deep: Boolean(bane.sea) });
     const swimming = surface !== null;
     const above = low + standing - (surface ?? 0) - AFLOAT; // over 0 er du oppe av vannet
     nose(look, above > -0.3, course);
@@ -381,7 +384,7 @@ export class Arms {
     if (this.climb(delta, holds)) return this.move;
 
     const glide = this.velocity;
-    const leap = !swimming && (grounded || this.propped) && grips === 2 && down > LEAP;
+    const leap = !swimming && (grounded || this.propped) && (jump || (grips === 2 && down > LEAP));
     // Armene bærer deg så lenge du ikke er på vei opp i et hopp.
     const prop = support > low - 0.02 && glide.y <= 0 && !leap;
     // Mye bevegelse og lite fart er hundesvømming.
@@ -410,11 +413,12 @@ export class Arms {
       const fast = Math.hypot(glide.x, glide.z);
       if (fast > top) { glide.x *= top / fast; glide.z *= top / fast; }
       if (leap) {
-        glide.y = Math.min(HIGHEST, down * 0.9) * Math.sqrt(this.boost);
+        glide.y = (jump ? PRESSED_UP : Math.min(HIGHEST, down * 0.9)) * Math.sqrt(this.boost);
         this.leapt = true;
         this.jumps = (this.jumps ?? 0) + 1; // telles i oppgaver.js
         this.propped = false;
-      } else if (swimming && above < 0.05) glide.y = Math.max(glide.y * Math.exp(-2.5 * delta), Math.min(2, haul)); // vannet bærer deg også når du holder i noe
+      } else if (swimming && jump) this.surge(above);
+      else if (swimming && above < 0.05) glide.y = Math.max(glide.y * Math.exp(-2.5 * delta), Math.min(2, haul)); // vannet bærer deg også når du holder i noe
       else if (!grounded || glide.y > 0) glide.y = Math.max(-FALLS, glide.y - GRAVITY * delta);
     }
     this.move.copy(glide).multiplyScalar(delta);
@@ -503,10 +507,18 @@ export class Arms {
     const pulls = stroke > Math.max(along, 3 * LEAST);
     if (pulls) along = Math.min(top, along + (stroke - along) * Math.min(1, delta * 14));
     glide.addScaledVector(course, along);
+    if (this.jump) this.surge(above);
     const up = course.y > -0.2 && lift > 0.6;
     if (up) glide.y = Math.max(glide.y, Math.min(2, lift * 0.9));
     this.idle = pulls || up || busy ? 0 : this.idle + delta;
     if (this.idle > 0.5) glide.y += (0.9 - glide.y) * (1 - Math.exp(-1.5 * delta));
+  }
+
+  // Hoppeknappen i vannet.
+  surge(above) {
+    this.velocity.y = SURFACING[above > -0.2 && !this.deep ? 1 : 0];
+    this.leapt = true;
+    this.idle = 0;
   }
 
   // Kroppen ligger på bakken.

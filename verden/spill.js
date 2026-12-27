@@ -53,6 +53,7 @@ const THROWN = 7; // meter over sanden når romvesenene slipper deg i arenaen
 const [HANG, GRAVITY] = [0.5, 9.8]; // du henger et øyeblikk i lufta før du faller ned i havet
 const CLIMB = 1.5;            // farten opp en stamme på skjerm
 const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på kartene med kløfter
+const JUMPS = 0.16;   // så lenge husker spillet at du trykket på hoppeknappen, i sekunder
 const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn der du er, for eksempel opp av vannet, i meter i sekundet
 const STEER = 0.15;           // så mye av styrespaken virker i lufta når du alt er på vei mot en sopp
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
@@ -425,8 +426,8 @@ export class Game {
       }
       if (source.handedness === 'left' || source.handedness === 'right') this.gripping[source.handedness === 'left' ? 'L' : 'R'] = Boolean(pad.buttons[1]?.pressed);
       if (source.handedness === 'left' || source.handedness === 'right') this.cling(source.handedness === 'left' ? 'L' : 'R', Boolean(pad.buttons[0]?.pressed));
-      // B og Y er lyset, men Y lader når du har pistolen. A bruker en evne, og X bytter evne.
-      const names = [[4, source.handedness === 'left' ? 'pressNext' : 'pressUse'], [5, source.handedness === 'left' && this.pressLoad ? 'pressLoad' : 'pressLight'], ...(source.handedness === 'left' ? [[0, 'pressFire'], [3, 'pressSwap']] : [])];
+      // Høyre: A bruker en evne, B hopper, og et trykk på stikka er lyset. Venstre: X bytter evne, og Y er lyset, men lader når du har pistolen.
+      const names = source.handedness === 'left' ? [[4, 'pressNext'], [5, this.pressLoad ? 'pressLoad' : 'pressLight'], [0, 'pressFire'], [3, 'pressSwap']] : [[4, 'pressUse'], [5, 'pressJump'], [3, 'pressLight']];
       for (const [button, press] of names) {
         const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging.L);
         const key = `${press}-${source.handedness}`;
@@ -435,6 +436,13 @@ export class Game {
         this[key] = pressed;
       }
     }
+  }
+
+  // Hoppeknappen i brillene. Trykker du like før du lander, hopper du når du er nede. Kapittelet kan ha sitt eget hopp.
+  pressJump() {
+    if (this.light || this.asleep || this.scare || this.stuck || (this.trip && !this.trip.free)) return;
+    if (this.quest?.chapter?.pressJump) { this.quest.chapter.pressJump(); return; }
+    this.jumping = JUMPS;
   }
 
   // Avtrekkeren holder deg også fast, men bare når hånden alt er inntil noe du kan klatre i idet du trykker. Ellers er den til våpenet.
@@ -1132,9 +1140,10 @@ export class Game {
       const pull = this.arms.update(delta, this.bane, {
         palms, eyes: this.camera.position, matrix: this.body.matrixWorld, turn: this.body.rotation.y, head: this.head,
         look: this.forward, low: this.low, standing: this.standing,
-        squeeze: { L: (this.gripping.L || this.clinging.L) && !this.laden('L'), R: (this.gripping.R || this.clinging.R) && !this.laden('R') }, surface: swimming ? surface : null, busy: move.lengthSq() > 0, base: this.baseAt(this.head.x, this.head.z),
+        squeeze: { L: (this.gripping.L || this.clinging.L) && !this.laden('L'), R: (this.gripping.R || this.clinging.R) && !this.laden('R') }, surface: swimming ? surface : null, busy: move.lengthSq() > 0, base: this.baseAt(this.head.x, this.head.z), jump: this.jumping > 0,
         grounded: !swimming && this.low <= this.baseAt(this.head.x, this.head.z) + 0.04,
       });
+      this.jumping = this.arms.leapt ? 0 : Math.max(0, (this.jumping ?? 0) - delta);
       this.buzz();
       dx += pull.x;
       dz += pull.z;

@@ -369,6 +369,8 @@ export class BeAThing {
 
   pressNext() { if (this.plan.you !== 'hide') return false; if (this.game.inVR) this.tease(); return true; }
 
+  pressJump() { this.hop(); }
+
   pressSwing() { this.hop(); return Boolean(this.thing); }
 
   hop() { if (this.thing && ['gjem', 'leter'].includes(this.state)) this.steering.jump(); }
