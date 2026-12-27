@@ -229,7 +229,16 @@ function stairs() {
   const { x, z } = TOWER;
   for (const [n, s] of STAIRS.entries()) {
     planks(wood, s, 900 + n * 7, { board: 0.34, thick: 0.09, tone: 1.1 });
-    if (s.landing) continue;
+    if (s.landing) { // rekkverk på de to sidene som vender ut
+      const [a, b] = [s.x0 < x ? s.x0 : s.x1, s.z0 < z ? s.z0 : s.z1];
+      const [c, d] = [s.x0 < x ? s.x1 : s.x0, s.z0 < z ? s.z1 : s.z0];
+      for (const [p, q] of [[[a, d], [a, b]], [[a, b], [c, b]]]) {
+        rope(wood, [p[0], s.h0 + 0.84, p[1]], [q[0], s.h0 + 0.84, q[1]], 0.05, 0.026, 6);
+        wood.rod([p[0], s.h0 + 0.42, p[1]], [q[0], s.h0 + 0.42, q[1]], 0.03, [0.9, 0.72, 0.5], 5);
+      }
+      wood.rod([a, s.h0 - 0.1, b], [a, s.h0 + 0.95, b], 0.055, [1.15, 0.94, 0.68], 6);
+      continue;
+    }
     const across = s.along === 'x';
     for (const k of [0, 1]) {
       const [p, q] = across ? [[s.x0, s.h0, k ? s.z1 : s.z0], [s.x1, s.h1, k ? s.z1 : s.z0]] : [[k ? s.x1 : s.x0, s.h0, s.z0], [k ? s.x1 : s.x0, s.h1, s.z1]];
@@ -239,12 +248,13 @@ function stairs() {
       for (let i = 0; i <= 4; i++) { const at = p.map((v, j) => v + (q[j] - v) * (i / 4)); wood.rod(up(at, -0.1), up(at, 0.86), 0.04, [1.15, 0.94, 0.68], 5); }
     }
   }
-  // Løvet står aldri inn over trinnene, for da ser du ikke hvor trappa går videre.
+  // Løvet står aldri inn over trinnene, og ved avsatsene er det åpent i øyehøyde, så du ser hvor trappa svinger.
+  const crowds = (px, y, pz, size) => STAIRS.some((s) => y > Math.min(s.h0, s.h1) - size && y < Math.max(s.h0, s.h1) + 2 + 0.6 * size
+    && Math.hypot(Math.max(s.x0 - px, 0, px - s.x1), Math.max(s.z0 - pz, 0, pz - s.z1)) < size * 1.2 + (s.landing ? 1.6 : 0.1));
   const clear = (a, out, y, dz, size) => {
-    for (; out < 12; out += 0.3) {
+    for (; out < 15; out += 0.3) {
       const [px, pz] = [x + 0.8 + Math.sin(a) * out, z + dz + Math.cos(a) * out];
-      const near = STAIRS.some((s) => y > Math.min(s.h0, s.h1) - 0.6 && y < Math.max(s.h0, s.h1) + 2.6 && Math.hypot(Math.max(s.x0 - px, 0, px - s.x1), Math.max(s.z0 - pz, 0, pz - s.z1)) < size * 0.8);
-      if (!near) break;
+      if (!crowds(px, y, pz, size)) break;
     }
     return out;
   };
@@ -254,6 +264,7 @@ function stairs() {
     const thick = 1 - Math.min(1, Math.abs(y - RISE) / 4);
     const out = i % 4 === 0 ? 1.6 + 0.9 * roll(i) : clear(a, 6.3 + 1.7 * roll(i * 3), y, 0.6, 1.9);
     const at = [x + 0.8 + Math.sin(a) * out, y, z + 0.6 + Math.cos(a) * out];
+    if (out < 3 && crowds(...at, 0.7)) continue;
     if (at[2] < 52 && Math.abs(at[0] - x) < 2.4 && y < 27) continue; // over planken er det åpent
     bush(green, at, out < 3 ? 0.7 : 1.9, 5 + Math.round(4 * thick), 8000 + i * 11, 0.9, GREENS[i % 5].map((v, k) => v * LIFT[k] * 0.95));
   }
@@ -271,9 +282,9 @@ function stairs() {
     const px = E1 - (E1 - W1) * s;
     const foot = low + (high - low) * s;
     const over = i % 3 === 2; // taket er borte det siste stykket, så det åpner seg
-    if (over && s > 0.62) continue;
+    if (s < 0.12 || (over && s > 0.62)) continue;
     if (!over && s > 0.6 && !(i % 2)) continue; // ved det øverste trinnet ser du rett inn på dekket
-    const at = over ? [px, foot + 1.75 + 0.5 * roll(i), 61.5 + 1.4 * (roll(i * 3) - 0.5)] : [px, Math.min(DECKS[1][4] + 0.25 * roll(i * 9), foot + 0.3 + (1.15 - 0.85 * Math.min(1, s * 1.6)) * roll(i * 7)), 61.5 + (i % 2 ? 1 : -1) * (1.12 + 0.35 * roll(i * 5))];
+    const at = over ? [px, foot + 2.5 + 0.5 * roll(i), 61.5 + 1.4 * (roll(i * 3) - 0.5)] : [px, Math.min(DECKS[1][4] + 0.25 * roll(i * 9), foot + 0.3 + (1.15 - 0.85 * Math.min(1, s * 1.6)) * roll(i * 7)), 61.5 + (i % 2 ? 1 : -1) * (1.5 + 0.45 * roll(i * 5))];
     bush(green, at, over ? 0.95 : 0.85, 5, 12000 + i * 11, 0.95, warm(i * 13, i * 7, i));
   }
   return { wood, green };

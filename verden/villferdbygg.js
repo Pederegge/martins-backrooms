@@ -29,14 +29,14 @@ function tower(of) {
   for (let k = 0; k < 11; k++) {
     const a = 0.25 + (k * 2.4) % 2.65;           // bare på landsiden
     const y = k < 5 ? 9 + k * 2.3 : high + 4.6 + 2.6 * roll(k);
-    const far = 2.4 + 2.2 * roll(k * 3);
+    const far = k < 5 ? 2.4 + 2.2 * roll(k * 3) : 1.5; // høyere oppe går trappa rundt stammen, og der er kronen liten så du ser den. Resten av løvet er i toppbygg.js
     const to = [x + Math.cos(a) * far, y, z + Math.sin(a) * far];
     if (k < 5 && Math.hypot(to[0] - 58.9, to[2] - 60.9) < 2.4) continue; // lianen skal ha plass
     bark.rod([x, y - 1.8, z], to, 0.2, BARK, 6);
-    bush(green, to, k < 5 ? 2 : 3.6, k < 5 ? 6 : 13, k * 17 + 4100, 0.95);
+    bush(green, to, k < 5 ? 2 : 1.1, k < 5 ? 6 : 8, k * 17 + 4100, 0.95);
   }
-  for (const s of [-1, 1]) bush(green, [x + s * 3, high + 6.2, z - 1.5], 3, 9, 4400 + s, 1);
-  bush(green, [x, top + 0.6, z], 4, 13, 4470, 1);
+  for (const s of [-1, 1]) bush(green, [x + s * 1.4, high + 6.2, z - 0.8], 1.1, 7, 4400 + s, 1);
+  bush(green, [x, top + 0.6, z], 1.7, 9, 4470, 1);
   // Stag under dekkene, og bjelken planken hviler på.
   for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bark.rod([x + a * r * 0.5, high - 3.6, z + b * r * 0.5], [x + a * 3.6, high - 0.2, z + b * 3.6 + 0.5], 0.17, BARK, 5);
   for (const a of [-1, 1]) bark.rod([x + a * 0.7, low - 2.4, z + r * 0.6], [57.6 + a * 2.6, low - 0.2, 61.6], 0.15, BARK, 5);
