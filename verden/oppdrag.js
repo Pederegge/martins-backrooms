@@ -872,6 +872,7 @@ export class Quest {
     }
     // Romvesenene har dere, eller dere er i lufta over arenaen. Da går bare det videre.
     if (['holdt', 'kast'].includes(game.trip?.kind)) { this.friends?.update(delta); this.chapter?.update(delta); }
+    if (game.trip?.kind === 'portal' && !this.finale && !this.between) this.fight?.headsman?.wait(); // det blir lyst
     if (game.trip || game.scare) return;
     if (this.between) { this.tell(); return; }
     // Først når himmelen skifter farge, og så rett før det blir farlig.
@@ -1265,6 +1266,7 @@ export class Quest {
     }
     if (this.seized?.flees) return { tension: 0.9, hunted: true };
     if (game.light) return { tension: 0, hunted: false };
+    if (this.fight?.headsman?.mood) return this.fight.headsman.mood;
     if (this.bane.sea) { // i havet er det stille til en ål jager deg
       const dread = Math.max(0, ...(game.eels ?? []).filter((e) => e.hunting).map((e) => e.dread));
       return { tension: dread, hunted: dread > 0.3 };

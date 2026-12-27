@@ -91,7 +91,7 @@ export class FightGame extends ScareGame {
   }
 
   pressUse() {
-    if (this.light || this.scare || this.trip) return;
+    if (this.light || this.scare || this.trip || this.quest?.fight?.headsman?.press()) return;
     if (this.quest?.chapter?.pressUse) { this.quest.chapter.pressUse(); return; }
     const id = this.skills.use();
     if (!id) { this.cast?.act(); return; }
@@ -173,6 +173,15 @@ export class FightGame extends ScareGame {
   gainSword() {
     this.sword.owned = true;
     this.sword.stone = null;
+  }
+
+  // Du har nettopp fått det.
+  wonSword() {
+    this.gainSword();
+    this.sword.flash = 1;
+    this.flat('etenn', 1);
+    this.show('sjokk');
+    this.say?.(this.inVR ? 'Swing it hard!' : 'Press E to swing', 5);
   }
 
   // En del til sverdet. Det blir lengre, slår hardere og får ett lyn til.
@@ -923,13 +932,14 @@ export class FightGame extends ScareGame {
 
   // Tastene som bare gjelder kampen.
   press(code) {
+    if (code === 'KeyA' && !this.light && !this.trip) this.quest?.fight?.headsman?.press();
     if (code === 'KeyT') this.pressed = !this.banner?.toss() && !this.launcher?.press();
     if (code === 'KeyB') this.pressSwap();
     if (code === 'KeyZ' && this.blaster.root.visible) this.blaster.reload();
   }
 
   // På skjermen slår du med E, og med museknappen når du ikke har noe å skyte med.
-  pressSwing() { if (this.quest?.chapter?.pressSwing?.()) return; if (this.launcher?.owned) { this.launching = true; return; } if (!this.laidDown && !this.light && !this.scare && !this.trip && !this.kite.push()) this.sword.slash(); }
+  pressSwing() { if (this.quest?.chapter?.pressSwing?.() || (!this.light && !this.trip && this.quest?.fight?.headsman?.press())) return; if (this.launcher?.owned) { this.launching = true; return; } if (!this.laidDown && !this.light && !this.scare && !this.trip && !this.kite.push()) this.sword.slash(); }
 
   // Slipper fiender opp av bakken. kinds er slagene som er med, og de brukes etter tur. Høyst tre er oppe samtidig.
   // most er hvor mange som kan være oppe samtidig.
@@ -958,19 +968,14 @@ export class FightGame extends ScareGame {
     const was = sword.end?.clone(); // der tuppen var i forrige bilde
     if (dazed > 0 && !this.dazed && (sword.owned || this.blaster.owned)) { sword.flash = 1; this.flat('etenn', 0.45, 1.15); this.shudder(0.4, 60); } // klar igjen
     this.shoot(delta, hands);
-    if (sword.pull(delta, this.inVR ? hands : null, this.head) === 'opp') {
-      this.gainSword();
-      this.flat('etenn', 1);
-      this.show('sjokk');
-      this.say?.(this.inVR ? 'Swing it hard!' : 'Press E to swing', 5);
-    }
+    if (sword.pull(delta, this.inVR ? hands : null, this.head) === 'opp') this.wonSword();
     const { lobby } = this.quest ?? {};
     lobby?.hammer?.carry(delta, hands, this.camera, !this.scare && !this.trip && lobby.where() !== 'ute');
     lobby?.toys?.carry(delta, hands, this.camera, !this.scare && !this.trip && lobby.where() === 'lobby');
     this.banner?.carry(delta, hands, this.camera, !this.scare && !this.trip);
     this.launcher?.update(delta, hands, { clicked: Boolean(this.launching), grip: this.gripping.R, busy: this.dazed > 0 });
     this.launching = false;
-    if (sword.stone) return;
+    if (sword.stone || sword.taken) return;
     const hand = this.inVR && !this.laidDown && !this.racking ? hands.R : null;
     sword.carry(delta, hand, (this.inVR && !hand) || this.laidDown ? null : this.camera, Math.sqrt(this.big));
     this.quest?.chapter?.armed?.(delta, hands, this.camera);

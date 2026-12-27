@@ -41,6 +41,7 @@ export class Sword {
     this.root.visible = false;
     this.owned = false;
     this.power = 0;
+    this.taken = null;   // der det er når en annen holder det: { position, quaternion, size, glow }
     this.stone = null;   // stedet det står i vannet, i meter
     this.dead = false;   // du har fått støt, og bladet er slukket et øyeblikk
     this.reset();
@@ -81,8 +82,15 @@ export class Sword {
 
   // Svarer med «opp» i det øyeblikket sverdet løsner fra vannet.
   pull(delta, hands, head) {
-    const { stone, root } = this;
-    root.visible = Boolean(stone);
+    const { stone, root, taken } = this;
+    root.visible = Boolean(stone || taken);
+    if (taken) { // noen andre holder det, se verden/boddel.js
+      root.position.copy(taken.position);
+      root.quaternion.copy(taken.quaternion);
+      root.scale.setScalar(taken.size);
+      this.model.update(delta, taken.glow, taken.glow);
+      return null;
+    }
     if (!stone) return null;
     root.quaternion.setFromAxisAngle(a.set(1, 0, 0), Math.PI); // bladet peker ned i vannet
     const grip = Object.values(hands ?? {}).find((h) => h.position.distanceTo(b.copy(stone).setY(stone.y + 0.55 + this.raised)) < REACH * (this.held === null ? 1 : 2));

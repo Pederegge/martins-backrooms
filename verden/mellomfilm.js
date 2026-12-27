@@ -13,7 +13,7 @@ import { Figure } from '../monstre/figur.js';
 
 // Der alle står når bøddelen venter, i filmen og i scenen etterpå.
 export const BLOCK = { you: { x: 33, z: 45 }, headsman: { x: 33, z: 40.3 }, pip: { x: 33.4, z: 42.1 }, bo: { x: 31.2, z: 43 } };
-const loadHeadsman = () => loadGuards().then(({ f: file }) => ({ file, size: 1.6 })); // en vakt til den ordentlige figuren er ferdig
+export const loadHeadsman = () => loadGuards().then(({ f: file }) => ({ file, size: 1.6 })); // en vakt til den ordentlige figuren er ferdig
 const PATIENCE = 5; // så lenge ventes det på apene
 const STEP = 60 / 84; // vaktene går i takt med marsjen, se innmarsj i tema.js
 

@@ -188,7 +188,7 @@ export class Score {
       this.shining = lobby ? 0.85 : only === 'hjem' ? 0.7 : 0;
       this.beat(delta, lobby ? 'lobby' : null, 0, { level: LOBBY * quiet });
       for (const name of this.voices.keys()) if (name !== only) this.fade(name, 0, 2);
-      if (!lobby) this.fade(only, only === 'hjem' ? 0.9 : 0.6, only === 'hjem' ? 1.5 : 4);
+      if (!lobby && only !== 'stille') this.fade(only, only === 'hjem' ? 0.9 : 0.6, only === 'hjem' ? 1.5 : 4);
       return false;
     }
     for (const name of this.voices.keys()) if (![...this.themes, ...HUNTS, 'sol', 'puls'].includes(name)) this.fade(name, 0, 3);
