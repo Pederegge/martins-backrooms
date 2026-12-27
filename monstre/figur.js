@@ -5,7 +5,7 @@ import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { CELL } from '../verden/bane.js';
 import { FILM, shared } from '../verden/flater.js';
 import { Sway } from './fjaer.js';
-import { EYE, FACE, livingEye, livingMouth, mouthOf } from './liv.js';
+import { EYE, FACE, livingEye, livingMouth, lidOf, mouthOf } from './liv.js';
 import { chosenApe } from './valgt.js';
 import { ink, toon } from './strek.js';
 import { sew } from './sy.js';
@@ -118,8 +118,14 @@ export function litMaterial(from, common, extra = null) {
         // Med uFront på 1 tegnes figuren foran alt annet, men skygger fortsatt riktig for seg selv.
         gl_Position.z = mix(gl_Position.z, gl_Position.z * 0.05 - gl_Position.w * 0.95, uFront);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `${FILM}\n#include <common>\nuniform vec3 uShade;\nuniform vec3 uFlesh;\nuniform float uDried;\nuniform float uFade;\nvarying vec3 vSpot;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uKey[2];\nuniform vec3 uKeyAt[2];\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nuniform sampler2D uNoise;\nuniform float uFine;\nuniform float uSkin;\nuniform float uPlush;\nuniform float uFur;\nuniform float uRim;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;\nvarying float vHead;`)
+      .replace('#include <common>', `${FILM}\n#include <common>\nuniform vec3 uShade;\nuniform vec3 uFlesh;\nuniform float uDried;\nuniform float uFade;\nvarying vec3 vSpot;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uKey[2];\nuniform vec3 uKeyAt[2];\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nuniform sampler2D uNoise;\nuniform float uFine;\nuniform float uSkin;\nuniform float uPlush;\nuniform float uFur;\nuniform float uRim;\nuniform float uMine;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;\nvarying float vHead;`)
       .replace('#include <opaque_fragment>', `
+        // Kroppen din når du er et monster: innsiden av den tegnes aldri, og det som er helt oppi øynene, løser seg opp.
+        if (uMine > 0.0) {
+          if (!gl_FrontFacing) discard;
+          float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          if (length(vView) < uMine * (1.0 + 0.45 * grain)) discard;
+        }
         vec3 wN = normalize(vWn), six = vSix;
         ${SKIN}
         // Pelsen til apene: korte strøk på nært hold, bare der det er pels og ikke hud.
@@ -297,7 +303,7 @@ export function looseHead(figure) {
 }
 
 // Lyset på en figur, og alt annet materialet trenger å vite om den.
-export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uPlush: { value: 0 }, uRim: { value: 0 }, uWrong: { value: 0 }, uFur: { value: 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uRot: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() }, uDress: { value: new THREE.Vector2() }, uDye: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: new THREE.Vector2() } });
+export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uMine: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uPlush: { value: 0 }, uRim: { value: 0 }, uWrong: { value: 0 }, uFur: { value: 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uLid: { value: lidOf() }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uRot: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() }, uDress: { value: new THREE.Vector2() }, uDye: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: new THREE.Vector2() } });
 
 export class Figure {
   // Med own: true får figuren sin egen kopi, så det kan være flere av samme slag i rommet.

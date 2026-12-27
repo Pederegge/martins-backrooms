@@ -1,0 +1,24 @@
+Violin in the music of APEduction
+
+The files fele1, fele2, fele4, fele5, uro-fele1, uro-fele3, fare-fele1, fare-fele3 and jakt-fele1 are short clips
+from the recordings below. They are cut, tuned, filtered and placed in a room.
+The recordings come from the Bach Violin Dataset, https://github.com/salu133445/bach-violin-dataset (commit 36d6874).
+Each folder there has its own LICENSE file, quoted here. The music itself, by J. S. Bach, is in the public domain.
+
+John Garner, Partita No. 1 in B minor, BWV 1002, movements 1, 3 and 6
+Used in: fele1, fele2, fele5, uro-fele1, fare-fele1, jakt-fele1
+First published: https://musopen.org/music/13574-violin-partita-no-1-bwv-1002/
+These recordings are attributed to John Garner and licensed under CC BY 3.0
+(https://creativecommons.org/licenses/by/3.0/).
+
+Ko Donghwi (Team DR), Sonata No. 1 in G minor, BWV 1001
+Used in: uro-fele3, fare-fele3
+First published: https://www.youtube.com/watch?v=tSq3omXWYYc
+This recording is attributed to Team DR and licensed under CC BY 3.0
+(https://creativecommons.org/licenses/by/3.0/).
+
+MinJi Kim, Sonata No. 2 in A minor, BWV 1003, movement 1
+Used in: fele4
+First published: https://www.youtube.com/watch?v=mBsnMk1I7oA
+These recordings are attributed to MinJi Kim and licensed under CC BY 3.0
+(https://creativecommons.org/licenses/by/3.0/).

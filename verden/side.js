@@ -18,14 +18,14 @@ const FAMILY = 'chimps.familie';
 const family = (() => {
   try {
     if (new URLSearchParams(location.search).has('family')) localStorage.setItem(FAMILY, '1');
-    return Boolean(localStorage.getItem(FAMILY) ?? localStorage.getItem('chimps.maaler.paa') ?? localStorage.getItem('martins-backrooms.sistekode'));
+    return Boolean(localStorage.getItem(FAMILY) ?? localStorage.getItem('chimps.maaler.paa') ?? localStorage.getItem('apeduction.sistekode'));
   } catch { return false; }
 })();
 
-const LAST_ROOM = 'martins-backrooms.siste';
-const LAST_CODE = 'martins-backrooms.sistekode';
-const LAST_MAP = 'martins-backrooms.kartet'; // utgaven av Martins kart som sist ble vist her
-const CHOSEN = 'martins-backrooms.valgt'; // 'kart' eller 'eget', det som ble brukt sist
+const LAST_ROOM = 'apeduction.siste';
+const LAST_CODE = 'apeduction.sistekode';
+const LAST_MAP = 'apeduction.kartet'; // utgaven av Martins kart som sist ble vist her
+const CHOSEN = 'apeduction.valgt'; // 'kart' eller 'eget', det som ble brukt sist
 const METER = 'chimps.maaler.paa'; // finnes bare når måleren er på
 const AWAY = 60_000;
 const $ = (id) => document.getElementById(id);

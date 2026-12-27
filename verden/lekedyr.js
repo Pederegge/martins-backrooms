@@ -1,16 +1,20 @@
-// Monstrene du setter ut i Sandbox. De er enten snille og rusler rundt, eller sultne og løper etter deg. Ingen av dem gir skremmer eller tar liv.
+// Monstrene du setter ut i Sandbox. De er enten snille og rusler rundt, eller sultne og løper etter deg. De sultne slipper deg igjen, og de som er satt til DEADLY, dreper deg.
 // Med venner over nett styrer lederen dem, og hos de andre går de samme stedene.
 import * as THREE from 'three';
 import { isFree } from './figurer.js';
 import { nameOf } from './slagene.js';
+import { pick } from './valg.js';
 
 export const MOST = 3;
 const SPEAKS = 0.12; // sekunder mellom hver gang vi sier hvor de er
 const REST = 3;      // sekunder et monster som tok deg, holder seg unna
+const FULL = 7;      // og etter at det drepte deg. Da er du tilbake et annet sted
+export const MOODS = ['friendly', 'hungry', 'deadly'];
 // De som passer på en bane der man går rundt, i den rekkefølgen de vises. Bossene er for store.
-const ALL = ['vanlig', 'liten', 'stor', 'mutant', 'sagmann', 'sag', 'kriger', 'skjold', 'kryper', 'hornet', 'kjempe'];
+const ALL = ['vanlig', 'liten', 'stor', 'mutant', 'sagmann', 'sag', 'kriger', 'skjold', 'kryper', 'hornet', 'spytter', 'kjempe'];
 export const kinds = () => ALL.filter(isFree).map((id) => ({ id, name: nameOf(id) }));
 
+const SPITS = 4.5;   // så langt unna står spytteren
 const EYES = 0.75;   // så høyt over gulvet banen regner med at øynene er
 
 const short = (x) => Math.round(x * 100) / 100;
@@ -20,8 +24,12 @@ const CALM = { at: { x: 0, z: 0, hidden: true, sheltered: true, running: false, 
 
 export class Beasts {
   constructor(range) {
-    Object.assign(this, { range, game: range.game, hungry: false, list: [], known: new Set(['vanlig']), wait: 0, told: false });
+    Object.assign(this, { range, game: range.game, mood: pick('sandbox', 'monsters'), list: [], known: new Set(['vanlig']), wait: 0, told: false });
   }
+
+  get hungry() { return this.mood !== 'friendly'; }
+
+  get deadly() { return this.mood === 'deadly'; }
 
   // De lages etter kapittelet. Her er de våkne om dagen også.
   wake(m) {
@@ -42,7 +50,7 @@ export class Beasts {
     return true;
   }
 
-  async rise(kind, at, slot = this.game.monsters.findIndex((m) => !this.list.some((b) => b.monster === m) && m.tip === null)) {
+  async rise(kind, at, slot = this.game.monsters.findIndex((m) => !this.list.some((b) => b.monster === m) && (m.tip === null || m.sunk >= 1))) {
     const monster = this.game.monsters[slot];
     if (!monster || !ALL.includes(kind) || this.list.some((b) => b.slot === slot)) return;
     const beast = { slot, kind, monster, at, goal: null, ready: false };
@@ -73,7 +81,22 @@ export class Beasts {
     };
     const own = Object.getPrototypeOf(hunter);
     hunter.depth = () => from(() => own.depth.call(hunter));
-    hunter.update = (delta, ...rest) => from(() => (net.leads ? own.update.call(hunter, delta, ...rest) : this.walk(beast, delta)));
+    hunter.update = (delta, ...rest) => from(() => {
+      if (!net.leads) return this.walk(beast, delta);
+      this.spaced(beast.monster);
+      return own.update.call(hunter, delta, ...rest);
+    });
+  }
+
+  // Spytteren holder avstand og spytter i stedet for å løpe helt bort til deg.
+  spaced({ kind, hunter }) {
+    if (!kind.spits) return;
+    const near = this.range.fighters.filter((f) => !f.bot && !f.down).sort((a, b) => gap(a.at, hunter) - gap(b.at, hunter))[0];
+    const far = near ? gap(near.at, hunter) : Infinity;
+    hunter.ring = null;
+    if (!this.hungry || hunter.state !== 'jager' || far > SPITS + 2) return;
+    const way = Math.atan2(hunter.x - near.at.x, hunter.z - near.at.z);
+    hunter.ring = { x: near.at.x + Math.sin(way) * SPITS, z: near.at.z + Math.cos(way) * SPITS };
   }
 
   drop(beast, quick = true) {
@@ -91,7 +114,7 @@ export class Beasts {
   aim(monster) {
     if (!this.hungry) return CALM;
     const { range } = this;
-    const near = range.fighters.filter((f) => !f.bot && !f.down).sort((a, b) => gap(a.at, monster.hunter) - gap(b.at, monster.hunter))[0];
+    const near = range.fighters.filter((f) => !f.bot && !f.down && !(f.pal?.unseen > range.clock)).sort((a, b) => gap(a.at, monster.hunter) - gap(b.at, monster.hunter))[0];
     if (!near || (Math.abs(near.low - monster.hunter.y) > 1.2 && gap(near.at, monster.hunter) < 3)) return CALM; // den når deg ikke fra etasjen under
     if (near.id === 'you') return null;
     return { at: { ...near.at, hidden: false, sheltered: false, running: true, lifted: false }, eye: near.chest, hit: () => { this.rest(monster, near.at); range.net.tell('tatt', { i: this.list.find((b) => b.monster === monster)?.slot }, near.pal.seat); } };
@@ -99,11 +122,12 @@ export class Beasts {
 
   rest(monster, from = monster.hunter) {
     monster.shove(from.x, from.z, 1.2);
-    monster.hunter.stun = Math.max(monster.hunter.stun, REST);
+    monster.hunter.stun = Math.max(monster.hunter.stun, this.deadly ? FULL : REST);
   }
 
   update(delta) {
     const { net } = this.range;
+    if (this.game.scare) return; // et av dem har deg nå
     for (const b of [...this.list]) {
       const { monster } = b;
       if (!b.ready) continue;
@@ -115,6 +139,7 @@ export class Beasts {
         continue;
       }
       monster.root.visible = true;
+      if (monster.kind.shoots && (!this.hungry || this.game.skills.active('usynlig'))) Object.assign(monster, { reload: Math.max(monster.reload, 2), full: 0 }); // snille monstre spytter ikke
       b.at = { x: monster.hunter.x, z: monster.hunter.z };
       monster.prey = net.leads ? this.aim(monster) : CALM;
     }
@@ -151,7 +176,7 @@ export class Beasts {
   }
 
   follow(d) {
-    if (!Array.isArray(d.l)) return;
+    if (!Array.isArray(d.l) || this.game.scare) return;
     const seen = new Set();
     for (const [slot, kind, x, z, turn, chases, y = 0] of d.l.slice(0, MOST)) {
       if (![x, z, turn, y].every(Number.isFinite) || !this.game.monsters[slot]) continue;
@@ -163,6 +188,11 @@ export class Beasts {
       else b.goal = { x, y, z, turn, chases: chases === 1 };
     }
     for (const b of [...this.list]) if (!seen.has(b.slot) && b.ready) { this.game.fell(b.monster, null, false); b.monster.away = Infinity; this.drop(b, false); }
+  }
+
+  // Du er drept og tilbake. Alle monstrene er der de var.
+  again() {
+    for (const { monster, ready } of this.list) if (ready) { monster.settle(); monster.sunk = 0; monster.root.visible = true; monster.show(); }
   }
 
   dispose() {

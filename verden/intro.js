@@ -7,6 +7,7 @@ import { SkipHint } from './hopp.js';
 import { LENGTH, Operation } from './inngrep.js';
 import { Jungle, LOG, START, STUMP, jungleMap, restJungle, roarAt, wood } from './jungel.js';
 import { isNew, swapTrips, wasHome } from './lagret.js';
+import { HealthNote, warned } from './helsevarsel.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, earth, restSpace, shader } from './kosmos.js';
 import { Leaders, friends } from './leder.js';
@@ -79,7 +80,8 @@ export class Intro extends Film {
       this.company();
       game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
       this.titled = new Title(game, this.group);
-      this.choices = new StartMenu(game, this.group, { played: this.skippable, hurry: () => this.titled.skip(), pick: (what, trip) => this.pick(what, trip) });
+      this.titled.root.visible = warned();
+      this.choices = warned() ? this.menu() : new HealthNote(game, this.group);
       this.gather();
       game.trip.free = false;
     } else {
@@ -210,8 +212,22 @@ export class Intro extends Film {
     this.room.visible = false;
   }
 
+  menu() { return new StartMenu(this.game, this.group, { played: this.skippable, hurry: () => this.titled.skip(), pick: (what, trip) => this.pick(what, trip) }); }
+
+  // Helsevarselet, bare aller første gang. Logoen begynner når det er lukket.
+  warns(delta) {
+    this.follow(delta);
+    this.choices.update(delta);
+    if (this.choices.open) return;
+    this.choices.dispose();
+    this.choices = this.menu();
+    this.titled.root.visible = true;
+    this.loose = false; // knappen som lukket varselet, skal ikke hoppe over logoen
+  }
+
   // Logoen først, og så menyen ved siden av den. Når du har valgt en ny tur, glir bladene til side, og du er ved pytten.
   opens(delta) {
+    if (this.choices instanceof HealthNote) { this.warns(delta); return; }
     const { game, titled, choices } = this;
     const down = padsDown(game); // knappen som startet spillet, kan være nede ennå
     if (down && this.loose) titled.skip();

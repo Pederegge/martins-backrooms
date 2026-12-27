@@ -96,6 +96,11 @@ export class FightGame extends ScareGame {
     const id = this.skills.use();
     if (!id) { this.cast?.act(); return; }
     this.powers?.did('bruk');
+    this.castPower(id);
+  }
+
+  // Det evnen gjør i det den slås på.
+  castPower(id) {
     this.flat('evne', 0.5);
     this.show(id);
     const near = this.monsters.filter((m) => m.root.visible && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < 12);
@@ -389,6 +394,7 @@ export class FightGame extends ScareGame {
 
   // Bytter mellom plasma, ild, strøm og syre.
   pressSwap() {
+    if (this.quest?.chapter?.pressSwap?.()) return;
     if (!this.blaster.root.visible || this.light || this.scare || this.trip) return;
     if (!this.blaster.swap()) { this.flat('klikk', 0.3, 0.8); return; }
     const { loaded } = this.blaster;
@@ -541,8 +547,15 @@ export class FightGame extends ScareGame {
     this.fired(this.blaster.fire(this.aim));
   }
 
-  // Et trykk på høyre stikke lader pistolen.
+  // Den andre evnen når du er et monster. Svarer nei når du ikke er det.
+  second() {
+    if (this.light || this.scare || this.trip) return false;
+    return Boolean(this.quest?.chapter?.second?.() || this.cast?.second());
+  }
+
+  // Et trykk på høyre stikke lader pistolen, om du ikke er et monster.
   pressLoad() {
+    if (this.second()) return;
     if (!this.light && this.blaster.root.visible && !this.scare && !this.trip) this.blaster.reload();
   }
 
@@ -835,6 +848,14 @@ export class FightGame extends ScareGame {
     }
   }
 
+  // Fyllet som spruter når bamsen klemmer noe i stykker: lyse dotter som daler.
+  fluff(at) {
+    this.motes.burst(40, this.bane.groundAt?.(at.x, at.z) ?? 0, (d) => {
+      d.at.copy(at);
+      d.speed.set(Math.random() - 0.5, 0.5 * Math.random() + 0.2, Math.random() - 0.5).multiplyScalar(3.4);
+    });
+  }
+
   spark(at, count) {
     this.sparks.burst(count, this.bane.groundAt?.(at.x, at.z) ?? 0, (d) => {
       d.at.copy(at);
@@ -935,7 +956,7 @@ export class FightGame extends ScareGame {
     if (code === 'KeyA' && !this.light && !this.trip) this.quest?.fight?.headsman?.press();
     if (code === 'KeyT') this.pressed = !this.banner?.toss() && !this.launcher?.press();
     if (code === 'KeyB') this.pressSwap();
-    if (code === 'KeyZ' && this.blaster.root.visible) this.blaster.reload();
+    if (code === 'KeyZ' && !this.second() && this.blaster.root.visible) this.blaster.reload();
   }
 
   // På skjermen slår du med E, og med museknappen når du ikke har noe å skyte med.

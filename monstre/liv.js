@@ -6,12 +6,14 @@ export const EYE = 'Øye'; // materialet på øynene. Bildet på det er bare iri
 
 const DEPTH = 0.13;         // hvor dypt inne i øyet irisen ligger
 const [SMALL, OPENS] = [0.5, 1.25]; // hvor mye irisen krymper av redsel, og hvor høy munnen er når den er helt åpen, i halve munnbredder
-const LID = 'vec3(0.86, 0.60, 0.46)';
+// Fargen på øyelokkene. De som er mørke i ansiktet, har mørke lokk.
+const LIDS = { gibbon: [0.105, 0.070, 0.085], orang: [0.50, 0.23, 0.16], brole: [0.20, 0.10, 0.10], tamarin: [0.11, 0.075, 0.105], mandrill: [0.15, 0.10, 0.09] };
+export const lidOf = (name) => new THREE.Vector3(...(LIDS[name] ?? [0.86, 0.60, 0.46]));
 
 // Øyet er en blank kuppel med irisen innenfor. Glansen er festet i forhold til den som ser, så øynene alltid har liv.
 export function livingEye(shader) {
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform float uBlink;\nuniform vec4 uMood;\nuniform vec2 uGaze;\nuniform float uWrong;\nfloat vLid;')
+    .replace('#include <common>', '#include <common>\nuniform float uBlink;\nuniform vec3 uLid;\nuniform vec4 uMood;\nuniform vec2 uGaze;\nuniform float uWrong;\nfloat vLid;')
     .replace('#include <map_fragment>', `
       vec2 e = vec2(vMapUv.x * 2.0 - 1.0, 1.0 - vMapUv.y * 2.0); // opp er opp
       vec3 look = normalize(vView);
@@ -37,7 +39,7 @@ export function livingEye(shader) {
       float soft = fwidth(e.y) * 1.2;
       vLid = max(smoothstep(-soft, soft, e.y - upper), smoothstep(-soft, soft, lower - e.y));
       float lash = smoothstep(0.17, 0.05, abs(e.y - upper - 0.02));
-      diffuseColor.rgb = mix(diffuseColor.rgb, mix(${LID}, vec3(0.05, 0.02, 0.02), lash), vLid);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(uLid, vec3(0.05, 0.02, 0.02), lash), vLid);
       // Kopien har svarte øyne med et lite, bleikt punkt som alltid er rettet mot deg.
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.004), uWrong);
       vLid = max(vLid, uWrong);`)
@@ -53,7 +55,8 @@ export function livingEye(shader) {
 }
 
 // Munnen til apene: [høyde midt på, halve bredden, hvor mye hjørnene er løftet, om den kan åpnes], målt på figuren i meter.
-const MOUTHS = { blaa: [0.653, 0.032, 0.010, 1], anime: [0.636, 0.027, 0.009, 1], baby: [0.647, 0.047, 0.008, 1], loeve: [0.6676, 0.038, 0.010, 1], natt: [0.6424, 0.028, 0.008, 1], r3: [0.655, 0.060, 0.018, 0], r4: [0.6467, 0.030, 0.010, 1], stjerne: [0.660, 0.040, 0.012, 1], kiki: [0.653, 0.032, 0.010, 1], pip: [0.6347, 0.036, 0.009, 1], bo: [0.6417, 0.062, 0.018, 0] };
+const MOUTHS = { blaa: [0.653, 0.032, 0.010, 1], anime: [0.636, 0.027, 0.009, 1], baby: [0.647, 0.047, 0.008, 1], loeve: [0.6676, 0.038, 0.010, 1], natt: [0.6424, 0.028, 0.008, 1], r3: [0.655, 0.060, 0.018, 0], r4: [0.6467, 0.030, 0.010, 1], stjerne: [0.660, 0.040, 0.012, 1], kiki: [0.653, 0.032, 0.010, 1], pip: [0.6347, 0.036, 0.009, 1], bo: [0.6417, 0.062, 0.018, 0],
+  gibbon: [0.656, 0.040, 0.014, 0], orang: [0.6443, 0.060, 0.018, 1], brole: [0.6787, 0.056, 0.015, 0], tamarin: [0.6409, 0.026, 0.007, 1], mandrill: [0.6266, 0.047, 0.017, 1], saki: [0.6473, 0.041, 0.014, 1] };
 export const FACE = 'Pels Hodet'; // materialet på hodet til apene
 export const mouthOf = (name) => new THREE.Vector4(...(MOUTHS[name] ?? MOUTHS.blaa));
 

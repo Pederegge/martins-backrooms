@@ -14,7 +14,7 @@ C.turnO=async(limit=10)=>{ const g=T.game,q=C.island(); if(!C.clear) C.clear=(aw
   const fails=C.stucks.length;
   if(q.what==='bur'&&Math.hypot(q.x-g.head.x,q.z-g.head.z)<0.9){ T.each=()=>{if(T.vr) C.vrHold(c.cage.lock.at); else {T.face(c.cage.lock.at.x,c.cage.lock.at.z,c.cage.lock.at.y);T.keys('Space');}}; await T.run(4,{until:()=>c.cage.freed}); T.each=null;T.keys(); return q.what+' holder '+c.cage.freed; }
   // vent hvis neste to sekunder er farlige
-  if(!c.alarm&&C.careful!==false){ T.each=()=>{T.keys(...(C.crate!==false&&c.owned?['KeyC']:[]));}; const wait=()=>{ const p=C.path(q.x,q.z,null,{cost:C.risk,near:q.near}); C.way=p; if(!p) return true; return p.slice(0,9).every(s=>C.risk(s.x,s.z)<4); }; let n=0; while(!wait()&&n++<12&&!c.alarm) await T.run(0.5); C.stand+=n*0.5; T.each=null; T.keys(); }
+  if(!c.alarm&&C.careful!==false){ T.each=()=>{T.keys(...(C.crate!==false&&c.owned?['KeyC']:[]));}; const wait=()=>{ const p=C.path(q.x,q.z,null,{cost:C.risk,near:q.near}); C.way=p; if(!p) return true; return p.slice(0,9).every(s=>C.risk(s.x,s.z)<4); }; let n=0; while(g.bane.key==='oya'&&!wait()&&n++<12&&!c.alarm) await T.run(0.5); C.stand+=n*0.5; T.each=null; T.keys(); if(g.bane.key!=='oya') return 'videre'; } // porten kan føre deg videre mens du venter
   const r=await C.go(q.x,q.z,{near:q.near,limit:c.alarm?3:1.5,cost:C.risk,until:()=>g.trip});
   return q.what+' '+JSON.stringify(r); };
 C.vrHold=(p)=>{ const g=T.game,d=T.vr.device,h=d.position; const w=g.camera.matrixWorld; const V=g.head.constructor; const v=new V(p.x-g.head.x,p.y-g.head.y,p.z-g.head.z).applyAxisAngle(new V(0,1,0),-g.body.rotation.y); T.vr.move({R:[h.x+v.x,h.y+v.y,h.z+v.z+0.05]}); };

@@ -27,6 +27,7 @@ import { Traces } from './avtrykk.js';
 import { Comfort } from './komfort.js';
 import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
+import { Breath, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Companion, voiceOf } from './folge.js';
 import { card } from './metall.js';
 import { onSetting, setting } from './innstillinger.js';
@@ -327,6 +328,7 @@ export class Game {
     world.use();
     this.scene.add(world.group);
     this.walls = null;
+    await this.breathe(travelling);
     // Lydsystemet må startes av et klikk, og det er nettopp det som har skjedd når vi kommer hit.
     this.context ??= new AudioContext();
     if (!this.asleep || !travelling) this.context.resume();
@@ -340,6 +342,7 @@ export class Game {
       if (solved && t.type === 'portal' && t.locked) this.opened.add(this.nameOf(t));
       if (this.opened.has(this.nameOf(t))) this.showOpen(t);
     }
+    await this.breathe(travelling);
     this.endTrip();
     this.quest.enter(bane);
     this.place(this.quest.chapter?.begins ?? start);
@@ -403,6 +406,8 @@ export class Game {
     // På vei til et nytt kart går løkka videre. Startes den på nytt i brillene, går spillet dobbelt og mister hendene.
     if (!this.travelling) this.renderer.setAnimationLoop(null);
     this.running = false;
+    this.readying?.stop();
+    this.readying = null;
     this.slings = null;
     this.quest?.finale?.dispose();
     if (this.quest) this.quest.finale = null;
@@ -655,6 +660,7 @@ export class Game {
       return;
     }
     this.meter?.begin(now);
+    if (this.readying) { this.prepare(now, delta); return; }
     this.count = (this.count ?? 0) + 1;
     if (now - (this.since ?? 0) > 1000) {
       this.fps = Math.round((this.count * 1000) / (now - (this.since ?? now - 1000)));
@@ -682,6 +688,13 @@ export class Game {
       else this.walls.update(delta, this.head);
     }
     if (this.cold && this.warmed === this.world && !(this.veil.visible && this.veil.material.opacity > 0.95)) { this.cold = false; this.arrivals.search(now); } // midt i spillet: litt om gangen
+    if (this.cold && this.late?.more() && (this.passage.mesh.visible || (this.veil.visible && this.veil.material.opacity > 0.95))) {
+      // Noe lages først når spillet på det nye stedet har begynt. Det gjøres klart på samme måte.
+      this.readying = new Readying(this, this.late);
+      this.late = null;
+      this.prepare(now, 0);
+      return;
+    }
     if (this.cold) this.warm();
     this.screening.update(delta, this.head, this.trip?.kind === 'slutt');
     this.arrivals.update(now);
@@ -699,6 +712,48 @@ export class Game {
     this.meter?.end();
   }
 
+  // Du er i tunnelen, og stedet den fører til, gjøres klart. Spillet der begynner først når det er ferdig.
+  prepare(now, delta) {
+    if (this.trip?.kind === 'kart') this.playTrip(delta);
+    else if (this.passage.mesh.visible) this.passage.update(delta, this.head, 1, 0);
+    this.mist.update(delta, this.head);
+    shared.uTime.value = now / 1000; // klokka tunnelen og tåken går etter
+    this.sharp.update(now, true);
+    // Bare tunnelen eller mørket tegnes. Resten er ikke klart ennå.
+    const { scene, body, camera } = this;
+    const shown = new Set([body, camera, this.passage.mesh, this.mist.mesh, this.veil, this.words, this.note]);
+    const hidden = [scene, body, camera].flatMap((o) => o.children).filter((o) => o.visible && !shown.has(o));
+    for (const o of hidden) o.visible = false;
+    try { this.renderer.render(scene, camera); } finally { for (const o of hidden) o.visible = true; }
+    if (this.readying.update(now) && this.trip?.kind !== 'kart') { // en senere runde
+      this.late = this.readying;
+      this.readying = null;
+    }
+    this.meter?.end();
+  }
+
+  // Holder deg i tunnelen til work er ferdig. Det banen selv har satt i gang, får gå videre etterpå. Svarer med usant når du har gått ut imens.
+  async inTunnel(trip, work) {
+    const { trip: own, veil, words } = this;
+    const [dark, much, told] = [veil.visible, veil.material.opacity, words.visible];
+    this.trip = trip;
+    this.readying = work;
+    await work.done;
+    if (this.readying !== work || this.journey !== trip) return false;
+    this.readying = null;
+    this.endTrip();
+    this.trip = own;
+    veil.visible = dark;
+    veil.material.opacity = much;
+    words.visible = told;
+    return true;
+  }
+
+  // Slipper til ett bilde av tunnelen mens et kart settes opp, så den ikke stopper.
+  async breathe(trip) {
+    if (trip && !(await this.inTunnel(trip, new Breath()))) throw new Error('The game was closed on the way.');
+  }
+
   // Tegner alt i rommet én gang til et lite bilde ingen ser. Da er flater, bilder og figurer klare i skjermkortet,
   // og spillet stopper ikke opp første gang du snur deg eller et monster dukker opp.
   warm() {
@@ -710,23 +765,16 @@ export class Game {
       o.visible = true;
       o.frustumCulled = false;
     });
-    const target = new THREE.WebGLRenderTarget(16, 16);
-    target.texture.colorSpace = renderer.outputColorSpace;
-    target.isXRRenderTarget = true; // samme fargeregning som i brillene, ellers lages programmene på nytt der
-    const { enabled } = renderer.xr;
-    const before = renderer.getRenderTarget();
-    renderer.xr.enabled = false;
-    renderer.setRenderTarget(target);
+    const target = hiddenPicture(renderer);
     this.rehearse?.();
-    renderer.render(scene, this.camera);
-    renderer.setRenderTarget(before);
-    renderer.xr.enabled = enabled;
+    drawHidden(renderer, scene, this.camera, target);
     for (const [o, visible, culled] of changed) {
       o.visible = visible;
       o.frustumCulled = culled;
     }
     if (this.warmed !== this.world) this.pictures.tidy(scene, shared);
     this.warmed = this.world;
+    this.late = null;
     this.arrivals.reset();
     target.dispose();
   }
@@ -913,6 +961,11 @@ export class Game {
     } finally {
       clearTimeout(late);
       if (this.travelling === trip) this.travelling = null;
+    }
+    if (this.running) {
+      const readying = new Readying(this);
+      if (!(await this.inTunnel(trip, readying))) return;
+      this.late = readying;
     }
     // På vei til den neste banen telles det opp i mørket, se regnskap.js. Etterpå er tunnelen borte.
     const { trip: open } = this;

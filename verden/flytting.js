@@ -73,9 +73,15 @@ const STORES = {
   'chimps.innstillinger': last,
   'chimps.nuggets': all,
   'chimps.rekorder': records,
-  'martins-backrooms.gladiator': each(most),
+  'apeduction.gladiator': each(most),
 };
 const LISTS = 'chimps.toppliste';
+
+// Pakker fra før navnebyttet har rekorden i Gladiator under det gamle navnet.
+const renamed = (pack) => {
+  const { 'martins-backrooms.gladiator': old, ...stores } = object(pack?.stores);
+  return old === undefined ? pack : { ...pack, stores: { 'apeduction.gladiator': old, ...stores } };
+};
 
 const get = (key) => { try { return JSON.parse(localStorage.getItem(key)) ?? undefined; } catch { return undefined; } };
 const put = (key, value) => { try { if (value === undefined) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); } catch { /* da huskes det bare på nettet */ } };
@@ -93,6 +99,8 @@ export function gather() {
 // Legger pakken fra nettet inn på brillene. base er pakken begge hadde sist, eller ingenting når man nettopp har logget inn.
 export function merge(there, base) {
   if (there?.v !== 1) return;
+  there = renamed(there);
+  base = renamed(base);
   flush();
   for (const [key, rule] of Object.entries(STORES)) {
     const name = key.replace(/\.test$/, '');

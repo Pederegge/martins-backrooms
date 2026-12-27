@@ -458,7 +458,7 @@ export class Arsenal {
       game.marks.mark('treff', at, { big: 1 });
       game.shudder(0.9, 100, 'R');
       game.sound.from('stot', at.toArray(), { level: 0.9, reach: 6 });
-      range.land(f, 'you', 'sverd', game.head, D.harm.sverd * (sword.force > 1.35 ? 1.3 : 1));
+      range.land(f, 'you', 'sverd', game.head, range.law.harm.sverd * (sword.force > 1.35 ? 1.3 : 1));
     }
   }
 

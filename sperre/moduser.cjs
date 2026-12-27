@@ -11,7 +11,7 @@ go({ vr: true, seed: 9 }, async (s, L) => {
       await s.ev((it) => {
         const g = T.game, p = g.quest.gates.panel, V = g.head.constructor, Q = g.body.quaternion.constructor, h = g.hands().R;
         const spots = { play: [650, p.high - 66], back: [160, p.high - 66] };
-        const [x, y] = spots[it] ?? [it[1] < 0 ? 376 : 938, 176 + it[0] * 122 + 55];
+        const [x, y] = spots[it] ?? [it[1] < 0 ? 376 : 938, 176 + (it[0] + 0.45) * p.row];
         const to = p.mesh.localToWorld(new V((x / 1024 - 0.5) * 1.36, (0.5 - y / 1024) * 1.36, 0)).sub(h.position).normalize();
         const turn = new Q().setFromUnitVectors(h.direction.clone().normalize(), to), b = g.body.getWorldQuaternion(new Q());
         const c = T.vr.device.controllers.right.quaternion, q = b.clone().invert().multiply(turn).multiply(b).multiply(new Q(c.x, c.y, c.z, c.w));

@@ -9,7 +9,7 @@
      Siden henter den vanlige forsiden og bytter ut lagringen med en som bare finnes til siden lukkes.
      Den vanlige turen, poengene og samleboka blir verken lest eller endret. -->
 <script>
-const keep = ['martins-backrooms.forsok', 'martins-backrooms.byttet']; // teller bare nye forsøk på å laste siden, og må huskes for at den ikke skal laste om og om igjen
+const keep = ['apeduction.forsok', 'apeduction.byttet']; // teller bare nye forsøk på å laste siden, og må huskes for at den ikke skal laste om og om igjen
 function memory(real) {
   const kept = new Map();
   const mine = (key) => real && keep.includes(String(key));

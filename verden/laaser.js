@@ -39,7 +39,7 @@ export const FEATS = {
 };
 
 // Det som bare finnes hos noen som har spilt før. Leses før siden rekker å skrive noe selv.
-const TRACES = ['chimps.hjemme', 'chimps.lagret', 'chimps.ettliv', 'chimps.intro-3', 'chimps.rekorder', 'chimps.toppliste', 'chimps.nuggets', 'chimps.poeng', 'martins-backrooms.gladiator'];
+const TRACES = ['chimps.hjemme', 'chimps.lagret', 'chimps.ettliv', 'chimps.intro-3', 'chimps.rekorder', 'chimps.toppliste', 'chimps.nuggets', 'chimps.poeng', 'apeduction.gladiator'];
 
 const lockOf = (key) => (['tennis', 'brawl'].includes(key) ? 'retro' : key); // spillene på TV-en deler lås
 const get = (key) => { try { return localStorage.getItem(key); } catch { return null; } };

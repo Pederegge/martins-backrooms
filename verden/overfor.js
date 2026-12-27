@@ -2,8 +2,8 @@
 // PeerJS hjelper de to maskinene å finne hverandre. Selve rommet går rett mellom dem.
 import { Bane } from './bane.js';
 
-const PREFIX = 'martins-backrooms-rom-';
-const MY_CODE = 'martins-backrooms.kode';
+const PREFIX = 'apeduction-rom-';
+const MY_CODE = 'apeduction.kode';
 
 let library;
 function peerjs() {

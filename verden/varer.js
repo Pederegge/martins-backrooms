@@ -25,7 +25,7 @@ export const GOODS = [
   { id: 'skjelett', slot: 'suit', name: 'Skeleton suit', price: 500 },
   { id: 'ninja', slot: 'suit', name: 'Ninja suit', price: 800 },
   { id: 'romfarer', slot: 'suit', name: 'Space suit', price: 1200 },
-  { id: 'gull', slot: 'suit', name: 'Golden ape', price: 3000 },
+  { id: 'gull', slot: 'suit', name: 'Gold suit', price: 3000 },
 
   // Disse kan ikke kjøpes. book er hvor mange funn du må ha i samleboka i lobbyen, se samlebok.js.
   { id: 'monokkel', slot: 'face', name: 'Gold monocle', book: 15 },

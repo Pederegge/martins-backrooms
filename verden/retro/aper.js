@@ -11,6 +11,12 @@ export const LOOKS = {
   loeve: { colours: ['#2a1008', '#e87a1c', '#ffa53c', '#a84a10', '#f6dcb8', '#dba07c', '#ffc440', '#d8841c'], hat: 'mane' },
   natt: { colours: ['#080c20', '#24489c', '#4a74cc', '#142a68', '#e8ccb4', '#c08c78', '#ffcf3a', '#c98a1c'], hat: 'tuft' },
   stjerne: { colours: ['#140c30', '#6a4cd0', '#a48cf4', '#42289c', '#f6d9c4', '#d89c94', '#ff8ad0', '#b04c98'], hat: 'tuft' },
+  gibbon: { colours: ['#1c2230', '#a4b2c4', '#e4ecf6', '#6c7a90', '#8a7478', '#5c4a54', '#ff7ab0', '#b84078'], hat: 'tuft' },
+  orang: { colours: ['#2a1008', '#e0601c', '#ff9438', '#a03c0c', '#d8a084', '#9c6450', '#4fb04a', '#2b7a45'], hat: '', big: 1.08 },
+  brole: { colours: ['#200808', '#8c2a20', '#e8a43c', '#581410', '#b08078', '#7c5450', '#b06bff', '#6c3cac'], hat: 'tuft' },
+  tamarin: { colours: ['#1c1010', '#b07850', '#fff8ec', '#7c4c30', '#c4a8a8', '#7c6474', '#ff9a2e', '#c06c14'], hat: 'tuft', big: 1.12 },
+  mandrill: { colours: ['#141a08', '#6c7434', '#d8c450', '#444c1c', '#5c8ce8', '#d83028', '#ff4a30', '#a82818'], hat: 'tuft' },
+  saki: { colours: ['#0c0a18', '#3c3658', '#8474c0', '#221e38', '#fff0d0', '#c8a890', '#ffe14a', '#c0a020'], hat: 'mane' },
 };
 export const lookOf = (ape) => LOOKS[ape] ?? LOOKS.blaa;
 

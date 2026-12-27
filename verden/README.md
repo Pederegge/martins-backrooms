@@ -126,7 +126,8 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `sofakrok.js`: sofaen og TV-en i lobbyen. Du tar en kontroller og setter deg, en ape spiller mot deg og en annen ser på, og ellers spiller apene mot hverandre. Mens du sitter, er `game.seated` satt, og knappene går til TV-en.
 - `retro/`: spillene på TV-en. `konsoll.js` er menyen, plassene og poengene, `tennis.js` og `slaass.js` er spillene, `piksler.js` og `aper.js` tegner, og `pipelyd.js` er lyden. Spillene går i faste steg på 1/60 sekund, og spør hver plass om knappene. En plass er en bot, eller noen med `read()`, så en ekte medspiller kan ta plassen til en bot senere. Alt er tegnet og skrevet for dette spillet.
 - `kroker.js`: kjøkkenet og scenen i portalhallen, med mat, trommer og mikrofon. En ny ting å holde er en linje i `PROPS`. `lekenett.js` viser vennene hva du gjør med lekene i lobbyen.
-- `sandkasse.js`: Sandbox, der man velger en bane fra Gun Ape PvP og leker uten klokke og poeng, alene eller med opptil tre venner. `lekeboks.js` er panelet på X (G på skjerm), `lekeplass.js` lekene, og `lekedyr.js` monstrene man setter ut. En ny leke er en linje i `KINDS` i `lekeplass.js`. En ny bane i `duellbaner.js` kommer med av seg selv.
+- `duellregler.js`: reglene i Gun Ape PvP, med tallene i `DUEL` i `lett.js`. Baner med `bubble` i `duellbaner.js` har reglene i `DUEL_BUBBLE`: en boble som tåler treff, ett våpen om gangen og et stort våpen i midten hvert minutt. `duellboble.js` viser boblene. Figuren du er, er bare utseende der.
+- `sandkasse.js`: Sandbox, der man velger en bane fra Gun Ape PvP og leker uten klokke og poeng, alene eller med opptil tre venner. `lekeboks.js` er panelet på X (G på skjerm), `lekeplass.js` lekene, og `lekedyr.js` monstrene man setter ut. En ny leke er en linje i `KINDS` i `lekeplass.js`. En ny bane i `duellbaner.js` kommer med av seg selv. Den grønne portalen fører til den neste banen (`after` i `duellbaner.js`), og fra Endless halls til etasjen under. Valgene, monstrene og vennene blir med.
 - `ett-liv.js`: Ett liv, hele historien uten å dø. Den har ikke lenger noen portal, for Sandbox tok plassen. Rekordene, turen og pokalen til dem som har spilt den, er der fortsatt.
 - `bossjakt.js`: Bossjakt, seks store monstre etter hverandre i arenaen, på tid. Rekkefølgen er `BOSSES` i `lett.js`.
 - `../monstre/skjold.js`: skjoldet til krigeren i den siste bølgen og i Gladiator. Det tar slag forfra til plankene er borte, og er til side når den stikker.
@@ -134,7 +135,8 @@ Rekkefølgen er jungelen, Martins kart, bum-kartet, havet, ruinbyen, stormen, ø
 - `galleri.js`: buegangen øverst i arenaen, med søyler, fakler og folk i åpningene.
 - `skip.js`: ribbene og hologrammene i romskipet. `tanker.js`: tankene, med det vanlige monsteret sovende i væsken.
 - `figurer.js`: alle figurene du kan være, snille og onde. Hvem som er låst til du har møtt dem, hva kroppen kan, hvilke moduser de er med i, og bildene av dem.
-- `garderobe.js`: garderoben i lobbyen og det samme bak speilet, der alle er åpne. Monstre er du bare der inne.
+- `garderobe.js`: garderoben i lobbyen og det samme bak speilet, der alle er åpne. Figuren følger med ut i lobbyen, jungelen og de fleste modusene, også når den er et monster (`GAMES` i `figurer.js`), men ikke i historien.
+- `../monstre/monsterevner.js` og `../monstre/kastevaapen.js`: de to evnene hvert monster har når du er det, og det de kaster (lavakule, stein, nett og spyd).
 - `stil.js` og `leirspeil.js`: det du endrer på deg selv ved leirbålet i jungelen. Listene med farger, mønstre, maling og roller står i `stil.js`, tavla og tvillingen på stubben i `leirspeil.js`, og selve malingen i `../monstre/drakt.js`. Vennene i rommet får det gjennom `sammen.js` og `gjest.js`.
 - `speil.js`: speilene som virker.
 - `trener.js`: lysende hender og noen få ord som viser hvordan man går fort og svømmer. Den tier når man har fått det til én gang. Hendene lages i `viserhender.js`.

@@ -76,8 +76,8 @@ export class Together {
     if (!room.inside) return;
     if (FAMILY && !room.open) allIn();
     const now = performance.now();
-    const { face, hands, buddy, suit } = worn();
-    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit }, style: styled(), beast: game.dressing ?? null });
+    const { face, hands, buddy, suit, trail, blade } = worn();
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, trail, blade }, style: styled(), beast: game.dressing ?? null });
     this.send(now);
     for (const [seat, guest] of this.guests) {
       guest.update(delta, now, game, room.people.get(seat)?.me);
