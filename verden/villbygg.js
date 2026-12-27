@@ -5,13 +5,15 @@ import { loadFoam, FOAM } from './bolger.js';
 import { Shade, leafy, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, butterflies, idol, loadBeasts, pour } from './dyr.js';
 import { finish, sign } from './hemmelig.js';
-import { MOODS, Pile, falling, grit, gritMany, picture, tuftsOfPalm, cards } from './ruinlys.js';
+import { MOODS, Pile, falling, grit, gritMany, picture, skyDome, tuftsOfPalm, cards } from './ruinlys.js';
 import { Terrain } from './terreng.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
 import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
 import { leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildFerd } from './villferdbygg.js';
+import { buildTop } from './toppbygg.js';
+import { shared } from './flater.js';
 
 // Sola står fast mens den er oppe, og månen står et annet sted. Skyggene tegnes på nytt når de bytter, midt i skumringen.
 export const SUN = [-0.55, 0.62, -0.42];
@@ -560,6 +562,8 @@ export async function build(bane, renderer) {
     picture('jungel-blader', { repeat: false, renderer }), picture('bark', { renderer, along: 4 }), picture('hus-gulv', { renderer, along: 4 }), picture('stein-vegg', { renderer, along: 4 }),
     picture('eng-gress', { renderer, along: 4 }), picture('jungel-bunn', { renderer, along: 4 }), picture('sand', { renderer, along: 4 }), picture('palme', { repeat: false, renderer }), loadBeasts(), loadFoam(renderer),
   ]);
+  // Alt på bakken ligger i group, så det kan skjules når du er oppe på toppen. all er begge deler.
+  const all = new THREE.Group();
   const group = new THREE.Group();
   const mats = {
     bark: rich(grit(bark, { pale: 0.25, bright: 3.2, side: THREE.FrontSide }), { relief: 0.05, moss: 0.65, worn: 0.4 }),
@@ -637,7 +641,9 @@ export async function build(bane, renderer) {
   const knot = new THREE.IcosahedronGeometry(0.085, 1);
   knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
-  group.add(bits.mesh);
+  all.add(group, bits.mesh);
+  const top = bane.race ? buildTop(renderer, { mats, leaves, beasts }) : null;
+  if (top) { group.add(top.below); all.add(top.group, top.always); }
   bane.shed = (at, many, wide) => bits.burst(at, many, 0.7, wide);
   const grabbed = (at, sling, hard) => {
     const { game } = bane;
@@ -647,7 +653,7 @@ export async function build(bane, renderer) {
   };
   bane.vines = { grabbed, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
-  Object.assign(bane, { scenery: { course, ferd, mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
+  Object.assign(bane, { scenery: { top, below: group, course, ferd, mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
   let shade = shades.sun;
   bane.shine = (which) => { // bytter mellom sola og månen
     if (which === 'moon' && !shades.moon) { shades.moon = new Shade(renderer, [], middle, MOON, 92); shades.moon.scene = shades.sun.scene; }
@@ -656,7 +662,9 @@ export async function build(bane, renderer) {
   };
   bane.reshade = () => { for (const s of [shades.sun, shades.moon]) if (s) s.drawn = false; shade.use(); };
   bane.castToo = (object) => { shades.sun.scene.add(object); }; // månen bruker de samme tingene
-  const world = await finish(bane, renderer, group, { mood: 'jungeldag', fog: [0.4, 0.42, 0.34], dispose: () => { shades.sun.dispose(); shades.moon?.dispose(); }, update: (delta, head) => {
+  group.add(skyDome(shared.uNoise)); // toppen har sin egen himmel
+  const world = await finish(bane, renderer, all, { sky: false, mood: 'jungeldag', fog: [0.4, 0.42, 0.34], dispose: () => { shades.sun.dispose(); shades.moon?.dispose(); top?.dispose(); }, update: (delta, head) => {
+    if (bane.aloft) return;
     meadow.update(head);
     if (bane.game) parrots.update(delta, bane.game);
     bane.tick?.(delta, head);

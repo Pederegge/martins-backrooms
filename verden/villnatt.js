@@ -55,7 +55,7 @@ export class Nightfall {
     const { group } = chapter;
     group.add(this.lamps, this.gong);
     // Tar nettleseren en pause, settes lyset tilbake etterpå.
-    bane.relight = () => { this.shadow = null; this.light(); };
+    bane.relight = () => { if (bane.aloft) { chapter.top.relight(); return; } this.shadow = null; this.light(); };
     this.light();
   }
 
@@ -68,6 +68,9 @@ export class Nightfall {
 
   // Rett til et steg: 0 er dag, og 6 er begynnelsen på morgenen.
   jump(step) { where = { step, time: 0 }; this.haste = 0; this.hurried = false; this.light(); }
+
+  // Kommer du ned fra toppen, er det like sent her som der.
+  to(step, time) { where = { step, time }; this.haste = 0; this.hurried = false; this.shadow = null; this.light(); }
 
   // Dis mellom trærne, fra 0 til 1. Den kommer og går med UFO-en, og lyset fra strålen gir den farge.
   haze(much) {
@@ -141,6 +144,7 @@ export class Nightfall {
 
   light() {
     const { bane } = this;
+    if (bane.aloft) return; // oppe over løvet er det topp.js som styrer lyset
     const [seconds, a, b, from, to] = DAY[where.step];
     const part = where.time / seconds;
     const smooth = part * part * (3 - 2 * part);

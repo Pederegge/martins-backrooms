@@ -6,8 +6,8 @@ const FIRST = 22;            // sekunder på banen før det første
 const EVERY = [38, 70];      // og mellom dem
 const AWAY = [9, 24];        // så langt unna høres det ut, i meter
 const FAKE = 0.4;            // så ofte er det en kopi på gresset
-const SOUND = { scarf: 'rop-bo', acorn: 'rop-pip', flower: 'rop-kiki', glasses: 'rop-pip' };
-const ALL = ['rop-pip', 'rop-bo', 'rop-kiki'];
+const SOUND = { scarf: 'apeop-bo', acorn: 'apeop-pip', flower: 'apeop-kiki', glasses: 'apeop-pip' };
+const ALL = ['apeop-pip', 'apeop-bo', 'apeop-kiki'];
 
 export class FarCalls {
   constructor(quest) {
@@ -21,9 +21,9 @@ export class FarCalls {
     const { key } = quest.bane;
     if (key === 'bum' && quest.traps.length && Math.random() < FAKE) {
       const h = this.fake ??= quest.traps[Math.floor(Math.random() * quest.traps.length)];
-      return { name: 'rop-bo', at: { x: 2 * h.x + h.w, z: 2 * h.y + h.h }, same: true };
+      return { name: 'apeop-bo', at: { x: 2 * h.x + h.w, z: 2 * h.y + h.h }, same: true };
     }
-    if (key === 'oya') return quest.chapter?.cage?.freed ? null : { name: 'rop-pip', at: quest.chapter?.cage };
+    if (key === 'oya') return quest.chapter?.cage?.freed ? null : { name: 'apeop-pip', at: quest.chapter?.cage };
     const next = quest.traces?.traces.find((t) => SOUND[t.kind] && (!t.found || t.memory));
     return next ? { name: SOUND[next.kind], at: next.mesh.position } : null;
   }
