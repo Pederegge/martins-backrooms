@@ -657,7 +657,7 @@ export class Ride {
     this.running();
     this.sound.atmos.place = 'storm';
     this.attack = { kind: null, wait: 5, side: 1, count: 0, up: 0 };
-    game.say('Hold on, Pip!', 2.5);
+    game.say('Hold on, Kiki!', 2.5);
   }
 
   // --- Fart ---

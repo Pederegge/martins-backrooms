@@ -196,6 +196,7 @@ export class Friends {
     for (const mate of [...this.mates]) {
       if (mate.taken !== undefined) { this.beamed(delta, mate); continue; }
       if (mate.drop) { this.plummet(delta, mate); continue; }
+      if (mate.led) { mate.led(delta); continue; } // noen andre flytter på den, se oykapittel.js
       if (this.ride && this.settle(delta, mate)) continue;
       if (mate.floored) this.nurse(delta, mate);
       mate.update(delta, game.head, this.wish(mate, fighting));
