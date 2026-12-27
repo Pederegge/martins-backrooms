@@ -6,19 +6,21 @@
 // Oppskriften: { "deler": [{ "fil": "opptak.mp4", "fra": 12.5, "til": 21, "midt": 0.5, "fart": 1 }],
 //                "tekst": [{ "fra": 0, "til": 2.5, "ord": "They took my friends.", "hvor": 0.2 }],
 //                "lyd": "spill" | "spor" | "ingen" | "musikk.mp3", "stemmeAv": true, "logo": 1.6 }
-// Er det prat i opptaket, brukes ikke lyden derfra i det hele tatt, heller ikke gjort om. Peder og Martin syntes den omgjorte stemmen var forstyrrende (27.12.2026).
+// Er det prat i opptaket, brukes ikke lyden derfra slik den er. Å gjøre om hele lydsporet ble forstyrrende (Peder og Martin 27.12.2026).
 // Da er "lyd": "spor", og lyden bygges av rene filer fra spillet. Alle tider er på tidslinja:
 //   "musikk": [{ "fil": "a.mp3", "fra": 0, "til": 2.6, "start": 4, "fart": 0.7, "db": -4 }]   start er hvor i fila den begynner
 //   "effekter": [{ "fil": "boing.mp3", "ved": 1.2, "start": 0, "lengde": 0.6, "db": -6 }]
 //   "apelyder": som effekter, men på eget spor, noen få korte lyder
+//   "stemme": [{ "fil": "stor.wav", "ved": 2.7, "start": 4.6, "lengde": 2.3, "ord": "Boom!", "hvor": 0.6 }]   lett forvrengt stemme fra stemme.py, bare når Peder har sagt ja. ord kommer i en boble. Musikk og effekter går ned mens den snakker
 // "utgave": 2 gir lydsporene nye navn, så Premiere ikke blander dem med de gamle.
 // En del kan ha "stille": [[31.2, 33]], tider i opptaket der lyden dempes, for eksempel et banneord eller et navn.
 // Flytter motivet seg: bruk "sikte": [[11, 0.4], [12.5, 0.67]] i stedet for midt. Det er tid i opptaket og hvor i bredden motivet er, og utsnittet følger etter.
 // "bredde": 760 tar med så mange piksler i bredden i stedet for å fylle hele høyden. Resten fylles med samme bilde, uskarpt.
 // Et tredje ord i kommandoen er en mappe der hvert lag legges for seg til Premiere: klippeliste.json, tekst og logo som png, stemme og musikk som wav.
+// Veldig lav "fart", som 0.04, fryser bildet. "logo": 0 for filmer under ti sekunder, så de går i ring.
 // "start" er hvor råklippet begynner i hele filmen, i sekunder, og brukes bare i klippelista.
 // midt er hvor i bredden et liggende bilde beskjæres, fra 0 til 1. hvor er høyden på teksten, fra 0 øverst til 1 nederst.
-// Tekst legges mellom 0.12 og 0.65, for resten dekkes av knapper og tekst i appene.
+// Tekst legges mellom 0.12 og 0.7, for resten dekkes av knapper og tekst i appene.
 // Opptak fra brillene kan ha stemmen til den som spiller. Derfor stopper verktøyet hvis lyden skal med, og stemmeAv ikke er satt av en som har hørt gjennom.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -33,11 +35,12 @@ if (!file || !out) throw new Error('Bruk: node klipp.mjs oppskrift.json ut.mp4')
 const recipe = JSON.parse(fs.readFileSync(file, 'utf8'));
 const { deler, tekst = [], lyd = 'spill', logo = 1.6 } = recipe;
 const near = (f) => path.resolve(path.dirname(file), f);
-if (recipe.stemme) throw new Error('"stemme" er tatt bort. Bruk "lyd": "spor" med musikk, effekter og apelyder.');
-const tracks = lyd === 'spor' ? { musikk: recipe.musikk ?? [], effekter: recipe.effekter ?? [], apelyder: recipe.apelyder ?? [] } : null;
-if (!tracks && (recipe.musikk || recipe.effekter || recipe.apelyder)) throw new Error('musikk, effekter og apelyder krever "lyd": "spor".');
+if (recipe.stemme && !Array.isArray(recipe.stemme)) throw new Error('"stemme" er nå en liste med lyder fra stemme.py.');
+const tracks = lyd === 'spor' ? { musikk: recipe.musikk ?? [], effekter: recipe.effekter ?? [], apelyder: recipe.apelyder ?? [], stemme: recipe.stemme ?? [] } : null;
+const replikker = (recipe.stemme ?? []).filter((r) => r.ord);
+if (!tracks && (recipe.musikk || recipe.effekter || recipe.apelyder || recipe.stemme)) throw new Error('musikk, effekter, apelyder og stemme krever "lyd": "spor".');
 if (lyd === 'spill' && recipe.stemmeAv !== true) throw new Error('Lyden fra opptaket skal med, men "stemmeAv": true mangler. Hør gjennom opptaket først, eller bruk "lyd": "spor", "ingen" eller en musikkfil.');
-for (const t of tekst) if ((t.hvor ?? 0.2) < 0.12 || (t.hvor ?? 0.2) > 0.65) throw new Error(`Teksten «${t.ord}» havner under knappene i appene. Bruk hvor fra 0.12 til 0.65.`);
+for (const t of [...tekst, ...replikker.map((r) => ({ hvor: 0.65, ...r }))]) if ((t.hvor ?? 0.2) < 0.12 || (t.hvor ?? 0.2) > 0.7) throw new Error(`Teksten «${t.ord}» havner under knappene i appene. Bruk hvor fra 0.12 til 0.7.`);
 
 const CHROME = process.env.CHROME ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/opt/pw-browsers/chromium');
 const run = (cmd, args) => { const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 28 }); if (r.status !== 0) throw new Error(`${path.basename(cmd)}: ${r.stderr.slice(-1500)}`); return r; };
@@ -88,12 +91,17 @@ const all = total + logo;
 graph.push(`[pv]tpad=stop_mode=clone:stop_duration=${logo}[long]`);
 let last = 'long';
 const pictures = [];
-const over = (png, from, to, fade) => { pictures.push({ fil: path.basename(png), fra: +from.toFixed(3), til: +Math.min(to, all).toFixed(3), inntoning: fade }); inputs.push('-loop', '1', '-r', String(FPS), '-t', String(all), '-i', png); graph.push(`[${n}:v]format=rgba,fade=t=in:st=${from}:d=${fade}:alpha=1,fade=t=out:st=${Math.max(from, to - fade)}:d=${fade}:alpha=1[o${n}]`, `[${last}][o${n}]overlay=enable='between(t,${from},${to})'[l${n}]`); last = `l${n}`; n++; };
+const over = (png, from, to, fade) => { pictures.push({ fil: path.basename(png), fra: +from.toFixed(3), til: +Math.min(to, all).toFixed(3), inntoning: fade }); inputs.push('-loop', '1', '-r', String(FPS), '-t', String(all), '-i', png); graph.push(`[${n}:v]format=rgba,${from > 0 ? `fade=t=in:st=${from}:d=${fade}:alpha=1,` : ''}fade=t=out:st=${Math.max(from, to - fade)}:d=${fade}:alpha=1[o${n}]`, `[${last}][o${n}]overlay=enable='between(t,${from},${to})'[l${n}]`); last = `l${n}`; n++; };
 for (const [i, t] of tekst.entries()) over(picture(`t${i}`, `<p style="top:${(t.hvor ?? 0.2) * 100}%">${escape(t.ord)}</p>`), t.fra ?? 0, t.til ?? total, t.fra ? 0.12 : 0.001);
+// Replikker som varer inn i logoen, legges over den, ellers blir bobla med i det uskarpe bildet bak.
+const bubble = (r, i) => over(picture(`r${i}`, `<p style="top:${(r.hvor ?? 0.65) * 100}%"><span style="display:inline-block;max-width:820px;padding:16px 38px;border-radius:48px;border:8px solid #4d9be6;background:#fdf8ea;color:#2a2018;font-size:62px;-webkit-text-stroke:0">${escape(r.ord)}</span></p>`), r.ved, Math.min(all, r.til ?? r.ved + r.lengde + 0.35), 0.08);
+const late = (r) => logo && (r.til ?? r.ved + r.lengde + 0.35) > total;
+replikker.forEach((r, i) => { if (!late(r)) bubble(r, i); });
 if (logo) {
   graph.push(`[${last}]split[b0][b1]`, `[b1]scale=${W / 8}:-2,gblur=sigma=5,scale=${W}:${H},eq=brightness=-0.22[b2]`, `[b0][b2]overlay=enable='gte(t,${total})'[dim]`); last = 'dim';
   const art = `data:image/webp;base64,${fs.readFileSync(path.join(HERE, 'logo.webp')).toString('base64')}`;
   over(picture('logo', `<img src="${art}">`), total, all + 1, 0.15);
+  replikker.forEach((r, i) => { if (late(r)) bubble(r, i); });
 }
 let sound = 'pa';
 if (!['spill', 'ingen', 'spor'].includes(lyd)) { inputs.push('-i', near(lyd)); graph.push('[pa]anullsink', `[${n}:a]aresample=48000,aformat=channel_layouts=stereo[mu]`); sound = 'mu'; }
@@ -108,14 +116,16 @@ if (tracks) {
     if (!sounds.length) continue;
     const wav = path.join(tmp, `${name}.wav`), chain = sounds.map((x, i) => {
       const at = x.ved ?? x.fra ?? 0, long = Math.min(x.lengde ?? (x.til === undefined ? Infinity : x.til - at), all - at), speed = x.fart ?? 1, end = Number.isFinite(long) ? `atrim=0:${long},afade=t=out:st=${Math.max(0, long - 0.06)}:d=0.06,` : '';
-      return `[${i}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=start=${x.start ?? 0},asetpts=PTS-STARTPTS,asetrate=${48000 * speed},aresample=48000,${end}volume=${x.db ?? 0}dB,adelay=${Math.round(at * 1000)}:all=1[s${i}]`;
+      return `[${i}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=start=${x.start ?? 0},asetpts=PTS-STARTPTS,asetrate=${48000 * speed},aresample=48000,afade=t=in:d=0.01,${end}volume=${x.db ?? 0}dB,adelay=${Math.round(at * 1000)}:all=1[s${i}]`;
     });
-    run('ffmpeg', ['-y', '-loglevel', 'error', ...sounds.flatMap((x) => ['-i', near(x.fil)]), '-filter_complex', `${chain.join(';')};${sounds.map((_, i) => `[s${i}]`).join('')}amix=inputs=${sounds.length}:duration=longest:normalize=0,apad,atrim=0:${all},afade=t=out:st=${all - 0.7}:d=0.7,alimiter=limit=0.89:level=0[o]`, '-map', '[o]', '-c:a', 'pcm_s16le', wav]);
+    run('ffmpeg', ['-y', '-loglevel', 'error', ...sounds.flatMap((x) => ['-i', near(x.fil)]), '-filter_complex', `${chain.join(';')};anullsrc=r=48000:cl=stereo,atrim=0:${all}[z];[z]${sounds.map((_, i) => `[s${i}]`).join('')}amix=inputs=${sounds.length + 1}:duration=longest:normalize=0,apad,atrim=0:${all},afade=t=out:st=${all - (logo ? 0.7 : 0.15)}:d=${logo ? 0.7 : 0.15},alimiter=limit=0.89:level=0[o]`, '-map', '[o]', '-c:a', 'pcm_s16le', wav]);
     stems.push(wav);
   }
-  if (!stems.length) throw new Error('"lyd": "spor" trenger musikk, effekter eller apelyder.');
+  if (!stems.length) throw new Error('"lyd": "spor" trenger musikk, effekter, apelyder eller stemme.');
+  const talk = stems.find((f) => /stemme\.wav$/.test(f)), under = stems.filter((f) => /(musikk|effekter)\.wav$/.test(f));
+  if (talk) for (const f of under) { const low = path.join(tmp, 'lav.wav'); run('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-i', talk, '-filter_complex', `[0:a][1:a]sidechaincompress=threshold=0.03:ratio=2:attack=40:release=500,apad,atrim=0:${all}[o]`, '-map', '[o]', '-c:a', 'pcm_s16le', low]); fs.renameSync(low, f); }
   mixed = path.join(tmp, 'spor.mov');
-  run('ffmpeg', ['-y', '-loglevel', 'error', '-i', raw, ...stems.flatMap((f) => ['-i', f]), '-filter_complex', `${stems.map((_, i) => `[${i + 1}:a]`).join('')}amix=inputs=${stems.length}:duration=first:normalize=0[o]`, '-map', '0:v', '-map', '[o]', '-c:v', 'copy', '-c:a', 'pcm_s24le', mixed]);
+  run('ffmpeg', ['-y', '-loglevel', 'error', '-i', raw, ...stems.flatMap((f) => ['-i', f]), '-filter_complex', `${stems.map((_, i) => `[${i + 1}:a]`).join('')}amix=inputs=${stems.length}:duration=first:normalize=0,alimiter=limit=0.6:level=0:attack=2:release=60[o]`, '-map', '0:v', '-map', '[o]', '-c:v', 'copy', '-c:a', 'pcm_s24le', mixed]);
 }
 // Lyden måles først og rettes så i ett grep, så den ikke pumper.
 const measure = (f) => { const { stderr } = run('ffmpeg', ['-hide_banner', '-nostats', '-i', f, '-af', `loudnorm=I=${LOUD}:TP=-1.5:LRA=11:print_format=json`, '-f', 'null', '-']); return JSON.parse(stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1)); };
@@ -130,7 +140,8 @@ if (layers) {
   const sounds = [];
   for (const f of stems) { const name = path.basename(f).replace('.wav', recipe.utgave ? `-v${recipe.utgave}.wav` : '.wav'); fs.copyFileSync(f, path.join(layers, name)); sounds.push({ fil: name, fra: 0, innhold: tracks[path.basename(f, '.wav')].map((x) => ({ ...x, fil: path.basename(x.fil) })) }); }
   if (!['spill', 'ingen', 'spor'].includes(lyd)) { fs.copyFileSync(near(lyd), path.join(layers, path.basename(lyd))); sounds.push({ fil: path.basename(lyd), fra: 0 }); }
-  const words = tekst.map((t, i) => ({ ...pictures[i], ord: t.ord, hvor: t.hvor ?? 0.2 }));
-  fs.writeFileSync(path.join(layers, 'klippeliste.json'), JSON.stringify({ sekvens: { bredde: W, hoyde: H, bilderPerSekund: FPS, lengde: +all.toFixed(3) }, bilde: list, tekst: words, logo: logo ? { ...pictures.at(-1), bakgrunn: `siste bilde fryses fra ${total.toFixed(3)} s, uskarpt og mørkere` } : null, lyd: sounds, lydnivaa: `${LOUD} LUFS` }, null, 1));
+  const shown = (name) => pictures.find((p) => p.fil === `${name}.png`);
+  const words = [...tekst.map((t, i) => ({ ...shown(`t${i}`), ord: t.ord, hvor: t.hvor ?? 0.2 })), ...replikker.map((t, i) => ({ ...shown(`r${i}`), ord: t.ord, hvor: t.hvor ?? 0.65, boble: true }))];
+  fs.writeFileSync(path.join(layers, 'klippeliste.json'), JSON.stringify({ sekvens: { bredde: W, hoyde: H, bilderPerSekund: FPS, lengde: +all.toFixed(3) }, bilde: list, tekst: words, logo: logo ? { ...shown('logo'), bakgrunn: `siste bilde fryses fra ${total.toFixed(3)} s, uskarpt og mørkere` } : null, lyd: sounds, lydnivaa: `${LOUD} LUFS` }, null, 1));
   console.log(`lagene ligger i ${layers}`);
 }
