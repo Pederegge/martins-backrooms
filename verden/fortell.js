@@ -21,7 +21,7 @@ const STORIES = {
   'jakt-igjen': [['There they are!\nRun!', 1.8, null, null, 'redd']],
   sopp: [['Jump right on the big mushroom!', 3.5]],
   liane: [['Grab the vine, then swing!', 3.5]],
-  heis: [['Step on the lift.\nIt takes us up!', 3.5]],
+  heis: [['Grab this vine and hold on.\nIt takes us up!', 3.5]],
 };
 
 class Tale {
