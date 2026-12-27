@@ -30,6 +30,8 @@ const REST = 7;       // sekunder mellom delen er tatt og neste bølge
 const NUDGE = 14;    // sekunder før du får et hint til
 const MARVEL = 4;    // så lenge til tåken prøver igjen
 // Hver gang du mister et liv i en bølge, går den litt roligere for seg: lengre varsel, lengre pauser og færre oppe samtidig.
+const LAST = 3;       // er det så få igjen, og høyst halve bølgen, går de rett på deg, og de som er langt unna, lyser
+const HASTE = { pause: 0.6, together: 2, rush: 0.7 }; // og så hissige er de da. rush er hvor mye fortere de løper når de er langt unna
 const MERCY = { windup: 0.2, pause: 0.5, most: 3 }; // og ikke roligere enn etter så mange liv
 
 export class Fight {
@@ -154,6 +156,7 @@ export class Fight {
       game.say(kinds.includes('miniboss') ? 'Hit his shots back\nwith the sword!' : falls ? `${name}\n${kinds.length} left` : name, boss ? 5 : 3);
     }
     if (state === 'slag') this.wearDown();
+    this.hasten();
     if (state === 'slag' && this.wait <= 0 && game.foes === 0) {
       if (WAVES[this.wave - 1].boss && !this.falls) earn('bossjakt');
       Object.assign(this, { falls: 0, left: null, boss: Infinity });
@@ -233,6 +236,22 @@ export class Fight {
     this.friends.stay = null; // de kommer bort til deg
   }
 
+  // De siste i bølgen kommer til deg, så du slipper å lete etter dem. De lar vennene være i fred, se venner.js.
+  get last() { return this.state === 'slag' && !WAVES[this.wave - 1].boss && this.wait <= 0 && this.quest.game.foes <= Math.min(LAST, Math.floor(WAVES[this.wave - 1].kinds.length / 2)); }
+
+  hasten() {
+    const { game } = this.quest;
+    const { last } = this;
+    game.finding = last;
+    if (!last) { this.hurried = false; return; }
+    for (const m of game.monsters) if (m.away <= 0) m.hunter.choices.rush = HASTE.rush;
+    if (this.hurried) return;
+    this.hurried = true;
+    const { pace } = game.crowd;
+    // Har du mistet liv i bølgen, angriper de fortsatt bare én om gangen.
+    game.crowd.pace = { ...pace, pause: pace.pause * HASTE.pause, together: this.falls ? 1 : Math.max(HASTE.together, pace.together ?? 1) };
+  }
+
   // Bossen er like skadet når den kommer igjen etter at du mistet et liv.
   wearDown() {
     for (const m of this.quest.game.monsters) if (m.name === 'miniboss' && m.away <= 0) this.boss = m.health = Math.min(m.health, this.boss);
@@ -250,6 +269,7 @@ export class Fight {
   // Kampen lukkes eller begynner på nytt.
   dispose() {
     this.gone = true;
+    this.quest.game.finding = false;
     if (this.quest.game.onBlock === this.block) this.quest.game.onBlock = null;
     this.max?.dispose();
     this.offering?.dispose();
