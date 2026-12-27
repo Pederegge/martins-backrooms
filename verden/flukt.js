@@ -307,7 +307,7 @@ export class Finale extends Film {
       if (time > HYPER) {
         const { quest } = game;
         if (quest.single) game.say(won(quest), 8);
-        else { madeIt(); finished(); gotHome(); this.remember(); }
+        else { madeIt(); finished(); gotHome(); this.remember(); quest.storyDone = true; } // neste gang du er i lobbyen, begynner alt på nytt, se open() i spill.js
         this.go('hjem');
       }
     }

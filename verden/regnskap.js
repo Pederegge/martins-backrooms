@@ -47,7 +47,7 @@ function knock(sound, step, level = 0.12, long = 0.12, wait = 0) {
 }
 
 // Linjene for en bane. leg er det du gjorde der, se oppgaver.js.
-export function linesOf({ from, points, nuggets, time }) {
+export function linesOf({ from, points, nuggets, done = 0, time }) {
   const from2 = Object.keys(SECRETS).filter((key) => SECRETS[key].from === from && NUGGETS[key] && foundIn(key));
   const places = [from, ...from2].filter((key) => NUGGETS[key]);
   const gold = nuggets * EXTRAS.nugget;
@@ -56,7 +56,8 @@ export function linesOf({ from, points, nuggets, time }) {
   if (places.length) lines.push({ name: 'GOLD NUGGETS', count: places.reduce((n, key) => n + foundIn(key), 0), of: places.reduce((n, key) => n + NUGGETS[key], 0), gives: gold });
   lines.push({ name: 'TIME', count: Math.floor(time), clock: true });
   lines.push({ name: FOUND[from] ? `YOU FOUND ${FOUND[from].toUpperCase()}!` : 'FRIENDS FOUND', count: friends.length, of: Object.keys(FOUND).length, glad: Boolean(FOUND[from]) });
-  const rest = points - (places.length ? gold : 0);
+  if (done > 0) lines.push({ name: 'LEVEL DONE', count: done, plus: true }); // like mye på hver bane, og mer på de høyere gradene
+  const rest = points - done - (places.length ? gold : 0);
   if (rest > 0) lines.push({ name: 'BATTLES AND MORE', count: rest, plus: true });
   return lines;
 }
@@ -186,7 +187,7 @@ export class Tally {
     lines.forEach((line, i) => {
       const t = (time - FIRST - i * APART) / COUNTS;
       if (t <= 0) return;
-      const y = 236 + i * 74;
+      const y = 236 + i * (lines.length > 4 ? 62 : 74);
       const n = Math.round(line.count * smooth(clamp(t, 0, 1)));
       this.words(line.name, 70, y, 46, line.glad ? LEAF : CREAM, 'left', 510);
       const gives = line.gives > 0;
@@ -253,7 +254,7 @@ export class Tally {
     pen.lineWidth = 8; pen.stroke(); pen.fill(); pen.clip();
     if (this.faces) pen.drawImage(this.faces, (n % 4) * 256, Math.floor(n / 4) * 256, 256, 256, ax - 44, ay - 44, 88, 88);
     pen.restore();
-    if (sum.key) this.words(`LEVEL ${to + 1} OF ${ORDER.length}`, 954, 962, 38, LEAF, 'right');
+    if (sum.key) this.words(`NEXT: LEVEL ${to + 1} OF ${ORDER.length}`, 954, 962, 38, LEAF, 'right');
   }
 
   // Du går ut av spillet midt i.

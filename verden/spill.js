@@ -288,7 +288,7 @@ export class Game {
     const start = bane.start();
     if (!start) throw new Error('The room has no floor yet.');
     const { travelling } = this;
-    if (travelling?.target.resume) this.resume = travelling.target.resume; // du valgte å fortsette i startmenyen
+    if (travelling && (travelling.target.resume || travelling.target.again)) this.resume = travelling.target.resume ?? null; // du valgte å fortsette i startmenyen, eller du begynner forfra og skal ikke ha den gamle turen med
     // I Ett liv begynner alt på nytt, eller der den turen slapp.
     const { single = null } = bane;
     bane.single = null;
@@ -310,8 +310,10 @@ export class Game {
       this.close();
       bane.freeze(); // det kan være det samme rommet på nytt
     }
-    if (!travelling || travelling.target.again || single) {
+    const over = Boolean(this.quest?.storyDone) && bane.key === 'martins-kart'; // historien er ferdig, så nøkkelen, klokka og resten av turen er glemt
+    if (!travelling || travelling.target.again || single || over) {
       this.opened.clear();
+      if (over) this.resume = null; // turen du fortsatte på, er også ferdig
       this.quest = new Quest(this, Boolean(travelling || single));
       const { resume } = this;
       if (resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
