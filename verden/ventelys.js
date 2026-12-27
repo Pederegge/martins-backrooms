@@ -12,7 +12,7 @@ export class WaitingLights {
     this.game = game;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * MANY), 3));
-    g.setAttribute('seed', new THREE.BufferAttribute(Float32Array.from({ length: 4 * MANY }, () => Math.random()), 4));
+    g.setAttribute('seed', new THREE.BufferAttribute(Float32Array.from({ length: 4 * MANY }, (_, i) => ((i + 1) * 0.754877666 + (i % 4) * 0.569840291 * (i >> 2)) % 1), 4));
     this.uniforms = { uTime: { value: 0 }, uMuch: { value: 0 } };
     this.mesh = new THREE.Points(g, new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
