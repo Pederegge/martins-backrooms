@@ -34,8 +34,8 @@ export function plate(at, heading) {
   const steel = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.07), look.prop('#43484a', { light: [0.6, 0.66, 0.68], shine: 0.9 }));
   const front = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.3375), new THREE.MeshBasicMaterial({ map: plateFace(), fog: false }));
   front.position.z = 0.037;
-  const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.018).translate(0.135, 0, 0), new THREE.MeshBasicMaterial({ color: LAMP }));
-  bar.position.set(-0.135, -0.194, 0.038);
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.045).translate(0.135, 0, 0), new THREE.MeshBasicMaterial({ color: LAMP }));
+  bar.position.set(-0.135, -0.185, 0.038);
   bar.scale.x = 0.001;
   group.add(steel, front, bar);
   return { group, front, bar };
@@ -49,11 +49,12 @@ export function pressed(delta, game, b, hands) {
     for (const [side, h] of Object.entries(hands)) if (Math.min(h.position.distanceTo(b.at), V().copy(h.position).addScaledVector(h.direction, 0.09).distanceTo(b.at)) < NEAR) on = side;
   } else if (b.at.distanceTo(game.head) < CLOSE && (game.mouseDown || game.keys.has('Enter') || game.keys.has('Space'))) {
     const ray = new THREE.Ray(game.head.clone(), game.forward.clone());
-    if (ray.distanceToPoint(b.at) < 0.3) on = 'R';
+    if (ray.distanceToPoint(b.at) < (b.wide ?? 0.42)) on = 'R'; // du trenger ikke sikte nøye
   }
   const before = b.held;
   b.held = THREE.MathUtils.clamp(b.held + (on ? delta / HOLD : -delta * 2.5), 0, 1);
   b.bar.scale.x = Math.max(0.001, b.held);
+  if (b.held !== before) b.front.material.color.setRGB(1 - 0.75 * b.held, 1, 1 - 0.5 * b.held); // hånda blir grønn mens du holder
   if (on && !before) game.sound.from('knapp', b.at.toArray(), { level: 0.8, reach: 2 });
   if (on && Math.floor(b.held * 6) > Math.floor(before * 6)) game.shudder(0.2 + 0.4 * b.held, 30, on);
   return b.held >= 1;

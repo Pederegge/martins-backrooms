@@ -137,7 +137,11 @@ export class Help {
     const found = `${goals.length},${quest.visited?.size}`;
     if (found !== this.found) Object.assign(this, { found, still: this.still === Infinity ? Infinity : 0, left: Math.min(this.left, 1) });
     const { gasping } = this;
-    const scared = game.feeling?.hunted && !quest.dive; // i havet er det alltid noe etter deg
+    const hunted = game.feeling?.hunted && !quest.dive; // i havet er det alltid noe etter deg
+    const guides = Boolean(quest.table) || quest.bane.key === 'kopiene'; // i ganger der alt ser likt ut, flyr Mango foran deg også når du løper for livet
+    const fled = Boolean(quest.seized?.flees); // vakten løper med Kiki, og ingenting jager deg
+    const scared = hunted && !fled && (!guides || this.barred());
+    if (hunted && guides && !this.left && goals.length && !quest.seized?.leads) this.still = Infinity;
     if (gasping && !this.left) this.still = Infinity;
     const always = quest.needs ? ABOARD : quest.bane.key === 'kopiene' ? COPIED : 0;
     const waits = always || (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK);
@@ -147,7 +151,7 @@ export class Help {
     else if (goals.length && !scared && !game.asleep) this.still += delta;
     if (!this.left) {
       this.lead = null;
-      if (this.still < waits || scared || (game.note.visible && !gasping)) return;
+      if (this.still < waits || scared || (game.note.visible && !gasping && !fled)) return;
       this.choose(goals);
       this.still = waits - (always || Math.min(AGAIN, waits + SHOWN));
       if (!this.goal || this.goal.distanceTo(game.head) < FOUND + 1) return; // du står ved det allerede
@@ -168,14 +172,28 @@ export class Help {
     if (!this.left) this.mesh.visible = false;
   }
 
+  // Er det som jager deg, mellom deg og dit du skal? Da nytter det ikke å fly foran.
+  barred() {
+    const { game: { hunters, head }, path } = this;
+    return (hunters ?? []).some((h) => h.state === 'jager' && path.slice(0, 4).some((p) => Math.hypot(p.x - h.x, p.z - h.z) < Math.min(2.5, Math.hypot(p.x - head.x, p.z - head.z))));
+  }
+
   // Står det et monster i veien, venter Mango på skulderen din litt, i stedet for å lede deg rett i det.
   wary(delta) {
     const { quest, game, path } = this;
     this.warned = Math.max(0, (this.warned ?? 0) - delta);
     if (!quest.table) return false;
-    const there = (game.monsters ?? []).some(({ hunter: h }) => h.state !== 'ute' && h.state !== 'borte' && !(h.wait > 0) && Math.hypot(h.x - game.head.x, h.z - game.head.z) < 12
+    // Er det alt etter deg, er det for sent å vente.
+    const near = (game.monsters ?? []).map((m) => m.hunter).filter((h) => !['ute', 'borte', 'jager'].includes(h.state) && Math.hypot(h.x - game.head.x, h.z - game.head.z) < 12
       && path.slice(0, 5).some((p) => Math.hypot(p.x - h.x, p.z - h.z) < 3));
-    if (there && !this.warned) { this.warned = WARNS; game.say('Wait!\nMonster ahead.', 3); }
+    const there = near.length > 0;
+    if (there && !this.warned && !near.every((h) => h.wait > 0)) {
+      Object.assign(this, { warned: WARNS, holds: true });
+      // Er du ny, går det sin vei mens du venter, så rådet virker.
+      if (!wasHome() && !quest.single) for (const h of near) h.leave(game.head, WAITS);
+      game.say('Wait!\nMonster ahead.', 3);
+    }
+    if (this.holds && (!there || this.warned <= WARNS - WAITS)) { this.holds = false; if (!there) game.say('It is gone.\nCome on!', 2.5); }
     return there && this.warned > WARNS - WAITS;
   }
 

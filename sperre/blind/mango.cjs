@@ -44,8 +44,8 @@ const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip:
       help.still = Math.max(help.still, 1e6);
       // Er den så nær at Mango har satt seg, ser spilleren tingen selv.
       const close = help.goal && help.goal.distanceTo(g.head) < 3;
-      const run = g.quest.seized; // med nøkkelen ferdig er det vakten med Kiki du løper etter
-      const to = run?.flees ? run.on(run.you + 1) : help.lead && mate.away ? mate.at : close ? help.goal : null;
+      const run = g.quest.seized; // med nøkkelen ferdig er det vakten med Kiki du løper etter, så lenge du ser ham
+      const to = run?.leads ? run.on(run.you + 1) : help.lead && mate.away ? mate.at : close ? help.goal : null;
       if (!to) { T.keys(); return; }
       stuck = from && Math.hypot(g.head.x - from.x, g.head.z - from.z) < 0.01 ? stuck + dt : 0;
       from = { x: g.head.x, z: g.head.z };

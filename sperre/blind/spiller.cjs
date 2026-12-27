@@ -68,7 +68,11 @@ const MOST = 20;                     // sekunder i ett steg
         const see = mate?.away && far < 25 && ((to.x - head.x) * forward.x + (to.z - head.z) * forward.z) / (far || 1) > 0.55;
         T.lost = see ? 0 : T.lost + dt;
         if (!see) { if (T.lost > 0.6) T.keys(''); return; }
-        T.trailed += dt; T.face(to.x, to.z, T.game.under ? to.y : null); T.keys(far > 0.5 ? 'KeyW' : '', far > 3 ? 'ShiftLeft' : '');
+        T.trailed += dt; T.face(to.x, to.z, T.game.under ? to.y : null); T.stood = T.was && Math.hypot(head.x - T.was.x, head.z - T.was.z) < dt * 0.4 ? (T.stood ?? 0) + dt : Math.max(0, (T.stood ?? 0) - dt * 3); T.was = { x: head.x, z: head.z };
+        if (T.stood > 0.5) { T.side = 1.1; T.dir = T.dir === 'KeyA' ? 'KeyD' : 'KeyA'; T.stood = 0; } // står du mot noe, går du til siden, slik du ville gjort
+        T.side = (T.side ?? 0) - dt;
+        const chased = (T.game.hunters ?? []).some((h) => h.state === 'jager');
+        T.keys(far > 0.5 ? 'KeyW' : '', far > 3 || chased ? 'ShiftLeft' : '', T.side > 0 ? T.dir : '');
       }; return true; });
       await spend(sec, true);
       const t = await s.ev(() => { T.each = null; T.keys(''); return T.trailed; });
