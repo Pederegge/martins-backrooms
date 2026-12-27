@@ -9,7 +9,7 @@ import { ask, playing, signing } from './navn.js';
 import * as nett from './nett.js';
 import { newName, profile, ranking, rival, score, stamp } from './samlet.js';
 import { EXTRAS, dailyOf, spell, weekLeft } from './satser.js';
-import { DIM, ON, blank, write } from './teknikk.js';
+import { DIM, ON, blank, wideOf, write } from './teknikk.js';
 import { grownUpSum } from './voksen.js';
 
 const [WIDE, HIGH, LOW] = [1.9, 1.5, 0.42]; // meter
@@ -26,6 +26,8 @@ const TABS = [['week', 'THIS WEEK'], ['day', 'TODAY'], ['all', 'ALL TIME'], ['gr
 
 const x = (v) => (v + WIDE / 2) * DOTS;
 const y = (v) => (LOW + HIGH - v) * DOTS;
+const textAt = (big) => (big ? 0.055 : 0.065);           // fra midten av merket til teksten, i meter
+const sizeOf = (tab, big) => (big ? 72 : tab ? 38 : 34); // punkter
 const many = (n, word) => `${n} ${word}${n === 1 ? '' : 'S'}`;
 
 export class RankBoard {
@@ -123,12 +125,14 @@ export class RankBoard {
     for (const b of this.buttons?.list ?? []) { b.mesh.removeFromParent(); b.material.dispose(); }
     this.list = this.keys();
     this.laid = this.list.map((k) => k.label + k.at).join();
-    this.buttons = new Buttons(this.game, this.list.map(({ at, tab }) => {
+    this.buttons = new Buttons(this.game, this.list.map(({ at, tab, label, big }) => {
       const mesh = new THREE.Mesh(this.shape, new THREE.MeshBasicMaterial({ color: tab ? ON : GOLD }));
       const place = new THREE.Vector3(at[0], at[1], OUT + 0.012);
       mesh.position.copy(place);
       this.mesh.add(mesh);
-      return { mesh, material: mesh.material, place, down: 0, wall: true };
+      // Teksten ved siden av merket er en del av knappen.
+      const [from, to] = [-0.045, label ? textAt(big) + wideOf(this.pen, label, sizeOf(tab, big)) / DOTS + 0.015 : 0.045];
+      return { mesh, material: mesh.material, place, half: [(to - from) / 2, 0.045], mid: [(from + to) / 2, 0], down: 0, wall: true };
     }), this.page === 'login' ? 0.06 : 0.085, false); // tallene står tett, så der må man treffe bedre
   }
 
@@ -178,7 +182,7 @@ export class RankBoard {
     blank(pen, W, H, '255, 201, 77');
     const { page } = this;
     if (page === 'grown') this.grown(); else if (page === 'code') this.digits(); else if (page === 'list') this.rows(); else this.account();
-    for (const { label, at, tab, big } of this.list) if (label) write(pen, label, x(at[0] + (big ? 0.055 : 0.065)), y(at[1]), big ? 72 : tab ? 38 : 34, tab ? (tab === this.tab ? ON : DIM) : GOLD, { weight: 800 });
+    for (const { label, at, tab, big } of this.list) if (label) write(pen, label, x(at[0] + textAt(big)), y(at[1]), sizeOf(tab, big), tab ? (tab === this.tab ? ON : DIM) : GOLD, { weight: 800 });
     this.map.needsUpdate = true;
   }
 

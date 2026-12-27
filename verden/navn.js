@@ -107,16 +107,16 @@ class Signer {
     this.buttons?.dispose();
     for (const b of this.buttons?.list ?? []) { b.mesh.removeFromParent(); b.material.dispose(); }
     const list = page === 'pick'
-      ? [...this.recent.map((name, i) => ({ at: [i % 2 ? 0.05 : -0.25, i < 2 ? 0.035 : -0.075], does: () => this.done(name) })), { at: [-0.25, -0.185], does: () => this.show('type') }]
-      : [...[0, 1, 2].flatMap((i) => [[1, 0.075], [-1, -0.145]].map(([step, y]) => ({ way: step, at: [-0.215 + i * 0.135, y], does: () => this.roll(i, step) }))), { at: [0.225, -0.035], big: 1.5, does: () => this.done(this.letters.join('')) }];
-    this.buttons = new Buttons(this.game, list.map(({ at, does, big = 1, way = 0 }) => {
+      ? [...this.recent.map((name, i) => ({ at: [i % 2 ? 0.05 : -0.25, i < 2 ? 0.035 : -0.075], half: [0.115, 0.045], mid: [0.08, 0], does: () => this.done(name) })), { at: [-0.25, -0.185], half: [0.19, 0.045], mid: [0.155, 0], does: () => this.show('type') }]
+      : [...[0, 1, 2].flatMap((i) => [[1, 0.075], [-1, -0.145]].map(([step, y]) => ({ way: step, at: [-0.215 + i * 0.135, y], half: [0.055, 0.04], does: () => this.roll(i, step) }))), { at: [0.225, -0.035], big: 1.5, half: [0.04, 0.055], mid: [0, -0.025], does: () => this.done(this.letters.join('')) }];
+    this.buttons = new Buttons(this.game, list.map(({ at, half, mid, does, big = 1, way = 0 }) => { // teksten ved siden av er en del av knappen
       const mesh = new THREE.Mesh(shapeOf(way), look.prop(way ? '#e0a83c' : '#4fd08c', { glow: 0.45, light: [0.6, 0.62, 0.6] }));
       mesh.name = 'knapp';
       const place = new THREE.Vector3(...at, 0.002);
       mesh.position.copy(place);
       mesh.scale.setScalar(big);
       this.mesh.add(mesh);
-      return { mesh, material: mesh.material, place, does, down: 0, wall: true };
+      return { mesh, material: mesh.material, place, half, mid, does, down: 0, wall: true };
     }), 0.06);
     this.draw();
   }
