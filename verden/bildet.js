@@ -10,7 +10,7 @@ const SHEET = new URL('./bilder/gjengen-1.webp', import.meta.url).href; // laget
 // Hvem som står hvor, bakerst først: ruta i arket, midten, bunnen og størrelsen. Den siste i arket er deg.
 const CREW = [[0, 400, 596, 620], [1, 680, 610, 500], [3, 215, 622, 470], [2, 515, 634, 370]];
 const [NEAR, EVERY] = [2.4, [7, 13]];  // så nær må du stå for å høre den som mangler, og sekunder mellom hver gang
-const VOICE = ['rop-bo', 'rop-kiki', 'rop-pip'];
+const VOICE = ['apeop-bo', 'apeop-kiki', 'apeop-pip'];
 
 function backdrop(pen) {
   const sky = pen.createLinearGradient(0, 0, 0, H);

@@ -229,3 +229,73 @@ THEMES.savn = { mild: true, kit: true, calm: 0.8, plays: [70, 110], rests: [14, 
     over(0, [['savn-2-komp1', 0, 0.8], ['savn-2-vibra1', 0, 0.8]]),
   ],
 }) };
+
+// Åpningen av historien. opens betyr at temaet alltid begynner med den første runden, swells at det synker når heat går mot null, og cuts at det forrige slippes fort.
+// Toppen av jungelen: alt løfter seg, og så synger hornene vennetemaet over hele landskapet. Med lav heat er det bare fløyta og harpa.
+const soft = (root, fifth) => [[0, root, 7, 1], [8, fifth, 3, 0.9], [14, root, 1.4, 0.8]];
+const roots = (list) => list.map(([root, fifth]) => [root, fifth]);
+THEMES.tretopp = { mild: true, kit: true, opens: true, swells: true, calm: 1, plays: [90, 140], rests: [12, 20], parts: [0, 1, 2].fill({
+  tempo: 84, swing: 0.12, grows: true,
+  line: [WAYS[0], WAYS[1], WAYS[2]].map((way) => four(soft, ...roots(way))),
+  hands: [['kjempe', 0.34, 0, '8...............', '8.......5.......'], ['tumba', 0.34, 0, '5.....3...4...3.', '5.....3...4..34.'], ['rist', 0.14, 0, '4.3.4.3.4.3.4.3.']],
+  rounds: [
+    over(1, [['topp-apning', 0, 1.15]], { second: true, then: 1 }),
+    over(0, [['topp-flate0', 0, 0.7], ['topp-harpe0', 0, 0.5], ['topp-venn1', 0, 0.6], ['topp-horn1', 0, 1, 0.5]], { second: true, then: 2 }),
+    over(1, [['topp-flate1', 0, 0.7], ['topp-harpe1', 0, 0.5], ['topp-venn2', 0, 0.6], ['topp-horn2', 0, 1, 0.5]], { second: true }),
+    over(2, [['topp-flate2', 0, 0.6], ['topp-harpe2', 0, 0.6], ['topp-vandre', 0, 0.8]]),
+    over(0, [['topp-harpe0', 0, 0.7], ['topp-venn1', 0, 0.8], ['topp-flate0', 0, 0.55, 0.3]], { then: 2 }),
+    over(1, [['topp-flate1', 0, 0.7], ['topp-harpe1', 0, 0.7]]),
+  ],
+}) };
+
+// UFO-en: først en stemme som ikke hører hjemme her, så messing som ligger for tett, og til slutt det som går etter deg. tension flytter det fra det ene til det neste.
+const deep = (root) => [[0, root, 9, 1]];
+const chased = (root) => [0, 3, 6, 8, 11, 14].map((step) => [step, root, step % 8 ? 1.6 : 2.2, step % 8 ? 0.88 : 1]);
+THEMES.ufo = { opens: true, cuts: true, calm: 1, plays: [900, 901], rests: [1, 2], parts: [
+  { tempo: 60, swing: 0, line: [four(deep, ['a'], ['a'], ['bb'], ['bb'])], hands: [], rounds: [over(0, [['ufo-glass', 0, 0.55], ['ufo-stemme1', 0, 0.55]]), over(0, [['ufo-glass', 0, 0.55], ['ufo-stemme2', 0, 0.55]])] },
+  { tempo: 60, swing: 0, line: [four(deep, ['a'], ['a'], ['e'], ['bb'])], hands: [['kjempe', 0.6, 0, '9...............', '9.........4.6...']], rounds: [over(0, [['ufo-messing1', 0, 1.25], ['ufo-stemme2', 0, 0.75]]), over(0, [['ufo-messing2', 0, 1.25], ['ufo-stemme1', 0, 0.75]])] },
+  { tempo: 92, swing: 0, line: [four(chased, ['a'], ['bb'], ['a'], ['e']), four(chased, ['a'], ['c'], ['bb'], ['e'])], hands: [['kjempe', 0.75, 0, '9.....6.8.....6.', '9.....6.8..6.789'], ['tumba', 0.4, 0, '..5..6....5..67.', '..5..6....5.6.78']],
+    rounds: [over(0, [['ufo-jag1', 0, 1.1], ['ufo-stot1', 0, 1.15], ['ufo-stemme3', 0, 0.45]]), over(1, [['ufo-jag2', 0, 1.2], ['ufo-stemme3', 0, 0.6]])] },
+] };
+
+// Vennene blir tatt: to klapp, og svaret faller. Først fløyta alene, så hele orkesteret.
+THEMES.tatt = { kit: true, opens: true, cuts: true, calm: 1.1, plays: [900, 901], rests: [1, 2], parts: [0, 1, 2].fill({
+  tempo: 72, swing: 0.12,
+  line: [four(soft, ['a', 'e'], ['e', 'e'], ['f', 'c'], ['g', 'd']), four(soft, ['a', 'e'], ['e', 'e'], ['d', 'a'], ['a', 'e'])],
+  hands: [['kjempe', 0.45, 0, '8.5.............', '8.5.........4.6.']],
+  rounds: [
+    over(0, [['tatt-harpe1', 0, 0.6], ['tatt-flate1', 0, 0.7], ['tatt-venn1', 0, 0.9]], { then: 1 }),
+    over(1, [['tatt-harpe2', 0, 0.5], ['tatt-flate2', 0, 0.8], ['tatt-stor2', 0, 0.95]], { second: true, then: 2 }),
+    over(0, [['tatt-harpe1', 0, 0.5], ['tatt-flate1', 0, 0.8], ['tatt-stor1', 0, 1]], { second: true, then: 3 }),
+    over(1, [['tatt-harpe2', 0, 0.6], ['tatt-flate2', 0, 0.8], ['tatt-venn2', 0, 0.9]], { second: true }),
+  ],
+}) };
+
+// Labyrinten: aldri helt stille. En spilledåse som husker vennene, men svarer feil. Noen går i takt med deg når noe er nær, og rett ved deg er det messing og korte strøk.
+// Jakten og det siste minuttet er som i resten av historien, se puls.js.
+const creep = (root) => [[0, root, 7, 1], [10, root, 2, 0.8]];
+THEMES.labyrint = { story: true, calm: 1, plays: [80, 130], rests: [4, 8], parts: [
+  { tempo: 66, swing: 0, line: [four(creep, ['a'], ['a'], ['f'], ['e']), four(creep, ['a'], ['bb'], ['a'], ['e'])], hands: [['tumba', 0.24, 0, '4.........3.....', '4.............3.'], ['kloss', 0.09, 0, '......4.........', '...3.........4..']],
+    rounds: [
+      over(0, [['lab-dase1', 0, 0.8], ['lab-horn1', 0, 0.75]]),
+      over(0, [['lab-dyp1', 0, 0.85], ['lab-bue1', 0, 0.55]]),
+      over(1, [['lab-bue2', 0, 0.7], ['lab-horn1', 0, 0.6]]),
+      over(1, [['lab-dyp2', 0, 0.85], ['lab-dase2', 0, 0.75]]),
+      over(0, [['lab-dyp1', 0, 0.8], ['lab-dase2', 0, 0.7]]),
+    ] },
+  { tempo: 84, swing: 0, line: [four(creep, ['a'], ['a'], ['bb'], ['a']), four(creep, ['a'], ['a'], ['g'], ['bb'])], hands: [['tumba', 0.36, 0, '7.....4.6.....4.', '7.....4.6...4.5.'], ['kloss', 0.12, 0, '..4...4.....4...', '..4...4...4...45']],
+    rounds: [
+      over(0, [['lab-gang1', 0, 0.75], ['lab-dase3', 0, 0.7]]),
+      over(1, [['lab-gang2', 0, 0.8], ['lab-klar1', 0, 0.7]]),
+      over(0, [['lab-gang1', 0, 0.75], ['lab-horn2', 0, 0.85]]),
+      over(1, [['lab-gang2', 0, 0.8], ['lab-bue1', 0, 0.6]]),
+    ] },
+  { tempo: 96, swing: 0, line: [four(chased, ['a'], ['a'], ['bb'], ['a']), four(chased, ['a'], ['bb'], ['g'], ['c'])], hands: [['kjempe', 0.6, 0, '9.......6..6....', '9.......6..6..8.'], ['tumba', 0.44, 0, '7.....4.6.....4.', '7.....4.6...4.5.'], ['conga', 0.36, 0, '...4....5..4..5.', '...4..5....4.565']],
+    rounds: [
+      over(0, [['lab-jag1', 0, 1.04], ['lab-messing2', 0, 1.04]]),
+      over(1, [['lab-jag2', 0, 1.1], ['lab-skrik1', 0, 0.78]]),
+      over(0, [['lab-jag1', 0, 1.04], ['lab-skrik1', 0, 0.78]]),
+      over(1, [['lab-jag2', 0, 1.04], ['lab-messing1', 0, 1.04]]),
+    ] },
+] };
+THEMES.labyrint.skins = ['kloss'];

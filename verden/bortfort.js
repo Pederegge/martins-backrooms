@@ -31,7 +31,7 @@ export class Taken {
     this.group = new THREE.Group();
     this.group.visible = false;
     quest.group.add(this.group);
-    game.sound.prepare?.('sjimp-skrik', 'sjimp-klynk2', 'rop-kiki', 'steg', 'metall', 'loft');
+    game.sound.prepare?.('sjimp-skrik', 'sjimp-klynk2', 'apeop-kiki', 'steg', 'metall', 'loft');
     Promise.all([loadApes(), loadGuards()]).then(([apes, { f }]) => {
       if (this.gone) return;
       this.kiki = new Chimp(bodyOf(apes, FRIENDS[1]), game.figureLight, this.group, { x: this.gate.x, z: this.gate.z, heading: 0, whole: true });
@@ -81,7 +81,7 @@ export class Taken {
       if (this.far <= -0.1) {
         this.next('holder');
         this.noise('metall', { ...this.at(0), y: 1.4 }, { level: 1.2, rate: 1.4, reach: 7 });
-        this.noise('rop-kiki', { ...this.at(0.4), y: 1.4 }, { level: 2, reach: 12 });
+        this.noise('apeop-kiki', { ...this.at(0.4), y: 1.4 }, { level: 2, reach: 12 });
       }
     } else if (this.state === 'holder' && (this.time > HOLDS || near < 1.6)) {
       this.next('dras');

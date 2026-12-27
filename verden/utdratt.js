@@ -46,7 +46,7 @@ export class DraggedOut extends Taken {
       if (this.far <= 0.05) {
         this.next('holder');
         this.noise('metall', { ...this.at(0), y: 1.4 }, { level: 1, rate: 1.4, reach: 7 });
-        this.noise('rop-kiki', { ...this.at(0.4), y: 1.4 }, { level: 2, reach: 12 });
+        this.noise('apeop-kiki', { ...this.at(0.4), y: 1.4 }, { level: 2, reach: 12 });
       }
     } else if (state === 'holder' && this.time > HOLDS) {
       this.next('dras');

@@ -10,7 +10,7 @@ import { gap } from './smaatt.js';
 import { wear } from './pynt.js';
 
 const WHO = [2, 1];          // hvem den første og den andre later som de er, se FRIENDS
-const VOICE = { 1: 'rop-kiki', 2: 'rop-pip' };
+const VOICE = { 1: 'apeop-kiki', 2: 'apeop-pip' };
 const [COMES, GOES] = [30, 36]; // så nær må du være før den dukker opp, og så langt unna før den er borte, i meter
 const CALLS = 15;            // så nær sier den ordene
 const LOOP = 6.4;            // sekunder før alt begynner på nytt
