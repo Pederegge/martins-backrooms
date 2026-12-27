@@ -12,7 +12,6 @@ import { Arsenal, Throws } from './duellvaapen.js';
 import { reach } from './kokos.js';
 import { DUEL as D, DUEL_NAME } from './lett.js';
 import { beat, giveBack, recordOf, setAside } from './moduser.js';
-import { signing } from './navn.js';
 import { Puffs, air, picture, setMood } from './ruinlys.js';
 import { shared } from './flater.js';
 import { enter, leaderOf, openList } from './toppliste.js';
@@ -135,7 +134,7 @@ export class Duel {
 
   turnPage() {
     const { game, board } = this;
-    if (this.match.state === 'teller' || signing()) return;
+    if (this.match.state === 'teller') return;
     board.hit = 1;
     game.sound.from('metall', board.position.toArray(), { level: 0.9, rate: 1.1, reach: 9 });
     this.pick(KEYS[(KEYS.indexOf(this.picked) + 1) % KEYS.length]);
@@ -382,7 +381,7 @@ export class Duel {
 
   ring() {
     const { sign, game, match } = this;
-    if (match.state === 'teller' || !this.apes || signing()) return;
+    if (match.state === 'teller' || !this.apes) return;
     sign.hit = 1;
     game.sound.from('metall', sign.position.toArray(), { level: 1.2, rate: 0.7, reach: 9 });
     if (!this.net.leads) { this.net.tell('start', { g: this.picked }, this.net.boss); return; } // den som leder, setter i gang
@@ -619,7 +618,7 @@ export class Duel {
       const first = Math.max(0, ...match.table.filter((p) => p !== me).map((p) => p.score));
       this.apes.ease = THREE.MathUtils.clamp(1 + 0.1 * (first - me.score), 0.8, 1.9);
       this.apes.update(delta);
-      this.throws.update(game.trip || (signing() && !game.inVR) ? 0 : delta);
+      this.throws.update(game.trip ? 0 : delta);
       this.arms.rockets.fly(delta);
       const glow = this.goldAt;
       this.pickups.update(delta, match.state === 'runde', glow && !match.isGold('you') ? { at: glow, held: Boolean(match.gold.owner) } : null, head, me);
@@ -683,7 +682,7 @@ export class Duel {
   reads() {
     const { sign, last, match, game } = this;
     if (!sign.want) return;
-    const again = this.cheers <= 0 && !signing();
+    const again = this.cheers <= 0;
     const leader = leaderOf('duell');
     const go = this.picked === this.ground.key ? null : nameOf(this.picked);
     const seen = go ? `g${go}` : last ? `r${again}` : `w${game.inVR}${leader?.who}${leader?.text}${this.best}`;

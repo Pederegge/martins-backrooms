@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { APES } from '../monstre/valgt.js';
 import { Buttons } from './knapper.js';
 import { isOpen } from './laaser.js';
-import { ask, playing, signing } from './navn.js';
+import { playing } from './navn.js';
 import * as nett from './nett.js';
-import { newName, profile, ranking, rival, score, stamp } from './samlet.js';
+import { everyone, newName, profile, ranking, rival, score, stamp, swapTo } from './samlet.js';
 import { EXTRAS, dailyOf, spell, weekLeft } from './satser.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 import { grownUpSum } from './voksen.js';
@@ -20,6 +20,7 @@ const [NEAR, SEEN] = [1.9, 13];
 const GOLD = '#ffc94d';
 const MEDALS = [GOLD, '#d5dde0', '#d58b52'];
 const CODE = 12;              // sifre i koden til kontoen
+const PLAYERS = 5;            // spillere å velge mellom
 const SHOWS = 7;              // rader
 const TURN = 10;              // sekunder på hver liste når ingen står der
 const TABS = [['week', 'THIS WEEK'], ['day', 'TODAY'], ['all', 'ALL TIME'], ['group', 'FRIENDS']];
@@ -62,6 +63,10 @@ export class RankBoard {
     const foot = LOW + 0.12;
     if (this.page === 'door') return [{ label: 'NEW ACCOUNT', at: [-0.45, top - 0.62], does: () => { this.sum = grownUpSum(); this.page = 'grown'; } }, { label: 'I HAVE A CODE', at: [-0.45, top - 0.84], does: () => { this.typed = ''; this.page = 'login'; } }, { label: 'BACK', at: [-0.85, foot], does: go('list') }];
     if (this.page === 'wait') return [];
+    if (this.page === 'players') {
+      const to = (who) => () => { swapTo(who); this.page = 'list'; };
+      return [...everyone().slice(0, PLAYERS).map((p, i) => ({ label: p.name.toUpperCase(), at: [-0.8, top - 0.42 - i * 0.16], does: to(p.who) })), { label: 'NEW PLAYER', at: [-0.8, foot], does: to() }, { label: 'BACK', at: [0.3, foot], does: go('list') }];
+    }
     if (this.page === 'show') return [{ label: 'I WROTE IT DOWN', at: [-0.35, foot], does: () => { this.shown = ''; this.page = 'list'; } }];
     if (this.page === 'login') {
       const pad = (n, i) => ({ label: n, big: true, at: [-0.76 + (i % 5) * 0.36, top - 0.64 - Math.floor(i / 5) * 0.27], does: () => { if (this.typed.length < CODE) this.typed += n; } });
@@ -91,9 +96,8 @@ export class RankBoard {
       else list.push({ label: 'MAKE A GROUP', at: [-0.85, low], does: () => nett.group('ny') }, { label: 'JOIN A GROUP', at: [-0.1, low], does: go('code') });
       return list;
     }
-    list.push({ label: playing() ? 'NEW PLAYER?' : 'WHO ARE YOU?', at: [-0.85, low], does: () => ask(0) });
-    if (playing()) list.push({ label: 'NEW NAME', at: [-0.25, low], does: newName });
-    if (nett.online() && playing()) {
+    list.push({ label: 'CHANGE PLAYER', at: [-0.85, low], does: go('players') }, { label: 'NEW NAME', at: [-0.2, low], does: newName });
+    if (nett.online()) {
       list.push(nett.joined() ? { label: 'MY ACCOUNT', at: [0.25, low], does: go('mine') } : { label: 'PLAY THE WORLD', at: [0.25, low], does: go('door') });
     }
     return list;
@@ -142,7 +146,7 @@ export class RankBoard {
     for (const b of this.buttons.list) b.mesh.visible = far < 5; // på avstand er de bare prikker
     this.clock += delta;
     this.wait -= delta;
-    const near = eye.z > 0 && far < NEAR && !signing();
+    const near = eye.z > 0 && far < NEAR;
     if (!near && !['list', 'wait'].includes(this.page) && far > NEAR + 1) { this.page = 'list'; this.shown = ''; } // koden skal ikke bli stående
     if (this.wait <= 0 && this.page === 'list') {
       if (!near) { const shown = TABS.slice(0, 3).map(([k]) => k); this.tab = shown[(shown.indexOf(this.tab) + 1) % 3]; }
@@ -205,8 +209,8 @@ export class RankBoard {
       pen.fillRect(24, mid - tall / 2 + 2, W - 48, tall - 4);
       write(pen, r.rank > 999 ? '999+' : String(r.rank), 84, mid + 2, r.rank > 99 ? 38 : 50, MEDALS[r.rank - 1] ?? '#58b486', { align: 'center', weight: 800 });
       this.face(r, 134, mid, tall * 0.92);
-      const name = `${r.name.toUpperCase()}${r.who ? ` · ${r.who}` : ''}`;
-      write(pen, name, 220, mid + 2, name.length > 24 ? 36 : 44, r.you ? ON : r.ghost ? '#9ab8a8' : '#e8e2cf', { weight: 700 });
+      const name = r.name.toUpperCase();
+      write(pen, name, 220, mid + 2, 50, r.you ? ON : r.ghost ? '#9ab8a8' : '#e8e2cf', { weight: 700 });
       write(pen, r.points.toLocaleString('en'), W - 44, mid + 2, 50, r.rank === 1 ? GOLD : ON, { align: 'right', weight: 800 });
     });
     this.next(H - 208);
@@ -239,6 +243,7 @@ export class RankBoard {
     const [title, ...lines] = {
       door: ['YOUR ACCOUNT', 'Play against everyone, and keep your points', 'and your things on every headset.'],
       wait: ['ONE MOMENT'],
+      players: ['WHO IS PLAYING?', ...(everyone().length > 1 ? [] : ['Every player gets a name and their own points.'])],
       show: ['YOUR SECRET CODE', 'Write it down. It is the only way back in.', 'Anyone who has it can be you.'],
       login: ['TYPE YOUR CODE'],
       whose: ['WELCOME BACK!', `You are ${spell(profile()?.name)}.`, 'Whose headset is this?'],

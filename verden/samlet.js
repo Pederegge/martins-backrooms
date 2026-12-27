@@ -1,15 +1,14 @@
 // Poengene hver spiller har tjent til sammen, i uka og i dag. Dette går bare oppover, også når man handler. Pungen i oppgaver.js er en annen.
 // Alt ligger på enheten. nett.js kan i tillegg sende det til en liste for hele verden, når den er slått på og spilleren har sagt ja.
 //
-// Flere deler de samme brillene, og hvem som spilte får vi først vite når de velger bokstaver etter runden, se navn.js.
-// Det som tjenes, ligger derfor i en pott til det er klart hvem som skal ha det: når noen velger navn, eller når man kommer til neste bane.
+// Flere kan dele de samme brillene, se navn.js. Det som tjenes, ligger i en pott, og går til den som spiller når runden er over, eller når man kommer til neste bane.
 import { homeApe } from '../monstre/valgt.js';
-import { onNamed, asking, playing } from './navn.js';
+import { onNamed, play, playing } from './navn.js';
 import { dailyOf, dayOf, empty, isName, randomName, spell, sum, together, weekOf } from './satser.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.samlet${TESTING ? '.test' : ''}`;
-const NOBODY = '';       // den som ikke har valgt bokstaver ennå
+const NOBODY = '';       // den som spilte før alle fikk navn med en gang
 const WEEKS = 12;        // så mange uker huskes
 
 const number = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
@@ -34,10 +33,25 @@ function read() {
       weeks: Object.fromEntries(Object.entries(object(p?.weeks)).map(([w, n]) => [w, number(n)])),
       day: Number.isInteger(p?.day?.day) ? { day: p.day.day, score: number(p.day.score) } : null,
       world: typeof p?.world?.id === 'string' ? { ...p.world, out: lootOf(p.world.out) } : null,
+      alone: p?.alone === true, // har gått ut av kontoen, og skal ikke få en ny av seg selv
     };
   }
   book = { players, pot: s?.pot ? { points: number(s.pot.points), week: number(s.pot.week) || weekOf(), day: s.pot.day ?? null, loot: lootOf(s.pot.loot) } : null, before: Boolean(s?.before) };
+  adopt(playing());
   return book;
+}
+
+// Det som var samlet før noen hadde sagt hvem de var, går til den som spiller nå.
+function adopt(who) {
+  const { players } = book;
+  const old = players[NOBODY];
+  if (!old) return;
+  delete players[NOBODY];
+  const p = players[who];
+  if (!p) { players[who] = old; return; }
+  p.total += old.total;
+  for (const [w, n] of Object.entries(old.weeks)) p.weeks[w] = (p.weeks[w] ?? 0) + n;
+  if (old.day && (p.day?.day !== old.day.day || p.day.score < old.day.score)) p.day = old.day;
 }
 
 export function save() {
@@ -46,7 +60,7 @@ export function save() {
 }
 
 const potOf = () => (read().pot ??= { points: 0, week: weekOf(), day: null, loot: empty() });
-const me = () => playing() ?? NOBODY;
+const me = playing;
 
 // Gir potten til en spiller.
 function give(who) {
@@ -62,31 +76,24 @@ function give(who) {
   book.pot = null;
 }
 
-// Noen har valgt navn. Var det ingen fra før, får de også det som er samlet til nå.
-onNamed((who) => {
-  const { players } = read();
-  give(who);
-  if (players[NOBODY] && who) {
-    const [old, p] = [players[NOBODY], players[who]];
-    p.total += old.total;
-    for (const [w, n] of Object.entries(old.weeks)) p.weeks[w] = (p.weeks[w] ?? 0) + n;
-    if (old.day && (p.day?.day !== old.day.day || p.day.score < old.day.score)) p.day = old.day;
-    delete players[NOBODY];
-  }
-  save();
-  return nameOf(who);
-});
+// En runde er ført på noen. Da får de det som er tjent.
+onNamed((who) => { read(); (book.players[who] ??= fresh()); give(who); save(); return nameOf(who); });
 
-// Spillernavnet til den som har disse bokstavene. Det er dette som står på tavlene, og aldri et ekte navn.
+// Spillernavnet til den som har denne nøkkelen. Det er dette som står på tavlene, og aldri et ekte navn.
 export function nameOf(who) {
   const p = read().players[who ?? NOBODY];
   return p ? spell(p.name) : who ?? 'Mystery Ape';
 }
-export const isYou = (who) => (who ?? NOBODY) === me();
+export const isYou = (who) => who === me();
 
-// Du er kommet til en ny bane. Venter det ingen på navn, er potten din.
+// Alle som har spilt på disse brillene, den som spiller nå først.
+export const everyone = () => { profile(true); return Object.entries(read().players).map(([who, p]) => ({ who, name: spell(p.name), you: isYou(who) })).sort((a, b) => b.you - a.you); };
+// Noen andre tar over brillene. Uten who er det en ny spiller. Det som er tjent til nå, hører til den forrige.
+export function swapTo(who) { settle(); play(who); profile(true); save(); }
+
+// Du er kommet til en ny bane. Da er potten din.
 export function settle() {
-  if (asking() || !read().pot) return;
+  if (!read().pot) return;
   give(me());
   save();
 }
