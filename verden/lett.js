@@ -103,7 +103,7 @@ export const BOSSES = {
     { kind: 'kraken', name: 'The kraken', blows: 52, danger: 0.3, brood: { kind: 'kryper', first: 14, every: 10, most: 1 }, pace: { pause: 0.49, windup: 0.9, steady: 1 }, prize: 'liv' }, // se monstre/blekkampen.js
     { kind: 'bukkboss', name: 'The ram', danger: 0.38, brood: { kind: 'liten', first: 10, every: 8, most: 2 }, pace: { pause: 0.27, windup: 0.79, steady: 1, together: 2, firm: 1.8 }, prize: 'evne' },
     { kind: 'skjoldboss', name: 'The warrior', danger: 0.45, brood: { kind: 'kryper', first: 6, every: 8, most: 3 }, pace: { pause: 0.22, windup: 0.74, steady: 1, together: 2, firm: 2.0, tricks: true }, prize: 'evne' },
-    { kind: 'sagmannboss', name: 'Saw monster', danger: 0.52, brood: { kind: 'liten', first: 8, every: 7, most: 3 }, pace: { pause: 0.2, windup: 0.7, steady: 1, together: 3, firm: 2.2, tricks: true }, prize: 'sverddel' },
+    { kind: 'sagmannboss', name: 'Sword-Saw', danger: 0.52, brood: { kind: 'liten', first: 8, every: 7, most: 3 }, pace: { pause: 0.2, windup: 0.7, steady: 1, together: 3, firm: 2.2, tricks: true }, prize: 'sverddel' },
     { kind: 'ormboss', name: 'The worm', danger: 0.58, brood: { kind: 'smaaorm', first: 7, every: 7, most: 3 }, pace: { pause: 0.18, windup: 0.65, steady: 1, together: 3, firm: 2.3, tricks: true }, prize: 'evne' },
     { kind: 'flaggermusboss', name: 'The bat', danger: 0.62, brood: { kind: 'smaaflaggermus', first: 7, every: 7, most: 3 }, pace: { pause: 0.17, windup: 0.64, steady: 1, together: 3, firm: 2.3, tricks: true }, prize: 'sverddel' },
     { kind: 'mutantboss', name: 'The mutant', danger: 0.65, brood: { kind: 'kryper', first: 7, every: 7, most: 3 }, pace: { pause: 0.17, windup: 0.63, steady: 1, together: 3, firm: 2.4, tricks: true }, prize: 'evne' },
